@@ -12,10 +12,12 @@
 
 import { StudioAudioPlayer } from './studioAudioPlayer';
 import {
+  STUDIO_CABIN_THEME_TRACKS,
   STUDIO_MUSIC_ATTRIBUTION,
   STUDIO_WORLD_TRACKS,
   type StudioWorldTrackDef,
 } from './studioMusicCatalog';
+import type { FurnitureStyleId } from './world';
 
 export type WorldBgmZone =
   | 'yard'
@@ -211,6 +213,7 @@ class WorldBgmEngine {
   private currentZone: WorldBgmZone | null = null;
   private mapZone: WorldBgmZone | null = null;
   private lockedZone: WorldBgmZone | null = null;
+  private cabinDecorTheme: FurnitureStyleId | null = null;
   private currentSky: WorldBgmSky = 'day';
   private muted = false;
   private volume = DEFAULT_VOLUME;
@@ -332,8 +335,33 @@ class WorldBgmEngine {
     }
   }
 
+  private resolveActiveTrack(zone: WorldBgmZone): {
+    track: StudioWorldTrackDef;
+    playerTrackId: string;
+  } {
+    if (
+      zone === 'living' &&
+      this.lockedZone === null &&
+      this.cabinDecorTheme !== null &&
+      this.cabinDecorTheme !== 'stardew'
+    ) {
+      const themeTrack = STUDIO_CABIN_THEME_TRACKS[this.cabinDecorTheme];
+      if (themeTrack) {
+        return {
+          track: themeTrack,
+          playerTrackId: `cabin-theme-${this.cabinDecorTheme}`,
+        };
+      }
+    }
+    return {
+      track: STUDIO_WORLD_TRACKS[zone],
+      playerTrackId: zone,
+    };
+  }
+
   public getStatus(): WorldBgmStatus {
-    const track = this.currentZone ? STUDIO_WORLD_TRACKS[this.currentZone] : null;
+    const active = this.currentZone ? this.resolveActiveTrack(this.currentZone) : null;
+    const track = active?.track ?? null;
     return {
       zone: this.currentZone,
       lockedZone: this.lockedZone,
@@ -373,7 +401,7 @@ class WorldBgmEngine {
       return out;
     }
 
-    const track = STUDIO_WORLD_TRACKS[this.currentZone];
+    const { track } = this.resolveActiveTrack(this.currentZone);
     const t = this.player.getCurrentTime() || performance.now() * 0.001;
     const beatPhase = (t * track.bpm) / 60;
     const volScale = 0.42 + this.volume * 0.58;
@@ -527,8 +555,16 @@ class WorldBgmEngine {
   // Public Playback & Controls
   // --------------------------------------------------------------------------
 
-  public playZone(zone: WorldBgmZone, sky?: WorldBgmSky): void {
+  public playZone(
+    zone: WorldBgmZone,
+    sky?: WorldBgmSky,
+    cabinDecorTheme?: FurnitureStyleId | null
+  ): void {
     this.mapZone = zone;
+
+    if (cabinDecorTheme !== undefined) {
+      this.cabinDecorTheme = cabinDecorTheme;
+    }
 
     if (sky && sky !== this.currentSky) {
       this.currentSky = sky;
@@ -557,11 +593,11 @@ class WorldBgmEngine {
   }
 
   private playEffectiveZone(zone: WorldBgmZone): void {
-    const track = STUDIO_WORLD_TRACKS[zone];
+    const { track, playerTrackId } = this.resolveActiveTrack(zone);
     if (!track) return;
 
     const alreadyActive =
-      this.isPlaying && this.currentZone === zone && this.player.getTrackId() === zone;
+      this.isPlaying && this.currentZone === zone && this.player.getTrackId() === playerTrackId;
 
     this.currentZone = zone;
     this.isPlaying = true;
@@ -571,7 +607,7 @@ class WorldBgmEngine {
       this.player.setMuted(this.muted, 0.12);
       this.player.play(
         {
-          id: zone,
+          id: playerTrackId,
           primaryUrl: track.localPath,
           fallbackUrl: track.remoteUrl,
         },

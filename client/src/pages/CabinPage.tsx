@@ -23,6 +23,7 @@ import {
   type PetConfig,
 } from '../lib/character';
 import {
+  getCompleteFurnitureSet,
   loadRoomDecor,
   saveRoomDecor,
   type RoomDecorConfig,
@@ -400,6 +401,8 @@ export function CabinPage() {
   };
 
   // Drive seamless Scene BGM (auto-stops inside Dungeon, Lying Flat, K404 Midnight Train & Arcade Minigames!)
+  // Complete 8/8 matching furniture set in the living cabin unlocks its theme soundtrack; mix-and-match plays initial cabin BGM.
+  const completeDecorSet = getCompleteFurnitureSet(decor);
   useEffect(() => {
     if (zone === 'dungeon' || zone === 'dorm' || zone === 'train' || arcadeOpen) {
       worldBgmEngine.stop(0.35);
@@ -410,9 +413,9 @@ export function CabinPage() {
     } else if (zone === 'fortress') {
       worldBgmEngine.playZone('station', skyMode);
     } else {
-      worldBgmEngine.playZone(zone as WorldBgmZone, skyMode);
+      worldBgmEngine.playZone(zone as WorldBgmZone, skyMode, completeDecorSet);
     }
-  }, [zone, skyMode, arcadeOpen]);
+  }, [zone, skyMode, arcadeOpen, completeDecorSet]);
 
   useEffect(() => {
     return () => {

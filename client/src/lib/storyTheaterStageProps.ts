@@ -1667,21 +1667,25 @@ export function drawStageAtmosphereLayer(
     }
 
     case 'winter_watch': {
-      // Frosted blizzard corner ice crystals & chilly rim glow on top-left (near -50°C window)
-      drawLayeredHalo(ctx, 36, 36, 98, 72, 125, 211, 252, 0.14, 3);
-      const icicles = [
-        [0, 0, 28, 8],
-        [0, 8, 16, 12],
-        [0, 20, 9, 14],
-        [28, 0, 20, 5],
-        [48, 0, 14, 4],
-      ];
-      for (const [ix, iy, iw, ih] of icicles) {
-        rect(ctx, ix, iy, iw, ih, 'rgba(186,230,253,0.42)');
-        rect(ctx, ix, iy, Math.max(2, iw - 4), 2, 'rgba(255,255,255,0.68)');
+      // Stormy apocalypse night mist & pulsing amber-crimson perimeter alert rim on top-left (near 警戒 LV.4 panel & vent window)
+      const alertGlow = 0.65 + 0.35 * Math.sin(time * 6);
+      drawLayeredHalo(ctx, 26, 86, 56, 62, 239, 68, 68, 0.13 * alertGlow, 3);
+      // Dark stormy mist ribbons & diagonal rain streaks across outer window frame
+      for (let m = 0; m < 4; m++) {
+        const mx = 52 + (((m * 84 + time * (16 + m * 4)) % 270));
+        const my = 42 + m * 24;
+        rect(ctx, mx, my, Math.min(72, 384 - mx), 8, 'rgba(30,41,59,0.22)');
       }
-      drawCrossGlint(ctx, 22, 18, 4, 'rgba(224,242,254,0.85)');
-      drawCrossGlint(ctx, 44, 10, 3, 'rgba(255,255,255,0.8)');
+      ctx.strokeStyle = 'rgba(147,197,253,0.36)';
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < 18; i++) {
+        const rx = 56 + (((hash1(i * 23) * 324 - time * 110) % 324 + 324) % 324);
+        const ry = 36 + ((hash1(i * 41) * 102 + time * 195) % 102);
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(Math.max(52, rx - 5), Math.min(144, ry + 10));
+        ctx.stroke();
+      }
 
       // Warm cozy furnace ambient glow & rising golden amber embers on right side!
       const firePulse = 0.82 + 0.18 * Math.sin(time * 9.5);

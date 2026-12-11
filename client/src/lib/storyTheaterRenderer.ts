@@ -2066,46 +2066,77 @@ function drawWinterWatchStage(ctx: CanvasRenderingContext2D, time: number): void
   outlinedRect(ctx, 294, 242, 232, 66, '#7f1d1d', '#f59e0b', '#991b1b');
   rect(ctx, 304, 250, 212, 50, '#991b1b');
 
-  // Left Wall Digital Thermometer Gauge (-50°C)
-  outlinedRect(ctx, 10, 56, 26, 74, '#334155', OUTLINE, '#64748b');
-  rect(ctx, 14, 62, 18, 16, '#082f49');
-  drawPixelTextOutlined(ctx, '-50°', 23, 70, '#7dd3fc', 7, 'center', '#020617');
-  rect(ctx, 21, 84, 4, 38, '#1e293b');
-  rect(ctx, 21, 108, 4, 14, '#38bdf8');
+  // Left Wall Bunker Biohazard / Perimeter Alert Panel (警戒 LV.4)
+  outlinedRect(ctx, 8, 54, 30, 78, '#1e293b', OUTLINE, '#475569');
+  rect(ctx, 11, 58, 24, 15, '#2a0a12');
+  const alertBlink = Math.sin(time * 6) > -0.2;
+  drawPixelTextOutlined(ctx, '警戒', 23, 66, alertBlink ? '#fca5a5' : '#ef4444', 7, 'center', '#09040a');
+  rect(ctx, 11, 75, 24, 13, '#0f172a');
+  drawPixelTextOutlined(ctx, 'LV.4', 23, 82, '#fbbf24', 7, 'center', '#09040a');
+  // Pulsing amber/crimson perimeter threat bar
+  rect(ctx, 13, 92, 20, 31, '#090d16');
+  const barPulse = 0.72 + 0.28 * Math.sin(time * 7.5);
+  const barFillH = Math.round(25 * barPulse);
+  rect(ctx, 16, 121 - barFillH, 14, barFillH, '#dc2626');
+  rect(ctx, 16, 121 - barFillH, 14, Math.max(2, Math.round(barFillH * 0.36)), '#f59e0b');
+  // Perimeter status micro-LEDs
+  rect(ctx, 13, 125, 4, 3, alertBlink ? '#ef4444' : '#7f1d1d');
+  rect(ctx, 21, 125, 4, 3, !alertBlink ? '#fbbf24' : '#78350f');
+  rect(ctx, 29, 125, 4, 3, '#22c55e');
 
-  // Panoramic Frost-Rimmed Reinforced Steel Window Showing -50°C Blizzard Wasteland
+  // Panoramic Reinforced Steel Bunker Window Showing Dark Stormy Apocalypse Night
   outlinedRect(ctx, 44, 24, 348, 130, '#334155', OUTLINE, '#64748b');
   // Window interior clipping via explicit coordinates (x: 52..384, y: 32..146)
-  rect(ctx, 52, 32, 332, 114, '#0c4a6e');
-  rect(ctx, 52, 76, 332, 70, '#0369a1');
-  // Icy wasteland snowdrifts & frozen pines outside
-  ctx.fillStyle = '#bae6fd';
+  rect(ctx, 52, 32, 332, 114, '#0c1024');
+  rect(ctx, 52, 68, 332, 78, '#171936');
+  // Soft pulsing crimson horizon glow (apocalypse blood-moon storm haze, zero blur!)
+  const horizonPulse = 0.78 + 0.22 * Math.sin(time * 2.2);
+  rect(ctx, 52, 92, 332, 54, `rgba(127,29,29,${(0.22 * horizonPulse).toFixed(3)})`);
+  rect(ctx, 52, 110, 332, 36, `rgba(185,28,28,${(0.18 * horizonPulse).toFixed(3)})`);
+  // Occasional brief distant storm lightning flicker in upper clouds
+  if (Math.sin(time * 3.7) > 0.96) {
+    rect(ctx, 52, 32, 332, 46, 'rgba(199,210,254,0.18)');
+  }
+  // Billowing dark indigo storm clouds drifting across upper pane
+  for (let c = 0; c < 6; c++) {
+    const cx = 52 + (((c * 68 + time * (10 + (c % 3) * 4)) % 350) - 24);
+    const cy = 36 + (c % 3) * 10;
+    const cw = clamp(64 - Math.max(0, cx + 64 - 384), 0, 64);
+    const rx = Math.max(52, cx);
+    const rw = Math.max(0, Math.min(384, cx + 64) - rx);
+    if (rw > 4 && cw > 0) {
+      rect(ctx, rx, cy, rw, 12, '#1e2444');
+      rect(ctx, rx + 2, cy + 2, Math.max(2, rw - 4), 6, '#272f56');
+    }
+  }
+  // Distant dark ridge & silhouette pines (pure dark storm night, zero snow!)
+  ctx.fillStyle = '#0f172a';
   ctx.beginPath();
   ctx.moveTo(52, 146);
-  ctx.lineTo(52, 118);
-  ctx.lineTo(148, 108);
-  ctx.lineTo(256, 122);
-  ctx.lineTo(384, 104);
+  ctx.lineTo(52, 120);
+  ctx.lineTo(148, 110);
+  ctx.lineTo(256, 124);
+  ctx.lineTo(384, 108);
   ctx.lineTo(384, 146);
   ctx.closePath();
   ctx.fill();
   for (const tx of [96, 174, 292, 344]) {
-    ctx.fillStyle = '#1e3a5f';
+    ctx.fillStyle = '#090d1a';
     ctx.beginPath();
-    ctx.moveTo(tx - 10, 124);
+    ctx.moveTo(tx - 10, 126);
     ctx.lineTo(tx, 94);
-    ctx.lineTo(tx + 10, 124);
+    ctx.lineTo(tx + 10, 126);
     ctx.closePath();
     ctx.fill();
   }
-  // Howling Diagonal Pixel Snowstorm Streaks inside window!
-  ctx.strokeStyle = 'rgba(224,242,254,0.75)';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i < 48; i++) {
-    const sx = 54 + (((hash1(i * 17) * 328 - time * (170 + (i % 4) * 35)) % 328 + 328) % 328);
-    const sy = 34 + (((hash1(i * 29) * 110 + time * (80 + (i % 3) * 25)) % 110));
-    const ex = clamp(sx - 10, 52, 384);
-    const ey = clamp(sy + 6, 32, 146);
+  // Diagonal Pouring Storm Rain Streaks inside window!
+  ctx.strokeStyle = 'rgba(147,197,253,0.52)';
+  ctx.lineWidth = 1.25;
+  for (let i = 0; i < 52; i++) {
+    const sx = 54 + (((hash1(i * 17) * 328 - time * (120 + (i % 4) * 30)) % 328 + 328) % 328);
+    const sy = 34 + (((hash1(i * 29) * 110 + time * (210 + (i % 3) * 45)) % 110));
+    const ex = clamp(sx - 5, 52, 384);
+    const ey = clamp(sy + 11, 32, 146);
     ctx.beginPath();
     ctx.moveTo(sx, sy);
     ctx.lineTo(ex, ey);
@@ -2119,14 +2150,9 @@ function drawWinterWatchStage(ctx: CanvasRenderingContext2D, time: number): void
     rect(ctx, rx, 26, 3, 3, '#94a3b8');
     rect(ctx, rx, 149, 3, 3, '#94a3b8');
   }
-  // Frost-Rim Icicles hanging along top window edge & icy corners
-  for (let ix = 54; ix < 378; ix += 16) {
-    const ih = 7 + (ix % 4) * 4;
-    rect(ctx, ix, 32, 6, ih, '#e0f2fe');
-    rect(ctx, ix + 2, 32 + ih, 2, 4, '#bae6fd');
-  }
-  // Cold blue frost spill right beneath window
-  drawLayeredHalo(ctx, 218, 174, 150, 26, 125, 211, 252, 0.14, 3);
+  // Subtle stormy night window reflection & faint crimson alert spill beneath window
+  drawLayeredHalo(ctx, 218, 174, 150, 26, 99, 102, 241, 0.11, 3);
+  drawLayeredHalo(ctx, 96, 168, 64, 20, 220, 38, 38, 0.08 * horizonPulse, 2);
 
   // Cozy Roaring Cast-Iron Furnace (right side)
   // Stovepipe rising to ceiling
@@ -3620,17 +3646,17 @@ function drawStageBarrierOverlay(
   bookId?: StoryBookId
 ): void {
   if (stage === 'winter_watch') {
-    // Reinforced steel basement ventilation louver grille & blizzard frost mullions over left window (x = 52..384, y = 32..146)
+    // Reinforced steel basement ventilation louver grille & storm rain streaks over left window (x = 52..384, y = 32..146)
     const rattle = Math.round(Math.sin(time * 28) * 1.2);
-    // Frosted blowing blizzard streaks right across glass/bars
-    ctx.strokeStyle = 'rgba(224,242,254,0.52)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 18; i++) {
-      const sx = 56 + (((i * 31 - time * 140) % 320 + 320) % 320);
-      const sy = 36 + ((i * 19 + time * 64) % 104);
+    // Crisp diagonal pouring storm rain streaks right across window bars
+    ctx.strokeStyle = 'rgba(147,197,253,0.48)';
+    ctx.lineWidth = 1.25;
+    for (let i = 0; i < 24; i++) {
+      const sx = 56 + (((i * 29 - time * 115) % 320 + 320) % 320);
+      const sy = 36 + ((i * 19 + time * 190) % 102);
       ctx.beginPath();
       ctx.moveTo(sx, sy);
-      ctx.lineTo(Math.max(52, sx - 9), Math.min(145, sy + 5));
+      ctx.lineTo(Math.max(52, sx - 5), Math.min(145, sy + 11));
       ctx.stroke();
     }
     // Heavy vertical riveted steel ventilation bars in front of intruder!

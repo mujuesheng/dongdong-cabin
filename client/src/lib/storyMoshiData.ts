@@ -14,7 +14,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
   trophyTitle: '曙光钢铁盾',
   trophyEmoji: '🛡️',
   brief:
-    '上一世，热血柴犬林越在突如其来的冰雾灾变中一路颠沛流离，终究没能熬过那个漫长寒冬。惊醒之时，窗外阳光依旧温暖，手机日历却赫然停在灾变爆发前的整整 72 小时——这一次，他发誓要在风暴降临前赶回雾岭老宅，陪着退伍老工兵柴犬爷爷一起，守住属于他们的家园。',
+    '上一世，热血柴犬林越在突如其来的丧尸病毒灾变中一路颠沛流离，终究没能熬过那场无尽尸潮。惊醒之时，窗外阳光依旧温暖，手机日历却赫然停在灾变爆发前的整整 72 小时——这一次，他发誓要在危机降临前赶回雾岭老宅，陪着退伍老工兵柴犬爷爷一起，守住属于他们的家园。',
   acts: [
     // =========================================================================
     // ACT 1 — 重生倒计时 · 72小时警报
@@ -56,7 +56,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'lin_yue',
           speakerName: '林越',
           speakerEmoji: '🐕',
-          text: '距离冰雾丧尸爆发，还有整整72小时！银行卡里父母留的积蓄一分没动，乡下老家还有三层小楼、大院子和身子骨硬朗的白眉老柴犬爷爷！',
+          text: '距离丧尸病毒全面爆发，还有整整72小时！银行卡里父母留的积蓄一分没动，乡下老家还有三层小楼、大院子和身子骨硬朗的白眉老柴犬爷爷！',
           actions: [
             { actorId: 'lin_yue', moveToX: 310, moveToY: 290, pose: 'hold_tablet', emote: 'idea', hop: true },
           ],
@@ -83,7 +83,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           deathGag: 'collapse',
           deathTitle: '一觉误终身·梦回逃亡路',
           deathDesc:
-            '你翻个身香甜睡去整整半天，磨磨蹭蹭只囤了一周泡面。三天后冰雾准时降临，你又一次在逃亡半路完美复刻了上辈子的盒饭剧情！',
+            '你翻个身香甜睡去整整半天，磨磨蹭蹭只囤了一周泡面。三天后丧尸病毒准时爆发，你又一次在逃亡半路完美复刻了上辈子的盒饭剧情！',
           deathComment: '死因：重生给了你作弊码，你顺手把游戏机给关了',
         },
         {
@@ -360,7 +360,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
               speakerId: 'lin_yue',
               speakerName: '林越',
               speakerEmoji: '🐕',
-              text: '爷爷，一种比过去任何疫情都可怕的冰雾变异病毒三天内就会扩散，会断水断电，感染者会失去理智扑咬！我们必须在天亮前把院子改造成堡垒！',
+              text: '爷爷，一种比过去任何疫情都可怕的丧尸变异病毒三天内就会扩散，会断水断电，感染者会失去理智扑咬！我们必须在天亮前把院子改造成堡垒！',
               actions: [
                 { actorId: 'lin_yue', pose: 'hold_tablet', emote: 'idea' },
                 { actorId: 'grandpa_lin', emote: 'shock', hop: true },
@@ -391,7 +391,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           deathGag: 'collapse',
           deathTitle: '隐瞒的代价·追悔莫及',
           deathDesc:
-            '爷爷以为只是普通回乡度假，第二天一早如常挎着菜篮去镇口遛弯买豆腐，结果正撞上首批冰雾变异丧尸犬……最痛的遗憾再次重演。',
+            '爷爷以为只是普通回乡度假，第二天一早如常挎着菜篮去镇口遛弯买豆腐，结果正撞上首批变异丧尸犬……最痛的遗憾再次重演。',
           deathComment: '死因：有些秘密可以藏，但危及家人的警报绝不能瞒',
         },
       ],
@@ -504,7 +504,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           deathGag: 'zap',
           deathTitle: '差不多先生·缺口穿帮',
           deathDesc:
-            '第二天一早冰雾爆发，你还没来得及补上那两米缺口，三只丧尸犬精准顺着没通电的豁口翻进院子，还把电闸扑到短路冒烟！',
+            '第二天一早丧尸爆发，你还没来得及补上那两米缺口，三只丧尸犬精准顺着没通电的豁口翻进院子，还把电闸扑到短路冒烟！',
           deathComment: '死因：末日工程没有「差不多」三个字',
         },
         {
@@ -529,7 +529,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
               speakerId: 'grandpa_lin',
               speakerName: '林爷爷',
               speakerEmoji: '🐶',
-              text: '哈哈痛快！来，进屋涮毛肚肥牛配冰汽水！只要咱俩守在这台风眼里，外面刮再大的风都吹不动咱！',
+              text: '哈哈痛快！来，进屋涮毛肚肥牛配冰汽水！只要咱俩守在这钢铁堡垒里，外面来再多丧尸都啃不动咱！',
               systemNote: '【副本系统】坚果堡垒防御力 MAX！下一幕末日钟声即将敲响！',
               actions: [{ actorId: 'grandpa_lin', emote: 'music' }],
               sfx: 'heal',
@@ -540,12 +540,12 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
     },
 
     // =========================================================================
-    // ACT 5 — 冰雾降临 · 恶邻道德绑架
+    // ACT 5 — 丧尸围城 · 恶邻道德绑架
     // =========================================================================
     {
       id: 5,
       chapter: '第五幕',
-      title: '冰雾降临 · 恶邻道德绑架',
+      title: '丧尸围城 · 恶邻道德绑架',
       stage: 'homestead_yard',
       bgmMood: 'tense',
       walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
@@ -590,7 +590,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerName: '紧急广播',
           speakerEmoji: '📢',
-          text: '冰雾病毒全面爆发第七天，市电与自来水彻底中断！街道一片死寂，唯有坚果堡垒的防爆钢门被拍得「哐哐」作响！',
+          text: '丧尸病毒全面爆发第七天，市电与自来水彻底中断！街道游荡着低吼的尸群，唯有坚果堡垒的防爆钢门被拍得「哐哐」作响！',
           systemNote: '【副本系统】前方高能！经典末世名场面「白嫖恶邻道德绑架」准时上门！',
           actions: [{ actorId: 'wang_daqiang', moveToX: 498, moveToY: 268, pose: 'wave', emote: 'anger', hop: true }],
           fx: 'shake',
@@ -628,7 +628,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           deathGag: 'security',
           deathTitle: '引鬣入室·堡垒易主',
           deathDesc:
-            '门缝刚开三指宽，王大强直接猛踹钢门挥舞撬棍冲了进来，还吹口哨喊来两只同伙把你和爷爷反锁在了门外寒风里！',
+            '门缝刚开三指宽，王大强直接猛踹钢门挥舞撬棍冲了进来，还吹口哨喊来两只同伙把你和爷爷反锁在了丧尸横行的门外！',
           deathComment: '死因：对藏撬棍的斑鬣狗讲仁义，等于把门钥匙塞他嘴里',
         },
         {
@@ -653,7 +653,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
               speakerId: 'wang_daqiang',
               speakerName: '王大强',
               speakerEmoji: '😈',
-              text: '哎哟烫烫烫——这铁门怎么还带电火花啊！！你们爷俩给我等着，寒冬来了有你们好看的！',
+              text: '哎哟烫烫烫——这铁门怎么还带电火花啊！！你们爷俩给我等着，等暗夜尸潮来了有你们好看的！',
               systemNote: '【副本系统】大快人心！斑鬣狗夹着尾巴狼狈逃窜，堡垒威慑力 +100%！',
               actions: [
                 { actorId: 'wang_daqiang', moveToX: 536, moveToY: 268, facing: 'right', emote: 'sweat', hop: true },
@@ -667,12 +667,12 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
     },
 
     // =========================================================================
-    // ACT 6 — 寒夜叩门 · 落难厨神兔
+    // ACT 6 — 血雨夜叩门 · 落难厨神兔
     // =========================================================================
     {
       id: 6,
       chapter: '第六幕',
-      title: '寒夜叩门 · 落难厨神兔',
+      title: '血雨夜叩门 · 落难厨神兔',
       stage: 'homestead_yard',
       bgmMood: 'cozy',
       walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
@@ -718,7 +718,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'azhou_bunny',
           speakerName: '阿舟',
           speakerEmoji: '🐰',
-          text: '咳咳……请问里面有人吗？我不是抢粮的，我叫阿舟，被城里恶霸赶出来了……我用这袋珍贵的耐寒番茄种子和菜谱，换一碗热粥和半片退烧药行吗？',
+          text: '咳咳……请问里面有人吗？我不是抢粮的，我叫阿舟，一路躲着丧尸逃出来，刚在城里被恶霸赶出避难所……我用这袋珍贵的速生番茄种子和菜谱，换一碗热粥和半片退烧药行吗？',
           systemNote: '【副本系统】注意辨别！监控全身扫描：垂耳兔无咬伤、无武器，怀里只抱着一口黑铁锅和种子袋！',
           actions: [
             { actorId: 'azhou_bunny', moveToX: 500, moveToY: 268, pose: 'hold_tray', emote: 'heartbreak' },
@@ -735,7 +735,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           sfx: 'click',
         },
       ],
-      choicePrompt: '风雪渐起，门外是真心求援的落难垂耳兔大学生阿舟，你要如何抉择？',
+      choicePrompt: '暴雨渐急、远处尸嚎隐隐传来，门外是真心求援的落难垂耳兔大学生阿舟，你要如何抉择？',
       options: [
         {
           id: 'act6_opt_quarantine_welcome',
@@ -747,7 +747,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
               speakerId: 'lin_yue',
               speakerName: '林越',
               speakerEmoji: '🐕',
-              text: '先把退烧药和小米粥趁热喝了，今晚在门廊暖棚隔离休息。明天确认没感染，欢迎加入坚果堡垒——我管巡逻警戒，后厨就交给你啦！',
+              text: '先把退烧药和小米粥趁热喝了，今晚在门廊隔离观察室休息。明天确认没感染，欢迎加入坚果堡垒——我管巡逻警戒，后厨就交给你啦！',
               actions: [
                 { actorId: 'lin_yue', moveToX: 330, moveToY: 290, pose: 'wave', emote: 'sparkle' },
                 { actorId: 'azhou_bunny', emote: 'sparkle', hop: true },
@@ -770,14 +770,14 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         },
         {
           id: 'act6_opt_reject_cold',
-          text: '末世谁都不信！冷脸把他和耐寒种子统统赶进黑夜风雪里',
+          text: '末世谁都不信！冷脸把他和番茄种子统统赶进暴雨尸夜里',
           sublabel: '绝对封闭 · 宁可错杀绝不放过',
           correct: false,
           deathId: 'moshi_cold_island',
           deathGag: 'freeze',
           deathTitle: '钢铁孤岛·心火熄灭',
           deathDesc:
-            '你拒绝了一切外援，连着数月独自轮班守夜、顿顿啃冷罐头。极寒降临时你疲惫病倒无人轮岗，再坚固的铁门也终究困不住死寂与孤独。',
+            '你拒绝了一切外援，连着数月独自轮班守夜、顿顿啃冷罐头。暴雨尸潮夜你疲惫病倒无人轮岗，再坚固的铁门也终究困不住死寂与孤独。',
           deathComment: '死因：有人烟才叫堡垒，一个人的铁箱子只叫牢房',
         },
       ],
@@ -844,7 +844,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
           speakerEmoji: '🐶',
-          text: '（手搭凉棚望向远处高速路）大孙儿，先别急着夹肉——巡检完光伏板快拿望远镜看村口，那群摇摇晃晃冒蓝雾的影子不对劲！',
+          text: '（手搭凉棚望向远处高速路）大孙儿，先别急着夹肉——巡检完光伏板快拿望远镜看村口，那群摇摇晃晃泛着红眼的影子不对劲！',
           actions: [{ actorId: 'grandpa_lin', emote: 'shock' }],
           sfx: 'click',
         },
@@ -862,7 +862,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'lin_yue',
           speakerName: '林越',
           speakerEmoji: '🐕',
-          text: '光伏蓄电池100%满电，水培菜棚温度稳定！糟糕——望远镜里高速路被城里驱赶出来的十几只冰雾变异丧尸犬，已经摸到距咱们小院二十米外了！',
+          text: '光伏蓄电池100%满电，水培菜棚水循环稳定！糟糕——望远镜里高速路被城里驱赶出来的十几只变异丧尸犬，已经摸到距咱们小院二十米外了！',
           actions: [
             { actorId: 'lin_yue', pose: 'hold_tablet', emote: 'shock', hop: true },
             { actorId: 'azhou_bunny', emote: 'shock' },
@@ -874,12 +874,12 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'azhou_bunny',
           speakerName: '阿舟',
           speakerEmoji: '🐰',
-          text: '这么大一群冰雾丧尸犬要是全围在院墙下嚎叫，会把方圆几里的尸群全引过来的！咱们得想个巧办法把它们远远引走！',
+          text: '这么大一群变异丧尸犬要是全围在院墙下嚎叫，会把方圆几里的尸群全引过来的！咱们得想个巧办法把它们远远引走！',
           actions: [{ actorId: 'azhou_bunny', emote: 'sweat' }],
           sfx: 'click',
         },
       ],
-      choicePrompt: '冰雾变异丧尸犬群步步逼近村口，天台上的坚果小队决定如何破局？',
+      choicePrompt: '变异丧尸犬群步步逼近村口，天台上的坚果小队决定如何破局？',
       options: [
         {
           id: 'act7_opt_no_solar',
@@ -931,7 +931,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           deathGag: 'collapse',
           deathTitle: '出师未捷·腿短吃亏',
           deathDesc:
-            '你英勇冲出院门狂奔三十米，却悲伤地发现冰雾变异丧尸犬的冲刺速度比你想象快两倍。肉汤没撒完，自己先成了加餐。',
+            '你英勇冲出院门狂奔三十米，却悲伤地发现变异丧尸犬的冲刺速度比你想象快两倍。肉汤没撒完，自己先成了加餐。',
           deathComment: '死因：放着无人机不用，非要跟变异丧尸犬比脚力',
         },
       ],
@@ -974,7 +974,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           id: 'zombie_1',
           name: '变异丧尸犬·甲',
-          title: '冰雾变异体 · 铁门冲撞者',
+          title: '狂暴变异体 · 铁门冲撞者',
           species: 'zombie_hound',
           x: 446,
           y: 206,
@@ -986,7 +986,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           id: 'zombie_2',
           name: '变异丧尸犬·乙',
-          title: '冰雾变异体 · 围墙攀爬者',
+          title: '狂暴变异体 · 围墙攀爬者',
           species: 'zombie_hound',
           x: 522,
           y: 206,
@@ -1001,7 +1001,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'zombie_1',
           speakerName: '变异丧尸犬',
           speakerEmoji: '🧟',
-          text: '吼呜呜呜——！！（两只掉队的冰雾变异丧尸犬没听神曲，死死咬住外墙监控支架疯狂猛撞，发出刺耳的金属刮擦声！）',
+          text: '吼呜呜呜——！！（两只掉队的变异丧尸犬没听神曲，死死咬住外墙监控支架疯狂猛撞，发出刺耳的金属刮擦声！）',
           systemNote: '【副本系统】警报！两只落单精英变异丧尸犬正在啃咬外墙支架，快在它们撞坏线路前解决掉！',
           actions: [
             { actorId: 'zombie_1', moveToX: 434, moveToY: 208, pose: 'shock_jump', emote: 'anger', hop: true },
@@ -1022,7 +1022,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           sfx: 'click',
         },
       ],
-      choicePrompt: '两只冰雾变异丧尸犬即将扯断监控支架，天台劲风呼啸，你立刻决定——',
+      choicePrompt: '两只变异丧尸犬即将扯断监控支架，天台劲风呼啸，你立刻决定——',
       options: [
         {
           id: 'act8_opt_molotov',
@@ -1033,7 +1033,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           deathGag: 'zap',
           deathTitle: '逆风玩火·自焚柴棚',
           deathDesc:
-            '烈火确实吓退了丧尸犬，但呼啸的北风把漫天火星精准吹回院内，瞬间点燃了你囤了一个月的冬柴堆和备用篷布！',
+            '烈火确实吓退了丧尸犬，但呼啸的北风把漫天火星精准吹回院内，瞬间点燃了你囤了一个月的备用木柴堆和防雨篷布！',
           deathComment: '死因：玩火者必自焚——这一次是纯物理意义上的',
         },
         {
@@ -1059,7 +1059,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
               speakerId: 'grandpa_lin',
               speakerName: '林爷爷',
               speakerEmoji: '🐶',
-              text: '啪嗒！合闸送电——滋啦啦！哈哈好孙儿，两只冰雾丧尸犬直接被高压脉冲电晕翻滚出十米远，连咱家一颗番茄都没伤着！',
+              text: '啪嗒！合闸送电——滋啦啦！哈哈好孙儿，两只变异丧尸犬直接被高压脉冲电晕翻滚出十米远，连咱家一颗番茄都没伤着！',
               systemNote: '【副本系统】弹弓神射手 + 老工兵电网合闸 = 教科书级无伤防守！',
               actions: [
                 { actorId: 'zombie_1', pose: 'kneel_defeat', emote: 'shock' },
@@ -1075,15 +1075,15 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
     },
 
     // =========================================================================
-    // ACT 9 — 零下五十度 · 暴雪火锅保卫战 [WALK ACT #4]
+    // ACT 9 — 暗夜雷雨 · 地窖火锅保卫战 [WALK ACT #4]
     // =========================================================================
     {
       id: 9,
       chapter: '第九幕',
-      title: '零下五十度 · 暴雪火锅保卫战',
+      title: '暗夜雷雨 · 地窖火锅保卫战',
       stage: 'winter_watch',
       bgmMood: 'dramatic',
-      screenDisplayText: '❄️ 室外 -50°C | 堡垒内 +24°C',
+      screenDisplayText: '⛈️ 暗夜雷雨尸潮 · 警戒 LV.4',
       walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
       actors: [
         {
@@ -1123,7 +1123,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           id: 'wang_daqiang',
           name: '王大强',
-          title: '贪婪斑鬣狗 · 暴雪潜行贼',
+          title: '贪婪斑鬣狗 · 雨夜潜行贼',
           species: 'hyena_raider',
           x: 128,
           y: 144,
@@ -1138,8 +1138,8 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'azhou_bunny',
           speakerName: '阿舟',
           speakerEmoji: '🐰',
-          text: '外面刮起零下五十度的超级极寒暴风雪啦！幸亏咱堡垒双层保温墙厚实，快趁热涮这锅麻辣牛油火锅配鲜生菜！',
-          systemNote: '【副本系统】外面冰天雪地冻成冰棍，屋里短袖涮肥牛！等等——警报红灯怎么闪了？！',
+          text: '外面下起倾盆血雨雷暴、尸群还在远处乱窜呢！幸亏咱堡垒双层防爆钢墙够厚实，快趁热涮这锅麻辣牛油火锅配鲜生菜！',
+          systemNote: '【副本系统】外面狂风暴雨尸嚎阵阵，屋里稳如泰山涮肥牛！等等——警报红灯怎么闪了？！',
           actions: [
             { actorId: 'azhou_bunny', pose: 'hold_tray', emote: 'sparkle', hop: true },
             { actorId: 'grandpa_lin', emote: 'music' },
@@ -1150,7 +1150,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'wang_daqiang',
           speakerName: '王大强',
           speakerEmoji: '😈',
-          text: '（在暴雪外墙冻得牙齿打颤，正拿着断线钳疯狂撬地窖通风百叶窗）哼哼……暴风雪盖住了脚步声，今晚老子一定把你们的火锅和暖气全抢过来！',
+          text: '（在漆黑雷雨的外墙浑身湿透，正拿着断线钳疯狂撬地窖通风铁栅）哼哼……暴雨雷声盖住了动静，今晚老子一定把你们的火锅和物资全抢过来！',
           actions: [
             { actorId: 'wang_daqiang', moveToX: 138, moveToY: 144, facing: 'right', emote: 'anger', hop: true },
             { actorId: 'lin_yue', facing: 'left', emote: 'shock', hop: true },
@@ -1163,16 +1163,16 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         targetX: 306,
         targetY: 290,
         radius: 44,
-        emoji: '🔥',
-        label: '启动极寒备用暖炉与防盗电网',
-        hint: '快步冲到中央暖炉总控台，锁死地窖钢闸并切换太阳能备用防盗电网！',
+        emoji: '⚡',
+        label: '锁死地窖钢闸与防盗电网',
+        hint: '快步冲到中央总控台，锁死地窖双层钛钢闸并切换太阳能备用防盗电网！',
       },
       postWalkBeats: [
         {
           speakerId: 'lin_yue',
           speakerName: '林越',
           speakerEmoji: '🐕',
-          text: '咔嚓！地窖双层钛钢内闸瞬间锁死，备用暖炉功率拉满稳住+24°C！这只贪婪斑鬣狗真是不见棺材不落泪，零下五十度还敢来偷家！',
+          text: '咔嚓！地窖双层钛钢内闸瞬间锁死，室内备用供电满格稳如磐石！这只贪婪斑鬣狗真是不见棺材不落泪，暴雨尸夜还敢摸黑来偷家！',
           actions: [
             { actorId: 'lin_yue', pose: 'hold_tablet', emote: 'anger', hop: true },
             { actorId: 'grandpa_lin', emote: 'anger' },
@@ -1184,24 +1184,24 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
           speakerEmoji: '🐶',
-          text: '（端起热腾腾的毛肚碗）大孙儿，备用防盗高压脉冲和屋顶大喇叭都接通了，要不要现在给他来套极寒醒脑套餐？',
+          text: '（端起热腾腾的毛肚碗）大孙儿，备用防盗高压脉冲和屋顶大喇叭都接通了，要不要现在给他来套雷雨醒脑套餐？',
           actions: [{ actorId: 'grandpa_lin', emote: 'idea' }],
           sfx: 'click',
         },
       ],
-      choicePrompt: '王大强正趴在零下50°C的通风口死撬不停，堡垒总控台就在你掌下——',
+      choicePrompt: '王大强正趴在暴雨夜的地窖通风铁栅外死撬不停，堡垒总控台就在你掌下——',
       options: [
         {
           id: 'act9_opt_counter',
           text: '按下防盗脉冲并打开屋顶扩音器广播，隔着防弹玻璃喝热汤看他落荒而逃！',
-          sublabel: '极寒反杀 · 温暖与威慑双重暴击',
+          sublabel: '雨夜反杀 · 火锅香与电疗双重暴击',
           correct: true,
           successBeats: [
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
               speakerEmoji: '🐕',
-              text: '滋啦——！！『全村广播：王大强正在地窖口免费表演冰雕迪斯科，顺便说一句，我们今晚吃麻辣肥牛火锅真香呀！』',
+              text: '滋啦——！！『全村广播：王大强正在地窖通风口免费表演雷雨霹雳舞，顺便说一句，我们今晚吃麻辣肥牛火锅真香呀！』',
               actions: [
                 { actorId: 'lin_yue', facing: 'left', pose: 'hold_mic', emote: 'sparkle', hop: true },
                 { actorId: 'wang_daqiang', pose: 'shock_jump', emote: 'shock', hop: true },
@@ -1213,8 +1213,8 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
               speakerId: 'wang_daqiang',
               speakerName: '王大强',
               speakerEmoji: '😈',
-              text: '啊呀妈呀手麻了鼻子也冻僵了——这哪是民宅分明是铁王八壳子啊！快溜快溜！！',
-              systemNote: '【副本系统】零下50°C被电成行走冰棍，还被迫闻了三分钟麻辣牛油锅底香，伤害性极大侮辱性极强！',
+              text: '啊呀妈呀电得浑身发麻、雨全灌脖子了——这哪是民宅分明是铁王八壳子啊！再不跑丧尸都要被喇叭招来了，快溜快溜！！',
+              systemNote: '【副本系统】狂风暴雨里被高压脉冲电成落汤鸡，还被迫闻了三分钟麻辣牛油锅底香，伤害性极大侮辱性极强！',
               actions: [
                 { actorId: 'wang_daqiang', moveToX: 84, moveToY: 144, facing: 'left', emote: 'sweat', hop: true },
                 { actorId: 'azhou_bunny', pose: 'wave', emote: 'sparkle', hop: true },
@@ -1226,14 +1226,14 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         },
         {
           id: 'act9_opt_drunk',
-          text: '觉得外面太冷小贼冻两分钟就走了，不管地窖警报先开瓶五十度老酒痛饮！',
+          text: '觉得外面雨大又黑小贼撬不开，不管地窖警报先开瓶五十度老酒痛饮！',
           sublabel: '全员微醺 · 今朝有酒今朝醉',
           correct: false,
           deathId: 'moshi_drunk_blizzard',
           deathGag: 'freeze',
           deathTitle: '全员宿醉·连锅端走',
           deathDesc:
-            '烈酒两杯下肚全员呼呼大睡，压根没听见通风口螺丝被撬开的声响。第二天你在透风的冷客厅醒来，发现连火锅底料都被斑鬣狗打包了！',
+            '烈酒两杯下肚全员呼呼大睡，压根没听见通风口螺丝被撬开的声响。第二天你在空荡荡的客厅醒来，发现连火锅底料都被斑鬣狗连锅端走了！',
           deathComment: '死因：小酌怡情，末世宿醉等于给恶邻送年货',
         },
       ],
@@ -1303,7 +1303,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerName: '陈哥（收音机电波）',
           speakerEmoji: '🐺',
           text: '滋滋——这里是北方安全区灰狼清剿队长陈哥！捷报：京市、沪市、川市变异丧尸潮已全面肃清！清剿先遣队正沿主干道推进，请各堡垒警惕残余流窜恶徒最后反扑！',
-          systemNote: '【副本系统】熬过极寒长夜，爷爷修好的老收音机终于传来了终极捷报！',
+          systemNote: '【副本系统】熬过漫长尸潮暗夜，爷爷修好的老收音机终于传来了终极捷报！',
           actions: [
             { actorId: 'chen_ge', pose: 'hold_mic', emote: 'sparkle', hop: true },
             { actorId: 'grandpa_lin', emote: 'sparkle', hop: true },
@@ -1335,7 +1335,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           deathGag: 'truck',
           deathTitle: '黎明前夜·半途翻车',
           deathDesc:
-            '你兴冲冲独自开车驶上结冰主路，却在村口弯道撞上了狗急跳墙的王大强团伙路障——就差最后一天，倒在了触手可及的春天门前！',
+            '你兴冲冲独自开车驶上雨后泥泞主路，却在村口弯道撞上了狗急跳墙的王大强团伙路障——就差最后一天，倒在了触手可及的黎明门前！',
           deathComment: '死因：黎明前的黑暗最深，坚持到天彻底亮才算赢',
         },
         {
@@ -1374,12 +1374,12 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
     },
 
     // =========================================================================
-    // ACT 11 — 春暖花开 · 坚果堡垒新纪元
+    // ACT 11 — 黎明曙光 · 坚果堡垒新纪元
     // =========================================================================
     {
       id: 11,
       chapter: '第十一幕',
-      title: '春暖花开 · 坚果堡垒新纪元',
+      title: '黎明曙光 · 坚果堡垒新纪元',
       stage: 'spring_dawn',
       bgmMood: 'triumph',
       screenDisplayText: '🌅 曙光重临 · 坚果堡垒全员存活！',
@@ -1447,8 +1447,8 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           speakerId: 'chen_ge',
           speakerName: '陈哥',
           speakerEmoji: '🐺',
-          text: '全域丧尸清剿完毕，春天真的回来了！王大强那伙恶徒也全被押送法办。这面「曙光钢铁盾」荣誉徽章，是整个北方安全区颁给你们坚果堡垒的！',
-          systemNote: '【副本系统】终章破晓！冰雪消融、番茄满园，所有珍视的毛绒伙伴全员平安！',
+          text: '全域丧尸清剿完毕，救援车队正式打通雾岭镇！王大强那伙恶徒也全被押送法办。这面「曙光钢铁盾」荣誉徽章，是整个北方安全区颁给你们坚果堡垒的！',
+          systemNote: '【副本系统】终章破晓！阴霾散尽、曙光重临，所有珍视的毛绒伙伴全员平安！',
           actions: [
             { actorId: 'chen_ge', moveToX: 495, moveToY: 288, pose: 'hold_envelope', emote: 'sparkle', hop: true },
             { actorId: 'ayu_owl', pose: 'wave', emote: 'sparkle', hop: true },
@@ -1473,7 +1473,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
           sfx: 'click',
         },
       ],
-      choicePrompt: '金色春光洒满曾经并肩战斗过的小院，面对崭新的世界，热血柴犬的选择是——',
+      choicePrompt: '金色晨光洒满曾经并肩战斗过的小院，面对崭新的世界，热血柴犬的选择是——',
       options: [
         {
           id: 'act11_opt_dawn_home',
@@ -1485,7 +1485,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
               speakerId: 'lin_yue',
               speakerName: '林越',
               speakerEmoji: '🐕',
-              text: '敬最硬核的白眉老工兵爷爷，敬厨神阿舟、情报员阿羽、灰狼陈队长——也敬每一个熬过寒冬、没向命运低头的自己！',
+              text: '敬最硬核的白眉老工兵爷爷，敬厨神阿舟、情报员阿羽、灰狼陈队长——也敬每一个熬过尸潮暗夜、没向命运低头的自己！',
               actions: [
                 { actorId: 'lin_yue', moveToX: 200, moveToY: 290, pose: 'wave', emote: 'sparkle', hop: true },
                 { actorId: 'grandpa_lin', pose: 'wave', emote: 'sparkle', hop: true },
@@ -1524,12 +1524,12 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
     },
   ],
   endingTitle: '岁月长安 · 曙光坚果堡垒',
-  endingSubtitle: '以72小时筹谋筑铁壁，以一院烟火守春光',
+  endingSubtitle: '以72小时筹谋筑铁壁，以一院烟火守曙光',
   endingParagraphs: [
-    '极寒退去，全域丧尸彻底肃清。曾嚣张撬门的斑鬣狗王大强与抢粮团伙尽数落网，而白眉老柴犬爷爷与热血柴犬林越联手焊起的「坚果堡垒」，成了整个绒毛新世界津津乐道的传奇地标。',
+    '暗夜散尽，全域丧尸彻底肃清，官方救援车队正式进驻雾岭镇。曾嚣张撬门的斑鬣狗王大强与抢粮团伙尽数落网，而白眉老柴犬爷爷与热血柴犬林越联手焊起的「坚果堡垒」，成了整个绒毛新世界津津乐道的传奇地标。',
     '院墙上的铁丝网卸去了高压电流，缠上了盛开的向日葵与红彤彤的水培番茄；阿舟的灶台每天准时飘出红烧肉的香气，阿羽猫头鹰和灰狼队长陈哥成了小院最常登门的座上宾。',
     '上一世，林越睁着眼睛倒在安全区大门外几步之遥；这一世，他不仅护住了白眉老柴犬爷爷和每一位并肩同行的伙伴，更亲手把最温暖的安全区建在了自己的家里。',
   ],
   endingSystemRoast:
-    '【副本系统结案陈词】零下50°C屋里短袖涮火锅、无人机放《好运来》溜丧尸犬，本系统宣布授予你「绒毛末世基建狂魔」终身成就奖！150枚蜜罐币与曙光钢铁盾已到账，快回小屋炫耀吧！',
+    '【副本系统结案陈词】暴雨尸潮夜屋里淡定涮火锅、无人机放《好运来》溜丧尸犬，本系统宣布授予你「绒毛末世基建狂魔」终身成就奖！150枚蜜罐币与曙光钢铁盾已到账，快回小屋炫耀吧！',
 };

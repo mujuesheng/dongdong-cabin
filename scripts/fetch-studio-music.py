@@ -30,7 +30,7 @@ MAX_DURATION_SEC = 180.0
 FADE_IN_SEC = 1.2
 FADE_OUT_SEC = 3.5
 
-# 18 curated studio tracks: (output_filename, remote_incompetech_filename, scene_label)
+# 23 curated studio tracks: (output_filename, remote_incompetech_filename, scene_label)
 TRACKS: List[Tuple[str, str, str]] = [
     ("yard.mp3", "Porch Swing Days - slower.mp3", "小屋庭院 · Warm Acoustic Folk"),
     ("living.mp3", "Gymnopedie No 1.mp3", "一楼客厅 · Serene Studio Piano"),
@@ -45,6 +45,11 @@ TRACKS: List[Tuple[str, str, str]] = [
     ("market.mp3", "Night on the Docks - Sax.mp3", "福瑞夜市 · Warm Lantern-Lit Night Jazz Sax"),
     ("train.mp3", "Ghost Processional.mp3", "K404异常列车 · Creeping Rule-Horror Suspense"),
     ("dorm.mp3", "Nerves.mp3", "躺平发育宿舍 · Tense Survival Suspense"),
+    ("cabin_candy.mp3", "Dance Of The Sugar Plum Fairies.mp3", "甜心糖果屋8件套 · Fairytale Celesta Confectionery"),
+    ("cabin_space.mp3", "Floating Cities.mp3", "宇宙空间站8件套 · Dreamy Cosmic Space Ambience"),
+    ("cabin_magic.mp3", "Fairytale Waltz.mp3", "秘境魔法塔8件套 · Enchanting Arcane Harp & Celesta"),
+    ("cabin_sakura.mp3", "Eastern Thought.mp3", "和风樱花茶室8件套 · Serene Japanese Koto & Bamboo Flute"),
+    ("cabin_cyber.mp3", "Neon Laser Horizon.mp3", "赛博霓虹电竞房8件套 · Stylish Neon Synthwave Lounge"),
     ("dungeon_explore.mp3", "Deep Haze.mp3", "地牢离线兜底 · Explore"),
     ("dungeon_combat.mp3", "Movement Proposition.mp3", "地牢离线兜底 · Combat"),
     ("dungeon_reward.mp3", "Master of the Feast.mp3", "地牢离线兜底 · Reward / Treasure"),

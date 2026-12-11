@@ -811,6 +811,7 @@ class WeaponSfxEngine {
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private buffers = new Map<WeaponSfxClipId, AudioBuffer>();
+  private trimOffsets = new Map<WeaponSfxClipId, number>();
   private loadingPromises = new Map<WeaponSfxClipId, Promise<AudioBuffer | null>>();
   private rawArrayBuffers = new Map<WeaponSfxClipId, ArrayBuffer>();
   private lastPlayedMs = new Map<string, number>();
@@ -827,7 +828,11 @@ class WeaponSfxEngine {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx({ latencyHint: 'interactive' });
+      } catch {
+        this.ctx = new AudioCtx();
+      }
       this.compressor = this.ctx.createDynamicsCompressor();
       this.compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
       this.compressor.knee.setValueAtTime(16, this.ctx.currentTime);
@@ -901,6 +906,7 @@ class WeaponSfxEngine {
         const decoded = await ctx.decodeAudioData(raw.slice(0));
         this.rawArrayBuffers.delete(clipId);
         this.buffers.set(clipId, decoded);
+        this.trimOffsets.set(clipId, this.computeTransientOffsetSec(decoded));
         return decoded;
       } catch {
         return null;
@@ -911,6 +917,44 @@ class WeaponSfxEngine {
 
     this.loadingPromises.set(clipId, promise);
     return promise;
+  }
+
+  /**
+   * Scans decoded PCM samples to skip any leading silence or slow pre-roll air
+   * in CC0 foley clips so every weapon attack fires at its exact transient peak
+   * the instant the player presses the attack key (0ms sync lag).
+   */
+  private computeTransientOffsetSec(buffer: AudioBuffer): number {
+    const chCount = buffer.numberOfChannels;
+    const len = buffer.length;
+    if (chCount === 0 || len === 0 || buffer.sampleRate <= 0) return 0;
+
+    let peak = 0;
+    for (let c = 0; c < chCount; c++) {
+      const data = buffer.getChannelData(c);
+      for (let i = 0; i < len; i += 2) {
+        const a = Math.abs(data[i]);
+        if (a > peak) peak = a;
+      }
+    }
+    if (peak < 0.01) return 0;
+
+    // Trigger right as the real swing/crack transient begins (>= 18% of peak, min 0.03)
+    const threshold = Math.max(0.03, peak * 0.18);
+    let firstIdx = 0;
+    outer: for (let i = 0; i < len; i++) {
+      for (let c = 0; c < chCount; c++) {
+        if (Math.abs(buffer.getChannelData(c)[i]) >= threshold) {
+          firstIdx = i;
+          break outer;
+        }
+      }
+    }
+
+    // Step back 2.5ms for a smooth clickless attack ramp; never cut past last 60ms
+    const rawSec = firstIdx / buffer.sampleRate;
+    const maxSafeTrim = Math.max(0, buffer.duration - 0.06);
+    return Math.max(0, Math.min(maxSafeTrim, rawSec - 0.0025));
   }
 
   private checkThrottle(key: string, minIntervalMs: number): boolean {
@@ -991,7 +1035,7 @@ class WeaponSfxEngine {
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
 
-    const minMs = Math.max(38, opts.minIntervalMs ?? 38);
+    const minMs = Math.max(22, opts.minIntervalMs ?? 24);
     const tKey = opts.throttleKey ?? clipId;
     if (!this.checkThrottle(tKey, minMs)) return;
 
@@ -1020,12 +1064,18 @@ class WeaponSfxEngine {
     const finalGain = Math.max(0.001, Math.min(1.2, opts.gain * volScale));
 
     const now = ctx.currentTime + (opts.delaySec ?? 0);
+    const trimOffset = this.trimOffsets.get(clipId) ?? 0;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.setValueAtTime(finalRate, now);
 
     const gainNode = ctx.createGain();
-    gainNode.gain.setValueAtTime(finalGain, now);
+    if (trimOffset > 0.002) {
+      gainNode.gain.setValueAtTime(0.001, now);
+      gainNode.gain.linearRampToValueAtTime(finalGain, now + 0.0025);
+    } else {
+      gainNode.gain.setValueAtTime(finalGain, now);
+    }
 
     if (opts.filterType && opts.filterFreq) {
       const filter = ctx.createBiquadFilter();
@@ -1048,7 +1098,7 @@ class WeaponSfxEngine {
       gainNode.disconnect();
     };
 
-    src.start(now);
+    src.start(now, trimOffset);
   }
 
   /**

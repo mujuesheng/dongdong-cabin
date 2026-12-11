@@ -15,6 +15,8 @@ import {
   shadeHex,
 } from './pixelRenderer';
 import { getCarriageByIndex } from './anomalyTrainData';
+import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
+import type { StoryRenderActor } from './storyTheaterTypes';
 
 export const TRAIN_W = 640;
 export const TRAIN_H = 360;
@@ -43,6 +45,37 @@ export interface TrainRenderState {
   nearbyHotspotId: string | null;
   character: CharacterConfig;
   endingDawnProgress: number; // 0..1
+  /** Koi-Density theatrical cast actors performing inside this carriage */
+  storyActors?: StoryRenderActor[];
+  /** Custom clue hotspots for pure-story exploration mode (overrides legacy TRAIN_CARRIAGES hotspots when provided) */
+  storyClues?: {
+    id: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    emoji: string;
+    label: string;
+    inspected: boolean;
+    required: boolean;
+  }[];
+  /** Optional unlocked right-side exit door beacon when carriage chapter is complete */
+  nextDoorBeacon?: { x: number; y: number; label: string } | null;
+  /** Optional player click-to-walk destination ripple */
+  walkTargetX?: number | null;
+  /** Player theatrical hop offset (px upward) & speaking highlight */
+  playerHopY?: number;
+  playerSpeaking?: boolean;
+  playerName?: string;
+  /** Purely atmospheric storytelling cue */
+  stageCue?:
+    | 'none'
+    | 'flicker'
+    | 'blackout_brief'
+    | 'red_glow'
+    | 'mist_drift'
+    | 'steam_hiss'
+    | 'dawn_burst';
 }
 
 // Cached offscreen darkness & flashlight mask canvas (640x360, zero per-frame alloc)
@@ -1405,7 +1438,318 @@ function drawLocomotiveCarriage(ctx: CanvasRenderingContext2D, state: TrainRende
 }
 
 // ============================================================================
-// Interactive Hotspot Affordance Brackets & Label Pill
+// Story Exploration Mode: Walk Beacon, Story Clue Hotspots & Exit Door Plaque
+// ============================================================================
+
+function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number) {
+  const wx = Math.round(targetX);
+  const wy = TRAIN_FLOOR_Y;
+
+  ctx.save();
+  // Warm golden floor halo
+  drawLayeredGlow(ctx, wx, wy, 20, 7, 251, 191, 36, 0.24, 3);
+
+  // Two staggered concentric expanding pixel-crisp golden rings
+  for (let i = 0; i < 2; i++) {
+    const phase = (time * 1.55 + i * 0.5) % 1;
+    const rx = Math.max(3, Math.round(5 + phase * 16));
+    const ry = Math.max(2, Math.round(2 + phase * 5.2));
+    const alpha = (1 - phase) * 0.85;
+    ctx.strokeStyle = `rgba(254, 240, 138, ${alpha.toFixed(2)})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(wx, wy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Crisp inner golden anchor ring + center pip
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(wx, wy, 6, 2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  rect(ctx, wx - 1, wy - 1, 2, 2, '#fef08a');
+
+  // Subtle bobbing downward golden pixel chevron above target
+  const bob = Math.round(Math.sin(time * 5.5) * 2);
+  const cy = wy - 9 + bob;
+  rect(ctx, wx - 3, cy - 2, 7, 1, '#120b1e');
+  rect(ctx, wx - 2, cy - 1, 5, 1, '#f59e0b');
+  rect(ctx, wx - 1, cy, 3, 1, '#fef08a');
+  px(ctx, wx, cy + 1, '#ffffff');
+  ctx.restore();
+}
+
+function drawSteppedPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  bgFill: string,
+  borderCol: string,
+  topRimCol: string
+) {
+  // Stepped rounded dark outer outline
+  ctx.fillStyle = '#120b1e';
+  ctx.fillRect(x, y - 2, w, h + 4);
+  ctx.fillRect(x - 2, y, w + 4, h);
+  ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+  // Crisp inner colored border
+  ctx.fillStyle = borderCol;
+  ctx.fillRect(x, y - 1, w, h + 2);
+  ctx.fillRect(x - 1, y, w + 2, h);
+  // Body fill + top rim sheen
+  ctx.fillStyle = bgFill;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = topRimCol;
+  ctx.fillRect(x + 1, y, w - 2, 1);
+}
+
+function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
+  const t = state.time;
+
+  if (state.storyClues && state.storyClues.length > 0) {
+    ctx.save();
+    for (const clue of state.storyClues) {
+      const isHovered = state.hoveredHotspotId === clue.id;
+      const isNearby = state.nearbyHotspotId === clue.id;
+      const active = isHovered || isNearby;
+      const cx = Math.round(clue.x + clue.w / 2);
+
+      if (!clue.inspected) {
+        const pulse = 0.72 + 0.28 * Math.sin(t * 4.4 + clue.x * 0.03);
+        const bob = Math.round(Math.sin(t * 4.0 + clue.x * 0.05) * 2.5);
+
+        // Subtle translucent highlight frame inside clue rect (stronger when hovered or nearby)
+        ctx.fillStyle = active
+          ? `rgba(251, 191, 36, ${(0.18 * pulse).toFixed(3)})`
+          : `rgba(251, 191, 36, ${(0.06 * pulse).toFixed(3)})`;
+        ctx.fillRect(clue.x, clue.y, clue.w, clue.h);
+
+        // Crisp corner highlight frame brackets
+        const x1 = clue.x - 2;
+        const y1 = clue.y - 2;
+        const x2 = clue.x + clue.w + 2;
+        const y2 = clue.y + clue.h + 2;
+        const arm = active ? 8 : 6;
+        const bracketCol = active
+          ? '#fef08a'
+          : clue.required
+          ? `rgba(251, 191, 36, ${(0.75 * pulse).toFixed(2)})`
+          : `rgba(245, 158, 11, ${(0.58 * pulse).toFixed(2)})`;
+
+        if (active) {
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x1 + 0.5, y1 + 0.5, x2 - x1 - 1, y2 - y1 - 1);
+        }
+
+        ctx.fillStyle = bracketCol;
+        ctx.fillRect(x1, y1, arm, 2);
+        ctx.fillRect(x1, y1, 2, arm);
+        ctx.fillRect(x2 - arm, y1, arm, 2);
+        ctx.fillRect(x2 - 2, y1, 2, arm);
+        ctx.fillRect(x1, y2 - 2, arm, 2);
+        ctx.fillRect(x1, y2 - arm, 2, arm);
+        ctx.fillRect(x2 - arm, y2 - 2, arm, 2);
+        ctx.fillRect(x2 - 2, y2 - arm, 2, arm);
+
+        // Floating bobbing golden/amber diamond + sparkle beacon
+        const beaconY = Math.max(66, Math.round(clue.y - 8)) + bob;
+        drawLayeredGlow(
+          ctx,
+          cx,
+          beaconY,
+          active ? 19 : 13,
+          active ? 15 : 10,
+          251,
+          191,
+          36,
+          active ? 0.42 : 0.24 * pulse,
+          3
+        );
+        // Dark outline diamond
+        rect(ctx, cx - 1, beaconY - 5, 3, 11, '#120b1e');
+        rect(ctx, cx - 3, beaconY - 3, 7, 7, '#120b1e');
+        rect(ctx, cx - 5, beaconY - 1, 11, 3, '#120b1e');
+        // Golden amber body
+        rect(ctx, cx, beaconY - 4, 1, 9, '#f59e0b');
+        rect(ctx, cx - 2, beaconY - 2, 5, 5, '#fbbf24');
+        rect(ctx, cx - 4, beaconY, 9, 1, '#f59e0b');
+        // Bright specular center
+        rect(ctx, cx - 1, beaconY - 2, 2, 2, '#fef08a');
+        px(ctx, cx - 1, beaconY - 2, '#ffffff');
+        // Twinkling sparkle rays flanking the diamond
+        if (Math.sin(t * 6.4 + clue.x) > -0.25) {
+          const spX = cx + 7;
+          const spY = beaconY - 4;
+          rect(ctx, spX - 2, spY, 5, 1, '#fef08a');
+          rect(ctx, spX, spY - 2, 1, 5, '#fef08a');
+          px(ctx, spX, spY, '#ffffff');
+        }
+        if (active && Math.sin(t * 6.4 + clue.x + 2.1) > -0.35) {
+          const spX = cx - 8;
+          const spY = beaconY + 2;
+          rect(ctx, spX - 1, spY, 3, 1, '#fde68a');
+          rect(ctx, spX, spY - 1, 1, 3, '#fde68a');
+        }
+
+        // Compact pill label (font: 700 10px) cleanly above the clue
+        const labelText = clue.emoji ? `${clue.emoji} ${clue.label}` : clue.label;
+        ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+        const textW = Math.ceil(ctx.measureText(labelText).width);
+        const pillW = Math.max(46, Math.min(168, textW + 14));
+        const pillH = 16;
+        const pillX = Math.max(8, Math.min(TRAIN_W - pillW - 8, Math.round(cx - pillW / 2)));
+        const pillY = Math.max(44, beaconY - 23);
+
+        drawSteppedPill(
+          ctx,
+          pillX,
+          pillY,
+          pillW,
+          pillH,
+          active ? 'rgba(34, 22, 50, 0.94)' : 'rgba(18, 14, 32, 0.86)',
+          active ? '#fde047' : clue.required ? '#d97706' : '#b45309',
+          active ? 'rgba(254, 249, 195, 0.75)' : 'rgba(251, 191, 36, 0.42)'
+        );
+        ctx.fillStyle = active ? '#fef9c3' : '#fde68a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
+      } else {
+        // Inspected clue: soft calm emerald tint + crisp emerald ✓ badge
+        ctx.fillStyle = active ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.05)';
+        ctx.fillRect(clue.x, clue.y, clue.w, clue.h);
+
+        if (active) {
+          const x1 = clue.x - 1;
+          const y1 = clue.y - 1;
+          const x2 = clue.x + clue.w + 1;
+          const y2 = clue.y + clue.h + 1;
+          const arm = 5;
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
+          ctx.fillRect(x1, y1, arm, 1);
+          ctx.fillRect(x1, y1, 1, arm);
+          ctx.fillRect(x2 - arm, y1, arm, 1);
+          ctx.fillRect(x2 - 1, y1, 1, arm);
+          ctx.fillRect(x1, y2 - 1, arm, 1);
+          ctx.fillRect(x1, y2 - arm, 1, arm);
+          ctx.fillRect(x2 - arm, y2 - 1, arm, 1);
+          ctx.fillRect(x2 - 1, y2 - arm, 1, arm);
+        }
+
+        const badgeY = Math.max(54, Math.round(clue.y - 4));
+        drawLayeredGlow(ctx, cx, badgeY, 10, 10, 16, 185, 129, active ? 0.28 : 0.14, 2);
+        // Stepped rounded emerald ✓ badge (13x13)
+        const bx = cx - 6;
+        const by = badgeY - 6;
+        drawSteppedPill(
+          ctx,
+          bx,
+          by,
+          13,
+          13,
+          '#065f46',
+          active ? '#6ee7b7' : '#34d399',
+          'rgba(167, 243, 208, 0.55)'
+        );
+        // Crisp pixel checkmark inside badge
+        rect(ctx, bx + 3, by + 6, 2, 2, '#ecfdf5');
+        rect(ctx, bx + 4, by + 7, 2, 2, '#ecfdf5');
+        rect(ctx, bx + 6, by + 6, 2, 2, '#ecfdf5');
+        rect(ctx, bx + 7, by + 5, 2, 2, '#ecfdf5');
+        rect(ctx, bx + 8, by + 4, 2, 2, '#a7f3d0');
+
+        // On hover/nearby, also display compact emerald pill label so player can re-read clue
+        if (active) {
+          const labelText = `✓ ${clue.label}`;
+          ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+          const textW = Math.ceil(ctx.measureText(labelText).width);
+          const pillW = Math.max(46, Math.min(168, textW + 14));
+          const pillH = 16;
+          const pillX = Math.max(8, Math.min(TRAIN_W - pillW - 8, Math.round(cx - pillW / 2)));
+          const pillY = Math.max(44, by - 20);
+          drawSteppedPill(
+            ctx,
+            pillX,
+            pillY,
+            pillW,
+            pillH,
+            'rgba(8, 32, 26, 0.90)',
+            '#34d399',
+            'rgba(167, 243, 208, 0.55)'
+          );
+          ctx.fillStyle = '#a7f3d0';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // Unlocked Right-Side Exit Door Beacon when carriage chapter is complete
+  if (state.nextDoorBeacon) {
+    const b = state.nextDoorBeacon;
+    const pulse = 0.68 + 0.32 * Math.sin(t * 4.6);
+    const slide = Math.round(Math.sin(t * 5.4) * 3);
+    const ax = Math.min(614, Math.round(b.x));
+    const ay = Math.round(b.y);
+
+    ctx.save();
+    // Warm golden glow enveloping right bulkhead exit door
+    drawLayeredGlow(ctx, Math.max(598, ax), Math.max(168, ay), 36, 54, 251, 191, 36, 0.28 * pulse, 4);
+
+    // Pulsing warm golden pixel right-arrow pointing into the exit door
+    const arrowX = Math.min(606, ax - 4) + slide;
+    const arrowY = ay + 6;
+    // Outline
+    rect(ctx, arrowX - 11, arrowY - 3, 12, 7, '#120b1e');
+    rect(ctx, arrowX, arrowY - 7, 3, 15, '#120b1e');
+    rect(ctx, arrowX + 3, arrowY - 5, 3, 11, '#120b1e');
+    rect(ctx, arrowX + 6, arrowY - 3, 3, 7, '#120b1e');
+    rect(ctx, arrowX + 9, arrowY - 1, 2, 3, '#120b1e');
+    // Golden shaft & head
+    rect(ctx, arrowX - 10, arrowY - 2, 11, 5, '#f59e0b');
+    rect(ctx, arrowX - 9, arrowY - 1, 10, 2, '#fef08a');
+    rect(ctx, arrowX + 1, arrowY - 6, 2, 13, '#fbbf24');
+    rect(ctx, arrowX + 3, arrowY - 4, 2, 9, '#fef08a');
+    rect(ctx, arrowX + 5, arrowY - 2, 2, 5, '#fef08a');
+    rect(ctx, arrowX + 7, arrowY - 1, 2, 3, '#ffffff');
+
+    // Crisp `🚪 前往下一节` plaque cleanly anchored on the right bulkhead
+    const rawLabel = (b.label || '前往下一节').trim();
+    const plaqueText = rawLabel.includes('🚪') ? rawLabel : `🚪 ${rawLabel}`;
+    ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+    const textW = Math.ceil(ctx.measureText(plaqueText).width);
+    const pillW = Math.max(78, Math.min(168, textW + 16));
+    const pillH = 18;
+    const pillX = Math.max(8, Math.min(TRAIN_W - pillW - 6, Math.round(ax - pillW / 2)));
+    const pillY = Math.max(46, Math.min(TRAIN_FLOOR_Y - 44, ay - 26));
+
+    drawSteppedPill(
+      ctx,
+      pillX,
+      pillY,
+      pillW,
+      pillH,
+      'rgba(32, 20, 44, 0.94)',
+      pulse > 0.84 ? '#fef08a' : '#fbbf24',
+      'rgba(254, 249, 195, 0.85)'
+    );
+    ctx.fillStyle = '#fef3c7';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(plaqueText, pillX + Math.floor(pillW / 2), pillY + 9);
+    ctx.restore();
+  }
+}
+
+// ============================================================================
+// Interactive Hotspot Affordance Brackets & Label Pill (Legacy Mode)
 // ============================================================================
 
 function drawHotspotHighlights(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
@@ -1451,17 +1795,244 @@ function drawHotspotHighlights(ctx: CanvasRenderingContext2D, state: TrainRender
 // Darkness Mask, Directional Flashlight Beam, Dawn Rays, Eyes Closed, Low SAN
 // ============================================================================
 
+function drawStageCueOverlay(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
+  const cue = state.stageCue;
+  if (!cue || cue === 'none') return;
+  const t = state.time;
+
+  ctx.save();
+  switch (cue) {
+    case 'flicker': {
+      const wave = 0.5 + 0.5 * Math.sin(t * 9.5) * Math.cos(t * 4.3);
+      const warmPhase = Math.sin(t * 6.2) >= 0;
+      const r = warmPhase ? 253 : 186;
+      const g = warmPhase ? 224 : 230;
+      const b = warmPhase ? 130 : 253;
+      const alpha = (warmPhase ? 0.08 : 0.07) + wave * 0.09;
+      for (const lx of [150, 320, 490]) {
+        drawLightCone(ctx, lx, 38, 34, 154, 190, r, g, b, alpha);
+      }
+      ctx.fillStyle = `rgba(${r},${g},${b},${(0.05 + wave * 0.05).toFixed(3)})`;
+      ctx.fillRect(36, 40, 558, 14);
+      break;
+    }
+
+    case 'blackout_brief': {
+      // Glowing carriage emergency guide strips along roof trim & floor skirting
+      const stripPulse = 0.65 + 0.35 * Math.sin(t * 4.0);
+      for (const sx of [78, 174, 270, 366, 462, 554]) {
+        // Floor emergency emerald-amber guide bar
+        rect(ctx, sx, 255, 16, 2, '#34d399');
+        px(ctx, sx + 7, 255, '#ecfdf5');
+        drawLayeredGlow(ctx, sx + 8, 256, 18, 8, 52, 211, 153, 0.22 * stripPulse, 3);
+        // Subtle ceiling emergency marker
+        rect(ctx, sx + 4, 41, 8, 2, '#f59e0b');
+        drawLayeredGlow(ctx, sx + 8, 42, 14, 7, 251, 191, 36, 0.16 * stripPulse, 2);
+      }
+      // Warm cozy player lantern aura
+      const lanternY = TRAIN_FLOOR_Y - 22 - (state.playerHopY ?? 0);
+      drawLayeredGlow(ctx, state.playerX, lanternY, 82, 70, 253, 212, 118, 0.24, 5);
+      drawLayeredGlow(ctx, state.playerX, lanternY, 34, 30, 254, 240, 138, 0.18, 3);
+      break;
+    }
+
+    case 'red_glow': {
+      const pulse = 0.55 + 0.45 * Math.sin(t * 3.2);
+      // Right corridor bulkhead crimson lantern spill
+      drawLayeredGlow(ctx, 610, 152, 76, 98, 220, 38, 38, 0.26 * pulse, 5);
+      // Angled crimson light wash along right corridor floor
+      ctx.fillStyle = `rgba(220, 38, 38, ${(0.12 * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(596, 120);
+      ctx.lineTo(TRAIN_W, 120);
+      ctx.lineTo(TRAIN_W, 316);
+      ctx.lineTo(486, 316);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle mirrored crimson edge hint on left bulkhead
+      drawLayeredGlow(ctx, 26, 164, 38, 66, 220, 38, 38, 0.14 * pulse, 4);
+      break;
+    }
+
+    case 'mist_drift': {
+      // Drifting layered translucent teal-blue floor fog wisps
+      for (let i = 0; i < 8; i++) {
+        const speed = 18 + (i % 3) * 10;
+        const fx = ((i * 96 - t * speed) % (TRAIN_W + 140) + (TRAIN_W + 140)) % (TRAIN_W + 140) - 70;
+        const fy = 264 + (i % 4) * 12 + Math.round(Math.sin(t * 1.4 + i) * 3);
+        const rx = 56 + (i % 3) * 20;
+        const ry = 13 + (i % 2) * 6;
+        drawLayeredGlow(ctx, fx, fy, rx, ry, 94, 212, 222, 0.16, 3);
+      }
+      // Crisp horizontal pixel mist ribbons drifting near floor
+      for (let s = 0; s < 14; s++) {
+        const sx =
+          ((s * 54 - t * (26 + (s % 4) * 7)) % (TRAIN_W + 60) + (TRAIN_W + 60)) % (TRAIN_W + 60) - 30;
+        const sy = 256 + ((s * 17) % 52);
+        const sw = 18 + (s % 4) * 10;
+        ctx.fillStyle =
+          s % 2 === 0 ? 'rgba(165, 243, 252, 0.14)' : 'rgba(103, 232, 249, 0.11)';
+        ctx.fillRect(Math.round(sx), sy, sw, 2);
+        ctx.fillRect(Math.round(sx) + 4, sy - 2, Math.max(6, sw - 10), 1);
+      }
+      break;
+    }
+
+    case 'steam_hiss': {
+      // Rising white pixel steam puffs from brass pipes
+      const vents =
+        state.carriageIndex === 5
+          ? [
+              { x: 180, y: 138 },
+              { x: 234, y: 138 },
+              { x: 390, y: 256 },
+            ]
+          : [
+              { x: 108, y: 256 },
+              { x: 314, y: 256 },
+              { x: 510, y: 256 },
+            ];
+      for (let vIdx = 0; vIdx < vents.length; vIdx++) {
+        const v = vents[vIdx];
+        for (let p = 0; p < 7; p++) {
+          const life = (t * 0.72 + p * 0.143 + vIdx * 0.27) % 1;
+          const drift = Math.sin(life * 5.2 + p * 1.7 + vIdx) * (6 + life * 10);
+          const px0 = Math.round(v.x + drift);
+          const py0 = Math.round(v.y - life * 112);
+          const alpha = Math.sin(life * Math.PI) * 0.42;
+          if (alpha <= 0.02) continue;
+          const r = Math.round(6 + life * 14);
+          drawLayeredGlow(ctx, px0, py0, r, Math.round(r * 0.72), 241, 245, 249, alpha, 3);
+          // Crisp micro-pixel steam flecks
+          ctx.fillStyle = `rgba(248, 250, 252, ${(alpha * 1.25).toFixed(2)})`;
+          const sz = life < 0.45 ? 3 : 2;
+          ctx.fillRect(px0 - 1, py0 - 1, sz, sz);
+          ctx.fillRect(px0 + 4, py0 + 2, 2, 2);
+        }
+      }
+      break;
+    }
+
+    case 'dawn_burst': {
+      // Radiant golden sunrise diagonal light shafts + floating golden dust motes
+      for (let ray = 0; ray < 5; ray++) {
+        const shimmer = 0.8 + 0.2 * Math.sin(t * 1.9 + ray * 1.3);
+        const rx = 84 + ray * 118;
+        ctx.fillStyle = `rgba(255, 228, 148, ${(0.17 * shimmer).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(rx, 46);
+        ctx.lineTo(rx + 66, 46);
+        ctx.lineTo(rx - 28, 316);
+        ctx.lineTo(rx - 102, 316);
+        ctx.closePath();
+        ctx.fill();
+
+        // Brighter inner golden core beam
+        ctx.fillStyle = `rgba(255, 247, 205, ${(0.12 * shimmer).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(rx + 18, 46);
+        ctx.lineTo(rx + 46, 46);
+        ctx.lineTo(rx - 44, 316);
+        ctx.lineTo(rx - 76, 316);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Warm sunrise ambient bloom
+      ctx.fillStyle = 'rgba(255, 214, 130, 0.14)';
+      ctx.fillRect(0, 0, TRAIN_W, TRAIN_H);
+
+      // Floating golden dust motes drifting across the shafts
+      for (let m = 0; m < 26; m++) {
+        const mx =
+          ((m * 43 + t * (9 + (m % 4) * 3) + Math.sin(t * 1.3 + m) * 14) % (TRAIN_W - 40)) + 20;
+        const my =
+          ((m * 31 - t * (6 + (m % 3) * 2)) % 240 + 240) % 240 + 54;
+        const twinkle = 0.45 + 0.55 * Math.sin(t * 3.8 + m * 2.1);
+        const sz = m % 4 === 0 ? 2 : 1;
+        ctx.fillStyle =
+          m % 3 === 0
+            ? `rgba(255, 255, 255, ${(0.75 * twinkle).toFixed(2)})`
+            : `rgba(254, 240, 138, ${(0.82 * twinkle).toFixed(2)})`;
+        ctx.fillRect(Math.round(mx), Math.round(my), sz, sz);
+      }
+      break;
+    }
+
+    default:
+      break;
+  }
+  ctx.restore();
+}
+
+function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
+  if (!state.playerName || state.eyesClosed) return;
+  const label = state.playerName;
+  const speaking = Boolean(state.playerSpeaking);
+  const cx = Math.round(state.playerX);
+
+  ctx.save();
+  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
+  const tw = Math.ceil(ctx.measureText(label).width);
+  const pillW = Math.max(36, tw + (speaking ? 16 : 12));
+  const pillH = 13;
+  const pillX = Math.max(6, Math.min(TRAIN_W - pillW - 6, Math.round(cx - pillW / 2)));
+  const pillY = TRAIN_FLOOR_Y + 6;
+
+  const borderCol = speaking ? '#fbbf24' : '#38bdf8';
+  const topHighlight = speaking ? 'rgba(254, 240, 138, 0.75)' : 'rgba(125, 211, 252, 0.45)';
+  const bgFill = speaking ? 'rgba(28, 18, 44, 0.92)' : 'rgba(15, 10, 28, 0.84)';
+
+  // Crisp stepped rounded nameplate pill (matches drawKoiActorOverlay)
+  ctx.fillStyle = borderCol;
+  ctx.fillRect(pillX, pillY - 1, pillW, pillH + 2);
+  ctx.fillRect(pillX - 1, pillY, pillW + 2, pillH);
+  ctx.fillStyle = bgFill;
+  ctx.fillRect(pillX, pillY, pillW, pillH);
+  ctx.fillStyle = topHighlight;
+  ctx.fillRect(pillX + 1, pillY, pillW - 2, 1);
+
+  if (speaking) {
+    const blinkPip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
+    rect(ctx, pillX + 3, pillY + 6, 2, 2, blinkPip);
+    rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, blinkPip);
+  }
+
+  ctx.fillStyle = speaking ? '#fef08a' : '#e0f2fe';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, pillX + Math.floor(pillW / 2), pillY + 7);
+  ctx.restore();
+}
+
 function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
   const idx = state.carriageIndex;
   const dawn = clamp01(state.endingDawnProgress);
   const t = state.time;
+  const isStoryMode = state.storyClues !== undefined || state.stageCue !== undefined;
+  const briefBlackout = state.stageCue === 'blackout_brief';
 
   // Base darkness alpha per carriage & blackout state
-  let darkAlpha = idx === 2 ? 0.56 : idx === 4 ? 0.68 : idx === 5 ? 0.56 : 0.16;
-  if (state.blackoutActive) {
-    darkAlpha = 0.90;
-  } else if (state.flickerIntensity > 0) {
-    darkAlpha = Math.min(0.84, darkAlpha + state.flickerIntensity * 0.36);
+  let darkAlpha: number;
+  if (isStoryMode) {
+    // Story exploration mode: warm, atmospheric & readable (never pitch-black blind!)
+    darkAlpha = idx === 2 ? 0.22 : idx === 4 ? 0.26 : idx === 5 ? 0.22 : 0.10;
+    if (briefBlackout || state.blackoutActive) {
+      darkAlpha = 0.54;
+    } else if (state.stageCue === 'flicker') {
+      darkAlpha = Math.min(0.36, darkAlpha + 0.08 + 0.08 * Math.abs(Math.sin(t * 11.5) * Math.sin(t * 3.7)));
+    } else if (state.flickerIntensity > 0) {
+      darkAlpha = Math.min(0.42, darkAlpha + state.flickerIntensity * 0.18);
+    }
+    if (state.stageCue === 'dawn_burst') {
+      darkAlpha *= 0.15;
+    }
+  } else {
+    darkAlpha = idx === 2 ? 0.56 : idx === 4 ? 0.68 : idx === 5 ? 0.56 : 0.16;
+    if (state.blackoutActive) {
+      darkAlpha = 0.90;
+    } else if (state.flickerIntensity > 0) {
+      darkAlpha = Math.min(0.84, darkAlpha + state.flickerIntensity * 0.36);
+    }
   }
   darkAlpha *= 1 - dawn * 0.92;
 
@@ -1471,15 +2042,44 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
     if (mCtx) {
       mCtx.clearRect(0, 0, TRAIN_W, TRAIN_H);
       mCtx.globalCompositeOperation = 'source-over';
-      mCtx.fillStyle = `rgba(5, 8, 18, ${darkAlpha.toFixed(3)})`;
+      mCtx.fillStyle = isStoryMode
+        ? `rgba(10, 12, 26, ${darkAlpha.toFixed(3)})`
+        : `rgba(5, 8, 18, ${darkAlpha.toFixed(3)})`;
       mCtx.fillRect(0, 0, TRAIN_W, TRAIN_H);
 
       // Carve soft light pools using destination-out
       mCtx.globalCompositeOperation = 'destination-out';
 
       // Subtle visibility aura around the player so they are never lost in darkness
-      const playerAuraA = state.blackoutActive ? 0.42 : 0.72;
-      drawLayeredGlow(mCtx, state.playerX, TRAIN_FLOOR_Y - 22, 48, 52, 0, 0, 0, playerAuraA, 4);
+      const playerCenterY = TRAIN_FLOOR_Y - 22 - (state.playerHopY ?? 0);
+      if (isStoryMode) {
+        const auraRx = briefBlackout ? 88 : 74;
+        const auraRy = briefBlackout ? 76 : 64;
+        drawLayeredGlow(mCtx, state.playerX, playerCenterY, auraRx, auraRy, 0, 0, 0, 0.88, 4);
+        // Gentle visibility halos around performing story actors & unlocked door
+        if (state.storyActors) {
+          for (const actor of state.storyActors) {
+            drawLayeredGlow(
+              mCtx,
+              actor.x,
+              actor.y - 24,
+              actor.isSpeaking ? 62 : 44,
+              actor.isSpeaking ? 56 : 42,
+              0,
+              0,
+              0,
+              actor.isSpeaking ? 0.82 : 0.58,
+              3
+            );
+          }
+        }
+        if (state.nextDoorBeacon) {
+          drawLayeredGlow(mCtx, state.nextDoorBeacon.x, state.nextDoorBeacon.y, 46, 56, 0, 0, 0, 0.78, 3);
+        }
+      } else {
+        const playerAuraA = state.blackoutActive ? 0.42 : 0.72;
+        drawLayeredGlow(mCtx, state.playerX, playerCenterY, 48, 52, 0, 0, 0, playerAuraA, 4);
+      }
 
       // Door status lamp glow cutout
       if (idx < 5) {
@@ -1487,7 +2087,7 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
       }
 
       // Carriage-specific cozy accent light cutouts when not in blackout
-      if (!state.blackoutActive) {
+      if (!state.blackoutActive && !briefBlackout) {
         if (idx === 1) {
           drawLayeredGlow(mCtx, 280, 204, 48, 40, 0, 0, 0, 0.8, 3);
         } else if (idx === 2) {
@@ -1503,7 +2103,7 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
       if (state.flashlightOn && !state.eyesClosed && !state.hiding) {
         const dir = state.facing === 'right' ? 1 : -1;
         const ox = Math.round(state.playerX + dir * 10);
-        const oy = TRAIN_FLOOR_Y - 22;
+        const oy = playerCenterY;
         const reach = 232;
         const layers = [
           { spread: 64, len: reach, alpha: 0.44 },
@@ -1532,7 +2132,7 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
   if (state.flashlightOn && !state.eyesClosed && !state.hiding && dawn < 0.75) {
     const dir = state.facing === 'right' ? 1 : -1;
     const ox = Math.round(state.playerX + dir * 10);
-    const oy = TRAIN_FLOOR_Y - 22;
+    const oy = TRAIN_FLOOR_Y - 22 - (state.playerHopY ?? 0);
     const beamLayers = [
       { spread: 56, len: 224, alpha: 0.06 },
       { spread: 34, len: 184, alpha: 0.09 },
@@ -1576,8 +2176,11 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
     ctx.fillRect(0, 0, TRAIN_W, TRAIN_H);
   }
 
+  // Cinematic storytelling stage cue atmospheric overlays (strictly zero canvas blur)
+  drawStageCueOverlay(ctx, state);
+
   // Low SAN (< 50) subtle crimson peripheral vignette + calm drifting static motes (NEVER flashing!)
-  if (state.san < 50 && dawn < 0.6) {
+  if (state.san < 50 && dawn < 0.6 && !isStoryMode) {
     const severity = clamp01((50 - state.san) / 50) * (1 - dawn);
     const edgeA = severity * 0.24;
     // Layered outer crimson frame
@@ -1649,10 +2252,8 @@ export function renderAnomalyTrainCarriage(
   const dawn = clamp01(state.endingDawnProgress);
   const bob = dawn > 0.85 ? 0 : Math.sin(state.time * 7.2) > 0.78 ? 1 : 0;
 
-  // 1. Carriage shell (walls, curved riveted roof, racks, doors, perspective floor)
+  // 1. Existing Koi-Density carriage backdrop (01..06) & animated window scenery
   drawCarriageShell(ctx, state, bob);
-
-  // 2. Carriage-specific Koi-Fish-Density interior props
   switch (state.carriageIndex) {
     case 0:
       drawHardSeatCarriage(ctx, state, bob);
@@ -1675,60 +2276,143 @@ export function renderAnomalyTrainCarriage(
       break;
   }
 
-  // 3. Walkable Player Character (tucked behind curtain / suitcases when hiding!)
-  const timeMs = Math.max(0, state.time * 1000);
-  if (state.hiding) {
-    // Draw player softly crouched/tucked behind shelter (subtle presence indicator)
-    ctx.save();
-    ctx.globalAlpha = 0.28;
-    drawWorldCharacter(
-      ctx,
-      state.playerX,
-      TRAIN_FLOOR_Y + 4,
-      state.character,
-      state.facing,
-      false,
-      timeMs,
-      false
-    );
-    ctx.restore();
-  } else {
-    drawWorldCharacter(
-      ctx,
-      state.playerX,
-      TRAIN_FLOOR_Y,
-      state.character,
-      state.facing,
-      state.walking,
-      timeMs,
-      false
-    );
-    // Tiny brass handheld flashlight sprite in hand when flashlightOn
-    if (state.flashlightOn && !state.eyesClosed) {
-      const dir = state.facing === 'right' ? 1 : -1;
-      const fx = Math.round(state.playerX + dir * 8);
-      const fy = TRAIN_FLOOR_Y - 23;
-      bevelRect(ctx, fx - 3, fy - 2, 7, 4, '#64748b', '#0f172a');
-      px(ctx, fx + dir * 3, fy - 1, '#fef08a');
+  // 2. Floor walk-target beacon ripple (click-to-walk destination)
+  if (state.walkTargetX != null && !state.eyesClosed) {
+    drawWalkTargetBeacon(ctx, state.walkTargetX, state.time);
+  }
+
+  // 3. Story Clue Hotspots & Unlocked Exit Door Beacon (or legacy hotspot highlights)
+  if (!state.eyesClosed) {
+    if (state.storyClues !== undefined) {
+      drawStoryCluesAndDoorBeacon(ctx, state);
+    } else {
+      drawHotspotHighlights(ctx, state);
+      if (state.nextDoorBeacon) {
+        drawStoryCluesAndDoorBeacon(ctx, state);
+      }
     }
   }
 
-  // 4. Carriage 4 Patrolling Black Mist (rendered in aisle foreground layer)
+  // 4. Y-Sorted Cast + Player Layer
+  const timeMs = Math.max(0, state.time * 1000);
+  const hopY = state.playerHopY ?? 0;
+  const actors = state.storyActors ?? [];
+
+  type DepthEntity =
+    | { kind: 'actor'; y: number; order: number; actor: StoryRenderActor }
+    | { kind: 'player'; y: number; order: number };
+
+  const entities: DepthEntity[] = actors.map((actor, idx) => ({
+    kind: 'actor',
+    y: actor.y,
+    order: idx,
+    actor,
+  }));
+  entities.push({ kind: 'player', y: TRAIN_FLOOR_Y, order: 10000 });
+  entities.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.order - b.order));
+
+  for (const ent of entities) {
+    if (ent.kind === 'actor') {
+      drawKoiActorBody(ctx, ent.actor, state.time);
+    } else if (state.hiding) {
+      // Draw player softly crouched/tucked behind shelter (subtle presence indicator)
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      drawWorldCharacter(
+        ctx,
+        state.playerX,
+        TRAIN_FLOOR_Y + 4,
+        state.character,
+        state.facing,
+        false,
+        timeMs,
+        false
+      );
+      ctx.restore();
+    } else {
+      // Subtle golden ring underfoot when player is speaking
+      if (state.playerSpeaking) {
+        const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
+        drawLayeredGlow(
+          ctx,
+          state.playerX,
+          TRAIN_FLOOR_Y + 1,
+          22 * pulse,
+          7.5 * pulse,
+          251,
+          191,
+          36,
+          0.36,
+          3
+        );
+        ctx.save();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(
+          Math.round(state.playerX),
+          TRAIN_FLOOR_Y + 1,
+          Math.round(17 * pulse),
+          Math.round(5.4 * pulse),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Match Koi-Density cast height (~56px) in story theater mode so player never looks tiny beside NPCs!
+      const playerScale =
+        state.storyActors !== undefined || state.storyClues !== undefined ? 1.52 : 1.0;
+      ctx.save();
+      ctx.translate(Math.round(state.playerX), Math.round(TRAIN_FLOOR_Y - hopY));
+      if (playerScale !== 1.0) {
+        ctx.scale(playerScale, playerScale);
+      }
+      drawWorldCharacter(
+        ctx,
+        0,
+        0,
+        state.character,
+        state.facing,
+        state.walking,
+        timeMs,
+        false
+      );
+      ctx.restore();
+
+      // Tiny brass handheld flashlight sprite in hand when flashlightOn (scaled to player hand!)
+      if (state.flashlightOn && !state.eyesClosed) {
+        const dir = state.facing === 'right' ? 1 : -1;
+        const fx = Math.round(state.playerX + dir * Math.round(8 * playerScale));
+        const fy = Math.round(TRAIN_FLOOR_Y - hopY - Math.round(23 * playerScale));
+        bevelRect(ctx, fx - 3, fy - 2, 7, 4, '#64748b', '#0f172a');
+        px(ctx, fx + dir * 3, fy - 1, '#fef08a');
+      }
+    }
+  }
+
+  // Carriage 4 Patrolling Black Mist (legacy aisle foreground layer)
   if (state.carriageIndex === 4 && state.mistX !== null) {
     drawPatrollingBlackMist(ctx, state.mistX, state.time);
   }
 
-  // 5. Interactive Hotspot Brackets & Labels (before darkness so player sees affordance cleanly,
-  //    except during blackout/eyesClosed where tension stays high!)
-  if (!state.eyesClosed) {
-    drawHotspotHighlights(ctx, state);
-  }
-
-  // 6. Dynamic Lighting, Flashlight Mask, Dawn Sunbeams, Low-SAN Vignette & Eyes-Closed Overlay
+  // 5. Atmospheric Lighting & Cinematic Stage Cues (zero canvas blur)
   drawLightingAndAtmosphere(ctx, state);
 
-  // 7. Foreground diorama undercarriage framing
+  // Foreground diorama undercarriage framing
   drawForegroundFrame(ctx);
+
+  // 6. Top Unobstructed Actor Overlays (emotes & crisp nameplates cleanly above lighting!)
+  if (!state.eyesClosed) {
+    for (const actor of actors) {
+      drawKoiActorOverlay(ctx, actor, state.time);
+    }
+    if (state.playerName && !state.hiding) {
+      drawPlayerNameplate(ctx, state);
+    }
+  }
 
   ctx.restore();
 }

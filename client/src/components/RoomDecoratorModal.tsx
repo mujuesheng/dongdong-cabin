@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Dices, Paintbrush, Palette, Sparkles, X } from 'lucide-react';
+import { Check, Dices, Music, Paintbrush, Palette, Sparkles, X } from 'lucide-react';
 import {
   THEME_SETS,
+  getCompleteFurnitureSet,
   makeThemeDecor,
   type FurnitureStyleId,
   type RoomDecorConfig,
 } from '../lib/world';
+import { STUDIO_CABIN_THEME_TRACKS, STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import { soundEngine } from '../lib/sound';
 
 interface RoomDecoratorModalProps {
@@ -221,11 +223,14 @@ export function RoomDecoratorModal({
       counts.set(style, (counts.get(style) ?? 0) + 1);
     }
     const distinctCount = counts.size;
-    const matchedFullTheme =
-      distinctCount === 1
-        ? THEME_SETS.find((t) => t.id === decor.wallFloor) ?? null
-        : null;
-    return { counts, distinctCount, matchedFullTheme };
+    const completeSet = getCompleteFurnitureSet(decor);
+    const matchedFullTheme = completeSet
+      ? THEME_SETS.find((t) => t.id === completeSet) ?? null
+      : null;
+    const activeCabinTrack = completeSet
+      ? STUDIO_CABIN_THEME_TRACKS[completeSet]
+      : STUDIO_WORLD_TRACKS.living;
+    return { counts, distinctCount, completeSet, matchedFullTheme, activeCabinTrack };
   }, [decor]);
 
   if (!open) return null;
@@ -305,47 +310,82 @@ export function RoomDecoratorModal({
         {/* Scrollable Studio Body */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#fbf3df] p-4 text-[#3d2210] sm:space-y-5 sm:p-5">
           {/* Live Room Composition Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border-2 border-[#d4a66a] bg-[#fff8e7] px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[#593318]">
-              <Palette className="h-4 w-4 shrink-0 text-amber-700" />
-              <span>当前小屋方案：</span>
-              {decorSummary.matchedFullTheme ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#593318]/40 bg-[#fde08d] px-2.5 py-0.5 text-[11px] font-black text-[#3d2210]">
-                  <span>{decorSummary.matchedFullTheme.emoji}</span>
-                  <span>整套 · {decorSummary.matchedFullTheme.name}</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#c89454] bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-black text-[#754822]">
-                  <span>🎨 自由混搭 · {decorSummary.distinctCount} 种风格融合</span>
-                </span>
-              )}
-              {mixToast && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                  <span>✨ {mixToast}</span>
-                </span>
-              )}
+          <div className="space-y-2 rounded-xl border-2 border-[#d4a66a] bg-[#fff8e7] px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[#593318]">
+                <Palette className="h-4 w-4 shrink-0 text-amber-700" />
+                <span>当前小屋方案：</span>
+                {decorSummary.matchedFullTheme ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#593318]/40 bg-[#fde08d] px-2.5 py-0.5 text-[11px] font-black text-[#3d2210]">
+                    <span>{decorSummary.matchedFullTheme.emoji}</span>
+                    <span>整套 · {decorSummary.matchedFullTheme.name}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#c89454] bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-black text-[#754822]">
+                    <span>🎨 自由混搭 · {decorSummary.distinctCount} 种风格融合</span>
+                  </span>
+                )}
+                {mixToast && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                    <span>✨ {mixToast}</span>
+                  </span>
+                )}
+              </div>
+
+              {/* 8-slot mini live swatch indicator */}
+              <div className="flex flex-wrap items-center gap-1" aria-label="当前 8 处家具配色预览">
+                {SINGLE_ITEMS.map((item) => {
+                  const styleId = decor[item.key];
+                  const meta = THEME_VISUAL_META[styleId];
+                  const theme = THEME_SETS.find((t) => t.id === styleId);
+                  return (
+                    <span
+                      key={item.key}
+                      title={`${item.shortLabel}：${theme?.name ?? styleId}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#c89454]/80 bg-[#fffdf7] px-1.5 py-0.5 text-[10px] font-bold text-[#593318]"
+                    >
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-[2px] border border-[#593318]/40"
+                        style={{ backgroundColor: meta.dotColor }}
+                      />
+                      <span>{item.shortLabel}</span>
+                    </span>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* 8-slot mini live swatch indicator */}
-            <div className="flex flex-wrap items-center gap-1" aria-label="当前 8 处家具配色预览">
-              {SINGLE_ITEMS.map((item) => {
-                const styleId = decor[item.key];
-                const meta = THEME_VISUAL_META[styleId];
-                const theme = THEME_SETS.find((t) => t.id === styleId);
-                return (
-                  <span
-                    key={item.key}
-                    title={`${item.shortLabel}：${theme?.name ?? styleId}`}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#c89454]/80 bg-[#fffdf7] px-1.5 py-0.5 text-[10px] font-bold text-[#593318]"
-                  >
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-[2px] border border-[#593318]/40"
-                      style={{ backgroundColor: meta.dotColor }}
-                    />
-                    <span>{item.shortLabel}</span>
+            {/* Live Complete-Set BGM Linkage Status Bar */}
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-[11px] font-bold ${
+                decorSummary.completeSet && decorSummary.completeSet !== 'stardew'
+                  ? 'border-[#b45309]/50 bg-gradient-to-r from-[#fef3c7] via-[#fde68a]/70 to-[#fffbeb] text-[#593318]'
+                  : 'border-[#d4a66a]/80 bg-[#fffdf7] text-[#6b3e1f]'
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Music className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                {decorSummary.completeSet && decorSummary.matchedFullTheme ? (
+                  <span className="leading-snug">
+                    🎵 已触发「{decorSummary.matchedFullTheme.name}」8件套专属配乐：
+                    <span className="font-black text-[#3d2210]">
+                      {decorSummary.activeCabinTrack.title}
+                    </span>
+                    {decorSummary.completeSet === 'stardew' && (
+                      <span className="ml-1 text-[10px] font-semibold text-[#8b5a2b]">
+                        （初始原木小屋经典配乐）
+                      </span>
+                    )}
                   </span>
-                );
-              })}
+                ) : (
+                  <span className="leading-snug">
+                    🎵 当前为自由混搭 · 播放初始小屋音乐（集齐任意同系列 8 件家具可触发专属主题配乐）
+                  </span>
+                )}
+              </div>
+              <span className="shrink-0 rounded-full border border-[#c89454]/70 bg-[#fff8e7] px-2 py-0.5 text-[10px] font-semibold text-[#754822]">
+                {decorSummary.activeCabinTrack.instruments.replace(/\s*\(CC BY 4\.0\)\s*$/, '')}
+              </span>
             </div>
           </div>
 
@@ -364,6 +404,7 @@ export function RoomDecoratorModal({
             <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-3">
               {THEME_SETS.map((theme) => {
                 const meta = THEME_VISUAL_META[theme.id];
+                const themeTrack = STUDIO_CABIN_THEME_TRACKS[theme.id];
                 const matchedSlots = decorSummary.counts.get(theme.id) ?? 0;
                 const isFullMatch = matchedSlots === SINGLE_ITEMS.length;
 
@@ -436,6 +477,21 @@ export function RoomDecoratorModal({
                     <p className="line-clamp-2 text-[11px] leading-relaxed font-medium text-[#754822]">
                       {theme.desc}
                     </p>
+
+                    <div
+                      className={`flex items-center gap-1 truncate rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                        isFullMatch
+                          ? 'border-[#593318]/35 bg-[#fff5d6]/90 text-[#3d2210]'
+                          : 'border-[#d4a66a]/70 bg-[#fff6e0]/75 text-[#754822]'
+                      }`}
+                      title={`8件套专属配乐：${themeTrack.title}`}
+                    >
+                      <span className="shrink-0">🎵</span>
+                      <span className="truncate">
+                        {theme.id === 'stardew' ? '初始曲：' : '专属曲：'}
+                        {themeTrack.title}
+                      </span>
+                    </div>
                   </button>
                 );
               })}

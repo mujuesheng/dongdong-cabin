@@ -107,7 +107,7 @@ const ZHAOSHENG_FORTUNES = [
 
 const FORTRESS_SUPPLY_REPORTS = [
   '清点完成：午餐肉罐头 ×208、饮用纯净水 ×36箱、急救医疗包 ×12、柴犬特供牛肉干 ×15袋！',
-  '清点完成：屋顶水培奶油白菜长势喜人，备用柴油满箱，暖宝宝库存可撑过三个暴雪寒冬！',
+  '清点完成：屋顶水培奶油白菜长势喜人，备用柴油满箱，净水滤芯与电池储备可撑过整整三年！',
   '清点完成：爷爷刚补焊完三根防盗工字钢，壁炉松木干柴堆得像小山一样高！',
   '清点完成：发现一箱林越偷偷藏起来的黄桃罐头与蜂蜜小饼干，全员士气 +50%！',
 ];
@@ -1835,7 +1835,7 @@ export function PixelStoryLandmarkHub({
                 <div className="mb-1 text-[11px] font-black text-emerald-950">📦 副本序幕导览</div>
                 <ul className="space-y-1 text-[11px] font-bold text-emerald-900">
                   <li>• 灾前 72 小时争分夺秒：从零规划物资筹备与老宅防线；</li>
-                  <li>• 当风雪与危机接踵而至，每一次取舍都将改写爷孙俩的命运；</li>
+                  <li>• 当丧尸灾变与危机接踵而至，每一次取舍都将改写爷孙俩的命运；</li>
                   <li>• 11 幕像素求生演出 + 14 种沙雕死法图鉴，通关赢 🛡️ 曙光钢铁盾 & +150 🍯！</li>
                 </ul>
               </div>
@@ -1946,11 +1946,11 @@ export function PixelStoryLandmarkHub({
                 </div>
               </div>
               <div className="rounded-xl border border-[#c89454]/60 bg-[#fff7e2] p-3 text-[11px] font-bold">
-                🍅 在培作物：雪岭小番茄（即将挂果）、抗寒奶油白菜（鲜嫩可摘）、暖胃薄荷草。
+                🍅 在培作物：雾岭小番茄（即将挂果）、水培奶油白菜（鲜嫩可摘）、清香薄荷草。
               </div>
               {solarChecked && (
                 <div className="rounded-lg bg-emerald-100 px-3 py-2 text-center font-black text-emerald-900">
-                  ☀️ 已帮爷爷拂去光伏板上的浮雪与落叶，发电效率瞬间拉满！
+                  ☀️ 已帮爷爷拂去光伏板上的灰尘与落叶，发电效率瞬间拉满！
                 </div>
               )}
               <button
@@ -2003,8 +2003,8 @@ export function PixelStoryLandmarkHub({
                   <span className="text-sky-300">老柴爷爷双层工字钢满焊</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>防寒抗风压</span>
-                  <span className="text-amber-300">-60°C 暴风雪无伤</span>
+                  <span>防尸抗冲击</span>
+                  <span className="text-amber-300">尸潮狂撞纹丝不动</span>
                 </div>
               </div>
               {gateKnockCount > 0 && (

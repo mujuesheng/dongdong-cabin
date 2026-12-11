@@ -2,6 +2,7 @@
 // 《东东的小屋》 Studio Music Catalog (CC BY 4.0 · Kevin MacLeod / Incompetech)
 // ============================================================================
 // • 13 bundled local studio soundtracks (11 town/cabin zones + K404 Train + Dorm)
+// • 5 bundled local cabin furniture complete-set soundtracks (`cabin_<theme>.mp3`)
 // • 5 bundled local offline dungeon mood fallback soundtracks
 // • 120 UNIQUE, strictly theme-matched studio tracks (24 biomes × 5 moods)
 //   streamed directly from Incompetech with automatic offline local fallback.
@@ -14,6 +15,7 @@
 
 import type { BiomeBackdropStyle } from './dungeonBiomes';
 import type { BgmMood } from './dungeonBgmTracks';
+import type { FurnitureStyleId } from './world';
 
 export const INCOMPETECH_MP3_BASE =
   'https://incompetech.com/music/royalty-free/mp3-royaltyfree/';
@@ -273,6 +275,76 @@ export const STUDIO_WORLD_TRACKS: Readonly<Record<StudioWorldTrackId, StudioWorl
       '紧绷压迫的深夜宿舍生存塔防配乐，猎梦者正在逼近。Kevin MacLeod (CC BY 4.0)',
       135,
       172
+    ),
+  });
+
+/**
+ * Complete-set (8/8 matching furniture slots) Cabin BGM soundtracks.
+ * - Full `stardew` (or any mix-and-match) plays the initial cabin BGM (`STUDIO_WORLD_TRACKS.living`).
+ * - Full `candy` / `space` / `magic` / `sakura` / `cyber` unlocks its exclusive studio soundtrack.
+ */
+export const STUDIO_CABIN_THEME_TRACKS: Readonly<Record<FurnitureStyleId, StudioWorldTrackDef>> =
+  Object.freeze({
+    stardew: STUDIO_WORLD_TRACKS.living,
+    candy: makeWorldTrack(
+      'living',
+      '甜心糖果屋 (8件套)',
+      '糖梅仙子之舞 · Dance of the Sugar Plum Fairies',
+      'Dance of the Sugar Plum Fairies',
+      'Dance Of The Sugar Plum Fairies.mp3',
+      './music/cabin_candy.mp3',
+      '钢片琴(Celesta)·童话管弦乐 (CC BY 4.0)',
+      '晶莹俏皮的钢片琴与梦幻管弦圆舞，点亮奶油与糖霜的童话甜品小屋。Kevin MacLeod (CC BY 4.0)',
+      120,
+      106
+    ),
+    space: makeWorldTrack(
+      'living',
+      '宇宙空间站 (8件套)',
+      '漂浮星城 · Floating Cities',
+      'Floating Cities',
+      'Floating Cities.mp3',
+      './music/cabin_space.mp3',
+      '太空合成音垫·空灵星际电音 (CC BY 4.0)',
+      '失重漂浮般的深空合成器与微光回响，伴随星云舷窗外的无垠宇宙。Kevin MacLeod (CC BY 4.0)',
+      102,
+      180
+    ),
+    magic: makeWorldTrack(
+      'living',
+      '秘境魔法塔 (8件套)',
+      '秘境童话圆舞 · Fairytale Waltz',
+      'Fairytale Waltz',
+      'Fairytale Waltz.mp3',
+      './music/cabin_magic.mp3',
+      '竖琴·钢片琴·长笛·奇幻弦乐 (CC BY 4.0)',
+      '神秘优雅的古堡竖琴与魔法钢片琴圆舞，仿佛置身浮空水晶炼金秘境。Kevin MacLeod (CC BY 4.0)',
+      105,
+      99
+    ),
+    sakura: makeWorldTrack(
+      'living',
+      '和风樱花茶室 (8件套)',
+      '东瀛茶禅 · Eastern Thought',
+      'Eastern Thought',
+      'Eastern Thought.mp3',
+      './music/cabin_sakura.mp3',
+      '和风拨弦·东方竹笛·禅意共鸣 (CC BY 4.0)',
+      '静谧空灵的东方雅乐与茶室禅韵，樱瓣轻落榻榻米与障子窗影。Kevin MacLeod (CC BY 4.0)',
+      76,
+      180
+    ),
+    cyber: makeWorldTrack(
+      'living',
+      '赛博霓虹电竞房 (8件套)',
+      '霓虹激光地平线 · Neon Laser Horizon',
+      'Neon Laser Horizon',
+      'Neon Laser Horizon.mp3',
+      './music/cabin_cyber.mp3',
+      '80s 霓虹合成波(Synthwave)·电子脉冲鼓 (CC BY 4.0)',
+      '酷炫复古未来主义赛博合成波，与 RGB 电竞舱及霓虹光墙同频共振。Kevin MacLeod (CC BY 4.0)',
+      112,
+      179
     ),
   });
 

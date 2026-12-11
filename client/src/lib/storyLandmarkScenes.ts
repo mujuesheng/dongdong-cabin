@@ -4,7 +4,7 @@
  * 3 Ultra-Detailed 640x360 (rendered at 2x native 1280x720) Story Plazas:
  *  - `school`    🏫 绒谷第一学园（枫影古巷学园镇） — 《重启高三》银耳雪狐「苏晴」
  *  - `zhaosheng` 🏢 昭盛绒光集团大楼（绒海市金融港） — 《真假千金》优雅黑豹总裁「沈昭宁」
- *  - `fortress`  🏚️ 雾岭三层老宅堡垒（云杉雪岭荒原） — 《末世重生》热血柴犬「林越」& 白眉老柴爷爷
+ *  - `fortress`  🏚️ 雾岭三层老宅堡垒（雾岭云杉荒原） — 《末世重生》热血柴犬「林越」& 白眉老柴爷爷
  *
  * Performance rule: STRICTLY ZERO canvas blur! All glows, spotlights, rift
  * auras, and window reflections use crisp layered translucent alpha polygons &
@@ -114,7 +114,7 @@ export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMet
     id: 'fortress',
     name: '雾岭三层老宅堡垒',
     shortName: '雾岭老宅',
-    regionName: '云杉雪岭荒原',
+    regionName: '雾岭云杉荒原',
     emoji: '🏚️',
     bgHex: '#111a24',
     borderClass: 'md:border-amber-700/75',
@@ -306,7 +306,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       emoji: '🌱',
       label: '屋顶太阳能菜园',
       shortLabel: '太阳能菜园',
-      subLabel: '检查光伏板与抗寒菜圃',
+      subLabel: '检查光伏板与水培菜圃',
       x: 224,
       y: 122,
       w: 118,
@@ -2231,7 +2231,7 @@ function renderZhaoshengPlaza(
 }
 
 // ============================================================================
-// 6. Scene 3: 🏚️ 雾岭三层老宅堡垒（云杉雪岭荒原）
+// 6. Scene 3: 🏚️ 雾岭三层老宅堡垒（雾岭云杉荒原）
 // ============================================================================
 
 function drawSpruceTree(

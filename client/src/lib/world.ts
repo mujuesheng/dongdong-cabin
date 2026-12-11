@@ -112,6 +112,30 @@ const VALID_FURNITURE_STYLES: FurnitureStyleId[] = [
   'cyber',
 ];
 
+const ROOM_DECOR_KEYS: readonly (keyof RoomDecorConfig)[] = [
+  'wallFloor',
+  'bed',
+  'rug',
+  'bookshelf',
+  'curtains',
+  'lamp',
+  'desk',
+  'fireplace',
+];
+
+/**
+ * Returns the FurnitureStyleId ONLY when all 8 RoomDecorConfig slots match
+ * the exact same theme set; otherwise returns null (mix-and-match).
+ */
+export function getCompleteFurnitureSet(decor: RoomDecorConfig): FurnitureStyleId | null {
+  const first = decor.wallFloor;
+  if (!VALID_FURNITURE_STYLES.includes(first)) return null;
+  for (const key of ROOM_DECOR_KEYS) {
+    if (decor[key] !== first) return null;
+  }
+  return first;
+}
+
 export function loadRoomDecor(): RoomDecorConfig {
   try {
     const raw = localStorage.getItem(DECOR_STORAGE_KEY);

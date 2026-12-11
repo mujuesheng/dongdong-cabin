@@ -1,21 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   BookOpen,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Compass,
-  Eye,
-  EyeOff,
-  Flashlight,
   Home,
-  Lock,
   Map as MapIcon,
+  MessageCircle,
   RotateCcw,
   ScrollText,
-  ShieldAlert,
   Sparkles,
   TrainFront,
-  Trophy,
   Volume2,
   VolumeX,
   X,
@@ -23,36 +19,38 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import { addTownHoneyCoins } from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import {
-  IMPOSTOR_QUESTIONS,
-  LUGGAGE_CRATES,
   OFFICIAL_RULES,
-  SAN_CORRUPTED_RULES,
   TRAIN_ANOMALIES,
-  TRAIN_CARRIAGES,
   TRAIN_ENDINGS,
   TRUTH_NOTES,
   discoverTrainAnomaly,
-  getCarriageByIndex,
-  getTruthNoteById,
   incrementTrainRunCount,
   loadAnomalyTrainSave,
   recordTrainEnding,
   resetTrainCheckpoint,
   saveTrainCheckpoint,
   type AnomalyTrainSave,
-  type TrainCrateSpec,
-  type TrainEndingId,
-  type TrainHotspot,
 } from '../lib/anomalyTrainData';
 import {
+  TRAIN_FLOOR_Y,
   TRAIN_H,
   TRAIN_W,
   renderAnomalyTrainCarriage,
   type TrainRenderState,
 } from '../lib/anomalyTrainRenderer';
+import {
+  K404_CARRIAGE_CHAPTERS,
+  K404_LOBBY_META,
+  getK404Chapter,
+  type K404CarriageChapter,
+  type K404CluePoint,
+  type K404StoryBeat,
+} from '../lib/k404StoryScript';
+import type { StoryRenderActor } from '../lib/storyTheaterTypes';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface MidnightTrainGameProps {
@@ -64,357 +62,94 @@ export interface MidnightTrainGameProps {
 }
 
 type GamePhase = 'lobby' | 'playing' | 'ending';
-type KnockKind = 'none' | 'fake' | 'real';
+type StageMode = 'cutscene' | 'explore';
+type CutsceneOrigin = 'intro' | 'clue' | 'clear';
 
-interface ChoiceOption {
-  label: string;
-  sublabel?: string;
-  tone?: 'primary' | 'safe' | 'danger' | 'neutral' | 'gold';
-  disabled?: boolean;
-  onSelect: () => void;
+interface LiveActorState extends StoryRenderActor {
+  targetX: number;
+  visible: boolean;
+  hopTimer: number;
+  hopDuration: number;
 }
 
-interface ActiveDialog {
-  title: string;
-  emoji: string;
-  badge?: string;
-  body: string[];
-  noteHighlight?: string;
-  options: ChoiceOption[];
+interface LiveTrainState {
+  carriageIndex: number;
+  playerX: number;
+  playerFacing: 'left' | 'right';
+  playerWalking: boolean;
+  playerHopTimer: number;
+  playerHopDuration: number;
+  walkTargetX: number | null;
+  pendingClueId: string | null;
+  pendingNextDoor: boolean;
+  keyLeft: boolean;
+  keyRight: boolean;
+  hoveredClueId: string | null;
+  nearbyClueId: string | null;
+  faucetRed: boolean;
+  sealedBoxes: Record<string, 'yellow' | 'blue'>;
+  actors: LiveActorState[];
+  stageCue: K404StoryBeat['stageCue'];
+  endingDawnProgress: number;
+  dawnAnimating: boolean;
 }
 
 interface ToastMessage {
   id: number;
   text: string;
-  tone: 'info' | 'good' | 'warn' | 'anomaly';
+  tone: 'info' | 'good' | 'anomaly';
 }
 
-interface LiveLoopState {
-  carriageIndex: number;
-  playerX: number;
-  facing: 'left' | 'right';
-  walking: boolean;
-  walkTargetX: number | null;
-  pendingHotspotId: string | null;
-  hiding: boolean;
-  eyesClosed: boolean;
-  flashlightOn: boolean;
-  san: number;
-  // Keys & touch holds
-  keyLeft: boolean;
-  keyRight: boolean;
-  holdHide: boolean;
-  // Carriage 0: blackout cycle
-  blackoutTimer: number;
-  blackoutPhase: 'idle' | 'warning' | 'active';
-  blackoutElapsed: number;
-  blackoutEyesHeld: number;
-  blackoutPunished: boolean;
-  survivedBlackout: boolean;
-  inspectedSeat12: boolean;
-  inspectedSeat44: boolean;
-  // Carriage 1: dining steward
-  stewardX: number;
-  stewardIsFake: boolean;
-  stewardRespawnTimer: number;
-  drankWarmBroth: boolean;
-  // Carriage 2: sleeper knocks
-  knockKind: KnockKind;
-  knockBeatTimer: number;
-  knockWaveTimer: number;
-  knockHideProgress: number;
-  survivedFakeKnock: boolean;
-  // Carriage 3: washroom
-  faucetRed: boolean;
-  passedMirror: boolean;
-  // Carriage 4: luggage
-  mistX: number | null;
-  mistDir: 1 | -1;
-  mistCooldown: number;
-  mistHitThisPass: boolean;
-  sealedBoxes: Record<string, 'yellow' | 'blue'>;
-  // Carriage 5: locomotive
-  impostorDefeated: boolean;
-  endingDawnProgress: number;
-  dawnAnimatingTo: TrainEndingId | null;
-  // Shared
-  doorUnlocked: boolean;
-  flickerIntensity: number;
-  hoveredHotspotId: string | null;
-  nearbyHotspotId: string | null;
-  railClackTimer: number;
-}
+const EXIT_DOOR_X = 594;
+const EXIT_DOOR_Y = 204;
 
-// ============================================================================
-// Gentle Zero-Jumpscare WebAudio Foley Engine
-// ============================================================================
-
-class TrainFoleyEngine {
-  private ctx: AudioContext | null = null;
-  public muted = false;
-
-  private ensureCtx(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AC =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
-      this.ctx = new AC();
-    }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
-  }
-
-  public playRailClack() {
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    // Soft double clickety-clack thump
-    for (const offset of [0, 0.14]) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(76, now + offset);
-      osc.frequency.exponentialRampToValueAtTime(38, now + offset + 0.06);
-      gain.gain.setValueAtTime(0.0001, now + offset);
-      gain.gain.linearRampToValueAtTime(0.032, now + offset + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.075);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + offset);
-      osc.stop(now + offset + 0.08);
-    }
-  }
-
-  public playKnock(heavy: boolean, delaySec = 0) {
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const t = ctx.currentTime + delaySec;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    const baseFreq = heavy ? 112 : 172;
-    osc.frequency.setValueAtTime(baseFreq, t);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.45, t + (heavy ? 0.11 : 0.065));
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(heavy ? 0.11 : 0.065, t + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + (heavy ? 0.14 : 0.08));
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.15);
-  }
-
-  public playKnockPattern(kind: 'real' | 'fake') {
-    if (kind === 'real') {
-      // 三轻一重: • • • —
-      this.playKnock(false, 0.02);
-      this.playKnock(false, 0.34);
-      this.playKnock(false, 0.66);
-      this.playKnock(true, 1.12);
-    } else {
-      // 急促连敲: • • • • • •
-      for (let i = 0; i < 6; i++) {
-        this.playKnock(i % 2 === 1, 0.02 + i * 0.15);
-      }
-    }
-  }
-
-  public playPaper() {
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(420, t);
-    osc.frequency.exponentialRampToValueAtTime(620, t + 0.07);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(0.045, t + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.1);
-  }
-
-  public playFaucet() {
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(520, t);
-    osc.frequency.exponentialRampToValueAtTime(240, t + 0.18);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(0.055, t + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.21);
-  }
-
-  public playDoorUnlock() {
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const notes = [330, 494, 659];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, t + i * 0.09);
-      gain.gain.setValueAtTime(0.0001, t + i * 0.09);
-      gain.gain.linearRampToValueAtTime(0.065, t + i * 0.09 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.09 + 0.24);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t + i * 0.09);
-      osc.stop(t + i * 0.09 + 0.26);
-    });
-  }
-
-  public playSanDrop() {
-    // Calm eerie low cello tone — strictly NO harsh scream!
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(128, t);
-    osc.frequency.linearRampToValueAtTime(92, t + 0.42);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(0.075, t + 0.06);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.48);
-  }
-
-  public playWhistle() {
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    for (const freq of [293.66, 369.99, 440]) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.045, t + 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 1.2);
-    }
-  }
-
-  public playDawnChime() {
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const chord = [261.63, 329.63, 392.0, 493.88, 587.33];
-    chord.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t + i * 0.11);
-      gain.gain.setValueAtTime(0.0001, t + i * 0.11);
-      gain.gain.linearRampToValueAtTime(0.055, t + i * 0.11 + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.11 + 1.1);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t + i * 0.11);
-      osc.stop(t + i * 0.11 + 1.15);
-    });
-  }
-
-  public dispose() {
-    if (this.ctx) {
-      void this.ctx.close().catch(() => {});
-      this.ctx = null;
-    }
-  }
-}
-
-function createInitialLoopState(carriageIndex: number, san = 100): LiveLoopState {
-  const carriage = getCarriageByIndex(carriageIndex);
-  return {
-    carriageIndex,
-    playerX: 88,
-    facing: 'right',
+function buildActorsForChapter(chapter: K404CarriageChapter): LiveActorState[] {
+  return chapter.cast.map((c) => ({
+    id: c.id,
+    name: c.name,
+    title: '',
+    species: c.species,
+    x: c.x,
+    y: c.y,
+    targetX: c.x,
+    facing: c.facing,
+    pose: c.pose ?? 'idle',
+    emote: c.emote ?? 'none',
+    outfitColor: c.tintOutfit,
+    visible: !c.hiddenInitially,
     walking: false,
+    isSpeaking: false,
+    hopOffset: 0,
+    hopTimer: 0,
+    hopDuration: 0.32,
+    vx: 0,
+    vy: 0,
+    squashY: 1,
+  }));
+}
+
+function createCarriageLiveState(chapter: K404CarriageChapter): LiveTrainState {
+  return {
+    carriageIndex: chapter.index,
+    playerX: 112,
+    playerFacing: 'right',
+    playerWalking: false,
+    playerHopTimer: 0,
+    playerHopDuration: 0.3,
     walkTargetX: null,
-    pendingHotspotId: null,
-    hiding: false,
-    eyesClosed: false,
-    flashlightOn: carriage.darkByDefault,
-    san,
+    pendingClueId: null,
+    pendingNextDoor: false,
     keyLeft: false,
     keyRight: false,
-    holdHide: false,
-    blackoutTimer: 6.5,
-    blackoutPhase: 'idle',
-    blackoutElapsed: 0,
-    blackoutEyesHeld: 0,
-    blackoutPunished: false,
-    survivedBlackout: false,
-    inspectedSeat12: false,
-    inspectedSeat44: false,
-    stewardX: 454,
-    stewardIsFake: true,
-    stewardRespawnTimer: 0,
-    drankWarmBroth: false,
-    knockKind: carriageIndex === 2 ? 'fake' : 'none',
-    knockBeatTimer: 1.8,
-    knockWaveTimer: 0,
-    knockHideProgress: 0,
-    survivedFakeKnock: false,
-    faucetRed: true,
-    passedMirror: false,
-    mistX: null,
-    mistDir: -1,
-    mistCooldown: 6.5,
-    mistHitThisPass: false,
+    hoveredClueId: null,
+    nearbyClueId: null,
+    faucetRed: Boolean(chapter.faucetRedInitial),
     sealedBoxes: {},
-    impostorDefeated: false,
+    actors: buildActorsForChapter(chapter),
+    stageCue: 'none',
     endingDawnProgress: 0,
-    dawnAnimatingTo: null,
-    doorUnlocked: false,
-    flickerIntensity: 0,
-    hoveredHotspotId: null,
-    nearbyHotspotId: null,
-    railClackTimer: 2.2,
+    dawnAnimating: false,
   };
-}
-
-function findClosestHotspot(carriageIndex: number, playerX: number): TrainHotspot | null {
-  const carriage = getCarriageByIndex(carriageIndex);
-  let best: TrainHotspot | null = null;
-  let bestDist = 76;
-  for (const hs of carriage.hotspots) {
-    const cx = hs.x + hs.w / 2;
-    const d = Math.abs(playerX - cx);
-    if (d < bestDist) {
-      bestDist = d;
-      best = hs;
-    }
-  }
-  return best;
-}
-
-function getShelterX(carriageIndex: number): number | null {
-  if (carriageIndex === 2) return 318; // bunk_shelter center
-  if (carriageIndex === 4) return 265; // luggage_shelter center
-  return null;
 }
 
 export function MidnightTrainGame({
@@ -426,122 +161,165 @@ export function MidnightTrainGame({
 }: MidnightTrainGameProps) {
   const [phase, setPhase] = useState<GamePhase>('lobby');
   const [save, setSave] = useState<AnomalyTrainSave>(() => loadAnomalyTrainSave());
-
-  // Synced HUD React states
   const [carriageIndex, setCarriageIndex] = useState(0);
-  const [san, setSan] = useState(100);
-  const [flashlightOn, setFlashlightOn] = useState(false);
-  const [doorUnlocked, setDoorUnlocked] = useState(false);
-  const [nearbyHotspot, setNearbyHotspot] = useState<TrainHotspot | null>(null);
-  const [isHoldingHide, setIsHoldingHide] = useState(false);
-  const [collectedNotes, setCollectedNotes] = useState<string[]>([]);
-  const [sealedCount, setSealedCount] = useState(0);
-  const [impostorDefeated, setImpostorDefeated] = useState(false);
-  const [faucetRedUI, setFaucetRedUI] = useState(true);
-  const [stewardIsFakeUI, setStewardIsFakeUI] = useState(true);
-  const [knockKindUI, setKnockKindUI] = useState<KnockKind>('none');
-  const [knockHidePct, setKnockHidePct] = useState(0);
-  const [hazardBanner, setHazardBanner] = useState<{
-    text: string;
-    tone: 'warn' | 'danger' | 'safe' | 'info';
-  } | null>(null);
+  const [stageMode, setStageMode] = useState<StageMode>('cutscene');
+  const [bubbleMode, setBubbleMode] = useState(true);
 
-  // Modals & Interactive Overlays
+  // Story beat playback state
+  const [activeBeats, setActiveBeats] = useState<K404StoryBeat[]>([]);
+  const [beatIndex, setBeatIndex] = useState(0);
+  const [cutsceneOrigin, setCutsceneOrigin] = useState<CutsceneOrigin>('intro');
+  const [activeClueId, setActiveClueId] = useState<string | null>(null);
+  const [typedChars, setTypedChars] = useState(0);
+
+  // Exploration progress state (per carriage & across run)
+  const [inspectedClues, setInspectedClues] = useState<string[]>([]);
+  const [doorUnlocked, setDoorUnlocked] = useState(false);
+  const [clearCutscenePlayed, setClearCutscenePlayed] = useState(false);
+  const [nearbyClueId, setNearbyClueId] = useState<string | null>(null);
+  const [collectedNotes, setCollectedNotes] = useState<string[]>([]);
+
+  // Sub-modals & notifications
   const [showManual, setShowManual] = useState(false);
   const [manualTab, setManualTab] = useState<'rules' | 'notes'>('rules');
   const [highlightNoteId, setHighlightNoteId] = useState<string | null>(null);
   const [showArchive, setShowArchive] = useState(false);
-  const [showEndingsModal, setShowEndingsModal] = useState(false);
-  const [activeDialog, setActiveDialog] = useState<ActiveDialog | null>(null);
-  const [impostorStep, setImpostorStep] = useState<number | null>(null);
-  const [impostorRightCount, setImpostorRightCount] = useState(0);
-  const [impostorFeedback, setImpostorFeedback] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  // Ending state
-  const [endingId, setEndingId] = useState<TrainEndingId>('dawn');
+  // Ending celebration state
   const [endingCoinsEarned, setEndingCoinsEarned] = useState(0);
-  const [endingNewlyUnlockedRailway, setEndingNewlyUnlockedRailway] = useState(false);
+  const [endingNewlyUnlocked, setEndingNewlyUnlocked] = useState(false);
 
-  // Audio state (StudioAudioPlayer with automatic BASE_URL & remote fallback, zero duplicate <audio> tags)
+  // Audio state
   const [muted, setMuted] = useState(false);
-  const foleyRef = useRef<TrainFoleyEngine | null>(null);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
-  // Canvas & Engine Refs
+  // Live animation & DOM refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
-  const loopRef = useRef<LiveLoopState>(createInitialLoopState(0, 100));
+  const liveRef = useRef<LiveTrainState>(createCarriageLiveState(getK404Chapter(0)));
   const toastCounterRef = useRef(0);
-  const toastTimeoutRef = useRef<number | null>(null);
-  const sanZeroTimeoutRef = useRef<number | null>(null);
-  const impostorTimeoutRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const dawnTimerRef = useRef<number | null>(null);
+
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
-  const dialogOpenRef = useRef(false);
-  dialogOpenRef.current = Boolean(
-    activeDialog || showManual || showArchive || showEndingsModal || impostorStep !== null
-  );
-  const collectedNotesRef = useRef<string[]>(collectedNotes);
-  collectedNotesRef.current = collectedNotes;
+  const stageModeRef = useRef<StageMode>(stageMode);
+  stageModeRef.current = stageMode;
+  const doorUnlockedRef = useRef(doorUnlocked);
+  doorUnlockedRef.current = doorUnlocked;
+  const inspectedCluesRef = useRef<string[]>(inspectedClues);
+  inspectedCluesRef.current = inspectedClues;
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = showManual || showArchive;
 
-  const clearScheduledTimers = useCallback(() => {
-    if (toastTimeoutRef.current !== null) {
-      window.clearTimeout(toastTimeoutRef.current);
-      toastTimeoutRef.current = null;
+  // Live speaker anchor snapshot for crisp floating speech bubble positioning
+  const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
+
+  const currentChapter = useMemo(() => getK404Chapter(carriageIndex), [carriageIndex]);
+  const currentBeat = stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
+  const playerDisplayName = character.nickname?.trim() || '东东旅人';
+
+  const requiredClues = useMemo(
+    () => currentChapter.clues.filter((c) => c.required),
+    [currentChapter]
+  );
+  const inspectedRequiredCount = useMemo(
+    () => requiredClues.filter((c) => inspectedClues.includes(c.id)).length,
+    [requiredClues, inspectedClues]
+  );
+
+  const nearbyClue = useMemo(
+    () => (nearbyClueId ? (currentChapter.clues.find((c) => c.id === nearbyClueId) ?? null) : null),
+    [currentChapter, nearbyClueId]
+  );
+
+  const contradictedRuleMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const id of collectedNotes) {
+      const note = TRUTH_NOTES.find((n) => n.id === id);
+      if (note?.contradictsRuleNo) {
+        map.set(note.contradictsRuleNo, note.id);
+      }
     }
-    if (sanZeroTimeoutRef.current !== null) {
-      window.clearTimeout(sanZeroTimeoutRef.current);
-      sanZeroTimeoutRef.current = null;
+    return map;
+  }, [collectedNotes]);
+
+  const clearTimers = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
     }
-    if (impostorTimeoutRef.current !== null) {
-      window.clearTimeout(impostorTimeoutRef.current);
-      impostorTimeoutRef.current = null;
+    if (dawnTimerRef.current !== null) {
+      window.clearTimeout(dawnTimerRef.current);
+      dawnTimerRef.current = null;
     }
   }, []);
 
-  const handleExitTrain = useCallback(
-    (targetZone: WorldZone) => {
-      clearScheduledTimers();
-      bgmPlayerRef.current?.stop(0.18);
-      onExitToWorld(targetZone);
+  const pushToast = useCallback(
+    (text: string, tone: ToastMessage['tone'] = 'info', durationMs = 3000) => {
+      toastCounterRef.current += 1;
+      const id = toastCounterRef.current;
+      setToast({ id, text, tone });
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast((cur) => (cur && cur.id === id ? null : cur));
+      }, durationMs);
     },
-    [clearScheduledTimers, onExitToWorld]
+    []
   );
 
+  const playCueSfx = useCallback(
+    (cue?: K404StoryBeat['sfxCue']) => {
+      if (muted || !cue) return;
+      switch (cue) {
+        case 'paper':
+          soundEngine.playClick();
+          break;
+        case 'flicker':
+          soundEngine.playLampSwitch(false);
+          break;
+        case 'knock':
+          soundEngine.playLampSwitch(true);
+          break;
+        case 'unlock':
+          soundEngine.playDoorOpen();
+          break;
+        case 'dawn':
+          soundEngine.playSecretUnlock();
+          break;
+        default:
+          soundEngine.playClick();
+          break;
+      }
+    },
+    [muted]
+  );
+
+  // ---- Audio Player Lifecycle ----
   useEffect(() => {
-    const engine = new TrainFoleyEngine();
-    foleyRef.current = engine;
-    const player = new StudioAudioPlayer({
-      volume: 0.42,
-      volumeCeiling: 0.72,
-      muted: false,
-    });
-    bgmPlayerRef.current = player;
+    bgmPlayerRef.current = new StudioAudioPlayer({ volume: 0.28 });
     return () => {
-      clearScheduledTimers();
-      player.stop(0.18);
+      clearTimers();
+      bgmPlayerRef.current?.stop(0.15);
       bgmPlayerRef.current = null;
-      engine.dispose();
-      foleyRef.current = null;
     };
-  }, [clearScheduledTimers]);
+  }, [clearTimers]);
 
   useEffect(() => {
-    if (foleyRef.current) {
-      foleyRef.current.muted = muted;
-    }
     const player = bgmPlayerRef.current;
     if (!player) return;
     player.setMuted(muted, 0.15);
     if (phase === 'playing') {
       if (!muted) player.unlock();
-      const trainTrack = STUDIO_WORLD_TRACKS.train;
+      const track = STUDIO_WORLD_TRACKS.train;
       player.play(
         {
           id: 'k404-midnight-train',
-          primaryUrl: trainTrack.localPath,
-          fallbackUrl: trainTrack.remoteUrl,
+          primaryUrl: track.localPath,
+          fallbackUrl: track.remoteUrl,
         },
         0.55
       );
@@ -550,178 +328,118 @@ export function MidnightTrainGame({
     }
   }, [muted, phase]);
 
-  const pushToast = useCallback(
-    (text: string, tone: ToastMessage['tone'] = 'info', durationMs = 3600) => {
-      toastCounterRef.current += 1;
-      const id = toastCounterRef.current;
-      setToast({ id, text, tone });
-      if (toastTimeoutRef.current !== null) {
-        window.clearTimeout(toastTimeoutRef.current);
+  const handleExitTrain = useCallback(
+    (targetZone: WorldZone) => {
+      clearTimers();
+      bgmPlayerRef.current?.stop(0.18);
+      soundEngine.playDoorOpen();
+      onExitToWorld(targetZone);
+    },
+    [clearTimers, onExitToWorld]
+  );
+
+  // ---- Apply Beat Choreography to Live Actors & Player ----
+  const applyBeatChoreography = useCallback(
+    (beat: K404StoryBeat | null) => {
+      const s = liveRef.current;
+      s.stageCue = beat?.stageCue ?? 'none';
+
+      for (const a of s.actors) {
+        a.isSpeaking = Boolean(beat && beat.speakerId === a.id);
       }
-      toastTimeoutRef.current = window.setTimeout(() => {
-        setToast((cur) => (cur && cur.id === id ? null : cur));
-      }, durationMs);
-    },
-    []
-  );
 
-  const unlockAnomaly = useCallback(
-    (anomalyId?: string) => {
-      if (!anomalyId) return;
-      const before = loadAnomalyTrainSave();
-      if (before.discoveredAnomalies.includes(anomalyId)) return;
-      const updated = discoverTrainAnomaly(anomalyId);
-      setSave(updated);
-      const entry = TRAIN_ANOMALIES.find((a) => a.id === anomalyId);
-      if (entry) {
-        pushToast(`📖 录入档案 ${entry.code}：${entry.title}`, 'anomaly', 3200);
-        koiRef.current?.burst(0.5, 0.25, '#fbbf24', { count: 14, speed: 120 });
-      }
-    },
-    [pushToast]
-  );
+      if (!beat) return;
+      playCueSfx(beat.sfxCue);
 
-  const collectNote = useCallback(
-    (noteId?: string) => {
-      if (!noteId) return;
-      const note = getTruthNoteById(noteId);
-      if (!note) return;
-      if (note.anomalyId) unlockAnomaly(note.anomalyId);
-      setCollectedNotes((prev) => {
-        if (prev.includes(noteId)) return prev;
-        foleyRef.current?.playPaper();
-        koiRef.current?.burst(0.5, 0.45, '#fde047', { count: 18, speed: 140 });
-        return [...prev, noteId];
-      });
-    },
-    [unlockAnomaly]
-  );
-
-  const finalizeEnding = useCallback(
-    (targetEnding: TrainEndingId) => {
-      const currentSave = loadAnomalyTrainSave();
-      const wasRailwayUnlocked = currentSave.clearedTrueEnding;
-      const alreadyGotEnding = currentSave.unlockedEndings.includes(targetEnding);
-      const cfg = TRAIN_ENDINGS[targetEnding];
-      const coins = alreadyGotEnding ? cfg.repeatClearCoins : cfg.firstClearCoins;
-
-      const updatedSave = recordTrainEnding(targetEnding, loopRef.current.san);
-      addTownHoneyCoins(coins);
-
-      setSave(updatedSave);
-      setEndingId(targetEnding);
-      setEndingCoinsEarned(coins);
-      setEndingNewlyUnlockedRailway(!wasRailwayUnlocked && cfg.unlocksRailway);
-      setActiveDialog(null);
-      setImpostorStep(null);
-      setShowManual(false);
-      setPhase('ending');
-
-      if (cfg.unlocksRailway) {
-        onRailwayUnlocked?.();
-        foleyRef.current?.playDawnChime();
-        koiRef.current?.victoryShower(0.5, 0.3, 44);
-      }
-    },
-    [onRailwayUnlocked]
-  );
-
-  const triggerEndingWithTransition = useCallback(
-    (targetEnding: TrainEndingId) => {
-      setActiveDialog(null);
-      setImpostorStep(null);
-      if (targetEnding === 'dawn' || targetEnding === 'conductor') {
-        if (targetEnding === 'conductor') {
-          foleyRef.current?.playWhistle();
-        }
-        foleyRef.current?.playDawnChime();
-        koiRef.current?.victoryShower(0.5, 0.35, 50);
-        loopRef.current.dawnAnimatingTo = targetEnding;
-        loopRef.current.endingDawnProgress = 0.04;
-        pushToast(
-          targetEnding === 'conductor'
-            ? '📯 清越黄铜哨音荡开午夜黑雾，玫瑰金晨光正在涌入驾驶舱……'
-            : '🔵 蓝色制动阀拉下！铁轨迸发金蓝火花，列车正冲破浓雾驶向破晓……',
-          'good',
-          4000
-        );
-      } else {
-        foleyRef.current?.playSanDrop();
-        finalizeEnding('passenger404');
-      }
-    },
-    [finalizeEnding, pushToast]
-  );
-
-  const adjustSan = useCallback(
-    (delta: number, reason?: string) => {
-      const next = Math.max(0, Math.min(100, Math.round(loopRef.current.san + delta)));
-      loopRef.current.san = next;
-      setSan(next);
-      if (delta < 0) {
-        foleyRef.current?.playSanDrop();
-        if (reason) pushToast(`${reason}（SAN ${delta}）`, 'warn', 3800);
-        if (next <= 0) {
-          pushToast('🕯️ 理智彻底沦陷于午夜迷雾，车票姓名正在改写为 404……', 'warn', 3200);
-          if (sanZeroTimeoutRef.current !== null) {
-            window.clearTimeout(sanZeroTimeoutRef.current);
-          }
-          sanZeroTimeoutRef.current = window.setTimeout(() => {
-            sanZeroTimeoutRef.current = null;
-            if (phaseRef.current === 'playing') {
-              finalizeEnding('passenger404');
+      if (beat.actions) {
+        for (const act of beat.actions) {
+          if (act.actorId === 'player') {
+            if (typeof act.moveToX === 'number') {
+              s.walkTargetX = Math.max(58, Math.min(578, act.moveToX));
             }
-          }, 900);
+            if (act.facing) s.playerFacing = act.facing;
+            if (act.hop) {
+              s.playerHopTimer = 0.3;
+              s.playerHopDuration = 0.3;
+            }
+            continue;
+          }
+          const target = s.actors.find((a) => a.id === act.actorId);
+          if (!target) continue;
+          if (act.show) target.visible = true;
+          if (act.hide) target.visible = false;
+          if (typeof act.moveToX === 'number') {
+            target.targetX = Math.max(58, Math.min(578, act.moveToX));
+          }
+          if (act.facing) target.facing = act.facing;
+          if (act.pose) target.pose = act.pose;
+          if (act.emote !== undefined) target.emote = act.emote;
+          if (act.hop) {
+            target.hopTimer = 0.34;
+            target.hopDuration = 0.34;
+          }
         }
-      } else if (delta > 0) {
-        foleyRef.current?.playPaper();
-        koiRef.current?.burst(0.5, 0.5, '#34d399', { count: 14, speed: 120 });
-        if (reason) pushToast(`${reason}（SAN +${delta}）`, 'good', 3000);
+      }
+
+      // Compute immediate anchor snapshot for the floating speech bubble
+      if (beat.speakerId === 'player') {
+        setBubbleAnchor({ x: s.playerX, y: TRAIN_FLOOR_Y - 66 });
+      } else if (beat.speakerId !== 'narrator') {
+        const sp = s.actors.find((a) => a.id === beat.speakerId);
+        if (sp) {
+          setBubbleAnchor({ x: sp.targetX, y: sp.y - 54 });
+        } else {
+          setBubbleAnchor(null);
+        }
+      } else {
+        setBubbleAnchor(null);
       }
     },
-    [finalizeEnding, pushToast]
+    [playCueSfx]
   );
 
+  // ---- Start a Carriage Chapter ----
   const enterCarriage = useCallback(
-    (nextIndex: number, keepSan?: number, saveCheckpointFlag = true) => {
-      if (impostorTimeoutRef.current !== null) {
-        window.clearTimeout(impostorTimeoutRef.current);
-        impostorTimeoutRef.current = null;
-      }
-      const clamped = Math.max(0, Math.min(5, nextIndex));
-      const curSan = keepSan ?? loopRef.current.san;
-      const fresh = createInitialLoopState(clamped, curSan);
-      loopRef.current = fresh;
+    (nextIndex: number, saveCheckpointFlag = true) => {
+      clearTimers();
+      const clamped = Math.max(0, Math.min(K404_CARRIAGE_CHAPTERS.length - 1, nextIndex));
+      const chapter = getK404Chapter(clamped);
+      const fresh = createCarriageLiveState(chapter);
+      liveRef.current = fresh;
 
       setCarriageIndex(clamped);
-      setSan(curSan);
-      setFlashlightOn(fresh.flashlightOn);
+      setInspectedClues([]);
       setDoorUnlocked(false);
-      setNearbyHotspot(null);
-      setSealedCount(0);
-      setImpostorDefeated(false);
-      setFaucetRedUI(true);
-      setStewardIsFakeUI(true);
-      setKnockKindUI(fresh.knockKind);
-      setKnockHidePct(0);
-      setHazardBanner(null);
-      setActiveDialog(null);
-      setImpostorStep(null);
-      setImpostorFeedback(null);
+      setClearCutscenePlayed(false);
+      setNearbyClueId(null);
+      setActiveClueId(null);
 
       if (saveCheckpointFlag && clamped > 0) {
         setSave(saveTrainCheckpoint(clamped));
       }
 
-      const cfg = getCarriageByIndex(clamped);
-      pushToast(`🚂 进入 ${cfg.code} · ${cfg.name} — ${cfg.subtitle}`, 'info', 3400);
+      // Start opening story mini-performance for this carriage
+      if (chapter.introBeats.length > 0) {
+        setCutsceneOrigin('intro');
+        setActiveBeats(chapter.introBeats);
+        setBeatIndex(0);
+        setTypedChars(0);
+        setStageMode('cutscene');
+        applyBeatChoreography(chapter.introBeats[0]);
+      } else {
+        setActiveBeats([]);
+        setStageMode('explore');
+        applyBeatChoreography(null);
+      }
+
+      pushToast(`🚂 ${chapter.code} · ${chapter.name} — ${chapter.subtitle}`, 'info', 3000);
     },
-    [pushToast]
+    [applyBeatChoreography, clearTimers, pushToast]
   );
 
-  const startRun = useCallback(
+  const startStoryRun = useCallback(
     (fromCheckpoint: boolean) => {
-      clearScheduledTimers();
+      clearTimers();
       const current = loadAnomalyTrainSave();
       const startIdx = fromCheckpoint ? current.checkpointCarriage : 0;
       if (!fromCheckpoint) {
@@ -730,785 +448,232 @@ export function MidnightTrainGame({
       const updated = incrementTrainRunCount();
       setSave(updated);
 
-      // If continuing from a checkpoint > 0, carry over notes from previous carriages so lore/cross-exam stays fair
+      // Carry forward notes from earlier carriages when resuming from a checkpoint
       const preNotes = fromCheckpoint
         ? TRUTH_NOTES.filter((n) => n.carriageIndex < startIdx).map((n) => n.id)
         : [];
       setCollectedNotes(preNotes);
       setShowManual(false);
       setShowArchive(false);
-      setShowEndingsModal(false);
       setPhase('playing');
-      enterCarriage(startIdx, 100, false);
-
-      if (!muted) {
-        bgmPlayerRef.current?.unlock();
-      }
+      enterCarriage(startIdx, false);
     },
-    [clearScheduledTimers, enterCarriage, muted]
+    [clearTimers, enterCarriage]
   );
 
-  const unlockCurrentDoor = useCallback(
-    (message: string) => {
-      if (loopRef.current.doorUnlocked) return;
-      loopRef.current.doorUnlocked = true;
-      setDoorUnlocked(true);
-      foleyRef.current?.playDoorUnlock();
-      koiRef.current?.burst(0.92, 0.42, '#22c55e', { count: 22, speed: 150 });
-      pushToast(message, 'good', 4000);
-    },
-    [pushToast]
-  );
+  // ---- Complete the Dawn Finale (Carriage 06) ----
+  const triggerDawnFinale = useCallback(() => {
+    const s = liveRef.current;
+    if (s.dawnAnimating) return;
+    s.dawnAnimating = true;
+    s.stageCue = 'dawn_burst';
+    soundEngine.playSecretUnlock();
+    koiRef.current?.victoryShower(0.5, 0.45, 36);
 
-  // ============================================================================
-  // Hotspot Interaction Handlers (All 6 Carriages)
-  // ============================================================================
+    const before = loadAnomalyTrainSave();
+    const newlyUnlocked = !before.clearedTrueEnding;
+    const endingCfg = TRAIN_ENDINGS.dawn;
+    const reward = before.unlockedEndings.includes('dawn')
+      ? endingCfg.repeatClearCoins
+      : endingCfg.firstClearCoins;
 
-  const handleCrateInteract = useCallback(
-    (crate: TrainCrateSpec) => {
-      const s = loopRef.current;
-      const lightOn = s.flashlightOn;
-      if (lightOn && crate.isLiving) {
-        unlockAnomaly('anomaly_living_crate');
+    const updated = recordTrainEnding('dawn', 100);
+    setSave(updated);
+    if (reward > 0) {
+      addTownHoneyCoins(reward);
+    }
+    setEndingCoinsEarned(reward);
+    setEndingNewlyUnlocked(newlyUnlocked);
+    if (onRailwayUnlocked) {
+      onRailwayUnlocked();
+    }
+
+    dawnTimerRef.current = window.setTimeout(() => {
+      dawnTimerRef.current = null;
+      setPhase('ending');
+    }, 1500);
+  }, [onRailwayUnlocked]);
+
+  // ---- Trigger a Clue Inspection Story Sequence ----
+  const startClueCutscene = useCallback(
+    (clue: K404CluePoint) => {
+      if (stageModeRef.current !== 'explore') return;
+      const s = liveRef.current;
+      s.walkTargetX = null;
+      s.pendingClueId = null;
+      s.pendingNextDoor = false;
+      s.playerWalking = false;
+      s.playerFacing = clue.x >= s.playerX ? 'right' : 'left';
+      s.playerHopTimer = 0.26;
+      s.playerHopDuration = 0.26;
+
+      // Subtle visual state updates tied to specific carriage clues
+      if (clue.id === 'red_faucet') {
+        s.faucetRed = false;
+      } else if (clue.id === 'crate_inspect') {
+        s.sealedBoxes = { crate_a: 'yellow', crate_b: 'blue', crate_c: 'blue' };
       }
-      const currentSeal = s.sealedBoxes[crate.id];
-      const bodyLines = [
-        lightOn ? crate.inspectLightText : crate.inspectDarkText,
-        currentSeal
-          ? `当前已贴封条：${currentSeal === 'yellow' ? '🟨 黄色镇压封条' : '🟦 蓝色放行封条'}。`
-          : '请对照《K404 邮袋清单》与官方守则第 6 条，为该木箱贴上正确封条。',
-      ];
 
-      const applySeal = (chosen: 'yellow' | 'blue') => {
-        if (chosen === crate.requiredSeal) {
-          const nextSeals = { ...loopRef.current.sealedBoxes, [crate.id]: chosen };
-          loopRef.current.sealedBoxes = nextSeals;
-          const total = Object.keys(nextSeals).length;
-          setSealedCount(total);
-          setActiveDialog(null);
-          foleyRef.current?.playPaper();
-          koiRef.current?.burst(crate.x / TRAIN_W, 0.62, chosen === 'yellow' ? '#facc15' : '#38bdf8', {
-            count: 16,
-            speed: 130,
-          });
-          if (total >= 3) {
-            unlockCurrentDoor('✨ 全部 3 只货箱已正确封缄！06 号蒸汽驾驶舱重门已亮绿灯！');
-          } else {
-            pushToast(`✅ ${crate.label}已贴上正确封条（进度 ${total}/3）`, 'good', 2800);
+      // Unlock linked truth note & anomaly entry organically
+      if (clue.noteId) {
+        setCollectedNotes((prev) => (prev.includes(clue.noteId!) ? prev : [...prev, clue.noteId!]));
+        const note = TRUTH_NOTES.find((n) => n.id === clue.noteId);
+        if (note) {
+          pushToast(`✏️ 已收录批注：${note.title}`, 'good', 3200);
+        }
+      }
+      if (clue.anomalyId) {
+        const before = loadAnomalyTrainSave();
+        if (!before.discoveredAnomalies.includes(clue.anomalyId)) {
+          const nextSave = discoverTrainAnomaly(clue.anomalyId);
+          setSave(nextSave);
+          const entry = TRAIN_ANOMALIES.find((a) => a.id === clue.anomalyId);
+          if (entry) {
+            pushToast(`📖 录入档案 ${entry.code}：${entry.title}`, 'anomaly', 3200);
           }
-        } else {
-          setActiveDialog(null);
-          adjustSan(
-            -14,
-            crate.isLiving
-              ? '⚠️ 贴错封条！活物货箱在光束下发出抓挠异响，须用【黄符封条】镇压！'
-              : '⚠️ 贴错封条！安静寄件箱误贴黄符引起波动，请改贴【蓝验封条】！'
-          );
         }
-      };
-
-      const options: ChoiceOption[] = [];
-      if (!lightOn) {
-        options.push({
-          label: '🔦 立刻打开手电筒照亮查验',
-          tone: 'gold',
-          onSelect: () => {
-            loopRef.current.flashlightOn = true;
-            setFlashlightOn(true);
-            handleCrateInteract(crate);
-          },
-        });
       }
-      options.push(
-        {
-          label: '🟨 贴黄符封条（镇压活物异常箱）',
-          tone: 'gold',
-          onSelect: () => applySeal('yellow'),
-        },
-        {
-          label: '🟦 贴蓝验封条（放行安静寄件箱）',
-          tone: 'primary',
-          onSelect: () => applySeal('blue'),
-        },
-        {
-          label: '暂不操作',
-          tone: 'neutral',
-          onSelect: () => setActiveDialog(null),
-        }
-      );
 
-      setActiveDialog({
-        title: `${crate.label} 查验封缄`,
-        emoji: '📦',
-        badge: lightOn ? '手电已照射' : '昏暗未照射',
-        body: bodyLines,
-        options,
+      koiRef.current?.burst(clue.x / TRAIN_W, Math.max(0.2, clue.y / TRAIN_H), '#fbbf24', {
+        count: 16,
+        speed: 110,
       });
+
+      setActiveClueId(clue.id);
+      setCutsceneOrigin('clue');
+      setActiveBeats(clue.beats);
+      setBeatIndex(0);
+      setTypedChars(0);
+      setStageMode('cutscene');
+      applyBeatChoreography(clue.beats[0] ?? null);
     },
-    [adjustSan, pushToast, unlockAnomaly, unlockCurrentDoor]
+    [applyBeatChoreography, pushToast]
   );
 
-  const interactWithHotspot = useCallback(
-    (hs: TrainHotspot) => {
-      const s = loopRef.current;
-      if (s.dawnAnimatingTo) return;
-      if (hs.anomalyId && hs.kind !== 'npc' && hs.id !== 'red_brake') {
-        unlockAnomaly(hs.anomalyId);
-      }
+  // ---- Advance Current Beat / Finish Cutscene ----
+  const fullBeatText = currentBeat?.text ?? '';
+  const isTypewriterDone = typedChars >= fullBeatText.length;
 
-      // ---- CARRIAGE 0: Hard Seat ----
-      if (hs.id === 'seat12_mug') {
-        collectNote('note_01_seat44');
-        s.inspectedSeat12 = true;
-        const note = getTruthNoteById('note_01_seat44');
-        setActiveDialog({
-          title: '12号座茶桌 · 搪瓷杯底字条',
-          emoji: '📝',
-          badge: '真相笔记 #1',
-          body: [
-            '你轻轻抬起斑驳的蓝边搪瓷茶杯，底面压着一张被折得方方正正的铅笔便签。',
-            note ? `「${note.text}」` : '',
-          ],
-          noteHighlight: '已自动收录至《乘客须知手册 → 前任乘客批注》',
-          options: [
-            {
-              label: '记下了，合上字条',
-              tone: 'primary',
-              onSelect: () => {
-                setActiveDialog(null);
-                if (loopRef.current.inspectedSeat44 && !loopRef.current.doorUnlocked) {
-                  unlockCurrentDoor('✨ 你已查明 12 号字条与 44 号异常座，02 号餐车门禁亮绿！');
-                }
-              },
-            },
-          ],
-        });
-        return;
-      }
+  const advanceBeat = useCallback(() => {
+    if (phaseRef.current !== 'playing' || stageModeRef.current !== 'cutscene') return;
+    if (!currentBeat) {
+      setStageMode('explore');
+      applyBeatChoreography(null);
+      return;
+    }
 
-      if (hs.id === 'strap_anomaly') {
-        unlockAnomaly('anomaly_swaying_straps');
-        setActiveDialog({
-          title: '逆向摆动的皮质吊环',
-          emoji: '🪢',
-          badge: '异常观察 K-03',
-          body: [
-            '整排吊环都在随列车惯性轻晃，唯独这一枚棕红色拉环正逆着方向大幅摆动。',
-            '每当它开始加速摇摆，就意味着列车即将驶入无名深山隧道——届时会有 3 秒全车熄灯。',
-          ],
-          noteHighlight: '提示：灯管闪烁时请提前按住 Space 或底部【🙈 闭眼】直至照明恢复！',
-          options: [{ label: '明白了', tone: 'primary', onSelect: () => setActiveDialog(null) }],
-        });
-        return;
-      }
+    if (!isTypewriterDone) {
+      setTypedChars(fullBeatText.length);
+      return;
+    }
 
-      if (hs.id === 'seat44_shadow') {
-        setActiveDialog({
-          title: '车尾 44 号异常座椅',
-          emoji: '🪑',
-          badge: '高危异常 K-02',
-          body: [
-            '官方守则第 2 条写明：01 号硬座车厢仅编排 1 至 42 号座位。',
-            '眼前这张 44 号绿皮座椅的白蕾丝椅套上，竟静静投着一道不属于任何人的淡淡坐影……',
-          ],
-          options: [
-            {
-              label: '✍️ 避开不坐，冷静记录异常特征',
-              tone: 'safe',
-              onSelect: () => {
-                unlockAnomaly('anomaly_seat44');
-                loopRef.current.inspectedSeat44 = true;
-                setActiveDialog(null);
-                if (loopRef.current.inspectedSeat12 && !loopRef.current.doorUnlocked) {
-                  unlockCurrentDoor('✨ 你遵守了座位核对守则！02 号餐车联动门已解锁！');
-                } else {
-                  pushToast('✅ 已避开 44 号座并记录异常。别忘了查看 12 号茶桌或渡过一次停电！', 'good');
-                }
-              },
-            },
-            {
-              label: '🪑 走近坐下歇一会儿',
-              tone: 'danger',
-              onSelect: () => {
-                unlockAnomaly('anomaly_seat44');
-                setActiveDialog(null);
-                adjustSan(-20, '❄️ 刚一坐下，冰冷的椅套仿佛贴上了另一道呼吸！你猛然起身退开');
-              },
-            },
-          ],
-        });
-        return;
-      }
+    soundEngine.playClick();
+    if (beatIndex + 1 < activeBeats.length) {
+      const nextIdx = beatIndex + 1;
+      setBeatIndex(nextIdx);
+      setTypedChars(0);
+      applyBeatChoreography(activeBeats[nextIdx]);
+      return;
+    }
 
-      if (hs.id === 'door_01') {
-        if (s.doorUnlocked) {
-          enterCarriage(1);
-        } else {
-          pushToast('🔴 门禁红灯中：请渡过一次 3 秒隧道停电，或核验 12 号座字条与 44 号座！', 'warn');
-        }
-        return;
-      }
+    // Current cutscene sequence completed!
+    applyBeatChoreography(null);
 
-      // ---- CARRIAGE 1: Dining Car ----
-      if (hs.id === 'dining_menu') {
-        collectNote('note_02_menu');
-        const note = getTruthNoteById('note_02_menu');
-        setActiveDialog({
-          title: '黑板夜宵价目表',
-          emoji: '📋',
-          badge: '真相笔记 #2',
-          body: [
-            '正面写着：「清汤素面 12元」、「热茶 4元」，最末行的「红烧肉」价格被涂抹得模糊不清。',
-            note ? `翻转黑板角落，藏着厨工的粉笔细字：「${note.text}」` : '',
-          ],
-          noteHighlight: '仔细观察右侧猫头鹰乘务员的胸前徽章颜色与车底投影！',
-          options: [{ label: '记住了', tone: 'primary', onSelect: () => setActiveDialog(null) }],
-        });
-        return;
-      }
+    if (cutsceneOrigin === 'clue' && activeClueId) {
+      const nextInspected = inspectedCluesRef.current.includes(activeClueId)
+        ? inspectedCluesRef.current
+        : [...inspectedCluesRef.current, activeClueId];
+      setInspectedClues(nextInspected);
+      inspectedCluesRef.current = nextInspected;
+      setActiveClueId(null);
 
-      if (hs.id === 'noodle_table') {
-        unlockAnomaly('anomaly_cold_steam');
-        if (!s.drankWarmBroth) {
-          s.drankWarmBroth = true;
-          adjustSan(12, '🍜 你在靠窗餐桌喝下温热牛奶与清汤，寒意消散了不少');
-        } else {
-          pushToast('🍜 碗里的清汤已喝完，胃里还留着令人安心的暖意。', 'info');
-        }
-        return;
-      }
+      // Check if all required clues in this carriage are now discovered!
+      const chapter = getK404Chapter(liveRef.current.carriageIndex);
+      const allReqDone = chapter.clues
+        .filter((c) => c.required)
+        .every((c) => nextInspected.includes(c.id));
 
-      if (hs.id === 'steward_cart') {
-        if (s.stewardRespawnTimer > 0) {
-          pushToast('⏳ 另一位乘务员正在餐车后厨推车走来，请稍候片刻……', 'info');
+      if (allReqDone && !clearCutscenePlayed) {
+        setClearCutscenePlayed(true);
+        if (chapter.clearBeats.length > 0) {
+          setCutsceneOrigin('clear');
+          setActiveBeats(chapter.clearBeats);
+          setBeatIndex(0);
+          setTypedChars(0);
+          setStageMode('cutscene');
+          applyBeatChoreography(chapter.clearBeats[0]);
           return;
         }
-        const isFakeNow = s.stewardIsFake;
-        setActiveDialog({
-          title: '猫头鹰乘务员 · 夜间供餐',
-          emoji: '🦉',
-          badge: '观察画面徽章与地面投影',
-          body: [
-            '猫头鹰侍者微笑着掀开一角餐车盖布，礼貌询问：「深夜寒凉，乘客想来一份热腾腾的夜宵吗？」',
-            '（请先看清画面中乘务员胸口徽章是【金色】还是【暗红】，以及推车下方是否投有阴影！）',
-          ],
-          options: [
-            {
-              label: '🍜 点一份 12 元清汤素面',
-              sublabel: '仅当真乘务员（金徽＋有影）值班时安全',
-              tone: 'safe',
-              onSelect: () => {
-                setActiveDialog(null);
-                if (!isFakeNow) {
-                  unlockAnomaly('anomaly_cold_steam');
-                  unlockCurrentDoor('✨ 真猫头鹰乘务员为你端上热气腾腾的清汤素面，03 号软卧门禁亮绿！');
-                } else {
-                  unlockAnomaly('anomaly_owl_steward');
-                  adjustSan(-20, '⚠️ 它的徽章泛着暗红、车底空无阴影！这是伪装乘务员');
-                }
-              },
-            },
-            {
-              label: '🍲 点无标价「特供红烧肉」',
-              sublabel: '散发甜腥雾气的神秘菜肴',
-              tone: 'danger',
-              onSelect: () => {
-                unlockAnomaly('anomaly_red_pork');
-                setActiveDialog(null);
-                adjustSan(-22, '⚠️ 铜盖掀开溢出昏沉甜雾，未标价的食物绝不能点');
-              },
-            },
-            {
-              label: '🙇 低头礼貌谢绝',
-              sublabel: '识破暗红徽章伪装者时的保命对策',
-              tone: 'primary',
-              onSelect: () => {
-                setActiveDialog(null);
-                if (isFakeNow) {
-                  unlockAnomaly('anomaly_owl_steward');
-                  loopRef.current.stewardRespawnTimer = 1.4;
-                  loopRef.current.stewardIsFake = false;
-                  setStewardIsFakeUI(false);
-                  foleyRef.current?.playPaper();
-                  pushToast('✨ 识破暗红徽章伪装者！它悄然退入幕后，佩戴金徽的真乘务员正推车走来！', 'good', 4000);
-                } else {
-                  pushToast('🦉 金徽乘务员微微鞠躬：「明白，需要 12 元清汤素面时随时叫我哦。」', 'info');
-                }
-              },
-            },
-          ],
-        });
-        return;
-      }
-
-      if (hs.id === 'door_02') {
-        if (s.doorUnlocked) {
-          enterCarriage(2);
-        } else {
-          pushToast('🔴 门禁红灯中：先识破伪装乘务员，再向真金徽乘务员点一份清汤素面！', 'warn');
-        }
-        return;
-      }
-
-      // ---- CARRIAGE 2: Sleeper Car ----
-      if (hs.id === 'bunk_note') {
-        collectNote('note_03_knock');
-        const note = getTruthNoteById('note_03_knock');
-        setActiveDialog({
-          title: '7号下铺木框刻痕 & 褪色车票',
-          emoji: '✏️',
-          badge: '真相笔记 #3',
-          body: [
-            '木质隔板内侧刻着一行极深的应急口诀，梯缝里还夹着一张目的地在「404」与「晨曦」间闪烁的旧车票。',
-            note ? `「${note.text}」` : '',
-          ],
-          options: [{ label: '收好线索', tone: 'primary', onSelect: () => setActiveDialog(null) }],
-        });
-        return;
-      }
-
-      if (hs.id === 'bunk_shelter') {
-        unlockAnomaly('anomaly_curtain_breath');
-        setActiveDialog({
-          title: '条纹棉布床帘躲避点',
-          emoji: '🛏️',
-          badge: '安全掩体',
-          body: [
-            '厚实的条纹棉布床帘能完全遮蔽走廊门外的视线。',
-            s.knockKind === 'fake'
-              ? '门外正传来【急促连敲】！关闭弹窗后，请站在床帘前长按 Space 或底部【🙈 闭眼/屏息】约 2.5 秒直至脚步远去！'
-              : '门外此刻是沉稳的【三轻一重】节奏，那是真蓝制服列车员，可以直接去磨砂门查票。',
-          ],
-          options: [
-            {
-              label: '明白，准备屏息 / 查票',
-              tone: 'primary',
-              onSelect: () => setActiveDialog(null),
-            },
-          ],
-        });
-        return;
-      }
-
-      if (hs.id === 'corridor_door_knock') {
-        const curKind = s.knockKind;
-        const rhythmDisplay =
-          curKind === 'real'
-            ? '•  •  •  ——  （三轻一重 · 沉稳规律）'
-            : '• • • • • •  （急促凌乱的连续拍击！）';
-        setActiveDialog({
-          title: '磨砂走廊查票门',
-          emoji: '🚪',
-          badge: curKind === 'real' ? '节奏：三轻一重' : '节奏：急促连敲',
-          body: [
-            `磨砂玻璃门外传来清晰的叩击声：${rhythmDisplay}`,
-            '是否拉开滑门出示软卧车票？',
-          ],
-          options: [
-            {
-              label: '🔊 再仔细听一遍敲门节奏',
-              tone: 'neutral',
-              onSelect: () => {
-                if (curKind === 'real' || curKind === 'fake') {
-                  foleyRef.current?.playKnockPattern(curKind);
-                }
-              },
-            },
-            {
-              label: '🎫 拉开滑门，出示车票',
-              tone: curKind === 'real' ? 'safe' : 'danger',
-              onSelect: () => {
-                setActiveDialog(null);
-                if (curKind === 'real') {
-                  adjustSan(8, '🎫 深蓝制服的真列车员在车票上盖下清晰检票章，并递给你一颗安神薄荷糖');
-                  unlockCurrentDoor('✨ 夜间查票通过！04 号洗手间回廊联动门已亮绿灯！');
-                } else {
-                  unlockAnomaly('anomaly_knocking');
-                  adjustSan(-20, '⚠️ 门外是一片扭曲低语的黑影！你猛力拉回滑门——快躲进条纹床帘屏息！');
-                }
-              },
-            },
-            {
-              label: '🛏️ 暂不开门，退回床帘旁',
-              tone: 'primary',
-              onSelect: () => setActiveDialog(null),
-            },
-          ],
-        });
-        return;
-      }
-
-      if (hs.id === 'door_03') {
-        if (s.doorUnlocked) {
-          enterCarriage(3);
-        } else {
-          pushToast('🔴 门禁红灯中：先在床帘屏息躲过急促敲门，再为「三轻一重」的真列车员开门查票！', 'warn');
-        }
-        return;
-      }
-
-      // ---- CARRIAGE 3: Washroom Corridor ----
-      if (hs.id === 'fog_window') {
-        collectNote('note_04_mirror');
-        const note = getTruthNoteById('note_04_mirror');
-        setActiveDialog({
-          title: '霜雾玻璃窗 · 倒写血霜警告',
-          emoji: '❄️',
-          badge: '揭穿官方守则第 5 条！',
-          body: [
-            '冰冷的窗霜上被人焦急地划出反字，彻底推翻了乘客手册里的第 5 条官方守则！',
-            note ? `「${note.text}」` : '',
-          ],
-          noteHighlight: '已用铅笔划掉手册中的第 5 条伪造守则！',
-          options: [{ label: '牢记真相', tone: 'primary', onSelect: () => setActiveDialog(null) }],
-        });
-        return;
-      }
-
-      if (hs.id === 'red_faucet') {
-        if (!s.faucetRed) {
-          collectNote('note_05_faucet');
-          pushToast('🚰 青铜阀门已经拧紧，不再滴落诡异红液。肥皂盒下的刻字也已收录。', 'info');
+        if (chapter.index === K404_CARRIAGE_CHAPTERS.length - 1) {
+          setStageMode('explore');
+          triggerDawnFinale();
           return;
         }
-        setActiveDialog({
-          title: '滴落红液的铆钉铜水龙头',
-          emoji: '🚰',
-          badge: '高危异常 K-11',
-          body: [
-            '青铜鹅颈龙头正一滴一滴落下黏稠的暗红液体。官方守则第 5 条竟让你用它洗净双手……',
-            '肥皂盒下方似乎露出了一枚刻字铜片的一角。',
-          ],
-          options: [
-            {
-              label: '🔧 一把拧紧青铜阀门，并取走肥皂盒下刻字',
-              tone: 'safe',
-              onSelect: () => {
-                loopRef.current.faucetRed = false;
-                setFaucetRedUI(false);
-                foleyRef.current?.playFaucet();
-                collectNote('note_05_faucet');
-                setActiveDialog(null);
-                pushToast('✨ 红液水龙头已彻底拧紧！铜片刻字（真相笔记 #5）已收录！', 'good', 3600);
-              },
-            },
-            {
-              label: '🩸 按照守则第 5 条，用红锈水洗手',
-              tone: 'danger',
-              onSelect: () => {
-                unlockAnomaly('anomaly_red_faucet');
-                setActiveDialog(null);
-                adjustSan(-20, '❄️ 冰凉黏稠的红液沾上指尖，铜镜里的倒影骤然清晰了一瞬');
-              },
-            },
-          ],
-        });
+        setDoorUnlocked(true);
+        soundEngine.playDoorOpen();
+        koiRef.current?.burst(0.92, 0.5, '#fbbf24', { count: 22, speed: 130 });
+        pushToast(`✅ 本节线索已查清！${chapter.nextDoorLabel}`, 'good', 3400);
+      }
+      setStageMode('explore');
+      return;
+    }
+
+    if (cutsceneOrigin === 'clear') {
+      const chapter = getK404Chapter(liveRef.current.carriageIndex);
+      if (chapter.index === K404_CARRIAGE_CHAPTERS.length - 1) {
+        setStageMode('explore');
+        triggerDawnFinale();
         return;
       }
+      setDoorUnlocked(true);
+      soundEngine.playDoorOpen();
+      koiRef.current?.burst(0.92, 0.5, '#fbbf24', { count: 22, speed: 130 });
+      pushToast(`✅ ${chapter.nextDoorLabel}已开启！点击右侧车门或下方按钮进入下一节`, 'good', 3800);
+      setStageMode('explore');
+      return;
+    }
 
-      if (hs.id === 'copper_mirror') {
-        setActiveDialog({
-          title: '黄铜椭圆形铜镜',
-          emoji: '🪞',
-          badge: '规则陷阱考验',
-          body: [
-            '廊灯微微闪烁。你用余光瞥见铜镜里的自己，停步后竟然还慢了半拍才转过头……',
-            '你要如何通过这面镜子？',
-          ],
-          options: [
-            {
-              label: '🚶‍♂️ 背对镜子，低头倒退通过',
-              sublabel: '遵循雾窗血霜字条的保命方法',
-              tone: 'safe',
-              onSelect: () => {
-                unlockAnomaly('anomaly_mirror_lag');
-                loopRef.current.passedMirror = true;
-                loopRef.current.facing = 'left';
-                setActiveDialog(null);
-                unlockCurrentDoor('✨ 你背对铜镜冷静倒退通过，镜中异样迅速归于沉寂！05 号行李车门已解锁！');
-              },
-            },
-            {
-              label: '🪞 遵守第 5 条，盯着镜子整理衣领',
-              sublabel: '官方手册宣称的“水银折射校准法”',
-              tone: 'danger',
-              onSelect: () => {
-                unlockAnomaly('anomaly_mirror_lag');
-                setActiveDialog(null);
-                adjustSan(-20, '⚠️ 镜中倒影冲你慢半拍地歪头微笑！第 5 条守则是致命陷阱');
-              },
-            },
-          ],
-        });
-        return;
-      }
+    // Intro cutscene finished -> enter cozy exploration
+    setStageMode('explore');
+  }, [
+    activeBeats,
+    activeClueId,
+    applyBeatChoreography,
+    beatIndex,
+    clearCutscenePlayed,
+    currentBeat,
+    cutsceneOrigin,
+    fullBeatText.length,
+    isTypewriterDone,
+    pushToast,
+    triggerDawnFinale,
+  ]);
 
-      if (hs.id === 'door_04') {
-        if (s.doorUnlocked) {
-          enterCarriage(4);
-        } else {
-          pushToast('🔴 门禁红灯中：先查阅雾窗警告、拧紧红水龙头并背对铜镜倒退通过！', 'warn');
-        }
-        return;
-      }
+  const handleGoNextCarriage = useCallback(() => {
+    if (!doorUnlockedRef.current) return;
+    const idx = liveRef.current.carriageIndex;
+    if (idx + 1 < K404_CARRIAGE_CHAPTERS.length) {
+      soundEngine.playDoorOpen();
+      enterCarriage(idx + 1, true);
+    } else {
+      triggerDawnFinale();
+    }
+  }, [enterCarriage, triggerDawnFinale]);
 
-      // ---- CARRIAGE 4: Postal Luggage Car ----
-      if (hs.id === 'mail_sack') {
-        collectNote('note_06_seals');
-        const note = getTruthNoteById('note_06_seals');
-        setActiveDialog({
-          title: 'K404 帆布邮袋夹层清单',
-          emoji: '📮',
-          badge: '真相笔记 #6',
-          body: [
-            '邮袋中塞满十年前未寄出的明信片，夹层里压着夜班押运员的封条操作清单：',
-            note ? `「${note.text}」` : '',
-          ],
-          options: [{ label: '记住了，打开手电去查木箱', tone: 'primary', onSelect: () => setActiveDialog(null) }],
-        });
-        return;
-      }
+  // ---- Typewriter Effect ----
+  useEffect(() => {
+    if (phase !== 'playing' || stageMode !== 'cutscene' || !currentBeat) return;
+    if (typedChars >= fullBeatText.length) return;
+    const id = window.setTimeout(() => {
+      setTypedChars((c) => Math.min(fullBeatText.length, c + 2));
+    }, 24);
+    return () => window.clearTimeout(id);
+  }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
-      if (hs.id === 'luggage_shelter') {
-        collectNote('note_07_blue_brake');
-        const note = getTruthNoteById('note_07_blue_brake');
-        setActiveDialog({
-          title: '旧皮箱堆暗格 · 原任列车长日志',
-          emoji: '🧳',
-          badge: '关键真相笔记 #7 · 揭穿守则第 8 条！',
-          body: [
-            '你在复古皮箱堆的夹层暗格里摸出一本深蓝皮日志，扉页签着「原任列车长 · 沈渡」。',
-            note ? `「${note.text}」` : '',
-            '（此外，墨紫黑雾巡游而来时，站在此皮箱堆前按住 Space 或底部【🙈 闭眼/屏息】即可安全躲藏！）',
-          ],
-          noteHighlight: '已划掉手册中的第 8 条伪造守则！记住：【蓝色制动阀】才是真破晓！',
-          options: [{ label: '铭记于心', tone: 'gold', onSelect: () => setActiveDialog(null) }],
-        });
-        return;
-      }
-
-      if (hs.id === 'crate_a' || hs.id === 'crate_b' || hs.id === 'crate_c') {
-        const spec = LUGGAGE_CRATES.find((c) => c.id === hs.id);
-        if (spec) handleCrateInteract(spec);
-        return;
-      }
-
-      if (hs.id === 'door_05') {
-        if (s.doorUnlocked) {
-          enterCarriage(5);
-        } else {
-          pushToast('🔴 门禁红灯中：请用手电查验 A/B/C 三只木箱并贴上正确封条！', 'warn');
-        }
-        return;
-      }
-
-      // ---- CARRIAGE 5: Locomotive Cab ----
-      if (hs.id === 'pressure_gauge') {
-        collectNote('note_08_whistle');
-        const note = getTruthNoteById('note_08_whistle');
-        setActiveDialog({
-          title: '蒸汽压力表 · 暗格铅笔海图',
-          emoji: '🧭',
-          badge: '真相笔记 #8',
-          body: [
-            '三枚黄铜压力表微微颤动，表盘下方贴着一张绘有潮汐灯塔的铅笔海图。',
-            note ? `「${note.text}」` : '',
-          ],
-          noteHighlight: `当前已收集真相笔记：${Math.max(collectedNotesRef.current.length, 1)} / 8（集齐 ≥4 份可吹响隐藏黄铜哨！）`,
-          options: [{ label: '收下海图', tone: 'gold', onSelect: () => setActiveDialog(null) }],
-        });
-        return;
-      }
-
-      if (hs.id === 'impostor_npc') {
-        unlockAnomaly('anomaly_impostor_conductor');
-        if (s.impostorDefeated) {
-          pushToast('🎩 伪装列车长已被你逐条揭穿退作黑烟，现在可以操作控制台做出终局抉择！', 'good');
-          return;
-        }
-        setImpostorStep(0);
-        setImpostorRightCount(0);
-        setImpostorFeedback(null);
-        return;
-      }
-
-      if (hs.id === 'blue_brake' || hs.id === 'red_brake' || hs.id === 'brass_whistle') {
-        if (!s.impostorDefeated) {
-          setActiveDialog({
-            title: '伪装列车长挡在控制台前',
-            emoji: '🎩',
-            badge: '需要先完成规则对质',
-            body: [
-              '黑影伸手按住控制台，低声笑道：「别急着碰拉杆，乘客。先回答我三个关于乘车守则的问题再说吧。」',
-            ],
-            options: [
-              {
-                label: '⚖️ 立刻展开三轮规则对质！',
-                tone: 'gold',
-                onSelect: () => {
-                  setActiveDialog(null);
-                  unlockAnomaly('anomaly_impostor_conductor');
-                  setImpostorStep(0);
-                  setImpostorRightCount(0);
-                  setImpostorFeedback(null);
-                },
-              },
-              {
-                label: '先看看压力表旁的线索',
-                tone: 'neutral',
-                onSelect: () => setActiveDialog(null),
-              },
-            ],
-          });
-          return;
-        }
-
-        if (hs.id === 'blue_brake') {
-          setActiveDialog({
-            title: '🔵 蓝色紧急制动阀',
-            emoji: '🔵',
-            badge: '终局抉择',
-            body: [
-              '沉重冰凉的蓝漆拉杆静静立在控制台中央。原任列车长沈渡的日志写着：唯有拉下它，列车才能冲破午夜浓雾、驶向破晓。',
-              '确定拉下【蓝色紧急制动阀】吗？',
-            ],
-            options: [
-              {
-                label: '🌅 果断拉下蓝色制动阀！',
-                tone: 'primary',
-                onSelect: () => triggerEndingWithTransition('dawn'),
-              },
-              { label: '再想想', tone: 'neutral', onSelect: () => setActiveDialog(null) },
-            ],
-          });
-          return;
-        }
-
-        if (hs.id === 'red_brake') {
-          unlockAnomaly('anomaly_red_brake');
-          setActiveDialog({
-            title: '🔴 红色紧急制动阀',
-            emoji: '🔴',
-            badge: '危险诱饵',
-            body: [
-              '刺眼的猩红拉杆仿佛在低声催促你结束漫长黑夜。官方守则第 8 条极力要求你拉下它停靠「404 站」。',
-              '确定要拉下【红色紧急制动阀】吗？',
-            ],
-            options: [
-              {
-                label: '🔴 拉下红色制动阀（停靠 404 站）',
-                tone: 'danger',
-                onSelect: () => triggerEndingWithTransition('passenger404'),
-              },
-              { label: '收回手，绝不中计', tone: 'safe', onSelect: () => setActiveDialog(null) },
-            ],
-          });
-          return;
-        }
-
-        if (hs.id === 'brass_whistle') {
-          unlockAnomaly('anomaly_brass_whistle');
-          const noteCount = collectedNotesRef.current.length;
-          const canBlow = noteCount >= 4;
-          setActiveDialog({
-            title: '📯 原任列车长 · 隐藏黄铜气笛',
-            emoji: '📯',
-            badge: canBlow ? '隐藏真结局条件达成！' : `需收集 ≥4 份真相笔记（当前 ${noteCount}/4）`,
-            body: canBlow
-              ? [
-                  `你已集齐 ${noteCount} 份前任乘客与沈渡留下的真相笔记，彻底识破了整趟 K404 列车的规则谎言！`,
-                  '这枚温润的旧黄铜哨在掌心泛起淡淡金芒。是否吹响它，涤净黑雾、接管晨曦专列？',
-                ]
-              : [
-                  `这枚旧黄铜哨刻着「晨曦专线 · 沈渡」，但你目前仅收集了 ${noteCount}/4 份真相笔记，尚不足以唤醒它的净化共鸣。`,
-                  '（提示：可以先查阅左侧蒸汽压力表下的铅笔海图，或拉下蓝色紧急制动阀迎接破晓真结局！）',
-                ],
-            options: canBlow
-              ? [
-                  {
-                    label: '📯 吹响黄铜哨 · 成为新任晨曦列车长！',
-                    tone: 'gold',
-                    onSelect: () => triggerEndingWithTransition('conductor'),
-                  },
-                  { label: '稍后再定', tone: 'neutral', onSelect: () => setActiveDialog(null) },
-                ]
-              : [{ label: '明白了', tone: 'neutral', onSelect: () => setActiveDialog(null) }],
-          });
-        }
-      }
-    },
-    [
-      adjustSan,
-      collectNote,
-      enterCarriage,
-      handleCrateInteract,
-      pushToast,
-      triggerEndingWithTransition,
-      unlockAnomaly,
-      unlockCurrentDoor,
-    ]
-  );
-
-  // ============================================================================
-  // Impostor Conductor 3-Question Cross-Examination Handler
-  // ============================================================================
-
-  const handleImpostorAnswer = useCallback(
-    (isCorrect: boolean, feedback: string) => {
-      if (impostorStep === null) return;
-      const nextRight = isCorrect ? impostorRightCount + 1 : impostorRightCount;
-      setImpostorRightCount(nextRight);
-      setImpostorFeedback(feedback);
-
-      if (!isCorrect) {
-        adjustSan(-15);
-      } else {
-        foleyRef.current?.playPaper();
-        koiRef.current?.burst(0.5, 0.42, '#fbbf24', { count: 16, speed: 130 });
-      }
-
-      const nextStep = impostorStep + 1;
-      if (impostorTimeoutRef.current !== null) {
-        window.clearTimeout(impostorTimeoutRef.current);
-      }
-      impostorTimeoutRef.current = window.setTimeout(() => {
-        impostorTimeoutRef.current = null;
-        if (phaseRef.current !== 'playing') return;
-        if (loopRef.current.san <= 0) {
-          setImpostorStep(null);
-          return;
-        }
-        if (nextStep < IMPOSTOR_QUESTIONS.length) {
-          setImpostorStep(nextStep);
-          setImpostorFeedback(null);
-        } else {
-          setImpostorStep(null);
-          setImpostorFeedback(null);
-          if (nextRight >= 2) {
-            loopRef.current.impostorDefeated = true;
-            setImpostorDefeated(true);
-            foleyRef.current?.playDoorUnlock();
-            koiRef.current?.burst(0.5, 0.5, '#38bdf8', { count: 28, speed: 170 });
-            pushToast(
-              `✨ 对质大捷（答对 ${nextRight}/3）！伪装列车长破绽百出退作黑烟，控制台制动阀与黄铜哨已解锁！`,
-              'good',
-              4800
-            );
-          } else {
-            adjustSan(-15, `⚠️ 仅答对 ${nextRight}/3 题，被伪装者的诡辩震慑！请先翻阅规则手册与笔记后再质问`);
-          }
-        }
-      }, 1150);
-    },
-    [adjustSan, impostorRightCount, impostorStep, pushToast]
-  );
-
-  // ============================================================================
-  // Keyboard Controls (Global Escape modal close + Playing movement/actions)
-  // ============================================================================
-
+  // ---- Keyboard Controls ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (e.key === 'Escape') {
         if (showManual) {
           setShowManual(false);
@@ -1518,353 +683,273 @@ export function MidnightTrainGame({
           setShowArchive(false);
           return;
         }
-        if (showEndingsModal) {
-          setShowEndingsModal(false);
+        if (phaseRef.current === 'lobby') {
+          e.preventDefault();
+          handleExitTrain(returnZone);
           return;
         }
-        if (activeDialog) {
-          setActiveDialog(null);
-          return;
-        }
-        if (impostorStep !== null && !impostorFeedback) {
-          setImpostorStep(null);
-          return;
-        }
-        return;
       }
-      if (phase !== 'playing') return;
+
+      if (phaseRef.current !== 'playing') return;
+
       if (e.key === 'Tab') {
         e.preventDefault();
         setShowManual((v) => !v);
         return;
       }
-      if (dialogOpenRef.current) return;
 
-      const s = loopRef.current;
+      if (modalOpenRef.current) return;
+
+      if (stageModeRef.current === 'cutscene') {
+        if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
+          e.preventDefault();
+          advanceBeat();
+        }
+        return;
+      }
+
+      // Explore mode controls
+      const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
         s.keyLeft = true;
         s.walkTargetX = null;
-        s.pendingHotspotId = null;
+        s.pendingClueId = null;
+        s.pendingNextDoor = false;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
         s.keyRight = true;
         s.walkTargetX = null;
-        s.pendingHotspotId = null;
-      } else if (e.key === ' ') {
+        s.pendingClueId = null;
+        s.pendingNextDoor = false;
+      } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        s.holdHide = true;
-        setIsHoldingHide(true);
-      } else if (e.key === 'f' || e.key === 'F') {
-        s.flashlightOn = !s.flashlightOn;
-        setFlashlightOn(s.flashlightOn);
-        foleyRef.current?.playPaper();
-      } else if (e.key === 'e' || e.key === 'E' || e.key === 'Enter') {
-        const hs = findClosestHotspot(s.carriageIndex, s.playerX);
-        if (hs) {
-          interactWithHotspot(hs);
+        const chapter = getK404Chapter(s.carriageIndex);
+        if (doorUnlockedRef.current && s.playerX >= EXIT_DOOR_X - 74) {
+          handleGoNextCarriage();
+          return;
+        }
+        if (s.nearbyClueId) {
+          const clue = chapter.clues.find((c) => c.id === s.nearbyClueId);
+          if (clue) {
+            startClueCutscene(clue);
+            return;
+          }
+        }
+        // Convenience: if player presses E while slightly further, auto-walk to nearest uninspected clue!
+        const uninspected = chapter.clues.filter((c) => !inspectedCluesRef.current.includes(c.id));
+        if (uninspected.length > 0) {
+          const nearest = uninspected.reduce((best, cur) =>
+            Math.abs(cur.x - s.playerX) < Math.abs(best.x - s.playerX) ? cur : best
+          );
+          s.walkTargetX = Math.max(58, Math.min(578, nearest.x));
+          s.pendingClueId = nearest.id;
         }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      const s = loopRef.current;
+      const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
         s.keyLeft = false;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
         s.keyRight = false;
-      } else if (e.key === ' ') {
-        s.holdHide = false;
-        setIsHoldingHide(false);
       }
-    };
-
-    const onBlur = () => {
-      const s = loopRef.current;
-      s.keyLeft = false;
-      s.keyRight = false;
-      s.holdHide = false;
-      setIsHoldingHide(false);
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
     };
-  }, [activeDialog, impostorFeedback, impostorStep, interactWithHotspot, phase, showArchive, showEndingsModal, showManual]);
+  }, [
+    advanceBeat,
+    handleExitTrain,
+    handleGoNextCarriage,
+    returnZone,
+    showArchive,
+    showManual,
+    startClueCutscene,
+  ]);
 
-  // ============================================================================
-  // Main 60FPS Simulation & Canvas Render Loop
-  // ============================================================================
-
+  // ---- Main 60 FPS Animation & Rendering Loop ----
   useEffect(() => {
     if (phase !== 'playing') return;
     let rafId = 0;
-    let lastTs = performance.now();
-    let hudSyncAccum = 0;
+    let lastTime = performance.now();
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
       const tSec = now / 1000;
-      const s = loopRef.current;
-      const paused = dialogOpenRef.current;
+      const s = liveRef.current;
+      const chapter = getK404Chapter(s.carriageIndex);
 
-      // Dawn transition animation (runs even when dialog closed)
-      if (s.dawnAnimatingTo) {
-        s.endingDawnProgress = Math.min(1, s.endingDawnProgress + dt * 0.48);
-        if (s.endingDawnProgress >= 1) {
-          const target = s.dawnAnimatingTo;
-          s.dawnAnimatingTo = null;
-          finalizeEnding(target);
-          return;
-        }
+      // 1. Update player movement & hop
+      let moveDir = 0;
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current && !s.dawnAnimating) {
+        if (s.keyLeft) moveDir -= 1;
+        if (s.keyRight) moveDir += 1;
       }
 
-      if (!paused && !s.dawnAnimatingTo) {
-        // Subtle periodic rail clack-clack foley
-        s.railClackTimer -= dt;
-        if (s.railClackTimer <= 0) {
-          s.railClackTimer = 2.6;
-          foleyRef.current?.playRailClack();
-        }
-
-        // Hiding vs Eyes Closed when holding Space / mobile button
-        const shelterX = getShelterX(s.carriageIndex);
-        if (s.holdHide) {
-          if (shelterX !== null && Math.abs(s.playerX - shelterX) <= 78) {
-            s.hiding = true;
-            s.eyesClosed = false;
-            s.playerX += (shelterX - s.playerX) * Math.min(1, dt * 10);
-          } else {
-            s.hiding = false;
-            s.eyesClosed = true;
-          }
-          s.walking = false;
+      if (moveDir !== 0) {
+        s.playerX = Math.max(56, Math.min(584, s.playerX + moveDir * 168 * dt));
+        s.playerFacing = moveDir < 0 ? 'left' : 'right';
+        s.playerWalking = true;
+      } else if (s.walkTargetX !== null && !modalOpenRef.current) {
+        const diff = s.walkTargetX - s.playerX;
+        if (Math.abs(diff) <= 6) {
+          s.playerX = s.walkTargetX;
           s.walkTargetX = null;
+          s.playerWalking = false;
+
+          if (stageModeRef.current === 'explore') {
+            if (s.pendingNextDoor && doorUnlockedRef.current) {
+              s.pendingNextDoor = false;
+              handleGoNextCarriage();
+            } else if (s.pendingClueId) {
+              const targetClue = chapter.clues.find((c) => c.id === s.pendingClueId);
+              s.pendingClueId = null;
+              if (targetClue) {
+                startClueCutscene(targetClue);
+              }
+            }
+          }
         } else {
-          s.hiding = false;
-          s.eyesClosed = false;
-
-          // Horizontal walk via keyboard/touch OR click-to-walk target
-          let moveDir = 0;
-          if (s.keyLeft && !s.keyRight) moveDir = -1;
-          else if (s.keyRight && !s.keyLeft) moveDir = 1;
-
-          const speed = 152;
-          if (moveDir !== 0) {
-            s.playerX = Math.max(52, Math.min(588, s.playerX + moveDir * speed * dt));
-            s.facing = moveDir < 0 ? 'left' : 'right';
-            s.walking = true;
-          } else if (s.walkTargetX !== null) {
-            const diff = s.walkTargetX - s.playerX;
-            if (Math.abs(diff) <= 5) {
-              s.playerX = s.walkTargetX;
-              s.walkTargetX = null;
-              s.walking = false;
-              if (s.pendingHotspotId) {
-                const pendingId = s.pendingHotspotId;
-                s.pendingHotspotId = null;
-                const carriage = getCarriageByIndex(s.carriageIndex);
-                const hs = carriage.hotspots.find((h) => h.id === pendingId);
-                if (hs) {
-                  interactWithHotspot(hs);
-                }
-              }
-            } else {
-              const dir = diff > 0 ? 1 : -1;
-              s.playerX = Math.max(52, Math.min(588, s.playerX + dir * speed * dt));
-              s.facing = dir < 0 ? 'left' : 'right';
-              s.walking = true;
-            }
-          } else {
-            s.walking = false;
-          }
+          const step = Math.sign(diff) * Math.min(Math.abs(diff), 185 * dt);
+          s.playerX = Math.max(56, Math.min(584, s.playerX + step));
+          s.playerFacing = diff < 0 ? 'left' : 'right';
+          s.playerWalking = true;
         }
+      } else {
+        s.playerWalking = false;
+      }
 
-        // ---- Carriage-Specific Live Hazards ----
-        s.flickerIntensity = 0;
+      if (s.playerHopTimer > 0) {
+        s.playerHopTimer = Math.max(0, s.playerHopTimer - dt);
+      }
+      const playerHopY =
+        s.playerHopTimer > 0
+          ? Math.sin((1 - s.playerHopTimer / Math.max(0.01, s.playerHopDuration)) * Math.PI) * 14
+          : 0;
 
-        if (s.carriageIndex === 0) {
-          // Carriage 0: Periodic 3.2s Tunnel Blackout with 2.6s Pre-Warning
-          if (s.blackoutPhase === 'idle') {
-            s.blackoutTimer -= dt;
-            if (s.blackoutTimer <= 0) {
-              s.blackoutPhase = 'warning';
-              s.blackoutElapsed = 0;
-              s.blackoutEyesHeld = 0;
-              s.blackoutPunished = false;
-              setHazardBanner({
-                text: '⚡ 车厢灯光开始闪烁！3秒内按住 Space 或【🙈 闭眼装睡】！',
-                tone: 'warn',
-              });
-            }
-          } else if (s.blackoutPhase === 'warning') {
-            s.blackoutElapsed += dt;
-            s.flickerIntensity = 0.25 + 0.42 * Math.abs(Math.sin(tSec * 14));
-            if (s.blackoutElapsed >= 2.6) {
-              s.blackoutPhase = 'active';
-              s.blackoutElapsed = 0;
-              unlockAnomaly('anomaly_blackout_3s');
-              setHazardBanner({
-                text: '🌑 全车隧道停电（3.2秒）！保持【闭眼装睡】切勿张望！',
-                tone: 'danger',
-              });
-            }
-          } else if (s.blackoutPhase === 'active') {
-            s.blackoutElapsed += dt;
-            if (s.eyesClosed) {
-              s.blackoutEyesHeld += dt;
-            } else if (s.blackoutElapsed > 1.15 && !s.blackoutPunished) {
-              s.blackoutPunished = true;
-              adjustSan(-18, '🌑 停电时你睁着眼睛张望，一道冰冷视线自 44 号座扫过');
-            }
-            if (s.blackoutElapsed >= 3.2) {
-              s.blackoutPhase = 'idle';
-              s.blackoutTimer = 13.5;
-              if (s.blackoutEyesHeld >= 1.8 && !s.blackoutPunished) {
-                s.survivedBlackout = true;
-                setHazardBanner({
-                  text: '✨ 灯光恢复！你安然闭眼渡过了三秒隧道黑幕！',
-                  tone: 'safe',
-                });
-                if (!s.doorUnlocked) {
-                  unlockCurrentDoor('✨ 安全渡过 3 秒隧道停电！02 号餐车联动门已亮绿灯！');
-                }
-              } else {
-                setHazardBanner(null);
-              }
-            }
-          }
-        } else if (s.carriageIndex === 1) {
-          // Carriage 1: Owl Steward subtle patrol sway
-          if (s.stewardRespawnTimer > 0) {
-            s.stewardRespawnTimer = Math.max(0, s.stewardRespawnTimer - dt);
-            s.stewardX = 510 - (1 - s.stewardRespawnTimer / 1.4) * 56;
-          } else {
-            s.stewardX = 454 + Math.sin(tSec * 0.75) * 18;
-          }
-        } else if (s.carriageIndex === 2) {
-          // Carriage 2: Sleeper Knock Rhythm & Curtain Breath-Hold
-          if (!s.doorUnlocked && (s.knockKind === 'fake' || s.knockKind === 'real')) {
-            s.knockBeatTimer -= dt;
-            if (s.knockBeatTimer <= 0) {
-              s.knockBeatTimer = s.knockKind === 'fake' ? 3.8 : 4.4;
-              foleyRef.current?.playKnockPattern(s.knockKind);
-            }
-            s.flickerIntensity = s.knockBeatTimer > 2.2 ? 0.32 : 0.08;
-
-            if (s.knockKind === 'fake') {
-              if (s.hiding) {
-                s.knockHideProgress = Math.min(2.5, s.knockHideProgress + dt);
-                if (s.knockHideProgress >= 2.5) {
-                  s.survivedFakeKnock = true;
-                  s.knockKind = 'real';
-                  s.knockBeatTimer = 0.8;
-                  s.knockHideProgress = 0;
-                  setKnockKindUI('real');
-                  setKnockHidePct(0);
-                  unlockAnomaly('anomaly_knocking');
-                  unlockAnomaly('anomaly_curtain_breath');
-                  pushToast(
-                    '✨ 急促拍门声渐渐远去……片刻后，门外响起了沉稳的【三轻一重】敲门声！',
-                    'good',
-                    4400
-                  );
-                }
-              } else if (s.knockHideProgress > 0) {
-                s.knockHideProgress = Math.max(0, s.knockHideProgress - dt * 0.8);
-              }
-            }
-          }
-        } else if (s.carriageIndex === 3) {
-          // Carriage 3: Subtle periodic corridor lamp flicker (triggers live mirror lag!)
-          const wave = Math.sin(tSec * 1.15);
-          s.flickerIntensity = wave > 0.55 ? (wave - 0.55) * (s.faucetRed ? 0.95 : 0.45) : 0;
-        } else if (s.carriageIndex === 4) {
-          // Carriage 4: Patrolling Black Mist every ~12s
-          if (s.mistX === null) {
-            s.mistCooldown -= dt;
-            if (s.mistCooldown <= 2.4 && s.mistCooldown > 0) {
-              setHazardBanner({
-                text: '🌫️ 货厢深处寒意骤升！墨紫黑雾即将巡游，快前往【旧皮箱堆】躲藏！',
-                tone: 'warn',
-              });
-            }
-            if (s.mistCooldown <= 0) {
-              s.mistDir = s.mistDir === -1 ? 1 : -1;
-              s.mistX = s.mistDir === -1 ? 610 : 30;
-              s.mistHitThisPass = false;
-              unlockAnomaly('anomaly_black_mist');
-              setHazardBanner({
-                text: '🌫️ 墨紫黑雾正在过道巡游！站在【旧皮箱堆】前长按【🙈 屏息】躲藏！',
-                tone: 'danger',
-              });
-            }
-          } else {
-            s.mistX += s.mistDir * 74 * dt;
-            if (!s.hiding && !s.mistHitThisPass && Math.abs(s.mistX - s.playerX) < 34) {
-              s.mistHitThisPass = true;
-              adjustSan(-18, '🌫️ 巡游黑雾擦身而过，铁皮般的寒意侵入神经');
-            }
-            if (s.mistX < -30 || s.mistX > TRAIN_W + 30) {
-              s.mistX = null;
-              s.mistCooldown = 10.5;
-              setHazardBanner(
-                s.hiding
-                  ? { text: '✨ 巡游黑雾已悄然散去，可以安全起身查验木箱了。', tone: 'safe' }
-                  : null
-              );
-            }
-          }
+      // 2. Smoothly animate cast actors (walk to targetX, hop arcs, walk cycle)
+      for (const a of s.actors) {
+        const dx = a.targetX - a.x;
+        if (Math.abs(dx) > 1.5) {
+          const speed = 132 * dt;
+          const step = Math.sign(dx) * Math.min(Math.abs(dx), speed);
+          a.x += step;
+          a.vx = step / Math.max(0.001, dt);
+          a.facing = dx >= 0 ? 'right' : 'left';
+          a.walking = true;
+        } else {
+          a.x = a.targetX;
+          a.vx = 0;
+          a.walking = false;
+        }
+        if (a.hopTimer > 0) {
+          a.hopTimer = Math.max(0, a.hopTimer - dt);
+          const p = 1 - a.hopTimer / Math.max(0.01, a.hopDuration);
+          a.hopOffset = Math.sin(p * Math.PI) * 15;
+          a.squashY = 1 + Math.sin(p * Math.PI) * 0.1;
+        } else {
+          a.hopOffset = 0;
+          a.squashY = 1;
         }
       }
 
-      // Determine nearby hotspot
-      const near = findClosestHotspot(s.carriageIndex, s.playerX);
-      s.nearbyHotspotId = near ? near.id : null;
-
-      // Sync throttled HUD indicators (~10Hz)
-      hudSyncAccum += dt;
-      if (hudSyncAccum >= 0.1) {
-        hudSyncAccum = 0;
-        setNearbyHotspot((prev) => (prev?.id === near?.id ? prev : near));
-        if (s.carriageIndex === 2) {
-          setKnockHidePct(Math.round((s.knockHideProgress / 2.5) * 100));
+      // 3. Nearby clue detection in explore mode
+      let closestId: string | null = null;
+      if (stageModeRef.current === 'explore') {
+        let bestDist = 76;
+        for (const c of chapter.clues) {
+          const d = Math.abs(s.playerX - c.x);
+          if (d < bestDist) {
+            bestDist = d;
+            closestId = c.id;
+          }
         }
       }
+      if (closestId !== s.nearbyClueId) {
+        s.nearbyClueId = closestId;
+        setNearbyClueId(closestId);
+      }
 
-      // Render crisp 640x360 pixel carriage frame
+      // 4. Dawn finale sunlight progression
+      if (s.dawnAnimating) {
+        s.endingDawnProgress = Math.min(1, s.endingDawnProgress + dt * 0.72);
+      }
+
+      // 5. Render crisp 2× DPR 640×360 pixel carriage canvas
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
+          ctx.save();
+          ctx.scale(2, 2);
+          ctx.imageSmoothingEnabled = false;
+
+          const visibleActors: StoryRenderActor[] = s.actors.filter((a) => a.visible);
+          const isPlayerSpeaking =
+            stageModeRef.current === 'cutscene' &&
+            Boolean(activeBeats[beatIndex] && activeBeats[beatIndex].speakerId === 'player');
+
           const renderState: TrainRenderState = {
             carriageIndex: s.carriageIndex,
             time: tSec,
             playerX: s.playerX,
-            facing: s.facing,
-            walking: s.walking,
-            hiding: s.hiding,
-            eyesClosed: s.eyesClosed,
-            flashlightOn: s.flashlightOn,
-            san: s.san,
-            blackoutActive: s.carriageIndex === 0 && s.blackoutPhase === 'active',
-            flickerIntensity: s.flickerIntensity,
-            mistX: s.carriageIndex === 4 ? s.mistX : null,
-            stewardX: s.carriageIndex === 1 ? s.stewardX : null,
-            stewardIsFake: s.stewardIsFake,
+            facing: s.playerFacing,
+            walking: s.playerWalking,
+            hiding: false,
+            eyesClosed: s.stageCue === 'blackout_brief',
+            flashlightOn: true,
+            san: 100,
+            blackoutActive: s.stageCue === 'blackout_brief',
+            flickerIntensity: s.stageCue === 'flicker' ? 0.65 : 0,
+            mistX: s.stageCue === 'mist_drift' ? 320 + Math.sin(tSec * 0.7) * 90 : null,
+            stewardX: null,
+            stewardIsFake: false,
             faucetRed: s.faucetRed,
             sealedBoxes: s.sealedBoxes,
-            doorUnlocked: s.doorUnlocked,
-            hoveredHotspotId: s.hoveredHotspotId,
-            nearbyHotspotId: s.nearbyHotspotId,
+            doorUnlocked: doorUnlockedRef.current,
+            hoveredHotspotId: s.hoveredClueId,
+            nearbyHotspotId: s.nearbyClueId,
             character,
             endingDawnProgress: s.endingDawnProgress,
+            // Pure story-theater extensions (hide clue tags during cutscenes for cinema-clean bubbles!)
+            storyActors: visibleActors,
+            storyClues:
+              stageModeRef.current === 'explore'
+                ? chapter.clues.map((c) => {
+                    const cleanLabel = c.label.startsWith(c.emoji)
+                      ? c.label.slice(c.emoji.length).trim()
+                      : c.label;
+                    return {
+                      id: c.id,
+                      x: c.x - c.w / 2,
+                      y: c.y - c.h / 2,
+                      w: c.w,
+                      h: c.h,
+                      emoji: c.emoji,
+                      label: cleanLabel,
+                      inspected: inspectedCluesRef.current.includes(c.id),
+                      required: c.required,
+                    };
+                  })
+                : [],
+            nextDoorBeacon:
+              doorUnlockedRef.current && chapter.index < K404_CARRIAGE_CHAPTERS.length - 1
+                ? { x: EXIT_DOOR_X, y: EXIT_DOOR_Y, label: chapter.nextDoorLabel }
+                : null,
+            walkTargetX: stageModeRef.current === 'explore' ? s.walkTargetX : null,
+            playerHopY,
+            playerSpeaking: isPlayerSpeaking,
+            playerName: playerDisplayName,
+            stageCue: s.stageCue ?? 'none',
           };
+
           renderAnomalyTrainCarriage(ctx, renderState);
+          ctx.restore();
         }
       }
 
@@ -1874,20 +959,16 @@ export function MidnightTrainGame({
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
   }, [
-    adjustSan,
+    activeBeats,
+    beatIndex,
     character,
-    finalizeEnding,
-    interactWithHotspot,
+    handleGoNextCarriage,
     phase,
-    pushToast,
-    unlockAnomaly,
-    unlockCurrentDoor,
+    playerDisplayName,
+    startClueCutscene,
   ]);
 
-  // ============================================================================
-  // Canvas Pointer (Hover & Click-to-Walk / Click-Hotspot)
-  // ============================================================================
-
+  // ---- Canvas Pointer Interaction (Click to advance cutscene OR walk/inspect clues) ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
@@ -1900,123 +981,76 @@ export function MidnightTrainGame({
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (dialogOpenRef.current) return;
+    if (modalOpenRef.current || stageModeRef.current !== 'explore') {
+      liveRef.current.hoveredClueId = null;
+      return;
+    }
     const pt = getCanvasCoords(e);
     if (!pt) return;
-    const carriage = getCarriageByIndex(loopRef.current.carriageIndex);
-    const hit = carriage.hotspots.find(
-      (hs) => pt.x >= hs.x - 8 && pt.x <= hs.x + hs.w + 8 && pt.y >= hs.y - 8 && pt.y <= hs.y + hs.h + 8
+    const chapter = getK404Chapter(liveRef.current.carriageIndex);
+    const hit = chapter.clues.find(
+      (c) =>
+        pt.x >= c.x - c.w / 2 - 12 &&
+        pt.x <= c.x + c.w / 2 + 12 &&
+        pt.y >= c.y - c.h / 2 - 22 &&
+        pt.y <= c.y + c.h / 2 + 16
     );
-    loopRef.current.hoveredHotspotId = hit ? hit.id : null;
+    liveRef.current.hoveredClueId = hit ? hit.id : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (dialogOpenRef.current || loopRef.current.dawnAnimatingTo) return;
+    if (modalOpenRef.current || liveRef.current.dawnAnimating) return;
+
+    if (stageModeRef.current === 'cutscene') {
+      advanceBeat();
+      return;
+    }
+
     const pt = getCanvasCoords(e);
     if (!pt) return;
-    const s = loopRef.current;
-    const carriage = getCarriageByIndex(s.carriageIndex);
-    const hit = carriage.hotspots.find(
-      (hs) => pt.x >= hs.x - 10 && pt.x <= hs.x + hs.w + 10 && pt.y >= hs.y - 10 && pt.y <= hs.y + hs.h + 10
+    const s = liveRef.current;
+    const chapter = getK404Chapter(s.carriageIndex);
+
+    // 1. Clicking unlocked right-side exit door?
+    if (doorUnlockedRef.current && pt.x >= EXIT_DOOR_X - 42) {
+      if (Math.abs(s.playerX - (EXIT_DOOR_X - 24)) <= 76) {
+        handleGoNextCarriage();
+      } else {
+        s.walkTargetX = Math.min(578, EXIT_DOOR_X - 22);
+        s.pendingNextDoor = true;
+        s.pendingClueId = null;
+      }
+      return;
+    }
+
+    // 2. Clicking a clue hotspot?
+    const hit = chapter.clues.find(
+      (c) =>
+        pt.x >= c.x - c.w / 2 - 14 &&
+        pt.x <= c.x + c.w / 2 + 14 &&
+        pt.y >= c.y - c.h / 2 - 24 &&
+        pt.y <= c.y + c.h / 2 + 18
     );
 
     if (hit) {
-      const targetX = Math.max(52, Math.min(588, hit.x + hit.w / 2));
-      if (Math.abs(s.playerX - targetX) <= 84) {
-        s.facing = targetX >= s.playerX ? 'right' : 'left';
-        s.walkTargetX = null;
-        s.pendingHotspotId = null;
-        interactWithHotspot(hit);
+      const targetX = Math.max(58, Math.min(578, hit.x));
+      if (Math.abs(s.playerX - targetX) <= 78) {
+        startClueCutscene(hit);
       } else {
         s.walkTargetX = targetX;
-        s.pendingHotspotId = hit.id;
+        s.pendingClueId = hit.id;
+        s.pendingNextDoor = false;
       }
-    } else {
-      s.walkTargetX = Math.max(52, Math.min(588, pt.x));
-      s.pendingHotspotId = null;
+      return;
     }
+
+    // 3. Otherwise smoothly walk to clicked floor x-position
+    s.walkTargetX = Math.max(56, Math.min(584, pt.x));
+    s.pendingClueId = null;
+    s.pendingNextDoor = false;
   };
 
-  // ============================================================================
-  // Derived Helpers for HUD & Modals
-  // ============================================================================
-
-  const currentCarriage = useMemo(() => getCarriageByIndex(carriageIndex), [carriageIndex]);
-
-  const contradictedRuleMap = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const id of collectedNotes) {
-      const note = getTruthNoteById(id);
-      if (note?.contradictsRuleNo) {
-        map.set(note.contradictsRuleNo, note.id);
-      }
-    }
-    return map;
-  }, [collectedNotes]);
-
-  const activeCorruptedRules = useMemo(() => {
-    if (san >= 50) return [];
-    const count = san < 28 ? 4 : 2;
-    return SAN_CORRUPTED_RULES.slice(0, count);
-  }, [san]);
-
-  const objectiveShort = useMemo(() => {
-    if (carriageIndex === 0) {
-      return doorUnlocked ? '✅ 前往 02号餐车联动门' : '查 12号座字条 & 渡过3秒隧道停电';
-    }
-    if (carriageIndex === 1) {
-      return doorUnlocked
-        ? '✅ 前往 03号软卧联动门'
-        : stewardIsFakeUI
-        ? '识破暗红徽章伪乘务员并礼貌谢绝'
-        : '向金徽真乘务员点 12元清汤素面';
-    }
-    if (carriageIndex === 2) {
-      return doorUnlocked
-        ? '✅ 前往 04号洗手间回廊'
-        : knockKindUI === 'fake'
-        ? '急促连敲！躲入条纹床帘长按屏息'
-        : '三轻一重！去磨砂门向真列车员查票';
-    }
-    if (carriageIndex === 3) {
-      return doorUnlocked
-        ? '✅ 前往 05号邮政行李车'
-        : faucetRedUI
-        ? '看雾窗警告 · 拧红龙头 · 背对铜镜倒退'
-        : '背对铜镜倒退通过（绝不对视）';
-    }
-    if (carriageIndex === 4) {
-      return doorUnlocked
-        ? '✅ 前往 06号蒸汽驾驶舱'
-        : `手电查验并封缄木箱 (${sealedCount}/3) · 躲黑雾`;
-    }
-    return impostorDefeated
-      ? `终局抉择：蓝闸/红闸/黄铜哨 (笔记 ${collectedNotes.length}/4)`
-      : '与伪装列车长展开三轮规则对质';
-  }, [
-    carriageIndex,
-    collectedNotes.length,
-    doorUnlocked,
-    faucetRedUI,
-    impostorDefeated,
-    knockKindUI,
-    sealedCount,
-    stewardIsFakeUI,
-  ]);
-
-  const sanBarColor =
-    san >= 65
-      ? 'from-emerald-400 to-teal-400'
-      : san >= 50
-      ? 'from-amber-400 to-yellow-400'
-      : 'from-rose-500 via-fuchsia-600 to-red-600';
-
-  const currentEnding = TRAIN_ENDINGS[endingId];
-
-  // ============================================================================
-  // Shared Sub-Modals (Rule Manual, Anomaly Archive, Endings Record)
-  // ============================================================================
-
+  // ---- Shared Rule & Clue Manual Modal ----
   const renderManualModal = () => {
     if (!showManual) return null;
     return (
@@ -2028,30 +1062,24 @@ export function MidnightTrainGame({
           className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-amber-500/60 bg-slate-950 text-amber-50 shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Header */}
           <div className="flex items-center justify-between border-b border-amber-500/30 bg-slate-900/95 px-3 py-2">
             <div className="flex items-center gap-2">
               <ScrollText className="h-4 w-4 text-amber-400" />
-              <span className="text-sm font-bold tracking-wide text-amber-200">
-                📜 《K404 次列车乘客须知手册》
+              <span className="text-sm font-black tracking-wide text-amber-200">
+                📜 《K404 列车守则与线索手账》
               </span>
-              {san < 50 && (
-                <span className="rounded bg-rose-900/80 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
-                  ⚠️ 红墨水污染中
-                </span>
-              )}
             </div>
             <button
               type="button"
               onClick={() => setShowManual(false)}
-              className="rounded-lg border border-slate-700 bg-slate-800 p-1 text-slate-300 hover:bg-slate-700"
-              aria-label="关闭手册"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-950/75 px-2 py-1 text-xs font-black text-amber-100 hover:bg-amber-900"
+              aria-label="关闭手账"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
+              <span>关闭</span>
             </button>
           </div>
 
-          {/* Tabs */}
           <div className="flex gap-2 border-b border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs">
             <button
               type="button"
@@ -2062,7 +1090,7 @@ export function MidnightTrainGame({
                   : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
               }`}
             >
-              官方守则（10条）
+              官方乘客守则（10条）
             </button>
             <button
               type="button"
@@ -2073,76 +1101,53 @@ export function MidnightTrainGame({
                   : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
               }`}
             >
-              前任乘客批注（已收集 {collectedNotes.length}/{TRUTH_NOTES.length}）
+              铅笔批注线索（已收录 {collectedNotes.length}/{TRUTH_NOTES.length}）
             </button>
           </div>
 
-          {/* Content */}
           <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
             {manualTab === 'rules' ? (
-              <>
-                {san < 50 && (
-                  <div className="rounded-lg border border-rose-500/50 bg-rose-950/60 p-2 text-rose-200">
-                    ⚠️ 你的理智（SAN {san}）低于 50，纸页间渗出了诡异的「红墨水伪造附则」，请务必保持冷静切勿轻信！
-                  </div>
-                )}
-                {OFFICIAL_RULES.map((rule) => {
-                  const noteId = contradictedRuleMap.get(rule.no);
-                  const isDebunked = Boolean(noteId);
-                  return (
-                    <div
-                      key={rule.no}
-                      className={`rounded-lg border p-2.5 ${
+              OFFICIAL_RULES.map((rule) => {
+                const noteId = contradictedRuleMap.get(rule.no);
+                const isDebunked = Boolean(noteId);
+                return (
+                  <div
+                    key={rule.no}
+                    className={`rounded-lg border p-2.5 ${
+                      isDebunked
+                        ? 'border-amber-500/60 bg-amber-950/25'
+                        : 'border-slate-800 bg-slate-900/75'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-bold text-amber-300">
+                        第 {rule.no} 条 · {rule.title}
+                      </span>
+                      {isDebunked && noteId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHighlightNoteId(noteId);
+                            setManualTab('notes');
+                          }}
+                          className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 underline hover:bg-amber-500/30"
+                        >
+                          ✏️ 已找到铅笔批注 · 点击查看真相
+                        </button>
+                      )}
+                    </div>
+                    <p
+                      className={`mt-1 leading-relaxed ${
                         isDebunked
-                          ? 'border-amber-500/60 bg-amber-950/25'
-                          : 'border-slate-800 bg-slate-900/75'
+                          ? 'text-slate-400 line-through decoration-amber-400/80 decoration-2'
+                          : 'text-slate-200'
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-bold text-amber-300">
-                          第 {rule.no} 条 · {rule.title}
-                        </span>
-                        {isDebunked && noteId && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setHighlightNoteId(noteId);
-                              setManualTab('notes');
-                            }}
-                            className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 underline hover:bg-amber-500/30"
-                          >
-                            ✏️ 铅笔批注：此条为陷阱！点击看真相
-                          </button>
-                        )}
-                      </div>
-                      <p
-                        className={`mt-1 leading-relaxed ${
-                          isDebunked
-                            ? 'text-slate-400 line-through decoration-amber-400/80 decoration-2'
-                            : 'text-slate-200'
-                        }`}
-                      >
-                        {rule.text}
-                      </p>
-                    </div>
-                  );
-                })}
-
-                {activeCorruptedRules.map((cr) => (
-                  <div
-                    key={cr.id}
-                    className="rounded-lg border border-rose-500/60 bg-rose-950/45 p-2.5 text-rose-200"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold italic text-rose-300">
-                        🩸 {cr.fakeNo} · {cr.title}
-                      </span>
-                      <span className="text-[10px] text-rose-400">（红墨水渗字 · 慎信）</span>
-                    </div>
-                    <p className="mt-1 italic leading-relaxed text-rose-100/90">{cr.text}</p>
+                      {rule.text}
+                    </p>
                   </div>
-                ))}
-              </>
+                );
+              })
             ) : (
               <div className="space-y-2">
                 {TRUTH_NOTES.map((note, idx) => {
@@ -2155,13 +1160,13 @@ export function MidnightTrainGame({
                         isHighlighted
                           ? 'border-amber-400 bg-amber-900/35'
                           : found
-                          ? 'border-emerald-500/40 bg-slate-900/85'
-                          : 'border-slate-800/80 bg-slate-900/35 opacity-65'
+                            ? 'border-emerald-500/40 bg-slate-900/85'
+                            : 'border-slate-800/80 bg-slate-900/35 opacity-65'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-amber-200">
-                          #{idx + 1} {found ? note.title : `0${note.carriageIndex + 1}号车厢 · 未发现的批注`}
+                          #{idx + 1} {found ? note.title : `0${note.carriageIndex + 1}号车厢 · 待调查批注`}
                         </span>
                         <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
                           {found ? note.authorHint : `位于 0${note.carriageIndex + 1}号车厢`}
@@ -2172,12 +1177,14 @@ export function MidnightTrainGame({
                           <p className="mt-1 leading-relaxed text-emerald-100">{note.text}</p>
                           {note.contradictsRuleNo && (
                             <div className="mt-1 text-[10px] font-bold text-amber-300">
-                              ⚡ 戳穿官方守则第 {note.contradictsRuleNo} 条伪造陷阱
+                              ⚡ 戳穿官方守则第 {note.contradictsRuleNo} 条伪造条款
                             </div>
                           )}
                         </>
                       ) : (
-                        <p className="mt-1 text-slate-500">探索对应车厢的桌面、雾窗、邮袋或暗格以收录此笔记。</p>
+                        <p className="mt-1 text-slate-500">
+                          在对应车厢漫步并点击发光线索，即可自动收录此条批注。
+                        </p>
                       )}
                     </div>
                   );
@@ -2190,6 +1197,7 @@ export function MidnightTrainGame({
     );
   };
 
+  // ---- Shared Anomaly Archive Modal ----
   const renderArchiveModal = () => {
     if (!showArchive) return null;
     const dangerStyle: Record<string, string> = {
@@ -2210,16 +1218,17 @@ export function MidnightTrainGame({
           <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-3 py-2">
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-teal-400" />
-              <span className="text-sm font-bold text-teal-200">
+              <span className="text-sm font-black text-teal-200">
                 📖 《K404 怪谈异常档案》（已收录 {save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length}）
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowArchive(false)}
-              className="rounded-lg border border-slate-700 bg-slate-800 p-1 text-slate-300 hover:bg-slate-700"
+              className="inline-flex items-center gap-1 rounded-lg border border-teal-400/50 bg-teal-950/75 px-2 py-1 text-xs font-black text-teal-100 hover:bg-teal-900"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
+              <span>关闭</span>
             </button>
           </div>
           <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2">
@@ -2247,86 +1256,11 @@ export function MidnightTrainGame({
                     <>
                       <p className="mt-1 text-slate-200">{entry.summary}</p>
                       <p className="mt-1 rounded bg-slate-950/80 px-2 py-1 text-[11px] text-teal-300">
-                        💡 应对真相：{entry.truth}
+                        💡 调查记录：{entry.truth}
                       </p>
                     </>
                   ) : (
-                    <p className="mt-1 text-slate-500">在 {entry.carriage} 中仔细调查可疑物件或渡过异象即可收录。</p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const renderEndingsModal = () => {
-    if (!showEndingsModal) return null;
-    const endingOrder: TrainEndingId[] = ['dawn', 'conductor', 'passenger404'];
-    return (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
-        onClick={() => setShowEndingsModal(false)}
-      >
-        <div
-          className="flex max-h-[calc(100dvh-16px)] w-full max-w-xl flex-col overflow-hidden rounded-xl border-2 border-amber-500/50 bg-slate-950 text-slate-100 shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-3 py-2">
-            <div className="flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-amber-400" />
-              <span className="text-sm font-bold text-amber-200">
-                🏆 多结局纪念册（{save.unlockedEndings.length}/3）
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowEndingsModal(false)}
-              className="rounded-lg border border-slate-700 bg-slate-800 p-1 text-slate-300 hover:bg-slate-700"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="space-y-2 overflow-y-auto p-3 text-xs">
-            {endingOrder.map((id) => {
-              const cfg = TRAIN_ENDINGS[id];
-              const unlocked = save.unlockedEndings.includes(id);
-              return (
-                <div
-                  key={id}
-                  className={`rounded-lg border p-3 ${
-                    unlocked
-                      ? 'border-amber-500/50 bg-slate-900/90'
-                      : 'border-slate-800 bg-slate-900/40 opacity-70'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-amber-200">
-                      {unlocked ? `${cfg.emoji} ${cfg.title}` : `🔒 未解锁结局`}
-                    </span>
-                    <span
-                      className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                        unlocked ? 'bg-emerald-900/80 text-emerald-200' : 'bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {unlocked ? `勋章：${cfg.badge}` : '待探索'}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-slate-300">
-                    {unlocked
-                      ? cfg.subtitle
-                      : id === 'dawn'
-                      ? '线索：在 06 号驾驶舱戳穿伪装者，拉下真正通往破晓的制动阀。'
-                      : id === 'conductor'
-                      ? '线索：沿途集齐至少 4 份真相笔记，在驾驶舱吹响原任列车长的旧黄铜哨。'
-                      : '线索：轻信守则第 8 条或在浓雾中彻底耗尽理智……'}
-                  </p>
-                  {unlocked && cfg.unlocksRailway && (
-                    <div className="mt-1.5 text-[11px] text-sky-300">
-                      ✨ 已永久净化森林铁道并解锁【🌊 潮汐灯塔海滨镇】
-                    </div>
+                    <p className="mt-1 text-slate-500">在 {entry.carriage} 调查发光线索后即可解锁档案。</p>
                   )}
                 </div>
               );
@@ -2338,33 +1272,30 @@ export function MidnightTrainGame({
   };
 
   // ============================================================================
-  // Render: LOBBY PHASE
+  // RENDER: LOBBY PHASE (Spoiler-Free Pure Story Exploration Lobby)
   // ============================================================================
-
   if (phase === 'lobby') {
     return (
       <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#0d1924] to-slate-950 p-2 text-slate-100">
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-amber-500/40 bg-slate-950/90 p-3.5 shadow-2xl sm:p-5">
-          {/* Top Title Row */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-amber-500/45 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5">
+          {/* Header with unmistakable Return button */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/50 bg-emerald-950 text-xl">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/50 bg-emerald-950 text-2xl">
                 🚂
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <h1 className="text-base font-black tracking-wide text-amber-200 sm:text-xl">
-                    《K404 次 · 午夜规则怪谈列车》
+                    《{K404_LOBBY_META.title}》
                   </h1>
                   <span className="rounded bg-emerald-900/80 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
-                    主线第二章 · 微恐悬疑
+                    剧情探索副本
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400">
-                  6 节手绘像素车厢 · 10 条规则与真相交叉推理 · 零突然吓人跳脸 · 多结局解锁新区域
-                </p>
+                <p className="text-[11px] text-slate-400">{K404_LOBBY_META.subtitle}</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -2379,7 +1310,7 @@ export function MidnightTrainGame({
               <button
                 type="button"
                 onClick={() => handleExitTrain(returnZone)}
-                className="flex items-center gap-1 rounded-lg border border-amber-400/65 bg-amber-950/80 px-2.5 py-1.5 text-xs font-black text-amber-100 hover:bg-amber-900/85"
+                className="flex items-center gap-1 rounded-lg border border-amber-400/65 bg-amber-950/80 px-2.5 py-1.5 text-xs font-black text-amber-100 hover:bg-amber-900/90"
               >
                 <X className="h-3.5 w-3.5" />
                 返回
@@ -2387,47 +1318,72 @@ export function MidnightTrainGame({
             </div>
           </div>
 
-          {/* Mainline Worldview Banner */}
-          <div className="mt-3 rounded-xl border border-amber-400/40 bg-gradient-to-r from-emerald-950/80 via-slate-900/90 to-sky-950/80 p-2.5 text-xs leading-relaxed text-amber-100">
-            🏡 <strong>东东的小屋是唯一绝对安全乡</strong> · 攻克《K404 午夜怪谈列车》真结局，即可永久净化森林车站铁道、解锁
-            <strong className="text-sky-300">【🌊 潮汐灯塔海滨镇】</strong>专列！
+          {/* Spoiler-free Premise & Tags */}
+          <div className="mt-3 rounded-xl border border-amber-400/35 bg-gradient-to-r from-emerald-950/75 via-slate-900/90 to-sky-950/75 p-3 text-xs leading-relaxed text-amber-50">
+            <p>{K404_LOBBY_META.premise}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {K404_LOBBY_META.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200"
+                >
+                  ✨ {tag}
+                </span>
+              ))}
+            </div>
             {save.clearedTrueEnding && (
-              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-400/40 bg-sky-950/60 px-2.5 py-1.5 text-[11px] text-sky-200">
-                <span>✨ 森林铁道已净化！你已解锁【潮汐灯塔海滨镇】直达专列（最高通关 SAN：{save.bestSan}）</span>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-400/45 bg-sky-950/65 px-2.5 py-1.5 text-[11px] text-sky-200">
+                <span>✨ 午夜专列已通关！已解锁【K404 星穹专列皮肤】与【潮汐灯塔海滨镇】</span>
                 <button
                   type="button"
                   onClick={() => handleExitTrain('seaside')}
-                  className="rounded-md bg-sky-500 px-2.5 py-1 font-bold text-slate-950 hover:bg-sky-400"
+                  className="rounded-md bg-sky-400 px-2.5 py-1 font-black text-slate-950 hover:bg-sky-300"
                 >
-                  🌊 乘专列前往海滨镇 →
+                  🌊 前往海滨镇 →
                 </button>
               </div>
             )}
           </div>
 
-          {/* Action Grid */}
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {/* Spoiler-free Cast Preview */}
+          <div className="mt-3">
+            <div className="mb-1.5 text-[11px] font-bold text-slate-400">🐾 本趟列车同行角色</div>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              {K404_LOBBY_META.castPreview.map((c) => (
+                <div
+                  key={c.name}
+                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/75 px-2.5 py-1.5 text-xs"
+                >
+                  <span className="font-black text-amber-100">{c.name}</span>
+                  <span className="text-[10px] text-slate-400">{c.role}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => startRun(false)}
-              className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-400/70 bg-gradient-to-r from-amber-500 to-yellow-500 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
+              onClick={() => startStoryRun(false)}
+              className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-400/80 bg-gradient-to-r from-amber-500 to-yellow-400 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
             >
               <TrainFront className="h-4 w-4" />
-              🚂 从 01 号车厢启程
+              <span>从 01 号车厢启程</span>
             </button>
 
             {save.checkpointCarriage > 0 ? (
               <button
                 type="button"
-                onClick={() => startRun(true)}
-                className="flex items-center justify-center gap-2 rounded-xl border-2 border-emerald-400/70 bg-emerald-900/75 px-4 py-2.5 text-sm font-bold text-emerald-100 transition hover:bg-emerald-800"
+                onClick={() => startStoryRun(true)}
+                className="flex items-center justify-center gap-2 rounded-xl border-2 border-emerald-400/70 bg-emerald-900/75 px-4 py-2.5 text-sm font-black text-emerald-100 transition hover:bg-emerald-800"
               >
                 <Compass className="h-4 w-4" />
-                🔖 从检查点 0{save.checkpointCarriage + 1} 号车厢继续
+                <span>继续第 0{save.checkpointCarriage + 1} 号车厢</span>
               </button>
             ) : (
-              <div className="flex items-center justify-center rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2 text-xs text-slate-400">
-                🕯️ 提示：每节车厢自动记录检查点 · 电脑端 A/D 移动，Space 闭眼/屏息，F 手电，Tab 规则手册
+              <div className="flex items-center justify-center rounded-xl border border-slate-800 bg-slate-900/65 px-3 py-2 text-center text-[11px] text-slate-300">
+                ✨ 自由漫步 + 点击发光线索即可触发剧情演出，零难度、不卡关
               </div>
             )}
 
@@ -2437,109 +1393,82 @@ export function MidnightTrainGame({
               className="flex items-center justify-center gap-2 rounded-xl border border-teal-500/45 bg-slate-900/90 px-3 py-2 text-xs font-bold text-teal-200 hover:bg-slate-800"
             >
               <BookOpen className="h-4 w-4" />
-              📖 怪谈异常档案 ({save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length})
+              <span>怪谈异常档案 ({save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length})</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setShowEndingsModal(true)}
-              className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/45 bg-slate-900/90 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-slate-800"
+              onClick={() => handleExitTrain(returnZone)}
+              className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/85 px-3 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/60 hover:text-amber-100"
             >
-              <Trophy className="h-4 w-4" />
-              🏆 多结局记录 ({save.unlockedEndings.length}/3)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleExitTrain('station')}
-              className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
-            >
-              🚉 返回森林车站
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleExitTrain('living')}
-              className="flex items-center justify-center gap-2 rounded-xl border border-emerald-600/50 bg-emerald-950/70 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-900/80"
-            >
-              <Home className="h-4 w-4" />
-              🏡 返回安全乡小屋
+              <Home className="h-4 w-4 text-amber-300" />
+              ← 返回上一场景
             </button>
           </div>
 
-          {/* Carriage Preview Strip */}
+          {/* 6 Carriages Chapter Strip */}
           <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-            {TRAIN_CARRIAGES.map((c) => (
+            {K404_CARRIAGE_CHAPTERS.map((ch) => (
               <div
-                key={c.id}
+                key={ch.index}
                 className="rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-center"
               >
-                <div className="text-[10px] font-bold text-amber-300">{c.code}</div>
-                <div className="truncate text-[10px] text-slate-300">{c.name}</div>
+                <div className="text-[10px] font-bold text-amber-300">{ch.code}</div>
+                <div className="truncate text-[10px] text-slate-300">{ch.name}</div>
               </div>
             ))}
           </div>
         </div>
 
         {renderArchiveModal()}
-        {renderEndingsModal()}
       </div>
     );
   }
 
   // ============================================================================
-  // Render: ENDING PHASE
+  // RENDER: DAWN FINALE CELEBRATION PHASE
   // ============================================================================
-
   if (phase === 'ending') {
-    const isGood = currentEnding.unlocksRailway;
+    const ending = TRAIN_ENDINGS.dawn;
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#161428] to-slate-950 p-2 text-slate-100">
+      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#1a1a32] to-slate-950 p-2 text-slate-100">
         <KoiParticleOverlay ref={koiRef} />
 
-        <div
-          className={`max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 p-4 shadow-2xl sm:p-5 ${
-            isGood
-              ? 'border-amber-400/75 bg-gradient-to-b from-slate-900 via-[#1b1a2e] to-slate-950'
-              : 'border-rose-500/60 bg-gradient-to-b from-slate-950 via-[#1f1018] to-slate-950'
-          }`}
-        >
+        <div className="max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-slate-900 via-[#1b1a2e] to-slate-950 p-4 shadow-2xl sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-400/50 bg-slate-900 text-2xl">
-                {currentEnding.emoji}
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-400/60 bg-slate-900 text-2xl">
+                {ending.emoji}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-black text-amber-200 sm:text-xl">{currentEnding.title}</h2>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      isGood ? 'bg-amber-500 text-slate-950' : 'bg-rose-900 text-rose-200'
-                    }`}
-                  >
-                    🏅 {currentEnding.badge}
+                  <h2 className="text-lg font-black text-amber-200 sm:text-xl">{ending.title}</h2>
+                  <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-slate-950">
+                    🏅 {ending.badge}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300">{currentEnding.subtitle}</p>
+                <p className="text-xs text-slate-300">{ending.subtitle}</p>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => handleExitTrain(returnZone)}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-950/80 px-2.5 py-1 text-xs font-black text-amber-100 hover:bg-amber-900"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>返回</span>
+            </button>
           </div>
 
-          {/* Epilogue Paragraphs */}
           <div className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-slate-950/75 p-3 text-xs leading-relaxed text-slate-200 sm:text-sm">
-            {currentEnding.epilogue.map((line, i) => (
+            {ending.epilogue.map((line, i) => (
               <p key={i}>{line}</p>
             ))}
           </div>
 
-          {/* Stats Strip */}
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="mt-3 grid grid-cols-3 gap-2">
             <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">最终理智 SAN</div>
-              <div className="text-sm font-black text-emerald-300">{san} / 100</div>
-            </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">本次真相笔记</div>
+              <div className="text-[10px] text-slate-400">收录批注</div>
               <div className="text-sm font-black text-amber-300">
                 {collectedNotes.length} / {TRUTH_NOTES.length}
               </div>
@@ -2556,39 +1485,31 @@ export function MidnightTrainGame({
             </div>
           </div>
 
-          {/* Railway Unlock Celebration OR Tip */}
-          {isGood ? (
-            <div className="mt-3 rounded-xl border-2 border-sky-400/70 bg-gradient-to-r from-sky-950/90 via-teal-950/80 to-amber-950/70 p-3">
-              <div className="flex items-center gap-2 text-xs font-black text-sky-200 sm:text-sm">
-                <Sparkles className="h-4 w-4 text-amber-300" />
-                ✨ 森林车站铁道已永久净化！全新地域【🌊 潮汐灯塔海滨镇】已解锁！
-                {endingNewlyUnlockedRailway && (
-                  <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] text-slate-950">首次解锁</span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => handleExitTrain('seaside')}
-                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-teal-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
-              >
-                🌊 乘破晓专列前往海滨镇 →
-              </button>
+          <div className="mt-3 rounded-xl border-2 border-sky-400/70 bg-gradient-to-r from-sky-950/90 via-teal-950/80 to-amber-950/70 p-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-black text-sky-200 sm:text-sm">
+              <Sparkles className="h-4 w-4 text-amber-300" />
+              <span>✨ 已永久解锁【K404 炫酷星穹专列皮肤】与【🌊 潮汐灯塔海滨镇】！</span>
+              {endingNewlyUnlocked && (
+                <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] text-slate-950">首次通关</span>
+              )}
             </div>
-          ) : (
-            <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-950/35 p-2.5 text-xs text-amber-200">
-              💡 破局提示：请仔细查看 <strong>05 号行李车旧皮箱堆暗格</strong> 中的《原任列车长日志》（真相笔记 #7），守则第 8 条早已被伪装者篡改！
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={() => handleExitTrain('seaside')}
+              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-teal-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
+            >
+              🌊 搭乘 K404 星穹专列前往【潮汐灯塔海滨镇】 →
+            </button>
+          </div>
 
-          {/* Footer Navigation */}
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <button
               type="button"
-              onClick={() => startRun(false)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/60 bg-slate-900 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-slate-800"
+              onClick={() => startStoryRun(false)}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/50 bg-slate-900 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-slate-800"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              🚂 再次挑战（探索全结局）
+              重温剧情
             </button>
             <button
               type="button"
@@ -2599,11 +1520,11 @@ export function MidnightTrainGame({
             </button>
             <button
               type="button"
-              onClick={() => handleExitTrain('living')}
+              onClick={() => handleExitTrain(returnZone)}
               className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-600/50 bg-emerald-950/80 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-900"
             >
               <Home className="h-3.5 w-3.5" />
-              🏡 回到安全乡小屋
+              ← 返回上一场景
             </button>
           </div>
         </div>
@@ -2612,52 +1533,51 @@ export function MidnightTrainGame({
   }
 
   // ============================================================================
-  // Render: PLAYING PHASE
+  // RENDER: PLAYING PHASE (Pure Story Exploration & Floating-Bubble Theater)
   // ============================================================================
+  const resolvedSpeakerName =
+    currentBeat?.speakerId === 'player' ? playerDisplayName : (currentBeat?.speakerName ?? '');
+  const isNarratorBeat = currentBeat?.speakerId === 'narrator';
+  const typedText = fullBeatText.slice(0, typedChars);
 
-  const activeQuestion =
-    impostorStep !== null ? IMPOSTOR_QUESTIONS[impostorStep] ?? null : null;
+  // Compute safe percentage coordinates for the compact floating speech bubble
+  const bubbleLeftPct = bubbleAnchor
+    ? Math.max(18, Math.min(82, (bubbleAnchor.x / TRAIN_W) * 100))
+    : 50;
+  const bubbleBottomPct = bubbleAnchor
+    ? Math.max(36, Math.min(72, ((TRAIN_H - bubbleAnchor.y) / TRAIN_H) * 100 + 8))
+    : 64;
 
   return (
-    <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
+    <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#070a14] text-slate-100">
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* TOP SLIM HUD (Mobile Landscape 844x390 & Tablet 768x1024 Safe) */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
-        {/* Left: Carriage & Objective */}
+      {/* SLIM TOP THEATER HUD */}
+      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0 rounded-md border border-emerald-500/50 bg-emerald-950 px-2 py-0.5 font-black text-emerald-200">
-            {currentCarriage.code} · {currentCarriage.name}
+          <span className="shrink-0 rounded-md border border-emerald-500/50 bg-emerald-950/90 px-2 py-0.5 font-black text-emerald-200">
+            {currentChapter.code} · {currentChapter.name}
           </span>
-          <span className="hidden max-w-[260px] truncate rounded-md border border-slate-800 bg-slate-900 px-2 py-0.5 text-amber-200 md:inline-block">
-            {objectiveShort}
-          </span>
-        </div>
-
-        {/* Center: SAN Meter */}
-        <div className="flex items-center gap-1.5">
-          <span className="font-bold text-slate-300">🧠 SAN</span>
-          <div className="h-2.5 w-20 overflow-hidden rounded-full border border-slate-700 bg-slate-900 sm:w-28">
-            <div
-              className={`h-full bg-gradient-to-r transition-all duration-300 ${sanBarColor}`}
-              style={{ width: `${san}%` }}
-            />
-          </div>
           <span
-            className={`w-7 font-mono font-black ${
-              san < 50 ? 'text-rose-400' : san < 70 ? 'text-amber-300' : 'text-emerald-300'
+            className={`hidden shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold sm:inline-flex ${
+              doorUnlocked
+                ? 'border-amber-400/60 bg-amber-950/75 text-amber-200'
+                : 'border-slate-700 bg-slate-900 text-slate-200'
             }`}
           >
-            {san}
+            {doorUnlocked ? (
+              <>
+                <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                <span>本节线索已查清</span>
+              </>
+            ) : (
+              <span>
+                🔍 线索进度 {inspectedRequiredCount}/{requiredClues.length}
+              </span>
+            )}
           </span>
-          {san < 50 && (
-            <span className="rounded bg-rose-900/90 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
-              ⚠️ 规则受污染！
-            </span>
-          )}
         </div>
 
-        {/* Right: Quick Action Buttons */}
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -2665,15 +1585,16 @@ export function MidnightTrainGame({
               setHighlightNoteId(null);
               setShowManual(true);
             }}
-            className="flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/70 px-2 py-1 font-bold text-amber-200 hover:bg-amber-900/70"
-            title="乘客须知手册 (Tab)"
+            className="flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/70 px-2 py-1 font-bold text-amber-200 hover:bg-amber-900/75"
+            title="规则与线索手账 (Tab)"
           >
             <ScrollText className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">规则</span>
+            <span className="hidden sm:inline">手账</span>
             <span className="rounded bg-amber-500/20 px-1 text-[10px]">
               {collectedNotes.length}/{TRUTH_NOTES.length}
             </span>
           </button>
+
           <button
             type="button"
             onClick={() => setShowArchive(true)}
@@ -2683,14 +1604,16 @@ export function MidnightTrainGame({
             <BookOpen className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">档案</span>
           </button>
+
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
             className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
-            title={muted ? '开启音效' : '静音'}
+            title={muted ? '开启音乐与音效' : '静音'}
           >
             {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
           </button>
+
           <button
             type="button"
             onClick={onOpenMap}
@@ -2699,24 +1622,23 @@ export function MidnightTrainGame({
           >
             <MapIcon className="h-3.5 w-3.5" />
           </button>
+
           <button
             type="button"
             onClick={() => {
-              clearScheduledTimers();
-              setActiveDialog(null);
-              setImpostorStep(null);
-              setImpostorFeedback(null);
+              clearTimers();
               setPhase('lobby');
             }}
             className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
           >
-            大厅
+            目录
           </button>
+
           <button
             type="button"
             onClick={() => handleExitTrain(returnZone)}
             title="退出列车并返回上一场景"
-            className="inline-flex items-center gap-1 rounded-md border border-amber-400/65 bg-amber-950/80 px-2 py-1 font-black text-amber-100 hover:bg-amber-900/85"
+            className="inline-flex items-center gap-1 rounded-md border border-amber-400/65 bg-amber-950/80 px-2 py-1 font-black text-amber-100 hover:bg-amber-900/90"
           >
             <X className="h-3.5 w-3.5" />
             <span>返回</span>
@@ -2724,358 +1646,247 @@ export function MidnightTrainGame({
         </div>
       </header>
 
-      {/* MAIN VIEWPORT CANVAS AREA (Responsive 16:9 fit on 844x390 landscape, 768x1024 tablet & desktop) */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#06090f] px-1 py-1">
-        {/* Crisp 16:9 Pixel Canvas with exact getBoundingClientRect() hit coordinates */}
-        <div className="relative flex h-full w-full items-center justify-center">
+      {/* SLIM OBJECTIVE / AMBIENT STRIP ABOVE STAGE (ZERO STAGE OVERLAP!) */}
+      <div className="shrink-0 border-b border-slate-800/75 bg-gradient-to-r from-[#0e1524] via-[#131d30] to-[#0e1524] px-3 py-1 text-center text-[11px] font-bold text-amber-100/90 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
+        {stageMode === 'cutscene' ? (
+          <span>🎬 剧情演出中 · 点击画面或按 Space 继续</span>
+        ) : doorUnlocked ? (
+          <span className="text-emerald-200">
+            ✨ 本节线索已全部查清！走向右侧车门或点击下方按钮「{currentChapter.nextDoorLabel}」
+          </span>
+        ) : (
+          <span>
+            🧭 {currentChapter.ambientHint}（点击车厢内发光线索即可漫步调查）
+          </span>
+        )}
+      </div>
+
+      {/* MAIN 16:9 KOI-DENSITY TRAIN STAGE CONTAINER */}
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5">
+        <div
+          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-132px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-amber-500/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)]"
+          style={{ containerType: 'inline-size' }}
+        >
           <canvas
             ref={canvasRef}
-            width={TRAIN_W}
-            height={TRAIN_H}
+            width={TRAIN_W * 2}
+            height={TRAIN_H * 2}
             onMouseMove={handleCanvasMouseMove}
             onMouseLeave={() => {
-              loopRef.current.hoveredHotspotId = null;
+              liveRef.current.hoveredClueId = null;
             }}
             onClick={handleCanvasClick}
-            className="aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-96px)*16/9))] max-w-full cursor-pointer rounded-lg border border-slate-800 shadow-2xl"
-            style={{ imageRendering: 'pixelated' }}
+            className="pixel-art h-full w-full cursor-pointer"
           />
-        </div>
 
-        {/* Live Hazard / Rhythm Floating Banner */}
-        {hazardBanner && (
-          <div
-            className={`pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2 rounded-lg border px-3 py-1 text-xs font-bold shadow-lg ${
-              hazardBanner.tone === 'danger'
-                ? 'border-rose-400/70 bg-rose-950/90 text-rose-100'
-                : hazardBanner.tone === 'warn'
-                ? 'border-amber-400/70 bg-amber-950/90 text-amber-100'
-                : hazardBanner.tone === 'safe'
-                ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'
-                : 'border-sky-400/70 bg-slate-900/90 text-sky-100'
-            }`}
-          >
-            {hazardBanner.text}
-          </div>
-        )}
-
-        {/* Carriage 2 Sleeper Knock Rhythm Visual Dots */}
-        {carriageIndex === 2 && !doorUnlocked && knockKindUI !== 'none' && (
-          <div className="pointer-events-none absolute top-2 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-950/90 px-3 py-1.5 text-xs shadow-lg">
-            <div className="flex items-center gap-2 font-bold">
-              <span>🚪 门外敲门声：</span>
-              {knockKindUI === 'real' ? (
-                <span className="tracking-widest text-sky-300">• • • — （三轻一重 · 真列车员）</span>
-              ) : (
-                <span className="tracking-widest text-rose-300">• • • • • • （急促连敲 · 快躲床帘屏息！）</span>
-              )}
+          {/* Toast Pill (Top-Center inside Stage) */}
+          {toast && (
+            <div
+              className={`pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-full border px-3 py-1 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+                toast.tone === 'good'
+                  ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'
+                  : toast.tone === 'anomaly'
+                    ? 'border-teal-400/70 bg-teal-950/90 text-teal-100'
+                    : 'border-amber-400/60 bg-slate-950/90 text-amber-100'
+              }`}
+            >
+              {toast.text}
             </div>
-            {knockKindUI === 'fake' && knockHidePct > 0 && (
-              <div className="flex items-center gap-2 text-[10px] text-emerald-300">
-                <span>🛏️ 帘后屏息中</span>
-                <div className="h-1.5 w-28 overflow-hidden rounded-full bg-slate-800">
-                  <div className="h-full bg-emerald-400 transition-all" style={{ width: `${knockHidePct}%` }} />
-                </div>
-                <span>{knockHidePct}%</span>
-              </div>
-            )}
-          </div>
-        )}
+          )}
 
-        {/* Compact Mobile Objective Pill (visible on small screens) */}
-        <div className="pointer-events-none absolute top-1.5 left-2 z-10 rounded bg-slate-950/80 px-2 py-0.5 text-[10px] text-amber-200 md:hidden">
-          {objectiveShort}
-        </div>
-
-        {/* Toast Narrative Feedback */}
-        {toast && (
-          <div
-            className={`pointer-events-none absolute bottom-2 left-1/2 z-20 max-w-[92%] -translate-x-1/2 rounded-lg border px-3 py-1.5 text-center text-xs font-bold shadow-xl ${
-              toast.tone === 'warn'
-                ? 'border-rose-500/70 bg-rose-950/92 text-rose-100'
-                : toast.tone === 'good'
-                ? 'border-emerald-500/70 bg-emerald-950/92 text-emerald-100'
-                : toast.tone === 'anomaly'
-                ? 'border-amber-400/70 bg-amber-950/92 text-amber-100'
-                : 'border-slate-600 bg-slate-900/92 text-slate-100'
-            }`}
-          >
-            {toast.text}
-          </div>
-        )}
-      </main>
-
-      {/* COMPACT BOTTOM CONTROLS BAR (Desktop Hints + Mobile Touch Strip) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/95 px-2 py-1.5 sm:px-3 [@media(max-height:460px)]:py-1">
-        {/* Movement Touch Buttons */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onPointerDown={() => {
-              loopRef.current.keyLeft = true;
-              loopRef.current.walkTargetX = null;
-              loopRef.current.pendingHotspotId = null;
-            }}
-            onPointerUp={() => {
-              loopRef.current.keyLeft = false;
-            }}
-            onPointerLeave={() => {
-              loopRef.current.keyLeft = false;
-            }}
-            onPointerCancel={() => {
-              loopRef.current.keyLeft = false;
-            }}
-            className="flex h-9 w-11 touch-none items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sm font-black text-slate-100 active:border-amber-400 active:bg-slate-800 [@media(max-height:460px)]:h-8"
-            aria-label="向左移动"
-          >
-            ◀
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => {
-              loopRef.current.keyRight = true;
-              loopRef.current.walkTargetX = null;
-              loopRef.current.pendingHotspotId = null;
-            }}
-            onPointerUp={() => {
-              loopRef.current.keyRight = false;
-            }}
-            onPointerLeave={() => {
-              loopRef.current.keyRight = false;
-            }}
-            onPointerCancel={() => {
-              loopRef.current.keyRight = false;
-            }}
-            className="flex h-9 w-11 touch-none items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sm font-black text-slate-100 active:border-amber-400 active:bg-slate-800 [@media(max-height:460px)]:h-8"
-            aria-label="向右移动"
-          >
-            ▶
-          </button>
-          <span className="hidden pl-1 text-[11px] text-slate-400 lg:inline">
-            A/D 移动 · 点击画面直达 · E 互动 · F 手电 · 长按 Space 闭眼/屏息 · Tab 规则
-          </span>
-        </div>
-
-        {/* Action Touch Buttons */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={!nearbyHotspot}
-            onClick={() => {
-              if (nearbyHotspot) interactWithHotspot(nearbyHotspot);
-            }}
-            className={`flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold transition ${
-              nearbyHotspot
-                ? 'border-amber-400 bg-amber-500 text-slate-950 hover:bg-amber-400'
-                : 'border-slate-800 bg-slate-900/60 text-slate-500'
-            }`}
-          >
-            <span>🔍</span>
-            <span className="max-w-[110px] truncate">{nearbyHotspot ? nearbyHotspot.label : '互动'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              loopRef.current.flashlightOn = !loopRef.current.flashlightOn;
-              setFlashlightOn(loopRef.current.flashlightOn);
-              foleyRef.current?.playPaper();
-            }}
-            className={`flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold ${
-              flashlightOn
-                ? 'border-yellow-400/80 bg-yellow-950/80 text-yellow-200'
-                : 'border-slate-700 bg-slate-900 text-slate-300'
-            }`}
-          >
-            <Flashlight className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">手电</span>
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={() => {
-              loopRef.current.holdHide = true;
-              setIsHoldingHide(true);
-            }}
-            onPointerUp={() => {
-              loopRef.current.holdHide = false;
-              setIsHoldingHide(false);
-            }}
-            onPointerLeave={() => {
-              loopRef.current.holdHide = false;
-              setIsHoldingHide(false);
-            }}
-            onPointerCancel={() => {
-              loopRef.current.holdHide = false;
-              setIsHoldingHide(false);
-            }}
-            className={`flex h-9 touch-none items-center gap-1 rounded-lg border px-2.5 text-xs font-bold [@media(max-height:460px)]:h-8 ${
-              isHoldingHide
-                ? 'border-emerald-400 bg-emerald-600 text-slate-950'
-                : 'border-indigo-500/60 bg-indigo-950/80 text-indigo-200'
-            }`}
-          >
-            {isHoldingHide ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            <span>{carriageIndex === 2 || carriageIndex === 4 ? '长按屏息' : '长按闭眼'}</span>
-          </button>
-        </div>
-      </footer>
-
-      {/* INTERACTIVE HOTSPOT / CHOICE DIALOG */}
-      {activeDialog && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-2 backdrop-blur-xs"
-          onClick={() => setActiveDialog(null)}
-        >
-          <div
-            className="max-h-[calc(100dvh-16px)] w-full max-w-lg overflow-y-auto rounded-xl border-2 border-amber-500/55 bg-slate-950 p-3.5 text-slate-100 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">{activeDialog.emoji}</span>
-                <div>
-                  <h3 className="text-sm font-black text-amber-200">{activeDialog.title}</h3>
-                  {activeDialog.badge && (
-                    <span className="inline-block rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-teal-300">
-                      {activeDialog.badge}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveDialog(null)}
-                className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-400 hover:text-white"
+          {/* COMPACT SCROLLBAR-FREE FLOATING SPEECH BUBBLE (Anchored ABOVE Speaker — Zero Occlusion!) */}
+          {stageMode === 'cutscene' && currentBeat && bubbleMode && (
+            <div
+              onClick={advanceBeat}
+              className="absolute z-20 cursor-pointer transition-all duration-150"
+              style={
+                isNarratorBeat || !bubbleAnchor
+                  ? {
+                      left: '50%',
+                      top: '8%',
+                      transform: 'translateX(-50%)',
+                      width: 'min(360px, 78cqw)',
+                    }
+                  : {
+                      left: `${bubbleLeftPct}%`,
+                      bottom: `${bubbleBottomPct}%`,
+                      transform: 'translateX(-50%)',
+                      maxWidth: 'min(268px, 48cqw)',
+                      minWidth: 'min(148px, 34cqw)',
+                    }
+              }
+            >
+              <div
+                className={`no-scrollbar max-h-[8.5em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
+                  isNarratorBeat
+                    ? 'border-amber-400/70 bg-[#121629]/94 text-amber-100'
+                    : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
+                }`}
+                style={{ fontSize: 'clamp(9px, 1.55cqw, 11.5px)', lineHeight: 1.45 }}
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-slate-200">
-              {activeDialog.body.map((p, idx) => (
-                <p key={idx}>{p}</p>
-              ))}
-              {activeDialog.noteHighlight && (
-                <div className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-2.5 py-1.5 text-[11px] font-bold text-amber-200">
-                  ✨ {activeDialog.noteHighlight}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-3 space-y-1.5">
-              {activeDialog.options.map((opt, idx) => {
-                const styleMap: Record<NonNullable<ChoiceOption['tone']>, string> = {
-                  primary: 'border-sky-400/60 bg-sky-950/80 text-sky-100 hover:bg-sky-900',
-                  safe: 'border-emerald-400/60 bg-emerald-950/80 text-emerald-100 hover:bg-emerald-900',
-                  danger: 'border-rose-500/60 bg-rose-950/75 text-rose-100 hover:bg-rose-900',
-                  gold: 'border-amber-400/75 bg-amber-950/80 text-amber-100 hover:bg-amber-900',
-                  neutral: 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800',
-                };
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    disabled={opt.disabled}
-                    onClick={opt.onSelect}
-                    className={`w-full rounded-lg border px-3 py-2 text-left text-xs font-bold transition disabled:opacity-50 ${
-                      styleMap[opt.tone ?? 'neutral']
+                <div className="mb-0.5 flex items-center justify-between gap-2">
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                      isNarratorBeat
+                        ? 'bg-amber-500/20 text-amber-200'
+                        : 'bg-[#3d2210] text-[#fef08a]'
                     }`}
                   >
-                    <div>{opt.label}</div>
-                    {opt.sublabel && (
-                      <div className="mt-0.5 text-[10px] font-normal opacity-80">{opt.sublabel}</div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* CARRIAGE 5: IMPOSTOR CONDUCTOR 3-QUESTION CROSS-EXAMINATION */}
-      {activeQuestion && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs">
-          <div className="max-h-[calc(100dvh-16px)] w-full max-w-xl overflow-y-auto rounded-xl border-2 border-rose-500/60 bg-slate-950 p-4 text-slate-100 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="h-5 w-5 text-rose-400" />
-                <div>
-                  <h3 className="text-sm font-black text-amber-200">
-                    🎩 伪装列车长 · 规则对质（第 {(impostorStep ?? 0) + 1} / {IMPOSTOR_QUESTIONS.length} 问）
-                  </h3>
-                  <div className="text-[10px] text-slate-400">
-                    已戳穿 {impostorRightCount} 处破绽（答对 ≥2 题即可夺回控制台）
-                  </div>
+                    {resolvedSpeakerName}
+                  </span>
+                  <span className="text-[0.8em] opacity-65">
+                    {isTypewriterDone ? '▼' : '…'}
+                  </span>
                 </div>
+                <p className="font-bold break-words">{typedText}</p>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowManual(true)}
-                  className="flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/70 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-900"
-                >
-                  <ScrollText className="h-3.5 w-3.5" />
-                  翻查手册
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(impostorFeedback)}
-                  onClick={() => setImpostorStep(null)}
-                  title="暂退查证车厢线索"
-                  aria-label="暂退对质"
-                  className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-400 hover:text-white disabled:opacity-40"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+              {!isNarratorBeat && bubbleAnchor && (
+                <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
+              )}
             </div>
+          )}
 
-            <p className="mt-3 rounded-lg border border-slate-800 bg-slate-900/85 p-3 text-xs leading-relaxed text-amber-50 sm:text-sm">
-              {activeQuestion.prompt}
-            </p>
-
-            {impostorFeedback ? (
-              <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-400/50 bg-slate-900 p-3 text-xs font-bold text-amber-200">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-400" />
-                <span>{impostorFeedback}</span>
+          {/* OPTIONAL CLASSIC SUBTITLE MODE BAR (Only when user switches bubbleMode OFF) */}
+          {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
+            <div
+              onClick={advanceBeat}
+              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer rounded-xl border-2 border-amber-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
+            >
+              <div className="flex items-center justify-between text-xs font-black text-amber-300">
+                <span>{resolvedSpeakerName}</span>
+                <span className="text-[10px] text-slate-400">
+                  {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                </span>
               </div>
-            ) : (
-              <div className="mt-3 space-y-2">
-                {activeQuestion.options.map((opt, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => handleImpostorAnswer(opt.isCorrect, opt.feedback)}
-                    className="flex w-full items-start gap-2 rounded-lg border border-slate-700 bg-slate-900/90 px-3 py-2 text-left text-xs font-bold text-slate-100 transition hover:border-amber-400 hover:bg-slate-800"
-                  >
-                    <span className="mt-0.5 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-amber-300">
-                      {String.fromCharCode(65 + idx)}
-                    </span>
-                    <span className="leading-relaxed">{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="mt-2.5 flex items-center justify-between text-[10px] text-slate-400">
-              <span className="flex items-center gap-1">
-                <AlertTriangle className="h-3 w-3 text-rose-400" />
-                答错会消耗 15 点 SAN；可随时点击右上角翻查已收集的真相笔记
-              </span>
-              <span className="flex items-center gap-1">
-                <Lock className="h-3 w-3" />
-                控制台锁定中
-              </span>
+              <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
+                {typedText}
+              </p>
             </div>
-          </div>
+          )}
         </div>
-      )}
+      </main>
+
+      {/* SLIM BOTTOM ACTION BAR (Zero Stage Overlap, Desktop & Mobile Friendly) */}
+      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1">
+        {stageMode === 'cutscene' ? (
+          <>
+            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-amber-200/90">
+              <span className="truncate">{resolvedSpeakerName || currentChapter.name}</span>
+              <span className="shrink-0 text-slate-400">
+                第 {beatIndex + 1}/{Math.max(1, activeBeats.length)} 句
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setBubbleMode((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-amber-400/60"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-amber-300" />
+                <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={advanceBeat}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/80 bg-amber-500 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-amber-400"
+              >
+                <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+                <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Compact Walk Arrows + Clue Hint */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="向左走"
+                onPointerDown={() => {
+                  liveRef.current.keyLeft = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-amber-500 active:text-slate-950"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="向右走"
+                onPointerDown={() => {
+                  liveRef.current.keyRight = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-amber-500 active:text-slate-950"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <span className="hidden text-[11px] font-semibold text-slate-400 md:inline">
+                A/D 或点击车厢漫步 · 点击发光线索调查
+              </span>
+            </div>
+
+            {/* Contextual Investigate / Next Carriage Action Button */}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {nearbyClue && (
+                <button
+                  type="button"
+                  onClick={() => startClueCutscene(nearbyClue)}
+                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-amber-400 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:bg-amber-300"
+                >
+                  <span>{nearbyClue.emoji}</span>
+                  <span>
+                    {inspectedClues.includes(nearbyClue.id) ? '重温' : '调查'}「{nearbyClue.label}」
+                  </span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[E]</span>
+                </button>
+              )}
+
+              {!nearbyClue && !doorUnlocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextClue = currentChapter.clues.find((c) => !inspectedClues.includes(c.id));
+                    if (nextClue) {
+                      liveRef.current.walkTargetX = Math.max(58, Math.min(578, nextClue.x));
+                      liveRef.current.pendingClueId = nextClue.id;
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-950/75 px-3 py-1 text-[11px] font-black text-amber-200 hover:bg-amber-900"
+                >
+                  <span>🔍 前往下一处线索</span>
+                </button>
+              )}
+
+              {doorUnlocked && (
+                <button
+                  type="button"
+                  onClick={handleGoNextCarriage}
+                  className="inline-flex items-center gap-1 rounded-lg border-2 border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300 px-3.5 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                >
+                  <span>🚪 {currentChapter.nextDoorLabel}</span>
+                  <span>→</span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </footer>
 
       {renderManualModal()}
       {renderArchiveModal()}
-      {renderEndingsModal()}
     </div>
   );
 }

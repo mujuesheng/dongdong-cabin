@@ -281,33 +281,10 @@ function drawComicTag(
   ctx.restore();
 }
 
-function drawFrostCrystal(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  fill: string,
-  edge: string
-): void {
-  const rx = Math.round(cx);
-  const ry = Math.round(cy);
-  const sz = Math.max(2, Math.round(r));
-  ctx.strokeStyle = edge;
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 3; i++) {
-    const a = (i * Math.PI) / 3;
-    ctx.beginPath();
-    ctx.moveTo(rx - Math.cos(a) * sz, ry - Math.sin(a) * sz);
-    ctx.lineTo(rx + Math.cos(a) * sz, ry + Math.sin(a) * sz);
-    ctx.stroke();
-  }
-  drawOutlinedCircle(ctx, rx, ry, Math.max(2, sz * 0.35), fill, edge);
-}
-
 // ============================================================================
 // 1. moshi_oversleep_doom
 // Bouncing ringing red alarm clock (72:00 -> 00:00!) exploding its springs
-// while cozy quilt + floating Zzz turns into icy blizzard fog!
+// while cozy quilt + floating Zzz turns into crimson zombie outbreak alarm!
 // ============================================================================
 
 function drawOversleepDoom(
@@ -319,69 +296,60 @@ function drawOversleepDoom(
 ): void {
   const cx = clamp(tx, 140, STAGE_W - 140);
   const cy = clamp(ty, 195, 295);
-  const freezeT = clamp((p - 0.44) / 0.48, 0, 1);
+  const stormT = clamp((p - 0.44) / 0.48, 0, 1);
 
-  // Transition backdrop tint: warm dreamy snooze -> freezing blizzard fog
-  if (freezeT < 0.99) {
-    rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(251,146,60,${((1 - freezeT) * 0.14).toFixed(3)})`);
+  // Transition backdrop tint: warm dreamy snooze -> crimson zombie outbreak storm
+  if (stormT < 0.99) {
+    rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(251,146,60,${((1 - stormT) * 0.14).toFixed(3)})`);
   }
-  if (freezeT > 0.01) {
-    rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(14,42,88,${(freezeT * 0.52).toFixed(3)})`);
-    rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(186,230,253,${(freezeT * 0.24).toFixed(3)})`);
+  if (stormT > 0.01) {
+    const siren = 0.72 + 0.28 * Math.sin(time * 16);
+    rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(24,10,22,${(stormT * 0.56).toFixed(3)})`);
+    rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(185,28,28,${(stormT * 0.22 * siren).toFixed(3)})`);
   }
 
-  // Cozy Patchwork Quilt draped over target -> frosts over in Phase 2
+  // Cozy Patchwork Quilt draped over target -> shadowed under outbreak red alert in Phase 2
   const quiltX = cx - 64;
   const quiltY = cy - 28;
   const quiltW = 128;
   const quiltH = 44;
-  outlinedRect(ctx, quiltX - 18, quiltY - 6, 34, 18, freezeT > 0.5 ? '#cbd5e1' : '#fef3c7', OUTLINE, '#ffffff');
-  outlinedRect(ctx, quiltX, quiltY, quiltW, quiltH, freezeT > 0.5 ? '#64748b' : '#f472b6', OUTLINE, '#fbcfe8');
+  outlinedRect(ctx, quiltX - 18, quiltY - 6, 34, 18, stormT > 0.5 ? '#94a3b8' : '#fef3c7', OUTLINE, '#ffffff');
+  outlinedRect(ctx, quiltX, quiltY, quiltW, quiltH, stormT > 0.5 ? '#475569' : '#f472b6', OUTLINE, '#fbcfe8');
   const patchColors =
-    freezeT > 0.5
-      ? ['#94a3b8', '#bae6fd', '#7dd3fc', '#cbd5e1']
+    stormT > 0.5
+      ? ['#64748b', '#7f1d1d', '#581c87', '#94a3b8']
       : ['#f9a8d4', '#fde68a', '#fb7185', '#fed7aa'];
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 5; col++) {
       const px = quiltX + 4 + col * 24;
       const py = quiltY + 4 + row * 18;
       rect(ctx, px, py, 20, 14, patchColors[(row * 3 + col) % patchColors.length]);
-      rect(ctx, px, py, 20, 1, 'rgba(255,255,255,0.45)');
+      rect(ctx, px, py, 20, 1, 'rgba(255,255,255,0.38)');
     }
   }
-  // Quilt frost crust growing over the blanket
-  if (freezeT > 0.05) {
-    const iceW = quiltW * easeOutCubic(freezeT);
-    rect(ctx, quiltX, quiltY, iceW, quiltH, `rgba(224,242,254,${(freezeT * 0.58).toFixed(3)})`);
+  // Crimson quarantine hazard tape sweeping across blanket when 00:00 hits!
+  if (stormT > 0.05) {
+    const tapeW = quiltW * easeOutCubic(stormT);
+    rect(ctx, quiltX, quiltY + 14, tapeW, 10, '#facc15');
     for (let i = 0; i < 6; i++) {
-      const ix = quiltX + 10 + i * 20;
-      if (ix < quiltX + iceW) {
-        drawOutlinedPoly(
-          ctx,
-          [
-            [ix, quiltY],
-            [ix + 6, quiltY - 10 * freezeT],
-            [ix + 12, quiltY],
-          ],
-          '#bae6fd',
-          '#0369a1',
-          1.5
-        );
+      const tx0 = quiltX + 4 + i * 20;
+      if (tx0 + 8 < quiltX + tapeW) {
+        rect(ctx, tx0, quiltY + 14, 8, 10, '#18181b');
       }
     }
   }
 
-  // Floating Zzz bubbles turning into shivering frozen Zzz❄
+  // Floating Zzz bubbles turning into panicked outbreak Z! alerts
   for (let i = 0; i < 4; i++) {
     const phase = (p * 1.4 + i * 0.24) % 1;
     const zx = cx - 42 + i * 16 + Math.sin(time * 5 + i * 2) * 8;
     const zy = cy - 42 - phase * 76;
-    const shiver = freezeT > 0.3 ? Math.sin(time * 48 + i) * 3 * freezeT : 0;
+    const shake = stormT > 0.3 ? Math.sin(time * 48 + i) * 3 * stormT : 0;
     const sz = 11 + (i % 3) * 3;
-    const label = freezeT > 0.45 ? 'Z❄' : 'Z';
-    const col = freezeT > 0.45 ? '#bae6fd' : '#fef08a';
-    const edge = freezeT > 0.45 ? '#0369a1' : '#7c2d12';
-    drawPixelTextOutlined(ctx, label, zx + shiver, zy, col, sz, 'center', edge);
+    const label = stormT > 0.45 ? 'Z!' : 'Z';
+    const col = stormT > 0.45 ? '#fca5a5' : '#fef08a';
+    const edge = stormT > 0.45 ? '#7f1d1d' : '#7c2d12';
+    drawPixelTextOutlined(ctx, label, zx + shake, zy, col, sz, 'center', edge);
   }
 
   // Bouncing Ringing Red Alarm Clock (72:00 -> 00:00!) -> explodes at p = 0.44
@@ -489,34 +457,24 @@ function drawOversleepDoom(
     }
   }
 
-  // Swirling Icy Blizzard Fog & Diagonal Snow Squalls (Phase 2+)
-  if (freezeT > 0.05) {
+  // Swirling Crimson Outbreak Fog & Diagonal Storm Rain (Phase 2+)
+  if (stormT > 0.05) {
     for (let b = 0; b < 7; b++) {
       const fy = 26 + b * 50 + Math.sin(time * 4 + b) * 10;
-      const fx = ((b * 110 - time * (190 + (b % 3) * 50)) % (STAGE_W + 240)) + STAGE_W;
+      const fx = ((b * 110 - time * (160 + (b % 3) * 45)) % (STAGE_W + 240)) + STAGE_W;
       const drawX = ((fx % (STAGE_W + 240)) + (STAGE_W + 240)) % (STAGE_W + 240) - 180;
-      rect(ctx, drawX, fy, 175, 16, `rgba(224,242,254,${(freezeT * 0.28).toFixed(3)})`);
-      rect(ctx, drawX + 20, fy + 4, 120, 6, `rgba(255,255,255,${(freezeT * 0.26).toFixed(3)})`);
+      rect(ctx, drawX, fy, 175, 16, `rgba(127,29,29,${(stormT * 0.24).toFixed(3)})`);
+      rect(ctx, drawX + 20, fy + 4, 120, 6, `rgba(248,113,113,${(stormT * 0.16).toFixed(3)})`);
     }
-    for (let i = 0; i < 42; i++) {
-      const sx = ((hash1(i * 19) * STAGE_W - time * (175 + (i % 4) * 45)) % STAGE_W + STAGE_W) % STAGE_W;
-      const sy = ((hash1(i * 43) * STAGE_H + time * (65 + (i % 3) * 25)) % STAGE_H + STAGE_H) % STAGE_H;
-      rect(ctx, sx, sy, 3 + (i % 3), 2, i % 3 === 0 ? '#ffffff' : '#bae6fd');
-    }
-    // Hanging icicles along top edge
-    for (let ix = 6; ix < STAGE_W; ix += 26) {
-      const ih = (12 + (ix % 5) * 7) * freezeT;
-      drawOutlinedPoly(
-        ctx,
-        [
-          [ix, 0],
-          [ix + 14, 0],
-          [ix + 7, ih],
-        ],
-        '#bae6fd',
-        '#0284c7',
-        1.5
-      );
+    ctx.strokeStyle = `rgba(147,197,253,${(stormT * 0.48).toFixed(3)})`;
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 38; i++) {
+      const sx = ((hash1(i * 19) * STAGE_W - time * (150 + (i % 4) * 35)) % STAGE_W + STAGE_W) % STAGE_W;
+      const sy = ((hash1(i * 43) * STAGE_H + time * (240 + (i % 3) * 55)) % STAGE_H + STAGE_H) % STAGE_H;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - 6, sy + 13);
+      ctx.stroke();
     }
   }
 
@@ -525,11 +483,11 @@ function drawOversleepDoom(
   if (bannerScale > 0.05) {
     drawComicTag(
       ctx,
-      '⏰ 72:00 → 00:00! 极寒迟到!',
+      '⏰ 72:00 → 00:00! 丧尸爆发啦!',
       STAGE_W / 2,
       62,
-      freezeT > 0.45 ? '#0c4a6e' : '#991b1b',
-      freezeT > 0.45 ? '#7dd3fc' : '#fef08a',
+      '#991b1b',
+      '#fef08a',
       '#fef9c3',
       14,
       -0.04,
@@ -1061,7 +1019,7 @@ function drawFlashWealth(
 // ============================================================================
 // 5. moshi_hide_from_grandpa
 // Fallen woven bamboo tofu basket & rolling white tofu cubes scattering
-// in swirling blue ice-mist with solemn wind streaks!
+// in dark crimson-slate outbreak mist with solemn storm wind streaks!
 // ============================================================================
 
 function drawHideFromGrandpa(
@@ -1074,15 +1032,15 @@ function drawHideFromGrandpa(
   const cx = clamp(tx, 160, STAGE_W - 180);
   const floorY = clamp(ty + 4, 230, 305);
 
-  // Deep somber icy-slate atmospheric tint
-  rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(12,26,54,${(0.28 + p * 0.34).toFixed(3)})`);
+  // Deep somber storm-crimson outbreak atmospheric tint
+  rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(26,12,26,${(0.3 + p * 0.36).toFixed(3)})`);
 
-  // Solemn Sweeping Curved Wind Streaks across stage
+  // Solemn Sweeping Curved Storm Wind Streaks across stage
   for (let w = 0; w < 9; w++) {
     const wy = 34 + w * 36;
     const progressShift = ((time * (130 + (w % 3) * 45) + w * 97) % (STAGE_W + 260)) - 130;
     const xStart = STAGE_W - progressShift;
-    ctx.strokeStyle = w % 2 === 0 ? 'rgba(186,230,253,0.45)' : 'rgba(125,211,252,0.28)';
+    ctx.strokeStyle = w % 2 === 0 ? 'rgba(148,163,184,0.42)' : 'rgba(248,113,113,0.24)';
     ctx.lineWidth = w % 3 === 0 ? 3 : 2;
     ctx.beginPath();
     ctx.moveTo(xStart, wy);
@@ -1090,11 +1048,11 @@ function drawHideFromGrandpa(
     ctx.stroke();
   }
 
-  // Swirling Blue Ice-Mist Ribbons along the ground
+  // Swirling Crimson-Slate Outbreak Haze Ribbons along the ground
   for (let m = 0; m < 6; m++) {
     const mx = ((m * 130 - time * (65 + m * 12)) % (STAGE_W + 180) + (STAGE_W + 180)) % (STAGE_W + 180) - 90;
     const my = floorY - 24 + (m % 3) * 20;
-    drawLayeredHalo(ctx, mx, my, 78, 22, 125, 211, 252, 0.24, 3);
+    drawLayeredHalo(ctx, mx, my, 78, 22, 185, 28, 28, 0.2, 3);
   }
 
   // Fallen Woven Bamboo Tofu Basket tipping over!
@@ -1167,38 +1125,35 @@ function drawHideFromGrandpa(
     ctx.save();
     ctx.translate(Math.round(ux), Math.round(uy));
     ctx.rotate(rt * Math.PI * (i % 2 === 0 ? 2 : -1.5));
-    // Soft white isometric pixel tofu cube with pale frost tint
-    const frostTint = rt > 0.65 ? '#e0f2fe' : '#f8fafc';
-    outlinedRect(ctx, -sz / 2, -sz / 2, sz, sz, frostTint, OUTLINE, '#ffffff', '#cbd5e1');
+    // Soft white isometric pixel tofu cube
+    outlinedRect(ctx, -sz / 2, -sz / 2, sz, sz, '#fefce8', OUTLINE, '#ffffff', '#e2e8f0');
     // Subtle tofu bevel
     rect(ctx, -sz / 2 + 2, -sz / 2 + 2, sz - 4, 2, '#ffffff');
-    if (rt > 0.7) {
-      rect(ctx, -sz / 2 + 1, -sz / 2 + 1, 3, 3, '#7dd3fc');
-    }
     ctx.restore();
   }
 
-  // Drifting solemn snow-ice particles & delicate frost crystals
+  // Somber diagonal storm rain streaks & drifting ash dust
+  ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+  ctx.lineWidth = 1.25;
   for (let i = 0; i < 28; i++) {
-    const px = ((hash1(i * 31) * STAGE_W - time * (85 + (i % 4) * 24)) % STAGE_W + STAGE_W) % STAGE_W;
-    const py = ((hash1(i * 61) * STAGE_H + time * (24 + (i % 3) * 14)) % STAGE_H + STAGE_H) % STAGE_H;
-    if (i % 5 === 0) {
-      drawFrostCrystal(ctx, px, py, 5, '#e0f2fe', '#38bdf8');
-    } else {
-      rect(ctx, px, py, 3, 2, '#bae6fd');
-    }
+    const px = ((hash1(i * 31) * STAGE_W - time * (105 + (i % 4) * 26)) % STAGE_W + STAGE_W) % STAGE_W;
+    const py = ((hash1(i * 61) * STAGE_H + time * (190 + (i % 3) * 40)) % STAGE_H + STAGE_H) % STAGE_H;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px - 5, py + 11);
+    ctx.stroke();
   }
 
-  // Solemn Frost-Rimmed Banner
+  // Solemn Outbreak Warning Banner
   const tagScale = easeOutBack(clamp((p - 0.35) * 2.8, 0, 1));
   drawComicTag(
     ctx,
-    '❄ 寒潮突至 · 豆腐篮翻落冰雾中 ❄',
+    '⚠️ 丧尸突至 · 豆腐篮翻落暗夜中 ⚠️',
     STAGE_W / 2,
     58,
-    '#0f172a',
-    '#7dd3fc',
-    '#e0f2fe',
+    '#450a0a',
+    '#fca5a5',
+    '#fef3c7',
     13,
     0,
     tagScale
@@ -1515,8 +1470,8 @@ function drawOpenDoorNeighbor(
 
 // ============================================================================
 // 8. moshi_cold_island
-// Lonely flickering stove flame shrinking and puffing out into cold blue
-// frost crystals encasing a solitary fortress silhouette!
+// Lonely flickering stove flame shrinking and puffing out into dark storm rain
+// & heavy iron chains locking a solitary steel bunker silhouette!
 // ============================================================================
 
 function drawColdIsland(
@@ -1529,16 +1484,16 @@ function drawColdIsland(
   const cx = clamp(tx, 160, STAGE_W - 160);
   const cy = clamp(ty - 10, 195, 275);
   const snuffAt = 0.54;
-  const coldT = clamp((p - 0.35) / 0.65, 0, 1);
+  const darkT = clamp((p - 0.35) / 0.65, 0, 1);
 
-  // Gathering freezing indigo solitude veil
-  rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(10,20,46,${(0.26 + coldT * 0.48).toFixed(3)})`);
+  // Gathering stormy indigo solitude veil
+  rect(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(12,14,28,${(0.28 + darkT * 0.52).toFixed(3)})`);
 
   // Solitary Steel Fortress Silhouette in Midground
   const fx = cx;
   const fy = cy - 42;
-  // Barren snowy hill mound
-  ctx.fillStyle = '#334155';
+  // Barren dark hillside mound
+  ctx.fillStyle = '#1e293b';
   ctx.beginPath();
   ctx.ellipse(fx, fy + 44, 118, 26, 0, Math.PI, 0);
   ctx.fill();
@@ -1621,50 +1576,45 @@ function drawColdIsland(
     }
   }
 
-  // Razor-Sharp Blue Frost Crystals Encasing the Solitary Fortress!
+  // Heavy Storm Rain & Iron Padlock Chains Closing Over the Solitary Steel Fortress!
   if (p > 0.46) {
-    const iceT = easeOutCubic(clamp((p - 0.46) / 0.5, 0, 1));
-    // Jagged crystal spires shooting up around the fortress & stove
-    const spires = [
-      { ox: -88, h: 92, w: 26, tilt: -14 },
-      { ox: -54, h: 126, w: 32, tilt: -6 },
-      { ox: -16, h: 142, w: 36, tilt: 4 },
-      { ox: 26, h: 132, w: 34, tilt: 8 },
-      { ox: 66, h: 108, w: 28, tilt: 14 },
-      { ox: 92, h: 78, w: 22, tilt: 18 },
-    ];
-    for (const sp of spires) {
-      const sh = sp.h * iceT;
-      drawOutlinedPoly(
-        ctx,
-        [
-          [fx + sp.ox - sp.w / 2, cy + 50],
-          [fx + sp.ox + sp.tilt, cy + 50 - sh],
-          [fx + sp.ox + sp.w / 2, cy + 50],
-        ],
-        'rgba(125,211,252,0.46)',
-        '#38bdf8',
-        2
-      );
-      // Specular inner facet
-      drawOutlinedPoly(
-        ctx,
-        [
-          [fx + sp.ox - sp.w * 0.15, cy + 50],
-          [fx + sp.ox + sp.tilt, cy + 50 - sh],
-          [fx + sp.ox + sp.w * 0.25, cy + 50],
-        ],
-        'rgba(224,242,254,0.42)',
-        'rgba(255,255,255,0.55)',
-        1
-      );
+    const lockT = easeOutCubic(clamp((p - 0.46) / 0.5, 0, 1));
+    // Pouring lonely night storm rain streaks
+    ctx.strokeStyle = `rgba(148,163,184,${(0.45 * lockT).toFixed(3)})`;
+    ctx.lineWidth = 1.5;
+    for (let r = 0; r < 34; r++) {
+      const rx = ((hash1(r * 23) * STAGE_W - time * 110) % STAGE_W + STAGE_W) % STAGE_W;
+      const ry = ((hash1(r * 47) * STAGE_H + time * 240) % STAGE_H + STAGE_H) % STAGE_H;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 5, ry + 13);
+      ctx.stroke();
     }
-    // Perimeter frost crystals in all 4 corners
-    for (let c = 0; c < 8; c++) {
-      const ang = (c / 8) * Math.PI * 2;
-      const crx = STAGE_W / 2 + Math.cos(ang) * (270 - iceT * 42);
-      const cry = STAGE_H / 2 + Math.sin(ang) * (146 - iceT * 24);
-      drawFrostCrystal(ctx, crx, cry, 10 * iceT, '#e0f2fe', '#0284c7');
+    // Crossed heavy steel chains wrapping the solitary bunker
+    const chainAlpha = lockT;
+    ctx.strokeStyle = `rgba(100,116,139,${chainAlpha.toFixed(2)})`;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(fx - 92 * lockT, cy - 86);
+    ctx.lineTo(fx + 92 * lockT, cy + 52);
+    ctx.moveTo(fx + 92 * lockT, cy - 86);
+    ctx.lineTo(fx - 92 * lockT, cy + 52);
+    ctx.stroke();
+    // Heavy steel padlock slamming into center
+    const padScale = easeOutBack(clamp((p - 0.56) * 3.0, 0, 1));
+    if (padScale > 0.05) {
+      ctx.save();
+      ctx.translate(fx, cy - 16);
+      ctx.scale(padScale, padScale);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, -14, 12, Math.PI, 0);
+      ctx.stroke();
+      outlinedRect(ctx, -18, -14, 36, 30, '#334155', OUTLINE, '#64748b');
+      drawOutlinedCircle(ctx, 0, -2, 4, '#0f172a', OUTLINE);
+      rect(ctx, -2, 0, 4, 8, '#0f172a');
+      ctx.restore();
     }
   }
 
@@ -1672,12 +1622,12 @@ function drawColdIsland(
   const tagScale = easeOutBack(clamp((p - 0.5) * 3.0, 0, 1));
   drawComicTag(
     ctx,
-    '❄ 心火熄灭 · 孤岛冰封 ❄',
+    '🔒 心火熄灭 · 孤岛困守 🔒',
     STAGE_W / 2,
     54,
-    '#0c4a6e',
-    '#7dd3fc',
-    '#e0f2fe',
+    '#1e293b',
+    '#94a3b8',
+    '#f1f5f9',
     14,
     0,
     tagScale
