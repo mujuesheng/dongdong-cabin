@@ -975,6 +975,8 @@ export function PixelBuildingInterior({
   const musicOn = !bgmStatus.muted && bgmStatus.playing;
 
   // Hide prop tag while seated/sipping so floating labels NEVER cover the seated character's face!
+  // Also skip static overhead SVG tags for NPCs (they already have a crisp canvas nameplate below
+  // their feet) unless hovered or nearby so there is never duplicate floating text!
   const visibleTags = hotspots.filter((sp) => {
     if (
       playerAction?.propId === sp.id &&
@@ -982,7 +984,12 @@ export function PixelBuildingInterior({
     ) {
       return false;
     }
-    return showAllTags || hoveredId === sp.id || nearbyId === sp.id;
+    const isHover = hoveredId === sp.id;
+    const isNear = nearbyId === sp.id;
+    if (sp.kind === 'npc') {
+      return isHover || isNear;
+    }
+    return showAllTags || isHover || isNear;
   });
 
   return (
@@ -1048,7 +1055,7 @@ export function PixelBuildingInterior({
               const isNear = nearbyId === sp.id;
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
-              const useDetail = isFocused && !showAllTags;
+              const useDetail = isFocused && (!showAllTags || sp.kind === 'npc');
               const titleText = useDetail ? `${sp.emoji} ${sp.label}` : `${sp.emoji}${sp.shortLabel}`;
               const hintText = isNear ? '按 E / 点击互动' : sp.subLabel;
 

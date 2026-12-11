@@ -2791,6 +2791,36 @@ export function PixelOutdoorWorld({
                 textColor: '#831843',
                 onClick: handleMarketLanternDance,
               })}
+              {/* Midnight 404 Zoo Portal Signpost on far-right of Night Market */}
+              <rect
+                x="574"
+                y="264"
+                width="60"
+                height="48"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('marketZoo')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={() => {
+                  clearActiveAction(true);
+                  soundEngine.playDoorOpen();
+                  onChangeZone('midnight_zoo');
+                }}
+              />
+              {renderOutdoorTag({
+                id: 'marketZoo',
+                cx: 598,
+                y: 266,
+                text: '🦁 404动物园→',
+                fill: '#e0e7ff',
+                stroke: '#3730a3',
+                textColor: '#1e1b4b',
+                onClick: () => {
+                  clearActiveAction(true);
+                  soundEngine.playDoorOpen();
+                  onChangeZone('midnight_zoo');
+                },
+              })}
             </>
           )}
 

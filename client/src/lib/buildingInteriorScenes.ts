@@ -1785,6 +1785,93 @@ function drawBarnScene(
   ctx.lineTo(500, 0);
   ctx.stroke();
 
+  // 1b. Hanging Braided Garlic/Corn Garlands & Lucky Horseshoe Charm on Barn Rafters!
+  const drawBarnGarland = (gx0: number, gx1: number, gy: number, phase: number, variant: 'corn' | 'garlic') => {
+    const midX = (gx0 + gx1) / 2;
+    const sway = Math.sin(tSec * 1.15 + phase) * 1.6;
+    ctx.strokeStyle = '#a16207';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(gx0, gy);
+    ctx.quadraticCurveTo(midX + sway, gy + 16, gx1, gy);
+    ctx.stroke();
+    const count = 5;
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) / count;
+      const px0 = gx0 + (gx1 - gx0) * u + sway * Math.sin(u * Math.PI);
+      const sag = Math.sin(u * Math.PI) * 9;
+      const py0 = gy + sag + 2;
+      if (variant === 'corn' ? i % 2 === 0 : i % 2 === 1) {
+        // Golden braided corn cob with green husk tuft!
+        rect(ctx, px0 - 2, py0, 4, 2, '#65a30d');
+        framedRect(ctx, px0 - 3, py0 + 2, 6, 10, '#facc15', '#713f12');
+        px(ctx, px0 - 1, py0 + 4, '#fef08a');
+        px(ctx, px0 + 1, py0 + 7, '#eab308');
+        px(ctx, px0 - 1, py0 + 9, '#fef08a');
+      } else {
+        // Cream garlic bulb braid with dried herb sprig!
+        rect(ctx, px0 - 1, py0, 2, 3, '#d6d3d1');
+        fillPixelEllipse(ctx, px0, py0 + 6, 4, 4, '#f5f5f4');
+        fillPixelEllipse(ctx, px0 - 1, py0 + 5, 2, 2, '#ffffff');
+        px(ctx, px0, py0 + 9, '#a8a29e');
+        if (i === 2) {
+          // Tiny crimson chili / ribbon accent in center
+          rect(ctx, px0 + 3, py0 + 3, 2, 6, '#dc2626');
+          px(ctx, px0 + 3, py0 + 2, '#22c55e');
+        }
+      }
+    }
+  };
+  drawBarnGarland(66, 146, 46, 0.2, 'corn');
+  drawBarnGarland(176, 258, 46, 1.3, 'garlic');
+  drawBarnGarland(382, 464, 46, 2.1, 'corn');
+  drawBarnGarland(500, 582, 46, 3.0, 'garlic');
+
+  // Lucky Iron-and-Brass Horseshoe Charm mounted centered above the loft window!
+  const hsX = 318;
+  const hsY = 24;
+  framedRect(ctx, hsX - 9, hsY - 3, 18, 17, '#3f1d0b', '#220e05');
+  // U-shaped lucky horseshoe (opening upward to hold good fortune!)
+  rect(ctx, hsX - 6, hsY, 3, 9, '#94a3b8');
+  rect(ctx, hsX + 3, hsY, 3, 9, '#94a3b8');
+  rect(ctx, hsX - 5, hsY + 8, 10, 3, '#cbd5e1');
+  px(ctx, hsX - 5, hsY + 2, '#fde047'); // golden nail studs
+  px(ctx, hsX - 5, hsY + 6, '#fde047');
+  px(ctx, hsX + 4, hsY + 2, '#fde047');
+  px(ctx, hsX + 4, hsY + 6, '#fde047');
+  // Tiny red luck ribbon tied at base
+  rect(ctx, hsX - 2, hsY + 10, 4, 2, '#ef4444');
+  px(ctx, hsX - 3, hsY + 12, '#dc2626');
+  px(ctx, hsX + 2, hsY + 12, '#dc2626');
+
+  // 1c. Wooden Wall Pitchfork & Coiled Hemp Rope Mounted on Left Timber Post!
+  // Coiled hemp rope hanging on an iron peg at left timber post (x=54..90, y=132..176)
+  framedRect(ctx, 56, 128, 10, 5, '#475569', '#0f172a');
+  fillPixelEllipse(ctx, 74, 152, 13, 16, '#92400e');
+  fillPixelEllipse(ctx, 74, 152, 11, 14, '#d97706');
+  fillPixelEllipse(ctx, 74, 152, 8, 10, '#b45309');
+  fillPixelEllipse(ctx, 74, 152, 6, 8, '#eab308');
+  fillPixelEllipse(ctx, 74, 152, 3, 5, '#5c2e16');
+  rect(ctx, 70, 136, 8, 3, '#78350f'); // leather wall strap
+  rect(ctx, 79, 165, 3, 12, '#d97706'); // dangling rope end
+  rect(ctx, 79, 175, 4, 3, '#fde047'); // frayed tassel tip
+
+  // Wooden hay pitchfork mounted upright on wall pegs (x=108..134, y=106..212)
+  framedRect(ctx, 118, 142, 6, 68, '#a16207', '#3b1c0c'); // long oak handle
+  rect(ctx, 119, 144, 2, 64, '#d97706');
+  rect(ctx, 117, 136, 8, 7, '#64748b'); // iron ferrule collar
+  // 3 curved steel pitchfork tines with 1px glints
+  rect(ctx, 110, 126, 22, 3, '#94a3b8');
+  rect(ctx, 110, 108, 3, 20, '#cbd5e1');
+  rect(ctx, 119, 106, 3, 22, '#cbd5e1');
+  rect(ctx, 129, 108, 3, 20, '#cbd5e1');
+  px(ctx, 111, 109, '#ffffff');
+  px(ctx, 120, 107, '#ffffff');
+  px(ctx, 130, 109, '#ffffff');
+  // Wooden pegs holding handle
+  rect(ctx, 114, 154, 14, 3, '#451a03');
+  rect(ctx, 114, 192, 14, 3, '#451a03');
+
   // 2. Upper hay-loft mezzanine window & sunlit shafts!
   const winX = 278;
   const winY = 48;
@@ -1806,16 +1893,45 @@ function drawBarnScene(
   ctx.closePath();
   ctx.fill();
 
-  // 3. Planked barn wood floor with scattered golden straw wisps
+  // 3. Planked barn wood floor with scattered golden straw wisps & wildflower petals!
   rect(ctx, 0, 218, INTERIOR_W, 142, '#8b5a2b');
   for (let y = 218; y < INTERIOR_H; y += 14) {
     rect(ctx, 0, y, INTERIOR_W, 13, y % 28 === 0 ? '#966230' : '#855427');
     rect(ctx, 0, y + 13, INTERIOR_W, 1, '#4f2c12');
   }
-  for (let i = 0; i < 42; i++) {
-    const sx = 24 + Math.floor(hash2d(i * 7, 13) * 592);
-    const sy = 224 + Math.floor(hash2d(i * 11, 29) * 124);
-    rect(ctx, sx, sy, 4 + (i % 4), 1, i % 2 === 0 ? '#facc15' : '#eab308');
+  for (let i = 0; i < 64; i++) {
+    const sx = 20 + Math.floor(hash2d(i * 7, 13) * 600);
+    const sy = 223 + Math.floor(hash2d(i * 11, 29) * 128);
+    const len = 4 + (i % 5);
+    rect(ctx, sx, sy, len, 1, i % 3 === 0 ? '#fef08a' : i % 2 === 0 ? '#facc15' : '#eab308');
+    if (i % 4 === 0) {
+      rect(ctx, sx + 1, sy + 1, Math.max(2, len - 2), 1, '#ca8a04');
+    }
+  }
+  // Scattered colorful meadow wildflower petals carried in with the fresh hay!
+  const petalPalette = ['#fffbeb', '#f9a8d4', '#fde047', '#7dd3fc', '#fda4af', '#86efac'];
+  for (let i = 0; i < 28; i++) {
+    const fx = 28 + Math.floor(hash2d(i * 17, 41) * 584);
+    const fy = 226 + Math.floor(hash2d(i * 23, 53) * 118);
+    const pCol = petalPalette[i % petalPalette.length]!;
+    rect(ctx, fx, fy, 2, 2, pCol);
+    if (i % 3 === 0) {
+      px(ctx, fx + 2, fy + 1, '#fde047');
+      px(ctx, fx - 1, fy + 1, '#4ade80');
+    }
+  }
+
+  // Woven Braided Straw Floor Mat near the Milk Churn & Butter Barrel!
+  fillPixelEllipse(ctx, 544, 256, 48, 17, '#5c2e16');
+  fillPixelEllipse(ctx, 544, 255, 46, 16, '#d97706');
+  fillPixelEllipse(ctx, 544, 255, 38, 13, '#eab308');
+  fillPixelEllipse(ctx, 544, 255, 29, 10, '#b45309');
+  fillPixelEllipse(ctx, 544, 255, 21, 7, '#facc15');
+  fillPixelEllipse(ctx, 544, 255, 11, 4, '#ca8a04');
+  // Tiny stitched weave highlights along the straw mat rings
+  for (let a = 0; a < 12; a++) {
+    const ang = (Math.PI * 2 * a) / 12;
+    px(ctx, 544 + Math.cos(ang) * 34, 255 + Math.sin(ang) * 11, '#fef08a');
   }
 
   // 4. Wooden livestock stalls with ANIMATED Spotted Dairy Cow & Fluffy Bouncing Wool Sheep!
@@ -1954,13 +2070,22 @@ function drawBarnScene(
   drawHangingLantern(154, 44, 0);
   drawHangingLantern(484, 44, 1.9);
 
-  // 9. Floating golden sunlit hay-dust motes
-  for (let i = 0; i < 20; i++) {
-    const mx = 220 + ((i * 29 + tSec * 6) % 210);
-    const my = 96 + ((i * 19 + Math.sin(tSec + i) * 14 + tSec * 4) % 180);
-    const a = 0.25 + 0.35 * Math.sin(tSec * 2 + i);
-    ctx.fillStyle = `rgba(254,240,138,${a.toFixed(2)})`;
-    ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
+  // 9. Floating golden sunlit hay-dust motes & twinkling sparkles!
+  for (let i = 0; i < 28; i++) {
+    const mx = 140 + ((i * 29 + tSec * (5 + (i % 3))) % 360);
+    const my = 76 + ((i * 19 + Math.sin(tSec * 1.2 + i) * 14 + tSec * 3.5) % 210);
+    const tw = 0.25 + 0.55 * Math.sin(tSec * 2.4 + i * 1.3);
+    const rx = Math.round(mx);
+    const ry = Math.round(my);
+    if (i % 4 === 0 && tw > 0.52) {
+      // Crisp 4-point pixel sparkle glint!
+      ctx.fillStyle = `rgba(255,251,235,${tw.toFixed(2)})`;
+      ctx.fillRect(rx - 1, ry, 3, 1);
+      ctx.fillRect(rx, ry - 1, 1, 3);
+    } else {
+      ctx.fillStyle = `rgba(254,240,138,${(tw * 0.8).toFixed(2)})`;
+      ctx.fillRect(rx, ry, 2, 2);
+    }
   }
 
   // 10. Exit door welcome mat
@@ -2087,11 +2212,133 @@ function drawWindmillScene(
   drawWoodenCog(228, 66, 26, 10, -tSec * 1.02, '#b45309');
   drawWoodenCog(166, 134, 22, 8, -tSec * 1.15, '#92400e');
 
+  // 3b. Hanging Vintage Brass Gears, Wooden Caliper Tools & Framed Windmill Schematic on Right Stone Wall!
+  // Oak tool-rack plank mounted on right stone wall (x=456..518, y=72..142)
+  framedRect(ctx, 456, 76, 64, 10, '#78350f', '#271409');
+  // Mounted vintage brass spare gears on wall pegs!
+  const drawWallBrassGear = (gx: number, gy: number, r: number, teeth: number) => {
+    for (let i = 0; i < teeth; i++) {
+      const a = (Math.PI * 2 * i) / teeth;
+      rect(ctx, gx + Math.cos(a) * (r + 1) - 1, gy + Math.sin(a) * (r + 1) - 1, 3, 3, '#b45309');
+    }
+    fillPixelEllipse(ctx, gx, gy, r, r, '#78350f');
+    fillPixelEllipse(ctx, gx, gy, r - 1, r - 1, '#d97706');
+    fillPixelEllipse(ctx, gx, gy, Math.max(2, r - 4), Math.max(2, r - 4), '#57534e');
+    rect(ctx, gx - r + 2, gy - 1, (r - 2) * 2, 2, '#f59e0b');
+    rect(ctx, gx - 1, gy - r + 2, 2, (r - 2) * 2, '#f59e0b');
+    fillPixelEllipse(ctx, gx, gy, 3, 3, '#fde047');
+    px(ctx, gx, gy, '#451a03');
+  };
+  drawWallBrassGear(474, 104, 11, 8);
+  drawWallBrassGear(501, 118, 8, 6);
+  // Hanging wooden machinist caliper tool on right peg!
+  rect(ctx, 502, 82, 4, 8, '#fde047'); // brass hinge top
+  ctx.strokeStyle = '#e7cb9d';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(504, 88);
+  ctx.quadraticCurveTo(494, 98, 499, 107);
+  ctx.moveTo(504, 88);
+  ctx.quadraticCurveTo(514, 98, 509, 107);
+  ctx.stroke();
+  px(ctx, 504, 87, '#78350f'); // hinge rivet
+  // Tiny brass oil can sitting on a little wall bracket beside the gears
+  framedRect(ctx, 458, 134, 24, 4, '#78350f', '#271409');
+  framedRect(ctx, 463, 124, 12, 10, '#f59e0b', '#78350f');
+  rect(ctx, 468, 118, 2, 6, '#fde047');
+
+  // Tiny Framed Windmill Schematic above the Blueprint Desk (x=528..590, y=144..198)!
+  framedRect(ctx, 528, 144, 62, 54, '#78350f', '#271409');
+  rect(ctx, 533, 149, 52, 44, '#1e3a8a'); // classic cyanotype schematic paper!
+  rect(ctx, 535, 151, 48, 40, '#1d4ed8');
+  // Golden corner tacks
+  px(ctx, 535, 151, '#fde047');
+  px(ctx, 581, 151, '#fde047');
+  px(ctx, 535, 189, '#fde047');
+  px(ctx, 581, 189, '#fde047');
+  // Miniature windmill elevation line-art inside schematic
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(550, 186);
+  ctx.lineTo(554, 164);
+  ctx.lineTo(564, 164);
+  ctx.lineTo(568, 186);
+  ctx.closePath();
+  ctx.stroke();
+  // Schematic 4-blade sail cross
+  ctx.beginPath();
+  ctx.moveTo(548, 155);
+  ctx.lineTo(570, 175);
+  ctx.moveTo(570, 155);
+  ctx.lineTo(548, 175);
+  ctx.stroke();
+  // Tiny dimension dashed marks
+  rect(ctx, 574, 162, 6, 1, '#93c5fd');
+  rect(ctx, 574, 170, 6, 1, '#93c5fd');
+  rect(ctx, 574, 178, 5, 1, '#93c5fd');
+
+  // Warm wall brass sconce lantern beside the schematic casting cozy golden light!
+  drawSoftGlow(ctx, 496, 164, 28, 26, '251,191,36', 0.22, 3);
+  framedRect(ctx, 491, 158, 10, 13, '#78350f', '#271409');
+  rect(ctx, 493, 161, 6, 7, '#fde047');
+  rect(ctx, 495, 163, 2, 3, '#ffffff');
+
+  // 3c. Stacked Golden Wheat Sheaves Leaning Against the Stone Walls!
+  const drawWheatSheaf = (sx: number, sy: number, tilt: number) => {
+    for (let k = -3; k <= 3; k++) {
+      const topX = sx + k * 3 + tilt;
+      const botX = sx + k * 2 - tilt * 0.5;
+      ctx.strokeStyle = k % 2 === 0 ? '#eab308' : '#ca8a04';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(botX, sy);
+      ctx.lineTo(topX, sy - 42);
+      ctx.stroke();
+      // Plump golden wheat ear head at top
+      rect(ctx, topX - 2, sy - 46 + Math.abs(k), 4, 9, k % 2 === 0 ? '#fde047' : '#facc15');
+      px(ctx, topX - 1, sy - 47 + Math.abs(k), '#fef9c3');
+    }
+    // Red-brown twine waist tie holding sheaf together!
+    framedRect(ctx, sx - 9, sy - 20, 18, 5, '#b91c1c', '#450a0a');
+    rect(ctx, sx - 7, sy - 19, 14, 1, '#f87171');
+  };
+  drawWheatSheaf(64, 224, -4);
+  drawWheatSheaf(92, 224, 3);
+  drawWheatSheaf(462, 224, -2);
+
   // 4. Warm stone-and-plank mill floor
   rect(ctx, 0, 220, INTERIOR_W, 140, '#7c5331');
   for (let y = 220; y < INTERIOR_H; y += 14) {
     rect(ctx, 0, y, INTERIOR_W, 13, y % 28 === 0 ? '#875b37' : '#754e2e');
     rect(ctx, 0, y + 13, INTERIOR_W, 1, '#472a15');
+  }
+  // Light dusted flour halo on planks beside millstone spout
+  drawSoftGlow(ctx, 276, 254, 26, 11, '255,251,235', 0.22, 2);
+
+  // 4b. Cozy Checkered Woven Rug Under the Flour Bench!
+  const rugX = 48;
+  const rugY = 264;
+  const rugW = 104;
+  const rugH = 48;
+  framedRect(ctx, rugX, rugY, rugW, rugH, '#7f1d1d', '#3b150c');
+  for (let ry = 0; ry < 4; ry++) {
+    for (let rx = 0; rx < 10; rx++) {
+      const cx0 = rugX + 4 + rx * 9.6;
+      const cy0 = rugY + 4 + ry * 10;
+      const isWarm = (rx + ry) % 2 === 0;
+      rect(ctx, cx0, cy0, 9.6, 10, isWarm ? '#b91c1c' : '#fef3c7');
+      if (isWarm) {
+        rect(ctx, cx0 + 1, cy0 + 4, 7.6, 2, '#f59e0b');
+      } else {
+        rect(ctx, cx0 + 4, cy0 + 1, 2, 8, '#d97706');
+      }
+    }
+  }
+  // Woven rug tassels along left & right edges
+  for (let ty = rugY + 4; ty < rugY + rugH - 3; ty += 6) {
+    rect(ctx, rugX - 4, ty, 4, 2, '#fef3c7');
+    rect(ctx, rugX + rugW, ty, 4, 2, '#fef3c7');
   }
 
   // 5. Spinning Stone Gristmill grinding golden wheat!
@@ -2149,13 +2396,21 @@ function drawWindmillScene(
   ctx.arc(564, 252, 6, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 8. Rising luminous flour-dust motes around millstone & shaft
-  for (let i = 0; i < 24; i++) {
-    const fx = 160 + ((i * 23 + Math.sin(tSec + i) * 18) % 240);
-    const fy = 240 - ((tSec * 14 + i * 17) % 175);
-    const a = 0.2 + 0.32 * Math.sin(tSec * 2.5 + i);
-    ctx.fillStyle = `rgba(255,251,235,${a.toFixed(2)})`;
-    ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+  // 8. Rising luminous flour-dust motes & twinkling sparkles around millstone & window!
+  for (let i = 0; i < 32; i++) {
+    const fx = 138 + ((i * 23 + Math.sin(tSec * 0.9 + i) * 20) % 330);
+    const fy = 250 - ((tSec * (11 + (i % 4) * 2) + i * 17) % 192);
+    const tw = 0.22 + 0.48 * Math.sin(tSec * 2.8 + i * 1.3);
+    const rx = Math.round(fx);
+    const ry = Math.round(fy);
+    if (i % 4 === 0 && tw > 0.46) {
+      ctx.fillStyle = `rgba(255,253,240,${tw.toFixed(2)})`;
+      ctx.fillRect(rx - 1, ry, 3, 1);
+      ctx.fillRect(rx, ry - 1, 1, 3);
+    } else {
+      ctx.fillStyle = i % 3 === 0 ? `rgba(254,240,138,${(tw * 0.8).toFixed(2)})` : `rgba(255,251,235,${(tw * 0.85).toFixed(2)})`;
+      ctx.fillRect(rx, ry, 2, 2);
+    }
   }
 
   // 9. Exit stone threshold mat
@@ -2169,16 +2424,26 @@ function drawSchoolInteriorScene(
   hoveredId: string | null,
   chalkFoxDrawn: boolean
 ): void {
-  // 1. Cream upper classroom wall + warm honey-oak lower wainscoting
+  // 1. Cream upper classroom wall + warm honey-oak lower wainscoting + neat wooden baseboard molding!
   rect(ctx, 0, 0, INTERIOR_W, 152, '#fef3c7');
+  // Neat upper wooden ceiling cornice trim
+  rect(ctx, 0, 0, INTERIOR_W, 7, '#78350f');
+  rect(ctx, 0, 7, INTERIOR_W, 2, '#b45309');
   rect(ctx, 0, 152, INTERIOR_W, 68, '#b45309');
   for (let x = 0; x < INTERIOR_W; x += 20) {
     rect(ctx, x, 154, 19, 64, x % 40 === 0 ? '#a16207' : '#92400e');
   }
   rect(ctx, 0, 150, INTERIOR_W, 4, '#78350f');
+  // Neat wooden baseboard molding running along the bottom of the wainscoting!
+  rect(ctx, 0, 211, 558, 3, '#d97706');
+  rect(ctx, 0, 214, 558, 5, '#78350f');
+  rect(ctx, 0, 219, 558, 2, '#451a03');
+  rect(ctx, 616, 211, 24, 3, '#d97706');
+  rect(ctx, 616, 214, 24, 5, '#78350f');
+  rect(ctx, 616, 219, 24, 2, '#451a03');
 
-  // 2. Tall Left Classroom Windows with GENTLY BILLOWING WHITE CURTAINS!
-  const drawClassWindow = (wx: number) => {
+  // 2. Tall Left Classroom Windows with GENTLY BILLOWING WHITE CURTAINS, Potted Cactus & Watering Bottle!
+  const drawClassWindow = (wx: number, sillVariant: 'cactus' | 'watering') => {
     framedRect(ctx, wx - 4, 38, 76, 114, '#78350f');
     drawSkyWindowBackdrop(ctx, wx, 42, 68, 106, skyMode, tSec);
     // Window cross panes
@@ -2191,13 +2456,39 @@ function drawSchoolInteriorScene(
       rect(ctx, wx + wave * 0.6, 42 + row, cw, 4, 'rgba(255,255,255,0.88)');
       rect(ctx, wx + 68 - cw + wave * 0.4, 42 + row, cw, 4, 'rgba(241,245,249,0.84)');
     }
-    // Potted green plant on windowsill!
-    rect(ctx, wx + 26, 138, 14, 10, '#c2410c');
-    fillPixelEllipse(ctx, wx + 33, 134, 9, 6, '#16a34a');
-    fillPixelEllipse(ctx, wx + 30, 132, 5, 4, '#4ade80');
+    // Crisp wooden windowsill ledge
+    framedRect(ctx, wx - 6, 146, 80, 6, '#92400e', '#451a03');
+    if (sillVariant === 'cactus') {
+      // Leafy windowsill plant on left
+      framedRect(ctx, wx + 12, 137, 13, 10, '#c2410c', '#451a03');
+      fillPixelEllipse(ctx, wx + 18, 133, 8, 5, '#16a34a');
+      fillPixelEllipse(ctx, wx + 16, 131, 4, 3, '#4ade80');
+      // Cute potted ribbed cactus with tiny pink blossom on right!
+      framedRect(ctx, wx + 42, 137, 13, 10, '#ea580c', '#451a03');
+      rect(ctx, wx + 45, 123, 7, 14, '#15803d');
+      rect(ctx, wx + 47, 123, 3, 14, '#22c55e');
+      rect(ctx, wx + 41, 128, 4, 4, '#16a34a'); // left cactus arm
+      rect(ctx, wx + 52, 126, 4, 5, '#16a34a'); // right cactus arm
+      rect(ctx, wx + 47, 120, 3, 3, '#f472b6'); // tiny pink cactus flower!
+      px(ctx, wx + 48, 121, '#fef08a');
+    } else {
+      // Plump bunny-ear potted cactus on left
+      framedRect(ctx, wx + 14, 137, 13, 10, '#d97706', '#451a03');
+      fillPixelEllipse(ctx, wx + 20, 132, 5, 6, '#16a34a');
+      fillPixelEllipse(ctx, wx + 16, 125, 3, 4, '#22c55e');
+      fillPixelEllipse(ctx, wx + 24, 125, 3, 4, '#22c55e');
+      px(ctx, wx + 19, 130, '#fef08a');
+      px(ctx, wx + 22, 133, '#fef08a');
+      // Translucent sky-blue misting watering bottle on right sill!
+      framedRect(ctx, wx + 44, 131, 11, 16, '#bae6fd', '#0369a1');
+      rect(ctx, wx + 45, 138, 9, 8, '#38bdf8'); // water level inside
+      rect(ctx, wx + 47, 127, 5, 4, '#f8fafc'); // sprayer neck
+      rect(ctx, wx + 45, 125, 9, 3, '#ef4444'); // red mist trigger cap
+      px(ctx, wx + 43, 126, '#e2e8f0'); // spray nozzle
+    }
   };
-  drawClassWindow(24);
-  drawClassWindow(116);
+  drawClassWindow(24, 'cactus');
+  drawClassWindow(116, 'watering');
 
   // Golden afternoon sunbeams slanted across classroom floor!
   const sunA = skyMode === 'day' ? 0.13 : skyMode === 'sunset' ? 0.17 : 0.05;
@@ -2237,15 +2528,76 @@ function drawSchoolInteriorScene(
   ctx.lineTo(clkX + Math.cos(secAng - Math.PI / 2) * 11, clkY + Math.sin(secAng - Math.PI / 2) * 11);
   ctx.stroke();
 
+  // 3b. Framed "学园校训" Motto Plaque & Colorful Class Timetable Posters Flanking Chalkboard!
+  // Left of wall clock: Framed "学园校训" warm walnut calligraphy banner
+  framedRect(ctx, 206, 40, 80, 34, '#78350f', '#3b1c0c');
+  rect(ctx, 210, 44, 72, 26, '#fffbeb');
+  rect(ctx, 212, 46, 68, 22, '#fef9c3');
+  ctx.save();
+  ctx.fillStyle = '#7c2d12';
+  ctx.font = 'bold 7px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('学园校训', 246, 54);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 7.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.fillText('勤思 · 致远', 246, 64);
+  ctx.restore();
+  rect(ctx, 272, 58, 5, 6, '#dc2626'); // tiny vermilion seal stamp!
+
+  // Right of wall clock: Framed Honors Star Pennant Banner
+  framedRect(ctx, 338, 40, 74, 34, '#0369a1', '#1e293b');
+  rect(ctx, 342, 44, 66, 26, '#eff6ff');
+  rect(ctx, 346, 48, 58, 5, '#38bdf8');
+  for (let st = 0; st < 5; st++) {
+    rect(ctx, 348 + st * 11, 57, 5, 5, '#facc15');
+    px(ctx, 350 + st * 11, 59, '#ffffff');
+  }
+
+  // Right wall flanking chalkboard (above lockers & water dispenser): Colorful Class Timetable Poster!
+  framedRect(ctx, 424, 36, 44, 68, '#b45309', '#451a03');
+  rect(ctx, 428, 40, 36, 60, '#fff7ed');
+  rect(ctx, 430, 42, 32, 8, '#f97316'); // header bar
+  rect(ctx, 431, 54, 14, 14, '#bfdbfe'); // club sketch note
+  rect(ctx, 448, 54, 13, 14, '#fbcfe8'); // pink memo
+  rect(ctx, 431, 72, 30, 22, '#dcfce7'); // green notice
+  px(ctx, 438, 41, '#ef4444'); // pushpin
+  px(ctx, 454, 41, '#3b82f6');
+
+  // Colorful Class Timetable Poster (课程表) above water dispenser
+  framedRect(ctx, 476, 36, 70, 88, '#92400e', '#3b1c0c');
+  rect(ctx, 480, 40, 62, 80, '#ffffff');
+  rect(ctx, 482, 42, 58, 10, '#0ea5e9');
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 6.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('课程表', 511, 49.5);
+  ctx.restore();
+  const subjectColors = ['#fde047', '#f9a8d4', '#86efac', '#93c5fd', '#fdba74', '#d8b4fe'];
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 5; col++) {
+      const sc = subjectColors[(row * 3 + col) % subjectColors.length]!;
+      rect(ctx, 484 + col * 11, 56 + row * 12, 9, 9, sc);
+    }
+  }
+  px(ctx, 483, 41, '#ef4444'); // corner pins
+  px(ctx, 538, 41, '#facc15');
+
   // 4. Rich Dark-Green Chalkboard with Neat Math Geometry & "高三冲刺 · 全力以赴"
   framedRect(ctx, 214, 86, 198, 92, '#14532d', '#78350f');
   rect(ctx, 218, 90, 190, 84, '#166534');
-  // Chalk tray & colorful chalk sticks
+  // Richer colorful chalk tray, rainbow chalk sticks & chalk dust specks!
   framedRect(ctx, 212, 176, 202, 7, '#92400e');
-  rect(ctx, 240, 174, 10, 2, '#ffffff');
-  rect(ctx, 256, 174, 10, 2, '#fde047');
-  rect(ctx, 272, 174, 10, 2, '#f9a8d4');
-  rect(ctx, 372, 172, 16, 5, '#451a03'); // chalk duster
+  rect(ctx, 226, 174, 9, 2, '#ffffff');
+  rect(ctx, 239, 174, 10, 2, '#fde047');
+  rect(ctx, 253, 174, 10, 2, '#f9a8d4');
+  rect(ctx, 267, 174, 9, 2, '#7dd3fc');
+  rect(ctx, 280, 174, 9, 2, '#86efac');
+  px(ctx, 236, 176, 'rgba(255,255,255,0.65)');
+  px(ctx, 264, 176, 'rgba(254,240,138,0.65)');
+  px(ctx, 366, 176, 'rgba(255,255,255,0.55)');
+  framedRect(ctx, 370, 171, 18, 6, '#78350f', '#271409'); // wooden chalk duster
+  rect(ctx, 372, 175, 14, 2, '#e2e8f0'); // felt wipe pad
 
   // Crisp chalk art (ZERO spoilers!)
   ctx.save();
@@ -2322,34 +2674,57 @@ function drawSchoolInteriorScene(
     rect(ctx, 0, y + 11, INTERIOR_W, 1, '#7c4d24');
   }
 
-  // 7. Tidy wooden student desks & chairs (with open notebook & pencil case!)
-  const drawDesk = (dx: number, dy: number, highlight: boolean) => {
+  // 7. Tidy wooden student desks & chairs (with open notebook, book stacks & hanging satchels!)
+  const drawDesk = (dx: number, dy: number, highlight: boolean, bagCol: string) => {
     // Wooden chair tucked behind
     framedRect(ctx, dx + 22, dy - 10, 32, 16, '#a16207');
     // Desk legs
     rect(ctx, dx + 6, dy + 22, 4, 20, '#475569');
     rect(ctx, dx + 66, dy + 22, 4, 20, '#475569');
+    // Hanging student satchel tucked neatly on desk side hook!
+    framedRect(ctx, dx + 68, dy + 12, 10, 16, bagCol, '#1e293b');
+    rect(ctx, dx + 70, dy + 16, 6, 2, '#fde047');
     // Desk top
     framedRect(ctx, dx, dy, 76, 26, '#d97706', '#451a03');
     rect(ctx, dx + 2, dy + 2, 72, 4, '#f59e0b');
-    // Open textbook & blue pencil case
-    framedRect(ctx, dx + 10, dy + 6, 26, 14, '#ffffff', '#334155');
-    rect(ctx, dx + 22, dy + 7, 1, 12, '#94a3b8');
-    rect(ctx, dx + 44, dy + 8, 18, 6, '#38bdf8');
+    // Open textbook, tiny pencil & blue pencil case
+    framedRect(ctx, dx + 8, dy + 7, 25, 14, '#ffffff', '#334155');
+    rect(ctx, dx + 20, dy + 8, 1, 12, '#94a3b8');
+    rect(ctx, dx + 10, dy + 10, 8, 1, '#cbd5e1');
+    rect(ctx, dx + 23, dy + 10, 8, 1, '#cbd5e1');
+    rect(ctx, dx + 10, dy + 14, 7, 1, '#cbd5e1');
+    rect(ctx, dx + 35, dy + 18, 9, 2, '#facc15'); // wooden pencil
+    px(ctx, dx + 44, dy + 18, '#f472b6'); // pink eraser tip
+    rect(ctx, dx + 36, dy + 10, 14, 5, '#38bdf8');
+    // Neat colorful textbook stack on right corner of desk!
+    framedRect(ctx, dx + 52, dy + 12, 18, 8, '#16a34a', '#14532d');
+    rect(ctx, dx + 54, dy + 14, 14, 2, '#f8fafc');
+    framedRect(ctx, dx + 53, dy + 7, 17, 7, '#2563eb', '#1e3a8a');
+    rect(ctx, dx + 55, dy + 9, 13, 2, '#f8fafc');
+    framedRect(ctx, dx + 54, dy + 3, 15, 6, '#dc2626', '#7f1d1d');
+    rect(ctx, dx + 56, dy + 5, 11, 1, '#fef9c3');
     if (highlight) {
       drawSoftGlow(ctx, dx + 38, dy + 12, 44, 24, '56,189,248', 0.24, 2);
     }
   };
-  drawDesk(84, 266, false);
-  drawDesk(248, 266, hoveredId === 'studentDesk');
+  drawDesk(84, 266, false, '#2563eb');
+  drawDesk(248, 266, hoveredId === 'studentDesk', '#e11d48');
 
-  // 8. Drifting sunlit chalk-dust motes
-  for (let i = 0; i < 18; i++) {
-    const cx = 60 + ((i * 27 + tSec * 7) % 240);
-    const cy = 120 + ((i * 19 + Math.sin(tSec * 1.6 + i) * 12) % 180);
-    const a = 0.24 + 0.3 * Math.sin(tSec * 2 + i);
-    ctx.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`;
-    ctx.fillRect(Math.round(cx), Math.round(cy), 2, 2);
+  // 8. Gentle floating sunlit chalk-dust motes & twinkling sunbeam glints!
+  for (let i = 0; i < 28; i++) {
+    const cx = 44 + ((i * 25 + tSec * (5 + (i % 3))) % 280);
+    const cy = 96 + ((i * 19 + Math.sin(tSec * 1.4 + i) * 14) % 210);
+    const tw = 0.22 + 0.45 * Math.sin(tSec * 2.2 + i * 1.5);
+    const rx = Math.round(cx);
+    const ry = Math.round(cy);
+    if (i % 5 === 0 && tw > 0.45) {
+      ctx.fillStyle = `rgba(254,249,195,${tw.toFixed(2)})`;
+      ctx.fillRect(rx - 1, ry, 3, 1);
+      ctx.fillRect(rx, ry - 1, 1, 3);
+    } else {
+      ctx.fillStyle = `rgba(255,255,255,${(tw * 0.85).toFixed(2)})`;
+      ctx.fillRect(rx, ry, 2, 2);
+    }
   }
 }
 
@@ -2389,6 +2764,59 @@ function drawZhaoshengInteriorScene(
   drawColumn(468, 26);
   drawColumn(598, 28);
 
+  // 1b. Framed Abstract Gold-Foil Skyline Artworks Flanking the Glass Atrium!
+  const drawGoldFoilArtwork = (ax: number, ay: number, aw: number, ah: number, seed: number) => {
+    // Brushed gold outer gallery frame
+    framedRect(ctx, ax, ay, aw, ah, '#ca8a04', '#451a03');
+    rect(ctx, ax + 3, ay + 3, aw - 6, ah - 6, '#0f172a');
+    rect(ctx, ax + 4, ay + 4, aw - 8, ah - 8, '#1e1b4b');
+    // Subtle gallery brass picture-light bar above artwork
+    rect(ctx, ax + Math.floor(aw * 0.25), ay - 4, Math.floor(aw * 0.5), 3, '#facc15');
+    drawSoftGlow(ctx, ax + aw / 2, ay + ah * 0.35, aw * 0.42, ah * 0.35, '253,224,71', 0.14, 2);
+    // Abstract gold-foil geometric skyline towers & crescent moon accent!
+    const cols = 6;
+    const colW = Math.floor((aw - 14) / cols);
+    for (let i = 0; i < cols; i++) {
+      const h = 10 + Math.floor(hash2d(i + seed, seed * 3) * (ah - 22));
+      const tx = ax + 7 + i * colW;
+      const ty = ay + ah - 6 - h;
+      rect(ctx, tx, ty, colW - 2, h, i % 2 === 0 ? '#eab308' : '#f59e0b');
+      rect(ctx, tx, ty, colW - 2, 2, '#fef08a');
+      if (i % 3 === 0) {
+        rect(ctx, tx + 2, ty + 4, 2, Math.max(2, h - 8), '#38bdf8');
+      }
+    }
+    // Gold geometric horizon line & shimmering foil highlight
+    rect(ctx, ax + 6, ay + ah - 8, aw - 12, 1, '#fef08a');
+    fillPixelEllipse(ctx, ax + aw - 14, ay + 12, 4, 4, '#fde047');
+    fillPixelEllipse(ctx, ax + aw - 12, ay + 11, 3, 3, '#1e1b4b');
+  };
+  drawGoldFoilArtwork(52, 34, 84, 56, 11);
+  drawGoldFoilArtwork(504, 44, 86, 66, 29);
+
+  // 1c. Sleek Twin Brass Floor-Standing Uplight Columns with Warm Vertical Light Beams!
+  const drawBrassUplight = (ux: number, baseY: number) => {
+    // Tall warm vertical uplight cone shimmering up across marble pillars & glass!
+    const beamPulse = 0.13 + 0.04 * Math.sin(tSec * 2.1 + ux * 0.05);
+    ctx.fillStyle = `rgba(253,224,71,${beamPulse.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(ux - 6, baseY - 46);
+    ctx.lineTo(ux + 6, baseY - 46);
+    ctx.lineTo(ux + 24, baseY - 148);
+    ctx.lineTo(ux - 24, baseY - 148);
+    ctx.closePath();
+    ctx.fill();
+    drawSoftGlow(ctx, ux, baseY - 48, 18, 12, '254,240,138', 0.28, 3);
+    // Fluted brass pedestal & torchère bowl
+    framedRect(ctx, ux - 7, baseY - 6, 14, 6, '#b45309', '#451a03');
+    framedRect(ctx, ux - 3, baseY - 42, 6, 36, '#d97706', '#451a03');
+    rect(ctx, ux - 1, baseY - 40, 2, 32, '#fde047');
+    framedRect(ctx, ux - 8, baseY - 48, 16, 7, '#eab308', '#451a03');
+    rect(ctx, ux - 6, baseY - 49, 12, 3, '#fef9c3');
+  };
+  drawBrassUplight(178, 222);
+  drawBrassUplight(460, 222);
+
   // 2. Twin Brass Elevator Doors on Back-Left with LIVE Animated Glowing Floor LED Counter!
   framedRect(ctx, 50, 102, 88, 118, '#334155', '#0f172a');
   // Brass left & right elevator doors
@@ -2424,7 +2852,7 @@ function drawZhaoshengInteriorScene(
     fillPixelEllipse(ctx, bx - 4, 138 + b * 8, 6, 3, '#22c55e');
   }
 
-  // 4. Polished Marble Tile Floor with Subtle Reflections!
+  // 4. Polished Marble Tile Floor with Subtle Reflections & Plush Geometric Runner Rug!
   rect(ctx, 0, 222, INTERIOR_W, 138, '#e2e8f0');
   for (let row = 0; row < 8; row++) {
     const y = 222 + row * 18;
@@ -2435,8 +2863,96 @@ function drawZhaoshengInteriorScene(
       rect(ctx, x, y + 17, 38, 1, 'rgba(148,163,184,0.35)');
     }
   }
+  // Subtle polished marble floor reflections (mirrored atrium mullions, uplights & skylight sheen!)
+  const reflectTint = skyMode === 'night' ? '56,189,248' : skyMode === 'sunset' ? '251,146,60' : '186,230,253';
+  ctx.fillStyle = `rgba(${reflectTint},0.13)`;
+  for (let gx = 192; gx <= 432; gx += 40) {
+    ctx.fillRect(gx, 224, 24, 52);
+  }
+  // Soft vertical golden reflections under twin brass uplight columns & elevators
+  drawSoftGlow(ctx, 178, 232, 16, 9, '253,224,71', 0.16, 2);
+  drawSoftGlow(ctx, 460, 232, 16, 9, '253,224,71', 0.16, 2);
+  drawSoftGlow(ctx, 94, 234, 40, 10, '217,119,6', 0.12, 2);
+  // Subtle diagonal marble polish sheen streaks
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath();
+  ctx.moveTo(110, 222);
+  ctx.lineTo(148, 222);
+  ctx.lineTo(86, 356);
+  ctx.lineTo(48, 356);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(474, 222);
+  ctx.lineTo(504, 222);
+  ctx.lineTo(446, 356);
+  ctx.lineTo(416, 356);
+  ctx.closePath();
+  ctx.fill();
   // Subtle polished chandelier floor sheen
   drawSoftGlow(ctx, 320, 268, 120, 34, '253,224,71', 0.14, 3);
+
+  // Brass Stanchion Velvet Ropes Near the Twin Elevators!
+  const stanchionXs = [48, 94, 140];
+  for (let i = 0; i < stanchionXs.length - 1; i++) {
+    const sx0 = stanchionXs[i]!;
+    const sx1 = stanchionXs[i + 1]!;
+    const mid = (sx0 + sx1) / 2;
+    // Crimson velvet catenary rope + subtle highlight
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(sx0, 214);
+    ctx.quadraticCurveTo(mid, 223, sx1, 214);
+    ctx.stroke();
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx0, 213);
+    ctx.quadraticCurveTo(mid, 222, sx1, 213);
+    ctx.stroke();
+  }
+  for (const sx of stanchionXs) {
+    rect(ctx, sx - 4, 222, 8, 3, '#78350f'); // brass base plate
+    rect(ctx, sx - 3, 221, 6, 2, '#eab308');
+    rect(ctx, sx - 1, 210, 3, 12, '#facc15'); // polished post
+    fillPixelEllipse(ctx, sx, 209, 3, 3, '#fef08a'); // spherical brass finial
+  }
+
+  // Plush Geometric Crimson-and-Gold Lobby Runner Rug Leading from Entrance to Hologram Pedestal!
+  const runnerX = 284;
+  const runnerY = 258;
+  const runnerW = 72;
+  const runnerH = 66;
+  framedRect(ctx, runnerX, runnerY, runnerW, runnerH, '#7f1d1d', '#3b0712');
+  rect(ctx, runnerX + 4, runnerY + 3, runnerW - 8, runnerH - 6, '#991b1b');
+  // Double gilded gold trim borders along left & right edges
+  rect(ctx, runnerX + 5, runnerY + 4, 2, runnerH - 8, '#facc15');
+  rect(ctx, runnerX + runnerW - 7, runnerY + 4, 2, runnerH - 8, '#facc15');
+  rect(ctx, runnerX + 9, runnerY + 4, 1, runnerH - 8, '#eab308');
+  rect(ctx, runnerX + runnerW - 10, runnerY + 4, 1, runnerH - 8, '#eab308');
+  // Geometric Art-Deco crimson & gold diamond medallions down the runner center!
+  for (let m = 0; m < 3; m++) {
+    const my = runnerY + 13 + m * 20;
+    const mcx = runnerX + runnerW / 2;
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath();
+    ctx.moveTo(mcx, my - 7);
+    ctx.lineTo(mcx + 14, my);
+    ctx.lineTo(mcx, my + 7);
+    ctx.lineTo(mcx - 14, my);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath();
+    ctx.moveTo(mcx, my - 4);
+    ctx.lineTo(mcx + 9, my);
+    ctx.lineTo(mcx, my + 4);
+    ctx.lineTo(mcx - 9, my);
+    ctx.closePath();
+    ctx.fill();
+    rect(ctx, mcx - 2, my - 1, 4, 2, '#fef08a');
+  }
 
   // 5. Rotating Cyan-Gold Holographic Corporate Emblem Pedestal in Center Hall!
   const hx = 320;
@@ -2590,21 +3106,132 @@ function drawSeasideCafeScene(
     px(ctx, cx - 1, wy + 7 + len, '#ffffff');
   }
 
-  // Warm Edison pendant bulbs along ceiling
-  for (const bx of [130, 320, 510]) {
-    rect(ctx, bx, 0, 2, 26, '#1e293b');
-    drawSoftGlow(ctx, bx + 1, 30, 24, 20, '253,224,71', 0.22, 3);
-    fillPixelEllipse(ctx, bx + 1, 30, 4, 5, '#fef08a');
+  // 3b. Cozy Hanging Dried-Herb/Seashell Driftwood Wall Plaque & Framed Ocean Postcard Board (Right Wall)!
+  // Left wall coastal life-ring & miniature shelf balance (x=14..70)
+  fillPixelEllipse(ctx, 42, 92, 18, 18, '#f8fafc');
+  fillPixelEllipse(ctx, 42, 92, 11, 11, '#7c5534');
+  rect(ctx, 38, 74, 8, 6, '#dc2626');
+  rect(ctx, 38, 104, 8, 6, '#dc2626');
+  rect(ctx, 24, 88, 6, 8, '#dc2626');
+  rect(ctx, 54, 88, 6, 8, '#dc2626');
+
+  // Hanging Dried-Herb & Seashell Driftwood Wall Plaque (x=436..512, y=44..122)
+  const plaqueX = 474;
+  ctx.strokeStyle = '#d6b485';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(plaqueX, 42);
+  ctx.lineTo(plaqueX - 28, 58);
+  ctx.moveTo(plaqueX, 42);
+  ctx.lineTo(plaqueX + 28, 58);
+  ctx.stroke();
+  px(ctx, plaqueX, 42, '#451a03'); // wall nail
+  // Sun-bleached driftwood cross-branch
+  framedRect(ctx, plaqueX - 36, 56, 72, 8, '#d6b485', '#5c3c24');
+  rect(ctx, plaqueX - 32, 58, 64, 2, '#fef3c7');
+  // Dangling dried herb bundles, scallop shells & starfish swaying in the ocean breeze!
+  for (let d = 0; d < 5; d++) {
+    const dx0 = plaqueX - 26 + d * 13;
+    const sw = Math.sin(tSec * 1.9 + d * 0.9) * 1.8;
+    const cordLen = 14 + (d % 2) * 10;
+    rect(ctx, dx0, 64, 1, cordLen, '#e7cb9d');
+    const tipX = dx0 + sw;
+    const tipY = 64 + cordLen;
+    if (d % 2 === 0) {
+      // Dried lavender & sage herb sprig bundle
+      rect(ctx, tipX - 1, tipY, 3, 12, '#4d7c0f');
+      rect(ctx, tipX - 3, tipY + 4, 2, 7, '#65a30d');
+      rect(ctx, tipX + 2, tipY + 5, 2, 6, '#65a30d');
+      rect(ctx, tipX - 2, tipY + 10, 5, 3, d === 2 ? '#c084fc' : '#a855f7');
+      rect(ctx, tipX - 2, tipY + 1, 5, 2, '#f59e0b'); // twine tie
+    } else {
+      // Cream scallop seashell & tiny coral starfish charm!
+      fillPixelEllipse(ctx, tipX, tipY + 5, 5, 4, d === 1 ? '#fef3c7' : '#fda4af');
+      fillPixelEllipse(ctx, tipX, tipY + 4, 3, 2, d === 1 ? '#ffffff' : '#fb7185');
+      px(ctx, tipX, tipY + 10, '#38bdf8'); // tiny sea-glass bead
+    }
   }
 
-  // 4. Driftwood coastal floor planks
+  // Framed Ocean Postcard Corkboard on Right Timber Wall (x=522..616, y=54..148)!
+  framedRect(ctx, 522, 54, 94, 92, '#78350f', '#3b1c0c');
+  rect(ctx, 527, 59, 84, 82, '#c28b4e'); // warm cork texture
+  // Pinned ocean postcards (5 colorful mini scenes!)
+  // 1. Turquoise wave postcard (top-left)
+  framedRect(ctx, 532, 64, 34, 24, '#ffffff', '#475569');
+  rect(ctx, 534, 66, 30, 10, '#7dd3fc');
+  rect(ctx, 534, 76, 30, 10, '#06b6d4');
+  rect(ctx, 537, 80, 14, 2, '#ffffff');
+  px(ctx, 549, 65, '#ef4444'); // red pushpin
+  // 2. Golden sunset lighthouse postcard (top-right)
+  framedRect(ctx, 572, 66, 34, 26, '#ffffff', '#475569');
+  rect(ctx, 574, 68, 30, 12, '#fb923c');
+  rect(ctx, 574, 80, 30, 10, '#0284c7');
+  rect(ctx, 592, 72, 5, 12, '#f8fafc');
+  rect(ctx, 592, 71, 5, 2, '#ef4444');
+  px(ctx, 589, 67, '#facc15');
+  // 3. White sailboat card (bottom-left)
+  framedRect(ctx, 534, 96, 32, 24, '#fef9c3', '#475569');
+  rect(ctx, 536, 98, 28, 12, '#bae6fd');
+  rect(ctx, 536, 110, 28, 8, '#0ea5e9');
+  rect(ctx, 546, 102, 6, 7, '#ffffff');
+  rect(ctx, 544, 109, 12, 3, '#92400e');
+  px(ctx, 550, 97, '#38bdf8');
+  // 4. Sea-otter cafe stamp note (bottom-right)
+  framedRect(ctx, 572, 100, 32, 34, '#fff7ed', '#475569');
+  fillPixelEllipse(ctx, 588, 115, 7, 6, '#92400e');
+  fillPixelEllipse(ctx, 588, 116, 4, 3, '#fde68a');
+  px(ctx, 586, 114, '#0f172a');
+  px(ctx, 590, 114, '#0f172a');
+  rect(ctx, 578, 125, 20, 2, '#f97316');
+  px(ctx, 588, 101, '#22c55e');
+
+  // Warm Hanging Pendant Edison Lamps with Subtle Swinging Glow along Ceiling!
+  const lampXs = [130, 320, 510];
+  for (let i = 0; i < lampXs.length; i++) {
+    const bx = lampXs[i]!;
+    const swing = Math.sin(tSec * 1.15 + i * 1.7) * 2.6;
+    const lx = bx + swing;
+    const ly = 30;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(bx, 0);
+    ctx.lineTo(lx, ly - 8);
+    ctx.stroke();
+    // Soft warm swinging Edison halo (zero blur!)
+    const glowA = 0.22 + 0.04 * Math.sin(tSec * 2.6 + i);
+    drawSoftGlow(ctx, lx, ly + 4, 34, 26, '253,224,71', glowA, 3);
+    // Flared vintage brass dome shade
+    rect(ctx, lx - 4, ly - 10, 8, 4, '#78350f');
+    framedRect(ctx, lx - 9, ly - 6, 18, 6, '#b45309', '#451a03');
+    rect(ctx, lx - 7, ly - 5, 14, 2, '#f59e0b');
+    // Glowing Edison glass bulb & warm tungsten filament
+    fillPixelEllipse(ctx, lx, ly + 3, 4, 5, '#fef08a');
+    rect(ctx, lx - 1, ly + 1, 2, 4, '#ffffff');
+  }
+
+  // 4. Driftwood coastal floor planks + Braided Nautical Rope Rug by the Entrance!
   rect(ctx, 0, 222, INTERIOR_W, 138, '#b08968');
   for (let y = 222; y < INTERIOR_H; y += 14) {
     rect(ctx, 0, y, INTERIOR_W, 13, y % 28 === 0 ? '#b8916f' : '#a98261');
     rect(ctx, 0, y + 13, INTERIOR_W, 1, '#6f4e37');
   }
+  // Braided nautical hemp rope rug welcoming guests right inside the entrance!
+  fillPixelEllipse(ctx, 320, 312, 84, 28, '#5c3c24');
+  fillPixelEllipse(ctx, 320, 311, 81, 26, '#d6b485');
+  fillPixelEllipse(ctx, 320, 311, 71, 22, '#0e7490');
+  fillPixelEllipse(ctx, 320, 311, 63, 19, '#e7cb9d');
+  fillPixelEllipse(ctx, 320, 311, 51, 15, '#c29b68');
+  fillPixelEllipse(ctx, 320, 311, 39, 11, '#fef3c7');
+  fillPixelEllipse(ctx, 320, 311, 26, 7, '#0284c7');
+  // Subtle braided stitch flecks around the nautical rope rings
+  for (let a = 0; a < 16; a++) {
+    const ang = (Math.PI * 2 * a) / 16;
+    px(ctx, 320 + Math.cos(ang) * 76, 311 + Math.sin(ang) * 24, '#fef9c3');
+    px(ctx, 320 + Math.cos(ang) * 57, 311 + Math.sin(ang) * 17, '#78350f');
+  }
 
-  // 5. Long Driftwood Coffee Bar Counter + Steaming Brass Espresso Machine + Glass Pastry Case!
+  // 5. Long Driftwood Coffee Bar Counter + Steaming Brass Espresso Machine + Mugs + Menu + Pastry Case!
   framedRect(ctx, 64, 202, 300, 46, '#92400e', '#3b1c0c');
   rect(ctx, 62, 198, 304, 8, '#fef3c7'); // sunlit wooden bar top
   // Gleaming brass espresso machine!
@@ -2613,13 +3240,52 @@ function drawSeasideCafeScene(
   rect(ctx, 106, 184, 8, 12, '#334155');
   rect(ctx, 124, 184, 8, 12, '#334155');
   rect(ctx, 114, 190, 8, 8, '#f8fafc'); // steaming latte mug
-  // Rising aromatic coffee-steam curls!
-  for (let s = 0; s < 4; s++) {
-    const sy = 164 - ((tSec * 14 + s * 8) % 24);
-    const sx = 118 + Math.sin(tSec * 3.2 + s * 1.4) * 4;
-    ctx.fillStyle = 'rgba(255,255,255,0.52)';
-    ctx.fillRect(Math.round(sx), Math.round(sy), 2, 3);
+  // Richer multi-layered rising espresso steam curls!
+  for (let s = 0; s < 8; s++) {
+    const life = (tSec * 0.65 + s * 0.27) % 1;
+    const baseX = s % 2 === 0 ? 117 : 130;
+    const sy = 166 - life * 38;
+    const sx = baseX + Math.sin(tSec * 3.1 + s * 1.6 + life * 5) * (3 + life * 4);
+    const alpha = Math.sin(life * Math.PI) * 0.62;
+    const sz = life > 0.55 ? 3 : 2;
+    ctx.fillStyle = `rgba(255,251,235,${alpha.toFixed(2)})`;
+    ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
+    if (life < 0.7) {
+      ctx.fillStyle = `rgba(255,255,255,${(alpha * 0.65).toFixed(2)})`;
+      ctx.fillRect(Math.round(sx + 2), Math.round(sy - 2), 2, 2);
+    }
   }
+
+  // Stacked Ceramic Coffee Mugs & Caramel Syrup Bottles behind the Counter!
+  const drawStackedMug = (mx: number, my: number, col: string) => {
+    framedRect(ctx, mx, my, 12, 9, col, '#3b1c0c');
+    rect(ctx, mx + 2, my + 2, 3, 5, shadeHex(col, 0.25));
+    rect(ctx, mx + 12, my + 2, 3, 5, shadeHex(col, -0.15)); // mug handle
+  };
+  drawStackedMug(150, 190, '#fef3c7');
+  drawStackedMug(150, 181, '#67e8f9');
+  drawStackedMug(150, 172, '#fda4af');
+  drawStackedMug(168, 190, '#fde68a');
+  drawStackedMug(168, 181, '#ffffff');
+  // Small amber sea-salt caramel syrup bottle beside mugs
+  framedRect(ctx, 184, 184, 7, 15, '#d97706', '#451a03');
+  rect(ctx, 186, 179, 3, 5, '#f8fafc'); // pump nozzle
+
+  // Cozy Latte-Art Chalkboard Menu propped behind the Counter (x=196..244, y=156..198)!
+  framedRect(ctx, 196, 156, 48, 43, '#78350f', '#3b1c0c');
+  rect(ctx, 200, 160, 40, 35, '#1e293b');
+  // Crisp chalk latte-art cup & heart foam doodle on left of menu!
+  rect(ctx, 204, 170, 11, 8, '#f8fafc');
+  rect(ctx, 203, 178, 13, 2, '#cbd5e1');
+  px(ctx, 208, 167, '#fda4af'); // tiny rose latte heart
+  px(ctx, 210, 167, '#fda4af');
+  px(ctx, 209, 168, '#fda4af');
+  // Menu chalk headings & price lines
+  rect(ctx, 204, 163, 32, 2, '#fde047');
+  rect(ctx, 219, 171, 17, 2, '#e2e8f0');
+  rect(ctx, 219, 176, 14, 2, '#7dd3fc');
+  rect(ctx, 204, 184, 26, 2, '#fef08a');
+  rect(ctx, 204, 189, 30, 2, '#f9a8d4');
 
   // Illuminated Glass Pastry Display Case with Croissants & Berry Tarts!
   framedRect(ctx, 250, 174, 104, 34, '#bae6fd', '#334155');
@@ -2756,6 +3422,110 @@ function drawLighthouseInteriorScene(
     drawSoftGlow(ctx, 210, 174, 42, 42, '56,189,248', 0.26, 2);
   }
 
+  // 4b. Mounted Brass Ship's Helm Wheel, Antique Barometer, Hung Coiled Rope & Warm Oil Wall-Sconces!
+  // Warm Glowing Oil Wall-Sconces casting soft circular light pools across the weathered stone!
+  const drawWallSconce = (sx: number, sy: number, phase: number) => {
+    const flicker = 0.26 + 0.05 * Math.sin(tSec * 5.2 + phase);
+    drawSoftGlow(ctx, sx, sy, 38, 34, '251,191,36', flicker, 3);
+    drawSoftGlow(ctx, sx, sy, 18, 16, '254,240,138', flicker * 0.9, 2);
+    // Wrought-iron wall bracket & brass reflector plate
+    framedRect(ctx, sx - 5, sy - 6, 10, 18, '#334155', '#0f172a');
+    rect(ctx, sx - 3, sy - 4, 6, 10, '#d97706'); // brass backplate
+    // Glass oil chimney & animated flickering golden flame
+    framedRect(ctx, sx - 4, sy - 10, 8, 12, '#fde68a', '#78350f');
+    const flameY = Math.round(Math.sin(tSec * 8 + phase) * 0.8);
+    rect(ctx, sx - 2, sy - 7 + flameY, 4, 6, '#facc15');
+    rect(ctx, sx - 1, sy - 5 + flameY, 2, 3, '#ffffff');
+    rect(ctx, sx - 5, sy + 2, 10, 4, '#92400e'); // brass oil font
+  };
+  drawWallSconce(294, 118, 0.4);
+  drawWallSconce(576, 120, 2.3);
+
+  // Framed Vintage Sea-Tide Chart on central stone wall (x=336..412, y=82..136)
+  framedRect(ctx, 336, 82, 76, 54, '#78350f', '#0f172a');
+  rect(ctx, 340, 86, 68, 46, '#fef3c7');
+  rect(ctx, 342, 88, 64, 42, '#fde68a');
+  // Sea contour waves & red star-beacon mark inside chart
+  ctx.strokeStyle = '#0369a1';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(346, 116);
+  ctx.quadraticCurveTo(364, 98, 382, 110);
+  ctx.quadraticCurveTo(394, 118, 402, 100);
+  ctx.stroke();
+  rect(ctx, 388, 97, 4, 4, '#dc2626');
+  px(ctx, 389, 98, '#fef08a');
+
+  // Mounted Brass & Mahogany Ship's Helm Wheel on Right Brick Wall (cx=466, cy=114)!
+  const hwX = 466;
+  const hwY = 114;
+  const hwR = 22;
+  // 8 turned mahogany spoke handles radiating outward
+  for (let sp = 0; sp < 8; sp++) {
+    const a = (Math.PI * 2 * sp) / 8 + Math.PI / 8;
+    const xEnd = hwX + Math.cos(a) * (hwR + 8);
+    const yEnd = hwY + Math.sin(a) * (hwR + 8);
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(hwX, hwY);
+    ctx.lineTo(xEnd, yEnd);
+    ctx.stroke();
+    // Brass handle cap tip
+    rect(ctx, xEnd - 1.5, yEnd - 1.5, 3, 3, '#facc15');
+  }
+  // Mahogany outer wheel rim & brass inlay ring
+  ctx.strokeStyle = '#451a03';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(hwX, hwY, hwR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#b45309';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(hwX, hwY, hwR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(hwX, hwY, hwR - 2, 0, Math.PI * 2);
+  ctx.stroke();
+  // Polished brass center hub
+  fillPixelEllipse(ctx, hwX, hwY, 7, 7, '#b45309');
+  fillPixelEllipse(ctx, hwX, hwY, 5, 5, '#facc15');
+  px(ctx, hwX - 1, hwY - 1, '#ffffff');
+
+  // Antique Brass Barometer Mounted Beside Helm (cx=532, cy=102)!
+  const barX = 532;
+  const barY = 102;
+  fillPixelEllipse(ctx, barX, barY, 16, 16, '#78350f');
+  fillPixelEllipse(ctx, barX, barY, 14, 14, '#eab308');
+  fillPixelEllipse(ctx, barX, barY, 11, 11, '#fffbeb');
+  // Dial ticks & gently quivering pressure needle
+  for (let tk = 0; tk < 8; tk++) {
+    const a = -Math.PI * 0.85 + (Math.PI * 1.7 * tk) / 7;
+    px(ctx, barX + Math.cos(a) * 8, barY + Math.sin(a) * 8, '#334155');
+  }
+  const barAng = -0.75 + Math.sin(tSec * 0.9) * 0.08;
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(barX, barY);
+  ctx.lineTo(barX + Math.cos(barAng) * 8, barY + Math.sin(barAng) * 8);
+  ctx.stroke();
+  fillPixelEllipse(ctx, barX, barY, 2, 2, '#b45309');
+
+  // Hung Coiled Nautical Hemp Rope Mounted on Brick Wall Below Barometer (x=514..554, y=144..204)!
+  framedRect(ctx, 526, 140, 14, 5, '#475569', '#0f172a'); // heavy iron cleat
+  fillPixelEllipse(ctx, 533, 166, 14, 18, '#78350f');
+  fillPixelEllipse(ctx, 533, 166, 12, 16, '#d6b485');
+  fillPixelEllipse(ctx, 533, 166, 9, 12, '#a16207');
+  fillPixelEllipse(ctx, 533, 166, 7, 9, '#e7cb9d');
+  fillPixelEllipse(ctx, 533, 166, 4, 6, '#334155');
+  rect(ctx, 528, 146, 10, 4, '#92400e'); // binding wrap
+  rect(ctx, 539, 182, 4, 16, '#d6b485'); // trailing weighted rope tail
+  fillPixelEllipse(ctx, 541, 198, 4, 3, '#a16207'); // sailor's monkey-fist knot!
+
   // 5. Timber Plank Watchroom Floor with Circular Woven Compass Rug!
   rect(ctx, 0, 222, INTERIOR_W, 138, '#5c3c24');
   for (let y = 222; y < INTERIOR_H; y += 14) {
@@ -2765,6 +3535,33 @@ function drawLighthouseInteriorScene(
   fillPixelEllipse(ctx, 320, 286, 98, 36, '#1e3a8a');
   fillPixelEllipse(ctx, 320, 286, 86, 29, '#1d4ed8');
   fillPixelEllipse(ctx, 320, 286, 68, 21, '#1e3a8a');
+  // Woven golden compass rose lines on the circular rug!
+  ctx.strokeStyle = 'rgba(253,224,71,0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(260, 286);
+  ctx.lineTo(380, 286);
+  ctx.moveTo(320, 266);
+  ctx.lineTo(320, 306);
+  ctx.stroke();
+
+  // 5b. Scattered Rolled Parchment Sea-Charts & Wooden Scroll Basket Beside the Nautical Table!
+  // Upright oak map-scroll basket tucked just left of the table (x=264..288, y=242..274)
+  framedRect(ctx, 266, 250, 22, 24, '#78350f', '#271409');
+  rect(ctx, 268, 256, 18, 2, '#b45309');
+  rect(ctx, 268, 266, 18, 2, '#b45309');
+  // 3 rolled parchment charts sticking up out of basket with ribbon ties!
+  framedRect(ctx, 269, 236, 5, 16, '#fef3c7', '#78350f');
+  rect(ctx, 269, 243, 5, 2, '#dc2626'); // red ribbon
+  framedRect(ctx, 275, 232, 6, 20, '#fde68a', '#78350f');
+  rect(ctx, 275, 241, 6, 2, '#0284c7'); // sea-blue ribbon
+  framedRect(ctx, 281, 238, 5, 14, '#fffbeb', '#78350f');
+  rect(ctx, 281, 244, 5, 2, '#f59e0b');
+  // Scattered rolled parchment scrolls resting beside the right leg of the chart table!
+  framedRect(ctx, 388, 262, 20, 6, '#fef3c7', '#78350f');
+  rect(ctx, 396, 262, 3, 6, '#dc2626'); // crimson tie
+  framedRect(ctx, 392, 269, 18, 5, '#fde68a', '#78350f');
+  rect(ctx, 399, 269, 3, 5, '#0ea5e9'); // teal tie
 
   // 6. Antique Oak Nautical Chart Table with GLOWING Brass Compass Rose!
   const tx = 292;
@@ -2799,13 +3596,29 @@ function drawLighthouseInteriorScene(
     drawSoftGlow(ctx, 100, 274, 46, 26, '251,113,133', 0.25, 2);
   }
 
-  // 8. Floating Luminous Stardust Motes across the Lighthouse Watchroom
-  for (let i = 0; i < 26; i++) {
-    const sx = 68 + ((i * 23 + Math.sin(tSec * 0.8 + i) * 18) % 504);
-    const sy = 44 + ((i * 19 + tSec * 7) % 240);
-    const a = 0.24 + 0.45 * Math.sin(tSec * 2.6 + i * 1.5);
-    ctx.fillStyle = i % 3 === 0 ? `rgba(125,211,252,${a.toFixed(2)})` : `rgba(254,240,138,${a.toFixed(2)})`;
-    ctx.fillRect(Math.round(sx), Math.round(sy), 2, 2);
+  // 8. Richer Twinkling Stardust Motes Floating Through the Sweeping Fresnel Beam!
+  for (let i = 0; i < 40; i++) {
+    const sx = 58 + ((i * 23 + Math.sin(tSec * 0.75 + i) * 20) % 524);
+    const sy = 38 + ((i * 19 + tSec * (5 + (i % 3) * 1.5)) % 256);
+    const progressY = Math.max(0, Math.min(1, (sy - 28) / 310));
+    const beamCenterAtY = 320 + (beamTargetX - 320) * progressY;
+    const beamHalfW = 26 + 60 * progressY;
+    const inBeam = Math.abs(sx - beamCenterAtY) < beamHalfW;
+    const baseTw = 0.25 + 0.55 * Math.sin(tSec * (inBeam ? 4.2 : 2.5) + i * 1.5);
+    const a = Math.min(0.95, inBeam ? baseTw + 0.28 : baseTw * 0.8);
+    const rx = Math.round(sx);
+    const ry = Math.round(sy);
+    if (inBeam && baseTw > 0.42) {
+      // Bright twinkling 4-point stardust sparkle caught inside the sweeping Fresnel beam!
+      ctx.fillStyle = i % 3 === 0 ? `rgba(186,230,253,${a.toFixed(2)})` : `rgba(255,251,235,${a.toFixed(2)})`;
+      ctx.fillRect(rx - 2, ry, 5, 1);
+      ctx.fillRect(rx, ry - 2, 1, 5);
+      ctx.fillStyle = `rgba(254,240,138,${Math.min(1, a + 0.1).toFixed(2)})`;
+      ctx.fillRect(rx, ry, 1, 1);
+    } else {
+      ctx.fillStyle = i % 3 === 0 ? `rgba(125,211,252,${a.toFixed(2)})` : `rgba(254,240,138,${a.toFixed(2)})`;
+      ctx.fillRect(rx, ry, 2, 2);
+    }
   }
 
   // 9. Exit heavy oak threshold mat

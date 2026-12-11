@@ -24,7 +24,10 @@ export type WorldZone =
   | 'lighthouse_interior'
   | 'lighthouse_mystery'
   | 'aurora'
-  | 'snowstorm_manor';
+  | 'snowstorm_manor'
+  | 'maple_town'
+  | 'maple_parade'
+  | 'midnight_zoo';
 
 export type FurnitureStyleId = 'stardew' | 'candy' | 'space' | 'magic' | 'sakura' | 'cyber';
 
@@ -208,4 +211,7 @@ export const WORLD_ZONES: {
   { id: 'lighthouse_mystery', name: '雾海灯塔·守夜人回声', emoji: '🌊', group: 'underground', desc: '纯剧情探索推理副本：攀登 4 层古灯塔搜集线索，点亮星穹棱镜引航午夜邮轮！' },
   { id: 'aurora', name: '极光雪松镇', emoji: '❄️', group: 'outdoor', desc: '全新北方雪境小镇：极光飘带、热可可木屋、星光冰湖、祈愿钟楼与暴风雪山庄入口！' },
   { id: 'snowstorm_manor', name: '暴风雪山庄·雪松古堡密室录', emoji: '🏰', group: 'underground', desc: '经典暴风雪山庄纯剧情推理副本：6 间风雪古堡自由搜证、5 位福瑞宾客演绎与黎明真相揭秘！' },
+  { id: 'maple_town', name: '赤枫古镇', emoji: '🍁', group: 'outdoor', desc: '东方秋日红枫古镇：锦鲤拱桥、升空天灯、鲷鱼烧抹茶摊、古社绘马架与百鬼夜行鸟居门！' },
+  { id: 'maple_parade', name: '赤枫百鬼夜行·红灯笼守则录', emoji: '🏮', group: 'underground', desc: '经典红灯笼规则怪谈纯剧情副本：5 处灯火古巷探索、6 条红灯笼守则与月见百灯大游行！' },
+  { id: 'midnight_zoo', name: '404 午夜动物园·守则怪谈漫游', emoji: '🦁', group: 'underground', desc: '经典动物园规则怪谈纯剧情副本：5 大月光展区自由探索、辨析真假游客守则与鲸鱼水族馆真相！' },
 ];

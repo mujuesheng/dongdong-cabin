@@ -195,6 +195,18 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
     badge: '推理',
     keywords: 'snowstorm manor mystery blizzard 暴风雪山庄 雪松古堡 密室 推理 剧情副本 灰爵 墨绯',
   },
+  maple_town: {
+    badge: '秋镇',
+    keywords: 'maple autumn shrine torii lantern taiyaki 赤枫古镇 红枫 鸟居 锦鲤桥 天灯 鲷鱼烧 绯樱 团子丸 油纸君',
+  },
+  maple_parade: {
+    badge: '怪谈',
+    keywords: 'maple parade lantern yokai rules 赤枫百鬼夜行 红灯笼守则 规则怪谈 剧情副本 白璃 绯樱',
+  },
+  midnight_zoo: {
+    badge: '怪谈',
+    keywords: 'zoo rules 404 whale lion aquarium 午夜动物园 404动物园 动物园规则怪谈 鲸鱼水族馆 剧情副本',
+  },
 };
 
 const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({

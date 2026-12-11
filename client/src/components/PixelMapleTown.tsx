@@ -1,0 +1,1536 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  Compass,
+  Gamepad2,
+  Map as MapIcon,
+  Moon,
+  Music,
+  Sparkles,
+  Sun,
+  Sunset,
+  TrainFront,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import type { CharacterConfig, PetConfig } from '../lib/character';
+import type { SkyMode } from './PixelCabinExterior';
+import {
+  computeWalkPath,
+  findNearestWalkable,
+  isPositionWalkable,
+  moveWithCollision,
+  type WalkPoint,
+} from '../lib/collision';
+import {
+  MAPLE_COLLISION,
+  MAPLE_EMA_WISHES,
+  MAPLE_H,
+  MAPLE_HOTSPOTS,
+  MAPLE_NPCS,
+  MAPLE_TAIYAKI_MENU,
+  MAPLE_UMBRELLA_WORKS,
+  MAPLE_W,
+  drawMapleBridgeFrontRail,
+  drawMapleTaiyakiStool,
+  drawMapleViewingBench,
+  drawNPC_FoxMiko,
+  drawNPC_RaccoonArtisan,
+  renderMapleForegroundParticles,
+  renderMapleTownScene,
+  type MapleBurstLeaf,
+  type MapleHotspotDef,
+  type MapleNpcProfile,
+  type MapleTaiyakiTreat,
+  type MapleUmbrellaArt,
+} from '../lib/mapleTownScene';
+import {
+  claimDailyActivityReward,
+  getTownHoneyCoins,
+  type DailyCozyActivityId,
+} from '../lib/townEconomy';
+import {
+  drawInteractiveWorldCharacter,
+  WorldInteractionVfxManager,
+  type WorldPlayerActionState,
+} from '../lib/worldInteractions';
+import { drawWorldPet } from '../lib/pixelRenderer';
+import { drawPetSpeechBubble } from '../lib/petEmotes';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { soundEngine } from '../lib/sound';
+import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+
+export interface PixelMapleTownProps {
+  character: CharacterConfig;
+  pet: PetConfig;
+  skyMode: SkyMode;
+  onCycleSky: () => void;
+  onOpenMap: () => void;
+  onReturnStation: () => void;
+  onOpenMapleParade: () => void;
+  onOpenArcade?: () => void;
+  onOpenPhoto?: () => void;
+}
+
+type ActiveMaplePanel =
+  | null
+  | 'taiyaki_menu'
+  | 'parade_entrance'
+  | 'station_confirm'
+  | 'npc_fox_miko'
+  | 'npc_raccoon';
+
+const PET_MAPLE_LINES = [
+  '哇～朱红拱桥下面有橙金小锦鲤在吐泡泡呢！🎏',
+  '团子丸烤的红豆鲷鱼烧香喷喷的，口水要流下来啦🍡',
+  '天灯飘到月亮旁边，像一盏盏会飞的小太阳🏮',
+  '绯樱姐姐的金铃叮当作响，真好听呀🦊',
+  '油纸君画的红枫油纸伞转起来像盛开的大红花☂️',
+  '飘落的红枫叶落在鼻尖上暖融融的🍁',
+];
+
+const BURST_LEAF_PALETTE: readonly [string, string][] = [
+  ['#dc2626', '#fca5a5'],
+  ['#ef4444', '#fed7aa'],
+  ['#ea580c', '#fdba74'],
+  ['#f59e0b', '#fef08a'],
+  ['#b91c1c', '#f87171'],
+];
+
+function measureCompactTagWidth(text: string, fontSize: number): number {
+  let units = 0;
+  for (const ch of text) {
+    units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.56 : fontSize * 1.04;
+  }
+  return Math.max(38, Math.ceil(units + 10));
+}
+
+export function PixelMapleTown({
+  character,
+  pet,
+  skyMode,
+  onCycleSky,
+  onOpenMap,
+  onReturnStation,
+  onOpenMapleParade,
+  onOpenArcade,
+  onOpenPhoto,
+}: PixelMapleTownProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
+
+  // Core UI & HUD state
+  const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
+  const [showAllTags, setShowAllTags] = useState(true);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [nearbyId, setNearbyId] = useState<string | null>(null);
+  const [activePanel, setActivePanel] = useState<ActiveMaplePanel>(null);
+  const [selectedTaiyaki, setSelectedTaiyaki] = useState<MapleTaiyakiTreat | null>(null);
+  const [selectedUmbrella, setSelectedUmbrella] = useState<MapleUmbrellaArt | null>(
+    MAPLE_UMBRELLA_WORKS[0]
+  );
+  const [npcQuoteIdx, setNpcQuoteIdx] = useState(0);
+  const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Mutable animation refs for silky 60fps loop
+  const avatarRef = useRef({ x: 108, y: 294, facing: 'right' as 'left' | 'right', moving: false });
+  const petRef = useRef({
+    x: 80,
+    y: 300,
+    facing: 'right' as 'left' | 'right',
+    state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
+  });
+  const pathQueueRef = useRef<WalkPoint[]>([]);
+  const pendingHotspotRef = useRef<MapleHotspotDef | null>(null);
+  const pendingNpcRef = useRef<'fox_miko' | null>(null);
+  const keysRef = useRef<Set<string>>(new Set());
+  const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
+  const playerActionRef = useRef<WorldPlayerActionState | null>(null);
+  const preActionSafePosRef = useRef<{ x: number; y: number } | null>(null);
+  const emaWishAtRef = useRef<number | null>(null);
+  const burstLeavesRef = useRef<MapleBurstLeaf[]>([]);
+  const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
+  const toastTimerRef = useRef<number | null>(null);
+
+  const hoveredIdRef = useRef<string | null>(null);
+  const activePanelRef = useRef<ActiveMaplePanel>(null);
+  const skyModeRef = useRef<SkyMode>(skyMode);
+  const characterRef = useRef<CharacterConfig>(character);
+  const petConfigRef = useRef<PetConfig>(pet);
+
+  hoveredIdRef.current = hoveredId;
+  activePanelRef.current = activePanel;
+  skyModeRef.current = skyMode;
+  characterRef.current = character;
+  petConfigRef.current = pet;
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
+    }, 3400);
+  }, []);
+
+  /** Spawn crisp layered crimson & gold maple leaf shower particles! */
+  const spawnMapleLeafShower = useCallback((originX: number, originY: number, count: number) => {
+    const arr = burstLeavesRef.current;
+    for (let i = 0; i < count; i++) {
+      const [color, hiColor] = BURST_LEAF_PALETTE[i % BURST_LEAF_PALETTE.length];
+      arr.push({
+        x: originX + (Math.random() - 0.5) * 68,
+        y: originY - 24 + (Math.random() - 0.5) * 24,
+        vx: -18 + Math.random() * 36,
+        vy: 14 + Math.random() * 20,
+        life: 0,
+        maxLife: 1.9 + Math.random() * 1.1,
+        color,
+        hiColor,
+        phase: Math.random() * Math.PI * 2,
+        size: i % 3 === 0 ? 1.8 : 1.3,
+      });
+    }
+    if (arr.length > 96) {
+      arr.splice(0, arr.length - 96);
+    }
+  }, []);
+
+  /** Anti-Stuck Safe Exit: always restore player to verified walkable flagstone ground on stand-up! */
+  const clearPlayerAction = useCallback(() => {
+    if (playerActionRef.current !== null) {
+      playerActionRef.current = null;
+      setPlayerAction(null);
+    }
+    const av = avatarRef.current;
+    const saved = preActionSafePosRef.current;
+    if (saved && isPositionWalkable(saved.x, saved.y, MAPLE_COLLISION)) {
+      av.x = saved.x;
+      av.y = saved.y;
+    } else if (!isPositionWalkable(av.x, av.y, MAPLE_COLLISION)) {
+      const safe = findNearestWalkable(av.x, av.y, MAPLE_COLLISION, 120);
+      if (safe) {
+        av.x = safe.x;
+        av.y = safe.y;
+      } else {
+        av.x = 108;
+        av.y = 294;
+      }
+    }
+    preActionSafePosRef.current = null;
+  }, []);
+
+  /** Save verified walkable pre-action position before entering any sit/sip/action pose! */
+  const startPlayerAction = useCallback((next: WorldPlayerActionState) => {
+    const av = avatarRef.current;
+    if (!playerActionRef.current && isPositionWalkable(av.x, av.y, MAPLE_COLLISION)) {
+      preActionSafePosRef.current = { x: av.x, y: av.y };
+    } else if (!preActionSafePosRef.current) {
+      const safe = findNearestWalkable(next.x, next.y, MAPLE_COLLISION, 120);
+      if (safe) {
+        preActionSafePosRef.current = safe;
+      } else {
+        preActionSafePosRef.current = { x: 108, y: 294 };
+      }
+    }
+    playerActionRef.current = next;
+    setPlayerAction(next);
+  }, []);
+
+  const clearPlayerActionRef = useRef(clearPlayerAction);
+  clearPlayerActionRef.current = clearPlayerAction;
+
+  // Subscribe to BGM status & unified Honey Coin updates
+  useEffect(() => {
+    const unsubBgm = worldBgmEngine.subscribe((st) => setBgmStatus(st));
+    const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener('focus', onCoinsChanged);
+    const interval = window.setInterval(onCoinsChanged, 2500);
+    return () => {
+      unsubBgm();
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener('focus', onCoinsChanged);
+      window.clearInterval(interval);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // Center panoramic viewport gently on portrait phones
+  useEffect(() => {
+    const el = stageScrollRef.current;
+    if (!el) return;
+    const raf = window.requestAnimationFrame(() => {
+      if (el.scrollWidth > el.clientWidth) {
+        el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) * 0.34);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  // Execute hotspot interaction with authentic physical poses & rewards
+  const activateHotspot = useCallback(
+    (spot: MapleHotspotDef) => {
+      const now = performance.now();
+
+      if (spot.id === 'mapleStation') {
+        soundEngine.playClick();
+        setActivePanel('station_confirm');
+        return;
+      }
+
+      if (spot.id === 'taiyakiStall') {
+        // 🍡 团子丸鲷鱼烧抹茶摊: sit on wooden stool, sip warm matcha + taiyaki + daily +10🍯!
+        const reward = claimDailyActivityReward('maple_taiyaki' as DailyCozyActivityId, 10, 2);
+        setCoins(reward.coinsTotal);
+
+        startPlayerAction({
+          kind: 'sip_tea',
+          x: 210,
+          y: 272,
+          facing: 'left',
+          startedAt: now,
+          cupColor: '#15803d',
+          label: '🍡 品尝热抹茶与鲷鱼烧中',
+          secondaryLabel: '🐕 和团子丸聊聊',
+          propId: 'taiyakiStall',
+        });
+
+        if (reward.granted) {
+          soundEngine.playSecretUnlock();
+          vfxRef.current.spawnFeedbackPill(210, 226, `🍡 热鲷鱼烧配抹茶！+${reward.coinsEarned}🍯`, '#fde047');
+          koiRef.current?.burst(0.33, 0.72, '#f97316', { count: 22, withPaw: true });
+          showToast(
+            `🐕 团子丸递来刚烤好的红豆鲷鱼烧与热抹茶！获得 +${reward.coinsEarned}🍯（今日秋日补贴 ${reward.usedToday}/${reward.dailyLimit}）`
+          );
+        } else {
+          soundEngine.playHeal();
+          vfxRef.current.spawnFeedbackPill(210, 226, '🍵 现点热抹茶与鲷鱼烧，香气四溢～', '#86efac');
+          koiRef.current?.burst(0.33, 0.72, '#fb923c', { count: 14 });
+          showToast('🐕 团子丸：“汪！再来一尾酥脆鲷鱼烧配热抹茶吧～（今日秋日蜜罐币补贴已领完）”');
+        }
+        return;
+      }
+
+      if (spot.id === 'mapleBench') {
+        // 🪑 红叶茶亭木长椅: sit overlooking the Koi Stream & Vermilion Drum Bridge!
+        soundEngine.playClick();
+        startPlayerAction({
+          kind: 'sit',
+          x: 244,
+          y: 316,
+          facing: 'right',
+          startedAt: now,
+          label: '🪑 桥畔赏枫听溪',
+          secondaryLabel: '🍁 轻摇红枫树',
+          propId: 'mapleBench',
+        });
+        vfxRef.current.spawnFeedbackPill(244, 276, '🍁 桥畔小坐，静观锦鲤戏溪～', '#fbbf24');
+        return;
+      }
+
+      if (spot.id === 'umbrellaStall') {
+        // ☂️ 油纸伞小摊 · 浣熊纸伞匠「油纸君」
+        soundEngine.playClick();
+        spawnMapleLeafShower(402, 240, 14);
+        vfxRef.current.spawnPetalShower(402, 248, 12, '☂️ 油纸君：红枫油纸伞刚上完桐油！');
+        koiRef.current?.burst(0.62, 0.65, '#fb7185', { count: 18 });
+        setNpcQuoteIdx((n) => (n + 1) % MAPLE_NPCS.raccoon_artisan.quotes.length);
+        setActivePanel('npc_raccoon');
+        return;
+      }
+
+      if (spot.id === 'emaRack') {
+        // 🎋 古社绘马祈愿架: bell_ring + wish sparkle burst!
+        soundEngine.playSecretUnlock();
+        emaWishAtRef.current = now;
+        startPlayerAction({
+          kind: 'bell_ring',
+          x: 476,
+          y: 276,
+          facing: 'right',
+          startedAt: now,
+          durationMs: 920,
+          label: '🎋 挂上心愿绘马祈福中',
+          propId: 'emaRack',
+        });
+        vfxRef.current.spawnBellWave(476, 218, '🎋 挂上心愿绘马！好运常伴✨');
+        vfxRef.current.spawnSparkBurst(476, 212, '#fde047', 16);
+        koiRef.current?.burst(0.74, 0.58, '#fde047', { count: 22 });
+        const wish = MAPLE_EMA_WISHES[Math.floor(Math.random() * MAPLE_EMA_WISHES.length)];
+        showToast(`🎋 ${wish}`);
+        return;
+      }
+
+      if (spot.id === 'lanternParadeGate') {
+        // 🏮 赤枫百鬼夜行鸟居门: sleek non-spoiler entrance card
+        soundEngine.playClick();
+        vfxRef.current.spawnSparkBurst(572, 216, '#fb923c', 14, '🏮 朱红鸟居灯火微明…');
+        setActivePanel('parade_entrance');
+      }
+    },
+    [showToast, spawnMapleLeafShower, startPlayerAction]
+  );
+
+  // Secondary button handler on bottom-center physical action pill
+  const handleSecondaryAction = useCallback(() => {
+    const act = playerActionRef.current;
+    if (!act) return;
+    if (act.propId === 'taiyakiStall') {
+      soundEngine.playClick();
+      setSelectedTaiyaki(MAPLE_TAIYAKI_MENU[0]);
+      setActivePanel('taiyaki_menu');
+    } else if (act.propId === 'mapleBench') {
+      soundEngine.playSecretUnlock();
+      spawnMapleLeafShower(248, 258, 24);
+      vfxRef.current.spawnFeedbackPill(248, 254, '🍁 24片赤金红枫纷纷飘落！✨', '#fb923c');
+      koiRef.current?.burst(0.39, 0.72, '#ef4444', { count: 24, withPaw: true });
+      showToast('🍁 你轻摇桥畔红枫枝，漫天赤红与金黄的枫叶旋舞着洒满拱桥与溪面！');
+    }
+  }, [showToast, spawnMapleLeafShower]);
+
+  const activateHotspotRef = useRef(activateHotspot);
+  activateHotspotRef.current = activateHotspot;
+
+  const openFoxMikoDialog = useCallback(() => {
+    soundEngine.playClick();
+    setNpcQuoteIdx((n) => (n + 1) % MAPLE_NPCS.fox_miko.quotes.length);
+    vfxRef.current.spawnSparkBurst(520, 240, '#fde047', 12, '🦊 绯樱：神乐金铃轻响，愿秋安～');
+    setActivePanel('npc_fox_miko');
+  }, []);
+
+  const openFoxMikoDialogRef = useRef(openFoxMikoDialog);
+  openFoxMikoDialogRef.current = openFoxMikoDialog;
+
+  const handleHotspotClick = (spot: MapleHotspotDef, immediate = false) => {
+    const av = avatarRef.current;
+    const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
+    if (immediate || dist < 56) {
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      activateHotspot(spot);
+      return;
+    }
+    clearPlayerAction();
+    const path = computeWalkPath(av.x, av.y, spot.walkX, spot.walkY, MAPLE_COLLISION, 8);
+    pathQueueRef.current = path.length > 0 ? path : [{ x: spot.walkX, y: spot.walkY }];
+    pendingHotspotRef.current = spot;
+    pendingNpcRef.current = null;
+    soundEngine.playClick();
+  };
+
+  const handleFoxMikoClick = () => {
+    const av = avatarRef.current;
+    const tx = 518;
+    const ty = 282;
+    if (Math.hypot(av.x - tx, av.y - ty) < 58) {
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      openFoxMikoDialog();
+      return;
+    }
+    clearPlayerAction();
+    const path = computeWalkPath(av.x, av.y, tx, ty, MAPLE_COLLISION, 8);
+    pathQueueRef.current = path.length > 0 ? path : [{ x: tx, y: ty }];
+    pendingHotspotRef.current = null;
+    pendingNpcRef.current = 'fox_miko';
+    soundEngine.playClick();
+  };
+
+  // Keyboard movement + E/Enter interact + Escape stand-up/close
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'Escape') {
+        if (activePanelRef.current) {
+          setActivePanel(null);
+        } else if (playerActionRef.current) {
+          soundEngine.playClick();
+          clearPlayerActionRef.current();
+        }
+        return;
+      }
+
+      if (activePanelRef.current) return;
+
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        e.preventDefault();
+        clearPlayerActionRef.current();
+        keysRef.current.add(k);
+        pathQueueRef.current = [];
+        pendingHotspotRef.current = null;
+        pendingNpcRef.current = null;
+      } else if (k === 'e' || k === 'enter') {
+        const av = avatarRef.current;
+        let closest: MapleHotspotDef | null = null;
+        let best = 66;
+        for (const sp of MAPLE_HOTSPOTS) {
+          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
+          if (d < best) {
+            best = d;
+            closest = sp;
+          }
+        }
+        if (closest) {
+          e.preventDefault();
+          activateHotspotRef.current(closest);
+        }
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.key.toLowerCase());
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+
+  // Main 60fps Maple Lantern Town canvas loop (1280x720 native HiDPI pixel art)
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+    let nearCheckAccum = 0;
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+
+      const av = avatarRef.current;
+      const pt = petRef.current;
+
+      // Expire timed physical actions (ema wish bell_ring) with safe-exit verification!
+      const curAction = playerActionRef.current;
+      if (curAction?.durationMs !== undefined && now - curAction.startedAt >= curAction.durationMs) {
+        clearPlayerActionRef.current();
+      }
+      const activeAction = playerActionRef.current;
+
+      // Update player position
+      if (activeAction) {
+        av.x = activeAction.x;
+        av.y = activeAction.y;
+        av.facing = activeAction.facing;
+        av.moving = false;
+      } else if (!activePanelRef.current) {
+        let vx = 0;
+        let vy = 0;
+        const keys = keysRef.current;
+        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+
+        if (vx !== 0 || vy !== 0) {
+          const len = Math.hypot(vx, vy) || 1;
+          const speed = 116 * dt;
+          const moved = moveWithCollision(
+            av.x,
+            av.y,
+            (vx / len) * speed,
+            (vy / len) * speed,
+            MAPLE_COLLISION
+          );
+          av.x = moved.x;
+          av.y = moved.y;
+          av.moving = moved.moved;
+          if (vx < 0) av.facing = 'left';
+          if (vx > 0) av.facing = 'right';
+        } else if (pathQueueRef.current.length > 0) {
+          const wp = pathQueueRef.current[0];
+          const dx = wp.x - av.x;
+          const dy = wp.y - av.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 4) {
+            av.x = wp.x;
+            av.y = wp.y;
+            pathQueueRef.current.shift();
+            av.moving = pathQueueRef.current.length > 0;
+            if (pathQueueRef.current.length === 0) {
+              if (pendingHotspotRef.current) {
+                const spot = pendingHotspotRef.current;
+                pendingHotspotRef.current = null;
+                activateHotspotRef.current(spot);
+              } else if (pendingNpcRef.current === 'fox_miko') {
+                pendingNpcRef.current = null;
+                openFoxMikoDialogRef.current();
+              }
+            }
+          } else {
+            const speed = Math.min(dist, 128 * dt);
+            const moved = moveWithCollision(
+              av.x,
+              av.y,
+              (dx / dist) * speed,
+              (dy / dist) * speed,
+              MAPLE_COLLISION
+            );
+            av.x = moved.x;
+            av.y = moved.y;
+            av.moving = moved.moved;
+            if (dx < -0.5) av.facing = 'left';
+            if (dx > 0.5) av.facing = 'right';
+            if (!moved.moved) {
+              const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
+              const reroute = finalGoal
+                ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, MAPLE_COLLISION, 8)
+                : [];
+              if (reroute.length > 0 && Math.hypot(reroute[0].x - wp.x, reroute[0].y - wp.y) > 2) {
+                pathQueueRef.current = reroute;
+              } else {
+                pathQueueRef.current.shift();
+                if (pathQueueRef.current.length === 0) {
+                  if (pendingHotspotRef.current) {
+                    const spot = pendingHotspotRef.current;
+                    pendingHotspotRef.current = null;
+                    if (Math.hypot(av.x - spot.walkX, av.y - spot.walkY) < 95) {
+                      activateHotspotRef.current(spot);
+                    }
+                  } else if (pendingNpcRef.current === 'fox_miko') {
+                    pendingNpcRef.current = null;
+                    openFoxMikoDialogRef.current();
+                  }
+                }
+              }
+            }
+          }
+        } else {
+          av.moving = false;
+        }
+      } else {
+        av.moving = false;
+      }
+
+      // Companion pet gentle autumn follow (crosses bridge smoothly with player!)
+      const desiredPetX = av.x + (av.facing === 'right' ? -24 : 24);
+      const desiredPetY = av.y + 3;
+      const pdx = desiredPetX - pt.x;
+      const pdy = desiredPetY - pt.y;
+      const pdist = Math.hypot(pdx, pdy);
+      if (pdist > 10) {
+        const pStep = Math.min(pdist, 96 * dt);
+        pt.x = Math.max(18, Math.min(MAPLE_W - 18, pt.x + (pdx / pdist) * pStep));
+        pt.y = Math.max(260, Math.min(MAPLE_H - 12, pt.y + (pdy / pdist) * pStep));
+        pt.facing = pdx < 0 ? 'left' : 'right';
+        pt.state = 'walking';
+      } else {
+        pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
+      }
+
+      // Update tree-shake maple leaf burst particles
+      const leaves = burstLeavesRef.current;
+      for (let i = leaves.length - 1; i >= 0; i--) {
+        const lf = leaves[i];
+        lf.life += dt;
+        if (lf.life >= lf.maxLife) {
+          leaves.splice(i, 1);
+          continue;
+        }
+        lf.x += (lf.vx + Math.sin(lf.life * 4.5 + lf.phase) * 22) * dt;
+        lf.y += lf.vy * dt;
+        lf.vy += 4.5 * dt;
+      }
+
+      // Periodic proximity check for tag highlight
+      nearCheckAccum += dt;
+      if (nearCheckAccum >= 0.14) {
+        nearCheckAccum = 0;
+        let near: string | null = null;
+        let best = 62;
+        for (const sp of MAPLE_HOTSPOTS) {
+          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
+          if (d < best) {
+            best = d;
+            near = sp.id;
+          }
+        }
+        setNearbyId((prev) => (prev === near ? prev : near));
+      }
+
+      const bubbleText =
+        petBubbleRef.current && now < petBubbleRef.current.until ? petBubbleRef.current.text : null;
+
+      vfxRef.current.update(dt, activeAction);
+
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(2, 0, 0, 2, 0, 0);
+          ctx.imageSmoothingEnabled = false;
+
+          const emaWishElapsedSec =
+            emaWishAtRef.current !== null ? (now - emaWishAtRef.current) / 1000 : null;
+
+          // 1. Backdrop autumn sky, rising sky lanterns, hills, koi stream, drum bridge back & buildings
+          renderMapleTownScene(ctx, {
+            timeMs: now,
+            skyMode: skyModeRef.current,
+            hoveredId: hoveredIdRef.current,
+            emaWishElapsedSec,
+          });
+
+          // 2. Y-sorted foreground props, exclusive outdoor NPCs, front bridge rail, pet & player!
+          const tSec = now / 1000;
+          const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;
+          const drawables: Array<{ y: number; draw: () => void }> = [
+            // Exclusive NPC #3: 浣熊纸伞匠「油纸君」 painting crimson wagasa near the bridge
+            {
+              y: 260,
+              draw: () => drawNPC_RaccoonArtisan(ctx, 418, 260, tSec),
+            },
+            // Exclusive NPC #1: 赤狐巫女「绯樱」 standing beside the Grand Vermilion Torii
+            {
+              y: 266,
+              draw: () => drawNPC_FoxMiko(ctx, 520, 266, tSec, skyModeRef.current),
+            },
+            // Wooden stool beside Taiyaki & Matcha Stall
+            {
+              y: 272,
+              draw: () =>
+                drawMapleTaiyakiStool(
+                  ctx,
+                  hoveredIdRef.current === 'taiyakiStall' || activeAction?.propId === 'taiyakiStall'
+                ),
+            },
+            // Front vermilion drum bridge railing (players crossing at y=274..300 stand authentically behind!)
+            {
+              y: 303,
+              draw: () => drawMapleBridgeFrontRail(ctx, tSec, skyModeRef.current),
+            },
+            // Red-cloth Chaya Maple Viewing Bench beside the koi bridge
+            {
+              y: 316,
+              draw: () =>
+                drawMapleViewingBench(
+                  ctx,
+                  hoveredIdRef.current === 'mapleBench' || activeAction?.propId === 'mapleBench'
+                ),
+            },
+            // Companion Pet
+            {
+              y: pt.y,
+              draw: () => {
+                drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
+                if (bubbleText) {
+                  drawPetSpeechBubble(ctx, pt.x, pt.y - 26, bubbleText, now);
+                }
+              },
+            },
+            // Interactive Player Character
+            {
+              y: playerSortY,
+              draw: () => {
+                drawInteractiveWorldCharacter(
+                  ctx,
+                  av.x,
+                  av.y,
+                  characterRef.current,
+                  av.facing,
+                  av.moving,
+                  now,
+                  activeAction
+                );
+              },
+            },
+          ];
+
+          drawables.sort((a, b) => a.y - b.y);
+          for (const d of drawables) {
+            d.draw();
+          }
+
+          // 3. Foreground drifting crimson & gold maple leaves, tree-shake shower, amber fireflies & VFX
+          renderMapleForegroundParticles(ctx, now, skyModeRef.current, burstLeavesRef.current);
+          vfxRef.current.render(ctx, tSec);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(loop);
+    };
+
+    rafId = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
+
+  // Ground click-to-walk + pet patting + automatic stand-up
+  const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
+    if (activePanel) return;
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * MAPLE_W;
+    const y = ((e.clientY - rect.top) / rect.height) * MAPLE_H;
+
+    // Companion pet pat check
+    const pt = petRef.current;
+    if (Math.hypot(x - pt.x, y - (pt.y - 10)) < 22) {
+      soundEngine.playCatMeow();
+      petBubbleRef.current = {
+        text: PET_MAPLE_LINES[Math.floor(Math.random() * PET_MAPLE_LINES.length)],
+        until: performance.now() + 3400,
+      };
+      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '🍁 一起赏红枫～');
+      koiRef.current?.burst(x / MAPLE_W, y / MAPLE_H, '#fb923c', { count: 14, withPaw: true });
+      return;
+    }
+
+    clearPlayerAction();
+    const tx = Math.max(20, Math.min(MAPLE_W - 20, x));
+    const ty = Math.max(260, Math.min(MAPLE_H - 12, y));
+    pendingHotspotRef.current = null;
+    pendingNpcRef.current = null;
+    const av = avatarRef.current;
+    const path = computeWalkPath(av.x, av.y, tx, ty, MAPLE_COLLISION, 8);
+    if (path.length > 0) {
+      pathQueueRef.current = path;
+    }
+  };
+
+  const musicOn = !bgmStatus.muted && bgmStatus.playing;
+  const skyLabel = skyMode === 'day' ? '红叶昼' : skyMode === 'sunset' ? '赤枫暮' : '灯火夜';
+
+  // Hide ALL floating tags while seated/sipping/performing an action so tags NEVER cover the character's face!
+  const visibleTags = playerAction
+    ? []
+    : MAPLE_HOTSPOTS.filter((sp) => showAllTags || hoveredId === sp.id || nearbyId === sp.id);
+
+  const activeNpcProfile: MapleNpcProfile | null =
+    activePanel === 'npc_fox_miko'
+      ? MAPLE_NPCS.fox_miko
+      : activePanel === 'npc_raccoon'
+        ? MAPLE_NPCS.raccoon_artisan
+        : null;
+
+  return (
+    <div className="game-no-select relative h-full w-full overflow-hidden bg-[#160a14]">
+      {/* ========== SHARED 16:9 STAGE (ZERO-CROP ON TABLETS/DESKTOP/LANDSCAPE, PANNABLE ON PORTRAIT PHONES) ========== */}
+      <div
+        ref={stageScrollRef}
+        className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
+      >
+        <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-amber-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.78)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
+          <canvas
+            ref={canvasRef}
+            width={MAPLE_W * 2}
+            height={MAPLE_H * 2}
+            className="pixel-art block h-full w-full"
+            style={{ imageRendering: 'pixelated' }}
+          />
+
+          {/* Interactive 640x360 SVG Hitbox & Compact Floating Tag Layer */}
+          <svg
+            viewBox="0 0 640 360"
+            preserveAspectRatio="none"
+            className="game-no-select absolute inset-0 h-full w-full"
+          >
+            {/* Click the Autumn Lantern Sky to cycle Day / Sunset / Night */}
+            <rect
+              x="160"
+              y="8"
+              width="320"
+              height="92"
+              fill="transparent"
+              className="cursor-pointer"
+              onClick={() => {
+                soundEngine.playClick();
+                onCycleSky();
+              }}
+            />
+
+            {/* Walkable autumn stone plaza, drum bridge & pet pat click target */}
+            <rect
+              x="0"
+              y="252"
+              width="640"
+              height="108"
+              fill="transparent"
+              onClick={handleGroundClick}
+              className="cursor-pointer"
+            />
+
+            {/* 6 Interactive Maple Lantern Town Hotspots */}
+            {MAPLE_HOTSPOTS.map((sp) => (
+              <rect
+                key={sp.id}
+                x={sp.x}
+                y={sp.y}
+                width={sp.w}
+                height={sp.h}
+                rx="4"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredId(sp.id)}
+                onMouseLeave={() => setHoveredId((prev) => (prev === sp.id ? null : prev))}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleHotspotClick(sp);
+                }}
+              />
+            ))}
+
+            {/* Dedicated Shrine Maiden Fox 「绯樱」 direct chat hitbox beside the Vermilion Torii */}
+            <rect
+              x="506"
+              y="224"
+              width="28"
+              height="46"
+              rx="4"
+              fill="transparent"
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredId('lanternParadeGate')}
+              onMouseLeave={() =>
+                setHoveredId((prev) => (prev === 'lanternParadeGate' ? null : prev))
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                handleFoxMikoClick();
+              }}
+            />
+
+            {/* Compact Floating Tags (Hidden automatically while seated/sipping/acting!) */}
+            {visibleTags.map((sp) => {
+              const isNear = nearbyId === sp.id;
+              const isHover = hoveredId === sp.id;
+              const isFocused = isHover || (!hoveredId && isNear);
+              const useDetail = isFocused && !showAllTags;
+              const titleText = useDetail ? `${sp.emoji} ${sp.label}` : `${sp.emoji}${sp.shortLabel}`;
+              const hintText = isNear ? '按 E / 点击互动' : sp.subLabel;
+
+              const titleFs = useDetail ? 6.2 : 5.4;
+              const hintFs = 4.6;
+              const boxW = Math.min(
+                useDetail ? 112 : 60,
+                Math.max(
+                  measureCompactTagWidth(titleText, titleFs),
+                  useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
+                )
+              );
+              const boxH = useDetail ? 17.5 : 11.2;
+              const cx = Math.max(boxW / 2 + 5, Math.min(MAPLE_W - boxW / 2 - 5, sp.tagX));
+              const ty = Math.max(6, Math.min(MAPLE_H - boxH - 6, sp.tagY));
+
+              return (
+                <g
+                  key={`tag-${sp.id}`}
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredId(sp.id)}
+                  onMouseLeave={() => setHoveredId((prev) => (prev === sp.id ? null : prev))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleHotspotClick(sp, true);
+                  }}
+                >
+                  <rect
+                    x={cx - boxW / 2 + 0.9}
+                    y={ty + 1.1}
+                    width={boxW}
+                    height={boxH}
+                    rx="3"
+                    fill="#18080a"
+                    opacity="0.62"
+                  />
+                  <rect
+                    x={cx - boxW / 2}
+                    y={ty}
+                    width={boxW}
+                    height={boxH}
+                    rx="3"
+                    fill="#2b1014"
+                    fillOpacity={isFocused ? '0.96' : '0.88'}
+                    stroke={isFocused ? sp.accent : '#f59e0b'}
+                    strokeWidth={isFocused ? '1.05' : '0.68'}
+                  />
+                  <polygon
+                    points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}
+                    fill={isFocused ? sp.accent : '#f59e0b'}
+                  />
+                  <text
+                    x={cx}
+                    y={ty + (useDetail ? 7.6 : 7.5)}
+                    textAnchor="middle"
+                    fontSize={titleFs}
+                    fontWeight="800"
+                    fill="#fff7ed"
+                    style={{ userSelect: 'none' }}
+                  >
+                    {titleText}
+                  </text>
+                  {useDetail && (
+                    <text
+                      x={cx}
+                      y={ty + 14.3}
+                      textAnchor="middle"
+                      fontSize={hintFs}
+                      fontWeight="700"
+                      fill={isNear ? '#fde047' : '#fed7aa'}
+                      style={{ userSelect: 'none' }}
+                    >
+                      {hintText}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
+
+      {/* ========== KOI-DENSITY PARTICLE BURST OVERLAY ========== */}
+      <KoiParticleOverlay ref={koiRef} zIndexClass="z-40" />
+
+      {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
+      {playerAction && !activePanel && (
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+          <div className="stardew-wood pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 shadow-2xl">
+            <span className="text-xs font-black whitespace-nowrap text-[#3d2210]">
+              {playerAction.label}
+            </span>
+            {playerAction.secondaryLabel && (
+              <button
+                type="button"
+                onClick={handleSecondaryAction}
+                className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+              >
+                {playerAction.secondaryLabel}
+              </button>
+            )}
+            {playerAction.durationMs === undefined && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  clearPlayerAction();
+                }}
+                className="rounded-lg border border-amber-800/40 bg-[#451a03]/15 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#3d2210] transition hover:bg-[#451a03]/25"
+              >
+                起身
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========== FLOATING TOAST BANNER ========== */}
+      {toastMsg && !playerAction && (
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2">
+          <div className="stardew-wood rounded-xl px-3.5 py-2 text-center text-xs font-black text-[#3d2210] shadow-xl">
+            {toastMsg}
+          </div>
+        </div>
+      )}
+
+      {/* ========== MOBILE COMPACT TOP HUD (< 768px) ========== */}
+      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex flex-col gap-1.5 md:hidden">
+        <div className="stardew-wood flex items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onOpenMap();
+              }}
+              className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
+            >
+              <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+              <span>世界地图</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playDoorOpen();
+                onReturnStation();
+              }}
+              className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
+            >
+              <TrainFront className="h-3.5 w-3.5 shrink-0 text-rose-800" />
+              <span>回东东镇</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              worldBgmEngine.unlock();
+              worldBgmEngine.toggleMute();
+            }}
+            aria-label="切换背景音乐"
+            className="stardew-btn inline-flex min-h-[38px] w-9 shrink-0 items-center justify-center rounded-lg"
+          >
+            {musicOn ? (
+              <Music className="h-3.5 w-3.5 text-emerald-700" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 opacity-70" />
+            )}
+          </button>
+        </div>
+
+        <div className="pointer-events-none flex items-center justify-between gap-1 px-0.5">
+          <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-amber-400/60 bg-[#2b1014]/92 px-2 py-0.5 text-[11px] font-black text-amber-100 shadow-sm">
+            <span className="truncate">🍁 赤枫古镇</span>
+            <span className="shrink-0 opacity-40">|</span>
+            <span className="shrink-0 text-amber-300">🍯 {coins}</span>
+          </div>
+
+          <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onCycleSky();
+              }}
+              className="stardew-btn inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap"
+            >
+              {skyMode === 'day' ? (
+                <Sun className="h-3 w-3 text-amber-600" />
+              ) : skyMode === 'sunset' ? (
+                <Sunset className="h-3 w-3 text-orange-600" />
+              ) : (
+                <Moon className="h-3 w-3 text-indigo-700" />
+              )}
+              <span>{skyLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setShowAllTags((v) => !v);
+              }}
+              className={`stardew-btn inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
+                showAllTags ? 'ring-2 ring-amber-500' : ''
+              }`}
+            >
+              <Compass className="h-3 w-3" />
+              <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ========== DESKTOP PROMINENT TOP-LEFT CONTROLS (>= 768px) ========== */}
+      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden flex-wrap items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:left-2 [@media(max-height:460px)]:py-1">
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            onOpenMap();
+          }}
+          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
+        >
+          <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+          <span>🗺️ 世界地图</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playDoorOpen();
+            onReturnStation();
+          }}
+          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
+        >
+          <TrainFront className="h-3.5 w-3.5 shrink-0 text-rose-800" />
+          <span className="hidden lg:inline">🚉 乘车回东东镇</span>
+          <span className="lg:hidden">回东东镇</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            setShowAllTags((v) => !v);
+          }}
+          title="显示或隐藏赤枫古镇场景标签"
+          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7 ${
+            showAllTags ? 'ring-2 ring-amber-600' : ''
+          }`}
+        >
+          <Compass className="h-3.5 w-3.5 shrink-0 text-rose-800" />
+          <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            onCycleSky();
+          }}
+          title="切换红叶昼 / 赤枫暮 / 灯火夜"
+          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
+        >
+          {skyMode === 'day' ? (
+            <Sun className="h-3.5 w-3.5 text-amber-600" />
+          ) : skyMode === 'sunset' ? (
+            <Sunset className="h-3.5 w-3.5 text-orange-600" />
+          ) : (
+            <Moon className="h-3.5 w-3.5 text-indigo-800" />
+          )}
+          <span>{skyLabel}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            worldBgmEngine.unlock();
+            worldBgmEngine.toggleMute();
+          }}
+          title={musicOn ? `静音 BGM（当前：${bgmStatus.title}）` : '开启背景音乐'}
+          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
+        >
+          {musicOn ? (
+            <Music className="h-3.5 w-3.5 text-emerald-700" />
+          ) : (
+            <VolumeX className="h-3.5 w-3.5 opacity-70" />
+          )}
+          <span className="hidden xl:inline">{musicOn ? '音乐开' : '静音'}</span>
+        </button>
+
+        {onOpenArcade && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenArcade();
+            }}
+            className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
+          >
+            <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-fuchsia-800" />
+            <span className="hidden lg:inline">游艺厅</span>
+          </button>
+        )}
+
+        {onOpenPhoto && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenPhoto();
+            }}
+            title="拍一张赤枫古镇留念照"
+            className="stardew-btn inline-flex h-8 w-8 items-center justify-center rounded-lg [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
+          >
+            <Camera className="h-3.5 w-3.5 text-rose-800" />
+          </button>
+        )}
+      </div>
+
+      {/* ========== DESKTOP COMPACT TOP-RIGHT LOCATION & COIN BADGE ========== */}
+      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-black text-[#3d2210] md:flex [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:py-1">
+        <span>🍁 赤枫古镇</span>
+        <span className="opacity-35">|</span>
+        <span className="text-amber-900">🍯 {coins}</span>
+      </div>
+
+      {/* ========== MODAL 1: 🍡 团子丸鲷鱼烧抹茶摊 · 柴犬师傅「团子丸」 ========== */}
+      {activePanel === 'taiyaki_menu' && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          onClick={() => setActivePanel(null)}
+        >
+          <div
+            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
+              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
+                <span>🐕</span>
+                <span>团子丸鲷鱼烧抹茶摊 · 柴犬师傅「团子丸」</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivePanel(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 p-4 text-[#3d2210]">
+              <p className="rounded-xl border border-orange-300/75 bg-orange-50/85 px-3 py-2 text-xs leading-relaxed font-bold text-orange-950">
+                🐕 团子丸：{MAPLE_NPCS.shiba_chef.intro}
+              </p>
+
+              <div className="space-y-2">
+                {MAPLE_TAIYAKI_MENU.map((treat) => {
+                  const picked = selectedTaiyaki?.id === treat.id;
+                  return (
+                    <button
+                      key={treat.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playHeal();
+                        setSelectedTaiyaki(treat);
+                        vfxRef.current.spawnFeedbackPill(210, 226, `${treat.emoji} ${treat.name}！`, '#fdba74');
+                        koiRef.current?.burst(0.5, 0.5, '#f97316', { count: 16 });
+                      }}
+                      className={`flex w-full items-start gap-2.5 rounded-xl border-2 px-3 py-2 text-left transition ${
+                        picked
+                          ? 'border-rose-500 bg-rose-100/80 shadow-sm'
+                          : 'border-[#d6a76c] bg-[#fff8e7] hover:bg-[#ffefc9]'
+                      }`}
+                    >
+                      <span className="mt-0.5 text-xl">{treat.emoji}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-black text-[#3d2210]">{treat.name}</div>
+                        <div className="mt-0.5 text-[11px] leading-snug font-semibold text-[#6b4226]">
+                          {treat.desc}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedTaiyaki && (
+                <div className="rounded-xl border border-amber-400/75 bg-amber-50/90 px-3 py-2 text-xs leading-relaxed font-bold text-amber-950">
+                  {selectedTaiyaki.quote}
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setActivePanel(null)}
+                  className="stardew-btn rounded-xl px-4 py-1.5 text-xs font-black"
+                >
+                  继续赏枫品茶 ✨
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========== MODAL 2: 🏮 赤枫百鬼夜行鸟居门 (NON-SPOILER ENTRANCE CARD) ========== */}
+      {activePanel === 'parade_entrance' && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/68 p-3 backdrop-blur-xs"
+          onClick={() => setActivePanel(null)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-2xl border-2 border-red-500/70 bg-gradient-to-b from-[#2a0c12] via-[#3a1219] to-[#1b080d] text-amber-50 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-red-400/35 bg-red-950/70 px-4 py-3">
+              <div className="flex items-center gap-2 text-sm font-black text-amber-100">
+                <Sparkles className="h-4 w-4 text-amber-300" />
+                <span>🏮 《赤枫百鬼夜行 · 红灯笼守则录》</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivePanel(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-300/30 bg-red-900/50 text-amber-100 hover:bg-red-800/60"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5 p-4">
+              <div className="rounded-xl border border-amber-400/30 bg-black/35 p-3 text-xs leading-relaxed text-amber-100/95">
+                暮色漫过赤枫山岭，高耸的朱红古鸟居下悬满摇曳红灯笼，点点暖琥珀萤火在石阶间浮沉。
+                一纸泛黄的红灯笼古镇守则静静候在门前，一场东方志怪沉浸式夜行探秘正悄然启幕……
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
+                <div className="rounded-lg border border-red-400/30 bg-red-950/55 px-2 py-2 text-red-200">
+                  🏮 红灯古道
+                </div>
+                <div className="rounded-lg border border-amber-400/30 bg-amber-950/50 px-2 py-2 text-amber-200">
+                  📜 守则怪谈
+                </div>
+                <div className="rounded-lg border border-rose-400/30 bg-rose-950/50 px-2 py-2 text-rose-200">
+                  🦊 辨明真伪
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActivePanel(null);
+                  }}
+                  className="rounded-xl border border-amber-200/30 bg-stone-900/80 px-3.5 py-2 text-xs font-black text-amber-100 hover:bg-stone-800/80"
+                >
+                  先逛赤枫古镇
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSecretUnlock();
+                    setActivePanel(null);
+                    onOpenMapleParade();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/65 bg-gradient-to-r from-red-700 to-orange-600 px-4 py-2 text-xs font-black text-white shadow-lg transition hover:brightness-110"
+                >
+                  <span>🏮 踏入朱红鸟居</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========== MODAL 3: 🚉 赤枫古巷车站 RETURN CONFIRMATION ========== */}
+      {activePanel === 'station_confirm' && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          onClick={() => setActivePanel(null)}
+        >
+          <div
+            className="stardew-wood w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
+              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
+                <span>🚉</span>
+                <span>赤枫古巷车站</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivePanel(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 text-xs leading-relaxed font-bold text-[#3d2210]">
+              <p>秋枫红金专列已在木质站台鸣笛候发，准备搭乘列车返回温暖的「东东森林车站」吗？</p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActivePanel(null)}
+                  className="rounded-xl border border-amber-800/35 bg-[#451a03]/10 px-3 py-1.5 text-xs font-black text-[#3d2210]"
+                >
+                  再赏会儿红枫
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playDoorOpen();
+                    setActivePanel(null);
+                    onReturnStation();
+                  }}
+                  className="stardew-btn rounded-xl px-4 py-1.5 text-xs font-black"
+                >
+                  🚉 乘车回东东镇
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========== MODAL 4: EXCLUSIVE AUTUMN NPC CHAT (赤狐巫女「绯樱」 / 浣熊纸伞匠「油纸君」) ========== */}
+      {activeNpcProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs"
+          onClick={() => setActivePanel(null)}
+        >
+          <div
+            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
+              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
+                <span>{activeNpcProfile.emoji}</span>
+                <span>
+                  {activeNpcProfile.title}「{activeNpcProfile.name}」
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivePanel(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 text-[#3d2210]">
+              <p className="text-[11px] leading-relaxed font-semibold text-[#6b4226]">
+                {activeNpcProfile.intro}
+              </p>
+
+              <div className="rounded-xl border-2 border-[#d6a76c] bg-[#fff8e7] px-3 py-2.5 text-xs leading-relaxed font-black">
+                “{activeNpcProfile.quotes[npcQuoteIdx % activeNpcProfile.quotes.length]}”
+              </div>
+
+              {/* Extra wagasa showcase cards when visiting Raccoon Artisan 「油纸君」 */}
+              {activeNpcProfile.id === 'raccoon_artisan' && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-black text-[#6b4226]">
+                    ☂️ 轻点赏鉴油纸君的手绘油纸伞：
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {MAPLE_UMBRELLA_WORKS.map((work) => {
+                      const picked = selectedUmbrella?.id === work.id;
+                      return (
+                        <button
+                          key={work.id}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setSelectedUmbrella(work);
+                            spawnMapleLeafShower(402, 240, 10);
+                            koiRef.current?.burst(0.55, 0.55, work.palette, { count: 14 });
+                          }}
+                          className={`flex items-start gap-2 rounded-xl border-2 px-2.5 py-1.5 text-left transition ${
+                            picked
+                              ? 'border-indigo-500 bg-indigo-50/85'
+                              : 'border-[#d6a76c] bg-[#fff8e7] hover:bg-[#ffefc9]'
+                          }`}
+                        >
+                          <span className="text-lg">{work.emoji}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-black text-[#3d2210]">{work.name}</div>
+                            <div className="text-[11px] leading-snug font-semibold text-[#6b4226]">
+                              {work.desc}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setNpcQuoteIdx((n) => (n + 1) % activeNpcProfile.quotes.length);
+                  }}
+                  className="rounded-xl border border-amber-800/35 bg-[#451a03]/10 px-3 py-1.5 text-xs font-black text-[#3d2210]"
+                >
+                  换句聊聊 💬
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActivePanel(null)}
+                  className="stardew-btn rounded-xl px-4 py-1.5 text-xs font-black"
+                >
+                  挥手告别 ✨
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

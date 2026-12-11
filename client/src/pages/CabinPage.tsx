@@ -57,6 +57,15 @@ const SnowstormManorGame = lazy(() =>
 const LighthouseMysteryGame = lazy(() =>
   import('../components/LighthouseMysteryGame').then((m) => ({ default: m.LighthouseMysteryGame })),
 );
+const PixelMapleTown = lazy(() =>
+  import('../components/PixelMapleTown').then((m) => ({ default: m.PixelMapleTown })),
+);
+const MapleNightParadeGame = lazy(() =>
+  import('../components/MapleNightParadeGame').then((m) => ({ default: m.MapleNightParadeGame })),
+);
+const MidnightZooGame = lazy(() =>
+  import('../components/MidnightZooGame').then((m) => ({ default: m.MidnightZooGame })),
+);
 const FurryArcadeHubModal = lazy(() =>
   import('../components/FurryArcadeHubModal').then((m) => ({ default: m.FurryArcadeHubModal })),
 );
@@ -422,6 +431,8 @@ export function CabinPage() {
       zone === 'train' ||
       zone === 'snowstorm_manor' ||
       zone === 'lighthouse_mystery' ||
+      zone === 'maple_parade' ||
+      zone === 'midnight_zoo' ||
       arcadeOpen
     ) {
       worldBgmEngine.stop(0.35);
@@ -437,6 +448,8 @@ export function CabinPage() {
       worldBgmEngine.playZone('seaside', skyMode);
     } else if (zone === 'aurora') {
       worldBgmEngine.playZone('sunroom', skyMode);
+    } else if (zone === 'maple_town') {
+      worldBgmEngine.playZone('hotspring', skyMode);
     } else {
       worldBgmEngine.playZone(zone as WorldBgmZone, skyMode, completeDecorSet);
     }
@@ -558,6 +571,60 @@ export function CabinPage() {
               onOpenJukebox={() => setJukeboxOpen(true)}
               onTakePhoto={openPhotoStudio}
               equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'midnight_zoo' ? (
+        <ErrorBoundary
+          label="404 午夜动物园 · 守则怪谈漫游"
+          resetKey={zone}
+          onReset={() => navigateToZone('market')}
+        >
+          <Suspense fallback={<LazyModalFallback label="推开 404 午夜动物园铁门中..." />}>
+            <MidnightZooGame
+              character={character}
+              onExit={() => navigateToZone('market')}
+              onCleared={() => {
+                handleMarkExplored('midnight_zoo');
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'maple_parade' ? (
+        <ErrorBoundary
+          label="赤枫百鬼夜行 · 红灯笼守则录"
+          resetKey={zone}
+          onReset={() => navigateToZone('maple_town')}
+        >
+          <Suspense fallback={<LazyModalFallback label="步入赤枫红灯笼鸟居巷中..." />}>
+            <MapleNightParadeGame
+              character={character}
+              onExit={() => navigateToZone('maple_town')}
+              onCleared={() => {
+                handleMarkExplored('maple_parade');
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'maple_town' ? (
+        <ErrorBoundary
+          label="赤枫古镇"
+          resetKey={zone}
+          onReset={() => navigateToZone('station')}
+        >
+          <Suspense fallback={<LazyModalFallback label="红叶专列正驶入赤枫古镇..." />}>
+            <PixelMapleTown
+              character={character}
+              pet={pet}
+              skyMode={skyMode}
+              onCycleSky={handleCycleSky}
+              onOpenMap={() => setMapOpen(true)}
+              onReturnStation={() => navigateToZone('station')}
+              onOpenMapleParade={() => navigateToZone('maple_parade')}
+              onOpenArcade={openArcadeHub}
+              onOpenPhoto={() => openPhotoStudio(null, '🍁 赤枫古镇')}
             />
           </Suspense>
         </ErrorBoundary>

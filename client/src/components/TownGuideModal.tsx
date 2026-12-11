@@ -256,6 +256,30 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     accentBg: 'bg-violet-100/85',
     accentText: 'text-violet-950',
   },
+  maple_town: {
+    badge: '东方秋镇',
+    tagline: '赤枫古镇 · 红叶锦鲤拱桥与升空天灯',
+    highlights: ['🦊 拜访赤狐巫女绯樱、柴犬团子丸与浣熊油纸君', '🍡 团子丸鲷鱼烧抹茶摊暖心小坐、古社挂祈愿绘马', '🏮 穿过夜行鸟居直通《赤枫百鬼夜行》规则怪谈副本'],
+    accentBorder: 'border-red-700/50',
+    accentBg: 'bg-red-50/90',
+    accentText: 'text-red-950',
+  },
+  maple_parade: {
+    badge: '规则怪谈',
+    tagline: '《赤枫百鬼夜行 · 红灯笼守则录》5 景民俗探秘',
+    highlights: ['🏮 漫步 5 处灯火秋巷搜集 6 条红灯笼守则线索', '🦊 悬浮气泡福瑞民俗剧场，零死亡惩罚轻松沉浸推理', '🌕 点亮月见主灯护送百灯归队，赢 +180 🍯'],
+    accentBorder: 'border-rose-700/50',
+    accentBg: 'bg-rose-100/85',
+    accentText: 'text-rose-950',
+  },
+  midnight_zoo: {
+    badge: '规则怪谈',
+    tagline: '《404 午夜动物园 · 守则怪谈漫游》5 区月夜搜证',
+    highlights: ['🦁 自由探索 5 大月光展区，辨析真假《园区游客守则》', '🐋 探访神秘幽蓝鲸鱼水族馆与白狮广场，访谈 5 位职员', '🌅 揭开午夜试映真相，赢 +200 🍯 蜜罐币'],
+    accentBorder: 'border-indigo-700/50',
+    accentBg: 'bg-indigo-100/85',
+    accentText: 'text-indigo-950',
+  },
 };
 
 interface FeatureCardDef {

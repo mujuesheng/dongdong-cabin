@@ -371,7 +371,10 @@ function mapZoneToLandmark(zone: WorldZone): LandmarkZoneId {
     zone === 'zhaosheng_interior' ||
     zone === 'fortress' ||
     zone === 'aurora' ||
-    zone === 'snowstorm_manor'
+    zone === 'snowstorm_manor' ||
+    zone === 'maple_town' ||
+    zone === 'maple_parade' ||
+    zone === 'midnight_zoo'
   ) {
     return 'station';
   }

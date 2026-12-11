@@ -21,7 +21,7 @@ import type { CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
-import { STUDIO_DUNGEON_TRACKS, STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
+import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import {
   CELLAR_UNLOCK_BEATS,
   DAWN_DEDUCTION_BEATS,
@@ -304,13 +304,12 @@ export function SnowstormManorGame({
     player.setMuted(muted, 0.15);
     if (phase === 'playing') {
       if (!muted) player.unlock();
-      const snowTrack = STUDIO_DUNGEON_TRACKS.snow.explore;
-      const fallbackTrack = STUDIO_WORLD_TRACKS.train;
+      const manorTrack = STUDIO_WORLD_TRACKS.train;
       player.play(
         {
           id: 'snowstorm-manor-waltz',
-          primaryUrl: snowTrack.remoteUrl,
-          fallbackUrl: fallbackTrack.localPath,
+          primaryUrl: manorTrack.localPath,
+          fallbackUrl: STUDIO_WORLD_TRACKS.sunroom.localPath,
         },
         0.55
       );

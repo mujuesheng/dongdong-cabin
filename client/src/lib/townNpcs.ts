@@ -116,10 +116,10 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
   pond: [
     {
       id: 'beaver_angler',
-      homeX: 426,
+      homeX: 462,
       y: 262,
-      minX: 372,
-      maxX: 484,
+      minX: 438,
+      maxX: 486,
       initialDir: -1,
     },
     {
@@ -154,10 +154,10 @@ const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
   station: [
     {
       id: 'corgi_instructor',
-      homeX: 196,
+      homeX: 296,
       y: 294,
-      minX: 112,
-      maxX: 282,
+      minX: 244,
+      maxX: 364,
       initialDir: 1,
     },
     {

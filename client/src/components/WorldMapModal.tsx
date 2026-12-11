@@ -5,6 +5,8 @@ import { soundEngine } from '../lib/sound';
 import { DEFAULT_LYING_FLAT_SAVE, loadLyingFlatSave } from '../lib/lyingFlatTypes';
 import { isRailwayUnlocked } from '../lib/anomalyTrainData';
 import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
+import { isMapleParadeCleared } from '../lib/mapleParadeScript';
+import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
   getTownSeasonMeta,
@@ -512,6 +514,8 @@ export function WorldMapModal({
   const zhenjiaCleared = storySave.clearedBooks.includes('zhenjiaqianjin');
   const moshiCleared = storySave.clearedBooks.includes('moshi');
   const snowstormCleared = open ? isSnowstormManorCleared() : false;
+  const mapleParadeCleared = open ? isMapleParadeCleared() : false;
+  const midnightZooCleared = open ? isMidnightZooCleared() : false;
 
   // ESC key dismissal
   useEffect(() => {
@@ -541,13 +545,17 @@ export function WorldMapModal({
   const playerInZhaosheng = currentZone === 'zhaosheng' || currentZone === 'zhaosheng_interior';
   const playerInFortress = currentZone === 'fortress';
   const playerInAurora = currentZone === 'aurora' || currentZone === 'snowstorm_manor';
+  const playerInMaple = currentZone === 'maple_town' || currentZone === 'maple_parade';
+  const playerInZoo = currentZone === 'midnight_zoo';
   const playerInDongdong =
     !playerInSeaside &&
     !playerInTrain &&
     !playerInSchool &&
     !playerInZhaosheng &&
     !playerInFortress &&
-    !playerInAurora;
+    !playerInAurora &&
+    !playerInMaple &&
+    !playerInZoo;
 
   const handleGo = (zone: WorldZone) => {
     soundEngine.playDoorOpen();
@@ -1153,42 +1161,39 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 3. 赤枫高原省 */}
+        {/* 3. 赤枫高原省 (OPEN — Maple Lantern Town & Lantern Parade!) */}
         <g
           className="cursor-pointer"
           role="button"
           aria-label="赤枫高原省"
-          onClick={() => {
-            soundEngine.playClick();
-            inspectProvince(
-              'prov_maple',
-              '🍁',
-              '赤枫高原省',
-              '层叠丹枫山谷与千年古亭鸟居构成的东方高地，传说每逢秋祭灯火映红整片云海。敬请期待！',
-              false
-            );
-          }}
+          onClick={() => handleGo('maple_town')}
           onMouseEnter={() => {
             setHoveredNodeId('prov_maple');
-            inspectProvince(
-              'prov_maple',
-              '🍁',
-              '赤枫高原省',
-              '层叠丹枫山谷与千年古亭鸟居构成的东方高地，传说每逢秋祭灯火映红整片云海。敬请期待！',
-              false
-            );
+            setInspectedNode({
+              id: 'prov_maple',
+              emoji: '🍁',
+              title: '赤枫高原省 · 赤枫古镇已开放！',
+              desc: '层叠丹枫山谷、锦鲤拱桥、升空天灯与鲷鱼烧摊位现已通车！还可步入《赤枫百鬼夜行》红灯笼守则怪谈副本！',
+              badgeText: playerInMaple ? '当前所在 · 赤枫古镇' : '✨ 全新开放 · 可直达',
+              badgeTone: playerInMaple ? 'current' : 'open',
+              actionLabel: '🍁 直达赤枫古镇',
+              onAction: () => handleGo('maple_town'),
+            });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <CountryCrimsonHighlandIcon x={690} y={120} scale={1.06} />
+          {playerInMaple && <CurrentLocationBeacon x={690} y={120} color="#ef4444" ringRadius={36} />}
+          <CountryCrimsonHighlandIcon x={690} y={120} scale={1.1} />
           <MapNodePlaque
             x={690}
             y={176}
             title="🍁 赤枫高原省"
-            sub="🔒 敬请期待 · 铁路延伸中"
+            sub={playerInMaple ? '📍 当前所在 · 点击返回' : '✨ 已开放 · 赤枫古镇'}
+            isCurrent={playerInMaple}
             isHovered={hoveredNodeId === 'prov_maple'}
+            isOpen
             accentColor="#ea580c"
-            width={148}
+            width={158}
           />
         </g>
 
@@ -3854,6 +3859,57 @@ export function WorldMapModal({
               <span>🏚️</span>
               <span>雾岭老宅</span>
               {moshiCleared && <span className="text-[10px] text-amber-300">✓</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGo('aurora')}
+              onMouseEnter={() => setHoveredZone('aurora')}
+              onMouseLeave={() => setHoveredZone(null)}
+              title="前往极光雪松镇，喝热可可、赏极光并探索《暴风雪山庄》推理副本！"
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+                playerInAurora
+                  ? 'border-sky-200 bg-sky-600 text-white'
+                  : 'border-sky-400/85 bg-[#0c2340] text-sky-100 hover:bg-sky-900'
+              }`}
+            >
+              <span>❄️</span>
+              <span>极光雪镇</span>
+              {snowstormCleared && <span className="text-[10px] text-amber-300">✓</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGo('maple_town')}
+              onMouseEnter={() => setHoveredZone('maple_town')}
+              onMouseLeave={() => setHoveredZone(null)}
+              title="前往赤枫古镇，赏红枫拱桥天灯并探索《赤枫百鬼夜行》红灯笼守则副本！"
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+                playerInMaple
+                  ? 'border-orange-200 bg-orange-600 text-white'
+                  : 'border-orange-400/85 bg-[#3b150c] text-orange-100 hover:bg-orange-900'
+              }`}
+            >
+              <span>🍁</span>
+              <span>赤枫古镇</span>
+              {mapleParadeCleared && <span className="text-[10px] text-amber-300">✓</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGo('midnight_zoo')}
+              onMouseEnter={() => setHoveredZone('midnight_zoo')}
+              onMouseLeave={() => setHoveredZone(null)}
+              title="步入《404 午夜动物园 · 守则怪谈漫游》，辨析真假园区守则与鲸鱼水族馆之谜！"
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+                playerInZoo
+                  ? 'border-indigo-200 bg-indigo-600 text-white'
+                  : 'border-indigo-400/85 bg-[#151438] text-indigo-100 hover:bg-indigo-900'
+              }`}
+            >
+              <span>🦁</span>
+              <span>404动物园</span>
+              {midnightZooCleared && <span className="text-[10px] text-amber-300">✓</span>}
             </button>
           </div>
         </div>
