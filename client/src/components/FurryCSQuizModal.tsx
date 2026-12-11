@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -17,6 +17,10 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+
+const FurryDemidovichModal = lazy(() =>
+  import('./FurryDemidovichModal').then((m) => ({ default: m.FurryDemidovichModal })),
+);
 
 export interface FurryCSQuizModalProps {
   open: boolean;
@@ -1936,6 +1940,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const [selectedSubject, setSelectedSubject] = useState<QuizSubjectId>('all');
   const [lobbyFilter, setLobbyFilter] = useState<QuizSubjectId>('all');
   const [untimedMode, setUntimedMode] = useState<boolean>(false);
+  const [demidovichOpen, setDemidovichOpen] = useState<boolean>(false);
 
   const [saveData, setSaveData] = useState<CSQuizBestSave>(() => loadQuizSave());
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
@@ -2163,7 +2168,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
   // Keyboard shortcuts: 1/2/3/4 or A/B/C/D, Enter/Space for next, Esc to close
   useEffect(() => {
-    if (!open) return;
+    if (!open || demidovichOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -2201,7 +2206,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, phase, currentAnswer, eliminatedIndices, onClose, submitAnswer, handleNextQuestion]);
+  }, [open, demidovichOpen, phase, currentAnswer, eliminatedIndices, onClose, submitAnswer, handleNextQuestion]);
 
   const overallAccuracy = useMemo(() => {
     if (saveData.totalAnswered === 0) return 0;
@@ -2407,6 +2412,45 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   <div className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 group-hover:bg-amber-300 transition-colors self-start sm:self-center">
                     <Zap className="h-3.5 w-3.5" />
                     <span>立刻开考 →</span>
+                  </div>
+                </div>
+              </button>
+
+              {/* Demidovich Mathematical Analysis LaTeX & AI Auto-Grader Callout */}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playDoorOpen();
+                  setDemidovichOpen(true);
+                }}
+                className="group w-full text-left rounded-xl border-2 border-indigo-400/65 bg-gradient-to-r from-indigo-950/90 via-amber-950/45 to-violet-950/85 hover:from-indigo-900/90 hover:via-amber-900/55 hover:to-violet-900/85 px-4 py-3 transition-all cursor-pointer shadow-md"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-300/65 bg-amber-400/15 text-2xl">
+                      📐
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm sm:text-base font-black text-amber-200">
+                          📐 进阶挑战：吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅
+                        </span>
+                        <span className="rounded-full bg-indigo-400/20 border border-indigo-300/50 px-2 py-0.5 text-[10px] font-bold text-indigo-200">
+                          全8章 60 经典名题
+                        </span>
+                        <span className="rounded-full bg-amber-400/20 border border-amber-300/50 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                          KaTeX 实时排版 · AI 评分
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-200/90 mt-0.5">
+                        亲手书写 LaTeX 推导过程与证明！内置免配置 12 点符号数值等价检验引擎，也可一键接入 DeepSeek / OpenAI / Gemini 深度批改。
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-300 px-3.5 py-2 text-xs font-black text-slate-950 group-hover:from-amber-200 group-hover:to-yellow-200 transition-colors self-start sm:self-center">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>进入数分自习室 →</span>
                   </div>
                 </div>
               </button>
@@ -2990,6 +3034,19 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           )}
         </div>
       </div>
+
+      {demidovichOpen && (
+        <Suspense fallback={null}>
+          <FurryDemidovichModal
+            open={demidovichOpen}
+            character={character}
+            onClose={() => {
+              setDemidovichOpen(false);
+              setHoneyCoins(getTownHoneyCoins());
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

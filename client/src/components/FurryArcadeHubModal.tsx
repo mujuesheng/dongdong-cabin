@@ -29,6 +29,9 @@ import { FurryCipherVaultModal } from './FurryCipherVaultModal';
 const FurrySkyRunner3DModal = lazy(() =>
   import('./FurrySkyRunner3DModal').then((m) => ({ default: m.FurrySkyRunner3DModal })),
 );
+const FurryDemidovichModal = lazy(() =>
+  import('./FurryDemidovichModal').then((m) => ({ default: m.FurryDemidovichModal })),
+);
 
 interface FurryArcadeHubModalProps {
   open: boolean;
@@ -38,12 +41,12 @@ interface FurryArcadeHubModalProps {
   onOpenGameCards?: () => void;
 }
 
-type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' | 'skyrunner3d' | 'rhythm' | 'gomoku' | 'breakout' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'racer' | 'csquiz' | 'blackjack' | 'bubble' | 'pinball' | 'cipher';
+type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' | 'skyrunner3d' | 'rhythm' | 'gomoku' | 'breakout' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'racer' | 'csquiz' | 'demidovich' | 'blackjack' | 'bubble' | 'pinball' | 'cipher';
 
 type ArcadeCategory = 'all' | 'flagship' | 'action' | 'board' | 'puzzle';
 
 const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; emoji: string }> = [
-  { id: 'all', label: '全部 25', emoji: '🕹️' },
+  { id: 'all', label: '全部 26', emoji: '🕹️' },
   { id: 'flagship', label: '大型/3D/竞速', emoji: '🌌' },
   { id: 'action', label: '动作/射击/音游', emoji: '⚡' },
   { id: 'board', label: '棋牌/桌游/大富翁', emoji: '🃏' },
@@ -51,7 +54,7 @@ const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; emoj
 ];
 
 const ARCADE_GAMES: Array<{
-  id: 'dungeon' | 'dorm' | 'skyrunner3d' | 'racer' | 'rhythm' | 'breakout' | 'gomoku' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'csquiz' | 'blackjack' | 'bubble' | 'pinball' | 'cipher' | 'liarsBar' | 'landlord' | 'pacman' | 'minesweeper';
+  id: 'dungeon' | 'dorm' | 'skyrunner3d' | 'racer' | 'rhythm' | 'breakout' | 'gomoku' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'csquiz' | 'demidovich' | 'blackjack' | 'bubble' | 'pinball' | 'cipher' | 'liarsBar' | 'landlord' | 'pacman' | 'minesweeper';
   category: Exclude<ArcadeCategory, 'all'>;
   emoji: string;
   title: string;
@@ -315,6 +318,17 @@ const ARCADE_GAMES: Array<{
     border: 'border-sky-300/85',
   },
   {
+    id: 'demidovich',
+    category: 'puzzle',
+    emoji: '📐',
+    title: '吉米多维奇 · LaTeX刷题',
+    tag: '数学分析·AI评阅',
+    difficulty: '全8章60道经典名题 · ★1 基础 → ★5 费曼大师',
+    desc: '实时 KaTeX 排版 + 24键快捷公式键盘 + 本地12点符号数值等价校验 / 大模型 AI 深度批改！',
+    gradient: 'from-amber-950/95 via-indigo-950/90 to-slate-950/95',
+    border: 'border-amber-300/85',
+  },
+  {
     id: 'blackjack',
     category: 'board',
     emoji: '🃏',
@@ -391,7 +405,7 @@ export function FurryArcadeHubModal({
                     🕹️ 东东福瑞像素游艺厅
                   </h2>
                   <p className="text-[11px] font-semibold text-violet-200/80">
-                    全站 25 款完整内置游戏（含 Three.js 3D / 6室激光解谜 / 物理弹珠台 / 泡泡龙 / 21点 / 计科刷题）· 共享 🍯
+                    全站 26 款完整内置游戏（含 吉米多维奇数学分析 / Three.js 3D / 6室激光解谜 / 物理弹珠台 / 泡泡龙 / 计科刷题）· 共享 🍯
                   </p>
                 </div>
               </div>
@@ -642,6 +656,30 @@ export function FurryArcadeHubModal({
           character={character}
           onClose={handleCloseMini}
         />
+      )}
+      {activeMini === 'demidovich' && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b1022]/85 p-4 backdrop-blur-xs">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-300/80 bg-[#12142b] px-7 py-5 text-center shadow-2xl">
+                <div className="flex items-center gap-2 text-2xl animate-pulse">
+                  <span>📐</span>
+                  <span>∫</span>
+                  <span>✨</span>
+                </div>
+                <div className="text-sm font-black tracking-wide text-amber-200">
+                  加载吉米多维奇数学分析 LaTeX 自习室中...
+                </div>
+              </div>
+            </div>
+          }
+        >
+          <FurryDemidovichModal
+            open
+            character={character}
+            onClose={handleCloseMini}
+          />
+        </Suspense>
       )}
       {activeMini === 'blackjack' && (
         <FurryBlackjackModal

@@ -33,14 +33,14 @@ export function Navbar() {
     }`;
 
   const mobileLinkClass = (active: boolean) =>
-    `inline-flex min-w-0 items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
+    `inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-xs font-bold whitespace-nowrap transition-colors active:scale-[0.98] ${
       active
         ? 'border-amber-950/70 bg-amber-400 text-amber-950 shadow-[1.5px_1.5px_0_0_rgba(69,26,3,0.6)] dark:border-amber-300/70'
         : 'border-transparent text-zinc-700 hover:bg-amber-100/75 hover:text-amber-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-amber-200'
     }`;
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b-2 border-amber-950/15 bg-amber-50/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95">
+    <header className="no-print safe-pt sticky top-0 z-30 border-b-2 border-amber-950/15 bg-amber-50/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95">
       <div className="mx-auto max-w-6xl px-3 sm:px-6">
         <div className="flex h-14 items-center justify-between gap-2 md:h-16 md:gap-3">
           <Link to="/" className="group flex min-w-0 items-center gap-2 sm:gap-2.5">
@@ -70,10 +70,11 @@ export function Navbar() {
           <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
             <Link
               to="/"
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-950 bg-amber-300 px-2.5 py-1.5 text-xs font-black tracking-wide whitespace-nowrap text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[3px_3px_0_0_#451a03] active:translate-y-0 active:shadow-[1px_1px_0_0_#451a03] lg:gap-1.5 lg:px-3 lg:text-sm dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[2px_2px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border-2 border-amber-950 bg-amber-300 px-2.5 py-1.5 text-xs font-black tracking-wide whitespace-nowrap text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[3px_3px_0_0_#451a03] active:translate-y-0 active:shadow-[1px_1px_0_0_#451a03] md:min-h-0 lg:gap-1.5 lg:px-3 lg:text-sm dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[2px_2px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
             >
               <span aria-hidden="true">🏡</span>
-              <span>返回像素小屋</span>
+              <span className="min-[390px]:hidden">回小屋</span>
+              <span className="hidden min-[390px]:inline">返回像素小屋</span>
             </Link>
 
             <nav aria-label="主导航" className="hidden md:flex md:items-center md:gap-1 lg:gap-1.5">
@@ -107,7 +108,7 @@ export function Navbar() {
               onClick={toggleDarkMode}
               title={darkMode ? '切换浅色模式' : '切换深色模式'}
               aria-label={darkMode ? '切换浅色模式' : '切换深色模式'}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-950/15 bg-white/70 text-zinc-700 transition-colors hover:bg-amber-100 sm:h-9 sm:w-9 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-950/15 bg-white/75 text-zinc-700 transition-colors hover:bg-amber-100 md:h-9 md:w-9 md:rounded-lg dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>

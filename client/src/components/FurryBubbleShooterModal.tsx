@@ -18,6 +18,16 @@ import {
   type PixelfxEffectEntity,
   type PixelfxKind,
 } from '../lib/pixelfxKineticVfx';
+import {
+  emitKoiBurst,
+  emitKoiSplash,
+  emitKoiTrail,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 
@@ -820,6 +830,8 @@ interface EngineState {
   vfx: PixelfxEffectEntity[];
   rings: PopRing[];
   sparks: SparkParticle[];
+  koiParticles: KoiParticle[];
+  shotTrailAccum: number;
   labels: FloatingLabel[];
   stars: BgStar[];
   score: number;
@@ -897,6 +909,8 @@ export function FurryBubbleShooterModal({
     vfx: [],
     rings: [],
     sparks: [],
+    koiParticles: [],
+    shotTrailAccum: 0,
     labels: [],
     stars: createBgStars(),
     score: 0,
@@ -1100,6 +1114,8 @@ export function FurryBubbleShooterModal({
       s.vfx = [];
       s.rings = [];
       s.sparks = [];
+      s.koiParticles = [];
+      s.shotTrailAccum = 0;
       s.labels = [];
       s.aimAngle = -Math.PI / 2;
       s.recoil = 0;
@@ -1281,6 +1297,8 @@ export function FurryBubbleShooterModal({
     s.vfx = [];
     s.rings = [];
     s.sparks = [];
+    s.koiParticles = [];
+    s.shotTrailAccum = 0;
     s.labels = [];
     s.aimAngle = -Math.PI / 2;
     s.currentColor = 0;
@@ -1482,9 +1500,10 @@ export function FurryBubbleShooterModal({
         s.shakeTime = cluster.length >= 5 ? 0.16 : 0.08;
         s.shakeMag = cluster.length >= 5 ? 4 : 2;
 
-        // Clear cluster & emit Pixelfx + sparks
+        // Clear cluster & emit Pixelfx + koi-density iridescent bubble pop rings + curved waterDrop splashes + color-matched starGlint bursts!
         let sumX = 0;
         let sumY = 0;
+        const perBubbleScale = cluster.length > 6 ? 0.72 : 1;
         for (let i = 0; i < cluster.length; i++) {
           const cell = cluster[i];
           s.grid[cell.r][cell.c] = null;
@@ -1503,6 +1522,43 @@ export function FurryBubbleShooterModal({
           });
           spawnSparks(pos.x, pos.y, colorMeta.base, colorMeta.light, 7);
 
+          // Curved waterDrop splash + iridescent soap bubbles + ripple shockRing
+          emitKoiSplash(
+            s.koiParticles,
+            pos.x,
+            pos.y,
+            colorMeta.base,
+            Math.max(6, Math.round(10 * perBubbleScale))
+          );
+          // Matching color starGlint burst + crisp concentric pop ring
+          emitKoiBurst(s.koiParticles, pos.x, pos.y, colorMeta.base, {
+            kind: 'starGlint',
+            count: Math.max(5, Math.round(9 * perBubbleScale)),
+            speed: 135,
+            coreColor: colorMeta.core,
+            ringRadius: 22,
+            gravity: 135,
+            withPaw: i === 0 && (s.combo >= 2 || cluster.length >= 5),
+          });
+          // Extra iridescent floating mini-bubbles popping outward
+          for (let b = 0; b < 2; b++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 40 + Math.random() * 65;
+            spawnKoiParticle(s.koiParticles, {
+              kind: 'bubble',
+              x: pos.x + (Math.random() - 0.5) * 10,
+              y: pos.y + (Math.random() - 0.5) * 10,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 20,
+              color: b === 0 ? colorMeta.light : colorMeta.base,
+              coreColor: '#ffffff',
+              size: 4.5 + Math.random() * 2.5,
+              maxLife: 0.55 + Math.random() * 0.3,
+              gravity: -28,
+              drag: 0.94,
+            });
+          }
+
           if (i === 0 || i % 2 === 0) {
             spawnVfx(
               cluster.length >= 5 || s.combo >= 2 ? 'magicNova' : 'critImpact',
@@ -1518,6 +1574,9 @@ export function FurryBubbleShooterModal({
 
         const avgX = sumX / cluster.length;
         const avgY = sumY / cluster.length;
+        if (s.combo >= 3 || cluster.length >= 6) {
+          emitKoiVictoryShower(s.koiParticles, avgX, avgY, Math.min(28, 16 + s.combo * 3));
+        }
         spawnLabel(
           avgX,
           avgY - 6,
@@ -1604,6 +1663,32 @@ export function FurryBubbleShooterModal({
             '#fde047',
             1.22
           );
+          // Celebratory victory shower with pawPrint & goldCoin sparkles for unattached bubble cascade!
+          const dropAvgX = dropSumX / detached.length;
+          const dropAvgY = dropSumY / detached.length;
+          emitKoiVictoryShower(
+            s.koiParticles,
+            dropAvgX,
+            dropAvgY,
+            Math.min(34, 16 + detached.length * 3)
+          );
+          for (let i = 0; i < Math.min(detached.length, 6); i++) {
+            const d = detached[i];
+            const dMeta = BUBBLE_COLORS[d.color];
+            spawnKoiParticle(s.koiParticles, {
+              kind: i % 2 === 0 ? 'pawPrint' : 'goldCoin',
+              x: d.x,
+              y: d.y,
+              vx: (Math.random() - 0.5) * 90,
+              vy: -70 - Math.random() * 75,
+              color: i % 2 === 0 ? dMeta.light : '#facc15',
+              coreColor: '#fef9c3',
+              size: i % 2 === 0 ? 8 : 5.5,
+              maxLife: 0.8 + Math.random() * 0.35,
+              gravity: 160,
+              drag: 0.97,
+            });
+          }
         }
       } else {
         // Non-clearing shot
@@ -1683,6 +1768,7 @@ export function FurryBubbleShooterModal({
             0.7
           );
         }
+        emitKoiVictoryShower(s.koiParticles, CANNON_X, 190, 34);
 
         if (s.mode === 'stages') {
           const stage = STAGES[s.stageIndex];
@@ -1831,7 +1917,7 @@ export function FurryBubbleShooterModal({
         }
       }
 
-      // Update Spark Particles
+      // Update Spark & Koi-Density Micro-Pixel Particles
       for (let i = s.sparks.length - 1; i >= 0; i--) {
         const sp = s.sparks[i];
         sp.life -= dt;
@@ -1843,6 +1929,7 @@ export function FurryBubbleShooterModal({
           sp.y += sp.vy * dt;
         }
       }
+      updateKoiParticles(s.koiParticles, dt);
 
       // Update Falling Cascade Bubbles
       for (let i = s.falling.length - 1; i >= 0; i--) {
@@ -1896,12 +1983,26 @@ export function FurryBubbleShooterModal({
             shot.bounces += 1;
             playSfx('bounce');
             spawnSparks(PLAY_LEFT + 2, shot.y, '#38bdf8', '#e0f2fe', 5);
+            emitKoiBurst(s.koiParticles, PLAY_LEFT + 6, shot.y, '#38bdf8', {
+              kind: 'starGlint',
+              count: 6,
+              speed: 95,
+              ringRadius: 14,
+              gravity: 60,
+            });
           } else if (shot.x > maxBx) {
             shot.x = maxBx - (shot.x - maxBx);
             shot.vx = -Math.abs(shot.vx);
             shot.bounces += 1;
             playSfx('bounce');
             spawnSparks(PLAY_RIGHT - 2, shot.y, '#38bdf8', '#e0f2fe', 5);
+            emitKoiBurst(s.koiParticles, PLAY_RIGHT - 6, shot.y, '#38bdf8', {
+              kind: 'starGlint',
+              count: 6,
+              speed: 95,
+              ringRadius: 14,
+              gravity: 60,
+            });
           }
 
           // Top Ceiling Hit
@@ -1938,6 +2039,21 @@ export function FurryBubbleShooterModal({
         if (!snapped && s.shot) {
           s.shot.trail.push({ x: s.shot.x, y: s.shot.y });
           if (s.shot.trail.length > 9) s.shot.trail.shift();
+          // Delicate bubble / starGlint koi-density trail while flying!
+          s.shotTrailAccum += dt;
+          if (s.shotTrailAccum >= 0.018) {
+            s.shotTrailAccum = 0;
+            const shotMeta = BUBBLE_COLORS[s.shot.color];
+            const useBubble = Math.random() < 0.55;
+            emitKoiTrail(
+              s.koiParticles,
+              s.shot.x,
+              s.shot.y,
+              useBubble ? shotMeta.light : shotMeta.base,
+              useBubble ? 'bubble' : 'starGlint',
+              useBubble ? 3.8 : 3.4
+            );
+          }
         }
       }
     };
@@ -2184,7 +2300,7 @@ export function FurryBubbleShooterModal({
         drawPixelfxEffect(ctx, s.vfx[i], now);
       }
 
-      // 14. Pixel Sparks
+      // 14. Pixel Sparks & Koi-Density Micro-Pixel Particles
       for (let i = 0; i < s.sparks.length; i++) {
         const sp = s.sparks[i];
         ctx.globalAlpha = clamp(sp.life / sp.maxLife, 0, 1);
@@ -2194,6 +2310,7 @@ export function FurryBubbleShooterModal({
         ctx.fillRect(Math.round(sp.x), Math.round(sp.y), sp.size, sp.size);
       }
       ctx.globalAlpha = 1;
+      renderKoiParticles(ctx, s.koiParticles, now);
 
       // 15. Floating Score & Cascade Callouts
       for (let i = 0; i < s.labels.length; i++) {

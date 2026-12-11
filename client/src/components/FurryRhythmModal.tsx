@@ -14,6 +14,16 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { getCharacterSpriteCanvas, rect } from '../lib/pixelRenderer';
 import { drawPixelfxEffect, type PixelfxEffectEntity } from '../lib/pixelfxKineticVfx';
+import {
+  emitKoiBurst,
+  emitKoiElectricHit,
+  emitKoiTrail,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 
@@ -360,6 +370,8 @@ interface RuntimeEngineState {
   laneFlash: [number, number, number, number];
   laneMissShake: [number, number, number, number];
   particles: StarburstParticle[];
+  koiParticles: KoiParticle[];
+  trailAccum: number;
   pixelfxList: PixelfxEffectEntity[];
   callouts: FloatingCallout[];
   mascotNotes: MascotNoteIcon[];
@@ -1293,6 +1305,8 @@ function createInitialRuntime(song: SongDefinition, phase: GamePhase = 'select')
     laneFlash: [0, 0, 0, 0],
     laneMissShake: [0, 0, 0, 0],
     particles: [],
+    koiParticles: [],
+    trailAccum: 0,
     pixelfxList: [],
     callouts: [],
     mascotNotes: [],
@@ -1373,6 +1387,7 @@ function renderRhythmCanvas(
     rect(ctx, pt.x - pt.size * 0.5 + 1, pt.y - pt.size * 0.5 + 1, Math.max(2, pt.size - 2), Math.max(2, pt.size - 2), pt.color);
   }
   ctx.globalAlpha = 1;
+  renderKoiParticles(ctx, rt.koiParticles, nowMs);
 
   // 6. Floating judgment callout & center combo indicator
   if (rt.combo >= 2 && rt.phase === 'playing') {
@@ -2158,6 +2173,9 @@ export function FurryRhythmModal({
       }
 
       stopAudioEngine();
+      if (accuracy >= 65) {
+        emitKoiVictoryShower(rt.koiParticles, CANVAS_W * 0.5, HW_JUDGE_Y - 40, isFullCombo ? 38 : 26);
+      }
       if (!mutedRef.current) {
         soundEngine.playSecretUnlock();
       }
@@ -2217,6 +2235,20 @@ export function FurryRhythmModal({
             maxLife: 0.28,
           });
         }
+        for (let i = 0; i < 3; i++) {
+          spawnKoiParticle(rt.koiParticles, {
+            kind: 'crystalShard',
+            x: cx + (Math.random() - 0.5) * 14,
+            y: cy,
+            vx: (Math.random() - 0.5) * 90,
+            vy: -30 - Math.random() * 40,
+            color: '#fb7185',
+            coreColor: '#fecdd3',
+            size: 3.5,
+            maxLife: 0.32,
+            gravity: 210,
+          });
+        }
         return;
       }
 
@@ -2224,7 +2256,7 @@ export function FurryRhythmModal({
       rt.mascotBounce = judgment === 'PERFECT' ? 1.0 : 0.65;
       rt.mascotHappyTimer = 0.4;
 
-      // Spawn real pixelfx explosion right on the receptor!
+      // Spawn real pixelfx explosion + koi-density micro-pixel burst right on the receptor!
       rt.seedCounter += 1;
       if (judgment === 'PERFECT') {
         rt.pixelfxList.push({
@@ -2239,6 +2271,35 @@ export function FurryRhythmModal({
           maxLife: 0.34,
           seed: rt.seedCounter,
         });
+        // Radiant golden starGlint + shockRing + optional pawPrint when combo >= 10
+        emitKoiBurst(rt.koiParticles, cx, cy, isFever ? '#facc15' : '#fde047', {
+          kind: 'starGlint',
+          count: isFever ? 16 : 13,
+          speed: 155,
+          coreColor: '#ffffff',
+          ringRadius: isFever ? 32 : 26,
+          gravity: 75,
+          withPaw: rt.combo >= 10,
+        });
+        // Fluttering petals rising from receptor lane
+        const petalCount = isFever ? 6 : 4;
+        for (let i = 0; i < petalCount; i++) {
+          const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+          const spd = 75 + Math.random() * 95;
+          spawnKoiParticle(rt.koiParticles, {
+            kind: 'petal',
+            x: cx + (Math.random() - 0.5) * 18,
+            y: cy - 2,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 20,
+            color: i % 2 === 0 ? '#f472b6' : isFever ? '#fde047' : style.light,
+            coreColor: '#fff1f2',
+            size: 4.5 + Math.random() * 2,
+            maxLife: 0.58 + Math.random() * 0.32,
+            gravity: 55,
+            drag: 0.955,
+          });
+        }
       } else if (judgment === 'GREAT') {
         rt.pixelfxList.push({
           kind: 'magicNova',
@@ -2252,6 +2313,36 @@ export function FurryRhythmModal({
           maxLife: 0.28,
           seed: rt.seedCounter,
         });
+        // Vibrant cyan/pink electric hit + crystalShard burst
+        const accentCol = lane % 2 === 0 ? '#38bdf8' : '#f472b6';
+        emitKoiElectricHit(rt.koiParticles, cx, cy, accentCol, 9);
+        emitKoiBurst(rt.koiParticles, cx, cy, style.primary, {
+          kind: 'crystalShard',
+          count: 9,
+          speed: 125,
+          coreColor: style.light,
+          ringRadius: 20,
+          gravity: 110,
+        });
+      } else {
+        // GOOD hit: crisp cyan electric sparks + crystalShard burst
+        emitKoiElectricHit(rt.koiParticles, cx, cy, '#38bdf8', 6);
+        for (let i = 0; i < 4; i++) {
+          const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+          const spd = 65 + Math.random() * 75;
+          spawnKoiParticle(rt.koiParticles, {
+            kind: 'crystalShard',
+            x: cx + (Math.random() - 0.5) * 12,
+            y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color: lane % 2 === 0 ? '#38bdf8' : '#f472b6',
+            coreColor: '#ffffff',
+            size: 4,
+            maxLife: 0.34,
+            gravity: 120,
+          });
+        }
       }
 
       // Crisp pixel starburst particles
@@ -2629,7 +2720,7 @@ export function FurryRhythmModal({
         rt.eqBars[i] = Math.max(0.1, rt.eqBars[i] - dt * 1.9);
       }
 
-      // Update starburst particles
+      // Update starburst & koi-density micro-pixel particles
       for (let i = rt.particles.length - 1; i >= 0; i--) {
         const pt = rt.particles[i];
         pt.x += pt.vx * dt;
@@ -2637,6 +2728,45 @@ export function FurryRhythmModal({
         pt.vy += 260 * dt;
         pt.life -= dt;
         if (pt.life <= 0) rt.particles.splice(i, 1);
+      }
+      updateKoiParticles(rt.koiParticles, dt);
+
+      // Hold notes / high combo -> continuous glittering emitKoiTrail & rising ribbons from hit lane!
+      if (rt.phase === 'playing') {
+        rt.trailAccum += dt;
+        if (rt.trailAccum >= 0.045) {
+          rt.trailAccum = 0;
+          const isHighCombo = rt.combo >= 10;
+          const isFever = rt.combo >= FEVER_COMBO_THRESHOLD;
+          for (let l = 0; l < 4; l++) {
+            const lane = l as LaneIndex;
+            const held = rt.laneDown[lane];
+            const hotFlash = isHighCombo && rt.laneFlash[lane] > 0.22;
+            if (!held && !hotFlash) continue;
+            const lb = laneBoundsAtY(lane, HW_JUDGE_Y);
+            const style = LANES[lane];
+            const trailCol = isFever
+              ? FEVER_RAINBOW[(Math.floor(nowMs / 90) + lane) % FEVER_RAINBOW.length]
+              : style.primary;
+            const sx = lb.cx + (Math.random() - 0.5) * (lb.w * 0.55);
+            const sy = HW_JUDGE_Y - 6;
+            emitKoiTrail(rt.koiParticles, sx, sy, trailCol, 'starGlint', isFever ? 4.2 : 3.4);
+            // Rising fluttering glittering ribbon streaming upward along the hit lane
+            spawnKoiParticle(rt.koiParticles, {
+              kind: 'confettiRibbon',
+              x: sx,
+              y: sy,
+              vx: (Math.random() - 0.5) * 34,
+              vy: -(135 + Math.random() * 90),
+              color: isFever ? trailCol : style.light,
+              coreColor: '#ffffff',
+              size: isFever ? 5.2 : 4.2,
+              maxLife: 0.45 + Math.random() * 0.25,
+              gravity: -25,
+              drag: 0.96,
+            });
+          }
+        }
       }
 
       // Update pixelfx bursts

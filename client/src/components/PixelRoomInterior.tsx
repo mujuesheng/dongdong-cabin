@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  BookOpen,
   CloudRain,
   Compass,
   DoorOpen,
   KeyRound,
   Lock,
   Map as MapIcon,
+  Menu,
   Music,
   Paintbrush,
   PawPrint,
@@ -239,6 +241,20 @@ export function PixelRoomInterior({
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const stageScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    const el = stageScrollRef.current;
+    if (!el) return;
+    const raf = window.requestAnimationFrame(() => {
+      if (el.scrollWidth > el.clientWidth) {
+        el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) / 2);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [room]);
   const [chestModalOpen, setChestModalOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
   const [chestCode, setChestCode] = useState(['0', '0', '0']);
@@ -1120,10 +1136,16 @@ export function PixelRoomInterior({
     (b) => showAllTags || hoveredId === b.id || nearbyId === b.id || b.id === 'toDorm' || b.id === 'toDungeon'
   );
 
+  const hasMobileBadge = unclaimedAchievements > 0 || dailyFortuneReady;
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#1a1410]">
-      {/* Shared 16:9 cover container for 1:1 aligned 640x360 Canvas + SVG hitboxes */}
-      <div className="absolute top-1/2 left-1/2 aspect-video min-h-full min-w-full -translate-x-1/2 -translate-y-1/2">
+      {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, full-bleed cover on >= md */}
+      <div
+        ref={stageScrollRef}
+        className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:block md:overflow-hidden"
+      >
+        <div className="relative aspect-video h-full min-w-full shrink-0 md:absolute md:top-1/2 md:left-1/2 md:min-h-full md:min-w-full md:-translate-x-1/2 md:-translate-y-1/2">
         <canvas
           ref={canvasRef}
           width={HIRES_W}
@@ -1291,10 +1313,389 @@ export function PixelRoomInterior({
             </g>
           )}
         </svg>
+        </div>
       </div>
 
-      {/* ========== TOP-LEFT STARDEW HUD ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 flex items-center gap-1 rounded-xl px-2 py-1.5">
+      {/* ========== MOBILE COMPACT TOP HUD (< 768px) ========== */}
+      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex flex-col gap-1.5 md:hidden">
+        <div className="stardew-wood flex items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onOpenMap();
+              }}
+              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
+            >
+              <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+              <span>地图</span>
+            </button>
+
+            {onOpenArcade && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onOpenArcade();
+                }}
+                className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
+              >
+                <span>🕹️</span>
+                <span>游艺</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveModal('desk');
+              }}
+              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0 text-indigo-800" />
+              <span>笔记</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => triggerHotspot('door', false)}
+              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
+            >
+              <DoorOpen className="h-3.5 w-3.5 shrink-0 text-amber-900" />
+              <span>出门</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setMobileMenuOpen((v) => !v);
+            }}
+            aria-label="展开更多小屋功能"
+            aria-expanded={mobileMenuOpen}
+            className="stardew-btn relative inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap"
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            <span>更多</span>
+            {hasMobileBadge && !mobileMenuOpen && (
+              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-[#fffbeb] bg-rose-600 shadow animate-pulse" />
+            )}
+          </button>
+        </div>
+
+        <div className="pointer-events-none flex items-center justify-between gap-2 px-0.5">
+          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-[#8c5a2b]/80 bg-[#fdf2d0]/92 px-2 py-0.5 text-[11px] font-black text-[#451a03] shadow-sm backdrop-blur-xs">
+            <span>{roomTitle}</span>
+            <span className="opacity-35">|</span>
+            <span>{getTownSeasonMeta(season).emoji}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setShowAllTags((v) => !v);
+            }}
+            className={`stardew-btn pointer-events-auto inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black ${
+              showAllTags ? 'ring-2 ring-amber-700' : ''
+            }`}
+          >
+            <Compass className="h-3 w-3" />
+            <span>{showAllTags ? '隐藏提示' : '家具提示'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ========== MOBILE "更多功能" DRAWER (< 768px) ========== */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="更多小屋功能"
+        >
+          <div
+            className="stardew-wood safe-pb flex max-h-[84dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
+              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
+                <span>🏡 更多小屋功能</span>
+                <span className="rounded-md border border-[#b98344] bg-[#fff7dc] px-1.5 py-0.5 text-[11px] font-black text-[#7c3e0a]">
+                  {roomTitle}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭功能菜单"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    soundEngine.playClick();
+                    setActiveModal('bookshelf');
+                  }}
+                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                >
+                  <span className="text-base">📚</span>
+                  <span>书架资料</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    soundEngine.playClick();
+                    onOpenDecorator();
+                  }}
+                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                >
+                  <span className="text-base">🎨</span>
+                  <span>小屋装修</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    soundEngine.playClick();
+                    onOpenStudio('character');
+                  }}
+                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                >
+                  <span className="text-base">✨</span>
+                  <span>角色换装</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    soundEngine.playClick();
+                    if (onOpenTrophyHall) onOpenTrophyHall();
+                    else setJournalOpen(true);
+                  }}
+                  className="stardew-btn relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                >
+                  <span className="text-base">🏆</span>
+                  <span>成就殿堂</span>
+                  {unclaimedAchievements > 0 && (
+                    <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] text-white">
+                      {unclaimedAchievements}
+                    </span>
+                  )}
+                </button>
+                {onOpenDailyFortune && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenDailyFortune();
+                    }}
+                    className="stardew-btn relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">🎋</span>
+                    <span>每日签筒</span>
+                    {dailyFortuneReady && (
+                      <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse" />
+                    )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    soundEngine.playCatMeow();
+                    if (onOpenPetCare) onOpenPetCare();
+                    else onOpenStudio('pet');
+                  }}
+                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                >
+                  <span className="text-base">🐾</span>
+                  <span>萌宠小屋</span>
+                </button>
+                {onOpenTreasureHunt && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenTreasureHunt();
+                    }}
+                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">🗺️</span>
+                    <span>星穹秘宝</span>
+                  </button>
+                )}
+                {onOpenPassport && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenPassport();
+                    }}
+                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">🪪</span>
+                    <span>居民护照</span>
+                  </button>
+                )}
+                {onOpen3DViewer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpen3DViewer('avatar');
+                    }}
+                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">🧊</span>
+                    <span>3D 展柜</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onCycleSky();
+                  }}
+                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                >
+                  <span className="text-base">{skyMode === 'day' ? '☀️' : skyMode === 'sunset' ? '🌇' : '🌧️'}</span>
+                  <span>{weatherName}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setSeason(cycleTownSeason());
+                  }}
+                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                >
+                  <span className="text-base">{getTownSeasonMeta(season).emoji}</span>
+                  <span>四季·{getTownSeasonMeta(season).shortLabel}</span>
+                </button>
+                {onTakePhoto && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playSecretUnlock();
+                      const snap = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
+                      onTakePhoto(snap, roomTitle);
+                    }}
+                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">📸</span>
+                    <span>拍立得</span>
+                  </button>
+                )}
+                {onOpenMusicBox && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenMusicBox();
+                    }}
+                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">🎹</span>
+                    <span>八音盒</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    worldBgmEngine.unlock();
+                    if (onOpenJukebox) {
+                      soundEngine.playClick();
+                      onOpenJukebox();
+                    } else {
+                      worldBgmEngine.toggleMute();
+                    }
+                  }}
+                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                >
+                  <span className="text-base">{musicOn ? '🎵' : '🔇'}</span>
+                  <span>点唱机</span>
+                </button>
+                {onOpenDailyNews && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenDailyNews();
+                    }}
+                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">📰</span>
+                    <span>小镇日报</span>
+                  </button>
+                )}
+                {onOpenGuestbook && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenGuestbook();
+                    }}
+                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">📮</span>
+                    <span>访客留言</span>
+                  </button>
+                )}
+                {onOpenGuide && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenGuide();
+                    }}
+                    className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  >
+                    <span className="text-base">📖</span>
+                    <span>漫游指南</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    soundEngine.playClick();
+                    navigate('/admin');
+                  }}
+                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                >
+                  <span className="text-base">🔑</span>
+                  <span>屋主后台</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========== DESKTOP TOP-LEFT STARDEW HUD (>= 768px) ========== */}
+      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1 rounded-xl px-2 py-1.5 md:flex">
         <button
           type="button"
           onClick={() => {
@@ -1401,8 +1802,8 @@ export function PixelRoomInterior({
         <span className="hidden px-1 text-xs font-black whitespace-nowrap opacity-85 xl:inline">{roomTitle}</span>
       </div>
 
-      {/* ========== TOP-RIGHT STARDEW HUD ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 flex items-center gap-1 rounded-xl px-2 py-1.5">
+      {/* ========== DESKTOP TOP-RIGHT STARDEW HUD (>= 768px) ========== */}
+      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1 rounded-xl px-2 py-1.5 md:flex">
         {onOpenDailyFortune && (
           <button
             type="button"
@@ -1585,18 +1986,50 @@ export function PixelRoomInterior({
         </button>
       </div>
 
-      {/* Concise Bottom-Left Indoor Hint Bar */}
+      {/* Concise Bottom-Left Indoor Hint Bar (>= 768px) */}
       {!dialogue && (
-        <div className="pointer-events-none fixed bottom-3 left-4 z-20 hidden rounded-lg border border-[#593318]/60 bg-[#fdf2d0]/85 px-2.5 py-1 text-[11px] font-bold text-[#451a03] shadow-sm sm:block">
+        <div className="pointer-events-none fixed bottom-3 left-4 z-20 hidden rounded-lg border border-[#593318]/60 bg-[#fdf2d0]/85 px-2.5 py-1 text-[11px] font-bold text-[#451a03] shadow-sm md:block">
           WASD / 点击散步 · 点击家具 / 挂画 / 阁楼404门 ·{' '}
           <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">E</span> 互动 ·{' '}
           <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">Ctrl+K</span> 快捷传送
         </div>
       )}
 
-      {/* Bottom-Right Utility Strip: Emote Picker + Daily News + 4-Season Switcher + Room Switcher */}
+      {/* Mobile Bottom Room Switcher & Touch Hint (< 768px) */}
       {!dialogue && !resting && (
-        <div className="fixed right-4 bottom-3 z-20 flex items-center gap-1.5">
+        <div className="fixed right-2.5 bottom-[max(0.6rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1.5 md:hidden">
+          <div className="pointer-events-none rounded-full border border-[#593318]/50 bg-[#fdf2d0]/88 px-3 py-0.5 text-[10px] font-bold text-[#451a03] shadow-xs backdrop-blur-xs">
+            点击家具互动 · 左右滑动探索房间
+          </div>
+          <div className="stardew-wood flex w-full max-w-sm items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
+            {([
+              ['living', '🛋️ 客厅'],
+              ['loft', '🎮 阁楼'],
+              ['sunroom', '🌿 花房'],
+            ] as [IndoorRoom, string][]).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onChangeZone(id);
+                }}
+                className={`min-h-[38px] flex-1 rounded-lg px-2 py-1 text-xs font-black whitespace-nowrap transition-all ${
+                  room === id
+                    ? 'border-2 border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-xs'
+                    : 'text-[#6b3e1f] hover:bg-[#fcecc9]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Bottom-Right Utility Strip (>= 768px) */}
+      {!dialogue && !resting && (
+        <div className="fixed right-4 bottom-3 z-20 hidden items-center gap-1.5 md:flex">
           <div className="relative">
             {emotePickerOpen && (
               <div className="stardew-wood absolute right-0 bottom-full mb-2 flex w-44 flex-col gap-1 rounded-xl p-1.5 shadow-xl">
@@ -1692,7 +2125,7 @@ export function PixelRoomInterior({
       {dialogue && (
         <div
           onClick={() => setDialogue(null)}
-          className="stardew-wood fixed right-4 bottom-5 left-4 z-30 mx-auto max-w-2xl cursor-pointer rounded-2xl p-4"
+          className="stardew-wood fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-30 mx-auto max-w-2xl cursor-pointer rounded-2xl p-3.5 sm:right-4 sm:bottom-5 sm:left-4 sm:p-4"
         >
           <div className="flex items-start gap-3.5">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-2xl">
@@ -1722,11 +2155,11 @@ export function PixelRoomInterior({
       {/* Mystery Chest Puzzle Modal */}
       {chestModalOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs sm:p-4"
           onClick={() => setChestModalOpen(false)}
         >
           <div
-            className={`stardew-wood w-full max-w-sm rounded-2xl p-6 ${chestShake ? 'translate-x-1' : ''}`}
+            className={`stardew-wood max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-2xl p-5 sm:p-6 ${chestShake ? 'translate-x-1' : ''}`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -1792,10 +2225,10 @@ export function PixelRoomInterior({
       {/* Exploration Journal Modal */}
       {journalOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs sm:p-4"
           onClick={() => setJournalOpen(false)}
         >
-          <div className="stardew-wood w-full max-w-md rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="stardew-wood max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl p-4 sm:p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b-2 border-[#c89454] pb-3">
               <div className="flex items-center gap-2 text-base font-black">
                 <Trophy className="h-5 w-5 text-amber-700" />

@@ -505,28 +505,31 @@ export function WorldMapModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3.5 backdrop-blur-xs"
+      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 backdrop-blur-xs sm:p-3.5"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label="东东的小世界像素探险全图"
     >
       <div
-        className="stardew-wood flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
+        className="stardew-wood flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Gilded Wooden Cartographer Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#a87236] bg-gradient-to-r from-[#f3d499] via-[#fbedc8] to-[#efd092] px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-black text-[#3b200e] sm:text-base">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#a87236] bg-[#fff7df] text-base shadow-xs">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#a87236] bg-gradient-to-r from-[#f3d499] via-[#fbedc8] to-[#efd092] px-3 py-2 sm:px-5 sm:py-2.5">
+          <div className="flex min-w-0 items-center gap-2 text-xs font-black text-[#3b200e] sm:text-base">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#a87236] bg-[#fff7df] text-base shadow-xs">
               <Compass className="h-4 w-4 text-[#9a3412]" />
             </span>
-            <span className="tracking-wide">东东的小世界 · 手绘探险全图</span>
+            <span className="truncate tracking-wide">
+              <span className="sm:hidden">像素探险全图</span>
+              <span className="hidden sm:inline">东东的小世界 · 手绘探险全图</span>
+            </span>
             <span className="hidden rounded-full border border-[#c08b4a] bg-[#fff9e8] px-2.5 py-0.5 text-[11px] font-extrabold text-[#75451d] md:inline">
               {seasonMeta.emoji} {seasonMeta.label} · {WORLD_ZONES.length} 大场景 · 点击地标瞬移
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {onOpen3DIsland && (
               <button
                 type="button"
@@ -534,11 +537,12 @@ export function WorldMapModal({
                   soundEngine.playSecretUnlock();
                   onOpen3DIsland();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-indigo-400/90 bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:brightness-110"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border-2 border-indigo-400/90 bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 px-2.5 py-1.5 text-[11px] font-black text-white shadow-sm transition hover:brightness-110 sm:min-h-0 sm:gap-1.5 sm:px-3 sm:text-xs"
               >
                 <span>🌍</span>
-                <span>3D 浮空岛沙盘</span>
-                <span className="rounded bg-amber-300/95 px-1 py-0.5 text-[9px] font-black text-slate-950">
+                <span className="sm:hidden">3D 浮空岛</span>
+                <span className="hidden sm:inline">3D 浮空岛沙盘</span>
+                <span className="hidden rounded bg-amber-300/95 px-1 py-0.5 text-[9px] font-black text-slate-950 sm:inline">
                   3D
                 </span>
               </button>
@@ -546,7 +550,7 @@ export function WorldMapModal({
             <button
               type="button"
               onClick={handleClose}
-              className="rounded-lg border border-[#b98344]/60 bg-[#fff7e2]/70 p-1.5 text-[#593318] transition-colors hover:bg-[#593318]/15"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2]/80 text-[#593318] transition-colors hover:bg-[#593318]/15 sm:h-8 sm:w-8"
               aria-label="关闭世界地图"
             >
               <X className="h-4 w-4" />
@@ -556,10 +560,15 @@ export function WorldMapModal({
 
         {/* Illustrated Antique-Parchment × Bioluminescent-Abyss RPG World Map */}
         <div className="min-h-0 flex-1 overflow-y-auto bg-[#23170f] p-2 sm:p-3">
-          <div className="relative overflow-hidden rounded-xl border-2 border-[#a87236] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)]">
+          {/* Mobile horizontal pan hint */}
+          <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-bold text-amber-200/85 md:hidden">
+            <span>👈 左右滑动浏览全图，点击地标瞬移 👉</span>
+            <span>{seasonMeta.emoji} {seasonMeta.shortLabel}季</span>
+          </div>
+          <div className="no-scrollbar touch-pan-x-smooth relative overflow-x-auto rounded-xl border-2 border-[#a87236] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] sm:overflow-hidden">
             <svg
               viewBox="0 0 860 492"
-              className="block h-auto w-full select-none"
+              className="block h-auto w-[660px] min-w-[660px] select-none sm:w-full sm:min-w-0"
               xmlns="http://www.w3.org/2000/svg"
             >
               <defs>
@@ -1369,16 +1378,84 @@ export function WorldMapModal({
               ))}
             </svg>
           </div>
+
+          {/* Mobile Quick-Jump Pills for all 11 zones (< 768px) */}
+          <div className="mt-2.5 space-y-2 rounded-xl border border-[#8c5a2b]/60 bg-[#2f1f14]/90 p-2.5 md:hidden">
+            <div>
+              <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
+                🌿 户外 6 大场景 · 一键瞬移
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {OUTDOOR_PINS.map((pin) => {
+                  const active = currentZone === pin.id;
+                  return (
+                    <button
+                      key={pin.id}
+                      type="button"
+                      onClick={() => handleGo(pin.id)}
+                      className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 text-xs font-black transition-all ${
+                        active
+                          ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-sm'
+                          : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
+                      }`}
+                    >
+                      <span>{pin.emoji}</span>
+                      <span className="truncate">{pin.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
+                🏡 室内房间 & 地下秘境
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {INDOOR_PINS.map((pin) => {
+                  const active = currentZone === pin.id;
+                  return (
+                    <button
+                      key={pin.id}
+                      type="button"
+                      onClick={() => handleGo(pin.id)}
+                      className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 text-xs font-black transition-all ${
+                        active
+                          ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-sm'
+                          : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
+                      }`}
+                    >
+                      <span>{pin.emoji}</span>
+                      <span className="truncate">{pin.label}</span>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => handleGo('dungeon')}
+                  className={`col-span-3 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-all ${
+                    isDungeonCurrent
+                      ? 'border-indigo-300 bg-indigo-600 text-white'
+                      : 'border-indigo-500/80 bg-[#18173b] text-indigo-100 active:scale-[0.98]'
+                  }`}
+                >
+                  <span>🐾</span>
+                  <span>福瑞的地牢冒险 · 24生态肉鸽</span>
+                  {isDungeonCurrent && <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px]">当前</span>}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Bottom Cartographer Info & Quick-Teleport Legend Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-4 py-2.5 text-[#3d2210] sm:px-5">
+        <div className="flex shrink-0 flex-col gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-2.5 text-[#3d2210] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#8c5a2b] bg-[#fff9eb] text-xl shadow-xs">
               {zoneMeta.emoji}
             </span>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-black sm:text-sm">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-black sm:text-sm">
                 <span>{zoneMeta.name}</span>
                 {zoneMeta.id === currentZone && (
                   <span className="inline-flex items-center gap-0.5 rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-black text-white">
@@ -1399,7 +1476,7 @@ export function WorldMapModal({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#754822]">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[#754822] sm:gap-2">
             {onOpenArcade && (
               <button
                 type="button"
@@ -1407,11 +1484,11 @@ export function WorldMapModal({
                   soundEngine.playDoorOpen();
                   onOpenArcade();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-fuchsia-500/80 bg-[#231042] px-3 py-1.5 text-xs font-black text-fuchsia-100 shadow-sm transition hover:bg-fuchsia-900"
+                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-fuchsia-500/80 bg-[#231042] px-3 py-1.5 text-xs font-black text-fuchsia-100 shadow-sm transition hover:bg-fuchsia-900 sm:min-h-0 sm:flex-initial"
               >
                 <span>🕹️</span>
-                <span>福瑞游艺厅 (25款游戏)</span>
-                <span className="rounded bg-amber-400/25 px-1.5 py-0.5 text-[9px] text-amber-200">
+                <span className="truncate">福瑞游艺厅 (25款)</span>
+                <span className="hidden rounded bg-amber-400/25 px-1.5 py-0.5 text-[9px] text-amber-200 sm:inline">
                   HOT
                 </span>
               </button>
@@ -1421,15 +1498,16 @@ export function WorldMapModal({
               onClick={() => handleGo('dorm')}
               onMouseEnter={() => setHoveredZone('dorm')}
               onMouseLeave={() => setHoveredZone(null)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black shadow-sm transition ${
+              className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
                 currentZone === 'dorm'
                   ? 'border-violet-300 bg-violet-700 text-white'
                   : 'border-violet-500/80 bg-[#1e153a] text-violet-100 hover:bg-violet-900'
               }`}
             >
               <span>🌙</span>
-              <span>躺平发育 · 猛鬼宿舍</span>
-              <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] text-amber-200">
+              <span className="truncate">猛鬼宿舍</span>
+              <span className="hidden sm:inline">· 躺平发育</span>
+              <span className="hidden rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] text-amber-200 sm:inline">
                 NEW
               </span>
             </button>

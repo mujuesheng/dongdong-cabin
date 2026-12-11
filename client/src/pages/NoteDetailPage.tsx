@@ -15,9 +15,11 @@ import {
   Download,
   Eye,
   FileText,
+  List,
   Paperclip,
   PenSquare,
   Share2,
+  X,
 } from 'lucide-react';
 import { api, formatDate, getNoteDownloadUrl } from '../lib/api';
 import { useApp } from '../context/AppContext';
@@ -180,8 +182,8 @@ function StudyCodeBlock({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="group relative my-5 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-sm">
-      <div className="no-print flex items-center justify-between border-b border-zinc-800/90 bg-zinc-900/90 px-3.5 py-2">
+    <div className="group relative my-5 max-w-full overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-sm">
+      <div className="no-print flex items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-900/90 px-3 py-2 sm:px-3.5">
         <div className="flex items-center gap-2">
           <span className="flex items-center gap-1.5" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-rose-500/75" />
@@ -206,7 +208,7 @@ function StudyCodeBlock({ children }: { children: React.ReactNode }) {
           {copied ? '✓ 已复制' : '📋 复制代码'}
         </button>
       </div>
-      <pre className="!my-0 overflow-x-auto !bg-transparent !p-4 text-sm leading-relaxed">
+      <pre className="!my-0 max-w-full overflow-x-auto !bg-transparent !p-3.5 text-[13px] leading-relaxed sm:!p-4 sm:text-sm">
         {children}
       </pre>
     </div>
@@ -241,7 +243,7 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
   };
 
   return (
-    <div className="prose prose-zinc max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 dark:prose-a:text-indigo-400 prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-4 prose-blockquote:py-1 dark:prose-blockquote:bg-indigo-950/20 prose-table:overflow-hidden prose-table:rounded-lg">
+    <div className="prose prose-sm prose-zinc max-w-none break-words sm:prose-base dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 prose-a:break-words dark:prose-a:text-indigo-400 prose-img:max-w-full prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:rounded-r-lg prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 prose-blockquote:px-3.5 prose-blockquote:py-1 sm:prose-blockquote:px-4 dark:prose-blockquote:bg-indigo-950/20">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
@@ -263,6 +265,13 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
             <h3 id={nextHeadingId(3, children)} {...props}>
               {children}
             </h3>
+          ),
+          table: ({ children, ...props }) => (
+            <div className="my-5 max-w-full overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800">
+              <table className="!my-0 w-full" {...props}>
+                {children}
+              </table>
+            </div>
           ),
           pre: ({ children }) => <StudyCodeBlock>{children}</StudyCodeBlock>,
           img: ({ src, alt, ...props }) => (
@@ -307,6 +316,7 @@ export function NoteDetailPage() {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [activeHeadingId, setActiveHeadingId] = useState('');
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const [previewResource, setPreviewResource] = useState<ResourceItem | null>(null);
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
@@ -320,6 +330,7 @@ export function NoteDetailPage() {
     setScrollProgress(0);
     setActiveHeadingId('');
     setMobileTocOpen(false);
+    setMobileDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
 
     api
@@ -434,6 +445,7 @@ export function NoteDetailPage() {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       setActiveHeadingId(targetId);
       setMobileTocOpen(false);
+      setMobileDrawerOpen(false);
       window.history.replaceState(null, '', `#${targetId}`);
     }
   }, []);
@@ -509,13 +521,13 @@ export function NoteDetailPage() {
         />
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-6xl overflow-x-clip px-3 py-5 pb-20 sm:px-6 sm:py-8 lg:pb-10">
         {/* Top action toolbar */}
-        <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="no-print mb-5 flex flex-col gap-2.5 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/notes"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               返回笔记列表
@@ -523,17 +535,17 @@ export function NoteDetailPage() {
 
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border-2 border-amber-950 bg-amber-300 px-3 py-1 text-xs font-extrabold tracking-wide text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[3px_3px_0_0_#451a03] active:translate-y-0 dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[2px_2px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-amber-950 bg-amber-300 px-3 py-1.5 text-xs font-extrabold tracking-wide text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[3px_3px_0_0_#451a03] active:translate-y-0 sm:min-h-0 sm:rounded-lg sm:py-1 dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[2px_2px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
             >
               🏡 返回东东小屋
             </Link>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
             <button
               type="button"
               onClick={handleCopyLink}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <Share2 className="h-3.5 w-3.5" />
               分享链接
@@ -542,7 +554,7 @@ export function NoteDetailPage() {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-amber-700 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-900 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-amber-700 dark:hover:bg-zinc-800"
             >
               🖨️ 打印/PDF
             </button>
@@ -553,7 +565,7 @@ export function NoteDetailPage() {
               onClick={() =>
                 setNote((prev) => (prev ? { ...prev, downloads: prev.downloads + 1 } : prev))
               }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-indigo-500"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-indigo-500 sm:min-h-0 sm:rounded-lg sm:py-1.5"
             >
               <Download className="h-3.5 w-3.5" />
               下载 Markdown
@@ -562,7 +574,7 @@ export function NoteDetailPage() {
             {auth.authenticated && (
               <Link
                 to={`/admin/notes/${note.id}/edit`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700 sm:min-h-0 sm:rounded-lg sm:py-1.5 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
               >
                 <PenSquare className="h-3.5 w-3.5" />
                 编辑
@@ -623,9 +635,9 @@ export function NoteDetailPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12">
           {/* Main article */}
-          <article className="rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-xs sm:p-10 lg:col-span-9 dark:border-zinc-800 dark:bg-zinc-900">
+          <article className="min-w-0 overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-xs sm:p-8 lg:col-span-9 lg:p-10 dark:border-zinc-800 dark:bg-zinc-900">
             {/* Header metadata */}
             <header className="border-b border-zinc-200/80 pb-6 dark:border-zinc-800">
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -853,6 +865,128 @@ export function NoteDetailPage() {
             </div>
           </aside>
         </div>
+
+        {/* Floating Mobile / Tablet TOC Trigger & Back-to-Top (< 1024px) */}
+        {(headings.length > 0 || scrollProgress > 12) && (
+          <div className="no-print fixed right-3.5 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex items-center gap-2 lg:hidden">
+            {scrollProgress > 12 && (
+              <button
+                type="button"
+                onClick={handleScrollTop}
+                aria-label="回到顶部"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-200/90 bg-white/95 text-zinc-700 shadow-lg backdrop-blur-md transition-transform active:scale-95 dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-200"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+            )}
+            {headings.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(true)}
+                aria-label="打开本篇目录"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border-2 border-indigo-500/80 bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-indigo-600/25 transition-transform active:scale-95 dark:border-indigo-400/70 dark:bg-indigo-500"
+              >
+                <List className="h-4 w-4 shrink-0" />
+                <span>📑 目录</span>
+                <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums">
+                  {Math.round(scrollProgress)}%
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Mobile / Tablet Slide-Up Table of Contents Drawer (< 1024px) */}
+        {mobileDrawerOpen && headings.length > 0 && (
+          <div
+            className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-xs lg:hidden"
+            onClick={() => setMobileDrawerOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="本篇目录导航"
+          >
+            <div
+              className="safe-pb flex max-h-[78dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border-t border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex shrink-0 items-center justify-between border-b border-zinc-200/80 px-5 py-3.5 dark:border-zinc-800">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    📑 本篇目录
+                  </span>
+                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 tabular-nums dark:bg-zinc-800 dark:text-zinc-300">
+                    {headings.length} 节 · {Math.round(scrollProgress)}%
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  aria-label="关闭目录"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="h-1 w-full shrink-0 bg-zinc-100 dark:bg-zinc-800">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-400 to-indigo-600 transition-[width] duration-100"
+                  style={{ width: `${scrollProgress}%` }}
+                />
+              </div>
+
+              <nav
+                aria-label="移动端文章目录"
+                className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-3 text-sm"
+              >
+                {headings.map((h) => {
+                  const isActive = activeHeadingId === h.id;
+                  return (
+                    <a
+                      key={h.id}
+                      href={`#${h.id}`}
+                      onClick={(e) => handleTocClick(e, h.id)}
+                      className={`flex min-h-[42px] items-center rounded-xl border-l-2 py-2 transition-colors ${
+                        h.level === 1
+                          ? 'px-3 font-bold'
+                          : h.level === 2
+                          ? 'pr-3 pl-5 font-medium'
+                          : 'pr-3 pl-8 text-xs'
+                      } ${
+                        isActive
+                          ? 'border-indigo-600 bg-indigo-50/90 font-semibold text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/60 dark:text-indigo-300'
+                          : 'border-transparent text-zinc-700 hover:bg-zinc-100/80 dark:text-zinc-300 dark:hover:bg-zinc-800/70'
+                      }`}
+                    >
+                      <span className="truncate">{h.text}</span>
+                    </a>
+                  );
+                })}
+              </nav>
+
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-200/80 px-4 py-2.5 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    handleScrollTop();
+                  }}
+                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" />
+                  回到顶部
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  className="inline-flex min-h-[40px] flex-1 items-center justify-center rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  继续阅读
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <PreviewModal
           resource={previewResource}

@@ -1,0 +1,1680 @@
+/**
+ * Hybrid LaTeX + AI Auto-Grading Engine for 《吉米多维奇数学分析》
+ *
+ * - Mode 1 (Local Mathematical & Symbolic-Numeric Grader):
+ *   Pure TypeScript recursive-descent LaTeX-to-AST parser & evaluator
+ *   (strictly AST-interpreted without dynamic JS code execution), works 100% offline & on GitHub Pages.
+ * - Mode 2 (External LLM AI Deep Grader):
+ *   Optional user-supplied API key (DeepSeek / OpenAI / Gemini / Custom OpenAI-compatible)
+ *   stored in localStorage, with strict JSON validation and automatic graceful fallback to Mode 1.
+ */
+
+import katex from 'katex';
+import type { DemidovichProblem } from './demidovichBank';
+
+// ============================================================================
+// 1. Public Types & AI Grader Configuration
+// ============================================================================
+
+export type GraderMode = 'local' | 'ai';
+export type AiProviderId = 'deepseek' | 'openai' | 'gemini' | 'custom';
+
+export interface AiGraderConfig {
+  mode: GraderMode;
+  provider: AiProviderId;
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+}
+
+export interface DemidovichStepResult {
+  label: string;
+  hit: boolean;
+  tip: string;
+}
+
+export interface DemidovichGradeBreakdown {
+  method: number; // 0..25
+  steps: number; // 0..30
+  answer: number; // 0..35
+  latex: number; // 0..10
+}
+
+export interface DemidovichGradeReport {
+  mode: GraderMode;
+  totalScore: number; // 0..100
+  grade: 'S' | 'A' | 'B' | 'C' | 'D';
+  passed: boolean;
+  verdictTitle: string;
+  summary: string;
+  breakdown: DemidovichGradeBreakdown;
+  finalAnswerMatched: boolean | null;
+  extractedCandidate?: string;
+  constantCMissing?: boolean;
+  stepResults: DemidovichStepResult[];
+  suggestions: string[];
+  aiNote?: string;
+}
+
+export const AI_PROVIDER_PRESETS: Readonly<
+  Record<AiProviderId, { label: string; baseUrl: string; model: string; hint: string }>
+> = {
+  deepseek: {
+    label: 'DeepSeek (推荐)',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+    hint: '兼容 OpenAI 接口，性价比高，数学推理稳健',
+  },
+  openai: {
+    label: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+    hint: '标准 OpenAI Chat Completions 接口',
+  },
+  gemini: {
+    label: 'Google Gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    model: 'gemini-2.0-flash',
+    hint: '使用 Gemini REST generateContent 接口',
+  },
+  custom: {
+    label: '自定义 OpenAI 兼容网关',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+    hint: '支持任意 OpenAI 协议中转 / 本地 Ollama / vLLM',
+  },
+};
+
+const AI_CONFIG_STORAGE_KEY = 'dongdong_demidovich_ai_cfg_v1';
+
+export function getDefaultAiConfig(): AiGraderConfig {
+  return {
+    mode: 'local',
+    provider: 'deepseek',
+    apiKey: '',
+    baseUrl: AI_PROVIDER_PRESETS.deepseek.baseUrl,
+    model: AI_PROVIDER_PRESETS.deepseek.model,
+  };
+}
+
+export function loadAiGraderConfig(): AiGraderConfig {
+  const def = getDefaultAiConfig();
+  if (typeof window === 'undefined') return def;
+  try {
+    const raw = window.localStorage.getItem(AI_CONFIG_STORAGE_KEY);
+    if (!raw) return def;
+    const parsed = JSON.parse(raw) as Partial<AiGraderConfig>;
+    const provider: AiProviderId =
+      parsed.provider === 'deepseek' ||
+      parsed.provider === 'openai' ||
+      parsed.provider === 'gemini' ||
+      parsed.provider === 'custom'
+        ? parsed.provider
+        : def.provider;
+    return {
+      mode: parsed.mode === 'ai' ? 'ai' : 'local',
+      provider,
+      apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
+      baseUrl:
+        typeof parsed.baseUrl === 'string' && parsed.baseUrl.trim()
+          ? parsed.baseUrl.trim()
+          : AI_PROVIDER_PRESETS[provider].baseUrl,
+      model:
+        typeof parsed.model === 'string' && parsed.model.trim()
+          ? parsed.model.trim()
+          : AI_PROVIDER_PRESETS[provider].model,
+    };
+  } catch {
+    return def;
+  }
+}
+
+export function saveAiGraderConfig(cfg: AiGraderConfig): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify(cfg));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+// ============================================================================
+// 2. Safe Mixed Chinese + KaTeX Renderer
+// ============================================================================
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderProseSegment(segment: string): string {
+  // Replace escaped \$ with literal $
+  const unescaped = segment.replace(/\\\$/g, '$');
+  return escapeHtml(unescaped).replace(/\n/g, '<br/>');
+}
+
+/**
+ * Safely renders mixed Chinese prose + `$$...$$` display math + `$...$` inline math
+ * to HTML using KaTeX (`throwOnError: true`), collecting all parse errors without crashing.
+ */
+export function renderMixedLatexToHtml(text: string): { html: string; errors: string[] } {
+  const errors: string[] = [];
+  if (!text) return { html: '', errors };
+
+  const out: string[] = [];
+  let i = 0;
+  const n = text.length;
+  let proseBuf = '';
+
+  const flushProse = () => {
+    if (proseBuf) {
+      out.push(renderProseSegment(proseBuf));
+      proseBuf = '';
+    }
+  };
+
+  while (i < n) {
+    // Escaped dollar \$
+    if (text[i] === '\\' && i + 1 < n && text[i + 1] === '$') {
+      proseBuf += '\\$';
+      i += 2;
+      continue;
+    }
+
+    // Display math $$ ... $$
+    if (text[i] === '$' && i + 1 < n && text[i + 1] === '$') {
+      let end = -1;
+      for (let j = i + 2; j < n - 1; j++) {
+        if (text[j] === '\\' && text[j + 1] === '$') {
+          j++;
+          continue;
+        }
+        if (text[j] === '$' && text[j + 1] === '$') {
+          end = j;
+          break;
+        }
+      }
+      if (end !== -1) {
+        flushProse();
+        const expr = text.slice(i + 2, end).trim();
+        if (expr.length > 0) {
+          try {
+            out.push(
+              katex.renderToString(expr, {
+                displayMode: true,
+                throwOnError: true,
+                strict: 'ignore',
+              })
+            );
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            errors.push(`块级公式错误: ${msg}`);
+            out.push(
+              `<div class="my-1.5 rounded-lg border border-rose-400/50 bg-rose-950/50 px-2.5 py-1.5 font-mono text-xs text-rose-200">$$${escapeHtml(expr)}$$<div class="mt-0.5 text-[10px] text-rose-300">${escapeHtml(msg)}</div></div>`
+            );
+          }
+        }
+        i = end + 2;
+        continue;
+      }
+    }
+
+    // Inline math $ ... $
+    if (text[i] === '$') {
+      let end = -1;
+      for (let j = i + 1; j < n; j++) {
+        if (text[j] === '\\' && j + 1 < n && text[j + 1] === '$') {
+          j++;
+          continue;
+        }
+        if (text[j] === '$') {
+          end = j;
+          break;
+        }
+        if (text[j] === '\n') {
+          // Inline math should not silently swallow multi-line paragraphs when unclosed
+          break;
+        }
+      }
+      if (end !== -1 && end > i + 1) {
+        flushProse();
+        const expr = text.slice(i + 1, end).trim();
+        if (expr.length > 0) {
+          try {
+            out.push(
+              katex.renderToString(expr, {
+                displayMode: false,
+                throwOnError: true,
+                strict: 'ignore',
+              })
+            );
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            errors.push(`行内公式错误: ${msg}`);
+            out.push(
+              `<span class="rounded border border-rose-400/50 bg-rose-950/60 px-1 font-mono text-xs text-rose-200" title="${escapeHtml(msg)}">$${escapeHtml(expr)}$</span>`
+            );
+          }
+        }
+        i = end + 1;
+        continue;
+      } else if (end === -1) {
+        errors.push('存在未闭合的 $ 数学公式定界符');
+      }
+    }
+
+    proseBuf += text[i];
+    i++;
+  }
+
+  flushProse();
+  return { html: out.join(''), errors };
+}
+
+/**
+ * Renders a pure LaTeX math string (without surrounding $ signs).
+ */
+export function renderPureLatexToHtml(
+  latex: string,
+  displayMode = false
+): { html: string; error: string | null } {
+  try {
+    const html = katex.renderToString(latex, {
+      displayMode,
+      throwOnError: true,
+      strict: 'ignore',
+    });
+    return { html, error: null };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      html: `<span class="font-mono text-xs text-rose-300">${escapeHtml(latex)}</span>`,
+      error: msg,
+    };
+  }
+}
+
+// ============================================================================
+// 3. Pure-TS Recursive-Descent LaTeX-to-AST Mathematical Evaluator (Zero eval)
+// ============================================================================
+
+type MathAstNode =
+  | { type: 'num'; value: number }
+  | { type: 'const'; name: 'pi' | 'e' | 'inf' }
+  | { type: 'var'; name: string }
+  | { type: 'unary'; op: '+' | '-'; arg: MathAstNode }
+  | { type: 'binary'; op: '+' | '-' | '*' | '/' | '^'; left: MathAstNode; right: MathAstNode }
+  | { type: 'func'; name: string; arg: MathAstNode; extra?: MathAstNode }
+  | { type: 'fact'; arg: MathAstNode };
+
+type TokenKind =
+  | 'num'
+  | 'var'
+  | 'const'
+  | 'func'
+  | 'frac'
+  | 'sqrt'
+  | 'op'
+  | 'lparen'
+  | 'rparen'
+  | 'lbrace'
+  | 'rbrace'
+  | 'lbrack'
+  | 'rbrack'
+  | 'absOpen'
+  | 'absClose'
+  | 'bar'
+  | 'bang'
+  | 'eof';
+
+interface MathToken {
+  kind: TokenKind;
+  value: string;
+}
+
+const KNOWN_FUNCTIONS = new Set([
+  'ln',
+  'log',
+  'exp',
+  'sin',
+  'cos',
+  'tan',
+  'cot',
+  'sec',
+  'csc',
+  'arcsin',
+  'arccos',
+  'arctan',
+  'asin',
+  'acos',
+  'atan',
+  'sinh',
+  'cosh',
+  'tanh',
+  'arsinh',
+  'asinh',
+  'arcosh',
+  'acosh',
+  'artanh',
+  'atanh',
+  'abs',
+]);
+
+function normalizeLatexInput(raw: string): string {
+  let s = raw.trim();
+  // Strip wrapping $ or $$
+  s = s.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').trim();
+  // Normalize common LaTeX display/sizing commands
+  s = s
+    .replace(/\\displaystyle/g, ' ')
+    .replace(/\\textstyle/g, ' ')
+    .replace(/\\scriptstyle/g, ' ')
+    .replace(/\\operatorname\{([a-zA-Z]+)\}/g, '\\$1')
+    .replace(/\\mathrm\{([a-zA-Z]+)\}/g, '$1')
+    .replace(/\\left\s*\|/g, ' «ABS_L» ')
+    .replace(/\\right\s*\|/g, ' «ABS_R» ')
+    .replace(/\\left\s*\(/g, '(')
+    .replace(/\\right\s*\)/g, ')')
+    .replace(/\\left\s*\[/g, '(')
+    .replace(/\\right\s*\]/g, ')')
+    .replace(/\\left\s*\\\{/g, '(')
+    .replace(/\\right\s*\\\}/g, ')')
+    .replace(/\\(?:Big|big|Bigg|bigg)[lr]?\s*\(/g, '(')
+    .replace(/\\(?:Big|big|Bigg|bigg)[lr]?\s*\)/g, ')')
+    .replace(/\\(?:Big|big|Bigg|bigg)[lr]?\s*\[/g, '(')
+    .replace(/\\(?:Big|big|Bigg|bigg)[lr]?\s*\]/g, ')')
+    .replace(/\\(?:Big|big|Bigg|bigg)[lr]?\s*\|/g, '|')
+    .replace(/\\left\s*\./g, ' ')
+    .replace(/\\right\s*\./g, ' ')
+    .replace(/\\[,;:!]/g, ' ')
+    .replace(/\\q?quad/g, ' ')
+    .replace(/\\cdot/g, '*')
+    .replace(/\\times/g, '*')
+    .replace(/\\div/g, '/')
+    .replace(/\\ast/g, '*')
+    .replace(/−/g, '-')
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/π/g, '\\pi')
+    .replace(/∞/g, '\\infty')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')');
+  return s;
+}
+
+function tokenizeMath(raw: string): MathToken[] {
+  const s = normalizeLatexInput(raw);
+  const tokens: MathToken[] = [];
+  let i = 0;
+  const n = s.length;
+
+  while (i < n) {
+    const ch = s[i];
+
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
+    }
+
+    if (s.startsWith('«ABS_L»', i)) {
+      tokens.push({ kind: 'absOpen', value: '|' });
+      i += 7;
+      continue;
+    }
+    if (s.startsWith('«ABS_R»', i)) {
+      tokens.push({ kind: 'absClose', value: '|' });
+      i += 7;
+      continue;
+    }
+
+    // Number literal
+    if (/[0-9]/.test(ch) || (ch === '.' && i + 1 < n && /[0-9]/.test(s[i + 1]))) {
+      let j = i;
+      let hasDot = false;
+      while (j < n && (/[0-9]/.test(s[j]) || (s[j] === '.' && !hasDot))) {
+        if (s[j] === '.') hasDot = true;
+        j++;
+      }
+      tokens.push({ kind: 'num', value: s.slice(i, j) });
+      i = j;
+      continue;
+    }
+
+    // LaTeX command \...
+    if (ch === '\\') {
+      let j = i + 1;
+      while (j < n && /[a-zA-Z]/.test(s[j])) j++;
+      const cmd = s.slice(i + 1, j);
+      i = j;
+
+      if (!cmd) {
+        // Escaped single symbol like \{ or \}
+        if (i < n) {
+          const sym = s[i++];
+          if (sym === '{') tokens.push({ kind: 'lparen', value: '(' });
+          else if (sym === '}') tokens.push({ kind: 'rparen', value: ')' });
+        }
+        continue;
+      }
+
+      if (cmd === 'frac' || cmd === 'dfrac' || cmd === 'tfrac' || cmd === 'cfrac') {
+        tokens.push({ kind: 'frac', value: 'frac' });
+      } else if (cmd === 'sqrt') {
+        tokens.push({ kind: 'sqrt', value: 'sqrt' });
+      } else if (cmd === 'pi') {
+        tokens.push({ kind: 'const', value: 'pi' });
+      } else if (cmd === 'infty') {
+        tokens.push({ kind: 'const', value: 'inf' });
+      } else if (KNOWN_FUNCTIONS.has(cmd)) {
+        tokens.push({ kind: 'func', value: cmd });
+      } else if (cmd === 'alpha' || cmd === 'beta' || cmd === 'theta' || cmd === 'varphi' || cmd === 'phi') {
+        tokens.push({ kind: 'var', value: cmd });
+      } else if (cmd === 'text' || cmd === 'mbox') {
+        // Skip \text{...} if it appears inside a formula
+        while (i < n && /\s/.test(s[i])) i++;
+        if (s[i] === '{') {
+          let depth = 1;
+          i++;
+          while (i < n && depth > 0) {
+            if (s[i] === '{') depth++;
+            else if (s[i] === '}') depth--;
+            i++;
+          }
+        }
+      }
+      // Unknown cosmetic commands (e.g., \limits, \space) are ignored
+      continue;
+    }
+
+    // Identifiers: check multi-letter known functions / constants first, then split into single-letter vars
+    if (/[a-zA-Z]/.test(ch)) {
+      let j = i;
+      while (j < n && /[a-zA-Z]/.test(s[j])) j++;
+      const word = s.slice(i, j);
+      const lower = word.toLowerCase();
+      i = j;
+
+      if (lower === 'pi') {
+        tokens.push({ kind: 'const', value: 'pi' });
+      } else if (lower === 'inf' || lower === 'infinity') {
+        tokens.push({ kind: 'const', value: 'inf' });
+      } else if (lower === 'sqrt') {
+        tokens.push({ kind: 'sqrt', value: 'sqrt' });
+      } else if (KNOWN_FUNCTIONS.has(lower)) {
+        tokens.push({ kind: 'func', value: lower });
+      } else {
+        // Handle implicit multiplication of concatenated symbols like "2xy", "ax", "nx", "ex"
+        for (let k = 0; k < word.length; k++) {
+          const remLower = word.slice(k).toLowerCase();
+          // Check if suffix starts a known function (e.g., xln or asinx)
+          let matchedFunc = '';
+          for (const fn of KNOWN_FUNCTIONS) {
+            if (remLower === fn || (remLower.startsWith(fn) && fn.length >= 2)) {
+              if (fn.length > matchedFunc.length) matchedFunc = fn;
+            }
+          }
+          if (matchedFunc) {
+            tokens.push({ kind: 'func', value: matchedFunc });
+            k += matchedFunc.length - 1;
+            continue;
+          }
+          const c = word[k];
+          if (c === 'e') {
+            tokens.push({ kind: 'const', value: 'e' });
+          } else {
+            tokens.push({ kind: 'var', value: c });
+          }
+        }
+      }
+      continue;
+    }
+
+    // Operators and delimiters
+    if (ch === '+' || ch === '-' || ch === '*' || ch === '/' || ch === '^') {
+      tokens.push({ kind: 'op', value: ch });
+      i++;
+      continue;
+    }
+    if (ch === '(') {
+      tokens.push({ kind: 'lparen', value: '(' });
+      i++;
+      continue;
+    }
+    if (ch === ')') {
+      tokens.push({ kind: 'rparen', value: ')' });
+      i++;
+      continue;
+    }
+    if (ch === '{') {
+      tokens.push({ kind: 'lbrace', value: '{' });
+      i++;
+      continue;
+    }
+    if (ch === '}') {
+      tokens.push({ kind: 'rbrace', value: '}' });
+      i++;
+      continue;
+    }
+    if (ch === '[') {
+      tokens.push({ kind: 'lbrack', value: '[' });
+      i++;
+      continue;
+    }
+    if (ch === ']') {
+      tokens.push({ kind: 'rbrack', value: ']' });
+      i++;
+      continue;
+    }
+    if (ch === '|') {
+      tokens.push({ kind: 'bar', value: '|' });
+      i++;
+      continue;
+    }
+    if (ch === '!') {
+      tokens.push({ kind: 'bang', value: '!' });
+      i++;
+      continue;
+    }
+
+    // Unrecognized character fails parsing cleanly by returning an invalid marker
+    throw new Error(`Unexpected token "${ch}"`);
+  }
+
+  tokens.push({ kind: 'eof', value: '' });
+  return tokens;
+}
+
+class LatexMathParser {
+  private readonly tokens: MathToken[];
+  private pos = 0;
+  private barDepth = 0;
+
+  constructor(tokens: MathToken[]) {
+    this.tokens = tokens;
+  }
+
+  private peek(offset = 0): MathToken {
+    return this.tokens[Math.min(this.pos + offset, this.tokens.length - 1)];
+  }
+
+  private consume(): MathToken {
+    const tok = this.peek();
+    if (this.pos < this.tokens.length - 1) this.pos++;
+    return tok;
+  }
+
+  private expect(kind: TokenKind, value?: string): MathToken {
+    const tok = this.peek();
+    if (tok.kind !== kind || (value !== undefined && tok.value !== value)) {
+      throw new Error(`Expected ${kind}${value ? `(${value})` : ''}, got ${tok.kind}(${tok.value})`);
+    }
+    return this.consume();
+  }
+
+  public parse(): MathAstNode {
+    const node = this.parseAddSub();
+    if (this.peek().kind !== 'eof') {
+      throw new Error(`Trailing token ${this.peek().value}`);
+    }
+    return node;
+  }
+
+  private parseAddSub(): MathAstNode {
+    let left = this.parseMulDiv();
+    while (this.peek().kind === 'op' && (this.peek().value === '+' || this.peek().value === '-')) {
+      const op = this.consume().value as '+' | '-';
+      const right = this.parseMulDiv();
+      left = { type: 'binary', op, left, right };
+    }
+    return left;
+  }
+
+  private canStartImplicitMul(tok: MathToken): boolean {
+    return (
+      tok.kind === 'num' ||
+      tok.kind === 'var' ||
+      tok.kind === 'const' ||
+      tok.kind === 'func' ||
+      tok.kind === 'frac' ||
+      tok.kind === 'sqrt' ||
+      tok.kind === 'lparen' ||
+      tok.kind === 'lbrace' ||
+      tok.kind === 'absOpen'
+    );
+  }
+
+  private parseMulDiv(): MathAstNode {
+    let left = this.parseUnary();
+    while (true) {
+      const tok = this.peek();
+      if (tok.kind === 'op' && (tok.value === '*' || tok.value === '/')) {
+        const op = this.consume().value as '*' | '/';
+        const right = this.parseUnary();
+        left = { type: 'binary', op, left, right };
+      } else if (this.canStartImplicitMul(tok)) {
+        const right = this.parseUnary();
+        left = { type: 'binary', op: '*', left, right };
+      } else {
+        break;
+      }
+    }
+    return left;
+  }
+
+  private parseUnary(): MathAstNode {
+    const tok = this.peek();
+    if (tok.kind === 'op' && (tok.value === '+' || tok.value === '-')) {
+      const op = this.consume().value as '+' | '-';
+      const arg = this.parseUnary();
+      return { type: 'unary', op, arg };
+    }
+    return this.parsePower();
+  }
+
+  private parsePower(): MathAstNode {
+    let base = this.parsePostfix();
+    if (this.peek().kind === 'op' && this.peek().value === '^') {
+      this.consume();
+      const exp = this.parseExponent();
+      base = { type: 'binary', op: '^', left: base, right: exp };
+    }
+    return base;
+  }
+
+  private parseExponent(): MathAstNode {
+    const tok = this.peek();
+    if (tok.kind === 'lbrace') {
+      this.consume();
+      const inner = this.parseAddSub();
+      this.expect('rbrace');
+      return inner;
+    }
+    if (tok.kind === 'op' && (tok.value === '+' || tok.value === '-')) {
+      const op = this.consume().value as '+' | '-';
+      return { type: 'unary', op, arg: this.parseExponent() };
+    }
+    return this.parsePower();
+  }
+
+  private parsePostfix(): MathAstNode {
+    let node = this.parsePrimary();
+    while (this.peek().kind === 'bang') {
+      this.consume();
+      node = { type: 'fact', arg: node };
+    }
+    return node;
+  }
+
+  private parseBracedOrPrimary(): MathAstNode {
+    if (this.peek().kind === 'lbrace') {
+      this.consume();
+      const expr = this.parseAddSub();
+      this.expect('rbrace');
+      return expr;
+    }
+    return this.parsePrimary();
+  }
+
+  private parseFunctionArg(): MathAstNode {
+    const tok = this.peek();
+    if (tok.kind === 'lparen') {
+      this.consume();
+      const inner = this.parseAddSub();
+      this.expect('rparen');
+      return inner;
+    }
+    if (tok.kind === 'lbrace') {
+      this.consume();
+      const inner = this.parseAddSub();
+      this.expect('rbrace');
+      return inner;
+    }
+    if (tok.kind === 'absOpen') {
+      this.consume();
+      const inner = this.parseAddSub();
+      this.expect('absClose');
+      return { type: 'func', name: 'abs', arg: inner };
+    }
+    if (tok.kind === 'bar') {
+      this.consume();
+      this.barDepth++;
+      const inner = this.parseAddSub();
+      this.expect('bar');
+      this.barDepth--;
+      return { type: 'func', name: 'abs', arg: inner };
+    }
+    // Unparenthesized argument e.g. \sin 2x, \ln\frac{a}{b}, \arctan e^x, \cos\frac{t}{2}
+    let arg = this.parsePower();
+    while (true) {
+      const next = this.peek();
+      if (
+        next.kind === 'num' ||
+        next.kind === 'var' ||
+        next.kind === 'const' ||
+        next.kind === 'frac' ||
+        next.kind === 'sqrt'
+      ) {
+        const rhs = this.parsePower();
+        arg = { type: 'binary', op: '*', left: arg, right: rhs };
+      } else {
+        break;
+      }
+    }
+    return arg;
+  }
+
+  private parsePrimary(): MathAstNode {
+    const tok = this.peek();
+
+    if (tok.kind === 'num') {
+      this.consume();
+      return { type: 'num', value: parseFloat(tok.value) };
+    }
+
+    if (tok.kind === 'const') {
+      this.consume();
+      return { type: 'const', name: tok.value as 'pi' | 'e' | 'inf' };
+    }
+
+    if (tok.kind === 'var') {
+      this.consume();
+      return { type: 'var', name: tok.value };
+    }
+
+    if (tok.kind === 'frac') {
+      this.consume();
+      const num = this.parseBracedOrPrimary();
+      const den = this.parseBracedOrPrimary();
+      return { type: 'binary', op: '/', left: num, right: den };
+    }
+
+    if (tok.kind === 'sqrt') {
+      this.consume();
+      let degree: MathAstNode | undefined;
+      if (this.peek().kind === 'lbrack') {
+        this.consume();
+        degree = this.parseAddSub();
+        this.expect('rbrack');
+      }
+      const radicand = this.parseBracedOrPrimary();
+      return { type: 'func', name: 'sqrt', arg: radicand, extra: degree };
+    }
+
+    if (tok.kind === 'func') {
+      const fnName = this.consume().value;
+      // Support trig/log power shorthand like \sin^2 x or \cos^2(x) or \ln^2 x
+      let powerExp: MathAstNode | null = null;
+      if (this.peek().kind === 'op' && this.peek().value === '^') {
+        this.consume();
+        powerExp = this.parseExponent();
+      }
+      const arg = this.parseFunctionArg();
+      const callNode: MathAstNode = { type: 'func', name: fnName, arg };
+      if (powerExp) {
+        return { type: 'binary', op: '^', left: callNode, right: powerExp };
+      }
+      return callNode;
+    }
+
+    if (tok.kind === 'lparen') {
+      this.consume();
+      const inner = this.parseAddSub();
+      this.expect('rparen');
+      return inner;
+    }
+
+    if (tok.kind === 'lbrace') {
+      this.consume();
+      const inner = this.parseAddSub();
+      this.expect('rbrace');
+      return inner;
+    }
+
+    if (tok.kind === 'lbrack') {
+      this.consume();
+      const inner = this.parseAddSub();
+      this.expect('rbrack');
+      return inner;
+    }
+
+    if (tok.kind === 'absOpen') {
+      this.consume();
+      const inner = this.parseAddSub();
+      this.expect('absClose');
+      return { type: 'func', name: 'abs', arg: inner };
+    }
+
+    if (tok.kind === 'bar' && this.barDepth === 0) {
+      this.consume();
+      this.barDepth++;
+      const inner = this.parseAddSub();
+      this.expect('bar');
+      this.barDepth--;
+      return { type: 'func', name: 'abs', arg: inner };
+    }
+
+    throw new Error(`Unexpected token in primary: ${tok.kind}(${tok.value})`);
+  }
+}
+
+export function parseLatexMathAst(expr: string): MathAstNode | null {
+  try {
+    const tokens = tokenizeMath(expr);
+    if (tokens.length <= 1) return null;
+    const parser = new LatexMathParser(tokens);
+    return parser.parse();
+  } catch {
+    return null;
+  }
+}
+
+function factorial(n: number): number {
+  if (!Number.isFinite(n) || n < 0 || Math.abs(n - Math.round(n)) > 1e-9 || n > 170) {
+    return Number.NaN;
+  }
+  const k = Math.round(n);
+  let res = 1;
+  for (let i = 2; i <= k; i++) res *= i;
+  return res;
+}
+
+export function evalMathAst(node: MathAstNode, env: Readonly<Record<string, number>>): number {
+  switch (node.type) {
+    case 'num':
+      return node.value;
+    case 'const':
+      if (node.name === 'pi') return Math.PI;
+      if (node.name === 'e') return Math.E;
+      return Number.POSITIVE_INFINITY;
+    case 'var': {
+      if (node.name in env) return env[node.name];
+      // Case-insensitive single-letter fallback (e.g. user wrote `r` for `R`)
+      const lower = node.name.toLowerCase();
+      for (const k of Object.keys(env)) {
+        if (k.toLowerCase() === lower) return env[k];
+      }
+      return Number.NaN;
+    }
+    case 'unary': {
+      const v = evalMathAst(node.arg, env);
+      return node.op === '-' ? -v : v;
+    }
+    case 'fact':
+      return factorial(evalMathAst(node.arg, env));
+    case 'binary': {
+      const l = evalMathAst(node.left, env);
+      const r = evalMathAst(node.right, env);
+      switch (node.op) {
+        case '+':
+          return l + r;
+        case '-':
+          return l - r;
+        case '*':
+          return l * r;
+        case '/':
+          return r === 0 ? Number.NaN : l / r;
+        case '^': {
+          if (l < 0 && Math.abs(r - Math.round(r)) < 1e-9) {
+            return Math.pow(l, Math.round(r));
+          }
+          return Math.pow(l, r);
+        }
+      }
+    }
+    case 'func': {
+      const v = evalMathAst(node.arg, env);
+      switch (node.name) {
+        case 'sqrt': {
+          if (node.extra) {
+            const deg = evalMathAst(node.extra, env);
+            if (!Number.isFinite(deg) || deg === 0) return Number.NaN;
+            if (v < 0 && Math.abs(deg - Math.round(deg)) < 1e-9 && Math.round(deg) % 2 !== 0) {
+              return -Math.pow(-v, 1 / deg);
+            }
+            return Math.pow(v, 1 / deg);
+          }
+          return Math.sqrt(v);
+        }
+        case 'ln':
+        case 'log':
+          return Math.log(v);
+        case 'exp':
+          return Math.exp(v);
+        case 'sin':
+          return Math.sin(v);
+        case 'cos':
+          return Math.cos(v);
+        case 'tan':
+          return Math.tan(v);
+        case 'cot':
+          return 1 / Math.tan(v);
+        case 'sec':
+          return 1 / Math.cos(v);
+        case 'csc':
+          return 1 / Math.sin(v);
+        case 'arcsin':
+        case 'asin':
+          return Math.asin(v);
+        case 'arccos':
+        case 'acos':
+          return Math.acos(v);
+        case 'arctan':
+        case 'atan':
+          return Math.atan(v);
+        case 'sinh':
+          return Math.sinh(v);
+        case 'cosh':
+          return Math.cosh(v);
+        case 'tanh':
+          return Math.tanh(v);
+        case 'arsinh':
+        case 'asinh':
+          return Math.asinh(v);
+        case 'arcosh':
+        case 'acosh':
+          return Math.acosh(v);
+        case 'artanh':
+        case 'atanh':
+          return Math.atanh(v);
+        case 'abs':
+          return Math.abs(v);
+        default:
+          return Number.NaN;
+      }
+    }
+  }
+}
+
+// ============================================================================
+// 4. Candidate Answer Extraction & Symbolic-Numeric Equivalence Verification
+// ============================================================================
+
+function extractBalancedGroup(src: string, openIdx: number): string | null {
+  if (src[openIdx] !== '{') return null;
+  let depth = 0;
+  for (let i = openIdx; i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}') {
+      depth--;
+      if (depth === 0) {
+        return src.slice(openIdx + 1, i);
+      }
+    }
+  }
+  return null;
+}
+
+function stripTrailingPunctuation(s: string): string {
+  return s
+    .trim()
+    .replace(/^\$\$|\$\$$/g, '')
+    .replace(/^\$|\$$/g, '')
+    .replace(/[。.;，,]+$/g, '')
+    .trim();
+}
+
+function stripConstantC(expr: string, allowVars: readonly string[]): { cleaned: string; hasC: boolean } {
+  const hasLowerC = allowVars.includes('c') || allowVars.includes('C');
+  if (hasLowerC) return { cleaned: expr, hasC: false };
+
+  const cRegex = /([+-])\s*\\?(?:mathrm\{)?[Cc](?:_\{?[0-9]+\}?)?\}?\s*$/;
+  const match = expr.match(cRegex);
+  if (match) {
+    return { cleaned: expr.slice(0, match.index).trim(), hasC: true };
+  }
+  // Also detect C + expr at start
+  const leadRegex = /^\\?(?:mathrm\{)?[Cc]\}?\s*\+\s*/;
+  if (leadRegex.test(expr)) {
+    return { cleaned: expr.replace(leadRegex, '').trim(), hasC: true };
+  }
+  return { cleaned: expr, hasC: /\+\s*[Cc]\b/.test(expr) };
+}
+
+/**
+ * Extracts the student's final candidate mathematical expression from multi-line LaTeX.
+ */
+export function extractCandidateAnswer(submission: string): string {
+  const trimmed = submission.trim();
+  if (!trimmed) return '';
+
+  // Priority 1: last \boxed{...}
+  const boxedIdx = trimmed.lastIndexOf('\\boxed{');
+  if (boxedIdx !== -1) {
+    const inner = extractBalancedGroup(trimmed, boxedIdx + '\\boxed'.length);
+    if (inner !== null && inner.trim()) {
+      const cleanedBox = stripTrailingPunctuation(inner);
+      const eqPos = cleanedBox.lastIndexOf('=');
+      if (eqPos !== -1 && eqPos < cleanedBox.length - 1) {
+        return stripTrailingPunctuation(cleanedBox.slice(eqPos + 1));
+      }
+      return cleanedBox;
+    }
+  }
+
+  // Priority 2: explicit conclusion line (答： / 答案： / 结论： / \therefore)
+  const conclusionMatches = [...trimmed.matchAll(/(?:答|答案|结论|结果|故|因此|\\therefore)\s*[：:]?\s*([^\n]+)/gi)];
+  if (conclusionMatches.length > 0) {
+    const lastLine = conclusionMatches[conclusionMatches.length - 1][1].trim();
+    // Prefer the last $...$ block inside that line if present
+    const mathBlocks = [...lastLine.matchAll(/\$\$?([^$]+)\$\$?/g)];
+    const candidateRaw =
+      mathBlocks.length > 0 ? mathBlocks[mathBlocks.length - 1][1] : lastLine;
+    const eqPos = candidateRaw.lastIndexOf('=');
+    const rhs = eqPos !== -1 ? candidateRaw.slice(eqPos + 1) : candidateRaw;
+    const cleaned = stripTrailingPunctuation(rhs);
+    if (cleaned) return cleaned;
+  }
+
+  // Priority 3: last '=' RHS inside math blocks or lines
+  const allMathBlocks = [...trimmed.matchAll(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g)].map(
+    (m) => (m[1] ?? m[2] ?? '').trim()
+  );
+  const searchPool = allMathBlocks.length > 0 ? allMathBlocks : trimmed.split('\n').map((l) => l.trim()).filter(Boolean);
+
+  for (let i = searchPool.length - 1; i >= 0; i--) {
+    const seg = searchPool[i];
+    const eqIdx = seg.lastIndexOf('=');
+    if (eqIdx !== -1 && eqIdx < seg.length - 1) {
+      const rhs = stripTrailingPunctuation(seg.slice(eqIdx + 1));
+      if (rhs && !/^[0-9a-zA-Z\s\\]*$/.test(rhs) === false) {
+        return rhs;
+      }
+      if (rhs) return rhs;
+    }
+  }
+
+  // Priority 4: last math block or last non-empty line
+  if (searchPool.length > 0) {
+    return stripTrailingPunctuation(searchPool[searchPool.length - 1]);
+  }
+  return stripTrailingPunctuation(trimmed);
+}
+
+function buildSamplePoints(
+  vars: readonly string[],
+  domain: Readonly<Record<string, readonly [number, number]>>,
+  count = 12
+): Array<Record<string, number>> {
+  if (vars.length === 0) return [{}];
+  const points: Array<Record<string, number>> = [];
+  const golden = 0.6180339887498949;
+
+  for (let i = 0; i < count; i++) {
+    const pt: Record<string, number> = {};
+    for (let vIdx = 0; vIdx < vars.length; vIdx++) {
+      const vName = vars[vIdx];
+      const [lo, hi] = domain[vName] ?? [0.5, 2.5];
+      if (vName === 'n' || vName === 'k') {
+        // Sample integers in [ceil(lo), floor(hi)]
+        const intLo = Math.ceil(lo);
+        const intHi = Math.max(intLo, Math.floor(hi));
+        const span = intHi - intLo + 1;
+        pt[vName] = intLo + (i % span);
+      } else {
+        // Low-discrepancy interior point avoiding endpoints
+        const frac = ((i + 1) * golden + vIdx * 0.37123) % 1;
+        const margin = 0.08;
+        const t = margin + frac * (1 - 2 * margin);
+        pt[vName] = lo + t * (hi - lo);
+      }
+    }
+    points.push(pt);
+  }
+  return points;
+}
+
+export interface EquivalenceCheckResult {
+  matched: boolean;
+  parsedOk: boolean;
+  constantCMissing: boolean;
+  extractedCandidate: string;
+}
+
+export function checkNumericEquivalence(
+  problem: DemidovichProblem,
+  submission: string
+): EquivalenceCheckResult | null {
+  if (!problem.evalSpec) return null;
+
+  const extractedRaw = extractCandidateAnswer(submission);
+  if (!extractedRaw) {
+    return {
+      matched: false,
+      parsedOk: false,
+      constantCMissing: false,
+      extractedCandidate: '',
+    };
+  }
+
+  const targetAst = parseLatexMathAst(problem.evalSpec.expr);
+  if (!targetAst) {
+    return {
+      matched: false,
+      parsedOk: false,
+      constantCMissing: false,
+      extractedCandidate: extractedRaw,
+    };
+  }
+
+  let candidateExpr = extractedRaw;
+  let hasC = false;
+  if (problem.evalSpec.upToConstant) {
+    const stripped = stripConstantC(extractedRaw, problem.evalSpec.vars);
+    candidateExpr = stripped.cleaned;
+    hasC = stripped.hasC || /\+\s*[Cc]\b/.test(submission);
+  }
+
+  const candAst = parseLatexMathAst(candidateExpr);
+  if (!candAst) {
+    return {
+      matched: false,
+      parsedOk: false,
+      constantCMissing: Boolean(problem.evalSpec.upToConstant && !hasC),
+      extractedCandidate: extractedRaw,
+    };
+  }
+
+  const points = buildSamplePoints(problem.evalSpec.vars, problem.evalSpec.domain, 12);
+  const diffs: number[] = [];
+  const targetVals: number[] = [];
+  let validCount = 0;
+
+  for (const pt of points) {
+    const tVal = evalMathAst(targetAst, pt);
+    const cVal = evalMathAst(candAst, pt);
+    if (!Number.isFinite(tVal)) continue;
+    if (!Number.isFinite(cVal)) {
+      return {
+        matched: false,
+        parsedOk: true,
+        constantCMissing: Boolean(problem.evalSpec.upToConstant && !hasC),
+        extractedCandidate: extractedRaw,
+      };
+    }
+    validCount++;
+    targetVals.push(Math.abs(tVal));
+    diffs.push(cVal - tVal);
+  }
+
+  const minValid = problem.evalSpec.vars.length === 0 ? 1 : 8;
+  if (validCount < minValid) {
+    return {
+      matched: false,
+      parsedOk: true,
+      constantCMissing: Boolean(problem.evalSpec.upToConstant && !hasC),
+      extractedCandidate: extractedRaw,
+    };
+  }
+
+  const scale = Math.max(1, ...targetVals);
+
+  if (problem.evalSpec.upToConstant) {
+    const meanDiff = diffs.reduce((acc, d) => acc + d, 0) / diffs.length;
+    const maxDev = Math.max(...diffs.map((d) => Math.abs(d - meanDiff)));
+    const matched = maxDev <= 1e-4 * scale;
+    return {
+      matched,
+      parsedOk: true,
+      constantCMissing: matched && !hasC,
+      extractedCandidate: extractedRaw,
+    };
+  } else {
+    const maxErr = Math.max(...diffs.map((d) => Math.abs(d)));
+    const matched = maxErr <= 1e-4 * scale;
+    return {
+      matched,
+      parsedOk: true,
+      constantCMissing: false,
+      extractedCandidate: extractedRaw,
+    };
+  }
+}
+
+// ============================================================================
+// 5. Mode 1: Local Mathematical & Rubric Grader
+// ============================================================================
+
+function scoreToGrade(score: number): 'S' | 'A' | 'B' | 'C' | 'D' {
+  if (score >= 90) return 'S';
+  if (score >= 80) return 'A';
+  if (score >= 70) return 'B';
+  if (score >= 60) return 'C';
+  return 'D';
+}
+
+function normalizeForPatternMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/\\dfrac/g, '\\frac')
+    .replace(/\\tfrac/g, '\\frac')
+    .replace(/\\left/g, '')
+    .replace(/\\right/g, '');
+}
+
+export function gradeLocally(
+  problem: DemidovichProblem,
+  submission: string
+): DemidovichGradeReport {
+  const trimmed = submission.trim();
+  const { errors: katexErrors } = renderMixedLatexToHtml(trimmed);
+
+  // Empty submission guard
+  if (!trimmed) {
+    return {
+      mode: 'local',
+      totalScore: 0,
+      grade: 'D',
+      passed: false,
+      verdictTitle: '尚未填写作答内容',
+      summary: '请先在左侧编辑器中写出推导步骤与最终结论，再点击 AI 自动评阅。',
+      breakdown: { method: 0, steps: 0, answer: 0, latex: 0 },
+      finalAnswerMatched: problem.evalSpec ? false : null,
+      stepResults: problem.keySteps.map((s) => ({
+        label: s.label,
+        hit: false,
+        tip: '尚未体现该关键步骤',
+      })),
+      suggestions: ['可点击上方“插入标准答题模板”快速开始作答。'],
+      aiNote: '本地符号数值引擎（免费免配置）',
+    };
+  }
+
+  // 1. Step rubric evaluation
+  const compactSubmission = normalizeForPatternMatch(trimmed);
+  const lowerSubmission = trimmed.toLowerCase();
+  let weightedHit = 0;
+  let totalWeight = 0;
+
+  const stepResults: DemidovichStepResult[] = problem.keySteps.map((step) => {
+    totalWeight += step.weight;
+    const hit = step.patterns.some((pat) => {
+      const normPat = normalizeForPatternMatch(pat);
+      return compactSubmission.includes(normPat) || lowerSubmission.includes(pat.toLowerCase());
+    });
+    if (hit) weightedHit += step.weight;
+    return {
+      label: step.label,
+      hit,
+      tip: hit ? '步骤关键要点已准确体现' : `建议补充：${step.label}`,
+    };
+  });
+
+  const stepRatio = totalWeight > 0 ? weightedHit / totalWeight : 0;
+
+  // 2. Final answer symbolic-numeric check (if evalSpec exists)
+  const equiv = checkNumericEquivalence(problem, trimmed);
+  const finalAnswerMatched = equiv ? equiv.matched : null;
+  const constantCMissing = equiv ? equiv.constantCMissing : false;
+
+  // 3. Compute 4-dimension scores
+  // LaTeX quality (0..10)
+  const hasMathSyntax = /\$|\\[a-zA-Z]+|[=^/]/.test(trimmed);
+  let latexScore = 10;
+  if (katexErrors.length > 0) {
+    latexScore = Math.max(2, 10 - katexErrors.length * 3);
+  } else if (!hasMathSyntax) {
+    latexScore = 6;
+  }
+
+  let methodScore = 0;
+  let stepsScore = 0;
+  let answerScore = 0;
+
+  const lineCount = trimmed.split('\n').filter((l) => l.trim().length > 0).length;
+  const hasRichDerivation = trimmed.length >= 36 || lineCount >= 2;
+
+  if (problem.evalSpec) {
+    // Computational problem
+    if (finalAnswerMatched) {
+      answerScore = constantCMissing ? 30 : 35; // -5 penalty if +C omitted on indefinite integral
+      // Even if concise, a verified answer implies valid method
+      methodScore = Math.round(Math.max(17, 25 * Math.min(1, stepRatio + (hasRichDerivation ? 0.25 : 0.1))));
+      stepsScore = Math.round(Math.max(16, 30 * Math.min(1, stepRatio + (hasRichDerivation ? 0.15 : 0))));
+      if (stepRatio >= 0.95) {
+        methodScore = 25;
+        stepsScore = 30;
+      }
+    } else {
+      answerScore = equiv?.parsedOk ? 6 : 3;
+      methodScore = Math.round(25 * stepRatio * 0.85);
+      stepsScore = Math.round(30 * stepRatio * 0.85);
+    }
+  } else {
+    // Proof / Mixed analytical problem (rubric-driven)
+    const lengthBonus = trimmed.length >= 60 ? 1 : trimmed.length >= 30 ? 0.8 : 0.5;
+    methodScore = Math.round(25 * Math.min(1, stepRatio * 1.05));
+    stepsScore = Math.round(30 * stepRatio * lengthBonus);
+    // Conclusion score depends on hitting the concluding step & sufficient rigor
+    const lastStepHit = stepResults.length > 0 ? stepResults[stepResults.length - 1].hit : false;
+    answerScore = Math.round(35 * (stepRatio * 0.7 + (lastStepHit ? 0.3 : 0)));
+  }
+
+  const totalScore = Math.max(
+    0,
+    Math.min(100, methodScore + stepsScore + answerScore + latexScore)
+  );
+  const grade = scoreToGrade(totalScore);
+  const passed = totalScore >= 60;
+
+  // 4. Construct verdict & suggestions
+  const suggestions: string[] = [];
+  if (constantCMissing) {
+    suggestions.push('不定积分结果已通过数值等价校验，但遗漏了任意常数 `+ C`，扣 5 分，记得随手补上哦！');
+  }
+  if (finalAnswerMatched === false) {
+    if (equiv && !equiv.parsedOk) {
+      suggestions.push(
+        `未能从作答末尾解析出可校验的数学表达式（提取片段：“${equiv.extractedCandidate || '空'}”），建议使用 \\boxed{...} 标出最终结果。`
+      );
+    } else {
+      suggestions.push('最终结论在 12 个测试采样点上与标准解存在偏差，请复查符号、系数或边界代入。');
+    }
+  }
+  for (const sr of stepResults) {
+    if (!sr.hit) {
+      suggestions.push(sr.tip);
+    }
+  }
+  if (katexErrors.length > 0) {
+    suggestions.push(`检测到 ${katexErrors.length} 处 KaTeX 公式语法问题：${katexErrors[0]}`);
+  }
+  if (suggestions.length === 0) {
+    suggestions.push('思路严谨、步骤完整且 LaTeX 排版赏心悦目，可以挑战下一题啦！');
+  }
+
+  let verdictTitle = '继续加油，再推一步！';
+  let summary = '部分关键步骤或最终结果尚未对齐，请对照下方得分细则与提示进行订正。';
+  if (totalScore >= 92) {
+    verdictTitle = '完美满分级别 · 数学分析大师！';
+    summary = '核心方法准确、推导逻辑闭环、最终结论与标准解完全等价，LaTeX 排版规范清晰。';
+  } else if (totalScore >= 80) {
+    verdictTitle = '优秀通关 · 推导扎实！';
+    summary = constantCMissing
+      ? '核心推导与原函数完全正确，仅在不定积分任意常数 +C 上略有疏漏。'
+      : '核心结论正确且思路清晰，补充少量过渡说明即可冲击 S 级满分。';
+  } else if (totalScore >= 60) {
+    verdictTitle = '合格通过 · 仍有精进空间';
+    summary = '已掌握本题主体解法，建议完善中间推导细节或对照标准解析优化表达。';
+  }
+
+  return {
+    mode: 'local',
+    totalScore,
+    grade,
+    passed,
+    verdictTitle,
+    summary,
+    breakdown: {
+      method: methodScore,
+      steps: stepsScore,
+      answer: answerScore,
+      latex: latexScore,
+    },
+    finalAnswerMatched,
+    extractedCandidate: equiv?.extractedCandidate,
+    constantCMissing,
+    stepResults,
+    suggestions,
+    aiNote: '本地符号数值引擎（12点域采样等价检验 · 免费免配置）',
+  };
+}
+
+// ============================================================================
+// 6. Mode 2: External LLM AI Deep Grader (OpenAI-Compatible & Gemini REST)
+// ============================================================================
+
+function buildAiGradingPrompt(
+  problem: DemidovichProblem,
+  submission: string,
+  localBaseline: DemidovichGradeReport
+): string {
+  const stepList = problem.keySteps.map((s, idx) => `${idx + 1}. ${s.label}`).join('\n');
+  const equivNote =
+    localBaseline.finalAnswerMatched === null
+      ? '本题为证明/分析判别题，请重点审查逻辑严密性与定理条件验证。'
+      : localBaseline.finalAnswerMatched
+        ? `本地12点数值符号校验结果：通过等价检验${localBaseline.constantCMissing ? '（但遗漏了不定积分常数 +C）' : ''}。`
+        : `本地12点数值符号校验结果：未通过（提取候选表达式为：${localBaseline.extractedCandidate || '未识别'}），请人工复核是否仅为书写形式差异或确实计算错误。`;
+
+  return `你是一位严谨而温和的大学数学分析教授，正在批改学生在《吉米多维奇数学分析习题集》中的 LaTeX 作答。
+请严格返回**纯 JSON 对象**（不要添加任何 Markdown 代码块或多余文字），字段定义如下：
+{
+  "totalScore": 0到100之间的整数,
+  "grade": "S" | "A" | "B" | "C" | "D",
+  "verdictTitle": "简短中文评语标题（8~18字）",
+  "summary": "2~3句中文综合点评",
+  "breakdown": { "method": 0..25, "steps": 0..30, "answer": 0..35, "latex": 0..10 },
+  "finalAnswerMatched": true | false | null,
+  "constantCMissing": true | false,
+  "stepResults": [{ "label": "步骤名称", "hit": true/false, "tip": "简短点评" }],
+  "suggestions": ["具体改进建议1", "具体改进建议2"]
+}
+
+【题目】${problem.number} ${problem.title}
+${problem.statementLatex}
+
+【标准答案】${problem.answerLatex}
+
+【标准解析】
+${problem.solutionLatex}
+
+【核心得分点】
+${stepList}
+
+【本地符号校验参考】
+${equivNote}
+
+【学生 LaTeX 作答】
+${submission}`;
+}
+
+function extractJsonObject(raw: string): Record<string, unknown> | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(cleaned.slice(start, end + 1));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function clampInt(val: unknown, min: number, max: number, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+function sanitizeAiReport(
+  rawObj: Record<string, unknown>,
+  localBaseline: DemidovichGradeReport,
+  providerLabel: string,
+  model: string
+): DemidovichGradeReport {
+  const bdRaw =
+    rawObj.breakdown && typeof rawObj.breakdown === 'object'
+      ? (rawObj.breakdown as Record<string, unknown>)
+      : {};
+  const method = clampInt(bdRaw.method, 0, 25, localBaseline.breakdown.method);
+  const steps = clampInt(bdRaw.steps, 0, 30, localBaseline.breakdown.steps);
+  const answer = clampInt(bdRaw.answer, 0, 35, localBaseline.breakdown.answer);
+  const latex = clampInt(bdRaw.latex, 0, 10, localBaseline.breakdown.latex);
+  const totalScore = clampInt(
+    rawObj.totalScore,
+    0,
+    100,
+    Math.min(100, method + steps + answer + latex)
+  );
+
+  const rawSteps = Array.isArray(rawObj.stepResults) ? rawObj.stepResults : [];
+  const stepResults: DemidovichStepResult[] =
+    rawSteps.length > 0
+      ? rawSteps.slice(0, 8).map((item, idx) => {
+          const rec = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+          return {
+            label:
+              typeof rec.label === 'string' && rec.label.trim()
+                ? rec.label.trim()
+                : localBaseline.stepResults[idx]?.label ?? `关键步骤 ${idx + 1}`,
+            hit: Boolean(rec.hit),
+            tip: typeof rec.tip === 'string' ? rec.tip.trim() : '',
+          };
+        })
+      : localBaseline.stepResults;
+
+  const rawSugs = Array.isArray(rawObj.suggestions) ? rawObj.suggestions : [];
+  const suggestions = rawSugs
+    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    .slice(0, 5);
+
+  const finalAnswerMatched =
+    typeof rawObj.finalAnswerMatched === 'boolean' || rawObj.finalAnswerMatched === null
+      ? rawObj.finalAnswerMatched
+      : localBaseline.finalAnswerMatched;
+
+  return {
+    mode: 'ai',
+    totalScore,
+    grade: scoreToGrade(totalScore),
+    passed: totalScore >= 60,
+    verdictTitle:
+      typeof rawObj.verdictTitle === 'string' && rawObj.verdictTitle.trim()
+        ? rawObj.verdictTitle.trim()
+        : localBaseline.verdictTitle,
+    summary:
+      typeof rawObj.summary === 'string' && rawObj.summary.trim()
+        ? rawObj.summary.trim()
+        : localBaseline.summary,
+    breakdown: { method, steps, answer, latex },
+    finalAnswerMatched,
+    extractedCandidate: localBaseline.extractedCandidate,
+    constantCMissing:
+      typeof rawObj.constantCMissing === 'boolean'
+        ? rawObj.constantCMissing
+        : localBaseline.constantCMissing,
+    stepResults,
+    suggestions: suggestions.length > 0 ? suggestions : localBaseline.suggestions,
+    aiNote: `大模型 AI 深度评阅（${providerLabel} · ${model}）`,
+  };
+}
+
+/**
+ * Primary grading entry point: runs Local Mode directly or calls external LLM API
+ * with automatic graceful fallback to Local Mode on missing key / network / parse errors.
+ */
+export async function gradeDemidovichSubmission(
+  problem: DemidovichProblem,
+  submission: string,
+  config: AiGraderConfig
+): Promise<DemidovichGradeReport> {
+  const localReport = gradeLocally(problem, submission);
+
+  if (config.mode !== 'ai') {
+    return localReport;
+  }
+
+  const apiKey = config.apiKey.trim();
+  if (!apiKey) {
+    return {
+      ...localReport,
+      aiNote: '未配置外部 AI API Key，已自动回退至本地符号数值引擎评阅',
+    };
+  }
+
+  const prompt = buildAiGradingPrompt(problem, submission, localReport);
+  const preset = AI_PROVIDER_PRESETS[config.provider];
+  const baseUrl = (config.baseUrl.trim() || preset.baseUrl).replace(/\/+$/, '');
+  const model = config.model.trim() || preset.model;
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 22000);
+
+  try {
+    let rawText = '';
+
+    if (config.provider === 'gemini') {
+      const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      rawText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+    } else {
+      const url = `${baseUrl}/chat/completions`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          messages: [
+            {
+              role: 'system',
+              content:
+                '你是严谨的大学数学分析教授，只返回合法 JSON 对象评阅报告，禁止附加多余文本。',
+            },
+            { role: 'user', content: prompt },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      rawText = data.choices?.[0]?.message?.content ?? '';
+    }
+
+    const parsedObj = extractJsonObject(rawText);
+    if (!parsedObj) {
+      throw new Error('模型未返回有效 JSON');
+    }
+
+    return sanitizeAiReport(parsedObj, localReport, preset.label, model);
+  } catch (err) {
+    const reason =
+      err instanceof Error && err.name === 'AbortError'
+        ? '请求超时'
+        : err instanceof Error
+          ? err.message
+          : '网络异常';
+    return {
+      ...localReport,
+      aiNote: `外部 AI 请求失败（${reason}），已自动回退至本地符号数值引擎评阅`,
+    };
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}

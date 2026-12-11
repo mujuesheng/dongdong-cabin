@@ -1,0 +1,2438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Java 企业级 Web 应用开发 · 第二次随堂测验全考点与手写编程速查手册（C++转Java·全PPT终极版）</title>
+<style>
+
+@page {
+    size: A4;
+    margin: 16mm 13mm 16mm 13mm;
+}
+* {
+    box-sizing: border-box;
+}
+body {
+    font-family: "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif;
+    font-size: 9.2pt;
+    line-height: 1.52;
+    color: #1a202c;
+    margin: 0;
+    padding: 0;
+}
+/* Invisible anchor tags used only during Pass 1/2 page discovery */
+.ptag {
+    position: absolute;
+    font-size: 1px;
+    line-height: 1px;
+    color: #ffffff;
+    opacity: 0.01;
+    pointer-events: none;
+    user-select: none;
+}
+/* Cover Page */
+.cover {
+    border: 2.5px solid #1e3a5f;
+    border-radius: 6px;
+    padding: 20px 24px;
+    background: #f8fafc;
+}
+.cover-badge {
+    display: inline-block;
+    background: #1e3a5f;
+    color: #fff;
+    font-size: 9pt;
+    font-weight: bold;
+    padding: 3px 10px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+}
+.cover-title {
+    font-size: 21pt;
+    font-weight: bold;
+    color: #102a43;
+    margin: 6px 0 8px 0;
+    line-height: 1.25;
+}
+.cover-subtitle {
+    font-size: 11pt;
+    color: #334e68;
+    margin: 0 0 14px 0;
+    border-bottom: 1.5px solid #bcccdc;
+    padding-bottom: 10px;
+}
+.exam-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 12px 0;
+}
+.exam-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #1e3a5f;
+    border-radius: 4px;
+    padding: 8px 11px;
+}
+.exam-card.code-card {
+    border-left-color: #b91c1c;
+}
+.exam-card h4 {
+    margin: 0 0 4px 0;
+    font-size: 9.8pt;
+    color: #102a43;
+}
+.exam-card p {
+    margin: 2px 0;
+    font-size: 8.6pt;
+    color: #334155;
+}
+.strategy-box {
+    background: #fffbeb;
+    border: 1px solid #d97706;
+    border-left: 4px solid #b45309;
+    border-radius: 4px;
+    padding: 9px 12px;
+    margin-top: 10px;
+}
+.strategy-box h3 {
+    margin: 0 0 5px 0;
+    font-size: 10pt;
+    color: #92400e;
+}
+.strategy-box ol {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 8.8pt;
+}
+.strategy-box li {
+    margin-bottom: 3px;
+}
+/* Headings */
+.page-break {
+    page-break-before: always;
+}
+h1.part-title {
+    font-size: 15pt;
+    color: #ffffff;
+    background: #1e3a5f;
+    padding: 7px 12px;
+    border-radius: 4px;
+    margin: 0 0 10px 0;
+    page-break-after: avoid;
+}
+h2.sec-title {
+    font-size: 11.5pt;
+    color: #102a43;
+    border-bottom: 2px solid #1e3a5f;
+    padding-bottom: 3px;
+    margin: 13px 0 7px 0;
+    page-break-after: avoid;
+}
+h3.sub-title {
+    font-size: 10pt;
+    color: #1e3a5f;
+    background: #eef2f7;
+    border-left: 3.5px solid #2b6cb0;
+    padding: 3px 8px;
+    margin: 9px 0 5px 0;
+    page-break-after: avoid;
+}
+h4.mini-title {
+    font-size: 9.4pt;
+    color: #1e293b;
+    margin: 7px 0 3px 0;
+    font-weight: bold;
+    page-break-after: avoid;
+}
+p {
+    margin: 3.5px 0;
+}
+ul, ol {
+    margin: 3px 0 6px 0;
+    padding-left: 18px;
+}
+li {
+    margin-bottom: 2px;
+}
+/* Badges */
+.badge {
+    display: inline-block;
+    font-size: 7.5pt;
+    font-weight: bold;
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+.b-def { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+.b-cmp { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.b-code { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.b-warn { background: #fce7f3; color: #9d174d; border: 1px solid #f9a8d4; }
+.b-tip { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+/* Callout Boxes */
+.box {
+    border-radius: 4px;
+    padding: 6px 10px;
+    margin: 6px 0;
+    page-break-inside: avoid;
+}
+.box-def {
+    background: #f0f7ff;
+    border: 1px solid #93c5fd;
+    border-left: 4px solid #1d4ed8;
+}
+.box-warn {
+    background: #fff5f5;
+    border: 1px solid #feb2b2;
+    border-left: 4px solid #c53030;
+}
+.box-tip {
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    border-left: 4px solid #15803d;
+}
+.box-title {
+    font-weight: bold;
+    font-size: 9pt;
+    margin-bottom: 3px;
+}
+/* Tables */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 8px 0;
+    font-size: 8.5pt;
+    page-break-inside: auto;
+}
+tr {
+    page-break-inside: avoid;
+}
+th {
+    background: #1e3a5f;
+    color: #ffffff;
+    font-weight: bold;
+    text-align: left;
+    padding: 4.5px 6px;
+    border: 1px solid #1e3a5f;
+}
+td {
+    padding: 4px 6px;
+    border: 1px solid #cbd5e1;
+    vertical-align: top;
+}
+tr:nth-child(even) td {
+    background: #f8fafc;
+}
+/* Code Blocks */
+pre {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 3.5px solid #334155;
+    border-radius: 3px;
+    padding: 6px 8px;
+    margin: 5px 0 7px 0;
+    font-family: "Consolas", "Courier New", "Microsoft YaHei", monospace;
+    font-size: 7.9pt;
+    line-height: 1.42;
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-wrap: break-word;
+    page-break-inside: auto;
+}
+code {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 8.4pt;
+    background: #edf2f7;
+    padding: 0.5px 3px;
+    border-radius: 2px;
+    color: #b91c1c;
+}
+pre code {
+    background: none;
+    padding: 0;
+    color: #0f172a;
+    font-size: 7.9pt;
+}
+.code-head {
+    background: #334155;
+    color: #ffffff;
+    font-size: 8.2pt;
+    font-weight: bold;
+    padding: 3px 8px;
+    border-radius: 3px 3px 0 0;
+    margin: 6px 0 0 0;
+    page-break-after: avoid;
+}
+.code-head + pre {
+    margin-top: 0;
+    border-top: none;
+    border-radius: 0 0 3px 3px;
+}
+/* Q&A Bank */
+.qa-item {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 5px 8px;
+    margin: 5px 0;
+    background: #ffffff;
+    page-break-inside: avoid;
+}
+.qa-q {
+    font-weight: bold;
+    color: #102a43;
+    font-size: 9pt;
+    margin-bottom: 2px;
+}
+.qa-a {
+    color: #1e293b;
+    font-size: 8.6pt;
+}
+/* Flow diagram box */
+.flow-box {
+    background: #f8fafc;
+    border: 1px dashed #64748b;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-family: "Consolas", "Microsoft YaHei", monospace;
+    font-size: 8.4pt;
+    line-height: 1.45;
+    margin: 5px 0;
+    page-break-inside: avoid;
+}
+/* TOC Styling */
+.toc-part {
+    font-weight: bold;
+    font-size: 9.6pt;
+    color: #102a43;
+    background: #eef2f7;
+    padding: 3px 6px;
+    margin-top: 6px;
+    display: flex;
+    justify-content: space-between;
+    border-left: 3px solid #1e3a5f;
+}
+.toc-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 8.6pt;
+    padding: 1.5px 4px 1.5px 12px;
+    border-bottom: 1px dotted #cbd5e1;
+}
+.toc-row.lvl3 {
+    padding-left: 24px;
+    font-size: 8.2pt;
+    color: #334155;
+}
+.toc-pg {
+    font-weight: bold;
+    color: #1e3a5f;
+    white-space: nowrap;
+    margin-left: 8px;
+    font-family: "Consolas", monospace;
+}
+/* Index Styling */
+.idx-grid {
+    column-count: 2;
+    column-gap: 14px;
+    font-size: 8.2pt;
+}
+.idx-cat {
+    font-weight: bold;
+    font-size: 9pt;
+    color: #ffffff;
+    background: #334155;
+    padding: 2px 6px;
+    margin: 6px 0 3px 0;
+    border-radius: 2px;
+    break-after: avoid;
+}
+.idx-row {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px dotted #cbd5e1;
+    padding: 1.5px 2px;
+    break-inside: avoid;
+}
+.idx-term {
+    color: #0f172a;
+}
+.idx-pg {
+    font-weight: bold;
+    color: #b91c1c;
+    font-family: "Consolas", monospace;
+    white-space: nowrap;
+    margin-left: 6px;
+}
+
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-badge">纸质开卷随堂测验 · 55分钟手写专用速查圣经</div>
+  <div class="cover-title">Java 企业级 Web 应用开发<br>第二次随堂测验全考点与手写编程速查手册</div>
+  <div class="cover-subtitle">完整覆盖：课件下 全部 5 份 PPT（Web1 ~ Web4、Web7）｜ 零基础保姆级注释 ｜ 精确页码目录 + 双重速查索引</div>
+
+  <div class="exam-grid">
+    <div class="exam-card">
+      <h4>📝 简答题范围（极细概念，照原话抄！）</h4>
+      <p><b>1. Servlet 与 Java Web 经典模式</b>（Web1 + Web2）：MVC、JSP、9大内置对象、Servlet 生命周期/执行过程、注解与 web.xml 调用、Filter 过滤器、JavaBean、Tomcat 与 WAR 发布。</p>
+      <p><b>2. Spring 与 Spring MVC</b>（Web3 + Web4）：3大痛点、体系结构、IoC/DI/AOP、Bean 创建与 6 种作用域、@Autowired/@Resource/@Qualifier、Spring MVC 6步流程与5大组件、参数接收、返回值、表单数据绑定、拦截器 vs 过滤器。</p>
+    </div>
+    <div class="exam-card code-card">
+      <h4>💻 编程题范围（手写生活应用题，照模板改！）</h4>
+      <p><b>1. JDBC 编程题</b>（Web1 第5节）：标准5步曲（加载驱动→建立连接→PreparedStatement执行SQL→处理ResultSet→关闭连接），增删改查(CRUD) + 事务转账完整手写模板与生活应用范例。</p>
+      <p><b>2. Spring Boot 编程题</b>（Web7）：数据库访问可三选一（<b>推荐零基础首选 JPA</b>，代码最少；备选 <b>MyBatis 注解版/XML版</b> 或 <b>JDBC</b>），配齐 Entity + Repository/Mapper + Service + RestController 全套零基础逐行注释范例。</p>
+    </div>
+  </div>
+
+  <div class="strategy-box">
+    <h3>⚡ 55分钟考场救命攻略（完全零基础也能稳拿高分）</h3>
+    <ol>
+      <li><b>第一步（0~2分钟）翻目录/索引定位：</b>简答题问“请说出什么是XXX”“简述XXX过程/区别”，立刻翻书尾 <b>【中文/英文关键词总索引】</b> 或书首 <b>【精确页码目录】</b>，3秒锁定页码，直接把 <b>[定义原话]</b> 和 <b>[高频简答答题库]</b> 抄到试卷上，分点作答（①②③）！</li>
+      <li><b>第二步（2~20分钟）秒杀所有简答题：</b>简答题每题抓关键词，不要漏点（例如问 Filter 必须写 <code>init/doFilter/destroy</code>；问 Bean 作用域写全 6 种并标明默认 <code>singleton</code>；问 Spring MVC 流程写全 6 步和 5 大核心组件）。</li>
+      <li><b>第三步（20~35分钟）手写 JDBC 编程题：</b>翻到 <b>第四部分 JDBC 万能手写模板</b>，看清题目给的<b>表名、字段名、操作要求（增/删/改/查）</b>，只需替换 5 处：①类名 ②SQL语句 ③问号参数类型与序号（<b>从1开始！</b>） ④<code>rs.getXxx("列名")</code> ⑤返回类型。代码框架一个字母都不用自己编！</li>
+      <li><b>第四步（35~55分钟）手写 Spring Boot 编程题：</b>强烈推荐直接套 <b>第五部分 · 方案一（Spring Data JPA）</b>！只需写 4 个短文件：①<code>Entity</code> 实体类（加 <code>@Entity @Data @Id</code>）②<code>Repository</code> 接口（继承 <code>JpaRepository</code>，甚至不用写SQL！）③<code>Service</code>（注入 Repository 调方法）④<code>RestController</code>（写 <code>@GetMapping/@PostMapping/@PutMapping/@DeleteMapping</code>）。若题目要求自定义复杂 SQL，可加 <code>@Query</code> 或直接套 <b>方案二 MyBatis 注解版</b>（<code>@Select/@Insert/@Update/@Delete</code>）。</li>
+    </ol>
+  </div>
+
+  <table style="margin-top: 10px;">
+    <thead>
+      <tr>
+        <th style="width:22%;">手册模块</th>
+        <th style="width:26%;">对应原课件</th>
+        <th style="width:16%;">考试题型</th>
+        <th style="width:36%;">本模块核心救命武器</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><b>第一部分</b> C++转Java速通急救</td><td>零基础/C++前置</td><td>编程题基础</td><td><b>C++↔Java 12条无缝对照表</b>、SQL↔Java类型、三层架构图</td></tr>
+      <tr><td><b>第二部分</b> Servlet 与 Java Web</td><td>Web1 + Web2</td><td><b>简答题</b></td><td>逐页无遗漏知识点 + 10道高频综合简答标准答案库</td></tr>
+      <tr><td><b>第三部分</b> Spring 与 Spring MVC</td><td>Web3 + Web4 + 教材</td><td><b>简答题</b></td><td>含原图全表 + AOP7术语/Bean生命周期/事务隔离 + 11题标准库</td></tr>
+      <tr><td><b>第四部分</b> JDBC 编程全攻略</td><td>Web1 第5节</td><td><b>编程题</b></td><td>CRUD+事务万能模板（逐行注释）+ 图书管理 &amp; 校园一卡通双实战</td></tr>
+      <tr><td><b>第五部分</b> Spring Boot 全家桶</td><td>入门/核心/Web7/JWT</td><td><b>编程+简答</b></td><td>6特性/自动配置5环节/配置读取3方式/日志 + JPA/MyBatis/JDBC + REST/Redis/JWT</td></tr>
+      <tr><td><b>第六部分</b> 微服务与 Spring Cloud</td><td>新增微服务PPT</td><td><b>简答/拓展</b></td><td>单体vs微服务、技术栈表、Nacos/LoadBalancer/Gateway/OpenFeign/Sentinel</td></tr>
+      <tr><td><b>第七部分</b> 72条名词解释大典</td><td>全范围极细概念</td><td><b>简答秒抄</b></td><td>专攻“请说出什么是XXX”超细题，72条原话定义一秒直抄</td></tr>
+      <tr><td><b>第八部分</b> 全书双索引</td><td>全范围速查</td><td>全场通用</td><td>英文/注解/类名 A-Z 索引 + 中文知识点索引（精确页码）</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="page-break"></div>
+<h1 class="part-title" style="margin-bottom:6px;">完整目录（带精确页码 · 考场 3 秒定位）</h1>
+<p style="font-size:8pt;color:#475569;margin:0 0 4px 0;">说明：所有页码与本手册底部“第 X 页”严格一致。简答题翻第二、三、六、七部分；编程题翻第一、四、五部分；任意名词/注解直翻末尾【第八部分 · 双索引】。</p>
+<div class="toc-part" style="margin-top:3.5px;padding:1.8px 6px;font-size:8.6pt;"><span>第一部分：C++ 程序员 3 分钟转 Java Web 急救包（编程题扫盲前置）</span><span class="toc-pg">P.3</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>1.1 【专属外挂】C++ ↔ Java 语法 12 条无缝对照表（防手写串台！）</span><span class="toc-pg">P.3</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>1.2 数据库表字段 ↔ Java 数据类型 黄金对照表</span><span class="toc-pg">P.3</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>1.3 Spring Boot 标准三层架构全景图（考场写代码顺序）</span><span class="toc-pg">P.4</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>1.4 考场审题 4 步拆解法（把生活应用题翻译成代码）</span><span class="toc-pg">P.4</span></div>
+<div class="toc-part" style="margin-top:3.5px;padding:1.8px 6px;font-size:8.6pt;"><span>第二部分：Servlet 与 Java Web 经典开发模式（简答题核心 · Web1 & Web2）</span><span class="toc-pg">P.5</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>2.1 Java 企业级 Web 应用开发的三种模式与经典 MVC</span><span class="toc-pg">P.5</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>2.2 JSP（Java Server Pages）技术、JSTL/EL 与 9 大内置对象</span><span class="toc-pg">P.5</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>2.3 Servlet 核心概念、编码实现与调用映射（注解 vs web.xml）</span><span class="toc-pg">P.6</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>2.4 Servlet 生命周期与完整 8 步执行过程（必背！）</span><span class="toc-pg">P.7</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>2.5 Servlet 三大高级特性与 Filter 过滤器详解</span><span class="toc-pg">P.7</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>2.6 JavaBean 规范、改进三层模式与完整用户登录案例</span><span class="toc-pg">P.8</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>2.7 Tomcat 服务器、Web 工程目录结构与 WAR 发布（Web2）</span><span class="toc-pg">P.9</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>2.8 Servlet 模块高频简答题标准答题库（10 题直接照抄）</span><span class="toc-pg">P.9</span></div>
+<div class="toc-part" style="margin-top:3.5px;padding:1.8px 6px;font-size:8.6pt;"><span>第三部分：Spring 与 Spring MVC 核心知识（简答题核心 · Web3 & Web4 + 教材）</span><span class="toc-pg">P.11</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.1 传统 Java EE 开发的 3 大痛点与 Spring 的优势</span><span class="toc-pg">P.11</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.2 Spring 的体系结构（5 大模块分类完整原图全表）</span><span class="toc-pg">P.11</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.3 Spring 核心概念：IoC（控制反转）、DI（依赖注入）与 Bean 生命周期</span><span class="toc-pg">P.11</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.4 通过 IoC 容器创建 Bean 对象的 2 大方式（XML 4 种 & 注解）</span><span class="toc-pg">P.11</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.5 Bean 的 6 种作用域（完整原图全表与配置方式）</span><span class="toc-pg">P.12</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.6 依赖注入（DI）实现与 @Autowired / @Resource / @Qualifier 对比</span><span class="toc-pg">P.12</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.7 AOP（面向切面编程）7 大术语与 Spring 声明式事务详解</span><span class="toc-pg">P.13</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.8 Spring MVC 工作原理、6 步工作流程与 5 大核心组件</span><span class="toc-pg">P.13</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.9 Spring MVC 核心配置与开发流程（web.xml & springmvc-servlet.xml）</span><span class="toc-pg">P.14</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.10 基于注解的控制器、参数接收（7种）、返回值与异常处理</span><span class="toc-pg">P.14</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.11 表单标签库与数据绑定（正向绑定 vs 逆向绑定）</span><span class="toc-pg">P.15</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.12 拦截器（Interceptor）与过滤器（Filter）终极对比与执行链</span><span class="toc-pg">P.15</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>3.13 Spring & Spring MVC 高频简答题标准答题库（11 题直接照抄）</span><span class="toc-pg">P.16</span></div>
+<div class="toc-part" style="margin-top:3.5px;padding:1.8px 6px;font-size:8.6pt;"><span>第四部分：JDBC 零基础编程题全攻略（编程题必考 · Web1 第5节）</span><span class="toc-pg">P.18</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>4.1 JDBC 核心概念、两层架构与核心 API 类清单</span><span class="toc-pg">P.18</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>4.2 JDBC 访问数据库标准 5 步曲与考场 4 大防坑提醒</span><span class="toc-pg">P.18</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>4.3 【万能手写模板】JDBC 增删改查 CRUD + 事务转账（逐行注释）</span><span class="toc-pg">P.19</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>4.4 【完整生活应用实战 1】JDBC 校园图书管理系统</span><span class="toc-pg">P.20</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>4.5 【完整生活应用实战 2】JDBC 校园一卡通消费与充值系统（含事务/SUM）</span><span class="toc-pg">P.21</span></div>
+<div class="toc-part" style="margin-top:3.5px;padding:1.8px 6px;font-size:8.6pt;"><span>第五部分：Spring Boot 入门/核心/数据访问/JWT 全家桶（新 PPT + Web7）</span><span class="toc-pg">P.23</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>5.1 Spring Boot 入门与核心原理（6特性/配置读取3方式/日志/自动配置5环节）</span><span class="toc-pg">P.23</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>5.2 【方案一 · 零基础最推荐】Spring Boot + Spring Data JPA（含二手商品实战）</span><span class="toc-pg">P.24</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>5.3 【方案二】Spring Boot + MyBatis（含 JPA 对比 + 关联/动态SQL + 成绩实战）</span><span class="toc-pg">P.27</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>5.4 【方案三】Spring Boot + 原生 JDBC 极简融合模板</span><span class="toc-pg">P.30</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>5.5 RESTful API 5 大核心特点与 Postman 7 种请求测试</span><span class="toc-pg">P.30</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>5.6 Spring Boot 整合 Redis、序列化防乱码配置与 @Cacheable 缓存</span><span class="toc-pg">P.30</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>5.7 考场 Spring Boot 编程题 30 秒选型与防丢分检查表</span><span class="toc-pg">P.31</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>5.8 Spring Boot + JWT + Spring Security 无状态登录认证（新 PPT）</span><span class="toc-pg">P.31</span></div>
+<div class="toc-part" style="margin-top:3.5px;padding:1.8px 6px;font-size:8.6pt;"><span>第六部分：微服务架构与 Spring Cloud 核心组件（新 PPT 完整收录！）</span><span class="toc-pg">P.33</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>6.1 单体应用 vs 微服务架构、技术栈演进与 Spring Boot 关系</span><span class="toc-pg">P.33</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>6.2 5 大核心组件（Nacos / LoadBalancer / Gateway / OpenFeign / Sentinel）</span><span class="toc-pg">P.33</span></div>
+<div class="toc-part" style="margin-top:3.5px;padding:1.8px 6px;font-size:8.6pt;"><span>第七部分：极细简答题“请说出什么是 XXX”名词解释速查大典（72 条秒抄！）</span><span class="toc-pg">P.35</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>7.1 Servlet / JSP / Tomcat 名词解释（14 条）</span><span class="toc-pg">P.35</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>7.2 Spring / AOP / Spring MVC 名词解释（22 条）</span><span class="toc-pg">P.35</span></div>
+<div class="toc-row" style="font-size:7.9pt;padding:0.8px 4px 0.8px 12px;line-height:1.38;"><span>7.3 JDBC / Spring Boot / 数据访问 / JWT / 微服务名词解释（36 条）</span><span class="toc-pg">P.36</span></div>
+<div class="toc-part" style="margin-top:3.5px;padding:1.8px 6px;font-size:8.6pt;"><span>第八部分：全书双索引（英文/注解 A–Z 速查 + 中文高频知识点索引）</span><span class="toc-pg">P.38</span></div>
+
+<div class="page-break"></div>
+<h1 class="part-title">第一部分：C++ 程序员 3 分钟转 Java Web 急救包（编程题扫盲前置）</h1>
+<p><b>好消息：你会写 C++，就已经掌握了 Java 80% 的语法！</b>Java 的 <code>if/else</code>、<code>for</code>、<code>while</code>、<code>switch</code>、运算符、<code>class</code>、<code>try/catch</code> 几乎和 C++ 一模一样。下面这张对照表帮你 <b>3 分钟打通 C++ 到 Java 的所有差异</b>，避免手写时把 C++ 习惯带进 Java 试卷扣分！</p>
+
+<h2 class="sec-title">1.1 【专属外挂】C++ ↔ Java 语法 12 条无缝对照表（防手写串台！）</h2>
+<table>
+  <thead>
+    <tr><th style="width:18%;">语法场景</th><th style="width:30%;">你熟悉的 C++ 写法</th><th style="width:34%;">Java 对应写法（考试照抄！）</th><th style="width:18%;">手写防扣分红线</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>1. 引入头文件</b></td><td><code>#include &lt;vector&gt;</code><br><code>using namespace std;</code></td><td><code>import java.sql.*;</code><br><code>import java.util.*;</code></td><td>末尾必加分号 <code>;</code></td></tr>
+    <tr><td><b>2. 定义类</b></td><td><code>class Book { public: ... };</code></td><td><code>public class Book { ... }</code></td><td><b>大括号末尾没有分号！</b>每个成员单独写 <code>public/private</code></td></tr>
+    <tr><td><b>3. 指针与对象</b></td><td><code>Book* b = new Book();</code><br><code>b-&gt;name; delete b;</code></td><td><code>Book b = new Book();</code><br><code>b.getName();</code>（自动回收）</td><td><b>绝对没有 <code>*</code>、<code>-&gt;</code> 和 <code>delete</code>！</b>一律用点号 <code>.</code></td></tr>
+    <tr><td><b>4. 字符串比较</b></td><td><code>if (s1 == "admin")</code></td><td><code>if ("admin".equals(s1))</code></td><td><b>字符串判等严禁用 <code>==</code>！</b>必须用 <code>.equals()</code></td></tr>
+    <tr><td><b>5. 动态数组</b></td><td><code>vector&lt;Book&gt; v;</code><br><code>v.push_back(b); v[0];</code></td><td><code>List&lt;Book&gt; list = new ArrayList&lt;&gt;();</code><br><code>list.add(b); list.get(0);</code></td><td>大小是 <code>list.size()</code>，遍历直接 <code>for (Book b : list)</code></td></tr>
+    <tr><td><b>6. 键值对字典</b></td><td><code>unordered_map&lt;string,int&gt; m;</code><br><code>m["a"] = 1;</code></td><td><code>Map&lt;String, Object&gt; m = new HashMap&lt;&gt;();</code><br><code>m.put("a", 1); m.get("a");</code></td><td>不能用 <code>m["a"]</code>，必须用 <code>put/get</code></td></tr>
+    <tr><td><b>7. 继承与接口</b></td><td><code>class B : public A</code></td><td>继承类：<code>class B extends A</code><br>实现接口：<code>class B implements I</code></td><td>接口(<code>interface</code>)约等于 C++ 的纯虚基类</td></tr>
+    <tr><td><b>8. 常量与空值</b></td><td><code>const int N = 10;</code> / <code>nullptr</code></td><td><code>private static final int N = 10;</code> / <code>null</code></td><td><code>null</code> 全小写；布尔类型是 <code>boolean</code>（不是 <code>bool</code>）</td></tr>
+    <tr><td><b>9. 基本类型包装</b></td><td><code>int / long / double</code></td><td><code>Integer / Long / Double</code>（可为 <code>null</code>）</td><td>泛型 <code>List&lt;Integer&gt;</code>、JPA 实体类必须用包装类</td></tr>
+    <tr><td><b>10. 控制台打印</b></td><td><code>cout &lt;&lt; "id=" &lt;&lt; id &lt;&lt; endl;</code></td><td><code>System.out.println("id=" + id);</code></td><td>字符串直接用 <code>+</code> 拼接数字</td></tr>
+    <tr><td><b>11. 入口 main</b></td><td><code>int main() { return 0; }</code></td><td><code>public static void main(String[] args)</code></td><td>必须写在某个 <code>class</code> 内部</td></tr>
+    <tr><td><b>12. 自动释放资源</b></td><td>C++ RAII（出作用域自动析构）</td><td><code>try (Connection conn = ...) { ... }</code></td><td>JDBC 括号里声明连接，出大括号自动 <code>close()</code>！</td></tr>
+  </tbody>
+</table>
+<div class="box box-tip">
+  <div class="box-title">💡 C++ 程序员秒懂“注解 (@xxx)”是什么</div>
+  Java 里到处看到的 <code>@Entity</code>、<code>@RestController</code>、<code>@Autowired</code>、<code>@Data</code> 类似 C++ 的编译期属性/宏标签——贴在类、属性或函数头上，Spring 框架启动时会自动扫描这些标签帮你生成代码（比如 <code>@Data</code> 自动帮你写全 <code>get/set</code>，<code>@Autowired</code> 自动帮你 <code>new</code> 好依赖对象并赋值）！
+</div>
+
+<h2 class="sec-title">1.2 数据库表字段 ↔ Java 数据类型 黄金对照表</h2>
+<p>考场拿到生活应用题，题目通常会给出数据库表结构（如商品表、图书表、学生表）。按此表直接把表字段翻译成 Java 实体类属性：</p>
+<table>
+  <thead>
+    <tr><th style="width:22%;">MySQL 字段类型</th><th style="width:20%;">Java 实体类属性类型</th><th style="width:26%;">JDBC 取值/设值方法</th><th style="width:32%;">常见生活题字段示例</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>INT</code></td><td><code>Integer</code>（或 <code>int</code>）</td><td><code>rs.getInt("列名")</code> / <code>pstmt.setInt(1, val)</code></td><td><code>age</code> 年龄、<code>stock</code> 库存、<code>status</code> 状态</td></tr>
+    <tr><td><code>BIGINT</code></td><td><code>Long</code>（或 <code>long</code>）</td><td><code>rs.getLong("列名")</code> / <code>pstmt.setLong(1, val)</code></td><td><code>id</code> 主键编号、<code>orderId</code> 订单号</td></tr>
+    <tr><td><code>VARCHAR / TEXT</code></td><td><code>String</code></td><td><code>rs.getString("列名")</code> / <code>pstmt.setString(1, val)</code></td><td><code>name</code> 姓名/书名、<code>phone</code> 手机号、<code>address</code> 地址</td></tr>
+    <tr><td><code>DOUBLE / FLOAT</code></td><td><code>Double</code> / <code>Float</code></td><td><code>rs.getDouble("列名")</code> / <code>pstmt.setDouble(1, val)</code></td><td><code>score</code> 成绩、<code>price</code> 价格、<code>weight</code> 重量</td></tr>
+    <tr><td><code>DECIMAL(10,2)</code></td><td><code>BigDecimal</code>（或 <code>Double</code>）</td><td><code>rs.getBigDecimal("列名")</code> / <code>pstmt.setBigDecimal(...)</code></td><td><code>amount</code> 订单金额、<code>balance</code> 账户余额</td></tr>
+    <tr><td><code>TINYINT(1) / BIT</code></td><td><code>Boolean</code></td><td><code>rs.getBoolean("列名")</code> / <code>pstmt.setBoolean(1, val)</code></td><td><code>isBorrowed</code> 是否借出、<code>isDeleted</code> 是否删除</td></tr>
+    <tr><td><code>DATE / DATETIME</code></td><td><code>String</code> / <code>LocalDateTime</code> / <code>Date</code></td><td><code>rs.getString("列名")</code> 或 <code>rs.getTimestamp("列名")</code></td><td><code>createTime</code> 创建时间（手写考试用 String 最不易写错）</td></tr>
+  </tbody>
+</table>
+<div class="box box-tip">
+  <div class="box-title">💡 零基础必记：实体类命名与驼峰映射规则</div>
+  数据库列名常用<b>下划线</b>（如 <code>book_name</code>、<code>user_age</code>），Java 属性名用<b>小驼峰</b>（如 <code>bookName</code>、<code>userAge</code>）。<br>
+  在类头上加 Lombok 注解 <code>@Data</code>，可以自动生成所有 <code>getXxx()</code>、<code>setXxx()</code>、<code>toString()</code> 方法，手写试卷时能少抄 30 行代码！（如果手写 JDBC 怕老师要求不用 Lombok，也可以写 <code>// 省略getter/setter方法</code> 或手写 2 个核心属性对应的 get/set）。
+</div>
+
+<h2 class="sec-title">1.3 Spring Boot 标准三层架构全景图（考场写代码顺序）</h2>
+<p>无论生活应用题让你写“图书借阅”“点餐系统”“二手商品”“医院挂号”还是“成绩管理”，<b>Spring Boot 后端永远只有这 4 个核心角色</b>，按下面从实体到控制层依次写，绝对不会乱：</p>
+<div class="flow-box">
+前端浏览器 / Postman 发 HTTP 请求（如 GET /api/books/1 或 POST /api/books + JSON）<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+<b>【第 4 写】Controller 控制层</b>（<code>@RestController</code> + <code>@RequestMapping("/api/xxx")</code>）<br>
+&nbsp;&nbsp;&nbsp;职责：当“前台接待员”。接收前端 URL 路径参数(<code>@PathVariable</code>)或 JSON 数据(<code>@RequestBody</code>)，调用 Service，返回 JSON 或 <code>ResponseEntity</code>。<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ 通过 <code>@Autowired</code> 注入 Service<br>
+<b>【第 3 写】Service 业务层</b>（<code>@Service</code>，写增删改查逻辑，更新操作加 <code>@Transactional</code>）<br>
+&nbsp;&nbsp;&nbsp;职责：当“业务经理”。做数据校验（如判断余额够不够、库存够不够），然后调用 DAO/Mapper/Repository。<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ 通过 <code>@Autowired</code> 注入 Repository / Mapper / DAO<br>
+<b>【第 2 写】数据访问层（三选一）</b>：<br>
+&nbsp;&nbsp;&nbsp;• <b>选 JPA（最简单！）</b>：接口继承 <code>JpaRepository&lt;实体类, 主键类型&gt;</code>，零 SQL 搞定 CRUD。<br>
+&nbsp;&nbsp;&nbsp;• <b>选 MyBatis</b>：接口加 <code>@Mapper</code>，方法上写 <code>@Select/@Insert/@Update/@Delete</code>（或配 XML）。<br>
+&nbsp;&nbsp;&nbsp;• <b>选 JDBC</b>：类加 <code>@Repository</code>，方法里写 JDBC 5步代码。<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ 读写数据<br>
+<b>【第 1 写】Entity / POJO 实体类</b>（对应数据库表，每张表一个类）&nbsp;◀——▶&nbsp;<b>MySQL 数据库表</b>
+</div>
+
+<h2 class="sec-title">1.4 考场审题 4 步拆解法（把生活应用题翻译成代码）</h2>
+<ol>
+  <li><b>第一步：圈出“对象”和“属性” → 写出实体类。</b>例如题目说“设计一个外卖订单系统，订单包含订单号、菜品名、总价、状态”，立刻定出类名 <code>Order</code>，字段 <code>id(Long)</code>、<code>dishName(String)</code>、<code>totalPrice(Double)</code>、<code>status(String)</code>。</li>
+  <li><b>第二步：圈出“要做什么操作” → 对应 CRUD 和 HTTP 方法。</b>
+    <ul>
+      <li>“新增/添加/下单/注册/发布/借书” → <b>INSERT</b> → <code>@PostMapping</code> + <code>@RequestBody</code> → JPA 用 <code>save()</code></li>
+      <li>“查询全部/查看列表” → <b>SELECT *</b> → <code>@GetMapping</code> → JPA 用 <code>findAll()</code></li>
+      <li>“按ID查详情/按名称搜索” → <b>SELECT ... WHERE</b> → <code>@GetMapping("/{id}")</code> + <code>@PathVariable</code> → JPA 用 <code>findById(id)</code> / <code>findByNameContaining(...)</code></li>
+      <li>“修改/更新/改价格/改状态/还书” → <b>UPDATE</b> → <code>@PutMapping("/{id}")</code> → JPA 用 <code>save()</code></li>
+      <li>“删除/下架/取消” → <b>DELETE</b> → <code>@DeleteMapping("/{id}")</code> → JPA 用 <code>deleteById(id)</code></li>
+    </ul>
+  </li>
+  <li><b>第三步：判断考题是纯 JDBC 还是 Spring Boot。</b>
+    <ul>
+      <li>如果题目要求<b>用 JDBC 编写</b>：翻到<b>第四部分</b>，写 1 个实体类 + 1 个 DAO 类（含 <code>Class.forName</code>、<code>DriverManager.getConnection</code>、<code>PreparedStatement</code>、<code>ResultSet</code>）。</li>
+      <li>如果题目要求<b>用 Spring Boot 编写</b>：翻到<b>第五部分</b>，直接按“配置 → 实体类 → Repository/Mapper → Service → Controller”五块照抄换名！</li>
+    </ul>
+  </li>
+  <li><b>第四步：手写防扣分细节。</b>包名(<code>package</code>)和导包(<code>import</code>)尽量写出关键包（如 <code>java.sql.*</code>、<code>org.springframework.web.bind.annotation.*</code>、<code>javax.persistence.*</code>）；所有大括号 <code>{}</code> 和分号 <code>;</code> 成对检查；方法名和类名拼写保持前后一致。</li>
+</ol>
+
+
+<div class="page-break"></div>
+<h1 class="part-title">第二部分：Servlet 与 Java Web 经典开发模式（简答题核心 · Web1 &amp; Web2 完整教科书版）</h1>
+<p>本部分 <b>100% 无删减</b>收录 <b>Web1（Java Web 经典开发模式）</b> 与 <b>Web2（用 Tomcat 构建 Web 站点）</b> 的全部文字定义、表格、流程与<b>全部完整示例代码（逐行加注）</b>，完全替代纸质课本！</p>
+
+<h2 class="sec-title">2.1 Java 企业级 Web 应用开发的三种模式与经典 MVC</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>Java 企业级 Web 应用开发的 3 种模式（Web1 Slide 3）</div>
+  1. <b>原生 Java Web</b>（JSP + Servlet + JavaBean）<br>
+  2. <b>Spring 框架</b>（Spring + Spring MVC + MyBatis 等）<br>
+  3. <b>Spring Boot 框架</b>（约定大于配置，快速构建企业级应用与微服务）
+</div>
+
+<h3 class="sub-title">原生 Java Web 经典 MVC 架构（必考简答！）</h3>
+<p>MVC 是 <b>Model-View-Controller（模型-视图-控制器）</b> 的缩写。在原生 Java Web 中各层职责与优缺点如下（Web1 Slide 4）：</p>
+<table>
+  <thead>
+    <tr><th style="width:18%;">MVC 层级</th><th style="width:16%;">承担技术</th><th style="width:66%;">核心职责（简答原话）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>Model（模型）</b></td><td><b>JavaBean</b></td><td>主要用于<b>封装业务数据</b>（改进分层模式下，模型层广义包含 JavaBean 实体、Service 业务层和 DAO 数据访问层）。</td></tr>
+    <tr><td><b>View（视图）</b></td><td><b>JSP</b></td><td>本质是<b>动态网页模板</b>，负责<b>数据的渲染和展示</b>，<b>不包含业务逻辑</b>。</td></tr>
+    <tr><td><b>Controller（控制器）</b></td><td><b>Servlet</b></td><td>负责<b>接收 HTTP 请求、解析参数、调用 JavaBean 处理业务</b>，并决定将请求转发给哪个 JSP 页面进行响应。</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><b>特点（优点）：</b>依赖极轻，无需第三方框架，适合初学者理解 HTTP 请求生命周期和 Web 底层原理。</li>
+  <li><b>缺点：</b>代码繁多，需要手动处理路由映射、数据库连接池等；随着项目规模扩大，<b>代码耦合度会急剧升高，维护困难</b>。</li>
+  <li><b>IDEA 创建方式：</b>新建项目 → 选择 <code>Maven Archetype</code> → 使用模板 <code>webapp</code>（<code>maven-archetype-webapp</code>），可自动生成 Web 目录结构和依赖配置。</li>
+</ul>
+
+<h2 class="sec-title">2.2 JSP（Java Server Pages）技术、JSTL/EL 与 9 大内置对象</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 JSP？JSP 的成功在于什么？（Web1 Slide 5）</div>
+  <b>定义：</b>JSP（Java Server Pages）是一种<b>运行在服务器端的脚本程序</b>，通过在静态的 HTML 代码中加入 Java 代码段和 JSP 标签形成 JSP 文件，从而在服务器端<b>动态生成 HTML 页面</b>。<br>
+  <b>成功之处：</b>动态代码的封装，使<b>页面显示和数据处理分离</b>，<b>一次编译可多次多处运行</b>。
+</div>
+<ul>
+  <li><b>JSP 的 3 类组成元素：</b>① <b>指令元素</b>（<code>&lt;%@ page ... %&gt;</code>、<code>&lt;%@ taglib ... %&gt;</code>）；② <b>Java 代码段</b>（脚本片段 <code>&lt;% ... %&gt;</code>、表达式输出 <code>&lt;%= 变量 %&gt;</code>）；③ <b>静态 HTML 代码与标签</b>。</li>
+  <li><b>JSTL 与 EL（表达式语言）（Web1 Slide 6）：</b>为了减少 JSP 中 Java 脚本代码的复杂性，Sun 公司制定了一套<b>标准标签库 JSTL</b>，同时提供了 <b>EL（Expression Language，表达式语言）</b>（语法 <code>${属性名}</code>）。</li>
+</ul>
+<div class="code-head">Web1 原课件 JSP 示例：显示系统时间 + JSTL 替代 Java 脚本片段</div>
+<pre><code>&lt;!-- 【示例1：显示系统时间（指令元素 + HTML + Java代码）】 --&gt;
+&lt;%@ page contentType="text/html;charset=UTF-8" language="java" %&gt;
+&lt;%@ page import="java.util.Date, java.text.SimpleDateFormat" %&gt;
+&lt;html&gt;&lt;body&gt;
+&lt;%
+    Date date = new Date();
+    SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+    String today = df.format(date);
+%&gt;
+当前时间：&lt;%= today %&gt;
+&lt;/body&gt;&lt;/html&gt;
+
+&lt;!-- 【示例2：使用 JSTL + EL 标签库遍历学生列表（简洁，无嵌套 Java 脚本）】 --&gt;
+&lt;%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %&gt;
+&lt;ul&gt;
+    &lt;c:forEach var="student" items="${students}"&gt;
+        &lt;li&gt;学生姓名：&lt;c:out value="${student}" /&gt;&lt;/li&gt;
+    &lt;/c:forEach&gt;
+&lt;/ul&gt;</code></pre>
+
+<h3 class="sub-title">JSP 的 9 大内置对象（超高频简答！PPT 重点列了常用 5 个）</h3>
+<p>JSP 有 <b>9 大内置对象</b>，它们由<b>服务器自动创建，无需手动实例化（不用 new）</b>即可直接在 JSP 页面中使用：</p>
+<table>
+  <thead>
+    <tr><th style="width:18%;">内置对象名</th><th style="width:18%;">重要程度</th><th style="width:64%;">功能说明（简答原话）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>request</code></td><td><b>★ PPT重点5个</b></td><td>封装客户端的 <b>HTTP 请求信息</b>，用于获取表单参数（<code>getParameter</code>）、请求头、请求域数据等。</td></tr>
+    <tr><td><code>response</code></td><td><b>★ PPT重点5个</b></td><td>封装服务器的 <b>HTTP 响应信息</b>，用于设置状态码、响应头、重定向及向客户端输出内容。</td></tr>
+    <tr><td><code>session</code></td><td><b>★ PPT重点5个</b></td><td>代表<b>一个用户会话</b>，用于在<b>同一个用户的不同请求之间</b>共享和存储数据（如登录态）。</td></tr>
+    <tr><td><code>application</code></td><td><b>★ PPT重点5个</b></td><td>代表<b>整个 Web 应用程序的上下文</b>（ServletContext），用于在<b>所有用户和会话之间</b>共享全局数据。</td></tr>
+    <tr><td><code>out</code></td><td><b>★ PPT重点5个</b></td><td>代表<b>输出流对象</b>，用于向客户端浏览器输出 HTML、文本或其他数据。</td></tr>
+    <tr><td><code>pageContext</code></td><td>补充其余4个</td><td>页面上下文对象，管理当前 JSP 页面属性，并可通过它获取其余 8 个内置对象。</td></tr>
+    <tr><td><code>config</code></td><td>补充其余4个</td><td>Servlet 配置对象（<code>ServletConfig</code>），获取当前 JSP/Servlet 的初始化参数。</td></tr>
+    <tr><td><code>page</code></td><td>补充其余4个</td><td>代表当前 JSP 页面翻译后的 Servlet 实例对象本身（相当于 Java 中的 <code>this</code>）。</td></tr>
+    <tr><td><code>exception</code></td><td>补充其余4个</td><td>封装运行抛出的异常对象（仅在 <code>isErrorPage="true"</code> 的错误处理页中可用）。</td></tr>
+  </tbody>
+</table>
+
+<h2 class="sec-title">2.3 Servlet 核心概念、编码实现与调用映射</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 Servlet？（Web1 Slide 8）</div>
+  Servlet 是<b>运行在 Web 服务器（如 Tomcat）中的 Java 类</b>，它遵循 <b>Servlet 规范</b>，专门负责<b>接收 HTTP 请求、处理业务逻辑并响应动态结果</b>。
+</div>
+
+<h3 class="sub-title">2.3.1 自定义 Servlet 编码实现（完整结构 + 登录案例）</h3>
+<p>编写自定义 Servlet 的核心是：<b>先继承 <code>HttpServlet</code>，然后集中重写 <code>doGet()</code> 或 <code>doPost()</code> 方法</b>（必要时可重写 <code>init(ServletConfig config)</code> 和 <code>destroy()</code>）。</p>
+<div class="code-head">Servlet 标准写法（Web1 Slide 8–9 整合 + 逐行中文注释）</div>
+<pre><code>import java.io.*;                           // 导入 IO 流（PrintWriter、IOException）
+import javax.servlet.*;                     // 导入 Servlet 核心接口（ServletConfig、ServletException）
+import javax.servlet.annotation.WebServlet; // 导入 @WebServlet 注解
+import javax.servlet.http.*;                // 导入 HttpServlet、HttpServletRequest、HttpServletResponse
+
+@WebServlet("/login")                       // 【注解映射】访问 http://localhost:8080/项目名/login 自动调用此类
+public class LoginServlet extends HttpServlet {
+    @Override
+    public void init(ServletConfig config) throws ServletException {
+        // 可选：Servlet 初始化方法（只执行 1 次）
+    }
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // 1. 设置响应类型与字符编码，防止中文乱码（Web2 案例中也用了 response.setCharacterEncoding("GB18030")）
+        response.setContentType("text/html;charset=UTF-8");
+        PrintWriter out = response.getWriter();              // 2. 获取字符输出流
+        String username = request.getParameter("username");  // 3. 获取前端传入的 username 参数
+        String password = request.getParameter("password");  // 4. 获取前端传入的 password 参数
+        out.println("&lt;p&gt;用户名: " + username + "&lt;/p&gt;");       // 5. 向浏览器动态输出 HTML
+        out.println("&lt;p&gt;密码: " + password + "&lt;/p&gt;");
+    }
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        doGet(request, response);           // POST 请求统一委托给 doGet() 处理
+    }
+    @Override
+    public void destroy() {
+        // 可选：容器关闭销毁 Servlet 时调用（只执行 1 次）
+    }
+}</code></pre>
+
+<h3 class="sub-title">2.3.2 调用（映射）Servlet 程序的 2 种方式</h3>
+<table>
+  <thead>
+    <tr><th style="width:20%;">映射方式</th><th style="width:36%;">配置写法</th><th style="width:44%;">原理与说明</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>方式一：使用注解</b><br>（Servlet 3.0+ 推荐）</td>
+      <td><code>@WebServlet("/login")</code><br>直接加在 Servlet 类上方</td>
+      <td>告诉 Servlet 容器（如 Tomcat），当用户访问路径 <code>/项目名/login</code> 时，自动调用该 Servlet 类。简洁直观。</td>
+    </tr>
+    <tr>
+      <td><b>方式二：使用 web.xml</b><br>（传统 XML 配置）</td>
+      <td>在 <code>WEB-INF/web.xml</code> 中配对写：<br>① <code>&lt;servlet&gt;</code>（声明名称与全类名）<br>② <code>&lt;servlet-mapping&gt;</code>（绑定 URL）</td>
+      <td>解耦访问路径与 Java 代码，修改 URI 无需重编译代码。<b>上下两个 <code>&lt;servlet-name&gt;</code> 必须完全一致！</b></td>
+    </tr>
+  </tbody>
+</table>
+<div class="code-head">web.xml 配置 Servlet 标准格式（Web1 Slide 10）</div>
+<pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee" version="3.1"&gt;
+    &lt;!-- 1. 声明 Servlet：定义内部名字和全限定类名 --&gt;
+    &lt;servlet&gt;
+        &lt;servlet-name&gt;HelloServlet&lt;/servlet-name&gt;
+        &lt;servlet-class&gt;com.example.LoginServlet&lt;/servlet-class&gt;
+    &lt;/servlet&gt;
+    &lt;!-- 2. 配置访问路径：把内部名字映射到 URL --&gt;
+    &lt;servlet-mapping&gt;
+        &lt;servlet-name&gt;HelloServlet&lt;/servlet-name&gt;
+        &lt;url-pattern&gt;/hello&lt;/url-pattern&gt;
+    &lt;/servlet-mapping&gt;
+&lt;/web-app&gt;</code></pre>
+
+<h2 class="sec-title">2.4 Servlet 生命周期与完整执行过程（必背简答！）</h2>
+<p>Servlet 的整个生命周期完全由 <b>Web 容器（如 Tomcat）</b> 管理，分为<b>初始化、执行调用、销毁</b> 3 大阶段（PPT 图示细化为 8 步）：</p>
+<div class="flow-box">
+<b>【完整 8 步执行图示（Web1 Slide 11 原图）】</b><br>
+① 客户端浏览器发送 HTTP 请求（如 <code>http://localhost:8080/web-demo/demo1</code>）至 Web 容器<br>
+② 容器<b>解析请求</b>，根据注解或 web.xml 找到匹配的 Servlet 类<br>
+③ 容器自动加载 Servlet 类并<b>创建 Servlet 实例</b>（默认第一次请求时实例化，全局单例）<br>
+④ 容器调用 <b><code>init(ServletConfig config)</code></b> 方法完成初始化（<b>仅执行 1 次</b>）<br>
+⑤ 容器调用 <b><code>service(request, response)</code></b> 方法；<code>service()</code> 会根据 HTTP 请求方式（GET/POST 等）<b>自动分发给 <code>doGet()</code> 或 <code>doPost()</code></b>（<b>每次请求都会执行</b>）<br>
+⑥ Servlet 处理业务并通过 <code>response.getWriter()</code> 等方式<b>输出响应信息</b>给容器<br>
+⑦ 容器将 HTTP 响应发回给客户端浏览器展示<br>
+⑧ 当 Web 容器关闭或应用卸载时，容器自动调用 <b><code>destroy()</code></b> 方法释放资源（<b>仅执行 1 次</b>）
+</div>
+<p><b>JSP + Servlet 开发 4 步流程（IDEA，Web1 Slide 12）：</b>① 创建 Maven Web 项目（<code>Maven archetype -&gt; webapp</code>）→ ② 在 <code>pom.xml</code> 中添加 Servlet 和 JSP 依赖 → ③ 分别编写 JSP 与 Servlet 代码 → ④ 配置本地 Tomcat 服务器并运行。</p>
+
+<h2 class="sec-title">2.5 Servlet 三大高级特性与 Filter 过滤器详解</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>Servlet 规范中的 3 种高级特性（Web1 Slide 13）</div>
+  1. <b>Filter（过滤器）：</b>位于客户端和目标资源之间，通常用于<b>拦截请求进行过滤操作</b>（如过滤敏感词、统一字符编码、安全检查/登录权限验证等）。<br>
+  2. <b>Listener（监听器）：</b>用于监听 <code>context</code>（ServletContext 应用级）、<code>session</code>（HttpSession 会话级）、<code>request</code>（ServletRequest 请求级）等对象的<b>生命周期事件（创建/销毁）或属性变更（增/删/改）</b>。<br>
+  3. <b>文件的上传和下载：</b>用于在 Web 应用中实现文件的传输功能。
+</div>
+
+<h3 class="sub-title">Filter 过滤器工作原理、接口 3 方法与代码实现（Web1 Slides 14–15）</h3>
+<ul>
+  <li><b>拦截过程（过滤器链 FilterChain）：</b>当客户端向服务器请求时，服务器按过滤规则检查；若匹配，则对请求过滤（数据检查、权限验证），并<b>依次通过过滤器链（过滤器1 → 过滤器2 → … → 过滤器n）</b>交给目标处理程序（HTML/JSP/Servlet）；响应返回时<b>逆序</b>穿过过滤器链回到客户端。</li>
+  <li><b>创建规则：</b>自定义 Filter 必须实现 <b><code>javax.servlet.Filter</code></b> 接口，该接口定义了 <b>3 个方法</b>：
+    <ol>
+      <li><code>init(FilterConfig config)</code>：初始化方法（容器启动加载过滤器时调用 1 次）；</li>
+      <li><code>doFilter(ServletRequest request, ServletResponse response, FilterChain chain)</code>：核心过滤方法；调用 <b><code>chain.doFilter(request, response)</code></b> 表示<b>放行请求</b>给下一个过滤器或目标资源；不调用则中断拦截；</li>
+      <li><code>destroy()</code>：销毁方法（容器关闭卸载时调用 1 次）。</li>
+    </ol>
+  </li>
+  <li><b>注解配置路径：</b><code>@WebFilter("/*")</code> 拦截所有请求；改为 <code>@WebFilter("/*.jsp")</code> 则只对 JSP 页面拦截生效。</li>
+</ul>
+<div class="code-head">Filter 登录拦截过滤器示例（Web1 Slide 15）</div>
+<pre><code>@WebFilter("/*") // 拦截所有请求（若改为 "/*.jsp" 则只拦截 JSP 页面）
+public class LoginFilter implements Filter {
+    @Override
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        HttpServletRequest req = (HttpServletRequest) request;     // 转为 HTTP 请求对象
+        HttpServletResponse resp = (HttpServletResponse) response; // 转为 HTTP 响应对象
+        HttpSession session = req.getSession(false);               // 获取现有会话（无会话则返回 null）
+        User currentUser = (session != null) ? (User) session.getAttribute("User") : null;
+        if (currentUser != null) {
+            chain.doFilter(request, response);                     // 已登录 → 放行请求！
+        } else {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp?error=nologin"); // 未登录 → 重定向到登录页
+        }
+    }
+}</code></pre>
+
+<h2 class="sec-title">2.6 JavaBean 规范、改进三层模式与完整用户登录案例</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 JavaBean？3 个主要特征是什么？（Web1 Slide 16）</div>
+  Java Web 开发中，JavaBean 主要用于<b>封装和传递数据</b>，主要特征为：<br>
+  ① 具有一个<b>公共无参的构造方法</b>（<code>public User() {}</code>）；<br>
+  ② <b>所有的属性定义为私有的</b>（<code>private</code>）；<br>
+  ③ 对每个属性提供两个公共方法：<b><code>setXxx()</code> 和 <code>getXxx()</code></b>。
+</div>
+<ul>
+  <li><b>JSP + Servlet + JavaBean 改进模式（Web1 Slide 25）：</b>核心改进点在于<b>将业务逻辑与数据访问逻辑彻底分离</b>：<br>
+    • <b>Web 层：</b>Servlet（控制层） + JSP（视图层）；<br>
+    • <b>业务层（Service）：</b>封装核心业务规则（如登录验证、非空校验、权限判断），<b>不关心数据如何存取</b>；<br>
+    • <b>数据访问层（DAO）：</b>专注数据库 CRUD 操作，对外提供统一接口，内部可使用 JDBC、MyBatis 等技术实现。</li>
+</ul>
+<div class="code-head">Web1 完整分层案例：用户登录（JSP + Servlet + Service + DAO 全 4 层，Web1 Slides 26–29）</div>
+<pre><code>// 【第 1 层：login.jsp】表单提交给 action="login"，method="post"
+// &lt;form action="login" method="post"&gt;
+//   用户名：&lt;input type="text" name="username" required&gt;
+//   密  码：&lt;input type="password" name="password" required&gt;
+//   &lt;input type="submit" value="登 录"&gt;
+// &lt;/form&gt;
+
+// 【第 2 层：LoginServlet（控制层）】接收参数 → 调 Service → 成功转发 / 失败重定向
+@WebServlet("/login")
+public class LoginServlet extends HttpServlet {
+    private UserService userService = new UserServiceImpl(); // 传统模式硬编码 new（这也是 Spring 要解决的痛点！）
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+        String username = request.getParameter("username");
+        String password = request.getParameter("password");
+        User validUser = userService.login(username, password);
+        if (validUser != null) {
+            request.setAttribute("currentUser", validUser);  // 把用户对象存入 request 域
+            request.getRequestDispatcher("/success.jsp").forward(request, response); // 【请求转发】带数据跳转
+        } else {
+            response.sendRedirect(request.getContextPath() + "/login.jsp?error=1");  // 【重定向】跳转回登录页
+        }
+    }
+}
+
+// 【第 3 层：UserServiceImpl（业务层）】非空判断 + 调用 DAO 查库 + 密码比对
+public class UserServiceImpl implements UserService {
+    private UserDao userDao = new UserDaoImpl();
+    public User login(String username, String password) {
+        if (username == null || username.isEmpty() || password == null || password.isEmpty())
+            throw new IllegalArgumentException("用户名或密码不能为空");
+        User user = userDao.findByUsername(username);        // 调 DAO 查数据库
+        if (user == null || !user.getPassword().equals(password)) return null; // 用户不存在或密码错
+        return user;
+    }
+}
+
+// 【第 4 层：UserDaoImpl（数据访问层）】使用 JDBC 查询 user 表（详细 JDBC 写法见第四部分！）</code></pre>
+
+<h3 class="sub-title"><span class="badge b-cmp">对比考点</span>请求转发（forward） vs 重定向（sendRedirect）</h3>
+<table>
+  <thead>
+    <tr><th style="width:18%;">对比维度</th><th style="width:41%;">请求转发（<code>forward</code>）</th><th style="width:41%;">重定向（<code>sendRedirect</code>）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>Servlet 写法</b></td><td><code>request.getRequestDispatcher("/success.jsp").forward(request, response);</code></td><td><code>response.sendRedirect(request.getContextPath() + "/login.jsp?error=1");</code></td></tr>
+    <tr><td><b>Spring MVC 写法</b></td><td><code>return "forward:/user/list";</code></td><td><code>return "redirect:/user/login";</code></td></tr>
+    <tr><td><b>发生位置与次数</b></td><td>发生在<b>服务器端</b>内部跳转，浏览器只发 <b>1 次</b> HTTP 请求。</td><td>发生在<b>客户端</b>，服务器返回 302 通知浏览器重新发起第 <b>2 次</b>请求。</td></tr>
+    <tr><td><b>浏览器地址栏</b></td><td><b>不变</b>（仍显示原 URL）。</td><td><b>改变</b>（变为新跳转的 URL）。</td></tr>
+    <tr><td><b>request/Model 数据</b></td><td><b>可以携带共享</b>（处于同一次 request 作用域）。</td><td><b>默认不携带</b>（开启了新的 request，只能通过 URL 拼参或 Session 传值）。</td></tr>
+  </tbody>
+</table>
+
+<h2 class="sec-title">2.7 Tomcat 服务器、Web 工程目录结构与 WAR 发布（Web2 全考点）</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 Tomcat？（Web2 Slide 3）</div>
+  Tomcat 是 <b>Apache 软件基金会 Jakarta 项目</b>中的一个核心项目，是目前 Java 领域应用最广泛的<b>轻量级 Web 应用服务器</b>；主要功能是一个 <b>JSP 和 Servlet 的容器</b>。在中小型系统和并发访问用户数量不大的场合被普遍使用，是学习、开发和调试 Web 程序的首选。
+</div>
+<ul>
+  <li><b>安装前提：</b>先安装 Java SE 环境，配置 <code>JAVA_HOME</code> 和 <code>PATH</code> 环境变量。默认端口 <code>8080</code>。</li>
+  <li><b>Web 工程标准目录结构（Web2 Slide 10）：</b>
+    <ul>
+      <li><code>Java Resources: src</code>：放置 Java 源代码（Servlet 等 Java 类）；</li>
+      <li><code>WebContent</code>（Maven 项目中为 <code>src/main/webapp</code>）：放置 HTML、JSP、图片、视频等静态与页面资源；</li>
+      <li><code>WEB-INF</code> 目录：受服务器保护，<b>非常重要，不能删除，也不能重命名</b>（浏览器不能直接通过 URL 访问其内部文件）；</li>
+      <li><code>WEB-INF/lib</code>：放置外部 Java 库文件（JAR 包，如数据库驱动包）；</li>
+      <li><code>WEB-INF/web.xml</code>：站点部署描述配置文件，提供 <b>8 类配置</b>：Error Pages、Filter Mappings、Filters、Listeners、References、Servlet Mappings、Servlets、Welcome Pages。</li>
+    </ul>
+  </li>
+  <li><b>Web 站点发布（部署）步骤（Web2 Slides 18–19）：</b>① 导出工程为 <b><code>.war</code></b> 文件（Export → WAR file）；② 将 <code>.war</code> 文件拷贝到 Tomcat 安装目录下的 <b><code>webapps</code></b> 文件夹；③ 运行 Tomcat 安装目录下 <b><code>bin/startup.bat</code></b> 启动服务器。</li>
+</ul>
+
+<h2 class="sec-title">2.8 Servlet 模块高频简答题标准答题库（10 题直接照抄！）</h2>
+<div class="qa-item"><div class="qa-q">Q1：什么是 Servlet？如何编写一个自定义 Servlet？</div><div class="qa-a"><b>答：</b>Servlet 是运行在 Web 服务器（如 Tomcat）中的 Java 类，遵循 Servlet 规范，专门负责接收 HTTP 请求、处理业务逻辑并响应动态结果。编写步骤：① 创建类继承 <code>HttpServlet</code>；② 重写 <code>doGet()</code> 和/或 <code>doPost()</code> 方法处理请求和响应；③ 通过 <code>@WebServlet("路径")</code> 注解或在 <code>web.xml</code> 中配置访问映射。</div></div>
+<div class="qa-item"><div class="qa-q">Q2：请简述 Servlet 的生命周期（或完整执行过程）。</div><div class="qa-a"><b>答：</b>① <b>加载与初始化：</b>客户端发 HTTP 请求，Web 容器解析请求、加载 Servlet 类、创建实例，调用 <code>init()</code> 完成初始化（仅执行 1 次）；② <b>执行调用：</b>每次请求到来，容器调用 <code>service()</code> 方法，根据 HTTP 请求方式（GET/POST）自动分发给 <code>doGet()</code> 或 <code>doPost()</code> 处理，再通过 <code>response.getWriter()</code> 响应客户端；③ <b>销毁：</b>Web 容器关闭时自动调用 <code>destroy()</code> 释放资源（仅执行 1 次）。</div></div>
+<div class="qa-item"><div class="qa-q">Q3：调用（映射）Servlet 有哪两种方式？</div><div class="qa-a"><b>答：</b>① <b>注解方式：</b>在类上加 <code>@WebServlet("/login")</code>，访问 <code>/项目名/login</code> 时自动调用；② <b>web.xml 配置方式：</b>在 <code>WEB-INF/web.xml</code> 中通过 <code>&lt;servlet&gt;</code>（配 <code>servlet-name</code> 和 <code>servlet-class</code>）和 <code>&lt;servlet-mapping&gt;</code>（配相同的 <code>servlet-name</code> 和 <code>url-pattern</code>）完成 URI 映射。</div></div>
+<div class="qa-item"><div class="qa-q">Q4：Servlet 规范中有哪三种高级特性？分别有什么作用？</div><div class="qa-a"><b>答：</b>① <b>Filter（过滤器）：</b>拦截请求进行过滤（敏感词过滤、统一字符编码、登录与权限安全检查）；② <b>Listener（监听器）：</b>监听 <code>context</code>、<code>session</code>、<code>request</code> 等对象的生命周期事件或属性变更；③ <b>文件上传和下载：</b>实现 Web 应用中的文件传输功能。</div></div>
+<div class="qa-item"><div class="qa-q">Q5：什么是 Filter（过滤器）？如何创建？其拦截过程是什么？</div><div class="qa-a"><b>答：</b>Filter 位于客户端和目标资源之间，拦截客户端访问 Web 资源的过程。自定义 Filter 须实现 <code>javax.servlet.Filter</code> 接口，实现 <code>init()</code>、<code>doFilter()</code>、<code>destroy()</code> 三个方法，并用 <code>@WebFilter("/*")</code> 或 <code>web.xml</code> 配置路径。拦截过程：请求匹配规则后依次通过过滤器链，调用 <code>chain.doFilter(request, response)</code> 放行交给下一个过滤器或目标资源，不调用则中断请求。</div></div>
+<div class="qa-item"><div class="qa-q">Q6：什么是 JavaBean？它有哪些主要特征？</div><div class="qa-a"><b>答：</b>JavaBean 用于封装和传递数据，三大特征：① 有公共无参构造方法；② 所有属性定义为 <code>private</code> 私有；③ 为每个属性提供公共的 <code>getXxx()</code> 和 <code>setXxx()</code> 方法。</div></div>
+<div class="qa-item"><div class="qa-q">Q7：什么是原生 Java Web 经典 MVC 架构？各层由什么技术承担？有何优缺点？</div><div class="qa-a"><b>答：</b>Model（JavaBean）封装业务数据；View（JSP）动态网页模板，负责渲染展示不含业务逻辑；Controller（Servlet）接收请求、解析参数、调用模型并决定转发给哪个 JSP。优点：依赖轻，适合理解底层原理；缺点：代码繁多，需手写路由和连接池，项目变大后耦合度急剧升高、维护困难。</div></div>
+<div class="qa-item"><div class="qa-q">Q8：什么是 JSP？说出 JSP 9 大内置对象（重点详述常用 5 个）。</div><div class="qa-a"><b>答：</b>JSP 是运行在服务器端的脚本程序，在静态 HTML 中加入 Java 代码和标签动态生成 HTML，实现显示与数据处理分离。9 大内置对象由服务器自动创建、无需 new，常用 5 个：<code>request</code>（HTTP 请求与参数）、<code>response</code>（HTTP 响应与输出）、<code>session</code>（同一用户多请求会话共享）、<code>application</code>（全应用所有用户全局共享）、<code>out</code>（输出流）；其余 4 个为 <code>pageContext</code>、<code>config</code>、<code>page</code>、<code>exception</code>。</div></div>
+<div class="qa-item"><div class="qa-q">Q9：什么是 Tomcat？如何发布 Web 站点？WEB-INF 目录有什么作用？</div><div class="qa-a"><b>答：</b>Tomcat 是 Apache Jakarta 项目的轻量级 Web 应用服务器，核心功能是 JSP 和 Servlet 容器。发布步骤：① 导出工程为 <code>.war</code> 包；② 拷贝到 Tomcat 的 <code>webapps</code> 目录；③ 运行 <code>bin/startup.bat</code> 启动。<code>WEB-INF</code> 是受保护核心目录，不能删除或重命名，其下 <code>lib</code> 放外部 JAR 依赖包，<code>web.xml</code> 是站点配置文件。</div></div>
+<div class="qa-item"><div class="qa-q">Q10：改进后的 JSP+Servlet+JavaBean 模式的核心改进点是什么？</div><div class="qa-a"><b>答：</b>核心改进点在于<b>将业务逻辑（Service 层）与数据访问逻辑（DAO 层）彻底分离</b>：Service 封装业务规则不关心底层存取方式，DAO 专注数据库 CRUD 并对外提供统一接口，底层可自由切换 JDBC/MyBatis，降低耦合度。</div></div>
+
+
+<div class="page-break"></div>
+<h1 class="part-title">第三部分：Spring 与 Spring MVC 核心知识（简答题核心 · Web3 &amp; Web4 + 教材核心全收录）</h1>
+<p>本部分 <b>100% 无删减</b>覆盖 <b>Web3（Spring 入门）</b>、<b>Web4（Spring MVC）</b> 全部 83 页课件（含 2 张原图全表），并补充配套电子教材《Spring Boot + Vue.js 企业级管理系统实战》中必考的 <b>AOP 7 大术语与 5 种通知、Bean 生命周期、Spring 事务隔离级别与传播机制、多拦截器执行顺序</b>，确保极细简答题滴水不漏！</p>
+
+<h2 class="sec-title">3.1 传统 Java EE 开发的 3 大痛点与 Spring 的优势</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>传统 Java EE 开发的 3 大痛点（Web3 Slide 3）</div>
+  1. <b>耦合度高：</b>对象之间的依赖关系通常是硬编码的（如 Service 直接 <code>new DaoImpl()</code>），维护成本极高；<br>
+  2. <b>扩展性差：</b>日志、事务等通用逻辑往往侵入业务代码中，不符合“单一职责原则”；<br>
+  3. <b>重复代码多：</b>获取前端表单数据时，需要手动获取参数（<code>request.getParameter()</code>）并进行类型转换和异常处理，存在大量重复代码。
+</div>
+<ul>
+  <li><b>Spring 框架简介：</b>于 <b>2003 年</b>推出，核心目标是<b>“解决 Java EE 开发的复杂性”</b>。</li>
+  <li><b>两大核心技术：</b>① <b>IoC（控制反转）</b>：解耦对象依赖；② <b>AOP（面向切面编程）</b>：提取日志、事务等通用逻辑。</li>
+  <li><b>Spring 的 3 大优势（三个维度）：</b>① <b>解耦</b>（IoC 容器管理对象创建与依赖，避免硬编码 new）；② <b>提效</b>（AOP 提取日志、事务等通用逻辑，减少重复代码）；③ <b>整合</b>（无缝对接 MyBatis、Spring MVC、Redis 等框架，形成一站式开发解决方案）。</li>
+</ul>
+
+<h2 class="sec-title">3.2 Spring 的体系结构（Web3 Slide 8 原图全表！）</h2>
+<p>Spring 是一个<b>分层架构的生态体系</b>，覆盖从持久层到表现层的全链路解决方案，包含 <b>5 大模块分类</b>：</p>
+<table>
+  <thead>
+    <tr><th style="width:16%;">模块分类</th><th style="width:26%;">核心模块</th><th style="width:58%;">功能说明（课件原图原文）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>核心容器</b></td><td><code>Core</code>、<code>Beans</code>、<code>Context</code></td><td>提供 <b>IoC 容器支持</b>，负责对象创建、依赖注入；<code>Context</code> 模块扩展容器功能（如国际化、事件）。</td></tr>
+    <tr><td><b>切面编程</b></td><td><code>AOP</code>、<code>Aspects</code></td><td>实现 <b>AOP 功能</b>，支持日志、事务等横切逻辑的提取与织入。</td></tr>
+    <tr><td><b>数据访问</b></td><td><code>JDBC</code>、<code>ORM</code>、<code>Transactions</code></td><td>封装 JDBC 操作，整合 MyBatis/Hibernate，提供<b>声明式事务管理</b>。</td></tr>
+    <tr><td><b>Web 支持</b></td><td><code>Web</code>、<code>Web MVC</code></td><td>支持 Web 开发，提供 <b>Spring MVC 框架</b>，实现 MVC 分层。</td></tr>
+    <tr><td><b>测试支持</b></td><td><code>Test</code></td><td>整合 JUnit，支持 Spring 容器下的单元测试。</td></tr>
+  </tbody>
+</table>
+
+<h2 class="sec-title">3.3 Spring 核心概念：IoC（控制反转）、DI（依赖注入）与 Bean 生命周期</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 IoC（控制反转）？什么是 Spring Bean？（Web3 Slide 10）</div>
+  • <b>控制：</b>指<b>对象创建的控制权</b>（即 <code>new</code> 对象的操作）；<br>
+  • <b>反转：</b>指对象创建的控制权从<b>“程序员手动控制”</b>反转到<b>“Spring 容器自动控制”</b>。<br>
+  • <b>核心价值：</b>将对象的“创建、依赖、销毁”等通用逻辑交给容器处理，开发者专注业务逻辑，实现<b>高内聚、低耦合</b>。<br>
+  • <b>Spring Bean：</b><b>被 Spring 容器管理的对象即为 Spring Bean</b>（注意：Spring Bean <b>不是</b> JavaBean！）。
+</div>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 DI（依赖注入，Dependency Injection）？（Web3 Slide 11）</div>
+  <b>定义：</b>容器在创建某对象时，会<b>自动将其所依赖的其它对象注入（赋值）给它</b>，无需程序员手动 <code>new</code> 或手动 <code>set</code>。<br>
+  <b>IoC 与 DI 的关系：</b>IoC 是设计思想（把控制权交给容器），DI 是实现 IoC 的具体手段（容器将依赖自动注入属性或构造器）。
+</div>
+<div class="flow-box">
+<b>【拓展高频简答 · Spring Bean 的完整生命周期（5 大阶段）】</b><br>
+① <b>实例化：</b>容器根据配置/注解，通过反射调用构造方法创建 Bean 原始对象；<br>
+② <b>属性填充（DI 依赖注入）：</b>容器解析 <code>@Autowired</code>/<code>@Resource</code>/XML 属性，将依赖对象注入；<br>
+③ <b>初始化：</b>依次执行 <code>Aware</code> 回调 → <code>BeanPostProcessor</code> 前置处理 → <code>@PostConstruct</code> / <code>init-method</code> 初始化方法 → <code>BeanPostProcessor</code> 后置处理（AOP 动态代理在此生成！）；<br>
+④ <b>就绪使用：</b>Bean 存入单例池，供业务代码调用；<br>
+⑤ <b>销毁：</b>容器关闭时调用 <code>@PreDestroy</code> / <code>destroy-method</code> 释放资源（仅 singleton 由容器负责销毁）。
+</div>
+
+<h2 class="sec-title">3.4 通过 IoC 容器创建 Bean 对象的 2 大方式（XML 4 种 &amp; 注解）</h2>
+<h3 class="sub-title">方式一：基于 XML 配置（applicationContext.xml，共 4 种创建方法，Web3 Slides 12–16）</h3>
+<ol>
+  <li><b>无参构造创建（默认，最常用）：</b>Spring 自动调用所配置类的无参构造方法。
+    <pre><code>&lt;bean id="user" class="com.jr.pojo.User"/&gt;</code></pre>
+  </li>
+  <li><b>有参构造创建：</b>用 <code>&lt;constructor-arg&gt;</code> 传参；构造方法重载时可用 <code>type</code> 指定参数类型。
+    <pre><code>&lt;bean id="userWithParam" class="com.jr.pojo.User"&gt;
+    &lt;constructor-arg name="name" value="李四"/&gt;
+    &lt;constructor-arg name="age" value="25"/&gt;
+&lt;/bean&gt;
+&lt;bean id="userWithType" class="com.jr.pojo.User"&gt;
+    &lt;constructor-arg type="java.lang.String" value="赵六"/&gt;
+    &lt;constructor-arg type="int" value="35"/&gt;
+&lt;/bean&gt;</code></pre>
+  </li>
+  <li><b>实例工厂创建：</b>先创建工厂对象 Bean，再用 <code>factory-bean</code> + <code>factory-method</code> 调用非静态工厂方法生成目标对象。
+    <pre><code>&lt;bean id="userFactory" class="com.jr.factory.UserInstanceFactory"/&gt;
+&lt;bean id="userByInstanceFactory" factory-bean="userFactory" factory-method="createUser"/&gt;</code></pre>
+  </li>
+  <li><b>静态工厂创建（无需创建工厂对象）：</b>直接用 <code>class</code> + <code>factory-method</code> 调用工厂类的 <code>static</code> 方法。
+    <pre><code>&lt;bean id="userByStaticFactory" class="com.jr.factory.UserStaticFactory" factory-method="createUser"/&gt;</code></pre>
+  </li>
+</ol>
+<p><b>XML 开发 4 步：</b>① Maven 引入 <code>spring-context</code> 依赖 → ② 创建 POJO 实体类 → ③ 建 <code>applicationContext.xml</code> → ④ 加载容器并获取对象：<code>ApplicationContext context = new ClassPathXmlApplicationContext("applicationContext.xml"); User user = (User) context.getBean("user");</code>。</p>
+
+<h3 class="sub-title">方式二：基于注解创建（企业开发主流！Web3 Slides 17–18）</h3>
+<ul>
+  <li><b>步骤 1（开启注解扫描）：</b>在 <code>applicationContext.xml</code> 中引入 <code>context</code> 命名空间并写 <code>&lt;context:component-scan base-package="com.jr"/&gt;</code>（扫描 <code>com.jr</code> 及所有子包）。</li>
+  <li><b>步骤 2（注解声明 Bean）：</b>在类上加 <b><code>@Component</code></b>，默认 Bean id 为<b>类名首字母小写</b>（如 <code>User</code> → <code>"user"</code>），也可手动指定 <code>@Component("myCustomUser")</code>。</li>
+  <li><b><code>@Component</code> 的 3 个衍生注解（功能完全相同，仅用于语义化分层区分，必考！）：</b>
+    <code>@Controller</code>（Controller 控制层）、<code>@Service</code>（Service 业务层）、<code>@Repository</code>（DAO 数据访问层）。</li>
+</ul>
+
+<h2 class="sec-title">3.5 Bean 的 6 种作用域（Web3 Slide 19 原图全表！）</h2>
+<p>Bean 的作用域设置对象的“存活规则”。Spring 共提供 <b>6 种作用域</b>，其中 <b><code>singleton</code>（单例）</b> 和 <b><code>prototype</code>（原型）</b> 最核心：</p>
+<table>
+  <thead>
+    <tr><th style="width:16%;">作用域名称</th><th style="width:52%;">说明（课件原图原文）</th><th style="width:32%;">适用场景</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>singleton</code></td><td><b>默认值！</b>容器中<b>只存在一个实例</b>，所有请求共享（单例模式）。</td><td>无状态对象（如 Service、Dao）</td></tr>
+    <tr><td><code>prototype</code></td><td><b>每次 <code>getBean()</code> 都创建新实例</b>（原型模式）。</td><td>有状态对象（如 POJO、Request）</td></tr>
+    <tr><td><code>request</code></td><td>Web 环境中，<b>每个 HTTP 请求</b>创建一个实例，请求结束后销毁。</td><td>Web 请求相关对象</td></tr>
+    <tr><td><code>session</code></td><td>Web 环境中，<b>每个 HTTP Session</b> 创建一个实例，Session 过期后销毁。</td><td>会话相关对象（如用户信息）</td></tr>
+    <tr><td><code>application</code></td><td>Web 环境中，<b>整个 Web 应用</b>共享一个实例，应用停止后销毁。</td><td>全局配置对象</td></tr>
+    <tr><td><code>globalSession</code></td><td>Portlet 环境中，全局 Session 共享一个实例（极少用）。</td><td>Portlet 应用</td></tr>
+  </tbody>
+</table>
+<p><b>配置作用域 2 种方式：</b>XML 写 <code>&lt;bean id="userPrototype" class="com.jr.pojo.User" scope="prototype"/&gt;</code>；注解在类上加 <code>@Component</code> 和 <code>@Scope("prototype")</code>。</p>
+
+<h2 class="sec-title">3.6 依赖注入（DI）实现与 @Autowired / @Resource / @Qualifier 对比</h2>
+<ul>
+  <li><b>XML 方式：</b>① 手动装配 <code>&lt;constructor-arg ref="userDao"/&gt;</code>；② 自动装配 <code>autowire="byType"</code>（Spring 通过反射自动按类型查找匹配的 Bean，id 无需与属性名一致）。</li>
+  <li><b>注解方式：</b>① 属性注入（字段上加 <code>@Autowired</code>）；② 构造器注入（构造器上加 <code>@Autowired</code>；<b>单构造器时 Spring 4.3+ 可省略 <code>@Autowired</code></b>）。</li>
+</ul>
+<table>
+  <thead>
+    <tr><th style="width:16%;">注解</th><th style="width:16%;">来源</th><th style="width:38%;">默认匹配规则与降级策略</th><th style="width:30%;">核心作用与属性</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>@Autowired</code></td><td><b>Spring 专属</b></td><td>默认按 <b><code>byType</code>（按类型）</b>；同类型有多个 Bean 时才退而按变量名（<code>byName</code>）；仍冲突抛 <code>NoUniqueBeanDefinitionException</code>。</td><td>标在成员变量、构造方法、普通方法上自动注入。</td></tr>
+    <tr><td><code>@Resource</code></td><td><b>JDK 标准</b></td><td>默认按 <b><code>byName</code>（按名称）</b>；按名称找不到才降级按类型（<code>byType</code>）装配。</td><td>核心属性：<code>name</code>（按名）、<code>type</code>（按类型）。</td></tr>
+    <tr><td><code>@Qualifier</code></td><td><b>Spring 消歧</b></td><td><b>必须与 <code>@Autowired</code> 配合使用！</b></td><td>多同类型 Bean 冲突时显式指定 Bean 名称精准装配。</td></tr>
+  </tbody>
+</table>
+<pre><code>// 解决多实现类冲突（NoUniqueBeanDefinitionException）的 2 种标准写法（Web3 Slide 26）：
+@Autowired @Qualifier("vipUserDaoImpl") private UserDao userDao; // 方式1：@Autowired + @Qualifier
+@Resource(name = "vipUserDaoImpl")      private UserDao vipDao;  // 方式2：直接用 @Resource(name="...")</code></pre>
+
+<h2 class="sec-title">3.7 AOP（面向切面编程）与 Spring 声明式事务详解（教材第10、12章必背！）</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 AOP（Aspect-Oriented Programming，面向切面编程）？</div>
+  AOP 是一种编程范式，通过<b>预编译或运行期动态代理</b>，将日志记录、性能统计、安全控制、事务处理（<code>@Transactional</code>）、异常处理等<b>横切通用逻辑</b>从核心业务代码中抽离封装成“切面”，在不修改原业务源码的情况下统一织入执行，降低耦合、提高复用性（底层采用 <b>JDK 动态代理</b>[基于接口] 或 <b>CGLIB 动态代理</b>[基于子类继承]）。
+</div>
+
+<h3 class="sub-title">3.7.1 AOP 7 大核心术语与 5 种通知类型（极细简答“请说出什么是XXX”必考！）</h3>
+<table>
+  <thead>
+    <tr><th style="width:24%;">AOP 核心术语</th><th style="width:76%;">标准简答定义</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>切面（Aspect）</b></td><td>横切关注点模块化后的类（<b>切面 = 切点 + 通知</b>），用 <code>@Aspect</code> + <code>@Component</code> 标注。</td></tr>
+    <tr><td><b>连接点（JoinPoint）</b></td><td>程序执行过程中<b>可以被拦截增强的候选点</b>（在 Spring AOP 中指目标类的所有方法调用）。</td></tr>
+    <tr><td><b>切点（Pointcut）</b></td><td>通过表达式（如 <code>execution(* com.example.service.*.*(..))</code>）<b>精准筛选出哪些连接点要被增强</b>。</td></tr>
+    <tr><td><b>通知（Advice）</b></td><td>切面在切点处执行的<b>具体增强代码与执行时机</b>，共 <b>5 种类型</b>：<br>① <code>@Before</code>（前置通知：目标方法前）；② <code>@After</code>（后置/最终通知：无论是否异常都在方法后）；③ <code>@AfterReturning</code>（返回后通知：正常返回后）；④ <code>@AfterThrowing</code>（异常通知：抛异常时）；⑤ <b><code>@Around</code>（环绕通知：最强大，可控制目标方法是否执行及修改返回值，通过 <code>pjp.proceed()</code> 放行）</b>。</td></tr>
+    <tr><td><b>目标对象（Target）</b></td><td>被一个或多个切面增强（被代理）的原始业务对象（如 <code>UserServiceImpl</code>）。</td></tr>
+    <tr><td><b>代理对象（Proxy）</b></td><td>AOP 框架为目标对象动态生成的包装对象，外界调用时实际执行的是代理对象。</td></tr>
+    <tr><td><b>织入（Weaving）</b></td><td>把切面应用到目标对象并创建代理对象的过程（Spring AOP 在<b>运行时</b>织入）。</td></tr>
+  </tbody>
+</table>
+
+<h3 class="sub-title">3.7.2 Spring 声明式事务 @Transactional（ACID、4 种隔离级别、传播机制）</h3>
+<ul>
+  <li><b>事务 ACID 4 大特性：</b><b>原子性（Atomicity）</b>要么全成要么全回滚；<b>一致性（Consistency）</b>数据守恒；<b>隔离性（Isolation）</b>并发事务互不干扰；<b>持久性（Durability）</b>提交后永久生效。</li>
+  <li><b><code>@Transactional</code> 用法：</b>标在 Service 类或方法上（底层由 Spring AOP 实现非侵入式事务）。默认只对 <code>RuntimeException</code> 和 <code>Error</code> 回滚；若要对所有受检异常也回滚需写 <b><code>@Transactional(rollbackFor = Exception.class)</code></b>；可设超时 <code>timeout = 5</code>（秒）。</li>
+  <li><b>4 种事务隔离级别（并发问题：脏读、不可重复读、幻读）：</b>
+    ① <code>READ_UNCOMMITTED</code>（读未提交：全都有）；② <code>READ_COMMITTED</code>（读已提交：防脏读，Oracle 默认）；③ <b><code>REPEATABLE_READ</code>（可重复读：防脏读与不可重复读，MySQL InnoDB 默认）</b>；④ <code>SERIALIZABLE</code>（串行化：全防止，性能最低）。</li>
+  <li><b>常用事务传播机制（<code>propagation</code>）：</b>
+    <b><code>REQUIRED</code>（默认</b>：有事务就加入，没有就新建）；<code>REQUIRES_NEW</code>（无论有无都挂起旧事务、开启独立新事务）；<code>SUPPORTS</code>（有则加入，无则非事务执行）；<code>MANDATORY</code>（必须有事务否则报错）；<code>NEVER</code>（必须无事务否则报错）。</li>
+</ul>
+
+<h2 class="sec-title">3.8 Spring MVC 工作原理、6 步工作流程与 5 大核心组件（必背！）</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>Spring MVC 的工作原理（Web4 Slide 3）</div>
+  Spring MVC 是<b>基于 Servlet 封装的一种更高层的 Web 框架</b>，基于 MVC 模式处理 HTTP 请求。它的核心类 <b><code>DispatcherServlet</code> 本质上就是一个 Servlet</b>，所有请求先交给它，再由它分发到各个 Controller。
+</div>
+
+<h3 class="sub-title">Spring MVC 6 步工作流程（Web4 Slide 4 原话）</h3>
+<ol>
+  <li><b>请求拦截：</b>客户端请求均提交到前端控制器 <b><code>DispatcherServlet</code></b>；</li>
+  <li><b>处理器映射：</b><code>DispatcherServlet</code> 调用处理器映射器（<b><code>HandlerMapping</code></b>），根据请求的 URL、请求方法等信息寻找相应的处理器 <code>Controller</code>；</li>
+  <li><b>提交请求：</b><code>DispatcherServlet</code>（经处理器适配器 <code>HandlerAdapter</code>）将请求提交到 <code>Controller</code>；</li>
+  <li><b>业务处理与返回：</b><code>Controller</code> 调用业务逻辑处理后，返回包含模型数据和视图名称的 <b><code>ModelAndView</code></b> 对象；</li>
+  <li><b>视图解析：</b><code>DispatcherServlet</code> 寻找一个或多个视图解析器（<b><code>ViewResolver</code></b>），解析为具体的视图对象（如 JSP、Thymeleaf 模板等）；</li>
+  <li><b>视图渲染：</b>视图负责将结果显示到客户端。</li>
+</ol>
+
+<h3 class="sub-title">Spring MVC 5 大核心组件（Web4 Slide 5 原话）</h3>
+<table>
+  <thead>
+    <tr><th style="width:28%;">核心组件</th><th style="width:72%;">职责定义（请说出什么是 XXX 直接照抄！）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>DispatcherServlet</b>（前端控制器）</td><td>整个框架的<b>“大脑”和唯一入口</b>，负责接收请求、分发请求以及协调其他组件工作。</td></tr>
+    <tr><td><b>HandlerMapping</b>（处理器映射器）</td><td>负责建立 <b>HTTP 请求与 Controller 之间的映射关系</b>（决定某请求交给哪个方法处理）。</td></tr>
+    <tr><td><b>HandlerAdapter</b>（处理器适配器）</td><td>负责对 Controller 中方法的调用，包括<b>传入参数解析、类型转换和方法调用</b>。</td></tr>
+    <tr><td><b>Handler / Controller</b>（处理器）</td><td>负责调用 Service 层完成业务逻辑处理，并返回结果。</td></tr>
+    <tr><td><b>ViewResolver</b>（视图解析器）</td><td>负责将<b>“逻辑视图名称”解析为真正的物理页面路径</b>并渲染。公式：<code>物理路径 = prefix + 逻辑视图名 + suffix</code>。</td></tr>
+  </tbody>
+</table>
+
+<h2 class="sec-title">3.9 Spring MVC 核心配置与开发流程（Web4 第2章完整代码）</h2>
+<p><b>传统 Spring MVC 5 步流程：</b>① 建 Maven Web 项目（<code>maven-archetype-webapp</code>）→ ② <code>pom.xml</code> 引入 <code>spring-webmvc</code> 和 <code>javax.servlet-api</code> → ③ 配置 <code>web.xml</code> 与 <code>springmvc-servlet.xml</code>（名字与 <code>&lt;servlet-name&gt;</code> 保持一致，只管 Web 层 Bean）→ ④ 编写 Controller 与 JSP → ⑤ 配置 Tomcat 运行。</p>
+<div class="code-head">web.xml 配置 DispatcherServlet + springmvc-servlet.xml 4 大核心配置（Web4 Slides 8–10）</div>
+<pre><code>&lt;!-- 【web.xml】配置前端控制器拦截所有请求 --&gt;
+&lt;servlet&gt;
+    &lt;servlet-name&gt;springmvc&lt;/servlet-name&gt; &lt;!-- 对应 springmvc-servlet.xml --&gt;
+    &lt;servlet-class&gt;org.springframework.web.servlet.DispatcherServlet&lt;/servlet-class&gt;
+    &lt;load-on-startup&gt;1&lt;/load-on-startup&gt;   &lt;!-- 1 表示随 Tomcat 启动立即初始化 --&gt;
+&lt;/servlet&gt;
+&lt;servlet-mapping&gt;
+    &lt;servlet-name&gt;springmvc&lt;/servlet-name&gt;
+    &lt;url-pattern&gt;/&lt;/url-pattern&gt;           &lt;!-- 拦截所有请求（不含 .jsp） --&gt;
+&lt;/servlet-mapping&gt;
+
+&lt;!-- 【springmvc-servlet.xml】4 大核心配置 --&gt;
+&lt;mvc:annotation-driven /&gt;                               &lt;!-- 1. 开启 Spring MVC 注解驱动 --&gt;
+&lt;context:component-scan base-package="controller"/&gt;     &lt;!-- 2. 扫描控制器类注册为 Bean --&gt;
+&lt;bean class="org.springframework.web.servlet.view.InternalResourceViewResolver"&gt; &lt;!-- 3. 视图解析器 --&gt;
+    &lt;property name="prefix" value="/WEB-INF/jsp/" /&gt;    &lt;!-- 前缀 --&gt;
+    &lt;property name="suffix" value=".jsp" /&gt;             &lt;!-- 后缀：拼成 /WEB-INF/jsp/login.jsp --&gt;
+&lt;/bean&gt;
+&lt;mvc:resources mapping="/static/**" location="/static/" /&gt; &lt;!-- 4. 放行静态资源（/** 匹配任意多级路径） --&gt;</code></pre>
+
+<h2 class="sec-title">3.10 基于注解的控制器、参数接收（7种）、返回值与异常处理</h2>
+<ul>
+  <li><code>@Controller</code>：将 Java 类标记为 Web 控制器，被 <code>DispatcherServlet</code> 识别并自动实例化放入 IoC 容器。</li>
+  <li><code>@RequestMapping</code>：核心路由映射注解，可标在<b>类上（父路径）</b>和<b>方法上（子路径）</b>，<b>真实路径 = 类路径 + 方法路径</b>。不写 <code>method</code> 默认支持所有 HTTP 方法；简写注解：<code>@GetMapping</code>、<code>@PostMapping</code>、<code>@PutMapping</code>、<code>@DeleteMapping</code>。</li>
+</ul>
+<table>
+  <thead>
+    <tr><th style="width:22%;">参数接收方式</th><th style="width:38%;">写法示例</th><th style="width:40%;">适用场景与要求</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>1. Servlet API</b></td><td><code>login(HttpSession s, HttpServletRequest req)</code></td><td>直接操作原生请求/会话作用域。</td></tr>
+    <tr><td><b>2. 实体 Bean</b></td><td><code>login(UserForm user)</code></td><td>反射调用 setter 自动封装；<b>前提：属性名必须与请求参数名相同</b>。</td></tr>
+    <tr><td><b>3. 基本类型形参</b></td><td><code>register(String uname, String upass)</code></td><td>前后端参数名一致的 GET/POST 请求。</td></tr>
+    <tr><td><b>4. <code>@RequestParam</code></b></td><td><code>register(@RequestParam("userName") String uname)</code></td><td><b>前后端参数名不一致</b>时绑定 GET/POST 表单或 <code>?</code> 查询参数。</td></tr>
+    <tr><td><b>5. <code>@PathVariable</code></b></td><td><code>@GetMapping("/user/{id}")</code><br><code>getUser(@PathVariable("id") Integer userId)</code></td><td>提取 <b>URL 路径 <code>/</code> 中间的数据</b>（不是 <code>?</code> 后参数），<b>RESTful 核心体现</b>；须用 <code>{}</code> 占坑（同名可省括号名）。</td></tr>
+    <tr><td><b>6. <code>@ModelAttribute</code></b></td><td>① 参数级：<code>register(@ModelAttribute("user") User u)</code><br>② 方法级：<code>@ModelAttribute("provinces") List load()</code></td><td>① 参数级同实体 Bean 绑定；② <b>方法级：在控制器所有方法执行前优先执行</b>，返回值放入 Model（如预加载省份下拉框）。</td></tr>
+    <tr><td><b>7. <code>@RequestBody</code></b></td><td><code>@PostMapping("/register")</code><br><code>register(@RequestBody UserDTO user)</code></td><td>将前端 JSON 字符串反序列化为 Java 对象（JSON key 须与属性名一致）。<b>3个前提：① 必须 POST/PUT；② 请求头 <code>Content-Type: application/json</code>（表单不能用）；③ 引入 Jackson（<code>jackson-databind</code>）依赖</b>。</td></tr>
+  </tbody>
+</table>
+<p><b>JSON 两种数据组织方式（Web4 Slides 26–27）：</b>① <b>对象（Object）</b>：<code>{}</code> 包裹的 <code>key:value</code>（key 必为 String），对应 Java POJO/Map；② <b>数组（Array）</b>：<code>[]</code> 包裹的有序值，对应 Java List/数组。</p>
+
+<h3 class="sub-title">Controller 返回值两大模式 + 数据校验与全局异常处理</h3>
+<ul>
+  <li><b>模式一 · 页面跳转模式（走 ViewResolver）：</b>返回逻辑视图 <code>String</code>（如 <code>"user/index"</code>）；特殊前缀绕过视图解析器：<code>"forward:/user/list"</code>（转发，可带 Model）和 <code>"redirect:/user/login"</code>（重定向，URL 变，默认不带 Model）；通过形参 <code>Model model</code> 的 <code>model.addAttribute("k", v)</code> 向 JSP 传值（JSP 用 <code>${k}</code> 取）。</li>
+  <li><b>模式二 · 数据返回模式（前后端分离，跳过 ViewResolver）：</b>① <b><code>@ResponseBody</code></b>（标在类或方法上，经 Jackson 自动转 JSON 写响应体）；② <b><code>@RestController</code></b>（标在类上，等价于 <code>@Controller + @ResponseBody</code>）；③ <b><code>ResponseEntity&lt;T&gt;</code></b>（精准控制状态码 200/201/404/500 + 响应头 + 响应体）。</li>
+  <li><b>校验与全局异常（Web4 Slides 35–36）：</b><b><code>@Valid</code></b> 触发 Validation 字段校验（<code>@NotBlank/@NotNull/@Email/@Size</code>）；<b><code>@ControllerAdvice</code> / <code>@RestControllerAdvice</code></b>（=<code>@ControllerAdvice + @ResponseBody</code>）定义全局异常处理类；<b><code>@ExceptionHandler(异常类.class)</code></b> 捕获指定异常（如校验失败 <code>MethodArgumentNotValidException</code>）。<b>3步链路：</b>Controller 抛异常 → <code>DispatcherServlet</code> 捕获并匹配 <code>@ExceptionHandler</code> → 执行并返回结果。</li>
+</ul>
+<div class="code-head">全局异常处理完整代码（Web4 Slide 36）</div>
+<pre><code>@RestControllerAdvice // 全局异常处理类（返回 JSON）
+public class GlobalExceptionHandler {
+    @ExceptionHandler(MethodArgumentNotValidException.class) // 专门拦截 @Valid 校验失败异常
+    public String handleValidException(MethodArgumentNotValidException e) {
+        return e.getBindingResult().getFieldError().getDefaultMessage(); // 返回 @NotBlank(message="...") 里的提示语
+    }
+    @ExceptionHandler(Exception.class) // 兜底拦截其他所有异常
+    public String handleException(Exception e) { return "服务器异常：" + e.getMessage(); }
+}</code></pre>
+
+<h2 class="sec-title">3.11 表单标签库与数据绑定（Web4 第4章）</h2>
+<ul>
+  <li>JSP 声明指令：<code>&lt;%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %&gt;</code>；包含 <code>form、input、password、hidden、textarea、checkbox、checkboxes、radiobutton、radiobuttons、select、option、options、errors</code> 等标签，<b>最大优势是具备数据绑定能力</b>。</li>
+  <li><code>&lt;form:form modelAttribute="user" method="post" action="user/save"&gt;</code>：进入页面前 Controller 必须先 <code>model.addAttribute("user", new User())</code>，否则报错；<code>&lt;form:checkboxes path="friends" items="${friendList}"/&gt;</code> 可按集合自动生成整组复选框，比多个 <code>&lt;form:checkbox&gt;</code> 更高效。</li>
+</ul>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是数据绑定？它的两个流动方向是什么？（Web4 Slide 44 必背！）</div>
+  <b>定义：</b>数据绑定是 Spring MVC <b>自动将 HTTP 请求中零散的数据提取并组装成 Java 对象</b>的过程。<br>
+  <b>双向流动：</b><br>
+  ① <b>正向绑定（Model → View）：</b>把后端 Java 对象数据绑定到前端页面表单控件实现<b>数据回显</b>（如 <code>&lt;form:form modelAttribute="user"&gt;</code>）；<br>
+  ② <b>逆向绑定（Request → Model）：</b>把前端表单提交的零散参数自动封装成后端 Java 对象（<code>@ModelAttribute</code> 的底层逻辑，如 <code>&lt;form:input path="username"/&gt;</code>）。
+</div>
+
+<h2 class="sec-title">3.12 拦截器（Interceptor）与过滤器（Filter）终极对比（必考！）</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 Spring MVC 拦截器？（Web4 Slide 48）</div>
+  拦截器是 Spring MVC 提供的<b>精细化拦截机制</b>，专注拦截由 <code>DispatcherServlet</code> 分发的请求，处理<b>业务相关逻辑</b>（权限验证、登录校验、日志记录等）。<b>拦截器是 AOP 思想在 Spring MVC Web 层的具体实现机制</b>。
+</div>
+<ul>
+  <li>自定义拦截器须实现 <b><code>HandlerInterceptor</code></b> 接口，3 个方法与触发时机：
+    ① <b><code>preHandle</code></b>：Controller 执行<b>前</b>（返回 <code>true</code> 放行，<code>false</code> 中断请求）；
+    ② <b><code>postHandle</code></b>：Controller 执行<b>后、视图渲染前</b>（可修改 <code>ModelAndView</code>）；
+    ③ <b><code>afterCompletion</code></b>：<b>整个请求完成（视图渲染后）</b>调用，无论成败都执行（资源清理/耗时日志）。</li>
+  <li><b>多拦截器执行顺序（教材 12.2 节高频细节！）：</b>若有拦截器 1 和拦截器 2：<code>1.preHandle</code> → <code>2.preHandle</code> → <code>Controller</code> → <b>逆序</b> <code>2.postHandle</code> → <code>1.postHandle</code> → 视图渲染 → <b>逆序</b> <code>2.afterCompletion</code> → <code>1.afterCompletion</code>。</li>
+</ul>
+<table>
+  <thead>
+    <tr><th style="width:18%;">对比维度</th><th style="width:41%;">过滤器（Filter · Servlet 规范）</th><th style="width:41%;">拦截器（Interceptor · Spring MVC）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>规范/底层</b></td><td>Servlet 规范（<code>javax.servlet.Filter</code>），依赖 Web 容器。</td><td>Spring MVC 框架（<code>HandlerInterceptor</code>），AOP 思想实现。</td></tr>
+    <tr><td><b>作用范围</b></td><td>作用于<b>所有请求</b>（含静态资源、HTML、JSP、Servlet），在进入 Servlet 前后执行。</td><td><b>仅作用于 Spring MVC 的 Controller 方法</b>，在 <code>DispatcherServlet</code> 之后触发。</td></tr>
+    <tr><td><b>访问 Spring 容器</b></td><td><b>无法访问</b> Spring Bean 及 Controller 参数。</td><td>可注入 <b>Spring Service/Bean</b>、获取 Controller 信息、操作 <code>ModelAndView</code>。</td></tr>
+    <tr><td><b>适用场景</b></td><td><b>全局通用处理：</b>中文编码、跨域 CORS、XSS 安全过滤。</td><td><b>业务相关处理：</b>登录校验、权限控制、用户上下文管理。</td></tr>
+    <tr><td><b>核心方法</b></td><td><code>init()</code>、<code>doFilter()</code>（<code>chain.doFilter</code>放行）、<code>destroy()</code></td><td><code>preHandle()</code>（返回 boolean）、<code>postHandle()</code>、<code>afterCompletion()</code></td></tr>
+  </tbody>
+</table>
+<div class="flow-box">
+<b>【完整 10 步执行链（Web4 Slide 55 原文）】</b><br>
+客户端请求 → <b>Filter.doFilter() 前半（放行前）</b> → <b>DispatcherServlet</b> → <b>Interceptor.preHandle()</b> → <b>Controller</b> → <b>Interceptor.postHandle()</b> → <b>视图渲染</b> → <b>Interceptor.afterCompletion()</b> → <b>Filter.doFilter() 后半（放行后）</b> → 响应客户端
+</div>
+
+<h2 class="sec-title">3.13 Spring &amp; Spring MVC 高频简答题标准答题库（11 题直接照抄！）</h2>
+<div class="qa-item"><div class="qa-q">Q1：传统 Java EE 开发有哪 3 大痛点？Spring 两大核心技术与三大优势是什么？</div><div class="qa-a"><b>答：</b>3 大痛点：① <b>耦合度高</b>（硬编码 new 对象）；② <b>扩展性差</b>（日志/事务侵入业务代码，违背单一职责原则）；③ <b>重复代码多</b>（手动获取表单参数并类型转换）。Spring 通过 <b>IoC</b> 解耦依赖、<b>AOP</b> 提取通用逻辑，带来三大优势：<b>解耦</b>、<b>提效</b>、<b>整合</b>（无缝对接 MyBatis/Spring MVC/Redis 一站式方案）。</div></div>
+<div class="qa-item"><div class="qa-q">Q2：简述 Spring 体系结构的 5 大模块分类及功能。</div><div class="qa-a"><b>答：</b>① 核心容器（Core/Beans/Context）：提供 IoC 容器与扩展功能；② 切面编程（AOP/Aspects）：日志、事务等横切逻辑提取与织入；③ 数据访问（JDBC/ORM/Transactions）：封装 JDBC、整合 MyBatis/Hibernate、声明式事务；④ Web 支持（Web/Web MVC）：提供 Spring MVC 分层；⑤ 测试支持（Test）：整合 JUnit 单元测试。</div></div>
+<div class="qa-item"><div class="qa-q">Q3：什么是 IoC？什么是 DI？什么是 Spring Bean？</div><div class="qa-a"><b>答：</b>IoC（控制反转）中“控制”指对象创建的控制权（new），“反转”指控制权从程序员反转给 Spring 容器自动控制，统一管理创建、依赖、销毁，实现高内聚低耦合。DI（依赖注入）指容器创建对象时自动将其依赖的其它对象注入赋值。被 Spring 容器管理的对象即 Spring Bean（不是 JavaBean）。</div></div>
+<div class="qa-item"><div class="qa-q">Q4：IoC 容器创建 Bean 有哪两大方式？XML 4 种创建方法和注解 4 个声明注解分别是什么？</div><div class="qa-a"><b>答：</b>① XML 方式（<code>applicationContext.xml</code>）含 4 种：无参构造（默认）、有参构造（<code>&lt;constructor-arg&gt;</code>）、实例工厂（<code>factory-bean</code>+<code>factory-method</code>）、静态工厂（<code>class</code>+<code>factory-method</code>）；② 注解方式（开启 <code>&lt;context:component-scan&gt;</code>）用 <code>@Component</code>（默认 id 为类名首字母小写）及其 3 个语义衍生注解：<code>@Controller</code>（控制层）、<code>@Service</code>（业务层）、<code>@Repository</code>（DAO 层）。</div></div>
+<div class="qa-item"><div class="qa-q">Q5：请说出 Spring Bean 的 6 种作用域及默认值。</div><div class="qa-a"><b>答：</b>① <code>singleton</code>（<b>默认，单例模式</b>，容器仅 1 实例，适合 Service/Dao）；② <code>prototype</code>（原型模式，每次 <code>getBean()</code> 建新实例，适合 POJO）；③ <code>request</code>（每 HTTP 请求 1 实例）；④ <code>session</code>（每 HTTP Session 1 实例）；⑤ <code>application</code>（整个 Web 应用共享 1 实例）；⑥ <code>globalSession</code>（Portlet 全局 Session，极少用）。</div></div>
+<div class="qa-item"><div class="qa-q">Q6：比较 @Autowired、@Resource、@Qualifier 的区别及多 Bean 冲突解法。</div><div class="qa-a"><b>答：</b><code>@Autowired</code>（Spring 专属）默认按类型 <code>byType</code>，多个同类型才按名，冲突抛 <code>NoUniqueBeanDefinitionException</code>；<code>@Resource</code>（JDK 标准）默认按名 <code>byName</code>，找不到才降级按类型，支持 <code>name/type</code> 属性；<code>@Qualifier</code> 须配 <code>@Autowired</code> 显式指定 Bean 名称消歧。冲突解法：① <code>@Autowired + @Qualifier("beanId")</code>；② <code>@Resource(name="beanId")</code>。</div></div>
+<div class="qa-item"><div class="qa-q">Q7：什么是 AOP？请简述切面、连接点、切点、通知（5种）、织入的含义。</div><div class="qa-a"><b>答：</b>AOP（面向切面编程）通过动态代理将日志、事务等横切逻辑与业务分离并统一织入。切面（Aspect）= 切点 + 通知；连接点（JoinPoint）是可被拦截的所有方法；切点（Pointcut）筛选出要增强的方法；通知（Advice）是增强逻辑与时机，分前置 <code>@Before</code>、后置 <code>@After</code>、返回后 <code>@AfterReturning</code>、异常 <code>@AfterThrowing</code>、环绕 <code>@Around</code>；织入（Weaving）是运行时将切面生成代理对象的过程。</div></div>
+<div class="qa-item"><div class="qa-q">Q8：简述 Spring MVC 的工作原理、6 步工作流程与 5 大核心组件。</div><div class="qa-a"><b>答：</b>原理：基于 Servlet 封装，<code>DispatcherServlet</code> 本质是 Servlet，统一接收并分发请求。6步：① 请求到 <code>DispatcherServlet</code>；② 调 <code>HandlerMapping</code> 找 Controller；③ 经 <code>HandlerAdapter</code> 调 Controller；④ 返回 <code>ModelAndView</code>；⑤ <code>ViewResolver</code> 解析物理视图；⑥ 渲染响应。5大组件：<code>DispatcherServlet</code>（前端控制器）、<code>HandlerMapping</code>（处理器映射器）、<code>HandlerAdapter</code>（处理器适配器）、<code>Handler/Controller</code>（处理器）、<code>ViewResolver</code>（视图解析器）。</div></div>
+<div class="qa-item"><div class="qa-q">Q9：区分 @RequestParam、@PathVariable、@RequestBody、@ResponseBody、@RestController。</div><div class="qa-a"><b>答：</b><code>@RequestParam</code> 绑定 <code>?</code> 查询/表单参数并解决命名不一致；<code>@PathVariable</code> 提取 URL 路径 <code>{占位符}</code>（RESTful 核心）；<code>@RequestBody</code> 将 POST 的 JSON 请求体反序列化为 Java 对象；<code>@ResponseBody</code> 将返回值经 Jackson 转 JSON 写响应体；<code>@RestController</code> = <code>@Controller + @ResponseBody</code>。</div></div>
+<div class="qa-item"><div class="qa-q">Q10：什么是数据绑定？正向绑定与逆向绑定有何区别？</div><div class="qa-a"><b>答：</b>数据绑定是 Spring MVC 自动将零散 HTTP 请求数据提取组装成 Java 对象的过程。正向绑定（Model → View）把 Java 对象数据回显到前端表单控件；逆向绑定（Request → Model）把前端表单提交的零散参数封装成后端 Java 对象。</div></div>
+<div class="qa-item"><div class="qa-q">Q11：简述拦截器 3 个方法的执行时机，以及拦截器与过滤器的区别。</div><div class="qa-a"><b>答：</b><code>HandlerInterceptor</code> 3 方法：<code>preHandle</code> 在 Controller 前（true 放行/false 中断）；<code>postHandle</code> 在 Controller 后视图渲染前；<code>afterCompletion</code> 在请求全完成后。区别：Filter 属 Servlet 规范、拦截全资源、不能访问 Spring Bean，适合编码/跨域/XSS；Interceptor 属 Spring MVC、仅拦截 Controller、可注入 Spring Bean 与改 ModelAndView，适合登录/权限校验。</div></div>
+
+
+<div class="page-break"></div>
+<h1 class="part-title">第四部分：JDBC 零基础编程题全攻略（编程题必考 · Web1 第5节 + 双生活实战）</h1>
+<p>JDBC 是本次测验<b>手写编程题</b>的核心范围之一！本部分涵盖 JDBC 概念、5 步曲骨架、<b>增删改查 + 事务逐行保姆级注释模板</b>，并提供<b>2 套完整生活应用题手写示范</b>（校园图书管理 + 校园一卡通/银行账户转账）与考场万能换壳表。</p>
+
+<h2 class="sec-title">4.1 JDBC 核心概念、两层架构与核心 API 类清单</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 JDBC？它的两层结构是什么？（Web1 Slide 17）</div>
+  <b>JDBC（Java Database Connectivity，Java 数据库连接）</b>是 Java 程序连接和存取数据库的应用程序接口，为 Java 开发者使用不同数据库提供了<b>统一的操作方式</b>，由一组 Java 类和接口组成（位于 <code>java.sql</code> 包中）。<br>
+  <b>两层架构：</b>上面一层是 <b>JDBC API</b>（面向 Java 程序员的统一操作接口），下面一层是 <b>JDBC 驱动程序 API</b>（由各数据库厂商如 MySQL、Oracle 实现的底层驱动）。
+</div>
+<table>
+  <thead>
+    <tr><th style="width:24%;">核心类 / 接口</th><th style="width:76%;">大白话作用说明（手写必用到）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>DriverManager</code></td><td>驱动管理类，核心方法 <code>getConnection(url, user, pwd)</code> 用来<b>创建并返回数据库连接</b>。</td></tr>
+    <tr><td><code>Connection</code></td><td>数据库连接对象（相当于打通了 Java 到 MySQL 的“电话线”），负责创建 <code>PreparedStatement</code> 以及管理事务（<code>setAutoCommit/commit/rollback</code>）。</td></tr>
+    <tr><td><code>Statement</code></td><td>执行<b>不带参数</b>的简单静态 SQL（有 SQL 注入风险，考场尽量不用）。</td></tr>
+    <tr><td><code>PreparedStatement</code></td><td><b>【考场首选！】</b>执行<b>带或不带 <code>?</code> 占位符的预编译 SQL</b>，彻底防止 SQL 注入、支持参数类型绑定、执行效率高。</td></tr>
+    <tr><td><code>CallableStatement</code></td><td>用于调用数据库的<b>存储过程</b>（简答记住名字与作用即可）。</td></tr>
+    <tr><td><code>ResultSet</code></td><td>保存 <code>SELECT</code> 查询返回的<b>结果集（相当于一张内存子表）</b>，通过 <code>rs.next()</code> 逐行移动指针并用 <code>rs.getXxx("列名")</code> 取值。</td></tr>
+  </tbody>
+</table>
+
+<h2 class="sec-title">4.2 JDBC 访问数据库标准 5 步曲（编程题骨架！）</h2>
+<table>
+  <thead>
+    <tr><th style="width:18%;">标准步骤</th><th style="width:36%;">固定代码写法</th><th style="width:46%;">零基础白话说明与考场要点</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>第 1 步：<br>加载数据库驱动</b></td>
+      <td><code>Class.forName("com.mysql.cj.jdbc.Driver");</code></td>
+      <td>把 MySQL 8 驱动类加载进内存（前提：将驱动 jar 放到 <code>WEB-INF/lib</code> 或在 <code>pom.xml</code> 引入 <code>mysql-connector-j</code> 依赖）。须捕获 <code>ClassNotFoundException</code>。</td>
+    </tr>
+    <tr>
+      <td><b>第 2 步：<br>建立数据库连接</b></td>
+      <td><code>Connection conn = DriverManager.getConnection(url, username, password);</code></td>
+      <td>URL 固定语法：<code>jdbc:mysql://localhost:3306/数据库名?useSSL=false&amp;serverTimezone=UTC</code>（主机名:端口/数据库名）。</td>
+    </tr>
+    <tr>
+      <td><b>第 3 步：<br>创建执行对象并执行 SQL</b></td>
+      <td><code>PreparedStatement pstmt = conn.prepareStatement(sql);</code><br><code>pstmt.setString(1, "值");</code><br>查：<code>ResultSet rs = pstmt.executeQuery();</code><br>增删改：<code>int rows = pstmt.executeUpdate();</code></td>
+      <td><b>3 个执行方法对比：</b><br>① <code>executeQuery()</code>：专用于 <code>SELECT</code>，返回 <code>ResultSet</code>；<br>② <code>executeUpdate()</code>：专用于 <code>INSERT/UPDATE/DELETE</code>，返回 <code>int</code> 受影响行数；<br>③ <code>execute()</code>：通用方法，返回 <code>boolean</code>。</td>
+    </tr>
+    <tr>
+      <td><b>第 4 步：<br>检索处理结果集</b></td>
+      <td><code>while (rs.next()) {</code><br>&nbsp;&nbsp;<code>String name = rs.getString("name");</code><br><code>}</code></td>
+      <td>仅 <code>SELECT</code> 有此步。查单条用 <code>if (rs.next())</code>，查多条用 <code>while (rs.next())</code>，通过 <code>rs.getInt/getLong/getString/getDouble("列名")</code> 读取各列。</td>
+    </tr>
+    <tr>
+      <td><b>第 5 步：<br>关闭连接释放资源</b></td>
+      <td><code>rs.close(); pstmt.close(); conn.close();</code><br>或 <b><code>try (Connection ...; PreparedStatement ...)</code></b></td>
+      <td>传统写法须按<b>先开后关</b>顺序在 <code>finally</code> 关闭；<b>强烈推荐用 <code>try-with-resources</code></b>（把连接和语句写在 <code>try(...)</code> 括号里），结束自动关闭绝不漏写！</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="box box-warn">
+  <div class="box-title"><span class="badge b-warn">考场 4 大致命防坑提醒（零基础必看！）</span></div>
+  1. <b>问号占位符 <code>?</code> 的编号从 <code>1</code> 开始，不是从 0 开始！</b>（例如 SQL 里有 1 个 <code>?</code>，必须写 <code>pstmt.setString(1, val)</code>；原 PPT 第 21 页有一处笔误写成了 2，考试千万别抄错！）<br>
+  2. <b>查用 <code>executeQuery()</code>，增删改用 <code>executeUpdate()</code>！</b>两者千万别写混。<br>
+  3. <b>用了 <code>try (...)</code> 自动关闭，就不要在 <code>try</code> 块外面再写 <code>pstmt.close(); conn.close();</code></b>（括号内变量在块外已不可见，会导致编译错误）。<br>
+  4. <b>手写类开头必写导包：</b><code>import java.sql.*;</code>（一句包含全部 JDBC 类）和 <code>import java.util.*;</code>（包含 <code>List</code> 和 <code>ArrayList</code>）。
+</div>
+
+<h2 class="sec-title">4.3 【万能手写模板】JDBC 增删改查 + 事务（逐行保姆级注释）</h2>
+<div class="code-head">模板 A：JDBC 万能工具常量 + 新增 (INSERT) + 修改 (UPDATE) + 删除 (DELETE)</div>
+<pre><code>import java.sql.*;          // 【必写】导入 JDBC 全部核心类
+import java.util.*;         // 导入 List、ArrayList 等集合工具
+
+public class JdbcTemplateDemo {
+    // ===== 1. 定义数据库连接常量（考场只需把 test_db 改成题目给的数据库名！） =====
+    private static final String DRIVER = "com.mysql.cj.jdbc.Driver"; // MySQL 8.x 驱动全类名
+    private static final String URL = "jdbc:mysql://localhost:3306/test_db?useSSL=false&amp;serverTimezone=UTC";
+    private static final String USER = "root";       // 数据库用户名
+    private static final String PASS = "123456";     // 数据库密码
+
+    static { // 静态代码块：类加载时自动注册驱动一次，省得每个方法都重复写 Class.forName
+        try {
+            Class.forName(DRIVER);                   // 【第1步】加载 MySQL JDBC 驱动
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException("数据库驱动加载失败", e);
+        }
+    }
+
+    // ===== 【模板 1：新增 INSERT】向 users 表插入一条记录，返回是否成功 =====
+    public boolean insertUser(String username, String password, int age) {
+        String sql = "INSERT INTO users(username, password, age) VALUES(?, ?, ?)"; // 有几个字段就写几个 ?
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);       // 【第2步】建立连接
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {               // 【第3步】预编译 SQL
+            pstmt.setString(1, username);            // 第 1 个 ? 传字符串
+            pstmt.setString(2, password);            // 第 2 个 ? 传字符串
+            pstmt.setInt(3, age);                    // 第 3 个 ? 传整数
+            int rows = pstmt.executeUpdate();        // 执行增删改用 executeUpdate()，返回受影响行数
+            return rows &gt; 0;                         // 行数 &gt; 0 说明插入成功
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        } // try 结束自动执行第 5 步：关闭 pstmt 和 conn！
+    }
+
+    // ===== 【模板 2：修改 UPDATE】根据用户名修改密码（对应 Web1 Slide 23） =====
+    public int updatePassword(String username, String newPwd) {
+        String sql = "UPDATE users SET password = ? WHERE username = ?";
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, newPwd);              // 第 1 个 ? 对应 SET password = ?
+            pstmt.setString(2, username);            // 第 2 个 ? 对应 WHERE username = ?
+            int rows = pstmt.executeUpdate();        // 执行更新
+            System.out.println("更新成功，受影响行数: " + rows);
+            return rows;
+        } catch (SQLException e) { e.printStackTrace(); return 0; }
+    }
+
+    // ===== 【模板 3：删除 DELETE】根据主键 id 删除记录 =====
+    public boolean deleteById(int id) {
+        String sql = "DELETE FROM users WHERE id = ?";
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, id);                     // 绑定主键 id
+            return pstmt.executeUpdate() &gt; 0;        // 删除行数 &gt; 0 返回 true
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+}</code></pre>
+
+<div class="code-head">模板 B：查单条 + 模糊查多条列表 (SELECT) + 数据库事务转账</div>
+<pre><code>    // ===== 【模板 4：按条件查单条 SELECT】查到返回对象，查不到返回 null =====
+    public User findByUsername(String username) {
+        String sql = "SELECT id, username, password, age FROM users WHERE username = ?";
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, username);
+            try (ResultSet rs = pstmt.executeQuery()) { // 【第4步】查询必须用 executeQuery()
+                if (rs.next()) {                        // 查单条用 if：指针移到第 1 行，有数据就取出
+                    User user = new User();             // 创建空对象装数据
+                    user.setId(rs.getInt("id"));
+                    user.setUsername(rs.getString("username"));
+                    user.setPassword(rs.getString("password"));
+                    user.setAge(rs.getInt("age"));
+                    return user;
+                }
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return null;
+    }
+
+    // ===== 【模板 5：查全部 / 模糊查询列表 SELECT LIKE】返回 List 集合 =====
+    public List&lt;User&gt; searchByName(String keyword) {
+        List&lt;User&gt; list = new ArrayList&lt;&gt;();            // 1. 建空列表准备装多条记录
+        String sql = "SELECT id, username, password, age FROM users WHERE username LIKE ?";
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, "%" + keyword + "%");    // 【模糊查询关键】前后拼上 %
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {                     // 查多条必须用 while 循环逐行读取！
+                    User user = new User();
+                    user.setId(rs.getInt("id"));
+                    user.setUsername(rs.getString("username"));
+                    user.setPassword(rs.getString("password"));
+                    user.setAge(rs.getInt("age"));
+                    list.add(user);                     // 每行封装好后塞进列表
+                }
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
+
+    // ===== 【模板 6：JDBC 事务处理（银行转账 / 扣库存 + 写订单生活题高频！）】 =====
+    public boolean transfer(int fromId, int toId, double money) {
+        String sqlSub = "UPDATE account SET balance = balance - ? WHERE id = ? AND balance &gt;= ?";
+        String sqlAdd = "UPDATE account SET balance = balance + ? WHERE id = ?";
+        Connection conn = null;                         // 放 try 外面方便 catch 中回滚事务
+        try {
+            conn = DriverManager.getConnection(URL, USER, PASS);
+            conn.setAutoCommit(false);                  // 【事务核心1】关闭自动提交 → 开启手动事务！
+            try (PreparedStatement ps1 = conn.prepareStatement(sqlSub)) { // 步骤 A：扣款
+                ps1.setDouble(1, money); ps1.setInt(2, fromId); ps1.setDouble(3, money);
+                if (ps1.executeUpdate() == 0) throw new SQLException("余额不足或转出账户不存在！");
+            }
+            try (PreparedStatement ps2 = conn.prepareStatement(sqlAdd)) { // 步骤 B：收款
+                ps2.setDouble(1, money); ps2.setInt(2, toId);
+                if (ps2.executeUpdate() == 0) throw new SQLException("收款账户不存在！");
+            }
+            conn.commit();                              // 【事务核心2】全部成功 → 提交事务！
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            if (conn != null) { try { conn.rollback(); } catch (SQLException ex) { ex.printStackTrace(); } } // 【核心3】失败全部回滚！
+            return false;
+        } finally {
+            if (conn != null) { try { conn.close(); } catch (SQLException e) { e.printStackTrace(); } }       // 释放连接
+        }
+    }</code></pre>
+
+<h2 class="sec-title">4.4 【完整生活应用实战 1】JDBC 校园图书管理系统（整套手写示范）</h2>
+<p><b>模拟考题：</b>数据库 <code>library_db</code> 有图书表 <code>t_book(id INT 主键自增, title VARCHAR, author VARCHAR, price DOUBLE, stock INT)</code>。请用 JDBC 编写：① 实体类 <code>Book</code>；② 新增图书；③ 按书名模糊查询；④ 借书（库存减 1 且库存须 &gt; 0）；⑤ <code>main</code> 测试。</p>
+<div class="code-head">Book.java（JavaBean 实体类）+ BookDao.java（JDBC 完整增查改与 main 测试）</div>
+<pre><code>public class Book {
+    private int id; private String title; private String author; private double price; private int stock;
+    public Book() {}
+    public Book(String title, String author, double price, int stock) {
+        this.title = title; this.author = author; this.price = price; this.stock = stock;
+    }
+    public int getId() { return id; }               public void setId(int id) { this.id = id; }
+    public String getTitle() { return title; }      public void setTitle(String title) { this.title = title; }
+    public String getAuthor() { return author; }    public void setAuthor(String author) { this.author = author; }
+    public double getPrice() { return price; }      public void setPrice(double price) { this.price = price; }
+    public int getStock() { return stock; }         public void setStock(int stock) { this.stock = stock; }
+}
+
+import java.sql.*;
+import java.util.*;
+
+public class BookDao {
+    private static final String URL = "jdbc:mysql://localhost:3306/library_db?useSSL=false&amp;serverTimezone=UTC";
+    private static final String USER = "root";
+    private static final String PASS = "123456";
+    static {
+        try { Class.forName("com.mysql.cj.jdbc.Driver"); }
+        catch (ClassNotFoundException e) { throw new RuntimeException(e); }
+    }
+
+    // 1. 添加新图书
+    public boolean addBook(Book book) {
+        String sql = "INSERT INTO t_book(title, author, price, stock) VALUES(?, ?, ?, ?)";
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, book.getTitle());  ps.setString(2, book.getAuthor());
+            ps.setDouble(3, book.getPrice());  ps.setInt(4, book.getStock());
+            return ps.executeUpdate() &gt; 0;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    // 2. 按书名关键词模糊查询
+    public List&lt;Book&gt; findByTitle(String keyword) {
+        List&lt;Book&gt; result = new ArrayList&lt;&gt;();
+        String sql = "SELECT id, title, author, price, stock FROM t_book WHERE title LIKE ?";
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, "%" + keyword + "%");
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Book b = new Book();
+                    b.setId(rs.getInt("id")); b.setTitle(rs.getString("title"));
+                    b.setAuthor(rs.getString("author")); b.setPrice(rs.getDouble("price"));
+                    b.setStock(rs.getInt("stock"));
+                    result.add(b);
+                }
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return result;
+    }
+
+    // 3. 借书（库存减 1，WHERE stock &gt; 0 防止库存变负数）
+    public boolean borrowBook(int bookId) {
+        String sql = "UPDATE t_book SET stock = stock - 1 WHERE id = ? AND stock &gt; 0";
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookId);
+            return ps.executeUpdate() &gt; 0;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    public static void main(String[] args) {
+        BookDao dao = new BookDao();
+        dao.addBook(new Book("Java企业级开发", "古平", 59.8, 10));
+        for (Book b : dao.findByTitle("Java")) {
+            System.out.println(b.getId() + " | " + b.getTitle() + " | 库存:" + b.getStock());
+        }
+        System.out.println(dao.borrowBook(1) ? "借书成功！" : "库存不足，借书失败！");
+    }
+}</code></pre>
+
+<h2 class="sec-title">4.5 【完整生活应用实战 2】JDBC 校园一卡通消费与充值系统（含统计与事务）</h2>
+<p><b>模拟考题：</b>数据库 <code>campus_db</code> 有校园卡表 <code>t_card(card_no VARCHAR 主键, student_name VARCHAR, balance DOUBLE)</code> 和消费流水表 <code>t_log(id INT 主键自增, card_no VARCHAR, amount DOUBLE, shop_name VARCHAR)</code>。请用 JDBC 实现：① 查询余额；② 食堂刷卡消费（<b>事务保证</b>：余额扣款 + 插入消费记录同时成功或同时回滚）；③ 统计某卡号累计消费总额。</p>
+<div class="code-head">CampusCardDao.java（带事务与 SUM 聚合统计，生活题常见变体！）</div>
+<pre><code>import java.sql.*;
+
+public class CampusCardDao {
+    private static final String URL = "jdbc:mysql://localhost:3306/campus_db?useSSL=false&amp;serverTimezone=UTC";
+    private static final String USER = "root";
+    private static final String PASS = "123456";
+    static {
+        try { Class.forName("com.mysql.cj.jdbc.Driver"); }
+        catch (ClassNotFoundException e) { throw new RuntimeException(e); }
+    }
+
+    // 1. 查询校园卡当前余额（查不到返回 -1）
+    public double queryBalance(String cardNo) {
+        String sql = "SELECT balance FROM t_card WHERE card_no = ?";
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, cardNo);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getDouble("balance"); // 直接按列名取 double 值
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return -1;
+    }
+
+    // 2. 食堂刷卡消费（事务：扣余额 + 记流水，一步失败全回滚！）
+    public boolean pay(String cardNo, double amount, String shopName) {
+        String deductSql = "UPDATE t_card SET balance = balance - ? WHERE card_no = ? AND balance &gt;= ?";
+        String logSql    = "INSERT INTO t_log(card_no, amount, shop_name) VALUES(?, ?, ?)";
+        Connection conn = null;
+        try {
+            conn = DriverManager.getConnection(URL, USER, PASS);
+            conn.setAutoCommit(false);                  // 开启事务
+            try (PreparedStatement ps1 = conn.prepareStatement(deductSql)) {
+                ps1.setDouble(1, amount); ps1.setString(2, cardNo); ps1.setDouble(3, amount);
+                if (ps1.executeUpdate() == 0) throw new SQLException("卡号不存在或余额不足！");
+            }
+            try (PreparedStatement ps2 = conn.prepareStatement(logSql)) {
+                ps2.setString(1, cardNo); ps2.setDouble(2, amount); ps2.setString(3, shopName);
+                ps2.executeUpdate();
+            }
+            conn.commit();                              // 两步成功 → 提交事务
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            if (conn != null) { try { conn.rollback(); } catch (SQLException ex) { ex.printStackTrace(); } }
+            return false;
+        } finally {
+            if (conn != null) { try { conn.close(); } catch (SQLException e) { e.printStackTrace(); } }
+        }
+    }
+
+    // 3. 统计某卡号累计消费总额（聚合查询 SUM 示范）
+    public double getTotalSpent(String cardNo) {
+        String sql = "SELECT SUM(amount) AS total FROM t_log WHERE card_no = ?";
+        try (Connection conn = DriverManager.getConnection(URL, USER, PASS);
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, cardNo);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getDouble("total"); // 用别名 "total" 取聚合结果
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return 0.0;
+    }
+}</code></pre>
+
+<div class="box box-tip">
+  <div class="box-title">🎯 JDBC 万能换壳速改 5 步（任何生活题都能直接照改！）</div>
+  ① 改 <code>URL</code> 里的数据库名和 SQL 里的表名；② 把实体类字段按 <b>1.2 节类型表</b>换掉；③ 改 SQL 与 <code>?</code> 数量；④ 改 <code>ps.setXxx(从1开始, 值)</code>；⑤ 改 <code>rs.getXxx("数据库列名")</code>！
+</div>
+
+
+<div class="page-break"></div>
+<h1 class="part-title">第五部分：Spring Boot 入门/核心/数据访问/JWT 全家桶（新 PPT + Web7 全收录）</h1>
+<p>本次测验明确说明：<b>Spring Boot 为手写编程题，数据库访问可任选 JDBC、MyBatis 或 JPA 之一实现！</b>本部分 <b>100% 无遗漏整合老师最新发布的《Spring Boot 入门》《Spring Boot 核心》《Spring Boot + JWT 登录认证》以及 Web7 全部 87 页课件</b>，并配齐三选一零基础逐行注释生活实战范例。</p>
+
+<h2 class="sec-title">5.1 Spring Boot 入门与核心原理（新 PPT 完整原话！）</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 Spring Boot？它与 Spring 是什么关系？（新 PPT《Spring Boot 入门》）</div>
+  • <b>定义：</b>Spring Boot 设计目的是<b>简化 Spring 应用的初始搭建及开发过程</b>，核心理念为<b>“约定优于配置（COC，Convention Over Configuration）”</b>，提供各种场景下“开箱即用”的 <code>spring-boot-starter</code> 自动配置依赖模块。<br>
+  • <b>与 Spring 的关系：</b>不是相互替代的竞争关系，而是<b>“基础框架”与“快速开发脚手架”的互补关系</b>；Spring Boot 完全基于 Spring 核心能力构建，只是对配置、依赖、启动流程做了封装和简化：<b><code>Spring Boot ≈ Spring + 自动配置 + 快速启动支持</code></b>。
+</div>
+
+<h3 class="sub-title">5.1.1 Spring Boot 的 6 大主要特性（新 PPT 原话，必背！）</h3>
+<ol>
+  <li><b>约定优于配置（COC）：</b>框架预设一套默认行为，开发者遵循约定即可直接使用，只有业务偏离默认约定时才显式配置。例：Controller 返回 <code>"index"</code> 默认去 <code>src/main/resources/templates/index.html</code> 找；静态资源默认放 <code>static/</code> 目录（只有想改放 <code>my-assets</code> 时才需手动配置）。</li>
+  <li><b>独立运行的 Spring 应用：</b>可以以 <b>JAR 包</b>形式独立运行（用 <code>java -jar</code> 命令或主类 <code>main</code> 方法启动）。</li>
+  <li><b>内嵌 Web 容器：</b>内嵌 Servlet 容器（默认 <b>Tomcat</b>，可选 Jetty 等），<b>无须以 WAR 包形式部署到外部容器</b>。</li>
+  <li><b>提供 Starter 简化 Maven 配置：</b>提供一系列 <code>starter pom</code>（如 <code>spring-boot-starter-web</code>），一键引入全套兼容依赖，开箱即用。</li>
+  <li><b>自动配置 Spring：</b>根据项目依赖自动配置 Spring（告别传统手动写 <code>web.xml</code>、<code>springmvc-servlet.xml</code> 和版本冲突）。</li>
+  <li><b>提供准生产的应用监控：</b>集成 <b>Actuator</b> 模块，开箱即用提供健康检查、性能指标、请求追踪等监控端点。</li>
+</ol>
+<div class="box box-tip">
+  <div class="box-title">⭐ 高频对比：Starter（起步依赖）与自动配置（Auto-Configuration）是什么关系？</div>
+  • <b>Starter</b> 解决<b>“一键下载”项目依赖包</b>的问题（否则需手动找几十个兼容 jar）；<br>
+  • <b>自动配置</b> 解决<b>根据 classpath 下的依赖 jar 自动实例化 Bean 并注册到 IoC 容器</b>的问题（例如引入 <code>spring-boot-starter-data-jdbc</code> 会自动创建 <code>HikariDataSource</code> 连接池 Bean）。
+</div>
+
+<h3 class="sub-title">5.1.2 启动类、@SpringBootApplication、全局配置与 3 种参数读取方式</h3>
+<ul>
+  <li><b><code>@SpringBootApplication</code> 3 大组合注解：</b>① <code>@SpringBootConfiguration</code>（<code>@Configuration</code> 派生注解，标明根配置类）；② <code>@EnableAutoConfiguration</code>（自动配置总开关）；③ <code>@ComponentScan</code>（扫描<b>启动类所在包及其子包</b>的组件；最佳实践把启动类放根包，Controller 必须位于其同包或子包下！可用 <code>@SpringBootApplication(exclude = {DataSourceAutoConfiguration.class})</code> 禁止某项自动配置）。</li>
+  <li><b>全局配置文件（<code>src/main/resources/application.properties</code> 或 <code>application.yml</code>）：</b>默认访问根路径 <code>http://localhost:8080/</code>；修改端口：<code>server.port=8888</code>；修改上下文路径：<code>server.servlet.context-path=/XXX</code>（访问变为 <code>http://localhost:8080/XXX/接口</code>）。</li>
+  <li><b>读取应用参数配置的 3 种方式（新 PPT《Spring Boot 核心》第 2 节，必掌握！）：</b>
+    <ol>
+      <li><b>方式 1 · <code>Environment</code> 类：</b>读取运行时环境变量（配置文件、命令行、JVM、系统变量）：<code>@Autowired private Environment env; env.getProperty("test.msg");</code></li>
+      <li><b>方式 2 · <code>@Value</code> 注解：</b>单个属性直接注入字段：<code>@Value("${test.msg}") private String msg;</code></li>
+      <li><b>方式 3 · <code>@ConfigurationProperties</code>（最推荐批量读取！）：</b>把相同前缀的一组属性自动绑定到 Java Bean（支持普通字段、<code>List</code>、<code>Map</code>，需 <code>spring-boot-configuration-processor</code> + Lombok）：</li>
+    </ol>
+  </li>
+</ul>
+<div class="code-head">新 PPT 原版代码：@ConfigurationProperties 批量绑定配置 + @Slf4j 日志配置</div>
+<pre><code>// 【1. 批量读取配置文件：obj.sname=chenheng / obj.hobby[0]=running / obj.city.cname=dalian】
+@Component
+@ConfigurationProperties(prefix = "obj")  // 自动绑定前缀为 "obj" 的所有配置项
+@Data
+public class StudentProperties {
+    private String sname;
+    private int sage;
+    private List&lt;String&gt; hobby;           // 自动映射 obj.hobby[0], obj.hobby[1]
+    private Map&lt;String, String&gt; city;     // 自动映射 obj.city.cid, obj.city.cname
+}
+// 控制器中直接 @Autowired StudentProperties studentProperties; 即可使用！
+
+// 【2. 日志配置（默认接口 SLF4J + Lombok @Slf4j 自动生成 log 对象）】
+@Slf4j
+@RestController
+public class DemoController {
+    @GetMapping("/test")
+    public String test() {
+        log.debug("调试信息，参数ID: {}", 1001); // {} 为占位符；4大级别由低到高：DEBUG &lt; INFO &lt; WARN &lt; ERROR
+        log.info("请求处理完成！");              // 设定某级别后，等于或高于该级别的日志才会打印，低于的被忽略
+        return "Hello, Log!";
+    }
+}
+// application.yml 日志配置：logging.level.root: INFO | logging.level.com.example: WARN | logging.file.name: ./logs/my-app.log</code></pre>
+
+<h3 class="sub-title">5.1.3 Spring Boot 自动配置原理 5 大环节（新 PPT 6.4 节超级必考！）</h3>
+<div class="flow-box">
+<b>【自动配置 5 环节主链】<code>@SpringBootApplication</code> → <code>AutoConfigurationImportSelector</code> → <code>@Conditional</code> 条件过滤 → 注册 Bean → 配置覆盖</b><br>
+① <b>触发入口：</b>启动类 <code>@SpringBootApplication</code> 中的 <code>@EnableAutoConfiguration</code> 作为总开关；<br>
+② <b>加载候选配置类：</b>内部 <code>@Import</code> 导入大脑类 <b><code>AutoConfigurationImportSelector</code></b>，扫描 classpath 下所有 jar 的 <b><code>META-INF/spring.factories</code></b>，读取 <code>EnableAutoConfiguration</code> 对应的候选配置类列表；<br>
+③ <b>条件过滤：</b>利用 <b><code>@Conditional</code> 注解家族</b>过滤，按当前项目依赖和环境决定哪些配置类真正生效；<br>
+④ <b>注册 Bean：</b>约 30~40 个生效配置类执行内部 <code>@Bean</code> 方法，将 <code>DispatcherServlet</code>、<code>DataSource</code> 等组件注册入 IoC 容器；<br>
+⑤ <b>配置覆盖（用户自定义优先）：</b>通过 <b><code>@ConditionalOnMissingBean</code></b> 实现——若容器中已存在用户自定义的同类型 Bean，自动配置自动退让，确保用户配置优先！
+</div>
+<p><b>HTTP 常用状态码速查：</b><code>200 OK</code>（成功）、<code>201 Created</code>（POST 新增成功）、<code>204 No Content</code>（DELETE 成功无内容）、<code>302 Found</code>（重定向）、<code>400 Bad Request</code>（参数错）、<code>401 Unauthorized</code>（未登录/Token无效）、<code>403 Forbidden</code>（无权限）、<code>404 Not Found</code>（找不到）、<code>405 Method Not Allowed</code>（方法错）、<code>500 Internal Server Error</code>（服务器代码异常）。</p>
+<div class="code-head">Spring Boot 标准启动类 + 第一个 Hello Controller（手写照抄模板）</div>
+<pre><code>@SpringBootApplication                         // 组合注解：@SpringBootConfiguration + @EnableAutoConfiguration + @ComponentScan
+// @MapperScan("com.example.demo.mapper")      // 选用 MyBatis 且接口未逐个加 @Mapper 时加此行
+// @EnableCaching                              // 使用 Redis @Cacheable 注解缓存时加此行
+public class DemoApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(DemoApplication.class, args); // 启动内嵌 Tomcat 与 Spring 容器
+    }
+}</code></pre>
+
+<h2 class="sec-title">5.2 【方案一 · 零基础最推荐】Spring Boot + Spring Data JPA</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 ORM？什么是 JPA？什么是 Spring Data JPA？（Web7 Slide 3）</div>
+  • <b>ORM（Object-Relational Mapping，对象关系映射）：</b>把关系数据库中的“表/行/列”自动映射为 Java 中的“类/对象/属性”，让程序员用面向对象思维操作数据库。<br>
+  • <b>JPA（Java Persistence API）：</b>官方 Java 持久化规范，通过注解或 XML 描述对象—关系映射，将内存实体对象持久化到数据库。<br>
+  • <b>Spring Data JPA：</b>建立在 JPA 之上的数据访问抽象层，只需定义接口继承 <b><code>JpaRepository&lt;T, ID&gt;</code></b>，框架运行时动态代理生成实现类，自动拥有全套 CRUD，<b>基本不用手写 SQL 和实现类</b>！<br>
+  • <b><code>spring-boot-starter-data-jpa</code> 依赖聚合器包含 3 大组件：</b><code>spring-data-jpa</code>（数据访问抽象）、<code>spring-orm</code>（ORM 支持）、<code>hibernate</code>（默认 JPA 底层实现）。
+</div>
+
+<h3 class="sub-title">5.2.1 JpaRepository&lt;T, ID&gt; 全部内置方法速查表（Web7 Slides 4–5 无遗漏！）</h3>
+<table>
+  <thead>
+    <tr><th style="width:35%;">内置方法签名</th><th style="width:65%;">功能说明（继承后免费直接调用！）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>save(T entity)</code></td><td><b>保存或更新实体</b>（ID 为 <code>null</code> 执行 INSERT 新增；ID 有值执行 UPDATE 更新）。</td></tr>
+    <tr><td><code>saveAll(Iterable&lt;S&gt; entities)</code></td><td>批量保存多个实体。</td></tr>
+    <tr><td><code>findById(ID id)</code></td><td>按主键查单个实体，返回 <b><code>Optional&lt;T&gt;</code></b>（防空指针；用 <code>.orElse(null)</code> 取值）。</td></tr>
+    <tr><td><code>findAll()</code> / <code>findAllById(ids)</code></td><td>查询全表记录返回 <code>List&lt;T&gt;</code> / 按多个 ID 批量查询。</td></tr>
+    <tr><td><code>deleteById(ID id)</code> / <code>delete(T entity)</code></td><td>按主键 ID 删除 / 删除指定实体对象。</td></tr>
+    <tr><td><code>count()</code> / <code>existsById(ID id)</code></td><td>统计总记录数 / 判断某主键记录是否存在。</td></tr>
+    <tr><td><code>flush()</code> / <code>saveAndFlush(S entity)</code></td><td>强制将待处理更改同步刷新到数据库 / 保存并立即刷新。</td></tr>
+    <tr><td><code>saveAllAndFlush(Iterable&lt;S&gt;)</code></td><td>批量保存并立即刷新（防批量导入 OOM 或立即获取自增主键）。</td></tr>
+    <tr><td><code>deleteInBatch / deleteAllInBatch(...)</code></td><td>批量删除给定实体或全表（生成<b>单条 SQL</b>，效率更高）。</td></tr>
+    <tr><td><code>getOne(ID id)</code></td><td>获取实体的<b>懒加载引用（代理对象）</b>，不立即发 SQL，访问属性时才触发查询。</td></tr>
+    <tr><td><code>findAll(Sort sort)</code></td><td>按指定 <code>Sort</code> 规则排序查询所有实体。</td></tr>
+    <tr><td><code>findAll(Pageable pageable)</code></td><td><b>分页查询</b>，返回 <code>Page&lt;T&gt;</code>（含当前页数据、总页数、总记录数等）。</td></tr>
+    <tr><td><code>findOne/findAll/count/exists(Example)</code></td><td>按 <code>Example&lt;S&gt;</code> 条件模板动态查询单条/多条（可配 Sort）/计数/判存在。</td></tr>
+  </tbody>
+</table>
+
+<h3 class="sub-title">5.2.2 实体类注解、方法名派生查询、@Query/@Modifying 与多表关联</h3>
+<ul>
+  <li><b>实体类 5 大核心注解（Web7 Slides 8–9）：</b><code>@Entity</code>（标记实体类）、<code>@Table(name="t_book")</code>（指定表名）、<code>@Id</code>（主键）+ <code>@GeneratedValue(strategy = GenerationType.IDENTITY)</code>（主键自增）、<code>@Column(name="book_name", nullable=false)</code>（列名/非空/长度）、<code>@Transient</code>（<b>该字段不映射到数据库表</b>）。</li>
+  <li><b>方法名派生查询公式（Web7 Slides 12–13）：</b><br>
+    <code>&lt;动词前缀&gt; + By + &lt;属性名&gt; + &lt;操作符&gt; + [And/Or] + &lt;属性名&gt; + &lt;操作符&gt; + [OrderBy] + &lt;排序规则&gt;</code><br>
+    示例：<code>findByName(String name)</code>（精确查）；<code>findByNameLike(String n)</code> / <code>findByNameContaining(String kw)</code>（模糊查）；<code>findByNameAndAge(String n, Integer a)</code>（多条件）；<code>findTop10ByNameLike(String n)</code>（<code>Top</code>/<code>First</code> 限条数）。</li>
+  <li><b><code>@Query</code>（JPQL）与 <code>@Modifying</code>（Web7 Slides 17–18）：</b>
+    <b>JPQL</b>（Java Persistence Query Language）是面向对象查询语言，<b>核心区别是操作 Java 实体类名和属性名，而非数据库表名和列名</b>（若写原生 SQL 需加 <code>nativeQuery = true</code>）。<b>更新/删除 JPQL 必须同时加 <code>@Modifying</code> 和 <code>@Transactional</code>，否则执行报错！</b>
+    <pre><code>@Query("SELECT s FROM Student s WHERE s.clazz.className = :className")
+List&lt;Student&gt; findStudentsByClassName(@Param("className") String className);
+
+@Modifying
+@Transactional // 【必考！】更新/删除 @Query 必须同时加 @Modifying 和 @Transactional
+@Query("UPDATE Student s SET s.age = :age WHERE s.id = :id")
+int updateStudentAge(@Param("id") Long id, @Param("age") Integer age);</code></pre>
+  </li>
+  <li><b>多表关联查询 3 步（Web7 Slides 14–16）：</b>
+    ① <b>多的一方（关系维护方，表里有外键，如 Student）：</b><code>@ManyToOne(fetch = FetchType.LAZY)</code> + <code>@JoinColumn(name = "class_id")</code>；<br>
+    ② <b>一的一方（被维护方，表里无外键，如 Clazz）：</b><code>@OneToMany(mappedBy = "clazz", cascade = CascadeType.ALL)</code>；<br>
+    ③ <code>cascade = CascadeType.ALL</code> 表示级联保存/删除；<code>fetch = FetchType.LAZY</code> 表示<b>懒加载</b>（查主对象时不立刻查子对象，访问子属性时才发 SQL）。</li>
+</ul>
+<div class="code-head">班级(1) — 学生(N) 双向关联 + 级联保存完整代码（Web7 Slides 15–16，防考双表生活应用题！）</div>
+<pre><code>@Entity @Table(name = "student_table") @Data @NoArgsConstructor @AllArgsConstructor
+public class Student { // 【多的一方 / 关系维护方】表里有外键 class_id
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String name;
+    private Integer age;
+    @ManyToOne(fetch = FetchType.LAZY)    // 多对一 + 懒加载
+    @JoinColumn(name = "class_id")        // 指定 student_table 的 class_id 作为外键关联 class_table 主键
+    private Clazz clazz;
+}
+
+@Entity @Table(name = "class_table") @Data @NoArgsConstructor @AllArgsConstructor
+public class Clazz {   // 【一的一方 / 被维护方】表里无外键
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String className;
+    @OneToMany(mappedBy = "clazz", cascade = CascadeType.ALL) // mappedBy 填 Student 中的属性名 "clazz"
+    private List&lt;Student&gt; students = new ArrayList&lt;&gt;();
+    public void addStudent(Student student) { // 双向绑定辅助方法：让班级和学生互相指向
+        this.students.add(student);
+        student.setClazz(this);
+    }
+}
+
+@Service
+public class SchoolService {
+    @Autowired private ClazzRepository clazzRepository;
+    @Transactional
+    public void createClassWithStudents() {
+        Clazz clazz = new Clazz(); clazz.setClassName("高三(1)班");
+        Student s1 = new Student(); s1.setName("张三"); s1.setAge(18);
+        clazz.addStudent(s1);             // 绑定关系
+        clazzRepository.save(clazz);      // 因为配置了 cascade = CascadeType.ALL，保存班级会自动级联保存学生！
+    }
+    public Clazz getClassWithStudents(Long id) {
+        return clazzRepository.findById(id).orElse(null);
+    }
+}</code></pre>
+
+<h3 class="sub-title">5.2.3 【完整生活应用实战 · JPA 版】校园二手商品交易管理系统（零基础考场满分范例！）</h3>
+<p><b>模拟生活考题：</b>请基于 Spring Boot + Spring Data JPA 开发“校园二手商品交易管理系统”后端。表 <code>t_product(id, product_name, category, price, stock, status)</code>。要求实现：① 发布商品；② 查全部商品；③ 按 ID 查详情；④ 按名称模糊搜索；⑤ 修改商品信息；⑥ 删除商品。</p>
+<div class="code-head">文件 1：application.properties（数据源 + 自动建表）</div>
+<pre><code>spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+spring.datasource.url=jdbc:mysql://localhost:3306/campus_shop?characterEncoding=utf8&amp;serverTimezone=UTC
+spring.datasource.username=root
+spring.datasource.password=123456
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true</code></pre>
+
+<div class="code-head">文件 2：实体类 Product.java（映射 t_product 表）</div>
+<pre><code>package com.example.shop.entity;
+import lombok.Data;
+import javax.persistence.*; // Spring Boot 3.x 可写 jakarta.persistence.*
+
+@Data                     // Lombok 注解：自动生成所有 getter/setter/toString，考场省抄 40 行！
+@Entity                   // 声明为 JPA 数据库实体
+@Table(name = "t_product")// 指定对应数据库表名
+public class Product {
+    @Id                                                  // 主键字段
+    @GeneratedValue(strategy = GenerationType.IDENTITY)  // 主键自增
+    private Long id;                                     // 商品编号
+
+    @Column(name = "product_name", nullable = false)     // 指定列名且非空
+    private String name;                                 // 商品名称
+    private String category;                             // 商品分类
+    private Double price;                                // 价格
+    private Integer stock;                               // 库存数量
+    private String status;                               // 状态（"在售"/"已售出"）
+
+    @Transient                                           // 临时字段，不存入数据库
+    private String tempNote;
+}</code></pre>
+
+<div class="code-head">文件 3：数据访问层 ProductRepository.java（只需 6 行！零 SQL 搞定 CRUD！）</div>
+<pre><code>package com.example.shop.repository;
+import com.example.shop.entity.Product;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+
+// 继承 JpaRepository&lt;实体类, 主键类型&gt; 自动获得 save / findAll / findById / deleteById！
+public interface ProductRepository extends JpaRepository&lt;Product, Long&gt; {
+    List&lt;Product&gt; findByNameContaining(String keyword); // 自动派生模糊查询 SQL
+    List&lt;Product&gt; findByCategory(String category);      // 自动派生按分类查询 SQL
+}</code></pre>
+
+<div class="code-head">文件 4：业务层 ProductService.java（核心业务逻辑与事务管理）</div>
+<pre><code>package com.example.shop.service;
+import com.example.shop.entity.Product;
+import com.example.shop.repository.ProductRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
+
+@Service // 业务层 Bean，交给 Spring 容器管理
+public class ProductService {
+    @Autowired // 自动注入持久层接口，无需 new
+    private ProductRepository productRepository;
+
+    @Transactional // 写入类操作加声明式事务
+    public Product createProduct(Product product) {
+        if (product.getStatus() == null) product.setStatus("在售"); // 默认业务规则
+        return productRepository.save(product);                     // ID 为 null → 执行 INSERT
+    }
+    public List&lt;Product&gt; getAllProducts() { return productRepository.findAll(); }
+    public Product getProductById(Long id) { return productRepository.findById(id).orElse(null); }
+    public List&lt;Product&gt; searchByName(String keyword) { return productRepository.findByNameContaining(keyword); }
+
+    @Transactional
+    public Product updateProduct(Long id, Product newProduct) {
+        Product old = productRepository.findById(id).orElse(null);
+        if (old == null) return null;
+        old.setName(newProduct.getName());     old.setCategory(newProduct.getCategory());
+        old.setPrice(newProduct.getPrice());   old.setStock(newProduct.getStock());
+        old.setStatus(newProduct.getStatus());
+        return productRepository.save(old);                         // ID 不为 null → 执行 UPDATE
+    }
+    @Transactional
+    public void deleteProduct(Long id) { productRepository.deleteById(id); }
+}</code></pre>
+
+<div class="code-head">文件 5：控制层 ProductController.java（RESTful 风格对外接口）</div>
+<pre><code>package com.example.shop.controller;
+import com.example.shop.entity.Product;
+import com.example.shop.service.ProductService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController                      // = @Controller + @ResponseBody（全类自动返回 JSON）
+@RequestMapping("/api/products")     // 公共父路径
+public class ProductController {
+    @Autowired private ProductService productService;
+
+    @PostMapping // 1. 发布商品：POST /api/products（Body 传 JSON）
+    public ResponseEntity&lt;Product&gt; create(@RequestBody Product product) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(productService.createProduct(product)); // 201
+    }
+    @GetMapping  // 2. 查全部商品：GET /api/products
+    public ResponseEntity&lt;List&lt;Product&gt;&gt; getAll() {
+        return ResponseEntity.ok(productService.getAllProducts()); // 200
+    }
+    @GetMapping("/{id}") // 3. 按 ID 查详情：GET /api/products/1
+    public ResponseEntity&lt;Product&gt; getById(@PathVariable Long id) {
+        Product p = productService.getProductById(id);
+        return (p == null) ? ResponseEntity.notFound().build() : ResponseEntity.ok(p); // 404 或 200
+    }
+    @GetMapping("/search") // 4. 按名称模糊搜索：GET /api/products/search?keyword=高数
+    public ResponseEntity&lt;List&lt;Product&gt;&gt; search(@RequestParam String keyword) {
+        return ResponseEntity.ok(productService.searchByName(keyword));
+    }
+    @PutMapping("/{id}") // 5. 修改商品：PUT /api/products/1（Body 传新 JSON）
+    public ResponseEntity&lt;Product&gt; update(@PathVariable Long id, @RequestBody Product product) {
+        Product updated = productService.updateProduct(id, product);
+        return (updated == null) ? ResponseEntity.notFound().build() : ResponseEntity.ok(updated);
+    }
+    @DeleteMapping("/{id}") // 6. 下架删除商品：DELETE /api/products/1
+    public ResponseEntity&lt;Void&gt; delete(@PathVariable Long id) {
+        productService.deleteProduct(id);
+        return ResponseEntity.noContent().build(); // 204 No Content
+    }
+}</code></pre>
+
+<h2 class="sec-title">5.3 【方案二】Spring Boot + MyBatis（Web7 第2章全收录 + 教材对比表）</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 MyBatis？MyBatis 与 JPA 对比（Web7 Slide 20 + 教材 9.4.5）</div>
+  MyBatis 是一个<b>“半自动化”的持久层框架</b>，核心价值在于<b>“以 SQL 为中心”，将 SQL 与 Java 代码彻底解耦</b>，赋予开发者对底层 SQL 的绝对掌控权，适合复杂业务（多表关联、动态条件、报表统计）灵活优化原生 SQL。
+</div>
+<table>
+  <thead>
+    <tr><th style="width:16%;">对比维度</th><th style="width:42%;">Spring Data JPA（全自动 ORM）</th><th style="width:42%;">MyBatis（半自动 SQL 映射）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>SQL 编写</b></td><td>单表 CRUD <b>零 SQL</b>，按方法名自动生成。</td><td>需手动在注解或 XML 中编写原生 SQL。</td></tr>
+    <tr><td><b>SQL 可控与调优</b></td><td>较弱（Hibernate 自动生成 SQL，复杂报表调优难）。</td><td><b>极强</b>，完全掌控原生 SQL，易优化索引和复杂多表查询。</td></tr>
+    <tr><td><b>数据库移植性</b></td><td>极好（JPQL 面向对象，换数据库几乎不改代码）。</td><td>一般（原生 SQL 可能含特定数据库方言）。</td></tr>
+    <tr><td><b>考场手写推荐度</b></td><td><b>★★★★★ 首选！</b>代码量极少，最不易写错。</td><td><b>★★★★ 备选！</b>适合题目明确考动态 SQL 或自定义 SQL 时用。</td></tr>
+  </tbody>
+</table>
+
+<h3 class="sub-title">5.3.1 MyBatis 整合 7 步、XML 3 条规则与 <code>#{}</code> vs <code>${}</code></h3>
+<ul>
+  <li><b>整合 7 步（Web7 Slides 21–29）：</b>① 引入 <code>mybatis-spring-boot-starter</code>、<code>mysql-connector-j</code>、<code>lombok</code>、<code>spring-boot-starter-web</code> → ② 配置 <code>application.yml</code>（数据源 + <code>mapper-locations: classpath:mapper/*.xml</code> + 驼峰映射 <code>map-underscore-to-camel-case: true</code>）→ ③ 建 POJO（<code>@Data</code>）→ ④ 定义 <code>Mapper</code> 接口（加 <code>@Mapper</code> 或在启动类加 <b><code>@MapperScan(basePackages={"..."})</code></b>，二者选一即可）→ ⑤ 绑定 SQL（注解或 XML）→ ⑥ 写 Service 与 RestController → ⑦ 启动运行。</li>
+  <li><b>XML 映射文件 3 条严格对应规则（Web7 Slide 30）：</b>① <code>&lt;mapper namespace="..."&gt;</code> 必须等于 Mapper 接口的<b>全限定类名</b>；② SQL 标签的 <code>id</code> 必须等于 Mapper 接口的<b>方法名</b>；③ <code>&lt;select&gt;</code> 的 <code>resultType</code> 与 <code>resultMap</code> <b>不能同时使用</b>。</li>
+  <li><b><code>#{}</code> 与 <code>${}</code> 的区别（高频考点！）：</b><code>#{}</code> 是<b>预编译参数占位符</b>（底层生成 <code>?</code> 走 <code>PreparedStatement</code>，自动加引号、<b>能防止 SQL 注入</b>，99% 场景必须用它）；<code>${}</code> 是<b>纯字符串直接拼接</b>（有 SQL 注入风险，仅用于动态表名或 <code>ORDER BY</code> 排序列名）。</li>
+</ul>
+
+<h3 class="sub-title">5.3.2 传参 4 方式、返回映射 5 方式（含一对多/多对一完整 XML）与动态 SQL 6 标签</h3>
+<table>
+  <thead>
+    <tr><th style="width:18%;">维度</th><th style="width:28%;">方式 / 标签</th><th style="width:54%;">核心用法（Web7 Slides 33–49）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td rowspan="4"><b>传入参数<br>（4 种）</b></td><td>1. 单个基本类型</td><td><code>User findById(Long id);</code> → <code>#{id}</code> 名字可任意写。</td></tr>
+    <tr><td>2. 多参数 <code>@Param</code></td><td><code>find(@Param("userName") String n, @Param("userAge") Integer a)</code> → 对应 <code>#{userName}</code>。</td></tr>
+    <tr><td>3. 实体类对象</td><td><code>findUsers(User query)</code> → XML 直接写实体属性名 <code>#{userName}</code>。</td></tr>
+    <tr><td>4. <code>Map</code> 参数</td><td><code>findUsers(Map&lt;String, Object&gt; params)</code> → 对应 Map 的 key。</td></tr>
+    <tr><td rowspan="5"><b>返回映射<br>（5 种）</b></td><td>1. <code>resultType</code> 自动映射</td><td>列名与属性名一致；不一致时可用 SQL 别名（<code>user_name AS userName</code>）或开启驼峰转换。</td></tr>
+    <tr><td>2. <code>&lt;resultMap&gt;</code> 手动映射</td><td><code>&lt;id property="id" column="id"/&gt;</code> 映主键，<code>&lt;result property="uName" column="user_name"/&gt;</code> 映普通列。</td></tr>
+    <tr><td>3. <code>resultType="map"</code></td><td>用于统计查询等无实体场景（<code>SELECT COUNT(*) AS total FROM user</code>）。</td></tr>
+    <tr><td>4. <code>&lt;association&gt;</code> 多对一</td><td>返回嵌套单个对象（如查订单带出下单用户）：<code>&lt;association property="user" javaType="User"&gt;</code>。</td></tr>
+    <tr><td>5. <code>&lt;collection&gt;</code> 一对多</td><td>返回嵌套集合（如查用户带出全部订单）：<code>&lt;collection property="orders" ofType="Order"&gt;</code>。</td></tr>
+    <tr><td><b>动态 SQL<br>（6 大标签）</b></td><td><code>&lt;if&gt;</code>、<code>&lt;choose&gt;</code>、<code>&lt;where&gt;</code>、<br><code>&lt;set&gt;</code>、<code>&lt;foreach&gt;</code>、<code>&lt;trim&gt;</code></td><td><code>&lt;where&gt;</code> 自动加 WHERE 并去除首个多余 AND/OR；<code>&lt;set&gt;</code> 自动生成 SET 并去尾逗号；<code>&lt;foreach&gt;</code> 遍历集合做 <code>IN(...)</code> 批量删除或 <code>VALUES (...),(...)</code> 批量插入。</td></tr>
+  </tbody>
+</table>
+
+<div class="code-head">Web7 原课件经典 XML：多对一 &lt;association&gt; + 一对多 &lt;collection&gt; + 批量插入/删除（Slides 43–49）</div>
+<pre><code>&lt;!-- 【1. 多对一 association】查订单顺便组装 Order.user 属性 --&gt;
+&lt;resultMap id="orderWithUser" type="Order"&gt;
+    &lt;id property="id" column="order_id"/&gt; &lt;result property="amount" column="amount"/&gt;
+    &lt;association property="user" javaType="User"&gt;
+        &lt;id property="id" column="user_id"/&gt; &lt;result property="userName" column="user_name"/&gt;
+    &lt;/association&gt;
+&lt;/resultMap&gt;
+&lt;select id="findOrderWithUser" resultMap="orderWithUser"&gt;
+    SELECT o.id AS order_id, o.amount, u.id AS user_id, u.user_name
+    FROM orders o LEFT JOIN user u ON o.user_id = u.id WHERE o.id = #{orderId}
+&lt;/select&gt;
+
+&lt;!-- 【2. 一对多 collection】查用户顺便组装 User.orders 集合 --&gt;
+&lt;resultMap id="userWithOrders" type="User"&gt;
+    &lt;id property="id" column="user_id"/&gt; &lt;result property="userName" column="user_name"/&gt;
+    &lt;collection property="orders" ofType="Order"&gt;
+        &lt;id property="id" column="order_id"/&gt; &lt;result property="amount" column="amount"/&gt;
+    &lt;/collection&gt;
+&lt;/resultMap&gt;
+&lt;select id="findUserWithOrders" resultMap="userWithOrders"&gt;
+    SELECT u.id AS user_id, u.user_name, o.id AS order_id, o.amount
+    FROM user u LEFT JOIN orders o ON u.id = o.user_id WHERE u.id = #{userId}
+&lt;/select&gt;
+
+&lt;!-- 【3. 动态 SQL 批量插入 &amp; 批量删除】 --&gt;
+&lt;insert id="batchInsertUsers"&gt;
+    INSERT INTO user (user_name, password, email) VALUES
+    &lt;foreach collection="list" item="u" separator=","&gt;(#{u.userName}, #{u.password}, #{u.email})&lt;/foreach&gt;
+&lt;/insert&gt;
+&lt;delete id="batchDeleteUsers"&gt;
+    DELETE FROM user WHERE id IN
+    &lt;foreach collection="ids" item="id" open="(" separator="," close=")"&gt;#{id}&lt;/foreach&gt;
+&lt;/delete&gt;</code></pre>
+
+<p><b>Web7 MyBatis 进阶 3 项完整代码要点（Slides 50–53）：</b><br>
+• <b>分页插件 PageHelper：</b>引入 <code>pagehelper-spring-boot-starter</code> → Service 中写：<code>PageHelper.startPage(pageNum, pageSize); List&lt;User&gt; users = userMapper.getAllUsers(); return new PageInfo&lt;&gt;(users).getList();</code>。<br>
+• <b>多数据源读写分离：</b>引入 <code>dynamic-datasource-spring-boot-starter</code>，在 <code>application.yml</code> 配置 <code>spring.datasource.dynamic.primary: master</code> 及 <code>master</code>/<code>slave</code> 连接，在 Service 类标 <code>@DS("master")</code>、读方法标 <code>@DS("slave")</code> 切换。<br>
+• <b>MyBatis-Plus：</b>MyBatis 增强框架（只增强不改变，不可脱离 MyBatis），接口写 <code>public interface UserMapper extends BaseMapper&lt;User&gt; {}</code> 即获通用单表 CRUD，配 <code>QueryWrapper</code>/<code>LambdaQueryWrapper</code> 动态拼条件、代码生成器、物理分页插件。</p>
+
+<h3 class="sub-title">5.3.3 【完整生活应用实战 · MyBatis 版】学生成绩管理系统（注解版 + XML 动态查询）</h3>
+<div class="code-head">application.yml + Score.java + ScoreMapper.java（注解版极简手写）+ ScoreMapper.xml</div>
+<pre><code># 【application.yml】
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/school_db?useSSL=false&amp;serverTimezone=UTC
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+mybatis:
+  mapper-locations: classpath:mapper/*.xml       # XML 映射文件位置
+  configuration:
+    map-underscore-to-camel-case: true           # 开启下划线转驼峰映射
+
+// 【Score.java 实体类】
+@Data
+public class Score {
+    private Long id;            // 主键
+    private String studentName; // 对应表列 student_name
+    private String courseName;  // 对应表列 course_name
+    private Double score;       // 成绩分数
+}
+
+// 【ScoreMapper.java 注解版接口（考场手写最快！）】
+@Mapper
+public interface ScoreMapper {
+    @Insert("INSERT INTO t_score(student_name, course_name, score) VALUES(#{studentName}, #{courseName}, #{score})")
+    @Options(useGeneratedKeys = true, keyProperty = "id") // 回填自增主键到 score.id
+    int insert(Score score);
+
+    @Select("SELECT * FROM t_score WHERE id = #{id}")
+    Score selectById(Long id);
+
+    @Select("SELECT * FROM t_score")
+    List&lt;Score&gt; selectAll();
+
+    @Update("UPDATE t_score SET score = #{score} WHERE id = #{id}")
+    int updateScore(@Param("id") Long id, @Param("score") Double score);
+
+    @Delete("DELETE FROM t_score WHERE id = #{id}")
+    int deleteById(Long id);
+
+    List&lt;Score&gt; searchScores(Score query); // 动态多条件查询（SQL 写在下方 XML）
+}
+
+&lt;!-- 【ScoreMapper.xml 动态多条件查询】 --&gt;
+&lt;?xml version="1.0" encoding="UTF-8" ?&gt;
+&lt;!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd"&gt;
+&lt;mapper namespace="com.example.school.mapper.ScoreMapper"&gt;
+    &lt;select id="searchScores" resultType="com.example.school.entity.Score"&gt;
+        SELECT * FROM t_score
+        &lt;where&gt;
+            &lt;if test="studentName != null and studentName != ''"&gt; AND student_name = #{studentName} &lt;/if&gt;
+            &lt;if test="courseName != null and courseName != ''"&gt;   AND course_name = #{courseName}   &lt;/if&gt;
+        &lt;/where&gt;
+    &lt;/select&gt;
+&lt;/mapper&gt;</code></pre>
+<p><b>配套 Service &amp; Controller：</b>与 <b>5.2.3 节 JPA 版完全一致</b>！把 <code>ProductRepository</code> 换成 <code>@Autowired private ScoreMapper scoreMapper;</code>，方法内对应调用 <code>scoreMapper.insert/selectAll/selectById/updateScore/deleteById</code> 即可。</p>
+
+<h2 class="sec-title">5.4 【方案三】Spring Boot + 原生 JDBC 极简融合模板</h2>
+<pre><code>@Repository // 把第四部分 4.4 节的 BookDao 加上 @Repository，立刻变成 Spring Boot 数据访问层！
+public class BookJdbcDao { /* 内部直接写第四部分 4.4 节的 addBook / findByTitle / borrowBook */ }
+
+@RestController
+@RequestMapping("/api/books")
+public class BookController {
+    @Autowired private BookJdbcDao bookJdbcDao;
+    @PostMapping
+    public ResponseEntity&lt;String&gt; add(@RequestBody Book book) {
+        return bookJdbcDao.addBook(book) ? ResponseEntity.ok("添加成功") : ResponseEntity.badRequest().body("失败");
+    }
+    @GetMapping("/search")
+    public List&lt;Book&gt; search(@RequestParam String keyword) { return bookJdbcDao.findByTitle(keyword); }
+}</code></pre>
+
+<h2 class="sec-title">5.5 RESTful API 架构规范与 Postman 测试（Web7 第3章全收录）</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 REST？REST 的 5 大核心特点是什么？（Web7 Slides 55–58）</div>
+  <b>REST（Representational State Transfer，表现层状态转化）</b>是一种软件架构风格（比 SOAP、XML-RPC 更简洁），把服务器所有数据看作“资源”，通过统一 HTTP 方法操作。<br>
+  <b>5 大核心特点：</b><br>
+  1. <b>以资源为中心：</b>唯一 URI 标识资源，<b>URI 不出现动词</b>（如 <code>/students/1</code> 而非 <code>/getStudent?id=1</code>）；<br>
+  2. <b>统一使用 HTTP 方法映射 CRUD：</b><code>GET</code>（获取）、<code>POST</code>（创建）、<code>PUT</code>（更新）、<code>DELETE</code>（删除）；<br>
+  3. <b>无状态通信：</b>服务器不保存客户端状态，每次请求自带全部信息（身份通过 Token/JWT 或 Session ID 显式传递）；<br>
+  4. <b>面向资源的表现层：</b>客户端通过请求头 <code>Accept: application/json</code> 指定期望返回格式；<br>
+  5. <b>统一接口与自描述性：</b>通过标准 HTTP 状态码（200/201/204/404 等）直接表达处理结果。
+</div>
+<ul>
+  <li><b><code>ResponseEntity</code> 一句话总结（Web7 Slide 62）：</b>直接返回对象 = 只能返回 200 + 数据；<b><code>ResponseEntity</code> = 状态码 + 响应头 + 响应体，三样都能控制</b>。</li>
+  <li><b>Postman 7 种测试请求（Web7 Slides 64–70）：</b>列表 <code>GET /api/students</code>；单对象 <code>GET /api/students/1</code>；分页 <code>GET /api/students?page=0&amp;size=2</code>（<b>REST 规定：次要查询、过滤、分页、排序条件须放 URL 的 Query String 即 <code>?</code> 后！</b>）；排序 <code>GET /api/students?sort=sno,desc</code>；保存 <code>POST /api/students</code> + JSON；更新 <code>PUT /api/students/4</code> + JSON；删除 <code>DELETE /api/students/4</code>。</li>
+</ul>
+
+<h2 class="sec-title">5.6 Spring Boot 整合 Redis 与注解缓存（Web7 第4章完整代码全收录）</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>什么是 Redis？2 大特点与 4 大应用场景？（Web7 Slides 72–73）</div>
+  <b>Redis</b> 是开源的、用 <b>ANSI C 语言</b>编写、支持网络、<b>可基于内存亦可持久化</b>的 <b>Key-Value 数据库</b>，Value 支持 String、Hash、List、Set、ZSet（有序集合）、位图、地理空间等类型。<br>
+  <b>2 大核心特点：</b>① <b>纯内存操作</b>（毫秒/微秒级响应）；② <b>单线程模型</b>（核心网络请求处理单线程，彻底避免多线程上下文切换与锁竞争开销）。<br>
+  <b>4 大应用场景：</b>① 热点数据缓存；② 分布式锁；③ 分布式 Session 共享；④ 秒杀库存扣减、排行榜、验证码防刷。
+</div>
+<ul>
+  <li><b>Docker 常用命令（Web7 Slides 74–76）：</b>启动：<code>docker run -d --name my-redis -p 6379:6379 -v /data/redis:/data redis:7.2 redis-server --appendonly yes</code>；进客户端：<code>docker exec -it redis-server redis-cli</code>；查/启/停/删：<code>docker ps -a</code> / <code>docker start</code> / <code>docker stop</code> / <code>docker rm</code>。</li>
+  <li><b><code>RedisTemplate</code> 5 大数据类型 API：</b><code>opsForValue()</code>（String）、<code>opsForHash()</code>（Hash）、<code>opsForList()</code>（List）、<code>opsForSet()</code>（Set）、<code>opsForZSet()</code>（Sorted Set）。</li>
+  <li><b><code>RedisTemplate</code> vs <code>StringRedisTemplate</code>（Web7 Slide 84）：</b>默认 <code>RedisTemplate</code> 用 <code>JdkSerializationRedisSerializer</code> 存入会乱码（<code>\xac\xed...</code>）；<code>StringRedisTemplate</code> 继承自 <code>RedisTemplate&lt;String, String&gt;</code>，默认用 <code>StringRedisSerializer</code> 存 UTF-8 明文，跨语言兼容性高，适合 Token、验证码、计数器、JSON 串。</li>
+</ul>
+<div class="code-head">Web7 完整代码：RedisConfig 序列化防乱码配置 + Hash 操作 + @Cacheable/@CachePut/@CacheEvict（Slides 78–87）</div>
+<pre><code>// 【1. RedisConfig：Key 用 String 序列化，Value 用 JSON 序列化，彻底解决乱码！】
+@Configuration
+public class RedisConfig {
+    @Bean // 方法名必须为 redisTemplate 才能自动覆盖默认配置
+    public RedisTemplate&lt;String, Object&gt; redisTemplate(RedisConnectionFactory factory) {
+        RedisTemplate&lt;String, Object&gt; template = new RedisTemplate&lt;&gt;();
+        template.setConnectionFactory(factory);
+        StringRedisSerializer strSer = new StringRedisSerializer();
+        GenericJackson2JsonRedisSerializer jsonSer = new GenericJackson2JsonRedisSerializer();
+        template.setKeySerializer(strSer);     template.setHashKeySerializer(strSer);
+        template.setValueSerializer(jsonSer);  template.setHashValueSerializer(jsonSer);
+        template.afterPropertiesSet();
+        return template;
+    }
+}
+
+// 【2. RedisTemplate 操作 Hash 增删改查示例（Web7 Slides 82–83）】
+// 存：redisTemplate.opsForHash().putAll("user:hash:" + id, map);
+// 查：Map&lt;Object, Object&gt; entries = redisTemplate.opsForHash().entries("user:hash:" + id);
+// 改：redisTemplate.opsForHash().put("user:hash:" + id, "age", age);
+// 删：redisTemplate.opsForHash().delete("user:hash:" + id, fieldName);
+
+// 【3. Spring Cache 注解缓存（前提：依赖 spring-boot-starter-cache + 启动类加 @EnableCaching）】
+@Service
+public class UserCacheService {
+    @Autowired private UserMapper userMapper;
+    @Cacheable(value = "userCache", key = "#userId", unless = "#result == null") // 读缓存，无则查库；null不缓存
+    public User getUserById(Long userId) { return userMapper.selectById(userId); }
+
+    @CachePut(value = "userCache", key = "#user.id")                             // 更新数据库并同步更新缓存
+    public User updateUser(User user) { userMapper.updateById(user); return user; }
+
+    @CacheEvict(value = "userCache", key = "#userId")                            // 删除数据库并同步清除缓存
+    public void deleteUser(Long userId) { userMapper.deleteById(userId); }
+}</code></pre>
+
+<h2 class="sec-title">5.7 考场 Spring Boot 编程题 30 秒选型与防丢分检查表</h2>
+<div class="box box-tip">
+  <div class="box-title">✅ 考场快速决策 &amp; 交卷前 10 秒核对清单</div>
+  1. <b>三选一怎么选？</b> 零基础无脑首选 <b>Spring Data JPA（5.2.3 节）</b>（零 SQL、代码量减半）；若题目明确要动态条件 SQL 或手写 SQL，选 <b>MyBatis 注解版（5.3.3 节）</b>。<br>
+  2. <b>核对 5 组必写注解：</b>实体类 <code>@Entity/@Table/@Id/@GeneratedValue/@Data</code>；持久层 <code>extends JpaRepository&lt;T,ID&gt;</code> 或 <code>@Mapper</code>；业务层 <code>@Service</code> + <code>@Autowired</code> + <code>@Transactional</code>；控制层 <code>@RestController</code> + <code>@RequestMapping</code> + <code>@GetMapping/@PostMapping/@PutMapping/@DeleteMapping</code>。<br>
+  3. <b>核对参数注解别写混：</b>URL 路径 <code>/{id}</code> → <b><code>@PathVariable</code></b>；问号 <code>?k=v</code> → <b><code>@RequestParam</code></b>；JSON 请求体 → <b><code>@RequestBody</code></b>！
+</div>
+
+
+<h2 class="sec-title">5.8 Spring Boot + JWT + Spring Security 登录认证（新 PPT 完整收录！）</h2>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>为什么抛弃传统 Session？什么是 JWT？</div>
+  • <b>传统 Session 认证流程：</b>用户登录 → 服务端创建 Session → 返回 SessionId（Cookie）→ 客户端带 SessionId 访问。<br>
+  • <b>传统 Session 在分布式/微服务下的 4 大弊端：</b>① <b>状态耦合</b>（集群需用 Redis 同步 Session，复杂度高）；② <b>扩展性差</b>（用户多导致服务端内存压力大）；③ <b>跨域问题</b>（依赖 Cookie，受同源策略限制，前后端分离配置繁琐）；④ <b>安全性</b>（Cookie 易被劫持，SessionId 泄露即身份被盗）。<br>
+  • <b>JWT（JSON Web Token）：</b>一种<b>基于 Token 的无状态认证机制</b>。服务器不再存储会话，用户信息放在 Token 中由客户端携带，服务端仅解密校验签名即可认证；完美适配<b>分布式/微服务、前后端分离、跨域及多端（Web/App/小程序）</b>。
+</div>
+
+<h3 class="sub-title">5.8.1 JWT 三段式结构（Header.Payload.Signature）与 4 步认证流程</h3>
+<table>
+  <thead>
+    <tr><th style="width:22%;">JWT 组成段</th><th style="width:78%;">作用与安全红线（新 PPT 原话，极易出简答！）</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>1. Header（头部）</b></td><td>声明 Token 类型（<code>"typ": "JWT"</code>）和签名算法（<code>"alg": "HS256"</code> 或 <code>RS256</code>），JSON 对象经 <b>Base64 编码</b>。</td></tr>
+    <tr><td><b>2. Payload（载荷）</b></td><td>存储标准声明（签发者、签发时间、过期时间）和自定义用户信息（用户 ID、角色等）。<b>⚠️ 红线：Payload 仅 Base64 编码不加密，绝不可存放密码等敏感信息！</b></td></tr>
+    <tr><td><b>3. Signature（签名）</b></td><td>服务端用<b>私钥（Secret）</b>对 Header + Payload 签名，<b>防篡改</b>；收到 Token 后用同密钥验签，不一致则无效。</td></tr>
+  </tbody>
+</table>
+<div class="flow-box">
+<b>【JWT 认证 4 步流程】</b>① <b>登录与签发：</b>提交账号密码，校验通过后服务端生成 JWT 返回 → ② <b>客户端存储：</b>存 <code>localStorage</code> / <code>Cookie</code> / <code>sessionStorage</code> → ③ <b>请求携带：</b>后续请求在 HTTP 请求头放 <b><code>Authorization: Bearer &lt;token&gt;</code></b>（注意 <code>Bearer</code> 后有空格！）→ ④ <b>服务器校验：</b>拦截验签+查过期，通过后直接解析用户信息，无需查库。
+</div>
+
+<h3 class="sub-title">5.8.2 Spring Security + JWT 完整 6 步实现架构（新 PPT 核心代码精编）</h3>
+<p><b>核心依赖：</b><code>jjwt-api / jjwt-impl / jjwt-jackson</code>（0.11.5） + <code>spring-boot-starter-security</code>。<br>
+<b>核心 5 大类职责与授权 3 步链路：</b>① <code>JwtUtil</code>（<code>generateToken</code> 用 <code>Jwts.builder()...compact()</code> 拼三段生成 Token；<code>validateToken</code> 验签；<code>getUsernameFromToken</code> 解析）；② <code>CustomUserDetailsService</code>（实现 <code>UserDetailsService</code> 的 <code>loadUserByUsername</code> 查用户与权限）；③ <code>JwtAuthenticationFilter</code>（继承 <b><code>OncePerRequestFilter</code></b>，从 <code>Authorization</code> 截 <code>substring(7)</code> 拿 Token → 验签通过后构 <code>UsernamePasswordAuthenticationToken</code> 存入 <b><code>SecurityContextHolder</code></b> → <code>chain.doFilter</code> 放行）；④ <code>SecurityConfig</code>（加 <code>@EnableWebSecurity</code>，注册 <code>BCryptPasswordEncoder</code> 密码编码器与 <code>AuthenticationManager</code>，配置 <code>SecurityFilterChain</code>：禁用 CSRF、设为 <code>SessionCreationPolicy.STATELESS</code> 无状态、<code>/api/login</code> 调 <code>permitAll()</code> 放行、其余 <code>anyRequest().authenticated()</code>、用 <code>addFilterBefore</code> 把 JWT 过滤器插在 <code>UsernamePasswordAuthenticationFilter</code> 之前）；⑤ <code>AuthController</code>（登录接口两阶段：打包 <code>UsernamePasswordAuthenticationToken</code> 调 <code>authenticationManager.authenticate()</code> 验密 → 调 <code>jwtUtil.generateToken()</code> 签发返回）。</p>
+<div class="code-head">JWT 核心过滤器 + SecurityConfig + AuthController 关键骨架（新 PPT 精炼注释版）</div>
+<pre><code>// 【1. JwtAuthenticationFilter】每次请求先过这里：提 Token → 验签 → 存入 SecurityContextHolder
+@Component
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
+    @Autowired private JwtUtil jwtUtil;
+    @Autowired private CustomUserDetailsService userDetailsService;
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse resp, FilterChain chain)
+            throws ServletException, IOException {
+        String header = req.getHeader("Authorization");
+        String token = (StringUtils.hasText(header) &amp;&amp; header.startsWith("Bearer ")) ? header.substring(7) : null;
+        if (StringUtils.hasText(token) &amp;&amp; SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (jwtUtil.validateToken(token)) {
+                UserDetails ud = userDetailsService.loadUserByUsername(jwtUtil.getUsernameFromToken(token));
+                UsernamePasswordAuthenticationToken auth =
+                        new UsernamePasswordAuthenticationToken(ud, null, ud.getAuthorities());
+                SecurityContextHolder.getContext().setAuthentication(auth); // 写入安全上下文=标记已登录
+            }
+        }
+        chain.doFilter(req, resp); // 放行继续走后续过滤链与 anyRequest().authenticated() 检查
+    }
+}
+
+// 【2. SecurityConfig 核心配置】
+@Configuration @EnableWebSecurity
+public class SecurityConfig {
+    @Bean public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+    @Bean public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter) throws Exception {
+        return http.csrf(c -&gt; c.disable())
+            .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // 无状态
+            .authorizeHttpRequests(a -&gt; a.requestMatchers("/api/login").permitAll().anyRequest().authenticated())
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class).build();
+    }
+}
+
+// 【3. AuthController 登录签发】POST /api/login → 验证成功返回 200+token，失败捕获 BadCredentialsException 返回 401
+// Authentication auth = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(username, password));
+// String token = jwtUtil.generateToken(username);</code></pre>
+
+
+<div class="page-break"></div>
+<h1 class="part-title">第六部分：微服务架构与 Spring Cloud 核心组件（新 PPT 完整收录！）</h1>
+<p>本部分 100% 收录老师最新发布的《微服务与 Spring Cloud》全部知识点，涵盖单体 vs 微服务对比、技术栈演进、Spring Cloud 与 Spring Boot 关系及 <b>Nacos、LoadBalancer、Gateway、OpenFeign、Sentinel</b> 5 大核心组件。</p>
+
+<h2 class="sec-title">6.1 单体应用 vs 微服务架构 &amp; Spring Cloud 技术栈</h2>
+<table>
+  <thead>
+    <tr><th style="width:18%;">架构模式</th><th style="width:41%;">核心特点</th><th style="width:41%;">优点 / 缺点（简答原话）</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>单体应用架构</b></td>
+      <td>所有功能集成在一个项目中；打包为一个 <code>war</code>（或 <code>jar</code>）部署。</td>
+      <td><b>3 大缺点：</b>① 大项目不易开发、扩展和维护；② 系统性能不便于扩展、成本高、有瓶颈；③ 技术栈受限。</td>
+    </tr>
+    <tr>
+      <td><b>微服务架构</b></td>
+      <td>按业务领域拆分成多个独立服务；<b>每个服务独立部署、独立数据库</b>；可用不同技术栈（Java/PHP/Node/Flask）；同步用 <b>RESTful</b> 等轻量协议，异步用<b>消息队列（RabbitMQ/Kafka）</b>。</td>
+      <td><b>核心优点：</b>① <b>易于扩展和维护</b>；② <b>故障隔离</b>（单个服务挂掉不影响全局）。</td>
+    </tr>
+  </tbody>
+</table>
+<div class="box box-def">
+  <div class="box-title"><span class="badge b-def">定义原话</span>Spring Cloud 与 Spring Boot 是什么关系？（必背！）</div>
+  • <b>Spring Boot：</b>快速开发<b>单个服务</b>的框架；<br>
+  • <b>Spring Cloud：</b>基于 Spring Boot 的<b>微服务解决方案</b>，提供服务注册、服务调用、服务网关、负载均衡、熔断限流等组件；<br>
+  • <b>一句话关系：</b>Spring Cloud 基于 Spring Boot；Spring Boot 构建单个服务、Spring Cloud 管理多个服务；<b>Spring Boot 是地基，Spring Cloud 是上层建筑</b>！
+</div>
+
+<h3 class="sub-title">Spring Cloud 技术栈演进对照表（新 PPT 原图全表！）</h3>
+<table>
+  <thead>
+    <tr><th style="width:24%;">能力分类</th><th style="width:26%;">Netflix 第一代（已停止维护 ❌）</th><th style="width:50%;">Alibaba 第二代（推荐 ✅）+ Spring 官方体系</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><b>服务注册与发现（+配置）</b></td><td><code>Eureka</code></td><td><b><code>Nacos</code></b>（Alibaba：服务注册与发现 + 配置管理）</td></tr>
+    <tr><td><b>服务网关</b></td><td><code>Zuul</code></td><td><b><code>Gateway</code></b>（Spring 官方：服务网关）</td></tr>
+    <tr><td><b>负载均衡</b></td><td><code>Ribbon</code></td><td><b><code>LoadBalancer</code></b>（Spring 官方：客户端负载均衡）</td></tr>
+    <tr><td><b>服务调用</b></td><td>Feign</td><td><b><code>OpenFeign</code></b>（Spring 官方：声明式远程调用）</td></tr>
+    <tr><td><b>熔断降级 + 限流</b></td><td><code>Hystrix</code></td><td><b><code>Sentinel</code></b>（Alibaba：熔断降级 + 限流）</td></tr>
+    <tr><td><b>分布式事务 / MQ / 追踪</b></td><td>—</td><td><b><code>Seata</code></b>（分布式事务）、<b><code>RocketMQ</code></b>（消息队列）、<b><code>Sleuth</code></b>（链路追踪）</td></tr>
+  </tbody>
+</table>
+
+<h2 class="sec-title">6.2 Spring Cloud 5 大核心组件详解（新 PPT 原话 + 配置代码！）</h2>
+<h3 class="sub-title">1. Nacos（服务注册发现 + 配置管理）</h3>
+<ul>
+  <li><b>5 大核心功能（必背数字 5s 和 30s！）：</b>
+    ① <b>服务注册：</b>发 REST 请求向 Nacos Server 注册自身服务；
+    ② <b>服务心跳：</b>默认每 <b>5s</b> 发一次心跳维护可用状态，防止被剔除；
+    ③ <b>服务同步：</b>集群间互相同步实例信息保证一致性；
+    ④ <b>服务发现：</b>消费者拉取注册清单（地址、端口、服务名、集群名）缓存在本地并定时刷新；
+    ⑤ <b>服务健康检查：</b>实例超过 <b>30s</b> 无心跳，直接剔除！</li>
+  <li><b>Spring Boot 接入 Nacos 4 步：</b>① <code>pom.xml</code> 加 <code>spring-cloud-starter-alibaba-nacos-discovery</code> 依赖；② <code>application.yml</code> 配置 <code>spring.application.name: service-name</code> 与 <code>spring.cloud.nacos.discovery.server-addr: 127.0.0.1:8848</code>；③ 启动类加 <b><code>@EnableDiscoveryClient</code></b> 开启注册发现；④ 单机运行 <code>startup.cmd -m standalone</code> 启动 Nacos，访问 <code>http://localhost:8848/nacos</code> 控制台查看。</li>
+</ul>
+
+<h3 class="sub-title">2. LoadBalancer（客户端负载均衡）</h3>
+<ul>
+  <li><b>定位：</b>属于<b>客户端负载均衡</b>（“发给哪台机器”的计算逻辑运行在调用方代码里），<b>主要针对内部服务调用</b>（如订单服务调支付服务，不经过外部网关）。</li>
+  <li><b>2 种负载均衡策略：</b>① <b>轮询（默认）：</b>维护自增计数器对实例数取模（0→1→2→0 循环）；② <b>随机选择：</b>随机选一台后端实例。</li>
+</ul>
+
+<h3 class="sub-title">3. Gateway（API 服务网关）</h3>
+<ul>
+  <li><b>定位：</b>独立运行的 Spring Boot 应用（也会注册到 Nacos），是后端微服务的<b>唯一外部入口</b>，防止内部服务直接对外暴露。</li>
+  <li><b>4 大核心功能：</b>① <b>权限控制</b>（统一鉴权拦截）；② <b>动态路由</b>（不处理业务，按规则转发请求）；③ <b>负载均衡</b>（针对<b>外部请求</b>，用 <code>lb://服务名</code>）；④ <b>限流</b>（针对<b>外部流量</b>，管不到内部服务互调）。</li>
+  <li><b>核心 <code>application.yml</code> 路由配置与 8 步调用链：</b>
+    <pre><code>spring:
+  cloud:
+    gateway:
+      routes:
+        - id: product-service        # 唯一路由 ID
+          uri: lb://product-service  # lb:// 表示启用 LoadBalancer 负载均衡调用 Nacos 中的 product-service
+          predicates:                # 路由匹配条件
+            - Path=/product/**       # 命中 /product/** 时转发给 product-service</code></pre>
+    <b>完整调用流程：</b>客户端请求 <code>http://网关IP:8080/product/list</code> → Gateway 匹配 <code>Path=/product/**</code> → 读 <code>uri: lb://product-service</code> → 识别 <code>lb://</code> 交 LoadBalancer → 去 Nacos 查实例列表 → 轮询选 1 台（如 <code>192.168.1.20:8081</code>）→ 改写 URL 并转发。</li>
+</ul>
+
+<h3 class="sub-title">4. OpenFeign（声明式内部服务调用）</h3>
+<ul>
+  <li><b>定义：</b>声明式 Web Service 客户端，用于<b>服务内部之间调用（不经网关）</b>，让远程调用像本地调 Service 一样简单！</li>
+  <li><b>核心写法：</b>定义接口标 <code>@FeignClient(value = "product-service", path = "/product")</code>（<code>value</code> 填目标微服务名），方法上写 <code>@GetMapping("/{productId}") ProductInfo getProductById(@PathVariable("productId") Integer productId);</code>；消费方 <code>@Autowired private ProductApi productApi;</code> 直接调用，OpenFeign 自动拼 URL 并从 Nacos 解析真实 IP 发起远程调用。</li>
+</ul>
+
+<h3 class="sub-title">5. Sentinel（内部服务熔断降级 + 限流）</h3>
+<ul>
+  <li><b>定位：</b>与网关限流不同，Sentinel <b>主要针对内部服务限流与熔断降级</b>，防止单点故障引发<b>级联雪崩效应</b>（保护服务不被不稳定下游拖垮）。</li>
+  <li><b>熔断 3 种状态转换（借鉴电路保险丝原理，必背！）：</b>
+    ① <b><code>Closed</code>（闭合）：</b>正常处理请求，统计异常指标；
+    ② <b><code>Open</code>（熔断开启）：</b>异常率超阈值触发，拒绝所有请求并快速失败返回预设 <code>fallback</code> 降级响应；
+    ③ <b><code>Half-Open</code>（半开）：</b>试探性放行部分请求，验证下游是否恢复。</li>
+  <li><b>Sentinel 4 种流控算法（必背！）：</b>① <b>直接拒绝</b>（QPS 超阈值立刻拒绝）；② <b>Warm Up</b>（冷启动预热，逐步放开流量防突发压垮）；③ <b>排队等待</b>（超时等待控制处理速率）；④ <b>匀速排队</b>（精确控制请求间隔，保持稳定速率）。</li>
+</ul>
+
+
+<div class="page-break"></div>
+<h1 class="part-title">第七部分：极细简答题“请说出什么是 XXX”名词解释速查大典（72 条原话秒抄！）</h1>
+<p>针对老师<b>“问得极其具体，例如请说出什么是 XXX”</b>的出题特点，本部分把全范围（Servlet/JSP/Tomcat、Spring/AOP/MVC、JDBC、Spring Boot 入门/核心/数据访问/JWT、微服务与 Spring Cloud）所有可能单独抽考的 <b>72 个核心概念</b>提炼成<b>标准原话定义</b>，考场直接按模块一秒定位抄写！</p>
+
+<h2 class="sec-title">7.1 Servlet / JSP / Tomcat 名词解释（14 条）</h2>
+<table>
+  <thead><tr><th style="width:24%;">考题关键词（什么是 XXX）</th><th style="width:76%;">标准考场答题原话</th></tr></thead>
+  <tbody>
+    <tr><td><b>1. Servlet</b></td><td>运行在 Web 服务器（如 Tomcat）中的 Java 类，遵循 Servlet 规范，专门负责接收 HTTP 请求、处理业务逻辑并响应动态结果。</td></tr>
+    <tr><td><b>2. HttpServlet</b></td><td>Servlet 规范中专门处理 HTTP 协议请求的抽象父类；自定义 Servlet 需继承它并重写 <code>doGet()</code> 或 <code>doPost()</code>。</td></tr>
+    <tr><td><b>3. Servlet 生命周期</b></td><td>由 Web 容器管理：加载类并创建实例 → 调用 <code>init()</code> 初始化（仅1次）→ 每次请求调 <code>service()</code> 自动分发给 <code>doGet/doPost</code> → 容器关闭调 <code>destroy()</code> 销毁（仅1次）。</td></tr>
+    <tr><td><b>4. @WebServlet</b></td><td>Servlet 3.0+ 注解（如 <code>@WebServlet("/login")</code>），将 URL 路径直接映射到 Servlet 类，替代传统 <code>web.xml</code> 配置。</td></tr>
+    <tr><td><b>5. Filter（过滤器）</b></td><td>Servlet 三大高级特性之一，位于客户端与目标资源之间，实现 <code>javax.servlet.Filter</code>（<code>init/doFilter/destroy</code>），拦截请求做统一编码、敏感词过滤、权限校验等。</td></tr>
+    <tr><td><b>6. FilterChain（过滤器链）</b></td><td>多个过滤器串联组成的执行链；<code>doFilter()</code> 中调用 <code>chain.doFilter(request, response)</code> 表示放行请求给下一节点。</td></tr>
+    <tr><td><b>7. Listener（监听器）</b></td><td>Servlet 高级特性之一，监听 <code>context</code>、<code>session</code>、<code>request</code> 等对象的生命周期事件或属性变更。</td></tr>
+    <tr><td><b>8. JSP</b></td><td>Java Server Pages，运行在服务器端的脚本程序，在静态 HTML 中嵌入 Java 代码和标签动态生成 HTML，实现页面显示与数据处理分离，一次编译多次多处运行。</td></tr>
+    <tr><td><b>9. JSTL 与 EL</b></td><td>JSTL 是 Sun 制定的 JSP 标准标签库（如 <code>&lt;c:forEach&gt;</code>），EL 是表达式语言（<code>${变量}</code>），共同减少 JSP 脚本复杂度。</td></tr>
+    <tr><td><b>10. JSP 9 大内置对象</b></td><td>由服务器自动创建、无需 new 即可使用的 9 个对象，常用 5 个：<code>request</code>、<code>response</code>、<code>session</code>、<code>application</code>、<code>out</code>（另 4 个：<code>pageContext/config/page/exception</code>）。</td></tr>
+    <tr><td><b>11. JavaBean</b></td><td>封装和传递数据的 Java 类，3 大特征：公共无参构造方法、所有属性 <code>private</code> 私有、每属性提供公共 <code>getXxx()/setXxx()</code>。</td></tr>
+    <tr><td><b>12. MVC 架构</b></td><td>Model（JavaBean 封装数据）、View（JSP 渲染展示不含业务逻辑）、Controller（Servlet 接收请求、调模型、决定转发哪个 JSP）。</td></tr>
+    <tr><td><b>13. Tomcat</b></td><td>Apache Jakarta 项目的开源轻量级 Web 应用服务器，主要功能是 JSP 和 Servlet 的容器。</td></tr>
+    <tr><td><b>14. WEB-INF 与 WAR 包</b></td><td><code>WEB-INF</code> 是受保护核心目录（不可删改，含 <code>lib</code> 外部 jar 与 <code>web.xml</code>）；WAR 是发布包，放入 <code>webapps</code> 运行 <code>bin/startup.bat</code> 发布。</td></tr>
+  </tbody>
+</table>
+
+<h2 class="sec-title">7.2 Spring / AOP / Spring MVC 名词解释（22 条）</h2>
+<table>
+  <thead><tr><th style="width:24%;">考题关键词（什么是 XXX）</th><th style="width:76%;">标准考场答题原话</th></tr></thead>
+  <tbody>
+    <tr><td><b>15. IoC（控制反转）</b></td><td>“控制”指对象创建的控制权（new），“反转”指控制权从程序员反转给 Spring 容器自动控制，统一管创建、依赖、销毁，实现高内聚低耦合。</td></tr>
+    <tr><td><b>16. Spring Bean</b></td><td>被 Spring IoC 容器管理的对象即为 Spring Bean（注意：不是 JavaBean，Service/Dao/Controller 都是 Spring Bean）。</td></tr>
+    <tr><td><b>17. DI（依赖注入）</b></td><td>容器创建对象时自动将其依赖的其它对象注入赋值，无需手动 new 或 set，是实现 IoC 的具体手段。</td></tr>
+    <tr><td><b>18. Bean 6 种作用域</b></td><td>决定 Bean 存活规则（XML <code>scope</code> 或 <code>@Scope</code>）：<code>singleton</code>（默认单例）、<code>prototype</code>（原型）、<code>request</code>、<code>session</code>、<code>application</code>、<code>globalSession</code>。</td></tr>
+    <tr><td><b>19. @Component 及衍生注解</b></td><td>声明类由 Spring 管理（默认 id 为类名首字母小写）；3 个功能相同的语义衍生注解：<code>@Controller</code>、<code>@Service</code>、<code>@Repository</code>。</td></tr>
+    <tr><td><b>20. @Autowired</b></td><td>Spring 专属注入注解，默认按类型（<code>byType</code>），同类型多个才按名，仍冲突抛 <code>NoUniqueBeanDefinitionException</code>。</td></tr>
+    <tr><td><b>21. @Resource</b></td><td>JDK 标准注入注解，默认按名称（<code>byName</code>），按名找不到才降级按类型（<code>byType</code>），含 <code>name/type</code> 属性。</td></tr>
+    <tr><td><b>22. @Qualifier</b></td><td>必须配 <code>@Autowired</code> 使用的消歧注解，多同类型 Bean 冲突时显式指定 Bean 名称精准装配。</td></tr>
+    <tr><td><b>23. AOP（面向切面编程）</b></td><td>通过运行期动态代理（JDK/CGLIB）将日志、事务、安全等横切通用逻辑抽离为切面并无侵入织入业务代码。</td></tr>
+    <tr><td><b>24. 切面/连接点/切点/通知</b></td><td>切面（Aspect）= 切点 + 通知；连接点（JoinPoint）是可被拦截的所有方法；切点（Pointcut）筛选目标方法；通知（Advice）分前置/后置/返回后/异常/环绕 5 种。</td></tr>
+    <tr><td><b>25. @Transactional</b></td><td>基于 AOP 的声明式事务注解，标在 Service 方法/类上实现非侵入式事务（ACID、4 隔离级别、传播机制）。</td></tr>
+    <tr><td><b>26. Spring MVC</b></td><td>基于 Servlet 封装的高层 Web 框架，按 MVC 处理 HTTP 请求，核心类 <code>DispatcherServlet</code> 本质是 Servlet。</td></tr>
+    <tr><td><b>27. DispatcherServlet</b></td><td>前端控制器，Spring MVC 的“大脑”和唯一入口，负责接收请求、分发请求及协调其他组件工作。</td></tr>
+    <tr><td><b>28. HandlerMapping</b></td><td>处理器映射器，建立 HTTP 请求（URL、请求方式）与具体 Controller 方法之间的映射关系。</td></tr>
+    <tr><td><b>29. HandlerAdapter</b></td><td>处理器适配器，负责调用 Controller 方法，包括传入参数解析、类型转换和方法执行。</td></tr>
+    <tr><td><b>30. ViewResolver</b></td><td>视图解析器（如 <code>InternalResourceViewResolver</code>），按 <code>prefix + 逻辑视图名 + suffix</code> 将逻辑视图名解析为真实物理页面路径。</td></tr>
+    <tr><td><b>31. @RequestMapping</b></td><td>核心路由映射注解，可标在类上（父路径）和方法上（子路径），最终访问路径 = 类路径 + 方法路径。</td></tr>
+    <tr><td><b>32. @RequestParam</b></td><td>绑定 GET/POST 的 <code>?</code> 查询参数或表单参数，主要解决前后端参数名不一致问题。</td></tr>
+    <tr><td><b>33. @PathVariable</b></td><td>提取 URL 路径 <code>/</code> 中间 <code>{占位符}</code> 里的数据（非 <code>?</code> 后参数），是 RESTful 风格核心体现。</td></tr>
+    <tr><td><b>34. @RequestBody / @ResponseBody</b></td><td><code>@RequestBody</code> 将 POST 的 JSON 请求体反序列化为 Java 对象；<code>@ResponseBody</code> 将返回值经 Jackson 转 JSON 写入响应体。</td></tr>
+    <tr><td><b>35. @RestController</b></td><td>组合注解，等价于 <code>@Controller + @ResponseBody</code>，类内所有方法返回值均自动转为 JSON。</td></tr>
+    <tr><td><b>36. 数据绑定与拦截器</b></td><td><b>数据绑定</b>含正向绑定（Model→View 回显）和逆向绑定（Request→Model 封装）。<b>拦截器（Interceptor）</b>实现 <code>HandlerInterceptor</code>（<code>preHandle/postHandle/afterCompletion</code>），是 AOP 在 Web 层的实现，专注拦截 Controller。</td></tr>
+  </tbody>
+</table>
+
+<h2 class="sec-title">7.3 JDBC / Spring Boot / 数据访问 / JWT / 微服务名词解释（36 条）</h2>
+<table>
+  <thead><tr><th style="width:24%;">考题关键词（什么是 XXX）</th><th style="width:76%;">标准考场答题原话</th></tr></thead>
+  <tbody>
+    <tr><td><b>37. JDBC</b></td><td>Java Database Connectivity，Java 连接和存取数据库的统一 API，由上层 JDBC API 和下层 JDBC 驱动程序 API 两层组成。</td></tr>
+    <tr><td><b>38. PreparedStatement</b></td><td>JDBC 预编译 SQL 对象，支持 <code>?</code> 占位符（编号从 1 开始），防 SQL 注入且效率高于普通 <code>Statement</code>。</td></tr>
+    <tr><td><b>39. ResultSet</b></td><td>JDBC 执行 <code>executeQuery()</code> 返回的结果集，相当于一张内存子表，用 <code>while(rs.next())</code> 逐行读取。</td></tr>
+    <tr><td><b>40. Spring Boot 与关系</b></td><td>简化 Spring 初始搭建与开发的脚手架；与 Spring 是“基础框架”与“脚手架”互补关系：<code>Spring Boot ≈ Spring + 自动配置 + 快速启动支持</code>。</td></tr>
+    <tr><td><b>41. 约定优于配置（COC）</b></td><td>框架预设默认行为（如视图默认在 <code>templates/</code>、静态资源在 <code>static/</code>），遵循约定即可直接使用，偏离时才显式配置。</td></tr>
+    <tr><td><b>42. Starter（起步依赖）</b></td><td>开箱即用的依赖聚合模块（如 <code>spring-boot-starter-web</code>），解决“一键下载”兼容依赖包问题；自动配置则负责据此实例化 Bean 入容器。</td></tr>
+    <tr><td><b>43. @SpringBootApplication</b></td><td>启动类核心组合注解，由 <code>@SpringBootConfiguration</code>（根配置类）+ <code>@EnableAutoConfiguration</code>（自动配置开关）+ <code>@ComponentScan</code>（组件扫描）组成。</td></tr>
+    <tr><td><b>44. AutoConfigurationImportSelector</b></td><td>自动配置的“大脑”，扫描所有 jar 中的 <code>META-INF/spring.factories</code> 加载候选自动配置类，再经 <code>@Conditional</code> 过滤注册。</td></tr>
+    <tr><td><b>45. @ConditionalOnMissingBean</b></td><td>自动配置实现“用户自定义优先”的条件注解：若容器已有用户自定义同类型 Bean，则自动配置自动退让。</td></tr>
+    <tr><td><b>46. 配置读取 3 方式</b></td><td>① <code>Environment</code> 类（<code>env.getProperty</code> 读运行时环境变量）；② <code>@Value("${key}")</code>（单属性注入）；③ <code>@ConfigurationProperties(prefix="...")</code>（最推荐批量绑定 Bean）。</td></tr>
+    <tr><td><b>47. SLF4J 与 4 日志级别</b></td><td>Spring Boot 默认日志接口（配 Lombok <code>@Slf4j</code>）；4 级别由低到高：<code>DEBUG &lt; INFO &lt; WARN &lt; ERROR</code>，打印等于及高于设定级别的日志。</td></tr>
+    <tr><td><b>48. Actuator</b></td><td>Spring Boot 内置的准生产应用监控模块，开箱即用提供健康检查、性能指标、请求追踪等监控端点。</td></tr>
+    <tr><td><b>49. ORM</b></td><td>对象关系映射，把数据库表/行/列映射为 Java 类/对象/属性，实现面向对象操作数据库。</td></tr>
+    <tr><td><b>50. JPA 与 Spring Data JPA</b></td><td>JPA 是官方 Java 持久化规范；Spring Data JPA 在其上提供抽象，继承 <code>JpaRepository&lt;T,ID&gt;</code> 即获动态代理实现类，免写 CRUD。</td></tr>
+    <tr><td><b>51. JPQL 与 @Modifying</b></td><td>JPQL 是操作实体类名和属性名的面向对象查询语言；<code>@Query</code> 写更新/删除时必须同时加 <code>@Modifying</code> 和 <code>@Transactional</code>。</td></tr>
+    <tr><td><b>52. 懒加载与级联（JPA）</b></td><td>懒加载（<code>FetchType.LAZY</code>）访问子属性时才发 SQL；级联（<code>CascadeType.ALL</code>）保存/删除主实体时联动操作子实体。</td></tr>
+    <tr><td><b>53. MyBatis 与 #{} vs ${}</b></td><td>半自动化、以 SQL 为中心的持久层框架；<code>#{}</code> 预编译占位防 SQL 注入，<code>${}</code> 字符串拼接有注入风险。</td></tr>
+    <tr><td><b>54. @Mapper / @MapperScan</b></td><td>扫描 MyBatis 接口生成实现类注册到容器；启动类加 <code>@MapperScan</code> 后各接口无需逐个加 <code>@Mapper</code>。</td></tr>
+    <tr><td><b>55. resultMap / association / collection</b></td><td><code>&lt;resultMap&gt;</code> 手动列-属性映射；<code>&lt;association&gt;</code> 多对一嵌套对象；<code>&lt;collection&gt;</code> 一对多嵌套集合。</td></tr>
+    <tr><td><b>56. REST / RESTful API</b></td><td>表现层状态转化架构风格，5 特点：以资源为中心（URI无动词）、统一 HTTP 方法（GET/POST/PUT/DELETE）、无状态、Accept 表现层、状态码自描述。</td></tr>
+    <tr><td><b>57. ResponseEntity</b></td><td>可同时精准控制 <b>HTTP 状态码 + 响应头 + 响应体</b>三要素的响应包装类。</td></tr>
+    <tr><td><b>58. Redis 与 @Cacheable</b></td><td>ANSI C 编写的内存 Key-Value 数据库（纯内存、单线程模型）；<code>@Cacheable</code> 自动查缓存/未命中查库回填（配 <code>@EnableCaching/@CachePut/@CacheEvict</code>）。</td></tr>
+    <tr><td><b>59. JWT（JSON Web Token）</b></td><td>基于 Token 的无状态认证机制，解决传统 Session 状态耦合/内存大/跨域/劫持 4 弊端；三段结构：<b>Header（算法类型）.Payload（载荷不加密勿存密码）.Signature（私钥签名防篡改）</b>。</td></tr>
+    <tr><td><b>60. OncePerRequestFilter</b></td><td>Spring Security 中确保每次请求只执行一次的过滤器基类，常用于继承实现 <code>JwtAuthenticationFilter</code> 提取 <code>Bearer &lt;token&gt;</code>。</td></tr>
+    <tr><td><b>61. SecurityContextHolder</b></td><td>Spring Security 安全上下文持有者，存放当前已认证用户的 <code>Authentication</code> 凭证对象，后续请求凭此通过 <code>authenticated()</code> 放行。</td></tr>
+    <tr><td><b>62. BCryptPasswordEncoder</b></td><td>Spring Security 推荐的密码编码器，用于用户密码的安全加密与校验比对。</td></tr>
+    <tr><td><b>63. AuthenticationManager</b></td><td>Spring Security 认证管理器，调用 <code>authenticate()</code> 委托 <code>DaoAuthenticationProvider</code> + <code>UserDetailsService</code> 查库验密。</td></tr>
+    <tr><td><b>64. 单体架构 vs 微服务架构</b></td><td>单体将全功能打成一个 war/jar，难扩展维护且技术栈受限；微服务按业务拆分为独立部署、独立数据库、可用不同技术栈的轻量服务，易扩展且故障隔离。</td></tr>
+    <tr><td><b>65. Spring Cloud 与 Boot 关系</b></td><td>Spring Cloud 基于 Spring Boot；Spring Boot 构建单个服务（地基），Spring Cloud 管理多个服务（上层建筑）。</td></tr>
+    <tr><td><b>66. Nacos</b></td><td>Alibaba 服务注册发现与配置管理中心，5 大功能：服务注册、服务心跳（默认 <b>5s</b>）、服务同步、服务发现、健康检查（超时 <b>30s</b> 剔除）。</td></tr>
+    <tr><td><b>67. @EnableDiscoveryClient</b></td><td>标注在 Spring Boot 启动类上的注解，用于开启微服务的自动注册与发现能力。</td></tr>
+    <tr><td><b>68. LoadBalancer</b></td><td>Spring 官方客户端负载均衡组件，主要针对<b>内部服务调用</b>，支持<b>轮询</b>（取模）和<b>随机选择</b> 2 种策略。</td></tr>
+    <tr><td><b>69. Gateway（服务网关）</b></td><td>微服务系统唯一外部入口（独立 Spring Boot 应用），4 大功能：权限控制、动态路由（<code>predicates</code> + <code>lb://</code>）、外部负载均衡、外部限流。</td></tr>
+    <tr><td><b>70. OpenFeign</b></td><td>声明式 Web Service 客户端，用于<b>内部服务互调（不经网关）</b>，通过 <code>@FeignClient(value="服务名")</code> 让远程调用如调本地方法。</td></tr>
+    <tr><td><b>71. Sentinel 熔断 3 状态</b></td><td>保护内部服务防级联雪崩；熔断 3 状态：<b><code>Closed</code></b>（正常统计）、<b><code>Open</code></b>（熔断拒绝并走 fallback）、<b><code>Half-Open</code></b>（半开试探恢复）。</td></tr>
+    <tr><td><b>72. Sentinel 4 种流控算法</b></td><td><b>直接拒绝</b>（超 QPS 立刻拒）、<b>Warm Up</b>（冷启动预热逐步放量）、<b>排队等待</b>（超时等待控速）、<b>匀速排队</b>（精确控制请求间隔）。</td></tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+<h1 class="part-title">第八部分：全书双索引（精确页码速查表）</h1>
+<p style="font-size:8.3pt;color:#475569;">考场遇到“请说出什么是 XXX”或忘了某个注解/语法怎么写？直接在此按 <b>A–Z 英文/注解</b> 或 <b>中文考点分类</b> 定位精确页码！</p>
+<h2 class="sec-title">索引 A：英文术语 / 注解 / 类名 / 标签 A–Z 速查索引</h2>
+<div class="idx-grid">
+<div class="idx-row"><span class="idx-term">#{} vs ${}（MyBatis 防 SQL 注入）</span><span class="idx-pg">P.28, 36</span></div>
+<div class="idx-row"><span class="idx-term">@Aspect / @Pointcut / @Before / @Around（AOP）</span><span class="idx-pg">P.13</span></div>
+<div class="idx-row"><span class="idx-term">@Autowired（按类型自动注入）</span><span class="idx-pg">P.12, 35</span></div>
+<div class="idx-row"><span class="idx-term">@Cacheable / @CachePut / @CacheEvict</span><span class="idx-pg">P.30, 36</span></div>
+<div class="idx-row"><span class="idx-term">@Component / @Service / @Repository / @Controller</span><span class="idx-pg">P.11, 35</span></div>
+<div class="idx-row"><span class="idx-term">@ConditionalOnMissingBean（用户自定义优先）</span><span class="idx-pg">P.23, 36</span></div>
+<div class="idx-row"><span class="idx-term">@ConfigurationProperties（批量绑定配置）</span><span class="idx-pg">P.23, 36</span></div>
+<div class="idx-row"><span class="idx-term">@ControllerAdvice / @RestControllerAdvice</span><span class="idx-pg">P.15</span></div>
+<div class="idx-row"><span class="idx-term">@Data（Lombok 自动生成 get/set）</span><span class="idx-pg">P.4</span></div>
+<div class="idx-row"><span class="idx-term">@DS（多数据源主从切换）</span><span class="idx-pg">P.27</span></div>
+<div class="idx-row"><span class="idx-term">@EnableCaching（开启 Redis 缓存）</span><span class="idx-pg">P.30</span></div>
+<div class="idx-row"><span class="idx-term">@EnableDiscoveryClient（开启 Nacos 注册发现）</span><span class="idx-pg">P.33, 36</span></div>
+<div class="idx-row"><span class="idx-term">@EnableWebSecurity（开启 Spring Security）</span><span class="idx-pg">P.31</span></div>
+<div class="idx-row"><span class="idx-term">@Entity / @Table / @Id / @GeneratedValue / @Column</span><span class="idx-pg">P.25</span></div>
+<div class="idx-row"><span class="idx-term">@ExceptionHandler（异常捕获）</span><span class="idx-pg">P.15</span></div>
+<div class="idx-row"><span class="idx-term">@FeignClient（OpenFeign 远程服务调用）</span><span class="idx-pg">P.33, 36</span></div>
+<div class="idx-row"><span class="idx-term">@GetMapping / @PostMapping / @PutMapping / @DeleteMapping</span><span class="idx-pg">P.14, 26</span></div>
+<div class="idx-row"><span class="idx-term">@ManyToOne / @OneToMany / @JoinColumn（多表关联）</span><span class="idx-pg">P.25</span></div>
+<div class="idx-row"><span class="idx-term">@Mapper / @MapperScan（MyBatis 接口扫描）</span><span class="idx-pg">P.28, 36</span></div>
+<div class="idx-row"><span class="idx-term">@ModelAttribute（参数级/方法级绑定）</span><span class="idx-pg">P.14</span></div>
+<div class="idx-row"><span class="idx-term">@Modifying + @Transactional（JPA 更新必配）</span><span class="idx-pg">P.25, 36</span></div>
+<div class="idx-row"><span class="idx-term">@Options（MyBatis 回填自增主键）</span><span class="idx-pg">P.29</span></div>
+<div class="idx-row"><span class="idx-term">@Param（MyBatis/JPA 命名参数）</span><span class="idx-pg">P.25, 28</span></div>
+<div class="idx-row"><span class="idx-term">@PathVariable（提取 URL 路径占位符）</span><span class="idx-pg">P.14, 35</span></div>
+<div class="idx-row"><span class="idx-term">@Qualifier（解决 @Autowired 多 Bean 冲突）</span><span class="idx-pg">P.12, 35</span></div>
+<div class="idx-row"><span class="idx-term">@Query（JPQL / 原生 SQL 查询）</span><span class="idx-pg">P.25</span></div>
+<div class="idx-row"><span class="idx-term">@RequestBody（接收 JSON 请求体）</span><span class="idx-pg">P.14, 35</span></div>
+<div class="idx-row"><span class="idx-term">@RequestMapping（核心路由映射）</span><span class="idx-pg">P.14, 35</span></div>
+<div class="idx-row"><span class="idx-term">@RequestParam（接收 ? 查询/表单参数）</span><span class="idx-pg">P.14, 35</span></div>
+<div class="idx-row"><span class="idx-term">@Resource（JDK 标准按名称注入）</span><span class="idx-pg">P.12, 35</span></div>
+<div class="idx-row"><span class="idx-term">@ResponseBody（返回 JSON 响应体）</span><span class="idx-pg">P.14, 35</span></div>
+<div class="idx-row"><span class="idx-term">@RestController（@Controller + @ResponseBody）</span><span class="idx-pg">P.14, 35</span></div>
+<div class="idx-row"><span class="idx-term">@Scope（配置 Bean 作用域）</span><span class="idx-pg">P.12</span></div>
+<div class="idx-row"><span class="idx-term">@Slf4j / SLF4J（DEBUG/INFO/WARN/ERROR 4级日志）</span><span class="idx-pg">P.23, 36</span></div>
+<div class="idx-row"><span class="idx-term">@SpringBootApplication（3 大元注解与 exclude）</span><span class="idx-pg">P.23, 36</span></div>
+<div class="idx-row"><span class="idx-term">@Transactional（ACID / 隔离级别 / 传播机制）</span><span class="idx-pg">P.13, 35</span></div>
+<div class="idx-row"><span class="idx-term">@Transient（JPA 忽略不映射字段）</span><span class="idx-pg">P.25</span></div>
+<div class="idx-row"><span class="idx-term">@Valid / @NotBlank（数据校验）</span><span class="idx-pg">P.15</span></div>
+<div class="idx-row"><span class="idx-term">@Value / Environment（读取应用配置）</span><span class="idx-pg">P.23, 36</span></div>
+<div class="idx-row"><span class="idx-term">@WebFilter（Servlet 过滤器注解）</span><span class="idx-pg">P.7</span></div>
+<div class="idx-row"><span class="idx-term">@WebServlet（Servlet 映射注解）</span><span class="idx-pg">P.7, 35</span></div>
+<div class="idx-row"><span class="idx-term">Actuator（准生产监控）</span><span class="idx-pg">P.23, 36</span></div>
+<div class="idx-row"><span class="idx-term">AOP（7大术语、5种通知、JDK/CGLIB 代理）</span><span class="idx-pg">P.13, 35</span></div>
+<div class="idx-row"><span class="idx-term">AutoConfigurationImportSelector（自动配置大脑）</span><span class="idx-pg">P.23, 36</span></div>
+<div class="idx-row"><span class="idx-term">BaseMapper（MyBatis-Plus 通用 CRUD）</span><span class="idx-pg">P.27</span></div>
+<div class="idx-row"><span class="idx-term">BCryptPasswordEncoder / AuthenticationManager</span><span class="idx-pg">P.31, 36</span></div>
+<div class="idx-row"><span class="idx-term">C++ ↔ Java 12 条语法无缝对照表</span><span class="idx-pg">P.3</span></div>
+<div class="idx-row"><span class="idx-term">CallableStatement / Statement / PreparedStatement</span><span class="idx-pg">P.18</span></div>
+<div class="idx-row"><span class="idx-term">Class.forName / DriverManager / Connection</span><span class="idx-pg">P.18</span></div>
+<div class="idx-row"><span class="idx-term">COC（约定优于配置 Convention Over Configuration）</span><span class="idx-pg">P.23, 36</span></div>
+<div class="idx-row"><span class="idx-term">DI（Dependency Injection 依赖注入）</span><span class="idx-pg">P.11, 12</span></div>
+<div class="idx-row"><span class="idx-term">DispatcherServlet / HandlerMapping / HandlerAdapter</span><span class="idx-pg">P.13, 35</span></div>
+<div class="idx-row"><span class="idx-term">doGet() / doPost() / service() / init() / destroy()</span><span class="idx-pg">P.6, 7</span></div>
+<div class="idx-row"><span class="idx-term">Filter（过滤器）vs Interceptor（拦截器）</span><span class="idx-pg">P.7, 15</span></div>
+<div class="idx-row"><span class="idx-term">forward vs redirect（转发与重定向）</span><span class="idx-pg">P.8</span></div>
+<div class="idx-row"><span class="idx-term">Gateway（4 功能 / predicates / lb:// 路由链）</span><span class="idx-pg">P.33, 36</span></div>
+<div class="idx-row"><span class="idx-term">HTTP 常用状态码（200/201/204/302/401/403/404/500）</span><span class="idx-pg">P.23</span></div>
+<div class="idx-row"><span class="idx-term">IoC（Inversion of Control 控制反转）</span><span class="idx-pg">P.11, 35</span></div>
+<div class="idx-row"><span class="idx-term">JavaBean（3 大特征）</span><span class="idx-pg">P.8, 35</span></div>
+<div class="idx-row"><span class="idx-term">JDBC（两层结构、5步曲、CRUD、事务、2大实战）</span><span class="idx-pg">P.18, 19</span></div>
+<div class="idx-row"><span class="idx-term">JPA / Spring Data JPA / JpaRepository 全部方法</span><span class="idx-pg">P.24</span></div>
+<div class="idx-row"><span class="idx-term">JPQL（面向对象查询语言）</span><span class="idx-pg">P.25, 36</span></div>
+<div class="idx-row"><span class="idx-term">JSP（定义、JSTL/EL 与 9 大内置对象）</span><span class="idx-pg">P.5</span></div>
+<div class="idx-row"><span class="idx-term">JWT（Header.Payload.Signature / Bearer Token）</span><span class="idx-pg">P.31, 36</span></div>
+<div class="idx-row"><span class="idx-term">LoadBalancer（客户端负载均衡：轮询/随机）</span><span class="idx-pg">P.33, 36</span></div>
+<div class="idx-row"><span class="idx-term">MyBatis（vs JPA 对比、传参、映射、动态 SQL）</span><span class="idx-pg">P.27, 28</span></div>
+<div class="idx-row"><span class="idx-term">Nacos（5功能：5s心跳/30s剔除/注册发现）</span><span class="idx-pg">P.33, 36</span></div>
+<div class="idx-row"><span class="idx-term">OncePerRequestFilter / SecurityContextHolder</span><span class="idx-pg">P.31, 36</span></div>
+<div class="idx-row"><span class="idx-term">OpenFeign（声明式内部微服务调用）</span><span class="idx-pg">P.33, 36</span></div>
+<div class="idx-row"><span class="idx-term">Redis / RedisConfig / RedisTemplate / StringRedisTemplate</span><span class="idx-pg">P.30</span></div>
+<div class="idx-row"><span class="idx-term">ResponseEntity（状态码+响应头+响应体）</span><span class="idx-pg">P.15, 30</span></div>
+<div class="idx-row"><span class="idx-term">REST / RESTful API（5 大特点与 Postman）</span><span class="idx-pg">P.30</span></div>
+<div class="idx-row"><span class="idx-term">ResultSet（JDBC 查询结果集）</span><span class="idx-pg">P.18, 19</span></div>
+<div class="idx-row"><span class="idx-term">Sentinel（熔断 3 状态 Closed/Open/Half-Open + 4 流控）</span><span class="idx-pg">P.33, 36</span></div>
+<div class="idx-row"><span class="idx-term">Servlet（定义、生命周期、高级特性）</span><span class="idx-pg">P.6, 7</span></div>
+<div class="idx-row"><span class="idx-term">singleton / prototype / request / session（6 作用域）</span><span class="idx-pg">P.12</span></div>
+<div class="idx-row"><span class="idx-term">Spring Cloud（Netflix vs Alibaba/官方技术栈）</span><span class="idx-pg">P.33</span></div>
+<div class="idx-row"><span class="idx-term">Starter（起步依赖与自动配置关系）</span><span class="idx-pg">P.23, 36</span></div>
+<div class="idx-row"><span class="idx-term">Tomcat / WEB-INF / web.xml / WAR 发布</span><span class="idx-pg">P.9</span></div>
+</div>
+<h2 class="sec-title" style="margin-top:10px;">索引 B：中文高频考点 &amp; 简答/编程题 分类速查索引</h2>
+<div class="idx-grid">
+<div class="idx-cat">【C++转Java & Servlet】</div>
+<div class="idx-row"><span class="idx-term">C++ ↔ Java 12 条无缝语法对照（防串台！）</span><span class="idx-pg">P.3</span></div>
+<div class="idx-row"><span class="idx-term">SQL ↔ Java 类型表 & Spring Boot 三层架构</span><span class="idx-pg">P.3, 4</span></div>
+<div class="idx-row"><span class="idx-term">Java Web 三种模式、经典 MVC 与 JSP 9 内置对象</span><span class="idx-pg">P.5</span></div>
+<div class="idx-row"><span class="idx-term">Servlet 定义、2 种调用映射与 8 步生命周期</span><span class="idx-pg">P.6, 7</span></div>
+<div class="idx-row"><span class="idx-term">Filter 过滤器链、JavaBean 3 特征与转发/重定向</span><span class="idx-pg">P.7, 8</span></div>
+<div class="idx-row"><span class="idx-term">Tomcat、WEB-INF 与 Servlet 简答 10 题标准库</span><span class="idx-pg">P.9</span></div>
+<div class="idx-cat">【Spring & MVC 简答】</div>
+<div class="idx-row"><span class="idx-term">传统 Java EE 3 痛点、Spring 体系结构 5 模块</span><span class="idx-pg">P.11</span></div>
+<div class="idx-row"><span class="idx-term">IoC、DI、Spring Bean 与 Bean 生命周期</span><span class="idx-pg">P.11</span></div>
+<div class="idx-row"><span class="idx-term">XML 4 种创建 Bean、注解声明与 6 种作用域</span><span class="idx-pg">P.11, 12</span></div>
+<div class="idx-row"><span class="idx-term">@Autowired / @Resource / @Qualifier 对比</span><span class="idx-pg">P.12</span></div>
+<div class="idx-row"><span class="idx-term">AOP 7 术语、5 通知与声明式事务隔离/传播机制</span><span class="idx-pg">P.13</span></div>
+<div class="idx-row"><span class="idx-term">Spring MVC 6 步流程、5 大组件与视图解析器</span><span class="idx-pg">P.13, 14</span></div>
+<div class="idx-row"><span class="idx-term">Controller 7 种传参、返回值与全局异常处理</span><span class="idx-pg">P.14, 15</span></div>
+<div class="idx-row"><span class="idx-term">数据绑定（正/逆向）& 拦截器 vs 过滤器对比</span><span class="idx-pg">P.15</span></div>
+<div class="idx-row"><span class="idx-term">Spring & MVC 简答 11 题标准库</span><span class="idx-pg">P.16</span></div>
+<div class="idx-cat">【JDBC 编程题】</div>
+<div class="idx-row"><span class="idx-term">JDBC 两层结构、5 步曲与考场 4 大防坑</span><span class="idx-pg">P.18</span></div>
+<div class="idx-row"><span class="idx-term">JDBC 增删改查 + 事务转账万能逐行注释模板</span><span class="idx-pg">P.19</span></div>
+<div class="idx-row"><span class="idx-term">【实战1】图书管理 & 【实战2】校园一卡通事务</span><span class="idx-pg">P.20, 21</span></div>
+<div class="idx-cat">【Spring Boot / JWT / 微服务】</div>
+<div class="idx-row"><span class="idx-term">Spring Boot 6 特性、与 Spring 关系及 Starter</span><span class="idx-pg">P.23</span></div>
+<div class="idx-row"><span class="idx-term">配置读取 3 方式（Env/@Value/@ConfigProps）与日志</span><span class="idx-pg">P.23</span></div>
+<div class="idx-row"><span class="idx-term">Spring Boot 自动配置原理 5 大环节（必考！）</span><span class="idx-pg">P.23</span></div>
+<div class="idx-row"><span class="idx-term">方案一：JPA 全部方法、关联与【二手商品实战】</span><span class="idx-pg">P.24, 26</span></div>
+<div class="idx-row"><span class="idx-term">方案二：MyBatis vs JPA、动态SQL与【成绩实战】</span><span class="idx-pg">P.27, 29</span></div>
+<div class="idx-row"><span class="idx-term">方案三：Spring Boot+JDBC、REST 5 特点与 Redis</span><span class="idx-pg">P.30</span></div>
+<div class="idx-row"><span class="idx-term">JWT 三段结构、Session 4 弊端与 Security 认证</span><span class="idx-pg">P.31</span></div>
+<div class="idx-row"><span class="idx-term">单体 vs 微服务、Spring Cloud 技术栈与 5 核心组件</span><span class="idx-pg">P.33</span></div>
+<div class="idx-row"><span class="idx-term">72 条“请说出什么是 XXX”名词解释速查大典</span><span class="idx-pg">P.35</span></div>
+</div>
+</body>
+</html>

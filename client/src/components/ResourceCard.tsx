@@ -168,7 +168,7 @@ export function ResourceCard({
           <button
             type="button"
             onClick={() => onPreview(resource)}
-            className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-indigo-200/90 bg-indigo-50/90 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-100 active:scale-[0.99] dark:border-indigo-700/70 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-900/70"
+            className="inline-flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-indigo-200/90 bg-indigo-50/90 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-100 active:scale-[0.99] sm:min-h-0 dark:border-indigo-700/70 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-900/70"
           >
             <span aria-hidden="true">👁️</span>
             <span>在线预览</span>
@@ -178,7 +178,7 @@ export function ResourceCard({
           href={resource.download_url}
           download
           onClick={() => onDownloaded?.()}
-          className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-500 active:scale-[0.99]"
+          className="inline-flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-500 active:scale-[0.99] sm:min-h-0"
         >
           <span aria-hidden="true">⬇️</span>
           <span>下载</span>

@@ -305,11 +305,11 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   return (
     <>
       <div
-        className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-2.5 backdrop-blur-xs sm:p-4"
+        className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-2 backdrop-blur-xs sm:p-4"
         onClick={onClose}
       >
         <div
-          className="stardew-wood flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
+          className="stardew-wood flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}

@@ -135,15 +135,15 @@ function hasDailyFortuneAvailable(): boolean {
 
 function LazyModalFallback({ label = '加载星穹场景中...' }: { label?: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1022]/85 p-4 backdrop-blur-xs">
-      <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-300/80 bg-[#171229] px-7 py-5 text-center shadow-[0_0_40px_rgba(251,191,36,0.22)]">
+    <div className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-[#0b1022]/85 p-4 backdrop-blur-xs">
+      <div className="flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl border-2 border-amber-300/80 bg-[#171229] px-6 py-5 text-center shadow-[0_0_40px_rgba(251,191,36,0.22)]">
         <div className="flex items-center gap-2 text-2xl animate-pulse">
           <span>✨</span>
           <span>🐾</span>
           <span>✨</span>
         </div>
         <div className="text-sm font-black tracking-wide text-amber-200">{label}</div>
-        <div className="h-2 w-40 overflow-hidden rounded-full border border-amber-400/40 bg-slate-900">
+        <div className="h-2 w-40 max-w-full overflow-hidden rounded-full border border-amber-400/40 bg-slate-900">
           <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-amber-400 via-fuchsia-400 to-sky-400" />
         </div>
       </div>

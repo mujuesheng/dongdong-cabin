@@ -19,6 +19,15 @@ import {
   type PixelfxKind,
 } from '../lib/pixelfxKineticVfx';
 import {
+  emitKoiBurst,
+  emitKoiTrail,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
+import {
   bevelRect,
   drawWorldCharacter,
   px,
@@ -227,6 +236,8 @@ interface EngineState {
   props: BonusProp[];
   arrows: ArrowEntity[];
   particles: PixelParticle[];
+  koiParticles: KoiParticle[];
+  trailTick: number;
   vfx: PixelfxEffectEntity[];
   popups: FloatingPopup[];
   motes: AmbientMote[];
@@ -440,6 +451,8 @@ function spawnRoundEntities(state: EngineState, roundIndex: number): void {
   state.props = [];
   state.arrows = [];
   state.particles = [];
+  state.koiParticles = [];
+  state.trailTick = 0;
   state.vfx = [];
   state.popups = [];
   state.motes = createAmbientMotes(cfg.skyTheme);
@@ -687,6 +700,8 @@ function createInitialEngine(): EngineState {
     props: [],
     arrows: [],
     particles: [],
+    koiParticles: [],
+    trailTick: 0,
     vfx: [],
     popups: [],
     motes: createAmbientMotes('morning'),
@@ -1657,7 +1672,7 @@ export function FurryArcheryModal({
       }
     });
 
-    // Crisp release puff at bow
+    // Crisp release puff at bow + koi wind-petal / glint release sparks
     pushParticles(
       st,
       startX,
@@ -1666,6 +1681,36 @@ export function FurryArcheryModal({
       5,
       65
     );
+    const cosA = Math.cos(st.aimAngle);
+    const sinA = Math.sin(st.aimAngle);
+    for (let i = 0; i < (power >= 0.8 ? 5 : 3); i++) {
+      const spread = (Math.random() - 0.5) * 0.7;
+      const spd = 70 + Math.random() * 90;
+      spawnKoiParticle(st.koiParticles, {
+        kind: i % 2 === 0 ? 'petal' : power >= 0.8 ? 'starGlint' : 'slashSpark',
+        x: startX,
+        y: startY,
+        vx: Math.cos(st.aimAngle + spread) * spd,
+        vy: Math.sin(st.aimAngle + spread) * spd,
+        color: power >= 0.8 ? '#fde047' : '#f9a8d4',
+        coreColor: '#ffffff',
+        size: power >= 0.8 ? 4.2 : 3.5,
+        maxLife: 0.35 + Math.random() * 0.25,
+        gravity: 45,
+        drag: 0.94,
+      });
+    }
+    if (power >= 0.8) {
+      spawnKoiParticle(st.koiParticles, {
+        kind: 'shockRing',
+        x: startX + cosA * 4,
+        y: startY + sinA * 4,
+        color: '#fbbf24',
+        coreColor: '#ffffff',
+        size: 16,
+        maxLife: 0.26,
+      });
+    }
     syncHudFromEngine(st);
   }, [playSfx, pushParticles, syncHudFromEngine]);
 
@@ -1805,6 +1850,8 @@ export function FurryArcheryModal({
 
       st.phase = 'finished';
       st.lastCallout = `${medal.emoji} ${medal.title} · 奖励 +${medal.coins} 🍯`;
+      emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.3, CANVAS_H * 0.45, 24);
+      emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.7, CANVAS_H * 0.45, 24);
       playSfx(() => soundEngine.playSecretUnlock());
       syncHudFromEngine(st);
     };
@@ -1882,6 +1929,7 @@ export function FurryArcheryModal({
       }
 
       // Update arrows & collisions
+      st.trailTick += 1;
       let hudDirty = false;
       for (const arrow of st.arrows) {
         if (arrow.state === 'gone') continue;
@@ -1910,6 +1958,46 @@ export function FurryArcheryModal({
         arrow.trail.push({ x: arrow.x, y: arrow.y });
         if (arrow.trail.length > 14) arrow.trail.shift();
 
+        // Crisp wind / petal / starGlint ribbon trail behind flying arrow
+        if (st.trailTick % 2 === 0) {
+          const tailX = arrow.x - Math.cos(arrow.angle) * 20;
+          const tailY = arrow.y - Math.sin(arrow.angle) * 20;
+          if (arrow.starlightBoost) {
+            emitKoiTrail(
+              st.koiParticles,
+              tailX,
+              tailY,
+              st.trailTick % 4 === 0 ? '#fde047' : '#38bdf8',
+              st.trailTick % 4 === 0 ? 'starGlint' : 'petal',
+              4.2
+            );
+          } else if (arrow.powerRatio >= 0.8) {
+            emitKoiTrail(
+              st.koiParticles,
+              tailX,
+              tailY,
+              st.trailTick % 4 === 0 ? '#fbbf24' : '#f9a8d4',
+              st.trailTick % 4 === 0 ? 'starGlint' : 'petal',
+              3.6
+            );
+          } else {
+            const themeCol =
+              roundCfg.skyTheme === 'starlit'
+                ? '#bae6fd'
+                : roundCfg.skyTheme === 'dusk'
+                  ? '#e9d5ff'
+                  : '#f9a8d4';
+            emitKoiTrail(
+              st.koiParticles,
+              tailX,
+              tailY,
+              themeCol,
+              st.trailTick % 6 === 0 ? 'starGlint' : 'petal',
+              3.2
+            );
+          }
+        }
+
         // 1. Check piercing bonus props (apple, balloons, honeyJar, crownRing)
         for (const p of st.props) {
           if (!p.alive || arrow.hitPropIds.has(p.id)) continue;
@@ -1936,6 +2024,15 @@ export function FurryArcheryModal({
               pushPopup(st, p.x, p.y - 12, `👑 星环增幅 +${pts}`, '#fde047', `+${p.instantCoins} 🍯 蜜罐币`);
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.35, 0.52);
               pushParticles(st, p.x, p.y, ['#fde047', '#ffffff', '#38bdf8'], 14, 150);
+              emitKoiBurst(st.koiParticles, p.x, p.y, '#fbbf24', {
+                kind: 'starGlint',
+                coreColor: '#ffffff',
+                count: 14,
+                speed: 155,
+                ringRadius: 26,
+                withPaw: true,
+              });
+              emitKoiVictoryShower(st.koiParticles, p.x, p.y, 12);
               playSfx(() => soundEngine.playSecretUnlock());
             } else if (p.kind === 'honeyJar') {
               p.alive = false;
@@ -1951,6 +2048,15 @@ export function FurryArcheryModal({
               pushVfx(st, 'magicNova', p.x, p.y, '#f59e0b', '#fef08a', 1.45, 0.55);
               pushVfx(st, 'critImpact', p.x, p.y, '#fbbf24', '#ffffff', 1.15, 0.36, arrow.angle);
               pushParticles(st, p.x, p.y, ['#f59e0b', '#fde047', '#ffffff'], 18, 170);
+              emitKoiBurst(st.koiParticles, p.x, p.y, '#f59e0b', {
+                kind: 'goldCoin',
+                coreColor: '#fef08a',
+                count: 10,
+                speed: 165,
+                ringRadius: 28,
+                withPaw: true,
+              });
+              emitKoiVictoryShower(st.koiParticles, p.x, p.y, 18);
               playSfx(() => soundEngine.playSecretUnlock());
             } else if (p.kind === 'apple') {
               p.alive = false;
@@ -1964,6 +2070,13 @@ export function FurryArcheryModal({
               pushPopup(st, p.x, p.y - 10, `🍎 穿果 +${pts}`, '#fca5a5', `+${p.instantCoins} 🍯`);
               pushVfx(st, 'critImpact', p.x, p.y, '#ef4444', '#fef08a', 1.0, 0.34, arrow.angle);
               pushParticles(st, p.x, p.y, ['#ef4444', '#fef2f2', '#4ade80'], 12, 130);
+              emitKoiBurst(st.koiParticles, p.x, p.y, '#ef4444', {
+                kind: 'petal',
+                coreColor: '#fef08a',
+                count: 11,
+                speed: 135,
+                ringRadius: 20,
+              });
               playSfx(() => soundEngine.playHeal());
             } else if (p.kind === 'balloon') {
               p.alive = false;
@@ -1984,6 +2097,15 @@ export function FurryArcheryModal({
               );
               pushVfx(st, 'critImpact', p.x, p.y, p.color, '#ffffff', 0.9, 0.3, arrow.angle);
               pushParticles(st, p.x, p.y, [p.color, p.accent, '#ffffff'], 10, 125);
+              emitKoiBurst(st.koiParticles, p.x, p.y, p.color, {
+                kind: 'confettiRibbon',
+                coreColor: '#ffffff',
+                count: 10,
+                speed: 135,
+                gravity: 110,
+                ringRadius: 20,
+                withPaw: arrow.pierceCount >= 2,
+              });
               playSfx(() => soundEngine.playJump());
             }
           }
@@ -1999,6 +2121,7 @@ export function FurryArcheryModal({
             st.lastCallout = '🎉 气球狂欢清场大满贯！+150 分 · 追加黄金奖励气球！';
             pushPopup(st, 480, 170, '🎉 清场大满贯 +150!', '#fde047');
             pushVfx(st, 'magicNova', 480, 180, '#f97316', '#fde047', 1.4, 0.55);
+            emitKoiVictoryShower(st.koiParticles, 480, 190, 22);
             playSfx(() => soundEngine.playSecretUnlock());
             // Spawn 4 bonus golden balloons if arrows remain
             if (st.arrowsLeft > 0) {
@@ -2087,6 +2210,15 @@ export function FurryArcheryModal({
             pushVfx(st, 'magicNova', hitX, hitY, '#f59e0b', '#fef08a', 1.35, 0.52, arrow.angle);
             pushVfx(st, 'critImpact', hitX, hitY, '#f43f5e', '#ffffff', 1.25, 0.38, arrow.angle);
             pushParticles(st, hitX, hitY, ['#fde047', '#f97316', '#ffffff', '#38bdf8'], 18, 175);
+            emitKoiBurst(st.koiParticles, hitX, hitY, '#facc15', {
+              kind: 'starGlint',
+              coreColor: '#ffffff',
+              count: 16,
+              speed: 165,
+              ringRadius: 28,
+              withPaw: true,
+            });
+            emitKoiVictoryShower(st.koiParticles, hitX, hitY, st.streak >= 2 ? 22 : 14);
             playSfx(() => soundEngine.playSecretUnlock());
           } else if (norm <= 0.65) {
             // 8-RING
@@ -2098,6 +2230,13 @@ export function FurryArcheryModal({
             pushPopup(st, hitX, hitY - 12, `8环 +${pts}`, '#7dd3fc');
             pushVfx(st, 'critImpact', hitX, hitY, '#38bdf8', '#e0f2fe', 0.95, 0.32, arrow.angle);
             pushParticles(st, hitX, hitY, ['#38bdf8', '#fef08a', '#ffffff'], 10, 120);
+            emitKoiBurst(st.koiParticles, hitX, hitY, '#38bdf8', {
+              kind: 'crystalShard',
+              coreColor: '#e0f2fe',
+              count: 10,
+              speed: 130,
+              ringRadius: 20,
+            });
             playSfx(() => soundEngine.playClick());
           } else {
             // 5-RING
@@ -2109,6 +2248,13 @@ export function FurryArcheryModal({
             pushPopup(st, hitX, hitY - 10, `5环 +${pts}`, '#fef3c7');
             pushVfx(st, 'jumpSmoke', hitX, hitY, '#d97706', '#fef3c7', 0.85, 0.34);
             pushParticles(st, hitX, hitY, ['#fde68a', '#d97706'], 7, 90);
+            emitKoiBurst(st.koiParticles, hitX, hitY, '#d97706', {
+              kind: 'crystalShard',
+              coreColor: '#fef3c7',
+              count: 8,
+              speed: 105,
+              ringRadius: 16,
+            });
             playSfx(() => soundEngine.playHit());
           }
           continue;
@@ -2135,7 +2281,7 @@ export function FurryArcheryModal({
         }
       }
 
-      // Update particles, pixelfx VFX, popups
+      // Update particles, koi particles, pixelfx VFX, popups
       for (let i = st.particles.length - 1; i >= 0; i--) {
         const pt = st.particles[i];
         pt.life -= dt;
@@ -2147,6 +2293,8 @@ export function FurryArcheryModal({
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
       }
+
+      updateKoiParticles(st.koiParticles, dt);
 
       for (let i = st.vfx.length - 1; i >= 0; i--) {
         st.vfx[i].life -= dt;
@@ -2175,6 +2323,7 @@ export function FurryArcheryModal({
             } else {
               st.phase = 'roundClear';
               st.lastCallout = `✅ 第 ${roundCfg.number} 轮完成！本轮得分 +${st.roundScore}`;
+              emitKoiVictoryShower(st.koiParticles, CANVAS_W / 2, CANVAS_H * 0.44, 18);
               playSfx(() => soundEngine.playHeal());
               syncHudFromEngine(st);
             }
@@ -2269,10 +2418,11 @@ export function FurryArcheryModal({
             rect(ctx, pt.x, pt.y, pt.size, pt.size, pt.color);
           }
 
-          // Pixelfx kinetic VFX bursts (magicNova / critImpact / jumpSmoke)
+          // Pixelfx kinetic VFX bursts + Koi-Density Micro-Pixel Particles
           for (const fx of st.vfx) {
             drawPixelfxEffect(ctx, fx, now);
           }
+          renderKoiParticles(ctx, st.koiParticles, now);
 
           // Crisp floating score popups
           for (const pop of st.popups) {

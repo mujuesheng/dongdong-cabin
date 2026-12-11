@@ -35,10 +35,10 @@ export function FarmSeedBar({
 
   return (
     <div
-      className="fixed bottom-11 left-1/2 z-20 w-max max-w-[96vw] -translate-x-1/2 px-1"
+      className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 z-20 w-[calc(100vw-1rem)] max-w-max -translate-x-1/2 px-0.5 md:bottom-11 md:w-max md:max-w-[96vw] md:px-1"
       aria-label="像素农场种子与洒水器工具栏"
     >
-      <div className="stardew-wood flex items-center gap-1 overflow-x-auto rounded-2xl px-2 py-1.5 shadow-xl">
+      <div className="stardew-wood no-scrollbar flex items-center gap-1 overflow-x-auto rounded-2xl px-2 py-1.5 shadow-xl">
         {/* Compact wooden label */}
         <div className="hidden shrink-0 flex-col items-start pr-0.5 leading-tight lg:flex">
           <span className="text-[10px] font-black text-[#593318]">🌱 8小时熟一批</span>

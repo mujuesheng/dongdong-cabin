@@ -1,0 +1,1395 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  BookOpen,
+  Bot,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  Cpu,
+  Eye,
+  FileCode2,
+  HelpCircle,
+  Lightbulb,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Settings2,
+  Sparkles,
+  Star,
+  Trash2,
+  Trophy,
+  Wand2,
+  X,
+  XCircle,
+} from 'lucide-react';
+import type { CharacterConfig } from '../lib/character';
+import {
+  DEMIDOVICH_CHAPTERS,
+  DEMIDOVICH_PROBLEMS,
+  type DemidovichChapterId,
+  type DemidovichProblem,
+} from '../lib/demidovichBank';
+import {
+  AI_PROVIDER_PRESETS,
+  gradeDemidovichSubmission,
+  loadAiGraderConfig,
+  renderMixedLatexToHtml,
+  renderPureLatexToHtml,
+  saveAiGraderConfig,
+  type AiGraderConfig,
+  type AiProviderId,
+  type DemidovichGradeReport,
+} from '../lib/demidovichGrader';
+import {
+  emitKoiBurst,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
+import { soundEngine } from '../lib/sound';
+import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+
+export interface FurryDemidovichModalProps {
+  open: boolean;
+  character: CharacterConfig;
+  onClose: () => void;
+}
+
+interface ProblemRecord {
+  bestScore: number;
+  lastScore: number;
+  passed: boolean;
+  rewarded: boolean;
+  attempts: number;
+  updatedAt: number;
+}
+
+interface DemidovichProgressSave {
+  records: Record<string, ProblemRecord>;
+  drafts: Record<string, string>;
+}
+
+const PROGRESS_STORAGE_KEY = 'dongdong_demidovich_progress_v1';
+
+type StatusFilter = 'all' | 'todo' | 'passed' | 'wrong';
+type EditorViewMode = 'split' | 'edit' | 'preview';
+
+interface LatexSnippet {
+  readonly label: string;
+  readonly insert: string;
+  readonly cursorBack: number;
+  readonly title: string;
+}
+
+const LATEX_SNIPPETS: readonly LatexSnippet[] = [
+  { label: 'a/b', insert: '\\frac{}{}', cursorBack: 3, title: '分式 \\frac{}{}' },
+  { label: 'lim', insert: '\\lim_{x\\to 0}', cursorBack: 0, title: '极限 \\lim_{x\\to 0}' },
+  { label: '∫', insert: '\\int_{a}^{b}', cursorBack: 0, title: '定积分 \\int_{a}^{b}' },
+  { label: '∑', insert: '\\sum_{n=1}^{\\infty}', cursorBack: 0, title: '级数求和 \\sum_{n=1}^{\\infty}' },
+  { label: '√', insert: '\\sqrt{}', cursorBack: 1, title: '根号 \\sqrt{}' },
+  { label: 'ln', insert: '\\ln()', cursorBack: 1, title: '自然对数 \\ln()' },
+  { label: 'eˣ', insert: 'e^{}', cursorBack: 1, title: '指数函数 e^{}' },
+  { label: 'sin', insert: '\\sin ', cursorBack: 0, title: '正弦 \\sin' },
+  { label: 'cos', insert: '\\cos ', cursorBack: 0, title: '余弦 \\cos' },
+  { label: 'arctan', insert: '\\arctan ', cursorBack: 0, title: '反正切 \\arctan' },
+  { label: '∞', insert: '\\infty', cursorBack: 0, title: '无穷大 \\infty' },
+  { label: 'π', insert: '\\pi', cursorBack: 0, title: '圆周率 \\pi' },
+  { label: '≤', insert: '\\le ', cursorBack: 0, title: '小于等于 \\le' },
+  { label: '≥', insert: '\\ge ', cursorBack: 0, title: '大于等于 \\ge' },
+  { label: '≠', insert: '\\neq ', cursorBack: 0, title: '不等于 \\neq' },
+  { label: '∀', insert: '\\forall ', cursorBack: 0, title: '任意 \\forall' },
+  { label: '∃', insert: '\\exists ', cursorBack: 0, title: '存在 \\exists' },
+  { label: 'ε', insert: '\\varepsilon', cursorBack: 0, title: 'ε \\varepsilon' },
+  { label: 'δ', insert: '\\delta', cursorBack: 0, title: 'δ \\delta' },
+  { label: '⇒', insert: '\\Rightarrow ', cursorBack: 0, title: '推出 \\Rightarrow' },
+  { label: '+ C', insert: ' + C', cursorBack: 0, title: '不定积分常数 + C' },
+  { label: 'boxed', insert: '\\boxed{}', cursorBack: 1, title: '最终答案框 \\boxed{}' },
+  { label: '∂', insert: '\\partial ', cursorBack: 0, title: '偏导符号 \\partial' },
+  { label: '$$', insert: '\n$$\n\n$$\n', cursorBack: 4, title: '居中公式块 $$...$$' },
+];
+
+function loadProgressSave(): DemidovichProgressSave {
+  const empty: DemidovichProgressSave = { records: {}, drafts: {} };
+  if (typeof window === 'undefined') return empty;
+  try {
+    const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw) as Partial<DemidovichProgressSave>;
+    return {
+      records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
+      drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function saveProgressSave(data: DemidovichProgressSave): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore restricted storage
+  }
+}
+
+function rewardCoinsForDifficulty(diff: DemidovichProblem['difficulty']): number {
+  const map: Record<DemidovichProblem['difficulty'], number> = {
+    1: 12,
+    2: 16,
+    3: 20,
+    4: 25,
+    5: 30,
+  };
+  return map[diff];
+}
+
+function buildAnswerTemplate(problem: DemidovichProblem): string {
+  if (problem.kind === 'proof') {
+    return `证明：构造辅助函数或选取定理条件如下：\n$$\n\\text{设 } ...\n$$\n验证连续性 / 可导性 / 边界条件，应用相应中值定理或判别法可得：\n$$\n...\n$$\n综上得证。`;
+  }
+  const constHint = problem.evalSpec?.upToConstant ? ' + C' : '';
+  return `解：由题意进行化简与推导：\n$$\n\\text{原式} = ...\n$$\n故最终结果为：\n$$\n\\boxed{${constHint ? '...' + constHint : '...'}}\n$$`;
+}
+
+function gradeBadgeStyle(grade: DemidovichGradeReport['grade']): string {
+  switch (grade) {
+    case 'S':
+      return 'border-amber-300 bg-amber-400/20 text-amber-200';
+    case 'A':
+      return 'border-emerald-400 bg-emerald-500/20 text-emerald-200';
+    case 'B':
+      return 'border-sky-400 bg-sky-500/20 text-sky-200';
+    case 'C':
+      return 'border-violet-400 bg-violet-500/20 text-violet-200';
+    default:
+      return 'border-rose-400 bg-rose-500/20 text-rose-200';
+  }
+}
+
+function kindLabel(kind: DemidovichProblem['kind']): { text: string; cls: string } {
+  if (kind === 'proof') {
+    return {
+      text: '证明题',
+      cls: 'border-violet-400/45 bg-violet-500/15 text-violet-200',
+    };
+  }
+  if (kind === 'mixed') {
+    return {
+      text: '综合题',
+      cls: 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200',
+    };
+  }
+  return {
+    text: '计算题',
+    cls: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
+  };
+}
+
+export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovichModalProps) {
+  const [progress, setProgress] = useState<DemidovichProgressSave>(() => loadProgressSave());
+  const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
+  const [aiConfig, setAiConfig] = useState<AiGraderConfig>(() => loadAiGraderConfig());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Filters & navigation
+  const [selectedChapter, setSelectedChapter] = useState<'all' | DemidovichChapterId>('all');
+  const [difficultyFilter, setDifficultyFilter] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [selectedId, setSelectedId] = useState<string>(DEMIDOVICH_PROBLEMS[0].id);
+
+  // Workspace state
+  const [editorMode, setEditorMode] = useState<EditorViewMode>('split');
+  const [showHint, setShowHint] = useState(false);
+  const [showSolution, setShowSolution] = useState(false);
+  const [grading, setGrading] = useState(false);
+  const [report, setReport] = useState<DemidovichGradeReport | null>(null);
+  const [coinToast, setCoinToast] = useState<number | null>(null);
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const celebrateCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const particlePoolRef = useRef<KoiParticle[]>([]);
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setHoneyCoins(getTownHoneyCoins());
+    }
+  }, [open]);
+
+  // Koi-particle celebration animation loop (crisp micro-pixel rendering)
+  const triggerCelebration = useCallback(() => {
+    const canvas = celebrateCanvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(320, Math.round(rect.width));
+    const h = Math.max(240, Math.round(rect.height));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    const pool = particlePoolRef.current;
+    emitKoiVictoryShower(pool, w * 0.5, h * 0.42, 34);
+    emitKoiBurst(pool, w * 0.28, h * 0.35, '#fbbf24', { count: 16, speed: 160, withPaw: true });
+    emitKoiBurst(pool, w * 0.72, h * 0.35, '#38bdf8', { count: 16, speed: 160, withPaw: true });
+
+    if (rafRef.current !== null) return;
+    let lastTs = performance.now();
+    const step = (now: number) => {
+      const dt = (now - lastTs) / 1000;
+      lastTs = now;
+      updateKoiParticles(pool, dt);
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        renderKoiParticles(ctx, pool, now);
+      }
+      if (pool.length > 0) {
+        rafRef.current = window.requestAnimationFrame(step);
+      } else {
+        rafRef.current = null;
+      }
+    };
+    rafRef.current = window.requestAnimationFrame(step);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
+
+  const currentProblem = useMemo(
+    () => DEMIDOVICH_PROBLEMS.find((p) => p.id === selectedId) ?? DEMIDOVICH_PROBLEMS[0],
+    [selectedId]
+  );
+
+  const currentDraft = progress.drafts[currentProblem.id] ?? '';
+
+  const updateDraft = useCallback(
+    (nextText: string) => {
+      setProgress((prev) => {
+        const next: DemidovichProgressSave = {
+          ...prev,
+          drafts: { ...prev.drafts, [currentProblem.id]: nextText },
+        };
+        saveProgressSave(next);
+        return next;
+      });
+    },
+    [currentProblem.id]
+  );
+
+  const filteredProblems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return DEMIDOVICH_PROBLEMS.filter((p) => {
+      if (selectedChapter !== 'all' && p.chapterId !== selectedChapter) return false;
+      if (difficultyFilter !== 0 && p.difficulty !== difficultyFilter) return false;
+      const rec = progress.records[p.id];
+      if (statusFilter === 'todo' && rec) return false;
+      if (statusFilter === 'passed' && !rec?.passed) return false;
+      if (statusFilter === 'wrong' && (!rec || rec.passed)) return false;
+      if (q) {
+        const haystack = `${p.number} ${p.title} ${p.chapterName} ${p.tags.join(' ')}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [selectedChapter, difficultyFilter, statusFilter, searchQuery, progress.records]);
+
+  const totalPassedCount = useMemo(
+    () => DEMIDOVICH_PROBLEMS.filter((p) => progress.records[p.id]?.passed).length,
+    [progress.records]
+  );
+
+  const chapterPassCounts = useMemo(() => {
+    const counts: Record<DemidovichChapterId, { passed: number; total: number }> = {
+      ch1: { passed: 0, total: 0 },
+      ch2: { passed: 0, total: 0 },
+      ch3: { passed: 0, total: 0 },
+      ch4: { passed: 0, total: 0 },
+      ch5: { passed: 0, total: 0 },
+      ch6: { passed: 0, total: 0 },
+      ch7: { passed: 0, total: 0 },
+      ch8: { passed: 0, total: 0 },
+    };
+    for (const p of DEMIDOVICH_PROBLEMS) {
+      counts[p.chapterId].total++;
+      if (progress.records[p.id]?.passed) {
+        counts[p.chapterId].passed++;
+      }
+    }
+    return counts;
+  }, [progress.records]);
+
+  const selectProblem = useCallback((id: string) => {
+    soundEngine.playClick();
+    setSelectedId(id);
+    setShowHint(false);
+    setShowSolution(false);
+    setReport(null);
+    setCoinToast(null);
+  }, []);
+
+  const handleStepProblem = useCallback(
+    (delta: 1 | -1) => {
+      const list = filteredProblems.length > 0 ? filteredProblems : DEMIDOVICH_PROBLEMS;
+      const idx = list.findIndex((p) => p.id === currentProblem.id);
+      const nextIdx = idx === -1 ? 0 : (idx + delta + list.length) % list.length;
+      selectProblem(list[nextIdx].id);
+    },
+    [filteredProblems, currentProblem.id, selectProblem]
+  );
+
+  const insertSnippet = useCallback(
+    (snippet: LatexSnippet) => {
+      soundEngine.playClick();
+      const el = textareaRef.current;
+      const current = currentDraft;
+      if (!el) {
+        updateDraft(current + snippet.insert);
+        return;
+      }
+      const start = el.selectionStart ?? current.length;
+      const end = el.selectionEnd ?? current.length;
+      const next = current.slice(0, start) + snippet.insert + current.slice(end);
+      updateDraft(next);
+      const nextCaret = start + snippet.insert.length - snippet.cursorBack;
+      window.requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(nextCaret, nextCaret);
+      });
+    },
+    [currentDraft, updateDraft]
+  );
+
+  const handleGrade = useCallback(async () => {
+    if (grading) return;
+    soundEngine.playClick();
+    setGrading(true);
+    setCoinToast(null);
+    try {
+      const res = await gradeDemidovichSubmission(currentProblem, currentDraft, aiConfig);
+      setReport(res);
+
+      let earned = 0;
+      setProgress((prev) => {
+        const old = prev.records[currentProblem.id];
+        const passedNow = res.passed || Boolean(old?.passed);
+        const shouldReward = res.passed && !old?.rewarded;
+        if (shouldReward) {
+          earned = rewardCoinsForDifficulty(currentProblem.difficulty);
+        }
+        const nextRec: ProblemRecord = {
+          bestScore: Math.max(old?.bestScore ?? 0, res.totalScore),
+          lastScore: res.totalScore,
+          passed: passedNow,
+          rewarded: Boolean(old?.rewarded || shouldReward),
+          attempts: (old?.attempts ?? 0) + 1,
+          updatedAt: Date.now(),
+        };
+        const nextSave: DemidovichProgressSave = {
+          ...prev,
+          records: { ...prev.records, [currentProblem.id]: nextRec },
+        };
+        saveProgressSave(nextSave);
+        return nextSave;
+      });
+
+      if (earned > 0) {
+        const updatedCoins = addTownHoneyCoins(earned);
+        setHoneyCoins(updatedCoins);
+        setCoinToast(earned);
+      }
+
+      if (res.totalScore >= 85) {
+        soundEngine.playSecretUnlock();
+        triggerCelebration();
+      } else if (res.passed) {
+        soundEngine.playHeal();
+      } else {
+        soundEngine.playHit();
+      }
+    } finally {
+      setGrading(false);
+    }
+  }, [grading, currentProblem, currentDraft, aiConfig, triggerCelebration]);
+
+  // Ctrl+Enter / Cmd+Enter shortcut to grade
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        void handleGrade();
+      } else if (e.key === 'Escape' && settingsOpen) {
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, handleGrade, settingsOpen]);
+
+  // Memoized KaTeX HTML renderings
+  const statementRendered = useMemo(
+    () => renderMixedLatexToHtml(currentProblem.statementLatex),
+    [currentProblem.statementLatex]
+  );
+  const hintRendered = useMemo(
+    () => renderMixedLatexToHtml(currentProblem.hintLatex),
+    [currentProblem.hintLatex]
+  );
+  const solutionRendered = useMemo(
+    () => renderMixedLatexToHtml(currentProblem.solutionLatex),
+    [currentProblem.solutionLatex]
+  );
+  const answerRendered = useMemo(
+    () => renderPureLatexToHtml(currentProblem.answerLatex, false),
+    [currentProblem.answerLatex]
+  );
+  const livePreview = useMemo(() => renderMixedLatexToHtml(currentDraft), [currentDraft]);
+
+  const updateAiConfig = (patch: Partial<AiGraderConfig>) => {
+    setAiConfig((prev) => {
+      const next = { ...prev, ...patch };
+      saveAiGraderConfig(next);
+      return next;
+    });
+  };
+
+  const handleSelectProvider = (provider: AiProviderId) => {
+    const preset = AI_PROVIDER_PRESETS[provider];
+    updateAiConfig({
+      provider,
+      baseUrl: preset.baseUrl,
+      model: preset.model,
+    });
+  };
+
+  if (!open) return null;
+
+  const kMeta = kindLabel(currentProblem.kind);
+  const currentRecord = progress.records[currentProblem.id];
+  const scoreStrokeDash = report ? Math.round((report.totalScore / 100) * 213.6) : 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-2 sm:p-3.5 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="relative flex h-[94vh] w-full max-w-[1340px] flex-col overflow-hidden rounded-2xl border-2 border-amber-400/65 bg-[#0b1020] text-slate-100 shadow-[0_0_60px_rgba(251,191,36,0.22)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Koi-particle celebration overlay */}
+        <canvas
+          ref={celebrateCanvasRef}
+          className="pointer-events-none absolute inset-0 z-40 h-full w-full"
+        />
+
+        {/* ============================ TOP HEADER ============================ */}
+        <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/30 bg-gradient-to-r from-[#131836] via-[#17153a] to-[#1e152c] px-4 py-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setSidebarOpen((v) => !v);
+              }}
+              className="rounded-lg border border-slate-700 bg-slate-900/90 p-1.5 text-slate-300 hover:border-amber-400/60 hover:text-amber-200 cursor-pointer"
+              title={sidebarOpen ? '收起题库侧栏' : '展开题库侧栏'}
+            >
+              {sidebarOpen ? (
+                <PanelLeftClose className="h-4 w-4" />
+              ) : (
+                <PanelLeftOpen className="h-4 w-4" />
+              )}
+            </button>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/60 bg-amber-500/15 text-xl">
+              📐
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-base font-black tracking-wide text-amber-100 truncate">
+                  吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅
+                </h2>
+                <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-indigo-400/45 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-200">
+                  {character.nickname || '东东'} 的数分自习室
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] text-slate-300/90 flex-wrap">
+                <span>
+                  全 8 章 60 题经典精编 · 已通关{' '}
+                  <strong className="text-emerald-300">{totalPassedCount}</strong> /{' '}
+                  {DEMIDOVICH_PROBLEMS.length}
+                </span>
+                <span className="hidden sm:inline text-slate-500">|</span>
+                <span className="hidden sm:inline text-amber-200/90">
+                  {aiConfig.mode === 'ai'
+                    ? `🤖 外部 AI：${AI_PROVIDER_PRESETS[aiConfig.provider].label}`
+                    : '⚡ 本地符号数值引擎（免配置离线可用）'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Honey Coins Badge */}
+            <div className="flex items-center gap-1 rounded-lg border border-amber-400/55 bg-amber-950/60 px-2.5 py-1 text-xs font-black text-amber-200">
+              <span>🍯</span>
+              <span>{honeyCoins}</span>
+            </div>
+
+            {/* AI Engine Settings Trigger */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setSettingsOpen((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  settingsOpen || aiConfig.mode === 'ai'
+                    ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-100'
+                    : 'border-slate-700 bg-slate-900/90 text-slate-200 hover:border-amber-400/50'
+                }`}
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">AI 评阅引擎</span>
+              </button>
+
+              {settingsOpen && (
+                <div className="absolute right-0 top-11 z-50 w-[330px] sm:w-[370px] rounded-2xl border-2 border-cyan-400/60 bg-[#0f162b] p-4 shadow-2xl">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-cyan-200">
+                      <Bot className="h-4 w-4" />
+                      <span>AI 评阅引擎设置</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSettingsOpen(false)}
+                      className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Mode Switch */}
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <button
+                      type="button"
+                      onClick={() => updateAiConfig({ mode: 'local' })}
+                      className={`rounded-xl border p-2.5 text-left transition cursor-pointer ${
+                        aiConfig.mode === 'local'
+                          ? 'border-emerald-400 bg-emerald-500/18 text-emerald-100'
+                          : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1 text-xs font-extrabold">
+                        <Cpu className="h-3.5 w-3.5 text-emerald-300" />
+                        <span>本地数学引擎</span>
+                      </div>
+                      <p className="mt-1 text-[10px] leading-snug opacity-80">
+                        免费免配置 · 12点符号数值等价检验 · 纯静态可用
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => updateAiConfig({ mode: 'ai' })}
+                      className={`rounded-xl border p-2.5 text-left transition cursor-pointer ${
+                        aiConfig.mode === 'ai'
+                          ? 'border-cyan-400 bg-cyan-500/18 text-cyan-100'
+                          : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1 text-xs font-extrabold">
+                        <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+                        <span>大模型 AI 评阅</span>
+                      </div>
+                      <p className="mt-1 text-[10px] leading-snug opacity-80">
+                        DeepSeek / OpenAI / Gemini 深度证明批改（失败自动回退本地）
+                      </p>
+                    </button>
+                  </div>
+
+                  {aiConfig.mode === 'ai' && (
+                    <div className="space-y-2.5 border-t border-slate-800 pt-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                          模型服务商预设
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {(Object.keys(AI_PROVIDER_PRESETS) as AiProviderId[]).map((pid) => (
+                            <button
+                              key={pid}
+                              type="button"
+                              onClick={() => handleSelectProvider(pid)}
+                              className={`rounded-lg border px-2 py-1 text-[11px] font-bold transition cursor-pointer ${
+                                aiConfig.provider === pid
+                                  ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
+                                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
+                              }`}
+                            >
+                              {AI_PROVIDER_PRESETS[pid].label}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-1 text-[10px] text-slate-400">
+                          {AI_PROVIDER_PRESETS[aiConfig.provider].hint}
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                          API Key（仅保存在本地浏览器 localStorage）
+                        </label>
+                        <input
+                          type="password"
+                          value={aiConfig.apiKey}
+                          onChange={(e) => updateAiConfig({ apiKey: e.target.value })}
+                          placeholder="sk-... 或 AIza..."
+                          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-cyan-400"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                            API Base URL
+                          </label>
+                          <input
+                            type="text"
+                            value={aiConfig.baseUrl}
+                            onChange={(e) => updateAiConfig({ baseUrl: e.target.value })}
+                            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-slate-200 outline-none focus:border-cyan-400"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                            Model 名称
+                          </label>
+                          <input
+                            type="text"
+                            value={aiConfig.model}
+                            onChange={(e) => updateAiConfig({ model: e.target.value })}
+                            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-slate-200 outline-none focus:border-cyan-400"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-3 flex items-center justify-between border-t border-slate-800 pt-2.5 text-[10px] text-slate-400">
+                    <span>配置自动保存于本地</span>
+                    <button
+                      type="button"
+                      onClick={() => setSettingsOpen(false)}
+                      className="rounded-lg bg-cyan-500/20 border border-cyan-400/50 px-2.5 py-1 text-[11px] font-bold text-cyan-200 hover:bg-cyan-500/30 cursor-pointer"
+                    >
+                      完成
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:border-slate-400 hover:text-white cursor-pointer"
+              title="关闭"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* ============================ MAIN BODY ============================ */}
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+          {/* ---------------- LEFT SIDEBAR: PROBLEM NAVIGATOR ---------------- */}
+          {sidebarOpen && (
+            <aside className="flex w-[290px] sm:w-[320px] shrink-0 flex-col border-r border-slate-800 bg-[#0e1427]">
+              {/* Search + Filters */}
+              <div className="space-y-2 border-b border-slate-800 p-3">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="搜题号 № / 标题 / 考点标签..."
+                    className="w-full rounded-lg border border-slate-700/90 bg-slate-950/90 py-1.5 pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-amber-400/70"
+                  />
+                </div>
+
+                {/* Chapter Tabs */}
+                <div className="flex flex-wrap gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSelectedChapter('all');
+                    }}
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                      selectedChapter === 'all'
+                        ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                        : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-500'
+                    }`}
+                  >
+                    全部 {DEMIDOVICH_PROBLEMS.length}
+                  </button>
+                  {DEMIDOVICH_CHAPTERS.map((ch) => {
+                    const st = chapterPassCounts[ch.id];
+                    const active = selectedChapter === ch.id;
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSelectedChapter(ch.id);
+                        }}
+                        title={`${ch.name}：${ch.subtitle}`}
+                        className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                          active
+                            ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                            : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-500'
+                        }`}
+                      >
+                        第{ch.index}章{' '}
+                        <span className={st.passed === st.total ? 'text-emerald-300' : 'opacity-70'}>
+                          {st.passed}/{st.total}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Status + Difficulty Row */}
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        ['all', '全部'],
+                        ['todo', '未做'],
+                        ['passed', '已通'],
+                        ['wrong', '错题本'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setStatusFilter(id)}
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                          statusFilter === id
+                            ? 'bg-indigo-500/30 text-indigo-200 border border-indigo-400/60'
+                            : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <select
+                    value={difficultyFilter}
+                    onChange={(e) =>
+                      setDifficultyFilter(Number(e.target.value) as 0 | 1 | 2 | 3 | 4 | 5)
+                    }
+                    className="rounded-md border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 outline-none"
+                    aria-label="筛选难度"
+                  >
+                    <option value={0}>全难度</option>
+                    <option value={1}>★1 基础</option>
+                    <option value={2}>★2 标准</option>
+                    <option value={3}>★3 进阶</option>
+                    <option value={4}>★4 竞赛</option>
+                    <option value={5}>★5 大师</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Scrollable Problem List */}
+              <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+                {filteredProblems.length === 0 ? (
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-xs text-slate-400">
+                    当前筛选条件下没有题目，试试清空搜索词或切换筛选状态。
+                  </div>
+                ) : (
+                  filteredProblems.map((p) => {
+                    const active = p.id === currentProblem.id;
+                    const rec = progress.records[p.id];
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => selectProblem(p.id)}
+                        className={`w-full rounded-xl border p-2.5 text-left transition cursor-pointer ${
+                          active
+                            ? 'border-amber-400/80 bg-amber-500/15 shadow-xs'
+                            : 'border-slate-800/90 bg-slate-900/60 hover:border-slate-600 hover:bg-slate-800/70'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-mono text-[11px] font-black text-amber-300">
+                            {p.number}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {rec?.passed ? (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-200">
+                                <CheckCircle2 className="h-2.5 w-2.5" />
+                                {rec.bestScore}分
+                              </span>
+                            ) : rec ? (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 border border-rose-400/45 px-1.5 py-0.5 text-[9px] font-extrabold text-rose-200">
+                                错题 {rec.lastScore}分
+                              </span>
+                            ) : null}
+                            <span className="text-[10px] text-amber-400/90">
+                              {'★'.repeat(p.difficulty)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="mt-1 text-xs font-bold text-slate-100 line-clamp-1">
+                          {p.title}
+                        </div>
+                        <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
+                          <span className="truncate">{p.chapterName}</span>
+                          <span className="shrink-0 text-slate-500">
+                            {p.kind === 'proof' ? '证明' : p.kind === 'mixed' ? '综合' : '计算'}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          )}
+
+          {/* ---------------- RIGHT WORKSPACE ---------------- */}
+          <main className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3.5 bg-[#0b1020]">
+            {/* 1. Problem Statement Card */}
+            <section className="rounded-2xl border border-slate-700/80 bg-gradient-to-br from-[#121933] to-[#0f1529] p-4 shadow-md">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="rounded-lg border border-amber-400/60 bg-amber-500/15 px-2.5 py-0.5 font-mono text-xs font-black text-amber-200">
+                    {currentProblem.number}
+                  </span>
+                  <span className="rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-bold text-indigo-200">
+                    {currentProblem.chapterName}
+                  </span>
+                  <span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${kMeta.cls}`}>
+                    {kMeta.text}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-0.5 rounded-lg border border-amber-400/35 bg-slate-900/80 px-2 py-0.5 text-[11px] font-bold text-amber-300"
+                    title={`难度 ${currentProblem.difficulty}/5 · 首通奖励 +${rewardCoinsForDifficulty(currentProblem.difficulty)} 🍯`}
+                  >
+                    {Array.from({ length: currentProblem.difficulty }).map((_, i) => (
+                      <Star key={i} className="h-3 w-3 fill-amber-300 text-amber-300" />
+                    ))}
+                    <span className="ml-1 text-[10px] text-amber-200/90">
+                      +{rewardCoinsForDifficulty(currentProblem.difficulty)}🍯
+                    </span>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleStepProblem(-1)}
+                    className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-white cursor-pointer"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>上一题</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStepProblem(1)}
+                    className="inline-flex items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-bold text-slate-300 hover:border-amber-400/50 hover:text-white cursor-pointer"
+                  >
+                    <span>下一题</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <h3 className="text-base sm:text-lg font-black text-white mb-2 flex items-center gap-2 flex-wrap">
+                <span>{currentProblem.title}</span>
+                {currentRecord?.passed && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-200">
+                    <CheckCircle2 className="h-3 w-3" /> 已通关（最高 {currentRecord.bestScore} 分）
+                  </span>
+                )}
+              </h3>
+
+              {/* KaTeX Rendered Problem Statement */}
+              <div
+                className="rounded-xl border border-slate-700/60 bg-slate-950/65 px-4 py-3 text-sm sm:text-[15px] leading-relaxed text-slate-100"
+                dangerouslySetInnerHTML={{ __html: statementRendered.html }}
+              />
+
+              {/* Tags + Hint Toggle */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {currentProblem.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-md border border-slate-700/80 bg-slate-900/80 px-2 py-0.5 text-[10px] font-semibold text-slate-300"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setShowHint((v) => !v);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                    showHint
+                      ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-700 bg-slate-900 text-amber-200/90 hover:border-amber-400/50'
+                  }`}
+                >
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  <span>{showHint ? '隐藏思路提示' : '查看思路提示'}</span>
+                </button>
+              </div>
+
+              {showHint && (
+                <div className="mt-2.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed text-amber-100">
+                  <div className="font-extrabold text-amber-300 mb-1 flex items-center gap-1">
+                    <HelpCircle className="h-3.5 w-3.5" />
+                    <span>解题点拨：</span>
+                  </div>
+                  <div dangerouslySetInnerHTML={{ __html: hintRendered.html }} />
+                </div>
+              )}
+            </section>
+
+            {/* 2. LaTeX Quick Formula Keypad + Editor + Real-time Preview */}
+            <section className="rounded-2xl border border-slate-700/80 bg-[#10172c] p-3.5 space-y-2.5">
+              {/* Toolbar Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-black text-sky-200 flex items-center gap-1.5">
+                    <FileCode2 className="h-4 w-4 text-sky-300" />
+                    <span>LaTeX 答题区（支持 `$...$` 行内与 `$$...$$` 居中公式）</span>
+                  </span>
+
+                  {/* Live KaTeX Syntax Status */}
+                  {currentDraft.trim().length > 0 &&
+                    (livePreview.errors.length === 0 ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                        <CheckCircle2 className="h-3 w-3" /> KaTeX 语法正常
+                      </span>
+                    ) : (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-200"
+                        title={livePreview.errors[0]}
+                      >
+                        <AlertCircle className="h-3 w-3" /> {livePreview.errors.length} 处公式语法待修正
+                      </span>
+                    ))}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      updateDraft(buildAnswerTemplate(currentProblem));
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/50 bg-indigo-500/15 px-2 py-1 text-[11px] font-bold text-indigo-200 hover:bg-indigo-500/25 cursor-pointer"
+                  >
+                    <Wand2 className="h-3 w-3" />
+                    <span>插入标准答题模板</span>
+                  </button>
+
+                  {currentDraft.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        updateDraft('');
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-bold text-slate-400 hover:border-rose-400/50 hover:text-rose-200 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>清空</span>
+                    </button>
+                  )}
+
+                  {/* View Mode Switcher */}
+                  <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setEditorMode('split')}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 cursor-pointer ${
+                        editorMode === 'split'
+                          ? 'bg-amber-400/25 text-amber-200'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Columns2 className="h-3 w-3" />
+                      <span>分栏</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditorMode('edit')}
+                      className={`rounded-md px-2 py-0.5 cursor-pointer ${
+                        editorMode === 'edit'
+                          ? 'bg-amber-400/25 text-amber-200'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditorMode('preview')}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 cursor-pointer ${
+                        editorMode === 'preview'
+                          ? 'bg-amber-400/25 text-amber-200'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Eye className="h-3 w-3" />
+                      <span>预览</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 24-Key LaTeX Quick Formula Keypad */}
+              <div className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-950/70 p-2">
+                {LATEX_SNIPPETS.map((sn) => (
+                  <button
+                    key={sn.label}
+                    type="button"
+                    onClick={() => insertSnippet(sn)}
+                    title={sn.title}
+                    className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-1 font-mono text-[11px] font-bold text-slate-200 hover:border-amber-400/70 hover:bg-amber-500/15 hover:text-amber-200 transition cursor-pointer"
+                  >
+                    {sn.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Split Editor + Live KaTeX Preview */}
+              <div
+                className={`grid gap-3 ${
+                  editorMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                {editorMode !== 'preview' && (
+                  <div className="flex flex-col">
+                    <textarea
+                      ref={textareaRef}
+                      value={currentDraft}
+                      onChange={(e) => updateDraft(e.target.value)}
+                      rows={8}
+                      spellCheck={false}
+                      placeholder={
+                        currentProblem.kind === 'proof'
+                          ? '在此输入你的证明步骤与 LaTeX 公式（例如：设 $g(x)=...$，由罗尔定理得...）'
+                          : '在此输入你的推导步骤与最终结论（建议用 \\boxed{...} 框出最终结果，例如：$$\\lim_{x\\to 0}... = \\boxed{\\frac{1}{2}}$$）'
+                      }
+                      className="min-h-[190px] w-full flex-1 resize-y rounded-xl border border-slate-700/90 bg-slate-950/90 p-3 font-mono text-xs sm:text-[13px] leading-relaxed text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400/70"
+                    />
+                  </div>
+                )}
+
+                {editorMode !== 'edit' && (
+                  <div className="flex flex-col min-h-[190px] rounded-xl border border-slate-700/80 bg-[#0c1226] p-3">
+                    <div className="mb-1.5 flex items-center justify-between border-b border-slate-800 pb-1 text-[10px] font-bold text-slate-400">
+                      <span>实时 KaTeX 渲染预览</span>
+                      <span>
+                        {livePreview.errors.length === 0 ? '实时同步中' : '发现公式语法异常'}
+                      </span>
+                    </div>
+                    {currentDraft.trim().length === 0 ? (
+                      <div className="flex flex-1 items-center justify-center text-xs text-slate-500">
+                        在左侧输入 LaTeX 或点击上方快捷公式按键，此处将实时渲染数学排版 ✨
+                      </div>
+                    ) : (
+                      <div
+                        className="flex-1 overflow-x-auto text-sm leading-relaxed text-slate-100"
+                        dangerouslySetInnerHTML={{ __html: livePreview.html }}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Action Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={grading}
+                    onClick={() => void handleGrade()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 disabled:opacity-60 px-4 py-2 text-xs sm:text-sm font-black text-slate-950 shadow-md transition cursor-pointer"
+                  >
+                    <Bot className="h-4 w-4" />
+                    <span>{grading ? 'AI 正在深度评阅中...' : '🤖 AI 自动评阅'}</span>
+                    <span className="hidden sm:inline rounded bg-slate-950/15 px-1.5 py-0.5 text-[10px] font-bold">
+                      Ctrl+Enter
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setShowSolution((v) => !v);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                      showSolution
+                        ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-400/50'
+                    }`}
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>{showSolution ? '收起标准分步解析' : '查看标准分步解析'}</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleStepProblem(1)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-indigo-400/50 bg-indigo-500/15 hover:bg-indigo-500/25 px-3.5 py-2 text-xs font-bold text-indigo-200 transition cursor-pointer"
+                >
+                  <span>挑战下一题</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </section>
+
+            {/* 3. AI Grading Report Card */}
+            {report && (
+              <section
+                className={`rounded-2xl border-2 p-4 space-y-3.5 ${
+                  report.passed
+                    ? 'border-emerald-400/55 bg-gradient-to-br from-emerald-950/35 via-[#10192f] to-[#0f162c]'
+                    : 'border-amber-400/55 bg-gradient-to-br from-amber-950/30 via-[#11182f] to-[#0f162c]'
+                }`}
+              >
+                {/* Reward Toast on First Pass */}
+                {coinToast !== null && coinToast > 0 && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/70 bg-amber-400/15 px-3.5 py-2 text-xs font-extrabold text-amber-200">
+                    <span className="flex items-center gap-1.5">
+                      <Trophy className="h-4 w-4 text-amber-300" />
+                      <span>
+                        🎉 首次攻克 {currentProblem.number}！获得数学分析奖学金 +{coinToast} 🍯 蜂蜜币！
+                      </span>
+                    </span>
+                    <span className="text-amber-300">当前余额：{honeyCoins} 🍯</span>
+                  </div>
+                )}
+
+                {/* Score Ring + Verdict + Mode Badge */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    {/* Circular Score Gauge */}
+                    <div className="relative h-20 w-20 shrink-0">
+                      <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80">
+                        <circle
+                          cx="40"
+                          cy="40"
+                          r="34"
+                          fill="none"
+                          stroke="rgba(148,163,184,0.2)"
+                          strokeWidth="7"
+                        />
+                        <circle
+                          cx="40"
+                          cy="40"
+                          r="34"
+                          fill="none"
+                          stroke={
+                            report.totalScore >= 85
+                              ? '#fbbf24'
+                              : report.passed
+                                ? '#34d399'
+                                : '#f87171'
+                          }
+                          strokeWidth="7"
+                          strokeLinecap="round"
+                          strokeDasharray={`${scoreStrokeDash} 214`}
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-xl font-black text-white tabular-nums">
+                          {report.totalScore}
+                        </span>
+                        <span className="text-[9px] font-bold text-slate-400">/ 100</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`rounded-lg border px-2 py-0.5 text-xs font-black ${gradeBadgeStyle(report.grade)}`}
+                        >
+                          {report.grade} 级
+                        </span>
+                        <span className="text-sm sm:text-base font-black text-white">
+                          {report.verdictTitle}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-slate-200/90">{report.summary}</p>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {report.aiNote && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-cyan-400/35 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                            <Sparkles className="h-3 w-3" />
+                            <span>{report.aiNote}</span>
+                          </span>
+                        )}
+
+                        {report.finalAnswerMatched === true && !report.constantCMissing && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                            <CheckCircle2 className="h-3 w-3" /> 符号数值等价检验通过
+                          </span>
+                        )}
+                        {report.finalAnswerMatched === true && report.constantCMissing && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/55 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                            <AlertCircle className="h-3 w-3" /> 原函数等价，但遗漏 + C（-5分）
+                          </span>
+                        )}
+                        {report.finalAnswerMatched === false && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-200">
+                            <XCircle className="h-3 w-3" /> 最终结论与标准解不等价
+                          </span>
+                        )}
+                        {report.finalAnswerMatched === null && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-violet-400/45 bg-violet-500/15 px-2 py-0.5 text-[10px] font-bold text-violet-200">
+                            证明/分析题 · 按步骤细则评阅
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4-Dimension Breakdown Bars */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {(
+                    [
+                      { label: '思路方法', val: report.breakdown.method, max: 25, bar: 'bg-sky-400' },
+                      { label: '关键步骤', val: report.breakdown.steps, max: 30, bar: 'bg-indigo-400' },
+                      { label: '结论正确性', val: report.breakdown.answer, max: 35, bar: 'bg-emerald-400' },
+                      { label: 'LaTeX 规范', val: report.breakdown.latex, max: 10, bar: 'bg-amber-400' },
+                    ] as const
+                  ).map((dim) => (
+                    <div
+                      key={dim.label}
+                      className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5"
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-bold">
+                        <span className="text-slate-300">{dim.label}</span>
+                        <span className="text-white tabular-nums">
+                          {dim.val}/{dim.max}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${dim.bar}`}
+                          style={{ width: `${Math.round((dim.val / dim.max) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Step-by-Step Rubric Checklist + Suggestions */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/55 p-3 space-y-1.5">
+                    <div className="text-xs font-extrabold text-slate-200 mb-1">
+                      📋 关键步骤评分清单
+                    </div>
+                    {report.stepResults.map((sr, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-start gap-2 rounded-lg bg-slate-900/70 px-2.5 py-1.5 text-xs"
+                      >
+                        {sr.hit ? (
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        ) : (
+                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                        )}
+                        <div className="min-w-0">
+                          <div className={sr.hit ? 'font-bold text-emerald-100' : 'font-bold text-slate-200'}>
+                            {sr.label}
+                          </div>
+                          {sr.tip && (
+                            <div className="text-[11px] text-slate-400 mt-0.5">{sr.tip}</div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/55 p-3 space-y-1.5">
+                    <div className="text-xs font-extrabold text-amber-200 mb-1">
+                      💡 教授改进建议
+                    </div>
+                    <ul className="space-y-1.5 text-xs leading-relaxed text-slate-200">
+                      {report.suggestions.map((sug, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-1.5 rounded-lg bg-slate-900/70 px-2.5 py-1.5"
+                        >
+                          <span className="text-amber-300 font-black">•</span>
+                          <span>{sug}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* 4. Official Step-by-Step Solution Drawer */}
+            {showSolution && (
+              <section className="rounded-2xl border-2 border-emerald-400/50 bg-[#0d1c23] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/25 pb-2">
+                  <div className="flex items-center gap-2 text-sm font-black text-emerald-200">
+                    <BookOpen className="h-4 w-4 text-emerald-300" />
+                    <span>标准分步解析 · {currentProblem.number}</span>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-lg border border-emerald-400/45 bg-emerald-950/60 px-3 py-1 text-xs">
+                    <span className="font-bold text-emerald-300">标准结论：</span>
+                    <span
+                      className="text-white"
+                      dangerouslySetInnerHTML={{ __html: answerRendered.html }}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className="text-xs sm:text-[14px] leading-relaxed text-slate-100"
+                  dangerouslySetInnerHTML={{ __html: solutionRendered.html }}
+                />
+              </section>
+            )}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}

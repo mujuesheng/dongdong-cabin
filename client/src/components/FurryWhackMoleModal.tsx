@@ -19,6 +19,15 @@ import {
   type PixelfxKind,
 } from '../lib/pixelfxKineticVfx';
 import {
+  emitKoiBurst,
+  emitKoiExplosion,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
+import {
   bevelRect,
   drawWorldCharacter,
   rect,
@@ -192,6 +201,7 @@ interface EngineState {
   swings: MalletSwing[];
   effects: PixelfxEffectEntity[];
   particles: PixelParticle[];
+  koiParticles: KoiParticle[];
   popups: FloatingPopup[];
   hoverHole: number;
   shakeTimer: number;
@@ -503,6 +513,7 @@ function createInitialEngine(mode: WhackModeId): EngineState {
     swings: [],
     effects: [],
     particles: [],
+    koiParticles: [],
     popups: [],
     hoverHole: -1,
     shakeTimer: 0,
@@ -1420,6 +1431,14 @@ export function FurryWhackMoleModal({
     }
 
     eng.lastCallout = `时间到！本局得分 ${eng.score} · 结算奖励 +${completionCoins} 🍯！`;
+    if (eng.score > 0) {
+      emitKoiVictoryShower(
+        eng.koiParticles,
+        CANVAS_W / 2,
+        CANVAS_H * 0.44,
+        isNewBestScore ? 34 : 22
+      );
+    }
     playSfx(() => soundEngine.playDoorOpen());
     setHud(makeHudSnapshot(eng));
   }, [playSfx]);
@@ -1474,6 +1493,22 @@ export function FurryWhackMoleModal({
         }
         eng.lastCallout = `挥空啦！MISS · 连击重置`;
         spawnVfx('landSmoke', b.x, b.y + 4, '#94a3b8', '#e2e8f0', 0.85, 0.30);
+        for (let d = 0; d < 4; d++) {
+          const ang = -Math.PI * 0.2 - Math.random() * Math.PI * 0.6;
+          spawnKoiParticle(eng.koiParticles, {
+            kind: 'crystalShard',
+            x: b.x + (Math.random() - 0.5) * 14,
+            y: b.y + 2,
+            vx: Math.cos(ang) * (40 + Math.random() * 55),
+            vy: Math.sin(ang) * (40 + Math.random() * 55),
+            color: '#a8a29e',
+            coreColor: '#e7e5e4',
+            size: 3 + Math.random() * 1.5,
+            maxLife: 0.28 + Math.random() * 0.16,
+            gravity: 240,
+            drag: 0.94,
+          });
+        }
         pushPopup(b.x, b.y - 26, 'MISS', '#cbd5e1');
         playSfx(() => soundEngine.playSlash());
       } else if (b.critter === 'bomb_goblin') {
@@ -1492,6 +1527,15 @@ export function FurryWhackMoleModal({
 
         spawnVfx('weaponExplosion', b.x, b.y - 20, '#ef4444', '#fef08a', 1.45, 0.44);
         spawnBurstParticles(b.x, b.y - 20, ['#ef4444', '#f97316', '#fde047', '#1e293b'], 14, 170);
+        emitKoiExplosion(eng.koiParticles, b.x, b.y - 20, '#f97316', 1.35);
+        emitKoiBurst(eng.koiParticles, b.x, b.y - 20, '#ef4444', {
+          count: 10,
+          speed: 185,
+          coreColor: '#fef08a',
+          kind: 'crystalShard',
+          gravity: 260,
+          ringRadius: 30,
+        });
         pushPopup(b.x, b.y - 40, 'BOOM -35!', '#fda4af', '连击中断', true);
         playSfx(() => soundEngine.playHurt());
       } else {
@@ -1514,6 +1558,7 @@ export function FurryWhackMoleModal({
           eng.shakeTimer = 0.20;
           eng.shakeIntensity = 5;
           spawnBurstParticles(CANVAS_W / 2, 72, RAINBOW_COLORS, 20, 190);
+          emitKoiVictoryShower(eng.koiParticles, CANVAS_W / 2, 92, 32);
           pushPopup(CANVAS_W / 2, 118, '🔥 FEVER ×2!', '#fef08a', '12连击双倍得分', true);
           playSfx(() => soundEngine.playSecretUnlock());
         }
@@ -1530,6 +1575,15 @@ export function FurryWhackMoleModal({
             eng.lastCallout = `👑 敲击彩虹史莱姆王！剩余 ${b.hp}/${b.maxHp} HP (+${chipPts})`;
             spawnVfx('critImpact', b.x, b.y - 26, '#e879f9', '#fef08a', 1.15, 0.30);
             spawnBurstParticles(b.x, b.y - 26, RAINBOW_COLORS, 8, 120);
+            emitKoiBurst(eng.koiParticles, b.x, b.y - 26, '#e879f9', {
+              count: 10,
+              speed: 145,
+              coreColor: '#fef08a',
+              kind: 'crystalShard',
+              gravity: 220,
+              ringRadius: 24,
+              withPaw: eng.combo >= 3,
+            });
             pushPopup(b.x, b.y - 46, `+${chipPts}`, '#f0abfc', `HP ${b.hp}/${b.maxHp}`);
             playSfx(() => soundEngine.playHit());
           } else {
@@ -1553,6 +1607,16 @@ export function FurryWhackMoleModal({
             spawnVfx('magicNova', b.x, b.y - 24, '#e879f9', '#fef08a', 1.55, 0.48);
             spawnVfx('weaponExplosion', b.x, b.y - 22, '#f43f5e', '#ffffff', 1.25, 0.38);
             spawnBurstParticles(b.x, b.y - 26, RAINBOW_COLORS, 18, 185);
+            emitKoiBurst(eng.koiParticles, b.x, b.y - 24, '#e879f9', {
+              count: 16,
+              speed: 175,
+              coreColor: '#fef08a',
+              kind: 'crystalShard',
+              gravity: 220,
+              ringRadius: 34,
+              withPaw: true,
+            });
+            emitKoiVictoryShower(eng.koiParticles, b.x, b.y - 26, 28);
             pushPopup(
               b.x,
               b.y - 48,
@@ -1577,6 +1641,46 @@ export function FurryWhackMoleModal({
           eng.lastCallout = `🦊 命中黄金宝藏狐！+${pts}分 & 即得 +${spec.instantCoins} 🍯！`;
           spawnVfx('magicNova', b.x, b.y - 24, '#f59e0b', '#fef08a', 1.25, 0.38);
           spawnBurstParticles(b.x, b.y - 24, ['#fde047', '#f59e0b', '#ffffff'], 12, 155);
+          // Golden Fox jackpot: shockRing + starGlint + spinning goldCoins + glowing pawPrint + confettiRibbon!
+          emitKoiBurst(eng.koiParticles, b.x, b.y - 24, '#facc15', {
+            count: 14,
+            speed: 165,
+            coreColor: '#ffffff',
+            kind: 'starGlint',
+            gravity: 190,
+            ringRadius: 28,
+            withPaw: true,
+          });
+          for (let g = 0; g < 6; g++) {
+            const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+            const spd = 95 + Math.random() * 125;
+            spawnKoiParticle(eng.koiParticles, {
+              kind: 'goldCoin',
+              x: b.x + (Math.random() - 0.5) * 14,
+              y: b.y - 24,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              color: '#facc15',
+              coreColor: '#fef9c3',
+              size: 5 + Math.random() * 2,
+              maxLife: 0.7 + Math.random() * 0.38,
+              gravity: 250,
+              drag: 0.97,
+            });
+            spawnKoiParticle(eng.koiParticles, {
+              kind: 'confettiRibbon',
+              x: b.x + (Math.random() - 0.5) * 18,
+              y: b.y - 26,
+              vx: (Math.random() - 0.5) * 165,
+              vy: -95 - Math.random() * 95,
+              color: RAINBOW_COLORS[g % RAINBOW_COLORS.length],
+              coreColor: '#ffffff',
+              size: 4.5 + Math.random() * 2,
+              maxLife: 0.72 + Math.random() * 0.42,
+              gravity: 190,
+              drag: 0.95,
+            });
+          }
           pushPopup(
             b.x,
             b.y - 42,
@@ -1599,6 +1703,15 @@ export function FurryWhackMoleModal({
           eng.lastCallout = `⏱️ 命中发条时钟兔！+${pts}分 · 奖励时间 +${spec.bonusTime} 秒！`;
           spawnVfx('magicNova', b.x, b.y - 24, '#38bdf8', '#e0f2fe', 1.15, 0.36);
           spawnBurstParticles(b.x, b.y - 24, ['#38bdf8', '#7dd3fc', '#fde047'], 10, 140);
+          emitKoiBurst(eng.koiParticles, b.x, b.y - 24, '#38bdf8', {
+            count: 12,
+            speed: 150,
+            coreColor: '#e0f2fe',
+            kind: 'crystalShard',
+            gravity: 210,
+            ringRadius: 26,
+            withPaw: eng.combo >= 3,
+          });
           pushPopup(
             b.x,
             b.y - 42,
@@ -1629,6 +1742,15 @@ export function FurryWhackMoleModal({
             0.30
           );
           spawnBurstParticles(b.x, b.y - 22, ['#4ade80', '#86efac', '#fef08a'], 8, 125);
+          emitKoiBurst(eng.koiParticles, b.x, b.y - 22, nowFever ? '#facc15' : '#4ade80', {
+            count: 11,
+            speed: 140,
+            coreColor: '#ffffff',
+            kind: 'crystalShard',
+            gravity: 220,
+            ringRadius: 23,
+            withPaw: eng.combo >= 3,
+          });
           pushPopup(
             b.x,
             b.y - 38,
@@ -1637,6 +1759,28 @@ export function FurryWhackMoleModal({
             nowFever ? 'FEVER ×2' : undefined
           );
           playSfx(() => soundEngine.playHit());
+        }
+
+        // Combo >= 3 bonus celebration: spinning goldCoin + fluttering confettiRibbon!
+        if (eng.combo >= 3 && b.critter !== 'golden_fox') {
+          const ribbonCount = eng.combo >= FEVER_THRESHOLD ? 6 : 4;
+          for (let c = 0; c < ribbonCount; c++) {
+            const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+            const spd = 85 + Math.random() * 115;
+            spawnKoiParticle(eng.koiParticles, {
+              kind: c < 2 ? 'goldCoin' : 'confettiRibbon',
+              x: b.x + (Math.random() - 0.5) * 16,
+              y: b.y - 26,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              color: c < 2 ? '#facc15' : RAINBOW_COLORS[(eng.combo + c) % RAINBOW_COLORS.length],
+              coreColor: '#fef9c3',
+              size: c < 2 ? 4.8 : 4.5 + Math.random() * 1.8,
+              maxLife: 0.62 + Math.random() * 0.36,
+              gravity: c < 2 ? 240 : 185,
+              drag: c < 2 ? 0.97 : 0.95,
+            });
+          }
         }
       }
 
@@ -1859,7 +2003,7 @@ export function FurryWhackMoleModal({
         }
       }
 
-      // Update particles
+      // Update particles & koi-density micro-pixel VFX
       for (let i = eng.particles.length - 1; i >= 0; i--) {
         const pt = eng.particles[i];
         pt.life -= dt;
@@ -1871,6 +2015,7 @@ export function FurryWhackMoleModal({
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
       }
+      updateKoiParticles(eng.koiParticles, dt);
 
       // Update popups
       for (let i = eng.popups.length - 1; i >= 0; i--) {
@@ -1931,12 +2076,13 @@ export function FurryWhackMoleModal({
             drawToyMallet(ctx, swing);
           }
 
-          // Draw crisp pixel particles
+          // Draw crisp pixel particles & koi-density micro-pixel particle layer
           for (const pt of eng.particles) {
             const s = pt.size;
             rect(ctx, pt.x - 1, pt.y - 1, s + 2, s + 2, '#0f172a');
             rect(ctx, pt.x, pt.y, s, s, pt.color);
           }
+          renderKoiParticles(ctx, eng.koiParticles, now);
 
           // Draw floating score / feedback popups (crisp dark pixel drop offset)
           ctx.textAlign = 'center';

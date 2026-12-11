@@ -11,6 +11,16 @@ import {
 } from 'lucide-react';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import {
+  emitKoiBurst,
+  emitKoiElectricHit,
+  emitKoiTrail,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 
 // ---------------------------------------------------------------------------
 // Props & Constants
@@ -686,6 +696,8 @@ interface PinballGameState {
   bannerTimer: number;
 
   particles: SparkParticle[];
+  koiParticles: KoiParticle[];
+  trailTick: number;
   rings: ShockwaveRing[];
   popups: FloatingScoreText[];
   ambient: AmbientSpec[];
@@ -826,6 +838,8 @@ function createInitialState(bestScore: number): PinballGameState {
     bannerTimer: 3.4,
 
     particles: [],
+    koiParticles: [],
+    trailTick: 0,
     rings: [],
     popups: [],
     ambient: createAmbientSpecs(),
@@ -1232,6 +1246,33 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       s.plungerRecoil = 1.0;
       synthRef.current?.playLaunch(effectiveCharge);
       spawnBurst(s, PLUNGER_BALL_X, chuteBall.y + 8, '#facc15', 10, 150, 0.5);
+      // Upward launch slashSpark + ember burst!
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 0.7;
+        const spd = 140 + Math.random() * 210 * effectiveCharge;
+        spawnKoiParticle(s.koiParticles, {
+          kind: i % 2 === 0 ? 'slashSpark' : 'ember',
+          x: PLUNGER_BALL_X + (Math.random() - 0.5) * 10,
+          y: chuteBall.y + 8,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          color: i % 2 === 0 ? '#facc15' : '#f97316',
+          coreColor: '#ffffff',
+          size: 4 + Math.random() * 2,
+          maxLife: 0.34 + Math.random() * 0.22,
+          gravity: i % 2 === 0 ? 90 : -30,
+          drag: 0.93,
+        });
+      }
+      spawnKoiParticle(s.koiParticles, {
+        kind: 'shockRing',
+        x: PLUNGER_BALL_X,
+        y: chuteBall.y + 6,
+        color: '#facc15',
+        coreColor: '#ffffff',
+        size: 18 + effectiveCharge * 10,
+        maxLife: 0.28,
+      });
     }
     s.plungerCharge = 0;
     syncHud();
@@ -1438,6 +1479,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       spawnBurst(s, PLAY_CENTER_X, 260, '#facc15', 28, 280, 0.7);
       spawnBurst(s, PLAY_CENTER_X, 260, '#38bdf8', 18, 220, 0.6);
       spawnRing(s, PLAY_CENTER_X, 260, 14, 150, '#facc15');
+      emitKoiVictoryShower(s.koiParticles, PLAY_CENTER_X, 260, 32);
+      emitKoiBurst(s.koiParticles, PLAY_CENTER_X, 260, '#facc15', {
+        kind: 'goldCoin',
+        coreColor: '#ffffff',
+        count: 14,
+        speed: 200,
+        ringRadius: 42,
+        withPaw: true,
+      });
 
       // Spawn 2 extra glowing balls (up to 3 active balls total in playfield)
       const currentPlayfieldCount = s.balls.filter((b) => b.inPlayfield).length;
@@ -1460,6 +1510,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           ringCooldowns: [0, 0],
         });
         spawnRing(s, spawnX, spawnY, 6, 46, '#c084fc');
+        emitKoiElectricHit(s.koiParticles, spawnX, spawnY, '#c084fc', 8);
       }
 
       // Grant brief 4s ball-save grace on Multiball start so chaos stays super fun!
@@ -1566,6 +1617,26 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           if (ny < -0.25 && ball.vy > -640) {
             ball.vy = Math.min(ball.vy, -580 - cp.t * 280);
           }
+          // Flipper launch velocity slashSpark + ember burst!
+          const s = stateRef.current;
+          const baseAng = Math.atan2(ball.vy, ball.vx);
+          for (let k = 0; k < 7; k++) {
+            const ang = baseAng + (Math.random() - 0.5) * 0.85;
+            const spd = 120 + Math.random() * 170;
+            spawnKoiParticle(s.koiParticles, {
+              kind: k % 2 === 0 ? 'slashSpark' : 'ember',
+              x: cp.x,
+              y: cp.y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              color: k % 2 === 0 ? '#facc15' : '#38bdf8',
+              coreColor: '#ffffff',
+              size: 3.8 + Math.random() * 2,
+              maxLife: 0.26 + Math.random() * 0.16,
+              gravity: k % 2 === 0 ? 70 : -25,
+              drag: 0.92,
+            });
+          }
         }
       }
     };
@@ -1610,7 +1681,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         }
       }
 
-      // Update particles
+      // Update particles & koi micro-pixel VFX
       for (let i = s.particles.length - 1; i >= 0; i--) {
         const pt = s.particles[i];
         pt.life -= dt;
@@ -1623,6 +1694,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         pt.vy += 240 * dt;
         pt.vx *= 0.97;
       }
+
+      updateKoiParticles(s.koiParticles, dt);
 
       // Update expanding shockwave rings
       for (let i = s.rings.length - 1; i >= 0; i--) {
@@ -1759,6 +1832,34 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               synthRef.current?.playSlingshot();
               addScore(s, 75, res.cx, res.cy - 10, '#f472b6');
               spawnBurst(s, res.cx, res.cy, '#f472b6', 10, 190, 0.35);
+              // Slingshot directional slashSpark + ember kick burst
+              const kickAng = Math.atan2(res.ny, res.nx);
+              spawnKoiParticle(s.koiParticles, {
+                kind: 'shockRing',
+                x: res.cx,
+                y: res.cy,
+                color: '#f472b6',
+                coreColor: '#ffffff',
+                size: 20,
+                maxLife: 0.26,
+              });
+              for (let k = 0; k < 9; k++) {
+                const ang = kickAng + (Math.random() - 0.5) * 1.1;
+                const spd = 125 + Math.random() * 165;
+                spawnKoiParticle(s.koiParticles, {
+                  kind: k % 2 === 0 ? 'slashSpark' : 'ember',
+                  x: res.cx,
+                  y: res.cy,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd,
+                  color: k % 2 === 0 ? '#f472b6' : '#fb923c',
+                  coreColor: '#fef08a',
+                  size: 4 + Math.random() * 2,
+                  maxLife: 0.3 + Math.random() * 0.18,
+                  gravity: k % 2 === 0 ? 85 : -30,
+                  drag: 0.92,
+                });
+              }
             }
           }
 
@@ -1799,6 +1900,38 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               addScore(s, bmp.points, bmp.x, bmp.y - bmp.r - 6, bmp.ringColor);
               spawnBurst(s, bmp.x + nx * bmp.r, bmp.y + ny * bmp.r, bmp.ringColor, 14, 230, 0.55);
               spawnRing(s, bmp.x, bmp.y, bmp.r, bmp.r + 36, bmp.ringColor);
+              // Bumper electric bounce: crackling micro-lightning arcs + dual shockRing + starGlint!
+              emitKoiElectricHit(
+                s.koiParticles,
+                bmp.x + nx * bmp.r,
+                bmp.y + ny * bmp.r,
+                bmp.ringColor,
+                10
+              );
+              spawnKoiParticle(s.koiParticles, {
+                kind: 'shockRing',
+                x: bmp.x,
+                y: bmp.y,
+                color: bmp.ringColor,
+                coreColor: '#ffffff',
+                size: bmp.r + 22,
+                maxLife: 0.32,
+              });
+              if (s.bumperCombo >= 4) {
+                spawnKoiParticle(s.koiParticles, {
+                  kind: 'pawPrint',
+                  x: bmp.x,
+                  y: bmp.y - bmp.r * 0.6,
+                  vx: (Math.random() - 0.5) * 35,
+                  vy: -65,
+                  color: bmp.ringColor,
+                  coreColor: '#fef9c3',
+                  size: 8.5,
+                  maxLife: 0.68,
+                  gravity: 35,
+                  drag: 0.96,
+                });
+              }
             }
           }
 
@@ -1817,6 +1950,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               addScore(s, 250, dtg.x + dtg.normalX * 20, (dtg.y1 + dtg.y2) / 2, '#facc15', '★ TARGET');
               spawnBurst(s, dtg.x, (dtg.y1 + dtg.y2) / 2, '#facc15', 14, 210, 0.7);
               spawnRing(s, dtg.x, (dtg.y1 + dtg.y2) / 2, 6, 36, '#facc15');
+              emitKoiBurst(s.koiParticles, dtg.x, (dtg.y1 + dtg.y2) / 2, '#facc15', {
+                kind: 'goldCoin',
+                coreColor: '#fef08a',
+                count: 10,
+                speed: 155,
+                ringRadius: 24,
+                withPaw: true,
+              });
+              emitKoiVictoryShower(s.koiParticles, dtg.x + dtg.normalX * 6, (dtg.y1 + dtg.y2) / 2, 10);
 
               if (downCount === 4) {
                 triggerMultiball(s);
@@ -1835,6 +1977,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 const litCount = s.rolloversLit.filter(Boolean).length;
                 addScore(s, 120, ro.x, ro.y - 16, '#22d3ee', ro.letter);
                 spawnBurst(s, ro.x, ro.y, '#22d3ee', 10, 140, 0.5);
+                emitKoiBurst(s.koiParticles, ro.x, ro.y, '#22d3ee', {
+                  kind: 'starGlint',
+                  coreColor: '#ffffff',
+                  count: 8,
+                  speed: 120,
+                  gravity: 40,
+                  ringRadius: 18,
+                });
 
                 if (litCount === 3) {
                   // Advance Multiplier: ×1 -> ×2 -> ×3 -> ×5 + 500 bonus!
@@ -1851,6 +2001,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   s.bannerColor = '#22d3ee';
                   s.bannerTimer = 2.8;
                   spawnRing(s, PLAY_CENTER_X, 126, 16, 95, '#22d3ee');
+                  emitKoiVictoryShower(s.koiParticles, PLAY_CENTER_X, 126, 22);
                 } else {
                   synthRef.current?.playRollover(litCount);
                 }
@@ -1874,6 +2025,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   addScore(s, 300, ring.x, ring.y - 16, '#fde047', '✦ GOLD RING');
                   spawnBurst(s, ring.x, ring.y, '#fde047', 14, 190, 0.8);
                   spawnRing(s, ring.x, ring.y, ring.r, ring.r + 32, '#fde047');
+                  emitKoiBurst(s.koiParticles, ring.x, ring.y, '#facc15', {
+                    kind: 'goldCoin',
+                    coreColor: '#ffffff',
+                    count: 10,
+                    speed: 155,
+                    ringRadius: 26,
+                    withPaw: true,
+                  });
+                  emitKoiVictoryShower(s.koiParticles, ring.x, ring.y, 16);
                 }
               }
             }
@@ -1899,6 +2059,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             synthRef.current?.playShieldSave();
             spawnBurst(s, ball.x, 616, '#22d3ee', 16, 210, 0.6);
             spawnRing(s, ball.x, 616, 8, 48, '#22d3ee');
+            emitKoiElectricHit(s.koiParticles, ball.x, 616, '#22d3ee', 10);
             spawnPopup(s, ball.x, 594, '🛡️ BALL SAVED!', '#22d3ee', 1.15);
           }
 
@@ -1953,10 +2114,22 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       }
 
       // Record motion trails & handle drained balls
+      s.trailTick += 1;
+      const activeTheme = PINBALL_THEMES[themeRef.current];
       for (let i = s.balls.length - 1; i >= 0; i--) {
         const ball = s.balls[i];
         ball.trail.push({ x: ball.x, y: ball.y });
         if (ball.trail.length > 10) ball.trail.shift();
+
+        // Continuous fast pinball velocity trail (slashSpark + high-speed starGlint)
+        const spd = Math.hypot(ball.vx, ball.vy);
+        if (spd > 150 && s.trailTick % 2 === 0) {
+          const trailCol = ball.isExtra ? '#facc15' : activeTheme.ballEdge;
+          emitKoiTrail(s.koiParticles, ball.x, ball.y, trailCol, 'slashSpark', spd > 650 ? 4.0 : 3.2);
+          if (spd > 680 && s.trailTick % 4 === 0) {
+            emitKoiTrail(s.koiParticles, ball.x, ball.y, '#fef08a', 'starGlint', 3.4);
+          }
+        }
 
         if (ball.y > CANVAS_H + 22) {
           s.balls.splice(i, 1);
@@ -1997,7 +2170,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       }
     };
 
-    const drawTable = (ctx: CanvasRenderingContext2D) => {
+    const drawTable = (ctx: CanvasRenderingContext2D, nowMs: number) => {
       const s = stateRef.current;
       const theme = PINBALL_THEMES[themeRef.current];
 
@@ -2635,7 +2808,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         ctx.fillRect(Math.round(ball.x - 4), Math.round(ball.y - 4), 3, 3);
       }
 
-      // 14. Spark & Pixel Star Particles
+      // 14. Spark, Pixel Star & Koi-Density Micro-Pixel Particles
       for (const pt of s.particles) {
         const alpha = clamp(pt.life / pt.maxLife, 0, 1);
         ctx.save();
@@ -2651,6 +2824,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         }
         ctx.restore();
       }
+      renderKoiParticles(ctx, s.koiParticles, nowMs);
 
       // 15. Floating Score Popups
       for (const pop of s.popups) {
@@ -2706,7 +2880,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       if (canvas) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          drawTable(ctx);
+          drawTable(ctx, now);
         }
       }
 

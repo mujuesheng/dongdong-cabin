@@ -20,6 +20,17 @@ import {
   type PixelfxEffectEntity,
   type PixelfxKind,
 } from '../lib/pixelfxKineticVfx';
+import {
+  emitKoiBurst,
+  emitKoiElectricHit,
+  emitKoiExplosion,
+  emitKoiTrail,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 
@@ -1140,6 +1151,8 @@ export function FurrySpaceInvadersModal({
     enemyBullets: [] as EnemyBullet[],
     drops: [] as PowerUpDrop[],
     particles: [] as SparkParticle[],
+    koiParticles: [] as KoiParticle[],
+    trailTick: 0,
     fxList: [] as PixelfxEffectEntity[],
     shockwaves: [] as ShockwaveRing[],
     floaters: [] as FloatingLabel[],
@@ -1360,6 +1373,8 @@ export function FurrySpaceInvadersModal({
       s.enemyBullets = [];
       s.drops = [];
       s.particles = [];
+      s.koiParticles = [];
+      s.trailTick = 0;
       s.fxList = [];
       s.shockwaves = [];
       s.floaters = [];
@@ -1416,6 +1431,7 @@ export function FurrySpaceInvadersModal({
     });
 
     spawnPixelfx('magicNova', s.playerX, s.playerY, '#38bdf8', '#fde047', 1.8, 0.46);
+    emitKoiElectricHit(s.koiParticles, s.playerX, s.playerY, '#38bdf8', 12);
     spawnFloater(s.playerX, s.playerY - 26, '⚡ 星穹清屏星爆弹!', '#fef08a', 1.25);
 
     // Clear all enemy bullets -> convert to score sparks!
@@ -1450,7 +1466,20 @@ export function FurrySpaceInvadersModal({
         const mult = s.combo >= 14 ? 3 : s.combo >= 6 ? 2 : 1;
         s.score += enemy.points * mult;
         spawnSparks(enemy.x, enemy.y, ['#fde047', '#38bdf8', '#f472b6', '#ffffff'], 12, 1.15);
+        emitKoiExplosion(
+          s.koiParticles,
+          enemy.x,
+          enemy.y,
+          enemy.kind === 'boss' ? '#ef4444' : '#38bdf8',
+          enemy.kind === 'boss' ? 1.7 : 0.95
+        );
+        if (enemy.kind === 'boss') {
+          emitKoiVictoryShower(s.koiParticles, enemy.x, enemy.y, 32);
+        }
       } else {
+        if (enemy.kind === 'boss') {
+          emitKoiElectricHit(s.koiParticles, enemy.x, enemy.y, '#38bdf8', 8);
+        }
         survivors.push(enemy);
       }
     }
@@ -1485,6 +1514,8 @@ export function FurrySpaceInvadersModal({
     s.enemyBullets = [];
     s.drops = [];
     s.particles = [];
+    s.koiParticles = [];
+    s.trailTick = 0;
     s.fxList = [];
     s.shockwaves = [];
     s.floaters = [];
@@ -1613,6 +1644,15 @@ export function FurrySpaceInvadersModal({
       const meta = POWERUP_META[drop.kind];
       spawnPixelfx('magicNova', s.playerX, s.playerY, meta.color, meta.light, 1.0, 0.34);
       spawnSparks(s.playerX, s.playerY, [meta.color, meta.light, '#ffffff'], 10, 0.9);
+      emitKoiBurst(s.koiParticles, s.playerX, s.playerY, meta.color, {
+        kind: 'starGlint',
+        coreColor: meta.light,
+        count: 12,
+        speed: 135,
+        gravity: 20,
+        ringRadius: 24,
+        withPaw: drop.kind === 'wingman',
+      });
 
       switch (drop.kind) {
         case 'spread': {
@@ -1670,6 +1710,15 @@ export function FurrySpaceInvadersModal({
         triggerShake(5, 0.22);
         playSfx('dash');
         spawnPixelfx('magicNova', s.playerX, s.playerY, '#10b981', '#a7f3d0', 1.2, 0.36);
+        emitKoiElectricHit(s.koiParticles, s.playerX, s.playerY, '#34d399', 10);
+        emitKoiBurst(s.koiParticles, s.playerX, s.playerY, '#10b981', {
+          kind: 'crystalShard',
+          coreColor: '#a7f3d0',
+          count: 8,
+          speed: 130,
+          gravity: 0,
+          ringRadius: 26,
+        });
         spawnFloater(s.playerX, s.playerY - 24, '🛡️ 护盾抵挡!', '#a7f3d0', 1.15);
         // Clear bullets right around player for fairness
         s.enemyBullets = s.enemyBullets.filter(
@@ -1689,6 +1738,8 @@ export function FurrySpaceInvadersModal({
       playSfx('hurt');
       spawnPixelfx('weaponExplosion', s.playerX, s.playerY, '#ef4444', '#fde047', 1.25, 0.38);
       spawnSparks(s.playerX, s.playerY, ['#ef4444', '#f97316', '#fde047', '#ffffff'], 16, 1.15);
+      emitKoiElectricHit(s.koiParticles, s.playerX, s.playerY, '#ef4444', 10);
+      emitKoiElectricHit(s.koiParticles, s.playerX, s.playerY, '#f59e0b', 6);
 
       // Clear bullets within rescue radius so player never gets double-hit
       s.enemyBullets = s.enemyBullets.filter(
@@ -1728,6 +1779,10 @@ export function FurrySpaceInvadersModal({
         spawnPixelfx('magicNova', enemy.x - 56, enemy.y + 8, '#a855f7', '#f8fafc', 1.4, 0.48);
         spawnPixelfx('weaponExplosion', enemy.x + 56, enemy.y + 8, '#f97316', '#fef08a', 1.4, 0.48);
         spawnSparks(enemy.x, enemy.y, ['#ef4444', '#facc15', '#c084fc', '#38bdf8', '#ffffff'], 34, 1.5);
+        emitKoiExplosion(s.koiParticles, enemy.x, enemy.y, '#ef4444', 1.85);
+        emitKoiExplosion(s.koiParticles, enemy.x - 56, enemy.y + 8, '#a855f7', 1.25);
+        emitKoiExplosion(s.koiParticles, enemy.x + 56, enemy.y + 8, '#f97316', 1.25);
+        emitKoiVictoryShower(s.koiParticles, enemy.x, enemy.y, 34);
         spawnFloater(enemy.x, enemy.y, `👑 BOSS击破 +${gained}`, '#fef08a', 1.3);
         // Clear all boss bullets on defeat!
         for (const b of s.enemyBullets) {
@@ -1754,6 +1809,22 @@ export function FurrySpaceInvadersModal({
           0.32
         );
         spawnSparks(enemy.x, enemy.y, [outer, '#fde047', '#ffffff'], enemy.kind === 'cruiser' ? 14 : 8, 1.0);
+        emitKoiExplosion(
+          s.koiParticles,
+          enemy.x,
+          enemy.y,
+          outer,
+          enemy.kind === 'cruiser' ? 1.3 : 0.9
+        );
+        emitKoiBurst(s.koiParticles, enemy.x, enemy.y, outer, {
+          kind: 'crystalShard',
+          coreColor: '#fef08a',
+          count: enemy.kind === 'cruiser' ? 12 : 7,
+          speed: 145,
+          gravity: 40,
+          ringRadius: enemy.kind === 'cruiser' ? 28 : 18,
+          withPaw: s.combo >= 8 && s.combo % 4 === 0,
+        });
         if (enemy.kind === 'cruiser') {
           triggerShake(4, 0.16);
           spawnFloater(enemy.x, enemy.y - 8, `+${gained}`, '#e9d5ff', 1.05);
@@ -1859,6 +1930,21 @@ export function FurrySpaceInvadersModal({
           }
           playSfx('slash');
         }
+        // Crisp muzzle flash micro-sparks on every shot volley
+        const muzzleCol = isLaser ? '#06b6d4' : s.shotLevel >= 2 ? '#fde047' : '#38bdf8';
+        emitKoiTrail(s.koiParticles, px, py - 2, muzzleCol, 'slashSpark', isLaser ? 4.2 : 3.2);
+        spawnKoiParticle(s.koiParticles, {
+          kind: 'starGlint',
+          x: px,
+          y: py - 4,
+          vx: (Math.random() - 0.5) * 44,
+          vy: -110 - Math.random() * 60,
+          color: muzzleCol,
+          coreColor: '#ffffff',
+          size: isLaser ? 4.4 : 3.2,
+          maxLife: 0.16,
+          drag: 0.88,
+        });
       }
 
       // Wingman drones fire synced mini-bolts!
@@ -1887,6 +1973,11 @@ export function FurrySpaceInvadersModal({
           st.y = -8;
           st.x = Math.random() * CANVAS_W;
         }
+      }
+
+      // Keep koi victory/explosion particles cascading smoothly except when paused
+      if (s.phase !== 'paused') {
+        updateKoiParticles(s.koiParticles, dt);
       }
 
       if (s.phase !== 'playing') return;
@@ -1983,6 +2074,8 @@ export function FurrySpaceInvadersModal({
             triggerShake(8, 0.35);
             playSfx('unlock');
             spawnPixelfx('magicNova', e.x, e.y, '#ef4444', '#fef08a', 1.8, 0.5);
+            emitKoiExplosion(s.koiParticles, e.x, e.y, '#f43f5e', 1.45);
+            emitKoiElectricHit(s.koiParticles, e.x, e.y, '#fde047', 12);
             spawnFloater(e.x, e.y + 44, '⚠️ 母体核心过载 · PHASE 2!', '#fda4af', 1.25);
             // Brief fair clear of stray bullets on phase shift
             s.enemyBullets = [];
@@ -2254,11 +2347,28 @@ export function FurrySpaceInvadersModal({
       }
 
       // 4. Update Player Bullets & Collisions with Enemies
+      s.trailTick += 1;
       const nextPlayerBullets: PlayerBullet[] = [];
-      for (const b of s.playerBullets) {
+      for (let bIdx = 0; bIdx < s.playerBullets.length; bIdx++) {
+        const b = s.playerBullets[bIdx];
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         if (b.y < -34 || b.x < -20 || b.x > CANVAS_W + 20) continue;
+
+        // Crisp velocity-aligned bullet trails (throttled neatly for locked 60fps)
+        if (
+          (b.piercing && s.trailTick % 2 === 0) ||
+          (!b.piercing && !b.isWingman && (s.trailTick + bIdx) % 4 === 0)
+        ) {
+          emitKoiTrail(
+            s.koiParticles,
+            b.x,
+            b.y + b.h * 0.4,
+            b.color,
+            'slashSpark',
+            b.piercing ? 3.8 : 2.6
+          );
+        }
 
         let consumed = false;
         for (let i = s.enemies.length - 1; i >= 0; i--) {
@@ -2283,8 +2393,19 @@ export function FurrySpaceInvadersModal({
             if (e.hp <= 0) {
               s.enemies.splice(i, 1);
               handleEnemyDefeated(e);
-            } else if (!b.piercing && e.kind === 'boss' && Math.random() < 0.25) {
-              spawnPixelfx('critImpact', b.x, b.y, '#f43f5e', '#fde047', 0.7, 0.18);
+            } else if (e.kind === 'boss') {
+              emitKoiElectricHit(
+                s.koiParticles,
+                b.x,
+                b.y,
+                b.piercing ? '#06b6d4' : '#f43f5e',
+                b.piercing ? 7 : 5
+              );
+              if (!b.piercing && Math.random() < 0.25) {
+                spawnPixelfx('critImpact', b.x, b.y, '#f43f5e', '#fde047', 0.7, 0.18);
+              }
+            } else if (b.piercing || e.kind === 'cruiser') {
+              emitKoiTrail(s.koiParticles, b.x, b.y, b.color, 'slashSpark', 3.4);
             }
 
             if (consumed) break;
@@ -2376,6 +2497,8 @@ export function FurrySpaceInvadersModal({
           s.victoryClearedWave = 5;
           s.phase = 'victory';
           s.waveClearPending = false;
+          emitKoiVictoryShower(s.koiParticles, CANVAS_W * 0.28, CANVAS_H * 0.44, 24);
+          emitKoiVictoryShower(s.koiParticles, CANVAS_W * 0.72, CANVAS_H * 0.44, 24);
           playSfx('unlock');
           syncHudNow();
           return;
@@ -2384,6 +2507,7 @@ export function FurrySpaceInvadersModal({
           s.waveBannerTimer = 1.9;
           s.waveBannerTitle = `✨ WAVE ${clearedWave} CLEAR!`;
           s.waveBannerSub = `🍯 获得 +${reward} 蜜罐币${bombMsg}`;
+          emitKoiVictoryShower(s.koiParticles, CANVAS_W / 2, CANVAS_H * 0.44, 26);
           spawnFloater(CANVAS_W / 2, CANVAS_H * 0.44, `+${reward} 🍯 蜜罐币${bombMsg}`, '#fde047', 1.2);
           syncHudNow();
         }
@@ -2504,13 +2628,14 @@ export function FurrySpaceInvadersModal({
         drawEnemyBullet(ctx, b, nowSec);
       }
 
-      // 9. Pixel Sparks & Kinetic Pixelfx Explosions
+      // 9. Pixel Sparks, Kinetic Pixelfx Explosions & Koi-Density Micro-Pixel Particles
       for (const p of s.particles) {
         pxRect(ctx, snap2(p.x), snap2(p.y), p.size, p.size, p.color);
       }
       for (const fx of s.fxList) {
         drawPixelfxEffect(ctx, fx, nowMs);
       }
+      renderKoiParticles(ctx, s.koiParticles, nowMs);
 
       // 10. Floating Score / Power-Up Labels
       for (const fl of s.floaters) {

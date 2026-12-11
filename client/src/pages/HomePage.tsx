@@ -226,24 +226,24 @@ export function HomePage() {
   return (
     <div className="mx-auto max-w-6xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
       {/* Hero section */}
-      <section className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-gradient-to-br from-white via-indigo-50/40 to-stone-100/70 p-5 shadow-xs sm:p-9 dark:border-zinc-800 dark:from-zinc-900 dark:via-indigo-950/20 dark:to-zinc-900">
+      <section className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-gradient-to-br from-white via-indigo-50/40 to-stone-100/70 p-4 shadow-xs sm:p-9 dark:border-zinc-800 dark:from-zinc-900 dark:via-indigo-950/20 dark:to-zinc-900">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div className="min-w-0 max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-indigo-50/90 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300">
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>开放查阅 · 支持在线阅读与文件下载</span>
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-indigo-200/80 bg-indigo-50/90 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300">
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">开放查阅 · 支持在线阅读与文件下载</span>
             </div>
-            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-4xl dark:text-zinc-50">
+            <h1 className="mt-3.5 text-2xl font-extrabold tracking-tight text-zinc-900 sm:mt-4 sm:text-4xl dark:text-zinc-50">
               {settings?.site_title || '个人知识库'}
             </h1>
-            <p className="mt-2.5 text-sm leading-relaxed text-zinc-600 sm:text-base dark:text-zinc-400">
+            <p className="mt-2 text-sm leading-relaxed text-zinc-600 sm:mt-2.5 sm:text-base dark:text-zinc-400">
               {settings?.site_subtitle || '记录学习笔记、整理技术文档与开放资料下载'}
             </p>
           </div>
 
           <Link
             to="/"
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border-2 border-amber-950 bg-amber-300 px-4 py-2 text-xs font-black tracking-wide text-amber-950 shadow-[3px_3px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[4px_4px_0_0_#451a03] active:translate-y-0 active:shadow-[1px_1px_0_0_#451a03] dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[3px_3px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
+            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border-2 border-amber-950 bg-amber-300 px-4 py-2 text-xs font-black tracking-wide text-amber-950 shadow-[3px_3px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[4px_4px_0_0_#451a03] active:translate-y-0 active:shadow-[1px_1px_0_0_#451a03] dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[3px_3px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
           >
             <span>🏡</span>
             <span>返回像素小屋</span>
@@ -251,7 +251,7 @@ export function HomePage() {
         </div>
 
         {/* Search bar */}
-        <div className="mt-6 flex max-w-3xl flex-col gap-3 sm:flex-row">
+        <div className="mt-5 flex max-w-3xl flex-col gap-2.5 sm:mt-6 sm:flex-row sm:gap-3">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
@@ -259,13 +259,14 @@ export function HomePage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索笔记标题、正文关键词或标签..."
-              className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pr-9 pl-10 text-sm text-zinc-900 shadow-2xs outline-none transition-all placeholder:text-zinc-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="min-h-[42px] w-full rounded-xl border border-zinc-200 bg-white py-2.5 pr-10 pl-10 text-sm text-zinc-900 shadow-2xs outline-none transition-all placeholder:text-zinc-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                aria-label="清空搜索"
+                className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -273,7 +274,7 @@ export function HomePage() {
           </div>
           <Link
             to="/resources"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 shadow-2xs transition-colors hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-600"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 shadow-2xs transition-colors hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-600"
           >
             <FolderDown className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
             <span>浏览资料下载库</span>
@@ -310,7 +311,7 @@ export function HomePage() {
         <div className="min-w-0 lg:col-span-8 xl:col-span-9">
           {/* Grade & Category quick-filter panel */}
           <div className="rounded-2xl border border-zinc-200/90 bg-white p-3.5 shadow-2xs sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
               {GRADE_FILTERS.map((grade) => {
                 const active = selectedGrade === grade.id;
                 return (
@@ -318,7 +319,7 @@ export function HomePage() {
                     key={grade.id}
                     type="button"
                     onClick={() => handleSelectGrade(grade.id)}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm ${
+                    className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all sm:min-h-0 sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm ${
                       active
                         ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-500'
                         : 'border-zinc-200/90 bg-zinc-50/80 text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 dark:border-zinc-700/80 dark:bg-zinc-800/70 dark:text-zinc-200 dark:hover:border-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300'
@@ -340,45 +341,54 @@ export function HomePage() {
               })}
             </div>
 
-            {/* Category pills */}
+            {/* Category pills (horizontal scroll strip on mobile, multi-row wrap on >= sm) */}
             {visibleCategories.length > 0 && (
-              <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-3.5 sm:gap-2 dark:border-zinc-800">
-                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">课程分类：</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory('all')}
-                  className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-                    selectedCategory === 'all'
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                      : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
-                  }`}
-                >
-                  <span className="truncate">{currentGradeMeta.allCatLabel}</span>
-                  <span className="shrink-0 tabular-nums opacity-75">{gradeCounts[selectedGrade]}</span>
-                </button>
-                {visibleCategories.map((cat) => (
+              <div className="mt-3 border-t border-zinc-100 pt-3 sm:mt-3.5 sm:pt-3.5 dark:border-zinc-800">
+                <div className="mb-1.5 flex items-center justify-between sm:hidden">
+                  <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                    课程分类（左右滑动筛选）
+                  </span>
+                </div>
+                <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+                  <span className="hidden text-xs font-medium text-zinc-500 sm:inline dark:text-zinc-400">
+                    课程分类：
+                  </span>
                   <button
-                    key={cat.id}
                     type="button"
-                    onClick={() => setSelectedCategory(String(cat.id))}
-                    className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-                      selectedCategory === String(cat.id)
-                        ? 'bg-indigo-600 text-white'
-                        : 'border border-zinc-200 bg-white text-zinc-600 hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-700'
+                    onClick={() => setSelectedCategory('all')}
+                    className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
+                      selectedCategory === 'all'
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
                     }`}
                   >
-                    <span className="truncate">{cat.name}</span>
-                    {typeof cat.note_count === 'number' && (
-                      <span className="shrink-0 tabular-nums opacity-75">{cat.note_count}</span>
-                    )}
+                    <span>{currentGradeMeta.allCatLabel}</span>
+                    <span className="shrink-0 tabular-nums opacity-75">{gradeCounts[selectedGrade]}</span>
                   </button>
-                ))}
+                  {visibleCategories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategory(String(cat.id))}
+                      className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
+                        selectedCategory === String(cat.id)
+                          ? 'bg-indigo-600 text-white'
+                          : 'border border-zinc-200 bg-white text-zinc-600 hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-700'
+                      }`}
+                    >
+                      <span>{cat.name}</span>
+                      {typeof cat.note_count === 'number' && (
+                        <span className="shrink-0 tabular-nums opacity-75">{cat.note_count}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
             {/* Smart Sort Bar & Status/Reset Row */}
-            <div className="mt-3.5 flex flex-col gap-2.5 border-t border-zinc-100 pt-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between dark:border-zinc-800">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="mt-3 flex flex-col gap-2.5 border-t border-zinc-100 pt-3 sm:mt-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:pt-3.5 dark:border-zinc-800">
+              <div className="flex min-w-0 items-center gap-2">
                 <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   <ArrowUpDown className="h-3.5 w-3.5" />
                   <span>排序：</span>
@@ -386,7 +396,7 @@ export function HomePage() {
                 <div
                   role="group"
                   aria-label="笔记排序方式"
-                  className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-zinc-200/90 bg-zinc-50/90 p-1 dark:border-zinc-700/80 dark:bg-zinc-800/70"
+                  className="no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-zinc-200/90 bg-zinc-50/90 p-1 sm:flex-wrap sm:overflow-visible dark:border-zinc-700/80 dark:bg-zinc-800/70"
                 >
                   {SORT_OPTIONS.map((opt) => {
                     const active = sortMode === opt.id;
@@ -396,7 +406,7 @@ export function HomePage() {
                         type="button"
                         onClick={() => setSortMode(opt.id)}
                         aria-pressed={active}
-                        className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
+                        className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-all sm:min-h-0 ${
                           active
                             ? 'bg-indigo-600 text-white shadow-xs dark:bg-indigo-500'
                             : 'text-zinc-600 hover:bg-white hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-700/80 dark:hover:text-zinc-100'
@@ -540,19 +550,19 @@ export function HomePage() {
                       )}
                     </div>
 
-                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <div className="flex w-full shrink-0 items-center gap-2 sm:ml-auto sm:w-auto">
                       <a
                         href={getNoteDownloadUrl(note.id)}
                         download={`${note.title}.md`}
                         title="直接下载该笔记 (.md)"
-                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/40"
+                        className="inline-flex min-h-[38px] flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 sm:min-h-0 sm:flex-initial sm:px-2.5 sm:py-1 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/40"
                       >
                         <Download className="h-3.5 w-3.5" />
                         下载 .md
                       </a>
                       <Link
                         to={`/notes/${note.id}`}
-                        className="inline-flex shrink-0 items-center whitespace-nowrap rounded-lg bg-zinc-900 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-indigo-600 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-indigo-400 dark:hover:text-white"
+                        className="inline-flex min-h-[38px] flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-600 sm:min-h-0 sm:flex-initial sm:px-3 sm:py-1 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-indigo-400 dark:hover:text-white"
                       >
                         阅读全文
                       </Link>

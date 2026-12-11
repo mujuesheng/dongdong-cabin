@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Maximize2, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Eye, Maximize2, X } from 'lucide-react';
 import type { FloorMap, RoguelikeRoomDef, RoomKind } from '../lib/roguelikeDungeon';
 import { soundEngine } from '../lib/sound';
 
@@ -219,6 +219,7 @@ export function DungeonMiniMap({
   onToggleExpand,
   onFastTravel,
 }: DungeonMiniMapProps) {
+  const [touchOpaque, setTouchOpaque] = useState(false);
   const visitedSet = new Set(visitedIds);
   const dynamicChestSet = new Set(roomsWithUnopenedChest ?? []);
   const currentRoom = floorMap.rooms[currentRoomId] ?? floorMap.rooms[floorMap.startRoomId];
@@ -249,12 +250,12 @@ export function DungeonMiniMap({
   const cols = Math.max(1, maxGx - minGx + 1);
   const rows = Math.max(1, maxGy - minGy + 1);
 
-  const cellW = expanded ? 80 : 38;
-  const cellH = expanded ? 58 : 28;
-  const padX = expanded ? 28 : 14;
-  const padY = expanded ? 24 : 12;
-  const nodeW = expanded ? 58 : 28;
-  const nodeH = expanded ? 38 : 19;
+  const cellW = expanded ? 86 : 48;
+  const cellH = expanded ? 62 : 35;
+  const padX = expanded ? 30 : 16;
+  const padY = expanded ? 26 : 14;
+  const nodeW = expanded ? 62 : 36;
+  const nodeH = expanded ? 40 : 25;
   const svgW = cols * cellW + padX * 2;
   const svgH = rows * cellH + padY * 2;
 
@@ -289,17 +290,21 @@ export function DungeonMiniMap({
   const renderSvgMap = () => (
     <svg
       viewBox={`0 0 ${svgW} ${svgH}`}
-      className={expanded ? 'h-auto max-h-[60vh] w-full select-none' : 'block h-auto w-[148px] select-none'}
+      className={
+        expanded
+          ? 'h-auto max-h-[66vh] w-full select-none'
+          : 'block h-auto w-[212px] sm:w-[248px] select-none'
+      }
     >
-      {/* Subtle Blueprint Grid Background */}
+      {/* Subtle Translucent Blueprint Grid Background */}
       <rect
         x={0}
         y={0}
         width={svgW}
         height={svgH}
         rx={8}
-        fill="#070c18"
-        stroke="#1e293b"
+        fill={expanded ? '#070c18' : 'rgba(7, 12, 24, 0.56)'}
+        stroke={expanded ? '#1e293b' : 'rgba(56, 189, 248, 0.24)'}
         strokeWidth={1}
       />
 
@@ -358,7 +363,7 @@ export function DungeonMiniMap({
           stroke = '#38bdf8';
         }
 
-        const glyphScale = expanded ? 1.15 : 0.85;
+        const glyphScale = expanded ? 1.18 : 1.02;
         const glyphY = expanded ? (rm.kind === 'combat' && !isCombatWithLoot ? 0 : -5) : 0;
 
         let glyph: ReactNode = null;
@@ -531,11 +536,11 @@ export function DungeonMiniMap({
   if (expanded) {
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 backdrop-blur-xs"
         onClick={onToggleExpand}
       >
         <div
-          className="w-full max-w-2xl overflow-hidden rounded-2xl border-2 border-sky-400/70 bg-slate-950/95 text-slate-100 shadow-[0_0_40px_rgba(56,189,248,0.28)]"
+          className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-2 border-sky-400/70 bg-slate-950/95 text-slate-100 shadow-[0_0_40px_rgba(56,189,248,0.28)]"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-4 py-3">
@@ -622,37 +627,64 @@ export function DungeonMiniMap({
   }
 
   return (
-    <div className="rounded-xl border border-slate-500/70 bg-slate-950/75 p-1.5 shadow-lg backdrop-blur-xs">
-      <div className="mb-1 flex items-center justify-between gap-1.5">
+    <div
+      className={`group rounded-xl border p-2 shadow-lg transition-all duration-200 ease-out ${
+        touchOpaque
+          ? 'border-sky-400/75 bg-slate-950/92 opacity-100 shadow-[0_8px_28px_rgba(14,165,233,0.25)] backdrop-blur-sm'
+          : 'border-slate-400/40 bg-slate-950/45 opacity-35 backdrop-blur-[2px] hover:border-sky-400/75 hover:bg-slate-950/92 hover:opacity-100 hover:shadow-[0_8px_28px_rgba(14,165,233,0.25)] hover:backdrop-blur-sm focus-within:border-sky-400/75 focus-within:bg-slate-950/92 focus-within:opacity-100'
+      }`}
+    >
+      <div className="mb-1.5 flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex items-center gap-1 text-[9px] font-black text-sky-300">
-            <span className="rounded bg-sky-500/20 px-1 py-0.5 font-mono text-sky-200">
+          <div className="flex items-center gap-1.5 text-[10px] font-black text-sky-300">
+            <span className="rounded bg-sky-500/25 px-1.5 py-0.5 font-mono text-sky-100">
               {floorMap.floorCode}
             </span>
-            <span className="max-w-[78px] truncate text-slate-100">{currentRoom.name}</span>
+            <span className="max-w-[116px] sm:max-w-[140px] truncate text-slate-100">
+              {currentRoom.name}
+            </span>
           </div>
         </div>
-        <button
-          type="button"
-          title="放大本层地图 (M)"
-          onClick={() => {
-            soundEngine.playClick();
-            onToggleExpand();
-          }}
-          className="flex shrink-0 items-center gap-0.5 rounded border border-slate-700 bg-slate-900/85 px-1 py-0.5 text-[9px] font-bold text-slate-300 hover:border-sky-400 hover:text-white"
-        >
-          <Maximize2 className="h-2.5 w-2.5" />
-          M
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            title={touchOpaque ? '恢复默认半透明（不挡视线）' : '锁定不透明显示'}
+            onClick={() => {
+              soundEngine.playClick();
+              setTouchOpaque((prev) => !prev);
+            }}
+            className={`flex items-center justify-center rounded border px-1 py-0.5 text-[9px] font-bold transition-colors ${
+              touchOpaque
+                ? 'border-sky-400/80 bg-sky-500/25 text-sky-100'
+                : 'border-slate-700/80 bg-slate-900/75 text-slate-300 hover:border-sky-400 hover:text-white'
+            }`}
+          >
+            <Eye className="h-2.5 w-2.5" />
+          </button>
+          <button
+            type="button"
+            title="放大本层地图 (M)"
+            onClick={() => {
+              soundEngine.playClick();
+              onToggleExpand();
+            }}
+            className="flex shrink-0 items-center gap-0.5 rounded border border-slate-700/80 bg-slate-900/85 px-1.5 py-0.5 text-[9px] font-bold text-slate-200 hover:border-sky-400 hover:text-white"
+          >
+            <Maximize2 className="h-2.5 w-2.5" />
+            M
+          </button>
+        </div>
       </div>
 
       {renderSvgMap()}
 
-      <div className="mt-0.5 flex items-center justify-between text-[8px] font-bold text-slate-400">
+      <div className="mt-1 flex items-center justify-between text-[9px] font-bold text-slate-300/90">
         <span>
-          {visitedIds.length}/{floorMap.roomList.length} 房
+          已探 {visitedIds.length}/{floorMap.roomList.length} 房
         </span>
-        <span className="text-sky-300/80">点房传送</span>
+        <span className="text-sky-300/90">
+          {touchOpaque ? '已锁定显色 · 点房传送' : '悬停显色 · 点房传送'}
+        </span>
       </div>
     </div>
   );

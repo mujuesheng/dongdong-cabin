@@ -59,14 +59,14 @@ function AppShell() {
 
   if (isFullscreenWorld) {
     return (
-      <div className="h-screen w-screen overflow-hidden bg-[#1b1512] select-none">
+      <div className="world-viewport h-dvh w-screen overflow-hidden bg-[#1b1512] select-none">
         <CabinPage />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-stone-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-stone-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <Navbar />
       <main className="flex-1">
         <ErrorBoundary label="页面模块" resetKey={location.pathname}>

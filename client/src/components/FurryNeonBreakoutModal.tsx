@@ -17,6 +17,17 @@ import {
   type PixelfxEffectEntity,
   type PixelfxKind,
 } from '../lib/pixelfxKineticVfx';
+import {
+  emitKoiBurst,
+  emitKoiElectricHit,
+  emitKoiExplosion,
+  emitKoiTrail,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 
@@ -912,6 +923,8 @@ export function FurryNeonBreakoutModal({
     drops: [] as PowerUpDrop[],
     lasers: [] as LaserBolt[],
     particles: [] as DebrisParticle[],
+    koiParticles: [] as KoiParticle[],
+    trailTick: 0,
     fxList: [] as PixelfxEffectEntity[],
     floaters: [] as FloatingText[],
     stars: createBgStars(),
@@ -1074,6 +1087,8 @@ export function FurryNeonBreakoutModal({
       s.drops = [];
       s.lasers = [];
       s.particles = [];
+      s.koiParticles = [];
+      s.trailTick = 0;
       s.fxList = [];
       s.floaters = [];
       s.bricks = buildStageBricks(stageIdx, loop, allocId);
@@ -1238,6 +1253,22 @@ export function FurryNeonBreakoutModal({
       { x: leftX, y: PADDLE_Y - 6, vy: -LASER_SPEED },
       { x: rightX, y: PADDLE_Y - 6, vy: -LASER_SPEED }
     );
+    // Crisp neon turret muzzle flash sparks
+    for (const tx of [leftX, rightX]) {
+      emitKoiTrail(s.koiParticles, tx, PADDLE_Y - 8, '#e879f9', 'slashSpark', 3.5);
+      spawnKoiParticle(s.koiParticles, {
+        kind: 'starGlint',
+        x: tx,
+        y: PADDLE_Y - 10,
+        vx: (Math.random() - 0.5) * 36,
+        vy: -90 - Math.random() * 60,
+        color: '#f5d0fe',
+        coreColor: '#ffffff',
+        size: 3.8,
+        maxLife: 0.2,
+        drag: 0.9,
+      });
+    }
     playSfx('slash');
   }, [playSfx]);
 
@@ -1364,6 +1395,15 @@ export function FurryNeonBreakoutModal({
       const meta = POWERUP_META[drop.type];
       spawnPixelfx('magicNova', drop.x, PADDLE_Y, meta.color, meta.light, 0.95, 0.34);
       spawnDebris(drop.x, PADDLE_Y, [meta.color, meta.light, '#ffffff'], 10, 0.9);
+      emitKoiBurst(s.koiParticles, drop.x, PADDLE_Y, meta.color, {
+        kind: 'goldCoin',
+        coreColor: meta.light,
+        count: 8,
+        speed: 135,
+        ringRadius: 24,
+        withPaw: true,
+      });
+      emitKoiVictoryShower(s.koiParticles, drop.x, PADDLE_Y - 4, 14);
 
       switch (drop.type) {
         case 'multi': {
@@ -1472,6 +1512,9 @@ export function FurryNeonBreakoutModal({
       s.flashColor = stageMeta.accentHex;
       s.flashAlpha = 0.28;
       spawnPixelfx('magicNova', CANVAS_W / 2, CANVAS_H * 0.4, stageMeta.accentHex, '#ffffff', 1.65, 0.55);
+      emitKoiVictoryShower(s.koiParticles, CANVAS_W * 0.28, CANVAS_H * 0.46, 20);
+      emitKoiVictoryShower(s.koiParticles, CANVAS_W * 0.72, CANVAS_H * 0.46, 20);
+      emitKoiVictoryShower(s.koiParticles, CANVAS_W * 0.5, CANVAS_H * 0.36, 26);
 
       if (s.stageIndex === STAGES.length - 1 && s.loop === 0) {
         s.phase = 'victory';
@@ -1511,6 +1554,16 @@ export function FurryNeonBreakoutModal({
         spawnPixelfx('magicNova', cx - 32, cy, '#e879f9', '#ffffff', 1.35, 0.46);
         spawnPixelfx('magicNova', cx + 32, cy, '#38bdf8', '#ffffff', 1.35, 0.46);
         spawnDebris(cx, cy, ['#f43f5e', '#fbbf24', '#f8fafc', '#e879f9'], 34, 1.45);
+        emitKoiExplosion(s.koiParticles, cx, cy, '#f43f5e', 1.65);
+        emitKoiBurst(s.koiParticles, cx, cy, '#f43f5e', {
+          kind: 'crystalShard',
+          coreColor: '#fef08a',
+          count: 18,
+          speed: 190,
+          ringRadius: 40,
+          withPaw: true,
+        });
+        emitKoiVictoryShower(s.koiParticles, cx, cy, 28);
         spawnFloater(cx, cy, `👑 首领击破 +${earned}!`, '#fde047', 1.35);
 
         // Detonate remaining bricks in a victory sweep
@@ -1521,6 +1574,13 @@ export function FurryNeonBreakoutModal({
           const oy = other.y + other.h / 2;
           spawnPixelfx('critImpact', ox, oy, other.color, '#ffffff', 0.9, 0.28);
           spawnDebris(ox, oy, [other.color, other.highlight], 6, 0.9);
+          emitKoiBurst(s.koiParticles, ox, oy, other.color, {
+            kind: 'crystalShard',
+            coreColor: other.highlight,
+            count: 6,
+            speed: 120,
+            ringRadius: 16,
+          });
         }
         s.bricks = s.bricks.filter((b) => b.indestructible);
         handleStageCleared();
@@ -1535,6 +1595,15 @@ export function FurryNeonBreakoutModal({
         s.flashAlpha = Math.max(s.flashAlpha, 0.18);
         spawnPixelfx('weaponExplosion', cx, cy, '#f97316', '#fef08a', 1.55, 0.42);
         spawnDebris(cx, cy, ['#ef4444', '#fb923c', '#fde047', '#ffffff'], 20, 1.3);
+        emitKoiExplosion(s.koiParticles, cx, cy, '#f97316', 1.3);
+        emitKoiBurst(s.koiParticles, cx, cy, '#ef4444', {
+          kind: 'crystalShard',
+          coreColor: '#fef08a',
+          count: 10,
+          speed: 165,
+          ringRadius: 28,
+          withPaw: s.combo >= 3,
+        });
         spawnFloater(cx, cy - 4, `💥 BOOM +${earned}`, '#fde047', 1.2);
         maybeDropPowerUp(brick);
 
@@ -1576,6 +1645,14 @@ export function FurryNeonBreakoutModal({
           Math.random() * Math.PI
         );
         spawnDebris(cx, cy, [brick.color, brick.highlight, '#ffffff'], 9, 0.95);
+        emitKoiBurst(s.koiParticles, cx, cy, brick.color, {
+          kind: 'crystalShard',
+          coreColor: brick.highlight,
+          count: brick.kind === 'prism' ? 16 : 12,
+          speed: brick.kind === 'prism' ? 165 : 140,
+          ringRadius: brick.kind === 'prism' ? 26 : 20,
+          withPaw: s.combo >= 3,
+        });
         if (s.combo >= 3) {
           spawnFloater(cx, cy, `${s.combo}x +${earned}`, '#fde047', 1.05);
         } else {
@@ -1610,6 +1687,13 @@ export function FurryNeonBreakoutModal({
           0.7,
           0.18
         );
+        emitKoiElectricHit(
+          s.koiParticles,
+          brick.x + brick.w / 2,
+          brick.y + brick.h / 2,
+          '#cbd5e1',
+          5
+        );
         triggerShake(1.6, 0.06);
         return;
       }
@@ -1631,6 +1715,17 @@ export function FurryNeonBreakoutModal({
           0.22
         );
         spawnDebris(cx, cy, [brick.highlight, '#ffffff'], 4, 0.65);
+        if (brick.kind === 'boss') {
+          emitKoiElectricHit(s.koiParticles, cx, cy, '#fb7185', 7);
+        } else {
+          emitKoiBurst(s.koiParticles, cx, cy, brick.color, {
+            kind: 'crystalShard',
+            coreColor: brick.highlight,
+            count: 5,
+            speed: 95,
+            ringRadius: 13,
+          });
+        }
         triggerShake(brick.kind === 'boss' ? 3.5 : 1.5, 0.07);
         if (brick.kind === 'boss') {
           s.score += 65;
@@ -1788,6 +1883,8 @@ export function FurryNeonBreakoutModal({
         p.y += p.vy * dt;
       }
 
+      updateKoiParticles(s.koiParticles, dt);
+
       for (let i = s.fxList.length - 1; i >= 0; i--) {
         const fx = s.fxList[i];
         fx.life -= dt;
@@ -1944,6 +2041,7 @@ export function FurryNeonBreakoutModal({
       const targetSpeed = getBallSpeed(s.stageIndex, s.loop);
       const isFire = s.fireTimer > 0;
       const isMagnet = s.magnetTimer > 0;
+      s.trailTick += 1;
 
       for (let bIdx = s.balls.length - 1; bIdx >= 0; bIdx--) {
         const ball = s.balls[bIdx];
@@ -1963,6 +2061,24 @@ export function FurryNeonBreakoutModal({
         // Record crisp trail
         ball.trail.push({ x: ball.x, y: ball.y });
         if (ball.trail.length > 10) ball.trail.shift();
+
+        // Continuous subtle koi-density glittering ball trail (~every 2 frames)
+        if (s.trailTick % 2 === 0) {
+          const trailCol = isFire ? '#fb923c' : '#38bdf8';
+          const trailKind = isFire
+            ? 'ember'
+            : s.trailTick % 4 === 0
+              ? 'starGlint'
+              : 'slashSpark';
+          emitKoiTrail(
+            s.koiParticles,
+            ball.x,
+            ball.y,
+            trailCol,
+            trailKind,
+            isFire ? 3.8 : 3.2
+          );
+        }
 
         const moveDist = Math.hypot(ball.vx * dt, ball.vy * dt);
         const steps = Math.max(1, Math.ceil(moveDist / 4));
@@ -2023,6 +2139,7 @@ export function FurryNeonBreakoutModal({
               ball.vx = 0;
               ball.vy = 0;
               ball.y = PADDLE_Y - ball.radius - 1;
+              emitKoiElectricHit(s.koiParticles, ball.x, PADDLE_Y, '#22d3ee', 6);
               playSfx('click');
               break;
             } else {
@@ -2038,6 +2155,30 @@ export function FurryNeonBreakoutModal({
                 5,
                 0.55
               );
+              emitKoiElectricHit(
+                s.koiParticles,
+                ball.x,
+                PADDLE_Y,
+                isFire ? '#fb923c' : '#38bdf8',
+                7
+              );
+              for (let k = 0; k < 4; k++) {
+                const sa = bounceAngle + (Math.random() - 0.5) * 0.9;
+                const ss = 95 + Math.random() * 110;
+                spawnKoiParticle(s.koiParticles, {
+                  kind: 'slashSpark',
+                  x: ball.x,
+                  y: PADDLE_Y - 1,
+                  vx: Math.cos(sa) * ss,
+                  vy: Math.sin(sa) * ss,
+                  color: k % 2 === 0 ? '#f472b6' : '#38bdf8',
+                  coreColor: '#ffffff',
+                  size: 4,
+                  maxLife: 0.28 + Math.random() * 0.14,
+                  gravity: 80,
+                  drag: 0.92,
+                });
+              }
             }
           }
 
@@ -2590,10 +2731,11 @@ export function FurryNeonBreakoutModal({
       }
       ctx.globalAlpha = 1;
 
-      // 10. High-Juice Pixelfx Kinetic Bursts
+      // 10. High-Juice Pixelfx Kinetic Bursts + Koi-Density Micro-Pixel Particles
       for (const fx of s.fxList) {
         drawPixelfxEffect(ctx, fx, now);
       }
+      renderKoiParticles(ctx, s.koiParticles, now);
 
       // 11. Floating Pixel Score & Power-Up Texts
       for (const fl of s.floaters) {

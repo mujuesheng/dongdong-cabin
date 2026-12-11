@@ -21,6 +21,15 @@ import {
   type PixelfxEffectEntity,
   type PixelfxKind,
 } from '../lib/pixelfxKineticVfx';
+import {
+  emitKoiBurst,
+  emitKoiExplosion,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 
@@ -233,8 +242,11 @@ interface EngineState {
   rivals: RivalKart[];
   popups: FloatingPopup[];
   fx: PixelfxEffectEntity[];
+  koiParticles: KoiParticle[];
   confetti: ConfettiBit[];
   petals: SakuraPetal[];
+  exhaustAccum: number;
+  finishFireworkAccum: number;
   nextId: number;
   // Player state
   playerZ: number;
@@ -737,8 +749,11 @@ function createInitialEngine(trackId: TrackId): EngineState {
     rivals: built.rivals,
     popups: [],
     fx: [],
+    koiParticles: [],
     confetti: [],
     petals: built.petals,
+    exhaustAccum: 0,
+    finishFireworkAccum: 0,
     nextId: 1000,
     playerZ: PLAYER_Z_OFFSET + 200,
     playerX: 0,
@@ -1834,6 +1849,19 @@ export function FurryPixelRacerModal({
       });
     }
     spawnVfx('magicNova', CANVAS_W / 2, CANVAS_H * 0.45, cfg.accentColor, '#fde047', 1.45, 0);
+    // Koi-density victory shower: spinning gold coins, fluttering ribbons, petals & glowing paw prints!
+    emitKoiVictoryShower(eng.koiParticles, CANVAS_W * 0.32, CANVAS_H * 0.46, rank === 'S' || isNewBestTime ? 34 : 24);
+    emitKoiVictoryShower(eng.koiParticles, CANVAS_W * 0.68, CANVAS_H * 0.46, rank === 'S' || isNewBestTime ? 34 : 24);
+    emitKoiBurst(eng.koiParticles, CANVAS_W / 2, CANVAS_H * 0.42, cfg.accentColor, {
+      count: 16,
+      speed: 185,
+      coreColor: '#fef9c3',
+      kind: 'starGlint',
+      gravity: 120,
+      ringRadius: 34,
+      withPaw: true,
+    });
+    eng.finishFireworkAccum = 0.65;
     if (sfxRef.current) soundEngine.playSecretUnlock();
     syncHudFromEngine();
   }, [spawnVfx, syncHudFromEngine]);
@@ -1971,6 +1999,15 @@ export function FurryPixelRacerModal({
             eng.nitroActive = true;
             eng.lastCallout = '🔥 氮气冲刺启动！超音速突破！';
             spawnVfx('dashCone', CANVAS_W / 2, CANVAS_H - 40, '#38bdf8', '#fde047', 1.25, -Math.PI / 2);
+            const kartCx = CANVAS_W / 2 + Math.round(eng.steerVisual * 14);
+            emitKoiBurst(eng.koiParticles, kartCx, CANVAS_H - 22, '#22d3ee', {
+              count: 14,
+              speed: 170,
+              coreColor: '#fef08a',
+              kind: 'slashSpark',
+              gravity: 40,
+              ringRadius: 28,
+            });
             if (sfxRef.current) soundEngine.playDash();
           }
           eng.nitro = Math.max(0, eng.nitro - 31 * dt);
@@ -2035,6 +2072,69 @@ export function FurryPixelRacerModal({
         // Score trickle from high-speed driving
         eng.score += Math.round(speedRatio * (eng.nitroActive ? 95 : 42) * dt);
 
+        // Koi-density rear-wheel exhaust ribbons & drift sparks!
+        eng.exhaustAccum += dt;
+        const kartCx = CANVAS_W / 2 + Math.round(eng.steerVisual * 14);
+        const wheelY = CANVAS_H - 18;
+        if (eng.nitroActive && eng.exhaustAccum >= 0.022) {
+          eng.exhaustAccum = 0;
+          for (const side of [-1, 1]) {
+            const wx = kartCx + side * 38 + Math.round(eng.steerVisual * 3);
+            const pipeX = kartCx + side * 14 - Math.round(eng.steerVisual * 2.5);
+            // Fiery ember ribbon behind rear wheels
+            spawnKoiParticle(eng.koiParticles, {
+              kind: 'ember',
+              x: wx + (Math.random() - 0.5) * 6,
+              y: wheelY - 4,
+              vx: side * (26 + Math.random() * 44) - eng.steerVisual * 65,
+              vy: 145 + Math.random() * 95,
+              color: Math.random() < 0.5 ? '#f97316' : '#facc15',
+              coreColor: '#ffffff',
+              size: 3.8 + Math.random() * 2.4,
+              maxLife: 0.24 + Math.random() * 0.14,
+              gravity: -15,
+              drag: 0.94,
+            });
+            // Velocity-aligned cyan slashSpark streaks behind rear wheels & twin exhausts
+            spawnKoiParticle(eng.koiParticles, {
+              kind: 'slashSpark',
+              x: pipeX + (Math.random() - 0.5) * 8,
+              y: wheelY - 8,
+              vx: side * (18 + Math.random() * 52) - eng.steerVisual * 55,
+              vy: 185 + Math.random() * 115,
+              color: Math.random() < 0.7 ? '#22d3ee' : '#38bdf8',
+              coreColor: '#ffffff',
+              size: 4 + Math.random() * 2.5,
+              maxLife: 0.2 + Math.random() * 0.12,
+              gravity: 0,
+              drag: 0.92,
+            });
+          }
+        } else if (
+          !eng.nitroActive &&
+          speedRatio > 0.62 &&
+          eng.exhaustAccum >= (Math.abs(eng.steerVisual) > 0.45 ? 0.036 : 0.065)
+        ) {
+          eng.exhaustAccum = 0;
+          const drifting = Math.abs(eng.steerVisual) > 0.45;
+          for (const side of [-1, 1]) {
+            const wx = kartCx + side * 38 + Math.round(eng.steerVisual * 3);
+            spawnKoiParticle(eng.koiParticles, {
+              kind: drifting && Math.random() < 0.55 ? 'slashSpark' : 'ember',
+              x: wx + (Math.random() - 0.5) * 5,
+              y: wheelY - 3,
+              vx: side * (22 + Math.random() * 34) - eng.steerVisual * 70,
+              vy: 115 + Math.random() * 70,
+              color: drifting ? '#fde047' : '#fb923c',
+              coreColor: '#ffffff',
+              size: drifting ? 3.5 + Math.random() * 2 : 2.8 + Math.random() * 1.6,
+              maxLife: 0.2 + Math.random() * 0.12,
+              gravity: 20,
+              drag: 0.93,
+            });
+          }
+        }
+
         // Update Rival Karts & Check Collisions / Overtakes
         for (const rival of eng.rivals) {
           rival.z += rival.speed * dt;
@@ -2063,7 +2163,17 @@ export function FurryPixelRacerModal({
             eng.nitro = Math.min(100, eng.nitro + 9);
             const label = eng.overtakeCombo >= 2 ? `🏎️ 超车连击 ×${eng.overtakeCombo} +${pts}!` : `🏎️ 漂亮超车 +${pts}!`;
             eng.lastCallout = label;
-            spawnPopup(CANVAS_W / 2 + (rival.offset < eng.playerX ? -70 : 70), CANVAS_H - 110, label, '#67e8f9', 'N2O +9%');
+            const passX = CANVAS_W / 2 + (rival.offset < eng.playerX ? -70 : 70);
+            spawnPopup(passX, CANVAS_H - 110, label, '#67e8f9', 'N2O +9%');
+            emitKoiBurst(eng.koiParticles, passX, CANVAS_H - 96, '#38bdf8', {
+              count: 8,
+              speed: 120,
+              coreColor: '#fef9c3',
+              kind: 'starGlint',
+              gravity: 40,
+              ringRadius: 18,
+              withPaw: eng.overtakeCombo >= 3,
+            });
             if (sfxRef.current) soundEngine.playJump();
           }
 
@@ -2079,7 +2189,17 @@ export function FurryPixelRacerModal({
               eng.shakeTimer = 0.24;
               eng.shakeIntensity = 7;
               eng.lastCallout = '💥 擦碰减速！重整节奏加速超车！';
-              spawnVfx('critImpact', CANVAS_W / 2 - pushSign * 26, CANVAS_H - 64, '#f43f5e', '#fde047', 1.25, 0.3);
+              const bumpX = CANVAS_W / 2 - pushSign * 26;
+              spawnVfx('critImpact', bumpX, CANVAS_H - 64, '#f43f5e', '#fde047', 1.25, 0.3);
+              emitKoiExplosion(eng.koiParticles, bumpX, CANVAS_H - 64, '#f97316', 1.15);
+              emitKoiBurst(eng.koiParticles, bumpX, CANVAS_H - 64, '#fb7185', {
+                count: 10,
+                speed: 175,
+                coreColor: '#fef08a',
+                kind: 'crystalShard',
+                gravity: 240,
+                ringRadius: 26,
+              });
               spawnPopup(CANVAS_W / 2, CANVAS_H - 118, '💥 擦碰减速!', '#fb7185');
               if (sfxRef.current) soundEngine.playHit();
             }
@@ -2095,7 +2215,34 @@ export function FurryPixelRacerModal({
             eng.score += 150;
             eng.nitro = Math.min(100, eng.nitro + 18);
             eng.lastCallout = `🍯 拾取蜜罐金币！+150分 · N2O +18% · +1 🍯`;
-            spawnVfx('magicNova', CANVAS_W / 2, CANVAS_H - 72, '#f59e0b', '#fef08a', 0.95, 0);
+            const pickupX = CANVAS_W / 2 + Math.round(eng.steerVisual * 14);
+            spawnVfx('magicNova', pickupX, CANVAS_H - 72, '#f59e0b', '#fef08a', 0.95, 0);
+            // Spinning goldCoin + starGlint + shockRing burst on coin/turbo pickup!
+            emitKoiBurst(eng.koiParticles, pickupX, CANVAS_H - 74, '#facc15', {
+              count: 10,
+              speed: 145,
+              coreColor: '#ffffff',
+              kind: 'starGlint',
+              gravity: 90,
+              ringRadius: 26,
+            });
+            for (let c = 0; c < 5; c++) {
+              const ang = -Math.PI * 0.2 - Math.random() * Math.PI * 0.6;
+              const spd = 95 + Math.random() * 110;
+              spawnKoiParticle(eng.koiParticles, {
+                kind: 'goldCoin',
+                x: pickupX + (Math.random() - 0.5) * 16,
+                y: CANVAS_H - 76,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                color: '#facc15',
+                coreColor: '#fef9c3',
+                size: 5 + Math.random() * 2,
+                maxLife: 0.65 + Math.random() * 0.35,
+                gravity: 260,
+                drag: 0.97,
+              });
+            }
             spawnPopup(CANVAS_W / 2, CANVAS_H - 122, '🍯 +150', '#fde047', 'N2O +18% · +1币');
             if (sfxRef.current) soundEngine.playClick();
           }
@@ -2112,6 +2259,15 @@ export function FurryPixelRacerModal({
         eng.steerVisual = lerp(eng.steerVisual, 0, Math.min(1, dt * 6));
         eng.nitroVisual = lerp(eng.nitroVisual, 0, Math.min(1, dt * 6));
         eng.finishCelebrationTimer = Math.max(0, eng.finishCelebrationTimer - dt);
+        if ((eng.isNewBestTime || eng.finalRank === 'S') && eng.finishCelebrationTimer > 0.4) {
+          eng.finishFireworkAccum -= dt;
+          if (eng.finishFireworkAccum <= 0) {
+            eng.finishFireworkAccum = 0.72;
+            const fxX = CANVAS_W * (0.22 + Math.random() * 0.56);
+            const fxY = CANVAS_H * (0.28 + Math.random() * 0.24);
+            emitKoiVictoryShower(eng.koiParticles, fxX, fxY, 22);
+          }
+        }
       }
 
       // Update drifting sakura petals
@@ -2148,6 +2304,7 @@ export function FurryPixelRacerModal({
           c.life -= dt;
           if (c.life <= 0) eng.confetti.splice(i, 1);
         }
+        updateKoiParticles(eng.koiParticles, dt);
       }
 
       // ---------------- RENDER PSEUDO-3D HIGHWAY ----------------
@@ -2464,10 +2621,11 @@ export function FurryPixelRacerModal({
           // 7. Blazing Nitro Speed Lines
           drawNitroSpeedLines(ctx, eng.nitroVisual, eng.visualTime);
 
-          // 8. Pixelfx Kinetic VFX (critImpact, dashCone, magicNova)
+          // 8. Pixelfx Kinetic VFX (critImpact, dashCone, magicNova) & Koi-Density Micro-Pixel Particles
           for (const fxItem of eng.fx) {
             drawPixelfxEffect(ctx, fxItem, now);
           }
+          renderKoiParticles(ctx, eng.koiParticles, now);
 
           // 9. Finish Confetti Burst
           for (const c of eng.confetti) {

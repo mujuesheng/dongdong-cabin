@@ -21,6 +21,16 @@ import {
   type PixelfxEffectEntity,
   type PixelfxKind,
 } from '../lib/pixelfxKineticVfx';
+import {
+  emitKoiBurst,
+  emitKoiExplosion,
+  emitKoiTrail,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 
@@ -582,6 +592,7 @@ export function FurryNeonSnakeModal({
     boostInputTouch: false,
     boosting: false,
     boostTrailAccum: 0,
+    tailTrailAccum: 0,
 
     feverTime: 0,
     combo: 0,
@@ -594,6 +605,7 @@ export function FurryNeonSnakeModal({
     foods: [] as FoodItem[],
     nextEntityId: 1,
     particles: [] as TrailParticle[],
+    koiParticles: [] as KoiParticle[],
     fxList: [] as PixelfxEffectEntity[],
     floaters: [] as FloatingText[],
     stars: createBgStars(),
@@ -882,6 +894,7 @@ export function FurryNeonSnakeModal({
       s.boostInputTouch = false;
       s.boosting = false;
       s.boostTrailAccum = 0;
+      s.tailTrailAccum = 0;
 
       s.feverTime = 0;
       s.combo = 0;
@@ -893,6 +906,7 @@ export function FurryNeonSnakeModal({
 
       s.foods = [];
       s.particles = [];
+      s.koiParticles = [];
       s.fxList = [];
       s.floaters = [];
       s.portalEntryGhost = null;
@@ -1097,6 +1111,8 @@ export function FurryNeonSnakeModal({
         const hy = head.y * CELL + CELL / 2;
         spawnPixelfx('weaponExplosion', hx, hy, '#f43f5e', '#fde047', 1.25, 0.52);
         spawnBurstParticles(hx, hy, '#f43f5e', '#fde047', 18, 175);
+        emitKoiExplosion(s.koiParticles, hx, hy, '#f43f5e', 1.35);
+        emitKoiExplosion(s.koiParticles, hx, hy, '#fbbf24', 0.85);
       }
 
       playSfx('hurt');
@@ -1232,6 +1248,14 @@ export function FurryNeonSnakeModal({
         s.headTeleportScale = 0.45;
         s.flashAlpha = 0.14;
         s.flashColor = '#67e8f9';
+        emitKoiBurst(s.koiParticles, nx * CELL + CELL / 2, ny * CELL + CELL / 2, '#22d3ee', {
+          kind: 'crystalShard',
+          count: 10,
+          speed: 120,
+          coreColor: '#e0f2fe',
+          ringRadius: 22,
+          gravity: 0,
+        });
         playSfx('portal');
       }
 
@@ -1294,6 +1318,31 @@ export function FurryNeonSnakeModal({
           s.stamina = Math.min(100, s.stamina + 9);
           spawnPixelfx('critImpact', fxX, fxY, '#f43f5e', '#fda4af', 0.95, 0.36);
           spawnBurstParticles(fxX, fxY, '#fb7185', '#fef08a', 10, 125);
+          emitKoiBurst(s.koiParticles, fxX, fxY, '#fb7185', {
+            kind: s.combo >= 3 ? 'petal' : 'starGlint',
+            count: 14,
+            speed: 140,
+            coreColor: '#fff1f2',
+            ringRadius: 22,
+            gravity: 95,
+          });
+          for (let p = 0; p < 3; p++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 45 + Math.random() * 65;
+            spawnKoiParticle(s.koiParticles, {
+              kind: 'petal',
+              x: fxX,
+              y: fxY,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 24,
+              color: p % 2 === 0 ? '#f472b6' : '#fda4af',
+              coreColor: '#fff1f2',
+              size: 4.5 + Math.random() * 2,
+              maxLife: 0.55 + Math.random() * 0.28,
+              gravity: 55,
+              drag: 0.95,
+            });
+          }
           spawnFloater(
             fxX,
             fxY - 6,
@@ -1313,6 +1362,50 @@ export function FurryNeonSnakeModal({
           s.shakeMag = 3.2;
           spawnPixelfx('magicNova', fxX, fxY, '#f59e0b', '#fef08a', 1.2, 0.48);
           spawnBurstParticles(fxX, fxY, '#fbbf24', '#ffffff', 16, 155);
+          emitKoiBurst(s.koiParticles, fxX, fxY, '#fbbf24', {
+            kind: 'starGlint',
+            count: 16,
+            speed: 160,
+            coreColor: '#fef9c3',
+            ringRadius: 28,
+            gravity: 120,
+            withPaw: true,
+          });
+          const ribbonColors = ['#fbbf24', '#f472b6', '#34d399', '#38bdf8'];
+          for (let i = 0; i < 5; i++) {
+            const ang = -Math.PI * 0.2 - Math.random() * Math.PI * 0.6;
+            const spd = 85 + Math.random() * 110;
+            spawnKoiParticle(s.koiParticles, {
+              kind: 'goldCoin',
+              x: fxX + (Math.random() - 0.5) * 10,
+              y: fxY,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              color: '#facc15',
+              coreColor: '#fef08a',
+              size: 5.5 + Math.random() * 1.5,
+              maxLife: 0.72 + Math.random() * 0.35,
+              gravity: 210,
+              drag: 0.98,
+            });
+          }
+          for (let i = 0; i < 6; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 70 + Math.random() * 120;
+            spawnKoiParticle(s.koiParticles, {
+              kind: 'confettiRibbon',
+              x: fxX,
+              y: fxY,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 35,
+              color: ribbonColors[i % ribbonColors.length],
+              coreColor: '#ffffff',
+              size: 5 + Math.random() * 2,
+              maxLife: 0.75 + Math.random() * 0.4,
+              gravity: 130,
+              drag: 0.955,
+            });
+          }
           spawnFloater(fxX, fxY - 12, `+${pts} · +3🍯`, '#fde047', 1.18);
           playSfx('honey');
         } else if (eatenFood.kind === 'star') {
@@ -1330,6 +1423,50 @@ export function FurryNeonSnakeModal({
           spawnPixelfx('magicNova', fxX, fxY, '#22d3ee', '#fef08a', 1.35, 0.52);
           spawnPixelfx('doubleJumpWings', fxX, fxY, '#38bdf8', '#e0f2fe', 1.05, 0.44);
           spawnBurstParticles(fxX, fxY, '#22d3ee', '#fde047', 18, 170);
+          emitKoiBurst(s.koiParticles, fxX, fxY, '#22d3ee', {
+            kind: 'starGlint',
+            count: 18,
+            speed: 175,
+            coreColor: '#fef08a',
+            ringRadius: 32,
+            gravity: 95,
+            withPaw: true,
+          });
+          const starRibbons = ['#22d3ee', '#fde047', '#c084fc', '#f472b6'];
+          for (let i = 0; i < 4; i++) {
+            const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+            const spd = 95 + Math.random() * 115;
+            spawnKoiParticle(s.koiParticles, {
+              kind: 'goldCoin',
+              x: fxX + (Math.random() - 0.5) * 12,
+              y: fxY,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              color: '#facc15',
+              coreColor: '#fef08a',
+              size: 5.5 + Math.random() * 1.5,
+              maxLife: 0.78 + Math.random() * 0.35,
+              gravity: 200,
+              drag: 0.98,
+            });
+          }
+          for (let i = 0; i < 8; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 85 + Math.random() * 130;
+            spawnKoiParticle(s.koiParticles, {
+              kind: 'confettiRibbon',
+              x: fxX,
+              y: fxY,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 40,
+              color: starRibbons[i % starRibbons.length],
+              coreColor: '#ffffff',
+              size: 5.5 + Math.random() * 2,
+              maxLife: 0.8 + Math.random() * 0.4,
+              gravity: 120,
+              drag: 0.955,
+            });
+          }
           spawnFloater(fxX, fxY - 12, `⚡ FEVER ×2! +${pts}`, '#67e8f9', 1.22);
           s.bannerText = '⚡ 加速星果狂热！5秒 ×2 双倍积分！';
           s.bannerTimer = 2.4;
@@ -1346,6 +1483,7 @@ export function FurryNeonSnakeModal({
             s.bannerText = `🏆 ${ms.label} 达成！+${bonus} 🍯`;
             s.bannerTimer = 2.6;
             spawnFloater(fxX, fxY - 24, `🏆 +${bonus}🍯`, '#34d399', 1.25);
+            emitKoiVictoryShower(s.koiParticles, fxX, fxY, 22);
             playSfx('milestone');
           }
         }
@@ -1408,6 +1546,7 @@ export function FurryNeonSnakeModal({
         pt.vy *= 0.94;
         if (pt.life <= 0) s.particles.splice(i, 1);
       }
+      updateKoiParticles(s.koiParticles, dt);
       for (let i = s.floaters.length - 1; i >= 0; i--) {
         const fl = s.floaters[i];
         fl.life -= dt;
@@ -1478,7 +1617,7 @@ export function FurryNeonSnakeModal({
         : s.currentStepSec;
       s.stepAccum += dt;
 
-      // Speed-boost trail particles emitted smoothly at interpolated head position
+      // Speed-boost trail particles emitted smoothly at interpolated head & tail positions
       if (s.boosting || s.feverTime > 0) {
         s.boostTrailAccum += dt;
         const interval = s.boosting ? 0.024 : 0.055;
@@ -1494,18 +1633,52 @@ export function FurryNeonSnakeModal({
             const perpX = -s.dir.y;
             const perpY = s.dir.x;
             const spread = (Math.random() - 0.5) * 10;
+            const trailColor = s.feverTime > 0 ? '#fde047' : '#22d3ee';
             s.particles.push({
               x: ix - s.dir.x * 8 + perpX * spread,
               y: iy - s.dir.y * 8 + perpY * spread,
               vx: -s.dir.x * (50 + Math.random() * 65) + perpX * (Math.random() - 0.5) * 28,
               vy: -s.dir.y * (50 + Math.random() * 65) + perpY * (Math.random() - 0.5) * 28,
               size: s.boosting ? 4 : 3,
-              color: s.feverTime > 0 ? '#fde047' : '#22d3ee',
+              color: trailColor,
               life: 0.24 + Math.random() * 0.14,
               maxLife: 0.38,
             });
+            emitKoiTrail(
+              s.koiParticles,
+              ix - s.dir.x * 9 + perpX * spread * 0.8,
+              iy - s.dir.y * 9 + perpY * spread * 0.8,
+              trailColor,
+              s.boosting && Math.random() < 0.45 ? 'slashSpark' : 'starGlint',
+              s.boosting ? 4.0 : 3.2
+            );
           }
         }
+      }
+
+      // Smooth subtle glitter trail along the snake's tail when gliding fast or boosting
+      const arenaMeta = getArenaMeta(s.arenaId);
+      const isMovingFast =
+        s.boosting || s.feverTime > 0 || s.currentStepSec < arenaMeta.baseStepSec * 0.88;
+      s.tailTrailAccum += dt;
+      const tailInterval = s.boosting ? 0.045 : isMovingFast ? 0.085 : 0.15;
+      if (s.tailTrailAccum >= tailInterval && s.snake.length >= 2) {
+        s.tailTrailAccum = 0;
+        const tailIdx = s.snake.length - 1;
+        const tailCurr = s.snake[tailIdx];
+        const tailPrev = s.prevSnake[tailIdx] ?? tailCurr;
+        const t = clamp(s.stepAccum / effectiveStepSec, 0, 1);
+        const jump = Math.abs(tailCurr.x - tailPrev.x) > 1 || Math.abs(tailCurr.y - tailPrev.y) > 1;
+        const tx = (jump ? tailCurr.x : tailPrev.x + (tailCurr.x - tailPrev.x) * t) * CELL + CELL / 2;
+        const ty = (jump ? tailCurr.y : tailPrev.y + (tailCurr.y - tailPrev.y) * t) * CELL + CELL / 2;
+        emitKoiTrail(
+          s.koiParticles,
+          tx,
+          ty,
+          s.feverTime > 0 ? '#fde047' : s.boosting ? '#22d3ee' : arenaMeta.accentHex,
+          s.feverTime > 0 ? 'petal' : 'starGlint',
+          isMovingFast ? 3.4 : 2.6
+        );
       }
 
       // Cap catch-up steps to avoid tunneling on tab switch
@@ -2187,10 +2360,11 @@ export function FurryNeonSnakeModal({
         );
       }
 
-      // 10. Pixelfx Kinetic VFX Bursts
+      // 10. Pixelfx Kinetic VFX Bursts & Koi-Density Micro-Pixel Particles
       for (const fx of s.fxList) {
         drawPixelfxEffect(ctx, fx, now);
       }
+      renderKoiParticles(ctx, s.koiParticles, now);
 
       // 11. Floating Score / Coin Popups
       ctx.textAlign = 'center';

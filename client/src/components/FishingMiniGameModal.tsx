@@ -12,6 +12,15 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import {
+  emitKoiBurst,
+  emitKoiSplash,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 
 export interface FishingMiniGameModalProps {
   open: boolean;
@@ -145,6 +154,7 @@ export function FishingMiniGameModal({
   const [streak, setStreak] = useState<number>(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const koiParticlesRef = useRef<KoiParticle[]>([]);
   const holdingRef = useRef<boolean>(false);
   const timersRef = useRef<number[]>([]);
   const rafRef = useRef<number | null>(null);
@@ -188,11 +198,13 @@ export function FishingMiniGameModal({
       setIsOverlapping(true);
       holdingRef.current = false;
       setIsHoldingInput(false);
+      koiParticlesRef.current = [];
     } else {
       clearAllTimers();
       stopLoop();
       holdingRef.current = false;
       setIsHoldingInput(false);
+      koiParticlesRef.current = [];
     }
   }, [open, clearAllTimers, stopLoop]);
 
@@ -220,6 +232,8 @@ export function FishingMiniGameModal({
     setIsOverlapping(true);
     setPhase('waiting');
     soundEngine.playJump();
+    // Bobber cast splash: sculpted curved water drops + iridescent bubbles + ripple ring
+    emitKoiSplash(koiParticlesRef.current, TANK_WIDTH / 2, 26, '#38bdf8', 14);
 
     const rolled = rollRandomFishSpecies();
     setActiveFish(rolled);
@@ -230,6 +244,16 @@ export function FishingMiniGameModal({
       if (!openRef.current) return;
       setPhase('bite');
       soundEngine.playCatMeow();
+      // Dramatic bite splash + golden alert star glints
+      emitKoiSplash(koiParticlesRef.current, TANK_WIDTH / 2, 42, '#7dd3fc', 18);
+      emitKoiBurst(koiParticlesRef.current, TANK_WIDTH / 2, 42, '#facc15', {
+        count: 8,
+        speed: 88,
+        coreColor: '#ffffff',
+        kind: 'starGlint',
+        gravity: 55,
+        ringRadius: 24,
+      });
 
       const reelTimer = window.setTimeout(() => {
         if (!openRef.current) return;
@@ -309,10 +333,46 @@ export function FishingMiniGameModal({
     let frameId = 0;
     let cancelled = false;
     const startTs = performance.now();
+    let lastAmbientTs = startTs;
+    let celebrationSparkAccum = 0;
 
     const drawAmbient = (now: number) => {
       if (cancelled) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastAmbientTs) / 1000));
+      lastAmbientTs = now;
       const t = (now - startTs) / 1000;
+
+      // Ongoing shimmer fountain for rare/epic/legendary catches right after landing!
+      if (phase === 'caught' && t < 1.35) {
+        celebrationSparkAccum += dt;
+        if (celebrationSparkAccum >= 0.14) {
+          celebrationSparkAccum = 0;
+          const rarity = activeFish?.rarity ?? 'common';
+          const burstColor =
+            rarity === 'legendary'
+              ? '#facc15'
+              : rarity === 'epic'
+                ? '#c084fc'
+                : rarity === 'rare'
+                  ? '#38bdf8'
+                  : '#34d399';
+          spawnKoiParticle(koiParticlesRef.current, {
+            kind: Math.random() < 0.45 ? 'starGlint' : Math.random() < 0.7 ? 'petal' : 'goldCoin',
+            x: 16 + Math.random() * (TANK_WIDTH - 32),
+            y: 34 + Math.random() * 140,
+            vx: (Math.random() - 0.5) * 44,
+            vy: -36 - Math.random() * 52,
+            color: burstColor,
+            coreColor: '#fef9c3',
+            size: 4 + Math.random() * 2,
+            maxLife: 0.7 + Math.random() * 0.4,
+            gravity: 68,
+            drag: 0.96,
+          });
+        }
+      }
+
+      updateKoiParticles(koiParticlesRef.current, dt);
       ctx.clearRect(0, 0, TANK_WIDTH, TANK_HEIGHT);
 
       // Water column gradient
@@ -394,6 +454,9 @@ export function FishingMiniGameModal({
         ctx.fillRect(TANK_WIDTH / 2 - 1, bobY - 8, 2, 3);
       }
 
+      // Koi-density micro-pixel splashes, bubbles & catch celebration particles
+      renderKoiParticles(ctx, koiParticlesRef.current, now);
+
       frameId = window.requestAnimationFrame(drawAmbient);
     };
 
@@ -402,7 +465,7 @@ export function FishingMiniGameModal({
       cancelled = true;
       window.cancelAnimationFrame(frameId);
     };
-  }, [open, tab, phase]);
+  }, [open, tab, phase, activeFish]);
 
   // Main 60 FPS Stardew-style Fishing Reeling Loop
   useEffect(() => {
@@ -434,6 +497,7 @@ export function FishingMiniGameModal({
     let finished = false;
     let hudSyncAccum = 0;
     let bubbleSpawnAccum = 0;
+    let glintSpawnAccum = 0;
     const bubbles: WaterBubble[] = [];
 
     // Difficulty-tuned AI parameters (fun, expressive, fair)
@@ -600,6 +664,22 @@ export function FishingMiniGameModal({
           // Playful dart to opposite side or sudden jump
           const jump = (Math.random() > 0.5 ? 1 : -1) * (48 + Math.random() * 78);
           fishTargetY = Math.max(minFishY, Math.min(maxFishY, fishY + jump));
+          // Sculpted water wake droplets when fish darts sharply
+          for (let d = 0; d < 4; d++) {
+            spawnKoiParticle(koiParticlesRef.current, {
+              kind: d === 0 ? 'bubble' : 'waterDrop',
+              x: TANK_WIDTH / 2 + (Math.random() - 0.5) * 16,
+              y: fishY,
+              vx: (Math.random() - 0.5) * 65,
+              vy: (jump > 0 ? -1 : 1) * (35 + Math.random() * 55),
+              color: '#7dd3fc',
+              coreColor: '#ffffff',
+              size: 3.2 + Math.random() * 1.8,
+              maxLife: 0.38 + Math.random() * 0.25,
+              gravity: d === 0 ? -24 : 180,
+              drag: 0.96,
+            });
+          }
         } else {
           // Smooth patrol hover
           fishTargetY = minFishY + Math.random() * span;
@@ -634,6 +714,7 @@ export function FishingMiniGameModal({
         progress = Math.min(100, progress + ai.fillRate * dt);
         totalOverlapSec += dt;
         bubbleSpawnAccum += dt;
+        glintSpawnAccum += dt;
         if (bubbleSpawnAccum >= 0.09) {
           bubbleSpawnAccum = 0;
           bubbles.push({
@@ -644,9 +725,46 @@ export function FishingMiniGameModal({
             alpha: 0.9,
           });
         }
+        // Reeling tension in green zone: sparkling cyan/gold starGlint + sculpted waterDrop spray + iridescent bubbles!
+        if (glintSpawnAccum >= 0.075) {
+          glintSpawnAccum = 0;
+          const sprayX = TANK_WIDTH / 2 + (Math.random() - 0.5) * 38;
+          const sprayY = Math.max(barY + 6, Math.min(barY + barH - 6, fishY + (Math.random() - 0.5) * 16));
+          const isGoldGlint =
+            species.rarity === 'legendary' || Math.random() < 0.45;
+          spawnKoiParticle(koiParticlesRef.current, {
+            kind: 'starGlint',
+            x: sprayX,
+            y: sprayY,
+            vx: (Math.random() - 0.5) * 46,
+            vy: -32 - Math.random() * 46,
+            color: isGoldGlint ? '#fde047' : '#38bdf8',
+            coreColor: '#ffffff',
+            size: 3.4 + Math.random() * 2.2,
+            maxLife: 0.34 + Math.random() * 0.24,
+            gravity: -18,
+            drag: 0.94,
+          });
+          spawnKoiParticle(koiParticlesRef.current, {
+            kind: Math.random() < 0.38 ? 'bubble' : 'waterDrop',
+            x: TANK_WIDTH / 2 + (Math.random() - 0.5) * 28,
+            y: sprayY,
+            vx: (Math.random() - 0.5) * 62,
+            vy: -48 - Math.random() * 58,
+            color: '#7dd3fc',
+            coreColor: '#ffffff',
+            size: 3 + Math.random() * 2,
+            maxLife: 0.4 + Math.random() * 0.26,
+            gravity: 165,
+            drag: 0.965,
+          });
+        }
       } else {
         progress = Math.max(0, progress - ai.drainRate * dt);
       }
+
+      // Advance koi-density micro-pixel particles
+      updateKoiParticles(koiParticlesRef.current, dt);
 
       // Update bubbles
       for (let i = bubbles.length - 1; i >= 0; i--) {
@@ -750,6 +868,9 @@ export function FishingMiniGameModal({
       const swimX = TANK_WIDTH / 2 + Math.sin(t * (2.4 + diff * 0.45)) * 7;
       drawPixelFishOnCanvas(swimX, fishY, t, overlapping, fishFacingRight);
 
+      // Render koi-density micro-pixel water spray, bubbles & golden glints
+      renderKoiParticles(ctx, koiParticlesRef.current, now);
+
       // Sync React HUD at ~20Hz so progress bar feels buttery without React churn
       hudSyncAccum += dt;
       if (hudSyncAccum >= 0.045) {
@@ -780,6 +901,45 @@ export function FishingMiniGameModal({
           coinsEarned: res.coinsEarned,
           countOwned: res.meta.caughtFish[species.id] ?? 1,
         });
+        // Dazzling catch splash + koi victory shower (gold coins, sakura petals, paw prints, star glints)!
+        const isHighRarity =
+          species.rarity === 'rare' ||
+          species.rarity === 'epic' ||
+          species.rarity === 'legendary';
+        emitKoiSplash(koiParticlesRef.current, TANK_WIDTH / 2, 30, '#38bdf8', isHighRarity ? 22 : 16);
+        emitKoiVictoryShower(
+          koiParticlesRef.current,
+          TANK_WIDTH / 2,
+          TANK_HEIGHT * 0.52,
+          species.rarity === 'legendary'
+            ? 42
+            : species.rarity === 'epic'
+              ? 34
+              : species.rarity === 'rare'
+                ? 28
+                : 22
+        );
+        if (isHighRarity || isPerfect) {
+          emitKoiBurst(
+            koiParticlesRef.current,
+            TANK_WIDTH / 2,
+            Math.max(48, Math.min(TANK_HEIGHT - 48, fishY)),
+            species.rarity === 'legendary'
+              ? '#facc15'
+              : species.rarity === 'epic'
+                ? '#c084fc'
+                : '#38bdf8',
+            {
+              count: 14,
+              speed: 115,
+              coreColor: '#fef9c3',
+              kind: 'starGlint',
+              gravity: 80,
+              ringRadius: 28,
+              withPaw: true,
+            }
+          );
+        }
         setPhase('caught');
         soundEngine.playSecretUnlock();
         onFishCaughtRef.current?.(species.name, res.coinsEarned);
@@ -793,6 +953,8 @@ export function FishingMiniGameModal({
         setIsHoldingInput(false);
         setProgressPct(0);
         setStreak(0);
+        // Tail-flick water splash as the fish escapes
+        emitKoiSplash(koiParticlesRef.current, TANK_WIDTH / 2, Math.max(26, fishY), '#38bdf8', 14);
         setPhase('escaped');
         soundEngine.playHurt();
         return;

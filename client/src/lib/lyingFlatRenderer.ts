@@ -2091,6 +2091,22 @@ function drawProjectiles(
   }
 }
 
+function safeShadeParticleHex(color: string, factor: number): string {
+  if (color.startsWith('#') && (color.length === 4 || color.length === 7)) {
+    return shadeHex(color, factor);
+  }
+  return color;
+}
+
+function hashParticleId(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
 function drawParticles(ctx: CanvasRenderingContext2D, particles: LyingFlatParticle[]) {
   for (const pt of particles) {
     const ratio = pt.maxLifeMs > 0 ? Math.max(0, Math.min(1, pt.lifeMs / pt.maxLifeMs)) : 0;
@@ -2101,44 +2117,166 @@ function drawParticles(ctx: CanvasRenderingContext2D, particles: LyingFlatPartic
     ctx.globalAlpha = alpha;
     const x = Math.round(pt.x);
     const y = Math.round(pt.y);
-    const s = Math.max(1, Math.round(pt.size));
 
     if (pt.shape === 'ring') {
       const r = Math.max(3, pt.size * (2.6 - ratio * 1.6));
-      if (ratio > 0.45) {
+      // Faint translucent impact flash
+      if (ratio > 0.42) {
         ctx.fillStyle = pt.color;
-        ctx.globalAlpha = alpha * 0.18;
+        ctx.globalAlpha = alpha * 0.16;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = alpha;
       }
+      // Crisp outer shockwave ring
       ctx.strokeStyle = pt.color;
-      ctx.lineWidth = Math.max(1.5, 2.8 * ratio);
+      ctx.lineWidth = Math.max(1.3, 2.8 * ratio);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.stroke();
-      // Bright inner impact highlight echo ring
+      // Razor concentric inner highlight echo ring
       ctx.strokeStyle = '#ffffff';
-      ctx.globalAlpha = alpha * 0.65;
+      ctx.globalAlpha = alpha * 0.72;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(x, y, Math.max(1.5, r * 0.72), 0, Math.PI * 2);
+      ctx.arc(x, y, Math.max(1.5, r * 0.74), 0, Math.PI * 2);
       ctx.stroke();
+      // 4 cardinal diamond sparkle ticks along the outer ring
+      const tr = Math.round(r);
+      const tickOffsets: ReadonlyArray<[number, number]> = [
+        [-tr, 0],
+        [tr, 0],
+        [0, -tr],
+        [0, tr],
+      ];
+      ctx.globalAlpha = alpha * 0.95;
+      for (const [ox, oy] of tickOffsets) {
+        const tx = x + ox;
+        const ty = y + oy;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(tx - 1, ty - 2, 2, 4);
+        ctx.fillRect(tx - 2, ty - 1, 4, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(tx - 1, ty - 1, 2, 2);
+      }
+    } else if (pt.shape === 'spark') {
+      const spd = Math.hypot(pt.vx, pt.vy);
+      if (spd > 18) {
+        // Velocity-aligned tapered razor diamond streak (slashSpark style)
+        const ang = Math.atan2(pt.vy, pt.vx);
+        const len = Math.max(4.5, Math.min(18, pt.size * 1.7 + spd * 0.04)) * (0.45 + 0.55 * ratio);
+        const w = Math.max(1.2, pt.size * 0.42 * (0.35 + 0.65 * ratio));
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.moveTo(len * 0.55, 0);
+        ctx.lineTo(0, -w);
+        ctx.lineTo(-len, 0);
+        ctx.lineTo(0, w);
+        ctx.closePath();
+        ctx.fill();
+        // Hot white inner core
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(len * 0.35, 0);
+        ctx.lineTo(0, -w * 0.45);
+        ctx.lineTo(-len * 0.55, 0);
+        ctx.lineTo(0, w * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Crisp 4-point koi-density cross-glint star for slow/ambient sparks
+        const r = Math.max(2.2, pt.size * (0.55 + 0.45 * ratio));
+        ctx.translate(x, y);
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = alpha * 0.28;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.25);
+        ctx.lineTo(r * 0.28, -r * 0.28);
+        ctx.lineTo(r * 1.25, 0);
+        ctx.lineTo(r * 0.28, r * 0.28);
+        ctx.lineTo(0, r * 1.25);
+        ctx.lineTo(-r * 0.28, r * 0.28);
+        ctx.lineTo(-r * 1.25, 0);
+        ctx.lineTo(-r * 0.28, -r * 0.28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-r * 0.5, -0.5, r, 1);
+        ctx.fillRect(-0.5, -r * 0.5, 1, r);
+      }
     } else if (pt.shape === 'circle') {
+      // Sculpted glossy droplet / iridescent bubble (shaded rim + core + 1px upper-left specular)
+      const r = Math.max(1.7, pt.size * 0.55 * (0.58 + 0.42 * ratio));
+      const rimCol = safeShadeParticleHex(pt.color, -0.38);
+      const hiCol = safeShadeParticleHex(pt.color, 0.34);
+      ctx.translate(x, y);
+      ctx.fillStyle = rimCol;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 0.55, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = pt.color;
       ctx.beginPath();
-      ctx.arc(x, y, Math.max(1, pt.size * 0.5), 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(1, r * 0.86), 0, Math.PI * 2);
       ctx.fill();
-    } else if (pt.shape === 'spark') {
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(x - s, y, s * 2 + 1, 1);
-      ctx.fillRect(x, y - s, 1, s * 2 + 1);
+      // Subtle top-left inner sheen
+      if (r >= 2.2) {
+        ctx.fillStyle = hiCol;
+        ctx.beginPath();
+        ctx.arc(-r * 0.18, -r * 0.18, r * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Crisp 1px upper-left white specular highlight
+      const specOff = Math.max(1, Math.round(r * 0.42));
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(x, y, 1, 1);
+      ctx.fillRect(-specOff, -specOff, r >= 3.2 ? 1.5 : 1, r >= 3.2 ? 1.5 : 1);
+      // Tiny bottom-right rim catchlight on larger droplets/bubbles
+      if (r >= 3) {
+        ctx.fillStyle = safeShadeParticleHex(pt.color, 0.55);
+        ctx.fillRect(Math.round(r * 0.25), Math.round(r * 0.25), 1, 1);
+      }
     } else {
+      // 'square' / default: rotating faceted crystal shard / fluttering cherry petal
+      const seed = hashParticleId(pt.id);
+      const spinDir = seed % 2 === 0 ? 1 : -1;
+      const rot = (seed % 628) * 0.01 + (1 - ratio) * 5.2 * spinDir;
+      const flipY = 0.52 + 0.48 * Math.abs(Math.cos(rot * 0.75 + (seed & 31)));
+      const r = Math.max(2, pt.size * 0.62 * (0.55 + 0.45 * ratio));
+      const darkFacet = safeShadeParticleHex(pt.color, -0.34);
+      const ridgeCol = safeShadeParticleHex(pt.color, 0.65);
+
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(1, flipY);
+      // Shaded faceted diamond/petal silhouette
+      ctx.fillStyle = darkFacet;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.2);
+      ctx.lineTo(r * 0.74, 0);
+      ctx.lineTo(0, r * 1.05);
+      ctx.lineTo(-r * 0.74, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Lit left/top facet
       ctx.fillStyle = pt.color;
-      ctx.fillRect(x - Math.floor(s / 2), y - Math.floor(s / 2), s, s);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.02);
+      ctx.lineTo(-r * 0.54, 0);
+      ctx.lineTo(0, r * 0.82);
+      ctx.lineTo(r * 0.16, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Razor 1px specular ridge
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-1, -Math.round(r * 0.62), 1, Math.max(1.5, r * 0.68));
+      ctx.fillStyle = ridgeCol;
+      ctx.fillRect(0, -Math.round(r * 0.45), 1, Math.max(1, r * 0.42));
     }
 
     ctx.restore();

@@ -23,6 +23,16 @@ import {
   type PixelfxEffectEntity,
   type PixelfxKind,
 } from '../lib/pixelfxKineticVfx';
+import {
+  emitKoiBurst,
+  emitKoiExplosion,
+  emitKoiTrail,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 
@@ -699,6 +709,7 @@ interface EngineState {
   shakeIntensity: number;
   dangerPulse: number;
   particles: BlockParticle[];
+  koiParticles: KoiParticle[];
   trails: DropTrail[];
   vfx: PixelfxEffectEntity[];
   banner: FloatingBanner | null;
@@ -773,6 +784,7 @@ export function FurryTetrisModal({
       shakeIntensity: 0,
       dangerPulse: 0,
       particles: [],
+      koiParticles: [],
       trails: [],
       vfx: [],
       banner: null,
@@ -1009,6 +1021,13 @@ export function FurryTetrisModal({
       }
 
       commitBestIfNeeded(st);
+      emitKoiExplosion(
+        st.koiParticles,
+        BOARD_PAD + (COLS * CELL) * 0.5,
+        BOARD_PAD + CELL * 2,
+        '#f43f5e',
+        1.15
+      );
       playSfx('gameOver');
       syncHud();
     },
@@ -1161,11 +1180,35 @@ export function FurryTetrisModal({
         st.shakeTimer = 0.34;
         st.shakeIntensity = 7.5;
 
-        // Epic magicNova + weaponExplosion VFX bursts!
+        // Epic magicNova + weaponExplosion VFX bursts + full Koi Victory Shower!
         spawnVfx('magicNova', centerX, midY, '#a855f7', '#67e8f9', 1.55, 0.58, 0);
         spawnVfx('weaponExplosion', centerX - 64, midY - 12, '#f59e0b', '#fef08a', 1.35, 0.52, 0);
         spawnVfx('weaponExplosion', centerX + 64, midY + 12, '#06b6d4', '#cffafe', 1.35, 0.52, 0);
         spawnVfx('critImpact', centerX, midY, '#fde047', '#ffffff', 1.45, 0.44, 0.4);
+        emitKoiVictoryShower(st.koiParticles, centerX, midY, 34);
+        emitKoiBurst(st.koiParticles, centerX, midY, '#fde047', {
+          kind: 'starGlint',
+          count: 16,
+          speed: 175,
+          coreColor: '#ffffff',
+          ringRadius: 42,
+          gravity: 110,
+          withPaw: true,
+        });
+        emitKoiBurst(st.koiParticles, centerX - 58, midY, '#38bdf8', {
+          kind: 'crystalShard',
+          count: 10,
+          speed: 140,
+          ringRadius: 28,
+          gravity: 140,
+        });
+        emitKoiBurst(st.koiParticles, centerX + 58, midY, '#f472b6', {
+          kind: 'crystalShard',
+          count: 10,
+          speed: 140,
+          ringRadius: 28,
+          gravity: 140,
+        });
 
         const bannerTitle = isB2BTetris
           ? `🌟 B2B FURRY TETRIS!! +${clearScore}`
@@ -1181,11 +1224,23 @@ export function FurryTetrisModal({
         st.shakeTimer = 0.14;
         st.shakeIntensity = count >= 2 ? 3.5 : 2.0;
 
-        // critImpact bursts on 1-3 line clears!
+        // critImpact & koi-density crystalShard + starGlint bursts on 1-3 line clears!
         for (let i = 0; i < cleared.length; i++) {
           const ry = BOARD_PAD + cleared[i] * CELL + CELL * 0.5;
           spawnVfx('critImpact', centerX - 52, ry, '#38bdf8', '#e0f2fe', 1.05, 0.36, 0.3);
           spawnVfx('critImpact', centerX + 52, ry, '#d8b4fe', '#f3e8ff', 1.05, 0.36, -0.3);
+          emitKoiBurst(st.koiParticles, centerX, ry, count === 3 ? '#c084fc' : count === 2 ? '#34d399' : '#38bdf8', {
+            kind: 'crystalShard',
+            count: 10 + count * 2,
+            speed: 135,
+            coreColor: '#ffffff',
+            ringRadius: 24 + count * 4,
+            gravity: 140,
+            withPaw: st.combo >= 2 && i === 0,
+          });
+        }
+        if (st.combo >= 2) {
+          emitKoiVictoryShower(st.koiParticles, centerX, midY, Math.min(28, 14 + st.combo * 4));
         }
 
         const label = count === 1 ? 'SINGLE' : count === 2 ? 'DOUBLE!' : 'TRIPLE!!';
@@ -1214,6 +1269,15 @@ export function FurryTetrisModal({
 
       if (st.level > prevLevel) {
         spawnVfx('magicNova', centerX, BOARD_PAD + 80, '#10b981', '#fde047', 1.15, 0.48, 0);
+        emitKoiBurst(st.koiParticles, centerX, BOARD_PAD + 80, '#fde047', {
+          kind: 'starGlint',
+          count: 14,
+          speed: 145,
+          coreColor: '#ffffff',
+          ringRadius: 28,
+          gravity: 90,
+          withPaw: true,
+        });
         spawnFloater(centerX, BOARD_PAD + 64, `⚡ LEVEL UP Lv.${st.level}!`, '#fde047');
         if (!isTetris) playSfx('levelUp');
       }
@@ -1260,11 +1324,73 @@ export function FurryTetrisModal({
       const impactPy = BOARD_PAD + (Math.min(ROWS - 1, Math.max(0, maxRowY)) + 1) * CELL;
       const style = PIECE_STYLES[piece.type];
 
+      // Crisp koi-density slashSpark & crystalShard dust wave along piece landing bottom edge!
+      const bottomByCol = new Map<number, number>();
+      for (let i = 0; i < cells.length; i++) {
+        const cx = piece.x + cells[i][0];
+        const cy = piece.y + cells[i][1];
+        if (cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS) {
+          const prevBottom = bottomByCol.get(cx);
+          if (prevBottom === undefined || cy > prevBottom) {
+            bottomByCol.set(cx, cy);
+          }
+        }
+      }
+      const edgeCols = Array.from(bottomByCol.entries()).sort((a, b) => a[0] - b[0]);
+      const midColIdx = (edgeCols.length - 1) * 0.5;
+      edgeCols.forEach(([col, row], idx) => {
+        const ex = BOARD_PAD + (col + 0.5) * CELL;
+        const ey = BOARD_PAD + (row + 1) * CELL - 1;
+        const spreadDir = idx < midColIdx ? -1 : idx > midColIdx ? 1 : (Math.random() < 0.5 ? -1 : 1);
+        const burstMult = wasHardDrop ? 1.4 : 0.85;
+        // Razor slashSpark skimming outward along landing floor
+        spawnKoiParticle(st.koiParticles, {
+          kind: 'slashSpark',
+          x: ex,
+          y: ey,
+          vx: spreadDir * (75 + Math.random() * 95) * burstMult,
+          vy: -(24 + Math.random() * 48) * burstMult,
+          color: style.light,
+          coreColor: '#ffffff',
+          size: wasHardDrop ? 5 : 3.6,
+          maxLife: wasHardDrop ? 0.34 : 0.24,
+          gravity: 110,
+          drag: 0.91,
+        });
+        // Sculpted crystalShard dust motes popping along bottom edge
+        const shardCount = wasHardDrop ? 3 : 1;
+        for (let k = 0; k < shardCount; k++) {
+          spawnKoiParticle(st.koiParticles, {
+            kind: k === 2 ? 'starGlint' : 'crystalShard',
+            x: ex + (Math.random() - 0.5) * CELL * 0.7,
+            y: ey - 1,
+            vx: (spreadDir * (35 + Math.random() * 75) + (Math.random() - 0.5) * 40) * burstMult,
+            vy: -(40 + Math.random() * 75) * burstMult,
+            color: k % 2 === 0 ? style.main : style.light,
+            coreColor: style.rim,
+            size: wasHardDrop ? 4.2 + Math.random() * 1.8 : 3.2 + Math.random() * 1.2,
+            maxLife: 0.3 + Math.random() * 0.22,
+            gravity: 260,
+            drag: 0.95,
+          });
+        }
+      });
+
       if (wasHardDrop) {
         st.shakeTimer = Math.max(st.shakeTimer, 0.1);
         st.shakeIntensity = Math.max(st.shakeIntensity, 2.8);
         spawnVfx('landSmoke', avgPx, impactPy, style.main, style.light, 0.9, 0.32, 0);
         spawnBlockParticles(avgPx, impactPy - 4, style.light, 6, 0.8);
+        spawnKoiParticle(st.koiParticles, {
+          kind: 'shockRing',
+          x: avgPx,
+          y: impactPy - 2,
+          color: style.main,
+          coreColor: style.rim,
+          size: 20,
+          maxLife: 0.26,
+          drag: 1,
+        });
         playSfx('hardDrop');
       } else {
         playSfx('softLock');
@@ -1298,19 +1424,58 @@ export function FurryTetrisModal({
         st.clearingRows = fullRows;
         st.clearFlashTimer = CLEAR_FLASH_SEC;
 
-        // Immediate celebratory shatter sparks along cleared rows
+        // Immediate celebratory shatter sparks + koi-density crystalShard & starGlint cascade across EVERY cleared row cell!
         for (const r of fullRows) {
           const py = BOARD_PAD + r * CELL + CELL * 0.5;
-          for (let c = 0; c < COLS; c += 2) {
+          for (let c = 0; c < COLS; c++) {
             const cellType = st.board[r][c];
-            const col = cellType ? PIECE_STYLES[cellType].light : '#ffffff';
-            spawnBlockParticles(
-              BOARD_PAD + c * CELL + CELL * 0.5,
-              py,
-              col,
-              fullRows.length === 4 ? 4 : 2,
-              fullRows.length === 4 ? 1.35 : 0.9
-            );
+            const cellStyle = cellType ? PIECE_STYLES[cellType] : null;
+            const px = BOARD_PAD + c * CELL + CELL * 0.5;
+            const colMain = cellStyle ? cellStyle.main : '#38bdf8';
+            const colLight = cellStyle ? cellStyle.light : '#ffffff';
+            const colRim = cellStyle ? cellStyle.rim : '#ffffff';
+            if (c % 2 === 0) {
+              spawnBlockParticles(
+                px,
+                py,
+                colLight,
+                fullRows.length === 4 ? 4 : 2,
+                fullRows.length === 4 ? 1.35 : 0.9
+              );
+            }
+            // Crystal shard cascade for every single cell in cleared row
+            const shardN = fullRows.length === 4 ? 2 : 1;
+            for (let k = 0; k < shardN; k++) {
+              const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+              const spd = (65 + Math.random() * 110) * (fullRows.length === 4 ? 1.25 : 1);
+              spawnKoiParticle(st.koiParticles, {
+                kind: 'crystalShard',
+                x: px + (Math.random() - 0.5) * 10,
+                y: py + (Math.random() - 0.5) * 8,
+                vx: Math.cos(ang) * spd + (c - COLS * 0.5) * 12,
+                vy: Math.sin(ang) * spd,
+                color: colMain,
+                coreColor: colRim,
+                size: 4.5 + Math.random() * 2,
+                maxLife: 0.42 + Math.random() * 0.28,
+                gravity: 240,
+                drag: 0.96,
+              });
+            }
+            // Shimmering starGlint for every cell
+            spawnKoiParticle(st.koiParticles, {
+              kind: 'starGlint',
+              x: px + (Math.random() - 0.5) * 8,
+              y: py + (Math.random() - 0.5) * 8,
+              vx: (Math.random() - 0.5) * 70,
+              vy: -30 - Math.random() * 65,
+              color: colLight,
+              coreColor: '#ffffff',
+              size: fullRows.length === 4 ? 5.2 : 4.2,
+              maxLife: 0.38 + Math.random() * 0.24,
+              gravity: 40,
+              drag: 0.94,
+            });
           }
         }
         syncHud();
@@ -1369,6 +1534,22 @@ export function FurryTetrisModal({
         life: 0.16,
         maxLife: 0.16,
       });
+      // Delicate shimmering hard-drop trail motes
+      const trailMidX = BOARD_PAD + ((minCol + maxCol + 1) * 0.5) * CELL;
+      const trailSpanW = Math.max(CELL, (maxCol - minCol + 1) * CELL * 0.7);
+      const steps = Math.min(6, Math.max(2, Math.floor(dist / 2)));
+      for (let i = 0; i < steps; i++) {
+        const frac = (i + 0.5) / steps;
+        const ty = BOARD_PAD + (startY + minRow + dist * frac) * CELL;
+        emitKoiTrail(
+          st.koiParticles,
+          trailMidX + (Math.random() - 0.5) * trailSpanW,
+          ty,
+          PIECE_STYLES[st.active.type].light,
+          'starGlint',
+          3.4
+        );
+      }
     }
 
     st.active = { ...st.active, y: ghostY };
@@ -1795,10 +1976,11 @@ export function FurryTetrisModal({
       }
       ctx.globalAlpha = 1;
 
-      // 8. Kinetic Pixelfx VFX (critImpact, magicNova, weaponExplosion, landSmoke)
+      // 8. Kinetic Pixelfx VFX & Koi-Density Micro-Pixel Particles
       for (let i = 0; i < st.vfx.length; i++) {
         drawPixelfxEffect(ctx, st.vfx[i], now);
       }
+      renderKoiParticles(ctx, st.koiParticles, now);
 
       // 9. Floating Score Popups
       ctx.textAlign = 'center';
@@ -1877,6 +2059,7 @@ export function FurryTetrisModal({
         p.life -= dt;
         if (p.life <= 0) st.particles.splice(i, 1);
       }
+      updateKoiParticles(st.koiParticles, dt);
 
       for (let i = st.trails.length - 1; i >= 0; i--) {
         st.trails[i].life -= dt;

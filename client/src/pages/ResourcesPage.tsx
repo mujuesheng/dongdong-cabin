@@ -220,10 +220,10 @@ export function ResourcesPage() {
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-col gap-3 md:items-end">
+          <div className="flex w-full shrink-0 flex-col gap-3 md:w-auto md:items-end">
             <Link
               to="/"
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start whitespace-nowrap rounded-xl border-2 border-amber-950 bg-amber-300 px-4 py-2 text-xs font-black tracking-wide text-amber-950 shadow-[3px_3px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[4px_4px_0_0_#451a03] active:translate-y-0 active:shadow-[1px_1px_0_0_#451a03] md:self-end dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[3px_3px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 self-start whitespace-nowrap rounded-xl border-2 border-amber-950 bg-amber-300 px-4 py-2 text-xs font-black tracking-wide text-amber-950 shadow-[3px_3px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[4px_4px_0_0_#451a03] active:translate-y-0 active:shadow-[1px_1px_0_0_#451a03] md:min-h-0 md:self-end dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[3px_3px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
             >
               <span>🏡</span>
               <span>返回像素小屋</span>
@@ -236,13 +236,14 @@ export function ResourcesPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="搜索资料名称或说明..."
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 py-2 pr-9 pl-10 text-sm text-zinc-900 outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="min-h-[42px] w-full rounded-xl border border-zinc-200 bg-zinc-50/70 py-2 pr-10 pl-10 text-sm text-zinc-900 outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+                  aria-label="清空搜索"
+                  className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-600"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -253,7 +254,7 @@ export function ResourcesPage() {
 
         {/* Grade Quick-Filter Pills */}
         <div className="mt-5 border-t border-zinc-100 pt-4 sm:mt-6 sm:pt-5 dark:border-zinc-800">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
             {GRADE_FILTERS.map((grade) => {
               const active = selectedGrade === grade.id;
               return (
@@ -261,7 +262,7 @@ export function ResourcesPage() {
                   key={grade.id}
                   type="button"
                   onClick={() => handleSelectGrade(grade.id)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm ${
+                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all sm:min-h-0 sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm ${
                     active
                       ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-500'
                       : 'border-zinc-200/90 bg-zinc-50/80 text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 dark:border-zinc-700/80 dark:bg-zinc-800/70 dark:text-zinc-200 dark:hover:border-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300'
@@ -284,51 +285,60 @@ export function ResourcesPage() {
           </div>
 
           {/* Category, Format & Sort Filters */}
-          <div className="mt-4 flex flex-col gap-3">
+          <div className="mt-3.5 flex flex-col gap-3 sm:mt-4">
             {visibleCategories.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">课程分类：</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory('all')}
-                  className={`inline-flex max-w-full items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                    selectedCategory === 'all'
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
-                  }`}
-                >
-                  <span className="truncate">{currentGradeMeta.allCatLabel}</span>
-                  <span className="shrink-0 tabular-nums opacity-75">{gradeCounts[selectedGrade]}</span>
-                </button>
-                {visibleCategories.map((cat) => (
+              <div>
+                <div className="mb-1.5 text-[11px] font-semibold text-zinc-500 sm:hidden dark:text-zinc-400">
+                  课程分类（左右滑动筛选）
+                </div>
+                <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+                  <span className="hidden text-xs font-medium text-zinc-500 sm:inline dark:text-zinc-400">
+                    课程分类：
+                  </span>
                   <button
-                    key={cat.id}
                     type="button"
-                    onClick={() => setSelectedCategory(String(cat.id))}
-                    className={`inline-flex max-w-full items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                      selectedCategory === String(cat.id)
+                    onClick={() => setSelectedCategory('all')}
+                    className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
+                      selectedCategory === 'all'
                         ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                         : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
                     }`}
                   >
-                    <span className="truncate">{cat.name}</span>
-                    {typeof cat.resource_count === 'number' && (
-                      <span className="shrink-0 tabular-nums opacity-75">{cat.resource_count}</span>
-                    )}
+                    <span>{currentGradeMeta.allCatLabel}</span>
+                    <span className="shrink-0 tabular-nums opacity-75">{gradeCounts[selectedGrade]}</span>
                   </button>
-                ))}
+                  {visibleCategories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategory(String(cat.id))}
+                      className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:max-w-full sm:py-1 ${
+                        selectedCategory === String(cat.id)
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                      }`}
+                    >
+                      <span>{cat.name}</span>
+                      {typeof cat.resource_count === 'number' && (
+                        <span className="shrink-0 tabular-nums opacity-75">{cat.resource_count}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
             <div className="flex flex-col gap-3 border-t border-zinc-100/90 pt-3 lg:flex-row lg:items-center lg:justify-between dark:border-zinc-800/80">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">文件格式：</span>
+              <div className="no-scrollbar -mx-1 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+                <span className="shrink-0 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  格式：
+                </span>
                 {TYPE_FILTERS.map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setSelectedType(t.id)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors sm:px-3 ${
+                    className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-3 sm:py-1 ${
                       selectedType === t.id
                         ? 'bg-indigo-600 text-white shadow-xs'
                         : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
@@ -340,14 +350,14 @@ export function ResourcesPage() {
               </div>
 
               <div className="flex min-w-0 flex-wrap items-center gap-2 lg:shrink-0">
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   <ArrowUpDown className="h-3.5 w-3.5" />
                   <span>排序：</span>
                 </span>
                 <div
                   role="group"
                   aria-label="资料排序方式"
-                  className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-zinc-200/90 bg-zinc-50/90 p-1 dark:border-zinc-700/80 dark:bg-zinc-800/70"
+                  className="no-scrollbar inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-zinc-200/90 bg-zinc-50/90 p-1 sm:flex-wrap sm:overflow-visible dark:border-zinc-700/80 dark:bg-zinc-800/70"
                 >
                   {SORT_OPTIONS.map((opt) => {
                     const active = sortMode === opt.id;
@@ -357,7 +367,7 @@ export function ResourcesPage() {
                         type="button"
                         onClick={() => setSortMode(opt.id)}
                         aria-pressed={active}
-                        className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
+                        className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-all sm:min-h-0 ${
                           active
                             ? 'bg-indigo-600 text-white shadow-xs dark:bg-indigo-500'
                             : 'text-zinc-600 hover:bg-white hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-700/80 dark:hover:text-zinc-100'

@@ -1,0 +1,688 @@
+/**
+ * Koi-Fish-Density Micro-Pixel Particle & Kinetic VFX Engine (`koiParticleEngine.ts`)
+ * for 《东东的小屋》 Mini-Games & Arcade Hub.
+ *
+ * Strictly ZERO `ctx.shadowBlur` — achieves rich, jewel-like koi-fish pixel artistry
+ * through 1px–2px sculpted multi-tone sprites, curved specular highlights, velocity-aligned
+ * tapered streaks, 3D tumbling petals/ribbons, fractal micro-arcs, and translucent radial
+ * glow halos at locked 60 FPS.
+ */
+
+import { shadeHex } from './pixelRenderer';
+
+export type KoiParticleKind =
+  | 'waterDrop'
+  | 'petal'
+  | 'ember'
+  | 'crystalShard'
+  | 'starGlint'
+  | 'pawPrint'
+  | 'confettiRibbon'
+  | 'shockRing'
+  | 'electricArc'
+  | 'goldCoin'
+  | 'bubble'
+  | 'slashSpark';
+
+export interface KoiParticle {
+  kind: KoiParticleKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  coreColor: string;
+  size: number;
+  life: number;
+  maxLife: number;
+  gravity: number;
+  drag: number;
+  rot: number;
+  vRot: number;
+  seed: number;
+}
+
+const DEFAULT_MAX_PARTICLES = 260;
+
+function trimPool(pool: KoiParticle[], maxCount = DEFAULT_MAX_PARTICLES): void {
+  if (pool.length > maxCount) {
+    pool.splice(0, pool.length - maxCount);
+  }
+}
+
+export function spawnKoiParticle(
+  pool: KoiParticle[],
+  partial: Partial<KoiParticle> & {
+    kind: KoiParticleKind;
+    x: number;
+    y: number;
+    color: string;
+  },
+  maxCount = DEFAULT_MAX_PARTICLES
+): void {
+  const maxLife = partial.maxLife ?? 0.65;
+  pool.push({
+    kind: partial.kind,
+    x: partial.x,
+    y: partial.y,
+    vx: partial.vx ?? 0,
+    vy: partial.vy ?? 0,
+    color: partial.color,
+    coreColor: partial.coreColor ?? '#ffffff',
+    size: partial.size ?? 5,
+    life: partial.life ?? maxLife,
+    maxLife,
+    gravity: partial.gravity ?? 0,
+    drag: partial.drag ?? 0.96,
+    rot: partial.rot ?? Math.random() * Math.PI * 2,
+    vRot: partial.vRot ?? (Math.random() - 0.5) * 9,
+    seed: partial.seed ?? Math.random() * 1000,
+  });
+  trimPool(pool, maxCount);
+}
+
+/**
+ * Multi-layered koi-density impact burst: expanding dual shockRing + crystal shards +
+ * razor slash sparks + twinkling star glints!
+ */
+export function emitKoiBurst(
+  pool: KoiParticle[],
+  x: number,
+  y: number,
+  color: string,
+  opts: {
+    count?: number;
+    speed?: number;
+    coreColor?: string;
+    kind?: KoiParticleKind;
+    gravity?: number;
+    ringRadius?: number;
+    withPaw?: boolean;
+  } = {}
+): void {
+  const count = opts.count ?? 14;
+  const speed = opts.speed ?? 140;
+  const core = opts.coreColor ?? '#ffffff';
+  const mainKind = opts.kind ?? 'crystalShard';
+  const gravity = opts.gravity ?? 210;
+
+  // 1. Crisp dual concentric shockwave ring
+  spawnKoiParticle(pool, {
+    kind: 'shockRing',
+    x,
+    y,
+    color,
+    coreColor: core,
+    size: opts.ringRadius ?? 22,
+    maxLife: 0.34,
+    drag: 1,
+  });
+
+  // 2. Main sculpted micro-sprites radiating outward
+  for (let i = 0; i < count; i++) {
+    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+    const spd = speed * (0.45 + Math.random() * 0.75);
+    const kind: KoiParticleKind =
+      i % 4 === 0 ? 'starGlint' : i % 3 === 0 ? 'slashSpark' : mainKind;
+    spawnKoiParticle(pool, {
+      kind,
+      x: x + Math.cos(ang) * 2,
+      y: y + Math.sin(ang) * 2,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - (gravity > 0 ? 28 : 0),
+      color,
+      coreColor: core,
+      size: kind === 'starGlint' ? 4 + Math.random() * 2.5 : 3.5 + Math.random() * 3,
+      maxLife: 0.38 + Math.random() * 0.36,
+      gravity: kind === 'slashSpark' ? gravity * 0.35 : gravity,
+      drag: kind === 'slashSpark' ? 0.92 : 0.955,
+    });
+  }
+
+  // 3. Optional adorable glowing furry paw-print accent on big combos!
+  if (opts.withPaw) {
+    spawnKoiParticle(pool, {
+      kind: 'pawPrint',
+      x,
+      y: y - 4,
+      vx: (Math.random() - 0.5) * 22,
+      vy: -48,
+      color,
+      coreColor: '#fef9c3',
+      size: 9,
+      maxLife: 0.72,
+      gravity: 35,
+      drag: 0.96,
+      rot: (Math.random() - 0.5) * 0.4,
+      vRot: (Math.random() - 0.5) * 1.5,
+    });
+  }
+}
+
+/** Fiery layered explosion: shockwave + cooling embers + crystal/shrapnel + hot flash stars */
+export function emitKoiExplosion(
+  pool: KoiParticle[],
+  x: number,
+  y: number,
+  color = '#f97316',
+  scale = 1
+): void {
+  spawnKoiParticle(pool, {
+    kind: 'shockRing',
+    x,
+    y,
+    color,
+    coreColor: '#fef08a',
+    size: 28 * scale,
+    maxLife: 0.38,
+  });
+  const total = Math.round(18 * scale);
+  for (let i = 0; i < total; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = (55 + Math.random() * 165) * scale;
+    const kind: KoiParticleKind =
+      i % 5 === 0 ? 'starGlint' : i % 3 === 0 ? 'slashSpark' : 'ember';
+    spawnKoiParticle(pool, {
+      kind,
+      x,
+      y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 20 * scale,
+      color,
+      coreColor: '#fef9c3',
+      size: (3.5 + Math.random() * 3.5) * scale,
+      maxLife: 0.4 + Math.random() * 0.45,
+      gravity: kind === 'ember' ? -38 : 110,
+      drag: 0.93,
+    });
+  }
+}
+
+/** Sculpted koi-pond water splash: curved teardrops + iridescent bubbles + expanding ripple ring */
+export function emitKoiSplash(
+  pool: KoiParticle[],
+  x: number,
+  y: number,
+  color = '#38bdf8',
+  count = 14
+): void {
+  spawnKoiParticle(pool, {
+    kind: 'shockRing',
+    x,
+    y,
+    color,
+    coreColor: '#e0f2fe',
+    size: 24,
+    maxLife: 0.46,
+  });
+  for (let i = 0; i < count; i++) {
+    const spread = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+    const spd = 75 + Math.random() * 135;
+    const isBub = i % 4 === 0;
+    spawnKoiParticle(pool, {
+      kind: isBub ? 'bubble' : 'waterDrop',
+      x: x + (Math.random() - 0.5) * 14,
+      y,
+      vx: Math.cos(spread) * spd,
+      vy: Math.sin(spread) * spd,
+      color,
+      coreColor: '#ffffff',
+      size: isBub ? 4 + Math.random() * 3 : 4 + Math.random() * 2.5,
+      maxLife: isBub ? 0.65 + Math.random() * 0.35 : 0.45 + Math.random() * 0.35,
+      gravity: isBub ? -26 : 310,
+      drag: isBub ? 0.95 : 0.985,
+    });
+  }
+}
+
+/** Crackling micro-lightning arcs + bright cyan star sparks */
+export function emitKoiElectricHit(
+  pool: KoiParticle[],
+  x: number,
+  y: number,
+  color = '#38bdf8',
+  count = 8
+): void {
+  spawnKoiParticle(pool, {
+    kind: 'shockRing',
+    x,
+    y,
+    color,
+    coreColor: '#ffffff',
+    size: 20,
+    maxLife: 0.28,
+  });
+  for (let i = 0; i < count; i++) {
+    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+    const spd = 65 + Math.random() * 95;
+    spawnKoiParticle(pool, {
+      kind: i % 2 === 0 ? 'electricArc' : 'starGlint',
+      x,
+      y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      color,
+      coreColor: '#e0f2fe',
+      size: 6 + Math.random() * 4,
+      maxLife: 0.24 + Math.random() * 0.2,
+      gravity: 0,
+      drag: 0.9,
+      rot: ang,
+    });
+  }
+}
+
+/** Festive victory / jackpot fountain: fluttering ribbons + spinning gold coins + petals + paw prints! */
+export function emitKoiVictoryShower(
+  pool: KoiParticle[],
+  x: number,
+  y: number,
+  count = 26
+): void {
+  const palette = ['#f43f5e', '#facc15', '#34d399', '#38bdf8', '#c084fc', '#f472b6'];
+  for (let i = 0; i < count; i++) {
+    const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+    const spd = 95 + Math.random() * 190;
+    const col = palette[i % palette.length];
+    const kind: KoiParticleKind =
+      i % 6 === 0
+        ? 'goldCoin'
+        : i % 5 === 0
+          ? 'pawPrint'
+          : i % 3 === 0
+            ? 'petal'
+            : i % 2 === 0
+              ? 'confettiRibbon'
+              : 'starGlint';
+    spawnKoiParticle(pool, {
+      kind,
+      x: x + (Math.random() - 0.5) * 40,
+      y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      color: col,
+      coreColor: '#fef9c3',
+      size: kind === 'pawPrint' ? 8 : 5 + Math.random() * 2.5,
+      maxLife: 0.85 + Math.random() * 0.65,
+      gravity: kind === 'petal' ? 75 : 220,
+      drag: kind === 'petal' || kind === 'confettiRibbon' ? 0.96 : 0.985,
+    });
+  }
+}
+
+/** Lightweight glittering trail mote (great for balls, arrows, snakes, cars, notes!) */
+export function emitKoiTrail(
+  pool: KoiParticle[],
+  x: number,
+  y: number,
+  color: string,
+  kind: KoiParticleKind = 'starGlint',
+  size = 3.5
+): void {
+  spawnKoiParticle(pool, {
+    kind,
+    x: x + (Math.random() - 0.5) * 4,
+    y: y + (Math.random() - 0.5) * 4,
+    vx: (Math.random() - 0.5) * 24,
+    vy: (Math.random() - 0.5) * 24,
+    color,
+    coreColor: '#ffffff',
+    size,
+    maxLife: 0.26 + Math.random() * 0.16,
+    gravity: kind === 'ember' ? -25 : 0,
+    drag: 0.92,
+  });
+}
+
+/** Advance particle physics in-place (dtSec in seconds, e.g. 0.016) */
+export function updateKoiParticles(pool: KoiParticle[], dtSec: number): void {
+  const dt = Math.min(0.05, Math.max(0.001, dtSec));
+  const dragPow = dt * 60;
+  for (let i = pool.length - 1; i >= 0; i--) {
+    const p = pool[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      pool.splice(i, 1);
+      continue;
+    }
+    const d = Math.pow(p.drag, dragPow);
+    p.vx *= d;
+    p.vy = p.vy * d + p.gravity * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.rot += p.vRot * dt;
+  }
+}
+
+/**
+ * Renders all particles in `pool` at crisp koi-fish micro-pixel fidelity (ZERO `shadowBlur`!).
+ */
+export function renderKoiParticles(
+  ctx: CanvasRenderingContext2D,
+  pool: readonly KoiParticle[],
+  nowMs = performance.now()
+): void {
+  if (pool.length === 0) return;
+
+  ctx.save();
+  for (let i = 0; i < pool.length; i++) {
+    const p = pool[i];
+    const t = Math.max(0, Math.min(1, p.life / p.maxLife)); // 1 -> 0
+    const fade = t < 0.28 ? t / 0.28 : 1;
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+
+    if (p.kind === 'shockRing') {
+      const progress = 1 - t;
+      const r = Math.max(3, p.size * (0.28 + progress * 1.15));
+      ctx.globalAlpha = fade * 0.85;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = Math.max(1.2, 3.2 * t);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Razor inner echo ring
+      ctx.globalAlpha = fade * 0.72;
+      ctx.strokeStyle = p.coreColor;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(2, r * 0.76), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 4 cardinal pixel diamond ticks along ring
+      const tr = Math.round(r);
+      ctx.fillStyle = p.coreColor;
+      ctx.fillRect(x - tr - 1, y - 1, 2, 2);
+      ctx.fillRect(x + tr - 1, y - 1, 2, 2);
+      ctx.fillRect(x - 1, y - tr - 1, 2, 2);
+      ctx.fillRect(x - 1, y + tr - 1, 2, 2);
+      continue;
+    }
+
+    if (p.kind === 'slashSpark') {
+      const ang = Math.atan2(p.vy, p.vx);
+      const spd = Math.hypot(p.vx, p.vy);
+      const len = Math.max(5, Math.min(20, p.size * 1.8 + spd * 0.045)) * (0.45 + 0.55 * t);
+      const w = Math.max(1.5, p.size * 0.42 * t);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.globalAlpha = fade;
+      // Outer colored tapered diamond streak
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.55, 0);
+      ctx.lineTo(0, -w);
+      ctx.lineTo(-len, 0);
+      ctx.lineTo(0, w);
+      ctx.closePath();
+      ctx.fill();
+      // Razor hot white core
+      ctx.fillStyle = p.coreColor;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.35, 0);
+      ctx.lineTo(0, -w * 0.45);
+      ctx.lineTo(-len * 0.55, 0);
+      ctx.lineTo(0, w * 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'ember') {
+      // Multi-stage cooling ember: white-gold -> tangerine -> crimson -> dark smoke!
+      const col =
+        t > 0.72 ? '#fef08a' : t > 0.42 ? p.color : t > 0.18 ? '#dc2626' : '#64748b';
+      const s = Math.max(1.5, p.size * (0.45 + 0.55 * t));
+      const ang = Math.atan2(p.vy, p.vx);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.globalAlpha = fade * 0.38;
+      ctx.fillStyle = col;
+      ctx.fillRect(-s * 1.6, -s * 0.8, s * 3, s * 1.6);
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = shadeHex(col, -0.35);
+      ctx.fillRect(-s, -s * 0.65, s * 2, s * 1.3);
+      ctx.fillStyle = col;
+      ctx.fillRect(-s * 0.75, -s * 0.45, s * 1.5, s * 0.9);
+      if (t > 0.35) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-s * 0.25, -s * 0.25, Math.max(1, s * 0.6), Math.max(1, s * 0.5));
+      }
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'waterDrop') {
+      const ang = Math.atan2(p.vy, p.vx);
+      const r = Math.max(2, p.size * (0.55 + 0.45 * t));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.globalAlpha = fade;
+      // Dark aqua rim + teardrop silhouette
+      ctx.fillStyle = shadeHex(p.color, -0.4);
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.5, 0);
+      ctx.quadraticCurveTo(0, -r * 1.05, r, 0);
+      ctx.quadraticCurveTo(0, r * 1.05, -r * 1.5, 0);
+      ctx.fill();
+      // Bright translucent cyan body
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.1, 0);
+      ctx.quadraticCurveTo(0, -r * 0.72, r * 0.72, 0);
+      ctx.quadraticCurveTo(0, r * 0.72, -r * 1.1, 0);
+      ctx.fill();
+      // Curved koi-density white specular crescent
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, -Math.max(1, r * 0.42), Math.max(1.5, r * 0.55), Math.max(1, r * 0.26));
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'bubble') {
+      const r = Math.max(2.5, p.size * (0.7 + 0.35 * (1 - t)));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = fade * 0.85;
+      // Translucent soap fill
+      ctx.fillStyle = `${p.color}33`;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      // Thin iridescent rim
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 1.15;
+      ctx.stroke();
+      // Upper-left specular window reflection + bottom-right rim catchlight
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(-r * 0.48), Math.round(-r * 0.48), Math.max(1.5, r * 0.36), Math.max(1.5, r * 0.3));
+      ctx.fillStyle = '#f5d0fe';
+      ctx.fillRect(Math.round(r * 0.25), Math.round(r * 0.28), 1.5, 1.5);
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'crystalShard') {
+      const r = Math.max(2.5, p.size * (0.55 + 0.45 * t));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = fade;
+      // Shaded right facet
+      ctx.fillStyle = shadeHex(p.color, -0.35);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.25);
+      ctx.lineTo(r * 0.72, 0);
+      ctx.lineTo(0, r * 1.1);
+      ctx.lineTo(-r * 0.72, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Lit left facet
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.05);
+      ctx.lineTo(-r * 0.52, 0);
+      ctx.lineTo(0, r * 0.85);
+      ctx.lineTo(r * 0.12, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Razor specular ridge
+      ctx.fillStyle = p.coreColor;
+      ctx.fillRect(-1, -Math.round(r * 0.65), 1.5, Math.max(2, r * 0.7));
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'starGlint') {
+      const pulse = 0.75 + 0.25 * Math.sin(nowMs * 0.02 + p.seed);
+      const r = Math.max(2.5, p.size * pulse * (0.45 + 0.55 * t));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.rot * 0.35);
+      ctx.globalAlpha = fade;
+      // Soft halo disc
+      ctx.fillStyle = `${p.color}38`;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      // 4-point diamond star
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.35);
+      ctx.lineTo(r * 0.3, -r * 0.3);
+      ctx.lineTo(r * 1.35, 0);
+      ctx.lineTo(r * 0.3, r * 0.3);
+      ctx.lineTo(0, r * 1.35);
+      ctx.lineTo(-r * 0.3, r * 0.3);
+      ctx.lineTo(-r * 1.35, 0);
+      ctx.lineTo(-r * 0.3, -r * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      // Bright white center cross
+      ctx.fillStyle = p.coreColor;
+      ctx.fillRect(-r * 0.5, -0.75, r, 1.5);
+      ctx.fillRect(-0.75, -r * 0.5, 1.5, r);
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'petal') {
+      const flip = 0.45 + 0.55 * Math.abs(Math.cos(p.rot * 0.8 + p.seed));
+      const r = Math.max(2.5, p.size * (0.65 + 0.35 * t));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.rot);
+      ctx.scale(1, flip);
+      ctx.globalAlpha = fade;
+      // Notched sakura petal silhouette
+      ctx.fillStyle = shadeHex(p.color, -0.25);
+      ctx.fillRect(-r, -r * 0.55, r * 2, r * 1.1);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-r * 0.82, -r * 0.42, r * 1.55, r * 0.84);
+      ctx.fillStyle = '#fff1f2';
+      ctx.fillRect(-r * 0.5, -r * 0.25, r * 0.75, r * 0.45);
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'pawPrint') {
+      const s = Math.max(3, p.size * (0.6 + 0.4 * t));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = fade * 0.92;
+      // Soft halo behind paw
+      ctx.fillStyle = `${p.color}30`;
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+      // Main palm pad + 4 sculpted toe beans
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.ellipse(0, s * 0.22, s * 0.46, s * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const toes: ReadonlyArray<[number, number]> = [
+        [-0.5, -0.14],
+        [-0.18, -0.38],
+        [0.18, -0.38],
+        [0.5, -0.14],
+      ];
+      for (const [tx, ty] of toes) {
+        ctx.beginPath();
+        ctx.arc(tx * s, ty * s, s * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Cream inner bean highlights
+      ctx.fillStyle = p.coreColor;
+      ctx.fillRect(-s * 0.16, s * 0.1, s * 0.32, s * 0.18);
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'confettiRibbon') {
+      const twist = Math.cos(nowMs * 0.015 + p.seed);
+      const w = Math.max(3, p.size * 1.35);
+      const h = Math.max(1.5, p.size * 0.55 * (0.3 + 0.7 * Math.abs(twist)));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = twist >= 0 ? p.color : shadeHex(p.color, -0.28);
+      ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-w * 0.2, -h * 0.5, w * 0.28, Math.max(1, h * 0.45));
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'goldCoin') {
+      const spinX = Math.max(0.25, Math.abs(Math.cos(nowMs * 0.014 + p.seed)));
+      const r = Math.max(3, p.size * 0.75);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(spinX, 1);
+      ctx.globalAlpha = fade;
+      // Rim + bright gold face + inner shine
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-r * 0.45, -r * 0.5, r * 0.4, r);
+      ctx.restore();
+      continue;
+    }
+
+    if (p.kind === 'electricArc') {
+      const len = Math.max(6, p.size * 1.9);
+      const zig = Math.sin(nowMs * 0.06 + p.seed) * 4.5;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.5, 0);
+      ctx.lineTo(-len * 0.12, zig);
+      ctx.lineTo(len * 0.18, -zig * 0.85);
+      ctx.lineTo(len * 0.5, 0);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+  }
+  ctx.restore();
+}
