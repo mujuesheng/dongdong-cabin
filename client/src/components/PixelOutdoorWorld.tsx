@@ -1800,14 +1800,14 @@ export function PixelOutdoorWorld({
       {/* ========== UNIFIED "更多功能" DRAWER (Mobile Bottom Sheet + Desktop Top-Right Popover) ========== */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:items-start md:justify-end md:bg-black/25 md:pt-16 md:pr-4 md:backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:items-start md:justify-end md:bg-black/25 md:pt-16 md:pr-4 md:backdrop-blur-[1px] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
           onClick={() => setMobileMenuOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-label="更多小镇功能"
         >
           <div
-            className="stardew-wood safe-pb flex max-h-[84dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="stardew-wood safe-pb flex max-h-[84dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl shadow-2xl [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex shrink-0 items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
@@ -1827,8 +1827,8 @@ export function PixelOutdoorWorld({
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">
-              <div className="grid grid-cols-3 gap-2">
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:520px)]:p-2">
+              <div className="grid grid-cols-3 gap-2 [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:gap-1.5">
                 {onOpenTrophyHall && (
                   <button
                     type="button"

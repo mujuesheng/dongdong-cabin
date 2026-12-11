@@ -1,0 +1,264 @@
+/**
+ * Post-configuration script for Capacitor Android native project (`client/android/`).
+ * Run right after `npx cap add android` (and before `npx cap sync android` / `./gradlew assembleDebug`).
+ *
+ * Responsibilities:
+ *  1. Patch `AndroidManifest.xml` for hardware acceleration, full orientation & config changes,
+ *     and cleartext traffic support.
+ *  2. Patch `MainActivity.java` for immersive sticky fullscreen and immediate WebView audio playback
+ *     (`setMediaPlaybackRequiresUserGesture(false)`).
+ *  3. Copy generated pixel-art Furry Cabin icons into all Android mipmap densities and set the
+ *     adaptive icon background color to `#0b0e18`.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+const CLIENT_DIR = path.join(ROOT_DIR, 'client');
+const ANDROID_DIR = path.join(CLIENT_DIR, 'android');
+const APP_MAIN_DIR = path.join(ANDROID_DIR, 'app', 'src', 'main');
+const ICONS_SRC_DIR = path.join(CLIENT_DIR, 'public', 'icons');
+
+const APP_PACKAGE = 'com.dongdong.cabin';
+const PACKAGE_REL_PATH = APP_PACKAGE.split('.').join(path.sep);
+const MANIFEST_PATH = path.join(APP_MAIN_DIR, 'AndroidManifest.xml');
+const RES_DIR = path.join(APP_MAIN_DIR, 'res');
+
+function ensureDirExists(dirPath, label) {
+  if (!fs.existsSync(dirPath)) {
+    throw new Error(`[configure-android] Missing ${label}: ${dirPath}. Run "npx cap add android" in client/ first.`);
+  }
+}
+
+function upsertXmlAttr(tagText, attrName, attrValue) {
+  const attrRegex = new RegExp(`(${attrName}\\s*=\\s*")[^"]*(")`);
+  if (attrRegex.test(tagText)) {
+    return tagText.replace(attrRegex, `$1${attrValue}$2`);
+  }
+  // Insert right before the closing '>' of the opening tag
+  return tagText.replace(/>$/, `\n        ${attrName}="${attrValue}">`);
+}
+
+function patchAndroidManifest() {
+  ensureDirExists(MANIFEST_PATH, 'AndroidManifest.xml');
+  let xml = fs.readFileSync(MANIFEST_PATH, 'utf8');
+
+  // 1. Patch <application ...>
+  const appTagRegex = /<application\b[^>]*>/;
+  if (!appTagRegex.test(xml)) {
+    throw new Error('[configure-android] Could not locate <application> tag in AndroidManifest.xml');
+  }
+  xml = xml.replace(appTagRegex, (match) => {
+    let updated = match;
+    updated = upsertXmlAttr(updated, 'android:hardwareAccelerated', 'true');
+    updated = upsertXmlAttr(updated, 'android:usesCleartextTraffic', 'true');
+    return updated;
+  });
+
+  // 2. Patch <activity ... android:name=".MainActivity" ...>
+  const activityTagRegex = /<activity\b[^>]*android:name="\.MainActivity"[^>]*>/;
+  if (!activityTagRegex.test(xml)) {
+    throw new Error('[configure-android] Could not locate MainActivity <activity> tag in AndroidManifest.xml');
+  }
+  xml = xml.replace(activityTagRegex, (match) => {
+    let updated = match;
+    updated = upsertXmlAttr(updated, 'android:hardwareAccelerated', 'true');
+    updated = upsertXmlAttr(updated, 'android:screenOrientation', 'sensor');
+    updated = upsertXmlAttr(
+      updated,
+      'android:configChanges',
+      'orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode',
+    );
+    return updated;
+  });
+
+  fs.writeFileSync(MANIFEST_PATH, xml, 'utf8');
+  console.log('[configure-android] Patched AndroidManifest.xml (hardwareAccelerated, sensor orientation, configChanges, cleartext).');
+}
+
+function findMainActivityPath() {
+  const expected = path.join(APP_MAIN_DIR, 'java', PACKAGE_REL_PATH, 'MainActivity.java');
+  if (fs.existsSync(expected)) return expected;
+
+  // Fallback recursive scan under app/src/main/java
+  const javaRoot = path.join(APP_MAIN_DIR, 'java');
+  if (fs.existsSync(javaRoot)) {
+    const stack = [javaRoot];
+    while (stack.length > 0) {
+      const dir = stack.pop();
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          stack.push(full);
+        } else if (entry.name === 'MainActivity.java') {
+          return full;
+        }
+      }
+    }
+  }
+  throw new Error(`[configure-android] MainActivity.java not found under ${javaRoot}`);
+}
+
+function patchMainActivity() {
+  const mainActivityPath = findMainActivityPath();
+  const existing = fs.readFileSync(mainActivityPath, 'utf8');
+  const pkgMatch = existing.match(/^\s*package\s+([a-zA-Z0-9_.]+)\s*;/m);
+  const pkgName = pkgMatch ? pkgMatch[1] : APP_PACKAGE;
+
+  const patchedJava = `package ${pkgName};
+
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        applyImmersiveFullscreen();
+        configureWebViewMedia();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyImmersiveFullscreen();
+        configureWebViewMedia();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyImmersiveFullscreen();
+        }
+    }
+
+    private void applyImmersiveFullscreen() {
+        Window window = getWindow();
+        if (window == null) {
+            return;
+        }
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        View decorView = window.getDecorView();
+        if (decorView == null) {
+            return;
+        }
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decorView);
+        if (controller != null) {
+            controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            );
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            @SuppressWarnings("deprecation")
+            int flags =
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN;
+            decorView.setSystemUiVisibility(flags);
+        }
+    }
+
+    private void configureWebViewMedia() {
+        if (this.bridge == null) {
+            return;
+        }
+        WebView webView = this.bridge.getWebView();
+        if (webView == null) {
+            return;
+        }
+        WebSettings settings = webView.getSettings();
+        if (settings != null) {
+            settings.setMediaPlaybackRequiresUserGesture(false);
+            settings.setDomStorageEnabled(true);
+            settings.setDatabaseEnabled(true);
+        }
+    }
+}
+`;
+
+  fs.writeFileSync(mainActivityPath, patchedJava, 'utf8');
+  console.log(`[configure-android] Patched ${path.relative(ROOT_DIR, mainActivityPath)} (immersive sticky fullscreen + instant WebAudio).`);
+}
+
+function installAppIcons() {
+  const icon192 = path.join(ICONS_SRC_DIR, 'icon-192.png');
+  const icon512 = path.join(ICONS_SRC_DIR, 'icon-512.png');
+  if (!fs.existsSync(icon192) || !fs.existsSync(icon512)) {
+    throw new Error(
+      `[configure-android] Pixel-art icons missing in ${ICONS_SRC_DIR}. Run "python scripts/generate-app-icons.py" first.`,
+    );
+  }
+
+  const densityMap = [
+    { dir: 'mipmap-mdpi', src: icon192 },
+    { dir: 'mipmap-hdpi', src: icon192 },
+    { dir: 'mipmap-xhdpi', src: icon192 },
+    { dir: 'mipmap-xxhdpi', src: icon512 },
+    { dir: 'mipmap-xxxhdpi', src: icon512 },
+  ];
+
+  const targets = ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png'];
+  let copiedCount = 0;
+
+  for (const { dir, src } of densityMap) {
+    const destDir = path.join(RES_DIR, dir);
+    fs.mkdirSync(destDir, { recursive: true });
+    for (const fileName of targets) {
+      fs.copyFileSync(src, path.join(destDir, fileName));
+      copiedCount += 1;
+    }
+  }
+
+  // Update adaptive icon background color to deep starry indigo (#0b0e18)
+  const valuesDir = path.join(RES_DIR, 'values');
+  fs.mkdirSync(valuesDir, { recursive: true });
+  const bgXmlPath = path.join(valuesDir, 'ic_launcher_background.xml');
+  const bgXml = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#0b0e18</color>
+</resources>
+`;
+  fs.writeFileSync(bgXmlPath, bgXml, 'utf8');
+
+  // Ensure Android 8+ adaptive icon XML references @color/ic_launcher_background and @mipmap/ic_launcher_foreground
+  const anyDpiDir = path.join(RES_DIR, 'mipmap-anydpi-v26');
+  fs.mkdirSync(anyDpiDir, { recursive: true });
+  const adaptiveIconXml = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+</adaptive-icon>
+`;
+  fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher.xml'), adaptiveIconXml, 'utf8');
+  fs.writeFileSync(path.join(anyDpiDir, 'ic_launcher_round.xml'), adaptiveIconXml, 'utf8');
+
+  console.log(`[configure-android] Installed ${copiedCount} pixel-art launcher icons across 5 mipmap densities (adaptive bg: #0b0e18).`);
+}
+
+function main() {
+  ensureDirExists(ANDROID_DIR, 'client/android directory');
+  patchAndroidManifest();
+  patchMainActivity();
+  installAppIcons();
+  console.log('[configure-android] Android native project configuration complete!');
+}
+
+main();

@@ -3521,6 +3521,7 @@ export function LyingFlatGame({
     hud.phase === 'playing' &&
     !shopOpen &&
     !codexOpen &&
+    !topMenuOpen &&
     touchControlsEnabled &&
     hud.selectedKind !== 'empty';
 
@@ -3585,9 +3586,13 @@ export function LyingFlatGame({
         ];
 
   return (
-    <div className="relative flex h-[100dvh] w-screen select-none flex-col overflow-hidden bg-[#0a0c16] text-slate-100">
+    <div className="game-no-select relative flex h-[100dvh] w-screen select-none flex-col overflow-hidden bg-[#0a0c16] text-slate-100">
       {/* Top Slim HUD Bar (Single-row horizontal scroll on < 768px + collapsed ⚙️ 菜单 on all screens!) */}
-      <div className="z-30 flex items-center justify-between gap-2 border-b border-indigo-900/70 bg-slate-950/90 px-2.5 py-1.5 backdrop-blur-xs sm:px-3">
+      <div
+        className={`flex items-center justify-between gap-2 border-b border-indigo-900/70 bg-slate-950/90 px-2.5 py-1.5 backdrop-blur-xs sm:px-3 ${
+          topMenuOpen ? 'z-[75]' : 'z-30'
+        }`}
+      >
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap md:flex-wrap md:overflow-visible">
           <span
             className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-black sm:px-2.5 sm:text-xs ${
@@ -3727,10 +3732,16 @@ export function LyingFlatGame({
           </button>
 
           {topMenuOpen && (
-            <div
-              role="menu"
-              className="absolute top-full right-0 z-50 mt-1.5 flex w-44 flex-col gap-1 rounded-xl border border-indigo-500/50 bg-slate-950/95 p-2 shadow-[0_14px_36px_rgba(0,0,0,0.78)] backdrop-blur-sm"
-            >
+            <>
+              <div
+                aria-hidden="true"
+                onClick={() => setTopMenuOpen(false)}
+                className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[1px]"
+              />
+              <div
+                role="menu"
+                className="absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1 overflow-y-auto rounded-xl border border-indigo-500/55 bg-slate-950/96 p-2 shadow-[0_14px_40px_rgba(0,0,0,0.82)] backdrop-blur-sm [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100vw-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
+              >
               <button
                 type="button"
                 onClick={() => {
@@ -3779,7 +3790,7 @@ export function LyingFlatGame({
                 百科图鉴
               </button>
 
-              <div className="my-0.5 h-px bg-slate-800" />
+              <div className="my-0.5 h-px bg-slate-800 [@media(max-height:540px)]:col-span-2" />
 
               <button
                 type="button"
@@ -3816,7 +3827,8 @@ export function LyingFlatGame({
                 <Home className="h-3.5 w-3.5" />
                 返回小屋
               </button>
-            </div>
+              </div>
+            </>
           )}
         </div>
       </div>

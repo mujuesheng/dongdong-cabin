@@ -1059,11 +1059,11 @@ export function PixelArcadeHall({
       {/* ========== UNIFIED "更多" DRAWER (Mobile Bottom Sheet + Desktop Popover) ========== */}
       {moreMenuOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:items-start md:justify-end md:bg-black/25 md:pt-16 md:pr-4 md:backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:items-start md:justify-end md:bg-black/25 md:pt-16 md:pr-4 md:backdrop-blur-[1px] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
-            className="stardew-wood safe-pb flex w-full max-w-sm flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="stardew-wood safe-pb flex max-h-[calc(100dvh-16px)] w-full max-w-sm flex-col overflow-hidden rounded-2xl shadow-2xl [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
@@ -1079,7 +1079,7 @@ export function PixelArcadeHall({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-2 p-3">
+            <div className="grid min-h-0 flex-1 grid-cols-3 gap-2 overflow-y-auto p-3 [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:gap-1.5 [@media(max-height:520px)]:p-2">
               <button
                 type="button"
                 onClick={() => {
@@ -1090,7 +1090,7 @@ export function PixelArcadeHall({
                 className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
               >
                 <span className="text-base">🕹️</span>
-                <span>27款目录</span>
+                <span>28款目录</span>
               </button>
               <button
                 type="button"

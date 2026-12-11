@@ -25,6 +25,9 @@ const FurryDemidovichModal = lazy(() =>
 const FurryLeetCode100Modal = lazy(() =>
   import('./FurryLeetCode100Modal').then((m) => ({ default: m.FurryLeetCode100Modal })),
 );
+const FurryGaokaoAcademyModal = lazy(() =>
+  import('./FurryGaokaoAcademyModal').then((m) => ({ default: m.FurryGaokaoAcademyModal })),
+);
 
 export interface FurryCSQuizModalProps {
   open: boolean;
@@ -1913,6 +1916,94 @@ function getGradeInfo(accuracyPct: number): GradeInfo {
   };
 }
 
+interface CSBossMeta {
+  readonly emoji: string;
+  readonly name: string;
+  readonly title: string;
+  readonly taunt: string;
+  readonly defeatLine: string;
+}
+
+const CS_SUBJECT_BOSSES: Record<QuizSubjectId, CSBossMeta> = {
+  all: {
+    emoji: '🐉',
+    name: '计科期末大魔王',
+    title: '十科全栈终极 Boss',
+    taunt: '十门专业课混合轰炸，看你能连击几招！',
+    defeatLine: '十科防线全线告破，学神请收下满绩宝箱！',
+  },
+  os: {
+    emoji: '🦑',
+    name: '死锁八爪鱼内核王',
+    title: 'OS 进程调度 Boss',
+    taunt: '四个死锁条件齐发，敢来抢我的临界区吗？',
+    defeatLine: '信号量 P/V 完美解锁，内核王乖乖交出宝箱！',
+  },
+  net: {
+    emoji: '🕷️',
+    name: 'TCP 拥塞风暴蛛',
+    title: '计网协议栈 Boss',
+    taunt: '三次握手丢包警告，拥塞窗口减半！',
+    defeatLine: '数据包 0 丢包直达终点，网络畅通无阻！',
+  },
+  ds: {
+    emoji: '🌳',
+    name: '红黑平衡古树魔',
+    title: '数据结构 Boss',
+    taunt: '左右旋转看花眼，复杂度的深渊等着你！',
+    defeatLine: 'O(log n) 一刀斩断枝桠，平衡树彻底服软！',
+  },
+  db: {
+    emoji: '🏰',
+    name: 'B+ 树事务魔像',
+    title: '数据库 ACID Boss',
+    taunt: '脏读幻读不可重复读，隔离级别全考验！',
+    defeatLine: 'MVCC 精准锁敌，事务魔像轰然瓦解！',
+  },
+  ml: {
+    emoji: '🤖',
+    name: '过拟合梯度巨兽',
+    title: '机器学习 Boss',
+    taunt: '训练集 100%，测试集崩盘，接我一记梯度爆炸！',
+    defeatLine: '正则化 + Adam 完美收敛，泛化能力拉满！',
+  },
+  java: {
+    emoji: '☕',
+    name: 'JVM 垃圾回收巨龙',
+    title: 'Java 并发虚拟机 Boss',
+    taunt: 'Full GC STW 警告，双亲委派你能顶住吗？',
+    defeatLine: 'G1 毫秒回收，并发锁全部丝滑通关！',
+  },
+  cpp: {
+    emoji: '🐍',
+    name: '野指针虚表蛇妖',
+    title: 'C++ 底层内存 Boss',
+    taunt: '悬垂指针 + 内存泄漏，Segmentation Fault 来袭！',
+    defeatLine: 'RAII 智能指针精准封印，零泄漏秒杀！',
+  },
+  logic: {
+    emoji: '⚡',
+    name: '竞争冒险时钟魔',
+    title: '数字逻辑 Boss',
+    taunt: '卡诺图化简陷阱 + 触发器毛刺双重偷袭！',
+    defeatLine: '最简与或式一击必杀，时序逻辑稳如磐石！',
+  },
+  discrete: {
+    emoji: '🕸️',
+    name: '欧拉哈密顿星图蛛',
+    title: '离散数学 Boss',
+    taunt: '等价关系、偏序格与图论着色，谁能全解？',
+    defeatLine: '数理逻辑滴水不漏，离散星图为你点亮！',
+  },
+  math: {
+    emoji: '📐',
+    name: '泰勒特征值魔导士',
+    title: '高数线代 Boss',
+    taunt: '奇异矩阵与拉格朗日中值定理联合压境！',
+    defeatLine: '微积分与特征分解双绝杀，满分解题！',
+  },
+};
+
 function computeScholarshipCoins(correctCount: number, maxStreak: number, accuracyPct: number): number {
   const grade = getGradeInfo(accuracyPct);
   const raw = 15 + correctCount * 5 + Math.min(12, maxStreak * 2) + grade.gradeBonus;
@@ -1946,6 +2037,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const [untimedMode, setUntimedMode] = useState<boolean>(false);
   const [demidovichOpen, setDemidovichOpen] = useState<boolean>(false);
   const [leetcodeOpen, setLeetcodeOpen] = useState<boolean>(false);
+  const [gaokaoOpen, setGaokaoOpen] = useState<boolean>(false);
 
   const [saveData, setSaveData] = useState<CSQuizBestSave>(() => loadQuizSave());
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
@@ -1962,10 +2054,16 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const [records, setRecords] = useState<AnswerRecord[]>([]);
   const [currentAnswer, setCurrentAnswer] = useState<AnswerRecord | null>(null);
 
-  // Result state
+  // Result & RPG Boss state
+  const [bossHp, setBossHp] = useState<number>(100);
+  const [lastBossHit, setLastBossHit] = useState<{ dmg: number; crit: boolean; coins: number } | null>(null);
+  const [liveCoinsEarned, setLiveCoinsEarned] = useState<number>(0);
+  const [bossBonusCoins, setBossBonusCoins] = useState<number>(0);
   const [earnedCoins, setEarnedCoins] = useState<number>(0);
   const [isNewBestScore, setIsNewBestScore] = useState<boolean>(false);
   const matchRewardGrantedRef = useRef<boolean>(false);
+  const liveCoinsEarnedRef = useRef<number>(0);
+  const bossHpRef = useRef<number>(100);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
   const speciesEmoji = useMemo(() => {
@@ -1987,6 +2085,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     soundEngine.playDoorOpen();
     const deck = buildMatchQuestions(subject);
     matchRewardGrantedRef.current = false;
+    liveCoinsEarnedRef.current = 0;
+    bossHpRef.current = 100;
     setSelectedSubject(subject);
     setQuestions(deck);
     setCurrentIndex(0);
@@ -1998,6 +2098,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     setTimeLeftMs(QUESTION_TIME_LIMIT_SEC * 1000);
     setRecords([]);
     setCurrentAnswer(null);
+    setBossHp(100);
+    setLastBossHit(null);
+    setLiveCoinsEarned(0);
+    setBossBonusCoins(0);
     setEarnedCoins(0);
     setIsNewBestScore(false);
     setPhase('playing');
@@ -2011,11 +2115,17 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       const total = finalRecords.length || QUESTIONS_PER_MATCH;
       const correctCount = finalRecords.filter((r) => r.isCorrect).length;
       const accuracyPct = Math.round((correctCount / total) * 100);
-      const coins = computeScholarshipCoins(correctCount, finalMaxStreak, accuracyPct);
+      const bossSlain = bossHpRef.current <= 0;
+      const baseScholarship = computeScholarshipCoins(correctCount, finalMaxStreak, accuracyPct);
+      const instantAlreadyPaid = liveCoinsEarnedRef.current;
+      // Grant end-of-match chest bonus: remaining scholarship + Boss Defeat bonus (+20 if slain)
+      const chestBonus = Math.max(10, baseScholarship - instantAlreadyPaid) + (bossSlain ? 20 : 0);
+      const totalCoinsEarned = instantAlreadyPaid + chestBonus;
 
-      const updatedWallet = addTownHoneyCoins(coins);
+      const updatedWallet = addTownHoneyCoins(chestBonus);
       setHoneyCoins(updatedWallet);
-      setEarnedCoins(coins);
+      setBossBonusCoins(chestBonus);
+      setEarnedCoins(totalCoinsEarned);
 
       const prev = loadQuizSave();
       const beatBest = finalScore > prev.bestScore;
@@ -2086,17 +2196,33 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           ? 20
           : Math.round((Math.max(0, timeLeftMs) / (QUESTION_TIME_LIMIT_SEC * 1000)) * 40);
         points = Math.round((100 + speedBonus) * mult);
-        if (nextStreak >= 3) {
+        const isCrit = nextStreak >= 3;
+        const dmg = isCrit ? 20 : 12;
+        const nextHp = Math.max(0, bossHpRef.current - dmg);
+        bossHpRef.current = nextHp;
+        setBossHp(nextHp);
+
+        // Instant per-question Honey Coin drop directly into town wallet!
+        const instantDrop = 4 + (isCrit ? 2 : 0);
+        liveCoinsEarnedRef.current += instantDrop;
+        setLiveCoinsEarned(liveCoinsEarnedRef.current);
+        const nextWallet = addTownHoneyCoins(instantDrop);
+        setHoneyCoins(nextWallet);
+        setLastBossHit({ dmg, crit: isCrit, coins: instantDrop });
+
+        if (isCrit) {
           soundEngine.playSecretUnlock();
+          koiRef.current?.electricHit(0.5, 0.28, '#f59e0b', 10);
         } else {
           soundEngine.playHeal();
         }
         koiRef.current?.burst(0.5, 0.45, '#34d399', {
-          count: 14,
-          kind: nextStreak >= 3 ? 'goldCoin' : 'starGlint',
+          count: isCrit ? 20 : 14,
+          kind: isCrit ? 'goldCoin' : 'starGlint',
           withPaw: true,
         });
       } else {
+        setLastBossHit({ dmg: 0, crit: false, coins: 0 });
         soundEngine.playHurt();
       }
 
@@ -2181,7 +2307,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
   // Keyboard shortcuts: 1/2/3/4 or A/B/C/D, Enter/Space for next, Esc to close
   useEffect(() => {
-    if (!open || demidovichOpen || leetcodeOpen) return;
+    if (!open || demidovichOpen || leetcodeOpen || gaokaoOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -2219,7 +2345,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, demidovichOpen, leetcodeOpen, phase, currentAnswer, eliminatedIndices, onClose, submitAnswer, handleNextQuestion]);
+  }, [open, demidovichOpen, leetcodeOpen, gaokaoOpen, phase, currentAnswer, eliminatedIndices, onClose, submitAnswer, handleNextQuestion]);
 
   const overallAccuracy = useMemo(() => {
     if (saveData.totalAnswered === 0) return 0;
@@ -2248,6 +2374,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     timePct > 50 ? 'bg-emerald-400' : timePct > 25 ? 'bg-amber-400' : 'bg-rose-500';
   const currentMultiplier = getComboMultiplier(streak);
   const nextMultiplierPreview = getComboMultiplier(streak + 1);
+  const activeBoss = CS_SUBJECT_BOSSES[selectedSubject];
+  const bossSlain = bossHp <= 0;
 
   return (
     <div
@@ -2286,7 +2414,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         role="dialog"
         aria-modal="true"
         aria-label="东东计科·福瑞刷题像素擂台"
-        className="relative flex flex-col w-full max-w-4xl max-h-[92vh] rounded-2xl border-2 border-amber-400/50 bg-[#0f172a] text-slate-100 overflow-hidden csquiz-pixel-grid"
+        className="relative flex flex-col w-full max-w-4xl max-h-[94dvh] rounded-2xl border-2 border-amber-400/50 bg-[#0f172a] text-slate-100 overflow-hidden csquiz-pixel-grid"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Header Bar */}
@@ -2430,8 +2558,43 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                 </div>
               </button>
 
-              {/* Dual Study Studio Callout Banner: Demidovich + LeetCode Hot 100 */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {/* Triple Study Studio Callout Banner: Gaokao 6-Subject + Demidovich + LeetCode Hot 100 */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playDoorOpen();
+                    setGaokaoOpen(true);
+                  }}
+                  className="group flex flex-col justify-between text-left rounded-xl border-2 border-emerald-400/70 bg-gradient-to-r from-emerald-950/90 via-teal-950/75 to-sky-950/90 hover:from-emerald-900/90 hover:via-teal-900/75 hover:to-sky-900/90 px-3.5 py-3 transition-all cursor-pointer shadow-md"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-300/65 bg-emerald-400/15 text-xl">
+                      🎓
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-black text-emerald-200">
+                          🎓 高考六科零基础学院
+                        </span>
+                        <span className="rounded-full bg-emerald-400/20 border border-emerald-300/50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                          6科85讲·180题
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-200/85 mt-1 leading-relaxed">
+                        大白话讲义边学边刷 + 章节打怪RPG + 30/60/90天提分方案 + 5分钟闪电战 + 错题急救本！
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2">
+                    <span className="text-[10px] font-bold text-emerald-200/85">100%离线·零基础友好</span>
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-300 to-teal-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-emerald-200 group-hover:to-teal-200">
+                      <Sparkles className="h-3 w-3" />
+                      进入通关学院 →
+                    </span>
+                  </div>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -2674,6 +2837,15 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     <span>{score}</span>
                   </div>
 
+                  {/* Live Earned Coins */}
+                  <div
+                    className="flex items-center gap-1 rounded-lg border border-yellow-400/45 bg-yellow-500/15 px-2 py-1 text-xs font-extrabold text-yellow-200"
+                    title="每答对一题立刻入账全镇钱包，击败期末 Boss 还能再领额外宝箱！"
+                  >
+                    <span>🍯</span>
+                    <span>+{liveCoinsEarned}</span>
+                  </div>
+
                   {/* Combo Multiplier */}
                   <div
                     className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-extrabold ${
@@ -2721,6 +2893,70 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   >
                     <span>{untimedMode ? '🧘 无时限' : '⏱️ 20s'}</span>
                   </button>
+                </div>
+              </div>
+
+              {/* RPG Finals Boss HP Bar + Furry Study Coach Strip */}
+              <div className="rounded-xl border border-rose-400/35 bg-gradient-to-r from-slate-900/95 via-rose-950/35 to-slate-900/95 px-3 py-2 [@media(max-height:540px)]:py-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-lg shrink-0">{bossSlain ? '🏆' : activeBoss.emoji}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-extrabold text-rose-200 truncate">{activeBoss.name}</span>
+                        <span className="rounded border border-rose-400/35 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
+                          {bossSlain ? '已斩杀 · 宝箱解锁 +20🍯' : activeBoss.title}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] font-extrabold tabular-nums">
+                    {lastBossHit && currentAnswer && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                          lastBossHit.dmg > 0
+                            ? lastBossHit.crit
+                              ? 'bg-amber-400/25 text-amber-200 border border-amber-400/60'
+                              : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/50'
+                            : 'bg-rose-500/20 text-rose-200 border border-rose-400/50'
+                        }`}
+                      >
+                        {lastBossHit.dmg > 0
+                          ? `${lastBossHit.crit ? '⚡暴击' : '⚔️命中'} -${lastBossHit.dmg} HP · +${lastBossHit.coins} 🍯`
+                          : '🛡️ Boss 闪避！看解析下题反杀'}
+                      </span>
+                    )}
+                    <span className={bossSlain ? 'text-emerald-300' : 'text-rose-300'}>
+                      HP {bossHp} / 100
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-1.5 h-2 w-full rounded-full bg-slate-800 overflow-hidden border border-slate-700/80">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      bossSlain
+                        ? 'bg-emerald-400'
+                        : bossHp > 50
+                          ? 'bg-gradient-to-r from-rose-500 to-orange-400'
+                          : 'bg-gradient-to-r from-amber-500 to-yellow-300'
+                    }`}
+                    style={{ width: `${bossHp}%` }}
+                  />
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-amber-100/85">
+                  <span className="truncate">
+                    <strong className="text-amber-300">🦊 陪学小福瑞：</strong>
+                    {bossSlain
+                      ? activeBoss.defeatLine
+                      : streak >= 3
+                        ? `🔥 ${streak} 连击暴走中！每题暴击 -20 HP 且立得 +6 🍯！`
+                        : currentAnswer && !currentAnswer.isCorrect
+                          ? '没关系～吃透下面柯基教官的考点精析，下一题马上打爆它！'
+                          : activeBoss.taunt}
+                  </span>
+                  <span className="shrink-0 text-[10px] text-amber-300/90 hidden sm:inline">
+                    答对 +4🍯 · 3连击 +6🍯
+                  </span>
                 </div>
               </div>
 
@@ -2939,10 +3175,13 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   <div className="shrink-0 flex flex-col items-start md:items-end gap-1 rounded-xl border border-amber-400/50 bg-slate-950/65 px-4 py-2.5">
                     <div className="text-[11px] font-semibold text-amber-200/90 flex items-center gap-1">
                       <Award className="h-3.5 w-3.5 text-amber-300" />
-                      <span>本轮计科奖学金</span>
+                      <span>本轮蜜罐币总入账</span>
                     </div>
                     <div className="text-xl font-extrabold text-amber-300">+{earnedCoins} 🍯</div>
-                    <div className="text-[11px] text-slate-300">当前余额：{honeyCoins} 🍯</div>
+                    <div className="text-[10px] text-amber-200/80">
+                      答题掉落 +{liveCoinsEarned} 🍯 · 结算{bossSlain ? '含斩杀宝箱' : '奖学金'} +{bossBonusCoins} 🍯
+                    </div>
+                    <div className="text-[11px] text-slate-300">当前钱包余额：{honeyCoins} 🍯</div>
                   </div>
                 </div>
 
@@ -3102,6 +3341,18 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
             character={character}
             onClose={() => {
               setLeetcodeOpen(false);
+              setHoneyCoins(getTownHoneyCoins());
+            }}
+          />
+        </Suspense>
+      )}
+      {gaokaoOpen && (
+        <Suspense fallback={null}>
+          <FurryGaokaoAcademyModal
+            open={gaokaoOpen}
+            character={character}
+            onClose={() => {
+              setGaokaoOpen(false);
               setHoneyCoins(getTownHoneyCoins());
             }}
           />

@@ -288,12 +288,12 @@ export function DungeonTouchControls({
 
   return (
     <div
-      className={`pointer-events-none fixed inset-0 z-30 select-none ${className}`}
+      className={`game-no-select pointer-events-none fixed inset-0 z-30 select-none ${className}`}
       onContextMenu={(e) => e.preventDefault()}
     >
       {/* Left Virtual 8-Way Tactile Thumb Joystick */}
       <div
-        className="pointer-events-auto absolute"
+        className="pointer-events-auto absolute [@media(max-height:480px)]:origin-bottom-left [@media(max-height:480px)]:scale-[0.82]"
         style={{
           left: leftStyle,
           bottom: bottomStyle,
@@ -381,7 +381,7 @@ export function DungeonTouchControls({
       {/* Right Ergonomic Cluster: Dungeon Combat Mode */}
       {mode === 'dungeon' && (
         <div
-          className="pointer-events-auto absolute flex flex-col items-end gap-2"
+          className="pointer-events-auto absolute flex flex-col items-end gap-2 [@media(max-height:480px)]:origin-bottom-right [@media(max-height:480px)]:scale-[0.82] [@media(max-height:480px)]:gap-1"
           style={{
             right: rightStyle,
             bottom: bottomStyle,
@@ -535,7 +535,7 @@ export function DungeonTouchControls({
       {/* Right Quick-Action Cluster: Dormitory Mode */}
       {mode === 'dorm' && dormActions && dormActions.length > 0 && (
         <div
-          className="pointer-events-auto absolute flex flex-col items-end gap-2"
+          className="pointer-events-auto absolute flex flex-col items-end gap-2 [@media(max-height:480px)]:origin-bottom-right [@media(max-height:480px)]:scale-[0.86] [@media(max-height:480px)]:gap-1.5"
           style={{
             right: rightStyle,
             bottom: bottomStyle,

@@ -24,6 +24,22 @@
 /* Mobile Viewport, Safe-Area & Touch Utilities */
 .world-viewport {
   overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+
+.game-no-select,
+.game-no-select * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.game-no-select input,
+.game-no-select textarea,
+.game-no-select [contenteditable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 
 .safe-pt {

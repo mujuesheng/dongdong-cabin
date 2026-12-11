@@ -628,7 +628,7 @@ export function DungeonMiniMap({
 
   return (
     <div
-      className={`group rounded-xl border p-2 shadow-lg transition-all duration-200 ease-out ${
+      className={`group rounded-xl border p-2 shadow-lg transition-all duration-200 ease-out [@media(max-height:480px)]:p-1.5 ${
         touchOpaque
           ? 'border-sky-400/75 bg-slate-950/92 opacity-100 shadow-[0_8px_28px_rgba(14,165,233,0.25)] backdrop-blur-sm'
           : 'border-slate-400/40 bg-slate-950/45 opacity-35 backdrop-blur-[2px] hover:border-sky-400/75 hover:bg-slate-950/92 hover:opacity-100 hover:shadow-[0_8px_28px_rgba(14,165,233,0.25)] hover:backdrop-blur-sm focus-within:border-sky-400/75 focus-within:bg-slate-950/92 focus-within:opacity-100'
@@ -676,9 +676,11 @@ export function DungeonMiniMap({
         </div>
       </div>
 
-      {renderSvgMap()}
+      <div className="[@media(max-height:480px)]:max-h-[82px] [@media(max-height:480px)]:overflow-hidden">
+        {renderSvgMap()}
+      </div>
 
-      <div className="mt-1 hidden items-center justify-between text-[9px] font-bold text-slate-300/90 sm:flex">
+      <div className="mt-1 hidden items-center justify-between text-[9px] font-bold text-slate-300/90 sm:flex [@media(max-height:480px)]:hidden">
         <span>
           已探 {visitedIds.length}/{floorMap.roomList.length} 房
         </span>

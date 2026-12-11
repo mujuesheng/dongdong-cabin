@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Code2,
   Copy,
+  Flame,
   Lightbulb,
   Menu,
   Play,
@@ -17,7 +18,9 @@ import {
   Search,
   Sparkles,
   Star,
+  Swords,
   Terminal,
+  Trophy,
   Wand2,
   X,
   XCircle,
@@ -53,6 +56,31 @@ interface LC100SaveData {
   starredIds: number[];
   drafts: Record<string, string>; // key: `${id}:${lang}`
   lastProblemId?: number;
+  acStreak?: number;
+  bestAcStreak?: number;
+  lastAcProblemId?: number;
+  lastDailyAcDate?: string;
+  repeatAcDate?: string;
+  repeatAcCount?: number;
+  reviewedIds?: number[];
+}
+
+interface CoinRewardItem {
+  label: string;
+  amount: number;
+}
+
+interface CoinRewardBreakdown {
+  total: number;
+  items: CoinRewardItem[];
+}
+
+interface AlgoBossMeta {
+  readonly name: string;
+  readonly emoji: string;
+  readonly tagline: string;
+  readonly barGradient: string;
+  readonly badgeCls: string;
 }
 
 type StatusFilter = 'all' | 'todo' | 'solved' | 'starred';
@@ -61,10 +89,172 @@ type MobilePane = 'problem' | 'editor';
 const STORAGE_KEY = 'dongdong_lc100_save_v1';
 
 const DIFF_REWARD: Record<LeetCodeDifficulty, number> = {
-  easy: 10,
-  medium: 18,
-  hard: 28,
+  easy: 12,
+  medium: 22,
+  hard: 36,
 };
+
+const REPEAT_AC_DAILY_LIMIT = 10;
+const REPEAT_AC_COIN = 3;
+const DAILY_AC_CHECKIN_COIN = 15;
+const AI_REVIEW_BONUS_COIN = 2;
+
+const ALGO_BOSS_MAP: Readonly<Record<LeetCodeCategoryId, AlgoBossMeta>> = {
+  hash: {
+    name: '哈希表幻影',
+    emoji: '👾',
+    tagline: '用 O(1) 哈希映射锁定它的真身！',
+    barGradient: 'from-cyan-400 via-sky-400 to-blue-400',
+    badgeCls: 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200',
+  },
+  'two-pointers': {
+    name: '双指针剑客',
+    emoji: '⚔️',
+    tagline: '左右指针夹击破防，一剑封喉！',
+    barGradient: 'from-emerald-400 via-teal-400 to-cyan-400',
+    badgeCls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
+  },
+  'sliding-window': {
+    name: '滑窗迷宫兽',
+    emoji: '🪟',
+    tagline: '精准扩张收缩窗口，把复杂度压到 O(n)！',
+    barGradient: 'from-sky-400 via-indigo-400 to-violet-400',
+    badgeCls: 'border-sky-400/50 bg-sky-500/15 text-sky-200',
+  },
+  substring: {
+    name: '前缀和切片魔',
+    emoji: '✂️',
+    tagline: '前缀和配单调队列，瞬间切开子串护甲！',
+    barGradient: 'from-violet-400 via-purple-400 to-fuchsia-400',
+    badgeCls: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
+  },
+  array: {
+    name: '区间吞噬泰坦',
+    emoji: '🦾',
+    tagline: '区间排序合并与原地标记克制它的重甲！',
+    barGradient: 'from-amber-400 via-orange-400 to-yellow-300',
+    badgeCls: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+  },
+  matrix: {
+    name: '螺旋矩阵魔方',
+    emoji: '🧊',
+    tagline: '严控四边界与原地转置，拆解它的阵型！',
+    barGradient: 'from-blue-400 via-cyan-400 to-teal-300',
+    badgeCls: 'border-blue-400/50 bg-blue-500/15 text-blue-200',
+  },
+  'linked-list': {
+    name: '链表蛇妖',
+    emoji: '🐍',
+    tagline: '哑节点配快慢指针，绝不迷失在环路里！',
+    barGradient: 'from-lime-400 via-emerald-400 to-green-400',
+    badgeCls: 'border-lime-400/50 bg-lime-500/15 text-lime-200',
+  },
+  'binary-tree': {
+    name: '二叉树树精',
+    emoji: '🌳',
+    tagline: '前中后序递归与层序 BFS 直捣树心！',
+    barGradient: 'from-green-400 via-emerald-400 to-teal-400',
+    badgeCls: 'border-green-400/50 bg-green-500/15 text-green-200',
+  },
+  graph: {
+    name: '图论暗影蛛',
+    emoji: '🕷️',
+    tagline: 'DFS 染色与拓扑入度斩断暗影蛛网！',
+    barGradient: 'from-fuchsia-400 via-purple-400 to-indigo-400',
+    badgeCls: 'border-fuchsia-400/50 bg-fuchsia-500/15 text-fuchsia-200',
+  },
+  backtracking: {
+    name: '回溯九尾狐',
+    emoji: '🦊',
+    tagline: '做好路径选择与剪枝，看穿它的九尾分身！',
+    barGradient: 'from-rose-400 via-orange-400 to-amber-300',
+    badgeCls: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
+  },
+  'binary-search': {
+    name: '二分狙击手',
+    emoji: '🎯',
+    tagline: '盯紧开闭区间边界，O(log n) 精准反杀！',
+    barGradient: 'from-red-400 via-rose-400 to-amber-400',
+    badgeCls: 'border-red-400/50 bg-red-500/15 text-red-200',
+  },
+  stack: {
+    name: '单调栈魔像',
+    emoji: '🗼',
+    tagline: '善用栈顶单调性，一层层推倒高塔！',
+    barGradient: 'from-indigo-400 via-blue-400 to-cyan-400',
+    badgeCls: 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200',
+  },
+  heap: {
+    name: '对顶堆狮鹫',
+    emoji: '🦅',
+    tagline: '优先队列维护 Top-K，压制空中霸主！',
+    barGradient: 'from-yellow-400 via-amber-400 to-orange-400',
+    badgeCls: 'border-yellow-400/50 bg-yellow-500/15 text-yellow-200',
+  },
+  'greedy-dp': {
+    name: '动态规划终焉龙',
+    emoji: '🐉',
+    tagline: '列出状态转移方程，一击贯穿终焉龙鳞！',
+    barGradient: 'from-rose-500 via-fuchsia-500 to-amber-400',
+    badgeCls: 'border-rose-400/55 bg-rose-500/15 text-rose-200',
+  },
+  'multi-dp-trick': {
+    name: '位运算虚空领主',
+    emoji: '🌌',
+    tagline: '二维 DP 与异或位技巧可撕裂虚空结界！',
+    barGradient: 'from-purple-500 via-indigo-400 to-cyan-400',
+    badgeCls: 'border-purple-400/55 bg-purple-500/15 text-purple-200',
+  },
+};
+
+function getLocalDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getGeekRank(easyDone: number, medDone: number, hardDone: number): {
+  level: number;
+  title: string;
+  emoji: string;
+  badgeCls: string;
+} {
+  const totalDone = easyDone + medDone + hardDone;
+  const xp = easyDone * 12 + medDone * 24 + hardDone * 40;
+  const level = Math.max(1, Math.floor(xp / 45) + 1);
+  if (totalDone >= 65) {
+    return {
+      level,
+      title: '红名战神',
+      emoji: '👑',
+      badgeCls: 'border-rose-400/70 bg-rose-500/20 text-rose-100',
+    };
+  }
+  if (totalDone >= 30) {
+    return {
+      level,
+      title: '刷题达人',
+      emoji: '⚡',
+      badgeCls: 'border-amber-400/65 bg-amber-500/20 text-amber-100',
+    };
+  }
+  if (totalDone >= 10) {
+    return {
+      level,
+      title: '算法学徒',
+      emoji: '🔧',
+      badgeCls: 'border-cyan-400/60 bg-cyan-500/20 text-cyan-100',
+    };
+  }
+  return {
+    level,
+    title: '编程萌新',
+    emoji: '🌱',
+    badgeCls: 'border-emerald-400/55 bg-emerald-500/15 text-emerald-100',
+  };
+}
 
 const DIFF_META: Record<
   LeetCodeDifficulty,
@@ -94,7 +284,15 @@ const LANG_OPTIONS: ReadonlyArray<{ id: CodeLanguage; label: string; shortLabel:
 ];
 
 function loadSave(): LC100SaveData {
-  const empty: LC100SaveData = { solvedIds: [], starredIds: [], drafts: {} };
+  const empty: LC100SaveData = {
+    solvedIds: [],
+    starredIds: [],
+    drafts: {},
+    acStreak: 0,
+    bestAcStreak: 0,
+    repeatAcCount: 0,
+    reviewedIds: [],
+  };
   if (typeof window === 'undefined') return empty;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -109,6 +307,26 @@ function loadSave(): LC100SaveData {
         : [],
       drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
       lastProblemId: typeof parsed.lastProblemId === 'number' ? parsed.lastProblemId : undefined,
+      acStreak:
+        typeof parsed.acStreak === 'number' && Number.isFinite(parsed.acStreak)
+          ? parsed.acStreak
+          : 0,
+      bestAcStreak:
+        typeof parsed.bestAcStreak === 'number' && Number.isFinite(parsed.bestAcStreak)
+          ? parsed.bestAcStreak
+          : 0,
+      lastAcProblemId:
+        typeof parsed.lastAcProblemId === 'number' ? parsed.lastAcProblemId : undefined,
+      lastDailyAcDate:
+        typeof parsed.lastDailyAcDate === 'string' ? parsed.lastDailyAcDate : undefined,
+      repeatAcDate: typeof parsed.repeatAcDate === 'string' ? parsed.repeatAcDate : undefined,
+      repeatAcCount:
+        typeof parsed.repeatAcCount === 'number' && Number.isFinite(parsed.repeatAcCount)
+          ? parsed.repeatAcCount
+          : 0,
+      reviewedIds: Array.isArray(parsed.reviewedIds)
+        ? parsed.reviewedIds.filter((x): x is number => typeof x === 'number')
+        : [],
     };
   } catch {
     return empty;
@@ -161,12 +379,16 @@ export function FurryLeetCode100Modal({
   const [running, setRunning] = useState(false);
   const [judgeResult, setJudgeResult] = useState<JudgeResult | null>(null);
   const [selectedCaseIdx, setSelectedCaseIdx] = useState(0);
-  const [acCoinBanner, setAcCoinBanner] = useState<number | null>(null);
+  const [acCoinReward, setAcCoinReward] = useState<CoinRewardBreakdown | null>(null);
+  const [reviewCoinReward, setReviewCoinReward] = useState<number | null>(null);
+  const [lastCoachEvent, setLastCoachEvent] = useState<'idle' | 'judge' | 'review'>('idle');
   const [nonJsNotice, setNonJsNotice] = useState(false);
 
   const [reviewing, setReviewing] = useState(false);
   const [aiReview, setAiReview] = useState<AiCodeReviewResult | null>(null);
 
+  const saveRef = useRef(save);
+  saveRef.current = save;
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -232,6 +454,23 @@ export function FurryLeetCode100Modal({
     [filteredProblems, currentProblem.id],
   );
 
+  const geekRank = useMemo(
+    () => getGeekRank(stats.easyDone, stats.medDone, stats.hardDone),
+    [stats.easyDone, stats.medDone, stats.hardDone],
+  );
+
+  const acStreak = save.acStreak ?? 0;
+
+  const categorySolvedStats = useMemo(() => {
+    const map: Record<string, { done: number; total: number }> = {};
+    for (const p of LEETCODE_HOT_100) {
+      if (!map[p.categoryId]) map[p.categoryId] = { done: 0, total: 0 };
+      map[p.categoryId].total++;
+      if (solvedSet.has(p.id)) map[p.categoryId].done++;
+    }
+    return map;
+  }, [solvedSet]);
+
   // Sync coins when opened
   useEffect(() => {
     if (open) {
@@ -251,7 +490,9 @@ export function FurryLeetCode100Modal({
     setShowSolution(false);
     setJudgeResult(null);
     setSelectedCaseIdx(0);
-    setAcCoinBanner(null);
+    setAcCoinReward(null);
+    setReviewCoinReward(null);
+    setLastCoachEvent('idle');
     setAiReview(null);
     setNonJsNotice(false);
     setSidebarOpenMobile(false);
@@ -290,13 +531,15 @@ export function FurryLeetCode100Modal({
     });
     setJudgeResult(null);
     setAiReview(null);
-    setAcCoinBanner(null);
+    setAcCoinReward(null);
+    setReviewCoinReward(null);
+    setLastCoachEvent('idle');
   }, [currentProblem.id, language]);
 
   const handleFillSolution = useCallback(() => {
     soundEngine.playClick();
     updateCode(currentProblem.solution[language]);
-    setAcCoinBanner(null);
+    setAcCoinReward(null);
   }, [currentProblem, language, updateCode]);
 
   const handleRunJudge = useCallback(async () => {
@@ -308,41 +551,108 @@ export function FurryLeetCode100Modal({
     }
     setNonJsNotice(false);
     setRunning(true);
-    setAcCoinBanner(null);
+    setAcCoinReward(null);
     soundEngine.playClick();
 
     const result = await runLeetCodeJS(currentProblem, currentCode);
     setRunning(false);
     setJudgeResult(result);
+    setLastCoachEvent('judge');
     const firstFail = result.cases.findIndex((c) => !c.passed);
     setSelectedCaseIdx(firstFail >= 0 ? firstFail : 0);
+
+    const prev = saveRef.current;
+    const todayKey = getLocalDateKey();
+    const prevRepeatCount = prev.repeatAcDate === todayKey ? (prev.repeatAcCount ?? 0) : 0;
 
     if (result.status === 'AC') {
       soundEngine.playSecretUnlock();
       koiRef.current?.victoryShower(0.5, 0.25, 44, true);
 
-      const isFirstAc = !solvedSet.has(currentProblem.id);
+      const isFirstAc = !prev.solvedIds.includes(currentProblem.id);
+      const isDistinctFromPrevAc = prev.lastAcProblemId !== currentProblem.id;
+      let nextStreak = prev.acStreak ?? 0;
+      let nextBestStreak = prev.bestAcStreak ?? 0;
+      if (isFirstAc || isDistinctFromPrevAc) {
+        nextStreak = nextStreak + 1;
+        nextBestStreak = Math.max(nextBestStreak, nextStreak);
+      }
+
+      const rewardItems: CoinRewardItem[] = [];
+      let nextRepeatDate = prev.repeatAcDate === todayKey ? todayKey : prev.repeatAcDate;
+      let nextRepeatCount = prevRepeatCount;
+      let nextDailyDate = prev.lastDailyAcDate;
+
       if (isFirstAc) {
-        const reward = DIFF_REWARD[currentProblem.difficulty];
-        addTownHoneyCoins(reward);
-        setHoneyCoins(getTownHoneyCoins());
-        setAcCoinBanner(reward);
-        setSave((prev) => ({
-          ...prev,
-          solvedIds: prev.solvedIds.includes(currentProblem.id)
-            ? prev.solvedIds
-            : [...prev.solvedIds, currentProblem.id],
-        }));
+        rewardItems.push({
+          label: `首次 AC (${DIFF_META[currentProblem.difficulty].label})`,
+          amount: DIFF_REWARD[currentProblem.difficulty],
+        });
+      } else if (prevRepeatCount < REPEAT_AC_DAILY_LIMIT) {
+        nextRepeatDate = todayKey;
+        nextRepeatCount = prevRepeatCount + 1;
+        rewardItems.push({
+          label: `复刷巩固 (${nextRepeatCount}/${REPEAT_AC_DAILY_LIMIT})`,
+          amount: REPEAT_AC_COIN,
+        });
+      }
+
+      if (
+        nextStreak >= 2 &&
+        (isFirstAc || (isDistinctFromPrevAc && prevRepeatCount < REPEAT_AC_DAILY_LIMIT))
+      ) {
+        const streakCoin = 4 * Math.min(nextStreak, 6);
+        rewardItems.push({
+          label: `🔥 ${nextStreak}连胜加成`,
+          amount: streakCoin,
+        });
+      }
+
+      if (prev.lastDailyAcDate !== todayKey) {
+        nextDailyDate = todayKey;
+        rewardItems.push({
+          label: '每日首 AC 打卡',
+          amount: DAILY_AC_CHECKIN_COIN,
+        });
+      }
+
+      const nextSave: LC100SaveData = {
+        ...prev,
+        solvedIds: isFirstAc ? [...prev.solvedIds, currentProblem.id] : prev.solvedIds,
+        acStreak: nextStreak,
+        bestAcStreak: nextBestStreak,
+        lastAcProblemId: currentProblem.id,
+        lastDailyAcDate: nextDailyDate,
+        repeatAcDate: nextRepeatDate,
+        repeatAcCount: nextRepeatCount,
+      };
+      saveRef.current = nextSave;
+      setSave(nextSave);
+
+      const totalEarned = rewardItems.reduce((sum, item) => sum + item.amount, 0);
+      if (totalEarned > 0) {
+        const updatedCoins = addTownHoneyCoins(totalEarned);
+        setHoneyCoins(updatedCoins);
+        setAcCoinReward({ total: totalEarned, items: rewardItems });
       }
     } else {
       soundEngine.playHurt();
+      if ((prev.acStreak ?? 0) !== 0) {
+        const nextSave: LC100SaveData = {
+          ...prev,
+          acStreak: 0,
+        };
+        saveRef.current = nextSave;
+        setSave(nextSave);
+      }
     }
-  }, [running, language, currentProblem, currentCode, solvedSet]);
+  }, [running, language, currentProblem, currentCode]);
 
   const handleAiReview = useCallback(async () => {
     if (reviewing) return;
     soundEngine.playClick();
     setReviewing(true);
+    setReviewCoinReward(null);
     const review = await reviewLeetCodeSolution(
       currentProblem,
       language,
@@ -351,6 +661,22 @@ export function FurryLeetCode100Modal({
     );
     setReviewing(false);
     setAiReview(review);
+    setLastCoachEvent('review');
+
+    const prev = saveRef.current;
+    const prevReviewed = prev.reviewedIds ?? [];
+    if (!prevReviewed.includes(currentProblem.id)) {
+      const nextSave: LC100SaveData = {
+        ...prev,
+        reviewedIds: [...prevReviewed, currentProblem.id],
+      };
+      saveRef.current = nextSave;
+      setSave(nextSave);
+      const updatedCoins = addTownHoneyCoins(AI_REVIEW_BONUS_COIN);
+      setHoneyCoins(updatedCoins);
+      setReviewCoinReward(AI_REVIEW_BONUS_COIN);
+      soundEngine.playHeal();
+    }
   }, [reviewing, currentProblem, language, currentCode, judgeResult]);
 
   const handleCopySolution = useCallback(() => {
@@ -404,6 +730,89 @@ export function FurryLeetCode100Modal({
   const isSolved = solvedSet.has(currentProblem.id);
   const isStarred = starredSet.has(currentProblem.id);
   const activeCase = judgeResult?.cases[selectedCaseIdx] ?? judgeResult?.cases[0] ?? null;
+
+  const algoBoss = ALGO_BOSS_MAP[currentProblem.categoryId];
+  const catStats = categorySolvedStats[currentProblem.categoryId] ?? { done: 0, total: 0 };
+  const bossHp = judgeResult
+    ? judgeResult.status === 'AC'
+      ? 0
+      : Math.max(
+          0,
+          Math.round((1 - judgeResult.passedCount / Math.max(1, judgeResult.totalCount)) * 100),
+        )
+    : isSolved
+      ? 0
+      : 100;
+  const bossDamage = 100 - bossHp;
+  const bossInstantKill = judgeResult !== null && judgeResult.status === 'AC';
+
+  const coachState = (() => {
+    if (running) {
+      return {
+        text: '沙箱正在高速跑完所有测试用例，马上揭晓 Boss 战果哟～',
+        cls: 'border-cyan-400/45 bg-cyan-500/12 text-cyan-100',
+      };
+    }
+    if (reviewing) {
+      return {
+        text: '小福瑞正在逐行审阅你的代码风格、边界处理与复杂度～',
+        cls: 'border-amber-400/45 bg-amber-500/12 text-amber-100',
+      };
+    }
+    if (lastCoachEvent === 'review' && aiReview) {
+      const bonusNote = reviewCoinReward ? `（AI 点评首领 +${reviewCoinReward} 🍯 已入账！）` : '';
+      return aiReview.score >= 85
+        ? {
+            text: `代码漂亮得像教科书！AI 评分 ${aiReview.score} 分，大厂面试稳稳拿捏～✨${bonusNote}`,
+            cls: 'border-amber-300/60 bg-amber-400/15 text-amber-100',
+          }
+        : {
+            text: `AI 点评已送达（${aiReview.score} 分）！照着下方优化建议打磨一下更惊艳～${bonusNote}`,
+            cls: 'border-indigo-400/50 bg-indigo-500/15 text-indigo-100',
+          };
+    }
+    if (judgeResult) {
+      if (judgeResult.status === 'AC') {
+        const ms = Math.max(1, judgeResult.runtimeMs);
+        return {
+          text: `太强啦！${ms}ms 秒杀！算法之神降临！${acStreak >= 2 ? `🔥 已达成 ${acStreak} 连胜！` : '继续向下一只 Boss 进发吧～'}`,
+          cls: 'border-emerald-400/60 bg-emerald-500/15 text-emerald-100',
+        };
+      }
+      if (judgeResult.status === 'TLE') {
+        return {
+          text: '超时啦！试试哈希表或双指针把 O(n²) 降到 O(n) 吧！',
+          cls: 'border-amber-400/55 bg-amber-500/15 text-amber-100',
+        };
+      }
+      if (judgeResult.status === 'RE') {
+        return {
+          text: `运行报错啦～检查下空指针、数组越界或者入口名 ${currentProblem.funcName} 有没有拼错哦！`,
+          cls: 'border-rose-400/50 bg-rose-500/15 text-rose-100',
+        };
+      }
+      return {
+        text: `已经过了 ${judgeResult.passedCount}/${judgeResult.totalCount} 组用例啦！仔细瞅瞅边界条件或空数组～`,
+        cls: 'border-rose-400/45 bg-rose-500/12 text-rose-100',
+      };
+    }
+    if (nonJsNotice) {
+      return {
+        text: 'C++/Python 练习也能点「AI 代码点评」领 +2 🍯 奖励哦，或者切回 JS 秒跑沙箱！',
+        cls: 'border-amber-400/45 bg-amber-500/12 text-amber-100',
+      };
+    }
+    if (showHint) {
+      return {
+        text: '顺着算法思路提示选对数据结构，这只 Boss 的弱点马上就暴露啦～',
+        cls: 'border-amber-400/45 bg-amber-500/10 text-amber-100',
+      };
+    }
+    return {
+      text: `${algoBoss.emoji} 「${algoBoss.name}」正在守关！${algoBoss.tagline}`,
+      cls: 'border-cyan-400/35 bg-cyan-500/10 text-slate-200',
+    };
+  })();
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#0c1022]">
@@ -578,7 +987,7 @@ export function FurryLeetCode100Modal({
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-center justify-center bg-black/75 p-2 sm:p-3 backdrop-blur-xs"
+      className="fixed inset-0 z-[65] flex items-center justify-center bg-black/75 p-2 sm:p-3 [@media(max-height:540px)]:p-1 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
@@ -588,7 +997,7 @@ export function FurryLeetCode100Modal({
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
 
         {/* ==================== TOP BAR ==================== */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/35 bg-gradient-to-r from-[#101833] via-[#0e1b2f] to-[#171235] px-3 py-2.5 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/35 bg-gradient-to-r from-[#101833] via-[#0e1b2f] to-[#171235] px-3 py-2.5 sm:px-4 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -598,19 +1007,19 @@ export function FurryLeetCode100Modal({
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-cyan-400/50 bg-cyan-500/15 text-lg">
+            <div className="flex h-8 w-8 [@media(max-height:540px)]:h-6 [@media(max-height:540px)]:w-6 shrink-0 items-center justify-center rounded-xl border border-cyan-400/50 bg-cyan-500/15 text-lg [@media(max-height:540px)]:text-sm">
               💻
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="truncate text-sm font-black tracking-wide text-white sm:text-base">
+                <h2 className="truncate text-sm font-black tracking-wide text-white sm:text-base [@media(max-height:540px)]:text-xs">
                   力扣热题 100 · 在线刷题与自动判题工坊
                 </h2>
                 <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
                   {speciesEmoji} {character.nickname || '算法挑战者'}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-300 flex-wrap">
+              <div className="flex items-center gap-2 text-[11px] [@media(max-height:540px)]:text-[10px] text-slate-300 flex-wrap">
                 <span className="font-extrabold text-cyan-200">
                   已通过 {stats.totalDone} / {stats.total}
                 </span>
@@ -628,10 +1037,26 @@ export function FurryLeetCode100Modal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            {/* Geek Rank & AC Streak Pill */}
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-black ${geekRank.badgeCls}`}
+              title={`极客段位：Lv.${geekRank.level} ${geekRank.title} · 历史最高 AC 连胜 ${save.bestAcStreak ?? 0} 题`}
+            >
+              <span>{geekRank.emoji}</span>
+              <span>
+                Lv.{geekRank.level} {geekRank.title}
+              </span>
+              <span className="text-white/30">|</span>
+              <span className="inline-flex items-center gap-0.5 text-amber-200">
+                <Flame className="h-3 w-3 text-orange-400" />
+                AC连胜 {acStreak} 题
+              </span>
+            </div>
+
             {/* Overall mini progress bar on desktop */}
             <div className="hidden xl:flex items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900/75 px-2.5 py-1">
-              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-800">
+              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-800">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-300 transition-all duration-300"
                   style={{ width: `${Math.round((stats.totalDone / stats.total) * 100)}%` }}
@@ -644,7 +1069,7 @@ export function FurryLeetCode100Modal({
 
             <span
               className="rounded-lg border border-amber-400/55 bg-amber-950/65 px-2.5 py-1 text-xs font-black text-amber-200"
-              title="首次 AC 奖励：简单 +10 / 中等 +18 / 困难 +28 🍯"
+              title="首次 AC：简单 +12 / 中等 +22 / 困难 +36 🍯 · 连胜 +4~24🍯 · 每日首AC +15🍯 · 复刷 +3🍯 · AI点评 +2🍯"
             >
               🍯 {honeyCoins}
             </span>
@@ -723,7 +1148,78 @@ export function FurryLeetCode100Modal({
           )}
 
           {/* Right Split Workspace */}
-          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12 overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {/* Compact Algorithm Topic Boss HP Bar + Furry Code Coach Strip */}
+            <div className="shrink-0 border-b border-cyan-500/25 bg-gradient-to-r from-[#111936] via-[#0f1831] to-[#191335] px-3 py-2 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1 space-y-1.5 [@media(max-height:540px)]:space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex h-7 w-7 [@media(max-height:540px)]:h-6 [@media(max-height:540px)]:w-6 shrink-0 items-center justify-center rounded-lg border border-cyan-400/45 bg-slate-950/70 text-base [@media(max-height:540px)]:text-sm">
+                    {algoBoss.emoji}
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="text-xs sm:text-sm font-black text-white truncate">
+                      {algoBoss.name}
+                    </span>
+                    <span
+                      className={`rounded-md border px-1.5 py-0.2 text-[10px] font-bold ${algoBoss.badgeCls}`}
+                    >
+                      {currentProblem.categoryName} {catStats.done}/{catStats.total}
+                    </span>
+                    {judgeResult !== null ? (
+                      bossInstantKill ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-200 animate-pulse">
+                          ⚡ AC 秒杀 Boss！
+                        </span>
+                      ) : bossDamage > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/60 bg-sky-500/20 px-2 py-0.5 text-[10px] font-black text-sky-200">
+                          💥 造成 {bossDamage} 伤害！
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-200">
+                          🛡️ Boss 护盾完好
+                        </span>
+                      )
+                    ) : isSolved ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                        <Swords className="h-2.5 w-2.5" /> 本题已讨伐
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Boss HP Bar */}
+                <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[205px]">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-rose-300 shrink-0">
+                    BOSS HP
+                  </span>
+                  <div className="relative h-2 flex-1 overflow-hidden rounded-full border border-slate-700/90 bg-slate-950/90">
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${
+                        bossHp === 0
+                          ? 'from-amber-300 via-yellow-300 to-emerald-300'
+                          : algoBoss.barGradient
+                      }`}
+                      style={{ width: `${bossHp}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-[11px] font-black tabular-nums text-cyan-200 shrink-0 w-[48px] text-right">
+                    {bossHp}/100
+                  </span>
+                </div>
+              </div>
+
+              {/* Encouraging Furry Code Coach Bubble */}
+              <div
+                className={`flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${coachState.cls}`}
+              >
+                <span className="inline-flex shrink-0 items-center gap-1 rounded bg-slate-950/60 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                  🦊 陪学小福瑞
+                </span>
+                <span className="truncate">{coachState.text}</span>
+              </div>
+            </div>
+
+            <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12 overflow-hidden">
             {/* ---------- LEFT PANE: Problem Statement + Hint + 3-Lang Solution ---------- */}
             <section
               className={`${
@@ -1031,7 +1527,7 @@ export function FurryLeetCode100Modal({
               </div>
 
               {/* Code Textarea */}
-              <div className="relative flex min-h-[210px] flex-1 flex-col overflow-hidden">
+              <div className="relative flex min-h-[190px] [@media(max-height:540px)]:min-h-[105px] flex-1 flex-col overflow-hidden">
                 <textarea
                   ref={editorRef}
                   value={currentCode}
@@ -1041,7 +1537,7 @@ export function FurryLeetCode100Modal({
                   autoCapitalize="off"
                   autoComplete="off"
                   autoCorrect="off"
-                  className="h-full w-full flex-1 resize-none bg-[#070a14] p-4 font-mono text-xs sm:text-[13px] leading-relaxed text-emerald-100 placeholder:text-slate-600 focus:outline-none"
+                  className="h-full w-full flex-1 resize-none bg-[#070a14] p-4 [@media(max-height:540px)]:p-2.5 font-mono text-xs sm:text-[13px] leading-relaxed text-emerald-100 placeholder:text-slate-600 focus:outline-none"
                   placeholder="// 在此编写你的算法实现，支持 Tab 2 空格缩进、Ctrl+Enter 一键判题..."
                 />
                 <div className="flex items-center justify-between border-t border-slate-800/80 bg-[#0b0f1f] px-3 py-1 text-[10px] text-slate-400">
@@ -1054,7 +1550,7 @@ export function FurryLeetCode100Modal({
               </div>
 
               {/* Bottom Panel: Non-JS notice / Judge Result / AI Review */}
-              <div className="max-h-[46%] min-h-[165px] overflow-y-auto border-t-2 border-slate-800 bg-[#0c1021] p-3 space-y-2.5">
+              <div className="max-h-[46%] min-h-[160px] [@media(max-height:540px)]:min-h-[115px] overflow-y-auto border-t-2 border-slate-800 bg-[#0c1021] p-3 [@media(max-height:540px)]:p-2 space-y-2.5">
                 {nonJsNotice && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/45 bg-amber-500/12 px-3 py-2 text-xs text-amber-100">
                     <span>
@@ -1111,10 +1607,29 @@ export function FurryLeetCode100Modal({
                         </span>
                       </div>
 
-                      {acCoinBanner !== null && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-slate-950">
-                          <Sparkles className="h-3 w-3" /> 首次 AC 赏金 +{acCoinBanner} 🍯
-                        </span>
+                      {acCoinReward !== null && acCoinReward.total > 0 && (
+                        <div className="w-full mt-1 rounded-lg border-2 border-amber-300/80 bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-amber-500/25 px-3 py-1.5 text-amber-100">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-100">
+                              <Trophy className="h-3.5 w-3.5 text-amber-300 animate-bounce" />
+                              <span>+{acCoinReward.total} 🍯 已存入全镇钱包！</span>
+                            </span>
+                            <span className="rounded-full border border-amber-300/60 bg-amber-950/70 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                              全镇余额：{honeyCoins} 🍯
+                            </span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            {acCoinReward.items.map((item, idx) => (
+                              <span
+                                key={idx}
+                                className="inline-flex items-center gap-1 rounded-full border border-amber-300/45 bg-slate-950/60 px-2 py-0.5 text-[10px] font-extrabold text-amber-200"
+                              >
+                                <span>{item.label}</span>
+                                <span className="text-yellow-300">+{item.amount} 🍯</span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       )}
                     </div>
 
@@ -1223,7 +1738,7 @@ export function FurryLeetCode100Modal({
                 {aiReview && (
                   <div className="rounded-xl border border-amber-400/45 bg-gradient-to-br from-amber-950/35 via-slate-900/90 to-indigo-950/35 p-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <Bot className="h-4 w-4 text-amber-300" />
                         <span className="text-xs font-black text-amber-200">
                           {aiReview.mode === 'ai' ? 'AI 大模型深度代码评审' : '本地智能代码点评'}
@@ -1231,6 +1746,11 @@ export function FurryLeetCode100Modal({
                         <span className="rounded-full border border-amber-300/60 bg-amber-400/20 px-2 py-0.5 text-[11px] font-black text-amber-200">
                           综合评分 {aiReview.score} / 100
                         </span>
+                        {reviewCoinReward !== null && reviewCoinReward > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-100">
+                            <Sparkles className="h-3 w-3 text-amber-300" /> AI 点评奖励 +{reviewCoinReward} 🍯 已存入全镇钱包！
+                          </span>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -1272,6 +1792,7 @@ export function FurryLeetCode100Modal({
                 )}
               </div>
             </section>
+            </div>
           </div>
         </div>
       </div>

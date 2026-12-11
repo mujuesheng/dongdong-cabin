@@ -35,6 +35,9 @@ const FurryDemidovichModal = lazy(() =>
 const FurryLeetCode100Modal = lazy(() =>
   import('./FurryLeetCode100Modal').then((m) => ({ default: m.FurryLeetCode100Modal })),
 );
+const FurryGaokaoAcademyModal = lazy(() =>
+  import('./FurryGaokaoAcademyModal').then((m) => ({ default: m.FurryGaokaoAcademyModal })),
+);
 
 interface FurryArcadeHubModalProps {
   open: boolean;
@@ -44,12 +47,12 @@ interface FurryArcadeHubModalProps {
   onOpenGameCards?: () => void;
 }
 
-type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' | 'skyrunner3d' | 'rhythm' | 'gomoku' | 'breakout' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'racer' | 'csquiz' | 'demidovich' | 'leetcode100' | 'blackjack' | 'bubble' | 'pinball' | 'cipher';
+type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' | 'skyrunner3d' | 'rhythm' | 'gomoku' | 'breakout' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'racer' | 'csquiz' | 'demidovich' | 'leetcode100' | 'gaokao' | 'blackjack' | 'bubble' | 'pinball' | 'cipher';
 
 type ArcadeCategory = 'all' | 'flagship' | 'action' | 'board' | 'puzzle';
 
 const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; emoji: string }> = [
-  { id: 'all', label: '全部 27', emoji: '🕹️' },
+  { id: 'all', label: '全部 28', emoji: '🕹️' },
   { id: 'flagship', label: '大型/3D/竞速', emoji: '🌌' },
   { id: 'action', label: '动作/射击/音游', emoji: '⚡' },
   { id: 'board', label: '棋牌/桌游/大富翁', emoji: '🃏' },
@@ -57,7 +60,7 @@ const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; emoj
 ];
 
 const ARCADE_GAMES: Array<{
-  id: 'dungeon' | 'dorm' | 'skyrunner3d' | 'racer' | 'rhythm' | 'breakout' | 'gomoku' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'csquiz' | 'demidovich' | 'leetcode100' | 'blackjack' | 'bubble' | 'pinball' | 'cipher' | 'liarsBar' | 'landlord' | 'pacman' | 'minesweeper';
+  id: 'dungeon' | 'dorm' | 'skyrunner3d' | 'racer' | 'rhythm' | 'breakout' | 'gomoku' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'csquiz' | 'demidovich' | 'leetcode100' | 'gaokao' | 'blackjack' | 'bubble' | 'pinball' | 'cipher' | 'liarsBar' | 'landlord' | 'pacman' | 'minesweeper';
   category: Exclude<ArcadeCategory, 'all'>;
   emoji: string;
   title: string;
@@ -310,6 +313,17 @@ const ARCADE_GAMES: Array<{
     border: 'border-amber-300/85',
   },
   {
+    id: 'gaokao',
+    category: 'puzzle',
+    emoji: '🎓',
+    title: '高考六科 · 零基础学院',
+    tag: '6科85讲·趣味刷题',
+    difficulty: '数·物·化·生·英·语 全6科 · 85讲大白话 + 180题RPG打怪',
+    desc: '专为零基础打造！大白话讲义边学边刷 + 6大科目小怪血条RPG + 30/60/90天提分方案 + 5分钟闪电战 + 错题急救本！',
+    gradient: 'from-emerald-950/95 via-teal-950/90 to-sky-950/95',
+    border: 'border-emerald-300/85',
+  },
+  {
     id: 'csquiz',
     category: 'puzzle',
     emoji: '🧠',
@@ -388,6 +402,7 @@ const VALID_MINI_GAMES = new Set<Exclude<ActiveMiniGame, null>>([
   'csquiz',
   'demidovich',
   'leetcode100',
+  'gaokao',
   'blackjack',
   'bubble',
   'pinball',
@@ -473,7 +488,7 @@ export function FurryArcadeHubModal({
                     🕹️ 东东福瑞像素游艺厅
                   </h2>
                   <p className="text-[11px] font-semibold text-violet-200/80 [@media(max-height:540px)]:hidden">
-                    全站 27 款完整内置游戏（含 力扣热题100在线判题 / 吉米多维奇数学分析 / Three.js 3D / 6室激光解谜 / 计科刷题）· 共享 🍯
+                    全站 28 款完整内置游戏（含 高考六科零基础学院 / 力扣热题100 / 吉米多维奇 / Three.js 3D / 6室激光解谜 / 计科刷题）· 共享 🍯
                   </p>
                 </div>
               </div>
@@ -779,6 +794,30 @@ export function FurryArcadeHubModal({
           }
         >
           <FurryLeetCode100Modal
+            open
+            character={character}
+            onClose={handleCloseMini}
+          />
+        </Suspense>
+      )}
+      {activeMini === 'gaokao' && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b1022]/85 p-4 backdrop-blur-xs">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-emerald-300/80 bg-[#0d1628] px-7 py-5 text-center shadow-2xl">
+                <div className="flex items-center gap-2 text-2xl animate-pulse">
+                  <span>🎓</span>
+                  <span>📖</span>
+                  <span>✨</span>
+                </div>
+                <div className="text-sm font-black tracking-wide text-emerald-200">
+                  加载高考突击·六科零基础趣味通关学院中...
+                </div>
+              </div>
+            </div>
+          }
+        >
+          <FurryGaokaoAcademyModal
             open
             character={character}
             onClose={handleCloseMini}

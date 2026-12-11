@@ -7,6 +7,8 @@ client/dist/
 client/dist-static/
 client/public/static-data/
 client/public/uploads/
+client/android/
+*.apk
 
 # Local private SQLite DB (keeps admin password hash local; notes are tracked in content/notes/*.md)
 data/notes.db

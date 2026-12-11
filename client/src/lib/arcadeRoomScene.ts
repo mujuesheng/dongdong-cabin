@@ -357,7 +357,7 @@ export const ARCADE_STATIONS: readonly ArcadeStationDef[] = [
     id: 'csquiz',
     label: '计科知识竞答台',
     shortLabel: '计科竞答',
-    subLabel: '10大科目 · 期末真题擂台',
+    subLabel: '高考六科85讲 · 计科10科擂台',
     emoji: '🎓',
     x: 892,
     y: 556,
@@ -368,6 +368,10 @@ export const ARCADE_STATIONS: readonly ArcadeStationDef[] = [
     action: 'csquiz',
     accent: '#f43f5e',
     tier: 'front',
+    pickerOptions: [
+      { gameId: 'gaokao', emoji: '🎓', title: '高考六科零基础学院', tag: '85讲+180题闯关', accent: '#34d399' },
+      { gameId: 'csquiz', emoji: '💻', title: '计科知识竞答擂台', tag: '10科100题', accent: '#f43f5e' },
+    ],
   },
 ];
 

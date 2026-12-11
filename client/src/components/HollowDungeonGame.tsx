@@ -1608,7 +1608,7 @@ export function HollowDungeonGame({
     endlessGameOver !== null ||
     popup !== null;
 
-  const showTouchGamepad = touchControlsEnabled && !isBlockingModalOpen;
+  const showTouchGamepad = touchControlsEnabled && !isBlockingModalOpen && !menuOpen;
 
   useEffect(() => {
     if (!showTouchGamepad) {
@@ -11419,7 +11419,7 @@ export function HollowDungeonGame({
 
   return (
     <div
-      className="relative h-full w-full overflow-hidden bg-[#070a14] select-none"
+      className="game-no-select relative h-full w-full overflow-hidden bg-[#070a14] select-none"
       onContextMenu={(e) => e.preventDefault()}
       onWheel={(e) => {
         if (
@@ -11506,7 +11506,7 @@ export function HollowDungeonGame({
 
       {/* ========== COMPACT TOP-LEFT HUD ========== */}
       {selectedClass && activeClassDef && (
-        <div className="fixed top-2.5 left-2.5 z-20 flex flex-col gap-1">
+        <div className="fixed top-2.5 left-2.5 z-20 flex flex-col gap-1 [@media(max-height:480px)]:top-1.5 [@media(max-height:480px)]:left-1.5">
           <div className="flex items-center gap-2 rounded-xl border border-slate-500/60 bg-slate-950/70 px-2.5 py-1.5 text-slate-100 shadow-lg backdrop-blur-xs">
             <div
               title={`灵魂容器（命中敌人吸收灵魂，按 ${getActionShortLabel(keybinds, 'spell')} 释放灵魂冲击波 / 按 ${getActionShortLabel(keybinds, 'heal')} 回血）`}
@@ -11733,7 +11733,11 @@ export function HollowDungeonGame({
 
       {/* ========== COMPACT TOP-RIGHT MINI-MAP, CONTROLS & NEON STYLE RANK ========== */}
       {selectedClass && (
-        <div className="pointer-events-none fixed top-2.5 right-2.5 z-20 flex flex-col items-end gap-2">
+        <div
+          className={`pointer-events-none fixed top-2.5 right-2.5 flex flex-col items-end gap-2 [@media(max-height:480px)]:top-1.5 [@media(max-height:480px)]:right-1.5 ${
+            menuOpen ? 'z-[75]' : 'z-20'
+          }`}
+        >
           <div className="pointer-events-auto flex items-start gap-1.5">
             <DungeonMiniMap
               floorMap={floorMap}
@@ -11790,10 +11794,16 @@ export function HollowDungeonGame({
               </div>
 
               {menuOpen && (
-                <div
-                  role="menu"
-                  className="absolute top-full right-0 z-40 mt-1.5 flex w-44 flex-col gap-1 rounded-xl border border-slate-600/80 bg-slate-950/95 p-2 shadow-[0_12px_36px_rgba(0,0,0,0.72)] backdrop-blur-sm"
-                >
+                <>
+                  <div
+                    aria-hidden="true"
+                    onClick={() => setMenuOpen(false)}
+                    className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[1px]"
+                  />
+                  <div
+                    role="menu"
+                    className="absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1 overflow-y-auto rounded-xl border border-slate-600/85 bg-slate-950/96 p-2 shadow-[0_14px_40px_rgba(0,0,0,0.82)] backdrop-blur-sm [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(350px,calc(100vw-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5 [@media(max-height:540px)]:p-2"
+                  >
                   <button
                     type="button"
                     onClick={() => {
@@ -11926,7 +11936,7 @@ export function HollowDungeonGame({
                     {adminUnlocked ? '调试台' : '管理员'}
                   </button>
 
-                  <div className="my-0.5 h-px bg-slate-800" />
+                  <div className="my-0.5 h-px bg-slate-800 [@media(max-height:540px)]:col-span-2" />
 
                   <button
                     type="button"
@@ -11983,7 +11993,8 @@ export function HollowDungeonGame({
                     <Home className="h-3.5 w-3.5" />
                     返回小屋
                   </button>
-                </div>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -12377,11 +12388,11 @@ export function HollowDungeonGame({
       {selectedClass && trainingMode && trainingPickerOpen && (
         <div
           onClick={() => setTrainingPickerOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/65 p-2.5 backdrop-blur-xs sm:p-3"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-emerald-400/80 bg-slate-950/95 text-slate-100 shadow-[0_0_50px_rgba(16,185,129,0.35)]"
+            className="flex max-h-[calc(100dvh-16px)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-emerald-400/80 bg-slate-950/95 text-slate-100 shadow-[0_0_50px_rgba(16,185,129,0.35)]"
           >
             {/* Header */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-gradient-to-r from-emerald-950/90 via-teal-950/90 to-slate-900/90 px-4 py-3">
@@ -12583,8 +12594,8 @@ export function HollowDungeonGame({
 
       {/* Endless Abyss Tower Floor Clear Intermission Reward Modal */}
       {selectedClass && endlessTowerInfo.active && endlessIntermission && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-xs">
-          <div className="my-auto w-full max-w-3xl rounded-3xl border-2 border-violet-400/85 bg-gradient-to-b from-indigo-950/95 via-slate-950/95 to-purple-950/95 p-5 text-center text-slate-100 shadow-[0_0_55px_rgba(139,92,246,0.42)]">
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+          <div className="my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-3xl border-2 border-violet-400/85 bg-gradient-to-b from-indigo-950/95 via-slate-950/95 to-purple-950/95 p-4 text-center text-slate-100 shadow-[0_0_55px_rgba(139,92,246,0.42)] sm:p-5">
             <div className="flex flex-wrap items-center justify-center gap-2">
               <span className="rounded-full border border-violet-300/60 bg-violet-500/20 px-3 py-0.5 font-mono text-[11px] font-black text-violet-200">
                 🗼 无尽深渊 · 第 {endlessIntermission.clearedFloor} 层肃清
@@ -12789,8 +12800,8 @@ export function HollowDungeonGame({
 
       {/* Endless Abyss Tower Run Defeat Summary Modal */}
       {selectedClass && endlessTowerInfo.active && endlessGameOver && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-3xl border-2 border-violet-400/90 bg-gradient-to-b from-slate-950/95 via-indigo-950/95 to-purple-950/95 p-6 text-center text-slate-100 shadow-[0_0_55px_rgba(139,92,246,0.45)]">
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+          <div className="my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg overflow-y-auto rounded-3xl border-2 border-violet-400/90 bg-gradient-to-b from-slate-950/95 via-indigo-950/95 to-purple-950/95 p-4 text-center text-slate-100 shadow-[0_0_55px_rgba(139,92,246,0.45)] sm:p-6">
             <div className="text-5xl">🗼✨</div>
             <h3 className="mt-3 text-xl font-black tracking-wide text-violet-200">
               无尽深渊止步于第 {endlessGameOver.reachedFloor} 层
@@ -12844,8 +12855,8 @@ export function HollowDungeonGame({
 
       {/* Celebratory Boss Rush 3/3 Clear Banner Modal */}
       {selectedClass && bossRushInfo.active && bossRushInfo.cleared && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-3xl border-2 border-amber-300/90 bg-gradient-to-b from-amber-950/95 via-rose-950/95 to-slate-950/95 p-6 text-center text-slate-100 shadow-[0_0_60px_rgba(251,191,36,0.45)]">
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+          <div className="my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg overflow-y-auto rounded-3xl border-2 border-amber-300/90 bg-gradient-to-b from-amber-950/95 via-rose-950/95 to-slate-950/95 p-4 text-center text-slate-100 shadow-[0_0_60px_rgba(251,191,36,0.45)] sm:p-6">
             <div className="text-5xl">👑🏆🍯</div>
             <h3 className="mt-3 text-xl font-black tracking-wide text-amber-200">
               👑 Boss 车轮战 3/3 全通！共赢取 +{bossRushInfo.totalHoneyEarned || 150} 🍯 蜜罐币！
@@ -12900,8 +12911,8 @@ export function HollowDungeonGame({
 
       {/* 3-Choice Roguelike Relic Synergy Draft Modal (Elite & Boss Clear Reward!) */}
       {relicDraftChoices && relicDraftChoices.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-2xl rounded-2xl border-2 border-amber-400/80 bg-slate-950/95 p-5 text-center shadow-[0_0_50px_rgba(251,191,36,0.35)]">
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/70 p-2.5 backdrop-blur-xs sm:p-4">
+          <div className="my-auto max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-400/80 bg-slate-950/95 p-4 text-center shadow-[0_0_50px_rgba(251,191,36,0.35)] sm:p-5">
             <div className="text-3xl">✨🏺✨</div>
             <h3 className="mt-1 text-lg font-black text-amber-200">
               {bossRushInfo.active

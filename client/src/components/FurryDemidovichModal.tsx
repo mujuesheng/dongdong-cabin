@@ -10,6 +10,7 @@ import {
   Cpu,
   Eye,
   FileCode2,
+  Flame,
   HelpCircle,
   Lightbulb,
   PanelLeftClose,
@@ -18,6 +19,7 @@ import {
   Settings2,
   Sparkles,
   Star,
+  Swords,
   Trash2,
   Trophy,
   Wand2,
@@ -63,6 +65,7 @@ interface ProblemRecord {
   lastScore: number;
   passed: boolean;
   rewarded: boolean;
+  sBonusClaimed?: boolean;
   attempts: number;
   updatedAt: number;
 }
@@ -70,6 +73,141 @@ interface ProblemRecord {
 interface DemidovichProgressSave {
   records: Record<string, ProblemRecord>;
   drafts: Record<string, string>;
+  streak?: number;
+  bestStreak?: number;
+  lastPassedProblemId?: string;
+  lastDailyCheckinDate?: string;
+  repeatPracticeDate?: string;
+  repeatPracticeCount?: number;
+}
+
+interface CoinRewardItem {
+  label: string;
+  amount: number;
+}
+
+interface CoinRewardBreakdown {
+  total: number;
+  items: CoinRewardItem[];
+}
+
+interface ChapterBossMeta {
+  readonly name: string;
+  readonly emoji: string;
+  readonly tagline: string;
+  readonly barGradient: string;
+  readonly badgeCls: string;
+}
+
+const CHAPTER_BOSS_MAP: Readonly<Record<DemidovichChapterId, ChapterBossMeta>> = {
+  ch1: {
+    name: 'ε-δ 极限史莱姆王',
+    emoji: '🫧',
+    tagline: '用严密 ε-δ 语言击碎它的弹性护盾！',
+    barGradient: 'from-emerald-400 via-teal-400 to-cyan-400',
+    badgeCls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
+  },
+  ch2: {
+    name: '莱布尼茨求导魔像',
+    emoji: '🗿',
+    tagline: '链式法则与高阶导数是它的致命弱点！',
+    barGradient: 'from-sky-400 via-blue-400 to-indigo-400',
+    badgeCls: 'border-sky-400/50 bg-sky-500/15 text-sky-200',
+  },
+  ch3: {
+    name: '洛必达法则古龙',
+    emoji: '🐉',
+    tagline: '泰勒展开与中值定理可破除古龙结界！',
+    barGradient: 'from-amber-400 via-orange-400 to-rose-400',
+    badgeCls: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+  },
+  ch4: {
+    name: '换元积分巨兽',
+    emoji: '🦖',
+    tagline: '分部积分配三角代换，别忘了尾巴 + C！',
+    barGradient: 'from-violet-400 via-purple-400 to-fuchsia-400',
+    badgeCls: 'border-violet-400/50 bg-violet-500/15 text-violet-200',
+  },
+  ch5: {
+    name: '黎曼和星穹兽',
+    emoji: '🦄',
+    tagline: '牛顿-莱布尼茨公式直击星穹核心！',
+    barGradient: 'from-indigo-400 via-sky-400 to-cyan-300',
+    badgeCls: 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200',
+  },
+  ch6: {
+    name: '拉格朗日偏导蛛',
+    emoji: '🕷️',
+    tagline: '多元全微分与隐函数求导斩断蛛网！',
+    barGradient: 'from-fuchsia-400 via-pink-400 to-rose-400',
+    badgeCls: 'border-fuchsia-400/50 bg-fuchsia-500/15 text-fuchsia-200',
+  },
+  ch7: {
+    name: '格林散度风暴灵',
+    emoji: '🌪️',
+    tagline: '重积分换序与场论定理平息风暴！',
+    barGradient: 'from-teal-400 via-cyan-400 to-sky-400',
+    badgeCls: 'border-teal-400/50 bg-teal-500/15 text-teal-200',
+  },
+  ch8: {
+    name: '傅里叶级数幻影',
+    emoji: '👻',
+    tagline: '审敛判别法与幂级数展开驱散幻影！',
+    barGradient: 'from-rose-400 via-amber-400 to-yellow-300',
+    badgeCls: 'border-rose-400/50 bg-rose-500/15 text-rose-200',
+  },
+};
+
+const REPEAT_PRACTICE_DAILY_LIMIT = 10;
+const REPEAT_PRACTICE_COIN = 4;
+const S_GRADE_BONUS_COIN = 10;
+const DAILY_CHECKIN_BONUS_COIN = 15;
+
+function getLocalDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getStudentMathRank(passedCount: number, totalScoreSum: number): {
+  level: number;
+  title: string;
+  emoji: string;
+  badgeCls: string;
+} {
+  const level = Math.max(1, Math.floor(totalScoreSum / 140) + 1);
+  if (passedCount >= 35) {
+    return {
+      level,
+      title: '级数宗师',
+      emoji: '👑',
+      badgeCls: 'border-amber-300/70 bg-amber-500/20 text-amber-100',
+    };
+  }
+  if (passedCount >= 16) {
+    return {
+      level,
+      title: '积分骑士',
+      emoji: '⚔️',
+      badgeCls: 'border-violet-400/60 bg-violet-500/20 text-violet-100',
+    };
+  }
+  if (passedCount >= 5) {
+    return {
+      level,
+      title: '极限猎手',
+      emoji: '🎯',
+      badgeCls: 'border-cyan-400/60 bg-cyan-500/20 text-cyan-100',
+    };
+  }
+  return {
+    level,
+    title: '微积分萌新',
+    emoji: '🌱',
+    badgeCls: 'border-emerald-400/55 bg-emerald-500/15 text-emerald-100',
+  };
 }
 
 const PROGRESS_STORAGE_KEY = 'dongdong_demidovich_progress_v1';
@@ -112,7 +250,13 @@ const LATEX_SNIPPETS: readonly LatexSnippet[] = [
 ];
 
 function loadProgressSave(): DemidovichProgressSave {
-  const empty: DemidovichProgressSave = { records: {}, drafts: {} };
+  const empty: DemidovichProgressSave = {
+    records: {},
+    drafts: {},
+    streak: 0,
+    bestStreak: 0,
+    repeatPracticeCount: 0,
+  };
   if (typeof window === 'undefined') return empty;
   try {
     const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
@@ -121,6 +265,21 @@ function loadProgressSave(): DemidovichProgressSave {
     return {
       records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
       drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
+      streak: typeof parsed.streak === 'number' && Number.isFinite(parsed.streak) ? parsed.streak : 0,
+      bestStreak:
+        typeof parsed.bestStreak === 'number' && Number.isFinite(parsed.bestStreak)
+          ? parsed.bestStreak
+          : 0,
+      lastPassedProblemId:
+        typeof parsed.lastPassedProblemId === 'string' ? parsed.lastPassedProblemId : undefined,
+      lastDailyCheckinDate:
+        typeof parsed.lastDailyCheckinDate === 'string' ? parsed.lastDailyCheckinDate : undefined,
+      repeatPracticeDate:
+        typeof parsed.repeatPracticeDate === 'string' ? parsed.repeatPracticeDate : undefined,
+      repeatPracticeCount:
+        typeof parsed.repeatPracticeCount === 'number' && Number.isFinite(parsed.repeatPracticeCount)
+          ? parsed.repeatPracticeCount
+          : 0,
     };
   } catch {
     return empty;
@@ -138,11 +297,11 @@ function saveProgressSave(data: DemidovichProgressSave): void {
 
 function rewardCoinsForDifficulty(diff: DemidovichProblem['difficulty']): number {
   const map: Record<DemidovichProblem['difficulty'], number> = {
-    1: 12,
-    2: 16,
-    3: 20,
-    4: 25,
-    5: 30,
+    1: 15,
+    2: 20,
+    3: 25,
+    4: 30,
+    5: 35,
   };
   return map[diff];
 }
@@ -209,8 +368,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const [showSolution, setShowSolution] = useState(false);
   const [grading, setGrading] = useState(false);
   const [report, setReport] = useState<DemidovichGradeReport | null>(null);
-  const [coinToast, setCoinToast] = useState<number | null>(null);
+  const [coinReward, setCoinReward] = useState<CoinRewardBreakdown | null>(null);
 
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const celebrateCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlePoolRef = useRef<KoiParticle[]>([]);
@@ -311,6 +472,22 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     [progress.records]
   );
 
+  const totalPassedScoreSum = useMemo(
+    () =>
+      DEMIDOVICH_PROBLEMS.reduce((sum, p) => {
+        const rec = progress.records[p.id];
+        return sum + (rec?.passed ? Math.max(60, rec.bestScore) : 0);
+      }, 0),
+    [progress.records]
+  );
+
+  const mathRank = useMemo(
+    () => getStudentMathRank(totalPassedCount, totalPassedScoreSum),
+    [totalPassedCount, totalPassedScoreSum]
+  );
+
+  const currentStreak = progress.streak ?? 0;
+
   const chapterPassCounts = useMemo(() => {
     const counts: Record<DemidovichChapterId, { passed: number; total: number }> = {
       ch1: { passed: 0, total: 0 },
@@ -337,7 +514,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     setShowHint(false);
     setShowSolution(false);
     setReport(null);
-    setCoinToast(null);
+    setCoinReward(null);
   }, []);
 
   const handleStepProblem = useCallback(
@@ -376,39 +553,104 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     if (grading) return;
     soundEngine.playClick();
     setGrading(true);
-    setCoinToast(null);
+    setCoinReward(null);
     try {
       const res = await gradeDemidovichSubmission(currentProblem, currentDraft, aiConfig);
       setReport(res);
 
-      let earned = 0;
-      setProgress((prev) => {
-        const old = prev.records[currentProblem.id];
-        const passedNow = res.passed || Boolean(old?.passed);
-        const shouldReward = res.passed && !old?.rewarded;
-        if (shouldReward) {
-          earned = rewardCoinsForDifficulty(currentProblem.difficulty);
-        }
-        const nextRec: ProblemRecord = {
-          bestScore: Math.max(old?.bestScore ?? 0, res.totalScore),
-          lastScore: res.totalScore,
-          passed: passedNow,
-          rewarded: Boolean(old?.rewarded || shouldReward),
-          attempts: (old?.attempts ?? 0) + 1,
-          updatedAt: Date.now(),
-        };
-        const nextSave: DemidovichProgressSave = {
-          ...prev,
-          records: { ...prev.records, [currentProblem.id]: nextRec },
-        };
-        saveProgressSave(nextSave);
-        return nextSave;
-      });
+      const prev = progressRef.current;
+      const old = prev.records[currentProblem.id];
+      const todayKey = getLocalDateKey();
+      const prevRepeatCount = prev.repeatPracticeDate === todayKey ? (prev.repeatPracticeCount ?? 0) : 0;
 
-      if (earned > 0) {
-        const updatedCoins = addTownHoneyCoins(earned);
+      const rewardItems: CoinRewardItem[] = [];
+      let nextStreak = prev.streak ?? 0;
+      let nextBestStreak = prev.bestStreak ?? 0;
+      let nextLastPassedId = prev.lastPassedProblemId;
+      let nextDailyDate = prev.lastDailyCheckinDate;
+      let nextRepeatDate = prev.repeatPracticeDate === todayKey ? todayKey : prev.repeatPracticeDate;
+      let nextRepeatCount = prevRepeatCount;
+
+      const isFirstPass = res.passed && !old?.rewarded;
+      const isNewSGrade = res.passed && res.totalScore >= 90 && !old?.sBonusClaimed;
+
+      if (res.passed) {
+        const isDistinctFromPrevPass = prev.lastPassedProblemId !== currentProblem.id;
+        if (isFirstPass || isDistinctFromPrevPass) {
+          nextStreak = (prev.streak ?? 0) + 1;
+          nextBestStreak = Math.max(nextBestStreak, nextStreak);
+        }
+        nextLastPassedId = currentProblem.id;
+
+        if (isFirstPass) {
+          rewardItems.push({
+            label: `首通 ★${currentProblem.difficulty}`,
+            amount: rewardCoinsForDifficulty(currentProblem.difficulty),
+          });
+        } else if (prevRepeatCount < REPEAT_PRACTICE_DAILY_LIMIT) {
+          nextRepeatDate = todayKey;
+          nextRepeatCount = prevRepeatCount + 1;
+          rewardItems.push({
+            label: `复习练习 (${nextRepeatCount}/${REPEAT_PRACTICE_DAILY_LIMIT})`,
+            amount: REPEAT_PRACTICE_COIN,
+          });
+        }
+
+        if (isNewSGrade) {
+          rewardItems.push({
+            label: 'S级满分奖励',
+            amount: S_GRADE_BONUS_COIN,
+          });
+        }
+
+        if (nextStreak >= 2 && (isFirstPass || (isDistinctFromPrevPass && prevRepeatCount < REPEAT_PRACTICE_DAILY_LIMIT))) {
+          const streakCoin = 5 * Math.min(nextStreak, 6);
+          rewardItems.push({
+            label: `🔥 ${nextStreak}连胜加成`,
+            amount: streakCoin,
+          });
+        }
+
+        if (prev.lastDailyCheckinDate !== todayKey) {
+          nextDailyDate = todayKey;
+          rewardItems.push({
+            label: '每日首通打卡',
+            amount: DAILY_CHECKIN_BONUS_COIN,
+          });
+        }
+      } else {
+        nextStreak = 0;
+      }
+
+      const passedNow = res.passed || Boolean(old?.passed);
+      const nextRec: ProblemRecord = {
+        bestScore: Math.max(old?.bestScore ?? 0, res.totalScore),
+        lastScore: res.totalScore,
+        passed: passedNow,
+        rewarded: Boolean(old?.rewarded || isFirstPass),
+        sBonusClaimed: Boolean(old?.sBonusClaimed || isNewSGrade),
+        attempts: (old?.attempts ?? 0) + 1,
+        updatedAt: Date.now(),
+      };
+      const nextSave: DemidovichProgressSave = {
+        ...prev,
+        records: { ...prev.records, [currentProblem.id]: nextRec },
+        streak: nextStreak,
+        bestStreak: nextBestStreak,
+        lastPassedProblemId: nextLastPassedId,
+        lastDailyCheckinDate: nextDailyDate,
+        repeatPracticeDate: nextRepeatDate,
+        repeatPracticeCount: nextRepeatCount,
+      };
+      progressRef.current = nextSave;
+      saveProgressSave(nextSave);
+      setProgress(nextSave);
+
+      const totalEarned = rewardItems.reduce((sum, item) => sum + item.amount, 0);
+      if (totalEarned > 0) {
+        const updatedCoins = addTownHoneyCoins(totalEarned);
         setHoneyCoins(updatedCoins);
-        setCoinToast(earned);
+        setCoinReward({ total: totalEarned, items: rewardItems });
       }
 
       if (res.totalScore >= 85) {
@@ -481,13 +723,86 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const currentRecord = progress.records[currentProblem.id];
   const scoreStrokeDash = report ? Math.round((report.totalScore / 100) * 213.6) : 0;
 
+  const chapterBoss = CHAPTER_BOSS_MAP[currentProblem.chapterId];
+  const chapterProgress = chapterPassCounts[currentProblem.chapterId];
+  const activeDamage = report ? report.totalScore : currentRecord?.passed ? currentRecord.bestScore : 0;
+  const bossHp = Math.max(0, 100 - activeDamage);
+  const bossCritKill = report !== null && report.totalScore >= 85;
+
+  const coachState = (() => {
+    if (grading) {
+      return {
+        text: '正在逐行推演你的 LaTeX 公式与步骤，马上揭晓 Boss 战果哟～',
+        cls: 'border-cyan-400/45 bg-cyan-500/12 text-cyan-100',
+      };
+    }
+    if (report) {
+      if (report.constantCMissing) {
+        return {
+          text: '差点满分啦！不定积分尾巴别忘了加 + C 呀～补上马上暴击斩杀！',
+          cls: 'border-amber-400/55 bg-amber-500/15 text-amber-100',
+        };
+      }
+      if (report.grade === 'S') {
+        return {
+          text: `太神啦！S 级 ${report.totalScore} 分暴击斩杀「${chapterBoss.name}」！数学分析之神降临～✨`,
+          cls: 'border-amber-300/65 bg-amber-400/15 text-amber-100',
+        };
+      }
+      if (report.grade === 'A') {
+        return {
+          text: `超棒！A 级高分通关！推导清晰漂亮，继续把连胜火焰叠上去吧～🔥`,
+          cls: 'border-emerald-400/55 bg-emerald-500/15 text-emerald-100',
+        };
+      }
+      if (report.totalScore < 60) {
+        return {
+          text: '别怕！点一下提示或者套个模板，小福瑞陪你一起拆解！',
+          cls: 'border-rose-400/45 bg-rose-500/12 text-rose-100',
+        };
+      }
+      return {
+        text: '稳稳过关啦！看看评分清单补全细节，下次直接冲 S 级满分领 +10 🍯 奖励～',
+        cls: 'border-sky-400/45 bg-sky-500/12 text-sky-100',
+      };
+    }
+    if (livePreview.errors.length > 0) {
+      return {
+        text: '咦，公式里好像少了个花括号或 $ 符号，检查一下马上就排版整齐啦～',
+        cls: 'border-rose-400/45 bg-rose-500/10 text-rose-100',
+      };
+    }
+    if (showHint) {
+      return {
+        text: '看完思路提示是不是有灵感啦？把关键推导式子写出来，按 Ctrl+Enter 发起攻击！',
+        cls: 'border-amber-400/45 bg-amber-500/10 text-amber-100',
+      };
+    }
+    if (currentDraft.trim().length >= 20) {
+      return {
+        text: '写得超认真！公式越来越工整啦，准备好就按 Ctrl+Enter 暴击 Boss 吧～✨',
+        cls: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-100',
+      };
+    }
+    if (currentDraft.trim().length > 0) {
+      return {
+        text: '开笔大吉！一步步推导，记得最后用 \\boxed{} 框出最终结论哦～',
+        cls: 'border-indigo-400/45 bg-indigo-500/10 text-indigo-100',
+      };
+    }
+    return {
+      text: `${chapterBoss.emoji} 「${chapterBoss.name}」挡在前方！${chapterBoss.tagline}`,
+      cls: 'border-indigo-400/40 bg-indigo-500/10 text-slate-200',
+    };
+  })();
+
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-2 sm:p-3.5 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-2 sm:p-3.5 [@media(max-height:540px)]:p-1 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="relative flex h-[94vh] w-full max-w-[1340px] flex-col overflow-hidden rounded-2xl border-2 border-amber-400/65 bg-[#0b1020] text-slate-100 shadow-[0_0_60px_rgba(251,191,36,0.22)]"
+        className="relative flex h-[94dvh] max-h-[94dvh] w-full max-w-[1340px] flex-col overflow-hidden rounded-2xl border-2 border-amber-400/65 bg-[#0b1020] text-slate-100 shadow-[0_0_60px_rgba(251,191,36,0.22)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Koi-particle celebration overlay */}
@@ -497,7 +812,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         />
 
         {/* ============================ TOP HEADER ============================ */}
-        <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/30 bg-gradient-to-r from-[#131836] via-[#17153a] to-[#1e152c] px-4 py-2.5">
+        <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/30 bg-gradient-to-r from-[#131836] via-[#17153a] to-[#1e152c] px-4 py-2.5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -514,19 +829,19 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 <PanelLeftOpen className="h-4 w-4" />
               )}
             </button>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/60 bg-amber-500/15 text-xl">
+            <div className="flex h-9 w-9 [@media(max-height:540px)]:h-7 [@media(max-height:540px)]:w-7 shrink-0 items-center justify-center rounded-xl border border-amber-400/60 bg-amber-500/15 text-xl [@media(max-height:540px)]:text-base">
               📐
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-black tracking-wide text-amber-100 truncate">
+                <h2 className="text-sm sm:text-base [@media(max-height:540px)]:text-xs font-black tracking-wide text-amber-100 truncate">
                   吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅
                 </h2>
                 <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-indigo-400/45 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-200">
                   {character.nickname || '东东'} 的数分自习室
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-300/90 flex-wrap">
+              <div className="flex items-center gap-2 text-[11px] [@media(max-height:540px)]:text-[10px] text-slate-300/90 flex-wrap">
                 <span>
                   全 8 章 60 题经典精编 · 已通关{' '}
                   <strong className="text-emerald-300">{totalPassedCount}</strong> /{' '}
@@ -542,9 +857,28 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            {/* Student Math Rank & Streak Pill */}
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-black ${mathRank.badgeCls}`}
+              title={`数学分析段位：Lv.${mathRank.level} ${mathRank.title} · 历史最高连胜 ${progress.bestStreak ?? 0} 题`}
+            >
+              <span>{mathRank.emoji}</span>
+              <span>
+                Lv.{mathRank.level} {mathRank.title}
+              </span>
+              <span className="text-white/30">|</span>
+              <span className="inline-flex items-center gap-0.5 text-amber-200">
+                <Flame className="h-3 w-3 text-orange-400" />
+                连胜 {currentStreak} 题
+              </span>
+            </div>
+
             {/* Honey Coins Badge */}
-            <div className="flex items-center gap-1 rounded-lg border border-amber-400/55 bg-amber-950/60 px-2.5 py-1 text-xs font-black text-amber-200">
+            <div
+              className="flex items-center gap-1 rounded-lg border border-amber-400/55 bg-amber-950/60 px-2.5 py-1 text-xs font-black text-amber-200"
+              title="首通 +15~35🍯 · S级 +10🍯 · 连胜 +5~30🍯 · 每日首通 +15🍯 · 复习 +4🍯"
+            >
               <span>🍯</span>
               <span>{honeyCoins}</span>
             </div>
@@ -878,7 +1212,79 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           )}
 
           {/* ---------------- RIGHT WORKSPACE ---------------- */}
-          <main className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3.5 bg-[#0b1020]">
+          <main className="flex-1 overflow-y-auto p-3 sm:p-4 [@media(max-height:540px)]:p-2 space-y-3 [@media(max-height:540px)]:space-y-2 bg-[#0b1020]">
+            {/* 0. Chapter Calculus Boss HP Bar + Furry Study Coach */}
+            <section className="rounded-2xl border border-amber-400/35 bg-gradient-to-r from-[#141838] via-[#17153a] to-[#1e1530] px-3.5 py-2.5 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5 space-y-2 [@media(max-height:540px)]:space-y-1.5 shadow-md">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex h-8 w-8 [@media(max-height:540px)]:h-6 [@media(max-height:540px)]:w-6 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-slate-950/70 text-lg [@media(max-height:540px)]:text-sm">
+                    {chapterBoss.emoji}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs sm:text-sm font-black text-white truncate">
+                        {chapterBoss.name}
+                      </span>
+                      <span
+                        className={`rounded-md border px-1.5 py-0.2 text-[10px] font-bold ${chapterBoss.badgeCls}`}
+                      >
+                        本章讨伐 {chapterProgress.passed}/{chapterProgress.total}
+                      </span>
+                      {report !== null ? (
+                        bossCritKill ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-200 animate-pulse">
+                            ⚔️ 暴击斩杀！
+                          </span>
+                        ) : report.totalScore > 0 ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/60 bg-sky-500/20 px-2 py-0.5 text-[10px] font-black text-sky-200">
+                            💥 造成 {report.totalScore} 伤害！
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-200">
+                            🛡️ Boss 护盾未破
+                          </span>
+                        )
+                      ) : currentRecord?.passed ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                          <Swords className="h-2.5 w-2.5" /> 历史最高伤害 {currentRecord.bestScore}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Boss HP Gauge */}
+                <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[210px]">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-rose-300 shrink-0">
+                    BOSS HP
+                  </span>
+                  <div className="relative h-2.5 flex-1 overflow-hidden rounded-full border border-slate-700/90 bg-slate-950/90">
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${
+                        bossHp <= 15
+                          ? 'from-amber-300 via-yellow-300 to-emerald-300'
+                          : chapterBoss.barGradient
+                      }`}
+                      style={{ width: `${bossHp}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-[11px] font-black tabular-nums text-amber-200 shrink-0 w-[52px] text-right">
+                    {bossHp}/100
+                  </span>
+                </div>
+              </div>
+
+              {/* Encouraging Furry Study Coach Bubble */}
+              <div
+                className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors ${coachState.cls}`}
+              >
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-950/55 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                  🦊 陪学小福瑞
+                </span>
+                <span className="truncate">{coachState.text}</span>
+              </div>
+            </section>
+
             {/* 1. Problem Statement Card */}
             <section className="rounded-2xl border border-slate-700/80 bg-gradient-to-br from-[#121933] to-[#0f1529] p-4 shadow-md">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
@@ -1109,13 +1515,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           ? '在此输入你的证明步骤与 LaTeX 公式（例如：设 $g(x)=...$，由罗尔定理得...）'
                           : '在此输入你的推导步骤与最终结论（建议用 \\boxed{...} 框出最终结果，例如：$$\\lim_{x\\to 0}... = \\boxed{\\frac{1}{2}}$$）'
                       }
-                      className="min-h-[190px] w-full flex-1 resize-y rounded-xl border border-slate-700/90 bg-slate-950/90 p-3 font-mono text-xs sm:text-[13px] leading-relaxed text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400/70"
+                      className="min-h-[190px] [@media(max-height:540px)]:min-h-[115px] w-full flex-1 resize-y rounded-xl border border-slate-700/90 bg-slate-950/90 p-3 font-mono text-xs sm:text-[13px] leading-relaxed text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400/70"
                     />
                   </div>
                 )}
 
                 {editorMode !== 'edit' && (
-                  <div className="flex flex-col min-h-[190px] rounded-xl border border-slate-700/80 bg-[#0c1226] p-3">
+                  <div className="flex flex-col min-h-[190px] [@media(max-height:540px)]:min-h-[115px] rounded-xl border border-slate-700/80 bg-[#0c1226] p-3">
                     <div className="mb-1.5 flex items-center justify-between border-b border-slate-800 pb-1 text-[10px] font-bold text-slate-400">
                       <span>实时 KaTeX 渲染预览</span>
                       <span>
@@ -1189,16 +1595,29 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     : 'border-amber-400/55 bg-gradient-to-br from-amber-950/30 via-[#11182f] to-[#0f162c]'
                 }`}
               >
-                {/* Reward Toast on First Pass */}
-                {coinToast !== null && coinToast > 0 && (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/70 bg-amber-400/15 px-3.5 py-2 text-xs font-extrabold text-amber-200">
-                    <span className="flex items-center gap-1.5">
-                      <Trophy className="h-4 w-4 text-amber-300" />
-                      <span>
-                        🎉 首次攻克 {currentProblem.number}！获得数学分析奖学金 +{coinToast} 🍯 蜂蜜币！
+                {/* Golden Honey Coin Reward Breakdown Banner */}
+                {coinReward !== null && coinReward.total > 0 && (
+                  <div className="rounded-xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-500/25 via-yellow-400/20 to-amber-500/25 px-3.5 py-2.5 shadow-[0_0_24px_rgba(251,191,36,0.2)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-amber-100">
+                        <Trophy className="h-4 w-4 text-amber-300 animate-bounce" />
+                        <span>+{coinReward.total} 🍯 已存入全镇钱包！</span>
                       </span>
-                    </span>
-                    <span className="text-amber-300">当前余额：{honeyCoins} 🍯</span>
+                      <span className="rounded-full border border-amber-300/60 bg-amber-950/70 px-2.5 py-0.5 text-[11px] font-black text-amber-200">
+                        全镇余额：{honeyCoins} 🍯
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {coinReward.items.map((item, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1 rounded-full border border-amber-300/45 bg-slate-950/60 px-2 py-0.5 text-[10px] font-extrabold text-amber-200"
+                        >
+                          <span>{item.label}</span>
+                          <span className="text-yellow-300">+{item.amount} 🍯</span>
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 )}
 
