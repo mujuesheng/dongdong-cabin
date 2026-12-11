@@ -15,7 +15,11 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { TownSeason } from './townSeason';
-import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
+import { drawWorldPet, hash2d } from './pixelRenderer';
+import {
+  drawInteractiveWorldCharacter,
+  type WorldPlayerActionState,
+} from './worldInteractions';
 import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
 
@@ -186,6 +190,22 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       accent: '#fde047',
     },
     {
+      id: 'campusBell',
+      emoji: '🔔',
+      label: '学园黄铜钟亭',
+      shortLabel: '黄铜钟',
+      subLabel: '敲响下课黄铜钟',
+      x: 356,
+      y: 204,
+      w: 40,
+      h: 50,
+      tagX: 376,
+      tagY: 192,
+      walkX: 374,
+      walkY: 266,
+      accent: '#fde047',
+    },
+    {
       id: 'story_npc',
       emoji: '🦊',
       label: '苏晴 · 剧情副本',
@@ -201,8 +221,40 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       walkY: 288,
       accent: '#38bdf8',
     },
+    {
+      id: 'campusBench',
+      emoji: '🪑',
+      label: '校园樱花长椅',
+      shortLabel: '樱花长椅',
+      subLabel: '落座小憩 · 摇落樱花瓣',
+      x: 540,
+      y: 256,
+      w: 66,
+      h: 34,
+      tagX: 574,
+      tagY: 240,
+      walkX: 574,
+      walkY: 290,
+      accent: '#f9a8d4',
+    },
   ],
   zhaosheng: [
+    {
+      id: 'plazaBench',
+      emoji: '🪑',
+      label: '大理石广场长椅',
+      shortLabel: '广场长椅',
+      subLabel: '悠闲落座 · 欣赏金融港',
+      x: 54,
+      y: 258,
+      w: 64,
+      h: 32,
+      tagX: 86,
+      tagY: 244,
+      walkX: 88,
+      walkY: 294,
+      accent: '#e2e8f0',
+    },
     {
       id: 'tower_lobby',
       emoji: '📊',
@@ -222,17 +274,17 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
     {
       id: 'fountain',
       emoji: '⛲',
-      label: '星光许愿喷泉',
-      shortLabel: '星光喷泉',
-      subLabel: '每日金融港打卡 +10🍯',
+      label: '昭盛星晶喷泉',
+      shortLabel: '星晶喷泉',
+      subLabel: '抛许愿金币 · 每日 +10🍯',
       x: 218,
       y: 222,
       w: 108,
       h: 64,
       tagX: 272,
       tagY: 208,
-      walkX: 272,
-      walkY: 296,
+      walkX: 246,
+      walkY: 294,
       accent: '#67e8f9',
     },
     {
@@ -333,6 +385,22 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       walkY: 290,
       accent: '#f59e0b',
     },
+    {
+      id: 'fortressCampfire',
+      emoji: '🔥',
+      label: '户外铁桶篝火',
+      shortLabel: '铁桶篝火',
+      subLabel: '蹲下烤手取暖 · 添柴火',
+      x: 516,
+      y: 264,
+      w: 52,
+      h: 46,
+      tagX: 542,
+      tagY: 252,
+      walkX: 516,
+      walkY: 294,
+      accent: '#fb923c',
+    },
   ],
 };
 
@@ -346,16 +414,20 @@ export const STORY_LANDMARK_COLLISIONS: Readonly<Record<StoryLandmarkZone, ZoneC
       { x: 112, y: 242, w: 58, h: 16 },
       // Honor roll showcase base
       { x: 256, y: 240, w: 72, h: 12 },
+      // Campus brass bell pavilion base
+      { x: 364, y: 240, w: 24, h: 12 },
       // Su Qing + Sapphire Storybook Rift footprint
       { x: 422, y: 252, w: 68, h: 24 },
-      // Right maple planter bench
-      { x: 544, y: 244, w: 68, h: 26 },
+      // Right maple planter + sakura bench
+      { x: 544, y: 244, w: 68, h: 34 },
     ],
   },
   zhaosheng: {
     bounds: { x: 18, y: 248, w: 604, h: 98 },
     blocked: [
-      // Tiered Starlight Fountain basin (walk all the way around!)
+      // Left marble plaza bench
+      { x: 60, y: 266, w: 54, h: 16 },
+      // Tiered Starlight Crystal Fountain basin (walk all the way around!)
       { x: 224, y: 250, w: 96, h: 34 },
       // Shen Zhaoning + Violet-Gold Rift footprint
       { x: 406, y: 252, w: 78, h: 24 },
@@ -372,6 +444,8 @@ export const STORY_LANDMARK_COLLISIONS: Readonly<Record<StoryLandmarkZone, ZoneC
       { x: 114, y: 256, w: 74, h: 36 },
       // Lin Yue, Grandpa Shiba & Amber Rift footprint
       { x: 386, y: 254, w: 104, h: 24 },
+      // Outdoor steel drum campfire
+      { x: 528, y: 280, w: 26, h: 18 },
       // Right firewood & snowdrift pile
       { x: 548, y: 252, w: 72, h: 32 },
     ],
@@ -1669,20 +1743,112 @@ function renderSchoolPlaza(
     }
   }
 
-  // Right courtyard wooden bench & flowerbed
+  // Right courtyard flowerbed
   drawBevelPanel(ctx, 548, 244, 62, 18, brickBase, brickLight, brickDark, '#241010');
   fillR(ctx, 552, 246, 54, 8, pal.grassLight);
   for (let fx = 556; fx < 602; fx += 9) {
     fillR(ctx, fx, 247, 3, 3, pal.particleColors[fx % pal.particleColors.length]);
   }
 
-  // === Y-SORTED ACTORS (Player, Pet, Wandering Student, Su Qing + Sapphire Rift) ===
+  // === NEW PHYSICAL PROP: 🔔 学园黄铜钟亭 (x=364..388, y=206..250) ===
+  const bellHl = hoveredId === 'campusBell';
+  const bellSwinging = params.playerAction?.propId === 'campusBell';
+  const bellSwing = bellSwinging
+    ? Math.sin(timeMs * 0.028) * 3.8
+    : Math.sin(timeMs * 0.0024) * 0.6;
+  const drawCampusBell = () => {
+    // Ground shadow
+    ctx.fillStyle = 'rgba(18, 12, 10, 0.26)';
+    ctx.fillRect(362, 248, 28, 4);
+    // Twin redwood timber posts & crossbeam
+    drawBevelPanel(ctx, 365, 212, 4, 38, '#7c2d12', '#c2410c', '#431407', '#241008');
+    drawBevelPanel(ctx, 383, 212, 4, 38, '#7c2d12', '#c2410c', '#431407', '#241008');
+    // Miniature pitched belfry eave roof
+    drawBevelPanel(
+      ctx,
+      361,
+      207,
+      30,
+      7,
+      '#991b1b',
+      bellHl ? '#fef08a' : '#f87171',
+      '#450a0a',
+      bellHl ? '#fef08a' : '#240b0b'
+    );
+    fillR(ctx, 364, 214, 24, 3, '#5c341a');
+    // Hanging brass bell (swings vigorously when rung!)
+    const bx = Math.round(376 + bellSwing);
+    const by = 221;
+    fillR(ctx, 375, 216, 2, 5, '#475569'); // iron hanger
+    // Bell crown & flared skirt
+    drawBevelPanel(ctx, bx - 4, by, 8, 4, '#d97706', '#fef08a', '#92400e', '#451a03');
+    drawBevelPanel(ctx, bx - 6, by + 3, 12, 7, '#f59e0b', '#fef9c3', '#b45309', '#451a03');
+    fillR(ctx, bx - 7, by + 9, 14, 2, '#fbbf24');
+    // Specular brass glint
+    fillR(ctx, bx - 3, by + 4, 2, 4, '#fffbeb');
+    // Swinging clapper + pull rope
+    fillR(ctx, bx - 1 + Math.round(bellSwing * 0.4), by + 11, 2, 2.5, '#78350f');
+    fillR(ctx, 380, 224, 1.5, 19, '#e7c589');
+    fillR(ctx, 379, 242, 3.5, 3, '#dc2626'); // red tassel handle
+    if (bellSwinging || bellHl) {
+      drawLayeredHalo(ctx, bx, by + 6, 14, '253, 224, 71', bellSwinging ? 0.42 : 0.22, 3);
+    }
+  };
+
+  // === NEW PHYSICAL PROP: 🪑 校园樱花长椅 (x=548..600, y=262..280) ===
+  const benchHl = hoveredId === 'campusBench';
+  const drawCampusBench = () => {
+    // Soft ground shadow
+    ctx.fillStyle = 'rgba(18, 12, 10, 0.28)';
+    ctx.fillRect(547, 277, 54, 4);
+    // Cast-iron legs & ornate armrests
+    fillR(ctx, 550, 266, 3, 14, '#1e293b');
+    fillR(ctx, 595, 266, 3, 14, '#1e293b');
+    // Warm cedar slatted backrest
+    drawBevelPanel(
+      ctx,
+      548,
+      260,
+      52,
+      8,
+      '#9a5b2c',
+      benchHl ? '#fef08a' : '#d98a4a',
+      '#613617',
+      benchHl ? '#fef08a' : '#261409'
+    );
+    fillR(ctx, 550, 263.5, 48, 1, '#5c3114');
+    // Seat plank
+    drawBevelPanel(
+      ctx,
+      547,
+      269,
+      54,
+      6,
+      '#b56c35',
+      benchHl ? '#fef08a' : '#e69f60',
+      '#73401c',
+      benchHl ? '#fef08a' : '#261409'
+    );
+    // Cast-iron armrest caps
+    fillR(ctx, 547, 266, 4, 4, '#334155');
+    fillR(ctx, 597, 266, 4, 4, '#334155');
+    // Resting fallen sakura petals on bench corner
+    fillR(ctx, 554, 270, 3, 2, '#fbcfe8');
+    fillR(ctx, 590, 271, 2, 2, '#f9a8d4');
+  };
+
+  // === Y-SORTED ACTORS (Player, Pet, Wandering Student, Su Qing + Sapphire Rift, Bell, Bench) ===
   const studentPhase = (timeMs * 0.018) % 240;
   const studentDir: 'left' | 'right' = studentPhase < 120 ? 'right' : 'left';
   const studentX = studentDir === 'right' ? 168 + studentPhase : 168 + (240 - studentPhase);
   const studentY = 264;
 
+  const activeAction = params.playerAction ?? null;
+  const playerSortY = activeAction ? activeAction.y : params.playerY;
+
   const drawables: { y: number; draw: () => void }[] = [
+    { y: 250, draw: drawCampusBell },
+    { y: 276, draw: drawCampusBench },
     {
       y: studentY,
       draw: () => drawNPC_StudentWanderer(ctx, studentX, studentY, studentDir, timeMs),
@@ -1705,19 +1871,22 @@ function renderSchoolPlaza(
       },
     },
     {
-      y: params.playerY,
+      y: playerSortY,
       draw: () => {
-        drawWorldCharacter(
+        drawInteractiveWorldCharacter(
           ctx,
           params.playerX,
           params.playerY,
           params.character,
           params.playerFacing,
           params.playerMoving,
-          timeMs
+          timeMs,
+          activeAction
         );
         if (params.activeEmote) {
-          drawPlayerEmote(ctx, params.playerX, params.playerY, params.activeEmote, timeMs);
+          const ex = activeAction ? activeAction.x : params.playerX;
+          const ey = activeAction ? activeAction.y : params.playerY;
+          drawPlayerEmote(ctx, ex, ey, params.activeEmote, timeMs);
         }
       },
     },
@@ -2048,69 +2217,177 @@ function renderZhaoshengPlaza(
     fillR(ctx, 560, 238, 80, 6, '#f8fafc');
   }
 
-  // === HOTSPOT PROP 2: ⛲ Tiered Marble Starlight Fountain (x=272, y=268) ===
+  // === HOTSPOT PROP 2: ⛲ 昭盛星晶喷泉 (Gleaming Koi-Density Star-Crystal Fountain, ZERO blur!) ===
   const drawFountain = () => {
     const fHl = hoveredId === 'fountain';
     const fx = 272;
     const fy = 266;
-    // Lower marble pool rim
-    ctx.fillStyle = '#1e293b';
+    const prismBob = Math.sin(timeMs * 0.0042) * 2.2;
+    // Soft marble reflection shadow
+    ctx.fillStyle = 'rgba(12, 16, 36, 0.32)';
     ctx.beginPath();
-    ctx.ellipse(fx, fy + 6, 48, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, fy + 9, 51, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Outer burnished-gold & obsidian-marble octagonal stepped rim
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 6, 49, 16.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = fHl ? '#fef08a' : '#e2e8f0';
     ctx.beginPath();
-    ctx.ellipse(fx, fy + 4, 46, 14.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, fy + 4, 47, 14.8, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Sparkling turquoise starlight basin water
-    ctx.fillStyle = night ? '#0369a1' : '#0ea5e9';
+    // Gilded inlay ring around marble lip
+    ctx.strokeStyle = fHl ? '#fef9c3' : '#f59e0b';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.ellipse(fx, fy + 4, 40, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, fy + 4, 43.5, 13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Sparkling star-crystal turquoise basin water with shimmering depth bands
+    ctx.fillStyle = night ? '#0c4a6e' : '#0284c7';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 4, 41, 11.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = night ? '#0284c7' : '#38bdf8';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 3.5, 34, 8.8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#67e8f9';
     ctx.beginPath();
-    ctx.ellipse(fx, fy + 3, 28, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, fy + 3, 25, 5.8, 0, 0, Math.PI * 2);
     ctx.fill();
-    if (night || sunset) {
-      drawLayeredHalo(ctx, fx, fy + 2, 34, '103, 232, 249', 0.24, 3);
+    // Shimmering sunken wishing coins glittering on the pool floor
+    for (let c = 0; c < 6; c++) {
+      const ca = c * 1.1 + 0.3;
+      const cx0 = fx + Math.cos(ca) * (16 + (c % 2) * 11);
+      const cy0 = fy + 4 + Math.sin(ca) * 5;
+      const gl = Math.sin(timeMs * 0.005 + c * 2) > 0.3;
+      fillR(ctx, cx0, cy0, 2, 1.5, gl ? '#fef9c3' : '#f59e0b');
     }
+    // Layered translucent star-crystal glow (zero blur!)
+    drawLayeredHalo(ctx, fx, fy - 4, night ? 40 : 28, '103, 232, 249', night ? 0.3 : 0.16, 4);
 
-    // Center tiered marble pedestal & golden starlight finial
-    drawBevelPanel(ctx, fx - 9, fy - 18, 18, 22, '#f1f5f9', '#ffffff', '#94a3b8', '#334155');
-    drawBevelPanel(ctx, fx - 18, fy - 22, 36, 6, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
-    drawBevelPanel(ctx, fx - 5, fy - 36, 10, 14, '#f1f5f9', '#ffffff', '#94a3b8', '#334155');
-    fillR(ctx, fx - 3, fy - 42, 6, 6, '#fde047'); // golden star finial
+    // Center tiered marble-and-gold pedestal with crystal water flutes
+    drawBevelPanel(ctx, fx - 10, fy - 18, 20, 22, '#f1f5f9', '#ffffff', '#94a3b8', '#1e293b');
+    fillR(ctx, fx - 9, fy - 18, 18, 2, '#fbbf24');
+    // Lower crystal bowl
+    drawBevelPanel(ctx, fx - 21, fy - 23, 42, 7, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
+    fillR(ctx, fx - 18, fy - 22, 36, 2.5, '#67e8f9');
+    // Upper slender gilded column & bowl
+    drawBevelPanel(ctx, fx - 6, fy - 37, 12, 14, '#f8fafc', '#ffffff', '#94a3b8', '#334155');
+    drawBevelPanel(ctx, fx - 12, fy - 39, 24, 5, '#fef3c7', '#ffffff', '#d97706', '#78350f');
+    fillR(ctx, fx - 10, fy - 38, 20, 2, '#a5f3fc');
 
-    // Animated sparkling water arcs!
-    for (let s = 0; s < 10; s++) {
-      const side = s < 5 ? -1 : 1;
-      const t = ((timeMs * 0.0022 + (s % 5) * 0.2) % 1);
-      const ax = fx + side * (4 + t * 28);
-      const ay = fy - 38 + t * t * 44 - (1 - t) * 8;
-      fillR(ctx, ax, ay, 2.5, 2.5, t > 0.7 ? '#e0f2fe' : '#67e8f9');
-    }
-    // Foam splash rings on water surface
-    const rPulse = 10 + ((timeMs * 0.014) % 24);
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+    // Floating Faceted Sapphire-Gold Star Crystal Spire above fountain!
+    const cryY = Math.round(fy - 49 + prismBob);
+    drawLayeredHalo(ctx, fx, cryY, 16, '253, 224, 71', 0.34, 3);
+    drawLayeredHalo(ctx, fx, cryY, 12, '103, 232, 249', 0.38, 2);
+    // Faceted crystal diamond
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.moveTo(fx, cryY - 9);
+    ctx.lineTo(fx + 6.5, cryY);
+    ctx.lineTo(fx, cryY + 8);
+    ctx.lineTo(fx - 6.5, cryY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#67e8f9';
+    ctx.beginPath();
+    ctx.moveTo(fx, cryY - 8);
+    ctx.lineTo(fx - 5, cryY);
+    ctx.lineTo(fx, cryY + 6.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.moveTo(fx, cryY - 5);
+    ctx.lineTo(fx + 2.5, cryY - 1);
+    ctx.lineTo(fx, cryY + 2);
+    ctx.lineTo(fx - 2.5, cryY - 1);
+    ctx.closePath();
+    ctx.fill();
+    // Gold orbiting crown ring around crystal
+    ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.ellipse(fx, fy + 4, rPulse, rPulse * 0.28, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, cryY + 1, 9, 2.5, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Animated rising fountain mist sparkle droplets
-    for (let m = 0; m < 12; m++) {
-      const mp = (timeMs * 0.00095 + m / 12) % 1;
-      const spreadX = (hash2d(m, 967) - 0.5) * 68;
+    // Multi-tier sparkling water curtain arcs!
+    for (let s = 0; s < 14; s++) {
+      const side = s < 7 ? -1 : 1;
+      const tier = s % 2;
+      const t = ((timeMs * 0.0024 + (s % 7) * 0.14) % 1);
+      const ax = fx + side * ((tier === 0 ? 4 : 11) + t * (tier === 0 ? 31 : 22));
+      const ay = (tier === 0 ? fy - 38 : fy - 22) + t * t * (tier === 0 ? 44 : 28) - (1 - t) * 7;
+      fillR(ctx, ax, ay, 2.5, 2.5, t > 0.72 ? '#ffffff' : tier === 0 ? '#a5f3fc' : '#67e8f9');
+    }
+    // Dual expanding foam splash rings on water surface
+    for (let r = 0; r < 2; r++) {
+      const rPulse = 10 + ((timeMs * 0.015 + r * 14) % 28);
+      ctx.strokeStyle = `rgba(224, 242, 254, ${(0.65 - (rPulse - 10) / 48).toFixed(2)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy + 4, rPulse, rPulse * 0.28, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Animated rising crystal-gold fountain mist sparkles
+    for (let m = 0; m < 14; m++) {
+      const mp = (timeMs * 0.00095 + m / 14) % 1;
+      const spreadX = (hash2d(m, 967) - 0.5) * 70;
       const mx = fx + spreadX + Math.sin(timeMs * 0.003 + m * 1.7) * 3.5;
-      const my = fy + 2 - mp * 44;
-      const ma = Math.sin(mp * Math.PI) * 0.85;
-      const mCol = m % 3 === 0 ? `rgba(255, 255, 255, ${ma.toFixed(2)})` : m % 3 === 1 ? `rgba(165, 243, 252, ${ma.toFixed(2)})` : `rgba(254, 240, 138, ${(ma * 0.8).toFixed(2)})`;
+      const my = fy + 2 - mp * 50;
+      const ma = Math.sin(mp * Math.PI) * 0.9;
+      const mCol =
+        m % 3 === 0
+          ? `rgba(255, 255, 255, ${ma.toFixed(2)})`
+          : m % 3 === 1
+          ? `rgba(165, 243, 252, ${ma.toFixed(2)})`
+          : `rgba(254, 240, 138, ${(ma * 0.9).toFixed(2)})`;
       fillR(ctx, mx, my, 1.5, 1.5, mCol);
       if (m % 4 === 0 && ma > 0.55) {
-        fillR(ctx, mx - 1, my, 3.5, 0.8, mCol);
-        fillR(ctx, mx + 0.3, my - 1, 0.8, 3.5, mCol);
+        fillR(ctx, mx - 1.5, my, 4, 0.8, mCol);
+        fillR(ctx, mx + 0.2, my - 1.5, 0.8, 4, mCol);
       }
     }
+  };
+
+  // === NEW PHYSICAL PROP: 🪑 大理石广场长椅 (Polished Marble & Burnished Gold Bench, x=62..114, y=264..282) ===
+  const drawPlazaBench = () => {
+    const bHl = hoveredId === 'plazaBench';
+    // Subtle ground shadow
+    ctx.fillStyle = 'rgba(15, 18, 40, 0.28)';
+    ctx.fillRect(61, 278, 54, 4);
+    // Sculpted white marble pedestals
+    drawBevelPanel(ctx, 66, 272, 8, 8, '#cbd5e1', '#f8fafc', '#64748b', '#1e293b');
+    drawBevelPanel(ctx, 102, 272, 8, 8, '#cbd5e1', '#f8fafc', '#64748b', '#1e293b');
+    // Polished marble backrest with gold trim
+    drawBevelPanel(
+      ctx,
+      62,
+      260,
+      52,
+      7,
+      '#e2e8f0',
+      bHl ? '#fef08a' : '#ffffff',
+      '#94a3b8',
+      bHl ? '#fef08a' : '#334155'
+    );
+    fillR(ctx, 64, 261, 48, 1.5, '#fbbf24');
+    // Polished marble seat slab with burnished gold edge
+    drawBevelPanel(
+      ctx,
+      60,
+      268,
+      56,
+      6,
+      '#f1f5f9',
+      bHl ? '#fef08a' : '#ffffff',
+      '#94a3b8',
+      bHl ? '#fef08a' : '#1e293b'
+    );
+    fillR(ctx, 62, 272, 52, 1.2, '#f59e0b');
   };
 
   // === HOTSPOT PROP 3: 🚗 Sleek Purple-Gold Executive Starlight Sedan (x=510..616, y=274..308) ===
@@ -2186,8 +2463,12 @@ function renderZhaoshengPlaza(
   };
 
   // === Y-SORTED PLAZA OBJECTS & ACTORS ===
+  const activeAction = params.playerAction ?? null;
+  const playerSortY = activeAction ? activeAction.y : params.playerY;
+
   const drawables: { y: number; draw: () => void }[] = [
     { y: 274, draw: drawFountain },
+    { y: 275, draw: drawPlazaBench },
     {
       y: 266,
       draw: () => drawStorybookRift(ctx, 468, 266, timeMs, 'violet', hoveredId === 'story_npc'),
@@ -2207,19 +2488,22 @@ function renderZhaoshengPlaza(
       },
     },
     {
-      y: params.playerY,
+      y: playerSortY,
       draw: () => {
-        drawWorldCharacter(
+        drawInteractiveWorldCharacter(
           ctx,
           params.playerX,
           params.playerY,
           params.character,
           params.playerFacing,
           params.playerMoving,
-          timeMs
+          timeMs,
+          activeAction
         );
         if (params.activeEmote) {
-          drawPlayerEmote(ctx, params.playerX, params.playerY, params.activeEmote, timeMs);
+          const ex = activeAction ? activeAction.x : params.playerX;
+          const ey = activeAction ? activeAction.y : params.playerY;
+          drawPlayerEmote(ctx, ex, ey, params.activeEmote, timeMs);
         }
       },
     },
@@ -2499,6 +2783,30 @@ function renderFortressPlaza(
     fillR(ctx, hx + 68, ly, 8, 2, '#94a3b8');
   }
 
+  // ⚡ Wall-mounted Photovoltaic Storage Control Box beside ladder (x=222..242, y=210..236)
+  drawBevelPanel(
+    ctx,
+    hx + 44,
+    210,
+    18,
+    24,
+    '#334155',
+    sgHl ? '#fef08a' : '#64748b',
+    '#0f172a',
+    sgHl ? '#38bdf8' : '#020617'
+  );
+  fillR(ctx, hx + 47, 213, 12, 7, '#0c4a6e'); // telemetry LCD
+  const pulseLed = Math.sin(timeMs * 0.006) > 0;
+  fillR(ctx, hx + 48, 215, 7, 2, '#38bdf8');
+  fillR(ctx, hx + 56, 215, 2, 2, pulseLed ? '#4ade80' : '#15803d');
+  fillR(ctx, hx + 48, 223, 4, 4, '#facc15'); // high-voltage bolt plate
+  fillR(ctx, hx + 54, 224, 4, 2, '#ef4444'); // breaker switch
+  // Armored conduit cable climbing up toward rooftop solar array
+  fillR(ctx, hx + 59, 134, 2, 76, '#1e293b');
+  if (night || sunset) {
+    drawLayeredHalo(ctx, hx + 53, 217, 10, '56, 189, 248', 0.24, 2);
+  }
+
   // === COURTYARD SNOWY-GRAVEL COMPOUND GROUND (y = 242..360) ===
   const groundBase = season === 'winter' ? (night ? '#5a708a' : '#cfdce8') : night ? '#333b42' : '#78716c';
   const groundLight = season === 'winter' ? (night ? '#7a92ad' : '#eef5fc') : night ? '#48525c' : '#a8a29e';
@@ -2651,9 +2959,66 @@ function renderFortressPlaza(
     }
   };
 
+  // === NEW PHYSICAL PROP: 🔥 户外铁桶篝火 (Outdoor Steel Campfire Drum, cx=540, baseY=294, ZERO blur!) ===
+  const drawCampfireDrum = () => {
+    const cfHl = hoveredId === 'fortressCampfire';
+    const fx = 540;
+    const fy = 294;
+    const flicker = 0.85 + 0.15 * Math.sin(timeMs * 0.012);
+    // Warm hearth ground light pool (pure layered translucent alpha)
+    drawLayeredHalo(ctx, fx, fy - 12, night ? 36 : 24, '251, 146, 60', (night ? 0.36 : 0.2) * flicker, 4);
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 2, 22, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Rusty iron barrel body
+    drawBevelPanel(
+      ctx,
+      fx - 10,
+      fy - 20,
+      20,
+      21,
+      '#57534e',
+      cfHl ? '#fef08a' : '#a8a29e',
+      '#292524',
+      cfHl ? '#fef08a' : '#1c1917'
+    );
+    // Weathered rust bands & iron ribs
+    fillR(ctx, fx - 9, fy - 14, 18, 2, '#7c2d12');
+    fillR(ctx, fx - 9, fy - 6, 18, 2, '#7c2d12');
+    // Glowing air-intake vent slots showing red-hot embers inside!
+    fillR(ctx, fx - 6, fy - 11, 3, 3, '#f97316');
+    fillR(ctx, fx - 1, fy - 11, 3, 3, '#facc15');
+    fillR(ctx, fx + 4, fy - 11, 3, 3, '#f97316');
+    // Charred firewood logs poking out the top rim
+    fillR(ctx, fx - 8, fy - 22, 7, 3, '#451a03');
+    fillR(ctx, fx + 2, fy - 23, 7, 3, '#451a03');
+    // Crackling multi-layer pixel flames (zero blur!)
+    const f1 = Math.round(Math.sin(timeMs * 0.014) * 2.5);
+    const f2 = Math.round(Math.cos(timeMs * 0.018 + 1.2) * 2.2);
+    fillR(ctx, fx - 7, fy - 28 + f1 * 0.4, 14, 8, '#ea580c');
+    fillR(ctx, fx - 5 + f1 * 0.4, fy - 33, 10, 9, '#f97316');
+    fillR(ctx, fx - 3 + f2 * 0.4, fy - 36 - Math.abs(f1), 6, 9, '#facc15');
+    fillR(ctx, fx - 2, fy - 30, 4, 6, '#fffbeb');
+    // Rising ambient campfire ember sparks
+    for (let e = 0; e < 4; e++) {
+      const ep = ((timeMs * 0.0009 + e * 0.25) % 1);
+      const ex = fx + Math.sin(timeMs * 0.005 + e * 2.1) * 7;
+      const ey = fy - 26 - ep * 24;
+      fillR(ctx, ex, ey, 1.5, 1.5, e % 2 === 0 ? '#fde047' : '#fb923c');
+    }
+    // Cozy cut pine log stool beside the fire drum
+    drawBevelPanel(ctx, fx - 24, fy - 7, 11, 8, '#78350f', '#b45309', '#451a03', '#241008');
+    fillR(ctx, fx - 23, fy - 6, 9, 2, '#fde68a');
+  };
+
   // === Y-SORTED FORTRESS ACTORS & PROPS ===
+  const activeAction = params.playerAction ?? null;
+  const playerSortY = activeAction ? activeAction.y : params.playerY;
+
   const drawables: { y: number; draw: () => void }[] = [
     { y: 288, draw: drawSupplyCrates },
+    { y: 292, draw: drawCampfireDrum },
     {
       y: 266,
       draw: () => drawStorybookRift(ctx, 476, 266, timeMs, 'amber', hoveredId === 'story_npc'),
@@ -2676,19 +3041,22 @@ function renderFortressPlaza(
       },
     },
     {
-      y: params.playerY,
+      y: playerSortY,
       draw: () => {
-        drawWorldCharacter(
+        drawInteractiveWorldCharacter(
           ctx,
           params.playerX,
           params.playerY,
           params.character,
           params.playerFacing,
           params.playerMoving,
-          timeMs
+          timeMs,
+          activeAction
         );
         if (params.activeEmote) {
-          drawPlayerEmote(ctx, params.playerX, params.playerY, params.activeEmote, timeMs);
+          const ex = activeAction ? activeAction.x : params.playerX;
+          const ey = activeAction ? activeAction.y : params.playerY;
+          drawPlayerEmote(ctx, ex, ey, params.activeEmote, timeMs);
         }
       },
     },
@@ -2722,6 +3090,7 @@ export interface StoryLandmarkRenderParams {
   activeEmote: ActivePlayerEmote | null;
   hoveredId: string | null;
   gaokaoCleared: boolean;
+  playerAction?: WorldPlayerActionState | null;
 }
 
 export function renderStoryLandmarkScene(

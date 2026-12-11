@@ -890,6 +890,61 @@ function drawLegsAndFeet(
 }
 
 // ============================================================================
+//  LAYER 1.5: FLOWING BACK CLOAK CAPE (DRAWN BEHIND LEGS & TORSO — ZERO CLIP!)
+// ============================================================================
+
+function drawBackCloakCape(
+  c: CanvasRenderingContext2D,
+  profile: SpeciesProfile,
+  cx: number,
+  bobY: number,
+  walkPhase: number,
+  out: ColorRamp
+) {
+  const top = profile.torsoTop + bobY;
+  const bot = top + profile.torsoH;
+  const capeTop = top + 2;
+  const capeBot = Math.min(85, bot + 10);
+  const totalH = Math.max(1, capeBot - capeTop);
+  const billow = walkPhase === 1 ? 2 : walkPhase === 3 ? -1 : 0;
+
+  // Flowing cape billows softly behind the back (shifted slightly leftward since sprite faces right)
+  for (let y = capeTop; y <= capeBot; y++) {
+    const t = (y - capeTop) / totalH;
+    const shiftBack = Math.round(-1.5 - t * (3.2 + billow * 0.6));
+    const halfW = Math.round(profile.shoulderHalfW + 1.5 + t * (5.5 + billow * 0.5));
+    const leftX = Math.max(3, cx + shiftBack - halfW);
+    const rightX = Math.min(HIRES_CHAR_W - 4, cx + shiftBack + halfW - 1);
+
+    // Rich dark inner cape lining behind the legs + outer draped folds
+    const isBottomShadow = y >= capeBot - 1;
+    const rowColor = isBottomShadow ? out.sh2 : t > 0.35 ? out.sh2 : out.sh;
+    hline(c, leftX, rightX, y, rowColor);
+
+    // Outer cape edge folds (brighter crimson/tint along trailing edges for depth)
+    if (rightX - leftX >= 6) {
+      hline(c, leftX, leftX + 2, y, out.sh);
+      hline(c, leftX + 1, leftX + 1, y, out.base);
+      hline(c, rightX - 2, rightX, y, out.sh);
+      // Subtle trailing back pleat highlight
+      const pleatX = leftX + Math.round((rightX - leftX) * 0.28);
+      if (y > capeTop + 3 && y < capeBot - 2) {
+        px(c, pleatX, y, out.base);
+      }
+    }
+  }
+
+  // Gold embroidered trailing cape hem (cleanly behind feet!)
+  const hemY = capeBot - 2;
+  const hemShift = Math.round(-1.5 - 0.92 * (3.2 + billow * 0.6));
+  const hemHW = Math.round(profile.shoulderHalfW + 1.5 + 0.92 * (5.5 + billow * 0.5));
+  const hemL = Math.max(3, cx + hemShift - hemHW);
+  const hemR = Math.min(HIRES_CHAR_W - 4, cx + hemShift + hemHW - 1);
+  hline(c, hemL + 1, hemR - 1, hemY, '#facc15');
+  hline(c, hemL + 2, hemR - 2, hemY + 1, '#ca8a04');
+}
+
+// ============================================================================
 //  LAYER 3: SCULPTED TORSO, ARMS & ALL 6 OUTFITS (DYNAMICALLY FITTED)
 // ============================================================================
 
@@ -908,25 +963,6 @@ function drawTorsoAndOutfit(
   const sp = config.species;
   const top = profile.torsoTop + bobY;
   const bot = top + profile.torsoH;
-
-  // Back cloak cape (if cloak outfit)
-  if (config.outfitStyle === 'cloak') {
-    const billow = walkPhase % 2 === 1 ? 1 : 0;
-    fillSculptedShape(
-      c,
-      cx,
-      top + 1,
-      Math.min(86, bot + 10),
-      (t) => profile.shoulderHalfW + 3 + t * (5 + billow),
-      { ...out, base: out.sh, hi: out.base, hi2: out.base, sh: out.sh2, sh2: out.sh2 },
-      { highlightRows: 1, shadowRows: 2, rimLeftHi: false }
-    );
-    // Gold embroidered cape hem
-    const hemY = Math.min(85, bot + 8);
-    const hemHW = Math.round(profile.shoulderHalfW + 7 + billow);
-    hline(c, cx - hemHW, cx + hemHW - 1, hemY, '#facc15');
-    hline(c, cx - hemHW + 1, cx + hemHW - 2, hemY + 1, '#ca8a04');
-  }
 
   // Sculpted neck connecting head to torso
   if (profile.neckH > 0) {
@@ -2204,10 +2240,15 @@ export function getHiResCharacterSpriteCanvas(
       drawDragonWingsBack(c, cx, profile.torsoTop, profile.shoulderHalfW, bobY, walkPhase, fur, skin);
     }
 
-    // Species-specific tail behind body
+    // Back flowing cloak cape BEFORE legs & torso so it trails naturally behind the body (zero clipping!)
+    if (config.outfitStyle === 'cloak') {
+      drawBackCloakCape(c, profile, cx, bobY, walkPhase, out);
+    }
+
+    // Species-specific tail behind body (fluffy tail peeks naturally alongside the trailing cape!)
     drawSpeciesTail(c, config.species, cx, profile, bobY, walkPhase, fur, skin);
 
-    // Legs & species feet/paws/hooves/boots
+    // Legs & species feet/paws/hooves/boots (100% in front of the back cloak!)
     drawLegsAndFeet(c, config, profile, cx, leftLegY, rightLegY, fur, skin, pants, out);
 
     // Sculpted torso, species chest features, all 6 outfits, arms & hands/paws

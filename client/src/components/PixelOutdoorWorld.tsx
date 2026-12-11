@@ -43,7 +43,13 @@ import {
 } from '../lib/anomalyTrainData';
 import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import type { SkyMode } from './PixelCabinExterior';
-import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
+import { drawWorldPet } from '../lib/pixelRenderer';
+import { drawKoiWishingFountain, drawKoiWoodBench } from '../lib/hiResOutdoorProps';
+import {
+  drawInteractiveWorldCharacter,
+  WorldInteractionVfxManager,
+  type WorldPlayerActionState,
+} from '../lib/worldInteractions';
 import { drawPetSpeechBubble, getActivePetBubbleText } from '../lib/petEmotes';
 import {
   PLAYER_EMOTES,
@@ -213,7 +219,13 @@ export function PixelOutdoorWorld({
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
   const [showAllTags, setShowAllTags] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeAction, setActiveAction] = useState<WorldPlayerActionState | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
+  const interactionVfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
+  const activeActionRef = useRef<WorldPlayerActionState | null>(null);
+  const pendingActionRef = useRef<{ trigger: () => void } | null>(null);
+  const secondaryActionHandlerRef = useRef<(() => void) | null>(null);
+  const clearActiveActionRef = useRef<(restoreSafePos?: boolean) => void>(() => {});
 
   // Center the 16:9 panoramic stage on narrow portrait screens whenever the zone changes
   useEffect(() => {
@@ -373,6 +385,65 @@ export function PixelOutdoorWorld({
     setEmotePickerOpen(false);
   };
 
+  const clearActiveAction = (restoreSafePos = true) => {
+    pendingActionRef.current = null;
+    const prev = activeActionRef.current;
+    if (prev?.kind === 'soak_bath') {
+      setSoaking(false);
+      if (restoreSafePos) {
+        avatarRef.current.x = 352;
+        avatarRef.current.y = 266;
+      }
+    }
+    if (prev) {
+      activeActionRef.current = null;
+      setActiveAction(null);
+      secondaryActionHandlerRef.current = null;
+    }
+  };
+  clearActiveActionRef.current = clearActiveAction;
+
+  const startPhysicalAction = (action: WorldPlayerActionState, onSecondary?: () => void) => {
+    pendingActionRef.current = null;
+    activeActionRef.current = action;
+    setActiveAction(action);
+    secondaryActionHandlerRef.current = onSecondary ?? null;
+    avatarRef.current.facing = action.facing;
+    avatarRef.current.moving = false;
+    if (action.kind === 'soak_bath') {
+      avatarRef.current.x = 352;
+      avatarRef.current.y = 266;
+    } else if (isPositionWalkable(action.x, action.y, OUTDOOR_COLLISIONS[stateRef.current.zone])) {
+      avatarRef.current.x = action.x;
+      avatarRef.current.y = action.y;
+    }
+  };
+
+  const walkThenTrigger = (
+    targetX: number,
+    targetY: number,
+    onArrive: () => void,
+    snapDist = 26
+  ) => {
+    if (activeActionRef.current) {
+      clearActiveAction(true);
+    }
+    pendingActionRef.current = null;
+    const av = avatarRef.current;
+    if (Math.hypot(av.x - targetX, av.y - targetY) <= snapDist) {
+      pathQueueRef.current = [];
+      onArrive();
+      return;
+    }
+    const path = computeWalkPath(av.x, av.y, targetX, targetY, OUTDOOR_COLLISIONS[zone], 8);
+    if (path.length === 0) {
+      onArrive();
+      return;
+    }
+    pathQueueRef.current = path;
+    pendingActionRef.current = { trigger: onArrive };
+  };
+
   useEffect(() => {
     setSoaking(false);
     setMarshmallowState('idle');
@@ -425,6 +496,11 @@ export function PixelOutdoorWorld({
 
   useEffect(() => {
     pathQueueRef.current = [];
+    pendingActionRef.current = null;
+    activeActionRef.current = null;
+    setActiveAction(null);
+    secondaryActionHandlerRef.current = null;
+    interactionVfxRef.current.clear();
     setDialogue(null);
     setEmotePickerOpen(false);
     if (zone !== 'station') {
@@ -478,6 +554,9 @@ export function PixelOutdoorWorld({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         pathQueueRef.current = [];
+        if (pendingActionRef.current || activeActionRef.current) {
+          clearActiveActionRef.current(true);
+        }
         keysRef.current.add(k);
         return;
       }
@@ -562,7 +641,18 @@ export function PixelOutdoorWorld({
 
       const colMap = OUTDOOR_COLLISIONS[s.zone];
 
+      // Auto-expire short timed physical actions (coin toss, bell ring, tree shake, high-five, skip stone)
+      const curAct = activeActionRef.current;
+      if (curAct && curAct.durationMs !== undefined && timeMs - curAct.startedAt >= curAct.durationMs) {
+        activeActionRef.current = null;
+        setActiveAction(null);
+        secondaryActionHandlerRef.current = null;
+      }
+
       if (dx !== 0 || dy !== 0) {
+        if (pendingActionRef.current || activeActionRef.current) {
+          clearActiveActionRef.current(true);
+        }
         const res = moveWithCollision(av.x, av.y, dx, dy, colMap);
         av.x = res.x;
         av.y = res.y;
@@ -579,6 +669,11 @@ export function PixelOutdoorWorld({
           av.y = wp.y;
           pathQueueRef.current.shift();
           av.moving = pathQueueRef.current.length > 0;
+          if (pathQueueRef.current.length === 0 && pendingActionRef.current) {
+            const nextTrigger = pendingActionRef.current.trigger;
+            pendingActionRef.current = null;
+            nextTrigger();
+          }
         } else {
           const step = Math.min(dist, 3.15);
           const stepX = (tx / dist) * step;
@@ -598,12 +693,19 @@ export function PixelOutdoorWorld({
               pathQueueRef.current = reroute;
             } else {
               pathQueueRef.current.shift();
+              if (pathQueueRef.current.length === 0 && pendingActionRef.current) {
+                const nextTrigger = pendingActionRef.current.trigger;
+                pendingActionRef.current = null;
+                nextTrigger();
+              }
             }
           }
         }
       } else {
         av.moving = false;
       }
+
+      interactionVfxRef.current.update(dtMs / 1000, activeActionRef.current);
 
       // Edge-of-screen walking between adjacent outdoor zones
       const now = Date.now();
@@ -670,10 +772,11 @@ export function PixelOutdoorWorld({
           timeMs,
         });
 
-        // Depth-sort character, pet, and wandering Town NPCs by Y (or tuck character inside steaming Onsen pool when soaking!)
-        const drawCharX = s.zone === 'hotspring' && s.soaking ? 216 : av.x;
-        const drawCharY = s.zone === 'hotspring' && s.soaking ? 250 : av.y;
-        const drawCharHeadOnly = s.zone === 'hotspring' && s.soaking;
+        // Depth-sort interactive Koi-Density props, character, pet, and wandering Town NPCs by Y
+        const act = activeActionRef.current;
+        const drawCharX = act ? act.x : s.zone === 'hotspring' && s.soaking ? 220 : av.x;
+        const drawCharY = act ? act.y : s.zone === 'hotspring' && s.soaking ? 250 : av.y;
+        const tSec = timeMs / 1000;
         const entities: Array<{ y: number; draw: () => void }> = [
           {
             y: pt.y,
@@ -682,18 +785,52 @@ export function PixelOutdoorWorld({
           {
             y: drawCharY,
             draw: () =>
-              drawWorldCharacter(
+              drawInteractiveWorldCharacter(
                 ctx,
                 drawCharX,
                 drawCharY,
                 s.character,
-                av.facing,
-                !drawCharHeadOnly && av.moving,
+                act ? act.facing : av.facing,
+                !act && av.moving,
                 timeMs,
-                drawCharHeadOnly
+                act
               ),
           },
         ];
+
+        // Koi-Density interactive landmarks (benches & wishing fountain) depth-sorted seamlessly with characters!
+        if (s.zone === 'yard') {
+          entities.push({
+            y: 258,
+            draw: () => drawKoiWoodBench(ctx, 528, 266, 'park'),
+          });
+        } else if (s.zone === 'farm') {
+          entities.push({
+            y: 260,
+            draw: () => drawKoiWoodBench(ctx, 128, 268, 'park'),
+          });
+        } else if (s.zone === 'pond') {
+          entities.push({
+            y: 260,
+            draw: () => drawKoiWoodBench(ctx, 414, 268, 'dock'),
+          });
+        } else if (s.zone === 'station') {
+          entities.push({
+            y: 264,
+            draw: () => drawKoiWoodBench(ctx, 188, 272, 'station'),
+          });
+        } else if (s.zone === 'hotspring') {
+          entities.push({
+            y: 258,
+            draw: () => drawKoiWoodBench(ctx, 444, 266, 'onsen'),
+          });
+        } else if (s.zone === 'market') {
+          entities.push({
+            y: 296,
+            draw: () => drawKoiWishingFountain(ctx, 378, 300, tSec),
+          });
+        }
+
         for (const npc of npcsRef.current) {
           entities.push({
             y: npc.y,
@@ -704,6 +841,10 @@ export function PixelOutdoorWorld({
         for (const ent of entities) {
           ent.draw();
         }
+
+        // Physical interaction VFX (flying wishing coins, surging fountain jets, skipping stones,
+        // acoustic bell rings, sakura petal showers, hearts, embers, floating pixel feedback pills!)
+        interactionVfxRef.current.render(ctx, tSec);
 
         // Autonomous cute companion pet speech/emote bubble (reacts to zone, weather, soaking & petting!)
         const isPettingNow = performance.now() < petHeartUntilRef.current;
@@ -820,60 +961,142 @@ export function PixelOutdoorWorld({
     const ctm = svg.getScreenCTM();
     if (!ctm) return;
     const loc = pt.matrixTransform(ctm.inverse());
-    // Clicking directly on a wandering Town NPC starts an interactive conversation + daily gift!
+    // Clicking directly on a wandering Town NPC walks over for a physical high-five/wave + hearts + conversation!
     const hitNpc = npcsRef.current.find((n) => Math.hypot(loc.x - n.x, loc.y - (n.y - 18)) < 28);
     if (hitNpc) {
-      const dlg = getNpcDialogue(hitNpc, skyMode);
-      if (dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0) {
-        addTownHoneyCoins(dlg.dailyGiftCoins);
-        setHoneyCoins(getTownHoneyCoins());
-        soundEngine.playSecretUnlock();
-      } else {
-        soundEngine.playClick();
-      }
-      const actionMap: Record<string, (() => void) | undefined> = {
-        arcade: () => {
-          setDialogue(null);
-          onOpenArcade?.();
+      const av = avatarRef.current;
+      const side = av.x <= hitNpc.x ? -1 : 1;
+      const meetX = Math.max(24, Math.min(616, hitNpc.x + side * 24));
+      const meetY = hitNpc.y;
+      walkThenTrigger(
+        meetX,
+        meetY,
+        () => {
+          const facingNpc: 'left' | 'right' = avatarRef.current.x <= hitNpc.x ? 'right' : 'left';
+          const nowMs = performance.now();
+          if (hitNpc.id === 'bear_scrub_master') {
+            startPhysicalAction({
+              kind: 'pet_cuddle',
+              x: avatarRef.current.x,
+              y: avatarRef.current.y,
+              facing: facingNpc,
+              startedAt: nowMs,
+              durationMs: 950,
+              label: '🐻 与大熊师傅热血击掌',
+              propId: 'bearMaster',
+            });
+            interactionVfxRef.current.spawnWarmEmbers(hitNpc.x, hitNpc.y - 6, 10);
+            interactionVfxRef.current.spawnHeartBurst(
+              hitNpc.x,
+              hitNpc.y - 10,
+              8,
+              '🐻 大熊师傅：哈哈！击掌松松筋骨～'
+            );
+          } else if (hitNpc.id === 'fox_shopkeeper') {
+            startPhysicalAction({
+              kind: 'pet_cuddle',
+              x: avatarRef.current.x,
+              y: avatarRef.current.y,
+              facing: facingNpc,
+              startedAt: nowMs,
+              durationMs: 900,
+              label: '🦊 与阿东元气击掌',
+              propId: 'adong',
+            });
+            interactionVfxRef.current.spawnHeartBurst(
+              hitNpc.x,
+              hitNpc.y - 8,
+              8,
+              '🦊 阿东：击掌！今天也要元气满满～'
+            );
+          } else {
+            startPhysicalAction({
+              kind: 'pet_cuddle',
+              x: avatarRef.current.x,
+              y: avatarRef.current.y,
+              facing: facingNpc,
+              startedAt: nowMs,
+              durationMs: 900,
+              label: `🐾 与${hitNpc.name}击掌互动`,
+              propId: hitNpc.id,
+            });
+            interactionVfxRef.current.spawnHeartBurst(
+              hitNpc.x,
+              hitNpc.y - 8,
+              7,
+              `${hitNpc.emoji} 击掌成功！元气满满～`
+            );
+          }
+
+          const dlg = getNpcDialogue(hitNpc, skyMode);
+          if (dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0) {
+            addTownHoneyCoins(dlg.dailyGiftCoins);
+            setHoneyCoins(getTownHoneyCoins());
+            soundEngine.playSecretUnlock();
+          } else {
+            soundEngine.playHeal();
+          }
+          const actionMap: Record<string, (() => void) | undefined> = {
+            arcade: () => {
+              setDialogue(null);
+              onOpenArcade?.();
+            },
+            dungeon: () => {
+              setDialogue(null);
+              onChangeZone('dungeon');
+            },
+            map: () => {
+              setDialogue(null);
+              onOpenMap();
+            },
+            fireworks: () => {
+              setDialogue(null);
+              launchFireworkShow(6, !bgmStatus.muted);
+            },
+            guide: () => {
+              setDialogue(null);
+              onOpenGuide?.();
+            },
+            study: () => {
+              setDialogue(null);
+              if (onOpenCSQuiz) onOpenCSQuiz();
+              else onOpenPomodoro?.();
+            },
+          };
+          setDialogue({
+            speaker: dlg.speaker,
+            emoji: dlg.emoji,
+            text: dlg.text,
+            actionLabel: dlg.actionLabel,
+            onAction: dlg.actionKey ? actionMap[dlg.actionKey] : undefined,
+          });
         },
-        dungeon: () => {
-          setDialogue(null);
-          onChangeZone('dungeon');
-        },
-        map: () => {
-          setDialogue(null);
-          onOpenMap();
-        },
-        fireworks: () => {
-          setDialogue(null);
-          launchFireworkShow(6, !bgmStatus.muted);
-        },
-        guide: () => {
-          setDialogue(null);
-          onOpenGuide?.();
-        },
-        study: () => {
-          setDialogue(null);
-          if (onOpenCSQuiz) onOpenCSQuiz();
-          else onOpenPomodoro?.();
-        },
-      };
-      setDialogue({
-        speaker: dlg.speaker,
-        emoji: dlg.emoji,
-        text: dlg.text,
-        actionLabel: dlg.actionLabel,
-        onAction: dlg.actionKey ? actionMap[dlg.actionKey] : undefined,
-      });
+        36
+      );
       return;
     }
-    // Clicking directly on the roaming pet outdoors triggers cute petting reaction!
+    // Clicking directly on the roaming pet outdoors triggers physical cuddle hop + floating hearts!
     const petPos = petRef.current;
     if (Math.hypot(loc.x - petPos.x, loc.y - (petPos.y - 12)) < 26) {
       soundEngine.playCatMeow();
       petHeartUntilRef.current = performance.now() + 2200;
       petPos.state = 'happy';
+      const facingPet: 'left' | 'right' = avatarRef.current.x <= petPos.x ? 'right' : 'left';
+      startPhysicalAction({
+        kind: 'pet_cuddle',
+        x: avatarRef.current.x,
+        y: avatarRef.current.y,
+        facing: facingPet,
+        startedAt: performance.now(),
+        durationMs: 850,
+        label: `🐾 摸摸${pet.name}`,
+      });
+      interactionVfxRef.current.spawnHeartBurst(petPos.x, petPos.y - 6, 6, `🐾 ${pet.name}开心蹭蹭！`);
       return;
+    }
+    // Empty floor click immediately stands up / clears active pose before walking!
+    if (activeActionRef.current || pendingActionRef.current) {
+      clearActiveAction(true);
     }
     const colMap = OUTDOOR_COLLISIONS[zone];
     if (!isPositionWalkable(loc.x, loc.y, colMap)) {
@@ -882,7 +1105,7 @@ export function PixelOutdoorWorld({
         setDialogue({
           speaker: '绒溪鱼塘',
           emoji: '🌊',
-          text: '池塘水很深，不能直接踩进水里哦！可以沿着右边的木栈桥走上去钓鱼～',
+          text: '池塘水很深，不能直接踩进水里哦！可以沿着右边的木栈桥走上去小坐打水漂或钓鱼～',
         });
         return;
       }
@@ -896,6 +1119,7 @@ export function PixelOutdoorWorld({
 
   const handleEnterCabin = () => {
     if (entering) return;
+    clearActiveAction(true);
     soundEngine.playDoorOpen();
     setEntering(true);
     setTimeout(() => {
@@ -904,13 +1128,179 @@ export function PixelOutdoorWorld({
     }, 440);
   };
 
+  // ---- ZONE 1: YARD (小屋庭院) PHYSICAL INTERACTIONS ----
+  const handleShakeYardTree = () => {
+    setDialogue(null);
+    walkThenTrigger(516, 246, () => {
+      soundEngine.playHeal();
+      startPhysicalAction({
+        kind: 'shake_tree',
+        x: 516,
+        y: 246,
+        facing: 'right',
+        startedAt: performance.now(),
+        durationMs: 950,
+        label: '🌸 轻摇樱花树干',
+        propId: 'sakuraTree',
+      });
+      interactionVfxRef.current.spawnPetalShower(544, 210, 24, '🌸 花瓣纷纷扬扬飘落满院～');
+    });
+  };
+
+  const handleSitYardBench = () => {
+    setDialogue(null);
+    walkThenTrigger(528, 266, () => {
+      soundEngine.playClick();
+      startPhysicalAction(
+        {
+          kind: 'sit',
+          x: 528,
+          y: 263,
+          facing: 'left',
+          startedAt: performance.now(),
+          label: '🪑 在樱花树下长椅小憩',
+          propId: 'yardBench',
+          secondaryLabel: '🌸 摇樱花树',
+        },
+        handleShakeYardTree
+      );
+      interactionVfxRef.current.spawnFeedbackPill(528, 232, '🪑 微风拂面，好惬意～', '#fbcfe8');
+    });
+  };
+
+  const handleTapMailbox = (openQuestsDirect = false) => {
+    walkThenTrigger(
+      376,
+      270,
+      () => {
+        soundEngine.playSecretUnlock();
+        startPhysicalAction({
+          kind: 'pet_cuddle',
+          x: 376,
+          y: 270,
+          facing: 'right',
+          startedAt: performance.now(),
+          durationMs: 700,
+          label: '📮 查看红邮筒',
+          propId: 'mailbox',
+        });
+        interactionVfxRef.current.spawnSparkBurst(400, 244, '#fde047', 12, '📮 信箱闪烁暖光！');
+        if (openQuestsDirect && onOpenDailyQuests) {
+          onOpenDailyQuests();
+          return;
+        }
+        setDialogue({
+          speaker: '门前小红邮筒',
+          emoji: '📮',
+          text: `叮咚！信箱里躺着新鲜来信～ 屋里共有 ${stats?.noteCount ?? 0} 篇笔记、${stats?.resourceCount ?? 0} 份资料、${stats?.gameCount ?? 0} 个游戏名片。想翻看访客留言还是每日悬赏？`,
+          actionLabel: onOpenGuestbook
+            ? '📮 打开访客留言板'
+            : onOpenDailyQuests
+            ? '📜 查看今日悬赏'
+            : undefined,
+          onAction: onOpenGuestbook
+            ? () => {
+                setDialogue(null);
+                onOpenGuestbook();
+              }
+            : onOpenDailyQuests
+            ? () => {
+                setDialogue(null);
+                onOpenDailyQuests();
+              }
+            : undefined,
+        });
+      },
+      30
+    );
+  };
+
+  // ---- ZONE 2: POND (绒溪鱼塘) PHYSICAL INTERACTIONS ----
+  const handleSkipPondStone = () => {
+    setDialogue(null);
+    soundEngine.playClick();
+    startPhysicalAction({
+      kind: 'skip_stone',
+      x: 398,
+      y: 264,
+      facing: 'left',
+      startedAt: performance.now(),
+      durationMs: 950,
+      label: '🪨 池塘打水漂中',
+      propId: 'pondBench',
+    });
+    interactionVfxRef.current.spawnSkipStone(386, 276, -1);
+    window.setTimeout(() => soundEngine.playHeal(), 260);
+  };
+
+  const handleSitPondDock = () => {
+    setDialogue(null);
+    walkThenTrigger(414, 265, () => {
+      soundEngine.playClick();
+      startPhysicalAction(
+        {
+          kind: 'sit',
+          x: 414,
+          y: 265,
+          facing: 'left',
+          startedAt: performance.now(),
+          label: '🪑 坐看锦鲤戏水',
+          propId: 'pondBench',
+          secondaryLabel: '🪨 打水漂',
+        },
+        handleSkipPondStone
+      );
+      interactionVfxRef.current.spawnFeedbackPill(414, 232, '🐟 脚尖轻点清凉池水～', '#7dd3fc');
+    });
+  };
+
+  // ---- ZONE 3: FARM (像素农场) PHYSICAL INTERACTIONS ----
+  const handleSitFarmBench = () => {
+    setDialogue(null);
+    walkThenTrigger(128, 268, () => {
+      soundEngine.playClick();
+      startPhysicalAction({
+        kind: 'sit',
+        x: 128,
+        y: 265,
+        facing: 'right',
+        startedAt: performance.now(),
+        label: '🪑 农场长椅看风车',
+        propId: 'farmBench',
+      });
+      interactionVfxRef.current.spawnFeedbackPill(128, 234, '🌾 悠闲看着风车缓缓转动～', '#fef08a');
+    });
+  };
+
+  const handlePetFarmChicken = () => {
+    setDialogue(null);
+    walkThenTrigger(462, 278, () => {
+      soundEngine.playCatMeow();
+      startPhysicalAction({
+        kind: 'pet_cuddle',
+        x: 462,
+        y: 278,
+        facing: 'right',
+        startedAt: performance.now(),
+        durationMs: 850,
+        label: '🐔 逗逗农场小鸡',
+      });
+      interactionVfxRef.current.spawnHeartBurst(468, 260, 6, '🐔 咯咯哒！小鸡开心蹦起来啦～');
+    });
+  };
+
   const handleCropClick = (idx: number) => {
     const res = interactFarmPlot(idx);
     setFarmState(res.state);
     setHoneyCoins(res.coinsTotal);
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
+    const plotCx = 243 + col * 78;
+    const plotCy = 222 + row * 30;
     const etaText = res.remainingToMatureMs ? formatDurationZh(res.remainingToMatureMs) : '';
     if (res.action === 'watered') {
       soundEngine.playClick();
+      interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy, '#38bdf8', 10, '💧 清甜山泉浇灌！');
       setDialogue({
         speaker: `像素农场 · ${res.crop.emoji} ${res.crop.name}`,
         emoji: '💧',
@@ -921,6 +1311,7 @@ export function PixelOutdoorWorld({
       });
     } else if (res.action === 'boosted') {
       soundEngine.playClick();
+      interactionVfxRef.current.spawnSparkBurst(plotCx, plotCy, '#7dd3fc', 10, '💧 加速生长 -30分！');
       setDialogue({
         speaker: `像素农场 · 💧 贴心浇水加速 (-30分)`,
         emoji: res.crop.emoji,
@@ -928,6 +1319,7 @@ export function PixelOutdoorWorld({
       });
     } else if (res.action === 'already_watered') {
       soundEngine.playClick();
+      interactionVfxRef.current.spawnFeedbackPill(plotCx, plotCy - 12, '🌱 土壤湿润润的～', '#86efac');
       setDialogue({
         speaker: `像素农场 · ${res.crop.emoji} ${res.crop.name}`,
         emoji: '🌱',
@@ -935,6 +1327,13 @@ export function PixelOutdoorWorld({
       });
     } else if (res.action === 'harvested') {
       soundEngine.playSecretUnlock();
+      interactionVfxRef.current.spawnSparkBurst(
+        plotCx,
+        plotCy,
+        '#fde047',
+        14,
+        `${res.crop.emoji} 丰收 +${res.coinsEarned}🍯!`
+      );
       setDialogue({
         speaker: `农场丰收！+${res.coinsEarned} 🍯`,
         emoji: res.crop.emoji,
@@ -944,85 +1343,397 @@ export function PixelOutdoorWorld({
   };
 
   const handleCastFishing = () => {
+    clearActiveAction(true);
     soundEngine.playClick();
     setDialogue(null);
     setFishingModalOpen(true);
   };
 
-  const handleToggleSoak = () => {
-    soundEngine.playClick();
-    if (!soaking) {
-      setSoaking(true);
-      const res = recordHotSpringSoak(8);
-      const clueRes = discoverTreasureClue('hotspring_lantern');
-      setHoneyCoins(res.coinsTotal);
-      const rewardNote =
-        res.coinsEarned > 0
-          ? `获得今日温泉赏金（第 ${res.usedToday}/${res.dailyLimit} 次）+${res.coinsEarned} 🍯！`
-          : `今日前 ${res.dailyLimit} 次温泉赏金已领完，随时都可以继续免费泡汤放松哦～`;
-      setDialogue({
-        speaker: clueRes.newlyFound
-          ? '🌸 樱花露天温泉 · 发现星穹线索①！'
-          : res.coinsEarned > 0
-          ? `🌸 樱花露天温泉 · +${res.coinsEarned} 🍯`
-          : '🌸 樱花露天温泉',
-        emoji: '♨️',
-        text: clueRes.newlyFound
-          ? `哗啦～ 泡进热气腾腾的樱花温泉时，你瞥见石灯笼底座刻着：「${clueRes.clue?.clueText}」（已记入顶部✨藏宝图！）${rewardNote}`
-          : `哗啦～ 泡进热气腾腾的樱花温泉里，一整天的疲惫瞬间融化了！${rewardNote}（累计泡汤 ${res.meta.hotSpringSoaks} 次，再次点击上岸）`,
-      });
-    } else {
-      setSoaking(false);
-      setDialogue({
-        speaker: '🌸 樱花露天温泉',
-        emoji: '🧖',
-        text: '浑身暖洋洋地上岸擦干毛毛啦！去旁边的望远镜看看星空或找大熊师傅搓个澡吧～',
-      });
-    }
-  };
-
-  const handleStargaze = () => {
-    soundEngine.playSecretUnlock();
-    const star = STAR_CONSTELLATIONS[Math.floor(Math.random() * STAR_CONSTELLATIONS.length)];
-    const res = recordStarDiscovery(star.id);
-    const clueRes = discoverTreasureClue('hotspring_lantern');
-    setHoneyCoins(getTownHoneyCoins());
-    setDialogue({
-      speaker: `🔭 观星发现：${star.emoji} ${star.name}${res.isNew ? ` (NEW +${star.rewardCoins}🍯)` : ''}`,
-      emoji: star.emoji,
-      text: `${star.desc}（已点亮 ${res.meta.discoveredStars.length}/${STAR_CONSTELLATIONS.length} 个像素星座！${clueRes.newlyFound ? ` 顺便记下了星穹线索①！` : ''}）`,
+  // ---- ZONE 5: HOTSPRING (樱花温泉) PHYSICAL INTERACTIONS ----
+  const handleSitSpringBench = () => {
+    setDialogue(null);
+    walkThenTrigger(444, 266, () => {
+      soundEngine.playHeal();
+      startPhysicalAction(
+        {
+          kind: 'sip_tea',
+          x: 444,
+          y: 263,
+          facing: 'left',
+          startedAt: performance.now(),
+          label: '🥛 泡完汤喝冰牛奶',
+          propId: 'springBench',
+          cupColor: '#fff7ed',
+          secondaryLabel: '♨️ 去泡温泉',
+        },
+        handleToggleSoak
+      );
+      interactionVfxRef.current.spawnFeedbackPill(444, 232, '🥛 冰镇果味牛奶好爽口！', '#fef08a');
     });
   };
 
-  const handleRoastMarshmallow = () => {
-    soundEngine.playClick();
-    if (marshmallowState === 'idle') {
-      setMarshmallowState('roasting');
-      setDialogue({
-        speaker: '🔥 山顶露营篝火',
-        emoji: '🍡',
-        text: '把胖乎乎的像素棉花糖架在暖融融的篝火上慢慢烤…… 再点一次看看火候！',
-      });
-    } else if (marshmallowState === 'roasting') {
-      soundEngine.playSecretUnlock();
-      setMarshmallowState('golden');
-      const reward = claimDailyActivityReward('campfire_marshmallow', 5, 2);
-      setHoneyCoins(reward.coinsTotal);
-      setDialogue({
-        speaker: reward.granted
-          ? `✨ 完美金黄烤棉花糖！+${reward.coinsEarned} 🍯`
-          : '✨ 完美金黄烤棉花糖！',
-        emoji: '🍡',
-        text: reward.granted
-          ? `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦，获得今日露营赏金（第 ${reward.usedToday}/${reward.dailyLimit} 次）+${reward.coinsEarned} 🍯！`
-          : `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦～（今日前 ${reward.dailyLimit} 次露营赏金已领完，随时可以继续免费烤棉花糖！）`,
-      });
-    } else {
-      setMarshmallowState('idle');
+  const handleToggleSoak = () => {
+    if (soaking || activeActionRef.current?.kind === 'soak_bath') {
+      soundEngine.playClick();
+      clearActiveAction(true);
+      interactionVfxRef.current.spawnFeedbackPill(352, 238, '🧖 暖洋洋上岸擦干啦！', '#fbcfe8');
+      return;
     }
+    setDialogue(null);
+    walkThenTrigger(
+      348,
+      262,
+      () => {
+        soundEngine.playHeal();
+        setSoaking(true);
+        const res = recordHotSpringSoak(12);
+        const clueRes = discoverTreasureClue('hotspring_lantern');
+        setHoneyCoins(res.coinsTotal);
+        startPhysicalAction(
+          {
+            kind: 'soak_bath',
+            x: 220,
+            y: 250,
+            facing: 'right',
+            startedAt: performance.now(),
+            label: '♨️ 暖呼呼樱花泡汤中',
+            propId: 'springPool',
+            secondaryLabel: '🍶 喝冰牛奶',
+          },
+          handleSitSpringBench
+        );
+        interactionVfxRef.current.spawnWarmEmbers(
+          220,
+          236,
+          8,
+          res.coinsEarned > 0
+            ? `♨️ 暖呼呼泡汤！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
+            : '♨️ 暖呼呼樱花泡汤中～'
+        );
+        if (clueRes.newlyFound) {
+          setDialogue({
+            speaker: '🌸 樱花露天温泉 · 发现星穹线索①！',
+            emoji: '♨️',
+            text: `哗啦～ 泡进热气腾腾的樱花温泉时，你瞥见石灯笼底座刻着：「${clueRes.clue?.clueText}」（已记入顶部✨藏宝图！）`,
+          });
+        }
+      },
+      30
+    );
+  };
+
+  const handleStargaze = () => {
+    walkThenTrigger(
+      458,
+      242,
+      () => {
+        soundEngine.playSecretUnlock();
+        const star = STAR_CONSTELLATIONS[Math.floor(Math.random() * STAR_CONSTELLATIONS.length)];
+        const res = recordStarDiscovery(star.id);
+        const clueRes = discoverTreasureClue('hotspring_lantern');
+        setHoneyCoins(getTownHoneyCoins());
+        startPhysicalAction(
+          {
+            kind: 'telescope_peek',
+            x: 458,
+            y: 242,
+            facing: 'right',
+            startedAt: performance.now(),
+            label: `🔭 观星中 · ${star.name}`,
+            propId: 'stargaze',
+            secondaryLabel: '✨ 换颗星看',
+          },
+          handleStargaze
+        );
+        interactionVfxRef.current.spawnSparkBurst(
+          488,
+          160,
+          '#fde047',
+          12,
+          `🔭 发现 ${star.name}！`
+        );
+        setDialogue({
+          speaker: `🔭 观星发现：${star.emoji} ${star.name}${res.isNew ? ` (NEW +${star.rewardCoins}🍯)` : ''}`,
+          emoji: star.emoji,
+          text: `${star.desc}（已点亮 ${res.meta.discoveredStars.length}/${STAR_CONSTELLATIONS.length} 个像素星座！${clueRes.newlyFound ? ` 顺便记下了星穹线索①！` : ''}）`,
+        });
+      },
+      34
+    );
+  };
+
+  const handleRoastMarshmallow = () => {
+    walkThenTrigger(
+      512,
+      276,
+      () => {
+        soundEngine.playClick();
+        startPhysicalAction(
+          {
+            kind: 'warm_hands',
+            x: 512,
+            y: 276,
+            facing: 'right',
+            startedAt: performance.now(),
+            label: '🔥 围炉暖手烤棉花糖',
+            propId: 'campfire',
+            secondaryLabel: '🍡 翻面火候',
+          },
+          handleRoastMarshmallow
+        );
+        interactionVfxRef.current.spawnWarmEmbers(546, 264, 10);
+        if (marshmallowState === 'idle') {
+          setMarshmallowState('roasting');
+          interactionVfxRef.current.spawnFeedbackPill(546, 242, '🍡 滋滋烤制中…再点翻面！', '#fdba74');
+        } else if (marshmallowState === 'roasting') {
+          soundEngine.playSecretUnlock();
+          setMarshmallowState('golden');
+          const reward = claimDailyActivityReward('campfire_marshmallow', 5, 2);
+          setHoneyCoins(reward.coinsTotal);
+          interactionVfxRef.current.spawnSparkBurst(
+            546,
+            252,
+            '#fde047',
+            12,
+            reward.granted ? `🍡 金黄棉花糖！+${reward.coinsEarned}🍯` : '🍡 金黄拉丝好香甜！'
+          );
+          setDialogue({
+            speaker: reward.granted
+              ? `✨ 完美金黄烤棉花糖！+${reward.coinsEarned} 🍯`
+              : '✨ 完美金黄烤棉花糖！',
+            emoji: '🍡',
+            text: reward.granted
+              ? `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦，获得今日露营赏金（第 ${reward.usedToday}/${reward.dailyLimit} 次）+${reward.coinsEarned} 🍯！`
+              : `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦～（今日前 ${reward.dailyLimit} 次露营赏金已领完，随时可以继续免费烤棉花糖！）`,
+          });
+        } else {
+          setMarshmallowState('idle');
+          interactionVfxRef.current.spawnFeedbackPill(546, 242, '🔥 烤盘收好啦，继续暖暖手～', '#fdba74');
+        }
+      },
+      34
+    );
+  };
+
+  // ---- ZONE 4: STATION (森林车站) PHYSICAL INTERACTIONS ----
+  const handleRingStationBell = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      318,
+      258,
+      () => {
+        startPhysicalAction({
+          kind: 'bell_ring',
+          x: 318,
+          y: 258,
+          facing: 'right',
+          startedAt: performance.now(),
+          durationMs: 850,
+          label: '🔔 敲响车站黄铜铃',
+          propId: 'bell',
+        });
+        interactionVfxRef.current.spawnBellWave(318, 206, '🔔 叮当——信号传向森林！');
+        handleSummonTrain();
+      },
+      28
+    );
+  };
+
+  const handleSitStationBench = () => {
+    setDialogue(null);
+    walkThenTrigger(188, 272, () => {
+      soundEngine.playClick();
+      startPhysicalAction(
+        {
+          kind: 'sit',
+          x: 188,
+          y: 269,
+          facing: 'right',
+          startedAt: performance.now(),
+          label: '🪑 月台候车听风中',
+          propId: 'stationBench',
+          secondaryLabel: '🔔 摇铃招车',
+        },
+        handleRingStationBell
+      );
+      interactionVfxRef.current.spawnFeedbackPill(188, 238, '🚉 悠闲等车听林间清风～', '#bae6fd');
+    });
+  };
+
+  const handleVisitStationAgent = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      232,
+      258,
+      () => {
+        soundEngine.playSecretUnlock();
+        startPhysicalAction({
+          kind: 'pet_cuddle',
+          x: 232,
+          y: 258,
+          facing: 'right',
+          startedAt: performance.now(),
+          durationMs: 800,
+          label: '🦉 与售票员阿彻打招呼',
+          propId: 'stationAgent',
+        });
+        interactionVfxRef.current.spawnSparkBurst(232, 198, '#fde047', 12, '🎫 阿彻咔嚓盖好车票章！');
+        setTrainSkin(getEquippedTrainSkin());
+        setStationBoardOpen(true);
+      },
+      30
+    );
+  };
+
+  const handleUseVendingMachine = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      417,
+      264,
+      () => {
+        soundEngine.playSecretUnlock();
+        const drinks: Array<{ name: string; color: string }> = [
+          { name: '🍓 冰镇草莓牛奶', color: '#fbcfe8' },
+          { name: '🍵 像素宇治抹茶', color: '#bbf7d0' },
+          { name: '🍋 气泡柠檬苏打', color: '#fef08a' },
+          { name: '☕ 热焦糖拿铁', color: '#fed7aa' },
+        ];
+        const picked = drinks[Math.floor(Math.random() * drinks.length)];
+        interactionVfxRef.current.spawnSparkBurst(417, 232, '#38bdf8', 12, `🥤 掉落 ${picked.name}！`);
+        startPhysicalAction({
+          kind: 'sip_tea',
+          x: 417,
+          y: 266,
+          facing: 'left',
+          startedAt: performance.now(),
+          label: `🥤 畅饮 ${picked.name}`,
+          cupColor: picked.color,
+        });
+      },
+      28
+    );
+  };
+
+  // ---- ZONE 6: NIGHT MARKET (福瑞夜市) PHYSICAL INTERACTIONS ----
+  const handleTossFountainCoin = () => {
+    setDialogue(null);
+    const standX = avatarRef.current.x <= 378 ? 332 : 424;
+    const standY = 298;
+    walkThenTrigger(
+      standX,
+      standY,
+      () => {
+        const faceDir: 'left' | 'right' = standX <= 378 ? 'right' : 'left';
+        soundEngine.playSecretUnlock();
+        startPhysicalAction({
+          kind: 'coin_toss',
+          x: standX,
+          y: standY,
+          facing: faceDir,
+          startedAt: performance.now(),
+          durationMs: 1100,
+          label: '🪙 向星愿喷泉投币许愿',
+          propId: 'fountain',
+        });
+        interactionVfxRef.current.spawnCoinToss(standX, standY, 378, 289);
+        window.setTimeout(() => {
+          soundEngine.playHeal();
+          interactionVfxRef.current.spawnFeedbackPill(378, 242, '🪙 许愿币入池！好运+1✨', '#7dd3fc');
+        }, 720);
+      },
+      30
+    );
+  };
+
+  const handleSipMarketBoba = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      135,
+      248,
+      () => {
+        soundEngine.playHeal();
+        const clueRes = discoverTreasureClue('market_riddle');
+        startPhysicalAction(
+          {
+            kind: 'sip_tea',
+            x: 135,
+            y: 246,
+            facing: 'right',
+            startedAt: performance.now(),
+            label: '🧋 逛夜市嗦珍珠奶茶中',
+            propId: 'marketStall',
+            cupColor: '#fde68a',
+            secondaryLabel: onOpenKitchen ? '🍳 借灶台烹饪' : '🍜 再来一碗',
+          },
+          () => {
+            if (onOpenKitchen) {
+              soundEngine.playClick();
+              onOpenKitchen();
+            } else {
+              soundEngine.playHeal();
+              interactionVfxRef.current.spawnHeartBurst(135, 224, 6, '🍜 热气腾腾猪骨拉面加满！');
+            }
+          }
+        );
+        interactionVfxRef.current.spawnHeartBurst(135, 224, 6, '🧋 夜市黑糖波霸好香甜！');
+        if (clueRes.newlyFound) {
+          setDialogue({
+            speaker: '🏮 狐狸拉面铺 · 发现星穹线索③！',
+            emoji: '🦊',
+            text: `狐狸老板递给你一杯热腾腾的黑糖波霸奶茶，还在杯套上写着秘密：「${clueRes.clue?.clueText}」（已自动记入✨藏宝图！）`,
+          });
+        }
+      },
+      30
+    );
+  };
+
+  const handleMarketGacha = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      314,
+      248,
+      () => {
+        soundEngine.playSecretUnlock();
+        interactionVfxRef.current.spawnSparkBurst(314, 204, '#fde047', 14, '🎰 扭蛋机叮当转起来！');
+        setGachaModalOpen(true);
+      },
+      36
+    );
+  };
+
+  const handleMarketLanternDance = () => {
+    setDialogue(null);
+    walkThenTrigger(
+      268,
+      304,
+      () => {
+        soundEngine.playHeal();
+        startPhysicalAction(
+          {
+            kind: 'dance_groove',
+            x: 268,
+            y: 304,
+            facing: 'right',
+            startedAt: performance.now(),
+            label: '🏮 夜市灯笼欢快起舞',
+            propId: 'marketDance',
+            secondaryLabel: '🎆 放烟花助兴',
+          },
+          () => {
+            soundEngine.playSecretUnlock();
+            launchFireworkShow(6, !bgmStatus.muted);
+            interactionVfxRef.current.spawnSparkBurst(268, 274, '#fde047', 12, '🎆 夜市烟花秀绽放！');
+          }
+        );
+        interactionVfxRef.current.spawnSparkBurst(268, 276, '#f472b6', 12, '🎵 霓虹灯笼舞步开跳！');
+      },
+      28
+    );
   };
 
   const handleBoardDockedTrain = () => {
+    clearActiveAction(true);
     const cleared = isRailwayUnlocked();
     const curSkin = getEquippedTrainSkin();
     setTrainSkin(curSkin);
@@ -1101,6 +1812,7 @@ export function PixelOutdoorWorld({
       setEquippedTrainSkin(next);
       setTrainSkin(next);
       soundEngine.playSecretUnlock();
+      interactionVfxRef.current.spawnSparkBurst(279, 192, '#fde047', 10, next === 'k404_express' ? '⚡ 切换404专列！' : '🚂 切换观光列车！');
       setDialogue({
         speaker: '🪧 森林车站站牌 · 列车已切换',
         emoji: next === 'k404_express' ? '⚡' : '🚂',
@@ -1136,14 +1848,11 @@ export function PixelOutdoorWorld({
         handleCropClick(targetIdx);
       }
     } else if (zone === 'station') {
-      soundEngine.playClick();
-      setStationBoardOpen(true);
+      handleRingStationBell();
     } else if (zone === 'hotspring') {
       handleToggleSoak();
     } else if (zone === 'market') {
-      soundEngine.playClick();
-      setDialogue(null);
-      setGachaModalOpen(true);
+      handleTossFountainCoin();
     }
   };
 
@@ -1175,6 +1884,13 @@ export function PixelOutdoorWorld({
     onClick?: () => void;
     pointer?: boolean;
   }) => {
+    // Hide the floating bench/chair label while the character is physically seated on that prop (never cover the character's face!)
+    if (
+      activeAction?.propId === opts.id &&
+      (activeAction.kind === 'sit' || activeAction.kind === 'sip_tea')
+    ) {
+      return null;
+    }
     const isHovered = hovered === opts.id;
     if (!showAllTags && !isHovered) return null;
     const fs = isHovered ? 5.3 : 4.9;
@@ -1331,32 +2047,17 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('dailyQuests')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  soundEngine.playClick();
-                  if (onOpenDailyQuests) {
-                    onOpenDailyQuests();
-                  } else {
-                    setDialogue({
-                      speaker: '门前小信箱',
-                      emoji: '📮',
-                      text: `欢迎来到${siteTitle || '东东的小屋'}！屋里有 ${stats?.noteCount ?? 0} 篇笔记、${stats?.resourceCount ?? 0} 份资料、${stats?.gameCount ?? 0} 个游戏名片，快推门进来吧！`,
-                    });
-                  }
-                }}
+                onClick={() => handleTapMailbox(false)}
               />
-              {onOpenDailyQuests &&
-                renderOutdoorTag({
-                  id: 'dailyQuests',
-                  cx: 400,
-                  y: 214,
-                  text: '📜 邮筒·悬赏',
-                  stroke: '#7c2d12',
-                  onClick: () => {
-                    soundEngine.playClick();
-                    onOpenDailyQuests();
-                  },
-                })}
-              {/* Sculpted Apple Tree (drawn cx=1088, groundY=464 -> cx=544, groundY=232) */}
+              {renderOutdoorTag({
+                id: 'dailyQuests',
+                cx: 400,
+                y: 214,
+                text: onOpenDailyQuests ? '📮 邮筒·悬赏' : '📮 门前邮筒',
+                stroke: '#7c2d12',
+                onClick: () => handleTapMailbox(Boolean(onOpenDailyQuests)),
+              })}
+              {/* Sculpted Sakura / Apple Tree (drawn cx=1088, groundY=464 -> cx=544, groundY=232) */}
               <rect
                 x="496"
                 y="138"
@@ -1364,15 +2065,42 @@ export function PixelOutdoorWorld({
                 height="96"
                 fill="transparent"
                 className="cursor-pointer"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setDialogue({
-                    speaker: '庭院苹果树',
-                    emoji: '🍎',
-                    text: '树上结满了红彤彤的像素苹果！往左走可以去像素农场和鱼塘，往右走可以去森林小车站哦～',
-                  });
-                }}
+                onMouseEnter={() => setHovered('sakuraTree')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleShakeYardTree}
               />
+              {renderOutdoorTag({
+                id: 'sakuraTree',
+                cx: 544,
+                y: 126,
+                text: '🌸 摇树赏花',
+                fill: '#fce7f3',
+                stroke: '#9d174d',
+                textColor: '#831843',
+                onClick: handleShakeYardTree,
+              })}
+              {/* Koi-Density Cherry Wood Bench beneath Sakura Tree (drawn cx=528, groundY=266) */}
+              <rect
+                x="500"
+                y="244"
+                width="56"
+                height="28"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('yardBench')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleSitYardBench}
+              />
+              {renderOutdoorTag({
+                id: 'yardBench',
+                cx: 528,
+                y: 234,
+                text: '🪑 樱花长椅',
+                fill: '#fef3c7',
+                stroke: '#78350f',
+                textColor: '#451a03',
+                onClick: handleSitYardBench,
+              })}
             </>
           )}
 
@@ -1407,6 +2135,44 @@ export function PixelOutdoorWorld({
                 textColor: farmState.autoManaged ? '#14532d' : '#451a03',
                 pointer: false,
               })}
+              {/* Koi-Density Farm Bench beside Barn (drawn cx=128, groundY=268) */}
+              <rect
+                x="100"
+                y="246"
+                width="56"
+                height="28"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('farmBench')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleSitFarmBench}
+              />
+              {renderOutdoorTag({
+                id: 'farmBench',
+                cx: 128,
+                y: 236,
+                text: '🪑 观风车长椅',
+                onClick: handleSitFarmBench,
+              })}
+              {/* Animated Pixel Hen & Chick (drawn x=452..480, y=253..274) */}
+              <rect
+                x="450"
+                y="250"
+                width="36"
+                height="28"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('farmChicken')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handlePetFarmChicken}
+              />
+              {renderOutdoorTag({
+                id: 'farmChicken',
+                cx: 468,
+                y: 238,
+                text: '🐔 逗小鸡',
+                onClick: handlePetFarmChicken,
+              })}
             </>
           )}
 
@@ -1429,10 +2195,23 @@ export function PixelOutdoorWorld({
                   }}
                 />
               )}
+              {/* Dock Bench / Sitting Spot dangling legs over koi water (drawn cx=414, groundY=268) */}
               <rect
-                x="340"
+                x="386"
+                y="244"
+                width="54"
+                height="30"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('pondBench')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleSitPondDock}
+              />
+              {/* Fishing Pier Tackle & Casting Zone (keeps 🎣 开始垂钓 100% accessible!) */}
+              <rect
+                x="442"
                 y="190"
-                width="156"
+                width="58"
                 height="84"
                 fill="transparent"
                 className="cursor-pointer"
@@ -1440,11 +2219,32 @@ export function PixelOutdoorWorld({
                 onMouseLeave={() => setHovered(null)}
                 onClick={handleCastFishing}
               />
+              <rect
+                x="340"
+                y="190"
+                width="102"
+                height="52"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('pondFish')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleCastFishing}
+              />
+              {renderOutdoorTag({
+                id: 'pondBench',
+                cx: 404,
+                y: 230,
+                text: '🪑 栈台小坐·打水漂',
+                fill: '#e0f2fe',
+                stroke: '#0369a1',
+                textColor: '#0c4a6e',
+                onClick: handleSitPondDock,
+              })}
               {renderOutdoorTag({
                 id: 'pondFish',
-                cx: 418,
+                cx: 468,
                 y: 176,
-                text: '🎣 栈桥垂钓',
+                text: '🎣 开始垂钓',
                 onClick: handleCastFishing,
               })}
               {onOpenAquarium &&
@@ -1477,11 +2277,7 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('stationAgent')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  soundEngine.playClick();
-                  setTrainSkin(getEquippedTrainSkin());
-                  setStationBoardOpen(true);
-                }}
+                onClick={handleVisitStationAgent}
               />
               {renderOutdoorTag({
                 id: 'stationAgent',
@@ -1492,11 +2288,7 @@ export function PixelOutdoorWorld({
                   : skyMode === 'night'
                     ? '🦉 诡异售票员 (K404)'
                     : '🦉 售票员阿彻',
-                onClick: () => {
-                  soundEngine.playClick();
-                  setTrainSkin(getEquippedTrainSkin());
-                  setStationBoardOpen(true);
-                },
+                onClick: handleVisitStationAgent,
               })}
 
               {/* Station Signboard: Switch Train Skin (Normal <-> Ultra-Cool K404 Express) */}
@@ -1523,7 +2315,7 @@ export function PixelOutdoorWorld({
                 onClick: handleToggleStationSignboard,
               })}
 
-              {/* Brass Station Bell: Summons K404 at Night (before clear), or Selected Train */}
+              {/* Brass Station Bell: Physical paw swing + golden acoustic rings + Summons/Dispatches Train */}
               <rect
                 x="300"
                 y="186"
@@ -1533,7 +2325,7 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('stationBell')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleSummonTrain}
+                onClick={handleRingStationBell}
               />
               {renderOutdoorTag({
                 id: 'stationBell',
@@ -1547,7 +2339,27 @@ export function PixelOutdoorWorld({
                       : !isRailwayUnlocked() && skyMode === 'night'
                         ? '🔔 摇铃招 K404'
                         : '🔔 摇铃召唤列车',
-                onClick: handleSummonTrain,
+                onClick: handleRingStationBell,
+              })}
+
+              {/* Koi-Density Station Platform Waiting Bench (drawn cx=188, groundY=272) */}
+              <rect
+                x="160"
+                y="250"
+                width="56"
+                height="28"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('stationBench')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleSitStationBench}
+              />
+              {renderOutdoorTag({
+                id: 'stationBench',
+                cx: 188,
+                y: 239,
+                text: '🪑 候车长椅',
+                onClick: handleSitStationBench,
               })}
 
               {/* Docked Train Click-to-Board Hitbox & Always-Visible Boarding Beacon! */}
@@ -1644,16 +2456,17 @@ export function PixelOutdoorWorld({
                 height="70"
                 fill="transparent"
                 className="cursor-pointer"
-                onClick={() => {
-                  soundEngine.playSecretUnlock();
-                  const drinks = ['🍓 冰镇草莓牛奶', '🍵 像素宇治抹茶', '🍋 气泡柠檬苏打', '☕ 热焦糖拿铁'];
-                  setDialogue({
-                    speaker: '站台自动贩卖机',
-                    emoji: '🥤',
-                    text: `哐当！免费掉出一瓶「${drinks[Math.floor(Math.random() * drinks.length)]}」！`,
-                  });
-                }}
+                onMouseEnter={() => setHovered('vending')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleUseVendingMachine}
               />
+              {renderOutdoorTag({
+                id: 'vending',
+                cx: 417,
+                y: 170,
+                text: '🥤 冰饮贩卖机',
+                onClick: handleUseVendingMachine,
+              })}
             </>
           )}
 
@@ -1675,8 +2488,30 @@ export function PixelOutdoorWorld({
                 id: 'onsen',
                 cx: 220,
                 y: 172,
-                text: soaking ? '🧖 上岸擦干' : '♨️ 樱花温泉',
+                text: soaking ? '🧖 上岸擦干' : '♨️ 樱花泡汤(+12🍯)',
                 onClick: handleToggleSoak,
+              })}
+              {/* Koi-Density Hinoki Onsen Rest Bench (drawn cx=444, groundY=266) */}
+              <rect
+                x="416"
+                y="244"
+                width="56"
+                height="28"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('springBench')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleSitSpringBench}
+              />
+              {renderOutdoorTag({
+                id: 'springBench',
+                cx: 444,
+                y: 234,
+                text: '🥛 休憩喝牛奶',
+                fill: '#fff7ed',
+                stroke: '#9a3412',
+                textColor: '#7c2d12',
+                onClick: handleSitSpringBench,
               })}
               <rect
                 x="418"
@@ -1711,7 +2546,7 @@ export function PixelOutdoorWorld({
                 id: 'marshmallow',
                 cx: 547,
                 y: 222,
-                text: '🔥 烤棉花糖',
+                text: '🔥 暖手烤棉花糖',
                 onClick: handleRoastMarshmallow,
               })}
             </>
@@ -1724,51 +2559,19 @@ export function PixelOutdoorWorld({
                 x="44"
                 y="122"
                 width="170"
-                height="116"
+                height="124"
                 fill="transparent"
                 className="cursor-pointer"
-                onClick={() => {
-                  soundEngine.playSecretUnlock();
-                  const foods = [
-                    '🍜 狐狸大厨秘制豚骨拉面（加双倍溏心蛋！）',
-                    '🧋 夜市限定黑糖波霸抹茶奶绿',
-                    '🍡 现烤酱油海苔团子三串',
-                    '🐟 脆皮红豆奶油鲷鱼烧',
-                  ];
-                  const clueRes = discoverTreasureClue('market_riddle');
-                  setDialogue({
-                    speaker: clueRes.newlyFound ? '🏮 狐狸拉面铺 · 发现星穹线索③！' : '🏮 狐狸拉面与奶茶铺',
-                    emoji: '🦊',
-                    text: clueRes.newlyFound
-                      ? `狐狸老板递给你「${foods[Math.floor(Math.random() * foods.length)]}」，还在竹签上写着秘密：「${clueRes.clue?.clueText}」（已自动记入✨藏宝图！）`
-                      : `欢迎光临东东夜市！狐狸老板热情地递给你一份「${foods[Math.floor(Math.random() * foods.length)]}」：“想亲自下厨试试 12 道绒谷像素料理吗？灶台借你用～”`,
-                    actionLabel: onOpenKitchen ? '🍳 借用狐狸灶台亲手烹饪 (12道料理)' : undefined,
-                    onAction: onOpenKitchen
-                      ? () => {
-                          setDialogue(null);
-                          onOpenKitchen();
-                        }
-                      : undefined,
-                  });
-                }}
+                onMouseEnter={() => setHovered('marketKitchen')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleSipMarketBoba}
               />
               {renderOutdoorTag({
                 id: 'marketKitchen',
                 cx: 130,
                 y: 106,
-                text: '🍳 拉面·厨房',
-                onClick: () => {
-                  soundEngine.playClick();
-                  if (onOpenKitchen) {
-                    onOpenKitchen();
-                  } else {
-                    setDialogue({
-                      speaker: '🏮 狐狸拉面与奶茶铺',
-                      emoji: '🍜',
-                      text: '咕嘟咕嘟～ 深夜一碗热腾腾的像素拉面配黑糖波霸奶茶，幸福感拉满！',
-                    });
-                  }
-                },
+                text: '🧋 嗦奶茶·厨房',
+                onClick: handleSipMarketBoba,
               })}
               <rect
                 x="242"
@@ -1779,11 +2582,7 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('marketGacha')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  soundEngine.playClick();
-                  setDialogue(null);
-                  setGachaModalOpen(true);
-                }}
+                onClick={handleMarketGacha}
               />
               {renderOutdoorTag({
                 id: 'marketGacha',
@@ -1791,11 +2590,7 @@ export function PixelOutdoorWorld({
                 y: 96,
                 text: '🎰 扭蛋屋(15🍯)',
                 fill: '#fef08a',
-                onClick: () => {
-                  soundEngine.playClick();
-                  setDialogue(null);
-                  setGachaModalOpen(true);
-                },
+                onClick: handleMarketGacha,
               })}
               {/* Left Arcade Cabinet -> Dungeon */}
               <rect
@@ -1808,6 +2603,7 @@ export function PixelOutdoorWorld({
                 onMouseEnter={() => setHovered('marketDungeon')}
                 onMouseLeave={() => setHovered(null)}
                 onClick={() => {
+                  clearActiveAction(true);
                   soundEngine.playDoorOpen();
                   onChangeZone('dungeon');
                 }}
@@ -1821,6 +2617,7 @@ export function PixelOutdoorWorld({
                 stroke: '#1e3a8a',
                 textColor: '#1e3a8a',
                 onClick: () => {
+                  clearActiveAction(true);
                   soundEngine.playDoorOpen();
                   onChangeZone('dungeon');
                 },
@@ -1836,6 +2633,7 @@ export function PixelOutdoorWorld({
                 onMouseEnter={() => setHovered('marketDorm')}
                 onMouseLeave={() => setHovered(null)}
                 onClick={() => {
+                  clearActiveAction(true);
                   soundEngine.playDoorOpen();
                   onChangeZone('dorm');
                 }}
@@ -1849,9 +2647,54 @@ export function PixelOutdoorWorld({
                 stroke: '#581c87',
                 textColor: '#581c87',
                 onClick: () => {
+                  clearActiveAction(true);
                   soundEngine.playDoorOpen();
                   onChangeZone('dorm');
                 },
+              })}
+              {/* Koi-Density Wishing Fountain (✨ 星愿喷泉, drawn cx=378, groundY=300) */}
+              <rect
+                x="342"
+                y="250"
+                width="72"
+                height="56"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('marketFountain')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleTossFountainCoin}
+              />
+              {renderOutdoorTag({
+                id: 'marketFountain',
+                cx: 378,
+                y: 240,
+                text: '✨ 星愿喷泉·投币',
+                fill: '#e0f2fe',
+                stroke: '#0369a1',
+                textColor: '#0c4a6e',
+                onClick: handleTossFountainCoin,
+              })}
+              {/* Night Market Lantern Dance Plaza Spot (drawn cx=268, y=304) */}
+              <rect
+                x="244"
+                y="286"
+                width="48"
+                height="28"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('marketDance')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleMarketLanternDance}
+              />
+              {renderOutdoorTag({
+                id: 'marketDance',
+                cx: 268,
+                y: 274,
+                text: '🏮 灯笼舞步',
+                fill: '#fce7f3',
+                stroke: '#be185d',
+                textColor: '#831843',
+                onClick: handleMarketLanternDance,
               })}
             </>
           )}
@@ -2674,6 +3517,49 @@ export function PixelOutdoorWorld({
           <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">Ctrl+K</span> 传送
         </div>
       )}
+
+      {/* Sleek Bottom-Center Persistent Physical Pose Pill (never overlaps mobile bottom dock or FarmSeedBar!) */}
+      {!dialogue &&
+        activeAction &&
+        activeAction.durationMs === undefined &&
+        (activeAction.kind === 'sit' ||
+          activeAction.kind === 'sip_tea' ||
+          activeAction.kind === 'soak_bath' ||
+          activeAction.kind === 'warm_hands' ||
+          activeAction.kind === 'dance_groove' ||
+          activeAction.kind === 'telescope_peek') && (
+          <div
+            className={`stardew-wood fixed left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 items-center gap-1.5 rounded-full border-2 border-[#c89242] bg-[#fdf2d0]/95 px-3 py-1.5 shadow-xl backdrop-blur-xs ${
+              zone === 'farm'
+                ? 'bottom-[calc(8.35rem+env(safe-area-inset-bottom))] md:bottom-[4.75rem]'
+                : 'bottom-[calc(3.85rem+env(safe-area-inset-bottom))] md:bottom-3.5'
+            }`}
+          >
+            <span className="truncate text-xs font-black text-[#451a03]">{activeAction.label}</span>
+            {activeAction.secondaryLabel && secondaryActionHandlerRef.current && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  secondaryActionHandlerRef.current?.();
+                }}
+                className="stardew-btn shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap"
+              >
+                {activeAction.secondaryLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                clearActiveAction(true);
+              }}
+              className="shrink-0 rounded-full border border-[#8c4a18]/70 bg-[#fff7dc] px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap text-[#7c2d12] transition hover:bg-[#fde68a]"
+            >
+              起身
+            </button>
+          </div>
+        )}
 
       {/* Mobile Compact Bottom Action Dock (< 768px) */}
       {!dialogue && (

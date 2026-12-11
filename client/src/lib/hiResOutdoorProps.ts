@@ -4411,3 +4411,340 @@ export function drawHiResStationScene(
 
   endHiRes(ctx);
 }
+
+// ============================================================================
+//  6. KOI-DENSITY INTERACTIVE LANDMARK PROPS (Wishing Fountain & Wood Benches)
+//  Called in 640×360 logical world coordinates; rendered at native 1280×720
+//  4× pixel density via beginHiRes/endHiRes. Strictly ZERO ctx.shadowBlur!
+// ============================================================================
+
+export type KoiBenchStyle = 'park' | 'station' | 'dock' | 'onsen';
+
+/**
+ * Multi-tier carved marble-stone & golden-trim pixel Wishing Fountain (✨ 星愿喷泉)
+ * with animated sparkling aqua streams, concentric basin ripples, and gleaming
+ * sunken wishing coins. Anchor (x, y) is the ground-center base in 640×360 coords.
+ */
+export function drawKoiWishingFountain(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  timeSec: number
+): void {
+  beginHiRes(ctx);
+  const cx = Math.round(x * 2);
+  const by = Math.round(y * 2);
+
+  // 1. Soft stepped ground contact shadow
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  fillPixelEllipse(ctx, cx, by + 4, 72, 18, '#0f172a');
+  ctx.restore();
+
+  // 2. Outer stepped stone plinth & lower sculpted basin masonry wall
+  fillPixelEllipse(ctx, cx, by, 68, 18, '#1e293b');
+  fillPixelEllipse(ctx, cx, by - 2, 65, 16, '#64748b');
+  fillPixelEllipse(ctx, cx, by - 4, 62, 15, '#94a3b8');
+
+  // Vertical curved basin wall body (by - 24 .. by - 4)
+  rect(ctx, cx - 64, by - 24, 128, 20, '#1e293b');
+  rect(ctx, cx - 62, by - 23, 124, 18, '#78716c');
+  rect(ctx, cx - 60, by - 22, 56, 16, '#a8a29e'); // sunlit left masonry
+  rect(ctx, cx + 10, by - 22, 50, 16, '#57534e'); // shaded right masonry
+  // Sculpted stone panels & golden decorative pilasters around basin wall
+  for (let i = -2; i <= 2; i++) {
+    const px0 = cx + i * 24;
+    rect(ctx, px0 - 3, by - 22, 6, 16, '#44403c');
+    rect(ctx, px0 - 2, by - 21, 4, 14, i <= 0 ? '#cbd5e1' : '#94a3b8');
+    rect(ctx, px0 - 1, by - 17, 2, 6, '#eab308');
+    px(ctx, px0 - 1, by - 17, '#fef08a');
+  }
+  // Golden base trim band
+  rect(ctx, cx - 62, by - 7, 124, 2, '#ca8a04');
+  rect(ctx, cx - 54, by - 7, 62, 1, '#fef08a');
+
+  // 3. Upper chamfered marble-stone coping rim & gilded outer lip
+  fillPixelEllipse(ctx, cx, by - 22, 66, 18, '#1e293b');
+  fillPixelEllipse(ctx, cx, by - 23, 64, 16, '#cbd5e1');
+  fillPixelEllipse(ctx, cx - 2, by - 25, 61, 14, '#f1f5f9');
+  // Subtle golden trim inlay on rim front edge
+  fillPixelEllipse(ctx, cx, by - 23, 59, 14, '#ca8a04');
+  fillPixelEllipse(ctx, cx, by - 24, 57, 13, '#fef08a');
+
+  // 4. Shimmering crystal-aqua water pool inside main basin
+  fillPixelEllipse(ctx, cx, by - 23, 55, 12, '#0c4a6e');
+  fillPixelEllipse(ctx, cx, by - 23, 52, 11, '#0284c7');
+  fillPixelEllipse(ctx, cx, by - 24, 46, 9, '#38bdf8');
+  fillPixelEllipse(ctx, cx - 6, by - 25, 32, 6, '#7dd3fc');
+
+  // Animated concentric shimmer ripples across basin water
+  const rip1 = (timeSec * 0.85) % 1;
+  const rip2 = (timeSec * 0.85 + 0.5) % 1;
+  for (const rp of [rip1, rip2]) {
+    ctx.save();
+    ctx.globalAlpha = (1 - rp) * 0.65;
+    const rx = Math.round(12 + rp * 38);
+    const ry = Math.max(2, Math.round(3 + rp * 7));
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, by - 23, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Gleaming sunken wishing coins glinting at the bottom of the clear aqua pool!
+  const coins: ReadonlyArray<readonly [number, number, number]> = [
+    [-34, -22, 0.0],
+    [-22, -18, 1.3],
+    [-12, -16, 2.7],
+    [14, -17, 0.8],
+    [28, -20, 2.1],
+    [36, -24, 3.6],
+    [-4, -15, 4.4],
+  ];
+  for (const [ox, oy, ph] of coins) {
+    const glint = Math.sin(timeSec * 4.2 + ph) > 0.55;
+    rect(ctx, cx + ox - 2, by + oy, 4, 2, '#b45309');
+    rect(ctx, cx + ox - 1, by + oy, 3, 2, glint ? '#fef9c3' : '#facc15');
+    if (glint) {
+      px(ctx, cx + ox, by + oy - 1, '#ffffff');
+    }
+  }
+
+  // 5. Fluted central stone pedestal & gilded collar
+  drawBevelPanel(ctx, cx - 12, by - 58, 24, 35, '#94a3b8', '#1e293b', 2);
+  rect(ctx, cx - 8, by - 56, 4, 31, '#e2e8f0');
+  rect(ctx, cx - 1, by - 56, 2, 31, '#64748b');
+  rect(ctx, cx + 5, by - 56, 3, 31, '#475569');
+  // Pedestal base ring & mid golden band
+  fillPixelEllipse(ctx, cx, by - 25, 16, 5, '#475569');
+  fillPixelEllipse(ctx, cx, by - 26, 14, 4, '#cbd5e1');
+  rect(ctx, cx - 13, by - 44, 26, 4, '#ca8a04');
+  rect(ctx, cx - 11, by - 44, 14, 2, '#fef08a');
+
+  // 6. Mid-tier carved lotus stone bowl + golden rim
+  fillPixelEllipse(ctx, cx, by - 56, 32, 10, '#1e293b');
+  fillPixelEllipse(ctx, cx, by - 58, 30, 8, '#cbd5e1');
+  fillPixelEllipse(ctx, cx - 2, by - 60, 27, 6, '#f8fafc');
+  fillPixelEllipse(ctx, cx, by - 59, 25, 6, '#ca8a04');
+  fillPixelEllipse(ctx, cx, by - 60, 23, 5, '#0284c7');
+  fillPixelEllipse(ctx, cx - 2, by - 61, 18, 4, '#7dd3fc');
+
+  // 7. Upper carved spire & glowing golden wish-star finial
+  drawBevelPanel(ctx, cx - 7, by - 82, 14, 22, '#cbd5e1', '#1e293b', 2);
+  rect(ctx, cx - 4, by - 80, 3, 18, '#ffffff');
+  rect(ctx, cx - 8, by - 72, 16, 3, '#eab308');
+  // Star finial soft layered glow (zero shadowBlur!)
+  const starPulse = 0.22 + 0.08 * Math.sin(timeSec * 3.4);
+  drawPixelGlow(ctx, cx, by - 90, 24, '#fef08a', starPulse);
+  // Sculpted golden star emblem atop spire
+  rect(ctx, cx - 2, by - 98, 4, 16, '#92400e');
+  rect(ctx, cx - 8, by - 92, 16, 4, '#92400e');
+  rect(ctx, cx - 1, by - 97, 2, 14, '#facc15');
+  rect(ctx, cx - 7, by - 91, 14, 2, '#facc15');
+  rect(ctx, cx - 3, by - 93, 6, 6, '#fde047');
+  rect(ctx, cx - 1, by - 92, 2, 3, '#ffffff');
+
+  // 8. Animated sparkling aqua water streams (upper arcs + mid-tier cascades!)
+  // Top twin arcing jets from star spire into mid-tier bowl
+  for (const side of [-1, 1]) {
+    for (let s = 0; s < 10; s++) {
+      const u = ((s / 10 + timeSec * 1.45) % 1);
+      const jx = Math.round(cx + side * (3 + u * 18));
+      const jy = Math.round(by - 83 - Math.sin(u * Math.PI) * 10 + u * 23);
+      rect(ctx, jx - 1, jy - 1, 3, 3, u < 0.45 ? '#e0f2fe' : '#7dd3fc');
+      if (s % 2 === 0) px(ctx, jx, jy - 1, '#ffffff');
+    }
+  }
+  // 4 shimmering waterfalls spilling from mid-tier bowl down into main basin
+  const streamOffsets = [-22, -9, 9, 22];
+  const scrollOff = Math.floor(timeSec * 24) % 8;
+  for (let idx = 0; idx < streamOffsets.length; idx++) {
+    const sx = cx + streamOffsets[idx];
+    const startY = by - 55 + (Math.abs(streamOffsets[idx]) > 15 ? 0 : 3);
+    const endY = by - 23 + (idx % 2 === 0 ? 1 : -1);
+    const len = Math.max(8, endY - startY);
+    rect(ctx, sx - 2, startY, 4, len, '#38bdf8');
+    rect(ctx, sx - 1, startY, 2, len, '#bae6fd');
+    for (let sy = startY + ((scrollOff + idx * 3) % 8); sy < endY - 2; sy += 8) {
+      rect(ctx, sx - 1, sy, 2, 3, '#ffffff');
+    }
+    // Bubbling splash foam where each waterfall hits the lower pool
+    const foamR = 4 + ((Math.floor(timeSec * 8 + idx) % 2));
+    fillPixelEllipse(ctx, sx, endY, foamR, 2, '#e0f2fe');
+    px(ctx, sx - 1, endY - 1, '#ffffff');
+  }
+
+  // Subtle floating starlight sparkles around the fountain crown
+  for (let k = 0; k < 4; k++) {
+    const ang = timeSec * 1.1 + (k * Math.PI) / 2;
+    const spX = Math.round(cx + Math.cos(ang) * 34);
+    const spY = Math.round(by - 62 + Math.sin(ang * 1.4) * 14);
+    if (Math.sin(timeSec * 4.5 + k * 2.1) > 0.15) {
+      rect(ctx, spX - 2, spY, 5, 1, '#fef08a');
+      rect(ctx, spX, spY - 2, 1, 5, '#fef08a');
+      px(ctx, spX, spY, '#ffffff');
+    }
+  }
+
+  endHiRes(ctx);
+}
+
+/**
+ * Layered Koi-Density wooden park / station / dock / onsen bench with curved
+ * wrought-iron armrests (or hinoki/dock timber supports) and beveled warm planks.
+ * Anchor (x, y) is the ground-center baseline in 640×360 logical coordinates.
+ */
+export function drawKoiWoodBench(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  style: KoiBenchStyle = 'park'
+): void {
+  beginHiRes(ctx);
+  const cx = Math.round(x * 2);
+  const by = Math.round(y * 2);
+
+  const isBackless = style === 'dock' || style === 'onsen';
+  const halfW = style === 'dock' ? 44 : 52;
+  const fullW = halfW * 2;
+
+  const pal =
+    style === 'onsen'
+      ? {
+          plank: '#d4a36a',
+          plankHi: '#f3cfa0',
+          plankSh: '#9a6838',
+          outline: '#3b2110',
+          iron: '#6b4226',
+          ironHi: '#9a6338',
+          rivet: '#fef08a',
+        }
+      : style === 'dock'
+      ? {
+          plank: '#9a6338',
+          plankHi: '#c88d55',
+          plankSh: '#5e351a',
+          outline: '#23140e',
+          iron: '#4a2815',
+          ironHi: '#7c4d2b',
+          rivet: '#eab308',
+        }
+      : style === 'station'
+      ? {
+          plank: '#8f5830',
+          plankHi: '#bc824e',
+          plankSh: '#593318',
+          outline: '#23140e',
+          iron: '#1e293b',
+          ironHi: '#475569',
+          rivet: '#facc15',
+        }
+      : {
+          plank: '#b46b3a',
+          plankHi: '#df9b62',
+          plankSh: '#733e1c',
+          outline: '#23140e',
+          iron: '#1f2937',
+          ironHi: '#4b5563',
+          rivet: '#facc15',
+        };
+
+  // 1. Soft ground shadow beneath bench
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  fillPixelEllipse(ctx, cx, by + 2, halfW + 4, 6, '#14100d');
+  ctx.restore();
+
+  // 2. Backrest (park & station styles)
+  if (!isBackless) {
+    // Back wrought-iron vertical stanchions
+    for (const lx of [cx - halfW + 10, cx + halfW - 14]) {
+      rect(ctx, lx - 1, by - 40, 6, 40, '#09090b');
+      rect(ctx, lx, by - 39, 4, 38, pal.iron);
+      rect(ctx, lx + 1, by - 38, 1, 34, pal.ironHi);
+    }
+    // 2 beveled horizontal backrest timber slats with woodgrain & brass rivets
+    for (const sy of [by - 38, by - 27]) {
+      drawBevelPanel(ctx, cx - halfW, sy, fullW, 9, pal.plank, pal.outline, 2);
+      rect(ctx, cx - halfW + 3, sy + 2, fullW - 6, 2, pal.plankHi);
+      rect(ctx, cx - halfW + 3, sy + 6, fullW - 6, 1, pal.plankSh);
+      // Grain flecks
+      rect(ctx, cx - 22, sy + 4, 16, 1, pal.plankSh);
+      rect(ctx, cx + 12, sy + 4, 18, 1, pal.plankSh);
+      // Brass bolts
+      rect(ctx, cx - halfW + 11, sy + 3, 2, 2, pal.rivet);
+      rect(ctx, cx + halfW - 13, sy + 3, 2, 2, pal.rivet);
+    }
+  }
+
+  // 3. Sturdy bench legs & lower cross-stretcher
+  const legLx = cx - halfW + 8;
+  const legRx = cx + halfW - 14;
+  // Cross-brace stretcher
+  rect(ctx, legLx + 4, by - 7, legRx - legLx - 2, 3, pal.outline);
+  rect(ctx, legLx + 5, by - 6, legRx - legLx - 4, 1, pal.ironHi);
+
+  for (const lx of [legLx, legRx]) {
+    rect(ctx, lx - 1, by - 16, 8, 17, '#09090b');
+    rect(ctx, lx, by - 15, 6, 15, pal.iron);
+    rect(ctx, lx + 1, by - 14, 2, 13, pal.ironHi);
+    // Flared base foot pad
+    rect(ctx, lx - 3, by - 2, 12, 3, '#09090b');
+    rect(ctx, lx - 2, by - 1, 10, 1, pal.ironHi);
+  }
+
+  // 4. Layered horizontal seat planks (HiRes by - 18 .. by - 8 -> Logical y - 9 .. y - 4)
+  drawBevelPanel(ctx, cx - halfW - 2, by - 18, fullW + 4, 11, pal.plank, pal.outline, 2);
+  rect(ctx, cx - halfW + 1, by - 16, fullW - 2, 3, pal.plankHi);
+  rect(ctx, cx - halfW + 1, by - 12, fullW - 2, 1, pal.plankSh); // plank gap seam
+  rect(ctx, cx - halfW + 1, by - 9, fullW - 2, 2, pal.plankSh);
+  // Subtle woodgrain lines across seat
+  rect(ctx, cx - 28, by - 14, 22, 1, pal.plankSh);
+  rect(ctx, cx + 6, by - 11, 20, 1, pal.plankSh);
+  // Brass rivets on seat plank
+  rect(ctx, legLx + 2, by - 14, 2, 2, pal.rivet);
+  rect(ctx, legRx + 2, by - 14, 2, 2, pal.rivet);
+
+  // 5. Curved wrought-iron armrests (park & station) OR cozy style accents (dock & onsen)
+  if (!isBackless) {
+    for (const side of [-1, 1]) {
+      const ax = side === -1 ? cx - halfW - 1 : cx + halfW - 5;
+      // Curved top armrest loop
+      rect(ctx, ax - 1, by - 25, 8, 10, '#09090b');
+      rect(ctx, ax, by - 24, 6, 3, pal.ironHi);
+      rect(ctx, ax + (side === -1 ? 0 : 3), by - 22, 3, 7, pal.iron);
+      px(ctx, ax + 2, by - 24, '#cbd5e1');
+    }
+    if (style === 'park') {
+      // Cute resting pink sakura petals on the right end of the park bench!
+      rect(ctx, cx + halfW - 18, by - 16, 4, 2, '#f9a8d4');
+      px(ctx, cx + halfW - 17, by - 16, '#fff1f2');
+      rect(ctx, cx + halfW - 12, by - 36, 4, 2, '#fbcfe8');
+    } else if (style === 'station') {
+      // Tiny folded vintage cream railway ticket/timetable on left seat edge
+      rect(ctx, cx - halfW + 14, by - 17, 10, 5, '#451a03');
+      rect(ctx, cx - halfW + 15, by - 16, 8, 3, '#fef3c7');
+      rect(ctx, cx - halfW + 16, by - 15, 5, 1, '#dc2626');
+    }
+  } else if (style === 'dock') {
+    // Cozy aqua-woven pier sitting mat tucked cleanly on dock bench center
+    drawBevelPanel(ctx, cx - 24, by - 20, 48, 5, '#0e7490', '#083344', 1);
+    rect(ctx, cx - 22, by - 19, 44, 2, '#38bdf8');
+    rect(ctx, cx - 18, by - 19, 36, 1, '#bae6fd');
+  } else if (style === 'onsen') {
+    // Folded white spa towel with sakura stripe on left end + chilled fruit-milk bottle on right!
+    drawBevelPanel(ctx, cx - halfW + 6, by - 26, 22, 9, '#f8fafc', '#64748b', 1);
+    rect(ctx, cx - halfW + 8, by - 24, 18, 2, '#ffffff');
+    rect(ctx, cx - halfW + 8, by - 21, 18, 2, '#f9a8d4');
+    // Miniature chilled fruit-milk glass bottle on right end
+    const bx = cx + halfW - 16;
+    rect(ctx, bx - 1, by - 29, 8, 12, '#334155');
+    rect(ctx, bx, by - 27, 6, 9, '#fff7ed');
+    rect(ctx, bx + 1, by - 26, 2, 7, '#ffffff');
+    rect(ctx, bx + 1, by - 31, 4, 3, '#f472b6'); // cute pink paper milk cap!
+  }
+
+  endHiRes(ctx);
+}

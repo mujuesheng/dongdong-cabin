@@ -59,6 +59,10 @@ import { ZHENJIA_STORY_BOOK } from '../lib/storyZhenjiaData';
 import { MOSHI_STORY_BOOK } from '../lib/storyMoshiData';
 import { StoryTheaterGame } from './StoryTheaterGame';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import {
+  WorldInteractionVfxManager,
+  type WorldPlayerActionState,
+} from '../lib/worldInteractions';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus, type WorldBgmZone } from '../lib/worldBgm';
 
@@ -165,6 +169,8 @@ export function PixelStoryLandmarkHub({
   const [carHornCount, setCarHornCount] = useState(0);
   const [gateKnockCount, setGateKnockCount] = useState(0);
   const [solarChecked, setSolarChecked] = useState(false);
+  const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
+  const [fountainWishPrompt, setFountainWishPrompt] = useState(false);
 
   // Mutable animation refs for 60fps loop
   const avatarRef = useRef({
@@ -184,6 +190,10 @@ export function PixelStoryLandmarkHub({
   const keysRef = useRef<Set<string>>(new Set());
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
+  const playerActionRef = useRef<WorldPlayerActionState | null>(null);
+  const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
+  const pendingModalTimerRef = useRef<number | null>(null);
+  const fountainPromptTimerRef = useRef<number | null>(null);
   const hoveredIdRef = useRef<string | null>(null);
   const activeModalRef = useRef<string | null>(null);
   const theaterOpenRef = useRef<boolean>(false);
@@ -216,6 +226,29 @@ export function PixelStoryLandmarkHub({
     }, 3400);
   }, []);
 
+  const clearPendingModalTimer = useCallback(() => {
+    if (pendingModalTimerRef.current !== null) {
+      window.clearTimeout(pendingModalTimerRef.current);
+      pendingModalTimerRef.current = null;
+    }
+  }, []);
+
+  const clearPlayerAction = useCallback(() => {
+    clearPendingModalTimer();
+    if (playerActionRef.current !== null) {
+      playerActionRef.current = null;
+      setPlayerAction(null);
+    }
+  }, [clearPendingModalTimer]);
+
+  const startPlayerAction = useCallback((next: WorldPlayerActionState) => {
+    playerActionRef.current = next;
+    setPlayerAction(next);
+  }, []);
+
+  const clearPlayerActionRef = useRef(clearPlayerAction);
+  clearPlayerActionRef.current = clearPlayerAction;
+
   // Reset spawn & modals when switching between school / zhaosheng / fortress
   useEffect(() => {
     const nextMeta = STORY_LANDMARK_META[landmark];
@@ -235,6 +268,15 @@ export function PixelStoryLandmarkHub({
     pendingHotspotRef.current = null;
     keysRef.current.clear();
     petBubbleRef.current = null;
+    clearPendingModalTimer();
+    playerActionRef.current = null;
+    setPlayerAction(null);
+    setFountainWishPrompt(false);
+    if (fountainPromptTimerRef.current !== null) {
+      window.clearTimeout(fountainPromptTimerRef.current);
+      fountainPromptTimerRef.current = null;
+    }
+    vfxRef.current.clear();
     setActiveModal(null);
     setCheckinBanner(null);
     setHoveredId(null);
@@ -256,7 +298,7 @@ export function PixelStoryLandmarkHub({
       });
       return () => window.cancelAnimationFrame(raf);
     }
-  }, [landmark, showToast]);
+  }, [landmark, showToast, clearPendingModalTimer]);
 
   // Pause overworld BGM while full-screen StoryTheaterGame plays its own dramatic soundtrack (zero BGM overlap!)
   useEffect(() => {
@@ -289,17 +331,251 @@ export function PixelStoryLandmarkHub({
       window.removeEventListener('focus', onStoryChanged);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (pendingModalTimerRef.current !== null) window.clearTimeout(pendingModalTimerRef.current);
+      if (fountainPromptTimerRef.current !== null) window.clearTimeout(fountainPromptTimerRef.current);
     };
   }, []);
 
-  // Hotspot activation
-  const activateHotspot = useCallback((spot: LandmarkHotspotDef) => {
-    setMoreMenuOpen(false);
-    setEmoteBarOpen(false);
-    setCheckinBanner(null);
-    soundEngine.playClick();
-    setActiveModal(spot.id);
-  }, []);
+  // Trigger golden coin toss into Zhaosheng Star-Crystal Fountain
+  const triggerFountainCoinToss = useCallback(() => {
+    const now = performance.now();
+    clearPendingModalTimer();
+    soundEngine.playJump();
+    startPlayerAction({
+      kind: 'coin_toss',
+      x: 246,
+      y: 294,
+      facing: 'right',
+      startedAt: now,
+      durationMs: 1100,
+      label: '🪙 向昭盛星晶喷泉抛许愿币！',
+      secondaryLabel: '✨ 每日打卡 +10🍯',
+      propId: 'plazaFountain',
+    });
+    vfxRef.current.spawnCoinToss(246, 294, 272, 266);
+    setFountainWishPrompt(true);
+    if (fountainPromptTimerRef.current !== null) {
+      window.clearTimeout(fountainPromptTimerRef.current);
+    }
+    fountainPromptTimerRef.current = window.setTimeout(() => {
+      setFountainWishPrompt(false);
+      fountainPromptTimerRef.current = null;
+    }, 4200);
+  }, [clearPendingModalTimer, startPlayerAction]);
+
+  // Hotspot activation (physical character actions + VFX + modals)
+  const activateHotspot = useCallback(
+    (spot: LandmarkHotspotDef) => {
+      setMoreMenuOpen(false);
+      setEmoteBarOpen(false);
+      setCheckinBanner(null);
+      clearPendingModalTimer();
+      const zone = landmarkRef.current;
+      const now = performance.now();
+
+      // ---- 1. SCHOOL (绒谷第一学园) Physical Interactions ----
+      if (zone === 'school') {
+        if (spot.id === 'campusBench') {
+          soundEngine.playClick();
+          startPlayerAction({
+            kind: 'sit',
+            x: 574,
+            y: 278,
+            facing: 'left',
+            startedAt: now,
+            label: '🪑 在学园樱花长椅小憩',
+            secondaryLabel: '🌸 摇樱花树',
+            propId: 'campusBench',
+          });
+          vfxRef.current.spawnFeedbackPill(574, 240, '🌸 樱花树下微风习习～', '#fbcfe8');
+          return;
+        }
+        if (spot.id === 'campusBell') {
+          soundEngine.playSecretUnlock();
+          startPlayerAction({
+            kind: 'bell_ring',
+            x: 376,
+            y: 262,
+            facing: 'right',
+            startedAt: now,
+            durationMs: 900,
+            label: '🔔 敲响学园黄铜钟',
+            propId: 'campusBell',
+          });
+          vfxRef.current.spawnBellWave(376, 224, '🔔 叮铃铃——下课钟响！');
+          return;
+        }
+        if (spot.id === 'story_npc') {
+          soundEngine.playJump();
+          startPlayerAction({
+            kind: 'pet_cuddle',
+            x: 410,
+            y: 274,
+            facing: 'right',
+            startedAt: now,
+            durationMs: 800,
+            label: '🦊 与苏晴击掌打招呼',
+            propId: 'npc_suqing',
+          });
+          vfxRef.current.spawnHeartBurst(426, 258, 7, '🦊 苏晴：一起改写命运吧！');
+          pendingModalTimerRef.current = window.setTimeout(() => {
+            pendingModalTimerRef.current = null;
+            setActiveModal('story_npc');
+          }, 420);
+          return;
+        }
+      }
+
+      // ---- 2. ZHAOSHENG (昭盛绒光集团大楼) Physical Interactions ----
+      if (zone === 'zhaosheng') {
+        if (spot.id === 'fountain') {
+          triggerFountainCoinToss();
+          return;
+        }
+        if (spot.id === 'plazaBench') {
+          soundEngine.playClick();
+          startPlayerAction({
+            kind: 'sit',
+            x: 88,
+            y: 277,
+            facing: 'right',
+            startedAt: now,
+            label: '🪑 广场大理石长椅小坐',
+            propId: 'plazaBench',
+          });
+          vfxRef.current.spawnFeedbackPill(88, 240, '🪑 欣赏金融港星光夜景～', '#e2e8f0');
+          return;
+        }
+        if (spot.id === 'story_npc') {
+          soundEngine.playSecretUnlock();
+          startPlayerAction({
+            kind: 'pet_cuddle',
+            x: 398,
+            y: 274,
+            facing: 'right',
+            startedAt: now,
+            durationMs: 800,
+            label: '🐆 与沈昭宁酷飒致意',
+            propId: 'npc_shenzhaoning',
+          });
+          vfxRef.current.spawnSparkBurst(424, 248, '#fde047', 14, '🐆 沈昭宁：气场不错✨');
+          pendingModalTimerRef.current = window.setTimeout(() => {
+            pendingModalTimerRef.current = null;
+            setActiveModal('story_npc');
+          }, 420);
+          return;
+        }
+      }
+
+      // ---- 3. FORTRESS (雾岭三层老宅堡垒) Physical Interactions ----
+      if (zone === 'fortress') {
+        if (spot.id === 'fortressCampfire') {
+          soundEngine.playHeal();
+          startPlayerAction({
+            kind: 'warm_hands',
+            x: 516,
+            y: 294,
+            facing: 'right',
+            startedAt: now,
+            label: '🔥 堡垒铁桶篝火烤手中',
+            secondaryLabel: '🪵 添把柴火',
+            propId: 'fortressCampfire',
+          });
+          vfxRef.current.spawnWarmEmbers(540, 282, 12, '🔥 劈啪作响～手心暖呼呼！');
+          return;
+        }
+        if (spot.id === 'solar_garden') {
+          soundEngine.playSecretUnlock();
+          startPlayerAction({
+            kind: 'bell_ring',
+            x: 244,
+            y: 262,
+            facing: 'left',
+            startedAt: now,
+            durationMs: 650,
+            label: '⚡ 轻触光伏储能电控箱',
+            propId: 'solar_box',
+          });
+          vfxRef.current.spawnSparkBurst(232, 222, '#38bdf8', 14, '⚡ 光伏储能电控箱：脉冲充能！');
+          pendingModalTimerRef.current = window.setTimeout(() => {
+            pendingModalTimerRef.current = null;
+            setActiveModal('solar_garden');
+          }, 380);
+          return;
+        }
+        if (spot.id === 'supply_crates') {
+          soundEngine.playClick();
+          startPlayerAction({
+            kind: 'pet_cuddle',
+            x: 196,
+            y: 290,
+            facing: 'left',
+            startedAt: now,
+            durationMs: 650,
+            label: '📦 清点堡垒物资架',
+            propId: 'supply_crates',
+          });
+          vfxRef.current.spawnSparkBurst(154, 260, '#38bdf8', 12, '⚡ 物资架扫码清点完成！');
+          pendingModalTimerRef.current = window.setTimeout(() => {
+            pendingModalTimerRef.current = null;
+            setActiveModal('supply_crates');
+          }, 360);
+          return;
+        }
+        if (spot.id === 'story_npc') {
+          soundEngine.playJump();
+          startPlayerAction({
+            kind: 'pet_cuddle',
+            x: 378,
+            y: 276,
+            facing: 'right',
+            startedAt: now,
+            durationMs: 800,
+            label: '🐕 与林越&爷爷热血击掌！',
+            propId: 'npc_linyue',
+          });
+          vfxRef.current.spawnHeartBurst(408, 258, 8, '🐕 林越：啪！堡垒战友击掌！');
+          pendingModalTimerRef.current = window.setTimeout(() => {
+            pendingModalTimerRef.current = null;
+            setActiveModal('story_npc');
+          }, 420);
+          return;
+        }
+      }
+
+      soundEngine.playClick();
+      setActiveModal(spot.id);
+    },
+    [clearPendingModalTimer, startPlayerAction, triggerFountainCoinToss]
+  );
+
+  // Secondary action button handler on the bottom-center action pill
+  const handleSecondaryAction = useCallback(() => {
+    const act = playerActionRef.current;
+    if (!act) return;
+    const now = performance.now();
+    if (act.propId === 'campusBench') {
+      soundEngine.playJump();
+      startPlayerAction({
+        kind: 'shake_tree',
+        x: 562,
+        y: 278,
+        facing: 'right',
+        startedAt: now,
+        durationMs: 850,
+        label: '🌸 摇晃校园樱花树！',
+        propId: 'campusBench_shake',
+      });
+      vfxRef.current.spawnPetalShower(578, 204, 24, '🌸 24片樱花瓣纷纷扬扬落下～');
+    } else if (act.propId === 'fortressCampfire') {
+      soundEngine.playJump();
+      vfxRef.current.spawnWarmEmbers(540, 282, 16, '🪵 添把松木柴！篝火更旺啦🔥');
+    } else if (act.propId === 'plazaFountain') {
+      soundEngine.playClick();
+      setFountainWishPrompt(false);
+      setActiveModal('fountain');
+    }
+  }, [startPlayerAction]);
 
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
@@ -314,13 +590,14 @@ export function PixelStoryLandmarkHub({
       activateHotspot(spot);
       return;
     }
+    clearPlayerAction();
     const path = computeWalkPath(av.x, av.y, spot.walkX, spot.walkY, collisionMap, 8);
     pathQueueRef.current = path.length > 0 ? path : [{ x: spot.walkX, y: spot.walkY }];
     pendingHotspotRef.current = spot;
     soundEngine.playClick();
   };
 
-  // Keyboard WASD/Arrows + E/Enter interact + Escape close
+  // Keyboard WASD/Arrows + E/Enter interact + Escape close/stand-up
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -329,6 +606,9 @@ export function PixelStoryLandmarkHub({
       if (e.key === 'Escape') {
         if (activeModalRef.current) {
           setActiveModal(null);
+        } else if (playerActionRef.current) {
+          soundEngine.playClick();
+          clearPlayerActionRef.current();
         } else {
           setMoreMenuOpen(false);
           setEmoteBarOpen(false);
@@ -341,6 +621,7 @@ export function PixelStoryLandmarkHub({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
+        clearPlayerActionRef.current();
         keysRef.current.add(k);
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
@@ -392,8 +673,36 @@ export function PixelStoryLandmarkHub({
       const av = avatarRef.current;
       const pt = petRef.current;
 
-      // Update player movement when no modal or theater overlay blocks input
-      if (!activeModalRef.current && !theaterOpenRef.current) {
+      // Expire timed physical actions (e.g. bell_ring, coin_toss, shake_tree, pet_cuddle)
+      const curAction = playerActionRef.current;
+      if (curAction?.durationMs !== undefined && now - curAction.startedAt >= curAction.durationMs) {
+        if (curAction.propId === 'campusBench_shake') {
+          const backToSit: WorldPlayerActionState = {
+            kind: 'sit',
+            x: 574,
+            y: 278,
+            facing: 'left',
+            startedAt: now,
+            label: '🪑 在学园樱花长椅小憩',
+            secondaryLabel: '🌸 摇樱花树',
+            propId: 'campusBench',
+          };
+          playerActionRef.current = backToSit;
+          setPlayerAction(backToSit);
+        } else {
+          playerActionRef.current = null;
+          setPlayerAction(null);
+        }
+      }
+      const activeAction = playerActionRef.current;
+
+      // Update player movement when no modal, theater overlay, or physical action locks pose
+      if (activeAction) {
+        av.x = activeAction.x;
+        av.y = activeAction.y;
+        av.facing = activeAction.facing;
+        av.moving = false;
+      } else if (!activeModalRef.current && !theaterOpenRef.current) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
@@ -504,6 +813,8 @@ export function PixelStoryLandmarkHub({
       const bubbleText =
         petBubbleRef.current && now < petBubbleRef.current.until ? petBubbleRef.current.text : null;
 
+      vfxRef.current.update(dt, activeAction);
+
       // Render 2x native 1280x720 koi-density story landmark plaza (paused while fullscreen theater is open)
       if (!theaterOpenRef.current) {
         const canvas = canvasRef.current;
@@ -530,7 +841,12 @@ export function PixelStoryLandmarkHub({
               activeEmote: activeEmoteRef.current,
               hoveredId: hoveredIdRef.current,
               gaokaoCleared: gaokaoClearedRef.current,
+              playerAction: activeAction,
             });
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            vfxRef.current.render(ctx, now / 1000);
+            ctx.restore();
           }
         }
       }
@@ -560,10 +876,14 @@ export function PixelStoryLandmarkHub({
         text: lines[Math.floor(Math.random() * lines.length)],
         until: performance.now() + 3400,
       };
+      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '💕 摸摸头～');
       koiRef.current?.burst(x / LANDMARK_W, y / LANDMARK_H, '#f472b6', { count: 14, withPaw: true });
       return;
     }
 
+    // Auto stand-up on empty-floor click!
+    clearPlayerAction();
+    setFountainWishPrompt(false);
     const tx = Math.max(22, Math.min(LANDMARK_W - 22, x));
     const ty = Math.max(meta.walkFloorMinY, Math.min(LANDMARK_H - 14, y));
     pendingHotspotRef.current = null;
@@ -809,8 +1129,62 @@ export function PixelStoryLandmarkHub({
       {/* ========== KOI-DENSITY PARTICLE BURST OVERLAY ========== */}
       <KoiParticleOverlay ref={koiRef} zIndexClass="z-40" />
 
+      {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
+      {!theaterOpen && !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt)) && (
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+          <div className="stardew-wood pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 shadow-2xl">
+            <span className="text-xs font-black whitespace-nowrap text-[#3d2210]">
+              {playerAction ? playerAction.label : '⛲ 昭盛星晶喷泉许愿涌动中'}
+            </span>
+            {playerAction?.secondaryLabel && (
+              <button
+                type="button"
+                onClick={handleSecondaryAction}
+                className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+              >
+                {playerAction.secondaryLabel}
+              </button>
+            )}
+            {!playerAction && landmark === 'zhaosheng' && fountainWishPrompt && (
+              <>
+                <button
+                  type="button"
+                  onClick={triggerFountainCoinToss}
+                  className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+                >
+                  🪙 再抛金币
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setFountainWishPrompt(false);
+                    setActiveModal('fountain');
+                  }}
+                  className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+                >
+                  ✨ 每日打卡 +10🍯
+                </button>
+              </>
+            )}
+            {playerAction && playerAction.durationMs === undefined && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  clearPlayerAction();
+                }}
+                className="rounded-lg border border-amber-800/40 bg-[#451a03]/15 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#3d2210] transition hover:bg-[#451a03]/25"
+              >
+                起身
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ========== FLOATING TOAST BANNER ========== */}
-      {toastMsg && !theaterOpen && (
+      {toastMsg && !theaterOpen && !playerAction && !(landmark === 'zhaosheng' && fountainWishPrompt) && (
         <div className="pointer-events-none fixed bottom-4 left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2">
           <div className="stardew-wood rounded-xl px-3.5 py-2 text-center text-xs font-black text-[#3d2210] shadow-xl">
             {toastMsg}
@@ -1650,15 +2024,16 @@ export function PixelStoryLandmarkHub({
               )}
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  vfxRef.current.spawnCoinToss(246, 294, 272, 266);
                   handleDailyPlazaCheckin(
                     'story_zhaosheng_checkin',
                     10,
                     ZHAOSHENG_FORTUNES,
                     '#67e8f9',
                     true
-                  )
-                }
+                  );
+                }}
                 className="stardew-btn flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-black"
               >
                 <span>✨ 金融港每日许愿打卡（每日首签 +10 🍯）</span>
@@ -1958,6 +2333,7 @@ export function PixelStoryLandmarkHub({
                 onClick={() => {
                   soundEngine.playHeal();
                   setSolarChecked(true);
+                  vfxRef.current.spawnSparkBurst(232, 222, '#38bdf8', 14, '⚡ 光伏电控箱效率 100%！');
                   koiRef.current?.burst(0.45, 0.25, '#4ade80', { count: 22 });
                 }}
                 className="stardew-btn w-full rounded-xl py-2.5 text-xs font-black"

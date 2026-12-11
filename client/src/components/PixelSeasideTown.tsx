@@ -25,6 +25,7 @@ import {
   SEASIDE_FISH,
   SEASIDE_H,
   SEASIDE_HOTSPOTS,
+  SEASIDE_TIDE_POOLS,
   SEASIDE_TREASURES,
   SEASIDE_W,
   SEASIDE_WISH_FORTUNES,
@@ -57,8 +58,16 @@ import {
   type TownSeason,
 } from '../lib/townSeason';
 import {
+  drawInteractiveWorldCharacter,
+  WorldInteractionVfxManager,
+  type WorldPlayerActionState,
+} from '../lib/worldInteractions';
+import { drawWorldPet } from '../lib/pixelRenderer';
+import { drawPetSpeechBubble } from '../lib/petEmotes';
+import {
   PLAYER_EMOTES,
   PLAYER_EMOTE_DURATION_MS,
+  drawPlayerEmote,
   type ActivePlayerEmote,
   type PlayerEmoteId,
 } from '../lib/playerEmotes';
@@ -108,6 +117,85 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
     units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.56 : fontSize * 1.04;
   }
   return Math.max(38, Math.ceil(units + 10));
+}
+
+/** Crisp zero-blur pixel boardwalk café chair beside Sea-Otter 阿浪's barrel table (x=548, y=264). */
+function drawBoardwalkCafeChair(ctx: CanvasRenderingContext2D, highlighted: boolean) {
+  const x = 548;
+  const y = 264;
+  // Subtle patio shadow
+  ctx.fillStyle = 'rgba(20, 14, 10, 0.28)';
+  ctx.fillRect(x - 7, y + 3, 14, 3);
+  // Sturdy wooden legs
+  ctx.fillStyle = '#451a03';
+  ctx.fillRect(x - 5, y, 2, 5);
+  ctx.fillRect(x + 3, y, 2, 5);
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(x - 4, y + 2, 8, 1);
+  // Cozy round driftwood seat + warm sea-salt latte cushion
+  ctx.fillStyle = highlighted ? '#fef08a' : '#291508';
+  ctx.fillRect(x - 7, y - 3, 14, 4);
+  ctx.fillStyle = '#b45309';
+  ctx.fillRect(x - 6, y - 2, 12, 2);
+  ctx.fillStyle = '#fed7aa';
+  ctx.fillRect(x - 5, y - 3, 10, 2);
+  ctx.fillStyle = '#fff7ed';
+  ctx.fillRect(x - 4, y - 3, 6, 1);
+}
+
+/** Crisp zero-blur coastal brass bell mounted on a timber post below the tidal lighthouse (cx=581, baseY=256). */
+function drawCoastalBrassBell(
+  ctx: CanvasRenderingContext2D,
+  timeMs: number,
+  ringing: boolean,
+  highlighted: boolean
+) {
+  const cx = 581;
+  const baseY = 256;
+  const swing = ringing
+    ? Math.sin(timeMs * 0.028) * 3.4
+    : Math.sin(timeMs * 0.0022) * 0.5;
+  // Subtle ground shadow
+  ctx.fillStyle = 'rgba(18, 14, 10, 0.28)';
+  ctx.fillRect(cx - 8, baseY - 1, 16, 3);
+  // Timber bell arch posts & top crossbar
+  ctx.fillStyle = '#291508';
+  ctx.fillRect(cx - 8, baseY - 21, 3, 21);
+  ctx.fillRect(cx + 5, baseY - 21, 3, 21);
+  ctx.fillRect(cx - 10, baseY - 23, 20, 4);
+  ctx.fillStyle = highlighted ? '#fef08a' : '#92400e';
+  ctx.fillRect(cx - 7, baseY - 20, 1, 19);
+  ctx.fillRect(cx + 6, baseY - 20, 1, 19);
+  ctx.fillRect(cx - 9, baseY - 22, 18, 2);
+  // Hanging gleaming brass bell
+  const bx = Math.round(cx + swing);
+  const by = baseY - 16;
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(cx - 1, baseY - 20, 2, 4);
+  if (ringing || highlighted) {
+    // Layered translucent alpha glow (strictly zero shadowBlur!)
+    for (let i = 3; i >= 1; i--) {
+      ctx.fillStyle = `rgba(253, 224, 71, ${(ringing ? 0.14 : 0.08) * (4 - i)})`;
+      ctx.beginPath();
+      ctx.arc(bx, by + 4, 4 + i * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#451a03';
+  ctx.fillRect(bx - 4, by, 8, 7);
+  ctx.fillRect(bx - 5, by + 5, 10, 3);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(bx - 3, by + 1, 6, 5);
+  ctx.fillRect(bx - 4, by + 5, 8, 2);
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(bx - 2, by + 1, 2, 4);
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(bx - 1 + Math.round(swing * 0.4), by + 7, 2, 2);
+  // Coastal pull lanyard
+  ctx.fillStyle = '#e7c589';
+  ctx.fillRect(cx + 3, by + 2, 1, 11);
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(cx + 2, by + 12, 3, 2);
 }
 
 function playGentleRailRhythm() {
@@ -179,6 +267,7 @@ export function PixelSeasideTown({
   const [railwayUnlocked, setRailwayUnlocked] = useState<boolean>(() => isRailwayUnlocked());
   const [trainSkin, setTrainSkin] = useState<TrainSkinId>(() => getEquippedTrainSkin());
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
+  const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
 
   // Scenic train cutscene (2.4s arrival on mount, skippable anytime)
   const [trainCutscene, setTrainCutscene] = useState<TrainCutsceneMode>('arrival');
@@ -225,6 +314,9 @@ export function PixelSeasideTown({
   const keysRef = useRef<Set<string>>(new Set());
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
+  const playerActionRef = useRef<WorldPlayerActionState | null>(null);
+  const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
+  const pendingPanelTimerRef = useRef<number | null>(null);
   const hoveredIdRef = useRef<string | null>(null);
   const diggingPoolRef = useRef<number | null>(null);
   const activePanelRef = useRef<ActivePanel>(null);
@@ -262,6 +354,29 @@ export function PixelSeasideTown({
     }, 3000);
   }, []);
 
+  const clearPendingPanelTimer = useCallback(() => {
+    if (pendingPanelTimerRef.current !== null) {
+      window.clearTimeout(pendingPanelTimerRef.current);
+      pendingPanelTimerRef.current = null;
+    }
+  }, []);
+
+  const clearPlayerAction = useCallback(() => {
+    clearPendingPanelTimer();
+    if (playerActionRef.current !== null) {
+      playerActionRef.current = null;
+      setPlayerAction(null);
+    }
+  }, [clearPendingPanelTimer]);
+
+  const startPlayerAction = useCallback((next: WorldPlayerActionState) => {
+    playerActionRef.current = next;
+    setPlayerAction(next);
+  }, []);
+
+  const clearPlayerActionRef = useRef(clearPlayerAction);
+  clearPlayerActionRef.current = clearPlayerAction;
+
   // Subscribe to BGM, season & coin sync
   useEffect(() => {
     const unsubBgm = worldBgmEngine.subscribe((st) => setBgmStatus(st));
@@ -283,6 +398,7 @@ export function PixelSeasideTown({
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       if (biteTimerRef.current !== null) window.clearTimeout(biteTimerRef.current);
+      if (pendingPanelTimerRef.current !== null) window.clearTimeout(pendingPanelTimerRef.current);
     };
   }, []);
 
@@ -342,6 +458,8 @@ export function PixelSeasideTown({
       if (diggingPoolRef.current !== null) return;
       soundEngine.playJump();
       setDiggingPool(poolIndex);
+      const pool = SEASIDE_TIDE_POOLS[poolIndex] ?? SEASIDE_TIDE_POOLS[1];
+      vfxRef.current.spawnTideSplash(pool.cx, pool.cy, '🦀 浪花溅起！小珊瑚蟹蹦出来啦！');
       window.setTimeout(() => {
         const found = rollSeasideTreasure();
         const { save, isNew } = recordBeachcombFind(found.id);
@@ -363,32 +481,114 @@ export function PixelSeasideTown({
     []
   );
 
-  // Execute hotspot interaction
+  // Execute hotspot interaction with authentic physical character actions & VFX
   const activateHotspot = useCallback(
     (spot: SeasideHotspotDef) => {
       setMoreMenuOpen(false);
       setEmoteBarOpen(false);
-      soundEngine.playClick();
+      clearPendingPanelTimer();
+      const now = performance.now();
+
       if (spot.action === 'station') {
+        soundEngine.playClick();
         setRailwayUnlocked(isRailwayUnlocked());
         setTrainSkin(getEquippedTrainSkin());
         setActivePanel('station_confirm');
       } else if (spot.action === 'beachcomb') {
-        setActivePanel('beachcomb');
-        if (typeof spot.poolIndex === 'number') {
-          triggerPoolDig(spot.poolIndex);
-        }
+        // 潮汐赶海滩: Physically crouch & splash in crystalline tide pool + jumping coral crab!
+        const poolIdx = typeof spot.poolIndex === 'number' ? spot.poolIndex : 1;
+        const pool = SEASIDE_TIDE_POOLS[poolIdx] ?? SEASIDE_TIDE_POOLS[1];
+        startPlayerAction({
+          kind: 'splash_tide',
+          x: spot.walkX,
+          y: spot.walkY,
+          facing: pool.cx >= spot.walkX ? 'right' : 'left',
+          startedAt: now,
+          durationMs: 950,
+          label: '💦 潮汐赶海滩踏浪寻宝中',
+          propId: 'tide_cove',
+        });
+        triggerPoolDig(poolIdx);
+        pendingPanelTimerRef.current = window.setTimeout(() => {
+          pendingPanelTimerRef.current = null;
+          setActivePanel('beachcomb');
+        }, 700);
       } else if (spot.action === 'fishing') {
-        setFishTab('play');
-        setActivePanel('fishing');
+        // 栈桥深海钓台: Sit on wooden pier edge dangling legs above ocean waves!
+        soundEngine.playClick();
+        startPlayerAction({
+          kind: 'sit',
+          x: 416,
+          y: 250,
+          facing: 'left',
+          startedAt: now,
+          label: '🪑 栈桥垂足听海浪',
+          secondaryLabel: '🪨 打水漂',
+          propId: 'fishing_pier',
+        });
+        vfxRef.current.spawnFeedbackPill(416, 214, '🌊 栈桥吹海风，听浪花拍岸～', '#7dd3fc');
       } else if (spot.action === 'lighthouse') {
-        setActivePanel('lighthouse');
+        // 星穹古灯塔: Physically ring the coastal brass bell + golden soundwaves + beacon sparkle burst!
+        soundEngine.playSecretUnlock();
+        startPlayerAction({
+          kind: 'bell_ring',
+          x: 582,
+          y: 272,
+          facing: 'right',
+          startedAt: now,
+          durationMs: 900,
+          label: '🔔 敲响星穹灯塔海滨铜钟',
+          propId: 'lighthouse',
+        });
+        vfxRef.current.spawnBellWave(581, 244, '🔔 叮当——星穹铜钟响彻海湾！');
+        vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 14);
+        pendingPanelTimerRef.current = window.setTimeout(() => {
+          pendingPanelTimerRef.current = null;
+          setActivePanel('lighthouse');
+        }, 760);
       } else if (spot.action === 'cafe') {
-        setActivePanel('cafe');
+        // 海獭阿浪咖啡馆露天座: Sit on boardwalk café chair sipping sea-salt caramel latte!
+        soundEngine.playHeal();
+        startPlayerAction({
+          kind: 'sip_tea',
+          x: 548,
+          y: 266,
+          facing: 'right',
+          startedAt: now,
+          cupColor: '#fed7aa',
+          label: '☕ 吹海风喝海盐拿铁中',
+          secondaryLabel: '🍰 点单对话',
+          propId: 'otter_cafe',
+        });
+        vfxRef.current.spawnFeedbackPill(548, 224, '☕ 海盐焦糖拿铁配海风，超治愈～', '#fed7aa');
       }
     },
-    [triggerPoolDig]
+    [clearPendingPanelTimer, startPlayerAction, triggerPoolDig]
   );
+
+  // Secondary button handler on bottom-center physical action pill
+  const handleSecondaryAction = useCallback(() => {
+    const act = playerActionRef.current;
+    if (!act) return;
+    const now = performance.now();
+    if (act.propId === 'otter_cafe') {
+      soundEngine.playClick();
+      setActivePanel('cafe');
+    } else if (act.propId === 'fishing_pier') {
+      soundEngine.playJump();
+      startPlayerAction({
+        kind: 'skip_stone',
+        x: 416,
+        y: 250,
+        facing: 'left',
+        startedAt: now,
+        durationMs: 950,
+        label: '🪨 栈桥打水漂中！',
+        propId: 'fishing_pier_skip',
+      });
+      vfxRef.current.spawnSkipStone(406, 218, -1);
+    }
+  }, [startPlayerAction]);
 
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
@@ -403,13 +603,14 @@ export function PixelSeasideTown({
       activateHotspot(spot);
       return;
     }
+    clearPlayerAction();
     const path = computeWalkPath(av.x, av.y, spot.walkX, spot.walkY, SEASIDE_COLLISION, 8);
     pathQueueRef.current = path.length > 0 ? path : [{ x: spot.walkX, y: spot.walkY }];
     pendingHotspotRef.current = spot;
     soundEngine.playClick();
   };
 
-  // Keyboard movement + E/Enter interact + Space fishing reel
+  // Keyboard movement + E/Enter interact + Escape stand-up/close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -420,6 +621,9 @@ export function PixelSeasideTown({
           setTrainCutscene(null);
         } else if (activePanelRef.current) {
           setActivePanel(null);
+        } else if (playerActionRef.current) {
+          soundEngine.playClick();
+          clearPlayerActionRef.current();
         } else {
           setMoreMenuOpen(false);
           setEmoteBarOpen(false);
@@ -432,6 +636,7 @@ export function PixelSeasideTown({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
+        clearPlayerActionRef.current();
         keysRef.current.add(k);
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
@@ -478,8 +683,36 @@ export function PixelSeasideTown({
       const av = avatarRef.current;
       const pt = petRef.current;
 
-      // Update player movement when no modal/cutscene blocks input
-      if (!activePanelRef.current && !k404LoungeOpenRef.current && !trainCutsceneRef.current) {
+      // Expire timed physical actions (splash_tide, skip_stone, bell_ring)
+      const curAction = playerActionRef.current;
+      if (curAction?.durationMs !== undefined && now - curAction.startedAt >= curAction.durationMs) {
+        if (curAction.propId === 'fishing_pier_skip') {
+          const backToPierSit: WorldPlayerActionState = {
+            kind: 'sit',
+            x: 416,
+            y: 250,
+            facing: 'left',
+            startedAt: now,
+            label: '🪑 栈桥垂足听海浪',
+            secondaryLabel: '🪨 打水漂',
+            propId: 'fishing_pier',
+          };
+          playerActionRef.current = backToPierSit;
+          setPlayerAction(backToPierSit);
+        } else {
+          playerActionRef.current = null;
+          setPlayerAction(null);
+        }
+      }
+      const activeAction = playerActionRef.current;
+
+      // Update player movement when no modal/cutscene/action locks pose
+      if (activeAction) {
+        av.x = activeAction.x;
+        av.y = activeAction.y;
+        av.facing = activeAction.facing;
+        av.moving = false;
+      } else if (!activePanelRef.current && !k404LoungeOpenRef.current && !trainCutsceneRef.current) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
@@ -593,7 +826,9 @@ export function PixelSeasideTown({
       const bubbleText =
         petBubbleRef.current && now < petBubbleRef.current.until ? petBubbleRef.current.text : null;
 
-      // Render 2x native 1280x720 koi-density seaside scene
+      vfxRef.current.update(dt, activeAction);
+
+      // Render 2x native 1280x720 koi-density seaside scene + Y-sorted interactive props, character & VFX
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext('2d');
@@ -603,21 +838,82 @@ export function PixelSeasideTown({
             timeMs: now,
             skyMode: skyModeRef.current,
             season: seasonRef.current,
-            playerX: av.x,
-            playerY: av.y,
+            // Hide default standing player & pet inside renderSeasideTownScene so we Y-sort
+            // drawInteractiveWorldCharacter, companion pet & boardwalk café/bell props seamlessly!
+            playerX: -200,
+            playerY: -200,
             playerFacing: av.facing,
             playerMoving: av.moving,
             character: characterRef.current,
-            petX: pt.x,
-            petY: pt.y,
+            petX: -200,
+            petY: -200,
             petFacing: pt.facing,
             petState: pt.state,
             pet: petConfigRef.current,
-            petBubbleText: bubbleText,
-            activeEmote: activeEmoteRef.current,
+            petBubbleText: null,
+            activeEmote: null,
             hoveredId: hoveredIdRef.current,
             diggingPoolIndex: diggingPoolRef.current,
           });
+
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          const playerSortY = activeAction ? activeAction.y : av.y;
+          const overlayDrawables: Array<{ y: number; draw: () => void }> = [
+            {
+              y: 256,
+              draw: () =>
+                drawCoastalBrassBell(
+                  ctx,
+                  now,
+                  activeAction?.propId === 'lighthouse',
+                  hoveredIdRef.current === 'lighthouse'
+                ),
+            },
+            {
+              y: 264,
+              draw: () =>
+                drawBoardwalkCafeChair(
+                  ctx,
+                  hoveredIdRef.current === 'cafe' || activeAction?.propId === 'otter_cafe'
+                ),
+            },
+            {
+              y: pt.y,
+              draw: () => {
+                drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
+                if (bubbleText) {
+                  drawPetSpeechBubble(ctx, pt.x, pt.y - 26, bubbleText, now);
+                }
+              },
+            },
+            {
+              y: playerSortY,
+              draw: () => {
+                drawInteractiveWorldCharacter(
+                  ctx,
+                  av.x,
+                  av.y,
+                  characterRef.current,
+                  av.facing,
+                  av.moving,
+                  now,
+                  activeAction
+                );
+                if (activeEmoteRef.current) {
+                  const ex = activeAction ? activeAction.x : av.x;
+                  const ey = activeAction ? activeAction.y : av.y;
+                  drawPlayerEmote(ctx, ex, ey - 46, activeEmoteRef.current, now);
+                }
+              },
+            },
+          ];
+          overlayDrawables.sort((a, b) => a.y - b.y);
+          for (const item of overlayDrawables) {
+            item.draw();
+          }
+          vfxRef.current.render(ctx, now / 1000);
+          ctx.restore();
         }
       }
 
@@ -737,10 +1033,13 @@ export function PixelSeasideTown({
         text: PET_SEASIDE_LINES[Math.floor(Math.random() * PET_SEASIDE_LINES.length)],
         until: performance.now() + 3400,
       };
+      vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '💕 摸摸头～');
       koiRef.current?.burst(x / SEASIDE_W, y / SEASIDE_H, '#f472b6', { count: 14, withPaw: true });
       return;
     }
 
+    // Auto stand-up on empty-floor click!
+    clearPlayerAction();
     // Compute obstacle-avoiding A* path to clicked point or nearest walkable shore/pier spot
     const tx = Math.max(22, Math.min(SEASIDE_W - 22, x));
     const ty = Math.max(232, Math.min(SEASIDE_H - 14, y));
@@ -758,6 +1057,8 @@ export function PixelSeasideTown({
       SEASIDE_WISH_FORTUNES[Math.floor(Math.random() * SEASIDE_WISH_FORTUNES.length)];
     const { save, rewarded } = recordDailySeasideWish(fortune);
     setSeasideSave(save);
+    vfxRef.current.spawnBellWave(581, 244, '✨ 星愿随灯塔光束起航！');
+    vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 16);
     if (rewarded) {
       const nextCoins = addTownHoneyCoins(15);
       setCoins(nextCoins);
@@ -921,6 +1222,42 @@ export function PixelSeasideTown({
               />
             ))}
 
+            {/* Outdoor boardwalk café chair & barrel table quick-sit hitbox */}
+            <rect
+              x="538"
+              y="246"
+              width="36"
+              height="30"
+              rx="4"
+              fill="transparent"
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredId('cafe')}
+              onMouseLeave={() => setHoveredId((prev) => (prev === 'cafe' ? null : prev))}
+              onClick={(e) => {
+                e.stopPropagation();
+                const cafeSpot = SEASIDE_HOTSPOTS.find((s) => s.id === 'cafe');
+                if (cafeSpot) handleHotspotClick(cafeSpot);
+              }}
+            />
+
+            {/* Coastal lighthouse brass bell quick-ring hitbox */}
+            <rect
+              x="568"
+              y="230"
+              width="28"
+              height="34"
+              rx="4"
+              fill="transparent"
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredId('lighthouse')}
+              onMouseLeave={() => setHoveredId((prev) => (prev === 'lighthouse' ? null : prev))}
+              onClick={(e) => {
+                e.stopPropagation();
+                const lhSpot = SEASIDE_HOTSPOTS.find((s) => s.id === 'lighthouse');
+                if (lhSpot) handleHotspotClick(lhSpot);
+              }}
+            />
+
             {/* Compact Arcade-Hall-Style Floating Tags */}
             {visibleTags.map((sp) => {
               const isNear = nearbyId === sp.id;
@@ -1062,8 +1399,53 @@ export function PixelSeasideTown({
         </div>
       )}
 
+      {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
+      {playerAction && !trainCutscene && !activePanel && !k404LoungeOpen && (
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+          <div className="stardew-wood pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 shadow-2xl">
+            <span className="text-xs font-black whitespace-nowrap text-[#3d2210]">
+              {playerAction.label}
+            </span>
+            {playerAction.secondaryLabel && (
+              <button
+                type="button"
+                onClick={handleSecondaryAction}
+                className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+              >
+                {playerAction.secondaryLabel}
+              </button>
+            )}
+            {(playerAction.propId === 'fishing_pier' || playerAction.propId === 'fishing_pier_skip') && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setFishTab('play');
+                  setActivePanel('fishing');
+                }}
+                className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+              >
+                🎣 深海垂钓
+              </button>
+            )}
+            {playerAction.durationMs === undefined && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  clearPlayerAction();
+                }}
+                className="rounded-lg border border-amber-800/40 bg-[#451a03]/15 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#3d2210] transition hover:bg-[#451a03]/25"
+              >
+                起身
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ========== FLOATING TOAST BANNER ========== */}
-      {toastMsg && !trainCutscene && (
+      {toastMsg && !trainCutscene && !playerAction && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,440px)] -translate-x-1/2">
           <div className="stardew-wood rounded-xl px-3.5 py-2 text-center text-xs font-black text-[#3d2210] shadow-xl">
             {toastMsg}

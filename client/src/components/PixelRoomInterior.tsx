@@ -25,6 +25,11 @@ import {
 } from '../lib/character';
 import type { RoomDecorConfig, WorldZone } from '../lib/world';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
+import {
+  drawInteractiveWorldCharacter,
+  WorldInteractionVfxManager,
+  type WorldPlayerActionState,
+} from '../lib/worldInteractions';
 import { drawPetSpeechBubble, getActivePetBubbleText } from '../lib/petEmotes';
 import {
   PLAYER_EMOTES,
@@ -184,7 +189,7 @@ const LIVING_BOXES: HotspotBox[] = [
   { id: 'door', label: '🚪 走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 56, walkX: 56, walkY: 234 },
   { id: 'bookshelf', label: '📚 书架·资料', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 26, walkX: 116, walkY: 224 },
   { id: 'mirror', label: '🪞 换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 20, walkX: 212, walkY: 226 },
-  { id: 'desk', label: '🖥️ 书桌·笔记', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 232 },
+  { id: 'desk', label: '🖥️ 书桌·笔记', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 218 },
   { id: 'window', label: '🪟 切换天气', x: 250, y: 44, w: 96, h: 78, tx: 298, ty: 26, walkX: 298, walkY: 220 },
   { id: 'board', label: '📋 布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 24, walkX: 384, walkY: 224 },
   { id: 'fireplace', label: '🔥 暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
@@ -202,7 +207,7 @@ const LOFT_BOXES: HotspotBox[] = [
   { id: 'toLiving', label: '🪜 回一楼客厅', x: 36, y: 82, w: 74, h: 118, tx: 73, ty: 60, walkX: 80, walkY: 236 },
   { id: 'toArcade', label: '🕹️ 像素游艺厅入口', x: 140, y: 74, w: 72, h: 130, tx: 176, ty: 56, walkX: 176, walkY: 236 },
   { id: 'games', label: '🎮 复古游戏机', x: 218, y: 100, w: 88, h: 98, tx: 262, ty: 84, walkX: 262, walkY: 236 },
-  { id: 'telescope', label: '🔭 观星望远镜', x: 344, y: 40, w: 96, h: 158, tx: 392, ty: 94, walkX: 388, walkY: 236 },
+  { id: 'telescope', label: '🔭 观星望远镜', x: 344, y: 40, w: 96, h: 158, tx: 392, ty: 94, walkX: 368, walkY: 226 },
   { id: 'trophyCase', label: '🏆 探索成就柜', x: 444, y: 84, w: 82, h: 112, tx: 485, ty: 64, walkX: 482, walkY: 238 },
   { id: 'toDorm', label: '🚪 404 诡异宿舍 · 躺平发育', x: 532, y: 80, w: 66, h: 120, tx: 565, ty: 58, walkX: 544, walkY: 238 },
 ];
@@ -211,9 +216,9 @@ const SUNROOM_BOXES: HotspotBox[] = [
   { id: 'toLiving', label: '🚪 回一楼客厅', x: 14, y: 80, w: 56, h: 128, tx: 42, ty: 60, walkX: 56, walkY: 236 },
   { id: 'trophyCase', label: '⚔️ 传奇兵器与奖杯柜', x: 72, y: 82, w: 124, h: 120, tx: 134, ty: 64, walkX: 134, walkY: 232 },
   { id: 'specimenCase', label: '🐚 海洋贝壳与水族柜', x: 198, y: 88, w: 88, h: 114, tx: 242, ty: 70, walkX: 236, walkY: 234 },
-  { id: 'telescope', label: '🔭 穹顶望远镜与星象仪', x: 288, y: 128, w: 98, h: 132, tx: 337, ty: 110, walkX: 326, walkY: 274 },
+  { id: 'telescope', label: '🔭 穹顶望远镜与星象仪', x: 288, y: 128, w: 98, h: 132, tx: 337, ty: 110, walkX: 282, walkY: 236 },
   { id: 'archiveWall', label: '🗂️ K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 58, walkX: 446, walkY: 234 },
-  { id: 'starTea', label: '🍵 星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 516, walkY: 274 },
+  { id: 'starTea', label: '🍵 星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 564, walkY: 266 },
 ];
 
 export function PixelRoomInterior({
@@ -306,6 +311,10 @@ export function PixelRoomInterior({
   const avatarRef = useRef({ x: 300, y: 300, facing: 'right' as 'left' | 'right', moving: false });
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const keysRef = useRef<Set<string>>(new Set());
+  const activeActionRef = useRef<WorldPlayerActionState | null>(null);
+  const [activeAction, setActiveAction] = useState<WorldPlayerActionState | null>(null);
+  const pendingActionRef = useRef<(() => void) | null>(null);
+  const interactionVfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
 
   const petRef = useRef({
     x: 356,
@@ -377,9 +386,89 @@ export function PixelRoomInterior({
     setEmotePickerOpen(false);
     setHoveredId(null);
     setNearbyId(null);
+    pendingActionRef.current = null;
+    activeActionRef.current = null;
+    setActiveAction(null);
+    interactionVfxRef.current.clear();
     pathQueueRef.current = [];
     avatarRef.current = { x: 300, y: 298, facing: 'right', moving: false };
   }, [room]);
+
+  const setPlayerAction = (action: WorldPlayerActionState | null) => {
+    activeActionRef.current = action;
+    setActiveAction(action);
+  };
+
+  const clearActiveAction = () => {
+    pendingActionRef.current = null;
+    if (activeActionRef.current) {
+      activeActionRef.current = null;
+      setActiveAction(null);
+    }
+  };
+
+  const walkAndPerform = (
+    targetX: number,
+    targetY: number,
+    walkFirst: boolean,
+    onArrive: () => void
+  ) => {
+    const av = avatarRef.current;
+    if (!walkFirst || Math.hypot(av.x - targetX, av.y - targetY) <= 14) {
+      pathQueueRef.current = [];
+      pendingActionRef.current = null;
+      onArrive();
+      return;
+    }
+    clearActiveAction();
+    const path = computeWalkPath(av.x, av.y, targetX, targetY, INDOOR_COLLISIONS[room], 8);
+    if (path.length === 0) {
+      onArrive();
+    } else {
+      pathQueueRef.current = path;
+      pendingActionRef.current = onArrive;
+    }
+  };
+
+  const handleActionSecondary = () => {
+    const act = activeActionRef.current;
+    if (!act) return;
+    if (act.propId === 'desk') {
+      soundEngine.playClick();
+      onMarkExplored('desk');
+      setDialogue(null);
+      setActiveModal('desk');
+    } else if (act.propId === 'fireplace') {
+      const next = !stateRef.current.fireOn;
+      setFireOn(next);
+      if (next) {
+        soundEngine.playHeal();
+        interactionVfxRef.current.spawnWarmEmbers(388, 206, 12, '🔥 炉火重新燃旺啦～');
+      } else {
+        soundEngine.playLampSwitch(false);
+        interactionVfxRef.current.spawnFeedbackPill(388, 196, '🪵 炉火已轻轻熄灭', '#cbd5e1');
+      }
+      const updated: WorldPlayerActionState = {
+        ...act,
+        secondaryLabel: next ? '🔥 熄灭炉火' : '🔥 点旺炉火',
+      };
+      setPlayerAction(updated);
+    } else if (act.propId === 'vinyl') {
+      soundEngine.playClick();
+      if (onOpenMusicBox) {
+        onOpenMusicBox();
+      } else {
+        worldBgmEngine.unlock();
+        worldBgmEngine.toggleMute();
+      }
+    } else if (act.propId === 'telescope') {
+      soundEngine.playSecretUnlock();
+      setDialogue(null);
+      setDiscoveredStars(loadTownMeta().discoveredStars);
+      setWishMessage(null);
+      setObservatoryOpen(true);
+    }
+  };
 
   const triggerPlayerEmote = (id: PlayerEmoteId) => {
     const now = performance.now();
@@ -408,16 +497,31 @@ export function PixelRoomInterior({
 
   const triggerHotspot = (id: string, walkFirst = true) => {
     const meta = currentBoxes.find((h) => h.id === id);
-    if (walkFirst && meta && id !== 'bed') {
-      const av = avatarRef.current;
-      pathQueueRef.current = computeWalkPath(
-        av.x,
-        av.y,
-        meta.walkX,
-        meta.walkY,
-        INDOOR_COLLISIONS[room],
-        8
-      );
+    const isCustomPoseHotspot =
+      id === 'desk' ||
+      id === 'fireplace' ||
+      id === 'vinyl' ||
+      id === 'starTea' ||
+      id === 'telescope' ||
+      id === 'bookshelf' ||
+      id === 'board' ||
+      id === 'mural' ||
+      id === 'cat' ||
+      id === 'bed';
+
+    if (!isCustomPoseHotspot) {
+      clearActiveAction();
+      if (walkFirst && meta) {
+        const av = avatarRef.current;
+        pathQueueRef.current = computeWalkPath(
+          av.x,
+          av.y,
+          meta.walkX,
+          meta.walkY,
+          INDOOR_COLLISIONS[room],
+          8
+        );
+      }
     }
 
     switch (id) {
@@ -449,24 +553,62 @@ export function PixelRoomInterior({
         soundEngine.playDoorOpen();
         onChangeZone('living');
         break;
-      case 'bookshelf':
+      case 'bookshelf': {
         soundEngine.playClick();
         onMarkExplored('bookshelf');
         setDialogue(null);
+        const av = avatarRef.current;
+        const face: 'left' | 'right' = 115 >= av.x ? 'right' : 'left';
+        av.facing = face;
+        pathQueueRef.current = [];
+        pendingActionRef.current = null;
+        setPlayerAction({
+          kind: 'telescope_peek',
+          x: av.x,
+          y: av.y,
+          facing: face,
+          startedAt: performance.now(),
+          durationMs: 1100,
+          label: '📚 翻阅藏书中',
+          propId: 'bookshelf',
+        });
+        interactionVfxRef.current.spawnSparkBurst(115, 134, '#fde047', 10, '📚 翻开书卷');
         setActiveModal('bookshelf');
         break;
+      }
       case 'mirror':
         soundEngine.playClick();
         onMarkExplored('dressup');
         setDialogue(null);
         onOpenStudio('character');
         break;
-      case 'desk':
-        soundEngine.playClick();
-        onMarkExplored('desk');
-        setDialogue(null);
-        setActiveModal('desk');
+      case 'desk': {
+        if (activeActionRef.current?.propId === 'desk') {
+          soundEngine.playClick();
+          onMarkExplored('desk');
+          setDialogue(null);
+          setActiveModal('desk');
+          break;
+        }
+        walkAndPerform(212, 218, walkFirst, () => {
+          soundEngine.playClick();
+          onMarkExplored('desk');
+          setDialogue(null);
+          avatarRef.current.facing = 'right';
+          setPlayerAction({
+            kind: 'sit',
+            x: 211,
+            y: 202,
+            facing: 'right',
+            startedAt: performance.now(),
+            label: '🪑 正在书桌前小坐',
+            propId: 'desk',
+            secondaryLabel: '📖 打开笔记',
+          });
+          interactionVfxRef.current.spawnSparkBurst(212, 168, '#fde047', 8, '🪑 落座书桌前');
+        });
         break;
+      }
       case 'games':
         soundEngine.playClick();
         onMarkExplored('games');
@@ -485,6 +627,22 @@ export function PixelRoomInterior({
       }
       case 'mural': {
         soundEngine.playClick();
+        const av = avatarRef.current;
+        const face: 'left' | 'right' = 569 >= av.x ? 'right' : 'left';
+        av.facing = face;
+        pathQueueRef.current = [];
+        pendingActionRef.current = null;
+        setPlayerAction({
+          kind: 'telescope_peek',
+          x: av.x,
+          y: av.y,
+          facing: face,
+          startedAt: performance.now(),
+          durationMs: 1100,
+          label: '🎨 欣赏像素挂画',
+          propId: 'mural',
+        });
+        interactionVfxRef.current.spawnSparkBurst(569, 60, '#f472b6', 10, '🎨 像素挂画灵感✨');
         if (onOpenMuralStudio) {
           setDialogue(null);
           onOpenMuralStudio();
@@ -498,31 +656,70 @@ export function PixelRoomInterior({
         break;
       }
       case 'fireplace': {
-        const next = !fireOn;
-        setFireOn(next);
-        if (next) {
+        if (activeActionRef.current?.propId === 'fireplace') {
+          const isLit = stateRef.current.fireOn;
           soundEngine.playHeal();
-        } else {
-          soundEngine.playLampSwitch(false);
+          if (isLit) {
+            interactionVfxRef.current.spawnWarmEmbers(388, 206, 8);
+          }
+          setDialogue({
+            speaker: isLit ? '暖心砖石壁炉 · 噼啪燃起暖意' : '暖心砖石壁炉 · 炉火已熄',
+            emoji: isLit ? '🔥' : '🪵',
+            text: isLit
+              ? '噼啪噼啪～ 橙红炉火暖融融的！砖缝里隐约刻着一行小字：「宝箱密码线索①：第一位数字是 3」。趁着炉火正旺，也可以直接开火做像素料理哦！'
+              : '壁炉里还留着一缕余温与宁静，随时可以点旺炉火取暖或做热乎乎的像素料理～',
+            actionLabel: onOpenKitchen ? '🍳 打开暖炉像素烹饪厨房 (12道料理)' : undefined,
+            onAction: onOpenKitchen
+              ? () => {
+                  setDialogue(null);
+                  onOpenKitchen();
+                }
+              : undefined,
+          });
+          break;
         }
-        setDialogue({
-          speaker: next ? '暖心砖石壁炉 · 噼啪燃起暖意' : '暖心砖石壁炉 · 炉火已熄',
-          emoji: next ? '🔥' : '🪵',
-          text: next
-            ? '噼啪噼啪～ 橙红炉火重新燃起，暖融融的木柴香气漫遍客厅！砖缝里隐约刻着一行小字：「宝箱密码线索①：第一位数字是 3」。趁着炉火正旺，也可以直接开火做像素料理哦！'
-            : '轻轻拨灭了壁炉里的木炭，只留下一缕余温与宁静，屋里清爽了不少。随时再点一下即可重新点火取暖或做热乎乎的像素料理～',
-          actionLabel: onOpenKitchen ? '🍳 打开暖炉像素烹饪厨房 (12道料理)' : undefined,
-          onAction: onOpenKitchen
-            ? () => {
-                setDialogue(null);
-                onOpenKitchen();
-              }
-            : undefined,
+        walkAndPerform(376, 222, walkFirst, () => {
+          const isLit = stateRef.current.fireOn;
+          soundEngine.playHeal();
+          setDialogue(null);
+          avatarRef.current.facing = 'right';
+          setPlayerAction({
+            kind: 'warm_hands',
+            x: 376,
+            y: 222,
+            facing: 'right',
+            startedAt: performance.now(),
+            label: '🔥 围炉烤手取暖中',
+            propId: 'fireplace',
+            secondaryLabel: isLit ? '🔥 熄灭炉火' : '🔥 点旺炉火',
+          });
+          interactionVfxRef.current.spawnWarmEmbers(
+            388,
+            206,
+            10,
+            isLit ? '🔥 炉火暖烘烘的～' : '🪵 围炉小憩中'
+          );
         });
         break;
       }
-      case 'board':
+      case 'board': {
         soundEngine.playClick();
+        const av = avatarRef.current;
+        const face: 'left' | 'right' = 388 >= av.x ? 'right' : 'left';
+        av.facing = face;
+        pathQueueRef.current = [];
+        pendingActionRef.current = null;
+        setPlayerAction({
+          kind: 'telescope_peek',
+          x: av.x,
+          y: av.y,
+          facing: face,
+          startedAt: performance.now(),
+          durationMs: 1100,
+          label: '📋 查看布告栏',
+          propId: 'board',
+        });
+        interactionVfxRef.current.spawnSparkBurst(388, 72, '#fbbf24', 10, '📋 查看布告栏');
         setDialogue({
           speaker: '墙上木质布告栏 · 访客留言墙',
           emoji: '📮',
@@ -538,7 +735,9 @@ export function PixelRoomInterior({
           },
         });
         break;
+      }
       case 'bed': {
+        clearActiveAction();
         const next = !resting;
         setResting(next);
         pathQueueRef.current = [];
@@ -551,33 +750,68 @@ export function PixelRoomInterior({
         break;
       }
       case 'vinyl': {
-        soundEngine.playClick();
-        if (onOpenMusicBox) {
-          onOpenMusicBox();
-        } else {
-          worldBgmEngine.unlock();
-          worldBgmEngine.toggleMute();
+        if (activeActionRef.current?.propId === 'vinyl') {
+          soundEngine.playClick();
+          if (onOpenMusicBox) {
+            onOpenMusicBox();
+          } else {
+            worldBgmEngine.unlock();
+            worldBgmEngine.toggleMute();
+          }
+          break;
         }
+        walkAndPerform(112, 284, walkFirst, () => {
+          soundEngine.playClick();
+          worldBgmEngine.unlock();
+          setDialogue(null);
+          avatarRef.current.facing = 'left';
+          setPlayerAction({
+            kind: 'dance_groove',
+            x: 112,
+            y: 284,
+            facing: 'left',
+            startedAt: performance.now(),
+            label: '🎵 随黑胶节拍轻晃中',
+            propId: 'vinyl',
+            secondaryLabel: onOpenMusicBox ? '🎹 打开八音盒' : '🎵 切换音乐',
+          });
+          interactionVfxRef.current.spawnBellWave(72, 272, '🎵 黑胶旋律响起～');
+        });
         break;
       }
       case 'telescope': {
-        soundEngine.playSecretUnlock();
-        if (room === 'sunroom') {
+        if (activeActionRef.current?.propId === 'telescope') {
+          soundEngine.playSecretUnlock();
           setDialogue(null);
           setDiscoveredStars(loadTownMeta().discoveredStars);
           setWishMessage(null);
           setObservatoryOpen(true);
           break;
         }
-        const stars = [
-          '透过望远镜看到了璀璨的像素猎户座✨ —— 今日运势：大吉！',
-          '一只流星划过了东东小屋上空🌠 —— 快许个愿望吧！',
-          '远处的像素山谷灯火点点，森林小火车正沿着星光轨道缓缓驶过🚂',
-        ];
-        setDialogue({
-          speaker: '阁楼观星望远镜',
-          emoji: '🔭',
-          text: stars[Math.floor(Math.random() * stars.length)],
+        const isSunroom = room === 'sunroom';
+        const targetX = isSunroom ? 282 : 368;
+        const targetY = isSunroom ? 236 : 226;
+        walkAndPerform(targetX, targetY, walkFirst, () => {
+          soundEngine.playSecretUnlock();
+          setDialogue(null);
+          avatarRef.current.facing = 'right';
+          setPlayerAction({
+            kind: 'telescope_peek',
+            x: targetX,
+            y: targetY,
+            facing: 'right',
+            startedAt: performance.now(),
+            label: '🔭 透过铜望远镜仰望星穹',
+            propId: 'telescope',
+            secondaryLabel: '✨ 打开观星台',
+          });
+          interactionVfxRef.current.spawnSparkBurst(
+            isSunroom ? 336 : 396,
+            isSunroom ? 168 : 146,
+            '#7dd3fc',
+            12,
+            '🔭 璀璨星河映入眼帘✨'
+          );
         });
         break;
       }
@@ -687,34 +921,32 @@ export function PixelRoomInterior({
         break;
       }
       case 'starTea': {
-        soundEngine.playHeal();
-        const nowTs = Date.now();
-        teaSteamUntilRef.current = nowTs + 4000;
-        const starTeas = [
-          '🌌 银河薰衣草星光茶',
-          '✨ 金桂琥珀观星茶',
-          '🌙 蓝莓薄荷午夜花茶',
-          '🍵 现点热抹茶星云奶盖',
-        ];
-        const teaName = starTeas[Math.floor(Math.random() * starTeas.length)];
-        const teaBonus = claimDailySunroomTeaBonus();
-        if (teaBonus.granted) {
-          teaBonusToastUntilRef.current = nowTs + 2400;
-        }
-        const clueRes = discoverTreasureClue('sunroom_prism');
-        const bonusNote = teaBonus.granted
-          ? `今日观星茶歇赏金（第 ${teaBonus.usedToday}/${teaBonus.dailyLimit} 次）+${teaBonus.bonus} 🍯 已入账（当前 ${teaBonus.totalCoins} 🍯）！`
-          : `今日前 ${teaBonus.dailyLimit} 次星茶赏金已领完，不过随时都可以继续在星穹展馆免费品茗读古籍哟～`;
-        setDialogue({
-          speaker: clueRes.newlyFound
-            ? '🍵 星夜观星茶座 · 发现星穹线索④！'
+        walkAndPerform(564, 266, walkFirst, () => {
+          soundEngine.playHeal();
+          setDialogue(null);
+          const nowTs = Date.now();
+          teaSteamUntilRef.current = nowTs + 4000;
+          const teaBonus = claimDailySunroomTeaBonus();
+          const clueRes = discoverTreasureClue('sunroom_prism');
+          avatarRef.current.facing = 'left';
+          setPlayerAction({
+            kind: 'sip_tea',
+            x: 592,
+            y: 244,
+            facing: 'left',
+            startedAt: performance.now(),
+            label: '🍵 品茶赏星中',
+            propId: 'starTea',
+            cupColor: '#fde68a',
+          });
+          const feedbackText = clueRes.newlyFound
+            ? teaBonus.granted
+              ? `✨ 发现星穹线索④！+${teaBonus.bonus} 🍯`
+              : '✨ 发现星穹线索④！已入藏宝图'
             : teaBonus.granted
-              ? `🍵 星夜观星茶座 · +${teaBonus.bonus} 🍯 每日星茶赏金`
-              : '🍵 星夜观星茶座',
-          emoji: '🍵',
-          text: clueRes.newlyFound
-            ? `星灯摇曳、茶香袅袅～ 端起一杯「${teaName}」时，穹顶棱镜折射出璀璨铭文：「${clueRes.clue?.clueText}」（已记入✨秘宝藏宝图！）${bonusNote}`
-            : `星灯摇曳、茶香袅袅～ 在天象古籍架旁为你斟好了一杯「${teaName}」，温润茶雾与星尘一同升腾。${bonusNote}`,
+              ? `🍵 暖茶入喉 +${teaBonus.bonus} 🍯`
+              : '🍵 星茶氤氲 · 悠然赏星～';
+          interactionVfxRef.current.spawnHeartBurst(588, 232, 7, feedbackText);
         });
         break;
       }
@@ -727,6 +959,24 @@ export function PixelRoomInterior({
         petFollowUntilRef.current = Date.now() + 8000;
         petPauseUntilRef.current = 0;
         petRef.current.state = 'happy';
+
+        const av = avatarRef.current;
+        const petPos = petRef.current;
+        const cuddleFacing: 'left' | 'right' = petPos.x >= av.x ? 'right' : 'left';
+        av.facing = cuddleFacing;
+        pathQueueRef.current = [];
+        pendingActionRef.current = null;
+        setPlayerAction({
+          kind: 'pet_cuddle',
+          x: av.x,
+          y: av.y,
+          facing: cuddleFacing,
+          startedAt: performance.now(),
+          durationMs: 900,
+          label: '🐾 贴贴萌宠中',
+          propId: 'cat',
+        });
+        interactionVfxRef.current.spawnHeartBurst(petPos.x, petPos.y, 7, '❤️ 蹭蹭好开心～');
 
         const spMeta = PET_SPECIES_OPTIONS.find((s) => s.id === pet.species) || PET_SPECIES_OPTIONS[0];
         const soundWord =
@@ -805,6 +1055,9 @@ export function PixelRoomInterior({
         if (resting) {
           setResting(false);
         }
+        if (activeActionRef.current) {
+          clearActiveAction();
+        }
         return;
       }
 
@@ -824,6 +1077,7 @@ export function PixelRoomInterior({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         if (resting) setResting(false);
+        clearActiveAction();
         pathQueueRef.current = [];
         keysRef.current.add(k);
       } else if ((k === 'e' || k === ' ' || k === 'enter') && nearbyId) {
@@ -849,8 +1103,14 @@ export function PixelRoomInterior({
   useEffect(() => {
     let raf = 0;
     let lastNearbyCheck = 0;
+    let lastTimeMs = 0;
 
     const loop = (timeMs: number) => {
+      const dt = lastTimeMs > 0 ? Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) / 1000)) : 1 / 60;
+      lastTimeMs = timeMs;
+      const timeSec = timeMs / 1000;
+      const perfNow = performance.now();
+
       const s = stateRef.current;
       const keys = keysRef.current;
       const av = avatarRef.current;
@@ -868,6 +1128,11 @@ export function PixelRoomInterior({
 
       if (dx !== 0 || dy !== 0) {
         pathQueueRef.current = [];
+        pendingActionRef.current = null;
+        if (activeActionRef.current) {
+          activeActionRef.current = null;
+          setActiveAction(null);
+        }
         const res = moveWithCollision(av.x, av.y, dx, dy, colMap);
         av.x = res.x;
         av.y = res.y;
@@ -903,9 +1168,32 @@ export function PixelRoomInterior({
             }
           }
         }
+        if (pathQueueRef.current.length === 0 && pendingActionRef.current) {
+          const arriveFn = pendingActionRef.current;
+          pendingActionRef.current = null;
+          av.moving = false;
+          arriveFn();
+        }
       } else {
         av.moving = false;
+        if (pendingActionRef.current) {
+          const arriveFn = pendingActionRef.current;
+          pendingActionRef.current = null;
+          arriveFn();
+        }
       }
+
+      // Expire timed physical actions (e.g. pet_cuddle, brief bookshelf/board/mural peek)
+      if (
+        activeActionRef.current?.durationMs &&
+        perfNow - activeActionRef.current.startedAt >= activeActionRef.current.durationMs
+      ) {
+        activeActionRef.current = null;
+        setActiveAction(null);
+      }
+
+      // Update physical interaction particles, rings & floating feedback pills
+      interactionVfxRef.current.update(dt, activeActionRef.current);
 
       // 2. Update Autonomous Roaming Pet AI with collision blocking
       const now = Date.now();
@@ -1095,19 +1383,38 @@ export function PixelRoomInterior({
           ctx.fillText('z', 602, Math.round(142 - ((zFloat + 12) % 24)));
         }
 
-        // Depth-sort character & roaming pet
+        // Depth-sort character (with physical action poses!) & roaming pet
+        const curAction = activeActionRef.current;
+        const charSortY = curAction ? curAction.y : av.y;
         if (s.resting) {
           drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs);
-        } else if (pt.y < av.y) {
+        } else if (pt.y < charSortY) {
           drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs);
-          drawWorldCharacter(ctx, av.x, av.y, s.character, av.facing, av.moving, timeMs);
+          drawInteractiveWorldCharacter(
+            ctx,
+            av.x,
+            av.y,
+            s.character,
+            av.facing,
+            av.moving,
+            timeMs,
+            curAction
+          );
         } else {
-          drawWorldCharacter(ctx, av.x, av.y, s.character, av.facing, av.moving, timeMs);
+          drawInteractiveWorldCharacter(
+            ctx,
+            av.x,
+            av.y,
+            s.character,
+            av.facing,
+            av.moving,
+            timeMs,
+            curAction
+          );
           drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs);
         }
 
         // Floating red pixel heart when petting + autonomous cute speech/emote bubble!
-        const perfNow = performance.now();
         const isPettingNow = now < s.petHeartUntil || perfNow < petHeartUntilRef.current;
         if (isPettingNow) {
           const fromState = now < s.petHeartUntil;
@@ -1138,11 +1445,18 @@ export function PixelRoomInterior({
           if (timeMs >= activeEmoteRef.current.expiresAt) {
             activeEmoteRef.current = null;
           } else {
-            const drawCharX = s.resting && s.room === 'living' ? 575 : av.x;
-            const drawCharY = s.resting && s.room === 'living' ? 198 : av.y;
+            const drawCharX = s.resting && s.room === 'living' ? 575 : curAction ? curAction.x : av.x;
+            const drawCharY = s.resting && s.room === 'living' ? 198 : curAction ? curAction.y : av.y;
             drawPlayerEmote(ctx, drawCharX, drawCharY, activeEmoteRef.current, timeMs);
           }
         }
+
+        // Physical interaction VFX (hearts, warm embers, musical notes, sparkles, steam & crisp feedback pills)
+        ctx.save();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        interactionVfxRef.current.render(ctx, timeSec);
+        ctx.restore();
 
         // Rising pixel star-tea steam & starlight sparkles above far-right Observatory Tea Desk (4s animation)
         if (s.room === 'sunroom') {
@@ -1234,6 +1548,7 @@ export function PixelRoomInterior({
 
   const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {
     if (resting) setResting(false);
+    clearActiveAction();
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const pt = svg.createSVGPoint();
@@ -2168,6 +2483,32 @@ export function PixelRoomInterior({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Compact Floating Physical-Action Status Pill (Persistent Poses) */}
+      {activeAction && !activeAction.durationMs && !resting && !dialogue && (
+        <div className="stardew-wood fixed bottom-14 left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#8c5a2b] px-3 py-1.5 shadow-xl md:bottom-4">
+          <span className="truncate text-xs font-black text-[#3d2210]">{activeAction.label}</span>
+          {activeAction.secondaryLabel && (
+            <button
+              type="button"
+              onClick={handleActionSecondary}
+              className="stardew-btn inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap"
+            >
+              {activeAction.secondaryLabel}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              clearActiveAction();
+            }}
+            className="inline-flex shrink-0 items-center rounded-full border border-[#8c5a2b]/70 bg-[#fff5d6] px-2.5 py-0.5 text-[11px] font-black text-[#6b3e1f] transition hover:bg-[#fde68a]"
+          >
+            起身
+          </button>
         </div>
       )}
 
