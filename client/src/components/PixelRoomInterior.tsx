@@ -138,16 +138,16 @@ function claimDailySunroomTeaBonus(): {
   };
 }
 
-function measureSvgLabelWidth(text: string): number {
+function measureSvgLabelWidth(text: string, fontSize = 5.0): number {
   let units = 0;
   for (const ch of text) {
-    units += /[\u0020-\u007e]/.test(ch) ? 5.6 : 9.6;
+    units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.58 : fontSize * 1.05;
   }
-  return Math.max(76, Math.ceil(units + 18));
+  return Math.max(32, Math.ceil(units + 9));
 }
 
 const LIVING_BOXES: HotspotBox[] = [
-  { id: 'door', label: '🚪 走出小屋', x: 30, y: 74, w: 44, h: 124, tx: 54, ty: 52, walkX: 56, walkY: 234 },
+  { id: 'door', label: '🚪 走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 56, walkX: 56, walkY: 234 },
   { id: 'bookshelf', label: '📚 书架·资料', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 26, walkX: 116, walkY: 224 },
   { id: 'mirror', label: '🪞 换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 20, walkX: 212, walkY: 226 },
   { id: 'desk', label: '🖥️ 书桌·笔记', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 232 },
@@ -156,7 +156,7 @@ const LIVING_BOXES: HotspotBox[] = [
   { id: 'fireplace', label: '🔥 暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
   { id: 'toLoft', label: '🪜 上二楼阁楼', x: 446, y: 20, w: 60, h: 180, tx: 476, ty: 68, walkX: 476, walkY: 228 },
   { id: 'lamp', label: '💡 台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 54, walkX: 524, walkY: 236 },
-  { id: 'mural', label: '🎨 像素挂画 · 点击创作', x: 542, y: 32, w: 54, h: 54, tx: 562, ty: 12, walkX: 548, walkY: 236 },
+  { id: 'mural', label: '🎨 像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 569, ty: 18, walkX: 548, walkY: 236 },
   { id: 'bed', label: '🛏️ 躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 576, ty: 130, walkX: 548, walkY: 258 },
   { id: 'vinyl', label: '🎵 唱片机·八音盒', x: 34, y: 252, w: 68, h: 68, tx: 68, ty: 232, walkX: 112, walkY: 284 },
   { id: 'toDungeon', label: '🐾 福瑞的地牢冒险', x: 132, y: 282, w: 56, h: 36, tx: 160, ty: 262, walkX: 160, walkY: 282 },
@@ -173,7 +173,7 @@ const LOFT_BOXES: HotspotBox[] = [
 ];
 
 const SUNROOM_BOXES: HotspotBox[] = [
-  { id: 'toLiving', label: '🚪 回一楼客厅', x: 34, y: 80, w: 54, h: 116, tx: 62, ty: 58, walkX: 76, walkY: 236 },
+  { id: 'toLiving', label: '🚪 回一楼客厅', x: 36, y: 80, w: 50, h: 128, tx: 61, ty: 60, walkX: 76, walkY: 236 },
   { id: 'teaTable', label: '☕ 阳光花茶桌', x: 254, y: 210, w: 124, h: 52, tx: 316, ty: 186, walkX: 316, walkY: 276 },
   { id: 'flowers', label: '🌺 花卉杂交温室', x: 418, y: 112, w: 172, h: 90, tx: 504, ty: 96, walkX: 484, walkY: 248 },
 ];
@@ -1127,19 +1127,19 @@ export function PixelRoomInterior({
   const weatherName = skyMode === 'day' ? '晴朗午后' : skyMode === 'sunset' ? '温柔黄昏' : '星空雨夜';
   const roomTitle = room === 'living' ? '🛋️ 一楼客厅' : room === 'loft' ? '🎮 二楼阁楼' : '🌿 阳光花房';
   const visibleTags = currentBoxes.filter(
-    (b) => showAllTags || hoveredId === b.id || nearbyId === b.id || b.id === 'toDorm' || b.id === 'toDungeon'
+    (b) => showAllTags || hoveredId === b.id || nearbyId === b.id
   );
 
   const hasMobileBadge = unclaimedAchievements > 0 || dailyFortuneReady;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#1a1410]">
-      {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, full-bleed cover on >= md */}
+      {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, distortion-free exact 16:9 cover on >= md (0px hitbox drift!) */}
       <div
         ref={stageScrollRef}
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:block md:overflow-hidden"
       >
-        <div className="relative aspect-video h-full min-w-full shrink-0 md:absolute md:top-1/2 md:left-1/2 md:min-h-full md:min-w-full md:-translate-x-1/2 md:-translate-y-1/2">
+        <div className="relative aspect-video h-full shrink-0 md:absolute md:top-1/2 md:left-1/2 md:h-auto md:w-[max(100vw,calc(100dvh*16/9))] md:-translate-x-1/2 md:-translate-y-1/2">
         <canvas
           ref={canvasRef}
           width={HIRES_W}
@@ -1148,7 +1148,7 @@ export function PixelRoomInterior({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        <svg viewBox="0 0 640 360" className="absolute inset-0 h-full w-full">
+        <svg viewBox="0 0 640 360" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           {/* Floor click-to-walk & click-to-pet */}
           <rect x="0" y="192" width="640" height="168" fill="transparent" onClick={handleFloorClick} className="cursor-pointer" />
 
@@ -1172,11 +1172,12 @@ export function PixelRoomInterior({
             />
           ))}
 
-          {/* Floating In-World Wooden / Atmospheric Labels */}
+          {/* Floating In-World Compact Arcade-Scale Labels (exact 1:1 visual parity with Arcade Hall) */}
           {!resting &&
             visibleTags.map((tag) => {
               const isNear = nearbyId === tag.id;
               const isHovered = hoveredId === tag.id;
+              const isFocused = isHovered || isNear;
               const baseLabel =
                 tag.id === 'fireplace'
                   ? fireOn
@@ -1184,16 +1185,19 @@ export function PixelRoomInterior({
                     : '🪵 点燃壁炉'
                   : tag.label;
               const text = isNear ? `${baseLabel} [E]` : baseLabel;
-              const boxW = measureSvgLabelWidth(text);
-              const clampedX = Math.max(boxW / 2 + 38, Math.min(602 - boxW / 2, tag.tx));
+              const fs = isFocused ? 5.3 : 4.9;
+              const boxH = isFocused ? 11.5 : 10.5;
+              const boxW = measureSvgLabelWidth(text, fs);
+              const clampedX = Math.max(boxW / 2 + 10, Math.min(630 - boxW / 2, tag.tx));
+              const pillY = Math.max(4, Math.min(344, tag.ty + 6));
               const isDorm = tag.id === 'toDorm';
 
               if (isDorm) {
-                const borderCol = isHovered || isNear ? '#f43f5e' : '#c084fc';
+                const borderCol = isFocused ? '#f43f5e' : '#c084fc';
                 return (
                   <g
                     key={tag.id}
-                    className="anim-bob cursor-pointer"
+                    className="cursor-pointer"
                     onMouseEnter={() => setHoveredId(tag.id)}
                     onMouseLeave={() => setHoveredId(null)}
                     onClick={(e) => {
@@ -1202,42 +1206,37 @@ export function PixelRoomInterior({
                     }}
                   >
                     <rect
-                      x={clampedX - boxW / 2 - 1}
-                      y={tag.ty - 1}
-                      width={boxW + 2}
-                      height="22"
-                      rx="4"
-                      fill="#2e1065"
-                      stroke={borderCol}
-                      strokeWidth="1.4"
+                      x={clampedX - boxW / 2 + 0.8}
+                      y={pillY + 1}
+                      width={boxW}
+                      height={boxH}
+                      rx="2.6"
+                      fill="#070412"
+                      opacity="0.55"
                     />
                     <rect
-                      x={clampedX - boxW / 2 + 1.5}
-                      y={tag.ty + 1.5}
-                      width={boxW - 3}
-                      height="17"
-                      rx="2.5"
+                      x={clampedX - boxW / 2}
+                      y={pillY}
+                      width={boxW}
+                      height={boxH}
+                      rx="2.6"
                       fill="#140624"
-                    />
-                    <rect
-                      x={clampedX - boxW / 2 + 4}
-                      y={tag.ty + 1.5}
-                      width={boxW - 8}
-                      height="1.5"
-                      fill="#f43f5e"
-                      opacity="0.85"
+                      fillOpacity="0.92"
+                      stroke={borderCol}
+                      strokeWidth={isFocused ? '1' : '0.65'}
                     />
                     <polygon
-                      points={`${clampedX - 4},${tag.ty + 21} ${clampedX + 4},${tag.ty + 21} ${clampedX},${tag.ty + 26}`}
+                      points={`${clampedX - 2.2},${pillY + boxH} ${clampedX + 2.2},${pillY + boxH} ${clampedX},${pillY + boxH + 2.6}`}
                       fill={borderCol}
                     />
                     <text
                       x={clampedX}
-                      y={tag.ty + 13.5}
+                      y={pillY + boxH * 0.69}
                       textAnchor="middle"
-                      fontSize="9.1"
-                      fontWeight="bold"
+                      fontSize={fs}
+                      fontWeight="800"
                       fill="#fef08a"
+                      style={{ userSelect: 'none' }}
                     >
                       {text}
                     </text>
@@ -1248,7 +1247,7 @@ export function PixelRoomInterior({
               return (
                 <g
                   key={tag.id}
-                  className="anim-bob cursor-pointer"
+                  className="cursor-pointer"
                   onMouseEnter={() => setHoveredId(tag.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onClick={(e) => {
@@ -1256,19 +1255,38 @@ export function PixelRoomInterior({
                     triggerHotspot(tag.id);
                   }}
                 >
-                  <rect x={clampedX - boxW / 2} y={tag.ty} width={boxW} height="20" rx="3" fill="#593318" />
-                  <rect x={clampedX - boxW / 2 + 2} y={tag.ty + 2} width={boxW - 4} height="16" rx="2" fill="#fef3c7" />
+                  <rect
+                    x={clampedX - boxW / 2 + 0.8}
+                    y={pillY + 1}
+                    width={boxW}
+                    height={boxH}
+                    rx="2.6"
+                    fill="#1a0d04"
+                    opacity="0.45"
+                  />
+                  <rect
+                    x={clampedX - boxW / 2}
+                    y={pillY}
+                    width={boxW}
+                    height={boxH}
+                    rx="2.6"
+                    fill="#fef3c7"
+                    fillOpacity={isFocused ? '0.96' : '0.88'}
+                    stroke={isFocused ? '#b45309' : '#78350f'}
+                    strokeWidth={isFocused ? '0.95' : '0.65'}
+                  />
                   <polygon
-                    points={`${clampedX - 4},${tag.ty + 20} ${clampedX + 4},${tag.ty + 20} ${clampedX},${tag.ty + 25}`}
-                    fill="#593318"
+                    points={`${clampedX - 2.2},${pillY + boxH} ${clampedX + 2.2},${pillY + boxH} ${clampedX},${pillY + boxH + 2.6}`}
+                    fill={isFocused ? '#b45309' : '#78350f'}
                   />
                   <text
                     x={clampedX}
-                    y={tag.ty + 13.5}
+                    y={pillY + boxH * 0.69}
                     textAnchor="middle"
-                    fontSize="9.2"
-                    fontWeight="bold"
+                    fontSize={fs}
+                    fontWeight="800"
                     fill="#451a03"
+                    style={{ userSelect: 'none' }}
                   >
                     {text}
                   </text>
@@ -1278,6 +1296,7 @@ export function PixelRoomInterior({
 
           {/* Subtle ambient gallery tag under the Living Room 16×16 Pixel Mural */}
           {!resting &&
+            showAllTags &&
             room === 'living' &&
             !visibleTags.some((t) => t.id === 'mural') && (
               <g
@@ -1289,9 +1308,8 @@ export function PixelRoomInterior({
                   triggerHotspot('mural');
                 }}
               >
-                <rect x="539" y="85" width="60" height="14" rx="3" fill="#593318" />
-                <rect x="540.5" y="86.5" width="57" height="11" rx="2" fill="#fffbeb" />
-                <text x="569" y="94.5" textAnchor="middle" fontSize="7.4" fontWeight="bold" fill="#78350f">
+                <rect x="548" y="86" width="42" height="10" rx="2.4" fill="#fffbeb" stroke="#78350f" strokeWidth="0.65" />
+                <text x="569" y="92.8" textAnchor="middle" fontSize="4.8" fontWeight="800" fill="#78350f">
                   🎨 像素挂画
                 </text>
               </g>
@@ -1299,9 +1317,8 @@ export function PixelRoomInterior({
 
           {resting && (
             <g className="anim-bob cursor-pointer" onClick={() => triggerHotspot('bed', false)}>
-              <rect x="524" y="100" width="96" height="22" rx="3" fill="#593318" />
-              <rect x="526" y="102" width="92" height="18" rx="2" fill="#fde047" />
-              <text x="572" y="114.5" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#451a03">
+              <rect x="546" y="106" width="54" height="12" rx="2.6" fill="#fde047" stroke="#593318" strokeWidth="0.9" />
+              <text x="573" y="114" textAnchor="middle" fontSize="5.4" fontWeight="800" fill="#451a03">
                 ☀️ 点击起床
               </text>
             </g>
@@ -1751,6 +1768,21 @@ export function PixelRoomInterior({
 
       {/* ========== DESKTOP COLLAPSIBLE TOP-RIGHT STARDEW HUD (>= 768px) ========== */}
       <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            setShowAllTags((v) => !v);
+          }}
+          title="显示或隐藏所有室内家具互动标签"
+          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black ${
+            showAllTags ? 'ring-2 ring-amber-700' : ''
+          }`}
+        >
+          <Compass className="h-3.5 w-3.5 text-amber-800" />
+          <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
+        </button>
+
         <button
           type="button"
           onClick={() => {

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
+  Compass,
   DoorOpen,
   Map as MapIcon,
   Menu,
@@ -188,6 +189,7 @@ export function PixelOutdoorWorld({
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
+  const [showAllTags, setShowAllTags] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -999,14 +1001,99 @@ export function PixelOutdoorWorld({
 
   const hasMobileBadge = unclaimedAchievements > 0 || dailyFortuneReady;
 
+  const measureCompactOutdoorTagWidth = (text: string, fontSize = 5.0): number => {
+    let units = 0;
+    for (const ch of text) {
+      units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.58 : fontSize * 1.05;
+    }
+    return Math.max(34, Math.ceil(units + 9));
+  };
+
+  const renderOutdoorTag = (opts: {
+    id: string;
+    cx: number;
+    y: number;
+    text: string;
+    fill?: string;
+    stroke?: string;
+    textColor?: string;
+    onClick?: () => void;
+    pointer?: boolean;
+  }) => {
+    const isHovered = hovered === opts.id;
+    if (!showAllTags && !isHovered) return null;
+    const fs = isHovered ? 5.3 : 4.9;
+    const boxH = isHovered ? 11.5 : 10.5;
+    const boxW = measureCompactOutdoorTagWidth(opts.text, fs);
+    const clampedX = Math.max(boxW / 2 + 8, Math.min(632 - boxW / 2, opts.cx));
+    const fill = opts.fill ?? '#fef3c7';
+    const stroke = opts.stroke ?? '#78350f';
+    const textColor = opts.textColor ?? '#451a03';
+    return (
+      <g
+        key={`otag-${opts.id}`}
+        className={opts.onClick ? 'cursor-pointer' : undefined}
+        pointerEvents={opts.onClick ? undefined : 'none'}
+        onMouseEnter={opts.onClick ? () => setHovered(opts.id) : undefined}
+        onMouseLeave={opts.onClick ? () => setHovered(null) : undefined}
+        onClick={
+          opts.onClick
+            ? (e) => {
+                e.stopPropagation();
+                opts.onClick!();
+              }
+            : undefined
+        }
+      >
+        <rect
+          x={clampedX - boxW / 2 + 0.8}
+          y={opts.y + 1}
+          width={boxW}
+          height={boxH}
+          rx="2.6"
+          fill="#1a0d04"
+          opacity="0.45"
+        />
+        <rect
+          x={clampedX - boxW / 2}
+          y={opts.y}
+          width={boxW}
+          height={boxH}
+          rx="2.6"
+          fill={fill}
+          fillOpacity={isHovered ? '0.96' : '0.88'}
+          stroke={stroke}
+          strokeWidth={isHovered ? '0.95' : '0.65'}
+        />
+        {opts.pointer !== false && (
+          <polygon
+            points={`${clampedX - 2.2},${opts.y + boxH} ${clampedX + 2.2},${opts.y + boxH} ${clampedX},${opts.y + boxH + 2.5}`}
+            fill={stroke}
+          />
+        )}
+        <text
+          x={clampedX}
+          y={opts.y + boxH * 0.69}
+          textAnchor="middle"
+          fontSize={fs}
+          fontWeight="800"
+          fill={textColor}
+          style={{ userSelect: 'none' }}
+        >
+          {opts.text}
+        </text>
+      </g>
+    );
+  };
+
   return (
     <div className={`relative h-full w-full overflow-hidden bg-[#1a1410] ${entering ? 'anim-cabin-enter' : ''}`}>
-      {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, full-bleed cover on >= md */}
+      {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, distortion-free exact 16:9 cover on >= md (0px hitbox drift!) */}
       <div
         ref={stageScrollRef}
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:block md:overflow-hidden"
       >
-        <div className="relative aspect-video h-full min-w-full shrink-0 md:absolute md:top-1/2 md:left-1/2 md:min-h-full md:min-w-full md:-translate-x-1/2 md:-translate-y-1/2">
+        <div className="relative aspect-video h-full shrink-0 md:absolute md:top-1/2 md:left-1/2 md:h-auto md:w-[max(100vw,calc(100dvh*16/9))] md:-translate-x-1/2 md:-translate-y-1/2">
         <canvas
           ref={canvasRef}
           width={HIRES_W}
@@ -1015,8 +1102,8 @@ export function PixelOutdoorWorld({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Crisp interactive hitboxes & floating wooden in-world labels */}
-        <svg viewBox="0 0 640 360" className="absolute inset-0 h-full w-full">
+        {/* Crisp interactive hitboxes & floating compact arcade-scale labels */}
+        <svg viewBox="0 0 640 360" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           {/* Open-sky click target: launches an interactive pixel firework right where you click! */}
           <rect
             x="0"
@@ -1057,81 +1144,69 @@ export function PixelOutdoorWorld({
             }}
           />
 
-          {/* YARD HITBOXES */}
+          {/* YARD HITBOXES (1:1 synced with hiResOutdoorProps.ts 1280x720 ÷ 2) */}
           {zone === 'yard' && (
             <>
+              {/* Timber Cabin + Oak Front Door (drawn x=428..852, y=160..496 -> 214..426, 80..248) */}
               <rect
-                x="216"
-                y="96"
-                width="174"
-                height="152"
+                x="214"
+                y="80"
+                width="212"
+                height="168"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('cabin')}
                 onMouseLeave={() => setHovered(null)}
                 onClick={handleEnterCabin}
               />
-              {onOpenDailyQuests && (
-                <>
-                  <rect
-                    x="392"
-                    y="206"
-                    width="44"
-                    height="56"
-                    fill="transparent"
-                    className="cursor-pointer"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      onOpenDailyQuests();
-                    }}
-                  />
-                  <g
-                    className="anim-bob cursor-pointer"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      onOpenDailyQuests();
-                    }}
-                  >
-                    <rect x="386" y="180" width="96" height="20" rx="3" fill="#7c2d12" />
-                    <rect x="388" y="182" width="92" height="16" rx="2" fill="#fef3c7" />
-                    <polygon points="410,200 418,200 414,205" fill="#7c2d12" />
-                    <text x="434" y="193.5" textAnchor="middle" fontSize="9" fontWeight="bold" fill="#451a03">
-                      📜 邮筒·每日悬赏
-                    </text>
-                  </g>
-                </>
-              )}
-              <g className="anim-bob cursor-pointer" onClick={handleEnterCabin}>
-                <rect x="262" y="54" width="116" height="22" rx="3" fill="#593318" />
-                <rect x="264" y="56" width="112" height="18" rx="2" fill="#fef3c7" />
-                <polygon points="315,76 325,76 320,82" fill="#593318" />
-                <text x="320" y="69" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#451a03">
-                  ▶ 点击推门进屋
-                </text>
-              </g>
-              {/* Mailbox */}
+              {renderOutdoorTag({
+                id: 'cabin',
+                cx: 320,
+                y: 66,
+                text: '▶ 推门进屋',
+                onClick: handleEnterCabin,
+              })}
+              {/* Curved-Hood Red Pixel Mailbox (drawn x=776..824, y=462..544 -> 388..412, 231..272) */}
               <rect
-                x="384"
-                y="226"
-                width="34"
-                height="48"
+                x="386"
+                y="228"
+                width="28"
+                height="46"
                 fill="transparent"
                 className="cursor-pointer"
+                onMouseEnter={() => setHovered('dailyQuests')}
+                onMouseLeave={() => setHovered(null)}
                 onClick={() => {
                   soundEngine.playClick();
-                  setDialogue({
-                    speaker: '门前小信箱',
-                    emoji: '📮',
-                    text: `欢迎来到${siteTitle || '东东的小屋'}！屋里有 ${stats?.noteCount ?? 0} 篇笔记、${stats?.resourceCount ?? 0} 份资料、${stats?.gameCount ?? 0} 个游戏名片，快推门进来吧！`,
-                  });
+                  if (onOpenDailyQuests) {
+                    onOpenDailyQuests();
+                  } else {
+                    setDialogue({
+                      speaker: '门前小信箱',
+                      emoji: '📮',
+                      text: `欢迎来到${siteTitle || '东东的小屋'}！屋里有 ${stats?.noteCount ?? 0} 篇笔记、${stats?.resourceCount ?? 0} 份资料、${stats?.gameCount ?? 0} 个游戏名片，快推门进来吧！`,
+                    });
+                  }
                 }}
               />
-              {/* Apple tree */}
+              {onOpenDailyQuests &&
+                renderOutdoorTag({
+                  id: 'dailyQuests',
+                  cx: 400,
+                  y: 214,
+                  text: '📜 邮筒·悬赏',
+                  stroke: '#7c2d12',
+                  onClick: () => {
+                    soundEngine.playClick();
+                    onOpenDailyQuests();
+                  },
+                })}
+              {/* Sculpted Apple Tree (drawn cx=1088, groundY=464 -> cx=544, groundY=232) */}
               <rect
-                x="504"
-                y="148"
-                width="80"
-                height="86"
+                x="496"
+                y="138"
+                width="96"
+                height="96"
                 fill="transparent"
                 className="cursor-pointer"
                 onClick={() => {
@@ -1155,83 +1230,82 @@ export function PixelOutdoorWorld({
                 return (
                   <rect
                     key={idx}
-                    x={210 + col * 78}
-                    y={206 + row * 30}
-                    width="66"
-                    height="26"
+                    x={212 + col * 78}
+                    y={210 + row * 30}
+                    width="62"
+                    height="24"
                     fill="transparent"
                     className="cursor-pointer"
                     onClick={() => handleCropClick(idx)}
                   />
                 );
               })}
-              <g className="anim-bob" pointerEvents="none">
-                <rect
-                  x={farmState.autoManaged ? 202 : 226}
-                  y="172"
-                  width={farmState.autoManaged ? 240 : 192}
-                  height="20"
-                  rx="3"
-                  fill={farmState.autoManaged ? '#14532d' : '#593318'}
-                />
-                <rect
-                  x={farmState.autoManaged ? 204 : 228}
-                  y="174"
-                  width={farmState.autoManaged ? 236 : 188}
-                  height="16"
-                  rx="2"
-                  fill={farmState.autoManaged ? '#dcfce7' : '#fef3c7'}
-                />
-                <text
-                  x="322"
-                  y="185.5"
-                  textAnchor="middle"
-                  fontSize="8.8"
-                  fontWeight="bold"
-                  fill={farmState.autoManaged ? '#14532d' : '#451a03'}
-                >
-                  {farmState.autoManaged
-                    ? `🤖 托管中 · ${getFarmGrowthSummary(farmState).shortLabel} · 躺赚 +${farmState.autoEarnedCoins}🍯`
-                    : `🌾 ${getFarmGrowthSummary(farmState).shortLabel} · 点击浇水收获`}
-                </text>
-              </g>
+              {renderOutdoorTag({
+                id: 'farmStatus',
+                cx: 322,
+                y: 184,
+                text: farmState.autoManaged
+                  ? `🤖 托管中·${getFarmGrowthSummary(farmState).shortLabel} +${farmState.autoEarnedCoins}🍯`
+                  : `🌾 ${getFarmGrowthSummary(farmState).shortLabel}·点击浇水`,
+                fill: farmState.autoManaged ? '#dcfce7' : '#fef3c7',
+                stroke: farmState.autoManaged ? '#14532d' : '#78350f',
+                textColor: farmState.autoManaged ? '#14532d' : '#451a03',
+                pointer: false,
+              })}
             </>
           )}
 
-          {/* POND HITBOXES */}
+          {/* POND HITBOXES (1:1 synced with hiResOutdoorProps.ts) */}
           {zone === 'pond' && (
             <>
-              <rect
-                x="336"
-                y="200"
-                width="160"
-                height="84"
-                fill="transparent"
-                className="cursor-pointer"
-                onClick={handleCastFishing}
-              />
-              <g className="anim-bob cursor-pointer" onClick={handleCastFishing}>
-                <rect x="336" y="168" width="118" height="20" rx="3" fill="#593318" />
-                <rect x="338" y="170" width="114" height="16" rx="2" fill="#fef3c7" />
-                <text x="395" y="181.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
-                  🎣 栈桥垂钓·16鱼图鉴
-                </text>
-              </g>
               {onOpenAquarium && (
-                <g
-                  className="anim-bob cursor-pointer"
+                <rect
+                  x="104"
+                  y="196"
+                  width="176"
+                  height="94"
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHovered('aquarium')}
+                  onMouseLeave={() => setHovered(null)}
                   onClick={() => {
                     soundEngine.playClick();
                     onOpenAquarium();
                   }}
-                >
-                  <rect x="130" y="168" width="124" height="20" rx="3" fill="#0e7490" />
-                  <rect x="132" y="170" width="120" height="16" rx="2" fill="#cffafe" />
-                  <text x="192" y="181.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#164e63">
-                    🐠 像素水族馆·观鱼喂食
-                  </text>
-                </g>
+                />
               )}
+              <rect
+                x="340"
+                y="190"
+                width="156"
+                height="84"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('pondFish')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleCastFishing}
+              />
+              {renderOutdoorTag({
+                id: 'pondFish',
+                cx: 418,
+                y: 176,
+                text: '🎣 栈桥垂钓',
+                onClick: handleCastFishing,
+              })}
+              {onOpenAquarium &&
+                renderOutdoorTag({
+                  id: 'aquarium',
+                  cx: 192,
+                  y: 184,
+                  text: '🐠 像素水族馆',
+                  fill: '#cffafe',
+                  stroke: '#0e7490',
+                  textColor: '#164e63',
+                  onClick: () => {
+                    soundEngine.playClick();
+                    onOpenAquarium();
+                  },
+                })}
             </>
           )}
 
@@ -1239,21 +1313,23 @@ export function PixelOutdoorWorld({
           {zone === 'station' && (
             <>
               <rect
-                x="298"
+                x="300"
                 y="186"
-                width="40"
-                height="44"
+                width="36"
+                height="40"
                 fill="transparent"
                 className="cursor-pointer"
+                onMouseEnter={() => setHovered('stationBell')}
+                onMouseLeave={() => setHovered(null)}
                 onClick={handleSummonTrain}
               />
-              <g className="anim-bob cursor-pointer" onClick={handleSummonTrain}>
-                <rect x="262" y="162" width="112" height="20" rx="3" fill="#593318" />
-                <rect x="264" y="164" width="108" height="16" rx="2" fill="#fef3c7" />
-                <text x="318" y="175.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
-                  🚂 点击摇铃发车
-                </text>
-              </g>
+              {renderOutdoorTag({
+                id: 'stationBell',
+                cx: 318,
+                y: 170,
+                text: '🚂 摇铃发车',
+                onClick: handleSummonTrain,
+              })}
               <rect
                 x="390"
                 y="180"
@@ -1284,15 +1360,17 @@ export function PixelOutdoorWorld({
                 height="108"
                 fill="transparent"
                 className="cursor-pointer"
+                onMouseEnter={() => setHovered('onsen')}
+                onMouseLeave={() => setHovered(null)}
                 onClick={handleToggleSoak}
               />
-              <g className="anim-bob cursor-pointer" onClick={handleToggleSoak}>
-                <rect x="156" y="160" width="128" height="20" rx="3" fill="#593318" />
-                <rect x="158" y="162" width="124" height="16" rx="2" fill="#fef3c7" />
-                <text x="220" y="173.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
-                  {soaking ? '🧖 点击上岸擦干' : '♨️ 点击泡樱花温泉'}
-                </text>
-              </g>
+              {renderOutdoorTag({
+                id: 'onsen',
+                cx: 220,
+                y: 172,
+                text: soaking ? '🧖 上岸擦干' : '♨️ 樱花温泉',
+                onClick: handleToggleSoak,
+              })}
               <rect
                 x="418"
                 y="142"
@@ -1300,15 +1378,17 @@ export function PixelOutdoorWorld({
                 height="86"
                 fill="transparent"
                 className="cursor-pointer"
+                onMouseEnter={() => setHovered('stargaze')}
+                onMouseLeave={() => setHovered(null)}
                 onClick={handleStargaze}
               />
-              <g className="anim-bob cursor-pointer" onClick={handleStargaze}>
-                <rect x="416" y="120" width="106" height="20" rx="3" fill="#593318" />
-                <rect x="418" y="122" width="102" height="16" rx="2" fill="#fef3c7" />
-                <text x="469" y="133.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
-                  🔭 山顶观星台
-                </text>
-              </g>
+              {renderOutdoorTag({
+                id: 'stargaze',
+                cx: 469,
+                y: 128,
+                text: '🔭 山顶观星',
+                onClick: handleStargaze,
+              })}
               <rect
                 x="500"
                 y="236"
@@ -1316,15 +1396,17 @@ export function PixelOutdoorWorld({
                 height="62"
                 fill="transparent"
                 className="cursor-pointer"
+                onMouseEnter={() => setHovered('marshmallow')}
+                onMouseLeave={() => setHovered(null)}
                 onClick={handleRoastMarshmallow}
               />
-              <g className="anim-bob cursor-pointer" onClick={handleRoastMarshmallow}>
-                <rect x="498" y="214" width="98" height="20" rx="3" fill="#593318" />
-                <rect x="500" y="216" width="94" height="16" rx="2" fill="#fef3c7" />
-                <text x="547" y="227.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
-                  🔥 烤棉花糖
-                </text>
-              </g>
+              {renderOutdoorTag({
+                id: 'marshmallow',
+                cx: 547,
+                y: 222,
+                text: '🔥 烤棉花糖',
+                onClick: handleRoastMarshmallow,
+              })}
             </>
           )}
 
@@ -1363,24 +1445,24 @@ export function PixelOutdoorWorld({
                   });
                 }}
               />
-              <g className="anim-bob cursor-pointer" onClick={() => {
-                soundEngine.playClick();
-                if (onOpenKitchen) {
-                  onOpenKitchen();
-                } else {
-                  setDialogue({
-                    speaker: '🏮 狐狸拉面与奶茶铺',
-                    emoji: '🍜',
-                    text: '咕嘟咕嘟～ 深夜一碗热腾腾的像素拉面配黑糖波霸奶茶，幸福感拉满！',
-                  });
-                }
-              }}>
-                <rect x="64" y="98" width="132" height="20" rx="3" fill="#593318" />
-                <rect x="66" y="100" width="128" height="16" rx="2" fill="#fef3c7" />
-                <text x="130" y="111.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
-                  🍳 狐狸拉面·像素厨房
-                </text>
-              </g>
+              {renderOutdoorTag({
+                id: 'marketKitchen',
+                cx: 130,
+                y: 106,
+                text: '🍳 拉面·厨房',
+                onClick: () => {
+                  soundEngine.playClick();
+                  if (onOpenKitchen) {
+                    onOpenKitchen();
+                  } else {
+                    setDialogue({
+                      speaker: '🏮 狐狸拉面与奶茶铺',
+                      emoji: '🍜',
+                      text: '咕嘟咕嘟～ 深夜一碗热腾腾的像素拉面配黑糖波霸奶茶，幸福感拉满！',
+                    });
+                  }
+                },
+              })}
               <rect
                 x="242"
                 y="112"
@@ -1388,26 +1470,26 @@ export function PixelOutdoorWorld({
                 height="126"
                 fill="transparent"
                 className="cursor-pointer"
+                onMouseEnter={() => setHovered('marketGacha')}
+                onMouseLeave={() => setHovered(null)}
                 onClick={() => {
                   soundEngine.playClick();
                   setDialogue(null);
                   setGachaModalOpen(true);
                 }}
               />
-              <g
-                className="anim-bob cursor-pointer"
-                onClick={() => {
+              {renderOutdoorTag({
+                id: 'marketGacha',
+                cx: 314,
+                y: 96,
+                text: '🎰 扭蛋屋(15🍯)',
+                fill: '#fef08a',
+                onClick: () => {
                   soundEngine.playClick();
                   setDialogue(null);
                   setGachaModalOpen(true);
-                }}
-              >
-                <rect x="252" y="88" width="124" height="20" rx="3" fill="#593318" />
-                <rect x="254" y="90" width="120" height="16" rx="2" fill="#fef08a" />
-                <text x="314" y="101.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
-                  🎰 扭蛋收藏屋 (15🍯)
-                </text>
-              </g>
+                },
+              })}
               {/* Left Arcade Cabinet -> Dungeon */}
               <rect
                 x="416"
@@ -1416,24 +1498,26 @@ export function PixelOutdoorWorld({
                 height="120"
                 fill="transparent"
                 className="cursor-pointer"
+                onMouseEnter={() => setHovered('marketDungeon')}
+                onMouseLeave={() => setHovered(null)}
                 onClick={() => {
                   soundEngine.playDoorOpen();
                   onChangeZone('dungeon');
                 }}
               />
-              <g
-                className="anim-bob cursor-pointer"
-                onClick={() => {
+              {renderOutdoorTag({
+                id: 'marketDungeon',
+                cx: 456,
+                y: 102,
+                text: '🐾 地牢街机',
+                fill: '#e0f2fe',
+                stroke: '#1e3a8a',
+                textColor: '#1e3a8a',
+                onClick: () => {
                   soundEngine.playDoorOpen();
                   onChangeZone('dungeon');
-                }}
-              >
-                <rect x="412" y="92" width="88" height="20" rx="3" fill="#1e1b4b" />
-                <rect x="414" y="94" width="84" height="16" rx="2" fill="#e0f2fe" />
-                <text x="456" y="105.5" textAnchor="middle" fontSize="9" fontWeight="bold" fill="#1e3a8a">
-                  🐾 地牢街机
-                </text>
-              </g>
+                },
+              })}
               {/* Right Arcade Cabinet -> Lying Flat Dorm */}
               <rect
                 x="500"
@@ -1442,24 +1526,26 @@ export function PixelOutdoorWorld({
                 height="120"
                 fill="transparent"
                 className="cursor-pointer"
+                onMouseEnter={() => setHovered('marketDorm')}
+                onMouseLeave={() => setHovered(null)}
                 onClick={() => {
                   soundEngine.playDoorOpen();
                   onChangeZone('dorm');
                 }}
               />
-              <g
-                className="anim-bob cursor-pointer"
-                onClick={() => {
+              {renderOutdoorTag({
+                id: 'marketDorm',
+                cx: 544,
+                y: 102,
+                text: '🌙 猛鬼宿舍',
+                fill: '#fae8ff',
+                stroke: '#581c87',
+                textColor: '#581c87',
+                onClick: () => {
                   soundEngine.playDoorOpen();
                   onChangeZone('dorm');
-                }}
-              >
-                <rect x="504" y="92" width="88" height="20" rx="3" fill="#3b0764" />
-                <rect x="506" y="94" width="84" height="16" rx="2" fill="#fae8ff" />
-                <text x="548" y="105.5" textAnchor="middle" fontSize="9" fontWeight="bold" fill="#581c87">
-                  🌙 猛鬼宿舍
-                </text>
-              </g>
+                },
+              })}
             </>
           )}
 
@@ -1681,18 +1767,33 @@ export function PixelOutdoorWorld({
             <span className="opacity-35">|</span>
             <span>{getTownSeasonMeta(season).emoji}</span>
           </div>
-          {zone !== 'yard' && (
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => {
                 soundEngine.playClick();
-                onChangeZone('yard');
+                setShowAllTags((v) => !v);
               }}
-              className="stardew-btn pointer-events-auto inline-flex min-h-[30px] items-center rounded-lg px-2 py-0.5 text-[11px] font-black"
+              className={`stardew-btn pointer-events-auto inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black ${
+                showAllTags ? 'ring-2 ring-amber-700' : ''
+              }`}
             >
-              🏡 回庭院
+              <Compass className="h-3 w-3 text-amber-800" />
+              <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
             </button>
-          )}
+            {zone !== 'yard' && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onChangeZone('yard');
+                }}
+                className="stardew-btn pointer-events-auto inline-flex min-h-[30px] items-center rounded-lg px-2 py-0.5 text-[11px] font-black"
+              >
+                🏡 回庭院
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -2037,6 +2138,21 @@ export function PixelOutdoorWorld({
 
       {/* ========== DESKTOP COLLAPSIBLE TOP-RIGHT STARDEW HUD (>= 768px) ========== */}
       <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            setShowAllTags((v) => !v);
+          }}
+          title="显示或隐藏所有户外地标互动标签"
+          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black ${
+            showAllTags ? 'ring-2 ring-amber-700' : ''
+          }`}
+        >
+          <Compass className="h-3.5 w-3.5 text-amber-800" />
+          <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
+        </button>
+
         <button
           type="button"
           onClick={() => {
