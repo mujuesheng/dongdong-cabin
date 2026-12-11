@@ -1,7 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles, TrainFront, X } from 'lucide-react';
-import type { CharacterConfig } from '../lib/character';
-import { drawWorldCharacter, hash2d } from '../lib/pixelRenderer';
+import type { CharacterConfig, PetConfig } from '../lib/character';
+
+const FALLBACK_LOUNGE_PET: PetConfig = {
+  name: '小橘',
+  species: 'cat',
+  furColor: '#f97316',
+  accentColor: '#fef3c7',
+  outfit: 'bowtie',
+};
+import { drawWorldCharacter, drawWorldPet, hash2d } from '../lib/pixelRenderer';
+import {
+  computeWalkPath,
+  moveWithCollision,
+  type WalkPoint,
+  type ZoneCollisionMap,
+} from '../lib/collision';
 import {
   claimDailyActivityReward,
   getTownHoneyCoins,
@@ -13,12 +27,104 @@ import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay'
 export interface K404LuxuryLoungeModalProps {
   open: boolean;
   character: CharacterConfig;
+  pet?: PetConfig;
   onClose: () => void;
   onTravelTo?: (zone: 'station' | 'seaside') => void;
   currentZone?: 'station' | 'seaside';
 }
 
 type WindowSceneMode = 'aurora' | 'rose_dawn' | 'azure_sea';
+type LoungeSeatId = 'sofa' | 'chair' | null;
+
+interface LoungeHotspotDef {
+  readonly id: 'gramophone' | 'sofa' | 'chair' | 'bar' | 'window';
+  readonly emoji: string;
+  readonly label: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly tagX: number;
+  readonly tagY: number;
+  readonly walkX: number;
+  readonly walkY: number;
+}
+
+const LOUNGE_COLLISION: ZoneCollisionMap = {
+  bounds: { x: 34, y: 274, w: 572, h: 72 },
+  blocked: [
+    // Center-left obsidian cocktail table pedestal
+    { x: 222, y: 266, w: 62, h: 18 },
+  ],
+};
+
+const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
+  {
+    id: 'gramophone',
+    emoji: '🎵',
+    label: '星辉留声机',
+    x: 24,
+    y: 184,
+    w: 64,
+    h: 108,
+    tagX: 58,
+    tagY: 168,
+    walkX: 90,
+    walkY: 304,
+  },
+  {
+    id: 'sofa',
+    emoji: '🛋️',
+    label: '丝绒观景沙发',
+    x: 98,
+    y: 204,
+    w: 114,
+    h: 82,
+    tagX: 155,
+    tagY: 188,
+    walkX: 156,
+    walkY: 294,
+  },
+  {
+    id: 'chair',
+    emoji: '🪑',
+    label: '星夜卡座',
+    x: 328,
+    y: 210,
+    w: 68,
+    h: 76,
+    tagX: 362,
+    tagY: 194,
+    walkX: 362,
+    walkY: 294,
+  },
+  {
+    id: 'bar',
+    emoji: '🍸',
+    label: '星穹特调吧台',
+    x: 422,
+    y: 148,
+    w: 194,
+    h: 148,
+    tagX: 518,
+    tagY: 132,
+    walkX: 486,
+    walkY: 310,
+  },
+  {
+    id: 'window',
+    emoji: '🪟',
+    label: '切换全景窗景',
+    x: 110,
+    y: 52,
+    w: 310,
+    h: 138,
+    tagX: 320,
+    tagY: 108,
+    walkX: 300,
+    walkY: 296,
+  },
+];
 
 interface LoungeDrinkDef {
   readonly id: string;
@@ -412,11 +518,28 @@ function drawPanoramicOutside(
 // Full Purified K404 VIP Starlight Lounge Coach Renderer (640x360)
 // ============================================================================
 
+interface LoungeActorState {
+  x: number;
+  y: number;
+  facing: 'left' | 'right';
+  moving: boolean;
+  seated: LoungeSeatId;
+  petX: number;
+  petY: number;
+  petFacing: 'left' | 'right';
+  petState: 'idle' | 'walking' | 'happy';
+  petHeartUntil: number;
+  gramophoneBoostUntil: number;
+  clickRipple: { x: number; y: number; until: number } | null;
+}
+
 function renderK404LuxuryLounge(
   ctx: CanvasRenderingContext2D,
   timeMs: number,
   windowMode: WindowSceneMode,
   character: CharacterConfig,
+  pet: PetConfig,
+  actor: LoungeActorState,
   activeDrink: LoungeDrinkDef | null,
   celebrateUntilMs: number
 ) {
@@ -676,10 +799,11 @@ function renderK404LuxuryLounge(
 
   // Animated Floating Pixel Musical Notes rising from the golden gramophone!
   const noteColors = ['#fef08a', '#c084fc', '#67e8f9', '#f9a8d4'];
-  for (let n = 0; n < 5; n++) {
-    const np = (t * 0.36 + n * 0.2) % 1;
-    const nx = 60 + Math.sin(t * 2.5 + n * 1.8) * 14 + np * 24;
-    const ny = 186 - np * 68;
+  const noteCount = timeMs < actor.gramophoneBoostUntil ? 9 : 5;
+  for (let n = 0; n < noteCount; n++) {
+    const np = (t * (timeMs < actor.gramophoneBoostUntil ? 0.55 : 0.36) + n / noteCount) % 1;
+    const nx = 60 + Math.sin(t * 2.5 + n * 1.8) * 16 + np * 28;
+    const ny = 186 - np * 74;
     const alpha = Math.sin(np * Math.PI);
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -823,22 +947,60 @@ function renderK404LuxuryLounge(
     drawBevel(ctx, sx - 2, 266, 18, 9, '#7e2269', '#c044a3', '#450a38', '#f59e0b');
   }
 
-  // 10. The Player's Own Furry Character Relaxing Inside the VIP Starlight Lounge!
+  // Subtle golden click-to-walk target ring on velvet carpet
+  if (actor.clickRipple && timeMs < actor.clickRipple.until) {
+    const p = 1 - (actor.clickRipple.until - timeMs) / 520;
+    ctx.save();
+    ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - p) * 0.85})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(actor.clickRipple.x, actor.clickRipple.y, 4 + p * 12, 2 + p * 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 10. Walkable Player Furry Character & Roaming Companion Pet Inside the VIP Starlight Lounge!
   const isCelebrating = timeMs < celebrateUntilMs;
-  const charBob = isCelebrating ? -Math.abs(Math.sin(t * 11)) * 5 : Math.sin(t * 2.2) * 0.8;
-  const charX = 294;
-  const charY = 304 + charBob;
-  drawWorldCharacter(ctx, charX, charY, character, 'right', isCelebrating, timeMs);
+  const charBob = isCelebrating
+    ? -Math.abs(Math.sin(t * 11)) * 4.5
+    : actor.seated
+      ? Math.sin(t * 2.0) * 0.5
+      : actor.moving
+        ? 0
+        : Math.sin(t * 2.2) * 0.6;
+  const drawCharX = actor.seated === 'sofa' ? 156 : actor.seated === 'chair' ? 362 : actor.x;
+  const drawCharY =
+    (actor.seated === 'sofa' ? 268 : actor.seated === 'chair' ? 270 : actor.y) + charBob;
+  const drawFacing: 'left' | 'right' = actor.seated === 'sofa' ? 'right' : actor.seated === 'chair' ? 'left' : actor.facing;
+
+  // Depth-sort character and companion pet naturally by Y!
+  if (actor.petY < drawCharY) {
+    drawWorldPet(ctx, actor.petX, actor.petY, pet, actor.petFacing, actor.petState, timeMs);
+    drawWorldCharacter(ctx, drawCharX, drawCharY, character, drawFacing, actor.moving || isCelebrating, timeMs);
+  } else {
+    drawWorldCharacter(ctx, drawCharX, drawCharY, character, drawFacing, actor.moving || isCelebrating, timeMs);
+    drawWorldPet(ctx, actor.petX, actor.petY, pet, actor.petFacing, actor.petState, timeMs);
+  }
+
+  // Cute pixel heart above pet when patted!
+  if (timeMs < actor.petHeartUntil) {
+    const hy = actor.petY - 26 - Math.sin(t * 6) * 2;
+    fillR(ctx, actor.petX - 3, hy, 2, 2, '#fb7185');
+    fillR(ctx, actor.petX + 1, hy, 2, 2, '#fb7185');
+    fillR(ctx, actor.petX - 4, hy + 1, 8, 2, '#f43f5e');
+    fillR(ctx, actor.petX - 2, hy + 3, 4, 2, '#f43f5e');
+    fillR(ctx, actor.petX - 1, hy + 5, 2, 1, '#e11d48');
+  }
 
   // Floating cozy speech/drink bubble above player when tasting a signature drink!
   if (activeDrink) {
-    const by = charY - 56 + Math.sin(t * 3.5) * 1.8;
-    drawBevel(ctx, charX - 14, by - 12, 28, 16, '#1e133b', '#fef08a', '#4c1d95', '#f59e0b');
-    fillR(ctx, charX - 2, by + 4, 4, 3, '#f59e0b');
+    const by = drawCharY - 56 + Math.sin(t * 3.5) * 1.8;
+    drawBevel(ctx, drawCharX - 14, by - 12, 28, 16, '#1e133b', '#fef08a', '#4c1d95', '#f59e0b');
+    fillR(ctx, drawCharX - 2, by + 4, 4, 3, '#f59e0b');
     // Mini glowing drink icon inside bubble
-    fillR(ctx, charX - 4, by - 9, 8, 9, activeDrink.liquidMid);
-    fillR(ctx, charX - 3, by - 8, 6, 3, activeDrink.liquidTop);
-    drawPixelStar(ctx, charX + 7, Math.round(by - 8), 2, '#fef08a');
+    fillR(ctx, drawCharX - 4, by - 9, 8, 9, activeDrink.liquidMid);
+    fillR(ctx, drawCharX - 3, by - 8, 6, 3, activeDrink.liquidTop);
+    drawPixelStar(ctx, drawCharX + 7, Math.round(by - 8), 2, '#fef08a');
   }
 
   // 11. Ambient Drifting Golden & Astral Stardust Motes across the Luxury Carriage
@@ -868,6 +1030,7 @@ function renderK404LuxuryLounge(
 export function K404LuxuryLoungeModal({
   open,
   character,
+  pet = FALLBACK_LOUNGE_PET,
   onClose,
   onTravelTo,
   currentZone,
@@ -883,57 +1046,51 @@ export function K404LuxuryLoungeModal({
     rewarded: boolean;
   } | null>(null);
   const [dailyRewardClaimed, setDailyRewardClaimed] = useState<boolean>(false);
+  const [hoveredSpotId, setHoveredSpotId] = useState<LoungeHotspotDef['id'] | null>(null);
+  const [nearbySpotId, setNearbySpotId] = useState<LoungeHotspotDef['id'] | null>(null);
+  const [seatedSpot, setSeatedSpot] = useState<LoungeSeatId>(null);
+  const [loungeToast, setLoungeToast] = useState<string | null>(null);
 
   const windowModeRef = useRef<WindowSceneMode>(windowMode);
   const characterRef = useRef<CharacterConfig>(character);
+  const petConfigRef = useRef<PetConfig>(pet);
   const activeDrinkRef = useRef<LoungeDrinkDef | null>(activeDrink);
   const celebrateUntilRef = useRef<number>(0);
 
+  // Free walkable movement, A* path queue, pet follow & pending interaction refs
+  const actorRef = useRef<LoungeActorState>({
+    x: 294,
+    y: 312,
+    facing: 'right',
+    moving: false,
+    seated: null,
+    petX: 256,
+    petY: 316,
+    petFacing: 'right',
+    petState: 'idle',
+    petHeartUntil: 0,
+    gramophoneBoostUntil: 0,
+    clickRipple: null,
+  });
+  const pathQueueRef = useRef<WalkPoint[]>([]);
+  const pendingSpotRef = useRef<LoungeHotspotDef | null>(null);
+  const keysRef = useRef<Set<string>>(new Set());
+  const drinkCycleIdxRef = useRef<number>(0);
+  const toastTimerRef = useRef<number | null>(null);
+
   windowModeRef.current = windowMode;
   characterRef.current = character;
+  petConfigRef.current = pet;
   activeDrinkRef.current = activeDrink;
 
-  // Sync wallet when opened
-  useEffect(() => {
-    if (!open) return;
-    setCoins(getTownHoneyCoins());
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  // 60fps Koi-Density 640x360 (2x native 1280x720) Lounge Animation Loop
-  useEffect(() => {
-    if (!open) return;
-    let rafId = 0;
-
-    const tick = (now: number) => {
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.setTransform(2, 0, 0, 2, 0, 0);
-          renderK404LuxuryLounge(
-            ctx,
-            now,
-            windowModeRef.current,
-            characterRef.current,
-            activeDrinkRef.current,
-            celebrateUntilRef.current
-          );
-        }
-      }
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [open]);
+  const pushToast = useCallback((msg: string) => {
+    setLoungeToast(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setLoungeToast(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
 
   const handleOrderDrink = useCallback((drink: LoungeDrinkDef) => {
     setActiveDrink(drink);
@@ -967,9 +1124,310 @@ export function K404LuxuryLoungeModal({
     });
   }, []);
 
+  const activateSpot = useCallback(
+    (spot: LoungeHotspotDef) => {
+      const a = actorRef.current;
+      if (spot.id === 'gramophone') {
+        soundEngine.playSecretUnlock();
+        a.gramophoneBoostUntil = performance.now() + 4500;
+        celebrateUntilRef.current = performance.now() + 900;
+        koiRef.current?.burst(0.14, 0.55, '#fef08a', { count: 20 });
+        pushToast('🎵 拨动复古黄金留声机，悠扬的星穹夜曲与金色音符飘满车厢～');
+      } else if (spot.id === 'sofa' || spot.id === 'chair') {
+        soundEngine.playClick();
+        if (a.seated === spot.id) {
+          a.seated = null;
+          setSeatedSpot(null);
+          pushToast('✨ 起身继续在观景车厢里散步～');
+        } else {
+          a.seated = spot.id;
+          a.x = spot.walkX;
+          a.y = spot.walkY;
+          pathQueueRef.current = [];
+          setSeatedSpot(spot.id);
+          celebrateUntilRef.current = performance.now() + 700;
+          pushToast(
+            spot.id === 'sofa'
+              ? '🛋️ 舒舒服服窝进紫金丝绒观景沙发里赏星海啦（按 WASD 或点击地毯即可起身）'
+              : '🪑 坐上了中庭星夜丝绒卡座，伴着列车轻轻摇曳小憩片刻～'
+          );
+        }
+      } else if (spot.id === 'bar') {
+        const nextDrink = K404_DRINKS[drinkCycleIdxRef.current % K404_DRINKS.length];
+        drinkCycleIdxRef.current += 1;
+        handleOrderDrink(nextDrink);
+        pushToast(`🍸 吧台为你现调了一杯「${nextDrink.name}」！`);
+      } else if (spot.id === 'window') {
+        const curIdx = WINDOW_SCENES.findIndex((s) => s.id === windowModeRef.current);
+        const nextScene = WINDOW_SCENES[(curIdx + 1) % WINDOW_SCENES.length];
+        handleSceneChange(nextScene.id);
+        pushToast(`🪟 已切换车窗星穹景观：${nextScene.emoji} ${nextScene.label}`);
+      }
+    },
+    [handleOrderDrink, handleSceneChange, pushToast]
+  );
+
+  const activateSpotRef = useRef(activateSpot);
+  activateSpotRef.current = activateSpot;
+
+  const handleHotspotClick = useCallback((spot: LoungeHotspotDef) => {
+    const a = actorRef.current;
+    if (spot.id === 'window') {
+      activateSpotRef.current(spot);
+      return;
+    }
+    if (a.seated && a.seated !== spot.id) {
+      a.seated = null;
+      setSeatedSpot(null);
+    }
+    const dist = Math.hypot(a.x - spot.walkX, a.y - spot.walkY);
+    if (dist < 42) {
+      pathQueueRef.current = [];
+      pendingSpotRef.current = null;
+      activateSpotRef.current(spot);
+      return;
+    }
+    const path = computeWalkPath(a.x, a.y, spot.walkX, spot.walkY, LOUNGE_COLLISION, 8);
+    pathQueueRef.current = path.length > 0 ? path : [{ x: spot.walkX, y: spot.walkY }];
+    pendingSpotRef.current = spot;
+    a.clickRipple = { x: spot.walkX, y: spot.walkY, until: performance.now() + 520 };
+    soundEngine.playClick();
+  }, []);
+
+  // Reset character cleanly when opening & bind WASD / Arrows / E / Escape
+  useEffect(() => {
+    if (!open) return;
+    setCoins(getTownHoneyCoins());
+    keysRef.current.clear();
+    pathQueueRef.current = [];
+    pendingSpotRef.current = null;
+    actorRef.current.seated = null;
+    setSeatedSpot(null);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        e.preventDefault();
+        e.stopPropagation();
+        keysRef.current.add(k);
+        pathQueueRef.current = [];
+        pendingSpotRef.current = null;
+        if (actorRef.current.seated) {
+          actorRef.current.seated = null;
+          setSeatedSpot(null);
+        }
+      } else if (k === 'e' || k === 'enter') {
+        const a = actorRef.current;
+        let closest: LoungeHotspotDef | null = null;
+        let best = 66;
+        for (const sp of LOUNGE_HOTSPOTS) {
+          if (sp.id === 'window') continue;
+          const d = Math.hypot(a.x - sp.walkX, a.y - sp.walkY);
+          if (d < best) {
+            best = d;
+            closest = sp;
+          }
+        }
+        if (closest) {
+          e.preventDefault();
+          e.stopPropagation();
+          activateSpotRef.current(closest);
+        }
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.key.toLowerCase());
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, [open, onClose]);
+
+  // 60fps Koi-Density Walkable Lounge Simulation & Render Loop (2x native 1280x720)
+  useEffect(() => {
+    if (!open) return;
+    let rafId = 0;
+    let lastTs = performance.now();
+    let nearAccum = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.004, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const a = actorRef.current;
+      const keys = keysRef.current;
+
+      // 1. Player movement (WASD / Touch OR A* click-to-walk waypoints)
+      let vx = 0;
+      let vy = 0;
+      if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
+      if (keys.has('d') || keys.has('arrowright')) vx += 1;
+      if (keys.has('w') || keys.has('arrowup')) vy -= 1;
+      if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+
+      if (vx !== 0 || vy !== 0) {
+        if (a.seated) {
+          a.seated = null;
+          setSeatedSpot(null);
+        }
+        const len = Math.hypot(vx, vy) || 1;
+        const speed = 132 * dt;
+        const moved = moveWithCollision(a.x, a.y, (vx / len) * speed, (vy / len) * speed, LOUNGE_COLLISION);
+        a.x = moved.x;
+        a.y = moved.y;
+        a.moving = moved.moved;
+        if (vx < 0) a.facing = 'left';
+        if (vx > 0) a.facing = 'right';
+      } else if (pathQueueRef.current.length > 0 && !a.seated) {
+        const wp = pathQueueRef.current[0];
+        const dx = wp.x - a.x;
+        const dy = wp.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 3.8) {
+          a.x = wp.x;
+          a.y = wp.y;
+          pathQueueRef.current.shift();
+          a.moving = pathQueueRef.current.length > 0;
+          if (pathQueueRef.current.length === 0 && pendingSpotRef.current) {
+            const sp = pendingSpotRef.current;
+            pendingSpotRef.current = null;
+            activateSpotRef.current(sp);
+          }
+        } else {
+          const speed = Math.min(dist, 138 * dt);
+          const moved = moveWithCollision(a.x, a.y, (dx / dist) * speed, (dy / dist) * speed, LOUNGE_COLLISION);
+          a.x = moved.x;
+          a.y = moved.y;
+          a.moving = moved.moved;
+          if (dx < -0.5) a.facing = 'left';
+          if (dx > 0.5) a.facing = 'right';
+          if (!moved.moved) {
+            pathQueueRef.current.shift();
+          }
+        }
+      } else {
+        a.moving = false;
+      }
+
+      // 2. Companion Pet smooth follow on velvet carpet
+      const targetPetX = a.seated === 'sofa' ? 196 : a.seated === 'chair' ? 324 : a.x + (a.facing === 'right' ? -30 : 30);
+      const targetPetY = a.seated ? 304 : Math.max(284, Math.min(342, a.y + 4));
+      const pdx = targetPetX - a.petX;
+      const pdy = targetPetY - a.petY;
+      const pdist = Math.hypot(pdx, pdy);
+      if (pdist > 8) {
+        const pStep = Math.min(pdist, 98 * dt);
+        a.petX = Math.max(38, Math.min(602, a.petX + (pdx / pdist) * pStep));
+        a.petY = Math.max(280, Math.min(344, a.petY + (pdy / pdist) * pStep));
+        a.petFacing = pdx < 0 ? 'left' : 'right';
+        a.petState = 'walking';
+      } else {
+        a.petState = now < a.petHeartUntil || Boolean(a.seated) ? 'happy' : 'idle';
+      }
+
+      // 3. Throttled proximity landmark check
+      nearAccum += dt;
+      if (nearAccum >= 0.14) {
+        nearAccum = 0;
+        let closestId: LoungeHotspotDef['id'] | null = null;
+        let best = 62;
+        for (const sp of LOUNGE_HOTSPOTS) {
+          if (sp.id === 'window') continue;
+          const d = Math.hypot(a.x - sp.walkX, a.y - sp.walkY);
+          if (d < best) {
+            best = d;
+            closestId = sp.id;
+          }
+        }
+        setNearbySpotId((prev) => (prev === closestId ? prev : closestId));
+      }
+
+      // 4. Render 2x HiDPI frame
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(2, 0, 0, 2, 0, 0);
+          renderK404LuxuryLounge(
+            ctx,
+            now,
+            windowModeRef.current,
+            characterRef.current,
+            petConfigRef.current,
+            a,
+            activeDrinkRef.current,
+            celebrateUntilRef.current
+          );
+        }
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open]);
+
+  const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * LOUNGE_W;
+    const y = ((e.clientY - rect.top) / rect.height) * LOUNGE_H;
+
+    const a = actorRef.current;
+    // Pet patting check
+    if (Math.hypot(x - a.petX, y - (a.petY - 12)) < 24) {
+      soundEngine.playCatMeow();
+      a.petHeartUntil = performance.now() + 2000;
+      a.petState = 'happy';
+      koiRef.current?.burst(x / LOUNGE_W, y / LOUNGE_H, '#f472b6', { count: 14, withPaw: true });
+      pushToast(`🐾 ${pet.name} 在丝绒地毯上开心地摇起了尾巴～`);
+      return;
+    }
+
+    if (a.seated) {
+      a.seated = null;
+      setSeatedSpot(null);
+    }
+    pendingSpotRef.current = null;
+    const path = computeWalkPath(a.x, a.y, x, y, LOUNGE_COLLISION, 8);
+    if (path.length > 0) {
+      pathQueueRef.current = path;
+      const dest = path[path.length - 1];
+      a.clickRipple = { x: dest.x, y: dest.y, until: performance.now() + 520 };
+    }
+  };
+
   if (!open) return null;
 
   const activeSceneMeta = WINDOW_SCENES.find((s) => s.id === windowMode) ?? WINDOW_SCENES[0];
+
+  const holdMove = (key: string, down: boolean) => {
+    if (down) {
+      keysRef.current.add(key);
+      pathQueueRef.current = [];
+      pendingSpotRef.current = null;
+      if (actorRef.current.seated) {
+        actorRef.current.seated = null;
+        setSeatedSpot(null);
+      }
+    } else {
+      keysRef.current.delete(key);
+    }
+  };
 
   return (
     <div
@@ -1019,17 +1477,9 @@ export function K404LuxuryLoungeModal({
         {/* Scrollable Body (Safe on 844x390 Mobile Landscape & Desktop) */}
         <div className="min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3.5">
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-            {/* Left / Top: 640x360 Animated Koi-Density Lounge Canvas */}
+            {/* Left / Top: 640x360 Walkable Koi-Density Lounge Canvas + Interactive Hitboxes */}
             <div className="space-y-2 lg:col-span-7">
-              <div
-                className="relative overflow-hidden rounded-xl border-2 border-amber-400/60 bg-[#0c0718] shadow-inner cursor-pointer"
-                onClick={() => {
-                  soundEngine.playClick();
-                  celebrateUntilRef.current = performance.now() + 900;
-                  koiRef.current?.burst(0.45, 0.55, '#fef08a', { count: 16, withPaw: true });
-                }}
-                title="点击车厢与角色互动撒星砂 ✨"
-              >
+              <div className="relative overflow-hidden rounded-xl border-2 border-amber-400/60 bg-[#0c0718] shadow-inner">
                 <canvas
                   ref={canvasRef}
                   width={LOUNGE_W * 2}
@@ -1037,12 +1487,193 @@ export function K404LuxuryLoungeModal({
                   className="pixel-art block aspect-video w-full"
                   style={{ imageRendering: 'pixelated' }}
                 />
+
+                {/* 1:1 Interactive 640x360 Walkable Floor, Landmarks & Compact Tags */}
+                <svg
+                  viewBox="0 0 640 360"
+                  preserveAspectRatio="none"
+                  className="absolute inset-0 h-full w-full"
+                >
+                  {/* Walkable royal carpet & floor click-to-walk */}
+                  <rect
+                    x="0"
+                    y="264"
+                    width="640"
+                    height="96"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onClick={handleFloorClick}
+                  />
+
+                  {/* Interactive In-Carriage Landmarks */}
+                  {LOUNGE_HOTSPOTS.map((sp) => (
+                    <rect
+                      key={sp.id}
+                      x={sp.x}
+                      y={sp.y}
+                      width={sp.w}
+                      height={sp.h}
+                      rx="5"
+                      fill="transparent"
+                      stroke={hoveredSpotId === sp.id ? '#fde047' : 'transparent'}
+                      strokeWidth="1.4"
+                      strokeDasharray="4 3"
+                      className="cursor-pointer"
+                      onMouseEnter={() => setHoveredSpotId(sp.id)}
+                      onMouseLeave={() => setHoveredSpotId((prev) => (prev === sp.id ? null : prev))}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleHotspotClick(sp);
+                      }}
+                    />
+                  ))}
+
+                  {/* Compact Floating Interaction Badges (Hovered or Nearby!) */}
+                  {LOUNGE_HOTSPOTS.filter((sp) => sp.id === hoveredSpotId || sp.id === nearbySpotId).map((sp) => {
+                    const isNear = sp.id === nearbySpotId;
+                    const seatLabel =
+                      (sp.id === 'sofa' || sp.id === 'chair') && seatedSpot === sp.id
+                        ? `${sp.emoji} 点击起身`
+                        : sp.id === 'sofa' || sp.id === 'chair'
+                          ? `${sp.emoji} 坐下观景`
+                          : `${sp.emoji} ${sp.label}`;
+                    const text = isNear && sp.id !== 'window' ? `${seatLabel} [E]` : seatLabel;
+                    const fs = 5.4;
+                    const boxW = Math.max(48, text.length * 5.8 + 12);
+                    const boxH = 12.5;
+                    const cx = Math.max(boxW / 2 + 8, Math.min(LOUNGE_W - boxW / 2 - 8, sp.tagX));
+                    const ty = Math.max(8, Math.min(LOUNGE_H - boxH - 8, sp.tagY));
+                    return (
+                      <g
+                        key={`ltag-${sp.id}`}
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleHotspotClick(sp);
+                        }}
+                      >
+                        <rect
+                          x={cx - boxW / 2 + 0.8}
+                          y={ty + 1.1}
+                          width={boxW}
+                          height={boxH}
+                          rx="3"
+                          fill="#05030a"
+                          opacity="0.6"
+                        />
+                        <rect
+                          x={cx - boxW / 2}
+                          y={ty}
+                          width={boxW}
+                          height={boxH}
+                          rx="3"
+                          fill="#1a1033"
+                          fillOpacity="0.94"
+                          stroke="#fbbf24"
+                          strokeWidth="1"
+                        />
+                        <polygon
+                          points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.6}`}
+                          fill="#fbbf24"
+                        />
+                        <text
+                          x={cx}
+                          y={ty + 8.6}
+                          textAnchor="middle"
+                          fontSize={fs}
+                          fontWeight="800"
+                          fill="#fef08a"
+                          style={{ userSelect: 'none' }}
+                        >
+                          {text}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+
                 <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1.5 rounded-lg border border-amber-300/45 bg-[#120924]/85 px-2 py-0.5 text-[10px] font-black text-amber-200">
                   <span>{activeSceneMeta.emoji}</span>
                   <span>窗景：{activeSceneMeta.label}</span>
                 </div>
-                <div className="pointer-events-none absolute right-2 bottom-2 rounded-lg border border-purple-300/40 bg-[#120924]/80 px-2 py-0.5 text-[10px] font-bold text-purple-200">
-                  {character.nickname || '星穹旅人'} 正在 VIP 观景车厢休憩中
+                {loungeToast ? (
+                  <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-center">
+                    <div className="rounded-lg border border-amber-300/65 bg-[#140a28]/92 px-2.5 py-1 text-[10px] font-black text-amber-100 shadow-lg">
+                      {loungeToast}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="pointer-events-none absolute right-2 bottom-2 rounded-lg border border-purple-300/40 bg-[#120924]/80 px-2 py-0.5 text-[10px] font-bold text-purple-200">
+                    {seatedSpot ? '🛋️ 正在卡座赏星海 · 按 WASD 起身' : 'WASD / 点击地毯自由漫步 · 点击沙发可坐下'}
+                  </div>
+                )}
+              </div>
+
+              {/* Touch & Quick Walk Strip for Tablets / Phones + Desktop Hint */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/30 bg-[#180e2e]/90 px-2.5 py-1.5">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onPointerDown={() => holdMove('a', true)}
+                    onPointerUp={() => holdMove('a', false)}
+                    onPointerLeave={() => holdMove('a', false)}
+                    onPointerCancel={() => holdMove('a', false)}
+                    className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    aria-label="向左走"
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    onPointerDown={() => holdMove('w', true)}
+                    onPointerUp={() => holdMove('w', false)}
+                    onPointerLeave={() => holdMove('w', false)}
+                    onPointerCancel={() => holdMove('w', false)}
+                    className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    aria-label="向上走"
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    onPointerDown={() => holdMove('s', true)}
+                    onPointerUp={() => holdMove('s', false)}
+                    onPointerLeave={() => holdMove('s', false)}
+                    onPointerCancel={() => holdMove('s', false)}
+                    className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    aria-label="向下走"
+                  >
+                    ▼
+                  </button>
+                  <button
+                    type="button"
+                    onPointerDown={() => holdMove('d', true)}
+                    onPointerUp={() => holdMove('d', false)}
+                    onPointerLeave={() => holdMove('d', false)}
+                    onPointerCancel={() => holdMove('d', false)}
+                    className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    aria-label="向右走"
+                  >
+                    ▶
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const spot =
+                        LOUNGE_HOTSPOTS.find((s) => s.id === nearbySpotId) ??
+                        LOUNGE_HOTSPOTS.find((s) => s.id === 'sofa')!;
+                      handleHotspotClick(spot);
+                    }}
+                    className="rounded-lg border border-amber-300/60 bg-amber-400/20 px-2.5 py-1 text-[11px] font-black text-amber-100 hover:bg-amber-400/30"
+                  >
+                    {nearbySpotId
+                      ? `✨ 互动：${LOUNGE_HOTSPOTS.find((s) => s.id === nearbySpotId)?.label}`
+                      : seatedSpot
+                        ? '✨ 起身散步'
+                        : '🛋️ 坐沙发赏景'}
+                  </button>
                 </div>
               </div>
 

@@ -2219,6 +2219,7 @@ export function PixelSeasideTown({
       <K404LuxuryLoungeModal
         open={k404LoungeOpen}
         character={character}
+        pet={pet}
         currentZone="seaside"
         onClose={() => {
           setK404LoungeOpen(false);

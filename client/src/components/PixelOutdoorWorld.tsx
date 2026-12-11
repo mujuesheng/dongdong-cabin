@@ -3080,6 +3080,7 @@ export function PixelOutdoorWorld({
         <K404LuxuryLoungeModal
           open={k404LoungeOpen}
           character={character}
+          pet={pet}
           currentZone="station"
           onClose={() => {
             setK404LoungeOpen(false);
