@@ -1,0 +1,524 @@
+/**
+ * Dual-purpose Static Content Exporter & GitHub Pages Static Index Builder
+ * for 《东东的小屋》 (Personal Knowledge Base & Furry Pixel World).
+ *
+ * Modes:
+ *   1. `--export-db`:
+ *        Exports all published notes from local `data/notes.db` into editable
+ *        Markdown files under `content/notes/*.md` + `content/meta.json`.
+ *        (Safe to run locally anytime; keeps local Express + SQLite untouched!)
+ *
+ *   2. `--build` (default, runs cleanly on GitHub Actions with ZERO SQLite):
+ *        Scans `content/notes/*.md` + `content/meta.json` and generates
+ *        `client/public/static-data/index.json`, `notes/<id>.json`, and `notes/<id>.md`.
+ *        Any new `.md` file dropped into `content/notes/` is automatically published!
+ *
+ *   3. Optional `--include-uploads`:
+ *        Syncs files from `content/uploads/` (or `data/uploads/`) into
+ *        `client/public/uploads/` so PDFs, images, and slides work statically.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+const DATA_DIR = path.join(ROOT_DIR, 'data');
+const DB_PATH = path.join(DATA_DIR, 'notes.db');
+const DATA_UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+
+const CONTENT_DIR = path.join(ROOT_DIR, 'content');
+const CONTENT_NOTES_DIR = path.join(CONTENT_DIR, 'notes');
+const CONTENT_UPLOADS_DIR = path.join(CONTENT_DIR, 'uploads');
+const CONTENT_META_PATH = path.join(CONTENT_DIR, 'meta.json');
+
+const STATIC_OUT_DIR = path.join(ROOT_DIR, 'client', 'public', 'static-data');
+const STATIC_NOTES_DIR = path.join(STATIC_OUT_DIR, 'notes');
+const STATIC_UPLOADS_DIR = path.join(ROOT_DIR, 'client', 'public', 'uploads');
+
+const args = new Set(process.argv.slice(2));
+const doExportDb = args.has('--export-db');
+const doBuild = args.has('--build') || !doExportDb;
+const doIncludeUploads = args.has('--include-uploads');
+const doCleanGenerated = args.has('--clean');
+
+function safeSlug(str) {
+  return String(str || 'note')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 48) || 'note';
+}
+
+function escapeYamlString(val) {
+  const s = String(val ?? '').replace(/\r?\n/g, ' ').trim();
+  return JSON.stringify(s);
+}
+
+function serializeFrontmatter(meta) {
+  const lines = ['---'];
+  if (meta.id !== undefined && meta.id !== null) lines.push(`id: ${meta.id}`);
+  lines.push(`title: ${escapeYamlString(meta.title)}`);
+  if (meta.summary) lines.push(`summary: ${escapeYamlString(meta.summary)}`);
+  if (meta.category) lines.push(`category: ${escapeYamlString(meta.category)}`);
+  if (Array.isArray(meta.tags) && meta.tags.length > 0) {
+    lines.push(`tags: [${meta.tags.map((t) => escapeYamlString(t)).join(', ')}]`);
+  } else {
+    lines.push('tags: []');
+  }
+  lines.push(`is_pinned: ${Boolean(meta.is_pinned)}`);
+  if (meta.views) lines.push(`views: ${Number(meta.views) || 0}`);
+  if (meta.downloads) lines.push(`downloads: ${Number(meta.downloads) || 0}`);
+  if (meta.created_at) lines.push(`created_at: ${escapeYamlString(meta.created_at)}`);
+  if (meta.updated_at) lines.push(`updated_at: ${escapeYamlString(meta.updated_at)}`);
+  lines.push('---');
+  return lines.join('\n');
+}
+
+function parseFrontmatter(rawText) {
+  const text = String(rawText || '').replace(/^\uFEFF/, '');
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!match) {
+    return { meta: {}, body: text };
+  }
+  const fmRaw = match[1];
+  const body = match[2];
+  const meta = {};
+
+  for (const line of fmRaw.split(/\r?\n/)) {
+    const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/);
+    if (!m) continue;
+    const key = m[1].trim();
+    const valRaw = m[2].trim();
+    if (!valRaw) {
+      meta[key] = '';
+      continue;
+    }
+    if (valRaw === 'true' || valRaw === 'false') {
+      meta[key] = valRaw === 'true';
+    } else if (/^-?\d+$/.test(valRaw)) {
+      meta[key] = Number(valRaw);
+    } else if (valRaw.startsWith('[') && valRaw.endsWith(']')) {
+      try {
+        meta[key] = JSON.parse(valRaw);
+      } catch {
+        meta[key] = valRaw
+          .slice(1, -1)
+          .split(',')
+          .map((s) => s.trim().replace(/^["']|["']$/g, ''))
+          .filter(Boolean);
+      }
+    } else if (
+      (valRaw.startsWith('"') && valRaw.endsWith('"')) ||
+      (valRaw.startsWith("'") && valRaw.endsWith("'"))
+    ) {
+      try {
+        meta[key] = valRaw.startsWith('"') ? JSON.parse(valRaw) : valRaw.slice(1, -1);
+      } catch {
+        meta[key] = valRaw.slice(1, -1);
+      }
+    } else {
+      meta[key] = valRaw;
+    }
+  }
+  return { meta, body };
+}
+
+function extractAutoTitle(body, fallbackFile) {
+  const m = body.match(/^\s*#\s+(.+)$/m);
+  if (m) return m[1].trim();
+  return path.basename(fallbackFile, path.extname(fallbackFile)).replace(/^\d+-/, '');
+}
+
+function extractAutoSummary(body) {
+  const lines = body
+    .replace(/```[\s\S]*?```/g, ' ')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#') && !l.startsWith('>') && !l.startsWith('|') && !l.startsWith('$$'));
+  const first = (lines[0] || '').replace(/[*_`[\]()]/g, '').trim();
+  return first.slice(0, 120);
+}
+
+async function exportFromSqlite() {
+  if (!fs.existsSync(DB_PATH)) {
+    console.warn(`[export-db] Local SQLite DB not found at ${DB_PATH}; skipping DB export.`);
+    return;
+  }
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(DB_PATH, { readOnly: true });
+
+  fs.mkdirSync(CONTENT_NOTES_DIR, { recursive: true });
+
+  const settingsRows = db.prepare('SELECT key, value FROM settings').all();
+  const settingsMap = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
+  const settings = {
+    site_title: settingsMap.site_title || '东东的小屋',
+    site_subtitle:
+      settingsMap.site_subtitle ||
+      '推开门进来坐坐——逛书架下资料、看学习笔记、点游戏机加好友，或者躺床休息一会儿',
+    owner_name: settingsMap.owner_name || '东东',
+    footer_text:
+      settingsMap.footer_text ||
+      '东东的小屋 · 记录笔记、分享资料与游戏日常，欢迎常来串门！',
+  };
+
+  const categories = db
+    .prepare('SELECT id, name, description, sort_order, created_at FROM categories ORDER BY sort_order ASC, id ASC')
+    .all();
+  const catById = new Map(categories.map((c) => [c.id, c]));
+
+  const notes = db
+    .prepare(
+      `SELECT id, title, summary, content, category_id, tags, is_published, is_pinned, views, downloads, created_at, updated_at
+       FROM notes
+       WHERE is_published = 1
+       ORDER BY id ASC`
+    )
+    .all();
+
+  // Remove old DB-exported numbered files cleanly while preserving user-created custom filenames
+  const existingFiles = fs.existsSync(CONTENT_NOTES_DIR) ? fs.readdirSync(CONTENT_NOTES_DIR) : [];
+  const exportedIdSet = new Set(notes.map((n) => n.id));
+  for (const f of existingFiles) {
+    const idMatch = f.match(/^(\d+)-.*\.md$/);
+    if (idMatch && exportedIdSet.has(Number(idMatch[1]))) {
+      fs.unlinkSync(path.join(CONTENT_NOTES_DIR, f));
+    }
+  }
+
+  for (const n of notes) {
+    let tags = [];
+    try {
+      const parsed = JSON.parse(n.tags || '[]');
+      if (Array.isArray(parsed)) tags = parsed.map(String);
+    } catch {
+      tags = [];
+    }
+    const cat = n.category_id ? catById.get(n.category_id) : null;
+    const fm = serializeFrontmatter({
+      id: n.id,
+      title: n.title,
+      summary: n.summary || '',
+      category: cat ? cat.name : '',
+      tags,
+      is_pinned: Boolean(n.is_pinned),
+      views: n.views || 0,
+      downloads: n.downloads || 0,
+      created_at: n.created_at || '',
+      updated_at: n.updated_at || '',
+    });
+    const filename = `${String(n.id).padStart(3, '0')}-${safeSlug(n.title)}.md`;
+    fs.writeFileSync(path.join(CONTENT_NOTES_DIR, filename), `${fm}\n\n${(n.content || '').trim()}\n`, 'utf8');
+  }
+
+  const resources = db
+    .prepare(
+      `SELECT id, title, description, original_name, stored_name, mime_type, file_ext, file_size, file_type,
+              note_id, category_id, is_public, is_inline_asset, downloads, created_at
+       FROM resources
+       WHERE is_public = 1
+       ORDER BY id DESC`
+    )
+    .all()
+    .map((r) => ({
+      ...r,
+      is_public: Boolean(r.is_public),
+      is_inline_asset: Boolean(r.is_inline_asset),
+      category_name: r.category_id ? catById.get(r.category_id)?.name ?? null : null,
+    }));
+
+  const resById = new Map(resources.map((r) => [r.id, r]));
+  const games = db
+    .prepare(
+      `SELECT id, name, platform, account_id, server_info, description, screenshot_resource_id, sort_order, is_public, created_at
+       FROM games
+       WHERE is_public = 1
+       ORDER BY sort_order ASC, id ASC`
+    )
+    .all()
+    .map((g) => {
+      const shot = g.screenshot_resource_id ? resById.get(g.screenshot_resource_id) : null;
+      return {
+        ...g,
+        is_public: Boolean(g.is_public),
+        screenshot_name: shot ? shot.original_name : null,
+        screenshot_stored_name: shot ? shot.stored_name : null,
+      };
+    });
+
+  const guestbook = db
+    .prepare(
+      `SELECT id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
+       FROM guestbook_entries
+       ORDER BY id DESC
+       LIMIT 100`
+    )
+    .all();
+
+  const metaPayload = {
+    exported_at: new Date().toISOString(),
+    settings,
+    categories,
+    resources,
+    games,
+    guestbook,
+  };
+  fs.writeFileSync(CONTENT_META_PATH, JSON.stringify(metaPayload, null, 2), 'utf8');
+  db.close();
+
+  console.log(
+    `[export-db] Exported ${notes.length} notes -> content/notes/*.md, ${categories.length} categories, ${resources.length} resources, ${games.length} games -> content/meta.json`
+  );
+}
+
+function buildStaticDataFromContent() {
+  if (!fs.existsSync(CONTENT_NOTES_DIR)) {
+    throw new Error(`content/notes directory not found at ${CONTENT_NOTES_DIR}. Run with --export-db first.`);
+  }
+
+  let meta = {
+    settings: {
+      site_title: '东东的小屋',
+      site_subtitle: '推开门进来坐坐——逛书架下资料、看学习笔记、点游戏机加好友，或者躺床休息一会儿',
+      owner_name: '东东',
+      footer_text: '东东的小屋 · 记录笔记、分享资料与游戏日常，欢迎常来串门！',
+    },
+    categories: [],
+    resources: [],
+    games: [],
+    guestbook: [],
+  };
+
+  if (fs.existsSync(CONTENT_META_PATH)) {
+    const parsed = JSON.parse(fs.readFileSync(CONTENT_META_PATH, 'utf8'));
+    meta = { ...meta, ...parsed };
+  }
+
+  const categories = Array.isArray(meta.categories) ? meta.categories.map((c) => ({ ...c })) : [];
+  let maxCatId = categories.reduce((m, c) => Math.max(m, Number(c.id) || 0), 0);
+  const ensureCategory = (catName) => {
+    const trimmed = String(catName || '').trim();
+    if (!trimmed) return null;
+    const found = categories.find((c) => c.name === trimmed);
+    if (found) return found;
+    maxCatId += 1;
+    const created = {
+      id: maxCatId,
+      name: trimmed,
+      description: '',
+      sort_order: categories.length + 1,
+      created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+    };
+    categories.push(created);
+    return created;
+  };
+
+  // Scan ALL .md files in content/notes/ (supports both exported notes and new user-dropped .md files!)
+  const mdFiles = fs
+    .readdirSync(CONTENT_NOTES_DIR)
+    .filter((f) => f.toLowerCase().endsWith('.md'))
+    .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+
+  const parsedEntries = mdFiles.map((file) => {
+    const fullPath = path.join(CONTENT_NOTES_DIR, file);
+    const stat = fs.statSync(fullPath);
+    const raw = fs.readFileSync(fullPath, 'utf8');
+    const { meta: fm, body } = parseFrontmatter(raw);
+    const numPrefix = file.match(/^(\d+)-/);
+    const explicitId =
+      typeof fm.id === 'number' && Number.isFinite(fm.id)
+        ? fm.id
+        : numPrefix
+          ? Number(numPrefix[1])
+          : null;
+    return { file, stat, fm, body: body.trim(), explicitId };
+  });
+
+  let nextNoteId =
+    parsedEntries.reduce((m, e) => Math.max(m, e.explicitId ?? 0), 0) + 1;
+  const usedIds = new Set();
+
+  // Check if static uploads exist for resources
+  const hasContentUploads = fs.existsSync(CONTENT_UPLOADS_DIR);
+  const sourceUploadsDir = hasContentUploads ? CONTENT_UPLOADS_DIR : DATA_UPLOADS_DIR;
+  if (doIncludeUploads && fs.existsSync(sourceUploadsDir)) {
+    fs.mkdirSync(STATIC_UPLOADS_DIR, { recursive: true });
+    let copied = 0;
+    for (const fname of fs.readdirSync(sourceUploadsDir)) {
+      const src = path.join(sourceUploadsDir, fname);
+      const dst = path.join(STATIC_UPLOADS_DIR, fname);
+      if (!fs.statSync(src).isFile()) continue;
+      if (!fs.existsSync(dst) || fs.statSync(dst).size !== fs.statSync(src).size) {
+        fs.copyFileSync(src, dst);
+        copied += 1;
+      }
+    }
+    console.log(`[build-static] Synced uploads into client/public/uploads (${copied} new/updated files).`);
+  }
+
+  const rawResources = Array.isArray(meta.resources) ? meta.resources : [];
+  const resources = rawResources.map((r) => {
+    const cat = r.category_id ? categories.find((c) => c.id === r.category_id) : null;
+    return {
+      ...r,
+      category_name: r.category_name ?? (cat ? cat.name : null),
+      // Relative path resolved with import.meta.env.BASE_URL on the client!
+      view_url: `uploads/${encodeURIComponent(r.stored_name)}`,
+      download_url: `uploads/${encodeURIComponent(r.stored_name)}`,
+    };
+  });
+
+  const attachmentsByNoteId = new Map();
+  for (const r of resources) {
+    if (r.note_id && !r.is_inline_asset) {
+      const list = attachmentsByNoteId.get(r.note_id) || [];
+      list.push(r);
+      attachmentsByNoteId.set(r.note_id, list);
+    }
+  }
+
+  fs.rmSync(STATIC_OUT_DIR, { recursive: true, force: true });
+  fs.mkdirSync(STATIC_NOTES_DIR, { recursive: true });
+
+  const noteSummaries = [];
+  const tagCounts = new Map();
+  const noteCountByCat = new Map();
+
+  for (const entry of parsedEntries) {
+    let id = entry.explicitId;
+    if (!id || usedIds.has(id)) {
+      id = nextNoteId++;
+    }
+    usedIds.add(id);
+
+    const title = String(entry.fm.title || extractAutoTitle(entry.body, entry.file)).trim();
+    const summary = String(entry.fm.summary || extractAutoSummary(entry.body)).trim();
+    const catObj = ensureCategory(entry.fm.category);
+    const tags = Array.isArray(entry.fm.tags) ? entry.fm.tags.map(String).filter(Boolean) : [];
+    const fallbackDate = entry.stat.mtime.toISOString().slice(0, 19).replace('T', ' ');
+    const created_at = String(entry.fm.created_at || fallbackDate);
+    const updated_at = String(entry.fm.updated_at || fallbackDate);
+    const attachments = attachmentsByNoteId.get(id) || [];
+
+    for (const t of tags) {
+      tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+    }
+    if (catObj) {
+      noteCountByCat.set(catObj.id, (noteCountByCat.get(catObj.id) || 0) + 1);
+    }
+
+    const summaryObj = {
+      id,
+      title,
+      summary,
+      category_id: catObj ? catObj.id : null,
+      category_name: catObj ? catObj.name : null,
+      tags,
+      is_published: true,
+      is_pinned: Boolean(entry.fm.is_pinned),
+      views: Number(entry.fm.views) || 0,
+      downloads: Number(entry.fm.downloads) || 0,
+      attachment_count: attachments.length,
+      created_at,
+      updated_at,
+    };
+    noteSummaries.push(summaryObj);
+
+    const detailObj = {
+      ...summaryObj,
+      content: entry.body,
+      attachments,
+    };
+    fs.writeFileSync(path.join(STATIC_NOTES_DIR, `${id}.json`), JSON.stringify(detailObj), 'utf8');
+    fs.writeFileSync(path.join(STATIC_NOTES_DIR, `${id}.md`), `${entry.body}\n`, 'utf8');
+  }
+
+  // Sort notes: pinned first, then newest updated_at / highest id
+  noteSummaries.sort((a, b) => {
+    if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
+    if (a.updated_at !== b.updated_at) return b.updated_at.localeCompare(a.updated_at);
+    return b.id - a.id;
+  });
+
+  const resourceCountByCat = new Map();
+  let totalStorageBytes = 0;
+  let totalResourceDownloads = 0;
+  for (const r of resources) {
+    if (!r.is_inline_asset) {
+      totalStorageBytes += Number(r.file_size) || 0;
+      totalResourceDownloads += Number(r.downloads) || 0;
+      if (r.category_id) {
+        resourceCountByCat.set(r.category_id, (resourceCountByCat.get(r.category_id) || 0) + 1);
+      }
+    }
+  }
+
+  const enrichedCategories = categories.map((c) => ({
+    ...c,
+    note_count: noteCountByCat.get(c.id) || 0,
+    resource_count: resourceCountByCat.get(c.id) || 0,
+  }));
+
+  const tags = [...tagCounts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hans-CN'));
+
+  const games = (Array.isArray(meta.games) ? meta.games : []).map((g) => ({
+    ...g,
+    screenshot_url: g.screenshot_stored_name
+      ? `uploads/${encodeURIComponent(g.screenshot_stored_name)}`
+      : null,
+    screenshot_download_url: g.screenshot_stored_name
+      ? `uploads/${encodeURIComponent(g.screenshot_stored_name)}`
+      : null,
+  }));
+
+  const totalNoteViews = noteSummaries.reduce((s, n) => s + n.views, 0);
+  const totalNoteDownloads = noteSummaries.reduce((s, n) => s + n.downloads, 0);
+  const publicResources = resources.filter((r) => !r.is_inline_asset);
+
+  const indexPayload = {
+    generated_at: new Date().toISOString(),
+    settings: {
+      ...meta.settings,
+      stats: {
+        noteCount: noteSummaries.length,
+        resourceCount: publicResources.length,
+        categoryCount: enrichedCategories.length,
+        gameCount: games.length,
+        totalViews: totalNoteViews,
+        totalDownloads: totalNoteDownloads + totalResourceDownloads,
+        totalStorageBytes,
+      },
+    },
+    categories: enrichedCategories,
+    tags,
+    notes: noteSummaries,
+    resources: publicResources,
+    games,
+    guestbook: Array.isArray(meta.guestbook) ? meta.guestbook : [],
+  };
+
+  fs.writeFileSync(path.join(STATIC_OUT_DIR, 'index.json'), JSON.stringify(indexPayload), 'utf8');
+  console.log(
+    `[build-static] Built static-data -> ${noteSummaries.length} notes, ${enrichedCategories.length} categories, ${publicResources.length} resources, ${games.length} games.`
+  );
+}
+
+if (doCleanGenerated) {
+  fs.rmSync(STATIC_OUT_DIR, { recursive: true, force: true });
+  fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
+  console.log('[build-static] Cleaned generated client/public/static-data and client/public/uploads.');
+  process.exit(0);
+}
+
+if (doExportDb) {
+  await exportFromSqlite();
+}
+if (doBuild) {
+  buildStaticDataFromContent();
+}

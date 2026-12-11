@@ -1,0 +1,99 @@
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import { getSetting, setSetting, hashPassword, verifyPassword } from '../db.js';
+import { isAdminRequest, requireAdmin, setSessionCookie, clearSessionCookie } from '../auth.js';
+
+const router = Router();
+
+function createLoginRateLimiter({ windowMs, max, message }) {
+  const hits = new Map();
+  const cleanupIntervalMs = Math.max(windowMs, 60 * 1000);
+  const timer = setInterval(() => {
+    const now = Date.now();
+    for (const [key, timestamps] of hits) {
+      const fresh = timestamps.filter((ts) => now - ts < windowMs);
+      if (fresh.length === 0) {
+        hits.delete(key);
+      } else {
+        hits.set(key, fresh);
+      }
+    }
+  }, cleanupIntervalMs);
+  if (typeof timer.unref === 'function') {
+    timer.unref();
+  }
+
+  return (req, res, next) => {
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    const now = Date.now();
+    const existing = hits.get(key);
+    const recent = existing ? existing.filter((ts) => now - ts < windowMs) : [];
+
+    if (recent.length >= max) {
+      hits.set(key, recent);
+      const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - recent[0])) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({ error: message });
+    }
+
+    recent.push(now);
+    hits.set(key, recent);
+    return next();
+  };
+}
+
+const loginLimiter = createLoginRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  message: '登录尝试过于频繁，请稍后再试',
+});
+
+router.get('/me', (req, res) => {
+  const authenticated = isAdminRequest(req);
+  res.json({
+    authenticated,
+    isDefaultPassword: getSetting('is_default_password', '1') === '1',
+  });
+});
+
+router.post('/login', loginLimiter, (req, res) => {
+  const { password } = req.body || {};
+  if (!password || typeof password !== 'string') {
+    return res.status(400).json({ error: '请输入管理员密码' });
+  }
+  const storedHash = getSetting('admin_password_hash');
+  if (!verifyPassword(password, storedHash)) {
+    return res.status(401).json({ error: '密码错误，请重试' });
+  }
+  setSessionCookie(res);
+  return res.json({
+    authenticated: true,
+    isDefaultPassword: getSetting('is_default_password', '1') === '1',
+  });
+});
+
+router.post('/logout', (_req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+router.post('/change-password', requireAdmin, (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ error: '请填写当前密码和新密码' });
+  }
+  if (typeof newPassword !== 'string' || newPassword.length < 6) {
+    return res.status(400).json({ error: '新密码长度至少为 6 位' });
+  }
+  const storedHash = getSetting('admin_password_hash');
+  if (!verifyPassword(currentPassword, storedHash)) {
+    return res.status(400).json({ error: '当前密码不正确' });
+  }
+  setSetting('admin_password_hash', hashPassword(newPassword));
+  setSetting('is_default_password', '0');
+  setSetting('session_secret', crypto.randomBytes(32).toString('hex'));
+  setSessionCookie(res);
+  return res.json({ ok: true });
+});
+
+export default router;

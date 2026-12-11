@@ -1,0 +1,348 @@
+import type {
+  AuthState,
+  Category,
+  FileType,
+  GameItem,
+  NoteDetail,
+  NoteSummary,
+  ResourceItem,
+  SiteSettings,
+  TagItem,
+} from '../types';
+import { resolveStaticAssetUrl, staticApi } from './staticApi';
+
+export const IS_STATIC_MODE = import.meta.env.VITE_STATIC_MODE === 'true';
+
+export function getNoteDownloadUrl(noteId: number | string): string {
+  if (IS_STATIC_MODE) {
+    return resolveStaticAssetUrl(`static-data/notes/${noteId}.md`);
+  }
+  return `/api/notes/${noteId}/download`;
+}
+
+export type GuestbookCardColor = 'cream' | 'sakura' | 'sky' | 'mint';
+
+export interface GuestbookEntry {
+  id: number;
+  nickname: string;
+  species_emoji: string;
+  title_badge: string;
+  mood_sticker: string;
+  card_color: GuestbookCardColor;
+  message: string;
+  likes: number;
+  created_at: string;
+}
+
+export interface CreateGuestbookPayload {
+  nickname: string;
+  species_emoji?: string;
+  title_badge?: string;
+  mood_sticker?: string;
+  card_color?: GuestbookCardColor;
+  message: string;
+}
+
+async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const isFormData = options.body instanceof FormData;
+  const headers: Record<string, string> = isFormData
+    ? {}
+    : { 'Content-Type': 'application/json' };
+
+  const res = await fetch(url, {
+    credentials: 'include',
+    ...options,
+    headers: {
+      ...headers,
+      ...(options.headers as Record<string, string> | undefined),
+    },
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `请求失败 (${res.status})`);
+  }
+  return data as T;
+}
+
+const serverApi = {
+  // Auth
+  getAuth: () => request<Omit<AuthState, 'loading'>>('/api/auth/me'),
+  login: (password: string) =>
+    request<Omit<AuthState, 'loading'>>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean }>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+
+  // Settings
+  getSettings: () => request<SiteSettings>('/api/settings'),
+  updateSettings: (payload: Partial<Omit<SiteSettings, 'stats'>>) =>
+    request<SiteSettings>('/api/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  // Categories
+  getCategories: () => request<Category[]>('/api/categories'),
+  createCategory: (payload: { name: string; description?: string; sort_order?: number }) =>
+    request<Category>('/api/categories', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateCategory: (id: number, payload: { name: string; description?: string; sort_order?: number }) =>
+    request<Category>(`/api/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteCategory: (id: number) =>
+    request<{ ok: boolean }>(`/api/categories/${id}`, { method: 'DELETE' }),
+
+  // Notes
+  getTags: () => request<TagItem[]>('/api/notes/tags'),
+  getNotes: (params: { q?: string; category?: string; tag?: string; status?: string } = {}) => {
+    const search = new URLSearchParams();
+    if (params.q) search.set('q', params.q);
+    if (params.category && params.category !== 'all') search.set('category', params.category);
+    if (params.tag) search.set('tag', params.tag);
+    if (params.status) search.set('status', params.status);
+    const qs = search.toString();
+    return request<NoteSummary[]>(`/api/notes${qs ? `?${qs}` : ''}`);
+  },
+  getNote: (id: number | string, noView = false) =>
+    request<NoteDetail>(`/api/notes/${id}${noView ? '?noView=1' : ''}`),
+  createNote: (payload: {
+    title: string;
+    summary?: string;
+    content: string;
+    category_id?: number | null;
+    tags?: string[];
+    is_published?: boolean;
+    is_pinned?: boolean;
+  }) =>
+    request<NoteDetail>('/api/notes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateNote: (
+    id: number | string,
+    payload: {
+      title?: string;
+      summary?: string;
+      content?: string;
+      category_id?: number | null;
+      tags?: string[];
+      is_published?: boolean;
+      is_pinned?: boolean;
+    }
+  ) =>
+    request<NoteDetail>(`/api/notes/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteNote: (id: number) =>
+    request<{ ok: boolean }>(`/api/notes/${id}`, { method: 'DELETE' }),
+
+  // Resources
+  getResources: (params: { q?: string; category?: string; type?: string; noteId?: number } = {}) => {
+    const search = new URLSearchParams();
+    if (params.q) search.set('q', params.q);
+    if (params.category && params.category !== 'all') search.set('category', params.category);
+    if (params.type && params.type !== 'all') search.set('type', params.type);
+    if (params.noteId) search.set('noteId', String(params.noteId));
+    const qs = search.toString();
+    return request<ResourceItem[]>(`/api/resources${qs ? `?${qs}` : ''}`);
+  },
+  uploadResources: (
+    files: File[],
+    meta: {
+      title?: string;
+      description?: string;
+      category_id?: number | null;
+      note_id?: number | null;
+      is_public?: boolean;
+      is_inline_asset?: boolean;
+    } = {}
+  ) => {
+    const form = new FormData();
+    for (const f of files) {
+      form.append('files', f);
+    }
+    if (meta.title) form.append('title', meta.title);
+    if (meta.description) form.append('description', meta.description);
+    if (meta.category_id) form.append('category_id', String(meta.category_id));
+    if (meta.note_id) form.append('note_id', String(meta.note_id));
+    if (typeof meta.is_public === 'boolean') form.append('is_public', String(meta.is_public));
+    if (typeof meta.is_inline_asset === 'boolean') {
+      form.append('is_inline_asset', String(meta.is_inline_asset));
+    }
+    return request<ResourceItem[]>('/api/resources/upload', {
+      method: 'POST',
+      body: form,
+    });
+  },
+  updateResource: (
+    id: number,
+    payload: {
+      title?: string;
+      description?: string;
+      category_id?: number | null;
+      note_id?: number | null;
+      is_public?: boolean;
+    }
+  ) =>
+    request<ResourceItem>(`/api/resources/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteResource: (id: number) =>
+    request<{ ok: boolean }>(`/api/resources/${id}`, { method: 'DELETE' }),
+
+  // Games
+  getGames: () => request<GameItem[]>('/api/games'),
+  createGame: (payload: {
+    name: string;
+    platform?: string;
+    account_id?: string;
+    server_info?: string;
+    description?: string;
+    screenshot_resource_id?: number | null;
+    sort_order?: number;
+    is_public?: boolean;
+  }) =>
+    request<GameItem>('/api/games', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateGame: (
+    id: number,
+    payload: {
+      name?: string;
+      platform?: string;
+      account_id?: string;
+      server_info?: string;
+      description?: string;
+      screenshot_resource_id?: number | null;
+      sort_order?: number;
+      is_public?: boolean;
+    }
+  ) =>
+    request<GameItem>(`/api/games/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteGame: (id: number) =>
+    request<{ ok: boolean }>(`/api/games/${id}`, { method: 'DELETE' }),
+
+  // Guestbook Postcard Wall
+  getGuestbook: () => request<GuestbookEntry[]>('/api/guestbook'),
+  postGuestbook: (payload: CreateGuestbookPayload) =>
+    request<GuestbookEntry>('/api/guestbook', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  likeGuestbook: (id: number) =>
+    request<GuestbookEntry>(`/api/guestbook/${id}/like`, {
+      method: 'POST',
+    }),
+  deleteGuestbook: (id: number) =>
+    request<{ ok: boolean }>(`/api/guestbook/${id}`, {
+      method: 'DELETE',
+    }),
+};
+
+export const api: typeof serverApi = IS_STATIC_MODE ? staticApi : serverApi;
+
+export function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let idx = 0;
+  let value = bytes;
+  while (value >= 1024 && idx < units.length - 1) {
+    value /= 1024;
+    idx++;
+  }
+  return `${value >= 10 || idx === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[idx]}`;
+}
+
+export function formatDate(dateStr?: string): string {
+  if (!dateStr) return '';
+  return dateStr.slice(0, 10);
+}
+
+export const FILE_TYPE_META: Record<
+  FileType,
+  { label: string; colorClass: string; badgeClass: string; canPreview: boolean }
+> = {
+  pdf: {
+    label: 'PDF',
+    colorClass: 'text-rose-600 dark:text-rose-400',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
+    canPreview: true,
+  },
+  image: {
+    label: '图片',
+    colorClass: 'text-violet-600 dark:text-violet-400',
+    badgeClass: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/60',
+    canPreview: true,
+  },
+  word: {
+    label: 'Word',
+    colorClass: 'text-blue-600 dark:text-blue-400',
+    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60',
+    canPreview: false,
+  },
+  ppt: {
+    label: 'PPT',
+    colorClass: 'text-orange-600 dark:text-orange-400',
+    badgeClass: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800/60',
+    canPreview: false,
+  },
+  excel: {
+    label: '表格',
+    colorClass: 'text-emerald-600 dark:text-emerald-400',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
+    canPreview: false,
+  },
+  archive: {
+    label: '压缩包',
+    colorClass: 'text-amber-600 dark:text-amber-400',
+    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
+    canPreview: false,
+  },
+  markdown: {
+    label: 'Markdown',
+    colorClass: 'text-indigo-600 dark:text-indigo-400',
+    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60',
+    canPreview: false,
+  },
+  text: {
+    label: '文本',
+    colorClass: 'text-slate-600 dark:text-slate-400',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    canPreview: false,
+  },
+  video: {
+    label: '视频',
+    colorClass: 'text-pink-600 dark:text-pink-400',
+    badgeClass: 'bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-950/50 dark:text-pink-300 dark:border-pink-800/60',
+    canPreview: false,
+  },
+  audio: {
+    label: '音频',
+    colorClass: 'text-cyan-600 dark:text-cyan-400',
+    badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800/60',
+    canPreview: false,
+  },
+  other: {
+    label: '文件',
+    colorClass: 'text-zinc-600 dark:text-zinc-400',
+    badgeClass: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+    canPreview: false,
+  },
+};

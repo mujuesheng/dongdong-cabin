@@ -1,0 +1,88 @@
+import path from 'node:path';
+
+/**
+ * Fix Multer/Busboy UTF-8 filename encoding issue where non-ASCII filenames
+ * (e.g. Chinese) are decoded as latin1.
+ */
+export function fixUploadedFilename(rawName = 'file') {
+  try {
+    // Check if string contains non-ASCII characters that might already be UTF-8
+    const hasHighUnicode = /[\u0100-\uffff]/.test(rawName);
+    if (hasHighUnicode) {
+      return rawName.normalize('NFC');
+    }
+    const decoded = Buffer.from(rawName, 'latin1').toString('utf8');
+    // If decoding produced replacement character, fall back to original
+    if (decoded.includes('\ufffd')) {
+      return rawName;
+    }
+    return decoded.normalize('NFC');
+  } catch {
+    return rawName;
+  }
+}
+
+export function getSafeExtension(filename) {
+  const ext = path.extname(filename || '').toLowerCase();
+  if (/^\.[a-z0-9]{1,10}$/.test(ext)) {
+    return ext;
+  }
+  return '';
+}
+
+export function classifyFile(ext, mimeType = '') {
+  const e = (ext || '').toLowerCase();
+  const m = (mimeType || '').toLowerCase();
+
+  if (m.startsWith('image/') || ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico', '.avif'].includes(e)) {
+    return 'image';
+  }
+  if (m === 'application/pdf' || e === '.pdf') {
+    return 'pdf';
+  }
+  if (['.doc', '.docx', '.rtf', '.odt'].includes(e) || m.includes('wordprocessingml') || m === 'application/msword') {
+    return 'word';
+  }
+  if (['.ppt', '.pptx', '.odp', '.key'].includes(e) || m.includes('presentationml') || m === 'application/vnd.ms-powerpoint') {
+    return 'ppt';
+  }
+  if (['.xls', '.xlsx', '.csv', '.ods'].includes(e) || m.includes('spreadsheetml') || m === 'application/vnd.ms-excel') {
+    return 'excel';
+  }
+  if (['.zip', '.rar', '.7z', '.tar', '.gz', '.bz2'].includes(e)) {
+    return 'archive';
+  }
+  if (['.md', '.markdown'].includes(e)) {
+    return 'markdown';
+  }
+  if (['.txt', '.json', '.xml', '.yaml', '.yml', '.log', '.ini', '.conf'].includes(e) || m.startsWith('text/')) {
+    return 'text';
+  }
+  if (m.startsWith('video/') || ['.mp4', '.webm', '.mov', '.mkv', '.avi'].includes(e)) {
+    return 'video';
+  }
+  if (m.startsWith('audio/') || ['.mp3', '.wav', '.ogg', '.flac', '.m4a'].includes(e)) {
+    return 'audio';
+  }
+  return 'other';
+}
+
+export function buildContentDisposition(disposition, filename) {
+  const safeName = (filename || 'download').replace(/[\r\n"]/g, '_');
+  const asciiFallback = safeName.replace(/[^\x20-\x7e]/g, '_') || 'download';
+  const encoded = encodeURIComponent(safeName).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
+}
+
+export function sanitizeDownloadFilename(title, ext = '.md') {
+  const cleaned = (title || 'note')
+    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  const base = cleaned || 'note';
+  return base.endsWith(ext) ? base : `${base}${ext}`;
+}

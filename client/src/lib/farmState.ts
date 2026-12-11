@@ -1,0 +1,797 @@
+/**
+ * Persistent 6-plot Pixel Farm state & Auto-Sprinkler engine for 《东东的小屋》.
+ *
+ * Persists farm plots, selected replant seed, sprinkler upgrade, and harvest
+ * tally in `localStorage` under `dongdong_farm_v1`, while syncing all seed
+ * purchases, crop sales, and sprinkler upgrades with the unified Town Honey
+ * Coin wallet (`townEconomy.ts`).
+ */
+
+import {
+  FARM_CROPS,
+  type FarmCropDef,
+  addTownHoneyCoins,
+  getFarmCropById,
+  getTownHoneyCoins,
+  recordFarmHarvest,
+} from './townEconomy';
+
+export const FARM_STORAGE_KEY = 'dongdong_farm_v1';
+export const FARM_PLOT_COUNT = 6;
+export const SPRINKLER_COST = 45;
+export const SPRINKLER_INTERVAL_MS = 30 * 1000;
+/** 8 小时成熟一批（2 个生长阶段 × 每阶段 4 小时）；安装洒水器可提速 1.5×（约 5 小时 20 分成熟一批） */
+export const FARM_BATCH_DURATION_MS = 8 * 60 * 60 * 1000;
+export const FARM_STAGE_DURATION_MS = 4 * 60 * 60 * 1000;
+export const FARM_STAGE_FAST_DURATION_MS = Math.round(FARM_STAGE_DURATION_MS / 1.5);
+/** 手动给未成熟菜地浇水每次可加速 30 分钟（每阶段限 1 次，防止连点刷钱） */
+export const MANUAL_WATER_BOOST_MS = 30 * 60 * 1000;
+/** 离线最长补算 72 小时（约 9 批完整收成） */
+export const AUTO_FARM_MAX_OFFLINE_MS = 72 * 60 * 60 * 1000;
+export const DEFAULT_STARTER_CROP_ID = 'sweet_strawberry';
+
+export type FarmStage = 0 | 1 | 2;
+
+export interface FarmPlotState {
+  cropId: string;
+  stage: FarmStage;
+  wateredAt: number;
+  /** 记录本阶段是否已经手动浇水加速过（避免无限点击跳过 8 小时成长周期） */
+  manualBoostedStage?: number;
+}
+
+export interface FarmSaveState {
+  plots: FarmPlotState[];
+  selectedSeedId: string;
+  hasSprinkler: boolean;
+  totalHarvested: number;
+  lastSprinklerTickAt?: number;
+  /** 一键全自动托管开关：自动浇水、收获、售卖与补种（支持跨场景与离线躺赚） */
+  autoManaged: boolean;
+  /** 托管累计净赚蜜罐币 */
+  autoEarnedCoins: number;
+  /** 托管累计自动收获次数 */
+  autoHarvestedCount: number;
+  /** 上次托管结算时间戳 */
+  lastAutoTickAt?: number;
+}
+
+export interface AutoFarmEvent {
+  type: 'watered' | 'harvested';
+  plotIndex: number;
+  crop: FarmCropDef;
+  replantedCrop?: FarmCropDef;
+  coinsEarned: number;
+  seedCostSpent: number;
+  netCoins: number;
+}
+
+export interface AutoFarmTickResult {
+  state: FarmSaveState;
+  ticked: boolean;
+  stepsRun: number;
+  wateredCount: number;
+  harvestedCount: number;
+  netCoinsDelta: number;
+  coinsTotal: number;
+  offlineSettled: boolean;
+  events: AutoFarmEvent[];
+}
+
+export interface BuySprinklerResult {
+  ok: boolean;
+  alreadyOwned: boolean;
+  insufficientCoins: boolean;
+  cost: number;
+  coinsLeft: number;
+  state: FarmSaveState;
+}
+
+export interface FarmPlotInteractResult {
+  action: 'watered' | 'boosted' | 'already_watered' | 'harvested' | 'invalid';
+  plotIndex: number;
+  state: FarmSaveState;
+  plot: FarmPlotState;
+  crop: FarmCropDef;
+  harvestedCrop?: FarmCropDef;
+  replantedCrop?: FarmCropDef;
+  usedFreeStarter?: boolean;
+  remainingToMatureMs?: number;
+  coinsEarned: number;
+  seedCostSpent: number;
+  netCoins: number;
+  coinsTotal: number;
+}
+
+export interface SprinklerTickResult {
+  state: FarmSaveState;
+  ticked: boolean;
+  plotIndex?: number;
+  plot?: FarmPlotState;
+  crop?: FarmCropDef;
+}
+
+const CROP_ID_ALIASES: Readonly<Record<string, string>> = {
+  strawberry: 'sweet_strawberry',
+  carrot: 'crunchy_carrot',
+  pumpkin: 'golden_pumpkin',
+  blueberry: 'moon_blueberry',
+  radish: 'rainbow_radish',
+};
+
+const DEFAULT_PLOT_LAYOUT: ReadonlyArray<{ cropId: string; stage: FarmStage }> = [
+  { cropId: 'sweet_strawberry', stage: 2 },
+  { cropId: 'sunflower', stage: 1 },
+  { cropId: 'crunchy_carrot', stage: 2 },
+  { cropId: 'sweet_strawberry', stage: 0 },
+  { cropId: 'sunflower', stage: 1 },
+  { cropId: 'crunchy_carrot', stage: 2 },
+];
+
+function toSafeTimestamp(value: unknown, fallback = 0): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.max(0, Math.floor(value));
+}
+
+function toSafeStage(value: unknown, fallback: FarmStage = 0): FarmStage {
+  if (value === 0 || value === 1 || value === 2) return value;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const clamped = Math.max(0, Math.min(2, Math.floor(value)));
+    return clamped as FarmStage;
+  }
+  return fallback;
+}
+
+/**
+ * Normalizes a crop ID (including friendly short aliases such as `'strawberry'`)
+ * into a canonical `FARM_CROPS` ID. Falls back to `'sweet_strawberry'`.
+ */
+export function normalizeFarmCropId(cropId?: string | null): string {
+  if (typeof cropId === 'string' && cropId.trim().length > 0) {
+    const trimmed = cropId.trim();
+    const canonical = CROP_ID_ALIASES[trimmed] ?? trimmed;
+    if (getFarmCropById(canonical)) {
+      return canonical;
+    }
+  }
+  return FARM_CROPS[0]?.id ?? DEFAULT_STARTER_CROP_ID;
+}
+
+/**
+ * Resolves a crop ID into its strongly-typed `FarmCropDef`, falling back to
+ * the starter crop (`🍓 甜草莓`) if unrecognized.
+ */
+export function resolveFarmCrop(cropId?: string | null): FarmCropDef {
+  const canonicalId = normalizeFarmCropId(cropId);
+  return getFarmCropById(canonicalId) ?? FARM_CROPS[0];
+}
+
+export function createDefaultFarmSave(): FarmSaveState {
+  return {
+    plots: DEFAULT_PLOT_LAYOUT.map((entry) => ({
+      cropId: entry.cropId,
+      stage: entry.stage,
+      wateredAt: 0,
+    })),
+    selectedSeedId: DEFAULT_STARTER_CROP_ID,
+    hasSprinkler: false,
+    totalHarvested: 0,
+    autoManaged: false,
+    autoEarnedCoins: 0,
+    autoHarvestedCount: 0,
+  };
+}
+
+function sanitizeFarmSave(raw: unknown): FarmSaveState {
+  const fallback = createDefaultFarmSave();
+  if (!raw || typeof raw !== 'object') return fallback;
+
+  const obj = raw as Record<string, unknown>;
+  const rawPlots = Array.isArray(obj.plots) ? obj.plots : [];
+
+  const plots: FarmPlotState[] = Array.from({ length: FARM_PLOT_COUNT }, (_, idx) => {
+    const item = rawPlots[idx];
+    const defaultPlot = fallback.plots[idx];
+    if (!item || typeof item !== 'object') {
+      return { ...defaultPlot };
+    }
+    const plotObj = item as Record<string, unknown>;
+    const stage = toSafeStage(plotObj.stage, defaultPlot.stage);
+    const rawWateredAt = toSafeTimestamp(plotObj.wateredAt, 0);
+    const sanitizedPlot: FarmPlotState = {
+      cropId: normalizeFarmCropId(typeof plotObj.cropId === 'string' ? plotObj.cropId : defaultPlot.cropId),
+      stage,
+      wateredAt: stage < 2 && rawWateredAt === 0 ? Date.now() : rawWateredAt,
+    };
+    if (typeof plotObj.manualBoostedStage === 'number' && Number.isFinite(plotObj.manualBoostedStage)) {
+      sanitizedPlot.manualBoostedStage = Math.floor(plotObj.manualBoostedStage);
+    }
+    return sanitizedPlot;
+  });
+
+  const selectedSeedId = normalizeFarmCropId(
+    typeof obj.selectedSeedId === 'string' ? obj.selectedSeedId : fallback.selectedSeedId
+  );
+  const hasSprinkler = Boolean(obj.hasSprinkler);
+  const totalHarvested = toSafeTimestamp(obj.totalHarvested, 0);
+  const autoManaged = Boolean(obj.autoManaged);
+  const autoEarnedCoins = toSafeTimestamp(obj.autoEarnedCoins, 0);
+  const autoHarvestedCount = toSafeTimestamp(obj.autoHarvestedCount, 0);
+
+  const sanitized: FarmSaveState = {
+    plots,
+    selectedSeedId,
+    hasSprinkler,
+    totalHarvested,
+    autoManaged,
+    autoEarnedCoins,
+    autoHarvestedCount,
+  };
+
+  if (typeof obj.lastSprinklerTickAt === 'number' && Number.isFinite(obj.lastSprinklerTickAt)) {
+    sanitized.lastSprinklerTickAt = Math.max(0, Math.floor(obj.lastSprinklerTickAt));
+  }
+  if (typeof obj.lastAutoTickAt === 'number' && Number.isFinite(obj.lastAutoTickAt)) {
+    sanitized.lastAutoTickAt = Math.max(0, Math.floor(obj.lastAutoTickAt));
+  }
+
+  return sanitized;
+}
+
+/**
+ * Loads the persistent 6-plot Pixel Farm state from `localStorage` (`dongdong_farm_v1`).
+ */
+export function loadFarmSave(): FarmSaveState {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return createDefaultFarmSave();
+    }
+    const raw = window.localStorage.getItem(FARM_STORAGE_KEY);
+    if (!raw) {
+      return createDefaultFarmSave();
+    }
+    const parsed: unknown = JSON.parse(raw);
+    return sanitizeFarmSave(parsed);
+  } catch {
+    return createDefaultFarmSave();
+  }
+}
+
+/**
+ * Sanitizes and persists the Pixel Farm state to `localStorage` (`dongdong_farm_v1`).
+ */
+export function saveFarmSave(st: FarmSaveState): FarmSaveState {
+  const sanitized = sanitizeFarmSave(st);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(sanitized));
+    }
+  } catch {
+    // Gracefully ignore storage quota / private mode failures.
+  }
+  return sanitized;
+}
+
+/**
+ * Selects which crop seed will be automatically replanted after future harvests.
+ */
+export function selectFarmSeed(cropId: string): FarmSaveState {
+  const current = loadFarmSave();
+  const next: FarmSaveState = {
+    ...current,
+    selectedSeedId: normalizeFarmCropId(cropId),
+  };
+  return saveFarmSave(next);
+}
+
+/**
+ * Purchases the permanent Auto-Sprinkler upgrade for `SPRINKLER_COST` (45) Honey Coins.
+ */
+export function buyAutoSprinkler(): BuySprinklerResult {
+  const current = loadFarmSave();
+  const currentCoins = getTownHoneyCoins();
+
+  if (current.hasSprinkler) {
+    return {
+      ok: true,
+      alreadyOwned: true,
+      insufficientCoins: false,
+      cost: 0,
+      coinsLeft: currentCoins,
+      state: current,
+    };
+  }
+
+  if (currentCoins < SPRINKLER_COST) {
+    return {
+      ok: false,
+      alreadyOwned: false,
+      insufficientCoins: true,
+      cost: SPRINKLER_COST,
+      coinsLeft: currentCoins,
+      state: current,
+    };
+  }
+
+  const coinsLeft = addTownHoneyCoins(-SPRINKLER_COST);
+  const nextState = saveFarmSave({
+    ...current,
+    hasSprinkler: true,
+    lastSprinklerTickAt: Date.now(),
+  });
+
+  return {
+    ok: true,
+    alreadyOwned: false,
+    insufficientCoins: false,
+    cost: SPRINKLER_COST,
+    coinsLeft,
+    state: nextState,
+  };
+}
+
+/**
+ * Returns the per-stage growth duration (`4h` normal -> `8h` full batch,
+ * or `~2h 40m` per stage -> `~5h 20m` full batch with Auto-Sprinkler 1.5x).
+ */
+export function getFarmStageDurationMs(hasSprinkler: boolean): number {
+  return hasSprinkler ? FARM_STAGE_FAST_DURATION_MS : FARM_STAGE_DURATION_MS;
+}
+
+/**
+ * Computes remaining milliseconds until a specific plot reaches maturity (`stage === 2`).
+ */
+export function getPlotRemainingMs(
+  plot: FarmPlotState,
+  hasSprinkler: boolean,
+  nowMs: number = Date.now()
+): number {
+  if (plot.stage >= 2) return 0;
+  const stageMs = getFarmStageDurationMs(hasSprinkler);
+  const startedAt = plot.wateredAt > 0 ? plot.wateredAt : nowMs;
+  const elapsedInStage = Math.max(0, nowMs - startedAt);
+  const remainingThisStage = Math.max(0, stageMs - elapsedInStage);
+  const futureStages = Math.max(0, 1 - plot.stage);
+  return remainingThisStage + futureStages * stageMs;
+}
+
+export function formatDurationZh(ms: number): string {
+  const safe = Math.max(0, Math.floor(ms));
+  if (safe <= 60_000) return '不到 1 分钟';
+  const totalMins = Math.ceil(safe / 60_000);
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hours <= 0) return `${mins}分`;
+  if (mins === 0) return `${hours}小时`;
+  return `${hours}小时${mins}分`;
+}
+
+export interface FarmGrowthSummary {
+  readyCount: number;
+  earliestMatureMs: number;
+  shortLabel: string;
+}
+
+export function getFarmGrowthSummary(
+  state: FarmSaveState,
+  nowMs: number = Date.now()
+): FarmGrowthSummary {
+  let readyCount = 0;
+  let earliest = Number.POSITIVE_INFINITY;
+  for (const plot of state.plots) {
+    if (plot.stage >= 2) {
+      readyCount += 1;
+      earliest = 0;
+    } else {
+      const rem = getPlotRemainingMs(plot, state.hasSprinkler, nowMs);
+      if (rem < earliest) earliest = rem;
+    }
+  }
+  const safeEarliest = Number.isFinite(earliest) ? earliest : 0;
+  const shortLabel =
+    readyCount > 0
+      ? `✨ ${readyCount}块已成熟`
+      : `⏳ ${formatDurationZh(safeEarliest)}后熟`;
+  return { readyCount, earliestMatureMs: safeEarliest, shortLabel };
+}
+
+/**
+ * Interacts with one of the 6 Pixel Farm plots (`idx` in `0..5`):
+ * - If `stage < 2`: first checks if real-time 4h/stage growth already advanced it;
+ *   otherwise grants a cozy one-time manual watering boost (-30 min) per stage so
+ *   players stay engaged without bypassing the 8-hour batch cycle!
+ * - If `stage === 2`: harvests the mature crop for `crop.sellCoins` Honey Coins via
+ *   `recordFarmHarvest(crop.id)`, then automatically replants `selectedSeedId` at `stage 0`.
+ */
+export function interactFarmPlot(idx: number): FarmPlotInteractResult {
+  // First settle any elapsed real-time growth so mature crops are harvestable right away
+  const synced = tickFarmGrowthOnly(Date.now());
+  const current = synced.state;
+  const now = Date.now();
+  const stageMs = getFarmStageDurationMs(current.hasSprinkler);
+
+  if (!Number.isInteger(idx) || idx < 0 || idx >= FARM_PLOT_COUNT) {
+    const fallbackPlot = current.plots[0];
+    return {
+      action: 'invalid',
+      plotIndex: idx,
+      state: current,
+      plot: fallbackPlot,
+      crop: resolveFarmCrop(fallbackPlot.cropId),
+      coinsEarned: 0,
+      seedCostSpent: 0,
+      netCoins: 0,
+      coinsTotal: getTownHoneyCoins(),
+    };
+  }
+
+  const plot = current.plots[idx];
+  const crop = resolveFarmCrop(plot.cropId);
+
+  // Unripe plot: allow one manual watering boost (-30 min) per growth stage
+  if (plot.stage < 2) {
+    const alreadyBoosted = plot.manualBoostedStage === plot.stage;
+    if (alreadyBoosted) {
+      const remMs = getPlotRemainingMs(plot, current.hasSprinkler, now);
+      return {
+        action: 'already_watered',
+        plotIndex: idx,
+        state: current,
+        plot,
+        crop,
+        remainingToMatureMs: remMs,
+        coinsEarned: 0,
+        seedCostSpent: 0,
+        netCoins: 0,
+        coinsTotal: getTownHoneyCoins(),
+      };
+    }
+
+    const baseStartedAt = plot.wateredAt > 0 ? plot.wateredAt : now;
+    const boostedStartedAt = Math.max(0, baseStartedAt - MANUAL_WATER_BOOST_MS);
+    const elapsed = now - boostedStartedAt;
+    let nextStage: FarmStage = plot.stage;
+    let nextWateredAt = boostedStartedAt;
+    let nextManualBoost: number | undefined = plot.stage;
+    let action: FarmPlotInteractResult['action'] = 'boosted';
+
+    if (elapsed >= stageMs) {
+      nextStage = (plot.stage + 1) as FarmStage;
+      nextWateredAt = now;
+      nextManualBoost = undefined;
+      action = 'watered';
+    }
+
+    const nextPlot: FarmPlotState = {
+      cropId: crop.id,
+      stage: nextStage,
+      wateredAt: nextWateredAt,
+      ...(nextManualBoost !== undefined ? { manualBoostedStage: nextManualBoost } : {}),
+    };
+    const nextPlots = current.plots.map((p, i) => (i === idx ? nextPlot : p));
+    const nextState = saveFarmSave({
+      ...current,
+      plots: nextPlots,
+    });
+
+    return {
+      action,
+      plotIndex: idx,
+      state: nextState,
+      plot: nextPlot,
+      crop,
+      remainingToMatureMs: getPlotRemainingMs(nextPlot, nextState.hasSprinkler, now),
+      coinsEarned: 0,
+      seedCostSpent: 0,
+      netCoins: 0,
+      coinsTotal: getTownHoneyCoins(),
+    };
+  }
+
+  // Harvest mature crop (stage === 2)
+  const harvestRes = recordFarmHarvest(crop.id);
+  const coinsEarned = harvestRes.coinsEarned;
+
+  // Auto-replant selected seed if affordable; otherwise plant free starter strawberry
+  const desiredSeed = resolveFarmCrop(current.selectedSeedId);
+  const starterCrop = resolveFarmCrop(DEFAULT_STARTER_CROP_ID);
+
+  let replantedCrop: FarmCropDef;
+  let seedCostSpent = 0;
+  let usedFreeStarter = false;
+  let coinsTotal = harvestRes.coinsTotal;
+
+  if (coinsTotal >= desiredSeed.seedCost) {
+    replantedCrop = desiredSeed;
+    seedCostSpent = desiredSeed.seedCost;
+    coinsTotal = seedCostSpent > 0 ? addTownHoneyCoins(-seedCostSpent) : coinsTotal;
+  } else {
+    replantedCrop = starterCrop;
+    seedCostSpent = 0;
+    usedFreeStarter = true;
+  }
+
+  const nextPlot: FarmPlotState = {
+    cropId: replantedCrop.id,
+    stage: 0,
+    wateredAt: now,
+  };
+  const nextPlots = current.plots.map((p, i) => (i === idx ? nextPlot : p));
+  const nextState = saveFarmSave({
+    ...current,
+    plots: nextPlots,
+    totalHarvested: current.totalHarvested + 1,
+  });
+
+  return {
+    action: 'harvested',
+    plotIndex: idx,
+    state: nextState,
+    plot: nextPlot,
+    crop,
+    harvestedCrop: crop,
+    replantedCrop,
+    usedFreeStarter,
+    remainingToMatureMs: getPlotRemainingMs(nextPlot, nextState.hasSprinkler, now),
+    coinsEarned,
+    seedCostSpent,
+    netCoins: coinsEarned - seedCostSpent,
+    coinsTotal,
+  };
+}
+
+/**
+ * Advances natural wall-clock growth (`4h` per stage = `8h` per full crop batch;
+ * `~2h 40m` per stage with Auto-Sprinkler 1.5x) without auto-harvesting.
+ */
+export function tickFarmGrowthOnly(nowMs: number = Date.now()): SprinklerTickResult {
+  const current = loadFarmSave();
+  const safeNow = Number.isFinite(nowMs) ? Math.max(0, Math.floor(nowMs)) : Date.now();
+  const stageMs = getFarmStageDurationMs(current.hasSprinkler);
+
+  let changed = false;
+  let firstAdvancedIdx: number | undefined;
+  const nextPlots = current.plots.map((plot, idx) => {
+    if (plot.stage >= 2) return plot;
+    const startedAt = plot.wateredAt > 0 ? plot.wateredAt : safeNow;
+    if (plot.wateredAt <= 0) {
+      changed = true;
+      return { ...plot, wateredAt: safeNow };
+    }
+    const elapsed = safeNow - startedAt;
+    if (elapsed < stageMs) return plot;
+
+    const stagesGained = Math.min(2 - plot.stage, Math.floor(elapsed / stageMs));
+    if (stagesGained <= 0) return plot;
+
+    changed = true;
+    if (firstAdvancedIdx === undefined) firstAdvancedIdx = idx;
+    const nextStage = (plot.stage + stagesGained) as FarmStage;
+    const nextWateredAt = nextStage >= 2 ? safeNow : startedAt + stagesGained * stageMs;
+    return {
+      cropId: plot.cropId,
+      stage: nextStage,
+      wateredAt: nextWateredAt,
+    };
+  });
+
+  if (!changed) {
+    return { state: current, ticked: false };
+  }
+
+  const nextState = saveFarmSave({
+    ...current,
+    plots: nextPlots,
+    lastSprinklerTickAt: safeNow,
+  });
+
+  const idx = firstAdvancedIdx ?? 0;
+  return {
+    state: nextState,
+    ticked: firstAdvancedIdx !== undefined,
+    plotIndex: firstAdvancedIdx,
+    plot: nextState.plots[idx],
+    crop: resolveFarmCrop(nextState.plots[idx].cropId),
+  };
+}
+
+/**
+ * Periodic growth/sprinkler ticker (8-hour real-time batch growth; 5h20m with sprinkler).
+ */
+export function tickAutoSprinkler(nowMs: number = Date.now()): SprinklerTickResult {
+  return tickFarmGrowthOnly(nowMs);
+}
+
+/**
+ * One-click toggle for full Farm Auto-Management (auto-water, auto-harvest,
+ * auto-sell for Honey Coins, and auto-replant on the balanced 8-hour growth cycle).
+ */
+export function toggleAutoFarm(enabled?: boolean): FarmSaveState {
+  const current = loadFarmSave();
+  const nextEnabled = typeof enabled === 'boolean' ? enabled : !current.autoManaged;
+  const now = Date.now();
+  return saveFarmSave({
+    ...current,
+    autoManaged: nextEnabled,
+    lastAutoTickAt: nextEnabled ? now : current.lastAutoTickAt,
+  });
+}
+
+/**
+ * Settles real-time 8-hour crop growth (`4h` per stage; `~2h 40m` per stage with sprinkler)
+ * AND when `autoManaged` is ON, automatically harvests mature plots, sells them for Honey Coins,
+ * and replants `selectedSeedId` — seamlessly handling both live play and multi-hour offline earnings
+ * (capped cleanly at 72h offline catch-up) without fast coin printing!
+ */
+export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
+  const safeNow = Number.isFinite(nowMs) ? Math.max(0, Math.floor(nowMs)) : Date.now();
+  // Always settle natural wall-clock crop growth even if autoManaged is off
+  const growthRes = tickFarmGrowthOnly(safeNow);
+  const current = growthRes.state;
+  const initialCoins = getTownHoneyCoins();
+
+  if (!current.autoManaged) {
+    return {
+      state: current,
+      ticked: growthRes.ticked,
+      stepsRun: growthRes.ticked ? 1 : 0,
+      wateredCount: growthRes.ticked ? 1 : 0,
+      harvestedCount: 0,
+      netCoinsDelta: 0,
+      coinsTotal: initialCoins,
+      offlineSettled: false,
+      events: [],
+    };
+  }
+
+  const stageMs = getFarmStageDurationMs(current.hasSprinkler);
+  const batchMs = stageMs * 2;
+  const lastTick = current.lastAutoTickAt ?? 0;
+  const elapsedSinceLastAuto = lastTick > 0 ? Math.max(0, safeNow - lastTick) : 0;
+  const offlineSettled = elapsedSinceLastAuto >= stageMs * 0.5;
+
+  const plots: FarmPlotState[] = current.plots.map((p) => ({ ...p }));
+  const desiredSeed = resolveFarmCrop(current.selectedSeedId);
+  const starterCrop = resolveFarmCrop(DEFAULT_STARTER_CROP_ID);
+
+  let simCoins = initialCoins;
+  let totalHarvested = current.totalHarvested;
+  let autoHarvestedCount = current.autoHarvestedCount;
+  let autoEarnedCoins = current.autoEarnedCoins;
+  let wateredCount = growthRes.ticked ? 1 : 0;
+  let harvestedCount = 0;
+  let netCoinsDelta = 0;
+  let recordedOneHarvest = false;
+  const events: AutoFarmEvent[] = [];
+
+  const harvestAndReplantOne = (plotIdx: number, harvestAt: number, useDirectRecord: boolean) => {
+    const plot = plots[plotIdx];
+    const crop = resolveFarmCrop(plot.cropId);
+    let coinsEarned = crop.sellCoins;
+    let seedCostSpent = 0;
+    let replantedCrop: FarmCropDef;
+
+    if (useDirectRecord) {
+      const res = recordFarmHarvest(crop.id);
+      coinsEarned = res.coinsEarned;
+      simCoins = res.coinsTotal;
+      recordedOneHarvest = true;
+      if (simCoins >= desiredSeed.seedCost) {
+        replantedCrop = desiredSeed;
+        seedCostSpent = desiredSeed.seedCost;
+        if (seedCostSpent > 0) {
+          simCoins = addTownHoneyCoins(-seedCostSpent);
+        }
+      } else {
+        replantedCrop = starterCrop;
+      }
+    } else {
+      simCoins += coinsEarned;
+      if (simCoins >= desiredSeed.seedCost) {
+        replantedCrop = desiredSeed;
+        seedCostSpent = desiredSeed.seedCost;
+        simCoins -= seedCostSpent;
+      } else {
+        replantedCrop = starterCrop;
+      }
+    }
+
+    const net = coinsEarned - seedCostSpent;
+    plots[plotIdx] = {
+      cropId: replantedCrop.id,
+      stage: 0,
+      wateredAt: harvestAt,
+    };
+    totalHarvested += 1;
+    autoHarvestedCount += 1;
+    harvestedCount += 1;
+    netCoinsDelta += net;
+    if (net > 0) autoEarnedCoins += net;
+    if (events.length < 6) {
+      events.push({
+        type: 'harvested',
+        plotIndex: plotIdx,
+        crop,
+        replantedCrop,
+        coinsEarned,
+        seedCostSpent,
+        netCoins: net,
+      });
+    }
+  };
+
+  // Process each of the 6 plots independently over real wall-clock elapsed time (up to 72h offline cap)
+  for (let i = 0; i < plots.length; i += 1) {
+    const p = plots[i];
+    // 1) If already mature right now (e.g. just toggled ON or finished growing), harvest & replant!
+    if (p.stage >= 2) {
+      const matureAt =
+        lastTick > 0
+          ? Math.max(lastTick, Math.min(safeNow, p.wateredAt > 0 ? p.wateredAt : safeNow))
+          : safeNow;
+      harvestAndReplantOne(i, matureAt, !recordedOneHarvest && !offlineSettled);
+    }
+
+    // 2) Catch up any full 8h (or 5h20m) batches completed during long offline absence (capped at 72h)
+    const curPlot = plots[i];
+    const startTs = curPlot.wateredAt > 0 ? curPlot.wateredAt : safeNow;
+    const cappedElapsed = Math.min(Math.max(0, safeNow - startTs), AUTO_FARM_MAX_OFFLINE_MS);
+    let cursorTs = startTs;
+    let remainingMs = cappedElapsed;
+
+    // Complete remaining time of current growing cycle + full subsequent 8h batches
+    while (remainingMs > 0) {
+      const neededForStage = stageMs;
+      if (plots[i].stage < 2) {
+        if (remainingMs >= neededForStage) {
+          remainingMs -= neededForStage;
+          cursorTs += neededForStage;
+          plots[i] = {
+            cropId: plots[i].cropId,
+            stage: (plots[i].stage + 1) as FarmStage,
+            wateredAt: cursorTs,
+          };
+          wateredCount += 1;
+        } else {
+          break;
+        }
+      }
+      if (plots[i].stage >= 2) {
+        harvestAndReplantOne(i, cursorTs, !recordedOneHarvest);
+        // Fast-forward safety guard so loop never exceeds 72h / batchMs
+        if (remainingMs < batchMs && remainingMs < stageMs) break;
+      }
+    }
+  }
+
+  // Commit any batched wallet delta cleanly in one write
+  let finalCoins = getTownHoneyCoins();
+  const walletDelta = simCoins - finalCoins;
+  if (walletDelta !== 0) {
+    finalCoins = addTownHoneyCoins(walletDelta);
+  }
+
+  const ticked = growthRes.ticked || harvestedCount > 0 || wateredCount > 0;
+  const nextState = ticked || lastTick === 0
+    ? saveFarmSave({
+        ...current,
+        plots,
+        totalHarvested,
+        autoHarvestedCount,
+        autoEarnedCoins,
+        lastAutoTickAt: safeNow,
+      })
+    : current;
+
+  return {
+    state: nextState,
+    ticked,
+    stepsRun: harvestedCount + wateredCount,
+    wateredCount,
+    harvestedCount,
+    netCoinsDelta,
+    coinsTotal: finalCoins,
+    offlineSettled: offlineSettled && harvestedCount > 0,
+    events,
+  };
+}

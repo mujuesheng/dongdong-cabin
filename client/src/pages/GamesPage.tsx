@@ -1,0 +1,198 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Check, Copy, Gamepad2, Home, Sparkles } from 'lucide-react';
+import { api } from '../lib/api';
+import { useApp } from '../context/AppContext';
+import type { GameItem } from '../types';
+import { PreviewModal } from '../components/PreviewModal';
+
+export function GamesPage() {
+  const { notify } = useApp();
+  const [games, setGames] = useState<GameItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
+
+  useEffect(() => {
+    api
+      .getGames()
+      .then(setGames)
+      .catch(() => setGames([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleCopy = async (game: GameItem) => {
+    if (!game.account_id) return;
+    try {
+      await navigator.clipboard.writeText(game.account_id);
+      setCopiedId(game.id);
+      notify(`已复制 ${game.name} 账号：${game.account_id}`);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      notify('复制失败，请手动复制', 'error');
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      <div className="pixel-panel rounded-2xl bg-gradient-to-br from-rose-50 via-amber-50/70 to-indigo-50 p-6 sm:p-8 dark:from-zinc-900 dark:via-rose-950/20 dark:to-indigo-950/30">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 rounded-md border-2 border-rose-900/40 bg-rose-100 px-2.5 py-0.5 text-xs font-black text-rose-900 dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-200">
+              <Gamepad2 className="h-3.5 w-3.5" />
+              <span>GAME CORNER · 东东的游戏机 & 25 款像素游艺厅</span>
+            </div>
+            <h1 className="mt-2.5 text-2xl font-black text-zinc-900 sm:text-3xl dark:text-amber-50">
+              我的游戏账号与名片墙
+            </h1>
+            <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+              这里展示我平时常玩的游戏名片和账号截图，点击复制 UID / 好友码就能直接加我一起开黑！回到小屋还能畅玩 25 款自研福瑞像素小游戏～
+            </p>
+          </div>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 rounded-xl border-2 border-violet-500/80 bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 text-sm font-black text-white shadow-md transition hover:scale-[1.02] hover:from-violet-500 hover:to-fuchsia-500"
+          >
+            <Home className="h-4 w-4" />
+            <span>返回东东小屋 · 畅玩 25 款游艺厅</span>
+          </Link>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {[
+            { emoji: '🐾', title: '福瑞的地牢冒险', sub: '5职业·24生态·504武器' },
+            { emoji: '🌙', title: '躺平发育·猛鬼宿舍', sub: '塔防 / 扮演猎梦者' },
+            { emoji: '🌌', title: '3D 星穹滑翔跑酷', sub: 'Three.js WebGL 实景' },
+            { emoji: '⚡', title: '霓虹像素弹珠台', sub: '4倍物理·3球狂欢' },
+            { emoji: '🫧', title: '福瑞星光泡泡龙', sub: '六边形星光消消乐' },
+            { emoji: '🃏', title: '福瑞幸运 21 点', sub: '茶馆狐狸荷官牌局' },
+            { emoji: '🧠', title: '计科期末刷题擂台', sub: '100道真题 · 10大科目' },
+            { emoji: '🏎️', title: '霓虹 OutRun 赛车', sub: '伪3D极速漂移竞速' },
+          ].map((item) => (
+            <Link
+              key={item.title}
+              to="/"
+              className="group flex items-center gap-2.5 rounded-xl border border-rose-200/90 bg-white/80 px-3 py-2 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:bg-white dark:border-zinc-700/80 dark:bg-zinc-900/70 dark:hover:border-violet-500"
+            >
+              <span className="text-xl leading-none">{item.emoji}</span>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-black text-zinc-900 group-hover:text-violet-700 dark:text-zinc-100 dark:group-hover:text-violet-300">
+                  {item.title}
+                </div>
+                <div className="truncate text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
+                  {item.sub}
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-7">
+        {loading ? (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-72 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-800" />
+            ))}
+          </div>
+        ) : games.length === 0 ? (
+          <div className="pixel-panel rounded-2xl bg-white p-14 text-center dark:bg-zinc-900">
+            <Gamepad2 className="mx-auto h-10 w-10 text-zinc-400" />
+            <p className="mt-3 text-sm font-bold text-zinc-700 dark:text-zinc-300">
+              还没有添加游戏账号名片
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {games.map((game) => (
+              <div
+                key={game.id}
+                className="pixel-panel flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900"
+              >
+                {game.screenshot_url ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewImage({
+                        src: game.screenshot_url!,
+                        alt: `${game.name} 账号截图`,
+                      })
+                    }
+                    className="group relative block h-48 w-full overflow-hidden border-b-2 border-zinc-200 bg-zinc-900 dark:border-zinc-800"
+                  >
+                    <img
+                      src={game.screenshot_url}
+                      alt={game.name}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <span className="absolute right-2.5 bottom-2.5 rounded-md bg-black/70 px-2 py-0.5 text-xs font-semibold text-white">
+                      点击看大图
+                    </span>
+                  </button>
+                ) : (
+                  <div className="flex h-40 items-center justify-center bg-zinc-100 dark:bg-zinc-800">
+                    <Gamepad2 className="h-10 w-10 text-zinc-400" />
+                  </div>
+                )}
+
+                <div className="flex flex-1 flex-col p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-lg font-black text-zinc-900 dark:text-zinc-50">
+                      {game.name}
+                    </h2>
+                    <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                      {game.platform}
+                    </span>
+                  </div>
+
+                  {game.server_info && (
+                    <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {game.server_info}
+                    </p>
+                  )}
+
+                  {game.account_id && (
+                    <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border-2 border-zinc-200 bg-amber-50/70 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950">
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold text-zinc-500">游戏 ID / 好友码</div>
+                        <div className="truncate font-mono text-sm font-black text-zinc-900 dark:text-amber-300">
+                          {game.account_id}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(game)}
+                        className="pixel-btn inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-black text-amber-950"
+                      >
+                        {copiedId === game.id ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" />
+                            已复制
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            复制
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {game.description && (
+                    <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                      {game.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <PreviewModal resource={null} imageUrl={previewImage} onClose={() => setPreviewImage(null)} />
+    </div>
+  );
+}

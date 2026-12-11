@@ -1,0 +1,177 @@
+import React, { useMemo, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import rehypeHighlight from 'rehype-highlight';
+import { Check, Copy } from 'lucide-react';
+
+export interface TocHeading {
+  id: string;
+  text: string;
+  level: number;
+}
+
+export function slugifyHeading(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\u4e00-\u9fa5a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+}
+
+export function extractHeadings(markdown: string): TocHeading[] {
+  const lines = markdown.split(/\r?\n/);
+  const headings: TocHeading[] = [];
+  const used = new Map<string, number>();
+  let inCodeFence = false;
+
+  for (const line of lines) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) continue;
+
+    const match = /^(#{1,3})\s+(.+)$/.exec(line.trim());
+    if (match) {
+      const level = match[1].length;
+      const rawText = match[2].replace(/\s+#*$/, '').replace(/[*_`~]/g, '').trim();
+      if (!rawText) continue;
+      const base = slugifyHeading(rawText) || `section-${headings.length + 1}`;
+      const count = used.get(base) || 0;
+      used.set(base, count + 1);
+      const id = count === 0 ? base : `${base}-${count}`;
+      headings.push({ id, text: rawText, level });
+    }
+  }
+  return headings;
+}
+
+function getNodeText(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(getNodeText).join('');
+  if (React.isValidElement(node)) {
+    const props = node.props as { children?: React.ReactNode };
+    return getNodeText(props.children);
+  }
+  return '';
+}
+
+function CodeBlockWrapper({ children }: { children: React.ReactNode }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    const text = getNodeText(children);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  return (
+    <div className="group relative my-4 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-sm">
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="no-print absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800/90 px-2 py-1 text-xs text-zinc-300 opacity-0 transition-opacity hover:bg-zinc-700 group-hover:opacity-100"
+      >
+        {copied ? (
+          <>
+            <Check className="h-3.5 w-3.5 text-emerald-400" />
+            已复制
+          </>
+        ) : (
+          <>
+            <Copy className="h-3.5 w-3.5" />
+            复制
+          </>
+        )}
+      </button>
+      <pre className="!my-0 !bg-transparent !p-4 text-sm leading-relaxed">{children}</pre>
+    </div>
+  );
+}
+
+interface MarkdownRendererProps {
+  content: string;
+  onImageClick?: (src: string, alt?: string) => void;
+}
+
+export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProps) {
+  const headingIds = useMemo(() => {
+    const list = extractHeadings(content);
+    return list;
+  }, [content]);
+
+  let headingCursor = 0;
+  const nextHeadingId = (level: number, children: React.ReactNode) => {
+    const text = getNodeText(children).trim();
+    for (let i = headingCursor; i < headingIds.length; i++) {
+      if (headingIds[i].level === level && headingIds[i].text === text) {
+        headingCursor = i + 1;
+        return headingIds[i].id;
+      }
+    }
+    return slugifyHeading(text) || undefined;
+  };
+
+  return (
+    <div className="prose prose-zinc max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 dark:prose-a:text-indigo-400 prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 dark:prose-blockquote:bg-indigo-950/20 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:overflow-hidden prose-table:rounded-lg">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[
+          [rehypeKatex, { strict: false, throwOnError: false, macros: { '\\oiint': '\\iint' } }],
+          rehypeHighlight,
+        ]}
+        components={{
+          h1: ({ children, ...props }) => (
+            <h1 id={nextHeadingId(1, children)} {...props}>
+              {children}
+            </h1>
+          ),
+          h2: ({ children, ...props }) => (
+            <h2 id={nextHeadingId(2, children)} {...props}>
+              {children}
+            </h2>
+          ),
+          h3: ({ children, ...props }) => (
+            <h3 id={nextHeadingId(3, children)} {...props}>
+              {children}
+            </h3>
+          ),
+          pre: ({ children }) => <CodeBlockWrapper>{children}</CodeBlockWrapper>,
+          img: ({ src, alt, ...props }) => (
+            <img
+              src={src}
+              alt={alt || ''}
+              loading="lazy"
+              onClick={() => src && onImageClick?.(src, alt)}
+              className="cursor-zoom-in transition-opacity hover:opacity-95"
+              {...props}
+            />
+          ),
+          a: ({ href, children, ...props }) => {
+            const isExternal = href?.startsWith('http://') || href?.startsWith('https://');
+            return (
+              <a
+                href={href}
+                target={isExternal ? '_blank' : undefined}
+                rel={isExternal ? 'noreferrer' : undefined}
+                {...props}
+              >
+                {children}
+              </a>
+            );
+          },
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
+}

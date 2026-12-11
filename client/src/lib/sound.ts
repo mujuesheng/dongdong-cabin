@@ -1,0 +1,230 @@
+// Lightweight 8-bit / cozy chiptune Web Audio synthesizer (no external files required)
+
+const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
+const DEFAULT_SFX_VOLUME = 0.8;
+
+function clampUnit(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+class PixelSoundEngine {
+  private ctx: AudioContext | null = null;
+  private bgmTimer: number | null = null;
+  private bgmStep = 0;
+  private sfxVolume = DEFAULT_SFX_VOLUME;
+  public bgmPlaying = false;
+
+  constructor() {
+    this.loadSfxVolume();
+  }
+
+  private loadSfxVolume(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { sfxVolume?: unknown };
+      if (typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)) {
+        this.sfxVolume = clampUnit(parsed.sfxVolume);
+      }
+    } catch {
+      // Ignore restricted or malformed storage
+    }
+  }
+
+  private saveSfxVolume(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      let existing: Record<string, unknown> = {};
+      const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          existing = parsed as Record<string, unknown>;
+        }
+      }
+      window.localStorage.setItem(
+        AUDIO_PREFS_KEY,
+        JSON.stringify({
+          ...existing,
+          sfxVolume: Number(this.sfxVolume.toFixed(3)),
+        })
+      );
+    } catch {
+      // Ignore restricted storage
+    }
+  }
+
+  public getSfxVolume(): number {
+    return this.sfxVolume;
+  }
+
+  public setSfxVolume(v: number): void {
+    if (!Number.isFinite(v)) return;
+    this.sfxVolume = clampUnit(v);
+    this.saveSfxVolume();
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private playTone(
+    freq: number,
+    duration: number,
+    type: OscillatorType = 'triangle',
+    volume = 0.07,
+    delay = 0
+  ) {
+    if (this.sfxVolume <= 0.001) return;
+    const scaledVolume = volume * this.sfxVolume;
+    if (scaledVolume <= 0.0002) return;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    const startGain = Math.max(0.00005, Math.min(0.0008, scaledVolume * 0.1));
+    const endGain = Math.max(0.00005, Math.min(0.0006, scaledVolume * 0.05));
+
+    gain.gain.setValueAtTime(startGain, now);
+    gain.gain.linearRampToValueAtTime(scaledVolume, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(endGain, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  public playClick() {
+    this.playTone(587.33, 0.07, 'square', 0.035);
+    this.playTone(880, 0.08, 'triangle', 0.04, 0.04);
+  }
+
+  public playDoorOpen() {
+    this.playTone(392.0, 0.11, 'triangle', 0.06, 0);
+    this.playTone(523.25, 0.11, 'triangle', 0.06, 0.09);
+    this.playTone(659.25, 0.16, 'triangle', 0.07, 0.18);
+    this.playTone(783.99, 0.25, 'triangle', 0.07, 0.28);
+  }
+
+  public playCatMeow() {
+    this.playTone(740, 0.09, 'triangle', 0.06, 0);
+    this.playTone(987.77, 0.13, 'sine', 0.06, 0.07);
+    this.playTone(830.61, 0.14, 'triangle', 0.05, 0.17);
+  }
+
+  public playLampSwitch(on: boolean) {
+    this.playTone(on ? 660 : 420, 0.06, 'square', 0.035);
+  }
+
+  public playSleepChime() {
+    this.playTone(523.25, 0.28, 'sine', 0.05, 0);
+    this.playTone(440.0, 0.28, 'sine', 0.05, 0.2);
+    this.playTone(392.0, 0.45, 'sine', 0.05, 0.4);
+  }
+
+  public playSecretUnlock() {
+    this.playTone(523.25, 0.09, 'square', 0.04, 0);
+    this.playTone(659.25, 0.09, 'square', 0.04, 0.08);
+    this.playTone(783.99, 0.09, 'square', 0.04, 0.16);
+    this.playTone(1046.5, 0.3, 'triangle', 0.07, 0.24);
+  }
+
+  public playSlash() {
+    this.playTone(460, 0.05, 'sawtooth', 0.035, 0);
+    this.playTone(260, 0.06, 'triangle', 0.03, 0.025);
+  }
+
+  public playHit() {
+    this.playTone(150, 0.08, 'square', 0.055, 0);
+    this.playTone(95, 0.1, 'sawtooth', 0.05, 0.03);
+  }
+
+  public playJump() {
+    this.playTone(300, 0.07, 'triangle', 0.045, 0);
+    this.playTone(480, 0.09, 'triangle', 0.04, 0.04);
+  }
+
+  public playDash() {
+    this.playTone(220, 0.09, 'sawtooth', 0.04, 0);
+    this.playTone(520, 0.08, 'sine', 0.04, 0.03);
+  }
+
+  public playHeal() {
+    this.playTone(523.25, 0.16, 'sine', 0.055, 0);
+    this.playTone(659.25, 0.18, 'sine', 0.055, 0.1);
+    this.playTone(783.99, 0.28, 'sine', 0.06, 0.2);
+  }
+
+  public playHurt() {
+    this.playTone(180, 0.12, 'sawtooth', 0.065, 0);
+    this.playTone(110, 0.18, 'square', 0.055, 0.07);
+  }
+
+  public toggleBgm(): boolean {
+    if (this.bgmPlaying) {
+      this.stopBgm();
+      return false;
+    }
+    this.startBgm();
+    return true;
+  }
+
+  public startBgm() {
+    if (this.bgmPlaying) return;
+    this.ensureContext();
+    this.bgmPlaying = true;
+    // Cozy pentatonic 8-bit music-box arpeggio (C major / A minor warm loop)
+    const melody = [
+      523.25, 659.25, 783.99, 659.25,
+      587.33, 659.25, 523.25, 440.0,
+      392.0, 523.25, 659.25, 587.33,
+      523.25, 440.0, 493.88, 392.0,
+    ];
+    const bass = [
+      261.63, 0, 196.0, 0,
+      220.0, 0, 164.81, 0,
+      174.61, 0, 261.63, 0,
+      196.0, 0, 146.83, 0,
+    ];
+
+    const tick = () => {
+      if (!this.bgmPlaying) return;
+      const idx = this.bgmStep % melody.length;
+      this.playTone(melody[idx], 0.34, 'triangle', 0.042);
+      if (bass[idx]) {
+        this.playTone(bass[idx], 0.52, 'sine', 0.035);
+      }
+      this.bgmStep++;
+    };
+
+    tick();
+    this.bgmTimer = window.setInterval(tick, 420);
+  }
+
+  public stopBgm() {
+    this.bgmPlaying = false;
+    if (this.bgmTimer !== null) {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+}
+
+export const soundEngine = new PixelSoundEngine();

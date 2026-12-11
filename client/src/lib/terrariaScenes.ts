@@ -1,0 +1,493 @@
+import type { SkyMode } from '../components/PixelCabinExterior';
+import type { OutdoorZone } from '../components/PixelOutdoorWorld';
+import type { IndoorRoom } from '../components/PixelRoomInterior';
+import type { RoomDecorConfig } from './world';
+import type { TownSeason } from './townSeason';
+import { hash2d, px, rect } from './pixelRenderer';
+import {
+  drawThemedBed,
+  drawThemedBookshelf,
+  drawThemedDesk,
+  drawThemedFireplace,
+  drawThemedLamp,
+  drawThemedRug,
+  drawThemedWallAndFloor,
+  drawThemedWindow,
+} from './terrariaFurniture';
+import { drawHotSpringScene, drawNightMarketScene } from './newOutdoorScenes';
+import {
+  drawHiResFarmScene,
+  drawHiResOutdoorBackdrop,
+  drawHiResPondScene,
+  drawHiResStationScene,
+  drawHiResYardScene,
+  type OutdoorHiResPalette,
+} from './hiResOutdoorProps';
+import {
+  drawHiResLivingForegroundProps,
+  drawHiResLivingWallProps,
+  drawHiResLoftScene,
+  drawHiResSunroomScene,
+} from './hiResIndoorProps';
+import { getCachedCustomMural, MURAL_SIZE } from './pixelMural';
+
+export const WORLD_W = 640;
+export const WORLD_H = 360;
+
+// 4x4 Bayer matrix for authentic smooth pixel-art dithering
+const BAYER4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+function drawDitherBand(
+  ctx: CanvasRenderingContext2D,
+  yStart: number,
+  height: number,
+  colorA: string,
+  colorB: string
+) {
+  for (let y = 0; y < height; y++) {
+    const ratio = y / Math.max(1, height - 1);
+    for (let x = 0; x < WORLD_W; x += 2) {
+      const thresh = BAYER4[y & 3][(x >> 1) & 3] / 16;
+      ctx.fillStyle = ratio > thresh ? colorB : colorA;
+      ctx.fillRect(x, yStart + y, 2, 1);
+    }
+  }
+}
+
+function drawShadedCloud(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number, alpha: number) {
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = alpha;
+  const x0 = cx * 2;
+  const y0 = cy * 2;
+  const s = scale * 2;
+  const puffs = [
+    [0, 0, 26, 10],
+    [-16, 4, 22, 9],
+    [16, 4, 22, 9],
+    [-6, -6, 20, 10],
+    [8, -4, 18, 9],
+    [-22, 6, 12, 6],
+    [24, 6, 12, 6],
+  ];
+  for (const [ox, oy, pw, ph] of puffs) {
+    rect(ctx, x0 + ox * s, y0 + oy * s + 4, pw * s, ph * s, '#94a3b8');
+  }
+  for (const [ox, oy, pw, ph] of puffs) {
+    rect(ctx, x0 + ox * s, y0 + oy * s + 2, pw * s, ph * s, '#cbd5e1');
+  }
+  for (const [ox, oy, pw, ph] of puffs) {
+    rect(ctx, x0 + ox * s, y0 + oy * s, pw * s, ph * s, '#f1f5f9');
+    rect(ctx, x0 + ox * s + 4, y0 + oy * s, Math.max(4, pw * s - 8), Math.max(3, 3 * s), '#ffffff');
+  }
+  ctx.restore();
+}
+
+export interface OutdoorRenderState {
+  zone: OutdoorZone;
+  siteTitle: string;
+  skyMode: SkyMode;
+  hovered: string | null;
+  crops: number[];
+  fishing: boolean;
+  trainProgress: number | null;
+  soaking?: boolean;
+  marshmallowState?: 'idle' | 'roasting' | 'golden';
+  gachaSpinning?: boolean;
+  autoManaged?: boolean;
+  season?: TownSeason;
+  timeMs: number;
+}
+
+const SEASONAL_PALETTES: Record<TownSeason, Record<SkyMode, OutdoorHiResPalette>> = {
+  spring: {
+    day: {
+      s1: '#3b8ee8',
+      s2: '#70beff',
+      s3: '#bce8ff',
+      m1: '#5580b5',
+      m2: '#3f7354',
+      g1: '#62bf4e',
+      g2: '#489f3c',
+      g3: '#327b2f',
+      dirt: '#8f633e',
+      w1: '#35b8e8',
+      w2: '#1683b8',
+      glow: '#fef08a',
+      amb: '',
+      ambA: 0,
+    },
+    sunset: {
+      s1: '#3b2468',
+      s2: '#b34d7c',
+      s3: '#fca574',
+      m1: '#663f6b',
+      m2: '#42474d',
+      g1: '#598c44',
+      g2: '#416e35',
+      g3: '#2c5025',
+      dirt: '#785134',
+      w1: '#f09446',
+      w2: '#a85124',
+      glow: '#fde047',
+      amb: '#f9a8d4',
+      ambA: 0.08,
+    },
+    night: {
+      s1: '#0a1129',
+      s2: '#18244a',
+      s3: '#2b396b',
+      m1: '#1d2b52',
+      m2: '#173638',
+      g1: '#265c41',
+      g2: '#1a4532',
+      g3: '#102e23',
+      dirt: '#4a3527',
+      w1: '#235ab0',
+      w2: '#14336e',
+      glow: '#fde047',
+      amb: '#0f172a',
+      ambA: 0.2,
+    },
+  },
+  summer: {
+    day: {
+      s1: '#1d6ad9',
+      s2: '#499bf2',
+      s3: '#9bd8ff',
+      m1: '#3e68a3',
+      m2: '#265743',
+      g1: '#3fa33e',
+      g2: '#2d8231',
+      g3: '#1e5f24',
+      dirt: '#8c5d37',
+      w1: '#209cd9',
+      w2: '#0e66a3',
+      glow: '#fef08a',
+      amb: '',
+      ambA: 0,
+    },
+    sunset: {
+      s1: '#2e1a59',
+      s2: '#9c3a5e',
+      s3: '#f58b45',
+      m1: '#54325c',
+      m2: '#333b42',
+      g1: '#3f7337',
+      g2: '#2d592b',
+      g3: '#1e401e',
+      dirt: '#734b2e',
+      w1: '#e68425',
+      w2: '#9e4711',
+      glow: '#fde047',
+      amb: '#fb923c',
+      ambA: 0.1,
+    },
+    night: {
+      s1: '#070e21',
+      s2: '#121c3d',
+      s3: '#212d59',
+      m1: '#162042',
+      m2: '#0f262c',
+      g1: '#184231',
+      g2: '#103025',
+      g3: '#09211a',
+      dirt: '#422e22',
+      w1: '#1a4999',
+      w2: '#0f2a5e',
+      glow: '#fde047',
+      amb: '#0f172a',
+      ambA: 0.22,
+    },
+  },
+  autumn: {
+    day: {
+      s1: '#3b73ba',
+      s2: '#7ca9d9',
+      s3: '#f2dab1',
+      m1: '#6e688c',
+      m2: '#8a4c2a',
+      g1: '#c78c38',
+      g2: '#a86b28',
+      g3: '#7d4b1d',
+      dirt: '#854e2b',
+      w1: '#368ec2',
+      w2: '#1d5d8c',
+      glow: '#fef08a',
+      amb: '#f59e0b',
+      ambA: 0.04,
+    },
+    sunset: {
+      s1: '#3d1b3f',
+      s2: '#b3443b',
+      s3: '#f7a44c',
+      m1: '#6e3748',
+      m2: '#6b3624',
+      g1: '#a8692c',
+      g2: '#854c1e',
+      g3: '#5c3114',
+      dirt: '#6b3e22',
+      w1: '#e37e2b',
+      w2: '#8f3f14',
+      glow: '#fde047',
+      amb: '#ea580c',
+      ambA: 0.11,
+    },
+    night: {
+      s1: '#0f0e21',
+      s2: '#1e1c3b',
+      s3: '#362c52',
+      m1: '#282342',
+      m2: '#332224',
+      g1: '#593d22',
+      g2: '#422b18',
+      g3: '#2b1b10',
+      dirt: '#42291c',
+      w1: '#204d87',
+      w2: '#122c54',
+      glow: '#fde047',
+      amb: '#1e1b4b',
+      ambA: 0.22,
+    },
+  },
+  winter: {
+    day: {
+      s1: '#4d7cb8',
+      s2: '#8bb4db',
+      s3: '#d8ebf7',
+      m1: '#6c88ad',
+      m2: '#89a3bd',
+      g1: '#e6f1fa',
+      g2: '#cfe2f2',
+      g3: '#a8c4de',
+      dirt: '#9aa5b5',
+      w1: '#5cb3de',
+      w2: '#276d9e',
+      glow: '#fef08a',
+      amb: '',
+      ambA: 0,
+    },
+    sunset: {
+      s1: '#2a2459',
+      s2: '#7a528a',
+      s3: '#f0b8c8',
+      m1: '#5e5682',
+      m2: '#6e6d8f',
+      g1: '#d9d4eb',
+      g2: '#b8b8db',
+      g3: '#8c94bf',
+      dirt: '#888da3',
+      w1: '#6c8fc7',
+      w2: '#39558a',
+      glow: '#fde047',
+      amb: '#c084fc',
+      ambA: 0.08,
+    },
+    night: {
+      s1: '#081024',
+      s2: '#122245',
+      s3: '#233b69',
+      m1: '#23385e',
+      m2: '#2d4669',
+      g1: '#7d9ec2',
+      g2: '#5f80a8',
+      g3: '#415f87',
+      dirt: '#576880',
+      w1: '#245d8f',
+      w2: '#143861',
+      glow: '#fde047',
+      amb: '#0f172a',
+      ambA: 0.2,
+    },
+  },
+};
+
+export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRenderState) {
+  ctx.imageSmoothingEnabled = false;
+  const season: TownSeason = s.season ?? 'spring';
+
+  if (s.zone === 'hotspring') {
+    drawHotSpringScene(ctx, {
+      skyMode: s.skyMode,
+      soaking: Boolean(s.soaking),
+      marshmallowState: s.marshmallowState ?? 'idle',
+      season,
+      timeMs: s.timeMs,
+    });
+    return;
+  }
+  if (s.zone === 'market') {
+    drawNightMarketScene(ctx, {
+      skyMode: s.skyMode,
+      gachaSpinning: Boolean(s.gachaSpinning),
+      season,
+      timeMs: s.timeMs,
+    });
+    return;
+  }
+
+  const pal: OutdoorHiResPalette = SEASONAL_PALETTES[season][s.skyMode];
+
+  // 1. Dithered Terraria Sky
+  rect(ctx, 0, 0, WORLD_W, 64, pal.s1);
+  drawDitherBand(ctx, 64, 34, pal.s1, pal.s2);
+  rect(ctx, 0, 98, WORLD_W, 38, pal.s2);
+  drawDitherBand(ctx, 136, 36, pal.s2, pal.s3);
+  rect(ctx, 0, 172, WORLD_W, 30, pal.s3);
+
+  // Twinkling stars
+  if (s.skyMode !== 'day') {
+    for (let i = 0; i < 36; i++) {
+      const sx = Math.floor(hash2d(i, 1) * WORLD_W);
+      const sy = Math.floor(hash2d(i, 2) * 110);
+      const blink = Math.sin(s.timeMs / 480 + i * 1.7) > 0.1;
+      if (blink) {
+        px(ctx, sx, sy, i % 4 === 0 ? '#fef08a' : '#ffffff');
+        if (i % 5 === 0) {
+          px(ctx, sx - 1, sy, '#fef9c3');
+          px(ctx, sx + 1, sy, '#fef9c3');
+          px(ctx, sx, sy - 1, '#fef9c3');
+          px(ctx, sx, sy + 1, '#fef9c3');
+        }
+      }
+    }
+  }
+
+  // Sun / Moon
+  if (s.skyMode === 'night') {
+    rect(ctx, 514, 28, 26, 26, '#fef08a');
+    rect(ctx, 510, 32, 34, 18, '#fef08a');
+    rect(ctx, 518, 24, 18, 34, '#fef08a');
+    rect(ctx, 524, 28, 18, 20, pal.s1);
+    rect(ctx, 528, 24, 16, 28, pal.s1);
+  } else {
+    const sy = s.skyMode === 'sunset' ? 116 : 26;
+    rect(ctx, 504, sy, 28, 28, '#facc15');
+    rect(ctx, 508, sy - 4, 20, 36, '#fde047');
+    rect(ctx, 500, sy + 4, 36, 20, '#fde047');
+    rect(ctx, 510, sy + 6, 16, 16, '#fef9c3');
+  }
+
+  // Drifting Shaded Hi-Res Pixel Clouds
+  const cAlpha = s.skyMode === 'night' ? 0.22 : 0.92;
+  const c1 = ((s.timeMs * 0.008) % (WORLD_W + 120)) - 60;
+  const c2 = ((s.timeMs * 0.005 + 340) % (WORLD_W + 120)) - 60;
+  drawShadedCloud(ctx, c1, 44, 1.3, cAlpha);
+  drawShadedCloud(ctx, c2, 74, 1.0, cAlpha * 0.9);
+
+  // 2. Native 1280×720 Painterly Mountains, Seasonal Foothills, Meadow & Cobblestone Footpath
+  drawHiResOutdoorBackdrop(ctx, s.skyMode, pal, s.timeMs, season);
+
+  // 3. Native 1280×720 Zone-Specific Hi-Res Pixel Architecture & Props
+  if (s.zone === 'yard') {
+    drawHiResYardScene(ctx, pal, s.siteTitle, s.hovered, s.timeMs, season);
+  } else if (s.zone === 'farm') {
+    drawHiResFarmScene(ctx, s.crops, s.timeMs, Boolean(s.autoManaged), season);
+  } else if (s.zone === 'pond') {
+    drawHiResPondScene(ctx, pal, s.fishing, s.timeMs, season);
+  } else if (s.zone === 'station') {
+    drawHiResStationScene(ctx, pal, s.trainProgress, s.timeMs, season);
+  }
+
+  // 4. Season-Aware Weather (Rain / Winter Snowflakes & Summer/Spring Fireflies)
+  if (season === 'winter') {
+    if (s.skyMode === 'night') {
+      for (let i = 0; i < 36; i++) {
+        const sx =
+          (((i * 43 + Math.sin(s.timeMs / 950 + i) * 14 - s.timeMs * 0.018) % WORLD_W) + WORLD_W) %
+          WORLD_W;
+        const sy = (i * 47 + s.timeMs * 0.055) % WORLD_H;
+        const sz = i % 4 === 0 ? 2 : 1;
+        rect(ctx, Math.round(sx), Math.round(sy), sz, sz, i % 3 === 0 ? '#e0f2fe' : '#ffffff');
+      }
+    }
+  } else {
+    if (s.skyMode === 'night') {
+      ctx.fillStyle = 'rgba(147, 197, 253, 0.55)';
+      for (let i = 0; i < 42; i++) {
+        const rx = ((i * 37 - s.timeMs * 0.08) % WORLD_W + WORLD_W) % WORLD_W;
+        const ry = (i * 53 + s.timeMs * 0.28) % WORLD_H;
+        ctx.fillRect(Math.round(rx), Math.round(ry), 1, 9);
+      }
+    }
+    if (s.skyMode !== 'day') {
+      const fireflyCount = season === 'summer' ? 12 : season === 'spring' ? 8 : 5;
+      const fireflyCol = season === 'autumn' ? '#fb923c' : '#fde047';
+      for (let i = 0; i < fireflyCount; i++) {
+        const fx = 60 + i * 52 + Math.sin(s.timeMs / 900 + i) * 18;
+        const fy = 225 + Math.cos(s.timeMs / 1100 + i * 2) * 28;
+        rect(ctx, fx, fy, 3, 3, fireflyCol);
+      }
+    }
+  }
+
+  if (pal.ambA > 0) {
+    ctx.save();
+    ctx.globalAlpha = pal.ambA;
+    rect(ctx, 0, 0, WORLD_W, WORLD_H, pal.amb);
+    ctx.restore();
+  }
+}
+
+export interface IndoorRenderState {
+  room: IndoorRoom;
+  skyMode: SkyMode;
+  decor: RoomDecorConfig;
+  lampOn: boolean;
+  fireOn: boolean;
+  resting: boolean;
+  musicOn: boolean;
+  chestUnlocked: boolean;
+  flowerBloom: number;
+  timeMs: number;
+}
+
+export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRenderState) {
+  ctx.imageSmoothingEnabled = false;
+
+  const winSky = {
+    day: { s1: '#3b82f6', s2: '#bae6fd' },
+    sunset: { s1: '#5b21b6', s2: '#fb923c' },
+    night: { s1: '#0c1328', s2: '#1e1b4b' },
+  }[s.skyMode];
+
+  // ========== ROOM 3: SUNLIT BOTANICAL CONSERVATORY (Full Native 1280×720) ==========
+  if (s.room === 'sunroom') {
+    drawHiResSunroomScene(ctx, winSky, s.skyMode, s.flowerBloom, s.timeMs);
+    return;
+  }
+
+  // Shared themed wall & floor for Living Room & Loft
+  drawThemedWallAndFloor(ctx, s.decor.wallFloor, s.timeMs);
+  drawThemedRug(ctx, s.decor.rug, s.timeMs);
+
+  // ========== ROOM 1: LIVING ROOM (Hi-Res Themed Furniture + Native 1280×720 Props) ==========
+  if (s.room === 'living') {
+    drawHiResLivingWallProps(ctx, s.timeMs);
+    drawThemedBookshelf(ctx, s.decor.bookshelf, s.timeMs);
+    drawThemedDesk(ctx, s.decor.desk, s.timeMs);
+    drawThemedWindow(ctx, s.decor.curtains, s.skyMode, s.timeMs);
+    drawThemedFireplace(ctx, s.decor.fireplace, s.fireOn, s.timeMs);
+    drawThemedLamp(ctx, s.decor.lamp, s.lampOn, s.resting, s.timeMs);
+    drawThemedBed(ctx, s.decor.bed, s.timeMs);
+    drawHiResLivingForegroundProps(ctx, {
+      musicOn: s.musicOn,
+      chestUnlocked: s.chestUnlocked,
+      timeMs: s.timeMs,
+      customMural: getCachedCustomMural(),
+      muralSize: MURAL_SIZE,
+    });
+    return;
+  }
+
+  // ========== ROOM 2: SECOND-FLOOR LOFT (Native 1280×720 Arcade, CRT, Telescope, Trophies & 404 Door) ==========
+  if (s.room === 'loft') {
+    drawHiResLoftScene(ctx, winSky, s.timeMs);
+  }
+}

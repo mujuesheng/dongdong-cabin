@@ -1,0 +1,2015 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  Music,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import type { CharacterConfig, PetConfig } from '../lib/character';
+import {
+  bevelRect,
+  drawWorldCharacter,
+  drawWorldPet,
+  px,
+  rect,
+  shadeHex,
+} from '../lib/pixelRenderer';
+import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
+import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+
+export interface PomodoroStudyModalProps {
+  open: boolean;
+  character: CharacterConfig;
+  pet: PetConfig;
+  onClose: () => void;
+}
+
+type TimerPresetId = 'focus25' | 'deep45' | 'break5' | 'quick10s';
+type AmbientMode = 'off' | 'rain' | 'fireplace' | 'stream';
+
+interface TimerPresetDef {
+  readonly id: TimerPresetId;
+  readonly emoji: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly durationSec: number;
+  readonly rewardCoins: number;
+  readonly creditMinutes: number;
+  readonly isBreak: boolean;
+  readonly accentHex: string;
+  readonly subtitle: string;
+}
+
+const TIMER_PRESETS: readonly TimerPresetDef[] = [
+  {
+    id: 'focus25',
+    emoji: '🍅',
+    label: '经典专注 · 25 分钟 · +25 🍯',
+    shortLabel: '经典专注 25m',
+    durationSec: 25 * 60,
+    rewardCoins: 25,
+    creditMinutes: 25,
+    isBreak: false,
+    accentHex: '#ea580c',
+    subtitle: '+25 🍯 奖学金',
+  },
+  {
+    id: 'deep45',
+    emoji: '⚡',
+    label: '深度自习 · 45 分钟 · +50 🍯',
+    shortLabel: '深度自习 45m',
+    durationSec: 45 * 60,
+    rewardCoins: 50,
+    creditMinutes: 45,
+    isBreak: false,
+    accentHex: '#d97706',
+    subtitle: '+50 🍯 奖学金',
+  },
+  {
+    id: 'break5',
+    emoji: '☕',
+    label: '课间小憩 · 5 分钟',
+    shortLabel: '课间小憩 5m',
+    durationSec: 5 * 60,
+    rewardCoins: 0,
+    creditMinutes: 0,
+    isBreak: true,
+    accentHex: '#059669',
+    subtitle: '护眼拉伸休息',
+  },
+  {
+    id: 'quick10s',
+    emoji: '✨',
+    label: '快速体验 · 10 秒 · +5 🍯',
+    shortLabel: '快速体验 10s',
+    durationSec: 10,
+    rewardCoins: 5,
+    creditMinutes: 1,
+    isBreak: false,
+    accentHex: '#7c3aed',
+    subtitle: '+5 🍯 速通体验',
+  },
+] as const;
+
+interface AmbientOptionDef {
+  readonly id: AmbientMode;
+  readonly emoji: string;
+  readonly label: string;
+  readonly desc: string;
+}
+
+const AMBIENT_OPTIONS: readonly AmbientOptionDef[] = [
+  { id: 'off', emoji: '🔇', label: '静音', desc: '静谧星夜书房' },
+  { id: 'rain', emoji: '🌧️', label: '窗外细雨', desc: '雨打窗棂·粉红噪' },
+  { id: 'fireplace', emoji: '🔥', label: '暖心壁炉', desc: '木柴噼啪·暖炉火' },
+  { id: 'stream', emoji: '🌊', label: '森林溪流', desc: '山涧潺潺·林间风' },
+] as const;
+
+interface StudyTodoItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+interface GradeReviewTemplateDef {
+  readonly id: 'junior' | 'sophomore' | 'freshman';
+  readonly emoji: string;
+  readonly label: string;
+  readonly tasks: readonly string[];
+}
+
+interface PomodoroStatsPersist {
+  totalMinutes: number;
+  completedSessions: number;
+}
+
+interface PomodoroPersistState extends PomodoroStatsPersist {
+  todos: StudyTodoItem[];
+  ambientVolume: number;
+}
+
+interface CelebrationInfo {
+  presetId: TimerPresetId;
+  title: string;
+  detail: string;
+  coinsAwarded: number;
+}
+
+interface DeskParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  kind: 'star' | 'heart' | 'spark';
+  color: string;
+}
+
+const STORAGE_KEY = 'dongdong_pomodoro_v1';
+const STATS_STORAGE_KEY = 'dongdong_pomodoro_stats_v1';
+const CANVAS_W = 340;
+const CANVAS_H = 168;
+
+const CS_GRADE_REVIEW_TEMPLATES: readonly GradeReviewTemplateDef[] = [
+  {
+    id: 'junior',
+    emoji: '🎓',
+    label: '大三冲刺',
+    tasks: [
+      '复习操作系统：进程同步与虚拟内存',
+      '刷计算机网络 TCP 拥塞控制与路由',
+      '过一遍软件工程 UML 与测试考点',
+      '复习 Java 并发与大数据 MapReduce',
+    ],
+  },
+  {
+    id: 'sophomore',
+    emoji: '📘',
+    label: '大二核心',
+    tasks: [
+      '刷数据结构：红黑树、图最短路与排序',
+      '复习计组 Cache 映射与流水线冒险',
+      '复习数据库事务 ACID 与范式分解',
+      '复习数字逻辑卡诺图与 Verilog 时序',
+    ],
+  },
+  {
+    id: 'freshman',
+    emoji: '🌱',
+    label: '大一筑基',
+    tasks: [
+      '巩固 C++ 虚析构、RAII 与深拷贝',
+      '复习离散数学：等价关系与图论定理',
+      '刷高数极限等价无穷小与格林公式',
+      '复习线代矩阵秩、特征值与正定性',
+    ],
+  },
+] as const;
+
+const DEFAULT_TODOS: StudyTodoItem[] = [
+  { id: 'todo_os_pv', text: '复习操作系统 PV 信号量与死锁条件', done: false },
+  { id: 'todo_algo_tree', text: '刷 2 道二叉树遍历 / DP 算法题', done: false },
+  { id: 'todo_net_tcp', text: '整理计网 TCP 三次握手与拥塞控制', done: false },
+];
+
+function getPresetById(id: TimerPresetId): TimerPresetDef {
+  return TIMER_PRESETS.find((p) => p.id === id) ?? TIMER_PRESETS[0];
+}
+
+function parseNonNegInt(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.max(0, Math.floor(value));
+  }
+  return null;
+}
+
+function loadPomodoroStats(fallbackMinutes = 0, fallbackSessions = 0): PomodoroStatsPersist {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { totalMinutes: fallbackMinutes, completedSessions: fallbackSessions };
+    }
+    const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
+    if (!raw) {
+      return { totalMinutes: fallbackMinutes, completedSessions: fallbackSessions };
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') {
+      return { totalMinutes: fallbackMinutes, completedSessions: fallbackSessions };
+    }
+    const obj = parsed as Record<string, unknown>;
+    const parsedMinutes = parseNonNegInt(obj.totalMinutes);
+    const parsedSessions = parseNonNegInt(obj.completedSessions);
+    return {
+      totalMinutes: parsedMinutes ?? fallbackMinutes,
+      completedSessions: parsedSessions ?? fallbackSessions,
+    };
+  } catch {
+    return { totalMinutes: fallbackMinutes, completedSessions: fallbackSessions };
+  }
+}
+
+function loadPomodoroState(): PomodoroPersistState {
+  const defaultState: PomodoroPersistState = {
+    totalMinutes: 0,
+    completedSessions: 0,
+    todos: DEFAULT_TODOS,
+    ambientVolume: 55,
+  };
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return defaultState;
+    }
+
+    let legacyMinutes = 0;
+    let legacySessions = 0;
+    let ambientVolume = 55;
+    let todos: StudyTodoItem[] = DEFAULT_TODOS;
+
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        const obj = parsed as Record<string, unknown>;
+        legacyMinutes = parseNonNegInt(obj.totalMinutes) ?? 0;
+        legacySessions = parseNonNegInt(obj.completedSessions) ?? 0;
+        ambientVolume =
+          typeof obj.ambientVolume === 'number' && Number.isFinite(obj.ambientVolume)
+            ? Math.max(0, Math.min(100, Math.round(obj.ambientVolume)))
+            : 55;
+
+        if (Array.isArray(obj.todos)) {
+          todos = obj.todos
+            .filter((item): item is StudyTodoItem => {
+              if (!item || typeof item !== 'object') return false;
+              const rec = item as Record<string, unknown>;
+              return (
+                typeof rec.id === 'string' &&
+                typeof rec.text === 'string' &&
+                rec.text.trim().length > 0 &&
+                typeof rec.done === 'boolean'
+              );
+            })
+            .slice(0, 30);
+        }
+      }
+    }
+
+    const stats = loadPomodoroStats(legacyMinutes, legacySessions);
+
+    return {
+      totalMinutes: stats.totalMinutes,
+      completedSessions: stats.completedSessions,
+      todos,
+      ambientVolume,
+    };
+  } catch {
+    const stats = loadPomodoroStats(0, 0);
+    return {
+      ...defaultState,
+      totalMinutes: stats.totalMinutes,
+      completedSessions: stats.completedSessions,
+    };
+  }
+}
+
+function savePomodoroState(state: PomodoroPersistState): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const statsPayload: PomodoroStatsPersist = {
+      totalMinutes: state.totalMinutes,
+      completedSessions: state.completedSessions,
+    };
+    window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(statsPayload));
+  } catch {
+    // Ignore storage quota or privacy-mode errors gracefully
+  }
+}
+
+function formatClock(seconds: number): string {
+  const safe = Math.max(0, Math.ceil(seconds));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function getStudyRank(totalMinutes: number): {
+  emoji: string;
+  label: string;
+  bg: string;
+  border: string;
+  text: string;
+} {
+  if (totalMinutes >= 300) {
+    return {
+      emoji: '👑',
+      label: '星穹学神',
+      bg: '#451a03',
+      border: '#fbbf24',
+      text: '#fef08a',
+    };
+  }
+  if (totalMinutes >= 120) {
+    return {
+      emoji: '🔥',
+      label: '期末学霸',
+      bg: '#7c2d12',
+      border: '#fb923c',
+      text: '#ffedd5',
+    };
+  }
+  if (totalMinutes >= 25) {
+    return {
+      emoji: '📖',
+      label: '图书馆常客',
+      bg: '#0c4a6e',
+      border: '#38bdf8',
+      text: '#e0f2fe',
+    };
+  }
+  return {
+    emoji: '🌱',
+    label: '自习萌新',
+    bg: '#14532d',
+    border: '#4ade80',
+    text: '#dcfce7',
+  };
+}
+
+// ============================================================================
+// Procedural Web Audio Ambient White-Noise Synthesizer (Zero Leaks!)
+// ============================================================================
+
+class StudyAmbientSynth {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private activeSources: AudioScheduledSourceNode[] = [];
+  private activeNodes: AudioNode[] = [];
+  private timers: number[] = [];
+  private mode: AmbientMode = 'off';
+  private volume = 0.55;
+
+  private createNoiseBuffer(ctx: AudioContext, kind: 'pink' | 'brown' | 'white', seconds = 3): AudioBuffer {
+    const length = Math.floor(ctx.sampleRate * seconds);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    if (kind === 'white') {
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buffer;
+    }
+
+    if (kind === 'pink') {
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      let b3 = 0;
+      let b4 = 0;
+      let b5 = 0;
+      let b6 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+        b6 = white * 0.115926;
+      }
+      return buffer;
+    }
+
+    // Brown noise (warm low rumble for fireplace / deep rain)
+    let lastOut = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.02 * white) / 1.02;
+      data[i] = lastOut * 3.1;
+    }
+    return buffer;
+  }
+
+  private clearActiveGraph(): void {
+    for (const id of this.timers) {
+      window.clearTimeout(id);
+      window.clearInterval(id);
+    }
+    this.timers = [];
+
+    for (const src of this.activeSources) {
+      try {
+        src.stop();
+      } catch {
+        // already stopped
+      }
+      try {
+        src.disconnect();
+      } catch {
+        // already disconnected
+      }
+    }
+    this.activeSources = [];
+
+    for (const node of this.activeNodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.activeNodes = [];
+  }
+
+  public setVolume(vol01: number): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(vol01) ? vol01 : 0.5));
+    this.volume = clamped;
+    if (this.ctx && this.masterGain) {
+      const target = clamped * 0.36;
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  public start(mode: AmbientMode, vol01: number): void {
+    this.volume = Math.max(0, Math.min(1, Number.isFinite(vol01) ? vol01 : 0.5));
+    if (mode === 'off') {
+      this.dispose();
+      return;
+    }
+
+    if (typeof window === 'undefined') return;
+    this.clearActiveGraph();
+    this.mode = mode;
+
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 0.0001;
+      this.masterGain.connect(this.ctx.destination);
+    }
+
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master) return;
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    master.gain.setTargetAtTime(this.volume * 0.36, ctx.currentTime, 0.12);
+
+    if (mode === 'rain') {
+      this.buildRain(ctx, master);
+    } else if (mode === 'fireplace') {
+      this.buildFireplace(ctx, master);
+    } else if (mode === 'stream') {
+      this.buildStream(ctx, master);
+    }
+  }
+
+  private buildRain(ctx: AudioContext, master: GainNode): void {
+    // Layer 1: Pink noise steady rain curtain
+    const pinkSrc = ctx.createBufferSource();
+    pinkSrc.buffer = this.createNoiseBuffer(ctx, 'pink', 4);
+    pinkSrc.loop = true;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1550;
+    lp.Q.value = 0.6;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 240;
+
+    const rainGain = ctx.createGain();
+    rainGain.gain.value = 0.62;
+
+    pinkSrc.connect(hp);
+    hp.connect(lp);
+    lp.connect(rainGain);
+    rainGain.connect(master);
+    pinkSrc.start();
+
+    // Layer 2: Soft brown noise distant rain body
+    const brownSrc = ctx.createBufferSource();
+    brownSrc.buffer = this.createNoiseBuffer(ctx, 'brown', 4);
+    brownSrc.loop = true;
+
+    const brownLp = ctx.createBiquadFilter();
+    brownLp.type = 'lowpass';
+    brownLp.frequency.value = 420;
+
+    const brownGain = ctx.createGain();
+    brownGain.gain.value = 0.34;
+
+    brownSrc.connect(brownLp);
+    brownLp.connect(brownGain);
+    brownGain.connect(master);
+    brownSrc.start();
+
+    // Gentle LFO breathing on rain filter
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.11;
+    lfoGain.gain.value = 220;
+    lfo.connect(lfoGain);
+    lfoGain.connect(lp.frequency);
+    lfo.start();
+
+    this.activeSources.push(pinkSrc, brownSrc, lfo);
+    this.activeNodes.push(lp, hp, rainGain, brownLp, brownGain, lfoGain);
+
+    // Occasional gentle windowpane droplet pings
+    const scheduleDroplet = () => {
+      if (this.mode !== 'rain' || !this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const baseFreq = 980 + Math.random() * 1150;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.32, now + 0.045);
+
+      const peak = 0.028 + Math.random() * 0.032;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.085);
+
+      const nextDelay = 340 + Math.random() * 980;
+      const tid = window.setTimeout(scheduleDroplet, nextDelay);
+      this.timers.push(tid);
+    };
+    const firstTid = window.setTimeout(scheduleDroplet, 350);
+    this.timers.push(firstTid);
+  }
+
+  private buildFireplace(ctx: AudioContext, master: GainNode): void {
+    // Layer 1: Warm brown hearth rumble
+    const rumbleSrc = ctx.createBufferSource();
+    rumbleSrc.buffer = this.createNoiseBuffer(ctx, 'brown', 4);
+    rumbleSrc.loop = true;
+
+    const rumbleLp = ctx.createBiquadFilter();
+    rumbleLp.type = 'lowpass';
+    rumbleLp.frequency.value = 290;
+
+    const rumbleGain = ctx.createGain();
+    rumbleGain.gain.value = 0.85;
+
+    // Warm flame draft modulation
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.35;
+    lfoGain.gain.value = 0.16;
+    lfo.connect(lfoGain);
+    lfoGain.connect(rumbleGain.gain);
+    lfo.start();
+
+    rumbleSrc.connect(rumbleLp);
+    rumbleLp.connect(rumbleGain);
+    rumbleGain.connect(master);
+    rumbleSrc.start();
+
+    // Pre-built short white noise buffer for crisp wood crackles & pops
+    const crackleBuf = this.createNoiseBuffer(ctx, 'white', 0.4);
+
+    this.activeSources.push(rumbleSrc, lfo);
+    this.activeNodes.push(rumbleLp, rumbleGain, lfoGain);
+
+    const scheduleCrackle = () => {
+      if (this.mode !== 'fireplace' || !this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      const burst = this.ctx.createBufferSource();
+      burst.buffer = crackleBuf;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1400 + Math.random() * 2400;
+      bp.Q.value = 2.6;
+
+      const g = this.ctx.createGain();
+      const isPop = Math.random() < 0.28;
+      const dur = isPop ? 0.022 : 0.045;
+      const peak = isPop ? 0.24 + Math.random() * 0.18 : 0.08 + Math.random() * 0.09;
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      burst.connect(bp);
+      bp.connect(g);
+      g.connect(this.masterGain);
+      burst.start(now, Math.random() * 0.25, dur + 0.01);
+
+      const nextDelay = 120 + Math.random() * 680;
+      const tid = window.setTimeout(scheduleCrackle, nextDelay);
+      this.timers.push(tid);
+    };
+
+    const firstTid = window.setTimeout(scheduleCrackle, 180);
+    this.timers.push(firstTid);
+  }
+
+  private buildStream(ctx: AudioContext, master: GainNode): void {
+    // Dual modulated bandpass pink-noise layers for babbling forest stream
+    const pinkBuf = this.createNoiseBuffer(ctx, 'pink', 4);
+
+    const srcA = ctx.createBufferSource();
+    srcA.buffer = pinkBuf;
+    srcA.loop = true;
+
+    const bpA = ctx.createBiquadFilter();
+    bpA.type = 'bandpass';
+    bpA.frequency.value = 540;
+    bpA.Q.value = 1.4;
+
+    const gainA = ctx.createGain();
+    gainA.gain.value = 0.65;
+
+    const lfoA = ctx.createOscillator();
+    const lfoAGain = ctx.createGain();
+    lfoA.type = 'sine';
+    lfoA.frequency.value = 0.23;
+    lfoAGain.gain.value = 180;
+    lfoA.connect(lfoAGain);
+    lfoAGain.connect(bpA.frequency);
+    lfoA.start();
+
+    srcA.connect(bpA);
+    bpA.connect(gainA);
+    gainA.connect(master);
+    srcA.start(0, 0);
+
+    const srcB = ctx.createBufferSource();
+    srcB.buffer = pinkBuf;
+    srcB.loop = true;
+
+    const bpB = ctx.createBiquadFilter();
+    bpB.type = 'bandpass';
+    bpB.frequency.value = 1280;
+    bpB.Q.value = 2.1;
+
+    const gainB = ctx.createGain();
+    gainB.gain.value = 0.36;
+
+    const lfoB = ctx.createOscillator();
+    const lfoBGain = ctx.createGain();
+    lfoB.type = 'sine';
+    lfoB.frequency.value = 0.37;
+    lfoBGain.gain.value = 340;
+    lfoB.connect(lfoBGain);
+    lfoBGain.connect(bpB.frequency);
+    lfoB.start();
+
+    srcB.connect(bpB);
+    bpB.connect(gainB);
+    gainB.connect(master);
+    srcB.start(0, 1.7);
+
+    this.activeSources.push(srcA, srcB, lfoA, lfoB);
+    this.activeNodes.push(bpA, gainA, lfoAGain, bpB, gainB, lfoBGain);
+  }
+
+  public dispose(): void {
+    this.mode = 'off';
+    this.clearActiveGraph();
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {
+        // ignore
+      }
+      this.masterGain = null;
+    }
+    if (this.ctx) {
+      const closingCtx = this.ctx;
+      this.ctx = null;
+      closingCtx.close().catch(() => {});
+    }
+  }
+}
+
+// ============================================================================
+// Pixel Canvas Helper Primitives (Crisp Flat Pixel Shading)
+// ============================================================================
+
+function drawTinyPixelStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  color: string,
+  size = 1
+) {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  const s = Math.max(1, Math.round(size));
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y - s * 2, s, s * 5);
+  ctx.fillRect(x - s * 2, y, s * 5, s);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, s, s);
+}
+
+function drawTinyPixelHeart(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  color: string
+) {
+  const ox = Math.round(cx - 2);
+  const oy = Math.round(cy - 2);
+  const shape = [
+    [0, 1, 0, 1, 0],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [0, 1, 1, 1, 0],
+    [0, 0, 1, 0, 0],
+  ];
+  ctx.fillStyle = color;
+  for (let r = 0; r < shape.length; r++) {
+    for (let c = 0; c < shape[r].length; c++) {
+      if (shape[r][c]) {
+        ctx.fillRect(ox + c, oy + r, 1, 1);
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Main Component
+// ============================================================================
+
+export function PomodoroStudyModal({
+  open,
+  character,
+  pet,
+  onClose,
+}: PomodoroStudyModalProps) {
+  const [persisted, setPersisted] = useState<PomodoroPersistState>(() => loadPomodoroState());
+  const [presetId, setPresetId] = useState<TimerPresetId>('focus25');
+  const [secondsLeft, setSecondsLeft] = useState<number>(() => getPresetById('focus25').durationSec);
+  const [running, setRunning] = useState(false);
+  const [ambientMode, setAmbientMode] = useState<AmbientMode>('off');
+  const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [celebration, setCelebration] = useState<CelebrationInfo | null>(null);
+  const [newTodoText, setNewTodoText] = useState('');
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
+
+  const synthRef = useRef<StudyAmbientSynth | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const todoInputRef = useRef<HTMLInputElement | null>(null);
+  const particlesRef = useRef<DeskParticle[]>([]);
+  const celebrateUntilRef = useRef<number>(0);
+
+  // Refs synced for the 60fps canvas animation loop without recreating RAF
+  const sceneStateRef = useRef({
+    character,
+    pet,
+    ambientMode,
+    running,
+    presetId,
+  });
+
+  useEffect(() => {
+    sceneStateRef.current = {
+      character,
+      pet,
+      ambientMode,
+      running,
+      presetId,
+    };
+  }, [character, pet, ambientMode, running, presetId]);
+
+  const activePreset = useMemo(() => getPresetById(presetId), [presetId]);
+  const studyRank = useMemo(
+    () => getStudyRank(persisted.totalMinutes),
+    [persisted.totalMinutes]
+  );
+
+  // Auto-dismiss transient template import notice
+  useEffect(() => {
+    if (!templateNotice) return;
+    const tid = window.setTimeout(() => setTemplateNotice(null), 2600);
+    return () => window.clearTimeout(tid);
+  }, [templateNotice]);
+
+  // Persist stats + todos + ambientVolume whenever updated
+  useEffect(() => {
+    savePomodoroState(persisted);
+  }, [persisted]);
+
+  // Subscribe to worldBgmEngine status for optional quick mute/unmute pill
+  useEffect(() => {
+    if (!open) return;
+    setBgmStatus(worldBgmEngine.getStatus());
+    return worldBgmEngine.subscribe(setBgmStatus);
+  }, [open]);
+
+  // Refresh coin balance & reset transient audio when modal opens/closes
+  useEffect(() => {
+    if (open) {
+      setCoins(getTownHoneyCoins());
+      setPersisted(loadPomodoroState());
+    } else {
+      setRunning(false);
+      setAmbientMode('off');
+      setTemplateNotice(null);
+      synthRef.current?.dispose();
+    }
+  }, [open]);
+
+  // Guarantee complete Web Audio cleanup on unmount
+  useEffect(() => {
+    return () => {
+      synthRef.current?.dispose();
+      synthRef.current = null;
+    };
+  }, []);
+
+  // Sync procedural Web Audio white-noise synth with ambientMode & open state
+  useEffect(() => {
+    if (!open || ambientMode === 'off') {
+      synthRef.current?.dispose();
+      return;
+    }
+    if (!synthRef.current) {
+      synthRef.current = new StudyAmbientSynth();
+    }
+    synthRef.current.start(ambientMode, persisted.ambientVolume / 100);
+    // Intentionally only re-build graph when open or ambientMode changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, ambientMode]);
+
+  // Smooth volume update without rebuilding noise graph
+  useEffect(() => {
+    if (open && ambientMode !== 'off') {
+      synthRef.current?.setVolume(persisted.ambientVolume / 100);
+    }
+  }, [open, ambientMode, persisted.ambientVolume]);
+
+  // Spawn celebratory sparkle/heart particles on canvas
+  const spawnCelebrationBurst = useCallback((count = 24) => {
+    const colors = ['#fde047', '#fb923c', '#f472b6', '#38bdf8', '#4ade80'];
+    const list = particlesRef.current;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const speed = 0.4 + Math.random() * 1.4;
+      list.push({
+        x: 118 + Math.random() * 110,
+        y: 65 + Math.random() * 50,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 0.85,
+        life: 0,
+        maxLife: 45 + Math.floor(Math.random() * 40),
+        kind: i % 3 === 0 ? 'heart' : i % 2 === 0 ? 'star' : 'spark',
+        color: colors[i % colors.length],
+      });
+    }
+  }, []);
+
+  // Session completion handler
+  const handleSessionComplete = useCallback(
+    (completedPreset: TimerPresetDef) => {
+      soundEngine.playSecretUnlock();
+      celebrateUntilRef.current = performance.now() + 7000;
+      spawnCelebrationBurst(28);
+
+      let updatedCoins = getTownHoneyCoins();
+      if (completedPreset.rewardCoins > 0) {
+        updatedCoins = addTownHoneyCoins(completedPreset.rewardCoins);
+        setCoins(updatedCoins);
+      }
+
+      if (!completedPreset.isBreak) {
+        setPersisted((prev) => ({
+          ...prev,
+          totalMinutes: prev.totalMinutes + completedPreset.creditMinutes,
+          completedSessions: prev.completedSessions + 1,
+        }));
+      }
+
+      setCelebration({
+        presetId: completedPreset.id,
+        title: completedPreset.isBreak
+          ? '☕ 课间小憩结束！元气满满继续出发'
+          : `🎉 专注通关！+${completedPreset.rewardCoins} 🍯 奖学金已入账`,
+        detail: completedPreset.isBreak
+          ? '眼睛和肩颈都放松好了，随时开启下一轮专注番茄钟吧！'
+          : `完成「${completedPreset.shortLabel}」，钱包余额更新为 ${updatedCoins} 🍯，${pet.name}正在为你欢呼！`,
+        coinsAwarded: completedPreset.rewardCoins,
+      });
+    },
+    [pet.name, spawnCelebrationBurst]
+  );
+
+  // Countdown tick timer (accurate wall-clock delta so background tabs don't drift)
+  const completedPresetRef = useRef(activePreset);
+  useEffect(() => {
+    completedPresetRef.current = activePreset;
+  }, [activePreset]);
+
+  const onCompleteRef = useRef(handleSessionComplete);
+  useEffect(() => {
+    onCompleteRef.current = handleSessionComplete;
+  }, [handleSessionComplete]);
+
+  useEffect(() => {
+    if (!open || !running) return;
+    let lastTick = Date.now();
+    const intervalId = window.setInterval(() => {
+      const now = Date.now();
+      const elapsedSec = Math.max(1, Math.floor((now - lastTick) / 1000));
+      lastTick = now;
+
+      setSecondsLeft((prev) => {
+        const next = prev - elapsedSec;
+        if (next <= 0) {
+          window.clearInterval(intervalId);
+          setRunning(false);
+          window.setTimeout(() => {
+            onCompleteRef.current(completedPresetRef.current);
+          }, 0);
+          return 0;
+        }
+        return next;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(intervalId);
+  }, [open, running]);
+
+  // Clean close handler
+  const handleClose = useCallback(() => {
+    soundEngine.playClick();
+    setRunning(false);
+    setAmbientMode('off');
+    synthRef.current?.dispose();
+    onClose();
+  }, [onClose]);
+
+  // Guarded ESC key handling: blur active text input first, close modal on second ESC
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const activeEl = document.activeElement;
+      const isTextEntryFocused =
+        activeEl instanceof HTMLElement &&
+        (activeEl === todoInputRef.current ||
+          activeEl.tagName === 'TEXTAREA' ||
+          (activeEl instanceof HTMLInputElement &&
+            (activeEl.type === 'text' || activeEl.type === 'search' || activeEl.type === '')));
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (isTextEntryFocused) {
+        activeEl.blur();
+        return;
+      }
+      handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [open, handleClose]);
+
+  // Cozy Pixel Study Desk Companion Canvas (340 x 168, Crisp Pixel Art)
+  useEffect(() => {
+    if (!open) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = 0;
+
+    // Pre-seeded deterministic raindrops & stars
+    const raindrops = Array.from({ length: 22 }, (_, i) => ({
+      x: (i * 19) % 104,
+      y: (i * 27) % 64,
+      speed: 0.9 + (i % 4) * 0.28,
+      len: 4 + (i % 3) * 2,
+    }));
+
+    const stars = [
+      { x: 14, y: 12, phase: 0.2 },
+      { x: 32, y: 20, phase: 1.5 },
+      { x: 54, y: 10, phase: 2.8 },
+      { x: 76, y: 18, phase: 4.1 },
+      { x: 92, y: 12, phase: 5.0 },
+      { x: 24, y: 36, phase: 3.3 },
+      { x: 66, y: 31, phase: 0.9 },
+      { x: 86, y: 38, phase: 2.2 },
+    ];
+
+    const render = (now: number) => {
+      const {
+        character: charCfg,
+        pet: petCfg,
+        ambientMode: mode,
+        running: isRunning,
+        presetId: curPreset,
+      } = sceneStateRef.current;
+      const isBreak = curPreset === 'break5';
+      const isCelebrating = now < celebrateUntilRef.current;
+
+      ctx.imageSmoothingEnabled = false;
+
+      // 1. Cozy Wooden Study Wall & Wainscoting
+      rect(ctx, 0, 0, CANVAS_W, 118, '#3b2419');
+      // Subtle vertical wallpaper stripes
+      for (let x = 0; x < CANVAS_W; x += 12) {
+        rect(ctx, x, 0, 2, 118, '#462b1d');
+      }
+      // Upper wood molding & baseboard
+      rect(ctx, 0, 0, CANVAS_W, 5, '#593420');
+      rect(ctx, 0, 5, CANVAS_W, 1, '#23140e');
+      rect(ctx, 0, 96, CANVAS_W, 24, '#54311e');
+      rect(ctx, 0, 96, CANVAS_W, 2, '#7c4829');
+      rect(ctx, 0, 98, CANVAS_W, 1, '#23140e');
+      // Warm oak plank floor
+      rect(ctx, 0, 118, CANVAS_W, 50, '#7c4a2a');
+      for (let fy = 124; fy < CANVAS_H; fy += 10) {
+        rect(ctx, 0, fy, CANVAS_W, 1, '#5e351c');
+      }
+      // Woven study rug under chair & pet
+      bevelRect(ctx, 78, 134, 184, 28, '#9f2c2c', '#23140e');
+      rect(ctx, 84, 139, 172, 18, '#b93838');
+      rect(ctx, 88, 143, 164, 10, '#f59e0b');
+      rect(ctx, 92, 145, 156, 6, '#9f2c2c');
+
+      // 2. Large Cozy Study Window (x=114..226, y=14..84) matching ambient mode!
+      const wx = 114;
+      const wy = 14;
+      const ww = 112;
+      const wh = 70;
+      bevelRect(ctx, wx - 4, wy - 4, ww + 8, wh + 8, '#6e3f24', '#23140e');
+
+      // Sky background inside window
+      if (mode === 'stream') {
+        // Sunlit forest morning sky
+        rect(ctx, wx, wy, ww, 26, '#38bdf8');
+        rect(ctx, wx, wy + 26, ww, 20, '#7dd3fc');
+        rect(ctx, wx, wy + 46, ww, 24, '#bae6fd');
+        // Warm pixel sun
+        rect(ctx, wx + 84, wy + 8, 12, 12, '#fef08a');
+        rect(ctx, wx + 86, wy + 10, 8, 8, '#facc15');
+        // Drifting clouds
+        const cloudShift = Math.floor((now / 120) % (ww + 30)) - 20;
+        rect(ctx, wx + ((cloudShift + ww) % ww), wy + 14, 18, 5, '#ffffff');
+        rect(ctx, wx + ((cloudShift + 4 + ww) % ww), wy + 11, 10, 3, '#ffffff');
+        // Distant sunlit pine hills
+        rect(ctx, wx, wy + 46, ww, 24, '#15803d');
+        rect(ctx, wx + 8, wy + 40, 26, 8, '#16a34a');
+        rect(ctx, wx + 54, wy + 42, 34, 6, '#16a34a');
+        // Sparkling forest brook across bottom of window
+        rect(ctx, wx, wy + 57, ww, 13, '#0284c7');
+        rect(ctx, wx, wy + 59, ww, 8, '#38bdf8');
+        const shimmerStep = Math.floor(now / 160);
+        for (let i = 0; i < 8; i++) {
+          const sx = wx + ((i * 15 + shimmerStep * 3) % (ww - 8));
+          const sy = wy + 60 + (i % 3) * 2;
+          rect(ctx, sx, sy, 6, 1, '#e0f2fe');
+        }
+      } else if (mode === 'rain') {
+        // Cozy rainy twilight indigo
+        rect(ctx, wx, wy, ww, 30, '#1e293b');
+        rect(ctx, wx, wy + 30, ww, 40, '#334155');
+        // Rainclouds
+        rect(ctx, wx + 6, wy + 8, 36, 9, '#475569');
+        rect(ctx, wx + 56, wy + 12, 44, 10, '#475569');
+        // Distant misty pine silhouettes
+        rect(ctx, wx, wy + 50, ww, 20, '#1e293b');
+        for (let pxTree = 4; pxTree < ww - 6; pxTree += 14) {
+          rect(ctx, wx + pxTree, wy + 44 + (pxTree % 4), 8, 8, '#0f172a');
+          rect(ctx, wx + pxTree + 2, wy + 40 + (pxTree % 4), 4, 4, '#0f172a');
+        }
+        // Animated diagonal pixel raindrops
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(wx, wy, ww, wh);
+        ctx.clip();
+        for (const drop of raindrops) {
+          const dy = (drop.y + (now / 16) * drop.speed) % (wh + 8);
+          const dx = (drop.x - dy * 0.28 + ww * 2) % ww;
+          ctx.fillStyle = '#93c5fd';
+          ctx.fillRect(Math.round(wx + dx), Math.round(wy + dy), 1, drop.len);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(Math.round(wx + dx), Math.round(wy + dy + drop.len - 1), 1, 1);
+        }
+        ctx.restore();
+      } else {
+        // Starry night sky (for fireplace or quiet off mode)
+        rect(ctx, wx, wy, ww, 24, '#0f172a');
+        rect(ctx, wx, wy + 24, ww, 24, '#1e1b4b');
+        rect(ctx, wx, wy + 48, ww, 22, mode === 'fireplace' ? '#312e81' : '#3b2454');
+        // Crescent pixel moon
+        rect(ctx, wx + 86, wy + 9, 10, 10, '#fef08a');
+        rect(ctx, wx + 90, wy + 9, 6, 7, '#0f172a');
+        // Twinkling pixel stars
+        for (const st of stars) {
+          const twinkle = Math.sin(now / 380 + st.phase);
+          if (twinkle > -0.25) {
+            px(ctx, wx + st.x, wy + st.y, twinkle > 0.55 ? '#ffffff' : '#fde047');
+          }
+        }
+        // Silhouetted village roofline & distant warm window dot
+        rect(ctx, wx, wy + 54, ww, 16, '#111827');
+        rect(ctx, wx + 18, wy + 46, 18, 12, '#1f2937');
+        rect(ctx, wx + 24, wy + 50, 4, 4, '#fbbf24');
+        rect(ctx, wx + 66, wy + 48, 22, 10, '#1f2937');
+        rect(ctx, wx + 74, wy + 51, 4, 3, '#f59e0b');
+      }
+
+      // Window cross muntins & inner highlight
+      rect(ctx, wx + ww / 2 - 2, wy, 4, wh, '#6e3f24');
+      rect(ctx, wx, wy + wh / 2 - 2, ww, 4, '#6e3f24');
+      rect(ctx, wx + ww / 2 - 2, wy, 1, wh, '#23140e');
+      rect(ctx, wx, wy + wh / 2 - 2, ww, 1, '#23140e');
+      // Windowsill ledge + cute pixel potted succulent
+      bevelRect(ctx, wx - 8, wy + wh + 2, ww + 16, 7, '#8c5230', '#23140e');
+      // Tiny potted plant on left windowsill
+      rect(ctx, wx + 4, wy + wh - 6, 10, 8, '#c2410c');
+      rect(ctx, wx + 3, wy + wh - 7, 12, 2, '#ea580c');
+      rect(ctx, wx + 6, wy + wh - 11, 6, 4, '#22c55e');
+      rect(ctx, wx + 8, wy + wh - 13, 2, 2, '#86efac');
+
+      // 3. Left Wall: Cozy Mini Brick Fireplace (ignites warmly in 'fireplace' mode!) OR Bookshelf
+      bevelRect(ctx, 14, 24, 78, 86, '#6b3a22', '#23140e');
+      if (mode === 'fireplace') {
+        // Brick hearth facade
+        rect(ctx, 18, 28, 70, 78, '#7c2d12');
+        for (let by = 32; by < 102; by += 8) {
+          rect(ctx, 18, by, 70, 1, '#451a03');
+          const offset = (by / 8) % 2 === 0 ? 0 : 7;
+          for (let bx = 24 + offset; bx < 84; bx += 14) {
+            rect(ctx, bx, by, 1, 8, '#451a03');
+          }
+        }
+        // Mantelpiece
+        bevelRect(ctx, 10, 44, 86, 8, '#854d27', '#23140e');
+        // Tiny trophy / clock on mantel
+        rect(ctx, 44, 34, 14, 10, '#f59e0b');
+        rect(ctx, 46, 36, 10, 6, '#fef3c7');
+        rect(ctx, 50, 38, 2, 3, '#23140e');
+        // Firebox opening
+        rect(ctx, 28, 60, 50, 46, '#1c120d');
+        rect(ctx, 32, 96, 42, 6, '#5c3317'); // logs
+        // Animated pixel fire (crisp layered flames)
+        const fTick = Math.floor(now / 110);
+        const fFlicker = fTick % 3;
+        rect(ctx, 38, 78 - fFlicker, 30, 18 + fFlicker, '#ea580c');
+        rect(ctx, 42, 72 + (fFlicker % 2), 22, 22, '#f97316');
+        rect(ctx, 46, 78 - (fFlicker === 1 ? 3 : 0), 14, 16, '#facc15');
+        rect(ctx, 50, 84, 6, 8, '#fef9c3');
+        // Rising embers
+        const emberY = 70 - ((Math.floor(now / 70)) % 14);
+        px(ctx, 45 + (fTick % 12), emberY, '#fde047');
+        px(ctx, 58 - (fTick % 9), emberY + 4, '#fb923c');
+        // Layered warm hearth floor glow (alpha fills)
+        ctx.fillStyle = `rgba(251, 146, 60, ${0.14 + (fFlicker === 1 ? 0.04 : 0)})`;
+        ctx.fillRect(18, 106, 72, 20);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.08)';
+        ctx.fillRect(28, 110, 52, 12);
+      } else {
+        // Warm CS Bookshelf with colorful spines
+        rect(ctx, 18, 28, 70, 78, '#3f2213');
+        const shelfYs = [46, 68, 90];
+        const bookPalette = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
+        shelfYs.forEach((sy, rowIdx) => {
+          rect(ctx, 18, sy, 70, 4, '#6b3a22');
+          let bx = 21;
+          for (let b = 0; b < 9 && bx < 80; b++) {
+            const bw = 5 + ((b + rowIdx) % 3);
+            const bh = 12 + ((b * 3 + rowIdx) % 5);
+            const col = bookPalette[(b + rowIdx * 3) % bookPalette.length];
+            rect(ctx, bx, sy - bh, bw, bh, col);
+            rect(ctx, bx, sy - bh, 1, bh, shadeHex(col, 0.25));
+            rect(ctx, bx + bw - 1, sy - bh, 1, bh, shadeHex(col, -0.3));
+            bx += bw + 1;
+          }
+        });
+      }
+
+      // 4. Right Wall: CS Study Corkboard / Pennant
+      bevelRect(ctx, 250, 22, 74, 48, '#b47846', '#23140e');
+      rect(ctx, 254, 26, 66, 40, '#d6a46e');
+      // Pinned sticky notes on corkboard
+      rect(ctx, 258, 30, 18, 14, '#fef08a');
+      rect(ctx, 266, 29, 2, 2, '#ef4444');
+      rect(ctx, 260, 34, 12, 1, '#92400e');
+      rect(ctx, 260, 37, 10, 1, '#92400e');
+
+      rect(ctx, 282, 32, 20, 16, '#bae6fd');
+      rect(ctx, 291, 31, 2, 2, '#2563eb');
+      rect(ctx, 285, 36, 13, 1, '#1e3a8a');
+      rect(ctx, 285, 39, 10, 1, '#1e3a8a');
+      rect(ctx, 285, 42, 12, 1, '#1e3a8a');
+
+      rect(ctx, 263, 49, 24, 12, '#fbcfe8');
+      rect(ctx, 274, 48, 2, 2, '#db2777');
+      rect(ctx, 266, 53, 16, 1, '#9d174d');
+      rect(ctx, 266, 56, 12, 1, '#9d174d');
+
+      // 5. Player's Customized Character & Pet Companion!
+      // Character stands/studies behind the wooden desk
+      const charJump = isCelebrating ? -Math.abs(Math.round(Math.sin(now / 110) * 6)) : 0;
+      const charMoving = isCelebrating;
+      drawWorldCharacter(
+        ctx,
+        158,
+        125 + charJump,
+        charCfg,
+        'right',
+        charMoving,
+        now,
+        false
+      );
+
+      // Cozy Pet Cushion on the right floor
+      bevelRect(ctx, 244, 134, 52, 16, '#db2777', '#23140e');
+      rect(ctx, 248, 137, 44, 10, '#f472b6');
+
+      const petState: 'idle' | 'walking' | 'sleeping' | 'happy' = isCelebrating
+        ? 'happy'
+        : isRunning && !isBreak
+          ? 'sleeping'
+          : isBreak
+            ? 'sleeping'
+            : 'idle';
+      const petJump = isCelebrating ? -Math.abs(Math.round(Math.sin(now / 95 + 1) * 5)) : 0;
+      drawWorldPet(
+        ctx,
+        270,
+        142 + petJump,
+        petCfg,
+        'left',
+        petState,
+        now
+      );
+
+      // 6. Foreground Cozy Oak Study Desk (in front of character torso so character looks seated at desk!)
+      const deskX = 96;
+      const deskY = 109;
+      const deskW = 142;
+      // Desk legs
+      bevelRect(ctx, deskX + 4, deskY + 12, 10, 32, '#6b3a22', '#23140e');
+      bevelRect(ctx, deskX + deskW - 14, deskY + 12, 10, 32, '#6b3a22', '#23140e');
+      // Desk top & front apron
+      bevelRect(ctx, deskX, deskY, deskW, 14, '#9a5832', '#23140e');
+      rect(ctx, deskX + 2, deskY + 2, deskW - 4, 3, '#b86d40');
+      // Little drawer handle
+      bevelRect(ctx, deskX + 18, deskY + 14, 42, 14, '#7d4425', '#23140e');
+      rect(ctx, deskX + 35, deskY + 20, 8, 2, '#facc15');
+
+      // 7. Desk Props: Warm Flickering Desk Lamp, Stacked CS Textbooks, Mini Laptop, Steaming Coffee Mug
+      // (a) Stacked CS Textbooks on left side of desk
+      bevelRect(ctx, deskX + 6, deskY - 6, 26, 7, '#2563eb', '#23140e');
+      rect(ctx, deskX + 9, deskY - 4, 18, 2, '#93c5fd');
+      bevelRect(ctx, deskX + 8, deskY - 12, 24, 7, '#dc2626', '#23140e');
+      rect(ctx, deskX + 11, deskY - 10, 16, 2, '#fca5a5');
+      bevelRect(ctx, deskX + 10, deskY - 17, 20, 6, '#059669', '#23140e');
+      rect(ctx, deskX + 12, deskY - 15, 14, 1, '#a7f3d0');
+
+      // (b) Open Notebook + Pixel Laptop in center of desk
+      bevelRect(ctx, deskX + 46, deskY - 16, 32, 17, '#334155', '#23140e');
+      rect(ctx, deskX + 49, deskY - 14, 26, 12, '#0f172a');
+      // Animated terminal code lines on laptop screen when focusing
+      const cursorBlink = Math.floor(now / 320) % 2 === 0;
+      rect(ctx, deskX + 51, deskY - 12, 10, 1, '#4ade80');
+      rect(ctx, deskX + 51, deskY - 9, isRunning ? 16 : 8, 1, '#38bdf8');
+      rect(ctx, deskX + 51, deskY - 6, 12, 1, '#facc15');
+      if (isRunning && cursorBlink) {
+        rect(ctx, deskX + 65, deskY - 6, 3, 2, '#4ade80');
+      }
+      // Laptop keyboard base
+      rect(ctx, deskX + 43, deskY + 1, 38, 3, '#475569');
+
+      // (c) Steaming Pixel Coffee Mug
+      const mugX = deskX + 90;
+      const mugY = deskY - 9;
+      bevelRect(ctx, mugX, mugY, 12, 10, '#f8fafc', '#23140e');
+      rect(ctx, mugX + 2, mugY + 2, 8, 2, '#78350f'); // hot coffee surface
+      rect(ctx, mugX + 12, mugY + 2, 3, 5, '#e2e8f0'); // mug handle
+      px(ctx, mugX + 13, mugY + 3, '#23140e');
+      // Rising animated pixel steam wisps
+      const steamTick = Math.floor(now / 260);
+      for (let s = 0; s < 3; s++) {
+        const sy = mugY - 3 - ((steamTick + s * 3) % 10);
+        const sx = mugX + 3 + s * 3 + (((steamTick + s) % 2 === 0) ? 0 : 1);
+        ctx.fillStyle = sy < mugY - 9 ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.72)';
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+
+      // (d) Warm Flickering Brass Desk Lamp on right side of desk
+      const lampX = deskX + 114;
+      const lampY = deskY - 24;
+      // Lamp base & arm
+      bevelRect(ctx, lampX + 4, deskY - 3, 14, 4, '#d97706', '#23140e');
+      rect(ctx, lampX + 12, lampY + 6, 3, 18, '#b45309');
+      rect(ctx, lampX + 6, lampY + 4, 9, 3, '#d97706');
+      // Lampshade
+      bevelRect(ctx, lampX - 2, lampY, 16, 9, '#f59e0b', '#23140e');
+      rect(ctx, lampX, lampY + 7, 12, 2, '#fef08a');
+      // Warm flickering layered light cone (alpha polygon fills)
+      const lampPulse = 0.11 + Math.sin(now / 420) * 0.025 + (Math.sin(now / 170) > 0.88 ? 0.015 : 0);
+      ctx.fillStyle = `rgba(253, 224, 71, ${lampPulse.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(lampX, lampY + 9);
+      ctx.lineTo(lampX + 12, lampY + 9);
+      ctx.lineTo(lampX + 26, deskY + 8);
+      ctx.lineTo(lampX - 24, deskY + 8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(254, 240, 138, ${(lampPulse * 0.65).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(lampX + 2, lampY + 9);
+      ctx.lineTo(lampX + 10, lampY + 9);
+      ctx.lineTo(lampX + 16, deskY + 5);
+      ctx.lineTo(lampX - 12, deskY + 5);
+      ctx.closePath();
+      ctx.fill();
+
+      // 8. Celebration / Click Particles
+      const particles = particlesRef.current;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life += 1;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.025;
+        if (p.life >= p.maxLife) {
+          particles.splice(i, 1);
+          continue;
+        }
+        if (p.kind === 'heart') {
+          drawTinyPixelHeart(ctx, p.x, p.y, p.color);
+        } else if (p.kind === 'star') {
+          drawTinyPixelStar(ctx, p.x, p.y, p.color, 1);
+        } else {
+          rect(ctx, p.x, p.y, 2, 2, p.color);
+        }
+      }
+
+      // 9. Crisp Top-Left Status Pill on Canvas
+      const statusText = isCelebrating
+        ? '🎉 专注达成！干得漂亮'
+        : isRunning
+          ? isBreak
+            ? '☕ 课间小憩 · 放松护眼'
+            : '🍅 深度专注中 · 认真自习'
+          : '📖 准备就绪 · 点击开始';
+
+      ctx.fillStyle = 'rgba(28, 16, 10, 0.78)';
+      ctx.fillRect(6, 6, 102, 14);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(6, 6, 102, 1);
+      ctx.fillRect(6, 19, 102, 1);
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 8px monospace';
+      ctx.fillText(statusText, 10, 16);
+
+      // Pet name tag near cushion
+      ctx.fillStyle = 'rgba(28, 16, 10, 0.72)';
+      ctx.fillRect(244, 152, 52, 12);
+      ctx.fillStyle = '#fbcfe8';
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(petCfg.name.slice(0, 6), 270, 161);
+      ctx.textAlign = 'start';
+
+      rafId = window.requestAnimationFrame(render);
+    };
+
+    rafId = window.requestAnimationFrame(render);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open]);
+
+  // Preset Selection
+  const handleSelectPreset = (id: TimerPresetId) => {
+    soundEngine.playClick();
+    const next = getPresetById(id);
+    setPresetId(id);
+    setRunning(false);
+    setSecondsLeft(next.durationSec);
+    setCelebration(null);
+  };
+
+  const handleToggleRun = () => {
+    soundEngine.playClick();
+    if (!running && secondsLeft <= 0) {
+      setSecondsLeft(activePreset.durationSec);
+    }
+    setCelebration(null);
+    setRunning((prev) => !prev);
+  };
+
+  const handleReset = () => {
+    soundEngine.playClick();
+    setRunning(false);
+    setSecondsLeft(activePreset.durationSec);
+    setCelebration(null);
+  };
+
+  const handleSelectAmbient = (mode: AmbientMode) => {
+    soundEngine.playLampSwitch(mode !== 'off');
+    setAmbientMode(mode);
+  };
+
+  const handleVolumeChange = (nextVol: number) => {
+    setPersisted((prev) => ({ ...prev, ambientVolume: nextVol }));
+  };
+
+  const handleCanvasInteract = () => {
+    soundEngine.playCatMeow();
+    spawnCelebrationBurst(10);
+  };
+
+  // To-do checklist handlers
+  const handleAddTodo = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newTodoText.trim();
+    if (!trimmed) return;
+    soundEngine.playClick();
+    const item: StudyTodoItem = {
+      id: `todo_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      text: trimmed.slice(0, 64),
+      done: false,
+    };
+    setPersisted((prev) => ({
+      ...prev,
+      todos: [item, ...prev.todos].slice(0, 30),
+    }));
+    setNewTodoText('');
+  };
+
+  const handleToggleTodo = (id: string) => {
+    setPersisted((prev) => {
+      const target = prev.todos.find((t) => t.id === id);
+      if (target && !target.done) {
+        soundEngine.playHeal();
+        spawnCelebrationBurst(8);
+      } else {
+        soundEngine.playClick();
+      }
+      return {
+        ...prev,
+        todos: prev.todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+      };
+    });
+  };
+
+  const handleDeleteTodo = (id: string) => {
+    soundEngine.playClick();
+    setPersisted((prev) => ({
+      ...prev,
+      todos: prev.todos.filter((t) => t.id !== id),
+    }));
+  };
+
+  const handleClearDoneTodos = () => {
+    soundEngine.playClick();
+    setPersisted((prev) => ({
+      ...prev,
+      todos: prev.todos.filter((t) => !t.done),
+    }));
+  };
+
+  const handleApplyGradeTemplate = (tpl: GradeReviewTemplateDef) => {
+    const existingNow = new Set(persisted.todos.map((t) => t.text.trim()));
+    const toAddNow = tpl.tasks.filter((taskText) => !existingNow.has(taskText.trim()));
+
+    if (toAddNow.length === 0) {
+      soundEngine.playClick();
+      setTemplateNotice(`${tpl.label}清单已全部在列`);
+      return;
+    }
+
+    soundEngine.playHeal();
+    spawnCelebrationBurst(8);
+    setTemplateNotice(`已加入 ${toAddNow.length} 项「${tpl.label}」`);
+
+    const nowStamp = Date.now();
+    setPersisted((prev) => {
+      const existingTitles = new Set(prev.todos.map((t) => t.text.trim()));
+      const newItems: StudyTodoItem[] = [];
+      tpl.tasks.forEach((taskText, idx) => {
+        const normalized = taskText.trim();
+        if (!normalized || existingTitles.has(normalized)) return;
+        existingTitles.add(normalized);
+        newItems.push({
+          id: `todo_${tpl.id}_${nowStamp}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          text: normalized,
+          done: false,
+        });
+      });
+      if (newItems.length === 0) return prev;
+      return {
+        ...prev,
+        todos: [...newItems, ...prev.todos].slice(0, 30),
+      };
+    });
+  };
+
+  if (!open) return null;
+
+  // Segmented pixel progress ring calculations (24 discrete crisp blocks)
+  const totalSec = Math.max(1, activePreset.durationSec);
+  const progress = Math.max(0, Math.min(1, (totalSec - secondsLeft) / totalSec));
+  const ringSegments = 24;
+  const filledSegments =
+    secondsLeft === 0 ? ringSegments : Math.floor(progress * ringSegments);
+  const doneTodoCount = persisted.todos.filter((t) => t.done).length;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 backdrop-blur-xs sm:p-3"
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="东东计科·像素自习室与专注番茄钟"
+    >
+      <div
+        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-4 border-[#592c17] bg-[#fcf2dc] text-[#3d2111]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Cozy Mahogany Library Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-4 border-[#8c4322] bg-gradient-to-r from-[#5c2614] via-[#7c3218] to-[#5c2614] px-4 py-2 text-[#fff7ed] sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#f59e0b] bg-[#3b1608] text-xl">
+              🍅
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h2 className="text-sm font-black tracking-wide text-[#fef3c7] sm:text-base">
+                  东东计科 · 像素自习室与专注番茄钟
+                </h2>
+                <span
+                  className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-black"
+                  style={{
+                    backgroundColor: studyRank.bg,
+                    borderColor: studyRank.border,
+                    color: studyRank.text,
+                  }}
+                >
+                  <span>{studyRank.emoji}</span>
+                  <span>{studyRank.label}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f59e0b]/65 bg-[#3b1608]/90 px-2.5 py-0.5 text-[11px] font-bold text-[#fde68a]">
+                  <span>
+                    累计 <strong className="text-[#fef08a]">{persisted.totalMinutes}</strong> 分钟
+                  </span>
+                  <span className="text-[#f59e0b]/70">·</span>
+                  <span>
+                    <strong className="text-[#fef08a]">{persisted.completedSessions}</strong> 轮番茄
+                  </span>
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] font-medium text-[#fed7aa]">
+                陪伴小友：{character.nickname} &amp; {pet.name} · 专注学习赢取小镇蜜罐币奖学金
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#f59e0b] bg-[#3b1608] px-2.5 py-1 text-xs font-black text-[#fef08a]">
+              <span>🍯</span>
+              <span>{coins}</span>
+              <span className="text-[11px] font-bold text-[#fdba74]">蜜罐币</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="关闭像素自习室"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#f59e0b] bg-[#3b1608] text-[#fef3c7] transition-colors hover:bg-[#b45309]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Main 2-Column Cozy Study Body */}
+        <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 md:grid-cols-12 sm:p-3.5">
+          {/* LEFT COLUMN (7 cols): Study Desk Canvas + Pomodoro Timer */}
+          <div className="flex flex-col gap-3 md:col-span-7">
+            {/* Cozy Pixel Study Desk Companion Canvas (340 x 168) */}
+            <div className="overflow-hidden rounded-xl border-3 border-[#6e3b1f] bg-[#2a170e] p-1.5">
+              <div className="relative overflow-hidden rounded-lg border-2 border-[#3b2012]">
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  onClick={handleCanvasInteract}
+                  title="点击和桌面宠物互动加油！"
+                  className="block h-auto w-full cursor-pointer select-none"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              </div>
+              <div className="mt-1 flex items-center justify-between px-1 text-[11px] font-semibold text-[#fed7aa]">
+                <span>
+                  🪟 窗外景致：{AMBIENT_OPTIONS.find((o) => o.id === ambientMode)?.emoji}{' '}
+                  {AMBIENT_OPTIONS.find((o) => o.id === ambientMode)?.desc}
+                </span>
+                <span className="text-[#fde68a]">点击画面摸摸 {pet.name} 打气 ✨</span>
+              </div>
+            </div>
+
+            {/* Celebration Banner */}
+            {celebration && (
+              <div className="flex items-start gap-2.5 rounded-xl border-2 border-[#f59e0b] bg-gradient-to-r from-[#fef3c7] via-[#fde68a] to-[#fef3c7] px-3 py-2 text-[#78350f]">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#d97706]" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-black sm:text-sm">{celebration.title}</div>
+                  <div className="text-[11px] font-medium text-[#92400e]">{celebration.detail}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCelebration(null)}
+                  className="rounded-md px-1.5 py-0.5 text-xs font-bold text-[#92400e] hover:bg-[#fcd34d]/50"
+                  aria-label="收起庆祝提示"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* Timer Card: Presets + Segmented Pixel Progress Ring + Controls */}
+            <div className="flex flex-1 flex-col justify-between gap-3 rounded-xl border-2 border-[#c89660] bg-[#fff9eb] p-3">
+              {/* 4 Preset Mode Pills */}
+              <div className="grid grid-cols-2 gap-1.5">
+                {TIMER_PRESETS.map((preset) => {
+                  const selected = preset.id === presetId;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleSelectPreset(preset.id)}
+                      className={`flex items-center justify-between rounded-lg border-2 px-2.5 py-1.5 text-left text-xs font-bold transition-all ${
+                        selected
+                          ? 'border-[#9a3412] bg-[#ffedd5] text-[#7c2d12]'
+                          : 'border-[#e5cfa8] bg-[#fcf5e5] text-[#5c3921] hover:border-[#c89660] hover:bg-[#fef3c7]/70'
+                      }`}
+                    >
+                      <span className="truncate">
+                        {preset.emoji} {preset.shortLabel}
+                      </span>
+                      <span
+                        className={`ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-black ${
+                          selected
+                            ? 'bg-[#9a3412] text-[#fef3c7]'
+                            : 'bg-[#efe1c2] text-[#7c4a21]'
+                        }`}
+                      >
+                        {preset.rewardCoins > 0 ? `+${preset.rewardCoins} 🍯` : '休息'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Segmented Pixel Ring + Clock + Action Buttons */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[#e5cfa8] bg-[#fdf4df] px-3.5 py-2.5">
+                <div className="flex items-center gap-3.5">
+                  {/* Crisp 24-Block Segmented Pixel Progress Ring */}
+                  <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
+                    <svg
+                      viewBox="0 0 100 100"
+                      className="h-24 w-24"
+                      aria-hidden="true"
+                    >
+                      {Array.from({ length: ringSegments }, (_, i) => {
+                        const angleDeg = (i * 360) / ringSegments - 90;
+                        const angleRad = (angleDeg * Math.PI) / 180;
+                        const cx = 50 + Math.cos(angleRad) * 39;
+                        const cy = 50 + Math.sin(angleRad) * 39;
+                        const isFilled = i < filledSegments;
+                        return (
+                          <rect
+                            key={i}
+                            x={cx - 3.6}
+                            y={cy - 3.6}
+                            width={7.2}
+                            height={7.2}
+                            rx={1}
+                            transform={`rotate(${angleDeg + 90} ${cx} ${cy})`}
+                            fill={isFilled ? activePreset.accentHex : '#e6d3b1'}
+                            stroke="#592c17"
+                            strokeWidth={1.1}
+                          />
+                        );
+                      })}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="font-mono text-xl font-black tracking-tight text-[#3d2111] tabular-nums">
+                        {formatClock(secondsLeft)}
+                      </span>
+                      <span className="text-[10px] font-bold text-[#8c5230]">
+                        {Math.round(progress * 100)}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-xs font-black text-[#7c2d12] sm:text-sm">
+                      {activePreset.emoji} {activePreset.label}
+                    </div>
+                    <div className="mt-1 text-[11px] font-medium text-[#7c4a21]">
+                      {running
+                        ? activePreset.isBreak
+                          ? '闭目养神喝口温水，稍后再战~'
+                          : '保持专注！完成后自动发放蜜罐币奖学金'
+                        : secondsLeft === 0
+                          ? '本轮已圆满完成！点击再开一轮'
+                          : '选好白噪音与今日清单，点击开始自习'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Play/Pause & Reset Controls */}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleToggleRun}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-4 py-2 text-xs font-black transition-colors sm:text-sm ${
+                      running
+                        ? 'border-[#b45309] bg-[#fde68a] text-[#78350f] hover:bg-[#fcd34d]'
+                        : 'border-[#7c2d12] bg-[#ea580c] text-[#fff7ed] hover:bg-[#c2410c]'
+                    }`}
+                  >
+                    {running ? (
+                      <>
+                        <Pause className="h-4 w-4" />
+                        <span>暂停</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4" />
+                        <span>{secondsLeft === 0 ? '再来一轮' : '开始专注'}</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    title="重置计时器"
+                    aria-label="重置计时器"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#c89660] bg-[#fcf2dc] text-[#6e3b1f] transition-colors hover:bg-[#f3dfb8]"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN (5 cols): Web Audio Ambient Synth + Study To-Do Checklist */}
+          <div className="flex flex-col gap-3 md:col-span-5">
+            {/* Web Audio Procedural White-Noise Synthesizer */}
+            <div className="rounded-xl border-2 border-[#c89660] bg-[#fff9eb] p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  {ambientMode === 'off' ? (
+                    <VolumeX className="h-4 w-4 text-[#8c5230]" />
+                  ) : (
+                    <Volume2 className="h-4 w-4 text-[#ea580c]" />
+                  )}
+                  <h3 className="text-xs font-black text-[#592c17] sm:text-sm">
+                    白噪音合成器（实时 Web Audio）
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    worldBgmEngine.toggleMute();
+                  }}
+                  title="快捷开关小镇背景音乐"
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold transition-colors ${
+                    bgmStatus.muted
+                      ? 'border-[#d6bc95] bg-[#f5ead4] text-[#8c5230]'
+                      : 'border-[#0284c7] bg-[#e0f2fe] text-[#0369a1]'
+                  }`}
+                >
+                  <Music className="h-3 w-3" />
+                  <span>{bgmStatus.muted ? 'BGM 已静音' : 'BGM 播放中'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                {AMBIENT_OPTIONS.map((opt) => {
+                  const active = ambientMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSelectAmbient(opt.id)}
+                      className={`flex flex-col rounded-lg border-2 px-2.5 py-1.5 text-left transition-all ${
+                        active
+                          ? 'border-[#9a3412] bg-[#ffedd5] text-[#7c2d12]'
+                          : 'border-[#e5cfa8] bg-[#fcf5e5] text-[#5c3921] hover:border-[#c89660]'
+                      }`}
+                    >
+                      <span className="text-xs font-black">
+                        {opt.emoji} {opt.label}
+                      </span>
+                      <span className="text-[10px] font-medium text-[#8c5230]">
+                        {opt.desc}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Volume Slider (0 - 100%) */}
+              <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-[#e5cfa8] bg-[#fdf4df] px-2.5 py-1.5">
+                <span className="text-[11px] font-bold text-[#6e3b1f]">音量</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={persisted.ambientVolume}
+                  onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                  aria-label="环境白噪音音量"
+                  className="h-1.5 flex-1 cursor-pointer accent-[#ea580c]"
+                />
+                <span className="w-9 text-right font-mono text-[11px] font-black text-[#7c2d12] tabular-nums">
+                  {persisted.ambientVolume}%
+                </span>
+              </div>
+            </div>
+
+            {/* Study Session To-Do Checklist */}
+            <div className="flex flex-1 flex-col rounded-xl border-2 border-[#c89660] bg-[#fff9eb] p-2.5 sm:p-3">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-black text-[#592c17] sm:text-sm">
+                  📝 本次自习任务清单
+                </h3>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-[#efe1c2] px-2 py-0.5 text-[10px] font-black text-[#7c4a21]">
+                    已完成 {doneTodoCount}/{persisted.todos.length}
+                  </span>
+                  {doneTodoCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearDoneTodos}
+                      className="text-[10px] font-bold text-[#b45309] underline-offset-2 hover:underline"
+                    >
+                      清理已完成
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 1-Click CS Grade Review Checklist Presets */}
+              <div className="mb-2 rounded-lg border border-[#e5cfa8] bg-[#fdf4df] p-1.5">
+                <div className="mb-1 flex items-center justify-between gap-1 px-0.5">
+                  <span className="text-[10px] font-black text-[#7c4a21]">
+                    ⚡ 计科年级复习模板（一键导入）
+                  </span>
+                  {templateNotice && (
+                    <span className="truncate text-[10px] font-bold text-[#c2410c]">
+                      {templateNotice}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {CS_GRADE_REVIEW_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => handleApplyGradeTemplate(tpl)}
+                      title={`一键加入${tpl.label}复习清单（自动去重）`}
+                      className="inline-flex items-center justify-center gap-1 rounded-md border border-[#d6bc95] bg-[#fff9eb] px-1.5 py-1 text-[11px] font-black text-[#5c3921] transition-colors hover:border-[#ea580c] hover:bg-[#ffedd5] hover:text-[#7c2d12]"
+                    >
+                      <span>{tpl.emoji}</span>
+                      <span className="truncate">{tpl.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <form onSubmit={handleAddTodo} className="mb-2 flex gap-1.5">
+                <input
+                  ref={todoInputRef}
+                  type="text"
+                  value={newTodoText}
+                  onChange={(e) => setNewTodoText(e.target.value)}
+                  maxLength={64}
+                  placeholder="例如：复习操作系统 PV 信号量..."
+                  className="min-w-0 flex-1 rounded-lg border-2 border-[#d6bc95] bg-[#fffdf7] px-2.5 py-1.5 text-xs font-medium text-[#3d2111] placeholder:text-[#a6835c] focus:border-[#ea580c] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border-2 border-[#7c2d12] bg-[#9a3412] px-2.5 py-1.5 text-xs font-black text-[#fff7ed] transition-colors hover:bg-[#7c2d12]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>添加</span>
+                </button>
+              </form>
+
+              <div className="flex max-h-[190px] flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5 lg:max-h-[215px]">
+                {persisted.todos.length === 0 ? (
+                  <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-[#d6bc95] bg-[#fdf6e7] py-6 text-center text-xs font-medium text-[#8c5230]">
+                    <span>清单空空如也 ✨</span>
+                    <span className="mt-0.5 text-[11px] text-[#a6835c]">
+                      添加一个学习小目标，开启高效番茄钟吧！
+                    </span>
+                  </div>
+                ) : (
+                  persisted.todos.map((todo) => (
+                    <div
+                      key={todo.id}
+                      className={`group flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-colors ${
+                        todo.done
+                          ? 'border-[#bbf7d0] bg-[#f0fdf4]'
+                          : 'border-[#e5cfa8] bg-[#fcf5e5] hover:border-[#c89660]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTodo(todo.id)}
+                        aria-label={todo.done ? '标记为未完成' : '标记为已完成'}
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors ${
+                          todo.done
+                            ? 'border-[#16a34a] bg-[#22c55e] text-white'
+                            : 'border-[#a16207] bg-white hover:border-[#ea580c]'
+                        }`}
+                      >
+                        {todo.done && <Check className="h-3 w-3 stroke-[3]" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTodo(todo.id)}
+                        className={`min-w-0 flex-1 break-words text-left text-xs font-semibold ${
+                          todo.done
+                            ? 'text-[#15803d] line-through decoration-2'
+                            : 'text-[#3d2111]'
+                        }`}
+                      >
+                        {todo.text}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTodo(todo.id)}
+                        aria-label="删除任务"
+                        className="shrink-0 rounded p-1 text-[#a6835c] opacity-70 transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626] hover:opacity-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

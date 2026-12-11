@@ -1,0 +1,2358 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fish,
+  Heart,
+  Sparkles,
+  X,
+  Compass,
+} from 'lucide-react';
+import {
+  FISH_SPECIES,
+  TOWN_RARITY_META,
+  addTownHoneyCoins,
+  getTownHoneyCoins,
+  loadTownMeta,
+  type FishSpeciesDef,
+  type RarityTier,
+  type TownMetaState,
+} from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
+
+// ---------------------------------------------------------------------------
+// Public Props & Constants
+// ---------------------------------------------------------------------------
+
+export interface AquariumModalProps {
+  open: boolean;
+  onClose: () => void;
+  onGoFishing?: () => void;
+}
+
+const CANVAS_W = 720;
+const CANVAS_H = 380;
+const SEABED_BASE_Y = 332;
+const WATER_TOP_Y = 26;
+
+const PELLETS_PER_REWARD = 10;
+const REWARD_COINS = 5;
+const MAX_SESSION_REWARDS = 3;
+
+type TankThemeId = 'daylight' | 'midnight' | 'sakura';
+
+interface TankThemeConfig {
+  readonly id: TankThemeId;
+  readonly label: string;
+  readonly emoji: string;
+  readonly waterStops: readonly [string, string, string, string];
+  readonly surfaceColor: string;
+  readonly surfaceHighlight: string;
+  readonly rayColor: string;
+  readonly ridgeFar: string;
+  readonly ridgeNear: string;
+  readonly sandTop: string;
+  readonly sandMid: string;
+  readonly sandDeep: string;
+  readonly causticColor: string;
+  readonly kelpDark: string;
+  readonly kelpLight: string;
+  readonly kelpTip: string;
+  readonly coralPalette: readonly [string, string, string, string];
+  readonly bubbleStroke: string;
+  readonly bubbleFill: string;
+  readonly moteColor: string;
+  readonly frameBorder: string;
+}
+
+const TANK_THEMES: Readonly<Record<TankThemeId, TankThemeConfig>> = {
+  daylight: {
+    id: 'daylight',
+    label: '日光珊瑚缸',
+    emoji: '☀️',
+    waterStops: ['#169bb8', '#0d7390', '#0a4d68', '#073042'],
+    surfaceColor: 'rgba(186, 244, 255, 0.35)',
+    surfaceHighlight: 'rgba(255, 253, 224, 0.72)',
+    rayColor: 'rgba(255, 248, 200, 0.085)',
+    ridgeFar: 'rgba(8, 56, 77, 0.55)',
+    ridgeNear: 'rgba(6, 44, 62, 0.72)',
+    sandTop: '#e8c787',
+    sandMid: '#d5aa66',
+    sandDeep: '#b28242',
+    causticColor: 'rgba(255, 249, 214, 0.24)',
+    kelpDark: '#166534',
+    kelpLight: '#22c55e',
+    kelpTip: '#86efac',
+    coralPalette: ['#fb7185', '#f97316', '#f472b6', '#2dd4bf'],
+    bubbleStroke: 'rgba(224, 247, 255, 0.78)',
+    bubbleFill: 'rgba(186, 238, 255, 0.22)',
+    moteColor: 'rgba(254, 249, 195, 0.55)',
+    frameBorder: '#2ea5c4',
+  },
+  midnight: {
+    id: 'midnight',
+    label: '深夜发光蓝',
+    emoji: '🌙',
+    waterStops: ['#0d2e5c', '#082047', '#061533', '#030b1f'],
+    surfaceColor: 'rgba(125, 211, 252, 0.26)',
+    surfaceHighlight: 'rgba(186, 230, 253, 0.62)',
+    rayColor: 'rgba(103, 232, 249, 0.065)',
+    ridgeFar: 'rgba(10, 25, 58, 0.68)',
+    ridgeNear: 'rgba(6, 17, 42, 0.85)',
+    sandTop: '#4e6b8a',
+    sandMid: '#37506c',
+    sandDeep: '#24374f',
+    causticColor: 'rgba(56, 189, 248, 0.2)',
+    kelpDark: '#0f4c5c',
+    kelpLight: '#06b6d4',
+    kelpTip: '#67e8f9',
+    coralPalette: ['#38bdf8', '#a855f7', '#2dd4bf', '#818cf8'],
+    bubbleStroke: 'rgba(125, 211, 252, 0.82)',
+    bubbleFill: 'rgba(56, 189, 248, 0.2)',
+    moteColor: 'rgba(103, 232, 249, 0.72)',
+    frameBorder: '#38bdf8',
+  },
+  sakura: {
+    id: 'sakura',
+    label: '樱花水草缸',
+    emoji: '🌸',
+    waterStops: ['#5e8fa8', '#3c6e8a', '#284d69', '#1b3147'],
+    surfaceColor: 'rgba(253, 207, 232, 0.36)',
+    surfaceHighlight: 'rgba(255, 241, 245, 0.76)',
+    rayColor: 'rgba(254, 215, 235, 0.095)',
+    ridgeFar: 'rgba(46, 56, 84, 0.5)',
+    ridgeNear: 'rgba(34, 42, 66, 0.68)',
+    sandTop: '#edd1c2',
+    sandMid: '#d9b19f',
+    sandDeep: '#b58777',
+    causticColor: 'rgba(255, 228, 240, 0.24)',
+    kelpDark: '#2f6f5e',
+    kelpLight: '#58b38c',
+    kelpTip: '#f9a8d4',
+    coralPalette: ['#f472b6', '#fda4af', '#c084fc', '#fb923c'],
+    bubbleStroke: 'rgba(255, 232, 244, 0.8)',
+    bubbleFill: 'rgba(251, 207, 232, 0.22)',
+    moteColor: 'rgba(251, 182, 206, 0.82)',
+    frameBorder: '#f472b6',
+  },
+};
+
+// Starter visitor guppies shown when the player hasn't caught any fish yet
+interface TankSpeciesEntry extends FishSpeciesDef {
+  readonly isVisitor?: boolean;
+}
+
+const STARTER_VISITOR_GUPPIES: readonly TankSpeciesEntry[] = [
+  {
+    id: 'visitor_sunny_guppy',
+    name: '来访·暖阳孔雀鱼',
+    emoji: '🐠',
+    rarity: 'common',
+    difficulty: 1,
+    coins: 0,
+    desc: '水族馆开张时主动游来暖场的小访客，甩着金橘色小尾巴欢迎你！去绒溪鱼塘钓鱼就能解锁更多常驻伙伴~',
+    bodyColor: '#fb923c',
+    finColor: '#fde047',
+    isVisitor: true,
+  },
+  {
+    id: 'visitor_sky_guppy',
+    name: '来访·晴空孔雀鱼',
+    emoji: '🐟',
+    rarity: 'common',
+    difficulty: 1,
+    coins: 0,
+    desc: '喜欢吐连串亮晶晶泡泡的晴空小访客，点一下水面就能给它撒鱼食哦！',
+    bodyColor: '#38bdf8',
+    finColor: '#bae6fd',
+    isVisitor: true,
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Internal Aquarium Simulation Entities
+// ---------------------------------------------------------------------------
+
+type FishShapeStyle =
+  | 'standard'
+  | 'koi'
+  | 'clown'
+  | 'puffer'
+  | 'angel'
+  | 'jelly'
+  | 'eel'
+  | 'kun'
+  | 'arowana';
+
+function resolveFishShape(id: string): FishShapeStyle {
+  switch (id) {
+    case 'stardew_koi':
+      return 'koi';
+    case 'coral_clownfish':
+      return 'clown';
+    case 'blue_moon_puffer':
+      return 'puffer';
+    case 'rainbow_angelfish':
+      return 'angel';
+    case 'moonlight_jelly':
+      return 'jelly';
+    case 'moss_loach':
+    case 'crimson_sakura_eel':
+    case 'abyssal_star_eel':
+      return 'eel';
+    case 'starry_kun_hatchling':
+      return 'kun';
+    case 'golden_arowana':
+      return 'arowana';
+    default:
+      return 'standard';
+  }
+}
+
+interface SwimFish {
+  uid: string;
+  species: TankSpeciesEntry;
+  shape: FishShapeStyle;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  depth: number; // 0.78 (far) .. 1.18 (near)
+  baseScale: number;
+  targetX: number;
+  targetY: number;
+  wanderTimer: number;
+  swimPhase: number;
+  excitedTimer: number;
+  munchCooldown: number;
+}
+
+interface FoodPellet {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  driftPhase: number;
+  restTime: number;
+  color: string;
+}
+
+interface TankBubble {
+  x: number;
+  y: number;
+  r: number;
+  vy: number;
+  wobblePhase: number;
+  wobbleAmp: number;
+  alpha: number;
+  starlight?: boolean;
+  tint?: string;
+}
+
+interface TankParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  kind: 'heart' | 'sparkle' | 'ring' | 'plusOne';
+  color: string;
+  size: number;
+}
+
+interface AmbientMote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  phase: number;
+  size: number;
+}
+
+interface KelpStalk {
+  x: number;
+  baseY: number;
+  segments: number;
+  segLen: number;
+  phase: number;
+  speed: number;
+  foreground: boolean;
+}
+
+interface CoralCluster {
+  x: number;
+  y: number;
+  kind: 'stag' | 'fan' | 'dome';
+  colorIndex: 0 | 1 | 2 | 3;
+  scale: number;
+}
+
+interface Pebble {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  shade: number;
+}
+
+// ---------------------------------------------------------------------------
+// Deterministic Scenery Generators
+// ---------------------------------------------------------------------------
+
+function createScenery() {
+  const kelps: KelpStalk[] = [
+    { x: 42, baseY: 344, segments: 9, segLen: 14, phase: 0.2, speed: 1.5, foreground: true },
+    { x: 64, baseY: 338, segments: 7, segLen: 13, phase: 1.4, speed: 1.7, foreground: false },
+    { x: 118, baseY: 336, segments: 6, segLen: 12, phase: 2.3, speed: 1.4, foreground: false },
+    { x: 248, baseY: 339, segments: 5, segLen: 12, phase: 0.9, speed: 1.6, foreground: false },
+    { x: 432, baseY: 337, segments: 6, segLen: 13, phase: 3.1, speed: 1.45, foreground: false },
+    { x: 454, baseY: 341, segments: 8, segLen: 13, phase: 4.0, speed: 1.55, foreground: false },
+    { x: 654, baseY: 338, segments: 7, segLen: 13, phase: 1.8, speed: 1.6, foreground: false },
+    { x: 684, baseY: 346, segments: 9, segLen: 14, phase: 2.9, speed: 1.4, foreground: true },
+  ];
+
+  const corals: CoralCluster[] = [
+    { x: 152, y: 336, kind: 'stag', colorIndex: 0, scale: 1.0 },
+    { x: 186, y: 340, kind: 'dome', colorIndex: 1, scale: 0.9 },
+    { x: 298, y: 338, kind: 'fan', colorIndex: 3, scale: 1.05 },
+    { x: 382, y: 342, kind: 'dome', colorIndex: 2, scale: 0.85 },
+    { x: 504, y: 336, kind: 'stag', colorIndex: 1, scale: 1.0 },
+    { x: 534, y: 341, kind: 'fan', colorIndex: 0, scale: 0.85 },
+  ];
+
+  const pebbles: Pebble[] = [
+    { x: 88, y: 354, w: 14, h: 6, shade: 0 },
+    { x: 134, y: 360, w: 10, h: 5, shade: 1 },
+    { x: 214, y: 352, w: 16, h: 7, shade: 2 },
+    { x: 274, y: 363, w: 12, h: 5, shade: 0 },
+    { x: 344, y: 356, w: 18, h: 7, shade: 1 },
+    { x: 410, y: 364, w: 11, h: 5, shade: 2 },
+    { x: 484, y: 355, w: 15, h: 6, shade: 0 },
+    { x: 556, y: 362, w: 12, h: 5, shade: 1 },
+    { x: 636, y: 356, w: 16, h: 7, shade: 2 },
+  ];
+
+  const motes: AmbientMote[] = Array.from({ length: 24 }, (_, i) => ({
+    x: ((i * 97) % (CANVAS_W - 40)) + 20,
+    y: ((i * 53) % (SEABED_BASE_Y - 50)) + 34,
+    vx: ((i % 5) - 2) * 4.5,
+    vy: 5 + (i % 4) * 3.5,
+    phase: i * 0.7,
+    size: i % 3 === 0 ? 3 : 2,
+  }));
+
+  const bubbles: TankBubble[] = Array.from({ length: 18 }, (_, i) => ({
+    x: ((i * 73 + 35) % (CANVAS_W - 40)) + 20,
+    y: ((i * 41) % (SEABED_BASE_Y - 30)) + 30,
+    r: i % 4 === 0 ? 4 : i % 2 === 0 ? 3 : 2,
+    vy: 18 + (i % 5) * 6,
+    wobblePhase: i * 1.1,
+    wobbleAmp: 5 + (i % 3) * 3,
+    alpha: 0.5 + (i % 3) * 0.16,
+  }));
+
+  return { kelps, corals, pebbles, motes, bubbles };
+}
+
+function getBaseScaleForSpecies(species: TankSpeciesEntry): number {
+  if (species.isVisitor) return 0.92;
+  switch (species.rarity) {
+    case 'legendary':
+      return 1.24;
+    case 'epic':
+      return 1.12;
+    case 'rare':
+      return 1.0;
+    default:
+      return 0.9;
+  }
+}
+
+function buildTankFishList(caughtFish: Record<string, number>): SwimFish[] {
+  const caughtEntries = FISH_SPECIES.filter((f) => (caughtFish[f.id] ?? 0) > 0);
+  const spawnList: TankSpeciesEntry[] = [];
+
+  if (caughtEntries.length === 0) {
+    spawnList.push(...STARTER_VISITOR_GUPPIES);
+  } else {
+    // Guarantee every caught species appears at least once
+    for (const species of caughtEntries) {
+      spawnList.push(species);
+    }
+    // Add lively extra companions if the player caught multiples (capped at 22 fish)
+    const maxExtra = Math.max(0, 22 - spawnList.length);
+    let extraAdded = 0;
+    for (const species of caughtEntries) {
+      if (extraAdded >= maxExtra) break;
+      const count = caughtFish[species.id] ?? 0;
+      const bonusCopies = count >= 6 ? 2 : count >= 3 ? 1 : 0;
+      for (let i = 0; i < bonusCopies && extraAdded < maxExtra; i++) {
+        spawnList.push(species);
+        extraAdded++;
+      }
+    }
+  }
+
+  return spawnList.map((species, idx) => {
+    const facing: 1 | -1 = idx % 2 === 0 ? 1 : -1;
+    const depth = 0.8 + ((idx * 0.19) % 0.36);
+    const x = 80 + ((idx * 113 + 47) % (CANVAS_W - 160));
+    const y = 72 + ((idx * 67 + 29) % (SEABED_BASE_Y - 116));
+    return {
+      uid: `${species.id}_${idx}`,
+      species,
+      shape: resolveFishShape(species.id),
+      x,
+      y,
+      vx: facing * (22 + (idx % 4) * 7),
+      vy: ((idx % 3) - 1) * 5,
+      facing,
+      depth,
+      baseScale: getBaseScaleForSpecies(species),
+      targetX: 90 + ((idx * 179 + 83) % (CANVAS_W - 180)),
+      targetY: 70 + ((idx * 89 + 37) % (SEABED_BASE_Y - 120)),
+      wanderTimer: 1.5 + (idx % 5) * 0.8,
+      swimPhase: idx * 1.3,
+      excitedTimer: 0,
+      munchCooldown: 0,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Crisp Pixel SVG Preview (for Info Card & Species Strip)
+// ---------------------------------------------------------------------------
+
+function PixelFishIcon({
+  bodyColor,
+  finColor,
+  locked = false,
+  size = 44,
+}: {
+  bodyColor: string;
+  finColor: string;
+  locked?: boolean;
+  size?: number;
+}) {
+  const body = locked ? '#334155' : bodyColor;
+  const fin = locked ? '#1e293b' : finColor;
+  const shine = locked ? '#475569' : 'rgba(255,255,255,0.48)';
+  const eye = locked ? '#64748b' : '#0f172a';
+
+  return (
+    <svg
+      width={size}
+      height={Math.round(size * 0.68)}
+      viewBox="0 0 24 16"
+      style={{ imageRendering: 'pixelated' }}
+      className="shrink-0"
+      aria-hidden="true"
+    >
+      <rect x="1" y="4" width="2" height="2" fill={fin} />
+      <rect x="2" y="6" width="3" height="4" fill={fin} />
+      <rect x="1" y="10" width="2" height="2" fill={fin} />
+      <rect x="9" y="2" width="6" height="2" fill={fin} />
+      <rect x="11" y="1" width="3" height="1" fill={fin} />
+      <rect x="10" y="12" width="4" height="2" fill={fin} />
+      <rect x="5" y="5" width="14" height="6" fill={body} />
+      <rect x="7" y="4" width="10" height="8" fill={body} />
+      <rect x="19" y="6" width="2" height="4" fill={body} />
+      <rect x="21" y="7" width="1" height="2" fill={body} />
+      <rect x="8" y="5" width="7" height="2" fill={shine} />
+      <rect x="11" y="8" width="3" height="2" fill={fin} />
+      <rect x="16" y="6" width="2" height="2" fill={locked ? eye : '#ffffff'} />
+      <rect x="17" y="6" width="1" height="2" fill={eye} />
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Canvas Pixel Drawing Helpers (ZERO blur filters, crisp pixel art)
+// ---------------------------------------------------------------------------
+
+function pxRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string
+) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+function drawPixelStarSparkle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  alpha: number
+) {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.fillStyle = color;
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const s = Math.max(1, Math.round(size));
+  ctx.fillRect(rx - s, ry, s * 2 + 1, 1);
+  ctx.fillRect(rx, ry - s, 1, s * 2 + 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(rx, ry, 1, 1);
+  ctx.restore();
+}
+
+function drawKelp(
+  ctx: CanvasRenderingContext2D,
+  stalk: KelpStalk,
+  t: number,
+  theme: TankThemeConfig
+) {
+  let prevX = stalk.x;
+  const alpha = stalk.foreground ? 0.92 : 0.78;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  for (let i = 1; i <= stalk.segments; i++) {
+    const ratio = i / stalk.segments;
+    const sway = Math.sin(t * stalk.speed + stalk.phase + i * 0.52) * (3 + ratio * 10);
+    const nx = stalk.x + sway;
+    const ny = stalk.baseY - i * stalk.segLen;
+    const w = i === stalk.segments ? 4 : i > stalk.segments - 2 ? 5 : 6;
+
+    // Stem pixel block
+    pxRect(ctx, (prevX + nx) * 0.5 - w / 2, ny, w, stalk.segLen + 2, theme.kelpDark);
+    pxRect(ctx, (prevX + nx) * 0.5 - w / 2 + 1, ny + 1, Math.max(2, w - 2), stalk.segLen, theme.kelpLight);
+
+    // Side leaf frond
+    if (i >= 2 && i < stalk.segments) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      const leafX = nx + dir * 4;
+      pxRect(ctx, leafX, ny + 3, 6 * dir, 4, theme.kelpLight);
+      pxRect(ctx, leafX + dir * 4, ny + 2, 3 * dir, 3, theme.kelpTip);
+    }
+    if (i === stalk.segments) {
+      pxRect(ctx, nx - 2, ny - 3, 4, 4, theme.kelpTip);
+    }
+
+    prevX = nx;
+  }
+  ctx.restore();
+}
+
+function drawCoral(
+  ctx: CanvasRenderingContext2D,
+  coral: CoralCluster,
+  t: number,
+  theme: TankThemeConfig
+) {
+  const baseColor = theme.coralPalette[coral.colorIndex];
+  const s = coral.scale;
+  const x = Math.round(coral.x);
+  const y = Math.round(coral.y);
+  const sway = Math.sin(t * 1.4 + coral.x * 0.05) * 1.2;
+
+  ctx.save();
+  if (coral.kind === 'stag') {
+    // Trunk
+    pxRect(ctx, x - 4 * s, y - 16 * s, 8 * s, 18 * s, baseColor);
+    // Left branch
+    pxRect(ctx, x - 14 * s + sway, y - 24 * s, 6 * s, 14 * s, baseColor);
+    pxRect(ctx, x - 12 * s + sway, y - 14 * s, 10 * s, 5 * s, baseColor);
+    // Right branch
+    pxRect(ctx, x + 8 * s + sway, y - 28 * s, 6 * s, 18 * s, baseColor);
+    pxRect(ctx, x + 2 * s + sway, y - 16 * s, 10 * s, 5 * s, baseColor);
+    // Center tip
+    pxRect(ctx, x - 3 * s + sway * 0.6, y - 30 * s, 6 * s, 16 * s, baseColor);
+    // Bright pixel tips
+    pxRect(ctx, x - 13 * s + sway, y - 25 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.45)');
+    pxRect(ctx, x - 2 * s + sway * 0.6, y - 31 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.45)');
+    pxRect(ctx, x + 9 * s + sway, y - 29 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.45)');
+  } else if (coral.kind === 'dome') {
+    pxRect(ctx, x - 14 * s, y - 8 * s, 28 * s, 10 * s, baseColor);
+    pxRect(ctx, x - 11 * s, y - 14 * s, 22 * s, 8 * s, baseColor);
+    pxRect(ctx, x - 7 * s, y - 17 * s, 14 * s, 4 * s, baseColor);
+    // Pixel ridges
+    pxRect(ctx, x - 9 * s, y - 11 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.34)');
+    pxRect(ctx, x - 1 * s, y - 14 * s, 5 * s, 3 * s, 'rgba(255,255,255,0.34)');
+    pxRect(ctx, x + 6 * s, y - 9 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.34)');
+  } else {
+    // Sea fan
+    pxRect(ctx, x - 2 * s, y - 14 * s, 4 * s, 16 * s, baseColor);
+    pxRect(ctx, x - 14 * s + sway, y - 24 * s, 28 * s, 12 * s, baseColor);
+    pxRect(ctx, x - 10 * s + sway, y - 28 * s, 20 * s, 6 * s, baseColor);
+    // Lattice holes for crisp pixel texture
+    pxRect(ctx, x - 8 * s + sway, y - 21 * s, 3 * s, 3 * s, 'rgba(0,0,0,0.22)');
+    pxRect(ctx, x + 4 * s + sway, y - 22 * s, 3 * s, 3 * s, 'rgba(0,0,0,0.22)');
+    pxRect(ctx, x - 2 * s + sway, y - 18 * s, 4 * s, 3 * s, 'rgba(255,255,255,0.32)');
+  }
+  ctx.restore();
+}
+
+function drawTreasureChest(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  openAmount: number,
+  t: number
+) {
+  const bx = Math.round(x);
+  const by = Math.round(y);
+
+  // Subtle grounded shadow on sand
+  pxRect(ctx, bx - 22, by + 18, 44, 5, 'rgba(0,0,0,0.24)');
+
+  // Chest base (oak wood)
+  pxRect(ctx, bx - 18, by, 36, 19, '#7c3f1d');
+  pxRect(ctx, bx - 16, by + 2, 32, 15, '#9a5428');
+  // Plank lines
+  pxRect(ctx, bx - 16, by + 7, 32, 2, '#6b3416');
+  pxRect(ctx, bx - 16, by + 13, 32, 2, '#6b3416');
+  // Gold corner straps
+  pxRect(ctx, bx - 18, by, 4, 19, '#eab308');
+  pxRect(ctx, bx + 14, by, 4, 19, '#eab308');
+  pxRect(ctx, bx - 18, by + 15, 36, 4, '#ca8a04');
+
+  // Inside golden glow when lid lifts
+  const lidLift = Math.round(openAmount * 7);
+  if (lidLift > 0) {
+    pxRect(ctx, bx - 15, by - lidLift + 1, 30, lidLift + 2, '#451a03');
+    // Stacked pixel coins inside
+    pxRect(ctx, bx - 12, by - 2, 24, 4, '#facc15');
+    pxRect(ctx, bx - 8, by - 4, 16, 3, '#fef08a');
+    // Upward translucent shimmer rays (no blur!)
+    ctx.save();
+    ctx.globalAlpha = openAmount * (0.28 + 0.1 * Math.sin(t * 7));
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.moveTo(bx - 12, by - 2);
+    ctx.lineTo(bx + 12, by - 2);
+    ctx.lineTo(bx + 22, by - 36);
+    ctx.lineTo(bx - 22, by - 36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Chest lid
+  const lidY = by - 10 - lidLift;
+  pxRect(ctx, bx - 19, lidY, 38, 11, '#8c4922');
+  pxRect(ctx, bx - 17, lidY - 2, 34, 4, '#a85b2c');
+  pxRect(ctx, bx - 15, lidY - 3, 30, 2, '#c06f3b');
+  // Lid gold bands
+  pxRect(ctx, bx - 19, lidY, 4, 11, '#facc15');
+  pxRect(ctx, bx + 15, lidY, 4, 11, '#facc15');
+  pxRect(ctx, bx - 19, lidY + 8, 38, 3, '#eab308');
+
+  // Center brass lock clasp
+  pxRect(ctx, bx - 4, by - 3 - Math.round(lidLift * 0.5), 8, 8, '#fde047');
+  pxRect(ctx, bx - 2, by - 1 - Math.round(lidLift * 0.5), 4, 4, '#78350f');
+}
+
+function drawPixelFish(
+  ctx: CanvasRenderingContext2D,
+  fish: SwimFish,
+  t: number,
+  isSelected: boolean,
+  isHovered: boolean
+) {
+  const { species, shape, x, y, facing, depth, baseScale, swimPhase, excitedTimer } = fish;
+  const scale = depth * baseScale;
+  const p = 2 * scale; // Pixel unit size
+  const speedBoost = excitedTimer > 0 ? 1.85 : 1.0;
+  const wag = Math.sin(t * 7.5 * speedBoost + swimPhase);
+  const finFlutter = Math.sin(t * 9.5 * speedBoost + swimPhase * 1.3);
+
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+
+  // Rarity shimmer aura for epic / legendary (layered crisp pixel glow, ZERO blur)
+  if (species.rarity === 'epic' || species.rarity === 'legendary') {
+    const auraColor = species.rarity === 'legendary' ? '#fde047' : '#c084fc';
+    const auraPulse = 0.14 + 0.08 * Math.sin(t * 4.2 + swimPhase);
+    ctx.save();
+    ctx.globalAlpha = auraPulse;
+    ctx.fillStyle = auraColor;
+    ctx.fillRect(Math.round(-16 * p), Math.round(-8 * p), Math.round(32 * p), Math.round(16 * p));
+    ctx.globalAlpha = auraPulse * 0.7;
+    ctx.fillRect(Math.round(-13 * p), Math.round(-10 * p), Math.round(26 * p), Math.round(20 * p));
+    ctx.restore();
+
+    // Orbiting pixel sparkles
+    const s1x = Math.cos(t * 2.4 + swimPhase) * 15 * p;
+    const s1y = Math.sin(t * 3.1 + swimPhase) * 8 * p;
+    const s2x = Math.cos(t * 2.1 + swimPhase + 3.1) * 14 * p;
+    const s2y = Math.sin(t * 2.7 + swimPhase + 2.2) * 9 * p;
+    drawPixelStarSparkle(ctx, s1x, s1y, 2, auraColor, 0.85);
+    drawPixelStarSparkle(ctx, s2x, s2y, 2, '#ffffff', 0.75);
+  }
+
+  // Flip horizontally according to facing direction (sprite faces right by default)
+  ctx.save();
+  ctx.scale(facing, 1);
+
+  // Subtle pitch tilt based on vertical velocity
+  const pitch = Math.max(-0.22, Math.min(0.22, fish.vy * 0.0045));
+  ctx.rotate(pitch);
+
+  const body = species.bodyColor;
+  const fin = species.finColor;
+  const r = (gx: number, gy: number, gw: number, gh: number, col: string) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(gx * p), Math.round(gy * p), Math.max(1, Math.round(gw * p)), Math.max(1, Math.round(gh * p)));
+  };
+
+  if (shape === 'jelly') {
+    // Pulsing moonlight jellyfish
+    const pulse = Math.sin(t * 4.2 + swimPhase);
+    const domeW = 10 + pulse * 1.1;
+    // Translucent outer umbrella
+    ctx.globalAlpha = 0.88;
+    r(-domeW / 2, -6, domeW, 5, body);
+    r(-domeW / 2 + 1.5, -8, domeW - 3, 3, body);
+    r(-domeW / 2 + 2.5, -7, domeW - 5, 2, fin);
+    // Glowing core
+    r(-2, -5, 4, 2, '#ffffff');
+    // Waving tentacles
+    for (let ti = -3; ti <= 3; ti += 2) {
+      const tw = Math.sin(t * 5.2 + swimPhase + ti) * 1.4;
+      r(ti - 0.5 + tw * 0.5, -1, 1.3, 4, fin);
+      r(ti - 0.5 + tw, 3, 1.2, 4, body);
+    }
+    ctx.globalAlpha = 1;
+    // Cute eyes on bell
+    r(1.5, -4, 1.5, 1.5, '#0f172a');
+    r(-2.5, -4, 1.5, 1.5, '#0f172a');
+  } else if (shape === 'eel') {
+    // Sinuous multi-segment pixel eel / loach
+    const segCount = 7;
+    for (let i = segCount - 1; i >= 0; i--) {
+      const sx = 6 - i * 2.6;
+      const sy = Math.sin(t * 6.5 + swimPhase - i * 0.75) * (0.9 + i * 0.25);
+      const h = i === 0 ? 4.4 : i === segCount - 1 ? 2.4 : 3.8 - i * 0.18;
+      // Ribbon dorsal fin
+      r(sx - 1, sy - h / 2 - 1.3, 2.8, 1.5, fin);
+      // Body segment
+      r(sx - 1.5, sy - h / 2, 3.3, h, body);
+      // Star dust dots on abyssal star eel
+      if (species.id === 'abyssal_star_eel' && i % 2 === 1) {
+        r(sx, sy - 0.5, 1.1, 1.1, '#fef08a');
+      }
+    }
+    // Head highlight + eye
+    r(4.5, -2.2, 3.2, 1.2, 'rgba(255,255,255,0.35)');
+    r(5.8, -1.2, 1.8, 1.8, '#ffffff');
+    r(6.6, -1.0, 1.0, 1.4, '#0f172a');
+  } else if (shape === 'puffer') {
+    // Plump round pufferfish
+    const puff = 1 + 0.06 * Math.sin(t * 4 + swimPhase);
+    const tailY = wag * 1.6;
+    // Tail
+    r(-10, -2 + tailY, 3, 4, fin);
+    r(-12, -3.5 + tailY, 2, 2.5, fin);
+    r(-12, 1 + tailY, 2, 2.5, fin);
+    // Tiny spines
+    r(-2, -7.5 * puff, 1.5, 2, fin);
+    r(2, -7.5 * puff, 1.5, 2, fin);
+    r(-2, 5.5 * puff, 1.5, 2, fin);
+    r(2, 5.5 * puff, 1.5, 2, fin);
+    // Round plump body
+    r(-7 * puff, -5 * puff, 14 * puff, 10 * puff, body);
+    r(-5 * puff, -6.5 * puff, 10 * puff, 13 * puff, body);
+    // Lighter cream belly
+    r(-5 * puff, 1.5 * puff, 10 * puff, 4 * puff, '#e0f2fe');
+    // Highlight
+    r(-3, -4.5, 6, 2, 'rgba(255,255,255,0.4)');
+    // Fluttering side fin
+    r(-1, 0 + finFlutter * 0.8, 3, 2, fin);
+    // Big cute eye
+    r(3.2, -2.8, 2.4, 2.4, '#ffffff');
+    r(4.2, -2.3, 1.3, 1.6, '#0f172a');
+  } else if (shape === 'angel') {
+    // Tall iridescent angelfish
+    const tailY = wag * 1.5;
+    r(-11, -2.5 + tailY, 3, 5, fin);
+    r(-13, -4 + tailY, 2, 2.5, fin);
+    r(-13, 1.5 + tailY, 2, 2.5, fin);
+    // Tall sweeping dorsal & ventral fins
+    r(-5, -9, 7, 4, fin);
+    r(-3, -11.5, 4, 3, fin);
+    r(-5, 5, 7, 4, fin);
+    r(-3, 8.5, 4, 3, fin);
+    // Diamond body
+    r(-8, -4, 15, 8, body);
+    r(-5, -6, 10, 12, body);
+    r(7, -2.5, 2.5, 5, body);
+    // Rainbow bands
+    r(-4, -5.5, 2, 11, '#fde047');
+    r(0.5, -5.5, 2, 11, '#38bdf8');
+    // Eye
+    r(3.8, -2, 2, 2, '#ffffff');
+    r(4.7, -1.8, 1.1, 1.6, '#0f172a');
+  } else if (shape === 'kun') {
+    // Majestic Legendary Starry Kun Hatchling
+    const tailY = wag * 1.9;
+    // Broad celestial tail flukes
+    r(-14, -2 + tailY, 5, 4, body);
+    r(-17, -5.5 + tailY, 4, 4, fin);
+    r(-17, 1.5 + tailY, 4, 4, fin);
+    // Flowing golden wing-fins
+    r(-4, -8.5 + finFlutter * 0.7, 9, 3.5, fin);
+    r(-2, 5 + finFlutter * 0.8, 8, 3.5, fin);
+    // Whale-kun body
+    r(-10, -5, 20, 10, body);
+    r(-7, -6.5, 15, 13, body);
+    r(10, -3.5, 3, 7, body);
+    // Starry belly & constellations
+    r(-6, 2, 15, 3.5, 'rgba(254, 240, 138, 0.45)');
+    r(-5, -3.5, 1.6, 1.6, '#fef08a');
+    r(-1, -1.5, 1.4, 1.4, '#ffffff');
+    r(3, -4, 1.6, 1.6, '#67e8f9');
+    // Gentle wise eye
+    r(6.5, -2.2, 2.3, 2.3, '#ffffff');
+    r(7.5, -1.8, 1.3, 1.5, '#0f172a');
+  } else {
+    // Standard / Koi / Clownfish / Arowana pixel fish
+    const isLong = shape === 'arowana';
+    const len = isLong ? 16 : 13;
+    const halfLen = len / 2;
+    const tailY = wag * 1.8;
+
+    // Animated Tail Fin
+    r(-halfLen - 4.5, -2 + tailY * 0.65, 3.5, 4, fin);
+    r(-halfLen - 6.8, -4.5 + tailY, 2.8, 3, fin);
+    r(-halfLen - 6.8, 1.5 + tailY, 2.8, 3, fin);
+
+    // Dorsal & Ventral Fins
+    r(-3, -6.2, isLong ? 9 : 6.5, 2.4, fin);
+    r(-1, -7.4, 3.5, 1.4, fin);
+    r(-2, 4, 4.5, 2.2, fin);
+
+    // Main Body
+    r(-halfLen - 1, -3.5, len + 2, 7, body);
+    r(-halfLen + 1, -4.8, len - 2, 9.6, body);
+    // Snout
+    r(halfLen + 1, -2.2, 2, 4.4, body);
+
+    // Subtle upper highlight
+    r(-halfLen + 2, -3.8, len - 5, 1.8, 'rgba(255,255,255,0.36)');
+
+    // Species-specific markings
+    if (shape === 'clown') {
+      r(-2.5, -4.5, 2.2, 9, '#ffffff');
+      r(2.5, -4.2, 2.0, 8.4, '#ffffff');
+    } else if (shape === 'koi') {
+      r(-4, -3.5, 4, 4, '#ffffff');
+      r(1, -1, 3.5, 4.5, '#ffffff');
+      r(2, -4, 2.5, 2.5, '#ef4444');
+    } else if (shape === 'arowana') {
+      r(-5, -2, 10, 1.4, '#fef08a');
+      r(-4, 0.5, 8, 1.4, '#fde047');
+      // Dragon whiskers
+      r(halfLen + 2.5, 1.2, 2.5, 1, fin);
+    }
+
+    // Fluttering Pectoral Fin
+    r(-0.5, 0.5 + finFlutter * 0.7, 3.4, 2.2, fin);
+
+    // Cute Pixel Eye
+    r(halfLen - 2.6, -2.2, 2.2, 2.2, '#ffffff');
+    r(halfLen - 1.6, -2.0, 1.2, 1.7, '#0f172a');
+  }
+
+  ctx.restore(); // unflip & unrotate
+
+  // Selected or Hovered Crisp Pixel Bracket + Bobbing Indicator
+  if (isSelected || isHovered) {
+    const bw = Math.round(18 * p);
+    const bh = Math.round(11 * p);
+    const col = isSelected ? '#fde047' : 'rgba(255,255,255,0.8)';
+    const cl = 6;
+    ctx.fillStyle = col;
+    // Top-left corner
+    ctx.fillRect(-bw, -bh, cl, 2);
+    ctx.fillRect(-bw, -bh, 2, cl);
+    // Top-right corner
+    ctx.fillRect(bw - cl, -bh, cl, 2);
+    ctx.fillRect(bw - 2, -bh, 2, cl);
+    // Bottom-left corner
+    ctx.fillRect(-bw, bh - 2, cl, 2);
+    ctx.fillRect(-bw, bh - cl, 2, cl);
+    // Bottom-right corner
+    ctx.fillRect(bw - cl, bh - 2, cl, 2);
+    ctx.fillRect(bw - 2, bh - cl, 2, cl);
+
+    if (isSelected) {
+      const caretY = -bh - 8 + Math.round(Math.sin(t * 6) * 2);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-4, caretY, 8, 2);
+      ctx.fillRect(-2, caretY + 2, 4, 2);
+      ctx.fillRect(-1, caretY + 4, 2, 2);
+    }
+  }
+
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// Main Component
+// ---------------------------------------------------------------------------
+
+export function AquariumModal({
+  open,
+  onClose,
+  onGoFishing,
+}: AquariumModalProps) {
+  const [meta, setMeta] = useState<TownMetaState>(() => loadTownMeta());
+  const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
+  const [themeId, setThemeId] = useState<TankThemeId>('daylight');
+  const [selectedSpeciesId, setSelectedSpeciesId] = useState<string | null>(null);
+  const [inspectorVisible, setInspectorVisible] = useState<boolean>(false);
+  const [isHoveringFish, setIsHoveringFish] = useState<boolean>(false);
+  const [bubbleCurtainActive, setBubbleCurtainActive] = useState<boolean>(false);
+  const [pelletsEaten, setPelletsEaten] = useState<number>(0);
+  const [sessionRewardsClaimed, setSessionRewardsClaimed] = useState<number>(0);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const themeRef = useRef<TankThemeId>(themeId);
+  const selectedIdRef = useRef<string | null>(selectedSpeciesId);
+  const selectedUidRef = useRef<string | null>(null);
+  const hoveredUidRef = useRef<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const bloopAudioCtxRef = useRef<AudioContext | null>(null);
+
+  // Simulation state refs (kept out of React state for buttery 60fps canvas animation)
+  const sceneryRef = useRef(createScenery());
+  const fishRef = useRef<SwimFish[]>([]);
+  const pelletsRef = useRef<FoodPellet[]>([]);
+  const particlesRef = useRef<TankParticle[]>([]);
+  const nextPelletIdRef = useRef<number>(1);
+  const chestCycleRef = useRef<number>(0);
+  const lastMunchSoundRef = useRef<number>(0);
+  const pelletsEatenRef = useRef<number>(0);
+  const sessionRewardsRef = useRef<number>(0);
+  const bubbleCurtainTimerRef = useRef<number>(0);
+  const bubbleCurtainEmitAccRef = useRef<number>(0);
+
+  themeRef.current = themeId;
+  selectedIdRef.current = selectedSpeciesId;
+
+  const showToast = useCallback((text: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ id: Date.now(), text });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  // Derive caught species & sorted display list
+  const caughtSpecies = useMemo(
+    () => FISH_SPECIES.filter((f) => (meta.caughtFish[f.id] ?? 0) > 0),
+    [meta.caughtFish]
+  );
+
+  const hasCaughtAnyFish = caughtSpecies.length > 0;
+
+  const sortedCodexStrip = useMemo(() => {
+    const rarityOrder: Record<RarityTier, number> = {
+      legendary: 4,
+      epic: 3,
+      rare: 2,
+      common: 1,
+    };
+    return [...FISH_SPECIES].sort((a, b) => {
+      const aOwned = (meta.caughtFish[a.id] ?? 0) > 0 ? 1 : 0;
+      const bOwned = (meta.caughtFish[b.id] ?? 0) > 0 ? 1 : 0;
+      if (aOwned !== bOwned) return bOwned - aOwned;
+      if (rarityOrder[a.rarity] !== rarityOrder[b.rarity]) {
+        return rarityOrder[b.rarity] - rarityOrder[a.rarity];
+      }
+      return b.coins - a.coins;
+    });
+  }, [meta.caughtFish]);
+
+  const selectedEntry: TankSpeciesEntry | null = useMemo(() => {
+    if (selectedSpeciesId) {
+      const fromCodex = FISH_SPECIES.find((f) => f.id === selectedSpeciesId);
+      if (fromCodex) return fromCodex;
+      const fromVisitors = STARTER_VISITOR_GUPPIES.find((f) => f.id === selectedSpeciesId);
+      if (fromVisitors) return fromVisitors;
+    }
+    if (caughtSpecies.length > 0) {
+      return sortedCodexStrip[0];
+    }
+    return STARTER_VISITOR_GUPPIES[0];
+  }, [selectedSpeciesId, caughtSpecies.length, sortedCodexStrip]);
+
+  // Refresh town data and rebuild swimming fish whenever modal opens
+  useEffect(() => {
+    if (!open) return;
+
+    const freshMeta = loadTownMeta();
+    setMeta(freshMeta);
+    setHoneyCoins(getTownHoneyCoins());
+    setPelletsEaten(0);
+    setSessionRewardsClaimed(0);
+    setInspectorVisible(false);
+    setIsHoveringFish(false);
+    setBubbleCurtainActive(false);
+    pelletsEatenRef.current = 0;
+    sessionRewardsRef.current = 0;
+    pelletsRef.current = [];
+    particlesRef.current = [];
+    selectedUidRef.current = null;
+    bubbleCurtainTimerRef.current = 0;
+    bubbleCurtainEmitAccRef.current = 0;
+
+    const spawned = buildTankFishList(freshMeta.caughtFish);
+    fishRef.current = spawned;
+
+    // Default selection: rarest caught species or first visitor guppy
+    const freshCaught = FISH_SPECIES.filter((f) => (freshMeta.caughtFish[f.id] ?? 0) > 0);
+    if (freshCaught.length > 0) {
+      const rarityRank: Record<RarityTier, number> = {
+        legendary: 4,
+        epic: 3,
+        rare: 2,
+        common: 1,
+      };
+      const best = [...freshCaught].sort(
+        (a, b) => rarityRank[b.rarity] - rarityRank[a.rarity] || b.coins - a.coins
+      )[0];
+      setSelectedSpeciesId(best.id);
+    } else {
+      setSelectedSpeciesId(STARTER_VISITOR_GUPPIES[0].id);
+    }
+
+    const onStorage = () => {
+      const updated = loadTownMeta();
+      setMeta(updated);
+      setHoneyCoins(getTownHoneyCoins());
+      fishRef.current = buildTankFishList(updated.caughtFish);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [open]);
+
+  // ESC key dismissal
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        soundEngine.playClick();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  // Cleanup toast timer & bloop audio context on unmount
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      if (bloopAudioCtxRef.current) {
+        bloopAudioCtxRef.current.close().catch(() => {});
+        bloopAudioCtxRef.current = null;
+      }
+    };
+  }, []);
+
+  // Gentle aquatic rising bloop chime for the starlight bubble curtain
+  const playBubbleBloopChime = useCallback(() => {
+    const sfxVol = soundEngine.getSfxVolume();
+    if (sfxVol <= 0.001) return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) {
+        soundEngine.playJump();
+        return;
+      }
+      if (!bloopAudioCtxRef.current) {
+        bloopAudioCtxRef.current = new AudioCtx();
+      }
+      const audioCtx = bloopAudioCtxRef.current;
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      const notes = [
+        { startFreq: 340, endFreq: 540, delay: 0, dur: 0.13 },
+        { startFreq: 460, endFreq: 720, delay: 0.08, dur: 0.14 },
+        { startFreq: 600, endFreq: 940, delay: 0.16, dur: 0.17 },
+      ];
+      const baseTime = audioCtx.currentTime;
+      const peakGain = Math.max(0.0005, 0.045 * sfxVol);
+      for (const n of notes) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(n.startFreq, baseTime + n.delay);
+        osc.frequency.exponentialRampToValueAtTime(
+          n.endFreq,
+          baseTime + n.delay + n.dur
+        );
+        gain.gain.setValueAtTime(0.0002, baseTime + n.delay);
+        gain.gain.linearRampToValueAtTime(peakGain, baseTime + n.delay + 0.025);
+        gain.gain.exponentialRampToValueAtTime(
+          0.0002,
+          baseTime + n.delay + n.dur
+        );
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(baseTime + n.delay);
+        osc.stop(baseTime + n.delay + n.dur + 0.02);
+      }
+    } catch {
+      soundEngine.playJump();
+    }
+  }, []);
+
+  const handleReleaseBubbleCurtain = useCallback(() => {
+    const scenery = sceneryRef.current;
+    const starPalette = ['#bae6fd', '#fef08a', '#fbcfe8', '#67e8f9', '#e0f2fe'];
+
+    // Immediate opening wave of crisp pixel bubbles across the 720px seabed
+    const waveCount = 22;
+    for (let i = 0; i < waveCount; i++) {
+      if (scenery.bubbles.length >= 110) break;
+      const frac = (i + 0.5) / waveCount;
+      const bx = 30 + frac * (CANVAS_W - 60) + (Math.random() - 0.5) * 16;
+      const by = SEABED_BASE_Y - 4 - Math.random() * 24;
+      scenery.bubbles.push({
+        x: Math.max(20, Math.min(CANVAS_W - 20, bx)),
+        y: by,
+        r: i % 4 === 0 ? 4 : i % 2 === 0 ? 3 : 2,
+        vy: 38 + Math.random() * 26,
+        wobblePhase: Math.random() * Math.PI * 2,
+        wobbleAmp: 7 + Math.random() * 6,
+        alpha: 0.78 + Math.random() * 0.18,
+        starlight: true,
+        tint: starPalette[i % starPalette.length],
+      });
+    }
+
+    // Gentle rising starlight sparkles across the water
+    for (let s = 0; s < 10; s++) {
+      particlesRef.current.push({
+        x: 52 + Math.random() * (CANVAS_W - 104),
+        y: SEABED_BASE_Y - 12 - Math.random() * 36,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -(34 + Math.random() * 22),
+        life: 0,
+        maxLife: 1.1 + Math.random() * 0.5,
+        kind: 'sparkle',
+        color: starPalette[s % starPalette.length],
+        size: 2,
+      });
+    }
+
+    // Delight nearby fish so they swim playfully through the bubble curtain
+    for (const fish of fishRef.current) {
+      fish.excitedTimer = Math.max(fish.excitedTimer, 1.2);
+      fish.vy -= 14 + Math.random() * 14;
+    }
+
+    bubbleCurtainTimerRef.current = 2.3;
+    bubbleCurtainEmitAccRef.current = 0;
+    setBubbleCurtainActive(true);
+    playBubbleBloopChime();
+    showToast('🫧 星光气泡幕已释放！鱼儿们正欢快地穿梭在星光泡泡里~');
+  }, [playBubbleBloopChime, showToast]);
+
+  // Drop sinking fish food pellets
+  const dropFoodPellets = useCallback((originX: number, originY: number, count: number) => {
+    const pelletColors = ['#f59e0b', '#d97706', '#fbbf24', '#ea580c'];
+    const clampedY = Math.max(WATER_TOP_Y + 4, Math.min(SEABED_BASE_Y - 40, originY));
+
+    // Cap active pellets so spamming stays smooth
+    if (pelletsRef.current.length > 36) {
+      pelletsRef.current = pelletsRef.current.slice(-28);
+    }
+
+    for (let i = 0; i < count; i++) {
+      const spreadX = (Math.random() - 0.5) * 84;
+      const spreadY = (Math.random() - 0.5) * 18;
+      const px = Math.max(36, Math.min(CANVAS_W - 36, originX + spreadX));
+      const py = Math.max(WATER_TOP_Y + 2, Math.min(SEABED_BASE_Y - 30, clampedY + spreadY));
+      pelletsRef.current.push({
+        id: nextPelletIdRef.current++,
+        x: px,
+        y: py,
+        vx: (Math.random() - 0.5) * 14,
+        vy: 18 + Math.random() * 14,
+        driftPhase: Math.random() * Math.PI * 2,
+        restTime: 0,
+        color: pelletColors[i % pelletColors.length],
+      });
+    }
+
+    // Water entry ripple & bubbles
+    particlesRef.current.push({
+      x: originX,
+      y: clampedY,
+      vx: 0,
+      vy: 0,
+      life: 0,
+      maxLife: 0.55,
+      kind: 'ring',
+      color: '#e0f2fe',
+      size: 6,
+    });
+    for (let i = 0; i < 4; i++) {
+      sceneryRef.current.bubbles.push({
+        x: originX + (Math.random() - 0.5) * 32,
+        y: clampedY + (Math.random() - 0.5) * 10,
+        r: 2 + Math.floor(Math.random() * 2),
+        vy: 26 + Math.random() * 16,
+        wobblePhase: Math.random() * 6,
+        wobbleAmp: 4,
+        alpha: 0.78,
+      });
+    }
+    soundEngine.playJump();
+  }, []);
+
+  const handleSprinkleButton = useCallback(() => {
+    const randomCenter = 160 + Math.random() * (CANVAS_W - 320);
+    dropFoodPellets(randomCenter, WATER_TOP_Y + 12, 6);
+  }, [dropFoodPellets]);
+
+  const handlePelletEaten = useCallback(() => {
+    const nextCount = pelletsEatenRef.current + 1;
+    pelletsEatenRef.current = nextCount;
+    setPelletsEaten(nextCount);
+
+    // Every PELLETS_PER_REWARD pellets eaten -> grant cozy viewing reward up to session cap
+    if (
+      nextCount % PELLETS_PER_REWARD === 0 &&
+      sessionRewardsRef.current < MAX_SESSION_REWARDS
+    ) {
+      const nextRewards = sessionRewardsRef.current + 1;
+      sessionRewardsRef.current = nextRewards;
+      setSessionRewardsClaimed(nextRewards);
+      const updatedCoins = addTownHoneyCoins(REWARD_COINS);
+      setHoneyCoins(updatedCoins);
+      soundEngine.playHeal();
+      if (nextRewards >= MAX_SESSION_REWARDS) {
+        showToast(`🍤 水族馆观赏奖励 +${REWARD_COINS} 🍯！小鱼们今天吃得心满意足啦~`);
+      } else {
+        showToast(
+          `🍤 水族馆观赏奖励 +${REWARD_COINS} 🍯！（本次观赏奖励 ${nextRewards}/${MAX_SESSION_REWARDS}）`
+        );
+      }
+    }
+  }, [showToast]);
+
+  // Real-time 60fps Pixel Aquarium Canvas Loop
+  useEffect(() => {
+    if (!open) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = 0;
+    let lastTs = performance.now();
+    let elapsed = 0;
+
+    const renderFrame = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+      elapsed += dt;
+
+      const theme = TANK_THEMES[themeRef.current];
+      const scenery = sceneryRef.current;
+      const fishes = fishRef.current;
+      const pellets = pelletsRef.current;
+      const particles = particlesRef.current;
+
+      // -------------------- 1. Update Simulation --------------------
+
+      // Treasure chest periodic open & bubble stream
+      chestCycleRef.current = (chestCycleRef.current + dt) % 6.2;
+      let chestOpen = 0;
+      if (chestCycleRef.current > 3.6 && chestCycleRef.current < 5.6) {
+        const local = (chestCycleRef.current - 3.6) / 2.0;
+        chestOpen = Math.sin(local * Math.PI);
+        if (Math.random() < dt * 7.5 && scenery.bubbles.length < 48) {
+          scenery.bubbles.push({
+            x: 598 + (Math.random() - 0.5) * 16,
+            y: SEABED_BASE_Y - 12,
+            r: Math.random() < 0.4 ? 4 : 3,
+            vy: 30 + Math.random() * 18,
+            wobblePhase: Math.random() * 6.28,
+            wobbleAmp: 6,
+            alpha: 0.82,
+          });
+        }
+      }
+
+      // Update sinking fish food pellets
+      for (let i = pellets.length - 1; i >= 0; i--) {
+        const p = pellets[i];
+        if (p.y < SEABED_BASE_Y - 3) {
+          p.y += p.vy * dt;
+          p.x += (p.vx + Math.sin(elapsed * 3.2 + p.driftPhase) * 9) * dt;
+          p.vx *= Math.pow(0.25, dt);
+          p.x = Math.max(24, Math.min(CANVAS_W - 24, p.x));
+        } else {
+          p.y = SEABED_BASE_Y - 3;
+          p.restTime += dt;
+          if (p.restTime > 4.2) {
+            pellets.splice(i, 1);
+          }
+        }
+      }
+
+      // Update swimming fish AI + feeding pursuit
+      for (const fish of fishes) {
+        if (fish.excitedTimer > 0) fish.excitedTimer = Math.max(0, fish.excitedTimer - dt);
+        if (fish.munchCooldown > 0) fish.munchCooldown = Math.max(0, fish.munchCooldown - dt);
+
+        // Seek nearest food pellet if available
+        let targetPelletIndex = -1;
+        let bestDistSq = 290 * 290;
+        if (pellets.length > 0 && fish.munchCooldown <= 0) {
+          for (let i = 0; i < pellets.length; i++) {
+            const dx = pellets[i].x - fish.x;
+            const dy = pellets[i].y - fish.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bestDistSq) {
+              bestDistSq = d2;
+              targetPelletIndex = i;
+            }
+          }
+        }
+
+        if (targetPelletIndex !== -1) {
+          const pel = pellets[targetPelletIndex];
+          const dx = pel.x - fish.x;
+          const dy = pel.y - fish.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          fish.excitedTimer = 0.6;
+          const chaseSpeed = (fish.shape === 'jelly' ? 62 : 108) * fish.depth;
+          const desiredVx = (dx / dist) * chaseSpeed;
+          const desiredVy = (dy / dist) * chaseSpeed;
+          fish.vx += (desiredVx - fish.vx) * Math.min(1, dt * 5.2);
+          fish.vy += (desiredVy - fish.vy) * Math.min(1, dt * 5.2);
+
+          // Munch pellet!
+          if (dist < 18 * fish.baseScale) {
+            pellets.splice(targetPelletIndex, 1);
+            fish.munchCooldown = 0.35;
+            fish.excitedTimer = 1.2;
+
+            // Spawn crisp bubble pop + floating +1 ♥ & sparkles
+            particles.push({
+              x: pel.x,
+              y: pel.y - 6,
+              vx: (Math.random() - 0.5) * 14,
+              vy: -28,
+              life: 0,
+              maxLife: 1.05,
+              kind: 'plusOne',
+              color: '#fda4af',
+              size: 11,
+            });
+            for (let sp = 0; sp < 4; sp++) {
+              const ang = (Math.PI * 2 * sp) / 4 + Math.random() * 0.5;
+              particles.push({
+                x: pel.x,
+                y: pel.y,
+                vx: Math.cos(ang) * (24 + Math.random() * 20),
+                vy: Math.sin(ang) * (22 + Math.random() * 18) - 8,
+                life: 0,
+                maxLife: 0.65,
+                kind: 'sparkle',
+                color: sp % 2 === 0 ? '#fef08a' : '#f9a8d4',
+                size: 2,
+              });
+            }
+            for (let b = 0; b < 3; b++) {
+              if (scenery.bubbles.length < 52) {
+                scenery.bubbles.push({
+                  x: pel.x + (Math.random() - 0.5) * 10,
+                  y: pel.y,
+                  r: 2 + (b % 2),
+                  vy: 28 + Math.random() * 16,
+                  wobblePhase: Math.random() * 6,
+                  wobbleAmp: 4,
+                  alpha: 0.85,
+                });
+              }
+            }
+
+            if (now - lastMunchSoundRef.current > 120) {
+              lastMunchSoundRef.current = now;
+              soundEngine.playClick();
+            }
+            handlePelletEaten();
+          }
+        } else {
+          // Gentle organic wandering
+          fish.wanderTimer -= dt;
+          const dxT = fish.targetX - fish.x;
+          const dyT = fish.targetY - fish.y;
+          if (fish.wanderTimer <= 0 || Math.hypot(dxT, dyT) < 28) {
+            fish.targetX = 64 + Math.random() * (CANVAS_W - 128);
+            fish.targetY = 64 + Math.random() * (SEABED_BASE_Y - 110);
+            fish.wanderTimer = 2.6 + Math.random() * 3.8;
+          }
+          const distT = Math.hypot(dxT, dyT) || 1;
+          const cruiseSpeed = (fish.shape === 'jelly' ? 20 : 34 + fish.depth * 14);
+          const desiredVx = (dxT / distT) * cruiseSpeed;
+          const desiredVy =
+            (dyT / distT) * cruiseSpeed * 0.72 + Math.sin(elapsed * 2.1 + fish.swimPhase) * 9;
+          fish.vx += (desiredVx - fish.vx) * Math.min(1, dt * 1.9);
+          fish.vy += (desiredVy - fish.vy) * Math.min(1, dt * 2.1);
+        }
+
+        // Integrate position & gentle wall turn-around
+        fish.x += fish.vx * dt;
+        fish.y += fish.vy * dt;
+
+        const marginX = 44;
+        if (fish.x < marginX) {
+          fish.x = marginX;
+          fish.vx = Math.abs(fish.vx) + 12;
+          fish.targetX = 160 + Math.random() * (CANVAS_W - 240);
+        } else if (fish.x > CANVAS_W - marginX) {
+          fish.x = CANVAS_W - marginX;
+          fish.vx = -Math.abs(fish.vx) - 12;
+          fish.targetX = 80 + Math.random() * (CANVAS_W - 240);
+        }
+
+        const minY = WATER_TOP_Y + 26;
+        const maxY = SEABED_BASE_Y - 26;
+        if (fish.y < minY) {
+          fish.y = minY;
+          fish.vy = Math.abs(fish.vy) * 0.5 + 4;
+        } else if (fish.y > maxY) {
+          fish.y = maxY;
+          fish.vy = -Math.abs(fish.vy) * 0.5 - 4;
+        }
+
+        if (fish.vx > 6) fish.facing = 1;
+        else if (fish.vx < -6) fish.facing = -1;
+
+        // Occasional ambient breath bubble from a swimming fish
+        if (Math.random() < dt * 0.14 && scenery.bubbles.length < 44) {
+          scenery.bubbles.push({
+            x: fish.x + fish.facing * 12,
+            y: fish.y - 3,
+            r: 2,
+            vy: 24 + Math.random() * 12,
+            wobblePhase: Math.random() * 6,
+            wobbleAmp: 3,
+            alpha: 0.65,
+          });
+        }
+      }
+
+      // Interactive Starlight Bubble Curtain continuous cascade
+      if (bubbleCurtainTimerRef.current > 0) {
+        bubbleCurtainTimerRef.current = Math.max(0, bubbleCurtainTimerRef.current - dt);
+        bubbleCurtainEmitAccRef.current += dt;
+        const starPalette = ['#bae6fd', '#fef08a', '#fbcfe8', '#67e8f9', '#e0f2fe'];
+        while (bubbleCurtainEmitAccRef.current >= 0.08) {
+          bubbleCurtainEmitAccRef.current -= 0.08;
+          for (let k = 0; k < 4; k++) {
+            if (scenery.bubbles.length >= 112) break;
+            const slotX =
+              28 +
+              ((k + Math.random()) / 4) * (CANVAS_W - 56);
+            scenery.bubbles.push({
+              x: slotX,
+              y: SEABED_BASE_Y - 2 - Math.random() * 12,
+              r: Math.random() < 0.28 ? 4 : Math.random() < 0.65 ? 3 : 2,
+              vy: 36 + Math.random() * 28,
+              wobblePhase: Math.random() * Math.PI * 2,
+              wobbleAmp: 6 + Math.random() * 6,
+              alpha: 0.74 + Math.random() * 0.22,
+              starlight: true,
+              tint: starPalette[Math.floor(Math.random() * starPalette.length)],
+            });
+          }
+          if (Math.random() < 0.45 && particles.length < 70) {
+            particles.push({
+              x: 40 + Math.random() * (CANVAS_W - 80),
+              y: SEABED_BASE_Y - 14 - Math.random() * 48,
+              vx: (Math.random() - 0.5) * 10,
+              vy: -(32 + Math.random() * 20),
+              life: 0,
+              maxLife: 0.95 + Math.random() * 0.45,
+              kind: 'sparkle',
+              color: starPalette[Math.floor(Math.random() * starPalette.length)],
+              size: 2,
+            });
+          }
+        }
+        if (bubbleCurtainTimerRef.current <= 0) {
+          setBubbleCurtainActive(false);
+        }
+      }
+
+      // Update rising bubbles
+      for (let i = scenery.bubbles.length - 1; i >= 0; i--) {
+        const b = scenery.bubbles[i];
+        b.y -= b.vy * dt;
+        b.x += Math.sin(elapsed * 2.4 + b.wobblePhase) * b.wobbleAmp * dt;
+        if (b.y < WATER_TOP_Y - 2) {
+          if (b.starlight && Math.random() < 0.24 && particles.length < 72) {
+            particles.push({
+              x: b.x,
+              y: WATER_TOP_Y + 2,
+              vx: (Math.random() - 0.5) * 14,
+              vy: -6,
+              life: 0,
+              maxLife: 0.38,
+              kind: 'sparkle',
+              color: b.tint ?? '#fef08a',
+              size: 1,
+            });
+          }
+          if (b.starlight || scenery.bubbles.length > 20) {
+            scenery.bubbles.splice(i, 1);
+          } else {
+            b.y = SEABED_BASE_Y - 4;
+            b.x = 24 + Math.random() * (CANVAS_W - 48);
+          }
+        }
+      }
+
+      // Update ambient plankton / sakura petals
+      for (const m of scenery.motes) {
+        if (theme.id === 'sakura') {
+          m.x += (10 + Math.sin(elapsed * 1.4 + m.phase) * 14) * dt;
+          m.y += (14 + Math.cos(elapsed * 1.8 + m.phase) * 4) * dt;
+          if (m.y > SEABED_BASE_Y - 12) {
+            m.y = WATER_TOP_Y + 4;
+            m.x = Math.random() * CANVAS_W;
+          }
+          if (m.x > CANVAS_W + 8) m.x = -6;
+        } else {
+          m.x += Math.sin(elapsed * 0.9 + m.phase) * 7 * dt;
+          m.y += Math.cos(elapsed * 0.7 + m.phase) * 5 * dt;
+          if (m.x < 10) m.x = CANVAS_W - 10;
+          if (m.x > CANVAS_W - 10) m.x = 10;
+          if (m.y < WATER_TOP_Y + 8) m.y = SEABED_BASE_Y - 30;
+          if (m.y > SEABED_BASE_Y - 24) m.y = WATER_TOP_Y + 12;
+        }
+      }
+
+      // Update burst & floating particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life += dt;
+        if (pt.life >= pt.maxLife) {
+          particles.splice(i, 1);
+          continue;
+        }
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+      }
+
+      // -------------------- 2. Render Pixel Aquarium --------------------
+
+      ctx.imageSmoothingEnabled = false;
+
+      // (A) Deep Water Vertical Gradient
+      const waterGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+      waterGrad.addColorStop(0, theme.waterStops[0]);
+      waterGrad.addColorStop(0.32, theme.waterStops[1]);
+      waterGrad.addColorStop(0.75, theme.waterStops[2]);
+      waterGrad.addColorStop(1, theme.waterStops[3]);
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      // (B) Volumetric Diagonal Sunlight / Moonlight Beams (translucent polygons, ZERO blur)
+      ctx.save();
+      for (let i = 0; i < 5; i++) {
+        const rayBaseX = 65 + i * 145 + Math.sin(elapsed * 0.45 + i * 1.3) * 18;
+        const topW = 36 + (i % 2) * 18;
+        const botW = topW * 2.15;
+        const pulse = 0.72 + 0.28 * Math.sin(elapsed * 0.85 + i * 1.7);
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = theme.rayColor;
+        ctx.beginPath();
+        ctx.moveTo(rayBaseX, WATER_TOP_Y - 4);
+        ctx.lineTo(rayBaseX + topW, WATER_TOP_Y - 4);
+        ctx.lineTo(rayBaseX + 76 + botW, SEABED_BASE_Y + 14);
+        ctx.lineTo(rayBaseX + 76, SEABED_BASE_Y + 14);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // (C) Water Surface Wave Crest & Shimmer
+      ctx.fillStyle = theme.surfaceColor;
+      for (let sx = 0; sx < CANVAS_W; sx += 8) {
+        const waveY = WATER_TOP_Y + Math.round(Math.sin(elapsed * 2.6 + sx * 0.032) * 3);
+        ctx.fillRect(sx, 0, 8, waveY);
+        ctx.fillStyle = theme.surfaceHighlight;
+        ctx.fillRect(sx, waveY - 3, 6, 3);
+        ctx.fillStyle = theme.surfaceColor;
+      }
+
+      // (D) Distant Underwater Silhouette Ridge
+      ctx.fillStyle = theme.ridgeFar;
+      for (let rx = 0; rx < CANVAS_W; rx += 16) {
+        const h = 38 + Math.round(Math.sin(rx * 0.015 + 0.6) * 18 + Math.cos(rx * 0.038) * 9);
+        ctx.fillRect(rx, SEABED_BASE_Y - h, 16, h + 12);
+      }
+      ctx.fillStyle = theme.ridgeNear;
+      for (let rx = 0; rx < CANVAS_W; rx += 12) {
+        const h = 22 + Math.round(Math.cos(rx * 0.022 + 1.4) * 11 + Math.sin(rx * 0.05) * 5);
+        ctx.fillRect(rx, SEABED_BASE_Y - h, 12, h + 10);
+      }
+
+      // (E) Background Kelp Fronds
+      for (const k of scenery.kelps) {
+        if (!k.foreground) drawKelp(ctx, k, elapsed, theme);
+      }
+
+      // (F) Coral Clusters
+      for (const c of scenery.corals) {
+        drawCoral(ctx, c, elapsed, theme);
+      }
+
+      // (G) Layered Pixel Sandy Seabed
+      for (let sx = 0; sx < CANVAS_W; sx += 8) {
+        const dune = Math.round(Math.sin(sx * 0.014) * 6 + Math.cos(sx * 0.031) * 3);
+        const topY = SEABED_BASE_Y + dune;
+        pxRect(ctx, sx, topY, 8, 12, theme.sandTop);
+        pxRect(ctx, sx, topY + 12, 8, 18, theme.sandMid);
+        pxRect(ctx, sx, topY + 30, 8, CANVAS_H - (topY + 30), theme.sandDeep);
+      }
+
+      // Dancing caustic light bands on sand
+      ctx.fillStyle = theme.causticColor;
+      for (let ci = 0; ci < 9; ci++) {
+        const cx = ((ci * 86 + elapsed * 14) % (CANVAS_W + 40)) - 20;
+        const cy = SEABED_BASE_Y + 6 + (ci % 3) * 8;
+        ctx.fillRect(Math.round(cx), cy, 22 + (ci % 2) * 10, 3);
+      }
+
+      // Seabed pebbles
+      const pebbleColors = ['#64748b', '#94a3b8', '#475569'];
+      for (const pb of scenery.pebbles) {
+        pxRect(ctx, pb.x, pb.y, pb.w, pb.h, pebbleColors[pb.shade]);
+        pxRect(ctx, pb.x + 2, pb.y, Math.max(2, pb.w - 6), 2, 'rgba(255,255,255,0.28)');
+      }
+
+      // Cute Pixel Starfish on left sand
+      const starX = 244;
+      const starY = 356;
+      pxRect(ctx, starX - 2, starY - 6, 4, 12, '#fb7185');
+      pxRect(ctx, starX - 6, starY - 2, 12, 4, '#fb7185');
+      pxRect(ctx, starX - 4, starY - 4, 8, 8, '#f43f5e');
+      pxRect(ctx, starX - 1, starY - 1, 2, 2, '#fecdd3');
+
+      // Miniature Pixel Treasure Chest on right seabed
+      drawTreasureChest(ctx, 598, SEABED_BASE_Y - 6, chestOpen, elapsed);
+
+      // (H) Ambient Plankton / Drifting Sakura Petals
+      for (const m of scenery.motes) {
+        if (theme.id === 'sakura') {
+          pxRect(ctx, m.x, m.y, 4, 3, '#fbcfe8');
+          pxRect(ctx, m.x + 1, m.y + 1, 2, 2, '#f472b6');
+        } else {
+          const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(elapsed * 2.2 + m.phase));
+          ctx.save();
+          ctx.globalAlpha = twinkle;
+          pxRect(ctx, m.x, m.y, m.size, m.size, theme.moteColor);
+          ctx.restore();
+        }
+      }
+
+      // (I) Swimming Fish (depth sorted back-to-front)
+      const sortedFish = [...fishes].sort((a, b) => a.depth - b.depth);
+      const selId = selectedIdRef.current;
+      const selUid = selectedUidRef.current;
+      const hovUid = hoveredUidRef.current;
+
+      for (const fish of sortedFish) {
+        // Subtle sand shadow when near seabed
+        if (fish.y > SEABED_BASE_Y - 90) {
+          const proximity = 1 - (SEABED_BASE_Y - fish.y) / 90;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, proximity * 0.22);
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(Math.round(fish.x - 14), SEABED_BASE_Y + 6, 28, 4);
+          ctx.restore();
+        }
+
+        const isSelectedFish = selUid
+          ? fish.uid === selUid
+          : fish.species.id === selId;
+
+        drawPixelFish(
+          ctx,
+          fish,
+          elapsed,
+          isSelectedFish,
+          fish.uid === hovUid
+        );
+      }
+
+      // (J) Sinking Fish Food Pellets
+      for (const pel of pellets) {
+        pxRect(ctx, pel.x - 3, pel.y - 3, 6, 6, '#78350f');
+        pxRect(ctx, pel.x - 2, pel.y - 2, 4, 4, pel.color);
+        pxRect(ctx, pel.x - 2, pel.y - 2, 2, 2, '#fef08a');
+      }
+
+      // (K) Foreground Kelp Fronds (for rich depth layering)
+      for (const k of scenery.kelps) {
+        if (k.foreground) drawKelp(ctx, k, elapsed, theme);
+      }
+
+      // (L) Rising Translucent Pixel Bubbles (crisp pixel art, zero blur)
+      for (const b of scenery.bubbles) {
+        const bx = Math.round(b.x);
+        const by = Math.round(b.y);
+        const d = b.r * 2;
+        ctx.save();
+        ctx.globalAlpha = b.alpha;
+        ctx.fillStyle = b.starlight ? 'rgba(224, 247, 255, 0.28)' : theme.bubbleFill;
+        ctx.fillRect(bx - b.r, by - b.r, d, d);
+        ctx.strokeStyle = b.starlight ? (b.tint ?? '#bae6fd') : theme.bubbleStroke;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx - b.r + 0.5, by - b.r + 0.5, d - 1, d - 1);
+        // Tiny top-left specular pixel
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(
+          bx - b.r + 1,
+          by - b.r + 1,
+          b.starlight && b.r >= 4 ? 2 : 1,
+          b.starlight && b.r >= 4 ? 2 : 1
+        );
+        if (b.starlight && b.r >= 4 && Math.sin(elapsed * 8 + b.wobblePhase) > 0.35) {
+          ctx.fillStyle = b.tint ?? '#fef08a';
+          ctx.fillRect(bx + b.r + 1, by - b.r, 1, 1);
+        }
+        ctx.restore();
+      }
+
+      // (M) Burst & Floating Particles (+1 ♥, sparkles, ripples)
+      for (const pt of particles) {
+        const progress = pt.life / pt.maxLife;
+        const alpha = Math.max(0, 1 - progress);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (pt.kind === 'ring') {
+          const rad = pt.size + progress * 22;
+          ctx.strokeStyle = pt.color;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(
+            Math.round(pt.x - rad),
+            Math.round(pt.y - rad * 0.45),
+            Math.round(rad * 2),
+            Math.round(rad * 0.9)
+          );
+        } else if (pt.kind === 'sparkle') {
+          drawPixelStarSparkle(ctx, pt.x, pt.y, pt.size, pt.color, alpha);
+        } else if (pt.kind === 'plusOne') {
+          ctx.font = 'bold 12px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#4c0519';
+          ctx.fillText('+1 ♥', Math.round(pt.x) + 1, Math.round(pt.y) + 1);
+          ctx.fillStyle = pt.color;
+          ctx.fillText('+1 ♥', Math.round(pt.x), Math.round(pt.y));
+        } else if (pt.kind === 'heart') {
+          ctx.font = 'bold 13px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fda4af';
+          ctx.fillText('♥', Math.round(pt.x), Math.round(pt.y));
+        }
+        ctx.restore();
+      }
+
+      // (N) Subtle Aquarium Glass Sheen Streaks
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+      ctx.beginPath();
+      ctx.moveTo(42, 0);
+      ctx.lineTo(86, 0);
+      ctx.lineTo(18, CANVAS_H);
+      ctx.lineTo(-26, CANVAS_H);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(106, 0);
+      ctx.lineTo(122, 0);
+      ctx.lineTo(54, CANVAS_H);
+      ctx.lineTo(38, CANVAS_H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+
+    rafId = window.requestAnimationFrame(renderFrame);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      bubbleCurtainTimerRef.current = 0;
+    };
+  }, [open, handlePelletEaten]);
+
+  // Canvas Pointer Helpers
+  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: CANVAS_W / 2, y: CANVAS_H / 2 };
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = CANVAS_W / rect.width;
+    const scaleY = CANVAS_H / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
+  };
+
+  const findFishAtPoint = (cx: number, cy: number): SwimFish | null => {
+    // Search front-to-back by depth so foreground fish wins click
+    const sorted = [...fishRef.current].sort((a, b) => b.depth - a.depth);
+    for (const fish of sorted) {
+      const hitRx = 28 * fish.baseScale * fish.depth;
+      const hitRy = 20 * fish.baseScale * fish.depth;
+      const dx = (cx - fish.x) / hitRx;
+      const dy = (cy - fish.y) / hitRy;
+      if (dx * dx + dy * dy <= 1) {
+        return fish;
+      }
+    }
+    return null;
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const { x, y } = getCanvasCoords(e);
+    const hit = findFishAtPoint(x, y);
+    const nextUid = hit ? hit.uid : null;
+    if ((hoveredUidRef.current !== null) !== (nextUid !== null)) {
+      setIsHoveringFish(nextUid !== null);
+    }
+    hoveredUidRef.current = nextUid;
+  };
+
+  const handleCanvasMouseLeave = () => {
+    hoveredUidRef.current = null;
+    setIsHoveringFish(false);
+  };
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const { x, y } = getCanvasCoords(e);
+    const hit = findFishAtPoint(x, y);
+    if (hit) {
+      soundEngine.playClick();
+      selectedUidRef.current = hit.uid;
+      setSelectedSpeciesId(hit.species.id);
+      setInspectorVisible(true);
+      hit.excitedTimer = 1.05;
+      particlesRef.current.push({
+        x: hit.x,
+        y: hit.y - 16,
+        vx: (Math.random() - 0.5) * 10,
+        vy: -24,
+        life: 0,
+        maxLife: 0.95,
+        kind: 'heart',
+        color: '#fda4af',
+        size: 13,
+      });
+      return;
+    }
+
+    // Clicked water -> drop 5–7 sinking fish-food pellets!
+    const count = 5 + Math.floor(Math.random() * 3);
+    dropFoodPellets(x, y, count);
+  };
+
+  const handleGoFishingClick = () => {
+    soundEngine.playClick();
+    onClose();
+    if (onGoFishing) {
+      onGoFishing();
+    }
+  };
+
+  if (!open) return null;
+
+  const activeTheme = TANK_THEMES[themeId];
+  const selectedRarity = selectedEntry ? TOWN_RARITY_META[selectedEntry.rarity] : null;
+  const selectedOwnedCount =
+    selectedEntry && !selectedEntry.isVisitor
+      ? meta.caughtFish[selectedEntry.id] ?? 0
+      : 0;
+  const rewardProgressInCycle = pelletsEaten % PELLETS_PER_REWARD;
+  const rewardsExhausted = sessionRewardsClaimed >= MAX_SESSION_REWARDS;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-label="东东小镇实时像素水族馆"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
+      }}
+    >
+      {/* Cozy Stardew Aqua-Wood Frame */}
+      <div
+        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl overflow-hidden border-[4px] border-[#38a3b8] shadow-[0_24px_70px_rgba(0,0,0,0.78)]"
+        style={{
+          background:
+            'linear-gradient(180deg, #102a3c 0%, #0b2030 55%, #091824 100%)',
+          boxShadow:
+            '0 24px 70px rgba(0,0,0,0.78), inset 0 0 0 2px rgba(186, 230, 253, 0.25)',
+        }}
+      >
+        {/* ==================== Top Header Bar ==================== */}
+        <div
+          className="px-4 py-2.5 border-b border-[#2a6f87]/60 flex flex-wrap items-center justify-between gap-2 shrink-0"
+          style={{
+            background:
+              'linear-gradient(135deg, #153c52 0%, #0e2d40 60%, #0a2232 100%)',
+          }}
+        >
+          {/* Title & Progress */}
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#38bdf8] via-[#0ea5e9] to-[#0369a1] border-2 border-[#bae6fd] shrink-0">
+              <Fish className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-black tracking-wide text-[#e0f2fe]">
+                  🐠 东东小镇 · 实时像素水族馆
+                </h2>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#0ea5e9]/20 text-[#7dd3fc] border border-[#38bdf8]/40">
+                  已入缸 {caughtSpecies.length}/{FISH_SPECIES.length} 种
+                </span>
+              </div>
+              <p className="text-[11px] text-[#93c5fd]/80 leading-tight">
+                点击水面撒鱼食 · 点击游鱼查看图鉴 · 自由切换缸内光影氛围
+              </p>
+            </div>
+          </div>
+
+          {/* Right Controls: Theme Switcher + Honey Coins + Close */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* 3 Tank Themes */}
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#071824]/80 border border-[#2a6f87]/60">
+              {(
+                [
+                  { id: 'daylight', label: '☀️ 日光珊瑚缸' },
+                  { id: 'midnight', label: '🌙 深夜发光蓝' },
+                  { id: 'sakura', label: '🌸 樱花水草缸' },
+                ] as const
+              ).map((item) => {
+                const active = themeId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playLampSwitch(item.id !== 'midnight');
+                      setThemeId(item.id);
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#0284c7] text-white border border-[#7dd3fc]'
+                        : 'text-[#94a3b8] hover:text-[#e0f2fe] hover:bg-white/5 border border-transparent'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Unified Honey Coin Pill */}
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#3b230b]/90 border border-[#f59e0b]/70">
+              <span className="text-sm leading-none">🍯</span>
+              <span className="text-xs sm:text-sm font-black text-[#fef08a] tabular-nums">
+                {honeyCoins.toLocaleString()}
+              </span>
+            </div>
+
+            {/* Close Button */}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              aria-label="关闭水族馆"
+              className="w-8 h-8 rounded-xl flex items-center justify-center bg-[#0f293a] hover:bg-[#1e4660] text-[#bae6fd] border border-[#38bdf8]/40 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* ==================== Scrollable Main Content ==================== */}
+        <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-2.5 space-y-2.5">
+          {/* (1) Live 720x380 Pixel Aquarium Tank */}
+          <div className="relative mx-auto w-full max-w-[720px]">
+            <div
+              className="relative rounded-xl overflow-hidden border-[3px]"
+              style={{
+                borderColor: activeTheme.frameBorder,
+                backgroundColor: activeTheme.waterStops[3],
+              }}
+            >
+              <canvas
+                ref={canvasRef}
+                width={CANVAS_W}
+                height={CANVAS_H}
+                onClick={handleCanvasClick}
+                onMouseMove={handleCanvasMouseMove}
+                onMouseLeave={handleCanvasMouseLeave}
+                style={{ imageRendering: 'pixelated' }}
+                className={`block w-full h-auto select-none ${
+                  isHoveringFish ? 'cursor-pointer' : 'cursor-crosshair'
+                }`}
+              />
+
+              {/* Crisp Non-Overlapping Fish Inspector Overlay Card (Top-Left) */}
+              {inspectorVisible && selectedEntry && selectedRarity && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute top-2.5 left-2.5 z-20 w-[268px] max-w-[calc(100%-20px)] rounded-xl border-2 px-2.5 py-2 backdrop-blur-xs shadow-lg"
+                  style={{
+                    backgroundColor: 'rgba(7, 25, 39, 0.93)',
+                    borderColor: selectedRarity.borderColor,
+                  }}
+                >
+                  <div className="flex items-start gap-2">
+                    <div
+                      className="flex h-11 w-12 shrink-0 items-center justify-center rounded-lg border"
+                      style={{
+                        backgroundColor: selectedRarity.bgColor,
+                        borderColor: selectedRarity.borderColor,
+                      }}
+                    >
+                      <PixelFishIcon
+                        bodyColor={selectedEntry.bodyColor}
+                        finColor={selectedEntry.finColor}
+                        locked={!selectedEntry.isVisitor && selectedOwnedCount === 0}
+                        size={38}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="flex min-w-0 items-center gap-1">
+                          <span className="text-sm leading-none">
+                            {selectedEntry.emoji}
+                          </span>
+                          <span className="truncate text-xs font-black text-[#f0f9ff]">
+                            {!selectedEntry.isVisitor && selectedOwnedCount === 0
+                              ? `？？？`
+                              : selectedEntry.name}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setInspectorVisible(false);
+                          }}
+                          aria-label="收起游鱼观察卡"
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#38bdf8]/35 bg-[#0f293a] text-[#bae6fd] transition-colors hover:bg-[#1e4660] cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <span
+                          className="rounded border px-1.5 py-0.5 text-[10px] font-black leading-none"
+                          style={{
+                            backgroundColor: selectedRarity.bgColor,
+                            borderColor: selectedRarity.borderColor,
+                            color: selectedRarity.textColor,
+                          }}
+                        >
+                          {selectedRarity.label}
+                        </span>
+                        <span className="rounded border border-[#0284c7]/50 bg-[#0c2d48] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#7dd3fc]">
+                          {selectedEntry.isVisitor
+                            ? '友善访客'
+                            : selectedOwnedCount > 0
+                              ? `已捕获 ×${selectedOwnedCount}`
+                              : '未捕获'}
+                        </span>
+                        {!selectedEntry.isVisitor && (
+                          <span className="rounded border border-[#f59e0b]/50 bg-[#3b230b] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#fde047]">
+                            🍯 {selectedEntry.coins}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-[#cbd5e1]">
+                    {!selectedEntry.isVisitor && selectedOwnedCount === 0
+                      ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁后就会游进缸里哦！'
+                      : selectedEntry.desc}
+                  </p>
+                </div>
+              )}
+
+              {/* Floating Reward / Bubble Curtain Toast (Top-Right, never overlaps Inspector Card) */}
+              {toast && (
+                <div
+                  key={toast.id}
+                  className="pointer-events-none absolute top-2.5 right-2.5 z-20 max-w-[330px] truncate rounded-full border-2 border-[#f59e0b] bg-[#fef08a] px-3 py-1 text-xs font-black text-[#451a03] shadow-lg"
+                >
+                  {toast.text}
+                </div>
+              )}
+
+              {/* Empty Tank Starter Visitor Welcome Banner */}
+              {!hasCaughtAnyFish && (
+                <div className="absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#071c2b]/90 border border-[#38bdf8]/55 backdrop-blur-sm">
+                  <div className="flex items-center gap-2 text-xs text-[#e0f2fe]">
+                    <span className="text-base">🐠</span>
+                    <span>
+                      目前缸内有 <strong className="text-[#fde047]">2 条来访小孔雀鱼</strong> 陪你玩耍！去垂钓解锁更多稀有绒溪鱼吧~
+                    </span>
+                  </div>
+                  {onGoFishing && (
+                    <button
+                      type="button"
+                      onClick={handleGoFishingClick}
+                      className="px-3 py-1 rounded-lg text-xs font-black bg-gradient-to-r from-[#f59e0b] to-[#ea580c] hover:from-[#fbbf24] hover:to-[#f97316] text-white border border-[#fef08a]/70 transition-transform active:scale-95 cursor-pointer"
+                    >
+                      🎣 前往绒溪鱼塘垂钓丰富水族馆
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* (2) Feeding Action Bar + Selected Fish Inspection Card */}
+          <div className="mx-auto w-full max-w-[820px] grid grid-cols-1 md:grid-cols-[268px_1fr] gap-2.5 items-stretch">
+            {/* Feeding & Tank Controls Panel */}
+            <div className="rounded-xl p-2.5 bg-[#0c2536]/90 border border-[#2a6f87]/60 flex flex-col justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleSprinkleButton}
+                  className="flex-1 px-2.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-b from-[#fbbf24] to-[#d97706] hover:from-[#fde047] hover:to-[#ea580c] text-[#451a03] border-2 border-[#fef08a] transition-transform active:scale-95 cursor-pointer flex items-center justify-center gap-1"
+                >
+                  <span>🍤</span>
+                  <span>撒一把鱼食</span>
+                </button>
+                {onGoFishing && hasCaughtAnyFish && (
+                  <button
+                    type="button"
+                    onClick={handleGoFishingClick}
+                    title="前往绒溪鱼塘垂钓"
+                    className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#0f3850] hover:bg-[#175070] text-[#bae6fd] border border-[#38bdf8]/50 transition-colors cursor-pointer shrink-0"
+                  >
+                    🎣 垂钓
+                  </button>
+                )}
+              </div>
+
+              {/* Interactive Starlight Bubble Curtain Button */}
+              <button
+                type="button"
+                onClick={handleReleaseBubbleCurtain}
+                className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-black border-2 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 ${
+                  bubbleCurtainActive
+                    ? 'bg-gradient-to-r from-[#0ea5e9] via-[#38bdf8] to-[#818cf8] text-white border-[#fef08a]'
+                    : 'bg-gradient-to-r from-[#0c4a6e] via-[#0369a1] to-[#1d4ed8] hover:from-[#0284c7] hover:to-[#2563eb] text-[#e0f2fe] border-[#7dd3fc]/70'
+                }`}
+              >
+                <span>🫧</span>
+                <span>{bubbleCurtainActive ? '星光气泡幕涌动中…' : '释放星光气泡幕'}</span>
+              </button>
+
+              {/* Cozy Viewing Reward Progress */}
+              <div className="rounded-lg px-2.5 py-1.5 bg-[#071824]/85 border border-[#1e4d66]/70 text-[11px] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[#bae6fd]">
+                  <Heart className="w-3.5 h-3.5 text-[#fb7185] shrink-0" />
+                  <span>
+                    {rewardsExhausted
+                      ? '今日投喂好感已满'
+                      : `投喂奖励 +${REWARD_COINS}🍯`}
+                  </span>
+                </div>
+                <span className="font-mono font-bold text-[#fde047] tabular-nums">
+                  {rewardsExhausted
+                    ? `${MAX_SESSION_REWARDS}/${MAX_SESSION_REWARDS}`
+                    : `${rewardProgressInCycle}/${PELLETS_PER_REWARD} (${sessionRewardsClaimed}/${MAX_SESSION_REWARDS})`}
+                </span>
+              </div>
+            </div>
+
+            {/* Selected Fish Info Card */}
+            {selectedEntry && selectedRarity && (
+              <div
+                className="rounded-xl p-2.5 border flex items-center gap-3"
+                style={{
+                  backgroundColor: 'rgba(10, 31, 46, 0.92)',
+                  borderColor: selectedRarity.borderColor,
+                }}
+              >
+                <div
+                  className="w-16 h-14 rounded-xl flex items-center justify-center border shrink-0"
+                  style={{
+                    backgroundColor: selectedRarity.bgColor,
+                    borderColor: selectedRarity.borderColor,
+                  }}
+                >
+                  <PixelFishIcon
+                    bodyColor={selectedEntry.bodyColor}
+                    finColor={selectedEntry.finColor}
+                    locked={!selectedEntry.isVisitor && selectedOwnedCount === 0}
+                    size={50}
+                  />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-base leading-none">{selectedEntry.emoji}</span>
+                    <h3 className="text-sm font-black text-[#f0f9ff] truncate">
+                      {!selectedEntry.isVisitor && selectedOwnedCount === 0
+                        ? `？？？ (${selectedEntry.name})`
+                        : selectedEntry.name}
+                    </h3>
+                    <span
+                      className="px-1.5 py-0.5 rounded-md text-[10px] font-bold border"
+                      style={{
+                        backgroundColor: selectedRarity.bgColor,
+                        borderColor: selectedRarity.borderColor,
+                        color: selectedRarity.textColor,
+                      }}
+                    >
+                      {selectedRarity.label}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#0c2d48] text-[#7dd3fc] border border-[#0284c7]/50">
+                      {selectedEntry.isVisitor
+                        ? '友善访客'
+                        : selectedOwnedCount > 0
+                        ? `已捕获 ×${selectedOwnedCount}`
+                        : '尚未捕获'}
+                    </span>
+                    {!selectedEntry.isVisitor && (
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#3b230b] text-[#fde047] border border-[#f59e0b]/50">
+                        🪙 {selectedEntry.coins} 蜜罐币
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#cbd5e1] mt-1 line-clamp-2 leading-relaxed">
+                    {!selectedEntry.isVisitor && selectedOwnedCount === 0
+                      ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁并放入水族馆吧！'
+                      : selectedEntry.desc}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* (3) Bottom Horizontal Species Strip */}
+          <div className="mx-auto w-full max-w-[820px]">
+            <div className="flex items-center justify-between mb-1 px-0.5">
+              <span className="text-[11px] font-bold text-[#7dd3fc] flex items-center gap-1">
+                <Sparkles className="w-3 h-3" />
+                水族馆物种陈列条（点击高亮缸内对应鱼儿）
+              </span>
+              <span className="text-[11px] text-[#94a3b8] flex items-center gap-1">
+                <Compass className="w-3 h-3" />
+                总计已投喂 {pelletsEaten} 颗鱼食
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5">
+              {sortedCodexStrip.map((fish) => {
+                const count = meta.caughtFish[fish.id] ?? 0;
+                const owned = count > 0;
+                const rarityMeta = TOWN_RARITY_META[fish.rarity];
+                const isSelected = selectedEntry?.id === fish.id;
+
+                return (
+                  <button
+                    key={fish.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      selectedUidRef.current = null;
+                      setSelectedSpeciesId(fish.id);
+                      setInspectorVisible(true);
+                    }}
+                    className={`group shrink-0 w-[104px] rounded-xl px-2 py-1.5 text-left border transition-all cursor-pointer ${
+                      isSelected
+                        ? 'ring-2 ring-[#fde047] -translate-y-0.5'
+                        : 'hover:bg-white/5'
+                    } ${owned ? '' : 'opacity-60 hover:opacity-85'}`}
+                    style={{
+                      backgroundColor: owned
+                        ? isSelected
+                          ? '#123a54'
+                          : '#0b2538'
+                        : '#081824',
+                      borderColor: isSelected
+                        ? '#fde047'
+                        : owned
+                        ? rarityMeta.borderColor
+                        : '#1e3a4c',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <span className="text-xs leading-none">
+                        {owned ? fish.emoji : '❔'}
+                      </span>
+                      <span
+                        className="text-[10px] font-bold px-1 rounded"
+                        style={{
+                          backgroundColor: owned ? rarityMeta.bgColor : '#0f172a',
+                          color: owned ? rarityMeta.textColor : '#64748b',
+                        }}
+                      >
+                        {owned ? `×${count}` : rarityMeta.label}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-center py-0.5">
+                      <PixelFishIcon
+                        bodyColor={fish.bodyColor}
+                        finColor={fish.finColor}
+                        locked={!owned}
+                        size={38}
+                      />
+                    </div>
+
+                    <div className="text-[11px] font-bold truncate mt-1 text-center text-[#e2e8f0]">
+                      {owned ? fish.name : '未解锁'}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

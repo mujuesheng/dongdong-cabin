@@ -1,0 +1,284 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import { db } from './db.js';
+import { requireAdmin } from './auth.js';
+import authRoutes from './routes/auth.js';
+import settingsRoutes from './routes/settings.js';
+import categoriesRoutes from './routes/categories.js';
+import notesRoutes from './routes/notes.js';
+import resourcesRoutes from './routes/resources.js';
+import gamesRoutes from './routes/games.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const CLIENT_DIST = path.resolve(__dirname, '../client/dist');
+const CLIENT_PUBLIC_BGM = path.resolve(__dirname, '../client/public/bgm');
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3001;
+
+app.use(cors({ origin: true, credentials: true }));
+app.use(cookieParser());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Serve custom Suno / ACE-Step 1.5 BGM audio files directly from client/public/bgm (no rebuild needed!)
+if (fs.existsSync(CLIENT_PUBLIC_BGM)) {
+  app.use('/bgm', express.static(CLIENT_PUBLIC_BGM));
+}
+
+app.get('/api/bgm/list', (_req, res) => {
+  const tracks = {};
+  const audioExts = new Set(['.mp3', '.ogg', '.wav', '.m4a', '.webm']);
+  const dirs = [CLIENT_PUBLIC_BGM, path.join(CLIENT_DIST, 'bgm')];
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    try {
+      for (const file of fs.readdirSync(dir)) {
+        const ext = path.extname(file).toLowerCase();
+        if (!audioExts.has(ext)) continue;
+        const base = path.basename(file, ext);
+        if (!tracks[base]) {
+          tracks[base] = `/bgm/${encodeURIComponent(file)}`;
+        }
+      }
+    } catch {
+      // ignore scan errors
+    }
+  }
+  res.json({ tracks });
+});
+
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/categories', categoriesRoutes);
+app.use('/api/notes', notesRoutes);
+app.use('/api/resources', resourcesRoutes);
+app.use('/api/games', gamesRoutes);
+
+// --- In-memory sliding-window rate limiter ---
+function createRateLimiter({ windowMs, max, message }) {
+  const hits = new Map();
+  const cleanupIntervalMs = Math.max(windowMs, 60 * 1000);
+  const timer = setInterval(() => {
+    const now = Date.now();
+    for (const [key, timestamps] of hits) {
+      const fresh = timestamps.filter((ts) => now - ts < windowMs);
+      if (fresh.length === 0) {
+        hits.delete(key);
+      } else {
+        hits.set(key, fresh);
+      }
+    }
+  }, cleanupIntervalMs);
+  if (typeof timer.unref === 'function') {
+    timer.unref();
+  }
+
+  return (req, res, next) => {
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    const now = Date.now();
+    const existing = hits.get(key);
+    const recent = existing ? existing.filter((ts) => now - ts < windowMs) : [];
+
+    if (recent.length >= max) {
+      hits.set(key, recent);
+      const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - recent[0])) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({ error: message });
+    }
+
+    recent.push(now);
+    hits.set(key, recent);
+    return next();
+  };
+}
+
+const guestbookPostLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 8,
+  message: '留言太频繁啦，请稍后再试～',
+});
+
+const guestbookLikeLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 40,
+  message: '点赞太快啦，休息一下吧～',
+});
+
+// --- Guestbook Postcard Wall (/api/guestbook) ---
+const ALLOWED_GUESTBOOK_COLORS = new Set(['cream', 'sakura', 'sky', 'mint']);
+const ALLOWED_GUESTBOOK_STICKERS = new Set(['✨', '❤️', '🐾', '🎮', '📚', '🌸']);
+
+function sanitizePlainText(input, { allowNewlines = false } = {}) {
+  if (typeof input !== 'string') return '';
+  let text = input
+    // Strip ASCII control characters (optionally preserve newlines)
+    .replace(allowNewlines ? /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g : /[\u0000-\u001F\u007F]/g, '')
+    // Prevent raw HTML tag injection in plain-text postcards
+    .replace(/[<>]/g, '');
+
+  if (allowNewlines) {
+    text = text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n');
+  } else {
+    text = text.replace(/\s+/g, ' ');
+  }
+  return text.trim();
+}
+
+function formatLocalTimestamp(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+app.get('/api/guestbook', (_req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
+       FROM guestbook_entries
+       ORDER BY id DESC
+       LIMIT 60`
+    )
+    .all();
+  res.json(rows);
+});
+
+app.post('/api/guestbook', guestbookPostLimiter, (req, res) => {
+  const body = req.body || {};
+  const nickname = sanitizePlainText(body.nickname);
+  const message = sanitizePlainText(body.message, { allowNewlines: true });
+
+  const nicknameLen = Array.from(nickname).length;
+  const messageLen = Array.from(message).length;
+
+  if (nicknameLen < 1 || nicknameLen > 24) {
+    return res.status(400).json({ error: '访客昵称需为 1~24 个字符' });
+  }
+  if (messageLen < 2 || messageLen > 220) {
+    return res.status(400).json({ error: '明信片留言需为 2~220 个字符' });
+  }
+
+  const rawEmoji = sanitizePlainText(body.species_emoji || '🦊');
+  const speciesEmoji = Array.from(rawEmoji).slice(0, 4).join('') || '🦊';
+
+  const rawTitle = sanitizePlainText(body.title_badge || '');
+  const titleBadge = Array.from(rawTitle).slice(0, 32).join('');
+
+  const moodSticker = ALLOWED_GUESTBOOK_STICKERS.has(body.mood_sticker)
+    ? body.mood_sticker
+    : '✨';
+
+  const cardColor = ALLOWED_GUESTBOOK_COLORS.has(body.card_color)
+    ? body.card_color
+    : 'cream';
+
+  const createdAt = formatLocalTimestamp();
+
+  const result = db
+    .prepare(
+      `INSERT INTO guestbook_entries (
+        nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`
+    )
+    .run(nickname, speciesEmoji, titleBadge, moodSticker, cardColor, message, createdAt);
+
+  const created = db
+    .prepare(
+      `SELECT id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
+       FROM guestbook_entries
+       WHERE id = ?`
+    )
+    .get(result.lastInsertRowid);
+
+  res.status(201).json(created);
+});
+
+app.post('/api/guestbook/:id/like', guestbookLikeLimiter, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: '无效的明信片编号' });
+  }
+
+  const result = db
+    .prepare('UPDATE guestbook_entries SET likes = likes + 1 WHERE id = ?')
+    .run(id);
+
+  if (result.changes === 0) {
+    return res.status(404).json({ error: '明信片不存在或已被移除' });
+  }
+
+  const updated = db
+    .prepare(
+      `SELECT id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
+       FROM guestbook_entries
+       WHERE id = ?`
+    )
+    .get(id);
+
+  res.json(updated);
+});
+
+app.delete('/api/guestbook/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: '无效的明信片编号' });
+  }
+
+  const result = db.prepare('DELETE FROM guestbook_entries WHERE id = ?').run(id);
+  if (result.changes === 0) {
+    return res.status(404).json({ error: '明信片不存在' });
+  }
+  res.json({ ok: true });
+});
+
+// Unmatched API routes return clean JSON 404 instead of SPA HTML
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API 接口不存在' });
+});
+
+// Serve built frontend when available
+if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {
+  app.use(express.static(CLIENT_DIST));
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api/')) {
+      return res.sendFile(path.join(CLIENT_DIST, 'index.html'));
+    }
+    return next();
+  });
+}
+
+// Global error handler (JSON parsing, payload limits, Multer limits, generic 500)
+app.use((err, _req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: '请求体积过大，请缩小后重试' });
+  }
+  if (err?.type === 'entity.parse.failed' || err?.status === 400) {
+    return res.status(400).json({ error: '请求体 JSON 格式无效' });
+  }
+  if (err?.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).json({ error: '单个文件大小不能超过 100 MB' });
+  }
+  if (err?.code === 'LIMIT_FILE_COUNT') {
+    return res.status(400).json({ error: '单次最多上传 20 个文件' });
+  }
+  if (err?.code === 'LIMIT_UNEXPECTED_FILE') {
+    return res.status(400).json({ error: '上传的文件字段无效或超出限制' });
+  }
+  console.error('[Server Error]', err);
+  return res.status(500).json({ error: '服务器内部错误，请稍后重试' });
+});
+
+app.listen(PORT, () => {
+  console.log(`\n📚 个人知识库服务已启动: http://localhost:${PORT}`);
+});

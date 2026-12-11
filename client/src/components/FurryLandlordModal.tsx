@@ -1,0 +1,3078 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Crown,
+  Flame,
+  HelpCircle,
+  Lightbulb,
+  RotateCcw,
+  Sparkles,
+  Trophy,
+  X,
+  Zap,
+} from 'lucide-react';
+import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
+
+// ============================================================================
+// 1. Types, Constants & Arena Configs
+// ============================================================================
+
+export type ArenaId = 'teahouse' | 'parlor' | 'champion';
+
+export interface ArenaConfig {
+  id: ArenaId;
+  name: string;
+  emoji: string;
+  subtitle: string;
+  baseStake: number;
+  stars: number;
+  badgeText: string;
+  accentBg: string;
+  accentBorder: string;
+  aiDesc: string;
+  hintHighlight: boolean;
+}
+
+const ARENA_CONFIGS: readonly ArenaConfig[] = [
+  {
+    id: 'teahouse',
+    name: '初级茶馆',
+    emoji: '🍵',
+    subtitle: '轻松惬意 · 新手友好',
+    baseStake: 10,
+    stars: 1,
+    badgeText: '附带发光智能提示',
+    accentBg: 'from-emerald-900/90 to-teal-950/95',
+    accentBorder: 'border-emerald-400/70',
+    aiDesc: '温柔陪练 AI，附带高光智能提示助手，随时轻松摸两把！',
+    hintHighlight: true,
+  },
+  {
+    id: 'parlor',
+    name: '精英牌局',
+    emoji: '🏮',
+    subtitle: '策略博弈 · 农民协作',
+    baseStake: 25,
+    stars: 2,
+    badgeText: '智能顺子 & 队友配合',
+    accentBg: 'from-amber-900/90 to-orange-950/95',
+    accentBorder: 'border-amber-400/70',
+    aiDesc: '对手会主动拆组顺子、三带与飞机，农民还会互相让牌顶地主！',
+    hintHighlight: false,
+  },
+  {
+    id: 'champion',
+    name: '雀神擂台',
+    emoji: '👑',
+    subtitle: '高倍狂欢 · 炸弹连天',
+    baseStake: 45,
+    stars: 3,
+    badgeText: '激进抢地主 · 超高倍率',
+    accentBg: 'from-rose-900/90 to-purple-950/95',
+    accentBorder: 'border-yellow-400/80',
+    aiDesc: '高手云集！精准算牌控炸、凶猛抢地主，翻倍蜜罐币赚到手软！',
+    hintHighlight: false,
+  },
+];
+
+type Suit = '♠' | '♥' | '♣' | '♦' | 'joker';
+
+export interface Card {
+  id: string;
+  /** 3..10, 11(J), 12(Q), 13(K), 14(A), 15(2), 16(小王), 17(大王) */
+  rank: number;
+  suit: Suit;
+  label: string;
+  isRed: boolean;
+}
+
+type HandType =
+  | 'single'
+  | 'pair'
+  | 'triple'
+  | 'tripleOne'
+  | 'triplePair'
+  | 'straight'
+  | 'doubleStraight'
+  | 'plane'
+  | 'planeSingle'
+  | 'planePair'
+  | 'fourTwoSingle'
+  | 'fourTwoPair'
+  | 'bomb'
+  | 'rocket';
+
+interface HandEval {
+  type: HandType;
+  mainRank: number;
+  /** Chain length for straights/doubleStraights/planes, otherwise 1 */
+  length: number;
+  label: string;
+  isBombLike?: boolean;
+}
+
+interface CandidatePlay {
+  cards: Card[];
+  eval: HandEval;
+}
+
+type SeatIndex = 0 | 1 | 2;
+type GamePhase = 'lobby' | 'bidding' | 'playing' | 'settled';
+
+interface SeatMeta {
+  seat: SeatIndex;
+  name: string;
+  title: string;
+  emoji: string;
+  avatarBg: string;
+}
+
+interface BannerVfx {
+  id: number;
+  kind: 'bomb' | 'rocket' | 'plane' | 'straight' | 'doubleStraight' | 'fourTwo' | 'spring';
+  title: string;
+  subtitle: string;
+  emoji: string;
+  actorName: string;
+  shake: boolean;
+}
+
+interface SettlementSummary {
+  winnerTeam: 'landlord' | 'peasant';
+  playerWon: boolean;
+  playerIsLandlord: boolean;
+  baseStake: number;
+  bidScore: number;
+  bombCount: number;
+  bombMultiplier: number;
+  springType: 'none' | 'spring' | 'antiSpring';
+  springMultiplier: number;
+  roleMultiplier: number;
+  coinDelta: number;
+  actualDelta: number;
+  coinsAfter: number;
+}
+
+const RANK_LABELS: Record<number, string> = {
+  3: '3',
+  4: '4',
+  5: '5',
+  6: '6',
+  7: '7',
+  8: '8',
+  9: '9',
+  10: '10',
+  11: 'J',
+  12: 'Q',
+  13: 'K',
+  14: 'A',
+  15: '2',
+  16: '小王',
+  17: '大王',
+};
+
+const SUIT_ORDER: Record<Suit, number> = {
+  joker: 5,
+  '♠': 4,
+  '♥': 3,
+  '♣': 2,
+  '♦': 1,
+};
+
+// Seat 0 = Player (bottom), Seat 1 = Right AI, Seat 2 = Left AI (counter-clockwise)
+const AI_RIGHT_META: SeatMeta = {
+  seat: 1,
+  name: '豪爽棕熊·大壮',
+  title: '铁掌牌豪',
+  emoji: '🐻',
+  avatarBg: 'from-amber-700 to-amber-900',
+};
+
+const AI_LEFT_META: SeatMeta = {
+  seat: 2,
+  name: '算盘狐·小九',
+  title: '锦囊妙算',
+  emoji: '🦊',
+  avatarBg: 'from-orange-600 to-rose-800',
+};
+
+// ============================================================================
+// 2. Deck Creation, Shuffling & Sorting
+// ============================================================================
+
+function createDeck(): Card[] {
+  const deck: Card[] = [];
+  const suits: readonly Suit[] = ['♠', '♥', '♣', '♦'];
+  for (let rank = 3; rank <= 15; rank++) {
+    for (const suit of suits) {
+      deck.push({
+        id: `${rank}-${suit}`,
+        rank,
+        suit,
+        label: RANK_LABELS[rank],
+        isRed: suit === '♥' || suit === '♦',
+      });
+    }
+  }
+  deck.push({
+    id: '16-joker',
+    rank: 16,
+    suit: 'joker',
+    label: '小王',
+    isRed: false,
+  });
+  deck.push({
+    id: '17-joker',
+    rank: 17,
+    suit: 'joker',
+    label: '大王',
+    isRed: true,
+  });
+  return deck;
+}
+
+function shuffleDeck(deck: Card[]): Card[] {
+  const arr = [...deck];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function sortCardsDesc(cards: Card[]): Card[] {
+  return [...cards].sort((a, b) => {
+    if (b.rank !== a.rank) return b.rank - a.rank;
+    return SUIT_ORDER[b.suit] - SUIT_ORDER[a.suit];
+  });
+}
+
+function nextSeat(seat: SeatIndex): SeatIndex {
+  return ((seat + 1) % 3) as SeatIndex;
+}
+
+// ============================================================================
+// 3. Complete Authentic 54-Card 斗地主 Hand Classifier & Comparator
+// ============================================================================
+
+function countByRank(cards: Card[]): Map<number, number> {
+  const map = new Map<number, number>();
+  for (const c of cards) {
+    map.set(c.rank, (map.get(c.rank) ?? 0) + 1);
+  }
+  return map;
+}
+
+function groupByRank(cards: Card[]): Map<number, Card[]> {
+  const map = new Map<number, Card[]>();
+  for (const c of cards) {
+    const list = map.get(c.rank);
+    if (list) list.push(c);
+    else map.set(c.rank, [c]);
+  }
+  return map;
+}
+
+/**
+ * Classifies a set of played cards into all valid 斗地主 hand interpretations.
+ * Returning an array handles rare dual-interpretation hands like `4444 5555`
+ * (which can validly act as either a `planeSingle` or `fourTwoPair`).
+ */
+function classifyAllHands(cards: Card[]): HandEval[] {
+  const len = cards.length;
+  if (len === 0) return [];
+
+  const counts = countByRank(cards);
+  const ranks = Array.from(counts.keys()).sort((a, b) => a - b);
+  const results: HandEval[] = [];
+
+  // 1. Rocket (王炸)
+  if (len === 2 && counts.get(16) === 1 && counts.get(17) === 1) {
+    results.push({ type: 'rocket', mainRank: 17, length: 1, label: '王炸', isBombLike: true });
+    return results;
+  }
+
+  // 2. Single (单张)
+  if (len === 1) {
+    results.push({ type: 'single', mainRank: ranks[0], length: 1, label: '单张' });
+    return results;
+  }
+
+  // 3. Pair (对子)
+  if (len === 2 && ranks.length === 1) {
+    results.push({ type: 'pair', mainRank: ranks[0], length: 1, label: '对子' });
+    return results;
+  }
+
+  // 4. Triple (三不带)
+  if (len === 3 && ranks.length === 1) {
+    results.push({ type: 'triple', mainRank: ranks[0], length: 1, label: '三不带' });
+    return results;
+  }
+
+  // 5. Bomb (炸弹)
+  if (len === 4 && ranks.length === 1) {
+    results.push({ type: 'bomb', mainRank: ranks[0], length: 1, label: '炸弹', isBombLike: true });
+    return results;
+  }
+
+  // 6. Triple + 1 (三带一)
+  if (len === 4 && ranks.length === 2) {
+    const triRank = ranks.find((r) => counts.get(r) === 3);
+    if (triRank !== undefined) {
+      results.push({ type: 'tripleOne', mainRank: triRank, length: 1, label: '三带一' });
+      return results;
+    }
+  }
+
+  // 7. Triple + Pair (三带一对)
+  if (len === 5 && ranks.length === 2) {
+    const triRank = ranks.find((r) => counts.get(r) === 3);
+    const pairRank = ranks.find((r) => counts.get(r) === 2);
+    if (triRank !== undefined && pairRank !== undefined) {
+      results.push({ type: 'triplePair', mainRank: triRank, length: 1, label: '三带一对' });
+      return results;
+    }
+  }
+
+  // 8. Straight (顺子: 5+ consecutive singles from 3..A)
+  if (
+    len >= 5 &&
+    ranks.length === len &&
+    ranks[ranks.length - 1] <= 14 &&
+    ranks[ranks.length - 1] - ranks[0] === len - 1
+  ) {
+    results.push({
+      type: 'straight',
+      mainRank: ranks[ranks.length - 1],
+      length: len,
+      label: `顺子(${len}张)`,
+    });
+    return results;
+  }
+
+  // 9. Double Straight (连对: 3+ consecutive pairs from 3..A)
+  if (
+    len >= 6 &&
+    len % 2 === 0 &&
+    ranks.length === len / 2 &&
+    ranks[ranks.length - 1] <= 14 &&
+    ranks[ranks.length - 1] - ranks[0] === ranks.length - 1 &&
+    ranks.every((r) => counts.get(r) === 2)
+  ) {
+    results.push({
+      type: 'doubleStraight',
+      mainRank: ranks[ranks.length - 1],
+      length: ranks.length,
+      label: `连对(${ranks.length}连)`,
+    });
+    return results;
+  }
+
+  // 10. Plane without wings (飞机不带: 2+ consecutive triples from 3..A)
+  if (
+    len >= 6 &&
+    len % 3 === 0 &&
+    ranks.length === len / 3 &&
+    ranks[ranks.length - 1] <= 14 &&
+    ranks[ranks.length - 1] - ranks[0] === ranks.length - 1 &&
+    ranks.every((r) => counts.get(r) === 3)
+  ) {
+    results.push({
+      type: 'plane',
+      mainRank: ranks[ranks.length - 1],
+      length: ranks.length,
+      label: `飞机(${ranks.length}连)`,
+    });
+  }
+
+  // 11. Plane with singles (飞机带单: k consecutive triples + k single cards)
+  if (len >= 8 && len % 4 === 0) {
+    const k = len / 4;
+    let bestMain = -1;
+    for (let start = 3; start + k - 1 <= 14; start++) {
+      let ok = true;
+      for (let r = start; r < start + k; r++) {
+        if ((counts.get(r) ?? 0) < 3) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        bestMain = start + k - 1;
+      }
+    }
+    if (bestMain !== -1) {
+      results.push({
+        type: 'planeSingle',
+        mainRank: bestMain,
+        length: k,
+        label: `飞机带单(${k}连)`,
+      });
+    }
+  }
+
+  // 12. Plane with pairs (飞机带对: k consecutive triples + k pairs)
+  if (len >= 10 && len % 5 === 0) {
+    const k = len / 5;
+    let bestMain = -1;
+    for (let start = 3; start + k - 1 <= 14; start++) {
+      let ok = true;
+      for (let r = start; r < start + k; r++) {
+        if ((counts.get(r) ?? 0) < 3) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      let wingsArePairs = true;
+      for (const [r, cnt] of counts.entries()) {
+        const used = r >= start && r < start + k ? 3 : 0;
+        const rem = cnt - used;
+        if (rem % 2 !== 0) {
+          wingsArePairs = false;
+          break;
+        }
+      }
+      if (wingsArePairs) {
+        bestMain = start + k - 1;
+      }
+    }
+    if (bestMain !== -1) {
+      results.push({
+        type: 'planePair',
+        mainRank: bestMain,
+        length: k,
+        label: `飞机带对(${k}连)`,
+      });
+    }
+  }
+
+  // 13. Four + Two Singles (四带二单)
+  if (len === 6) {
+    const quadRanks = ranks.filter((r) => counts.get(r) === 4);
+    if (quadRanks.length > 0) {
+      results.push({
+        type: 'fourTwoSingle',
+        mainRank: quadRanks[quadRanks.length - 1],
+        length: 1,
+        label: '四带二',
+      });
+    }
+  }
+
+  // 14. Four + Two Pairs (四带两对)
+  if (len === 8) {
+    const quadRanks = ranks.filter((r) => counts.get(r) === 4);
+    for (let i = quadRanks.length - 1; i >= 0; i--) {
+      const qr = quadRanks[i];
+      let restAllEven = true;
+      for (const [r, cnt] of counts.entries()) {
+        const rem = r === qr ? cnt - 4 : cnt;
+        if (rem % 2 !== 0) {
+          restAllEven = false;
+          break;
+        }
+      }
+      if (restAllEven) {
+        results.push({
+          type: 'fourTwoPair',
+          mainRank: qr,
+          length: 1,
+          label: '四带两对',
+        });
+        break;
+      }
+    }
+  }
+
+  return results;
+}
+
+function canEvalBeat(play: HandEval, target: HandEval | null): boolean {
+  if (!target) return true;
+  if (play.type === 'rocket') return true;
+  if (target.type === 'rocket') return false;
+  if (play.type === 'bomb') {
+    if (target.type !== 'bomb') return true;
+    return play.mainRank > target.mainRank;
+  }
+  return (
+    play.type === target.type &&
+    play.length === target.length &&
+    play.mainRank > target.mainRank
+  );
+}
+
+function resolveValidPlay(cards: Card[], target: HandEval | null): HandEval | null {
+  const evals = classifyAllHands(cards);
+  for (const ev of evals) {
+    if (canEvalBeat(ev, target)) return ev;
+  }
+  return null;
+}
+
+// ============================================================================
+// 4. Exhaustive Move Generator (Powers Smart Hints & AI)
+// ============================================================================
+
+function pickWeakSingles(
+  byRank: Map<number, Card[]>,
+  needed: number,
+  excludeRanks: Set<number>,
+  avoidBombs = true
+): Card[] | null {
+  if (needed === 0) return [];
+  const chosen: Card[] = [];
+  const ranksAsc = Array.from(byRank.keys()).sort((a, b) => a - b);
+
+  const isRocket = byRank.has(16) && byRank.has(17);
+
+  // Priority passes: pure singles -> pairs -> triples -> bombs/rocket
+  const buckets: ((r: number, cnt: number) => boolean)[] = [
+    (r, cnt) => cnt === 1 && !(isRocket && (r === 16 || r === 17)),
+    (r, cnt) => cnt === 2 && r <= 14,
+    (r, cnt) => cnt === 2 && r > 14,
+    (_r, cnt) => cnt === 3,
+    (r, cnt) => (avoidBombs ? false : cnt === 4 || (isRocket && (r === 16 || r === 17))),
+  ];
+
+  // Track how many taken from each rank
+  const taken = new Map<number, number>();
+  for (const pred of buckets) {
+    for (const r of ranksAsc) {
+      if (excludeRanks.has(r)) continue;
+      const cards = byRank.get(r)!;
+      if (!pred(r, cards.length)) continue;
+      const already = taken.get(r) ?? 0;
+      for (let i = already; i < cards.length && chosen.length < needed; i++) {
+        chosen.push(cards[i]);
+        taken.set(r, i + 1);
+      }
+      if (chosen.length >= needed) return chosen;
+    }
+  }
+
+  // Fallback: take remaining available cards (even from bombs/rocket if forced)
+  if (chosen.length < needed) {
+    for (const r of ranksAsc) {
+      if (excludeRanks.has(r)) continue;
+      const cards = byRank.get(r)!;
+      const already = taken.get(r) ?? 0;
+      for (let i = already; i < cards.length && chosen.length < needed; i++) {
+        chosen.push(cards[i]);
+        taken.set(r, i + 1);
+      }
+      if (chosen.length >= needed) return chosen;
+    }
+  }
+
+  return chosen.length === needed ? chosen : null;
+}
+
+function pickWeakPairs(
+  byRank: Map<number, Card[]>,
+  neededPairs: number,
+  excludeRanks: Set<number>
+): Card[] | null {
+  if (neededPairs === 0) return [];
+  const chosen: Card[] = [];
+  const ranksAsc = Array.from(byRank.keys()).sort((a, b) => a - b);
+  let pairsFound = 0;
+
+  // Prefer pure pairs first, then triples, then bombs
+  const passes = [
+    (cnt: number) => cnt === 2,
+    (cnt: number) => cnt === 3,
+    (cnt: number) => cnt === 4,
+  ];
+
+  const usedCount = new Map<number, number>();
+  for (const pred of passes) {
+    for (const r of ranksAsc) {
+      if (excludeRanks.has(r)) continue;
+      const cards = byRank.get(r)!;
+      if (!pred(cards.length)) continue;
+      let used = usedCount.get(r) ?? 0;
+      while (cards.length - used >= 2 && pairsFound < neededPairs) {
+        chosen.push(cards[used], cards[used + 1]);
+        used += 2;
+        usedCount.set(r, used);
+        pairsFound++;
+      }
+      if (pairsFound >= neededPairs) return chosen;
+    }
+  }
+
+  return pairsFound === neededPairs ? chosen : null;
+}
+
+function findAllBeatingPlays(hand: Card[], target: HandEval): CandidatePlay[] {
+  const byRank = groupByRank(hand);
+  const ranksAsc = Array.from(byRank.keys()).sort((a, b) => a - b);
+  const candidates: CandidatePlay[] = [];
+
+  const pushIfValid = (cards: Card[]) => {
+    const ev = resolveValidPlay(cards, target);
+    if (ev) {
+      candidates.push({ cards: sortCardsDesc(cards), eval: ev });
+    }
+  };
+
+  if (target.type === 'rocket') {
+    return [];
+  }
+
+  // 1. Same-type higher plays (when target is not a bomb)
+  if (target.type !== 'bomb') {
+    switch (target.type) {
+      case 'single': {
+        // Order: pure singles first (least disruptive), then pairs, triples, bombs
+        const nonBombs = ranksAsc.filter((r) => r > target.mainRank);
+        const ordered = [
+          ...nonBombs.filter((r) => byRank.get(r)!.length === 1),
+          ...nonBombs.filter((r) => byRank.get(r)!.length === 2),
+          ...nonBombs.filter((r) => byRank.get(r)!.length === 3),
+          ...nonBombs.filter((r) => byRank.get(r)!.length === 4),
+        ];
+        for (const r of ordered) {
+          pushIfValid([byRank.get(r)![0]]);
+        }
+        break;
+      }
+      case 'pair': {
+        const eligible = ranksAsc.filter((r) => r > target.mainRank && byRank.get(r)!.length >= 2);
+        const ordered = [
+          ...eligible.filter((r) => byRank.get(r)!.length === 2),
+          ...eligible.filter((r) => byRank.get(r)!.length === 3),
+          ...eligible.filter((r) => byRank.get(r)!.length === 4),
+        ];
+        for (const r of ordered) {
+          pushIfValid(byRank.get(r)!.slice(0, 2));
+        }
+        break;
+      }
+      case 'triple': {
+        for (const r of ranksAsc) {
+          if (r > target.mainRank && byRank.get(r)!.length >= 3) {
+            pushIfValid(byRank.get(r)!.slice(0, 3));
+          }
+        }
+        break;
+      }
+      case 'tripleOne': {
+        for (const r of ranksAsc) {
+          if (r > target.mainRank && byRank.get(r)!.length >= 3) {
+            const wing = pickWeakSingles(byRank, 1, new Set([r]));
+            if (wing) pushIfValid([...byRank.get(r)!.slice(0, 3), ...wing]);
+          }
+        }
+        break;
+      }
+      case 'triplePair': {
+        for (const r of ranksAsc) {
+          if (r > target.mainRank && byRank.get(r)!.length >= 3) {
+            const wing = pickWeakPairs(byRank, 1, new Set([r]));
+            if (wing) pushIfValid([...byRank.get(r)!.slice(0, 3), ...wing]);
+          }
+        }
+        break;
+      }
+      case 'straight': {
+        const len = target.length;
+        for (let maxR = target.mainRank + 1; maxR <= 14; maxR++) {
+          const start = maxR - len + 1;
+          if (start < 3) continue;
+          const cards: Card[] = [];
+          let ok = true;
+          for (let r = start; r <= maxR; r++) {
+            const group = byRank.get(r);
+            if (!group || group.length < 1) {
+              ok = false;
+              break;
+            }
+            cards.push(group[0]);
+          }
+          if (ok) pushIfValid(cards);
+        }
+        break;
+      }
+      case 'doubleStraight': {
+        const len = target.length;
+        for (let maxR = target.mainRank + 1; maxR <= 14; maxR++) {
+          const start = maxR - len + 1;
+          if (start < 3) continue;
+          const cards: Card[] = [];
+          let ok = true;
+          for (let r = start; r <= maxR; r++) {
+            const group = byRank.get(r);
+            if (!group || group.length < 2) {
+              ok = false;
+              break;
+            }
+            cards.push(group[0], group[1]);
+          }
+          if (ok) pushIfValid(cards);
+        }
+        break;
+      }
+      case 'plane':
+      case 'planeSingle':
+      case 'planePair': {
+        const k = target.length;
+        for (let maxR = target.mainRank + 1; maxR <= 14; maxR++) {
+          const start = maxR - k + 1;
+          if (start < 3) continue;
+          const core: Card[] = [];
+          const coreSet = new Set<number>();
+          let ok = true;
+          for (let r = start; r <= maxR; r++) {
+            const group = byRank.get(r);
+            if (!group || group.length < 3) {
+              ok = false;
+              break;
+            }
+            core.push(group[0], group[1], group[2]);
+            coreSet.add(r);
+          }
+          if (!ok) continue;
+          if (target.type === 'plane') {
+            pushIfValid(core);
+          } else if (target.type === 'planeSingle') {
+            const wings = pickWeakSingles(byRank, k, coreSet);
+            if (wings) pushIfValid([...core, ...wings]);
+          } else {
+            const wings = pickWeakPairs(byRank, k, coreSet);
+            if (wings) pushIfValid([...core, ...wings]);
+          }
+        }
+        break;
+      }
+      case 'fourTwoSingle': {
+        for (const r of ranksAsc) {
+          if (r > target.mainRank && byRank.get(r)!.length === 4) {
+            const wings = pickWeakSingles(byRank, 2, new Set([r]));
+            if (wings) pushIfValid([...byRank.get(r)!, ...wings]);
+          }
+        }
+        break;
+      }
+      case 'fourTwoPair': {
+        for (const r of ranksAsc) {
+          if (r > target.mainRank && byRank.get(r)!.length === 4) {
+            const wings = pickWeakPairs(byRank, 2, new Set([r]));
+            if (wings) pushIfValid([...byRank.get(r)!, ...wings]);
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // 2. Bombs
+  for (const r of ranksAsc) {
+    if (byRank.get(r)!.length === 4) {
+      if (target.type !== 'bomb' || r > target.mainRank) {
+        pushIfValid(byRank.get(r)!);
+      }
+    }
+  }
+
+  // 3. Rocket
+  if (byRank.has(16) && byRank.has(17)) {
+    pushIfValid([byRank.get(17)![0], byRank.get(16)![0]]);
+  }
+
+  return candidates;
+}
+
+/**
+ * Generates prioritized smart leading plays (used both for Player "Hint" when leading
+ * and for AI leading logic).
+ */
+function generateLeadingPlays(hand: Card[]): CandidatePlay[] {
+  if (hand.length === 0) return [];
+  const results: CandidatePlay[] = [];
+  const seenKeys = new Set<string>();
+
+  const addCandidate = (cards: Card[]) => {
+    const sorted = sortCardsDesc(cards);
+    const key = sorted.map((c) => c.id).join(',');
+    if (seenKeys.has(key)) return;
+    const ev = resolveValidPlay(sorted, null);
+    if (ev) {
+      seenKeys.add(key);
+      results.push({ cards: sorted, eval: ev });
+    }
+  };
+
+  // First check if the ENTIRE hand can be played in one go!
+  const wholeEval = resolveValidPlay(hand, null);
+  if (wholeEval) {
+    addCandidate(hand);
+  }
+
+  const byRank = groupByRank(hand);
+  const ranksAsc = Array.from(byRank.keys()).sort((a, b) => a - b);
+
+  // 1. Planes (with wings or pure)
+  const tripleRanks = ranksAsc.filter((r) => r <= 14 && byRank.get(r)!.length === 3);
+  for (let i = 0; i < tripleRanks.length; i++) {
+    let j = i;
+    while (j + 1 < tripleRanks.length && tripleRanks[j + 1] === tripleRanks[j] + 1) {
+      j++;
+    }
+    const runLen = j - i + 1;
+    if (runLen >= 2) {
+      const core: Card[] = [];
+      const coreSet = new Set<number>();
+      for (let m = i; m <= j; m++) {
+        core.push(...byRank.get(tripleRanks[m])!.slice(0, 3));
+        coreSet.add(tripleRanks[m]);
+      }
+      const singleWings = pickWeakSingles(byRank, runLen, coreSet, true);
+      if (singleWings) addCandidate([...core, ...singleWings]);
+      const pairWings = pickWeakPairs(byRank, runLen, coreSet);
+      if (pairWings) addCandidate([...core, ...pairWings]);
+      addCandidate(core);
+      i = j;
+    }
+  }
+
+  // 2. Double Straights (连对, 3+ consecutive pairs)
+  const pairUpRanks = ranksAsc.filter(
+    (r) => r <= 14 && byRank.get(r)!.length >= 2 && byRank.get(r)!.length < 4
+  );
+  for (let i = 0; i < pairUpRanks.length; i++) {
+    let j = i;
+    while (j + 1 < pairUpRanks.length && pairUpRanks[j + 1] === pairUpRanks[j] + 1) {
+      j++;
+    }
+    if (j - i + 1 >= 3) {
+      const cards: Card[] = [];
+      for (let m = i; m <= j; m++) {
+        cards.push(...byRank.get(pairUpRanks[m])!.slice(0, 2));
+      }
+      addCandidate(cards);
+      i = j;
+    }
+  }
+
+  // 3. Straights (顺子, 5+ consecutive ranks, avoiding bombs)
+  const straightRanks = ranksAsc.filter((r) => r <= 14 && byRank.get(r)!.length < 4);
+  for (let i = 0; i < straightRanks.length; i++) {
+    let j = i;
+    while (j + 1 < straightRanks.length && straightRanks[j + 1] === straightRanks[j] + 1) {
+      j++;
+    }
+    if (j - i + 1 >= 5) {
+      const cards: Card[] = [];
+      for (let m = i; m <= j; m++) {
+        cards.push(byRank.get(straightRanks[m])![0]);
+      }
+      addCandidate(cards);
+      i = j;
+    }
+  }
+
+  // 4. Triples + weak single/pair
+  for (const r of tripleRanks) {
+    const core = byRank.get(r)!.slice(0, 3);
+    const singleW = pickWeakSingles(byRank, 1, new Set([r]), true);
+    if (singleW && singleW[0].rank <= 13) addCandidate([...core, ...singleW]);
+    const pairW = pickWeakPairs(byRank, 1, new Set([r]));
+    if (pairW && pairW[0].rank <= 12) addCandidate([...core, ...pairW]);
+    addCandidate(core);
+  }
+
+  // 5. Pure pairs (ascending)
+  for (const r of ranksAsc) {
+    if (byRank.get(r)!.length === 2) {
+      addCandidate(byRank.get(r)!);
+    }
+  }
+
+  // 6. Pure singles (ascending)
+  for (const r of ranksAsc) {
+    if (byRank.get(r)!.length === 1) {
+      addCandidate(byRank.get(r)!);
+    }
+  }
+
+  // 7. Bombs / Rocket (last resort when leading)
+  for (const r of ranksAsc) {
+    if (byRank.get(r)!.length === 4) {
+      addCandidate(byRank.get(r)!);
+    }
+  }
+  if (byRank.has(16) && byRank.has(17)) {
+    addCandidate([byRank.get(17)![0], byRank.get(16)![0]]);
+  }
+
+  // Fallback: single lowest card
+  if (results.length === 0) {
+    addCandidate([hand[hand.length - 1]]);
+  }
+
+  return results;
+}
+
+// ============================================================================
+// 5. Arena-Aware Furry AI Brain (Bidding + Playing + Peasant Cooperation)
+// ============================================================================
+
+function evaluateHandStrength(hand: Card[]): number {
+  const byRank = groupByRank(hand);
+  let score = 0;
+
+  if (byRank.has(17)) score += 4.2;
+  if (byRank.has(16)) score += 3.0;
+  if (byRank.has(16) && byRank.has(17)) score += 3.0; // Rocket synergy
+
+  const twos = byRank.get(15)?.length ?? 0;
+  score += twos * 2.2;
+
+  const aces = byRank.get(14)?.length ?? 0;
+  score += aces * 0.85;
+
+  const kings = byRank.get(13)?.length ?? 0;
+  score += kings * 0.4;
+
+  let isolatedLowSingles = 0;
+  for (const [r, cards] of byRank.entries()) {
+    if (cards.length === 4) score += 4.5;
+    else if (cards.length === 3 && r >= 10) score += 1.2;
+    else if (cards.length === 1 && r <= 9) isolatedLowSingles++;
+  }
+  score -= Math.max(0, isolatedLowSingles - 3) * 0.45;
+
+  return score;
+}
+
+function decideAiBid(hand: Card[], currentHighBid: number, arena: ArenaId): number {
+  const score = evaluateHandStrength(hand);
+
+  if (arena === 'teahouse') {
+    // Gentle AI: lets player grab landlord more easily
+    if (score >= 13.5 && currentHighBid < 3) return 3;
+    if (score >= 10.5 && currentHighBid < 2) return 2;
+    if (score >= 8.0 && currentHighBid < 1) return 1;
+    return 0;
+  }
+
+  if (arena === 'parlor') {
+    if (score >= 11.5 && currentHighBid < 3) return 3;
+    if (score >= 8.8 && currentHighBid < 2) return 2;
+    if (score >= 6.4 && currentHighBid < 1) return 1;
+    return 0;
+  }
+
+  // Champion: aggressive bidding!
+  if (score >= 9.8 && currentHighBid < 3) return 3;
+  if (score >= 7.2 && currentHighBid < 2) return 2;
+  if (score >= 5.2 && currentHighBid < 1) return 1;
+  return 0;
+}
+
+function decideAiPlay(params: {
+  seat: SeatIndex;
+  hand: Card[];
+  target: HandEval | null;
+  lastPlaySeat: SeatIndex | null;
+  landlordSeat: SeatIndex;
+  handCounts: [number, number, number];
+  arena: ArenaId;
+}): CandidatePlay | null {
+  const { seat, hand, target, lastPlaySeat, landlordSeat, handCounts, arena } = params;
+  const isLandlord = seat === landlordSeat;
+  const enemyCounts = ([0, 1, 2] as SeatIndex[])
+    .filter((s) => (isLandlord ? s !== landlordSeat : s === landlordSeat))
+    .map((s) => handCounts[s]);
+  const minEnemyCards = Math.min(...enemyCounts);
+  const teammateSeat = !isLandlord
+    ? (([0, 1, 2] as SeatIndex[]).find((s) => s !== seat && s !== landlordSeat) ?? null)
+    : null;
+  const teammateCards = teammateSeat !== null ? handCounts[teammateSeat] : 99;
+
+  // --- CASE A: LEADING A FRESH TRICK ---
+  if (!target) {
+    const leading = generateLeadingPlays(hand);
+    if (leading.length === 0) return null;
+
+    // Immediate win if entire hand is one valid play!
+    if (leading[0].cards.length === hand.length) {
+      return leading[0];
+    }
+
+    // Teahouse: simple friendly opening (smallest single/pair/simple combo)
+    if (arena === 'teahouse') {
+      const nonBomb = leading.filter((c) => !c.eval.isBombLike);
+      const pool = nonBomb.length > 0 ? nonBomb : leading;
+      // Pick a small safe lead
+      const simple = pool.find(
+        (c) =>
+          (c.eval.type === 'single' ||
+            c.eval.type === 'pair' ||
+            c.eval.type === 'tripleOne' ||
+            c.eval.type === 'straight') &&
+          c.eval.mainRank <= 12
+      );
+      return simple ?? pool[pool.length - 1];
+    }
+
+    // Parlor & Champion: Peasant feeds teammate who has 1 or 2 cards!
+    if (!isLandlord && teammateCards === 1) {
+      const lowSingle = leading.find((c) => c.eval.type === 'single' && c.eval.mainRank <= 10);
+      if (lowSingle) return lowSingle;
+    }
+    if (!isLandlord && teammateCards === 2) {
+      const lowPair = leading.find((c) => c.eval.type === 'pair' && c.eval.mainRank <= 11);
+      if (lowPair) return lowPair;
+    }
+
+    // If enemy has only 1 card left, avoid leading small singles!
+    if (minEnemyCards === 1) {
+      const multi = leading.find((c) => !c.eval.isBombLike && c.cards.length >= 2);
+      if (multi) return multi;
+      // Otherwise lead highest non-bomb single to pressure!
+      const singles = leading.filter((c) => c.eval.type === 'single');
+      if (singles.length > 0) return singles[singles.length - 1];
+    }
+
+    // Prefer unloading multi-card combos (planes, double straights, straights, triple+wings)
+    const combo = leading.find(
+      (c) =>
+        !c.eval.isBombLike &&
+        (c.eval.type === 'planeSingle' ||
+          c.eval.type === 'planePair' ||
+          c.eval.type === 'plane' ||
+          c.eval.type === 'doubleStraight' ||
+          c.eval.type === 'straight' ||
+          c.eval.type === 'tripleOne' ||
+          c.eval.type === 'triplePair') &&
+        c.eval.mainRank <= 13
+    );
+    if (combo) return combo;
+
+    // Otherwise smallest non-bomb pair or single
+    const lowNonBomb = leading.find((c) => !c.eval.isBombLike && c.eval.mainRank <= 13);
+    return lowNonBomb ?? leading[0];
+  }
+
+  // --- CASE B: FOLLOWING AN EXISTING TRICK ---
+  const beating = findAllBeatingPlays(hand, target);
+  if (beating.length === 0) return null;
+
+  // Immediate win! Always take it!
+  const winningPlay = beating.find((c) => c.cards.length === hand.length);
+  if (winningPlay) return winningPlay;
+
+  const lastWasTeammate =
+    !isLandlord && lastPlaySeat !== null && lastPlaySeat !== landlordSeat && lastPlaySeat !== seat;
+
+  // Peasant Cooperation in Parlor & Champion!
+  if (lastWasTeammate && arena !== 'teahouse') {
+    // Let teammate keep control if they played high, bombed, or are nearly out
+    if (
+      target.isBombLike ||
+      target.mainRank >= 12 ||
+      teammateCards <= 5 ||
+      (arena === 'parlor' && target.mainRank >= 10)
+    ) {
+      return null;
+    }
+    // In Champion, only overtake teammate's low single if next seat is Landlord and we want to block
+    const nextIsLandlord = nextSeat(seat) === landlordSeat;
+    if (arena === 'champion' && nextIsLandlord && target.type === 'single' && target.mainRank <= 9) {
+      const blocker = beating.find(
+        (c) => c.eval.type === 'single' && c.eval.mainRank >= 12 && c.eval.mainRank <= 15
+      );
+      if (blocker) return blocker;
+    }
+    return null;
+  }
+
+  const normalPlays = beating.filter((c) => !c.eval.isBombLike);
+  const bombPlays = beating.filter((c) => c.eval.isBombLike);
+
+  // If we have normal (non-bomb) plays
+  if (normalPlays.length > 0) {
+    // In Champion: if next player is Landlord and enemy is dangerously low, block with a strong card
+    if (arena === 'champion' && minEnemyCards <= 3 && target.type === 'single') {
+      const strongBlocker = normalPlays[normalPlays.length - 1];
+      return strongBlocker;
+    }
+
+    // Avoid wasting 2 or Jokers on trivial early tricks in Teahouse
+    const first = normalPlays[0];
+    if (
+      arena === 'teahouse' &&
+      !lastWasTeammate &&
+      target.type === 'single' &&
+      target.mainRank <= 10 &&
+      first.eval.mainRank >= 16 &&
+      minEnemyCards > 6
+    ) {
+      return null;
+    }
+
+    // In Parlor/Champion, avoid breaking a bomb just to play a single/pair unless enemy <= 4 cards
+    if (arena !== 'teahouse' && minEnemyCards > 4) {
+      const byRank = groupByRank(hand);
+      const nonBreaking = normalPlays.find((c) => {
+        if (c.eval.type === 'single' || c.eval.type === 'pair') {
+          return (byRank.get(c.eval.mainRank)?.length ?? 0) < 4;
+        }
+        return true;
+      });
+      if (nonBreaking) return nonBreaking;
+      return null;
+    }
+
+    return first;
+  }
+
+  // Only Bomb / Rocket options remain
+  if (bombPlays.length > 0) {
+    if (arena === 'teahouse') {
+      // Gentle AI only bombs if enemy is almost out or 35% fun chance when target is big
+      if (minEnemyCards <= 4 || (target.mainRank >= 15 && Math.random() < 0.35)) {
+        return bombPlays[0];
+      }
+      return null;
+    }
+
+    if (arena === 'parlor') {
+      if (
+        minEnemyCards <= 7 ||
+        target.type === 'bomb' ||
+        target.type === 'plane' ||
+        target.type === 'planeSingle' ||
+        target.type === 'planePair' ||
+        hand.length <= 6
+      ) {
+        return bombPlays[0];
+      }
+      return null;
+    }
+
+    // Champion: aggressive bomb calculation & multiplier chasing!
+    if (
+      minEnemyCards <= 9 ||
+      target.type === 'bomb' ||
+      target.mainRank >= 14 ||
+      target.length >= 3 ||
+      hand.length <= 8
+    ) {
+      return bombPlays[0];
+    }
+  }
+
+  return null;
+}
+
+// ============================================================================
+// 6. Visual Subcomponents (Playing Cards, Card Backs, VFX Banner)
+// ============================================================================
+
+function PlayingCardView({
+  card,
+  selected = false,
+  compact = false,
+  mini = false,
+  interactive = false,
+  highlighted = false,
+  style,
+  onPointerDown,
+  onPointerEnter,
+}: {
+  card: Card;
+  selected?: boolean;
+  compact?: boolean;
+  mini?: boolean;
+  interactive?: boolean;
+  highlighted?: boolean;
+  style?: React.CSSProperties;
+  onPointerDown?: () => void;
+  onPointerEnter?: () => void;
+}) {
+  const isJoker = card.suit === 'joker';
+  const colorClass = card.isRed ? 'text-rose-600' : 'text-slate-900';
+
+  if (mini) {
+    return (
+      <div
+        className={`relative flex flex-col items-center justify-center rounded-md border border-[#8a6d43] bg-gradient-to-b from-[#fffdf7] to-[#f4ebd9] shadow-sm select-none ${
+          isJoker
+            ? 'h-11 w-8 px-0.5'
+            : 'h-11 w-8'
+        }`}
+        style={style}
+      >
+        {isJoker ? (
+          <>
+            <span className={`text-[10px] font-black leading-none ${colorClass}`}>
+              {card.rank === 17 ? '大' : '小'}
+            </span>
+            <span className="text-[11px] leading-none">{card.rank === 17 ? '👑' : '🃏'}</span>
+          </>
+        ) : (
+          <>
+            <span className={`text-[11px] font-black leading-none ${colorClass}`}>
+              {card.label}
+            </span>
+            <span className={`text-[11px] leading-none ${colorClass}`}>{card.suit}</span>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  if (compact) {
+    return (
+      <div
+        className={`relative flex flex-col justify-between rounded-lg border-2 border-[#6e5230] bg-gradient-to-b from-[#fffef9] to-[#f3ead6] p-1 shadow-[0_3px_6px_rgba(0,0,0,0.35)] select-none ${
+          isJoker ? 'h-[72px] w-[50px]' : 'h-[72px] w-[50px]'
+        }`}
+        style={style}
+      >
+        <div className={`flex flex-col items-center self-start leading-none ${colorClass}`}>
+          {isJoker ? (
+            <span className="text-[10px] font-black tracking-tighter">
+              {card.rank === 17 ? '大王' : '小王'}
+            </span>
+          ) : (
+            <>
+              <span className="text-xs font-black">{card.label}</span>
+              <span className="text-[11px]">{card.suit}</span>
+            </>
+          )}
+        </div>
+        <div className={`self-center text-xl leading-none ${colorClass}`}>
+          {isJoker ? (card.rank === 17 ? '👑' : '🎭') : card.suit}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => {
+        if (!interactive) return;
+        e.preventDefault();
+        onPointerDown?.();
+      }}
+      onPointerEnter={() => {
+        if (!interactive) return;
+        onPointerEnter?.();
+      }}
+      style={style}
+      className={`group relative flex h-[106px] w-[72px] shrink-0 flex-col justify-between rounded-xl border-2 bg-gradient-to-b from-[#fffef9] via-[#fffaf0] to-[#efe3c8] p-1.5 text-left select-none transition-[transform,box-shadow,border-color] duration-150 sm:h-[116px] sm:w-[78px] ${
+        selected
+          ? '-translate-y-[14px] border-amber-400 shadow-[0_12px_20px_rgba(251,191,36,0.45),0_0_0_2px_rgba(251,191,36,0.9)]'
+          : highlighted
+            ? '-translate-y-[5px] border-emerald-400 shadow-[0_6px_14px_rgba(52,211,153,0.4)]'
+            : 'border-[#7c5d37] shadow-[0_5px_10px_rgba(0,0,0,0.42)] hover:-translate-y-[4px]'
+      } ${interactive ? 'cursor-pointer' : 'cursor-default'}`}
+    >
+      {/* Top-Left Pip */}
+      <div className={`flex flex-col items-center self-start leading-none ${colorClass}`}>
+        {isJoker ? (
+          <div className="flex flex-col items-center text-[11px] font-black leading-[1.05]">
+            <span>{card.rank === 17 ? '大' : '小'}</span>
+            <span>王</span>
+          </div>
+        ) : (
+          <>
+            <span className="text-sm font-black tracking-tight sm:text-base">{card.label}</span>
+            <span className="text-xs sm:text-sm">{card.suit}</span>
+          </>
+        )}
+      </div>
+
+      {/* Center Art */}
+      <div className="pointer-events-none flex flex-1 items-center justify-center">
+        {isJoker ? (
+          <div
+            className={`flex flex-col items-center ${
+              card.rank === 17 ? 'text-rose-500' : 'text-slate-700'
+            }`}
+          >
+            <span className="text-2xl sm:text-3xl">{card.rank === 17 ? '👑' : '🃏'}</span>
+            <span className="text-[9px] font-bold tracking-widest opacity-80">JOKER</span>
+          </div>
+        ) : (
+          <span className={`text-2xl opacity-90 sm:text-3xl ${colorClass}`}>{card.suit}</span>
+        )}
+      </div>
+
+      {/* Bottom-Right Tiny Corner */}
+      {!isJoker && (
+        <div
+          className={`self-end rotate-180 text-[10px] font-bold leading-none opacity-65 ${colorClass}`}
+        >
+          {card.label}
+          {card.suit}
+        </div>
+      )}
+
+      {/* Subtle golden sheen when selected */}
+      {selected && (
+        <div className="pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-tr from-amber-300/10 via-transparent to-yellow-200/25" />
+      )}
+    </button>
+  );
+}
+
+function CardBackMini({ count }: { count: number }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className="relative flex h-11 w-8 items-center justify-center rounded-md border-2 border-amber-300/80 bg-gradient-to-br from-rose-700 via-red-800 to-amber-900 shadow-md">
+        <div className="flex h-8 w-5 items-center justify-center rounded-sm border border-amber-200/40 bg-red-950/40 text-xs">
+          🐾
+        </div>
+      </div>
+      <div className="flex flex-col">
+        <span
+          className={`text-sm font-black leading-none ${
+            count <= 2 ? 'animate-pulse text-rose-300' : 'text-amber-100'
+          }`}
+        >
+          {count} 张
+        </span>
+        {count <= 2 && count > 0 && (
+          <span className="mt-0.5 rounded bg-rose-600/90 px-1 py-0.5 text-[9px] font-black text-white">
+            {count === 1 ? '报单!' : '报双!'}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const VFX_PARTICLES = [
+  { left: '12%', top: '28%', delay: '0ms', emoji: '✨' },
+  { left: '24%', top: '65%', delay: '60ms', emoji: '💥' },
+  { left: '36%', top: '20%', delay: '120ms', emoji: '⭐' },
+  { left: '50%', top: '16%', delay: '40ms', emoji: '🔥' },
+  { left: '65%', top: '22%', delay: '90ms', emoji: '✨' },
+  { left: '78%', top: '62%', delay: '140ms', emoji: '💫' },
+  { left: '86%', top: '30%', delay: '70ms', emoji: '🌟' },
+  { left: '42%', top: '74%', delay: '110ms', emoji: '⚡' },
+  { left: '58%', top: '72%', delay: '50ms', emoji: '✨' },
+];
+
+function DramaticVfxOverlay({ banner }: { banner: BannerVfx | null }) {
+  if (!banner) return null;
+
+  const themeMap: Record<BannerVfx['kind'], string> = {
+    rocket: 'from-fuchsia-600 via-amber-400 to-rose-600 border-yellow-200',
+    bomb: 'from-orange-600 via-red-600 to-amber-500 border-amber-200',
+    plane: 'from-sky-500 via-cyan-400 to-indigo-600 border-cyan-100',
+    straight: 'from-emerald-500 via-teal-400 to-amber-400 border-emerald-100',
+    doubleStraight: 'from-violet-500 via-fuchsia-500 to-pink-500 border-pink-100',
+    fourTwo: 'from-amber-500 via-orange-500 to-rose-500 border-amber-100',
+    spring: 'from-pink-500 via-rose-400 to-amber-300 border-pink-100',
+  };
+
+  return (
+    <div
+      key={banner.id}
+      className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden"
+    >
+      {/* Flash backdrop for bombs & rockets */}
+      {(banner.kind === 'bomb' || banner.kind === 'rocket') && (
+        <div className="landlord-flash absolute inset-0 bg-gradient-to-r from-amber-500/30 via-rose-500/35 to-amber-500/30" />
+      )}
+
+      {/* Particle Bursts */}
+      {VFX_PARTICLES.map((p, idx) => (
+        <span
+          key={idx}
+          className="landlord-particle absolute text-2xl sm:text-3xl"
+          style={{ left: p.left, top: p.top, animationDelay: p.delay }}
+        >
+          {banner.kind === 'rocket'
+            ? idx % 2 === 0
+              ? '🚀'
+              : '🌟'
+            : banner.kind === 'bomb'
+              ? idx % 2 === 0
+                ? '💥'
+                : '🔥'
+              : banner.kind === 'plane'
+                ? idx % 2 === 0
+                  ? '✈️'
+                  : '💨'
+                : p.emoji}
+        </span>
+      ))}
+
+      {/* Main Banner Ribbon */}
+      <div
+        className={`landlord-banner-pop relative flex flex-col items-center rounded-2xl border-2 bg-gradient-to-r px-8 py-3.5 text-center shadow-[0_14px_38px_rgba(0,0,0,0.65)] ${themeMap[banner.kind]}`}
+      >
+        <div className="flex items-center gap-2 text-2xl font-black tracking-wider text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)] sm:text-3xl">
+          <span>{banner.emoji}</span>
+          <span>{banner.title}</span>
+          <span>{banner.emoji}</span>
+        </div>
+        <div className="mt-1 rounded-full bg-black/35 px-3 py-0.5 text-xs font-bold text-amber-100">
+          {banner.actorName} · {banner.subtitle}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 7. Main Modal Component
+// ============================================================================
+
+export function FurryLandlordModal({
+  open,
+  character,
+  onClose,
+}: {
+  open: boolean;
+  character: CharacterConfig;
+  onClose: () => void;
+}) {
+  // Wallet & Session Stats
+  const [coins, setCoins] = useState<number>(0);
+  const [arenaId, setArenaId] = useState<ArenaId>('teahouse');
+  const [phase, setPhase] = useState<GamePhase>('lobby');
+  const [showRules, setShowRules] = useState<boolean>(false);
+  const [sessionStats, setSessionStats] = useState({ games: 0, wins: 0, streak: 0, netCoins: 0 });
+
+  // Match State
+  const [hands, setHands] = useState<[Card[], Card[], Card[]]>([[], [], []]);
+  const [bottomCards, setBottomCards] = useState<Card[]>([]);
+  const [bottomRevealed, setBottomRevealed] = useState<boolean>(false);
+  const [currentTurn, setCurrentTurn] = useState<SeatIndex>(0);
+  const [firstBidder, setFirstBidder] = useState<SeatIndex>(0);
+  const [bidTurnsDone, setBidTurnsDone] = useState<number>(0);
+  const [highestBid, setHighestBid] = useState<number>(0);
+  const [highestBidder, setHighestBidder] = useState<SeatIndex | null>(null);
+  const [landlordSeat, setLandlordSeat] = useState<SeatIndex | null>(null);
+
+  // Trick State
+  const [lastPlay, setLastPlay] = useState<HandEval | null>(null);
+  const [lastPlaySeat, setLastPlaySeat] = useState<SeatIndex | null>(null);
+  const [passCount, setPassCount] = useState<number>(0);
+  const [tablePlays, setTablePlays] = useState<[Card[] | 'pass' | null, Card[] | 'pass' | null, Card[] | 'pass' | null]>([
+    null,
+    null,
+    null,
+  ]);
+  const [seatBubbles, setSeatBubbles] = useState<[string | null, string | null, string | null]>([
+    null,
+    null,
+    null,
+  ]);
+  const [playCounts, setPlayCounts] = useState<[number, number, number]>([0, 0, 0]);
+  const [bombCount, setBombCount] = useState<number>(0);
+
+  // Player Selection, Drag-Select, Smart Hint & Toast
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [hintIndex, setHintIndex] = useState<number>(0);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [vfxBanner, setVfxBanner] = useState<BannerVfx | null>(null);
+  const [tableShaking, setTableShaking] = useState<boolean>(false);
+  const [settlement, setSettlement] = useState<SettlementSummary | null>(null);
+  const [turnTransitioning, setTurnTransitioning] = useState<boolean>(false);
+
+  // Refs for timers, drag selection & stale-callback prevention
+  const timersRef = useRef<number[]>([]);
+  const matchIdRef = useRef<number>(0);
+  const dragModeRef = useRef<'add' | 'remove' | null>(null);
+  const vfxIdRef = useRef<number>(0);
+
+  const arena = useMemo(
+    () => ARENA_CONFIGS.find((a) => a.id === arenaId) ?? ARENA_CONFIGS[0],
+    [arenaId]
+  );
+
+  const playerSpeciesEmoji = useMemo(() => {
+    return SPECIES_OPTIONS.find((s) => s.id === character.species)?.emoji ?? '🦊';
+  }, [character.species]);
+
+  const seatMetas = useMemo<[SeatMeta, SeatMeta, SeatMeta]>(
+    () => [
+      {
+        seat: 0,
+        name: character.nickname || '东东旅人',
+        title: '牌桌主角',
+        emoji: playerSpeciesEmoji,
+        avatarBg: 'from-emerald-600 to-teal-800',
+      },
+      AI_RIGHT_META,
+      AI_LEFT_META,
+    ],
+    [character.nickname, playerSpeciesEmoji]
+  );
+
+  const clearTimers = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  const flashToast = useCallback(
+    (msg: string, durationMs = 2200) => {
+      setToastMsg(msg);
+      schedule(() => {
+        setToastMsg((curr) => (curr === msg ? null : curr));
+      }, durationMs);
+    },
+    [schedule]
+  );
+
+  const triggerVfx = useCallback(
+    (
+      kind: BannerVfx['kind'],
+      title: string,
+      subtitle: string,
+      emoji: string,
+      actorName: string,
+      shake = false
+    ) => {
+      vfxIdRef.current += 1;
+      const id = vfxIdRef.current;
+      setVfxBanner({ id, kind, title, subtitle, emoji, actorName, shake });
+      if (shake) {
+        setTableShaking(true);
+        schedule(() => setTableShaking(false), 520);
+      }
+      schedule(() => {
+        setVfxBanner((curr) => (curr && curr.id === id ? null : curr));
+      }, 1650);
+    },
+    [schedule]
+  );
+
+  // Sync wallet & clean up when modal opens/closes
+  useEffect(() => {
+    if (open) {
+      setCoins(getTownHoneyCoins());
+    } else {
+      matchIdRef.current += 1;
+      clearTimers();
+      setPhase('lobby');
+      setSettlement(null);
+      setVfxBanner(null);
+      setSelectedIds(new Set());
+      setTurnTransitioning(false);
+    }
+  }, [open, clearTimers]);
+
+  // Global pointer-up listener to end drag-select cleanly
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerUp = () => {
+      dragModeRef.current = null;
+    };
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => window.removeEventListener('pointerup', handlePointerUp);
+  }, [open]);
+
+  // Escape key closes modal
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        soundEngine.playClick();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  // Cleanup timers on unmount
+  useEffect(() => () => clearTimers(), [clearTimers]);
+
+  // ==========================================================================
+  // Start / Deal a New Match
+  // ==========================================================================
+
+  const startNewMatch = useCallback(
+    (targetArenaId?: ArenaId, forcedFirstBidder?: SeatIndex) => {
+      const activeArena = targetArenaId ?? arenaId;
+      if (targetArenaId) setArenaId(targetArenaId);
+      clearTimers();
+      matchIdRef.current += 1;
+
+      const deck = shuffleDeck(createDeck());
+      const h0 = sortCardsDesc(deck.slice(0, 17));
+      const h1 = sortCardsDesc(deck.slice(17, 34));
+      const h2 = sortCardsDesc(deck.slice(34, 51));
+      const bottom = sortCardsDesc(deck.slice(51, 54));
+
+      const starter: SeatIndex =
+        forcedFirstBidder !== undefined
+          ? forcedFirstBidder
+          : (Math.floor(Math.random() * 3) as SeatIndex);
+
+      setHands([h0, h1, h2]);
+      setBottomCards(bottom);
+      setBottomRevealed(false);
+      setFirstBidder(starter);
+      setCurrentTurn(starter);
+      setBidTurnsDone(0);
+      setHighestBid(0);
+      setHighestBidder(null);
+      setLandlordSeat(null);
+      setLastPlay(null);
+      setLastPlaySeat(null);
+      setPassCount(0);
+      setTablePlays([null, null, null]);
+      setSeatBubbles([null, null, null]);
+      setPlayCounts([0, 0, 0]);
+      setBombCount(0);
+      setSelectedIds(new Set());
+      setHintIndex(0);
+      setSettlement(null);
+      setVfxBanner(null);
+      setTurnTransitioning(false);
+      setPhase('bidding');
+      setCoins(getTownHoneyCoins());
+
+      soundEngine.playDoorOpen();
+      const arenaObj = ARENA_CONFIGS.find((a) => a.id === activeArena) ?? ARENA_CONFIGS[0];
+      flashToast(`🃏 ${arenaObj.emoji} ${arenaObj.name} 发牌完成！请叫分抢地主`, 2400);
+    },
+    [arenaId, clearTimers, flashToast]
+  );
+
+  // ==========================================================================
+  // Finalize Bidding -> Assign Landlord & Reveal Bottom Cards
+  // ==========================================================================
+
+  const finalizeLandlord = useCallback(
+    (winnerSeat: SeatIndex, finalBid: number, currentHands: [Card[], Card[], Card[]], bottom: Card[]) => {
+      const nextHands: [Card[], Card[], Card[]] = [
+        [...currentHands[0]],
+        [...currentHands[1]],
+        [...currentHands[2]],
+      ];
+      nextHands[winnerSeat] = sortCardsDesc([...nextHands[winnerSeat], ...bottom]);
+
+      setHands(nextHands);
+      setLandlordSeat(winnerSeat);
+      setHighestBid(finalBid);
+      setBottomRevealed(true);
+      setCurrentTurn(winnerSeat);
+      setLastPlay(null);
+      setLastPlaySeat(null);
+      setPassCount(0);
+      setTablePlays([null, null, null]);
+      setSelectedIds(new Set());
+      setHintIndex(0);
+      setTurnTransitioning(false);
+      setPhase('playing');
+
+      const bubbles: [string | null, string | null, string | null] = [null, null, null];
+      bubbles[winnerSeat] = `👑 拿下地主！(${finalBid}分)`;
+      setSeatBubbles(bubbles);
+
+      soundEngine.playHeal();
+      flashToast(`👑 ${seatMetas[winnerSeat].name} 成为地主（${finalBid}分），获得 3 张底牌！`, 2600);
+    },
+    [flashToast, seatMetas]
+  );
+
+  const handleBidAction = useCallback(
+    (seat: SeatIndex, bid: number) => {
+      if (phase !== 'bidding' || seat !== currentTurn || turnTransitioning) return;
+
+      const newBubbles: [string | null, string | null, string | null] = [...seatBubbles];
+      newBubbles[seat] = bid === 0 ? '不叫' : `叫 ${bid} 分！`;
+      setSeatBubbles(newBubbles);
+
+      if (bid === 0) {
+        soundEngine.playLampSwitch(false);
+      } else {
+        soundEngine.playLampSwitch(true);
+      }
+
+      const nextHighBid = bid > highestBid ? bid : highestBid;
+      const nextHighBidder = bid > highestBid ? seat : highestBidder;
+      const nextTurnsDone = bidTurnsDone + 1;
+
+      setHighestBid(nextHighBid);
+      setHighestBidder(nextHighBidder);
+      setBidTurnsDone(nextTurnsDone);
+
+      // Immediate 3-point grab!
+      if (bid === 3) {
+        setTurnTransitioning(true);
+        const currentMatch = matchIdRef.current;
+        schedule(() => {
+          if (matchIdRef.current !== currentMatch) return;
+          finalizeLandlord(seat, 3, hands, bottomCards);
+        }, 550);
+        return;
+      }
+
+      // All 3 players have spoken
+      if (nextTurnsDone >= 3) {
+        setTurnTransitioning(true);
+        const currentMatch = matchIdRef.current;
+        if (nextHighBidder === null || nextHighBid === 0) {
+          flashToast('三家都不叫，重新洗牌发牌！', 1800);
+          schedule(() => {
+            if (matchIdRef.current !== currentMatch) return;
+            startNewMatch(arenaId, nextSeat(firstBidder));
+          }, 1050);
+        } else {
+          schedule(() => {
+            if (matchIdRef.current !== currentMatch) return;
+            finalizeLandlord(nextHighBidder, nextHighBid, hands, bottomCards);
+          }, 550);
+        }
+        return;
+      }
+
+      setCurrentTurn(nextSeat(seat));
+    },
+    [
+      arenaId,
+      bidTurnsDone,
+      bottomCards,
+      currentTurn,
+      finalizeLandlord,
+      firstBidder,
+      flashToast,
+      hands,
+      highestBid,
+      highestBidder,
+      phase,
+      schedule,
+      seatBubbles,
+      startNewMatch,
+      turnTransitioning,
+    ]
+  );
+
+  // ==========================================================================
+  // Settle Completed Match & Pay Real Honey Coins
+  // ==========================================================================
+
+  const settleMatch = useCallback(
+    (
+      winnerSeat: SeatIndex,
+      finalPlayCounts: [number, number, number],
+      finalBombCount: number,
+      activeLandlord: SeatIndex,
+      activeBid: number
+    ) => {
+      const winnerTeam: 'landlord' | 'peasant' =
+        winnerSeat === activeLandlord ? 'landlord' : 'peasant';
+      const playerIsLandlord = activeLandlord === 0;
+      const playerWon =
+        (winnerTeam === 'landlord' && playerIsLandlord) ||
+        (winnerTeam === 'peasant' && !playerIsLandlord);
+
+      // Spring / Anti-Spring check
+      const peasantSeats = ([0, 1, 2] as SeatIndex[]).filter((s) => s !== activeLandlord);
+      const peasantTotalPlays =
+        finalPlayCounts[peasantSeats[0]] + finalPlayCounts[peasantSeats[1]];
+      const landlordTotalPlays = finalPlayCounts[activeLandlord];
+
+      let springType: 'none' | 'spring' | 'antiSpring' = 'none';
+      if (winnerTeam === 'landlord' && peasantTotalPlays === 0) {
+        springType = 'spring';
+      } else if (winnerTeam === 'peasant' && landlordTotalPlays <= 1) {
+        springType = 'antiSpring';
+      }
+
+      const bombMultiplier = Math.pow(2, finalBombCount);
+      const springMultiplier = springType !== 'none' ? 2 : 1;
+      const roleMultiplier = playerIsLandlord ? 2 : 1;
+
+      const rawAmount =
+        arena.baseStake * activeBid * bombMultiplier * springMultiplier * roleMultiplier;
+      const coinDelta = playerWon ? rawAmount : -rawAmount;
+
+      const coinsBefore = getTownHoneyCoins();
+      const coinsAfter = addTownHoneyCoins(coinDelta);
+      const actualDelta = coinsAfter - coinsBefore;
+
+      setCoins(coinsAfter);
+      setSessionStats((prev) => ({
+        games: prev.games + 1,
+        wins: prev.wins + (playerWon ? 1 : 0),
+        streak: playerWon ? prev.streak + 1 : 0,
+        netCoins: prev.netCoins + actualDelta,
+      }));
+
+      if (springType !== 'none') {
+        triggerVfx(
+          'spring',
+          springType === 'spring' ? '🌸 春天大满贯 ×2！' : '⚡ 绝地反春 ×2！',
+          '全场翻倍狂欢！',
+          springType === 'spring' ? '🌸' : '⚡',
+          seatMetas[winnerSeat].name,
+          true
+        );
+      }
+
+      if (playerWon) {
+        soundEngine.playSecretUnlock();
+      } else {
+        soundEngine.playHurt();
+      }
+
+      setSettlement({
+        winnerTeam,
+        playerWon,
+        playerIsLandlord,
+        baseStake: arena.baseStake,
+        bidScore: activeBid,
+        bombCount: finalBombCount,
+        bombMultiplier,
+        springType,
+        springMultiplier,
+        roleMultiplier,
+        coinDelta,
+        actualDelta,
+        coinsAfter,
+      });
+      setTurnTransitioning(false);
+      setPhase('settled');
+    },
+    [arena.baseStake, seatMetas, triggerVfx]
+  );
+
+  // ==========================================================================
+  // Execute a Play or Pass During Playing Phase
+  // ==========================================================================
+
+  const executePlay = useCallback(
+    (seat: SeatIndex, cardsToPlay: Card[], ev: HandEval) => {
+      if (phase !== 'playing' || seat !== currentTurn || landlordSeat === null || turnTransitioning) return;
+
+      const playedIds = new Set(cardsToPlay.map((c) => c.id));
+      const nextHands: [Card[], Card[], Card[]] = [
+        [...hands[0]],
+        [...hands[1]],
+        [...hands[2]],
+      ];
+      nextHands[seat] = nextHands[seat].filter((c) => !playedIds.has(c.id));
+
+      const nextPlayCounts: [number, number, number] = [...playCounts];
+      nextPlayCounts[seat] += 1;
+
+      const isNewBomb = ev.type === 'bomb' || ev.type === 'rocket';
+      const nextBombCount = isNewBomb ? bombCount + 1 : bombCount;
+
+      const nextTablePlays: [Card[] | 'pass' | null, Card[] | 'pass' | null, Card[] | 'pass' | null] =
+        lastPlay === null ? [null, null, null] : [...tablePlays];
+      nextTablePlays[seat] = sortCardsDesc(cardsToPlay);
+
+      const nextBubbles: [string | null, string | null, string | null] = [...seatBubbles];
+      if (ev.type === 'rocket') nextBubbles[seat] = '🚀 王炸！谁敢接招！';
+      else if (ev.type === 'bomb') nextBubbles[seat] = '💣 炸弹翻倍！';
+      else if (ev.type === 'plane' || ev.type === 'planeSingle' || ev.type === 'planePair')
+        nextBubbles[seat] = '✈️ 飞机起飞咯！';
+      else if (ev.type === 'straight') nextBubbles[seat] = '🌈 顺子一条龙！';
+      else if (ev.type === 'doubleStraight') nextBubbles[seat] = '✨ 连对压境！';
+      else if (nextHands[seat].length === 1) nextBubbles[seat] = '⚠️ 只剩最后一张啦！';
+      else if (nextHands[seat].length === 2) nextBubbles[seat] = '⚡ 还剩两张牌！';
+      else nextBubbles[seat] = ev.label;
+
+      setHands(nextHands);
+      setPlayCounts(nextPlayCounts);
+      setBombCount(nextBombCount);
+      setLastPlay(ev);
+      setLastPlaySeat(seat);
+      setPassCount(0);
+      setTablePlays(nextTablePlays);
+      setSeatBubbles(nextBubbles);
+      if (seat === 0) {
+        setSelectedIds(new Set());
+      }
+      setHintIndex(0);
+
+      // Dramatic VFX & Crisp Audio!
+      const actorName = seatMetas[seat].name;
+      if (ev.type === 'rocket') {
+        soundEngine.playHit();
+        soundEngine.playSecretUnlock();
+        triggerVfx('rocket', '🚀 王炸降临！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, '🚀', actorName, true);
+      } else if (ev.type === 'bomb') {
+        soundEngine.playHit();
+        soundEngine.playDash();
+        triggerVfx('bomb', '💣 超级炸弹！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, '💣', actorName, true);
+      } else if (ev.type === 'plane' || ev.type === 'planeSingle' || ev.type === 'planePair') {
+        soundEngine.playJump();
+        soundEngine.playDoorOpen();
+        triggerVfx('plane', '✈️ 飞机起飞！', ev.label, '✈️', actorName, false);
+      } else if (ev.type === 'straight') {
+        soundEngine.playJump();
+        triggerVfx('straight', '🌈 顺子出击！', ev.label, '🌈', actorName, false);
+      } else if (ev.type === 'doubleStraight') {
+        soundEngine.playJump();
+        triggerVfx('doubleStraight', '✨ 超级连对！', ev.label, '✨', actorName, false);
+      } else if (ev.type === 'fourTwoSingle' || ev.type === 'fourTwoPair') {
+        soundEngine.playDash();
+        triggerVfx('fourTwo', '⚡ 四带二连击！', ev.label, '⚡', actorName, false);
+      } else {
+        soundEngine.playSlash();
+      }
+
+      // Check Victory!
+      if (nextHands[seat].length === 0) {
+        setTurnTransitioning(true);
+        const currentMatch = matchIdRef.current;
+        schedule(() => {
+          if (matchIdRef.current !== currentMatch) return;
+          settleMatch(seat, nextPlayCounts, nextBombCount, landlordSeat, highestBid);
+        }, 620);
+        return;
+      }
+
+      setCurrentTurn(nextSeat(seat));
+    },
+    [
+      bombCount,
+      currentTurn,
+      hands,
+      highestBid,
+      landlordSeat,
+      lastPlay,
+      phase,
+      playCounts,
+      schedule,
+      seatBubbles,
+      seatMetas,
+      settleMatch,
+      tablePlays,
+      triggerVfx,
+      turnTransitioning,
+    ]
+  );
+
+  const executePass = useCallback(
+    (seat: SeatIndex) => {
+      if (phase !== 'playing' || seat !== currentTurn || lastPlay === null || turnTransitioning) return;
+
+      soundEngine.playLampSwitch(false);
+
+      const nextPassCount = passCount + 1;
+      const nextTablePlays: [Card[] | 'pass' | null, Card[] | 'pass' | null, Card[] | 'pass' | null] = [
+        ...tablePlays,
+      ];
+      nextTablePlays[seat] = 'pass';
+
+      const nextBubbles: [string | null, string | null, string | null] = [...seatBubbles];
+      nextBubbles[seat] = seat === 0 ? '不出，过！' : '要不起，过~';
+
+      setTablePlays(nextTablePlays);
+      setSeatBubbles(nextBubbles);
+      if (seat === 0) {
+        setSelectedIds(new Set());
+      }
+      setHintIndex(0);
+
+      const upcoming = nextSeat(seat);
+
+      // Two consecutive passes -> trick resets, winner of trick leads fresh!
+      if (nextPassCount >= 2 || upcoming === lastPlaySeat) {
+        setLastPlay(null);
+        setLastPlaySeat(null);
+        setPassCount(0);
+        setCurrentTurn(upcoming);
+      } else {
+        setPassCount(nextPassCount);
+        setCurrentTurn(upcoming);
+      }
+    },
+    [currentTurn, lastPlay, lastPlaySeat, passCount, phase, seatBubbles, tablePlays, turnTransitioning]
+  );
+
+  // ==========================================================================
+  // AI Turn Driver (Bidding + Playing)
+  // ==========================================================================
+
+  useEffect(() => {
+    if (!open || turnTransitioning) return;
+    if (phase !== 'bidding' && phase !== 'playing') return;
+    if (currentTurn === 0) return; // Player's turn
+
+    const currentMatch = matchIdRef.current;
+
+    if (phase === 'bidding') {
+      const delay = 720 + Math.floor(Math.random() * 280);
+      const timerId = window.setTimeout(() => {
+        if (matchIdRef.current !== currentMatch) return;
+        const bid = decideAiBid(hands[currentTurn], highestBid, arenaId);
+        handleBidAction(currentTurn, bid);
+      }, delay);
+      return () => window.clearTimeout(timerId);
+    }
+
+    if (phase === 'playing' && landlordSeat !== null) {
+      const delay = 760 + Math.floor(Math.random() * 320);
+      const timerId = window.setTimeout(() => {
+        if (matchIdRef.current !== currentMatch) return;
+        const move = decideAiPlay({
+          seat: currentTurn,
+          hand: hands[currentTurn],
+          target: lastPlay,
+          lastPlaySeat,
+          landlordSeat,
+          handCounts: [hands[0].length, hands[1].length, hands[2].length],
+          arena: arenaId,
+        });
+        if (move) {
+          executePlay(currentTurn, move.cards, move.eval);
+        } else {
+          executePass(currentTurn);
+        }
+      }, delay);
+      return () => window.clearTimeout(timerId);
+    }
+  }, [
+    open,
+    turnTransitioning,
+    phase,
+    currentTurn,
+    hands,
+    highestBid,
+    arenaId,
+    landlordSeat,
+    lastPlay,
+    lastPlaySeat,
+    handleBidAction,
+    executePlay,
+    executePass,
+  ]);
+
+  // ==========================================================================
+  // Player Interactions: Card Selection, Live Validation & Smart Hint
+  // ==========================================================================
+
+  const playerHand = hands[0];
+
+  const selectedCards = useMemo(
+    () => playerHand.filter((c) => selectedIds.has(c.id)),
+    [playerHand, selectedIds]
+  );
+
+  const selectedEval = useMemo(
+    () => resolveValidPlay(selectedCards, lastPlay),
+    [selectedCards, lastPlay]
+  );
+
+  const playerHintOptions = useMemo<CandidatePlay[]>(() => {
+    if (phase !== 'playing' || currentTurn !== 0) return [];
+    if (lastPlay) {
+      return findAllBeatingPlays(playerHand, lastPlay);
+    }
+    return generateLeadingPlays(playerHand);
+  }, [phase, currentTurn, lastPlay, playerHand]);
+
+  const handleCardPointerDown = (cardId: string) => {
+    if (phase !== 'playing') return;
+    soundEngine.playClick();
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(cardId)) {
+        next.delete(cardId);
+        dragModeRef.current = 'remove';
+      } else {
+        next.add(cardId);
+        dragModeRef.current = 'add';
+      }
+      return next;
+    });
+  };
+
+  const handleCardPointerEnter = (cardId: string) => {
+    if (phase !== 'playing' || !dragModeRef.current) return;
+    setSelectedIds((prev) => {
+      const has = prev.has(cardId);
+      if (dragModeRef.current === 'add' && !has) {
+        soundEngine.playClick();
+        const next = new Set(prev);
+        next.add(cardId);
+        return next;
+      }
+      if (dragModeRef.current === 'remove' && has) {
+        soundEngine.playClick();
+        const next = new Set(prev);
+        next.delete(cardId);
+        return next;
+      }
+      return prev;
+    });
+  };
+
+  const handleSmartHint = () => {
+    if (phase !== 'playing' || currentTurn !== 0) return;
+    if (playerHintOptions.length === 0) {
+      soundEngine.playLampSwitch(false);
+      flashToast('没有能压过上家的牌型，点击「跳过不出」吧！', 1800);
+      return;
+    }
+    const idx = hintIndex % playerHintOptions.length;
+    const suggestion = playerHintOptions[idx];
+    setSelectedIds(new Set(suggestion.cards.map((c) => c.id)));
+    setHintIndex(idx + 1);
+    soundEngine.playClick();
+    flashToast(
+      `💡 智能提示 (${idx + 1}/${playerHintOptions.length})：${suggestion.eval.label}`,
+      1600
+    );
+  };
+
+  const handlePlayerPlayClick = () => {
+    if (phase !== 'playing' || currentTurn !== 0) return;
+    if (selectedCards.length === 0) {
+      flashToast('请先点击选择要出的牌！', 1500);
+      return;
+    }
+    if (!selectedEval) {
+      soundEngine.playLampSwitch(false);
+      flashToast(
+        lastPlay
+          ? `所选牌型无法压过「${lastPlay.label}」，试试点「💡 提示」！`
+          : '所选牌组合不符合斗地主牌型规则哦！',
+        2000
+      );
+      return;
+    }
+    executePlay(0, selectedCards, selectedEval);
+  };
+
+  const currentMultiplier = Math.pow(2, bombCount);
+  const canPass = phase === 'playing' && currentTurn === 0 && !turnTransitioning && lastPlay !== null;
+  const isPlayerTurn = currentTurn === 0 && !turnTransitioning;
+
+  // Dynamic negative margin so 20 Landlord cards always stay neatly inside modal!
+  const cardOverlapPx =
+    playerHand.length >= 18
+      ? -38
+      : playerHand.length >= 14
+        ? -32
+        : playerHand.length >= 10
+          ? -24
+          : -16;
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
+      }}
+    >
+      {/* Inline scoped keyframes for dramatic card VFX */}
+      <style>{`
+        @keyframes landlordBannerPop {
+          0% { transform: scale(0.45) rotate(-4deg); opacity: 0; }
+          18% { transform: scale(1.12) rotate(1.5deg); opacity: 1; }
+          30% { transform: scale(1) rotate(0deg); opacity: 1; }
+          82% { transform: scale(1.02); opacity: 1; }
+          100% { transform: scale(0.92) translateY(-18px); opacity: 0; }
+        }
+        @keyframes landlordParticleBurst {
+          0% { transform: scale(0.3) translateY(10px); opacity: 0; }
+          25% { transform: scale(1.25) translateY(-10px); opacity: 1; }
+          100% { transform: scale(0.75) translateY(-48px) rotate(25deg); opacity: 0; }
+        }
+        @keyframes landlordTableShake {
+          0%, 100% { transform: translate(0, 0); }
+          15% { transform: translate(-6px, 4px); }
+          30% { transform: translate(6px, -4px); }
+          45% { transform: translate(-5px, -3px); }
+          60% { transform: translate(5px, 3px); }
+          75% { transform: translate(-3px, 2px); }
+        }
+        @keyframes landlordFlash {
+          0% { opacity: 0; }
+          20% { opacity: 0.9; }
+          100% { opacity: 0; }
+        }
+        .landlord-banner-pop { animation: landlordBannerPop 1.62s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .landlord-particle { animation: landlordParticleBurst 1.35s ease-out forwards; }
+        .landlord-table-shake { animation: landlordTableShake 0.48s ease-in-out; }
+        .landlord-flash { animation: landlordFlash 0.65s ease-out forwards; }
+      `}</style>
+
+      <div
+        className={`relative flex max-h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border-4 border-[#593318] bg-[#16362b] text-amber-50 shadow-[0_20px_60px_rgba(0,0,0,0.75)] ${
+          tableShaking ? 'landlord-table-shake' : ''
+        }`}
+      >
+        {/* =================================================================== */}
+        {/* HEADER BAR                                                          */}
+        {/* =================================================================== */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-4 border-[#593318] bg-gradient-to-r from-[#3f2312] via-[#593318] to-[#3f2312] px-4 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-amber-300/70 bg-gradient-to-br from-emerald-700 to-emerald-950 text-xl shadow-inner">
+              🃏
+            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-black tracking-wide text-amber-100 sm:text-lg">
+                  福瑞欢乐斗地主
+                </h2>
+                {phase !== 'lobby' && (
+                  <span className="rounded-full border border-amber-300/50 bg-black/35 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                    {arena.emoji} {arena.name}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-amber-200/75">
+                54张正宗牌型 · 三家博弈 · 实时蜜罐币结算
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Live Stake & Multiplier HUD */}
+            {phase !== 'lobby' && (
+              <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-black/35 px-2.5 py-1 text-xs font-bold">
+                <span className="text-amber-200">底分 {arena.baseStake}🍯</span>
+                <span className="text-amber-500/70">|</span>
+                <span className="text-sky-200">叫分 {highestBid || '-'}分</span>
+                <span className="text-amber-500/70">|</span>
+                <span
+                  className={`flex items-center gap-0.5 ${
+                    bombCount > 0 ? 'animate-pulse text-amber-300' : 'text-emerald-200'
+                  }`}
+                >
+                  <Flame className="h-3.5 w-3.5" />
+                  ×{currentMultiplier}
+                </span>
+              </div>
+            )}
+
+            {/* Unified Honey Coin Wallet */}
+            <div className="flex items-center gap-1.5 rounded-xl border-2 border-amber-400/60 bg-amber-950/75 px-3 py-1 text-sm font-black text-amber-200 shadow-inner">
+              <span>🍯</span>
+              <span>{coins}</span>
+            </div>
+
+            {/* Rules Quick Guide Button */}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setShowRules((v) => !v);
+              }}
+              className="flex items-center gap-1 rounded-lg border-2 border-amber-300/40 bg-amber-900/50 px-2.5 py-1.5 text-xs font-bold text-amber-100 transition hover:bg-amber-800/70"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">牌型规则</span>
+            </button>
+
+            {phase !== 'lobby' && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  matchIdRef.current += 1;
+                  clearTimers();
+                  setPhase('lobby');
+                  setSettlement(null);
+                  setVfxBanner(null);
+                }}
+                className="flex items-center gap-1 rounded-lg border-2 border-amber-300/40 bg-stone-800/75 px-2.5 py-1.5 text-xs font-bold text-amber-100 transition hover:bg-stone-700/85"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>换场馆</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              aria-label="关闭斗地主"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-amber-300/40 bg-rose-900/70 text-amber-100 transition hover:bg-rose-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* =================================================================== */}
+        {/* COLLAPSIBLE RULES POPOVER                                           */}
+        {/* =================================================================== */}
+        {showRules && (
+          <div className="border-b-2 border-amber-400/30 bg-[#1f140d]/95 px-4 py-3 text-xs text-amber-100/90">
+            <div className="flex items-start justify-between gap-3">
+              <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
+                <div>
+                  <div className="font-black text-amber-300">🃏 牌点大小</div>
+                  <p className="mt-0.5 leading-relaxed text-amber-100/80">
+                    大王 &gt; 小王 &gt; 2 &gt; A &gt; K &gt; Q &gt; J &gt; 10 ... &gt; 3。点击或拖动可多选牌面。
+                  </p>
+                </div>
+                <div>
+                  <div className="font-black text-emerald-300">🔥 完整牌型</div>
+                  <p className="mt-0.5 leading-relaxed text-amber-100/80">
+                    单张、对子、三不带、三带一/对、顺子(5+)、连对(3+对)、飞机(不带/带单/带对)、四带二(单/对)、炸弹(×2)、王炸(×2)。
+                  </p>
+                </div>
+                <div>
+                  <div className="font-black text-rose-300">🍯 结算公式</div>
+                  <p className="mt-0.5 leading-relaxed text-amber-100/80">
+                    底分 × 叫分 × 炸弹倍率(每个×2) × 春天(×2) × 身份(地主×2 / 农民×1)。随时可按「💡 智能提示」循环推荐最优出牌！
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRules(false)}
+                className="rounded-md bg-amber-800/70 px-2 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-700"
+              >
+                收起
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* =================================================================== */}
+        {/* MAIN BODY: LOBBY OR ACTIVE CARD TABLE                               */}
+        {/* =================================================================== */}
+        {phase === 'lobby' ? (
+          <div className="relative flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#1f5c45_0%,#0e3326_55%,#071e16_100%)] p-5 sm:p-6">
+            {/* Welcome Banner */}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-400/40 bg-black/25 px-4 py-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-600 to-orange-800 text-2xl shadow-md">
+                  {playerSpeciesEmoji}
+                </div>
+                <div>
+                  <div className="text-sm font-black text-amber-100 sm:text-base">
+                    欢迎来到东东福瑞棋牌茶馆，{character.nickname || '旅人'}！
+                  </div>
+                  <div className="text-xs text-emerald-200/85">
+                    你的两位牌友 <span className="font-bold text-amber-200">🦊 算盘狐·小九</span> 与{' '}
+                    <span className="font-bold text-amber-200">🐻 豪爽棕熊·大壮</span> 已就座等开局！
+                  </div>
+                </div>
+              </div>
+
+              {sessionStats.games > 0 && (
+                <div className="flex items-center gap-3 rounded-xl border border-emerald-400/30 bg-emerald-950/60 px-3 py-1.5 text-xs font-bold">
+                  <span>今日战绩 {sessionStats.wins}/{sessionStats.games}胜</span>
+                  {sessionStats.streak >= 2 && (
+                    <span className="text-amber-300">🔥 {sessionStats.streak}连胜</span>
+                  )}
+                  <span
+                    className={
+                      sessionStats.netCoins >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                    }
+                  >
+                    盈亏 {sessionStats.netCoins >= 0 ? `+${sessionStats.netCoins}` : sessionStats.netCoins}🍯
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* 3 Progressive Difficulty Arena Cards */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {ARENA_CONFIGS.map((item) => {
+                const isSelected = arenaId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setArenaId(item.id);
+                    }}
+                    className={`group relative flex flex-col justify-between rounded-2xl border-2 bg-gradient-to-b p-4 text-left transition-all duration-150 ${
+                      item.accentBg
+                    } ${
+                      isSelected
+                        ? `${item.accentBorder} -translate-y-1 shadow-[0_10px_28px_rgba(251,191,36,0.28),0_0_0_2px_rgba(251,191,36,0.75)]`
+                        : 'border-white/15 opacity-90 hover:-translate-y-0.5 hover:border-amber-300/50 hover:opacity-100'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-4xl drop-shadow">{item.emoji}</span>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="rounded-full bg-black/40 px-2.5 py-0.5 text-xs font-black text-amber-300">
+                            底分 {item.baseStake} 🍯
+                          </span>
+                          <span className="text-xs text-amber-400">
+                            {'★'.repeat(item.stars)}
+                            <span className="opacity-30">{'★'.repeat(3 - item.stars)}</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      <h3 className="mt-3 text-lg font-black text-white">{item.name}</h3>
+                      <p className="text-xs font-bold text-amber-200/85">{item.subtitle}</p>
+
+                      <div className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-100">
+                        <Sparkles className="h-3 w-3 text-amber-300" />
+                        <span>{item.badgeText}</span>
+                      </div>
+
+                      <p className="mt-3 text-xs leading-relaxed text-amber-50/80">
+                        {item.aiDesc}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
+                      <span className="text-[11px] font-semibold text-amber-200/75">
+                        3分+炸弹最高可赢 {item.baseStake * 3 * 4 * 2}+ 🍯
+                      </span>
+                      <span
+                        className={`rounded-lg px-2.5 py-1 text-xs font-black ${
+                          isSelected
+                            ? 'bg-amber-400 text-[#3d2210]'
+                            : 'bg-white/10 text-amber-100 group-hover:bg-white/20'
+                        }`}
+                      >
+                        {isSelected ? '已选定 ✓' : '选择'}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Start CTA */}
+            <div className="mt-6 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => startNewMatch(arenaId)}
+                className="stardew-btn flex items-center gap-2.5 rounded-2xl px-10 py-3.5 text-base font-black tracking-wide shadow-[0_6px_0_#593318] sm:text-lg"
+              >
+                <span>🃏</span>
+                <span>
+                  进入 {arena.emoji} {arena.name} · 立即发牌！
+                </span>
+              </button>
+              <p className="text-[11px] text-emerald-200/75">
+                {coins < arena.baseStake
+                  ? '💡 提示：当前蜜罐币略低于底分也没关系，茶馆支持无负债畅玩，赢牌照样全额领奖！'
+                  : '✨ 提示：支持点击或按住拖动连选多张牌，快捷选出顺子与连对！'}
+              </p>
+            </div>
+          </div>
+        ) : (
+          /* ================================================================= */
+          /* ACTIVE FELT CARD TABLE                                            */
+          /* ================================================================= */
+          <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-3 sm:p-4">
+            {/* Subtle decorative table felt border */}
+            <div className="pointer-events-none absolute inset-2.5 rounded-2xl border border-amber-300/15" />
+
+            {/* Full-Table Dramatic VFX Banner Overlay */}
+            <DramaticVfxOverlay banner={vfxBanner} />
+
+            {/* Floating Toast Notification */}
+            {toastMsg && (
+              <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full border border-amber-300/60 bg-black/80 px-4 py-1.5 text-xs font-bold text-amber-100 shadow-lg backdrop-blur">
+                {toastMsg}
+              </div>
+            )}
+
+            {/* --------------------------------------------------------------- */}
+            {/* TOP ROW: 3 LANDLORD BOTTOM CARDS (底牌)                         */}
+            {/* --------------------------------------------------------------- */}
+            <div className="relative z-10 flex items-center justify-center">
+              <div className="flex items-center gap-3 rounded-2xl border border-amber-300/30 bg-black/30 px-4 py-1.5 shadow-inner">
+                <span className="text-xs font-black text-amber-200/90">
+                  {bottomRevealed ? '👑 地主底牌' : '🎴 神秘底牌'}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {bottomCards.map((c, idx) =>
+                    bottomRevealed ? (
+                      <PlayingCardView key={c.id} card={c} mini />
+                    ) : (
+                      <div
+                        key={idx}
+                        className="flex h-11 w-8 items-center justify-center rounded-md border border-amber-300/70 bg-gradient-to-br from-rose-700 to-amber-900 text-xs shadow"
+                      >
+                        🐾
+                      </div>
+                    )
+                  )}
+                </div>
+                {phase === 'playing' && (
+                  <span className="hidden rounded-lg bg-emerald-950/80 px-2 py-0.5 text-[11px] font-bold text-emerald-200 sm:inline">
+                    {lastPlay
+                      ? `当前需压制：${lastPlay.label}`
+                      : '自由出牌回合'}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* --------------------------------------------------------------- */}
+            {/* MIDDLE ROW: LEFT AI · CENTER TRICK ARENA · RIGHT AI             */}
+            {/* --------------------------------------------------------------- */}
+            <div className="relative z-10 my-2 grid flex-1 grid-cols-12 items-center gap-2">
+              {/* LEFT AI: Seat 2 (🦊 算盘狐·小九) */}
+              <div className="col-span-4 flex flex-col items-start gap-2 sm:col-span-3">
+                <div
+                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 rounded-2xl border-2 bg-black/35 p-2.5 transition ${
+                    currentTurn === 2 && phase !== 'settled'
+                      ? 'border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.45)]'
+                      : 'border-white/15'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-amber-200/60 bg-gradient-to-br text-2xl shadow ${seatMetas[2].avatarBg}`}
+                    >
+                      {seatMetas[2].emoji}
+                      {landlordSeat !== null && (
+                        <span
+                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-white/70 text-[10px] shadow ${
+                            landlordSeat === 2 ? 'bg-amber-500' : 'bg-emerald-600'
+                          }`}
+                          title={landlordSeat === 2 ? '地主' : '农民'}
+                        >
+                          {landlordSeat === 2 ? '👑' : '🌾'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-black text-amber-100">
+                        {seatMetas[2].name}
+                      </div>
+                      <div className="text-[10px] font-bold text-amber-300/80">
+                        {landlordSeat === null
+                          ? seatMetas[2].title
+                          : landlordSeat === 2
+                            ? '👑 地主'
+                            : '🌾 农民'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <CardBackMini count={hands[2].length} />
+                    {currentTurn === 2 && phase !== 'settled' && (
+                      <span className="animate-pulse rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                        思考中...
+                      </span>
+                    )}
+                  </div>
+
+                  {seatBubbles[2] && (
+                    <div className="rounded-lg bg-amber-100/95 px-2 py-1 text-[11px] font-black text-[#3d2210] shadow">
+                      {seatBubbles[2]}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* CENTER PLAYED CARDS ZONE */}
+              <div className="col-span-4 flex min-h-[155px] flex-col items-center justify-center gap-2 sm:col-span-6">
+                {/* Left & Right AI's Played Cards Row */}
+                <div className="flex w-full items-center justify-between gap-2 px-1">
+                  {/* Seat 2 (Left) Play */}
+                  <div className="flex min-h-[74px] flex-1 items-center justify-start">
+                    {tablePlays[2] === 'pass' ? (
+                      <span className="rounded-full border border-white/20 bg-black/40 px-3 py-1 text-xs font-black text-amber-100/75">
+                        不出
+                      </span>
+                    ) : Array.isArray(tablePlays[2]) ? (
+                      <div className="flex flex-wrap items-center">
+                        {tablePlays[2].map((c, idx) => (
+                          <PlayingCardView
+                            key={c.id}
+                            card={c}
+                            compact
+                            style={{ marginLeft: idx === 0 ? 0 : -24, zIndex: idx }}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {/* Seat 1 (Right) Play */}
+                  <div className="flex min-h-[74px] flex-1 items-center justify-end">
+                    {tablePlays[1] === 'pass' ? (
+                      <span className="rounded-full border border-white/20 bg-black/40 px-3 py-1 text-xs font-black text-amber-100/75">
+                        不出
+                      </span>
+                    ) : Array.isArray(tablePlays[1]) ? (
+                      <div className="flex flex-wrap items-center justify-end">
+                        {tablePlays[1].map((c, idx) => (
+                          <PlayingCardView
+                            key={c.id}
+                            card={c}
+                            compact
+                            style={{ marginLeft: idx === 0 ? 0 : -24, zIndex: idx }}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Player's Last Played Cards (Bottom Center) */}
+                <div className="flex min-h-[76px] w-full items-center justify-center">
+                  {phase === 'bidding' ? (
+                    <div className="rounded-2xl border border-amber-300/35 bg-black/30 px-4 py-2 text-center">
+                      <div className="text-xs font-black text-amber-200">
+                        📣 叫地主阶段 · 当前最高分：{highestBid} 分
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-emerald-200/80">
+                        {currentTurn === 0
+                          ? '轮到你叫分啦！3分直接抢下地主！'
+                          : `等待 ${seatMetas[currentTurn].name} 决定叫分...`}
+                      </div>
+                    </div>
+                  ) : tablePlays[0] === 'pass' ? (
+                    <span className="rounded-full border border-white/20 bg-black/40 px-4 py-1 text-xs font-black text-amber-100/80">
+                      不出
+                    </span>
+                  ) : Array.isArray(tablePlays[0]) ? (
+                    <div className="flex items-center justify-center">
+                      {tablePlays[0].map((c, idx) => (
+                        <PlayingCardView
+                          key={c.id}
+                          card={c}
+                          compact
+                          style={{ marginLeft: idx === 0 ? 0 : -22, zIndex: idx }}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="rounded-full bg-black/20 px-3 py-1 text-xs font-semibold text-emerald-100/60">
+                      {currentTurn === 0 ? '轮到你出牌！' : `等待 ${seatMetas[currentTurn].name} 出牌...`}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* RIGHT AI: Seat 1 (🐻 豪爽棕熊·大壮) */}
+              <div className="col-span-4 flex flex-col items-end gap-2 sm:col-span-3">
+                <div
+                  className={`relative flex w-full max-w-[190px] flex-col gap-1.5 rounded-2xl border-2 bg-black/35 p-2.5 transition ${
+                    currentTurn === 1 && phase !== 'settled'
+                      ? 'border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.45)]'
+                      : 'border-white/15'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-amber-200/60 bg-gradient-to-br text-2xl shadow ${seatMetas[1].avatarBg}`}
+                    >
+                      {seatMetas[1].emoji}
+                      {landlordSeat !== null && (
+                        <span
+                          className={`absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-white/70 text-[10px] shadow ${
+                            landlordSeat === 1 ? 'bg-amber-500' : 'bg-emerald-600'
+                          }`}
+                          title={landlordSeat === 1 ? '地主' : '农民'}
+                        >
+                          {landlordSeat === 1 ? '👑' : '🌾'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-black text-amber-100">
+                        {seatMetas[1].name}
+                      </div>
+                      <div className="text-[10px] font-bold text-amber-300/80">
+                        {landlordSeat === null
+                          ? seatMetas[1].title
+                          : landlordSeat === 1
+                            ? '👑 地主'
+                            : '🌾 农民'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <CardBackMini count={hands[1].length} />
+                    {currentTurn === 1 && phase !== 'settled' && (
+                      <span className="animate-pulse rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                        思考中...
+                      </span>
+                    )}
+                  </div>
+
+                  {seatBubbles[1] && (
+                    <div className="rounded-lg bg-amber-100/95 px-2 py-1 text-[11px] font-black text-[#3d2210] shadow">
+                      {seatBubbles[1]}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* --------------------------------------------------------------- */}
+            {/* BOTTOM SECTION: CONTROLS + PLAYER INFO + INTERACTIVE HAND       */}
+            {/* --------------------------------------------------------------- */}
+            <div className="relative z-20 flex flex-col gap-2.5 pt-1">
+              {/* Action Controls Bar */}
+              <div className="flex min-h-[44px] flex-wrap items-center justify-center gap-2">
+                {phase === 'bidding' && isPlayerTurn && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleBidAction(0, 0)}
+                      className="rounded-xl border-2 border-stone-400/60 bg-stone-700/90 px-4 py-2 text-sm font-black text-stone-100 shadow-md transition hover:bg-stone-600 active:translate-y-0.5"
+                    >
+                      不叫
+                    </button>
+                    {[1, 2, 3].map((score) => {
+                      const disabled = score <= highestBid;
+                      return (
+                        <button
+                          key={score}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => handleBidAction(0, score)}
+                          className={`rounded-xl border-2 px-5 py-2 text-sm font-black shadow-md transition ${
+                            disabled
+                              ? 'cursor-not-allowed border-white/10 bg-black/25 text-white/30'
+                              : score === 3
+                                ? 'border-amber-200 bg-gradient-to-b from-amber-400 to-orange-500 text-[#3d2210] hover:brightness-110 active:translate-y-0.5'
+                                : 'border-emerald-300/70 bg-gradient-to-b from-emerald-500 to-emerald-700 text-white hover:brightness-110 active:translate-y-0.5'
+                          }`}
+                        >
+                          {score === 3 ? '👑 叫 3 分' : `叫 ${score} 分`}
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+
+                {phase === 'playing' && isPlayerTurn && (
+                  <>
+                    {/* Pass Button */}
+                    <button
+                      type="button"
+                      disabled={!canPass}
+                      onClick={() => executePass(0)}
+                      className={`rounded-xl border-2 px-4 py-2 text-sm font-black shadow-md transition ${
+                        canPass
+                          ? 'border-stone-300/60 bg-stone-700/90 text-stone-100 hover:bg-stone-600 active:translate-y-0.5'
+                          : 'cursor-not-allowed border-white/10 bg-black/25 text-white/30'
+                      }`}
+                    >
+                      跳过不出
+                    </button>
+
+                    {/* Smart Hint Button (Glowing in Teahouse!) */}
+                    <button
+                      type="button"
+                      onClick={handleSmartHint}
+                      className={`flex items-center gap-1.5 rounded-xl border-2 px-4 py-2 text-sm font-black shadow-md transition active:translate-y-0.5 ${
+                        arena.hintHighlight
+                          ? 'animate-pulse border-yellow-200 bg-gradient-to-b from-amber-300 via-yellow-400 to-amber-500 text-[#3d2210] shadow-[0_0_18px_rgba(250,204,21,0.75)] hover:brightness-110'
+                          : 'border-sky-300/70 bg-gradient-to-b from-sky-500 to-blue-700 text-white hover:brightness-110'
+                      }`}
+                    >
+                      <Lightbulb className="h-4 w-4" />
+                      <span>{arena.hintHighlight ? '智能提示' : '提示'}</span>
+                      {playerHintOptions.length > 0 && (
+                        <span className="rounded-full bg-black/20 px-1.5 text-[11px]">
+                          {playerHintOptions.length}
+                        </span>
+                      )}
+                    </button>
+
+                    {/* Clear Selection Button */}
+                    {selectedIds.size > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSelectedIds(new Set());
+                        }}
+                        className="rounded-xl border-2 border-white/25 bg-black/40 px-3 py-2 text-xs font-bold text-amber-100 transition hover:bg-black/60"
+                      >
+                        重选
+                      </button>
+                    )}
+
+                    {/* Play Selected Cards Button */}
+                    <button
+                      type="button"
+                      disabled={!selectedEval}
+                      onClick={handlePlayerPlayClick}
+                      className={`flex items-center gap-1.5 rounded-xl border-2 px-5 py-2 text-sm font-black shadow-md transition ${
+                        selectedEval
+                          ? selectedEval.isBombLike
+                            ? 'border-yellow-200 bg-gradient-to-b from-rose-500 via-red-600 to-orange-600 text-white shadow-[0_0_20px_rgba(244,63,94,0.65)] hover:brightness-110 active:translate-y-0.5'
+                            : 'border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 text-[#052e16] hover:brightness-110 active:translate-y-0.5'
+                          : 'cursor-not-allowed border-white/15 bg-black/30 text-white/40'
+                      }`}
+                    >
+                      {selectedEval?.isBombLike ? (
+                        <Zap className="h-4 w-4" />
+                      ) : (
+                        <span>🃏</span>
+                      )}
+                      <span>
+                        {selectedEval ? `出牌 · ${selectedEval.label}` : '出牌'}
+                      </span>
+                    </button>
+                  </>
+                )}
+
+                {phase === 'playing' && !isPlayerTurn && (
+                  <div className="rounded-full border border-amber-300/30 bg-black/35 px-4 py-1.5 text-xs font-bold text-amber-200">
+                    ⏳ 正在等待 {seatMetas[currentTurn].emoji} {seatMetas[currentTurn].name} 出牌...
+                  </div>
+                )}
+              </div>
+
+              {/* Player Info Strip */}
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`relative flex h-9 w-9 items-center justify-center rounded-xl border-2 bg-gradient-to-br text-xl shadow ${
+                      isPlayerTurn && phase !== 'settled'
+                        ? 'border-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.55)]'
+                        : 'border-amber-200/50'
+                    } ${seatMetas[0].avatarBg}`}
+                  >
+                    {seatMetas[0].emoji}
+                    {landlordSeat !== null && (
+                      <span
+                        className={`absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-white/70 text-[9px] ${
+                          landlordSeat === 0 ? 'bg-amber-500' : 'bg-emerald-600'
+                        }`}
+                      >
+                        {landlordSeat === 0 ? '👑' : '🌾'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-black text-amber-100">
+                      {seatMetas[0].name}
+                    </span>
+                    {landlordSeat !== null && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-black ${
+                          landlordSeat === 0
+                            ? 'bg-amber-500/90 text-[#3d2210]'
+                            : 'bg-emerald-600/90 text-white'
+                        }`}
+                      >
+                        {landlordSeat === 0 ? '👑 地主 (×2)' : '🌾 农民'}
+                      </span>
+                    )}
+                    <span className="rounded-md bg-black/35 px-2 py-0.5 text-xs font-bold text-amber-200">
+                      手牌 {playerHand.length} 张
+                    </span>
+                  </div>
+                </div>
+
+                <div className="hidden text-[11px] text-emerald-200/75 sm:block">
+                  {selectedIds.size > 0
+                    ? `已选 ${selectedIds.size} 张${selectedEval ? ` · 识别为【${selectedEval.label}】` : ' · 暂未组成可出牌型'}`
+                    : '点击或拖动连选出牌'}
+                </div>
+              </div>
+
+              {/* Interactive Card Hand Fan */}
+              <div className="flex min-h-[126px] items-end justify-center overflow-x-auto pb-1 pt-4 sm:min-h-[136px]">
+                <div className="flex items-end justify-center px-3">
+                  {playerHand.map((card, idx) => (
+                    <PlayingCardView
+                      key={card.id}
+                      card={card}
+                      interactive={phase === 'playing'}
+                      selected={selectedIds.has(card.id)}
+                      style={{
+                        marginLeft: idx === 0 ? 0 : cardOverlapPx,
+                        zIndex: idx + 1,
+                      }}
+                      onPointerDown={() => handleCardPointerDown(card.id)}
+                      onPointerEnter={() => handleCardPointerEnter(card.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* =============================================================== */}
+            {/* SETTLEMENT OVERLAY MODAL                                        */}
+            {/* =============================================================== */}
+            {phase === 'settled' && settlement && (
+              <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+                <div className="w-full max-w-lg rounded-2xl border-4 border-[#593318] bg-gradient-to-b from-[#f9e7c3] to-[#ebd09a] p-5 text-[#3d2210] shadow-[0_20px_50px_rgba(0,0,0,0.8)]">
+                  {/* Victory / Defeat Header */}
+                  <div className="flex flex-col items-center text-center">
+                    <div
+                      className={`flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#593318] text-4xl shadow-md ${
+                        settlement.playerWon
+                          ? 'bg-gradient-to-br from-amber-300 to-yellow-500'
+                          : 'bg-gradient-to-br from-stone-300 to-stone-400'
+                      }`}
+                    >
+                      {settlement.playerWon ? '🏆' : '😿'}
+                    </div>
+                    <h3 className="mt-2.5 text-2xl font-black tracking-wide">
+                      {settlement.playerWon ? '大获全胜！' : '惜败一局，下把翻盘！'}
+                    </h3>
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-xs font-black">
+                      <span className="rounded-full bg-[#593318] px-3 py-0.5 text-amber-200">
+                        {settlement.winnerTeam === 'landlord' ? '👑 地主方胜出' : '🌾 农民方胜出'}
+                      </span>
+                      <span className="rounded-full bg-amber-800/15 px-2.5 py-0.5 text-[#593318]">
+                        你的身份：{settlement.playerIsLandlord ? '地主' : '农民'}
+                      </span>
+                      {settlement.springType !== 'none' && (
+                        <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-white">
+                          {settlement.springType === 'spring' ? '🌸 春天 ×2' : '⚡ 反春 ×2'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Transparent Formula Breakdown */}
+                  <div className="mt-4 rounded-xl border-2 border-[#c89454] bg-[#fff8e7] p-3.5 text-xs">
+                    <div className="mb-2 flex items-center justify-between border-b border-[#e4c898] pb-1.5 font-black text-[#593318]">
+                      <span className="flex items-center gap-1">
+                        <Trophy className="h-3.5 w-3.5 text-amber-600" />
+                        蜜罐币结算明细
+                      </span>
+                      <span>
+                        {arena.emoji} {arena.name}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 font-bold">
+                      <div className="flex justify-between">
+                        <span className="text-[#78512c]">场馆底分</span>
+                        <span>{settlement.baseStake} 🍯</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[#78512c]">叫分倍率</span>
+                        <span>× {settlement.bidScore} 分</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[#78512c]">
+                          炸弹 / 王炸倍率 ({settlement.bombCount} 个)
+                        </span>
+                        <span className={settlement.bombCount > 0 ? 'text-rose-600' : ''}>
+                          × {settlement.bombMultiplier}
+                        </span>
+                      </div>
+                      {settlement.springMultiplier > 1 && (
+                        <div className="flex justify-between text-rose-600">
+                          <span>{settlement.springType === 'spring' ? '春天奖励' : '反春奖励'}</span>
+                          <span>× 2</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <span className="text-[#78512c]">身份结算系数</span>
+                        <span>
+                          {settlement.playerIsLandlord ? '地主 × 2' : '农民 × 1'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-between border-t-2 border-dashed border-[#d8b37c] pt-2.5 text-base font-black">
+                      <span className="text-xs font-bold text-[#78512c]">
+                        {settlement.baseStake} × {settlement.bidScore} × {settlement.bombMultiplier}
+                        {settlement.springMultiplier > 1 ? ` × ${settlement.springMultiplier}` : ''}
+                        {settlement.roleMultiplier > 1 ? ` × ${settlement.roleMultiplier}` : ''}
+                      </span>
+                      <span
+                        className={
+                          settlement.playerWon ? 'text-emerald-700' : 'text-rose-700'
+                        }
+                      >
+                        {settlement.actualDelta >= 0
+                          ? `+${settlement.actualDelta} 🍯`
+                          : `${settlement.actualDelta} 🍯`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Reveal Remaining AI Cards */}
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+                    {([2, 1] as SeatIndex[]).map((s) => (
+                      <div
+                        key={s}
+                        className="rounded-lg border border-[#c89454]/70 bg-[#f6e3ba]/80 px-2.5 py-1.5"
+                      >
+                        <div className="font-black text-[#593318]">
+                          {seatMetas[s].emoji} {seatMetas[s].name}
+                          {hands[s].length === 0 ? ' (已出完)' : ` (剩${hands[s].length}张)`}
+                        </div>
+                        {hands[s].length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-0.5 font-bold">
+                            {hands[s].map((c) => (
+                              <span
+                                key={c.id}
+                                className={`rounded bg-white/90 px-1 py-0.5 text-[10px] ${
+                                  c.isRed ? 'text-rose-600' : 'text-slate-800'
+                                }`}
+                              >
+                                {c.suit === 'joker' ? c.label : `${c.suit}${c.label}`}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Current Wallet + Actions */}
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 rounded-xl border border-[#c89454] bg-[#fff5db] px-3 py-2 text-xs font-black">
+                      <Crown className="h-4 w-4 text-amber-600" />
+                      <span>当前余额：{settlement.coinsAfter} 🍯</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setPhase('lobby');
+                          setSettlement(null);
+                        }}
+                        className="rounded-xl border-2 border-[#593318] bg-[#f4d799] px-3.5 py-2 text-xs font-black text-[#3d2210] transition hover:brightness-105"
+                      >
+                        换场馆
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startNewMatch(arenaId)}
+                        className="stardew-btn rounded-xl px-5 py-2 text-sm font-black"
+                      >
+                        🃏 再来一局
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

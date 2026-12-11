@@ -1,0 +1,324 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  code, pre {
+    font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  }
+}
+
+/* Highlight.js balanced light/dark syntax highlighting */
+.hljs {
+  display: block;
+  overflow-x: auto;
+  color: #e4e4e7;
+  background: transparent;
+}
+.hljs-comment,
+.hljs-quote {
+  color: #71717a;
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst {
+  color: #c084fc;
+}
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-template-variable {
+  color: #fbbf24;
+}
+.hljs-string,
+.hljs-doctag {
+  color: #34d399;
+}
+.hljs-title,
+.hljs-section,
+.hljs-selector-id {
+  color: #60a5fa;
+}
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-built_in {
+  color: #38bdf8;
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-name {
+  color: #f472b6;
+}
+
+/* KaTeX math formula display & dark-mode legibility */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5rem 0.25rem;
+  margin: 0.85rem 0 !important;
+}
+.katex {
+  font-size: 1.05em;
+}
+.dark .katex {
+  color: #f4f4f5;
+}
+
+/* Clean print / PDF export layout */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  article {
+    max-width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+}
+
+/* Cozy Cabin & Interactive Room Animations */
+@keyframes floatSmoke {
+  0% { transform: translate(0, 0) scale(0.7); opacity: 0; }
+  20% { opacity: 0.72; }
+  100% { transform: translate(26px, -68px) scale(1.75); opacity: 0; }
+}
+
+@keyframes driftCloud {
+  0% { transform: translateX(-25px); }
+  50% { transform: translateX(25px); }
+  100% { transform: translateX(-25px); }
+}
+
+@keyframes swayTree {
+  0%, 100% { transform: rotate(-1.5deg); }
+  50% { transform: rotate(1.8deg); }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+@keyframes floatFirefly {
+  0%, 100% { transform: translate(0, 0); opacity: 0.35; }
+  33% { transform: translate(14px, -18px); opacity: 1; }
+  66% { transform: translate(-10px, -8px); opacity: 0.55; }
+}
+
+@keyframes floatUpFade {
+  0% { transform: translateY(0) scale(0.8); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translateY(-54px) scale(1.25); opacity: 0; }
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rainDrop {
+  0% { transform: translate(0, -10px); opacity: 0; }
+  15% { opacity: 0.7; }
+  100% { transform: translate(-14px, 115px); opacity: 0; }
+}
+
+@keyframes catTailWag {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(11deg); }
+}
+
+@keyframes steamRise {
+  0% { transform: translateY(4px) scaleX(0.9); opacity: 0; }
+  30% { opacity: 0.65; }
+  100% { transform: translateY(-18px) scaleX(1.2); opacity: 0; }
+}
+
+@keyframes pulseSoft {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+@keyframes screenFlicker {
+  0%, 100% { opacity: 0.92; }
+  50% { opacity: 1; }
+}
+
+@keyframes cabinEnter {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+
+.anim-smoke-1 { animation: floatSmoke 4.4s ease-out infinite; }
+.anim-smoke-2 { animation: floatSmoke 4.4s ease-out 1.4s infinite; }
+.anim-smoke-3 { animation: floatSmoke 4.4s ease-out 2.8s infinite; }
+.anim-cloud-slow { animation: driftCloud 16s ease-in-out infinite; }
+.anim-cloud-fast { animation: driftCloud 11s ease-in-out 2s infinite; }
+.anim-sway { transform-origin: bottom center; animation: swayTree 5.5s ease-in-out infinite; }
+.anim-twinkle { animation: twinkle 2.8s ease-in-out infinite; }
+.anim-firefly { animation: floatFirefly 5.2s ease-in-out infinite; }
+.anim-float-up { animation: floatUpFade 2.6s ease-out infinite; }
+.anim-float-once { animation: floatUpFade 1.5s ease-out forwards; }
+.anim-spin-vinyl { transform-box: fill-box; transform-origin: center; animation: spinSlow 4.2s linear infinite; }
+.anim-rain { animation: rainDrop 1.2s linear infinite; }
+.anim-cat-tail { transform-box: fill-box; transform-origin: left center; animation: catTailWag 2.8s ease-in-out infinite; }
+.anim-cat-tail-fast { transform-box: fill-box; transform-origin: left center; animation: catTailWag 0.65s ease-in-out infinite; }
+.anim-steam { animation: steamRise 2.4s ease-out infinite; }
+.anim-pulse-soft { animation: pulseSoft 2.8s ease-in-out infinite; }
+.anim-screen { animation: screenFlicker 3.2s ease-in-out infinite; }
+.anim-cabin-enter { animation: cabinEnter 0.55s ease-in forwards; }
+
+.room-hotspot {
+  cursor: pointer;
+  transition: filter 0.22s ease, transform 0.22s ease;
+}
+.room-hotspot:hover {
+  filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.72));
+}
+
+/* Retro Pixel Art UI Helpers */
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.pixel-panel {
+  border: 3px solid #2b2118;
+  box-shadow: 4px 4px 0 0 rgba(43, 33, 24, 0.85);
+}
+
+.dark .pixel-panel {
+  border-color: #524336;
+  box-shadow: 4px 4px 0 0 rgba(0, 0, 0, 0.75);
+}
+
+.pixel-btn {
+  border: 2px solid #2b2118;
+  box-shadow: 3px 3px 0 0 #2b2118;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.pixel-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 0 #2b2118;
+}
+
+.pixel-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 0 #2b2118;
+}
+
+.dark .pixel-btn {
+  border-color: #6b5847;
+  box-shadow: 3px 3px 0 0 #09090b;
+}
+
+.pixel-hotspot {
+  cursor: pointer;
+  transition: filter 0.16s ease;
+}
+
+.pixel-hotspot:hover {
+  filter: drop-shadow(0 0 2.2px rgba(254, 240, 138, 0.95));
+}
+
+/* Stardew-Style Wooden Parchment UI & Game World Effects */
+.stardew-wood {
+  background: linear-gradient(180deg, #f8e5be 0%, #edd19b 100%);
+  border: 3px solid #593318;
+  box-shadow:
+    inset 0 0 0 2px #c89454,
+    inset 0 0 0 4px #fcecc9,
+    0 6px 0 0 rgba(40, 20, 8, 0.55);
+  color: #3d2210;
+}
+
+.stardew-btn {
+  background: linear-gradient(180deg, #fde08d 0%, #f3b94c 100%);
+  border: 2px solid #593318;
+  box-shadow:
+    inset 0 2px 0 0 #fff5cc,
+    0 3px 0 0 #593318;
+  color: #3d2210;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.stardew-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 2px 0 0 #fff5cc,
+    0 4px 0 0 #593318;
+}
+
+.stardew-btn:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 0 #fff5cc,
+    0 1px 0 0 #593318;
+}
+
+.stardew-tag {
+  background: #fdf2d0;
+  border: 2px solid #593318;
+  box-shadow: 0 3px 0 0 rgba(40, 20, 8, 0.65);
+  color: #3d2210;
+}
+
+@keyframes floatBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes flameFlicker {
+  0%, 100% { transform: scaleY(1) translateY(0); opacity: 0.95; }
+  35% { transform: scaleY(1.16) translateY(-1px); opacity: 1; }
+  70% { transform: scaleY(0.88) translateY(1px); opacity: 0.9; }
+}
+
+@keyframes waterShimmer {
+  0%, 100% { transform: translateX(0); opacity: 0.65; }
+  50% { transform: translateX(3px); opacity: 1; }
+}
+
+@keyframes walkHop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.8px); }
+}
+
+.anim-bob { animation: floatBob 1.9s ease-in-out infinite; }
+.anim-flame { transform-box: fill-box; transform-origin: bottom center; animation: flameFlicker 0.55s ease-in-out infinite; }
+.anim-water { animation: waterShimmer 2.8s ease-in-out infinite; }
+.anim-walk { animation: walkHop 0.28s steps(2) infinite; }
+
+/* Neon Combo Style Rank Badge Animations */
+@keyframes styleRankPop {
+  0% { transform: scale(1.36) rotate(-5deg); filter: brightness(1.35); }
+  45% { transform: scale(0.94) rotate(1.5deg); filter: brightness(1.08); }
+  100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+}
+
+@keyframes styleRainbowShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.anim-style-pop {
+  animation: styleRankPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-style-rainbow {
+  background-size: 220% 220%;
+  animation: styleRainbowShift 2.2s linear infinite;
+}

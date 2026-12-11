@@ -1,0 +1,331 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, ImagePlus, Paperclip, Save } from 'lucide-react';
+import { api } from '../lib/api';
+import { useApp } from '../context/AppContext';
+import type { Category } from '../types';
+import { MarkdownRenderer } from '../components/MarkdownRenderer';
+
+export function NoteEditorPage() {
+  const { id } = useParams();
+  const isEdit = Boolean(id);
+  const navigate = useNavigate();
+  const { auth, notify, refreshSettings } = useApp();
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [title, setTitle] = useState('');
+  const [summary, setSummary] = useState('');
+  const [content, setContent] = useState('# 新笔记标题\n\n在这里用 Markdown 记录你的想法...');
+  const [categoryId, setCategoryId] = useState('');
+  const [tagsText, setTagsText] = useState('');
+  const [isPublished, setIsPublished] = useState(true);
+  const [isPinned, setIsPinned] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.getCategories().then(setCategories).catch(() => {});
+    if (isEdit && id) {
+      api
+        .getNote(id, true)
+        .then((n) => {
+          setTitle(n.title);
+          setSummary(n.summary);
+          setContent(n.content);
+          setCategoryId(n.category_id ? String(n.category_id) : '');
+          setTagsText(n.tags.join(', '));
+          setIsPublished(n.is_published);
+          setIsPinned(n.is_pinned);
+        })
+        .catch(() => notify('加载笔记失败', 'error'));
+    }
+  }, [id, isEdit, notify]);
+
+  const contentStats = useMemo(() => {
+    const trimmed = content.trim();
+    const charCount = content.replace(/\s+/g, '').length;
+    const cjkCount = (content.match(/[\u4e00-\u9fff]/g) ?? []).length;
+    const latinWords = content
+      .replace(/[\u4e00-\u9fff]/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+    const wordCount = cjkCount + latinWords;
+    const lineCount = trimmed ? content.split(/\r?\n/).length : 0;
+    const readingMinutes = Math.max(1, Math.ceil(wordCount / 300));
+    return {
+      charCount,
+      rawCharCount: content.length,
+      wordCount,
+      lineCount,
+      readingMinutes,
+    };
+  }, [content]);
+
+  const performSave = useCallback(async () => {
+    if (saving) return;
+    if (!title.trim()) {
+      notify('请输入笔记标题', 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        title: title.trim(),
+        summary: summary.trim(),
+        content,
+        category_id: categoryId ? Number(categoryId) : null,
+        tags: tagsText
+          .split(/[,，]/)
+          .map((t) => t.trim())
+          .filter(Boolean),
+        is_published: isPublished,
+        is_pinned: isPinned,
+      };
+      const saved = isEdit && id ? await api.updateNote(id, payload) : await api.createNote(payload);
+      await refreshSettings();
+      notify(isEdit ? '笔记已保存更新' : '新笔记已发布！');
+      navigate(`/notes/${saved.id}`);
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '保存失败', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }, [
+    saving,
+    title,
+    summary,
+    content,
+    categoryId,
+    tagsText,
+    isPublished,
+    isPinned,
+    isEdit,
+    id,
+    refreshSettings,
+    notify,
+    navigate,
+  ]);
+
+  const saveRef = useRef(performSave);
+  saveRef.current = performSave;
+
+  useEffect(() => {
+    if (!auth.authenticated) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [auth.authenticated]);
+
+  if (!auth.loading && !auth.authenticated) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <p className="text-sm text-zinc-600">请先登录管理员后台再编辑笔记。</p>
+        <Link
+          to="/admin"
+          className="pixel-btn mt-4 inline-block rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-amber-950"
+        >
+          去登录
+        </Link>
+      </div>
+    );
+  }
+
+  const handleUploadInlineImage = async (file: File) => {
+    try {
+      const [res] = await api.uploadResources([file], {
+        is_public: true,
+        is_inline_asset: true,
+      });
+      if (res) {
+        setContent((prev) => `${prev}\n\n![${res.title}](${res.view_url})\n`);
+        notify('图片已上传并插入正文');
+      }
+    } catch {
+      notify('图片上传失败', 'error');
+    }
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    void performSave();
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:py-5">
+      <form onSubmit={handleSave} className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <Link
+            to="/admin"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            返回后台
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
+              <ImagePlus className="h-3.5 w-3.5" />
+              插入图片
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) handleUploadInlineImage(f);
+                }}
+              />
+            </label>
+
+            {isEdit && id && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
+                <Paperclip className="h-3.5 w-3.5" />
+                挂接附件
+                <input
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    e.target.value = '';
+                    if (!files.length) return;
+                    try {
+                      await api.uploadResources(files, {
+                        note_id: Number(id),
+                        category_id: categoryId ? Number(categoryId) : null,
+                        is_public: true,
+                      });
+                      notify(`已挂载 ${files.length} 个附件到本篇笔记`);
+                    } catch {
+                      notify('附件上传失败', 'error');
+                    }
+                  }}
+                />
+              </label>
+            )}
+
+            <button
+              type="submit"
+              disabled={saving}
+              title="保存笔记（快捷键 Ctrl+S / Cmd+S）"
+              className="pixel-btn inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-amber-950 hover:bg-amber-300 disabled:opacity-60 sm:px-5"
+            >
+              <Save className="h-4 w-4" />
+              <span>{saving ? '保存中...' : isEdit ? '保存修改' : '发布笔记'}</span>
+              <kbd className="hidden rounded border border-amber-950/25 bg-amber-950/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-950/85 sm:inline-block">
+                Ctrl+S
+              </kbd>
+            </button>
+          </div>
+        </div>
+
+        <div className="pixel-panel grid grid-cols-1 gap-3 rounded-2xl bg-white p-3.5 sm:grid-cols-4 sm:p-4 dark:bg-zinc-900">
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="输入笔记标题..."
+            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-bold sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+          />
+          <select
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+          >
+            <option value="">选择分类</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={tagsText}
+            onChange={(e) => setTagsText(e.target.value)}
+            placeholder="标签（逗号分隔）"
+            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+          />
+          <input
+            type="text"
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+            placeholder="一句话摘要（留空将自动从正文提取）"
+            className="min-w-0 rounded-xl border border-zinc-200 px-3 py-2 text-xs sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs sm:col-span-2">
+            <div className="flex items-center gap-4">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={isPublished}
+                  onChange={(e) => setIsPublished(e.target.checked)}
+                />
+                公开发布
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={isPinned}
+                  onChange={(e) => setIsPinned(e.target.checked)}
+                />
+                置顶展示
+              </label>
+            </div>
+            <span className="hidden text-[11px] font-medium text-zinc-400 md:inline dark:text-zinc-500">
+              快捷键 Ctrl+S 随时保存
+            </span>
+          </div>
+        </div>
+
+        {/* Split Editor & Preview */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="pixel-panel flex h-[440px] min-w-0 flex-col overflow-hidden rounded-2xl bg-white lg:h-[calc(100vh-290px)] lg:min-h-[400px] lg:max-h-[680px] dark:bg-zinc-900">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2 text-xs font-bold text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              <span>Markdown 编辑（支持直接粘贴截图）</span>
+              <span
+                className="inline-flex items-center rounded-full border border-amber-300/70 bg-amber-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200"
+                title={`总字符 ${contentStats.rawCharCount} · 不含空白 ${contentStats.charCount} 字 · ${contentStats.wordCount} 词 · ${contentStats.lineCount} 行 · 约 ${contentStats.readingMinutes} 分钟阅读`}
+              >
+                {contentStats.charCount} 字 · {contentStats.wordCount} 词 · {contentStats.lineCount} 行
+              </span>
+            </div>
+            <textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              onPaste={(e) => {
+                const img = Array.from(e.clipboardData.items).find((it) =>
+                  it.type.startsWith('image/')
+                );
+                const file = img?.getAsFile();
+                if (file) {
+                  e.preventDefault();
+                  handleUploadInlineImage(file);
+                }
+              }}
+              className="h-full min-h-0 w-full flex-1 resize-none overflow-y-auto bg-transparent p-4 font-mono text-sm leading-relaxed outline-none dark:text-zinc-100"
+            />
+          </div>
+
+          <div className="pixel-panel flex h-[440px] min-w-0 flex-col overflow-hidden rounded-2xl bg-white lg:h-[calc(100vh-290px)] lg:min-h-[400px] lg:max-h-[680px] dark:bg-zinc-900">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2 text-xs font-bold text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              <span>实时预览</span>
+              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                约 {contentStats.readingMinutes} 分钟阅读
+              </span>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+              <MarkdownRenderer content={content} />
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}

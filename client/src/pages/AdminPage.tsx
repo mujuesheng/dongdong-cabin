@@ -1,0 +1,930 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  BookOpen,
+  FolderDown,
+  Gamepad2,
+  Heart,
+  KeyRound,
+  LogOut,
+  Mail,
+  PenSquare,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings,
+  Tag,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { api, formatBytes, formatDate, IS_STATIC_MODE, type GuestbookEntry } from '../lib/api';
+import { useApp } from '../context/AppContext';
+import type { Category, GameItem, NoteSummary, ResourceItem } from '../types';
+
+type AdminTab = 'notes' | 'resources' | 'games' | 'categories' | 'guestbook' | 'settings';
+
+export function AdminPage() {
+  const { auth, settings, refreshAuth, refreshSettings, notify } = useApp();
+  const [password, setPassword] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  const [tab, setTab] = useState<AdminTab>('notes');
+  const [notes, setNotes] = useState<NoteSummary[]>([]);
+  const [resources, setResources] = useState<ResourceItem[]>([]);
+  const [games, setGames] = useState<GameItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [guestbook, setGuestbook] = useState<GuestbookEntry[]>([]);
+  const [guestbookLoading, setGuestbookLoading] = useState(false);
+  const [guestbookQuery, setGuestbookQuery] = useState('');
+  const [deletingGuestbookId, setDeletingGuestbookId] = useState<number | null>(null);
+
+  // Resource upload form
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadDesc, setUploadDesc] = useState('');
+  const [uploadCatId, setUploadCatId] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  // Game form
+  const [gameName, setGameName] = useState('');
+  const [gamePlatform, setGamePlatform] = useState('PC');
+  const [gameAccount, setGameAccount] = useState('');
+  const [gameServer, setGameServer] = useState('');
+  const [gameDesc, setGameDesc] = useState('');
+  const [gameScreenshot, setGameScreenshot] = useState<File | null>(null);
+  const [savingGame, setSavingGame] = useState(false);
+
+  // Category form
+  const [catName, setCatName] = useState('');
+  const [catDesc, setCatDesc] = useState('');
+
+  // Settings form
+  const [siteTitle, setSiteTitle] = useState('');
+  const [siteSubtitle, setSiteSubtitle] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [footerText, setFooterText] = useState('');
+  const [curPwd, setCurPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+
+  const loadGuestbook = async () => {
+    setGuestbookLoading(true);
+    try {
+      const entries = await api.getGuestbook();
+      setGuestbook(entries);
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '加载访客留言失败', 'error');
+    } finally {
+      setGuestbookLoading(false);
+    }
+  };
+
+  const loadAll = async () => {
+    try {
+      const [n, r, g, c] = await Promise.all([
+        api.getNotes({ status: 'all' }),
+        api.getResources(),
+        api.getGames(),
+        api.getCategories(),
+      ]);
+      setNotes(n);
+      setResources(r);
+      setGames(g);
+      setCategories(c);
+    } catch {
+      // ignore
+    }
+    api.getGuestbook().then(setGuestbook).catch(() => {});
+  };
+
+  useEffect(() => {
+    if (auth.authenticated) {
+      loadAll();
+    }
+  }, [auth.authenticated]);
+
+  useEffect(() => {
+    if (auth.authenticated && tab === 'guestbook') {
+      loadGuestbook();
+    }
+  }, [auth.authenticated, tab]);
+
+  useEffect(() => {
+    if (settings) {
+      setSiteTitle(settings.site_title);
+      setSiteSubtitle(settings.site_subtitle);
+      setOwnerName(settings.owner_name);
+      setFooterText(settings.footer_text);
+    }
+  }, [settings]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!password) return;
+    setLoggingIn(true);
+    try {
+      await api.login(password);
+      await refreshAuth();
+      await refreshSettings();
+      setPassword('');
+      notify('登录成功，欢迎回到东东的小屋后台！');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '登录失败', 'error');
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await api.logout();
+    await refreshAuth();
+    await refreshSettings();
+    notify('已退出登录', 'info');
+  };
+
+  const handleUploadResources = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!uploadFiles.length) {
+      notify('请先选择要上传的文件', 'error');
+      return;
+    }
+    setUploading(true);
+    try {
+      await api.uploadResources(uploadFiles, {
+        title: uploadTitle,
+        description: uploadDesc,
+        category_id: uploadCatId ? Number(uploadCatId) : null,
+        is_public: true,
+      });
+      setUploadFiles([]);
+      setUploadTitle('');
+      setUploadDesc('');
+      await loadAll();
+      await refreshSettings();
+      notify(`成功上传 ${uploadFiles.length} 个资料文件！`);
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '上传失败', 'error');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleCreateGame = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gameName.trim()) {
+      notify('请填写游戏名称', 'error');
+      return;
+    }
+    setSavingGame(true);
+    try {
+      let screenshotId: number | null = null;
+      if (gameScreenshot) {
+        const uploaded = await api.uploadResources([gameScreenshot], {
+          title: `${gameName.trim()} 账号截图`,
+          is_public: true,
+          is_inline_asset: true,
+        });
+        screenshotId = uploaded[0]?.id ?? null;
+      }
+      await api.createGame({
+        name: gameName.trim(),
+        platform: gamePlatform.trim() || 'PC',
+        account_id: gameAccount.trim(),
+        server_info: gameServer.trim(),
+        description: gameDesc.trim(),
+        screenshot_resource_id: screenshotId,
+        is_public: true,
+      });
+      setGameName('');
+      setGameAccount('');
+      setGameServer('');
+      setGameDesc('');
+      setGameScreenshot(null);
+      await loadAll();
+      await refreshSettings();
+      notify('已添加游戏名片到游戏机！');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '添加失败', 'error');
+    } finally {
+      setSavingGame(false);
+    }
+  };
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!catName.trim()) return;
+    try {
+      await api.createCategory({ name: catName.trim(), description: catDesc.trim() });
+      setCatName('');
+      setCatDesc('');
+      await loadAll();
+      notify('分类已创建');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '创建失败', 'error');
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.updateSettings({
+        site_title: siteTitle,
+        site_subtitle: siteSubtitle,
+        owner_name: ownerName,
+        footer_text: footerText,
+      });
+      await refreshSettings();
+      notify('站点设置已保存');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '保存失败', 'error');
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.changePassword(curPwd, newPwd);
+      setCurPwd('');
+      setNewPwd('');
+      await refreshAuth();
+      notify('管理员密码修改成功');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '修改失败', 'error');
+    }
+  };
+
+  const handleDeleteGuestbook = async (entry: GuestbookEntry) => {
+    if (!confirm(`确定删除来自「${entry.nickname}」的这条访客留言吗？`)) return;
+    setDeletingGuestbookId(entry.id);
+    try {
+      await api.deleteGuestbook(entry.id);
+      setGuestbook((prev) => prev.filter((item) => item.id !== entry.id));
+      notify('访客留言已删除');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '删除留言失败', 'error');
+    } finally {
+      setDeletingGuestbookId(null);
+    }
+  };
+
+  if (IS_STATIC_MODE) {
+    return (
+      <div className="mx-auto flex min-h-[70vh] max-w-xl items-center px-4 py-12">
+        <div className="pixel-panel w-full rounded-2xl bg-white p-7 dark:bg-zinc-900">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <span>🚀</span>
+            <span>GitHub Pages 纯静态托管版</span>
+          </div>
+          <h1 className="mt-3 text-xl font-black text-zinc-900 dark:text-zinc-50">
+            零服务器 · 通过 GitHub 自动发布笔记
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+            当前站点运行在纯静态模式（无需后端服务器），所有笔记、KaTeX 公式、像素小镇与 25 款小游戏均已静态打包。
+          </p>
+          <div className="mt-4 space-y-2 rounded-xl border border-amber-300/60 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-950 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-100">
+            <div className="font-black">✍️ 如何发布新笔记？</div>
+            <div>1. 在本地仓库的 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">content/notes/</code> 目录新增或编辑 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">.md</code> 文件；</div>
+            <div>2. 或在本地运行 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">npm start</code> 使用后台编辑后，执行 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">npm run export:content</code> 同步；</div>
+            <div>3. 执行 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">git push</code> 推送到 GitHub，GitHub Actions 会自动重新构建并上线！</div>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <Link
+              to="/"
+              className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 transition hover:bg-amber-400"
+            >
+              🏡 返回像素小屋
+            </Link>
+            <Link
+              to="/notes"
+              className="rounded-xl border border-zinc-300 px-4 py-2 text-xs font-bold text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              📖 浏览全部笔记
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (auth.loading) {
+    return <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-zinc-500">加载中...</div>;
+  }
+
+  if (!auth.authenticated) {
+    return (
+      <div className="mx-auto flex min-h-[70vh] max-w-md items-center px-4 py-12">
+        <form
+          onSubmit={handleLogin}
+          className="pixel-panel w-full rounded-2xl bg-white p-7 dark:bg-zinc-900"
+        >
+          <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
+            <KeyRound className="h-5 w-5" />
+            <span className="text-xs font-black uppercase">Admin Login</span>
+          </div>
+          <h1 className="mt-2 text-xl font-black text-zinc-900 dark:text-zinc-50">
+            登录东东的小屋后台
+          </h1>
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            登录后可在线写笔记、上传书架资料（PDF/Word/PPT/图片）以及添加游戏账号截图。
+          </p>
+
+          {auth.isDefaultPassword && (
+            <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              初始默认密码：<code className="font-mono font-bold">admin123</code>（登录后可在设置中修改）
+            </div>
+          )}
+
+          <div className="mt-5">
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
+              管理员密码
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="请输入密码..."
+              autoFocus
+              className="mt-1.5 w-full rounded-xl border-2 border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loggingIn}
+            className="pixel-btn mt-5 w-full rounded-xl bg-amber-400 py-2.5 text-sm font-black text-amber-950 hover:bg-amber-300 disabled:opacity-60"
+          >
+            {loggingIn ? '登录中...' : '进入管理后台'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  const tabs: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: 'notes', label: `笔记 (${notes.length})`, icon: BookOpen },
+    { id: 'resources', label: `书架资料 (${resources.length})`, icon: FolderDown },
+    { id: 'games', label: `游戏机 (${games.length})`, icon: Gamepad2 },
+    { id: 'categories', label: `分类 (${categories.length})`, icon: Tag },
+    { id: 'guestbook', label: `📮 访客留言板 (${guestbook.length})`, icon: Mail },
+    { id: 'settings', label: '小屋设置', icon: Settings },
+  ];
+
+  const normalizedGuestbookQuery = guestbookQuery.trim().toLowerCase();
+  const filteredGuestbook = normalizedGuestbookQuery
+    ? guestbook.filter((entry) =>
+        [entry.nickname, entry.title_badge, entry.message, entry.species_emoji]
+          .filter(Boolean)
+          .some((field) => field.toLowerCase().includes(normalizedGuestbookQuery))
+      )
+    : guestbook;
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black text-zinc-900 dark:text-zinc-50">
+            🏡 东东的小屋 · 管理后台
+          </h1>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            随时整理你的笔记、书架文档和游戏账号名片
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Link
+            to="/admin/notes/new"
+            className="pixel-btn inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-black text-white hover:bg-indigo-500"
+          >
+            <PenSquare className="h-4 w-4" />
+            写新笔记
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            <LogOut className="h-4 w-4" />
+            退出
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="mt-6 flex flex-wrap gap-2">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+                tab === t.id
+                  ? 'pixel-btn bg-amber-400 text-amber-950'
+                  : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content */}
+      <div className="mt-6">
+        {tab === 'notes' && (
+          <div className="pixel-panel overflow-hidden rounded-2xl bg-white dark:bg-zinc-900">
+            {notes.length === 0 ? (
+              <div className="p-10 text-center text-sm text-zinc-500">还没有笔记，点击右上角「写新笔记」开始创作！</div>
+            ) : (
+              <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                {notes.map((n) => (
+                  <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-bold ${
+                            n.is_published
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                          }`}
+                        >
+                          {n.is_published ? '公开' : '草稿'}
+                        </span>
+                        {n.category_name && <span className="text-zinc-500">{n.category_name}</span>}
+                        <span className="text-zinc-400">{formatDate(n.updated_at)}</span>
+                      </div>
+                      <Link
+                        to={`/notes/${n.id}`}
+                        className="mt-1 block truncate text-sm font-bold text-zinc-900 hover:text-indigo-600 dark:text-zinc-100"
+                      >
+                        {n.title}
+                      </Link>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/admin/notes/${n.id}/edit`}
+                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200"
+                      >
+                        编辑
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm(`确定删除笔记「${n.title}」吗？`)) return;
+                          await api.deleteNote(n.id);
+                          await loadAll();
+                          await refreshSettings();
+                          notify('笔记已删除');
+                        }}
+                        className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'resources' && (
+          <div className="space-y-6">
+            <form
+              onSubmit={handleUploadResources}
+              className="pixel-panel rounded-2xl bg-white p-5 dark:bg-zinc-900"
+            >
+              <h2 className="flex items-center gap-2 text-sm font-black text-zinc-900 dark:text-zinc-100">
+                <Upload className="h-4 w-4 text-indigo-600" />
+                上传资料到书架（支持 PDF / Word / PPT / Excel / 图片 / 压缩包）
+              </h2>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <input
+                  type="file"
+                  multiple
+                  onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
+                  className="rounded-xl border border-zinc-200 p-2 text-xs dark:border-zinc-700"
+                />
+                <input
+                  type="text"
+                  value={uploadTitle}
+                  onChange={(e) => setUploadTitle(e.target.value)}
+                  placeholder="显示标题（单文件可选，留空用原文件名）"
+                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                />
+                <select
+                  value={uploadCatId}
+                  onChange={(e) => setUploadCatId(e.target.value)}
+                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                >
+                  <option value="">不指定分类</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+                <input
+                  type="text"
+                  value={uploadDesc}
+                  onChange={(e) => setUploadDesc(e.target.value)}
+                  placeholder="资料简介说明（可选）"
+                  className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                />
+                <button
+                  type="submit"
+                  disabled={uploading}
+                  className="pixel-btn inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-amber-950 hover:bg-amber-300 disabled:opacity-60"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploading ? '上传中...' : `上传 (${uploadFiles.length})`}
+                </button>
+              </div>
+            </form>
+
+            <div className="pixel-panel divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white dark:divide-zinc-800 dark:bg-zinc-900">
+              {resources.map((r) => (
+                <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{r.title}</div>
+                    <div className="text-xs text-zinc-500">
+                      {r.original_name} · {formatBytes(r.file_size)} · {r.downloads} 次下载
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={r.download_url}
+                      download
+                      className="rounded-lg border border-zinc-200 px-3 py-1 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
+                    >
+                      下载
+                    </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!confirm(`确定删除资料「${r.title}」吗？`)) return;
+                        await api.deleteResource(r.id);
+                        await loadAll();
+                        await refreshSettings();
+                        notify('资料已删除');
+                      }}
+                      className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs text-rose-600 dark:border-rose-900"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'games' && (
+          <div className="space-y-6">
+            <form
+              onSubmit={handleCreateGame}
+              className="pixel-panel rounded-2xl bg-white p-5 dark:bg-zinc-900"
+            >
+              <h2 className="flex items-center gap-2 text-sm font-black text-zinc-900 dark:text-zinc-100">
+                <Gamepad2 className="h-4 w-4 text-rose-600" />
+                添加游戏账号名片与截图
+              </h2>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <input
+                  type="text"
+                  value={gameName}
+                  onChange={(e) => setGameName(e.target.value)}
+                  placeholder="游戏名称（如：原神 / Steam）*"
+                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                />
+                <input
+                  type="text"
+                  value={gamePlatform}
+                  onChange={(e) => setGamePlatform(e.target.value)}
+                  placeholder="平台（PC / Switch / 手机）"
+                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                />
+                <input
+                  type="text"
+                  value={gameAccount}
+                  onChange={(e) => setGameAccount(e.target.value)}
+                  placeholder="UID / 好友码 / 游戏 ID"
+                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                />
+                <input
+                  type="text"
+                  value={gameServer}
+                  onChange={(e) => setGameServer(e.target.value)}
+                  placeholder="区服 / 在线时间"
+                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <input
+                  type="text"
+                  value={gameDesc}
+                  onChange={(e) => setGameDesc(e.target.value)}
+                  placeholder="简介 / 欢迎一起开黑的话"
+                  className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950"
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setGameScreenshot(e.target.files?.[0] || null)}
+                  className="rounded-xl border border-zinc-200 p-1.5 text-xs dark:border-zinc-700"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingGame}
+                className="pixel-btn mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-5 py-2 text-xs font-black text-white hover:bg-rose-400 disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" />
+                {savingGame ? '保存中...' : '添加到游戏机'}
+              </button>
+            </form>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {games.map((g) => (
+                <div
+                  key={g.id}
+                  className="pixel-panel flex items-center justify-between gap-3 rounded-2xl bg-white p-4 dark:bg-zinc-900"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {g.screenshot_url && (
+                      <img
+                        src={g.screenshot_url}
+                        alt={g.name}
+                        className="h-14 w-24 shrink-0 rounded-lg object-cover"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-black text-zinc-900 dark:text-zinc-100">
+                        {g.name}
+                      </div>
+                      <div className="truncate font-mono text-xs text-indigo-600 dark:text-amber-300">
+                        {g.account_id || '未填写 ID'}
+                      </div>
+                      <div className="truncate text-xs text-zinc-500">{g.server_info}</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!confirm(`确定删除游戏「${g.name}」吗？`)) return;
+                      await api.deleteGame(g.id);
+                      await loadAll();
+                      await refreshSettings();
+                      notify('已删除该游戏名片');
+                    }}
+                    className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 dark:border-rose-900"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'categories' && (
+          <div className="space-y-5">
+            <form
+              onSubmit={handleCreateCategory}
+              className="pixel-panel flex flex-wrap gap-3 rounded-2xl bg-white p-5 dark:bg-zinc-900"
+            >
+              <input
+                type="text"
+                value={catName}
+                onChange={(e) => setCatName(e.target.value)}
+                placeholder="新分类名称"
+                className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+              />
+              <input
+                type="text"
+                value={catDesc}
+                onChange={(e) => setCatDesc(e.target.value)}
+                placeholder="分类简介（可选）"
+                className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"
+              />
+              <button
+                type="submit"
+                className="pixel-btn rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-amber-950"
+              >
+                新增分类
+              </button>
+            </form>
+
+            <div className="pixel-panel divide-y divide-zinc-100 rounded-2xl bg-white dark:divide-zinc-800 dark:bg-zinc-900">
+              {categories.map((c) => (
+                <div key={c.id} className="flex items-center justify-between p-4">
+                  <div>
+                    <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{c.name}</div>
+                    <div className="text-xs text-zinc-500">
+                      {c.description || '无简介'} · {c.note_count ?? 0} 篇笔记 · {c.resource_count ?? 0} 份资料
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!confirm(`确定删除分类「${c.name}」吗？`)) return;
+                      await api.deleteCategory(c.id);
+                      await loadAll();
+                      notify('分类已删除');
+                    }}
+                    className="rounded-lg border border-rose-200 p-2 text-rose-600 dark:border-rose-900"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'guestbook' && (
+          <div className="space-y-5">
+            <div className="pixel-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-5 dark:bg-zinc-900">
+              <div>
+                <h2 className="text-sm font-black text-zinc-900 dark:text-zinc-100">
+                  📮 访客留言板审核管理
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  共 {guestbook.length} 张明信片留言
+                  {normalizedGuestbookQuery ? ` · 当前筛选显示 ${filteredGuestbook.length} 条` : ''}
+                </p>
+              </div>
+              <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-initial">
+                <div className="relative min-w-[220px] flex-1 sm:w-64 sm:flex-initial">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="text"
+                    value={guestbookQuery}
+                    onChange={(e) => setGuestbookQuery(e.target.value)}
+                    placeholder="搜索昵称、头衔或留言内容..."
+                    className="w-full rounded-xl border border-zinc-200 py-2 pl-8 pr-3 text-xs outline-none focus:border-indigo-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={loadGuestbook}
+                  disabled={guestbookLoading}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${guestbookLoading ? 'animate-spin' : ''}`} />
+                  刷新
+                </button>
+              </div>
+            </div>
+
+            <div className="pixel-panel overflow-hidden rounded-2xl bg-white dark:bg-zinc-900">
+              {guestbookLoading && guestbook.length === 0 ? (
+                <div className="p-10 text-center text-sm text-zinc-500">正在加载访客留言...</div>
+              ) : filteredGuestbook.length === 0 ? (
+                <div className="p-10 text-center text-sm text-zinc-500">
+                  {normalizedGuestbookQuery ? '没有匹配的访客留言' : '访客留言板暂时还没有明信片'}
+                </div>
+              ) : (
+                <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                  {filteredGuestbook.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex flex-wrap items-start justify-between gap-4 p-4"
+                    >
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <div
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-xl dark:border-amber-900/60 dark:bg-amber-950/40"
+                          title={entry.species_emoji}
+                        >
+                          {entry.species_emoji || '🐾'}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="text-sm font-black text-zinc-900 dark:text-zinc-100">
+                              {entry.nickname}
+                            </span>
+                            {entry.title_badge && (
+                              <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                {entry.title_badge}
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1 text-rose-500 dark:text-rose-400">
+                              <Heart className="h-3.5 w-3.5" />
+                              {entry.likes}
+                            </span>
+                            <span className="text-zinc-400">
+                              {entry.created_at ? entry.created_at.replace('T', ' ').slice(0, 16) : ''}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-700 dark:text-zinc-200">
+                            {entry.message}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={deletingGuestbookId === entry.id}
+                        onClick={() => handleDeleteGuestbook(entry)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-rose-500 disabled:opacity-60 dark:bg-rose-600 dark:hover:bg-rose-500"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {deletingGuestbookId === entry.id ? '删除中...' : '删除'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'settings' && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <form
+              onSubmit={handleSaveSettings}
+              className="pixel-panel space-y-4 rounded-2xl bg-white p-6 dark:bg-zinc-900"
+            >
+              <h2 className="text-sm font-black text-zinc-900 dark:text-zinc-100">小屋基本信息</h2>
+              <div>
+                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">网站名称</label>
+                <input
+                  type="text"
+                  value={siteTitle}
+                  onChange={(e) => setSiteTitle(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">屋主昵称</label>
+                <input
+                  type="text"
+                  value={ownerName}
+                  onChange={(e) => setOwnerName(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">欢迎语</label>
+                <textarea
+                  rows={2}
+                  value={siteSubtitle}
+                  onChange={(e) => setSiteSubtitle(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">页脚文字</label>
+                <input
+                  type="text"
+                  value={footerText}
+                  onChange={(e) => setFooterText(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <button
+                type="submit"
+                className="pixel-btn rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-amber-950"
+              >
+                保存设置
+              </button>
+            </form>
+
+            <form
+              onSubmit={handleChangePassword}
+              className="pixel-panel space-y-4 rounded-2xl bg-white p-6 dark:bg-zinc-900"
+            >
+              <h2 className="text-sm font-black text-zinc-900 dark:text-zinc-100">修改管理员密码</h2>
+              <div>
+                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">当前密码</label>
+                <input
+                  type="password"
+                  value={curPwd}
+                  onChange={(e) => setCurPwd(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-zinc-600 dark:text-zinc-400">新密码（至少 6 位）</label>
+                <input
+                  type="password"
+                  value={newPwd}
+                  onChange={(e) => setNewPwd(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </div>
+              <button
+                type="submit"
+                className="pixel-btn rounded-xl bg-zinc-900 px-5 py-2 text-xs font-black text-white dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                更新密码
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

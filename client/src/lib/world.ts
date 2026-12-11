@@ -1,0 +1,157 @@
+export type WorldZone =
+  | 'pond'
+  | 'farm'
+  | 'yard'
+  | 'station'
+  | 'hotspring'
+  | 'market'
+  | 'living'
+  | 'loft'
+  | 'sunroom'
+  | 'dungeon'
+  | 'dorm';
+
+export type FurnitureStyleId = 'stardew' | 'candy' | 'space' | 'magic' | 'sakura' | 'cyber';
+
+export interface RoomDecorConfig {
+  wallFloor: FurnitureStyleId;
+  bed: FurnitureStyleId;
+  rug: FurnitureStyleId;
+  bookshelf: FurnitureStyleId;
+  curtains: FurnitureStyleId;
+  lamp: FurnitureStyleId;
+  desk: FurnitureStyleId;
+  fireplace: FurnitureStyleId;
+}
+
+const DECOR_STORAGE_KEY = 'dongdong_cabin_decor_v2';
+
+export const THEME_SETS: {
+  id: FurnitureStyleId;
+  name: string;
+  shortName: string;
+  emoji: string;
+  desc: string;
+  previewColors: [string, string, string];
+}[] = [
+  {
+    id: 'stardew',
+    name: '森林原木屋',
+    shortName: '原木',
+    emoji: '🌲',
+    desc: '经典橡木家具、石砖壁炉、药水书架与针织地毯',
+    previewColors: ['#f3dfc0', '#c98e5b', '#78716c'],
+  },
+  {
+    id: 'candy',
+    name: '甜心糖果屋',
+    shortName: '糖果',
+    emoji: '🍬',
+    desc: '奶油糖霜墙、夹心饼干床、棒棒糖灯、甜甜圈地毯与糖果拐杖窗',
+    previewColors: ['#ffd6e8', '#fb7185', '#fef08a'],
+  },
+  {
+    id: 'space',
+    name: '宇宙空间站',
+    shortName: '宇宙',
+    emoji: '🚀',
+    desc: '星云舷窗、悬浮休眠舱床、全息星图地毯、磁浮月灯与曲速反应炉',
+    previewColors: ['#0f172a', '#22d3ee', '#a855f7'],
+  },
+  {
+    id: 'magic',
+    name: '秘境魔法塔',
+    shortName: '魔法',
+    emoji: '🔮',
+    desc: '古堡符文石墙、丝绒帷幔四柱床、发光魔法阵、浮空水晶与炼金炉',
+    previewColors: ['#2e1a47', '#eab308', '#34d399'],
+  },
+  {
+    id: 'sakura',
+    name: '和风樱花茶室',
+    shortName: '樱花',
+    emoji: '🌸',
+    desc: '障子樱影拉门、编织榻榻米、樱花锦被床、吊挂和纸灯笼、朱漆书法案、盆景卷轴架与禅意石炉',
+    previewColors: ['#f7ecd8', '#f472b6', '#9bb56c'],
+  },
+  {
+    id: 'cyber',
+    name: '赛博霓虹电竞房',
+    shortName: '赛博',
+    emoji: '⚡',
+    desc: '碳钢电路光墙、霓虹网格地板、RGB 电竞睡眠舱、全息赛博天际线、三联屏光污染桌与等离子暖炉',
+    previewColors: ['#0b0e18', '#00f5ff', '#ff2a85'],
+  },
+];
+
+export function makeThemeDecor(style: FurnitureStyleId): RoomDecorConfig {
+  return {
+    wallFloor: style,
+    bed: style,
+    rug: style,
+    bookshelf: style,
+    curtains: style,
+    lamp: style,
+    desk: style,
+    fireplace: style,
+  };
+}
+
+const VALID_FURNITURE_STYLES: FurnitureStyleId[] = [
+  'stardew',
+  'candy',
+  'space',
+  'magic',
+  'sakura',
+  'cyber',
+];
+
+export function loadRoomDecor(): RoomDecorConfig {
+  try {
+    const raw = localStorage.getItem(DECOR_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.wallFloor && VALID_FURNITURE_STYLES.includes(parsed.wallFloor)) {
+        const base = makeThemeDecor(parsed.wallFloor);
+        const sanitized: RoomDecorConfig = { ...base };
+        for (const key of Object.keys(base) as (keyof RoomDecorConfig)[]) {
+          if (VALID_FURNITURE_STYLES.includes(parsed[key])) {
+            sanitized[key] = parsed[key];
+          }
+        }
+        return sanitized;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return makeThemeDecor('stardew');
+}
+
+export function saveRoomDecor(decor: RoomDecorConfig) {
+  try {
+    localStorage.setItem(DECOR_STORAGE_KEY, JSON.stringify(decor));
+  } catch {
+    // ignore
+  }
+}
+
+export const WORLD_ZONES: {
+  id: WorldZone;
+  name: string;
+  emoji: string;
+  group: 'outdoor' | 'indoor' | 'underground';
+  desc: string;
+}[] = [
+  { id: 'pond', name: '绒溪鱼塘', emoji: '🎣', group: 'outdoor', desc: '木栈桥垂钓、捞漂流瓶' },
+  { id: 'farm', name: '像素农场', emoji: '🌾', group: 'outdoor', desc: '种菜浇水、风车与小鸡' },
+  { id: 'yard', name: '小屋庭院', emoji: '🏡', group: 'outdoor', desc: '东东的小木屋正门与信箱' },
+  { id: 'station', name: '森林车站', emoji: '🚉', group: 'outdoor', desc: '像素列车、自动贩卖机与站台' },
+  { id: 'hotspring', name: '樱花温泉', emoji: '🌸', group: 'outdoor', desc: '露天竹林温泉泡澡、山顶观星台、篝火烤棉花糖' },
+  { id: 'market', name: '福瑞夜市', emoji: '🏮', group: 'outdoor', desc: '狐狸拉面奶茶摊、16款收藏扭蛋机与像素电玩街机厅' },
+  { id: 'living', name: '一楼客厅', emoji: '🛋️', group: 'indoor', desc: '百变家具主题、书架、笔记与宝箱' },
+  { id: 'loft', name: '二楼阁楼', emoji: '🎮', group: 'indoor', desc: '游戏机名片墙、像素街机、观星望远镜' },
+  { id: 'sunroom', name: '阳光花房', emoji: '🌿', group: 'indoor', desc: '玻璃花房、像素浇花、抹茶下午茶桌' },
+  { id: 'dungeon', name: '福瑞的地牢冒险', emoji: '🐾', group: 'underground', desc: '5大职业随机肉鸽地牢：宝箱开神器、10上限召唤大军、绒锋跑酷试炼与深渊 Boss 战！' },
+  { id: 'dorm', name: '躺平发育·猛鬼宿舍', emoji: '🌙', group: 'underground', desc: '反向塔防生存游戏：抢宿舍关门躺平赚金币，升床升门建炮台游戏机，抵御暗影猎梦者！' },
+];

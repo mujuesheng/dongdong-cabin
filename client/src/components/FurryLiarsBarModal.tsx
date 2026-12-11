@@ -1,0 +1,2584 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Crown,
+  Flame,
+  HelpCircle,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Trophy,
+  X,
+} from 'lucide-react';
+import type { CharacterConfig, CharacterSpecies } from '../lib/character';
+import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
+
+export interface FurryLiarsBarModalProps {
+  open: boolean;
+  character: CharacterConfig;
+  onClose: () => void;
+}
+
+type DifficultyId = 'beginner' | 'veteran' | 'master';
+type CardRank = 'A' | 'K' | 'Q' | 'JOKER';
+type TargetRank = 'A' | 'K' | 'Q';
+type GamePhase = 'lobby' | 'round_intro' | 'playing' | 'revealing' | 'roulette' | 'match_over';
+
+interface DeckCard {
+  id: string;
+  rank: CardRank;
+}
+
+interface TableDifficultyConfig {
+  id: DifficultyId;
+  title: string;
+  subtitle: string;
+  badge: string;
+  entryFee: number;
+  winReward: number;
+  stars: number;
+  accentFrom: string;
+  accentTo: string;
+  borderColor: string;
+  glowColor: string;
+  description: string;
+  bluffTellChance: number; // Chance AI leaks 💧 sweat drop when bluffing
+  falseTellChance: number; // Chance AI fakes a sweat drop on honest play (mind game)
+  aiSmartness: number; // 0..1
+}
+
+interface SeatState {
+  index: number;
+  id: string;
+  name: string;
+  shortName: string;
+  emoji: string;
+  isPlayer: boolean;
+  persona: 'player' | 'fox' | 'corgi' | 'wolf';
+  accentColor: string;
+  hand: DeckCard[];
+  chambersUsed: number; // 0..6
+  eliminated: boolean;
+  bubble: string | null;
+  bubbleTone: 'neutral' | 'bold' | 'panic' | 'win' | 'splat';
+  showSweatTell: boolean;
+}
+
+interface TablePlay {
+  seatIndex: number;
+  cards: DeckCard[];
+  claimedCount: number;
+  wasBluff: boolean;
+}
+
+interface ChallengeRevealState {
+  challengerIdx: number;
+  accusedIdx: number;
+  cards: DeckCard[];
+  wasBluff: boolean;
+  loserIdx: number;
+}
+
+interface RouletteState {
+  targetSeatIdx: number;
+  chamberBefore: number;
+  spinning: boolean;
+  hit: boolean | null;
+}
+
+interface MatchStats {
+  roundsPlayed: number;
+  bluffsCaught: number;
+  luckyDodges: number;
+  bluffsSucceeded: number;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  alpha: number;
+  life: number;
+  maxLife: number;
+  gravity: number;
+  rot: number;
+  vrot: number;
+  shape: 'rect' | 'circle' | 'star';
+}
+
+const TABLES: readonly TableDifficultyConfig[] = [
+  {
+    id: 'beginner',
+    title: '🍺 新手酒桌',
+    subtitle: '微醺暖灯 · 轻松摸鱼',
+    badge: '入门推荐',
+    entryFee: 10,
+    winReward: 35,
+    stars: 1,
+    accentFrom: '#3d2415',
+    accentTo: '#24140c',
+    borderColor: '#d97706',
+    glowColor: 'rgba(245, 158, 11, 0.28)',
+    description: '友好的福瑞牌友！AI 说谎时经常会露怯冒出 💧 冷汗破绽，适合熟悉抓谎节奏。',
+    bluffTellChance: 0.72,
+    falseTellChance: 0.06,
+    aiSmartness: 0.3,
+  },
+  {
+    id: 'veteran',
+    title: '🕯️ 老千包间',
+    subtitle: '烛影摇曳 · 虚实难辨',
+    badge: '进阶博弈',
+    entryFee: 25,
+    winReward: 85,
+    stars: 2,
+    accentFrom: '#3b1c22',
+    accentTo: '#1f0e13',
+    borderColor: '#f43f5e',
+    glowColor: 'rgba(244, 63, 94, 0.3)',
+    description: '狡猾牌手懂得混搭真假牌并暗中记牌，大胆甩出多张牌极易招来精准抓谎！',
+    bluffTellChance: 0.2,
+    falseTellChance: 0.14,
+    aiSmartness: 0.68,
+  },
+  {
+    id: 'master',
+    title: '👑 暗影赌王厅',
+    subtitle: '高额盲注 · 巅峰心理战',
+    badge: '高额回报',
+    entryFee: 50,
+    winReward: 180,
+    stars: 3,
+    accentFrom: '#2c193d',
+    accentTo: '#140b21',
+    borderColor: '#c084fc',
+    glowColor: 'rgba(192, 132, 252, 0.34)',
+    description: '冷血算牌大师坐镇！毫无破绽的扑克脸与高压心理博弈，胜者独享丰厚蜜罐大奖！',
+    bluffTellChance: 0.0,
+    falseTellChance: 0.18,
+    aiSmartness: 0.94,
+  },
+] as const;
+
+const AI_RIVALS = [
+  {
+    id: 'ai_fox',
+    name: '🦊 狡黠白狐·玲珑',
+    shortName: '白狐·玲珑',
+    emoji: '🦊',
+    persona: 'fox' as const,
+    accentColor: '#fb923c',
+  },
+  {
+    id: 'ai_corgi',
+    name: '🐶 憨厚柯基·阿黄',
+    shortName: '柯基·阿黄',
+    emoji: '🐶',
+    persona: 'corgi' as const,
+    accentColor: '#facc15',
+  },
+  {
+    id: 'ai_wolf',
+    name: '🐺 冷静灰狼·凛风',
+    shortName: '灰狼·凛风',
+    emoji: '🐺',
+    persona: 'wolf' as const,
+    accentColor: '#60a5fa',
+  },
+];
+
+const TARGET_RANK_META: Record<
+  TargetRank,
+  { label: string; title: string; symbol: string; color: string; bg: string; border: string }
+> = {
+  A: {
+    label: 'A',
+    title: '黑桃 A 牌局',
+    symbol: '♠️',
+    color: '#fda4af',
+    bg: 'rgba(136, 19, 55, 0.45)',
+    border: '#fb7185',
+  },
+  K: {
+    label: 'K',
+    title: '皇冠 K 牌局',
+    symbol: '👑',
+    color: '#fde047',
+    bg: 'rgba(120, 53, 15, 0.48)',
+    border: '#fbbf24',
+  },
+  Q: {
+    label: 'Q',
+    title: '玫瑰 Q 牌局',
+    symbol: '🌹',
+    color: '#e9d5ff',
+    bg: 'rgba(88, 28, 135, 0.45)',
+    border: '#c084fc',
+  },
+};
+
+function getSpeciesEmoji(species: CharacterSpecies): string {
+  switch (species) {
+    case 'fox':
+      return '🦊';
+    case 'cat':
+      return '🐱';
+    case 'bunny':
+      return '🐰';
+    case 'wolf':
+      return '🐺';
+    case 'bear':
+      return '🐻';
+    case 'panda':
+      return '🐼';
+    case 'dragon':
+      return '🐉';
+    case 'deer':
+      return '🦌';
+    default:
+      return '🧑';
+  }
+}
+
+function createShuffledDeck(roundSeed: number): DeckCard[] {
+  const ranks: CardRank[] = [
+    'A', 'A', 'A', 'A', 'A', 'A',
+    'K', 'K', 'K', 'K', 'K', 'K',
+    'Q', 'Q', 'Q', 'Q', 'Q', 'Q',
+    'JOKER', 'JOKER',
+  ];
+  // Fisher-Yates shuffle
+  for (let i = ranks.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ranks[i], ranks[j]] = [ranks[j], ranks[i]];
+  }
+  return ranks.map((rank, idx) => ({
+    id: `r${roundSeed}_c${idx}_${rank}`,
+    rank,
+  }));
+}
+
+function pickRandomTargetRank(prev?: TargetRank | null): TargetRank {
+  const pool: TargetRank[] = ['A', 'K', 'Q'];
+  // Slightly prefer switching rank for freshness
+  if (prev && Math.random() < 0.72) {
+    const others = pool.filter((r) => r !== prev);
+    return others[Math.floor(Math.random() * others.length)];
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function isCardValidForTarget(card: DeckCard, target: TargetRank): boolean {
+  return card.rank === target || card.rank === 'JOKER';
+}
+
+function pickLine(lines: readonly string[]): string {
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+
+function getNextAliveSeatWithCards(seats: SeatState[], fromIdx: number): number | null {
+  for (let step = 1; step <= seats.length; step++) {
+    const idx = (fromIdx + step) % seats.length;
+    if (!seats[idx].eliminated && seats[idx].hand.length > 0) {
+      return idx;
+    }
+  }
+  return null;
+}
+
+function getNextAliveSeat(seats: SeatState[], fromIdx: number): number {
+  for (let step = 1; step <= seats.length; step++) {
+    const idx = (fromIdx + step) % seats.length;
+    if (!seats[idx].eliminated) return idx;
+  }
+  return 0;
+}
+
+/** Flickering pixel wax candle SVG */
+function PixelCandle({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      width="24"
+      height="36"
+      viewBox="0 0 16 24"
+      className={`pixel-art pointer-events-none select-none ${className}`}
+      aria-hidden="true"
+    >
+      {/* Warm outer glow */}
+      <circle cx="8" cy="6" r="6" fill="#fbbf24" opacity="0.22" />
+      {/* Flickering flame */}
+      <g className="anim-flame">
+        <rect x="7" y="2" width="2" height="5" fill="#fef08a" />
+        <rect x="6" y="4" width="4" height="4" fill="#f59e0b" />
+        <rect x="7" y="5" width="2" height="2" fill="#fffbeb" />
+      </g>
+      {/* Wick */}
+      <rect x="7" y="8" width="1" height="2" fill="#292524" />
+      {/* Wax body */}
+      <rect x="5" y="10" width="6" height="11" fill="#fef3c7" />
+      <rect x="5" y="10" width="2" height="11" fill="#fde68a" />
+      <rect x="10" y="11" width="1" height="4" fill="#fffbeb" />
+      {/* Brass holder */}
+      <rect x="3" y="21" width="10" height="2" fill="#b45309" />
+      <rect x="4" y="20" width="8" height="1" fill="#f59e0b" />
+    </svg>
+  );
+}
+
+/** 6-Chamber Cream-Pie Roulette Cylinder SVG */
+function CreamPieRouletteWheel({
+  chambersUsed,
+  spinning,
+  hit,
+}: {
+  chambersUsed: number;
+  spinning: boolean;
+  hit: boolean | null;
+}) {
+  const slots = [0, 1, 2, 3, 4, 5];
+  const radius = 34;
+
+  return (
+    <div className="relative flex items-center justify-center">
+      {/* Dramatic outer glow */}
+      <div
+        className={`absolute inset-0 rounded-full blur-xl transition-all duration-300 ${
+          hit === true
+            ? 'bg-rose-500/45 scale-125'
+            : hit === false
+              ? 'bg-emerald-400/35 scale-110'
+              : 'bg-amber-500/30 animate-pulse'
+        }`}
+      />
+      <svg
+        width="124"
+        height="124"
+        viewBox="0 0 120 120"
+        className={`relative z-10 drop-shadow-[0_6px_14px_rgba(0,0,0,0.65)] ${
+          spinning ? 'liars-roulette-spin' : ''
+        }`}
+        aria-hidden="true"
+      >
+        {/* Brass cylinder casing */}
+        <circle cx="60" cy="60" r="54" fill="#3b2214" stroke="#f59e0b" strokeWidth="4" />
+        <circle cx="60" cy="60" r="48" fill="#1e120b" stroke="#92400e" strokeWidth="2" />
+
+        {/* 6 chambers */}
+        {slots.map((slot) => {
+          const angle = (slot * 60 - 90) * (Math.PI / 180);
+          const cx = 60 + Math.cos(angle) * radius;
+          const cy = 60 + Math.sin(angle) * radius;
+          const isSpent = slot < chambersUsed;
+          const isCurrentHitSlot = !spinning && hit === true && slot === chambersUsed - 1;
+
+          return (
+            <g key={slot}>
+              <circle
+                cx={cx}
+                cy={cy}
+                r="11.5"
+                fill={
+                  isCurrentHitSlot
+                    ? '#fef08a'
+                    : isSpent
+                      ? '#451a03'
+                      : '#29170f'
+                }
+                stroke={
+                  isCurrentHitSlot
+                    ? '#fb7185'
+                    : isSpent
+                      ? '#78350f'
+                      : '#d97706'
+                }
+                strokeWidth="2.5"
+              />
+              {isCurrentHitSlot ? (
+                <text
+                  x={cx}
+                  y={cy + 4.5}
+                  textAnchor="middle"
+                  fontSize="12"
+                >
+                  🥧
+                </text>
+              ) : isSpent ? (
+                <path
+                  d={`M ${cx - 4} ${cy - 4} L ${cx + 4} ${cy + 4} M ${cx + 4} ${cy - 4} L ${cx - 4} ${cy + 4}`}
+                  stroke="#a16207"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              ) : (
+                <circle cx={cx} cy={cy} r="3.2" fill="#f59e0b" opacity="0.55" />
+              )}
+            </g>
+          );
+        })}
+
+        {/* Center hub */}
+        <circle cx="60" cy="60" r="15" fill="#78350f" stroke="#fbbf24" strokeWidth="2.5" />
+        <text x="60" y="65" textAnchor="middle" fontSize="14">
+          {spinning ? '🎯' : hit === true ? '💥' : hit === false ? '💨' : '🥧'}
+        </text>
+      </svg>
+      {/* Top pointer */}
+      <div className="absolute -top-2 left-1/2 -translate-x-1/2 z-20 text-amber-300 text-sm drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)]">
+        ▼
+      </div>
+    </div>
+  );
+}
+
+/** Stylized Tavern Playing Card */
+function TavernPlayingCard({
+  card,
+  faceDown = false,
+  selected = false,
+  targetRank,
+  showHint = false,
+  revealStatus,
+  size = 'md',
+  disabled = false,
+  onClick,
+}: {
+  card?: DeckCard;
+  faceDown?: boolean;
+  selected?: boolean;
+  targetRank?: TargetRank;
+  showHint?: boolean;
+  revealStatus?: 'valid' | 'bluff' | null;
+  size?: 'sm' | 'md' | 'lg';
+  disabled?: boolean;
+  onClick?: () => void;
+}) {
+  const sizeClass =
+    size === 'sm'
+      ? 'w-11 h-16 text-xs rounded-lg'
+      : size === 'lg'
+        ? 'w-20 h-28 sm:w-22 sm:h-32 text-base rounded-xl'
+        : 'w-14 h-20 sm:w-16 sm:h-24 text-sm rounded-xl';
+
+  if (faceDown || !card) {
+    return (
+      <div
+        className={`${sizeClass} relative shrink-0 select-none border-2 border-amber-500/70 bg-gradient-to-br from-[#5c1a24] via-[#3c1018] to-[#24090f] shadow-[0_4px_10px_rgba(0,0,0,0.55)] flex items-center justify-center overflow-hidden`}
+      >
+        <div className="absolute inset-1 rounded border border-amber-400/35 pointer-events-none" />
+        <div className="flex flex-col items-center justify-center opacity-85">
+          <span className={size === 'sm' ? 'text-sm' : 'text-lg'}>🦊</span>
+          {size !== 'sm' && (
+            <span className="text-[8px] font-bold tracking-widest text-amber-300/80 uppercase mt-0.5">
+              LIAR
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const isJoker = card.rank === 'JOKER';
+  const isValid = targetRank ? isCardValidForTarget(card, targetRank) : false;
+
+  const rankStyle = isJoker
+    ? {
+        bg: 'from-amber-100 via-yellow-50 to-fuchsia-100',
+        text: 'text-fuchsia-800',
+        symbol: '🃏',
+        corner: '★',
+        tag: '王牌通配',
+      }
+    : card.rank === 'A'
+      ? {
+          bg: 'from-[#fff8ef] to-[#fde8d7]',
+          text: 'text-rose-800',
+          symbol: '♠️',
+          corner: 'A',
+          tag: 'A 牌',
+        }
+      : card.rank === 'K'
+        ? {
+            bg: 'from-[#fffbeb] to-[#fef0c7]',
+            text: 'text-amber-800',
+            symbol: '👑',
+            corner: 'K',
+            tag: 'K 牌',
+          }
+        : {
+            bg: 'from-[#fdf4ff] to-[#f3e8ff]',
+            text: 'text-purple-800',
+            symbol: '🌹',
+            corner: 'Q',
+            tag: 'Q 牌',
+          };
+
+  const borderClasses =
+    revealStatus === 'bluff'
+      ? 'border-rose-500 ring-2 ring-rose-500/80 shadow-[0_0_18px_rgba(244,63,94,0.65)]'
+      : revealStatus === 'valid'
+        ? 'border-emerald-400 ring-2 ring-emerald-400/75 shadow-[0_0_16px_rgba(52,211,153,0.55)]'
+        : selected
+          ? 'border-amber-400 ring-2 ring-amber-300/80 -translate-y-3 shadow-[0_12px_20px_rgba(251,191,36,0.38)]'
+          : 'border-[#c89d66] hover:border-amber-300 hover:-translate-y-1.5 shadow-[0_5px_12px_rgba(0,0,0,0.45)]';
+
+  const Tag = onClick ? 'button' : 'div';
+
+  return (
+    <Tag
+      type={onClick ? 'button' : undefined}
+      disabled={onClick ? disabled : undefined}
+      onClick={onClick}
+      className={`${sizeClass} ${borderClasses} relative shrink-0 select-none border-2 bg-gradient-to-b ${rankStyle.bg} transition-all duration-150 flex flex-col items-center justify-between p-1.5 ${
+        onClick && !disabled ? 'cursor-pointer' : 'cursor-default'
+      } ${disabled && onClick ? 'opacity-65' : ''}`}
+    >
+      {/* Top-left rank */}
+      <div className={`w-full flex items-center justify-between leading-none font-black ${rankStyle.text}`}>
+        <span className={size === 'lg' ? 'text-sm' : 'text-[11px]'}>{rankStyle.corner}</span>
+        {showHint && targetRank && (
+          <span
+            className={`w-2 h-2 rounded-full ${
+              isValid ? 'bg-emerald-500' : 'bg-stone-300'
+            }`}
+            title={isValid ? '符合目标牌' : '非目标牌（打出即吹牛）'}
+          />
+        )}
+      </div>
+
+      {/* Center emblem */}
+      <div className="flex flex-col items-center justify-center my-auto">
+        <span className={size === 'lg' ? 'text-2xl sm:text-3xl leading-none' : 'text-lg leading-none'}>
+          {rankStyle.symbol}
+        </span>
+        <span
+          className={`font-black tracking-tight mt-0.5 ${rankStyle.text} ${
+            size === 'lg' ? 'text-sm' : 'text-[10px]'
+          }`}
+        >
+          {isJoker ? 'JOKER' : card.rank}
+        </span>
+      </div>
+
+      {/* Bottom status / corner */}
+      <div className="w-full flex items-center justify-center">
+        {revealStatus === 'bluff' ? (
+          <span className="px-1 py-0.5 rounded bg-rose-600 text-white text-[9px] font-bold leading-none">
+            ❌ 假牌
+          </span>
+        ) : revealStatus === 'valid' ? (
+          <span className="px-1 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-bold leading-none">
+            ✓ 真牌
+          </span>
+        ) : size === 'lg' && targetRank ? (
+          <span
+            className={`px-1.5 py-0.5 rounded text-[9px] font-bold leading-none ${
+              isJoker
+                ? 'bg-fuchsia-600 text-white'
+                : isValid
+                  ? 'bg-emerald-600/90 text-white'
+                  : 'bg-stone-700/15 text-stone-600'
+            }`}
+          >
+            {isJoker ? '通配' : isValid ? '目标牌' : '虚牌'}
+          </span>
+        ) : (
+          <span className={`text-[9px] font-bold opacity-60 ${rankStyle.text}`}>
+            {rankStyle.corner}
+          </span>
+        )}
+      </div>
+
+      {selected && (
+        <div className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-amber-400 border-2 border-[#2b170e] text-[#2b170e] flex items-center justify-center text-[10px] font-black shadow">
+          ✓
+        </div>
+      )}
+    </Tag>
+  );
+}
+
+/** Seat panel for AI opponents */
+function RivalSeatPanel({
+  seat,
+  isTurn,
+  isAccused,
+  isRouletteTarget,
+  position,
+}: {
+  seat: SeatState;
+  isTurn: boolean;
+  isAccused: boolean;
+  isRouletteTarget: boolean;
+  position: 'left' | 'top' | 'right';
+}) {
+  const bubbleColor =
+    seat.bubbleTone === 'splat'
+      ? 'bg-rose-950/95 border-rose-400 text-rose-100'
+      : seat.bubbleTone === 'panic'
+        ? 'bg-amber-950/95 border-amber-400 text-amber-100'
+        : seat.bubbleTone === 'bold'
+          ? 'bg-orange-950/95 border-orange-400 text-orange-100'
+          : seat.bubbleTone === 'win'
+            ? 'bg-emerald-950/95 border-emerald-400 text-emerald-100'
+            : 'bg-[#2a1810]/95 border-amber-600/60 text-amber-100';
+
+  return (
+    <div
+      className={`relative flex flex-col items-center transition-all duration-200 ${
+        seat.eliminated ? 'opacity-55 grayscale-[0.45]' : ''
+      }`}
+    >
+      {/* Speech / Reaction Bubble */}
+      {seat.bubble && (
+        <div
+          className={`z-20 max-w-[175px] sm:max-w-[205px] px-2.5 py-1 rounded-xl border text-[11px] font-semibold leading-snug text-center shadow-lg mb-1.5 liars-pop-in ${bubbleColor}`}
+        >
+          {seat.bubble}
+        </div>
+      )}
+
+      {/* Seat Card */}
+      <div
+        className={`relative w-[138px] sm:w-[162px] rounded-2xl border-2 px-2.5 py-2 transition-all duration-200 backdrop-blur-sm ${
+          isRouletteTarget
+            ? 'border-rose-400 bg-rose-950/75 shadow-[0_0_22px_rgba(244,63,94,0.55)] scale-[1.03]'
+            : isTurn
+              ? 'border-amber-300 bg-[#3a2013]/95 shadow-[0_0_20px_rgba(251,191,36,0.45)] scale-[1.03]'
+              : isAccused
+                ? 'border-orange-400/90 bg-[#331b12]/90 shadow-[0_0_14px_rgba(251,146,60,0.35)]'
+                : 'border-amber-900/70 bg-[#23130c]/88 shadow-md'
+        }`}
+      >
+        {/* Active turn pill */}
+        {isTurn && !seat.eliminated && (
+          <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-amber-400 text-[#2b150a] text-[9px] font-black tracking-wide whitespace-nowrap shadow">
+            思考中…
+          </div>
+        )}
+
+        {/* Beginner Bluff Tell Sweat Drop */}
+        {seat.showSweatTell && !seat.eliminated && (
+          <div
+            className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-sky-950/90 border border-sky-300 flex items-center justify-center text-sm shadow-md animate-bounce"
+            title="似乎有点心虚冒冷汗…"
+          >
+            💧
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          {/* Avatar */}
+          <div
+            className="relative w-10 h-10 rounded-xl border-2 flex items-center justify-center text-2xl shrink-0 bg-[#180d08]"
+            style={{ borderColor: seat.eliminated ? '#78716c' : seat.accentColor }}
+          >
+            <span>{seat.emoji}</span>
+            {seat.eliminated && (
+              <span
+                className="absolute -bottom-1 -right-1 text-base drop-shadow"
+                title="已被奶油派淘汰"
+              >
+                🥧
+              </span>
+            )}
+          </div>
+
+          {/* Info */}
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] sm:text-xs font-extrabold text-amber-100 truncate">
+              {seat.shortName}
+            </div>
+            <div className="flex items-center gap-1.5 mt-0.5 text-[10px]">
+              {seat.eliminated ? (
+                <span className="text-rose-300 font-bold">已出局</span>
+              ) : seat.hand.length === 0 ? (
+                <span className="text-emerald-300 font-bold">✨ 已出完</span>
+              ) : (
+                <span className="text-amber-200/90 font-semibold">
+                  🃏 {seat.hand.length} 张
+                </span>
+              )}
+              <span className="text-amber-500/70">·</span>
+              <span
+                className={`font-bold ${
+                  seat.chambersUsed >= 4
+                    ? 'text-rose-400'
+                    : seat.chambersUsed >= 2
+                      ? 'text-amber-300'
+                      : 'text-stone-300'
+                }`}
+              >
+                🥧 {seat.chambersUsed}/6
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Mini card fan + 6-chamber pips */}
+        <div className="mt-1.5 flex items-center justify-between gap-1">
+          {/* Mini card silhouettes */}
+          <div className="flex items-center -space-x-1.5 h-4">
+            {!seat.eliminated &&
+              Array.from({ length: seat.hand.length }).map((_, i) => (
+                <div
+                  key={i}
+                  className="w-2.5 h-3.5 rounded-[2px] border border-amber-400/70 bg-gradient-to-b from-[#6b1d28] to-[#360d14] shadow-sm"
+                />
+              ))}
+          </div>
+
+          {/* 6-chamber dots */}
+          <div
+            className="flex items-center gap-0.5"
+            title={`奶油轮盘已转 ${seat.chambersUsed}/6 格`}
+          >
+            {Array.from({ length: 6 }).map((_, i) => (
+              <span
+                key={i}
+                className={`w-1.5 h-1.5 rounded-full ${
+                  i < seat.chambersUsed
+                    ? seat.eliminated && i === seat.chambersUsed - 1
+                      ? 'bg-rose-400'
+                      : 'bg-amber-400'
+                    : 'bg-stone-700'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {position === 'top' && isAccused && !seat.eliminated && (
+          <div className="mt-1 text-center text-[9px] font-bold text-orange-300">
+            ▲ 刚刚扣牌出牌
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Ambient Tavern Embers + Action Burst Particle Canvas */
+function TavernParticleLayer({
+  burstSignal,
+}: {
+  burstSignal: { id: number; type: 'confetti' | 'pie' | 'sparkle' | 'puff' } | null;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const particlesRef = useRef<Particle[]>([]);
+  const lastSignalIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!burstSignal || burstSignal.id === lastSignalIdRef.current) return;
+    lastSignalIdRef.current = burstSignal.id;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const cx = canvas.width / 2;
+    const cy = canvas.height * 0.44;
+
+    const spawn = (count: number, factory: (i: number) => Particle) => {
+      for (let i = 0; i < count; i++) {
+        particlesRef.current.push(factory(i));
+      }
+    };
+
+    if (burstSignal.type === 'confetti') {
+      const colors = ['#fbbf24', '#f43f5e', '#34d399', '#38bdf8', '#c084fc', '#fef08a'];
+      spawn(72, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.5 + Math.random() * 6.5;
+        return {
+          x: cx + (Math.random() - 0.5) * 80,
+          y: cy + (Math.random() - 0.5) * 40,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 3.2,
+          size: 5 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          life: 0,
+          maxLife: 70 + Math.random() * 55,
+          gravity: 0.11,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.28,
+          shape: Math.random() < 0.35 ? 'star' : 'rect',
+        };
+      });
+    } else if (burstSignal.type === 'pie') {
+      const colors = ['#fffbeb', '#fef3c7', '#ffffff', '#fde68a', '#fb7185', '#fbbf24'];
+      spawn(54, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.2 + Math.random() * 6.2;
+        return {
+          x: cx + (Math.random() - 0.5) * 30,
+          y: cy + (Math.random() - 0.5) * 20,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2.2,
+          size: 5 + Math.random() * 8,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          life: 0,
+          maxLife: 55 + Math.random() * 40,
+          gravity: 0.14,
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 0.2,
+          shape: Math.random() < 0.72 ? 'circle' : 'rect',
+        };
+      });
+    } else if (burstSignal.type === 'sparkle') {
+      const colors = ['#fde047', '#fbbf24', '#34d399', '#fffbeb'];
+      spawn(36, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.8 + Math.random() * 4.5;
+        return {
+          x: cx + (Math.random() - 0.5) * 40,
+          y: cy + (Math.random() - 0.5) * 24,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.4,
+          size: 4 + Math.random() * 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          life: 0,
+          maxLife: 40 + Math.random() * 28,
+          gravity: 0.05,
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 0.22,
+          shape: 'star',
+        };
+      });
+    } else if (burstSignal.type === 'puff') {
+      spawn(22, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.1 + Math.random() * 2.6;
+        return {
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.6,
+          size: 6 + Math.random() * 8,
+          color: '#e7e5e4',
+          alpha: 0.85,
+          life: 0,
+          maxLife: 34 + Math.random() * 22,
+          gravity: -0.02,
+          rot: 0,
+          vrot: 0,
+          shape: 'circle',
+        };
+      });
+    }
+  }, [burstSignal]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = 0;
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(320, Math.floor(rect.width));
+      canvas.height = Math.max(240, Math.floor(rect.height));
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Subtle floating candle embers
+    const embers = Array.from({ length: 18 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: 1.1 + Math.random() * 1.9,
+      vy: -(0.2 + Math.random() * 0.45),
+      phase: Math.random() * Math.PI * 2,
+    }));
+
+    const loop = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw gentle tavern embers
+      for (const e of embers) {
+        e.y += e.vy;
+        e.phase += 0.03;
+        e.x += Math.sin(e.phase) * 0.28;
+        if (e.y < -6) {
+          e.y = canvas.height + 6;
+          e.x = Math.random() * canvas.width;
+        }
+        const a = 0.2 + 0.25 * (0.5 + 0.5 * Math.sin(e.phase * 1.6));
+        ctx.fillStyle = `rgba(251, 191, 36, ${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Update & draw burst particles
+      const arr = particlesRef.current;
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const p = arr[i];
+        p.life += 1;
+        if (p.life >= p.maxLife) {
+          arr.splice(i, 1);
+          continue;
+        }
+        p.vx *= 0.985;
+        p.vy += p.gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        const t = p.life / p.maxLife;
+        const alpha = p.alpha * (1 - t);
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+
+        if (p.shape === 'circle') {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.shape === 'star') {
+          ctx.beginPath();
+          for (let s = 0; s < 4; s++) {
+            const a1 = (s * Math.PI) / 2;
+            const a2 = a1 + Math.PI / 4;
+            const r1 = p.size * 0.7;
+            const r2 = p.size * 0.26;
+            if (s === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+            else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+            ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+          }
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.size * 0.5, -p.size * 0.32, p.size, p.size * 0.64);
+        }
+        ctx.restore();
+      }
+
+      rafId = window.requestAnimationFrame(loop);
+    };
+
+    rafId = window.requestAnimationFrame(loop);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none absolute inset-0 z-30 h-full w-full"
+      aria-hidden="true"
+    />
+  );
+}
+
+export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarModalProps) {
+  const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [phase, setPhase] = useState<GamePhase>('lobby');
+  const [selectedTableId, setSelectedTableId] = useState<DifficultyId>('beginner');
+  const [isFreePractice, setIsFreePractice] = useState(false);
+  const [showRules, setShowRules] = useState(false);
+
+  const [roundNumber, setRoundNumber] = useState(1);
+  const [targetRank, setTargetRank] = useState<TargetRank>('K');
+  const [seats, setSeats] = useState<SeatState[]>([]);
+  const [currentTurn, setCurrentTurn] = useState<number>(0);
+  const [lastPlay, setLastPlay] = useState<TablePlay | null>(null);
+  const [totalPlayedThisRound, setTotalPlayedThisRound] = useState(0);
+  const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+
+  const [challengeState, setChallengeState] = useState<ChallengeRevealState | null>(null);
+  const [rouletteState, setRouletteState] = useState<RouletteState | null>(null);
+  const [isAutoResolving, setIsAutoResolving] = useState(false);
+  const [tableNotice, setTableNotice] = useState<string>('欢迎来到福瑞骗子酒馆！选一张赌桌坐下吧~');
+  const [matchWinnerIdx, setMatchWinnerIdx] = useState<number | null>(null);
+  const [rewardJustWon, setRewardJustWon] = useState<number>(0);
+  const [stats, setStats] = useState<MatchStats>({
+    roundsPlayed: 0,
+    bluffsCaught: 0,
+    luckyDodges: 0,
+    bluffsSucceeded: 0,
+  });
+
+  // Session summary in lobby
+  const [sessionWins, setSessionWins] = useState(0);
+  const [sessionProfit, setSessionProfit] = useState(0);
+
+  // Particle burst trigger
+  const [burstSignal, setBurstSignal] = useState<{
+    id: number;
+    type: 'confetti' | 'pie' | 'sparkle' | 'puff';
+  } | null>(null);
+
+  // Timers & session guard to prevent stale async callbacks
+  const timersRef = useRef<number[]>([]);
+  const matchTokenRef = useRef(0);
+  const seatsRef = useRef<SeatState[]>(seats);
+  const lastPlayRef = useRef<TablePlay | null>(lastPlay);
+  const targetRankRef = useRef<TargetRank>(targetRank);
+  const roundNumberRef = useRef<number>(roundNumber);
+  const totalPlayedRef = useRef<number>(totalPlayedThisRound);
+  const isFreePracticeRef = useRef<boolean>(isFreePractice);
+
+  seatsRef.current = seats;
+  lastPlayRef.current = lastPlay;
+  targetRankRef.current = targetRank;
+  roundNumberRef.current = roundNumber;
+  totalPlayedRef.current = totalPlayedThisRound;
+  isFreePracticeRef.current = isFreePractice;
+
+  const activeTable = useMemo(
+    () => TABLES.find((t) => t.id === selectedTableId) ?? TABLES[0],
+    [selectedTableId]
+  );
+  const activeTableRef = useRef(activeTable);
+  activeTableRef.current = activeTable;
+
+  const clearAllTimers = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+      window.clearInterval(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
+    const token = matchTokenRef.current;
+    const id = window.setTimeout(() => {
+      if (matchTokenRef.current !== token) return;
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  const triggerBurst = useCallback((type: 'confetti' | 'pie' | 'sparkle' | 'puff') => {
+    setBurstSignal({ id: Date.now() + Math.random(), type });
+  }, []);
+
+  // Sync coins & reset cleanly when opening/closing
+  useEffect(() => {
+    if (open) {
+      setCoins(getTownHoneyCoins());
+      setPhase('lobby');
+      setShowRules(false);
+      setChallengeState(null);
+      setRouletteState(null);
+      setIsAutoResolving(false);
+      setSelectedCardIds([]);
+      clearAllTimers();
+      matchTokenRef.current += 1;
+    } else {
+      clearAllTimers();
+      matchTokenRef.current += 1;
+    }
+  }, [open, clearAllTimers]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      clearAllTimers();
+    };
+  }, [clearAllTimers]);
+
+  // Escape key closes modal
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        soundEngine.playClick();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
+
+  const buildInitialSeats = useCallback((): SeatState[] => {
+    const playerName = character.nickname?.trim() || '小镇旅人';
+    const playerEmoji = getSpeciesEmoji(character.species);
+    return [
+      {
+        index: 0,
+        id: 'player',
+        name: `${playerEmoji} ${playerName}`,
+        shortName: playerName,
+        emoji: playerEmoji,
+        isPlayer: true,
+        persona: 'player',
+        accentColor: '#fbbf24',
+        hand: [],
+        chambersUsed: 0,
+        eliminated: false,
+        bubble: null,
+        bubbleTone: 'neutral',
+        showSweatTell: false,
+      },
+      ...AI_RIVALS.map((ai, i) => ({
+        index: i + 1,
+        id: ai.id,
+        name: ai.name,
+        shortName: ai.shortName,
+        emoji: ai.emoji,
+        isPlayer: false,
+        persona: ai.persona,
+        accentColor: ai.accentColor,
+        hand: [],
+        chambersUsed: 0,
+        eliminated: false,
+        bubble: null,
+        bubbleTone: 'neutral' as const,
+        showSweatTell: false,
+      })),
+    ];
+  }, [character.nickname, character.species]);
+
+  /** Starts a fresh round: draws Target Card, deals 5 cards to every surviving seat */
+  const startNewRound = useCallback(
+    (baseSeats: SeatState[], nextRoundNum: number, starterIdx: number, prevTarget: TargetRank | null) => {
+      const aliveSeats = baseSeats.filter((s) => !s.eliminated);
+      if (aliveSeats.length <= 1) return;
+
+      const nextTarget = pickRandomTargetRank(prevTarget);
+      const deck = createShuffledDeck(nextRoundNum * 100 + Math.floor(Math.random() * 99));
+      let cursor = 0;
+
+      const dealtSeats = baseSeats.map((s) => {
+        if (s.eliminated) {
+          return {
+            ...s,
+            hand: [],
+            bubble: null,
+            showSweatTell: false,
+          };
+        }
+        const rawHand = deck.slice(cursor, cursor + 5);
+        cursor += 5;
+        // Sort player hand so Target cards & Jokers appear neatly on the left
+        const hand = s.isPlayer
+          ? [...rawHand].sort((a, b) => {
+              const score = (c: DeckCard) =>
+                c.rank === nextTarget ? 0 : c.rank === 'JOKER' ? 1 : c.rank === 'A' ? 2 : c.rank === 'K' ? 3 : 4;
+              return score(a) - score(b);
+            })
+          : rawHand;
+        return {
+          ...s,
+          hand,
+          bubble: null,
+          bubbleTone: 'neutral' as const,
+          showSweatTell: false,
+        };
+      });
+
+      const resolvedStarter = dealtSeats[starterIdx]?.eliminated
+        ? getNextAliveSeat(dealtSeats, starterIdx)
+        : starterIdx;
+
+      setRoundNumber(nextRoundNum);
+      setTargetRank(nextTarget);
+      setSeats(dealtSeats);
+      setLastPlay(null);
+      setTotalPlayedThisRound(0);
+      setSelectedCardIds([]);
+      setChallengeState(null);
+      setRouletteState(null);
+      setIsAutoResolving(false);
+      setCurrentTurn(resolvedStarter);
+      setPhase('round_intro');
+      setStats((prev) => ({ ...prev, roundsPlayed: prev.roundsPlayed + 1 }));
+
+      const meta = TARGET_RANK_META[nextTarget];
+      setTableNotice(
+        `第 ${nextRoundNum} 轮发牌！本轮目标牌：${meta.symbol} ${meta.label}（王牌 🃏 通配）`
+      );
+      soundEngine.playDoorOpen();
+
+      scheduleTimeout(() => {
+        setPhase('playing');
+        const starterName = dealtSeats[resolvedStarter]?.shortName ?? '你';
+        setTableNotice(
+          resolvedStarter === 0
+            ? `轮到你先手出牌！请扣下 1~3 张牌，宣称它们全是『${nextTarget}』。`
+            : `本轮由 ${starterName} 先手出牌，注意观察表情变化…`
+        );
+      }, 1150);
+    },
+    [scheduleTimeout]
+  );
+
+  /** Enter a selected table from the lobby */
+  const handleStartMatch = useCallback(
+    (tableId: DifficultyId, freeMode = false) => {
+      const table = TABLES.find((t) => t.id === tableId) ?? TABLES[0];
+      const currentCoins = getTownHoneyCoins();
+
+      if (!freeMode && currentCoins < table.entryFee) {
+        soundEngine.playHurt();
+        setTableNotice(`蜜罐币不足！${table.title} 需要 ${table.entryFee} 🍯 蜜罐币。`);
+        return;
+      }
+
+      clearAllTimers();
+      matchTokenRef.current += 1;
+
+      if (!freeMode) {
+        const updated = addTownHoneyCoins(-table.entryFee);
+        setCoins(updated);
+        setSessionProfit((p) => p - table.entryFee);
+      } else {
+        setCoins(currentCoins);
+      }
+
+      setSelectedTableId(tableId);
+      setIsFreePractice(freeMode);
+      setMatchWinnerIdx(null);
+      setRewardJustWon(0);
+      setStats({
+        roundsPlayed: 0,
+        bluffsCaught: 0,
+        luckyDodges: 0,
+        bluffsSucceeded: 0,
+      });
+
+      const initialSeats = buildInitialSeats();
+      // Start Round 1 with Player or a random AI (65% player starts for immediate action!)
+      const firstStarter = Math.random() < 0.65 ? 0 : 1 + Math.floor(Math.random() * 3);
+      startNewRound(initialSeats, 1, firstStarter, null);
+    },
+    [buildInitialSeats, clearAllTimers, startNewRound]
+  );
+
+  /** Spin the 6-Chamber Cream-Pie Roulette for the challenge loser */
+  const triggerRoulette = useCallback(
+    (loserIdx: number) => {
+      const currentSeats = seatsRef.current;
+      const targetSeat = currentSeats[loserIdx];
+      if (!targetSeat || targetSeat.eliminated) return;
+
+      const chamberBefore = targetSeat.chambersUsed;
+      const remainingChambers = Math.max(1, 6 - chamberBefore);
+      const hitChance = 1 / remainingChambers;
+      const isHit = Math.random() < hitChance;
+
+      setPhase('roulette');
+      setRouletteState({
+        targetSeatIdx: loserIdx,
+        chamberBefore,
+        spinning: true,
+        hit: null,
+      });
+
+      setSeats((prev) =>
+        prev.map((s) =>
+          s.index === loserIdx
+            ? {
+                ...s,
+                showSweatTell: false,
+                bubble: s.isPlayer ? '心跳加速！转起奶油轮盘…' : '呜哇…千万别中奶油派！',
+                bubbleTone: 'panic',
+              }
+            : { ...s, showSweatTell: false }
+        )
+      );
+
+      setTableNotice(
+        `🎯 ${targetSeat.shortName} 站上奶油派轮盘！（当前弹仓 ${chamberBefore + 1}/6，命中率 ${Math.round(hitChance * 100)}%）`
+      );
+
+      // Rhythmic ticking clicks during the 900ms spin
+      const tickDelays = [80, 210, 350, 510, 690];
+      tickDelays.forEach((d) => {
+        scheduleTimeout(() => {
+          soundEngine.playLampSwitch(d % 2 === 0);
+        }, d);
+      });
+
+      // Resolve after dramatic 900ms spin
+      scheduleTimeout(() => {
+        const nextChambers = Math.min(6, chamberBefore + 1);
+        setRouletteState({
+          targetSeatIdx: loserIdx,
+          chamberBefore: nextChambers,
+          spinning: false,
+          hit: isHit,
+        });
+
+        const updatedSeats: SeatState[] = seatsRef.current.map((s) => {
+          if (s.index !== loserIdx) return s;
+          if (isHit) {
+            return {
+              ...s,
+              chambersUsed: nextChambers,
+              eliminated: true,
+              bubble: s.isPlayer
+                ? '🥧 呜啊！满脸都是草莓奶油！'
+                : pickLine([
+                    '🥧 噗哈！满脸都是奶油啦！',
+                    '🥧 呜呜…我认输，先去洗把脸！',
+                    '🥧 居然真是这一格！甘拜下风！',
+                  ]),
+              bubbleTone: 'splat',
+            };
+          }
+          return {
+            ...s,
+            chambersUsed: nextChambers,
+            bubble: s.isPlayer
+              ? '💨 呼——空弹！惊险逃过一劫！'
+              : pickLine([
+                  '💨 咔哒！空弹！我命真大！',
+                  '💨 哇哈！吓死本毛绒绒了！',
+                  '💨 侥幸逃过一劫，下一轮小心了！',
+                ]),
+            bubbleTone: 'win',
+          };
+        });
+
+        setSeats(updatedSeats);
+
+        if (isHit) {
+          soundEngine.playHit();
+          soundEngine.playHurt();
+          triggerBurst('pie');
+          setTableNotice(`🥧 砰！${targetSeat.shortName} 糊了一脸奶油派，淘汰出局！`);
+        } else {
+          soundEngine.playJump();
+          soundEngine.playHeal();
+          triggerBurst('puff');
+          setTableNotice(`💨 咔哒——空弹！${targetSeat.shortName} 惊险逃过一劫！（${nextChambers}/6）`);
+          if (loserIdx === 0) {
+            setStats((prev) => ({ ...prev, luckyDodges: prev.luckyDodges + 1 }));
+          }
+        }
+
+        // Wait 1.65s then check victory/defeat or deal next round
+        scheduleTimeout(() => {
+          const alive = updatedSeats.filter((s) => !s.eliminated);
+          const playerAlive = !updatedSeats[0].eliminated;
+
+          if (!playerAlive) {
+            setMatchWinnerIdx(alive[0]?.index ?? 1);
+            setRewardJustWon(0);
+            setPhase('match_over');
+            setTableNotice('🥧 你糊了一脸甜丝丝的奶油派！擦干净脸再来复仇吧！');
+            return;
+          }
+
+          if (alive.length <= 1) {
+            // Player is the Last Furry Standing!
+            const table = activeTableRef.current;
+            const prize = isFreePracticeRef.current ? 0 : table.winReward;
+            if (prize > 0) {
+              const nextBalance = addTownHoneyCoins(prize);
+              setCoins(nextBalance);
+              setSessionProfit((p) => p + prize);
+            }
+            setSessionWins((w) => w + 1);
+            setRewardJustWon(prize);
+            setMatchWinnerIdx(0);
+            setPhase('match_over');
+            soundEngine.playSecretUnlock();
+            triggerBurst('confetti');
+            setTableNotice(
+              prize > 0
+                ? `🏆 大获全胜！你是最后的幸存福瑞，赢得 ${prize} 🍯 蜜罐币！`
+                : '🏆 大获全胜！你是免费体验桌的最终赢家！'
+            );
+            return;
+          }
+
+          const nextStarter = isHit ? getNextAliveSeat(updatedSeats, loserIdx) : loserIdx;
+          startNewRound(
+            updatedSeats,
+            roundNumberRef.current + 1,
+            nextStarter,
+            targetRankRef.current
+          );
+        }, 1650);
+      }, 900);
+    },
+    [scheduleTimeout, startNewRound, triggerBurst]
+  );
+
+  /** Challenge resolution: flip the previous face-down play and decide who spins roulette */
+  const resolveChallenge = useCallback(
+    (challengerIdx: number, isForcedShowdown = false) => {
+      const play = lastPlayRef.current;
+      const currentSeats = seatsRef.current;
+      if (!play) return;
+
+      const accusedIdx = play.seatIndex;
+      const challenger = currentSeats[challengerIdx];
+      const accused = currentSeats[accusedIdx];
+      if (!challenger || !accused) return;
+
+      const wasBluff = play.wasBluff;
+      const loserIdx = wasBluff ? accusedIdx : challengerIdx;
+
+      soundEngine.playDash();
+      setIsAutoResolving(false);
+      setPhase('revealing');
+      setSelectedCardIds([]);
+      setChallengeState({
+        challengerIdx,
+        accusedIdx,
+        cards: play.cards,
+        wasBluff,
+        loserIdx,
+      });
+
+      if (challengerIdx === 0 && wasBluff) {
+        setStats((prev) => ({ ...prev, bluffsCaught: prev.bluffsCaught + 1 }));
+      }
+
+      setSeats((prev) =>
+        prev.map((s) => {
+          if (s.index === challengerIdx) {
+            return {
+              ...s,
+              showSweatTell: false,
+              bubble: isForcedShowdown
+                ? '🚨 牌局尾声！直接翻牌摊牌！'
+                : '🚨 抓谎！LIAR！翻牌验货！',
+              bubbleTone: 'bold',
+            };
+          }
+          if (s.index === accusedIdx) {
+            return {
+              ...s,
+              showSweatTell: false,
+              bubble: wasBluff
+                ? pickLine(['糟糕…被看穿了！', '哎呀！露馅啦！', '切，算你眼尖…'])
+                : pickLine(['哼哼，货真价实！', '真金不怕火炼！', '抓错人咯，准备转轮盘吧！']),
+              bubbleTone: wasBluff ? 'panic' : 'win',
+            };
+          }
+          return { ...s, showSweatTell: false };
+        })
+      );
+
+      if (wasBluff) {
+        soundEngine.playSecretUnlock();
+        triggerBurst('sparkle');
+        setTableNotice(
+          `🚨 抓谎成功！${accused.shortName} 果然藏了假牌！${accused.shortName} 必须转动奶油派轮盘！`
+        );
+      } else {
+        soundEngine.playHurt();
+        setTableNotice(
+          `😱 冤枉好人！${accused.shortName} 出的全是真牌！抓错人的 ${challenger.shortName} 必须转轮盘！`
+        );
+      }
+
+      scheduleTimeout(() => {
+        triggerRoulette(loserIdx);
+      }, 1850);
+    },
+    [scheduleTimeout, triggerBurst, triggerRoulette]
+  );
+
+  /** Commit a face-down play (from Player or AI) */
+  const executePlayCards = useCallback(
+    (seatIdx: number, cardsToPlay: DeckCard[]) => {
+      if (cardsToPlay.length < 1 || cardsToPlay.length > 3) return;
+      const currentTarget = targetRankRef.current;
+      const currentSeats = seatsRef.current;
+      const actor = currentSeats[seatIdx];
+      if (!actor || actor.eliminated) return;
+
+      const playIds = new Set(cardsToPlay.map((c) => c.id));
+      const wasBluff = cardsToPlay.some((c) => !isCardValidForTarget(c, currentTarget));
+      const tableCfg = activeTableRef.current;
+
+      // Determine if an AI leaks a bluff tell (💧 sweat drop)
+      let showSweatTell = false;
+      if (!actor.isPlayer) {
+        if (wasBluff) {
+          const tellBonus = actor.persona === 'corgi' ? 0.12 : actor.persona === 'wolf' ? -0.1 : 0;
+          showSweatTell = Math.random() < Math.max(0, tableCfg.bluffTellChance + tellBonus);
+        } else {
+          showSweatTell = Math.random() < tableCfg.falseTellChance;
+        }
+      }
+
+      // Speech bubble banter
+      const claimText = `${cardsToPlay.length} 张『${currentTarget}』`;
+      let bubbleText = `我扣下 ${claimText}！`;
+      if (!actor.isPlayer) {
+        if (showSweatTell && tableCfg.id === 'beginner' && wasBluff) {
+          bubbleText = pickLine([
+            `呃…这 ${claimText} 绝对是真的啦…`,
+            `嗯哼！${claimText}，别盯着我看呀…`,
+            `我发誓这 ${claimText} 没掺假…`,
+          ]);
+        } else if (actor.persona === 'fox') {
+          bubbleText = pickLine([
+            `咯咯，轻轻放下 ${claimText}~`,
+            `优雅扣牌：${claimText}，敢不敢信我？`,
+            `${claimText}，信狐狸者得永生哦~`,
+          ]);
+        } else if (actor.persona === 'corgi') {
+          bubbleText = pickLine([
+            `汪！稳稳出 ${claimText}！`,
+            `阿黄诚实打牌，${claimText}！`,
+            `嘿咻！扣下 ${claimText}！`,
+          ]);
+        } else {
+          bubbleText = pickLine([
+            `冷静落子：${claimText}。`,
+            `${claimText}。你要质疑吗？`,
+            `无懈可击的 ${claimText}。`,
+          ]);
+        }
+      }
+
+      if (seatIdx === 0 && wasBluff) {
+        setStats((prev) => ({ ...prev, bluffsSucceeded: prev.bluffsSucceeded + 1 }));
+      }
+
+      const nextSeats = currentSeats.map((s) => {
+        if (s.index !== seatIdx) {
+          return { ...s, showSweatTell: false };
+        }
+        return {
+          ...s,
+          hand: s.hand.filter((c) => !playIds.has(c.id)),
+          bubble: bubbleText,
+          bubbleTone: 'neutral' as const,
+          showSweatTell,
+        };
+      });
+
+      const nextPlay: TablePlay = {
+        seatIndex: seatIdx,
+        cards: cardsToPlay,
+        claimedCount: cardsToPlay.length,
+        wasBluff,
+      };
+
+      soundEngine.playSlash();
+      setSeats(nextSeats);
+      setLastPlay(nextPlay);
+      setTotalPlayedThisRound((c) => c + cardsToPlay.length);
+      setSelectedCardIds([]);
+
+      const aliveWithCards = nextSeats.filter((s) => !s.eliminated && s.hand.length > 0);
+      const nextTurnIdx = getNextAliveSeatWithCards(nextSeats, seatIdx);
+
+      // Edge-case safety: if nobody has cards left or only the actor itself somehow has cards left
+      if (aliveWithCards.length === 0 || nextTurnIdx === null || nextTurnIdx === seatIdx) {
+        const autoChallenger = getNextAliveSeat(nextSeats, seatIdx);
+        setIsAutoResolving(true);
+        setTableNotice(
+          `${actor.shortName} 扣下了 ${claimText}！全桌已无余牌，立即自动翻牌结算！`
+        );
+        scheduleTimeout(() => {
+          resolveChallenge(autoChallenger, true);
+        }, 650);
+        return;
+      }
+
+      setCurrentTurn(nextTurnIdx);
+
+      const isNextForcedChallenge =
+        aliveWithCards.length === 1 && aliveWithCards[0].index === nextTurnIdx;
+
+      if (nextTurnIdx === 0) {
+        setTableNotice(
+          isNextForcedChallenge
+            ? `${actor.shortName} 出完了手牌并宣称 ${claimText}！场上只剩你有牌，必须点击『抓谎！』摊牌！`
+            : `${actor.shortName} 扣下了 ${claimText}！轮到你：选择出牌，或按『抓谎！』揭穿 TA！`
+        );
+      } else {
+        const nextSeat = nextSeats[nextTurnIdx];
+        setTableNotice(
+          isNextForcedChallenge
+            ? `${actor.shortName} 出完了手牌！轮到最后持牌的 ${nextSeat.shortName} 强制摊牌…`
+            : `${actor.shortName} 扣下了 ${claimText}，轮到 ${nextSeat.shortName} 行动…`
+        );
+      }
+    },
+    [resolveChallenge, scheduleTimeout]
+  );
+
+  /** AI Turn Decision Effect */
+  useEffect(() => {
+    if (!open || phase !== 'playing' || isAutoResolving) return;
+    if (currentTurn === 0) return;
+
+    const seat = seats[currentTurn];
+    if (!seat || seat.eliminated || seat.hand.length === 0) return;
+
+    const aliveWithCards = seats.filter((s) => !s.eliminated && s.hand.length > 0);
+    const mustChallenge =
+      lastPlay !== null &&
+      aliveWithCards.length === 1 &&
+      aliveWithCards[0].index === currentTurn;
+
+    const thinkMs = mustChallenge ? 950 : 980 + Math.floor(Math.random() * 480);
+
+    const timerId = scheduleTimeout(() => {
+      const latestSeats = seatsRef.current;
+      const ai = latestSeats[currentTurn];
+      const latestPlay = lastPlayRef.current;
+      const curTarget = targetRankRef.current;
+      const cfg = activeTableRef.current;
+      if (!ai || ai.eliminated) return;
+
+      // Forced challenge when all other alive players have 0 cards left
+      if (mustChallenge && latestPlay) {
+        resolveChallenge(currentTurn, true);
+        return;
+      }
+
+      // 1. Evaluate whether AI should call LIAR on latestPlay
+      if (latestPlay && latestPlay.seatIndex !== currentTurn) {
+        const aiValidCards = ai.hand.filter((c) => isCardValidForTarget(c, curTarget));
+        const accusedSeat = latestSeats[latestPlay.seatIndex];
+
+        // Total real cards in a 20-card deck for any target = 6 target + 2 jokers = 8
+        const knownValidInMyHand = aiValidCards.length;
+        const impliedTotalClaimed = totalPlayedRef.current + knownValidInMyHand;
+
+        let callProb = 0.08;
+
+        // Multi-card plays draw heavier suspicion
+        if (latestPlay.claimedCount === 2) callProb += 0.12 + cfg.aiSmartness * 0.1;
+        if (latestPlay.claimedCount === 3) callProb += 0.28 + cfg.aiSmartness * 0.26;
+
+        // If accused just emptied their hand on a play, higher tension to check!
+        if (accusedSeat && accusedSeat.hand.length === 0) {
+          callProb += 0.16 + cfg.aiSmartness * 0.14;
+        }
+
+        // Card-counting deduction (stronger on veteran & master!)
+        if (impliedTotalClaimed > 8) {
+          callProb += 0.25 + cfg.aiSmartness * 0.48;
+        } else if (impliedTotalClaimed >= 7) {
+          callProb += cfg.aiSmartness * 0.22;
+        }
+
+        // Persona modifiers
+        if (ai.persona === 'wolf') callProb += 0.08;
+        if (ai.persona === 'corgi') callProb -= 0.05;
+
+        // Self-preservation when AI has few chambers left
+        if (ai.chambersUsed >= 4 && impliedTotalClaimed <= 8) {
+          callProb *= 0.72;
+        }
+
+        // In beginner mode, cap aggressive calling so player gets fun turns
+        if (cfg.id === 'beginner') {
+          callProb = Math.min(callProb, 0.48);
+        } else {
+          callProb = Math.min(callProb, 0.88);
+        }
+
+        if (Math.random() < callProb) {
+          resolveChallenge(currentTurn, false);
+          return;
+        }
+      }
+
+      // 2. Otherwise AI selects 1..3 cards to play
+      const validCards = ai.hand.filter((c) => isCardValidForTarget(c, curTarget));
+      const junkCards = ai.hand.filter((c) => !isCardValidForTarget(c, curTarget));
+
+      let chosen: DeckCard[] = [];
+
+      // Strategic bluff probability even when holding valid cards
+      const baseVoluntaryBluff =
+        cfg.id === 'beginner'
+          ? 0.14
+          : cfg.id === 'veteran'
+            ? 0.28
+            : 0.36;
+      const personaBluffMod =
+        ai.persona === 'fox' ? 0.1 : ai.persona === 'corgi' ? -0.08 : 0.02;
+      const voluntaryBluffChance = Math.max(0.05, baseVoluntaryBluff + personaBluffMod);
+
+      if (validCards.length > 0 && (junkCards.length === 0 || Math.random() > voluntaryBluffChance)) {
+        // Honest play: play 1 or 2 valid cards (rarely 3 if holding 3+)
+        const maxHonest = Math.min(3, validCards.length);
+        let count = 1;
+        if (maxHonest >= 2 && Math.random() < (cfg.aiSmartness > 0.5 ? 0.45 : 0.35)) {
+          count = 2;
+        }
+        if (maxHonest === 3 && Math.random() < 0.18) {
+          count = 3;
+        }
+        chosen = validCards.slice(0, count);
+      } else if (junkCards.length > 0) {
+        // Bluff play!
+        // Veteran/Master may mix 1 valid + 1 junk or drop 1-2 junk; Beginner drops 1-2 junk
+        const mixPlay =
+          validCards.length > 0 &&
+          cfg.aiSmartness >= 0.6 &&
+          Math.random() < 0.38;
+        if (mixPlay) {
+          chosen = [validCards[0], junkCards[0]];
+        } else {
+          const maxBluff = Math.min(3, junkCards.length);
+          let count = 1;
+          if (maxBluff >= 2 && Math.random() < 0.42) count = 2;
+          if (maxBluff === 3 && Math.random() < (cfg.id === 'master' ? 0.18 : 0.1)) count = 3;
+          chosen = junkCards.slice(0, count);
+        }
+      } else {
+        // Fallback safety
+        chosen = ai.hand.slice(0, 1);
+      }
+
+      executePlayCards(currentTurn, chosen);
+    }, thinkMs);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [open, phase, isAutoResolving, currentTurn, seats, lastPlay, scheduleTimeout, resolveChallenge, executePlayCards]);
+
+  // Derived player turn flags
+  const playerSeat = seats[0];
+  const aliveWithCards = useMemo(
+    () => seats.filter((s) => !s.eliminated && s.hand.length > 0),
+    [seats]
+  );
+  const isPlayerTurn =
+    phase === 'playing' &&
+    !isAutoResolving &&
+    currentTurn === 0 &&
+    Boolean(playerSeat && !playerSeat.eliminated);
+  const playerMustChallenge =
+    isPlayerTurn &&
+    lastPlay !== null &&
+    aliveWithCards.length === 1 &&
+    aliveWithCards[0].index === 0;
+  const canPlayerChallenge = isPlayerTurn && lastPlay !== null && lastPlay.seatIndex !== 0;
+
+  const selectedCards = useMemo(() => {
+    if (!playerSeat) return [];
+    const idSet = new Set(selectedCardIds);
+    return playerSeat.hand.filter((c) => idSet.has(c.id));
+  }, [playerSeat, selectedCardIds]);
+
+  const selectedPlayIsBluff = useMemo(() => {
+    if (selectedCards.length === 0) return false;
+    return selectedCards.some((c) => !isCardValidForTarget(c, targetRank));
+  }, [selectedCards, targetRank]);
+
+  const toggleCardSelection = (cardId: string) => {
+    if (!isPlayerTurn || playerMustChallenge) return;
+    soundEngine.playClick();
+    setSelectedCardIds((prev) => {
+      if (prev.includes(cardId)) {
+        return prev.filter((id) => id !== cardId);
+      }
+      if (prev.length >= 3) {
+        // Replace oldest selected card for smooth ergonomics
+        return [...prev.slice(1), cardId];
+      }
+      return [...prev, cardId];
+    });
+  };
+
+  const handlePlayerPlay = () => {
+    if (!isPlayerTurn || playerMustChallenge || selectedCards.length === 0) return;
+    executePlayCards(0, selectedCards);
+  };
+
+  const handlePlayerChallenge = () => {
+    if (!canPlayerChallenge) return;
+    resolveChallenge(0, playerMustChallenge);
+  };
+
+  const handleBackToLobby = () => {
+    soundEngine.playClick();
+    clearAllTimers();
+    matchTokenRef.current += 1;
+    setCoins(getTownHoneyCoins());
+    setPhase('lobby');
+    setChallengeState(null);
+    setRouletteState(null);
+    setIsAutoResolving(false);
+    setSelectedCardIds([]);
+  };
+
+  if (!open) return null;
+
+  const targetMeta = TARGET_RANK_META[targetRank];
+  const lastActor = lastPlay ? seats[lastPlay.seatIndex] : null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞骗子酒馆"
+    >
+      {/* Inline scoped keyframes for roulette spin & card reveals */}
+      <style>{`
+        @keyframes liarsRouletteSpin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(1080deg); }
+        }
+        @keyframes liarsPopIn {
+          0% { opacity: 0; transform: scale(0.86) translateY(6px); }
+          100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes liarsCandleGlow {
+          0%, 100% { opacity: 0.72; transform: scale(1); }
+          50% { opacity: 1; transform: scale(1.06); }
+        }
+        .liars-roulette-spin {
+          animation: liarsRouletteSpin 0.9s cubic-bezier(0.18, 0.82, 0.25, 1) forwards;
+        }
+        .liars-pop-in {
+          animation: liarsPopIn 0.22s ease-out forwards;
+        }
+        .liars-candle-glow {
+          animation: liarsCandleGlow 2.4s ease-in-out infinite;
+        }
+      `}</style>
+
+      {/* Main Dark-Wood Candlelit Tavern Frame */}
+      <div className="relative w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden rounded-3xl border-[3px] border-amber-700/80 bg-gradient-to-b from-[#23120b] via-[#1a0d08] to-[#120805] text-amber-50 shadow-[0_24px_70px_rgba(0,0,0,0.85),inset_0_0_60px_rgba(245,158,11,0.12)]">
+        {/* Flickering ambient warm candlelight radial */}
+        <div
+          className="pointer-events-none absolute inset-0 liars-candle-glow"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 42%, rgba(251, 191, 36, 0.16) 0%, rgba(217, 119, 6, 0.06) 44%, transparent 72%)',
+          }}
+        />
+
+        {/* Particle Canvas Layer */}
+        <TavernParticleLayer burstSignal={burstSignal} />
+
+        {/* Header Bar */}
+        <div className="relative z-20 flex items-center justify-between gap-2 px-4 py-3 border-b border-amber-800/60 bg-gradient-to-r from-[#2c160d]/95 via-[#381c10]/95 to-[#2c160d]/95">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 border-2 border-amber-300/80 flex items-center justify-center text-xl shadow shrink-0">
+              🦊
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-black tracking-wide text-amber-100 truncate">
+                  福瑞骗子酒馆
+                </h2>
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[10px] font-bold text-amber-300">
+                  LIAR&apos;S DECK
+                </span>
+                {phase !== 'lobby' && (
+                  <span className="px-2 py-0.5 rounded-full bg-stone-900/75 border border-amber-500/40 text-[11px] font-bold text-amber-200">
+                    {activeTable.title}
+                    {isFreePractice ? ' · 免费练习' : ''}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-amber-300/75 truncate">
+                20张牌真假博弈 · 6格安全奶油派轮盘 · 赢取丰厚蜜罐币
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Honey Coin Wallet */}
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#160b06] border border-amber-500/50 shadow-inner">
+              <span className="text-sm">🍯</span>
+              <span className="text-sm font-black text-amber-300 tabular-nums">{coins}</span>
+            </div>
+
+            {/* Rules Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setShowRules((v) => !v);
+              }}
+              className={`p-2 rounded-xl border transition cursor-pointer ${
+                showRules
+                  ? 'bg-amber-500 text-[#23120b] border-amber-300'
+                  : 'bg-[#2a150c] text-amber-200 border-amber-700/70 hover:bg-amber-900/50'
+              }`}
+              title="查看牌桌规则"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+
+            {phase !== 'lobby' && (
+              <button
+                type="button"
+                onClick={handleBackToLobby}
+                className="px-2.5 py-1.5 rounded-xl bg-[#2a150c] hover:bg-amber-900/60 border border-amber-700/70 text-xs font-bold text-amber-200 transition cursor-pointer"
+                title="返回大厅选桌"
+              >
+                大厅
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              className="p-2 rounded-xl bg-[#2a150c] hover:bg-rose-900/60 border border-amber-700/70 hover:border-rose-400/70 text-amber-200 hover:text-rose-100 transition cursor-pointer"
+              aria-label="关闭酒馆"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible Quick Rules Drawer */}
+        {showRules && (
+          <div className="relative z-20 px-4 py-3 bg-[#24130b]/95 border-b border-amber-700/60 text-xs text-amber-100/90 grid grid-cols-1 sm:grid-cols-3 gap-2.5 liars-pop-in">
+            <div className="rounded-xl bg-[#180c07] border border-amber-800/60 p-2.5">
+              <div className="font-bold text-amber-300 mb-1">🃏 20张牌 &amp; 目标牌</div>
+              <p className="leading-relaxed text-amber-100/80">
+                牌堆共 20 张：6张A、6张K、6张Q 与 2张 <span className="text-fuchsia-300 font-bold">Joker 王牌</span>（可通配任意目标牌）。每轮随机指定 A/K/Q 为目标牌，每人发 5 张。
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#180c07] border border-amber-800/60 p-2.5">
+              <div className="font-bold text-amber-300 mb-1">🎭 扣牌吹牛 vs 抓谎</div>
+              <p className="leading-relaxed text-amber-100/80">
+                轮到你时，可扣下 1~3 张牌并宣称全是目标牌（允许说谎！）；也可直接喊 <span className="text-rose-300 font-bold">🚨 抓谎！(LIAR!)</span> 翻验上家的牌。抓对则上家受罚，抓错则自己受罚！
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#180c07] border border-amber-800/60 p-2.5">
+              <div className="font-bold text-amber-300 mb-1">🥧 6格奶油派轮盘</div>
+              <p className="leading-relaxed text-amber-100/80">
+                输掉对质者转动专属 6 格玩具奶油轮盘（空弹推进 1/6→6/6，命中率逐步攀升！）。空弹惊险过关并重发新局；中弹糊一脸奶油淘汰，最后幸存者独揽大奖！
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Body Content */}
+        <div className="relative z-10 flex-1 overflow-y-auto">
+          {phase === 'lobby' ? (
+            /* ========================= TAVERN LOBBY ========================= */
+            <div className="p-4 sm:p-6 flex flex-col gap-5">
+              {/* Atmospheric Hero Banner */}
+              <div className="relative overflow-hidden rounded-2xl border-2 border-amber-700/70 bg-gradient-to-r from-[#2e170d] via-[#3d1e10] to-[#2a140b] p-4 sm:p-5 shadow-lg">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <PixelCandle className="shrink-0 mt-0.5" />
+                    <div>
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-bold text-amber-300 mb-1.5">
+                        <Flame className="w-3.5 h-3.5 text-orange-400" />
+                        烛光微醺 · 桌游心理战
+                      </div>
+                      <h3 className="text-lg sm:text-xl font-black text-amber-50">
+                        欢迎入座，{character.nickname || '小镇旅人'}！今晚想挑战哪一桌？
+                      </h3>
+                      <p className="text-xs sm:text-sm text-amber-200/80 mt-1">
+                        与 <span className="text-orange-300 font-bold">🦊 白狐·玲珑</span>、
+                        <span className="text-yellow-300 font-bold">🐶 柯基·阿黄</span>、
+                        <span className="text-sky-300 font-bold">🐺 灰狼·凛风</span> 同桌斗智斗勇，看穿虚实，赢走满罐蜂蜜币！
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Session mini scoreboard */}
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 rounded-xl bg-[#1a0d08]/85 border border-amber-800/70 px-3.5 py-2.5">
+                    <div className="text-[11px] text-amber-300/80 font-semibold">
+                      本场战绩
+                    </div>
+                    <div className="flex items-center gap-3 text-xs font-bold">
+                      <span className="text-amber-200">🏆 胜 {sessionWins} 局</span>
+                      <span
+                        className={
+                          sessionProfit >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                        }
+                      >
+                        {sessionProfit >= 0 ? `+${sessionProfit}` : sessionProfit} 🍯
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3 Progressive Difficulty Tables */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {TABLES.map((table) => {
+                  const canAfford = coins >= table.entryFee;
+                  const netProfit = table.winReward - table.entryFee;
+
+                  return (
+                    <div
+                      key={table.id}
+                      className="group relative flex flex-col justify-between rounded-2xl border-2 p-4 transition-all duration-200 hover:-translate-y-1"
+                      style={{
+                        background: `linear-gradient(160deg, ${table.accentFrom} 0%, ${table.accentTo} 100%)`,
+                        borderColor: table.borderColor,
+                        boxShadow: `0 10px 26px ${table.glowColor}`,
+                      }}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[10px] font-black tracking-wide bg-black/40 border"
+                            style={{ borderColor: table.borderColor, color: '#fef3c7' }}
+                          >
+                            {table.badge}
+                          </span>
+                          <span className="text-xs tracking-widest text-amber-300">
+                            {'★'.repeat(table.stars)}
+                            <span className="opacity-30">{'★'.repeat(3 - table.stars)}</span>
+                          </span>
+                        </div>
+
+                        <h4 className="text-lg font-black text-amber-50">{table.title}</h4>
+                        <p className="text-[11px] font-semibold text-amber-300/80 mb-2.5">
+                          {table.subtitle}
+                        </p>
+
+                        <p className="text-xs text-amber-100/85 leading-relaxed min-h-[54px]">
+                          {table.description}
+                        </p>
+
+                        {/* Entry & Reward Pills */}
+                        <div className="mt-3.5 grid grid-cols-2 gap-2 rounded-xl bg-black/35 border border-white/10 p-2.5">
+                          <div>
+                            <div className="text-[10px] text-amber-200/65">入场盲注</div>
+                            <div className="text-sm font-black text-amber-200 mt-0.5">
+                              {table.entryFee} 🍯
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-amber-200/65">夺冠奖励</div>
+                            <div className="text-sm font-black text-emerald-300 mt-0.5">
+                              {table.winReward} 🍯
+                              <span className="text-[10px] font-bold text-emerald-400/80 ml-1">
+                                (净+{netProfit})
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!canAfford}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          handleStartMatch(table.id, false);
+                        }}
+                        className={`mt-4 w-full py-2.5 px-3 rounded-xl font-black text-sm border-2 transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                          canAfford
+                            ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#281308] border-[#593318] shadow-[0_3px_0_#593318] active:translate-y-0.5'
+                            : 'bg-stone-800/70 text-stone-400 border-stone-700 cursor-not-allowed'
+                        }`}
+                      >
+                        {canAfford ? (
+                          <>
+                            <span>入座开局</span>
+                            <span className="text-xs opacity-85">(-{table.entryFee} 🍯)</span>
+                          </>
+                        ) : (
+                          <span>蜜罐币不足（需 {table.entryFee} 🍯）</span>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Fallback Free Practice Banner if coins < 10 */}
+              {coins < 10 && (
+                <div className="rounded-2xl border border-amber-600/60 bg-amber-950/45 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="text-xs text-amber-200">
+                    🪙 钱包暂时少于 10 🍯？可以去小镇钓鱼/种田赚取蜜罐币，或先体验一局老板赞助的免费练习桌！
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      handleStartMatch('beginner', true);
+                    }}
+                    className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400 text-amber-200 text-xs font-bold transition cursor-pointer"
+                  >
+                    🍺 开启免费练习桌（0 🍯）
+                  </button>
+                </div>
+              )}
+
+              {/* Rival Cast Showcase */}
+              <div className="rounded-2xl border border-amber-900/70 bg-[#1a0d08]/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200/80">
+                <span className="font-bold text-amber-300">常驻酒馆牌友：</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>🦊 <b>白狐·玲珑</b>（爱耍小心机）</span>
+                  <span>🐶 <b>柯基·阿黄</b>（憨厚爱脸红）</span>
+                  <span>🐺 <b>灰狼·凛风</b>（冷静善抓谎）</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* ========================= ACTIVE TAVERN TABLE ========================= */
+            <div className="p-3 sm:p-4 flex flex-col gap-3">
+              {/* Top Seat: Corgi (seat 2) */}
+              <div className="flex justify-center">
+                {seats[2] && (
+                  <RivalSeatPanel
+                    seat={seats[2]}
+                    isTurn={phase === 'playing' && currentTurn === 2}
+                    isAccused={lastPlay?.seatIndex === 2}
+                    isRouletteTarget={phase === 'roulette' && rouletteState?.targetSeatIdx === 2}
+                    position="top"
+                  />
+                )}
+              </div>
+
+              {/* Middle Row: Left Seat (Fox, seat 1) + Center Felt Table + Right Seat (Wolf, seat 3) */}
+              <div className="grid grid-cols-1 lg:grid-cols-[170px_1fr_170px] items-center gap-3">
+                {/* Left Seat (Desktop left, Mobile side-by-side wrapper handled neatly) */}
+                <div className="hidden lg:flex justify-center">
+                  {seats[1] && (
+                    <RivalSeatPanel
+                      seat={seats[1]}
+                      isTurn={phase === 'playing' && currentTurn === 1}
+                      isAccused={lastPlay?.seatIndex === 1}
+                      isRouletteTarget={phase === 'roulette' && rouletteState?.targetSeatIdx === 1}
+                      position="left"
+                    />
+                  )}
+                </div>
+
+                {/* Mobile/Tablet row for seat 1 & seat 3 */}
+                <div className="flex lg:hidden items-center justify-around gap-2">
+                  {seats[1] && (
+                    <RivalSeatPanel
+                      seat={seats[1]}
+                      isTurn={phase === 'playing' && currentTurn === 1}
+                      isAccused={lastPlay?.seatIndex === 1}
+                      isRouletteTarget={phase === 'roulette' && rouletteState?.targetSeatIdx === 1}
+                      position="left"
+                    />
+                  )}
+                  {seats[3] && (
+                    <RivalSeatPanel
+                      seat={seats[3]}
+                      isTurn={phase === 'playing' && currentTurn === 3}
+                      isAccused={lastPlay?.seatIndex === 3}
+                      isRouletteTarget={phase === 'roulette' && rouletteState?.targetSeatIdx === 3}
+                      position="right"
+                    />
+                  )}
+                </div>
+
+                {/* CENTER CANDLELIT FELT TABLE */}
+                <div className="relative rounded-[28px] border-[4px] border-[#6b3c1e] bg-gradient-to-b from-[#173f2d] via-[#123324] to-[#0d241a] p-3.5 sm:p-4 min-h-[245px] sm:min-h-[268px] flex flex-col items-center justify-between shadow-[inset_0_0_40px_rgba(0,0,0,0.65),0_12px_30px_rgba(0,0,0,0.6)]">
+                  {/* Decorative Inner Gold Trim */}
+                  <div className="pointer-events-none absolute inset-2 rounded-[20px] border border-amber-400/25" />
+
+                  {/* Corner Candles */}
+                  <PixelCandle className="absolute -top-4 left-3 opacity-90" />
+                  <PixelCandle className="absolute -top-4 right-3 opacity-90" />
+
+                  {/* Top Plaque: Round + Target Card + Pot */}
+                  <div className="relative z-10 w-full flex flex-wrap items-center justify-between gap-2 px-2">
+                    <div className="px-2.5 py-1 rounded-xl bg-black/45 border border-amber-500/40 text-[11px] font-bold text-amber-200">
+                      第 {roundNumber} 轮 · 桌面已出 {totalPlayedThisRound} 张
+                    </div>
+
+                    {/* Prominent Target Rank Banner */}
+                    <div
+                      className="flex items-center gap-2 px-3.5 py-1 rounded-2xl border-2 shadow-md"
+                      style={{
+                        background: targetMeta.bg,
+                        borderColor: targetMeta.border,
+                      }}
+                    >
+                      <span className="text-base">{targetMeta.symbol}</span>
+                      <div className="leading-tight">
+                        <div className="text-[9px] uppercase tracking-wider text-amber-200/80 font-bold">
+                          本轮目标牌
+                        </div>
+                        <div
+                          className="text-sm font-black"
+                          style={{ color: targetMeta.color }}
+                        >
+                          {targetMeta.title}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="px-2.5 py-1 rounded-xl bg-black/45 border border-emerald-500/40 text-[11px] font-bold text-emerald-300">
+                      🏆 奖池 {isFreePractice ? '0' : activeTable.winReward} 🍯
+                    </div>
+                  </div>
+
+                  {/* Center Stage: Round Intro / Table Pile / Reveal / Roulette / Match Over */}
+                  <div className="relative z-10 my-3 w-full flex flex-col items-center justify-center min-h-[126px]">
+                    {phase === 'round_intro' && (
+                      <div className="flex flex-col items-center gap-2 liars-pop-in">
+                        <div className="text-4xl drop-shadow">{targetMeta.symbol}</div>
+                        <div className="text-lg sm:text-xl font-black text-amber-200">
+                          第 {roundNumber} 轮 · {targetMeta.title}
+                        </div>
+                        <div className="text-xs text-amber-100/80">
+                          洗牌发牌中… 2张 🃏 Joker 可当作任意目标牌！
+                        </div>
+                      </div>
+                    )}
+
+                    {phase === 'playing' && (
+                      <div className="flex flex-col items-center gap-2.5">
+                        {lastPlay && lastActor ? (
+                          <>
+                            <div className="text-xs font-bold text-amber-200 bg-black/40 px-3 py-1 rounded-full border border-amber-500/35">
+                              {lastActor.emoji} {lastActor.shortName} 扣下了{' '}
+                              <span className="text-amber-300 font-black">
+                                {lastPlay.claimedCount} 张『{targetRank}』
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-center gap-2 liars-pop-in">
+                              {lastPlay.cards.map((c) => (
+                                <TavernPlayingCard key={c.id} faceDown size="md" />
+                              ))}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="flex flex-col items-center gap-1.5 text-amber-200/75">
+                            <div className="w-14 h-20 rounded-xl border-2 border-dashed border-amber-400/35 flex items-center justify-center text-2xl bg-black/15">
+                              🃏
+                            </div>
+                            <span className="text-xs font-semibold">
+                              牌桌空置，等待先手扣牌…
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {phase === 'revealing' && challengeState && (
+                      <div className="flex flex-col items-center gap-2.5 liars-pop-in">
+                        <div
+                          className={`px-3.5 py-1 rounded-full text-xs sm:text-sm font-black border shadow ${
+                            challengeState.wasBluff
+                              ? 'bg-emerald-600/90 border-emerald-300 text-white'
+                              : 'bg-rose-600/90 border-rose-300 text-white'
+                          }`}
+                        >
+                          {challengeState.wasBluff
+                            ? `🚨 抓谎成功！${seats[challengeState.accusedIdx]?.shortName} 在吹牛！`
+                            : `😱 居然全是真牌！${seats[challengeState.challengerIdx]?.shortName} 冤枉好人！`}
+                        </div>
+                        <div className="flex items-center justify-center gap-2.5">
+                          {challengeState.cards.map((card) => {
+                            const valid = isCardValidForTarget(card, targetRank);
+                            return (
+                              <TavernPlayingCard
+                                key={card.id}
+                                card={card}
+                                targetRank={targetRank}
+                                revealStatus={valid ? 'valid' : 'bluff'}
+                                size="md"
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {phase === 'roulette' && rouletteState && (
+                      <div className="flex flex-col sm:flex-row items-center justify-center gap-4 liars-pop-in">
+                        <CreamPieRouletteWheel
+                          chambersUsed={rouletteState.chamberBefore}
+                          spinning={rouletteState.spinning}
+                          hit={rouletteState.hit}
+                        />
+                        <div className="text-center sm:text-left max-w-[240px]">
+                          <div className="text-xs font-bold text-amber-300/90">
+                            🥧 6格奶油派安全轮盘
+                          </div>
+                          <div className="text-base sm:text-lg font-black text-amber-50 mt-0.5">
+                            {seats[rouletteState.targetSeatIdx]?.emoji}{' '}
+                            {seats[rouletteState.targetSeatIdx]?.shortName}
+                          </div>
+                          <div
+                            className={`mt-1.5 text-xs sm:text-sm font-black px-2.5 py-1 rounded-xl inline-block border ${
+                              rouletteState.spinning
+                                ? 'bg-amber-950/80 border-amber-400 text-amber-200 animate-pulse'
+                                : rouletteState.hit
+                                  ? 'bg-rose-600/90 border-rose-300 text-white'
+                                  : 'bg-emerald-700/90 border-emerald-300 text-emerald-50'
+                            }`}
+                          >
+                            {rouletteState.spinning
+                              ? '轮盘飞转中……咔哒咔哒！'
+                              : rouletteState.hit
+                                ? '🥧 砰！糊了一脸奶油派，淘汰！'
+                                : '💨 空弹！惊险逃过一劫！'}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {phase === 'match_over' && (
+                      <div className="flex flex-col items-center text-center gap-2.5 liars-pop-in px-2">
+                        <div className="flex items-center gap-2 text-xl sm:text-2xl font-black">
+                          {matchWinnerIdx === 0 ? (
+                            <>
+                              <Trophy className="w-7 h-7 text-amber-300" />
+                              <span className="text-amber-200">酒馆大赢家！</span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="text-3xl">🥧</span>
+                              <span className="text-rose-200">满脸奶油遗憾出局</span>
+                            </>
+                          )}
+                        </div>
+
+                        {matchWinnerIdx === 0 && rewardJustWon > 0 && (
+                          <div className="px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300 text-amber-200 text-sm font-black flex items-center gap-1.5">
+                            <Sparkles className="w-4 h-4 text-amber-300" />
+                            <span>已获得 +{rewardJustWon} 🍯 蜜罐币！</span>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-amber-100/85">
+                          <span className="px-2 py-0.5 rounded-lg bg-black/35 border border-white/10">
+                            存活 {stats.roundsPlayed} 轮
+                          </span>
+                          <span className="px-2 py-0.5 rounded-lg bg-black/35 border border-white/10">
+                            成功抓谎 {stats.bluffsCaught} 次
+                          </span>
+                          <span className="px-2 py-0.5 rounded-lg bg-black/35 border border-white/10">
+                            轮盘逃生 {stats.luckyDodges} 次
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-center gap-2.5 mt-1">
+                          <button
+                            type="button"
+                            disabled={!isFreePractice && coins < activeTable.entryFee}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              handleStartMatch(activeTable.id, isFreePractice);
+                            }}
+                            className={`px-4 py-2 rounded-xl font-black text-xs sm:text-sm border-2 flex items-center gap-1.5 cursor-pointer transition ${
+                              isFreePractice || coins >= activeTable.entryFee
+                                ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#281308] border-[#593318] shadow-[0_3px_0_#593318] hover:brightness-105'
+                                : 'bg-stone-800 text-stone-400 border-stone-700 cursor-not-allowed'
+                            }`}
+                          >
+                            <RotateCcw className="w-4 h-4" />
+                            <span>
+                              再来一局
+                              {isFreePractice ? ' (免费)' : ` (-${activeTable.entryFee} 🍯)`}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleBackToLobby}
+                            className="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#2b160d] hover:bg-amber-900/60 border-2 border-amber-600/70 text-amber-100 cursor-pointer transition"
+                          >
+                            切换牌桌
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bottom Live Tavern Narration Strip */}
+                  <div className="relative z-10 w-full rounded-xl bg-black/45 border border-amber-500/30 px-3 py-1.5 text-center text-xs font-semibold text-amber-100">
+                    {tableNotice}
+                  </div>
+                </div>
+
+                {/* Right Seat: Wolf (seat 3) on desktop */}
+                <div className="hidden lg:flex justify-center">
+                  {seats[3] && (
+                    <RivalSeatPanel
+                      seat={seats[3]}
+                      isTurn={phase === 'playing' && currentTurn === 3}
+                      isAccused={lastPlay?.seatIndex === 3}
+                      isRouletteTarget={phase === 'roulette' && rouletteState?.targetSeatIdx === 3}
+                      position="right"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* ========================= PLAYER HAND & CONTROLS ========================= */}
+              {playerSeat && (
+                <div
+                  className={`relative rounded-2xl border-2 px-3.5 py-3 transition-all duration-200 ${
+                    isPlayerTurn
+                      ? 'border-amber-400 bg-gradient-to-b from-[#341c10]/95 to-[#221109]/95 shadow-[0_0_24px_rgba(251,191,36,0.28)]'
+                      : 'border-amber-900/70 bg-[#1e100a]/90'
+                  }`}
+                >
+                  {/* Player Header Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="w-8 h-8 rounded-xl bg-[#150a05] border-2 border-amber-400 flex items-center justify-center text-lg">
+                        {playerSeat.emoji}
+                      </span>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-black text-amber-100">
+                            {playerSeat.shortName}（你）
+                          </span>
+                          {isPlayerTurn && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-[#281308] text-[10px] font-black animate-pulse">
+                              轮到你行动！
+                            </span>
+                          )}
+                          {playerSeat.hand.length === 0 && !playerSeat.eliminated && phase === 'playing' && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 text-[10px] font-bold">
+                              ✨ 手牌已出完（本轮安全）
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Player's 6-Chamber Roulette Status */}
+                    <div className="flex items-center gap-2.5 text-xs">
+                      {playerSeat.bubble && (
+                        <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-amber-950/90 border border-amber-500/50 text-amber-200 font-semibold">
+                          {playerSeat.bubble}
+                        </span>
+                      )}
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/40 border border-amber-700/60">
+                        <span className="text-amber-300 font-bold">
+                          🥧 你的轮盘 {playerSeat.chambersUsed}/6
+                        </span>
+                        <div className="flex items-center gap-0.5">
+                          {Array.from({ length: 6 }).map((_, i) => (
+                            <span
+                              key={i}
+                              className={`w-2 h-2 rounded-full ${
+                                i < playerSeat.chambersUsed ? 'bg-rose-400' : 'bg-stone-700'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Player Cards + Action Buttons */}
+                  <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+                    {/* Hand Cards */}
+                    <div className="flex items-end justify-center flex-wrap gap-2 sm:gap-2.5 min-h-[120px] pt-2">
+                      {playerSeat.hand.length > 0 ? (
+                        playerSeat.hand.map((card) => (
+                          <TavernPlayingCard
+                            key={card.id}
+                            card={card}
+                            targetRank={targetRank}
+                            showHint={activeTable.id === 'beginner'}
+                            selected={selectedCardIds.includes(card.id)}
+                            disabled={!isPlayerTurn || playerMustChallenge}
+                            size="lg"
+                            onClick={() => toggleCardSelection(card.id)}
+                          />
+                        ))
+                      ) : (
+                        <div className="text-xs text-amber-200/70 italic py-6">
+                          {playerSeat.eliminated
+                            ? '🥧 你已被奶油派淘汰出局…'
+                            : '✨ 你已清空手牌，静候其他牌友对决！'}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Action Controls */}
+                    <div className="w-full md:w-[290px] flex flex-col gap-2 shrink-0">
+                      {/* Hint for selected cards */}
+                      <div className="text-[11px] text-center min-h-[18px]">
+                        {playerMustChallenge ? (
+                          <span className="text-rose-300 font-bold">
+                            ⚠️ 其他幸存者已出完牌，请直接点击『抓谎！』摊牌！
+                          </span>
+                        ) : isPlayerTurn && selectedCards.length > 0 ? (
+                          selectedPlayIsBluff ? (
+                            <span className="text-orange-300 font-bold">
+                              🎭 已选 {selectedCards.length} 张（含虚牌 — 正在吹牛宣称全是『{targetRank}』！）
+                            </span>
+                          ) : (
+                            <span className="text-emerald-300 font-bold">
+                              ✓ 已选 {selectedCards.length} 张（100% 诚实真牌『{targetRank}』！）
+                            </span>
+                          )
+                        ) : isPlayerTurn ? (
+                          <span className="text-amber-200/75">
+                            点击上方 1~3 张手牌扣牌出牌，或质疑上家
+                          </span>
+                        ) : (
+                          <span className="text-amber-200/60">
+                            等待其他福瑞牌友行动…
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Play Face-down Button */}
+                      <button
+                        type="button"
+                        disabled={!isPlayerTurn || playerMustChallenge || selectedCards.length === 0}
+                        onClick={handlePlayerPlay}
+                        className={`w-full py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm border-2 transition flex items-center justify-center gap-1.5 ${
+                          isPlayerTurn && !playerMustChallenge && selectedCards.length > 0
+                            ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#281308] border-[#593318] shadow-[0_3px_0_#593318] active:translate-y-0.5 cursor-pointer'
+                            : 'bg-stone-800/75 text-stone-400 border-stone-700 cursor-not-allowed'
+                        }`}
+                      >
+                        <span>
+                          🃏 扣牌出牌（宣称全是目标牌 {targetRank}）
+                        </span>
+                      </button>
+
+                      {/* Call LIAR Button */}
+                      <button
+                        type="button"
+                        disabled={!canPlayerChallenge}
+                        onClick={handlePlayerChallenge}
+                        className={`w-full py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm border-2 transition flex items-center justify-center gap-1.5 ${
+                          canPlayerChallenge
+                            ? `bg-gradient-to-b from-rose-500 to-red-700 hover:from-rose-400 hover:to-red-600 text-white border-rose-300/80 shadow-[0_3px_0_#4c0519] active:translate-y-0.5 cursor-pointer ${
+                                playerMustChallenge ? 'animate-pulse ring-2 ring-rose-300' : ''
+                              }`
+                            : 'bg-stone-900/65 text-stone-500 border-stone-800 cursor-not-allowed'
+                        }`}
+                      >
+                        <ShieldAlert className="w-4 h-4 shrink-0" />
+                        <span>
+                          🚨 抓谎！(LIAR!)
+                          {lastActor && canPlayerChallenge ? ` · 质疑 ${lastActor.shortName}` : ''}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Subtle Footer */}
+        <div className="relative z-20 px-4 py-2 border-t border-amber-900/50 bg-[#140a06]/95 flex items-center justify-between text-[11px] text-amber-300/65">
+          <span className="flex items-center gap-1.5">
+            <Crown className="w-3.5 h-3.5 text-amber-400/80" />
+            <span>福瑞骗子酒馆 · 趣味软弹奶油派版（无暴力，纯欢脱）</span>
+          </span>
+          <span className="hidden sm:inline">按 ESC 可随时离开酒馆</span>
+        </div>
+      </div>
+    </div>
+  );
+}

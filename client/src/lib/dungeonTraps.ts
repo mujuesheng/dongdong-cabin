@@ -1,0 +1,1889 @@
+import { rect, bevelRect } from './pixelRenderer';
+import type { BiomeDef, BiomeBackdropStyle } from './dungeonBiomes';
+
+// ============================================================================
+// 1. Multi-Trap Types & Deterministic State Evaluators
+// ============================================================================
+
+export interface PendulumTrap {
+  id: string;
+  kind: 'pendulum';
+  pivotX: number;
+  pivotY: number;
+  armLength: number;
+  maxAngle: number;
+  speed: number;
+  phase: number;
+  ballRadius: number;
+}
+
+export interface FlameVentTrap {
+  id: string;
+  kind: 'flameVent';
+  x: number;
+  y: number;
+  width: number;
+  jetHeight: number;
+  dir: 'up' | 'down';
+  periodMs: number;
+  activeMs: number;
+  phaseMs: number;
+}
+
+export interface LaserGateTrap {
+  id: string;
+  kind: 'laserGate';
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  periodMs: number;
+  activeMs: number;
+  phaseMs: number;
+}
+
+export interface CrusherTrap {
+  id: string;
+  kind: 'crusher';
+  x: number;
+  topY: number;
+  bottomY: number;
+  w: number;
+  h: number;
+  periodMs: number;
+  phaseMs: number;
+}
+
+export type BiomeTrap = PendulumTrap | FlameVentTrap | LaserGateTrap | CrusherTrap;
+
+/**
+ * Computes current world position & swing angle (0 = straight down) of a swinging pendulum wrecking ball.
+ */
+export function getPendulumBallPos(
+  trap: PendulumTrap,
+  now: number
+): { x: number; y: number; angle: number } {
+  const t = now * 0.001;
+  const angle = Math.sin(t * trap.speed + trap.phase) * trap.maxAngle;
+  return {
+    x: trap.pivotX + Math.sin(angle) * trap.armLength,
+    y: trap.pivotY + Math.cos(angle) * trap.armLength,
+    angle,
+  };
+}
+
+/**
+ * Evaluates timed elemental flame/frost/poison/steam vent state with a 550ms pre-eruption telegraph.
+ */
+export function getFlameVentState(
+  trap: FlameVentTrap,
+  now: number
+): { active: boolean; telegraph: boolean; ratio: number } {
+  const period = Math.max(200, trap.periodMs);
+  const activeMs = Math.min(Math.max(80, trap.activeMs), period - 120);
+  const telegraphMs = Math.min(550, Math.max(80, period - activeMs));
+  const cycle = (((now + trap.phaseMs) % period) + period) % period;
+
+  if (cycle < activeMs) {
+    const rampIn = Math.min(1, cycle / 90);
+    const rampOut = Math.min(1, (activeMs - cycle) / 110);
+    return {
+      active: true,
+      telegraph: false,
+      ratio: Math.max(0.25, Math.min(rampIn, rampOut)),
+    };
+  }
+
+  const telegraphStart = period - telegraphMs;
+  if (cycle >= telegraphStart) {
+    return {
+      active: false,
+      telegraph: true,
+      ratio: Math.max(0, Math.min(1, (cycle - telegraphStart) / telegraphMs)),
+    };
+  }
+
+  return { active: false, telegraph: false, ratio: 0 };
+}
+
+/**
+ * Evaluates twin-emitter laser gate state with a crisp 600ms dotted warning telegraph line.
+ */
+export function getLaserGateState(
+  trap: LaserGateTrap,
+  now: number
+): { active: boolean; telegraph: boolean; ratio: number } {
+  const period = Math.max(200, trap.periodMs);
+  const activeMs = Math.min(Math.max(80, trap.activeMs), period - 120);
+  const telegraphMs = Math.min(600, Math.max(80, period - activeMs));
+  const cycle = (((now + trap.phaseMs) % period) + period) % period;
+
+  if (cycle < activeMs) {
+    const rampIn = Math.min(1, cycle / 70);
+    const rampOut = Math.min(1, (activeMs - cycle) / 90);
+    return {
+      active: true,
+      telegraph: false,
+      ratio: Math.max(0.3, Math.min(rampIn, rampOut)),
+    };
+  }
+
+  const telegraphStart = period - telegraphMs;
+  if (cycle >= telegraphStart) {
+    return {
+      active: false,
+      telegraph: true,
+      ratio: Math.max(0, Math.min(1, (cycle - telegraphStart) / telegraphMs)),
+    };
+  }
+
+  return { active: false, telegraph: false, ratio: 0 };
+}
+
+/**
+ * Evaluates overhead spiked crusher block position & phase flags:
+ * poised idle -> brief shudder telegraph -> rapid slam -> brief ground rest -> smooth winch return.
+ */
+export function getCrusherRect(
+  trap: CrusherTrap,
+  now: number
+): { x: number; y: number; w: number; h: number; slamming: boolean; shudder: boolean } {
+  const period = Math.max(600, trap.periodMs);
+  const cycle = (((now + trap.phaseMs) % period) + period) % period;
+  const t = cycle / period;
+
+  let y = trap.topY;
+  let slamming = false;
+  let shudder = false;
+
+  if (t < 0.30) {
+    // Poised at top
+    y = trap.topY;
+  } else if (t < 0.44) {
+    // Warning shudder before drop
+    y = trap.topY;
+    shudder = true;
+  } else if (t < 0.56) {
+    // Rapid gravity-accelerated slam down
+    const p = (t - 0.44) / 0.12;
+    const eased = p * p;
+    y = trap.topY + (trap.bottomY - trap.topY) * eased;
+    slamming = true;
+  } else if (t < 0.72) {
+    // Brief rest at impact floor
+    y = trap.bottomY;
+  } else {
+    // Smooth winch back up
+    const p = (t - 0.72) / 0.28;
+    const smooth = p * p * (3 - 2 * p);
+    y = trap.bottomY - (trap.bottomY - trap.topY) * smooth;
+  }
+
+  return {
+    x: trap.x,
+    y,
+    w: trap.w,
+    h: trap.h,
+    slamming,
+    shudder,
+  };
+}
+
+// ============================================================================
+// 2. Safe-Zone Protection (Portals, Doors, Benches, Chests, Shaft Landings)
+// ============================================================================
+
+export interface SafeZoneRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Returns true if the hazard bounding box does NOT overlap any protected SafeZoneRect.
+ */
+export function isHazardSafeFromZones(
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+  safeZones: SafeZoneRect[]
+): boolean {
+  for (let i = 0; i < safeZones.length; i++) {
+    const z = safeZones[i];
+    if (bx < z.x + z.w && bx + bw > z.x && by < z.y + z.h && by + bh > z.y) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function getTrapFullBounds(trap: BiomeTrap): { x: number; y: number; w: number; h: number } {
+  switch (trap.kind) {
+    case 'pendulum': {
+      const reach = trap.armLength + trap.ballRadius;
+      return {
+        x: trap.pivotX - reach,
+        y: trap.pivotY,
+        w: 2 * reach,
+        h: reach + 12,
+      };
+    }
+    case 'flameVent': {
+      if (trap.dir === 'up') {
+        return {
+          x: trap.x - 4,
+          y: trap.y - trap.jetHeight,
+          w: trap.width + 8,
+          h: trap.jetHeight + 10,
+        };
+      }
+      return {
+        x: trap.x - 4,
+        y: trap.y - 6,
+        w: trap.width + 8,
+        h: trap.jetHeight + 10,
+      };
+    }
+    case 'laserGate': {
+      const minX = Math.min(trap.x1, trap.x2) - 16;
+      const minY = Math.min(trap.y1, trap.y2) - 16;
+      const maxX = Math.max(trap.x1, trap.x2) + 16;
+      const maxY = Math.max(trap.y1, trap.y2) + 16;
+      return {
+        x: minX,
+        y: minY,
+        w: maxX - minX,
+        h: maxY - minY,
+      };
+    }
+    case 'crusher': {
+      return {
+        x: trap.x - 8,
+        y: trap.topY,
+        w: trap.w + 16,
+        h: trap.bottomY - trap.topY + trap.h,
+      };
+    }
+  }
+}
+
+/**
+ * Filters out any BiomeTrap whose full motion envelope or active area intersects a SafeZoneRect.
+ */
+export function filterTrapsSafe(traps: BiomeTrap[], safeZones: SafeZoneRect[]): BiomeTrap[] {
+  if (safeZones.length === 0) return traps.slice();
+  return traps.filter((trap) => {
+    const b = getTrapFullBounds(trap);
+    return isHazardSafeFromZones(b.x, b.y, b.w, b.h, safeZones);
+  });
+}
+
+/**
+ * Convenience helper that filters both spikes and traps against protected safe zones in one call.
+ */
+export function filterSpikesAndTrapsSafe<T extends { x: number; y: number; w: number; h: number }>(
+  spikes: T[],
+  traps: BiomeTrap[],
+  safeZones: SafeZoneRect[]
+): { spikes: T[]; traps: BiomeTrap[] } {
+  if (safeZones.length === 0) {
+    return { spikes: spikes.slice(), traps: traps.slice() };
+  }
+  return {
+    spikes: spikes.filter((sp) => isHazardSafeFromZones(sp.x, sp.y, sp.w, sp.h, safeZones)),
+    traps: filterTrapsSafe(traps, safeZones),
+  };
+}
+
+// ============================================================================
+// 3. 24-Biome Trap Skin Palette Resolver
+// ============================================================================
+
+export type SpikeSkinStyle =
+  | 'vineThorn'
+  | 'icicle'
+  | 'candy'
+  | 'neonPlasma'
+  | 'steelBarbed'
+  | 'pencilTips'
+  | 'obsidianLava'
+  | 'coral'
+  | 'goldenSpear'
+  | 'crystalShard'
+  | 'boneFang'
+  | 'paleThorn';
+
+export type PendulumSkinStyle =
+  | 'ironSpiked'
+  | 'candyCane'
+  | 'lavaCore'
+  | 'crystalMace'
+  | 'schoolBell'
+  | 'brassGear'
+  | 'neonOrb'
+  | 'seaUrchin'
+  | 'boneSkull'
+  | 'toyBlock'
+  | 'royalMace';
+
+export type JetSkinStyle =
+  | 'fire'
+  | 'frost'
+  | 'poison'
+  | 'steam'
+  | 'plasma'
+  | 'cream'
+  | 'sakuraWind'
+  | 'voidMist';
+
+export interface BiomeTrapSkin {
+  spikeStyle: SpikeSkinStyle;
+  pendulumStyle: PendulumSkinStyle;
+  jetStyle: JetSkinStyle;
+  metalDark: string;
+  metalMid: string;
+  metalHi: string;
+  accent: string;
+  glow: string;
+  chainCol: string;
+}
+
+const BIOME_TRAP_SKINS: Record<BiomeBackdropStyle, BiomeTrapSkin> = {
+  forest: {
+    spikeStyle: 'vineThorn',
+    pendulumStyle: 'ironSpiked',
+    jetStyle: 'poison',
+    metalDark: '#172920',
+    metalMid: '#2d523e',
+    metalHi: '#6ee7b7',
+    accent: '#34d399',
+    glow: '#a7f3d0',
+    chainCol: '#476b56',
+  },
+  temple: {
+    spikeStyle: 'goldenSpear',
+    pendulumStyle: 'royalMace',
+    jetStyle: 'fire',
+    metalDark: '#3f2710',
+    metalMid: '#9a6522',
+    metalHi: '#fde047',
+    accent: '#f59e0b',
+    glow: '#fef08a',
+    chainCol: '#785020',
+  },
+  snow: {
+    spikeStyle: 'icicle',
+    pendulumStyle: 'crystalMace',
+    jetStyle: 'frost',
+    metalDark: '#1e3a5f',
+    metalMid: '#60a5fa',
+    metalHi: '#e0f2fe',
+    accent: '#38bdf8',
+    glow: '#bae6fd',
+    chainCol: '#7dd3fc',
+  },
+  fungal: {
+    spikeStyle: 'vineThorn',
+    pendulumStyle: 'ironSpiked',
+    jetStyle: 'poison',
+    metalDark: '#1e1b4b',
+    metalMid: '#4c1d95',
+    metalHi: '#2dd4bf',
+    accent: '#a855f7',
+    glow: '#5eead4',
+    chainCol: '#6d28d9',
+  },
+  swamp: {
+    spikeStyle: 'vineThorn',
+    pendulumStyle: 'boneSkull',
+    jetStyle: 'poison',
+    metalDark: '#1a2e12',
+    metalMid: '#3f6212',
+    metalHi: '#bef264',
+    accent: '#84cc16',
+    glow: '#d9f99d',
+    chainCol: '#4d6b2a',
+  },
+  candy: {
+    spikeStyle: 'candy',
+    pendulumStyle: 'candyCane',
+    jetStyle: 'cream',
+    metalDark: '#831843',
+    metalMid: '#ec4899',
+    metalHi: '#fff1f2',
+    accent: '#f43f5e',
+    glow: '#fbcfe8',
+    chainCol: '#f9a8d4',
+  },
+  sakura: {
+    spikeStyle: 'paleThorn',
+    pendulumStyle: 'royalMace',
+    jetStyle: 'sakuraWind',
+    metalDark: '#3b1025',
+    metalMid: '#be185d',
+    metalHi: '#fce7f3',
+    accent: '#f472b6',
+    glow: '#fbcfe8',
+    chainCol: '#9d174d',
+  },
+  toybox: {
+    spikeStyle: 'candy',
+    pendulumStyle: 'toyBlock',
+    jetStyle: 'cream',
+    metalDark: '#1d4ed8',
+    metalMid: '#ef4444',
+    metalHi: '#fde047',
+    accent: '#facc15',
+    glow: '#fef08a',
+    chainCol: '#3b82f6',
+  },
+  castle: {
+    spikeStyle: 'steelBarbed',
+    pendulumStyle: 'ironSpiked',
+    jetStyle: 'fire',
+    metalDark: '#18181b',
+    metalMid: '#52525b',
+    metalHi: '#e4e4e7',
+    accent: '#dc2626',
+    glow: '#fca5a5',
+    chainCol: '#71717a',
+  },
+  crystal: {
+    spikeStyle: 'crystalShard',
+    pendulumStyle: 'crystalMace',
+    jetStyle: 'plasma',
+    metalDark: '#3b0764',
+    metalMid: '#9333ea',
+    metalHi: '#f5d0fe',
+    accent: '#e879f9',
+    glow: '#f0abfc',
+    chainCol: '#a855f7',
+  },
+  school: {
+    spikeStyle: 'pencilTips',
+    pendulumStyle: 'schoolBell',
+    jetStyle: 'steam',
+    metalDark: '#713f12',
+    metalMid: '#eab308',
+    metalHi: '#fef9c3',
+    accent: '#f43f5e',
+    glow: '#fde047',
+    chainCol: '#a16207',
+  },
+  office: {
+    spikeStyle: 'pencilTips',
+    pendulumStyle: 'brassGear',
+    jetStyle: 'steam',
+    metalDark: '#1e293b',
+    metalMid: '#64748b',
+    metalHi: '#f1f5f9',
+    accent: '#0ea5e9',
+    glow: '#7dd3fc',
+    chainCol: '#94a3b8',
+  },
+  prison: {
+    spikeStyle: 'steelBarbed',
+    pendulumStyle: 'ironSpiked',
+    jetStyle: 'steam',
+    metalDark: '#111827',
+    metalMid: '#374151',
+    metalHi: '#9ca3af',
+    accent: '#f97316',
+    glow: '#fdba74',
+    chainCol: '#4b5563',
+  },
+  pyramid: {
+    spikeStyle: 'goldenSpear',
+    pendulumStyle: 'royalMace',
+    jetStyle: 'fire',
+    metalDark: '#451a03',
+    metalMid: '#d97706',
+    metalHi: '#fef08a',
+    accent: '#06b6d4',
+    glow: '#fde047',
+    chainCol: '#b45309',
+  },
+  steampunk: {
+    spikeStyle: 'steelBarbed',
+    pendulumStyle: 'brassGear',
+    jetStyle: 'steam',
+    metalDark: '#431407',
+    metalMid: '#b45309',
+    metalHi: '#fcd34d',
+    accent: '#ea580c',
+    glow: '#fed7aa',
+    chainCol: '#92400e',
+  },
+  library: {
+    spikeStyle: 'goldenSpear',
+    pendulumStyle: 'schoolBell',
+    jetStyle: 'voidMist',
+    metalDark: '#2e1065',
+    metalMid: '#7e22ce',
+    metalHi: '#fde68a',
+    accent: '#c084fc',
+    glow: '#e9d5ff',
+    chainCol: '#a16207',
+  },
+  volcano: {
+    spikeStyle: 'obsidianLava',
+    pendulumStyle: 'lavaCore',
+    jetStyle: 'fire',
+    metalDark: '#1c1917',
+    metalMid: '#44403c',
+    metalHi: '#fb923c',
+    accent: '#ef4444',
+    glow: '#fde047',
+    chainCol: '#57534e',
+  },
+  alien: {
+    spikeStyle: 'neonPlasma',
+    pendulumStyle: 'neonOrb',
+    jetStyle: 'plasma',
+    metalDark: '#064e3b',
+    metalMid: '#10b981',
+    metalHi: '#bef264',
+    accent: '#a3e635',
+    glow: '#d9f99d',
+    chainCol: '#047857',
+  },
+  cyber: {
+    spikeStyle: 'neonPlasma',
+    pendulumStyle: 'neonOrb',
+    jetStyle: 'plasma',
+    metalDark: '#0f172a',
+    metalMid: '#1e293b',
+    metalHi: '#22d3ee',
+    accent: '#ec4899',
+    glow: '#67e8f9',
+    chainCol: '#0891b2',
+  },
+  ocean: {
+    spikeStyle: 'coral',
+    pendulumStyle: 'seaUrchin',
+    jetStyle: 'frost',
+    metalDark: '#082f49',
+    metalMid: '#0284c7',
+    metalHi: '#67e8f9',
+    accent: '#fb7185',
+    glow: '#a5f3fc',
+    chainCol: '#0369a1',
+  },
+  astral: {
+    spikeStyle: 'crystalShard',
+    pendulumStyle: 'neonOrb',
+    jetStyle: 'voidMist',
+    metalDark: '#17123b',
+    metalMid: '#4338ca',
+    metalHi: '#e0e7ff',
+    accent: '#facc15',
+    glow: '#c7d2fe',
+    chainCol: '#6366f1',
+  },
+  graveyard: {
+    spikeStyle: 'boneFang',
+    pendulumStyle: 'boneSkull',
+    jetStyle: 'voidMist',
+    metalDark: '#1f2421',
+    metalMid: '#64748b',
+    metalHi: '#e2e8f0',
+    accent: '#34d399',
+    glow: '#a7f3d0',
+    chainCol: '#475569',
+  },
+  palace: {
+    spikeStyle: 'paleThorn',
+    pendulumStyle: 'royalMace',
+    jetStyle: 'voidMist',
+    metalDark: '#334155',
+    metalMid: '#cbd5e1',
+    metalHi: '#ffffff',
+    accent: '#f8fafc',
+    glow: '#e2e8f0',
+    chainCol: '#94a3b8',
+  },
+  matrix: {
+    spikeStyle: 'neonPlasma',
+    pendulumStyle: 'neonOrb',
+    jetStyle: 'plasma',
+    metalDark: '#052e16',
+    metalMid: '#15803d',
+    metalHi: '#86efac',
+    accent: '#22c55e',
+    glow: '#bbf7d0',
+    chainCol: '#16a34a',
+  },
+};
+
+export function getBiomeTrapSkin(biome: BiomeDef): BiomeTrapSkin {
+  const skin = BIOME_TRAP_SKINS[biome.backdropStyle];
+  if (skin) return skin;
+  return {
+    spikeStyle: 'steelBarbed',
+    pendulumStyle: 'ironSpiked',
+    jetStyle: 'fire',
+    metalDark: biome.palette.rockDark,
+    metalMid: biome.palette.rock,
+    metalHi: biome.palette.rockTrim,
+    accent: biome.palette.midAccent,
+    glow: biome.palette.sporeA,
+    chainCol: biome.palette.rock,
+  };
+}
+
+// ============================================================================
+// 4. Crisp 60-FPS Pixel-Art Renderers
+// ============================================================================
+
+const OUTLINE = '#130d14';
+
+interface JetColorPalette {
+  outer: string;
+  mid: string;
+  core: string;
+  spark: string;
+}
+
+const JET_PALETTES: Record<JetSkinStyle, JetColorPalette> = {
+  fire: { outer: '#dc2626', mid: '#f97316', core: '#fef08a', spark: '#ffffff' },
+  frost: { outer: '#0284c7', mid: '#38bdf8', core: '#e0f2fe', spark: '#ffffff' },
+  poison: { outer: '#15803d', mid: '#84cc16', core: '#ecfccb', spark: '#fef08a' },
+  steam: { outer: '#64748b', mid: '#cbd5e1', core: '#f8fafc', spark: '#ffffff' },
+  plasma: { outer: '#9333ea', mid: '#22d3ee', core: '#ecfeff', spark: '#ffffff' },
+  cream: { outer: '#ec4899', mid: '#f9a8d4', core: '#fff1f2', spark: '#fde047' },
+  sakuraWind: { outer: '#be185d', mid: '#f472b6', core: '#fce7f3', spark: '#ffffff' },
+  voidMist: { outer: '#312e81', mid: '#818cf8', core: '#e0e7ff', spark: '#c4b5fd' },
+};
+
+function drawTriangle(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  x3: number,
+  y3: number,
+  fill: string
+) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.lineTo(x3, y3);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawCircle(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  fill: string
+) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.arc(cx, cy, Math.max(0.5, r), 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/**
+ * Renders biome-skinned floor spikes (icicles, peppermint candy, neon plasma, thorny vines,
+ * #2 pencil tips, molten obsidian, coral needles, golden spears, crystal shards, bone fangs, pale thorns).
+ */
+export function drawBiomeSpikes(
+  ctx: CanvasRenderingContext2D,
+  sp: { x: number; y: number; w: number; h: number },
+  biome: BiomeDef,
+  now: number
+): void {
+  if (sp.w <= 0 || sp.h <= 0) return;
+
+  const skin = getBiomeTrapSkin(biome);
+  const x0 = Math.round(sp.x);
+  const y0 = Math.round(sp.y);
+  const w = Math.round(sp.w);
+  const h = Math.round(sp.h);
+  const bot = y0 + h;
+
+  const step = skin.spikeStyle === 'pencilTips' ? 7 : 8;
+  const count = Math.max(1, Math.floor(w / step));
+  const toothW = w / count;
+  const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
+
+  ctx.save();
+
+  switch (skin.spikeStyle) {
+    case 'vineThorn': {
+      // Tangled briar base
+      rect(ctx, x0, bot - 3, w, 3, skin.metalDark);
+      rect(ctx, x0, bot - 2, w, 1, skin.metalMid);
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        const lean = i % 2 === 0 ? -1.5 : 1.5;
+        const tipY = y0 + (i % 3 === 1 ? 2 : 0);
+        // Dark outline thorn
+        drawTriangle(ctx, lx, bot - 1, cx + lean, tipY - 1, lx + toothW, bot - 1, OUTLINE);
+        // Thorn body
+        drawTriangle(ctx, lx + 1, bot - 1, cx + lean, tipY, lx + toothW - 1, bot - 1, skin.metalMid);
+        // Lit side edge
+        drawTriangle(ctx, lx + 1, bot - 1, cx + lean, tipY, cx, bot - 1, skin.metalHi);
+        // Tiny glowing spore/rose bud on alternating briars
+        if (i % 3 === 0) {
+          rect(ctx, cx - 1, bot - 4, 2, 2, skin.accent);
+          rect(ctx, cx, bot - 4, 1, 1, skin.glow);
+        }
+      }
+      break;
+    }
+
+    case 'icicle': {
+      // Frosty snow base
+      rect(ctx, x0, bot - 2, w, 2, '#e0f2fe');
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        const tipY = y0 + (i % 2 === 0 ? 0 : 2);
+        drawTriangle(ctx, lx, bot - 1, cx, tipY - 1, lx + toothW, bot - 1, '#0c4a6e');
+        drawTriangle(ctx, lx + 1, bot - 1, cx, tipY, lx + toothW - 1, bot - 1, '#38bdf8');
+        drawTriangle(ctx, lx + 1, bot - 1, cx, tipY, cx, bot - 1, '#bae6fd');
+        // Translucent white frost edge + glint
+        rect(ctx, Math.round(cx - 1), Math.round(tipY + 1), 1, Math.max(2, h - 4), '#ffffff');
+        if (Math.sin(now * 0.005 + i * 1.9) > 0.72) {
+          rect(ctx, Math.round(cx - 1), Math.round(tipY), 2, 2, '#ffffff');
+        }
+      }
+      break;
+    }
+
+    case 'candy': {
+      // Frosting trim base
+      rect(ctx, x0, bot - 3, w, 3, '#fff1f2');
+      rect(ctx, x0, bot - 1, w, 1, skin.metalDark);
+      const isToy = biome.backdropStyle === 'toybox';
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        const tipY = y0 + (i % 2 === 1 ? 1 : 0);
+        const primary = isToy ? (i % 3 === 0 ? '#ef4444' : i % 3 === 1 ? '#3b82f6' : '#facc15') : '#f43f5e';
+        const stripe = isToy ? '#ffffff' : '#fff1f2';
+        drawTriangle(ctx, lx, bot - 2, cx, tipY - 1, lx + toothW, bot - 2, OUTLINE);
+        drawTriangle(ctx, lx + 1, bot - 2, cx, tipY, lx + toothW - 1, bot - 2, primary);
+        // Peppermint candy bands
+        const midY = Math.round((tipY + bot - 2) * 0.5);
+        rect(ctx, Math.round(cx - 2), midY, 4, 2, stripe);
+        rect(ctx, Math.round(cx - 1), Math.round(tipY + 2), 2, 2, stripe);
+        rect(ctx, Math.round(cx), Math.round(tipY), 1, 2, '#ffffff');
+      }
+      break;
+    }
+
+    case 'neonPlasma': {
+      // Tech emitter rail
+      bevelRect(ctx, x0, bot - 3, w, 3, skin.metalDark, OUTLINE);
+      rect(ctx, x0 + 1, bot - 2, Math.max(0, w - 2), 1, skin.metalHi);
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        const flicker = Math.sin(now * 0.014 + i * 1.4) * 1.2;
+        const tipY = y0 + Math.max(0, flicker);
+        // Soft energy bloom
+        ctx.globalAlpha = 0.28 + 0.16 * pulse;
+        drawTriangle(ctx, lx - 1, bot - 2, cx, tipY - 2, lx + toothW + 1, bot - 2, skin.metalHi);
+        // Main laser spike
+        ctx.globalAlpha = 0.92;
+        drawTriangle(ctx, lx + 1, bot - 2, cx, tipY, lx + toothW - 1, bot - 2, skin.accent);
+        // White-hot inner core
+        ctx.globalAlpha = 1;
+        drawTriangle(ctx, cx - 1.5, bot - 2, cx, tipY + 2, cx + 1.5, bot - 2, '#ffffff');
+      }
+      break;
+    }
+
+    case 'pencilTips': {
+      // Desk ruler / trim bar
+      rect(ctx, x0, bot - 2, w, 2, skin.metalDark);
+      const isOffice = biome.backdropStyle === 'office';
+      for (let i = 0; i < count; i++) {
+        const lx = Math.round(x0 + i * toothW);
+        const pw = Math.max(4, Math.round(toothW) - 1);
+        const cx = lx + pw * 0.5;
+        const shaftH = Math.max(3, Math.round(h * 0.45));
+        const shaftY = bot - shaftH;
+        const shaftCol = isOffice ? (i % 2 === 0 ? '#64748b' : '#0ea5e9') : '#eab308';
+        const shaftHi = isOffice ? '#e2e8f0' : '#fef08a';
+        // Wooden / metallic shaft
+        rect(ctx, lx, shaftY, pw, shaftH - 1, OUTLINE);
+        rect(ctx, lx + 1, shaftY, Math.max(1, pw - 2), shaftH - 2, shaftCol);
+        rect(ctx, lx + 1, shaftY, 1, shaftH - 2, shaftHi);
+        // Shaved wood cone
+        drawTriangle(ctx, lx, shaftY, cx, y0, lx + pw, shaftY, '#f5d0a9');
+        drawTriangle(ctx, lx + 1, shaftY, cx, y0, cx, shaftY, '#fde6c8');
+        // Sharp graphite tip
+        const leadY = y0 + Math.max(2, Math.round((shaftY - y0) * 0.4));
+        drawTriangle(ctx, cx - 1.5, leadY, cx, y0, cx + 1.5, leadY, '#1e293b');
+      }
+      break;
+    }
+
+    case 'obsidianLava': {
+      // Glowing ember floor strip
+      rect(ctx, x0, bot - 3, w, 3, '#7f1d1d');
+      rect(ctx, x0, bot - 2, w, 1, pulse > 0.5 ? '#f97316' : '#ef4444');
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        const tipY = y0 + (i % 2 === 0 ? 0 : 2);
+        drawTriangle(ctx, lx, bot - 1, cx, tipY - 1, lx + toothW, bot - 1, '#0c0a09');
+        drawTriangle(ctx, lx + 1, bot - 1, cx, tipY, lx + toothW - 1, bot - 1, '#292524');
+        // Molten glowing vein inside obsidian
+        drawTriangle(ctx, cx - 1.5, bot - 2, cx, tipY + 3, cx + 1.5, bot - 2, '#f97316');
+        rect(ctx, Math.round(cx), Math.round(bot - 4), 1, 3, '#fef08a');
+        rect(ctx, Math.round(cx - 1), Math.round(tipY + 1), 1, 2, '#fb923c');
+      }
+      break;
+    }
+
+    case 'coral': {
+      rect(ctx, x0, bot - 3, w, 3, '#0c4a6e');
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        const tipY = y0 + (i % 2 === 0 ? 0 : 2);
+        const col = i % 2 === 0 ? '#fb7185' : '#22d3ee';
+        const hi = i % 2 === 0 ? '#fecdd3' : '#cffafe';
+        drawTriangle(ctx, lx, bot - 1, cx, tipY - 1, lx + toothW, bot - 1, '#082f49');
+        drawTriangle(ctx, lx + 1, bot - 1, cx, tipY, lx + toothW - 1, bot - 1, col);
+        // Side coral spur
+        rect(ctx, Math.round(cx + (i % 2 === 0 ? 1 : -2)), Math.round(tipY + 4), 2, 2, col);
+        rect(ctx, Math.round(cx), Math.round(tipY), 1, 2, hi);
+      }
+      break;
+    }
+
+    case 'goldenSpear': {
+      // Ornate gilded base bar
+      bevelRect(ctx, x0, bot - 3, w, 3, skin.metalDark, OUTLINE);
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        // Spear shaft collar
+        rect(ctx, Math.round(cx - 2), bot - 5, 4, 3, skin.metalMid);
+        rect(ctx, Math.round(cx - 2), bot - 5, 4, 1, skin.accent);
+        // Spearhead
+        drawTriangle(ctx, lx + 0.5, bot - 4, cx, y0 - 1, lx + toothW - 0.5, bot - 4, OUTLINE);
+        drawTriangle(ctx, lx + 1.5, bot - 4, cx, y0, lx + toothW - 1.5, bot - 4, skin.metalMid);
+        drawTriangle(ctx, lx + 1.5, bot - 4, cx, y0, cx, bot - 4, skin.metalHi);
+        rect(ctx, Math.round(cx), Math.round(y0 + 1), 1, 2, '#ffffff');
+      }
+      break;
+    }
+
+    case 'crystalShard': {
+      rect(ctx, x0, bot - 2, w, 2, skin.metalDark);
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        const tipY = y0 + (i % 3 === 1 ? 2 : 0);
+        // Main faceted shard
+        drawTriangle(ctx, lx, bot - 1, cx, tipY - 1, lx + toothW, bot - 1, OUTLINE);
+        drawTriangle(ctx, lx + 1, bot - 1, cx, tipY, cx, bot - 1, skin.metalHi);
+        drawTriangle(ctx, cx, bot - 1, cx, tipY, lx + toothW - 1, bot - 1, skin.metalMid);
+        // Secondary side crystallet
+        drawTriangle(ctx, cx, bot - 1, lx + toothW - 1, tipY + 4, lx + toothW, bot - 1, skin.accent);
+        if (Math.sin(now * 0.007 + i * 2.1) > 0.68) {
+          rect(ctx, Math.round(cx - 1), Math.round(tipY), 2, 2, '#ffffff');
+        }
+      }
+      break;
+    }
+
+    case 'boneFang': {
+      rect(ctx, x0, bot - 3, w, 3, '#1f2421');
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        const curve = i % 2 === 0 ? -1 : 1;
+        const tipY = y0 + (i % 2 === 0 ? 0 : 2);
+        drawTriangle(ctx, lx, bot - 1, cx + curve, tipY - 1, lx + toothW, bot - 1, OUTLINE);
+        drawTriangle(ctx, lx + 1, bot - 1, cx + curve, tipY, lx + toothW - 1, bot - 1, '#cbd5e1');
+        drawTriangle(ctx, lx + 1, bot - 1, cx + curve, tipY, cx, bot - 1, '#f8fafc');
+        if (i % 3 === 1) {
+          ctx.globalAlpha = 0.45 + 0.35 * pulse;
+          rect(ctx, Math.round(cx - 1), Math.round(bot - 4), 2, 2, skin.accent);
+          ctx.globalAlpha = 1;
+        }
+      }
+      break;
+    }
+
+    case 'paleThorn': {
+      // Hollow Knight White Palace / Sakura lacquered thorn base
+      rect(ctx, x0, bot - 2, w, 2, skin.metalDark);
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        const sway = i % 2 === 0 ? -1.5 : 1.5;
+        const tipY = y0 + (i % 2 === 1 ? 1 : 0);
+        drawTriangle(ctx, lx, bot - 1, cx + sway, tipY - 1, lx + toothW, bot - 1, OUTLINE);
+        drawTriangle(ctx, lx + 1, bot - 1, cx + sway, tipY, lx + toothW - 1, bot - 1, skin.metalMid);
+        drawTriangle(ctx, lx + 1, bot - 1, cx + sway, tipY, cx, bot - 1, skin.metalHi);
+        rect(ctx, Math.round(cx + sway), Math.round(tipY), 1, 2, '#ffffff');
+      }
+      break;
+    }
+
+    case 'steelBarbed':
+    default: {
+      // Riveted iron plate base
+      bevelRect(ctx, x0, bot - 3, w, 3, skin.metalDark, OUTLINE);
+      for (let i = 0; i < count; i++) {
+        const lx = x0 + i * toothW;
+        const cx = lx + toothW * 0.5;
+        drawTriangle(ctx, lx, bot - 2, cx, y0 - 1, lx + toothW, bot - 2, OUTLINE);
+        drawTriangle(ctx, lx + 1, bot - 2, cx, y0, lx + toothW - 1, bot - 2, skin.metalMid);
+        drawTriangle(ctx, lx + 1, bot - 2, cx, y0, cx, bot - 2, skin.metalHi);
+        // Steel barb notch + danger glint
+        rect(ctx, Math.round(cx - 2), Math.round(y0 + h * 0.45), 4, 1, skin.metalDark);
+        rect(ctx, Math.round(cx), Math.round(y0), 1, 2, skin.accent);
+      }
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Renders a biome-skinned rotating sawblade (clockwork brass gear, neon holographic saw,
+ * snowflake blade, candy swirl disc, volcanic obsidian-magma saw, White Palace pale buzzsaw, etc.).
+ */
+export function drawBiomeSawblade(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  biome: BiomeDef,
+  now: number
+): void {
+  const r = Math.max(6, radius);
+  const skin = getBiomeTrapSkin(biome);
+  const cx = Math.round(x);
+  const cy = Math.round(y);
+  const spin = now * 0.0085;
+  const pulse = 0.5 + 0.5 * Math.sin(now * 0.009);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Subtle non-rotating danger aura behind blade for high contrast
+  ctx.globalAlpha = 0.22 + 0.12 * pulse;
+  drawCircle(ctx, 0, 0, r + 3, skin.glow);
+  ctx.globalAlpha = 1;
+
+  ctx.rotate(spin);
+
+  if (skin.spikeStyle === 'neonPlasma') {
+    // Cyber / Matrix / Alien holographic energy saw
+    const teeth = 10;
+    for (let i = 0; i < teeth; i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      const a2 = a + 0.36;
+      const tipA = a + 0.16;
+      drawTriangle(
+        ctx,
+        Math.cos(a) * (r * 0.62),
+        Math.sin(a) * (r * 0.62),
+        Math.cos(tipA) * (r + 2),
+        Math.sin(tipA) * (r + 2),
+        Math.cos(a2) * (r * 0.62),
+        Math.sin(a2) * (r * 0.62),
+        skin.metalHi
+      );
+    }
+    drawCircle(ctx, 0, 0, r * 0.74, OUTLINE);
+    drawCircle(ctx, 0, 0, r * 0.64, skin.metalDark);
+    ctx.strokeStyle = skin.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+    ctx.stroke();
+    // Glowing neon core
+    drawCircle(ctx, 0, 0, Math.max(2.5, r * 0.22), '#ffffff');
+  } else if (skin.pendulumStyle === 'brassGear') {
+    // Steampunk / Office clockwork gear buzzsaw
+    const teeth = 10;
+    for (let i = 0; i < teeth; i++) {
+      ctx.save();
+      ctx.rotate((i / teeth) * Math.PI * 2);
+      rect(ctx, -3, -r - 1, 6, 5, OUTLINE);
+      rect(ctx, -2, -r, 4, 4, skin.metalHi);
+      ctx.restore();
+    }
+    drawCircle(ctx, 0, 0, r * 0.78, OUTLINE);
+    drawCircle(ctx, 0, 0, r * 0.7, skin.metalMid);
+    drawCircle(ctx, 0, 0, r * 0.48, skin.metalDark);
+    // 4 brass cross-spokes
+    rect(ctx, -r * 0.65, -2, r * 1.3, 4, skin.metalHi);
+    rect(ctx, -2, -r * 0.65, 4, r * 1.3, skin.metalHi);
+    // Center copper axle
+    drawCircle(ctx, 0, 0, Math.max(3, r * 0.24), OUTLINE);
+    drawCircle(ctx, 0, 0, Math.max(2, r * 0.16), skin.accent);
+  } else if (skin.spikeStyle === 'icicle') {
+    // Snowfield crystalline 6-arm snowflake blade
+    const arms = 6;
+    for (let i = 0; i < arms; i++) {
+      ctx.save();
+      ctx.rotate((i / arms) * Math.PI * 2);
+      drawTriangle(ctx, -3, 0, 0, -r - 2, 3, 0, '#0c4a6e');
+      drawTriangle(ctx, -2, 0, 0, -r - 1, 2, 0, '#bae6fd');
+      // Snowflake branch barbs
+      rect(ctx, -4, -r * 0.62, 8, 2, '#e0f2fe');
+      ctx.restore();
+    }
+    drawCircle(ctx, 0, 0, r * 0.46, '#0284c7');
+    drawCircle(ctx, 0, 0, r * 0.3, '#e0f2fe');
+    drawCircle(ctx, 0, 0, Math.max(2, r * 0.14), '#ffffff');
+  } else if (skin.spikeStyle === 'candy') {
+    // Candy / Toybox swirled peppermint disc
+    const teeth = 12;
+    for (let i = 0; i < teeth; i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      drawCircle(
+        ctx,
+        Math.cos(a) * (r * 0.82),
+        Math.sin(a) * (r * 0.82),
+        Math.max(2.5, r * 0.24),
+        i % 2 === 0 ? skin.accent : '#ffffff'
+      );
+    }
+    drawCircle(ctx, 0, 0, r * 0.78, OUTLINE);
+    drawCircle(ctx, 0, 0, r * 0.72, '#fff1f2');
+    // Pinwheel wedges
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.fillStyle = i % 2 === 0 ? skin.metalMid : skin.accent;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, r * 0.68, a, a + Math.PI / 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+    drawCircle(ctx, 0, 0, Math.max(2.5, r * 0.22), '#ffffff');
+  } else if (skin.spikeStyle === 'obsidianLava') {
+    // Volcano obsidian magma buzzsaw
+    const teeth = 10;
+    for (let i = 0; i < teeth; i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      const a2 = a + 0.42;
+      const tipA = a + 0.1;
+      drawTriangle(
+        ctx,
+        Math.cos(a) * (r * 0.66),
+        Math.sin(a) * (r * 0.66),
+        Math.cos(tipA) * (r + 2),
+        Math.sin(tipA) * (r + 2),
+        Math.cos(a2) * (r * 0.66),
+        Math.sin(a2) * (r * 0.66),
+        '#f97316'
+      );
+      drawTriangle(
+        ctx,
+        Math.cos(a) * (r * 0.66),
+        Math.sin(a) * (r * 0.66),
+        Math.cos(tipA) * (r * 0.96),
+        Math.sin(tipA) * (r * 0.96),
+        Math.cos(a2) * (r * 0.66),
+        Math.sin(a2) * (r * 0.66),
+        '#292524'
+      );
+    }
+    drawCircle(ctx, 0, 0, r * 0.72, '#0c0a09');
+    drawCircle(ctx, 0, 0, r * 0.56, '#44403c');
+    drawCircle(ctx, 0, 0, r * 0.34, '#ef4444');
+    drawCircle(ctx, 0, 0, r * 0.18, '#fef08a');
+  } else {
+    // Honed razor buzzsaw (White Palace pale silver, castle steel, crystal, coral, bone, etc.)
+    const teeth = 12;
+    for (let i = 0; i < teeth; i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      const a2 = a + 0.36;
+      const tipA = a + 0.06;
+      // Dark tooth outline
+      drawTriangle(
+        ctx,
+        Math.cos(a) * (r * 0.64),
+        Math.sin(a) * (r * 0.64),
+        Math.cos(tipA) * (r + 2),
+        Math.sin(tipA) * (r + 2),
+        Math.cos(a2) * (r * 0.64),
+        Math.sin(a2) * (r * 0.64),
+        OUTLINE
+      );
+      // Gleaming edge
+      drawTriangle(
+        ctx,
+        Math.cos(a) * (r * 0.66),
+        Math.sin(a) * (r * 0.66),
+        Math.cos(tipA) * (r + 0.6),
+        Math.sin(tipA) * (r + 0.6),
+        Math.cos(a2) * (r * 0.66),
+        Math.sin(a2) * (r * 0.66),
+        skin.metalHi
+      );
+    }
+
+    drawCircle(ctx, 0, 0, r * 0.74, OUTLINE);
+    drawCircle(ctx, 0, 0, r * 0.66, skin.metalMid);
+    drawCircle(ctx, 0, 0, r * 0.46, skin.metalDark);
+
+    // Metallic concentric motion-glint ring
+    ctx.strokeStyle = skin.metalHi;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.56, 0, Math.PI * 0.7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.56, Math.PI, Math.PI * 1.7);
+    ctx.stroke();
+
+    // Bolted center hub
+    drawCircle(ctx, 0, 0, Math.max(3, r * 0.24), OUTLINE);
+    drawCircle(ctx, 0, 0, Math.max(2, r * 0.16), skin.accent);
+  }
+
+  ctx.restore();
+}
+
+// ----------------------------------------------------------------------------
+// Internal Trap Sub-Renderers
+// ----------------------------------------------------------------------------
+
+function drawPixelChain(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  skin: BiomeTrapSkin
+) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 2) return;
+
+  const step = 6;
+  const steps = Math.max(1, Math.floor(dist / step));
+  const ux = dx / dist;
+  const uy = dy / dist;
+
+  for (let i = 0; i <= steps; i++) {
+    const px = x1 + ux * i * step;
+    const py = y1 + uy * i * step;
+    if (i % 2 === 0) {
+      rect(ctx, px - 2, py - 2, 4, 4, OUTLINE);
+      rect(ctx, px - 1, py - 1, 2, 2, skin.chainCol);
+      rect(ctx, px - 1, py - 1, 1, 1, skin.metalHi);
+    } else {
+      rect(ctx, px - 1.5, py - 1.5, 3, 3, OUTLINE);
+      rect(ctx, px - 0.5, py - 0.5, 2, 2, skin.metalDark);
+    }
+  }
+}
+
+function drawPendulumTrap(
+  ctx: CanvasRenderingContext2D,
+  trap: PendulumTrap,
+  skin: BiomeTrapSkin,
+  now: number
+) {
+  const pos = getPendulumBallPos(trap, now);
+  const bx = Math.round(pos.x);
+  const by = Math.round(pos.y);
+  const r = Math.max(8, trap.ballRadius);
+  const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+
+  // 1. Carved ceiling mount bracket
+  bevelRect(ctx, trap.pivotX - 10, trap.pivotY - 5, 20, 10, skin.metalMid, OUTLINE);
+  rect(ctx, trap.pivotX - 8, trap.pivotY - 3, 16, 2, skin.metalDark);
+  rect(ctx, trap.pivotX - 2, trap.pivotY - 2, 4, 4, skin.accent);
+
+  // 2. Pixel chain links from pivot to wrecking ball
+  drawPixelChain(ctx, trap.pivotX, trap.pivotY + 2, bx, by, skin);
+
+  // 3. Spiked biome wrecking ball
+  ctx.save();
+  ctx.translate(bx, by);
+
+  // Danger aura rim
+  ctx.globalAlpha = 0.22 + 0.14 * pulse;
+  drawCircle(ctx, 0, 0, r + 5, skin.glow);
+  ctx.globalAlpha = 1;
+
+  // Rotate slightly with swing angle so ball feels physically chained
+  ctx.rotate(-pos.angle * 0.7);
+
+  switch (skin.pendulumStyle) {
+    case 'candyCane': {
+      // Peppermint jawbreaker with sugar crystal spikes
+      const spikes = 8;
+      for (let i = 0; i < spikes; i++) {
+        const a = (i / spikes) * Math.PI * 2;
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.22) * (r - 2),
+          Math.sin(a - 0.22) * (r - 2),
+          Math.cos(a) * (r + 6),
+          Math.sin(a) * (r + 6),
+          Math.cos(a + 0.22) * (r - 2),
+          Math.sin(a + 0.22) * (r - 2),
+          i % 2 === 0 ? '#f43f5e' : '#ffffff'
+        );
+      }
+      drawCircle(ctx, 0, 0, r + 1, OUTLINE);
+      drawCircle(ctx, 0, 0, r, '#fff1f2');
+      // Diagonal peppermint bands
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
+      ctx.clip();
+      for (let s = -r * 2; s <= r * 2; s += 7) {
+        ctx.fillStyle = '#ec4899';
+        ctx.beginPath();
+        ctx.moveTo(s, -r);
+        ctx.lineTo(s + 3, -r);
+        ctx.lineTo(s - 5, r);
+        ctx.lineTo(s - 8, r);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      drawCircle(ctx, -r * 0.32, -r * 0.32, Math.max(2, r * 0.2), '#ffffff');
+      break;
+    }
+
+    case 'lavaCore': {
+      // Cracked volcanic boulder with molten core & magma spikes
+      const spikes = 8;
+      for (let i = 0; i < spikes; i++) {
+        const a = (i / spikes) * Math.PI * 2;
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.26) * (r - 2),
+          Math.sin(a - 0.26) * (r - 2),
+          Math.cos(a) * (r + 7),
+          Math.sin(a) * (r + 7),
+          Math.cos(a + 0.26) * (r - 2),
+          Math.sin(a + 0.26) * (r - 2),
+          OUTLINE
+        );
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.18) * (r - 2),
+          Math.sin(a - 0.18) * (r - 2),
+          Math.cos(a) * (r + 5),
+          Math.sin(a) * (r + 5),
+          Math.cos(a + 0.18) * (r - 2),
+          Math.sin(a + 0.18) * (r - 2),
+          '#f97316'
+        );
+      }
+      drawCircle(ctx, 0, 0, r + 1, '#0c0a09');
+      drawCircle(ctx, 0, 0, r - 1, '#292524');
+      // Glowing magma fissures
+      ctx.strokeStyle = pulse > 0.5 ? '#fde047' : '#f97316';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.6, -r * 0.2);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(r * 0.5, -r * 0.45);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(r * 0.2, r * 0.65);
+      ctx.stroke();
+      drawCircle(ctx, 0, 0, r * 0.28, '#ef4444');
+      drawCircle(ctx, 0, 0, r * 0.14, '#fef08a');
+      break;
+    }
+
+    case 'crystalMace': {
+      // Faceted crystalline geode mace
+      const spikes = 8;
+      for (let i = 0; i < spikes; i++) {
+        const a = (i / spikes) * Math.PI * 2;
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.24) * (r - 2),
+          Math.sin(a - 0.24) * (r - 2),
+          Math.cos(a) * (r + 7),
+          Math.sin(a) * (r + 7),
+          Math.cos(a + 0.24) * (r - 2),
+          Math.sin(a + 0.24) * (r - 2),
+          OUTLINE
+        );
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.16) * (r - 2),
+          Math.sin(a - 0.16) * (r - 2),
+          Math.cos(a) * (r + 5.5),
+          Math.sin(a) * (r + 5.5),
+          Math.cos(a + 0.16) * (r - 2),
+          Math.sin(a + 0.16) * (r - 2),
+          i % 2 === 0 ? skin.metalHi : skin.accent
+        );
+      }
+      drawCircle(ctx, 0, 0, r + 1, OUTLINE);
+      drawCircle(ctx, 0, 0, r - 1, skin.metalMid);
+      drawTriangle(ctx, -r * 0.6, 0, 0, -r * 0.7, r * 0.5, -r * 0.1, skin.metalHi);
+      drawCircle(ctx, -r * 0.25, -r * 0.28, Math.max(2, r * 0.18), '#ffffff');
+      break;
+    }
+
+    case 'schoolBell': {
+      // Giant golden brass bell pendulum
+      const bw = r * 1.9;
+      const bh = r * 1.7;
+      // Bell dome
+      drawCircle(ctx, 0, -r * 0.18, r * 0.85, OUTLINE);
+      drawCircle(ctx, 0, -r * 0.18, r * 0.76, skin.metalMid);
+      // Flared skirt
+      drawTriangle(ctx, -r * 0.78, -2, 0, -r * 0.9, r * 0.78, -2, skin.metalMid);
+      bevelRect(ctx, -bw * 0.52, -2, bw * 1.04, bh * 0.46, skin.metalHi, OUTLINE);
+      rect(ctx, -bw * 0.42, 0, bw * 0.84, 3, skin.accent);
+      // Swinging clapper below
+      drawCircle(ctx, 0, bh * 0.45, Math.max(3, r * 0.28), OUTLINE);
+      drawCircle(ctx, 0, bh * 0.45, Math.max(2, r * 0.18), skin.metalDark);
+      // Specular gleam
+      rect(ctx, -r * 0.35, -r * 0.55, 3, r * 0.6, '#ffffff');
+      break;
+    }
+
+    case 'brassGear': {
+      // Clockwork brass wrecking wheel
+      const teeth = 10;
+      for (let i = 0; i < teeth; i++) {
+        ctx.save();
+        ctx.rotate((i / teeth) * Math.PI * 2 + now * 0.002);
+        rect(ctx, -3, -r - 4, 6, 6, OUTLINE);
+        rect(ctx, -2, -r - 3, 4, 4, skin.metalHi);
+        ctx.restore();
+      }
+      drawCircle(ctx, 0, 0, r + 1, OUTLINE);
+      drawCircle(ctx, 0, 0, r - 1, skin.metalMid);
+      drawCircle(ctx, 0, 0, r * 0.62, skin.metalDark);
+      rect(ctx, -r * 0.78, -2, r * 1.56, 4, skin.metalHi);
+      rect(ctx, -2, -r * 0.78, 4, r * 1.56, skin.metalHi);
+      drawCircle(ctx, 0, 0, Math.max(3, r * 0.28), skin.accent);
+      break;
+    }
+
+    case 'neonOrb': {
+      // Holographic cyber/alien energy orb
+      const spikes = 8;
+      const rot = now * 0.004;
+      for (let i = 0; i < spikes; i++) {
+        const a = (i / spikes) * Math.PI * 2 + rot;
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.18) * (r - 1),
+          Math.sin(a - 0.18) * (r - 1),
+          Math.cos(a) * (r + 6),
+          Math.sin(a) * (r + 6),
+          Math.cos(a + 0.18) * (r - 1),
+          Math.sin(a + 0.18) * (r - 1),
+          skin.metalHi
+        );
+      }
+      drawCircle(ctx, 0, 0, r + 1, OUTLINE);
+      drawCircle(ctx, 0, 0, r - 1, skin.metalDark);
+      ctx.strokeStyle = skin.accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2);
+      ctx.stroke();
+      drawCircle(ctx, 0, 0, r * 0.34, skin.metalHi);
+      drawCircle(ctx, 0, 0, r * 0.16, '#ffffff');
+      break;
+    }
+
+    case 'seaUrchin': {
+      // Spiny abyssal sea urchin / naval mine
+      const spines = 12;
+      for (let i = 0; i < spines; i++) {
+        const a = (i / spines) * Math.PI * 2;
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.14) * (r - 2),
+          Math.sin(a - 0.14) * (r - 2),
+          Math.cos(a) * (r + 7),
+          Math.sin(a) * (r + 7),
+          Math.cos(a + 0.14) * (r - 2),
+          Math.sin(a + 0.14) * (r - 2),
+          i % 2 === 0 ? skin.accent : skin.metalHi
+        );
+      }
+      drawCircle(ctx, 0, 0, r + 1, OUTLINE);
+      drawCircle(ctx, 0, 0, r - 1, skin.metalDark);
+      drawCircle(ctx, 0, 0, r * 0.72, skin.metalMid);
+      drawCircle(ctx, -r * 0.25, -r * 0.2, 2.5, skin.glow);
+      drawCircle(ctx, r * 0.25, -r * 0.2, 2.5, skin.glow);
+      break;
+    }
+
+    case 'boneSkull': {
+      // Spiked spectral skull mace
+      const spikes = 8;
+      for (let i = 0; i < spikes; i++) {
+        const a = (i / spikes) * Math.PI * 2;
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.2) * (r - 2),
+          Math.sin(a - 0.2) * (r - 2),
+          Math.cos(a) * (r + 5.5),
+          Math.sin(a) * (r + 5.5),
+          Math.cos(a + 0.2) * (r - 2),
+          Math.sin(a + 0.2) * (r - 2),
+          '#cbd5e1'
+        );
+      }
+      drawCircle(ctx, 0, 0, r + 1, OUTLINE);
+      drawCircle(ctx, 0, 0, r - 1, '#e2e8f0');
+      drawCircle(ctx, 0, -r * 0.1, r * 0.75, '#f8fafc');
+      // Glowing eye sockets
+      rect(ctx, -r * 0.45, -r * 0.25, Math.max(3, r * 0.3), Math.max(3, r * 0.3), OUTLINE);
+      rect(ctx, r * 0.15, -r * 0.25, Math.max(3, r * 0.3), Math.max(3, r * 0.3), OUTLINE);
+      rect(ctx, -r * 0.38, -r * 0.18, 2, 2, skin.accent);
+      rect(ctx, r * 0.22, -r * 0.18, 2, 2, skin.accent);
+      // Jaw teeth
+      rect(ctx, -r * 0.3, r * 0.3, r * 0.6, 2, OUTLINE);
+      break;
+    }
+
+    case 'toyBlock': {
+      // Spiked bright toybox block
+      const s = r * 1.65;
+      const half = s * 0.5;
+      // Corner spikes
+      drawTriangle(ctx, -half, -half + 4, -half - 5, -half - 5, -half + 4, -half, '#facc15');
+      drawTriangle(ctx, half, -half + 4, half + 5, -half - 5, half - 4, -half, '#facc15');
+      drawTriangle(ctx, -half, half - 4, -half - 5, half + 5, -half + 4, half, '#facc15');
+      drawTriangle(ctx, half, half - 4, half + 5, half + 5, half - 4, half, '#facc15');
+      bevelRect(ctx, -half, -half, s, s, '#ef4444', OUTLINE);
+      bevelRect(ctx, -half + 3, -half + 3, s - 6, s - 6, '#3b82f6', OUTLINE);
+      rect(ctx, -3, -3, 6, 6, '#fde047');
+      break;
+    }
+
+    case 'royalMace': {
+      // Ornate gilded / pale-silver morningstar with central gem
+      const spikes = 8;
+      for (let i = 0; i < spikes; i++) {
+        const a = (i / spikes) * Math.PI * 2;
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.22) * (r - 2),
+          Math.sin(a - 0.22) * (r - 2),
+          Math.cos(a) * (r + 6.5),
+          Math.sin(a) * (r + 6.5),
+          Math.cos(a + 0.22) * (r - 2),
+          Math.sin(a + 0.22) * (r - 2),
+          OUTLINE
+        );
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.14) * (r - 2),
+          Math.sin(a - 0.14) * (r - 2),
+          Math.cos(a) * (r + 5),
+          Math.sin(a) * (r + 5),
+          Math.cos(a + 0.14) * (r - 2),
+          Math.sin(a + 0.14) * (r - 2),
+          skin.metalHi
+        );
+      }
+      drawCircle(ctx, 0, 0, r + 1, OUTLINE);
+      drawCircle(ctx, 0, 0, r - 1, skin.metalMid);
+      // Cross filigree bands
+      rect(ctx, -r + 2, -2, (r - 2) * 2, 4, skin.metalHi);
+      rect(ctx, -2, -r + 2, 4, (r - 2) * 2, skin.metalHi);
+      // Central royal gem
+      drawCircle(ctx, 0, 0, Math.max(3, r * 0.32), OUTLINE);
+      drawCircle(ctx, 0, 0, Math.max(2, r * 0.22), skin.accent);
+      rect(ctx, -1, -1, 1, 1, '#ffffff');
+      break;
+    }
+
+    case 'ironSpiked':
+    default: {
+      // Heavy forged dungeon iron wrecking ball with 8 spikes & specular glint
+      const spikes = 8;
+      for (let i = 0; i < spikes; i++) {
+        const a = (i / spikes) * Math.PI * 2;
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.24) * (r - 2),
+          Math.sin(a - 0.24) * (r - 2),
+          Math.cos(a) * (r + 6.5),
+          Math.sin(a) * (r + 6.5),
+          Math.cos(a + 0.24) * (r - 2),
+          Math.sin(a + 0.24) * (r - 2),
+          OUTLINE
+        );
+        drawTriangle(
+          ctx,
+          Math.cos(a - 0.16) * (r - 2),
+          Math.sin(a - 0.16) * (r - 2),
+          Math.cos(a) * (r + 5),
+          Math.sin(a) * (r + 5),
+          Math.cos(a + 0.16) * (r - 2),
+          Math.sin(a + 0.16) * (r - 2),
+          skin.metalHi
+        );
+      }
+      drawCircle(ctx, 0, 0, r + 1, OUTLINE);
+      drawCircle(ctx, 0, 0, r - 1, skin.metalDark);
+      drawCircle(ctx, -1, -1, r * 0.78, skin.metalMid);
+      // Specular metallic glint
+      drawCircle(ctx, -r * 0.3, -r * 0.3, Math.max(2, r * 0.22), skin.metalHi);
+      // Danger core rivet
+      drawCircle(ctx, 0, 0, Math.max(2, r * 0.18), skin.accent);
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawFlameVentTrap(
+  ctx: CanvasRenderingContext2D,
+  trap: FlameVentTrap,
+  skin: BiomeTrapSkin,
+  now: number
+) {
+  const st = getFlameVentState(trap, now);
+  const pal = JET_PALETTES[skin.jetStyle];
+  const x = Math.round(trap.x);
+  const y = Math.round(trap.y);
+  const w = Math.max(10, Math.round(trap.width));
+  const nozzleH = 8;
+  const nozzleY = trap.dir === 'up' ? y - nozzleH + 2 : y - 2;
+  const mouthY = trap.dir === 'up' ? nozzleY : nozzleY + nozzleH;
+  const dirSign = trap.dir === 'up' ? -1 : 1;
+
+  ctx.save();
+
+  // 1. Telegraph charge glow & rising sparks before eruption
+  if (st.telegraph) {
+    const charge = st.ratio;
+    // Faint dashed warning corridor
+    ctx.strokeStyle = pal.mid;
+    ctx.globalAlpha = 0.25 + 0.45 * charge;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.lineDashOffset = -now * 0.04 * dirSign;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.5, mouthY);
+    ctx.lineTo(x + w * 0.5, mouthY + dirSign * trap.jetHeight);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Bright charging glow at nozzle mouth
+    ctx.globalAlpha = 0.35 + 0.55 * charge;
+    drawCircle(ctx, x + w * 0.5, mouthY, 5 + charge * 7, pal.mid);
+    ctx.globalAlpha = 0.7 + 0.3 * charge;
+    drawCircle(ctx, x + w * 0.5, mouthY, 2 + charge * 4, pal.core);
+
+    // Pre-eruption embers shooting out slightly
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 4; i++) {
+      const p = ((now * 0.004 + i * 0.25) % 1);
+      const sx = x + 3 + ((i * 7 + Math.sin(now * 0.01 + i) * 3) % Math.max(4, w - 6));
+      const sy = mouthY + dirSign * (4 + p * (10 + charge * 18));
+      rect(ctx, sx, sy, 2, 2, i % 2 === 0 ? pal.core : pal.spark);
+    }
+  }
+
+  // 2. Active roaring elemental column
+  if (st.active) {
+    const colH = Math.max(8, Math.round(trap.jetHeight * st.ratio));
+    const slices = Math.max(4, Math.ceil(colH / 8));
+    const sliceH = colH / slices;
+
+    // Outer translucent aura
+    ctx.globalAlpha = 0.32;
+    const auraY = trap.dir === 'up' ? mouthY - colH : mouthY;
+    rect(ctx, x - 3, auraY, w + 6, colH, pal.outer);
+
+    ctx.globalAlpha = 0.94;
+    for (let i = 0; i < slices; i++) {
+      const frac = i / slices; // 0 at nozzle -> 1 at tip
+      const wobble = Math.sin(now * 0.022 + i * 1.15) * (1.8 + frac * 1.6);
+      const taper = 1 - frac * 0.35;
+      const segW = Math.max(4, w * taper);
+      const segX = x + (w - segW) * 0.5 + wobble;
+      const segY =
+        trap.dir === 'up'
+          ? mouthY - (i + 1) * sliceH
+          : mouthY + i * sliceH;
+
+      // Outer elemental layer
+      rect(ctx, segX - 1, segY, segW + 2, sliceH + 1, pal.outer);
+      // Mid vibrant layer
+      const midW = Math.max(3, segW * 0.72);
+      rect(ctx, segX + (segW - midW) * 0.5, segY, midW, sliceH + 1, pal.mid);
+      // White-hot inner core
+      if (frac < 0.88) {
+        const coreW = Math.max(2, segW * 0.38);
+        rect(ctx, segX + (segW - coreW) * 0.5, segY, coreW, sliceH + 1, pal.core);
+      }
+    }
+
+    // Fast flying elemental sparks along the jet
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 6; i++) {
+      const p = (now * 0.0055 + i * 0.17) % 1;
+      const sx = x + w * 0.5 + Math.sin(now * 0.018 + i * 2.3) * (w * 0.45);
+      const sy = mouthY + dirSign * p * colH;
+      rect(ctx, sx, sy, 2, 2, i % 2 === 0 ? pal.spark : pal.core);
+    }
+  }
+
+  // 3. Nozzle base housing (drawn on top so flame emerges cleanly)
+  ctx.globalAlpha = 1;
+  bevelRect(ctx, x - 2, nozzleY, w + 4, nozzleH, skin.metalMid, OUTLINE);
+  rect(ctx, x + 1, nozzleY + 2, Math.max(2, w - 2), nozzleH - 4, skin.metalDark);
+  // Vent grate slits
+  const slitCol = st.active ? pal.core : st.telegraph ? pal.mid : skin.accent;
+  for (let gx = x + 3; gx < x + w - 2; gx += 4) {
+    rect(ctx, gx, nozzleY + 2, 2, nozzleH - 4, slitCol);
+  }
+  // Corner rivets
+  rect(ctx, x - 1, nozzleY + 1, 1, 1, skin.metalHi);
+  rect(ctx, x + w + 1, nozzleY + 1, 1, 1, skin.metalHi);
+
+  ctx.restore();
+}
+
+function drawLaserGateTrap(
+  ctx: CanvasRenderingContext2D,
+  trap: LaserGateTrap,
+  skin: BiomeTrapSkin,
+  now: number
+) {
+  const st = getLaserGateState(trap, now);
+  const x1 = Math.round(trap.x1);
+  const y1 = Math.round(trap.y1);
+  const x2 = Math.round(trap.x2);
+  const y2 = Math.round(trap.y2);
+
+  ctx.save();
+
+  // 1. Crisp 600ms dotted warning telegraph line
+  if (st.telegraph) {
+    const pulse = 0.5 + 0.5 * Math.sin(now * 0.032);
+    ctx.strokeStyle = skin.glow;
+    ctx.globalAlpha = 0.25 + 0.55 * st.ratio;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([5, 5]);
+    ctx.lineDashOffset = -now * 0.05;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.4 + 0.6 * pulse * st.ratio;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 2. Active blazing plasma beam
+  if (st.active) {
+    const flicker = 0.88 + 0.12 * Math.sin(now * 0.05);
+    const beamScale = st.ratio * flicker;
+
+    ctx.lineCap = 'round';
+    // Outer glow bloom
+    ctx.strokeStyle = skin.glow;
+    ctx.globalAlpha = 0.34;
+    ctx.lineWidth = 11 * beamScale;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Primary colored plasma beam
+    ctx.strokeStyle = skin.accent;
+    ctx.globalAlpha = 0.92;
+    ctx.lineWidth = 5 * beamScale;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Intense white-hot inner core
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = Math.max(1.5, 2.2 * beamScale);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Crackling energy packets traveling along beam
+    for (let i = 0; i < 4; i++) {
+      const p = (now * 0.003 + i * 0.25) % 1;
+      const ex = x1 + (x2 - x1) * p;
+      const ey = y1 + (y2 - y1) * p;
+      drawCircle(ctx, ex, ey, 2.5, '#ffffff');
+    }
+  }
+
+  // 3. Twin mounted emitter pylons
+  ctx.globalAlpha = 1;
+  const drawEmitter = (ex: number, ey: number) => {
+    bevelRect(ctx, ex - 6, ey - 6, 12, 12, skin.metalMid, OUTLINE);
+    rect(ctx, ex - 4, ey - 4, 8, 8, skin.metalDark);
+    const lensCol = st.active ? '#ffffff' : st.telegraph ? skin.glow : skin.accent;
+    if (st.active || st.telegraph) {
+      ctx.globalAlpha = st.active ? 0.55 : 0.35 * st.ratio;
+      drawCircle(ctx, ex, ey, 7, skin.accent);
+      ctx.globalAlpha = 1;
+    }
+    drawCircle(ctx, ex, ey, 3, lensCol);
+    // Corner bolts
+    rect(ctx, ex - 5, ey - 5, 1, 1, skin.metalHi);
+    rect(ctx, ex + 4, ey - 5, 1, 1, skin.metalHi);
+    rect(ctx, ex - 5, ey + 4, 1, 1, skin.metalHi);
+    rect(ctx, ex + 4, ey + 4, 1, 1, skin.metalHi);
+  };
+
+  drawEmitter(x1, y1);
+  drawEmitter(x2, y2);
+
+  ctx.restore();
+}
+
+function drawCrusherTrap(
+  ctx: CanvasRenderingContext2D,
+  trap: CrusherTrap,
+  skin: BiomeTrapSkin,
+  now: number
+) {
+  const cr = getCrusherRect(trap, now);
+  const tremorX = cr.shudder ? Math.round(Math.sin(now * 0.12) * 2) : 0;
+  const bx = Math.round(cr.x) + tremorX;
+  const by = Math.round(cr.y);
+  const bw = Math.max(16, Math.round(cr.w));
+  const bh = Math.max(16, Math.round(cr.h));
+
+  ctx.save();
+
+  // 1. Ceiling winch mount + twin retracting chains
+  const mountX = Math.round(trap.x + bw * 0.5 - 12);
+  const mountY = Math.round(trap.topY - 7);
+  bevelRect(ctx, mountX, mountY, 24, 7, skin.metalDark, OUTLINE);
+  rect(ctx, mountX + 3, mountY + 2, 18, 2, skin.metalMid);
+
+  const leftChainX = Math.round(trap.x + bw * 0.25);
+  const rightChainX = Math.round(trap.x + bw * 0.75);
+  drawPixelChain(ctx, leftChainX, trap.topY, leftChainX + tremorX * 0.4, by + 2, skin);
+  drawPixelChain(ctx, rightChainX, trap.topY, rightChainX + tremorX * 0.4, by + 2, skin);
+
+  // 2. Slam motion speed-lines above block
+  if (cr.slamming) {
+    ctx.globalAlpha = 0.45;
+    rect(ctx, bx + 2, by - 14, 2, 12, skin.glow);
+    rect(ctx, bx + bw - 4, by - 16, 2, 14, skin.glow);
+    rect(ctx, bx + bw * 0.5 - 1, by - 10, 2, 8, '#ffffff');
+    ctx.globalAlpha = 1;
+  }
+
+  // 3. Warning dust/sparks below during shudder telegraph
+  if (cr.shudder) {
+    ctx.globalAlpha = 0.7;
+    for (let i = 0; i < 4; i++) {
+      const p = (now * 0.006 + i * 0.25) % 1;
+      const dx = bx + 4 + ((i * 11) % Math.max(4, bw - 8));
+      const dy = by + bh + 6 + p * 18;
+      rect(ctx, dx, dy, 2, 2, skin.glow);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 4. Bottom downward-pointing crusher spikes
+  const spikeStep = 8;
+  const spikeCount = Math.max(2, Math.floor((bw - 4) / spikeStep));
+  const toothW = (bw - 4) / spikeCount;
+  const spikeLen = 7;
+  for (let i = 0; i < spikeCount; i++) {
+    const sx = bx + 2 + i * toothW;
+    const scx = sx + toothW * 0.5;
+    drawTriangle(ctx, sx, by + bh - 1, scx, by + bh + spikeLen + 1, sx + toothW, by + bh - 1, OUTLINE);
+    drawTriangle(ctx, sx + 1, by + bh - 1, scx, by + bh + spikeLen, sx + toothW - 1, by + bh - 1, skin.metalMid);
+    drawTriangle(ctx, sx + 1, by + bh - 1, scx, by + bh + spikeLen, scx, by + bh - 1, skin.metalHi);
+    rect(ctx, Math.round(scx), by + bh + spikeLen - 2, 1, 2, skin.accent);
+  }
+
+  // 5. Carved biome smash block
+  bevelRect(ctx, bx, by, bw, bh, skin.metalMid, OUTLINE);
+  // Inner recessed stone/metal plate
+  rect(ctx, bx + 4, by + 4, Math.max(4, bw - 8), Math.max(4, bh - 8), skin.metalDark);
+  rect(ctx, bx + 5, by + 5, Math.max(2, bw - 10), 1, skin.metalHi);
+
+  // Glowing carved menacing eyes / biome rune in center
+  const eyeCol = cr.slamming ? '#ffffff' : cr.shudder ? skin.glow : skin.accent;
+  const midY = by + Math.round(bh * 0.45);
+  const eyeGap = Math.max(3, Math.round(bw * 0.16));
+  const cx = bx + Math.round(bw * 0.5);
+  if (cr.shudder || cr.slamming) {
+    ctx.globalAlpha = 0.4;
+    drawCircle(ctx, cx - eyeGap, midY, 5, skin.accent);
+    drawCircle(ctx, cx + eyeGap, midY, 5, skin.accent);
+    ctx.globalAlpha = 1;
+  }
+  rect(ctx, cx - eyeGap - 2, midY - 1, 4, 3, eyeCol);
+  rect(ctx, cx + eyeGap - 2, midY - 1, 4, 3, eyeCol);
+  // Brow furrow
+  rect(ctx, cx - eyeGap - 2, midY - 2, 4, 1, OUTLINE);
+  rect(ctx, cx + eyeGap - 2, midY - 2, 4, 1, OUTLINE);
+
+  // Corner bolts
+  rect(ctx, bx + 2, by + 2, 2, 2, skin.metalHi);
+  rect(ctx, bx + bw - 4, by + 2, 2, 2, skin.metalHi);
+  rect(ctx, bx + 2, by + bh - 4, 2, 2, skin.metalHi);
+  rect(ctx, bx + bw - 4, by + bh - 4, 2, 2, skin.metalHi);
+
+  ctx.restore();
+}
+
+/**
+ * Renders any BiomeTrap (pendulum, flameVent, laserGate, crusher) skinned to the active BiomeDef.
+ */
+export function drawBiomeTrap(
+  ctx: CanvasRenderingContext2D,
+  trap: BiomeTrap,
+  biome: BiomeDef,
+  now: number
+): void {
+  const skin = getBiomeTrapSkin(biome);
+  switch (trap.kind) {
+    case 'pendulum':
+      drawPendulumTrap(ctx, trap, skin, now);
+      break;
+    case 'flameVent':
+      drawFlameVentTrap(ctx, trap, skin, now);
+      break;
+    case 'laserGate':
+      drawLaserGateTrap(ctx, trap, skin, now);
+      break;
+    case 'crusher':
+      drawCrusherTrap(ctx, trap, skin, now);
+      break;
+  }
+}

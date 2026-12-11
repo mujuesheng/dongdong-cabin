@@ -1,0 +1,5322 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Coins,
+  DoorClosed,
+  Home,
+  Map as MapIcon,
+  RotateCcw,
+  ShoppingBag,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+  Zap,
+} from 'lucide-react';
+import type { CharacterConfig } from '../lib/character';
+import type { WorldZone } from '../lib/world';
+import {
+  BED_LEVELS,
+  CONSOLE_LEVELS,
+  DOOR_LEVELS,
+  DORM_SKINS,
+  HONEY_SHOP_UPGRADES,
+  MAX_BED_LEVEL,
+  MAX_CONSOLE_LEVEL,
+  MAX_DOOR_LEVEL,
+  MAX_TURRET_LEVEL,
+  SPECIAL_BUILDINGS,
+  TURRET_LEVELS,
+  getBedSpec,
+  getConsoleSpec,
+  getDoorSpec,
+  getDormSkinSpec,
+  getFirstShieldDurationMs,
+  getHoneyUpgradeCost,
+  getHunterLevelStats,
+  getNextBedSpec,
+  getNextConsoleSpec,
+  getNextDoorSpec,
+  getNextTurretSpec,
+  getSpecialUpgradeCost,
+  getTurretSpec,
+  loadLyingFlatSave,
+  saveLyingFlatSave,
+  type BuildingKind,
+  type DormBuilding,
+  type DormOccupant,
+  type DormRoomState,
+  type DormSkinId,
+  type DormTileType,
+  type DreamHunterState,
+  type FurrySpecies,
+  type HoneyUpgradeKey,
+  type LyingFlatMode,
+  type LyingFlatParticle,
+  type LyingFlatPopup,
+  type LyingFlatProjectile,
+  type LyingFlatShopState,
+  type SpecialBuildingKind,
+} from '../lib/lyingFlatTypes';
+import {
+  AI_ROOMMATE_PRESETS,
+  DORM_MAPS,
+  MAP_COLS,
+  MAP_ROWS,
+  TILE_SIZE,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+  createDormitoryMap,
+  findTilePath,
+  getDoorInsideTile,
+  getDoorOutsideTile,
+  getDormMapMeta,
+  tileToWorldCenter,
+  worldToTile,
+  type DormMapId,
+} from '../lib/lyingFlatMap';
+import { drawLyingFlatWorld, screenToWorld } from '../lib/lyingFlatRenderer';
+import type { HoneyPuddle } from '../lib/lyingFlatFurryVfx';
+import { lyingFlatBgm, type LyingFlatBgmStatus } from '../lib/lyingFlatBgm';
+
+interface LyingFlatGameProps {
+  character: CharacterConfig;
+  onExitToWorld: (zone: WorldZone) => void;
+  onOpenMap: () => void;
+  onVictory?: () => void;
+}
+
+const VIEW_W = 1280;
+const VIEW_H = 720;
+const TIGHT_DORM_ZOOM = 2.65; // Frames own room + corridor + ~half adjacent room!
+const COUNTDOWN_DURATION_SEC = 28;
+const CLASSIC_DAWN_DURATION_SEC = 180; // 3 minutes to survive until dawn (or slay hunter early!)
+const HUNTER_COUNTDOWN_DURATION_SEC = 8; // Brief countdown so all 7 AI roommates rush into rooms!
+const HUNTER_DAWN_DURATION_SEC = 210; // 3.5 minutes to breach all 7 rooms before dawn!
+const EMERGENCY_REPAIR_CD_MS = 28000;
+const HUNTER_SKILL_Q_CD_MS = 14000;
+const HUNTER_SKILL_Q_DURATION_MS = 5000;
+const HUNTER_SKILL_E_CD_MS = 18000;
+const HUNTER_SKILL_E_STUN_MS = 3200;
+const HUNTER_SKILL_R_CD_MS = 22000;
+
+interface RadarRoomSnap {
+  id: string;
+  code: string;
+  name: string;
+  minTx: number;
+  minTy: number;
+  w: number;
+  h: number;
+  cx: number;
+  cy: number;
+  status: 'player' | 'ai' | 'attack' | 'breached' | 'empty';
+}
+
+interface SpectateTargetSnap {
+  id: string;
+  kind: 'self' | 'occupant' | 'hunter';
+  label: string;
+  emoji: string;
+  status: 'self' | 'inBed' | 'hunting' | 'underAttack' | 'minion' | 'hunter' | 'dead';
+  roomName?: string;
+}
+
+interface SimState {
+  phase: 'lobby' | 'playing' | 'victory' | 'defeat';
+  mode: LyingFlatMode;
+  mapId: DormMapId;
+  grid: DormTileType[][];
+  rooms: DormRoomState[];
+  occupants: DormOccupant[];
+  hunter: DreamHunterState;
+  fountainCenter: { tx: number; ty: number };
+  projectiles: LyingFlatProjectile[];
+  particles: LyingFlatParticle[];
+  popups: LyingFlatPopup[];
+  honeyPuddles: HoneyPuddle[];
+  countdownSec: number;
+  elapsedNightSec: number;
+  wave: number;
+  playerId: string;
+  playerRoomId: string | null;
+  playerPath: Array<{ tx: number; ty: number }>;
+  selectedTile: { tx: number; ty: number } | null;
+  hoverTile: { tx: number; ty: number } | null;
+  camX: number;
+  camY: number;
+  zoom: number;
+  flashlightAngle: number;
+  cameraTarget: { kind: 'self' } | { kind: 'occupant'; id: string } | { kind: 'hunter' } | { kind: 'free' };
+  shakeMs: number;
+  shakeAmp: number;
+  emergencyRepairCdMs: number;
+  hunterRageCdMs: number;
+  hunterRecallCdMs: number;
+  roomAttackMs: Record<string, number>;
+  keys: Set<string>;
+  uidSeq: number;
+  victoryReason: string;
+  rewardHoney: number;
+  turretStunMs: number;
+  doorUnderAttackMs: number;
+  firstShieldUsed: boolean;
+  bannerMsg: { text: string; color: string; ttlMs: number } | null;
+}
+
+function mapCharacterToFurrySpecies(ch: CharacterConfig): FurrySpecies {
+  const s = (ch.species || '').toLowerCase();
+  if (s.includes('fox') || s.includes('狐')) return 'fox';
+  if (s.includes('cat') || s.includes('猫')) return 'cat';
+  if (s.includes('rabbit') || s.includes('bunny') || s.includes('兔')) return 'bunny';
+  if (s.includes('wolf') || s.includes('狼')) return 'wolf';
+  if (s.includes('shiba') || s.includes('柴')) return 'shiba';
+  return 'corgi';
+}
+
+const BUILD_MENU_ORDER: readonly BuildingKind[] = [
+  'turret',
+  'console',
+  'honeyMortar',
+  'flameDragon',
+  'sakuraBlade',
+  'koiBell',
+  'repair',
+  'atm',
+  'thorns',
+  'fridge',
+  'mine',
+  'shield',
+  'iceTower',
+  'lightningTower',
+  'spellAltar',
+] as const;
+
+const BUILDING_CODEX_TIPS: Readonly<Record<BuildingKind, string>> = {
+  turret: '福瑞主力炮台：从绒爪松果炮一路进化至九尾星穹炮！Lv.5 狐火射线塔起需消耗⚡闪电。',
+  console: '电力生命线：Lv.1 可爱仓鼠跑轮起步，中后期建议铺 2~3 台保证大门与高阶炮台不断电。',
+  honeyMortar: '棕熊粘蜜控场：抛射金黄蜂蜜团黏住猛鬼双脚，大幅减速 45% 长达 3.2 秒，前期性价比极高！',
+  flameDragon: '近程爆发火炉：幼龙喷吐高频炽热龙息火球，门前近战输出爆表，专治高血量猛鬼挠门！',
+  sakuraBlade: '中远程樱刃：四叶樱狼风车挥出渐窄绯樱新月光刃，射程极远可覆盖走廊拐角持续消耗。',
+  koiBell: '团队光环核心：每座锦鲤声波钟为全房间炮台永久+16%攻速，并周期性敲出金色音波击退猛鬼！',
+  repair: '自动修门神装：与倒刺/护盾形成铁三角，可叠加至 4 座大幅抵消猛鬼持续挠门伤害。',
+  atm: '滚雪球神器：搭配高射速炮台或猫耳电弧塔持续刷金币，越早建造中后期经济越宽裕。',
+  thorns: '反伤防线：前期低成本消耗猛鬼血量，逼迫低级猛鬼提前撤退回血泉，拖慢其发育节奏。',
+  fridge: '减速克星：直接压低猛鬼 20% 挠门攻速，大幅延长房门承伤窗口，高压波次必造。',
+  mine: '挂机副经济：升级为铜/银/金矿后每秒稳定产出大量金币，非常适合大房铺开。',
+  shield: '保命底牌：门血低于 30% 自动展开 3 秒无敌罩，恰好争取升门满血或击退猛鬼的关键空窗！',
+  iceTower: '霜狐风筝控制：六角冰晶降低猛鬼 35% 移速，与熊熊蜂蜜炮联动可将猛鬼牢牢定在走廊！',
+  lightningTower: '猫耳高频电弧：0.42s 极速分支连锁雷电，与取款机联动收益极高，瞬间压低猛鬼血线。',
+  spellAltar: '灵狐终结者：每 8 秒释放狐火符印击退猛鬼并造成 4.5% 最大生命真伤，后期必造！',
+};
+
+const HUNTER_CODEX_SKILLS = [
+  {
+    emoji: '🔥',
+    name: '狂暴利爪',
+    hotkey: 'Q 键 / 低血狂暴',
+    cd: '冷却 14s · 持续 5s',
+    desc: '利爪燃起血焰，5 秒内攻速飙升 +65%、移速提升 +30%，快速撕裂高防钢门！',
+    tip: '防守方听到狂暴咆哮时立即留好【紧急修门】或准备【升门回满血】；猎梦者可配合 E 震慑同步爆发破门。',
+    accent: 'border-orange-400/50 bg-orange-950/35 text-orange-100',
+  },
+  {
+    emoji: '⚡',
+    name: '震慑停塔',
+    hotkey: 'E 键 / Lv.5+ 咆哮',
+    cd: '冷却 18s · 瘫痪 2~3.2s',
+    desc: '释放暗影冲击波震慑全场防御炮台，令所有炮台与法塔短暂停火瘫痪。',
+    tip: '防守方建议尽早装备【能量护盾】与【维修台】扛过停塔真空期；猎梦者在突入密集炮火房门时果断施放！',
+    accent: 'border-fuchsia-400/50 bg-fuchsia-950/35 text-fuchsia-100',
+  },
+  {
+    emoji: '🩸',
+    name: '血泉回血',
+    hotkey: 'R 键 / 残血撤退',
+    cd: '冷却 22s · 瞬回 +42% HP',
+    desc: '中央血泉庭院可为猎梦者快速恢复生命；扮演猛鬼时按 R 瞬移归位立刻回血 42%，站立泉池内持续回血。',
+    tip: '防守方可在猛鬼残血撤退路上用【寒霜冰塔】+【符咒祭坛】远程收割，阻止其安全回泉！',
+    accent: 'border-rose-400/50 bg-rose-950/35 text-rose-100',
+  },
+  {
+    emoji: '👻',
+    name: '伥鬼转化',
+    hotkey: '被动 · 破门触发',
+    cd: '永久生效 · 协同围攻',
+    desc: '任意宿舍房门被攻破后，失守的福瑞舍友将被暗影同化为紫色伥鬼小弟，自动追踪并围攻剩余幸存者房门！',
+    tip: '一旦场上出现多只伥鬼，防线承压会成倍增加——优先稳住大门与修门体系，别让局势滚雪球崩盘！',
+    accent: 'border-violet-400/50 bg-violet-950/35 text-violet-100',
+  },
+] as const;
+
+const HUNTER_MILESTONE_LEVELS = [1, 2, 3, 4, 5, 6, 8, 10, 12] as const;
+
+function createFreshSimulation(
+  character: CharacterConfig,
+  shop: LyingFlatShopState,
+  mode: LyingFlatMode,
+  phase: 'lobby' | 'playing',
+  mapId: DormMapId = 'classic_dorm'
+): SimState {
+  const map = createDormitoryMap(mapId);
+  const isHunterMode = mode === 'hunter';
+  const doorArmorMult = isHunterMode ? 1 : 1 + shop.doorArmorLv * 0.1;
+  const startGoldBonus = shop.startGoldLv * 25;
+
+  for (const r of map.rooms) {
+    r.doorMaxHp = Math.round(DOOR_LEVELS[0].maxHp * doorArmorMult);
+    r.doorHp = r.doorMaxHp;
+  }
+
+  const playerId = 'occ_player';
+  const playerOcc: DormOccupant = {
+    id: playerId,
+    name: character.nickname || '东东',
+    emoji: '🐾',
+    species: mapCharacterToFurrySpecies(character),
+    furColor: character.hairColor || '#f59e0b',
+    shirtColor: character.outfitColor || '#38bdf8',
+    isPlayer: true,
+    x: map.playerSpawn.x,
+    y: map.playerSpawn.y,
+    targetRoomId: null,
+    roomId: null,
+    inBed: false,
+    alive: true,
+    isMinion: false,
+    facing: 1,
+    animPhase: 0,
+    aiThinkMs: 0,
+  };
+
+  // In Hunter Mode: spawn all 7 AI Furry Roommates! In Defender modes: 6 AI + 1 Player!
+  const aiCount = isHunterMode ? 7 : 6;
+  const aiOccupants: DormOccupant[] = AI_ROOMMATE_PRESETS.slice(0, aiCount).map((preset, idx) => {
+    const sp = map.aiSpawns[idx % map.aiSpawns.length];
+    return {
+      id: `occ_ai_${idx}`,
+      name: preset.name,
+      emoji: preset.emoji,
+      species: preset.species,
+      furColor: preset.furColor,
+      shirtColor: preset.shirtColor,
+      isPlayer: false,
+      x: sp.x,
+      y: sp.y,
+      targetRoomId: null,
+      roomId: null,
+      inBed: false,
+      alive: true,
+      isMinion: false,
+      facing: idx % 2 === 0 ? 1 : -1,
+      animPhase: idx * 0.9,
+      aiThinkMs: isHunterMode ? 1400 + idx * 320 : 400 + idx * 180,
+    };
+  });
+
+  // Pre-seed player starting gold (applied when player claims a room)
+  void startGoldBonus;
+
+  const fCenter = tileToWorldCenter(map.fountainCenter.tx, map.fountainCenter.ty);
+  const hStats = getHunterLevelStats(1);
+  const hunter: DreamHunterState = {
+    x: fCenter.x,
+    y: fCenter.y,
+    level: 1,
+    xp: 0,
+    xpToNext: hStats.xpToNext,
+    hp: hStats.maxHp,
+    maxHp: hStats.maxHp,
+    speed: hStats.speed,
+    atkDamage: hStats.atkDamage,
+    atkCdMs: 0,
+    atkIntervalMs: hStats.atkIntervalMs,
+    state: 'waiting',
+    targetRoomId: null,
+    path: [],
+    enragedMs: 0,
+    shockCdMs: isHunterMode ? 0 : 14000,
+    shockAnimMs: 0,
+    slowMs: 0,
+    hurtFlashMs: 0,
+    swipeAnimMs: 0,
+    facing: 1,
+  };
+
+  return {
+    phase,
+    mode,
+    mapId,
+    grid: map.grid,
+    rooms: map.rooms,
+    occupants: isHunterMode ? aiOccupants : [playerOcc, ...aiOccupants],
+    hunter,
+    fountainCenter: map.fountainCenter,
+    projectiles: [],
+    particles: [],
+    popups: [],
+    honeyPuddles: [],
+    countdownSec: isHunterMode ? HUNTER_COUNTDOWN_DURATION_SEC : COUNTDOWN_DURATION_SEC,
+    elapsedNightSec: 0,
+    wave: 1,
+    playerId,
+    playerRoomId: null,
+    playerPath: [],
+    selectedTile: null,
+    hoverTile: null,
+    camX: isHunterMode ? fCenter.x : map.playerSpawn.x,
+    camY: isHunterMode ? fCenter.y : map.playerSpawn.y,
+    zoom: TIGHT_DORM_ZOOM,
+    flashlightAngle: -Math.PI * 0.5,
+    cameraTarget: isHunterMode ? { kind: 'hunter' } : { kind: 'self' },
+    shakeMs: 0,
+    shakeAmp: 0,
+    emergencyRepairCdMs: 0,
+    hunterRageCdMs: 0,
+    hunterRecallCdMs: 0,
+    roomAttackMs: {},
+    keys: new Set<string>(),
+    uidSeq: 1,
+    victoryReason: '',
+    rewardHoney: 0,
+    turretStunMs: 0,
+    doorUnderAttackMs: 0,
+    firstShieldUsed: false,
+    bannerMsg:
+      phase === 'playing'
+        ? isHunterMode
+          ? {
+              text: '👹 猎梦者苏醒倒计时！8 秒后全军出击：WASD / 点击移动，Q狂暴 / E震慑 / R血泉回血！',
+              color: '#fb7185',
+              ttlMs: 4800,
+            }
+          : {
+              text: '🌙 倒计时开始！快找一间心仪的大宿舍上床关门躺平！',
+              color: '#fde047',
+              ttlMs: 4200,
+            }
+        : null,
+  };
+}
+
+export function LyingFlatGame({
+  character,
+  onExitToWorld,
+  onOpenMap,
+  onVictory,
+}: LyingFlatGameProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [shop, setShop] = useState<LyingFlatShopState>(() => loadLyingFlatSave());
+  const shopRef = useRef(shop);
+  shopRef.current = shop;
+  const onVictoryRef = useRef(onVictory);
+  onVictoryRef.current = onVictory;
+
+  const [shopOpen, setShopOpen] = useState(false);
+  const [shopTab, setShopTab] = useState<'perks' | 'skins'>('perks');
+  const [codexOpen, setCodexOpen] = useState(false);
+  const [codexTab, setCodexTab] = useState<'buildings' | 'progression' | 'hunter'>('buildings');
+  const [mode, setMode] = useState<LyingFlatMode>('classic');
+  const [selectedMapId, setSelectedMapId] = useState<DormMapId>('classic_dorm');
+  const selectedMapIdRef = useRef<DormMapId>('classic_dorm');
+  selectedMapIdRef.current = selectedMapId;
+  const [bgmStatus, setBgmStatus] = useState<LyingFlatBgmStatus>(() => lyingFlatBgm.getStatus());
+  const isExitingRef = useRef(false);
+  const rafIdRef = useRef(0);
+  const [hotkeyToast, setHotkeyToast] = useState<{
+    text: string;
+    tone: 'success' | 'warn' | 'max' | 'info';
+    seq: number;
+  } | null>(null);
+  const hotkeyToastTimerRef = useRef<number | null>(null);
+  const hotkeyToastSeqRef = useRef(0);
+
+  const showHotkeyToast = (
+    text: string,
+    tone: 'success' | 'warn' | 'max' | 'info',
+    durationMs = 1950
+  ) => {
+    if (isExitingRef.current) return;
+    hotkeyToastSeqRef.current += 1;
+    setHotkeyToast({ text, tone, seq: hotkeyToastSeqRef.current });
+    if (hotkeyToastTimerRef.current !== null) {
+      window.clearTimeout(hotkeyToastTimerRef.current);
+    }
+    hotkeyToastTimerRef.current = window.setTimeout(() => {
+      setHotkeyToast(null);
+      hotkeyToastTimerRef.current = null;
+    }, durationMs);
+  };
+
+  const handleExitToCabin = () => {
+    if (isExitingRef.current) return;
+    isExitingRef.current = true;
+    if (rafIdRef.current) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = 0;
+    }
+    if (hotkeyToastTimerRef.current !== null) {
+      window.clearTimeout(hotkeyToastTimerRef.current);
+      hotkeyToastTimerRef.current = null;
+    }
+    lyingFlatBgm.stop(0.18);
+    onExitToWorld('living');
+  };
+
+  const simRef = useRef<SimState>(
+    createFreshSimulation(character, shop, 'classic', 'lobby', 'classic_dorm')
+  );
+
+  // Lightweight React HUD snapshot synced ~10x/sec (canvas runs smoothly at 60 FPS!)
+  const [hud, setHud] = useState({
+    phase: 'lobby' as SimState['phase'],
+    mode: 'classic' as LyingFlatMode,
+    mapId: 'classic_dorm' as DormMapId,
+    countdownSec: COUNTDOWN_DURATION_SEC,
+    elapsedNightSec: 0,
+    wave: 1,
+    gold: 0,
+    power: 0,
+    goldPerSec: 0,
+    powerPerSec: 0,
+    bedLevel: 1,
+    doorLevel: 1,
+    doorHp: 120,
+    doorMaxHp: 120,
+    playerRoomId: null as string | null,
+    playerRoomName: '',
+    inBed: false,
+    aliveHumans: 7,
+    minionsCount: 0,
+    hunterLevel: 1,
+    hunterHp: 280,
+    hunterMaxHp: 280,
+    hunterXp: 0,
+    hunterXpToNext: 90,
+    hunterState: 'waiting' as DreamHunterState['state'],
+    hunterEnragedSec: 0,
+    hunterEnragedMs: 0,
+    hunterRageCdSec: 0,
+    hunterRageCdMs: 0,
+    hunterShockCdSec: 0,
+    hunterShockCdMs: 0,
+    hunterRecallCdSec: 0,
+    hunterRecallCdMs: 0,
+    turretStunSec: 0,
+    turretStunMs: 0,
+    breachedRooms: 0,
+    radarRooms: [] as RadarRoomSnap[],
+    radarHunter: { tx: 16, ty: 11, active: false },
+    radarMinions: [] as Array<{ id: string; tx: number; ty: number }>,
+    radarCam: { x: 0, y: 0, w: MAP_COLS, h: MAP_ROWS },
+    spectateTargets: [] as SpectateTargetSnap[],
+    activeSpectateKey: 'self',
+    activeSpectateLabel: '自己',
+    emergencyRepairCdSec: 0,
+    emergencyRepairCdMs: 0,
+    repairBoostMs: 0,
+    repairStationCount: 0,
+    hasEmptyTile: false,
+    selectedTile: null as { tx: number; ty: number } | null,
+    selectedKind: null as 'empty' | 'bed' | 'door' | 'building' | null,
+    selectedBuilding: null as DormBuilding | null,
+    bannerText: '',
+    bannerColor: '#fde047',
+    victoryReason: '',
+    rewardHoney: 0,
+  });
+
+  // Subscribe to Lying Flat BGM status & clean exit/unmount audio lifecycle
+  useEffect(() => {
+    isExitingRef.current = false;
+    const unsub = lyingFlatBgm.subscribe((st) => setBgmStatus(st));
+    return () => {
+      isExitingRef.current = true;
+      if (hotkeyToastTimerRef.current !== null) {
+        window.clearTimeout(hotkeyToastTimerRef.current);
+        hotkeyToastTimerRef.current = null;
+      }
+      unsub();
+      lyingFlatBgm.stop(0.18);
+    };
+  }, []);
+
+  const syncHudNow = () => {
+    const sim = simRef.current;
+    const pRoom = sim.playerRoomId
+      ? sim.rooms.find((r) => r.id === sim.playerRoomId) ?? null
+      : null;
+    const player = sim.occupants.find((o) => o.isPlayer);
+
+    let goldPerSec = 0;
+    let powerPerSec = 0;
+    if (pRoom && player?.inBed) {
+      goldPerSec += getBedSpec(pRoom.bedLevel).goldPerSec;
+      for (const b of pRoom.buildings) {
+        if (b.kind === 'mine') {
+          const mineRates = SPECIAL_BUILDINGS.mine.goldPerSecByLevel ?? [8, 24, 64];
+          goldPerSec += mineRates[Math.min(mineRates.length - 1, Math.max(0, b.level - 1))];
+        }
+        if (b.kind === 'console') {
+          powerPerSec +=
+            getConsoleSpec(b.level).powerPerSec * (1 + shopRef.current.powerBoostLv * 0.12);
+        }
+      }
+    }
+
+    let selectedKind: 'empty' | 'bed' | 'door' | 'building' | null = null;
+    let selectedBuilding: DormBuilding | null = null;
+    if (pRoom && sim.selectedTile) {
+      const { tx, ty } = sim.selectedTile;
+      if (tx === pRoom.bedTx && ty === pRoom.bedTy) {
+        selectedKind = 'bed';
+      } else if (tx === pRoom.doorTx && ty === pRoom.doorTy) {
+        selectedKind = 'door';
+      } else {
+        const b = pRoom.buildings.find((x) => x.tx === tx && x.ty === ty) ?? null;
+        if (b) {
+          selectedKind = 'building';
+          selectedBuilding = { ...b };
+        } else if (pRoom.tiles.some((t) => t.tx === tx && t.ty === ty)) {
+          selectedKind = 'empty';
+        }
+      }
+    }
+
+    const aliveHumans = sim.occupants.filter((o) => o.alive && !o.isMinion).length;
+    const minionsCount = sim.occupants.filter((o) => o.isMinion).length;
+    const breachedRooms = sim.rooms.filter((r) => r.isBreached).length;
+
+    const radarRooms: RadarRoomSnap[] = sim.rooms.map((r) => {
+      let minTx = r.bedTx;
+      let maxTx = r.bedTx;
+      let minTy = r.bedTy;
+      let maxTy = r.bedTy;
+      for (const t of r.tiles) {
+        if (t.tx < minTx) minTx = t.tx;
+        if (t.tx > maxTx) maxTx = t.tx;
+        if (t.ty < minTy) minTy = t.ty;
+        if (t.ty > maxTy) maxTy = t.ty;
+      }
+      const underAttack = (sim.roomAttackMs[r.id] ?? 0) > 0 && !r.isBreached;
+      const status: RadarRoomSnap['status'] = r.isBreached
+        ? 'breached'
+        : underAttack
+          ? 'attack'
+          : r.id === sim.playerRoomId
+            ? 'player'
+            : r.ownerId
+              ? 'ai'
+              : 'empty';
+      const codeMatch = r.name.match(/\d{3}/);
+      return {
+        id: r.id,
+        code: codeMatch ? codeMatch[0] : r.id.slice(-3),
+        name: r.name,
+        minTx,
+        minTy,
+        w: maxTx - minTx + 1,
+        h: maxTy - minTy + 1,
+        cx: ((minTx + maxTx + 1) / 2) * TILE_SIZE,
+        cy: ((minTy + maxTy + 1) / 2) * TILE_SIZE,
+        status,
+      };
+    });
+
+    const radarMinions = sim.occupants
+      .filter((o) => o.isMinion && o.alive)
+      .map((o) => ({
+        id: o.id,
+        tx: o.x / TILE_SIZE,
+        ty: o.y / TILE_SIZE,
+      }));
+
+    const viewTilesW = VIEW_W / (TILE_SIZE * Math.max(0.25, sim.zoom));
+    const viewTilesH = VIEW_H / (TILE_SIZE * Math.max(0.25, sim.zoom));
+
+    const spectateTargets: SpectateTargetSnap[] = [];
+    if (sim.mode !== 'hunter') {
+      spectateTargets.push({
+        id: 'self',
+        kind: 'self',
+        label: '自己',
+        emoji: '🏠',
+        status: 'self',
+        roomName: pRoom?.name,
+      });
+    }
+    for (const occ of sim.occupants) {
+      if (occ.isPlayer) continue;
+      const rm = occ.roomId ? sim.rooms.find((r) => r.id === occ.roomId) : null;
+      const underAtk = Boolean(rm && (sim.roomAttackMs[rm.id] ?? 0) > 0 && !rm.isBreached);
+      spectateTargets.push({
+        id: occ.id,
+        kind: 'occupant',
+        label: occ.name.slice(0, 4),
+        emoji: occ.isMinion ? '👻' : occ.emoji,
+        status: !occ.alive
+          ? 'dead'
+          : occ.isMinion
+            ? 'minion'
+            : underAtk
+              ? 'underAttack'
+              : occ.inBed
+                ? 'inBed'
+                : 'hunting',
+        roomName: rm?.name,
+      });
+    }
+    spectateTargets.push({
+      id: 'hunter',
+      kind: 'hunter',
+      label: `Lv.${sim.hunter.level}猛鬼`,
+      emoji: '👹',
+      status: 'hunter',
+    });
+
+    const activeSpectateKey =
+      sim.cameraTarget.kind === 'occupant'
+        ? sim.cameraTarget.id
+        : sim.cameraTarget.kind === 'hunter'
+          ? 'hunter'
+          : sim.cameraTarget.kind === 'free'
+            ? 'free'
+            : 'self';
+    const activeSpectateLabel =
+      sim.cameraTarget.kind === 'hunter'
+        ? `👹 Lv.${sim.hunter.level} 猎梦者`
+        : sim.cameraTarget.kind === 'occupant'
+          ? (() => {
+              const o = sim.occupants.find((x) => x.id === (sim.cameraTarget as { kind: 'occupant'; id: string }).id);
+              return o ? `${o.isMinion ? '👻' : o.emoji} ${o.name}` : '舍友';
+            })()
+          : sim.cameraTarget.kind === 'free'
+            ? '🧭 自由视野'
+            : '🏠 自己宿舍';
+
+    setHud({
+      phase: sim.phase,
+      mode: sim.mode,
+      mapId: sim.mapId,
+      countdownSec: Math.ceil(Math.max(0, sim.countdownSec)),
+      elapsedNightSec: Math.floor(sim.elapsedNightSec),
+      wave: sim.wave,
+      gold: pRoom ? Math.floor(pRoom.gold) : 0,
+      power: pRoom ? Math.floor(pRoom.power) : 0,
+      goldPerSec: Math.round(goldPerSec * 10) / 10,
+      powerPerSec: Math.round(powerPerSec * 10) / 10,
+      bedLevel: pRoom?.bedLevel ?? 1,
+      doorLevel: pRoom?.doorLevel ?? 1,
+      doorHp: Math.max(0, Math.ceil(pRoom?.doorHp ?? 0)),
+      doorMaxHp: Math.ceil(pRoom?.doorMaxHp ?? 120),
+      playerRoomId: sim.playerRoomId,
+      playerRoomName: pRoom?.name ?? '',
+      inBed: Boolean(player?.inBed),
+      aliveHumans,
+      minionsCount,
+      hunterLevel: sim.hunter.level,
+      hunterHp: Math.max(0, Math.ceil(sim.hunter.hp)),
+      hunterMaxHp: Math.ceil(sim.hunter.maxHp),
+      hunterXp: Math.floor(sim.hunter.xp),
+      hunterXpToNext: Math.ceil(sim.hunter.xpToNext),
+      hunterState: sim.hunter.state,
+      hunterEnragedSec: Math.ceil(Math.max(0, sim.hunter.enragedMs) / 1000),
+      hunterEnragedMs: Math.max(0, sim.hunter.enragedMs),
+      hunterRageCdSec: Math.ceil(Math.max(0, sim.hunterRageCdMs) / 1000),
+      hunterRageCdMs: Math.max(0, sim.hunterRageCdMs),
+      hunterShockCdSec: Math.ceil(Math.max(0, sim.hunter.shockCdMs) / 1000),
+      hunterShockCdMs: Math.max(0, sim.hunter.shockCdMs),
+      hunterRecallCdSec: Math.ceil(Math.max(0, sim.hunterRecallCdMs) / 1000),
+      hunterRecallCdMs: Math.max(0, sim.hunterRecallCdMs),
+      turretStunSec: Math.ceil(Math.max(0, sim.turretStunMs) / 1000),
+      turretStunMs: Math.max(0, sim.turretStunMs),
+      breachedRooms,
+      radarRooms,
+      radarHunter: {
+        tx: sim.hunter.x / TILE_SIZE,
+        ty: sim.hunter.y / TILE_SIZE,
+        active: sim.hunter.state !== 'waiting',
+      },
+      radarMinions,
+      radarCam: {
+        x: Math.max(0, Math.min(MAP_COLS - viewTilesW, sim.camX / TILE_SIZE - viewTilesW / 2)),
+        y: Math.max(0, Math.min(MAP_ROWS - viewTilesH, sim.camY / TILE_SIZE - viewTilesH / 2)),
+        w: Math.min(MAP_COLS, viewTilesW),
+        h: Math.min(MAP_ROWS, viewTilesH),
+      },
+      spectateTargets,
+      activeSpectateKey,
+      activeSpectateLabel,
+      emergencyRepairCdSec: Math.ceil(Math.max(0, sim.emergencyRepairCdMs) / 1000),
+      emergencyRepairCdMs: Math.max(0, sim.emergencyRepairCdMs),
+      repairBoostMs: Math.max(0, pRoom?.repairBoostMs ?? 0),
+      repairStationCount: pRoom ? pRoom.buildings.filter((b) => b.kind === 'repair').length : 0,
+      hasEmptyTile: pRoom
+        ? pRoom.tiles.some((t) => !pRoom.buildings.some((b) => b.tx === t.tx && b.ty === t.ty))
+        : false,
+      selectedTile: sim.selectedTile ? { ...sim.selectedTile } : null,
+      selectedKind,
+      selectedBuilding,
+      bannerText: sim.bannerMsg?.text ?? '',
+      bannerColor: sim.bannerMsg?.color ?? '#fde047',
+      victoryReason: sim.victoryReason,
+      rewardHoney: sim.rewardHoney,
+    });
+  };
+
+  const spawnPopup = (x: number, y: number, text: string, color: string, scale = 1) => {
+    const sim = simRef.current;
+    if (sim.popups.length > 40) sim.popups.shift();
+    sim.popups.push({
+      id: `pop_${sim.uidSeq++}`,
+      x,
+      y,
+      vy: -26,
+      text,
+      color,
+      scale,
+      lifeMs: 950,
+      maxLifeMs: 950,
+    });
+  };
+
+  const spawnParticles = (
+    x: number,
+    y: number,
+    color: string,
+    count: number,
+    speed = 70,
+    shape: LyingFlatParticle['shape'] = 'square'
+  ) => {
+    const sim = simRef.current;
+    const cap = Math.max(0, 120 - sim.particles.length);
+    const n = Math.min(count, cap);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * (0.4 + Math.random() * 0.8);
+      sim.particles.push({
+        id: `pt_${sim.uidSeq++}`,
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        size: 3 + Math.floor(Math.random() * 3),
+        color,
+        alpha: 1,
+        lifeMs: 360 + Math.random() * 260,
+        maxLifeMs: 620,
+        gravity: 35,
+        shape,
+      });
+    }
+  };
+
+  const setBanner = (text: string, color = '#fde047', ttlMs = 3400) => {
+    simRef.current.bannerMsg = { text, color, ttlMs };
+  };
+
+  const claimRoomAndSleep = (occ: DormOccupant, room: DormRoomState) => {
+    const sim = simRef.current;
+    if (room.ownerId && room.ownerId !== occ.id) return false;
+    room.ownerId = occ.id;
+    room.doorClosed = true;
+    occ.roomId = room.id;
+    occ.targetRoomId = room.id;
+    occ.inBed = true;
+    const bedPos = tileToWorldCenter(room.bedTx, room.bedTy);
+    occ.x = bedPos.x;
+    occ.y = bedPos.y;
+
+    if (occ.isPlayer) {
+      const bonus = 16 + shopRef.current.startGoldLv * 25;
+      const bonusPower = shopRef.current.startPowerLv * 4;
+      room.gold += bonus;
+      if (bonusPower > 0) {
+        room.power += bonusPower;
+      }
+      sim.playerRoomId = room.id;
+      sim.playerPath = [];
+      sim.camX = bedPos.x;
+      sim.camY = bedPos.y;
+      lyingFlatBgm.playBuild();
+      lyingFlatBgm.setMood('dorm');
+      spawnPopup(
+        bedPos.x,
+        bedPos.y - 16,
+        `🛏️ 已躺平！+${bonus}G${bonusPower > 0 ? ` +${bonusPower}⚡` : ''}`,
+        '#fde047',
+        1.15
+      );
+      setBanner(
+        `✅ 已入驻【${room.name}】(${room.tiles.length}格)${bonusPower > 0 ? ` · 开局附赠 +${bonusPower}⚡` : ''}！点击床铺/房门/空地开始发育！`,
+        '#86efac',
+        4200
+      );
+    } else {
+      room.gold += 16;
+    }
+    return true;
+  };
+
+  const handleSelectMap = (nextMapId: DormMapId) => {
+    setSelectedMapId(nextMapId);
+    selectedMapIdRef.current = nextMapId;
+    if (simRef.current.phase === 'lobby') {
+      simRef.current = createFreshSimulation(
+        character,
+        shopRef.current,
+        mode,
+        'lobby',
+        nextMapId
+      );
+      syncHudNow();
+    }
+  };
+
+  const startGame = (chosenMode: LyingFlatMode) => {
+    lyingFlatBgm.unlock();
+    lyingFlatBgm.setMood('countdown');
+    setMode(chosenMode);
+    setShopOpen(false);
+    setCodexOpen(false);
+    setHotkeyToast(null);
+    if (hotkeyToastTimerRef.current !== null) {
+      window.clearTimeout(hotkeyToastTimerRef.current);
+      hotkeyToastTimerRef.current = null;
+    }
+    simRef.current = createFreshSimulation(
+      character,
+      shopRef.current,
+      chosenMode,
+      'playing',
+      selectedMapIdRef.current
+    );
+    syncHudNow();
+  };
+
+  const handleQuickClaimNearestRoom = () => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    const player = sim.occupants.find((o) => o.isPlayer);
+    if (!player || player.inBed || !player.alive) return;
+
+    // Pick best unclaimed room (prefer bottom-wing door-up larger rooms or nearest!)
+    const unclaimed = sim.rooms.filter((r) => !r.ownerId && !r.isBreached);
+    if (unclaimed.length === 0) return;
+    unclaimed.sort((a, b) => {
+      const ca = tileToWorldCenter(a.bedTx, a.bedTy);
+      const cb = tileToWorldCenter(b.bedTx, b.bedTy);
+      const da = Math.hypot(ca.x - player.x, ca.y - player.y) - a.tiles.length * 16;
+      const db = Math.hypot(cb.x - player.x, cb.y - player.y) - b.tiles.length * 16;
+      return da - db;
+    });
+    const best = unclaimed[0];
+    claimRoomAndSleep(player, best);
+    syncHudNow();
+  };
+
+  // ---- Player Upgrade & Build Actions ----
+  const handleUpgradeBed = () => {
+    const sim = simRef.current;
+    const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
+    if (!room) return;
+    if (room.bedLevel >= MAX_BED_LEVEL) {
+      showHotkeyToast(`🛏️ 床铺已达当前最高等级 ✨ (Lv.${room.bedLevel})`, 'max', 1800);
+      return;
+    }
+    const next = getNextBedSpec(room.bedLevel);
+    if (!next) {
+      showHotkeyToast('🛏️ 床铺已达当前最高等级 ✨', 'max', 1800);
+      return;
+    }
+    if (room.gold < next.costGold || room.power < next.costPower) {
+      const lackGold = Math.max(0, next.costGold - Math.floor(room.gold));
+      const lackPower = Math.max(0, next.costPower - Math.floor(room.power));
+      const lackMsg =
+        lackGold > 0 && lackPower > 0
+          ? `资源不足，升级床铺还差 ${lackGold} 🪙 · ${lackPower} ⚡`
+          : lackGold > 0
+            ? `金币不足，升级床铺还差 ${lackGold} 🪙`
+            : `电力不足，升级床铺还差 ${lackPower} ⚡`;
+      showHotkeyToast(lackMsg, 'warn', 2000);
+      setBanner(
+        `资源不足！升级【${next.name}】需 ${next.costGold}🪙${next.costPower > 0 ? ` + ${next.costPower}⚡` : ''}`,
+        '#fda4af',
+        2200
+      );
+      syncHudNow();
+      return;
+    }
+    room.gold -= next.costGold;
+    room.power -= next.costPower;
+    room.bedLevel = next.level;
+    const pos = tileToWorldCenter(room.bedTx, room.bedTy);
+    lyingFlatBgm.playDoorUpgrade();
+    spawnParticles(pos.x, pos.y, '#fde047', 12, 75, 'spark');
+    spawnPopup(pos.x, pos.y - 16, `🛏️ Lv.${next.level} (+${next.goldPerSec}/s)`, '#fde047', 1.1);
+    const costLabel = `-${next.costGold} 🪙${next.costPower > 0 ? ` -${next.costPower} ⚡` : ''}`;
+    showHotkeyToast(`🛏️ 升级成功 Lv.${next.level} (${costLabel})`, 'success', 1900);
+    syncHudNow();
+  };
+
+  const handleUpgradeDoor = () => {
+    const sim = simRef.current;
+    const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
+    if (!room) return;
+    if (room.doorLevel >= MAX_DOOR_LEVEL) {
+      showHotkeyToast(`🚪 铁门已达当前最高等级 ✨ (Lv.${room.doorLevel})`, 'max', 1800);
+      return;
+    }
+    const next = getNextDoorSpec(room.doorLevel);
+    if (!next) {
+      showHotkeyToast('🚪 铁门已达当前最高等级 ✨', 'max', 1800);
+      return;
+    }
+    if (room.gold < next.costGold || room.power < next.costPower) {
+      const lackGold = Math.max(0, next.costGold - Math.floor(room.gold));
+      const lackPower = Math.max(0, next.costPower - Math.floor(room.power));
+      const lackMsg =
+        lackGold > 0 && lackPower > 0
+          ? `资源不足，升级铁门还差 ${lackGold} 🪙 · ${lackPower} ⚡`
+          : lackGold > 0
+            ? `金币不足，升级铁门还差 ${lackGold} 🪙`
+            : `电力不足，升级铁门还差 ${lackPower} ⚡`;
+      showHotkeyToast(lackMsg, 'warn', 2000);
+      setBanner(
+        `资源不足！升级【${next.name}】需 ${next.costGold}🪙${next.costPower > 0 ? ` + ${next.costPower}⚡` : ''}`,
+        '#fda4af',
+        2200
+      );
+      syncHudNow();
+      return;
+    }
+    room.gold -= next.costGold;
+    room.power -= next.costPower;
+    room.doorLevel = next.level;
+    const armorMult = 1 + shopRef.current.doorArmorLv * 0.1;
+    room.doorMaxHp = Math.round(next.maxHp * armorMult);
+    room.doorHp = room.doorMaxHp; // Authentic mechanic: upgrading door restores 100% HP!
+    const pos = tileToWorldCenter(room.doorTx, room.doorTy);
+    lyingFlatBgm.playDoorUpgrade();
+    spawnParticles(pos.x, pos.y, '#38bdf8', 14, 80, 'spark');
+    spawnPopup(pos.x, pos.y - 14, `🚪 ${next.name} 满血!`, '#7dd3fc', 1.12);
+    const costLabel = `-${next.costGold} 🪙${next.costPower > 0 ? ` -${next.costPower} ⚡` : ''}`;
+    showHotkeyToast(`🚪 升级成功 Lv.${next.level} (${costLabel}) · 满血!`, 'success', 1900);
+    syncHudNow();
+  };
+
+  const handleEmergencyRepair = () => {
+    const sim = simRef.current;
+    const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
+    if (!room || sim.emergencyRepairCdMs > 0 || room.doorHp >= room.doorMaxHp) return;
+    sim.emergencyRepairCdMs = EMERGENCY_REPAIR_CD_MS;
+    room.repairBoostMs = 4200;
+    const healAmt = Math.round(room.doorMaxHp * 0.28);
+    room.doorHp = Math.min(room.doorMaxHp, room.doorHp + healAmt);
+    const pos = tileToWorldCenter(room.doorTx, room.doorTy);
+    lyingFlatBgm.playBuild();
+    spawnParticles(pos.x, pos.y, '#4ade80', 14, 70, 'circle');
+    spawnPopup(pos.x, pos.y - 16, `🔧 紧急抢修 +${healAmt}`, '#86efac', 1.1);
+    showHotkeyToast(`🔧 紧急抢修成功！铁门 +${healAmt} HP`, 'success', 1900);
+    syncHudNow();
+  };
+
+  const handleQuickRepairAction = () => {
+    const sim = simRef.current;
+    const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
+    if (!room) return;
+
+    if (room.doorHp < room.doorMaxHp && sim.emergencyRepairCdMs <= 0) {
+      handleEmergencyRepair();
+      return;
+    }
+
+    if (sim.emergencyRepairCdMs > 0) {
+      const rem = (sim.emergencyRepairCdMs / 1000).toFixed(1);
+      showHotkeyToast(`🔧 紧急抢修冷却中，还差 ${rem}s`, 'warn', 1750);
+      setBanner(`🔧 紧急维修门冷却中（剩余 ${rem}s）`, '#cbd5e1', 1600);
+      syncHudNow();
+      return;
+    }
+
+    const repairCount = room.buildings.filter((b) => b.kind === 'repair').length;
+    if (repairCount === 0) {
+      const emptyTile = room.tiles.find(
+        (t) => !room.buildings.some((b) => b.tx === t.tx && b.ty === t.ty)
+      );
+      if (emptyTile) {
+        sim.selectedTile = { tx: emptyTile.tx, ty: emptyTile.ty };
+        const p = tileToWorldCenter(emptyTile.tx, emptyTile.ty);
+        sim.camX = p.x;
+        sim.camY = p.y;
+        showHotkeyToast('🔧 房门满血 ✨ 已选中空地可造【维修台】(64 🪙)', 'info', 2200);
+        setBanner(
+          '🔧 房门满血！已选中空地，可在建造栏造【维修台】(64🪙) 自动持续修门！',
+          '#6ee7b7',
+          3000
+        );
+        syncHudNow();
+        return;
+      }
+    }
+
+    showHotkeyToast(
+      repairCount > 0
+        ? `🔧 房门满血 ✨（维修台 ×${repairCount} 自动守护中）`
+        : '🔧 房门满血 ✨（掉血时按 [3] 立即抢修）',
+      'info',
+      1900
+    );
+    setBanner(
+      repairCount > 0
+        ? `🔧 房门满血（维修台 ×${repairCount} 自动守护中）！掉血时按 [3] 立即抢修 +28% HP`
+        : '🔧 房门满血！房门掉血时按 [3] 立即抢修 +28% HP',
+      '#86efac',
+      2400
+    );
+    syncHudNow();
+  };
+
+  const handleBuildOnSelected = (kind: BuildingKind) => {
+    const sim = simRef.current;
+    const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
+    if (!room || !sim.selectedTile) return;
+    const { tx, ty } = sim.selectedTile;
+    if (!room.tiles.some((t) => t.tx === tx && t.ty === ty)) return;
+    if (room.buildings.some((b) => b.tx === tx && b.ty === ty)) return;
+
+    let costGold = 0;
+    let costPower = 0;
+    let label = '';
+
+    if (kind === 'turret') {
+      const sp = TURRET_LEVELS[0];
+      costGold = sp.costGold;
+      costPower = sp.costPower;
+      label = sp.name;
+    } else if (kind === 'console') {
+      const sp = CONSOLE_LEVELS[0];
+      costGold = sp.costGold;
+      costPower = sp.costPower;
+      label = sp.name;
+    } else {
+      const sp = SPECIAL_BUILDINGS[kind];
+      const existingCount = room.buildings.filter((b) => b.kind === kind).length;
+      if (existingCount >= sp.maxPerRoom) {
+        setBanner(`每间宿舍最多建造 ${sp.maxPerRoom} 座【${sp.name}】！`, '#fcd34d', 2200);
+        return;
+      }
+      costGold = sp.costGold;
+      costPower = sp.costPower;
+      label = sp.name;
+    }
+
+    if (room.gold < costGold || room.power < costPower) {
+      setBanner(
+        `资源不足！建造【${label}】需 ${costGold}🪙${costPower > 0 ? ` + ${costPower}⚡` : ''}`,
+        '#fda4af',
+        2200
+      );
+      return;
+    }
+
+    room.gold -= costGold;
+    room.power -= costPower;
+    room.buildings.push({
+      id: `bld_${sim.uidSeq++}`,
+      kind,
+      level: 1,
+      tx,
+      ty,
+      roomId: room.id,
+      fireCdMs: 120,
+      aimAngle: -Math.PI / 2,
+      recoil: 0,
+      specialCdMs: 0,
+    });
+    const pos = tileToWorldCenter(tx, ty);
+    lyingFlatBgm.playBuild();
+    spawnParticles(pos.x, pos.y, '#a5f3fc', 10, 65, 'square');
+    spawnPopup(pos.x, pos.y - 12, `✨ 建造 ${label}`, '#bae6fd', 1.0);
+    syncHudNow();
+  };
+
+  const handleUpgradeSelectedBuilding = () => {
+    const sim = simRef.current;
+    const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
+    if (!room || !sim.selectedTile) return;
+    const b = room.buildings.find(
+      (x) => x.tx === sim.selectedTile!.tx && x.ty === sim.selectedTile!.ty
+    );
+    if (!b) return;
+
+    let costGold = 0;
+    let costPower = 0;
+    let nextLabel = '';
+    if (b.kind === 'turret') {
+      const next = getNextTurretSpec(b.level);
+      if (!next) return;
+      costGold = next.costGold;
+      costPower = next.costPower;
+      nextLabel = next.name;
+    } else if (b.kind === 'console') {
+      const next = getNextConsoleSpec(b.level);
+      if (!next) return;
+      costGold = next.costGold;
+      costPower = next.costPower;
+      nextLabel = next.name;
+    } else {
+      const nextCost = getSpecialUpgradeCost(b.kind, b.level + 1);
+      if (!nextCost) return;
+      costGold = nextCost.gold;
+      costPower = nextCost.power;
+      nextLabel = `${SPECIAL_BUILDINGS[b.kind].name} Lv.${b.level + 1}`;
+    }
+
+    if (room.gold < costGold || room.power < costPower) {
+      setBanner(
+        `资源不足！升级需 ${costGold}🪙${costPower > 0 ? ` + ${costPower}⚡` : ''}`,
+        '#fda4af',
+        2200
+      );
+      return;
+    }
+
+    room.gold -= costGold;
+    room.power -= costPower;
+    b.level += 1;
+    const pos = tileToWorldCenter(b.tx, b.ty);
+    lyingFlatBgm.playDoorUpgrade();
+    spawnParticles(pos.x, pos.y, '#fde047', 12, 75, 'spark');
+    spawnPopup(pos.x, pos.y - 14, `⬆ ${nextLabel}`, '#fde047', 1.05);
+    syncHudNow();
+  };
+
+  const handleSellSelectedBuilding = () => {
+    const sim = simRef.current;
+    const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
+    if (!room || !sim.selectedTile) return;
+    const idx = room.buildings.findIndex(
+      (x) => x.tx === sim.selectedTile!.tx && x.ty === sim.selectedTile!.ty
+    );
+    if (idx < 0) return;
+    const b = room.buildings[idx];
+    const refund =
+      b.kind === 'turret'
+        ? Math.round(getTurretSpec(b.level).costGold * 0.5)
+        : b.kind === 'console'
+        ? Math.round(getConsoleSpec(b.level).costGold * 0.5)
+        : Math.round(SPECIAL_BUILDINGS[b.kind].costGold * 0.5 * b.level);
+    room.buildings.splice(idx, 1);
+    room.gold += refund;
+    const pos = tileToWorldCenter(b.tx, b.ty);
+    lyingFlatBgm.playBuild();
+    spawnPopup(pos.x, pos.y - 10, `拆除 +${refund}🪙`, '#fcd34d', 0.95);
+    syncHudNow();
+  };
+
+  const handleBuyHoneyUpgrade = (key: HoneyUpgradeKey) => {
+    const spec = HONEY_SHOP_UPGRADES.find((u) => u.key === key);
+    if (!spec) return;
+    const curLv = shop[key];
+    const cost = getHoneyUpgradeCost(spec, curLv);
+    if (cost === null || shop.honeyCoins < cost) return;
+    const next: LyingFlatShopState = {
+      ...shop,
+      honeyCoins: shop.honeyCoins - cost,
+      [key]: curLv + 1,
+    };
+    setShop(next);
+    saveLyingFlatSave(next);
+    lyingFlatBgm.playDoorUpgrade();
+  };
+
+  const handleBuyOrEquipSkin = (skinId: DormSkinId) => {
+    const spec = getDormSkinSpec(skinId);
+    const owned = shop.ownedSkins.includes(skinId);
+    if (owned) {
+      if (shop.equippedSkin === skinId) return;
+      const next: LyingFlatShopState = {
+        ...shop,
+        equippedSkin: skinId,
+      };
+      setShop(next);
+      saveLyingFlatSave(next);
+      lyingFlatBgm.playBuild();
+      return;
+    }
+    if (shop.honeyCoins < spec.cost) return;
+    const next: LyingFlatShopState = {
+      ...shop,
+      honeyCoins: shop.honeyCoins - spec.cost,
+      ownedSkins: [...shop.ownedSkins, skinId],
+      equippedSkin: skinId,
+    };
+    setShop(next);
+    saveLyingFlatSave(next);
+    lyingFlatBgm.playDoorUpgrade();
+  };
+
+  const tryTriggerFirstShield = (room: DormRoomState) => {
+    const sim = simRef.current;
+    if (
+      sim.firstShieldUsed ||
+      room.id !== sim.playerRoomId ||
+      room.isBreached ||
+      !room.doorClosed ||
+      shopRef.current.firstShieldLv <= 0
+    ) {
+      return;
+    }
+    if (room.doorHp > 0 && room.doorMaxHp > 0 && room.doorHp / room.doorMaxHp < 0.4) {
+      const durMs = getFirstShieldDurationMs(shopRef.current.firstShieldLv);
+      if (durMs <= 0) return;
+      sim.firstShieldUsed = true;
+      room.shieldActiveMs = Math.max(room.shieldActiveMs, durMs);
+      const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
+      lyingFlatBgm.playDoorUpgrade();
+      spawnParticles(dPos.x, dPos.y, '#38bdf8', 18, 95, 'ring');
+      spawnParticles(dPos.x, dPos.y, '#fef08a', 12, 80, 'spark');
+      spawnPopup(dPos.x, dPos.y - 20, '🛡️ 圣盾护门已触发！', '#67e8f9', 1.2);
+      setBanner(
+        `🛡️ 圣盾护门已触发！房门自动展开 ${(durMs / 1000).toFixed(1)} 秒无敌圣盾！`,
+        '#67e8f9',
+        3600
+      );
+    }
+  };
+
+  // ---- Shared Combat, Progression & Hunter Boss Skill Helpers ----
+  const finishGame = (won: boolean, reason: string) => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    sim.phase = won ? 'victory' : 'defeat';
+    sim.victoryReason = reason;
+    let baseHoney: number;
+    if (sim.mode === 'hunter') {
+      if (won) {
+        baseHoney = 80;
+      } else {
+        const breachedCount = sim.rooms.filter((r) => r.isBreached).length;
+        baseHoney = Math.min(35, 15 + Math.round((breachedCount / 7) * 20));
+      }
+    } else {
+      baseHoney = won
+        ? 45 + sim.wave * 18 + sim.hunter.level * 6
+        : Math.max(8, Math.floor(sim.elapsedNightSec / 12) + sim.wave * 6);
+    }
+    sim.rewardHoney = baseHoney;
+    const nextShop: LyingFlatShopState = {
+      ...shopRef.current,
+      honeyCoins: shopRef.current.honeyCoins + baseHoney,
+      wins: shopRef.current.wins + (won ? 1 : 0),
+      bestWave: Math.max(shopRef.current.bestWave, sim.wave),
+    };
+    setShop(nextShop);
+    saveLyingFlatSave(nextShop);
+    if (won) {
+      lyingFlatBgm.playVictory();
+      onVictoryRef.current?.();
+    } else {
+      lyingFlatBgm.playDefeat();
+    }
+    syncHudNow();
+  };
+
+  const grantHunterXp = (amount: number) => {
+    const sim = simRef.current;
+    const h = sim.hunter;
+    h.xp += amount;
+    while (h.xp >= h.xpToNext) {
+      h.xp -= h.xpToNext;
+      h.level += 1;
+      const ns = getHunterLevelStats(h.level);
+      const hpRatio = h.hp / Math.max(1, h.maxHp);
+      h.maxHp = ns.maxHp;
+      h.hp = Math.min(h.maxHp, Math.round(h.maxHp * Math.min(1, hpRatio + 0.35)));
+      h.atkDamage = ns.atkDamage;
+      h.atkIntervalMs = ns.atkIntervalMs;
+      h.speed = ns.speed;
+      h.xpToNext = ns.xpToNext;
+      if (sim.mode !== 'hunter' && h.level >= 3) h.enragedMs = 5200;
+      lyingFlatBgm.playGhostRoar();
+      spawnParticles(h.x, h.y, '#f43f5e', 12, 95, 'spark');
+      spawnParticles(h.x, h.y, '#fb7185', 4, 30, 'ring');
+      spawnPopup(h.x, h.y - 26, `👹 进化 Lv.${h.level}!`, '#fde047', 1.25);
+    }
+  };
+
+  const breachRoom = (targetRoom: DormRoomState) => {
+    const sim = simRef.current;
+    if (targetRoom.isBreached) return;
+    targetRoom.doorClosed = false;
+    targetRoom.isBreached = true;
+    delete sim.roomAttackMs[targetRoom.id];
+    const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
+    const victim = sim.occupants.find((o) => o.id === targetRoom.ownerId);
+    lyingFlatBgm.playAlarm();
+    spawnParticles(dPos.x, dPos.y, '#ef4444', 22, 115, 'square');
+    spawnParticles(dPos.x, dPos.y, '#f43f5e', 3, 28, 'ring');
+
+    if (victim?.isPlayer) {
+      victim.alive = false;
+      finishGame(false, `💔 【${targetRoom.name}】房门被 Lv.${sim.hunter.level} 猎梦者攻破！`);
+      return;
+    }
+
+    if (victim) {
+      // Authentic 伥鬼 Mechanic: defeated roommate converts to Shadow Minion!
+      victim.inBed = false;
+      victim.isMinion = true;
+      victim.roomId = null;
+      victim.targetRoomId = null;
+      const inT = getDoorInsideTile(targetRoom);
+      const inPos = tileToWorldCenter(inT.tx, inT.ty);
+      victim.x = inPos.x;
+      victim.y = inPos.y;
+      spawnParticles(inPos.x, inPos.y, '#c084fc', 14, 85, 'spark');
+
+      if (sim.mode === 'hunter') {
+        const h = sim.hunter;
+        const feastHeal = Math.round(h.maxHp * 0.16);
+        h.hp = Math.min(h.maxHp, h.hp + feastHeal);
+        grantHunterXp(58 + targetRoom.doorLevel * 12);
+        sim.shakeMs = 220;
+        sim.shakeAmp = 5.5;
+        spawnPopup(dPos.x, dPos.y - 20, `👻 攻破！+${feastHeal}HP`, '#e879f9', 1.15);
+
+        const remainingHumans = sim.occupants.filter((o) => o.alive && !o.isMinion).length;
+        if (remainingHumans === 0) {
+          finishGame(
+            true,
+            `👹 猎梦大捷！全部 7 位福瑞舍友均被攻破并化作你的伥鬼军团（最终 Lv.${h.level}）！`
+          );
+          return;
+        }
+        setBanner(
+          `👻 攻破【${targetRoom.name}】！${victim.name} 化作伥鬼助战（剩余 ${remainingHumans} 间宿舍）！`,
+          '#f43f5e',
+          3800
+        );
+      } else {
+        setBanner(
+          `👻 舍友【${victim.name}】房门失守，化为「伥鬼」加入猛鬼阵营！`,
+          '#e879f9',
+          4200
+        );
+        sim.hunter.state = 'patrol';
+        sim.hunter.targetRoomId = null;
+      }
+    }
+  };
+
+  const damageHunter = (
+    dmg: number,
+    sourceRoom: DormRoomState | undefined,
+    hitX: number,
+    hitY: number,
+    color: string,
+    slowMs = 0,
+    knockbackPx = 0
+  ) => {
+    const sim = simRef.current;
+    const h = sim.hunter;
+    if (h.state === 'waiting' || sim.phase !== 'playing') return;
+
+    h.hp -= dmg;
+    h.hurtFlashMs = 110;
+    if (slowMs > 0) h.slowMs = Math.max(h.slowMs, slowMs);
+    if (knockbackPx > 0) {
+      const dx = h.x - hitX;
+      const dy = h.y - hitY;
+      const d = Math.hypot(dx, dy) || 1;
+      const nx = Math.max(
+        TILE_SIZE * 1.5,
+        Math.min(WORLD_WIDTH - TILE_SIZE * 1.5, h.x + (dx / d) * knockbackPx * 0.45)
+      );
+      const ny = Math.max(
+        TILE_SIZE * 1.5,
+        Math.min(WORLD_HEIGHT - TILE_SIZE * 1.5, h.y + (dy / d) * knockbackPx * 0.45)
+      );
+      const nt = worldToTile(nx, ny);
+      if (sim.grid[nt.ty]?.[nt.tx] === 'hallway' || sim.grid[nt.ty]?.[nt.tx] === 'fountain') {
+        h.x = nx;
+        h.y = ny;
+      }
+    }
+    spawnParticles(h.x, h.y, color, 4, 65, 'spark');
+    if (dmg >= 40 || Math.random() < 0.25) {
+      spawnParticles(h.x, h.y, color, 1, 14, 'ring');
+    }
+
+    // ATM Bonus Gold on Hit!
+    if (sourceRoom) {
+      const atms = sourceRoom.buildings.filter((b) => b.kind === 'atm');
+      if (atms.length > 0) {
+        let atmGold = 0;
+        for (const a of atms) {
+          atmGold += (SPECIAL_BUILDINGS.atm.goldPerHit ?? 4) * a.level;
+        }
+        sourceRoom.gold += atmGold;
+        if (sourceRoom.id === sim.playerRoomId && Math.random() < 0.35) {
+          spawnPopup(h.x + (Math.random() - 0.5) * 16, h.y - 18, `+${atmGold}🪙`, '#facc15', 0.85);
+        }
+      }
+    }
+
+    if (h.hp <= 0) {
+      spawnParticles(h.x, h.y, '#f43f5e', 24, 130, 'spark');
+      spawnParticles(h.x, h.y, '#fb7185', 4, 35, 'ring');
+      if (sim.mode === 'hunter') {
+        const breached = sim.rooms.filter((r) => r.isBreached).length;
+        finishGame(
+          false,
+          `💀 暗影猎梦者血量耗尽，被宿舍炮火反杀！（已攻破 ${breached}/7 间宿舍，记得善用 E 停塔与 R 血泉回血！）`
+        );
+      } else if (sim.mode === 'classic') {
+        finishGame(true, `🎉 火力碾压！成功反杀 Lv.${h.level} 暗影猎梦者！`);
+      } else {
+        // Endless mode: spawn next Wave stronger Dream Hunter!
+        sim.wave += 1;
+        const nextLv = Math.max(h.level + 2, sim.wave * 2);
+        const st = getHunterLevelStats(nextLv);
+        const fc = tileToWorldCenter(sim.fountainCenter.tx, sim.fountainCenter.ty);
+        h.x = fc.x;
+        h.y = fc.y;
+        h.level = nextLv;
+        h.hp = st.maxHp;
+        h.maxHp = st.maxHp;
+        h.atkDamage = st.atkDamage;
+        h.atkIntervalMs = st.atkIntervalMs;
+        h.speed = st.speed;
+        h.xp = 0;
+        h.xpToNext = st.xpToNext;
+        h.state = 'patrol';
+        h.targetRoomId = null;
+        h.path = [];
+        lyingFlatBgm.playGhostRoar();
+        setBanner(`🔥 第 ${sim.wave} 波无尽狂潮！Lv.${nextLv} 暗影猎梦者降临血泉！`, '#fb7185', 4200);
+      }
+    } else if (sim.mode !== 'hunter' && h.hp / h.maxHp < 0.26 && h.state !== 'retreatHeal') {
+      h.state = 'retreatHeal';
+      h.targetRoomId = null;
+      const curT = worldToTile(h.x, h.y);
+      h.path = findTilePath(sim.grid, curT.tx, curT.ty, sim.fountainCenter.tx, sim.fountainCenter.ty);
+      setBanner('🩸 猎梦者被打成残血，正逃回中央血泉回血！', '#f9a8d4', 2800);
+    }
+  };
+
+  const scratchRoomDoor = (targetRoom: DormRoomState, isPlayerLunge = false) => {
+    const sim = simRef.current;
+    const h = sim.hunter;
+    if (!targetRoom.ownerId || targetRoom.isBreached || !targetRoom.doorClosed) return false;
+
+    const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
+    h.facing = dPos.x >= h.x ? 1 : -1;
+
+    const fridgeCount = targetRoom.buildings.filter((b) => b.kind === 'fridge').length;
+    const slowFactor = Math.pow(0.82, fridgeCount) * (h.slowMs > 0 ? 0.72 : 1);
+    const rageFactor = h.enragedMs > 0 ? (sim.mode === 'hunter' ? 1.65 : 1.45) : 1;
+
+    h.atkCdMs = h.atkIntervalMs / (slowFactor * rageFactor);
+    h.swipeAnimMs = 250;
+    sim.roomAttackMs[targetRoom.id] = 2400;
+
+    if (targetRoom.shieldActiveMs > 0) {
+      spawnParticles(dPos.x, dPos.y, '#22d3ee', 8, 70, 'spark');
+      spawnParticles(dPos.x, dPos.y, '#67e8f9', 1, 18, 'ring');
+      if (targetRoom.id === sim.playerRoomId || sim.mode === 'hunter') {
+        spawnPopup(dPos.x, dPos.y - 14, '🛡️ 免疫!', '#67e8f9', 0.95);
+      }
+    } else {
+      targetRoom.doorHp = Math.max(0, targetRoom.doorHp - h.atkDamage);
+      tryTriggerFirstShield(targetRoom);
+      spawnParticles(dPos.x, dPos.y, '#fb923c', 7, 75, 'spark');
+      spawnParticles(dPos.x, dPos.y, '#f43f5e', 1, 16, 'ring');
+
+      if (targetRoom.id === sim.playerRoomId || sim.mode === 'hunter') {
+        sim.doorUnderAttackMs = 2800;
+        sim.shakeMs = isPlayerLunge ? 165 : 135;
+        sim.shakeAmp = isPlayerLunge ? 5 : 3.6;
+        lyingFlatBgm.playDoorScratch();
+        spawnPopup(dPos.x, dPos.y - 12, `-${h.atkDamage}`, '#fb7185', isPlayerLunge ? 1.05 : 0.95);
+      }
+
+      // Thorns door armor reflects damage back to Dream Hunter!
+      const thorns = targetRoom.buildings.filter((b) => b.kind === 'thorns');
+      if (thorns.length > 0) {
+        let refl = 0;
+        for (const th of thorns) {
+          refl += Math.round(h.atkDamage * (SPECIAL_BUILDINGS.thorns.reflectPct ?? 0.25) * th.level);
+        }
+        if (refl > 0) damageHunter(refl, targetRoom, dPos.x, dPos.y, '#f59e0b');
+      }
+    }
+
+    // Hunter gains XP per scratch & evolves!
+    grantHunterXp(sim.mode === 'hunter' ? 22 : 18);
+
+    if (targetRoom.doorHp <= 0) {
+      breachRoom(targetRoom);
+    }
+    return true;
+  };
+
+  const triggerHunterLungeScratch = (preferredRoom?: DormRoomState) => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing' || sim.mode !== 'hunter' || sim.countdownSec > 0) return false;
+    const h = sim.hunter;
+    if (h.atkCdMs > 80) return false;
+
+    let target: DormRoomState | null = null;
+    if (preferredRoom && preferredRoom.ownerId && !preferredRoom.isBreached && preferredRoom.doorClosed) {
+      const dp = tileToWorldCenter(preferredRoom.doorTx, preferredRoom.doorTy);
+      if (Math.hypot(dp.x - h.x, dp.y - h.y) <= TILE_SIZE * 2.05) {
+        target = preferredRoom;
+      }
+    }
+    if (!target) {
+      let bestDist = TILE_SIZE * 2.05;
+      for (const r of sim.rooms) {
+        if (!r.ownerId || r.isBreached || !r.doorClosed) continue;
+        const dp = tileToWorldCenter(r.doorTx, r.doorTy);
+        const d = Math.hypot(dp.x - h.x, dp.y - h.y);
+        if (d < bestDist) {
+          bestDist = d;
+          target = r;
+        }
+      }
+    }
+    if (!target) return false;
+
+    // Tiny snappy lunge nudge toward the door's outside tile
+    const outT = getDoorOutsideTile(target);
+    const outPos = tileToWorldCenter(outT.tx, outT.ty);
+    h.x += (outPos.x - h.x) * 0.22;
+    h.y += (outPos.y - h.y) * 0.22;
+    return scratchRoomDoor(target, true);
+  };
+
+  const handleHunterSkillQ = () => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing' || sim.mode !== 'hunter' || sim.countdownSec > 0) return;
+    if (sim.hunterRageCdMs > 0) return;
+    const h = sim.hunter;
+    h.enragedMs = HUNTER_SKILL_Q_DURATION_MS;
+    sim.hunterRageCdMs = HUNTER_SKILL_Q_CD_MS;
+    sim.shakeMs = 170;
+    sim.shakeAmp = 4.5;
+    lyingFlatBgm.playGhostRoar();
+    spawnParticles(h.x, h.y, '#fb923c', 18, 115, 'spark');
+    spawnParticles(h.x, h.y, '#f43f5e', 4, 32, 'ring');
+    spawnPopup(h.x, h.y - 24, '🔥 狂暴利爪！+65%攻速 +30%移速', '#fde047', 1.15);
+    syncHudNow();
+  };
+
+  const handleHunterSkillE = () => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing' || sim.mode !== 'hunter' || sim.countdownSec > 0) return;
+    const h = sim.hunter;
+    if (h.shockCdMs > 0) return;
+    h.shockAnimMs = 700;
+    h.shockCdMs = HUNTER_SKILL_E_CD_MS;
+    sim.turretStunMs = HUNTER_SKILL_E_STUN_MS;
+    sim.shakeMs = 210;
+    sim.shakeAmp = 5;
+    lyingFlatBgm.playGhostRoar();
+    spawnParticles(h.x, h.y, '#c084fc', 18, 120, 'spark');
+    spawnParticles(h.x, h.y, '#a855f7', 5, 42, 'ring');
+    spawnPopup(h.x, h.y - 24, '⚡ 震慑咆哮！炮台停火 3.2s', '#e879f9', 1.15);
+    syncHudNow();
+  };
+
+  const handleHunterSkillR = () => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing' || sim.mode !== 'hunter' || sim.countdownSec > 0) return;
+    if (sim.hunterRecallCdMs > 0) return;
+    const h = sim.hunter;
+    const oldX = h.x;
+    const oldY = h.y;
+    const fc = tileToWorldCenter(sim.fountainCenter.tx, sim.fountainCenter.ty);
+    spawnParticles(oldX, oldY, '#e11d48', 18, 100, 'spark');
+    spawnParticles(oldX, oldY, '#fb7185', 4, 34, 'ring');
+    h.x = fc.x;
+    h.y = fc.y;
+    h.path = [];
+    h.targetRoomId = null;
+    const healAmt = Math.round(h.maxHp * 0.42);
+    h.hp = Math.min(h.maxHp, h.hp + healAmt);
+    sim.hunterRecallCdMs = HUNTER_SKILL_R_CD_MS;
+    sim.shakeMs = 150;
+    sim.shakeAmp = 4;
+    lyingFlatBgm.playDoorUpgrade();
+    spawnParticles(fc.x, fc.y, '#f43f5e', 24, 120, 'spark');
+    spawnParticles(fc.x, fc.y, '#fda4af', 5, 38, 'ring');
+    spawnPopup(fc.x, fc.y - 24, `🩸 血泉归位 +${healAmt} HP`, '#fda4af', 1.15);
+    syncHudNow();
+  };
+
+  const handleRadarRoomClick = (roomSnap: RadarRoomSnap) => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    if (sim.mode === 'hunter') {
+      if (sim.countdownSec > 0) return;
+      const room = sim.rooms.find((r) => r.id === roomSnap.id);
+      if (room && room.ownerId && !room.isBreached) {
+        const curT = worldToTile(sim.hunter.x, sim.hunter.y);
+        const outT = getDoorOutsideTile(room);
+        sim.hunter.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+        sim.hunter.targetRoomId = room.id;
+        setBanner(`👹 锁定目标【${room.name}】！正在冲往房门...`, '#fb7185', 2200);
+      }
+      return;
+    }
+    // Defender modes: lock spectate camera onto clicked room's occupant (or pan freely if empty)!
+    const rmObj = sim.rooms.find((r) => r.id === roomSnap.id);
+    if (rmObj?.ownerId) {
+      if (rmObj.ownerId === sim.playerId) {
+        sim.cameraTarget = { kind: 'self' };
+      } else {
+        sim.cameraTarget = { kind: 'occupant', id: rmObj.ownerId };
+      }
+    } else {
+      sim.cameraTarget = { kind: 'free' };
+    }
+    const halfW = VIEW_W / (2 * sim.zoom);
+    const halfH = VIEW_H / (2 * sim.zoom);
+    sim.camX =
+      WORLD_WIDTH <= halfW * 2
+        ? WORLD_WIDTH * 0.5
+        : Math.max(halfW - 24, Math.min(WORLD_WIDTH - halfW + 24, roomSnap.cx));
+    sim.camY =
+      WORLD_HEIGHT <= halfH * 2
+        ? WORLD_HEIGHT * 0.5
+        : Math.max(halfH - 24, Math.min(WORLD_HEIGHT - halfH + 24, roomSnap.cy));
+    syncHudNow();
+  };
+
+  const handleSelectSpectateTarget = (target: SpectateTargetSnap) => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    if (target.kind === 'self') {
+      sim.cameraTarget = { kind: 'self' };
+    } else if (target.kind === 'hunter') {
+      sim.cameraTarget = { kind: 'hunter' };
+    } else {
+      sim.cameraTarget = { kind: 'occupant', id: target.id };
+    }
+    showHotkeyToast(`👁️ 已切换视角：${target.emoji} ${target.label}`, 'info', 1400);
+    syncHudNow();
+  };
+
+  const handleCycleSpectateTarget = () => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    const list: Array<{ kind: 'self' } | { kind: 'occupant'; id: string } | { kind: 'hunter' }> = [];
+    if (sim.mode !== 'hunter') list.push({ kind: 'self' });
+    for (const o of sim.occupants) {
+      if (!o.isPlayer && o.alive) list.push({ kind: 'occupant', id: o.id });
+    }
+    list.push({ kind: 'hunter' });
+    if (list.length === 0) return;
+    const curIdx = list.findIndex((item) => {
+      if (item.kind !== sim.cameraTarget.kind) return false;
+      if (item.kind === 'occupant' && sim.cameraTarget.kind === 'occupant') {
+        return item.id === sim.cameraTarget.id;
+      }
+      return true;
+    });
+    const next = list[(curIdx + 1) % list.length];
+    sim.cameraTarget = next;
+    const label =
+      next.kind === 'self'
+        ? '🏠 自己'
+        : next.kind === 'hunter'
+          ? '👹 猎梦者'
+          : (() => {
+              const o = sim.occupants.find((x) => x.id === next.id);
+              return o ? `${o.emoji} ${o.name}` : '舍友';
+            })();
+    showHotkeyToast(`👁️ 切换视角：${label} (Tab 轮切 / C 归位)`, 'info', 1400);
+    syncHudNow();
+  };
+
+  // ---- Main 60 FPS Simulation & Render Loop ----
+  useEffect(() => {
+    let disposed = false;
+    let raf = 0;
+    let lastTime = performance.now();
+    let hudSyncAccum = 0;
+
+    const runAiRoommateUpgrade = (room: DormRoomState, dtMs: number, occ: DormOccupant) => {
+      occ.aiThinkMs -= dtMs;
+      if (occ.aiThinkMs > 0) return;
+
+      const sim = simRef.current;
+      const isHunterMode = sim.mode === 'hunter';
+      const nightSec = sim.elapsedNightSec;
+
+      if (isHunterMode) {
+        // Balanced escalating AI defenders in Hunter Mode:
+        // Gentle early game so player can break 1-2 softer rooms to hit Lv.2-4+, escalating late-game fortresses!
+        const aiSeed = Number(occ.id.replace('occ_ai_', '')) || 0;
+        const earlyPace = nightSec < 38;
+        const midPace = nightSec >= 38 && nightSec < 100;
+        occ.aiThinkMs = earlyPace
+          ? 2000 + aiSeed * 180 + Math.random() * 1100
+          : midPace
+            ? 1450 + aiSeed * 110 + Math.random() * 850
+            : 1000 + Math.random() * 750;
+
+        const maxDoorLv = earlyPace ? 3 : midPace ? 6 : 9;
+        const maxBedLv = earlyPace ? 4 : midPace ? 6 : 8;
+        const maxTurrets = earlyPace ? 2 : midPace ? 4 : 6;
+
+        const doorHpRatio = room.doorHp / Math.max(1, room.doorMaxHp);
+        const turretCount = room.buildings.filter((b) => b.kind === 'turret').length;
+        const consoleCount = room.buildings.filter((b) => b.kind === 'console').length;
+        const repairCount = room.buildings.filter((b) => b.kind === 'repair').length;
+        const thornsCount = room.buildings.filter((b) => b.kind === 'thorns').length;
+        const fridgeCount = room.buildings.filter((b) => b.kind === 'fridge').length;
+
+        // 1. Upgrade Door up to phase cap
+        const nextDoor = getNextDoorSpec(room.doorLevel);
+        if (
+          nextDoor &&
+          nextDoor.level <= maxDoorLv &&
+          (doorHpRatio < 0.7 || room.doorLevel < room.bedLevel) &&
+          room.gold >= nextDoor.costGold &&
+          room.power >= nextDoor.costPower
+        ) {
+          room.gold -= nextDoor.costGold;
+          room.power -= nextDoor.costPower;
+          room.doorLevel = nextDoor.level;
+          room.doorMaxHp = nextDoor.maxHp;
+          room.doorHp = room.doorMaxHp;
+          return;
+        }
+
+        const emptyTile = room.tiles.find(
+          (t) => !room.buildings.some((b) => b.tx === t.tx && b.ty === t.ty)
+        );
+
+        // 2. Build early turrets
+        if (emptyTile && turretCount < Math.min(3, maxTurrets) && room.gold >= TURRET_LEVELS[0].costGold) {
+          room.gold -= TURRET_LEVELS[0].costGold;
+          room.buildings.push({
+            id: `ai_b_${sim.uidSeq++}`,
+            kind: 'turret',
+            level: 1,
+            tx: emptyTile.tx,
+            ty: emptyTile.ty,
+            roomId: room.id,
+            fireCdMs: 320,
+            aimAngle: 0,
+            recoil: 0,
+            specialCdMs: 0,
+          });
+          return;
+        }
+
+        // 3. Upgrade Bed steadily
+        const nextBed = getNextBedSpec(room.bedLevel);
+        if (
+          nextBed &&
+          nextBed.level <= maxBedLv &&
+          room.gold >= nextBed.costGold &&
+          room.power >= nextBed.costPower
+        ) {
+          room.gold -= nextBed.costGold;
+          room.power -= nextBed.costPower;
+          room.bedLevel = nextBed.level;
+          return;
+        }
+
+        // 4. Build Consoles for power once bed >= Lv.3
+        if (
+          emptyTile &&
+          room.bedLevel >= 3 &&
+          consoleCount < (midPace ? 2 : 3) &&
+          room.gold >= CONSOLE_LEVELS[0].costGold
+        ) {
+          room.gold -= CONSOLE_LEVELS[0].costGold;
+          room.buildings.push({
+            id: `ai_b_${sim.uidSeq++}`,
+            kind: 'console',
+            level: 1,
+            tx: emptyTile.tx,
+            ty: emptyTile.ty,
+            roomId: room.id,
+            fireCdMs: 0,
+            aimAngle: 0,
+            recoil: 0,
+            specialCdMs: 0,
+          });
+          return;
+        }
+
+        // 5. Build Repair Station in mid/late game
+        if (
+          !earlyPace &&
+          emptyTile &&
+          repairCount < (nightSec >= 100 ? 2 : 1) &&
+          room.gold >= SPECIAL_BUILDINGS.repair.costGold &&
+          room.power >= SPECIAL_BUILDINGS.repair.costPower
+        ) {
+          room.gold -= SPECIAL_BUILDINGS.repair.costGold;
+          room.power -= SPECIAL_BUILDINGS.repair.costPower;
+          room.buildings.push({
+            id: `ai_b_${sim.uidSeq++}`,
+            kind: 'repair',
+            level: 1,
+            tx: emptyTile.tx,
+            ty: emptyTile.ty,
+            roomId: room.id,
+            fireCdMs: 0,
+            aimAngle: 0,
+            recoil: 0,
+            specialCdMs: 0,
+          });
+          return;
+        }
+
+        // 6. Late-game tactical defenses (Thorns / Fridge)
+        if (
+          nightSec >= 85 &&
+          emptyTile &&
+          thornsCount < 1 &&
+          room.gold >= SPECIAL_BUILDINGS.thorns.costGold &&
+          room.power >= SPECIAL_BUILDINGS.thorns.costPower
+        ) {
+          room.gold -= SPECIAL_BUILDINGS.thorns.costGold;
+          room.power -= SPECIAL_BUILDINGS.thorns.costPower;
+          room.buildings.push({
+            id: `ai_b_${sim.uidSeq++}`,
+            kind: 'thorns',
+            level: 1,
+            tx: emptyTile.tx,
+            ty: emptyTile.ty,
+            roomId: room.id,
+            fireCdMs: 0,
+            aimAngle: 0,
+            recoil: 0,
+            specialCdMs: 0,
+          });
+          return;
+        }
+        if (
+          nightSec >= 110 &&
+          emptyTile &&
+          fridgeCount < 1 &&
+          room.gold >= SPECIAL_BUILDINGS.fridge.costGold &&
+          room.power >= SPECIAL_BUILDINGS.fridge.costPower
+        ) {
+          room.gold -= SPECIAL_BUILDINGS.fridge.costGold;
+          room.power -= SPECIAL_BUILDINGS.fridge.costPower;
+          room.buildings.push({
+            id: `ai_b_${sim.uidSeq++}`,
+            kind: 'fridge',
+            level: 1,
+            tx: emptyTile.tx,
+            ty: emptyTile.ty,
+            roomId: room.id,
+            fireCdMs: 0,
+            aimAngle: 0,
+            recoil: 0,
+            specialCdMs: 0,
+          });
+          return;
+        }
+
+        // 7. Upgrade turrets or add more up to cap
+        const maxTurretLv = earlyPace ? 2 : midPace ? 5 : 8;
+        const upgradableTurret = room.buildings
+          .filter((b) => b.kind === 'turret' && b.level < maxTurretLv)
+          .sort((a, b) => a.level - b.level)[0];
+        if (upgradableTurret) {
+          const nt = getNextTurretSpec(upgradableTurret.level);
+          if (nt && room.gold >= nt.costGold && room.power >= nt.costPower) {
+            room.gold -= nt.costGold;
+            room.power -= nt.costPower;
+            upgradableTurret.level = nt.level;
+            return;
+          }
+        }
+        if (emptyTile && turretCount < maxTurrets && room.gold >= TURRET_LEVELS[0].costGold) {
+          room.gold -= TURRET_LEVELS[0].costGold;
+          room.buildings.push({
+            id: `ai_b_${sim.uidSeq++}`,
+            kind: 'turret',
+            level: 1,
+            tx: emptyTile.tx,
+            ty: emptyTile.ty,
+            roomId: room.id,
+            fireCdMs: 280,
+            aimAngle: 0,
+            recoil: 0,
+            specialCdMs: 0,
+          });
+        }
+        return;
+      }
+
+      occ.aiThinkMs = 1100 + Math.random() * 900;
+
+      const doorHpRatio = room.doorHp / Math.max(1, room.doorMaxHp);
+      const turretCount = room.buildings.filter((b) => b.kind === 'turret').length;
+      const consoleCount = room.buildings.filter((b) => b.kind === 'console').length;
+      const repairCount = room.buildings.filter((b) => b.kind === 'repair').length;
+
+      // 1. Emergency door upgrade when hurt!
+      const nextDoor = getNextDoorSpec(room.doorLevel);
+      if (
+        nextDoor &&
+        (doorHpRatio < 0.72 || room.doorLevel < room.bedLevel) &&
+        room.gold >= nextDoor.costGold &&
+        room.power >= nextDoor.costPower
+      ) {
+        room.gold -= nextDoor.costGold;
+        room.power -= nextDoor.costPower;
+        room.doorLevel = nextDoor.level;
+        room.doorMaxHp = nextDoor.maxHp;
+        room.doorHp = room.doorMaxHp;
+        return;
+      }
+
+      // 2. Build early turrets (target 3-4)
+      const emptyTile = room.tiles.find(
+        (t) => !room.buildings.some((b) => b.tx === t.tx && b.ty === t.ty)
+      );
+      if (emptyTile && turretCount < 3 && room.gold >= TURRET_LEVELS[0].costGold) {
+        room.gold -= TURRET_LEVELS[0].costGold;
+        room.buildings.push({
+          id: `ai_b_${simRef.current.uidSeq++}`,
+          kind: 'turret',
+          level: 1,
+          tx: emptyTile.tx,
+          ty: emptyTile.ty,
+          roomId: room.id,
+          fireCdMs: 250,
+          aimAngle: 0,
+          recoil: 0,
+          specialCdMs: 0,
+        });
+        return;
+      }
+
+      // 3. Upgrade Bed for strong economy
+      const nextBed = getNextBedSpec(room.bedLevel);
+      if (
+        nextBed &&
+        room.bedLevel < 9 &&
+        room.gold >= nextBed.costGold &&
+        room.power >= nextBed.costPower
+      ) {
+        room.gold -= nextBed.costGold;
+        room.power -= nextBed.costPower;
+        room.bedLevel = nextBed.level;
+        return;
+      }
+
+      // 4. Build Game Consoles for Power once bed >= Lv.4
+      if (
+        emptyTile &&
+        room.bedLevel >= 4 &&
+        consoleCount < 3 &&
+        room.gold >= CONSOLE_LEVELS[0].costGold
+      ) {
+        room.gold -= CONSOLE_LEVELS[0].costGold;
+        room.buildings.push({
+          id: `ai_b_${simRef.current.uidSeq++}`,
+          kind: 'console',
+          level: 1,
+          tx: emptyTile.tx,
+          ty: emptyTile.ty,
+          roomId: room.id,
+          fireCdMs: 0,
+          aimAngle: 0,
+          recoil: 0,
+          specialCdMs: 0,
+        });
+        return;
+      }
+
+      // 5. Build Repair Station if damaged
+      if (
+        emptyTile &&
+        repairCount < 1 &&
+        room.gold >= SPECIAL_BUILDINGS.repair.costGold &&
+        room.power >= SPECIAL_BUILDINGS.repair.costPower
+      ) {
+        room.gold -= SPECIAL_BUILDINGS.repair.costGold;
+        room.power -= SPECIAL_BUILDINGS.repair.costPower;
+        room.buildings.push({
+          id: `ai_b_${simRef.current.uidSeq++}`,
+          kind: 'repair',
+          level: 1,
+          tx: emptyTile.tx,
+          ty: emptyTile.ty,
+          roomId: room.id,
+          fireCdMs: 0,
+          aimAngle: 0,
+          recoil: 0,
+          specialCdMs: 0,
+        });
+        return;
+      }
+
+      // 5.5 AI Roommates adopt diverse Furry Specialty Towers (makes Spectate Cam lively!)
+      if (emptyTile && room.bedLevel >= 3) {
+        const favKinds: SpecialBuildingKind[] = ['honeyMortar', 'flameDragon', 'sakuraBlade', 'koiBell'];
+        const favKind = favKinds[occ.name.charCodeAt(0) % favKinds.length];
+        const favSpec = SPECIAL_BUILDINGS[favKind];
+        const favCount = room.buildings.filter((b) => b.kind === favKind).length;
+        if (
+          favCount < Math.min(2, favSpec.maxPerRoom) &&
+          room.gold >= favSpec.costGold &&
+          room.power >= favSpec.costPower
+        ) {
+          room.gold -= favSpec.costGold;
+          room.power -= favSpec.costPower;
+          room.buildings.push({
+            id: `ai_b_${simRef.current.uidSeq++}`,
+            kind: favKind,
+            level: 1,
+            tx: emptyTile.tx,
+            ty: emptyTile.ty,
+            roomId: room.id,
+            fireCdMs: 260,
+            aimAngle: 0,
+            recoil: 0,
+            specialCdMs: 0,
+          });
+          return;
+        }
+      }
+
+      // 6. Upgrade existing turret or build more turrets
+      const upgradableTurret = room.buildings
+        .filter((b) => b.kind === 'turret' && b.level < MAX_TURRET_LEVEL)
+        .sort((a, b) => a.level - b.level)[0];
+      if (upgradableTurret) {
+        const nt = getNextTurretSpec(upgradableTurret.level);
+        if (nt && room.gold >= nt.costGold && room.power >= nt.costPower) {
+          room.gold -= nt.costGold;
+          room.power -= nt.costPower;
+          upgradableTurret.level = nt.level;
+          return;
+        }
+      }
+      if (emptyTile && turretCount < 6 && room.gold >= TURRET_LEVELS[0].costGold) {
+        room.gold -= TURRET_LEVELS[0].costGold;
+        room.buildings.push({
+          id: `ai_b_${simRef.current.uidSeq++}`,
+          kind: 'turret',
+          level: 1,
+          tx: emptyTile.tx,
+          ty: emptyTile.ty,
+          roomId: room.id,
+          fireCdMs: 250,
+          aimAngle: 0,
+          recoil: 0,
+          specialCdMs: 0,
+        });
+      }
+    };
+
+    const tick = (now: number) => {
+      if (disposed || isExitingRef.current) return;
+      const dtMs = Math.min(48, Math.max(4, now - lastTime));
+      const dtSec = dtMs / 1000;
+      lastTime = now;
+      const sim = simRef.current;
+
+      if (sim.phase === 'playing') {
+        if (sim.emergencyRepairCdMs > 0) sim.emergencyRepairCdMs = Math.max(0, sim.emergencyRepairCdMs - dtMs);
+        if (sim.hunterRageCdMs > 0) sim.hunterRageCdMs = Math.max(0, sim.hunterRageCdMs - dtMs);
+        if (sim.hunterRecallCdMs > 0) sim.hunterRecallCdMs = Math.max(0, sim.hunterRecallCdMs - dtMs);
+        if (sim.turretStunMs > 0) sim.turretStunMs = Math.max(0, sim.turretStunMs - dtMs);
+        if (sim.doorUnderAttackMs > 0) sim.doorUnderAttackMs = Math.max(0, sim.doorUnderAttackMs - dtMs);
+        if (sim.shakeMs > 0) sim.shakeMs = Math.max(0, sim.shakeMs - dtMs);
+        for (const rId of Object.keys(sim.roomAttackMs)) {
+          sim.roomAttackMs[rId] -= dtMs;
+          if (sim.roomAttackMs[rId] <= 0) delete sim.roomAttackMs[rId];
+        }
+        if (sim.bannerMsg) {
+          sim.bannerMsg.ttlMs -= dtMs;
+          if (sim.bannerMsg.ttlMs <= 0) sim.bannerMsg = null;
+        }
+
+        // ---- 1. Countdown vs Night Timer ----
+        if (sim.countdownSec > 0) {
+          sim.countdownSec = Math.max(0, sim.countdownSec - dtSec);
+          if (sim.countdownSec === 0) {
+            sim.hunter.state = 'patrol';
+            lyingFlatBgm.playGhostRoar();
+            if (sim.mode === 'hunter') {
+              // Ensure all 7 AI roommates have claimed rooms & locked doors when the hunt begins!
+              for (const occ of sim.occupants) {
+                if (!occ.isPlayer && occ.alive && !occ.inBed && !occ.isMinion) {
+                  const free = sim.rooms.find((r) => !r.ownerId && !r.isBreached);
+                  if (free) claimRoomAndSleep(occ, free);
+                }
+              }
+              setBanner(
+                '👹 熄灯开猎！WASD / 点击房门移动，靠近自动挠门或空格猛挠！Q狂暴 / E震慑 / R血泉回血！',
+                '#fb7185',
+                4800
+              );
+            } else {
+              setBanner('👹 宿舍熄灯！暗影猎梦者已从中央血泉苏醒！', '#f43f5e', 4200);
+              const player = sim.occupants.find((o) => o.isPlayer);
+              if (player && !player.inBed) {
+                setBanner('⚠️ 快进宿舍上床！猎梦者正在走廊巡逻！', '#fb7185', 4500);
+              }
+            }
+          }
+        } else {
+          sim.elapsedNightSec += dtSec;
+          if (sim.mode === 'classic' && sim.elapsedNightSec >= CLASSIC_DAWN_DURATION_SEC) {
+            finishGame(true, '🌅 天亮了！成功坚守午夜宿舍直到黎明！');
+          } else if (sim.mode === 'hunter' && sim.elapsedNightSec >= HUNTER_DAWN_DURATION_SEC) {
+            const aliveLeft = sim.occupants.filter((o) => o.alive && !o.isMinion).length;
+            if (aliveLeft > 0) {
+              finishGame(
+                false,
+                `🌅 天亮了！仍有 ${aliveLeft} 位福瑞舍友坚守宿舍直到黎明！（已攻破 ${7 - aliveLeft}/7 间）`
+              );
+            }
+          }
+        }
+
+        // ---- 2. Player Movement / Hunter Control / Camera Pan ----
+        const player = sim.occupants.find((o) => o.isPlayer);
+        if (sim.mode === 'hunter') {
+          const h = sim.hunter;
+          if (sim.countdownSec <= 0 && h.state !== 'waiting') {
+            let mx = 0;
+            let my = 0;
+            if (sim.keys.has('KeyW') || sim.keys.has('ArrowUp')) my -= 1;
+            if (sim.keys.has('KeyS') || sim.keys.has('ArrowDown')) my += 1;
+            if (sim.keys.has('KeyA') || sim.keys.has('ArrowLeft')) mx -= 1;
+            if (sim.keys.has('KeyD') || sim.keys.has('ArrowRight')) mx += 1;
+
+            const baseHunterSpeed = Math.max(134, h.speed + 36);
+            const effMoveSpeed =
+              baseHunterSpeed * (h.enragedMs > 0 ? 1.3 : 1) * (h.slowMs > 0 ? 0.65 : 1);
+
+            const canHunterStepAt = (wx: number, wy: number) => {
+              const offsets = [
+                [-9, -9],
+                [9, -9],
+                [-9, 9],
+                [9, 9],
+              ];
+              for (const [ox, oy] of offsets) {
+                const pxPos = wx + ox;
+                const pyPos = wy + oy;
+                if (
+                  pxPos < TILE_SIZE ||
+                  pxPos >= WORLD_WIDTH - TILE_SIZE ||
+                  pyPos < TILE_SIZE ||
+                  pyPos >= WORLD_HEIGHT - TILE_SIZE
+                ) {
+                  return false;
+                }
+                const t = worldToTile(pxPos, pyPos);
+                const tile = sim.grid[t.ty]?.[t.tx];
+                if (tile === 'hallway' || tile === 'fountain') continue;
+                if (tile === 'door' || tile === 'floor' || tile === 'bed') {
+                  const rm = sim.rooms.find(
+                    (r) =>
+                      (r.doorTx === t.tx && r.doorTy === t.ty) ||
+                      (r.bedTx === t.tx && r.bedTy === t.ty) ||
+                      r.tiles.some((rt) => rt.tx === t.tx && rt.ty === t.ty)
+                  );
+                  if (rm && (!rm.doorClosed || rm.isBreached)) continue;
+                }
+                return false;
+              }
+              return true;
+            };
+
+            if (mx !== 0 || my !== 0) {
+              h.path = [];
+              h.targetRoomId = null;
+              const len = Math.hypot(mx, my) || 1;
+              const nx = h.x + (mx / len) * effMoveSpeed * dtSec;
+              const ny = h.y + (my / len) * effMoveSpeed * dtSec;
+              h.facing = mx < 0 ? -1 : mx > 0 ? 1 : h.facing;
+              if (canHunterStepAt(nx, h.y)) h.x = nx;
+              if (canHunterStepAt(h.x, ny)) h.y = ny;
+            } else if (h.path.length > 0) {
+              const nxt = tileToWorldCenter(h.path[0].tx, h.path[0].ty);
+              const dx = nxt.x - h.x;
+              const dy = nxt.y - h.y;
+              const d = Math.hypot(dx, dy);
+              if (d < 7) {
+                h.path.shift();
+              } else {
+                const nx = h.x + (dx / d) * effMoveSpeed * dtSec;
+                const ny = h.y + (dy / d) * effMoveSpeed * dtSec;
+                h.facing = dx < 0 ? -1 : 1;
+                if (canHunterStepAt(nx, ny)) {
+                  h.x = nx;
+                  h.y = ny;
+                } else {
+                  if (canHunterStepAt(nx, h.y)) h.x = nx;
+                  if (canHunterStepAt(h.x, ny)) h.y = ny;
+                }
+              }
+            }
+
+            // Passive gentle healing when standing on Blood Fountain courtyard
+            const hTile = worldToTile(h.x, h.y);
+            if (sim.grid[hTile.ty]?.[hTile.tx] === 'fountain' && h.hp < h.maxHp) {
+              h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.08 * dtSec);
+              if (Math.random() < 0.16) spawnParticles(h.x, h.y, '#ef4444', 2, 42, 'circle');
+            }
+
+            // Auto-scratch any adjacent closed occupied door when cooldown is ready!
+            if (h.atkCdMs <= 0) {
+              let nearestDoorRoom: DormRoomState | null = null;
+              let bestD = TILE_SIZE * 1.48;
+              for (const r of sim.rooms) {
+                if (!r.ownerId || r.isBreached || !r.doorClosed) continue;
+                const dp = tileToWorldCenter(r.doorTx, r.doorTy);
+                const d = Math.hypot(dp.x - h.x, dp.y - h.y);
+                if (d < bestD) {
+                  bestD = d;
+                  nearestDoorRoom = r;
+                }
+              }
+              if (nearestDoorRoom) {
+                scratchRoomDoor(nearestDoorRoom, false);
+              }
+            }
+          }
+
+          // Camera smoothly tracks the player-controlled Dream Hunter!
+          sim.camX += (h.x - sim.camX) * Math.min(1, dtSec * 7);
+          sim.camY += (h.y - sim.camY) * Math.min(1, dtSec * 7);
+        } else if (player && player.alive && !player.inBed) {
+          let mx = 0;
+          let my = 0;
+          if (sim.keys.has('KeyW') || sim.keys.has('ArrowUp')) my -= 1;
+          if (sim.keys.has('KeyS') || sim.keys.has('ArrowDown')) my += 1;
+          if (sim.keys.has('KeyA') || sim.keys.has('ArrowLeft')) mx -= 1;
+          if (sim.keys.has('KeyD') || sim.keys.has('ArrowRight')) mx += 1;
+
+          const pSpeed = 148;
+          if (mx !== 0 || my !== 0) {
+            sim.playerPath = [];
+            const len = Math.hypot(mx, my) || 1;
+            const nx = player.x + (mx / len) * pSpeed * dtSec;
+            const ny = player.y + (my / len) * pSpeed * dtSec;
+            player.facing = mx < 0 ? -1 : mx > 0 ? 1 : player.facing;
+            player.animPhase += dtSec * 10;
+            // Smoothly steer flashlight cone along walking direction!
+            const walkAng = Math.atan2(my, mx);
+            const diffA = Math.atan2(Math.sin(walkAng - sim.flashlightAngle), Math.cos(walkAng - sim.flashlightAngle));
+            sim.flashlightAngle += diffA * Math.min(1, dtSec * 10);
+
+            const canStepTo = (wx: number, wy: number) => {
+              const t = worldToTile(wx, wy);
+              const tile = sim.grid[t.ty]?.[t.tx];
+              if (tile === 'hallway' || tile === 'fountain' || tile === 'floor' || tile === 'bed') return true;
+              if (tile === 'door') {
+                const rm = sim.rooms.find((r) => r.doorTx === t.tx && r.doorTy === t.ty);
+                return Boolean(rm && (!rm.doorClosed || rm.ownerId === player.id));
+              }
+              return false;
+            };
+            if (canStepTo(nx, player.y)) player.x = nx;
+            if (canStepTo(player.x, ny)) player.y = ny;
+          } else if (sim.playerPath.length > 0) {
+            const nextT = sim.playerPath[0];
+            const target = tileToWorldCenter(nextT.tx, nextT.ty);
+            const dx = target.x - player.x;
+            const dy = target.y - player.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 5) {
+              sim.playerPath.shift();
+            } else {
+              player.x += (dx / d) * pSpeed * dtSec;
+              player.y += (dy / d) * pSpeed * dtSec;
+              player.facing = dx < 0 ? -1 : 1;
+              player.animPhase += dtSec * 10;
+            }
+          }
+
+          // Auto-claim room if player walks onto an unclaimed bed!
+          const pt = worldToTile(player.x, player.y);
+          const roomAtBed = sim.rooms.find(
+            (r) => !r.ownerId && !r.isBreached && Math.abs(r.bedTx - pt.tx) <= 1 && Math.abs(r.bedTy - pt.ty) <= 1 && sim.grid[pt.ty]?.[pt.tx] !== 'hallway'
+          );
+          if (roomAtBed && pt.tx === roomAtBed.bedTx && pt.ty === roomAtBed.bedTy) {
+            claimRoomAndSleep(player, roomAtBed);
+          }
+
+          // Smooth camera follow player while running (or active spectate target!)
+          if (sim.cameraTarget.kind === 'hunter') {
+            sim.camX += (sim.hunter.x - sim.camX) * Math.min(1, dtSec * 6.5);
+            sim.camY += (sim.hunter.y - sim.camY) * Math.min(1, dtSec * 6.5);
+          } else if (sim.cameraTarget.kind === 'occupant') {
+            const spOcc = sim.occupants.find((o) => o.id === (sim.cameraTarget as { kind: 'occupant'; id: string }).id);
+            if (spOcc && spOcc.alive) {
+              sim.camX += (spOcc.x - sim.camX) * Math.min(1, dtSec * 6.5);
+              sim.camY += (spOcc.y - sim.camY) * Math.min(1, dtSec * 6.5);
+            } else {
+              sim.cameraTarget = { kind: 'self' };
+            }
+          } else {
+            sim.camX += (player.x - sim.camX) * Math.min(1, dtSec * 6.5);
+            sim.camY += (player.y - sim.camY) * Math.min(1, dtSec * 6.5);
+          }
+        } else {
+          // While lying in bed: WASD pans freely (switching to 'free'), otherwise smoothly tracks active Spectate target (Self / Teammate / Ghost)!
+          const panSpeed = 300;
+          const panUp = sim.keys.has('KeyW') || sim.keys.has('ArrowUp');
+          const panDown = sim.keys.has('KeyS') || sim.keys.has('ArrowDown');
+          const panLeft = sim.keys.has('KeyA') || sim.keys.has('ArrowLeft');
+          const panRight = sim.keys.has('KeyD') || sim.keys.has('ArrowRight');
+          if (panUp || panDown || panLeft || panRight) {
+            sim.cameraTarget = { kind: 'free' };
+            if (panUp) sim.camY -= panSpeed * dtSec;
+            if (panDown) sim.camY += panSpeed * dtSec;
+            if (panLeft) sim.camX -= panSpeed * dtSec;
+            if (panRight) sim.camX += panSpeed * dtSec;
+          } else if (sim.cameraTarget.kind === 'hunter') {
+            sim.camX += (sim.hunter.x - sim.camX) * Math.min(1, dtSec * 6.5);
+            sim.camY += (sim.hunter.y - sim.camY) * Math.min(1, dtSec * 6.5);
+          } else if (sim.cameraTarget.kind === 'occupant') {
+            const spOcc = sim.occupants.find((o) => o.id === (sim.cameraTarget as { kind: 'occupant'; id: string }).id);
+            if (spOcc && spOcc.alive) {
+              const spRm = spOcc.roomId ? sim.rooms.find((r) => r.id === spOcc.roomId) : null;
+              const goalX = spOcc.inBed && spRm ? (tileToWorldCenter(spRm.bedTx, spRm.bedTy).x + tileToWorldCenter(spRm.doorTx, spRm.doorTy).x) * 0.5 : spOcc.x;
+              const goalY = spOcc.inBed && spRm ? (tileToWorldCenter(spRm.bedTx, spRm.bedTy).y + tileToWorldCenter(spRm.doorTx, spRm.doorTy).y) * 0.5 : spOcc.y;
+              sim.camX += (goalX - sim.camX) * Math.min(1, dtSec * 6.5);
+              sim.camY += (goalY - sim.camY) * Math.min(1, dtSec * 6.5);
+            } else {
+              sim.cameraTarget = { kind: 'self' };
+            }
+          } else if (sim.cameraTarget.kind === 'self' && sim.playerRoomId) {
+            const pRm = sim.rooms.find((r) => r.id === sim.playerRoomId);
+            if (pRm) {
+              const bedP = tileToWorldCenter(pRm.bedTx, pRm.bedTy);
+              const doorP = tileToWorldCenter(pRm.doorTx, pRm.doorTy);
+              const gx = (bedP.x + doorP.x) * 0.5;
+              const gy = (bedP.y + doorP.y) * 0.5;
+              sim.camX += (gx - sim.camX) * Math.min(1, dtSec * 5.5);
+              sim.camY += (gy - sim.camY) * Math.min(1, dtSec * 5.5);
+            }
+          }
+        }
+
+        // Clamp camera gently to world bounds
+        const halfW = VIEW_W / (2 * sim.zoom);
+        const halfH = VIEW_H / (2 * sim.zoom);
+        sim.camX =
+          WORLD_WIDTH <= halfW * 2
+            ? WORLD_WIDTH * 0.5
+            : Math.max(halfW - 24, Math.min(WORLD_WIDTH - halfW + 24, sim.camX));
+        sim.camY =
+          WORLD_HEIGHT <= halfH * 2
+            ? WORLD_HEIGHT * 0.5
+            : Math.max(halfH - 24, Math.min(WORLD_HEIGHT - halfH + 24, sim.camY));
+
+        // ---- 3. AI Roommates: Sprint to Claim Rooms OR Corrupted 伥鬼 Siege! ----
+        for (const occ of sim.occupants) {
+          if (occ.isPlayer || !occ.alive) continue;
+          if (occ.isMinion) {
+            // Corrupted 伥鬼 helps siege surviving occupied doors!
+            occ.animPhase += dtSec * 9;
+            const targetRoom =
+              sim.rooms.find((r) => r.id === occ.targetRoomId && r.ownerId && !r.isBreached) ??
+              sim.rooms.find((r) => r.ownerId && !r.isBreached) ??
+              null;
+            if (targetRoom) {
+              occ.targetRoomId = targetRoom.id;
+              const outTile = getDoorOutsideTile(targetRoom);
+              const outPos = tileToWorldCenter(outTile.tx, outTile.ty);
+              const dx = outPos.x - occ.x;
+              const dy = outPos.y - occ.y;
+              const d = Math.hypot(dx, dy);
+              if (d > 14) {
+                occ.x += (dx / d) * 78 * dtSec;
+                occ.y += (dy / d) * 78 * dtSec;
+                occ.facing = dx < 0 ? -1 : 1;
+              } else {
+                occ.aiThinkMs -= dtMs;
+                if (occ.aiThinkMs <= 0) {
+                  occ.aiThinkMs = 1150;
+                  const minionDmg = Math.max(8, Math.round(sim.hunter.atkDamage * 0.35));
+                  if (targetRoom.shieldActiveMs <= 0) {
+                    targetRoom.doorHp = Math.max(0, targetRoom.doorHp - minionDmg);
+                    tryTriggerFirstShield(targetRoom);
+                    sim.roomAttackMs[targetRoom.id] = 2200;
+                    const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
+                    spawnParticles(dPos.x, dPos.y, '#c084fc', 5, 55, 'spark');
+                    if (targetRoom.id === sim.playerRoomId) {
+                      sim.doorUnderAttackMs = 2400;
+                      lyingFlatBgm.playDoorScratch();
+                    }
+                    if (targetRoom.doorHp <= 0) {
+                      breachRoom(targetRoom);
+                    }
+                  }
+                }
+              }
+            }
+            continue;
+          }
+
+          if (!occ.inBed) {
+            // Claim a free room
+            let targetRoom = sim.rooms.find(
+              (r) => r.id === occ.targetRoomId && !r.ownerId && !r.isBreached
+            );
+            if (!targetRoom) {
+              const freeRooms = sim.rooms.filter((r) => !r.ownerId && !r.isBreached);
+              if (freeRooms.length > 0) {
+                freeRooms.sort((a, b) => {
+                  const ca = tileToWorldCenter(a.bedTx, a.bedTy);
+                  const cb = tileToWorldCenter(b.bedTx, b.bedTy);
+                  return Math.hypot(ca.x - occ.x, ca.y - occ.y) - Math.hypot(cb.x - occ.x, cb.y - occ.y);
+                });
+                targetRoom = freeRooms[0];
+                occ.targetRoomId = targetRoom.id;
+              }
+            }
+            if (targetRoom) {
+              const bedPos = tileToWorldCenter(targetRoom.bedTx, targetRoom.bedTy);
+              const dx = bedPos.x - occ.x;
+              const dy = bedPos.y - occ.y;
+              const d = Math.hypot(dx, dy);
+              if (d < 16) {
+                claimRoomAndSleep(occ, targetRoom);
+              } else {
+                const sp = sim.mode === 'hunter' ? 185 : 115;
+                occ.x += (dx / d) * sp * dtSec;
+                occ.y += (dy / d) * sp * dtSec;
+                occ.facing = dx < 0 ? -1 : 1;
+                occ.animPhase += dtSec * 9;
+              }
+            }
+          } else if (occ.roomId) {
+            const rm = sim.rooms.find((r) => r.id === occ.roomId);
+            if (rm && !rm.isBreached) {
+              runAiRoommateUpgrade(rm, dtMs, occ);
+            }
+          }
+        }
+
+        // ---- 4. Room Economy, Repair Stations, Energy Shields & Turret Combat ----
+        const hasteMult = 1 + shopRef.current.turretHasteLv * 0.06;
+        const powerBoostMult = 1 + shopRef.current.powerBoostLv * 0.12;
+
+        for (const room of sim.rooms) {
+          if (room.shieldActiveMs > 0) room.shieldActiveMs = Math.max(0, room.shieldActiveMs - dtMs);
+          if (room.shieldCdMs > 0) room.shieldCdMs = Math.max(0, room.shieldCdMs - dtMs);
+          if (room.repairBoostMs > 0) room.repairBoostMs = Math.max(0, room.repairBoostMs - dtMs);
+
+          const owner = room.ownerId
+            ? sim.occupants.find((o) => o.id === room.ownerId && o.alive && o.inBed)
+            : null;
+          if (!owner || room.isBreached) continue;
+
+          // Bed & Mine Gold/sec
+          let gps = getBedSpec(room.bedLevel).goldPerSec;
+          let pps = 0;
+          let repairPctPerSec = 0;
+          let hasShieldUnit = false;
+
+          for (const b of room.buildings) {
+            if (b.recoil > 0) b.recoil = Math.max(0, b.recoil - dtSec * 6);
+            if (b.kind === 'mine') {
+              const mineRates = SPECIAL_BUILDINGS.mine.goldPerSecByLevel ?? [8, 24, 64];
+              gps += mineRates[Math.min(mineRates.length - 1, Math.max(0, b.level - 1))];
+            } else if (b.kind === 'console') {
+              const mult = room.id === sim.playerRoomId ? powerBoostMult : 1;
+              pps += getConsoleSpec(b.level).powerPerSec * mult;
+            } else if (b.kind === 'repair') {
+              repairPctPerSec += (SPECIAL_BUILDINGS.repair.repairPctPerSec ?? 0.02) * b.level;
+            } else if (b.kind === 'shield') {
+              hasShieldUnit = true;
+            }
+          }
+
+          room.goldAccum += gps * dtSec;
+          if (room.goldAccum >= 1) {
+            const wholeG = Math.floor(room.goldAccum);
+            room.gold += wholeG;
+            room.goldAccum -= wholeG;
+            if (room.id === sim.playerRoomId && wholeG >= 1 && Math.random() < 0.25) {
+              const bPos = tileToWorldCenter(room.bedTx, room.bedTy);
+              spawnPopup(bPos.x + (Math.random() - 0.5) * 14, bPos.y - 16, `+${wholeG}🪙`, '#fde047', 0.86);
+            }
+          }
+
+          if (pps > 0) {
+            room.powerAccum += pps * dtSec;
+            if (room.powerAccum >= 1) {
+              const wholeP = Math.floor(room.powerAccum);
+              room.power += wholeP;
+              room.powerAccum -= wholeP;
+            }
+          }
+
+          // Auto-Repair Stations + Emergency Repair Boost
+          if (room.doorClosed && room.doorHp > 0 && room.doorHp < room.doorMaxHp) {
+            const totalHealPct = repairPctPerSec + (room.repairBoostMs > 0 ? 0.045 : 0);
+            if (totalHealPct > 0) {
+              room.doorHp = Math.min(room.doorMaxHp, room.doorHp + room.doorMaxHp * totalHealPct * dtSec);
+            }
+          }
+
+          // Permanent Shop Perk: First-time emergency shield when player's door drops below 40% HP
+          tryTriggerFirstShield(room);
+
+          // Energy Shield Auto-Trigger when door HP < 32%!
+          if (
+            hasShieldUnit &&
+            room.shieldCdMs <= 0 &&
+            room.shieldActiveMs <= 0 &&
+            room.doorHp > 0 &&
+            room.doorHp / room.doorMaxHp < 0.32
+          ) {
+            room.shieldActiveMs = SPECIAL_BUILDINGS.shield.shieldDurationMs ?? 3200;
+            room.shieldCdMs = SPECIAL_BUILDINGS.shield.cooldownMs ?? 35000;
+            const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
+            spawnParticles(dPos.x, dPos.y, '#22d3ee', 16, 85, 'ring');
+            if (room.id === sim.playerRoomId) {
+              spawnPopup(dPos.x, dPos.y - 18, '🛡️ 能量罩激活！', '#67e8f9', 1.15);
+            }
+          }
+
+          // Defensive Turrets & Offense Towers Firing at Dream Hunter!
+          if (sim.hunter.state !== 'waiting' && sim.turretStunMs <= 0) {
+            // Koi Bell resonance aura: each Koi Bell in this room boosts ALL room turrets' fire rate by +16%!
+            const koiBellCount = room.buildings.filter((x) => x.kind === 'koiBell').length;
+            const koiHasteMult = 1 + koiBellCount * 0.16;
+
+            for (const b of room.buildings) {
+              if (
+                b.kind !== 'turret' &&
+                b.kind !== 'iceTower' &&
+                b.kind !== 'lightningTower' &&
+                b.kind !== 'spellAltar' &&
+                b.kind !== 'honeyMortar' &&
+                b.kind !== 'flameDragon' &&
+                b.kind !== 'sakuraBlade' &&
+                b.kind !== 'koiBell'
+              ) {
+                continue;
+              }
+              if (b.fireCdMs > 0) b.fireCdMs -= dtMs;
+              if (b.fireCdMs > 0) continue;
+
+              const bPos = tileToWorldCenter(b.tx, b.ty);
+              const distPx = Math.hypot(sim.hunter.x - bPos.x, sim.hunter.y - bPos.y);
+              const effHaste = (room.id === sim.playerRoomId ? hasteMult : 1) * koiHasteMult;
+
+              if (b.kind === 'turret') {
+                const sp = getTurretSpec(b.level);
+                if (distPx <= sp.rangeTiles * TILE_SIZE) {
+                  b.aimAngle = Math.atan2(sim.hunter.y - bPos.y, sim.hunter.x - bPos.x);
+                  b.recoil = 1;
+                  b.fireCdMs = sp.fireCooldownMs / effHaste;
+                  sim.projectiles.push({
+                    id: `pr_${sim.uidSeq++}`,
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(b.aimAngle) * sp.projectileSpeed,
+                    vy: Math.sin(b.aimAngle) * sp.projectileSpeed,
+                    targetX: sim.hunter.x,
+                    targetY: sim.hunter.y,
+                    speed: sp.projectileSpeed,
+                    damage: sp.damage,
+                    style: sp.projectileStyle,
+                    color: sp.color,
+                    glowColor: sp.glowColor,
+                    radius: b.level >= 7 ? 6 : 4,
+                    roomId: room.id,
+                    sourceKind: 'turret',
+                    lifeMs: 1100,
+                    maxLifeMs: 1100,
+                  });
+                  if (room.id === sim.playerRoomId) {
+                    lyingFlatBgm.playTurretShot(b.level >= 5 ? 'laser' : 'basic');
+                  }
+                }
+              } else if (b.kind === 'iceTower') {
+                const sp = SPECIAL_BUILDINGS.iceTower;
+                if (distPx <= (sp.rangeTiles ?? 4.8) * TILE_SIZE) {
+                  b.aimAngle = Math.atan2(sim.hunter.y - bPos.y, sim.hunter.x - bPos.x);
+                  b.recoil = 1;
+                  b.fireCdMs = (sp.cooldownMs ?? 1250) / effHaste;
+                  sim.projectiles.push({
+                    id: `pr_${sim.uidSeq++}`,
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(b.aimAngle) * 320,
+                    vy: Math.sin(b.aimAngle) * 320,
+                    targetX: sim.hunter.x,
+                    targetY: sim.hunter.y,
+                    speed: 320,
+                    damage: (sp.damage ?? 42) * b.level,
+                    style: 'frost',
+                    color: '#38bdf8',
+                    glowColor: '#e0f2fe',
+                    radius: 5,
+                    roomId: room.id,
+                    sourceKind: 'iceTower',
+                    slowMs: sp.slowDurationMs ?? 2400,
+                    lifeMs: 1200,
+                    maxLifeMs: 1200,
+                  });
+                  if (room.id === sim.playerRoomId) lyingFlatBgm.playTurretShot('ice');
+                }
+              } else if (b.kind === 'lightningTower') {
+                const sp = SPECIAL_BUILDINGS.lightningTower;
+                if (distPx <= (sp.rangeTiles ?? 5.0) * TILE_SIZE) {
+                  b.aimAngle = Math.atan2(sim.hunter.y - bPos.y, sim.hunter.x - bPos.x);
+                  b.recoil = 0.8;
+                  b.fireCdMs = (sp.cooldownMs ?? 420) / effHaste;
+                  // Instant lightning arc hit + visible projectile streak!
+                  sim.projectiles.push({
+                    id: `pr_${sim.uidSeq++}`,
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(b.aimAngle) * 560,
+                    vy: Math.sin(b.aimAngle) * 560,
+                    targetX: sim.hunter.x,
+                    targetY: sim.hunter.y,
+                    speed: 560,
+                    damage: (sp.damage ?? 115) * b.level,
+                    style: 'lightning',
+                    color: '#818cf8',
+                    glowColor: '#e0e7ff',
+                    radius: 5,
+                    roomId: room.id,
+                    sourceKind: 'lightningTower',
+                    isChain: true,
+                    lifeMs: 420,
+                    maxLifeMs: 420,
+                  });
+                  if (room.id === sim.playerRoomId) lyingFlatBgm.playTurretShot('lightning');
+                }
+              } else if (b.kind === 'spellAltar') {
+                const sp = SPECIAL_BUILDINGS.spellAltar;
+                if (distPx <= (sp.rangeTiles ?? 5.6) * TILE_SIZE) {
+                  b.aimAngle = Math.atan2(sim.hunter.y - bPos.y, sim.hunter.x - bPos.x);
+                  b.recoil = 1;
+                  b.fireCdMs = (sp.cooldownMs ?? 8000) / effHaste;
+                  const pctDmg = Math.round(sim.hunter.maxHp * (sp.pctMaxHpDamage ?? 0.045));
+                  sim.projectiles.push({
+                    id: `pr_${sim.uidSeq++}`,
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(b.aimAngle) * 290,
+                    vy: Math.sin(b.aimAngle) * 290,
+                    targetX: sim.hunter.x,
+                    targetY: sim.hunter.y,
+                    speed: 290,
+                    damage: (sp.damage ?? 180) * b.level + pctDmg,
+                    style: 'talisman',
+                    color: '#f43f5e',
+                    glowColor: '#fecdd3',
+                    radius: 7,
+                    roomId: room.id,
+                    sourceKind: 'spellAltar',
+                    knockbackPx: sp.knockbackPx ?? 54,
+                    lifeMs: 1400,
+                    maxLifeMs: 1400,
+                  });
+                  if (room.id === sim.playerRoomId) lyingFlatBgm.playTurretShot('spell');
+                }
+              } else if (b.kind === 'honeyMortar') {
+                const sp = SPECIAL_BUILDINGS.honeyMortar;
+                if (distPx <= (sp.rangeTiles ?? 4.8) * TILE_SIZE) {
+                  b.aimAngle = Math.atan2(sim.hunter.y - bPos.y, sim.hunter.x - bPos.x);
+                  b.recoil = 1;
+                  b.fireCdMs = (sp.cooldownMs ?? 1350) / effHaste;
+                  sim.projectiles.push({
+                    id: `pr_${sim.uidSeq++}`,
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(b.aimAngle) * 300,
+                    vy: Math.sin(b.aimAngle) * 300,
+                    targetX: sim.hunter.x,
+                    targetY: sim.hunter.y,
+                    speed: 300,
+                    damage: (sp.damage ?? 34) * b.level,
+                    style: 'honey',
+                    color: '#f59e0b',
+                    glowColor: '#fef08a',
+                    radius: 6,
+                    roomId: room.id,
+                    sourceKind: 'honeyMortar',
+                    slowMs: sp.slowDurationMs ?? 3200,
+                    lifeMs: 1300,
+                    maxLifeMs: 1300,
+                  });
+                  if (room.id === sim.playerRoomId) lyingFlatBgm.playTurretShot('basic');
+                }
+              } else if (b.kind === 'flameDragon') {
+                const sp = SPECIAL_BUILDINGS.flameDragon;
+                if (distPx <= (sp.rangeTiles ?? 4.2) * TILE_SIZE) {
+                  b.aimAngle = Math.atan2(sim.hunter.y - bPos.y, sim.hunter.x - bPos.x);
+                  b.recoil = 0.9;
+                  b.fireCdMs = (sp.cooldownMs ?? 520) / effHaste;
+                  sim.projectiles.push({
+                    id: `pr_${sim.uidSeq++}`,
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(b.aimAngle) * 390,
+                    vy: Math.sin(b.aimAngle) * 390,
+                    targetX: sim.hunter.x,
+                    targetY: sim.hunter.y,
+                    speed: 390,
+                    damage: (sp.damage ?? 78) * b.level,
+                    style: 'flameCone',
+                    color: '#f97316',
+                    glowColor: '#fde047',
+                    radius: 6,
+                    roomId: room.id,
+                    sourceKind: 'flameDragon',
+                    lifeMs: 950,
+                    maxLifeMs: 950,
+                  });
+                  if (room.id === sim.playerRoomId) lyingFlatBgm.playTurretShot('laser');
+                }
+              } else if (b.kind === 'sakuraBlade') {
+                const sp = SPECIAL_BUILDINGS.sakuraBlade;
+                if (distPx <= (sp.rangeTiles ?? 5.4) * TILE_SIZE) {
+                  b.aimAngle = Math.atan2(sim.hunter.y - bPos.y, sim.hunter.x - bPos.x);
+                  b.recoil = 1;
+                  b.fireCdMs = (sp.cooldownMs ?? 640) / effHaste;
+                  sim.projectiles.push({
+                    id: `pr_${sim.uidSeq++}`,
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(b.aimAngle) * 480,
+                    vy: Math.sin(b.aimAngle) * 480,
+                    targetX: sim.hunter.x,
+                    targetY: sim.hunter.y,
+                    speed: 480,
+                    damage: (sp.damage ?? 135) * b.level,
+                    style: 'sakuraBlade',
+                    color: '#f472b6',
+                    glowColor: '#fbcfe8',
+                    radius: 7,
+                    roomId: room.id,
+                    sourceKind: 'sakuraBlade',
+                    lifeMs: 1100,
+                    maxLifeMs: 1100,
+                  });
+                  if (room.id === sim.playerRoomId) lyingFlatBgm.playTurretShot('laser');
+                }
+              } else if (b.kind === 'koiBell') {
+                const sp = SPECIAL_BUILDINGS.koiBell;
+                if (distPx <= (sp.rangeTiles ?? 5.0) * TILE_SIZE) {
+                  b.aimAngle = Math.atan2(sim.hunter.y - bPos.y, sim.hunter.x - bPos.x);
+                  b.recoil = 1;
+                  b.fireCdMs = (sp.cooldownMs ?? 2600) / effHaste;
+                  sim.projectiles.push({
+                    id: `pr_${sim.uidSeq++}`,
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(b.aimAngle) * 350,
+                    vy: Math.sin(b.aimAngle) * 350,
+                    targetX: sim.hunter.x,
+                    targetY: sim.hunter.y,
+                    speed: 350,
+                    damage: (sp.damage ?? 95) * b.level,
+                    style: 'sonicRing',
+                    color: '#eab308',
+                    glowColor: '#fef9c3',
+                    radius: 8,
+                    roomId: room.id,
+                    sourceKind: 'koiBell',
+                    knockbackPx: sp.knockbackPx ?? 26,
+                    lifeMs: 1200,
+                    maxLifeMs: 1200,
+                  });
+                  if (room.id === sim.playerRoomId) lyingFlatBgm.playTurretShot('spell');
+                }
+              }
+            }
+          }
+        }
+
+        // ---- 5. Projectiles Update ----
+        for (const pr of sim.projectiles) {
+          pr.lifeMs -= dtMs;
+          // Gentle homing toward Dream Hunter so shots feel crisp and never miss around corners!
+          const dx = sim.hunter.x - pr.x;
+          const dy = sim.hunter.y - pr.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 18) {
+            pr.lifeMs = 0;
+            const srcRoom = sim.rooms.find((r) => r.id === pr.roomId);
+            damageHunter(pr.damage, srcRoom, pr.x, pr.y, pr.color, pr.slowMs ?? 0, pr.knockbackPx ?? 0);
+            // Bespoke per-projectile Furry impact bursts!
+            if (pr.style === 'honey') {
+              if (sim.honeyPuddles.length < 16) {
+                sim.honeyPuddles.push({
+                  id: `hp_${sim.uidSeq++}`,
+                  x: sim.hunter.x,
+                  y: sim.hunter.y + 7,
+                  radius: 15,
+                  lifeMs: 3200,
+                  maxLifeMs: 3200,
+                });
+              }
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#f59e0b', 7, 68, 'circle');
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#fde047', 4, 48, 'square');
+            } else if (pr.style === 'flameCone') {
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#f97316', 6, 85, 'spark');
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#fef08a', 3, 55, 'circle');
+            } else if (pr.style === 'sakuraBlade') {
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#f472b6', 8, 92, 'square');
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#fbcfe8', 1, 18, 'ring');
+            } else if (pr.style === 'sonicRing') {
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#eab308', 2, 24, 'ring');
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#fef9c3', 6, 75, 'spark');
+            } else if (pr.style === 'lightning') {
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#38bdf8', 7, 105, 'spark');
+              spawnParticles(sim.hunter.x, sim.hunter.y, '#e0f2fe', 1, 16, 'ring');
+            }
+          } else {
+            pr.vx = (dx / d) * pr.speed;
+            pr.vy = (dy / d) * pr.speed;
+            pr.x += pr.vx * dtSec;
+            pr.y += pr.vy * dtSec;
+          }
+        }
+        sim.projectiles = sim.projectiles.filter((p) => p.lifeMs > 0);
+
+        // ---- 6. Dream Hunter Boss AI ----
+        const h = sim.hunter;
+        if (h.hurtFlashMs > 0) h.hurtFlashMs = Math.max(0, h.hurtFlashMs - dtMs);
+        if (h.swipeAnimMs > 0) h.swipeAnimMs = Math.max(0, h.swipeAnimMs - dtMs);
+        if (h.enragedMs > 0) h.enragedMs = Math.max(0, h.enragedMs - dtMs);
+        if (h.slowMs > 0) h.slowMs = Math.max(0, h.slowMs - dtMs);
+        if (h.shockAnimMs > 0) h.shockAnimMs = Math.max(0, h.shockAnimMs - dtMs);
+        if (h.atkCdMs > 0) h.atkCdMs = Math.max(0, h.atkCdMs - dtMs);
+        if (h.shockCdMs > 0) h.shockCdMs = Math.max(0, h.shockCdMs - dtMs);
+
+        if (h.state !== 'waiting' && sim.mode !== 'hunter') {
+          const effSpeed = h.speed * (h.enragedMs > 0 ? 1.28 : 1) * (h.slowMs > 0 ? 0.65 : 1);
+
+          if (h.state === 'retreatHeal') {
+            const fc = tileToWorldCenter(sim.fountainCenter.tx, sim.fountainCenter.ty);
+            if (h.path.length > 0) {
+              const nxt = tileToWorldCenter(h.path[0].tx, h.path[0].ty);
+              const dx = nxt.x - h.x;
+              const dy = nxt.y - h.y;
+              const d = Math.hypot(dx, dy);
+              if (d < 8) h.path.shift();
+              else {
+                h.x += (dx / d) * effSpeed * 1.15 * dtSec;
+                h.y += (dy / d) * effSpeed * 1.15 * dtSec;
+                h.facing = dx < 0 ? -1 : 1;
+              }
+            } else {
+              const dx = fc.x - h.x;
+              const dy = fc.y - h.y;
+              const d = Math.hypot(dx, dy);
+              if (d > 14) {
+                h.x += (dx / d) * effSpeed * dtSec;
+                h.y += (dy / d) * effSpeed * dtSec;
+              } else {
+                // Heal rapidly at Blood Fountain!
+                h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.22 * dtSec);
+                if (Math.random() < 0.25) spawnParticles(h.x, h.y, '#ef4444', 2, 45, 'circle');
+                if (h.hp >= h.maxHp * 0.92) {
+                  h.state = 'patrol';
+                }
+              }
+            }
+          } else if (h.state === 'patrol') {
+            // Pick a surviving occupied room to hunt!
+            const occupied = sim.rooms.filter((r) => r.ownerId && !r.isBreached);
+            if (occupied.length === 0) {
+              // Check if player is running around outside in hallway!
+              if (player && player.alive && !player.inBed) {
+                const dx = player.x - h.x;
+                const dy = player.y - h.y;
+                const d = Math.hypot(dx, dy);
+                if (d < 22) {
+                  player.alive = false;
+                  finishGame(false, '💀 未能及时躺平进屋，在走廊被暗影猎梦者抓住了！');
+                } else {
+                  h.x += (dx / d) * effSpeed * dtSec;
+                  h.y += (dy / d) * effSpeed * dtSec;
+                }
+              }
+            } else {
+              const chosen = occupied[Math.floor(Math.random() * occupied.length)];
+              h.targetRoomId = chosen.id;
+              const curT = worldToTile(h.x, h.y);
+              const outT = getDoorOutsideTile(chosen);
+              h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+              h.state = 'chaseRoom';
+            }
+          } else if (h.state === 'chaseRoom') {
+            const targetRoom = sim.rooms.find((r) => r.id === h.targetRoomId && r.ownerId && !r.isBreached);
+            if (!targetRoom) {
+              h.state = 'patrol';
+            } else {
+              // Catch wandering player if close in hallway!
+              if (player && player.alive && !player.inBed && Math.hypot(player.x - h.x, player.y - h.y) < 22) {
+                player.alive = false;
+                finishGame(false, '💀 在走廊游荡时被暗影猎梦者截住了！');
+              }
+
+              if (h.path.length > 0) {
+                const nxt = tileToWorldCenter(h.path[0].tx, h.path[0].ty);
+                const dx = nxt.x - h.x;
+                const dy = nxt.y - h.y;
+                const d = Math.hypot(dx, dy);
+                if (d < 8) {
+                  h.path.shift();
+                } else {
+                  h.x += (dx / d) * effSpeed * dtSec;
+                  h.y += (dy / d) * effSpeed * dtSec;
+                  h.facing = dx < 0 ? -1 : 1;
+                }
+              } else {
+                const outT = getDoorOutsideTile(targetRoom);
+                const outPos = tileToWorldCenter(outT.tx, outT.ty);
+                const d = Math.hypot(outPos.x - h.x, outPos.y - h.y);
+                if (d <= 20) {
+                  h.state = 'attackDoor';
+                  if (targetRoom.id === sim.playerRoomId) {
+                    setBanner('⚠️ 暗影猎梦者正在挠你的房门！快升级房门与炮台！', '#fb7185', 3200);
+                  }
+                } else {
+                  const curT = worldToTile(h.x, h.y);
+                  h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+                }
+              }
+            }
+          } else if (h.state === 'attackDoor') {
+            const targetRoom = sim.rooms.find((r) => r.id === h.targetRoomId && r.ownerId && !r.isBreached);
+            if (!targetRoom) {
+              h.state = 'patrol';
+            } else {
+              const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
+              h.facing = dPos.x >= h.x ? 1 : -1;
+
+              // Trigger Shockwave Stun skill at Lv.5+!
+              if (h.level >= 5 && h.shockCdMs <= 0) {
+                h.shockCdMs = 19000;
+                h.shockAnimMs = 680;
+                sim.turretStunMs = 2000;
+                spawnParticles(h.x, h.y, '#c084fc', 18, 105, 'ring');
+                lyingFlatBgm.playGhostRoar();
+                if (targetRoom.id === sim.playerRoomId) {
+                  setBanner('⚡ 猎梦者释放【震慑咆哮】！炮台短暂停火 2 秒！', '#e879f9', 2600);
+                }
+              }
+
+              if (h.atkCdMs <= 0) {
+                scratchRoomDoor(targetRoom, false);
+              }
+            }
+          }
+        }
+
+        // ---- 7. Dynamic 4-Mood BGM Selection ----
+        if (!disposed && !isExitingRef.current) {
+          if (sim.countdownSec > 0) {
+            lyingFlatBgm.setMood('countdown');
+          } else if (sim.mode === 'hunter') {
+            if (sim.hunter.enragedMs > 0 || sim.doorUnderAttackMs > 0) {
+              lyingFlatBgm.setMood('bossEnraged');
+            } else {
+              lyingFlatBgm.setMood('underAttack');
+            }
+          } else if (sim.doorUnderAttackMs > 0 && (sim.hunter.enragedMs > 0 || sim.hunter.level >= 6)) {
+            lyingFlatBgm.setMood('bossEnraged');
+          } else if (sim.doorUnderAttackMs > 0) {
+            lyingFlatBgm.setMood('underAttack');
+          } else {
+            lyingFlatBgm.setMood('dorm');
+          }
+        }
+      }
+
+      // ---- 8. Update Particles & Floating Popups ----
+      for (const pt of sim.particles) {
+        pt.lifeMs -= dtMs;
+        pt.x += pt.vx * dtSec;
+        pt.y += pt.vy * dtSec;
+        pt.vy += (pt.gravity ?? 0) * dtSec;
+        pt.alpha = Math.max(0, pt.lifeMs / pt.maxLifeMs);
+      }
+      sim.particles = sim.particles.filter((p) => p.lifeMs > 0);
+
+      for (const pop of sim.popups) {
+        pop.lifeMs -= dtMs;
+        pop.y += pop.vy * dtSec;
+      }
+      sim.popups = sim.popups.filter((p) => p.lifeMs > 0);
+
+      for (const pd of sim.honeyPuddles) {
+        pd.lifeMs -= dtMs;
+      }
+      sim.honeyPuddles = sim.honeyPuddles.filter((p) => p.lifeMs > 0);
+
+      // ---- 9. Render Canvas ----
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.imageSmoothingEnabled = false;
+          const shakeX = sim.shakeMs > 0 ? (Math.random() - 0.5) * sim.shakeAmp * 2 : 0;
+          const shakeY = sim.shakeMs > 0 ? (Math.random() - 0.5) * sim.shakeAmp * 2 : 0;
+          drawLyingFlatWorld(
+            ctx,
+            {
+              grid: sim.grid,
+              rooms: sim.rooms,
+              occupants: sim.occupants,
+              hunter: sim.hunter,
+              projectiles: sim.projectiles,
+              particles: sim.particles,
+              popups: sim.popups,
+              camX: sim.camX,
+              camY: sim.camY,
+              zoom: sim.zoom,
+              playerRoomId: sim.playerRoomId,
+              selectedTile: sim.selectedTile,
+              hoverTile: sim.hoverTile,
+              countdownSec: sim.countdownSec,
+              dawnProgress:
+                sim.mode === 'classic'
+                  ? Math.min(1, sim.elapsedNightSec / CLASSIC_DAWN_DURATION_SEC)
+                  : sim.mode === 'hunter'
+                    ? Math.min(1, sim.elapsedNightSec / HUNTER_DAWN_DURATION_SEC)
+                    : (sim.elapsedNightSec % 120) / 120,
+              shakeX,
+              shakeY,
+              isHunterMode: sim.mode === 'hunter',
+              turretStunMs: sim.turretStunMs,
+              mapId: sim.mapId,
+              playerSkin: shopRef.current.equippedSkin,
+              flashlightAngle: sim.flashlightAngle,
+              spectateKind: sim.cameraTarget.kind,
+              spectateOccupantId:
+                sim.cameraTarget.kind === 'occupant' ? sim.cameraTarget.id : null,
+              honeyPuddles: sim.honeyPuddles,
+            },
+            VIEW_W,
+            VIEW_H,
+            now
+          );
+        }
+      }
+
+      hudSyncAccum += dtMs;
+      if (hudSyncAccum >= 100) {
+        hudSyncAccum = 0;
+        syncHudNow();
+      }
+
+      if (!disposed && !isExitingRef.current) {
+        raf = requestAnimationFrame(tick);
+        rafIdRef.current = raf;
+      }
+    };
+
+    raf = requestAnimationFrame(tick);
+    rafIdRef.current = raf;
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      if (rafIdRef.current) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = 0;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keyboard Listeners (WASD movement/pan + 1/2/3 defender shortcuts + C recenter + Space quick-sleep + Hunter Q/E/R/Space)
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const sim = simRef.current;
+      sim.keys.add(e.code);
+
+      if (sim.mode === 'hunter' && sim.phase === 'playing') {
+        if (e.code === 'KeyQ' && !e.repeat) {
+          e.preventDefault();
+          handleHunterSkillQ();
+          return;
+        }
+        if (e.code === 'KeyE' && !e.repeat) {
+          e.preventDefault();
+          handleHunterSkillE();
+          return;
+        }
+        if (e.code === 'KeyR' && !e.repeat) {
+          e.preventDefault();
+          handleHunterSkillR();
+          return;
+        }
+        if (e.code === 'Space' && !e.repeat) {
+          e.preventDefault();
+          triggerHunterLungeScratch();
+          return;
+        }
+        return;
+      }
+
+      const player = sim.occupants.find((o) => o.isPlayer);
+      if (sim.phase === 'playing' && !e.repeat) {
+        if (
+          e.code === 'Digit1' ||
+          e.code === 'Numpad1' ||
+          e.code === 'Digit2' ||
+          e.code === 'Numpad2' ||
+          e.code === 'Digit3' ||
+          e.code === 'Numpad3'
+        ) {
+          e.preventDefault();
+          if (!sim.playerRoomId || !player?.inBed) {
+            showHotkeyToast('🛏️ 请先进入宿舍躺下后再使用 [1][2][3] 升级', 'info', 1800);
+            return;
+          }
+          if (e.code === 'Digit1' || e.code === 'Numpad1') {
+            handleUpgradeBed();
+            return;
+          }
+          if (e.code === 'Digit2' || e.code === 'Numpad2') {
+            handleUpgradeDoor();
+            return;
+          }
+          handleQuickRepairAction();
+          return;
+        }
+      }
+
+      if (e.code === 'Tab' && sim.phase === 'playing' && !e.repeat) {
+        e.preventDefault();
+        handleCycleSpectateTarget();
+        return;
+      }
+      if (e.code === 'KeyG' && sim.phase === 'playing' && !e.repeat) {
+        e.preventDefault();
+        sim.cameraTarget = { kind: 'hunter' };
+        showHotkeyToast('👁️ 视角锁定：👹 猎梦者 (按 C 返回自己)', 'info', 1500);
+        syncHudNow();
+        return;
+      }
+      if (e.code === 'KeyC') {
+        sim.cameraTarget = { kind: 'self' };
+        if (sim.playerRoomId) {
+          const rm = sim.rooms.find((r) => r.id === sim.playerRoomId);
+          if (rm) {
+            const p = tileToWorldCenter(rm.bedTx, rm.bedTy);
+            sim.camX = p.x;
+            sim.camY = p.y;
+          }
+        }
+        syncHudNow();
+      }
+      if ((e.code === 'KeyE' || e.code === 'Space') && sim.phase === 'playing' && !sim.playerRoomId && !e.repeat) {
+        e.preventDefault();
+        handleQuickClaimNearestRoom();
+      }
+    };
+    const onUp = (e: KeyboardEvent) => {
+      simRef.current.keys.delete(e.code);
+    };
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Pixel-exact projection from client mouse coordinates into VIEW_W x VIEW_H (accounts for object-cover!)
+  const clientToCanvasXY = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rectBox = canvas.getBoundingClientRect();
+    const scale = Math.max(rectBox.width / VIEW_W, rectBox.height / VIEW_H);
+    const drawW = VIEW_W * scale;
+    const drawH = VIEW_H * scale;
+    const offX = (rectBox.width - drawW) * 0.5;
+    const offY = (rectBox.height - drawH) * 0.5;
+    return {
+      sx: (e.clientX - rectBox.left - offX) / scale,
+      sy: (e.clientY - rectBox.top - offY) / scale,
+    };
+  };
+
+  // Canvas Click & Hover Interaction
+  const getCanvasTileFromEvent = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const pt = clientToCanvasXY(e);
+    if (!pt) return null;
+    const sim = simRef.current;
+    const world = screenToWorld(pt.sx, pt.sy, VIEW_W, VIEW_H, sim.camX, sim.camY, sim.zoom);
+    const tile = worldToTile(world.x, world.y);
+    if (tile.tx < 0 || tile.tx >= MAP_COLS || tile.ty < 0 || tile.ty >= MAP_ROWS) return null;
+    return tile;
+  };
+
+  const handleCanvasMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const pt = clientToCanvasXY(e);
+    const sim = simRef.current;
+    if (pt) {
+      const world = screenToWorld(pt.sx, pt.sy, VIEW_W, VIEW_H, sim.camX, sim.camY, sim.zoom);
+      const player = sim.occupants.find((o) => o.isPlayer && o.alive && !o.inBed);
+      if (player) {
+        sim.flashlightAngle = Math.atan2(world.y - (player.y - 4), world.x - player.x);
+      }
+    }
+    sim.hoverTile = getCanvasTileFromEvent(e);
+  };
+
+  const handleCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    // Clamp zoom tightly to [2.35, 3.15] so camera stays authentically claustrophobic (~1 room + half neighbor!)
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    sim.zoom = Math.max(2.35, Math.min(3.15, Math.round((sim.zoom + delta) * 100) / 100));
+  };
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    lyingFlatBgm.unlock();
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    const tile = getCanvasTileFromEvent(e);
+    if (!tile) return;
+
+    // Hunter Mode: Left-click a room/door to lunge-scratch (if close) or pathfind straight to it!
+    if (sim.mode === 'hunter') {
+      if (sim.countdownSec > 0) return;
+      const h = sim.hunter;
+      const clickedRoom = sim.rooms.find(
+        (r) =>
+          r.ownerId &&
+          !r.isBreached &&
+          ((r.doorTx === tile.tx && r.doorTy === tile.ty) ||
+            (r.bedTx === tile.tx && r.bedTy === tile.ty) ||
+            r.tiles.some((t) => t.tx === tile.tx && t.ty === tile.ty))
+      );
+      if (clickedRoom) {
+        const dPos = tileToWorldCenter(clickedRoom.doorTx, clickedRoom.doorTy);
+        if (Math.hypot(dPos.x - h.x, dPos.y - h.y) <= TILE_SIZE * 2.05) {
+          triggerHunterLungeScratch(clickedRoom);
+          return;
+        }
+        const curT = worldToTile(h.x, h.y);
+        const outT = getDoorOutsideTile(clickedRoom);
+        h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+        h.targetRoomId = clickedRoom.id;
+        return;
+      }
+
+      // Click hallway / fountain -> pathfind straight there (or lunge nearest door if very close!)
+      const tileType = sim.grid[tile.ty]?.[tile.tx];
+      if (tileType === 'hallway' || tileType === 'fountain') {
+        const curT = worldToTile(h.x, h.y);
+        h.path = findTilePath(sim.grid, curT.tx, curT.ty, tile.tx, tile.ty);
+        h.targetRoomId = null;
+      } else {
+        triggerHunterLungeScratch();
+      }
+      return;
+    }
+
+    const player = sim.occupants.find((o) => o.isPlayer);
+    if (!player || !player.alive) return;
+
+    // If player hasn't claimed a room yet -> click any unclaimed room to walk in & claim it!
+    if (!player.inBed) {
+      const clickedRoom = sim.rooms.find(
+        (r) =>
+          !r.ownerId &&
+          !r.isBreached &&
+          ((r.bedTx === tile.tx && r.bedTy === tile.ty) ||
+            (r.doorTx === tile.tx && r.doorTy === tile.ty) ||
+            r.tiles.some((t) => t.tx === tile.tx && t.ty === tile.ty))
+      );
+      if (clickedRoom) {
+        const curT = worldToTile(player.x, player.y);
+        const path = findTilePath(sim.grid, curT.tx, curT.ty, clickedRoom.bedTx, clickedRoom.bedTy, {
+          tx: clickedRoom.doorTx,
+          ty: clickedRoom.doorTy,
+        });
+        if (path.length > 0) {
+          sim.playerPath = path;
+          setBanner(`🏃 正在冲向【${clickedRoom.name}】(${clickedRoom.tiles.length}格)...`, '#fde047', 2200);
+        } else {
+          claimRoomAndSleep(player, clickedRoom);
+        }
+        syncHudNow();
+        return;
+      }
+      // Otherwise click-walk on hallway
+      const curT = worldToTile(player.x, player.y);
+      sim.playerPath = findTilePath(sim.grid, curT.tx, curT.ty, tile.tx, tile.ty);
+      return;
+    }
+
+    // Player is in bed -> select tiles inside player's own room!
+    const pRoom = sim.rooms.find((r) => r.id === sim.playerRoomId);
+    if (!pRoom) return;
+    const isMyBed = tile.tx === pRoom.bedTx && tile.ty === pRoom.bedTy;
+    const isMyDoor = tile.tx === pRoom.doorTx && tile.ty === pRoom.doorTy;
+    const isMyFloor = pRoom.tiles.some((t) => t.tx === tile.tx && t.ty === tile.ty);
+    if (isMyBed || isMyDoor || isMyFloor) {
+      sim.selectedTile = { tx: tile.tx, ty: tile.ty };
+    } else {
+      sim.selectedTile = null;
+    }
+    syncHudNow();
+  };
+
+  const nextBed = useMemo(() => getNextBedSpec(hud.bedLevel), [hud.bedLevel]);
+  const nextDoor = useMemo(() => getNextDoorSpec(hud.doorLevel), [hud.doorLevel]);
+  const activeDawnDuration =
+    hud.mode === 'hunter' ? HUNTER_DAWN_DURATION_SEC : CLASSIC_DAWN_DURATION_SEC;
+  const dawnRemainingSec = Math.max(0, activeDawnDuration - hud.elapsedNightSec);
+  const dawnMin = Math.floor(dawnRemainingSec / 60);
+  const dawnSec = dawnRemainingSec % 60;
+  const isHunterMode = hud.mode === 'hunter';
+
+  const activeMapMeta = useMemo(() => getDormMapMeta(hud.mapId), [hud.mapId]);
+  const equippedSkinSpec = useMemo(() => getDormSkinSpec(shop.equippedSkin), [shop.equippedSkin]);
+
+  return (
+    <div className="relative flex h-screen w-screen select-none flex-col overflow-hidden bg-[#0a0c16] text-slate-100">
+      {/* Top Slim HUD Bar */}
+      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-indigo-900/70 bg-slate-950/90 px-3 py-1.5 backdrop-blur-xs">
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-xs font-black ${
+              isHunterMode
+                ? 'border-rose-500/60 bg-rose-950/75 text-rose-100'
+                : 'border-violet-500/50 bg-violet-950/70 text-violet-100'
+            }`}
+          >
+            {isHunterMode ? '👹 猎梦者模式 · 扮演猛鬼' : '🌙 躺平发育 · 福瑞猛鬼宿舍'}
+          </span>
+          <span className="hidden items-center gap-1 rounded-md border border-indigo-500/40 bg-indigo-950/55 px-2 py-0.5 text-[10px] font-bold text-indigo-200 md:inline-flex">
+            {activeMapMeta.emoji} {activeMapMeta.name}
+          </span>
+          {hud.phase === 'playing' && !isHunterMode && (
+            <>
+              <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/60 px-2 py-0.5 text-xs font-black text-amber-200">
+                <Coins className="h-3.5 w-3.5 text-amber-300" />
+                {hud.gold}
+                {hud.goldPerSec > 0 && (
+                  <span className="text-[10px] font-bold text-amber-300/80">+{hud.goldPerSec}/s</span>
+                )}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-sky-500/50 bg-sky-950/60 px-2 py-0.5 text-xs font-black text-sky-200">
+                <Zap className="h-3.5 w-3.5 text-sky-300" />
+                {hud.power}
+                {hud.powerPerSec > 0 && (
+                  <span className="text-[10px] font-bold text-sky-300/80">+{hud.powerPerSec}/s</span>
+                )}
+              </span>
+              {hud.inBed && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-950/50 px-2 py-0.5 text-[11px] font-bold text-emerald-200">
+                  <DoorClosed className="h-3.5 w-3.5" />
+                  {hud.playerRoomName} · 门 {hud.doorHp}/{hud.doorMaxHp}
+                </span>
+              )}
+            </>
+          )}
+          {hud.phase === 'playing' && isHunterMode && (
+            <>
+              <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/65 px-2 py-0.5 text-xs font-black text-rose-100">
+                👹 Lv.{hud.hunterLevel}
+                <span className="text-[10px] font-bold text-rose-300/85">
+                  XP {hud.hunterXp}/{hud.hunterXpToNext}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-red-500/55 bg-red-950/65 px-2 py-0.5 text-xs font-black text-red-200">
+                ❤️ {hud.hunterHp}/{hud.hunterMaxHp}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-fuchsia-500/50 bg-fuchsia-950/60 px-2 py-0.5 text-[11px] font-black text-fuchsia-200">
+                👻 已攻破 {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Center Status: Countdown OR Dawn Clock + Hunter Level */}
+        {hud.phase === 'playing' && (
+          <div className="flex items-center gap-2 text-xs font-black">
+            {hud.countdownSec > 0 ? (
+              <span className="animate-pulse rounded-full border border-rose-400/70 bg-rose-950/80 px-3 py-0.5 text-rose-100">
+                {isHunterMode
+                  ? `⏳ 舍友入室中 · ${hud.countdownSec}s 后苏醒开猎`
+                  : `⏳ 猛鬼来袭倒计时：${hud.countdownSec}s`}
+              </span>
+            ) : isHunterMode ? (
+              <>
+                <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2.5 py-0.5 text-amber-100">
+                  🌅 天亮倒计时 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
+                </span>
+                <span className="rounded-full border border-rose-500/60 bg-rose-950/75 px-2.5 py-0.5 text-rose-200">
+                  🎯 剩余目标 {hud.aliveHumans} 间
+                </span>
+                {hud.turretStunSec > 0 && (
+                  <span className="animate-pulse rounded-full border border-purple-400/70 bg-purple-950/80 px-2 py-0.5 text-[10px] text-purple-200">
+                    ⚡ 炮台瘫痪 {hud.turretStunSec}s
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="rounded-full border border-rose-500/60 bg-rose-950/75 px-2.5 py-0.5 text-rose-200">
+                  👹 Lv.{hud.hunterLevel} 猎梦者 · HP {hud.hunterHp}/{hud.hunterMaxHp}
+                </span>
+                {hud.mode === 'classic' ? (
+                  <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2.5 py-0.5 text-amber-100">
+                    🌅 距天亮 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-fuchsia-400/60 bg-fuchsia-950/70 px-2.5 py-0.5 text-fuchsia-100">
+                    🔥 无尽第 {hud.wave} 波
+                  </span>
+                )}
+                <span className="hidden rounded-md bg-slate-800/80 px-2 py-0.5 text-[10px] text-slate-300 md:inline">
+                  存活 {hud.aliveHumans} · 伥鬼 {hud.minionsCount}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Right Controls */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShopOpen((v) => !v)}
+            title="打开蜜罐币永久强化与宿舍皮肤商店"
+            className="inline-flex items-center gap-1 rounded-md border border-amber-400/55 bg-amber-950/70 px-2 py-1 text-[10px] font-black text-amber-100 hover:border-amber-300 hover:bg-amber-900/80"
+          >
+            <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
+            <span className="hidden sm:inline">蜜罐商店</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCodexOpen((v) => !v)}
+            title="打开宿舍建筑百科与猎梦者图鉴"
+            className="inline-flex items-center gap-1 rounded-md border border-violet-500/55 bg-violet-950/70 px-2 py-1 text-[10px] font-black text-violet-100 hover:border-violet-300 hover:bg-violet-900/80"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-violet-300" />
+            <span className="hidden sm:inline">百科图鉴</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              lyingFlatBgm.unlock();
+              lyingFlatBgm.toggleMute();
+            }}
+            title={`当前配乐：${bgmStatus.title}（${bgmStatus.moodLabel}）`}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-sky-400"
+          >
+            {bgmStatus.muted ? <VolumeX className="h-3.5 w-3.5 text-slate-400" /> : <Volume2 className="h-3.5 w-3.5 text-sky-300" />}
+            <span className="hidden sm:inline">{bgmStatus.muted ? '静音' : bgmStatus.moodLabel}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => startGame(mode)}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-amber-400"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            重开
+          </button>
+          <button
+            type="button"
+            onClick={onOpenMap}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-emerald-400"
+          >
+            <MapIcon className="h-3.5 w-3.5" />
+            世界
+          </button>
+          <button
+            type="button"
+            onClick={handleExitToCabin}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-amber-300"
+          >
+            <Home className="h-3.5 w-3.5" />
+            小屋
+          </button>
+        </div>
+      </div>
+
+      {/* Main Panoramic Dormitory Canvas */}
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#070912]">
+        <canvas
+          ref={canvasRef}
+          width={VIEW_W}
+          height={VIEW_H}
+          onMouseMove={handleCanvasMove}
+          onClick={handleCanvasClick}
+          onWheel={handleCanvasWheel}
+          className="pixel-art h-full w-full cursor-pointer object-cover"
+        />
+
+        {/* Live 👁️ Camera Spectate Switcher Dock (Self / Teammates / Ghost + Tab/G/C Hotkeys!) */}
+        {hud.phase === 'playing' && hud.spectateTargets.length > 0 && (
+          <div className="absolute top-2.5 left-2.5 z-20 flex max-w-[235px] flex-col gap-1 rounded-xl border border-amber-400/40 bg-slate-950/80 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.68)] backdrop-blur-xs">
+            <div className="flex items-center justify-between gap-2 px-1 text-[9px] font-black text-amber-200">
+              <span>👁️ 视角切换 · {hud.activeSpectateLabel}</span>
+              <span className="text-[8px] font-semibold text-slate-400">Tab/G/C</span>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {hud.spectateTargets.map((t) => {
+                const isActive = hud.activeSpectateKey === t.id;
+                const dotColor =
+                  t.status === 'hunter'
+                    ? 'bg-rose-500'
+                    : t.status === 'underAttack'
+                      ? 'bg-red-500 animate-ping'
+                      : t.status === 'self'
+                        ? 'bg-emerald-400'
+                        : t.status === 'inBed'
+                          ? 'bg-sky-400'
+                          : t.status === 'minion'
+                            ? 'bg-violet-400'
+                            : t.status === 'dead'
+                              ? 'bg-slate-600'
+                              : 'bg-amber-300';
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    disabled={t.status === 'dead'}
+                    onClick={() => handleSelectSpectateTarget(t)}
+                    title={`${t.emoji} ${t.label}${t.roomName ? ` · ${t.roomName}` : ''}`}
+                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9px] font-black transition ${
+                      t.status === 'dead'
+                        ? 'cursor-not-allowed border-slate-800 bg-slate-900/50 text-slate-500 line-through'
+                        : isActive
+                          ? 'border-amber-300 bg-amber-500/25 text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.35)]'
+                          : t.kind === 'hunter'
+                            ? 'border-rose-500/45 bg-rose-950/65 text-rose-200 hover:border-rose-300'
+                            : 'border-slate-700/80 bg-slate-900/75 text-slate-200 hover:border-sky-400'
+                    }`}
+                  >
+                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${dotColor}`} />
+                    <span>{t.emoji}</span>
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Floating Top Event Banner */}
+        {hud.phase === 'playing' && hud.bannerText && (
+          <div
+            className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-slate-950/88 px-4 py-1 text-xs font-black shadow-lg backdrop-blur-xs"
+            style={{ color: hud.bannerColor }}
+          >
+            {hud.bannerText}
+          </div>
+        )}
+
+        {/* Crisp Floating Hotkey Upgrade Feedback Toast ([1] / [2] / [3]) */}
+        {hud.phase === 'playing' && hotkeyToast && (
+          <div
+            key={hotkeyToast.seq}
+            className={`pointer-events-none absolute bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-xl border-2 px-4 py-1.5 text-xs font-black tracking-wide shadow-[0_8px_28px_rgba(0,0,0,0.72)] backdrop-blur-xs transition-all duration-150 ${
+              hotkeyToast.tone === 'success'
+                ? 'border-emerald-300/90 bg-emerald-950/92 text-emerald-100'
+                : hotkeyToast.tone === 'warn'
+                  ? 'border-rose-400/90 bg-rose-950/92 text-rose-100'
+                  : hotkeyToast.tone === 'max'
+                    ? 'border-amber-300/90 bg-amber-950/92 text-amber-100'
+                    : 'border-sky-400/85 bg-slate-950/92 text-sky-100'
+            }`}
+          >
+            {hotkeyToast.text}
+          </div>
+        )}
+
+        {/* Live 🗺️ Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
+        {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
+          <div className="absolute top-2.5 right-2.5 z-20 rounded-xl border border-indigo-400/45 bg-slate-950/78 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.65)] backdrop-blur-xs">
+            <div className="mb-1 flex items-center justify-between px-0.5 text-[9px] font-black text-indigo-200">
+              <span>🗺️ 宿舍雷达</span>
+              <span className="text-[8px] font-semibold text-slate-400">
+                {isHunterMode ? '点击锁定' : '点击切视角'}
+              </span>
+            </div>
+            <svg
+              viewBox={`0 0 ${MAP_COLS} ${MAP_ROWS}`}
+              width={164}
+              height={116}
+              className="block rounded-md border border-slate-800 bg-[#0d1020]"
+            >
+              {/* Corridor faint grid guide (map-aware) */}
+              {hud.mapId === 'twin_manor' ? (
+                <>
+                  <rect x={1} y={10} width={MAP_COLS - 2} height={4} fill="rgba(30, 41, 59, 0.5)" />
+                  <rect x={13} y={1} width={8} height={MAP_ROWS - 2} fill="rgba(30, 41, 59, 0.5)" />
+                </>
+              ) : (
+                <rect x={1} y={7} width={MAP_COLS - 2} height={10} fill="rgba(30, 41, 59, 0.45)" />
+              )}
+              {/* Central Blood Fountain */}
+              <rect
+                x={15}
+                y={10}
+                width={4}
+                height={4}
+                rx={0.5}
+                fill="rgba(190, 18, 60, 0.55)"
+                stroke="#fb7185"
+                strokeWidth={0.28}
+              />
+
+              {/* All 8 Dormitory Rooms */}
+              {hud.radarRooms.map((rm) => {
+                const fill =
+                  rm.status === 'attack'
+                    ? 'rgba(244, 63, 94, 0.78)'
+                    : rm.status === 'player'
+                      ? 'rgba(16, 185, 129, 0.72)'
+                      : rm.status === 'ai'
+                        ? 'rgba(14, 165, 233, 0.62)'
+                        : rm.status === 'breached'
+                          ? 'rgba(51, 65, 85, 0.65)'
+                          : 'rgba(30, 41, 59, 0.5)';
+                const stroke =
+                  rm.status === 'attack'
+                    ? '#fda4af'
+                    : rm.status === 'player'
+                      ? '#6ee7b7'
+                      : rm.status === 'ai'
+                        ? '#7dd3fc'
+                        : '#475569';
+                return (
+                  <g
+                    key={rm.id}
+                    onClick={() => handleRadarRoomClick(rm)}
+                    className={`cursor-pointer ${rm.status === 'attack' ? 'animate-pulse' : ''}`}
+                  >
+                    <title>
+                      {rm.name}（
+                      {rm.status === 'attack'
+                        ? '正受攻击!'
+                        : rm.status === 'player'
+                          ? '你的宿舍'
+                          : rm.status === 'ai'
+                            ? 'AI 舍友'
+                            : rm.status === 'breached'
+                              ? '已失守'
+                              : '空房'}
+                      ）
+                    </title>
+                    <rect
+                      x={rm.minTx}
+                      y={rm.minTy}
+                      width={rm.w}
+                      height={rm.h}
+                      rx={0.45}
+                      fill={fill}
+                      stroke={stroke}
+                      strokeWidth={rm.status === 'attack' || rm.status === 'player' ? 0.45 : 0.25}
+                    />
+                    <text
+                      x={rm.minTx + rm.w / 2}
+                      y={rm.minTy + rm.h / 2 + 0.55}
+                      textAnchor="middle"
+                      fontSize="1.65"
+                      fontWeight="bold"
+                      fill={rm.status === 'breached' ? '#94a3b8' : '#f8fafc'}
+                      className="pointer-events-none select-none"
+                    >
+                      {rm.code}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Camera Viewport Frame in Defender modes */}
+              {!isHunterMode && (
+                <rect
+                  x={hud.radarCam.x}
+                  y={hud.radarCam.y}
+                  width={hud.radarCam.w}
+                  height={hud.radarCam.h}
+                  fill="none"
+                  stroke="rgba(255, 255, 255, 0.24)"
+                  strokeWidth={0.25}
+                  className="pointer-events-none"
+                />
+              )}
+
+              {/* Live 伥鬼 Minion Dots (Violet) */}
+              {hud.radarMinions.map((m) => (
+                <circle
+                  key={m.id}
+                  cx={m.tx}
+                  cy={m.ty}
+                  r={0.75}
+                  fill="#a855f7"
+                  stroke="#f5d0fe"
+                  strokeWidth={0.22}
+                  className="pointer-events-none"
+                />
+              ))}
+
+              {/* Live Dream Hunter Dot (Crimson) */}
+              <g className="pointer-events-none">
+                {hud.radarHunter.active && (
+                  <circle
+                    cx={hud.radarHunter.tx}
+                    cy={hud.radarHunter.ty}
+                    r={1.65}
+                    fill="rgba(244, 63, 94, 0.35)"
+                    className="animate-ping"
+                  />
+                )}
+                <circle
+                  cx={hud.radarHunter.tx}
+                  cy={hud.radarHunter.ty}
+                  r={1.05}
+                  fill="#f43f5e"
+                  stroke="#ffffff"
+                  strokeWidth={0.32}
+                />
+              </g>
+            </svg>
+            <div className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[8px] font-bold text-slate-400">
+              <span className="inline-flex items-center gap-0.5">
+                <i className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
+                猎梦者
+              </span>
+              <span className="inline-flex items-center gap-0.5">
+                <i className="inline-block h-1.5 w-1.5 rounded-full bg-violet-400" />
+                伥鬼
+              </span>
+              <span className="inline-flex items-center gap-0.5">
+                <i className="inline-block h-1.5 w-1.5 rounded-xs bg-sky-400" />
+                舍友
+              </span>
+              {!isHunterMode && (
+                <span className="inline-flex items-center gap-0.5">
+                  <i className="inline-block h-1.5 w-1.5 rounded-xs bg-emerald-400" />
+                  你
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Quick Claim Room Button + Live Flashlight Guide during Countdown if not yet in bed (Defender modes only) */}
+        {hud.phase === 'playing' && !isHunterMode && !hud.inBed && (
+          <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
+            <div className="pointer-events-none rounded-full border border-amber-300/45 bg-slate-950/88 px-3.5 py-1 text-[11px] font-black text-amber-200 shadow-lg backdrop-blur-xs">
+              🔦 走廊已熄灯！移动鼠标用手电筒打光寻房 · WASD 走入空床即可关门躺平
+            </div>
+            <button
+              type="button"
+              onClick={handleQuickClaimNearestRoom}
+              className="animate-bounce rounded-xl border-2 border-amber-300 bg-amber-500/95 px-5 py-2 text-sm font-black text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.45)] hover:bg-amber-400"
+            >
+              🛏️ 一键冲入最近空宿舍躺平 (空格/点击宿舍)
+            </button>
+          </div>
+        )}
+
+        {/* Hunter Mode Crimson Boss Skill Bar */}
+        {hud.phase === 'playing' && isHunterMode && (
+          <div className="absolute bottom-3 left-1/2 z-20 flex w-[95%] max-w-3xl -translate-x-1/2 flex-col items-center gap-1.5">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-rose-500/70 bg-gradient-to-r from-[#1c0914]/95 via-[#260b19]/95 to-[#1c0914]/95 px-3 py-2 shadow-[0_0_32px_rgba(225,29,72,0.42)] backdrop-blur-xs">
+              <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
+                {[
+                  {
+                    key: 'Q',
+                    label: '🔥 狂暴利爪',
+                    desc: '+65%攻速 +30%移速',
+                    cdMs: hud.hunterRageCdMs,
+                    totalCdMs: HUNTER_SKILL_Q_CD_MS,
+                    activeMs: hud.hunterEnragedMs,
+                    activeLabel: '狂暴中',
+                    onClick: handleHunterSkillQ,
+                    readyBtnClass:
+                      'border-orange-300/90 bg-gradient-to-b from-rose-950/95 to-orange-950/90 text-orange-50 shadow-[0_0_18px_rgba(251,146,60,0.48)] hover:border-amber-200 hover:from-rose-900/95 hover:to-orange-900/90',
+                    activeBtnClass:
+                      'border-amber-300 bg-gradient-to-b from-orange-600/95 to-rose-700/95 text-white shadow-[0_0_22px_rgba(251,146,60,0.72)]',
+                    keycapReadyClass: 'border-amber-300/80 bg-orange-950 text-amber-200',
+                    sweepClass: 'bg-orange-400/15',
+                    barFillClass: 'bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300',
+                    readyBadgeClass:
+                      'border-emerald-300/85 bg-emerald-400/20 text-emerald-200 shadow-[0_0_10px_rgba(52,211,153,0.65)]',
+                  },
+                  {
+                    key: 'E',
+                    label: '⚡ 震慑停塔',
+                    desc: '全图炮台停火 3.2s',
+                    cdMs: hud.hunterShockCdMs,
+                    totalCdMs: HUNTER_SKILL_E_CD_MS,
+                    activeMs: hud.turretStunMs,
+                    activeLabel: '停塔中',
+                    onClick: handleHunterSkillE,
+                    readyBtnClass:
+                      'border-fuchsia-300/90 bg-gradient-to-b from-fuchsia-950/95 to-purple-950/90 text-fuchsia-50 shadow-[0_0_18px_rgba(217,70,239,0.48)] hover:border-fuchsia-200 hover:from-fuchsia-900/95 hover:to-purple-900/90',
+                    activeBtnClass:
+                      'border-purple-200 bg-gradient-to-b from-purple-600/95 to-fuchsia-700/95 text-white shadow-[0_0_22px_rgba(192,132,252,0.72)]',
+                    keycapReadyClass: 'border-fuchsia-300/80 bg-fuchsia-950 text-fuchsia-200',
+                    sweepClass: 'bg-fuchsia-400/15',
+                    barFillClass: 'bg-gradient-to-r from-purple-500 via-fuchsia-400 to-pink-300',
+                    readyBadgeClass:
+                      'border-emerald-300/85 bg-emerald-400/20 text-emerald-200 shadow-[0_0_10px_rgba(52,211,153,0.65)]',
+                  },
+                  {
+                    key: 'R',
+                    label: '🩸 血泉回血',
+                    desc: '瞬移回泉 +42%HP',
+                    cdMs: hud.hunterRecallCdMs,
+                    totalCdMs: HUNTER_SKILL_R_CD_MS,
+                    activeMs: 0,
+                    activeLabel: '',
+                    onClick: handleHunterSkillR,
+                    readyBtnClass:
+                      'border-rose-300/90 bg-gradient-to-b from-rose-950/95 to-red-950/90 text-rose-50 shadow-[0_0_18px_rgba(244,63,94,0.5)] hover:border-rose-200 hover:from-rose-900/95 hover:to-red-900/90',
+                    activeBtnClass:
+                      'border-rose-300 bg-gradient-to-b from-rose-600/95 to-red-700/95 text-white shadow-[0_0_22px_rgba(244,63,94,0.7)]',
+                    keycapReadyClass: 'border-rose-300/80 bg-red-950 text-rose-200',
+                    sweepClass: 'bg-rose-400/15',
+                    barFillClass: 'bg-gradient-to-r from-red-600 via-rose-500 to-pink-300',
+                    readyBadgeClass:
+                      'border-emerald-300/85 bg-emerald-400/20 text-emerald-200 shadow-[0_0_10px_rgba(52,211,153,0.65)]',
+                  },
+                ].map((sk) => {
+                  const isWaiting = hud.countdownSec > 0;
+                  const isActive = sk.activeMs > 0;
+                  const isOnCd = sk.cdMs > 0;
+                  const isReady = !isWaiting && !isOnCd;
+                  const fillPct = isWaiting
+                    ? 0
+                    : isOnCd
+                      ? Math.max(0, Math.min(100, ((sk.totalCdMs - sk.cdMs) / sk.totalCdMs) * 100))
+                      : 100;
+                  const cdText = `${(sk.cdMs / 1000).toFixed(1)}s`;
+                  const activeText = `${(sk.activeMs / 1000).toFixed(1)}s`;
+                  return (
+                    <button
+                      key={sk.key}
+                      type="button"
+                      onClick={sk.onClick}
+                      disabled={isWaiting || isOnCd}
+                      className={`relative flex flex-col justify-between overflow-hidden rounded-xl border px-2.5 py-1.5 text-left transition ${
+                        isActive
+                          ? sk.activeBtnClass
+                          : isReady
+                            ? sk.readyBtnClass
+                            : 'border-slate-700/85 bg-slate-900/90 text-slate-300'
+                      }`}
+                    >
+                      {/* Live recharge background sweep */}
+                      {!isWaiting && isOnCd && (
+                        <div
+                          className={`pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-100 ease-linear ${sk.sweepClass}`}
+                          style={{ width: `${fillPct}%` }}
+                        />
+                      )}
+
+                      <div className="relative z-10 flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-black ${
+                              isReady || isActive
+                                ? sk.keycapReadyClass
+                                : 'border-slate-600 bg-slate-950 text-slate-400'
+                            }`}
+                          >
+                            {sk.key}
+                          </span>
+                          <span className="text-xs font-black tracking-tight">{sk.label}</span>
+                        </div>
+                        {isWaiting ? (
+                          <span className="rounded-full border border-slate-600/80 bg-slate-950/80 px-1.5 py-0.5 text-[9px] font-black tabular-nums text-slate-400">
+                            {hud.countdownSec}s
+                          </span>
+                        ) : isActive ? (
+                          <span className="animate-pulse rounded-full border border-amber-200/90 bg-amber-300/25 px-1.5 py-0.5 text-[9px] font-black tabular-nums text-amber-100">
+                            {sk.activeLabel} {activeText}
+                          </span>
+                        ) : isOnCd ? (
+                          <span className="rounded-full border border-slate-600/80 bg-slate-950/90 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-rose-200">
+                            {cdText}
+                          </span>
+                        ) : (
+                          <span
+                            className={`rounded-full border px-1.5 py-0.5 text-[9px] font-black tracking-wide ${sk.readyBadgeClass}`}
+                          >
+                            就绪!
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="relative z-10 mt-0.5 flex items-center justify-between gap-1 text-[9px] font-bold">
+                        <span className={isReady || isActive ? 'opacity-90' : 'text-slate-400'}>
+                          {sk.desc}
+                        </span>
+                        {isActive && isOnCd && (
+                          <span className="tabular-nums text-white/85">冷却 {cdText}</span>
+                        )}
+                      </div>
+
+                      {/* Bottom live visual cooldown fill progress bar */}
+                      <div className="relative z-10 mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-950/90">
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
+                            isReady
+                              ? 'bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                              : sk.barFillClass
+                          }`}
+                          style={{ width: `${fillPct}%` }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="hidden text-right text-[10px] font-semibold text-rose-200/80 md:block">
+                <div>
+                  <b className="text-amber-200">WASD / 左键</b> 移动追击
+                </div>
+                <div>
+                  <b className="text-amber-200">空格 / 点击房门</b> 猛挠破门
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Contextual Bottom Build / Upgrade Dock when in bed (Defender modes only) */}
+        {hud.phase === 'playing' && !isHunterMode && hud.inBed && (
+          <div className="absolute right-3 bottom-2.5 left-3 z-20 flex flex-col gap-1.5">
+            {/* Tile-Specific Contextual Drawer */}
+            {hud.selectedKind === 'empty' && (
+              <div className="rounded-xl border border-indigo-500/50 bg-slate-950/92 p-2 shadow-2xl backdrop-blur-xs">
+                <div className="mb-1.5 flex items-center justify-between text-[11px] font-black text-indigo-200">
+                  <span>🏗️ 选择建筑建造于当前空地（点击即造）</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      simRef.current.selectedTile = null;
+                      syncHudNow();
+                    }}
+                    className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300 hover:bg-slate-700"
+                  >
+                    关闭
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-cols-8">
+                  {BUILD_MENU_ORDER.map((kind) => {
+                    const isTurret = kind === 'turret';
+                    const isConsole = kind === 'console';
+                    const name = isTurret
+                      ? TURRET_LEVELS[0].name
+                      : isConsole
+                      ? CONSOLE_LEVELS[0].name
+                      : SPECIAL_BUILDINGS[kind].name;
+                    const emoji = isTurret
+                      ? TURRET_LEVELS[0].emoji
+                      : isConsole
+                      ? CONSOLE_LEVELS[0].emoji
+                      : SPECIAL_BUILDINGS[kind].emoji;
+                    const cGold = isTurret
+                      ? TURRET_LEVELS[0].costGold
+                      : isConsole
+                      ? CONSOLE_LEVELS[0].costGold
+                      : SPECIAL_BUILDINGS[kind].costGold;
+                    const cPower = isTurret
+                      ? TURRET_LEVELS[0].costPower
+                      : isConsole
+                      ? CONSOLE_LEVELS[0].costPower
+                      : SPECIAL_BUILDINGS[kind].costPower;
+                    const desc = isTurret
+                      ? '自动射鬼'
+                      : isConsole
+                      ? '+1⚡/秒'
+                      : SPECIAL_BUILDINGS[kind].shortDesc;
+                    const canAfford = hud.gold >= cGold && hud.power >= cPower;
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => handleBuildOnSelected(kind)}
+                        className={`flex flex-col items-center rounded-lg border px-1.5 py-1 text-center transition ${
+                          canAfford
+                            ? 'border-sky-400/60 bg-slate-900/90 hover:bg-sky-950/80'
+                            : 'border-slate-700/60 bg-slate-900/50 opacity-55'
+                        }`}
+                      >
+                        <span className="text-base leading-none">{emoji}</span>
+                        <span className="mt-0.5 truncate text-[10px] font-black text-white">{name}</span>
+                        <span className="text-[8px] text-slate-400">{desc}</span>
+                        <span className="mt-0.5 text-[9px] font-bold text-amber-300">
+                          {cGold}🪙{cPower > 0 ? ` ${cPower}⚡` : ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {hud.selectedKind === 'building' && hud.selectedBuilding && (
+              <div className="mx-auto flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/55 bg-slate-950/92 px-3 py-2 text-xs shadow-2xl backdrop-blur-xs">
+                {(() => {
+                  const b = hud.selectedBuilding;
+                  const title =
+                    b.kind === 'turret'
+                      ? `${getTurretSpec(b.level).emoji} ${getTurretSpec(b.level).name} Lv.${b.level}`
+                      : b.kind === 'console'
+                      ? `${getConsoleSpec(b.level).emoji} ${getConsoleSpec(b.level).name} Lv.${b.level}`
+                      : `${SPECIAL_BUILDINGS[b.kind].emoji} ${SPECIAL_BUILDINGS[b.kind].name} Lv.${b.level}`;
+                  const nextCost =
+                    b.kind === 'turret'
+                      ? getNextTurretSpec(b.level)
+                        ? {
+                            gold: getNextTurretSpec(b.level)!.costGold,
+                            power: getNextTurretSpec(b.level)!.costPower,
+                            label: getNextTurretSpec(b.level)!.name,
+                          }
+                        : null
+                      : b.kind === 'console'
+                      ? getNextConsoleSpec(b.level)
+                        ? {
+                            gold: getNextConsoleSpec(b.level)!.costGold,
+                            power: getNextConsoleSpec(b.level)!.costPower,
+                            label: getNextConsoleSpec(b.level)!.name,
+                          }
+                        : null
+                      : (() => {
+                          const c = getSpecialUpgradeCost(b.kind as SpecialBuildingKind, b.level + 1);
+                          return c ? { ...c, label: `Lv.${b.level + 1}` } : null;
+                        })();
+                  const canUp = nextCost ? hud.gold >= nextCost.gold && hud.power >= nextCost.power : false;
+                  return (
+                    <>
+                      <span className="font-black text-amber-200">{title}</span>
+                      {nextCost ? (
+                        <button
+                          type="button"
+                          onClick={handleUpgradeSelectedBuilding}
+                          className={`rounded-lg px-3 py-1 font-black ${
+                            canUp
+                              ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                              : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          ⬆ 升级 {nextCost.label} ({nextCost.gold}🪙{nextCost.power > 0 ? ` + ${nextCost.power}⚡` : ''})
+                        </button>
+                      ) : (
+                        <span className="rounded bg-amber-900/60 px-2 py-0.5 text-[11px] font-black text-amber-200">
+                          ✨ 已满级
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleSellSelectedBuilding}
+                        className="rounded-lg border border-rose-500/50 bg-rose-950/70 px-2.5 py-1 font-bold text-rose-200 hover:bg-rose-900"
+                      >
+                        拆除回收
+                      </button>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* Always-Accessible Quick Upgrade Action Bar */}
+            {(() => {
+              const doorHpPct =
+                hud.doorMaxHp > 0
+                  ? Math.max(0, Math.min(100, Math.round((hud.doorHp / hud.doorMaxHp) * 100)))
+                  : 0;
+              const doorLowHp = doorHpPct < 60;
+              const doorDamaged = hud.doorHp < hud.doorMaxHp;
+              const canUpgradeBed = Boolean(
+                nextBed && hud.gold >= nextBed.costGold && hud.power >= nextBed.costPower
+              );
+              const canUpgradeDoor = Boolean(
+                nextDoor && hud.gold >= nextDoor.costGold && hud.power >= nextDoor.costPower
+              );
+              const repairOnCd = hud.emergencyRepairCdMs > 0;
+              const repairReadyPct = repairOnCd
+                ? Math.max(
+                    0,
+                    Math.min(
+                      100,
+                      ((EMERGENCY_REPAIR_CD_MS - hud.emergencyRepairCdMs) /
+                        EMERGENCY_REPAIR_CD_MS) *
+                        100
+                    )
+                  )
+                : 100;
+              const curDoorSpec = getDoorSpec(hud.doorLevel);
+
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-700/85 bg-slate-950/92 px-3 py-2 text-xs shadow-[0_6px_28px_rgba(0,0,0,0.65)] backdrop-blur-xs">
+                  <div className="flex flex-wrap items-stretch gap-2">
+                    {/* [1] 升级床铺 */}
+                    <button
+                      type="button"
+                      onClick={handleUpgradeBed}
+                      aria-disabled={!nextBed}
+                      title={
+                        nextBed
+                          ? `快捷键 [1]：升级床铺 Lv.${hud.bedLevel} → Lv.${nextBed.level}（${nextBed.name}），产金提升至 +${nextBed.goldPerSec}/s`
+                          : `床铺已满级（Lv.${hud.bedLevel}）`
+                      }
+                      className={`flex min-w-[176px] flex-col justify-between rounded-xl border px-2.5 py-1.5 text-left transition ${
+                        !nextBed
+                          ? 'border-amber-500/45 bg-amber-950/45 text-amber-200'
+                          : canUpgradeBed
+                            ? 'border-emerald-300 bg-gradient-to-b from-emerald-500/95 to-emerald-600/95 text-slate-950 shadow-[0_0_20px_rgba(52,211,153,0.58)] hover:from-emerald-400 hover:to-emerald-500'
+                            : 'border-slate-700/85 bg-slate-900/90 text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black tracking-tight">🛏️ 升级床铺</span>
+                        <span
+                          className={`rounded border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
+                            canUpgradeBed
+                              ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
+                              : 'border-slate-600 bg-slate-950 text-amber-300'
+                          }`}
+                        >
+                          [1]
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-extrabold">
+                        <span>
+                          {nextBed ? `Lv.${hud.bedLevel} → Lv.${nextBed.level}` : `Lv.${hud.bedLevel} 满级`}
+                        </span>
+                        {nextBed ? (
+                          <span
+                            className={
+                              canUpgradeBed
+                                ? 'text-slate-950/90'
+                                : 'text-amber-300'
+                            }
+                          >
+                            {nextBed.costGold}🪙
+                            {nextBed.costPower > 0 ? `+${nextBed.costPower}⚡` : ''} · +{nextBed.goldPerSec}/s
+                          </span>
+                        ) : (
+                          <span className="text-amber-300">✨ MAX</span>
+                        )}
+                      </div>
+                    </button>
+
+                    {/* [2] 升级铁门 */}
+                    <button
+                      type="button"
+                      onClick={handleUpgradeDoor}
+                      aria-disabled={!nextDoor}
+                      title={
+                        nextDoor
+                          ? `快捷键 [2]：升级房门（当前 ${curDoorSpec.name} Lv.${hud.doorLevel} → Lv.${nextDoor.level} ${nextDoor.name}），升级立刻回满 HP！`
+                          : `房门已满级（${curDoorSpec.name} Lv.${hud.doorLevel}）`
+                      }
+                      className={`flex min-w-[202px] flex-col justify-between rounded-xl border px-2.5 py-1.5 text-left transition ${
+                        doorLowHp && canUpgradeDoor
+                          ? 'animate-pulse border-amber-200 bg-gradient-to-b from-amber-400/95 to-amber-500/95 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.78)] hover:from-amber-300 hover:to-amber-400'
+                          : doorLowHp
+                            ? 'animate-pulse border-amber-400/90 bg-amber-950/80 text-amber-100 shadow-[0_0_18px_rgba(245,158,11,0.48)]'
+                            : !nextDoor
+                              ? 'border-sky-500/45 bg-sky-950/45 text-sky-200'
+                              : canUpgradeDoor
+                                ? 'border-emerald-300 bg-gradient-to-b from-emerald-500/95 to-teal-600/95 text-slate-950 shadow-[0_0_18px_rgba(52,211,153,0.52)] hover:from-emerald-400 hover:to-teal-500'
+                                : 'border-slate-700/85 bg-slate-900/90 text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black tracking-tight">
+                          🚪 升级铁门
+                          {doorLowHp && (
+                            <span
+                              className={`ml-1 rounded px-1 py-0.2 text-[9px] font-black ${
+                                canUpgradeDoor
+                                  ? 'bg-slate-950/20 text-slate-950'
+                                  : 'bg-amber-400/25 text-amber-200'
+                              }`}
+                            >
+                              危急!
+                            </span>
+                          )}
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
+                            canUpgradeDoor
+                              ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
+                              : doorLowHp
+                                ? 'border-amber-300/70 bg-amber-950 text-amber-200'
+                                : 'border-slate-600 bg-slate-950 text-sky-300'
+                          }`}
+                        >
+                          [2]
+                        </span>
+                      </div>
+
+                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-extrabold">
+                        <span>
+                          {nextDoor ? `Lv.${hud.doorLevel} → Lv.${nextDoor.level}` : `Lv.${hud.doorLevel} 满级`}
+                        </span>
+                        {nextDoor ? (
+                          <span
+                            className={
+                              canUpgradeDoor
+                                ? 'text-slate-950/90'
+                                : doorLowHp
+                                  ? 'text-amber-200'
+                                  : 'text-sky-300'
+                            }
+                          >
+                            {nextDoor.costGold}🪙
+                            {nextDoor.costPower > 0 ? `+${nextDoor.costPower}⚡` : ''} · 满血
+                          </span>
+                        ) : (
+                          <span className="text-sky-300">✨ MAX</span>
+                        )}
+                      </div>
+
+                      {/* Live Door HP Mini Bar + % */}
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-950/75">
+                          <div
+                            className={`h-full rounded-full transition-[width] duration-150 ${
+                              doorHpPct < 30
+                                ? 'bg-rose-500'
+                                : doorLowHp
+                                  ? 'bg-amber-400'
+                                  : 'bg-emerald-400'
+                            }`}
+                            style={{ width: `${doorHpPct}%` }}
+                          />
+                        </div>
+                        <span
+                          className={`text-[9px] font-black tabular-nums ${
+                            canUpgradeDoor
+                              ? 'text-slate-950'
+                              : doorLowHp
+                                ? 'text-amber-200'
+                                : 'text-emerald-300'
+                          }`}
+                        >
+                          HP {doorHpPct}%
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* [3] 紧急维修门 */}
+                    <button
+                      type="button"
+                      onClick={handleQuickRepairAction}
+                      disabled={repairOnCd}
+                      title={
+                        hud.repairStationCount > 0
+                          ? `快捷键 [3]：立即抢修房门 +28% HP 并加速修门 4.2s（当前已有 ${hud.repairStationCount} 座维修台自动守护）`
+                          : '快捷键 [3]：房门掉血时立即抢修 +28% HP；满血时点击可快速定位空地建造【维修台】(64🪙)！'
+                      }
+                      className={`relative flex min-w-[162px] flex-col justify-between overflow-hidden rounded-xl border px-2.5 py-1.5 text-left transition ${
+                        hud.repairBoostMs > 0
+                          ? 'border-emerald-200 bg-emerald-600/95 text-slate-950 shadow-[0_0_18px_rgba(52,211,153,0.65)]'
+                          : !repairOnCd && doorDamaged
+                            ? doorLowHp
+                              ? 'border-emerald-300 bg-gradient-to-b from-emerald-500/95 to-emerald-600/95 text-slate-950 shadow-[0_0_20px_rgba(52,211,153,0.62)] hover:from-emerald-400 hover:to-emerald-500'
+                              : 'border-emerald-400/80 bg-emerald-950/90 text-emerald-100 shadow-[0_0_12px_rgba(52,211,153,0.3)] hover:bg-emerald-900/90'
+                            : !repairOnCd
+                              ? 'border-slate-700/85 bg-slate-900/90 text-slate-200 hover:border-emerald-400/60 hover:bg-slate-800/90'
+                              : 'border-slate-700/80 bg-slate-900/85 text-slate-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black tracking-tight">🔧 紧急维修门</span>
+                        <span
+                          className={`rounded border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
+                            (!repairOnCd && doorLowHp) || hud.repairBoostMs > 0
+                              ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
+                              : 'border-slate-600 bg-slate-950 text-emerald-300'
+                          }`}
+                        >
+                          [3]
+                        </span>
+                      </div>
+
+                      <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[10px] font-bold">
+                        {hud.repairBoostMs > 0 ? (
+                          <span className="tabular-nums font-black">
+                            抢修中 {(hud.repairBoostMs / 1000).toFixed(1)}s
+                          </span>
+                        ) : repairOnCd ? (
+                          <span className="tabular-nums text-slate-300">
+                            冷却 {(hud.emergencyRepairCdMs / 1000).toFixed(1)}s
+                          </span>
+                        ) : doorDamaged ? (
+                          <span className="font-black">就绪! +28%HP</span>
+                        ) : hud.repairStationCount > 0 ? (
+                          <span className="text-emerald-300">维修台 ×{hud.repairStationCount}</span>
+                        ) : hud.hasEmptyTile ? (
+                          <span className="text-emerald-300">满血 · 点选建维修台</span>
+                        ) : (
+                          <span className="text-slate-400">满血待命</span>
+                        )}
+                        {hud.repairStationCount > 0 && (doorDamaged || repairOnCd) && (
+                          <span className="text-[9px] opacity-85">台×{hud.repairStationCount}</span>
+                        )}
+                      </div>
+
+                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-950/80">
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
+                            repairOnCd
+                              ? 'bg-gradient-to-r from-emerald-600 to-teal-400'
+                              : 'bg-gradient-to-r from-emerald-400 to-lime-300'
+                          }`}
+                          style={{ width: `${repairReadyPct}%` }}
+                        />
+                      </div>
+                    </button>
+                  </div>
+
+                  <div className="hidden text-right text-[10px] font-semibold text-slate-400 xl:block">
+                    <div>
+                      <b className="text-emerald-300">[1]</b> 升床 ·{' '}
+                      <b className="text-amber-300">[2]</b> 升门 ·{' '}
+                      <b className="text-teal-300">[3]</b> 修门
+                    </div>
+                    <div>
+                      点击空地建造 · <b className="text-slate-200">WASD</b> 视角 ·{' '}
+                      <b className="text-slate-200">C</b> 归位
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* Lobby Overlay */}
+        {hud.phase === 'lobby' && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/72 p-4 backdrop-blur-xs">
+            <div className="my-auto w-full max-w-3xl rounded-2xl border-2 border-violet-400/70 bg-slate-950/95 p-5 text-center shadow-[0_0_50px_rgba(139,92,246,0.35)]">
+              <div className="text-3xl">🌙👻🛏️</div>
+              <h2 className="mt-1.5 text-2xl font-black tracking-wide text-white">
+                躺平发育 · 福瑞猛鬼宿舍
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                熄灯前冲进宿舍关门躺平，或亲自化身暗影猎梦者猎杀全场！睡觉赚金币升床铺造炮台、
+                铺游戏机发电升钢门，小心失守的舍友会化作伥鬼反扑！
+              </p>
+
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5 text-xs font-black">
+                <span className="rounded-lg border border-amber-500/40 bg-amber-950/50 px-3 py-1 text-amber-200">
+                  🍯 蜜罐币：{shop.honeyCoins}
+                </span>
+                <span className="rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-3 py-1 text-emerald-200">
+                  🏆 胜场：{shop.wins}
+                </span>
+                <span className="rounded-lg border border-fuchsia-500/40 bg-fuchsia-950/50 px-3 py-1 text-fuchsia-200">
+                  🔥 最高波次：{shop.bestWave}
+                </span>
+                <span className={`rounded-lg border px-3 py-1 ${equippedSkinSpec.badgeClass}`}>
+                  {equippedSkinSpec.emoji} 皮肤：{equippedSkinSpec.name}
+                </span>
+              </div>
+
+              {/* 🗺️ Map Selector (3 Selectable Dormitory Blueprints for ALL 3 modes!) */}
+              <div className="mt-4 text-left">
+                <div className="mb-1.5 flex items-center justify-between px-0.5 text-[11px] font-black text-indigo-200">
+                  <span>🗺️ 地图选择（经典 / 无尽 / 猎梦者全模式通用）</span>
+                  <span className="text-[10px] font-semibold text-slate-400">点击即实时预览场景</span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {DORM_MAPS.map((m) => {
+                    const active = selectedMapId === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => handleSelectMap(m.id)}
+                        className={`flex items-start justify-between gap-2 rounded-xl border-2 px-3 py-2.5 text-left transition ${
+                          active
+                            ? 'border-violet-300 bg-violet-950/80 shadow-[0_0_20px_rgba(167,139,250,0.32)]'
+                            : 'border-slate-700/80 bg-slate-900/75 hover:border-violet-400/55 hover:bg-slate-900'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-xs font-black text-white">
+                            <span className="text-base leading-none">{m.emoji}</span>
+                            <span className="truncate">{m.name}</span>
+                          </div>
+                          <div className="mt-1 text-[10px] leading-snug text-slate-300">
+                            {m.subtitle}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[9px] font-black ${
+                              active
+                                ? 'bg-violet-400 text-slate-950'
+                                : 'bg-slate-800 text-slate-300'
+                            }`}
+                          >
+                            {active ? '✓ 已选' : m.badge}
+                          </span>
+                          <span className="text-[9px] font-bold text-slate-400">{m.roomCount}间寝室</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => startGame('classic')}
+                  className="flex flex-col justify-between rounded-xl border-2 border-emerald-300 bg-emerald-500 px-3.5 py-3 text-left text-sm font-black text-slate-950 shadow-lg transition hover:bg-emerald-400"
+                >
+                  <div>🌙 经典防守模式</div>
+                  <div className="mt-1 text-[10px] leading-snug font-bold opacity-85">
+                    坚守 3 分钟到天亮或反杀猎梦者，与 6 位 AI 舍友并肩作战
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startGame('endless')}
+                  className="flex flex-col justify-between rounded-xl border-2 border-fuchsia-400 bg-fuchsia-950/80 px-3.5 py-3 text-left text-sm font-black text-fuchsia-100 shadow-lg transition hover:bg-fuchsia-900"
+                >
+                  <div>🔥 无尽狂潮模式</div>
+                  <div className="mt-1 text-[10px] leading-snug font-bold text-fuchsia-300">
+                    击杀后召唤更强波次猛鬼，极限塔防爽刷蜜罐币
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startGame('hunter')}
+                  className="flex flex-col justify-between rounded-xl border-2 border-rose-400 bg-gradient-to-b from-rose-900/95 to-red-950/95 px-3.5 py-3 text-left text-sm font-black text-rose-50 shadow-[0_0_26px_rgba(244,63,94,0.45)] transition hover:from-rose-800 hover:to-red-900"
+                >
+                  <div>👹 猎梦者模式（扮演猛鬼！）</div>
+                  <div className="mt-1 text-[10px] leading-snug font-bold text-rose-200/90">
+                    亲自操控暗影猎梦者，用 Q 狂暴 / E 震慑停塔 / R 血泉回血，在天亮前攻破全部 7 位 AI 舍友宿舍，把他们全变成伥鬼小弟！
+                  </div>
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShopTab('perks');
+                    setShopOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/65 bg-amber-950/70 px-4 py-1.5 text-xs font-black text-amber-200 hover:bg-amber-900/80"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
+                  🍯 蜜罐币永久商店 &amp; 皮肤
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShopTab('skins');
+                    setShopOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-pink-400/60 bg-pink-950/55 px-4 py-1.5 text-xs font-black text-pink-100 hover:bg-pink-900/70"
+                >
+                  🎨 宿舍皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCodexOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/65 bg-violet-950/70 px-4 py-1.5 text-xs font-black text-violet-100 hover:bg-violet-900/80"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-violet-300" />
+                  📖 建筑与猎梦者百科
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Victory / Defeat Overlay */}
+        {(hud.phase === 'victory' || hud.phase === 'defeat') && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs">
+            <div
+              className={`w-full max-w-md rounded-2xl border-2 bg-slate-950/95 p-6 text-center shadow-2xl ${
+                isHunterMode ? 'border-rose-400/75' : 'border-amber-300/70'
+              }`}
+            >
+              <div className="text-5xl">
+                {isHunterMode
+                  ? hud.phase === 'victory'
+                    ? '👹🏆'
+                    : '🌅💀'
+                  : hud.phase === 'victory'
+                    ? '🌅🏆'
+                    : '👻💔'}
+              </div>
+              <h3 className="mt-2 flex items-center justify-center gap-1.5 text-xl font-black text-white">
+                <Sparkles className="h-5 w-5 text-amber-300" />
+                {isHunterMode
+                  ? hud.phase === 'victory'
+                    ? '👹 猎梦大捷！'
+                    : '猎梦失败…'
+                  : hud.phase === 'victory'
+                    ? '守夜大捷！'
+                    : '宿舍失守…'}
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">{hud.victoryReason}</p>
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-950/70 px-4 py-1 text-xs font-black text-amber-200">
+                🍯 本局获得 +{hud.rewardHoney} 蜜罐币（当前 {shop.honeyCoins}）
+              </div>
+              <div className="mt-5 flex justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => startGame(hud.mode)}
+                  className="rounded-xl bg-emerald-500 px-5 py-2 text-xs font-black text-slate-950 hover:bg-emerald-400"
+                >
+                  再来一局
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    simRef.current = createFreshSimulation(
+                      character,
+                      shopRef.current,
+                      hud.mode,
+                      'lobby',
+                      selectedMapIdRef.current
+                    );
+                    syncHudNow();
+                  }}
+                  className="rounded-xl border border-amber-400/60 bg-amber-950/60 px-4 py-2 text-xs font-black text-amber-200 hover:bg-amber-900"
+                >
+                  回大厅强化
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExitToCabin}
+                  className="rounded-xl border border-slate-600 bg-slate-900 px-4 py-2 text-xs font-black text-slate-200 hover:bg-slate-800"
+                >
+                  回小屋
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 🍯 Honey Coin Permanent Shop & Dormitory Skins Modal */}
+        {shopOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040e]/82 p-3 backdrop-blur-xs"
+            onClick={() => setShopOpen(false)}
+          >
+            <div
+              className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#1a1228] via-[#120d1f] to-[#0a0814] text-slate-100 shadow-[0_0_54px_rgba(251,191,36,0.32)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/35 bg-[#201630]/90 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">🍯</span>
+                  <div>
+                    <h3 className="text-base font-black tracking-wide text-amber-100">
+                      蜜罐币永久商店 · 强化与宿舍皮肤
+                    </h3>
+                    <p className="text-[10px] font-semibold text-amber-200/75">
+                      所有永久属性与宿舍/炮台外观皮肤均自动存档，换肤实时生效！
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full border border-amber-400/60 bg-amber-950/80 px-3 py-1 text-xs font-black text-amber-200">
+                    🍯 {shop.honeyCoins} 蜜罐币
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShopOpen(false)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-950/75 px-2.5 py-1 text-xs font-black text-amber-200 hover:bg-amber-900"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    关闭
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Tabs */}
+              <div className="flex flex-wrap items-center gap-2 border-b border-amber-900/50 bg-[#140e22]/85 px-4 py-2">
+                <button
+                  type="button"
+                  onClick={() => setShopTab('perks')}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-black transition ${
+                    shopTab === 'perks'
+                      ? 'bg-amber-400 text-slate-950 shadow-md'
+                      : 'border border-amber-500/35 bg-amber-950/40 text-amber-200 hover:bg-amber-900/55'
+                  }`}
+                >
+                  🔧 永久强化属性 ({HONEY_SHOP_UPGRADES.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShopTab('skins')}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-black transition ${
+                    shopTab === 'skins'
+                      ? 'bg-pink-400 text-slate-950 shadow-md'
+                      : 'border border-pink-500/35 bg-pink-950/40 text-pink-200 hover:bg-pink-900/55'
+                  }`}
+                >
+                  🎨 宿舍与炮台外观皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})
+                </button>
+              </div>
+
+              {/* Scrollable Content */}
+              <div className="flex-1 overflow-y-auto p-4">
+                {shopTab === 'perks' && (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {HONEY_SHOP_UPGRADES.map((u) => {
+                      const lv = shop[u.key];
+                      const cost = getHoneyUpgradeCost(u, lv);
+                      const canBuy = cost !== null && shop.honeyCoins >= cost;
+                      const isNewPerk = u.key === 'startPowerLv' || u.key === 'firstShieldLv';
+                      const curBonusLabel =
+                        u.key === 'startGoldLv'
+                          ? `当前：开局 +${lv * 25} 🪙`
+                          : u.key === 'doorArmorLv'
+                            ? `当前：房门血量 +${lv * 10}%`
+                            : u.key === 'turretHasteLv'
+                              ? `当前：炮台射速 +${lv * 6}%`
+                              : u.key === 'powerBoostLv'
+                                ? `当前：发电速率 +${lv * 12}%`
+                                : u.key === 'startPowerLv'
+                                  ? `当前：开局附赠 +${lv * 4} ⚡`
+                                  : lv > 0
+                                    ? `当前：首次<40%门血触发 ${(getFirstShieldDurationMs(lv) / 1000).toFixed(1)}s 无敌`
+                                    : '当前：未解锁（Lv.1 起 2.5s 无敌）';
+                      return (
+                        <div
+                          key={u.key}
+                          className={`flex flex-col justify-between rounded-xl border p-3 transition ${
+                            isNewPerk
+                              ? 'border-sky-400/55 bg-slate-900/90'
+                              : 'border-amber-500/35 bg-slate-900/85'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2 text-xs font-black text-white">
+                              <span className="flex items-center gap-1.5">
+                                <span className="text-base leading-none">{u.emoji}</span>
+                                <span>{u.name}</span>
+                                {isNewPerk && (
+                                  <span className="rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-black text-sky-200">
+                                    战术新天赋
+                                  </span>
+                                )}
+                              </span>
+                              <span className="rounded-md bg-slate-950/80 px-2 py-0.5 text-[11px] text-amber-300">
+                                Lv.{lv}/{u.maxLevel}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">
+                              {u.description}
+                            </p>
+                            <div className="mt-2 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
+                              {curBonusLabel}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleBuyHoneyUpgrade(u.key)}
+                            disabled={!canBuy}
+                            className={`mt-2.5 w-full rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                              cost === null
+                                ? 'border border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
+                                : canBuy
+                                  ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                  : 'border border-slate-700 bg-slate-800/70 text-slate-400 opacity-70'
+                            }`}
+                          >
+                            {cost !== null ? `花费 ${cost} 🍯 升级至 Lv.${lv + 1}` : '✨ 已满级'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {shopTab === 'skins' && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {DORM_SKINS.map((skin) => {
+                      const owned = shop.ownedSkins.includes(skin.id);
+                      const equipped = shop.equippedSkin === skin.id;
+                      const canBuy = !owned && shop.honeyCoins >= skin.cost;
+                      return (
+                        <div
+                          key={skin.id}
+                          className={`flex flex-col justify-between rounded-xl border-2 p-3.5 transition ${
+                            equipped
+                              ? 'border-amber-300 bg-gradient-to-b from-amber-950/45 to-slate-950/90 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
+                              : owned
+                                ? 'border-violet-400/55 bg-slate-900/85'
+                                : 'border-slate-700/80 bg-slate-900/75'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/80 text-2xl">
+                                  {skin.emoji}
+                                </span>
+                                <div>
+                                  <div className="flex items-center gap-1.5 text-sm font-black text-white">
+                                    <span>{skin.name}</span>
+                                  </div>
+                                  <div className="text-[10px] font-bold text-slate-300">
+                                    {skin.tagline}
+                                  </div>
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${
+                                  equipped
+                                    ? 'bg-amber-400 text-slate-950'
+                                    : owned
+                                      ? 'bg-emerald-500/25 text-emerald-200'
+                                      : 'bg-slate-800 text-amber-200'
+                                }`}
+                              >
+                                {equipped ? '✓ 已装备' : owned ? '已拥有' : `${skin.cost} 🍯`}
+                              </span>
+                            </div>
+
+                            <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
+                              {skin.description}
+                            </p>
+
+                            {/* Door / Bed / Turret palette swatches */}
+                            <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-white/10 bg-slate-950/75 px-2.5 py-1.5 text-[10px] font-bold text-slate-300">
+                              <span className="text-slate-400">涂装预览：</span>
+                              <span className="inline-flex items-center gap-1">
+                                <i
+                                  className="inline-block h-3 w-3 rounded-xs border border-white/40"
+                                  style={{ backgroundColor: skin.previewColors[0] }}
+                                />
+                                房门
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <i
+                                  className="inline-block h-3 w-3 rounded-xs border border-white/40"
+                                  style={{ backgroundColor: skin.previewColors[1] }}
+                                />
+                                床饰
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <i
+                                  className="inline-block h-3 w-3 rounded-xs border border-white/40"
+                                  style={{ backgroundColor: skin.previewColors[2] }}
+                                />
+                                炮台
+                              </span>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleBuyOrEquipSkin(skin.id)}
+                            disabled={equipped || (!owned && !canBuy)}
+                            className={`mt-3 w-full rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                              equipped
+                                ? 'border border-amber-400/50 bg-amber-950/60 text-amber-200'
+                                : owned
+                                  ? 'bg-violet-500 text-white hover:bg-violet-400'
+                                  : canBuy
+                                    ? 'bg-pink-400 text-slate-950 hover:bg-pink-300'
+                                    : 'border border-slate-700 bg-slate-800/70 text-slate-400 opacity-70'
+                            }`}
+                          >
+                            {equipped
+                              ? '✅ 当前已装备'
+                              : owned
+                                ? '🎨 立即装备'
+                                : canBuy
+                                  ? `🍯 花费 ${skin.cost} 蜜罐币购买并装备`
+                                  : `蜜罐币不足（需 ${skin.cost} 🍯）`}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 📖 Interactive Dormitory Buildings & Dream Hunter Encyclopedia Modal */}
+        {codexOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#05030e]/82 p-3 backdrop-blur-xs"
+            onClick={() => setCodexOpen(false)}
+          >
+            <div
+              className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-violet-400/75 bg-gradient-to-b from-[#130d26] via-[#0e0a1d] to-[#0a0817] text-slate-100 shadow-[0_0_54px_rgba(139,92,246,0.42)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/35 bg-[#191133]/90 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">📖</span>
+                  <div>
+                    <h3 className="text-base font-black tracking-wide text-violet-100">
+                      宿舍建筑百科与猎梦者图鉴
+                    </h3>
+                    <p className="text-[10px] font-semibold text-violet-300/80">
+                      11 种可建造设施 · 12 阶床铺与房门成长 · 暗影猎梦者全技能与进化档案
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCodexOpen(false)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-violet-400/45 bg-violet-950/75 px-2.5 py-1 text-xs font-black text-violet-200 hover:bg-violet-900"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  关闭
+                </button>
+              </div>
+
+              {/* Modal Tabs */}
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-violet-900/60 bg-[#120d24]/80 px-4 py-2">
+                <button
+                  type="button"
+                  onClick={() => setCodexTab('buildings')}
+                  className={`rounded-lg px-3 py-1 text-xs font-black transition ${
+                    codexTab === 'buildings'
+                      ? 'bg-violet-500 text-slate-950 shadow-md'
+                      : 'border border-violet-500/35 bg-violet-950/45 text-violet-200 hover:bg-violet-900/60'
+                  }`}
+                >
+                  🏗️ 11大宿舍建筑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCodexTab('progression')}
+                  className={`rounded-lg px-3 py-1 text-xs font-black transition ${
+                    codexTab === 'progression'
+                      ? 'bg-amber-400 text-slate-950 shadow-md'
+                      : 'border border-amber-500/35 bg-amber-950/40 text-amber-200 hover:bg-amber-900/50'
+                  }`}
+                >
+                  🛏️ 床铺 &amp; 🚪 房门成长 (Lv.1~12)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCodexTab('hunter')}
+                  className={`rounded-lg px-3 py-1 text-xs font-black transition ${
+                    codexTab === 'hunter'
+                      ? 'bg-rose-500 text-white shadow-md'
+                      : 'border border-rose-500/35 bg-rose-950/45 text-rose-200 hover:bg-rose-900/60'
+                  }`}
+                >
+                  👹 猎梦者进化与技能
+                </button>
+              </div>
+
+              {/* Scrollable Content Body */}
+              <div className="flex-1 overflow-y-auto p-4">
+                {codexTab === 'buildings' && (
+                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                    {BUILD_MENU_ORDER.map((kind) => {
+                      const tip = BUILDING_CODEX_TIPS[kind];
+                      if (kind === 'turret') {
+                        const lv1 = TURRET_LEVELS[0];
+                        const lvMax = TURRET_LEVELS[TURRET_LEVELS.length - 1];
+                        return (
+                          <div
+                            key={kind}
+                            className="rounded-xl border border-violet-500/40 bg-[#181230]/85 p-3"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-amber-950/50 text-xl">
+                                  {lv1.emoji}
+                                </span>
+                                <div>
+                                  <div className="flex items-center gap-1.5 text-sm font-black text-white">
+                                    <span>防御炮台</span>
+                                    <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
+                                      输出核心 · Lv.1~{MAX_TURRET_LEVEL}
+                                    </span>
+                                  </div>
+                                  <div className="text-[10px] font-semibold text-slate-300">
+                                    {lv1.name} → {lvMax.emoji} {lvMax.name}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="text-right text-[10px] font-black text-amber-300">
+                                <div>起造 {lv1.costGold}🪙</div>
+                                <div className="text-[9px] text-sky-300">Lv.5+ 需⚡</div>
+                              </div>
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-amber-200">
+                                伤害 {lv1.damage} → {lvMax.damage}
+                              </span>
+                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-emerald-200">
+                                DPS {lv1.dps} → {lvMax.dps}
+                              </span>
+                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-sky-200">
+                                射程 {lv1.rangeTiles} → {lvMax.rangeTiles} 格
+                              </span>
+                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-violet-200">
+                                数量无上限
+                              </span>
+                            </div>
+                            <p className="mt-2 rounded-lg border border-violet-500/20 bg-violet-950/35 px-2.5 py-1.5 text-[10px] leading-relaxed text-violet-100/90">
+                              💡 {tip}
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      if (kind === 'console') {
+                        const lv1 = CONSOLE_LEVELS[0];
+                        const lvMax = CONSOLE_LEVELS[CONSOLE_LEVELS.length - 1];
+                        return (
+                          <div
+                            key={kind}
+                            className="rounded-xl border border-violet-500/40 bg-[#181230]/85 p-3"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-400/45 bg-sky-950/50 text-xl">
+                                  {lv1.emoji}
+                                </span>
+                                <div>
+                                  <div className="flex items-center gap-1.5 text-sm font-black text-white">
+                                    <span>游戏机（发电机）</span>
+                                    <span className="rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-bold text-sky-200">
+                                      电力经济 · Lv.1~{MAX_CONSOLE_LEVEL}
+                                    </span>
+                                  </div>
+                                  <div className="text-[10px] font-semibold text-slate-300">
+                                    {lv1.name} → {lvMax.emoji} {lvMax.name}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="text-right text-[10px] font-black text-amber-300">
+                                <div>起造 {lv1.costGold}🪙</div>
+                                <div className="text-[9px] text-sky-300">Lv.3+ 需⚡</div>
+                              </div>
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-sky-200">
+                                发电 +{lv1.powerPerSec} → +{lvMax.powerPerSec} ⚡/s
+                              </span>
+                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-amber-200">
+                                最高 {lvMax.costGold}🪙 + {lvMax.costPower}⚡
+                              </span>
+                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-violet-200">
+                                数量无上限
+                              </span>
+                            </div>
+                            <p className="mt-2 rounded-lg border border-violet-500/20 bg-violet-950/35 px-2.5 py-1.5 text-[10px] leading-relaxed text-violet-100/90">
+                              💡 {tip}
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      const sp = SPECIAL_BUILDINGS[kind];
+                      const catLabel =
+                        sp.category === 'economy'
+                          ? '经济增产'
+                          : sp.category === 'defense'
+                            ? '防线守御'
+                            : sp.category === 'offense'
+                              ? '特种塔防'
+                              : '辅助控场';
+                      const catCls =
+                        sp.category === 'economy'
+                          ? 'bg-amber-500/25 text-amber-200'
+                          : sp.category === 'defense'
+                            ? 'bg-emerald-500/25 text-emerald-200'
+                            : sp.category === 'offense'
+                              ? 'bg-rose-500/25 text-rose-200'
+                              : 'bg-cyan-500/25 text-cyan-200';
+
+                      const statChips: string[] = [];
+                      if (sp.repairPctPerSec) statChips.push(`修门 +${Math.round(sp.repairPctPerSec * 100)}%/s·级`);
+                      if (sp.goldPerHit) statChips.push(`命中 +${sp.goldPerHit}🪙·级`);
+                      if (sp.reflectPct) statChips.push(`反伤 ${Math.round(sp.reflectPct * 100)}% + ${sp.reflectFlatDamage ?? 0}`);
+                      if (sp.atkSlowPct) statChips.push(`降攻速 -${Math.round(sp.atkSlowPct * 100)}%`);
+                      if (sp.goldPerSecByLevel) statChips.push(`产金 ${sp.goldPerSecByLevel.join('/')} 🪙/s`);
+                      if (sp.shieldDurationMs) statChips.push(`<30%HP触发 ${(sp.shieldDurationMs / 1000).toFixed(0)}s无敌`);
+                      if (sp.damage) statChips.push(`基础伤害 ${sp.damage}×级`);
+                      if (sp.moveSlowPct) statChips.push(`移速 -${Math.round(sp.moveSlowPct * 100)}%`);
+                      if (sp.pctMaxHpDamage) statChips.push(`额外 ${(sp.pctMaxHpDamage * 100).toFixed(1)}% 最大生命伤`);
+                      if (sp.rangeTiles) statChips.push(`射程 ${sp.rangeTiles} 格`);
+                      if (sp.cooldownMs) statChips.push(`冷却 ${(sp.cooldownMs / 1000).toFixed(sp.cooldownMs < 2000 ? 2 : 0)}s`);
+
+                      return (
+                        <div
+                          key={kind}
+                          className="rounded-xl border border-violet-500/40 bg-[#181230]/85 p-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="flex h-9 w-9 items-center justify-center rounded-lg border text-xl"
+                                style={{
+                                  borderColor: `${sp.accentColor}77`,
+                                  backgroundColor: `${sp.accentColor}22`,
+                                }}
+                              >
+                                {sp.emoji}
+                              </span>
+                              <div>
+                                <div className="flex items-center gap-1.5 text-sm font-black text-white">
+                                  <span>{sp.name}</span>
+                                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${catCls}`}>
+                                    {catLabel}
+                                  </span>
+                                </div>
+                                <div className="text-[10px] font-semibold text-slate-300">
+                                  {sp.description}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-right text-[10px] font-black">
+                              <div className="text-amber-300">
+                                {sp.costGold}🪙{sp.costPower > 0 ? ` + ${sp.costPower}⚡` : ''}
+                              </div>
+                              <div className="text-[9px] text-slate-400">
+                                上限 {sp.maxPerRoom} 座 · 最高 Lv.{sp.maxLevel}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                            {statChips.map((chip) => (
+                              <span
+                                key={chip}
+                                className="rounded bg-slate-900/90 px-2 py-0.5 text-indigo-100"
+                              >
+                                {chip}
+                              </span>
+                            ))}
+                          </div>
+                          <p className="mt-2 rounded-lg border border-violet-500/20 bg-violet-950/35 px-2.5 py-1.5 text-[10px] leading-relaxed text-violet-100/90">
+                            💡 {tip}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {codexTab === 'progression' && (
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    {/* 12 Bed Levels */}
+                    <div className="rounded-xl border border-amber-400/40 bg-[#17112b]/90 p-3">
+                      <div className="mb-2 flex items-center justify-between">
+                        <h4 className="text-sm font-black text-amber-200">
+                          🛏️ 床铺成长路线（Lv.1 → Lv.{MAX_BED_LEVEL}）
+                        </h4>
+                        <span className="rounded bg-amber-950/80 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                          Lv.7+ 需消耗⚡闪电
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        {BED_LEVELS.map((bed) => (
+                          <div
+                            key={bed.level}
+                            className="flex items-center justify-between rounded-lg border border-slate-800/80 bg-slate-950/70 px-2.5 py-1.5 text-[11px]"
+                          >
+                            <div className="flex items-center gap-2 font-black text-white">
+                              <span className="text-base leading-none">{bed.emoji}</span>
+                              <span className="text-amber-300">Lv.{bed.level}</span>
+                              <span>{bed.name}</span>
+                            </div>
+                            <div className="flex items-center gap-2.5 font-bold">
+                              <span className="text-emerald-300">+{bed.goldPerSec} 🪙/s</span>
+                              <span className="w-28 text-right text-[10px] text-slate-300">
+                                {bed.level === 1
+                                  ? '初始免费'
+                                  : `${bed.costGold}🪙${bed.costPower > 0 ? ` + ${bed.costPower}⚡` : ''}`}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 12 Door Levels */}
+                    <div className="rounded-xl border border-sky-400/40 bg-[#17112b]/90 p-3">
+                      <div className="mb-2 flex items-center justify-between">
+                        <h4 className="text-sm font-black text-sky-200">
+                          🚪 房门防御路线（Lv.1 → Lv.{MAX_DOOR_LEVEL}）
+                        </h4>
+                        <span className="rounded bg-sky-950/80 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                          升级瞬回 100% 满血！
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        {DOOR_LEVELS.map((door) => (
+                          <div
+                            key={door.level}
+                            className="flex items-center justify-between rounded-lg border border-slate-800/80 bg-slate-950/70 px-2.5 py-1.5 text-[11px]"
+                          >
+                            <div className="flex items-center gap-2 font-black text-white">
+                              <span
+                                className="inline-block h-3.5 w-3.5 rounded-xs border border-white/40"
+                                style={{ backgroundColor: door.palette[1] }}
+                              />
+                              <span className="text-sky-300">Lv.{door.level}</span>
+                              <span>{door.name}</span>
+                            </div>
+                            <div className="flex items-center gap-2.5 font-bold">
+                              <span className="text-rose-300">HP {door.maxHp.toLocaleString()}</span>
+                              <span className="w-28 text-right text-[10px] text-slate-300">
+                                {door.level === 1
+                                  ? '初始免费'
+                                  : `${door.costGold}🪙${door.costPower > 0 ? ` + ${door.costPower}⚡` : ''}`}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {codexTab === 'hunter' && (
+                  <div className="space-y-4">
+                    {/* Dream Hunter 4 Signature Skills */}
+                    <div>
+                      <h4 className="mb-2 text-sm font-black text-rose-200">
+                        👹 暗影猎梦者 · 四大核心技能与机制
+                      </h4>
+                      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                        {HUNTER_CODEX_SKILLS.map((sk) => (
+                          <div
+                            key={sk.name}
+                            className={`rounded-xl border p-3 ${sk.accent}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 text-sm font-black">
+                                <span className="text-lg">{sk.emoji}</span>
+                                <span>{sk.name}</span>
+                              </div>
+                              <span className="rounded-full bg-slate-950/70 px-2 py-0.5 text-[9px] font-bold">
+                                {sk.hotkey}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-[10px] font-bold opacity-85">{sk.cd}</div>
+                            <p className="mt-1.5 text-[11px] leading-relaxed opacity-95">{sk.desc}</p>
+                            <p className="mt-2 rounded-lg bg-slate-950/60 px-2.5 py-1.5 text-[10px] leading-relaxed text-slate-200">
+                              ⚔️ 战术应对：{sk.tip}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Evolution Table */}
+                    <div className="rounded-xl border border-rose-500/40 bg-[#170e24]/90 p-3">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+                        <h4 className="text-sm font-black text-rose-200">
+                          📈 猎梦者进化成长曲线（挠门与破门积累 XP 自动升级）
+                        </h4>
+                        <span className="text-[10px] font-bold text-rose-300/80">
+                          每升 1 级回满大量生命并解锁更强攻速与威压
+                        </span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-[11px]">
+                          <thead>
+                            <tr className="border-b border-violet-800/70 text-violet-300">
+                              <th className="px-2 py-1.5 font-black">等级</th>
+                              <th className="px-2 py-1.5 font-black">最大生命 HP</th>
+                              <th className="px-2 py-1.5 font-black">单次挠门伤害</th>
+                              <th className="px-2 py-1.5 font-black">攻击间隔</th>
+                              <th className="px-2 py-1.5 font-black">移动速度</th>
+                              <th className="px-2 py-1.5 font-black">升级所需 XP</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {HUNTER_MILESTONE_LEVELS.map((lv) => {
+                              const st = getHunterLevelStats(lv);
+                              return (
+                                <tr
+                                  key={lv}
+                                  className="border-b border-slate-800/60 odd:bg-slate-950/40"
+                                >
+                                  <td className="px-2 py-1.5 font-black text-rose-300">
+                                    Lv.{st.level}
+                                    {lv === 5 && (
+                                      <span className="ml-1 rounded bg-fuchsia-600/40 px-1 py-0.5 text-[8px] text-fuchsia-200">
+                                        解锁震慑
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-2 py-1.5 font-bold text-red-200">
+                                    {st.maxHp.toLocaleString()}
+                                  </td>
+                                  <td className="px-2 py-1.5 font-bold text-amber-200">
+                                    {st.atkDamage.toLocaleString()}
+                                  </td>
+                                  <td className="px-2 py-1.5 font-bold text-sky-200">
+                                    {(st.atkIntervalMs / 1000).toFixed(2)}s
+                                  </td>
+                                  <td className="px-2 py-1.5 font-bold text-emerald-200">
+                                    {st.speed} px/s
+                                  </td>
+                                  <td className="px-2 py-1.5 font-bold text-violet-200">
+                                    {st.xpToNext.toLocaleString()}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,2456 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { Lock, RotateCcw, Sparkles, User, X } from 'lucide-react';
+import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import {
+  GACHA_ITEMS,
+  TOWN_RARITY_META,
+  loadTownMeta,
+  type GachaItemDef,
+  type RarityTier,
+} from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
+
+// ---------------------------------------------------------------------------
+// Types & Studio Lighting Presets
+// ---------------------------------------------------------------------------
+
+export interface GachaViewer3DModalProps {
+  open: boolean;
+  character: CharacterConfig;
+  initialItemId?: string | 'avatar';
+  onClose: () => void;
+}
+
+type StudioPresetId = 'cozy' | 'cyber' | 'sakura';
+type ShelfFilter = 'all' | 'owned' | 'high';
+
+interface StudioPreset {
+  readonly id: StudioPresetId;
+  readonly label: string;
+  readonly emoji: string;
+  readonly bgStyle: string;
+  readonly keyColor: number;
+  readonly keyIntensity: number;
+  readonly fillColor: number;
+  readonly fillIntensity: number;
+  readonly rimLeftColor: number;
+  readonly rimLeftIntensity: number;
+  readonly rimRightColor: number;
+  readonly rimRightIntensity: number;
+  readonly hemiSky: number;
+  readonly hemiGround: number;
+  readonly spotColor: number;
+  readonly pedestalBody: number;
+  readonly pedestalTop: number;
+  readonly pedestalTrim: number;
+  readonly trimEmissive: number;
+  readonly sparkleColors: readonly number[];
+  readonly showCyberGrid: boolean;
+}
+
+const STUDIO_PRESETS: Readonly<Record<StudioPresetId, StudioPreset>> = {
+  cozy: {
+    id: 'cozy',
+    label: '暖木书房',
+    emoji: '🔥',
+    bgStyle:
+      'radial-gradient(circle at 50% 35%, #5c3317 0%, #2d180c 58%, #160c07 100%)',
+    keyColor: 0xffd194,
+    keyIntensity: 2.35,
+    fillColor: 0xfff3d6,
+    fillIntensity: 1.05,
+    rimLeftColor: 0xf59e0b,
+    rimLeftIntensity: 1.35,
+    rimRightColor: 0xfdba74,
+    rimRightIntensity: 0.85,
+    hemiSky: 0xffe4b5,
+    hemiGround: 0x3b1f0e,
+    spotColor: 0xffe2a8,
+    pedestalBody: 0x3f2314,
+    pedestalTop: 0x59331d,
+    pedestalTrim: 0xf59e0b,
+    trimEmissive: 0xb45309,
+    sparkleColors: [0xfde047, 0xfbbf24, 0xffedd5, 0xfb923c],
+    showCyberGrid: false,
+  },
+  cyber: {
+    id: 'cyber',
+    label: '赛博霓虹',
+    emoji: '⚡',
+    bgStyle:
+      'radial-gradient(circle at 50% 32%, #1d1448 0%, #0d102b 58%, #060714 100%)',
+    keyColor: 0xe0f2fe,
+    keyIntensity: 1.75,
+    fillColor: 0x38bdf8,
+    fillIntensity: 0.95,
+    rimLeftColor: 0x22d3ee,
+    rimLeftIntensity: 2.3,
+    rimRightColor: 0xe879f9,
+    rimRightIntensity: 2.25,
+    hemiSky: 0x67e8f9,
+    hemiGround: 0x1e1b4b,
+    spotColor: 0xa5f3fc,
+    pedestalBody: 0x151933,
+    pedestalTop: 0x1e254d,
+    pedestalTrim: 0x22d3ee,
+    trimEmissive: 0x06b6d4,
+    sparkleColors: [0x22d3ee, 0xe879f9, 0x818cf8, 0xfef08a],
+    showCyberGrid: true,
+  },
+  sakura: {
+    id: 'sakura',
+    label: '樱花星夜',
+    emoji: '🌸',
+    bgStyle:
+      'radial-gradient(circle at 50% 30%, #4d2254 0%, #27133a 56%, #120921 100%)',
+    keyColor: 0xffd1e6,
+    keyIntensity: 2.15,
+    fillColor: 0xe9d5ff,
+    fillIntensity: 1.0,
+    rimLeftColor: 0xf472b6,
+    rimLeftIntensity: 1.65,
+    rimRightColor: 0xc4b5fd,
+    rimRightIntensity: 1.65,
+    hemiSky: 0xfbcfe8,
+    hemiGround: 0x2e1065,
+    spotColor: 0xffe4f1,
+    pedestalBody: 0x2d1838,
+    pedestalTop: 0x412152,
+    pedestalTrim: 0xf472b6,
+    trimEmissive: 0xdb2777,
+    sparkleColors: [0xf9a8d4, 0xe9d5ff, 0xfef08a, 0xfbcfe8],
+    showCyberGrid: false,
+  },
+};
+
+const STUDIO_ORDER: readonly StudioPresetId[] = ['cozy', 'cyber', 'sakura'];
+
+interface FigurineBuildResult {
+  group: THREE.Group;
+  animate: (t: number, dt: number) => void;
+}
+
+// ---------------------------------------------------------------------------
+// Three.js Geometry & Material Helpers + Safe Recursive Disposal
+// ---------------------------------------------------------------------------
+
+function disposeObject3D(root: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+
+  const collectMaterial = (m: THREE.Material) => {
+    materials.add(m);
+    for (const value of Object.values(m)) {
+      if (value && typeof value === 'object' && 'isTexture' in value && (value as THREE.Texture).isTexture) {
+        textures.add(value as THREE.Texture);
+      }
+    }
+  };
+
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh | THREE.Points | THREE.Line;
+    if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
+      geometries.add(mesh.geometry);
+    }
+    const mat = (mesh as THREE.Mesh).material;
+    if (Array.isArray(mat)) {
+      for (const m of mat) {
+        if (m && typeof m.dispose === 'function') collectMaterial(m);
+      }
+    } else if (mat && typeof mat.dispose === 'function') {
+      collectMaterial(mat);
+    }
+    const shadowLight = obj as { shadow?: { dispose?: () => void } };
+    if (shadowLight.shadow && typeof shadowLight.shadow.dispose === 'function') {
+      shadowLight.shadow.dispose();
+    }
+  });
+
+  textures.forEach((t) => t.dispose());
+  geometries.forEach((g) => g.dispose());
+  materials.forEach((m) => m.dispose());
+}
+
+function makeMat(
+  color: THREE.ColorRepresentation,
+  opts?: {
+    roughness?: number;
+    metalness?: number;
+    emissive?: THREE.ColorRepresentation;
+    emissiveIntensity?: number;
+    transparent?: boolean;
+    opacity?: number;
+  }
+): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: opts?.roughness ?? 0.55,
+    metalness: opts?.metalness ?? 0.08,
+    emissive: opts?.emissive !== undefined ? new THREE.Color(opts.emissive) : new THREE.Color(0x000000),
+    emissiveIntensity: opts?.emissiveIntensity ?? 0,
+    transparent: opts?.transparent ?? false,
+    opacity: opts?.opacity ?? 1,
+  });
+}
+
+function addBox(
+  parent: THREE.Object3D,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  mat: THREE.Material,
+  rot?: [number, number, number]
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addCyl(
+  parent: THREE.Object3D,
+  rt: number,
+  rb: number,
+  h: number,
+  seg: number,
+  x: number,
+  y: number,
+  z: number,
+  mat: THREE.Material,
+  rot?: [number, number, number]
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  mesh.position.set(x, y, z);
+  if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addSphere(
+  parent: THREE.Object3D,
+  r: number,
+  x: number,
+  y: number,
+  z: number,
+  mat: THREE.Material,
+  scale?: [number, number, number]
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 14), mat);
+  mesh.position.set(x, y, z);
+  if (scale) mesh.scale.set(scale[0], scale[1], scale[2]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addTorus(
+  parent: THREE.Object3D,
+  r: number,
+  tube: number,
+  x: number,
+  y: number,
+  z: number,
+  mat: THREE.Material,
+  rot?: [number, number, number],
+  arc = Math.PI * 2
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 12, 32, arc), mat);
+  mesh.position.set(x, y, z);
+  if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addCuteEyes(
+  parent: THREE.Object3D,
+  y: number,
+  z: number,
+  spacing = 0.21,
+  blush = true
+): void {
+  const eyeMat = makeMat(0x18181b, { roughness: 0.2, metalness: 0.1 });
+  const shineMat = makeMat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.45 });
+  const blushMat = makeMat(0xfb7185, { roughness: 0.65, transparent: true, opacity: 0.78 });
+
+  for (const side of [-1, 1]) {
+    addBox(parent, 0.11, 0.14, 0.04, side * spacing, y, z, eyeMat);
+    addBox(parent, 0.04, 0.045, 0.045, side * spacing + 0.025, y + 0.032, z + 0.01, shineMat);
+    if (blush) {
+      addBox(parent, 0.11, 0.055, 0.03, side * (spacing + 0.11), y - 0.09, z - 0.005, blushMat);
+    }
+  }
+}
+
+function addRarityHalo(
+  root: THREE.Group,
+  rarity: RarityTier | 'avatar'
+): (t: number) => void {
+  const haloGroup = new THREE.Group();
+  root.add(haloGroup);
+
+  if (rarity === 'common') {
+    const ringMat = makeMat(0x94a3b8, {
+      emissive: 0x64748b,
+      emissiveIntensity: 0.45,
+      transparent: true,
+      opacity: 0.6,
+    });
+    const r1 = addTorus(haloGroup, 1.05, 0.02, 0, 0.04, 0, ringMat, [Math.PI / 2, 0, 0]);
+    r1.castShadow = false;
+    return (t) => {
+      haloGroup.rotation.y = t * 0.4;
+    };
+  }
+
+  if (rarity === 'avatar') {
+    const ringMat = makeMat(0xfbbf24, {
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.65,
+      transparent: true,
+      opacity: 0.75,
+    });
+    const r1 = addTorus(haloGroup, 1.12, 0.026, 0, 0.05, 0, ringMat, [Math.PI / 2, 0, 0]);
+    r1.castShadow = false;
+    const starMat = makeMat(0xfef08a, { emissive: 0xfbbf24, emissiveIntensity: 0.9 });
+    const stars: THREE.Mesh[] = [];
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.065), starMat);
+      s.position.set(Math.cos(a) * 1.12, 0.25 + (i % 2) * 0.25, Math.sin(a) * 1.12);
+      haloGroup.add(s);
+      stars.push(s);
+    }
+    return (t) => {
+      haloGroup.rotation.y = t * 0.65;
+      stars.forEach((s, i) => {
+        s.position.y = 0.28 + Math.sin(t * 2.4 + i * 1.5) * 0.14;
+        s.rotation.y = t * 2.0;
+      });
+    };
+  }
+
+  if (rarity === 'rare') {
+    const ringMat = makeMat(0x38bdf8, {
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.85,
+      transparent: true,
+      opacity: 0.8,
+    });
+    const r1 = addTorus(haloGroup, 1.1, 0.026, 0, 0.06, 0, ringMat, [Math.PI / 2, 0, 0]);
+    r1.castShadow = false;
+    const beads: THREE.Mesh[] = [];
+    const beadMat = makeMat(0xbae6fd, { emissive: 0x38bdf8, emissiveIntensity: 1.0 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const b = addBox(haloGroup, 0.07, 0.07, 0.07, Math.cos(a) * 1.1, 0.14, Math.sin(a) * 1.1, beadMat);
+      b.castShadow = false;
+      beads.push(b);
+    }
+    return (t) => {
+      haloGroup.rotation.y = t * 0.7;
+      beads.forEach((b, i) => {
+        b.rotation.x = t * 1.6 + i;
+        b.position.y = 0.16 + Math.sin(t * 2.8 + i) * 0.08;
+      });
+    };
+  }
+
+  if (rarity === 'epic') {
+    const matA = makeMat(0xc084fc, {
+      emissive: 0x9333ea,
+      emissiveIntensity: 1.05,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const matB = makeMat(0xe879f9, {
+      emissive: 0xa855f7,
+      emissiveIntensity: 0.9,
+      transparent: true,
+      opacity: 0.75,
+    });
+    const r1 = addTorus(haloGroup, 1.14, 0.028, 0, 0.08, 0, matA, [Math.PI / 2, 0, 0]);
+    const r2 = addTorus(haloGroup, 1.24, 0.022, 0, 0.95, 0, matB, [Math.PI / 2 + 0.35, 0.25, 0]);
+    r1.castShadow = false;
+    r2.castShadow = false;
+    return (t) => {
+      r1.rotation.z = t * 0.85;
+      r2.rotation.z = -t * 1.1;
+      r2.rotation.y = t * 0.5;
+    };
+  }
+
+  // Legendary double golden-prismatic halo + floating crystals
+  const goldMat = makeMat(0xfbbf24, {
+    emissive: 0xf59e0b,
+    emissiveIntensity: 1.25,
+    metalness: 0.75,
+    roughness: 0.2,
+  });
+  const prismMat = makeMat(0xfef08a, {
+    emissive: 0xfbbf24,
+    emissiveIntensity: 1.1,
+    transparent: true,
+    opacity: 0.88,
+  });
+  const r1 = addTorus(haloGroup, 1.16, 0.032, 0, 0.08, 0, goldMat, [Math.PI / 2, 0, 0]);
+  const r2 = addTorus(haloGroup, 1.28, 0.022, 0, 1.02, 0, prismMat, [Math.PI / 2 + 0.38, 0, 0]);
+  const r3 = addTorus(haloGroup, 1.28, 0.022, 0, 1.02, 0, prismMat, [Math.PI / 2 - 0.38, 0, 0]);
+  r1.castShadow = false;
+  r2.castShadow = false;
+  r3.castShadow = false;
+
+  const gems: THREE.Mesh[] = [];
+  const gemPalette = [0xf43f5e, 0xfbbf24, 0x34d399, 0x38bdf8, 0xc084fc, 0xf472b6];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const gm = makeMat(gemPalette[i], {
+      emissive: gemPalette[i],
+      emissiveIntensity: 0.9,
+      roughness: 0.15,
+      metalness: 0.3,
+    });
+    const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), gm);
+    g.position.set(Math.cos(a) * 1.2, 0.65, Math.sin(a) * 1.2);
+    haloGroup.add(g);
+    gems.push(g);
+  }
+
+  return (t) => {
+    haloGroup.rotation.y = t * 0.55;
+    r2.rotation.y = t * 0.8;
+    r3.rotation.y = -t * 0.8;
+    gems.forEach((g, i) => {
+      g.position.y = 0.65 + Math.sin(t * 2.5 + i * 1.05) * 0.25;
+      g.rotation.y = t * 2.2;
+      g.rotation.x = t * 1.3;
+    });
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Builder 0: 3D Voxel Furry Character Avatar
+// ---------------------------------------------------------------------------
+
+function buildAvatarFigurine(character: CharacterConfig): FigurineBuildResult {
+  const root = new THREE.Group();
+  const bodyRoot = new THREE.Group();
+  root.add(bodyRoot);
+
+  const isFurry = character.species !== 'human';
+  const furMat = makeMat(character.hairColor || '#ea580c', { roughness: 0.62 });
+  const skinMat = makeMat(character.skinColor || '#fed7aa', { roughness: 0.6 });
+  const outfitMat = makeMat(character.outfitColor || '#f59e0b', { roughness: 0.55 });
+  const pantsMat = makeMat(character.pantsColor || '#1e3a8a', { roughness: 0.65 });
+  const darkMat = makeMat(0x27272a, { roughness: 0.45 });
+  const whiteMat = makeMat(0xfffbeb, { roughness: 0.5 });
+  const goldMat = makeMat(0xfbbf24, { roughness: 0.25, metalness: 0.72 });
+
+  // Feet & Legs
+  addBox(bodyRoot, 0.25, 0.14, 0.34, -0.17, 0.07, 0.04, darkMat);
+  addBox(bodyRoot, 0.25, 0.14, 0.34, 0.17, 0.07, 0.04, darkMat);
+  addBox(bodyRoot, 0.24, 0.34, 0.24, -0.17, 0.3, 0, pantsMat);
+  addBox(bodyRoot, 0.24, 0.34, 0.24, 0.17, 0.3, 0, pantsMat);
+
+  // Torso
+  addBox(bodyRoot, 0.66, 0.66, 0.42, 0, 0.78, 0, outfitMat);
+
+  // Outfit style flourishes
+  if (character.outfitStyle === 'hoodie') {
+    addBox(bodyRoot, 0.42, 0.22, 0.06, 0, 0.62, 0.22, whiteMat);
+    addBox(bodyRoot, 0.05, 0.2, 0.04, -0.1, 0.94, 0.22, whiteMat);
+    addBox(bodyRoot, 0.05, 0.2, 0.04, 0.1, 0.94, 0.22, whiteMat);
+    addBox(bodyRoot, 0.56, 0.14, 0.18, 0, 1.07, -0.2, outfitMat);
+  } else if (character.outfitStyle === 'overalls') {
+    addBox(bodyRoot, 0.56, 0.32, 0.45, 0, 0.64, 0.01, pantsMat);
+    addBox(bodyRoot, 0.1, 0.34, 0.45, -0.18, 0.94, 0.01, pantsMat);
+    addBox(bodyRoot, 0.1, 0.34, 0.45, 0.18, 0.94, 0.01, pantsMat);
+    addBox(bodyRoot, 0.07, 0.07, 0.05, -0.18, 0.82, 0.23, goldMat);
+    addBox(bodyRoot, 0.07, 0.07, 0.05, 0.18, 0.82, 0.23, goldMat);
+  } else if (character.outfitStyle === 'cloak') {
+    addBox(bodyRoot, 0.74, 0.72, 0.12, 0, 0.76, -0.24, outfitMat, [0.14, 0, 0]);
+    addBox(bodyRoot, 0.14, 0.1, 0.08, 0, 1.03, 0.22, goldMat);
+  } else if (character.outfitStyle === 'cyber') {
+    const cyanMat = makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 1.1 });
+    addBox(bodyRoot, 0.22, 0.16, 0.06, 0, 0.86, 0.22, cyanMat);
+    addBox(bodyRoot, 0.68, 0.05, 0.44, 0, 0.56, 0, cyanMat);
+  } else if (character.outfitStyle === 'plaid') {
+    addBox(bodyRoot, 0.68, 0.07, 0.44, 0, 0.86, 0, darkMat);
+    addBox(bodyRoot, 0.68, 0.07, 0.44, 0, 0.66, 0, darkMat);
+    addBox(bodyRoot, 0.08, 0.66, 0.44, 0, 0.78, 0, darkMat);
+  } else {
+    // Sweater collar
+    addBox(bodyRoot, 0.44, 0.1, 0.44, 0, 1.09, 0, whiteMat);
+  }
+
+  // Arms
+  const leftArm = new THREE.Group();
+  leftArm.position.set(-0.44, 1.0, 0);
+  addBox(leftArm, 0.2, 0.46, 0.22, 0, -0.18, 0, outfitMat);
+  addBox(leftArm, 0.18, 0.14, 0.18, 0, -0.44, 0, isFurry ? furMat : skinMat);
+  bodyRoot.add(leftArm);
+
+  const rightArm = new THREE.Group();
+  rightArm.position.set(0.44, 1.0, 0);
+  addBox(rightArm, 0.2, 0.46, 0.22, 0, -0.18, 0, outfitMat);
+  addBox(rightArm, 0.18, 0.14, 0.18, 0, -0.44, 0, isFurry ? furMat : skinMat);
+  bodyRoot.add(rightArm);
+
+  // Head Group
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.54, 0);
+  bodyRoot.add(headGroup);
+
+  const headBaseMat = isFurry ? furMat : skinMat;
+  addBox(headGroup, 0.84, 0.76, 0.78, 0, 0, 0, headBaseMat);
+
+  if (isFurry) {
+    // Fluffy cheeks & muzzle
+    addBox(headGroup, 0.94, 0.28, 0.56, 0, -0.12, 0.04, furMat);
+    addBox(headGroup, 0.44, 0.25, 0.22, 0, -0.16, 0.4, skinMat);
+    addBox(headGroup, 0.12, 0.08, 0.06, 0, -0.09, 0.51, darkMat);
+    // Cute head tuft
+    addBox(headGroup, 0.22, 0.12, 0.18, 0, 0.42, 0.16, furMat, [0.2, 0, -0.12]);
+  } else {
+    // Human voxel hair cap & bangs
+    addBox(headGroup, 0.88, 0.24, 0.84, 0, 0.34, -0.02, furMat);
+    addBox(headGroup, 0.88, 0.6, 0.22, 0, 0.08, -0.34, furMat);
+    addBox(headGroup, 0.22, 0.14, 0.1, -0.26, 0.22, 0.41, furMat);
+    addBox(headGroup, 0.26, 0.18, 0.1, 0.05, 0.24, 0.41, furMat);
+    addBox(headGroup, 0.2, 0.14, 0.1, 0.31, 0.22, 0.41, furMat);
+    if (character.hairStyle === 'ahoge') {
+      addBox(headGroup, 0.08, 0.26, 0.08, 0.04, 0.54, 0.06, furMat, [0, 0, -0.35]);
+    } else if (character.hairStyle === 'twintails') {
+      addBox(headGroup, 0.18, 0.58, 0.2, -0.52, -0.04, -0.1, furMat, [0, 0, 0.15]);
+      addBox(headGroup, 0.18, 0.58, 0.2, 0.52, -0.04, -0.1, furMat, [0, 0, -0.15]);
+    } else if (character.hairStyle === 'bob') {
+      addBox(headGroup, 0.14, 0.48, 0.5, -0.45, -0.05, -0.08, furMat);
+      addBox(headGroup, 0.14, 0.48, 0.5, 0.45, -0.05, -0.08, furMat);
+    }
+  }
+
+  addCuteEyes(headGroup, 0.03, 0.4, 0.21, true);
+
+  // Species Ears
+  const earGroup = new THREE.Group();
+  headGroup.add(earGroup);
+  if (character.species === 'fox' || character.species === 'wolf') {
+    const earH = character.species === 'fox' ? 0.42 : 0.36;
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Group();
+      ear.position.set(side * 0.28, 0.38, 0.04);
+      ear.rotation.z = -side * 0.18;
+      addBox(ear, 0.24, earH * 0.55, 0.16, 0, earH * 0.25, 0, furMat);
+      addBox(ear, 0.15, earH * 0.45, 0.13, 0, earH * 0.65, 0, character.species === 'fox' ? darkMat : furMat);
+      addBox(ear, 0.12, earH * 0.42, 0.05, 0, earH * 0.26, 0.07, skinMat);
+      earGroup.add(ear);
+    }
+  } else if (character.species === 'cat') {
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Group();
+      ear.position.set(side * 0.28, 0.38, 0.06);
+      ear.rotation.z = -side * 0.22;
+      addBox(ear, 0.24, 0.22, 0.14, 0, 0.1, 0, furMat);
+      addBox(ear, 0.14, 0.12, 0.12, 0, 0.24, 0, furMat);
+      addBox(ear, 0.12, 0.14, 0.04, 0, 0.1, 0.07, skinMat);
+      earGroup.add(ear);
+    }
+  } else if (character.species === 'bunny') {
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Group();
+      ear.position.set(side * 0.22, 0.38, 0.02);
+      ear.rotation.z = side === 1 ? -0.22 : 0.08;
+      ear.rotation.x = side === 1 ? 0.16 : 0;
+      addBox(ear, 0.2, 0.62, 0.14, 0, 0.31, 0, furMat);
+      addBox(ear, 0.1, 0.46, 0.04, 0, 0.3, 0.07, skinMat);
+      earGroup.add(ear);
+    }
+  } else if (character.species === 'bear' || character.species === 'panda') {
+    const earMat = character.species === 'panda' ? makeMat(0x1e293b) : furMat;
+    const innerEarMat = character.species === 'panda' ? makeMat(0x334155) : skinMat;
+    for (const side of [-1, 1]) {
+      addBox(earGroup, 0.26, 0.24, 0.16, side * 0.36, 0.36, 0, earMat);
+      addBox(earGroup, 0.14, 0.14, 0.05, side * 0.36, 0.36, 0.08, innerEarMat);
+    }
+  } else if (character.species === 'dragon') {
+    const hornMat = makeMat(0xf59e0b, { metalness: 0.35, roughness: 0.35 });
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Group();
+      horn.position.set(side * 0.26, 0.38, 0.04);
+      horn.rotation.z = -side * 0.32;
+      addBox(horn, 0.14, 0.26, 0.14, 0, 0.13, 0, hornMat);
+      addBox(horn, 0.1, 0.2, 0.1, side * 0.04, 0.32, -0.02, goldMat);
+      earGroup.add(horn);
+    }
+  } else if (character.species === 'deer') {
+    const antlerMat = makeMat(0x92400e, { roughness: 0.7 });
+    for (const side of [-1, 1]) {
+      const antler = new THREE.Group();
+      antler.position.set(side * 0.24, 0.4, 0.02);
+      addBox(antler, 0.08, 0.48, 0.08, 0, 0.24, 0, antlerMat, [0, 0, -side * 0.16]);
+      addBox(antler, 0.07, 0.24, 0.07, side * 0.14, 0.32, 0, antlerMat, [0, 0, -side * 0.55]);
+      addBox(antler, 0.18, 0.12, 0.08, side * 0.22, -0.08, 0, furMat, [0, 0, -side * 0.2]);
+      earGroup.add(antler);
+    }
+  }
+
+  // Accessories
+  if (character.accessory === 'crown') {
+    addBox(headGroup, 0.36, 0.12, 0.32, 0, 0.45, 0.06, goldMat);
+    addBox(headGroup, 0.08, 0.14, 0.08, -0.14, 0.56, 0.16, goldMat);
+    addBox(headGroup, 0.09, 0.18, 0.09, 0, 0.58, 0.16, goldMat);
+    addBox(headGroup, 0.08, 0.14, 0.08, 0.14, 0.56, 0.16, goldMat);
+    addBox(headGroup, 0.07, 0.07, 0.05, 0, 0.46, 0.23, makeMat(0xf43f5e, { emissive: 0xe11d48, emissiveIntensity: 0.7 }));
+  } else if (character.accessory === 'glasses') {
+    const frameMat = makeMat(0x1e293b, { metalness: 0.6, roughness: 0.25 });
+    const lensMat = makeMat(0xbae6fd, { transparent: true, opacity: 0.45, roughness: 0.1 });
+    for (const side of [-1, 1]) {
+      addBox(headGroup, 0.26, 0.18, 0.05, side * 0.21, 0.03, 0.43, frameMat);
+      addBox(headGroup, 0.2, 0.12, 0.06, side * 0.21, 0.03, 0.43, lensMat);
+    }
+    addBox(headGroup, 0.18, 0.04, 0.05, 0, 0.04, 0.43, frameMat);
+  } else if (character.accessory === 'goggles') {
+    const frameMat = makeMat(0x0f172a, { metalness: 0.6, roughness: 0.25 });
+    const visorMat = makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 0.65, roughness: 0.15 });
+    for (const side of [-1, 1]) {
+      addBox(headGroup, 0.28, 0.19, 0.08, side * 0.2, 0.04, 0.44, frameMat);
+      addBox(headGroup, 0.22, 0.13, 0.09, side * 0.2, 0.04, 0.44, visorMat);
+    }
+    addBox(headGroup, 0.16, 0.06, 0.07, 0, 0.04, 0.44, frameMat);
+  } else if (character.accessory === 'bow') {
+    const bowMat = makeMat(0xf43f5e, { roughness: 0.4 });
+    addBox(headGroup, 0.18, 0.14, 0.08, 0.22, 0.42, 0.26, bowMat, [0, 0, 0.22]);
+    addBox(headGroup, 0.18, 0.14, 0.08, 0.36, 0.38, 0.26, bowMat, [0, 0, -0.22]);
+    addBox(headGroup, 0.09, 0.09, 0.1, 0.29, 0.4, 0.27, makeMat(0xfda4af));
+  } else if (character.accessory === 'headphones' || character.accessory === 'catphones') {
+    const isCatHp = character.accessory === 'catphones';
+    const hpMat = makeMat(isCatHp ? 0x1e293b : 0x38bdf8, { metalness: 0.4, roughness: 0.3 });
+    const glowMat = makeMat(0xf472b6, { emissive: 0xec4899, emissiveIntensity: 0.65 });
+    addTorus(headGroup, 0.48, 0.045, 0, 0.04, 0, hpMat, [0, 0, 0], Math.PI);
+    addBox(headGroup, 0.12, 0.28, 0.24, -0.48, 0.02, 0, isCatHp ? makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 0.5 }) : hpMat);
+    addBox(headGroup, 0.12, 0.28, 0.24, 0.48, 0.02, 0, isCatHp ? makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 0.5 }) : hpMat);
+    if (isCatHp) {
+      for (const side of [-1, 1]) {
+        addBox(headGroup, 0.14, 0.16, 0.08, side * 0.28, 0.5, 0, hpMat);
+        addBox(headGroup, 0.08, 0.1, 0.09, side * 0.28, 0.5, 0.01, glowMat);
+      }
+    }
+  } else if (character.accessory === 'scarf') {
+    const scarfMat = makeMat(0xdc2626, { roughness: 0.7 });
+    addBox(headGroup, 0.62, 0.14, 0.56, 0, -0.4, 0.02, scarfMat);
+    addBox(headGroup, 0.16, 0.34, 0.08, 0.18, -0.58, 0.28, scarfMat);
+  } else if (character.accessory === 'wings') {
+    const wingMat = makeMat(0xf8fafc, { emissive: 0xe0f2fe, emissiveIntensity: 0.25 });
+    for (const side of [-1, 1]) {
+      addBox(bodyRoot, 0.42, 0.24, 0.08, side * 0.48, 0.92, -0.22, wingMat, [0, -side * 0.25, side * 0.18]);
+      addBox(bodyRoot, 0.3, 0.18, 0.08, side * 0.42, 0.74, -0.22, makeMat(0xbae6fd), [0, -side * 0.25, side * 0.1]);
+    }
+  } else if (character.accessory === 'wizardHat') {
+    const hatMat = makeMat(0x312e81, { roughness: 0.65 });
+    addCyl(headGroup, 0.62, 0.66, 0.07, 12, 0, 0.42, 0, hatMat);
+    addCyl(headGroup, 0.05, 0.38, 0.66, 10, 0, 0.76, -0.04, hatMat, [-0.14, 0, 0.08]);
+    addTorus(headGroup, 0.37, 0.035, 0, 0.47, 0, goldMat, [Math.PI / 2, 0, 0]);
+  } else if (character.accessory === 'flower') {
+    const petalMat = makeMat(0xfde047, { emissive: 0xf59e0b, emissiveIntensity: 0.25 });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      addBox(headGroup, 0.1, 0.06, 0.1, 0.22 + Math.cos(a) * 0.09, 0.44, 0.18 + Math.sin(a) * 0.09, petalMat);
+    }
+    addBox(headGroup, 0.09, 0.08, 0.09, 0.22, 0.45, 0.18, makeMat(0xf97316));
+  }
+
+  // Fluffy Wagging Tail
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.56, -0.22);
+  bodyRoot.add(tailPivot);
+
+  if (character.species === 'fox' || character.species === 'wolf') {
+    addBox(tailPivot, 0.3, 0.3, 0.48, 0, 0.06, -0.24, furMat, [0.35, 0, 0]);
+    addBox(tailPivot, 0.34, 0.34, 0.34, 0, 0.24, -0.52, whiteMat, [0.55, 0, 0]);
+  } else if (character.species === 'cat') {
+    addBox(tailPivot, 0.14, 0.14, 0.42, 0, 0.06, -0.2, furMat, [0.35, 0, 0]);
+    addBox(tailPivot, 0.13, 0.34, 0.13, 0, 0.26, -0.4, furMat, [-0.2, 0, 0]);
+  } else if (character.species === 'dragon') {
+    addBox(tailPivot, 0.18, 0.18, 0.52, 0, 0.06, -0.26, furMat, [0.25, 0, 0]);
+    addBox(tailPivot, 0.22, 0.22, 0.22, 0, 0.18, -0.54, goldMat, [0.4, 0, 0]);
+  } else if (
+    character.species === 'bunny' ||
+    character.species === 'bear' ||
+    character.species === 'panda' ||
+    character.species === 'deer'
+  ) {
+    const puffMat =
+      character.species === 'bunny' || character.species === 'deer'
+        ? whiteMat
+        : character.species === 'panda'
+        ? makeMat(0x1e293b)
+        : furMat;
+    addSphere(tailPivot, 0.2, 0, 0.04, -0.14, puffMat);
+  } else {
+    // Cozy traveler mini backpack for human
+    addBox(tailPivot, 0.44, 0.44, 0.2, 0, 0.22, -0.06, makeMat(0x92400e));
+    addBox(tailPivot, 0.46, 0.1, 0.22, 0, 0.38, -0.06, goldMat);
+  }
+
+  const animateHalo = addRarityHalo(root, 'avatar');
+
+  return {
+    group: root,
+    animate: (t) => {
+      bodyRoot.position.y = Math.sin(t * 2.4) * 0.045;
+      headGroup.rotation.z = Math.sin(t * 1.6) * 0.04;
+      leftArm.rotation.x = Math.sin(t * 2.4) * 0.12;
+      rightArm.rotation.x = -Math.sin(t * 2.4) * 0.12;
+      if (isFurry) {
+        tailPivot.rotation.y = Math.sin(t * 5.2) * 0.34;
+        earGroup.rotation.x = Math.sin(t * 3.1) * 0.05;
+      }
+      animateHalo(t);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Builder 1: Mysterious Locked Crystal Silhouette (Unowned Gacha)
+// ---------------------------------------------------------------------------
+
+function buildLockedCrystalFigurine(rarity: RarityTier): FigurineBuildResult {
+  const root = new THREE.Group();
+  const crystalGroup = new THREE.Group();
+  root.add(crystalGroup);
+
+  const rarityColor = new THREE.Color(TOWN_RARITY_META[rarity].color);
+  const darkFrostMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1e1b2e,
+    emissive: rarityColor,
+    emissiveIntensity: 0.24,
+    roughness: 0.22,
+    metalness: 0.2,
+    transparent: true,
+    opacity: 0.78,
+    transmission: 0.28,
+  });
+  const coreMat = makeMat(rarityColor, {
+    emissive: rarityColor,
+    emissiveIntensity: 0.9,
+    transparent: true,
+    opacity: 0.75,
+  });
+
+  // Main faceted crystal spire
+  const mainCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), darkFrostMat);
+  mainCrystal.position.set(0, 1.08, 0);
+  mainCrystal.scale.set(0.95, 1.38, 0.95);
+  mainCrystal.castShadow = true;
+  crystalGroup.add(mainCrystal);
+
+  // Inner mystery "?" voxel glyph
+  const qGroup = new THREE.Group();
+  qGroup.position.set(0, 1.1, 0);
+  addBox(qGroup, 0.28, 0.09, 0.09, 0, 0.26, 0, coreMat);
+  addBox(qGroup, 0.09, 0.16, 0.09, 0.1, 0.14, 0, coreMat);
+  addBox(qGroup, 0.16, 0.09, 0.09, 0.04, 0.04, 0, coreMat);
+  addBox(qGroup, 0.09, 0.12, 0.09, 0, -0.05, 0, coreMat);
+  addBox(qGroup, 0.1, 0.1, 0.1, 0, -0.24, 0, coreMat);
+  crystalGroup.add(qGroup);
+
+  // Orbiting frosted shards
+  const shards: THREE.Mesh[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), darkFrostMat);
+    shard.position.set(Math.cos(a) * 0.95, 0.85 + (i % 3) * 0.25, Math.sin(a) * 0.95);
+    shard.scale.set(0.7, 1.4, 0.7);
+    root.add(shard);
+    shards.push(shard);
+  }
+
+  return {
+    group: root,
+    animate: (t) => {
+      crystalGroup.position.y = Math.sin(t * 2.1) * 0.08;
+      mainCrystal.rotation.y = t * 0.4;
+      qGroup.rotation.y = -t * 0.8;
+      darkFrostMat.emissiveIntensity = 0.2 + Math.sin(t * 3.2) * 0.12;
+      shards.forEach((s, i) => {
+        const a = t * 0.75 + (i / shards.length) * Math.PI * 2;
+        s.position.set(
+          Math.cos(a) * 0.96,
+          0.95 + Math.sin(t * 2.4 + i) * 0.22,
+          Math.sin(a) * 0.96
+        );
+        s.rotation.y = t * 1.5;
+      });
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Builder 2: All 16 Distinct Owned Gacha Collectibles
+// ---------------------------------------------------------------------------
+
+function buildGachaFigurine(item: GachaItemDef): FigurineBuildResult {
+  const root = new THREE.Group();
+  const main = new THREE.Group();
+  root.add(main);
+
+  let customAnimate: (t: number, dt: number) => void = (t) => {
+    main.position.y = Math.sin(t * 2.2) * 0.04;
+  };
+
+  switch (item.id) {
+    // 1. 樱花温泉小鸭
+    case 'sakura_onsen_duck': {
+      const woodMat = makeMat(0x92400e, { roughness: 0.7 });
+      const waterMat = makeMat(0x38bdf8, {
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.35,
+        roughness: 0.15,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const duckMat = makeMat(0xfacc15, { roughness: 0.45 });
+      const billMat = makeMat(0xf97316, { roughness: 0.4 });
+      const petalMat = makeMat(0xf9a8d4, { emissive: 0xf472b6, emissiveIntensity: 0.25 });
+
+      // Mini hinoki tub base & rippling hot spring water
+      addCyl(root, 0.92, 0.84, 0.28, 16, 0, 0.14, 0, woodMat);
+      addCyl(root, 0.84, 0.84, 0.06, 16, 0, 0.27, 0, waterMat);
+      addTorus(root, 0.89, 0.04, 0, 0.27, 0, makeMat(0xd97706, { metalness: 0.5 }), [Math.PI / 2, 0, 0]);
+
+      // Plump voxel bath duck
+      const duck = new THREE.Group();
+      duck.position.set(0, 0.26, 0);
+      addBox(duck, 0.82, 0.54, 0.96, 0, 0.28, -0.04, duckMat);
+      addBox(duck, 0.94, 0.26, 0.54, 0, 0.3, -0.06, duckMat); // wings
+      addBox(duck, 0.28, 0.24, 0.24, 0, 0.5, -0.52, duckMat, [0.45, 0, 0]); // tail
+      addBox(duck, 0.62, 0.56, 0.6, 0, 0.78, 0.2, duckMat); // head
+      addBox(duck, 0.32, 0.13, 0.22, 0, 0.71, 0.56, billMat); // bill
+      addCuteEyes(duck, 0.82, 0.51, 0.17, true);
+
+      // Sakura blossom perched on head
+      const flower = new THREE.Group();
+      flower.position.set(0.06, 1.1, 0.22);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        addBox(flower, 0.14, 0.05, 0.16, Math.cos(a) * 0.13, 0, Math.sin(a) * 0.13, petalMat, [0, -a, 0]);
+      }
+      addBox(flower, 0.09, 0.07, 0.09, 0, 0.02, 0, makeMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.4 }));
+      duck.add(flower);
+      main.add(duck);
+
+      customAnimate = (t) => {
+        duck.position.y = 0.26 + Math.sin(t * 2.8) * 0.05;
+        duck.rotation.z = Math.sin(t * 2.1) * 0.05;
+        flower.rotation.y = t * 0.8;
+      };
+      break;
+    }
+
+    // 2. 宇治抹茶猫杯
+    case 'uji_matcha_cat_mug': {
+      const ceramicMat = makeMat(0xfefce8, { roughness: 0.25, metalness: 0.05 });
+      const matchaMat = makeMat(0x65a30d, { emissive: 0x3f6212, emissiveIntensity: 0.25, roughness: 0.3 });
+      const foamMat = makeMat(0xecfccb, { roughness: 0.5 });
+      const earInnerMat = makeMat(0xf9a8d4, { roughness: 0.45 });
+      const whiskerMat = makeMat(0x3f2314);
+      const steamMat = makeMat(0xffffff, { transparent: true, opacity: 0.48, emissive: 0xfef9c3, emissiveIntensity: 0.25 });
+
+      addCyl(main, 0.62, 0.54, 1.05, 16, 0, 0.54, 0, ceramicMat);
+      addCyl(main, 0.54, 0.54, 0.06, 16, 0, 1.04, 0, matchaMat);
+      // Matcha swirl latte art
+      addTorus(main, 0.24, 0.04, 0, 1.08, 0, foamMat, [Math.PI / 2, 0, 0]);
+      addSphere(main, 0.09, 0, 1.09, 0, foamMat);
+      // C-handle
+      addTorus(main, 0.3, 0.075, 0.62, 0.56, 0, ceramicMat, [0, 0, -Math.PI / 2], Math.PI);
+      // Cat ears on mug rim
+      for (const side of [-1, 1]) {
+        addBox(main, 0.22, 0.24, 0.14, side * 0.36, 1.15, 0.08, ceramicMat, [0, 0, -side * 0.22]);
+        addBox(main, 0.11, 0.14, 0.05, side * 0.36, 1.14, 0.15, earInnerMat, [0, 0, -side * 0.22]);
+      }
+      // Cat face & whiskers on cup front
+      addCuteEyes(main, 0.62, 0.58, 0.2, true);
+      addBox(main, 0.08, 0.06, 0.04, 0, 0.53, 0.59, earInnerMat);
+      for (const side of [-1, 1]) {
+        addBox(main, 0.18, 0.025, 0.03, side * 0.35, 0.54, 0.55, whiskerMat, [0, -side * 0.35, side * 0.1]);
+        addBox(main, 0.18, 0.025, 0.03, side * 0.35, 0.47, 0.55, whiskerMat, [0, -side * 0.35, -side * 0.08]);
+      }
+      // Rising steam puffs
+      const steams: THREE.Mesh[] = [];
+      for (let i = 0; i < 4; i++) {
+        const puff = addBox(main, 0.14, 0.14, 0.14, (i - 1.5) * 0.14, 1.25 + i * 0.18, 0, steamMat);
+        puff.castShadow = false;
+        steams.push(puff);
+      }
+
+      customAnimate = (t) => {
+        steams.forEach((s, i) => {
+          const cycle = (t * 0.7 + i * 0.25) % 1;
+          s.position.y = 1.15 + cycle * 0.72;
+          s.position.x = Math.sin(t * 2 + i * 1.4) * 0.18;
+          const sc = Math.sin(cycle * Math.PI) * 1.15;
+          s.scale.setScalar(Math.max(0.01, sc));
+        });
+      };
+      break;
+    }
+
+    // 3. 福瑞鲷鱼烧挂坠
+    case 'furry_taiyaki_charm': {
+      const pastryMat = makeMat(0xd97706, { roughness: 0.65 });
+      const crispMat = makeMat(0x92400e, { roughness: 0.7 });
+      const beanMat = makeMat(0x7f1d1d, { roughness: 0.45 });
+      const goldMat = makeMat(0xfbbf24, { metalness: 0.85, roughness: 0.2 });
+
+      const fish = new THREE.Group();
+      fish.position.set(0, 0.88, 0);
+      // Plump taiyaki body
+      addBox(fish, 1.05, 0.72, 0.34, -0.05, 0, 0, pastryMat);
+      addBox(fish, 0.76, 0.88, 0.28, -0.05, 0, 0, pastryMat);
+      // Tail fin
+      addBox(fish, 0.38, 0.58, 0.18, 0.58, 0, 0, pastryMat, [0, 0, 0.1]);
+      addBox(fish, 0.26, 0.36, 0.14, 0.74, 0.16, 0, pastryMat, [0, 0, -0.35]);
+      addBox(fish, 0.26, 0.36, 0.14, 0.74, -0.16, 0, pastryMat, [0, 0, 0.35]);
+      // Waffle scale pattern ridges
+      for (let i = -2; i <= 2; i++) {
+        addBox(fish, 0.05, 0.62, 0.37, i * 0.17 - 0.05, 0, 0, crispMat);
+      }
+      for (let j = -1; j <= 1; j++) {
+        addBox(fish, 0.9, 0.05, 0.37, -0.05, j * 0.22, 0, crispMat);
+      }
+      // Peeking sweet red bean paste
+      addBox(fish, 0.22, 0.26, 0.24, -0.56, -0.04, 0, beanMat);
+      // Cute kawaii eyes on front face
+      const eyeMat = makeMat(0x18181b);
+      addBox(fish, 0.1, 0.1, 0.06, -0.32, 0.12, 0.18, eyeMat);
+      addBox(fish, 0.1, 0.1, 0.06, -0.32, 0.12, -0.18, eyeMat);
+      // Keyring charm loop & red bead
+      addTorus(fish, 0.18, 0.035, 0, 0.62, 0, goldMat, [0, 0, 0]);
+      addSphere(fish, 0.09, -0.18, 0.66, 0, makeMat(0xf43f5e, { roughness: 0.2 }));
+      main.add(fish);
+
+      customAnimate = (t) => {
+        fish.position.y = 0.92 + Math.sin(t * 2.5) * 0.07;
+        fish.rotation.z = Math.sin(t * 1.8) * 0.09;
+      };
+      break;
+    }
+
+    // 4. 森林站车票书签
+    case 'forest_ticket_bookmark': {
+      const cardMat = makeMat(0xfef3c7, { roughness: 0.6 });
+      const forestMat = makeMat(0x15803d, { roughness: 0.55 });
+      const goldMat = makeMat(0xfbbf24, { metalness: 0.7, roughness: 0.25 });
+      const trainBlack = makeMat(0x1e293b, { roughness: 0.4 });
+      const trainRed = makeMat(0xdc2626, { roughness: 0.45 });
+      const tasselMat = makeMat(0xe11d48, { roughness: 0.55 });
+
+      const ticket = new THREE.Group();
+      ticket.position.set(0, 0.92, 0);
+      ticket.rotation.z = -0.08;
+      // Ticket card body
+      addBox(ticket, 1.38, 0.84, 0.08, 0, 0, 0, cardMat);
+      addBox(ticket, 1.28, 0.72, 0.09, 0, 0, 0, forestMat);
+      addBox(ticket, 1.16, 0.58, 0.1, 0, 0, 0, cardMat);
+      // Embossed 3D mini steam train silhouette
+      addBox(ticket, 0.58, 0.26, 0.14, -0.06, -0.06, 0.04, trainBlack);
+      addBox(ticket, 0.26, 0.34, 0.16, 0.24, 0.0, 0.04, trainRed);
+      addCyl(ticket, 0.06, 0.05, 0.22, 8, -0.24, 0.15, 0.04, goldMat);
+      addSphere(ticket, 0.08, -0.26, 0.32, 0.05, makeMat(0xffffff, { transparent: true, opacity: 0.85 }));
+      for (const wx of [-0.26, -0.04, 0.22]) {
+        addCyl(ticket, 0.09, 0.09, 0.08, 10, wx, -0.2, 0.09, goldMat, [Math.PI / 2, 0, 0]);
+      }
+      // Corner crimson bookmark tassel
+      addTorus(ticket, 0.09, 0.025, 0.58, 0.34, 0.02, goldMat);
+      addCyl(ticket, 0.04, 0.11, 0.44, 8, 0.62, 0.06, 0.02, tasselMat);
+      main.add(ticket);
+
+      customAnimate = (t) => {
+        ticket.position.y = 0.94 + Math.sin(t * 2.1) * 0.06;
+        ticket.rotation.z = -0.08 + Math.sin(t * 1.5) * 0.05;
+      };
+      break;
+    }
+
+    // 5. 像素胡萝卜抱枕
+    case 'pixel_carrot_plush': {
+      const orangeMat = makeMat(0xf97316, { roughness: 0.72 });
+      const stripeMat = makeMat(0xea580c, { roughness: 0.75 });
+      const leafMat = makeMat(0x22c55e, { roughness: 0.65 });
+      const leafBright = makeMat(0x4ade80, { roughness: 0.65 });
+
+      const carrot = new THREE.Group();
+      // Stepped voxel plush carrot body
+      addBox(carrot, 0.32, 0.22, 0.32, 0, 0.15, 0, orangeMat);
+      addBox(carrot, 0.52, 0.28, 0.46, 0, 0.38, 0, orangeMat);
+      addBox(carrot, 0.68, 0.34, 0.56, 0, 0.68, 0, orangeMat);
+      addBox(carrot, 0.78, 0.36, 0.62, 0, 1.0, 0, orangeMat);
+      addBox(carrot, 0.62, 0.18, 0.5, 0, 1.24, 0, orangeMat);
+      // Seam stripes
+      addBox(carrot, 0.72, 0.05, 0.59, 0, 0.66, 0, stripeMat);
+      addBox(carrot, 0.56, 0.05, 0.49, 0, 0.4, 0, stripeMat);
+      // Kawaii face
+      addCuteEyes(carrot, 0.98, 0.32, 0.16, true);
+      // Lush leafy crown
+      addBox(carrot, 0.16, 0.48, 0.16, 0, 1.52, 0, leafMat);
+      addBox(carrot, 0.15, 0.42, 0.15, -0.18, 1.46, 0.06, leafBright, [0.1, 0, 0.38]);
+      addBox(carrot, 0.15, 0.42, 0.15, 0.18, 1.46, -0.06, leafBright, [-0.1, 0, -0.38]);
+      addBox(carrot, 0.14, 0.36, 0.14, 0.04, 1.44, 0.18, leafMat, [0.35, 0, 0]);
+      addBox(carrot, 0.14, 0.36, 0.14, -0.04, 1.44, -0.18, leafMat, [-0.35, 0, 0]);
+      main.add(carrot);
+
+      customAnimate = (t) => {
+        carrot.position.y = Math.abs(Math.sin(t * 2.6)) * 0.07;
+        carrot.rotation.z = Math.sin(t * 2.6) * 0.06;
+      };
+      break;
+    }
+
+    // 6. 柯基教官公仔
+    case 'corgi_instructor_doll': {
+      const tanMat = makeMat(0xd97706, { roughness: 0.6 });
+      const whiteMat = makeMat(0xfffbeb, { roughness: 0.58 });
+      const capMat = makeMat(0x1e3a8a, { roughness: 0.45 });
+      const goldMat = makeMat(0xfbbf24, { metalness: 0.75, roughness: 0.2 });
+      const silverMat = makeMat(0xe2e8f0, { metalness: 0.85, roughness: 0.18 });
+      const redMat = makeMat(0xef4444);
+
+      const corgi = new THREE.Group();
+      // Short stubby legs
+      for (const sx of [-0.26, 0.26]) {
+        for (const sz of [-0.32, 0.32]) {
+          addBox(corgi, 0.2, 0.24, 0.2, sx, 0.12, sz, whiteMat);
+        }
+      }
+      // Iconic loaf body & fluffy white chest
+      addBox(corgi, 0.74, 0.52, 0.98, 0, 0.48, -0.04, tanMat);
+      addBox(corgi, 0.76, 0.24, 0.94, 0, 0.34, -0.02, whiteMat);
+      addBox(corgi, 0.54, 0.38, 0.16, 0, 0.5, 0.44, whiteMat); // chest fluff
+      // Cute peach-shaped corgi butt puff
+      addSphere(corgi, 0.16, 0, 0.56, -0.54, whiteMat);
+
+      // Head
+      const head = new THREE.Group();
+      head.position.set(0, 0.98, 0.34);
+      addBox(head, 0.68, 0.58, 0.62, 0, 0, 0, tanMat);
+      addBox(head, 0.42, 0.26, 0.22, 0, -0.11, 0.34, whiteMat); // muzzle
+      addBox(head, 0.12, 0.08, 0.06, 0, -0.05, 0.46, makeMat(0x18181b));
+      addCuteEyes(head, 0.04, 0.32, 0.18, true);
+      // Big perky corgi ears
+      for (const side of [-1, 1]) {
+        addBox(head, 0.24, 0.36, 0.12, side * 0.28, 0.36, -0.02, tanMat, [0, 0, -side * 0.22]);
+        addBox(head, 0.13, 0.24, 0.04, side * 0.28, 0.35, 0.05, makeMat(0xfda4af), [0, 0, -side * 0.22]);
+      }
+      // Instructor cap with gold emblem
+      addBox(head, 0.52, 0.18, 0.48, 0, 0.38, 0.04, capMat);
+      addBox(head, 0.54, 0.05, 0.24, 0, 0.29, 0.32, makeMat(0x0f172a));
+      addBox(head, 0.12, 0.1, 0.05, 0, 0.4, 0.29, goldMat);
+      corgi.add(head);
+
+      // Red lanyard & shiny silver whistle
+      addTorus(corgi, 0.24, 0.028, 0, 0.72, 0.34, redMat, [Math.PI / 2 + 0.4, 0, 0]);
+      addBox(corgi, 0.12, 0.09, 0.2, 0, 0.54, 0.56, silverMat);
+      main.add(corgi);
+
+      customAnimate = (t) => {
+        head.rotation.z = Math.sin(t * 2.8) * 0.07;
+        corgi.position.y = Math.abs(Math.sin(t * 3.2)) * 0.04;
+      };
+      break;
+    }
+
+    // 7. 东东小狐狸手办
+    case 'dongdong_fox_figure': {
+      const foxOrange = makeMat(0xea580c, { roughness: 0.55 });
+      const creamMat = makeMat(0xfff7ed, { roughness: 0.55 });
+      const darkTip = makeMat(0x27272a, { roughness: 0.5 });
+      const scarfMat = makeMat(0xdc2626, { roughness: 0.6 });
+      const goldMat = makeMat(0xfbbf24, { metalness: 0.7, roughness: 0.25 });
+
+      const fox = new THREE.Group();
+      // Base mat
+      addCyl(fox, 0.72, 0.78, 0.1, 14, 0, 0.05, 0, makeMat(0x78350f));
+      // Seated fox body
+      addBox(fox, 0.62, 0.62, 0.56, 0, 0.42, 0.02, foxOrange);
+      addBox(fox, 0.42, 0.48, 0.12, 0, 0.42, 0.28, creamMat);
+      // Paws
+      addBox(fox, 0.18, 0.16, 0.28, -0.22, 0.18, 0.32, darkTip);
+      addBox(fox, 0.18, 0.16, 0.28, 0.22, 0.18, 0.32, darkTip);
+      // Cozy red cabin scarf + gold acorn pendant
+      addBox(fox, 0.68, 0.14, 0.6, 0, 0.74, 0.02, scarfMat);
+      addBox(fox, 0.16, 0.32, 0.08, 0.22, 0.56, 0.34, scarfMat, [0, 0, -0.15]);
+      addSphere(fox, 0.07, 0, 0.68, 0.34, goldMat);
+
+      // Head
+      const head = new THREE.Group();
+      head.position.set(0, 1.12, 0.06);
+      addBox(head, 0.78, 0.66, 0.68, 0, 0, 0, foxOrange);
+      addBox(head, 0.88, 0.24, 0.46, 0, -0.12, 0.05, creamMat);
+      addBox(head, 0.34, 0.2, 0.22, 0, -0.13, 0.4, creamMat);
+      addBox(head, 0.11, 0.08, 0.05, 0, -0.07, 0.52, darkTip);
+      addCuteEyes(head, 0.04, 0.35, 0.2, true);
+      // Tall dark-tipped fox ears
+      for (const side of [-1, 1]) {
+        addBox(head, 0.24, 0.3, 0.16, side * 0.26, 0.42, 0, foxOrange, [0, 0, -side * 0.16]);
+        addBox(head, 0.16, 0.2, 0.14, side * 0.3, 0.6, 0, darkTip, [0, 0, -side * 0.16]);
+        addBox(head, 0.12, 0.22, 0.04, side * 0.26, 0.42, 0.09, creamMat, [0, 0, -side * 0.16]);
+      }
+      fox.add(head);
+
+      // Extra-fluffy curled tail wrapping around base
+      const tail = new THREE.Group();
+      tail.position.set(0, 0.32, -0.26);
+      addBox(tail, 0.38, 0.36, 0.62, 0.14, 0.06, -0.24, foxOrange, [0.25, -0.4, 0]);
+      addBox(tail, 0.44, 0.42, 0.44, 0.44, 0.22, -0.32, creamMat, [0.35, -0.7, 0]);
+      fox.add(tail);
+      main.add(fox);
+
+      customAnimate = (t) => {
+        tail.rotation.y = Math.sin(t * 4.2) * 0.2;
+        head.rotation.z = Math.sin(t * 2.0) * 0.05;
+      };
+      break;
+    }
+
+    // 8. 猛鬼猎梦者Q版挂件
+    case 'dream_hunter_chibi_charm': {
+      const cloakMat = makeMat(0x312e81, { roughness: 0.55 });
+      const darkCloak = makeMat(0x1e1b4b, { roughness: 0.6 });
+      const glowEye = makeMat(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1.5 });
+      const wispMat = makeMat(0xc084fc, { emissive: 0xa855f7, emissiveIntensity: 1.3 });
+      const clawMat = makeMat(0xe0e7ff, { roughness: 0.4 });
+
+      const ghost = new THREE.Group();
+      ghost.position.set(0, 0.35, 0);
+      // Floating scalloped ghostly robe
+      addCyl(ghost, 0.34, 0.58, 0.72, 8, 0, 0.42, 0, cloakMat);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        addBox(ghost, 0.2, 0.18, 0.2, Math.cos(a) * 0.46, 0.08, Math.sin(a) * 0.46, darkCloak);
+      }
+      // Chibi hooded head
+      addBox(ghost, 0.74, 0.66, 0.68, 0, 1.04, 0, cloakMat);
+      addBox(ghost, 0.56, 0.42, 0.12, 0, 1.0, 0.31, makeMat(0x09090b));
+      // Glowing mischievous eyes
+      addBox(ghost, 0.14, 0.1, 0.06, -0.14, 1.03, 0.37, glowEye, [0, 0, -0.18]);
+      addBox(ghost, 0.14, 0.1, 0.06, 0.14, 1.03, 0.37, glowEye, [0, 0, 0.18]);
+      // Cute dark horns
+      for (const side of [-1, 1]) {
+        addBox(ghost, 0.14, 0.28, 0.14, side * 0.28, 1.46, 0.02, darkCloak, [0, 0, -side * 0.32]);
+      }
+      // Tiny stubby floating claws
+      const leftClaw = addBox(ghost, 0.2, 0.18, 0.24, -0.52, 0.66, 0.24, clawMat);
+      const rightClaw = addBox(ghost, 0.2, 0.18, 0.24, 0.52, 0.66, 0.24, clawMat);
+
+      // Orbiting soul wisp
+      const wisp = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), wispMat);
+      ghost.add(wisp);
+      main.add(ghost);
+
+      customAnimate = (t) => {
+        ghost.position.y = 0.38 + Math.sin(t * 2.8) * 0.12;
+        leftClaw.position.y = 0.66 + Math.sin(t * 4.5) * 0.06;
+        rightClaw.position.y = 0.66 - Math.sin(t * 4.5) * 0.06;
+        wisp.position.set(Math.cos(t * 2.4) * 0.78, 1.15 + Math.sin(t * 3.4) * 0.18, Math.sin(t * 2.4) * 0.78);
+        wisp.rotation.y = t * 3;
+      };
+      break;
+    }
+
+    // 9. 狐狸拉面店招财猫
+    case 'ramen_fox_apron_cat': {
+      const catWhite = makeMat(0xfffbeb, { roughness: 0.5 });
+      const orangeSpot = makeMat(0xf97316, { roughness: 0.55 });
+      const apronRed = makeMat(0xdc2626, { roughness: 0.55 });
+      const bowlMat = makeMat(0x1e293b, { roughness: 0.3 });
+      const brothMat = makeMat(0xfde68a, { emissive: 0xf59e0b, emissiveIntensity: 0.2 });
+
+      const cat = new THREE.Group();
+      // Plump Maneki-neko body
+      addBox(cat, 0.76, 0.72, 0.66, 0, 0.38, 0, catWhite);
+      // Red & white ramen apron
+      addBox(cat, 0.68, 0.52, 0.08, 0, 0.34, 0.35, apronRed);
+      addBox(cat, 0.54, 0.1, 0.09, 0, 0.56, 0.35, catWhite);
+      // Head + hachimaki headband
+      addBox(cat, 0.74, 0.62, 0.64, 0, 1.02, 0, catWhite);
+      addBox(cat, 0.32, 0.24, 0.24, -0.24, 1.16, 0.08, orangeSpot);
+      addBox(cat, 0.78, 0.1, 0.68, 0, 1.24, 0, catWhite);
+      addBox(cat, 0.18, 0.12, 0.06, 0, 1.24, 0.35, apronRed);
+      addCuteEyes(cat, 1.02, 0.33, 0.18, true);
+      // Cat ears
+      for (const side of [-1, 1]) {
+        addBox(cat, 0.22, 0.24, 0.14, side * 0.26, 1.4, 0, side < 0 ? orangeSpot : catWhite, [0, 0, -side * 0.18]);
+      }
+      // Left paw cradling a steaming tonkotsu ramen bowl
+      addBox(cat, 0.2, 0.22, 0.32, -0.44, 0.56, 0.24, catWhite);
+      const bowl = new THREE.Group();
+      bowl.position.set(-0.46, 0.64, 0.44);
+      addCyl(bowl, 0.28, 0.16, 0.2, 12, 0, 0, 0, bowlMat);
+      addCyl(bowl, 0.25, 0.25, 0.04, 12, 0, 0.09, 0, brothMat);
+      addSphere(bowl, 0.07, -0.07, 0.13, 0.04, makeMat(0xf59e0b)); // soft-boiled egg
+      addCyl(bowl, 0.07, 0.07, 0.03, 10, 0.08, 0.12, -0.04, makeMat(0xfda4af)); // naruto
+      addBox(bowl, 0.03, 0.03, 0.42, 0.05, 0.16, 0.04, makeMat(0x92400e), [0.15, 0.4, 0]);
+      cat.add(bowl);
+
+      // Right beckoning paw (animated!)
+      const beckonPaw = new THREE.Group();
+      beckonPaw.position.set(0.46, 0.68, 0.1);
+      addBox(beckonPaw, 0.2, 0.44, 0.2, 0, 0.2, 0.04, catWhite);
+      addBox(beckonPaw, 0.16, 0.12, 0.06, 0, 0.38, 0.14, makeMat(0xfda4af));
+      cat.add(beckonPaw);
+      main.add(cat);
+
+      customAnimate = (t) => {
+        beckonPaw.rotation.x = -0.25 + Math.sin(t * 4.2) * 0.38;
+      };
+      break;
+    }
+
+    // 10. 绒兔小夜灯
+    case 'starlight_bunny_lamp': {
+      const bunnyMat = makeMat(0xfff1f2, { roughness: 0.45 });
+      const earPink = makeMat(0xf9a8d4, { roughness: 0.5 });
+      const moonMat = makeMat(0xfef08a, {
+        emissive: 0xfbbf24,
+        emissiveIntensity: 1.15,
+        roughness: 0.25,
+      });
+
+      const lamp = new THREE.Group();
+      // Glowing crescent moon
+      const moon = addTorus(lamp, 0.68, 0.16, -0.1, 0.88, -0.06, moonMat, [0, 0, 0.65], Math.PI * 1.32);
+      // Warm night-lamp glow light
+      const lampGlow = new THREE.PointLight(0xfde047, 1.4, 4.2);
+      lampGlow.position.set(0, 0.9, 0.3);
+      lamp.add(lampGlow);
+
+      // Cute bunny hugging the crescent moon
+      addBox(lamp, 0.48, 0.48, 0.44, 0.18, 0.38, 0.12, bunnyMat);
+      addBox(lamp, 0.52, 0.46, 0.46, 0.18, 0.8, 0.16, bunnyMat);
+      addCuteEyes(lamp, 0.82, 0.4, 0.13, true);
+      // Long bunny ears
+      for (const side of [-1, 1]) {
+        addBox(lamp, 0.14, 0.46, 0.11, 0.18 + side * 0.14, 1.24, 0.12, bunnyMat, [0, 0, -side * 0.16]);
+        addBox(lamp, 0.07, 0.34, 0.04, 0.18 + side * 0.14, 1.23, 0.18, earPink, [0, 0, -side * 0.16]);
+      }
+      // Hugging arms
+      addBox(lamp, 0.16, 0.14, 0.24, -0.08, 0.5, 0.26, bunnyMat);
+      addBox(lamp, 0.16, 0.14, 0.24, 0.42, 0.5, 0.26, bunnyMat);
+      // Floating mini stars
+      const stars: THREE.Mesh[] = [];
+      for (let i = 0; i < 4; i++) {
+        const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), moonMat);
+        lamp.add(s);
+        stars.push(s);
+      }
+      main.add(lamp);
+
+      customAnimate = (t) => {
+        lamp.position.y = Math.sin(t * 2.0) * 0.05;
+        moonMat.emissiveIntensity = 1.05 + Math.sin(t * 3.0) * 0.22;
+        moon.rotation.z = 0.65 + Math.sin(t * 1.4) * 0.04;
+        stars.forEach((s, i) => {
+          const a = t * 1.1 + (i * Math.PI) / 2;
+          s.position.set(Math.cos(a) * 0.82, 1.15 + Math.sin(t * 2.5 + i) * 0.2, Math.sin(a) * 0.62);
+          s.rotation.y = t * 2.5;
+        });
+      };
+      break;
+    }
+
+    // 11. 云霄龙玩偶
+    case 'terraria_stardust_dragon': {
+      const cyanMat = makeMat(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.65, roughness: 0.3 });
+      const goldMat = makeMat(0xfbbf24, { emissive: 0xd97706, emissiveIntensity: 0.4, metalness: 0.75, roughness: 0.22 });
+      const scaleMat = makeMat(0x0ea5e9, { roughness: 0.35 });
+      const eyeMat = makeMat(0xfef08a, { emissive: 0xfef08a, emissiveIntensity: 1.5 });
+
+      const segments: THREE.Group[] = [];
+      const count = 11;
+      for (let i = 0; i < count; i++) {
+        const seg = new THREE.Group();
+        const progress = i / (count - 1);
+        const angle = progress * Math.PI * 2.35;
+        const radius = 0.56 - progress * 0.14;
+        const y = 0.22 + progress * 1.38;
+        seg.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+        seg.rotation.y = -angle;
+
+        const size = i === count - 1 ? 0.38 : 0.32 - (1 - progress) * 0.08;
+        if (i === count - 1) {
+          // Iconic Dragon Head
+          addBox(seg, 0.44, 0.36, 0.56, 0, 0, 0.06, cyanMat);
+          addBox(seg, 0.34, 0.18, 0.32, 0, -0.05, 0.42, scaleMat); // snout
+          addBox(seg, 0.08, 0.08, 0.08, -0.18, 0.08, 0.32, eyeMat);
+          addBox(seg, 0.08, 0.08, 0.08, 0.18, 0.08, 0.32, eyeMat);
+          // Golden horns & whiskers
+          addBox(seg, 0.08, 0.34, 0.08, -0.18, 0.26, -0.12, goldMat, [-0.45, 0, 0.22]);
+          addBox(seg, 0.08, 0.34, 0.08, 0.18, 0.26, -0.12, goldMat, [-0.45, 0, -0.22]);
+          addBox(seg, 0.36, 0.04, 0.04, -0.28, -0.06, 0.44, goldMat, [0, 0.3, -0.2]);
+          addBox(seg, 0.36, 0.04, 0.04, 0.28, -0.06, 0.44, goldMat, [0, -0.3, 0.2]);
+        } else {
+          // Segmented body + gold spine fin
+          addBox(seg, size, size * 0.9, size * 1.15, 0, 0, 0, i % 2 === 0 ? cyanMat : scaleMat);
+          addBox(seg, 0.06, size * 0.72, size * 0.6, 0, size * 0.58, 0, goldMat);
+          if (i % 3 === 1) {
+            addBox(seg, size * 1.6, 0.06, size * 0.6, 0, 0.05, 0, goldMat);
+          }
+        }
+        main.add(seg);
+        segments.push(seg);
+      }
+
+      customAnimate = (t) => {
+        segments.forEach((seg, i) => {
+          const progress = i / (segments.length - 1);
+          const baseY = 0.22 + progress * 1.38;
+          seg.position.y = baseY + Math.sin(t * 3.2 - i * 0.55) * 0.07;
+        });
+        main.rotation.y = Math.sin(t * 0.8) * 0.25;
+      };
+      break;
+    }
+
+    // 12. 黄金像素奖杯
+    case 'golden_pixel_trophy': {
+      const goldMat = makeMat(0xfbbf24, { metalness: 0.88, roughness: 0.18, emissive: 0xb45309, emissiveIntensity: 0.22 });
+      const brightGold = makeMat(0xfef08a, { metalness: 0.8, roughness: 0.15, emissive: 0xf59e0b, emissiveIntensity: 0.45 });
+      const plinthMat = makeMat(0x271911, { roughness: 0.45 });
+
+      // Plinth & brass nameplate
+      addBox(main, 0.86, 0.2, 0.86, 0, 0.1, 0, plinthMat);
+      addBox(main, 0.68, 0.14, 0.68, 0, 0.27, 0, plinthMat);
+      addBox(main, 0.48, 0.12, 0.05, 0, 0.12, 0.44, goldMat);
+      // Stem
+      addBox(main, 0.26, 0.34, 0.26, 0, 0.5, 0, goldMat);
+      addBox(main, 0.42, 0.1, 0.42, 0, 0.68, 0, brightGold);
+      // Stepped 8-bit chalice cup
+      addBox(main, 0.68, 0.24, 0.68, 0, 0.84, 0, goldMat);
+      addBox(main, 0.84, 0.46, 0.84, 0, 1.18, 0, goldMat);
+      addBox(main, 0.94, 0.1, 0.94, 0, 1.44, 0, brightGold);
+      // Recessed cup interior
+      addBox(main, 0.68, 0.12, 0.68, 0, 1.45, 0, makeMat(0x92400e, { metalness: 0.7 }));
+      // Twin pixel C-handles
+      for (const side of [-1, 1]) {
+        addBox(main, 0.12, 0.44, 0.14, side * 0.62, 1.14, 0, goldMat);
+        addBox(main, 0.22, 0.1, 0.14, side * 0.52, 1.32, 0, goldMat);
+        addBox(main, 0.22, 0.1, 0.14, side * 0.52, 0.96, 0, goldMat);
+      }
+      // Front pixel star emblem
+      addBox(main, 0.24, 0.24, 0.06, 0, 1.16, 0.44, brightGold, [0, 0, Math.PI / 4]);
+      addBox(main, 0.24, 0.24, 0.06, 0, 1.16, 0.44, brightGold);
+
+      // Levitating crown star above cup
+      const topStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), brightGold);
+      topStar.position.set(0, 1.72, 0);
+      main.add(topStar);
+
+      customAnimate = (t) => {
+        topStar.position.y = 1.72 + Math.sin(t * 3.0) * 0.08;
+        topStar.rotation.y = t * 2.0;
+      };
+      break;
+    }
+
+    // 13. 迷你霓虹街机模型
+    case 'mini_neon_arcade_model': {
+      const cabMat = makeMat(0x1e1b4b, { roughness: 0.4, metalness: 0.25 });
+      const neonPink = makeMat(0xf43f5e, { emissive: 0xf43f5e, emissiveIntensity: 1.25 });
+      const neonCyan = makeMat(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 1.2 });
+      const screenMat = makeMat(0x0f172a, { emissive: 0x1d4ed8, emissiveIntensity: 0.65, roughness: 0.15 });
+      const pixelGold = makeMat(0xfde047, { emissive: 0xfacc15, emissiveIntensity: 1.2 });
+
+      // Cabinet base & upper CRT housing
+      addBox(main, 0.86, 0.78, 0.74, 0, 0.39, 0, cabMat);
+      addBox(main, 0.86, 0.84, 0.62, 0, 1.18, -0.06, cabMat);
+      // Marquee glowing header
+      addBox(main, 0.84, 0.22, 0.18, 0, 1.56, 0.24, neonPink);
+      // Neon T-molding side trims
+      for (const side of [-1, 1]) {
+        addBox(main, 0.05, 1.62, 0.06, side * 0.44, 0.81, 0.28, neonCyan);
+      }
+      // CRT screen + tiny glowing pixel spaceship/invader
+      addBox(main, 0.66, 0.52, 0.06, 0, 1.14, 0.25, screenMat, [-0.16, 0, 0]);
+      const invader = addBox(main, 0.16, 0.12, 0.05, 0, 1.18, 0.29, pixelGold, [-0.16, 0, 0]);
+      addBox(main, 0.12, 0.08, 0.05, -0.14, 1.04, 0.31, neonPink, [-0.16, 0, 0]);
+      addBox(main, 0.12, 0.08, 0.05, 0.14, 1.04, 0.31, neonCyan, [-0.16, 0, 0]);
+      // Control deck + animated ball-top joystick + arcade buttons
+      addBox(main, 0.86, 0.12, 0.38, 0, 0.78, 0.34, makeMat(0x312e81));
+      const stickPivot = new THREE.Group();
+      stickPivot.position.set(-0.2, 0.84, 0.36);
+      addCyl(stickPivot, 0.025, 0.025, 0.16, 8, 0, 0.08, 0, makeMat(0xe2e8f0, { metalness: 0.9 }));
+      addSphere(stickPivot, 0.07, 0, 0.18, 0, neonPink);
+      main.add(stickPivot);
+
+      addCyl(main, 0.055, 0.055, 0.04, 10, 0.12, 0.86, 0.34, neonCyan);
+      addCyl(main, 0.055, 0.055, 0.04, 10, 0.26, 0.86, 0.38, pixelGold);
+      // Coin slot
+      addBox(main, 0.26, 0.28, 0.05, 0, 0.42, 0.38, makeMat(0x0f172a));
+      addBox(main, 0.07, 0.1, 0.06, -0.05, 0.45, 0.39, neonPink);
+
+      customAnimate = (t) => {
+        stickPivot.rotation.z = Math.sin(t * 4.5) * 0.28;
+        stickPivot.rotation.x = Math.cos(t * 3.1) * 0.22;
+        invader.position.x = Math.sin(t * 2.8) * 0.18;
+      };
+      break;
+    }
+
+    // 14. 月影柴犬巫师偶
+    case 'moon_shiba_wizard': {
+      const shibaTan = makeMat(0xd97706, { roughness: 0.6 });
+      const creamMat = makeMat(0xfffbeb, { roughness: 0.58 });
+      const robeMat = makeMat(0x1e1b4b, { roughness: 0.55 });
+      const goldMat = makeMat(0xfbbf24, { metalness: 0.78, roughness: 0.2, emissive: 0xb45309, emissiveIntensity: 0.25 });
+      const orbMat = makeMat(0x2dd4bf, { emissive: 0x14b8a6, emissiveIntensity: 1.4, roughness: 0.1 });
+
+      // Starry wizard robe body
+      addCyl(main, 0.3, 0.56, 0.76, 10, 0, 0.38, 0, robeMat);
+      addBox(main, 0.18, 0.72, 0.08, 0, 0.38, 0.42, goldMat);
+      // Shiba head
+      addBox(main, 0.68, 0.58, 0.6, 0, 1.02, 0.02, shibaTan);
+      addBox(main, 0.54, 0.26, 0.24, 0, 0.9, 0.32, creamMat);
+      addBox(main, 0.11, 0.08, 0.05, 0, 0.96, 0.45, makeMat(0x18181b));
+      addCuteEyes(main, 1.06, 0.33, 0.17, true);
+      for (const side of [-1, 1]) {
+        addBox(main, 0.18, 0.22, 0.12, side * 0.28, 1.32, 0, shibaTan, [0, 0, -side * 0.25]);
+      }
+      // Crooked starry pointed wizard hat + gold crescent
+      addCyl(main, 0.62, 0.68, 0.07, 14, 0, 1.34, 0, robeMat);
+      addCyl(main, 0.04, 0.38, 0.72, 10, -0.04, 1.72, -0.04, robeMat, [-0.14, 0, 0.16]);
+      addTorus(main, 0.11, 0.03, 0, 1.54, 0.28, goldMat, [0, 0, 0.6], Math.PI * 1.35);
+      // Curly shiba tail
+      addTorus(main, 0.16, 0.07, 0, 0.44, -0.44, shibaTan, [0, Math.PI / 2, 0], Math.PI * 1.5);
+
+      // Wizard staff with levitating arcane crystal orb
+      addCyl(main, 0.045, 0.05, 1.28, 8, 0.54, 0.66, 0.16, makeMat(0x78350f));
+      addTorus(main, 0.14, 0.03, 0.54, 1.38, 0.16, goldMat);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), orbMat);
+      orb.position.set(0.54, 1.38, 0.16);
+      main.add(orb);
+
+      customAnimate = (t) => {
+        orb.rotation.y = t * 2.5;
+        orb.position.y = 1.38 + Math.sin(t * 3.4) * 0.07;
+        main.position.y = Math.sin(t * 2.0) * 0.04;
+      };
+      break;
+    }
+
+    // 15. 传说·星穹神猫水晶球
+    case 'celestial_cat_snowglobe': {
+      const basePurple = makeMat(0x3b0764, { roughness: 0.35, metalness: 0.3 });
+      const goldMat = makeMat(0xfbbf24, { metalness: 0.85, roughness: 0.18, emissive: 0xb45309, emissiveIntensity: 0.3 });
+      const catMat = makeMat(0xc4b5fd, { emissive: 0x7c3aed, emissiveIntensity: 0.35, roughness: 0.4 });
+      const wingMat = makeMat(0xfef08a, { emissive: 0xfbbf24, emissiveIntensity: 0.75 });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe0e7ff,
+        roughness: 0.06,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.28,
+        clearcoat: 1.0,
+      });
+
+      // Ornate carved base
+      addCyl(main, 0.68, 0.82, 0.32, 16, 0, 0.16, 0, basePurple);
+      addTorus(main, 0.72, 0.045, 0, 0.32, 0, goldMat, [Math.PI / 2, 0, 0]);
+      addTorus(main, 0.82, 0.04, 0, 0.04, 0, goldMat, [Math.PI / 2, 0, 0]);
+
+      // Crystal globe sphere
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.76, 28, 24), glassMat);
+      globe.position.set(0, 1.02, 0);
+      main.add(globe);
+
+      // Inside: Sleeping celestial cat on a golden crescent cloud
+      const inner = new THREE.Group();
+      inner.position.set(0, 0.92, 0);
+      addTorus(inner, 0.34, 0.09, 0, -0.14, 0, goldMat, [Math.PI / 2, 0, 0.4], Math.PI * 1.4);
+      addBox(inner, 0.46, 0.28, 0.38, 0, 0.02, 0, catMat);
+      addBox(inner, 0.34, 0.3, 0.32, 0.14, 0.2, 0.08, catMat);
+      addBox(inner, 0.1, 0.14, 0.08, 0.04, 0.4, 0.08, catMat);
+      addBox(inner, 0.1, 0.14, 0.08, 0.24, 0.4, 0.08, catMat);
+      // Tiny golden celestial wings & halo
+      addBox(inner, 0.26, 0.12, 0.04, -0.26, 0.16, -0.1, wingMat, [0, 0.4, 0.35]);
+      addBox(inner, 0.26, 0.12, 0.04, -0.26, 0.16, 0.1, wingMat, [0, -0.4, 0.35]);
+      addTorus(inner, 0.16, 0.022, 0.14, 0.5, 0.08, wingMat, [Math.PI / 2, 0, 0]);
+      main.add(inner);
+
+      // Swirling golden/violet stardust inside the globe
+      const dustGroup = new THREE.Group();
+      dustGroup.position.set(0, 1.02, 0);
+      const dustParticles: { mesh: THREE.Mesh; r: number; a: number; y: number; speed: number }[] = [];
+      const dGold = makeMat(0xfef08a, { emissive: 0xfbbf24, emissiveIntensity: 1.4 });
+      const dViolet = makeMat(0xe879f9, { emissive: 0xc084fc, emissiveIntensity: 1.4 });
+      for (let i = 0; i < 24; i++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.045), i % 2 === 0 ? dGold : dViolet);
+        const r = 0.28 + ((i * 37) % 100) / 280;
+        const a = (i / 24) * Math.PI * 2;
+        const y = (((i * 53) % 100) / 100 - 0.5) * 0.9;
+        dustGroup.add(m);
+        dustParticles.push({ mesh: m, r, a, y, speed: 0.6 + (i % 4) * 0.25 });
+      }
+      main.add(dustGroup);
+
+      customAnimate = (t) => {
+        inner.position.y = 0.92 + Math.sin(t * 2.2) * 0.04;
+        dustParticles.forEach((p, idx) => {
+          const ang = p.a + t * p.speed;
+          p.mesh.position.set(
+            Math.cos(ang) * p.r,
+            p.y + Math.sin(t * 1.8 + idx) * 0.12,
+            Math.sin(ang) * p.r
+          );
+          p.mesh.rotation.y = t * 2.2;
+        });
+      };
+      break;
+    }
+
+    // 16. 传说·永恒东东金皇冠
+    case 'eternal_dongdong_crown': {
+      const velvetMat = makeMat(0x9f1239, { roughness: 0.78 });
+      const goldMat = makeMat(0xfbbf24, { metalness: 0.9, roughness: 0.16, emissive: 0xb45309, emissiveIntensity: 0.3 });
+      const brightGold = makeMat(0xfef08a, { metalness: 0.85, roughness: 0.14, emissive: 0xf59e0b, emissiveIntensity: 0.6 });
+
+      // Royal velvet cushion plinth
+      addBox(main, 1.15, 0.24, 1.15, 0, 0.12, 0, velvetMat);
+      for (const sx of [-0.56, 0.56]) {
+        for (const sz of [-0.56, 0.56]) {
+          addSphere(main, 0.08, sx, 0.12, sz, goldMat);
+        }
+      }
+
+      // Grand Sculpted Mayor's Crown
+      const crown = new THREE.Group();
+      crown.position.set(0, 0.44, 0);
+      // Inner plush crimson dome
+      addSphere(crown, 0.52, 0, 0.22, 0, velvetMat, [1, 0.72, 1]);
+      // Thick gold ring band
+      addCyl(crown, 0.62, 0.56, 0.34, 16, 0, 0.16, 0, goldMat);
+      addTorus(crown, 0.59, 0.055, 0, 0.02, 0, brightGold, [Math.PI / 2, 0, 0]);
+      addTorus(crown, 0.62, 0.05, 0, 0.32, 0, brightGold, [Math.PI / 2, 0, 0]);
+
+      // 7 Ornate Gold Spires + Rainbow Pixel Gemstones
+      const gemColors = [0xf43f5e, 0xf97316, 0xfacc15, 0x34d399, 0x38bdf8, 0x818cf8, 0xe879f9];
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const gx = Math.cos(a) * 0.62;
+        const gz = Math.sin(a) * 0.62;
+        // Spire
+        addBox(crown, 0.16, 0.44, 0.1, Math.cos(a) * 0.57, 0.52, Math.sin(a) * 0.57, goldMat, [0, -a + Math.PI / 2, 0]);
+        addSphere(crown, 0.085, Math.cos(a) * 0.57, 0.78, Math.sin(a) * 0.57, brightGold);
+        // Rainbow pixel gem on band
+        const gMat = makeMat(gemColors[i], {
+          emissive: gemColors[i],
+          emissiveIntensity: 1.0,
+          roughness: 0.12,
+          metalness: 0.2,
+        });
+        addBox(crown, 0.14, 0.14, 0.1, gx, 0.17, gz, gMat, [0, -a + Math.PI / 2, Math.PI / 4]);
+      }
+      // Top cross-orb finial
+      addSphere(crown, 0.14, 0, 0.74, 0, brightGold);
+      addBox(crown, 0.06, 0.24, 0.06, 0, 0.96, 0, brightGold);
+      addBox(crown, 0.2, 0.06, 0.06, 0, 1.0, 0, brightGold);
+      main.add(crown);
+
+      customAnimate = (t) => {
+        crown.position.y = 0.44 + Math.sin(t * 2.2) * 0.07;
+        crown.rotation.y = Math.sin(t * 1.0) * 0.15;
+      };
+      break;
+    }
+
+    default: {
+      // Fallback cute mystery star cube
+      const fallbackMat = makeMat(0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 0.4 });
+      addBox(main, 0.8, 0.8, 0.8, 0, 0.5, 0, fallbackMat);
+    }
+  }
+
+  const animateHalo = addRarityHalo(root, item.rarity);
+
+  return {
+    group: root,
+    animate: (t, dt) => {
+      customAnimate(t, dt);
+      animateHalo(t);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Main Component: GachaViewer3DModal
+// ---------------------------------------------------------------------------
+
+export function GachaViewer3DModal({
+  open,
+  character,
+  initialItemId = 'avatar',
+  onClose,
+}: GachaViewer3DModalProps) {
+  const [selectedId, setSelectedId] = useState<string>(initialItemId || 'avatar');
+  const [studioId, setStudioId] = useState<StudioPresetId>('cozy');
+  const [autoSpin, setAutoSpin] = useState<boolean>(true);
+  const [filter, setFilter] = useState<ShelfFilter>('all');
+  const [gachaOwned, setGachaOwned] = useState<Record<string, number>>(() => loadTownMeta().gachaOwned);
+  const [webglError, setWebglError] = useState<string | null>(null);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const autoSpinRef = useRef<boolean>(autoSpin);
+  const studioRef = useRef<StudioPresetId>(studioId);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Orbit camera state held in refs for 60fps silky rendering without re-renders
+  const orbitRef = useRef({
+    yaw: 0.42,
+    targetYaw: 0.42,
+    pitch: 0.36,
+    targetPitch: 0.36,
+    distance: 4.5,
+    targetDistance: 4.5,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+  });
+
+  // Scene refs for live updates (figurine swap & studio lighting preset switch)
+  const sceneCtxRef = useRef<{
+    scene: THREE.Scene;
+    figurineMount: THREE.Group;
+    activeFigurine: FigurineBuildResult | null;
+    applyStudio: (preset: StudioPreset) => void;
+  } | null>(null);
+
+  useEffect(() => {
+    autoSpinRef.current = autoSpin;
+  }, [autoSpin]);
+
+  useEffect(() => {
+    studioRef.current = studioId;
+    if (sceneCtxRef.current) {
+      sceneCtxRef.current.applyStudio(STUDIO_PRESETS[studioId]);
+    }
+  }, [studioId]);
+
+  // Sync initial selection & refresh owned counts whenever modal opens
+  useEffect(() => {
+    if (!open) return;
+    setGachaOwned(loadTownMeta().gachaOwned);
+    setSelectedId(initialItemId || 'avatar');
+    orbitRef.current.targetYaw = 0.42;
+    orbitRef.current.targetPitch = 0.36;
+    orbitRef.current.targetDistance = 4.5;
+  }, [open, initialItemId]);
+
+  // ESC key closes modal
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.key === 'Escape') {
+        soundEngine.playClick();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
+  const activeItem: GachaItemDef | null = useMemo(() => {
+    if (selectedId === 'avatar') return null;
+    return GACHA_ITEMS.find((g) => g.id === selectedId) ?? null;
+  }, [selectedId]);
+
+  const activeOwnedCount = activeItem ? gachaOwned[activeItem.id] ?? 0 : 1;
+  const isLocked = activeItem !== null && activeOwnedCount <= 0;
+
+  const ownedUniqueCount = useMemo(
+    () => GACHA_ITEMS.filter((g) => (gachaOwned[g.id] ?? 0) > 0).length,
+    [gachaOwned]
+  );
+
+  const filteredItems = useMemo(() => {
+    if (filter === 'owned') return GACHA_ITEMS.filter((g) => (gachaOwned[g.id] ?? 0) > 0);
+    if (filter === 'high') return GACHA_ITEMS.filter((g) => g.rarity === 'epic' || g.rarity === 'legendary');
+    return GACHA_ITEMS;
+  }, [filter, gachaOwned]);
+
+  const speciesMeta = useMemo(
+    () => SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[0],
+    [character.species]
+  );
+
+  // Swap active 3D figurine cleanly whenever selection/character/ownership changes
+  const rebuildFigurine = useCallback(() => {
+    const ctx = sceneCtxRef.current;
+    if (!ctx) return;
+
+    if (ctx.activeFigurine) {
+      ctx.figurineMount.remove(ctx.activeFigurine.group);
+      disposeObject3D(ctx.activeFigurine.group);
+      ctx.activeFigurine = null;
+    }
+
+    let built: FigurineBuildResult;
+    if (selectedId === 'avatar' || !activeItem) {
+      built = buildAvatarFigurine(character);
+    } else if ((gachaOwned[activeItem.id] ?? 0) <= 0) {
+      built = buildLockedCrystalFigurine(activeItem.rarity);
+    } else {
+      built = buildGachaFigurine(activeItem);
+    }
+
+    ctx.figurineMount.add(built.group);
+    ctx.activeFigurine = built;
+  }, [selectedId, activeItem, character, gachaOwned]);
+
+  // Mount & manage the Three.js WebGL stage when modal is open
+  useEffect(() => {
+    if (!open) return;
+    const container = stageRef.current;
+    if (!container) return;
+
+    setWebglError(null);
+
+    const width = Math.max(container.clientWidth, 320);
+    const height = Math.max(container.clientHeight, 320);
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglError('当前浏览器环境暂不支持 WebGL 3D 渲染，请开启硬件加速后重试。');
+      return;
+    }
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 60);
+    const lookTarget = new THREE.Vector3(0, 0.88, 0);
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    container.replaceChildren(renderer.domElement);
+
+    // Lights
+    const hemiLight = new THREE.HemisphereLight(0xffe4b5, 0x3b1f0e, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffd194, 2.35);
+    keyLight.position.set(3.2, 5.4, 3.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0006;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xfff3d6, 1.0);
+    fillLight.position.set(-3.4, 2.4, 2.6);
+    scene.add(fillLight);
+
+    const rimLeft = new THREE.PointLight(0xf59e0b, 1.4, 12);
+    rimLeft.position.set(-2.6, 2.6, -2.5);
+    scene.add(rimLeft);
+
+    const rimRight = new THREE.PointLight(0xfdba74, 1.0, 12);
+    rimRight.position.set(2.6, 2.2, -2.4);
+    scene.add(rimRight);
+
+    const spotLight = new THREE.SpotLight(0xffe2a8, 2.6, 14, Math.PI / 4.2, 0.55, 1.2);
+    spotLight.position.set(0, 5.2, 1.2);
+    spotLight.target.position.set(0, 0.2, 0);
+    spotLight.castShadow = true;
+    spotLight.shadow.mapSize.set(1024, 1024);
+    scene.add(spotLight);
+    scene.add(spotLight.target);
+
+    // Turntable Pedestal Assembly
+    const turntableGroup = new THREE.Group();
+    scene.add(turntableGroup);
+
+    const pedestalBodyMat = makeMat(0x3f2314, { roughness: 0.45, metalness: 0.25 });
+    const pedestalTopMat = makeMat(0x59331d, { roughness: 0.32, metalness: 0.18 });
+    const trimMat = makeMat(0xf59e0b, {
+      roughness: 0.22,
+      metalness: 0.8,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.8,
+    });
+
+    // Lower stepped plinth
+    addCyl(turntableGroup, 1.42, 1.56, 0.24, 32, 0, -0.34, 0, pedestalBodyMat);
+    // Main stage drum
+    addCyl(turntableGroup, 1.26, 1.34, 0.22, 32, 0, -0.12, 0, pedestalTopMat);
+    // Glowing neon/brass trim rings
+    const outerTrim = addTorus(turntableGroup, 1.31, 0.045, 0, -0.02, 0, trimMat, [Math.PI / 2, 0, 0]);
+    const lowerTrim = addTorus(turntableGroup, 1.48, 0.032, 0, -0.24, 0, trimMat, [Math.PI / 2, 0, 0]);
+    outerTrim.castShadow = false;
+    lowerTrim.castShadow = false;
+
+    // Decorative rim studs
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const stud = addBox(
+        turntableGroup,
+        0.07,
+        0.07,
+        0.07,
+        Math.cos(a) * 1.36,
+        -0.12,
+        Math.sin(a) * 1.36,
+        trimMat
+      );
+      stud.castShadow = false;
+    }
+
+    // Subtle cyber studio grid ring (visible in cyber mode)
+    const cyberGrid = new THREE.GridHelper(10, 18, 0x22d3ee, 0x312e81);
+    cyberGrid.position.set(0, -0.46, 0);
+    cyberGrid.visible = false;
+    scene.add(cyberGrid);
+
+    // 45 Orbiting 3D Sparkle Cubes
+    const sparkleGroup = new THREE.Group();
+    scene.add(sparkleGroup);
+    const sparkleGeo = new THREE.BoxGeometry(0.055, 0.055, 0.055);
+    const sparkleMaterials = [0xfde047, 0xfbbf24, 0xffedd5, 0xfb923c].map((hex) =>
+      makeMat(hex, { emissive: hex, emissiveIntensity: 1.2, roughness: 0.2 })
+    );
+    interface SparkleData {
+      mesh: THREE.Mesh;
+      radius: number;
+      angle: number;
+      baseY: number;
+      speed: number;
+      bobAmp: number;
+      phase: number;
+    }
+    const sparkles: SparkleData[] = [];
+    for (let i = 0; i < 45; i++) {
+      const mat = sparkleMaterials[i % sparkleMaterials.length];
+      const mesh = new THREE.Mesh(sparkleGeo, mat);
+      const radius = 1.45 + ((i * 29) % 100) / 72;
+      const angle = (i / 45) * Math.PI * 2 + (i % 5) * 0.23;
+      const baseY = 0.05 + ((i * 43) % 100) / 48;
+      const speed = 0.22 + (i % 7) * 0.07;
+      const bobAmp = 0.1 + (i % 4) * 0.05;
+      const phase = i * 0.7;
+      mesh.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
+      sparkleGroup.add(mesh);
+      sparkles.push({ mesh, radius, angle, baseY, speed, bobAmp, phase });
+    }
+
+    // Mount point for the active figurine on top of the rotating turntable
+    const figurineMount = new THREE.Group();
+    figurineMount.position.set(0, 0, 0);
+    turntableGroup.add(figurineMount);
+
+    const applyStudio = (preset: StudioPreset) => {
+      keyLight.color.setHex(preset.keyColor);
+      keyLight.intensity = preset.keyIntensity;
+      fillLight.color.setHex(preset.fillColor);
+      fillLight.intensity = preset.fillIntensity;
+      rimLeft.color.setHex(preset.rimLeftColor);
+      rimLeft.intensity = preset.rimLeftIntensity;
+      rimRight.color.setHex(preset.rimRightColor);
+      rimRight.intensity = preset.rimRightIntensity;
+      hemiLight.color.setHex(preset.hemiSky);
+      hemiLight.groundColor.setHex(preset.hemiGround);
+      spotLight.color.setHex(preset.spotColor);
+      pedestalBodyMat.color.setHex(preset.pedestalBody);
+      pedestalTopMat.color.setHex(preset.pedestalTop);
+      trimMat.color.setHex(preset.pedestalTrim);
+      trimMat.emissive.setHex(preset.trimEmissive);
+      cyberGrid.visible = preset.showCyberGrid;
+      sparkleMaterials.forEach((m, idx) => {
+        const hex = preset.sparkleColors[idx % preset.sparkleColors.length];
+        m.color.setHex(hex);
+        m.emissive.setHex(hex);
+      });
+    };
+
+    applyStudio(STUDIO_PRESETS[studioRef.current]);
+
+    sceneCtxRef.current = {
+      scene,
+      figurineMount,
+      activeFigurine: null,
+      applyStudio,
+    };
+
+    // Build initial figurine immediately
+    rebuildFigurine();
+
+    // Pointer drag & wheel zoom handlers
+    const dom = renderer.domElement;
+
+    const onPointerDown = (e: PointerEvent) => {
+      orbitRef.current.dragging = true;
+      orbitRef.current.lastX = e.clientX;
+      orbitRef.current.lastY = e.clientY;
+      dom.setPointerCapture(e.pointerId);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!orbitRef.current.dragging) return;
+      const dx = e.clientX - orbitRef.current.lastX;
+      const dy = e.clientY - orbitRef.current.lastY;
+      orbitRef.current.lastX = e.clientX;
+      orbitRef.current.lastY = e.clientY;
+
+      orbitRef.current.targetYaw -= dx * 0.011;
+      orbitRef.current.targetPitch = Math.max(
+        0.15,
+        Math.min(0.95, orbitRef.current.targetPitch + dy * 0.008)
+      );
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      orbitRef.current.dragging = false;
+      if (dom.hasPointerCapture(e.pointerId)) {
+        dom.releasePointerCapture(e.pointerId);
+      }
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY * 0.0028;
+      orbitRef.current.targetDistance = Math.max(
+        3.2,
+        Math.min(7.0, orbitRef.current.targetDistance + delta)
+      );
+    };
+
+    dom.addEventListener('pointerdown', onPointerDown);
+    dom.addEventListener('pointermove', onPointerMove);
+    dom.addEventListener('pointerup', onPointerUp);
+    dom.addEventListener('pointercancel', onPointerUp);
+    dom.addEventListener('wheel', onWheel, { passive: false });
+
+    // Animation loop + Graceful WebGL Context Loss Recovery
+    let rafId = 0;
+    let destroyed = false;
+    let contextLost = false;
+    let lastTime = performance.now();
+    let elapsed = 0;
+
+    const syncViewportSize = (rawW: number, rawH: number) => {
+      if (destroyed || contextLost) return;
+      const w = Math.max(Math.floor(rawW), 200);
+      const h = Math.max(Math.floor(rawH), 200);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+    };
+
+    const tick = (now: number) => {
+      if (destroyed || contextLost) {
+        rafId = 0;
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      elapsed += dt;
+
+      const orb = orbitRef.current;
+      if (autoSpinRef.current && !orb.dragging) {
+        orb.targetYaw += dt * 0.52;
+      }
+
+      // Smooth camera interpolation
+      const damp = 1 - Math.exp(-dt * 10);
+      orb.yaw += (orb.targetYaw - orb.yaw) * damp;
+      orb.pitch += (orb.targetPitch - orb.pitch) * damp;
+      orb.distance += (orb.targetDistance - orb.distance) * damp;
+
+      const horiz = Math.cos(orb.pitch) * orb.distance;
+      camera.position.set(
+        Math.sin(orb.yaw) * horiz,
+        lookTarget.y + Math.sin(orb.pitch) * orb.distance,
+        Math.cos(orb.yaw) * horiz
+      );
+      camera.lookAt(lookTarget);
+
+      // Gentle turntable pulse & orbiting sparkles
+      trimMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 2.6) * 0.22;
+
+      for (let i = 0; i < sparkles.length; i++) {
+        const sp = sparkles[i];
+        const a = sp.angle + elapsed * sp.speed;
+        sp.mesh.position.set(
+          Math.cos(a) * sp.radius,
+          sp.baseY + Math.sin(elapsed * 2.0 + sp.phase) * sp.bobAmp,
+          Math.sin(a) * sp.radius
+        );
+        sp.mesh.rotation.x = elapsed * 1.4 + sp.phase;
+        sp.mesh.rotation.y = elapsed * 1.8 + sp.phase;
+        const sc = 0.65 + 0.5 * (0.5 + 0.5 * Math.sin(elapsed * 3.4 + sp.phase));
+        sp.mesh.scale.setScalar(sc);
+      }
+
+      // Active figurine micro-animation
+      const active = sceneCtxRef.current?.activeFigurine;
+      if (active) {
+        active.animate(elapsed, dt);
+      }
+
+      renderer.render(scene, camera);
+    };
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onContextRestored = () => {
+      if (destroyed) return;
+      contextLost = false;
+      lastTime = performance.now();
+      syncViewportSize(container.clientWidth, container.clientHeight);
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    dom.addEventListener('webglcontextlost', onContextLost, false);
+    dom.addEventListener('webglcontextrestored', onContextRestored, false);
+
+    // Responsive ResizeObserver
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const cr = entry.contentRect;
+        syncViewportSize(cr.width, cr.height);
+      }
+    });
+    resizeObserver.observe(container);
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      destroyed = true;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      resizeObserver.disconnect();
+      dom.removeEventListener('webglcontextlost', onContextLost);
+      dom.removeEventListener('webglcontextrestored', onContextRestored);
+      dom.removeEventListener('pointerdown', onPointerDown);
+      dom.removeEventListener('pointermove', onPointerMove);
+      dom.removeEventListener('pointerup', onPointerUp);
+      dom.removeEventListener('pointercancel', onPointerUp);
+      dom.removeEventListener('wheel', onWheel);
+
+      if (sceneCtxRef.current?.activeFigurine) {
+        disposeObject3D(sceneCtxRef.current.activeFigurine.group);
+      }
+      disposeObject3D(scene);
+      scene.clear();
+      sparkleGeo.dispose();
+      sparkleMaterials.forEach((m) => m.dispose());
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+      sceneCtxRef.current = null;
+    };
+    // Intentionally mount WebGL lifecycle only on open/close; figurine swaps run in separate effect
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Rebuild figurine when selection/character changes while open
+  useEffect(() => {
+    if (!open) return;
+    rebuildFigurine();
+  }, [open, rebuildFigurine]);
+
+  const handleResetView = () => {
+    soundEngine.playClick();
+    orbitRef.current.targetYaw = 0.42;
+    orbitRef.current.targetPitch = 0.36;
+    orbitRef.current.targetDistance = 4.5;
+  };
+
+  if (!open) return null;
+
+  const activeStudio = STUDIO_PRESETS[studioId];
+  const activeRarityMeta = activeItem ? TOWN_RARITY_META[activeItem.rarity] : null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="3D 福瑞手办展示台"
+    >
+      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/40 bg-[#15121d] text-stone-100 shadow-[0_24px_64px_rgba(0,0,0,0.75)]">
+        {/* Top Header */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#1c1728] px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-300">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-bold tracking-wide text-amber-100 sm:text-base">
+                3D 福瑞手办 &amp; 角色展示台
+              </h2>
+              <p className="truncate text-[11px] text-stone-400">
+                WebGL 实时渲染 · 360° 交互转盘 · 灯光棚切换
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-200 sm:inline-flex">
+              🎁 已收藏 {ownedUniqueCount} / {GACHA_ITEMS.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-stone-300 transition hover:bg-white/15 hover:text-white"
+              aria-label="关闭展示台"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Main Content Area: Left 3D Turntable + Right Compact Shelf */}
+        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[1fr_308px]">
+          {/* Left Column: 3D Stage & Active Figurine Details */}
+          <div className="flex min-h-0 flex-col border-b border-white/10 md:border-r md:border-b-0">
+            {/* WebGL Viewport */}
+            <div
+              className="relative min-h-[300px] flex-1 overflow-hidden select-none"
+              style={{ background: activeStudio.bgStyle }}
+            >
+              {/* Three.js Canvas Mount */}
+              <div
+                ref={stageRef}
+                className="h-full w-full cursor-grab active:cursor-grabbing"
+              />
+
+              {/* WebGL Fallback Notice */}
+              {webglError && (
+                <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#15121d]/95 p-6 text-center">
+                  <div className="text-3xl">✨</div>
+                  <p className="mt-2 max-w-md text-xs font-semibold text-rose-300 sm:text-sm">
+                    {webglError}
+                  </p>
+                </div>
+              )}
+
+              {/* Top-left: 3 Studio Lighting Presets */}
+              <div className="pointer-events-auto absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                {STUDIO_ORDER.map((pid) => {
+                  const p = STUDIO_PRESETS[pid];
+                  const active = studioId === pid;
+                  return (
+                    <button
+                      key={pid}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setStudioId(pid);
+                      }}
+                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold backdrop-blur-md transition ${
+                        active
+                          ? 'border-amber-300/80 bg-amber-400/25 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+                          : 'border-white/15 bg-black/40 text-stone-300 hover:border-white/30 hover:bg-black/60'
+                      }`}
+                    >
+                      {p.emoji} {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Top-right: Auto-Spin & Reset Camera */}
+              <div className="pointer-events-auto absolute top-3 right-3 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setAutoSpin((prev) => !prev);
+                  }}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold backdrop-blur-md transition ${
+                    autoSpin
+                      ? 'border-emerald-400/70 bg-emerald-500/25 text-emerald-100'
+                      : 'border-white/15 bg-black/40 text-stone-300 hover:bg-black/60'
+                  }`}
+                >
+                  🔄 自动旋转
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetView}
+                  title="重置视角"
+                  className="flex items-center gap-1 rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-xs font-medium text-stone-200 backdrop-blur-md transition hover:border-white/30 hover:bg-black/60"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">重置</span>
+                </button>
+              </div>
+
+              {/* Unowned Lock Hint Banner */}
+              {isLocked && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-10 flex justify-center px-4">
+                  <div className="flex items-center gap-2 rounded-full border border-purple-300/40 bg-black/65 px-3.5 py-1.5 text-xs font-semibold text-purple-100 shadow-lg backdrop-blur-md">
+                    <Lock className="h-3.5 w-3.5 text-amber-300" />
+                    <span>尚未拥有 · 前往福瑞夜市扭蛋机解锁</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Bottom-left Interaction Hint */}
+              <div className="pointer-events-none absolute bottom-2.5 left-3 rounded-full border border-white/10 bg-black/40 px-2.5 py-0.5 text-[11px] text-stone-300/90 backdrop-blur-sm">
+                🖱️ 拖拽 360° 旋转 · 上下俯仰 · 滚轮缩放
+              </div>
+            </div>
+
+            {/* Bottom Info Bar */}
+            <div className="shrink-0 border-t border-white/10 bg-[#191524] px-4 py-3">
+              {selectedId === 'avatar' || !activeItem ? (
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-lg">{speciesMeta.emoji}</span>
+                      <h3 className="truncate text-sm font-bold text-amber-100">
+                        {character.nickname}
+                      </h3>
+                      <span className="rounded-full border border-amber-400/40 bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+                        专属 3D 角色
+                      </span>
+                      <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-stone-300">
+                        {speciesMeta.label}
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-300">
+                      根据你的角色工坊配色、耳朵、尾巴与配饰实时生成的 3D 体素福瑞手办，拖拽即可全方位欣赏！
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="text-lg">{isLocked ? '🔮' : activeItem.emoji}</span>
+                      <h3 className="truncate text-sm font-bold text-stone-100">
+                        {activeItem.name}
+                      </h3>
+                      {activeRarityMeta && (
+                        <span
+                          className="rounded-full border px-2 py-0.5 text-[11px] font-bold"
+                          style={{
+                            color: activeRarityMeta.textColor,
+                            backgroundColor: activeRarityMeta.bgColor,
+                            borderColor: activeRarityMeta.borderColor,
+                          }}
+                        >
+                          {activeRarityMeta.label}
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                        isLocked
+                          ? 'border-stone-600/60 bg-stone-800/80 text-stone-400'
+                          : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                      }`}
+                    >
+                      {isLocked ? '🔒 未解锁' : `✓ 已拥有 ×${activeOwnedCount}`}
+                    </span>
+                  </div>
+                  <p className="mt-1 line-clamp-1 text-xs text-stone-300">
+                    {isLocked
+                      ? '封印在星霜水晶中的神秘手办——前往福瑞夜市扭蛋机解锁后即可点亮真身！'
+                      : activeItem.desc}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] italic text-amber-200/80">
+                    {isLocked ? '提示：前往福瑞夜市扭蛋机解锁' : activeItem.flavor}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Compact Figurine Shelf */}
+          <div className="flex min-h-0 flex-col bg-[#161320]">
+            {/* Pinned Avatar Showcase Entry */}
+            <div className="shrink-0 border-b border-white/10 p-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setSelectedId('avatar');
+                }}
+                className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition ${
+                  selectedId === 'avatar'
+                    ? 'border-amber-400/80 bg-amber-500/20 shadow-[0_0_14px_rgba(251,191,36,0.2)]'
+                    : 'border-white/10 bg-white/[0.04] hover:border-amber-400/40 hover:bg-white/[0.08]'
+                }`}
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-400/35 bg-amber-500/20 text-lg">
+                  {speciesMeta.emoji}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <User className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span className="truncate text-xs font-bold text-amber-100">
+                      我的 3D 角色
+                    </span>
+                  </div>
+                  <div className="truncate text-[11px] text-stone-400">
+                    {character.nickname}
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                  定制
+                </span>
+              </button>
+
+              {/* Filter Tabs */}
+              <div className="mt-2 grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: 'all', label: `全部 ${GACHA_ITEMS.length}` },
+                    { id: 'owned', label: `已有 ${ownedUniqueCount}` },
+                    { id: 'high', label: '史诗/传说' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setFilter(tab.id);
+                    }}
+                    className={`rounded-lg border py-1 text-[11px] font-semibold transition ${
+                      filter === tab.id
+                        ? 'border-amber-400/60 bg-amber-400/20 text-amber-100'
+                        : 'border-white/10 bg-white/[0.03] text-stone-400 hover:bg-white/[0.07] hover:text-stone-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Scrollable 16-Item Figurine Shelf */}
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
+              {filteredItems.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-3 py-8 text-center text-xs text-stone-400">
+                  还没有扭到该分类的手办哦，快去福瑞夜市扭蛋机试试手气吧！
+                </div>
+              ) : (
+                filteredItems.map((item) => {
+                  const count = gachaOwned[item.id] ?? 0;
+                  const owned = count > 0;
+                  const active = selectedId === item.id;
+                  const rMeta = TOWN_RARITY_META[item.rarity];
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setSelectedId(item.id);
+                      }}
+                      className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
+                        active
+                          ? 'border-amber-300/80 bg-white/12 shadow-[0_0_12px_rgba(251,191,36,0.18)]'
+                          : owned
+                            ? 'border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.07]'
+                            : 'border-white/[0.06] bg-black/25 opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <div
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-base"
+                        style={{
+                          backgroundColor: owned ? rMeta.bgColor : '#18181b',
+                          borderColor: owned ? rMeta.borderColor : '#3f3f46',
+                        }}
+                      >
+                        {owned ? item.emoji : '🔒'}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-semibold text-stone-100">
+                          {item.name}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5">
+                          <span
+                            className="inline-block h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: rMeta.color }}
+                          />
+                          <span
+                            className="text-[10px] font-medium"
+                            style={{ color: rMeta.textColor }}
+                          >
+                            {rMeta.label}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        {owned ? (
+                          <span className="rounded-md border border-emerald-500/35 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                            ×{count}
+                          </span>
+                        ) : (
+                          <span className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-stone-400">
+                            未解锁
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

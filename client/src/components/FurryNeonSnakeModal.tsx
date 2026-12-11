@@ -1,0 +1,2745 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Flame,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
+  X,
+  Zap,
+} from 'lucide-react';
+import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import {
+  drawPixelfxEffect,
+  type PixelfxEffectEntity,
+  type PixelfxKind,
+} from '../lib/pixelfxKineticVfx';
+import { soundEngine } from '../lib/sound';
+import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+
+// ---------------------------------------------------------------------------
+// Constants & Storage
+// ---------------------------------------------------------------------------
+
+const CANVAS_W = 600;
+const CANVAS_H = 440;
+const CELL = 20;
+const GRID_COLS = CANVAS_W / CELL; // 30
+const GRID_ROWS = CANVAS_H / CELL; // 22
+
+const BEST_STORAGE_KEY = 'dongdong_neonsnake_best_v1';
+
+const FEVER_DURATION_SEC = 5.0;
+const COMBO_WINDOW_SEC = 4.6;
+const HONEY_LIFETIME_SEC = 10.5;
+const STAR_LIFETIME_SEC = 9.0;
+const TURBO_SPEED_MULT = 1.65;
+const STAMINA_DRAIN_PER_SEC = 34;
+const STAMINA_REGEN_PER_SEC = 21;
+const STAMINA_REENGAGE_MIN = 15;
+
+const LENGTH_MILESTONES: ReadonlyArray<{ length: number; baseCoins: number; label: string }> = [
+  { length: 10, baseCoins: 4, label: '初露锋芒 (长度10)' },
+  { length: 18, baseCoins: 7, label: '霓虹游龙 (长度18)' },
+  { length: 28, baseCoins: 12, label: '星穹霸主 (长度28)' },
+  { length: 40, baseCoins: 18, label: '传说长蛇 (长度40)' },
+  { length: 55, baseCoins: 28, label: '极光神话 (长度55)' },
+];
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+type ArenaId = 'meadow' | 'portal' | 'cyber' | 'abyss';
+type GamePhase = 'ready' | 'playing' | 'paused' | 'gameover';
+type FoodKind = 'berry' | 'honey' | 'star';
+
+interface GridPoint {
+  x: number;
+  y: number;
+}
+
+interface PortalPair {
+  id: 'A' | 'B';
+  a: GridPoint;
+  b: GridPoint;
+  outerColor: string;
+  coreColor: string;
+  glowRgba: string;
+}
+
+interface ArenaMeta {
+  id: ArenaId;
+  emoji: string;
+  shortName: string;
+  name: string;
+  badge: string;
+  subtitle: string;
+  wrapWalls: boolean;
+  baseStepSec: number;
+  minStepSec: number;
+  coinMult: number;
+  comboFeverEnabled: boolean;
+  goldenBurstEvery: number; // 0 = disabled
+  bgTop: string;
+  bgBot: string;
+  gridLine: string;
+  borderOuter: string;
+  borderInner: string;
+  accentHex: string;
+  accentSecondary: string;
+  accentSoftRgba: string;
+  obstacleFill: string;
+  obstacleHighlight: string;
+  obstacleGlowRgba: string;
+  obstacles: ReadonlyArray<GridPoint>;
+  portals: ReadonlyArray<PortalPair>;
+}
+
+interface ArenaBest {
+  bestScore: number;
+  maxLength: number;
+}
+
+type SnakeBestStore = Record<ArenaId, ArenaBest>;
+
+interface FoodItem {
+  id: number;
+  x: number;
+  y: number;
+  kind: FoodKind;
+  spawnTime: number;
+  life: number; // <= 0 for permanent normal berry, > 0 for timed specials
+  maxLife: number;
+}
+
+interface TrailParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface FloatingText {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+  scale: number;
+}
+
+interface BgStar {
+  x: number;
+  y: number;
+  size: number;
+  phase: number;
+  speed: number;
+  color: string;
+}
+
+interface HudSnapshot {
+  phase: GamePhase;
+  arenaId: ArenaId;
+  score: number;
+  length: number;
+  stamina: number;
+  boosting: boolean;
+  feverTime: number;
+  combo: number;
+  comboTimer: number;
+  maxCombo: number;
+  berriesEaten: number;
+  honeyEaten: number;
+  starsEaten: number;
+  sessionCoins: number;
+  lastEndCoins: number;
+  isNewBestScore: boolean;
+  isNewMaxLength: boolean;
+  deathReason: string;
+  bannerText: string;
+}
+
+// ---------------------------------------------------------------------------
+// 4 Progressive Handcrafted Arenas
+// ---------------------------------------------------------------------------
+
+function buildCyberObstacles(): GridPoint[] {
+  const pts: GridPoint[] = [];
+  const add = (x: number, y: number) => pts.push({ x, y });
+
+  // 4 sleek corner L-brackets (wide 3+ cell outer & inner corridors)
+  for (let x = 4; x <= 7; x++) add(x, 3);
+  add(4, 4);
+  add(4, 5);
+
+  for (let x = 22; x <= 25; x++) add(x, 3);
+  add(25, 4);
+  add(25, 5);
+
+  for (let x = 4; x <= 7; x++) add(x, 18);
+  add(4, 16);
+  add(4, 17);
+
+  for (let x = 22; x <= 25; x++) add(x, 18);
+  add(25, 16);
+  add(25, 17);
+
+  // 4 strategic mid-field energy gates (rows 9..12 completely clear for safe spawn!)
+  for (let y = 6; y <= 8; y++) {
+    add(10, y);
+    add(19, y);
+  }
+  for (let y = 13; y <= 15; y++) {
+    add(10, y);
+    add(19, y);
+  }
+
+  return pts;
+}
+
+function buildAbyssObstacles(): GridPoint[] {
+  const pts: GridPoint[] = [];
+  const addBlock2x2 = (x: number, y: number) => {
+    pts.push({ x, y }, { x: x + 1, y }, { x, y: y + 1 }, { x: x + 1, y: y + 1 });
+  };
+
+  // 6 symmetrical starlight crystal pillars
+  addBlock2x2(6, 4);
+  addBlock2x2(14, 4);
+  addBlock2x2(22, 4);
+  addBlock2x2(6, 16);
+  addBlock2x2(14, 16);
+  addBlock2x2(22, 16);
+
+  // 2 outer flank pylons (leaves 10+ cells clear runway from center spawn)
+  pts.push({ x: 3, y: 10 }, { x: 3, y: 11 });
+  pts.push({ x: 26, y: 10 }, { x: 26, y: 11 });
+
+  return pts;
+}
+
+const ARENAS: readonly ArenaMeta[] = [
+  {
+    id: 'meadow',
+    emoji: '🌿',
+    shortName: '绒草牧场',
+    name: '🌿 绒草牧场 · 入门 · 围墙循环穿越',
+    badge: '入门 · 穿墙循环',
+    subtitle: '柔和节奏 · 边界自由穿越，新手轻松冲长龙！',
+    wrapWalls: true,
+    baseStepSec: 0.152,
+    minStepSec: 0.102,
+    coinMult: 1.0,
+    comboFeverEnabled: false,
+    goldenBurstEvery: 0,
+    bgTop: '#07191c',
+    bgBot: '#0d2624',
+    gridLine: 'rgba(52, 211, 153, 0.085)',
+    borderOuter: '#34d399',
+    borderInner: '#a7f3d0',
+    accentHex: '#34d399',
+    accentSecondary: '#38bdf8',
+    accentSoftRgba: 'rgba(52, 211, 153, 0.22)',
+    obstacleFill: '#10b981',
+    obstacleHighlight: '#a7f3d0',
+    obstacleGlowRgba: 'rgba(52, 211, 153, 0.28)',
+    obstacles: [],
+    portals: [],
+  },
+  {
+    id: 'portal',
+    emoji: '🌀',
+    shortName: '霓虹传送门',
+    name: '🌀 霓虹传送门 · 进阶',
+    badge: '进阶 · 双虫洞',
+    subtitle: '2组发光量子虫洞瞬移穿梭 · 进阶提速与更高蜜罐币！',
+    wrapWalls: false,
+    baseStepSec: 0.132,
+    minStepSec: 0.086,
+    coinMult: 1.25,
+    comboFeverEnabled: false,
+    goldenBurstEvery: 0,
+    bgTop: '#0c0a26',
+    bgBot: '#18103c',
+    gridLine: 'rgba(139, 92, 246, 0.10)',
+    borderOuter: '#a855f7',
+    borderInner: '#22d3ee',
+    accentHex: '#22d3ee',
+    accentSecondary: '#e879f9',
+    accentSoftRgba: 'rgba(34, 211, 238, 0.22)',
+    obstacleFill: '#7c3aed',
+    obstacleHighlight: '#ddd6fe',
+    obstacleGlowRgba: 'rgba(168, 85, 247, 0.28)',
+    obstacles: [],
+    portals: [
+      {
+        id: 'A',
+        a: { x: 6, y: 5 },
+        b: { x: 23, y: 16 },
+        outerColor: '#06b6d4',
+        coreColor: '#a5f3fc',
+        glowRgba: 'rgba(34, 211, 238, 0.26)',
+      },
+      {
+        id: 'B',
+        a: { x: 23, y: 5 },
+        b: { x: 6, y: 16 },
+        outerColor: '#d946ef',
+        coreColor: '#f5d0fe',
+        glowRgba: 'rgba(232, 121, 249, 0.26)',
+      },
+    ],
+  },
+  {
+    id: 'cyber',
+    emoji: '⚡',
+    shortName: '赛博迷宫',
+    name: '⚡ 赛博霓虹迷宫 · 挑战',
+    badge: '挑战 · 黄金果雨',
+    subtitle: '霓虹能量屏障迷宫 · 每吃5果触发黄金蜜罐爆发！',
+    wrapWalls: false,
+    baseStepSec: 0.118,
+    minStepSec: 0.076,
+    coinMult: 1.5,
+    comboFeverEnabled: false,
+    goldenBurstEvery: 5,
+    bgTop: '#070e21',
+    bgBot: '#0f1b38',
+    gridLine: 'rgba(56, 189, 248, 0.095)',
+    borderOuter: '#38bdf8',
+    borderInner: '#fbbf24',
+    accentHex: '#38bdf8',
+    accentSecondary: '#fbbf24',
+    accentSoftRgba: 'rgba(56, 189, 248, 0.24)',
+    obstacleFill: '#0284c7',
+    obstacleHighlight: '#7dd3fc',
+    obstacleGlowRgba: 'rgba(56, 189, 248, 0.28)',
+    obstacles: buildCyberObstacles(),
+    portals: [],
+  },
+  {
+    id: 'abyss',
+    emoji: '👑',
+    shortName: '星穹狂飙',
+    name: '👑 星穹狂飙 · 大师',
+    badge: '大师 · 狂热连击 ×2🪙',
+    subtitle: '高速星穹柱阵 · 连续吞果触发最高 ×4 狂热倍率与巨额蜜罐币！',
+    wrapWalls: false,
+    baseStepSec: 0.102,
+    minStepSec: 0.066,
+    coinMult: 2.0,
+    comboFeverEnabled: true,
+    goldenBurstEvery: 6,
+    bgTop: '#150723',
+    bgBot: '#240c2f',
+    gridLine: 'rgba(244, 63, 94, 0.095)',
+    borderOuter: '#f43f5e',
+    borderInner: '#fde047',
+    accentHex: '#fbbf24',
+    accentSecondary: '#f43f5e',
+    accentSoftRgba: 'rgba(251, 191, 36, 0.24)',
+    obstacleFill: '#be123c',
+    obstacleHighlight: '#fda4af',
+    obstacleGlowRgba: 'rgba(244, 63, 94, 0.30)',
+    obstacles: buildAbyssObstacles(),
+    portals: [],
+  },
+] as const;
+
+function getArenaMeta(id: ArenaId): ArenaMeta {
+  return ARENAS.find((a) => a.id === id) ?? ARENAS[0];
+}
+
+// ---------------------------------------------------------------------------
+// Helpers: Storage, Color, Geometry
+// ---------------------------------------------------------------------------
+
+function createDefaultBestStore(): SnakeBestStore {
+  return {
+    meadow: { bestScore: 0, maxLength: 0 },
+    portal: { bestScore: 0, maxLength: 0 },
+    cyber: { bestScore: 0, maxLength: 0 },
+    abyss: { bestScore: 0, maxLength: 0 },
+  };
+}
+
+function loadBestStore(): SnakeBestStore {
+  const fallback = createDefaultBestStore();
+  try {
+    const raw = localStorage.getItem(BEST_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<Record<ArenaId, Partial<ArenaBest>>>;
+    for (const id of ['meadow', 'portal', 'cyber', 'abyss'] as const) {
+      const entry = parsed?.[id];
+      if (entry && typeof entry === 'object') {
+        fallback[id] = {
+          bestScore:
+            typeof entry.bestScore === 'number' && Number.isFinite(entry.bestScore)
+              ? Math.max(0, Math.floor(entry.bestScore))
+              : 0,
+          maxLength:
+            typeof entry.maxLength === 'number' && Number.isFinite(entry.maxLength)
+              ? Math.max(0, Math.floor(entry.maxLength))
+              : 0,
+        };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+function saveBestStore(store: SnakeBestStore): void {
+  try {
+    localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16) || 120,
+      parseInt(clean[1] + clean[1], 16) || 180,
+      parseInt(clean[2] + clean[2], 16) || 240,
+    ];
+  }
+  if (clean.length === 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16) || 120,
+      parseInt(clean.slice(2, 4), 16) || 180,
+      parseInt(clean.slice(4, 6), 16) || 240,
+    ];
+  }
+  return [249, 115, 22];
+}
+
+function lerpColor(hexA: string, hexB: string, t: number): string {
+  const u = clamp(t, 0, 1);
+  const [r1, g1, b1] = hexToRgb(hexA);
+  const [r2, g2, b2] = hexToRgb(hexB);
+  const r = Math.round(r1 + (r2 - r1) * u);
+  const g = Math.round(g1 + (g2 - g1) * u);
+  const b = Math.round(b1 + (b2 - b1) * u);
+  return `rgb(${r},${g},${b})`;
+}
+
+function createBgStars(): BgStar[] {
+  const colors = ['#e2e8f0', '#a5f3fc', '#fde68a', '#f5d0fe', '#a7f3d0'];
+  const stars: BgStar[] = [];
+  for (let i = 0; i < 44; i++) {
+    stars.push({
+      x: Math.floor(Math.random() * CANVAS_W),
+      y: Math.floor(Math.random() * CANVAS_H),
+      size: i % 5 === 0 ? 3 : 2,
+      phase: Math.random() * Math.PI * 2,
+      speed: 1.2 + Math.random() * 2.4,
+      color: colors[i % colors.length],
+    });
+  }
+  return stars;
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  ctx.lineTo(x + rr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+  ctx.lineTo(x, y + rr);
+  ctx.quadraticCurveTo(x, y, x + rr, y);
+  ctx.closePath();
+}
+
+function dirToAngle(dir: GridPoint): number {
+  return Math.atan2(dir.y, dir.x);
+}
+
+function lerpAngle(a: number, b: number, t: number): number {
+  let diff = b - a;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
+function cellKey(x: number, y: number): string {
+  return `${x},${y}`;
+}
+
+function createInitialSnake(): GridPoint[] {
+  // Centered horizontally on row 11, heading RIGHT
+  return [
+    { x: 14, y: 11 },
+    { x: 13, y: 11 },
+    { x: 12, y: 11 },
+    { x: 11, y: 11 },
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
+
+export function FurryNeonSnakeModal({
+  open,
+  character,
+  onClose,
+}: {
+  open: boolean;
+  character: CharacterConfig;
+  onClose: () => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
+  const [bestStore, setBestStore] = useState<SnakeBestStore>(() => loadBestStore());
+  const bestStoreRef = useRef<SnakeBestStore>(bestStore);
+  const [walletCoins, setWalletCoins] = useState<number>(() => getTownHoneyCoins());
+
+  const [hud, setHud] = useState<HudSnapshot>({
+    phase: 'ready',
+    arenaId: 'meadow',
+    score: 0,
+    length: 4,
+    stamina: 100,
+    boosting: false,
+    feverTime: 0,
+    combo: 0,
+    comboTimer: 0,
+    maxCombo: 0,
+    berriesEaten: 0,
+    honeyEaten: 0,
+    starsEaten: 0,
+    sessionCoins: 0,
+    lastEndCoins: 0,
+    isNewBestScore: false,
+    isNewMaxLength: false,
+    deathReason: '',
+    bannerText: '',
+  });
+
+  const stateRef = useRef({
+    phase: 'ready' as GamePhase,
+    arenaId: 'meadow' as ArenaId,
+    snake: createInitialSnake(),
+    prevSnake: createInitialSnake(),
+    dir: { x: 1, y: 0 } as GridPoint,
+    dirQueue: [] as GridPoint[],
+    visualHeadAngle: 0,
+    pendingGrowth: 0,
+
+    stepAccum: 0,
+    currentStepSec: ARENAS[0].baseStepSec,
+
+    score: 0,
+    berriesEaten: 0,
+    honeyEaten: 0,
+    starsEaten: 0,
+    totalFruitsEaten: 0,
+    sessionCoins: 0,
+    lastEndCoins: 0,
+    gameOverRewardPaid: false,
+    isNewBestScore: false,
+    isNewMaxLength: false,
+    deathReason: '',
+    milestonesClaimed: new Set<number>(),
+
+    stamina: 100,
+    boostLocked: false,
+    boostInputKey: false,
+    boostInputTouch: false,
+    boosting: false,
+    boostTrailAccum: 0,
+
+    feverTime: 0,
+    combo: 0,
+    comboTimer: 0,
+    maxCombo: 0,
+
+    bannerText: '',
+    bannerTimer: 0,
+
+    foods: [] as FoodItem[],
+    nextEntityId: 1,
+    particles: [] as TrailParticle[],
+    fxList: [] as PixelfxEffectEntity[],
+    floaters: [] as FloatingText[],
+    stars: createBgStars(),
+
+    // Portal ghost entry visual
+    portalEntryGhost: null as { x: number; y: number; color: string; life: number; maxLife: number } | null,
+    headTeleportScale: 1,
+
+    shakeTime: 0,
+    shakeMag: 0,
+    flashAlpha: 0,
+    flashColor: '#ffffff',
+    hitstopTimer: 0,
+    lastSfxAt: 0,
+    lastHudSyncAt: 0,
+  });
+
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    if (open) {
+      setWalletCoins(getTownHoneyCoins());
+      const freshBest = loadBestStore();
+      bestStoreRef.current = freshBest;
+      setBestStore(freshBest);
+    } else {
+      // Auto-pause if modal is hidden while playing
+      const s = stateRef.current;
+      if (s.phase === 'playing') {
+        s.phase = 'paused';
+        s.boostInputKey = false;
+        s.boostInputTouch = false;
+        s.boosting = false;
+      }
+    }
+  }, [open]);
+
+  const playSfx = useCallback(
+    (kind: 'click' | 'eat' | 'honey' | 'star' | 'portal' | 'dash' | 'milestone' | 'hurt') => {
+      if (mutedRef.current) return;
+      const now = performance.now();
+      const s = stateRef.current;
+      if ((kind === 'click' || kind === 'eat') && now - s.lastSfxAt < 32) return;
+      s.lastSfxAt = now;
+      switch (kind) {
+        case 'click':
+          soundEngine.playClick();
+          break;
+        case 'eat':
+          soundEngine.playJump();
+          break;
+        case 'honey':
+          soundEngine.playHeal();
+          break;
+        case 'star':
+          soundEngine.playSecretUnlock();
+          break;
+        case 'portal':
+          soundEngine.playDoorOpen();
+          break;
+        case 'dash':
+          soundEngine.playDash();
+          break;
+        case 'milestone':
+          soundEngine.playSecretUnlock();
+          break;
+        case 'hurt':
+          soundEngine.playHurt();
+          break;
+      }
+    },
+    []
+  );
+
+  const allocId = useCallback(() => {
+    const s = stateRef.current;
+    s.nextEntityId += 1;
+    return s.nextEntityId;
+  }, []);
+
+  const syncHudNow = useCallback(() => {
+    const s = stateRef.current;
+    setHud({
+      phase: s.phase,
+      arenaId: s.arenaId,
+      score: s.score,
+      length: s.snake.length,
+      stamina: Math.round(s.stamina),
+      boosting: s.boosting,
+      feverTime: s.feverTime,
+      combo: s.combo,
+      comboTimer: s.comboTimer,
+      maxCombo: s.maxCombo,
+      berriesEaten: s.berriesEaten,
+      honeyEaten: s.honeyEaten,
+      starsEaten: s.starsEaten,
+      sessionCoins: s.sessionCoins,
+      lastEndCoins: s.lastEndCoins,
+      isNewBestScore: s.isNewBestScore,
+      isNewMaxLength: s.isNewMaxLength,
+      deathReason: s.deathReason,
+      bannerText: s.bannerTimer > 0 ? s.bannerText : '',
+    });
+  }, []);
+
+  const spawnPixelfx = useCallback(
+    (
+      kind: PixelfxKind,
+      x: number,
+      y: number,
+      colorOuter: string,
+      colorCore: string,
+      scale = 1.0,
+      maxLife = 0.42,
+      angle = 0
+    ) => {
+      const s = stateRef.current;
+      s.fxList.push({
+        kind,
+        x,
+        y,
+        angle,
+        colorOuter,
+        colorCore,
+        scale,
+        life: maxLife,
+        maxLife,
+        seed: Math.random() * 1000,
+      });
+      if (s.fxList.length > 26) {
+        s.fxList.splice(0, s.fxList.length - 26);
+      }
+    },
+    []
+  );
+
+  const spawnFloater = useCallback(
+    (x: number, y: number, text: string, color: string, scale = 1.0) => {
+      const s = stateRef.current;
+      s.floaters.push({
+        x: clamp(x, 38, CANVAS_W - 38),
+        y: clamp(y, 24, CANVAS_H - 18),
+        vy: -42,
+        text,
+        color,
+        life: 0.95,
+        maxLife: 0.95,
+        scale,
+      });
+      if (s.floaters.length > 18) {
+        s.floaters.splice(0, s.floaters.length - 18);
+      }
+    },
+    []
+  );
+
+  const spawnBurstParticles = useCallback(
+    (x: number, y: number, colorA: string, colorB: string, count = 12, speed = 135) => {
+      const s = stateRef.current;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+        const spd = speed * (0.45 + Math.random() * 0.75);
+        s.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: i % 3 === 0 ? 4 : 3,
+          color: i % 2 === 0 ? colorA : colorB,
+          life: 0.34 + Math.random() * 0.24,
+          maxLife: 0.58,
+        });
+      }
+      if (s.particles.length > 140) {
+        s.particles.splice(0, s.particles.length - 140);
+      }
+    },
+    []
+  );
+
+  const findFreeCell = useCallback((arena: ArenaMeta): GridPoint | null => {
+    const s = stateRef.current;
+    const occupied = new Set<string>();
+    for (const seg of s.snake) occupied.add(cellKey(seg.x, seg.y));
+    for (const obs of arena.obstacles) occupied.add(cellKey(obs.x, obs.y));
+    for (const p of arena.portals) {
+      occupied.add(cellKey(p.a.x, p.a.y));
+      occupied.add(cellKey(p.b.x, p.b.y));
+    }
+    for (const f of s.foods) occupied.add(cellKey(f.x, f.y));
+
+    const free: GridPoint[] = [];
+    for (let y = 0; y < GRID_ROWS; y++) {
+      for (let x = 0; x < GRID_COLS; x++) {
+        if (!occupied.has(cellKey(x, y))) {
+          free.push({ x, y });
+        }
+      }
+    }
+    if (free.length === 0) return null;
+    return free[Math.floor(Math.random() * free.length)];
+  }, []);
+
+  const spawnFood = useCallback(
+    (kind: FoodKind, arena: ArenaMeta) => {
+      const cell = findFreeCell(arena);
+      if (!cell) return;
+      const now = performance.now();
+      const maxLife =
+        kind === 'berry' ? 0 : kind === 'honey' ? HONEY_LIFETIME_SEC : STAR_LIFETIME_SEC;
+      stateRef.current.foods.push({
+        id: allocId(),
+        x: cell.x,
+        y: cell.y,
+        kind,
+        spawnTime: now,
+        life: maxLife,
+        maxLife,
+      });
+    },
+    [allocId, findFreeCell]
+  );
+
+  const commitBestIfNeeded = useCallback((arenaId: ArenaId, score: number, length: number) => {
+    const cur = bestStoreRef.current;
+    const prev = cur[arenaId];
+    const beatScore = score > prev.bestScore;
+    const beatLen = length > prev.maxLength;
+    if (!beatScore && !beatLen) return;
+    const next: SnakeBestStore = {
+      ...cur,
+      [arenaId]: {
+        bestScore: Math.max(prev.bestScore, score),
+        maxLength: Math.max(prev.maxLength, length),
+      },
+    };
+    bestStoreRef.current = next;
+    setBestStore(next);
+    saveBestStore(next);
+    if (beatScore) stateRef.current.isNewBestScore = true;
+    if (beatLen) stateRef.current.isNewMaxLength = true;
+  }, []);
+
+  const depositCoins = useCallback((amount: number) => {
+    if (amount <= 0) return;
+    const nextWallet = addTownHoneyCoins(amount);
+    setWalletCoins(nextWallet);
+    stateRef.current.sessionCoins += amount;
+  }, []);
+
+  const prepareArena = useCallback(
+    (arenaId: ArenaId, startImmediately: boolean) => {
+      const arena = getArenaMeta(arenaId);
+      const s = stateRef.current;
+      const initial = createInitialSnake();
+      s.arenaId = arenaId;
+      s.phase = startImmediately ? 'playing' : 'ready';
+      s.snake = initial.map((p) => ({ ...p }));
+      s.prevSnake = initial.map((p) => ({ ...p }));
+      s.dir = { x: 1, y: 0 };
+      s.dirQueue = [];
+      s.visualHeadAngle = 0;
+      s.pendingGrowth = 0;
+
+      s.stepAccum = 0;
+      s.currentStepSec = arena.baseStepSec;
+
+      s.score = 0;
+      s.berriesEaten = 0;
+      s.honeyEaten = 0;
+      s.starsEaten = 0;
+      s.totalFruitsEaten = 0;
+      s.sessionCoins = 0;
+      s.lastEndCoins = 0;
+      s.gameOverRewardPaid = false;
+      s.isNewBestScore = false;
+      s.isNewMaxLength = false;
+      s.deathReason = '';
+      s.milestonesClaimed = new Set<number>();
+
+      s.stamina = 100;
+      s.boostLocked = false;
+      s.boostInputKey = false;
+      s.boostInputTouch = false;
+      s.boosting = false;
+      s.boostTrailAccum = 0;
+
+      s.feverTime = 0;
+      s.combo = 0;
+      s.comboTimer = 0;
+      s.maxCombo = 0;
+
+      s.bannerText = '';
+      s.bannerTimer = 0;
+
+      s.foods = [];
+      s.particles = [];
+      s.fxList = [];
+      s.floaters = [];
+      s.portalEntryGhost = null;
+      s.headTeleportScale = 1;
+      s.shakeTime = 0;
+      s.shakeMag = 0;
+      s.flashAlpha = 0;
+      s.hitstopTimer = 0;
+
+      // Always seed 2 berries in meadow/cyber or 1 berry + 1 bonus in higher arenas
+      spawnFood('berry', arena);
+      if (arenaId === 'meadow' || arenaId === 'portal') {
+        spawnFood('berry', arena);
+      } else {
+        spawnFood('berry', arena);
+        spawnFood('honey', arena);
+      }
+
+      if (startImmediately) {
+        playSfx('click');
+      }
+      syncHudNow();
+    },
+    [playSfx, spawnFood, syncHudNow]
+  );
+
+  // Initialize default ready board on mount
+  useEffect(() => {
+    prepareArena('meadow', false);
+  }, [prepareArena]);
+
+  const queueDirection = useCallback(
+    (nextDir: GridPoint) => {
+      const s = stateRef.current;
+      // Allow starting right from ready with a direction key (except immediate reverse left)
+      if (s.phase === 'ready') {
+        prepareArena(s.arenaId, true);
+        if (!(nextDir.x === -1 && nextDir.y === 0)) {
+          stateRef.current.dirQueue.push(nextDir);
+        }
+        return;
+      }
+      if (s.phase !== 'playing') return;
+
+      const refDir = s.dirQueue.length > 0 ? s.dirQueue[s.dirQueue.length - 1] : s.dir;
+      // Ignore same direction or 180-degree opposite turn
+      if (refDir.x === nextDir.x && refDir.y === nextDir.y) return;
+      if (refDir.x + nextDir.x === 0 && refDir.y + nextDir.y === 0) return;
+
+      if (s.dirQueue.length < 2) {
+        s.dirQueue.push(nextDir);
+      }
+    },
+    [prepareArena]
+  );
+
+  const togglePause = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase === 'playing') {
+      s.phase = 'paused';
+      s.boostInputKey = false;
+      s.boostInputTouch = false;
+      s.boosting = false;
+      playSfx('click');
+      syncHudNow();
+    } else if (s.phase === 'paused') {
+      s.phase = 'playing';
+      playSfx('click');
+      syncHudNow();
+    }
+  }, [playSfx, syncHudNow]);
+
+  // Keyboard listener (WASD / Arrows / Shift & Space turbo / P pause / Esc close)
+  useEffect(() => {
+    if (!open) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const code = e.code;
+      if (code === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (code === 'KeyP') {
+        e.preventDefault();
+        togglePause();
+        return;
+      }
+
+      if (code === 'ArrowUp' || code === 'KeyW') {
+        e.preventDefault();
+        queueDirection({ x: 0, y: -1 });
+        return;
+      }
+      if (code === 'ArrowDown' || code === 'KeyS') {
+        e.preventDefault();
+        queueDirection({ x: 0, y: 1 });
+        return;
+      }
+      if (code === 'ArrowLeft' || code === 'KeyA') {
+        e.preventDefault();
+        queueDirection({ x: -1, y: 0 });
+        return;
+      }
+      if (code === 'ArrowRight' || code === 'KeyD') {
+        e.preventDefault();
+        queueDirection({ x: 1, y: 0 });
+        return;
+      }
+
+      if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
+        e.preventDefault();
+        const s = stateRef.current;
+        if (s.phase === 'ready' && code === 'Space') {
+          prepareArena(s.arenaId, true);
+          return;
+        }
+        if (s.phase === 'gameover' && code === 'Space') {
+          prepareArena(s.arenaId, true);
+          return;
+        }
+        if (s.phase === 'playing') {
+          if (!s.boostInputKey && !s.boostLocked && s.stamina > STAMINA_REENGAGE_MIN) {
+            playSfx('dash');
+            const head = s.snake[0];
+            if (head) {
+              spawnPixelfx(
+                'dashCone',
+                head.x * CELL + CELL / 2,
+                head.y * CELL + CELL / 2,
+                '#22d3ee',
+                '#fef08a',
+                0.85,
+                0.28,
+                dirToAngle(s.dir)
+              );
+            }
+          }
+          s.boostInputKey = true;
+        }
+        return;
+      }
+
+      if (code === 'Enter') {
+        const s = stateRef.current;
+        if (s.phase === 'ready' || s.phase === 'gameover') {
+          e.preventDefault();
+          prepareArena(s.arenaId, true);
+        }
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        stateRef.current.boostInputKey = false;
+      }
+    };
+
+    const onBlur = () => {
+      stateRef.current.boostInputKey = false;
+      stateRef.current.boostInputTouch = false;
+      stateRef.current.boosting = false;
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [open, onClose, playSfx, prepareArena, queueDirection, spawnPixelfx, togglePause]);
+
+  // -------------------------------------------------------------------------
+  // Main 60fps Game Loop + High-Juice Crisp Canvas Renderer
+  // -------------------------------------------------------------------------
+  useEffect(() => {
+    if (!open) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const triggerGameOver = (reason: string) => {
+      const s = stateRef.current;
+      if (s.phase === 'gameover') return;
+      const arena = getArenaMeta(s.arenaId);
+      s.phase = 'gameover';
+      s.deathReason = reason;
+      s.boosting = false;
+      s.boostInputKey = false;
+      s.boostInputTouch = false;
+      s.shakeTime = 0.34;
+      s.shakeMag = 7;
+      s.flashAlpha = 0.38;
+      s.flashColor = '#f43f5e';
+      s.hitstopTimer = 0.08;
+
+      const head = s.snake[0];
+      if (head) {
+        const hx = head.x * CELL + CELL / 2;
+        const hy = head.y * CELL + CELL / 2;
+        spawnPixelfx('weaponExplosion', hx, hy, '#f43f5e', '#fde047', 1.25, 0.52);
+        spawnBurstParticles(hx, hy, '#f43f5e', '#fde047', 18, 175);
+      }
+
+      playSfx('hurt');
+      commitBestIfNeeded(s.arenaId, s.score, s.snake.length);
+
+      if (!s.gameOverRewardPaid) {
+        s.gameOverRewardPaid = true;
+        const scoreCoins =
+          s.score > 0
+            ? Math.max(
+                2,
+                Math.floor((s.score / 32 + Math.max(0, s.snake.length - 4) * 0.45) * arena.coinMult)
+              )
+            : 0;
+        const clampedCoins = Math.min(180, scoreCoins);
+        s.lastEndCoins = clampedCoins;
+        if (clampedCoins > 0) {
+          depositCoins(clampedCoins);
+        }
+      }
+
+      syncHudNow();
+    };
+
+    const advanceGridStep = () => {
+      const s = stateRef.current;
+      const arena = getArenaMeta(s.arenaId);
+
+      // Snapshot previous positions for smooth interpolation
+      s.prevSnake = s.snake.map((seg) => ({ ...seg }));
+
+      // Pop one queued direction if available
+      if (s.dirQueue.length > 0) {
+        const next = s.dirQueue.shift()!;
+        if (!(next.x + s.dir.x === 0 && next.y + s.dir.y === 0)) {
+          s.dir = next;
+        }
+      }
+
+      const head = s.snake[0];
+      let nx = head.x + s.dir.x;
+      let ny = head.y + s.dir.y;
+
+      // Border check / wrap-around
+      if (arena.wrapWalls) {
+        if (nx < 0) nx = GRID_COLS - 1;
+        else if (nx >= GRID_COLS) nx = 0;
+        if (ny < 0) ny = GRID_ROWS - 1;
+        else if (ny >= GRID_ROWS) ny = 0;
+      } else {
+        if (nx < 0 || nx >= GRID_COLS || ny < 0 || ny >= GRID_ROWS) {
+          triggerGameOver('撞上了霓虹边界墙！');
+          return;
+        }
+      }
+
+      // Obstacle check
+      for (const obs of arena.obstacles) {
+        if (obs.x === nx && obs.y === ny) {
+          triggerGameOver('撞上了赛博能量屏障！');
+          return;
+        }
+      }
+
+      // Portal teleport check (2 paired wormholes)
+      let teleported = false;
+      for (const pair of arena.portals) {
+        if (nx === pair.a.x && ny === pair.a.y) {
+          s.portalEntryGhost = {
+            x: pair.a.x * CELL + CELL / 2,
+            y: pair.a.y * CELL + CELL / 2,
+            color: pair.coreColor,
+            life: 0.28,
+            maxLife: 0.28,
+          };
+          nx = pair.b.x;
+          ny = pair.b.y;
+          teleported = true;
+          spawnPixelfx(
+            'magicNova',
+            pair.a.x * CELL + CELL / 2,
+            pair.a.y * CELL + CELL / 2,
+            pair.outerColor,
+            pair.coreColor,
+            0.9,
+            0.35
+          );
+          spawnPixelfx(
+            'magicNova',
+            pair.b.x * CELL + CELL / 2,
+            pair.b.y * CELL + CELL / 2,
+            pair.outerColor,
+            pair.coreColor,
+            1.05,
+            0.38
+          );
+          break;
+        }
+        if (nx === pair.b.x && ny === pair.b.y) {
+          s.portalEntryGhost = {
+            x: pair.b.x * CELL + CELL / 2,
+            y: pair.b.y * CELL + CELL / 2,
+            color: pair.coreColor,
+            life: 0.28,
+            maxLife: 0.28,
+          };
+          nx = pair.a.x;
+          ny = pair.a.y;
+          teleported = true;
+          spawnPixelfx(
+            'magicNova',
+            pair.b.x * CELL + CELL / 2,
+            pair.b.y * CELL + CELL / 2,
+            pair.outerColor,
+            pair.coreColor,
+            0.9,
+            0.35
+          );
+          spawnPixelfx(
+            'magicNova',
+            pair.a.x * CELL + CELL / 2,
+            pair.a.y * CELL + CELL / 2,
+            pair.outerColor,
+            pair.coreColor,
+            1.05,
+            0.38
+          );
+          break;
+        }
+      }
+
+      if (teleported) {
+        s.headTeleportScale = 0.45;
+        s.flashAlpha = 0.14;
+        s.flashColor = '#67e8f9';
+        playSfx('portal');
+      }
+
+      // Check food at destination before deciding tail collision
+      const eatenIndex = s.foods.findIndex((f) => f.x === nx && f.y === ny);
+      const eatenFood = eatenIndex >= 0 ? s.foods[eatenIndex] : null;
+      const willGrowThisStep = s.pendingGrowth > 0 || eatenFood !== null;
+
+      // Self-collision check (tail tip vacates cleanly when not growing)
+      const checkLen = willGrowThisStep ? s.snake.length : s.snake.length - 1;
+      for (let i = 0; i < checkLen; i++) {
+        if (s.snake[i].x === nx && s.snake[i].y === ny) {
+          triggerGameOver('咬到了自己的闪亮长尾！');
+          return;
+        }
+      }
+
+      // Advance snake body
+      s.snake.unshift({ x: nx, y: ny });
+      if (s.pendingGrowth > 0) {
+        s.pendingGrowth -= 1;
+        // Duplicate tail in prevSnake so newly added tail segment interpolates cleanly
+        const lastPrev = s.prevSnake[s.prevSnake.length - 1];
+        if (lastPrev) s.prevSnake.push({ ...lastPrev });
+      } else {
+        s.snake.pop();
+      }
+
+      // Handle eating food
+      if (eatenFood) {
+        s.foods.splice(eatenIndex, 1);
+        s.totalFruitsEaten += 1;
+
+        // Combo tracking
+        if (s.comboTimer > 0) {
+          s.combo += 1;
+        } else {
+          s.combo = 1;
+        }
+        s.comboTimer = COMBO_WINDOW_SEC;
+        if (s.combo > s.maxCombo) s.maxCombo = s.combo;
+
+        // Calculate total score multiplier:
+        // Turbo Dash = x2, Star Fever = x2, Abyss Combo Fever = up to x3 additional tier!
+        const boostMult = s.boosting ? 2 : 1;
+        const feverMult = s.feverTime > 0 ? 2 : 1;
+        const abyssComboMult = arena.comboFeverEnabled
+          ? Math.min(3, 1 + Math.floor((s.combo - 1) / 3) * 0.5)
+          : 1;
+        const totalMult = boostMult * feverMult * abyssComboMult;
+
+        const fxX = nx * CELL + CELL / 2;
+        const fxY = ny * CELL + CELL / 2;
+
+        if (eatenFood.kind === 'berry') {
+          s.berriesEaten += 1;
+          const pts = Math.round(10 * totalMult);
+          s.score += pts;
+          s.pendingGrowth += 1;
+          s.stamina = Math.min(100, s.stamina + 9);
+          spawnPixelfx('critImpact', fxX, fxY, '#f43f5e', '#fda4af', 0.95, 0.36);
+          spawnBurstParticles(fxX, fxY, '#fb7185', '#fef08a', 10, 125);
+          spawnFloater(
+            fxX,
+            fxY - 6,
+            totalMult > 1 ? `+${pts} (×${totalMult})` : `+${pts}`,
+            totalMult > 1 ? '#fde047' : '#fda4af',
+            totalMult > 1 ? 1.1 : 1.0
+          );
+          playSfx('eat');
+        } else if (eatenFood.kind === 'honey') {
+          s.honeyEaten += 1;
+          const pts = Math.round(30 * totalMult);
+          s.score += pts;
+          s.pendingGrowth += 2;
+          s.stamina = Math.min(100, s.stamina + 28);
+          depositCoins(3);
+          s.shakeTime = 0.14;
+          s.shakeMag = 3.2;
+          spawnPixelfx('magicNova', fxX, fxY, '#f59e0b', '#fef08a', 1.2, 0.48);
+          spawnBurstParticles(fxX, fxY, '#fbbf24', '#ffffff', 16, 155);
+          spawnFloater(fxX, fxY - 12, `+${pts} · +3🍯`, '#fde047', 1.18);
+          playSfx('honey');
+        } else if (eatenFood.kind === 'star') {
+          s.starsEaten += 1;
+          const pts = Math.round(50 * totalMult);
+          s.score += pts;
+          s.pendingGrowth += 1;
+          s.feverTime = FEVER_DURATION_SEC;
+          s.stamina = 100;
+          s.boostLocked = false;
+          s.shakeTime = 0.18;
+          s.shakeMag = 4.2;
+          s.flashAlpha = 0.22;
+          s.flashColor = '#38bdf8';
+          spawnPixelfx('magicNova', fxX, fxY, '#22d3ee', '#fef08a', 1.35, 0.52);
+          spawnPixelfx('doubleJumpWings', fxX, fxY, '#38bdf8', '#e0f2fe', 1.05, 0.44);
+          spawnBurstParticles(fxX, fxY, '#22d3ee', '#fde047', 18, 170);
+          spawnFloater(fxX, fxY - 12, `⚡ FEVER ×2! +${pts}`, '#67e8f9', 1.22);
+          s.bannerText = '⚡ 加速星果狂热！5秒 ×2 双倍积分！';
+          s.bannerTimer = 2.4;
+          playSfx('star');
+        }
+
+        // Check length milestones for bonus Honey Coins
+        const effectiveLen = s.snake.length + s.pendingGrowth;
+        for (const ms of LENGTH_MILESTONES) {
+          if (effectiveLen >= ms.length && !s.milestonesClaimed.has(ms.length)) {
+            s.milestonesClaimed.add(ms.length);
+            const bonus = Math.round(ms.baseCoins * arena.coinMult);
+            depositCoins(bonus);
+            s.bannerText = `🏆 ${ms.label} 达成！+${bonus} 🍯`;
+            s.bannerTimer = 2.6;
+            spawnFloater(fxX, fxY - 24, `🏆 +${bonus}🍯`, '#34d399', 1.25);
+            playSfx('milestone');
+          }
+        }
+
+        // Ensure at least 1 normal berry stays on the board
+        const berryCount = s.foods.filter((f) => f.kind === 'berry').length;
+        if (berryCount === 0) {
+          spawnFood('berry', arena);
+          if (arena.id === 'meadow' && s.foods.length < 2) {
+            spawnFood('berry', arena);
+          }
+        }
+
+        // Spawn special fruits on fun cadence
+        const hasSpecial = s.foods.some((f) => f.kind !== 'berry');
+        if (!hasSpecial && s.totalFruitsEaten % 3 === 0) {
+          spawnFood(Math.random() < 0.62 ? 'honey' : 'star', arena);
+        }
+
+        // Cyber & Abyss bonus Golden Fruit Burst!
+        if (
+          arena.goldenBurstEvery > 0 &&
+          s.totalFruitsEaten % arena.goldenBurstEvery === 0
+        ) {
+          spawnFood('honey', arena);
+          spawnFood('honey', arena);
+          if (arena.id === 'abyss') {
+            spawnFood('star', arena);
+          }
+          s.bannerText = '🍯 黄金蜜罐爆发！限时冲刺收割！';
+          s.bannerTimer = 2.3;
+          s.flashAlpha = 0.16;
+          s.flashColor = '#fbbf24';
+        }
+
+        // Update best score/length live
+        commitBestIfNeeded(s.arenaId, s.score, s.snake.length);
+      }
+
+      // Compute progressive step speed based on length
+      const growthSteps = Math.max(0, s.snake.length - 4);
+      const paceLerp = clamp(growthSteps / 34, 0, 1);
+      s.currentStepSec = arena.baseStepSec - (arena.baseStepSec - arena.minStepSec) * paceLerp;
+    };
+
+    const updateSimulation = (dt: number) => {
+      const s = stateRef.current;
+
+      // Update VFX, particles, floaters even on gameover/ready for juicy feel
+      for (let i = s.fxList.length - 1; i >= 0; i--) {
+        s.fxList[i].life -= dt;
+        if (s.fxList[i].life <= 0) s.fxList.splice(i, 1);
+      }
+      for (let i = s.particles.length - 1; i >= 0; i--) {
+        const pt = s.particles[i];
+        pt.life -= dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+        if (pt.life <= 0) s.particles.splice(i, 1);
+      }
+      for (let i = s.floaters.length - 1; i >= 0; i--) {
+        const fl = s.floaters[i];
+        fl.life -= dt;
+        fl.y += fl.vy * dt;
+        fl.vy *= 0.96;
+        if (fl.life <= 0) s.floaters.splice(i, 1);
+      }
+      if (s.portalEntryGhost) {
+        s.portalEntryGhost.life -= dt;
+        if (s.portalEntryGhost.life <= 0) s.portalEntryGhost = null;
+      }
+      if (s.headTeleportScale < 1) {
+        s.headTeleportScale = Math.min(1, s.headTeleportScale + dt * 4.5);
+      }
+      if (s.shakeTime > 0) s.shakeTime = Math.max(0, s.shakeTime - dt);
+      if (s.flashAlpha > 0) s.flashAlpha = Math.max(0, s.flashAlpha - dt * 1.45);
+      if (s.bannerTimer > 0) s.bannerTimer = Math.max(0, s.bannerTimer - dt);
+
+      if (s.phase !== 'playing') return;
+
+      if (s.hitstopTimer > 0) {
+        s.hitstopTimer = Math.max(0, s.hitstopTimer - dt);
+        return;
+      }
+
+      // Fever & combo timers
+      if (s.feverTime > 0) s.feverTime = Math.max(0, s.feverTime - dt);
+      if (s.comboTimer > 0) {
+        s.comboTimer = Math.max(0, s.comboTimer - dt);
+        if (s.comboTimer <= 0) s.combo = 0;
+      }
+
+      // Timed special foods decay
+      for (let i = s.foods.length - 1; i >= 0; i--) {
+        const f = s.foods[i];
+        if (f.maxLife > 0) {
+          f.life -= dt;
+          if (f.life <= 0) {
+            s.foods.splice(i, 1);
+          }
+        }
+      }
+
+      // Turbo Dash stamina handling
+      const wantsBoost = s.boostInputKey || s.boostInputTouch;
+      if (wantsBoost && !s.boostLocked && s.stamina > 0.5) {
+        s.boosting = true;
+        s.stamina = Math.max(0, s.stamina - STAMINA_DRAIN_PER_SEC * dt);
+        if (s.stamina <= 0.1) {
+          s.boosting = false;
+          s.boostLocked = true;
+        }
+      } else {
+        s.boosting = false;
+        s.stamina = Math.min(100, s.stamina + STAMINA_REGEN_PER_SEC * dt);
+        if (s.boostLocked && s.stamina >= STAMINA_REENGAGE_MIN) {
+          s.boostLocked = false;
+        }
+      }
+
+      // Smoothly lerp visual head angle toward actual heading
+      const targetAngle = dirToAngle(s.dir);
+      s.visualHeadAngle = lerpAngle(s.visualHeadAngle, targetAngle, Math.min(1, dt * 22));
+
+      // Step accumulator with turbo boost speed multiplier
+      const effectiveStepSec = s.boosting
+        ? s.currentStepSec / TURBO_SPEED_MULT
+        : s.currentStepSec;
+      s.stepAccum += dt;
+
+      // Speed-boost trail particles emitted smoothly at interpolated head position
+      if (s.boosting || s.feverTime > 0) {
+        s.boostTrailAccum += dt;
+        const interval = s.boosting ? 0.024 : 0.055;
+        if (s.boostTrailAccum >= interval) {
+          s.boostTrailAccum = 0;
+          const head = s.snake[0];
+          const prev = s.prevSnake[0] ?? head;
+          if (head && prev) {
+            const t = clamp(s.stepAccum / effectiveStepSec, 0, 1);
+            const jump = Math.abs(head.x - prev.x) > 1 || Math.abs(head.y - prev.y) > 1;
+            const ix = (jump ? head.x : prev.x + (head.x - prev.x) * t) * CELL + CELL / 2;
+            const iy = (jump ? head.y : prev.y + (head.y - prev.y) * t) * CELL + CELL / 2;
+            const perpX = -s.dir.y;
+            const perpY = s.dir.x;
+            const spread = (Math.random() - 0.5) * 10;
+            s.particles.push({
+              x: ix - s.dir.x * 8 + perpX * spread,
+              y: iy - s.dir.y * 8 + perpY * spread,
+              vx: -s.dir.x * (50 + Math.random() * 65) + perpX * (Math.random() - 0.5) * 28,
+              vy: -s.dir.y * (50 + Math.random() * 65) + perpY * (Math.random() - 0.5) * 28,
+              size: s.boosting ? 4 : 3,
+              color: s.feverTime > 0 ? '#fde047' : '#22d3ee',
+              life: 0.24 + Math.random() * 0.14,
+              maxLife: 0.38,
+            });
+          }
+        }
+      }
+
+      // Cap catch-up steps to avoid tunneling on tab switch
+      let guard = 0;
+      while (s.stepAccum >= effectiveStepSec && s.phase === 'playing' && guard < 3) {
+        s.stepAccum -= effectiveStepSec;
+        advanceGridStep();
+        guard++;
+      }
+    };
+
+    const getInterpolatedSegmentPos = (
+      curr: GridPoint,
+      prev: GridPoint,
+      t: number,
+      wrapWalls: boolean
+    ): { x: number; y: number; jumped: boolean } => {
+      const dx = curr.x - prev.x;
+      const dy = curr.y - prev.y;
+
+      // Normal 1-cell step
+      if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) {
+        return {
+          x: (prev.x + dx * t) * CELL + CELL / 2,
+          y: (prev.y + dy * t) * CELL + CELL / 2,
+          jumped: false,
+        };
+      }
+
+      // Smooth wrap-around step (e.g. col 29 -> col 0)
+      if (wrapWalls) {
+        let wx = prev.x;
+        let wy = prev.y;
+        if (Math.abs(dx) === GRID_COLS - 1) {
+          const stepX = dx > 0 ? -1 : 1;
+          wx = (prev.x + stepX * t + GRID_COLS) % GRID_COLS;
+        } else {
+          wx = prev.x + dx * t;
+        }
+        if (Math.abs(dy) === GRID_ROWS - 1) {
+          const stepY = dy > 0 ? -1 : 1;
+          wy = (prev.y + stepY * t + GRID_ROWS) % GRID_ROWS;
+        } else {
+          wy = prev.y + dy * t;
+        }
+        return {
+          x: wx * CELL + CELL / 2,
+          y: wy * CELL + CELL / 2,
+          jumped: true,
+        };
+      }
+
+      // Portal teleportation jump: emerge smoothly at destination portal
+      return {
+        x: curr.x * CELL + CELL / 2,
+        y: curr.y * CELL + CELL / 2,
+        jumped: true,
+      };
+    };
+
+    const drawFruit = (ctx: CanvasRenderingContext2D, food: FoodItem, now: number) => {
+      const cx = food.x * CELL + CELL / 2;
+      const cy = food.y * CELL + CELL / 2;
+      const age = (now - food.spawnTime) * 0.001;
+      const pop = clamp(age * 5.5, 0.2, 1);
+      const pulse = 1 + Math.sin(now * 0.0075 + food.id) * 0.1;
+      const scale = pop * pulse;
+
+      // Blink warning when timed fruit is about to expire
+      if (food.maxLife > 0 && food.life < 2.2 && Math.floor(now / 120) % 2 === 0) {
+        ctx.globalAlpha = 0.55;
+      }
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      if (food.kind === 'berry') {
+        // Layered neon halo (no blur!)
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.18)';
+        ctx.beginPath();
+        ctx.arc(0, 1, 11.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.26)';
+        ctx.beginPath();
+        ctx.arc(0, 1, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dark pixel rim + berry body
+        ctx.fillStyle = '#0f172a';
+        drawRoundedRectPath(ctx, -7, -5, 14, 13, 5);
+        ctx.fill();
+
+        ctx.fillStyle = '#e11d48';
+        drawRoundedRectPath(ctx, -6, -4, 12, 11, 4.5);
+        ctx.fill();
+
+        ctx.fillStyle = '#fb7185';
+        drawRoundedRectPath(ctx, -5, -3, 9, 7, 3.5);
+        ctx.fill();
+
+        // Pixel seeds & glossy specular glint
+        ctx.fillStyle = '#fff1f2';
+        ctx.fillRect(-3.5, -2.5, 2.5, 2.5);
+        ctx.fillStyle = '#fecdd3';
+        ctx.fillRect(1.5, 0, 1.8, 1.8);
+        ctx.fillRect(-2, 2.5, 1.8, 1.8);
+
+        // Fresh emerald leaf crown
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-5, -8, 10, 4);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(-4, -7, 3, 2.5);
+        ctx.fillRect(1, -7, 3, 2.5);
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(-1, -8, 2, 3);
+      } else if (food.kind === 'honey') {
+        // Pulsing golden honey halo
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10.5 + Math.sin(now * 0.01) * 1.4, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Golden Honey Jar pixel icon
+        ctx.fillStyle = '#0f172a';
+        drawRoundedRectPath(ctx, -7.5, -6.5, 15, 14.5, 4);
+        ctx.fill();
+
+        // Amber jar body
+        ctx.fillStyle = '#d97706';
+        drawRoundedRectPath(ctx, -6.5, -3.5, 13, 10.5, 3.5);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        drawRoundedRectPath(ctx, -5.5, -2.5, 11, 7.5, 3);
+        ctx.fill();
+
+        // Dripping honey lid
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-5.5, -5.5, 11, 3);
+        ctx.fillRect(-3, -2.5, 2.2, 3.2);
+        ctx.fillRect(2, -2.5, 2, 2.2);
+
+        // Specular shine
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-4, -1, 2, 3);
+      } else {
+        // ⚡ Star Fruit (Fever x2)
+        const spin = now * 0.0045;
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.rotate(spin);
+        // Outer 4-point electric star
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? 11 : 4.6;
+          const a = (i * Math.PI) / 4;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#22d3ee';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? 9.4 : 3.8;
+          const a = (i * Math.PI) / 4;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? 6.2 : 2.5;
+          const a = (i * Math.PI) / 4;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-1.8, -1.8, 3.6, 3.6);
+        ctx.restore();
+      }
+
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // Tiny countdown bar underneath timed special fruits
+      if (food.maxLife > 0) {
+        const pct = clamp(food.life / food.maxLife, 0, 1);
+        const bw = 16;
+        const bx = cx - bw / 2;
+        const by = cy + 10;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
+        ctx.fillStyle = food.kind === 'honey' ? '#fbbf24' : '#22d3ee';
+        ctx.fillRect(bx, by, bw * pct, 2);
+      }
+    };
+
+    const drawFurryHead = (
+      ctx: CanvasRenderingContext2D,
+      hx: number,
+      hy: number,
+      angle: number,
+      now: number,
+      isFever: boolean,
+      isBoosting: boolean,
+      nearFood: boolean,
+      scaleExtra: number
+    ) => {
+      const furPrimary = isFever ? '#fbbf24' : character.hairColor || '#f97316';
+      const muzzleTint = character.skinColor || '#fff7ed';
+      const accentGlow = isFever ? '#fde047' : isBoosting ? '#22d3ee' : '#38bdf8';
+
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(angle);
+      ctx.scale(scaleExtra, scaleExtra);
+
+      // Soft neon aura behind furry head
+      ctx.fillStyle = isFever
+        ? 'rgba(253, 224, 71, 0.28)'
+        : isBoosting
+          ? 'rgba(34, 211, 238, 0.28)'
+          : 'rgba(255, 255, 255, 0.14)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blinking animated forked tongue sticking out of the front snout!
+      const tongueCycle = (now * 0.0042) % 3.2;
+      const tongueOut = nearFood || tongueCycle < 0.72;
+      if (tongueOut) {
+        const wag = Math.sin(now * 0.032) * 1.6;
+        const tLen = nearFood ? 7.5 : 6.2;
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.lineTo(8 + tLen * 0.65, wag * 0.4);
+        ctx.moveTo(8 + tLen * 0.6, wag * 0.4);
+        ctx.lineTo(8 + tLen, wag - 2.3);
+        ctx.moveTo(8 + tLen * 0.6, wag * 0.4);
+        ctx.lineTo(8 + tLen, wag + 2.3);
+        ctx.stroke();
+      }
+
+      // Cute furry ears / dragon horns according to species
+      const sp = character.species;
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.scale(1, side);
+        if (sp === 'bunny') {
+          // Long fluffy bunny ears swept slightly back
+          ctx.fillStyle = '#0f172a';
+          drawRoundedRectPath(ctx, -10.5, -13.5, 8.5, 6.5, 3);
+          ctx.fill();
+          ctx.fillStyle = furPrimary;
+          drawRoundedRectPath(ctx, -9.5, -12.5, 6.5, 4.5, 2.2);
+          ctx.fill();
+          ctx.fillStyle = '#fbcfe8';
+          drawRoundedRectPath(ctx, -8.5, -11.5, 4.5, 2.5, 1.2);
+          ctx.fill();
+        } else if (sp === 'bear') {
+          // Round cozy bear ears
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(-4.5, -9, 4.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = furPrimary;
+          ctx.beginPath();
+          ctx.arc(-4.5, -9, 3.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = muzzleTint;
+          ctx.beginPath();
+          ctx.arc(-4.3, -9, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Pointed fox / wolf / cat / furry-dragon ears!
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.moveTo(-1, -6.5);
+          ctx.lineTo(-9.5, -13.5);
+          ctx.lineTo(-8.5, -4);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = furPrimary;
+          ctx.beginPath();
+          ctx.moveTo(-2, -6.8);
+          ctx.lineTo(-8.3, -12);
+          ctx.lineTo(-7.6, -4.8);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = muzzleTint;
+          ctx.beginPath();
+          ctx.moveTo(-3.4, -7.2);
+          ctx.lineTo(-7.2, -10.4);
+          ctx.lineTo(-6.8, -6);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Main head silhouette with dark pixel outline
+      ctx.fillStyle = '#0f172a';
+      drawRoundedRectPath(ctx, -9.5, -9.5, 20, 19, 7.5);
+      ctx.fill();
+
+      // Primary fur head body
+      ctx.fillStyle = furPrimary;
+      drawRoundedRectPath(ctx, -8.2, -8.2, 17.4, 16.4, 6.5);
+      ctx.fill();
+
+      // Cute cheek tufts + snout muzzle highlight
+      ctx.fillStyle = muzzleTint;
+      drawRoundedRectPath(ctx, 1.2, -5.2, 7.5, 10.4, 4.2);
+      ctx.fill();
+
+      // Forehead neon crest diamond
+      ctx.fillStyle = accentGlow;
+      ctx.beginPath();
+      ctx.moveTo(-1, 0);
+      ctx.lineTo(-3.8, -2.5);
+      ctx.lineTo(-6.5, 0);
+      ctx.lineTo(-3.8, 2.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing expressive eyes (periodic blink)
+      const blinkPhase = (now * 0.001) % 4.1;
+      const isBlinking = blinkPhase > 3.94 && !nearFood;
+
+      for (const ey of [-4.2, 4.2]) {
+        if (isBlinking) {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0.5, ey - 0.8, 3.8, 1.6);
+        } else {
+          // Outer dark eye socket
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(2.2, ey, nearFood ? 3.0 : 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          // Glowing iris
+          ctx.fillStyle = isFever ? '#fde047' : isBoosting ? '#22d3ee' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(2.5, ey, nearFood ? 2.1 : 1.7, 0, Math.PI * 2);
+          ctx.fill();
+          // Crisp white glint
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(2.6, ey - 1.4, 1.4, 1.4);
+        }
+      }
+
+      // Cute little dark nose at tip of snout
+      ctx.fillStyle = '#0f172a';
+      drawRoundedRectPath(ctx, 7.2, -2, 2.6, 4, 1.2);
+      ctx.fill();
+
+      ctx.restore();
+    };
+
+    const renderFrame = (now: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const s = stateRef.current;
+      const arena = getArenaMeta(s.arenaId);
+      const effectiveStepSec = s.boosting
+        ? s.currentStepSec / TURBO_SPEED_MULT
+        : s.currentStepSec;
+      const moveT =
+        s.phase === 'playing' ? clamp(s.stepAccum / Math.max(0.01, effectiveStepSec), 0, 1) : 1;
+
+      ctx.save();
+
+      // Screen shake
+      if (s.shakeTime > 0) {
+        const mag = s.shakeMag * (s.shakeTime / 0.34);
+        ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      }
+
+      // 1. Deep neon gradient backdrop
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+      bgGrad.addColorStop(0, arena.bgTop);
+      bgGrad.addColorStop(1, arena.bgBot);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      // 2. Subtle twinkling background starlight / fireflies
+      for (const st of s.stars) {
+        const a = 0.16 + 0.32 * (0.5 + 0.5 * Math.sin(now * 0.001 * st.speed + st.phase));
+        ctx.globalAlpha = a;
+        ctx.fillStyle = st.color;
+        ctx.fillRect(st.x, st.y, st.size, st.size);
+      }
+      ctx.globalAlpha = 1;
+
+      // 3. Subtle checkerboard + crisp neon grid lines
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
+      for (let row = 0; row < GRID_ROWS; row++) {
+        for (let col = (row % 2); col < GRID_COLS; col += 2) {
+          ctx.fillRect(col * CELL, row * CELL, CELL, CELL);
+        }
+      }
+      ctx.strokeStyle = arena.gridLine;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = CELL; x < CANVAS_W; x += CELL) {
+        ctx.moveTo(x + 0.5, 0);
+        ctx.lineTo(x + 0.5, CANVAS_H);
+      }
+      for (let y = CELL; y < CANVAS_H; y += CELL) {
+        ctx.moveTo(0, y + 0.5);
+        ctx.lineTo(CANVAS_W, y + 0.5);
+      }
+      ctx.stroke();
+
+      // 4. Arena perimeter neon frame (dashed wrap-around indicator for Meadow, solid energy wall for others)
+      if (arena.wrapWalls) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -(now * 0.018);
+        ctx.strokeRect(1.5, 1.5, CANVAS_W - 3, CANVAS_H - 3);
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = arena.accentSoftRgba;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, CANVAS_W - 6, CANVAS_H - 6);
+        ctx.strokeStyle = arena.borderOuter;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1.5, 1.5, CANVAS_W - 3, CANVAS_H - 3);
+      }
+
+      // Fever / Turbo edge energy sheen
+      if (s.feverTime > 0 || s.boosting) {
+        const pulseA = 0.14 + 0.08 * Math.sin(now * 0.015);
+        ctx.strokeStyle =
+          s.feverTime > 0
+            ? `rgba(253, 224, 71, ${pulseA + 0.15})`
+            : `rgba(34, 211, 238, ${pulseA + 0.12})`;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(4, 4, CANVAS_W - 8, CANVAS_H - 8);
+      }
+
+      // 5. Handcrafted Neon Obstacles (Cyber / Abyss)
+      for (const obs of arena.obstacles) {
+        const ox = obs.x * CELL;
+        const oy = obs.y * CELL;
+        // Soft outer glow halo (no blur!)
+        ctx.fillStyle = arena.obstacleGlowRgba;
+        ctx.fillRect(ox - 2, oy - 2, CELL + 4, CELL + 4);
+        // Dark rim
+        ctx.fillStyle = '#0f172a';
+        drawRoundedRectPath(ctx, ox + 0.5, oy + 0.5, CELL - 1, CELL - 1, 4);
+        ctx.fill();
+        // Main neon crystal block
+        ctx.fillStyle = arena.obstacleFill;
+        drawRoundedRectPath(ctx, ox + 2, oy + 2, CELL - 4, CELL - 4, 3);
+        ctx.fill();
+        // Top-left bevel highlight + pulsing inner core
+        ctx.fillStyle = arena.obstacleHighlight;
+        ctx.fillRect(ox + 4, oy + 3.5, CELL - 8, 2);
+        const corePulse = 0.55 + 0.45 * Math.sin(now * 0.005 + obs.x * 0.6 + obs.y * 0.4);
+        ctx.globalAlpha = corePulse;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(ox + 8, oy + 8, 4, 4);
+        ctx.globalAlpha = 1;
+      }
+
+      // 6. Paired Wormhole Portals (Portal Arena)
+      for (const pair of arena.portals) {
+        for (const pt of [pair.a, pair.b]) {
+          const px = pt.x * CELL + CELL / 2;
+          const py = pt.y * CELL + CELL / 2;
+          const rot = now * 0.004 * (pair.id === 'A' ? 1 : -1);
+
+          // Concentric swirling halo
+          ctx.fillStyle = pair.glowRgba;
+          ctx.beginPath();
+          ctx.arc(px, py, 14.5 + Math.sin(now * 0.008) * 1.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(rot);
+          ctx.strokeStyle = pair.outerColor;
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.rotate(-rot * 2.1);
+          ctx.strokeStyle = pair.coreColor;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.arc(0, 0, 5.8, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#090b1d';
+          ctx.beginPath();
+          ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
+          ctx.restore();
+        }
+      }
+
+      // Portal entry ghost flash
+      if (s.portalEntryGhost) {
+        const g = s.portalEntryGhost;
+        const frac = clamp(g.life / g.maxLife, 0, 1);
+        ctx.globalAlpha = frac * 0.8;
+        ctx.fillStyle = g.color;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, 11 * frac, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // 7. Special & Normal Pulsing Pixel Fruits
+      for (const food of s.foods) {
+        drawFruit(ctx, food, now);
+      }
+
+      // 8. Speed / Burst Trail Particles
+      for (const pt of s.particles) {
+        const alpha = clamp(pt.life / pt.maxLife, 0, 1);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(Math.round(pt.x - pt.size / 2), Math.round(pt.y - pt.size / 2), pt.size, pt.size);
+      }
+      ctx.globalAlpha = 1;
+
+      // 9. Smooth Interpolated Shimmering Furry Snake
+      const interpPts: Array<{ x: number; y: number; jumped: boolean }> = [];
+      for (let i = 0; i < s.snake.length; i++) {
+        const curr = s.snake[i];
+        const prev = s.prevSnake[i] ?? curr;
+        interpPts.push(getInterpolatedSegmentPos(curr, prev, moveT, arena.wrapWalls));
+      }
+
+      const baseHeadColor = character.hairColor || '#f97316';
+      const tailColor = arena.accentHex;
+      const feverMode = s.feverTime > 0;
+      const boostMode = s.boosting;
+
+      // Draw body from tail to neck so head overlaps cleanly on top
+      for (let i = interpPts.length - 1; i >= 1; i--) {
+        const p = interpPts[i];
+        const pAhead = interpPts[i - 1];
+        const frac = i / Math.max(1, interpPts.length - 1);
+        const radius = 8.4 - frac * 3.1; // gracefully tapers toward the tail
+
+        // Shimmer wave traveling down the snake spine
+        const wave = 0.5 + 0.5 * Math.sin(now * 0.011 - i * 0.52);
+        const segColor = feverMode
+          ? lerpColor('#fde047', '#22d3ee', (frac + wave * 0.45) % 1)
+          : boostMode
+            ? lerpColor(baseHeadColor, '#22d3ee', clamp(frac * 0.7 + wave * 0.35, 0, 1))
+            : lerpColor(baseHeadColor, tailColor, clamp(frac * 0.85, 0, 1));
+
+        // Draw smooth connecting capsule if adjacent segment did not wrap/teleport
+        const dist = Math.hypot(pAhead.x - p.x, pAhead.y - p.y);
+        if (dist > 0.5 && dist < CELL * 1.65) {
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = radius * 2 + 2.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(pAhead.x, pAhead.y);
+          ctx.stroke();
+
+          ctx.strokeStyle = segColor;
+          ctx.lineWidth = radius * 2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(pAhead.x, pAhead.y);
+          ctx.stroke();
+        } else {
+          // Standalone rounded segment (e.g., right across a wrap/portal boundary)
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius + 1.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = segColor;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Cute dorsal shimmer dot / scale highlight along the spine
+        if (i % 2 === 1 || wave > 0.78) {
+          ctx.fillStyle = feverMode
+            ? '#ffffff'
+            : boostMode
+              ? 'rgba(165, 243, 252, 0.85)'
+              : 'rgba(255, 255, 255, 0.42)';
+          const dotR = Math.max(1.5, radius * 0.36);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Cute fluffy tail tuft at the very end!
+      if (interpPts.length >= 2) {
+        const tail = interpPts[interpPts.length - 1];
+        const beforeTail = interpPts[interpPts.length - 2];
+        const td = Math.hypot(beforeTail.x - tail.x, beforeTail.y - tail.y);
+        if (td > 0.5 && td < CELL * 1.65) {
+          const tailAng = Math.atan2(tail.y - beforeTail.y, tail.x - beforeTail.x);
+          const wag = Math.sin(now * 0.015) * 0.25;
+          ctx.save();
+          ctx.translate(tail.x, tail.y);
+          ctx.rotate(tailAng + wag);
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.moveTo(0, -4);
+          ctx.lineTo(8.5, 0);
+          ctx.lineTo(0, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = feverMode ? '#fde047' : character.skinColor || '#fff7ed';
+          ctx.beginPath();
+          ctx.moveTo(0.8, -2.5);
+          ctx.lineTo(6.8, 0);
+          ctx.lineTo(0.8, 2.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Draw Cute Furry Head on top
+      if (interpPts.length > 0) {
+        const headPt = interpPts[0];
+        const nearFood = s.foods.some(
+          (f) => Math.hypot(f.x * CELL + CELL / 2 - headPt.x, f.y * CELL + CELL / 2 - headPt.y) < 52
+        );
+        drawFurryHead(
+          ctx,
+          headPt.x,
+          headPt.y,
+          s.visualHeadAngle,
+          now,
+          feverMode,
+          boostMode,
+          nearFood,
+          s.headTeleportScale
+        );
+      }
+
+      // 10. Pixelfx Kinetic VFX Bursts
+      for (const fx of s.fxList) {
+        drawPixelfxEffect(ctx, fx, now);
+      }
+
+      // 11. Floating Score / Coin Popups
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const fl of s.floaters) {
+        const alpha = clamp(fl.life / fl.maxLife, 0, 1);
+        ctx.globalAlpha = alpha;
+        const fontSize = Math.round(12 * fl.scale);
+        ctx.font = `900 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1);
+        ctx.fillStyle = fl.color;
+        ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y));
+      }
+      ctx.globalAlpha = 1;
+
+      // 12. Subtle In-Canvas Status Banner (Fever / Burst / Milestone)
+      if (s.bannerTimer > 0 && s.bannerText) {
+        const bAlpha = clamp(s.bannerTimer * 1.4, 0, 1);
+        ctx.globalAlpha = bAlpha;
+        ctx.font = '800 12px system-ui, -apple-system, sans-serif';
+        const textW = ctx.measureText(s.bannerText).width;
+        const pillW = Math.min(CANVAS_W - 40, textW + 28);
+        const pillX = (CANVAS_W - pillW) / 2;
+        ctx.fillStyle = 'rgba(11, 14, 31, 0.86)';
+        drawRoundedRectPath(ctx, pillX, 10, pillW, 24, 12);
+        ctx.fill();
+        ctx.strokeStyle = arena.accentHex;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(s.bannerText, CANVAS_W / 2, 22);
+        ctx.globalAlpha = 1;
+      }
+
+      // 13. Full-canvas impact/powerup flash
+      if (s.flashAlpha > 0.005) {
+        ctx.globalAlpha = s.flashAlpha;
+        ctx.fillStyle = s.flashColor;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
+      lastTime = now;
+
+      updateSimulation(dt);
+      renderFrame(now);
+
+      // Throttled HUD sync (~16fps) to keep React ultra-lightweight
+      if (now - stateRef.current.lastHudSyncAt > 62) {
+        stateRef.current.lastHudSyncAt = now;
+        syncHudNow();
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [
+    open,
+    character.hairColor,
+    character.skinColor,
+    character.species,
+    commitBestIfNeeded,
+    depositCoins,
+    playSfx,
+    spawnBurstParticles,
+    spawnFloater,
+    spawnFood,
+    spawnPixelfx,
+    syncHudNow,
+  ]);
+
+  if (!open) return null;
+
+  const currentArena = getArenaMeta(hud.arenaId);
+  const arenaBest = bestStore[hud.arenaId];
+  const speciesInfo = SPECIES_OPTIONS.find((sp) => sp.id === character.species);
+  const playerEmoji = speciesInfo?.emoji ?? '🦊';
+
+  const activeMultiplier =
+    (hud.boosting ? 2 : 1) *
+    (hud.feverTime > 0 ? 2 : 1) *
+    (currentArena.comboFeverEnabled ? Math.min(3, 1 + Math.floor(Math.max(0, hud.combo - 1) / 3) * 0.5) : 1);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-3 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-emerald-400/75 bg-[#0b0e1f] text-slate-100 shadow-[0_0_40px_rgba(52,211,153,0.24)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Header */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-emerald-500/35 bg-gradient-to-r from-[#0e1f2c] via-[#131538] to-[#1f1030] px-4 py-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-400/60 bg-emerald-500/15 text-lg">
+              🐍
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-black tracking-wide text-white sm:text-base">
+                  霓虹星穹福瑞贪吃蛇
+                </h2>
+                <span className="rounded-md border border-cyan-400/50 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
+                  {currentArena.badge}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300">
+                {currentArena.name}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-xs font-black text-amber-200">
+              <span>🍯</span>
+              <span>{walletCoins}</span>
+            </div>
+            <button
+              type="button"
+              onClick={togglePause}
+              disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
+              className="flex h-8 items-center gap-1 rounded-lg border border-slate-600/80 bg-slate-800/80 px-2.5 text-xs font-bold text-slate-100 transition hover:border-cyan-400/70 hover:bg-slate-700/80 disabled:opacity-40"
+              title="暂停 / 继续 (P)"
+            >
+              {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续' : '暂停'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => prepareArena(hud.arenaId, true)}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600/80 bg-slate-800/80 text-slate-200 transition hover:border-emerald-400/70 hover:text-emerald-200"
+              title="重新开始"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600/80 bg-slate-800/80 text-slate-200 transition hover:border-cyan-400/70 hover:text-cyan-200"
+              title={muted ? '开启音效' : '静音'}
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/50 bg-rose-500/15 text-rose-200 transition hover:bg-rose-500/30"
+              title="关闭 (Esc)"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Main Body: 600x440 Canvas + Compact Side HUD */}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:flex-row lg:overflow-hidden">
+          {/* Playfield Canvas Container */}
+          <div className="relative flex flex-1 items-center justify-center">
+            <div className="relative w-full max-w-[600px] overflow-hidden rounded-xl border border-emerald-400/45 bg-[#080d1a]">
+              <canvas
+                ref={canvasRef}
+                width={CANVAS_W}
+                height={CANVAS_H}
+                className="block aspect-[600/440] max-h-[68vh] w-full select-none"
+              />
+
+              {/* Ready / Arena Select Overlay */}
+              {hud.phase === 'ready' && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090c1d]/84 px-4 text-center backdrop-blur-[2px]">
+                  <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-3 py-0.5 text-[11px] font-bold text-emerald-200">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{playerEmoji} {character.nickname} 的星穹贪吃蛇</span>
+                  </div>
+                  <h3 className="text-xl font-black tracking-wide text-white sm:text-2xl">
+                    🐍 霓虹星穹福瑞贪吃蛇
+                  </h3>
+                  <p className="mt-1 max-w-md text-[11px] text-slate-300">
+                    {currentArena.subtitle}
+                  </p>
+
+                  {/* 4 Progressive Arena Cards */}
+                  <div className="mt-3 grid w-full max-w-[490px] grid-cols-2 gap-1.5 text-left">
+                    {ARENAS.map((ar) => {
+                      const selected = ar.id === hud.arenaId;
+                      const rec = bestStore[ar.id];
+                      return (
+                        <button
+                          key={ar.id}
+                          type="button"
+                          onClick={() => prepareArena(ar.id, false)}
+                          className={`rounded-xl border px-2.5 py-2 transition ${
+                            selected
+                              ? 'border-emerald-300 bg-emerald-500/20 text-white'
+                              : 'border-slate-700/80 bg-slate-900/75 text-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs font-black">
+                            <span>
+                              {ar.emoji} {ar.shortName}
+                            </span>
+                            <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-[9px] text-amber-300">
+                              ×{ar.coinMult}🍯
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-slate-400">
+                            {ar.badge} · 最高 {rec.bestScore}分 / {rec.maxLength}节
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => prepareArena(hud.arenaId, true)}
+                    className="mt-3.5 inline-flex items-center gap-2 rounded-xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-500 via-cyan-500 to-sky-500 px-6 py-2 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110 active:scale-95"
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    <span>开始冲刺（{currentArena.emoji} {currentArena.shortName}）</span>
+                  </button>
+
+                  <p className="mt-2 text-[10px] text-slate-400">
+                    WASD / 方向键转向 · 按住 Shift / Space 极速冲刺（×2高风险积分！）
+                  </p>
+                </div>
+              )}
+
+              {/* Pause Overlay */}
+              {hud.phase === 'paused' && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090c1d]/82 px-4 text-center backdrop-blur-[2px]">
+                  <div className="text-3xl">⏸️</div>
+                  <h3 className="mt-1 text-xl font-black text-white">游戏已暂停</h3>
+                  <p className="mt-1 text-xs text-slate-300">
+                    {currentArena.emoji} {currentArena.shortName} · 得分 {hud.score} · 长度 {hud.length}
+                  </p>
+                  <div className="mt-4 flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={togglePause}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300/80 bg-emerald-500/90 px-5 py-2 text-xs font-black text-slate-950 transition hover:bg-emerald-400"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      <span>继续游戏 (P)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => prepareArena(hud.arenaId, false)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-800/90 px-4 py-2 text-xs font-bold text-slate-100 transition hover:bg-slate-700"
+                    >
+                      <span>切换赛场</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Game Over Overlay */}
+              {hud.phase === 'gameover' && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#160a1c]/88 px-5 text-center backdrop-blur-[2px]">
+                  <div className="text-3xl">💫</div>
+                  <h3 className="mt-1 text-xl font-black text-rose-200 sm:text-2xl">
+                    冲刺结束！
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-300">{hud.deathReason}</p>
+
+                  <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
+                    <span className="rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-1 text-cyan-100">
+                      得分 <strong className="text-white">{hud.score}</strong>
+                    </span>
+                    <span className="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-1 text-emerald-100">
+                      长度 <strong className="text-white">{hud.length}</strong> 节
+                    </span>
+                    <span className="rounded-lg border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 text-amber-200">
+                      本局收益 <strong>+{hud.sessionCoins} 🍯</strong>
+                    </span>
+                  </div>
+
+                  {(hud.isNewBestScore || hud.isNewMaxLength) && (
+                    <div className="mt-2 inline-flex items-center gap-1 rounded-full border border-amber-300/70 bg-amber-500/20 px-3 py-0.5 text-[11px] font-black text-amber-200">
+                      <Trophy className="h-3.5 w-3.5" />
+                      <span>
+                        {hud.isNewBestScore && hud.isNewMaxLength
+                          ? '刷新最高分 & 最长纪录！'
+                          : hud.isNewBestScore
+                            ? '刷新赛场最高分纪录！'
+                            : '刷新赛场最长身躯纪录！'}
+                      </span>
+                    </div>
+                  )}
+
+                  {hud.lastEndCoins > 0 && (
+                    <p className="mt-1.5 text-[11px] text-amber-300/90">
+                      结算奖励 +{hud.lastEndCoins} 🍯 已自动存入小镇蜜罐钱包！
+                    </p>
+                  )}
+
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => prepareArena(hud.arenaId, true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-500 to-cyan-500 px-5 py-2 text-xs font-black text-slate-950 transition hover:brightness-110"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>再来一局 (Space)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => prepareArena(hud.arenaId, false)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/55 bg-cyan-500/15 px-4 py-2 text-xs font-bold text-cyan-100 transition hover:bg-cyan-500/30"
+                    >
+                      <span>选其他赛场</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-800/90 px-4 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-700"
+                    >
+                      <span>返回游艺厅</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Compact Side Panel */}
+          <div className="flex w-full shrink-0 flex-col gap-2 lg:w-[244px]">
+            {/* Score, Length, Stamina & Fever Card */}
+            <div className="rounded-xl border border-slate-700/80 bg-[#12162d]/90 p-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-slate-400">当前得分</span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300">
+                  <Trophy className="h-3 w-3" />
+                  最高 {arenaBest.bestScore}
+                </span>
+              </div>
+              <div className="mt-0.5 flex items-baseline justify-between">
+                <span className="font-mono text-2xl font-black tracking-tight text-white">
+                  {hud.score.toLocaleString()}
+                </span>
+                <span className="text-xs font-black text-emerald-300">
+                  长度 {hud.length}{' '}
+                  <span className="text-[10px] font-normal text-slate-400">
+                    (最{arenaBest.maxLength})
+                  </span>
+                </span>
+              </div>
+
+              {/* Stamina / Turbo Dash Bar */}
+              <div className="mt-2 border-t border-slate-700/70 pt-2">
+                <div className="flex items-center justify-between text-[10px] font-bold">
+                  <span className={hud.boosting ? 'text-cyan-300' : 'text-slate-300'}>
+                    ⚡ 冲刺体力 {hud.boosting ? '(×2激活!)' : ''}
+                  </span>
+                  <span className="font-mono text-cyan-200">{hud.stamina}%</span>
+                </div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className={`h-full rounded-full transition-all duration-75 ${
+                      hud.boosting
+                        ? 'bg-gradient-to-r from-cyan-400 to-amber-300'
+                        : 'bg-gradient-to-r from-emerald-400 to-cyan-400'
+                    }`}
+                    style={{ width: `${hud.stamina}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Fever & Combo Badges */}
+              <div className="mt-2 flex items-center justify-between gap-1 text-[10px] font-bold">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                    hud.feverTime > 0
+                      ? 'border-amber-300/80 bg-amber-500/25 text-amber-200'
+                      : 'border-slate-700 bg-slate-900/60 text-slate-400'
+                  }`}
+                >
+                  <Zap className="h-3 w-3" />
+                  {hud.feverTime > 0 ? `星果 ${hud.feverTime.toFixed(1)}s` : '星果未激活'}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                    activeMultiplier > 1
+                      ? 'border-pink-400/70 bg-pink-500/20 text-pink-200'
+                      : 'border-slate-700 bg-slate-900/60 text-slate-400'
+                  }`}
+                >
+                  <Flame className="h-3 w-3" />
+                  倍率 ×{activeMultiplier}
+                </span>
+              </div>
+            </div>
+
+            {/* 4 Arena Quick Switcher */}
+            <div className="rounded-xl border border-slate-700/80 bg-[#12162d]/90 p-2.5">
+              <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-slate-300">
+                <span>🗺️ 4大渐进赛场</span>
+                <span className="text-[10px] text-amber-300">点击切换</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                {ARENAS.map((ar) => {
+                  const active = ar.id === hud.arenaId;
+                  return (
+                    <button
+                      key={ar.id}
+                      type="button"
+                      onClick={() => prepareArena(ar.id, hud.phase === 'playing')}
+                      className={`rounded-lg border px-2 py-1 text-left transition ${
+                        active
+                          ? 'border-emerald-400/80 bg-emerald-500/20 text-white'
+                          : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                      }`}
+                    >
+                      <div className="truncate text-[10px] font-black">
+                        {ar.emoji} {ar.shortName}
+                      </div>
+                      <div className="text-[9px] text-slate-400">
+                        高{bestStore[ar.id].bestScore} · {bestStore[ar.id].maxLength}节
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Special Fruits Legend */}
+            <div className="rounded-xl border border-slate-700/80 bg-[#12162d]/90 p-2.5">
+              <div className="mb-1 text-[11px] font-bold text-slate-300">🍬 特殊果实与奖励</div>
+              <div className="space-y-1 text-[10px]">
+                <div className="flex items-center justify-between text-rose-200">
+                  <span>🍓 普通浆果</span>
+                  <span className="text-slate-300">+10分 · +1节</span>
+                </div>
+                <div className="flex items-center justify-between text-amber-200">
+                  <span>🍯 金蜜罐</span>
+                  <span className="text-amber-300 font-bold">+30分 · +3🍯直发</span>
+                </div>
+                <div className="flex items-center justify-between text-cyan-200">
+                  <span>⚡ 加速星果</span>
+                  <span className="text-cyan-300 font-bold">+50分 · 5s ×2狂热</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Compact Touch / Click D-Pad + Turbo */}
+            <div className="rounded-xl border border-slate-700/80 bg-[#12162d]/90 p-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="grid grid-cols-3 gap-1">
+                  <div />
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      queueDirection({ x: 0, y: -1 });
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600 bg-slate-800/90 text-slate-100 active:scale-95 active:bg-emerald-500/30"
+                    aria-label="向上"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <div />
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      queueDirection({ x: -1, y: 0 });
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600 bg-slate-800/90 text-slate-100 active:scale-95 active:bg-emerald-500/30"
+                    aria-label="向左"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      queueDirection({ x: 0, y: 1 });
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600 bg-slate-800/90 text-slate-100 active:scale-95 active:bg-emerald-500/30"
+                    aria-label="向下"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      queueDirection({ x: 1, y: 0 });
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-600 bg-slate-800/90 text-slate-100 active:scale-95 active:bg-emerald-500/30"
+                    aria-label="向右"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    stateRef.current.boostInputTouch = true;
+                  }}
+                  onPointerUp={() => {
+                    stateRef.current.boostInputTouch = false;
+                  }}
+                  onPointerLeave={() => {
+                    stateRef.current.boostInputTouch = false;
+                  }}
+                  onPointerCancel={() => {
+                    stateRef.current.boostInputTouch = false;
+                  }}
+                  className={`flex h-[68px] flex-1 flex-col items-center justify-center rounded-xl border-2 text-xs font-black transition select-none ${
+                    hud.boosting
+                      ? 'border-amber-300 bg-gradient-to-b from-cyan-500/40 to-amber-500/40 text-amber-100'
+                      : 'border-cyan-400/60 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25'
+                  }`}
+                >
+                  <Zap className="h-5 w-5" />
+                  <span className="mt-0.5">按住冲刺</span>
+                  <span className="text-[9px] font-semibold text-cyan-200/80">Shift/Space</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Hint Strip */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-[#090b19] px-4 py-1.5 text-[11px] text-slate-400">
+          <span>
+            控制：<strong className="text-slate-200">WASD / 方向键</strong> 转向 ·{' '}
+            <strong className="text-cyan-300">按住 Shift / Space</strong> 极速冲刺(×2分) ·{' '}
+            <strong className="text-slate-200">P</strong> 暂停 ·{' '}
+            <strong className="text-slate-200">Esc</strong> 退出
+          </span>
+          <span className="text-amber-300/90">
+            本局蜜罐币收益：+{hud.sessionCoins} 🍯
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

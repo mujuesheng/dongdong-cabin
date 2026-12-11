@@ -1,0 +1,2343 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronRight,
+  Crown,
+  Lightbulb,
+  Lock,
+  RotateCcw,
+  Sparkles,
+  Star,
+  Unlock,
+  X,
+} from 'lucide-react';
+import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
+
+// ---------------------------------------------------------------------------
+// Props & Persistent Progress Storage
+// ---------------------------------------------------------------------------
+
+interface FurryCipherVaultModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+const VAULT_STORAGE_KEY = 'dongdong_cipher_vault_v1';
+const GRAND_MASTER_BONUS = 60;
+
+interface VaultSaveState {
+  clearedIds: number[];
+  bestStars: Record<number, number>;
+  totalClears: number;
+  grandMasterClaimed: boolean;
+}
+
+const DEFAULT_VAULT_SAVE: VaultSaveState = {
+  clearedIds: [],
+  bestStars: {},
+  totalClears: 0,
+  grandMasterClaimed: false,
+};
+
+function loadVaultSave(): VaultSaveState {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_VAULT_SAVE, clearedIds: [], bestStars: {} };
+  }
+  try {
+    const raw = window.localStorage.getItem(VAULT_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_VAULT_SAVE, clearedIds: [], bestStars: {} };
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') {
+      return { ...DEFAULT_VAULT_SAVE, clearedIds: [], bestStars: {} };
+    }
+    const clearedSet = new Set<number>();
+    if (Array.isArray(parsed.clearedIds)) {
+      for (const item of parsed.clearedIds) {
+        if (typeof item === 'number' && Number.isInteger(item) && item >= 1 && item <= 6) {
+          clearedSet.add(item);
+        }
+      }
+    }
+    const bestStars: Record<number, number> = {};
+    if (parsed.bestStars && typeof parsed.bestStars === 'object' && !Array.isArray(parsed.bestStars)) {
+      for (const [k, v] of Object.entries(parsed.bestStars as Record<string, unknown>)) {
+        const id = Number(k);
+        if (Number.isInteger(id) && id >= 1 && id <= 6 && typeof v === 'number' && Number.isFinite(v)) {
+          bestStars[id] = Math.max(1, Math.min(3, Math.floor(v)));
+        }
+      }
+    }
+    const totalClears =
+      typeof parsed.totalClears === 'number' && Number.isFinite(parsed.totalClears)
+        ? Math.max(0, Math.floor(parsed.totalClears))
+        : clearedSet.size;
+    const grandMasterClaimed = Boolean(parsed.grandMasterClaimed);
+    return {
+      clearedIds: Array.from(clearedSet).sort((a, b) => a - b),
+      bestStars,
+      totalClears,
+      grandMasterClaimed,
+    };
+  } catch {
+    return { ...DEFAULT_VAULT_SAVE, clearedIds: [], bestStars: {} };
+  }
+}
+
+function saveVaultSave(state: VaultSaveState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota or restricted-mode errors gracefully
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Chamber Metadata
+// ---------------------------------------------------------------------------
+
+interface ChamberMeta {
+  readonly id: 1 | 2 | 3 | 4 | 5 | 6;
+  readonly shortName: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly emoji: string;
+  readonly difficultyLabel: string;
+  readonly difficultyStars: number;
+  readonly firstClearCoins: number;
+  readonly ruleSummary: string;
+}
+
+const CHAMBERS: readonly ChamberMeta[] = [
+  {
+    id: 1,
+    shortName: '樱花点灯',
+    title: '第 1 室 · 樱花符文点灯阵',
+    subtitle: 'Lights Out 3×3 神社灵阵',
+    emoji: '🌸',
+    difficultyLabel: '★',
+    difficultyStars: 1,
+    firstClearCoins: 15,
+    ruleSummary: '点击任意石板会同时翻转自身与上下左右相邻石板的明暗状态，点亮全部 9 枚樱花符文即可解锁！',
+  },
+  {
+    id: 2,
+    shortName: '柯基密码',
+    title: '第 2 室 · 柯基密码破译锁',
+    subtitle: '4 槽福瑞符文逻辑推理',
+    emoji: '🐶',
+    difficultyLabel: '★★',
+    difficultyStars: 2,
+    firstClearCoins: 20,
+    ruleSummary: '在 8 次机会内破译 4 位无重复福瑞符文密码。🟢=位置与符文全对，🟡=符文存在但位置不对。',
+  },
+  {
+    id: 3,
+    shortName: '晶镜激光',
+    title: '第 3 室 · 晶镜激光折射阵',
+    subtitle: '6×6 实时星光光路折射',
+    emoji: '💎',
+    difficultyLabel: '★★★',
+    difficultyStars: 3,
+    firstClearCoins: 25,
+    ruleSummary: '点击画布上的 45° 晶镜（/ 或 \\）切换偏转角度，让青色星光同时贯穿点亮全部 2 颗黄金晶核！',
+  },
+  {
+    id: 4,
+    shortName: '山泉引流',
+    title: '第 4 室 · 山泉管道引流阵',
+    subtitle: '4×4 像素石渠旋转连通',
+    emoji: '💧',
+    difficultyLabel: '★★★',
+    difficultyStars: 3,
+    firstClearCoins: 25,
+    ruleSummary: '点击石渠砖块顺时针旋转 90°，绕开青苔巨石，将左上山泉（💧）的碧波引流至右下星莲（🪷）！',
+  },
+  {
+    id: 5,
+    shortName: '耦合齿轮',
+    title: '第 5 室 · 星月耦合齿轮盘',
+    subtitle: '4 轮 6 刻度联动机关锁',
+    emoji: '⚙️',
+    difficultyLabel: '★★★★',
+    difficultyStars: 4,
+    firstClearCoins: 30,
+    ruleSummary: '点击任一黄铜齿轮会让自身与联动齿轮同时顺时针前进 1 格，将全部 4 个表盘对齐 12 点【🌙】！',
+  },
+  {
+    id: 6,
+    shortName: '深渊棱镜',
+    title: '第 6 室 · 深渊双色棱镜密室',
+    subtitle: '7×7 星门跃迁终极光路',
+    emoji: '🌀',
+    difficultyLabel: '★★★★★',
+    difficultyStars: 5,
+    firstClearCoins: 35,
+    ruleSummary: '终极试炼！利用紫色星门（🌀 A ↔ B）跃迁光束跨越中轴黑曜石巨墙，一束星光贯穿 2 枚紫晶秘核！',
+  },
+] as const;
+
+// ---------------------------------------------------------------------------
+// Chamber 1: Lights Out 3x3 Helpers (Exact GF(2) Solver)
+// ---------------------------------------------------------------------------
+
+// Guaranteed 3-click solvable initial state constructed by toggling (0,1), (1,0), (2,2) from all-lit:
+// Row 0: [true, false, false]
+// Row 1: [false, true, false]
+// Row 2: [false, false, false]
+const C1_SCRAMBLE_MOVES: ReadonlyArray<readonly [number, number]> = [
+  [0, 1],
+  [1, 0],
+  [2, 2],
+];
+
+function applyLightsOutClick(grid: boolean[], idx: number): boolean[] {
+  const next = grid.slice();
+  const r = Math.floor(idx / 3);
+  const c = idx % 3;
+  const targets: Array<[number, number]> = [
+    [r, c],
+    [r - 1, c],
+    [r + 1, c],
+    [r, c - 1],
+    [r, c + 1],
+  ];
+  for (const [tr, tc] of targets) {
+    if (tr >= 0 && tr < 3 && tc >= 0 && tc < 3) {
+      const ti = tr * 3 + tc;
+      next[ti] = !next[ti];
+    }
+  }
+  return next;
+}
+
+function createInitialLightsOutGrid(): boolean[] {
+  let grid = Array<boolean>(9).fill(true);
+  for (const [r, c] of C1_SCRAMBLE_MOVES) {
+    grid = applyLightsOutClick(grid, r * 3 + c);
+  }
+  return grid;
+}
+
+/**
+ * Exact minimum-click solver over all 2^9 = 512 button combinations.
+ * Because the 3x3 Lights Out toggle matrix is invertible over GF(2),
+ * every reachable board state has a unique exact solution.
+ */
+function solveLightsOut3x3(grid: boolean[]): number[] {
+  let bestMoves: number[] | null = null;
+  for (let mask = 0; mask < 512; mask++) {
+    const sim = grid.slice();
+    const moves: number[] = [];
+    for (let i = 0; i < 9; i++) {
+      if ((mask & (1 << i)) !== 0) {
+        moves.push(i);
+        const r = Math.floor(i / 3);
+        const c = i % 3;
+        sim[i] = !sim[i];
+        if (r > 0) sim[(r - 1) * 3 + c] = !sim[(r - 1) * 3 + c];
+        if (r < 2) sim[(r + 1) * 3 + c] = !sim[(r + 1) * 3 + c];
+        if (c > 0) sim[r * 3 + (c - 1)] = !sim[r * 3 + (c - 1)];
+        if (c < 2) sim[r * 3 + (c + 1)] = !sim[r * 3 + (c + 1)];
+      }
+    }
+    if (sim.every(Boolean)) {
+      if (!bestMoves || moves.length < bestMoves.length) {
+        bestMoves = moves;
+      }
+    }
+  }
+  return bestMoves ?? [];
+}
+
+// ---------------------------------------------------------------------------
+// Chamber 2: Mastermind 4-Rune Code Helpers
+// ---------------------------------------------------------------------------
+
+interface RuneOption {
+  readonly id: number;
+  readonly emoji: string;
+  readonly name: string;
+  readonly accent: string;
+}
+
+const MASTERMIND_RUNES: readonly RuneOption[] = [
+  { id: 0, emoji: '🦊', name: '灵狐', accent: 'border-orange-400/70 bg-orange-950/70 text-orange-200' },
+  { id: 1, emoji: '🐱', name: '星猫', accent: 'border-sky-400/70 bg-sky-950/70 text-sky-200' },
+  { id: 2, emoji: '🐶', name: '柯基', accent: 'border-amber-400/70 bg-amber-950/70 text-amber-200' },
+  { id: 3, emoji: '🐰', name: '月兔', accent: 'border-pink-400/70 bg-pink-950/70 text-pink-200' },
+  { id: 4, emoji: '🐼', name: '团子', accent: 'border-emerald-400/70 bg-emerald-950/70 text-emerald-200' },
+  { id: 5, emoji: '🐉', name: '天龙', accent: 'border-violet-400/70 bg-violet-950/70 text-violet-200' },
+] as const;
+
+const MASTERMIND_MAX_ATTEMPTS = 8;
+
+interface MastermindAttempt {
+  readonly guess: readonly [number, number, number, number];
+  readonly exact: number;
+  readonly misplaced: number;
+}
+
+function generateMastermindSecret(): [number, number, number, number] {
+  const pool = [0, 1, 2, 3, 4, 5];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = pool[i];
+    pool[i] = pool[j];
+    pool[j] = tmp;
+  }
+  return [pool[0], pool[1], pool[2], pool[3]];
+}
+
+function evaluateMastermindGuess(
+  secret: readonly number[],
+  guess: readonly number[]
+): { exact: number; misplaced: number } {
+  let exact = 0;
+  let misplaced = 0;
+  for (let i = 0; i < 4; i++) {
+    if (guess[i] === secret[i]) {
+      exact++;
+    } else if (secret.includes(guess[i])) {
+      misplaced++;
+    }
+  }
+  return { exact, misplaced };
+}
+
+// ---------------------------------------------------------------------------
+// Chambers 3 & 6: HiDPI Ray-Tracing Laser Puzzle Engine (Crisp Layered Glow)
+// ---------------------------------------------------------------------------
+
+type BeamDir = 0 | 1 | 2 | 3; // 0=UP, 1=RIGHT, 2=DOWN, 3=LEFT
+type MirrorSlash = '/' | '\\';
+
+const DIR_DR: readonly [number, number, number, number] = [-1, 0, 1, 0];
+const DIR_DC: readonly [number, number, number, number] = [0, 1, 0, -1];
+
+function reflectBeam(dir: BeamDir, slash: MirrorSlash): BeamDir {
+  if (slash === '/') {
+    // '/' goes bottom-left to top-right:
+    // UP(0)->RIGHT(1), RIGHT(1)->UP(0), DOWN(2)->LEFT(3), LEFT(3)->DOWN(2)
+    if (dir === 0) return 1;
+    if (dir === 1) return 0;
+    if (dir === 2) return 3;
+    return 2;
+  }
+  // '\\' goes top-left to bottom-right:
+  // UP(0)->LEFT(3), LEFT(3)->UP(0), DOWN(2)->RIGHT(1), RIGHT(1)->DOWN(2)
+  if (dir === 0) return 3;
+  if (dir === 3) return 0;
+  if (dir === 2) return 1;
+  return 2;
+}
+
+interface MirrorDef {
+  readonly id: string;
+  readonly r: number;
+  readonly c: number;
+  readonly initial: MirrorSlash;
+  readonly solution: MirrorSlash;
+}
+
+interface PortalPairDef {
+  readonly a: { readonly r: number; readonly c: number };
+  readonly b: { readonly r: number; readonly c: number };
+}
+
+interface LaserLevelDef {
+  readonly gridSize: number;
+  readonly emitter: { readonly r: number; readonly c: number; readonly dir: BeamDir };
+  readonly walls: ReadonlyArray<readonly [number, number]>;
+  readonly receivers: ReadonlyArray<{ readonly id: string; readonly r: number; readonly c: number; readonly label: string }>;
+  readonly mirrors: readonly MirrorDef[];
+  readonly portal?: PortalPairDef;
+  readonly beamColor: string;
+  readonly beamGlow: string;
+  readonly receiverColor: string;
+  readonly receiverGlow: string;
+  readonly parMoves: number;
+}
+
+/**
+ * Chamber 3 (6x6) Mathematical Path Verification:
+ * Emitter: (0,0) shooting RIGHT (dir=1)
+ * 1. (0,0) -> (0,1) -> (0,2) -> (0,3) -> (0,4)
+ * 2. M1 at (0,4) = '\': RIGHT -> DOWN
+ * 3. (0,4) -> (1,4) [Receiver R1 HIT! Translucent crystal continues DOWN] -> (2,4)
+ * 4. M2 at (2,4) = '/': DOWN -> LEFT
+ * 5. (2,4) -> (2,3) -> (2,2) -> (2,1)
+ * 6. M3 at (2,1) = '/': LEFT -> DOWN
+ * 7. (2,1) -> (3,1) -> (4,1) -> (5,1)
+ * 8. M4 at (5,1) = '\': DOWN -> RIGHT
+ * 9. (5,1) -> (5,2) -> (5,3) -> (5,4)
+ * 10. M5 at (5,4) = '/': RIGHT -> UP
+ * 11. (5,4) -> (4,4) -> (3,4)
+ * 12. M6 at (3,4) = '/': UP -> RIGHT
+ * 13. (3,4) -> (3,5) [Receiver R2 HIT!] -> exits right edge
+ * Walls: (1,1), (1,2), (3,2), (4,3), (1,5), (0,5) — zero overlap with path.
+ * Initial scrambled state flips 4 mirrors (M1, M2, M4, M6) -> optimal solution = 4 clicks.
+ */
+const CHAMBER3_LASER_LEVEL: LaserLevelDef = {
+  gridSize: 6,
+  emitter: { r: 0, c: 0, dir: 1 },
+  walls: [
+    [1, 1],
+    [1, 2],
+    [3, 2],
+    [4, 3],
+    [1, 5],
+    [0, 5],
+  ],
+  receivers: [
+    { id: 'R1', r: 1, c: 4, label: '金核 I' },
+    { id: 'R2', r: 3, c: 5, label: '金核 II' },
+  ],
+  mirrors: [
+    { id: 'M1', r: 0, c: 4, initial: '/', solution: '\\' },
+    { id: 'M2', r: 2, c: 4, initial: '\\', solution: '/' },
+    { id: 'M3', r: 2, c: 1, initial: '/', solution: '/' },
+    { id: 'M4', r: 5, c: 1, initial: '/', solution: '\\' },
+    { id: 'M5', r: 5, c: 4, initial: '/', solution: '/' },
+    { id: 'M6', r: 3, c: 4, initial: '\\', solution: '/' },
+  ],
+  beamColor: '#38f8ff',
+  beamGlow: 'rgba(34, 211, 238, 0.35)',
+  receiverColor: '#fbbf24',
+  receiverGlow: 'rgba(251, 191, 36, 0.42)',
+  parMoves: 6,
+};
+
+/**
+ * Chamber 6 (7x7 Finale with Violet Star Portals A <-> B) Mathematical Path Verification:
+ * Solid Obsidian Barrier divides chamber down column c=3: (0,3) through (6,3).
+ * Emitter: (0,0) shooting DOWN (dir=2)
+ * Left Half (c = 0..2):
+ * 1. (0,0) -> (1,0) -> (2,0) -> (3,0) -> (4,0) -> (5,0)
+ * 2. M1 at (5,0) = '\': DOWN -> RIGHT
+ * 3. (5,0) -> (5,1) -> (5,2)
+ * 4. M2 at (5,2) = '/': RIGHT -> UP
+ * 5. (5,2) -> (4,2) -> (3,2) [Amethyst Core R1 HIT! Continues UP] -> (2,2)
+ * 6. M3 at (2,2) = '\': UP -> LEFT
+ * 7. (2,2) -> (2,1)
+ * 8. M4 at (2,1) = '\': LEFT -> UP
+ * 9. (2,1) -> (1,1) [Star Portal A entered going UP -> teleports to Star Portal B at (5,4) exiting UP!]
+ * Right Half (c = 4..6):
+ * 10. (5,4) -> (4,4) -> (3,4) -> (2,4) -> (1,4)
+ * 11. M5 at (1,4) = '/': UP -> RIGHT
+ * 12. (1,4) -> (1,5) -> (1,6)
+ * 13. M6 at (1,6) = '\': RIGHT -> DOWN
+ * 14. (1,6) -> (2,6) -> (3,6)
+ * 15. M7 at (3,6) = '/': DOWN -> LEFT
+ * 16. (3,6) -> (3,5)
+ * 17. M8 at (3,5) = '/': LEFT -> DOWN
+ * 18. (3,5) -> (4,5) -> (5,5) [Amethyst Core R2 HIT! Continues DOWN] -> stops at wall (6,5)
+ * All extra walls (0,2), (3,1), (6,1), (0,5), (4,6), (6,5) have zero conflict with path.
+ * Initial scrambled state flips 6 mirrors (M1, M3, M4, M5, M6, M8) -> optimal solution = 6 clicks.
+ */
+const CHAMBER6_LASER_LEVEL: LaserLevelDef = {
+  gridSize: 7,
+  emitter: { r: 0, c: 0, dir: 2 },
+  walls: [
+    [0, 3],
+    [1, 3],
+    [2, 3],
+    [3, 3],
+    [4, 3],
+    [5, 3],
+    [6, 3],
+    [0, 2],
+    [3, 1],
+    [6, 1],
+    [0, 5],
+    [4, 6],
+    [6, 5],
+  ],
+  receivers: [
+    { id: 'R1', r: 3, c: 2, label: '紫晶 I' },
+    { id: 'R2', r: 5, c: 5, label: '紫晶 II' },
+  ],
+  mirrors: [
+    { id: 'M1', r: 5, c: 0, initial: '/', solution: '\\' },
+    { id: 'M2', r: 5, c: 2, initial: '/', solution: '/' },
+    { id: 'M3', r: 2, c: 2, initial: '/', solution: '\\' },
+    { id: 'M4', r: 2, c: 1, initial: '/', solution: '\\' },
+    { id: 'M5', r: 1, c: 4, initial: '\\', solution: '/' },
+    { id: 'M6', r: 1, c: 6, initial: '/', solution: '\\' },
+    { id: 'M7', r: 3, c: 6, initial: '/', solution: '/' },
+    { id: 'M8', r: 3, c: 5, initial: '\\', solution: '/' },
+  ],
+  portal: {
+    a: { r: 1, c: 1 },
+    b: { r: 5, c: 4 },
+  },
+  beamColor: '#e879f9',
+  beamGlow: 'rgba(217, 70, 239, 0.36)',
+  receiverColor: '#c084fc',
+  receiverGlow: 'rgba(192, 132, 252, 0.45)',
+  parMoves: 8,
+};
+
+interface BeamSegment {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly teleported: boolean;
+}
+
+interface LaserTraceResult {
+  readonly segments: BeamSegment[];
+  readonly sparkles: Array<{ readonly x: number; readonly y: number; readonly kind: 'reflect' | 'portal' | 'hit' | 'wall' }>;
+  readonly litReceivers: Set<string>;
+}
+
+const LASER_CANVAS_SIZE = 420;
+
+function traceLaserBeam(level: LaserLevelDef, mirrorMap: Record<string, MirrorSlash>): LaserTraceResult {
+  const n = level.gridSize;
+  const cell = LASER_CANVAS_SIZE / n;
+  const center = (r: number, c: number) => ({
+    x: c * cell + cell * 0.5,
+    y: r * cell + cell * 0.5,
+  });
+
+  const wallSet = new Set(level.walls.map(([r, c]) => `${r},${c}`));
+  const mirrorByPos = new Map<string, MirrorDef>();
+  for (const m of level.mirrors) {
+    mirrorByPos.set(`${m.r},${m.c}`, m);
+  }
+  const receiverByPos = new Map<string, string>();
+  for (const rec of level.receivers) {
+    receiverByPos.set(`${rec.r},${rec.c}`, rec.id);
+  }
+
+  const segments: BeamSegment[] = [];
+  const sparkles: Array<{ x: number; y: number; kind: 'reflect' | 'portal' | 'hit' | 'wall' }> = [];
+  const litReceivers = new Set<string>();
+  const visitedStates = new Set<string>();
+
+  let r = level.emitter.r;
+  let c = level.emitter.c;
+  let dir: BeamDir = level.emitter.dir;
+  let teleported = false;
+  let steps = 0;
+  const MAX_STEPS = 80;
+
+  while (steps < MAX_STEPS) {
+    steps++;
+    const stateKey = `${r},${c},${dir}`;
+    if (visitedStates.has(stateKey)) break;
+    visitedStates.add(stateKey);
+
+    const nr = r + DIR_DR[dir];
+    const nc = c + DIR_DC[dir];
+    const fromPt = center(r, c);
+
+    // Exits board edge
+    if (nr < 0 || nr >= n || nc < 0 || nc >= n) {
+      const edgeX = fromPt.x + DIR_DC[dir] * (cell * 0.5);
+      const edgeY = fromPt.y + DIR_DR[dir] * (cell * 0.5);
+      segments.push({ x1: fromPt.x, y1: fromPt.y, x2: edgeX, y2: edgeY, teleported });
+      sparkles.push({ x: edgeX, y: edgeY, kind: 'wall' });
+      break;
+    }
+
+    const posKey = `${nr},${nc}`;
+    const toPt = center(nr, nc);
+
+    // Hits solid obsidian pillar
+    if (wallSet.has(posKey)) {
+      const hitX = fromPt.x + DIR_DC[dir] * (cell * 0.5);
+      const hitY = fromPt.y + DIR_DR[dir] * (cell * 0.5);
+      segments.push({ x1: fromPt.x, y1: fromPt.y, x2: hitX, y2: hitY, teleported });
+      sparkles.push({ x: hitX, y: hitY, kind: 'wall' });
+      break;
+    }
+
+    // Travels into next cell center
+    segments.push({ x1: fromPt.x, y1: fromPt.y, x2: toPt.x, y2: toPt.y, teleported });
+    r = nr;
+    c = nc;
+
+    // Checks crystal receiver (translucent resonator: illuminates and passes through!)
+    const recId = receiverByPos.get(posKey);
+    if (recId) {
+      litReceivers.add(recId);
+      sparkles.push({ x: toPt.x, y: toPt.y, kind: 'hit' });
+    }
+
+    // Checks mirror reflection
+    const mirror = mirrorByPos.get(posKey);
+    if (mirror) {
+      const slash = mirrorMap[mirror.id] ?? mirror.initial;
+      dir = reflectBeam(dir, slash);
+      sparkles.push({ x: toPt.x, y: toPt.y, kind: 'reflect' });
+      continue;
+    }
+
+    // Checks Star Portal teleportation (A <-> B)
+    if (level.portal) {
+      const { a, b } = level.portal;
+      if (r === a.r && c === a.c) {
+        sparkles.push({ x: toPt.x, y: toPt.y, kind: 'portal' });
+        r = b.r;
+        c = b.c;
+        const bPt = center(b.r, b.c);
+        sparkles.push({ x: bPt.x, y: bPt.y, kind: 'portal' });
+        teleported = true;
+        continue;
+      }
+      if (r === b.r && c === b.c) {
+        sparkles.push({ x: toPt.x, y: toPt.y, kind: 'portal' });
+        r = a.r;
+        c = a.c;
+        const aPt = center(a.r, a.c);
+        sparkles.push({ x: aPt.x, y: aPt.y, kind: 'portal' });
+        teleported = true;
+        continue;
+      }
+    }
+  }
+
+  return { segments, sparkles, litReceivers };
+}
+
+function createInitialMirrors(level: LaserLevelDef): Record<string, MirrorSlash> {
+  const out: Record<string, MirrorSlash> = {};
+  for (const m of level.mirrors) {
+    out[m.id] = m.initial;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Chamber 4: 4x4 Pixel Aqueduct Pipe Rotation Helpers
+// ---------------------------------------------------------------------------
+
+type PipeKind = 'I' | 'L' | 'rock';
+
+interface PipeCellDef {
+  readonly r: number;
+  readonly c: number;
+  readonly kind: PipeKind;
+  readonly initRot: number; // 0..3 clockwise 90-degree turns
+  readonly solRot: number;
+}
+
+// Bitmask: N=1, E=2, S=4, W=8
+const PIPE_N = 1;
+const PIPE_E = 2;
+const PIPE_S = 4;
+const PIPE_W = 8;
+
+function getPipeMask(kind: PipeKind, rot: number): number {
+  if (kind === 'rock') return 0;
+  const r = ((rot % 4) + 4) % 4;
+  if (kind === 'I') {
+    return r % 2 === 0 ? PIPE_N | PIPE_S : PIPE_E | PIPE_W;
+  }
+  // 'L': rot=0 -> N+E, rot=1 -> E+S, rot=2 -> S+W, rot=3 -> W+N
+  if (r === 0) return PIPE_N | PIPE_E;
+  if (r === 1) return PIPE_E | PIPE_S;
+  if (r === 2) return PIPE_S | PIPE_W;
+  return PIPE_W | PIPE_N;
+}
+
+/**
+ * Guaranteed unique winding solution path (9 tiles):
+ * (0,0)[💧 E] -> (0,1)[W+S] -> (1,1)[N+E] -> (1,2)[W+E] -> (1,3)[W+S]
+ *   -> (2,3)[N+W] -> (2,2)[E+S] -> (3,2)[N+E] -> (3,3)[🪷 W]
+ * Boulders at (0,2) and (2,1) block shortcuts; L-elbows at (1,0), (1,1), (2,3) prevent bypasses.
+ */
+const CHAMBER4_PIPE_DEFS: readonly PipeCellDef[] = [
+  // Row 0
+  { r: 0, c: 0, kind: 'I', initRot: 0, solRot: 1 },
+  { r: 0, c: 1, kind: 'L', initRot: 0, solRot: 2 },
+  { r: 0, c: 2, kind: 'rock', initRot: 0, solRot: 0 },
+  { r: 0, c: 3, kind: 'L', initRot: 1, solRot: 2 },
+  // Row 1
+  { r: 1, c: 0, kind: 'L', initRot: 2, solRot: 0 },
+  { r: 1, c: 1, kind: 'L', initRot: 2, solRot: 0 },
+  { r: 1, c: 2, kind: 'I', initRot: 0, solRot: 1 },
+  { r: 1, c: 3, kind: 'L', initRot: 3, solRot: 2 },
+  // Row 2
+  { r: 2, c: 0, kind: 'I', initRot: 1, solRot: 0 },
+  { r: 2, c: 1, kind: 'rock', initRot: 0, solRot: 0 },
+  { r: 2, c: 2, kind: 'L', initRot: 3, solRot: 1 },
+  { r: 2, c: 3, kind: 'L', initRot: 1, solRot: 3 },
+  // Row 3
+  { r: 3, c: 0, kind: 'L', initRot: 3, solRot: 0 },
+  { r: 3, c: 1, kind: 'I', initRot: 0, solRot: 1 },
+  { r: 3, c: 2, kind: 'L', initRot: 2, solRot: 0 },
+  { r: 3, c: 3, kind: 'I', initRot: 0, solRot: 1 },
+];
+
+const CHAMBER4_SOLUTION_PATH: readonly number[] = [0, 1, 5, 6, 7, 11, 10, 14, 15];
+
+function computeWetPipes(rots: readonly number[]): Set<number> {
+  const wet = new Set<number>([0]); // (0,0) Spring is always water-filled
+  const queue: number[] = [0];
+  const dirs: ReadonlyArray<{ dr: number; dc: number; bit: number; opp: number }> = [
+    { dr: -1, dc: 0, bit: PIPE_N, opp: PIPE_S },
+    { dr: 0, dc: 1, bit: PIPE_E, opp: PIPE_W },
+    { dr: 1, dc: 0, bit: PIPE_S, opp: PIPE_N },
+    { dr: 0, dc: -1, bit: PIPE_W, opp: PIPE_E },
+  ];
+
+  while (queue.length > 0) {
+    const idx = queue.shift()!;
+    const r = Math.floor(idx / 4);
+    const c = idx % 4;
+    const curMask = getPipeMask(CHAMBER4_PIPE_DEFS[idx].kind, rots[idx]);
+
+    for (const d of dirs) {
+      if ((curMask & d.bit) === 0) continue;
+      const nr = r + d.dr;
+      const nc = c + d.dc;
+      if (nr < 0 || nr >= 4 || nc < 0 || nc >= 4) continue;
+      const nIdx = nr * 4 + nc;
+      if (wet.has(nIdx)) continue;
+      const nextMask = getPipeMask(CHAMBER4_PIPE_DEFS[nIdx].kind, rots[nIdx]);
+      if ((nextMask & d.opp) !== 0) {
+        wet.add(nIdx);
+        queue.push(nIdx);
+      }
+    }
+  }
+  return wet;
+}
+
+// ---------------------------------------------------------------------------
+// Chamber 5: 4-Gear Coupled Clockwork Lock (Invertible Mod-6 Matrix)
+// ---------------------------------------------------------------------------
+
+const CLOCKWORK_GLYPHS: readonly string[] = ['🌙', '⭐', '☀️', '🪐', '☄️', '✨'];
+
+interface ClockworkGearMeta {
+  readonly id: number;
+  readonly name: string;
+  readonly coupled: readonly number[];
+  readonly linkLabel: string;
+  readonly ringColor: string;
+}
+
+// Coupling matrix M has det(M) = 1 over Z_6 -> every state has a unique exact solution!
+const CLOCKWORK_GEARS: readonly ClockworkGearMeta[] = [
+  { id: 0, name: '太阳轮', coupled: [0, 1], linkLabel: '联动 1·2', ringColor: '#f59e0b' },
+  { id: 1, name: '星辰轮', coupled: [1, 2], linkLabel: '联动 2·3', ringColor: '#38bdf8' },
+  { id: 2, name: '银河轮', coupled: [2, 3], linkLabel: '联动 3·4', ringColor: '#c084fc' },
+  { id: 3, name: '月蚀轮', coupled: [3, 0, 1], linkLabel: '联动 4·1·2', ringColor: '#f472b6' },
+];
+
+// Starting state [4, 2, 3, 4] has exact 5-click solution: G0 x1, G1 x2, G2 x1, G3 x1 -> [0, 0, 0, 0].
+const CHAMBER5_INITIAL_GEARS: readonly [number, number, number, number] = [4, 2, 3, 4];
+
+function applyClockworkClick(
+  state: readonly [number, number, number, number],
+  gearIdx: number
+): [number, number, number, number] {
+  const next: [number, number, number, number] = [state[0], state[1], state[2], state[3]];
+  for (const target of CLOCKWORK_GEARS[gearIdx].coupled) {
+    next[target] = (next[target] + 1) % 6;
+  }
+  return next;
+}
+
+/**
+ * Exact closed-form inverse mod 6 for M:
+ *   s0 + c0 + c3 = 0 (mod 6)
+ *   s1 + c0 + c1 + c3 = 0 (mod 6)  => c1 = (s0 - s1) mod 6
+ *   s2 + c1 + c2 = 0 (mod 6)       => c2 = (-s2 - c1) mod 6
+ *   s3 + c2 + c3 = 0 (mod 6)       => c3 = (-s3 - c2) mod 6
+ *   c0 = (-s0 - c3) mod 6
+ */
+function solveClockworkMod6(
+  state: readonly [number, number, number, number]
+): [number, number, number, number] {
+  const [s0, s1, s2, s3] = state;
+  const mod6 = (v: number) => ((v % 6) + 6) % 6;
+  const c1 = mod6(s0 - s1);
+  const c2 = mod6(-s2 - c1);
+  const c3 = mod6(-s3 - c2);
+  const c0 = mod6(-s0 - c3);
+  return [c0, c1, c2, c3];
+}
+
+// ---------------------------------------------------------------------------
+// HiDPI Laser Ray-Tracing Canvas Subcomponent (Chambers 3 & 6)
+// ---------------------------------------------------------------------------
+
+interface LaserCanvasProps {
+  level: LaserLevelDef;
+  mirrors: Record<string, MirrorSlash>;
+  hintMirrorId: string | null;
+  solved: boolean;
+  onToggleMirror: (mirrorId: string) => void;
+}
+
+function LaserPuzzleCanvas({
+  level,
+  mirrors,
+  hintMirrorId,
+  solved,
+  onToggleMirror,
+}: LaserCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hoverMirrorRef = useRef<string | null>(null);
+  const [hoveringMirror, setHoveringMirror] = useState(false);
+
+  const trace = useMemo(() => traceLaserBeam(level, mirrors), [level, mirrors]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = LASER_CANVAS_SIZE * dpr;
+    canvas.height = LASER_CANVAS_SIZE * dpr;
+
+    let rafId = 0;
+
+    const render = (now: number) => {
+      const t = now * 0.001;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const n = level.gridSize;
+      const cell = LASER_CANVAS_SIZE / n;
+
+      // 1. Midnight alchemy chamber backdrop
+      const bgGrad = ctx.createLinearGradient(0, 0, LASER_CANVAS_SIZE, LASER_CANVAS_SIZE);
+      bgGrad.addColorStop(0, '#070918');
+      bgGrad.addColorStop(0.5, '#0d1026');
+      bgGrad.addColorStop(1, '#090b1d');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, LASER_CANVAS_SIZE, LASER_CANVAS_SIZE);
+
+      // Subtle checkerboard stone tiles + brass grout lines
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const x = c * cell;
+          const y = r * cell;
+          ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(30, 41, 78, 0.34)' : 'rgba(18, 24, 52, 0.34)';
+          ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+          ctx.strokeStyle = 'rgba(217, 170, 82, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+        }
+      }
+
+      // 2. Solid obsidian pillars
+      for (const [wr, wc] of level.walls) {
+        const x = wc * cell;
+        const y = wr * cell;
+        const pad = 4;
+        ctx.fillStyle = '#14172b';
+        ctx.fillRect(x + pad, y + pad, cell - pad * 2, cell - pad * 2);
+
+        // Chiseled obsidian highlight + recessed core
+        ctx.fillStyle = '#252b4a';
+        ctx.fillRect(x + pad, y + pad, cell - pad * 2, 4);
+        ctx.fillRect(x + pad, y + pad, 4, cell - pad * 2);
+        ctx.fillStyle = '#090b16';
+        ctx.fillRect(x + pad, y + cell - pad - 4, cell - pad * 2, 4);
+        ctx.fillRect(x + cell - pad - 4, y + pad, 4, cell - pad * 2);
+
+        // Carved rune diamond in center of pillar
+        const cx = x + cell * 0.5;
+        const cy = y + cell * 0.5;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 8);
+        ctx.lineTo(cx + 8, cy);
+        ctx.lineTo(cx, cy + 8);
+        ctx.lineTo(cx - 8, cy);
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      // 3. Violet Star Portals (Chamber 6)
+      if (level.portal) {
+        const portalList: Array<{ pos: { r: number; c: number }; tag: string }> = [
+          { pos: level.portal.a, tag: 'A' },
+          { pos: level.portal.b, tag: 'B' },
+        ];
+        for (const p of portalList) {
+          const cx = p.pos.c * cell + cell * 0.5;
+          const cy = p.pos.r * cell + cell * 0.5;
+          const rad = cell * 0.38;
+
+          const pGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad * 1.25);
+          pGrad.addColorStop(0, 'rgba(232, 121, 249, 0.72)');
+          pGrad.addColorStop(0.55, 'rgba(139, 92, 246, 0.35)');
+          pGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+          ctx.fillStyle = pGrad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad * 1.25, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Rotating arcane vortex arcs
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad * 0.85, t * 2.4, t * 2.4 + Math.PI * 1.35);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#f0abfc';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad * 0.56, -t * 3.1, -t * 3.1 + Math.PI * 1.2);
+          ctx.stroke();
+
+          // Portal letter tag
+          ctx.fillStyle = '#fdf4ff';
+          ctx.font = 'bold 12px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(p.tag, cx, cy);
+        }
+      }
+
+      // 4. Crystal Receivers (under-glow + crystalline octagon)
+      for (const rec of level.receivers) {
+        const cx = rec.c * cell + cell * 0.5;
+        const cy = rec.r * cell + cell * 0.5;
+        const isLit = trace.litReceivers.has(rec.id);
+        const pulse = 0.88 + Math.sin(t * 5.2) * 0.12;
+        const rad = cell * 0.33;
+
+        if (isLit) {
+          const rGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, cell * 0.58 * pulse);
+          rGrad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+          rGrad.addColorStop(0.4, level.receiverGlow);
+          rGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = rGrad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, cell * 0.58 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Brass pedestal ring
+        ctx.strokeStyle = isLit ? level.receiverColor : 'rgba(217, 170, 82, 0.45)';
+        ctx.lineWidth = isLit ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad + 4, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Faceted crystal diamond
+        ctx.fillStyle = isLit ? level.receiverColor : 'rgba(100, 116, 139, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - rad);
+        ctx.lineTo(cx + rad * 0.82, cy);
+        ctx.lineTo(cx, cy + rad);
+        ctx.lineTo(cx - rad * 0.82, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = isLit ? '#fef9c3' : '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Inner pixel core
+        ctx.fillStyle = isLit ? '#ffffff' : '#475569';
+        ctx.fillRect(cx - 3, cy - 3, 6, 6);
+      }
+
+      // 5. Animated Starlight Laser Beam (multi-layer crisp neon glow, 60fps)
+      for (const seg of trace.segments) {
+        const outerColor = seg.teleported ? 'rgba(232, 121, 249, 0.18)' : 'rgba(56, 248, 255, 0.16)';
+        const midColor = seg.teleported ? 'rgba(217, 70, 239, 0.45)' : level.beamGlow;
+        const mainColor = seg.teleported ? '#f0abfc' : level.beamColor;
+
+        ctx.lineCap = 'round';
+        // Outer halo
+        ctx.strokeStyle = outerColor;
+        ctx.lineWidth = solved ? 16 : 13;
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+
+        // Mid neon sheath
+        ctx.strokeStyle = midColor;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+
+        // Crisp colored beam
+        ctx.strokeStyle = mainColor;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+
+        // Hot white laser core
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+
+        // Animated flowing photon pulses
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([4, 14]);
+        ctx.lineDashOffset = -(t * 58);
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. Crisp Pixel Sparkles at every reflection vertex / portal / core hit
+      for (let i = 0; i < trace.sparkles.length; i++) {
+        const sp = trace.sparkles[i];
+        const phase = t * 5.5 + i * 1.3;
+        const size = 3 + Math.sin(phase) * 1.4;
+        const color =
+          sp.kind === 'portal'
+            ? '#f0abfc'
+            : sp.kind === 'hit'
+              ? '#fef08a'
+              : sp.kind === 'wall'
+                ? '#94a3b8'
+                : '#a5f3fc';
+
+        // Core flash
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(sp.x - 2), Math.round(sp.y - 2), 4, 4);
+
+        // Orbiting pixel sparkles
+        const orbitCount = sp.kind === 'wall' ? 2 : 4;
+        ctx.fillStyle = color;
+        for (let k = 0; k < orbitCount; k++) {
+          const ang = phase * 0.9 + (k * Math.PI * 2) / orbitCount;
+          const dist = 5 + ((i + k) % 3) * 2.5;
+          const px = Math.round(sp.x + Math.cos(ang) * dist);
+          const py = Math.round(sp.y + Math.sin(ang) * dist);
+          ctx.fillRect(px - 1, py - 1, Math.max(2, Math.round(size * 0.65)), Math.max(2, Math.round(size * 0.65)));
+        }
+      }
+
+      // 7. Emitter Turret
+      {
+        const ex = level.emitter.c * cell + cell * 0.5;
+        const ey = level.emitter.r * cell + cell * 0.5;
+        const rBase = cell * 0.34;
+
+        // Glow radial behind emitter
+        const eGrad = ctx.createRadialGradient(ex, ey, 2, ex, ey, rBase * 1.45);
+        eGrad.addColorStop(0, level.beamGlow);
+        eGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = eGrad;
+        ctx.beginPath();
+        ctx.arc(ex, ey, rBase * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brass housing
+        ctx.fillStyle = '#3b2b16';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(ex, ey, rBase * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Direction nozzle
+        const nx = ex + DIR_DC[level.emitter.dir] * (rBase * 0.95);
+        const ny = ey + DIR_DR[level.emitter.dir] * (rBase * 0.95);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'butt';
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+
+        // Glowing starlight lens
+        ctx.fillStyle = level.beamColor;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(ex - 2, ey - 2, 4, 4);
+      }
+
+      // 8. Rotatable 45-degree Mirrors
+      for (const m of level.mirrors) {
+        const cx = m.c * cell + cell * 0.5;
+        const cy = m.r * cell + cell * 0.5;
+        const slash = mirrors[m.id] ?? m.initial;
+        const isHint = hintMirrorId === m.id;
+        const isHover = hoverMirrorRef.current === m.id;
+
+        // Interactive brass socket plate
+        const pad = 5;
+        ctx.fillStyle = isHover ? 'rgba(245, 158, 11, 0.22)' : 'rgba(245, 158, 11, 0.08)';
+        ctx.fillRect(m.c * cell + pad, m.r * cell + pad, cell - pad * 2, cell - pad * 2);
+
+        ctx.strokeStyle = isHint
+          ? `rgba(250, 204, 21, ${0.55 + Math.sin(t * 8) * 0.45})`
+          : isHover
+            ? 'rgba(251, 191, 36, 0.85)'
+            : 'rgba(217, 170, 82, 0.42)';
+        ctx.lineWidth = isHint ? 3 : 1.5;
+        ctx.strokeRect(m.c * cell + pad, m.r * cell + pad, cell - pad * 2, cell - pad * 2);
+
+        // Corner brass bolts
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(m.c * cell + pad + 2, m.r * cell + pad + 2, 3, 3);
+        ctx.fillRect(m.c * cell + cell - pad - 5, m.r * cell + pad + 2, 3, 3);
+        ctx.fillRect(m.c * cell + pad + 2, m.r * cell + cell - pad - 5, 3, 3);
+        ctx.fillRect(m.c * cell + cell - pad - 5, m.r * cell + cell - pad - 5, 3, 3);
+
+        // Mirror crystal blade
+        const half = cell * 0.32;
+        const x1 = slash === '/' ? cx - half : cx - half;
+        const y1 = slash === '/' ? cy + half : cy - half;
+        const x2 = slash === '/' ? cx + half : cx + half;
+        const y2 = slash === '/' ? cy - half : cy + half;
+
+        // Brass backing
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Polished silver-cyan crystal face
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Specular highlight stripe
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      // Solved celebration golden frame shimmer
+      if (solved) {
+        ctx.strokeStyle = `rgba(250, 204, 21, ${0.55 + Math.sin(t * 6) * 0.35})`;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, LASER_CANVAS_SIZE - 4, LASER_CANVAS_SIZE - 4);
+      }
+
+      ctx.restore();
+      rafId = window.requestAnimationFrame(render);
+    };
+
+    rafId = window.requestAnimationFrame(render);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [level, mirrors, trace, hintMirrorId, solved]);
+
+  const findMirrorAtPointer = useCallback(
+    (clientX: number, clientY: number): MirrorDef | null => {
+      const canvas = canvasRef.current;
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      const x = ((clientX - rect.left) / rect.width) * LASER_CANVAS_SIZE;
+      const y = ((clientY - rect.top) / rect.height) * LASER_CANVAS_SIZE;
+      const cell = LASER_CANVAS_SIZE / level.gridSize;
+      const c = Math.floor(x / cell);
+      const r = Math.floor(y / cell);
+      return level.mirrors.find((m) => m.r === r && m.c === c) ?? null;
+    },
+    [level]
+  );
+
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const mirror = findMirrorAtPointer(e.clientX, e.clientY);
+    if (mirror) {
+      onToggleMirror(mirror.id);
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const mirror = findMirrorAtPointer(e.clientX, e.clientY);
+    const nextId = mirror ? mirror.id : null;
+    if (hoverMirrorRef.current !== nextId) {
+      hoverMirrorRef.current = nextId;
+      setHoveringMirror(nextId !== null);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    hoverMirrorRef.current = null;
+    setHoveringMirror(false);
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="relative rounded-xl border-2 border-amber-400/60 bg-slate-950 p-1.5 shadow-xl">
+        <canvas
+          ref={canvasRef}
+          onClick={handleClick}
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
+          style={{ width: 396, height: 396 }}
+          className={`block rounded-lg ${hoveringMirror ? 'cursor-pointer' : 'cursor-default'}`}
+        />
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-amber-100/85">
+        {level.receivers.map((rec) => {
+          const lit = trace.litReceivers.has(rec.id);
+          return (
+            <span
+              key={rec.id}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold transition-all ${
+                lit
+                  ? 'border-amber-300 bg-amber-500/25 text-amber-100'
+                  : 'border-slate-600/80 bg-slate-900/70 text-slate-400'
+              }`}
+            >
+              <span>{lit ? '✨' : '◇'}</span>
+              <span>{rec.label}</span>
+              <span>{lit ? '已点亮' : '未激活'}</span>
+            </span>
+          );
+        })}
+        {level.portal && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/60 bg-fuchsia-950/60 px-2.5 py-0.5 text-fuchsia-200">
+            🌀 星门 A ↔ B（同向跃迁）
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Main Modal Component
+// ---------------------------------------------------------------------------
+
+export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalProps) {
+  const [vaultSave, setVaultSave] = useState<VaultSaveState>(() => loadVaultSave());
+  const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [activeChamber, setActiveChamber] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
+
+  // Per-attempt banner & hint tracking
+  const [hintText, setHintText] = useState<string | null>(null);
+  const [hintsUsed, setHintsUsed] = useState<number>(0);
+  const [clearBanner, setClearBanner] = useState<{
+    chamberId: number;
+    stars: number;
+    firstClearCoins: number;
+    grandMasterTriggered: boolean;
+  } | null>(null);
+
+  // Chamber 1 (Lights Out 3x3) state
+  const [c1Grid, setC1Grid] = useState<boolean[]>(() => createInitialLightsOutGrid());
+  const [c1Moves, setC1Moves] = useState<number>(0);
+  const [c1HintIdx, setC1HintIdx] = useState<number | null>(null);
+  const [c1Solved, setC1Solved] = useState<boolean>(false);
+
+  // Chamber 2 (Mastermind 4-Rune Code) state
+  const [c2Secret, setC2Secret] = useState<[number, number, number, number]>(() =>
+    generateMastermindSecret()
+  );
+  const [c2Attempts, setC2Attempts] = useState<MastermindAttempt[]>([]);
+  const [c2Draft, setC2Draft] = useState<Array<number | null>>([null, null, null, null]);
+  const [c2RevealedSlots, setC2RevealedSlots] = useState<Record<number, number>>({});
+  const [c2Status, setC2Status] = useState<'playing' | 'won' | 'lost'>('playing');
+
+  // Chamber 3 (6x6 Laser) state
+  const [c3Mirrors, setC3Mirrors] = useState<Record<string, MirrorSlash>>(() =>
+    createInitialMirrors(CHAMBER3_LASER_LEVEL)
+  );
+  const [c3Moves, setC3Moves] = useState<number>(0);
+  const [c3HintMirror, setC3HintMirror] = useState<string | null>(null);
+  const [c3Solved, setC3Solved] = useState<boolean>(false);
+
+  // Chamber 4 (4x4 Pipe Aqueduct) state
+  const [c4Rots, setC4Rots] = useState<number[]>(() => CHAMBER4_PIPE_DEFS.map((p) => p.initRot));
+  const [c4Moves, setC4Moves] = useState<number>(0);
+  const [c4HintIdx, setC4HintIdx] = useState<number | null>(null);
+  const [c4Solved, setC4Solved] = useState<boolean>(false);
+
+  // Chamber 5 (4-Gear Coupled Clockwork) state
+  const [c5Gears, setC5Gears] = useState<[number, number, number, number]>(() => [
+    ...CHAMBER5_INITIAL_GEARS,
+  ]);
+  const [c5Moves, setC5Moves] = useState<number>(0);
+  const [c5HintGear, setC5HintGear] = useState<number | null>(null);
+  const [c5Solved, setC5Solved] = useState<boolean>(false);
+
+  // Chamber 6 (7x7 Portal Laser Finale) state
+  const [c6Mirrors, setC6Mirrors] = useState<Record<string, MirrorSlash>>(() =>
+    createInitialMirrors(CHAMBER6_LASER_LEVEL)
+  );
+  const [c6Moves, setC6Moves] = useState<number>(0);
+  const [c6HintMirror, setC6HintMirror] = useState<string | null>(null);
+  const [c6Solved, setC6Solved] = useState<boolean>(false);
+
+  const unlockSoundTimerRef = useRef<number | null>(null);
+
+  // Sync wallet & save when opened; clear pending chime timer on close/unmount
+  useEffect(() => {
+    if (!open) {
+      if (unlockSoundTimerRef.current !== null) {
+        window.clearTimeout(unlockSoundTimerRef.current);
+        unlockSoundTimerRef.current = null;
+      }
+      return;
+    }
+    setCoins(getTownHoneyCoins());
+    setVaultSave(loadVaultSave());
+    return () => {
+      if (unlockSoundTimerRef.current !== null) {
+        window.clearTimeout(unlockSoundTimerRef.current);
+        unlockSoundTimerRef.current = null;
+      }
+    };
+  }, [open]);
+
+  // Escape key cleanly closes modal
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        soundEngine.playClick();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  const currentMeta = useMemo(
+    () => CHAMBERS.find((ch) => ch.id === activeChamber) ?? CHAMBERS[0],
+    [activeChamber]
+  );
+
+  const c4WetSet = useMemo(() => computeWetPipes(c4Rots), [c4Rots]);
+
+  // Unified chamber completion handler (persists progress + awards Honey Coins)
+  const recordChamberClear = useCallback(
+    (chamberId: 1 | 2 | 3 | 4 | 5 | 6, moves: number, parMoves: number, hintsCount: number) => {
+      const stars =
+        hintsCount === 0 && moves <= parMoves ? 3 : hintsCount <= 1 && moves <= parMoves + 5 ? 2 : 1;
+      const meta = CHAMBERS.find((c) => c.id === chamberId)!;
+
+      const prev = loadVaultSave();
+      const isFirstClear = !prev.clearedIds.includes(chamberId);
+      const nextCleared = isFirstClear
+        ? [...prev.clearedIds, chamberId].sort((a, b) => a - b)
+        : prev.clearedIds;
+      const prevStar = prev.bestStars[chamberId] ?? 0;
+      const nextStars = { ...prev.bestStars, [chamberId]: Math.max(prevStar, stars) };
+      const allSixCleared = nextCleared.length === 6;
+      const grandMasterTriggered = allSixCleared && !prev.grandMasterClaimed;
+
+      const nextSave: VaultSaveState = {
+        clearedIds: nextCleared,
+        bestStars: nextStars,
+        totalClears: prev.totalClears + 1,
+        grandMasterClaimed: prev.grandMasterClaimed || grandMasterTriggered,
+      };
+      saveVaultSave(nextSave);
+      setVaultSave(nextSave);
+
+      let awardedCoins = 0;
+      if (isFirstClear) {
+        awardedCoins += meta.firstClearCoins;
+      }
+      if (grandMasterTriggered) {
+        awardedCoins += GRAND_MASTER_BONUS;
+      }
+      if (awardedCoins > 0) {
+        const nextWallet = addTownHoneyCoins(awardedCoins);
+        setCoins(nextWallet);
+      }
+
+      setClearBanner({
+        chamberId,
+        stars,
+        firstClearCoins: isFirstClear ? meta.firstClearCoins : 0,
+        grandMasterTriggered,
+      });
+
+      soundEngine.playDoorOpen();
+      if (unlockSoundTimerRef.current !== null) {
+        window.clearTimeout(unlockSoundTimerRef.current);
+      }
+      unlockSoundTimerRef.current = window.setTimeout(() => {
+        unlockSoundTimerRef.current = null;
+        soundEngine.playSecretUnlock();
+      }, 180);
+    },
+    []
+  );
+
+  // Switch chamber helper
+  const selectChamber = useCallback((id: 1 | 2 | 3 | 4 | 5 | 6) => {
+    soundEngine.playClick();
+    setActiveChamber(id);
+    setHintText(null);
+    setHintsUsed(0);
+    setClearBanner(null);
+    setC1HintIdx(null);
+    setC3HintMirror(null);
+    setC4HintIdx(null);
+    setC5HintGear(null);
+    setC6HintMirror(null);
+  }, []);
+
+  // Reset active chamber
+  const resetCurrentChamber = useCallback(() => {
+    soundEngine.playClick();
+    setHintText(null);
+    setHintsUsed(0);
+    setClearBanner(null);
+
+    if (activeChamber === 1) {
+      setC1Grid(createInitialLightsOutGrid());
+      setC1Moves(0);
+      setC1HintIdx(null);
+      setC1Solved(false);
+    } else if (activeChamber === 2) {
+      setC2Secret(generateMastermindSecret());
+      setC2Attempts([]);
+      setC2Draft([null, null, null, null]);
+      setC2RevealedSlots({});
+      setC2Status('playing');
+    } else if (activeChamber === 3) {
+      setC3Mirrors(createInitialMirrors(CHAMBER3_LASER_LEVEL));
+      setC3Moves(0);
+      setC3HintMirror(null);
+      setC3Solved(false);
+    } else if (activeChamber === 4) {
+      setC4Rots(CHAMBER4_PIPE_DEFS.map((p) => p.initRot));
+      setC4Moves(0);
+      setC4HintIdx(null);
+      setC4Solved(false);
+    } else if (activeChamber === 5) {
+      setC5Gears([...CHAMBER5_INITIAL_GEARS]);
+      setC5Moves(0);
+      setC5HintGear(null);
+      setC5Solved(false);
+    } else if (activeChamber === 6) {
+      setC6Mirrors(createInitialMirrors(CHAMBER6_LASER_LEVEL));
+      setC6Moves(0);
+      setC6HintMirror(null);
+      setC6Solved(false);
+    }
+  }, [activeChamber]);
+
+  // Trigger genuinely helpful, accurate per-chamber hint
+  const triggerHint = useCallback(() => {
+    soundEngine.playHeal();
+    setHintsUsed((h) => h + 1);
+
+    if (activeChamber === 1) {
+      if (c1Solved) {
+        setHintText('本室已点亮全部樱花符文，可前往下一密室！');
+        return;
+      }
+      const sol = solveLightsOut3x3(c1Grid);
+      if (sol.length > 0) {
+        const idx = sol[0];
+        const r = Math.floor(idx / 3) + 1;
+        const c = (idx % 3) + 1;
+        setC1HintIdx(idx);
+        setHintText(`精准推演：点击第 ${r} 行第 ${c} 列石板（当前最优解仅需 ${sol.length} 步）。`);
+      }
+      return;
+    }
+
+    if (activeChamber === 2) {
+      if (c2Status !== 'playing') {
+        setHintText('本局已结束，点击【重置本室】可生成全新密码！');
+        return;
+      }
+      const unrevealed = [0, 1, 2, 3].filter((slot) => c2RevealedSlots[slot] === undefined);
+      if (unrevealed.length === 0) {
+        const codeStr = c2Secret.map((id) => MASTERMIND_RUNES[id].emoji).join(' ');
+        setHintText(`全部 4 位符文均已揭示：${codeStr}`);
+        return;
+      }
+      const slot = unrevealed[0];
+      const runeId = c2Secret[slot];
+      const rune = MASTERMIND_RUNES[runeId];
+      setC2RevealedSlots((prev) => ({ ...prev, [slot]: runeId }));
+      setHintText(`符文侦测：第 ${slot + 1} 号密码槽必定是 ${rune.emoji} ${rune.name}！`);
+      return;
+    }
+
+    if (activeChamber === 3) {
+      if (c3Solved) {
+        setHintText('双黄金晶核已全部激活！');
+        return;
+      }
+      const mismatch = CHAMBER3_LASER_LEVEL.mirrors.find(
+        (m) => (c3Mirrors[m.id] ?? m.initial) !== m.solution
+      );
+      if (mismatch) {
+        setC3HintMirror(mismatch.id);
+        setHintText(
+          `光路校准：点击高亮的第 ${mismatch.r + 1} 行第 ${mismatch.c + 1} 列晶镜，调整为「${mismatch.solution}」方向！`
+        );
+      }
+      return;
+    }
+
+    if (activeChamber === 4) {
+      if (c4Solved) {
+        setHintText('山泉碧波已成功引流至星莲！');
+        return;
+      }
+      const mismatchIdx = CHAMBER4_SOLUTION_PATH.find((idx) => {
+        const def = CHAMBER4_PIPE_DEFS[idx];
+        return getPipeMask(def.kind, c4Rots[idx]) !== getPipeMask(def.kind, def.solRot);
+      });
+      if (mismatchIdx !== undefined) {
+        const r = Math.floor(mismatchIdx / 4) + 1;
+        const c = (mismatchIdx % 4) + 1;
+        setC4HintIdx(mismatchIdx);
+        setHintText(`水渠勘测：旋转高亮的第 ${r} 行第 ${c} 列石渠，令水流顺利向下游连通！`);
+      }
+      return;
+    }
+
+    if (activeChamber === 5) {
+      if (c5Solved) {
+        setHintText('4 枚星月齿轮已全部归零对齐！');
+        return;
+      }
+      const clicksNeeded = solveClockworkMod6(c5Gears);
+      const targetIdx = clicksNeeded.findIndex((cnt) => cnt > 0);
+      if (targetIdx !== -1) {
+        const gear = CLOCKWORK_GEARS[targetIdx];
+        setC5HintGear(targetIdx);
+        setHintText(
+          `齿轮逆解：点击高亮的第 ${targetIdx + 1} 号【${gear.name}】（总计还需点击该轮 ${clicksNeeded[targetIdx]} 次）。`
+        );
+      }
+      return;
+    }
+
+    if (activeChamber === 6) {
+      if (c6Solved) {
+        setHintText('深渊双紫晶已贯穿点亮，密室大门敞开！');
+        return;
+      }
+      const mismatch = CHAMBER6_LASER_LEVEL.mirrors.find(
+        (m) => (c6Mirrors[m.id] ?? m.initial) !== m.solution
+      );
+      if (mismatch) {
+        setC6HintMirror(mismatch.id);
+        const side = mismatch.c < 3 ? '左侧光室' : '右侧光室';
+        setHintText(
+          `棱镜校准：点击${side}高亮的第 ${mismatch.r + 1} 行第 ${mismatch.c + 1} 列晶镜，调整为「${mismatch.solution}」方向！`
+        );
+      }
+    }
+  }, [
+    activeChamber,
+    c1Grid,
+    c1Solved,
+    c2RevealedSlots,
+    c2Secret,
+    c2Status,
+    c3Mirrors,
+    c3Solved,
+    c4Rots,
+    c4Solved,
+    c5Gears,
+    c5Solved,
+    c6Mirrors,
+    c6Solved,
+  ]);
+
+  // --- Chamber 1 Handler ---
+  const handleC1Click = (idx: number) => {
+    if (c1Solved) return;
+    const next = applyLightsOutClick(c1Grid, idx);
+    const nextMoves = c1Moves + 1;
+    setC1Grid(next);
+    setC1Moves(nextMoves);
+    if (c1HintIdx === idx) setC1HintIdx(null);
+    soundEngine.playLampSwitch(next[idx]);
+
+    if (next.every(Boolean)) {
+      setC1Solved(true);
+      recordChamberClear(1, nextMoves, 4, hintsUsed);
+    }
+  };
+
+  // --- Chamber 2 Handlers ---
+  const handleC2PickRune = (runeId: number) => {
+    if (c2Status !== 'playing') return;
+    if (c2Draft.includes(runeId)) return; // enforce unique runes for crisp logic
+    const emptySlot = c2Draft.findIndex((v) => v === null);
+    if (emptySlot === -1) return;
+    soundEngine.playClick();
+    const next = c2Draft.slice();
+    next[emptySlot] = runeId;
+    setC2Draft(next);
+  };
+
+  const handleC2ClearSlot = (slotIdx: number) => {
+    if (c2Status !== 'playing') return;
+    if (c2Draft[slotIdx] === null) return;
+    soundEngine.playClick();
+    const next = c2Draft.slice();
+    next[slotIdx] = null;
+    setC2Draft(next);
+  };
+
+  const handleC2Submit = () => {
+    if (c2Status !== 'playing') return;
+    if (c2Draft.some((v) => v === null)) return;
+    const guess = c2Draft as [number, number, number, number];
+    const { exact, misplaced } = evaluateMastermindGuess(c2Secret, guess);
+    const nextAttempts: MastermindAttempt[] = [...c2Attempts, { guess, exact, misplaced }];
+    setC2Attempts(nextAttempts);
+    setC2Draft([null, null, null, null]);
+
+    if (exact === 4) {
+      setC2Status('won');
+      recordChamberClear(2, nextAttempts.length, 5, hintsUsed);
+    } else if (nextAttempts.length >= MASTERMIND_MAX_ATTEMPTS) {
+      setC2Status('lost');
+      soundEngine.playHurt();
+    } else {
+      soundEngine.playLampSwitch(exact > 0);
+    }
+  };
+
+  // --- Chamber 3 Handler ---
+  const handleC3ToggleMirror = useCallback(
+    (mirrorId: string) => {
+      if (c3Solved) return;
+      soundEngine.playLampSwitch(true);
+      const nextMirrors: Record<string, MirrorSlash> = {
+        ...c3Mirrors,
+        [mirrorId]: (c3Mirrors[mirrorId] ?? '/') === '/' ? '\\' : '/',
+      };
+      const nextMoves = c3Moves + 1;
+      setC3Mirrors(nextMirrors);
+      setC3Moves(nextMoves);
+      if (c3HintMirror === mirrorId) setC3HintMirror(null);
+
+      const trace = traceLaserBeam(CHAMBER3_LASER_LEVEL, nextMirrors);
+      if (trace.litReceivers.size === CHAMBER3_LASER_LEVEL.receivers.length) {
+        setC3Solved(true);
+        recordChamberClear(3, nextMoves, CHAMBER3_LASER_LEVEL.parMoves, hintsUsed);
+      }
+    },
+    [c3Mirrors, c3Moves, c3HintMirror, c3Solved, hintsUsed, recordChamberClear]
+  );
+
+  // --- Chamber 4 Handler ---
+  const handleC4RotateTile = (idx: number) => {
+    if (c4Solved) return;
+    if (CHAMBER4_PIPE_DEFS[idx].kind === 'rock') return;
+    soundEngine.playClick();
+    const nextRots = c4Rots.slice();
+    nextRots[idx] = (nextRots[idx] + 1) % 4;
+    const nextMoves = c4Moves + 1;
+    setC4Rots(nextRots);
+    setC4Moves(nextMoves);
+
+    if (c4HintIdx === idx) {
+      const def = CHAMBER4_PIPE_DEFS[idx];
+      if (getPipeMask(def.kind, nextRots[idx]) === getPipeMask(def.kind, def.solRot)) {
+        setC4HintIdx(null);
+      }
+    }
+
+    const wet = computeWetPipes(nextRots);
+    if (wet.has(15)) {
+      setC4Solved(true);
+      recordChamberClear(4, nextMoves, 20, hintsUsed);
+    }
+  };
+
+  // --- Chamber 5 Handler ---
+  const handleC5ClickGear = (gearIdx: number) => {
+    if (c5Solved) return;
+    soundEngine.playLampSwitch(true);
+    const nextGears = applyClockworkClick(c5Gears, gearIdx);
+    const nextMoves = c5Moves + 1;
+    setC5Gears(nextGears);
+    setC5Moves(nextMoves);
+    if (c5HintGear === gearIdx) {
+      const remaining = solveClockworkMod6(nextGears);
+      if (remaining[gearIdx] === 0) setC5HintGear(null);
+    }
+
+    if (nextGears.every((v) => v === 0)) {
+      setC5Solved(true);
+      recordChamberClear(5, nextMoves, 6, hintsUsed);
+    }
+  };
+
+  // --- Chamber 6 Handler ---
+  const handleC6ToggleMirror = useCallback(
+    (mirrorId: string) => {
+      if (c6Solved) return;
+      soundEngine.playLampSwitch(true);
+      const nextMirrors: Record<string, MirrorSlash> = {
+        ...c6Mirrors,
+        [mirrorId]: (c6Mirrors[mirrorId] ?? '/') === '/' ? '\\' : '/',
+      };
+      const nextMoves = c6Moves + 1;
+      setC6Mirrors(nextMirrors);
+      setC6Moves(nextMoves);
+      if (c6HintMirror === mirrorId) setC6HintMirror(null);
+
+      const trace = traceLaserBeam(CHAMBER6_LASER_LEVEL, nextMirrors);
+      if (trace.litReceivers.size === CHAMBER6_LASER_LEVEL.receivers.length) {
+        setC6Solved(true);
+        recordChamberClear(6, nextMoves, CHAMBER6_LASER_LEVEL.parMoves, hintsUsed);
+      }
+    },
+    [c6Mirrors, c6Moves, c6HintMirror, c6Solved, hintsUsed, recordChamberClear]
+  );
+
+  if (!open) return null;
+
+  const allSixCleared = vaultSave.clearedIds.length === 6;
+  const totalStarsEarned = Object.values(vaultSave.bestStars).reduce((sum, s) => sum + s, 0);
+
+  const activeMovesDisplay =
+    activeChamber === 1
+      ? `步数 ${c1Moves}`
+      : activeChamber === 2
+        ? `尝试 ${c2Attempts.length}/${MASTERMIND_MAX_ATTEMPTS}`
+        : activeChamber === 3
+          ? `旋转 ${c3Moves}`
+          : activeChamber === 4
+            ? `旋转 ${c4Moves}`
+            : activeChamber === 5
+              ? `拨动 ${c5Moves}`
+              : `旋转 ${c6Moves}`;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
+      }}
+    >
+      <div className="relative flex max-h-[92vh] w-[96vw] max-w-[980px] flex-col overflow-hidden rounded-2xl border-2 border-amber-400/65 bg-gradient-to-b from-[#0b0e21] via-[#10132a] to-[#080a18] text-amber-50 shadow-2xl">
+        {/* Top Brass Alchemy Header */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-400/35 bg-gradient-to-r from-[#17122d] via-[#21193b] to-[#17122d] px-4 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/70 bg-amber-500/20 text-xl">
+              🔐
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-extrabold tracking-wide text-amber-200 sm:text-lg">
+                  福瑞星穹机关密室
+                </h2>
+                <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                  已破译 {vaultSave.clearedIds.length}/6
+                </span>
+                <span className="hidden rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-bold text-indigo-200 sm:inline-flex sm:items-center sm:gap-1">
+                  <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+                  {totalStarsEarned}/18
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-100/70">
+                6 大手工星穹逻辑机关 · 全通加冕【👑 星穹密室破解大师】+60 🍯
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-950/60 px-2.5 py-1 text-xs font-bold text-amber-200">
+              <span>🍯</span>
+              <span>{coins}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-400/40 bg-slate-900/80 text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/20"
+              aria-label="关闭密室"
+              title="关闭 (Esc)"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* 6-Chamber Selector Bar */}
+        <div className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-amber-400/25 bg-[#0c0f24]/90 px-3 py-2 sm:grid-cols-6">
+          {CHAMBERS.map((ch) => {
+            const cleared = vaultSave.clearedIds.includes(ch.id);
+            const stars = vaultSave.bestStars[ch.id] ?? 0;
+            const active = activeChamber === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                onClick={() => selectChamber(ch.id)}
+                className={`group relative flex flex-col items-center rounded-xl border px-2 py-1.5 text-center transition-all ${
+                  active
+                    ? 'border-amber-300 bg-gradient-to-b from-amber-500/25 to-indigo-950/90 text-amber-100 shadow-md'
+                    : cleared
+                      ? 'border-emerald-400/50 bg-emerald-950/35 text-emerald-100 hover:border-emerald-300/80'
+                      : 'border-slate-700/80 bg-slate-900/65 text-slate-300 hover:border-amber-400/50 hover:text-amber-100'
+                }`}
+              >
+                <div className="flex items-center gap-1 text-xs font-bold">
+                  <span>{ch.emoji}</span>
+                  <span>第{ch.id}室</span>
+                  {cleared ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  ) : (
+                    <Lock className="h-3 w-3 text-slate-500" />
+                  )}
+                </div>
+                <div className="mt-0.5 text-[11px] font-medium opacity-90">{ch.shortName}</div>
+                <div className="mt-0.5 flex items-center gap-0.5 text-[10px]">
+                  {[1, 2, 3].map((s) => (
+                    <span key={s} className={s <= stars ? 'text-amber-300' : 'text-slate-600'}>
+                      ★
+                    </span>
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Grand Master Crown Banner when all 6 chambers cleared */}
+        {allSixCleared && (
+          <div className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-300/50 bg-gradient-to-r from-amber-600/25 via-yellow-500/30 to-amber-600/25 px-4 py-1.5 text-xs font-extrabold text-amber-100">
+            <Crown className="h-4 w-4 text-amber-300" />
+            <span>👑 星穹密室破解大师 · 全 6 室终极通关荣耀达成！（总星级 {totalStarsEarned}/18 ★）</span>
+            <Sparkles className="h-4 w-4 text-amber-300" />
+          </div>
+        )}
+
+        {/* Main Workspace Body */}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:flex-row sm:p-4">
+          {/* Left / Center Puzzle Stage */}
+          <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-amber-400/30 bg-[#080b19]/85 p-3 sm:p-4">
+            {/* CHAMBER 1: Lights Out 3x3 */}
+            {activeChamber === 1 && (
+              <div className="flex flex-col items-center gap-4">
+                <div className="text-xs font-semibold text-pink-200/90">
+                  已点亮：{c1Grid.filter(Boolean).length} / 9 枚樱花符文
+                </div>
+                <div className="grid w-max grid-cols-3 gap-3.5 rounded-2xl border-2 border-amber-400/45 bg-[#121024] p-4 shadow-inner">
+                  {c1Grid.map((lit, idx) => {
+                    const isHint = c1HintIdx === idx;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleC1Click(idx)}
+                        className={`relative flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-xl border-2 transition-all duration-150 active:scale-95 sm:h-[104px] sm:w-[104px] ${
+                          lit
+                            ? 'border-pink-300 bg-gradient-to-br from-pink-500/35 via-rose-500/25 to-amber-400/25 text-pink-100 shadow-lg'
+                            : 'border-slate-700 bg-slate-900/90 text-slate-500 hover:border-amber-400/50'
+                        } ${isHint ? 'ring-4 ring-amber-300/90 animate-pulse' : ''}`}
+                      >
+                        <span className={`text-3xl transition-transform ${lit ? 'scale-110' : 'opacity-35 grayscale'}`}>
+                          🌸
+                        </span>
+                        <span className="mt-1 text-[11px] font-bold">
+                          {lit ? '已点亮' : '熄灭'}
+                        </span>
+                        {isHint && (
+                          <span className="absolute -right-1.5 -top-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
+                            点此
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* CHAMBER 2: Mastermind 4-Rune Code */}
+            {activeChamber === 2 && (
+              <div className="flex w-full max-w-[490px] flex-col gap-3">
+                {/* Active Draft Row + Submit */}
+                <div className="rounded-xl border border-amber-400/45 bg-[#13152e] p-3">
+                  <div className="mb-2 flex items-center justify-between text-xs text-amber-200/90">
+                    <span className="font-bold">输入 4 位无重复符文组合（点击槽位可清空）</span>
+                    <span className="text-slate-400">
+                      剩余 {Math.max(0, MASTERMIND_MAX_ATTEMPTS - c2Attempts.length)} 次
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {[0, 1, 2, 3].map((slotIdx) => {
+                        const val = c2Draft[slotIdx];
+                        const revealedId = c2RevealedSlots[slotIdx];
+                        return (
+                          <div key={slotIdx} className="flex flex-col items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleC2ClearSlot(slotIdx)}
+                              className={`flex h-13 w-13 items-center justify-center rounded-xl border-2 text-2xl transition ${
+                                val !== null
+                                  ? 'border-amber-300 bg-amber-500/20 hover:bg-rose-500/20'
+                                  : revealedId !== undefined
+                                    ? 'border-emerald-400/70 border-dashed bg-emerald-950/35'
+                                    : 'border-slate-600/80 border-dashed bg-slate-900/80'
+                              }`}
+                              title="点击清空此槽"
+                            >
+                              {val !== null ? (
+                                MASTERMIND_RUNES[val].emoji
+                              ) : revealedId !== undefined ? (
+                                <span className="opacity-45">{MASTERMIND_RUNES[revealedId].emoji}</span>
+                              ) : (
+                                <span className="text-xs text-slate-500">#{slotIdx + 1}</span>
+                              )}
+                            </button>
+                            {revealedId !== undefined && (
+                              <span className="rounded bg-emerald-500/20 px-1 text-[10px] font-bold text-emerald-300">
+                                提示:{MASTERMIND_RUNES[revealedId].emoji}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={c2Status !== 'playing' || c2Draft.some((v) => v === null)}
+                      onClick={handleC2Submit}
+                      className="rounded-xl border border-amber-300/80 bg-gradient-to-b from-amber-500 to-amber-600 px-4 py-3 text-sm font-extrabold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      验证密码
+                    </button>
+                  </div>
+
+                  {/* 6 Rune Picker Buttons */}
+                  <div className="mt-3 grid grid-cols-6 gap-1.5">
+                    {MASTERMIND_RUNES.map((rune) => {
+                      const alreadyPicked = c2Draft.includes(rune.id);
+                      return (
+                        <button
+                          key={rune.id}
+                          type="button"
+                          disabled={c2Status !== 'playing' || alreadyPicked}
+                          onClick={() => handleC2PickRune(rune.id)}
+                          className={`flex flex-col items-center rounded-lg border px-1 py-1.5 transition active:scale-95 ${rune.accent} ${
+                            alreadyPicked ? 'opacity-35 cursor-not-allowed' : 'hover:brightness-125'
+                          }`}
+                        >
+                          <span className="text-xl">{rune.emoji}</span>
+                          <span className="text-[10px] font-bold">{rune.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* History Rows */}
+                <div className="flex max-h-[210px] flex-col gap-1.5 overflow-y-auto rounded-xl border border-slate-700/70 bg-slate-950/70 p-2.5">
+                  {c2Attempts.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400">
+                      选择 4 枚不同福瑞符文并点击「验证密码」开始推演…
+                    </div>
+                  ) : (
+                    c2Attempts.map((att, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-1.5"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 font-mono text-xs text-slate-500">#{idx + 1}</span>
+                          <div className="flex items-center gap-1.5">
+                            {att.guess.map((rid, sIdx) => (
+                              <span
+                                key={sIdx}
+                                className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-lg"
+                              >
+                                {MASTERMIND_RUNES[rid].emoji}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs font-bold">
+                          <span className="rounded-md border border-emerald-500/40 bg-emerald-950/70 px-2 py-0.5 text-emerald-300">
+                            🟢 {att.exact}
+                          </span>
+                          <span className="rounded-md border border-amber-500/40 bg-amber-950/70 px-2 py-0.5 text-amber-300">
+                            🟡 {att.misplaced}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {c2Status === 'lost' && (
+                  <div className="flex items-center justify-between rounded-xl border border-rose-400/60 bg-rose-950/60 px-3 py-2 text-xs text-rose-100">
+                    <span>
+                      次数耗尽！本次谜底：
+                      <strong className="ml-1 text-base">
+                        {c2Secret.map((id) => MASTERMIND_RUNES[id].emoji).join(' ')}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={resetCurrentChamber}
+                      className="rounded-lg bg-rose-500 px-3 py-1 font-bold text-white hover:bg-rose-400"
+                    >
+                      再试一次
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* CHAMBER 3: 6x6 Crystal Mirror Laser Canvas */}
+            {activeChamber === 3 && (
+              <LaserPuzzleCanvas
+                level={CHAMBER3_LASER_LEVEL}
+                mirrors={c3Mirrors}
+                hintMirrorId={c3HintMirror}
+                solved={c3Solved}
+                onToggleMirror={handleC3ToggleMirror}
+              />
+            )}
+
+            {/* CHAMBER 4: 4x4 Pixel Aqueduct Pipe Rotation */}
+            {activeChamber === 4 && (
+              <div className="flex flex-col items-center gap-3">
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="rounded-full border border-cyan-400/60 bg-cyan-950/60 px-2.5 py-0.5 font-bold text-cyan-200">
+                    💧 起点：左上山泉
+                  </span>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-bold ${
+                      c4WetSet.has(15)
+                        ? 'border-pink-300 bg-pink-500/25 text-pink-100'
+                        : 'border-slate-600 bg-slate-900/70 text-slate-300'
+                    }`}
+                  >
+                    🪷 终点：右下星莲（{c4WetSet.has(15) ? '已绽放！' : '待通水'}）
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2 rounded-2xl border-2 border-amber-400/50 bg-[#0d1628] p-3 shadow-inner">
+                  {CHAMBER4_PIPE_DEFS.map((cellDef, idx) => {
+                    const isWet = c4WetSet.has(idx);
+                    const isSpring = idx === 0;
+                    const isLotus = idx === 15;
+                    const isHint = c4HintIdx === idx;
+                    const mask = getPipeMask(cellDef.kind, c4Rots[idx]);
+
+                    if (cellDef.kind === 'rock') {
+                      return (
+                        <div
+                          key={idx}
+                          className="flex h-20 w-20 flex-col items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/95 text-slate-400 sm:h-22 sm:w-22"
+                          title="青苔巨石（不可旋转）"
+                        >
+                          <span className="text-2xl">🪨</span>
+                          <span className="text-[10px] font-bold text-slate-500">巨石</span>
+                        </div>
+                      );
+                    }
+
+                    const pipeColor = isWet ? '#22d3ee' : '#475569';
+                    const pipeCore = isWet ? '#a5f3fc' : '#64748b';
+                    const hasN = (mask & PIPE_N) !== 0;
+                    const hasE = (mask & PIPE_E) !== 0;
+                    const hasS = (mask & PIPE_S) !== 0;
+                    const hasW = (mask & PIPE_W) !== 0;
+
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleC4RotateTile(idx)}
+                        className={`relative flex h-20 w-20 items-center justify-center rounded-xl border-2 transition-all active:scale-95 sm:h-22 sm:w-22 ${
+                          isWet
+                            ? 'border-cyan-400/75 bg-cyan-950/45'
+                            : 'border-slate-700 bg-[#141b30] hover:border-amber-400/60'
+                        } ${isHint ? 'ring-4 ring-amber-300/90 animate-pulse' : ''}`}
+                      >
+                        {/* Crisp Pixel-Style SVG Aqueduct Conduit */}
+                        <svg viewBox="0 0 64 64" className="h-full w-full">
+                          {/* Stone trench border */}
+                          {hasN && <rect x="21" y="0" width="22" height="36" fill="#0f172a" />}
+                          {hasS && <rect x="21" y="28" width="22" height="36" fill="#0f172a" />}
+                          {hasW && <rect x="0" y="21" width="36" height="22" fill="#0f172a" />}
+                          {hasE && <rect x="28" y="21" width="36" height="22" fill="#0f172a" />}
+                          <circle cx="32" cy="32" r="11" fill="#0f172a" />
+
+                          {/* Main channel */}
+                          {hasN && <rect x="24" y="0" width="16" height="34" fill={pipeColor} />}
+                          {hasS && <rect x="24" y="30" width="16" height="34" fill={pipeColor} />}
+                          {hasW && <rect x="0" y="24" width="34" height="16" fill={pipeColor} />}
+                          {hasE && <rect x="30" y="24" width="34" height="16" fill={pipeColor} />}
+                          <circle cx="32" cy="32" r="8" fill={pipeColor} />
+
+                          {/* Bright turquoise center current */}
+                          {hasN && <rect x="29" y="0" width="6" height="32" fill={pipeCore} />}
+                          {hasS && <rect x="29" y="32" width="6" height="32" fill={pipeCore} />}
+                          {hasW && <rect x="0" y="29" width="32" height="6" fill={pipeCore} />}
+                          {hasE && <rect x="32" y="29" width="32" height="6" fill={pipeCore} />}
+                          <circle cx="32" cy="32" r="4" fill={isWet ? '#ecfeff' : '#94a3b8'} />
+                        </svg>
+
+                        {isSpring && (
+                          <span className="pointer-events-none absolute flex h-8 w-8 items-center justify-center rounded-full border border-cyan-300 bg-cyan-950/90 text-base">
+                            💧
+                          </span>
+                        )}
+                        {isLotus && (
+                          <span
+                            className={`pointer-events-none absolute flex h-8 w-8 items-center justify-center rounded-full border text-base transition-transform ${
+                              isWet
+                                ? 'scale-110 border-pink-300 bg-pink-500/40'
+                                : 'border-slate-500 bg-slate-900/90'
+                            }`}
+                          >
+                            🪷
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* CHAMBER 5: 4-Gear Coupled Clockwork Lock */}
+            {activeChamber === 5 && (
+              <div className="flex w-full flex-col items-center gap-4">
+                <div className="rounded-full border border-amber-400/50 bg-amber-950/50 px-3.5 py-1 text-xs font-bold text-amber-200">
+                  目标：全部 4 枚表盘指针归位至 12 点【🌙】（当前已对齐 {c5Gears.filter((v) => v === 0).length}/4）
+                </div>
+
+                <div className="grid w-full max-w-[540px] grid-cols-2 gap-3 sm:grid-cols-4">
+                  {CLOCKWORK_GEARS.map((gear, idx) => {
+                    const pos = c5Gears[idx];
+                    const aligned = pos === 0;
+                    const isHint = c5HintGear === idx;
+                    const angleDeg = pos * 60;
+
+                    return (
+                      <button
+                        key={gear.id}
+                        type="button"
+                        onClick={() => handleC5ClickGear(idx)}
+                        className={`group relative flex flex-col items-center rounded-2xl border-2 p-3 transition-all active:scale-95 ${
+                          aligned
+                            ? 'border-emerald-400 bg-emerald-950/35 shadow-lg'
+                            : 'border-amber-400/45 bg-[#15152e] hover:border-amber-300'
+                        } ${isHint ? 'ring-4 ring-amber-300/90 animate-pulse' : ''}`}
+                      >
+                        <div className="mb-1 text-xs font-extrabold text-amber-200">
+                          #{idx + 1} {gear.name}
+                        </div>
+
+                        {/* Clockwork Brass Dial */}
+                        <div className="relative my-1 flex h-24 w-24 items-center justify-center">
+                          {/* Top 12 o'clock target notch */}
+                          <div className="absolute -top-1.5 z-10 h-3 w-3 rotate-45 border border-amber-200 bg-amber-400" />
+
+                          {/* Gear SVG */}
+                          <svg
+                            viewBox="0 0 100 100"
+                            className="h-full w-full transition-transform duration-200"
+                            style={{ transform: `rotate(${angleDeg}deg)` }}
+                          >
+                            {/* Outer gear teeth */}
+                            {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+                              <rect
+                                key={deg}
+                                x="45"
+                                y="2"
+                                width="10"
+                                height="12"
+                                rx="2"
+                                fill={aligned ? '#34d399' : gear.ringColor}
+                                transform={`rotate(${deg} 50 50)`}
+                              />
+                            ))}
+                            {/* Main brass ring */}
+                            <circle
+                              cx="50"
+                              cy="50"
+                              r="39"
+                              fill="#0f1226"
+                              stroke={aligned ? '#34d399' : gear.ringColor}
+                              strokeWidth="5"
+                            />
+                            {/* Inner dashed ring */}
+                            <circle
+                              cx="50"
+                              cy="50"
+                              r="26"
+                              fill="none"
+                              stroke="rgba(251, 191, 36, 0.35)"
+                              strokeWidth="1.5"
+                              strokeDasharray="4 4"
+                            />
+                            {/* Pointer needle pointing at 12 o'clock when pos=0 */}
+                            <polygon points="50,14 44,34 56,34" fill={aligned ? '#6ee7b7' : '#fef08a'} />
+                            <circle cx="50" cy="50" r="8" fill={aligned ? '#10b981' : '#d97706'} />
+                          </svg>
+
+                          {/* Center Glyph */}
+                          <span className="pointer-events-none absolute text-lg">
+                            {CLOCKWORK_GLYPHS[pos]}
+                          </span>
+                        </div>
+
+                        <div className="mt-1 font-mono text-xs font-bold text-slate-200">
+                          刻度 {pos}/6 {aligned ? '✓' : ''}
+                        </div>
+                        <span className="mt-1 rounded-full border border-indigo-400/40 bg-indigo-950/70 px-2 py-0.5 text-[10px] font-semibold text-indigo-200">
+                          {gear.linkLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* CHAMBER 6: 7x7 Dual-Mirror + Star Portal Finale */}
+            {activeChamber === 6 && (
+              <LaserPuzzleCanvas
+                level={CHAMBER6_LASER_LEVEL}
+                mirrors={c6Mirrors}
+                hintMirrorId={c6HintMirror}
+                solved={c6Solved}
+                onToggleMirror={handleC6ToggleMirror}
+              />
+            )}
+          </div>
+
+          {/* Right Info, Hint & Clear Panel */}
+          <div className="flex w-full shrink-0 flex-col justify-between gap-3 rounded-2xl border border-amber-400/30 bg-[#0d1024]/90 p-3.5 sm:w-[290px]">
+            <div className="flex flex-col gap-3">
+              {/* Chamber Title & Stats */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                    难度 {currentMeta.difficultyLabel}
+                  </span>
+                  <span className="rounded-md border border-amber-500/35 bg-amber-950/60 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                    {vaultSave.clearedIds.includes(currentMeta.id)
+                      ? '已领首通'
+                      : `首通 +${currentMeta.firstClearCoins} 🍯`}
+                  </span>
+                </div>
+                <h3 className="mt-2 text-base font-extrabold text-amber-100">{currentMeta.title}</h3>
+                <p className="text-xs font-medium text-indigo-300/90">{currentMeta.subtitle}</p>
+              </div>
+
+              {/* Rule Card */}
+              <div className="rounded-xl border border-slate-700/80 bg-slate-950/75 p-2.5 text-xs leading-relaxed text-slate-200">
+                <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-amber-300/90">
+                  <span>📜 机关说明</span>
+                  <span className="font-mono text-cyan-300">{activeMovesDisplay}</span>
+                </div>
+                {currentMeta.ruleSummary}
+              </div>
+
+              {/* Hint Box */}
+              {hintText && (
+                <div className="rounded-xl border border-amber-300/65 bg-amber-500/15 p-2.5 text-xs leading-relaxed text-amber-100">
+                  <div className="mb-0.5 flex items-center gap-1 font-extrabold text-amber-300">
+                    <Lightbulb className="h-3.5 w-3.5" />
+                    <span>机关提示</span>
+                  </div>
+                  {hintText}
+                </div>
+              )}
+
+              {/* Clear Celebration Banner */}
+              {clearBanner && clearBanner.chamberId === activeChamber && (
+                <div className="rounded-xl border-2 border-emerald-400/80 bg-gradient-to-b from-emerald-950/80 to-teal-950/80 p-3 text-center">
+                  <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold text-emerald-200">
+                    <Unlock className="h-4 w-4 text-emerald-300" />
+                    <span>机关破译成功！</span>
+                  </div>
+                  <div className="mt-1 text-lg tracking-widest text-amber-300">
+                    {'★'.repeat(clearBanner.stars)}
+                    <span className="text-slate-600">{'★'.repeat(3 - clearBanner.stars)}</span>
+                  </div>
+                  {clearBanner.firstClearCoins > 0 && (
+                    <div className="mt-1 text-xs font-bold text-amber-200">
+                      首通奖励 +{clearBanner.firstClearCoins} 🍯 蜜罐币！
+                    </div>
+                  )}
+                  {clearBanner.grandMasterTriggered && (
+                    <div className="mt-1.5 rounded-lg border border-amber-300/70 bg-amber-500/20 px-2 py-1 text-xs font-extrabold text-amber-100">
+                      👑 荣膺【星穹密室破解大师】额外 +{GRAND_MASTER_BONUS} 🍯！
+                    </div>
+                  )}
+                  {activeChamber < 6 && (
+                    <button
+                      type="button"
+                      onClick={() => selectChamber((activeChamber + 1) as 1 | 2 | 3 | 4 | 5 | 6)}
+                      className="mt-2.5 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-300"
+                    >
+                      <span>进入第 {activeChamber + 1} 室</span>
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                onClick={triggerHint}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300/70 bg-amber-500/20 px-3 py-2 text-xs font-extrabold text-amber-100 transition hover:bg-amber-500/30 active:scale-[0.98]"
+              >
+                <Lightbulb className="h-4 w-4 text-amber-300" />
+                <span>💡 机关提示 {hintsUsed > 0 ? `(已用 ${hintsUsed})` : ''}</span>
+              </button>
+              <button
+                type="button"
+                onClick={resetCurrentChamber}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-600/80 bg-slate-900/85 px-3 py-2 text-xs font-bold text-slate-200 transition hover:border-amber-400/50 hover:text-amber-100 active:scale-[0.98]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>🔄 重置本室</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

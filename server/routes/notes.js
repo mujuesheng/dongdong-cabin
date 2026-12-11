@@ -1,0 +1,375 @@
+import { Router } from 'express';
+import { db } from '../db.js';
+import { isAdminRequest, requireAdmin } from '../auth.js';
+import { buildContentDisposition, sanitizeDownloadFilename } from '../utils.js';
+
+const router = Router();
+
+function isForeignKeyError(err) {
+  return Boolean(
+    err &&
+      (err.errcode === 787 ||
+        err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' ||
+        (typeof err.message === 'string' && err.message.includes('FOREIGN KEY constraint failed')))
+  );
+}
+
+function parseOptionalPositiveId(raw) {
+  if (raw === null || raw === undefined || raw === '' || raw === 0 || raw === '0') {
+    return { valid: true, value: null };
+  }
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num <= 0) {
+    return { valid: false, value: null };
+  }
+  return { valid: true, value: num };
+}
+
+function parseTags(raw) {
+  try {
+    const parsed = JSON.parse(raw || '[]');
+    return Array.isArray(parsed) ? parsed.filter((t) => typeof t === 'string' && t.trim()) : [];
+  } catch {
+    return [];
+  }
+}
+
+function normalizeTagsInput(tags) {
+  if (Array.isArray(tags)) {
+    return [...new Set(tags.map((t) => String(t).trim()).filter(Boolean))];
+  }
+  if (typeof tags === 'string') {
+    return [
+      ...new Set(
+        tags
+          .split(/[,，\n]/)
+          .map((t) => t.trim())
+          .filter(Boolean)
+      ),
+    ];
+  }
+  return [];
+}
+
+function formatNoteRow(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    tags: parseTags(row.tags),
+    is_published: Boolean(row.is_published),
+    is_pinned: Boolean(row.is_pinned),
+  };
+}
+
+router.get('/tags', (req, res) => {
+  const isAdmin = isAdminRequest(req);
+  const rows = db
+    .prepare(isAdmin ? 'SELECT tags FROM notes' : 'SELECT tags FROM notes WHERE is_published = 1')
+    .all();
+
+  const counts = new Map();
+  for (const row of rows) {
+    for (const tag of parseTags(row.tags)) {
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+
+  const list = [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'));
+
+  res.json(list);
+});
+
+router.get('/', (req, res) => {
+  const isAdmin = isAdminRequest(req);
+  const { q = '', category = '', tag = '', status = 'published' } = req.query;
+
+  const where = [];
+  const params = [];
+
+  if (!isAdmin) {
+    where.push('n.is_published = 1');
+  } else if (status === 'published') {
+    where.push('n.is_published = 1');
+  } else if (status === 'draft') {
+    where.push('n.is_published = 0');
+  }
+
+  if (category && category !== 'all') {
+    where.push('n.category_id = ?');
+    params.push(Number(category));
+  }
+
+  if (q && String(q).trim()) {
+    const keyword = `%${String(q).trim()}%`;
+    where.push('(n.title LIKE ? OR n.summary LIKE ? OR n.content LIKE ? OR n.tags LIKE ?)');
+    params.push(keyword, keyword, keyword, keyword);
+  }
+
+  const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+  const resCond = isAdmin ? 'r.is_inline_asset = 0' : 'r.is_inline_asset = 0 AND r.is_public = 1';
+
+  const rows = db
+    .prepare(`
+      SELECT
+        n.id,
+        n.title,
+        n.summary,
+        n.category_id,
+        c.name AS category_name,
+        n.tags,
+        n.is_published,
+        n.is_pinned,
+        n.views,
+        n.downloads,
+        n.created_at,
+        n.updated_at,
+        (SELECT COUNT(*) FROM resources r WHERE r.note_id = n.id AND ${resCond}) AS attachment_count
+      FROM notes n
+      LEFT JOIN categories c ON c.id = n.category_id
+      ${whereSql}
+      ORDER BY n.is_pinned DESC, n.updated_at DESC, n.id DESC
+    `)
+    .all(...params);
+
+  let items = rows.map(formatNoteRow);
+  if (tag && String(tag).trim()) {
+    const targetTag = String(tag).trim();
+    items = items.filter((item) => item.tags.includes(targetTag));
+  }
+
+  res.json(items);
+});
+
+router.get('/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const isAdmin = isAdminRequest(req);
+  const noView = req.query.noView === '1';
+
+  const row = db
+    .prepare(`
+      SELECT
+        n.*,
+        c.name AS category_name
+      FROM notes n
+      LEFT JOIN categories c ON c.id = n.category_id
+      WHERE n.id = ?
+    `)
+    .get(id);
+
+  if (!row || (!row.is_published && !isAdmin)) {
+    return res.status(404).json({ error: '笔记不存在或暂未公开' });
+  }
+
+  if (!noView) {
+    db.prepare('UPDATE notes SET views = views + 1 WHERE id = ?').run(id);
+    row.views += 1;
+  }
+
+  const resCond = isAdmin ? 'is_inline_asset = 0' : 'is_inline_asset = 0 AND is_public = 1';
+  const attachments = db
+    .prepare(`
+      SELECT *
+      FROM resources
+      WHERE note_id = ? AND ${resCond}
+      ORDER BY created_at DESC, id DESC
+    `)
+    .all(id)
+    .map((r) => ({
+      ...r,
+      is_public: Boolean(r.is_public),
+      view_url: `/api/resources/${r.id}/view`,
+      download_url: `/api/resources/${r.id}/download`,
+    }));
+
+  res.json({
+    ...formatNoteRow(row),
+    attachments,
+  });
+});
+
+router.get('/:id/download', (req, res) => {
+  const id = Number(req.params.id);
+  const isAdmin = isAdminRequest(req);
+
+  const row = db
+    .prepare(`
+      SELECT n.*, c.name AS category_name
+      FROM notes n
+      LEFT JOIN categories c ON c.id = n.category_id
+      WHERE n.id = ?
+    `)
+    .get(id);
+
+  if (!row || (!row.is_published && !isAdmin)) {
+    return res.status(404).json({ error: '笔记不存在或暂未公开' });
+  }
+
+  db.prepare('UPDATE notes SET downloads = downloads + 1 WHERE id = ?').run(id);
+
+  const tags = parseTags(row.tags);
+  const metaHeader = [
+    '---',
+    `title: "${String(row.title).replace(/"/g, '\\"')}"`,
+    row.category_name ? `category: "${row.category_name}"` : null,
+    tags.length ? `tags: [${tags.map((t) => `"${t}"`).join(', ')}]` : null,
+    `updated: "${row.updated_at}"`,
+    '---',
+    '',
+  ]
+    .filter((line) => line !== null)
+    .join('\n');
+
+  const body = row.content.startsWith('# ') ? row.content : `# ${row.title}\n\n${row.content}`;
+  const fullMarkdown = `${metaHeader}\n${body}\n`;
+  const filename = sanitizeDownloadFilename(row.title, '.md');
+
+  res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('Content-Disposition', buildContentDisposition('attachment', filename));
+  res.send(fullMarkdown);
+});
+
+router.post('/', requireAdmin, (req, res) => {
+  const {
+    title,
+    summary = '',
+    content = '',
+    category_id = null,
+    tags = [],
+    is_published = true,
+    is_pinned = false,
+  } = req.body || {};
+
+  if (!title || typeof title !== 'string' || !title.trim()) {
+    return res.status(400).json({ error: '笔记标题不能为空' });
+  }
+
+  const normalizedTags = normalizeTagsInput(tags);
+  const autoSummary =
+    String(summary).trim() ||
+    String(content)
+      .replace(/```[\s\S]*?```/g, '')
+      .replace(/[#>*`!\[\]()_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 140);
+
+  const categoryParsed = parseOptionalPositiveId(category_id);
+  if (!categoryParsed.valid) {
+    return res.status(400).json({ error: '关联的分类不存在' });
+  }
+
+  let result;
+  try {
+    result = db
+      .prepare(`
+        INSERT INTO notes (title, summary, content, category_id, tags, is_published, is_pinned)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        title.trim(),
+        autoSummary,
+        String(content),
+        categoryParsed.value,
+        JSON.stringify(normalizedTags),
+        is_published ? 1 : 0,
+        is_pinned ? 1 : 0
+      );
+  } catch (err) {
+    if (isForeignKeyError(err)) {
+      return res.status(400).json({ error: '关联的分类不存在' });
+    }
+    throw err;
+  }
+
+  const created = db
+    .prepare('SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?')
+    .get(result.lastInsertRowid);
+
+  res.status(201).json(formatNoteRow(created));
+});
+
+router.put('/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM notes WHERE id = ?').get(id);
+  if (!existing) {
+    return res.status(404).json({ error: '笔记不存在' });
+  }
+
+  const {
+    title = existing.title,
+    summary = existing.summary,
+    content = existing.content,
+    category_id = existing.category_id,
+    tags = parseTags(existing.tags),
+    is_published = Boolean(existing.is_published),
+    is_pinned = Boolean(existing.is_pinned),
+  } = req.body || {};
+
+  if (!String(title).trim()) {
+    return res.status(400).json({ error: '笔记标题不能为空' });
+  }
+
+  const normalizedTags = normalizeTagsInput(tags);
+  const autoSummary =
+    String(summary).trim() ||
+    String(content)
+      .replace(/```[\s\S]*?```/g, '')
+      .replace(/[#>*`!\[\]()_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 140);
+
+  const categoryParsed = parseOptionalPositiveId(category_id);
+  if (!categoryParsed.valid) {
+    return res.status(400).json({ error: '关联的分类不存在' });
+  }
+
+  try {
+    db.prepare(`
+      UPDATE notes
+      SET
+        title = ?,
+        summary = ?,
+        content = ?,
+        category_id = ?,
+        tags = ?,
+        is_published = ?,
+        is_pinned = ?,
+        updated_at = datetime('now', 'localtime')
+      WHERE id = ?
+    `).run(
+      String(title).trim(),
+      autoSummary,
+      String(content),
+      categoryParsed.value,
+      JSON.stringify(normalizedTags),
+      is_published ? 1 : 0,
+      is_pinned ? 1 : 0,
+      id
+    );
+  } catch (err) {
+    if (isForeignKeyError(err)) {
+      return res.status(400).json({ error: '关联的分类不存在' });
+    }
+    throw err;
+  }
+
+  const updated = db
+    .prepare('SELECT n.*, c.name AS category_name FROM notes n LEFT JOIN categories c ON c.id = n.category_id WHERE n.id = ?')
+    .get(id);
+
+  res.json(formatNoteRow(updated));
+});
+
+router.delete('/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const result = db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+  if (result.changes === 0) {
+    return res.status(404).json({ error: '笔记不存在' });
+  }
+  res.json({ ok: true });
+});
+
+export default router;

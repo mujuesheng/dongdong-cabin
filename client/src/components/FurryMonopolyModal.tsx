@@ -1,0 +1,3031 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Building2,
+  Coins,
+  Crown,
+  Dice5,
+  FastForward,
+  Info,
+  RotateCcw,
+  ScrollText,
+  Sparkles,
+  Trophy,
+  X,
+  Zap,
+} from 'lucide-react';
+import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
+import { soundEngine } from '../lib/sound';
+import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+
+export interface FurryMonopolyModalProps {
+  open: boolean;
+  character: CharacterConfig;
+  onClose: () => void;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Types & Constants
+// ---------------------------------------------------------------------------
+
+type DifficultyId = 'easy' | 'classic' | 'tycoon';
+type TileKind = 'start' | 'property' | 'fate' | 'chance' | 'rest';
+type PlayerId = 'player' | 'fox' | 'corgi';
+type DistrictId =
+  | 'special'
+  | 'lakeside'
+  | 'station'
+  | 'sakura'
+  | 'nightmarket'
+  | 'garden'
+  | 'cyber'
+  | 'royal';
+
+interface DifficultyMeta {
+  readonly id: DifficultyId;
+  readonly label: string;
+  readonly badge: string;
+  readonly emoji: string;
+  readonly rounds: number;
+  readonly rewardHoney: number;
+  readonly playerStartCash: number;
+  readonly aiStartCash: number;
+  readonly aiReserve: number;
+  readonly desc: string;
+}
+
+interface BoardTileDef {
+  readonly index: number;
+  readonly row: number; // 0..5 in 6x6 grid
+  readonly col: number; // 0..5 in 6x6 grid
+  readonly name: string;
+  readonly shortName: string;
+  readonly emoji: string;
+  readonly kind: TileKind;
+  readonly district: DistrictId;
+  readonly bandColor: string;
+  readonly tileBg: string;
+  readonly price?: number;
+  readonly rents?: readonly [number, number, number]; // Lv1, Lv2, Lv3
+  readonly upgradeCosts?: readonly [number, number]; // Lv1->2, Lv2->3
+  readonly isLandmark?: boolean;
+  readonly subtitle?: string;
+}
+
+interface PropertyState {
+  ownerId: PlayerId;
+  level: 1 | 2 | 3;
+}
+
+interface PlayerState {
+  readonly id: PlayerId;
+  readonly name: string;
+  readonly emoji: string;
+  readonly isAI: boolean;
+  readonly color: string;
+  readonly ringClass: string;
+  readonly badgeBg: string;
+  readonly personality: 'human' | 'aggressive' | 'builder';
+  pos: number;
+  cash: number;
+  bankrupt: boolean;
+  bankruptOrder: number;
+}
+
+interface LogEntry {
+  readonly id: number;
+  readonly round: number;
+  readonly emoji: string;
+  readonly text: string;
+  readonly tone: 'neutral' | 'good' | 'bad' | 'event' | 'gold';
+}
+
+interface PendingDecision {
+  readonly type: 'buy' | 'upgrade';
+  readonly tileIndex: number;
+  readonly cost: number;
+  readonly nextLevel: 1 | 2 | 3;
+  readonly currentRent: number;
+  readonly nextRent: number;
+}
+
+interface EventBanner {
+  readonly id: number;
+  readonly emoji: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly tone: 'gold' | 'emerald' | 'rose' | 'violet' | 'sky';
+}
+
+interface MonopolySaveData {
+  wins: number;
+  gamesPlayed: number;
+  bestNetWorth: number;
+}
+
+interface FateChanceCard {
+  readonly id: string;
+  readonly deck: 'fate' | 'chance';
+  readonly emoji: string;
+  readonly title: string;
+  readonly desc: string;
+  readonly effect:
+    | { kind: 'cash'; delta: number }
+    | { kind: 'perProperty'; deltaPerProp: number; minAbs: number; maxAbs: number }
+    | { kind: 'collectFromRivals'; amount: number }
+    | { kind: 'teleport'; targetTile: number; bonus: number }
+    | { kind: 'moveBack'; steps: number }
+    | { kind: 'extraTurn' };
+}
+
+type MatchPhase =
+  | 'lobby'
+  | 'ready_roll'
+  | 'rolling'
+  | 'moving'
+  | 'decision'
+  | 'resolving'
+  | 'gameover';
+
+interface MonopolyGameState {
+  phase: MatchPhase;
+  difficulty: DifficultyId;
+  round: number;
+  maxRounds: number;
+  turnIndex: number; // 0..2
+  diceValue: number;
+  extraTurnQueued: boolean;
+  players: PlayerState[];
+  properties: Record<number, PropertyState>;
+  pendingDecision: PendingDecision | null;
+  banner: EventBanner | null;
+  logs: LogEntry[];
+  bankruptCounter: number;
+  rewardEarned: number;
+  placement: number; // 1 | 2 | 3
+}
+
+const STORAGE_KEY = 'dongdong_monopoly_best_v1';
+const LEVEL_LABELS: Readonly<Record<1 | 2 | 3, string>> = {
+  1: 'Lv.1 小摊',
+  2: 'Lv.2 精品店',
+  3: 'Lv.3 地标大厦',
+};
+const LEVEL_STARS: Readonly<Record<1 | 2 | 3, string>> = {
+  1: '★',
+  2: '★★',
+  3: '👑',
+};
+
+const DIFFICULTIES: readonly DifficultyMeta[] = [
+  {
+    id: 'easy',
+    label: '轻松街区',
+    badge: '12回合 · +35🍯',
+    emoji: '🌱',
+    rounds: 12,
+    rewardHoney: 35,
+    playerStartCash: 1450,
+    aiStartCash: 1250,
+    aiReserve: 210,
+    desc: '开局资金充裕，轻松环游买地收租！',
+  },
+  {
+    id: 'classic',
+    label: '经典商战',
+    badge: '16回合 · +60🍯',
+    emoji: '🏙️',
+    rounds: 16,
+    rewardHoney: 60,
+    playerStartCash: 1300,
+    aiStartCash: 1300,
+    aiReserve: 120,
+    desc: '公平起跑，与阿东和柯基教官斗智斗勇！',
+  },
+  {
+    id: 'tycoon',
+    label: '大亨争霸',
+    badge: '20回合 · +100🍯',
+    emoji: '👑',
+    rounds: 20,
+    rewardHoney: 100,
+    playerStartCash: 1200,
+    aiStartCash: 1380,
+    aiReserve: 60,
+    desc: '高强度满级地标对决，夺冠赢丰厚蜜罐币！',
+  },
+] as const;
+
+const BOARD_TILES: readonly BoardTileDef[] = [
+  // Top Row (Left -> Right): 0..5
+  {
+    index: 0,
+    row: 0,
+    col: 0,
+    name: '起点小屋',
+    shortName: '起点小屋',
+    emoji: '🏡',
+    kind: 'start',
+    district: 'special',
+    bandColor: '#f59e0b',
+    tileBg: 'from-amber-900/75 to-orange-950/85',
+    subtitle: '经过/抵达 +300',
+  },
+  {
+    index: 1,
+    row: 0,
+    col: 1,
+    name: '绒溪鱼塘',
+    shortName: '绒溪鱼塘',
+    emoji: '🎣',
+    kind: 'property',
+    district: 'lakeside',
+    bandColor: '#10b981',
+    tileBg: 'from-emerald-950/85 to-slate-950/90',
+    price: 140,
+    rents: [35, 80, 150],
+    upgradeCosts: [90, 130],
+  },
+  {
+    index: 2,
+    row: 0,
+    col: 2,
+    name: '像素农场',
+    shortName: '像素农场',
+    emoji: '🌾',
+    kind: 'property',
+    district: 'lakeside',
+    bandColor: '#10b981',
+    tileBg: 'from-emerald-950/85 to-slate-950/90',
+    price: 160,
+    rents: [40, 90, 170],
+    upgradeCosts: [100, 140],
+  },
+  {
+    index: 3,
+    row: 0,
+    col: 3,
+    name: '命运卡',
+    shortName: '命运卡',
+    emoji: '❓',
+    kind: 'fate',
+    district: 'special',
+    bandColor: '#a855f7',
+    tileBg: 'from-purple-950/80 to-indigo-950/90',
+    subtitle: '小镇奇遇',
+  },
+  {
+    index: 4,
+    row: 0,
+    col: 4,
+    name: '森林车站',
+    shortName: '森林车站',
+    emoji: '🚉',
+    kind: 'property',
+    district: 'station',
+    bandColor: '#0ea5e9',
+    tileBg: 'from-sky-950/85 to-slate-950/90',
+    price: 200,
+    rents: [55, 115, 210],
+    upgradeCosts: [130, 180],
+    isLandmark: true,
+    subtitle: '地标联运',
+  },
+  {
+    index: 5,
+    row: 0,
+    col: 5,
+    name: '樱花温泉',
+    shortName: '樱花温泉',
+    emoji: '🌸',
+    kind: 'property',
+    district: 'sakura',
+    bandColor: '#ec4899',
+    tileBg: 'from-pink-950/85 to-slate-950/90',
+    price: 220,
+    rents: [55, 125, 230],
+    upgradeCosts: [140, 200],
+  },
+  // Right Column (Top -> Bottom): 6..9
+  {
+    index: 6,
+    row: 1,
+    col: 5,
+    name: '草莓甜品屋',
+    shortName: '草莓甜品屋',
+    emoji: '🍓',
+    kind: 'property',
+    district: 'sakura',
+    bandColor: '#ec4899',
+    tileBg: 'from-pink-950/85 to-slate-950/90',
+    price: 240,
+    rents: [60, 135, 250],
+    upgradeCosts: [150, 210],
+  },
+  {
+    index: 7,
+    row: 2,
+    col: 5,
+    name: '机会卡',
+    shortName: '机会卡',
+    emoji: '🍀',
+    kind: 'chance',
+    district: 'special',
+    bandColor: '#22c55e',
+    tileBg: 'from-green-950/80 to-emerald-950/90',
+    subtitle: '幸运商机',
+  },
+  {
+    index: 8,
+    row: 3,
+    col: 5,
+    name: '狐狸拉面摊',
+    shortName: '狐狸拉面摊',
+    emoji: '🍜',
+    kind: 'property',
+    district: 'nightmarket',
+    bandColor: '#f97316',
+    tileBg: 'from-orange-950/85 to-slate-950/90',
+    price: 260,
+    rents: [65, 145, 270],
+    upgradeCosts: [160, 230],
+  },
+  {
+    index: 9,
+    row: 4,
+    col: 5,
+    name: '夜市扭蛋屋',
+    shortName: '夜市扭蛋屋',
+    emoji: '🎰',
+    kind: 'property',
+    district: 'nightmarket',
+    bandColor: '#f97316',
+    tileBg: 'from-orange-950/85 to-slate-950/90',
+    price: 280,
+    rents: [70, 155, 290],
+    upgradeCosts: [180, 250],
+  },
+  // Bottom Row (Right -> Left): 10..15
+  {
+    index: 10,
+    row: 5,
+    col: 5,
+    name: '温泉休息亭',
+    shortName: '温泉休息亭',
+    emoji: '♨️',
+    kind: 'rest',
+    district: 'special',
+    bandColor: '#14b8a6',
+    tileBg: 'from-teal-900/75 to-cyan-950/85',
+    subtitle: '热茶 +100',
+  },
+  {
+    index: 11,
+    row: 5,
+    col: 4,
+    name: '阳光花房',
+    shortName: '阳光花房',
+    emoji: '🌺',
+    kind: 'property',
+    district: 'garden',
+    bandColor: '#84cc16',
+    tileBg: 'from-lime-950/80 to-slate-950/90',
+    price: 300,
+    rents: [75, 165, 310],
+    upgradeCosts: [190, 260],
+  },
+  {
+    index: 12,
+    row: 5,
+    col: 3,
+    name: '八音盒工坊',
+    shortName: '八音盒工坊',
+    emoji: '🎶',
+    kind: 'property',
+    district: 'garden',
+    bandColor: '#84cc16',
+    tileBg: 'from-lime-950/80 to-slate-950/90',
+    price: 320,
+    rents: [80, 180, 335],
+    upgradeCosts: [200, 280],
+  },
+  {
+    index: 13,
+    row: 5,
+    col: 2,
+    name: '命运卡',
+    shortName: '命运卡',
+    emoji: '❓',
+    kind: 'fate',
+    district: 'special',
+    bandColor: '#a855f7',
+    tileBg: 'from-purple-950/80 to-indigo-950/90',
+    subtitle: '小镇奇遇',
+  },
+  {
+    index: 14,
+    row: 5,
+    col: 1,
+    name: '地牢秘境门',
+    shortName: '地牢秘境门',
+    emoji: '⚔️',
+    kind: 'property',
+    district: 'cyber',
+    bandColor: '#8b5cf6',
+    tileBg: 'from-violet-950/85 to-slate-950/90',
+    price: 360,
+    rents: [90, 200, 375],
+    upgradeCosts: [220, 310],
+    isLandmark: true,
+    subtitle: '秘境地标',
+  },
+  {
+    index: 15,
+    row: 5,
+    col: 0,
+    name: '午夜404塔',
+    shortName: '午夜404塔',
+    emoji: '🌙',
+    kind: 'property',
+    district: 'cyber',
+    bandColor: '#8b5cf6',
+    tileBg: 'from-violet-950/85 to-slate-950/90',
+    price: 380,
+    rents: [95, 215, 400],
+    upgradeCosts: [240, 330],
+  },
+  // Left Column (Bottom -> Top): 16..19
+  {
+    index: 16,
+    row: 4,
+    col: 0,
+    name: '赛博电竞馆',
+    shortName: '赛博电竞馆',
+    emoji: '⚡',
+    kind: 'property',
+    district: 'cyber',
+    bandColor: '#8b5cf6',
+    tileBg: 'from-violet-950/85 to-slate-950/90',
+    price: 400,
+    rents: [105, 230, 430],
+    upgradeCosts: [250, 350],
+  },
+  {
+    index: 17,
+    row: 3,
+    col: 0,
+    name: '机会卡',
+    shortName: '机会卡',
+    emoji: '🍀',
+    kind: 'chance',
+    district: 'special',
+    bandColor: '#22c55e',
+    tileBg: 'from-green-950/80 to-emerald-950/90',
+    subtitle: '幸运商机',
+  },
+  {
+    index: 18,
+    row: 2,
+    col: 0,
+    name: '星穹观星台',
+    shortName: '星穹观星台',
+    emoji: '🔭',
+    kind: 'property',
+    district: 'royal',
+    bandColor: '#eab308',
+    tileBg: 'from-amber-950/90 to-slate-950/90',
+    price: 440,
+    rents: [115, 260, 480],
+    upgradeCosts: [280, 380],
+    isLandmark: true,
+    subtitle: '星穹地标',
+  },
+  {
+    index: 19,
+    row: 1,
+    col: 0,
+    name: '东东黄金城堡',
+    shortName: '东东黄金城堡',
+    emoji: '👑',
+    kind: 'property',
+    district: 'royal',
+    bandColor: '#eab308',
+    tileBg: 'from-amber-900/90 to-yellow-950/90',
+    price: 500,
+    rents: [145, 320, 580],
+    upgradeCosts: [320, 440],
+    isLandmark: true,
+    subtitle: '至尊地标',
+  },
+] as const;
+
+const FATE_CARDS: readonly FateChanceCard[] = [
+  {
+    id: 'fate_fish',
+    deck: 'fate',
+    emoji: '🎏',
+    title: '绒溪锦鲤大丰收',
+    desc: '帮鱼塘捞起稀世锦鲤，获得小镇奖金 +180 金币！',
+    effect: { kind: 'cash', delta: 180 },
+  },
+  {
+    id: 'fate_ramen',
+    deck: 'fate',
+    emoji: '🍜',
+    title: '拉面摊试吃官',
+    desc: '写下满分像素美食点评，收到稿费 +130 金币！',
+    effect: { kind: 'cash', delta: 130 },
+  },
+  {
+    id: 'fate_mayor',
+    deck: 'fate',
+    emoji: '🎁',
+    title: '东东镇长分红',
+    desc: '小镇年度盈余普发福利，领取 +150 金币！',
+    effect: { kind: 'cash', delta: 150 },
+  },
+  {
+    id: 'fate_cat',
+    deck: 'fate',
+    emoji: '🐱',
+    title: '小橘打翻蜜糖罐',
+    desc: '买一罐新蜂蜜赔给老板，支出 -90 金币。',
+    effect: { kind: 'cash', delta: -90 },
+  },
+  {
+    id: 'fate_repair',
+    deck: 'fate',
+    emoji: '🛠️',
+    title: '店铺春季翻新',
+    desc: '每处名下店铺缴纳维护费 35 金币（最少 60，最高 160）。',
+    effect: { kind: 'perProperty', deltaPerProp: -35, minAbs: 60, maxAbs: 160 },
+  },
+  {
+    id: 'fate_train',
+    deck: 'fate',
+    emoji: '🚂',
+    title: '森林快车直达起点',
+    desc: '搭乘蒸汽小火车直奔起点小屋，立领 +300 金币！',
+    effect: { kind: 'teleport', targetTile: 0, bonus: 300 },
+  },
+  {
+    id: 'fate_404',
+    deck: 'fate',
+    emoji: '👻',
+    title: '午夜404小小恶作剧',
+    desc: '像素路标被调皮幽灵转反了，后退 2 格！',
+    effect: { kind: 'moveBack', steps: 2 },
+  },
+  {
+    id: 'fate_festival',
+    deck: 'fate',
+    emoji: '🎡',
+    title: '夜市摊主联欢',
+    desc: '你主持小镇夜市抽奖，每位对手为你捧场 +60 金币！',
+    effect: { kind: 'collectFromRivals', amount: 60 },
+  },
+];
+
+const CHANCE_CARDS: readonly FateChanceCard[] = [
+  {
+    id: 'chance_gacha',
+    deck: 'chance',
+    emoji: '🔮',
+    title: '扭蛋抽出隐藏款！',
+    desc: '收藏家高价求购多出的手办，大赚 +220 金币！',
+    effect: { kind: 'cash', delta: 220 },
+  },
+  {
+    id: 'chance_double',
+    deck: 'chance',
+    emoji: '🎲',
+    title: '幸运连击骰子！',
+    desc: '福瑞欧气爆发！本回合结束后额外再掷一次骰子！',
+    effect: { kind: 'extraTurn' },
+  },
+  {
+    id: 'chance_award',
+    deck: 'chance',
+    emoji: '🏆',
+    title: '金牌店主表彰',
+    desc: '名下每处地产获颁 +55 金币补贴（保底 +100，上限 +280）！',
+    effect: { kind: 'perProperty', deltaPerProp: 55, minAbs: 100, maxAbs: 280 },
+  },
+  {
+    id: 'chance_onsen',
+    deck: 'chance',
+    emoji: '♨️',
+    title: '温泉贵宾接送券',
+    desc: '免费专车直达温泉休息亭，品尝热茶 +120 金币！',
+    effect: { kind: 'teleport', targetTile: 10, bonus: 120 },
+  },
+  {
+    id: 'chance_berry',
+    deck: 'chance',
+    emoji: '🍓',
+    title: '草莓圣代爆单',
+    desc: '限定甜品登上小镇热搜，进账 +160 金币！',
+    effect: { kind: 'cash', delta: 160 },
+  },
+  {
+    id: 'chance_tax',
+    deck: 'chance',
+    emoji: '💸',
+    title: '繁华街区灯饰费',
+    desc: '为夜市点亮暖黄霓虹彩灯，捐助 -110 金币。',
+    effect: { kind: 'cash', delta: -110 },
+  },
+  {
+    id: 'chance_redpacket',
+    deck: 'chance',
+    emoji: '🧧',
+    title: '毛茸茸邻里红包',
+    desc: '每位活跃对手向你发送开业祝贺红包 +70 金币！',
+    effect: { kind: 'collectFromRivals', amount: 70 },
+  },
+  {
+    id: 'chance_castle',
+    deck: 'chance',
+    emoji: '👑',
+    title: '星穹快线·黄金城堡',
+    desc: '获得贵宾邀请函，立刻瞬移至 东东黄金城堡 并触发地块！',
+    effect: { kind: 'teleport', targetTile: 19, bonus: 0 },
+  },
+];
+
+// ---------------------------------------------------------------------------
+// 2. Pure Helpers & Persistence
+// ---------------------------------------------------------------------------
+
+function loadMonopolySave(): MonopolySaveData {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { wins: 0, gamesPlayed: 0, bestNetWorth: 0 };
+    const parsed = JSON.parse(raw) as Partial<MonopolySaveData>;
+    return {
+      wins: typeof parsed.wins === 'number' && Number.isFinite(parsed.wins) ? Math.max(0, Math.floor(parsed.wins)) : 0,
+      gamesPlayed:
+        typeof parsed.gamesPlayed === 'number' && Number.isFinite(parsed.gamesPlayed)
+          ? Math.max(0, Math.floor(parsed.gamesPlayed))
+          : 0,
+      bestNetWorth:
+        typeof parsed.bestNetWorth === 'number' && Number.isFinite(parsed.bestNetWorth)
+          ? Math.max(0, Math.floor(parsed.bestNetWorth))
+          : 0,
+    };
+  } catch {
+    return { wins: 0, gamesPlayed: 0, bestNetWorth: 0 };
+  }
+}
+
+function saveMonopolySave(data: MonopolySaveData): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function getDifficultyMeta(id: DifficultyId): DifficultyMeta {
+  return DIFFICULTIES.find((d) => d.id === id) ?? DIFFICULTIES[1];
+}
+
+function getPropertyInvestedValue(tile: BoardTileDef, level: 1 | 2 | 3): number {
+  const base = tile.price ?? 0;
+  const up1 = tile.upgradeCosts?.[0] ?? 0;
+  const up2 = tile.upgradeCosts?.[1] ?? 0;
+  if (level === 1) return base;
+  if (level === 2) return base + up1;
+  return base + up1 + up2;
+}
+
+function getPlayerPropertyValue(
+  playerId: PlayerId,
+  properties: Record<number, PropertyState>
+): number {
+  let total = 0;
+  for (const [idxStr, prop] of Object.entries(properties)) {
+    if (prop.ownerId !== playerId) continue;
+    const tile = BOARD_TILES[Number(idxStr)];
+    if (!tile) continue;
+    total += getPropertyInvestedValue(tile, prop.level);
+  }
+  return total;
+}
+
+function getPlayerPropertyCount(
+  playerId: PlayerId,
+  properties: Record<number, PropertyState>
+): number {
+  let count = 0;
+  for (const prop of Object.values(properties)) {
+    if (prop.ownerId === playerId) count++;
+  }
+  return count;
+}
+
+function getPlayerNetWorth(
+  player: PlayerState,
+  properties: Record<number, PropertyState>
+): number {
+  if (player.bankrupt) return 0;
+  return player.cash + getPlayerPropertyValue(player.id, properties);
+}
+
+function computeTileRent(
+  tile: BoardTileDef,
+  level: 1 | 2 | 3,
+  ownerId: PlayerId,
+  properties: Record<number, PropertyState>
+): { rent: number; bonusLabel: string | null } {
+  if (!tile.rents) return { rent: 0, bonusLabel: null };
+  const base = tile.rents[level - 1];
+
+  // Station / Landmark synergy: owning multiple landmarks boosts rent!
+  if (tile.isLandmark) {
+    let ownedLandmarks = 0;
+    for (const t of BOARD_TILES) {
+      if (t.isLandmark && properties[t.index]?.ownerId === ownerId) {
+        ownedLandmarks++;
+      }
+    }
+    if (ownedLandmarks >= 2) {
+      const mult = 1 + (ownedLandmarks - 1) * 0.4;
+      return {
+        rent: Math.round((base * mult) / 5) * 5,
+        bonusLabel: `地标联运×${ownedLandmarks}`,
+      };
+    }
+  }
+
+  // District monopoly synergy (+25% if owning all tiles in the same district)
+  if (tile.district !== 'special' && tile.district !== 'station') {
+    const districtTiles = BOARD_TILES.filter((t) => t.district === tile.district);
+    if (
+      districtTiles.length >= 2 &&
+      districtTiles.every((t) => properties[t.index]?.ownerId === ownerId)
+    ) {
+      return {
+        rent: Math.round((base * 1.25) / 5) * 5,
+        bonusLabel: '同街区垄断+25%',
+      };
+    }
+  }
+
+  return { rent: base, bonusLabel: null };
+}
+
+function getSortedRankings(
+  players: PlayerState[],
+  properties: Record<number, PropertyState>
+): PlayerState[] {
+  return [...players].sort((a, b) => {
+    if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
+    if (a.bankrupt && b.bankrupt) return b.bankruptOrder - a.bankruptOrder;
+    const nwDiff = getPlayerNetWorth(b, properties) - getPlayerNetWorth(a, properties);
+    if (nwDiff !== 0) return nwDiff;
+    return b.cash - a.cash;
+  });
+}
+
+function createInitialPlayers(
+  character: CharacterConfig,
+  difficulty: DifficultyId
+): PlayerState[] {
+  const meta = getDifficultyMeta(difficulty);
+  const speciesMeta =
+    SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[1];
+  const shortNick = (character.nickname || '小镇旅人').slice(0, 10);
+
+  return [
+    {
+      id: 'player',
+      name: shortNick,
+      emoji: speciesMeta.emoji,
+      isAI: false,
+      color: '#10b981',
+      ringClass: 'ring-emerald-400',
+      badgeBg: 'bg-emerald-500',
+      personality: 'human',
+      pos: 0,
+      cash: meta.playerStartCash,
+      bankrupt: false,
+      bankruptOrder: 0,
+    },
+    {
+      id: 'fox',
+      name: '赤狐阿东',
+      emoji: '🦊',
+      isAI: true,
+      color: '#f97316',
+      ringClass: 'ring-orange-400',
+      badgeBg: 'bg-orange-500',
+      personality: 'aggressive',
+      pos: 0,
+      cash: meta.aiStartCash,
+      bankrupt: false,
+      bankruptOrder: 0,
+    },
+    {
+      id: 'corgi',
+      name: '柯基教官',
+      emoji: '🐶',
+      isAI: true,
+      color: '#a855f7',
+      ringClass: 'ring-purple-400',
+      badgeBg: 'bg-purple-500',
+      personality: 'builder',
+      pos: 0,
+      cash: meta.aiStartCash,
+      bankrupt: false,
+      bankruptOrder: 0,
+    },
+  ];
+}
+
+function createLobbyState(
+  character: CharacterConfig,
+  difficulty: DifficultyId
+): MonopolyGameState {
+  const meta = getDifficultyMeta(difficulty);
+  return {
+    phase: 'lobby',
+    difficulty,
+    round: 1,
+    maxRounds: meta.rounds,
+    turnIndex: 0,
+    diceValue: 6,
+    extraTurnQueued: false,
+    players: createInitialPlayers(character, difficulty),
+    properties: {},
+    pendingDecision: null,
+    banner: null,
+    logs: [
+      {
+        id: 1,
+        round: 1,
+        emoji: '🎲',
+        text: '欢迎来到东东小镇环游记！选择难度开始福瑞大富翁对决吧~',
+        tone: 'gold',
+      },
+    ],
+    bankruptCounter: 0,
+    rewardEarned: 0,
+    placement: 1,
+  };
+}
+
+// Pixel dice pip matrix (3x3 indices 0..8)
+const DICE_PIPS: Readonly<Record<number, readonly number[]>> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+function PixelDice({
+  value,
+  rolling,
+}: {
+  value: number;
+  rolling: boolean;
+}) {
+  const pips = DICE_PIPS[value] ?? DICE_PIPS[6];
+  return (
+    <div
+      className={`relative grid grid-cols-3 grid-rows-3 gap-1 p-2 w-14 h-14 rounded-xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 to-amber-200 shadow-lg select-none ${
+        rolling ? 'fmp-dice-tumble' : 'fmp-dice-settle'
+      }`}
+    >
+      {Array.from({ length: 9 }).map((_, idx) => {
+        const active = pips.includes(idx);
+        const isCenterRed = value === 1 && idx === 4;
+        return (
+          <div key={idx} className="flex items-center justify-center">
+            {active && (
+              <span
+                className={`block rounded-full ${
+                  isCenterRed
+                    ? 'w-3 h-3 bg-rose-600'
+                    : 'w-2.5 h-2.5 bg-slate-900'
+                }`}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Main Component
+// ---------------------------------------------------------------------------
+
+export function FurryMonopolyModal({
+  open,
+  character,
+  onClose,
+}: FurryMonopolyModalProps) {
+  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyId>('classic');
+  const [fastMode, setFastMode] = useState(false);
+  const [honeyCoins, setHoneyCoins] = useState(() => getTownHoneyCoins());
+  const [saveData, setSaveData] = useState<MonopolySaveData>(() => loadMonopolySave());
+  const [inspectedTile, setInspectedTile] = useState<number | null>(null);
+  const [game, setGame] = useState<MonopolyGameState>(() =>
+    createLobbyState(character, 'classic')
+  );
+
+  // Authoritative refs for race-free async turn orchestration
+  const stateRef = useRef<MonopolyGameState>(game);
+  const fastModeRef = useRef(fastMode);
+  const runIdRef = useRef(0);
+  const logIdRef = useRef(2);
+  const bannerIdRef = useRef(1);
+  const rewardGrantedRef = useRef(false);
+  const timersRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    fastModeRef.current = fastMode;
+  }, [fastMode]);
+
+  const clearAllTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current.clear();
+  }, []);
+
+  const schedule = useCallback((fn: () => void, delayMs: number, expectedRunId: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      if (runIdRef.current !== expectedRunId) return;
+      fn();
+    }, delayMs);
+    timersRef.current.add(id);
+  }, []);
+
+  const commitState = useCallback(
+    (updater: (prev: MonopolyGameState) => MonopolyGameState) => {
+      const next = updater(stateRef.current);
+      stateRef.current = next;
+      setGame(next);
+      return next;
+    },
+    []
+  );
+
+  const pushLogEntry = useCallback(
+    (
+      logs: LogEntry[],
+      round: number,
+      emoji: string,
+      text: string,
+      tone: LogEntry['tone'] = 'neutral'
+    ): LogEntry[] => {
+      const entry: LogEntry = {
+        id: logIdRef.current++,
+        round,
+        emoji,
+        text,
+        tone,
+      };
+      return [entry, ...logs].slice(0, 32);
+    },
+    []
+  );
+
+  const makeBanner = useCallback(
+    (
+      emoji: string,
+      title: string,
+      subtitle: string,
+      tone: EventBanner['tone']
+    ): EventBanner => ({
+      id: bannerIdRef.current++,
+      emoji,
+      title,
+      subtitle,
+      tone,
+    }),
+    []
+  );
+
+  // Sync wallet, character, and recover any interrupted animation when modal opens/closes
+  useEffect(() => {
+    if (open) {
+      setHoneyCoins(getTownHoneyCoins());
+      setSaveData(loadMonopolySave());
+      const cur = stateRef.current;
+      if (cur.phase === 'lobby') {
+        const synced = createLobbyState(character, selectedDifficulty);
+        stateRef.current = synced;
+        setGame(synced);
+      } else if (
+        cur.phase === 'rolling' ||
+        cur.phase === 'moving' ||
+        cur.phase === 'resolving'
+      ) {
+        runIdRef.current += 1;
+        clearAllTimers();
+        const freshLobby = createLobbyState(character, cur.difficulty);
+        stateRef.current = freshLobby;
+        setGame(freshLobby);
+      } else if (
+        cur.phase === 'ready_roll' &&
+        cur.players[cur.turnIndex]?.isAI
+      ) {
+        const resumeRunId = ++runIdRef.current;
+        schedule(() => executeRollRef.current(resumeRunId), 450, resumeRunId);
+      }
+    } else {
+      runIdRef.current += 1;
+      clearAllTimers();
+    }
+  }, [open, character, selectedDifficulty, clearAllTimers, schedule]);
+
+  useEffect(() => {
+    return () => {
+      runIdRef.current += 1;
+      clearAllTimers();
+    };
+  }, [clearAllTimers]);
+
+  // ESC to close
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        soundEngine.playClick();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  // Helper: settle cash deduction with automatic property liquidation if needed
+  const applyCashCharge = useCallback(
+    (
+      players: PlayerState[],
+      properties: Record<number, PropertyState>,
+      payerIdx: number,
+      amount: number,
+      recipientIdx: number | null,
+      round: number,
+      logs: LogEntry[],
+      bankruptCounter: number
+    ): {
+      players: PlayerState[];
+      properties: Record<number, PropertyState>;
+      logs: LogEntry[];
+      bankruptCounter: number;
+      actuallyPaid: number;
+      wentBankrupt: boolean;
+    } => {
+      const nextPlayers = players.map((p) => ({ ...p }));
+      const nextProps: Record<number, PropertyState> = { ...properties };
+      let nextLogs = logs;
+      let nextBankruptCounter = bankruptCounter;
+      const payer = nextPlayers[payerIdx];
+
+      // Auto-liquidate lowest-value properties at 65% if cash is short
+      while (payer.cash < amount) {
+        const ownedIndices = Object.entries(nextProps)
+          .filter(([, prop]) => prop.ownerId === payer.id)
+          .map(([idxStr, prop]) => ({
+            index: Number(idxStr),
+            val: getPropertyInvestedValue(BOARD_TILES[Number(idxStr)], prop.level),
+          }))
+          .sort((a, b) => a.val - b.val);
+
+        if (ownedIndices.length === 0) break;
+        const sell = ownedIndices[0];
+        const refund = Math.max(50, Math.round((sell.val * 0.65) / 10) * 10);
+        delete nextProps[sell.index];
+        payer.cash += refund;
+        nextLogs = pushLogEntry(
+          nextLogs,
+          round,
+          '🏷️',
+          `${payer.emoji} ${payer.name} 变卖 ${BOARD_TILES[sell.index].name} 筹款 +${refund}`,
+          'bad'
+        );
+      }
+
+      if (payer.cash >= amount) {
+        payer.cash -= amount;
+        if (recipientIdx !== null && !nextPlayers[recipientIdx].bankrupt) {
+          nextPlayers[recipientIdx].cash += amount;
+        }
+        return {
+          players: nextPlayers,
+          properties: nextProps,
+          logs: nextLogs,
+          bankruptCounter: nextBankruptCounter,
+          actuallyPaid: amount,
+          wentBankrupt: false,
+        };
+      }
+
+      // Bankrupt!
+      const remaining = Math.max(0, payer.cash);
+      payer.cash = 0;
+      payer.bankrupt = true;
+      nextBankruptCounter += 1;
+      payer.bankruptOrder = nextBankruptCounter;
+      if (recipientIdx !== null && !nextPlayers[recipientIdx].bankrupt) {
+        nextPlayers[recipientIdx].cash += remaining;
+      }
+      nextLogs = pushLogEntry(
+        nextLogs,
+        round,
+        '💥',
+        `${payer.emoji} ${payer.name} 资金链断裂，遗憾破产退场！`,
+        'bad'
+      );
+
+      return {
+        players: nextPlayers,
+        properties: nextProps,
+        logs: nextLogs,
+        bankruptCounter: nextBankruptCounter,
+        actuallyPaid: remaining,
+        wentBankrupt: true,
+      };
+    },
+    [pushLogEntry]
+  );
+
+  // Finalize game, grant Honey Coins once, save best stats
+  const finishMatch = useCallback(
+    (reasonText: string) => {
+      const current = stateRef.current;
+      const rankings = getSortedRankings(current.players, current.properties);
+      const placement = rankings.findIndex((p) => p.id === 'player') + 1;
+      const diffMeta = getDifficultyMeta(current.difficulty);
+      const mult = placement === 1 ? 1 : placement === 2 ? 0.5 : 0.25;
+      const reward = Math.max(5, Math.round(diffMeta.rewardHoney * mult));
+
+      const human = current.players.find((p) => p.id === 'player')!;
+      const humanNetWorth = getPlayerNetWorth(human, current.properties);
+
+      if (!rewardGrantedRef.current) {
+        rewardGrantedRef.current = true;
+        const newTotalCoins = addTownHoneyCoins(reward);
+        setHoneyCoins(newTotalCoins);
+
+        const prevSave = loadMonopolySave();
+        const nextSave: MonopolySaveData = {
+          wins: prevSave.wins + (placement === 1 ? 1 : 0),
+          gamesPlayed: prevSave.gamesPlayed + 1,
+          bestNetWorth: Math.max(prevSave.bestNetWorth, humanNetWorth),
+        };
+        saveMonopolySave(nextSave);
+        setSaveData(nextSave);
+      }
+
+      if (placement === 1) {
+        soundEngine.playSecretUnlock();
+      } else {
+        soundEngine.playDoorOpen();
+      }
+
+      commitState((prev) => ({
+        ...prev,
+        phase: 'gameover',
+        pendingDecision: null,
+        rewardEarned: reward,
+        placement,
+        banner: makeBanner(
+          placement === 1 ? '🏆' : placement === 2 ? '🥈' : '🥉',
+          placement === 1 ? '恭喜荣登东东小镇首富！' : `环游赛结束 · 第 ${placement} 名`,
+          `${reasonText} · 获得 +${reward} 🍯 蜜罐币`,
+          placement === 1 ? 'gold' : 'sky'
+        ),
+        logs: pushLogEntry(
+          prev.logs,
+          prev.round,
+          '🏁',
+          `${reasonText}！你获得第 ${placement} 名，奖励 +${reward} 🍯 蜜罐币！`,
+          'gold'
+        ),
+      }));
+    },
+    [commitState, makeBanner, pushLogEntry]
+  );
+
+  // Forward ref to break circular dependency between advanceTurn <-> startRoll
+  const executeRollRef = useRef<(runId: number) => void>(() => {});
+
+  const advanceTurn = useCallback(
+    (runId: number) => {
+      const cur = stateRef.current;
+      if (cur.phase === 'gameover' || cur.phase === 'lobby') return;
+
+      const human = cur.players[0];
+      const aliveCount = cur.players.filter((p) => !p.bankrupt).length;
+
+      if (human.bankrupt) {
+        finishMatch('你的资金耗尽');
+        return;
+      }
+      if (aliveCount <= 1) {
+        finishMatch('对手全部破产，独占小镇');
+        return;
+      }
+
+      // Check extra turn from chance card
+      if (cur.extraTurnQueued && !cur.players[cur.turnIndex].bankrupt) {
+        const activePlayer = cur.players[cur.turnIndex];
+        commitState((prev) => ({
+          ...prev,
+          extraTurnQueued: false,
+          pendingDecision: null,
+          phase: 'ready_roll',
+          banner: makeBanner(
+            '🎲',
+            `${activePlayer.emoji} ${activePlayer.name} 额外连掷！`,
+            activePlayer.isAI ? '对手准备再次掷骰...' : '幸运连击生效，点击再掷一次！',
+            'violet'
+          ),
+        }));
+
+        if (activePlayer.isAI) {
+          schedule(
+            () => executeRollRef.current(runId),
+            fastModeRef.current ? 280 : 520,
+            runId
+          );
+        }
+        return;
+      }
+
+      // Advance to next non-bankrupt player
+      let nextIdx = cur.turnIndex;
+      let nextRound = cur.round;
+      for (let step = 0; step < cur.players.length; step++) {
+        nextIdx = (nextIdx + 1) % cur.players.length;
+        if (nextIdx === 0) {
+          nextRound += 1;
+        }
+        if (!cur.players[nextIdx].bankrupt) break;
+      }
+
+      if (nextRound > cur.maxRounds) {
+        finishMatch(`完成全部 ${cur.maxRounds} 回合商战`);
+        return;
+      }
+
+      const nextPlayer = cur.players[nextIdx];
+      commitState((prev) => ({
+        ...prev,
+        round: nextRound,
+        turnIndex: nextIdx,
+        pendingDecision: null,
+        phase: 'ready_roll',
+        banner: nextPlayer.isAI
+          ? makeBanner(
+              nextPlayer.emoji,
+              `轮到 ${nextPlayer.name}`,
+              `第 ${nextRound}/${prev.maxRounds} 回合 · 正在思考并掷骰...`,
+              'sky'
+            )
+          : makeBanner(
+              nextPlayer.emoji,
+              '轮到你的回合啦！',
+              `第 ${nextRound}/${prev.maxRounds} 回合 · 点击掷骰子（或按空格键）`,
+              'emerald'
+            ),
+      }));
+
+      if (nextPlayer.isAI) {
+        schedule(
+          () => executeRollRef.current(runId),
+          fastModeRef.current ? 260 : 540,
+          runId
+        );
+      }
+    },
+    [commitState, finishMatch, makeBanner, schedule]
+  );
+
+  // Resolve landing on any tile (recursive-safe for teleport / moveBack)
+  const resolveLanding = useCallback(
+    (runId: number, tileIndex: number, fromCardTeleport = false) => {
+      const cur = stateRef.current;
+      const playerIdx = cur.turnIndex;
+      const activePlayer = cur.players[playerIdx];
+      const tile = BOARD_TILES[tileIndex];
+      const pauseMs = fastModeRef.current ? 360 : 680;
+
+      // 1. Start tile
+      if (tile.kind === 'start') {
+        soundEngine.playHeal();
+        commitState((prev) => ({
+          ...prev,
+          phase: 'resolving',
+          banner: makeBanner(
+            '🏡',
+            `${activePlayer.emoji} 停在起点小屋！`,
+            '温馨补给站：已领取 +300 金币环游津贴',
+            'gold'
+          ),
+          logs: fromCardTeleport
+            ? prev.logs
+            : pushLogEntry(
+                prev.logs,
+                prev.round,
+                '🏡',
+                `${activePlayer.emoji} ${activePlayer.name} 恰好抵达起点小屋，元气满满！`,
+                'good'
+              ),
+        }));
+        schedule(() => advanceTurn(runId), pauseMs, runId);
+        return;
+      }
+
+      // 2. Cozy Hot Spring Rest tile
+      if (tile.kind === 'rest') {
+        soundEngine.playHeal();
+        commitState((prev) => {
+          const nextPlayers = prev.players.map((p, idx) =>
+            idx === playerIdx ? { ...p, cash: p.cash + 100 } : p
+          );
+          return {
+            ...prev,
+            phase: 'resolving',
+            players: nextPlayers,
+            banner: makeBanner(
+              '♨️',
+              `${activePlayer.emoji} 温泉休息亭`,
+              '免费泡汤品热茶，收获茶歇补贴 +100 金币！',
+              'emerald'
+            ),
+            logs: pushLogEntry(
+              prev.logs,
+              prev.round,
+              '♨️',
+              `${activePlayer.emoji} ${activePlayer.name} 在温泉休息亭惬意喝茶 +100 金币`,
+              'good'
+            ),
+          };
+        });
+        schedule(() => advanceTurn(runId), pauseMs, runId);
+        return;
+      }
+
+      // 3. Fate or Chance Card
+      if (tile.kind === 'fate' || tile.kind === 'chance') {
+        const deck = tile.kind === 'fate' ? FATE_CARDS : CHANCE_CARDS;
+        const card = deck[Math.floor(Math.random() * deck.length)];
+        soundEngine.playDoorOpen();
+
+        if (card.effect.kind === 'cash') {
+          const delta = card.effect.delta;
+          if (delta >= 0) {
+            commitState((prev) => {
+              const nextPlayers = prev.players.map((p, idx) =>
+                idx === playerIdx ? { ...p, cash: p.cash + delta } : p
+              );
+              return {
+                ...prev,
+                phase: 'resolving',
+                players: nextPlayers,
+                banner: makeBanner(
+                  card.emoji,
+                  `${tile.kind === 'fate' ? '❓ 命运卡' : '🍀 机会卡'} · ${card.title}`,
+                  card.desc,
+                  'gold'
+                ),
+                logs: pushLogEntry(
+                  prev.logs,
+                  prev.round,
+                  card.emoji,
+                  `${activePlayer.emoji} ${activePlayer.name} 抽到「${card.title}」+${delta} 金币`,
+                  'event'
+                ),
+              };
+            });
+          } else {
+            const cost = Math.abs(delta);
+            commitState((prev) => {
+              const settled = applyCashCharge(
+                prev.players,
+                prev.properties,
+                playerIdx,
+                cost,
+                null,
+                prev.round,
+                prev.logs,
+                prev.bankruptCounter
+              );
+              return {
+                ...prev,
+                phase: 'resolving',
+                players: settled.players,
+                properties: settled.properties,
+                bankruptCounter: settled.bankruptCounter,
+                banner: makeBanner(
+                  card.emoji,
+                  `${tile.kind === 'fate' ? '❓ 命运卡' : '🍀 机会卡'} · ${card.title}`,
+                  card.desc,
+                  'rose'
+                ),
+                logs: pushLogEntry(
+                  settled.logs,
+                  prev.round,
+                  card.emoji,
+                  `${activePlayer.emoji} ${activePlayer.name} 抽到「${card.title}」-${settled.actuallyPaid} 金币`,
+                  'bad'
+                ),
+              };
+            });
+          }
+          schedule(() => advanceTurn(runId), fastModeRef.current ? 520 : 980, runId);
+          return;
+        }
+
+        if (card.effect.kind === 'perProperty') {
+          const propCount = getPlayerPropertyCount(activePlayer.id, cur.properties);
+          const raw = propCount * Math.abs(card.effect.deltaPerProp);
+          const amt = Math.min(card.effect.maxAbs, Math.max(card.effect.minAbs, raw));
+          const isPositive = card.effect.deltaPerProp >= 0;
+
+          if (isPositive) {
+            commitState((prev) => {
+              const nextPlayers = prev.players.map((p, idx) =>
+                idx === playerIdx ? { ...p, cash: p.cash + amt } : p
+              );
+              return {
+                ...prev,
+                phase: 'resolving',
+                players: nextPlayers,
+                banner: makeBanner(
+                  card.emoji,
+                  `🍀 机会卡 · ${card.title}`,
+                  `名下 ${propCount} 处地产共获补贴 +${amt} 金币！`,
+                  'gold'
+                ),
+                logs: pushLogEntry(
+                  prev.logs,
+                  prev.round,
+                  card.emoji,
+                  `${activePlayer.emoji} ${activePlayer.name} 获颁店主补贴 +${amt} 金币`,
+                  'good'
+                ),
+              };
+            });
+          } else {
+            commitState((prev) => {
+              const settled = applyCashCharge(
+                prev.players,
+                prev.properties,
+                playerIdx,
+                amt,
+                null,
+                prev.round,
+                prev.logs,
+                prev.bankruptCounter
+              );
+              return {
+                ...prev,
+                phase: 'resolving',
+                players: settled.players,
+                properties: settled.properties,
+                bankruptCounter: settled.bankruptCounter,
+                banner: makeBanner(
+                  card.emoji,
+                  `❓ 命运卡 · ${card.title}`,
+                  `名下 ${propCount} 处地产共缴维护费 -${amt} 金币`,
+                  'rose'
+                ),
+                logs: pushLogEntry(
+                  settled.logs,
+                  prev.round,
+                  card.emoji,
+                  `${activePlayer.emoji} ${activePlayer.name} 支付店铺翻新费 -${settled.actuallyPaid} 金币`,
+                  'bad'
+                ),
+              };
+            });
+          }
+          schedule(() => advanceTurn(runId), fastModeRef.current ? 520 : 980, runId);
+          return;
+        }
+
+        if (card.effect.kind === 'collectFromRivals') {
+          const perRival = card.effect.amount;
+          commitState((prev) => {
+            let playersWork = prev.players;
+            let propsWork = prev.properties;
+            let logsWork = prev.logs;
+            let bcWork = prev.bankruptCounter;
+            let totalGain = 0;
+
+            for (let i = 0; i < playersWork.length; i++) {
+              if (i === playerIdx || playersWork[i].bankrupt) continue;
+              const settled = applyCashCharge(
+                playersWork,
+                propsWork,
+                i,
+                perRival,
+                playerIdx,
+                prev.round,
+                logsWork,
+                bcWork
+              );
+              playersWork = settled.players;
+              propsWork = settled.properties;
+              logsWork = settled.logs;
+              bcWork = settled.bankruptCounter;
+              totalGain += settled.actuallyPaid;
+            }
+
+            return {
+              ...prev,
+              phase: 'resolving',
+              players: playersWork,
+              properties: propsWork,
+              bankruptCounter: bcWork,
+              banner: makeBanner(
+                card.emoji,
+                `${tile.kind === 'fate' ? '❓ 命运卡' : '🍀 机会卡'} · ${card.title}`,
+                `向活跃对手共募集 +${totalGain} 金币！`,
+                'gold'
+              ),
+              logs: pushLogEntry(
+                logsWork,
+                prev.round,
+                card.emoji,
+                `${activePlayer.emoji} ${activePlayer.name} 抽到「${card.title}」共收 +${totalGain} 金币`,
+                'event'
+              ),
+            };
+          });
+          schedule(() => advanceTurn(runId), fastModeRef.current ? 520 : 980, runId);
+          return;
+        }
+
+        if (card.effect.kind === 'extraTurn') {
+          soundEngine.playSecretUnlock();
+          commitState((prev) => ({
+            ...prev,
+            phase: 'resolving',
+            extraTurnQueued: true,
+            banner: makeBanner(
+              card.emoji,
+              `🍀 机会卡 · ${card.title}`,
+              card.desc,
+              'violet'
+            ),
+            logs: pushLogEntry(
+              prev.logs,
+              prev.round,
+              card.emoji,
+              `${activePlayer.emoji} ${activePlayer.name} 触发「幸运连击骰子」，获得额外回合！`,
+              'gold'
+            ),
+          }));
+          schedule(() => advanceTurn(runId), fastModeRef.current ? 460 : 880, runId);
+          return;
+        }
+
+        if (card.effect.kind === 'moveBack') {
+          const steps = card.effect.steps;
+          const nextPos = (tileIndex - steps + BOARD_TILES.length) % BOARD_TILES.length;
+          commitState((prev) => {
+            const nextPlayers = prev.players.map((p, idx) =>
+              idx === playerIdx ? { ...p, pos: nextPos } : p
+            );
+            return {
+              ...prev,
+              phase: 'resolving',
+              players: nextPlayers,
+              banner: makeBanner(
+                card.emoji,
+                `❓ 命运卡 · ${card.title}`,
+                `倒退至 ${BOARD_TILES[nextPos].emoji} ${BOARD_TILES[nextPos].name}！`,
+                'violet'
+              ),
+              logs: pushLogEntry(
+                prev.logs,
+                prev.round,
+                card.emoji,
+                `${activePlayer.emoji} ${activePlayer.name} 抽到「${card.title}」后退至 ${BOARD_TILES[nextPos].name}`,
+                'event'
+              ),
+            };
+          });
+          schedule(
+            () => resolveLanding(runId, nextPos, true),
+            fastModeRef.current ? 450 : 820,
+            runId
+          );
+          return;
+        }
+
+        if (card.effect.kind === 'teleport') {
+          const targetTile = card.effect.targetTile;
+          const bonus = card.effect.bonus;
+          commitState((prev) => {
+            const nextPlayers = prev.players.map((p, idx) =>
+              idx === playerIdx ? { ...p, pos: targetTile, cash: p.cash + bonus } : p
+            );
+            return {
+              ...prev,
+              phase: 'resolving',
+              players: nextPlayers,
+              banner: makeBanner(
+                card.emoji,
+                `${tile.kind === 'fate' ? '❓ 命运卡' : '🍀 机会卡'} · ${card.title}`,
+                card.desc,
+                'gold'
+              ),
+              logs: pushLogEntry(
+                prev.logs,
+                prev.round,
+                card.emoji,
+                `${activePlayer.emoji} ${activePlayer.name} 瞬移至 ${BOARD_TILES[targetTile].name}${
+                  bonus > 0 ? ` (+${bonus} 金币)` : ''
+                }`,
+                'event'
+              ),
+            };
+          });
+          if (targetTile === 19) {
+            schedule(
+              () => resolveLanding(runId, targetTile, true),
+              fastModeRef.current ? 480 : 860,
+              runId
+            );
+          } else {
+            schedule(() => advanceTurn(runId), fastModeRef.current ? 500 : 920, runId);
+          }
+          return;
+        }
+      }
+
+      // 4. Property Tile
+      const existingProp = cur.properties[tileIndex];
+      const price = tile.price ?? 200;
+
+      // 4a. Unowned property
+      if (!existingProp) {
+        if (!activePlayer.isAI) {
+          if (activePlayer.cash >= price) {
+            const rent1 = tile.rents?.[0] ?? 40;
+            commitState((prev) => ({
+              ...prev,
+              phase: 'decision',
+              pendingDecision: {
+                type: 'buy',
+                tileIndex,
+                cost: price,
+                nextLevel: 1,
+                currentRent: 0,
+                nextRent: rent1,
+              },
+              banner: makeBanner(
+                tile.emoji,
+                `发现空置地产：${tile.name}`,
+                `售价 ${price} 金币 · 基础租金 ${rent1} 金币`,
+                'emerald'
+              ),
+            }));
+            return;
+          }
+          commitState((prev) => ({
+            ...prev,
+            phase: 'resolving',
+            banner: makeBanner(
+              tile.emoji,
+              `路过 ${tile.name}`,
+              `售价 ${price} 金币，当前现金不足（${activePlayer.cash}）`,
+              'sky'
+            ),
+            logs: pushLogEntry(
+              prev.logs,
+              prev.round,
+              '👀',
+              `${activePlayer.emoji} ${activePlayer.name} 路过 ${tile.name}（现金不足暂未购买）`,
+              'neutral'
+            ),
+          }));
+          schedule(() => advanceTurn(runId), pauseMs, runId);
+          return;
+        }
+
+        // AI buy decision
+        const diffMeta = getDifficultyMeta(cur.difficulty);
+        const reserve =
+          activePlayer.personality === 'aggressive'
+            ? Math.max(40, diffMeta.aiReserve - 30)
+            : diffMeta.aiReserve + 15;
+        const wantsToBuy =
+          activePlayer.cash >= price &&
+          (activePlayer.cash - price >= reserve ||
+            Boolean(tile.isLandmark && activePlayer.cash >= price + 30));
+
+        if (wantsToBuy) {
+          soundEngine.playClick();
+          commitState((prev) => {
+            const nextPlayers = prev.players.map((p, idx) =>
+              idx === playerIdx ? { ...p, cash: p.cash - price } : p
+            );
+            const nextProps: Record<number, PropertyState> = {
+              ...prev.properties,
+              [tileIndex]: { ownerId: activePlayer.id, level: 1 },
+            };
+            return {
+              ...prev,
+              phase: 'resolving',
+              players: nextPlayers,
+              properties: nextProps,
+              banner: makeBanner(
+                tile.emoji,
+                `${activePlayer.emoji} ${activePlayer.name} 购入 ${tile.name}！`,
+                `花费 ${price} 金币 · 建起 Lv.1 小摊`,
+                'sky'
+              ),
+              logs: pushLogEntry(
+                prev.logs,
+                prev.round,
+                '🏠',
+                `${activePlayer.emoji} ${activePlayer.name} 花费 ${price} 购入 ${tile.emoji}${tile.name}`,
+                'neutral'
+              ),
+            };
+          });
+        } else {
+          commitState((prev) => ({
+            ...prev,
+            phase: 'resolving',
+            banner: makeBanner(
+              tile.emoji,
+              `${activePlayer.emoji} ${activePlayer.name} 路过 ${tile.name}`,
+              '保留流动资金，暂不购入',
+              'sky'
+            ),
+            logs: pushLogEntry(
+              prev.logs,
+              prev.round,
+              '🐾',
+              `${activePlayer.emoji} ${activePlayer.name} 路过 ${tile.name} 未出手`,
+              'neutral'
+            ),
+          }));
+        }
+        schedule(() => advanceTurn(runId), pauseMs, runId);
+        return;
+      }
+
+      // 4b. Own property -> Upgrade or max-level bonus
+      if (existingProp.ownerId === activePlayer.id) {
+        if (existingProp.level < 3) {
+          const nextLevel = (existingProp.level + 1) as 2 | 3;
+          const upCost = tile.upgradeCosts?.[existingProp.level - 1] ?? 140;
+          const curRentInfo = computeTileRent(tile, existingProp.level, activePlayer.id, cur.properties);
+          const nextRentInfo = computeTileRent(tile, nextLevel, activePlayer.id, cur.properties);
+
+          if (!activePlayer.isAI) {
+            if (activePlayer.cash >= upCost) {
+              commitState((prev) => ({
+                ...prev,
+                phase: 'decision',
+                pendingDecision: {
+                  type: 'upgrade',
+                  tileIndex,
+                  cost: upCost,
+                  nextLevel,
+                  currentRent: curRentInfo.rent,
+                  nextRent: nextRentInfo.rent,
+                },
+                banner: makeBanner(
+                  tile.emoji,
+                  `可升级：${tile.name} → ${LEVEL_LABELS[nextLevel]}`,
+                  `升级费 ${upCost} · 租金 ${curRentInfo.rent} → ${nextRentInfo.rent}`,
+                  'gold'
+                ),
+              }));
+              return;
+            }
+            commitState((prev) => ({
+              ...prev,
+              phase: 'resolving',
+              banner: makeBanner(
+                tile.emoji,
+                `巡视自家 ${tile.name}`,
+                `升级需 ${upCost} 金币，现金暂不足`,
+                'sky'
+              ),
+            }));
+            schedule(() => advanceTurn(runId), pauseMs, runId);
+            return;
+          }
+
+          // AI upgrade decision
+          const diffMeta = getDifficultyMeta(cur.difficulty);
+          const upReserve =
+            activePlayer.personality === 'builder'
+              ? Math.max(40, diffMeta.aiReserve - 35)
+              : diffMeta.aiReserve + 20;
+          if (activePlayer.cash >= upCost + upReserve) {
+            soundEngine.playHeal();
+            commitState((prev) => {
+              const nextPlayers = prev.players.map((p, idx) =>
+                idx === playerIdx ? { ...p, cash: p.cash - upCost } : p
+              );
+              const nextProps: Record<number, PropertyState> = {
+                ...prev.properties,
+                [tileIndex]: { ownerId: activePlayer.id, level: nextLevel },
+              };
+              return {
+                ...prev,
+                phase: 'resolving',
+                players: nextPlayers,
+                properties: nextProps,
+                banner: makeBanner(
+                  '⬆️',
+                  `${activePlayer.emoji} 升级 ${tile.name}！`,
+                  `进阶为 ${LEVEL_LABELS[nextLevel]}（租金跃升至 ${nextRentInfo.rent}）`,
+                  'violet'
+                ),
+                logs: pushLogEntry(
+                  prev.logs,
+                  prev.round,
+                  '🏗️',
+                  `${activePlayer.emoji} ${activePlayer.name} 升级 ${tile.name} 至 ${LEVEL_LABELS[nextLevel]}`,
+                  'event'
+                ),
+              };
+            });
+          } else {
+            commitState((prev) => ({
+              ...prev,
+              phase: 'resolving',
+              banner: makeBanner(
+                tile.emoji,
+                `${activePlayer.emoji} 巡视自家 ${tile.name}`,
+                '生意兴隆，暂不扩建',
+                'sky'
+              ),
+            }));
+          }
+          schedule(() => advanceTurn(runId), pauseMs, runId);
+          return;
+        }
+
+        // Already Lv.3! Cozy fan tip +40
+        soundEngine.playHeal();
+        commitState((prev) => {
+          const nextPlayers = prev.players.map((p, idx) =>
+            idx === playerIdx ? { ...p, cash: p.cash + 40 } : p
+          );
+          return {
+            ...prev,
+            phase: 'resolving',
+            players: nextPlayers,
+            banner: makeBanner(
+              '👑',
+              `${activePlayer.emoji} 巡视满级地标 ${tile.name}`,
+              '人气爆棚！收获游客打赏 +40 金币',
+              'gold'
+            ),
+            logs: pushLogEntry(
+              prev.logs,
+              prev.round,
+              '👑',
+              `${activePlayer.emoji} ${activePlayer.name} 巡视满级 ${tile.name}，获打赏 +40`,
+              'good'
+            ),
+          };
+        });
+        schedule(() => advanceTurn(runId), pauseMs, runId);
+        return;
+      }
+
+      // 4c. Rival's property -> Pay rent!
+      const ownerIdx = cur.players.findIndex((p) => p.id === existingProp.ownerId);
+      const owner = cur.players[ownerIdx];
+      const { rent, bonusLabel } = computeTileRent(
+        tile,
+        existingProp.level,
+        existingProp.ownerId,
+        cur.properties
+      );
+
+      if (activePlayer.id === 'player') {
+        soundEngine.playHurt();
+      } else if (owner.id === 'player') {
+        soundEngine.playSecretUnlock();
+      } else {
+        soundEngine.playHit();
+      }
+
+      commitState((prev) => {
+        const settled = applyCashCharge(
+          prev.players,
+          prev.properties,
+          playerIdx,
+          rent,
+          ownerIdx,
+          prev.round,
+          prev.logs,
+          prev.bankruptCounter
+        );
+        return {
+          ...prev,
+          phase: 'resolving',
+          players: settled.players,
+          properties: settled.properties,
+          bankruptCounter: settled.bankruptCounter,
+          banner: makeBanner(
+            '💸',
+            `${activePlayer.emoji} 向 ${owner.emoji} ${owner.name} 支付租金`,
+            `${tile.emoji}${tile.name} (${LEVEL_LABELS[existingProp.level]}${
+              bonusLabel ? ` · ${bonusLabel}` : ''
+            }) -${settled.actuallyPaid} 金币`,
+            activePlayer.id === 'player' ? 'rose' : owner.id === 'player' ? 'emerald' : 'sky'
+          ),
+          logs: pushLogEntry(
+            settled.logs,
+            prev.round,
+            '💸',
+            `${activePlayer.emoji} ${activePlayer.name} 在 ${tile.name} 向 ${owner.emoji} 付租 ${settled.actuallyPaid} 金币`,
+            activePlayer.id === 'player' ? 'bad' : owner.id === 'player' ? 'good' : 'neutral'
+          ),
+        };
+      });
+
+      schedule(() => advanceTurn(runId), fastModeRef.current ? 460 : 880, runId);
+    },
+    [advanceTurn, applyCashCharge, commitState, makeBanner, pushLogEntry, schedule]
+  );
+
+  // Execute Dice Roll + Step-by-step piece hopping
+  const executeRoll = useCallback(
+    (runId: number) => {
+      const cur = stateRef.current;
+      if (cur.phase !== 'ready_roll') return;
+      const playerIdx = cur.turnIndex;
+      const activePlayer = cur.players[playerIdx];
+
+      soundEngine.playClick();
+      const finalRoll = 1 + Math.floor(Math.random() * 6);
+
+      commitState((prev) => ({
+        ...prev,
+        phase: 'rolling',
+        pendingDecision: null,
+        banner: makeBanner(
+          '🎲',
+          `${activePlayer.emoji} ${activePlayer.name} 掷出骰子！`,
+          '像素骰子飞速旋转中...',
+          'sky'
+        ),
+      }));
+
+      // Tumble dice frames
+      const tumbleSteps = fastModeRef.current ? 4 : 6;
+      const tumbleInterval = fastModeRef.current ? 45 : 70;
+
+      for (let i = 0; i < tumbleSteps; i++) {
+        schedule(
+          () => {
+            soundEngine.playClick();
+            commitState((prev) => ({
+              ...prev,
+              diceValue: 1 + ((prev.diceValue + Math.floor(Math.random() * 5)) % 6),
+            }));
+          },
+          i * tumbleInterval,
+          runId
+        );
+      }
+
+      // Land on final dice face and hop step-by-step
+      const settleDelay = tumbleSteps * tumbleInterval + 40;
+      schedule(
+        () => {
+          commitState((prev) => ({
+            ...prev,
+            phase: 'moving',
+            diceValue: finalRoll,
+            banner: makeBanner(
+              '🎲',
+              `${activePlayer.emoji} 掷出了 ${finalRoll} 点！`,
+              `向前跳跃 ${finalRoll} 格...`,
+              'gold'
+            ),
+          }));
+
+          const hopMs = fastModeRef.current ? 85 : activePlayer.isAI ? 110 : 145;
+          let simulatedPos = stateRef.current.players[playerIdx].pos;
+
+          for (let step = 1; step <= finalRoll; step++) {
+            simulatedPos = (simulatedPos + 1) % BOARD_TILES.length;
+            const targetPos = simulatedPos;
+            const passedStart = targetPos === 0;
+
+            schedule(
+              () => {
+                if (passedStart) {
+                  soundEngine.playHeal();
+                } else {
+                  soundEngine.playJump();
+                }
+                commitState((prev) => {
+                  const nextPlayers = prev.players.map((p, idx) =>
+                    idx === playerIdx
+                      ? {
+                          ...p,
+                          pos: targetPos,
+                          cash: p.cash + (passedStart ? 300 : 0),
+                        }
+                      : p
+                  );
+                  return {
+                    ...prev,
+                    players: nextPlayers,
+                    logs: passedStart
+                      ? pushLogEntry(
+                          prev.logs,
+                          prev.round,
+                          '🏡',
+                          `${activePlayer.emoji} ${activePlayer.name} 经过起点小屋，领取 +300 金币津贴！`,
+                          'good'
+                        )
+                      : prev.logs,
+                  };
+                });
+              },
+              step * hopMs,
+              runId
+            );
+          }
+
+          schedule(
+            () => resolveLanding(runId, simulatedPos, false),
+            finalRoll * hopMs + (fastModeRef.current ? 110 : 190),
+            runId
+          );
+        },
+        settleDelay,
+        runId
+      );
+    },
+    [commitState, makeBanner, pushLogEntry, resolveLanding, schedule]
+  );
+
+  useEffect(() => {
+    executeRollRef.current = executeRoll;
+  }, [executeRoll]);
+
+  // Human decision actions: Buy / Upgrade / Skip
+  const handleConfirmDecision = useCallback(() => {
+    const cur = stateRef.current;
+    if (cur.phase !== 'decision' || !cur.pendingDecision) return;
+    const dec = cur.pendingDecision;
+    const tile = BOARD_TILES[dec.tileIndex];
+    const playerIdx = cur.turnIndex;
+    const player = cur.players[playerIdx];
+    if (player.cash < dec.cost) return;
+
+    const runId = runIdRef.current;
+    if (dec.type === 'buy') {
+      soundEngine.playSecretUnlock();
+    } else {
+      soundEngine.playHeal();
+    }
+
+    commitState((prev) => {
+      const nextPlayers = prev.players.map((p, idx) =>
+        idx === playerIdx ? { ...p, cash: p.cash - dec.cost } : p
+      );
+      const nextProps: Record<number, PropertyState> = {
+        ...prev.properties,
+        [dec.tileIndex]: { ownerId: player.id, level: dec.nextLevel },
+      };
+      return {
+        ...prev,
+        phase: 'resolving',
+        pendingDecision: null,
+        players: nextPlayers,
+        properties: nextProps,
+        banner: makeBanner(
+          dec.type === 'buy' ? '🎉' : '🏗️',
+          dec.type === 'buy'
+            ? `成功买下 ${tile.emoji} ${tile.name}！`
+            : `升级成功 · ${LEVEL_LABELS[dec.nextLevel]}！`,
+          `花费 ${dec.cost} 金币 · 过路费升至 ${dec.nextRent} 金币`,
+          'emerald'
+        ),
+        logs: pushLogEntry(
+          prev.logs,
+          prev.round,
+          dec.type === 'buy' ? '🏠' : '⬆️',
+          dec.type === 'buy'
+            ? `${player.emoji} ${player.name} 花费 ${dec.cost} 买下 ${tile.emoji}${tile.name}！`
+            : `${player.emoji} ${player.name} 花费 ${dec.cost} 将 ${tile.name} 升至 ${LEVEL_LABELS[dec.nextLevel]}！`,
+          'good'
+        ),
+      };
+    });
+
+    schedule(() => advanceTurn(runId), fastModeRef.current ? 320 : 560, runId);
+  }, [advanceTurn, commitState, makeBanner, pushLogEntry, schedule]);
+
+  const handleSkipDecision = useCallback(() => {
+    const cur = stateRef.current;
+    if (cur.phase !== 'decision' || !cur.pendingDecision) return;
+    const dec = cur.pendingDecision;
+    const tile = BOARD_TILES[dec.tileIndex];
+    const player = cur.players[cur.turnIndex];
+    const runId = runIdRef.current;
+    soundEngine.playClick();
+
+    commitState((prev) => ({
+      ...prev,
+      phase: 'resolving',
+      pendingDecision: null,
+      banner: makeBanner(
+        '🐾',
+        dec.type === 'buy' ? `放弃购买 ${tile.name}` : `暂不升级 ${tile.name}`,
+        '保留现金，等待更好商机',
+        'sky'
+      ),
+      logs: pushLogEntry(
+        prev.logs,
+        prev.round,
+        '🐾',
+        `${player.emoji} ${player.name} 选择跳过 ${tile.name}`,
+        'neutral'
+      ),
+    }));
+
+    schedule(() => advanceTurn(runId), fastModeRef.current ? 240 : 420, runId);
+  }, [advanceTurn, commitState, makeBanner, pushLogEntry, schedule]);
+
+  // Start / Restart Match
+  const startNewGame = useCallback(
+    (diffId: DifficultyId) => {
+      runIdRef.current += 1;
+      clearAllTimers();
+      rewardGrantedRef.current = false;
+      setSelectedDifficulty(diffId);
+      setInspectedTile(null);
+      soundEngine.playDoorOpen();
+
+      const meta = getDifficultyMeta(diffId);
+      const players = createInitialPlayers(character, diffId);
+      const fresh: MonopolyGameState = {
+        phase: 'ready_roll',
+        difficulty: diffId,
+        round: 1,
+        maxRounds: meta.rounds,
+        turnIndex: 0,
+        diceValue: 6,
+        extraTurnQueued: false,
+        players,
+        properties: {},
+        pendingDecision: null,
+        banner: makeBanner(
+          players[0].emoji,
+          '比赛开始！轮到你先手掷骰',
+          `${meta.emoji} ${meta.label}（${meta.rounds} 回合）· 点击掷骰子或按空格键`,
+          'emerald'
+        ),
+        logs: [
+          {
+            id: logIdRef.current++,
+            round: 1,
+            emoji: '🎉',
+            text: `开始「${meta.label}」对局（${meta.rounds} 回合），祝你成为东东小镇首富！`,
+            tone: 'gold',
+          },
+        ],
+        bankruptCounter: 0,
+        rewardEarned: 0,
+        placement: 1,
+      };
+      stateRef.current = fresh;
+      setGame(fresh);
+    },
+    [character, clearAllTimers, makeBanner]
+  );
+
+  const returnToLobby = useCallback(() => {
+    runIdRef.current += 1;
+    clearAllTimers();
+    rewardGrantedRef.current = false;
+    setInspectedTile(null);
+    soundEngine.playClick();
+    const lobby = createLobbyState(character, selectedDifficulty);
+    stateRef.current = lobby;
+    setGame(lobby);
+  }, [character, clearAllTimers, selectedDifficulty]);
+
+  // Spacebar / Enter shortcut for snappy human turns
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const cur = stateRef.current;
+      if (cur.phase === 'ready_roll' && cur.turnIndex === 0 && (e.code === 'Space' || e.key === 'Enter')) {
+        e.preventDefault();
+        executeRoll(runIdRef.current);
+      } else if (cur.phase === 'decision' && cur.pendingDecision) {
+        if (e.key === 'Enter' || e.key.toLowerCase() === 'b') {
+          e.preventDefault();
+          handleConfirmDecision();
+        } else if (e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          handleSkipDecision();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, executeRoll, handleConfirmDecision, handleSkipDecision]);
+
+  const rankings = useMemo(
+    () => getSortedRankings(game.players, game.properties),
+    [game.players, game.properties]
+  );
+
+  const currentPlayer = game.players[game.turnIndex];
+  const isHumanRollReady = game.phase === 'ready_roll' && !currentPlayer.isAI;
+  const inspectedTileDef = inspectedTile !== null ? BOARD_TILES[inspectedTile] : null;
+  const inspectedProp = inspectedTile !== null ? game.properties[inspectedTile] : undefined;
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-3"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
+      }}
+    >
+      <style>{`
+        @keyframes fmpDiceTumble {
+          0% { transform: rotate(-10deg) scale(1.06); }
+          33% { transform: rotate(12deg) scale(0.95); }
+          66% { transform: rotate(-8deg) scale(1.08); }
+          100% { transform: rotate(10deg) scale(1.0); }
+        }
+        @keyframes fmpDiceSettle {
+          0% { transform: scale(1.18); }
+          100% { transform: scale(1); }
+        }
+        @keyframes fmpPawnHop {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-4px); }
+        }
+        .fmp-dice-tumble {
+          animation: fmpDiceTumble 150ms linear infinite;
+        }
+        .fmp-dice-settle {
+          animation: fmpDiceSettle 200ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .fmp-pawn-active {
+          animation: fmpPawnHop 580ms ease-in-out infinite;
+        }
+      `}</style>
+
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="福瑞大富翁·东东小镇环游记"
+        className="relative w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-[#1f162a] via-[#171326] to-[#111827] text-amber-50 shadow-2xl"
+      >
+        {/* Top Compact Header Bar */}
+        <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-amber-400/35 bg-gradient-to-r from-[#2e1c13]/95 via-[#251738]/95 to-[#162038]/95 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-500/30 to-orange-500/30 text-lg shrink-0">
+              🎲
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-amber-100 truncate">
+                  福瑞大富翁 · 东东小镇环游记
+                </h2>
+                {game.phase !== 'lobby' && (
+                  <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200 shrink-0">
+                    {getDifficultyMeta(game.difficulty).emoji} 第 {game.round}/{game.maxRounds} 回合
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-amber-200/70 truncate">
+                20 格环城地产 · 三人商战 · 购地升级地标赢蜜罐币
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setFastMode((v) => !v);
+              }}
+              className={`flex items-center gap-1 rounded-xl border px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                fastMode
+                  ? 'border-cyan-300/80 bg-cyan-500/25 text-cyan-100'
+                  : 'border-slate-600/70 bg-slate-900/60 text-slate-300 hover:border-amber-300/50'
+              }`}
+              title="切换动画与对手速度"
+            >
+              <FastForward className="w-3.5 h-3.5" />
+              <span>{fastMode ? '2x 极速' : '1x 标准'}</span>
+            </button>
+
+            <div
+              className="flex items-center gap-1 rounded-xl border border-amber-400/60 bg-amber-950/75 px-2.5 py-1 text-xs font-extrabold text-amber-200"
+              title="小镇统一蜜罐币余额"
+            >
+              <span>🍯</span>
+              <span>{honeyCoins}</span>
+            </div>
+
+            <div className="hidden sm:flex items-center gap-1 rounded-xl border border-violet-400/45 bg-violet-950/65 px-2 py-1 text-[11px] font-bold text-violet-100">
+              <Trophy className="w-3.5 h-3.5 text-amber-300" />
+              <span>
+                {saveData.wins}胜 · 最高¥{saveData.bestNetWorth}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-300/45 bg-slate-900/75 text-amber-100 hover:bg-rose-600/85 hover:border-rose-300 transition-colors cursor-pointer"
+              title="关闭 (ESC)"
+              aria-label="关闭福瑞大富翁"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Main Content Split: Square 6x6 Perimeter Board + Right Info Sidebar */}
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 p-2.5 sm:p-3 overflow-y-auto lg:overflow-hidden">
+          {/* Left: 20-Tile Square Ring Board */}
+          <div className="flex-1 min-w-0 min-h-0 flex items-center justify-center">
+            <div
+              className="relative w-full aspect-square max-w-[630px] max-h-[calc(92vh-82px)] grid grid-cols-6 grid-rows-6 gap-1 p-1.5 rounded-2xl border-2 border-amber-400/45 bg-[#120e1e]"
+            >
+              {/* 20 Perimeter Tiles */}
+              {BOARD_TILES.map((tile) => {
+                const prop = game.properties[tile.index];
+                const owner = prop
+                  ? game.players.find((p) => p.id === prop.ownerId)
+                  : undefined;
+                const playersHere = game.players.filter(
+                  (p) => !p.bankrupt && p.pos === tile.index
+                );
+                const isActiveTarget =
+                  game.phase !== 'lobby' && currentPlayer.pos === tile.index;
+                const isInspected = inspectedTile === tile.index;
+                const rentInfo =
+                  prop && tile.kind === 'property'
+                    ? computeTileRent(tile, prop.level, prop.ownerId, game.properties)
+                    : null;
+
+                return (
+                  <button
+                    key={tile.index}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setInspectedTile((prev) => (prev === tile.index ? null : tile.index));
+                    }}
+                    style={{
+                      gridRow: tile.row + 1,
+                      gridColumn: tile.col + 1,
+                      borderColor: isActiveTarget
+                        ? '#fbbf24'
+                        : isInspected
+                          ? '#38bdf8'
+                          : owner
+                            ? owner.color
+                            : 'rgba(148,163,184,0.28)',
+                    }}
+                    className={`relative flex flex-col justify-between overflow-hidden rounded-lg border-2 bg-gradient-to-b ${tile.tileBg} p-1 text-left transition-transform hover:brightness-110 cursor-pointer select-none ${
+                      isActiveTarget ? 'ring-2 ring-amber-300/80 z-10' : ''
+                    }`}
+                  >
+                    {/* Top District / Ownership Strip */}
+                    <div
+                      className="flex items-center justify-between gap-0.5 rounded px-1 py-0.5 text-[9px] font-extrabold leading-none"
+                      style={{
+                        backgroundColor: owner ? owner.color : `${tile.bandColor}38`,
+                        color: owner ? '#0f172a' : '#fef3c7',
+                      }}
+                    >
+                      <span className="truncate">
+                        {owner
+                          ? `${owner.emoji}${LEVEL_STARS[prop!.level]}`
+                          : tile.isLandmark
+                            ? '★地标'
+                            : tile.kind === 'property'
+                              ? '空地'
+                              : tile.kind === 'start'
+                                ? 'GO!'
+                                : tile.kind === 'rest'
+                                  ? '休整'
+                                  : '事件'}
+                      </span>
+                      <span className="opacity-75 shrink-0">#{tile.index}</span>
+                    </div>
+
+                    {/* Center Emoji & Tile Name */}
+                    <div className="flex flex-col items-center justify-center text-center my-auto px-0.5">
+                      <span className="text-base sm:text-lg leading-none">{tile.emoji}</span>
+                      <span className="mt-0.5 text-[10px] sm:text-[11px] font-extrabold leading-tight text-amber-50 line-clamp-1">
+                        {tile.shortName}
+                      </span>
+                    </div>
+
+                    {/* Bottom Price / Rent Pill */}
+                    <div className="flex items-center justify-center">
+                      {tile.kind === 'property' ? (
+                        <span
+                          className={`rounded px-1 py-0.5 text-[9px] font-extrabold leading-none ${
+                            rentInfo
+                              ? 'bg-amber-400/20 text-amber-200 border border-amber-300/40'
+                              : 'bg-slate-900/75 text-slate-200 border border-slate-600/50'
+                          }`}
+                        >
+                          {rentInfo ? `租¥${rentInfo.rent}` : `¥${tile.price}`}
+                        </span>
+                      ) : (
+                        <span className="rounded bg-slate-900/70 px-1 py-0.5 text-[9px] font-bold leading-none text-amber-200/90 truncate max-w-full">
+                          {tile.subtitle}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Player Tokens on Tile */}
+                    {playersHere.length > 0 && (
+                      <div className="pointer-events-none absolute inset-x-0.5 bottom-4 flex items-center justify-center gap-0.5">
+                        {playersHere.map((p) => {
+                          const isTurn =
+                            game.phase !== 'lobby' &&
+                            game.players[game.turnIndex]?.id === p.id;
+                          return (
+                            <span
+                              key={p.id}
+                              style={{ backgroundColor: p.color }}
+                              className={`flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full border-2 border-white text-[11px] sm:text-xs shadow-md ${
+                                isTurn ? 'fmp-pawn-active scale-110 z-20' : 'opacity-95'
+                              }`}
+                              title={p.name}
+                            >
+                              {p.emoji}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+
+              {/* Center 4x4 Courtyard */}
+              <div
+                style={{ gridRow: '2 / 6', gridColumn: '2 / 6' }}
+                className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-amber-400/35 bg-gradient-to-br from-[#231936]/95 via-[#1b162d]/95 to-[#131d2f]/95 p-2.5 sm:p-3"
+              >
+                {/* Lobby Mode: Difficulty Selector Right Inside Courtyard */}
+                {game.phase === 'lobby' ? (
+                  <div className="flex flex-col justify-between h-full gap-2">
+                    <div className="text-center">
+                      <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
+                        <Sparkles className="w-3.5 h-3.5" /> 东东小镇大富翁巡回赛
+                      </div>
+                      <h3 className="mt-1.5 text-base sm:text-lg font-extrabold text-amber-100">
+                        选择赛制 · 开启环游之旅
+                      </h3>
+                      <p className="text-[11px] text-slate-300">
+                        与 🦊 赤狐阿东 &amp; 🐶 柯基教官 同场竞逐，按总资产排名领蜜罐币！
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      {DIFFICULTIES.map((diff) => {
+                        const active = selectedDifficulty === diff.id;
+                        return (
+                          <button
+                            key={diff.id}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setSelectedDifficulty(diff.id);
+                            }}
+                            className={`flex items-center justify-between gap-2 rounded-xl border-2 px-2.5 py-2 text-left transition-all cursor-pointer ${
+                              active
+                                ? 'border-amber-300 bg-amber-500/20 text-amber-50'
+                                : 'border-slate-700/80 bg-slate-900/60 text-slate-300 hover:border-amber-400/50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-xl shrink-0">{diff.emoji}</span>
+                              <div className="min-w-0">
+                                <div className="text-xs sm:text-sm font-extrabold truncate">
+                                  {diff.label}
+                                </div>
+                                <div className="text-[10px] text-slate-300/85 truncate">
+                                  {diff.desc}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="shrink-0 rounded-lg border border-amber-300/50 bg-amber-950/75 px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-200">
+                              {diff.badge}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => startNewGame(selectedDifficulty)}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 py-2.5 text-sm font-black text-slate-950 hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-lg"
+                    >
+                      <Dice5 className="w-4 h-4" />
+                      <span>立即出发 · 开始环游！</span>
+                    </button>
+                  </div>
+                ) : game.phase === 'gameover' ? (
+                  /* Game Over Podium Inside Courtyard */
+                  <div className="flex flex-col justify-between h-full gap-2">
+                    <div className="text-center">
+                      <div className="text-3xl leading-none">
+                        {game.placement === 1 ? '🏆' : game.placement === 2 ? '🥈' : '🥉'}
+                      </div>
+                      <h3 className="mt-1 text-base sm:text-lg font-black text-amber-100">
+                        {game.placement === 1
+                          ? '东东小镇首富诞生！'
+                          : `环游商战结算 · 第 ${game.placement} 名`}
+                      </h3>
+                      <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-amber-500/20 px-3 py-0.5 text-xs font-extrabold text-amber-200">
+                        <span>🍯 结算奖励 +{game.rewardEarned} 蜜罐币</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      {rankings.map((p, idx) => {
+                        const propVal = getPlayerPropertyValue(p.id, game.properties);
+                        const netWorth = getPlayerNetWorth(p, game.properties);
+                        return (
+                          <div
+                            key={p.id}
+                            className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 ${
+                              idx === 0
+                                ? 'border-amber-300/80 bg-amber-500/15'
+                                : 'border-slate-700/80 bg-slate-900/65'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-sm font-black w-5 text-center shrink-0">
+                                {idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}
+                              </span>
+                              <span className="text-base shrink-0">{p.emoji}</span>
+                              <div className="min-w-0">
+                                <div className="text-xs font-extrabold text-amber-50 truncate">
+                                  {p.name} {p.id === 'player' ? '(你)' : ''}
+                                </div>
+                                <div className="text-[10px] text-slate-300 truncate">
+                                  {p.bankrupt
+                                    ? '已破产退场'
+                                    : `现金 ¥${p.cash} · 地产 ¥${propVal}`}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-xs font-black text-amber-200">
+                                总资产 ¥{netWorth}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startNewGame(game.difficulty)}
+                        className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-500 py-2 text-xs sm:text-sm font-black text-slate-950 hover:brightness-110 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>再来一局</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={returnToLobby}
+                        className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-500/70 bg-slate-800/80 py-2 text-xs sm:text-sm font-bold text-slate-100 hover:bg-slate-700 cursor-pointer"
+                      >
+                        <span>切换赛制</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  /* Active Match Courtyard */
+                  <div className="flex flex-col justify-between h-full gap-2">
+                    {/* Top Turn Status + Round Bar */}
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-950/65 px-2.5 py-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          style={{ backgroundColor: currentPlayer.color }}
+                          className="flex h-6 w-6 items-center justify-center rounded-full border border-white text-xs shrink-0"
+                        >
+                          {currentPlayer.emoji}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-amber-100 truncate">
+                            {currentPlayer.isAI ? `${currentPlayer.name} 回合` : '你的回合'}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            第 {game.round} / {game.maxRounds} 回合
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-[10px] text-slate-400">进度</div>
+                        <div className="w-20 h-1.5 rounded-full bg-slate-800 overflow-hidden mt-0.5">
+                          <div
+                            className="h-full bg-gradient-to-r from-emerald-400 to-amber-400 transition-all"
+                            style={{
+                              width: `${Math.min(100, Math.round((game.round / game.maxRounds) * 100))}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Center Dynamic Stage: Decision Card OR Dice + Event Banner */}
+                    {game.phase === 'decision' && game.pendingDecision ? (
+                      (() => {
+                        const dec = game.pendingDecision;
+                        const tile = BOARD_TILES[dec.tileIndex];
+                        return (
+                          <div className="flex-1 flex flex-col justify-between rounded-xl border-2 border-emerald-400/75 bg-gradient-to-b from-emerald-950/75 to-slate-950/90 p-2.5">
+                            <div className="flex items-start gap-2">
+                              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-300/60 bg-slate-900/80 text-2xl shrink-0">
+                                {tile.emoji}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-sm font-black text-amber-100">
+                                    {tile.name}
+                                  </span>
+                                  <span className="rounded-full bg-emerald-500/25 border border-emerald-300/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                                    {dec.type === 'buy'
+                                      ? '购地建摊'
+                                      : `升至 ${LEVEL_LABELS[dec.nextLevel]}`}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 text-[11px] text-slate-300 leading-snug">
+                                  {tile.isLandmark
+                                    ? '★ 地标建筑：拥有多处地标享联运租金加成！'
+                                    : '集齐同色街区可享 +25% 垄断租金加成！'}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Rent Tier Preview */}
+                            {tile.rents && (
+                              <div className="grid grid-cols-3 gap-1 my-1.5 text-center">
+                                {([1, 2, 3] as const).map((lv) => {
+                                  const highlight = lv === dec.nextLevel;
+                                  return (
+                                    <div
+                                      key={lv}
+                                      className={`rounded-lg border px-1 py-1 ${
+                                        highlight
+                                          ? 'border-amber-300 bg-amber-500/20 text-amber-100'
+                                          : 'border-slate-700/80 bg-slate-900/70 text-slate-400'
+                                      }`}
+                                    >
+                                      <div className="text-[9px] font-bold">
+                                        {LEVEL_STARS[lv]} Lv.{lv}
+                                      </div>
+                                      <div className="text-xs font-black">
+                                        租 ¥{tile.rents![lv - 1]}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={handleConfirmDecision}
+                                className="flex items-center justify-center gap-1 rounded-xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-500 to-teal-500 py-2 text-xs font-black text-slate-950 hover:brightness-110 cursor-pointer"
+                              >
+                                <Building2 className="w-3.5 h-3.5" />
+                                <span>
+                                  {dec.type === 'buy' ? '买下' : '升级'} (-¥{dec.cost})
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSkipDecision}
+                                className="rounded-xl border border-slate-500/70 bg-slate-800/85 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                              >
+                                暂不需要 (S)
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()
+                    ) : (
+                      <div className="flex-1 flex flex-col items-center justify-center gap-2.5 rounded-xl border border-amber-400/25 bg-slate-950/50 px-2.5 py-2 text-center">
+                        {/* Event / Status Banner */}
+                        {game.banner && (
+                          <div
+                            className={`w-full rounded-xl border px-2.5 py-1.5 text-center ${
+                              game.banner.tone === 'gold'
+                                ? 'border-amber-300/70 bg-amber-500/15 text-amber-100'
+                                : game.banner.tone === 'emerald'
+                                  ? 'border-emerald-300/70 bg-emerald-500/15 text-emerald-100'
+                                  : game.banner.tone === 'rose'
+                                    ? 'border-rose-400/70 bg-rose-500/15 text-rose-100'
+                                    : game.banner.tone === 'violet'
+                                      ? 'border-violet-400/70 bg-violet-500/15 text-violet-100'
+                                      : 'border-sky-400/60 bg-sky-500/15 text-sky-100'
+                            }`}
+                          >
+                            <div className="text-xs sm:text-sm font-extrabold leading-tight">
+                              {game.banner.emoji} {game.banner.title}
+                            </div>
+                            <div className="mt-0.5 text-[10px] sm:text-[11px] opacity-90 leading-snug">
+                              {game.banner.subtitle}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Pixel Dice + Roll CTA */}
+                        <div className="flex items-center justify-center gap-3">
+                          <PixelDice
+                            value={game.diceValue}
+                            rolling={game.phase === 'rolling'}
+                          />
+                          <div className="flex flex-col items-start gap-1">
+                            <button
+                              type="button"
+                              disabled={!isHumanRollReady}
+                              onClick={() => executeRoll(runIdRef.current)}
+                              className={`flex items-center gap-1.5 rounded-xl border-2 px-4 py-2 text-xs sm:text-sm font-black transition-all ${
+                                isHumanRollReady
+                                  ? 'border-amber-300 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-slate-950 hover:brightness-110 active:scale-95 cursor-pointer shadow-lg'
+                                  : 'border-slate-700 bg-slate-800/80 text-slate-400 cursor-not-allowed'
+                              }`}
+                            >
+                              <Dice5 className="w-4 h-4" />
+                              <span>
+                                {isHumanRollReady
+                                  ? '掷骰子！'
+                                  : game.phase === 'rolling'
+                                    ? '掷骰中...'
+                                    : game.phase === 'moving'
+                                      ? '前进中...'
+                                      : '对手行动中'}
+                              </span>
+                            </button>
+                            <span className="text-[10px] text-slate-400">
+                              {isHumanRollReady
+                                ? '快捷键 Space / Enter'
+                                : '点击任意格子可查看地产详情'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Bottom Courtyard Inspector / Tip Strip */}
+                    {inspectedTileDef ? (
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-400/50 bg-sky-950/60 px-2.5 py-1.5 text-[11px]">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-base shrink-0">{inspectedTileDef.emoji}</span>
+                          <div className="min-w-0">
+                            <div className="font-extrabold text-sky-100 truncate">
+                              #{inspectedTileDef.index} {inspectedTileDef.name}
+                              {inspectedProp
+                                ? ` · ${
+                                    game.players.find((p) => p.id === inspectedProp.ownerId)
+                                      ?.emoji ?? ''
+                                  }${LEVEL_LABELS[inspectedProp.level]}`
+                                : ''}
+                            </div>
+                            <div className="text-[10px] text-sky-200/85 truncate">
+                              {inspectedTileDef.kind === 'property' && inspectedTileDef.rents
+                                ? `购¥${inspectedTileDef.price} · 租 ${inspectedTileDef.rents.join('/')}`
+                                : inspectedTileDef.subtitle ?? '小镇特色地块'}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setInspectedTile(null)}
+                          className="text-sky-300 hover:text-white shrink-0 cursor-pointer"
+                          aria-label="关闭地块信息"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-700/60 bg-slate-900/55 px-2.5 py-1 text-[10px] text-slate-300">
+                        <span className="flex items-center gap-1 truncate">
+                          <Info className="w-3 h-3 text-amber-300 shrink-0" />
+                          <span>经过起点 +300 · 温泉亭 +100 · 地标联运高额收租</span>
+                        </span>
+                        <span className="shrink-0 text-amber-200 font-bold">
+                          {game.players[0].emoji} ¥{game.players[0].cash}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Sidebar: Tycoon Standings + Live Town Event Log */}
+          <div className="w-full lg:w-[276px] shrink-0 flex flex-col gap-2 min-h-0">
+            {/* 3 Tycoon Cards */}
+            <div className="rounded-xl border border-amber-400/35 bg-slate-950/70 p-2 flex flex-col gap-1.5 shrink-0">
+              <div className="flex items-center justify-between px-0.5">
+                <span className="flex items-center gap-1 text-xs font-extrabold text-amber-200">
+                  <Crown className="w-3.5 h-3.5 text-amber-300" />
+                  大亨资产榜
+                </span>
+                <span className="text-[10px] text-slate-400">现金 + 地产估值</span>
+              </div>
+
+              {rankings.map((p, rankIdx) => {
+                const isTurn =
+                  game.phase !== 'lobby' &&
+                  game.phase !== 'gameover' &&
+                  game.players[game.turnIndex]?.id === p.id;
+                const propCount = getPlayerPropertyCount(p.id, game.properties);
+                const propVal = getPlayerPropertyValue(p.id, game.properties);
+                const netWorth = getPlayerNetWorth(p, game.properties);
+
+                return (
+                  <div
+                    key={p.id}
+                    style={{
+                      borderColor: isTurn ? p.color : 'rgba(71,85,105,0.65)',
+                    }}
+                    className={`rounded-xl border-2 px-2.5 py-1.5 transition-all ${
+                      p.bankrupt
+                        ? 'bg-slate-900/40 opacity-55'
+                        : isTurn
+                          ? 'bg-slate-900/95'
+                          : 'bg-slate-900/65'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          style={{ backgroundColor: p.color }}
+                          className="flex h-6 w-6 items-center justify-center rounded-full border border-white text-xs shrink-0"
+                        >
+                          {p.emoji}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1">
+                            <span className="text-xs font-extrabold text-amber-50 truncate">
+                              {p.name}
+                            </span>
+                            {p.id === 'player' && (
+                              <span className="rounded bg-emerald-500/25 px-1 text-[9px] font-bold text-emerald-200 shrink-0">
+                                你
+                              </span>
+                            )}
+                            {isTurn && (
+                              <span className="rounded bg-amber-400/25 px-1 text-[9px] font-bold text-amber-200 shrink-0">
+                                行动中
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {p.bankrupt
+                              ? '已破产'
+                              : `位置：${BOARD_TILES[p.pos].emoji}${BOARD_TILES[p.pos].shortName}`}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black text-amber-200 shrink-0">
+                        #{rankIdx + 1}
+                      </span>
+                    </div>
+
+                    <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-lg bg-slate-950/70 px-1.5 py-1 text-center">
+                      <div>
+                        <div className="text-[9px] text-slate-400">现金</div>
+                        <div className="text-[11px] font-extrabold text-emerald-300">
+                          ¥{p.cash}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400">地产({propCount})</div>
+                        <div className="text-[11px] font-extrabold text-sky-300">
+                          ¥{propVal}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400">总资产</div>
+                        <div className="text-[11px] font-black text-amber-200">
+                          ¥{netWorth}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Live Event Feed Log */}
+            <div className="flex-1 min-h-[160px] rounded-xl border border-amber-400/30 bg-slate-950/70 p-2 flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between pb-1.5 border-b border-slate-800 shrink-0">
+                <span className="flex items-center gap-1 text-xs font-extrabold text-amber-200">
+                  <ScrollText className="w-3.5 h-3.5 text-amber-300" />
+                  小镇实时播报
+                </span>
+                <span className="flex items-center gap-0.5 text-[10px] text-slate-400">
+                  <Coins className="w-3 h-3 text-amber-300" />
+                  净资产定胜负
+                </span>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto mt-1.5 space-y-1 pr-0.5">
+                {game.logs.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className={`rounded-lg border px-2 py-1 text-[11px] leading-snug ${
+                      entry.tone === 'gold'
+                        ? 'border-amber-400/40 bg-amber-500/10 text-amber-100'
+                        : entry.tone === 'good'
+                          ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-100'
+                          : entry.tone === 'bad'
+                            ? 'border-rose-400/35 bg-rose-500/10 text-rose-100'
+                            : entry.tone === 'event'
+                              ? 'border-violet-400/35 bg-violet-500/10 text-violet-100'
+                              : 'border-slate-800 bg-slate-900/65 text-slate-200'
+                    }`}
+                  >
+                    <span className="mr-1 text-[10px] text-slate-400 font-bold">
+                      R{entry.round}
+                    </span>
+                    <span className="mr-1">{entry.emoji}</span>
+                    <span>{entry.text}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Bottom Quick Controls */}
+              <div className="mt-2 pt-1.5 border-t border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
+                {game.phase !== 'lobby' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => startNewGame(game.difficulty)}
+                      className="flex-1 flex items-center justify-center gap-1 rounded-lg border border-amber-400/45 bg-amber-500/15 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-500/25 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      重开本局
+                    </button>
+                    <button
+                      type="button"
+                      onClick={returnToLobby}
+                      className="flex-1 flex items-center justify-center gap-1 rounded-lg border border-slate-600/70 bg-slate-800/75 py-1 text-[11px] font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                    >
+                      <Zap className="w-3 h-3" />
+                      切换难度
+                    </button>
+                  </>
+                ) : (
+                  <div className="w-full text-center text-[10px] text-slate-400">
+                    第 1 名全额蜜罐币 · 第 2 名 50% · 第 3 名 25%
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,2691 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Flashlight,
+  Ghost,
+  Heart,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import type { CharacterConfig } from '../lib/character';
+import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
+
+// ---------------------------------------------------------------------------
+// Constants & Stage Definitions (5-Stage Progressive Difficulty Curve)
+// ---------------------------------------------------------------------------
+
+const CANVAS_W = 840;
+const CANVAS_H = 560;
+const COLS = 21;
+const ROWS = 15;
+const TILE = 36; // 21 * 36 = 756, 15 * 36 = 540 -> cleanly centered inside 840x560
+const MAZE_W = COLS * TILE;
+const MAZE_H = ROWS * TILE;
+const OFFSET_X = Math.floor((CANVAS_W - MAZE_W) / 2); // 42
+const OFFSET_Y = Math.floor((CANVAS_H - MAZE_H) / 2); // 10
+
+const BEST_SCORE_KEY = 'dongdong_spooky_pacman_best_v1';
+
+const PLAYER_BASE_SPEED = 2.48; // px per 60fps frame
+const POWER_DURATION = 7.0; // seconds of golden radiance & frightened ghosts
+const INVULN_DURATION = 2.2; // seconds after losing a life
+const CONE_RAYS = 128; // real-time flashlight cone rays
+const LANTERN_RAYS = 64; // real-time 360° personal lantern rays (total = 192 rays/frame!)
+
+type Dir = 'up' | 'down' | 'left' | 'right';
+type GamePhase = 'ready' | 'playing' | 'paused' | 'stageClear' | 'gameover';
+type GhostPersonality = 'chaser' | 'ambusher' | 'patrol' | 'stalker';
+type GhostState = 'house' | 'active' | 'frightened' | 'eaten';
+
+interface StageConfig {
+  stage: number;
+  name: string;
+  subtitle: string;
+  beamDeg: number;
+  beamRange: number;
+  lanternRange: number;
+  ghostCount: number;
+  ghostSpeed: number;
+  warpOpen: boolean;
+  flickerEnabled: boolean;
+  clearBonusCoins: number;
+  wallTint: string;
+  wallHighlight: string;
+  floorTint: string;
+  ambientDarkness: number;
+}
+
+function getStageConfig(stage: number): StageConfig {
+  if (stage <= 1) {
+    return {
+      stage: 1,
+      name: '微光走廊',
+      subtitle: '宽阔手电 · 2 只慢速巡逻影鬼',
+      beamDeg: 135,
+      beamRange: 345,
+      lanternRange: 122,
+      ghostCount: 2,
+      ghostSpeed: 1.55,
+      warpOpen: false,
+      flickerEnabled: false,
+      clearBonusCoins: 25,
+      wallTint: '#252946',
+      wallHighlight: '#465082',
+      floorTint: '#111424',
+      ambientDarkness: 0.91,
+    };
+  }
+  if (stage === 2) {
+    return {
+      stage: 2,
+      name: '迷雾回廊',
+      subtitle: '追猎 / 伏击 / 巡逻 · 三重幽影夹击',
+      beamDeg: 118,
+      beamRange: 318,
+      lanternRange: 112,
+      ghostCount: 3,
+      ghostSpeed: 1.75,
+      warpOpen: false,
+      flickerEnabled: false,
+      clearBonusCoins: 40,
+      wallTint: '#233144',
+      wallHighlight: '#3f5f82',
+      floorTint: '#0e1623',
+      ambientDarkness: 0.93,
+    };
+  }
+  if (stage === 3) {
+    return {
+      stage: 3,
+      name: '午夜迷宫',
+      subtitle: '4 只影鬼出动 · 两侧时空隧道已开启',
+      beamDeg: 104,
+      beamRange: 296,
+      lanternRange: 104,
+      ghostCount: 4,
+      ghostSpeed: 1.95,
+      warpOpen: true,
+      flickerEnabled: false,
+      clearBonusCoins: 60,
+      wallTint: '#2b2048',
+      wallHighlight: '#594291',
+      floorTint: '#120d22',
+      ambientDarkness: 0.94,
+    };
+  }
+  if (stage === 4) {
+    return {
+      stage: 4,
+      name: '猩红地窖',
+      subtitle: '手电偶发电压闪烁 · 高速追击警报',
+      beamDeg: 92,
+      beamRange: 278,
+      lanternRange: 96,
+      ghostCount: 4,
+      ghostSpeed: 2.15,
+      warpOpen: true,
+      flickerEnabled: true,
+      clearBonusCoins: 85,
+      wallTint: '#3d1c2e',
+      wallHighlight: '#7c3453',
+      floorTint: '#170a12',
+      ambientDarkness: 0.95,
+    };
+  }
+  const extra = Math.min(stage - 5, 5);
+  return {
+    stage,
+    name: stage === 5 ? '无尽暗影深渊' : `暗影深渊 · 第 ${stage} 层`,
+    subtitle: '聚光灯恐怖挑战 · 无尽高分与丰厚蜜罐币',
+    beamDeg: 84,
+    beamRange: Math.max(248, 266 - extra * 3),
+    lanternRange: 90,
+    ghostCount: 4,
+    ghostSpeed: Math.min(2.38, 2.24 + extra * 0.03),
+    warpOpen: true,
+    flickerEnabled: true,
+    clearBonusCoins: 110,
+    wallTint: '#2e1639',
+    wallHighlight: '#6b2f87',
+    floorTint: '#0d0716',
+    ambientDarkness: 0.96,
+  };
+}
+
+// Handcrafted 21x15 symmetric zero-dead-end mazes
+// # = wall, . = pellet, o = power orb, G = ghost house, = = ghost gate, P = player spawn, T = warp tunnel
+const MAZE_LAYOUT_A: readonly string[] = [
+  '#####################',
+  '#o...#.........#...o#',
+  '#.##.#.#######.#.##.#',
+  '#...................#',
+  '#.##.#.#######.#.##.#',
+  '#....#.........#....#',
+  '#.####.###=###.####.#',
+  'T......#GGGGG#......T',
+  '#.####.#######.####.#',
+  '#....#.........#....#',
+  '#.##.###.###.###.##.#',
+  '#.........P.........#',
+  '#.##.#.#######.#.##.#',
+  '#o...#.........#...o#',
+  '#####################',
+];
+
+const MAZE_LAYOUT_B: readonly string[] = [
+  '#####################',
+  '#o........#........o#',
+  '#.###.###.#.###.###.#',
+  '#.....#.......#.....#',
+  '#.#.#.#.#####.#.#.#.#',
+  '#.#.#...........#.#.#',
+  '#.#.##.###=###.##.#.#',
+  'T......#GGGGG#......T',
+  '#.####.#######.####.#',
+  '#......#.....#......#',
+  '#.####.#.###.#.####.#',
+  '#.........P.........#',
+  '#.##.###.###.###.##.#',
+  '#o.................o#',
+  '#####################',
+];
+
+const DIR_VEC: Record<Dir, { dx: number; dy: number; angle: number }> = {
+  right: { dx: 1, dy: 0, angle: 0 },
+  down: { dx: 0, dy: 1, angle: Math.PI / 2 },
+  left: { dx: -1, dy: 0, angle: Math.PI },
+  up: { dx: 0, dy: -1, angle: -Math.PI / 2 },
+};
+
+const OPPOSITE_DIR: Record<Dir, Dir> = {
+  up: 'down',
+  down: 'up',
+  left: 'right',
+  right: 'left',
+};
+
+const ALL_DIRS: readonly Dir[] = ['up', 'left', 'down', 'right'];
+
+// ---------------------------------------------------------------------------
+// Procedural Spooky-Arcade Web Audio Synth
+// ---------------------------------------------------------------------------
+
+class SpookyAudioSynth {
+  private ctx: AudioContext | null = null;
+  private chompToggle = false;
+  public muted = false;
+
+  private ensure(): AudioContext | null {
+    if (this.muted || typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return null;
+      this.ctx = new Ctx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private beep(
+    freqStart: number,
+    freqEnd: number,
+    duration: number,
+    type: OscillatorType,
+    volume: number,
+    delay = 0
+  ) {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    if (freqEnd !== freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
+    }
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  public playChomp() {
+    this.chompToggle = !this.chompToggle;
+    if (this.chompToggle) {
+      this.beep(310, 490, 0.055, 'triangle', 0.045);
+    } else {
+      this.beep(420, 260, 0.055, 'triangle', 0.042);
+    }
+  }
+
+  public playPowerOrb() {
+    this.beep(330, 660, 0.14, 'triangle', 0.075, 0);
+    this.beep(494, 988, 0.16, 'sine', 0.075, 0.07);
+    this.beep(659, 1318, 0.24, 'triangle', 0.07, 0.15);
+  }
+
+  public playGhostEat(comboIndex: number) {
+    const mult = 1 + Math.min(comboIndex, 4) * 0.22;
+    this.beep(280 * mult, 860 * mult, 0.12, 'sawtooth', 0.06, 0);
+    this.beep(520 * mult, 1180 * mult, 0.15, 'square', 0.045, 0.06);
+  }
+
+  public playHurt() {
+    this.beep(320, 95, 0.22, 'sawtooth', 0.08, 0);
+    this.beep(190, 65, 0.3, 'square', 0.065, 0.14);
+  }
+
+  public playFlicker() {
+    this.beep(125, 80, 0.04, 'sawtooth', 0.025, 0);
+    this.beep(160, 95, 0.035, 'square', 0.02, 0.06);
+  }
+
+  public playWarp() {
+    this.beep(260, 740, 0.12, 'sine', 0.05, 0);
+    this.beep(740, 380, 0.1, 'triangle', 0.04, 0.08);
+  }
+
+  public playStageClear() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((n, idx) => {
+      this.beep(n, n * 1.01, idx === notes.length - 1 ? 0.34 : 0.12, 'triangle', 0.065, idx * 0.09);
+    });
+  }
+
+  public dispose() {
+    if (this.ctx) {
+      const toClose = this.ctx;
+      this.ctx = null;
+      toClose.close().catch(() => {});
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Entity & Particle Types
+// ---------------------------------------------------------------------------
+
+interface PlayerEntity {
+  x: number;
+  y: number;
+  dir: Dir;
+  nextDir: Dir;
+  facingAngle: number;
+  aimAngle: number;
+  moving: boolean;
+  chompPhase: number;
+  invulnTimer: number;
+  trailTimer: number;
+}
+
+interface GhostEntity {
+  id: number;
+  name: string;
+  personality: GhostPersonality;
+  color: string;
+  eyeGlow: string;
+  x: number;
+  y: number;
+  dir: Dir;
+  state: GhostState;
+  releaseTimer: number;
+  homeCol: number;
+  homeRow: number;
+  scatterCol: number;
+  scatterRow: number;
+  bobPhase: number;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface FloatingPopup {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+  scale: number;
+}
+
+interface DustMote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  phase: number;
+}
+
+interface RayPoint {
+  x: number;
+  y: number;
+}
+
+interface GameWorld {
+  stage: number;
+  config: StageConfig;
+  phase: GamePhase;
+  score: number;
+  bestScore: number;
+  lives: number;
+  pelletsLeft: number;
+  totalPellets: number;
+  ghostsEatenTotal: number;
+  coinsEarnedRun: number;
+  lastStageReward: number;
+  // Grid buffers (0=walkable, 1=wall, 2=gate, 3=ghostHouse)
+  wallGrid: Uint8Array;
+  // Items (0=none, 1=pellet, 2=powerOrb)
+  itemGrid: Uint8Array;
+  player: PlayerEntity;
+  ghosts: GhostEntity[];
+  powerTimer: number;
+  powerShockwave: number; // 0..1 expanding ring animation
+  ghostCombo: number;
+  scatterCycleTimer: number;
+  shakeTimer: number;
+  shakeIntensity: number;
+  hurtFlash: number;
+  flickerCooldown: number;
+  flickerTimer: number;
+  flickerLevel: number;
+  elapsed: number;
+  particles: Particle[];
+  popups: FloatingPopup[];
+  dustMotes: DustMote[];
+  // Pre-allocated ray polygon buffers to avoid GC churn at 60fps
+  conePoly: RayPoint[];
+  lanternPoly: RayPoint[];
+}
+
+interface HudSnapshot {
+  phase: GamePhase;
+  stage: number;
+  stageName: string;
+  stageSubtitle: string;
+  score: number;
+  bestScore: number;
+  lives: number;
+  pelletsLeft: number;
+  totalPellets: number;
+  beamDeg: number;
+  powerTimer: number;
+  ghostsEatenTotal: number;
+  coinsEarnedRun: number;
+  lastStageReward: number;
+  warpOpen: boolean;
+  flickerEnabled: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// 2D Ray-Casting Engine (Exact Grid DDA — Razor-Sharp Cast Shadows)
+// ---------------------------------------------------------------------------
+
+function castRayDDA(
+  ox: number,
+  oy: number,
+  angle: number,
+  maxDist: number,
+  wallGrid: Uint8Array,
+  out: RayPoint
+): void {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+
+  let mapX = Math.floor(ox / TILE);
+  let mapY = Math.floor(oy / TILE);
+
+  if (mapX < 0 || mapX >= COLS || mapY < 0 || mapY >= ROWS) {
+    out.x = ox;
+    out.y = oy;
+    return;
+  }
+
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+  const stepX = dx >= 0 ? 1 : -1;
+  const stepY = dy >= 0 ? 1 : -1;
+
+  const tDeltaX = absDx < 1e-7 ? 1e9 : TILE / absDx;
+  const tDeltaY = absDy < 1e-7 ? 1e9 : TILE / absDy;
+
+  let tMaxX =
+    absDx < 1e-7
+      ? 1e9
+      : (dx >= 0 ? (mapX + 1) * TILE - ox : ox - mapX * TILE) / absDx;
+  let tMaxY =
+    absDy < 1e-7
+      ? 1e9
+      : (dy >= 0 ? (mapY + 1) * TILE - oy : oy - mapY * TILE) / absDy;
+
+  let dist = 0;
+  for (let i = 0; i < 44; i++) {
+    if (tMaxX < tMaxY) {
+      dist = tMaxX;
+      tMaxX += tDeltaX;
+      mapX += stepX;
+    } else {
+      dist = tMaxY;
+      tMaxY += tDeltaY;
+      mapY += stepY;
+    }
+
+    if (dist >= maxDist) {
+      out.x = ox + dx * maxDist;
+      out.y = oy + dy * maxDist;
+      return;
+    }
+
+    if (mapX < 0 || mapX >= COLS || mapY < 0 || mapY >= ROWS) {
+      out.x = ox + dx * dist;
+      out.y = oy + dy * dist;
+      return;
+    }
+
+    if (wallGrid[mapY * COLS + mapX] === 1) {
+      // Reveal 7px of the struck brick face so illuminated stone walls pop while keeping cast shadows razor-sharp
+      const reveal = Math.min(7, maxDist - dist);
+      const finalDist = dist + reveal;
+      out.x = ox + dx * finalDist;
+      out.y = oy + dy * finalDist;
+      return;
+    }
+  }
+
+  out.x = ox + dx * maxDist;
+  out.y = oy + dy * maxDist;
+}
+
+function normalizeAngleDiff(target: number, current: number): number {
+  let diff = target - current;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}
+
+// ---------------------------------------------------------------------------
+// World Construction Helpers
+// ---------------------------------------------------------------------------
+
+function loadBestScore(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(BEST_SCORE_KEY);
+    const num = raw ? parseInt(raw, 10) : 0;
+    return Number.isFinite(num) && num > 0 ? num : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBestScore(score: number): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(BEST_SCORE_KEY, String(Math.floor(score)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function createGhostsForStage(stage: number, config: StageConfig): GhostEntity[] {
+  const presets: Array<{
+    name: string;
+    personality: GhostPersonality;
+    color: string;
+    eyeGlow: string;
+    homeCol: number;
+    scatterCol: number;
+    scatterRow: number;
+    releaseDelay: number;
+  }> = [
+    {
+      name: '猩红追猎者',
+      personality: 'chaser',
+      color: '#ef4444',
+      eyeGlow: '#ff4d6d',
+      homeCol: 10,
+      scatterCol: 19,
+      scatterRow: 1,
+      releaseDelay: 0.4,
+    },
+    {
+      name: '幽蓝巡逻者',
+      personality: 'patrol',
+      color: '#06b6d4',
+      eyeGlow: '#38bdf8',
+      homeCol: 9,
+      scatterCol: 1,
+      scatterRow: 1,
+      releaseDelay: stage === 1 ? 2.6 : 1.6,
+    },
+    {
+      name: '绯粉伏击者',
+      personality: 'ambusher',
+      color: '#ec4899',
+      eyeGlow: '#f472b6',
+      homeCol: 11,
+      scatterCol: 19,
+      scatterRow: 13,
+      releaseDelay: 3.1,
+    },
+    {
+      name: '紫影潜行者',
+      personality: 'stalker',
+      color: '#a855f7',
+      eyeGlow: '#c084fc',
+      homeCol: 8,
+      scatterCol: 1,
+      scatterRow: 13,
+      releaseDelay: 4.5,
+    },
+  ];
+
+  // Stage 1: gentle chaser + patrol; Stage 2+: chaser, ambusher, patrol, stalker
+  const ordered =
+    config.ghostCount === 2
+      ? [presets[0], presets[1]]
+      : config.ghostCount === 3
+        ? [presets[0], presets[2], presets[1]]
+        : [presets[0], presets[2], presets[1], presets[3]];
+
+  return ordered.map((p, idx) => ({
+    id: idx,
+    name: p.name,
+    personality: p.personality,
+    color: p.color,
+    eyeGlow: p.eyeGlow,
+    x: p.homeCol * TILE + TILE / 2,
+    y: 7 * TILE + TILE / 2,
+    dir: idx % 2 === 0 ? 'left' : 'right',
+    state: 'house',
+    releaseTimer: p.releaseDelay,
+    homeCol: p.homeCol,
+    homeRow: 7,
+    scatterCol: p.scatterCol,
+    scatterRow: p.scatterRow,
+    bobPhase: idx * 1.4,
+  }));
+}
+
+function buildStageWorld(
+  stage: number,
+  carry: {
+    phase: GamePhase;
+    score: number;
+    bestScore: number;
+    lives: number;
+    ghostsEatenTotal: number;
+    coinsEarnedRun: number;
+    lastStageReward: number;
+  }
+): GameWorld {
+  const config = getStageConfig(stage);
+  const layout = stage % 2 === 1 ? MAZE_LAYOUT_A : MAZE_LAYOUT_B;
+  const wallGrid = new Uint8Array(COLS * ROWS);
+  const itemGrid = new Uint8Array(COLS * ROWS);
+
+  let playerStartCol = 10;
+  let playerStartRow = 11;
+  let totalPellets = 0;
+
+  for (let r = 0; r < ROWS; r++) {
+    const rowStr = layout[r];
+    for (let c = 0; c < COLS; c++) {
+      const ch = rowStr[c];
+      const idx = r * COLS + c;
+      if (ch === '#') {
+        wallGrid[idx] = 1;
+      } else if (ch === 'T') {
+        wallGrid[idx] = config.warpOpen ? 0 : 1;
+      } else if (ch === '=') {
+        wallGrid[idx] = 2;
+      } else if (ch === 'G') {
+        wallGrid[idx] = 3;
+      } else if (ch === 'P') {
+        wallGrid[idx] = 0;
+        playerStartCol = c;
+        playerStartRow = r;
+      } else if (ch === '.') {
+        wallGrid[idx] = 0;
+        itemGrid[idx] = 1;
+        totalPellets++;
+      } else if (ch === 'o') {
+        wallGrid[idx] = 0;
+        itemGrid[idx] = 2;
+        totalPellets++;
+      } else {
+        wallGrid[idx] = 0;
+      }
+    }
+  }
+
+  const dustMotes: DustMote[] = [];
+  for (let i = 0; i < 65; i++) {
+    dustMotes.push({
+      x: Math.random() * MAZE_W,
+      y: Math.random() * MAZE_H,
+      vx: (Math.random() - 0.5) * 9,
+      vy: (Math.random() - 0.5) * 7 - 2,
+      size: Math.random() < 0.35 ? 2.5 : 1.5,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  const conePoly: RayPoint[] = Array.from({ length: CONE_RAYS }, () => ({ x: 0, y: 0 }));
+  const lanternPoly: RayPoint[] = Array.from({ length: LANTERN_RAYS }, () => ({ x: 0, y: 0 }));
+
+  return {
+    stage,
+    config,
+    phase: carry.phase,
+    score: carry.score,
+    bestScore: carry.bestScore,
+    lives: carry.lives,
+    pelletsLeft: totalPellets,
+    totalPellets,
+    ghostsEatenTotal: carry.ghostsEatenTotal,
+    coinsEarnedRun: carry.coinsEarnedRun,
+    lastStageReward: carry.lastStageReward,
+    wallGrid,
+    itemGrid,
+    player: {
+      x: playerStartCol * TILE + TILE / 2,
+      y: playerStartRow * TILE + TILE / 2,
+      dir: 'right',
+      nextDir: 'right',
+      facingAngle: 0,
+      aimAngle: 0,
+      moving: false,
+      chompPhase: 0,
+      invulnTimer: 0,
+      trailTimer: 0,
+    },
+    ghosts: createGhostsForStage(stage, config),
+    powerTimer: 0,
+    powerShockwave: 0,
+    ghostCombo: 0,
+    scatterCycleTimer: 0,
+    shakeTimer: 0,
+    shakeIntensity: 0,
+    hurtFlash: 0,
+    flickerCooldown: 5.5 + Math.random() * 3.5,
+    flickerTimer: 0,
+    flickerLevel: 1,
+    elapsed: 0,
+    particles: [],
+    popups: [],
+    dustMotes,
+    conePoly,
+    lanternPoly,
+  };
+}
+
+function isTileWalkableForPlayer(world: GameWorld, col: number, row: number): boolean {
+  if (row < 0 || row >= ROWS) return false;
+  if (col < 0 || col >= COLS) {
+    return world.config.warpOpen && row === 7;
+  }
+  return world.wallGrid[row * COLS + col] === 0;
+}
+
+function isTileWalkableForGhost(
+  world: GameWorld,
+  col: number,
+  row: number,
+  allowGate: boolean
+): boolean {
+  if (row < 0 || row >= ROWS) return false;
+  if (col < 0 || col >= COLS) {
+    return world.config.warpOpen && row === 7;
+  }
+  const cell = world.wallGrid[row * COLS + col];
+  if (cell === 0) return true;
+  if (allowGate && (cell === 2 || cell === 3)) return true;
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// Particle & Popup Spawners
+// ---------------------------------------------------------------------------
+
+function spawnBurst(
+  world: GameWorld,
+  x: number,
+  y: number,
+  colors: readonly string[],
+  count: number,
+  speedMin: number,
+  speedMax: number,
+  sizeMin = 2.5,
+  sizeMax = 5.5
+) {
+  for (let i = 0; i < count; i++) {
+    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+    const spd = speedMin + Math.random() * (speedMax - speedMin);
+    const maxLife = 0.32 + Math.random() * 0.36;
+    world.particles.push({
+      x,
+      y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      size: sizeMin + Math.random() * (sizeMax - sizeMin),
+      color: colors[i % colors.length],
+      life: maxLife,
+      maxLife,
+    });
+  }
+}
+
+function spawnPopup(
+  world: GameWorld,
+  x: number,
+  y: number,
+  text: string,
+  color: string,
+  scale = 1
+) {
+  world.popups.push({
+    x,
+    y,
+    text,
+    color,
+    life: 1.05,
+    maxLife: 1.05,
+    scale,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Canvas Rendering Helpers (ZERO shadowBlur — Pure 60fps Crisp Pixel Art)
+// ---------------------------------------------------------------------------
+
+function drawFurryHero(
+  ctx: CanvasRenderingContext2D,
+  player: PlayerEntity,
+  character: CharacterConfig,
+  elapsed: number
+) {
+  // Invulnerability blink
+  if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 14) % 2 === 0) {
+    return;
+  }
+
+  const px = OFFSET_X + player.x;
+  const py = OFFSET_Y + player.y;
+  const fur = character.hairColor || '#f59e0b';
+  const skin = character.skinColor || '#fed7aa';
+  const outfit = character.outfitColor || '#3b82f6';
+  const bounce = player.moving ? Math.sin(player.chompPhase * 2) * 1.4 : Math.sin(elapsed * 4) * 0.6;
+  const faceLeft = player.dir === 'left';
+
+  ctx.save();
+  ctx.translate(Math.round(px), Math.round(py + bounce));
+
+  // Soft grounded shadow ellipse under paws
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(0, 12, 10, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cute outfit cloak / hoodie torso
+  ctx.fillStyle = outfit;
+  ctx.fillRect(-8, 2, 16, 10);
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillRect(-6, 3, 12, 2);
+
+  // Tiny marching paws
+  const pawStep = player.moving ? Math.sin(player.chompPhase * 2) * 2.5 : 0;
+  ctx.fillStyle = fur;
+  ctx.fillRect(-6, 10 + Math.round(pawStep), 4, 3);
+  ctx.fillRect(2, 10 - Math.round(pawStep), 4, 3);
+
+  // Cute furry species ears
+  const species = character.species;
+  if (species === 'bunny') {
+    ctx.fillStyle = fur;
+    ctx.fillRect(-7, -18, 4, 9);
+    ctx.fillRect(3, -18, 4, 9);
+    ctx.fillStyle = skin;
+    ctx.fillRect(-6, -16, 2, 6);
+    ctx.fillRect(4, -16, 2, 6);
+  } else if (species === 'bear') {
+    ctx.fillStyle = fur;
+    ctx.fillRect(-9, -13, 5, 5);
+    ctx.fillRect(4, -13, 5, 5);
+    ctx.fillStyle = skin;
+    ctx.fillRect(-8, -12, 3, 3);
+    ctx.fillRect(5, -12, 3, 3);
+  } else if (species === 'human') {
+    // Stylized hair tuft
+    ctx.fillStyle = fur;
+    ctx.fillRect(-8, -13, 16, 5);
+    ctx.fillRect(-3, -16, 6, 3);
+  } else {
+    // Fox / Cat / Wolf pointy ears
+    ctx.fillStyle = fur;
+    ctx.fillRect(-9, -15, 5, 6);
+    ctx.fillRect(4, -15, 5, 6);
+    ctx.fillRect(-8, -17, 3, 2);
+    ctx.fillRect(5, -17, 3, 2);
+    ctx.fillStyle = skin;
+    ctx.fillRect(-8, -14, 3, 4);
+    ctx.fillRect(5, -14, 3, 4);
+  }
+
+  // Head
+  ctx.fillStyle = species === 'human' ? skin : fur;
+  ctx.fillRect(-9, -10, 18, 13);
+  ctx.fillRect(-10, -8, 20, 9);
+
+  // Cheek fluff / muzzle for furry species
+  if (species !== 'human') {
+    ctx.fillStyle = skin;
+    ctx.fillRect(-5, -3, 10, 6);
+  }
+
+  // Eyes + chomp expression
+  const eyeShift = faceLeft ? -2 : player.dir === 'right' ? 2 : 0;
+  const eyeY = player.dir === 'up' ? -7 : -5;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-5 + eyeShift, eyeY, 3, 3);
+  ctx.fillRect(2 + eyeShift, eyeY, 3, 3);
+  // Bright eye sparkles
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-5 + eyeShift, eyeY, 1, 1);
+  ctx.fillRect(2 + eyeShift, eyeY, 1, 1);
+
+  // Cute animated chomping mouth
+  const chompOpen = player.moving && Math.sin(player.chompPhase * 2.4) > 0.15;
+  if (chompOpen) {
+    ctx.fillStyle = '#fb7185';
+    ctx.fillRect(-2 + eyeShift, -1, 4, 3);
+  } else {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-1 + eyeShift, -1, 2, 1);
+  }
+
+  // Held Flashlight pointing along aimAngle!
+  ctx.save();
+  ctx.rotate(player.aimAngle);
+  // Torch body
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(6, -2.5, 9, 5);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(7, -1.5, 6, 2);
+  // Brass bezel + glowing bulb tip
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(14, -3.5, 3, 7);
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(16, -2.5, 2, 5);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function drawGhostBody(
+  ctx: CanvasRenderingContext2D,
+  ghost: GhostEntity,
+  powerTimer: number,
+  elapsed: number
+) {
+  if (ghost.state === 'eaten') return; // Eaten ghost eyes drawn on top layer
+
+  const gx = Math.round(OFFSET_X + ghost.x);
+  const gy = Math.round(OFFSET_Y + ghost.y + Math.sin(elapsed * 6 + ghost.bobPhase) * 1.8);
+
+  const isFright = ghost.state === 'frightened';
+  const blinkWhite = isFright && powerTimer < 2.1 && Math.floor(powerTimer * 8) % 2 === 0;
+  const bodyColor = isFright ? (blinkWhite ? '#e0f2fe' : '#2563eb') : ghost.color;
+  const trimColor = isFright ? (blinkWhite ? '#93c5fd' : '#60a5fa') : 'rgba(255,255,255,0.28)';
+
+  ctx.save();
+  ctx.translate(gx, gy);
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath();
+  ctx.ellipse(0, 13, 10, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Spooky pixel dome body
+  ctx.fillStyle = bodyColor;
+  ctx.fillRect(-8, -11, 16, 3);
+  ctx.fillRect(-10, -8, 20, 16);
+  ctx.fillRect(-11, -5, 22, 12);
+
+  // Animated wavy ghost hem
+  const wave = Math.floor(elapsed * 9 + ghost.bobPhase) % 2;
+  ctx.fillRect(-10, 8, 5, wave === 0 ? 4 : 2);
+  ctx.fillRect(-3, 8, 6, wave === 0 ? 2 : 4);
+  ctx.fillRect(5, 8, 5, wave === 0 ? 4 : 2);
+
+  // Top highlight pixel gleam
+  ctx.fillStyle = trimColor;
+  ctx.fillRect(-6, -9, 5, 2);
+  ctx.fillRect(-8, -7, 2, 3);
+
+  // Face
+  if (isFright) {
+    ctx.fillStyle = blinkWhite ? '#1e3a8a' : '#fef08a';
+    ctx.fillRect(-5, -3, 3, 3);
+    ctx.fillRect(2, -3, 3, 3);
+    // Wiggly frightened mouth
+    ctx.fillRect(-6, 3, 2, 2);
+    ctx.fillRect(-3, 2, 2, 2);
+    ctx.fillRect(0, 3, 2, 2);
+    ctx.fillRect(3, 2, 2, 2);
+  } else {
+    const v = DIR_VEC[ghost.dir];
+    const lx = Math.round(v.dx * 2);
+    const ly = Math.round(v.dy * 1.5);
+    // Sclera
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-7, -5, 5, 6);
+    ctx.fillRect(2, -5, 5, 6);
+    // Pupils tracking movement direction
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-5 + lx, -3 + ly, 3, 3);
+    ctx.fillRect(4 + lx, -3 + ly, 3, 3);
+  }
+
+  ctx.restore();
+}
+
+function drawGhostEyesInShadow(
+  ctx: CanvasRenderingContext2D,
+  ghost: GhostEntity,
+  player: PlayerEntity,
+  powerTimer: number,
+  elapsed: number
+) {
+  const dx = ghost.x - player.x;
+  const dy = ghost.y - player.y;
+  const dist = Math.hypot(dx, dy);
+
+  // Eaten ghosts always show bright returning eyes above shadows
+  if (ghost.state === 'eaten') {
+    const gx = Math.round(OFFSET_X + ghost.x);
+    const gy = Math.round(OFFSET_Y + ghost.y);
+    const v = DIR_VEC[ghost.dir];
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.25)';
+    ctx.beginPath();
+    ctx.arc(0, -1, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-6, -4, 5, 6);
+    ctx.fillRect(1, -4, 5, 6);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(-4 + Math.round(v.dx * 1.5), -2 + Math.round(v.dy * 1.5), 3, 3);
+    ctx.fillRect(3 + Math.round(v.dx * 1.5), -2 + Math.round(v.dy * 1.5), 3, 3);
+    ctx.restore();
+    return;
+  }
+
+  // Only glint in the shadows when moderately close (adds thrilling horror proximity cue!)
+  if (dist > 340) return;
+
+  const proximityAlpha = Math.max(0.18, Math.min(0.95, 1 - dist / 360));
+  const pulse = 0.78 + Math.sin(elapsed * 5.2 + ghost.bobPhase) * 0.22;
+  const alpha = proximityAlpha * pulse;
+
+  const gx = Math.round(OFFSET_X + ghost.x);
+  const gy = Math.round(OFFSET_Y + ghost.y + Math.sin(elapsed * 6 + ghost.bobPhase) * 1.8);
+  const v = DIR_VEC[ghost.dir];
+  const lx = Math.round(v.dx * 1.5);
+  const ly = Math.round(v.dy * 1);
+
+  const isFright = ghost.state === 'frightened';
+  const glowColor = isFright
+    ? powerTimer < 2.1 && Math.floor(powerTimer * 8) % 2 === 0
+      ? '#ffffff'
+      : '#38bdf8'
+    : ghost.eyeGlow;
+
+  ctx.save();
+  ctx.translate(gx, gy);
+
+  // Soft concentric halo circles (NO shadowBlur!)
+  ctx.globalAlpha = alpha * 0.22;
+  ctx.fillStyle = glowColor;
+  ctx.beginPath();
+  ctx.arc(-4 + lx, -3 + ly, 7.5, 0, Math.PI * 2);
+  ctx.arc(4 + lx, -3 + ly, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalAlpha = alpha * 0.45;
+  ctx.beginPath();
+  ctx.arc(-4 + lx, -3 + ly, 4.2, 0, Math.PI * 2);
+  ctx.arc(4 + lx, -3 + ly, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sharp glowing pixel eyes
+  ctx.globalAlpha = Math.min(1, alpha * 1.15);
+  ctx.fillStyle = glowColor;
+  ctx.fillRect(-6 + lx, -5 + ly, 4, 3);
+  ctx.fillRect(2 + lx, -5 + ly, 4, 3);
+
+  // Hot white iris pinpoint
+  ctx.fillStyle = '#fff7ed';
+  ctx.fillRect(-5 + lx, -4 + ly, 2, 1.5);
+  ctx.fillRect(3 + lx, -4 + ly, 2, 1.5);
+
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// Main Component
+// ---------------------------------------------------------------------------
+
+export function SpookyPacManModal({
+  open,
+  character,
+  onClose,
+}: {
+  open: boolean;
+  character: CharacterConfig;
+  onClose: () => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lightCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const audioRef = useRef<SpookyAudioSynth | null>(null);
+  const worldRef = useRef<GameWorld | null>(null);
+
+  const [muted, setMuted] = useState(false);
+  const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
+  const [hud, setHud] = useState<HudSnapshot>(() => {
+    const cfg = getStageConfig(1);
+    return {
+      phase: 'ready',
+      stage: 1,
+      stageName: cfg.name,
+      stageSubtitle: cfg.subtitle,
+      score: 0,
+      bestScore: loadBestScore(),
+      lives: 3,
+      pelletsLeft: 0,
+      totalPellets: 0,
+      beamDeg: cfg.beamDeg,
+      powerTimer: 0,
+      ghostsEatenTotal: 0,
+      coinsEarnedRun: 0,
+      lastStageReward: 0,
+      warpOpen: cfg.warpOpen,
+      flickerEnabled: cfg.flickerEnabled,
+    };
+  });
+
+  if (!audioRef.current) {
+    audioRef.current = new SpookyAudioSynth();
+  }
+
+  const syncHudFromWorld = useCallback((w: GameWorld) => {
+    setHud({
+      phase: w.phase,
+      stage: w.stage,
+      stageName: w.config.name,
+      stageSubtitle: w.config.subtitle,
+      score: w.score,
+      bestScore: w.bestScore,
+      lives: w.lives,
+      pelletsLeft: w.pelletsLeft,
+      totalPellets: w.totalPellets,
+      beamDeg: w.config.beamDeg,
+      powerTimer: w.powerTimer,
+      ghostsEatenTotal: w.ghostsEatenTotal,
+      coinsEarnedRun: w.coinsEarnedRun,
+      lastStageReward: w.lastStageReward,
+      warpOpen: w.config.warpOpen,
+      flickerEnabled: w.config.flickerEnabled,
+    });
+  }, []);
+
+  const initFreshGame = useCallback(
+    (startImmediately: boolean) => {
+      const best = loadBestScore();
+      const fresh = buildStageWorld(1, {
+        phase: startImmediately ? 'playing' : 'ready',
+        score: 0,
+        bestScore: best,
+        lives: 3,
+        ghostsEatenTotal: 0,
+        coinsEarnedRun: 0,
+        lastStageReward: 0,
+      });
+      worldRef.current = fresh;
+      setHoneyCoins(getTownHoneyCoins());
+      syncHudFromWorld(fresh);
+    },
+    [syncHudFromWorld]
+  );
+
+  const advanceToNextStage = useCallback(() => {
+    const w = worldRef.current;
+    if (!w) return;
+    soundEngine.playClick();
+    const next = buildStageWorld(w.stage + 1, {
+      phase: 'playing',
+      score: w.score,
+      bestScore: w.bestScore,
+      lives: Math.min(3, w.lives),
+      ghostsEatenTotal: w.ghostsEatenTotal,
+      coinsEarnedRun: w.coinsEarnedRun,
+      lastStageReward: 0,
+    });
+    worldRef.current = next;
+    syncHudFromWorld(next);
+  }, [syncHudFromWorld]);
+
+  const queueDirection = useCallback(
+    (dir: Dir) => {
+      const w = worldRef.current;
+      if (!w) return;
+      if (w.phase === 'ready') {
+        w.phase = 'playing';
+        w.player.nextDir = dir;
+        w.player.dir = dir;
+        w.player.facingAngle = DIR_VEC[dir].angle;
+        w.player.aimAngle = DIR_VEC[dir].angle;
+        syncHudFromWorld(w);
+        return;
+      }
+      if (w.phase !== 'playing') return;
+      w.player.nextDir = dir;
+    },
+    [syncHudFromWorld]
+  );
+
+  const togglePause = useCallback(() => {
+    const w = worldRef.current;
+    if (!w) return;
+    if (w.phase === 'playing') {
+      w.phase = 'paused';
+      soundEngine.playClick();
+      syncHudFromWorld(w);
+    } else if (w.phase === 'paused') {
+      w.phase = 'playing';
+      soundEngine.playClick();
+      syncHudFromWorld(w);
+    }
+  }, [syncHudFromWorld]);
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      if (audioRef.current) audioRef.current.muted = next;
+      return next;
+    });
+  }, []);
+
+  // Initialize fresh world when modal opens; dispose AudioContext cleanly on close/unmount
+  useEffect(() => {
+    if (!open) {
+      audioRef.current?.dispose();
+      return;
+    }
+    initFreshGame(false);
+    return () => {
+      audioRef.current?.dispose();
+    };
+  }, [open, initFreshGame]);
+
+  // Keyboard bindings (WASD, Arrow Keys, Space/P Pause, M Mute, Esc Close)
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (
+        key === 'arrowup' ||
+        key === 'arrowdown' ||
+        key === 'arrowleft' ||
+        key === 'arrowright' ||
+        key === 'w' ||
+        key === 'a' ||
+        key === 's' ||
+        key === 'd' ||
+        key === ' '
+      ) {
+        e.preventDefault();
+      }
+
+      if (key === 'escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (key === 'm') {
+        toggleMute();
+        return;
+      }
+      if (key === 'p' || key === ' ') {
+        const w = worldRef.current;
+        if (w?.phase === 'ready') {
+          w.phase = 'playing';
+          syncHudFromWorld(w);
+        } else if (w?.phase === 'stageClear') {
+          advanceToNextStage();
+        } else if (w?.phase === 'gameover') {
+          initFreshGame(true);
+        } else {
+          togglePause();
+        }
+        return;
+      }
+      if (key === 'enter') {
+        const w = worldRef.current;
+        if (w?.phase === 'ready') {
+          w.phase = 'playing';
+          syncHudFromWorld(w);
+        } else if (w?.phase === 'stageClear') {
+          advanceToNextStage();
+        } else if (w?.phase === 'gameover') {
+          initFreshGame(true);
+        }
+        return;
+      }
+
+      if (key === 'arrowup' || key === 'w') queueDirection('up');
+      else if (key === 'arrowdown' || key === 's') queueDirection('down');
+      else if (key === 'arrowleft' || key === 'a') queueDirection('left');
+      else if (key === 'arrowright' || key === 'd') queueDirection('right');
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose, queueDirection, togglePause, toggleMute, advanceToNextStage, initFreshGame, syncHudFromWorld]);
+
+  // Main 60 FPS Simulation + Real-Time 2D Ray-Tracing Render Loop
+  useEffect(() => {
+    if (!open) return;
+
+    if (!lightCanvasRef.current && typeof document !== 'undefined') {
+      const off = document.createElement('canvas');
+      off.width = CANVAS_W;
+      off.height = CANVAS_H;
+      lightCanvasRef.current = off;
+    }
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let hudSyncAccum = 0;
+
+    const updatePlayer = (w: GameWorld, stepScale: number, dt: number) => {
+      const p = w.player;
+      if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+
+      const speed = PLAYER_BASE_SPEED * stepScale;
+
+      // Instant 180-degree reversal
+      if (p.nextDir === OPPOSITE_DIR[p.dir]) {
+        p.dir = p.nextDir;
+        p.facingAngle = DIR_VEC[p.dir].angle;
+      }
+
+      const curCol = Math.floor(p.x / TILE);
+      const curRow = Math.floor(p.y / TILE);
+      const centerX = curCol * TILE + TILE / 2;
+      const centerY = curRow * TILE + TILE / 2;
+
+      // Generous classic Pac-Man corner-buffering (snaps smoothly into perpendicular turn!)
+      if (p.nextDir !== p.dir) {
+        const nv = DIR_VEC[p.nextDir];
+        const targetCol = curCol + nv.dx;
+        const targetRow = curRow + nv.dy;
+        if (isTileWalkableForPlayer(w, targetCol, targetRow)) {
+          const distToCenter = Math.hypot(p.x - centerX, p.y - centerY);
+          if (distToCenter <= 10.5) {
+            p.x = centerX;
+            p.y = centerY;
+            p.dir = p.nextDir;
+            p.facingAngle = nv.angle;
+          }
+        }
+      }
+
+      const v = DIR_VEC[p.dir];
+      const nextCol = curCol + v.dx;
+      const nextRow = curRow + v.dy;
+      const canAdvance = isTileWalkableForPlayer(w, nextCol, nextRow);
+
+      let moved = false;
+      if (v.dx !== 0) {
+        // Gently align Y to corridor center
+        p.y += (centerY - p.y) * Math.min(1, 0.35 * stepScale);
+        const proposedX = p.x + v.dx * speed;
+        if (!canAdvance) {
+          if ((v.dx > 0 && proposedX >= centerX) || (v.dx < 0 && proposedX <= centerX)) {
+            p.x = centerX;
+          } else {
+            p.x = proposedX;
+            moved = true;
+          }
+        } else {
+          // Check if crossing center while holding a valid buffered turn
+          const crossedCenter =
+            (v.dx > 0 && p.x < centerX && proposedX >= centerX) ||
+            (v.dx < 0 && p.x > centerX && proposedX <= centerX);
+          if (crossedCenter && p.nextDir !== p.dir) {
+            const nv = DIR_VEC[p.nextDir];
+            if (isTileWalkableForPlayer(w, curCol + nv.dx, curRow + nv.dy)) {
+              const leftover = Math.abs(proposedX - centerX);
+              p.x = centerX;
+              p.y = centerY + nv.dy * leftover;
+              p.dir = p.nextDir;
+              p.facingAngle = nv.angle;
+              moved = true;
+            } else {
+              p.x = proposedX;
+              moved = true;
+            }
+          } else {
+            p.x = proposedX;
+            moved = true;
+          }
+        }
+      } else {
+        // Vertical movement — gently align X to corridor center
+        p.x += (centerX - p.x) * Math.min(1, 0.35 * stepScale);
+        const proposedY = p.y + v.dy * speed;
+        if (!canAdvance) {
+          if ((v.dy > 0 && proposedY >= centerY) || (v.dy < 0 && proposedY <= centerY)) {
+            p.y = centerY;
+          } else {
+            p.y = proposedY;
+            moved = true;
+          }
+        } else {
+          const crossedCenter =
+            (v.dy > 0 && p.y < centerY && proposedY >= centerY) ||
+            (v.dy < 0 && p.y > centerY && proposedY <= centerY);
+          if (crossedCenter && p.nextDir !== p.dir) {
+            const nv = DIR_VEC[p.nextDir];
+            if (isTileWalkableForPlayer(w, curCol + nv.dx, curRow + nv.dy)) {
+              const leftover = Math.abs(proposedY - centerY);
+              p.y = centerY;
+              p.x = centerX + nv.dx * leftover;
+              p.dir = p.nextDir;
+              p.facingAngle = nv.angle;
+              moved = true;
+            } else {
+              p.y = proposedY;
+              moved = true;
+            }
+          } else {
+            p.y = proposedY;
+            moved = true;
+          }
+        }
+      }
+
+      // Side warp tunnels (Stage 3+)
+      if (w.config.warpOpen && Math.floor(p.y / TILE) === 7) {
+        if (p.x < -8) {
+          p.x = MAZE_W + 6;
+          audioRef.current?.playWarp();
+          spawnBurst(w, MAZE_W - 8, p.y, ['#a855f7', '#e9d5ff', '#38bdf8'], 10, 40, 110);
+        } else if (p.x > MAZE_W + 8) {
+          p.x = -6;
+          audioRef.current?.playWarp();
+          spawnBurst(w, 8, p.y, ['#a855f7', '#e9d5ff', '#38bdf8'], 10, 40, 110);
+        }
+      } else {
+        p.x = Math.max(TILE * 0.5, Math.min(MAZE_W - TILE * 0.5, p.x));
+      }
+      p.y = Math.max(TILE * 0.5, Math.min(MAZE_H - TILE * 0.5, p.y));
+
+      p.moving = moved;
+      if (moved) {
+        p.chompPhase += dt * 7.5;
+        p.trailTimer -= dt;
+        if (p.trailTimer <= 0) {
+          p.trailTimer = 0.085;
+          w.particles.push({
+            x: p.x - DIR_VEC[p.dir].dx * 8 + (Math.random() - 0.5) * 4,
+            y: p.y - DIR_VEC[p.dir].dy * 8 + 8,
+            vx: -DIR_VEC[p.dir].dx * 14 + (Math.random() - 0.5) * 10,
+            vy: -DIR_VEC[p.dir].dy * 14 - 4,
+            size: w.powerTimer > 0 ? 3.2 : 2.2,
+            color: w.powerTimer > 0 ? '#fde047' : '#94a3b8',
+            life: 0.28,
+            maxLife: 0.28,
+          });
+        }
+      }
+
+      // Smooth angular sweep of the flashlight beam toward facing direction
+      const angleDelta = normalizeAngleDiff(p.facingAngle, p.aimAngle);
+      p.aimAngle += angleDelta * Math.min(1, dt * 16);
+
+      // Eat pellets & 🌟 Starlight Power Orbs
+      const eatCol = Math.max(0, Math.min(COLS - 1, Math.floor(p.x / TILE)));
+      const eatRow = Math.max(0, Math.min(ROWS - 1, Math.floor(p.y / TILE)));
+      const itemIdx = eatRow * COLS + eatCol;
+      const item = w.itemGrid[itemIdx];
+      if (item === 1 || item === 2) {
+        const cx = eatCol * TILE + TILE / 2;
+        const cy = eatRow * TILE + TILE / 2;
+        if (Math.hypot(p.x - cx, p.y - cy) < 15) {
+          w.itemGrid[itemIdx] = 0;
+          w.pelletsLeft = Math.max(0, w.pelletsLeft - 1);
+
+          if (item === 1) {
+            w.score += 10;
+            audioRef.current?.playChomp();
+            spawnBurst(w, cx, cy, ['#fde68a', '#fbbf24', '#ffffff'], 5, 25, 75, 1.8, 3);
+          } else {
+            // 🌟 Power Orb! Flood the maze with golden radiance for 7 seconds!
+            w.score += 50;
+            w.powerTimer = POWER_DURATION;
+            w.powerShockwave = 0.01;
+            w.ghostCombo = 0;
+            w.shakeTimer = 0.22;
+            w.shakeIntensity = 5;
+            audioRef.current?.playPowerOrb();
+            spawnBurst(w, cx, cy, ['#fef08a', '#fbbf24', '#f59e0b', '#ffffff'], 24, 55, 195, 3, 6);
+            spawnPopup(w, cx, cy - 10, '🌟 星光充能!', '#fef08a', 1.15);
+
+            for (const g of w.ghosts) {
+              if (g.state === 'active') {
+                g.state = 'frightened';
+                g.dir = OPPOSITE_DIR[g.dir];
+              }
+            }
+          }
+
+          if (w.score > w.bestScore) {
+            w.bestScore = w.score;
+            saveBestScore(w.bestScore);
+          }
+
+          // Check Stage Clear!
+          if (w.pelletsLeft === 0) {
+            const reward = w.config.clearBonusCoins;
+            const nextCoins = addTownHoneyCoins(reward);
+            setHoneyCoins(nextCoins);
+            w.coinsEarnedRun += reward;
+            w.lastStageReward = reward;
+            w.score += 250 * w.stage;
+            if (w.score > w.bestScore) {
+              w.bestScore = w.score;
+              saveBestScore(w.bestScore);
+            }
+            w.phase = 'stageClear';
+            audioRef.current?.playStageClear();
+            spawnBurst(w, p.x, p.y, ['#fde047', '#38bdf8', '#f472b6', '#4ade80'], 36, 65, 220, 3, 6.5);
+            spawnPopup(w, p.x, p.y - 16, `通关 +${reward} 🍯`, '#fde047', 1.35);
+            syncHudFromWorld(w);
+          }
+        }
+      }
+    };
+
+    const pickGhostTarget = (
+      w: GameWorld,
+      ghost: GhostEntity,
+      isScatter: boolean
+    ): { col: number; row: number } => {
+      if (ghost.state === 'eaten') {
+        return { col: 10, row: 7 };
+      }
+      if (isScatter) {
+        return { col: ghost.scatterCol, row: ghost.scatterRow };
+      }
+
+      const pCol = Math.floor(w.player.x / TILE);
+      const pRow = Math.floor(w.player.y / TILE);
+      const pv = DIR_VEC[w.player.dir];
+
+      if (ghost.personality === 'chaser') {
+        return { col: pCol, row: pRow };
+      }
+      if (ghost.personality === 'ambusher') {
+        return {
+          col: Math.max(1, Math.min(COLS - 2, pCol + pv.dx * 4)),
+          row: Math.max(1, Math.min(ROWS - 2, pRow + pv.dy * 4)),
+        };
+      }
+      if (ghost.personality === 'patrol') {
+        // Flanker targeting mirror relative to chaser
+        const lead = w.ghosts[0];
+        const leadCol = Math.floor(lead.x / TILE);
+        const leadRow = Math.floor(lead.y / TILE);
+        const aheadCol = pCol + pv.dx * 2;
+        const aheadRow = pRow + pv.dy * 2;
+        return {
+          col: Math.max(1, Math.min(COLS - 2, aheadCol * 2 - leadCol)),
+          row: Math.max(1, Math.min(ROWS - 2, aheadRow * 2 - leadRow)),
+        };
+      }
+      // Stalker: chases until close, then peels toward scatter corner
+      const distTiles = Math.hypot(ghost.x / TILE - pCol, ghost.y / TILE - pRow);
+      if (distTiles > 5.5) {
+        return { col: pCol, row: pRow };
+      }
+      return { col: ghost.scatterCol, row: ghost.scatterRow };
+    };
+
+    const updateGhosts = (w: GameWorld, stepScale: number, dt: number) => {
+      // Scatter / Chase wave cycle (shorter scatter on higher stages)
+      w.scatterCycleTimer += dt;
+      const scatterLen = Math.max(2.2, 5.2 - w.stage * 0.65);
+      const cycleLen = scatterLen + 14.5;
+      const isScatter = (w.scatterCycleTimer % cycleLen) < scatterLen;
+
+      const gateX = 10 * TILE + TILE / 2;
+      const exitY = 5 * TILE + TILE / 2;
+      const houseY = 7 * TILE + TILE / 2;
+
+      for (const g of w.ghosts) {
+        if (g.state === 'house') {
+          g.releaseTimer -= dt;
+          if (g.releaseTimer > 0) {
+            // Gentle bob inside ghost lair
+            g.y = houseY + Math.sin(w.elapsed * 4.5 + g.bobPhase) * 4;
+            continue;
+          }
+          // Glide to center column 10 then exit upward through gate
+          const exitSpd = 1.85 * stepScale;
+          if (Math.abs(g.x - gateX) > exitSpd) {
+            g.x += Math.sign(gateX - g.x) * exitSpd;
+            g.dir = gateX > g.x ? 'right' : 'left';
+          } else {
+            g.x = gateX;
+            g.y -= exitSpd;
+            g.dir = 'up';
+            if (g.y <= exitY) {
+              g.y = exitY;
+              g.state = w.powerTimer > 0.6 ? 'frightened' : 'active';
+              g.dir = Math.random() < 0.5 ? 'left' : 'right';
+            }
+          }
+          continue;
+        }
+
+        // Eaten eyes reaching gate -> re-enter house and reform
+        if (g.state === 'eaten') {
+          const distHouse = Math.hypot(g.x - gateX, g.y - houseY);
+          if (distHouse < 14) {
+            g.x = gateX;
+            g.y = houseY;
+            g.state = 'house';
+            g.releaseTimer = 1.4;
+            continue;
+          }
+        }
+
+        let spd = w.config.ghostSpeed * stepScale;
+        if (g.state === 'frightened') spd *= 0.58;
+        else if (g.state === 'eaten') spd *= 2.15;
+
+        const curCol = Math.max(0, Math.min(COLS - 1, Math.floor(g.x / TILE)));
+        const curRow = Math.max(0, Math.min(ROWS - 1, Math.floor(g.y / TILE)));
+        const centerX = curCol * TILE + TILE / 2;
+        const centerY = curRow * TILE + TILE / 2;
+
+        const v = DIR_VEC[g.dir];
+        const prevDist = Math.hypot(g.x - centerX, g.y - centerY);
+        const nextX = g.x + v.dx * spd;
+        const nextY = g.y + v.dy * spd;
+
+        const crossedCenter =
+          (v.dx > 0 && g.x <= centerX && nextX >= centerX) ||
+          (v.dx < 0 && g.x >= centerX && nextX <= centerX) ||
+          (v.dy > 0 && g.y <= centerY && nextY >= centerY) ||
+          (v.dy < 0 && g.y >= centerY && nextY <= centerY) ||
+          prevDist < 1.2;
+
+        const allowGate = g.state === 'eaten';
+
+        if (crossedCenter) {
+          g.x = centerX;
+          g.y = centerY;
+
+          const validDirs: Dir[] = [];
+          const reverse = OPPOSITE_DIR[g.dir];
+          for (const d of ALL_DIRS) {
+            if (d === reverse) continue;
+            const dv = DIR_VEC[d];
+            if (isTileWalkableForGhost(w, curCol + dv.dx, curRow + dv.dy, allowGate)) {
+              validDirs.push(d);
+            }
+          }
+
+          let chosen: Dir = g.dir;
+          if (validDirs.length === 0) {
+            if (isTileWalkableForGhost(w, curCol + DIR_VEC[reverse].dx, curRow + DIR_VEC[reverse].dy, allowGate)) {
+              chosen = reverse;
+            }
+          } else if (validDirs.length === 1) {
+            chosen = validDirs[0];
+          } else if (g.state === 'frightened') {
+            chosen = validDirs[Math.floor(Math.random() * validDirs.length)];
+          } else if (w.stage === 1 && Math.random() < 0.24) {
+            // Stage 1 gentle patrol spice
+            chosen = validDirs[Math.floor(Math.random() * validDirs.length)];
+          } else {
+            const target = pickGhostTarget(w, g, isScatter);
+            let bestDist = Infinity;
+            for (const d of validDirs) {
+              const dv = DIR_VEC[d];
+              const tc = curCol + dv.dx;
+              const tr = curRow + dv.dy;
+              const distSq = (tc - target.col) ** 2 + (tr - target.row) ** 2;
+              if (distSq < bestDist) {
+                bestDist = distSq;
+                chosen = d;
+              }
+            }
+          }
+
+          g.dir = chosen;
+          const cv = DIR_VEC[g.dir];
+          if (isTileWalkableForGhost(w, curCol + cv.dx, curRow + cv.dy, allowGate)) {
+            g.x += cv.dx * spd;
+            g.y += cv.dy * spd;
+          }
+        } else {
+          // Keep ghost centered on lane axis
+          if (v.dx !== 0) g.y = centerY;
+          else g.x = centerX;
+          const aheadCol = curCol + v.dx;
+          const aheadRow = curRow + v.dy;
+          if (isTileWalkableForGhost(w, aheadCol, aheadRow, allowGate)) {
+            g.x = nextX;
+            g.y = nextY;
+          } else {
+            g.x = centerX;
+            g.y = centerY;
+          }
+        }
+
+        // Side warp tunnels for ghosts on Stage 3+
+        if (w.config.warpOpen && curRow === 7) {
+          if (g.x < -8) g.x = MAZE_W + 6;
+          else if (g.x > MAZE_W + 8) g.x = -6;
+        }
+
+        // Player <-> Ghost collision check
+        const hitDist = Math.hypot(g.x - w.player.x, g.y - w.player.y);
+        if (hitDist < 22) {
+          if (g.state === 'frightened') {
+            // CHOMP GHOST! Escalating combo: +200 -> +400 -> +800 -> +1600!
+            const comboPoints = 200 * Math.pow(2, Math.min(w.ghostCombo, 3));
+            w.ghostCombo++;
+            w.ghostsEatenTotal++;
+            w.score += comboPoints;
+            if (w.score > w.bestScore) {
+              w.bestScore = w.score;
+              saveBestScore(w.bestScore);
+            }
+            g.state = 'eaten';
+            w.shakeTimer = 0.26;
+            w.shakeIntensity = 7;
+            audioRef.current?.playGhostEat(w.ghostCombo);
+            spawnBurst(
+              w,
+              g.x,
+              g.y,
+              ['#38bdf8', '#fde047', '#ffffff', g.color],
+              28,
+              65,
+              215,
+              3,
+              6.5
+            );
+            spawnPopup(w, g.x, g.y - 12, `+${comboPoints}`, '#38bdf8', 1.3);
+            syncHudFromWorld(w);
+          } else if (g.state === 'active' && w.player.invulnTimer <= 0) {
+            // Player caught by shadow ghost!
+            w.lives = Math.max(0, w.lives - 1);
+            w.shakeTimer = 0.38;
+            w.shakeIntensity = 9;
+            w.hurtFlash = 0.65;
+            audioRef.current?.playHurt();
+            spawnBurst(
+              w,
+              w.player.x,
+              w.player.y,
+              ['#ef4444', '#fca5a5', '#ffffff', '#fbbf24'],
+              26,
+              55,
+              190,
+              3,
+              6
+            );
+            spawnPopup(w, w.player.x, w.player.y - 14, '受到惊吓! -1 ♥', '#fca5a5', 1.15);
+
+            if (w.lives <= 0) {
+              w.phase = 'gameover';
+              syncHudFromWorld(w);
+              return;
+            } else {
+              // Respawn player & stagger ghosts back into house for fair recovery
+              w.player.x = 10 * TILE + TILE / 2;
+              w.player.y = 11 * TILE + TILE / 2;
+              w.player.dir = 'right';
+              w.player.nextDir = 'right';
+              w.player.facingAngle = 0;
+              w.player.invulnTimer = INVULN_DURATION;
+              w.ghosts.forEach((gg, idx) => {
+                gg.x = gg.homeCol * TILE + TILE / 2;
+                gg.y = 7 * TILE + TILE / 2;
+                gg.state = 'house';
+                gg.releaseTimer = 0.7 + idx * 1.15;
+              });
+              syncHudFromWorld(w);
+              return;
+            }
+          }
+        }
+      }
+    };
+
+    const stepSimulation = (w: GameWorld, dt: number) => {
+      w.elapsed += dt;
+
+      // Drift ambient dust motes even while ready/paused
+      for (const m of w.dustMotes) {
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        if (m.x < 0) m.x += MAZE_W;
+        if (m.x > MAZE_W) m.x -= MAZE_W;
+        if (m.y < 0) m.y += MAZE_H;
+        if (m.y > MAZE_H) m.y -= MAZE_H;
+      }
+
+      // Decay particles & floating popups
+      for (let i = w.particles.length - 1; i >= 0; i--) {
+        const pt = w.particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          w.particles.splice(i, 1);
+          continue;
+        }
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.94;
+        pt.vy *= 0.94;
+      }
+
+      for (let i = w.popups.length - 1; i >= 0; i--) {
+        const pop = w.popups[i];
+        pop.life -= dt;
+        if (pop.life <= 0) {
+          w.popups.splice(i, 1);
+          continue;
+        }
+        pop.y -= 28 * dt;
+      }
+
+      if (w.shakeTimer > 0) w.shakeTimer = Math.max(0, w.shakeTimer - dt);
+      if (w.hurtFlash > 0) w.hurtFlash = Math.max(0, w.hurtFlash - dt * 1.8);
+      if (w.powerShockwave > 0) {
+        w.powerShockwave += dt * 1.65;
+        if (w.powerShockwave >= 1) w.powerShockwave = 0;
+      }
+
+      if (w.phase !== 'playing') return;
+
+      // Power Orb countdown
+      if (w.powerTimer > 0) {
+        w.powerTimer = Math.max(0, w.powerTimer - dt);
+        if (w.powerTimer === 0) {
+          w.ghostCombo = 0;
+          for (const g of w.ghosts) {
+            if (g.state === 'frightened') g.state = 'active';
+          }
+        }
+      }
+
+      // Stage 4+ tense horror flashlight flicker
+      if (w.config.flickerEnabled && w.powerTimer <= 0) {
+        if (w.flickerTimer > 0) {
+          w.flickerTimer -= dt;
+          const wave = Math.sin(w.elapsed * 58);
+          w.flickerLevel = wave > 0.2 ? 0.95 : wave > -0.35 ? 0.36 : 0.14;
+          if (w.flickerTimer <= 0) {
+            w.flickerLevel = 1;
+            w.flickerCooldown = 5.5 + Math.random() * 4.5;
+          }
+        } else {
+          w.flickerLevel = 1;
+          w.flickerCooldown -= dt;
+          if (w.flickerCooldown <= 0) {
+            w.flickerTimer = 0.55 + Math.random() * 0.45;
+            audioRef.current?.playFlicker();
+          }
+        }
+      } else {
+        w.flickerLevel = 1;
+      }
+
+      const stepScale = dt * 60;
+      updatePlayer(w, stepScale, dt);
+      if (w.phase === 'playing') {
+        updateGhosts(w, stepScale, dt);
+      }
+    };
+
+    const renderFrame = (ctx: CanvasRenderingContext2D, w: GameWorld) => {
+      const lightCanvas = lightCanvasRef.current;
+      const lightCtx = lightCanvas?.getContext('2d') ?? null;
+
+      ctx.save();
+
+      // Screen shake offset on chomp / hit
+      if (w.shakeTimer > 0) {
+        const mag = w.shakeIntensity * (w.shakeTimer / 0.35);
+        ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      }
+
+      // 1. Deep gothic canvas backdrop
+      ctx.fillStyle = '#05060f';
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      // Subtle gothic side border masonry pillars
+      ctx.fillStyle = '#0d1021';
+      ctx.fillRect(0, 0, OFFSET_X - 2, CANVAS_H);
+      ctx.fillRect(OFFSET_X + MAZE_W + 2, 0, CANVAS_W - (OFFSET_X + MAZE_W + 2), CANVAS_H);
+      ctx.fillStyle = '#1d223f';
+      ctx.fillRect(OFFSET_X - 3, OFFSET_Y, 3, MAZE_H);
+      ctx.fillRect(OFFSET_X + MAZE_W, OFFSET_Y, 3, MAZE_H);
+
+      // Side warp portal visual chevrons on Stage 3+
+      if (w.config.warpOpen) {
+        const portalY = OFFSET_Y + 7 * TILE;
+        const pulse = 0.55 + Math.sin(w.elapsed * 5) * 0.35;
+        ctx.fillStyle = `rgba(168, 85, 247, ${0.28 * pulse})`;
+        ctx.fillRect(6, portalY + 2, OFFSET_X - 6, TILE - 4);
+        ctx.fillRect(OFFSET_X + MAZE_W, portalY + 2, CANVAS_W - (OFFSET_X + MAZE_W) - 6, TILE - 4);
+        ctx.fillStyle = `rgba(216, 180, 254, ${0.85 * pulse})`;
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('«»', OFFSET_X / 2, portalY + TILE / 2);
+        ctx.fillText('«»', OFFSET_X + MAZE_W + OFFSET_X / 2, portalY + TILE / 2);
+      }
+
+      // 2. Render Maze Floor & Crisp 3D-Beveled Stone Walls
+      ctx.fillStyle = w.config.floorTint;
+      ctx.fillRect(OFFSET_X, OFFSET_Y, MAZE_W, MAZE_H);
+
+      // Subtle checkerboard stone tiles + grout
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const x = OFFSET_X + c * TILE;
+          const y = OFFSET_Y + r * TILE;
+          const cell = w.wallGrid[r * COLS + c];
+
+          if (cell === 1) {
+            // Dungeon brick wall block
+            ctx.fillStyle = w.config.wallTint;
+            ctx.fillRect(x, y, TILE, TILE);
+
+            // Top & left crisp stone highlight edges (only where adjacent to non-wall for clean depth)
+            const topOpen = r > 0 && w.wallGrid[(r - 1) * COLS + c] !== 1;
+            const bottomOpen = r < ROWS - 1 && w.wallGrid[(r + 1) * COLS + c] !== 1;
+            const leftOpen = c > 0 && w.wallGrid[r * COLS + (c - 1)] !== 1;
+            const rightOpen = c < COLS - 1 && w.wallGrid[r * COLS + (c + 1)] !== 1;
+
+            ctx.fillStyle = w.config.wallHighlight;
+            if (topOpen) ctx.fillRect(x, y, TILE, 4);
+            if (leftOpen) ctx.fillRect(x, y, 3, TILE);
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+            if (bottomOpen) ctx.fillRect(x, y + TILE - 4, TILE, 4);
+            if (rightOpen) ctx.fillRect(x + TILE - 3, y, 3, TILE);
+
+            // Inner pixel mortar details
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.fillRect(x + 5, y + 6, 11, 2);
+            ctx.fillRect(x + 20, y + 18, 10, 2);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+            ctx.fillRect(x + 4, y + 17, TILE - 8, 2);
+            ctx.fillRect(x + 17, y + 4, 2, 13);
+            ctx.fillRect(x + 10, y + 19, 2, 12);
+          } else if (cell === 2) {
+            // Ghost lair glowing energy barrier gate
+            ctx.fillStyle = '#151226';
+            ctx.fillRect(x, y, TILE, TILE);
+            const gateGlow = 0.65 + Math.sin(w.elapsed * 6) * 0.25;
+            ctx.fillStyle = `rgba(244, 114, 182, ${gateGlow})`;
+            ctx.fillRect(x, y + TILE / 2 - 3, TILE, 6);
+            ctx.fillStyle = '#fdf2f8';
+            ctx.fillRect(x + 3, y + TILE / 2 - 1, TILE - 6, 2);
+          } else if (cell === 3) {
+            // Ghost lair interior rune floor
+            ctx.fillStyle = '#17112b';
+            ctx.fillRect(x, y, TILE, TILE);
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.14)';
+            ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 6);
+          } else {
+            // Walkable corridor floor stone pattern
+            if ((r + c) % 2 === 0) {
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
+              ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+            }
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+            ctx.fillRect(x, y, TILE, 1);
+            ctx.fillRect(x, y, 1, TILE);
+          }
+        }
+      }
+
+      // 3. Render Starlight Dots (Pellets) & 🌟 Power Orbs
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const item = w.itemGrid[r * COLS + c];
+          if (item === 0) continue;
+          const cx = OFFSET_X + c * TILE + TILE / 2;
+          const cy = OFFSET_Y + r * TILE + TILE / 2;
+
+          if (item === 1) {
+            // Crisp warm starlight pellet
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fde68a';
+            ctx.fillRect(cx - 2.5, cy - 2.5, 5, 5);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx - 1, cy - 1, 2, 2);
+          } else {
+            // 🌟 Pulsing Starlight Power Orb
+            const pulse = 1 + Math.sin(w.elapsed * 6.5 + c + r) * 0.2;
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 13 * pulse, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.52)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 8.5 * pulse, 0, Math.PI * 2);
+            ctx.fill();
+            // 4-point pixel star core
+            ctx.fillStyle = '#fffbeb';
+            ctx.fillRect(cx - 2, cy - 6, 4, 12);
+            ctx.fillRect(cx - 6, cy - 2, 12, 4);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(cx - 1.5, cy - 1.5, 3, 3);
+          }
+        }
+      }
+
+      // 4. Draw Ghosts (full lit bodies) & Furry Hero
+      for (const g of w.ghosts) {
+        drawGhostBody(ctx, g, w.powerTimer, w.elapsed);
+      }
+      drawFurryHero(ctx, w.player, character, w.elapsed);
+
+      // 5. REAL-TIME 2D RAY-CASTING VISIBILITY POLYGONS (192 RAYS / FRAME!)
+      const px = w.player.x;
+      const py = w.player.y;
+      const halfConeRad = ((w.config.beamDeg * Math.PI) / 180) * 0.5;
+      const effectiveBeamRange = w.config.beamRange * (0.45 + 0.55 * w.flickerLevel);
+      const effectiveLanternRange = w.config.lanternRange * (0.72 + 0.28 * w.flickerLevel);
+
+      // Cast 128 directional flashlight cone rays
+      for (let i = 0; i < CONE_RAYS; i++) {
+        const t = i / (CONE_RAYS - 1);
+        const angle = w.player.aimAngle - halfConeRad + t * halfConeRad * 2;
+        castRayDDA(px, py, angle, effectiveBeamRange, w.wallGrid, w.conePoly[i]);
+      }
+
+      // Cast 64 full 360° personal lantern rays
+      for (let i = 0; i < LANTERN_RAYS; i++) {
+        const angle = (Math.PI * 2 * i) / LANTERN_RAYS;
+        castRayDDA(px, py, angle, effectiveLanternRange, w.wallGrid, w.lanternPoly[i]);
+      }
+
+      // 6. Compose Offscreen Dynamic Shadow Mask
+      if (lightCtx && lightCanvas) {
+        lightCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+        // During Power Orb golden radiance, lift the darkness smoothly across the whole maze!
+        let darkness = w.config.ambientDarkness;
+        if (w.powerTimer > 0) {
+          const fadeOut = w.powerTimer < 1.5 ? 1 - w.powerTimer / 1.5 : 0;
+          darkness = 0.14 + fadeOut * (w.config.ambientDarkness - 0.14);
+        }
+
+        lightCtx.globalCompositeOperation = 'source-over';
+        lightCtx.fillStyle = `rgba(4, 5, 16, ${darkness.toFixed(3)})`;
+        lightCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        // Cut out exact ray-traced light polygons so corridor walls cast razor-sharp shadows
+        lightCtx.globalCompositeOperation = 'destination-out';
+
+        const screenPx = OFFSET_X + px;
+        const screenPy = OFFSET_Y + py;
+
+        // 6a. Personal 360° Lantern Polygon
+        const lanternGrad = lightCtx.createRadialGradient(
+          screenPx,
+          screenPy,
+          8,
+          screenPx,
+          screenPy,
+          effectiveLanternRange
+        );
+        lanternGrad.addColorStop(0, 'rgba(0,0,0,0.96)');
+        lanternGrad.addColorStop(0.55, 'rgba(0,0,0,0.68)');
+        lanternGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+        lightCtx.fillStyle = lanternGrad;
+        lightCtx.beginPath();
+        for (let i = 0; i < LANTERN_RAYS; i++) {
+          const rx = OFFSET_X + w.lanternPoly[i].x;
+          const ry = OFFSET_Y + w.lanternPoly[i].y;
+          if (i === 0) lightCtx.moveTo(rx, ry);
+          else lightCtx.lineTo(rx, ry);
+        }
+        lightCtx.closePath();
+        lightCtx.fill();
+
+        // 6b. Directional Flashlight Cone Polygon
+        const beamGrad = lightCtx.createRadialGradient(
+          screenPx,
+          screenPy,
+          10,
+          screenPx,
+          screenPy,
+          effectiveBeamRange
+        );
+        const coreStrength = Math.min(1, 0.99 * w.flickerLevel + 0.12);
+        beamGrad.addColorStop(0, `rgba(0,0,0,${coreStrength.toFixed(2)})`);
+        beamGrad.addColorStop(0.62, `rgba(0,0,0,${(0.92 * w.flickerLevel).toFixed(2)})`);
+        beamGrad.addColorStop(0.88, `rgba(0,0,0,${(0.42 * w.flickerLevel).toFixed(2)})`);
+        beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+        lightCtx.fillStyle = beamGrad;
+        lightCtx.beginPath();
+        lightCtx.moveTo(screenPx, screenPy);
+        for (let i = 0; i < CONE_RAYS; i++) {
+          lightCtx.lineTo(OFFSET_X + w.conePoly[i].x, OFFSET_Y + w.conePoly[i].y);
+        }
+        lightCtx.closePath();
+        lightCtx.fill();
+
+        // 6c. Subtle distant glimmer cutouts for uncollected 🌟 Power Orbs
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (w.itemGrid[r * COLS + c] !== 2) continue;
+            const ox = OFFSET_X + c * TILE + TILE / 2;
+            const oy = OFFSET_Y + r * TILE + TILE / 2;
+            const orbGrad = lightCtx.createRadialGradient(ox, oy, 2, ox, oy, 30);
+            orbGrad.addColorStop(0, 'rgba(0,0,0,0.72)');
+            orbGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            lightCtx.fillStyle = orbGrad;
+            lightCtx.beginPath();
+            lightCtx.arc(ox, oy, 30, 0, Math.PI * 2);
+            lightCtx.fill();
+          }
+        }
+
+        lightCtx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(lightCanvas, 0, 0);
+      }
+
+      // 7. Volumetric Warm Flashlight Beam Tint + Floating Shimmering Dust Motes (Clipped to Ray Polygon!)
+      if (w.flickerLevel > 0.25) {
+        const screenPx = OFFSET_X + px;
+        const screenPy = OFFSET_Y + py;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(screenPx, screenPy);
+        for (let i = 0; i < CONE_RAYS; i++) {
+          ctx.lineTo(OFFSET_X + w.conePoly[i].x, OFFSET_Y + w.conePoly[i].y);
+        }
+        ctx.closePath();
+        ctx.clip();
+
+        // Subtle volumetric warm beam cone glow
+        const volGrad = ctx.createRadialGradient(
+          screenPx,
+          screenPy,
+          6,
+          screenPx,
+          screenPy,
+          effectiveBeamRange
+        );
+        const beamTintAlpha = (w.powerTimer > 0 ? 0.18 : 0.14) * w.flickerLevel;
+        volGrad.addColorStop(0, `rgba(255, 244, 196, ${beamTintAlpha.toFixed(3)})`);
+        volGrad.addColorStop(0.55, `rgba(254, 215, 128, ${(beamTintAlpha * 0.45).toFixed(3)})`);
+        volGrad.addColorStop(1, 'rgba(254, 215, 128, 0)');
+        ctx.fillStyle = volGrad;
+        ctx.fillRect(OFFSET_X, OFFSET_Y, MAZE_W, MAZE_H);
+
+        // Floating dust motes illuminated inside the flashlight beam!
+        for (const m of w.dustMotes) {
+          const shimmer = 0.35 + Math.sin(w.elapsed * 3.8 + m.phase) * 0.35;
+          ctx.fillStyle = `rgba(254, 243, 199, ${(shimmer * w.flickerLevel).toFixed(3)})`;
+          ctx.fillRect(OFFSET_X + m.x, OFFSET_Y + m.y, m.size, m.size);
+        }
+
+        ctx.restore();
+      }
+
+      // 8. Golden Power Orb Radiance Wash & Expanding Shockwave Ring
+      if (w.powerTimer > 0) {
+        const glowPulse = 0.09 + Math.sin(w.elapsed * 7) * 0.035;
+        ctx.fillStyle = `rgba(251, 191, 36, ${glowPulse.toFixed(3)})`;
+        ctx.fillRect(OFFSET_X, OFFSET_Y, MAZE_W, MAZE_H);
+      }
+      if (w.powerShockwave > 0) {
+        const radius = w.powerShockwave * 440;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${((1 - w.powerShockwave) * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 4 * (1 - w.powerShockwave) + 1;
+        ctx.beginPath();
+        ctx.arc(OFFSET_X + px, OFFSET_Y + py, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 9. Eerie Glowing Ghost Eyes Glinting in the Dark Shadows!
+      for (const g of w.ghosts) {
+        drawGhostEyesInShadow(ctx, g, w.player, w.powerTimer, w.elapsed);
+      }
+
+      // 10. Crisp Pixel Particles (above darkness so explosions pop vividly!)
+      for (const pt of w.particles) {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(
+          Math.round(OFFSET_X + pt.x - pt.size / 2),
+          Math.round(OFFSET_Y + pt.y - pt.size / 2),
+          Math.ceil(pt.size),
+          Math.ceil(pt.size)
+        );
+      }
+      ctx.globalAlpha = 1;
+
+      // 11. Floating Combo & Reward Popups (+200 -> +400 -> +800 -> +1600)
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const pop of w.popups) {
+        const alpha = Math.min(1, (pop.life / pop.maxLife) * 1.6);
+        const fontSize = Math.round(15 * pop.scale);
+        ctx.font = `900 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#09090b';
+        ctx.fillText(pop.text, OFFSET_X + pop.x + 2, OFFSET_Y + pop.y + 2);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, OFFSET_X + pop.x, OFFSET_Y + pop.y);
+      }
+      ctx.globalAlpha = 1;
+
+      // 12. Red damage vignette flash
+      if (w.hurtFlash > 0) {
+        ctx.fillStyle = `rgba(220, 38, 38, ${(w.hurtFlash * 0.35).toFixed(3)})`;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      }
+
+      ctx.restore();
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const w = worldRef.current;
+      const canvas = canvasRef.current;
+      if (w && canvas) {
+        stepSimulation(w, dt);
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          renderFrame(ctx, w);
+        }
+
+        hudSyncAccum += dt;
+        if (hudSyncAccum >= 0.12) {
+          hudSyncAccum = 0;
+          syncHudFromWorld(w);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, character, syncHudFromWorld]);
+
+  if (!open) return null;
+
+  const pelletsCollected = Math.max(0, hud.totalPellets - hud.pelletsLeft);
+  const progressPct =
+    hud.totalPellets > 0 ? Math.round((pelletsCollected / hud.totalPellets) * 100) : 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 sm:p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="实时 2D 光追手电筒 · 恐怖吃豆人"
+    >
+      <div className="relative flex w-full max-w-[920px] max-h-[96vh] flex-col overflow-hidden rounded-2xl border-2 border-indigo-500/40 bg-[#0b0d1b] text-slate-100 shadow-2xl">
+        {/* Top Arcade Header Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-500/25 bg-gradient-to-r from-[#141730] via-[#1a1333] to-[#141730] px-4 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-300">
+              <Ghost className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-amber-200">
+                  👻 2D 光追手电筒 · 恐怖吃豆人
+                </h2>
+                <span className="rounded-md border border-violet-400/40 bg-violet-500/20 px-2 py-0.5 text-[11px] font-bold text-violet-200">
+                  Stage {hud.stage} · {hud.stageName}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400">{hud.stageSubtitle}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-200">
+              <span>🍯</span>
+              <span>{honeyCoins}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleMute}
+              title={muted ? '开启音效 (M)' : '静音 (M)'}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-200 hover:border-indigo-400 hover:text-white transition-colors"
+            >
+              {muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-emerald-300" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={togglePause}
+              disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
+              title="暂停 / 继续 (Space)"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-200 hover:border-indigo-400 hover:text-white disabled:opacity-40 transition-colors"
+            >
+              {hud.phase === 'paused' ? <Play className="h-4 w-4 text-amber-300" /> : <Pause className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              title="关闭 (Esc)"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/30 transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Live Telemetry Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-b border-slate-800/90 bg-[#0f1226] px-4 py-2 text-xs">
+          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
+            <span className="text-slate-400">得分</span>
+            <span className="font-mono font-extrabold text-amber-300">{hud.score}</span>
+          </div>
+          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
+            <span className="flex items-center gap-1 text-slate-400">
+              <Trophy className="h-3.5 w-3.5 text-yellow-400" />
+              最高
+            </span>
+            <span className="font-mono font-bold text-yellow-200">{hud.bestScore}</span>
+          </div>
+          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
+            <span className="text-slate-400">生命</span>
+            <span className="flex items-center gap-0.5">
+              {[0, 1, 2].map((idx) => (
+                <Heart
+                  key={idx}
+                  className={`h-3.5 w-3.5 ${
+                    idx < hud.lives ? 'fill-rose-500 text-rose-400' : 'text-slate-700'
+                  }`}
+                />
+              ))}
+            </span>
+          </div>
+          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
+            <span className="flex items-center gap-1 text-slate-400">
+              <Flashlight className="h-3.5 w-3.5 text-amber-300" />
+              光锥
+            </span>
+            <span className="font-mono font-bold text-sky-300">
+              {hud.beamDeg}°{hud.flickerEnabled ? ' ⚡' : ''}
+            </span>
+          </div>
+          <div className="col-span-2 sm:col-span-1 flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1">
+            <span className="text-slate-400">星豆</span>
+            <span className="font-mono font-bold text-emerald-300">
+              {pelletsCollected}/{hud.totalPellets} ({progressPct}%)
+            </span>
+          </div>
+        </div>
+
+        {/* Main 840x560 Ray-Traced Canvas Viewport */}
+        <div className="relative flex flex-1 items-center justify-center bg-[#04050d] p-2 sm:p-3 overflow-hidden">
+          <div className="relative w-full max-w-[840px] aspect-[3/2] overflow-hidden rounded-xl border-2 border-indigo-500/35 bg-[#05060f]">
+            <canvas
+              ref={canvasRef}
+              width={CANVAS_W}
+              height={CANVAS_H}
+              className="h-full w-full block"
+              style={{ imageRendering: 'pixelated' }}
+            />
+
+            {/* Active Power Orb Golden Radiance Bar */}
+            {hud.powerTimer > 0 && hud.phase === 'playing' && (
+              <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full border border-amber-300/60 bg-amber-950/85 px-3 py-1">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300 animate-pulse" />
+                <span className="text-[11px] font-extrabold text-amber-200">
+                  星光充能 · 追咬影鬼！
+                </span>
+                <div className="h-2 w-24 overflow-hidden rounded-full bg-amber-950 border border-amber-500/40">
+                  <div
+                    className="h-full bg-gradient-to-r from-amber-400 to-yellow-200 transition-all duration-100"
+                    style={{ width: `${Math.min(100, (hud.powerTimer / POWER_DURATION) * 100)}%` }}
+                  />
+                </div>
+                <span className="font-mono text-[11px] font-bold text-amber-100">
+                  {hud.powerTimer.toFixed(1)}s
+                </span>
+              </div>
+            )}
+
+            {/* Ready / Start Overlay */}
+            {hud.phase === 'ready' && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/78 p-4 text-center backdrop-blur-[2px]">
+                <div className="max-w-lg rounded-2xl border border-indigo-400/40 bg-[#10142a]/95 p-5 shadow-2xl">
+                  <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-200">
+                    <Flashlight className="h-3.5 w-3.5" />
+                    192 束实时 2D 光追射线 · 真实墙体动态投影
+                  </div>
+                  <h3 className="text-xl sm:text-2xl font-black text-white">
+                    手电筒恐怖吃豆人
+                  </h3>
+                  <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    带着你的专属像素手电筒潜入幽暗迷宫！墙壁会投下锐利实时阴影，
+                    暗影中闪烁的<span className="text-rose-400 font-bold">红/紫鬼眼</span>正在悄悄靠近……
+                    吃掉 <span className="text-amber-300 font-bold">🌟 星光能量球</span> 点亮全图，反杀影鬼赢取连击高分与丰厚蜜罐币！
+                  </p>
+
+                  {/* 5-Stage Reward Curve Preview */}
+                  <div className="mt-3.5 grid grid-cols-5 gap-1.5 text-[10px] sm:text-[11px]">
+                    {[
+                      { s: 'S1', name: '微光走廊', cone: '135°', coin: '+25🍯' },
+                      { s: 'S2', name: '迷雾回廊', cone: '118°', coin: '+40🍯' },
+                      { s: 'S3', name: '午夜迷宫', cone: '104°', coin: '+60🍯' },
+                      { s: 'S4', name: '猩红地窖', cone: '92°⚡', coin: '+85🍯' },
+                      { s: 'S5+', name: '暗影深渊', cone: '84°⚡', coin: '+110🍯' },
+                    ].map((item) => (
+                      <div
+                        key={item.s}
+                        className="rounded-lg border border-indigo-500/25 bg-indigo-950/45 px-1.5 py-1.5"
+                      >
+                        <div className="font-black text-indigo-200">{item.s}</div>
+                        <div className="truncate text-slate-300">{item.name}</div>
+                        <div className="font-mono text-sky-300">{item.cone}</div>
+                        <div className="font-bold text-amber-300">{item.coin}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      const w = worldRef.current;
+                      if (w) {
+                        w.phase = 'playing';
+                        syncHudFromWorld(w);
+                      }
+                    }}
+                    className="mt-4 inline-flex items-center gap-2 rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-2.5 text-sm font-black text-slate-950 hover:from-amber-400 hover:to-orange-400 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Play className="h-4 w-4 fill-slate-950" />
+                    开启光追探险 (WASD / 方向键)
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Paused Overlay */}
+            {hud.phase === 'paused' && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/75 backdrop-blur-[2px]">
+                <div className="rounded-2xl border border-indigo-400/40 bg-[#10142a]/95 px-7 py-5 text-center">
+                  <div className="text-lg font-black text-amber-200">⏸️ 探险已暂停</div>
+                  <p className="mt-1 text-xs text-slate-400">影鬼们正屏息躲在阴影里等你回来……</p>
+                  <div className="mt-4 flex items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={togglePause}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 cursor-pointer"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-slate-950" />
+                      继续游戏
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        initFreshGame(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      重新开始
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Stage Clear Overlay */}
+            {hud.phase === 'stageClear' && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/78 p-4 backdrop-blur-[2px]">
+                <div className="max-w-md rounded-2xl border-2 border-amber-400/50 bg-[#131731]/95 px-6 py-5 text-center shadow-2xl">
+                  <div className="text-xs font-bold uppercase tracking-widest text-amber-300">
+                    Stage {hud.stage} Cleared!
+                  </div>
+                  <h3 className="mt-1 text-2xl font-black text-white">
+                    ✨ {hud.stageName} 通关！
+                  </h3>
+                  <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-amber-400/45 bg-amber-500/20 px-4 py-2 text-base font-black text-amber-200">
+                    <span>通关奖励已入账</span>
+                    <span className="text-amber-300">+{hud.lastStageReward} 🍯</span>
+                  </div>
+                  <p className="mt-2.5 text-xs text-slate-300">
+                    下一关：<span className="font-bold text-violet-300">{getStageConfig(hud.stage + 1).name}</span> —{' '}
+                    {getStageConfig(hud.stage + 1).subtitle}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={advanceToNextStage}
+                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-6 py-2.5 text-sm font-black text-slate-950 hover:from-emerald-300 hover:to-teal-300 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    进入 Stage {hud.stage + 1} (Space)
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Game Over Overlay */}
+            {hud.phase === 'gameover' && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/82 p-4 backdrop-blur-[2px]">
+                <div className="w-full max-w-md rounded-2xl border-2 border-rose-500/45 bg-[#161024]/95 px-6 py-5 text-center shadow-2xl">
+                  <div className="text-3xl">👻</div>
+                  <h3 className="mt-1 text-2xl font-black text-rose-300">手电筒熄灭了…</h3>
+                  <p className="mt-1 text-xs text-slate-400">
+                    你止步于 Stage {hud.stage} · {hud.stageName}
+                  </p>
+
+                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+                      <div className="text-slate-400">本局得分</div>
+                      <div className="mt-0.5 font-mono text-lg font-black text-amber-300">
+                        {hud.score}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+                      <div className="text-slate-400">历史最高</div>
+                      <div className="mt-0.5 font-mono text-lg font-black text-yellow-200">
+                        {hud.bestScore}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+                      <div className="text-slate-400">吞噬影鬼</div>
+                      <div className="mt-0.5 font-mono text-base font-black text-sky-300">
+                        {hud.ghostsEatenTotal} 只
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5">
+                      <div className="text-amber-200/80">本局蜜罐币</div>
+                      <div className="mt-0.5 font-mono text-base font-black text-amber-300">
+                        +{hud.coinsEarnedRun} 🍯
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        initFreshGame(true);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-5 py-2.5 text-sm font-black text-slate-950 hover:from-amber-300 hover:to-orange-300 active:scale-95 transition-all cursor-pointer"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      再来一局 (Space)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onClose();
+                      }}
+                      className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                    >
+                      返回小镇
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom Controls + Mobile / Clickable D-Pad */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-500/25 bg-[#0f1226] px-4 py-2.5">
+          <div className="flex flex-col gap-1 text-[11px] text-slate-400">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
+                WASD / ↑↓←→
+              </span>
+              <span>丝滑预输入转向</span>
+              <span className="text-slate-600">•</span>
+              <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
+                Space
+              </span>
+              <span>暂停</span>
+              {hud.warpOpen && (
+                <>
+                  <span className="text-slate-600">•</span>
+                  <span className="font-bold text-violet-300">«» 左右时空隧道已连通</span>
+                </>
+              )}
+            </div>
+            <div className="text-slate-500">
+              🌟 吃下星光能量球后 7 秒内可反杀影鬼，连击奖励 +200 → +400 → +800 → +1600！
+            </div>
+          </div>
+
+          {/* Clickable / Touch On-Screen D-Pad */}
+          <div className="flex items-center gap-1.5 select-none">
+            <div className="grid grid-cols-3 gap-1">
+              <div />
+              <button
+                type="button"
+                aria-label="向上移动"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  queueDirection('up');
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-400/35 bg-indigo-950/80 text-indigo-200 hover:bg-indigo-800/80 active:scale-95 transition-transform cursor-pointer"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+              <div />
+              <button
+                type="button"
+                aria-label="向左移动"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  queueDirection('left');
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-400/35 bg-indigo-950/80 text-indigo-200 hover:bg-indigo-800/80 active:scale-95 transition-transform cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="向下移动"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  queueDirection('down');
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-400/35 bg-indigo-950/80 text-indigo-200 hover:bg-indigo-800/80 active:scale-95 transition-transform cursor-pointer"
+              >
+                <ArrowDown className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="向右移动"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  queueDirection('right');
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-400/35 bg-indigo-950/80 text-indigo-200 hover:bg-indigo-800/80 active:scale-95 transition-transform cursor-pointer"
+              >
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

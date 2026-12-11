@@ -1,0 +1,1251 @@
+/**
+ * Unified Global Achievements & Claimable Honey Coin Rewards system for
+ * 《东东的小屋》 (24 achievements across Leisure Life, Dungeon Roguelike,
+ * Lying Flat Dormitory, and Arcade Mastery).
+ *
+ * Reads live progress directly from each subsystem's persistent state and
+ * stores claimed achievement IDs in `localStorage` under
+ * `'dongdong_claimed_ach_v1'`, depositing rewards into the unified Town Honey
+ * Coin wallet via `addTownHoneyCoins()`.
+ */
+
+import { loadExplorationProgress } from './character';
+import { loadDiscoveredRelics } from './dungeonRelics';
+import { loadFarmSave } from './farmState';
+import { loadLyingFlatSave } from './lyingFlatTypes';
+import { loadTreasureHuntState } from './townTreasureHunt';
+import { loadFlowerGarden } from './flowerGarden';
+import {
+  addTownHoneyCoins,
+  getTownHoneyCoins,
+  loadTownMeta,
+} from './townEconomy';
+
+// ---------------------------------------------------------------------------
+// 1. Public Types & Storage Constants
+// ---------------------------------------------------------------------------
+
+export type AchievementCategory = 'life' | 'dungeon' | 'dorm' | 'arcade';
+
+export interface TownAchievementDef {
+  id: string;
+  category: AchievementCategory;
+  emoji: string;
+  title: string;
+  desc: string;
+  rewardCoins: number;
+  target: number;
+  getProgress: () => number;
+}
+
+export interface AchievementCategoryMeta {
+  readonly id: AchievementCategory;
+  readonly label: string;
+  readonly emoji: string;
+  readonly accent: string;
+  readonly badgeBg: string;
+  readonly badgeText: string;
+  readonly badgeBorder: string;
+}
+
+export interface AchievementSummary {
+  total: number;
+  unlocked: number;
+  claimed: number;
+  unclaimedReady: number;
+  unclaimedCoins: number;
+}
+
+export interface AchievementStatus {
+  def: TownAchievementDef;
+  progress: number;
+  clampedProgress: number;
+  pct: number;
+  unlocked: boolean;
+  claimed: boolean;
+  claimable: boolean;
+}
+
+export interface ClaimAchievementResult {
+  ok: boolean;
+  alreadyClaimed?: boolean;
+  notUnlocked?: boolean;
+  notFound?: boolean;
+  achievement?: TownAchievementDef;
+  coinsEarned: number;
+  coinsTotal: number;
+  claimedIds: string[];
+}
+
+export interface ClaimAllAchievementsResult {
+  claimedCount: number;
+  coinsEarned: number;
+  coinsTotal: number;
+  claimedIds: string[];
+  newlyClaimedIds: string[];
+}
+
+export const CLAIMED_ACHIEVEMENTS_STORAGE_KEY = 'dongdong_claimed_ach_v1';
+
+const HOLLOW_SAVE_STORAGE_KEY = 'dongdong_hollow_save_v1';
+const SKYRUNNER_BEST_STORAGE_KEY = 'dongdong_skyrunner3d_best_v1';
+const MINESWEEPER_BEST_STORAGE_KEY = 'dongdong_minesweeper_best_v1';
+const RHYTHM_BEST_STORAGE_KEY = 'dongdong_rhythm_best_v1';
+const BREAKOUT_BEST_STORAGE_KEY = 'dongdong_breakout_best_v1';
+const GOMOKU_STATS_STORAGE_KEY = 'dongdong_gomoku_stats_v1';
+const FURRY2048_BEST_STORAGE_KEY = 'dongdong_furry2048_best_v1';
+const NEONSNAKE_BEST_STORAGE_KEY = 'dongdong_neonsnake_best_v1';
+const GALAGA_BEST_STORAGE_KEY = 'dongdong_galaga_best_v1';
+const TETRIS_BEST_STORAGE_KEY = 'dongdong_tetris_best_v1';
+const PHOTO_ALBUM_STORAGE_KEY = 'dongdong_photo_album_v1';
+const COOKING_STORAGE_KEY = 'dongdong_cooking_v1';
+const ARCHERY_BEST_STORAGE_KEY = 'dongdong_archery_best_v1';
+const MONOPOLY_BEST_STORAGE_KEY = 'dongdong_monopoly_best_v1';
+const WHACK_BEST_STORAGE_KEY = 'dongdong_whack_best_v1';
+const MAHJONG_BEST_STORAGE_KEY = 'dongdong_mahjong_best_v1';
+const RACER_BEST_STORAGE_KEY = 'dongdong_racer_best_v1';
+const CSQUIZ_BEST_STORAGE_KEY = 'dongdong_csquiz_best_v1';
+const BUBBLE_BEST_STORAGE_KEY = 'dongdong_bubble_best_v1';
+
+export const ACHIEVEMENT_CATEGORIES: readonly AchievementCategoryMeta[] = [
+  {
+    id: 'life',
+    label: '休闲生活',
+    emoji: '🏡',
+    accent: '#22c55e',
+    badgeBg: 'rgba(22, 163, 74, 0.16)',
+    badgeText: '#15803d',
+    badgeBorder: 'rgba(22, 163, 74, 0.42)',
+  },
+  {
+    id: 'dungeon',
+    label: '地牢肉鸽',
+    emoji: '⚔️',
+    accent: '#a855f7',
+    badgeBg: 'rgba(147, 51, 234, 0.14)',
+    badgeText: '#7e22ce',
+    badgeBorder: 'rgba(147, 51, 234, 0.38)',
+  },
+  {
+    id: 'dorm',
+    label: '躺平宿舍',
+    emoji: '🌙',
+    accent: '#6366f1',
+    badgeBg: 'rgba(79, 70, 229, 0.14)',
+    badgeText: '#4338ca',
+    badgeBorder: 'rgba(79, 70, 229, 0.38)',
+  },
+  {
+    id: 'arcade',
+    label: '游艺大师',
+    emoji: '🕹️',
+    accent: '#f59e0b',
+    badgeBg: 'rgba(217, 119, 6, 0.16)',
+    badgeText: '#b45309',
+    badgeBorder: 'rgba(217, 119, 6, 0.42)',
+  },
+] as const;
+
+export const ACHIEVEMENT_CATEGORY_MAP: Readonly<
+  Record<AchievementCategory, AchievementCategoryMeta>
+> = {
+  life: ACHIEVEMENT_CATEGORIES[0],
+  dungeon: ACHIEVEMENT_CATEGORIES[1],
+  dorm: ACHIEVEMENT_CATEGORIES[2],
+  arcade: ACHIEVEMENT_CATEGORIES[3],
+};
+
+// ---------------------------------------------------------------------------
+// 2. Safe Live Progress Readers
+// ---------------------------------------------------------------------------
+
+interface HollowSaveSnapshot {
+  bossDefeated: boolean;
+}
+
+function readHollowSaveSnapshot(): HollowSaveSnapshot {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { bossDefeated: false };
+    }
+    const raw = window.localStorage.getItem(HOLLOW_SAVE_STORAGE_KEY);
+    if (!raw) return { bossDefeated: false };
+    const parsed = JSON.parse(raw) as Partial<HollowSaveSnapshot> | null;
+    if (!parsed || typeof parsed !== 'object') {
+      return { bossDefeated: false };
+    }
+    return { bossDefeated: Boolean(parsed.bossDefeated) };
+  } catch {
+    return { bossDefeated: false };
+  }
+}
+
+function readSkyRunnerBestDistance(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(SKYRUNNER_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const asNum = Number(raw);
+    if (Number.isFinite(asNum) && asNum > 0) {
+      return Math.floor(asNum);
+    }
+    const parsed = JSON.parse(raw) as { bestDistance?: unknown } | null;
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof parsed.bestDistance === 'number' &&
+      Number.isFinite(parsed.bestDistance)
+    ) {
+      return Math.max(0, Math.floor(parsed.bestDistance));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+interface MinesweeperBestSnapshot {
+  easy?: number;
+  medium?: number;
+  hard?: number;
+  nightmare?: number;
+}
+
+function readMinesweeperBestSnapshot(): MinesweeperBestSnapshot {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return {};
+    const raw = window.localStorage.getItem(MINESWEEPER_BEST_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: MinesweeperBestSnapshot = {};
+    for (const key of ['easy', 'medium', 'hard', 'nightmare'] as const) {
+      const val = parsed[key];
+      if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+        out[key] = val;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function getFarmHarvestTotal(): number {
+  const metaHarvests = loadTownMeta().farmHarvests;
+  const farmHarvests = loadFarmSave().totalHarvested;
+  return Math.max(metaHarvests, farmHarvests);
+}
+
+function getTotalFishCaught(): number {
+  const caughtMap = loadTownMeta().caughtFish;
+  return Object.values(caughtMap).reduce((sum, count) => sum + Math.max(0, count), 0);
+}
+
+function getUniqueFishCount(): number {
+  const caughtMap = loadTownMeta().caughtFish;
+  return Object.values(caughtMap).filter((count) => count > 0).length;
+}
+
+function getUniqueGachaCount(): number {
+  const ownedMap = loadTownMeta().gachaOwned;
+  return Object.values(ownedMap).filter((count) => count > 0).length;
+}
+
+function readRhythmClearedCount(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(RHYTHM_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== 'object') return 0;
+    return Object.keys(parsed).length;
+  } catch {
+    return 0;
+  }
+}
+
+function readBreakoutMaxStage(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(BREAKOUT_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { maxStage?: unknown } | null;
+    if (parsed && typeof parsed.maxStage === 'number' && Number.isFinite(parsed.maxStage)) {
+      return Math.max(0, Math.floor(parsed.maxStage));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readGomokuTotalWins(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(GOMOKU_STATS_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { wins?: unknown } | null;
+    if (parsed && typeof parsed.wins === 'number' && Number.isFinite(parsed.wins)) {
+      return Math.max(0, Math.floor(parsed.wins));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readFurry2048BestTile(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(FURRY2048_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { highestTile?: unknown; bestTile?: unknown } | null;
+    const val = parsed?.highestTile ?? parsed?.bestTile;
+    if (typeof val === 'number' && Number.isFinite(val)) return Math.max(0, Math.floor(val));
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readNeonSnakeMaxLen(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(NEONSNAKE_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as Record<string, { maxLength?: unknown }> | null;
+    if (!parsed || typeof parsed !== 'object') return 0;
+    let best = 0;
+    for (const entry of Object.values(parsed)) {
+      if (entry && typeof entry.maxLength === 'number' && Number.isFinite(entry.maxLength)) {
+        best = Math.max(best, Math.floor(entry.maxLength));
+      }
+    }
+    return best;
+  } catch {
+    return 0;
+  }
+}
+
+function readGalagaMaxWave(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(GALAGA_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { maxWave?: unknown } | null;
+    if (parsed && typeof parsed.maxWave === 'number' && Number.isFinite(parsed.maxWave)) {
+      return Math.max(0, Math.floor(parsed.maxWave));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readTetrisMaxLines(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(TETRIS_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { maxLines?: unknown } | null;
+    if (parsed && typeof parsed.maxLines === 'number' && Number.isFinite(parsed.maxLines)) {
+      return Math.max(0, Math.floor(parsed.maxLines));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readPhotoAlbumCount(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(PHOTO_ALBUM_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readTotalCookedDishes(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(COOKING_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { totalCooked?: unknown } | null;
+    if (parsed && typeof parsed.totalCooked === 'number' && Number.isFinite(parsed.totalCooked)) {
+      return Math.max(0, Math.floor(parsed.totalCooked));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readArcheryBestBullseyes(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(ARCHERY_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { bestBullseyes?: unknown } | null;
+    if (parsed && typeof parsed.bestBullseyes === 'number' && Number.isFinite(parsed.bestBullseyes)) {
+      return Math.max(0, Math.floor(parsed.bestBullseyes));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readMonopolyWins(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(MONOPOLY_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { wins?: unknown } | null;
+    if (parsed && typeof parsed.wins === 'number' && Number.isFinite(parsed.wins)) {
+      return Math.max(0, Math.floor(parsed.wins));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readWhackBestCombo(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(WHACK_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { bestCombo?: unknown } | null;
+    if (parsed && typeof parsed.bestCombo === 'number' && Number.isFinite(parsed.bestCombo)) {
+      return Math.max(0, Math.floor(parsed.bestCombo));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readMahjongClears(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(MAHJONG_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as Record<string, { clears?: unknown }> | null;
+    if (!parsed || typeof parsed !== 'object') return 0;
+    let total = 0;
+    for (const entry of Object.values(parsed)) {
+      if (entry && typeof entry.clears === 'number' && Number.isFinite(entry.clears)) {
+        total += Math.max(0, Math.floor(entry.clears));
+      }
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
+function readRacerFinishedTracks(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(RACER_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as Record<string, { bestTime?: unknown }> | null;
+    if (!parsed || typeof parsed !== 'object') return 0;
+    return Object.values(parsed).filter((e) => e && typeof e.bestTime === 'number' && e.bestTime > 0).length;
+  } catch {
+    return 0;
+  }
+}
+
+function readCsQuizTotalCorrect(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(CSQUIZ_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { totalCorrect?: unknown } | null;
+    if (parsed && typeof parsed.totalCorrect === 'number' && Number.isFinite(parsed.totalCorrect)) {
+      return Math.max(0, Math.floor(parsed.totalCorrect));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readBubbleMaxStage(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(BUBBLE_BEST_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { maxStage?: unknown } | null;
+    if (parsed && typeof parsed.maxStage === 'number' && Number.isFinite(parsed.maxStage)) {
+      return Math.max(0, Math.floor(parsed.maxStage));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. 24 Global Achievements (6 per Category)
+// ---------------------------------------------------------------------------
+
+export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
+  // ==================== 🏡 休闲生活 (life, 6) ====================
+  {
+    id: 'life_first_harvest',
+    category: 'life',
+    emoji: '🍓',
+    title: '初次丰收',
+    desc: '在像素农场成功收获你的第 1 份成熟作物。',
+    rewardCoins: 15,
+    target: 1,
+    getProgress: () => getFarmHarvestTotal(),
+  },
+  {
+    id: 'life_farm_tycoon',
+    category: 'life',
+    emoji: '🌾',
+    title: '农场大亨',
+    desc: '累计在像素农场收获 10 次香甜作物。',
+    rewardCoins: 40,
+    target: 10,
+    getProgress: () => getFarmHarvestTotal(),
+  },
+  {
+    id: 'life_auto_sprinkler',
+    category: 'life',
+    emoji: '💦',
+    title: '自动农业',
+    desc: '在像素农场购置永久自动洒水器，解放双手。',
+    rewardCoins: 35,
+    target: 1,
+    getProgress: () => (loadFarmSave().hasSprinkler ? 1 : 0),
+  },
+  {
+    id: 'life_fishing_novice',
+    category: 'life',
+    emoji: '🎣',
+    title: '钓鱼新手',
+    desc: '在绒溪鱼塘甩竿并成功钓起第 1 条像素鱼。',
+    rewardCoins: 15,
+    target: 1,
+    getProgress: () => getTotalFishCaught(),
+  },
+  {
+    id: 'life_fish_codex',
+    category: 'life',
+    emoji: '🐠',
+    title: '鱼塘图鉴家',
+    desc: '在绒溪鱼塘收集并点亮 5 种不同鱼类图鉴。',
+    rewardCoins: 45,
+    target: 5,
+    getProgress: () => getUniqueFishCount(),
+  },
+  {
+    id: 'life_hotspring_regular',
+    category: 'life',
+    emoji: '♨️',
+    title: '温泉常客',
+    desc: '在樱花温泉享受 2 次雾气氤氲的疗愈泡汤。',
+    rewardCoins: 25,
+    target: 2,
+    getProgress: () => loadTownMeta().hotSpringSoaks,
+  },
+  {
+    id: 'life_starlight_treasure',
+    category: 'life',
+    emoji: '🗺️',
+    title: '星穹寻宝大师',
+    desc: '集齐四地星穹铭文线索，成功解开第二章星穹秘宝机关。',
+    rewardCoins: 60,
+    target: 1,
+    getProgress: () => (loadTreasureHuntState().solved ? 1 : 0),
+  },
+  {
+    id: 'life_flower_hybridist',
+    category: 'life',
+    emoji: '🌺',
+    title: '温室杂交花匠',
+    desc: '在阳光花房杂交温室成功点亮 4 种不同像素花卉图鉴。',
+    rewardCoins: 35,
+    target: 4,
+    getProgress: () => loadFlowerGarden().discovered.length,
+  },
+  {
+    id: 'life_pixel_photographer',
+    category: 'life',
+    emoji: '📸',
+    title: '小镇留念摄影师',
+    desc: '使用像素拍立得相机抓拍并保存第 1 张留念照片至小镇相册。',
+    rewardCoins: 20,
+    target: 1,
+    getProgress: () => readPhotoAlbumCount(),
+  },
+  {
+    id: 'life_pixel_chef',
+    category: 'life',
+    emoji: '🍳',
+    title: '绒炉暖心大厨',
+    desc: '在像素烹饪厨房成功烹制并出锅第 1 道美味像素料理。',
+    rewardCoins: 25,
+    target: 1,
+    getProgress: () => readTotalCookedDishes(),
+  },
+
+  // ==================== ⚔️ 地牢肉鸽 (dungeon, 6) ====================
+  {
+    id: 'dungeon_first_relic',
+    category: 'dungeon',
+    emoji: '🔮',
+    title: '遗物初见',
+    desc: '在地牢肉鸽冒险中拾取并点亮第 1 件奇珍遗物。',
+    rewardCoins: 20,
+    target: 1,
+    getProgress: () => loadDiscoveredRelics().length,
+  },
+  {
+    id: 'dungeon_relic_collector',
+    category: 'dungeon',
+    emoji: '👑',
+    title: '遗物收藏家',
+    desc: '累计发掘并点亮 5 件不同地牢肉鸽遗物图鉴。',
+    rewardCoins: 55,
+    target: 5,
+    getProgress: () => loadDiscoveredRelics().length,
+  },
+  {
+    id: 'dungeon_dressup_star',
+    category: 'dungeon',
+    emoji: '🎀',
+    title: '换装达人',
+    desc: '在角色工坊为你的福瑞冒险者定制过专属造型。',
+    rewardCoins: 15,
+    target: 1,
+    getProgress: () => (loadExplorationProgress().includes('dressup') ? 1 : 0),
+  },
+  {
+    id: 'dungeon_pet_bond',
+    category: 'dungeon',
+    emoji: '🐾',
+    title: '萌宠知音',
+    desc: '在小屋中与你的专属像素萌宠完成暖心互动。',
+    rewardCoins: 15,
+    target: 1,
+    getProgress: () => (loadExplorationProgress().includes('pet') ? 1 : 0),
+  },
+  {
+    id: 'dungeon_knowledge_seeker',
+    category: 'dungeon',
+    emoji: '📚',
+    title: '知识探索者',
+    desc: '探索小屋书架或书桌，翻阅珍藏的知识档案。',
+    rewardCoins: 20,
+    target: 1,
+    getProgress: () => {
+      const explored = loadExplorationProgress();
+      return explored.includes('bookshelf') || explored.includes('desk') ? 1 : 0;
+    },
+  },
+  {
+    id: 'dungeon_abyss_conqueror',
+    category: 'dungeon',
+    emoji: '⚔️',
+    title: '深渊征服者',
+    desc: '勇敢踏入神秘地牢秘境，或成功击败深渊首领。',
+    rewardCoins: 60,
+    target: 1,
+    getProgress: () => {
+      const hollow = readHollowSaveSnapshot();
+      const explored = loadExplorationProgress();
+      return hollow.bossDefeated || explored.includes('dungeon') ? 1 : 0;
+    },
+  },
+
+  // ==================== 🌙 躺平宿舍 (dorm, 6) ====================
+  {
+    id: 'dorm_midnight_survivor',
+    category: 'dorm',
+    emoji: '🌙',
+    title: '午夜幸存者',
+    desc: '在《躺平发育：猛鬼宿舍》中赢下第 1 场胜利。',
+    rewardCoins: 25,
+    target: 1,
+    getProgress: () => loadLyingFlatSave().wins,
+  },
+  {
+    id: 'dorm_warden_slayer',
+    category: 'dorm',
+    emoji: '🛡️',
+    title: '宿管战神',
+    desc: '在《躺平发育：猛鬼宿舍》中累计赢下 3 场胜利。',
+    rewardCoins: 60,
+    target: 3,
+    getProgress: () => loadLyingFlatSave().wins,
+  },
+  {
+    id: 'dorm_wave_defender',
+    category: 'dorm',
+    emoji: '⚡',
+    title: '狂潮抵御者',
+    desc: '在猛鬼宿舍坚守防线，最高波次达到第 2 波及以上。',
+    rewardCoins: 30,
+    target: 2,
+    getProgress: () => loadLyingFlatSave().bestWave,
+  },
+  {
+    id: 'dorm_honey_collector',
+    category: 'dorm',
+    emoji: '🍯',
+    title: '蜜罐收藏家',
+    desc: '全站通用蜜罐币余额达到 100 枚。',
+    rewardCoins: 30,
+    target: 100,
+    getProgress: () => loadLyingFlatSave().honeyCoins,
+  },
+  {
+    id: 'dorm_shop_upgrader',
+    category: 'dorm',
+    emoji: '🔧',
+    title: '宿舍强化师',
+    desc: '在蜜罐币商店累计购买 2 级永久宿舍强化属性。',
+    rewardCoins: 35,
+    target: 2,
+    getProgress: () => {
+      const save = loadLyingFlatSave();
+      return (
+        save.startGoldLv +
+        save.doorArmorLv +
+        save.turretHasteLv +
+        save.powerBoostLv
+      );
+    },
+  },
+  {
+    id: 'dorm_gacha_player',
+    category: 'dorm',
+    emoji: '🎁',
+    title: '扭蛋玩家',
+    desc: '在福瑞夜市转动扭蛋机至少 1 次，开启收藏之旅。',
+    rewardCoins: 20,
+    target: 1,
+    getProgress: () => {
+      const meta = loadTownMeta();
+      const uniqueOwned = getUniqueGachaCount();
+      return Math.max(meta.gachaSpins, uniqueOwned >= 4 ? 1 : 0);
+    },
+  },
+
+  // ==================== 🕹️ 游艺大师 (arcade, 6) ====================
+  {
+    id: 'arcade_sky_takeoff',
+    category: 'arcade',
+    emoji: '🚀',
+    title: '星穹起飞',
+    desc: '在 3D 星穹跑酷中单局冲刺突破 100 米。',
+    rewardCoins: 20,
+    target: 100,
+    getProgress: () => readSkyRunnerBestDistance(),
+  },
+  {
+    id: 'arcade_sky_ace',
+    category: 'arcade',
+    emoji: '🌠',
+    title: '星穹王牌',
+    desc: '在 3D 星穹跑酷中单局冲刺突破 500 米。',
+    rewardCoins: 55,
+    target: 500,
+    getProgress: () => readSkyRunnerBestDistance(),
+  },
+  {
+    id: 'arcade_minesweeper_rookie',
+    category: 'arcade',
+    emoji: '🚩',
+    title: '扫雷新星',
+    desc: '在福瑞扫雷中任意难度成功清盘通关一次。',
+    rewardCoins: 20,
+    target: 1,
+    getProgress: () =>
+      Object.keys(readMinesweeperBestSnapshot()).length > 0 ? 1 : 0,
+  },
+  {
+    id: 'arcade_minesweeper_expert',
+    category: 'arcade',
+    emoji: '💣',
+    title: '扫雷专家',
+    desc: '在福瑞扫雷通关森林探险（中级）或更高难度。',
+    rewardCoins: 45,
+    target: 1,
+    getProgress: () => {
+      const pb = readMinesweeperBestSnapshot();
+      return pb.medium || pb.hard || pb.nightmare ? 1 : 0;
+    },
+  },
+  {
+    id: 'arcade_gacha_connoisseur',
+    category: 'arcade',
+    emoji: '🧸',
+    title: '扭蛋鉴赏家',
+    desc: '在福瑞夜市扭蛋机集齐 5 款不同限定公仔纪念品。',
+    rewardCoins: 50,
+    target: 5,
+    getProgress: () => getUniqueGachaCount(),
+  },
+  {
+    id: 'arcade_master_stargazer',
+    category: 'arcade',
+    emoji: '🔭',
+    title: '满星观星者',
+    desc: '在樱花温泉天文台累计点亮 6 座星辰星座图鉴。',
+    rewardCoins: 50,
+    target: 6,
+    getProgress: () => loadTownMeta().discoveredStars.length,
+  },
+  {
+    id: 'arcade_rhythm_star',
+    category: 'arcade',
+    emoji: '🎵',
+    title: '像素节奏之星',
+    desc: '在《福瑞像素节奏大师》中完整演奏通关任意 1 首曲目。',
+    rewardCoins: 25,
+    target: 1,
+    getProgress: () => readRhythmClearedCount(),
+  },
+  {
+    id: 'arcade_neon_breaker',
+    category: 'arcade',
+    emoji: '🧱',
+    title: '霓虹破壁者',
+    desc: '在《霓虹像素打砖块》中突破至第 2 关或更高关卡。',
+    rewardCoins: 25,
+    target: 2,
+    getProgress: () => readBreakoutMaxStage(),
+  },
+  {
+    id: 'arcade_gomoku_victor',
+    category: 'arcade',
+    emoji: '♟️',
+    title: '星辰棋坛新星',
+    desc: '在《福瑞星辰五子棋》中击败任意一位福瑞棋手取得首胜。',
+    rewardCoins: 30,
+    target: 1,
+    getProgress: () => readGomokuTotalWins(),
+  },
+  {
+    id: 'arcade_furry2048_wolf',
+    category: 'arcade',
+    emoji: '🐺',
+    title: '萌宠进化大师',
+    desc: '在《福瑞萌宠 2048》中成功合成出 256 极光雪狼或更高阶萌宠。',
+    rewardCoins: 35,
+    target: 256,
+    getProgress: () => readFurry2048BestTile(),
+  },
+  {
+    id: 'arcade_neonsnake_master',
+    category: 'arcade',
+    emoji: '🐍',
+    title: '霓虹星龙蛇王',
+    desc: '在《霓虹星穹贪吃蛇》任意竞技场达成 15 节以上蛇身长度。',
+    rewardCoins: 30,
+    target: 15,
+    getProgress: () => readNeonSnakeMaxLen(),
+  },
+  {
+    id: 'arcade_galaga_ace',
+    category: 'arcade',
+    emoji: '🛸',
+    title: '星穹弹幕王牌',
+    desc: '在《星穹像素弹幕防御战》中突破第 2 波舰队防线。',
+    rewardCoins: 35,
+    target: 2,
+    getProgress: () => readGalagaMaxWave(),
+  },
+  {
+    id: 'arcade_tetris_stacker',
+    category: 'arcade',
+    emoji: '🧩',
+    title: '霓虹方块达人',
+    desc: '在《霓虹像素俄罗斯方块》单局消除 10 行或以上。',
+    rewardCoins: 30,
+    target: 10,
+    getProgress: () => readTetrisMaxLines(),
+  },
+  {
+    id: 'arcade_archery_bullseye',
+    category: 'arcade',
+    emoji: '🏹',
+    title: '星穹神射手',
+    desc: '在《福瑞像素箭术大赛》单局命中 3 次以上正中十环。',
+    rewardCoins: 30,
+    target: 3,
+    getProgress: () => readArcheryBestBullseyes(),
+  },
+  {
+    id: 'arcade_monopoly_tycoon',
+    category: 'arcade',
+    emoji: '🎲',
+    title: '东东小镇大亨',
+    desc: '在《福瑞大富翁·小镇环游》中赢下 1 场商业大亨冠军。',
+    rewardCoins: 40,
+    target: 1,
+    getProgress: () => readMonopolyWins(),
+  },
+  {
+    id: 'arcade_whack_fever',
+    category: 'arcade',
+    emoji: '🔨',
+    title: '疾风狂潮锤王',
+    desc: '在《福瑞像素疾风打地鼠》中达成 12 连击触发 Fever 狂热。',
+    rewardCoins: 30,
+    target: 12,
+    getProgress: () => readWhackBestCombo(),
+  },
+  {
+    id: 'arcade_mahjong_clear',
+    category: 'arcade',
+    emoji: '🀄',
+    title: '玉牌麻将清台师',
+    desc: '在《福瑞麻将连连看》中成功清台通关任意 1 套牌局。',
+    rewardCoins: 35,
+    target: 1,
+    getProgress: () => readMahjongClears(),
+  },
+  {
+    id: 'arcade_racer_champ',
+    category: 'arcade',
+    emoji: '🏎️',
+    title: '星穹极速车神',
+    desc: '在《霓虹星穹像素赛车》任意赛道成功冲线完赛。',
+    rewardCoins: 35,
+    target: 1,
+    getProgress: () => readRacerFinishedTracks(),
+  },
+  {
+    id: 'arcade_csquiz_scholar',
+    category: 'arcade',
+    emoji: '🧠',
+    title: '计科期末学霸',
+    desc: '在《东东计科·刷题像素擂台》中累计答对 5 道计科专业考题。',
+    rewardCoins: 35,
+    target: 5,
+    getProgress: () => readCsQuizTotalCorrect(),
+  },
+  {
+    id: 'arcade_bubble_popper',
+    category: 'arcade',
+    emoji: '🫧',
+    title: '星光泡泡龙大师',
+    desc: '在《福瑞星光泡泡龙》中通关并突破至第 2 关及以上。',
+    rewardCoins: 30,
+    target: 2,
+    getProgress: () => readBubbleMaxStage(),
+  },
+  {
+    id: 'arcade_pinball_king',
+    category: 'arcade',
+    emoji: '⚡',
+    title: '霓虹弹珠台之王',
+    desc: '在《福瑞霓虹像素弹珠台》中单局斩获 1500 分及以上。',
+    rewardCoins: 35,
+    target: 1500,
+    getProgress: () => readPinballBestScore(),
+  },
+  {
+    id: 'explore_npc_friend',
+    category: 'life',
+    emoji: '🦊',
+    title: '小镇热心访客',
+    desc: '在户外点击并与巡游的狐狸店主阿东或柯基教官旺财打招呼领取每日赠礼。',
+    rewardCoins: 20,
+    target: 1,
+    getProgress: () => readNpcGreetedCount(),
+  },
+  {
+    id: 'arcade_cipher_solver',
+    category: 'arcade',
+    emoji: '🔐',
+    title: '星穹密室破解师',
+    desc: '在《福瑞星穹机关密室》中成功破解至少 1 座机关密室。',
+    rewardCoins: 30,
+    target: 1,
+    getProgress: () => readCipherClearedChambers(),
+  },
+] as const;
+
+function readPinballBestScore(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem('dongdong_pinball_best');
+    if (!raw) return 0;
+    const n = Number(raw);
+    if (Number.isFinite(n)) return Math.max(0, Math.floor(n));
+    const parsed = JSON.parse(raw) as { bestScore?: unknown } | null;
+    if (parsed && typeof parsed.bestScore === 'number' && Number.isFinite(parsed.bestScore)) {
+      return Math.max(0, Math.floor(parsed.bestScore));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readNpcGreetedCount(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem('dongdong_npc_gift_v1');
+    return raw ? 1 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readCipherClearedChambers(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem('dongdong_cipher_vault_v1');
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { cleared?: unknown; clearedIds?: unknown } | null;
+    if (parsed && Array.isArray(parsed.cleared)) return parsed.cleared.length;
+    if (parsed && Array.isArray(parsed.clearedIds)) return parsed.clearedIds.length;
+    if (parsed && typeof parsed.cleared === 'object' && parsed.cleared !== null) {
+      return Object.keys(parsed.cleared as Record<string, unknown>).length;
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+const ACHIEVEMENT_BY_ID: Readonly<Record<string, TownAchievementDef>> =
+  TOWN_ACHIEVEMENTS.reduce<Record<string, TownAchievementDef>>((acc, def) => {
+    acc[def.id] = def;
+    return acc;
+  }, {});
+
+const VALID_ACHIEVEMENT_IDS = new Set<string>(
+  TOWN_ACHIEVEMENTS.map((def) => def.id)
+);
+
+// ---------------------------------------------------------------------------
+// 4. Persistent Claimed State & Reward Claiming API
+// ---------------------------------------------------------------------------
+
+function saveClaimedAchievements(ids: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const sanitized: string[] = [];
+  for (const id of ids) {
+    if (typeof id === 'string' && VALID_ACHIEVEMENT_IDS.has(id) && !seen.has(id)) {
+      seen.add(id);
+      sanitized.push(id);
+    }
+  }
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        CLAIMED_ACHIEVEMENTS_STORAGE_KEY,
+        JSON.stringify(sanitized)
+      );
+    }
+  } catch {
+    // Ignore storage quota / private-browsing failures gracefully.
+  }
+  return sanitized;
+}
+
+/**
+ * Loads the list of claimed achievement IDs from `localStorage` (`dongdong_claimed_ach_v1`).
+ */
+export function loadClaimedAchievements(): string[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(CLAIMED_ACHIEVEMENTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of parsed) {
+      if (
+        typeof item === 'string' &&
+        VALID_ACHIEVEMENT_IDS.has(item) &&
+        !seen.has(item)
+      ) {
+        seen.add(item);
+        out.push(item);
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Evaluates live progress and claim status for a single achievement.
+ */
+export function evaluateAchievementStatus(
+  def: TownAchievementDef,
+  claimedSet?: ReadonlySet<string>
+): AchievementStatus {
+  const rawProgress = def.getProgress();
+  const safeProgress =
+    typeof rawProgress === 'number' && Number.isFinite(rawProgress)
+      ? Math.max(0, Math.floor(rawProgress))
+      : 0;
+  const safeTarget = Math.max(1, Math.floor(def.target));
+  const clampedProgress = Math.min(safeTarget, safeProgress);
+  const pct = Math.round((clampedProgress / safeTarget) * 100);
+  const unlocked = safeProgress >= safeTarget;
+  const claimed = claimedSet
+    ? claimedSet.has(def.id)
+    : loadClaimedAchievements().includes(def.id);
+
+  return {
+    def,
+    progress: safeProgress,
+    clampedProgress,
+    pct,
+    unlocked,
+    claimed,
+    claimable: unlocked && !claimed,
+  };
+}
+
+/**
+ * Evaluates live status for all 24 achievements in one pass.
+ */
+export function getAllAchievementStatuses(): AchievementStatus[] {
+  const claimedSet = new Set<string>(loadClaimedAchievements());
+  return TOWN_ACHIEVEMENTS.map((def) => evaluateAchievementStatus(def, claimedSet));
+}
+
+/**
+ * Claims the Honey Coin reward for a single unlocked & unclaimed achievement.
+ * Verifies unlock state, persists the claim in `'dongdong_claimed_ach_v1'`,
+ * and deposits `rewardCoins` into the unified wallet via `addTownHoneyCoins()`.
+ */
+export function claimAchievementReward(id: string): ClaimAchievementResult {
+  const def = ACHIEVEMENT_BY_ID[id];
+  const claimedIds = loadClaimedAchievements();
+
+  if (!def) {
+    return {
+      ok: false,
+      notFound: true,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      claimedIds,
+    };
+  }
+
+  if (claimedIds.includes(def.id)) {
+    return {
+      ok: false,
+      alreadyClaimed: true,
+      achievement: def,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      claimedIds,
+    };
+  }
+
+  const status = evaluateAchievementStatus(def, new Set(claimedIds));
+  if (!status.unlocked) {
+    return {
+      ok: false,
+      notUnlocked: true,
+      achievement: def,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      claimedIds,
+    };
+  }
+
+  const nextClaimed = saveClaimedAchievements([...claimedIds, def.id]);
+  const coinsTotal = addTownHoneyCoins(def.rewardCoins);
+
+  return {
+    ok: true,
+    achievement: def,
+    coinsEarned: def.rewardCoins,
+    coinsTotal,
+    claimedIds: nextClaimed,
+  };
+}
+
+/**
+ * Claims all currently unlocked & unclaimed achievement rewards in a single batch.
+ */
+export function claimAllReadyAchievements(): ClaimAllAchievementsResult {
+  const claimedIds = loadClaimedAchievements();
+  const claimedSet = new Set<string>(claimedIds);
+  const newlyClaimedIds: string[] = [];
+  let coinsEarned = 0;
+
+  for (const def of TOWN_ACHIEVEMENTS) {
+    if (claimedSet.has(def.id)) continue;
+    const status = evaluateAchievementStatus(def, claimedSet);
+    if (status.unlocked) {
+      claimedSet.add(def.id);
+      newlyClaimedIds.push(def.id);
+      coinsEarned += def.rewardCoins;
+    }
+  }
+
+  if (newlyClaimedIds.length === 0) {
+    return {
+      claimedCount: 0,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      claimedIds,
+      newlyClaimedIds: [],
+    };
+  }
+
+  const nextClaimed = saveClaimedAchievements([...claimedIds, ...newlyClaimedIds]);
+  const coinsTotal = addTownHoneyCoins(coinsEarned);
+
+  return {
+    claimedCount: newlyClaimedIds.length,
+    coinsEarned,
+    coinsTotal,
+    claimedIds: nextClaimed,
+    newlyClaimedIds,
+  };
+}
+
+/**
+ * Returns a live summary of achievement completion and claimable rewards
+ * across all 24 global achievements.
+ */
+export function getAchievementSummary(): AchievementSummary {
+  const statuses = getAllAchievementStatuses();
+  let unlocked = 0;
+  let claimed = 0;
+  let unclaimedReady = 0;
+  let unclaimedCoins = 0;
+
+  for (const st of statuses) {
+    if (st.unlocked) unlocked += 1;
+    if (st.claimed) claimed += 1;
+    if (st.claimable) {
+      unclaimedReady += 1;
+      unclaimedCoins += st.def.rewardCoins;
+    }
+  }
+
+  return {
+    total: statuses.length,
+    unlocked,
+    claimed,
+    unclaimedReady,
+    unclaimedCoins,
+  };
+}

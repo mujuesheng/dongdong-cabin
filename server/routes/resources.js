@@ -1,0 +1,386 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import multer from 'multer';
+import { db, UPLOADS_DIR } from '../db.js';
+import { isAdminRequest, requireAdmin } from '../auth.js';
+import {
+  fixUploadedFilename,
+  getSafeExtension,
+  classifyFile,
+  buildContentDisposition,
+} from '../utils.js';
+
+const router = Router();
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    cb(null, UPLOADS_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const fixed = fixUploadedFilename(file.originalname);
+    const ext = getSafeExtension(fixed);
+    cb(null, `${crypto.randomUUID()}${ext}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: {
+    fileSize: 100 * 1024 * 1024, // 100 MB per file
+    files: 20,
+  },
+});
+
+const ACTIVE_CONTENT_MIMES = new Set([
+  'text/html',
+  'application/xhtml+xml',
+  'image/svg+xml',
+  'text/xml',
+  'application/xml',
+  'text/javascript',
+  'application/javascript',
+  'application/x-javascript',
+  'application/ecmascript',
+]);
+
+const ACTIVE_CONTENT_EXTS = new Set(['.html', '.htm', '.xhtml', '.svg', '.xml', '.js', '.mjs']);
+const FORCE_ATTACHMENT_MIMES = new Set(['text/html', 'application/xhtml+xml']);
+const FORCE_ATTACHMENT_EXTS = new Set(['.html', '.htm', '.xhtml']);
+
+function isForeignKeyError(err) {
+  return Boolean(
+    err &&
+      (err.errcode === 787 ||
+        err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' ||
+        (typeof err.message === 'string' && err.message.includes('FOREIGN KEY constraint failed')))
+  );
+}
+
+function parseOptionalPositiveId(raw) {
+  if (raw === null || raw === undefined || raw === '' || raw === 0 || raw === '0') {
+    return { valid: true, value: null };
+  }
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num <= 0) {
+    return { valid: false, value: null };
+  }
+  return { valid: true, value: num };
+}
+
+function cleanupUploadedFiles(files) {
+  for (const file of files || []) {
+    const filePath =
+      file?.path || (file?.filename ? path.join(UPLOADS_DIR, path.basename(file.filename)) : '');
+    if (filePath && fs.existsSync(filePath)) {
+      try {
+        fs.unlinkSync(filePath);
+      } catch {
+        // Ignore unlink race
+      }
+    }
+  }
+}
+
+function formatResource(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    is_public: Boolean(row.is_public),
+    is_inline_asset: Boolean(row.is_inline_asset),
+    view_url: `/api/resources/${row.id}/view`,
+    download_url: `/api/resources/${row.id}/download`,
+  };
+}
+
+function canAccessResource(resource, isAdmin) {
+  if (!resource) return false;
+  if (isAdmin) return true;
+  if (!resource.is_public) return false;
+  if (resource.note_id) {
+    const note = db.prepare('SELECT is_published FROM notes WHERE id = ?').get(resource.note_id);
+    if (note && !note.is_published) return false;
+  }
+  return true;
+}
+
+router.get('/', (req, res) => {
+  const isAdmin = isAdminRequest(req);
+  const { q = '', category = '', type = '', noteId = '' } = req.query;
+
+  const where = ['r.is_inline_asset = 0'];
+  const params = [];
+
+  if (!isAdmin) {
+    where.push('r.is_public = 1');
+    where.push('(r.note_id IS NULL OR EXISTS (SELECT 1 FROM notes n2 WHERE n2.id = r.note_id AND n2.is_published = 1))');
+  }
+
+  if (category && category !== 'all') {
+    where.push('r.category_id = ?');
+    params.push(Number(category));
+  }
+
+  if (type && type !== 'all') {
+    where.push('r.file_type = ?');
+    params.push(String(type));
+  }
+
+  if (noteId) {
+    where.push('r.note_id = ?');
+    params.push(Number(noteId));
+  }
+
+  if (q && String(q).trim()) {
+    const kw = `%${String(q).trim()}%`;
+    where.push('(r.title LIKE ? OR r.description LIKE ? OR r.original_name LIKE ?)');
+    params.push(kw, kw, kw);
+  }
+
+  const rows = db
+    .prepare(`
+      SELECT
+        r.*,
+        c.name AS category_name,
+        n.title AS note_title
+      FROM resources r
+      LEFT JOIN categories c ON c.id = r.category_id
+      LEFT JOIN notes n ON n.id = r.note_id
+      WHERE ${where.join(' AND ')}
+      ORDER BY r.created_at DESC, r.id DESC
+    `)
+    .all(...params);
+
+  res.json(rows.map(formatResource));
+});
+
+router.post('/upload', requireAdmin, upload.array('files', 20), (req, res) => {
+  const files = req.files || [];
+  if (!files.length) {
+    return res.status(400).json({ error: '请选择要上传的文件' });
+  }
+
+  const {
+    title = '',
+    description = '',
+    category_id = '',
+    note_id = '',
+    is_public = 'true',
+    is_inline_asset = 'false',
+  } = req.body || {};
+
+  const categoryParsed = parseOptionalPositiveId(category_id);
+  const noteParsed = parseOptionalPositiveId(note_id);
+  if (!categoryParsed.valid || !noteParsed.valid) {
+    cleanupUploadedFiles(files);
+    return res.status(400).json({ error: '关联的分类或笔记不存在' });
+  }
+
+  const parsedCategoryId = categoryParsed.value;
+  const parsedNoteId = noteParsed.value;
+  const parsedPublic = is_public === 'false' || is_public === '0' ? 0 : 1;
+  const parsedInline = is_inline_asset === 'true' || is_inline_asset === '1' ? 1 : 0;
+
+  const insertStmt = db.prepare(`
+    INSERT INTO resources (
+      title, description, original_name, stored_name, mime_type,
+      file_ext, file_size, file_type, note_id, category_id, is_public, is_inline_asset
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const created = [];
+  const insertedIds = [];
+  try {
+    for (const file of files) {
+      const originalName = fixUploadedFilename(file.originalname);
+      const ext = getSafeExtension(originalName);
+      const fileType = classifyFile(ext, file.mimetype);
+      const displayTitle =
+        files.length === 1 && String(title).trim()
+          ? String(title).trim()
+          : originalName.replace(/\.[^/.]+$/, '') || originalName;
+
+      const result = insertStmt.run(
+        displayTitle,
+        String(description).trim(),
+        originalName,
+        file.filename,
+        file.mimetype || 'application/octet-stream',
+        ext,
+        file.size,
+        fileType,
+        parsedNoteId,
+        parsedCategoryId,
+        parsedPublic,
+        parsedInline
+      );
+
+      insertedIds.push(result.lastInsertRowid);
+
+      const row = db
+        .prepare(`
+          SELECT r.*, c.name AS category_name, n.title AS note_title
+          FROM resources r
+          LEFT JOIN categories c ON c.id = r.category_id
+          LEFT JOIN notes n ON n.id = r.note_id
+          WHERE r.id = ?
+        `)
+        .get(result.lastInsertRowid);
+
+      created.push(formatResource(row));
+    }
+  } catch (err) {
+    cleanupUploadedFiles(files);
+    if (insertedIds.length > 0) {
+      const deleteStmt = db.prepare('DELETE FROM resources WHERE id = ?');
+      for (const insertedId of insertedIds) {
+        try {
+          deleteStmt.run(insertedId);
+        } catch {
+          // Ignore rollback error
+        }
+      }
+    }
+    if (isForeignKeyError(err)) {
+      return res.status(400).json({ error: '关联的分类或笔记不存在' });
+    }
+    throw err;
+  }
+
+  res.status(201).json(created);
+});
+
+router.put('/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
+  if (!existing) {
+    return res.status(404).json({ error: '资源不存在' });
+  }
+
+  const {
+    title = existing.title,
+    description = existing.description,
+    category_id = existing.category_id,
+    note_id = existing.note_id,
+    is_public = Boolean(existing.is_public),
+  } = req.body || {};
+
+  if (!String(title).trim()) {
+    return res.status(400).json({ error: '资源标题不能为空' });
+  }
+
+  const categoryParsed = parseOptionalPositiveId(category_id);
+  const noteParsed = parseOptionalPositiveId(note_id);
+  if (!categoryParsed.valid || !noteParsed.valid) {
+    return res.status(400).json({ error: '关联的分类或笔记不存在' });
+  }
+
+  try {
+    db.prepare(`
+      UPDATE resources
+      SET title = ?, description = ?, category_id = ?, note_id = ?, is_public = ?
+      WHERE id = ?
+    `).run(
+      String(title).trim(),
+      String(description).trim(),
+      categoryParsed.value,
+      noteParsed.value,
+      is_public ? 1 : 0,
+      id
+    );
+  } catch (err) {
+    if (isForeignKeyError(err)) {
+      return res.status(400).json({ error: '关联的分类或笔记不存在' });
+    }
+    throw err;
+  }
+
+  const updated = db
+    .prepare(`
+      SELECT r.*, c.name AS category_name, n.title AS note_title
+      FROM resources r
+      LEFT JOIN categories c ON c.id = r.category_id
+      LEFT JOIN notes n ON n.id = r.note_id
+      WHERE r.id = ?
+    `)
+    .get(id);
+
+  res.json(formatResource(updated));
+});
+
+router.delete('/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
+  if (!existing) {
+    return res.status(404).json({ error: '资源不存在' });
+  }
+
+  db.prepare('DELETE FROM resources WHERE id = ?').run(id);
+
+  const safeStored = path.basename(existing.stored_name);
+  const filePath = path.join(UPLOADS_DIR, safeStored);
+  if (fs.existsSync(filePath)) {
+    try {
+      fs.unlinkSync(filePath);
+    } catch {
+      // Ignore unlink race
+    }
+  }
+
+  res.json({ ok: true });
+});
+
+router.get('/:id/view', (req, res) => {
+  const id = Number(req.params.id);
+  const resource = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
+  if (!canAccessResource(resource, isAdminRequest(req))) {
+    return res.status(404).json({ error: '文件不存在或无权访问' });
+  }
+
+  const filePath = path.join(UPLOADS_DIR, path.basename(resource.stored_name));
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: '磁盘上未找到该文件' });
+  }
+
+  const rawMime = resource.mime_type || 'application/octet-stream';
+  const baseMime = String(rawMime).split(';')[0].trim().toLowerCase();
+  const ext = String(resource.file_ext || path.extname(resource.original_name || '')).toLowerCase();
+  const isActiveContent = ACTIVE_CONTENT_MIMES.has(baseMime) || ACTIVE_CONTENT_EXTS.has(ext);
+  const forceAttachment = FORCE_ATTACHMENT_MIMES.has(baseMime) || FORCE_ATTACHMENT_EXTS.has(ext);
+
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (isActiveContent) {
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  }
+  res.setHeader('Content-Type', rawMime);
+  res.setHeader(
+    'Content-Disposition',
+    buildContentDisposition(forceAttachment ? 'attachment' : 'inline', resource.original_name)
+  );
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.sendFile(filePath);
+});
+
+router.get('/:id/download', (req, res) => {
+  const id = Number(req.params.id);
+  const resource = db.prepare('SELECT * FROM resources WHERE id = ?').get(id);
+  if (!canAccessResource(resource, isAdminRequest(req))) {
+    return res.status(404).json({ error: '文件不存在或无权访问' });
+  }
+
+  const filePath = path.join(UPLOADS_DIR, path.basename(resource.stored_name));
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: '磁盘上未找到该文件' });
+  }
+
+  db.prepare('UPDATE resources SET downloads = downloads + 1 WHERE id = ?').run(id);
+
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Type', resource.mime_type || 'application/octet-stream');
+  res.setHeader('Content-Disposition', buildContentDisposition('attachment', resource.original_name));
+  res.sendFile(filePath);
+});
+
+export default router;

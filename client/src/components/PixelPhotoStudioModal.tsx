@@ -1,0 +1,2085 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Camera,
+  Check,
+  Download,
+  Image as ImageIcon,
+  Save,
+  Sparkles,
+  Stamp,
+  Trash2,
+  X,
+  ZoomIn,
+} from 'lucide-react';
+import type { CharacterConfig, PetConfig } from '../lib/character';
+import { soundEngine } from '../lib/sound';
+import {
+  getTownSeasonMeta,
+  loadTownSeason,
+  type TownSeason,
+} from '../lib/townSeason';
+import { WORLD_ZONES } from '../lib/world';
+
+// ============================================================================
+// Types & Constants
+// ============================================================================
+
+export type PhotoFrameId = 'polaroid' | 'sakura' | 'cyber' | 'retro';
+export type PhotoStampId = 'none' | 'paw' | 'sakura' | 'star' | 'honey' | 'fox' | 'heart';
+
+export interface SavedPhotoItem {
+  id: string;
+  imageDataUrl: string;
+  zoneLabel: string;
+  caption: string;
+  frame: PhotoFrameId;
+  stamp: PhotoStampId;
+  season?: TownSeason;
+  dateLabel: string;
+  createdAt: number;
+  characterName: string;
+  petName: string;
+}
+
+export interface PixelPhotoStudioModalProps {
+  open: boolean;
+  snapshotDataUrl: string | null;
+  zoneLabel: string;
+  character: CharacterConfig;
+  pet: PetConfig;
+  onClose: () => void;
+}
+
+const ALBUM_STORAGE_KEY = 'dongdong_photo_album_v1';
+const MAX_ALBUM_PHOTOS = 12;
+const MAX_CAPTION_LEN = 28;
+const CANVAS_W = 760;
+const CANVAS_H = 520;
+const PHOTO_W = 672; // Exact 16:9 (42 * 16)
+const PHOTO_H = 378; // Exact 16:9 (42 * 9)
+
+interface FrameOption {
+  id: PhotoFrameId;
+  label: string;
+  shortName: string;
+  emoji: string;
+  desc: string;
+  swatch: [string, string, string];
+}
+
+const FRAME_OPTIONS: readonly FrameOption[] = [
+  {
+    id: 'polaroid',
+    label: '🌿 绒尾手账拍立得',
+    shortName: '绒尾手账',
+    emoji: '🌿',
+    desc: '暖奶油手账卡纸、纸胶带与爪印水印',
+    swatch: ['#faf3e3', '#c89454', '#593318'],
+  },
+  {
+    id: 'sakura',
+    label: '🌸 樱花限定相框',
+    shortName: '樱花限定',
+    emoji: '🌸',
+    desc: '柔粉樱色卡边与四角像素樱花落瓣',
+    swatch: ['#fff1f6', '#f472b6', '#be185d'],
+  },
+  {
+    id: 'cyber',
+    label: '⚡ 赛博全息相框',
+    shortName: '赛博全息',
+    emoji: '⚡',
+    desc: '深靛蓝机身、青粉角标与像素 HUD 时间戳',
+    swatch: ['#0b1026', '#00f5ff', '#ff2a85'],
+  },
+  {
+    id: 'retro',
+    label: '🎞️ 复古胶片相纸',
+    shortName: '复古胶片',
+    emoji: '🎞️',
+    desc: '35mm 上下胶片齿孔与鎏金复古日期章',
+    swatch: ['#1a1715', '#f59e0b', '#fef3c7'],
+  },
+];
+
+interface StampOption {
+  id: Exclude<PhotoStampId, 'heart'>;
+  label: string;
+  emoji: string;
+  accent: string;
+}
+
+const STAMP_OPTIONS: readonly StampOption[] = [
+  { id: 'none', label: '无', emoji: '—', accent: '#78716c' },
+  { id: 'paw', label: '🐾 肉垫', emoji: '🐾', accent: '#d97706' },
+  { id: 'sakura', label: '🌸 樱花', emoji: '🌸', accent: '#ec4899' },
+  { id: 'star', label: '✨ 星穹', emoji: '✨', accent: '#eab308' },
+  { id: 'honey', label: '🍯 蜜罐', emoji: '🍯', accent: '#f59e0b' },
+  { id: 'fox', label: '🦊 小狐狸', emoji: '🦊', accent: '#ea580c' },
+];
+
+const STAMP_LABEL_MAP: Record<PhotoStampId, string> = {
+  none: '无',
+  paw: '🐾 肉垫',
+  sakura: '🌸 樱花',
+  star: '✨ 星穹',
+  honey: '🍯 蜜罐',
+  fox: '🦊 小狐狸',
+  heart: '❤️ 爱心',
+};
+
+const SEASON_BADGE_STYLES: Record<
+  TownSeason,
+  {
+    light: { bg: string; border: string; text: string };
+    dark: { bg: string; border: string; text: string };
+    chipClass: string;
+  }
+> = {
+  spring: {
+    light: { bg: '#ffe4ef', border: '#db2777', text: '#9d174d' },
+    dark: { bg: '#3b1228', border: '#f472b6', text: '#fbcfe8' },
+    chipClass: 'bg-[#fce7f3] text-[#9d174d] border-[#f472b6]',
+  },
+  summer: {
+    light: { bg: '#fef3c7', border: '#d97706', text: '#92400e' },
+    dark: { bg: '#332109', border: '#fbbf24', text: '#fde68a' },
+    chipClass: 'bg-[#fef3c7] text-[#92400e] border-[#f59e0b]',
+  },
+  autumn: {
+    light: { bg: '#ffedd5', border: '#c2410c', text: '#9a3412' },
+    dark: { bg: '#36170b', border: '#fb923c', text: '#fed7aa' },
+    chipClass: 'bg-[#ffedd5] text-[#9a3412] border-[#fb923c]',
+  },
+  winter: {
+    light: { bg: '#e0f2fe', border: '#0284c7', text: '#075985' },
+    dark: { bg: '#0c243b', border: '#38bdf8', text: '#bae6fd' },
+    chipClass: 'bg-[#e0f2fe] text-[#075985] border-[#38bdf8]',
+  },
+};
+
+const FRAME_NAME_MAP: Record<PhotoFrameId, string> = {
+  polaroid: '🌿 绒尾手账',
+  sakura: '🌸 樱花限定',
+  cyber: '⚡ 赛博全息',
+  retro: '🎞️ 复古胶片',
+};
+
+// ============================================================================
+// Crisp Pixel Art Sprite Matrices (zero blur, integer rect rendering)
+// ============================================================================
+
+const SPRITE_PAW = [
+  '..XX...XX..',
+  '.XOOX.XOOX.',
+  '.XOOX.XOOX.',
+  'XX..XXX..XX',
+  'XOX.XXX.XOX',
+  'XOX.XOX.XOX',
+  '.XX.XOX.XX.',
+  '..XOOOOOX..',
+  '.XOOOOOOOX.',
+  '..XXXXXXX..',
+];
+
+const SPRITE_STAR = [
+  '.....X.....',
+  '....XOX....',
+  '....XOX....',
+  '...XOOOX...',
+  'XXXOOOOOXXX',
+  '.XOOOOOOOX.',
+  '...XOOOX...',
+  '....XOX..Y.',
+  '....XOX.YYY',
+  '.....X...Y.',
+];
+
+const SPRITE_HEART = [
+  '.XXX...XXX.',
+  'XOOOX.XOOOX',
+  'XOWOOXOOOOX',
+  'XOOOOOOOOOX',
+  'XOOOOOOOOOX',
+  '.XOOOOOOOX.',
+  '..XOOOOOX..',
+  '...XOOOX...',
+  '....XOX....',
+  '.....X.....',
+];
+
+const SPRITE_SAKURA = [
+  '...XX.XX...',
+  '..XOOXOOX..',
+  'XXOOOOOOOXX',
+  'XOOOXOXOOOX',
+  'XOOXYYYXOOX',
+  '.XXOYXYOXX.',
+  '..XOOOOOX..',
+  '.XOOX.XOOX.',
+  '.XOOX.XOOX.',
+  '..XX...XX..',
+];
+
+const SPRITE_MINI_SAKURA = [
+  '.X.X.',
+  'XOOOX',
+  'XOYOX',
+  '.XOX.',
+  '.X.X.',
+];
+
+const SPRITE_HONEY = [
+  '..XXXXXXX..',
+  '.XWWWWWWWX.',
+  '..XYYYYYX..',
+  '.XYYYYYYYX.',
+  'XOOYOYOYYOX',
+  'XOOWOYYOOOX',
+  'XOOWOOOOOOX',
+  'XOOOOOOOOOX',
+  '.XOOOOOOOX.',
+  '..XXXXXXX..',
+];
+
+const SPRITE_FOX = [
+  '.X.......X.',
+  'XOX.....XOX',
+  'XWOX...XOWX',
+  'XOOXXXXXOOX',
+  'XOOOOOOOOOX',
+  'XOOEOOOEOOX',
+  'XWWOOOOOWWX',
+  '.XWWWNWWWX.',
+  '..XWWWWWX..',
+  '...XXXXX...',
+];
+
+function drawPixelMatrix(
+  ctx: CanvasRenderingContext2D,
+  matrix: readonly string[],
+  palette: Record<string, string>,
+  x: number,
+  y: number,
+  pixelSize: number
+) {
+  const ox = Math.round(x);
+  const oy = Math.round(y);
+  for (let r = 0; r < matrix.length; r++) {
+    const row = matrix[r];
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c];
+      const color = palette[ch];
+      if (!color) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(ox + c * pixelSize, oy + r * pixelSize, pixelSize, pixelSize);
+    }
+  }
+}
+
+// ============================================================================
+// Helpers: Date, Text Clamping, Storage with Quota Fallback
+// ============================================================================
+
+function clampCaption(text: string): string {
+  return Array.from(text).slice(0, MAX_CAPTION_LEN).join('');
+}
+
+function formatPhotoDates(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  const ss = String(date.getSeconds()).padStart(2, '0');
+  return {
+    display: `${y}.${m}.${d}`,
+    hud: `${y}.${m}.${d} ${hh}:${mm}`,
+    retro: `'${String(y).slice(-2)} ${m} ${d}`,
+    fileStamp: `${y}${m}${d}-${hh}${mm}${ss}`,
+  };
+}
+
+function resolveZoneDisplay(zoneLabel: string): { cleanName: string; badgeText: string } {
+  const trimmed = (zoneLabel || '东东小镇').trim();
+  const matched = WORLD_ZONES.find(
+    (z) => trimmed === z.name || trimmed.includes(z.name)
+  );
+  if (matched) {
+    const hasEmoji = trimmed.includes(matched.emoji);
+    return {
+      cleanName: matched.name,
+      badgeText: hasEmoji ? trimmed : `${matched.emoji} ${matched.name}`,
+    };
+  }
+  return {
+    cleanName: trimmed,
+    badgeText: trimmed,
+  };
+}
+
+function loadPhotoAlbum(): SavedPhotoItem[] {
+  try {
+    const raw = localStorage.getItem(ALBUM_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const validFrames: PhotoFrameId[] = ['polaroid', 'sakura', 'cyber', 'retro'];
+    const validStamps: PhotoStampId[] = ['none', 'paw', 'sakura', 'star', 'honey', 'fox', 'heart'];
+    const validSeasons: TownSeason[] = ['spring', 'summer', 'autumn', 'winter'];
+    return parsed
+      .filter(
+        (item): item is SavedPhotoItem =>
+          Boolean(item) &&
+          typeof item.id === 'string' &&
+          typeof item.imageDataUrl === 'string' &&
+          item.imageDataUrl.startsWith('data:image/')
+      )
+      .slice(0, MAX_ALBUM_PHOTOS)
+      .map((item) => ({
+        id: item.id,
+        imageDataUrl: item.imageDataUrl,
+        zoneLabel: typeof item.zoneLabel === 'string' ? item.zoneLabel : '东东小镇',
+        caption: typeof item.caption === 'string' ? item.caption : '',
+        frame: validFrames.includes(item.frame) ? item.frame : 'polaroid',
+        stamp: validStamps.includes(item.stamp) ? item.stamp : 'paw',
+        season:
+          item.season && validSeasons.includes(item.season) ? item.season : undefined,
+        dateLabel: typeof item.dateLabel === 'string' ? item.dateLabel : '',
+        createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+        characterName:
+          typeof item.characterName === 'string' ? item.characterName : '小镇旅人',
+        petName: typeof item.petName === 'string' ? item.petName : '小伙伴',
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function encodeCompressedThumbnail(
+  sourceCanvas: HTMLCanvasElement,
+  scale = 1,
+  quality = 0.8
+): string {
+  const out = document.createElement('canvas');
+  out.width = Math.round(sourceCanvas.width * scale);
+  out.height = Math.round(sourceCanvas.height * scale);
+  const oCtx = out.getContext('2d');
+  if (!oCtx) {
+    return sourceCanvas.toDataURL('image/jpeg', quality);
+  }
+  oCtx.imageSmoothingEnabled = false;
+  oCtx.drawImage(sourceCanvas, 0, 0, out.width, out.height);
+
+  try {
+    const webp = out.toDataURL('image/webp', quality);
+    if (webp.startsWith('data:image/webp')) {
+      return webp;
+    }
+  } catch {
+    // fallback to jpeg below
+  }
+  return out.toDataURL('image/jpeg', quality);
+}
+
+function persistPhotoAlbum(
+  nextList: SavedPhotoItem[],
+  sourceCanvas?: HTMLCanvasElement | null
+): { savedList: SavedPhotoItem[]; trimmedOld: number; ok: boolean } {
+  const capped = nextList.slice(0, MAX_ALBUM_PHOTOS);
+
+  try {
+    localStorage.setItem(ALBUM_STORAGE_KEY, JSON.stringify(capped));
+    return { savedList: capped, trimmedOld: 0, ok: true };
+  } catch {
+    // Graceful QuotaExceeded fallback #1: compress newest item further
+    let working = [...capped];
+    if (sourceCanvas && working.length > 0) {
+      const compactUrl = encodeCompressedThumbnail(sourceCanvas, 0.75, 0.68);
+      working[0] = { ...working[0], imageDataUrl: compactUrl };
+      try {
+        localStorage.setItem(ALBUM_STORAGE_KEY, JSON.stringify(working));
+        return { savedList: working, trimmedOld: 0, ok: true };
+      } catch {
+        // continue to fallback #2
+      }
+    }
+
+    // Graceful QuotaExceeded fallback #2: drop oldest items until storage fits
+    let trimmedOld = 0;
+    while (working.length > 1) {
+      working = working.slice(0, working.length - 1);
+      trimmedOld++;
+      try {
+        localStorage.setItem(ALBUM_STORAGE_KEY, JSON.stringify(working));
+        return { savedList: working, trimmedOld, ok: true };
+      } catch {
+        // try dropping another old photo
+      }
+    }
+
+    // Final ultra-compact fallback for single photo
+    if (sourceCanvas && working.length === 1) {
+      const tinyUrl = encodeCompressedThumbnail(sourceCanvas, 0.6, 0.58);
+      working = [{ ...working[0], imageDataUrl: tinyUrl }];
+      try {
+        localStorage.setItem(ALBUM_STORAGE_KEY, JSON.stringify(working));
+        return { savedList: working, trimmedOld, ok: true };
+      } catch {
+        // storage completely blocked
+      }
+    }
+
+    return { savedList: loadPhotoAlbum(), trimmedOld: 0, ok: false };
+  }
+}
+
+function triggerPngDownload(dataUrl: string, filename: string) {
+  const link = document.createElement('a');
+  link.href = dataUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+async function downloadDataUrlAsPng(dataUrl: string, filename: string) {
+  if (dataUrl.startsWith('data:image/png')) {
+    triggerPngDownload(dataUrl, filename);
+    return;
+  }
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Image load failed'));
+    el.src = dataUrl;
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = CANVAS_W;
+  canvas.height = CANVAS_H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    triggerPngDownload(dataUrl, filename);
+    return;
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
+  triggerPngDownload(canvas.toDataURL('image/png'), filename);
+}
+
+// ============================================================================
+// Polaroid / Frame Canvas Renderer (760 x 520, crisp pixel art, zero blur)
+// ============================================================================
+
+interface RenderFrameParams {
+  ctx: CanvasRenderingContext2D;
+  image: HTMLImageElement | null;
+  frame: PhotoFrameId;
+  stamp: PhotoStampId;
+  season: TownSeason;
+  caption: string;
+  zoneBadge: string;
+  characterName: string;
+  petName: string;
+  dates: ReturnType<typeof formatPhotoDates>;
+}
+
+function drawSeasonBadgePill(
+  ctx: CanvasRenderingContext2D,
+  season: TownSeason,
+  frame: PhotoFrameId,
+  x: number,
+  y: number,
+  height = 20
+): number {
+  const meta = getTownSeasonMeta(season);
+  const label = `${meta.emoji} ${meta.label}`;
+  const isDark = frame === 'cyber' || frame === 'retro';
+  const palette = isDark
+    ? SEASON_BADGE_STYLES[season].dark
+    : SEASON_BADGE_STYLES[season].light;
+
+  ctx.save();
+  ctx.font = 'bold 12px "PingFang SC", "Microsoft YaHei", sans-serif';
+  const textW = Math.ceil(ctx.measureText(label).width);
+  const padX = 8;
+  const w = textW + padX * 2;
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const h = Math.round(height);
+
+  // Crisp pixel-notched badge fill (zero blur)
+  ctx.fillStyle = palette.bg;
+  ctx.fillRect(rx + 2, ry + 1, w - 4, h - 2);
+  ctx.fillRect(rx + 1, ry + 2, w - 2, h - 4);
+
+  // 2px crisp pixel border with 1px chamfered corners
+  ctx.fillStyle = palette.border;
+  ctx.fillRect(rx + 2, ry, w - 4, 2);
+  ctx.fillRect(rx + 2, ry + h - 2, w - 4, 2);
+  ctx.fillRect(rx, ry + 2, 2, h - 4);
+  ctx.fillRect(rx + w - 2, ry + 2, 2, h - 4);
+  ctx.fillRect(rx + 1, ry + 1, 1, 1);
+  ctx.fillRect(rx + w - 2, ry + 1, 1, 1);
+  ctx.fillRect(rx + 1, ry + h - 2, 1, 1);
+  ctx.fillRect(rx + w - 2, ry + h - 2, 1, 1);
+
+  ctx.fillStyle = palette.text;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, rx + padX, ry + Math.round(h / 2) + 0.5);
+  ctx.restore();
+
+  return w;
+}
+
+function drawFittedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  startSize: number,
+  minSize: number,
+  fontWeight: string,
+  fontFamily: string
+) {
+  let size = startSize;
+  ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
+  while (size > minSize && ctx.measureText(text).width > maxWidth) {
+    size -= 1;
+    ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
+  }
+  ctx.fillText(text, Math.round(x), Math.round(y), maxWidth);
+}
+
+function drawCoverPixelImage(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement | null,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  zoneBadge: string
+) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  if (image && image.naturalWidth > 0 && image.naturalHeight > 0) {
+    const srcW = image.naturalWidth;
+    const srcH = image.naturalHeight;
+    const srcAspect = srcW / srcH;
+    const dstAspect = dw / dh;
+
+    let sx = 0;
+    let sy = 0;
+    let sw = srcW;
+    let sh = srcH;
+
+    if (srcAspect > dstAspect) {
+      sw = Math.round(srcH * dstAspect);
+      sx = Math.round((srcW - sw) / 2);
+    } else if (srcAspect < dstAspect) {
+      sh = Math.round(srcW / dstAspect);
+      sy = Math.round((srcH - sh) / 2);
+    }
+
+    ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
+  } else {
+    // Cozy pixel scenic fallback if snapshotDataUrl is null
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(dx, dy, dw, dh);
+    ctx.fillStyle = '#312e81';
+    ctx.fillRect(dx, dy, dw, Math.round(dh * 0.56));
+    ctx.fillStyle = '#4338ca';
+    ctx.fillRect(dx, dy + Math.round(dh * 0.36), dw, Math.round(dh * 0.2));
+    // Pixel stars
+    ctx.fillStyle = '#fef08a';
+    const stars = [
+      [42, 34], [116, 62], [210, 28], [320, 48],
+      [440, 32], [536, 58], [612, 30], [164, 92], [492, 86],
+    ];
+    for (const [sx, sy] of stars) {
+      ctx.fillRect(dx + sx, dy + sy, 4, 4);
+    }
+    // Pixel moon
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(dx + 556, dy + 36, 28, 28);
+    ctx.fillStyle = '#312e81';
+    ctx.fillRect(dx + 572, dy + 40, 14, 16);
+    // Rolling pixel hills
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(dx, dy + Math.round(dh * 0.56), dw, Math.round(dh * 0.44));
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(dx, dy + Math.round(dh * 0.72), dw, Math.round(dh * 0.28));
+
+    ctx.fillStyle = '#fef3c7';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 20px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.fillText(`📷 ${zoneBadge} · 等待快门留念`, dx + dw / 2, dy + dh / 2);
+  }
+
+  ctx.restore();
+}
+
+function drawStampSeal(
+  ctx: CanvasRenderingContext2D,
+  stamp: PhotoStampId,
+  frame: PhotoFrameId,
+  cx: number,
+  cy: number,
+  compact = false
+) {
+  if (stamp === 'none') return;
+
+  const isDark = frame === 'cyber' || frame === 'retro';
+  const r = compact ? 24 : 30;
+  const x0 = Math.round(cx - r);
+  const y0 = Math.round(cy - r);
+  const size = r * 2;
+
+  // Crisp octagonal pixel stamp border (no blur)
+  let sealBg = '#fff8eb';
+  let sealBorder = '#c2410c';
+  let sealInner = '#fed7aa';
+
+  if (frame === 'sakura') {
+    sealBg = '#fff0f7';
+    sealBorder = '#db2777';
+    sealInner = '#fbcfe8';
+  } else if (frame === 'cyber') {
+    sealBg = '#0f172a';
+    sealBorder = '#00f5ff';
+    sealInner = '#ff2a85';
+  } else if (frame === 'retro') {
+    sealBg = '#292018';
+    sealBorder = '#f59e0b';
+    sealInner = '#78350f';
+  }
+
+  // Octagonal fill
+  ctx.fillStyle = sealBg;
+  ctx.fillRect(x0 + 6, y0 + 2, size - 12, size - 4);
+  ctx.fillRect(x0 + 2, y0 + 6, size - 4, size - 12);
+
+  // Outer pixel frame edges
+  ctx.fillStyle = sealBorder;
+  ctx.fillRect(x0 + 6, y0, size - 12, 3);
+  ctx.fillRect(x0 + 6, y0 + size - 3, size - 12, 3);
+  ctx.fillRect(x0, y0 + 6, 3, size - 12);
+  ctx.fillRect(x0 + size - 3, y0 + 6, 3, size - 12);
+  // Corner notches
+  ctx.fillRect(x0 + 3, y0 + 3, 3, 3);
+  ctx.fillRect(x0 + size - 6, y0 + 3, 3, 3);
+  ctx.fillRect(x0 + 3, y0 + size - 6, 3, 3);
+  ctx.fillRect(x0 + size - 6, y0 + size - 6, 3, 3);
+
+  // Inner dashed corner accents
+  ctx.fillStyle = sealInner;
+  ctx.fillRect(x0 + 8, y0 + 5, size - 16, 2);
+  ctx.fillRect(x0 + 8, y0 + size - 7, size - 16, 2);
+
+  const pxSize = compact ? 3 : 4;
+  const spriteW = 11 * pxSize;
+  const spriteH = 10 * pxSize;
+  const sx = Math.round(cx - spriteW / 2);
+  const sy = Math.round(cy - spriteH / 2);
+
+  if (stamp === 'paw') {
+    drawPixelMatrix(
+      ctx,
+      SPRITE_PAW,
+      {
+        X: isDark ? '#fbbf24' : '#7c2d12',
+        O: isDark ? '#fb7185' : '#f97316',
+      },
+      sx,
+      sy,
+      pxSize
+    );
+  } else if (stamp === 'star') {
+    drawPixelMatrix(
+      ctx,
+      SPRITE_STAR,
+      {
+        X: isDark ? '#f59e0b' : '#b45309',
+        O: '#fef08a',
+        Y: isDark ? '#38bdf8' : '#fbbf24',
+      },
+      sx,
+      sy,
+      pxSize
+    );
+  } else if (stamp === 'heart') {
+    drawPixelMatrix(
+      ctx,
+      SPRITE_HEART,
+      {
+        X: isDark ? '#fb7185' : '#9f1239',
+        O: '#f43f5e',
+        W: '#ffe4e6',
+      },
+      sx,
+      sy,
+      pxSize
+    );
+  } else if (stamp === 'sakura') {
+    drawPixelMatrix(
+      ctx,
+      SPRITE_SAKURA,
+      {
+        X: isDark ? '#f472b6' : '#be185d',
+        O: '#fbcfe8',
+        Y: '#fde047',
+      },
+      sx,
+      sy,
+      pxSize
+    );
+  } else if (stamp === 'honey') {
+    drawPixelMatrix(
+      ctx,
+      SPRITE_HONEY,
+      {
+        X: isDark ? '#fbbf24' : '#78350f',
+        W: '#fef3c7',
+        Y: '#facc15',
+        O: isDark ? '#f59e0b' : '#d97706',
+      },
+      sx,
+      sy,
+      pxSize
+    );
+  } else if (stamp === 'fox') {
+    drawPixelMatrix(
+      ctx,
+      SPRITE_FOX,
+      {
+        X: isDark ? '#fdba74' : '#7c2d12',
+        O: '#f97316',
+        W: '#fff7ed',
+        E: '#1c1917',
+        N: '#292524',
+      },
+      sx,
+      sy,
+      pxSize
+    );
+  }
+}
+
+function renderFramedPolaroid({
+  ctx,
+  image,
+  frame,
+  stamp,
+  season,
+  caption,
+  zoneBadge,
+  characterName,
+  petName,
+  dates,
+}: RenderFrameParams) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+  const photoX = Math.round((CANVAS_W - PHOTO_W) / 2); // 44
+  const photoY = frame === 'retro' ? 36 : 30;
+  const trimmedCaption = clampCaption(caption).trim();
+  const displayCaption = trimmedCaption || `在${zoneBadge}的像素瞬间`;
+
+  if (frame === 'polaroid') {
+    // 1. Warm cream hand-journal cardstock
+    ctx.fillStyle = '#faf3e3';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Subtle pixel paper grain dots
+    ctx.fillStyle = '#efe2c6';
+    for (let y = 10; y < CANVAS_H - 10; y += 18) {
+      for (let x = 10; x < CANVAS_W - 10; x += 22) {
+        if ((x + y) % 4 === 0) {
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+    }
+
+    // Double pixel outer border (Stardew wood & warm gold trim)
+    ctx.fillStyle = '#593318';
+    ctx.fillRect(0, 0, CANVAS_W, 5);
+    ctx.fillRect(0, CANVAS_H - 5, CANVAS_W, 5);
+    ctx.fillRect(0, 0, 5, CANVAS_H);
+    ctx.fillRect(CANVAS_W - 5, 0, 5, CANVAS_H);
+
+    ctx.fillStyle = '#d9b47a';
+    ctx.fillRect(9, 9, CANVAS_W - 18, 2);
+    ctx.fillRect(9, CANVAS_H - 11, CANVAS_W - 18, 2);
+    ctx.fillRect(9, 9, 2, CANVAS_H - 18);
+    ctx.fillRect(CANVAS_W - 11, 9, 2, CANVAS_H - 18);
+
+    // Subtle paw-print watermark in bottom-right chin
+    drawPixelMatrix(
+      ctx,
+      SPRITE_PAW,
+      { X: '#eadbc0', O: '#f1e4cb' },
+      CANVAS_W - 164,
+      432,
+      6
+    );
+
+    // Photo matte & recess frame
+    ctx.fillStyle = '#593318';
+    ctx.fillRect(photoX - 4, photoY - 4, PHOTO_W + 8, PHOTO_H + 8);
+    ctx.fillStyle = '#e7d5b5';
+    ctx.fillRect(photoX - 2, photoY - 2, PHOTO_W + 4, PHOTO_H + 4);
+
+    drawCoverPixelImage(ctx, image, photoX, photoY, PHOTO_W, PHOTO_H, zoneBadge);
+
+    // Pixel washi-tape corners on top-left & top-right of photo
+    const drawTape = (tx: number, ty: number) => {
+      ctx.fillStyle = '#e8c468';
+      ctx.fillRect(tx, ty, 52, 12);
+      ctx.fillStyle = '#f8e1a0';
+      ctx.fillRect(tx + 2, ty + 2, 48, 4);
+      ctx.fillStyle = '#b9893d';
+      ctx.fillRect(tx, ty + 12, 52, 2);
+      // Jagged tape ends
+      ctx.fillStyle = '#faf3e3';
+      ctx.fillRect(tx, ty + 4, 2, 4);
+      ctx.fillRect(tx + 50, ty + 4, 2, 4);
+    };
+    drawTape(photoX - 10, photoY - 8);
+    drawTape(photoX + PHOTO_W - 42, photoY - 8);
+
+    // Bottom journal caption & metadata
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#3d2210';
+    drawFittedText(
+      ctx,
+      displayCaption,
+      photoX + 2,
+      424,
+      540,
+      22,
+      15,
+      '700',
+      '"KaiTi", "STKaiti", "PingFang SC", "Microsoft YaHei", serif'
+    );
+
+    // Dotted pixel journal line
+    ctx.fillStyle = '#d4b483';
+    for (let x = photoX + 2; x < photoX + 545; x += 8) {
+      ctx.fillRect(x, 456, 4, 2);
+    }
+
+    // Zone & live season stamp tag
+    const polaroidZoneText = `📍 ${zoneBadge}`;
+    ctx.fillStyle = '#7c4a21';
+    ctx.font = 'bold 14px "JetBrains Mono", "Microsoft YaHei", monospace';
+    ctx.fillText(polaroidZoneText, photoX + 2, 464, 300);
+    const polaroidZoneW = Math.min(300, Math.ceil(ctx.measureText(polaroidZoneText).width));
+    drawSeasonBadgePill(ctx, season, frame, photoX + 2 + polaroidZoneW + 12, 462, 20);
+
+    ctx.fillStyle = '#9a6b3e';
+    ctx.font = '600 13px "JetBrains Mono", "Microsoft YaHei", monospace';
+    ctx.fillText(
+      `📅 ${dates.display}  ·  ${characterName} & ${petName}  ·  东东小镇手账`,
+      photoX + 2,
+      488,
+      588
+    );
+
+    // Cute pixel stamp on lower-right
+    drawStampSeal(ctx, stamp, frame, CANVAS_W - 76, 462);
+  } else if (frame === 'sakura') {
+    // 2. Soft Sakura Limited Edition Frame
+    ctx.fillStyle = '#fff0f6';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Pastel pink inner band
+    ctx.fillStyle = '#ffd6e8';
+    ctx.fillRect(8, 8, CANVAS_W - 16, CANVAS_H - 16);
+    ctx.fillStyle = '#fff7fa';
+    ctx.fillRect(16, 16, CANVAS_W - 32, CANVAS_H - 32);
+
+    // Outer deep rose pixel border
+    ctx.fillStyle = '#be185d';
+    ctx.fillRect(0, 0, CANVAS_W, 4);
+    ctx.fillRect(0, CANVAS_H - 4, CANVAS_W, 4);
+    ctx.fillRect(0, 0, 4, CANVAS_H);
+    ctx.fillRect(CANVAS_W - 4, 0, 4, CANVAS_H);
+
+    // Photo frame
+    ctx.fillStyle = '#db2777';
+    ctx.fillRect(photoX - 4, photoY - 4, PHOTO_W + 8, PHOTO_H + 8);
+    ctx.fillStyle = '#fbcfe8';
+    ctx.fillRect(photoX - 2, photoY - 2, PHOTO_W + 4, PHOTO_H + 4);
+
+    drawCoverPixelImage(ctx, image, photoX, photoY, PHOTO_W, PHOTO_H, zoneBadge);
+
+    // Crisp pixel sakura blossoms at corners
+    const sakuraPalette = { X: '#db2777', O: '#f9a8d4', Y: '#fde047' };
+    drawPixelMatrix(ctx, SPRITE_SAKURA, sakuraPalette, 14, 14, 3);
+    drawPixelMatrix(ctx, SPRITE_SAKURA, sakuraPalette, CANVAS_W - 48, 14, 3);
+    drawPixelMatrix(ctx, SPRITE_MINI_SAKURA, sakuraPalette, 16, CANVAS_H - 34, 3);
+    drawPixelMatrix(ctx, SPRITE_MINI_SAKURA, sakuraPalette, CANVAS_W - 34, 396, 3);
+
+    // Floating pixel petals along borders
+    const petals = [
+      [18, 140], [22, 260], [16, 360],
+      [CANVAS_W - 24, 120], [CANVAS_W - 20, 230], [CANVAS_W - 26, 330],
+      [210, 12], [530, 10],
+    ];
+    for (const [px, py] of petals) {
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(px, py, 6, 4);
+      ctx.fillStyle = '#fbcfe8';
+      ctx.fillRect(px + 2, py + 2, 4, 4);
+    }
+
+    // Caption & metadata
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#831843';
+    drawFittedText(
+      ctx,
+      displayCaption,
+      photoX + 4,
+      424,
+      540,
+      22,
+      15,
+      '700',
+      '"PingFang SC", "Microsoft YaHei", sans-serif'
+    );
+
+    // Cute pink heart/dot ribbon divider
+    for (let x = photoX + 4; x < photoX + 540; x += 12) {
+      ctx.fillStyle = x % 24 === 0 ? '#f472b6' : '#fbcfe8';
+      ctx.fillRect(x, 456, 6, 3);
+    }
+
+    const sakuraZoneText = `🌸 ${zoneBadge}`;
+    ctx.fillStyle = '#be185d';
+    ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(sakuraZoneText, photoX + 4, 464, 300);
+    const sakuraZoneW = Math.min(300, Math.ceil(ctx.measureText(sakuraZoneText).width));
+    drawSeasonBadgePill(ctx, season, frame, photoX + 4 + sakuraZoneW + 12, 462, 20);
+
+    ctx.fillStyle = '#db2777';
+    ctx.font = '600 13px "JetBrains Mono", "Microsoft YaHei", monospace';
+    ctx.fillText(
+      `${dates.display}  ♡  ${characterName} & ${petName}  ·  樱花限定纪念`,
+      photoX + 4,
+      488,
+      585
+    );
+
+    drawStampSeal(ctx, stamp, frame, CANVAS_W - 76, 462);
+  } else if (frame === 'cyber') {
+    // 3. Deep Indigo Cyber Hologram Frame
+    ctx.fillStyle = '#090d1f';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Subtle pixel horizontal scanlines on frame background
+    ctx.fillStyle = '#111938';
+    for (let y = 0; y < CANVAS_H; y += 6) {
+      ctx.fillRect(0, y, CANVAS_W, 2);
+    }
+
+    // Crisp neon outer border (cyan top/left, magenta bottom/right)
+    ctx.fillStyle = '#00f5ff';
+    ctx.fillRect(0, 0, CANVAS_W, 4);
+    ctx.fillRect(0, 0, 4, CANVAS_H);
+    ctx.fillStyle = '#ff2a85';
+    ctx.fillRect(0, CANVAS_H - 4, CANVAS_W, 4);
+    ctx.fillRect(CANVAS_W - 4, 0, 4, CANVAS_H);
+
+    // Inner tech frame ticks
+    ctx.fillStyle = '#1e2952';
+    ctx.fillRect(10, 10, CANVAS_W - 20, CANVAS_H - 20);
+    ctx.fillStyle = '#0d142c';
+    ctx.fillRect(12, 12, CANVAS_W - 24, CANVAS_H - 24);
+
+    // Top HUD header strip
+    ctx.fillStyle = '#ff2a85';
+    ctx.fillRect(photoX, 15, 8, 8);
+    ctx.fillStyle = '#00f5ff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = 'bold 12px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(`REC // DONGDONG_CAM-01`, photoX + 14, 13);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(`HUD ${dates.hud} // 16-BIT`, photoX + PHOTO_W, 13);
+
+    // Photo border + image
+    ctx.fillStyle = '#00f5ff';
+    ctx.fillRect(photoX - 2, photoY - 2, PHOTO_W + 4, PHOTO_H + 4);
+    drawCoverPixelImage(ctx, image, photoX, photoY, PHOTO_W, PHOTO_H, zoneBadge);
+
+    // Crisp Cyan / Magenta L-brackets around photo corners (layered pixels, zero blur)
+    const bLen = 22;
+    const bThk = 4;
+    // Top-left cyan
+    ctx.fillStyle = '#00f5ff';
+    ctx.fillRect(photoX - 6, photoY - 6, bLen, bThk);
+    ctx.fillRect(photoX - 6, photoY - 6, bThk, bLen);
+    // Top-right magenta
+    ctx.fillStyle = '#ff2a85';
+    ctx.fillRect(photoX + PHOTO_W + 6 - bLen, photoY - 6, bLen, bThk);
+    ctx.fillRect(photoX + PHOTO_W + 6 - bThk, photoY - 6, bThk, bLen);
+    // Bottom-left magenta
+    ctx.fillStyle = '#ff2a85';
+    ctx.fillRect(photoX - 6, photoY + PHOTO_H + 6 - bThk, bLen, bThk);
+    ctx.fillRect(photoX - 6, photoY + PHOTO_H + 6 - bLen, bThk, bLen);
+    // Bottom-right cyan
+    ctx.fillStyle = '#00f5ff';
+    ctx.fillRect(photoX + PHOTO_W + 6 - bLen, photoY + PHOTO_H + 6 - bThk, bLen, bThk);
+    ctx.fillRect(photoX + PHOTO_W + 6 - bThk, photoY + PHOTO_H + 6 - bLen, bThk, bLen);
+
+    // Bottom HUD telemetry & caption
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#e0f2fe';
+    drawFittedText(
+      ctx,
+      displayCaption,
+      photoX + 2,
+      424,
+      540,
+      21,
+      15,
+      '700',
+      '"JetBrains Mono", "PingFang SC", "Microsoft YaHei", monospace'
+    );
+
+    // Dual-tone cyber bar
+    ctx.fillStyle = '#00f5ff';
+    ctx.fillRect(photoX + 2, 456, 140, 3);
+    ctx.fillStyle = '#ff2a85';
+    ctx.fillRect(photoX + 146, 456, 68, 3);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(photoX + 218, 456, 320, 3);
+
+    // Zone tag pill + live season stamp pill
+    const cyberLocText = `LOC::${zoneBadge}`;
+    ctx.font = 'bold 12px "JetBrains Mono", "Microsoft YaHei", monospace';
+    const cyberLocPillW = Math.min(
+      250,
+      Math.max(150, Math.ceil(ctx.measureText(cyberLocText).width) + 22)
+    );
+    ctx.fillStyle = '#1e1b4b';
+    ctx.fillRect(photoX + 2, 465, cyberLocPillW, 20);
+    ctx.fillStyle = '#ff2a85';
+    ctx.fillRect(photoX + 2, 465, 4, 20);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(cyberLocText, photoX + 12, 469, cyberLocPillW - 16);
+
+    drawSeasonBadgePill(ctx, season, frame, photoX + 2 + cyberLocPillW + 10, 465, 20);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '600 12px "JetBrains Mono", "Microsoft YaHei", monospace';
+    ctx.fillText(
+      `UNIT: ${characterName} + ${petName}  //  TS: ${dates.hud}`,
+      photoX + 2,
+      492,
+      588
+    );
+
+    drawStampSeal(ctx, stamp, frame, CANVAS_W - 76, 462);
+  } else {
+    // 4. Retro 35mm Film Strip Paper
+    ctx.fillStyle = '#171412';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Warm dark film rail inner tint
+    ctx.fillStyle = '#231e1a';
+    ctx.fillRect(6, 30, CANVAS_W - 12, CANVAS_H - 60);
+
+    // Outer subtle brass hairline
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(0, 0, CANVAS_W, 3);
+    ctx.fillRect(0, CANVAS_H - 3, CANVAS_W, 3);
+    ctx.fillRect(0, 0, 3, CANVAS_H);
+    ctx.fillRect(CANVAS_W - 3, 0, 3, CANVAS_H);
+
+    // Authentic 35mm sprocket holes along top and bottom
+    const holeW = 28;
+    const holeH = 16;
+    const holeStep = 50;
+    const startX = 22;
+    for (let x = startX; x < CANVAS_W - 22; x += holeStep) {
+      // Top sprocket
+      ctx.fillStyle = '#0a0807';
+      ctx.fillRect(x - 1, 7, holeW + 2, holeH + 2);
+      ctx.fillStyle = '#e7dfd3';
+      ctx.fillRect(x + 2, 8, holeW - 4, holeH);
+      ctx.fillRect(x, 10, holeW, holeH - 4);
+      ctx.fillStyle = '#c9bba8';
+      ctx.fillRect(x + 2, 8, holeW - 4, 2);
+
+      // Bottom sprocket
+      const by = CANVAS_H - 24;
+      ctx.fillStyle = '#0a0807';
+      ctx.fillRect(x - 1, by - 1, holeW + 2, holeH + 2);
+      ctx.fillStyle = '#e7dfd3';
+      ctx.fillRect(x + 2, by, holeW - 4, holeH);
+      ctx.fillRect(x, by + 2, holeW, holeH - 4);
+      ctx.fillStyle = '#c9bba8';
+      ctx.fillRect(x + 2, by, holeW - 4, 2);
+    }
+
+    // Film photo recess + golden trim
+    ctx.fillStyle = '#0c0a09';
+    ctx.fillRect(photoX - 4, photoY - 4, PHOTO_W + 8, PHOTO_H + 8);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(photoX - 2, photoY - 2, PHOTO_W + 4, PHOTO_H + 4);
+
+    drawCoverPixelImage(ctx, image, photoX, photoY, PHOTO_W, PHOTO_H, zoneBadge);
+
+    // Classic 90s quartz golden date stamp in bottom-right corner of the photo
+    const retroStampText = dates.retro;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.font = 'bold 18px "JetBrains Mono", Consolas, monospace';
+    // Crisp 1px pixel backing (zero blur)
+    ctx.fillStyle = '#431407';
+    ctx.fillText(retroStampText, photoX + PHOTO_W - 13, photoY + PHOTO_H - 9);
+    ctx.fillStyle = '#fb923c';
+    ctx.fillText(retroStampText, photoX + PHOTO_W - 14, photoY + PHOTO_H - 10);
+
+    // Side golden film edge code
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#d97706';
+    ctx.font = 'bold 11px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText('12A', 12, 42);
+    ctx.fillText('400', 12, 396);
+    ctx.fillText('DD', CANVAS_W - 30, 42);
+    ctx.fillText('35M', CANVAS_W - 34, 396);
+
+    // Bottom film caption strip (y: 420..490, safely above bottom sprockets at y=495)
+    ctx.fillStyle = '#fef3c7';
+    drawFittedText(
+      ctx,
+      displayCaption,
+      photoX + 2,
+      421,
+      580,
+      19,
+      14,
+      '700',
+      '"PingFang SC", "Microsoft YaHei", serif'
+    );
+
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(photoX + 2, 446, 580, 2);
+
+    const retroSeasonW = drawSeasonBadgePill(ctx, season, frame, photoX + 2, 451, 19);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 13px "JetBrains Mono", "Microsoft YaHei", monospace';
+    ctx.fillText(
+      `📍 ${zoneBadge}  ·  ${dates.display}`,
+      photoX + 2 + retroSeasonW + 10,
+      454,
+      Math.max(180, 580 - retroSeasonW - 10)
+    );
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = '600 11px "JetBrains Mono", "Microsoft YaHei", monospace';
+    ctx.fillText(
+      `🎞️ DONGDONG FILM 400  ·  ${characterName} & ${petName}`,
+      photoX + 2,
+      476,
+      580
+    );
+
+    drawStampSeal(ctx, stamp, frame, CANVAS_W - 74, 456, true);
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// Main Component
+// ============================================================================
+
+export function PixelPhotoStudioModal({
+  open,
+  snapshotDataUrl,
+  zoneLabel,
+  character,
+  pet,
+  onClose,
+}: PixelPhotoStudioModalProps) {
+  const { cleanName: cleanZoneName, badgeText: zoneBadge } = useMemo(
+    () => resolveZoneDisplay(zoneLabel),
+    [zoneLabel]
+  );
+
+  const charName = character.nickname?.trim() || '小镇旅人';
+  const petName = pet.name?.trim() || '小伙伴';
+
+  const defaultCaption = useMemo(
+    () => clampCaption(`在${cleanZoneName}和${petName}散步中 🐾`),
+    [cleanZoneName, petName]
+  );
+
+  const quickCaptions = useMemo(
+    () => [
+      clampCaption(`在${cleanZoneName}和${petName}散步中 🐾`),
+      clampCaption(`今天的${cleanZoneName}超治愈 ✨`),
+      clampCaption(`${charName}与${petName}到此一游 📍`),
+      clampCaption(`东东小镇慢时光留念 🌿`),
+    ],
+    [cleanZoneName, charName, petName]
+  );
+
+  const [activeTab, setActiveTab] = useState<'studio' | 'album'>('studio');
+  const [frame, setFrame] = useState<PhotoFrameId>('polaroid');
+  const [stamp, setStamp] = useState<PhotoStampId>('paw');
+  const [townSeason, setTownSeason] = useState<TownSeason>(() => loadTownSeason());
+  const [caption, setCaption] = useState<string>(defaultCaption);
+  const [album, setAlbum] = useState<SavedPhotoItem[]>(() => loadPhotoAlbum());
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [isSavedCurrent, setIsSavedCurrent] = useState(false);
+  const [shutterFlash, setShutterFlash] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<SavedPhotoItem | null>(null);
+  const [captureDate, setCaptureDate] = useState<Date>(() => new Date());
+
+  const seasonMeta = useMemo(() => getTownSeasonMeta(townSeason), [townSeason]);
+  const seasonBadgeText = `${seasonMeta.emoji} ${seasonMeta.label}`;
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const loadedImageRef = useRef<HTMLImageElement | null>(null);
+  const [imageVersion, setImageVersion] = useState(0);
+  const noticeTimerRef = useRef<number | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
+
+  const showNotice = useCallback((text: string) => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    setSavedNotice(text);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setSavedNotice(null);
+      noticeTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  // Reset studio state when modal opens
+  useEffect(() => {
+    if (!open) return;
+    const latestAlbum = loadPhotoAlbum();
+    setAlbum(latestAlbum);
+    setTownSeason(loadTownSeason());
+    setLightboxPhoto(null);
+    setCaptureDate(new Date());
+    setCaption(defaultCaption);
+    setIsSavedCurrent(false);
+
+    if (snapshotDataUrl) {
+      setActiveTab('studio');
+      setShutterFlash(true);
+      soundEngine.playLampSwitch(true);
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+      flashTimerRef.current = window.setTimeout(() => {
+        setShutterFlash(false);
+        flashTimerRef.current = null;
+      }, 260);
+    } else if (latestAlbum.length > 0) {
+      setActiveTab('album');
+    } else {
+      setActiveTab('studio');
+    }
+  }, [open, snapshotDataUrl, defaultCaption]);
+
+  // Keep live season stamp synced if season changes elsewhere
+  useEffect(() => {
+    if (!open) return;
+    const syncSeason = () => {
+      setTownSeason(loadTownSeason());
+    };
+    window.addEventListener('dongdong:season-changed', syncSeason);
+    window.addEventListener('storage', syncSeason);
+    return () => {
+      window.removeEventListener('dongdong:season-changed', syncSeason);
+      window.removeEventListener('storage', syncSeason);
+    };
+  }, [open]);
+
+  // Decode snapshotDataUrl into an HTMLImageElement whenever it changes
+  useEffect(() => {
+    if (!open) return;
+    if (!snapshotDataUrl) {
+      loadedImageRef.current = null;
+      setImageVersion((v) => v + 1);
+      return;
+    }
+
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      loadedImageRef.current = img;
+      setImageVersion((v) => v + 1);
+    };
+    img.onerror = () => {
+      if (cancelled) return;
+      loadedImageRef.current = null;
+      setImageVersion((v) => v + 1);
+    };
+    img.src = snapshotDataUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, snapshotDataUrl]);
+
+  // Re-composite the 760x520 Polaroid canvas whenever options or snapshot change
+  const formattedDates = useMemo(() => formatPhotoDates(captureDate), [captureDate]);
+
+  useEffect(() => {
+    if (!open || activeTab !== 'studio') return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    renderFramedPolaroid({
+      ctx,
+      image: loadedImageRef.current,
+      frame,
+      stamp,
+      season: townSeason,
+      caption,
+      zoneBadge,
+      characterName: charName,
+      petName,
+      dates: formattedDates,
+    });
+  }, [
+    open,
+    activeTab,
+    frame,
+    stamp,
+    townSeason,
+    caption,
+    zoneBadge,
+    charName,
+    petName,
+    formattedDates,
+    imageVersion,
+  ]);
+
+  // Clean ESC dismissal: blur focused input first, then close lightbox, then modal
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      const activeEl = document.activeElement;
+      if (
+        activeEl instanceof HTMLInputElement ||
+        activeEl instanceof HTMLTextAreaElement ||
+        (activeEl instanceof HTMLElement && activeEl.isContentEditable)
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        activeEl.blur();
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      soundEngine.playClick();
+      if (lightboxPhoto) {
+        setLightboxPhoto(null);
+      } else {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [open, lightboxPhoto, onClose]);
+
+  // Cleanup timers on unmount
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleSaveToAlbum = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const compressedDataUrl = encodeCompressedThumbnail(canvas, 1, 0.82);
+    const newItem: SavedPhotoItem = {
+      id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      imageDataUrl: compressedDataUrl,
+      zoneLabel: zoneBadge,
+      caption: clampCaption(caption).trim() || `在${cleanZoneName}的像素瞬间`,
+      frame,
+      stamp,
+      season: townSeason,
+      dateLabel: formattedDates.display,
+      createdAt: Date.now(),
+      characterName: charName,
+      petName,
+    };
+
+    const currentAlbum = loadPhotoAlbum();
+    const { savedList, trimmedOld, ok } = persistPhotoAlbum(
+      [newItem, ...currentAlbum],
+      canvas
+    );
+
+    if (ok) {
+      soundEngine.playSecretUnlock();
+      setAlbum(savedList);
+      setIsSavedCurrent(true);
+      if (trimmedOld > 0) {
+        showNotice(`已保存至相册！（存储空间紧凑，已自动清理 ${trimmedOld} 张最早照片）`);
+      } else {
+        showNotice(`已保存至小镇相册（${savedList.length}/${MAX_ALBUM_PHOTOS}）✨`);
+      }
+    } else {
+      soundEngine.playHurt();
+      showNotice('浏览器本地存储空间不足，请先清理几张旧照片或直接下载 PNG');
+    }
+  }, [
+    caption,
+    charName,
+    cleanZoneName,
+    formattedDates.display,
+    frame,
+    petName,
+    showNotice,
+    stamp,
+    townSeason,
+    zoneBadge,
+  ]);
+
+  const handleDownloadCurrentPng = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    soundEngine.playHeal();
+    const pngUrl = canvas.toDataURL('image/png');
+    triggerPngDownload(
+      pngUrl,
+      `dongdong-town-${frame}-${formattedDates.fileStamp}.png`
+    );
+    showNotice('高清 760×520 PNG 已开始下载 ⬇️');
+  }, [formattedDates.fileStamp, frame, showNotice]);
+
+  const handleDeletePhoto = useCallback(
+    (id: string) => {
+      soundEngine.playClick();
+      const next = album.filter((p) => p.id !== id);
+      const { savedList } = persistPhotoAlbum(next);
+      setAlbum(savedList);
+      if (lightboxPhoto?.id === id) {
+        setLightboxPhoto(null);
+      }
+      showNotice('已从相册移除该照片');
+    },
+    [album, lightboxPhoto, showNotice]
+  );
+
+  const handleDownloadSavedPhoto = useCallback(
+    async (item: SavedPhotoItem) => {
+      soundEngine.playHeal();
+      const safeDate = (item.dateLabel || 'photo').replace(/[^0-9]/g, '');
+      await downloadDataUrlAsPng(
+        item.imageDataUrl,
+        `dongdong-town-${item.frame}-${safeDate || item.id.slice(-6)}.png`
+      );
+      showNotice('相册照片 PNG 已导出 ⬇️');
+    },
+    [showNotice]
+  );
+
+  if (!open) return null;
+
+  const captionLength = Array.from(caption).length;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-[2px]"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="东东小镇像素拍立得相册与留念相机"
+    >
+      <div
+        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl stardew-wood"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        {/* ==================== Cozy Camera Studio Header ==================== */}
+        <div
+          className="relative px-4 sm:px-5 py-2.5 border-b-2 border-[#593318] shrink-0"
+          style={{
+            background:
+              'linear-gradient(135deg, #5e3419 0%, #44230f 55%, #34190a 100%)',
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Title */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#fde08d] via-[#f59e0b] to-[#b45309] border-2 border-[#fef3c7] shrink-0">
+                <Camera className="w-4 h-4 text-[#3d1c08]" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h2 className="text-sm sm:text-base font-black tracking-wide text-[#fef3c7]">
+                    📸 东东小镇 · 像素拍立得相册
+                  </h2>
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fbbf24]/20 text-[#fde68a] border border-[#fbbf24]/45">
+                    <Sparkles className="w-3 h-3" />
+                    {zoneBadge}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${SEASON_BADGE_STYLES[townSeason].chipClass}`}
+                    title={`当前季节邮戳：${seasonMeta.desc}`}
+                  >
+                    {seasonBadgeText}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#e7c79a]/90 truncate">
+                  自动盖上四季限定邮戳与可爱角标贴纸，把和 {petName} 的瞬间永久珍藏
+                </p>
+              </div>
+            </div>
+
+            {/* Tab Switcher + Close */}
+            <div className="flex items-center gap-2">
+              <div className="flex items-center p-1 rounded-xl bg-[#271207]/85 border border-[#8c5228]/70">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActiveTab('studio');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    activeTab === 'studio'
+                      ? 'bg-gradient-to-b from-[#fde08d] to-[#f3b94c] text-[#3d2210] border border-[#fff5cc]'
+                      : 'text-[#e7c79a] hover:text-[#fef3c7]'
+                  }`}
+                >
+                  <span>📷</span>
+                  <span>刚拍的留念</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActiveTab('album');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    activeTab === 'album'
+                      ? 'bg-gradient-to-b from-[#fde08d] to-[#f3b94c] text-[#3d2210] border border-[#fff5cc]'
+                      : 'text-[#e7c79a] hover:text-[#fef3c7]'
+                  }`}
+                >
+                  <span>🖼️</span>
+                  <span>
+                    小镇相册 ({album.length}/{MAX_ALBUM_PHOTOS})
+                  </span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onClose();
+                }}
+                className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#2a120a]/85 hover:bg-[#7c2d12] text-[#fde68a] border-2 border-[#b4741a]/70 hover:border-[#fbbf24] transition-colors cursor-pointer"
+                aria-label="关闭拍立得相册"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Floating Toast Notice */}
+          {savedNotice && (
+            <div className="mt-2 px-3 py-1.5 rounded-lg bg-[#fef3c7] border-2 border-[#b45309] text-[#593318] text-xs font-bold flex items-center justify-between gap-2">
+              <span>✨ {savedNotice}</span>
+              <button
+                type="button"
+                onClick={() => setSavedNotice(null)}
+                className="text-[#92400e] hover:text-[#451a03] cursor-pointer"
+                aria-label="关闭提示"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* ==================== Main Content Area ==================== */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4">
+          {activeTab === 'studio' ? (
+            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] gap-3.5 items-start">
+              {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
+              <div className="flex flex-col gap-2.5">
+                <div className="relative rounded-xl p-2 bg-[#3b2110]/90 border-2 border-[#593318]">
+                  {/* Crisp 760x520 Output Canvas */}
+                  <div className="relative w-full aspect-[760/520] overflow-hidden rounded-lg bg-[#1c130d]">
+                    <canvas
+                      ref={canvasRef}
+                      width={CANVAS_W}
+                      height={CANVAS_H}
+                      className="w-full h-full block pixel-art"
+                    />
+                    {/* Crisp Shutter Flash Overlay */}
+                    {shutterFlash && (
+                      <div className="pointer-events-none absolute inset-0 bg-white/85 transition-opacity duration-200" />
+                    )}
+                  </div>
+
+                  {/* Preview Status Bar */}
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a]">
+                    <span className="flex items-center gap-1.5">
+                      <span className="inline-block w-2 h-2 rounded-full bg-emerald-400" />
+                      {CANVAS_W}×{CANVAS_H} 锐利像素导出 · 季戳 {seasonBadgeText}
+                    </span>
+                    <span className="text-[#e7c79a]">
+                      出镜：{charName} &amp; {petName}
+                    </span>
+                  </div>
+                </div>
+
+                {!snapshotDataUrl && (
+                  <div className="px-3 py-2 rounded-xl bg-[#fff7e6] border-2 border-[#c89454] text-xs text-[#6b3e1b] flex items-center justify-between gap-2">
+                    <span>
+                      💡 当前为预览示意画布。在小镇场景点击相机快门即可即时抓拍实景！
+                    </span>
+                    {album.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setActiveTab('album');
+                        }}
+                        className="shrink-0 px-2.5 py-1 rounded-lg stardew-btn text-[11px] font-bold cursor-pointer"
+                      >
+                        去逛相册
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Primary Export & Save Actions */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleSaveToAlbum}
+                    className="stardew-btn px-4 py-2.5 rounded-xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {isSavedCurrent ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-800" />
+                        <span>💾 再次保存至小镇相册</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4" />
+                        <span>💾 保存至小镇相册</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadCurrentPng}
+                    className="pixel-btn px-4 py-2.5 rounded-xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer bg-gradient-to-b from-[#6ee7b7] to-[#10b981] text-[#052e16]"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>⬇️ 下载高清 PNG 留念</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Right Column: Frame Selector, Caption Editor & Sticker Stamp Toggle */}
+              <div className="flex flex-col gap-2.5">
+                {/* 1. Frame Picker */}
+                <section className="rounded-xl p-2.5 bg-[#fff7e6]/85 border-2 border-[#c89454]">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <h3 className="text-xs font-black text-[#593318] flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      选择像素相框主题（4 款）
+                    </h3>
+                    <span className="text-[11px] font-bold text-[#8c5228]">
+                      实时预览
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {FRAME_OPTIONS.map((opt) => {
+                      const selected = frame === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setFrame(opt.id);
+                            setIsSavedCurrent(false);
+                          }}
+                          className={`text-left px-2 py-1.5 rounded-xl border-2 transition-all cursor-pointer ${
+                            selected
+                              ? 'bg-[#fef08a] border-[#593318] shadow-[2px_2px_0_0_#593318] -translate-y-0.5'
+                              : 'bg-[#fdf5e6] border-[#d6b37c] hover:border-[#8c5228] hover:bg-[#fef9ec]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1 mb-0.5">
+                            <span className="text-xs font-black text-[#3d2210] truncate">
+                              {opt.emoji} {opt.shortName}
+                            </span>
+                            <span className="flex items-center gap-0.5 shrink-0">
+                              {opt.swatch.map((hex, i) => (
+                                <span
+                                  key={i}
+                                  className="w-2.5 h-2.5 rounded-sm border border-black/30"
+                                  style={{ backgroundColor: hex }}
+                                />
+                              ))}
+                            </span>
+                          </div>
+                          <p className="text-[10px] leading-snug text-[#6b4226] line-clamp-1">
+                            {opt.desc}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* 2. Editable Short Caption Input */}
+                <section className="rounded-xl p-2.5 bg-[#fff7e6]/85 border-2 border-[#c89454]">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="polaroid-caption-input"
+                      className="text-xs font-black text-[#593318]"
+                    >
+                      ✍️ 留念短句（最多 {MAX_CAPTION_LEN} 字）
+                    </label>
+                    <span
+                      className={`text-[11px] font-bold tabular-nums ${
+                        captionLength >= MAX_CAPTION_LEN
+                          ? 'text-rose-700'
+                          : 'text-[#8c5228]'
+                      }`}
+                    >
+                      {captionLength}/{MAX_CAPTION_LEN}
+                    </span>
+                  </div>
+
+                  <input
+                    id="polaroid-caption-input"
+                    type="text"
+                    value={caption}
+                    onChange={(e) => {
+                      setCaption(clampCaption(e.target.value));
+                      setIsSavedCurrent(false);
+                    }}
+                    placeholder={`在${cleanZoneName}和${petName}散步中 🐾`}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border-2 border-[#8c5228] text-sm font-bold text-[#3d2210] placeholder:text-[#b08968] focus:outline-none focus:border-[#593318]"
+                  />
+
+                  {/* Quick Caption Chips */}
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {quickCaptions.map((preset, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setCaption(preset);
+                          setIsSavedCurrent(false);
+                        }}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#f5e3be] hover:bg-[#fde08d] text-[#593318] border border-[#c89454] transition-colors cursor-pointer truncate max-w-full"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                {/* 3. Cute Corner Pixel Sticker Stamp Toggle */}
+                <section className="rounded-xl p-2.5 bg-[#fff7e6]/85 border-2 border-[#c89454]">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <h3 className="text-xs font-black text-[#593318] flex items-center gap-1.5">
+                      <Stamp className="w-3.5 h-3.5" />
+                      右下角像素贴纸印章
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${
+                        stamp === 'none'
+                          ? 'bg-[#e7d5b5] text-[#6b4226] border-[#b08968]'
+                          : 'bg-[#fef3c7] text-[#92400e] border-[#d97706]'
+                      }`}
+                    >
+                      当前：{STAMP_LABEL_MAP[stamp]}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {STAMP_OPTIONS.map((opt) => {
+                      const active = stamp === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setStamp(opt.id);
+                            setIsSavedCurrent(false);
+                          }}
+                          className={`px-2 py-1.5 rounded-xl border-2 text-xs font-black flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#fde08d] text-[#3d2210] border-[#593318] shadow-[2px_2px_0_0_#593318]'
+                              : 'bg-[#fdf5e6] text-[#6b4226] border-[#d6b37c] hover:border-[#8c5228] hover:bg-[#fef9ec]'
+                          }`}
+                        >
+                          <span className="truncate">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            </div>
+          ) : (
+            /* ==================== Persistent Town Photo Album Tab ==================== */
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div>
+                  <h3 className="text-sm font-black text-[#3d2210]">
+                    🖼️ 我的小镇拍立得相册（{album.length} / {MAX_ALBUM_PHOTOS}）
+                  </h3>
+                  <p className="text-xs text-[#6b4226]">
+                    照片已安全保存在本地浏览器中，支持随时放大欣赏或一键导出高清 PNG
+                  </p>
+                </div>
+
+                {snapshotDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setActiveTab('studio');
+                    }}
+                    className="stardew-btn px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer"
+                  >
+                    📷 返回编辑刚拍的照片
+                  </button>
+                )}
+              </div>
+
+              {album.length === 0 ? (
+                <div className="py-12 px-6 rounded-2xl bg-[#fff8ea]/80 border-2 border-dashed border-[#c89454] text-center flex flex-col items-center gap-3">
+                  <div className="w-14 h-14 rounded-2xl bg-[#fde68a] border-2 border-[#593318] flex items-center justify-center text-2xl">
+                    📸
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-black text-[#3d2210]">
+                      小镇相册还是空空的呢
+                    </p>
+                    <p className="text-xs text-[#7c4a21] max-w-md">
+                      在东东小镇的任意角落点击拍照快门，挑选喜欢的像素相框与印章后点击「保存至小镇相册」，就会出现在这里啦！
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setActiveTab('studio');
+                    }}
+                    className="stardew-btn px-4 py-2 rounded-xl text-xs font-black cursor-pointer"
+                  >
+                    📷 前往拍立得工坊
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {album.map((item) => (
+                    <article
+                      key={item.id}
+                      className="group rounded-xl p-2.5 bg-[#fff9ee] border-2 border-[#7c4a21] shadow-[3px_3px_0_0_rgba(89,51,24,0.45)] flex flex-col gap-2"
+                    >
+                      {/* Thumbnail Preview */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setLightboxPhoto(item);
+                        }}
+                        className="relative w-full aspect-[760/520] rounded-lg overflow-hidden bg-[#1c130d] border border-[#c89454] cursor-pointer block"
+                        title="点击放大查看"
+                      >
+                        <img
+                          src={item.imageDataUrl}
+                          alt={item.caption || item.zoneLabel}
+                          className="w-full h-full object-cover pixel-art"
+                        />
+                        <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/70 text-[#fef3c7] text-[10px] font-bold flex items-center gap-1">
+                          <ZoomIn className="w-3 h-3" />
+                          放大
+                        </span>
+                      </button>
+
+                      {/* Metadata */}
+                      <div className="px-0.5 flex-1 flex flex-col gap-1">
+                        <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold">
+                          <span className="px-1.5 py-0.5 rounded bg-[#f5e3be] text-[#593318] border border-[#d6b37c] truncate">
+                            {item.zoneLabel}
+                          </span>
+                          <span className="text-[#8c5228] tabular-nums shrink-0">
+                            {item.dateLabel}
+                          </span>
+                        </div>
+                        <p className="text-xs font-black text-[#3d2210] truncate">
+                          {item.caption || '东东小镇像素留念'}
+                        </p>
+                        <div className="flex items-center justify-between gap-1.5 text-[10px] font-semibold text-[#8c5228]">
+                          <span className="truncate">{FRAME_NAME_MAP[item.frame]}</span>
+                          {item.season && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded border text-[9px] font-bold shrink-0 ${SEASON_BADGE_STYLES[item.season].chipClass}`}
+                            >
+                              {getTownSeasonMeta(item.season).emoji}{' '}
+                              {getTownSeasonMeta(item.season).label}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Card Actions */}
+                      <div className="flex items-center gap-1.5 pt-1 border-t border-[#e7d5b5]">
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadSavedPhoto(item)}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#d1fae5] hover:bg-[#a7f3d0] text-[#065f46] border border-[#059669] text-[11px] font-black flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>下载 PNG</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePhoto(item.id)}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#ffe4e6] hover:bg-[#fecdd3] text-[#9f1239] border border-[#e11d48] text-[11px] font-black flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                          aria-label="删除照片"
+                          title="删除照片"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ==================== Inline Full-Size Photo Lightbox ==================== */}
+        {lightboxPhoto && (
+          <div
+            className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) {
+                soundEngine.playClick();
+                setLightboxPhoto(null);
+              }
+            }}
+          >
+            <div className="w-full max-w-2xl max-h-[86vh] overflow-y-auto rounded-2xl p-3 sm:p-4 bg-[#2c190d] border-2 border-[#fbbf24] flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2 text-[#fef3c7]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="px-2 py-0.5 rounded-md bg-[#fbbf24]/20 border border-[#fbbf24]/50 text-xs font-bold shrink-0">
+                    {lightboxPhoto.zoneLabel}
+                  </span>
+                  {lightboxPhoto.season && (
+                    <span
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold shrink-0 ${SEASON_BADGE_STYLES[lightboxPhoto.season].chipClass}`}
+                    >
+                      {getTownSeasonMeta(lightboxPhoto.season).emoji}{' '}
+                      {getTownSeasonMeta(lightboxPhoto.season).label}
+                    </span>
+                  )}
+                  <span className="text-sm font-black truncate">
+                    {lightboxPhoto.caption}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setLightboxPhoto(null);
+                  }}
+                  className="w-8 h-8 rounded-lg bg-[#4a2611] hover:bg-[#7c2d12] border border-[#b4741a] flex items-center justify-center cursor-pointer shrink-0"
+                  aria-label="关闭大图预览"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="w-full aspect-[760/520] max-h-[60vh] rounded-xl overflow-hidden bg-black border border-[#78350f]">
+                <img
+                  src={lightboxPhoto.imageDataUrl}
+                  alt={lightboxPhoto.caption}
+                  className="w-full h-full object-contain pixel-art"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-[#e7c79a] font-semibold">
+                  {FRAME_NAME_MAP[lightboxPhoto.frame]} · {lightboxPhoto.dateLabel} ·{' '}
+                  {lightboxPhoto.characterName} &amp; {lightboxPhoto.petName}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadSavedPhoto(lightboxPhoto)}
+                    className="px-3 py-1.5 rounded-lg bg-[#10b981] hover:bg-[#059669] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>下载 PNG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePhoto(lightboxPhoto.id)}
+                    className="px-3 py-1.5 rounded-lg bg-[#e11d48] hover:bg-[#be123c] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>删除</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,251 @@
+export type DungeonActionId =
+  | 'moveLeft'
+  | 'moveRight'
+  | 'up'
+  | 'down'
+  | 'jump'
+  | 'attack'
+  | 'dash'
+  | 'spell'
+  | 'heal'
+  | 'interact';
+
+/**
+ * Normalized input code supporting both keyboard keys (e.g. 'a', ' ', 'shift', 'arrowleft')
+ * and mouse buttons ('mouse0' left, 'mouse1' middle, 'mouse2' right, 'mouse3'/'mouse4' side buttons).
+ */
+export type InputCode = string;
+
+export type KeybindSlots = [InputCode | null, InputCode | null];
+export type KeybindMap = Record<DungeonActionId, KeybindSlots>;
+
+export interface ActionMeta {
+  id: DungeonActionId;
+  label: string;
+  emoji: string;
+  desc: string;
+  allowHold?: boolean;
+}
+
+export const DUNGEON_ACTIONS: ActionMeta[] = [
+  { id: 'attack', label: '武器攻击 / 连射', emoji: '⚔️', desc: '朝鼠标光标方向攻击（长按可连射）', allowHold: true },
+  { id: 'dash', label: '暗影冲刺', emoji: '💨', desc: '高速无敌位移（需解锁蛾翼披风）' },
+  { id: 'spell', label: '灵魂冲击波', emoji: '✨', desc: '消耗 25 灵魂向光标发射强力穿透波' },
+  { id: 'jump', label: '跳跃 / 二段跳', emoji: '🦋', desc: '仅空格跳跃与二段跳（上下键不触发跳跃）' },
+  { id: 'moveLeft', label: '向左移动', emoji: '⬅️', desc: '角色向左奔跑', allowHold: true },
+  { id: 'moveRight', label: '向右移动', emoji: '➡️', desc: '角色向右奔跑', allowHold: true },
+  { id: 'up', label: '向上 / 仰视 / 升龙', emoji: '⬆️', desc: '站立长按向上观察视野；按住+攻击触发升龙挑空斩', allowHold: true },
+  { id: 'down', label: '向下 / 俯视 / 下劈', emoji: '⬇️', desc: '站立长按向下观察陷阱；空中按住+攻击下劈/下砸；下+空格下平台', allowHold: true },
+  { id: 'heal', label: '凝聚灵魂回血', emoji: '❤️', desc: '消耗 33 灵魂恢复 1 格面具生命' },
+  { id: 'interact', label: '交互 / 长椅休息', emoji: '🕯️', desc: '在长椅旁坐下回满状态并存档' },
+];
+
+export const DEFAULT_KEYBINDS: KeybindMap = {
+  moveLeft: ['a', 'arrowleft'],
+  moveRight: ['d', 'arrowright'],
+  up: ['w', 'arrowup'],
+  down: ['s', 'arrowdown'],
+  jump: [' ', null],
+  attack: ['mouse0', 'j'],
+  dash: ['shift', 'k'],
+  spell: ['mouse2', 'u'],
+  heal: ['l', 'h'],
+  interact: ['e', 'f'],
+};
+
+/**
+ * Popular action-game preset: Right-Click to Dash, U/Q/Middle-Click for Soul Blast!
+ */
+export const PRESET_RIGHT_CLICK_DASH: KeybindMap = {
+  ...DEFAULT_KEYBINDS,
+  dash: ['mouse2', 'shift'],
+  spell: ['q', 'u'],
+};
+
+const STORAGE_KEY = 'dongdong_dungeon_keybinds_v1';
+
+export function cloneKeybinds(map: KeybindMap): KeybindMap {
+  const out = {} as KeybindMap;
+  for (const a of DUNGEON_ACTIONS) {
+    const slots = map[a.id] ?? DEFAULT_KEYBINDS[a.id];
+    out[a.id] = [slots[0] ?? null, slots[1] ?? null];
+  }
+  return out;
+}
+
+export function loadKeybinds(): KeybindMap {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<KeybindMap>;
+      const merged = cloneKeybinds(DEFAULT_KEYBINDS);
+      for (const a of DUNGEON_ACTIONS) {
+        const entry = parsed[a.id];
+        if (Array.isArray(entry)) {
+          merged[a.id] = [
+            typeof entry[0] === 'string' ? entry[0] : null,
+            typeof entry[1] === 'string' ? entry[1] : null,
+          ];
+        }
+      }
+      // Auto-migrate legacy saved keybinds where 'w' was secondary jump:
+      // Space is now strictly Jump, while W / ArrowUp are dedicated to Up (Peek / Uppercut)!
+      if (!parsed.up) {
+        merged.up = ['w', 'arrowup'];
+        if (merged.jump[0] === 'w' || merged.jump[0] === 'arrowup') merged.jump[0] = ' ';
+        if (merged.jump[1] === 'w' || merged.jump[1] === 'arrowup') merged.jump[1] = null;
+      }
+      return merged;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return cloneKeybinds(DEFAULT_KEYBINDS);
+}
+
+export function saveKeybinds(map: KeybindMap) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function normalizeKeyboardEvent(e: KeyboardEvent): InputCode | null {
+  const k = e.key.toLowerCase();
+  if (k === 'escape' || k === 'unidentified' || k === 'dead' || k === 'process') {
+    return null;
+  }
+  // Ignore number keys 1-6 reserved for weapon hotbar
+  if (['1', '2', '3', '4', '5', '6'].includes(k)) {
+    return null;
+  }
+  if (k === ' ' || e.code === 'Space') return ' ';
+  if (k === 'control') return 'control';
+  if (k === 'shift') return 'shift';
+  if (k === 'alt') return 'alt';
+  if (k === 'meta') return null;
+  return k;
+}
+
+export function normalizeMouseButton(button: number): InputCode | null {
+  if (button >= 0 && button <= 4) {
+    return `mouse${button}`;
+  }
+  return null;
+}
+
+export function formatInputCode(code: InputCode | null): string {
+  if (!code) return '未绑定';
+  switch (code) {
+    case 'mouse0':
+      return '鼠标左键';
+    case 'mouse1':
+      return '鼠标中键';
+    case 'mouse2':
+      return '鼠标右键';
+    case 'mouse3':
+      return '鼠标侧键1';
+    case 'mouse4':
+      return '鼠标侧键2';
+    case ' ':
+      return '空格';
+    case 'shift':
+      return 'Shift';
+    case 'control':
+      return 'Ctrl';
+    case 'alt':
+      return 'Alt';
+    case 'tab':
+      return 'Tab';
+    case 'enter':
+      return 'Enter';
+    case 'backspace':
+      return 'Backspace';
+    case 'arrowup':
+      return '↑';
+    case 'arrowdown':
+      return '↓';
+    case 'arrowleft':
+      return '←';
+    case 'arrowright':
+      return '→';
+    default:
+      return code.length === 1 ? code.toUpperCase() : code;
+  }
+}
+
+export function getActionShortLabel(map: KeybindMap, actionId: DungeonActionId): string {
+  const [p, s] = map[actionId] ?? [null, null];
+  if (p && s) return `${formatInputCode(p)}/${formatInputCode(s)}`;
+  if (p) return formatInputCode(p);
+  if (s) return formatInputCode(s);
+  return '未绑定';
+}
+
+export function getActionPrimaryLabel(map: KeybindMap, actionId: DungeonActionId): string {
+  const [p, s] = map[actionId] ?? [null, null];
+  return formatInputCode(p ?? s);
+}
+
+export function isActionInSet(
+  map: KeybindMap,
+  actionId: DungeonActionId,
+  inputSet: Set<InputCode>
+): boolean {
+  const slots = map[actionId];
+  if (!slots) return false;
+  return (slots[0] !== null && inputSet.has(slots[0])) || (slots[1] !== null && inputSet.has(slots[1]));
+}
+
+/**
+ * Rebinds a single slot of an action. If another action already uses `newCode`,
+ * removes `newCode` from that conflicting action (or swaps oldCode in if it would become empty).
+ */
+export function rebindAction(
+  map: KeybindMap,
+  actionId: DungeonActionId,
+  slotIndex: 0 | 1,
+  newCode: InputCode | null
+): { next: KeybindMap; conflictLabel: string | null } {
+  const next = cloneKeybinds(map);
+  const oldCode = next[actionId][slotIndex];
+  let conflictLabel: string | null = null;
+
+  if (newCode !== null) {
+    // Prevent duplicate within the same action's other slot
+    const otherSlot: 0 | 1 = slotIndex === 0 ? 1 : 0;
+    if (next[actionId][otherSlot] === newCode) {
+      next[actionId][otherSlot] = oldCode;
+    }
+
+    // Resolve conflicts with other actions cleanly
+    for (const meta of DUNGEON_ACTIONS) {
+      if (meta.id === actionId) continue;
+      const slots = next[meta.id];
+      for (let i = 0; i < 2; i++) {
+        if (slots[i] === newCode) {
+          conflictLabel = meta.label;
+          const remaining = slots[i === 0 ? 1 : 0];
+          if (remaining !== null) {
+            // Other action still has another valid key — promote remaining to slot 0 if needed
+            slots[0] = remaining;
+            slots[1] = null;
+          } else {
+            // Swap our old code into that action so it isn't left unplayable
+            slots[i] = oldCode;
+          }
+        }
+      }
+    }
+  }
+
+  next[actionId][slotIndex] = newCode;
+  // Keep primary slot populated if secondary has a value and primary is null
+  if (next[actionId][0] === null && next[actionId][1] !== null) {
+    next[actionId][0] = next[actionId][1];
+    next[actionId][1] = null;
+  }
+
+  return { next, conflictLabel };
+}

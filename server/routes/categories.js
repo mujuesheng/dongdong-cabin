@@ -1,0 +1,81 @@
+import { Router } from 'express';
+import { db } from '../db.js';
+import { isAdminRequest, requireAdmin } from '../auth.js';
+
+const router = Router();
+
+router.get('/', (req, res) => {
+  const isAdmin = isAdminRequest(req);
+  const noteCond = isAdmin ? '1=1' : 'n.is_published = 1';
+  const resCond = isAdmin ? 'r.is_inline_asset = 0' : 'r.is_inline_asset = 0 AND r.is_public = 1';
+
+  const rows = db
+    .prepare(`
+      SELECT
+        c.id,
+        c.name,
+        c.description,
+        c.sort_order,
+        c.created_at,
+        (SELECT COUNT(*) FROM notes n WHERE n.category_id = c.id AND ${noteCond}) AS note_count,
+        (SELECT COUNT(*) FROM resources r WHERE r.category_id = c.id AND ${resCond}) AS resource_count
+      FROM categories c
+      ORDER BY c.sort_order ASC, c.id ASC
+    `)
+    .all();
+
+  res.json(rows);
+});
+
+router.post('/', requireAdmin, (req, res) => {
+  const { name, description = '', sort_order = 0 } = req.body || {};
+  if (!name || typeof name !== 'string' || !name.trim()) {
+    return res.status(400).json({ error: '分类名称不能为空' });
+  }
+  try {
+    const result = db
+      .prepare('INSERT INTO categories (name, description, sort_order) VALUES (?, ?, ?)')
+      .run(name.trim(), String(description).trim(), Number(sort_order) || 0);
+    const created = db.prepare('SELECT * FROM categories WHERE id = ?').get(result.lastInsertRowid);
+    return res.status(201).json(created);
+  } catch (err) {
+    if (String(err.message).includes('UNIQUE')) {
+      return res.status(409).json({ error: '该分类名称已存在' });
+    }
+    throw err;
+  }
+});
+
+router.put('/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const { name, description = '', sort_order = 0 } = req.body || {};
+  if (!name || typeof name !== 'string' || !name.trim()) {
+    return res.status(400).json({ error: '分类名称不能为空' });
+  }
+  try {
+    const result = db
+      .prepare('UPDATE categories SET name = ?, description = ?, sort_order = ? WHERE id = ?')
+      .run(name.trim(), String(description).trim(), Number(sort_order) || 0, id);
+    if (result.changes === 0) {
+      return res.status(404).json({ error: '分类不存在' });
+    }
+    const updated = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
+    return res.json(updated);
+  } catch (err) {
+    if (String(err.message).includes('UNIQUE')) {
+      return res.status(409).json({ error: '该分类名称已存在' });
+    }
+    throw err;
+  }
+});
+
+router.delete('/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const result = db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+  if (result.changes === 0) {
+    return res.status(404).json({ error: '分类不存在' });
+  }
+  res.json({ ok: true });
+});
+
+export default router;

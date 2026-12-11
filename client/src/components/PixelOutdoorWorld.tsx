@@ -1,0 +1,2040 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  CloudRain,
+  KeyRound,
+  Map as MapIcon,
+  Music,
+  PawPrint,
+  Sparkles,
+  Sun,
+  Sunset,
+  Trophy,
+  VolumeX,
+} from 'lucide-react';
+import { soundEngine } from '../lib/sound';
+import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { HIRES_H, HIRES_W, renderOutdoorHiResOverlay } from '../lib/sceneHiResDetails';
+import {
+  clearFireworks,
+  launchFirework,
+  launchFireworkShow,
+  updateAndRenderFireworks,
+} from '../lib/townFireworks';
+import {
+  cycleTownSeason,
+  getTownSeasonMeta,
+  loadTownSeason,
+  type TownSeason,
+} from '../lib/townSeason';
+import {
+  createZoneNpcs,
+  drawTownNpc,
+  getNpcDialogue,
+  updateZoneNpcs,
+  type TownNpcRuntime,
+} from '../lib/townNpcs';
+import type { CharacterConfig, PetConfig } from '../lib/character';
+import type { WorldZone } from '../lib/world';
+import type { SkyMode } from './PixelCabinExterior';
+import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
+import { drawPetSpeechBubble, getActivePetBubbleText } from '../lib/petEmotes';
+import {
+  PLAYER_EMOTES,
+  PLAYER_EMOTE_DURATION_MS,
+  drawPlayerEmote,
+  type ActivePlayerEmote,
+  type PlayerEmoteId,
+} from '../lib/playerEmotes';
+import { discoverTreasureClue } from '../lib/townTreasureHunt';
+import { renderOutdoorScene } from '../lib/terrariaScenes';
+import { isPositionWalkable, moveWithCollision, OUTDOOR_COLLISIONS } from '../lib/collision';
+import {
+  STAR_CONSTELLATIONS,
+  addTownHoneyCoins,
+  claimDailyActivityReward,
+  getTownHoneyCoins,
+  recordHotSpringSoak,
+  recordStarDiscovery,
+} from '../lib/townEconomy';
+import { FishingMiniGameModal } from './FishingMiniGameModal';
+import { GachaponModal } from './GachaponModal';
+import { FarmSeedBar } from './FarmSeedBar';
+import {
+  buyAutoSprinkler,
+  formatDurationZh,
+  getFarmGrowthSummary,
+  interactFarmPlot,
+  loadFarmSave,
+  selectFarmSeed,
+  tickAutoFarm,
+  tickAutoSprinkler,
+  toggleAutoFarm,
+  type AutoFarmEvent,
+  type FarmSaveState,
+} from '../lib/farmState';
+
+export type OutdoorZone = 'pond' | 'farm' | 'yard' | 'station' | 'hotspring' | 'market';
+
+interface PixelOutdoorWorldProps {
+  zone: OutdoorZone;
+  siteTitle: string;
+  stats?: { noteCount: number; resourceCount: number; gameCount?: number };
+  skyMode: SkyMode;
+  character: CharacterConfig;
+  pet: PetConfig;
+  onCycleSky: () => void;
+  onChangeZone: (zone: WorldZone) => void;
+  onOpenStudio: (tab?: 'character' | 'pet') => void;
+  onOpenMap: () => void;
+  onOpenArcade?: () => void;
+  onOpenTrophyHall?: () => void;
+  onOpenTreasureHunt?: () => void;
+  onOpen3DViewer?: (itemId?: string) => void;
+  onOpenDailyFortune?: () => void;
+  onOpenPetCare?: () => void;
+  onOpenAquarium?: () => void;
+  onOpenMusicBox?: () => void;
+  onOpenKitchen?: () => void;
+  onOpenPassport?: () => void;
+  onOpenJukebox?: () => void;
+  onOpenGuestbook?: () => void;
+  onOpenGuide?: () => void;
+  onOpenDailyQuests?: () => void;
+  onOpenCSQuiz?: () => void;
+  onOpenPomodoro?: () => void;
+  onOpenMuralStudio?: () => void;
+  onOpenDailyNews?: () => void;
+  equippedTitleLabel?: string;
+  onTakePhoto?: (snapshotDataUrl: string | null, zoneLabel: string) => void;
+  dailyFortuneReady?: boolean;
+  unclaimedAchievements?: number;
+}
+
+interface Dialogue {
+  speaker: string;
+  emoji: string;
+  text: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+const OUTDOOR_ORDER: OutdoorZone[] = ['pond', 'farm', 'yard', 'station', 'hotspring', 'market'];
+const ZONE_LABELS: Record<OutdoorZone, string> = {
+  pond: '🎣 绒溪鱼塘',
+  farm: '🌾 像素农场',
+  yard: '🏡 小屋庭院',
+  station: '🚉 森林车站',
+  hotspring: '🌸 樱花温泉',
+  market: '🏮 福瑞夜市',
+};
+const ZONE_SHORT_NAMES: Record<OutdoorZone, string> = {
+  pond: '绒溪鱼塘',
+  farm: '像素农场',
+  yard: '小屋庭院',
+  station: '森林车站',
+  hotspring: '樱花温泉',
+  market: '福瑞夜市',
+};
+
+export function PixelOutdoorWorld({
+  zone,
+  siteTitle,
+  stats,
+  skyMode,
+  character,
+  pet,
+  onCycleSky,
+  onChangeZone,
+  onOpenStudio,
+  onOpenMap,
+  onOpenArcade,
+  onOpenTrophyHall,
+  onOpenTreasureHunt,
+  onOpen3DViewer,
+  onOpenDailyFortune,
+  onOpenPetCare,
+  onOpenAquarium,
+  onOpenMusicBox,
+  onOpenKitchen,
+  onOpenPassport,
+  onOpenJukebox,
+  onOpenGuestbook,
+  onOpenGuide,
+  onOpenDailyQuests,
+  onOpenCSQuiz,
+  onOpenPomodoro,
+  onOpenMuralStudio: _onOpenMuralStudio,
+  onOpenDailyNews,
+  equippedTitleLabel,
+  onTakePhoto,
+  dailyFortuneReady = false,
+  unclaimedAchievements = 0,
+}: PixelOutdoorWorldProps) {
+  const navigate = useNavigate();
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const [entering, setEntering] = useState(false);
+  const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [dialogue, setDialogue] = useState<Dialogue | null>(null);
+
+  const [farmState, setFarmState] = useState<FarmSaveState>(() => loadFarmSave());
+  const crops = farmState.plots.map((p) => p.stage);
+  const [fishingModalOpen, setFishingModalOpen] = useState(false);
+  const [gachaModalOpen, setGachaModalOpen] = useState(false);
+  const [soaking, setSoaking] = useState(false);
+  const [marshmallowState, setMarshmallowState] = useState<'idle' | 'roasting' | 'golden'>('idle');
+  const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
+  const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
+  const [trainProgress, setTrainProgress] = useState<number | null>(null);
+  const petHeartUntilRef = useRef<number>(0);
+  const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
+  const [emotePickerOpen, setEmotePickerOpen] = useState(false);
+
+  // Keep top-left wallet badge synced in real time across every modal, game & achievement!
+  useEffect(() => {
+    setHoneyCoins(getTownHoneyCoins());
+  }, [unclaimedAchievements, dailyFortuneReady, zone]);
+
+  useEffect(() => {
+    const syncCoins = () => setHoneyCoins(getTownHoneyCoins());
+    const syncSeason = () => setSeason(loadTownSeason());
+    window.addEventListener('dongdong:coins-changed', syncCoins);
+    window.addEventListener('dongdong:season-changed', syncSeason);
+    window.addEventListener('storage', syncCoins);
+    window.addEventListener('storage', syncSeason);
+    return () => {
+      window.removeEventListener('dongdong:coins-changed', syncCoins);
+      window.removeEventListener('dongdong:season-changed', syncSeason);
+      window.removeEventListener('storage', syncCoins);
+      window.removeEventListener('storage', syncSeason);
+    };
+  }, []);
+
+  // Live animation refs in 640x360 world coordinates
+  const avatarRef = useRef({ x: 272, y: 300, facing: 'right' as 'left' | 'right', moving: false });
+  const targetRef = useRef<{ x: number; y: number } | null>(null);
+  const petRef = useRef({
+    x: 224,
+    y: 304,
+    facing: 'right' as 'left' | 'right',
+    state: 'idle' as 'idle' | 'walking' | 'happy',
+  });
+  const keysRef = useRef<Set<string>>(new Set());
+  const zoneCooldownRef = useRef<number>(0);
+  const npcsRef = useRef<TownNpcRuntime[]>(createZoneNpcs(zone));
+  const hoveredNpcIdRef = useRef<string | null>(null);
+  const lastFrameMsRef = useRef<number>(0);
+  const quickInteractRef = useRef<() => void>(() => {});
+  const farmPopupsRef = useRef<
+    Array<{
+      id: number;
+      plotIndex: number;
+      text: string;
+      bg: string;
+      border: string;
+      fg: string;
+      createdAt: number;
+    }>
+  >([]);
+  const farmPopupSeqRef = useRef<number>(1);
+
+  const pushFarmEvents = (events: AutoFarmEvent[]) => {
+    const now = performance.now();
+    for (const ev of events) {
+      const id = farmPopupSeqRef.current++;
+      if (ev.type === 'harvested') {
+        const netLabel = ev.netCoins >= 0 ? `+${ev.netCoins}🍯` : `${ev.netCoins}🍯`;
+        farmPopupsRef.current.push({
+          id,
+          plotIndex: ev.plotIndex,
+          text: `${ev.crop.emoji} 售出 ${netLabel}`,
+          bg: '#fef9c3',
+          border: '#a16207',
+          fg: '#713f12',
+          createdAt: now,
+        });
+      } else {
+        farmPopupsRef.current.push({
+          id,
+          plotIndex: ev.plotIndex,
+          text: '💧 自动浇水',
+          bg: '#e0f2fe',
+          border: '#0369a1',
+          fg: '#0c4a6e',
+          createdAt: now,
+        });
+      }
+    }
+    if (farmPopupsRef.current.length > 14) {
+      farmPopupsRef.current = farmPopupsRef.current.slice(-14);
+    }
+  };
+
+  // Sync latest React props/state into a ref for smooth 60fps canvas loop
+  const stateRef = useRef({
+    zone,
+    siteTitle,
+    skyMode,
+    hovered,
+    crops,
+    autoManaged: farmState.autoManaged,
+    fishing: fishingModalOpen,
+    soaking,
+    marshmallowState,
+    gachaSpinning: gachaModalOpen,
+    trainProgress,
+    character,
+    pet,
+    bgmMuted: bgmStatus.muted,
+    season,
+    hasDialogue: Boolean(dialogue),
+    emotePickerOpen,
+  });
+  stateRef.current = {
+    zone,
+    siteTitle,
+    skyMode,
+    hovered,
+    crops,
+    autoManaged: farmState.autoManaged,
+    fishing: fishingModalOpen,
+    soaking,
+    marshmallowState,
+    gachaSpinning: gachaModalOpen,
+    trainProgress,
+    character,
+    pet,
+    bgmMuted: bgmStatus.muted,
+    season,
+    hasDialogue: Boolean(dialogue),
+    emotePickerOpen,
+  };
+
+  const triggerPlayerEmote = (id: PlayerEmoteId) => {
+    const now = performance.now();
+    activeEmoteRef.current = {
+      id,
+      startedAt: now,
+      expiresAt: now + PLAYER_EMOTE_DURATION_MS,
+    };
+    if (id === 'wave') {
+      soundEngine.playClick();
+    } else if (id === 'heart') {
+      soundEngine.playCatMeow();
+    } else if (id === 'music') {
+      soundEngine.playHeal();
+    } else if (id === 'sparkle') {
+      soundEngine.playSecretUnlock();
+    } else {
+      soundEngine.playSleepChime();
+    }
+    petHeartUntilRef.current = now + 2000;
+    petRef.current.state = 'happy';
+    setEmotePickerOpen(false);
+  };
+
+  useEffect(() => {
+    setSoaking(false);
+    setMarshmallowState('idle');
+    const autoRes = tickAutoFarm(Date.now());
+    setFarmState(autoRes.state);
+    setHoneyCoins(autoRes.coinsTotal);
+    if (zone === 'farm' && autoRes.offlineSettled && autoRes.harvestedCount > 0) {
+      soundEngine.playSecretUnlock();
+      setDialogue({
+        speaker: `🤖 农场一键托管收益结算！+${autoRes.netCoinsDelta} 🍯`,
+        emoji: '🌾',
+        text: `在你离开期间，农夫小助手自动完成了 ${autoRes.wateredCount} 次浇水、${autoRes.harvestedCount} 次收获售卖与自动补种，共帮你躺赚 +${autoRes.netCoinsDelta} 🍯 蜜罐币（托管累计已赚 +${autoRes.state.autoEarnedCoins} 🍯）！`,
+      });
+    } else if (zone === 'farm' && autoRes.events.length > 0) {
+      pushFarmEvents(autoRes.events);
+    }
+  }, [zone]);
+
+  // One-Click Auto-Farm Manager live ticker (runs seamlessly across outdoor zones & spawns plot FX in farm!)
+  useEffect(() => {
+    if (!farmState.autoManaged) return;
+    const id = window.setInterval(() => {
+      const res = tickAutoFarm(Date.now());
+      if (res.ticked) {
+        setFarmState(res.state);
+        setHoneyCoins(res.coinsTotal);
+        if (zone === 'farm' && res.events.length > 0) {
+          pushFarmEvents(res.events);
+        }
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [zone, farmState.autoManaged, farmState.hasSprinkler]);
+
+  // Standalone Auto-Sprinkler background tick when visiting the Pixel Farm without Auto-Manager!
+  useEffect(() => {
+    if (zone !== 'farm' || !farmState.hasSprinkler || farmState.autoManaged) return;
+    const id = window.setInterval(() => {
+      const res = tickAutoSprinkler(Date.now());
+      if (res.ticked) {
+        setFarmState(res.state);
+      }
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [zone, farmState.hasSprinkler, farmState.autoManaged]);
+
+  useEffect(() => {
+    return worldBgmEngine.subscribe((st) => setBgmStatus(st));
+  }, []);
+
+  useEffect(() => {
+    targetRef.current = null;
+    setDialogue(null);
+    setEmotePickerOpen(false);
+    npcsRef.current = createZoneNpcs(zone);
+    hoveredNpcIdRef.current = null;
+    clearFireworks();
+    // Ensure character & pet always spawn on valid dry walkable land when entering a zone (e.g. pond!)
+    const colMap = OUTDOOR_COLLISIONS[zone];
+    if (!isPositionWalkable(avatarRef.current.x, avatarRef.current.y, colMap)) {
+      avatarRef.current.x = zone === 'pond' ? 548 : 320;
+      avatarRef.current.y = 304;
+    }
+    if (!isPositionWalkable(petRef.current.x, petRef.current.y, colMap)) {
+      petRef.current.x = zone === 'pond' ? 580 : 284;
+      petRef.current.y = 308;
+    }
+  }, [zone]);
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (stateRef.current.emotePickerOpen) {
+          setEmotePickerOpen(false);
+          return;
+        }
+        if (
+          stateRef.current.hasDialogue &&
+          !stateRef.current.fishing &&
+          !stateRef.current.gachaSpinning &&
+          !document.querySelector('[role="dialog"]')
+        ) {
+          setDialogue(null);
+          return;
+        }
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
+
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        targetRef.current = null;
+        keysRef.current.add(k);
+        return;
+      }
+
+      if (
+        !e.repeat &&
+        !stateRef.current.hasDialogue &&
+        !stateRef.current.fishing &&
+        !stateRef.current.gachaSpinning &&
+        !document.querySelector('[role="dialog"]')
+      ) {
+        if (k === 'e') {
+          e.preventDefault();
+          quickInteractRef.current();
+          return;
+        }
+        const matchedEmote = PLAYER_EMOTES.find((em) => em.key === e.key);
+        if (matchedEmote) {
+          triggerPlayerEmote(matchedEmote.id);
+        }
+      }
+    };
+    const up = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (trainProgress === null) return;
+    const timer = window.setInterval(() => {
+      setTrainProgress((prev) => {
+        if (prev === null || prev > 380) return null;
+        return prev + 3.2;
+      });
+    }, 30);
+    return () => window.clearInterval(timer);
+  }, [trainProgress !== null]);
+
+  // Unified 60fps movement + high-res 640x360 Terraria pixel render loop
+  useEffect(() => {
+    let raf = 0;
+    const loop = (timeMs: number) => {
+      const dtMs = lastFrameMsRef.current ? Math.min(50, Math.max(4, timeMs - lastFrameMsRef.current)) : 16.67;
+      lastFrameMsRef.current = timeMs;
+      const s = stateRef.current;
+      const keys = keysRef.current;
+      const av = avatarRef.current;
+      const pt = petRef.current;
+      updateZoneNpcs(npcsRef.current, dtMs / 1000);
+
+      let dx = 0;
+      let dy = 0;
+      const speed = 2.8;
+      if (keys.has('a') || keys.has('arrowleft')) dx -= speed;
+      if (keys.has('d') || keys.has('arrowright')) dx += speed;
+      if (keys.has('w') || keys.has('arrowup')) dy -= speed;
+      if (keys.has('s') || keys.has('arrowdown')) dy += speed;
+
+      const colMap = OUTDOOR_COLLISIONS[s.zone];
+
+      if (dx !== 0 || dy !== 0) {
+        const res = moveWithCollision(av.x, av.y, dx, dy, colMap);
+        av.x = res.x;
+        av.y = res.y;
+        if (dx < 0) av.facing = 'left';
+        if (dx > 0) av.facing = 'right';
+        av.moving = res.moved;
+      } else if (targetRef.current) {
+        const tx = targetRef.current.x - av.x;
+        const ty = targetRef.current.y - av.y;
+        const dist = Math.hypot(tx, ty);
+        if (dist <= 3.5) {
+          targetRef.current = null;
+          av.moving = false;
+        } else {
+          const stepX = (tx / dist) * 3.1;
+          const stepY = (ty / dist) * 3.1;
+          const res = moveWithCollision(av.x, av.y, stepX, stepY, colMap);
+          av.x = res.x;
+          av.y = res.y;
+          av.facing = tx < 0 ? 'left' : 'right';
+          av.moving = res.moved;
+          // Stop trying to walk into solid obstacle/water if completely blocked
+          if (!res.moved) {
+            targetRef.current = null;
+          }
+        }
+      } else {
+        av.moving = false;
+      }
+
+      // Edge-of-screen walking between adjacent outdoor zones
+      const now = Date.now();
+      const curIdx = OUTDOOR_ORDER.indexOf(s.zone);
+      if (now > zoneCooldownRef.current) {
+        if (av.x <= 18 && curIdx > 0) {
+          zoneCooldownRef.current = now + 700;
+          targetRef.current = null;
+          av.x = 592;
+          av.y = 304;
+          pt.x = 612;
+          pt.y = 308;
+          soundEngine.playClick();
+          onChangeZone(OUTDOOR_ORDER[curIdx - 1]);
+        } else if (av.x >= 622 && curIdx < OUTDOOR_ORDER.length - 1) {
+          zoneCooldownRef.current = now + 700;
+          targetRef.current = null;
+          av.x = 44;
+          av.y = 304;
+          pt.x = 24;
+          pt.y = 308;
+          soundEngine.playClick();
+          onChangeZone(OUTDOOR_ORDER[curIdx + 1]);
+        }
+      }
+
+      // Pet trails playfully behind character outdoors while respecting pond & obstacle collisions!
+      const desiredX = av.x + (pt.x <= av.x ? -38 : 38);
+      const desiredY = Math.max(262, Math.min(344, av.y + 4));
+      const pdx = desiredX - pt.x;
+      const pdy = desiredY - pt.y;
+      const pdist = Math.hypot(pdx, pdy);
+      const petExcited = performance.now() < petHeartUntilRef.current;
+      if (pdist > 10) {
+        const pres = moveWithCollision(pt.x, pt.y, (pdx / pdist) * 2.0, (pdy / pdist) * 2.0, colMap);
+        pt.x = pres.x;
+        pt.y = pres.y;
+        pt.facing = pdx < 0 ? 'left' : 'right';
+        pt.state = pres.moved ? 'walking' : petExcited ? 'happy' : 'idle';
+      } else {
+        pt.state = petExcited ? 'happy' : 'idle';
+      }
+
+      // Draw crisp 2x HiDPI (1280x720) pixel frame + living micro-ecology & lighting overlay!
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d')!;
+        ctx.setTransform(2, 0, 0, 2, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        renderOutdoorScene(ctx, {
+          zone: s.zone,
+          siteTitle: s.siteTitle,
+          skyMode: s.skyMode,
+          hovered: s.hovered,
+          crops: s.crops,
+          autoManaged: s.autoManaged,
+          fishing: s.fishing,
+          soaking: s.soaking,
+          marshmallowState: s.marshmallowState,
+          gachaSpinning: s.gachaSpinning,
+          trainProgress: s.trainProgress,
+          season: s.season,
+          timeMs,
+        });
+
+        // Depth-sort character, pet, and wandering Town NPCs by Y (or tuck character inside steaming Onsen pool when soaking!)
+        const drawCharX = s.zone === 'hotspring' && s.soaking ? 216 : av.x;
+        const drawCharY = s.zone === 'hotspring' && s.soaking ? 250 : av.y;
+        const drawCharHeadOnly = s.zone === 'hotspring' && s.soaking;
+        const entities: Array<{ y: number; draw: () => void }> = [
+          {
+            y: pt.y,
+            draw: () => drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs),
+          },
+          {
+            y: drawCharY,
+            draw: () =>
+              drawWorldCharacter(
+                ctx,
+                drawCharX,
+                drawCharY,
+                s.character,
+                av.facing,
+                !drawCharHeadOnly && av.moving,
+                timeMs,
+                drawCharHeadOnly
+              ),
+          },
+        ];
+        for (const npc of npcsRef.current) {
+          entities.push({
+            y: npc.y,
+            draw: () => drawTownNpc(ctx, npc, timeMs, hoveredNpcIdRef.current === npc.id),
+          });
+        }
+        entities.sort((a, b) => a.y - b.y);
+        for (const ent of entities) {
+          ent.draw();
+        }
+
+        // Autonomous cute companion pet speech/emote bubble (reacts to zone, weather, soaking & petting!)
+        const isPettingNow = performance.now() < petHeartUntilRef.current;
+        const petBubble = getActivePetBubbleText(
+          {
+            zone: s.zone,
+            skyMode: s.skyMode,
+            petName: s.pet.name,
+            season: s.season,
+            soaking: s.zone === 'hotspring' && s.soaking,
+            musicOn: !s.bgmMuted,
+            pettingActive: isPettingNow,
+          },
+          timeMs
+        );
+        if (petBubble) {
+          drawPetSpeechBubble(ctx, pt.x, pt.y, petBubble, timeMs, isPettingNow);
+        }
+
+        // Player pixel emote pill + rising pixel particles (640x360 world pass, captured by Polaroid snapshots!)
+        if (activeEmoteRef.current) {
+          if (timeMs >= activeEmoteRef.current.expiresAt) {
+            activeEmoteRef.current = null;
+          } else {
+            drawPlayerEmote(ctx, drawCharX, drawCharY, activeEmoteRef.current, timeMs);
+          }
+        }
+
+        // Floating pixel Auto-Farm harvest/water popups right above tended crop plots (zero shadowBlur!)
+        if (s.zone === 'farm' && farmPopupsRef.current.length > 0) {
+          const nowP = performance.now();
+          const alive: typeof farmPopupsRef.current = [];
+          ctx.save();
+          ctx.font = 'bold 8.5px "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          for (const pop of farmPopupsRef.current) {
+            const age = nowP - pop.createdAt;
+            if (age > 1750) continue;
+            alive.push(pop);
+            const prog = age / 1750;
+            const alpha = prog < 0.15 ? prog / 0.15 : prog > 0.72 ? (1 - prog) / 0.28 : 1;
+            const col = pop.plotIndex % 3;
+            const row = Math.floor(pop.plotIndex / 3);
+            const cx = 243 + col * 78;
+            const cy = Math.round(212 + row * 30 - prog * 26);
+            const tw = Math.ceil(ctx.measureText(pop.text).width);
+            const bw = Math.max(46, tw + 10);
+            const bh = 14;
+            const bx = Math.round(cx - bw / 2);
+            const by = Math.round(cy - bh / 2);
+            ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+            ctx.fillStyle = pop.border;
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.fillStyle = pop.bg;
+            ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+            ctx.fillStyle = pop.fg;
+            ctx.fillText(pop.text, cx, cy + 0.5);
+          }
+          ctx.restore();
+          farmPopupsRef.current = alive;
+        }
+
+        // Native 1280x720 HiDPI crisp pixel-art atmosphere, koi fish, butterflies, sunbeams, rain & interactive fireworks!
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        renderOutdoorHiResOverlay(ctx, {
+          zone: s.zone,
+          skyMode: s.skyMode,
+          timeMs,
+          musicPlaying: !s.bgmMuted,
+          season: s.season,
+        });
+        updateAndRenderFireworks(ctx, HIRES_W, HIRES_H, dtMs);
+      }
+
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [onChangeZone]);
+
+  const handleSkyClick = (e: React.MouseEvent<SVGRectElement>) => {
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const loc = pt.matrixTransform(ctm.inverse());
+    launchFirework(loc.x / 640, loc.y / 360, undefined, !bgmStatus.muted);
+  };
+
+  const handleGroundMove = (e: React.MouseEvent<SVGRectElement>) => {
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const loc = pt.matrixTransform(ctm.inverse());
+    const hitNpc = npcsRef.current.find((n) => Math.hypot(loc.x - n.x, loc.y - (n.y - 18)) < 28);
+    hoveredNpcIdRef.current = hitNpc ? hitNpc.id : null;
+  };
+
+  const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const loc = pt.matrixTransform(ctm.inverse());
+    // Clicking directly on a wandering Town NPC starts an interactive conversation + daily gift!
+    const hitNpc = npcsRef.current.find((n) => Math.hypot(loc.x - n.x, loc.y - (n.y - 18)) < 28);
+    if (hitNpc) {
+      const dlg = getNpcDialogue(hitNpc, skyMode);
+      if (dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0) {
+        addTownHoneyCoins(dlg.dailyGiftCoins);
+        setHoneyCoins(getTownHoneyCoins());
+        soundEngine.playSecretUnlock();
+      } else {
+        soundEngine.playClick();
+      }
+      const actionMap: Record<string, (() => void) | undefined> = {
+        arcade: () => {
+          setDialogue(null);
+          onOpenArcade?.();
+        },
+        dungeon: () => {
+          setDialogue(null);
+          onChangeZone('dungeon');
+        },
+        map: () => {
+          setDialogue(null);
+          onOpenMap();
+        },
+        fireworks: () => {
+          setDialogue(null);
+          launchFireworkShow(6, !bgmStatus.muted);
+        },
+        guide: () => {
+          setDialogue(null);
+          onOpenGuide?.();
+        },
+        study: () => {
+          setDialogue(null);
+          if (onOpenCSQuiz) onOpenCSQuiz();
+          else onOpenPomodoro?.();
+        },
+      };
+      setDialogue({
+        speaker: dlg.speaker,
+        emoji: dlg.emoji,
+        text: dlg.text,
+        actionLabel: dlg.actionLabel,
+        onAction: dlg.actionKey ? actionMap[dlg.actionKey] : undefined,
+      });
+      return;
+    }
+    // Clicking directly on the roaming pet outdoors triggers cute petting reaction!
+    const petPos = petRef.current;
+    if (Math.hypot(loc.x - petPos.x, loc.y - (petPos.y - 12)) < 26) {
+      soundEngine.playCatMeow();
+      petHeartUntilRef.current = performance.now() + 2200;
+      petPos.state = 'happy';
+      return;
+    }
+    const colMap = OUTDOOR_COLLISIONS[zone];
+    if (!isPositionWalkable(loc.x, loc.y, colMap)) {
+      if (zone === 'pond' && loc.x < 495 && loc.y < 314) {
+        soundEngine.playLampSwitch(false);
+        setDialogue({
+          speaker: '绒溪鱼塘',
+          emoji: '🌊',
+          text: '池塘水很深，不能直接踩进水里哦！可以沿着右边的木栈桥走上去钓鱼～',
+        });
+      }
+      return;
+    }
+    targetRef.current = { x: loc.x, y: loc.y };
+  };
+
+  const handleEnterCabin = () => {
+    if (entering) return;
+    soundEngine.playDoorOpen();
+    setEntering(true);
+    setTimeout(() => {
+      setEntering(false);
+      onChangeZone('living');
+    }, 440);
+  };
+
+  const handleCropClick = (idx: number) => {
+    const res = interactFarmPlot(idx);
+    setFarmState(res.state);
+    setHoneyCoins(res.coinsTotal);
+    const etaText = res.remainingToMatureMs ? formatDurationZh(res.remainingToMatureMs) : '';
+    if (res.action === 'watered') {
+      soundEngine.playClick();
+      setDialogue({
+        speaker: `像素农场 · ${res.crop.emoji} ${res.crop.name}`,
+        emoji: '💧',
+        text:
+          res.plot.stage === 1
+            ? `浇了清甜山泉水，「${res.crop.name}」顺利抽叶进入成长阶段啦！预计还需 ${etaText} 成熟（整批周期 8 小时）～`
+            : `「${res.crop.name}」已经结出饱满果实！快点击收获赚取 ${res.crop.sellCoins} 🍯 蜜罐币！`,
+      });
+    } else if (res.action === 'boosted') {
+      soundEngine.playClick();
+      setDialogue({
+        speaker: `像素农场 · 💧 贴心浇水加速 (-30分)`,
+        emoji: res.crop.emoji,
+        text: `给「${res.crop.name}」浇了一桶清甜山泉水，加速了 30 分钟生长！距离成熟预计还需 ${etaText}（开启🤖一键托管后离线也会按 8 小时周期自动收卖补种）。`,
+      });
+    } else if (res.action === 'already_watered') {
+      soundEngine.playClick();
+      setDialogue({
+        speaker: `像素农场 · ${res.crop.emoji} ${res.crop.name}`,
+        emoji: '🌱',
+        text: `这块田本阶段已经浇过水啦～土壤湿润润的，距离成熟预计还需 ${etaText}（安装洒水器可提速 1.5× 哦）。`,
+      });
+    } else if (res.action === 'harvested') {
+      soundEngine.playSecretUnlock();
+      setDialogue({
+        speaker: `农场丰收！+${res.coinsEarned} 🍯`,
+        emoji: res.crop.emoji,
+        text: `收获了成熟的「${res.crop.name}」（净赚 ${res.netCoins >= 0 ? `+${res.netCoins}` : res.netCoins} 🍯）！已自动补种下一茬作物（预计 ${etaText} 后成熟，累计丰收 ${res.state.totalHarvested} 次）`,
+      });
+    }
+  };
+
+  const handleCastFishing = () => {
+    soundEngine.playClick();
+    setDialogue(null);
+    setFishingModalOpen(true);
+  };
+
+  const handleToggleSoak = () => {
+    soundEngine.playClick();
+    if (!soaking) {
+      setSoaking(true);
+      const res = recordHotSpringSoak(8);
+      const clueRes = discoverTreasureClue('hotspring_lantern');
+      setHoneyCoins(res.coinsTotal);
+      const rewardNote =
+        res.coinsEarned > 0
+          ? `获得今日温泉赏金（第 ${res.usedToday}/${res.dailyLimit} 次）+${res.coinsEarned} 🍯！`
+          : `今日前 ${res.dailyLimit} 次温泉赏金已领完，随时都可以继续免费泡汤放松哦～`;
+      setDialogue({
+        speaker: clueRes.newlyFound
+          ? '🌸 樱花露天温泉 · 发现星穹线索①！'
+          : res.coinsEarned > 0
+          ? `🌸 樱花露天温泉 · +${res.coinsEarned} 🍯`
+          : '🌸 樱花露天温泉',
+        emoji: '♨️',
+        text: clueRes.newlyFound
+          ? `哗啦～ 泡进热气腾腾的樱花温泉时，你瞥见石灯笼底座刻着：「${clueRes.clue?.clueText}」（已记入顶部✨藏宝图！）${rewardNote}`
+          : `哗啦～ 泡进热气腾腾的樱花温泉里，一整天的疲惫瞬间融化了！${rewardNote}（累计泡汤 ${res.meta.hotSpringSoaks} 次，再次点击上岸）`,
+      });
+    } else {
+      setSoaking(false);
+      setDialogue({
+        speaker: '🌸 樱花露天温泉',
+        emoji: '🧖',
+        text: '浑身暖洋洋地上岸擦干毛毛啦！去旁边的望远镜看看星空或找大熊师傅搓个澡吧～',
+      });
+    }
+  };
+
+  const handleStargaze = () => {
+    soundEngine.playSecretUnlock();
+    const star = STAR_CONSTELLATIONS[Math.floor(Math.random() * STAR_CONSTELLATIONS.length)];
+    const res = recordStarDiscovery(star.id);
+    const clueRes = discoverTreasureClue('hotspring_lantern');
+    setHoneyCoins(getTownHoneyCoins());
+    setDialogue({
+      speaker: `🔭 观星发现：${star.emoji} ${star.name}${res.isNew ? ` (NEW +${star.rewardCoins}🍯)` : ''}`,
+      emoji: star.emoji,
+      text: `${star.desc}（已点亮 ${res.meta.discoveredStars.length}/${STAR_CONSTELLATIONS.length} 个像素星座！${clueRes.newlyFound ? ` 顺便记下了星穹线索①！` : ''}）`,
+    });
+  };
+
+  const handleRoastMarshmallow = () => {
+    soundEngine.playClick();
+    if (marshmallowState === 'idle') {
+      setMarshmallowState('roasting');
+      setDialogue({
+        speaker: '🔥 山顶露营篝火',
+        emoji: '🍡',
+        text: '把胖乎乎的像素棉花糖架在暖融融的篝火上慢慢烤…… 再点一次看看火候！',
+      });
+    } else if (marshmallowState === 'roasting') {
+      soundEngine.playSecretUnlock();
+      setMarshmallowState('golden');
+      const reward = claimDailyActivityReward('campfire_marshmallow', 5, 2);
+      setHoneyCoins(reward.coinsTotal);
+      setDialogue({
+        speaker: reward.granted
+          ? `✨ 完美金黄烤棉花糖！+${reward.coinsEarned} 🍯`
+          : '✨ 完美金黄烤棉花糖！',
+        emoji: '🍡',
+        text: reward.granted
+          ? `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦，获得今日露营赏金（第 ${reward.usedToday}/${reward.dailyLimit} 次）+${reward.coinsEarned} 🍯！`
+          : `外焦里嫩、拉丝香甜！和小宠物一人一半分享完啦～（今日前 ${reward.dailyLimit} 次露营赏金已领完，随时可以继续免费烤棉花糖！）`,
+      });
+    } else {
+      setMarshmallowState('idle');
+    }
+  };
+
+  const handleSummonTrain = () => {
+    soundEngine.playDoorOpen();
+    setTrainProgress(-120);
+    const clueRes = discoverTreasureClue('station_timetable');
+    setDialogue({
+      speaker: clueRes.newlyFound ? '东东森林车站 · 发现星穹线索②！' : '东东森林车站',
+      emoji: '🚂',
+      text: clueRes.newlyFound
+        ? `叮咚叮咚～ 列车进站时，旧时刻表背面飘落一张星穹纸条：「${clueRes.clue?.clueText}」（已自动记入✨藏宝图！）`
+        : '叮咚叮咚～ 像素森林列车进站啦！下一站开往绒尾山谷与更多未知的秘密地图！',
+    });
+  };
+
+  // Stardew-style contextual E-key quick interaction across all 6 outdoor zones
+  quickInteractRef.current = () => {
+    setEmotePickerOpen(false);
+    if (zone === 'yard') {
+      handleEnterCabin();
+    } else if (zone === 'pond') {
+      handleCastFishing();
+    } else if (zone === 'farm') {
+      const ripeIdx = crops.findIndex((stage) => stage === 2);
+      const targetIdx = ripeIdx !== -1 ? ripeIdx : crops.findIndex((stage) => stage < 2);
+      if (targetIdx !== -1) {
+        handleCropClick(targetIdx);
+      }
+    } else if (zone === 'station') {
+      handleSummonTrain();
+    } else if (zone === 'hotspring') {
+      handleToggleSoak();
+    } else if (zone === 'market') {
+      soundEngine.playClick();
+      setDialogue(null);
+      setGachaModalOpen(true);
+    }
+  };
+
+  const weatherName = skyMode === 'day' ? '晴朗午后' : skyMode === 'sunset' ? '温柔黄昏' : '星空雨夜';
+  const curIdx = OUTDOOR_ORDER.indexOf(zone);
+  const leftZone = curIdx > 0 ? OUTDOOR_ORDER[curIdx - 1] : null;
+  const rightZone = curIdx < OUTDOOR_ORDER.length - 1 ? OUTDOOR_ORDER[curIdx + 1] : null;
+
+  return (
+    <div className={`relative h-full w-full overflow-hidden bg-[#1a1410] ${entering ? 'anim-cabin-enter' : ''}`}>
+      {/* Shared 16:9 cover stage guaranteeing 1:1 pixel alignment between 640x360 Canvas & SVG hitboxes */}
+      <div className="absolute top-1/2 left-1/2 aspect-video min-h-full min-w-full -translate-x-1/2 -translate-y-1/2">
+        <canvas
+          ref={canvasRef}
+          width={HIRES_W}
+          height={HIRES_H}
+          className="pixel-art block h-full w-full"
+          style={{ imageRendering: 'pixelated' }}
+        />
+
+        {/* Crisp interactive hitboxes & floating wooden in-world labels */}
+        <svg viewBox="0 0 640 360" className="absolute inset-0 h-full w-full">
+          {/* Open-sky click target: launches an interactive pixel firework right where you click! */}
+          <rect
+            x="0"
+            y="0"
+            width="640"
+            height="200"
+            fill="transparent"
+            onClick={handleSkyClick}
+            className="cursor-crosshair"
+          />
+
+          {/* Ground walk & NPC interaction click target */}
+          <rect
+            x="0"
+            y="200"
+            width="640"
+            height="160"
+            fill="transparent"
+            onClick={handleGroundClick}
+            onMouseMove={handleGroundMove}
+            onMouseLeave={() => {
+              hoveredNpcIdRef.current = null;
+            }}
+            className="cursor-pointer"
+          />
+
+          {/* Sun/Moon weather click */}
+          <rect
+            x="496"
+            y="18"
+            width="52"
+            height="48"
+            fill="transparent"
+            className="cursor-pointer"
+            onClick={() => {
+              soundEngine.playClick();
+              onCycleSky();
+            }}
+          />
+
+          {/* YARD HITBOXES */}
+          {zone === 'yard' && (
+            <>
+              <rect
+                x="216"
+                y="96"
+                width="174"
+                height="152"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('cabin')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleEnterCabin}
+              />
+              {onOpenDailyQuests && (
+                <>
+                  <rect
+                    x="392"
+                    y="206"
+                    width="44"
+                    height="56"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onOpenDailyQuests();
+                    }}
+                  />
+                  <g
+                    className="anim-bob cursor-pointer"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onOpenDailyQuests();
+                    }}
+                  >
+                    <rect x="386" y="180" width="96" height="20" rx="3" fill="#7c2d12" />
+                    <rect x="388" y="182" width="92" height="16" rx="2" fill="#fef3c7" />
+                    <polygon points="410,200 418,200 414,205" fill="#7c2d12" />
+                    <text x="434" y="193.5" textAnchor="middle" fontSize="9" fontWeight="bold" fill="#451a03">
+                      📜 邮筒·每日悬赏
+                    </text>
+                  </g>
+                </>
+              )}
+              <g className="anim-bob cursor-pointer" onClick={handleEnterCabin}>
+                <rect x="262" y="54" width="116" height="22" rx="3" fill="#593318" />
+                <rect x="264" y="56" width="112" height="18" rx="2" fill="#fef3c7" />
+                <polygon points="315,76 325,76 320,82" fill="#593318" />
+                <text x="320" y="69" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#451a03">
+                  ▶ 点击推门进屋
+                </text>
+              </g>
+              {/* Mailbox */}
+              <rect
+                x="384"
+                y="226"
+                width="34"
+                height="48"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setDialogue({
+                    speaker: '门前小信箱',
+                    emoji: '📮',
+                    text: `欢迎来到${siteTitle || '东东的小屋'}！屋里有 ${stats?.noteCount ?? 0} 篇笔记、${stats?.resourceCount ?? 0} 份资料、${stats?.gameCount ?? 0} 个游戏名片，快推门进来吧！`,
+                  });
+                }}
+              />
+              {/* Apple tree */}
+              <rect
+                x="504"
+                y="148"
+                width="80"
+                height="86"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setDialogue({
+                    speaker: '庭院苹果树',
+                    emoji: '🍎',
+                    text: '树上结满了红彤彤的像素苹果！往左走可以去像素农场和鱼塘，往右走可以去森林小车站哦～',
+                  });
+                }}
+              />
+            </>
+          )}
+
+          {/* FARM HITBOXES */}
+          {zone === 'farm' && (
+            <>
+              {crops.map((_, idx) => {
+                const col = idx % 3;
+                const row = Math.floor(idx / 3);
+                return (
+                  <rect
+                    key={idx}
+                    x={210 + col * 78}
+                    y={206 + row * 30}
+                    width="66"
+                    height="26"
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onClick={() => handleCropClick(idx)}
+                  />
+                );
+              })}
+              <g className="anim-bob" pointerEvents="none">
+                <rect
+                  x={farmState.autoManaged ? 202 : 226}
+                  y="172"
+                  width={farmState.autoManaged ? 240 : 192}
+                  height="20"
+                  rx="3"
+                  fill={farmState.autoManaged ? '#14532d' : '#593318'}
+                />
+                <rect
+                  x={farmState.autoManaged ? 204 : 228}
+                  y="174"
+                  width={farmState.autoManaged ? 236 : 188}
+                  height="16"
+                  rx="2"
+                  fill={farmState.autoManaged ? '#dcfce7' : '#fef3c7'}
+                />
+                <text
+                  x="322"
+                  y="185.5"
+                  textAnchor="middle"
+                  fontSize="8.8"
+                  fontWeight="bold"
+                  fill={farmState.autoManaged ? '#14532d' : '#451a03'}
+                >
+                  {farmState.autoManaged
+                    ? `🤖 托管中 · ${getFarmGrowthSummary(farmState).shortLabel} · 躺赚 +${farmState.autoEarnedCoins}🍯`
+                    : `🌾 ${getFarmGrowthSummary(farmState).shortLabel} · 点击浇水收获`}
+                </text>
+              </g>
+            </>
+          )}
+
+          {/* POND HITBOXES */}
+          {zone === 'pond' && (
+            <>
+              <rect
+                x="336"
+                y="200"
+                width="160"
+                height="84"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={handleCastFishing}
+              />
+              <g className="anim-bob cursor-pointer" onClick={handleCastFishing}>
+                <rect x="336" y="168" width="118" height="20" rx="3" fill="#593318" />
+                <rect x="338" y="170" width="114" height="16" rx="2" fill="#fef3c7" />
+                <text x="395" y="181.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
+                  🎣 栈桥垂钓·16鱼图鉴
+                </text>
+              </g>
+              {onOpenAquarium && (
+                <g
+                  className="anim-bob cursor-pointer"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onOpenAquarium();
+                  }}
+                >
+                  <rect x="130" y="168" width="124" height="20" rx="3" fill="#0e7490" />
+                  <rect x="132" y="170" width="120" height="16" rx="2" fill="#cffafe" />
+                  <text x="192" y="181.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#164e63">
+                    🐠 像素水族馆·观鱼喂食
+                  </text>
+                </g>
+              )}
+            </>
+          )}
+
+          {/* STATION HITBOXES */}
+          {zone === 'station' && (
+            <>
+              <rect
+                x="298"
+                y="186"
+                width="40"
+                height="44"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={handleSummonTrain}
+              />
+              <g className="anim-bob cursor-pointer" onClick={handleSummonTrain}>
+                <rect x="262" y="162" width="112" height="20" rx="3" fill="#593318" />
+                <rect x="264" y="164" width="108" height="16" rx="2" fill="#fef3c7" />
+                <text x="318" y="175.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
+                  🚂 点击摇铃发车
+                </text>
+              </g>
+              <rect
+                x="390"
+                y="180"
+                width="54"
+                height="70"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={() => {
+                  soundEngine.playSecretUnlock();
+                  const drinks = ['🍓 冰镇草莓牛奶', '🍵 像素宇治抹茶', '🍋 气泡柠檬苏打', '☕ 热焦糖拿铁'];
+                  setDialogue({
+                    speaker: '站台自动贩卖机',
+                    emoji: '🥤',
+                    text: `哐当！免费掉出一瓶「${drinks[Math.floor(Math.random() * drinks.length)]}」！`,
+                  });
+                }}
+              />
+            </>
+          )}
+
+          {/* HOTSPRING HITBOXES */}
+          {zone === 'hotspring' && (
+            <>
+              <rect
+                x="92"
+                y="186"
+                width="256"
+                height="108"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={handleToggleSoak}
+              />
+              <g className="anim-bob cursor-pointer" onClick={handleToggleSoak}>
+                <rect x="156" y="160" width="128" height="20" rx="3" fill="#593318" />
+                <rect x="158" y="162" width="124" height="16" rx="2" fill="#fef3c7" />
+                <text x="220" y="173.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
+                  {soaking ? '🧖 点击上岸擦干' : '♨️ 点击泡樱花温泉'}
+                </text>
+              </g>
+              <rect
+                x="418"
+                y="142"
+                width="102"
+                height="86"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={handleStargaze}
+              />
+              <g className="anim-bob cursor-pointer" onClick={handleStargaze}>
+                <rect x="416" y="120" width="106" height="20" rx="3" fill="#593318" />
+                <rect x="418" y="122" width="102" height="16" rx="2" fill="#fef3c7" />
+                <text x="469" y="133.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
+                  🔭 山顶观星台
+                </text>
+              </g>
+              <rect
+                x="500"
+                y="236"
+                width="94"
+                height="62"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={handleRoastMarshmallow}
+              />
+              <g className="anim-bob cursor-pointer" onClick={handleRoastMarshmallow}>
+                <rect x="498" y="214" width="98" height="20" rx="3" fill="#593318" />
+                <rect x="500" y="216" width="94" height="16" rx="2" fill="#fef3c7" />
+                <text x="547" y="227.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
+                  🔥 烤棉花糖
+                </text>
+              </g>
+            </>
+          )}
+
+          {/* NIGHT MARKET HITBOXES */}
+          {zone === 'market' && (
+            <>
+              <rect
+                x="44"
+                y="122"
+                width="170"
+                height="116"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={() => {
+                  soundEngine.playSecretUnlock();
+                  const foods = [
+                    '🍜 狐狸大厨秘制豚骨拉面（加双倍溏心蛋！）',
+                    '🧋 夜市限定黑糖波霸抹茶奶绿',
+                    '🍡 现烤酱油海苔团子三串',
+                    '🐟 脆皮红豆奶油鲷鱼烧',
+                  ];
+                  const clueRes = discoverTreasureClue('market_riddle');
+                  setDialogue({
+                    speaker: clueRes.newlyFound ? '🏮 狐狸拉面铺 · 发现星穹线索③！' : '🏮 狐狸拉面与奶茶铺',
+                    emoji: '🦊',
+                    text: clueRes.newlyFound
+                      ? `狐狸老板递给你「${foods[Math.floor(Math.random() * foods.length)]}」，还在竹签上写着秘密：「${clueRes.clue?.clueText}」（已自动记入✨藏宝图！）`
+                      : `欢迎光临东东夜市！狐狸老板热情地递给你一份「${foods[Math.floor(Math.random() * foods.length)]}」：“想亲自下厨试试 12 道绒谷像素料理吗？灶台借你用～”`,
+                    actionLabel: onOpenKitchen ? '🍳 借用狐狸灶台亲手烹饪 (12道料理)' : undefined,
+                    onAction: onOpenKitchen
+                      ? () => {
+                          setDialogue(null);
+                          onOpenKitchen();
+                        }
+                      : undefined,
+                  });
+                }}
+              />
+              <g className="anim-bob cursor-pointer" onClick={() => {
+                soundEngine.playClick();
+                if (onOpenKitchen) {
+                  onOpenKitchen();
+                } else {
+                  setDialogue({
+                    speaker: '🏮 狐狸拉面与奶茶铺',
+                    emoji: '🍜',
+                    text: '咕嘟咕嘟～ 深夜一碗热腾腾的像素拉面配黑糖波霸奶茶，幸福感拉满！',
+                  });
+                }
+              }}>
+                <rect x="64" y="98" width="132" height="20" rx="3" fill="#593318" />
+                <rect x="66" y="100" width="128" height="16" rx="2" fill="#fef3c7" />
+                <text x="130" y="111.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
+                  🍳 狐狸拉面·像素厨房
+                </text>
+              </g>
+              <rect
+                x="242"
+                y="112"
+                width="144"
+                height="126"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setDialogue(null);
+                  setGachaModalOpen(true);
+                }}
+              />
+              <g
+                className="anim-bob cursor-pointer"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setDialogue(null);
+                  setGachaModalOpen(true);
+                }}
+              >
+                <rect x="252" y="88" width="124" height="20" rx="3" fill="#593318" />
+                <rect x="254" y="90" width="120" height="16" rx="2" fill="#fef08a" />
+                <text x="314" y="101.5" textAnchor="middle" fontSize="9.5" fontWeight="bold" fill="#451a03">
+                  🎰 扭蛋收藏屋 (15🍯)
+                </text>
+              </g>
+              {/* Left Arcade Cabinet -> Dungeon */}
+              <rect
+                x="416"
+                y="118"
+                width="84"
+                height="120"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={() => {
+                  soundEngine.playDoorOpen();
+                  onChangeZone('dungeon');
+                }}
+              />
+              <g
+                className="anim-bob cursor-pointer"
+                onClick={() => {
+                  soundEngine.playDoorOpen();
+                  onChangeZone('dungeon');
+                }}
+              >
+                <rect x="412" y="92" width="88" height="20" rx="3" fill="#1e1b4b" />
+                <rect x="414" y="94" width="84" height="16" rx="2" fill="#e0f2fe" />
+                <text x="456" y="105.5" textAnchor="middle" fontSize="9" fontWeight="bold" fill="#1e3a8a">
+                  🐾 地牢街机
+                </text>
+              </g>
+              {/* Right Arcade Cabinet -> Lying Flat Dorm */}
+              <rect
+                x="500"
+                y="118"
+                width="84"
+                height="120"
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={() => {
+                  soundEngine.playDoorOpen();
+                  onChangeZone('dorm');
+                }}
+              />
+              <g
+                className="anim-bob cursor-pointer"
+                onClick={() => {
+                  soundEngine.playDoorOpen();
+                  onChangeZone('dorm');
+                }}
+              >
+                <rect x="504" y="92" width="88" height="20" rx="3" fill="#3b0764" />
+                <rect x="506" y="94" width="84" height="16" rx="2" fill="#fae8ff" />
+                <text x="548" y="105.5" textAnchor="middle" fontSize="9" fontWeight="bold" fill="#581c87">
+                  🌙 猛鬼宿舍
+                </text>
+              </g>
+            </>
+          )}
+
+        </svg>
+      </div>
+
+      {/* ========== VIEWPORT-SAFE STARDEW WOODEN ROAD SIGNPOSTS (Zero Edge Clipping on 16:9 / 16:10 / 4:3) ========== */}
+      {!dialogue && leftZone && (
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            onChangeZone(leftZone);
+          }}
+          title={`前往左侧区域：${ZONE_LABELS[leftZone]}`}
+          className="group fixed bottom-[8.5%] left-3 z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0"
+        >
+          <svg
+            width="132"
+            height="66"
+            viewBox="0 0 136 68"
+            shapeRendering="crispEdges"
+            className="block drop-shadow-[0_3px_0_rgba(35,18,8,0.45)]"
+          >
+            {/* Planted wooden post & seasonal base tuft */}
+            <rect x="64" y="34" width="12" height="30" fill="#2b160a" />
+            <rect x="66" y="34" width="8" height="28" fill="#7c4a26" />
+            <rect x="66" y="34" width="2" height="28" fill="#a4693b" />
+            <rect x="72" y="34" width="2" height="28" fill="#593318" />
+            <rect x="56" y="60" width="28" height="4" fill={season === 'winter' ? '#cbd5e1' : season === 'autumn' ? '#b45309' : season === 'spring' ? '#16a34a' : '#15803d'} />
+            <rect x="58" y="58" width="6" height="4" fill={season === 'winter' ? '#f1f5f9' : season === 'autumn' ? '#d97706' : season === 'spring' ? '#4ade80' : '#22c55e'} />
+            <rect x="74" y="58" width="8" height="4" fill={season === 'winter' ? '#e2e8f0' : season === 'autumn' ? '#ea580c' : season === 'spring' ? '#f9a8d4' : '#22c55e'} />
+            <rect x="62" y="56" width="4" height="4" fill={season === 'winter' ? '#ffffff' : season === 'autumn' ? '#f59e0b' : season === 'spring' ? '#fbcfe8' : '#4ade80'} />
+            <rect x="76" y="56" width="4" height="4" fill={season === 'winter' ? '#ffffff' : season === 'autumn' ? '#dc2626' : '#4ade80'} />
+            {/* Pointed-left wooden arrow board */}
+            <polygon points="18,4 132,4 132,36 18,36 4,20" fill="#2b160a" />
+            <polygon points="20,6 130,6 130,34 20,34 8,20" fill="#9a5e2f" />
+            <polygon points="20,6 130,6 130,9 20,9 11,18" fill="#cfa06b" />
+            <polygon points="20,31 130,31 130,34 20,34 11,22" fill="#6b3e1d" />
+            {season === 'winter' && (
+              <>
+                <rect x="18" y="3" width="114" height="4" fill="#f8fafc" />
+                <rect x="24" y="7" width="22" height="2" fill="#e2e8f0" />
+                <rect x="82" y="7" width="32" height="2" fill="#e2e8f0" />
+              </>
+            )}
+            {/* Warm parchment inset plaque */}
+            <polygon points="22,10 126,10 126,30 22,30 13,20" fill="#fef3c7" />
+            <rect x="22" y="10" width="104" height="2" fill="#ffffff" />
+            {/* Tiny iron nail rivets */}
+            <rect x="120" y="13" width="3" height="3" fill="#593318" />
+            <rect x="120" y="24" width="3" height="3" fill="#593318" />
+            <text
+              x="73"
+              y="24"
+              textAnchor="middle"
+              fontSize="13.5"
+              fontWeight="bold"
+              fill="#451a03"
+              style={{ fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif' }}
+            >
+              ← {ZONE_SHORT_NAMES[leftZone]}
+            </text>
+          </svg>
+        </button>
+      )}
+      {!dialogue && rightZone && (
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            onChangeZone(rightZone);
+          }}
+          title={`前往右侧区域：${ZONE_LABELS[rightZone]}`}
+          className="group fixed right-3 bottom-[8.5%] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0"
+        >
+          <svg
+            width="132"
+            height="66"
+            viewBox="0 0 136 68"
+            shapeRendering="crispEdges"
+            className="block drop-shadow-[0_3px_0_rgba(35,18,8,0.45)]"
+          >
+            {/* Planted wooden post & seasonal base tuft */}
+            <rect x="60" y="34" width="12" height="30" fill="#2b160a" />
+            <rect x="62" y="34" width="8" height="28" fill="#7c4a26" />
+            <rect x="62" y="34" width="2" height="28" fill="#a4693b" />
+            <rect x="68" y="34" width="2" height="28" fill="#593318" />
+            <rect x="52" y="60" width="28" height="4" fill={season === 'winter' ? '#cbd5e1' : season === 'autumn' ? '#b45309' : season === 'spring' ? '#16a34a' : '#15803d'} />
+            <rect x="54" y="58" width="8" height="4" fill={season === 'winter' ? '#f1f5f9' : season === 'autumn' ? '#d97706' : season === 'spring' ? '#4ade80' : '#22c55e'} />
+            <rect x="70" y="58" width="6" height="4" fill={season === 'winter' ? '#e2e8f0' : season === 'autumn' ? '#ea580c' : season === 'spring' ? '#f9a8d4' : '#22c55e'} />
+            <rect x="56" y="56" width="4" height="4" fill={season === 'winter' ? '#ffffff' : season === 'autumn' ? '#f59e0b' : season === 'spring' ? '#fbcfe8' : '#4ade80'} />
+            <rect x="70" y="56" width="4" height="4" fill={season === 'winter' ? '#ffffff' : season === 'autumn' ? '#dc2626' : '#4ade80'} />
+            {/* Pointed-right wooden arrow board */}
+            <polygon points="4,4 118,4 132,20 118,36 4,36" fill="#2b160a" />
+            <polygon points="6,6 116,6 128,20 116,34 6,34" fill="#9a5e2f" />
+            <polygon points="6,6 116,6 125,18 116,9 6,9" fill="#cfa06b" />
+            <polygon points="6,31 116,31 125,22 116,34 6,34" fill="#6b3e1d" />
+            {season === 'winter' && (
+              <>
+                <rect x="4" y="3" width="114" height="4" fill="#f8fafc" />
+                <rect x="14" y="7" width="28" height="2" fill="#e2e8f0" />
+                <rect x="76" y="7" width="24" height="2" fill="#e2e8f0" />
+              </>
+            )}
+            {/* Warm parchment inset plaque */}
+            <polygon points="10,10 114,10 123,20 114,30 10,30" fill="#fef3c7" />
+            <rect x="10" y="10" width="104" height="2" fill="#ffffff" />
+            {/* Tiny iron nail rivets */}
+            <rect x="13" y="13" width="3" height="3" fill="#593318" />
+            <rect x="13" y="24" width="3" height="3" fill="#593318" />
+            <text
+              x="63"
+              y="24"
+              textAnchor="middle"
+              fontSize="13.5"
+              fontWeight="bold"
+              fill="#451a03"
+              style={{ fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif' }}
+            >
+              {ZONE_SHORT_NAMES[rightZone]} →
+            </text>
+          </svg>
+        </button>
+      )}
+
+      {/* ========== TOP-LEFT STARDEW WORLD HUD ========== */}
+      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 flex items-center gap-1 rounded-xl px-2 py-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            onOpenMap();
+          }}
+          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+        >
+          <MapIcon className="h-3.5 w-3.5 text-amber-800" />
+          <span>世界地图</span>
+        </button>
+
+        {onOpenArcade && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenArcade();
+            }}
+            title="打开东东福瑞像素游艺厅（25款完整内置游戏：地牢/躺平发育/3D跑酷/6室机关密室解谜/霓虹弹珠台/OutRun赛车/泡泡龙/21点/计科100题刷题/大富翁/麻将/音游/2D光追吃豆人等）"
+            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+          >
+            <span>🕹️</span>
+            <span>游艺厅</span>
+          </button>
+        )}
+
+        {onOpenTrophyHall && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenTrophyHall();
+            }}
+            title="打开东东小镇全站成就殿堂（45项全球成就·领取蜜罐币赏金）"
+            className="stardew-btn relative inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+          >
+            <Trophy className="h-3.5 w-3.5 text-amber-700" />
+            <span className="hidden sm:inline">成就</span>
+            {unclaimedAchievements > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow">
+                {unclaimedAchievements}
+              </span>
+            )}
+          </button>
+        )}
+
+        {onOpenTreasureHunt && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenTreasureHunt();
+            }}
+            title="第二章多场景联动解谜：星穹秘宝四地藏宝图（+120🍯大奖）"
+            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+          >
+            <span>🗺️</span>
+            <span className="hidden 2xl:inline">秘宝</span>
+          </button>
+        )}
+
+        {onOpenPassport && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenPassport();
+            }}
+            title={`冒险者护照（当前称号：${equippedTitleLabel || '绒谷初访者'}）· 6维雷达图 + 12款可装备称号`}
+            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+          >
+            <span>🪪</span>
+            <span className="hidden max-w-[104px] truncate 2xl:inline">{equippedTitleLabel || '护照'}</span>
+          </button>
+        )}
+
+        <span className="px-1 text-xs font-black whitespace-nowrap text-[#451a03]">{ZONE_LABELS[zone]}</span>
+
+        <span
+          title="全镇通用蜜罐币（钓鱼/种菜/温泉/游艺厅/躺平发育通用）"
+          className="inline-flex items-center gap-1 rounded-md border border-[#b98344] bg-[#fff7dc] px-1.5 py-0.5 text-[11px] font-black whitespace-nowrap text-[#7c3e0a]"
+        >
+          🍯 {honeyCoins}
+        </span>
+
+        {zone !== 'yard' && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onChangeZone('yard');
+            }}
+            className="stardew-btn hidden items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-black whitespace-nowrap lg:inline-flex"
+          >
+            回小屋
+          </button>
+        )}
+      </div>
+
+      {/* ========== TOP-RIGHT STARDEW CONTROLS HUD ========== */}
+      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 flex items-center gap-1 rounded-xl px-2 py-1.5">
+        {onOpenDailyFortune && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenDailyFortune();
+            }}
+            title="每日像素签筒与幸运大转盘（免费签到领蜜罐币！）"
+            className="stardew-btn relative flex h-8 w-8 items-center justify-center rounded-lg text-sm"
+          >
+            <span>🎋</span>
+            {dailyFortuneReady && (
+              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-[#fffbeb] bg-amber-500 shadow animate-pulse" />
+            )}
+          </button>
+        )}
+
+        {onOpen3DViewer && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpen3DViewer('avatar');
+            }}
+            title="打开 Three.js 3D 福瑞角色与扭蛋手办旋转展柜"
+            className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
+          >
+            <span>🧊</span>
+            <span className="hidden 2xl:inline">3D展柜</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            onOpenStudio('character');
+          }}
+          title="角色换装、256×256 像素头像导出与随机盲盒造型"
+          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-amber-700" />
+          <span className="hidden sm:inline">换装</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playCatMeow();
+            if (onOpenPetCare) {
+              onOpenPetCare();
+            } else {
+              onOpenStudio('pet');
+            }
+          }}
+          title="萌宠亲密度养成与装扮小屋（喂零食/梳毛/换装）"
+          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
+        >
+          <PawPrint className="h-4 w-4 text-orange-700" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            onCycleSky();
+          }}
+          title={`切换天气（当前：${weatherName}）`}
+          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
+        >
+          {skyMode === 'day' ? (
+            <Sun className="h-4 w-4 text-amber-600" />
+          ) : skyMode === 'sunset' ? (
+            <Sunset className="h-4 w-4 text-orange-600" />
+          ) : (
+            <CloudRain className="h-4 w-4 text-indigo-700" />
+          )}
+          <span className="hidden 2xl:inline">{weatherName}</span>
+        </button>
+
+        {onTakePhoto && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playSecretUnlock();
+              const snap = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
+              onTakePhoto(snap, ZONE_LABELS[zone]);
+            }}
+            title="像素拍立得留念相机（一键抓拍当前画面 + 4款相框 + 四季印章联动 + 小镇相册）"
+            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
+          >
+            📸
+          </button>
+        )}
+
+        {onOpenMusicBox && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenMusicBox();
+            }}
+            title="打开东东像素八音盒作曲工坊（16步多轨编曲·钢琴/八音盒/古筝/8-bit）"
+            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
+          >
+            🎹
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            worldBgmEngine.unlock();
+            if (onOpenJukebox) {
+              soundEngine.playClick();
+              onOpenJukebox();
+            } else {
+              worldBgmEngine.toggleMute();
+            }
+          }}
+          title={`黑胶点唱机与调音台：${bgmStatus.title}（${bgmStatus.instruments} · ${bgmStatus.skyLabel}）`}
+          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
+        >
+          {!bgmStatus.muted ? (
+            <Music className="h-3.5 w-3.5 text-emerald-700" />
+          ) : (
+            <VolumeX className="h-3.5 w-3.5 opacity-70" />
+          )}
+          <span className="hidden max-w-[92px] truncate 2xl:inline">
+            {bgmStatus.muted ? '静音' : bgmStatus.title || '点唱机'}
+          </span>
+        </button>
+
+        {onOpenGuestbook && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenGuestbook();
+            }}
+            title="东东小屋·像素明信片访客留言板"
+            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
+          >
+            📮
+          </button>
+        )}
+
+        {onOpenGuide && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenGuide();
+            }}
+            title="东东小镇·漫游百科指南与全站快捷导航"
+            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
+          >
+            📖
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playClick();
+            navigate('/admin');
+          }}
+          title="屋主后台"
+          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
+        >
+          <KeyRound className="h-4 w-4 text-amber-900" />
+        </button>
+      </div>
+
+      {!dialogue && zone !== 'farm' && (
+        <div className="pointer-events-none fixed bottom-3 left-4 z-10 hidden rounded-lg border border-[#593318]/60 bg-[#fdf2d0]/85 px-2.5 py-1 text-[11px] font-bold text-[#451a03] shadow-sm sm:block">
+          WASD 散步 · <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">E</span> 场景互动 ·{' '}
+          <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">1–5</span> 表情 · 点天空放烟花 ·{' '}
+          <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">Ctrl+K</span> 传送
+        </div>
+      )}
+
+      {!dialogue && (
+        <div
+          className={`fixed right-4 z-20 flex items-center gap-1.5 ${
+            zone === 'farm' ? 'bottom-16 xl:bottom-3' : 'bottom-3'
+          }`}
+        >
+          <div className="relative">
+            {emotePickerOpen && (
+              <div className="stardew-wood absolute right-0 bottom-full mb-2 flex w-44 flex-col gap-1 rounded-xl p-1.5 shadow-xl">
+                <div className="flex items-center justify-between px-1.5 py-0.5 text-[10px] font-black text-[#6b3e1f]">
+                  <span>✨ 角色表情</span>
+                  <span className="font-mono opacity-75">1-5</span>
+                </div>
+                {PLAYER_EMOTES.map((em) => (
+                  <button
+                    key={em.id}
+                    type="button"
+                    onClick={() => triggerPlayerEmote(em.id)}
+                    className="flex items-center justify-between rounded-lg border border-transparent px-2 py-1 text-left text-xs font-black text-[#451a03] transition-colors hover:border-[#c89242] hover:bg-[#fff8e1]"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span>{em.emoji}</span>
+                      <span>{em.label}</span>
+                    </span>
+                    <span className="rounded bg-[#593318]/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-[#6b3e1f]">
+                      {em.key}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setEmotePickerOpen((v) => !v);
+              }}
+              title="角色像素表情动作（快捷键 1–5）"
+              className={`stardew-btn inline-flex items-center justify-center rounded-xl border-2 border-[#c89242] bg-[#fdf2d0]/95 px-2.5 py-1.5 text-xs font-black text-[#4a260a] shadow-lg hover:bg-[#fff8e1] ${
+                emotePickerOpen ? 'ring-2 ring-amber-500' : ''
+              }`}
+            >
+              <span>😊</span>
+            </button>
+          </div>
+          {onOpenDailyNews && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onOpenDailyNews();
+              }}
+              title="打开《📰 东东小镇日报 · 今日精选》（今日主打游戏/学习精选/每日打卡清单）"
+              className="stardew-btn inline-flex items-center gap-1 rounded-xl border-2 border-[#c89242] bg-[#fdf2d0]/95 px-2.5 py-1.5 text-xs font-black text-[#4a260a] shadow-lg hover:bg-[#fff8e1]"
+            >
+              <span>📰</span>
+              <span className="hidden sm:inline">日报</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setSeason(cycleTownSeason());
+            }}
+            title={`切换四季气候（当前：${getTownSeasonMeta(season).label} · ${getTownSeasonMeta(season).desc}）`}
+            className="stardew-btn inline-flex items-center gap-1 rounded-xl border-2 border-sky-300/80 bg-[#14253b]/90 px-2.5 py-1.5 text-xs font-black text-sky-100 shadow-lg hover:bg-[#1e3758]"
+          >
+            <span>{getTownSeasonMeta(season).emoji}</span>
+            <span className="hidden sm:inline">{getTownSeasonMeta(season).shortLabel}季</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              launchFireworkShow(6, !bgmStatus.muted);
+            }}
+            title="在夜空绽放 6 连发像素烟花秀（也可以直接点击天空任意位置单发！）"
+            className="stardew-btn inline-flex items-center gap-1 rounded-xl border-2 border-amber-400/80 bg-[#2b143b]/90 px-3 py-1.5 text-xs font-black text-amber-100 shadow-lg hover:bg-[#3e1d57]"
+          >
+            <span>🎆</span>
+            <span>放烟花</span>
+          </button>
+        </div>
+      )}
+
+      {dialogue && (
+        <div
+          onClick={() => setDialogue(null)}
+          className="stardew-wood fixed right-4 bottom-5 left-4 z-30 mx-auto max-w-2xl cursor-pointer rounded-2xl p-4"
+        >
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-2xl">
+              {dialogue.emoji}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-black text-[#8c4a18]">{dialogue.speaker}</div>
+              <p className="mt-1 text-sm leading-relaxed font-bold">{dialogue.text}</p>
+              {dialogue.actionLabel && dialogue.onAction && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    dialogue.onAction?.();
+                  }}
+                  className="stardew-btn mt-2 inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-black"
+                >
+                  {dialogue.actionLabel}
+                </button>
+              )}
+            </div>
+            <span className="anim-bob self-end text-xs font-black text-[#8c4a18]">▼ 关闭</span>
+          </div>
+        </div>
+      )}
+      {zone === 'farm' && !dialogue && (
+        <FarmSeedBar
+          farmState={farmState}
+          honeyCoins={honeyCoins}
+          onSelectSeed={(cropId) => {
+            soundEngine.playClick();
+            setFarmState(selectFarmSeed(cropId));
+          }}
+          onToggleAutoFarm={() => {
+            const next = toggleAutoFarm();
+            setFarmState(next);
+            if (next.autoManaged) {
+              soundEngine.playSecretUnlock();
+              const immediate = tickAutoFarm(Date.now());
+              setFarmState(immediate.state);
+              setHoneyCoins(immediate.coinsTotal);
+              if (immediate.events.length > 0) {
+                pushFarmEvents(immediate.events);
+              }
+            } else {
+              soundEngine.playClick();
+            }
+          }}
+          onBuySprinkler={() => {
+            const res = buyAutoSprinkler();
+            setFarmState(res.state);
+            setHoneyCoins(res.coinsLeft);
+            if (res.ok && !res.alreadyOwned) {
+              soundEngine.playSecretUnlock();
+              setDialogue({
+                speaker: '💧 自动山泉洒水器已安装！',
+                emoji: '✨',
+                text: res.state.autoManaged
+                  ? '洒水器已与「一键托管」联动生效，托管速度提升 1.5×，躺着赚蜜罐币更快啦！'
+                  : '以后在农场里每 8 秒就会自动浇水催熟；搭配旁边的「🤖 一键托管」还能享 1.5× 极速全自动种收卖哦！',
+              });
+            }
+          }}
+        />
+      )}
+
+      <FishingMiniGameModal
+        open={fishingModalOpen}
+        onClose={() => {
+          setFishingModalOpen(false);
+          setHoneyCoins(getTownHoneyCoins());
+        }}
+        onOpenAquarium={onOpenAquarium}
+        onFishCaught={(fishName, coins) => {
+          setHoneyCoins(getTownHoneyCoins());
+          setDialogue({
+            speaker: `🎣 钓获 ${fishName}！+${coins} 🍯`,
+            emoji: '🐟',
+            text: `太棒啦！成功钓起「${fishName}」并赚得 +${coins} 蜜罐币！可以继续挑战解锁全部 16 种鱼类图鉴～`,
+          });
+        }}
+      />
+
+      <GachaponModal
+        open={gachaModalOpen}
+        onClose={() => {
+          setGachaModalOpen(false);
+          setHoneyCoins(getTownHoneyCoins());
+        }}
+        onOpen3DViewer={onOpen3DViewer}
+      />
+    </div>
+  );
+}

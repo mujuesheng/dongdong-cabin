@@ -1,0 +1,279 @@
+import type {
+  AuthState,
+  Category,
+  GameItem,
+  NoteDetail,
+  NoteSummary,
+  ResourceItem,
+  SiteSettings,
+  TagItem,
+} from '../types';
+import type { CreateGuestbookPayload, GuestbookEntry } from './api';
+
+interface StaticIndexPayload {
+  generated_at: string;
+  settings: SiteSettings;
+  categories: Category[];
+  tags: TagItem[];
+  notes: NoteSummary[];
+  resources: ResourceItem[];
+  games: GameItem[];
+  guestbook: GuestbookEntry[];
+}
+
+const LOCAL_GUESTBOOK_KEY = 'dongdong_static_guestbook_v1';
+const LOCAL_LIKES_KEY = 'dongdong_static_guestbook_likes_v1';
+const LOCAL_VIEWS_KEY = 'dongdong_static_note_views_v1';
+
+const STATIC_READONLY_MSG =
+  '当前为 GitHub Pages 纯静态托管版：添加或修改笔记请直接编辑仓库内 content/notes/*.md 并推送至 GitHub，或启动本地 Express 后台管理。';
+
+let cachedIndexPromise: Promise<StaticIndexPayload> | null = null;
+const cachedNoteDetails = new Map<number, NoteDetail>();
+
+export function resolveStaticAssetUrl(relPath: string | null | undefined): string {
+  if (!relPath) return '';
+  if (/^(https?:|data:|blob:|\/)/i.test(relPath)) return relPath;
+  const base = import.meta.env.BASE_URL || './';
+  return `${base.endsWith('/') ? base : `${base}/`}${relPath.replace(/^\.?\//, '')}`;
+}
+
+async function loadStaticIndex(): Promise<StaticIndexPayload> {
+  if (!cachedIndexPromise) {
+    const url = resolveStaticAssetUrl('static-data/index.json');
+    cachedIndexPromise = fetch(url)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`静态数据加载失败 (${res.status})`);
+        const raw = (await res.json()) as StaticIndexPayload;
+        raw.resources = (raw.resources || []).map((r) => ({
+          ...r,
+          view_url: resolveStaticAssetUrl(r.view_url),
+          download_url: resolveStaticAssetUrl(r.download_url),
+        }));
+        raw.games = (raw.games || []).map((g) => ({
+          ...g,
+          screenshot_url: g.screenshot_url ? resolveStaticAssetUrl(g.screenshot_url) : null,
+          screenshot_download_url: g.screenshot_download_url
+            ? resolveStaticAssetUrl(g.screenshot_download_url)
+            : null,
+        }));
+        return raw;
+      })
+      .catch((err) => {
+        cachedIndexPromise = null;
+        throw err;
+      });
+  }
+  return cachedIndexPromise;
+}
+
+function readJsonStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonStorage(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function getLocalViewMap(): Record<string, number> {
+  return readJsonStorage<Record<string, number>>(LOCAL_VIEWS_KEY, {});
+}
+
+function bumpLocalNoteView(id: number): number {
+  const map = getLocalViewMap();
+  const k = String(id);
+  const next = (map[k] || 0) + 1;
+  map[k] = next;
+  writeJsonStorage(LOCAL_VIEWS_KEY, map);
+  return next;
+}
+
+function readonlyReject(): Promise<never> {
+  return Promise.reject(new Error(STATIC_READONLY_MSG));
+}
+
+export const staticApi = {
+  // Auth (pure static mode: zero network calls)
+  getAuth: async (): Promise<Omit<AuthState, 'loading'>> => ({
+    authenticated: false,
+    isDefaultPassword: false,
+  }),
+  login: () => readonlyReject(),
+  logout: async () => ({ ok: true }),
+  changePassword: () => readonlyReject(),
+
+  // Settings
+  getSettings: async (): Promise<SiteSettings> => {
+    const idx = await loadStaticIndex();
+    const localViews = Object.values(getLocalViewMap()).reduce((a, b) => a + b, 0);
+    return {
+      ...idx.settings,
+      stats: {
+        ...idx.settings.stats,
+        totalViews: idx.settings.stats.totalViews + localViews,
+      },
+    };
+  },
+  updateSettings: () => readonlyReject(),
+
+  // Categories
+  getCategories: async (): Promise<Category[]> => {
+    const idx = await loadStaticIndex();
+    return idx.categories;
+  },
+  createCategory: () => readonlyReject(),
+  updateCategory: () => readonlyReject(),
+  deleteCategory: () => readonlyReject(),
+
+  // Notes
+  getTags: async (): Promise<TagItem[]> => {
+    const idx = await loadStaticIndex();
+    return idx.tags;
+  },
+  getNotes: async (
+    params: { q?: string; category?: string; tag?: string; status?: string } = {}
+  ): Promise<NoteSummary[]> => {
+    const idx = await loadStaticIndex();
+    const viewMap = getLocalViewMap();
+    const q = (params.q || '').trim().toLowerCase();
+    const cat = params.category && params.category !== 'all' ? params.category : '';
+    const tag = (params.tag || '').trim();
+
+    return idx.notes
+      .filter((n) => {
+        if (cat && String(n.category_id) !== String(cat) && n.category_name !== cat) {
+          return false;
+        }
+        if (tag && !n.tags.includes(tag)) {
+          return false;
+        }
+        if (q) {
+          const hay = `${n.title} ${n.summary} ${n.category_name || ''} ${n.tags.join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .map((n) => ({
+        ...n,
+        views: n.views + (viewMap[String(n.id)] || 0),
+      }));
+  },
+  getNote: async (id: number | string, noView = false): Promise<NoteDetail> => {
+    const numId = Number(id);
+    if (!Number.isFinite(numId)) {
+      throw new Error('无效的笔记编号');
+    }
+    let detail = cachedNoteDetails.get(numId);
+    if (!detail) {
+      const url = resolveStaticAssetUrl(`static-data/notes/${numId}.json`);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('未找到该篇笔记');
+      const raw = (await res.json()) as NoteDetail;
+      detail = {
+        ...raw,
+        attachments: (raw.attachments || []).map((a) => ({
+          ...a,
+          view_url: resolveStaticAssetUrl(a.view_url),
+          download_url: resolveStaticAssetUrl(a.download_url),
+        })),
+      };
+      cachedNoteDetails.set(numId, detail);
+    }
+    const extraViews = noView ? getLocalViewMap()[String(numId)] || 0 : bumpLocalNoteView(numId);
+    return {
+      ...detail,
+      views: detail.views + extraViews,
+    };
+  },
+  createNote: () => readonlyReject(),
+  updateNote: () => readonlyReject(),
+  deleteNote: () => readonlyReject(),
+
+  // Resources
+  getResources: async (
+    params: { q?: string; category?: string; type?: string; noteId?: number } = {}
+  ): Promise<ResourceItem[]> => {
+    const idx = await loadStaticIndex();
+    const q = (params.q || '').trim().toLowerCase();
+    const cat = params.category && params.category !== 'all' ? params.category : '';
+    const type = params.type && params.type !== 'all' ? params.type : '';
+
+    return idx.resources.filter((r) => {
+      if (cat && String(r.category_id) !== String(cat) && r.category_name !== cat) return false;
+      if (type && r.file_type !== type) return false;
+      if (params.noteId && r.note_id !== params.noteId) return false;
+      if (q) {
+        const hay = `${r.title} ${r.description} ${r.original_name} ${r.category_name || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  },
+  uploadResources: () => readonlyReject(),
+  updateResource: () => readonlyReject(),
+  deleteResource: () => readonlyReject(),
+
+  // Games
+  getGames: async (): Promise<GameItem[]> => {
+    const idx = await loadStaticIndex();
+    return idx.games;
+  },
+  createGame: () => readonlyReject(),
+  updateGame: () => readonlyReject(),
+  deleteGame: () => readonlyReject(),
+
+  // Guestbook Postcard Wall (seeded entries + localStorage interactive postcards & likes!)
+  getGuestbook: async (): Promise<GuestbookEntry[]> => {
+    const idx = await loadStaticIndex();
+    const localEntries = readJsonStorage<GuestbookEntry[]>(LOCAL_GUESTBOOK_KEY, []);
+    const likeBonus = readJsonStorage<Record<string, number>>(LOCAL_LIKES_KEY, {});
+    const merged = [...localEntries, ...(idx.guestbook || [])];
+    return merged.map((e) => ({
+      ...e,
+      likes: e.likes + (likeBonus[String(e.id)] || 0),
+    }));
+  },
+  postGuestbook: async (payload: CreateGuestbookPayload): Promise<GuestbookEntry> => {
+    const localEntries = readJsonStorage<GuestbookEntry[]>(LOCAL_GUESTBOOK_KEY, []);
+    const created: GuestbookEntry = {
+      id: Date.now(),
+      nickname: payload.nickname.trim().slice(0, 24) || '路过小动物',
+      species_emoji: payload.species_emoji || '🦊',
+      title_badge: payload.title_badge || '远道访客',
+      mood_sticker: payload.mood_sticker || '✨',
+      card_color: payload.card_color || 'cream',
+      message: payload.message.trim().slice(0, 240),
+      likes: 0,
+      created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+    };
+    writeJsonStorage(LOCAL_GUESTBOOK_KEY, [created, ...localEntries].slice(0, 50));
+    return created;
+  },
+  likeGuestbook: async (id: number): Promise<GuestbookEntry> => {
+    const likeBonus = readJsonStorage<Record<string, number>>(LOCAL_LIKES_KEY, {});
+    likeBonus[String(id)] = (likeBonus[String(id)] || 0) + 1;
+    writeJsonStorage(LOCAL_LIKES_KEY, likeBonus);
+    const list = await staticApi.getGuestbook();
+    const found = list.find((e) => e.id === id);
+    if (!found) throw new Error('留言不存在');
+    return found;
+  },
+  deleteGuestbook: async (id: number): Promise<{ ok: boolean }> => {
+    const localEntries = readJsonStorage<GuestbookEntry[]>(LOCAL_GUESTBOOK_KEY, []);
+    writeJsonStorage(
+      LOCAL_GUESTBOOK_KEY,
+      localEntries.filter((e) => e.id !== id)
+    );
+    return { ok: true };
+  },
+};

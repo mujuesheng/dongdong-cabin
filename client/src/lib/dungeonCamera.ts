@@ -1,0 +1,570 @@
+/**
+ * Professional 2D Game Camera Engine for "东东的小屋" Roguelike Dungeon.
+ *
+ * Features:
+ * - Deadzone tracking (eliminates jitter from micro-movements)
+ * - Frame-rate independent exponential smooth damping
+ * - Separately smoothed velocity + mouse-aim look-ahead
+ * - Strict world-bounds clamping
+ * - Multi-layer trauma + directional kick pixel-snapped screen shake
+ * - Smooth cubic ease-in-out cinematic cutscene panning with hold & return
+ */
+
+export const VIEW_W = 800;
+export const VIEW_H = 450;
+
+export interface CameraKeyframe {
+  /** Target world X coordinate to center the camera on. */
+  x: number;
+  /** Target world Y coordinate to center the camera on. */
+  y: number;
+  /** Duration in milliseconds to hold at this target. */
+  holdMs: number;
+  /** Duration in milliseconds to pan into this target. */
+  panMs: number;
+  /** Optional cinematic banner label displayed during this keyframe. */
+  label?: string;
+}
+
+export interface CameraShakeLayer {
+  power: number;
+  durationMs: number;
+  elapsedMs: number;
+  dirX?: number;
+  dirY?: number;
+  seed: number;
+}
+
+export interface CameraCutsceneState {
+  active: boolean;
+  keyframes: CameraKeyframe[];
+  index: number;
+  phase: 'pan' | 'hold' | 'return';
+  elapsedMs: number;
+  startX: number;
+  startY: number;
+  returnMs: number;
+}
+
+export interface CameraState {
+  /** Current smoothed camera top-left world X. */
+  x: number;
+  /** Current smoothed camera top-left world Y. */
+  y: number;
+  /** Deadzone anchor world X (tracks player outside deadzone). */
+  focusX: number;
+  /** Deadzone anchor world Y (tracks player outside deadzone). */
+  focusY: number;
+  /** Separately smoothed horizontal look-ahead offset in pixels. */
+  lookAheadX: number;
+  /** Separately smoothed vertical look-ahead offset in pixels. */
+  lookAheadY: number;
+  /** Width of central deadzone box in pixels. */
+  deadzoneW: number;
+  /** Height of central deadzone box in pixels. */
+  deadzoneH: number;
+  /** Exponential damping coefficient for main camera follow. */
+  damping: number;
+  /** Exponential damping coefficient for look-ahead smoothing. */
+  lookAheadDamping: number;
+  /** Maximum mouse-aim look-ahead distance in pixels. */
+  aimLookAheadDist: number;
+  /** Active shake layers. */
+  shakes: CameraShakeLayer[];
+  /** Accumulated trauma [0..1] for tactile multi-hit rumble. */
+  trauma: number;
+  /** Elapsed time accumulator for deterministic shake oscillation. */
+  shakeTime: number;
+  /** Last frame pixel-rounded shake X offset. */
+  shakeOffsetX: number;
+  /** Last frame pixel-rounded shake Y offset. */
+  shakeOffsetY: number;
+  /** Active cinematic cutscene state, or null when following player. */
+  cutscene: CameraCutsceneState | null;
+  /** Last known player position (used for cutscene return/skip). */
+  lastPlayerX: number;
+  lastPlayerY: number;
+  /** Last known room bounds. */
+  worldW: number;
+  worldH: number;
+}
+
+export interface CameraUpdateParams {
+  px: number;
+  py: number;
+  vx?: number;
+  vy?: number;
+  aimAngle?: number;
+  mouseActive?: boolean;
+  facing?: 'left' | 'right' | number;
+  worldW: number;
+  worldH: number;
+  /** Frame delta in milliseconds. */
+  dtMs: number;
+  /** Optional vertical bias in pixels (e.g. -16 to frame slightly above player feet). */
+  verticalBias?: number;
+}
+
+export interface CameraUpdateResult {
+  viewX: number;
+  viewY: number;
+  renderX: number;
+  renderY: number;
+  shakeOffsetX: number;
+  shakeOffsetY: number;
+  cutsceneActive: boolean;
+  cutsceneLabel: string | null;
+}
+
+export type CameraConfigOptions = Partial<
+  Pick<
+    CameraState,
+    'deadzoneW' | 'deadzoneH' | 'damping' | 'lookAheadDamping' | 'aimLookAheadDist'
+  >
+>;
+
+let nextShakeSeed = 1;
+
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
+function easeInOutCubic(t: number): number {
+  const c = clamp(t, 0, 1);
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
+/**
+ * Creates a fresh initialized CameraState with sensible defaults for 640x360 pixel art.
+ */
+export function createCameraState(options?: CameraConfigOptions): CameraState {
+  return {
+    x: 0,
+    y: 0,
+    focusX: VIEW_W * 0.5,
+    focusY: VIEW_H * 0.5,
+    lookAheadX: 0,
+    lookAheadY: 0,
+    deadzoneW: options?.deadzoneW ?? 72,
+    deadzoneH: options?.deadzoneH ?? 44,
+    damping: options?.damping ?? 7.8,
+    lookAheadDamping: options?.lookAheadDamping ?? 4.2,
+    aimLookAheadDist: options?.aimLookAheadDist ?? 44,
+    shakes: [],
+    trauma: 0,
+    shakeTime: 0,
+    shakeOffsetX: 0,
+    shakeOffsetY: 0,
+    cutscene: null,
+    lastPlayerX: VIEW_W * 0.5,
+    lastPlayerY: VIEW_H * 0.5,
+    worldW: VIEW_W,
+    worldH: VIEW_H,
+  };
+}
+
+/**
+ * Strictly clamps top-left camera coordinates inside room world bounds.
+ */
+export function clampCameraToWorld(
+  x: number,
+  y: number,
+  worldW: number,
+  worldH: number
+): { x: number; y: number } {
+  const maxX = Math.max(0, worldW - VIEW_W);
+  const maxY = Math.max(0, worldH - VIEW_H);
+  return {
+    x: clamp(x, 0, maxX),
+    y: clamp(y, 0, maxY),
+  };
+}
+
+/**
+ * Instantly snaps the camera onto the player (for room transitions and respawns).
+ * Clears look-ahead drift and cancels any active cutscene.
+ */
+export function snapCameraToPlayer(
+  cam: CameraState,
+  px: number,
+  py: number,
+  worldW: number,
+  worldH: number
+): void {
+  cam.worldW = worldW;
+  cam.worldH = worldH;
+  cam.lastPlayerX = px;
+  cam.lastPlayerY = py;
+  cam.focusX = px;
+  cam.focusY = py;
+  cam.lookAheadX = 0;
+  cam.lookAheadY = 0;
+  cam.cutscene = null;
+
+  const clamped = clampCameraToWorld(px - VIEW_W * 0.5, py - VIEW_H * 0.5, worldW, worldH);
+  cam.x = clamped.x;
+  cam.y = clamped.y;
+}
+
+/**
+ * Adds a shake layer (trauma-backed omnidirectional rumble or directional kick).
+ */
+export function addShake(
+  cam: CameraState,
+  power: number,
+  durationMs: number,
+  dirX?: number,
+  dirY?: number
+): void {
+  if (power <= 0 || durationMs <= 0) return;
+
+  let normDirX = dirX;
+  let normDirY = dirY;
+  if (dirX !== undefined || dirY !== undefined) {
+    const dx = dirX ?? 0;
+    const dy = dirY ?? 0;
+    const len = Math.hypot(dx, dy);
+    if (len > 0.0001) {
+      normDirX = dx / len;
+      normDirY = dy / len;
+    } else {
+      normDirX = undefined;
+      normDirY = undefined;
+    }
+  }
+
+  if (cam.shakes.length >= 16) {
+    cam.shakes.shift();
+  }
+
+  cam.shakes.push({
+    power,
+    durationMs,
+    elapsedMs: 0,
+    dirX: normDirX,
+    dirY: normDirY,
+    seed: (nextShakeSeed++ * 1.6180339) % 100,
+  });
+
+  cam.trauma = clamp(cam.trauma + Math.min(0.6, power / 15), 0, 1);
+}
+
+/**
+ * Starts a cinematic cutscene pan sequence through one or more world-space keyframes,
+ * then smoothly pans back to the player.
+ */
+export function startCutscene(
+  cam: CameraState,
+  keyframes: CameraKeyframe[],
+  returnMs = 680
+): void {
+  if (!keyframes || keyframes.length === 0) return;
+
+  cam.cutscene = {
+    active: true,
+    keyframes: keyframes.map((kf) => ({ ...kf })),
+    index: 0,
+    phase: 'pan',
+    elapsedMs: 0,
+    startX: cam.x,
+    startY: cam.y,
+    returnMs: Math.max(120, returnMs),
+  };
+}
+
+/**
+ * Returns true while a cinematic cutscene pan is in progress.
+ */
+export function isCutsceneActive(cam: CameraState): boolean {
+  return Boolean(cam.cutscene?.active);
+}
+
+/**
+ * Cancels the active cutscene and smoothly returns control to player tracking
+ * (or snaps immediately when `snapImmediate` is true).
+ */
+export function skipCutscene(cam: CameraState, snapImmediate = false): void {
+  if (!cam.cutscene) return;
+  cam.cutscene = null;
+  cam.focusX = cam.lastPlayerX;
+  cam.focusY = cam.lastPlayerY;
+  cam.lookAheadX = 0;
+  cam.lookAheadY = 0;
+
+  if (snapImmediate) {
+    const clamped = clampCameraToWorld(
+      cam.lastPlayerX - VIEW_W * 0.5,
+      cam.lastPlayerY - VIEW_H * 0.5,
+      cam.worldW,
+      cam.worldH
+    );
+    cam.x = clamped.x;
+    cam.y = clamped.y;
+  }
+}
+
+/**
+ * Updates shake layers and trauma decay, returning crisp pixel-rounded offsets.
+ */
+function stepShake(cam: CameraState, dtMs: number, dtSec: number): { sx: number; sy: number } {
+  cam.shakeTime += dtSec;
+  cam.trauma = Math.max(0, cam.trauma - dtSec * 1.85);
+
+  let rawX = 0;
+  let rawY = 0;
+
+  for (let i = cam.shakes.length - 1; i >= 0; i--) {
+    const layer = cam.shakes[i];
+    layer.elapsedMs += dtMs;
+    if (layer.elapsedMs >= layer.durationMs) {
+      cam.shakes.splice(i, 1);
+      continue;
+    }
+
+    const remain = 1 - layer.elapsedMs / layer.durationMs;
+    const decay = remain * remain;
+    const amp = layer.power * decay;
+    const t = layer.elapsedMs * 0.055 + layer.seed;
+
+    if (layer.dirX !== undefined && layer.dirY !== undefined) {
+      // Crisp directional kick + light perpendicular shudder
+      const kick = Math.cos(layer.elapsedMs * 0.032) * amp;
+      const perp = Math.sin(t * 2.1) * amp * 0.28;
+      rawX += layer.dirX * kick - layer.dirY * perp;
+      rawY += layer.dirY * kick + layer.dirX * perp;
+    } else {
+      // Layered pseudo-noise rumble
+      rawX += (Math.sin(t * 1.9) * 0.65 + Math.cos(t * 3.7) * 0.35) * amp;
+      rawY += (Math.cos(t * 2.3) * 0.65 + Math.sin(t * 4.1) * 0.35) * amp;
+    }
+  }
+
+  // Add subtle trauma harmonic rumble when active
+  if (cam.trauma > 0.01 && cam.shakes.length > 0) {
+    const traumaAmp = cam.trauma * cam.trauma * 3.2;
+    rawX += Math.sin(cam.shakeTime * 53.1) * traumaAmp;
+    rawY += Math.cos(cam.shakeTime * 47.7) * traumaAmp;
+  }
+
+  const sx = Math.round(clamp(rawX, -22, 22));
+  const sy = Math.round(clamp(rawY, -18, 18));
+  cam.shakeOffsetX = sx;
+  cam.shakeOffsetY = sy;
+  return { sx, sy };
+}
+
+/**
+ * Advances the camera by one frame (handling cutscenes, deadzone follow,
+ * velocity/aim look-ahead, world clamping, and layered screen shake).
+ */
+export function updateCamera(cam: CameraState, params: CameraUpdateParams): CameraUpdateResult {
+  const {
+    px,
+    py,
+    vx = 0,
+    vy = 0,
+    aimAngle,
+    mouseActive = false,
+    facing,
+    worldW,
+    worldH,
+    dtMs,
+    verticalBias = 0,
+  } = params;
+
+  const safeDtMs = clamp(dtMs, 0, 100);
+  const dtSec = safeDtMs / 1000;
+
+  cam.worldW = worldW;
+  cam.worldH = worldH;
+  cam.lastPlayerX = px;
+  cam.lastPlayerY = py;
+
+  let cutsceneLabel: string | null = null;
+
+  if (cam.cutscene && cam.cutscene.active) {
+    const cs = cam.cutscene;
+    cs.elapsedMs += safeDtMs;
+
+    if (cs.phase === 'pan') {
+      const kf = cs.keyframes[cs.index];
+      cutsceneLabel = kf.label ?? null;
+      const target = clampCameraToWorld(
+        kf.x - VIEW_W * 0.5,
+        kf.y - VIEW_H * 0.5,
+        worldW,
+        worldH
+      );
+      const duration = Math.max(1, kf.panMs);
+      const t = easeInOutCubic(cs.elapsedMs / duration);
+      cam.x = cs.startX + (target.x - cs.startX) * t;
+      cam.y = cs.startY + (target.y - cs.startY) * t;
+
+      if (cs.elapsedMs >= duration) {
+        cam.x = target.x;
+        cam.y = target.y;
+        cs.phase = 'hold';
+        cs.elapsedMs = 0;
+      }
+    } else if (cs.phase === 'hold') {
+      const kf = cs.keyframes[cs.index];
+      cutsceneLabel = kf.label ?? null;
+      const target = clampCameraToWorld(
+        kf.x - VIEW_W * 0.5,
+        kf.y - VIEW_H * 0.5,
+        worldW,
+        worldH
+      );
+      cam.x = target.x;
+      cam.y = target.y;
+
+      if (cs.elapsedMs >= Math.max(0, kf.holdMs)) {
+        cs.startX = cam.x;
+        cs.startY = cam.y;
+        cs.elapsedMs = 0;
+        if (cs.index + 1 < cs.keyframes.length) {
+          cs.index += 1;
+          cs.phase = 'pan';
+        } else {
+          cs.phase = 'return';
+        }
+      }
+    } else {
+      // Smoothly return to player
+      const playerTarget = clampCameraToWorld(
+        px - VIEW_W * 0.5,
+        py + verticalBias - VIEW_H * 0.5,
+        worldW,
+        worldH
+      );
+      const duration = Math.max(1, cs.returnMs);
+      const t = easeInOutCubic(cs.elapsedMs / duration);
+      cam.x = cs.startX + (playerTarget.x - cs.startX) * t;
+      cam.y = cs.startY + (playerTarget.y - cs.startY) * t;
+
+      if (cs.elapsedMs >= duration) {
+        cam.x = playerTarget.x;
+        cam.y = playerTarget.y;
+        cam.focusX = px;
+        cam.focusY = py;
+        cam.lookAheadX = 0;
+        cam.lookAheadY = 0;
+        cam.cutscene = null;
+      }
+    }
+  } else {
+    // 1. Deadzone update: only move focus anchor when player exits the central deadzone
+    const halfDzW = cam.deadzoneW * 0.5;
+    const halfDzH = cam.deadzoneH * 0.5;
+
+    if (px < cam.focusX - halfDzW) {
+      cam.focusX = px + halfDzW;
+    } else if (px > cam.focusX + halfDzW) {
+      cam.focusX = px - halfDzW;
+    }
+
+    if (py < cam.focusY - halfDzH) {
+      cam.focusY = py + halfDzH;
+    } else if (py > cam.focusY + halfDzH) {
+      cam.focusY = py - halfDzH;
+    }
+
+    // 2. Smooth velocity + mouse-aim look-ahead (damped separately to prevent aim jerks)
+    const velLookX = clamp(vx * 14, -60, 60);
+    const velLookY = clamp(vy * 5.5, -30, 30);
+
+    let aimLookX = 0;
+    let aimLookY = 0;
+    if (mouseActive && aimAngle !== undefined && Number.isFinite(aimAngle)) {
+      aimLookX = Math.cos(aimAngle) * cam.aimLookAheadDist;
+      aimLookY = Math.sin(aimAngle) * (cam.aimLookAheadDist * 0.52);
+    } else if (Math.abs(vx) < 0.25 && facing !== undefined) {
+      const dir =
+        typeof facing === 'number'
+          ? Math.sign(facing)
+          : facing === 'left'
+          ? -1
+          : 1;
+      aimLookX = dir * 16;
+    }
+
+    const desiredLookX = clamp(velLookX * 0.72 + aimLookX, -88, 88);
+    const desiredLookY = clamp(velLookY * 0.65 + aimLookY, -46, 46);
+
+    const lookAlpha = 1 - Math.exp(-cam.lookAheadDamping * dtSec);
+    cam.lookAheadX += (desiredLookX - cam.lookAheadX) * lookAlpha;
+    cam.lookAheadY += (desiredLookY - cam.lookAheadY) * lookAlpha;
+
+    // 3. Clamp desired camera target inside world bounds BEFORE damping so walls don't cause lag
+    const desiredTopLeft = clampCameraToWorld(
+      cam.focusX + cam.lookAheadX - VIEW_W * 0.5,
+      cam.focusY + verticalBias + cam.lookAheadY - VIEW_H * 0.5,
+      worldW,
+      worldH
+    );
+
+    // 4. Frame-rate independent exponential smoothing
+    const followAlpha = 1 - Math.exp(-cam.damping * dtSec);
+    cam.x += (desiredTopLeft.x - cam.x) * followAlpha;
+    cam.y += (desiredTopLeft.y - cam.y) * followAlpha;
+  }
+
+  // Final world bounds clamp
+  const clamped = clampCameraToWorld(cam.x, cam.y, worldW, worldH);
+  cam.x = clamped.x;
+  cam.y = clamped.y;
+
+  // 5. Layered screen shake
+  const { sx, sy } = stepShake(cam, safeDtMs, dtSec);
+
+  const viewX = cam.x;
+  const viewY = cam.y;
+  const renderX = Math.round(viewX + sx);
+  const renderY = Math.round(viewY + sy);
+
+  return {
+    viewX,
+    viewY,
+    renderX,
+    renderY,
+    shakeOffsetX: sx,
+    shakeOffsetY: sy,
+    cutsceneActive: isCutsceneActive(cam),
+    cutsceneLabel,
+  };
+}
+
+/**
+ * Class wrapper around CameraState for callers preferring an object-oriented API.
+ */
+export class DungeonCamera {
+  public readonly state: CameraState;
+
+  constructor(options?: CameraConfigOptions) {
+    this.state = createCameraState(options);
+  }
+
+  snapToPlayer(px: number, py: number, worldW: number, worldH: number): void {
+    snapCameraToPlayer(this.state, px, py, worldW, worldH);
+  }
+
+  addShake(power: number, durationMs: number, dirX?: number, dirY?: number): void {
+    addShake(this.state, power, durationMs, dirX, dirY);
+  }
+
+  startCutscene(keyframes: CameraKeyframe[], returnMs?: number): void {
+    startCutscene(this.state, keyframes, returnMs);
+  }
+
+  isCutsceneActive(): boolean {
+    return isCutsceneActive(this.state);
+  }
+
+  skipCutscene(snapImmediate = false): void {
+    skipCutscene(this.state, snapImmediate);
+  }
+
+  update(params: CameraUpdateParams): CameraUpdateResult {
+    return updateCamera(this.state, params);
+  }
+}
