@@ -17,7 +17,7 @@ import {
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
-import { isPositionWalkable, moveWithCollision } from '../lib/collision';
+import { computeWalkPath, moveWithCollision, type WalkPoint } from '../lib/collision';
 import {
   SEASIDE_CAFE_MAX_REWARDED_PER_DAY,
   SEASIDE_COLLISION,
@@ -220,7 +220,7 @@ export function PixelSeasideTown({
   // Mutable animation refs for 60fps canvas loop
   const avatarRef = useRef({ x: 102, y: 282, facing: 'right' as 'left' | 'right', moving: false });
   const petRef = useRef({ x: 74, y: 288, facing: 'right' as 'left' | 'right', state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy' });
-  const targetRef = useRef<{ x: number; y: number } | null>(null);
+  const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<SeasideHotspotDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
@@ -398,12 +398,13 @@ export function PixelSeasideTown({
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
-      targetRef.current = null;
+      pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       activateHotspot(spot);
       return;
     }
-    targetRef.current = { x: spot.walkX, y: spot.walkY };
+    const path = computeWalkPath(av.x, av.y, spot.walkX, spot.walkY, SEASIDE_COLLISION, 8);
+    pathQueueRef.current = path.length > 0 ? path : [{ x: spot.walkX, y: spot.walkY }];
     pendingHotspotRef.current = spot;
     soundEngine.playClick();
   };
@@ -432,7 +433,7 @@ export function PixelSeasideTown({
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
         keysRef.current.add(k);
-        targetRef.current = null;
+        pathQueueRef.current = [];
         pendingHotspotRef.current = null;
       } else if (k === 'e' || k === 'enter') {
         const av = avatarRef.current;
@@ -496,14 +497,17 @@ export function PixelSeasideTown({
           av.moving = moved.moved;
           if (vx < 0) av.facing = 'left';
           if (vx > 0) av.facing = 'right';
-        } else if (targetRef.current) {
-          const dx = targetRef.current.x - av.x;
-          const dy = targetRef.current.y - av.y;
+        } else if (pathQueueRef.current.length > 0) {
+          const wp = pathQueueRef.current[0];
+          const dx = wp.x - av.x;
+          const dy = wp.y - av.y;
           const dist = Math.hypot(dx, dy);
           if (dist < 4) {
-            targetRef.current = null;
-            av.moving = false;
-            if (pendingHotspotRef.current) {
+            av.x = wp.x;
+            av.y = wp.y;
+            pathQueueRef.current.shift();
+            av.moving = pathQueueRef.current.length > 0;
+            if (pathQueueRef.current.length === 0 && pendingHotspotRef.current) {
               const spot = pendingHotspotRef.current;
               pendingHotspotRef.current = null;
               activateHotspotRef.current(spot);
@@ -523,12 +527,20 @@ export function PixelSeasideTown({
             if (dx < -0.5) av.facing = 'left';
             if (dx > 0.5) av.facing = 'right';
             if (!moved.moved) {
-              targetRef.current = null;
-              if (pendingHotspotRef.current) {
-                const spot = pendingHotspotRef.current;
-                pendingHotspotRef.current = null;
-                if (Math.hypot(av.x - spot.walkX, av.y - spot.walkY) < 95) {
-                  activateHotspotRef.current(spot);
+              const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
+              const reroute = finalGoal
+                ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, SEASIDE_COLLISION, 8)
+                : [];
+              if (reroute.length > 0 && Math.hypot(reroute[0].x - wp.x, reroute[0].y - wp.y) > 2) {
+                pathQueueRef.current = reroute;
+              } else {
+                pathQueueRef.current.shift();
+                if (pathQueueRef.current.length === 0 && pendingHotspotRef.current) {
+                  const spot = pendingHotspotRef.current;
+                  pendingHotspotRef.current = null;
+                  if (Math.hypot(av.x - spot.walkX, av.y - spot.walkY) < 95) {
+                    activateHotspotRef.current(spot);
+                  }
                 }
               }
             }
@@ -729,14 +741,14 @@ export function PixelSeasideTown({
       return;
     }
 
-    // Clamp target into walkable ground or nearest walkable spot
+    // Compute obstacle-avoiding A* path to clicked point or nearest walkable shore/pier spot
     const tx = Math.max(22, Math.min(SEASIDE_W - 22, x));
     const ty = Math.max(232, Math.min(SEASIDE_H - 14, y));
     pendingHotspotRef.current = null;
-    if (isPositionWalkable(tx, ty, SEASIDE_COLLISION)) {
-      targetRef.current = { x: tx, y: ty };
-    } else {
-      targetRef.current = { x: tx, y: Math.max(296, ty) };
+    const av = avatarRef.current;
+    const path = computeWalkPath(av.x, av.y, tx, ty, SEASIDE_COLLISION, 8);
+    if (path.length > 0) {
+      pathQueueRef.current = path;
     }
   };
 

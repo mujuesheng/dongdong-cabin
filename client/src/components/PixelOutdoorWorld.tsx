@@ -54,7 +54,13 @@ import {
 } from '../lib/playerEmotes';
 import { discoverTreasureClue } from '../lib/townTreasureHunt';
 import { renderOutdoorScene } from '../lib/terrariaScenes';
-import { isPositionWalkable, moveWithCollision, OUTDOOR_COLLISIONS } from '../lib/collision';
+import {
+  computeWalkPath,
+  isPositionWalkable,
+  moveWithCollision,
+  OUTDOOR_COLLISIONS,
+  type WalkPoint,
+} from '../lib/collision';
 import {
   STAR_CONSTELLATIONS,
   addTownHoneyCoins,
@@ -194,6 +200,7 @@ export function PixelOutdoorWorld({
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [trainProgress, setTrainProgress] = useState<number | null>(null);
+  const [trainPhase, setTrainPhase] = useState<'absent' | 'arriving' | 'docked' | 'departing'>('absent');
   const [stationBoardOpen, setStationBoardOpen] = useState(false);
   const [trainSkin, setTrainSkin] = useState<TrainSkinId>(() => getEquippedTrainSkin());
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
@@ -239,7 +246,7 @@ export function PixelOutdoorWorld({
 
   // Live animation refs in 640x360 world coordinates
   const avatarRef = useRef({ x: 272, y: 300, facing: 'right' as 'left' | 'right', moving: false });
-  const targetRef = useRef<{ x: number; y: number } | null>(null);
+  const pathQueueRef = useRef<WalkPoint[]>([]);
   const petRef = useRef({
     x: 224,
     y: 304,
@@ -310,6 +317,7 @@ export function PixelOutdoorWorld({
     marshmallowState,
     gachaSpinning: gachaModalOpen,
     trainProgress,
+    trainDocked: trainPhase === 'docked',
     character,
     pet,
     bgmMuted: bgmStatus.muted,
@@ -329,6 +337,7 @@ export function PixelOutdoorWorld({
     marshmallowState,
     gachaSpinning: gachaModalOpen,
     trainProgress,
+    trainDocked: trainPhase === 'docked',
     character,
     pet,
     bgmMuted: bgmStatus.muted,
@@ -411,9 +420,13 @@ export function PixelOutdoorWorld({
   }, []);
 
   useEffect(() => {
-    targetRef.current = null;
+    pathQueueRef.current = [];
     setDialogue(null);
     setEmotePickerOpen(false);
+    if (zone !== 'station') {
+      setTrainPhase('absent');
+      setTrainProgress(null);
+    }
     npcsRef.current = createZoneNpcs(zone);
     hoveredNpcIdRef.current = null;
     clearFireworks();
@@ -460,7 +473,7 @@ export function PixelOutdoorWorld({
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-        targetRef.current = null;
+        pathQueueRef.current = [];
         keysRef.current.add(k);
         return;
       }
@@ -492,16 +505,36 @@ export function PixelOutdoorWorld({
     };
   }, []);
 
+  // Smooth realistic train physics: Arriving (ease-out braking) -> Docked at platform -> Departing!
+  const TRAIN_DOCK_PROGRESS = 188;
   useEffect(() => {
-    if (trainProgress === null) return;
+    if (trainPhase !== 'arriving' && trainPhase !== 'departing') return;
     const timer = window.setInterval(() => {
       setTrainProgress((prev) => {
-        if (prev === null || prev > 380) return null;
-        return prev + 3.2;
+        if (prev === null) return null;
+        if (trainPhase === 'arriving') {
+          const remaining = TRAIN_DOCK_PROGRESS - prev;
+          if (remaining <= 0.65) {
+            setTrainPhase('docked');
+            soundEngine.playSecretUnlock();
+            return TRAIN_DOCK_PROGRESS;
+          }
+          const step = Math.max(0.65, Math.min(4.8, remaining * 0.065));
+          return prev + step;
+        }
+        // Departing: smooth acceleration rightward out of Forest Station
+        const distOut = Math.max(0, prev - TRAIN_DOCK_PROGRESS);
+        const step = Math.min(6.2, 1.1 + distOut * 0.045);
+        const next = prev + step;
+        if (next > 385) {
+          setTrainPhase('absent');
+          return null;
+        }
+        return next;
       });
     }, 30);
     return () => window.clearInterval(timer);
-  }, [trainProgress !== null]);
+  }, [trainPhase]);
 
   // Unified 60fps movement + high-res 640x360 Terraria pixel render loop
   useEffect(() => {
@@ -532,24 +565,36 @@ export function PixelOutdoorWorld({
         if (dx < 0) av.facing = 'left';
         if (dx > 0) av.facing = 'right';
         av.moving = res.moved;
-      } else if (targetRef.current) {
-        const tx = targetRef.current.x - av.x;
-        const ty = targetRef.current.y - av.y;
+      } else if (pathQueueRef.current.length > 0) {
+        const wp = pathQueueRef.current[0];
+        const tx = wp.x - av.x;
+        const ty = wp.y - av.y;
         const dist = Math.hypot(tx, ty);
-        if (dist <= 3.5) {
-          targetRef.current = null;
-          av.moving = false;
+        if (dist <= 3.6) {
+          av.x = wp.x;
+          av.y = wp.y;
+          pathQueueRef.current.shift();
+          av.moving = pathQueueRef.current.length > 0;
         } else {
-          const stepX = (tx / dist) * 3.1;
-          const stepY = (ty / dist) * 3.1;
+          const step = Math.min(dist, 3.15);
+          const stepX = (tx / dist) * step;
+          const stepY = (ty / dist) * step;
           const res = moveWithCollision(av.x, av.y, stepX, stepY, colMap);
           av.x = res.x;
           av.y = res.y;
           av.facing = tx < 0 ? 'left' : 'right';
           av.moving = res.moved;
-          // Stop trying to walk into solid obstacle/water if completely blocked
           if (!res.moved) {
-            targetRef.current = null;
+            // Re-route cleanly around obstacle instead of stalling!
+            const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
+            const reroute = finalGoal
+              ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, colMap, 8)
+              : [];
+            if (reroute.length > 0 && Math.hypot(reroute[0].x - wp.x, reroute[0].y - wp.y) > 2) {
+              pathQueueRef.current = reroute;
+            } else {
+              pathQueueRef.current.shift();
+            }
           }
         }
       } else {
@@ -562,7 +607,7 @@ export function PixelOutdoorWorld({
       if (now > zoneCooldownRef.current) {
         if (av.x <= 18 && curIdx > 0) {
           zoneCooldownRef.current = now + 700;
-          targetRef.current = null;
+          pathQueueRef.current = [];
           av.x = 592;
           av.y = 304;
           pt.x = 612;
@@ -571,7 +616,7 @@ export function PixelOutdoorWorld({
           onChangeZone(OUTDOOR_ORDER[curIdx - 1]);
         } else if (av.x >= 622 && curIdx < OUTDOOR_ORDER.length - 1) {
           zoneCooldownRef.current = now + 700;
-          targetRef.current = null;
+          pathQueueRef.current = [];
           av.x = 44;
           av.y = 304;
           pt.x = 24;
@@ -616,6 +661,7 @@ export function PixelOutdoorWorld({
           marshmallowState: s.marshmallowState,
           gachaSpinning: s.gachaSpinning,
           trainProgress: s.trainProgress,
+          trainDocked: s.trainDocked,
           season: s.season,
           timeMs,
         });
@@ -834,10 +880,14 @@ export function PixelOutdoorWorld({
           emoji: '🌊',
           text: '池塘水很深，不能直接踩进水里哦！可以沿着右边的木栈桥走上去钓鱼～',
         });
+        return;
       }
-      return;
     }
-    targetRef.current = { x: loc.x, y: loc.y };
+    const av = avatarRef.current;
+    const path = computeWalkPath(av.x, av.y, loc.x, loc.y, colMap, 8);
+    if (path.length > 0) {
+      pathQueueRef.current = path;
+    }
   };
 
   const handleEnterCabin = () => {
@@ -968,39 +1018,75 @@ export function PixelOutdoorWorld({
     }
   };
 
-  const handleSummonTrain = () => {
-    soundEngine.playDoorOpen();
-    setTrainProgress(-120);
-    const clueRes = discoverTreasureClue('station_timetable');
+  const handleBoardDockedTrain = () => {
     const cleared = isRailwayUnlocked();
     const curSkin = getEquippedTrainSkin();
     setTrainSkin(curSkin);
     if (!cleared && skyMode === 'night') {
+      soundEngine.playDoorOpen();
+      onChangeZone('train');
+      return;
+    }
+    if (cleared && curSkin === 'k404_express') {
+      soundEngine.playSecretUnlock();
+      setStationBoardOpen(true);
+      return;
+    }
+    soundEngine.playDoorOpen();
+    onChangeZone('seaside');
+  };
+
+  const handleSummonTrain = () => {
+    soundEngine.playDoorOpen();
+    const clueRes = discoverTreasureClue('station_timetable');
+    const cleared = isRailwayUnlocked();
+    const curSkin = getEquippedTrainSkin();
+    setTrainSkin(curSkin);
+
+    // If a train is already docked at the platform, ringing the bell dispatches it smoothly!
+    if (trainPhase === 'docked') {
+      setTrainPhase('departing');
       setDialogue({
-        speaker: '🕯️ 午夜森林车站 · K404 次列车进站！',
+        speaker: '🔔 森林车站 · 列车鸣笛离站',
+        emoji: '🚂',
+        text: '呜——哐当哐当～ 停靠在站台的列车缓缓驶离车站啦！随时可以再次摇铃召唤下一班进站停靠～',
+      });
+      return;
+    }
+    if (trainPhase === 'arriving') {
+      return;
+    }
+
+    // Summon train from the left and brake smoothly to dock at platform!
+    setTrainProgress(-122);
+    setTrainPhase('arriving');
+
+    if (!cleared && skyMode === 'night') {
+      setDialogue({
+        speaker: '🕯️ 午夜森林车站 · K404 次列车进站停靠！',
         emoji: '🚂',
         text: clueRes.newlyFound
-          ? `幽雾翻涌，蓝黑涂装的 K404 午夜列车缓缓停靠站台！旧时刻表背面飘落星穹线索②：「${clueRes.clue?.clueText}」——点击【售票员阿彻】或站台列车即可登车挑战规则怪谈支线！`
-          : '铛——铛——夜雾中，诡异的「K404 次午夜列车」鸣着低沉汽笛滑入站台！点击售票员阿彻即可登车挑战规则怪谈支线（通关解锁超炫酷 404 星穹幻影专列皮肤与专属观景车厢！）。',
+          ? `幽雾翻涌，蓝黑涂装的 K404 午夜列车正减速停靠站台！旧时刻表背面飘落星穹线索②：「${clueRes.clue?.clueText}」——列车停稳后直接点击车厢即可登车挑战规则怪谈支线！`
+          : '铛——铛——夜雾中，诡异的「K404 次午夜列车」正缓缓减速停靠在站台右侧！车门亮灯后直接点击停靠的列车即可登车挑战（通关解锁超炫酷 404 星穹专列与豪华观景车厢！）。',
       });
       return;
     }
     if (cleared && curSkin === 'k404_express') {
       setDialogue({
-        speaker: '⚡ 森林车站 · K404 星穹幻影专列进站！',
+        speaker: '⚡ 森林车站 · K404 星穹幻影专列进站停靠！',
         emoji: '✨',
-        text: '紫金流光划破森林铁道！已为你召来炫酷的【K404 星穹幻影专列】——随时可找站长阿彻乘车直达潮汐海滨镇，或登车参观豪华星穹观景车厢！',
+        text: '紫金流光划破森林铁道！【K404 星穹幻影专列】正平稳减速停靠在站台右侧——停稳后直接点击车厢即可选择直达潮汐海滨镇或进入豪华观景车厢！',
       });
       return;
     }
     setDialogue({
-      speaker: clueRes.newlyFound ? '东东森林车站 · 发现星穹线索②！' : '东东森林车站 · 普通观海列车',
+      speaker: clueRes.newlyFound ? '东东森林车站 · 发现星穹线索②！' : '东东森林车站 · 观海列车进站停靠',
       emoji: '🚂',
       text: clueRes.newlyFound
-        ? `叮咚叮咚～ 复古观海列车进站时，旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入✨藏宝图！）随时可找售票员买票前往【🌊 潮汐灯塔海滨镇】！`
+        ? `叮咚叮咚～ 复古观海列车正减速停靠站台！旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入✨藏宝图！）列车停稳后点击车厢即可直接上车去【🌊 潮汐灯塔海滨镇】！`
         : !cleared
-          ? '叮咚叮咚～ 普通观海列车进站啦！平时随时可以找售票员免费乘车去【🌊 潮汐灯塔海滨镇】；如果把时间调成【星夜】再摇铃，还能唤出传说中的诡异 K404 午夜列车哦！'
-          : '叮咚叮咚～ 复古田园观海列车进站啦！点击站台旁的【站牌】可以随时切换成炫酷的【⚡ K404 星穹幻影专列】哦～',
+          ? '叮咚叮咚～ 普通观海列车正减速停靠站台右侧！停稳打开车门后，直接点击停靠的列车即可上车前往【🌊 潮汐灯塔海滨镇】；把时间调成【星夜】再摇铃还能召来 K404 午夜列车哦！'
+          : '叮咚叮咚～ 复古观海列车正平稳停靠站台右侧！点击停靠的列车即可直接登车出发；点击站牌还能随时切换成炫酷【⚡ K404 星穹专列】！',
     });
   };
 
@@ -1448,11 +1534,103 @@ export function PixelOutdoorWorld({
                 cx: 318,
                 y: 170,
                 text:
-                  !isRailwayUnlocked() && skyMode === 'night'
-                    ? '🔔 摇铃招 K404'
-                    : '🔔 摇铃发车',
+                  trainPhase === 'docked'
+                    ? '🔔 摇铃发车离站'
+                    : trainPhase === 'arriving'
+                      ? '🚂 列车进站中…'
+                      : !isRailwayUnlocked() && skyMode === 'night'
+                        ? '🔔 摇铃招 K404'
+                        : '🔔 摇铃召唤列车',
                 onClick: handleSummonTrain,
               })}
+
+              {/* Docked Train Click-to-Board Hitbox & Always-Visible Boarding Beacon! */}
+              {trainPhase === 'docked' && (
+                <>
+                  <rect
+                    x="448"
+                    y="166"
+                    width="174"
+                    height="72"
+                    rx="6"
+                    fill="transparent"
+                    stroke={hovered === 'dockedTrain' ? '#fde047' : 'transparent'}
+                    strokeWidth="1.6"
+                    strokeDasharray="4 3"
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHovered('dockedTrain')}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleBoardDockedTrain();
+                    }}
+                  />
+                  {(() => {
+                    const cleared = isRailwayUnlocked();
+                    const isEerie = !cleared && skyMode === 'night';
+                    const isK404Exp = cleared && trainSkin === 'k404_express';
+                    const label = isEerie
+                      ? '🕯️ 点击登车 · 进入K404'
+                      : isK404Exp
+                        ? '⚡ 点击登车 · K404专列'
+                        : '🚂 点击登车 · 去海滨镇';
+                    const fs = hovered === 'dockedTrain' ? 5.6 : 5.2;
+                    const boxH = 12.5;
+                    const boxW = measureCompactOutdoorTagWidth(label, fs);
+                    const cx = Math.min(632 - boxW / 2, 532);
+                    const ty = 152;
+                    const fillCol = isEerie ? '#2e1065' : isK404Exp ? '#1e1b4b' : '#ecfdf5';
+                    const strokeCol = isEerie ? '#f43f5e' : isK404Exp ? '#facc15' : '#059669';
+                    const textCol = isEerie ? '#fecdd3' : isK404Exp ? '#fef08a' : '#065f46';
+                    return (
+                      <g
+                        className="anim-bob cursor-pointer"
+                        onMouseEnter={() => setHovered('dockedTrain')}
+                        onMouseLeave={() => setHovered(null)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleBoardDockedTrain();
+                        }}
+                      >
+                        <rect
+                          x={cx - boxW / 2 + 0.8}
+                          y={ty + 1.1}
+                          width={boxW}
+                          height={boxH}
+                          rx="3"
+                          fill="#09090b"
+                          opacity="0.5"
+                        />
+                        <rect
+                          x={cx - boxW / 2}
+                          y={ty}
+                          width={boxW}
+                          height={boxH}
+                          rx="3"
+                          fill={fillCol}
+                          stroke={strokeCol}
+                          strokeWidth="1.05"
+                        />
+                        <polygon
+                          points={`${cx - 2.4},${ty + boxH} ${cx + 2.4},${ty + boxH} ${cx},${ty + boxH + 2.8}`}
+                          fill={strokeCol}
+                        />
+                        <text
+                          x={cx}
+                          y={ty + boxH * 0.7}
+                          textAnchor="middle"
+                          fontSize={fs}
+                          fontWeight="900"
+                          fill={textCol}
+                          style={{ userSelect: 'none' }}
+                        >
+                          {label}
+                        </text>
+                      </g>
+                    );
+                  })()}
+                </>
+              )}
               <rect
                 x="390"
                 y="180"
@@ -2483,7 +2661,7 @@ export function PixelOutdoorWorld({
       {!dialogue && (
         <div
           className={`fixed right-4 z-20 hidden items-center gap-1.5 md:flex ${
-            zone === 'farm' ? 'bottom-[4.35rem] xl:bottom-3' : 'bottom-3'
+            zone === 'farm' ? 'bottom-[4.35rem] 2xl:bottom-3' : 'bottom-3'
           }`}
         >
           <div className="relative">

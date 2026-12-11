@@ -3496,7 +3496,8 @@ export function drawHiResStationScene(
   trainProgress: number | null,
   timeMs: number,
   season: TownSeason = 'spring',
-  skyMode: 'day' | 'sunset' | 'night' = 'day'
+  skyMode: 'day' | 'sunset' | 'night' = 'day',
+  trainDocked = false
 ): void {
   const trainCleared = isRailwayUnlocked();
   const equippedSkin = getEquippedTrainSkin();
@@ -3598,16 +3599,16 @@ export function drawHiResStationScene(
   rect(ctx, 196, 318, 6, 8, '#334155');
   px(ctx, 198, 316, '#facc15');
   // Pivoted red-and-white striped semaphore blade arm
-  const signalClear = trainProgress === null;
+  const signalClear = trainProgress === null || trainDocked;
   ctx.save();
   ctx.translate(200, 342);
-  ctx.rotate(signalClear ? -0.45 : 0);
+  ctx.rotate(trainDocked ? -0.22 : signalClear ? -0.45 : 0);
   drawBevelPanel(ctx, -6, -6, 40, 12, '#dc2626', '#450a0a', 2);
   rect(ctx, 16, -4, 8, 8, '#ffffff');
   ctx.restore();
-  // Signal lamp glowing green (clear) or warm amber (train passing)
-  const lampCol = signalClear ? '#22c55e' : '#f59e0b';
-  const lampCore = signalClear ? '#bbf7d0' : '#fef08a';
+  // Signal lamp glowing green (clear/docked boarding) or warm amber (train moving)
+  const lampCol = trainDocked ? (isK404Visual ? '#a855f7' : '#22c55e') : signalClear ? '#22c55e' : '#f59e0b';
+  const lampCore = trainDocked ? (isK404Visual ? '#f5d0fe' : '#bbf7d0') : signalClear ? '#bbf7d0' : '#fef08a';
   drawPixelGlow(ctx, 199, 342, 20, lampCol, 0.34);
   rect(ctx, 193, 336, 12, 12, '#18181b');
   rect(ctx, 195, 338, 8, 8, lampCol);
@@ -3619,7 +3620,7 @@ export function drawHiResStationScene(
   if (trainProgress !== null) {
     const tx = Math.round(trainProgress * 4);
     const ty = 344;
-    const wheelAng = (timeMs / 95) % (Math.PI * 2);
+    const wheelAng = trainDocked ? 0 : (timeMs / 95) % (Math.PI * 2);
 
     const coachBody = isK404Visual ? (isEerieK404 ? '#1e1b4b' : '#171133') : '#1d4ed8';
     const coachHi = isK404Visual ? (isEerieK404 ? '#4338ca' : '#7c3aed') : '#3b82f6';
@@ -3672,6 +3673,23 @@ export function drawHiResStationScene(
       // Brass entry handrails & flexible coupler
       rect(ctx, cx0 + 4, ty + 42, 2, 52, '#facc15');
       rect(ctx, cx0 + 144, ty + 42, 2, 52, '#facc15');
+      // When docked at platform, Coach 2 opens its illuminated boarding doorway & brass step!
+      if (trainDocked && ox === 164) {
+        const doorPulse = 0.72 + 0.28 * Math.sin(timeMs * 0.006);
+        drawBevelPanel(ctx, cx0 + 56, ty + 36, 38, 66, '#09090b', isK404Visual ? '#facc15' : '#eab308', 2);
+        rect(ctx, cx0 + 60, ty + 40, 30, 58, isK404Visual ? (isEerieK404 ? '#4c1d95' : '#312e81') : '#fef3c7');
+        rect(ctx, cx0 + 64, ty + 44, 22, 48, isK404Visual ? (isEerieK404 ? '#c084fc' : '#fef08a') : '#fffbeb');
+        // Warm welcome light spill down onto the platform edge
+        ctx.save();
+        ctx.globalAlpha = 0.28 * doorPulse;
+        rect(ctx, cx0 + 54, ty + 98, 42, 22, isK404Visual ? (isEerieK404 ? '#c084fc' : '#fde047') : '#fef08a');
+        ctx.restore();
+        // Lowered brass boarding step + pulsing emerald/gold indicator lamp above door
+        drawBevelPanel(ctx, cx0 + 58, ty + 100, 34, 8, isK404Visual ? '#ca8a04' : '#78350f', '#09090b', 1);
+        rect(ctx, cx0 + 60, ty + 102, 30, 2, '#fef08a');
+        rect(ctx, cx0 + 71, ty + 30, 8, 5, isK404Visual ? (isEerieK404 ? '#f43f5e' : '#38bdf8') : '#22c55e');
+        rect(ctx, cx0 + 73, ty + 31, 4, 3, '#ffffff');
+      }
       rect(ctx, cx0 + 150, ty + 38, 14, 62, '#18181b');
       rect(ctx, cx0 + 154, ty + 42, 6, 54, '#3f3f46');
       // Bogie undercarriage & wheels
@@ -3684,12 +3702,14 @@ export function drawHiResStationScene(
 
     // Steam Locomotive (ox = 328)
     const lx = tx + 328;
-    // Billowing steam or violet-gold stardust plumes from smokestack
+    // Billowing steam or violet-gold stardust plumes from smokestack (gentle upward idle puff when docked!)
     for (let s = 0; s < 6; s++) {
-      const prog = ((timeMs / 860 + s * 0.166) % 1);
-      const sx = Math.round(lx + 110 - prog * 108);
-      const sy = Math.round(ty - 14 - prog * 52);
-      const sr = Math.round(10 + prog * 18);
+      const prog = ((timeMs / (trainDocked ? 1600 : 860) + s * 0.166) % 1);
+      const sx = trainDocked
+        ? Math.round(lx + 110 + Math.sin(prog * 5 + s) * 10 - prog * 14)
+        : Math.round(lx + 110 - prog * 108);
+      const sy = Math.round(ty - 14 - prog * (trainDocked ? 62 : 52));
+      const sr = Math.round((trainDocked ? 8 : 10) + prog * (trainDocked ? 15 : 18));
       ctx.save();
       ctx.globalAlpha = (1 - prog) * (isK404Visual ? 0.85 : 0.78);
       fillPixelEllipse(

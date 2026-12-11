@@ -52,7 +52,13 @@ import {
   type TownSeason,
 } from '../lib/townSeason';
 import { renderIndoorScene, WORLD_H, WORLD_W } from '../lib/terrariaScenes';
-import { INDOOR_COLLISIONS, isPositionWalkable, moveWithCollision } from '../lib/collision';
+import {
+  computeWalkPath,
+  INDOOR_COLLISIONS,
+  isPositionWalkable,
+  moveWithCollision,
+  type WalkPoint,
+} from '../lib/collision';
 
 export type IndoorRoom = 'living' | 'loft' | 'sunroom';
 
@@ -293,7 +299,7 @@ export function PixelRoomInterior({
 
   // High-res 640x360 movement & pet AI refs
   const avatarRef = useRef({ x: 300, y: 300, facing: 'right' as 'left' | 'right', moving: false });
-  const targetRef = useRef<{ x: number; y: number } | null>(null);
+  const pathQueueRef = useRef<WalkPoint[]>([]);
   const keysRef = useRef<Set<string>>(new Set());
 
   const petRef = useRef({
@@ -366,7 +372,7 @@ export function PixelRoomInterior({
     setEmotePickerOpen(false);
     setHoveredId(null);
     setNearbyId(null);
-    targetRef.current = null;
+    pathQueueRef.current = [];
     avatarRef.current = { x: 300, y: 298, facing: 'right', moving: false };
   }, [room]);
 
@@ -398,7 +404,15 @@ export function PixelRoomInterior({
   const triggerHotspot = (id: string, walkFirst = true) => {
     const meta = currentBoxes.find((h) => h.id === id);
     if (walkFirst && meta && id !== 'bed') {
-      targetRef.current = { x: meta.walkX, y: meta.walkY };
+      const av = avatarRef.current;
+      pathQueueRef.current = computeWalkPath(
+        av.x,
+        av.y,
+        meta.walkX,
+        meta.walkY,
+        INDOOR_COLLISIONS[room],
+        8
+      );
     }
 
     switch (id) {
@@ -522,7 +536,7 @@ export function PixelRoomInterior({
       case 'bed': {
         const next = !resting;
         setResting(next);
-        targetRef.current = null;
+        pathQueueRef.current = [];
         if (next) {
           soundEngine.playSleepChime();
           setDialogue(null);
@@ -795,7 +809,7 @@ export function PixelRoomInterior({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         if (resting) setResting(false);
-        targetRef.current = null;
+        pathQueueRef.current = [];
         keysRef.current.add(k);
       } else if ((k === 'e' || k === ' ' || k === 'enter') && nearbyId) {
         e.preventDefault();
@@ -838,26 +852,41 @@ export function PixelRoomInterior({
       if (keys.has('s') || keys.has('arrowdown')) dy += speed;
 
       if (dx !== 0 || dy !== 0) {
+        pathQueueRef.current = [];
         const res = moveWithCollision(av.x, av.y, dx, dy, colMap);
         av.x = res.x;
         av.y = res.y;
         if (dx < 0) av.facing = 'left';
         if (dx > 0) av.facing = 'right';
         av.moving = res.moved;
-      } else if (targetRef.current) {
-        const tx = targetRef.current.x - av.x;
-        const ty = targetRef.current.y - av.y;
+      } else if (pathQueueRef.current.length > 0) {
+        const wp = pathQueueRef.current[0];
+        const tx = wp.x - av.x;
+        const ty = wp.y - av.y;
         const dist = Math.hypot(tx, ty);
-        if (dist <= 3.5) {
-          targetRef.current = null;
-          av.moving = false;
+        if (dist <= 3.6) {
+          av.x = wp.x;
+          av.y = wp.y;
+          pathQueueRef.current.shift();
+          av.moving = pathQueueRef.current.length > 0;
         } else {
-          const res = moveWithCollision(av.x, av.y, (tx / dist) * 3.1, (ty / dist) * 3.1, colMap);
+          const step = Math.min(dist, 3.15);
+          const res = moveWithCollision(av.x, av.y, (tx / dist) * step, (ty / dist) * step, colMap);
           av.x = res.x;
           av.y = res.y;
           av.facing = tx < 0 ? 'left' : 'right';
           av.moving = res.moved;
-          if (!res.moved) targetRef.current = null;
+          if (!res.moved) {
+            const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
+            const reroute = finalGoal
+              ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, colMap, 8)
+              : [];
+            if (reroute.length > 0 && Math.hypot(reroute[0].x - wp.x, reroute[0].y - wp.y) > 2) {
+              pathQueueRef.current = reroute;
+            } else {
+              pathQueueRef.current.shift();
+            }
+          }
         }
       } else {
         av.moving = false;
@@ -1206,10 +1235,18 @@ export function PixelRoomInterior({
       return;
     }
 
-    targetRef.current = {
-      x: Math.max(44, Math.min(576, loc.x)),
-      y: Math.max(216, Math.min(332, loc.y)),
-    };
+    const av = avatarRef.current;
+    const path = computeWalkPath(
+      av.x,
+      av.y,
+      Math.max(44, Math.min(576, loc.x)),
+      Math.max(216, Math.min(332, loc.y)),
+      INDOOR_COLLISIONS[room],
+      8
+    );
+    if (path.length > 0) {
+      pathQueueRef.current = path;
+    }
   };
 
   const handleTryChestCode = () => {

@@ -97,6 +97,7 @@ export interface OutdoorRenderState {
   crops: number[];
   fishing: boolean;
   trainProgress: number | null;
+  trainDocked?: boolean;
   soaking?: boolean;
   marshmallowState?: 'idle' | 'roasting' | 'golden';
   gachaSpinning?: boolean;
@@ -392,7 +393,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
   } else if (s.zone === 'pond') {
     drawHiResPondScene(ctx, pal, s.fishing, s.timeMs, season);
   } else if (s.zone === 'station') {
-    drawHiResStationScene(ctx, pal, s.trainProgress, s.timeMs, season, s.skyMode);
+    drawHiResStationScene(ctx, pal, s.trainProgress, s.timeMs, season, s.skyMode, Boolean(s.trainDocked));
   }
 
   // 4. Season-Aware Weather (Rain / Winter Snowflakes & Summer/Spring Fireflies)

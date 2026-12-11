@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Compass, MapPin, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Compass, MapPin, Sparkles, X } from 'lucide-react';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { DEFAULT_LYING_FLAT_SAVE, loadLyingFlatSave } from '../lib/lyingFlatTypes';
@@ -9,6 +9,30 @@ import {
   loadTownSeason,
   type TownSeason,
 } from '../lib/townSeason';
+import {
+  CityAmberOasisIcon,
+  CityFluffbayIcon,
+  CityFrostcrownIcon,
+  CitySkyportIcon,
+  CompassRoseEmblem,
+  CountryAuroraPeaksIcon,
+  CountryCoralIslesIcon,
+  CountryCrimsonHighlandIcon,
+  CountryEmeraldBayIcon,
+  CurrentLocationBeacon,
+  SailingClipperEmblem,
+  SeasideFishingPierIcon,
+  SeasideLighthouseIcon,
+  SeasideOtterCafeIcon,
+  SeasideStationIcon,
+  SeasideTidePoolIcon,
+  SeaWhaleEmblem,
+  TownDongdongIcon,
+  TownK404TrainIcon,
+  TownMapleAcademyIcon,
+  TownSeasideIcon,
+  TownSpruceOnsenIcon,
+} from './WorldMapIcons';
 
 interface WorldMapModalProps {
   open: boolean;
@@ -17,6 +41,21 @@ interface WorldMapModalProps {
   onOpenArcade?: () => void;
   onOpen3DIsland?: () => void;
   onClose: () => void;
+}
+
+type MapLevel = 'town_interior' | 'towns' | 'city' | 'country';
+type TownId = 'dongdong' | 'seaside';
+
+interface InspectedNode {
+  id: string;
+  emoji: string;
+  title: string;
+  subtitle?: string;
+  desc: string;
+  badgeText: string;
+  badgeTone: 'open' | 'current' | 'locked' | 'mystery';
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 interface HollowSaveSummary {
@@ -243,6 +282,167 @@ const SEASON_MAP_PALETTES: Readonly<Record<TownSeason, SeasonMapPalette>> = {
   },
 };
 
+/* ============================================================================
+ * SEASIDE TOWN INTERIOR LANDMARK METADATA
+ * ========================================================================== */
+interface SeasideLandmarkMeta {
+  id: 'coast_station' | 'tide_cove' | 'otter_cafe' | 'fishing_pier' | 'lighthouse';
+  emoji: string;
+  label: string;
+  x: number;
+  y: number;
+  badgeColor: string;
+  desc: string;
+  targetZone: WorldZone;
+  tag?: string;
+}
+
+const SEASIDE_LANDMARKS: SeasideLandmarkMeta[] = [
+  {
+    id: 'coast_station',
+    emoji: '🚉',
+    label: '潮汐海滨车站',
+    x: 152,
+    y: 162,
+    badgeColor: '#0284c7',
+    desc: '连接东东绒谷与蔚蓝海岸的终点站台，点击可乘列车返回【森林车站】！',
+    targetZone: 'station',
+    tag: '↩️ 返程车站',
+  },
+  {
+    id: 'tide_cove',
+    emoji: '🦀',
+    label: '潮汐赶海滩',
+    x: 294,
+    y: 318,
+    badgeColor: '#0ea5e9',
+    desc: '退潮后露出的 3 座晶莹潮汐池，藏着珊瑚海星、寄居蟹、珍珠贝与漂流宝藏！',
+    targetZone: 'seaside',
+  },
+  {
+    id: 'otter_cafe',
+    emoji: '☕',
+    label: '海獭阿浪小馆',
+    x: 448,
+    y: 152,
+    badgeColor: '#d97706',
+    desc: '海獭主厨阿浪经营的木栈道海景咖啡馆，供应海盐焦糖拿铁与现烤海鲜浓汤！',
+    targetZone: 'seaside',
+  },
+  {
+    id: 'fishing_pier',
+    emoji: '🎣',
+    label: '栈桥深海钓台',
+    x: 590,
+    y: 320,
+    badgeColor: '#2563eb',
+    desc: '伸入深海的百年原木钓台，可甩竿钓起银旗鱼、星光水母与深海宝箱！',
+    targetZone: 'seaside',
+  },
+  {
+    id: 'lighthouse',
+    emoji: '🗼',
+    label: '星穹古灯塔',
+    x: 760,
+    y: 186,
+    badgeColor: '#dc2626',
+    desc: '矗立在海岬悬崖的红白条纹灯塔，夜晚旋转的金色光束指引远航船只与星辰！',
+    targetZone: 'seaside',
+  },
+];
+
+/* ============================================================================
+ * REUSABLE CARTOGRAPHER RIBBON PLAQUE (FOR COUNTRY / CITY / TOWN NODES)
+ * ========================================================================== */
+function MapNodePlaque({
+  x,
+  y,
+  title,
+  sub,
+  isCurrent,
+  isHovered,
+  isOpen,
+  accentColor,
+  width = 138,
+}: {
+  x: number;
+  y: number;
+  title: string;
+  sub: string;
+  isCurrent?: boolean;
+  isHovered?: boolean;
+  isOpen?: boolean;
+  accentColor: string;
+  width?: number;
+}) {
+  const h = 36;
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      {/* Drop shadow */}
+      <rect x={-width / 2 + 2} y={-h / 2 + 3} width={width} height={h} rx={10} fill="#1c1108" opacity={0.38} />
+      {/* Hover halo */}
+      {isHovered && (
+        <rect
+          x={-width / 2 - 3}
+          y={-h / 2 - 3}
+          width={width + 6}
+          height={h + 6}
+          rx={12}
+          fill="#fde047"
+          opacity={0.45}
+        />
+      )}
+      {/* Parchment / slate plaque */}
+      <rect
+        x={-width / 2}
+        y={-h / 2}
+        width={width}
+        height={h}
+        rx={9.5}
+        fill={isCurrent ? '#fef08a' : isOpen ? '#fffdf4' : '#f1f5f9'}
+        stroke={isCurrent ? '#dc2626' : isHovered ? '#b45309' : isOpen ? '#7c4a21' : '#64748b'}
+        strokeWidth={isCurrent ? 2.4 : 1.8}
+      />
+      <rect
+        x={-width / 2 + 2.5}
+        y={-h / 2 + 2.5}
+        width={width - 5}
+        height={h - 5}
+        rx={7}
+        fill="none"
+        stroke={isCurrent ? '#f59e0b' : isOpen ? '#e6c589' : '#cbd5e1'}
+        strokeWidth={0.9}
+      />
+      {/* Biome accent dots */}
+      <circle cx={-width / 2 + 9} cy={0} r={2.6} fill={accentColor} />
+      <circle cx={width / 2 - 9} cy={0} r={2.6} fill={accentColor} opacity={0.55} />
+      {/* Title & Subtitle */}
+      <text
+        x={0}
+        y={-2}
+        textAnchor="middle"
+        fontSize="12"
+        fontWeight="900"
+        fill={isOpen ? '#3b200e' : '#334155'}
+        style={{ userSelect: 'none' }}
+      >
+        {title}
+      </text>
+      <text
+        x={0}
+        y={11.5}
+        textAnchor="middle"
+        fontSize="8.8"
+        fontWeight="800"
+        fill={isCurrent ? '#b91c1c' : isOpen ? '#854d0e' : '#64748b'}
+        style={{ userSelect: 'none' }}
+      >
+        {sub}
+      </text>
+    </g>
+  );
+}
+
 export function WorldMapModal({
   open,
   currentZone,
@@ -251,16 +451,26 @@ export function WorldMapModal({
   onOpen3DIsland,
   onClose,
 }: WorldMapModalProps) {
+  const [mapLevel, setMapLevel] = useState<MapLevel>('town_interior');
+  const [selectedTown, setSelectedTown] = useState<TownId>('dongdong');
   const [hoveredZone, setHoveredZone] = useState<WorldZone | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [inspectedNode, setInspectedNode] = useState<InspectedNode | null>(null);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
 
+  // Always reset to smallest level (current town's interior) whenever opened!
   useEffect(() => {
     if (!open) return;
+    setMapLevel('town_interior');
+    setSelectedTown(currentZone === 'seaside' ? 'seaside' : 'dongdong');
+    setInspectedNode(null);
+    setHoveredZone(null);
+    setHoveredNodeId(null);
     setSeason(loadTownSeason());
     const sync = () => setSeason(loadTownSeason());
     window.addEventListener('dongdong:season-changed', sync);
     return () => window.removeEventListener('dongdong:season-changed', sync);
-  }, [open]);
+  }, [open, currentZone]);
 
   const hollowSave = useMemo(() => {
     if (!open) return DEFAULT_HOLLOW_SAVE;
@@ -270,6 +480,11 @@ export function WorldMapModal({
   const dormSave = useMemo(() => {
     if (!open) return DEFAULT_LYING_FLAT_SAVE;
     return loadLyingFlatSave();
+  }, [open]);
+
+  const railwayPurified = useMemo(() => {
+    if (!open) return false;
+    return isRailwayUnlocked();
   }, [open]);
 
   // ESC key dismissal
@@ -290,9 +505,9 @@ export function WorldMapModal({
 
   const pal = SEASON_MAP_PALETTES[season];
   const seasonMeta = getTownSeasonMeta(season);
-  const activeInfoZone = hoveredZone ?? currentZone;
-  const zoneMeta =
-    WORLD_ZONES.find((z) => z.id === activeInfoZone) ?? WORLD_ZONES[0];
+  const playerInSeaside = currentZone === 'seaside';
+  const playerInTrain = currentZone === 'train';
+  const playerInDongdong = !playerInSeaside && !playerInTrain;
 
   const handleGo = (zone: WorldZone) => {
     soundEngine.playDoorOpen();
@@ -305,6 +520,120 @@ export function WorldMapModal({
     onClose();
   };
 
+  const goLevel = (level: MapLevel, town?: TownId) => {
+    soundEngine.playClick();
+    if (town) setSelectedTown(town);
+    setMapLevel(level);
+    setInspectedNode(null);
+    setHoveredNodeId(null);
+    setHoveredZone(null);
+  };
+
+  const handleGoUpLevel = () => {
+    if (mapLevel === 'town_interior') {
+      goLevel('towns');
+    } else if (mapLevel === 'towns') {
+      goLevel('city');
+    } else if (mapLevel === 'city') {
+      goLevel('country');
+    }
+  };
+
+  // Header & Back-Button labels
+  const backButtonLabel =
+    mapLevel === 'town_interior'
+      ? '返回上一级 · 小镇群'
+      : mapLevel === 'towns'
+        ? '返回上一级 · 城市图'
+        : mapLevel === 'city'
+          ? '返回上一级 · 国家全图'
+          : '国家全图 · 最高级';
+
+  const headerTitle =
+    mapLevel === 'country'
+      ? '🐾 绒星联邦 · 国家全图'
+      : mapLevel === 'city'
+        ? '🏙️ 星绒海湾省 · 城市群图'
+        : mapLevel === 'towns'
+          ? '🏘️ 绒海市辖区 · 各个小镇'
+          : selectedTown === 'seaside'
+            ? '🌊 潮汐灯塔海滨镇 · 内部全图'
+            : '🏡 东东绒谷小镇 · 内部全图';
+
+  // Active info bar content calculation
+  const activeInfoZone = hoveredZone ?? currentZone;
+  const zoneMeta =
+    WORLD_ZONES.find((z) => z.id === activeInfoZone) ?? WORLD_ZONES[0];
+
+  const defaultLevelInfo: InspectedNode =
+    mapLevel === 'country'
+      ? {
+          id: 'country_default',
+          emoji: '🌍',
+          title: '绒星联邦 · 四大地理省域',
+          desc: '点击【星绒海湾省】缩放进入城市群图；其余三大省域的跨海铁路与星港航线正在施工延伸中！',
+          badgeText: '国家全图',
+          badgeTone: 'open',
+          actionLabel: '🔍 进入星绒海湾省',
+          onAction: () => goLevel('city'),
+        }
+      : mapLevel === 'city'
+        ? {
+            id: 'city_default',
+            emoji: '🏙️',
+            title: '星绒海湾省 · 城市群图',
+            desc: '绒海市是联邦最温暖的森林海岸都市圈，点击【绒海市】即可查看辖区内的五大特色小镇与铁路干线！',
+            badgeText: '省级城市群',
+            badgeTone: 'open',
+            actionLabel: '🔍 进入绒海市小镇群',
+            onAction: () => goLevel('towns'),
+          }
+        : mapLevel === 'towns'
+          ? {
+              id: 'towns_default',
+              emoji: '🏘️',
+              title: '绒海市辖区 · 五大特色小镇',
+              desc: '点击【东东绒谷小镇】或【潮汐灯塔海滨镇】查看内部全图；点击【K404 午夜迷雾铁道】直接登车探秘！',
+              badgeText: '市级小镇图',
+              badgeTone: 'open',
+              actionLabel: playerInSeaside ? '🌊 看海滨镇内部' : '🏡 看东东小镇内部',
+              onAction: () => goLevel('town_interior', playerInSeaside ? 'seaside' : 'dongdong'),
+            }
+          : selectedTown === 'seaside'
+            ? {
+                id: 'seaside_default',
+                emoji: '🌊',
+                title: '潮汐灯塔海滨镇 · 内部全图',
+                desc: '点击海滩、栈桥、灯塔或海獭小馆立即漫步海岸；点击左侧【潮汐海滨车站】乘车返回森林车站！',
+                badgeText: playerInSeaside ? '当前所在' : '列车随时直达',
+                badgeTone: playerInSeaside ? 'current' : 'open',
+                actionLabel: playerInSeaside ? '🚉 返回森林车站' : '🚂 乘车直达海滨镇',
+                onAction: () => handleGo(playerInSeaside ? 'station' : 'seaside'),
+              }
+            : {
+                id: 'dongdong_default',
+                emoji: zoneMeta.emoji,
+                title: zoneMeta.name,
+                desc: zoneMeta.desc,
+                badgeText: zoneMeta.id === currentZone ? '当前所在' : zoneMeta.group === 'underground' ? '地下秘境' : '点击地标瞬移',
+                badgeTone: zoneMeta.id === currentZone ? 'current' : zoneMeta.group === 'underground' ? 'mystery' : 'open',
+              };
+
+  const activeBottomInfo: InspectedNode =
+    mapLevel === 'town_interior' && selectedTown === 'dongdong' && hoveredZone
+      ? {
+          id: zoneMeta.id,
+          emoji: zoneMeta.emoji,
+          title: zoneMeta.name,
+          desc: zoneMeta.desc,
+          badgeText: zoneMeta.id === currentZone ? '当前所在' : zoneMeta.group === 'underground' ? '地下秘境' : '一键瞬移',
+          badgeTone: zoneMeta.id === currentZone ? 'current' : zoneMeta.group === 'underground' ? 'mystery' : 'open',
+        }
+      : inspectedNode ?? defaultLevelInfo;
+
+  /* ==========================================================================
+   * LEVEL 0-A: DONGDONG TOWN INTERIOR PINS
+   * ======================================================================== */
   const renderOverlandPin = (pin: PinDef) => {
     const isCurrent = currentZone === pin.id;
     const isHovered = hoveredZone === pin.id;
@@ -322,7 +651,6 @@ export function WorldMapModal({
         role="button"
         aria-label={pin.label}
       >
-        {/* Expanding radar ring on current location */}
         {isCurrent && (
           <>
             <circle cx={0} cy={-2} r={20} fill="none" stroke="#ef4444" strokeWidth={2.2} opacity={0.75}>
@@ -335,23 +663,12 @@ export function WorldMapModal({
           </>
         )}
 
-        {/* Warm golden hover glow */}
         {isHovered && !isCurrent && (
-          <rect
-            x={-w / 2 - 4}
-            y={-h / 2 - 4}
-            width={w + 8}
-            height={h + 8}
-            rx={12}
-            fill="#fde047"
-            opacity={0.42}
-          />
+          <rect x={-w / 2 - 4} y={-h / 2 - 4} width={w + 8} height={h + 8} rx={12} fill="#fde047" opacity={0.42} />
         )}
 
-        {/* Contact drop shadow */}
         <rect x={-w / 2 + 2} y={-h / 2 + 3.5} width={w} height={h} rx={9} fill="#2b1709" opacity={0.34} />
 
-        {/* Engraved wooden-gilded parchment cartographer ribbon pill */}
         <rect
           x={-w / 2}
           y={-h / 2}
@@ -362,7 +679,6 @@ export function WorldMapModal({
           stroke={isCurrent ? '#b91c1c' : isHovered ? '#9a3412' : '#7c4a21'}
           strokeWidth={isCurrent ? 2.4 : 1.9}
         />
-        {/* Crisp inner gilded hairline */}
         <rect
           x={-w / 2 + 2.5}
           y={-h / 2 + 2.5}
@@ -373,11 +689,9 @@ export function WorldMapModal({
           stroke={isCurrent ? '#f59e0b' : '#e6c589'}
           strokeWidth={0.9}
         />
-        {/* Left color-coded biome jewel rivet */}
         <circle cx={-w / 2 + 9} cy={0} r={2.4} fill={pin.badgeColor} />
         <circle cx={w / 2 - 9} cy={0} r={2.4} fill={pin.badgeColor} opacity={0.55} />
 
-        {/* Pointer chevron */}
         <polygon
           points="-5,15 5,15 0,21.5"
           fill={isCurrent ? '#b91c1c' : isHovered ? '#9a3412' : '#7c4a21'}
@@ -395,7 +709,6 @@ export function WorldMapModal({
           {pin.emoji} {pin.label}
         </text>
 
-        {/* Current location ribbon */}
         {isCurrent && (
           <g transform="translate(34, -22)">
             <rect x={-22} y={-8.5} width={44} height={16} rx={5.5} fill="#dc2626" stroke="#fff7ed" strokeWidth={1.4} />
@@ -493,7 +806,6 @@ export function WorldMapModal({
         />
         {isArcade && (
           <g transform={`translate(${-w / 2 + 12}, -8)`}>
-            {/* Crisp miniature neon pixel arcade cabinet icon */}
             <rect x="0" y="0" width="11" height="16" rx="1.5" fill="#0f172a" stroke="#38bdf8" strokeWidth="1" />
             <rect x="1.5" y="1.5" width="8" height="2.2" fill="#facc15" />
             <rect x="1.5" y="4.8" width="8" height="5.2" fill="#ec4899" />
@@ -532,37 +844,2380 @@ export function WorldMapModal({
     );
   };
 
+  /* ==========================================================================
+   * LEVEL 3: COUNTRY MAP — 🐾 绒星联邦 · 国家全图 (viewBox="0 0 900 470")
+   * ======================================================================== */
+  const renderCountryMap = () => {
+    const inspectProvince = (
+      id: string,
+      emoji: string,
+      title: string,
+      desc: string,
+      isOpen: boolean
+    ) => {
+      setInspectedNode({
+        id,
+        emoji,
+        title,
+        desc,
+        badgeText: isOpen ? '已开放 · 当前所在' : '敬请期待 · 铁路延伸中',
+        badgeTone: isOpen ? 'current' : 'locked',
+        actionLabel: isOpen ? '🔍 缩放进入城市图' : undefined,
+        onAction: isOpen ? () => goLevel('city') : undefined,
+      });
+    };
+
+    return (
+      <svg
+        viewBox="0 0 900 470"
+        className="block h-auto w-[680px] min-w-[680px] select-none sm:w-full sm:min-w-0"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <radialGradient id="cmOcean" cx="50%" cy="48%" r="65%">
+            <stop offset="0%" stopColor="#2a9d8f" />
+            <stop offset="55%" stopColor="#1b6b7a" />
+            <stop offset="100%" stopColor="#0f3d56" />
+          </radialGradient>
+          <linearGradient id="cmEmeraldLand" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#d9f0a3" />
+            <stop offset="55%" stopColor="#9bd178" />
+            <stop offset="100%" stopColor="#6eb45b" />
+          </linearGradient>
+          <linearGradient id="cmAuroraLand" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#f1f5f9" />
+            <stop offset="60%" stopColor="#cbd5e1" />
+            <stop offset="100%" stopColor="#94a3b8" />
+          </linearGradient>
+          <linearGradient id="cmMapleLand" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#fed7aa" />
+            <stop offset="55%" stopColor="#f59e0b" />
+            <stop offset="100%" stopColor="#c2410c" />
+          </linearGradient>
+          <linearGradient id="cmCoralLand" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#fef08a" />
+            <stop offset="100%" stopColor="#f59e0b" />
+          </linearGradient>
+          <pattern id="cmOceanGrid" width="45" height="45" patternUnits="userSpaceOnUse">
+            <path d="M 45 0 L 0 0 0 45" fill="none" stroke="#bae6fd" strokeWidth="0.6" opacity="0.16" />
+          </pattern>
+        </defs>
+
+        {/* Deep Teal Cartographer's Ocean */}
+        <rect x="0" y="0" width="900" height="470" fill="url(#cmOcean)" />
+        <rect x="0" y="0" width="900" height="470" fill="url(#cmOceanGrid)" />
+
+        {/* Subtle Rhumb Navigation Lines radiating from central sea */}
+        <g stroke="#e0f2fe" strokeWidth="0.7" opacity="0.16" strokeDasharray="5 7">
+          <line x1="450" y1="235" x2="0" y2="40" />
+          <line x1="450" y1="235" x2="900" y2="60" />
+          <line x1="450" y1="235" x2="0" y2="410" />
+          <line x1="450" y1="235" x2="900" y2="420" />
+          <circle cx="450" cy="235" r="175" fill="none" />
+          <circle cx="450" cy="235" r="285" fill="none" />
+        </g>
+
+        {/* Wave Ripples scattered in open sea */}
+        {[
+          [92, 260],
+          [148, 360],
+          [320, 412],
+          [540, 86],
+          [820, 245],
+          [498, 416],
+        ].map(([wx, wy], i) => (
+          <path
+            key={i}
+            d={`M ${wx} ${wy} q 10 -4 20 0 t 20 0`}
+            fill="none"
+            stroke="#bae6fd"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            opacity="0.32"
+          />
+        ))}
+
+        {/* ================= CONTINENT 1 (NW): 极光雪峰省 ================= */}
+        <g>
+          {/* Coastal shallow water halo */}
+          <path
+            d="M 62 96 C 95 42, 245 36, 336 68 C 362 96, 344 152, 296 176 C 234 204, 134 198, 86 168 C 52 146, 46 122, 62 96 Z"
+            fill="#7dd3fc"
+            opacity="0.22"
+            transform="scale(1.04) translate(-8, -5)"
+          />
+          <path
+            d="M 66 98 C 98 46, 244 40, 332 72 C 356 98, 340 150, 294 174 C 234 200, 136 196, 90 166 C 58 146, 52 122, 66 98 Z"
+            fill="url(#cmAuroraLand)"
+            stroke="#475569"
+            strokeWidth="2.4"
+          />
+          {/* Painted alpine ridge strokes */}
+          <polygon points="118,124 146,84 172,124" fill="#94a3b8" opacity="0.65" />
+          <polygon points="246,120 278,78 308,120" fill="#64748b" opacity="0.55" />
+        </g>
+
+        {/* ================= CONTINENT 2 (NE): 赤枫高原省 ================= */}
+        <g>
+          <path
+            d="M 556 76 C 626 42, 766 48, 834 94 C 858 134, 834 196, 766 212 C 696 226, 610 210, 566 174 C 534 146, 530 98, 556 76 Z"
+            fill="#fed7aa"
+            opacity="0.22"
+            transform="scale(1.03) translate(-20, -4)"
+          />
+          <path
+            d="M 560 78 C 628 46, 762 52, 828 96 C 850 134, 828 192, 764 208 C 696 222, 614 206, 570 172 C 540 146, 536 100, 560 78 Z"
+            fill="url(#cmMapleLand)"
+            stroke="#7c2d12"
+            strokeWidth="2.4"
+          />
+          <path d="M 604 120 Q 656 94 714 118" fill="none" stroke="#9a3412" strokeWidth="2" opacity="0.45" />
+          <path d="M 730 144 Q 774 124 808 152" fill="none" stroke="#9a3412" strokeWidth="2" opacity="0.45" />
+        </g>
+
+        {/* ================= CONTINENT 3 (CENTER-SOUTH): 星绒海湾省 (OPEN!) ================= */}
+        <g>
+          {/* Glowing shallow turquoise lagoon contour */}
+          <path
+            d="M 248 258 C 282 198, 444 176, 532 222 C 578 248, 586 304, 542 346 C 482 396, 336 392, 266 346 C 228 320, 224 286, 248 258 Z"
+            fill="#67e8f9"
+            opacity="0.34"
+          />
+          <path
+            d="M 260 264 C 292 208, 440 190, 522 232 C 562 254, 570 302, 530 338 C 476 382, 344 378, 278 338 C 244 316, 240 288, 260 264 Z"
+            fill="url(#cmEmeraldLand)"
+            stroke="#4d7c0f"
+            strokeWidth="2.8"
+          />
+          {/* Inner Emerald Bay Curve */}
+          <path
+            d="M 468 290 C 492 276, 538 278, 546 306 C 522 332, 476 322, 468 290 Z"
+            fill="#22d3ee"
+            stroke="#0e7490"
+            strokeWidth="1.6"
+            opacity="0.88"
+          />
+          {/* Miniature painted pine hills */}
+          <polygon points="310,276 324,252 338,276" fill="#15803d" opacity="0.45" />
+          <polygon points="334,282 350,256 366,282" fill="#166534" opacity="0.4" />
+        </g>
+
+        {/* ================= CONTINENT 4 (SE): 珊瑚群岛省 ================= */}
+        <g>
+          {/* Turquoise coral atoll shoal */}
+          <ellipse cx="708" cy="346" rx="116" ry="62" fill="#22d3ee" opacity="0.24" />
+          <path
+            d="M 632 344 C 652 316, 718 310, 744 334 C 760 352, 728 380, 678 378 C 640 376, 618 362, 632 344 Z"
+            fill="url(#cmCoralLand)"
+            stroke="#b45309"
+            strokeWidth="2.2"
+          />
+          <ellipse cx="776" cy="328" rx="28" ry="16" fill="#fde68a" stroke="#b45309" strokeWidth="1.8" />
+          <ellipse cx="766" cy="378" rx="22" ry="12" fill="#fde68a" stroke="#b45309" strokeWidth="1.6" />
+          <circle cx="614" cy="382" r="10" fill="#fb7185" opacity="0.72" />
+        </g>
+
+        {/* ================= TRANS-CONTINENTAL SEA & FUTURE RAIL ROUTES ================= */}
+        <g fill="none" strokeLinecap="round">
+          <path d="M 380 236 Q 290 198 242 152" stroke="#fef08a" strokeWidth="2.4" strokeDasharray="6 6" opacity="0.72" />
+          <path d="M 480 242 Q 584 204 652 154" stroke="#fef08a" strokeWidth="2.4" strokeDasharray="6 6" opacity="0.72" />
+          <path d="M 508 308 Q 582 342 652 346" stroke="#bae6fd" strokeWidth="2.4" strokeDasharray="5 6" opacity="0.78" />
+        </g>
+
+        {/* Drifting Painted Clouds */}
+        <g fill="#ffffff" opacity="0.45" pointerEvents="none">
+          <g transform="translate(388, 76)">
+            <rect x="0" y="6" width="54" height="10" rx="5" />
+            <circle cx="16" cy="6" r="8" />
+            <circle cx="34" cy="4" r="9.5" />
+          </g>
+          <g transform="translate(110, 312)">
+            <rect x="0" y="5" width="44" height="8" rx="4" />
+            <circle cx="14" cy="5" r="7" />
+            <circle cx="28" cy="4" r="8" />
+          </g>
+        </g>
+
+        {/* Cartographer Ornaments: Compass Rose, Sea Whale & Sailing Clipper */}
+        <CompassRoseEmblem x={66} y={404} scale={1.06} />
+        <SeaWhaleEmblem x={824} y={412} scale={1.08} />
+        <SailingClipperEmblem x={578} y={396} scale={1.02} />
+
+        {/* ================= INTERACTIVE PROVINCE NODES ================= */}
+        {/* 1. 星绒海湾省 (OPEN — zooms to City!) */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="星绒海湾省（绒海市）"
+          onClick={() => goLevel('city')}
+          onMouseEnter={() => {
+            setHoveredNodeId('prov_emerald');
+            inspectProvince(
+              'prov_emerald',
+              '🌿',
+              '星绒海湾省 · 绒海市所在',
+              '温暖翠绿的森林山谷与星光海湾交汇之地，绒海市与东东绒谷、潮汐海滨镇均位于此！点击进入城市群图。',
+              true
+            );
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <CurrentLocationBeacon x={406} y={268} color="#ef4444" ringRadius={38} />
+          <CountryEmeraldBayIcon x={406} y={268} scale={1.18} />
+          <MapNodePlaque
+            x={406}
+            y={334}
+            title="🌿 星绒海湾省"
+            sub="📍 当前所在 · 点击进入城市图"
+            isCurrent
+            isHovered={hoveredNodeId === 'prov_emerald'}
+            isOpen
+            accentColor="#16a34a"
+            width={168}
+          />
+        </g>
+
+        {/* 2. 极光雪峰省 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="极光雪峰省"
+          onClick={() => {
+            soundEngine.playClick();
+            inspectProvince(
+              'prov_aurora',
+              '❄️',
+              '极光雪峰省',
+              '联邦最北端的冰晶双峰与极光圣殿，终年飘落星辉雪花。北方极地铁路正在掘进中，敬请期待！',
+              false
+            );
+          }}
+          onMouseEnter={() => {
+            setHoveredNodeId('prov_aurora');
+            inspectProvince(
+              'prov_aurora',
+              '❄️',
+              '极光雪峰省',
+              '联邦最北端的冰晶双峰与极光圣殿，终年飘落星辉雪花。北方极地铁路正在掘进中，敬请期待！',
+              false
+            );
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <CountryAuroraPeaksIcon x={202} y={114} scale={1.06} />
+          <MapNodePlaque
+            x={202}
+            y={170}
+            title="❄️ 极光雪峰省"
+            sub="🔒 敬请期待 · 铁路延伸中"
+            isHovered={hoveredNodeId === 'prov_aurora'}
+            accentColor="#38bdf8"
+            width={148}
+          />
+        </g>
+
+        {/* 3. 赤枫高原省 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="赤枫高原省"
+          onClick={() => {
+            soundEngine.playClick();
+            inspectProvince(
+              'prov_maple',
+              '🍁',
+              '赤枫高原省',
+              '层叠丹枫山谷与千年古亭鸟居构成的东方高地，传说每逢秋祭灯火映红整片云海。敬请期待！',
+              false
+            );
+          }}
+          onMouseEnter={() => {
+            setHoveredNodeId('prov_maple');
+            inspectProvince(
+              'prov_maple',
+              '🍁',
+              '赤枫高原省',
+              '层叠丹枫山谷与千年古亭鸟居构成的东方高地，传说每逢秋祭灯火映红整片云海。敬请期待！',
+              false
+            );
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <CountryCrimsonHighlandIcon x={690} y={120} scale={1.06} />
+          <MapNodePlaque
+            x={690}
+            y={176}
+            title="🍁 赤枫高原省"
+            sub="🔒 敬请期待 · 铁路延伸中"
+            isHovered={hoveredNodeId === 'prov_maple'}
+            accentColor="#ea580c"
+            width={148}
+          />
+        </g>
+
+        {/* 4. 珊瑚群岛省 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="珊瑚群岛省"
+          onClick={() => {
+            soundEngine.playClick();
+            inspectProvince(
+              'prov_coral',
+              '🏝️',
+              '珊瑚群岛省',
+              '散布在翡翠暖流中的珍珠环礁与椰林岛链，潮汐海滨镇的远洋帆船正筹备首航路线。敬请期待！',
+              false
+            );
+          }}
+          onMouseEnter={() => {
+            setHoveredNodeId('prov_coral');
+            inspectProvince(
+              'prov_coral',
+              '🏝️',
+              '珊瑚群岛省',
+              '散布在翡翠暖流中的珍珠环礁与椰林岛链，潮汐海滨镇的远洋帆船正筹备首航路线。敬请期待！',
+              false
+            );
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <CountryCoralIslesIcon x={694} y={326} scale={1.06} />
+          <MapNodePlaque
+            x={694}
+            y={384}
+            title="🏝️ 珊瑚群岛省"
+            sub="🔒 敬请期待 · 航线筹备中"
+            isHovered={hoveredNodeId === 'prov_coral'}
+            accentColor="#06b6d4"
+            width={148}
+          />
+        </g>
+
+        {/* Title Cartouche Banner */}
+        <g transform="translate(24, 18)" pointerEvents="none">
+          <rect x="0" y="0" width="232" height="32" rx="9" fill="#3b200e" stroke="#e5b979" strokeWidth="1.8" opacity="0.95" />
+          <text x="116" y="20.5" textAnchor="middle" fontSize="12.5" fontWeight="900" fill="#fef3c7">
+            🐾 绒星联邦 · 国家全图 (Lv.3)
+          </text>
+        </g>
+
+        {/* Gilded Cartographer Frame */}
+        <rect x="6" y="6" width="888" height="458" rx="10" fill="none" stroke="#d4a056" strokeWidth="2" opacity="0.7" pointerEvents="none" />
+        {[
+          [14, 14],
+          [886, 14],
+          [14, 456],
+          [886, 456],
+        ].map(([cx, cy], idx) => (
+          <g key={idx} transform={`translate(${cx}, ${cy})`} pointerEvents="none">
+            <circle cx="0" cy="0" r="4.8" fill="#d9a05b" stroke="#593318" strokeWidth="1.3" />
+            <circle cx="0" cy="0" r="1.9" fill="#fef3c7" />
+          </g>
+        ))}
+      </svg>
+    );
+  };
+
+  /* ==========================================================================
+   * LEVEL 2: CITY MAP — 🏙️ 星绒海湾省 · 城市群图 (viewBox="0 0 900 470")
+   * ======================================================================== */
+  const renderCityMap = () => {
+    const inspectCity = (
+      id: string,
+      emoji: string,
+      title: string,
+      desc: string,
+      isOpen: boolean
+    ) => {
+      setInspectedNode({
+        id,
+        emoji,
+        title,
+        desc,
+        badgeText: isOpen ? '已开放 · 当前所在' : '敬请期待 · 铁路规划中',
+        badgeTone: isOpen ? 'current' : 'locked',
+        actionLabel: isOpen ? '🔍 进入绒海市小镇群' : undefined,
+        onAction: isOpen ? () => goLevel('towns') : undefined,
+      });
+    };
+
+    return (
+      <svg
+        viewBox="0 0 900 470"
+        className="block h-auto w-[680px] min-w-[680px] select-none sm:w-full sm:min-w-0"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <linearGradient id="ctBaySea" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#38bdf8" />
+            <stop offset="55%" stopColor="#0284c7" />
+            <stop offset="100%" stopColor="#0c4a6e" />
+          </linearGradient>
+          <linearGradient id="ctValley" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#d9f0a3" />
+            <stop offset="55%" stopColor="#a7d87a" />
+            <stop offset="100%" stopColor="#72b55c" />
+          </linearGradient>
+          <linearGradient id="ctSnowNorth" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#e2e8f0" />
+            <stop offset="100%" stopColor="#cbd5e1" />
+          </linearGradient>
+          <linearGradient id="ctDesertSW" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#fde68a" />
+            <stop offset="100%" stopColor="#f59e0b" />
+          </linearGradient>
+        </defs>
+
+        {/* Eastern Turquoise Bay Sea */}
+        <rect x="0" y="0" width="900" height="470" fill="url(#ctBaySea)" />
+
+        {/* Ocean depth ripples */}
+        {[
+          [740, 290],
+          [790, 355],
+          [690, 404],
+          [820, 210],
+        ].map(([wx, wy], i) => (
+          <path
+            key={i}
+            d={`M ${wx} ${wy} q 12 -4 24 0 t 24 0`}
+            fill="none"
+            stroke="#bae6fd"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            opacity="0.38"
+          />
+        ))}
+
+        {/* Coastal Shallow Foam Contour */}
+        <path
+          d="M 0 0 L 760 0 C 788 76, 756 154, 682 192 C 620 224, 650 302, 706 346 C 656 410, 560 448, 456 470 L 0 470 Z"
+          fill="#67e8f9"
+          opacity="0.35"
+        />
+
+        {/* Main Peninsula Landmass */}
+        <path
+          d="M 0 0 L 742 0 C 768 72, 738 148, 668 184 C 602 216, 634 298, 686 342 C 638 402, 544 440, 444 470 L 0 470 Z"
+          fill="url(#ctValley)"
+          stroke="#4d7c0f"
+          strokeWidth="2.6"
+        />
+
+        {/* Northern Alpine Snow Highland */}
+        <path
+          d="M 0 0 L 448 0 C 424 68, 376 132, 316 164 C 232 206, 108 202, 0 184 Z"
+          fill="url(#ctSnowNorth)"
+          opacity="0.92"
+        />
+        {/* Alpine Mountain Silhouettes */}
+        <polygon points="88,128 134,54 182,128" fill="#94a3b8" />
+        <polygon points="134,54 118,80 134,74 150,80" fill="#ffffff" />
+        <polygon points="314,116 362,48 406,116" fill="#94a3b8" />
+        <polygon points="362,48 346,72 362,66 378,72" fill="#ffffff" />
+
+        {/* Southwestern Amber Oasis Plateau */}
+        <path
+          d="M 0 264 C 110 248, 242 266, 326 320 C 378 354, 412 414, 412 470 L 0 470 Z"
+          fill="url(#ctDesertSW)"
+          opacity="0.88"
+        />
+        <path d="M 52 380 Q 124 352 196 382" fill="none" stroke="#d97706" strokeWidth="2.2" opacity="0.45" />
+        <path d="M 244 416 Q 308 394 366 420" fill="none" stroke="#d97706" strokeWidth="2" opacity="0.45" />
+
+        {/* Winding Fluffbay River flowing from Northern Snow Peaks into Fluffbay Harbor */}
+        <path
+          d="M 278 136 C 344 176, 398 208, 466 238 C 534 268, 594 268, 636 274"
+          fill="none"
+          stroke="#38bdf8"
+          strokeWidth="12"
+          strokeLinecap="round"
+          opacity="0.72"
+        />
+        <path
+          d="M 278 136 C 344 176, 398 208, 466 238 C 534 268, 594 268, 636 274"
+          fill="none"
+          stroke="#bae6fd"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray="10 8"
+          opacity="0.7"
+        />
+
+        {/* ================= RAILWAY & SKY-AIRSHIP ROUTES ================= */}
+        {/* Iron Railway Routes connecting Fluffbay Metro to Alpine & Oasis Cities */}
+        <g fill="none" strokeLinecap="round">
+          <path d="M 508 248 Q 378 188 260 124" stroke="#57534e" strokeWidth="5.5" opacity="0.72" />
+          <path d="M 508 248 Q 378 188 260 124" stroke="#fef3c7" strokeWidth="2" strokeDasharray="6 6" />
+          <path d="M 504 268 Q 368 318 232 346" stroke="#78350f" strokeWidth="5.5" opacity="0.68" />
+          <path d="M 504 268 Q 368 318 232 346" stroke="#fde68a" strokeWidth="2" strokeDasharray="6 6" />
+        </g>
+
+        {/* Dotted Sky-Airship Route to Skyport Citadel with live gliding miniature airship! */}
+        <path
+          id="skyAirshipRoute"
+          d="M 516 242 C 578 192, 626 164, 686 116"
+          fill="none"
+          stroke="#e0e7ff"
+          strokeWidth="2.4"
+          strokeDasharray="5 6"
+          opacity="0.88"
+        />
+        <g>
+          <ellipse cx="0" cy="0" rx="8" ry="4" fill="#f59e0b" stroke="#78350f" strokeWidth="1" />
+          <line x1="-7" y1="0" x2="7" y2="0" stroke="#fef3c7" strokeWidth="1.2" />
+          <rect x="-2.5" y="4" width="5" height="2.2" fill="#7c2d12" />
+          <animateMotion dur="9s" repeatCount="indefinite" rotate="auto">
+            <mpath href="#skyAirshipRoute" />
+          </animateMotion>
+        </g>
+
+        {/* Sailing Clipper & Compass Rose */}
+        <SailingClipperEmblem x={776} y={322} scale={1.1} />
+        <CompassRoseEmblem x={826} y={404} scale={1.02} />
+
+        {/* ================= INTERACTIVE CITY NODES ================= */}
+        {/* 1. 绒海市 (OPEN — zooms to Towns!) */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="绒海市"
+          onClick={() => goLevel('towns')}
+          onMouseEnter={() => {
+            setHoveredNodeId('city_fluffbay');
+            inspectCity(
+              'city_fluffbay',
+              '🏙️',
+              '绒海市 · 滨海森林都市圈',
+              '背靠翠绿绒谷、面朝星穹海湾的宜居名城，下辖东东绒谷、潮汐灯塔海滨镇与 K404 秘境铁道等五大镇区！点击进入小镇群。',
+              true
+            );
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <CurrentLocationBeacon x={508} y={258} color="#ef4444" ringRadius={38} />
+          <CityFluffbayIcon x={508} y={258} scale={1.2} />
+          <MapNodePlaque
+            x={508}
+            y={324}
+            title="🏙️ 绒海市"
+            sub="📍 当前所在 · 已开放 · 点击看小镇"
+            isCurrent
+            isHovered={hoveredNodeId === 'city_fluffbay'}
+            isOpen
+            accentColor="#16a34a"
+            width={176}
+          />
+        </g>
+
+        {/* 2. 霜冠雪原市 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="霜冠雪原市"
+          onClick={() => {
+            soundEngine.playClick();
+            inspectCity(
+              'city_frostcrown',
+              '🏔️',
+              '霜冠雪原市',
+              '建于雪松缆车与天然火山热泉之上的雪国名城，以露天雪景汤池与冬日冰雕节闻名。敬请期待！',
+              false
+            );
+          }}
+          onMouseEnter={() => {
+            setHoveredNodeId('city_frostcrown');
+            inspectCity(
+              'city_frostcrown',
+              '🏔️',
+              '霜冠雪原市',
+              '建于雪松缆车与天然火山热泉之上的雪国名城，以露天雪景汤池与冬日冰雕节闻名。敬请期待！',
+              false
+            );
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <CityFrostcrownIcon x={246} y={118} scale={1.06} />
+          <MapNodePlaque
+            x={246}
+            y={174}
+            title="🏔️ 霜冠雪原市"
+            sub="🔒 敬请期待 · 缆车修筑中"
+            isHovered={hoveredNodeId === 'city_frostcrown'}
+            accentColor="#3b82f6"
+            width={150}
+          />
+        </g>
+
+        {/* 3. 苍穹星港城 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="苍穹星港城"
+          onClick={() => {
+            soundEngine.playClick();
+            inspectCity(
+              'city_skyport',
+              '🛸',
+              '苍穹星港城',
+              '悬于东北海岸云端之上的蒸汽飞艇母港与黄铜星象台，未来可乘飞艇直抵浮空群岛。敬请期待！',
+              false
+            );
+          }}
+          onMouseEnter={() => {
+            setHoveredNodeId('city_skyport');
+            inspectCity(
+              'city_skyport',
+              '🛸',
+              '苍穹星港城',
+              '悬于东北海岸云端之上的蒸汽飞艇母港与黄铜星象台，未来可乘飞艇直抵浮空群岛。敬请期待！',
+              false
+            );
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <CitySkyportIcon x={688} y={114} scale={1.08} />
+          <MapNodePlaque
+            x={688}
+            y={170}
+            title="🛸 苍穹星港城"
+            sub="🔒 敬请期待 · 飞艇试航中"
+            isHovered={hoveredNodeId === 'city_skyport'}
+            accentColor="#8b5cf6"
+            width={150}
+          />
+        </g>
+
+        {/* 4. 琥珀砂海城 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="琥珀砂海城"
+          onClick={() => {
+            soundEngine.playClick();
+            inspectCity(
+              'city_oasis',
+              '🏜️',
+              '琥珀砂海城',
+              '藏在金色沙丘尽头的翡翠绿洲商都，砂岩钟楼下聚集着来自各国的福瑞驼队与香料集市。敬请期待！',
+              false
+            );
+          }}
+          onMouseEnter={() => {
+            setHoveredNodeId('city_oasis');
+            inspectCity(
+              'city_oasis',
+              '🏜️',
+              '琥珀砂海城',
+              '藏在金色沙丘尽头的翡翠绿洲商都，砂岩钟楼下聚集着来自各国的福瑞驼队与香料集市。敬请期待！',
+              false
+            );
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <CityAmberOasisIcon x={222} y={340} scale={1.06} />
+          <MapNodePlaque
+            x={222}
+            y={396}
+            title="🏜️ 琥珀砂海城"
+            sub="🔒 敬请期待 · 砂海商路未通"
+            isHovered={hoveredNodeId === 'city_oasis'}
+            accentColor="#d97706"
+            width={154}
+          />
+        </g>
+
+        {/* Title Cartouche Banner */}
+        <g transform="translate(24, 18)" pointerEvents="none">
+          <rect x="0" y="0" width="244" height="32" rx="9" fill="#3b200e" stroke="#e5b979" strokeWidth="1.8" opacity="0.95" />
+          <text x="122" y="20.5" textAnchor="middle" fontSize="12.5" fontWeight="900" fill="#fef3c7">
+            🏙️ 星绒海湾省 · 城市群图 (Lv.2)
+          </text>
+        </g>
+
+        {/* Gilded Cartographer Frame */}
+        <rect x="6" y="6" width="888" height="458" rx="10" fill="none" stroke="#c89454" strokeWidth="2" opacity="0.72" pointerEvents="none" />
+        {[
+          [14, 14],
+          [886, 14],
+          [14, 456],
+          [886, 456],
+        ].map(([cx, cy], idx) => (
+          <g key={idx} transform={`translate(${cx}, ${cy})`} pointerEvents="none">
+            <circle cx="0" cy="0" r="4.8" fill="#d9a05b" stroke="#593318" strokeWidth="1.3" />
+            <circle cx="0" cy="0" r="1.9" fill="#fef3c7" />
+          </g>
+        ))}
+      </svg>
+    );
+  };
+
+  /* ==========================================================================
+   * LEVEL 1: TOWNS MAP — 🏘️ 绒海市辖区 · 各个小镇 (viewBox="0 0 900 470")
+   * ======================================================================== */
+  const renderTownsMap = () => {
+    const inspectTownNode = (node: InspectedNode) => setInspectedNode(node);
+
+    return (
+      <svg
+        viewBox="0 0 900 470"
+        className="block h-auto w-[680px] min-w-[680px] select-none sm:w-full sm:min-w-0"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <linearGradient id="tmValleyBg" x1="0" y1="0" x2="1" y2="0.6">
+            <stop offset="0%" stopColor="#d7eea4" />
+            <stop offset="55%" stopColor="#a9d97d" />
+            <stop offset="100%" stopColor="#89c469" />
+          </linearGradient>
+          <linearGradient id="tmOceanBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#38bdf8" />
+            <stop offset="55%" stopColor="#0ea5e9" />
+            <stop offset="100%" stopColor="#0369a1" />
+          </linearGradient>
+          <radialGradient id="tmK404Mist" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#581c87" stopOpacity="0.48" />
+            <stop offset="65%" stopColor="#312e81" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#312e81" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Left & Center Lush Green Valley */}
+        <rect x="0" y="0" width="900" height="470" fill="url(#tmValleyBg)" />
+
+        {/* Top-Left Snowy Spruce Ridge */}
+        <path
+          d="M 0 0 L 340 0 C 314 74, 248 134, 152 162 C 88 180, 32 178, 0 170 Z"
+          fill="#e2e8f0"
+          opacity="0.88"
+        />
+        <polygon points="44,88 84,26 124,88" fill="#94a3b8" />
+        <polygon points="84,26 70,50 84,44 98,50" fill="#ffffff" />
+
+        {/* Bottom-Left Crimson Maple Foothills */}
+        <path
+          d="M 0 302 C 92 292, 206 318, 286 382 C 318 408, 336 442, 344 470 L 0 470 Z"
+          fill="#fed7aa"
+          opacity="0.86"
+        />
+
+        {/* Right-Hand Golden Sandy Coastline & Sparkling Ocean */}
+        <path
+          d="M 656 0 L 900 0 L 900 470 L 584 470 C 578 400, 624 342, 646 276 C 668 210, 620 120, 656 0 Z"
+          fill="#fde68a"
+        />
+        <path
+          d="M 684 0 L 900 0 L 900 470 L 622 470 C 618 406, 662 346, 682 280 C 702 214, 654 122, 684 0 Z"
+          fill="url(#tmOceanBg)"
+          stroke="#0284c7"
+          strokeWidth="2"
+        />
+        {/* White surf line & ocean ripples */}
+        <path
+          d="M 686 6 C 658 122, 704 214, 684 280 C 664 346, 622 406, 626 468"
+          fill="none"
+          stroke="#e0f2fe"
+          strokeWidth="3"
+          strokeDasharray="10 7"
+          opacity="0.72"
+        />
+        {[
+          [790, 96],
+          [812, 260],
+          [758, 376],
+          [826, 412],
+        ].map(([wx, wy], i) => (
+          <path
+            key={i}
+            d={`M ${wx} ${wy} q 10 -4 20 0 t 20 0`}
+            fill="none"
+            stroke="#bae6fd"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            opacity="0.52"
+          />
+        ))}
+
+        {/* Meandering Fluffvalley River flowing to Sea */}
+        <path
+          d="M 224 114 C 282 152, 356 144, 424 128 C 498 112, 576 122, 668 122"
+          fill="none"
+          stroke="#38bdf8"
+          strokeWidth="10"
+          strokeLinecap="round"
+          opacity="0.7"
+        />
+
+        {/* Midnight Mystical Mist Aura around K404 Viaduct */}
+        <ellipse cx="474" cy="336" rx="108" ry="74" fill="url(#tmK404Mist)" />
+
+        {/* Scattered decorative pine trees */}
+        {[
+          [340, 178],
+          [416, 176],
+          [378, 254],
+          [556, 176],
+          [114, 224],
+          [306, 326],
+        ].map(([tx, ty], i) => (
+          <g key={i} transform={`translate(${tx}, ${ty})`} opacity="0.75">
+            <rect x="-1.6" y="4" width="3.2" height="6" fill="#593318" />
+            <polygon points="0,-10 -8,4 8,4" fill="#15803d" />
+            <polygon points="0,-15 -6,-3 6,-3" fill="#22c55e" />
+          </g>
+        ))}
+
+        {/* ================= RAILWAY TRACKS + LIVE ANIMATED MINIATURE TRAIN ================= */}
+        {/* Future dashed rail lines to Spruce Onsen & Maple Academy */}
+        <g fill="none" strokeLinecap="round" opacity="0.62">
+          <path d="M 254 204 Q 214 158 176 112" stroke="#64748b" strokeWidth="4" strokeDasharray="6 6" />
+          <path d="M 248 242 Q 210 302 180 356" stroke="#92400e" strokeWidth="4" strokeDasharray="6 6" />
+        </g>
+
+        {/* Active Scenic Coastal Main Line: Dongdong -> Seaside */}
+        <path
+          id="townsMainRail"
+          d="M 278 214 C 386 196, 536 188, 672 206"
+          fill="none"
+          stroke="#57534e"
+          strokeWidth="7.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M 278 214 C 386 196, 536 188, 672 206"
+          fill="none"
+          stroke="#fef3c7"
+          strokeWidth="2.4"
+          strokeDasharray="6 6"
+          strokeLinecap="round"
+        />
+
+        {/* K404 Midnight Viaduct Branch Line: Dongdong -> K404 -> Seaside */}
+        <path
+          id="townsK404Rail"
+          d="M 280 232 C 350 286, 408 328, 474 334 C 556 340, 622 284, 678 224"
+          fill="none"
+          stroke={railwayPurified ? '#6d28d9' : '#881337'}
+          strokeWidth="6.5"
+          strokeLinecap="round"
+          opacity="0.88"
+        />
+        <path
+          d="M 280 232 C 350 286, 408 328, 474 334 C 556 340, 622 284, 678 224"
+          fill="none"
+          stroke={railwayPurified ? '#fde047' : '#fda4af'}
+          strokeWidth="2"
+          strokeDasharray="5 6"
+          strokeLinecap="round"
+        />
+
+        {/* Live Animated Miniature Pixel Train gliding along the Coastal Main Line! */}
+        <g pointerEvents="none">
+          {/* Glowing starlight wake if K404 purified */}
+          {railwayPurified && <ellipse cx="-12" cy="0" rx="10" ry="4" fill="#c084fc" opacity="0.5" />}
+          <rect
+            x="-13"
+            y="-4.5"
+            width="24"
+            height="9"
+            rx="2.5"
+            fill={railwayPurified ? '#4c1d95' : '#059669'}
+            stroke={railwayPurified ? '#fbbf24' : '#064e3b'}
+            strokeWidth="1.2"
+          />
+          <rect x="-10" y="-2.2" width="4.5" height="3.2" rx="0.6" fill="#fde047" />
+          <rect x="-3.5" y="-2.2" width="4.5" height="3.2" rx="0.6" fill="#fde047" />
+          <rect x="3" y="-2.2" width="4.5" height="3.2" rx="0.6" fill={railwayPurified ? '#38bdf8' : '#e0f2fe'} />
+          <polygon points="11,-3 16,0 11,3" fill="#fde047" opacity="0.85" />
+          <animateMotion dur="7.8s" repeatCount="indefinite" rotate="auto">
+            <mpath href="#townsMainRail" />
+          </animateMotion>
+        </g>
+
+        {/* Sailboat & Compass Rose */}
+        <SailingClipperEmblem x={820} y={168} scale={1.04} />
+        <CompassRoseEmblem x={832} y={408} scale={0.96} />
+
+        {/* ================= 5 INTERACTIVE TOWN NODES ================= */}
+        {/* 1. 🏡 东东绒谷小镇 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="东东绒谷小镇"
+          onClick={() => goLevel('town_interior', 'dongdong')}
+          onMouseEnter={() => {
+            setHoveredNodeId('town_dongdong');
+            inspectTownNode({
+              id: 'town_dongdong',
+              emoji: '🏡',
+              title: '东东绒谷小镇 · 安全乡',
+              desc: '东东的家园小镇！包含 6 大四季户外场景、室内四厅、地下肉鸽地牢与猛鬼宿舍。点击放大看内部地图！',
+              badgeText: playerInDongdong ? '当前所在 · 安全乡' : '🛡️ 安全乡 · 已开放',
+              badgeTone: playerInDongdong ? 'current' : 'open',
+              actionLabel: '⚡ 瞬移回小屋庭院',
+              onAction: () => handleGo('yard'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          {playerInDongdong && <CurrentLocationBeacon x={264} y={214} color="#ef4444" ringRadius={38} />}
+          <TownDongdongIcon x={264} y={214} scale={1.18} />
+          {/* Safety Shield Tag above Dongdong Town */}
+          <g transform="translate(264, 168)">
+            <rect x="-32" y="-9.5" width="64" height="17" rx="6" fill="#15803d" stroke="#dcfce7" strokeWidth="1.2" />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="9" fontWeight="900" fill="#ffffff">
+              🛡️ 安全乡
+            </text>
+          </g>
+          <MapNodePlaque
+            x={264}
+            y={278}
+            title="🏡 东东绒谷小镇"
+            sub={playerInDongdong ? '📍 当前所在 · 点击看内部' : '点击进入小镇内部全图'}
+            isCurrent={playerInDongdong}
+            isHovered={hoveredNodeId === 'town_dongdong'}
+            isOpen
+            accentColor="#16a34a"
+            width={158}
+          />
+        </g>
+
+        {/* 2. 🌊 潮汐灯塔海滨镇 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="潮汐灯塔海滨镇"
+          onClick={() => goLevel('town_interior', 'seaside')}
+          onMouseEnter={() => {
+            setHoveredNodeId('town_seaside');
+            inspectTownNode({
+              id: 'town_seaside',
+              emoji: '🌊',
+              title: '潮汐灯塔海滨镇',
+              desc: '森林车站普通列车（或已净化的 K404 星穹专列）随时直达！金色赶海滩、深海钓台、古灯塔与海獭小馆等你来玩！',
+              badgeText: playerInSeaside ? '当前所在 · 海滨镇' : railwayPurified ? '✨ 404专列直达' : '🚂 列车随时直达',
+              badgeTone: playerInSeaside ? 'current' : 'open',
+              actionLabel: '🚂 乘车直达海滨镇',
+              onAction: () => handleGo('seaside'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          {playerInSeaside && <CurrentLocationBeacon x={690} y={208} color="#ef4444" ringRadius={38} />}
+          <TownSeasideIcon x={690} y={208} scale={1.18} />
+          <g transform="translate(690, 162)">
+            <rect
+              x="-42"
+              y="-9.5"
+              width="84"
+              height="17"
+              rx="6"
+              fill={railwayPurified ? '#6d28d9' : '#0284c7'}
+              stroke="#e0f2fe"
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.8" fontWeight="900" fill="#ffffff">
+              {railwayPurified ? '✨ 404专列直达' : '🚂 列车直达'}
+            </text>
+          </g>
+          <MapNodePlaque
+            x={690}
+            y={272}
+            title="🌊 潮汐灯塔海滨镇"
+            sub={playerInSeaside ? '📍 当前所在 · 点击看内部' : '点击查看海滨内部地图'}
+            isCurrent={playerInSeaside}
+            isHovered={hoveredNodeId === 'town_seaside'}
+            isOpen
+            accentColor="#0284c7"
+            width={166}
+          />
+        </g>
+
+        {/* 3. 🚂 K404 午夜迷雾铁道 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="K404 午夜迷雾铁道"
+          onClick={() => handleGo('train')}
+          onMouseEnter={() => {
+            setHoveredNodeId('town_k404');
+            inspectTownNode({
+              id: 'town_k404',
+              emoji: '🚂',
+              title: 'K404 午夜迷雾铁道',
+              desc: railwayPurified
+                ? '你已成功净化 K404 怪谈专列！可随时重温 6 节车厢或驾驶炫酷 404 星穹豪华专列往返海滨镇！'
+                : '穿行于绒谷与海岸之间的诡异午夜高架线：6 节规则怪谈车厢与真假守则推理，通关解锁 404 星穹专列皮肤！',
+              badgeText: railwayPurified ? '✨ 已净化 · 404专列' : '⚠️ 怪谈支线 · 点击登车',
+              badgeTone: 'mystery',
+              actionLabel: '🚂 立即登上 K404 列车',
+              onAction: () => handleGo('train'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          {playerInTrain && <CurrentLocationBeacon x={474} y={334} color="#c084fc" ringRadius={36} />}
+          <TownK404TrainIcon x={474} y={334} scale={1.1} purified={railwayPurified} />
+          <g transform="translate(474, 292)">
+            <rect
+              x="-48"
+              y="-9.5"
+              width="96"
+              height="17"
+              rx="6"
+              fill={railwayPurified ? '#581c87' : '#881337'}
+              stroke={railwayPurified ? '#fde047' : '#fda4af'}
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.8" fontWeight="900" fill="#fef3c7">
+              {railwayPurified ? '✨ 已净化 · 404专列' : '⚠️ 午夜怪谈 · 待净化'}
+            </text>
+          </g>
+          <MapNodePlaque
+            x={474}
+            y={394}
+            title="🚂 K404 午夜迷雾铁道"
+            sub={playerInTrain ? '📍 乘车探秘中 · 点击返回' : '点击直接登车体验'}
+            isCurrent={playerInTrain}
+            isHovered={hoveredNodeId === 'town_k404'}
+            isOpen
+            accentColor={railwayPurified ? '#9333ea' : '#e11d48'}
+            width={176}
+          />
+        </g>
+
+        {/* 4. ⛰️ 云杉温泉雪岭镇 (Preview) */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="云杉温泉雪岭镇"
+          onClick={() => {
+            soundEngine.playClick();
+            inspectTownNode({
+              id: 'town_spruce',
+              emoji: '⛰️',
+              title: '云杉温泉雪岭镇',
+              desc: '藏在绒海市北麓云杉雪峰间的秘境雪镇，拥有天然火山露天温泉与雪橇滑道。北线登山铁道修建中，敬请期待！',
+              badgeText: '🔒 敬请期待 · 铁道延伸中',
+              badgeTone: 'locked',
+            });
+          }}
+          onMouseEnter={() => {
+            setHoveredNodeId('town_spruce');
+            inspectTownNode({
+              id: 'town_spruce',
+              emoji: '⛰️',
+              title: '云杉温泉雪岭镇',
+              desc: '藏在绒海市北麓云杉雪峰间的秘境雪镇，拥有天然火山露天温泉与雪橇滑道。北线登山铁道修建中，敬请期待！',
+              badgeText: '🔒 敬请期待 · 铁道延伸中',
+              badgeTone: 'locked',
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <TownSpruceOnsenIcon x={166} y={98} scale={1.02} />
+          <MapNodePlaque
+            x={166}
+            y={148}
+            title="⛰️ 云杉温泉雪岭镇"
+            sub="🔒 敬请期待"
+            isHovered={hoveredNodeId === 'town_spruce'}
+            accentColor="#64748b"
+            width={148}
+          />
+        </g>
+
+        {/* 5. 🏮 枫影古巷学园镇 (Preview) */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="枫影古巷学园镇"
+          onClick={() => {
+            soundEngine.playClick();
+            inspectTownNode({
+              id: 'town_maple',
+              emoji: '🏮',
+              title: '枫影古巷学园镇',
+              desc: '红枫与青石古巷交织的文艺学园小镇，钟楼下有二手书店、手冲咖啡馆与秋夜灯会。南线支轨筹备中，敬请期待！',
+              badgeText: '🔒 敬请期待 · 铁道延伸中',
+              badgeTone: 'locked',
+            });
+          }}
+          onMouseEnter={() => {
+            setHoveredNodeId('town_maple');
+            inspectTownNode({
+              id: 'town_maple',
+              emoji: '🏮',
+              title: '枫影古巷学园镇',
+              desc: '红枫与青石古巷交织的文艺学园小镇，钟楼下有二手书店、手冲咖啡馆与秋夜灯会。南线支轨筹备中，敬请期待！',
+              badgeText: '🔒 敬请期待 · 铁道延伸中',
+              badgeTone: 'locked',
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <TownMapleAcademyIcon x={170} y={362} scale={1.02} />
+          <MapNodePlaque
+            x={170}
+            y={412}
+            title="🏮 枫影古巷学园镇"
+            sub="🔒 敬请期待"
+            isHovered={hoveredNodeId === 'town_maple'}
+            accentColor="#d97706"
+            width={148}
+          />
+        </g>
+
+        {/* Title Cartouche Banner */}
+        <g transform="translate(324, 16)" pointerEvents="none">
+          <rect x="0" y="0" width="256" height="30" rx="9" fill="#3b200e" stroke="#e5b979" strokeWidth="1.7" opacity="0.94" />
+          <text x="128" y="19.5" textAnchor="middle" fontSize="12" fontWeight="900" fill="#fef3c7">
+            🏘️ 绒海市辖区 · 小镇铁路图 (Lv.1)
+          </text>
+        </g>
+
+        {/* Gilded Cartographer Frame */}
+        <rect x="6" y="6" width="888" height="458" rx="10" fill="none" stroke="#c89454" strokeWidth="2" opacity="0.72" pointerEvents="none" />
+        {[
+          [14, 14],
+          [886, 14],
+          [14, 456],
+          [886, 456],
+        ].map(([cx, cy], idx) => (
+          <g key={idx} transform={`translate(${cx}, ${cy})`} pointerEvents="none">
+            <circle cx="0" cy="0" r="4.8" fill="#d9a05b" stroke="#593318" strokeWidth="1.3" />
+            <circle cx="0" cy="0" r="1.9" fill="#fef3c7" />
+          </g>
+        ))}
+      </svg>
+    );
+  };
+
+  /* ==========================================================================
+   * LEVEL 0-B: SEASIDE TOWN INTERIOR — 🌊 潮汐灯塔海滨镇 · 内部全图 (900x470)
+   * ======================================================================== */
+  const renderSeasideInteriorMap = () => {
+    const handleSeasideLandmarkClick = (lm: SeasideLandmarkMeta) => {
+      if (lm.targetZone === 'station') {
+        handleGo('station');
+      } else if (currentZone === 'seaside') {
+        soundEngine.playClick();
+        onClose();
+      } else {
+        handleGo('seaside');
+      }
+    };
+
+    return (
+      <svg
+        viewBox="0 0 900 470"
+        className="block h-auto w-[680px] min-w-[680px] select-none sm:w-full sm:min-w-0"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <linearGradient id="ssSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#7dd3fc" />
+            <stop offset="55%" stopColor="#bae6fd" />
+            <stop offset="100%" stopColor="#fef3c7" />
+          </linearGradient>
+          <linearGradient id="ssOcean" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#38bdf8" />
+            <stop offset="45%" stopColor="#0ea5e9" />
+            <stop offset="100%" stopColor="#0369a1" />
+          </linearGradient>
+          <linearGradient id="ssSand" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#fef3c7" />
+            <stop offset="55%" stopColor="#fde68a" />
+            <stop offset="100%" stopColor="#f5c96b" />
+          </linearGradient>
+          <linearGradient id="ssBluff" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#86efac" />
+            <stop offset="100%" stopColor="#22c55e" />
+          </linearGradient>
+        </defs>
+
+        {/* Bright Coastal Sky */}
+        <rect x="0" y="0" width="900" height="210" fill="url(#ssSky)" />
+
+        {/* Radiant Golden Sun */}
+        <g transform="translate(822, 46)">
+          <circle cx="0" cy="0" r="32" fill="#fde047" opacity="0.22" />
+          <circle cx="0" cy="0" r="20" fill="#fde047" opacity="0.45" />
+          <circle cx="0" cy="0" r="12" fill="#facc15" stroke="#eab308" strokeWidth="1.2" />
+        </g>
+
+        {/* Fluffy Sea Clouds & Gliding Seagulls */}
+        <g fill="#ffffff" opacity="0.9">
+          <g transform="translate(184, 30)">
+            <rect x="0" y="6" width="58" height="10" rx="5" />
+            <circle cx="18" cy="6" r="9" />
+            <circle cx="38" cy="4" r="11" />
+          </g>
+          <g transform="translate(534, 24)">
+            <rect x="0" y="5" width="48" height="9" rx="4.5" />
+            <circle cx="15" cy="5" r="7.5" />
+            <circle cx="31" cy="4" r="9" />
+          </g>
+        </g>
+        <g fill="none" stroke="#334155" strokeWidth="1.6" strokeLinecap="round" opacity="0.7">
+          <path d="M 352 68 Q 358 62 364 68 Q 370 62 376 68" />
+          <path d="M 624 58 Q 629 53 634 58 Q 639 53 644 58" />
+          <path d="M 656 76 Q 660 72 664 76 Q 668 72 672 76" />
+        </g>
+
+        {/* Distant Horizon Turquoise Sea */}
+        <rect x="0" y="170" width="900" height="300" fill="url(#ssOcean)" />
+
+        {/* Sparkling Wave Crests & Distant Sailboat */}
+        {[
+          [490, 224],
+          [682, 260],
+          [788, 344],
+          [464, 418],
+          [668, 412],
+          [812, 424],
+        ].map(([wx, wy], i) => (
+          <path
+            key={i}
+            d={`M ${wx} ${wy} q 12 -4 24 0 t 24 0`}
+            fill="none"
+            stroke="#bae6fd"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            opacity="0.55"
+          />
+        ))}
+        <SailingClipperEmblem x={650} y={196} scale={0.82} />
+
+        {/* Sweeping Golden Sand Beach & Tide Cove */}
+        <path
+          d="M 0 132 L 544 132 C 584 132, 606 168, 560 206 C 504 252, 514 316, 444 374 C 374 432, 214 452, 0 434 Z"
+          fill="url(#ssSand)"
+          stroke="#d97706"
+          strokeWidth="2"
+        />
+        {/* Animated Seafoam Shoreline Wave */}
+        <path
+          d="M 562 204 C 506 250, 516 318, 446 376 C 376 434, 214 454, 0 436"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="4.5"
+          strokeDasharray="16 8"
+          strokeLinecap="round"
+          opacity="0.82"
+        />
+
+        {/* Far-Right Rocky Lighthouse Headland */}
+        <path
+          d="M 692 178 C 722 146, 804 142, 858 174 C 874 206, 842 246, 774 248 C 712 250, 672 212, 692 178 Z"
+          fill="#94a3b8"
+          stroke="#475569"
+          strokeWidth="2.2"
+        />
+        <path
+          d="M 704 178 C 734 156, 796 154, 838 176 C 824 198, 742 202, 704 178 Z"
+          fill="#86efac"
+          opacity="0.7"
+        />
+
+        {/* Left Coastal Pine Bluff & Stone Railway Tunnel */}
+        <path
+          d="M 0 96 C 98 92, 224 110, 268 158 C 228 192, 114 214, 0 208 Z"
+          fill="url(#ssBluff)"
+          stroke="#15803d"
+          strokeWidth="2"
+        />
+        {/* Incoming Railway Tracks from Dongdong Forest Station */}
+        <path d="M 0 182 Q 72 180 148 182" fill="none" stroke="#475569" strokeWidth="8" />
+        <path d="M 0 182 Q 72 180 148 182" fill="none" stroke="#e2e8f0" strokeWidth="2.2" strokeDasharray="6 6" />
+        {/* Stone Railway Tunnel Portal at far left */}
+        <path d="M 0 156 L 34 156 L 34 190 L 0 190 Z" fill="#64748b" stroke="#334155" strokeWidth="1.6" />
+        <path d="M 0 190 L 0 164 A 14 14 0 0 1 24 176 L 24 190 Z" fill="#0f172a" />
+
+        {/* Wooden Coastal Boardwalk Connecting All 5 Seaside Landmarks */}
+        <path
+          d="M 164 196 C 216 254, 244 282, 294 298 C 354 276, 404 220, 448 184 C 504 222, 538 272, 586 300 C 656 274, 712 240, 756 212"
+          fill="none"
+          stroke="#b4743e"
+          strokeWidth="9"
+          strokeLinecap="round"
+          opacity="0.6"
+        />
+        <path
+          d="M 164 196 C 216 254, 244 282, 294 298 C 354 276, 404 220, 448 184 C 504 222, 538 272, 586 300 C 656 274, 712 240, 756 212"
+          fill="none"
+          stroke="#78350f"
+          strokeWidth="2.6"
+          strokeDasharray="6 5"
+          strokeLinecap="round"
+        />
+
+        {/* Decorative Coastal Pine Trees */}
+        {[
+          [56, 132],
+          [94, 122],
+          [228, 128],
+          [350, 146],
+        ].map(([tx, ty], i) => (
+          <g key={i} transform={`translate(${tx}, ${ty})`}>
+            <rect x="-2" y="4" width="4" height="8" fill="#593318" />
+            <polygon points="0,-14 -10,4 10,4" fill="#15803d" stroke="#14532d" strokeWidth="1" />
+            <polygon points="0,-20 -7,-4 7,-4" fill="#22c55e" />
+          </g>
+        ))}
+
+        {/* ================= 5 INTERACTIVE SEASIDE LANDMARKS ================= */}
+        {/* 1. 潮汐海滨车站 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="潮汐海滨车站"
+          onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[0])}
+          onMouseEnter={() => {
+            setHoveredNodeId('coast_station');
+            setInspectedNode({
+              id: 'coast_station',
+              emoji: '🚉',
+              title: '潮汐海滨车站',
+              desc: SEASIDE_LANDMARKS[0].desc,
+              badgeText: '↩️ 返回森林车站',
+              badgeTone: 'open',
+              actionLabel: '🚂 乘车返回森林车站',
+              onAction: () => handleGo('station'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <SeasideStationIcon x={152} y={162} scale={1.16} isK404Skin={railwayPurified} />
+          <MapNodePlaque
+            x={152}
+            y={216}
+            title="🚉 潮汐海滨车站"
+            sub="点击乘车返回森林车站"
+            isHovered={hoveredNodeId === 'coast_station'}
+            isOpen
+            accentColor="#0284c7"
+            width={154}
+          />
+        </g>
+
+        {/* 2. 潮汐赶海滩 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="潮汐赶海滩"
+          onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[1])}
+          onMouseEnter={() => {
+            setHoveredNodeId('tide_cove');
+            setInspectedNode({
+              id: 'tide_cove',
+              emoji: '🦀',
+              title: '潮汐赶海滩',
+              desc: SEASIDE_LANDMARKS[1].desc,
+              badgeText: playerInSeaside ? '当前海滨场景' : '点击瞬移赶海',
+              badgeTone: playerInSeaside ? 'current' : 'open',
+              actionLabel: playerInSeaside ? '继续漫步海滨' : '🌊 瞬移去赶海',
+              onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[1]),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          {playerInSeaside && <CurrentLocationBeacon x={294} y={316} color="#0284c7" ringRadius={34} />}
+          <SeasideTidePoolIcon x={294} y={316} scale={1.18} />
+          <MapNodePlaque
+            x={294}
+            y={368}
+            title="🦀 潮汐赶海滩"
+            sub="3大潮汐池 · 拾贝捉蟹"
+            isCurrent={playerInSeaside}
+            isHovered={hoveredNodeId === 'tide_cove'}
+            isOpen
+            accentColor="#0ea5e9"
+            width={148}
+          />
+        </g>
+
+        {/* 3. 海獭阿浪小馆 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="海獭阿浪小馆"
+          onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[2])}
+          onMouseEnter={() => {
+            setHoveredNodeId('otter_cafe');
+            setInspectedNode({
+              id: 'otter_cafe',
+              emoji: '☕',
+              title: '海獭阿浪小馆',
+              desc: SEASIDE_LANDMARKS[2].desc,
+              badgeText: '海景咖啡馆',
+              badgeTone: 'open',
+              actionLabel: '☕ 前往海獭小馆',
+              onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[2]),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <SeasideOtterCafeIcon x={448} y={148} scale={1.16} />
+          <MapNodePlaque
+            x={448}
+            y={202}
+            title="☕ 海獭阿浪小馆"
+            sub="海鲜浓汤 · 露台下午茶"
+            isHovered={hoveredNodeId === 'otter_cafe'}
+            isOpen
+            accentColor="#d97706"
+            width={150}
+          />
+        </g>
+
+        {/* 4. 栈桥深海钓台 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="栈桥深海钓台"
+          onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[3])}
+          onMouseEnter={() => {
+            setHoveredNodeId('fishing_pier');
+            setInspectedNode({
+              id: 'fishing_pier',
+              emoji: '🎣',
+              title: '栈桥深海钓台',
+              desc: SEASIDE_LANDMARKS[3].desc,
+              badgeText: '深海垂钓点',
+              badgeTone: 'open',
+              actionLabel: '🎣 前往深海钓台',
+              onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[3]),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <SeasideFishingPierIcon x={592} y={316} scale={1.16} />
+          <MapNodePlaque
+            x={592}
+            y={368}
+            title="🎣 栈桥深海钓台"
+            sub="原木栈桥 · 远海甩竿"
+            isHovered={hoveredNodeId === 'fishing_pier'}
+            isOpen
+            accentColor="#2563eb"
+            width={150}
+          />
+        </g>
+
+        {/* 5. 星穹古灯塔 */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="星穹古灯塔"
+          onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4])}
+          onMouseEnter={() => {
+            setHoveredNodeId('lighthouse');
+            setInspectedNode({
+              id: 'lighthouse',
+              emoji: '🗼',
+              title: '星穹古灯塔',
+              desc: SEASIDE_LANDMARKS[4].desc,
+              badgeText: '海滨地标',
+              badgeTone: 'open',
+              actionLabel: '🗼 前往星穹灯塔',
+              onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4]),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <SeasideLighthouseIcon x={764} y={176} scale={1.18} />
+          <MapNodePlaque
+            x={764}
+            y={240}
+            title="🗼 星穹古灯塔"
+            sub="旋转金光 · 悬崖观星台"
+            isHovered={hoveredNodeId === 'lighthouse'}
+            isOpen
+            accentColor="#dc2626"
+            width={152}
+          />
+        </g>
+
+        {/* Top-Right K404 Luxury Observation Car Status Badge */}
+        <g
+          transform="translate(566, 18)"
+          onClick={() => handleGo('train')}
+          onMouseEnter={() => {
+            setHoveredNodeId('k404_status');
+            setInspectedNode({
+              id: 'k404_status',
+              emoji: '🚂',
+              title: railwayPurified ? '✨ K404 豪华观景车厢 · 已编组' : '🚂 海滨观光列车 · 运行中',
+              desc: railwayPurified
+                ? '你已净化 K404 怪谈铁路！炫酷紫金星穹专列已投入海滨专线运行，点击可随时登车体验。'
+                : '当前由普通森林观光列车运营海滨专线；通关【K404 午夜怪谈列车】即可解锁炫酷星穹豪华观景车厢！',
+              badgeText: railwayPurified ? '404 专列已解锁' : '点击探索 K404',
+              badgeTone: 'mystery',
+              actionLabel: '🚂 登上 K404 列车',
+              onAction: () => handleGo('train'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+          className="cursor-pointer"
+          role="button"
+          aria-label="K404 列车状态"
+        >
+          <rect
+            x="0"
+            y="0"
+            width="230"
+            height="32"
+            rx="9"
+            fill={railwayPurified ? '#3b0764' : '#0c4a6e'}
+            stroke={hoveredNodeId === 'k404_status' ? '#fde047' : railwayPurified ? '#c084fc' : '#38bdf8'}
+            strokeWidth="1.8"
+            opacity="0.96"
+          />
+          <text x="115" y="20" textAnchor="middle" fontSize="11.2" fontWeight="900" fill="#fef3c7">
+            {railwayPurified ? '✨ K404 豪华观景车厢 · 运行中' : '🚂 观光专线运行中 · 解锁 K404'}
+          </text>
+        </g>
+
+        {/* Title Cartouche Banner */}
+        <g transform="translate(22, 18)" pointerEvents="none">
+          <rect x="0" y="0" width="256" height="32" rx="9" fill="#0c4a6e" stroke="#7dd3fc" strokeWidth="1.8" opacity="0.94" />
+          <text x="128" y="20.5" textAnchor="middle" fontSize="12.2" fontWeight="900" fill="#f0f9ff">
+            🌊 潮汐灯塔海滨镇 · 内部全图
+          </text>
+        </g>
+
+        {/* Cartographer Ornaments */}
+        <CompassRoseEmblem x={64} y={404} scale={0.96} />
+        <SeaWhaleEmblem x={824} y={404} scale={1.04} />
+
+        {/* Gilded Cartographer Frame */}
+        <rect x="6" y="6" width="888" height="458" rx="10" fill="none" stroke="#c89454" strokeWidth="2" opacity="0.72" pointerEvents="none" />
+        {[
+          [14, 14],
+          [886, 14],
+          [14, 456],
+          [886, 456],
+        ].map(([cx, cy], idx) => (
+          <g key={idx} transform={`translate(${cx}, ${cy})`} pointerEvents="none">
+            <circle cx="0" cy="0" r="4.8" fill="#d9a05b" stroke="#593318" strokeWidth="1.3" />
+            <circle cx="0" cy="0" r="1.9" fill="#fef3c7" />
+          </g>
+        ))}
+      </svg>
+    );
+  };
+
+  /* ==========================================================================
+   * LEVEL 0-A: DONGDONG TOWN INTERIOR — PRESERVED FULL SEASONAL ATLAS (860x492)
+   * ======================================================================== */
   const isDungeonCurrent = currentZone === 'dungeon';
   const isDungeonHovered = hoveredZone === 'dungeon';
   const isDormCurrent = currentZone === 'dorm';
   const isDormHovered = hoveredZone === 'dorm';
 
+  const renderDongdongInteriorMap = () => (
+    <svg
+      viewBox="0 0 860 492"
+      className="block h-auto w-[660px] min-w-[660px] select-none sm:w-full sm:min-w-0"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <linearGradient id="wmSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={pal.skyTop} />
+          <stop offset="52%" stopColor={pal.skyMid} />
+          <stop offset="100%" stopColor={pal.skyBot} />
+        </linearGradient>
+        <linearGradient id="wmMeadow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={pal.meadowTop} />
+          <stop offset="100%" stopColor={pal.meadowBot} />
+        </linearGradient>
+        <linearGradient id="wmRiver" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={pal.waterA} />
+          <stop offset="100%" stopColor={pal.waterB} />
+        </linearGradient>
+        <linearGradient id="wmOnsenWater" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#67e8f9" />
+          <stop offset="100%" stopColor="#0891b2" />
+        </linearGradient>
+        <pattern id="wmParchmentDots" width="16" height="16" patternUnits="userSpaceOnUse">
+          <circle cx="3" cy="4" r="0.7" fill="#9c7340" opacity="0.14" />
+          <circle cx="11" cy="12" r="0.6" fill="#9c7340" opacity="0.12" />
+        </pattern>
+        <linearGradient id="wmStrata" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#7c4a26" />
+          <stop offset="38%" stopColor="#4c2d1d" />
+          <stop offset="100%" stopColor="#261a24" />
+        </linearGradient>
+        <linearGradient id="wmCavernBg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#121433" />
+          <stop offset="55%" stopColor="#191138" />
+          <stop offset="100%" stopColor="#080a1a" />
+        </linearGradient>
+        <linearGradient id="wmRuneShaft" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.92" />
+          <stop offset="50%" stopColor="#a855f7" stopOpacity="0.88" />
+          <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.96" />
+        </linearGradient>
+        <radialGradient id="wmAbyssGlow" cx="32%" cy="62%" r="48%">
+          <stop offset="0%" stopColor="#6366f1" stopOpacity="0.34" />
+          <stop offset="65%" stopColor="#4c1d95" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#090b1a" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="wmDormGlow" cx="78%" cy="62%" r="40%">
+          <stop offset="0%" stopColor="#a855f7" stopOpacity="0.28" />
+          <stop offset="65%" stopColor="#581c87" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#090b1a" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="wmFlashlight" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#fef08a" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#fef08a" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {/* ================= LAYER 1: SEASONAL ANTIQUE PARCHMENT OVERLAND ================= */}
+      <rect x="0" y="0" width="860" height="284" fill="url(#wmSky)" />
+      <rect x="0" y="0" width="860" height="284" fill="url(#wmParchmentDots)" />
+
+      {/* Delicate Cartography Grid & Latitude/Longitude Degree Ticks */}
+      <g stroke="#b89157" strokeWidth="0.9" opacity="0.28">
+        <line x1="0" y1="72" x2="860" y2="72" strokeDasharray="4 7" />
+        <line x1="172" y1="0" x2="172" y2="278" strokeDasharray="4 7" />
+        <line x1="344" y1="0" x2="344" y2="278" strokeDasharray="4 7" />
+        <line x1="516" y1="0" x2="516" y2="278" strokeDasharray="4 7" />
+        <line x1="688" y1="0" x2="688" y2="278" strokeDasharray="4 7" />
+      </g>
+      <g stroke="#8c5a2b" strokeWidth="1" opacity="0.4">
+        {[80, 172, 260, 344, 430, 516, 602, 688, 774].map((tx) => (
+          <line key={tx} x1={tx} y1="0" x2={tx} y2="6" />
+        ))}
+      </g>
+
+      {/* Golden Sun Emblem + Layered Fluffy Clouds */}
+      <g transform="translate(812, 34)">
+        <circle cx="0" cy="0" r="22" fill="#fde047" opacity="0.22" />
+        <circle cx="0" cy="0" r="14" fill="#fde047" opacity="0.38" />
+        <circle cx="0" cy="0" r="9.5" fill="#facc15" stroke="#ca8a04" strokeWidth="1" />
+        <circle cx="-2" cy="-2" r="4" fill="#fef9c3" />
+      </g>
+      <g fill="#fffdf7" opacity="0.88">
+        <g transform="translate(310, 16)">
+          <rect x="0" y="5" width="44" height="9" rx="4.5" />
+          <circle cx="14" cy="5" r="7" />
+          <circle cx="28" cy="4" r="8.5" />
+        </g>
+        <g transform="translate(410, 18)">
+          <rect x="0" y="5" width="52" height="10" rx="5" />
+          <circle cx="16" cy="5" r="8" />
+          <circle cx="32" cy="4" r="9" />
+        </g>
+      </g>
+
+      {/* Two-Layer Alpine Mountain Ridges with Shaded Slopes & Snow Caps */}
+      <polygon
+        points="0,114 48,64 114,98 184,46 254,94 334,54 416,90 498,46 576,88 658,48 738,88 806,58 860,86 860,130 0,130"
+        fill={pal.mtnFar}
+        opacity="0.72"
+      />
+      <polygon points="184,46 218,92 186,98" fill="#1e293b" opacity="0.14" />
+      <polygon points="498,46 534,88 502,94" fill="#1e293b" opacity="0.14" />
+      <polygon points="658,48 694,88 662,94" fill="#1e293b" opacity="0.14" />
+      <polygon points="184,46 168,61 178,59 184,64 191,59 200,61" fill={pal.snowCap} opacity="0.92" />
+      <polygon points="334,54 322,66 334,64 346,66" fill={pal.snowCap} opacity="0.82" />
+      <polygon points="498,46 483,61 493,59 499,64 506,59 514,61" fill={pal.snowCap} opacity="0.92" />
+      <polygon points="658,48 644,62 654,60 659,65 666,60 673,62" fill={pal.snowCap} opacity="0.92" />
+      <polygon points="806,58 794,70 806,68 818,70" fill={pal.snowCap} opacity="0.82" />
+
+      {/* Near Foothill Silhouette Ridge */}
+      <path
+        d="M0,116 Q116,92 232,112 T464,104 T696,110 L860,102 L860,284 L0,284 Z"
+        fill="url(#wmMeadow)"
+      />
+      <path
+        d="M0,176 Q190,156 410,172 T860,168 L860,284 L0,284 Z"
+        fill={pal.meadowPatch}
+        opacity="0.46"
+      />
+
+      {/* ================= CONNECTED OVERLAND TRAIL (1:1 Through All 6 Landmarks!) ================= */}
+      <path
+        d="M 84 134 C 142 152, 168 124, 218 128 C 276 132, 304 114, 356 122 C 412 130, 444 126, 494 126 C 546 126, 582 114, 632 122 C 686 130, 718 134, 770 134"
+        fill="none"
+        stroke={pal.trailHi}
+        strokeWidth="8"
+        strokeLinecap="round"
+        opacity="0.58"
+      />
+      <path
+        d="M 84 134 C 142 152, 168 124, 218 128 C 276 132, 304 114, 356 122 C 412 130, 444 126, 494 126 C 546 126, 582 114, 632 122 C 686 130, 718 134, 770 134"
+        fill="none"
+        stroke={pal.trailCol}
+        strokeWidth="3.2"
+        strokeDasharray="6 5"
+        strokeLinecap="round"
+        opacity="0.88"
+      />
+
+      {/* ================= LANDMARK 1 (x=84): 绒溪鱼塘 DIORAMA ================= */}
+      <g>
+        <path
+          d="M 122 96 Q 98 112 88 128 Q 74 154 94 188 Q 112 216 96 266"
+          fill="none"
+          stroke="url(#wmRiver)"
+          strokeWidth="13"
+          strokeLinecap="round"
+          opacity="0.9"
+        />
+        <ellipse cx="86" cy="184" rx="50" ry="23" fill="#64748b" opacity="0.45" />
+        <ellipse cx="86" cy="183" rx="47" ry="20.5" fill={pal.waterB} stroke={pal.isWinter ? '#e0f2fe' : '#0369a1'} strokeWidth="2.4" />
+        <ellipse cx="82" cy="180" rx="34" ry="12" fill={pal.waterA} opacity="0.72" />
+        {pal.isWinter ? (
+          <path
+            d="M 43 182 Q 58 168 86 165 Q 112 167 128 180"
+            fill="none"
+            stroke="#f0f9ff"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            opacity="0.88"
+          />
+        ) : (
+          <>
+            <ellipse cx="60" cy="184" rx="6" ry="3.2" fill={pal.isAutumn ? '#b45309' : '#22c55e'} />
+            <circle cx="60" cy="183" r="2.2" fill={pal.isAutumn ? '#dc2626' : '#f472b6'} />
+          </>
+        )}
+        <ellipse cx="84" cy="181" rx="4.2" ry="1.8" fill="#fb923c" />
+        <ellipse cx="86" cy="181" rx="1.6" ry="1.2" fill="#ffffff" />
+        <ellipse cx="70" cy="189" rx="3.4" ry="1.5" fill="#facc15" />
+        <rect x="108" y="179" width="24" height="7" rx="1.2" fill="#8b5a2b" stroke="#451a03" strokeWidth="1.1" />
+        <rect x="110" y="170" width="2.2" height="10" fill="#451a03" />
+        <rect x="109" y="167" width="4.4" height="4" rx="1" fill="#fde047" />
+        <g transform="translate(40, 122)">
+          <rect x="-2.2" y="4" width="4.4" height="14" fill="#6b3e1f" />
+          {pal.isWinter ? (
+            <g stroke="#4a2c17" strokeWidth="1.6" strokeLinecap="round">
+              <line x1="0" y1="6" x2="-9" y2="-3" />
+              <line x1="0" y1="6" x2="8" y2="-4" />
+              <line x1="-6" y1="0" x2="-8" y2="8" stroke="#bae6fd" strokeWidth="1.2" />
+              <line x1="5" y1="0" x2="6" y2="7" stroke="#bae6fd" strokeWidth="1.2" />
+            </g>
+          ) : (
+            <>
+              <ellipse cx="0" cy="-3" rx="13" ry="8.5" fill={pal.isAutumn ? '#d97706' : pal.treeB} stroke={pal.treeStroke} strokeWidth="1.1" />
+              <ellipse cx="-2" cy="-5" rx="7" ry="4" fill={pal.isAutumn ? '#fde047' : pal.treeHi} opacity="0.6" />
+              <line x1="-8" y1="2" x2="-10" y2="14" stroke={pal.isAutumn ? '#f59e0b' : '#4ade80'} strokeWidth="1.4" />
+              <line x1="7" y1="2" x2="9" y2="14" stroke={pal.isAutumn ? '#f59e0b' : '#4ade80'} strokeWidth="1.4" />
+            </>
+          )}
+        </g>
+      </g>
+
+      {/* ================= LANDMARK 2 (x=218): 像素农场 DIORAMA ================= */}
+      <g transform="translate(218, 114)">
+        <g transform="translate(-32, 0)">
+          <rect x="-13" y="-12" width="26" height="18" fill="#dc2626" stroke="#450a0a" strokeWidth="1.3" />
+          <polygon points="-16,-12 -9,-21 9,-21 16,-12" fill={pal.isWinter ? '#f8fafc' : '#991b1b'} stroke="#450a0a" strokeWidth="1.2" />
+          <rect x="-5" y="-4" width="10" height="10" fill="#7f1d1d" stroke="#fef2f2" strokeWidth="1" />
+          <line x1="-5" y1="-4" x2="5" y2="6" stroke="#fef2f2" strokeWidth="0.9" />
+          <line x1="5" y1="-4" x2="-5" y2="6" stroke="#fef2f2" strokeWidth="0.9" />
+        </g>
+        <g transform="translate(26, -2)">
+          <polygon points="-6,8 -4,-14 4,-14 6,8" fill="#d9a066" stroke="#593318" strokeWidth="1.2" />
+          <polygon points="-6,-14 0,-20 6,-14" fill={pal.isWinter ? '#f8fafc' : '#9a3412'} stroke="#451a03" strokeWidth="1" />
+          <g transform="translate(0, -12)">
+            <g stroke="#593318" strokeWidth="1.8" strokeLinecap="round">
+              <line x1="-11" y1="-11" x2="11" y2="11" />
+              <line x1="11" y1="-11" x2="-11" y2="11" />
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                from="0 0 0"
+                to="360 0 0"
+                dur="14s"
+                repeatCount="indefinite"
+              />
+            </g>
+            <circle cx="0" cy="0" r="2.2" fill="#fef3c7" stroke="#593318" strokeWidth="1" />
+          </g>
+        </g>
+        <g transform="translate(-44, 54)">
+          <rect x="0" y="0" width="88" height="28" rx="4" fill="#8b5a2b" stroke={pal.isWinter ? '#e2e8f0' : '#451a03'} strokeWidth="1.5" />
+          <line x1="6" y1="7" x2="82" y2="7" stroke="#4ade80" strokeWidth="2.8" strokeDasharray="7 4" />
+          <line x1="6" y1="14" x2="82" y2="14" stroke="#facc15" strokeWidth="2.8" strokeDasharray="7 4" />
+          <line x1="6" y1="21" x2="82" y2="21" stroke="#fb7185" strokeWidth="2.8" strokeDasharray="7 4" />
+        </g>
+      </g>
+
+      {/* ================= LANDMARK 3 (x=356): 小屋庭院 DIORAMA ================= */}
+      <g transform="translate(356, 102)">
+        <rect x="13" y="-22" width="7" height="14" fill="#8c5242" stroke="#2b1812" strokeWidth="1" />
+        <circle cx="17" cy="-27" r="3" fill="#ffffff" opacity="0.72">
+          <animate attributeName="cy" values="-26;-36;-26" dur="3.2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.75;0.12;0.75" dur="3.2s" repeatCount="indefinite" />
+        </circle>
+        <circle cx="22" cy="-33" r="3.8" fill="#ffffff" opacity="0.5">
+          <animate attributeName="cy" values="-31;-43;-31" dur="3.8s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.55;0.05;0.55" dur="3.8s" repeatCount="indefinite" />
+        </circle>
+        <rect x="-24" y="-6" width="48" height="24" rx="1.5" fill="#d3965c" stroke="#451a03" strokeWidth="1.5" />
+        <polygon points="-30,-6 0,-27 30,-6" fill={pal.isWinter ? '#f8fafc' : '#b8533d'} stroke="#451a03" strokeWidth="1.5" />
+        {!pal.isWinter && <polygon points="-24,-8 0,-24 24,-8" fill="#c9654d" opacity="0.45" />}
+        <rect x="-5.5" y="4" width="11" height="14" rx="1" fill="#7c4223" stroke="#451a03" strokeWidth="1.1" />
+        <circle cx="3" cy="11" r="1.2" fill="#facc15" />
+        <rect x="-18" y="0" width="8.5" height="8.5" rx="1" fill="#fde047" stroke="#451a03" strokeWidth="1" />
+        <rect x="9.5" y="0" width="8.5" height="8.5" rx="1" fill="#fde047" stroke="#451a03" strokeWidth="1" />
+        <g transform="translate(36, 4)">
+          <rect x="-2" y="2" width="4" height="11" fill="#6b3e1f" />
+          <circle cx="0" cy="-3" r="10" fill={pal.treeB} stroke={pal.treeStroke} strokeWidth="1.1" />
+          <circle cx="-3" cy="-5" r="2" fill={pal.isWinter ? '#ffffff' : pal.isSpring ? '#fbcfe8' : '#ef4444'} />
+          <circle cx="4" cy="-1" r="2" fill={pal.isWinter ? '#ffffff' : pal.isSpring ? '#f9a8d4' : '#ef4444'} />
+        </g>
+      </g>
+
+      {/* ================= LANDMARK 4 (x=494): 森林车站 DIORAMA ================= */}
+      <g transform="translate(494, 110)">
+        <path d="M -52 10 Q 0 2 52 10" fill="none" stroke="#57534e" strokeWidth="6" strokeLinecap="round" />
+        <path d="M -52 10 Q 0 2 52 10" fill="none" stroke="#e7e5e4" strokeWidth="2" strokeDasharray="5 5" />
+        <rect x="-24" y="-8" width="48" height="17" rx="1" fill="#d9a870" stroke="#451a03" strokeWidth="1.4" />
+        <polygon points="-28,-8 0,-21 28,-8" fill={pal.isWinter ? '#f1f5f9' : '#1d4ed8'} stroke="#0f172a" strokeWidth="1.3" />
+        <rect x="-12" y="-5" width="24" height="6" rx="1" fill="#ffffff" stroke="#1e3a8a" strokeWidth="0.8" />
+        <rect x="31" y="-16" width="2.2" height="24" fill="#334155" />
+        <circle cx="32.1" cy="-14" r="2.8" fill="#4ade80">
+          <animate attributeName="opacity" values="1;0.35;1" dur="2.2s" repeatCount="indefinite" />
+        </circle>
+      </g>
+
+      {/* ================= K404 RAILWAY & SEASIDE EXPRESS BANNER (Connected to Forest Station) ================= */}
+      <path d="M 494 86 L 494 52 L 560 32" fill="none" stroke="#9333ea" strokeWidth="2" strokeDasharray="4 4" opacity="0.72" />
+      <g
+        transform="translate(558, 18)"
+        onClick={() => handleGo('train')}
+        onMouseEnter={() => setHoveredZone('train')}
+        onMouseLeave={() => setHoveredZone(null)}
+        className="cursor-pointer"
+        role="button"
+        aria-label="K404 午夜怪谈列车"
+      >
+        <rect
+          x="0"
+          y="0"
+          width="216"
+          height="26"
+          rx="8"
+          fill={hoveredZone === 'train' ? '#3b0764' : '#230c3b'}
+          stroke={railwayPurified ? '#fbbf24' : '#f43f5e'}
+          strokeWidth="1.5"
+        />
+        <text x="108" y="16.8" textAnchor="middle" fontSize="10.2" fontWeight="900" fill="#fef3c7">
+          {railwayPurified ? '🚂 K404 星穹专列 · 已净化 (点击登车)' : '🚂 K404 午夜怪谈列车 · 点击登车'}
+        </text>
+      </g>
+
+      {/* ================= LANDMARK 5 (x=632): 樱花温泉 DIORAMA ================= */}
+      <g transform="translate(632, 106)">
+        <g transform="translate(-32, -4)">
+          <rect x="-2.2" y="2" width="4.4" height="12" fill="#593318" />
+          <circle cx="0" cy="-4" r="10.5" fill={pal.onsenTreeA} stroke="#3b1d12" strokeWidth="1.1" />
+          <circle cx="-3" cy="-6" r="5" fill={pal.onsenTreeB} opacity="0.85" />
+          <circle cx="4" cy="-3" r="2.2" fill={pal.onsenTreeHi} />
+        </g>
+        <g transform="translate(32, -4)">
+          <rect x="-2.2" y="2" width="4.4" height="12" fill="#593318" />
+          <circle cx="0" cy="-4" r="9.5" fill={pal.onsenTreeA} stroke="#3b1d12" strokeWidth="1.1" />
+          <circle cx="2" cy="-6" r="4.5" fill={pal.onsenTreeB} opacity="0.85" />
+        </g>
+        <rect x="-22" y="-12" width="44" height="11" rx="1.5" fill={pal.isWinter ? '#475569' : '#15803d'} stroke="#14532d" strokeWidth="1" />
+        {pal.isWinter && <rect x="-22" y="-13" width="44" height="2.8" rx="1" fill="#ffffff" />}
+        <circle cx="-12" cy="-9" r="2.6" fill="#fb923c" />
+        <circle cx="0" cy="-9" r="2.6" fill="#fde047" />
+        <circle cx="12" cy="-9" r="2.6" fill="#fb923c" />
+        <ellipse cx="0" cy="7" rx="26" ry="11" fill="#64748b" stroke={pal.isWinter ? '#ffffff' : '#334155'} strokeWidth="2.2" />
+        <ellipse cx="0" cy="7" rx="22" ry="8" fill="url(#wmOnsenWater)" />
+        <circle cx="-7" cy="7" r="2.1" fill="#facc15" />
+        <path d="M -8 2 Q -10 -4 -6 -8" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.72">
+          <animate attributeName="opacity" values="0.75;0.18;0.75" dur="2.6s" repeatCount="indefinite" />
+        </path>
+        <path d="M 6 3 Q 9 -3 5 -9" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.65">
+          <animate attributeName="opacity" values="0.2;0.8;0.2" dur="2.9s" repeatCount="indefinite" />
+        </path>
+      </g>
+
+      {/* ================= LANDMARK 6 (x=770): 福瑞夜市 DIORAMA ================= */}
+      <g transform="translate(770, 114)">
+        <path d="M -42 -18 Q 0 -10 42 -18" fill="none" stroke="#78350f" strokeWidth="1.3" />
+        {[-28, -14, 0, 14, 28].map((lx, i) => (
+          <circle key={lx} cx={lx} cy={-15 + Math.abs(i - 2) * -0.8} r="3" fill={i % 2 === 0 ? '#ef4444' : '#facc15'} />
+        ))}
+        <rect x="-40" y="-4" width="24" height="17" fill="#7c2d12" stroke="#291002" strokeWidth="1.2" />
+        <polygon points="-43,-4 -28,-13 -13,-4" fill={pal.isWinter ? '#f8fafc' : '#dc2626'} stroke="#450a0a" strokeWidth="1.1" />
+        <rect x="-36" y="1" width="16" height="6" fill="#fef08a" opacity="0.9" />
+        <rect x="-12" y="-6" width="24" height="19" fill="#581c87" stroke="#2e1065" strokeWidth="1.2" />
+        <polygon points="-15,-6 0,-14 15,-6" fill={pal.isWinter ? '#f8fafc' : '#ec4899'} stroke="#831843" strokeWidth="1.1" />
+        <circle cx="-4" cy="3" r="3" fill="#38bdf8" />
+        <circle cx="4" cy="3" r="3" fill="#facc15" />
+        <rect x="16" y="-4" width="24" height="17" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.2" />
+        <rect x="15" y="-9" width="26" height="5" rx="1" fill={pal.isWinter ? '#f1f5f9' : '#06b6d4'} />
+        <rect x="20" y="1" width="16" height="6" fill="#e879f9" opacity="0.85" />
+      </g>
+
+      {/* Scattered Seasonal Trees */}
+      {[
+        [26, 152],
+        [154, 122],
+        [288, 118],
+        [428, 122],
+        [564, 120],
+        [704, 124],
+        [832, 134],
+      ].map(([tx, ty], idx) => (
+        <g key={idx} transform={`translate(${tx}, ${ty})`}>
+          <rect x="-2" y="4" width="4" height="8" fill="#593318" />
+          <polygon points="0,-14 -10,4 10,4" fill={idx % 2 === 0 ? pal.treeA : pal.treeB} stroke={pal.treeStroke} strokeWidth="1" />
+          <polygon points="0,-20 -7,-4 7,-4" fill={idx % 2 === 0 ? pal.treeB : pal.treeHi} opacity="0.92" />
+          {pal.isWinter && <polygon points="0,-20 -5,-10 5,-10" fill="#ffffff" />}
+        </g>
+      ))}
+
+      {/* Ornate Compass Rose */}
+      <CompassRoseEmblem x={46} y={44} scale={0.88} />
+
+      {/* Engraved Overland Region Scroll Banner */}
+      <g transform="translate(82, 20)">
+        <rect x="0" y="0" width="218" height="24" rx="7" fill="#4f2c14" stroke="#c89454" strokeWidth="1.4" opacity="0.92" />
+        <text x="109" y="15.5" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#fef3c7">
+          {seasonMeta.emoji} 东东绒谷 · 四季漫游步道
+        </text>
+      </g>
+
+      {/* ================= CABIN 4-ROOM ARCHITECTURAL INSET PANEL ================= */}
+      <path d="M 356 158 L 356 196" fill="none" stroke="#b45309" strokeWidth="3" strokeDasharray="4 3.5" />
+      <circle cx="356" cy="196" r="3.5" fill="#f59e0b" stroke="#451a03" strokeWidth="1" />
+
+      <g>
+        <rect
+          x="278"
+          y="194"
+          width="530"
+          height="74"
+          rx="12"
+          fill="#fdf5df"
+          fillOpacity="0.96"
+          stroke="#8c5a2b"
+          strokeWidth="2.2"
+        />
+        <rect
+          x="282"
+          y="198"
+          width="522"
+          height="66"
+          rx="9"
+          fill="none"
+          stroke="#d4a66a"
+          strokeWidth="1.2"
+          strokeDasharray="4 3"
+        />
+        <rect x="292" y="185" width="166" height="18" rx="6" fill="#6b3e1e" stroke="#e5b979" strokeWidth="1" />
+        <text x="375" y="197.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#fef3c7">
+          🏡 东东的小屋 · 室内四厅
+        </text>
+        <line x1="400" y1="235" x2="416" y2="235" stroke="#8c5a2b" strokeWidth="2.4" strokeDasharray="3 3" />
+        <line x1="528" y1="235" x2="544" y2="235" stroke="#8c5a2b" strokeWidth="2.4" strokeDasharray="3 3" />
+        <line x1="656" y1="235" x2="672" y2="235" stroke="#ec4899" strokeWidth="2.4" strokeDasharray="3 3" />
+      </g>
+
+      {/* Render All 6 Outdoor & 4 Indoor Interactive Pins */}
+      {OUTDOOR_PINS.map(renderOverlandPin)}
+      {INDOOR_PINS.map(renderIndoorPin)}
+
+      {/* ================= LAYER 2: GEOLOGICAL EARTH STRATA CROSS-SECTION ================= */}
+      <rect x="0" y="278" width="860" height="22" fill="url(#wmStrata)" />
+      <line x1="0" y1="278" x2="860" y2="278" stroke={pal.isWinter ? '#cbd5e1' : '#3f6212'} strokeWidth="2.5" />
+      {[34, 114, 198, 286, 464, 578, 682, 784].map((sx, idx) => (
+        <g key={idx}>
+          <rect
+            x={sx}
+            y={284 + (idx % 2) * 4}
+            width={28}
+            height={7}
+            rx={2.5}
+            fill={idx % 2 === 0 ? '#57534e' : '#44403c'}
+          />
+          {idx % 3 === 1 && <circle cx={sx + 14} cy={288} r={2} fill="#38bdf8" opacity="0.85" />}
+        </g>
+      ))}
+
+      {/* ================= LAYER 3: DEEP INDIGO ABYSS & MIDNIGHT DORMITORY ================= */}
+      <rect x="0" y="298" width="860" height="194" fill="url(#wmCavernBg)" />
+      <rect x="0" y="298" width="860" height="194" fill="url(#wmAbyssGlow)" />
+      <rect x="0" y="298" width="860" height="194" fill="url(#wmDormGlow)" />
+
+      <polygon
+        points="0,298 34,322 66,298 106,316 140,298 258,298 286,320 314,298 556,298 588,320 620,298 684,316 720,298 776,324 818,298 860,314 860,298"
+        fill="#1e1b4b"
+      />
+
+      <path
+        d="M 94 204 Q 100 278 164 340"
+        fill="none"
+        stroke="#38bdf8"
+        strokeWidth="2"
+        strokeDasharray="4 5"
+        opacity="0.4"
+      />
+
+      {/* Glowing Vertical Rune Shaft */}
+      <g>
+        <rect x="371" y="252" width="22" height="72" fill="#090d1f" opacity="0.9" />
+        <rect x="375" y="254" width="14" height="70" fill="url(#wmRuneShaft)" opacity="0.34">
+          <animate attributeName="opacity" values="0.22;0.58;0.22" dur="2.2s" repeatCount="indefinite" />
+        </rect>
+        <line x1="382" y1="254" x2="382" y2="322" stroke="#67e8f9" strokeWidth="2.4" strokeDasharray="5 4" />
+        <circle cx="382" cy="264" r="3.4" fill="#e0f2fe">
+          <animate attributeName="cy" values="258;318;258" dur="2.4s" repeatCount="indefinite" />
+        </circle>
+        <rect x="318" y="276" width="128" height="17" rx="5.5" fill="#171940" stroke="#38bdf8" strokeWidth="1.2" />
+        <text x="382" y="288" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#bae6fd">
+          🕳️ 客厅秘道 · 深渊竖井
+        </text>
+      </g>
+
+      {/* Glowing Moonlight Stairway */}
+      <path
+        d="M 516 252 C 516 278, 560 286, 594 316"
+        fill="none"
+        stroke="#c084fc"
+        strokeWidth="2.5"
+        strokeDasharray="4 4"
+        opacity="0.88"
+      />
+      <rect x="526" y="276" width="108" height="17" rx="5.5" fill="#231042" stroke="#c084fc" strokeWidth="1.2" />
+      <text x="580" y="288" textAnchor="middle" fontSize="9" fontWeight="900" fill="#f3e8ff">
+        🚪 阁楼诡异 404 门
+      </text>
+
+      {/* Glowing Cavern Crystal Clusters & Floating Soul Motes */}
+      <g>
+        <polygon points="10,486 18,450 28,486" fill="#a855f7" opacity="0.65" />
+        <polygon points="834,486 844,448 854,486" fill="#38bdf8" opacity="0.6" />
+        {[68, 168, 314, 496, 678, 816].map((mx, idx) => (
+          <circle
+            key={idx}
+            cx={mx}
+            cy={318 + (idx % 3) * 52}
+            r={idx % 2 === 0 ? 2.4 : 1.7}
+            fill={idx % 2 === 0 ? '#67e8f9' : '#d8b4fe'}
+            opacity="0.7"
+          >
+            <animate
+              attributeName="opacity"
+              values="0.2;0.95;0.2"
+              dur={`${1.9 + idx * 0.3}s`}
+              repeatCount="indefinite"
+            />
+          </circle>
+        ))}
+      </g>
+
+      {/* ================= LEFT REALM CARD: 🐾 福瑞的地牢冒险 ================= */}
+      <g
+        onClick={() => handleGo('dungeon')}
+        onMouseEnter={() => setHoveredZone('dungeon')}
+        onMouseLeave={() => setHoveredZone(null)}
+        className="cursor-pointer"
+        role="button"
+        aria-label="福瑞的地牢冒险"
+      >
+        {isDungeonCurrent && (
+          <rect x="18" y="312" width="484" height="164" rx="16" fill="none" stroke="#22d3ee" strokeWidth="3">
+            <animate attributeName="opacity" values="0.95;0.25;0.95" dur="1.8s" repeatCount="indefinite" />
+          </rect>
+        )}
+
+        <rect
+          x="22"
+          y="316"
+          width="476"
+          height="156"
+          rx="14"
+          fill={isDungeonHovered ? '#1c1a48' : '#111231'}
+          fillOpacity="0.95"
+          stroke={isDungeonCurrent ? '#38bdf8' : isDungeonHovered ? '#c084fc' : '#4f46e5'}
+          strokeWidth={isDungeonCurrent || isDungeonHovered ? 2.4 : 1.7}
+        />
+        <rect x="27" y="321" width="466" height="146" rx="10" fill="none" stroke="#6366f1" strokeWidth="0.8" opacity="0.45" />
+
+        <text x="38" y="340" fontSize="14" fontWeight="900" fill="#e0f2fe">
+          🐾 福瑞的地牢冒险
+        </text>
+        <text x="172" y="339.5" fontSize="9.8" fontWeight="700" fill="#a5b4fc">
+          5职业 · 24生态 · 504武器 · 480怪
+        </text>
+
+        <g transform="translate(436, 334)">
+          <rect
+            x="-48"
+            y="-10.5"
+            width="96"
+            height="21"
+            rx="6.5"
+            fill={isDungeonCurrent ? '#0284c7' : isDungeonHovered ? '#7c3aed' : '#312e81'}
+            stroke={isDungeonCurrent ? '#bae6fd' : '#a78bfa'}
+            strokeWidth="1.3"
+          />
+          <text x="0" y="3.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#ffffff">
+            {isDungeonCurrent ? '📍 深渊探险中' : '✨ 点击下潜'}
+          </text>
+        </g>
+
+        <g stroke="#6366f1" strokeWidth="2.2">
+          <line x1="174" y1="380" x2="192" y2="380" />
+          <polygon points="192,380 186,376 186,384" fill="#818cf8" />
+          <line x1="328" y1="380" x2="346" y2="380" />
+          <polygon points="346,380 340,376 340,384" fill="#fb7185" />
+        </g>
+
+        {DUNGEON_STAGES.map((st) => (
+          <g key={st.id}>
+            <rect
+              x={st.x}
+              y={354}
+              width={st.w}
+              height={52}
+              rx={9}
+              fill={st.bg}
+              stroke={st.accent}
+              strokeWidth="1.6"
+            />
+            <text x={st.x + st.w / 2} y={371} textAnchor="middle" fontSize="11" fontWeight="900" fill="#f8fafc">
+              {st.title}
+            </text>
+            <text x={st.x + st.w / 2} y={385} textAnchor="middle" fontSize="9.5" fontWeight="800" fill={st.accent}>
+              {st.floor}
+            </text>
+            <text x={st.x + st.w / 2} y={398} textAnchor="middle" fontSize="8.6" fontWeight="700" fill="#cbd5e1">
+              {st.sub}
+            </text>
+          </g>
+        ))}
+
+        <g transform="translate(38, 418)">
+          <rect x="0" y="0" width="104" height="34" rx="7" fill="#172554" stroke="#38bdf8" strokeWidth="1.1" />
+          <text x="52" y="14" textAnchor="middle" fontSize="9.4" fontWeight="900" fill="#bae6fd">⚔️ 5大职业</text>
+          <text x="52" y="27" textAnchor="middle" fontSize="8.2" fontWeight="700" fill="#7dd3fc">含学生·召唤</text>
+
+          <rect x="114" y="0" width="110" height="34" rx="7" fill="#2e1065" stroke="#c084fc" strokeWidth="1.1" />
+          <text x="169" y="14" textAnchor="middle" fontSize="9.4" fontWeight="900" fill="#f3e8ff">🏛️ 立体多房</text>
+          <text x="169" y="27" textAnchor="middle" fontSize="8.2" fontWeight="700" fill="#d8b4fe">随机构筑地牢</text>
+
+          <rect x="234" y="0" width="104" height="34" rx="7" fill="#431407" stroke="#fb923c" strokeWidth="1.1" />
+          <text x="286" y="14" textAnchor="middle" fontSize="9.4" fontWeight="900" fill="#ffedd5">🔥 绒锋试炼</text>
+          <text x="286" y="27" textAnchor="middle" fontSize="8.2" fontWeight="700" fill="#fdba74">独立跑酷副本</text>
+
+          <rect
+            x="348"
+            y="0"
+            width="96"
+            height="34"
+            rx="7"
+            fill={hollowSave.bossDefeated ? '#451a03' : '#1e1b4b'}
+            stroke={hollowSave.bossDefeated ? '#facc15' : '#818cf8'}
+            strokeWidth="1.2"
+          />
+          <text
+            x="396"
+            y="14"
+            textAnchor="middle"
+            fontSize="9.4"
+            fontWeight="900"
+            fill={hollowSave.bossDefeated ? '#fef08a' : '#e0e7ff'}
+          >
+            {hollowSave.bossDefeated ? '🏆 征服深渊' : '🎵 120首BGM'}
+          </text>
+          <text
+            x="396"
+            y="27"
+            textAnchor="middle"
+            fontSize="8.2"
+            fontWeight="700"
+            fill={hollowSave.bossDefeated ? '#fde047' : '#a5b4fc'}
+          >
+            {hollowSave.bossDefeated ? '王者徽章达成' : '25种实乐器'}
+          </text>
+        </g>
+      </g>
+
+      {/* ================= RIGHT REALM CARD: 🌙 躺平发育 · 猛鬼宿舍 ================= */}
+      <g
+        onClick={() => handleGo('dorm')}
+        onMouseEnter={() => setHoveredZone('dorm')}
+        onMouseLeave={() => setHoveredZone(null)}
+        className="cursor-pointer"
+        role="button"
+        aria-label="躺平发育·猛鬼宿舍"
+      >
+        {isDormCurrent && (
+          <rect x="508" y="312" width="334" height="164" rx="16" fill="none" stroke="#f59e0b" strokeWidth="3">
+            <animate attributeName="opacity" values="0.95;0.25;0.95" dur="1.8s" repeatCount="indefinite" />
+          </rect>
+        )}
+
+        <rect
+          x="512"
+          y="316"
+          width="326"
+          height="156"
+          rx="14"
+          fill={isDormHovered ? '#28154a' : '#170e2e'}
+          fillOpacity="0.95"
+          stroke={isDormCurrent ? '#fbbf24' : isDormHovered ? '#e879f9' : '#7c3aed'}
+          strokeWidth={isDormCurrent || isDormHovered ? 2.4 : 1.7}
+        />
+        <rect x="517" y="321" width="316" height="146" rx="10" fill="none" stroke="#a855f7" strokeWidth="0.8" opacity="0.4" />
+
+        <text x="528" y="340" fontSize="14" fontWeight="900" fill="#fef3c7">
+          🌙 躺平发育·猛鬼宿舍
+        </text>
+        <g transform="translate(780, 334)">
+          <rect
+            x="-44"
+            y="-10.5"
+            width="88"
+            height="21"
+            rx="6.5"
+            fill={isDormCurrent ? '#d97706' : isDormHovered ? '#9333ea' : '#4c1d95'}
+            stroke={isDormCurrent ? '#fef08a' : '#e879f9'}
+            strokeWidth="1.3"
+          />
+          <text x="0" y="3.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#ffffff">
+            {isDormCurrent ? '📍 宿管守夜中' : '🛏️ 进屋躺平'}
+          </text>
+        </g>
+
+        <g transform="translate(528, 352)">
+          <rect x="0" y="0" width="122" height="62" rx="9" fill="#0b071b" stroke="#6d28d9" strokeWidth="1.3" />
+          <circle cx="104" cy="14" r="7" fill="#fef08a" />
+          <circle cx="107" cy="12" r="5.8" fill="#0b071b" />
+          <circle cx="14" cy="11" r="1.2" fill="#e0f2fe" />
+          <circle cx="88" cy="10" r="1.1" fill="#fde68a" />
+          <g transform="translate(46, 52)">
+            <polygon points="0,0 44,-14 44,6" fill="url(#wmFlashlight)">
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                values="-22 0 0; 10 0 0; -22 0 0"
+                dur="3.8s"
+                repeatCount="indefinite"
+              />
+            </polygon>
+          </g>
+          <polygon points="10,24 48,9 86,24" fill="#4c1d95" stroke="#a78bfa" strokeWidth="1.1" />
+          <rect x="14" y="24" width="68" height="33" fill="#2e1065" stroke="#7c3aed" strokeWidth="1.2" />
+          <rect x="20" y="29" width="10" height="8" rx="1" fill="#fde047" />
+          <rect x="36" y="29" width="10" height="8" rx="1" fill="#fb923c" />
+          <rect x="52" y="29" width="10" height="8" rx="1" fill="#fde047" />
+          <rect x="68" y="29" width="8" height="8" rx="1" fill="#38bdf8" />
+          <rect x="20" y="42" width="10" height="8" rx="1" fill="#fde047" />
+          <rect x="68" y="42" width="8" height="8" rx="1" fill="#fde047" />
+          <rect x="42" y="42" width="12" height="15" rx="1" fill="#78350f" stroke="#fbbf24" strokeWidth="1" />
+          <circle cx="104" cy="46" r="8" fill="#7f1d1d" stroke="#f43f5e" strokeWidth="1.3" />
+          <circle cx="104" cy="46" r="3.2" fill="#fb7185">
+            <animate attributeName="r" values="2.6;4.2;2.6" dur="2s" repeatCount="indefinite" />
+          </circle>
+        </g>
+
+        <g transform="translate(658, 352)">
+          <rect x="0" y="0" width="166" height="62" rx="9" fill="#120b27" stroke="#5b21b6" strokeWidth="1.2" />
+          <text x="11" y="18" fontSize="9.8" fontWeight="900" fill="#fde68a">
+            🍯 蜜罐币：{dormSave.honeyCoins}
+          </text>
+          <text x="11" y="36" fontSize="9.8" fontWeight="800" fill="#86efac">
+            🏆 守夜胜场：{dormSave.wins}
+          </text>
+          <text x="11" y="53" fontSize="9.8" fontWeight="800" fill="#f0abfc">
+            🔥 无尽最高：第 {dormSave.bestWave} 波
+          </text>
+        </g>
+
+        <g transform="translate(528, 424)">
+          <rect x="0" y="0" width="96" height="28" rx="7" fill="#2e1065" stroke="#a855f7" strokeWidth="1.1" />
+          <text x="48" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#f3e8ff">🔦 熄灯手电探房</text>
+          <rect x="102" y="0" width="96" height="28" rx="7" fill="#082f49" stroke="#38bdf8" strokeWidth="1.1" />
+          <text x="150" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#bae6fd">⚡ 15种福瑞炮台</text>
+          <rect x="204" y="0" width="92" height="28" rx="7" fill="#4c0519" stroke="#f43f5e" strokeWidth="1.1" />
+          <text x="250" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#ffe4e6">🏛️ 3大图·切视角</text>
+        </g>
+      </g>
+
+      {/* ================= ANTIQUE GILDED CARTOGRAPHER BORDER & CORNER FILIGREE ================= */}
+      <rect
+        x="5"
+        y="5"
+        width="850"
+        height="482"
+        rx="9"
+        fill="none"
+        stroke="#b88446"
+        strokeWidth="1.6"
+        opacity="0.55"
+        pointerEvents="none"
+      />
+      {[
+        [12, 12],
+        [848, 12],
+        [12, 480],
+        [848, 480],
+      ].map(([cx, cy], idx) => (
+        <g key={idx} transform={`translate(${cx}, ${cy})`} pointerEvents="none">
+          <circle cx="0" cy="0" r="4.5" fill="#d9a05b" stroke="#593318" strokeWidth="1.2" />
+          <circle cx="0" cy="0" r="1.8" fill="#fef3c7" />
+        </g>
+      ))}
+    </svg>
+  );
+
   return (
     <div
-      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 backdrop-blur-xs sm:p-3.5"
+      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 backdrop-blur-xs sm:p-3.5"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
-      aria-label="东东的小世界像素探险全图"
+      aria-label="东东的小世界多级探险图集"
     >
       <div
         className="stardew-wood flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Gilded Wooden Cartographer Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#a87236] bg-gradient-to-r from-[#f3d499] via-[#fbedc8] to-[#efd092] px-3 py-2 sm:px-5 sm:py-2.5">
-          <div className="flex min-w-0 items-center gap-2 text-xs font-black text-[#3b200e] sm:text-base">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#a87236] bg-[#fff7df] text-base shadow-xs">
-              <Compass className="h-4 w-4 text-[#9a3412]" />
-            </span>
-            <span className="truncate tracking-wide">
-              <span className="sm:hidden">像素探险全图</span>
-              <span className="hidden sm:inline">东东的小世界 · 手绘探险全图</span>
-            </span>
-            <span className="hidden rounded-full border border-[#c08b4a] bg-[#fff9e8] px-2.5 py-0.5 text-[11px] font-extrabold text-[#75451d] md:inline">
-              {seasonMeta.emoji} {seasonMeta.label} · {WORLD_ZONES.length} 大场景 · 点击地标瞬移
-            </span>
+        {/* ================= TOP GILDED WOODEN HEADER WITH PROMINENT BACK BUTTON ================= */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#a87236] bg-gradient-to-r from-[#f3d499] via-[#fbedc8] to-[#efd092] px-2.5 py-2 sm:px-4 sm:py-2.5">
+          {/* Prominent Top-Left Back Button (返回上一级) */}
+          <div className="flex min-w-0 items-center gap-2">
+            {mapLevel !== 'country' ? (
+              <button
+                type="button"
+                onClick={handleGoUpLevel}
+                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border-2 border-[#8c4a16] bg-gradient-to-b from-[#fff7dc] to-[#f4d18e] px-2.5 py-1.5 text-xs font-black text-[#451a03] shadow-sm transition hover:brightness-105 active:scale-[0.98] sm:min-h-0 sm:px-3"
+                title="返回上一级地图"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9a3412]" />
+                <span className="truncate">{backButtonLabel}</span>
+              </button>
+            ) : (
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#b48142] bg-[#f7e7c0] px-2.5 py-1.5 text-xs font-black text-[#7c4a21]">
+                <span>🌍</span>
+                <span className="truncate">国家全图 · 最高级</span>
+              </span>
+            )}
+
+            <div className="hidden min-w-0 items-center gap-1.5 text-sm font-black text-[#3b200e] md:flex">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#a87236] bg-[#fff7df]">
+                <Compass className="h-3.5 w-3.5 text-[#9a3412]" />
+              </span>
+              <span className="truncate tracking-wide">{headerTitle}</span>
+            </div>
           </div>
+
+          {/* Right Action Controls (3D Island + Close) */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {onOpen3DIsland && (
               <button
@@ -574,7 +3229,7 @@ export function WorldMapModal({
                 className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border-2 border-indigo-400/90 bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 px-2.5 py-1.5 text-[11px] font-black text-white shadow-sm transition hover:brightness-110 sm:min-h-0 sm:gap-1.5 sm:px-3 sm:text-xs"
               >
                 <span>🌍</span>
-                <span className="sm:hidden">3D 浮空岛</span>
+                <span className="sm:hidden">3D 岛</span>
                 <span className="hidden sm:inline">3D 浮空岛沙盘</span>
                 <span className="hidden rounded bg-amber-300/95 px-1 py-0.5 text-[9px] font-black text-slate-950 sm:inline">
                   3D
@@ -592,945 +3247,303 @@ export function WorldMapModal({
           </div>
         </div>
 
-        {/* Illustrated Antique-Parchment × Bioluminescent-Abyss RPG World Map */}
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#23170f] p-2 sm:p-3">
-          {/* Mobile horizontal pan hint */}
-          <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-bold text-amber-200/85 md:hidden">
-            <span>👈 左右滑动浏览全图，点击地标瞬移 👉</span>
-            <span>{seasonMeta.emoji} {seasonMeta.shortLabel}季</span>
-          </div>
-          <div className="no-scrollbar touch-pan-x-smooth relative overflow-x-auto rounded-xl border-2 border-[#a87236] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] sm:overflow-hidden">
-            <svg
-              viewBox="0 0 860 492"
-              className="block h-auto w-[660px] min-w-[660px] select-none sm:w-full sm:min-w-0"
-              xmlns="http://www.w3.org/2000/svg"
+        {/* ================= INTERACTIVE BREADCRUMB & 4-TIER SCALE SWITCHER SUB-BAR ================= */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#8c5a2b]/70 bg-[#2d1c11] px-3 py-1.5 text-[11px] font-bold text-amber-100 sm:px-4">
+          {/* Clickable Breadcrumb Trail */}
+          <nav className="flex min-w-0 flex-wrap items-center gap-1" aria-label="地图层级路径">
+            <button
+              type="button"
+              onClick={() => goLevel('country')}
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
+                mapLevel === 'country'
+                  ? 'bg-amber-400 text-[#3b200e] font-black shadow-xs'
+                  : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
+              }`}
             >
-              <defs>
-                {/* Seasonal Overland Parchment Sky & Meadow Gradients */}
-                <linearGradient id="wmSky" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={pal.skyTop} />
-                  <stop offset="52%" stopColor={pal.skyMid} />
-                  <stop offset="100%" stopColor={pal.skyBot} />
-                </linearGradient>
-                <linearGradient id="wmMeadow" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={pal.meadowTop} />
-                  <stop offset="100%" stopColor={pal.meadowBot} />
-                </linearGradient>
-                <linearGradient id="wmRiver" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor={pal.waterA} />
-                  <stop offset="100%" stopColor={pal.waterB} />
-                </linearGradient>
-                <linearGradient id="wmOnsenWater" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#67e8f9" />
-                  <stop offset="100%" stopColor="#0891b2" />
-                </linearGradient>
+              <span>🌍</span>
+              <span>绒星联邦</span>
+            </button>
+            <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
+            <button
+              type="button"
+              onClick={() => goLevel('city')}
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
+                mapLevel === 'city'
+                  ? 'bg-amber-400 text-[#3b200e] font-black shadow-xs'
+                  : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
+              }`}
+            >
+              <span>🏙️</span>
+              <span>绒海市</span>
+            </button>
+            <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
+            <button
+              type="button"
+              onClick={() => goLevel('towns')}
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
+                mapLevel === 'towns'
+                  ? 'bg-amber-400 text-[#3b200e] font-black shadow-xs'
+                  : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
+              }`}
+            >
+              <span>🏘️</span>
+              <span>滨海群镇</span>
+            </button>
+            <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
+            <button
+              type="button"
+              onClick={() => goLevel('town_interior', selectedTown)}
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
+                mapLevel === 'town_interior'
+                  ? 'bg-amber-400 text-[#3b200e] font-black shadow-xs'
+                  : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
+              }`}
+            >
+              <span>{selectedTown === 'seaside' ? '🌊' : '🏡'}</span>
+              <span>{selectedTown === 'seaside' ? '潮汐灯塔海滨镇' : '东东绒谷小镇'}</span>
+            </button>
+          </nav>
 
-                {/* Subtle Engraved Parchment Hatching Pattern */}
-                <pattern id="wmParchmentDots" width="16" height="16" patternUnits="userSpaceOnUse">
-                  <circle cx="3" cy="4" r="0.7" fill="#9c7340" opacity="0.14" />
-                  <circle cx="11" cy="12" r="0.6" fill="#9c7340" opacity="0.12" />
-                </pattern>
-
-                {/* Earth Strata & Deep Bioluminescent Cavern Gradients */}
-                <linearGradient id="wmStrata" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#7c4a26" />
-                  <stop offset="38%" stopColor="#4c2d1d" />
-                  <stop offset="100%" stopColor="#261a24" />
-                </linearGradient>
-                <linearGradient id="wmCavernBg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#121433" />
-                  <stop offset="55%" stopColor="#191138" />
-                  <stop offset="100%" stopColor="#080a1a" />
-                </linearGradient>
-                <linearGradient id="wmRuneShaft" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.92" />
-                  <stop offset="50%" stopColor="#a855f7" stopOpacity="0.88" />
-                  <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.96" />
-                </linearGradient>
-                <radialGradient id="wmAbyssGlow" cx="32%" cy="62%" r="48%">
-                  <stop offset="0%" stopColor="#6366f1" stopOpacity="0.34" />
-                  <stop offset="65%" stopColor="#4c1d95" stopOpacity="0.14" />
-                  <stop offset="100%" stopColor="#090b1a" stopOpacity="0" />
-                </radialGradient>
-                <radialGradient id="wmDormGlow" cx="78%" cy="62%" r="40%">
-                  <stop offset="0%" stopColor="#a855f7" stopOpacity="0.28" />
-                  <stop offset="65%" stopColor="#581c87" stopOpacity="0.1" />
-                  <stop offset="100%" stopColor="#090b1a" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="wmFlashlight" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#fef08a" stopOpacity="0.55" />
-                  <stop offset="100%" stopColor="#fef08a" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-
-              {/* ================= LAYER 1: SEASONAL ANTIQUE PARCHMENT OVERLAND ================= */}
-              <rect x="0" y="0" width="860" height="284" fill="url(#wmSky)" />
-              <rect x="0" y="0" width="860" height="284" fill="url(#wmParchmentDots)" />
-
-              {/* Delicate Cartography Grid & Latitude/Longitude Degree Ticks */}
-              <g stroke="#b89157" strokeWidth="0.9" opacity="0.28">
-                <line x1="0" y1="72" x2="860" y2="72" strokeDasharray="4 7" />
-                <line x1="172" y1="0" x2="172" y2="278" strokeDasharray="4 7" />
-                <line x1="344" y1="0" x2="344" y2="278" strokeDasharray="4 7" />
-                <line x1="516" y1="0" x2="516" y2="278" strokeDasharray="4 7" />
-                <line x1="688" y1="0" x2="688" y2="278" strokeDasharray="4 7" />
-              </g>
-              {/* Margin degree ticks */}
-              <g stroke="#8c5a2b" strokeWidth="1" opacity="0.4">
-                {[80, 172, 260, 344, 430, 516, 602, 688, 774].map((tx) => (
-                  <line key={tx} x1={tx} y1="0" x2={tx} y2="6" />
-                ))}
-              </g>
-
-              {/* Golden Sun Emblem + Layered Fluffy Clouds */}
-              <g transform="translate(790, 34)">
-                <circle cx="0" cy="0" r="22" fill="#fde047" opacity="0.22" />
-                <circle cx="0" cy="0" r="14" fill="#fde047" opacity="0.38" />
-                <circle cx="0" cy="0" r="9.5" fill="#facc15" stroke="#ca8a04" strokeWidth="1" />
-                <circle cx="-2" cy="-2" r="4" fill="#fef9c3" />
-              </g>
-              <g fill="#fffdf7" opacity="0.88">
-                <g transform="translate(154, 24)">
-                  <rect x="0" y="5" width="44" height="9" rx="4.5" />
-                  <circle cx="14" cy="5" r="7" />
-                  <circle cx="28" cy="4" r="8.5" />
-                </g>
-                <g transform="translate(410, 18)">
-                  <rect x="0" y="5" width="52" height="10" rx="5" />
-                  <circle cx="16" cy="5" r="8" />
-                  <circle cx="32" cy="4" r="9" />
-                </g>
-                <g transform="translate(652, 26)">
-                  <rect x="0" y="4" width="40" height="8.5" rx="4.2" />
-                  <circle cx="14" cy="4" r="6.5" />
-                  <circle cx="26" cy="4" r="7.5" />
-                </g>
-              </g>
-
-              {/* Two-Layer Alpine Mountain Ridges with Shaded Slopes & Snow Caps */}
-              <polygon
-                points="0,114 48,64 114,98 184,46 254,94 334,54 416,90 498,46 576,88 658,48 738,88 806,58 860,86 860,130 0,130"
-                fill={pal.mtnFar}
-                opacity="0.72"
-              />
-              {/* Shaded right-hand alpine facets */}
-              <polygon points="184,46 218,92 186,98" fill="#1e293b" opacity="0.14" />
-              <polygon points="498,46 534,88 502,94" fill="#1e293b" opacity="0.14" />
-              <polygon points="658,48 694,88 662,94" fill="#1e293b" opacity="0.14" />
-              {/* Crisp alpine snow peaks */}
-              <polygon points="184,46 168,61 178,59 184,64 191,59 200,61" fill={pal.snowCap} opacity="0.92" />
-              <polygon points="334,54 322,66 334,64 346,66" fill={pal.snowCap} opacity="0.82" />
-              <polygon points="498,46 483,61 493,59 499,64 506,59 514,61" fill={pal.snowCap} opacity="0.92" />
-              <polygon points="658,48 644,62 654,60 659,65 666,60 673,62" fill={pal.snowCap} opacity="0.92" />
-              <polygon points="806,58 794,70 806,68 818,70" fill={pal.snowCap} opacity="0.82" />
-
-              {/* Near Foothill Silhouette Ridge */}
-              <path
-                d="M0,116 Q116,92 232,112 T464,104 T696,110 L860,102 L860,284 L0,284 Z"
-                fill="url(#wmMeadow)"
-              />
-              {/* Soft Rolling Contour Band */}
-              <path
-                d="M0,176 Q190,156 410,172 T860,168 L860,284 L0,284 Z"
-                fill={pal.meadowPatch}
-                opacity="0.46"
-              />
-
-              {/* ================= CONNECTED OVERLAND TRAIL (1:1 Through All 6 Landmarks!) ================= */}
-              <path
-                d="M 84 134 C 142 152, 168 124, 218 128 C 276 132, 304 114, 356 122 C 412 130, 444 126, 494 126 C 546 126, 582 114, 632 122 C 686 130, 718 134, 770 134"
-                fill="none"
-                stroke={pal.trailHi}
-                strokeWidth="8"
-                strokeLinecap="round"
-                opacity="0.58"
-              />
-              <path
-                d="M 84 134 C 142 152, 168 124, 218 128 C 276 132, 304 114, 356 122 C 412 130, 444 126, 494 126 C 546 126, 582 114, 632 122 C 686 130, 718 134, 770 134"
-                fill="none"
-                stroke={pal.trailCol}
-                strokeWidth="3.2"
-                strokeDasharray="6 5"
-                strokeLinecap="round"
-                opacity="0.88"
-              />
-
-              {/* ================= LANDMARK 1 (x=84): 绒溪鱼塘 DIORAMA ================= */}
-              <g>
-                {/* Headwater brook tumbling from mountains into pond */}
-                <path
-                  d="M 122 96 Q 98 112 88 128 Q 74 154 94 188 Q 112 216 96 266"
-                  fill="none"
-                  stroke="url(#wmRiver)"
-                  strokeWidth="13"
-                  strokeLinecap="round"
-                  opacity="0.9"
-                />
-                {/* Pond shoreline stone rim & water */}
-                <ellipse cx="86" cy="184" rx="50" ry="23" fill="#64748b" opacity="0.45" />
-                <ellipse cx="86" cy="183" rx="47" ry="20.5" fill={pal.waterB} stroke={pal.isWinter ? '#e0f2fe' : '#0369a1'} strokeWidth="2.4" />
-                <ellipse cx="82" cy="180" rx="34" ry="12" fill={pal.waterA} opacity="0.72" />
-                {/* Winter crystalline ice shelf rim OR Summer lotus & koi */}
-                {pal.isWinter ? (
-                  <path
-                    d="M 43 182 Q 58 168 86 165 Q 112 167 128 180"
-                    fill="none"
-                    stroke="#f0f9ff"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    opacity="0.88"
-                  />
-                ) : (
-                  <>
-                    <ellipse cx="60" cy="184" rx="6" ry="3.2" fill={pal.isAutumn ? '#b45309' : '#22c55e'} />
-                    <circle cx="60" cy="183" r="2.2" fill={pal.isAutumn ? '#dc2626' : '#f472b6'} />
-                  </>
-                )}
-                {/* Tiny animated Koi specks */}
-                <ellipse cx="84" cy="181" rx="4.2" ry="1.8" fill="#fb923c" />
-                <ellipse cx="86" cy="181" rx="1.6" ry="1.2" fill="#ffffff" />
-                <ellipse cx="70" cy="189" rx="3.4" ry="1.5" fill="#facc15" />
-                {/* Miniature wooden pier + glowing lantern */}
-                <rect x="108" y="179" width="24" height="7" rx="1.2" fill="#8b5a2b" stroke="#451a03" strokeWidth="1.1" />
-                <rect x="110" y="170" width="2.2" height="10" fill="#451a03" />
-                <rect x="109" y="167" width="4.4" height="4" rx="1" fill="#fde047" />
-                {/* Miniature weeping willow on pond's left bank */}
-                <g transform="translate(40, 122)">
-                  <rect x="-2.2" y="4" width="4.4" height="14" fill="#6b3e1f" />
-                  {pal.isWinter ? (
-                    <g stroke="#4a2c17" strokeWidth="1.6" strokeLinecap="round">
-                      <line x1="0" y1="6" x2="-9" y2="-3" />
-                      <line x1="0" y1="6" x2="8" y2="-4" />
-                      <line x1="-6" y1="0" x2="-8" y2="8" stroke="#bae6fd" strokeWidth="1.2" />
-                      <line x1="5" y1="0" x2="6" y2="7" stroke="#bae6fd" strokeWidth="1.2" />
-                    </g>
-                  ) : (
-                    <>
-                      <ellipse cx="0" cy="-3" rx="13" ry="8.5" fill={pal.isAutumn ? '#d97706' : pal.treeB} stroke={pal.treeStroke} strokeWidth="1.1" />
-                      <ellipse cx="-2" cy="-5" rx="7" ry="4" fill={pal.isAutumn ? '#fde047' : pal.treeHi} opacity="0.6" />
-                      <line x1="-8" y1="2" x2="-10" y2="14" stroke={pal.isAutumn ? '#f59e0b' : '#4ade80'} strokeWidth="1.4" />
-                      <line x1="7" y1="2" x2="9" y2="14" stroke={pal.isAutumn ? '#f59e0b' : '#4ade80'} strokeWidth="1.4" />
-                    </>
-                  )}
-                </g>
-              </g>
-
-              {/* ================= LANDMARK 2 (x=218): 像素农场 DIORAMA ================= */}
-              <g transform="translate(218, 114)">
-                {/* Miniature Red Gambrel Barn */}
-                <g transform="translate(-32, 0)">
-                  <rect x="-13" y="-12" width="26" height="18" fill="#dc2626" stroke="#450a0a" strokeWidth="1.3" />
-                  <polygon points="-16,-12 -9,-21 9,-21 16,-12" fill={pal.isWinter ? '#f8fafc' : '#991b1b'} stroke="#450a0a" strokeWidth="1.2" />
-                  <rect x="-5" y="-4" width="10" height="10" fill="#7f1d1d" stroke="#fef2f2" strokeWidth="1" />
-                  <line x1="-5" y1="-4" x2="5" y2="6" stroke="#fef2f2" strokeWidth="0.9" />
-                  <line x1="5" y1="-4" x2="-5" y2="6" stroke="#fef2f2" strokeWidth="0.9" />
-                </g>
-                {/* Miniature Dutch Windmill with softly rotating sails! */}
-                <g transform="translate(26, -2)">
-                  <polygon points="-6,8 -4,-14 4,-14 6,8" fill="#d9a066" stroke="#593318" strokeWidth="1.2" />
-                  <polygon points="-6,-14 0,-20 6,-14" fill={pal.isWinter ? '#f8fafc' : '#9a3412'} stroke="#451a03" strokeWidth="1" />
-                  <g transform="translate(0, -12)">
-                    <g stroke="#593318" strokeWidth="1.8" strokeLinecap="round">
-                      <line x1="-11" y1="-11" x2="11" y2="11" />
-                      <line x1="11" y1="-11" x2="-11" y2="11" />
-                      <animateTransform
-                        attributeName="transform"
-                        type="rotate"
-                        from="0 0 0"
-                        to="360 0 0"
-                        dur="14s"
-                        repeatCount="indefinite"
-                      />
-                    </g>
-                    <circle cx="0" cy="0" r="2.2" fill="#fef3c7" stroke="#593318" strokeWidth="1" />
-                  </g>
-                </g>
-                {/* Furrowed Crop Field below Farm Pin */}
-                <g transform="translate(-44, 54)">
-                  <rect x="0" y="0" width="88" height="28" rx="4" fill="#8b5a2b" stroke={pal.isWinter ? '#e2e8f0' : '#451a03'} strokeWidth="1.5" />
-                  <line x1="6" y1="7" x2="82" y2="7" stroke="#4ade80" strokeWidth="2.8" strokeDasharray="7 4" />
-                  <line x1="6" y1="14" x2="82" y2="14" stroke="#facc15" strokeWidth="2.8" strokeDasharray="7 4" />
-                  <line x1="6" y1="21" x2="82" y2="21" stroke="#fb7185" strokeWidth="2.8" strokeDasharray="7 4" />
-                </g>
-              </g>
-
-              {/* ================= LANDMARK 3 (x=356): 小屋庭院 DIORAMA ================= */}
-              <g transform="translate(356, 102)">
-                {/* Chimney + rising animated cozy smoke puffs */}
-                <rect x="13" y="-22" width="7" height="14" fill="#8c5242" stroke="#2b1812" strokeWidth="1" />
-                <circle cx="17" cy="-27" r="3" fill="#ffffff" opacity="0.72">
-                  <animate attributeName="cy" values="-26;-36;-26" dur="3.2s" repeatCount="indefinite" />
-                  <animate attributeName="opacity" values="0.75;0.12;0.75" dur="3.2s" repeatCount="indefinite" />
-                </circle>
-                <circle cx="22" cy="-33" r="3.8" fill="#ffffff" opacity="0.5">
-                  <animate attributeName="cy" values="-31;-43;-31" dur="3.8s" repeatCount="indefinite" />
-                  <animate attributeName="opacity" values="0.55;0.05;0.55" dur="3.8s" repeatCount="indefinite" />
-                </circle>
-                {/* Cozy Timber Cottage */}
-                <rect x="-24" y="-6" width="48" height="24" rx="1.5" fill="#d3965c" stroke="#451a03" strokeWidth="1.5" />
-                <polygon points="-30,-6 0,-27 30,-6" fill={pal.isWinter ? '#f8fafc' : '#b8533d'} stroke="#451a03" strokeWidth="1.5" />
-                {!pal.isWinter && (
-                  <polygon points="-24,-8 0,-24 24,-8" fill="#c9654d" opacity="0.45" />
-                )}
-                {/* Warm lit windows & wooden door */}
-                <rect x="-5.5" y="4" width="11" height="14" rx="1" fill="#7c4223" stroke="#451a03" strokeWidth="1.1" />
-                <circle cx="3" cy="11" r="1.2" fill="#facc15" />
-                <rect x="-18" y="0" width="8.5" height="8.5" rx="1" fill="#fde047" stroke="#451a03" strokeWidth="1" />
-                <rect x="9.5" y="0" width="8.5" height="8.5" rx="1" fill="#fde047" stroke="#451a03" strokeWidth="1" />
-                {/* Miniature Apple Tree beside Cabin */}
-                <g transform="translate(36, 4)">
-                  <rect x="-2" y="2" width="4" height="11" fill="#6b3e1f" />
-                  <circle cx="0" cy="-3" r="10" fill={pal.treeB} stroke={pal.treeStroke} strokeWidth="1.1" />
-                  <circle cx="-3" cy="-5" r="2" fill={pal.isWinter ? '#ffffff' : pal.isSpring ? '#fbcfe8' : '#ef4444'} />
-                  <circle cx="4" cy="-1" r="2" fill={pal.isWinter ? '#ffffff' : pal.isSpring ? '#f9a8d4' : '#ef4444'} />
-                </g>
-              </g>
-
-              {/* ================= LANDMARK 4 (x=494): 森林车站 DIORAMA ================= */}
-              <g transform="translate(494, 110)">
-                {/* Railway Track Embankment */}
-                <path d="M -52 10 Q 0 2 52 10" fill="none" stroke="#57534e" strokeWidth="6" strokeLinecap="round" />
-                <path d="M -52 10 Q 0 2 52 10" fill="none" stroke="#e7e5e4" strokeWidth="2" strokeDasharray="5 5" />
-                {/* Cobalt-Roofed Forest Station House */}
-                <rect x="-24" y="-8" width="48" height="17" rx="1" fill="#d9a870" stroke="#451a03" strokeWidth="1.4" />
-                <polygon points="-28,-8 0,-21 28,-8" fill={pal.isWinter ? '#f1f5f9' : '#1d4ed8'} stroke="#0f172a" strokeWidth="1.3" />
-                <rect x="-12" y="-5" width="24" height="6" rx="1" fill="#ffffff" stroke="#1e3a8a" strokeWidth="0.8" />
-                {/* Semaphore Signal Post */}
-                <rect x="31" y="-16" width="2.2" height="24" fill="#334155" />
-                <circle cx="32.1" cy="-14" r="2.8" fill="#4ade80">
-                  <animate attributeName="opacity" values="1;0.35;1" dur="2.2s" repeatCount="indefinite" />
-                </circle>
-              </g>
-
-              {/* ================= LANDMARK 5 (x=632): 樱花温泉 DIORAMA (NEW!) ================= */}
-              <g transform="translate(632, 106)">
-                {/* Seasonal Sakura / Hazakura / Momiji / Snow-Onsen Trees flanking bath! */}
-                <g transform="translate(-32, -4)">
-                  <rect x="-2.2" y="2" width="4.4" height="12" fill="#593318" />
-                  <circle cx="0" cy="-4" r="10.5" fill={pal.onsenTreeA} stroke="#3b1d12" strokeWidth="1.1" />
-                  <circle cx="-3" cy="-6" r="5" fill={pal.onsenTreeB} opacity="0.85" />
-                  <circle cx="4" cy="-3" r="2.2" fill={pal.onsenTreeHi} />
-                </g>
-                <g transform="translate(32, -4)">
-                  <rect x="-2.2" y="2" width="4.4" height="12" fill="#593318" />
-                  <circle cx="0" cy="-4" r="9.5" fill={pal.onsenTreeA} stroke="#3b1d12" strokeWidth="1.1" />
-                  <circle cx="2" cy="-6" r="4.5" fill={pal.onsenTreeB} opacity="0.85" />
-                </g>
-                {/* Bamboo Privacy Fence + Warm Glowing Lanterns */}
-                <rect x="-22" y="-12" width="44" height="11" rx="1.5" fill={pal.isWinter ? '#475569' : '#15803d'} stroke="#14532d" strokeWidth="1" />
-                {pal.isWinter && <rect x="-22" y="-13" width="44" height="2.8" rx="1" fill="#ffffff" />}
-                <circle cx="-12" cy="-9" r="2.6" fill="#fb923c" />
-                <circle cx="0" cy="-9" r="2.6" fill="#fde047" />
-                <circle cx="12" cy="-9" r="2.6" fill="#fb923c" />
-                {/* Steaming Turquoise Onsen Pool */}
-                <ellipse cx="0" cy="7" rx="26" ry="11" fill="#64748b" stroke={pal.isWinter ? '#ffffff' : '#334155'} strokeWidth="2.2" />
-                <ellipse cx="0" cy="7" rx="22" ry="8" fill="url(#wmOnsenWater)" />
-                {/* Tiny yellow rubber duck / winter yuzu */}
-                <circle cx="-7" cy="7" r="2.1" fill="#facc15" />
-                {/* Rising animated hot-spring steam wisps */}
-                <path d="M -8 2 Q -10 -4 -6 -8" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.72">
-                  <animate attributeName="opacity" values="0.75;0.18;0.75" dur="2.6s" repeatCount="indefinite" />
-                </path>
-                <path d="M 6 3 Q 9 -3 5 -9" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.65">
-                  <animate attributeName="opacity" values="0.2;0.8;0.2" dur="2.9s" repeatCount="indefinite" />
-                </path>
-              </g>
-
-              {/* ================= LANDMARK 6 (x=770): 福瑞夜市 DIORAMA (NEW!) ================= */}
-              <g transform="translate(770, 114)">
-                {/* Festooned Glowing Lantern Garland */}
-                <path d="M -42 -18 Q 0 -10 42 -18" fill="none" stroke="#78350f" strokeWidth="1.3" />
-                {[-28, -14, 0, 14, 28].map((lx, i) => (
-                  <circle key={lx} cx={lx} cy={-15 + Math.abs(i - 2) * -0.8} r="3" fill={i % 2 === 0 ? '#ef4444' : '#facc15'} />
-                ))}
-                {/* Stall 1: Crimson Fox Ramen Stall */}
-                <rect x="-40" y="-4" width="24" height="17" fill="#7c2d12" stroke="#291002" strokeWidth="1.2" />
-                <polygon points="-43,-4 -28,-13 -13,-4" fill={pal.isWinter ? '#f8fafc' : '#dc2626'} stroke="#450a0a" strokeWidth="1.1" />
-                <rect x="-36" y="1" width="16" height="6" fill="#fef08a" opacity="0.9" />
-                {/* Stall 2: Pastel Gachapon Boutique */}
-                <rect x="-12" y="-6" width="24" height="19" fill="#581c87" stroke="#2e1065" strokeWidth="1.2" />
-                <polygon points="-15,-6 0,-14 15,-6" fill={pal.isWinter ? '#f8fafc' : '#ec4899'} stroke="#831843" strokeWidth="1.1" />
-                <circle cx="-4" cy="3" r="3" fill="#38bdf8" />
-                <circle cx="4" cy="3" r="3" fill="#facc15" />
-                {/* Stall 3: Cyber Arcade Corner */}
-                <rect x="16" y="-4" width="24" height="17" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.2" />
-                <rect x="15" y="-9" width="26" height="5" rx="1" fill={pal.isWinter ? '#f1f5f9' : '#06b6d4'} />
-                <rect x="20" y="1" width="16" height="6" fill="#e879f9" opacity="0.85" />
-              </g>
-
-              {/* Scattered Seasonal Pine / Maple / Sakura Accent Trees */}
-              {[
-                [26, 152],
-                [154, 122],
-                [288, 118],
-                [428, 122],
-                [564, 120],
-                [704, 124],
-                [832, 134],
-              ].map(([tx, ty], idx) => (
-                <g key={idx} transform={`translate(${tx}, ${ty})`}>
-                  <rect x="-2" y="4" width="4" height="8" fill="#593318" />
-                  <polygon points="0,-14 -10,4 10,4" fill={idx % 2 === 0 ? pal.treeA : pal.treeB} stroke={pal.treeStroke} strokeWidth="1" />
-                  <polygon points="0,-20 -7,-4 7,-4" fill={idx % 2 === 0 ? pal.treeB : pal.treeHi} opacity="0.92" />
-                  {pal.isWinter && <polygon points="0,-20 -5,-10 5,-10" fill="#ffffff" />}
-                </g>
-              ))}
-
-              {/* Ornate 8-Point Gilded Cartographer's Compass Rose (Top Left) */}
-              <g transform="translate(46, 44)">
-                <circle cx="0" cy="0" r="24" fill="#fcf3dc" stroke="#8c5a2b" strokeWidth="2.2" />
-                <circle cx="0" cy="0" r="19.5" fill="none" stroke="#c89454" strokeWidth="1" strokeDasharray="2.5 2" />
-                {/* Minor diagonal points */}
-                <polygon points="-10,-10 -2,-5 -5,-2" fill="#b45309" opacity="0.7" />
-                <polygon points="10,-10 5,-2 2,-5" fill="#b45309" opacity="0.7" />
-                <polygon points="-10,10 -5,2 -2,5" fill="#b45309" opacity="0.7" />
-                <polygon points="10,10 2,5 5,2" fill="#b45309" opacity="0.7" />
-                {/* Major N/S/E/W compass needles */}
-                <polygon points="0,-17 4.2,-3 0,-6.5 -4.2,-3" fill="#dc2626" />
-                <polygon points="0,17 4.2,3 0,6.5 -4.2,3" fill="#593318" />
-                <polygon points="-17,0 -3,-4.2 -6.5,0 -3,4.2" fill="#593318" />
-                <polygon points="17,0 3,-4.2 6.5,0 3,4.2" fill="#593318" />
-                <circle cx="0" cy="0" r="3" fill="#facc15" stroke="#593318" strokeWidth="1" />
-                <text x="0" y="-26.5" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#7c2d12">N</text>
-              </g>
-
-              {/* Engraved Overland Region Scroll Banner */}
-              <g transform="translate(82, 20)">
-                <rect x="0" y="0" width="218" height="24" rx="7" fill="#4f2c14" stroke="#c89454" strokeWidth="1.4" opacity="0.92" />
-                <text x="109" y="15.5" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#fef3c7">
-                  {seasonMeta.emoji} 地上世界 · 绒谷四季漫游步道
-                </text>
-              </g>
-
-              {/* ================= CABIN 4-ROOM ARCHITECTURAL INSET PANEL ================= */}
-              {/* Crisp brass connector descending directly from 小屋庭院 (x=356) into Cabin Inset! */}
-              <path
-                d="M 356 158 L 356 196"
-                fill="none"
-                stroke="#b45309"
-                strokeWidth="3"
-                strokeDasharray="4 3.5"
-              />
-              <circle cx="356" cy="196" r="3.5" fill="#f59e0b" stroke="#451a03" strokeWidth="1" />
-
-              <g>
-                <rect
-                  x="278"
-                  y="194"
-                  width="530"
-                  height="74"
-                  rx="12"
-                  fill="#fdf5df"
-                  fillOpacity="0.96"
-                  stroke="#8c5a2b"
-                  strokeWidth="2.2"
-                />
-                <rect
-                  x="282"
-                  y="198"
-                  width="522"
-                  height="66"
-                  rx="9"
-                  fill="none"
-                  stroke="#d4a66a"
-                  strokeWidth="1.2"
-                  strokeDasharray="4 3"
-                />
-                {/* Inset Header Pill */}
-                <rect x="292" y="185" width="166" height="18" rx="6" fill="#6b3e1e" stroke="#e5b979" strokeWidth="1" />
-                <text x="375" y="197.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#fef3c7">
-                  🏡 东东的小屋 · 室内四厅
-                </text>
-                {/* Connecting indoor corridor arrows */}
-                <line x1="400" y1="235" x2="416" y2="235" stroke="#8c5a2b" strokeWidth="2.4" strokeDasharray="3 3" />
-                <line x1="528" y1="235" x2="544" y2="235" stroke="#8c5a2b" strokeWidth="2.4" strokeDasharray="3 3" />
-                <line x1="656" y1="235" x2="672" y2="235" stroke="#ec4899" strokeWidth="2.4" strokeDasharray="3 3" />
-              </g>
-
-              {/* Render All 6 Outdoor & 3 Indoor Interactive Pins */}
-              {OUTDOOR_PINS.map(renderOverlandPin)}
-              {INDOOR_PINS.map(renderIndoorPin)}
-
-              {/* ================= LAYER 2: GEOLOGICAL EARTH STRATA CROSS-SECTION ================= */}
-              <rect x="0" y="278" width="860" height="22" fill="url(#wmStrata)" />
-              <line x1="0" y1="278" x2="860" y2="278" stroke={pal.isWinter ? '#cbd5e1' : '#3f6212'} strokeWidth="2.5" />
-              {/* Embedded bedrock stones & glowing ore flecks */}
-              {[34, 114, 198, 286, 464, 578, 682, 784].map((sx, idx) => (
-                <g key={idx}>
-                  <rect
-                    x={sx}
-                    y={284 + (idx % 2) * 4}
-                    width={28}
-                    height={7}
-                    rx={2.5}
-                    fill={idx % 2 === 0 ? '#57534e' : '#44403c'}
-                  />
-                  {idx % 3 === 1 && <circle cx={sx + 14} cy={288} r={2} fill="#38bdf8" opacity="0.85" />}
-                </g>
-              ))}
-
-              {/* ================= LAYER 3: DEEP INDIGO ABYSS & MIDNIGHT DORMITORY ================= */}
-              <rect x="0" y="298" width="860" height="194" fill="url(#wmCavernBg)" />
-              <rect x="0" y="298" width="860" height="194" fill="url(#wmAbyssGlow)" />
-              <rect x="0" y="298" width="860" height="194" fill="url(#wmDormGlow)" />
-
-              {/* Cavern Ceiling Stalactites */}
-              <polygon
-                points="0,298 34,322 66,298 106,316 140,298 258,298 286,320 314,298 556,298 588,320 620,298 684,316 720,298 776,324 818,298 860,314 860,298"
-                fill="#1e1b4b"
-              />
-
-              {/* Secondary faint fissure from Pond */}
-              <path
-                d="M 94 204 Q 100 278 164 340"
-                fill="none"
-                stroke="#38bdf8"
-                strokeWidth="2"
-                strokeDasharray="4 5"
-                opacity="0.4"
-              />
-
-              {/* Glowing Vertical Rune Shaft descending from 一楼客厅 (x=382) into 福瑞的地牢冒险 */}
-              <g>
-                <rect x="371" y="252" width="22" height="72" fill="#090d1f" opacity="0.9" />
-                <rect x="375" y="254" width="14" height="70" fill="url(#wmRuneShaft)" opacity="0.34">
-                  <animate attributeName="opacity" values="0.22;0.58;0.22" dur="2.2s" repeatCount="indefinite" />
-                </rect>
-                <line x1="382" y1="254" x2="382" y2="322" stroke="#67e8f9" strokeWidth="2.4" strokeDasharray="5 4" />
-                <circle cx="382" cy="264" r="3.4" fill="#e0f2fe">
-                  <animate attributeName="cy" values="258;318;258" dur="2.4s" repeatCount="indefinite" />
-                </circle>
-                <rect x="318" y="276" width="128" height="17" rx="5.5" fill="#171940" stroke="#38bdf8" strokeWidth="1.2" />
-                <text x="382" y="288" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#bae6fd">
-                  🕳️ 客厅秘道 · 深渊竖井
-                </text>
-              </g>
-
-              {/* Glowing Moonlight Stairway from 二楼阁楼 404门 (x=516) into 躺平发育·猛鬼宿舍 */}
-              <path
-                d="M 516 252 C 516 278, 560 286, 594 316"
-                fill="none"
-                stroke="#c084fc"
-                strokeWidth="2.5"
-                strokeDasharray="4 4"
-                opacity="0.88"
-              />
-              <rect x="526" y="276" width="108" height="17" rx="5.5" fill="#231042" stroke="#c084fc" strokeWidth="1.2" />
-              <text x="580" y="288" textAnchor="middle" fontSize="9" fontWeight="900" fill="#f3e8ff">
-                🚪 阁楼诡异 404 门
-              </text>
-
-              {/* Glowing Cavern Crystal Clusters & Floating Soul Motes */}
-              <g>
-                <polygon points="10,486 18,450 28,486" fill="#a855f7" opacity="0.65" />
-                <polygon points="834,486 844,448 854,486" fill="#38bdf8" opacity="0.6" />
-                {[68, 168, 314, 496, 678, 816].map((mx, idx) => (
-                  <circle
-                    key={idx}
-                    cx={mx}
-                    cy={318 + (idx % 3) * 52}
-                    r={idx % 2 === 0 ? 2.4 : 1.7}
-                    fill={idx % 2 === 0 ? '#67e8f9' : '#d8b4fe'}
-                    opacity="0.7"
-                  >
-                    <animate
-                      attributeName="opacity"
-                      values="0.2;0.95;0.2"
-                      dur={`${1.9 + idx * 0.3}s`}
-                      repeatCount="indefinite"
-                    />
-                  </circle>
-                ))}
-              </g>
-
-              {/* ================= LEFT REALM CARD: 🐾 福瑞的地牢冒险 ================= */}
-              <g
-                onClick={() => handleGo('dungeon')}
-                onMouseEnter={() => setHoveredZone('dungeon')}
-                onMouseLeave={() => setHoveredZone(null)}
-                className="cursor-pointer"
-                role="button"
-                aria-label="福瑞的地牢冒险"
-              >
-                {isDungeonCurrent && (
-                  <rect x="18" y="312" width="484" height="164" rx="16" fill="none" stroke="#22d3ee" strokeWidth="3">
-                    <animate attributeName="opacity" values="0.95;0.25;0.95" dur="1.8s" repeatCount="indefinite" />
-                  </rect>
-                )}
-
-                <rect
-                  x="22"
-                  y="316"
-                  width="476"
-                  height="156"
-                  rx="14"
-                  fill={isDungeonHovered ? '#1c1a48' : '#111231'}
-                  fillOpacity="0.95"
-                  stroke={isDungeonCurrent ? '#38bdf8' : isDungeonHovered ? '#c084fc' : '#4f46e5'}
-                  strokeWidth={isDungeonCurrent || isDungeonHovered ? 2.4 : 1.7}
-                />
-                {/* Ornate inner corner brackets */}
-                <rect x="27" y="321" width="466" height="146" rx="10" fill="none" stroke="#6366f1" strokeWidth="0.8" opacity="0.45" />
-
-                <text x="38" y="340" fontSize="14" fontWeight="900" fill="#e0f2fe">
-                  🐾 福瑞的地牢冒险
-                </text>
-                <text x="172" y="339.5" fontSize="9.8" fontWeight="700" fill="#a5b4fc">
-                  5职业 · 24生态 · 504武器 · 480怪
-                </text>
-
-                <g transform="translate(436, 334)">
-                  <rect
-                    x="-48"
-                    y="-10.5"
-                    width="96"
-                    height="21"
-                    rx="6.5"
-                    fill={isDungeonCurrent ? '#0284c7' : isDungeonHovered ? '#7c3aed' : '#312e81'}
-                    stroke={isDungeonCurrent ? '#bae6fd' : '#a78bfa'}
-                    strokeWidth="1.3"
-                  />
-                  <text x="0" y="3.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#ffffff">
-                    {isDungeonCurrent ? '📍 深渊探险中' : '✨ 点击下潜'}
-                  </text>
-                </g>
-
-                {/* 3-Stage Roguelike Progression Flow */}
-                <g stroke="#6366f1" strokeWidth="2.2">
-                  <line x1="174" y1="380" x2="192" y2="380" />
-                  <polygon points="192,380 186,376 186,384" fill="#818cf8" />
-                  <line x1="328" y1="380" x2="346" y2="380" />
-                  <polygon points="346,380 340,376 340,384" fill="#fb7185" />
-                </g>
-
-                {DUNGEON_STAGES.map((st) => (
-                  <g key={st.id}>
-                    <rect
-                      x={st.x}
-                      y={354}
-                      width={st.w}
-                      height={52}
-                      rx={9}
-                      fill={st.bg}
-                      stroke={st.accent}
-                      strokeWidth="1.6"
-                    />
-                    <text x={st.x + st.w / 2} y={371} textAnchor="middle" fontSize="11" fontWeight="900" fill="#f8fafc">
-                      {st.title}
-                    </text>
-                    <text x={st.x + st.w / 2} y={385} textAnchor="middle" fontSize="9.5" fontWeight="800" fill={st.accent}>
-                      {st.floor}
-                    </text>
-                    <text x={st.x + st.w / 2} y={398} textAnchor="middle" fontSize="8.6" fontWeight="700" fill="#cbd5e1">
-                      {st.sub}
-                    </text>
-                  </g>
-                ))}
-
-                {/* 4 Mastery Pills */}
-                <g transform="translate(38, 418)">
-                  <rect x="0" y="0" width="104" height="34" rx="7" fill="#172554" stroke="#38bdf8" strokeWidth="1.1" />
-                  <text x="52" y="14" textAnchor="middle" fontSize="9.4" fontWeight="900" fill="#bae6fd">⚔️ 5大职业</text>
-                  <text x="52" y="27" textAnchor="middle" fontSize="8.2" fontWeight="700" fill="#7dd3fc">含学生·召唤</text>
-
-                  <rect x="114" y="0" width="110" height="34" rx="7" fill="#2e1065" stroke="#c084fc" strokeWidth="1.1" />
-                  <text x="169" y="14" textAnchor="middle" fontSize="9.4" fontWeight="900" fill="#f3e8ff">🏛️ 立体多房</text>
-                  <text x="169" y="27" textAnchor="middle" fontSize="8.2" fontWeight="700" fill="#d8b4fe">随机构筑地牢</text>
-
-                  <rect x="234" y="0" width="104" height="34" rx="7" fill="#431407" stroke="#fb923c" strokeWidth="1.1" />
-                  <text x="286" y="14" textAnchor="middle" fontSize="9.4" fontWeight="900" fill="#ffedd5">🔥 绒锋试炼</text>
-                  <text x="286" y="27" textAnchor="middle" fontSize="8.2" fontWeight="700" fill="#fdba74">独立跑酷副本</text>
-
-                  <rect
-                    x="348"
-                    y="0"
-                    width="96"
-                    height="34"
-                    rx="7"
-                    fill={hollowSave.bossDefeated ? '#451a03' : '#1e1b4b'}
-                    stroke={hollowSave.bossDefeated ? '#facc15' : '#818cf8'}
-                    strokeWidth="1.2"
-                  />
-                  <text
-                    x="396"
-                    y="14"
-                    textAnchor="middle"
-                    fontSize="9.4"
-                    fontWeight="900"
-                    fill={hollowSave.bossDefeated ? '#fef08a' : '#e0e7ff'}
-                  >
-                    {hollowSave.bossDefeated ? '🏆 征服深渊' : '🎵 120首BGM'}
-                  </text>
-                  <text
-                    x="396"
-                    y="27"
-                    textAnchor="middle"
-                    fontSize="8.2"
-                    fontWeight="700"
-                    fill={hollowSave.bossDefeated ? '#fde047' : '#a5b4fc'}
-                  >
-                    {hollowSave.bossDefeated ? '王者徽章达成' : '25种实乐器'}
-                  </text>
-                </g>
-              </g>
-
-              {/* ================= RIGHT REALM CARD: 🌙 躺平发育 · 猛鬼宿舍 ================= */}
-              <g
-                onClick={() => handleGo('dorm')}
-                onMouseEnter={() => setHoveredZone('dorm')}
-                onMouseLeave={() => setHoveredZone(null)}
-                className="cursor-pointer"
-                role="button"
-                aria-label="躺平发育·猛鬼宿舍"
-              >
-                {isDormCurrent && (
-                  <rect x="508" y="312" width="334" height="164" rx="16" fill="none" stroke="#f59e0b" strokeWidth="3">
-                    <animate attributeName="opacity" values="0.95;0.25;0.95" dur="1.8s" repeatCount="indefinite" />
-                  </rect>
-                )}
-
-                <rect
-                  x="512"
-                  y="316"
-                  width="326"
-                  height="156"
-                  rx="14"
-                  fill={isDormHovered ? '#28154a' : '#170e2e'}
-                  fillOpacity="0.95"
-                  stroke={isDormCurrent ? '#fbbf24' : isDormHovered ? '#e879f9' : '#7c3aed'}
-                  strokeWidth={isDormCurrent || isDormHovered ? 2.4 : 1.7}
-                />
-                <rect x="517" y="321" width="316" height="146" rx="10" fill="none" stroke="#a855f7" strokeWidth="0.8" opacity="0.4" />
-
-                <text x="528" y="340" fontSize="14" fontWeight="900" fill="#fef3c7">
-                  🌙 躺平发育·猛鬼宿舍
-                </text>
-                <g transform="translate(780, 334)">
-                  <rect
-                    x="-44"
-                    y="-10.5"
-                    width="88"
-                    height="21"
-                    rx="6.5"
-                    fill={isDormCurrent ? '#d97706' : isDormHovered ? '#9333ea' : '#4c1d95'}
-                    stroke={isDormCurrent ? '#fef08a' : '#e879f9'}
-                    strokeWidth="1.3"
-                  />
-                  <text x="0" y="3.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#ffffff">
-                    {isDormCurrent ? '📍 宿管守夜中' : '🛏️ 进屋躺平'}
-                  </text>
-                </g>
-
-                {/* Animated Haunted Dormitory Mini-Illustration with Sweeping Flashlight Cone! */}
-                <g transform="translate(528, 352)">
-                  <rect x="0" y="0" width="122" height="62" rx="9" fill="#0b071b" stroke="#6d28d9" strokeWidth="1.3" />
-                  {/* Crescent Moon + Twinkling Stars */}
-                  <circle cx="104" cy="14" r="7" fill="#fef08a" />
-                  <circle cx="107" cy="12" r="5.8" fill="#0b071b" />
-                  <circle cx="14" cy="11" r="1.2" fill="#e0f2fe" />
-                  <circle cx="88" cy="10" r="1.1" fill="#fde68a" />
-                  {/* Sweeping Golden Flashlight Beam across dark dorm! */}
-                  <g transform="translate(46, 52)">
-                    <polygon points="0,0 44,-14 44,6" fill="url(#wmFlashlight)">
-                      <animateTransform
-                        attributeName="transform"
-                        type="rotate"
-                        values="-22 0 0; 10 0 0; -22 0 0"
-                        dur="3.8s"
-                        repeatCount="indefinite"
-                      />
-                    </polygon>
-                  </g>
-                  {/* Haunted Dorm Silhouette */}
-                  <polygon points="10,24 48,9 86,24" fill="#4c1d95" stroke="#a78bfa" strokeWidth="1.1" />
-                  <rect x="14" y="24" width="68" height="33" fill="#2e1065" stroke="#7c3aed" strokeWidth="1.2" />
-                  {/* Warm Lit Dorm Windows */}
-                  <rect x="20" y="29" width="10" height="8" rx="1" fill="#fde047" />
-                  <rect x="36" y="29" width="10" height="8" rx="1" fill="#fb923c" />
-                  <rect x="52" y="29" width="10" height="8" rx="1" fill="#fde047" />
-                  <rect x="68" y="29" width="8" height="8" rx="1" fill="#38bdf8" />
-                  <rect x="20" y="42" width="10" height="8" rx="1" fill="#fde047" />
-                  <rect x="68" y="42" width="8" height="8" rx="1" fill="#fde047" />
-                  {/* Door + Pulsing Blood Fountain */}
-                  <rect x="42" y="42" width="12" height="15" rx="1" fill="#78350f" stroke="#fbbf24" strokeWidth="1" />
-                  <circle cx="104" cy="46" r="8" fill="#7f1d1d" stroke="#f43f5e" strokeWidth="1.3" />
-                  <circle cx="104" cy="46" r="3.2" fill="#fb7185">
-                    <animate attributeName="r" values="2.6;4.2;2.6" dur="2s" repeatCount="indefinite" />
-                  </circle>
-                </g>
-
-                {/* Persistent Dorm Stats Panel */}
-                <g transform="translate(658, 352)">
-                  <rect x="0" y="0" width="166" height="62" rx="9" fill="#120b27" stroke="#5b21b6" strokeWidth="1.2" />
-                  <text x="11" y="18" fontSize="9.8" fontWeight="900" fill="#fde68a">
-                    🍯 蜜罐币：{dormSave.honeyCoins}
-                  </text>
-                  <text x="11" y="36" fontSize="9.8" fontWeight="800" fill="#86efac">
-                    🏆 守夜胜场：{dormSave.wins}
-                  </text>
-                  <text x="11" y="53" fontSize="9.8" fontWeight="800" fill="#f0abfc">
-                    🔥 无尽最高：第 {dormSave.bestWave} 波
-                  </text>
-                </g>
-
-                {/* Updated Accurate 3 Feature Badges */}
-                <g transform="translate(528, 424)">
-                  <rect x="0" y="0" width="96" height="28" rx="7" fill="#2e1065" stroke="#a855f7" strokeWidth="1.1" />
-                  <text x="48" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#f3e8ff">🔦 熄灯手电探房</text>
-
-                  <rect x="102" y="0" width="96" height="28" rx="7" fill="#082f49" stroke="#38bdf8" strokeWidth="1.1" />
-                  <text x="150" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#bae6fd">⚡ 15种福瑞炮台</text>
-
-                  <rect x="204" y="0" width="92" height="28" rx="7" fill="#4c0519" stroke="#f43f5e" strokeWidth="1.1" />
-                  <text x="250" y="17.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#ffe4e6">🏛️ 3大图·切视角</text>
-                </g>
-              </g>
-
-              {/* ================= ANTIQUE GILDED CARTOGRAPHER BORDER & CORNER FILIGREE ================= */}
-              <rect
-                x="5"
-                y="5"
-                width="850"
-                height="482"
-                rx="9"
-                fill="none"
-                stroke="#b88446"
-                strokeWidth="1.6"
-                opacity="0.55"
-                pointerEvents="none"
-              />
-              {/* 4 Ornate Brass Corner Medallions */}
-              {[
-                [12, 12],
-                [848, 12],
-                [12, 480],
-                [848, 480],
-              ].map(([cx, cy], idx) => (
-                <g key={idx} transform={`translate(${cx}, ${cy})`} pointerEvents="none">
-                  <circle cx="0" cy="0" r="4.5" fill="#d9a05b" stroke="#593318" strokeWidth="1.2" />
-                  <circle cx="0" cy="0" r="1.8" fill="#fef3c7" />
-                </g>
-              ))}
-            </svg>
-          </div>
-
-          {/* Mobile Quick-Jump Pills for all 11 zones (< 768px) */}
-          <div className="mt-2.5 space-y-2 rounded-xl border border-[#8c5a2b]/60 bg-[#2f1f14]/90 p-2.5 md:hidden">
-            <div>
-              <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
-                🌿 户外 6 大场景 · 一键瞬移
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {OUTDOOR_PINS.map((pin) => {
-                  const active = currentZone === pin.id;
-                  return (
-                    <button
-                      key={pin.id}
-                      type="button"
-                      onClick={() => handleGo(pin.id)}
-                      className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 text-xs font-black transition-all ${
-                        active
-                          ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-sm'
-                          : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
-                      }`}
-                    >
-                      <span>{pin.emoji}</span>
-                      <span className="truncate">{pin.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
-                🏡 室内四厅 & 地下秘境
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {INDOOR_PINS.map((pin) => {
-                  const active = currentZone === pin.id;
-                  const isArcadePin = pin.id === 'arcade';
-                  return (
-                    <button
-                      key={pin.id}
-                      type="button"
-                      onClick={() => handleGo(pin.id)}
-                      className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 text-xs font-black transition-all ${
-                        active
-                          ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-sm'
-                          : isArcadePin
-                            ? 'border-fuchsia-400/80 bg-[#231042] text-amber-200 active:scale-[0.98]'
-                            : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
-                      }`}
-                    >
-                      <span>{pin.emoji}</span>
-                      <span className="truncate">{pin.label}</span>
-                    </button>
-                  );
-                })}
+          {/* 4-Tier Scale Switcher Pills */}
+          <div className="hidden items-center gap-1 rounded-lg border border-[#8c5a2b]/60 bg-[#1d120a] p-0.5 sm:flex">
+            {(
+              [
+                { id: 'country', label: '国家' },
+                { id: 'city', label: '城市' },
+                { id: 'towns', label: '小镇' },
+                { id: 'town_interior', label: '内部' },
+              ] as const
+            ).map((tier) => {
+              const active = mapLevel === tier.id;
+              return (
                 <button
+                  key={tier.id}
                   type="button"
-                  onClick={() => handleGo('dungeon')}
-                  className={`col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-all ${
-                    isDungeonCurrent
-                      ? 'border-indigo-300 bg-indigo-600 text-white'
-                      : 'border-indigo-500/80 bg-[#18173b] text-indigo-100 active:scale-[0.98]'
+                  onClick={() => goLevel(tier.id)}
+                  className={`rounded-md px-2 py-0.5 text-[10.5px] font-black transition ${
+                    active
+                      ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#3b200e] shadow-xs'
+                      : 'text-amber-200/75 hover:bg-amber-200/10 hover:text-amber-100'
                   }`}
                 >
-                  <span>🐾</span>
-                  <span>福瑞的地牢冒险 · 24生态肉鸽</span>
-                  {isDungeonCurrent && <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px]">当前</span>}
+                  {tier.label}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleGo('train')}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-rose-500/80 bg-[#2b101d] px-2 py-1.5 text-xs font-black text-rose-100 active:scale-[0.98]"
-                >
-                  <span>🚂</span>
-                  <span className="truncate">K404 怪谈列车</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGo('seaside')}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-cyan-400/85 bg-[#0c2d48] px-2 py-1.5 text-xs font-black text-cyan-100 active:scale-[0.98]"
-                >
-                  <span>🌊</span>
-                  <span className="truncate">潮汐海滨镇</span>
-                </button>
-              </div>
-            </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Bottom Cartographer Info & Quick-Teleport Legend Bar */}
+        {/* ================= MAIN ILLUSTRATED ATLAS CANVAS ================= */}
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[#23170f] p-2 sm:p-3">
+          {/* Mobile horizontal pan hint */}
+          <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-bold text-amber-200/85 md:hidden">
+            <span>👈 左右滑动浏览图集，点击地标缩放或瞬移 👉</span>
+            <span>{seasonMeta.emoji} {seasonMeta.shortLabel}季</span>
+          </div>
+
+          <div className="no-scrollbar touch-pan-x-smooth relative overflow-x-auto rounded-xl border-2 border-[#a87236] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] sm:overflow-hidden">
+            {mapLevel === 'country' && renderCountryMap()}
+            {mapLevel === 'city' && renderCityMap()}
+            {mapLevel === 'towns' && renderTownsMap()}
+            {mapLevel === 'town_interior' &&
+              (selectedTown === 'seaside'
+                ? renderSeasideInteriorMap()
+                : renderDongdongInteriorMap())}
+          </div>
+
+          {/* Mobile Quick-Jump Pills tailored to the active level (< 768px) */}
+          <div className="mt-2.5 space-y-2 rounded-xl border border-[#8c5a2b]/60 bg-[#2f1f14]/90 p-2.5 md:hidden">
+            {mapLevel === 'town_interior' && selectedTown === 'dongdong' && (
+              <>
+                <div>
+                  <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
+                    🌿 东东小镇 · 户外 6 大场景一键瞬移
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {OUTDOOR_PINS.map((pin) => {
+                      const active = currentZone === pin.id;
+                      return (
+                        <button
+                          key={pin.id}
+                          type="button"
+                          onClick={() => handleGo(pin.id)}
+                          className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 text-xs font-black transition-all ${
+                            active
+                              ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-sm'
+                              : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
+                          }`}
+                        >
+                          <span>{pin.emoji}</span>
+                          <span className="truncate">{pin.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
+                    🏡 室内四厅 & 地下秘境 / 跨镇专线
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {INDOOR_PINS.map((pin) => {
+                      const active = currentZone === pin.id;
+                      const isArcadePin = pin.id === 'arcade';
+                      return (
+                        <button
+                          key={pin.id}
+                          type="button"
+                          onClick={() => handleGo(pin.id)}
+                          className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 text-xs font-black transition-all ${
+                            active
+                              ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-sm'
+                              : isArcadePin
+                                ? 'border-fuchsia-400/80 bg-[#231042] text-amber-200 active:scale-[0.98]'
+                                : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
+                          }`}
+                        >
+                          <span>{pin.emoji}</span>
+                          <span className="truncate">{pin.label}</span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => handleGo('dungeon')}
+                      className={`col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-all ${
+                        isDungeonCurrent
+                          ? 'border-indigo-300 bg-indigo-600 text-white'
+                          : 'border-indigo-500/80 bg-[#18173b] text-indigo-100 active:scale-[0.98]'
+                      }`}
+                    >
+                      <span>🐾</span>
+                      <span>福瑞的地牢冒险 · 24生态肉鸽</span>
+                      {isDungeonCurrent && <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px]">当前</span>}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {mapLevel === 'town_interior' && selectedTown === 'seaside' && (
+              <div>
+                <div className="mb-1.5 text-[11px] font-black text-cyan-200">
+                  🌊 潮汐灯塔海滨镇 · 快捷前往
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleGo('seaside')}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 border-cyan-300 bg-cyan-600 px-3 py-1.5 text-xs font-black text-white"
+                  >
+                    <span>🌊</span>
+                    <span>{playerInSeaside ? '留在海滨镇漫步' : '乘车直达海滨镇'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleGo('station')}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 border-amber-400/80 bg-[#fff7df] px-3 py-1.5 text-xs font-black text-[#3d2210]"
+                  >
+                    <span>🚉</span>
+                    <span>返回森林车站</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {mapLevel === 'towns' && (
+              <div>
+                <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
+                  🏘️ 绒海市辖区 · 快速切换小镇
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => goLevel('town_interior', 'dongdong')}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-emerald-400 bg-[#fff7df] px-2 py-1.5 text-xs font-black text-[#14532d]"
+                  >
+                    <span>🏡</span>
+                    <span>东东小镇</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goLevel('town_interior', 'seaside')}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-cyan-400 bg-[#0c2d48] px-2 py-1.5 text-xs font-black text-cyan-100"
+                  >
+                    <span>🌊</span>
+                    <span>海滨镇</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleGo('train')}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-rose-400 bg-[#2b101d] px-2 py-1.5 text-xs font-black text-rose-100"
+                  >
+                    <span>🚂</span>
+                    <span>K404 列车</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(mapLevel === 'city' || mapLevel === 'country') && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-amber-100">
+                  {mapLevel === 'country' ? '点击星绒海湾省放大查看城市图' : '点击绒海市放大查看下辖小镇'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => goLevel(mapLevel === 'country' ? 'city' : 'towns')}
+                  className="shrink-0 rounded-xl border-2 border-amber-300 bg-amber-400 px-3 py-1.5 text-xs font-black text-amber-950"
+                >
+                  {mapLevel === 'country' ? '进入城市图 →' : '进入小镇群 →'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ================= BOTTOM CARTOGRAPHER INFO & QUICK-TELEPORT BAR ================= */}
         <div className="flex shrink-0 flex-col gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-2.5 text-[#3d2210] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#8c5a2b] bg-[#fff9eb] text-xl shadow-xs">
-              {zoneMeta.emoji}
+              {activeBottomInfo.emoji}
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5 text-xs font-black sm:text-sm">
-                <span>{zoneMeta.name}</span>
-                {zoneMeta.id === currentZone && (
-                  <span className="inline-flex items-center gap-0.5 rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-black text-white">
-                    <MapPin className="h-2.5 w-2.5" />
-                    当前所在
-                  </span>
-                )}
-                {zoneMeta.group === 'underground' && (
-                  <span className="inline-flex items-center gap-0.5 rounded bg-indigo-700 px-1.5 py-0.5 text-[10px] font-black text-indigo-100">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    地下秘境
-                  </span>
-                )}
+                <span className="truncate">{activeBottomInfo.title}</span>
+                <span
+                  className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black ${
+                    activeBottomInfo.badgeTone === 'current'
+                      ? 'bg-rose-600 text-white'
+                      : activeBottomInfo.badgeTone === 'mystery'
+                        ? 'bg-indigo-700 text-indigo-100'
+                        : activeBottomInfo.badgeTone === 'locked'
+                          ? 'bg-slate-600 text-slate-100'
+                          : 'bg-emerald-700 text-emerald-50'
+                  }`}
+                >
+                  {activeBottomInfo.badgeTone === 'current' && <MapPin className="h-2.5 w-2.5" />}
+                  {activeBottomInfo.badgeTone === 'mystery' && <Sparkles className="h-2.5 w-2.5" />}
+                  {activeBottomInfo.badgeText}
+                </span>
               </div>
               <p className="truncate text-[11px] font-semibold text-[#754822]">
-                {zoneMeta.desc}
+                {activeBottomInfo.desc}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[#754822] sm:gap-2">
+            {/* Contextual primary action button for inspected/selected region */}
+            {activeBottomInfo.actionLabel && activeBottomInfo.onAction && (
+              <button
+                type="button"
+                onClick={activeBottomInfo.onAction}
+                className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border-2 border-amber-600 bg-gradient-to-b from-amber-400 to-amber-500 px-3 py-1.5 text-xs font-black text-[#3b200e] shadow-sm transition hover:brightness-105 sm:min-h-0"
+              >
+                {activeBottomInfo.actionLabel}
+              </button>
+            )}
+
             {onOpenArcade && (
               <button
                 type="button"
@@ -1538,21 +3551,19 @@ export function WorldMapModal({
                   soundEngine.playDoorOpen();
                   onOpenArcade();
                 }}
-                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-fuchsia-500/80 bg-[#231042] px-3 py-1.5 text-xs font-black text-fuchsia-100 shadow-sm transition hover:bg-fuchsia-900 sm:min-h-0 sm:flex-initial"
+                className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-fuchsia-500/80 bg-[#231042] px-3 py-1.5 text-xs font-black text-fuchsia-100 shadow-sm transition hover:bg-fuchsia-900 sm:min-h-0 sm:flex-initial"
               >
                 <span>🕹️</span>
                 <span className="truncate">福瑞游艺厅 (29款)</span>
-                <span className="hidden rounded bg-amber-400/25 px-1.5 py-0.5 text-[9px] text-amber-200 sm:inline">
-                  HOT
-                </span>
               </button>
             )}
+
             <button
               type="button"
               onClick={() => handleGo('dorm')}
               onMouseEnter={() => setHoveredZone('dorm')}
               onMouseLeave={() => setHoveredZone(null)}
-              className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
+              className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border-2 px-2.5 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
                 currentZone === 'dorm'
                   ? 'border-violet-300 bg-violet-700 text-white'
                   : 'border-violet-500/80 bg-[#1e153a] text-violet-100 hover:bg-violet-900'
@@ -1560,32 +3571,30 @@ export function WorldMapModal({
             >
               <span>🌙</span>
               <span className="truncate">猛鬼宿舍</span>
-              <span className="hidden sm:inline">· 躺平发育</span>
-              <span className="hidden rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] text-amber-200 sm:inline">
-                NEW
-              </span>
             </button>
+
             <button
               type="button"
               onClick={() => handleGo('train')}
               onMouseEnter={() => setHoveredZone('train')}
               onMouseLeave={() => setHoveredZone(null)}
-              className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
+              className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border-2 px-2.5 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
                 currentZone === 'train'
                   ? 'border-rose-300 bg-rose-700 text-white'
                   : 'border-rose-500/80 bg-[#2b101d] text-rose-100 hover:bg-rose-900'
               }`}
             >
               <span>🚂</span>
-              <span className="truncate">K404 怪谈列车</span>
+              <span className="truncate">K404 列车</span>
             </button>
+
             <button
               type="button"
               onClick={() => handleGo('seaside')}
               onMouseEnter={() => setHoveredZone('seaside')}
               onMouseLeave={() => setHoveredZone(null)}
               title="乘森林车站普通列车（或已解锁的炫酷 404 星穹专列）直达潮汐灯塔海滨镇！"
-              className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
+              className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border-2 px-2.5 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
                 currentZone === 'seaside'
                   ? 'border-cyan-300 bg-cyan-700 text-white'
                   : 'border-cyan-400/85 bg-[#0c2d48] text-cyan-100 hover:bg-cyan-900'
@@ -1593,13 +3602,12 @@ export function WorldMapModal({
             >
               <span>🌊</span>
               <span className="truncate">潮汐海滨镇</span>
-              {isRailwayUnlocked() && (
+              {railwayPurified && (
                 <span className="hidden rounded bg-fuchsia-400/25 px-1 py-0.5 text-[9px] text-fuchsia-200 sm:inline">
                   ⚡404专列
                 </span>
               )}
             </button>
-            <span className="hidden lg:inline">点击地标瞬移 · ESC 关闭</span>
           </div>
         </div>
       </div>
