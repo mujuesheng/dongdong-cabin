@@ -17,7 +17,13 @@ import {
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
-import { computeWalkPath, moveWithCollision, type WalkPoint } from '../lib/collision';
+import {
+  computeWalkPath,
+  findNearestWalkable,
+  isPositionWalkable,
+  moveWithCollision,
+  type WalkPoint,
+} from '../lib/collision';
 import {
   SEASIDE_CAFE_MAX_REWARDED_PER_DAY,
   SEASIDE_COLLISION,
@@ -315,6 +321,7 @@ export function PixelSeasideTown({
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
+  const preActionSafePosRef = useRef<{ x: number; y: number } | null>(null);
   const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const pendingPanelTimerRef = useRef<number | null>(null);
   const hoveredIdRef = useRef<string | null>(null);
@@ -367,9 +374,31 @@ export function PixelSeasideTown({
       playerActionRef.current = null;
       setPlayerAction(null);
     }
+    const av = avatarRef.current;
+    if (!isPositionWalkable(av.x, av.y, SEASIDE_COLLISION)) {
+      const saved = preActionSafePosRef.current;
+      if (saved && isPositionWalkable(saved.x, saved.y, SEASIDE_COLLISION)) {
+        av.x = saved.x;
+        av.y = saved.y;
+      } else {
+        const safe = findNearestWalkable(av.x, av.y, SEASIDE_COLLISION, 120);
+        if (safe) {
+          av.x = safe.x;
+          av.y = safe.y;
+        }
+      }
+    }
+    preActionSafePosRef.current = null;
   }, [clearPendingPanelTimer]);
 
   const startPlayerAction = useCallback((next: WorldPlayerActionState) => {
+    const av = avatarRef.current;
+    if (!playerActionRef.current && isPositionWalkable(av.x, av.y, SEASIDE_COLLISION)) {
+      preActionSafePosRef.current = { x: av.x, y: av.y };
+    } else if (!preActionSafePosRef.current) {
+      const safe = findNearestWalkable(next.x, next.y, SEASIDE_COLLISION, 120);
+      if (safe) preActionSafePosRef.current = safe;
+    }
     playerActionRef.current = next;
     setPlayerAction(next);
   }, []);
@@ -1342,6 +1371,44 @@ export function PixelSeasideTown({
                 </g>
               );
             })}
+
+            {/* Direct Enterable Doorways for Seaside Café Interior & Ancient Lighthouse Interior */}
+            <g
+              className="cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                soundEngine.playDoorOpen();
+                onChangeZone('seaside_cafe');
+              }}
+            >
+              <rect x="526" y="222" width="24" height="36" rx="3" fill="transparent" />
+              {showAllTags && (
+                <>
+                  <rect x="498" y="213" width="52" height="11" rx="3" fill="#451a03" fillOpacity="0.92" stroke="#f59e0b" strokeWidth="0.75" />
+                  <text x="524" y="220.4" textAnchor="middle" fontSize="5.2" fontWeight="800" fill="#fef3c7" style={{ userSelect: 'none' }}>
+                    ☕ 进小馆内
+                  </text>
+                </>
+              )}
+            </g>
+            <g
+              className="cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                soundEngine.playDoorOpen();
+                onChangeZone('lighthouse_interior');
+              }}
+            >
+              <rect x="568" y="162" width="28" height="32" rx="3" fill="transparent" />
+              {showAllTags && (
+                <>
+                  <rect x="556" y="151" width="56" height="11" rx="3" fill="#1e1b4b" fillOpacity="0.92" stroke="#fde047" strokeWidth="0.75" />
+                  <text x="584" y="158.4" textAnchor="middle" fontSize="5.2" fontWeight="800" fill="#fef08a" style={{ userSelect: 'none' }}>
+                    🗼 进古灯塔
+                  </text>
+                </>
+              )}
+            </g>
           </svg>
         </div>
       </div>

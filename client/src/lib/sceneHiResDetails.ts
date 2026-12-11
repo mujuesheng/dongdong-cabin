@@ -122,7 +122,24 @@ const POND_DRAGONFLIES = [
   { cx: 618, cy: 454, rx: 68, ry: 24, spd: -0.95, ph: 2.2, body: '#10b981', tail: '#6ee7b7', wing: '#d1fae5', skim: true },
   { cx: 760, cy: 444, rx: 74, ry: 20, spd: -1.18, ph: 3.6, body: '#06b6d4', tail: '#67e8f9', wing: '#cffafe', skim: false },
   { cx: 838, cy: 470, rx: 58, ry: 18, spd: 1.35, ph: 4.8, body: '#818cf8', tail: '#c7d2fe', wing: '#e0e7ff', skim: false },
+  { cx: 334, cy: 520, rx: 70, ry: 18, spd: 1.24, ph: 2.9, body: '#22d3ee', tail: '#fef08a', wing: '#ecfeff', skim: true },
+  { cx: 562, cy: 536, rx: 64, ry: 16, spd: -1.12, ph: 5.5, body: '#eab308', tail: '#67e8f9', wing: '#fef9c3', skim: true },
 ] as const;
+
+// Pond lily-pad frogs & drifting weeping-willow leaves
+const POND_LILY_FROGS = [
+  { x: 204, y: 500, facing: 1, phase: 0.4, period: 5.8 },
+  { x: 800, y: 532, facing: -1, phase: 3.1, period: 6.4 },
+] as const;
+
+const POND_WILLOW_LEAVES = Array.from({ length: 14 }, (_, i) => ({
+  x0: 76 + hash2d(i, 441) * 210,
+  y0: 292 + hash2d(i, 442) * 185,
+  speedX: 16 + hash2d(i, 443) * 18,
+  speedY: 12 + hash2d(i, 444) * 12,
+  swayAmp: 10 + hash2d(i, 445) * 12,
+  phase: hash2d(i, 446) * Math.PI * 2,
+}));
 
 // Animated golden/aqua water caustic ribbon lanes strictly within pond water
 const POND_CAUSTIC_RIBBONS = [
@@ -177,9 +194,32 @@ const YARD_FARM_SHAFTS_SUNSET = [
   { topX: 1210, wTop: 78, shift: -360, botY: 545, wBot: 205, phase: 3.5 },
 ] as const;
 
-// Yard hoisted constants (windows, sunlit leaves, sunset/night blinking golden fireflies)
+// Yard hoisted constants (windows, sunlit leaves, sunset/night blinking golden fireflies, wind chimes, fence wildlife & pollen)
 const YARD_WINDOW_XS = [524, 756] as const;
 const YARD_SUNLIT_LEAF_COLS = ['#4ade80', '#84cc16', '#a3e635', '#facc15', '#22c55e'] as const;
+const YARD_WIND_CHIMES = [
+  { x: 468, y: 306, phase: 0.0, stripCol: '#fbcfe8', accent: '#f472b6' },
+  { x: 810, y: 306, phase: 1.7, stripCol: '#fef08a', accent: '#f9a8d4' },
+] as const;
+const YARD_BLUEBIRDS = [
+  { x: 902, y: 419, facing: -1, phase: 0.6 },
+  { x: 964, y: 419, facing: 1, phase: 2.8 },
+] as const;
+const YARD_DANDELION_FLUFF = Array.from({ length: 12 }, (_, i) => ({
+  x0: hash2d(i, 485) * HIRES_W,
+  y0: 240 + hash2d(i, 486) * 320,
+  speedX: 14 + hash2d(i, 487) * 14,
+  swayAmp: 12 + hash2d(i, 488) * 14,
+  swaySpd: 1.1 + hash2d(i, 489) * 0.7,
+  phase: hash2d(i, 490) * Math.PI * 2,
+}));
+const YARD_SUNLIT_POLLEN = Array.from({ length: 20 }, (_, i) => ({
+  x0: 80 + hash2d(i, 497) * 1120,
+  y0: 210 + hash2d(i, 498) * 380,
+  speedX: 8 + hash2d(i, 499) * 10,
+  bobAmp: 9 + hash2d(i, 500) * 11,
+  phase: hash2d(i, 501) * Math.PI * 2,
+}));
 const YARD_FIREFLIES = [
   { x: 148, y: 420, rx: 24, ry: 14, spd: 0.72, blink: 2.1, ph: 0.3 },
   { x: 224, y: 454, rx: 26, ry: 16, spd: 0.64, blink: 2.5, ph: 1.4 },
@@ -229,12 +269,33 @@ const STATION_WOODLAND_SHAFTS = [
   { topX: 1138, wTop: 56, shift: -138, botY: 528, wBot: 126, phase: 4.3 },
 ] as const;
 
-// Hotspring hanging paper lanterns (exact 2x coords above onsen pool), swirling sakura & campfire embers
+const STATION_DEPARTURE_PENNANTS = [
+  { x: 310, y: 294, phase: 0.2 },
+  { x: 754, y: 294, phase: 1.9 },
+  { x: 200, y: 318, phase: 3.1 },
+] as const;
+const STATION_EAVES_LANTERN_XS = [374, 532, 690] as const;
+
+// Hotspring hanging paper lanterns (exact 2x coords above onsen pool), floating lotus lanterns, swirling sakura & campfire embers
 const ONSEN_LANTERN_POS = [
   { x: 276, y: 286 },
   { x: 440, y: 290 },
   { x: 604, y: 286 },
 ] as const;
+const ONSEN_LOTUS_LANTERNS = [
+  { baseX: 334, baseY: 468, driftX: 12, driftY: 4, spd: 0.55, phase: 0.3, petalCol: '#fbcfe8', petalHi: '#fff1f2' },
+  { baseX: 472, baseY: 518, driftX: 15, driftY: 5, spd: 0.46, phase: 2.1, petalCol: '#fef08a', petalHi: '#fffbeb' },
+  { baseX: 590, baseY: 462, driftX: 11, driftY: 4, spd: 0.62, phase: 4.0, petalCol: '#fda4af', petalHi: '#ffe4e6' },
+] as const;
+const ONSEN_DUSK_FIREFLIES = Array.from({ length: 16 }, (_, i) => ({
+  baseX: 148 + hash2d(i, 617) * 980,
+  baseY: 280 + hash2d(i, 618) * 280,
+  rx: 20 + hash2d(i, 619) * 26,
+  ry: 12 + hash2d(i, 620) * 16,
+  spd: 0.62 + hash2d(i, 629) * 0.55,
+  blink: 1.8 + hash2d(i, 630) * 1.6,
+  phase: hash2d(i, 637) * Math.PI * 2,
+}));
 
 const ONSEN_RIDGE_STARS: readonly (readonly [number, number])[] = [
   [168, 128],
@@ -290,6 +351,39 @@ const MARKET_DISTANT_NEON_SIGNS = [
   { x: 1258, y: 236, col: '#facc15', ph: 3.4 },
 ] as const;
 const MARKET_GACHA_DOME_XS = [548, 628, 708] as const;
+const MARKET_BUNTING_COLS = ['#f43f5e', '#facc15', '#22d3ee', '#a855f7', '#34d399', '#fb923c'] as const;
+const MARKET_ARCADE_EQ_COLS = ['#22d3ee', '#38bdf8', '#a855f7', '#f43f5e', '#facc15', '#34d399'] as const;
+const MARKET_FOUNTAIN_MIST = Array.from({ length: 22 }, (_, i) => ({
+  ox: (hash2d(i, 651) - 0.5) * 96,
+  speed: 0.28 + hash2d(i, 652) * 0.3,
+  riseH: 54 + hash2d(i, 653) * 74,
+  swirl: 6 + hash2d(i, 654) * 12,
+  phase: hash2d(i, 655),
+  isStar: i % 3 === 0,
+}));
+
+const FARM_FENCE_PENNANTS = [
+  { x: 394, y: 394, col: '#ef4444', trim: '#fde047', phase: 0.0 },
+  { x: 558, y: 394, col: '#f59e0b', trim: '#fef9c3', phase: 1.1 },
+  { x: 722, y: 394, col: '#dc2626', trim: '#fcd34d', phase: 2.3 },
+  { x: 892, y: 394, col: '#fb923c', trim: '#fef08a', phase: 3.4 },
+  { x: 96, y: 454, col: '#ef4444', trim: '#fde047', phase: 4.5 },
+] as const;
+
+const FARM_CHICKS = [
+  { baseX: 162, baseY: 492, range: 26, spd: 0.42, phase: 0.3 },
+  { baseX: 214, baseY: 498, range: 30, spd: 0.36, phase: 1.9 },
+  { baseX: 274, baseY: 490, range: 24, spd: 0.48, phase: 3.4 },
+  { baseX: 318, baseY: 496, range: 22, spd: 0.4, phase: 5.1 },
+] as const;
+
+const FARM_HAY_WISPS = Array.from({ length: 14 }, (_, i) => ({
+  x0: hash2d(i, 475) * HIRES_W,
+  y0: 250 + hash2d(i, 476) * 290,
+  speedX: 22 + hash2d(i, 477) * 24,
+  swayAmp: 10 + hash2d(i, 478) * 12,
+  phase: hash2d(i, 479) * Math.PI * 2,
+}));
 
 const FARM_BUTTERFLIES = [
   { cx: 468, cy: 432, rx: 64, ry: 26, spd: 0.95, ph: 0.2, m: '#f97316', m2: '#fb923c', tr: '#292524', d: '#ffffff' },
@@ -431,6 +525,18 @@ const SUNROOM_TEA_STEAM_SOURCES = [
 ] as const;
 
 const SUNROOM_POLLEN_COLS = ['#fef08a', '#fef9c3', '#bbf7d0', '#fbcfe8', '#ffffff'] as const;
+const SUNROOM_STARDUST_COLS = ['#fef08a', '#7dd3fc', '#e9d5ff', '#a5f3fc', '#ffffff'] as const;
+const SUNROOM_STARDUST = Array.from({ length: 30 }, (_, i) => ({
+  baseX: 48 + hash2d(i, 841) * 1184,
+  baseY: 34 + hash2d(i, 842) * 340,
+  rx: 10 + hash2d(i, 843) * 18,
+  ry: 6 + hash2d(i, 844) * 12,
+  spd: 0.35 + hash2d(i, 845) * 0.45,
+  twSpd: 1.7 + hash2d(i, 846) * 2.1,
+  phase: hash2d(i, 847) * Math.PI * 2,
+  colIdx: i % 5,
+  isCross: i % 3 === 0,
+}));
 
 const OUTDOOR_NOTE_COLS = ['#fef08a', '#fda4af', '#7dd3fc', '#86efac'] as const;
 const INDOOR_NOTE_COLS = ['#fef08a', '#fda4af', '#7dd3fc', '#86efac', '#e9d5ff'] as const;
@@ -2412,6 +2518,68 @@ function renderPondEcology(
   // 1d. Delicate waterfall / brook entry spray mist droplets & foam ripples at upper-left bank
   renderPondWaterfallMist(ctx, skyMode, t);
 
+  // 1e. Animated rotating wooden waterwheel on left/far bank (cx=128, cy=388) with splashing pixel droplets
+  {
+    const wx = 128;
+    const wy = 388;
+    const wheelR = 26;
+    const rot = t * 1.15;
+    const wheelDark = '#3b2110';
+    const wheelMid = '#784624';
+    const wheelHi = '#a86b3e';
+    // Sturdy dark timber A-frame support stanchion behind axle
+    pRect(ctx, wx - 4, wy, 8, 28, '#2b160a', 0.96);
+    pRect(ctx, wx - 2, wy + 2, 4, 24, '#5c341a', 0.96);
+    pRect(ctx, wx - 16, wy + 22, 32, 4, '#3b2110', 0.92);
+    // 8 rotating wooden spokes & paddle buckets turning smoothly in the brook flow
+    for (let s = 0; s < 8; s++) {
+      const ang = rot + (s * Math.PI) / 4;
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      // Spoke steps from hub to rim
+      for (let d = 5; d <= wheelR; d += 5) {
+        const sx = wx + cosA * d;
+        const sy = wy + sinA * d;
+        pRect(ctx, sx - 1, sy - 1, 3, 3, d > wheelR - 6 ? wheelHi : wheelMid, 0.94);
+      }
+      // Rim arc block & outer paddle blade
+      const rx = wx + cosA * (wheelR - 2);
+      const ry = wy + sinA * (wheelR - 2);
+      pRect(ctx, rx - 3, ry - 3, 6, 6, wheelDark, 0.92);
+      pRect(ctx, rx - 2, ry - 2, 4, 4, wheelMid, 0.95);
+      // Outer scoop paddle
+      const px = wx + cosA * (wheelR + 3);
+      const py = wy + sinA * (wheelR + 3);
+      pRect(ctx, px - 3, py - 2, 6, 4, wheelHi, 0.96);
+      pRect(ctx, px - 2, py - 2, 4, 1, '#d6a36b', 0.9);
+      // Sparkling water droplets dripping from rising paddles (left/top arc)
+      if (sinA < 0.25 && cosA < 0.65) {
+        const dropProg = (t * 2.2 + s * 0.37) % 1;
+        const dx = px + (s % 2 === 0 ? -1 : 1) * dropProg * 4;
+        const dy = py + 3 + dropProg * 22;
+        if (dy < 418) {
+          pRect(ctx, dx, dy, 2, 2, '#e0f2fe', (1 - dropProg) * 0.85);
+        }
+      }
+    }
+    // Iron-bound central wooden hub
+    pRect(ctx, wx - 5, wy - 5, 10, 10, '#1e293b', 0.98);
+    pRect(ctx, wx - 3, wy - 3, 6, 6, '#94a3b8', 0.98);
+    pRect(ctx, wx - 1, wy - 1, 2, 2, '#f8fafc', 0.95);
+    // Frothy splash spray & bright arcing droplets at waterwheel base (y ~ 412)
+    const splashCol = skyMode === 'sunset' ? '#fef3c7' : '#ecfeff';
+    for (let d = 0; d < 8; d++) {
+      const sp = (t * 1.45 + d * 0.125) % 1;
+      const arc = Math.sin(sp * Math.PI);
+      const sx = wx + 8 + (d - 3.5) * (3 + sp * 6);
+      const sy = 414 - arc * (10 + (d % 3) * 5);
+      pRect(ctx, sx, sy, d % 3 === 0 ? 2 : 1, 2, d % 2 === 0 ? '#ffffff' : splashCol, arc * 0.88);
+    }
+    const foamW = 24 + Math.sin(t * 5.2) * 5;
+    pRect(ctx, wx - foamW * 0.5 + 4, 412, foamW, 3, '#bae6fd', 0.58);
+    pRect(ctx, wx - foamW * 0.3 + 4, 411, foamW * 0.6, 2, '#ffffff', 0.72);
+  }
+
   // 2. Concentric expanding water ripple rings + surfacing koi / water strider micro-ecology
   const rippleCol =
     skyMode === 'sunset' ? '#fde68a' : skyMode === 'night' ? '#93c5fd' : '#e0f2fe';
@@ -2467,7 +2635,54 @@ function renderPondEcology(
 
   // 4. Skimming dragonflies over pond water (lush in Summer/Spring, fewer in Autumn, ZERO in Winter!)
   if (season !== 'winter') {
-    const dfCount = season === 'autumn' ? 2 : season === 'spring' ? 4 : POND_DRAGONFLIES.length;
+    // 4a. Blinking green pixel frogs resting on lily pads (with periodic playful hop & splash ripple!)
+    for (let i = 0; i < POND_LILY_FROGS.length; i++) {
+      const f = POND_LILY_FROGS[i];
+      const cyc = (t + f.phase) % f.period;
+      const hopping = cyc < 0.52;
+      const hopP = hopping ? cyc / 0.52 : 0;
+      const hopArc = hopping ? Math.sin(hopP * Math.PI) * 14 : 0;
+      const hopShiftX = hopping ? Math.sin(hopP * Math.PI) * 6 * f.facing : 0;
+      const fx = Math.round(f.x + hopShiftX);
+      const fy = Math.round(f.y - hopArc);
+      const blink = !hopping && ((t * 1.6 + f.phase * 2.1) % 3.6) < 0.18;
+      const croak = !hopping && cyc > 2.2 && cyc < 2.95;
+
+      // Tiny ripple ring right after landing from hop
+      if (cyc >= 0.52 && cyc < 1.25) {
+        const rp = (cyc - 0.52) / 0.73;
+        drawPixelEllipseRing(ctx, f.x, f.y + 4, 5 + rp * 18, 2 + rp * 6, rippleCol, (1 - rp) * 0.58);
+      }
+      // Soft shadow on lily pad
+      pRect(ctx, f.x - 5, f.y + 3, 11, 3, '#052e16', hopping ? 0.16 : 0.3);
+      // Folded hind legs (stretch out during hop!)
+      pRect(ctx, fx - 6, fy + (hopping ? 3 : 1), 3, hopping ? 5 : 3, '#15803d', 0.96);
+      pRect(ctx, fx + 4, fy + (hopping ? 3 : 1), 3, hopping ? 5 : 3, '#15803d', 0.96);
+      // Plump emerald frog body + lime belly
+      pRect(ctx, fx - 5, fy - 2, 11, 6, '#16a34a', 0.98);
+      pRect(ctx, fx - 4, fy - 3, 9, 5, '#22c55e', 0.98);
+      pRect(ctx, fx - 3, fy + 1, 7, 3, '#bef264', 0.92);
+      // Puffy golden-cream croaking vocal sac!
+      if (croak) {
+        const sacW = 5 + Math.round(Math.sin((cyc - 2.2) * 12) * 1.5);
+        pRect(ctx, fx + (f.facing > 0 ? 1 : -sacW), fy, sacW, 4, '#fef08a', 0.92);
+      }
+      // Raised blinking golden-black frog eyes
+      pRect(ctx, fx - 4, fy - 5, 3, 3, '#16a34a', 0.98);
+      pRect(ctx, fx + 2, fy - 5, 3, 3, '#16a34a', 0.98);
+      if (blink) {
+        pRect(ctx, fx - 4, fy - 4, 3, 1, '#052e16', 0.95);
+        pRect(ctx, fx + 2, fy - 4, 3, 1, '#052e16', 0.95);
+      } else {
+        pRect(ctx, fx - 3, fy - 5, 2, 2, '#fef08a', 0.98);
+        pRect(ctx, fx + 2, fy - 5, 2, 2, '#fef08a', 0.98);
+        pRect(ctx, fx - 3 + (f.facing > 0 ? 1 : 0), fy - 5, 1, 1, '#09090b', 1);
+        pRect(ctx, fx + 2 + (f.facing > 0 ? 1 : 0), fy - 5, 1, 1, '#09090b', 1);
+      }
+    }
+
+    // 4b. Hovering iridescent cyan/gold dragonflies zipping over the water with subtle motion glints
+    const dfCount = season === 'autumn' ? 3 : season === 'spring' ? 6 : POND_DRAGONFLIES.length;
     for (let i = 0; i < dfCount; i++) {
       const df = POND_DRAGONFLIES[i];
       // Hover-pause-zip curve using modulated time
@@ -2475,12 +2690,34 @@ function renderPondEcology(
       const dx = df.cx + Math.cos(mt) * df.rx;
       const dy = df.cy + Math.sin(mt * 2) * df.ry;
       const velX = -Math.sin(mt) * df.rx * df.spd;
+      // Iridescent cyan/gold shimmer motes trailing when zipping quickly
+      if (Math.abs(velX) > 36 && Math.sin(t * 9 + i * 2.1) > 0.35) {
+        const trailX = dx - Math.sign(velX) * 11;
+        pRect(ctx, trailX, dy, 2, 1, i % 2 === 0 ? '#67e8f9' : '#fef08a', 0.62);
+        pRect(ctx, trailX - Math.sign(velX) * 5, dy + 1, 1, 1, '#ffffff', 0.45);
+      }
       // Emit delicate skimming touch-ripple whenever a skimming dragonfly swoops near its lowest dip
       if (df.skim && dy > df.cy + df.ry * 0.74) {
         const dipProg = clamp01((dy - (df.cy + df.ry * 0.74)) / (df.ry * 0.26));
         drawPixelEllipseRing(ctx, dx, dy + 11, 4 + dipProg * 12, 1.5 + dipProg * 4, rippleCol, (1 - dipProg * 0.55) * 0.48);
       }
       drawDragonfly(ctx, dx, dy, velX >= 0, df.body, df.tail, df.wing, t, df.ph, df.skim);
+    }
+
+    // 4c. Graceful slender willow leaves drifting lazily from left willow canopy across the pond
+    const willowCol1 = season === 'autumn' ? '#f59e0b' : season === 'spring' ? '#86efac' : '#4ade80';
+    const willowCol2 = season === 'autumn' ? '#fde047' : season === 'spring' ? '#bbf7d0' : '#22c55e';
+    const willowVis = skyMode === 'night' ? 0.56 : 0.88;
+    for (let i = 0; i < POND_WILLOW_LEAVES.length; i++) {
+      const wl = POND_WILLOW_LEAVES[i];
+      const prog = (t * (0.14 + (i % 4) * 0.025) + wl.phase) % 1;
+      const lx = wl.x0 + prog * 360 + Math.sin(t * 2.2 + wl.phase) * wl.swayAmp;
+      const ly = wl.y0 + prog * 240;
+      const env = Math.sin(prog * Math.PI);
+      if (env <= 0.06) continue;
+      const flip = Math.sin(t * 3.4 + wl.phase) >= 0;
+      pRect(ctx, lx, ly, flip ? 5 : 4, 1, i % 2 === 0 ? willowCol1 : willowCol2, env * willowVis);
+      pRect(ctx, lx + (flip ? 2 : 1), ly + 1, 3, 1, willowCol2, env * willowVis * 0.85);
     }
   } else {
     // Winter: delicate icy crystal glints sparkling along the frosty pond rim
@@ -2716,6 +2953,123 @@ function renderFarmEcology(
       pRect(ctx, bx - 2, by + 13, 5, 1, '#142614', 0.2 * bfVisibility);
       drawButterfly(ctx, bx, by, bf.m, bf.tr, bf.d, t * 14.5 + bf.ph * 3, bf.m2);
       ctx.restore();
+    }
+  }
+
+  // 6. Wind-ribbon air trails swirling behind the turning windmill sails (hub at 1020, 272)
+  {
+    const hubX = 1020;
+    const hubY = 272;
+    const baseAng = (t * 1000 / 2600) % (Math.PI * 2);
+    const trailCol = skyMode === 'sunset' ? '#fef3c7' : skyMode === 'night' ? '#bae6fd' : '#ffffff';
+    const trailBoost = skyMode === 'night' ? 0.48 : 0.72;
+    for (let arm = 0; arm < 4; arm++) {
+      const tipAng = baseAng + (arm * Math.PI) / 2 + Math.PI * 0.5;
+      for (let seg = 1; seg <= 9; seg++) {
+        const backAng = tipAng - seg * 0.085;
+        const r = 84 + (arm % 2) * 10 - seg * 1.1;
+        const tx = hubX + Math.cos(backAng) * r;
+        const ty = hubY + Math.sin(backAng) * r;
+        const a = (1 - seg / 10) * 0.48 * trailBoost;
+        pRect(ctx, tx - 1, ty - 1, seg < 4 ? 3 : 2, 2, trailCol, a);
+      }
+    }
+  }
+
+  // 7. Spinning golden rooster weathervane shimmer atop barn cupola (cx=222, cy=165)
+  {
+    const vx = 222;
+    const vy = 165;
+    const windYaw = Math.sin(t * 0.85) * 1.15 + Math.sin(t * 2.1) * 0.22;
+    const scaleX = Math.cos(windYaw);
+    const dir = scaleX >= 0 ? 1 : -1;
+    const absS = Math.max(0.28, Math.abs(scaleX));
+    // Rotating directional compass crossbar arms
+    const barW = Math.round(12 * absS);
+    pRect(ctx, vx - barW, vy + 8, barW * 2, 2, '#facc15', 0.92);
+    pRect(ctx, vx - barW - 1, vy + 6, 2, 3, '#fef08a', 0.95);
+    pRect(ctx, vx + barW - 1, vy + 6, 2, 3, '#fef08a', 0.95);
+    // Turning golden rooster silhouette (foreshortened cleanly by wind yaw)
+    const bodyW = Math.max(4, Math.round(10 * absS));
+    pRect(ctx, vx - Math.round(bodyW * 0.5), vy - 1, bodyW, 5, '#eab308', 0.96);
+    pRect(ctx, vx - Math.round(bodyW * 0.4), vy - 1, Math.max(2, bodyW - 2), 3, '#fde047', 0.98);
+    // Rooster head + red comb facing wind direction
+    const headX = vx + Math.round(dir * (bodyW * 0.5 + 1));
+    pRect(ctx, headX - 2, vy - 3, 4, 4, '#facc15', 0.98);
+    pRect(ctx, headX + (dir > 0 ? 2 : -3), vy - 2, 2, 1, '#fef9c3', 0.98);
+    pRect(ctx, headX - 1, vy - 4, 2, 1, '#ef4444', 0.96);
+    // Curved golden tail plume opposite head
+    const tailX = vx - Math.round(dir * (bodyW * 0.5 + 2));
+    pRect(ctx, tailX - 2, vy - 5, 4, 5, '#facc15', 0.95);
+    if (Math.sin(t * 3.8) > 0.55) {
+      drawPixelSparkle(ctx, vx, vy - 2, 3, '#fde047', '#ffffff', 0.85);
+    }
+  }
+
+  // 8. Fluttering red/amber fabric pennants on farm fence posts
+  for (let i = 0; i < FARM_FENCE_PENNANTS.length; i++) {
+    const p = FARM_FENCE_PENNANTS[i];
+    // Slender timber pennant stake mounted on fence post
+    pRect(ctx, p.x, p.y - 26, 2, 28, '#5c341a', 0.96);
+    pRect(ctx, p.x, p.y - 27, 2, 2, '#facc15', 0.96);
+    const wave1 = Math.sin(t * 5.6 + p.phase);
+    const wave2 = Math.sin(t * 8.4 + p.phase + 1.1);
+    const dy1 = Math.round(wave1 * 1.4);
+    const dy2 = Math.round(wave1 * 2.2 + wave2 * 1.0);
+    const dy3 = Math.round(wave1 * 2.8 + wave2 * 1.6);
+    const flagA = skyMode === 'night' ? 0.8 : 0.96;
+    pRect(ctx, p.x + 2, p.y - 25, 6, 8, p.col, flagA);
+    pRect(ctx, p.x + 8, p.y - 24 + dy1, 6, 6, p.col, flagA);
+    pRect(ctx, p.x + 14, p.y - 23 + dy2, 5, 4, p.col, flagA * 0.94);
+    pRect(ctx, p.x + 19, p.y - 22 + dy3, 4, 2, p.trim, flagA * 0.9);
+    // Crisp gold stripe trim
+    pRect(ctx, p.x + 2, p.y - 22, 6, 1, p.trim, flagA * 0.85);
+    pRect(ctx, p.x + 8, p.y - 21 + dy1, 5, 1, p.trim, flagA * 0.8);
+  }
+
+  // 9. Animated pecking & hopping fluffy yellow chicks near the red barn!
+  for (let i = 0; i < FARM_CHICKS.length; i++) {
+    const ch = FARM_CHICKS[i];
+    const walkWave = Math.sin(t * ch.spd + ch.phase);
+    const dir = Math.cos(t * ch.spd + ch.phase) >= 0 ? 1 : -1;
+    const cyc = (t * 0.7 + ch.phase) % 4.2;
+    const hopping = cyc < 0.4;
+    const pecking = cyc > 2.0 && cyc < 2.65;
+    const hopY = hopping ? -Math.sin((cyc / 0.4) * Math.PI) * 7 : 0;
+    const cx = Math.round(ch.baseX + walkWave * ch.range);
+    const cy = Math.round(ch.baseY + hopY);
+
+    // Tiny ground shadow
+    pRect(ctx, cx - 3, ch.baseY + 4, 7, 2, 'rgba(20, 14, 8, 0.25)', 1);
+    // Tiny orange feet
+    pRect(ctx, cx - 1, cy + 2, 1, 3, '#ea580c', 0.96);
+    pRect(ctx, cx + 1, cy + 2, 1, 3, '#ea580c', 0.96);
+    // Plump fluffy chick body
+    pRect(ctx, cx - 3, cy - 2, 7, 5, '#facc15', 0.98);
+    pRect(ctx, cx - 2, cy - 3, 5, 4, '#fef08a', 0.98);
+    pRect(ctx, cx - 2, cy + 1, 5, 2, '#eab308', 0.92);
+    // Wing tuft
+    pRect(ctx, cx - dir * 1, cy - 1, 2, 2, '#fde047', 0.95);
+    // Head (dips down when pecking!)
+    const hy = pecking ? cy - 1 : cy - 5;
+    const hx = cx + dir * (pecking ? 3 : 2);
+    pRect(ctx, hx - 2, hy, 4, 4, '#fde047', 0.98);
+    pRect(ctx, hx - 1, hy, 2, 1, '#fef9c3', 0.95);
+    // Tiny eye & orange beak
+    pRect(ctx, hx + (dir > 0 ? 1 : -1), hy + 1, 1, 1, '#1c1917', 1);
+    pRect(ctx, hx + (dir > 0 ? 2 : -3), hy + 2, 2, 1, '#f97316', 1);
+  }
+
+  // 10. Drifting golden wheat pollen & tumbling hay wisps across the farm breeze
+  if (season !== 'winter') {
+    const hayVis = skyMode === 'night' ? 0.45 : 0.84;
+    for (let i = 0; i < FARM_HAY_WISPS.length; i++) {
+      const h = FARM_HAY_WISPS[i];
+      const hx = ((h.x0 + t * h.speedX) % (HIRES_W + 40)) - 20;
+      const hy = h.y0 + Math.sin(t * 2.1 + h.phase) * h.swayAmp;
+      const tilt = Math.sin(t * 3.8 + h.phase) >= 0;
+      pRect(ctx, hx, hy, tilt ? 5 : 4, 1, i % 2 === 0 ? '#facc15' : '#eab308', hayVis);
+      pRect(ctx, hx + (tilt ? 3 : 0), hy + 1, 2, 1, '#fef08a', hayVis * 0.85);
     }
   }
   ctx.globalAlpha = 1;
@@ -2964,6 +3318,159 @@ function renderYardEcology(
     const by2 = 446 + Math.sin(t * 1.8 + 1.8) * 20;
     drawButterfly(ctx, bx2, by2, season === 'summer' ? '#38bdf8' : '#f9a8d4', season === 'summer' ? '#0c4a6e' : '#9d174d', '#ffffff', t * 13 + 2, season === 'summer' ? '#bae6fd' : '#fbcfe8');
   }
+
+  // 7. Swaying sakura glass wind chimes (樱花风铃) hanging cleanly under cabin eaves (x=468 & x=810, y=306)
+  for (let i = 0; i < YARD_WIND_CHIMES.length; i++) {
+    const wc = YARD_WIND_CHIMES[i];
+    const sway = Math.sin(t * 2.15 + wc.phase) * 4.5 + Math.sin(t * 4.3 + wc.phase) * 1.2;
+    const bx = Math.round(wc.x + sway * 0.45);
+    const by = wc.y + 8;
+    // Hanging silk cord from eaves
+    pRect(ctx, wc.x, wc.y, 1, 9, '#fef3c7', 0.9);
+    // Translucent sakura-tinted glass bell dome
+    pRect(ctx, bx - 4, by, 9, 7, '#fbcfe8', 0.78);
+    pRect(ctx, bx - 3, by - 1, 7, 8, '#f9a8d4', 0.72);
+    pRect(ctx, bx - 2, by, 2, 4, '#ffffff', 0.85); // glass highlight
+    pRect(ctx, bx - 4, by + 6, 9, 1, wc.accent, 0.9); // rim
+    // Golden clapper bead & cord
+    pRect(ctx, Math.round(wc.x + sway * 0.75), by + 7, 2, 3, '#facc15', 0.95);
+    // Gently fluttering sakura tanzaku paper strip
+    const tx = Math.round(wc.x + sway);
+    const tx2 = Math.round(wc.x + sway * 1.35);
+    pRect(ctx, tx - 2, by + 11, 5, 9, wc.stripCol, 0.94);
+    pRect(ctx, tx2 - 2, by + 19, 5, 8, wc.stripCol, 0.9);
+    pRect(ctx, tx - 1, by + 13, 3, 2, wc.accent, 0.82); // tiny blossom emblem on strip
+    // Tiny chime sparkle when breeze peaks
+    if (Math.abs(sway) > 4.2) {
+      drawPixelSparkle(ctx, bx + 5, by + 3, 2, '#fef08a', '#ffffff', 0.78);
+    }
+  }
+
+  // 8. Cute hopping pixel squirrel on the left wooden fence (x=284..402, y=420)
+  {
+    const sqCyc = (t * 0.34) % 4.0;
+    const movingRight = sqCyc < 2.0;
+    const segT = movingRight ? sqCyc / 2.0 : (sqCyc - 2.0) / 2.0;
+    // Pause at ends to nibble acorn, hop smoothly across fence rail in between
+    const travel = clamp01((segT - 0.18) / 0.64);
+    const sqX = Math.round(movingRight ? 292 + travel * 102 : 394 - travel * 102);
+    const hopping = travel > 0.01 && travel < 0.99;
+    const hopY = hopping ? -Math.abs(Math.sin(travel * Math.PI * 5)) * 7 : 0;
+    const sqY = Math.round(418 + hopY);
+    const dir = movingRight ? 1 : -1;
+    const tailWag = Math.round(Math.sin(t * 7.5) * 1.4);
+
+    // Big fluffy curled russet squirrel tail!
+    pRect(ctx, sqX - dir * 7, sqY - 8 + tailWag, 5, 9, '#9a3412', 0.98);
+    pRect(ctx, sqX - dir * 6, sqY - 9 + tailWag, 4, 7, '#ea580c', 0.98);
+    pRect(ctx, sqX - dir * 5, sqY - 8 + tailWag, 2, 4, '#fed7aa', 0.9);
+    // Body & cream tummy
+    pRect(ctx, sqX - 3, sqY - 3, 7, 5, '#c2410c', 0.98);
+    pRect(ctx, sqX - 2, sqY - 1, 5, 3, '#ffedd5', 0.94);
+    // Head & tiny perky ears
+    const hx = sqX + dir * 3;
+    pRect(ctx, hx - 2, sqY - 7, 5, 5, '#ea580c', 0.98);
+    pRect(ctx, hx - 2, sqY - 9, 2, 2, '#9a3412', 0.98);
+    pRect(ctx, hx + 1, sqY - 9, 2, 2, '#9a3412', 0.98);
+    // Bright dark eye + nose
+    pRect(ctx, hx + (dir > 0 ? 1 : -1), sqY - 6, 1, 1, '#09090b', 1);
+    if (!hopping) {
+      // Holding a tiny pixel acorn while nibbling!
+      pRect(ctx, hx + dir * 3, sqY - 3, 2, 3, '#78350f', 0.96);
+      pRect(ctx, hx + dir * 3, sqY - 4, 2, 1, '#451a03', 0.96);
+    }
+  }
+
+  // 9. Perched chirping pixel bluebirds on the right wooden fence (x=864..1000, y=420)
+  for (let i = 0; i < YARD_BLUEBIRDS.length; i++) {
+    const bb = YARD_BLUEBIRDS[i];
+    const cyc = (t * 0.8 + bb.phase) % 4.5;
+    const chirping = cyc < 0.75;
+    const bounce = chirping ? -Math.round(Math.abs(Math.sin(t * 14 + bb.phase)) * 2) : 0;
+    const bx = bb.x;
+    const by = bb.y + bounce;
+    const d = bb.facing;
+
+    // Tiny legs gripping fence top rail
+    pRect(ctx, bx - 1, bb.y + 1, 1, 2, '#451a03', 0.95);
+    pRect(ctx, bx + 1, bb.y + 1, 1, 2, '#451a03', 0.95);
+    // Tail feathers
+    pRect(ctx, bx - d * 5, by - 2, 4, 2, '#0369a1', 0.96);
+    // Round sky-blue bird body + warm cream/peach breast
+    pRect(ctx, bx - 3, by - 4, 7, 5, '#0284c7', 0.98);
+    pRect(ctx, bx - 2, by - 5, 5, 3, '#38bdf8', 0.98);
+    pRect(ctx, bx + (d > 0 ? 0 : -2), by - 2, 3, 3, '#fed7aa', 0.96);
+    // Head, eye & chirping golden beak
+    const hx = bx + d * 2;
+    pRect(ctx, hx - 2, by - 8, 5, 4, '#38bdf8', 0.98);
+    pRect(ctx, hx + (d > 0 ? 1 : -1), by - 7, 1, 1, '#0f172a', 1);
+    pRect(ctx, hx + (d > 0 ? 3 : -3), by - 6, 2, chirping ? 2 : 1, '#facc15', 1);
+    // Tiny musical chirp note floating above when chirping!
+    if (chirping) {
+      const np = cyc / 0.75;
+      const nx = hx + d * (6 + np * 8);
+      const ny = by - 12 - np * 10;
+      const na = Math.sin(np * Math.PI) * 0.92;
+      pRect(ctx, nx, ny, 2, 2, '#fef08a', na);
+      pRect(ctx, nx + 1, ny - 4, 1, 4, '#fef08a', na);
+      pRect(ctx, nx + 2, ny - 4, 2, 1, '#fef08a', na);
+    }
+  }
+
+  // 10. Spinning colorful pinwheel planted in the yard grass (x=236, y=496)
+  {
+    const px = 236;
+    const py = 468;
+    const pwAng = t * 3.6 + Math.sin(t * 0.9) * 0.8;
+    // Wooden stem in grass
+    pRect(ctx, px - 1, py, 2, 28, '#784826', 0.96);
+    pRect(ctx, px - 3, py + 26, 6, 3, '#166534', 0.7);
+    const bladeCols = ['#ef4444', '#facc15', '#38bdf8', '#34d399'] as const;
+    for (let b = 0; b < 4; b++) {
+      const a = pwAng + (b * Math.PI) / 2;
+      const bx1 = px + Math.cos(a) * 11;
+      const by1 = py + Math.sin(a) * 11;
+      const bx2 = px + Math.cos(a + 0.58) * 12;
+      const by2 = py + Math.sin(a + 0.58) * 12;
+      ctx.fillStyle = bladeCols[b];
+      ctx.globalAlpha = 0.95;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(Math.round(bx1), Math.round(by1));
+      ctx.lineTo(Math.round(bx2), Math.round(by2));
+      ctx.closePath();
+      ctx.fill();
+    }
+    pRect(ctx, px - 2, py - 2, 4, 4, '#ffffff', 0.98);
+    pRect(ctx, px - 1, py - 1, 2, 2, '#f59e0b', 0.98);
+  }
+
+  // 11. Drifting dandelion fluff & golden sunlit pollen motes across the yard meadow (non-winter)
+  if (season !== 'winter') {
+    const fluffA = skyMode === 'night' ? 0.42 : 0.82;
+    for (let i = 0; i < YARD_DANDELION_FLUFF.length; i++) {
+      const d = YARD_DANDELION_FLUFF[i];
+      const dx = ((d.x0 + t * d.speedX) % (HIRES_W + 40)) - 20;
+      const dy = d.y0 + Math.sin(t * d.swaySpd + d.phase) * d.swayAmp;
+      const tilt = Math.round(Math.sin(t * 2.0 + d.phase));
+      pRect(ctx, dx - 2 + tilt, dy - 2, 5, 1, '#ffffff', fluffA);
+      pRect(ctx, dx - 1 + tilt, dy - 3, 3, 1, '#fef9c3', fluffA * 0.9);
+      pRect(ctx, dx, dy - 1, 1, 3, '#e2e8f0', fluffA * 0.8);
+      pRect(ctx, dx, dy + 2, 1, 1, '#a16207', fluffA);
+    }
+    if (skyMode !== 'night') {
+      for (let i = 0; i < YARD_SUNLIT_POLLEN.length; i++) {
+        const pm = YARD_SUNLIT_POLLEN[i];
+        const px = ((pm.x0 + t * pm.speedX) % (HIRES_W + 24)) - 12;
+        const py = pm.y0 + Math.sin(t * 1.4 + pm.phase) * pm.bobAmp;
+        const gl = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2.9 + pm.phase));
+        pRect(ctx, px, py, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1, i % 2 === 0 ? '#fef08a' : '#fef9c3', gl * 0.74);
+        if (i % 5 === 0 && gl > 0.78) {
+          drawPixelSparkle(ctx, px, py, 2, '#fde047', '#ffffff', (gl - 0.7) * 2.6);
+        }
+      }
+    }
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -3054,30 +3561,112 @@ function renderStationEcology(
     }
   }
 
-  // Winking emerald/amber semaphore signal-lamp halo (199, 342) & dancing rail reflections
-  const sigWink = 0.42 + 0.58 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.8), 2);
-  const sigBoost = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.85 : 0.48;
+  // Winking red/green alternating semaphore track signal lamp (199, 342 green / 199, 354 red) & dancing rail reflections
+  const sigAspectRed = (t % 9.0) > 6.4; // rhythmic railway signal: steady emerald proceed -> brief ruby caution blink
+  const sigWink = sigAspectRed
+    ? 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(t * 7.2), 2)
+    : 0.48 + 0.52 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.8), 2);
+  const sigBoost = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.85 : 0.56;
+  const sigY = sigAspectRed ? 354 : 342;
+  // Crisp semaphore lens lamp dot (switches cleanly between emerald green & ruby red!)
+  pRect(ctx, 196, 339, 6, 6, sigAspectRed ? '#14532d' : '#22c55e', 0.92);
+  pRect(ctx, 196, 351, 6, 6, sigAspectRed ? '#ef4444' : '#450a0a', 0.92);
+  pRect(ctx, 198, sigY - 1, 2, 2, sigAspectRed ? '#fecaca' : '#dcfce7', 0.96);
   drawRadialGlow(
     ctx,
     199,
-    342,
-    26 + sigWink * 16,
-    `rgba(134, 239, 172, ${(0.34 * sigWink * sigBoost).toFixed(3)})`,
-    `rgba(34, 197, 94, ${(0.14 * sigWink * sigBoost).toFixed(3)})`,
-    'rgba(34, 197, 94, 0)'
+    sigY,
+    26 + sigWink * 18,
+    sigAspectRed
+      ? `rgba(252, 165, 165, ${(0.36 * sigWink * sigBoost).toFixed(3)})`
+      : `rgba(134, 239, 172, ${(0.34 * sigWink * sigBoost).toFixed(3)})`,
+    sigAspectRed
+      ? `rgba(239, 68, 68, ${(0.15 * sigWink * sigBoost).toFixed(3)})`
+      : `rgba(34, 197, 94, ${(0.14 * sigWink * sigBoost).toFixed(3)})`,
+    sigAspectRed ? 'rgba(239, 68, 68, 0)' : 'rgba(34, 197, 94, 0)'
   );
-  if (sigWink > 0.72) {
-    drawPixelSparkle(ctx, 199, 342, 3.5, '#86efac', '#ffffff', (sigWink - 0.5) * 1.6 * sigBoost);
+  if (sigWink > 0.7) {
+    drawPixelSparkle(
+      ctx,
+      199,
+      sigY,
+      3.5,
+      sigAspectRed ? '#fca5a5' : '#86efac',
+      '#ffffff',
+      (sigWink - 0.5) * 1.6 * sigBoost
+    );
   }
-  // Synchronized winking green signal reflections glinting across both steel rails (x: 138..272)
+  // Synchronized winking red/green signal reflections glinting across both steel rails (x: 138..272)
   for (let r = 0; r < 2; r++) {
     const ry = r === 0 ? 458 : 478;
     const shift = Math.sin(t * 3.4 + r * 1.7) * 6;
     const span = 34 + sigWink * 28 - r * 6;
-    pRect(ctx, 199 - span * 0.5 + shift, ry, span, 2, '#22c55e', 0.36 * sigWink * sigBoost);
-    pRect(ctx, 199 - span * 0.25 + shift, ry, span * 0.5, 1, '#bbf7d0', 0.62 * sigWink * sigBoost);
+    pRect(ctx, 199 - span * 0.5 + shift, ry, span, 2, sigAspectRed ? '#ef4444' : '#22c55e', 0.36 * sigWink * sigBoost);
+    pRect(ctx, 199 - span * 0.25 + shift, ry, span * 0.5, 1, sigAspectRed ? '#fecaca' : '#bbf7d0', 0.62 * sigWink * sigBoost);
     if (sigWink > 0.76) {
-      drawPixelSparkle(ctx, 199 + shift, ry, 2, '#86efac', '#ffffff', (sigWink - 0.7) * 2.4 * sigBoost);
+      drawPixelSparkle(ctx, 199 + shift, ry, 2, sigAspectRed ? '#fca5a5' : '#86efac', '#ffffff', (sigWink - 0.7) * 2.4 * sigBoost);
+    }
+  }
+
+  // 1a. Gently swaying antique brass station clock (cx=382, cy=362) & swaying hanging eaves lanterns
+  {
+    const clockSway = Math.sin(t * 1.35) * 2.2;
+    const cx = Math.round(382 + clockSway);
+    const cy = 362;
+    // Hanging brass rod + gleaming bezel shimmer
+    pRect(ctx, 381, 332, 2, 12, '#78350f', 0.92);
+    pRect(ctx, cx - 1, cy - 19, 3, 4, '#facc15', 0.95);
+    // Crisp animated hour & minute hands on clock face
+    const minAng = (t * 0.24) % (Math.PI * 2);
+    const hrAng = (t * 0.02 + 0.8) % (Math.PI * 2);
+    ctx.save();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(hrAng) * 8, cy + Math.sin(hrAng) * 8);
+    ctx.stroke();
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(minAng) * 12, cy + Math.sin(minAng) * 12);
+    ctx.stroke();
+    ctx.restore();
+    pRect(ctx, cx - 1, cy - 1, 3, 3, '#b45309', 0.96);
+    if (Math.sin(t * 2.6) > 0.5) {
+      drawPixelSparkle(ctx, cx - 9, cy - 10, 2.5, '#fef08a', '#ffffff', 0.72);
+    }
+    // Gently swaying hanging platform brass lanterns (visible even in day, glowing warm at dusk/night)
+    for (let li = 0; li < STATION_EAVES_LANTERN_XS.length; li++) {
+      const lx0 = STATION_EAVES_LANTERN_XS[li];
+      const sw = Math.sin(t * 1.65 + li * 1.4) * 2.6;
+      const lx = Math.round(lx0 + sw);
+      const ly = 322;
+      pRect(ctx, lx0, 304, 1, 14, '#334155', 0.85);
+      pRect(ctx, lx - 5, ly - 4, 10, 2, '#92400e', 0.94);
+      pRect(ctx, lx - 4, ly - 2, 8, 8, '#451a03', 0.92);
+      pRect(ctx, lx - 3, ly - 1, 6, 6, skyMode === 'day' ? '#fef9c3' : '#fde047', 0.95);
+      pRect(ctx, lx - 1, ly + 1, 2, 2, '#ffffff', 0.85);
+    }
+    // Fluttering blue railway departure pennants mounted on eaves corners & signal mast
+    for (let pi = 0; pi < STATION_DEPARTURE_PENNANTS.length; pi++) {
+      const dp = STATION_DEPARTURE_PENNANTS[pi];
+      pRect(ctx, dp.x, dp.y - 24, 2, 26, '#334155', 0.94);
+      pRect(ctx, dp.x, dp.y - 25, 2, 2, '#facc15', 0.96);
+      const w1 = Math.sin(t * 5.8 + dp.phase);
+      const w2 = Math.sin(t * 8.6 + dp.phase + 0.9);
+      const d1 = Math.round(w1 * 1.5);
+      const d2 = Math.round(w1 * 2.6 + w2 * 1.1);
+      const d3 = Math.round(w1 * 3.4 + w2 * 1.5);
+      const fA = skyMode === 'night' ? 0.84 : 0.96;
+      pRect(ctx, dp.x + 2, dp.y - 23, 7, 9, '#0284c7', fA);
+      pRect(ctx, dp.x + 9, dp.y - 22 + d1, 7, 7, '#0ea5e9', fA);
+      pRect(ctx, dp.x + 16, dp.y - 21 + d2, 6, 5, '#38bdf8', fA * 0.94);
+      pRect(ctx, dp.x + 22, dp.y - 20 + d3, 4, 3, '#bae6fd', fA * 0.9);
+      // Crisp white railway stripe down the blue pennant
+      pRect(ctx, dp.x + 2, dp.y - 19, 7, 2, '#f8fafc', fA * 0.92);
+      pRect(ctx, dp.x + 9, dp.y - 19 + d1, 7, 2, '#f8fafc', fA * 0.88);
+      pRect(ctx, dp.x + 16, dp.y - 19 + d2, 5, 1, '#ffffff', fA * 0.82);
     }
   }
   // Subtle warm amber & vending cyan rail reflections under the station at sunset/night
@@ -3464,7 +4053,7 @@ function renderHotspringEcology(
     }
   }
 
-  // Crisp turquoise thermal water highlights & shishi-odoshi bamboo spout mist (294, 418)
+  // Crisp turquoise thermal water highlights & animated tilting bamboo shishi-odoshi (pivot ~ 256, 360 -> basin ~ 294, 420)
   for (let i = 0; i < 18; i++) {
     const h1 = hash2d(i, 571);
     const h2 = hash2d(i, 572);
@@ -3473,12 +4062,114 @@ function renderHotspringEcology(
     const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2.3 + i * 2.1));
     pRect(ctx, wx, wy, 10 + tw * 10, 1, '#99f6e4', tw * 0.46);
   }
-  for (let s = 0; s < 6; s++) {
-    const p = (t * 0.85 + s * 0.167) % 1;
-    const arc = Math.sin(p * Math.PI);
-    const dx = 294 + (s - 2.5) * (4 + p * 8);
-    const dy = 418 - arc * (12 + (s % 3) * 5);
-    pRect(ctx, dx, dy, s % 2 === 0 ? 2 : 1, 1, '#ccfbf1', arc * 0.72);
+  // Animated bamboo shishi-odoshi: smoothly fills, tilts forward sharply to pour a bright surge of splash droplets, then knocks back!
+  {
+    const cyc = (t % 4.0) / 4.0;
+    let tipAngle = -0.14; // resting tilted slightly back while filling
+    let pouring = 0;
+    if (cyc < 0.62) {
+      tipAngle = -0.14 + (cyc / 0.62) * 0.12;
+    } else if (cyc < 0.76) {
+      const p = (cyc - 0.62) / 0.14;
+      tipAngle = -0.02 + Math.sin(p * Math.PI * 0.5) * 0.42;
+      pouring = Math.sin(p * Math.PI);
+    } else if (cyc < 0.88) {
+      const p = (cyc - 0.76) / 0.12;
+      tipAngle = 0.4 * (1 - p) - 0.14 * p;
+      pouring = (1 - p) * 0.55;
+    }
+    ctx.save();
+    ctx.translate(256, 360);
+    ctx.rotate(tipAngle);
+    // Rotating hollow bamboo lever tube with dark node rings & highlight
+    pRect(ctx, -32, -7, 68, 13, '#1a2e05', 0.96);
+    pRect(ctx, -30, -5, 64, 9, '#65a30d', 0.98);
+    pRect(ctx, -29, -4, 62, 3, '#a3e635', 0.96);
+    pRect(ctx, -29, 2, 62, 2, '#3f6212', 0.94);
+    pRect(ctx, -10, -5, 3, 9, '#273d0b', 0.96);
+    pRect(ctx, 14, -5, 3, 9, '#273d0b', 0.96);
+    pRect(ctx, 30, -4, 5, 7, '#0f291e', 0.96);
+    pRect(ctx, 31, -1, 4, 4, pouring > 0.1 ? '#99f6e4' : '#5eead4', 0.96);
+    ctx.restore();
+    // Bamboo pivot twine hub on top
+    pRect(ctx, 252, 356, 8, 8, '#292524', 0.94);
+    pRect(ctx, 254, 358, 4, 4, '#78716c', 0.92);
+
+    // Bright pouring water surge & dramatic splash burst into stone basin when tilting forward!
+    if (pouring > 0.05) {
+      const pourW = Math.round(6 + pouring * 7);
+      pRect(ctx, 289, 370, pourW, 50, '#2dd4bf', 0.78 * pouring);
+      pRect(ctx, 291, 372, Math.max(3, pourW - 3), 48, '#ccfbf1', 0.9 * pouring);
+      // Expanding bright splash ring in the mineral basin
+      drawPixelEllipseRing(ctx, 294, 420, 12 + (1 - pouring) * 26, 4 + (1 - pouring) * 9, '#ffffff', pouring * 0.82);
+      drawPixelEllipseRing(ctx, 294, 420, 8 + pouring * 18, 3 + pouring * 6, '#99f6e4', pouring * 0.7);
+      // 10 energetic pixel splash droplets arcing upward & outward
+      for (let d = 0; d < 10; d++) {
+        const dp = (t * 2.6 + d * 0.1) % 1;
+        const arc = Math.sin(dp * Math.PI);
+        const dir = d % 2 === 0 ? 1 : -1;
+        const spread = 6 + (d % 5) * 7;
+        const dx = 294 + dir * spread * dp;
+        const dy = 419 - arc * (16 + (d % 3) * 10);
+        pRect(ctx, dx, dy, d % 3 === 0 ? 3 : 2, 2, d % 2 === 0 ? '#ffffff' : '#99f6e4', arc * pouring * 0.94);
+      }
+    }
+    // Gentle continuous splash mist droplets
+    for (let s = 0; s < 6; s++) {
+      const p = (t * 0.85 + s * 0.167) % 1;
+      const arc = Math.sin(p * Math.PI);
+      const dx = 294 + (s - 2.5) * (4 + p * 8);
+      const dy = 418 - arc * (12 + (s % 3) * 5);
+      pRect(ctx, dx, dy, s % 2 === 0 ? 2 : 1, 1, '#ccfbf1', arc * 0.72);
+    }
+  }
+
+  // 2b. Floating warm glowing paper lotus lanterns (水灯) bobbing gently on the onsen surface!
+  for (let i = 0; i < ONSEN_LOTUS_LANTERNS.length; i++) {
+    const lt = ONSEN_LOTUS_LANTERNS[i];
+    const lx = lt.baseX + Math.sin(t * lt.spd + lt.phase) * lt.driftX;
+    const ly = lt.baseY + Math.cos(t * (lt.spd * 1.3) + lt.phase) * lt.driftY;
+    const flick = 0.88 + 0.12 * Math.sin(t * 6.4 + lt.phase * 2);
+    const glowK = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.85 : 0.45;
+    // Soft warm glow pool reflected on the turquoise mineral water
+    drawRadialGlow(
+      ctx,
+      lx,
+      ly + 2,
+      34 * flick,
+      `rgba(254, 240, 138, ${(0.34 * glowK * flick).toFixed(3)})`,
+      `rgba(251, 146, 60, ${(0.14 * glowK * flick).toFixed(3)})`,
+      'rgba(251, 146, 60, 0)'
+    );
+    // Expanding delicate water ripple around floating wooden tray
+    const rp = (t * 0.48 + i * 0.33) % 1;
+    drawPixelEllipseRing(ctx, lx, ly + 4, 9 + rp * 16, 3 + rp * 5, '#fef08a', (1 - rp) * 0.34 * glowK);
+    // Tiny dark cypress base float
+    pRect(ctx, lx - 8, ly + 1, 16, 4, '#5c341a', 0.92);
+    pRect(ctx, lx - 7, ly + 2, 14, 2, '#92400e', 0.92);
+    // Scalloped glowing paper lotus petals
+    pRect(ctx, lx - 9, ly - 2, 5, 4, lt.petalCol, 0.95);
+    pRect(ctx, lx + 4, ly - 2, 5, 4, lt.petalCol, 0.95);
+    pRect(ctx, lx - 6, ly - 5, 12, 6, lt.petalCol, 0.96);
+    pRect(ctx, lx - 4, ly - 6, 8, 5, lt.petalHi, 0.96);
+    // Warm glowing candle core inside petals
+    pRect(ctx, lx - 2, ly - 5, 4, 4, '#fde047', 0.98 * flick);
+    pRect(ctx, lx - 1, ly - 6, 2, 2, '#ffffff', 0.94 * flick);
+  }
+
+  // 2c. Golden dusk & night fireflies drifting around the warm spring & bamboo garden (non-winter)
+  if (skyMode !== 'day' && season !== 'winter') {
+    const ffK = skyMode === 'night' ? 1.0 : 0.84;
+    for (let i = 0; i < ONSEN_DUSK_FIREFLIES.length; i++) {
+      const f = ONSEN_DUSK_FIREFLIES[i];
+      const fx = f.baseX + Math.sin(t * f.spd + f.phase) * f.rx;
+      const fy = f.baseY + Math.cos(t * (f.spd * 1.2) + f.phase * 1.3) * f.ry;
+      const w = 0.5 + 0.5 * Math.sin(t * f.blink + f.phase);
+      const pulse = w * w;
+      if (pulse > 0.12) {
+        drawFirefly(ctx, fx, fy, pulse * ffK, '#fef9c3', i % 2 === 0 ? '253, 224, 71' : '251, 191, 36');
+      }
+    }
   }
 
   // 3. Multi-layered soft rising translucent pixel steam curls (extra-rich billowing warm steam in Winter Snow Onsen!)
@@ -3825,6 +4516,40 @@ function renderMarketEcology(
     pRect(ctx, lx + tasselShift - 1, ly + 26, 4, 2, '#f59e0b', 0.88);
   }
 
+  // 1c. Colorful rippling festival triangle bunting strung gracefully beneath the lanterns!
+  {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(51, 35, 28, 0.72)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = 24; x <= HIRES_W - 24; x += 28) {
+      const sag = Math.sin(((x - 24) / (HIRES_W - 48)) * Math.PI) * 28;
+      const y = 178 + sag;
+      if (x === 24) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    const buntingCount = 26;
+    for (let b = 0; b < buntingCount; b++) {
+      const u = (b + 0.5) / buntingCount;
+      const bx = Math.round(24 + u * (HIRES_W - 48));
+      const by = Math.round(178 + Math.sin(u * Math.PI) * 28);
+      const col = MARKET_BUNTING_COLS[b % MARKET_BUNTING_COLS.length];
+      const w1 = Math.sin(t * 5.0 - b * 0.55);
+      const w2 = Math.sin(t * 7.6 - b * 0.9);
+      const s1 = Math.round(w1 * 1.5);
+      const s2 = Math.round(w1 * 2.6 + w2 * 1.0);
+      const s3 = Math.round(w1 * 3.5 + w2 * 1.4);
+      const bA = skyMode === 'night' ? 0.86 : 0.94;
+      pRect(ctx, bx - 6, by + 1, 12, 3, col, bA);
+      pRect(ctx, bx - 4 + s1, by + 4, 8, 3, col, bA);
+      pRect(ctx, bx - 2 + s2, by + 7, 5, 3, col, bA * 0.92);
+      pRect(ctx, bx - 1 + s3, by + 10, 2, 2, col, bA * 0.88);
+      pRect(ctx, bx - 5, by + 1, 7, 1, '#ffffff', bA * 0.35);
+    }
+  }
+
   // 2. Rising savory ramen / broth & street-snack steam curls above Stall 1 (extra-rich billowing steam in Winter!)
   const foodSteamBoost = season === 'winter' ? 1.52 : 1.0;
   const foodSteamHeightMul = season === 'winter' ? 1.24 : 1.0;
@@ -3914,6 +4639,110 @@ function renderMarketEcology(
     const pulse = 0.4 + 0.6 * Math.sin(t * 3.4 + dn.ph);
     if (pulse > 0.62) {
       drawPixelSparkle(ctx, dn.x, dn.y, 2.5, dn.col, '#ffffff', (pulse - 0.5) * 1.4 * nightGlow);
+    }
+  }
+
+  // 3d. Animated pulsing neon RGB equalizer bars flanking the Night Arcade booth header (x=868..898 & 1100..1130, y=240..268)
+  {
+    const eqLeftX = 870;
+    const eqRightX = 1098;
+    const eqBaseY = 266;
+    const eqBars = 5;
+    for (let side = 0; side < 2; side++) {
+      const startX = side === 0 ? eqLeftX : eqRightX;
+      // Dark recessed equalizer panel frame
+      pRect(ctx, startX - 3, eqBaseY - 26, eqBars * 6 + 4, 28, '#09090b', 0.88);
+      for (let b = 0; b < eqBars; b++) {
+        const bx = startX + b * 6;
+        const beat =
+          0.25 +
+          0.45 * (0.5 + 0.5 * Math.sin(t * (7.2 + b * 1.3) + side * 2.1 + b * 0.9)) +
+          0.3 * (0.5 + 0.5 * Math.cos(t * (11.5 - b * 1.1) + b * 1.7));
+        const litSegs = Math.max(1, Math.min(6, Math.round(beat * 6)));
+        for (let seg = 0; seg < litSegs; seg++) {
+          const sy = eqBaseY - 4 - seg * 4;
+          const segCol = MARKET_ARCADE_EQ_COLS[(b + seg) % MARKET_ARCADE_EQ_COLS.length];
+          pRect(ctx, bx, sy, 4, 3, segCol, 0.94);
+          if (seg === litSegs - 1) {
+            pRect(ctx, bx, sy, 4, 1, '#ffffff', 0.85);
+          }
+        }
+      }
+    }
+    // Subtle neon pulse halo behind equalizer speakers
+    const eqPulse = 0.75 + 0.25 * Math.sin(t * 8.4);
+    drawRadialGlow(
+      ctx,
+      884,
+      254,
+      36 * eqPulse,
+      `rgba(34, 211, 238, ${(0.22 * nightGlow * eqPulse).toFixed(3)})`,
+      'rgba(168, 85, 247, 0.08)',
+      'rgba(168, 85, 247, 0)'
+    );
+    drawRadialGlow(
+      ctx,
+      1112,
+      254,
+      36 * eqPulse,
+      `rgba(244, 63, 94, ${(0.22 * nightGlow * eqPulse).toFixed(3)})`,
+      'rgba(250, 204, 21, 0.08)',
+      'rgba(250, 204, 21, 0)'
+    );
+  }
+
+  // 3e. Sparkling starlight golden mist & shimmering water ripples rising around the Starlight Fountain (756, 600)
+  {
+    const fx = 756;
+    const fy = 600;
+    const fPulse = 0.86 + 0.14 * Math.sin(t * 3.1);
+    // Warm golden-aqua luminous mist pool cradling the fountain
+    drawRadialGlow(
+      ctx,
+      fx,
+      fy - 18,
+      116 * fPulse,
+      `rgba(254, 240, 138, ${(0.22 * (0.65 + 0.35 * nightGlow) * fPulse).toFixed(3)})`,
+      `rgba(103, 232, 249, ${(0.11 * (0.65 + 0.35 * nightGlow) * fPulse).toFixed(3)})`,
+      'rgba(103, 232, 249, 0)'
+    );
+    // Concentric expanding starlight fountain basin ripple rings
+    for (let r = 0; r < 2; r++) {
+      const rp = (t * 0.55 + r * 0.5) % 1;
+      drawPixelEllipseRing(
+        ctx,
+        fx,
+        fy + 6,
+        18 + rp * 54,
+        5 + rp * 16,
+        r === 0 ? '#fef08a' : '#67e8f9',
+        (1 - rp) * 0.58 * (0.6 + 0.4 * nightGlow)
+      );
+    }
+    // 22 rising sparkling starlight golden mist motes & 4-point star glints
+    for (let i = 0; i < MARKET_FOUNTAIN_MIST.length; i++) {
+      const m = MARKET_FOUNTAIN_MIST[i];
+      const prog = (t * m.speed + m.phase) % 1;
+      const env = Math.sin(prog * Math.PI);
+      if (env <= 0.05) continue;
+      const mx = fx + m.ox * (1 - prog * 0.25) + Math.sin(prog * 7.2 + i * 1.9 + t * 1.1) * m.swirl;
+      const my = fy + 4 - prog * m.riseH;
+      const a = env * (0.68 + 0.32 * nightGlow);
+      if (m.isStar) {
+        drawPixelSparkle(
+          ctx,
+          mx,
+          my,
+          2.2 + env * 2.2,
+          i % 2 === 0 ? '#fde047' : '#67e8f9',
+          '#ffffff',
+          a * 0.92
+        );
+      } else {
+        const col = i % 3 === 1 ? '#fef9c3' : '#a5f3fc';
+        pRect(ctx, mx - 2, my - 1, 5, 3, col, a * 0.28);
+        pRect(ctx, mx, my, 2, 2, col, a * 0.82);
+      }
     }
   }
 
@@ -4475,6 +5304,16 @@ function renderLivingRoomOverlay(
         drawPixelSparkle(ctx, ex, ey, 2, '#fde047', '#ffffff', env * 0.85);
       }
     }
+    // Subtle cozy hearth ember sparkles dancing right along the stone fireplace mantel & rug edge
+    for (let i = 0; i < 8; i++) {
+      const prog = (t * (0.24 + (i % 3) * 0.08) + i * 0.125) % 1;
+      const env = Math.sin(prog * Math.PI);
+      const sx = 736 + hash2d(i, 745) * 80 + Math.sin(t * 2.8 + i * 1.7) * 8;
+      const sy = 368 - prog * 48;
+      if (env > 0.25) {
+        drawPixelSparkle(ctx, sx, sy, 2, '#fb923c', '#fef9c3', env * 0.72 * flick);
+      }
+    }
   }
 
   // 3. Soft cozy cream light cone beneath floor lamp (x: 1068, y: 240)
@@ -4772,6 +5611,23 @@ function renderSunroomOverlay(
       drawPixelSparkle(ctx, px, py, 2.5, pCol, '#ffffff', tw * 0.8 * pollenVis);
     } else {
       pRect(ctx, px, py, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1, pCol, tw * 0.68 * pollenVis);
+    }
+  }
+
+  // 2b. Twinkling celestial star dust shimmering across the sunroom glass observatory!
+  const starBoost = (skyMode === 'night' ? 1.05 : skyMode === 'sunset' ? 0.86 : 0.52) * pollenVis;
+  for (let i = 0; i < SUNROOM_STARDUST.length; i++) {
+    const sd = SUNROOM_STARDUST[i];
+    const sx = sd.baseX + Math.sin(t * sd.spd + sd.phase) * sd.rx;
+    const sy = sd.baseY + Math.cos(t * (sd.spd * 1.15) + sd.phase * 1.3) * sd.ry;
+    const tw = 0.5 + 0.5 * Math.sin(t * sd.twSpd + sd.phase);
+    const glint = tw * tw;
+    const col = SUNROOM_STARDUST_COLS[sd.colIdx];
+    const a = (0.18 + 0.78 * glint) * starBoost;
+    if (sd.isCross && glint > 0.42) {
+      drawPixelSparkle(ctx, sx, sy, 2 + glint * 2.2, col, '#ffffff', a);
+    } else {
+      pRect(ctx, sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1, col, a);
     }
   }
 

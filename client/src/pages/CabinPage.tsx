@@ -45,6 +45,18 @@ const PixelSeasideTown = lazy(() =>
 const PixelStoryLandmarkHub = lazy(() =>
   import('../components/PixelStoryLandmarkHub').then((m) => ({ default: m.PixelStoryLandmarkHub })),
 );
+const PixelBuildingInterior = lazy(() =>
+  import('../components/PixelBuildingInterior').then((m) => ({ default: m.PixelBuildingInterior })),
+);
+const PixelAuroraTown = lazy(() =>
+  import('../components/PixelAuroraTown').then((m) => ({ default: m.PixelAuroraTown })),
+);
+const SnowstormManorGame = lazy(() =>
+  import('../components/SnowstormManorGame').then((m) => ({ default: m.SnowstormManorGame })),
+);
+const LighthouseMysteryGame = lazy(() =>
+  import('../components/LighthouseMysteryGame').then((m) => ({ default: m.LighthouseMysteryGame })),
+);
 const FurryArcadeHubModal = lazy(() =>
   import('../components/FurryArcadeHubModal').then((m) => ({ default: m.FurryArcadeHubModal })),
 );
@@ -404,14 +416,27 @@ export function CabinPage() {
   // Complete 8/8 matching furniture set in the living cabin unlocks its theme soundtrack; mix-and-match plays initial cabin BGM.
   const completeDecorSet = getCompleteFurnitureSet(decor);
   useEffect(() => {
-    if (zone === 'dungeon' || zone === 'dorm' || zone === 'train' || arcadeOpen) {
+    if (
+      zone === 'dungeon' ||
+      zone === 'dorm' ||
+      zone === 'train' ||
+      zone === 'snowstorm_manor' ||
+      zone === 'lighthouse_mystery' ||
+      arcadeOpen
+    ) {
       worldBgmEngine.stop(0.35);
-    } else if (zone === 'school') {
+    } else if (zone === 'school' || zone === 'school_interior') {
       worldBgmEngine.playZone('yard', skyMode);
-    } else if (zone === 'zhaosheng') {
+    } else if (zone === 'zhaosheng' || zone === 'zhaosheng_interior') {
       worldBgmEngine.playZone('market', skyMode);
     } else if (zone === 'fortress') {
       worldBgmEngine.playZone('station', skyMode);
+    } else if (zone === 'barn' || zone === 'windmill') {
+      worldBgmEngine.playZone('farm', skyMode);
+    } else if (zone === 'seaside_cafe' || zone === 'lighthouse_interior') {
+      worldBgmEngine.playZone('seaside', skyMode);
+    } else if (zone === 'aurora') {
+      worldBgmEngine.playZone('sunroom', skyMode);
     } else {
       worldBgmEngine.playZone(zone as WorldBgmZone, skyMode, completeDecorSet);
     }
@@ -533,6 +558,92 @@ export function CabinPage() {
               onOpenJukebox={() => setJukeboxOpen(true)}
               onTakePhoto={openPhotoStudio}
               equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'lighthouse_mystery' ? (
+        <ErrorBoundary
+          label="雾海灯塔 · 守夜人回声"
+          resetKey={zone}
+          onReset={() => navigateToZone('lighthouse_interior')}
+        >
+          <Suspense fallback={<LazyModalFallback label="登临雾海古灯塔中..." />}>
+            <LighthouseMysteryGame
+              character={character}
+              onExit={() => navigateToZone('lighthouse_interior')}
+              onCleared={() => {
+                handleMarkExplored('lighthouse_mystery');
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'snowstorm_manor' ? (
+        <ErrorBoundary
+          label="暴风雪山庄 · 雪松古堡密室录"
+          resetKey={zone}
+          onReset={() => navigateToZone('aurora')}
+        >
+          <Suspense fallback={<LazyModalFallback label="踏入暴风雪山庄古堡中..." />}>
+            <SnowstormManorGame
+              character={character}
+              onExit={() => navigateToZone('aurora')}
+              onCleared={() => {
+                handleMarkExplored('snowstorm_manor');
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'aurora' ? (
+        <ErrorBoundary
+          label="极光雪松镇"
+          resetKey={zone}
+          onReset={() => navigateToZone('station')}
+        >
+          <Suspense fallback={<LazyModalFallback label="北方雪松列车正驶入极光雪松镇..." />}>
+            <PixelAuroraTown
+              character={character}
+              pet={pet}
+              skyMode={skyMode}
+              onCycleSky={handleCycleSky}
+              onOpenMap={() => setMapOpen(true)}
+              onReturnStation={() => navigateToZone('station')}
+              onOpenSnowstormManor={() => navigateToZone('snowstorm_manor')}
+              onOpenArcade={openArcadeHub}
+              onOpenPhoto={() => openPhotoStudio(null, '❄️ 极光雪松镇')}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'barn' ||
+        zone === 'windmill' ||
+        zone === 'school_interior' ||
+        zone === 'zhaosheng_interior' ||
+        zone === 'seaside_cafe' ||
+        zone === 'lighthouse_interior' ? (
+        <ErrorBoundary
+          label="可漫步建筑内部"
+          resetKey={zone}
+          onReset={() => navigateToZone('yard')}
+        >
+          <Suspense fallback={<LazyModalFallback label="推门进入室内场景中..." />}>
+            <PixelBuildingInterior
+              buildingId={zone}
+              character={character}
+              pet={pet}
+              skyMode={skyMode}
+              onExit={() => {
+                if (zone === 'barn' || zone === 'windmill') navigateToZone('farm');
+                else if (zone === 'school_interior') navigateToZone('school');
+                else if (zone === 'zhaosheng_interior') navigateToZone('zhaosheng');
+                else navigateToZone('seaside');
+              }}
+              onOpenMap={() => setMapOpen(true)}
+              onTriggerSpecial={(specialId) => {
+                if (specialId === 'school_story') navigateToZone('school');
+                else if (specialId === 'zhaosheng_story') navigateToZone('zhaosheng');
+                else if (specialId === 'lighthouse_mystery') navigateToZone('lighthouse_mystery');
+              }}
             />
           </Suspense>
         </ErrorBoundary>

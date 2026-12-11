@@ -4,6 +4,7 @@ import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { DEFAULT_LYING_FLAT_SAVE, loadLyingFlatSave } from '../lib/lyingFlatTypes';
 import { isRailwayUnlocked } from '../lib/anomalyTrainData';
+import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
 import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
   getTownSeasonMeta,
@@ -460,13 +461,24 @@ export function WorldMapModal({
   const [inspectedNode, setInspectedNode] = useState<InspectedNode | null>(null);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
 
-  // Always reset to smallest level (current town's interior, or towns map when inside a story landmark) whenever opened!
+  // Always reset to smallest level (current town's interior, or towns map when inside a story landmark/aurora) whenever opened!
   useEffect(() => {
     if (!open) return;
-    const isStoryLandmark =
-      currentZone === 'school' || currentZone === 'zhaosheng' || currentZone === 'fortress';
-    setMapLevel(isStoryLandmark ? 'towns' : 'town_interior');
-    setSelectedTown(currentZone === 'seaside' ? 'seaside' : 'dongdong');
+    const isTownsLevelZone =
+      currentZone === 'school' ||
+      currentZone === 'school_interior' ||
+      currentZone === 'zhaosheng' ||
+      currentZone === 'zhaosheng_interior' ||
+      currentZone === 'fortress' ||
+      currentZone === 'aurora' ||
+      currentZone === 'snowstorm_manor';
+    const isSeasideZone =
+      currentZone === 'seaside' ||
+      currentZone === 'seaside_cafe' ||
+      currentZone === 'lighthouse_interior' ||
+      currentZone === 'lighthouse_mystery';
+    setMapLevel(isTownsLevelZone ? 'towns' : 'town_interior');
+    setSelectedTown(isSeasideZone ? 'seaside' : 'dongdong');
     setInspectedNode(null);
     setHoveredZone(null);
     setHoveredNodeId(null);
@@ -499,6 +511,7 @@ export function WorldMapModal({
   const gaokaoCleared = storySave.clearedBooks.includes('gaokao');
   const zhenjiaCleared = storySave.clearedBooks.includes('zhenjiaqianjin');
   const moshiCleared = storySave.clearedBooks.includes('moshi');
+  const snowstormCleared = open ? isSnowstormManorCleared() : false;
 
   // ESC key dismissal
   useEffect(() => {
@@ -518,13 +531,23 @@ export function WorldMapModal({
 
   const pal = SEASON_MAP_PALETTES[season];
   const seasonMeta = getTownSeasonMeta(season);
-  const playerInSeaside = currentZone === 'seaside';
+  const playerInSeaside =
+    currentZone === 'seaside' ||
+    currentZone === 'seaside_cafe' ||
+    currentZone === 'lighthouse_interior' ||
+    currentZone === 'lighthouse_mystery';
   const playerInTrain = currentZone === 'train';
-  const playerInSchool = currentZone === 'school';
-  const playerInZhaosheng = currentZone === 'zhaosheng';
+  const playerInSchool = currentZone === 'school' || currentZone === 'school_interior';
+  const playerInZhaosheng = currentZone === 'zhaosheng' || currentZone === 'zhaosheng_interior';
   const playerInFortress = currentZone === 'fortress';
+  const playerInAurora = currentZone === 'aurora' || currentZone === 'snowstorm_manor';
   const playerInDongdong =
-    !playerInSeaside && !playerInTrain && !playerInSchool && !playerInZhaosheng && !playerInFortress;
+    !playerInSeaside &&
+    !playerInTrain &&
+    !playerInSchool &&
+    !playerInZhaosheng &&
+    !playerInFortress &&
+    !playerInAurora;
 
   const handleGo = (zone: WorldZone) => {
     soundEngine.playDoorOpen();
@@ -609,8 +632,8 @@ export function WorldMapModal({
           ? {
               id: 'towns_default',
               emoji: '🏘️',
-              title: '绒海市辖区 · 六大特色地标',
-              desc: '点击【东东绒谷小镇】或【潮汐灯塔海滨镇】查看内部全图；点击【K404 午夜迷雾铁道】直接登车探秘！',
+              title: '绒海市辖区 · 七大特色地标',
+              desc: '点击【东东绒谷小镇】或【潮汐灯塔海滨镇】查看内部全图；点击【极光雪松镇】体验雪境与暴风雪山庄！',
               badgeText: '市级小镇图',
               badgeTone: 'open',
               actionLabel: playerInSeaside ? '🌊 看海滨镇内部' : '🏡 看东东小镇内部',
@@ -1094,42 +1117,39 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 2. 极光雪峰省 */}
+        {/* 2. 极光雪峰省 (OPEN — Aurora Pine Snow Town & Snowstorm Manor!) */}
         <g
           className="cursor-pointer"
           role="button"
           aria-label="极光雪峰省"
-          onClick={() => {
-            soundEngine.playClick();
-            inspectProvince(
-              'prov_aurora',
-              '❄️',
-              '极光雪峰省',
-              '联邦最北端的冰晶双峰与极光圣殿，终年飘落星辉雪花。北方极地铁路正在掘进中，敬请期待！',
-              false
-            );
-          }}
+          onClick={() => handleGo('aurora')}
           onMouseEnter={() => {
             setHoveredNodeId('prov_aurora');
-            inspectProvince(
-              'prov_aurora',
-              '❄️',
-              '极光雪峰省',
-              '联邦最北端的冰晶双峰与极光圣殿，终年飘落星辉雪花。北方极地铁路正在掘进中，敬请期待！',
-              false
-            );
+            setInspectedNode({
+              id: 'prov_aurora',
+              emoji: '❄️',
+              title: '极光雪峰省 · 极光雪松镇已开放！',
+              desc: '北方雪境童话小镇现已全线通车！赏极光飘带、喝热可可、冰湖听钟，还可踏入经典推理副本《暴风雪山庄》！',
+              badgeText: playerInAurora ? '当前所在 · 极光雪峰省' : '✨ 全新开放 · 可直达',
+              badgeTone: playerInAurora ? 'current' : 'open',
+              actionLabel: '❄️ 直达极光雪松镇',
+              onAction: () => handleGo('aurora'),
+            });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <CountryAuroraPeaksIcon x={202} y={114} scale={1.06} />
+          {playerInAurora && <CurrentLocationBeacon x={202} y={114} color="#38bdf8" ringRadius={36} />}
+          <CountryAuroraPeaksIcon x={202} y={114} scale={1.1} />
           <MapNodePlaque
             x={202}
             y={170}
             title="❄️ 极光雪峰省"
-            sub="🔒 敬请期待 · 铁路延伸中"
+            sub={playerInAurora ? '📍 当前所在 · 点击返回' : '✨ 已开放 · 极光雪松镇'}
+            isCurrent={playerInAurora}
             isHovered={hoveredNodeId === 'prov_aurora'}
-            accentColor="#38bdf8"
-            width={148}
+            isOpen
+            accentColor="#0ea5e9"
+            width={158}
           />
         </g>
 
@@ -1428,42 +1448,39 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 2. 霜冠雪原市 */}
+        {/* 2. 霜冠雪原市 (OPEN — Direct to Aurora Pine Town!) */}
         <g
           className="cursor-pointer"
           role="button"
           aria-label="霜冠雪原市"
-          onClick={() => {
-            soundEngine.playClick();
-            inspectCity(
-              'city_frostcrown',
-              '🏔️',
-              '霜冠雪原市',
-              '建于雪松缆车与天然火山热泉之上的雪国名城，以露天雪景汤池与冬日冰雕节闻名。敬请期待！',
-              false
-            );
-          }}
+          onClick={() => handleGo('aurora')}
           onMouseEnter={() => {
             setHoveredNodeId('city_frostcrown');
-            inspectCity(
-              'city_frostcrown',
-              '🏔️',
-              '霜冠雪原市',
-              '建于雪松缆车与天然火山热泉之上的雪国名城，以露天雪景汤池与冬日冰雕节闻名。敬请期待！',
-              false
-            );
+            setInspectedNode({
+              id: 'city_frostcrown',
+              emoji: '🏔️',
+              title: '霜冠雪原市 · 极光雪松镇',
+              desc: '北方雪松铁路已全线通车！漫步极光雪松镇、打卡热可可木屋与星光冰湖，并探索《暴风雪山庄》古堡推理副本！',
+              badgeText: playerInAurora ? '当前所在 · 雪松镇' : '✨ 已开放 · 点击直达',
+              badgeTone: playerInAurora ? 'current' : 'open',
+              actionLabel: '❄️ 前往极光雪松镇',
+              onAction: () => handleGo('aurora'),
+            });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <CityFrostcrownIcon x={246} y={118} scale={1.06} />
+          {playerInAurora && <CurrentLocationBeacon x={246} y={118} color="#38bdf8" ringRadius={34} />}
+          <CityFrostcrownIcon x={246} y={118} scale={1.1} />
           <MapNodePlaque
             x={246}
             y={174}
             title="🏔️ 霜冠雪原市"
-            sub="🔒 敬请期待 · 缆车修筑中"
+            sub={playerInAurora ? '📍 当前所在 · 雪松镇' : '✨ 已开放 · 极光雪松镇'}
+            isCurrent={playerInAurora}
             isHovered={hoveredNodeId === 'city_frostcrown'}
-            accentColor="#3b82f6"
-            width={150}
+            isOpen
+            accentColor="#0284c7"
+            width={158}
           />
         </g>
 
@@ -1922,7 +1939,7 @@ export function WorldMapModal({
               id: 'town_spruce',
               emoji: '🏚️',
               title: '云杉雪岭 · 雾岭老宅堡垒',
-              desc: '《末世重生》剧情副本已开放！重返灾前 72 小时，拜访柴犬林越与老柴爷爷开启守护之战。',
+              desc: '《末世重生》剧情副本已开放！重返灾前 72 小时，拜访德牧林越与林爷爷开启守护之战。',
               badgeText: moshiCleared ? '🛡️ 已通关 · 可重温选幕' : playerInFortress ? '当前所在 · 雪岭老宅' : '🛡️ 11幕剧情副本·可玩!',
               badgeTone: playerInFortress ? 'current' : 'mystery',
               actionLabel: '🏚️ 前往雾岭老宅',
@@ -1957,7 +1974,7 @@ export function WorldMapModal({
             isHovered={hoveredNodeId === 'town_spruce'}
             isOpen
             accentColor="#0f766e"
-            width={154}
+            width={142}
           />
         </g>
 
@@ -2059,14 +2076,69 @@ export function WorldMapModal({
             isHovered={hoveredNodeId === 'town_zhaosheng'}
             isOpen
             accentColor="#7c3aed"
-            width={154}
+            width={142}
+          />
+        </g>
+
+        {/* 7. ❄️ 极光雪松镇 & 暴风雪山庄 (NEW Playable Snow Town + Pure-Story Mystery!) */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="极光雪松镇与暴风雪山庄"
+          onClick={() => handleGo('aurora')}
+          onMouseEnter={() => {
+            setHoveredNodeId('town_aurora');
+            inspectTownNode({
+              id: 'town_aurora',
+              emoji: '❄️',
+              title: '极光雪松镇 · 暴风雪山庄',
+              desc: '全新开放北方雪境小镇！极光飘带、霜糖热可可木屋、星光冰湖、祈愿钟楼，并直通经典《暴风雪山庄》推理副本！',
+              badgeText: snowstormCleared
+                ? '❄️ 雪庄已破案 · 可漫步'
+                : playerInAurora
+                  ? '📍 当前所在 · 雪松镇'
+                  : '❄️ 全新雪镇 + 推理副本!',
+              badgeTone: playerInAurora ? 'current' : 'mystery',
+              actionLabel: '❄️ 前往极光雪松镇',
+              onAction: () => handleGo('aurora'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          {playerInAurora && <CurrentLocationBeacon x={346} y={78} color="#38bdf8" ringRadius={32} />}
+          <CountryAuroraPeaksIcon x={346} y={78} scale={0.76} />
+          <g transform="translate(346, 38)">
+            <rect
+              x="-52"
+              y="-9"
+              width="104"
+              height="16"
+              rx="6"
+              fill={snowstormCleared ? '#0369a1' : '#4338ca'}
+              stroke="#bae6fd"
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
+              {snowstormCleared ? '🏰 雪庄已破案 · 雪镇' : '❄️ 新雪镇 · 暴风雪山庄!'}
+            </text>
+          </g>
+          <MapNodePlaque
+            x={346}
+            y={124}
+            title="❄️ 极光雪松镇"
+            sub={playerInAurora ? '📍 当前所在 · 点击返回' : '热可可·极光·暴风雪山庄'}
+            isCurrent={playerInAurora}
+            isHovered={hoveredNodeId === 'town_aurora'}
+            isOpen
+            accentColor="#0284c7"
+            width={142}
           />
         </g>
 
         {/* Title Cartouche Banner */}
-        <g transform="translate(324, 16)" pointerEvents="none">
-          <rect x="0" y="0" width="256" height="30" rx="9" fill="#3b200e" stroke="#e5b979" strokeWidth="1.7" opacity="0.94" />
-          <text x="128" y="19.5" textAnchor="middle" fontSize="12" fontWeight="900" fill="#fef3c7">
+        <g transform="translate(18, 16)" pointerEvents="none">
+          <rect x="0" y="0" width="242" height="28" rx="9" fill="#3b200e" stroke="#e5b979" strokeWidth="1.7" opacity="0.94" />
+          <text x="121" y="18.5" textAnchor="middle" fontSize="11.5" fontWeight="900" fill="#fef3c7">
             🏘️ 绒海市辖区 · 小镇铁路图 (Lv.1)
           </text>
         </g>
@@ -2292,7 +2364,7 @@ export function WorldMapModal({
             isHovered={hoveredNodeId === 'coast_station'}
             isOpen
             accentColor="#0284c7"
-            width={154}
+            width={142}
           />
         </g>
 

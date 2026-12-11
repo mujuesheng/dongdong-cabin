@@ -1142,13 +1142,23 @@ function drawOceanAndWaves(
     }
   }
 
-  // Sea-spray foam crest lapping gently against the rocky headland cliff base (x: 472..486)
-  for (let r = 0; r < 5; r++) {
-    const ry = 216 + r * 9;
+  // Sea-spray foam crest & rhythmic bursting white seafoam spray droplets against headland cliff rocks (x: 470..488)
+  for (let r = 0; r < 6; r++) {
+    const ry = 212 + r * 9;
+    const waveCyc = (t * 0.85 + r * 0.19) % 1;
     const surge = Math.sin(t * 2.6 + r * 1.3) * 2.5;
-    fillR(ctx, 473 + surge - r * 0.6, ry, 7, 1.5, pal.foam);
-    if (Math.sin(t * 4.2 + r * 2.1) > 0.3) {
-      fillR(ctx, 474 + surge - r * 0.6, ry - 1, 3, 1, pal.foamHi);
+    fillR(ctx, 472 + surge - r * 0.6, ry, 8, 1.5, pal.foam);
+    if (Math.sin(t * 4.2 + r * 2.1) > 0.25) {
+      fillR(ctx, 473 + surge - r * 0.6, ry - 1, 3.5, 1, pal.foamHi);
+    }
+    // Rhythmic bursting airborne seafoam droplets spraying off rocky headland!
+    if (waveCyc < 0.55) {
+      const sp = waveCyc / 0.55;
+      const arc = Math.sin(sp * Math.PI);
+      const bx = 474 - r * 0.5 - sp * 7;
+      const by = ry - arc * (6 + (r % 3) * 2.5);
+      fillR(ctx, bx, by, 2, 1.5, pal.foamHi);
+      fillR(ctx, bx - 3, by + 1.5, 1.5, 1.5, pal.foam);
     }
   }
 
@@ -1166,25 +1176,33 @@ function drawOceanAndWaves(
     }
   }
 
-  // Periodic leaping fish arc & water splash near the deep-sea pier!
-  const fishCycle = (t * 0.72) % 3.6;
-  if (fishCycle < 1.1) {
-    const p = fishCycle / 1.1;
-    const fx = 382 + p * 34;
-    const fy = 212 - Math.sin(p * Math.PI) * 18;
-    // Silver fish body
-    fillR(ctx, fx - 3, fy - 1.5, 6, 3, '#e2e8f0');
-    fillR(ctx, fx - 2, fy - 1.5, 4, 1, '#ffffff');
-    fillR(ctx, fx - 5, fy - 1, 2, 2, '#38bdf8'); // tail
-    fillR(ctx, fx + 2, fy - 0.5, 1, 1, '#0f172a'); // eye
-    // Entry/exit splash droplets
-    if (p < 0.25 || p > 0.78) {
-      const spX = p < 0.25 ? 382 : 416;
-      const spP = p < 0.25 ? p / 0.25 : (p - 0.78) / 0.22;
-      ctx.fillStyle = pal.foamHi;
-      fillR(ctx, spX - 5 - spP * 4, 212 - (1 - spP) * 5, 2, 2, pal.foamHi);
-      fillR(ctx, spX + 4 + spP * 4, 212 - (1 - spP) * 6, 2, 2, pal.foamHi);
-      fillR(ctx, spX - 4, 213, 8, 1.5, pal.foam);
+  // Occasional leaping silver fish arcs & crisp water splashes across 3 turquoise ocean spots!
+  const fishArcs = [
+    { startX: 204, baseY: 196, span: 28, peak: 14, period: 4.8, offset: 0.6, dir: 1 },
+    { startX: 306, baseY: 212, span: 26, peak: 13, period: 5.4, offset: 2.5, dir: -1 },
+    { startX: 382, baseY: 212, span: 34, peak: 18, period: 3.9, offset: 0.0, dir: 1 },
+  ] as const;
+  for (let fi = 0; fi < fishArcs.length; fi++) {
+    const fa = fishArcs[fi];
+    const fishCycle = (t * 0.72 + fa.offset) % fa.period;
+    if (fishCycle < 1.05) {
+      const p = fishCycle / 1.05;
+      const fx = fa.startX + p * fa.span * fa.dir;
+      const fy = fa.baseY - Math.sin(p * Math.PI) * fa.peak;
+      // Shimmering silver fish body + sunlit dorsal glint
+      fillR(ctx, fx - 3, fy - 1.5, 6, 3, '#cbd5e1');
+      fillR(ctx, fx - 2, fy - 1.5, 4, 1.2, '#ffffff');
+      fillR(ctx, fx - (fa.dir > 0 ? 5 : -3), fy - 1, 2, 2, '#38bdf8'); // forked tail
+      fillR(ctx, fx + (fa.dir > 0 ? 2 : -2.5), fy - 0.5, 1, 1, '#0f172a'); // eye
+      // Crisp entry/exit splash droplets & foam ring
+      if (p < 0.28 || p > 0.75) {
+        const spX = p < 0.28 ? fa.startX : fa.startX + fa.span * fa.dir;
+        const spP = p < 0.28 ? p / 0.28 : (p - 0.75) / 0.25;
+        fillR(ctx, spX - 5 - spP * 4, fa.baseY - (1 - spP) * 5, 2, 2, pal.foamHi);
+        fillR(ctx, spX + 4 + spP * 4, fa.baseY - (1 - spP) * 6, 2, 2, pal.foamHi);
+        fillR(ctx, spX - 1, fa.baseY - (1 - spP) * 7, 1.5, 1.5, '#ffffff');
+        fillR(ctx, spX - 4 - spP * 2, fa.baseY + 1, 8 + spP * 4, 1.5, pal.foam);
+      }
     }
   }
 }
@@ -1252,6 +1270,20 @@ function drawBeachAndTidePools(
       if ((x / 6) % 2 === 0) {
         fillR(ctx, x + 1, y - 1, 2.5, 1, pal.foamHi);
       }
+    }
+  }
+
+  // Rhythmic white seafoam spray droplets popping & bursting along the breaking beach shoreline!
+  for (let s = 0; s < 10; s++) {
+    const sp = (t * 0.92 + s * 0.17) % 1;
+    if (sp < 0.58) {
+      const p = sp / 0.58;
+      const arc = Math.sin(p * Math.PI);
+      const sx = 152 + s * 18.5 + Math.sin(s * 2.7) * 4;
+      const archY = Math.sin(((sx - 144) / 190) * Math.PI) * -9;
+      const sy = 235 + archY - arc * (4.5 + (s % 3) * 1.8);
+      fillR(ctx, sx - p * 2.5, sy, 1.5, 1.5, pal.foamHi);
+      fillR(ctx, sx + 2 + p * 2.5, sy + 0.8, 1.5, 1.5, pal.foam);
     }
   }
 
@@ -2062,13 +2094,56 @@ function drawLighthouseAndCafe(
     }
   }
 
-  // Spiral staircase slit windows & arched oak doorway
+  // Spiral staircase slit windows & inviting ENTERABLE arched oak lighthouse doorway!
   for (const wy of [108, 130, 152]) {
     drawBevelPanel(ctx, lx - 2.5, wy, 5, 8, skyMode === 'night' ? '#fef08a' : '#38bdf8', '#ffffff', '#0284c7', '#1e293b');
   }
-  drawBevelPanel(ctx, lx - 6, 167, 12, 18, '#78350f', '#b45309', '#451a03', '#1c0f08');
-  fillR(ctx, lx - 2, 171, 4, 4, skyMode === 'night' ? '#fde047' : '#bae6fd'); // door porthole
-  fillR(ctx, lx + 3, 177, 1.5, 1.5, '#fbbf24'); // brass doorknob
+  {
+    const doorPulse = 0.78 + 0.22 * Math.sin(t * 3.6);
+    // Warm inviting stone arch surround & pulsing welcome glow around the lighthouse door
+    drawLayeredHalo(
+      ctx,
+      lx,
+      176,
+      hoverLighthouse ? 22 : 16,
+      '254, 240, 138',
+      (hoverLighthouse ? 0.42 : skyMode === 'night' ? 0.34 : 0.22) * doorPulse,
+      3
+    );
+    // Curved stone arch molding
+    ctx.fillStyle = hoverLighthouse ? '#fef08a' : '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(lx, 172, 8.5, Math.PI, 0);
+    ctx.lineTo(lx + 8.5, 185);
+    ctx.lineTo(lx - 8.5, 185);
+    ctx.closePath();
+    ctx.fill();
+    // Recessed oak arched door + glowing warm amber transom & porthole
+    drawBevelPanel(ctx, lx - 6.5, 168, 13, 17, '#78350f', '#d97706', '#451a03', '#1c0f08');
+    // Glowing arched fanlight glass at top of door
+    fillR(ctx, lx - 4.5, 169.5, 9, 4, '#fde047');
+    fillR(ctx, lx - 3, 170.5, 6, 2, '#fffbeb');
+    // Warm lit porthole + gleaming brass doorknob
+    fillR(ctx, lx - 2, 175.5, 4, 4, '#fef08a');
+    fillR(ctx, lx - 1, 176.5, 2, 2, '#ffffff');
+    fillR(ctx, lx + 3.5, 178, 1.8, 1.8, '#fbbf24');
+    // Inviting warm light spill across the lighthouse stone threshold step
+    ctx.fillStyle = `rgba(254, 240, 138, ${(0.24 * doorPulse).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.moveTo(lx - 6, 185);
+    ctx.lineTo(lx + 6, 185);
+    ctx.lineTo(lx + 11, 193);
+    ctx.lineTo(lx - 11, 193);
+    ctx.closePath();
+    ctx.fill();
+    // Crisp tiny pulsing brass lantern + floating golden enter-arrow cue above lighthouse arch
+    fillR(ctx, lx - 10, 170, 2.5, 3.5, '#fde047');
+    fillR(ctx, lx + 7.5, 170, 2.5, 3.5, '#fde047');
+    const arrowY = 160 + Math.sin(t * 4.4) * 1.4;
+    fillR(ctx, lx - 3, arrowY, 6, 1.2, '#fef08a');
+    fillR(ctx, lx - 2, arrowY + 1.2, 4, 1.2, '#fde047');
+    fillR(ctx, lx - 1, arrowY + 2.4, 2, 1.2, '#f59e0b');
+  }
 
   // 4. Iron Gallery Balcony & Railings (y: 81..89)
   drawBevelPanel(ctx, lx - 17, 84, 34, 5, '#334155', '#64748b', '#0f172a', '#090d16');
@@ -2162,12 +2237,64 @@ function drawLighthouseAndCafe(
   fillR(ctx, 495, 238, 3, 1.5, '#78350f');
   fillR(ctx, 522, 237, 4, 6, '#22d3ee'); // blue lime soda
 
-  // Chalkboard seafood menu sign on right wall
-  drawBevelPanel(ctx, 532, 229, 13, 17, '#1e293b', '#475569', '#0f172a', '#78350f');
-  fillR(ctx, 534, 232, 9, 1.5, '#fde047');
-  fillR(ctx, 534, 236, 7, 1, '#38bdf8');
-  fillR(ctx, 534, 239, 8, 1, '#f472b6');
-  fillR(ctx, 534, 242, 6, 1, '#ffffff');
+  // Inviting ENTERABLE Café Doorway on right front (x: 530..545, y: 226..255) with warm welcome glow & sign!
+  {
+    const cafeDoorPulse = 0.78 + 0.22 * Math.sin(t * 3.8 + 1.1);
+    const dx = 530;
+    const dy = 226;
+    drawLayeredHalo(
+      ctx,
+      dx + 7.5,
+      dy + 15,
+      hoverCafe ? 20 : 15,
+      '254, 240, 138',
+      (hoverCafe ? 0.42 : skyMode === 'night' ? 0.34 : 0.22) * cafeDoorPulse,
+      3
+    );
+    // Warm wooden café door frame & glowing glass upper pane
+    drawBevelPanel(
+      ctx,
+      dx,
+      dy,
+      15,
+      29,
+      '#78350f',
+      hoverCafe ? '#fef08a' : '#d97706',
+      '#451a03',
+      '#1e293b'
+    );
+    // Warm lit glass upper window inviting players inside
+    fillR(ctx, dx + 2.5, dy + 3, 10, 12, '#fde047');
+    fillR(ctx, dx + 3.5, dy + 4, 8, 9, '#fffbeb');
+    fillR(ctx, dx + 7, dy + 3, 1, 12, '#92400e'); // pane mullion
+    fillR(ctx, dx + 2.5, dy + 8.5, 10, 1, '#92400e');
+    // Tiny hanging "OPEN" turquoise-gold door sign plaque
+    fillR(ctx, dx + 3.5, dy + 10.5, 8, 3.5, '#0284c7');
+    fillR(ctx, dx + 4.5, dy + 11.5, 6, 1.5, '#fef08a');
+    // Lower paneled wood + gleaming brass knob
+    fillR(ctx, dx + 3, dy + 18, 9, 8, '#92400e');
+    fillR(ctx, dx + 11.5, dy + 17, 1.8, 1.8, '#fde047');
+    // Warm welcoming golden doorway light spill onto stone patio doormat
+    ctx.fillStyle = `rgba(254, 240, 138, ${(0.28 * cafeDoorPulse).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.moveTo(dx + 1, 255);
+    ctx.lineTo(dx + 14, 255);
+    ctx.lineTo(dx + 19, 263);
+    ctx.lineTo(dx - 4, 263);
+    ctx.closePath();
+    ctx.fill();
+    fillR(ctx, dx + 2, 255.5, 11, 2.5, '#b45309'); // cozy doormat
+    // Subtle floating golden enter-arrow cue right above doorway awning
+    const cArrowY = dy - 5 + Math.sin(t * 4.2 + 0.8) * 1.2;
+    fillR(ctx, dx + 4.5, cArrowY, 6, 1.2, '#fef08a');
+    fillR(ctx, dx + 5.5, cArrowY + 1.2, 4, 1.2, '#fde047');
+    fillR(ctx, dx + 6.5, cArrowY + 2.4, 2, 1.2, '#f59e0b');
+  }
+  // Cute wooden A-frame chalkboard seafood menu easel right beside café left corner
+  drawBevelPanel(ctx, 474, 244, 10, 13, '#1e293b', '#475569', '#0f172a', '#78350f');
+  fillR(ctx, 476, 246.5, 6, 1.2, '#fde047');
+  fillR(ctx, 476, 249.5, 5, 1, '#38bdf8');
+  fillR(ctx, 476, 252, 6, 1, '#f472b6');
 
   // === ANIMATED FURRY SEA-OTTER CHEF 阿浪 (waving right in front of serving counter!) ===
   const ox = 510;
@@ -2327,6 +2454,236 @@ function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMod
       fillR(ctx, x, 294, 10, 2, '#f1f5f9');
     }
   }
+
+  // Fluttering turquoise & coral coastal bunting flags strung cleanly along the café boardwalk & promenade!
+  const buntingRuns = [
+    { x0: 479, y0: 268, x1: 617, y1: 268, sag: 6, count: 11, phase: 0.4 },
+    { x0: 139, y0: 268, x1: 337, y1: 268, sag: 8, count: 14, phase: 2.1 },
+  ] as const;
+  const coastalFlagCols = ['#2dd4bf', '#fb7185', '#fde047', '#38bdf8', '#ffffff', '#f97316'] as const;
+  for (let r = 0; r < buntingRuns.length; r++) {
+    const br = buntingRuns[r];
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.75)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(br.x0, br.y0);
+    ctx.quadraticCurveTo((br.x0 + br.x1) * 0.5, br.y0 + br.sag * 2, br.x1, br.y1);
+    ctx.stroke();
+    for (let i = 0; i < br.count; i++) {
+      const u = (i + 0.5) / br.count;
+      const fx = br.x0 + (br.x1 - br.x0) * u;
+      const fy = br.y0 + 4 * u * (1 - u) * br.sag;
+      const flutter = Math.sin(t * 5.6 - i * 0.75 + br.phase) * 1.8;
+      ctx.fillStyle = coastalFlagCols[(i + r * 2) % coastalFlagCols.length];
+      ctx.beginPath();
+      ctx.moveTo(fx - 3.5, fy);
+      ctx.lineTo(fx + 3.5, fy);
+      ctx.lineTo(fx + flutter, fy + 6.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Colorful spinning pixel pinwheels planted along the boardwalk & café terrace!
+  const pinwheels = [
+    { x: 148, y: 295, spd: 4.2, ph: 0.0 },
+    { x: 328, y: 295, spd: 3.6, ph: 1.7 },
+    { x: 486, y: 292, spd: 4.5, ph: 3.2 },
+    { x: 608, y: 292, spd: 3.9, ph: 4.8 },
+  ] as const;
+  const pwCols = ['#2dd4bf', '#fb7185', '#fde047', '#38bdf8'] as const;
+  for (let i = 0; i < pinwheels.length; i++) {
+    const pw = pinwheels[i];
+    const ang = t * pw.spd + pw.ph + Math.sin(t * 1.1 + pw.ph) * 0.4;
+    // Tiny coastal planter base + stick
+    drawBevelPanel(ctx, pw.x - 3.5, pw.y - 3, 7, 5, '#92400e', '#d97706', '#451a03', '#24140a');
+    fillR(ctx, pw.x - 0.5, pw.y - 16, 1.2, 13, '#fef3c7');
+    const cx = pw.x;
+    const cy = pw.y - 16;
+    for (let b = 0; b < 4; b++) {
+      const a = ang + (b * Math.PI) / 2;
+      ctx.fillStyle = pwCols[b];
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * 5.5, cy + Math.sin(a) * 5.5);
+      ctx.lineTo(cx + Math.cos(a + 0.62) * 6, cy + Math.sin(a + 0.62) * 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+    fillR(ctx, cx - 1, cy - 1, 2, 2, '#ffffff');
+  }
+}
+
+// ============================================================================
+// 5b. Exclusive Animated Seaside Outdoor NPCs (Zero Cross-Scene NPCs!)
+//     1) 冲浪柴犬「阿浪」 (Surf Shiba with sunglasses, floral shorts & surfboard)
+//     2) 赶海小海豹「贝贝」 (Spotted Baby Seal with straw hat & shell bucket)
+// ============================================================================
+
+function drawNPC_SurfShiba(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  const bob = Math.sin(t * 3.1) * 0.7;
+  const tailWag = Math.sin(t * 8.2) * 1.8;
+  const rx = Math.round(x);
+  const ry = Math.round(y + bob);
+
+  // Soft golden-sand shadow
+  ctx.fillStyle = 'rgba(40, 24, 12, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(x + 2, y + 1, 14, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Upright turquoise-and-coral striped surfboard planted beside 阿浪!
+  const sbx = rx + 11;
+  const sby = Math.round(y);
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.ellipse(sbx, sby - 15, 5.2, 16.5, 0.14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2dd4bf';
+  ctx.beginPath();
+  ctx.ellipse(sbx, sby - 15, 4.2, 15.2, 0.14, 0, Math.PI * 2);
+  ctx.fill();
+  fillR(ctx, sbx - 2.5, sby - 21, 5.5, 3, '#fb7185'); // coral racing stripe
+  fillR(ctx, sbx - 2.8, sby - 16, 6, 2.5, '#fef08a'); // sunny gold stripe
+  fillR(ctx, sbx - 2.5, sby - 11, 5.5, 3, '#fb7185');
+  fillR(ctx, sbx - 1, sby - 26, 1.5, 8, '#ecfeff'); // glossy wax sheen
+
+  // Curled fluffy cinnamon Shiba tail wagging briskly
+  fillR(ctx, rx - 10 + tailWag * 0.4, ry - 12, 5, 5, '#b45309');
+  fillR(ctx, rx - 9 + tailWag * 0.4, ry - 11, 3.5, 3.5, '#f59e0b');
+  fillR(ctx, rx - 8 + tailWag * 0.4, ry - 10, 1.5, 1.5, '#fef3c7');
+
+  // Bare sandy paws & flip-flops
+  fillR(ctx, rx - 4, ry - 4, 2.5, 4, '#f59e0b');
+  fillR(ctx, rx + 1.5, ry - 4, 2.5, 4, '#f59e0b');
+  fillR(ctx, rx - 4.5, ry - 1.5, 3.5, 1.5, '#0ea5e9');
+  fillR(ctx, rx + 1, ry - 1.5, 3.5, 1.5, '#0ea5e9');
+
+  // Vibrant coral-and-turquoise hibiscus floral surf shorts!
+  drawBevelPanel(ctx, rx - 6.5, ry - 11, 13, 7.5, '#fb7185', '#fda4af', '#be123c', '#291508');
+  fillR(ctx, rx - 4.5, ry - 9.5, 2.5, 2.5, '#fef08a'); // hibiscus flower
+  fillR(ctx, rx + 1.5, ry - 8.5, 2.5, 2.5, '#2dd4bf'); // tropical leaf
+  fillR(ctx, rx - 1, ry - 6.5, 2, 2, '#ffffff');
+  fillR(ctx, rx - 0.5, ry - 6.5, 1, 3, '#291508');
+
+  // Relaxed Shiba torso (open breezy sea-teal camp shirt over cream fur chest)
+  drawBevelPanel(ctx, rx - 6.5, ry - 19, 13, 9, '#0284c7', '#38bdf8', '#075985', '#1e293b');
+  fillR(ctx, rx - 2.5, ry - 18, 5, 7, '#fef3c7'); // fluffy cream chest
+  // Arm leaning coolly onto the surfboard!
+  fillR(ctx, rx + 5.5, ry - 17, 5, 2.5, '#f59e0b');
+  fillR(ctx, rx - 8, ry - 16, 2.5, 5, '#d97706');
+
+  // Cool Shiba Inu head with perky ears & reflective pixel sunglasses!
+  drawBevelPanel(ctx, rx - 7.5, ry - 31, 15, 12.5, '#d97706', '#fbbf24', '#92400e', '#291508');
+  fillR(ctx, rx - 6.5, ry - 23.5, 13, 4.5, '#fef3c7'); // cream Shiba cheeks
+  fillR(ctx, rx - 3, ry - 25, 6, 3.5, '#fffbeb');
+  // Perky triangular Shiba ears
+  fillR(ctx, rx - 7.5, ry - 35.5, 4.5, 5, '#92400e');
+  fillR(ctx, rx - 6.5, ry - 34.5, 2.5, 4, '#f59e0b');
+  fillR(ctx, rx + 3, ry - 35.5, 4.5, 5, '#92400e');
+  fillR(ctx, rx + 4, ry - 34.5, 2.5, 4, '#f59e0b');
+  // Cool dark-teal reflective aviator sunglasses with animated specular glint!
+  fillR(ctx, rx - 6.5, ry - 28.5, 13, 1.5, '#0f172a');
+  fillR(ctx, rx - 6, ry - 28, 5, 3.5, '#0f172a');
+  fillR(ctx, rx + 1, ry - 28, 5, 3.5, '#0f172a');
+  fillR(ctx, rx - 5.2, ry - 27.3, 3.5, 2.2, '#0284c7');
+  fillR(ctx, rx + 1.8, ry - 27.3, 3.5, 2.2, '#0284c7');
+  const glintOn = Math.sin(t * 2.8) > 0.35;
+  if (glintOn) {
+    fillR(ctx, rx - 5, ry - 27.3, 1.5, 1.2, '#e0f2fe');
+    fillR(ctx, rx + 2, ry - 27.3, 1.5, 1.2, '#e0f2fe');
+  }
+  // Confident Shiba grin & black button nose
+  fillR(ctx, rx - 1, ry - 23.8, 2, 1.3, '#1c1917');
+  fillR(ctx, rx - 2, ry - 22, 4, 1, '#78350f');
+}
+
+function drawNPC_BabySeal(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  const clap = Math.sin(t * 5.6);
+  const bob = Math.abs(Math.sin(t * 2.8)) * -1.1;
+  const rx = Math.round(x);
+  const ry = Math.round(y + bob);
+
+  // Soft sand shadow
+  ctx.fillStyle = 'rgba(40, 24, 12, 0.26)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 1, 12, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cute yellow plastic shell bucket brimming with pink shells right beside 贝贝!
+  drawBevelPanel(ctx, rx + 9, Math.round(y) - 8, 8, 8.5, '#facc15', '#fef08a', '#ca8a04', '#422006');
+  fillR(ctx, rx + 10.5, Math.round(y) - 9.5, 2.5, 2, '#f472b6'); // pink conch peeking out
+  fillR(ctx, rx + 13.5, Math.round(y) - 9, 2.5, 2, '#38bdf8'); // sea glass
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.arc(rx + 13, Math.round(y) - 8, 3.5, Math.PI, 0);
+  ctx.stroke();
+
+  // Plush curled tail flipper on left
+  fillR(ctx, rx - 11, ry - 5, 5, 4, '#cbd5e1');
+  fillR(ctx, rx - 12, ry - 6.5, 3, 2.5, '#94a3b8');
+
+  // Plump cream-and-silver spotted baby seal body!
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.ellipse(rx, ry - 8, 9.5, 8.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f1f5f9';
+  ctx.beginPath();
+  ctx.ellipse(rx, ry - 8, 8.3, 7.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Soft white belly & cute silver-grey seal spots!
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(rx + 0.5, ry - 6.5, 5.5, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  fillR(ctx, rx - 6, ry - 10, 2, 2, '#94a3b8');
+  fillR(ctx, rx - 4, ry - 12.5, 1.8, 1.5, '#94a3b8');
+  fillR(ctx, rx + 5, ry - 10, 2, 1.8, '#94a3b8');
+  fillR(ctx, rx - 5.5, ry - 5.5, 2, 1.5, '#cbd5e1');
+
+  // Happily clapping little flippers!
+  const flipOff = clap > 0 ? -1.4 : 0.8;
+  fillR(ctx, rx - 6.5 + flipOff * -0.5, ry - 9.5 + flipOff, 3.5, 2.5, '#cbd5e1');
+  fillR(ctx, rx + 3.5 + flipOff * 0.5, ry - 9.5 + flipOff, 3.5, 2.5, '#cbd5e1');
+
+  // Round adorable baby seal head
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.ellipse(rx, ry - 17, 7.8, 6.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.ellipse(rx, ry - 17, 6.8, 5.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Glossy big round eyes, rosy cheeks, whiskers & tiny dark nose
+  const blink = Math.floor(t * 3.2) % 15 === 0;
+  if (blink) {
+    fillR(ctx, rx - 4, ry - 17.5, 2.5, 1, '#1e293b');
+    fillR(ctx, rx + 1.5, ry - 17.5, 2.5, 1, '#1e293b');
+  } else {
+    fillR(ctx, rx - 4, ry - 18.5, 2.5, 2.5, '#0f172a');
+    fillR(ctx, rx - 3.6, ry - 18.5, 1, 1, '#ffffff');
+    fillR(ctx, rx + 1.5, ry - 18.5, 2.5, 2.5, '#0f172a');
+    fillR(ctx, rx + 1.9, ry - 18.5, 1, 1, '#ffffff');
+  }
+  fillR(ctx, rx - 1, ry - 15.8, 2, 1.3, '#1e293b');
+  fillR(ctx, rx - 5.5, ry - 15.5, 1.8, 1.2, '#fda4af');
+  fillR(ctx, rx + 3.8, ry - 15.5, 1.8, 1.2, '#fda4af');
+  fillR(ctx, rx - 6.8, ry - 15.8, 2, 0.7, '#94a3b8');
+  fillR(ctx, rx + 4.8, ry - 15.8, 2, 0.7, '#94a3b8');
+
+  // Cute woven straw sun-hat with coral ribbon perched atop 贝贝's head!
+  fillR(ctx, rx - 9, ry - 22.5, 18, 2.5, '#eab308');
+  fillR(ctx, rx - 8.5, ry - 22.5, 17, 1, '#fef08a');
+  drawBevelPanel(ctx, rx - 5.5, ry - 26.5, 11, 4.5, '#eab308', '#fef08a', '#a16207', '#713f12');
+  fillR(ctx, rx - 5, ry - 23.5, 10, 1.5, '#fb7185'); // coral hat ribbon!
+  // Tiny happy heart/shell sparkle occasionally popping above 贝贝
+  if (Math.sin(t * 2.2) > 0.72) {
+    fillR(ctx, rx + 7, ry - 26, 2, 2, '#f9a8d4');
+    fillR(ctx, rx + 8.5, ry - 27.5, 1.5, 1.5, '#fef08a');
+  }
 }
 
 function drawSeagullsAndSeasonParticles(
@@ -2335,27 +2692,36 @@ function drawSeagullsAndSeasonParticles(
   skyMode: SkyMode,
   season: TownSeason
 ) {
-  // Gliding animated pixel seagulls
+  // Gliding animated pixel white seagulls soaring across the coastal sky with smooth wing-flap animation!
   const gulls = [
-    { baseX: 70, y: 58, speed: 15, phase: 0.4, scale: 1 },
-    { baseX: 240, y: 42, speed: 12.5, phase: 2.1, scale: 0.85 },
-    { baseX: 430, y: 74, speed: 17, phase: 4.0, scale: 1.05 },
-    { baseX: 540, y: 36, speed: 11, phase: 5.2, scale: 0.78 },
-  ];
+    { baseX: 48, y: 54, speed: 16.5, phase: 0.4, scale: 1.05 },
+    { baseX: 162, y: 36, speed: 13.5, phase: 1.8, scale: 0.88 },
+    { baseX: 274, y: 66, speed: 18.0, phase: 3.1, scale: 1.1 },
+    { baseX: 392, y: 46, speed: 14.2, phase: 4.5, scale: 0.92 },
+    { baseX: 504, y: 78, speed: 15.8, phase: 5.4, scale: 1.0 },
+    { baseX: 586, y: 32, speed: 11.8, phase: 2.6, scale: 0.78 },
+  ] as const;
   const gullWhite = skyMode === 'night' ? '#cbd5e1' : '#ffffff';
-  const gullTip = skyMode === 'night' ? '#475569' : '#64748b';
+  const gullShade = skyMode === 'night' ? '#94a3b8' : '#e2e8f0';
+  const gullTip = skyMode === 'night' ? '#475569' : '#475569';
   for (const g of gulls) {
-    const gx = ((g.baseX + t * g.speed) % (SEASIDE_W + 60)) - 30;
-    const gy = g.y + Math.sin(t * 1.8 + g.phase) * 5;
-    const flap = Math.sin(t * 5.6 + g.phase) * 3 * g.scale;
+    const gx = ((g.baseX + t * g.speed) % (SEASIDE_W + 70)) - 35;
+    const gy = g.y + Math.sin(t * 1.65 + g.phase) * 5.5;
+    // Periodic glide-then-flap cycle so seagulls soar authentically!
+    const flapEnv = 0.45 + 0.55 * Math.sin(t * 0.95 + g.phase);
+    const flap = Math.sin(t * 6.2 + g.phase) * 3.4 * g.scale * flapEnv;
     const s = g.scale;
-    // Body
-    fillR(ctx, gx - 2 * s, gy, 5 * s, 1.8 * s, gullWhite);
-    // Left & right flapping pixel wings
-    fillR(ctx, gx - 6 * s, gy - 1.5 * s + flap, 4.5 * s, 1.5 * s, gullWhite);
-    fillR(ctx, gx - 8 * s, gy - 2 * s + flap * 1.2, 2.5 * s, 1.2 * s, gullTip);
-    fillR(ctx, gx + 2 * s, gy - 1.5 * s + flap, 4.5 * s, 1.5 * s, gullWhite);
-    fillR(ctx, gx + 6 * s, gy - 2 * s + flap * 1.2, 2.5 * s, 1.2 * s, gullTip);
+    // Crisp white seagull body, shaded belly & tiny golden beak
+    fillR(ctx, gx - 2.5 * s, gy, 6 * s, 2 * s, gullWhite);
+    fillR(ctx, gx - 1.5 * s, gy + 1.2 * s, 4 * s, 1 * s, gullShade);
+    fillR(ctx, gx + 3.2 * s, gy + 0.4 * s, 1.5 * s, 1 * s, '#facc15');
+    // Left & right articulated flapping wings (inner shoulder + outer primary wingtip)
+    fillR(ctx, gx - 5.5 * s, gy - 1.2 * s + flap * 0.65, 4 * s, 1.6 * s, gullWhite);
+    fillR(ctx, gx - 8.8 * s, gy - 2.2 * s + flap * 1.25, 3.6 * s, 1.3 * s, gullWhite);
+    fillR(ctx, gx - 10.2 * s, gy - 2.5 * s + flap * 1.4, 2 * s, 1.1 * s, gullTip);
+    fillR(ctx, gx + 1.5 * s, gy - 1.2 * s + flap * 0.65, 4 * s, 1.6 * s, gullWhite);
+    fillR(ctx, gx + 5 * s, gy - 2.2 * s + flap * 1.25, 3.6 * s, 1.3 * s, gullWhite);
+    fillR(ctx, gx + 8.2 * s, gy - 2.5 * s + flap * 1.4, 2 * s, 1.1 * s, gullTip);
   }
 
   // Seasonal atmospheric particles
@@ -2440,8 +2806,16 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   // 7. Center-Right Weathered Timber Pier, Barnacle Pilings, Pier Lantern & Bobbing Boat
   drawFishingPierAndBoat(ctx, t, state.skyMode, state.hoveredId);
 
-  // 8. Y-Sorted Player Character & Companion Pet
+  // 8. Y-Sorted Player Character, Companion Pet & Exclusive Seaside Outdoor NPCs
   const actors: Array<{ y: number; draw: () => void }> = [
+    {
+      y: 288,
+      draw: () => drawNPC_SurfShiba(ctx, 160, 288, t),
+    },
+    {
+      y: 290,
+      draw: () => drawNPC_BabySeal(ctx, 234, 290, t),
+    },
     {
       y: state.playerY,
       draw: () => {

@@ -62,6 +62,7 @@ import { discoverTreasureClue } from '../lib/townTreasureHunt';
 import { renderOutdoorScene } from '../lib/terrariaScenes';
 import {
   computeWalkPath,
+  findNearestWalkable,
   isPositionWalkable,
   moveWithCollision,
   OUTDOOR_COLLISIONS,
@@ -399,6 +400,16 @@ export function PixelOutdoorWorld({
       activeActionRef.current = null;
       setActiveAction(null);
       secondaryActionHandlerRef.current = null;
+      if (restoreSafePos) {
+        const col = OUTDOOR_COLLISIONS[stateRef.current.zone];
+        if (!isPositionWalkable(avatarRef.current.x, avatarRef.current.y, col)) {
+          const safe = findNearestWalkable(avatarRef.current.x, avatarRef.current.y, col, 120);
+          if (safe) {
+            avatarRef.current.x = safe.x;
+            avatarRef.current.y = safe.y;
+          }
+        }
+      }
     }
   };
   clearActiveActionRef.current = clearActiveAction;
@@ -2134,6 +2145,90 @@ export function PixelOutdoorWorld({
                 stroke: farmState.autoManaged ? '#14532d' : '#78350f',
                 textColor: farmState.autoManaged ? '#14532d' : '#451a03',
                 pointer: false,
+              })}
+              {/* Red Barn Enterable Doorway (drawn x=44..178, y=148..246 -> door around cx=111, y=216) */}
+              <rect
+                x="66"
+                y="156"
+                width="92"
+                height="84"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('barnDoor')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={() => {
+                  walkThenTrigger(
+                    112,
+                    254,
+                    () => {
+                      soundEngine.playDoorOpen();
+                      onChangeZone('barn');
+                    },
+                    34
+                  );
+                }}
+              />
+              {renderOutdoorTag({
+                id: 'barnDoor',
+                cx: 112,
+                y: 146,
+                text: '🐄 推门进红谷仓',
+                fill: '#fee2e2',
+                stroke: '#991b1b',
+                textColor: '#7f1d1d',
+                onClick: () => {
+                  walkThenTrigger(
+                    112,
+                    254,
+                    () => {
+                      soundEngine.playDoorOpen();
+                      onChangeZone('barn');
+                    },
+                    34
+                  );
+                },
+              })}
+              {/* Windmill Tower Enterable Doorway (drawn x=478..542, y=126..246 -> door around cx=510, y=216) */}
+              <rect
+                x="478"
+                y="162"
+                width="64"
+                height="84"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('windmillDoor')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={() => {
+                  walkThenTrigger(
+                    510,
+                    254,
+                    () => {
+                      soundEngine.playDoorOpen();
+                      onChangeZone('windmill');
+                    },
+                    34
+                  );
+                }}
+              />
+              {renderOutdoorTag({
+                id: 'windmillDoor',
+                cx: 510,
+                y: 146,
+                text: '⚙️ 进入风车塔',
+                fill: '#fef3c7',
+                stroke: '#92400e',
+                textColor: '#78350f',
+                onClick: () => {
+                  walkThenTrigger(
+                    510,
+                    254,
+                    () => {
+                      soundEngine.playDoorOpen();
+                      onChangeZone('windmill');
+                    },
+                    34
+                  );
+                },
               })}
               {/* Koi-Density Farm Bench beside Barn (drawn cx=128, groundY=268) */}
               <rect

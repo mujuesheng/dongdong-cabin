@@ -15,7 +15,16 @@ export type WorldZone =
   | 'seaside'
   | 'school'
   | 'zhaosheng'
-  | 'fortress';
+  | 'fortress'
+  | 'barn'
+  | 'windmill'
+  | 'school_interior'
+  | 'zhaosheng_interior'
+  | 'seaside_cafe'
+  | 'lighthouse_interior'
+  | 'lighthouse_mystery'
+  | 'aurora'
+  | 'snowstorm_manor';
 
 export type FurnitureStyleId = 'stardew' | 'candy' | 'space' | 'magic' | 'sakura' | 'cyber';
 
@@ -186,8 +195,17 @@ export const WORLD_ZONES: {
   { id: 'arcade', name: '像素游艺厅', emoji: '🕹️', group: 'indoor', desc: '可漫步实体像素游艺厅：18台微缩街机、赛车座舱、弹珠台、酒馆牌桌、桌游雅座与刷题黑板桌，点击即玩全部内置游戏！' },
   { id: 'dungeon', name: '福瑞的地牢冒险', emoji: '🐾', group: 'underground', desc: '5大职业随机肉鸽地牢：宝箱开神器、10上限召唤大军、绒锋跑酷试炼与深渊 Boss 战！' },
   { id: 'dorm', name: '躺平发育·猛鬼宿舍', emoji: '🌙', group: 'underground', desc: '反向塔防生存游戏：抢宿舍关门躺平赚金币，升床升门建炮台游戏机，抵御暗影猎梦者！' },
-  { id: 'train', name: 'K404 午夜怪谈列车', emoji: '🚂', group: 'underground', desc: '高自由度诡异支线：6 节可漫步规则怪谈车厢、真假守则推理与 SAN 污染，通关解锁超炫酷 404 星穹专列皮肤与专属豪华观景车厢！' },
-  { id: 'school', name: '绒谷第一学园', emoji: '🏫', group: 'outdoor', desc: '漫步校园广场，与银耳雪狐「苏晴」对话开启《重启高三》剧情副本' },
-  { id: 'zhaosheng', name: '昭盛绒光集团大楼', emoji: '🏢', group: 'outdoor', desc: '星光喷泉广场，拜访黑豹少女「沈昭宁」，开启《真假千金》剧情副本' },
-  { id: 'fortress', name: '雾岭三层老宅堡垒', emoji: '🏚️', group: 'outdoor', desc: '雪岭老宅广场，拜访柴犬「林越」与老柴爷爷，开启《末世重生》剧情副本' },
+  { id: 'train', name: 'K404 午夜怪谈列车', emoji: '🚂', group: 'underground', desc: '纯剧情探索与怪谈演绎：6 节可漫步规则车厢、悬浮对话与线索笔记，通关解锁 404 星穹专列皮肤与专属观景车厢！' },
+  { id: 'school', name: '绒谷第一学园', emoji: '🏫', group: 'outdoor', desc: '漫步校园广场与可进入教学楼，与银耳雪狐「苏晴」开启《重启高三》剧情副本' },
+  { id: 'zhaosheng', name: '昭盛绒光集团大楼', emoji: '🏢', group: 'outdoor', desc: '星光喷泉广场与可进入晶辉大堂，拜访黑豹少女「沈昭宁」开启《真假千金》剧情副本' },
+  { id: 'fortress', name: '雾岭三层老宅堡垒', emoji: '🏚️', group: 'outdoor', desc: '老宅广场，拜访德牧「林越」与林爷爷，开启《末世重生》剧情副本' },
+  { id: 'barn', name: '农场红谷仓内部', emoji: '🐄', group: 'indoor', desc: '干草垛小坐、挤鲜奶、逗奶牛与绵羊，拜访花牛大婶「奶糖」' },
+  { id: 'windmill', name: '农场风车塔内部', emoji: '⚙️', group: 'indoor', desc: '巨型旋转木齿轮、转动石磨磨小麦，拜访山羊老技师「风伯」' },
+  { id: 'school_interior', name: '绒谷学园教学楼', emoji: '🎒', group: 'indoor', desc: '阳光高三教室、飘动白窗帘、黑板涂鸦，拜访周明与米粒' },
+  { id: 'zhaosheng_interior', name: '昭盛晶辉大堂', emoji: '✨', group: 'indoor', desc: '水晶吊灯、全息集团徽章、丝绒沙发与咖啡吧，拜访林汐与陈锐' },
+  { id: 'seaside_cafe', name: '海獭阿浪小馆内部', emoji: '☕', group: 'indoor', desc: '海景吧台品海盐拿铁、黑胶摇摆，拜访甜点海豹学徒「珠珠」' },
+  { id: 'lighthouse_interior', name: '星穹古灯塔内部', emoji: '🗼', group: 'indoor', desc: '旋转菲涅尔光束与航海图桌，拜访老海鸥船长「白帆」探索《雾海灯塔》' },
+  { id: 'lighthouse_mystery', name: '雾海灯塔·守夜人回声', emoji: '🌊', group: 'underground', desc: '纯剧情探索推理副本：攀登 4 层古灯塔搜集线索，点亮星穹棱镜引航午夜邮轮！' },
+  { id: 'aurora', name: '极光雪松镇', emoji: '❄️', group: 'outdoor', desc: '全新北方雪境小镇：极光飘带、热可可木屋、星光冰湖、祈愿钟楼与暴风雪山庄入口！' },
+  { id: 'snowstorm_manor', name: '暴风雪山庄·雪松古堡密室录', emoji: '🏰', group: 'underground', desc: '经典暴风雪山庄纯剧情推理副本：6 间风雪古堡自由搜证、5 位福瑞宾客演绎与黎明真相揭秘！' },
 ];

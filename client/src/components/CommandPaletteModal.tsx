@@ -157,7 +157,43 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   fortress: {
     badge: '副本',
-    keywords: 'fortress moshi zombie 雾岭 老宅 堡垒 末世 末世重生 林越 爷爷 囤货 雪岭 副本 剧情 穿书',
+    keywords: 'fortress moshi zombie 雾岭 老宅 堡垒 末世 末世重生 林越 爷爷 囤货 丧尸 副本 剧情',
+  },
+  barn: {
+    badge: '建筑',
+    keywords: 'barn farm cow sheep milk hay 谷仓 红谷仓 农场 奶牛 奶糖 挤奶 干草垛 室内',
+  },
+  windmill: {
+    badge: '建筑',
+    keywords: 'windmill farm gear flour mill 风车塔 风车 农场 齿轮 石磨 面粉 风伯 室内',
+  },
+  school_interior: {
+    badge: '建筑',
+    keywords: 'school classroom desk chalk 教学楼 教室 学园 黑板 课桌 周明 米粒 室内',
+  },
+  zhaosheng_interior: {
+    badge: '建筑',
+    keywords: 'zhaosheng lobby tower sofa espresso 晶辉大堂 昭盛 大楼 大堂 沙发 咖啡 林汐 陈锐 室内',
+  },
+  seaside_cafe: {
+    badge: '建筑',
+    keywords: 'seaside cafe coffee latte vinyl 海獭小馆 咖啡馆 拿铁 黑胶 珠珠 海滨 室内',
+  },
+  lighthouse_interior: {
+    badge: '建筑',
+    keywords: 'lighthouse tower telescope 白帆 古灯塔 灯塔 望远镜 航海志 海滨 室内',
+  },
+  lighthouse_mystery: {
+    badge: '推理',
+    keywords: 'lighthouse mystery foghorn 雾海灯塔 守夜人回声 剧情副本 推理 探索',
+  },
+  aurora: {
+    badge: '雪镇',
+    keywords: 'aurora pine snow cocoa lake bell 极光雪松镇 极光 雪镇 热可可 冰湖 钟楼 霜糖 冰岩 圆滚滚',
+  },
+  snowstorm_manor: {
+    badge: '推理',
+    keywords: 'snowstorm manor mystery blizzard 暴风雪山庄 雪松古堡 密室 推理 剧情副本 灰爵 墨绯',
   },
 };
 

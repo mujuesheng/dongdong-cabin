@@ -1121,6 +1121,182 @@ function drawNPC_StudentWanderer(ctx: CanvasRenderingContext2D, x: number, y: nu
   fillR(ctx, rx + 2 + eyeShift, ry - 27, 2, 2.5, '#1c1917');
 }
 
+/** 学园专属背景学生 1：垂耳兔学妹「棉棉」— 公告栏旁聊天 */
+function drawNPC_SchoolBunny(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
+  const nod = Math.sin(timeMs * 0.0046) > 0.35 ? 1 : 0;
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  drawNpcShadow(ctx, x, y, 7.5);
+  // White socks & brown loafers
+  fillR(ctx, rx - 3.5, ry - 5, 2.2, 4, '#f8fafc');
+  fillR(ctx, rx + 1.5, ry - 5, 2.2, 4, '#f8fafc');
+  fillR(ctx, rx - 4, ry - 1.5, 3, 1.8, '#451a03');
+  fillR(ctx, rx + 1, ry - 1.5, 3, 1.8, '#451a03');
+  // Pleated navy skirt & cream knit cardigan with pink ribbon
+  drawBevelPanel(ctx, rx - 6, ry - 11, 12, 6.5, '#1e3a5f', '#3b82f6', '#0f172a', '#0f172a');
+  drawBevelPanel(ctx, rx - 5.5, ry - 19, 11, 8.5, '#fef3c7', '#ffffff', '#e2d4b0', '#291508');
+  fillR(ctx, rx - 1.5, ry - 18, 3, 2.5, '#f472b6'); // pink ribbon bow
+  // Held pastel mint notebook
+  drawBevelPanel(ctx, rx + 4, ry - 16, 4.5, 5.5, '#34d399', '#a7f3d0', '#065f46', '#0f172a');
+  // Fluffy cream-white lop-eared bunny head + dangling soft lop ears!
+  drawBevelPanel(ctx, rx - 6.5, ry - 30 + nod, 13, 11, '#fffbeb', '#ffffff', '#e5dcc5', '#291508');
+  // Drooping lop ears on both sides (gently swaying)
+  const earSway = Math.sin(timeMs * 0.0035) * 0.8;
+  drawBevelPanel(ctx, rx - 9 + earSway * 0.4, ry - 27 + nod, 3.5, 9, '#f5ebd6', '#ffffff', '#d6c7a9', '#291508');
+  drawBevelPanel(ctx, rx + 5.5 + earSway * 0.4, ry - 27 + nod, 3.5, 9, '#f5ebd6', '#ffffff', '#d6c7a9', '#291508');
+  fillR(ctx, rx - 8, ry - 24 + nod, 1.5, 4, '#fbcfe8');
+  // Cute dark eyes & rosy cheeks facing right toward friend
+  fillR(ctx, rx - 2.5, ry - 26 + nod, 2, 2.5, '#1c1917');
+  fillR(ctx, rx + 2.5, ry - 26 + nod, 2, 2.5, '#1c1917');
+  fillR(ctx, rx - 2.5, ry - 26 + nod, 0.9, 0.9, '#ffffff');
+  fillR(ctx, rx + 2.5, ry - 26 + nod, 0.9, 0.9, '#ffffff');
+  fillR(ctx, rx + 0.5, ry - 23.5 + nod, 1.5, 1, '#f472b6');
+  fillR(ctx, rx - 4.5, ry - 23 + nod, 1.8, 1.2, '#fda4af');
+  fillR(ctx, rx + 4, ry - 23 + nod, 1.8, 1.2, '#fda4af');
+}
+
+/** 学园专属背景学生 2：赤松鼠学长「栗子」— 公告栏旁戴眼镜热聊 */
+function drawNPC_SchoolSquirrel(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
+  const talk = Math.sin(timeMs * 0.0052 + 1.8) > 0.25;
+  const tailWag = Math.sin(timeMs * 0.0044) * 1.8;
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  drawNpcShadow(ctx, x, y, 8);
+  // Big fluffy curled chestnut squirrel tail on right
+  ctx.fillStyle = '#451a03';
+  ctx.beginPath();
+  ctx.ellipse(rx + 8.5, ry - 12 + tailWag * 0.5, 4.8, 8.2, 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c2410c';
+  ctx.beginPath();
+  ctx.ellipse(rx + 8.5, ry - 12 + tailWag * 0.5, 3.6, 7, 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  fillR(ctx, rx + 7.5, ry - 17 + tailWag * 0.5, 2.5, 4, '#fed7aa');
+  // Navy trousers & sneakers
+  fillR(ctx, rx - 3.5, ry - 6, 2.5, 5, '#334155');
+  fillR(ctx, rx + 1, ry - 6, 2.5, 5, '#334155');
+  fillR(ctx, rx - 4, ry - 1.5, 3.2, 1.8, '#1e293b');
+  fillR(ctx, rx + 0.8, ry - 1.5, 3.2, 1.8, '#1e293b');
+  // Tailored academy navy blazer + gold tie
+  drawBevelPanel(ctx, rx - 6, ry - 19, 12, 13, '#1e293b', '#475569', '#0f172a', '#090d16');
+  fillR(ctx, rx - 2, ry - 18, 4, 4, '#ffffff');
+  fillR(ctx, rx - 0.8, ry - 16.5, 1.6, 4.5, '#f59e0b');
+  // Gesturing paw when chatting
+  fillR(ctx, rx - 8.5, ry - 15 + (talk ? -1.5 : 0), 3, 2.2, '#ea580c');
+  // Chestnut squirrel head + cream cheeks + tiny round glasses!
+  drawBevelPanel(ctx, rx - 6.5, ry - 30.5, 13, 11.5, '#c2410c', '#fb923c', '#7c2d12', '#291007');
+  fillR(ctx, rx - 5.5, ry - 24, 11, 4.5, '#ffedd5');
+  // Tufted round squirrel ears
+  fillR(ctx, rx - 6.5, ry - 34, 4, 4, '#9a3412');
+  fillR(ctx, rx - 5.5, ry - 33, 2, 2.5, '#fed7aa');
+  fillR(ctx, rx + 2.5, ry - 34, 4, 4, '#9a3412');
+  fillR(ctx, rx + 3.5, ry - 33, 2, 2.5, '#fed7aa');
+  // Round scholar glasses + eyes looking left toward 棉棉
+  fillR(ctx, rx - 5.5, ry - 27.5, 4.2, 3.5, '#0f172a');
+  fillR(ctx, rx - 4.7, ry - 26.8, 2.6, 2.2, '#e0f2fe');
+  fillR(ctx, rx - 4.2, ry - 26.4, 1.3, 1.6, '#0f172a');
+  fillR(ctx, rx + 0.5, ry - 27.5, 4.2, 3.5, '#0f172a');
+  fillR(ctx, rx + 1.3, ry - 26.8, 2.6, 2.2, '#e0f2fe');
+  fillR(ctx, rx + 1.8, ry - 26.4, 1.3, 1.6, '#0f172a');
+  fillR(ctx, rx - 1.3, ry - 26.2, 1.8, 1, '#0f172a');
+
+  // Tiny animated alternating pixel chat-dots speech bubble between the two students!
+  const chatPhase = Math.floor(timeMs / 550) % 4;
+  if (chatPhase < 3) {
+    const bx = rx - 14;
+    const by = ry - 39 + Math.round(Math.sin(timeMs * 0.005) * 1);
+    drawBevelPanel(ctx, bx, by, 14, 8, '#ffffff', '#ffffff', '#cbd5e1', '#334155');
+    for (let d = 0; d < 3; d++) {
+      fillR(ctx, bx + 3 + d * 3.5, by + 3.5, 1.8, 1.8, d === chatPhase ? '#38bdf8' : '#94a3b8');
+    }
+  }
+}
+
+/** 雾岭堡垒专属动画 NPC：物资雪貂技师「阿扳」— 戴护目镜与工具腰带检修太阳能控制台 */
+function drawNPC_FerretTechnician(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
+  const tapCycle = (timeMs * 0.0022) % 3.2;
+  const tapping = tapCycle < 0.7;
+  const armLift = tapping ? Math.sin((tapCycle / 0.7) * Math.PI * 2) * 3 : Math.sin(timeMs * 0.003) * 0.6;
+  const tailSway = Math.sin(timeMs * 0.0055) * 2.2;
+  const bob = Math.round(Math.sin(timeMs * 0.004) * 0.6);
+  const rx = Math.round(x);
+  const ry = Math.round(y) + bob;
+
+  drawNpcShadow(ctx, x, y, 9.5);
+
+  // Sleek long cream-and-espresso ferret tail swaying behind!
+  ctx.strokeStyle = '#3b2416';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(rx + 6, ry - 9);
+  ctx.quadraticCurveTo(rx + 15, ry - 7 + tailSway, rx + 18, ry - 14 + tailSway * 0.7);
+  ctx.stroke();
+  ctx.strokeStyle = '#f5e6cc';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(rx + 6, ry - 9);
+  ctx.quadraticCurveTo(rx + 12, ry - 8 + tailSway * 0.6, rx + 14, ry - 11 + tailSway * 0.5);
+  ctx.stroke();
+
+  // Heavy insulated work boots & charcoal utility overalls
+  fillR(ctx, rx - 4.5, ry - 6, 3.5, 5, '#1e293b');
+  fillR(ctx, rx + 1, ry - 6, 3.5, 5, '#1e293b');
+  fillR(ctx, rx - 5, ry - 2, 4.2, 2.2, '#451a03');
+  fillR(ctx, rx + 0.8, ry - 2, 4.2, 2.2, '#451a03');
+
+  // Cream fur torso under olive-charcoal mechanic overalls + leather tool belt!
+  drawBevelPanel(ctx, rx - 7, ry - 21, 14, 15, '#3f4f3c', '#5c7258', '#253023', '#141a13');
+  fillR(ctx, rx - 3, ry - 20, 6, 6, '#f5e6cc'); // cream fur chest above bib
+  fillR(ctx, rx - 5, ry - 20, 2, 7, '#5c7258'); // overall straps
+  fillR(ctx, rx + 3, ry - 20, 2, 7, '#5c7258');
+  fillR(ctx, rx - 4.5, ry - 15, 1.5, 1.5, '#facc15'); // brass overall buttons
+  fillR(ctx, rx + 3, ry - 15, 1.5, 1.5, '#facc15');
+  // Leather tool belt with pouches & hanging screwdriver
+  fillR(ctx, rx - 7, ry - 11, 14, 3, '#78350f');
+  fillR(ctx, rx - 6, ry - 11.5, 3.5, 4, '#451a03'); // pouch
+  fillR(ctx, rx + 2.5, ry - 11.5, 3.5, 4, '#451a03');
+  fillR(ctx, rx - 1, ry - 11, 2, 2.5, '#fbbf24'); // brass belt buckle
+
+  // Left arm holding gleaming steel wrench inspecting solar power console!
+  const wx = rx - 12;
+  const wy = ry - 18 - armLift;
+  fillR(ctx, rx - 9.5, ry - 17 - armLift * 0.5, 3.5, 3, '#5c3a21'); // dark brown ferret paw
+  fillR(ctx, wx, wy, 2.2, 8, '#cbd5e1'); // steel wrench handle
+  fillR(ctx, wx - 1.5, wy - 2, 5, 3, '#94a3b8'); // wrench jaw
+  fillR(ctx, wx, wy - 2, 2, 1.5, '#0f172a');
+  if (tapping && Math.sin(timeMs * 0.04) > 0.35) {
+    // Crisp amber/cyan diagnostic spark when wrench taps console!
+    fillR(ctx, wx - 3, wy - 3, 2, 2, '#fef08a');
+    fillR(ctx, wx - 5, wy - 1, 1.5, 1.5, '#38bdf8');
+  }
+
+  // Cream-and-brown masked Ferret Head + Brass Utility Goggles on forehead!
+  drawBevelPanel(ctx, rx - 7.5, ry - 33.5, 15, 13, '#f5e6cc', '#fffbeb', '#d6bf9a', '#29180d');
+  // Signature chocolate-brown ferret bandit mask across eyes & dark-tipped round ears!
+  fillR(ctx, rx - 7, ry - 36, 4.5, 4, '#5c3a21');
+  fillR(ctx, rx - 6, ry - 35, 2.5, 2.5, '#f5e6cc');
+  fillR(ctx, rx + 2.5, ry - 36, 4.5, 4, '#5c3a21');
+  fillR(ctx, rx + 3.5, ry - 35, 2.5, 2.5, '#f5e6cc');
+  fillR(ctx, rx - 6.5, ry - 29.5, 13, 4.5, '#6b4226'); // ferret face mask!
+  fillR(ctx, rx - 2.5, ry - 26, 5, 3.5, '#fffbeb'); // bright cream snout
+  fillR(ctx, rx - 1, ry - 25.5, 2, 1.4, '#fda4af'); // cute pink ferret nose
+  // Brass-rimmed utility goggles pushed up on forehead!
+  fillR(ctx, rx - 7.5, ry - 33, 15, 2, '#451a03'); // goggle strap
+  drawBevelPanel(ctx, rx - 6, ry - 35, 5.5, 4.5, '#38bdf8', '#e0f2fe', '#0284c7', '#b45309');
+  drawBevelPanel(ctx, rx + 0.5, ry - 35, 5.5, 4.5, '#38bdf8', '#e0f2fe', '#0284c7', '#b45309');
+  // Bright dark ferret eyes blinking occasionally
+  const blink = Math.floor(timeMs / 260) % 18 === 0;
+  if (blink) {
+    fillR(ctx, rx - 5, ry - 27.5, 3, 1, '#fef3c7');
+    fillR(ctx, rx + 2, ry - 27.5, 3, 1, '#fef3c7');
+  } else {
+    fillR(ctx, rx - 5, ry - 28.5, 2.5, 2.5, '#09090b');
+    fillR(ctx, rx - 5, ry - 28.5, 1, 1, '#ffffff');
+    fillR(ctx, rx + 2.5, ry - 28.5, 2.5, 2.5, '#09090b');
+    fillR(ctx, rx + 2.5, ry - 28.5, 1, 1, '#ffffff');
+  }
+}
+
 /** 优雅黑豹总裁「沈昭宁」— 昭盛绒光集团大楼 */
 function drawNPC_ShenZhaoning(
   ctx: CanvasRenderingContext2D,
@@ -1547,12 +1723,93 @@ function renderSchoolPlaza(
   drawBevelPanel(ctx, 250, 152, 140, 80, night ? '#111827' : '#334155', '#1e293b', '#0f172a', '#1e1610');
   // Warm interior courtyard glow behind archway
   fillR(ctx, 256, 158, 128, 72, night ? '#1e293b' : sunset ? '#d98a5b' : '#94b8c9');
+
+  // === INVITING 教学楼大门 (Openable Double Glass Teaching Building Entrance with Golden Welcome Shimmer!) ===
+  {
+    const doorPulse = 0.78 + 0.22 * Math.sin(timeMs * 0.0036);
+    const dx = 284;
+    const dy = 166;
+    const dw = 72;
+    const dh = 64;
+    // Soft breathing golden welcome shimmer halo framing the openable double glass doors
+    drawLayeredHalo(ctx, 320, 200, 34, '254, 240, 138', (night ? 0.34 : 0.22) * doorPulse, 3);
+    // Warm mahogany door casing & arched glass transom fanlight above
+    drawBevelPanel(ctx, dx, dy, dw, dh, '#5c2e16', '#9a5832', '#36190b', '#1c0e06');
+    fillR(ctx, dx + 5, dy + 4, dw - 10, 10, night ? '#fde047' : '#fef3c7');
+    fillR(ctx, dx + 7, dy + 5, dw - 14, 6, '#fffbeb');
+    for (let tx = dx + 16; tx < dx + dw - 10; tx += 12) {
+      fillR(ctx, tx, dy + 4, 1.5, 10, '#5c2e16');
+    }
+    // Left & Right double glass entrance leaves
+    for (let leaf = 0; leaf < 2; leaf++) {
+      const lx = dx + 5 + leaf * 32;
+      drawBevelPanel(ctx, lx, dy + 17, 30, 44, '#7c3f1d', '#b5673a', '#45200e', '#241008');
+      // Translucent sunlit interior glass pane
+      fillR(ctx, lx + 3, dy + 20, 24, 28, night ? '#fde68a' : sunset ? '#fed7aa' : '#e0f2fe');
+      fillR(ctx, lx + 4, dy + 21, 22, 24, night ? '#fef9c3' : '#f0f9ff');
+      // Crisp diagonal glass specular shimmer sweep
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.35 + 0.2 * doorPulse).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(lx + 6, dy + 21);
+      ctx.lineTo(lx + 13, dy + 21);
+      ctx.lineTo(lx + 7, dy + 45);
+      ctx.lineTo(lx + 4, dy + 45);
+      ctx.closePath();
+      ctx.fill();
+      // Gleaming brass vertical push handles at center seam
+      const hx = leaf === 0 ? lx + 25 : lx + 3;
+      fillR(ctx, hx, dy + 31, 2, 11, '#fbbf24');
+      fillR(ctx, hx, dy + 32, 1, 9, '#fef9c3');
+    }
+    // Warm golden welcome light spill across the ceremonial stone entrance threshold
+    ctx.fillStyle = `rgba(254, 240, 138, ${((night ? 0.26 : 0.18) * doorPulse).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.moveTo(dx + 4, 230);
+    ctx.lineTo(dx + dw - 4, 230);
+    ctx.lineTo(dx + dw + 14, 242);
+    ctx.lineTo(dx - 14, 242);
+    ctx.closePath();
+    ctx.fill();
+    // Subtle floating golden enter-chevron cue right below the archway plaque
+    const chevY = 158 + Math.sin(timeMs * 0.0044) * 1.3;
+    fillR(ctx, 316, chevY, 8, 1.3, '#fef08a');
+    fillR(ctx, 317.5, chevY + 1.3, 5, 1.3, '#fde047');
+    fillR(ctx, 319, chevY + 2.6, 2, 1.3, '#f59e0b');
+  }
+
   // Decorative wrought-iron school gate open wings
   for (let gx = 258; gx <= 278; gx += 5) {
     fillR(ctx, gx, 162, 1.5, 68, '#1e293b');
   }
   for (let gx = 362; gx <= 382; gx += 5) {
     fillR(ctx, gx, 162, 1.5, 68, '#1e293b');
+  }
+
+  // Fluttering Crimson-and-Gold School Gate Ceremonial Ribbon Banners flanking the archway pillars!
+  for (let side = 0; side < 2; side++) {
+    const bx = side === 0 ? 228 : 400;
+    const by = 154;
+    // Gold brass hanging bar
+    fillR(ctx, bx - 2, by - 2, 16, 3, '#f59e0b');
+    fillR(ctx, bx - 1, by - 2, 14, 1.2, '#fef08a');
+    // Multi-segment rippling crimson silk banner
+    for (let seg = 0; seg < 8; seg++) {
+      const wave = Math.sin(timeMs * 0.0052 - seg * 0.65 + side * 1.8) * (0.6 + seg * 0.25);
+      const sx = bx + wave;
+      const sy = by + 1 + seg * 7.5;
+      fillR(ctx, sx, sy, 12, 8, '#b91c1c');
+      fillR(ctx, sx + 1, sy, 10, 7.5, '#dc2626');
+      // Gold vertical border stripes & tiny calligraphy/crest dashes
+      fillR(ctx, sx + 1, sy, 1.2, 8, '#fbbf24');
+      fillR(ctx, sx + 9.8, sy, 1.2, 8, '#fbbf24');
+      if (seg >= 1 && seg <= 5) {
+        fillR(ctx, sx + 4, sy + 2, 4, 2, '#fef08a');
+      }
+    }
+    // Swallowtail gold tassel bottom
+    const tailWave = Math.sin(timeMs * 0.0052 - 5.2 + side * 1.8) * 2.6;
+    fillR(ctx, bx + 1 + tailWave, by + 61, 4, 4, '#facc15');
+    fillR(ctx, bx + 7 + tailWave, by + 61, 4, 4, '#facc15');
   }
   // Ornate gilded plaque: 「绒谷第一学园」
   drawBevelPanel(ctx, 224, 122, 192, 24, '#24140d', '#fde047', '#78350f', '#fbbf24');
@@ -1837,17 +2094,65 @@ function renderSchoolPlaza(
     fillR(ctx, 590, 271, 2, 2, '#f9a8d4');
   };
 
-  // === Y-SORTED ACTORS (Player, Pet, Wandering Student, Su Qing + Sapphire Rift, Bell, Bench) ===
+  // === Y-SORTED ACTORS (Player, Pet, Background School Students, Sparrows, Wandering Student, Su Qing + Sapphire Rift, Bell, Bench) ===
   const studentPhase = (timeMs * 0.018) % 240;
   const studentDir: 'left' | 'right' = studentPhase < 120 ? 'right' : 'left';
   const studentX = studentDir === 'right' ? 168 + studentPhase : 168 + (240 - studentPhase);
   const studentY = 264;
 
+  // Chirping pixel sparrows hopping near the school perimeter brick fence!
+  const drawSchoolFenceSparrows = () => {
+    const sparrows = [
+      { bx: 94, by: 237, ph: 0.4, dir: 1 },
+      { bx: 184, by: 237, ph: 2.3, dir: -1 },
+      { bx: 504, by: 237, ph: 4.1, dir: -1 },
+    ] as const;
+    for (let i = 0; i < sparrows.length; i++) {
+      const sp = sparrows[i];
+      const cyc = ((timeMs * 0.001) + sp.ph) % 3.8;
+      const hopping = cyc < 0.42;
+      const chirping = cyc > 1.8 && cyc < 2.45;
+      const hopY = hopping ? -Math.sin((cyc / 0.42) * Math.PI) * 5.5 : 0;
+      const hopX = Math.sin(timeMs * 0.0005 + sp.ph) * 11;
+      const sx = Math.round(sp.bx + hopX);
+      const sy = Math.round(sp.by + hopY);
+      const d = sp.dir;
+      // Tiny ground shadow
+      ctx.fillStyle = 'rgba(20, 12, 8, 0.25)';
+      ctx.fillRect(sx - 3, sp.by + 2, 7, 1.5);
+      // Legs, tail & plump brown-cream sparrow body
+      fillR(ctx, sx - 1, sy + 1, 1, 2, '#78350f');
+      fillR(ctx, sx + 1, sy + 1, 1, 2, '#78350f');
+      fillR(ctx, sx - d * 4, sy - 1.5, 3, 1.5, '#573620');
+      fillR(ctx, sx - 2.5, sy - 2.5, 5.5, 3.5, '#8c5a35');
+      fillR(ctx, sx - 1.5, sy - 0.5, 3.5, 1.5, '#f5e6d3');
+      // Head & chirping beak
+      const hx = sx + d * 2;
+      fillR(ctx, hx - 1.5, sy - 4.5, 3.5, 3, '#8c5a35');
+      fillR(ctx, hx + (d > 0 ? 0.5 : -1), sy - 3.5, 1, 1, '#09090b');
+      fillR(ctx, hx + (d > 0 ? 2 : -2.5), sy - 3, 1.8, chirping ? 1.5 : 1, '#facc15');
+      if (chirping) {
+        const np = (cyc - 1.8) / 0.65;
+        fillR(ctx, hx + d * (4 + np * 5), sy - 6 - np * 6, 1.5, 1.5, '#fef08a');
+        fillR(ctx, hx + d * (5 + np * 5), sy - 8 - np * 6, 1, 3, '#fef08a');
+      }
+    }
+  };
+
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 
   const drawables: { y: number; draw: () => void }[] = [
+    { y: 238, draw: drawSchoolFenceSparrows },
     { y: 250, draw: drawCampusBell },
+    {
+      y: 251,
+      draw: () => drawNPC_SchoolBunny(ctx, 196, 251, timeMs),
+    },
+    {
+      y: 252,
+      draw: () => drawNPC_SchoolSquirrel(ctx, 218, 252, timeMs),
+    },
     { y: 276, draw: drawCampusBench },
     {
       y: studentY,
@@ -1927,23 +2232,36 @@ function renderSchoolPlaza(
     }
   }
 
-  // Drifting soft cherry/maple petals breezing gracefully across the academy courtyard
+  // Drifting soft cherry/maple petals & sunlit fluffy dandelion seed motes breezing across the academy courtyard!
   const petalPal =
     season === 'autumn'
       ? ['#ef4444', '#f97316', '#fbbf24']
       : season === 'winter'
       ? ['#fce7f3', '#e0f2fe', '#fbcfe8']
       : ['#fbcfe8', '#f9a8d4', '#fff1f2'];
-  for (let p = 0; p < 14; p++) {
-    const speedX = 0.018 + (p % 4) * 0.004;
-    const speedY = 0.009 + (p % 3) * 0.003;
+  for (let p = 0; p < 22; p++) {
+    const speedX = 0.016 + (p % 4) * 0.004;
+    const speedY = 0.008 + (p % 3) * 0.003;
     const px = ((hash2d(p, 853) * LANDMARK_W + timeMs * speedX + Math.sin(timeMs * 0.0021 + p) * 16) % (LANDMARK_W + 16)) - 8;
-    const py = 128 + ((hash2d(p, 859) * 218 + timeMs * speedY) % 218);
+    const py = 96 + ((hash2d(p, 859) * 248 + timeMs * speedY) % 248);
     const col = petalPal[p % petalPal.length];
     const flip = Math.sin(timeMs * 0.005 + p * 1.7) > 0;
     fillR(ctx, px, py, flip ? 3 : 2, flip ? 1.5 : 2, col);
     if (p % 3 === 0) {
       fillR(ctx, px + 1, py - 1, 1, 1, '#ffffff');
+    }
+  }
+  // Sunlit fluffy dandelion motes floating lazily through the academy breeze (non-winter)
+  if (season !== 'winter') {
+    for (let d = 0; d < 12; d++) {
+      const dx = ((hash2d(d, 871) * LANDMARK_W + timeMs * (0.011 + (d % 3) * 0.003)) % (LANDMARK_W + 24)) - 12;
+      const dy = 112 + hash2d(d, 877) * 212 + Math.sin(timeMs * 0.0016 + d * 2.1) * 10;
+      const tilt = Math.sin(timeMs * 0.0024 + d) > 0 ? 0.5 : -0.5;
+      const da = night ? 0.45 : 0.85;
+      fillR(ctx, dx - 1.5 + tilt, dy - 2, 3.5, 1, `rgba(255, 255, 255, ${da})`);
+      fillR(ctx, dx - 0.5 + tilt, dy - 3, 2, 1, `rgba(254, 249, 195, ${da})`);
+      fillR(ctx, dx, dy - 1, 0.9, 2.2, `rgba(226, 232, 240, ${da})`);
+      fillR(ctx, dx, dy + 1.2, 1, 1, `rgba(180, 83, 9, ${da})`);
     }
   }
 }
@@ -2000,6 +2318,38 @@ function renderZhaoshengPlaza(
         ctx.fillStyle = `rgba(254, 249, 195, ${((rot - 0.55) * 1.8).toFixed(2)})`;
         ctx.fillRect(Math.round(spireX - glintLen), Math.round(ty - 10.5), Math.round(glintLen * 2 + 1), 1);
         ctx.fillRect(Math.round(spireX), Math.round(ty - 10 - glintLen * 0.6), 1, Math.round(glintLen * 1.2 + 1));
+      }
+    }
+  }
+
+  // Distant gliding pixel car headlights & ruby taillights streaking along the Financial Harbor skyline avenue!
+  {
+    const aveY = 216;
+    fillR(ctx, 0, aveY - 2, 166, 16, night ? '#0b0e1e' : '#263147');
+    fillR(ctx, 474, aveY - 2, 166, 16, night ? '#0b0e1e' : '#263147');
+    fillR(ctx, 0, aveY + 5, 166, 1, 'rgba(250, 204, 21, 0.35)');
+    fillR(ctx, 474, aveY + 5, 166, 1, 'rgba(250, 204, 21, 0.35)');
+    for (let c = 0; c < 10; c++) {
+      const goingRight = c % 2 === 0;
+      const laneY = goingRight ? aveY + 1.5 : aveY + 8.5;
+      const speed = 0.042 + (c % 3) * 0.014;
+      const rawX = goingRight
+        ? (hash2d(c, 927) * 680 + timeMs * speed) % 680 - 20
+        : 660 - ((hash2d(c, 929) * 680 + timeMs * speed) % 680);
+      // Only visible on open skyline avenue left & right of central skyscraper
+      if (rawX > 162 && rawX < 476) continue;
+      const bodyCol = c % 3 === 0 ? '#475569' : '#334155';
+      fillR(ctx, rawX - 3, laneY - 1, 6, 2.5, bodyCol);
+      if (goingRight) {
+        // Warm golden-white headlight + motion light streak
+        fillR(ctx, rawX + 2.5, laneY - 0.5, 2, 1.5, '#fef9c3');
+        fillR(ctx, rawX + 4.5, laneY - 0.5, 9, 1.5, night ? 'rgba(254, 240, 138, 0.42)' : 'rgba(255, 251, 235, 0.25)');
+        fillR(ctx, rawX - 3.5, laneY - 0.3, 1.5, 1.2, '#f43f5e');
+      } else {
+        // Ruby-red taillight + trailing neon streak
+        fillR(ctx, rawX - 3.5, laneY - 0.5, 2, 1.5, '#fef9c3');
+        fillR(ctx, rawX + 2.5, laneY - 0.5, 2, 1.5, '#f43f5e');
+        fillR(ctx, rawX + 4.5, laneY - 0.3, 10, 1.3, night ? 'rgba(244, 63, 94, 0.46)' : 'rgba(244, 63, 94, 0.24)');
       }
     }
   }
@@ -2069,20 +2419,45 @@ function renderZhaoshengPlaza(
       );
     }
   }
-  // Gentle animated starlight shimmer across the obsidian skyscraper glass facade
-  const facadeSweepX = 176 + ((timeMs * 0.022) % 288);
+  // Dual animated diagonal specular light sweeps shimmering smoothly across the skyscraper's glass curtain wall!
+  const facadeSweepX = 176 + ((timeMs * 0.028) % 340);
+  const facadeSweep2X = 176 + (((timeMs * 0.028) + 170) % 340);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(towerX + 2, 0, towerW - 4, 172);
+  ctx.clip();
+  // Primary wide silver-gold specular sweep
   ctx.fillStyle = night
-    ? 'rgba(216, 180, 254, 0.08)'
+    ? 'rgba(254, 240, 138, 0.12)'
     : sunset
-    ? 'rgba(254, 215, 170, 0.11)'
-    : 'rgba(224, 242, 254, 0.12)';
+    ? 'rgba(254, 215, 170, 0.17)'
+    : 'rgba(224, 242, 254, 0.22)';
   ctx.beginPath();
   ctx.moveTo(facadeSweepX, 0);
-  ctx.lineTo(facadeSweepX + 18, 0);
-  ctx.lineTo(Math.max(168, facadeSweepX - 38), 130);
-  ctx.lineTo(Math.max(168, facadeSweepX - 56), 130);
+  ctx.lineTo(facadeSweepX + 24, 0);
+  ctx.lineTo(facadeSweepX - 42, 172);
+  ctx.lineTo(facadeSweepX - 66, 172);
   ctx.closePath();
   ctx.fill();
+  // Crisp leading edge specular highlight line
+  ctx.fillStyle = night ? 'rgba(255, 251, 235, 0.22)' : 'rgba(255, 255, 255, 0.36)';
+  ctx.beginPath();
+  ctx.moveTo(facadeSweepX + 18, 0);
+  ctx.lineTo(facadeSweepX + 23, 0);
+  ctx.lineTo(facadeSweepX - 43, 172);
+  ctx.lineTo(facadeSweepX - 48, 172);
+  ctx.closePath();
+  ctx.fill();
+  // Secondary sleek cyan-violet glass sweep
+  ctx.fillStyle = night ? 'rgba(165, 243, 252, 0.11)' : 'rgba(186, 230, 253, 0.14)';
+  ctx.beginPath();
+  ctx.moveTo(facadeSweep2X, 0);
+  ctx.lineTo(facadeSweep2X + 12, 0);
+  ctx.lineTo(facadeSweep2X - 54, 172);
+  ctx.lineTo(facadeSweep2X - 66, 172);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
   for (let s = 0; s < 22; s++) {
     const sx = 178 + Math.floor(hash2d(s, 911) * 284);
     const sy = 6 + Math.floor(hash2d(s, 919) * 120);
@@ -2109,20 +2484,60 @@ function renderZhaoshengPlaza(
   ctx.fillText('👑 昭盛集团 · ZHAOSHENG', 320, 150);
   ctx.textAlign = 'left';
 
-  // Revolving Glass Atrium Entrance Doors (center of building facade)
+  // Inviting Glowing Revolving Glass Atrium Lobby Entrance (旋转玻璃大门, center of building facade)
+  const lobbyPulse = 0.8 + 0.2 * Math.sin(timeMs * 0.0038);
   drawBevelPanel(ctx, 256, 174, 128, 66, '#0f172a', '#fde047', '#020617', '#d97706');
+  // Illuminated gold canopy fascia ("LOBBY")
+  drawBevelPanel(ctx, 286, 165, 68, 12, '#1e1b4b', '#fef08a', '#92400e', '#f59e0b');
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 6.5px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('✦ LOBBY ✦', 320, 173.5);
+  ctx.textAlign = 'left';
   // Warm golden lobby interior glow
   fillR(ctx, 262, 180, 116, 56, night ? '#422006' : '#78350f');
   fillR(ctx, 272, 186, 96, 48, night ? '#b45309' : '#d97706');
-  // Animated revolving glass door blades!
-  const doorPhase = (timeMs * 0.002) % Math.PI;
+  fillR(ctx, 286, 190, 68, 42, '#f59e0b');
+  // Animated revolving glass door blades with specular shimmer!
+  const doorPhase = (timeMs * 0.0022) % Math.PI;
   const bladeOff = Math.cos(doorPhase) * 24;
-  fillR(ctx, 320 - 28, 186, 56, 48, 'rgba(186, 230, 253, 0.26)');
+  fillR(ctx, 320 - 28, 186, 56, 48, 'rgba(186, 230, 253, 0.3)');
   fillR(ctx, 320 + bladeOff - 1.5, 186, 3, 48, '#fde047');
   fillR(ctx, 320 - bladeOff - 1.5, 186, 3, 48, '#e0f2fe');
   fillR(ctx, 318.5, 186, 3, 48, '#f59e0b');
-  if (night) {
-    drawLayeredHalo(ctx, 320, 212, 36, '253, 224, 71', 0.24, 3);
+  // Warm inviting entrance halo + pulsing welcome threshold cue
+  drawLayeredHalo(ctx, 320, 212, night ? 44 : 30, '253, 224, 71', (night ? 0.32 : 0.18) * lobbyPulse, 4);
+  const lobChevY = 179 + Math.sin(timeMs * 0.0046) * 1.2;
+  fillR(ctx, 316, lobChevY, 8, 1.3, '#fef9c3');
+  fillR(ctx, 317.5, lobChevY + 1.3, 5, 1.3, '#fde047');
+  fillR(ctx, 319, lobChevY + 2.6, 2, 1.3, '#f59e0b');
+
+  // Fluttering Navy-Gold Corporate Plaza Flags flanking the Zhaosheng Skyscraper!
+  const flagPoles = [
+    { x: 152, h: 72, ph: 0.0 },
+    { x: 484, h: 72, ph: 1.6 },
+    { x: 506, h: 64, ph: 3.1 },
+    { x: 528, h: 58, ph: 4.4 },
+  ] as const;
+  for (let i = 0; i < flagPoles.length; i++) {
+    const fp = flagPoles[i];
+    const topY = 238 - fp.h;
+    // Polished chrome flagpole + gold finial orb
+    fillR(ctx, fp.x, topY, 2, fp.h, '#94a3b8');
+    fillR(ctx, fp.x, topY, 1, fp.h, '#f8fafc');
+    fillR(ctx, fp.x - 1, topY - 2, 4, 3, '#fde047');
+    // Smoothly rippling navy-and-gold corporate banner flag
+    for (let seg = 0; seg < 6; seg++) {
+      const wave = Math.sin(timeMs * 0.0062 - seg * 0.65 + fp.ph) * (0.7 + seg * 0.32);
+      const fx = fp.x + 2 + seg * 3.2;
+      const fy = topY + 2 + wave;
+      fillR(ctx, fx, fy, 3.6, 11, '#1e3a8a');
+      fillR(ctx, fx, fy, 3.6, 2, '#f59e0b'); // top gold trim
+      fillR(ctx, fx, fy + 9, 3.6, 2, '#f59e0b'); // bottom gold trim
+      if (seg === 2 || seg === 3) {
+        fillR(ctx, fx, fy + 4.5, 3, 2, '#fef08a'); // golden corporate crest bar
+      }
+    }
   }
 
   // === HOTSPOT PROP 1: 📊 Financial Ticker Billboard (`Z-CAPITAL +404%`) on Left Facade ===
@@ -2332,21 +2747,31 @@ function renderZhaoshengPlaza(
       ctx.stroke();
     }
 
-    // Animated rising crystal-gold fountain mist sparkles
-    for (let m = 0; m < 14; m++) {
-      const mp = (timeMs * 0.00095 + m / 14) % 1;
-      const spreadX = (hash2d(m, 967) - 0.5) * 70;
+    // Animated rising crystal-gold fountain mist puffs & sparkling starlight droplets!
+    for (let mp0 = 0; mp0 < 6; mp0++) {
+      const p = (timeMs * 0.00055 + mp0 / 6) % 1;
+      const mx = fx + Math.sin(timeMs * 0.002 + mp0 * 1.9) * 24;
+      const my = fy - 4 - p * 46;
+      const ma = Math.sin(p * Math.PI) * 0.22;
+      ctx.fillStyle = mp0 % 2 === 0 ? `rgba(165, 243, 252, ${ma.toFixed(3)})` : `rgba(254, 240, 138, ${(ma * 0.85).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, 10 + p * 8, 3.5 + p * 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let m = 0; m < 20; m++) {
+      const mp = (timeMs * 0.00095 + m / 20) % 1;
+      const spreadX = (hash2d(m, 967) - 0.5) * 74;
       const mx = fx + spreadX + Math.sin(timeMs * 0.003 + m * 1.7) * 3.5;
-      const my = fy + 2 - mp * 50;
-      const ma = Math.sin(mp * Math.PI) * 0.9;
+      const my = fy + 2 - mp * 54;
+      const ma = Math.sin(mp * Math.PI) * 0.92;
       const mCol =
         m % 3 === 0
           ? `rgba(255, 255, 255, ${ma.toFixed(2)})`
           : m % 3 === 1
           ? `rgba(165, 243, 252, ${ma.toFixed(2)})`
-          : `rgba(254, 240, 138, ${(ma * 0.9).toFixed(2)})`;
+          : `rgba(254, 240, 138, ${(ma * 0.94).toFixed(2)})`;
       fillR(ctx, mx, my, 1.5, 1.5, mCol);
-      if (m % 4 === 0 && ma > 0.55) {
+      if (m % 3 === 0 && ma > 0.5) {
         fillR(ctx, mx - 1.5, my, 4, 0.8, mCol);
         fillR(ctx, mx + 0.2, my - 1.5, 0.8, 4, mCol);
       }
@@ -2571,6 +2996,34 @@ function renderFortressPlaza(
 
   drawSharedSky(ctx, skyMode, timeMs, 210, 'fortress');
 
+  // Distant Storm-Cloud Silhouettes with occasional subtle sheet-lightning rim shimmer along the alpine sky!
+  {
+    const stormCyc = (timeMs * 0.001) % 7.5;
+    const lightningFlash =
+      stormCyc > 5.8 && stormCyc < 6.25
+        ? Math.sin(((stormCyc - 5.8) / 0.45) * Math.PI) * (night ? 0.65 : 0.35)
+        : 0;
+    const stormCol = night ? 'rgba(15, 23, 42, 0.72)' : sunset ? 'rgba(49, 34, 68, 0.52)' : 'rgba(51, 71, 96, 0.42)';
+    const stormEdge =
+      lightningFlash > 0.05
+        ? `rgba(186, 230, 253, ${(0.25 + lightningFlash * 0.65).toFixed(2)})`
+        : night
+        ? 'rgba(71, 85, 105, 0.35)'
+        : 'rgba(148, 163, 184, 0.38)';
+    for (let sc = 0; sc < 4; sc++) {
+      const sx = ((hash2d(sc, 773) * 720 + timeMs * (0.003 + sc * 0.0008)) % (LANDMARK_W + 140)) - 70;
+      const sy = 16 + sc * 13;
+      const sw = 88 + (sc % 2) * 36;
+      fillR(ctx, sx, sy + 6, sw, 11, stormCol);
+      fillR(ctx, sx + 12, sy, sw - 26, 9, stormCol);
+      fillR(ctx, sx + 22, sy - 4, Math.max(24, sw - 48), 6, stormCol);
+      fillR(ctx, sx + 10, sy + 15, sw - 20, 2, stormEdge);
+      if (lightningFlash > 0.25 && sc === 1) {
+        drawLayeredHalo(ctx, sx + sw * 0.5, sy + 10, 32, '186, 230, 253', lightningFlash * 0.45, 3);
+      }
+    }
+  }
+
   // Dramatic Snowy Spruce Mountain Peaks across the horizon
   const peaks: [number, number, number, number][] = [
     [-20, 210, 124, 62],
@@ -2717,6 +3170,52 @@ function renderFortressPlaza(
     }
   }
 
+  // Continuously Rotating Roof Radar Dish with Pulsing Emerald Sonar Wave Arc! (x=hx+194, y=64)
+  {
+    const rdx = hx + 198;
+    const rdy = 62;
+    const sweepAng = Math.sin(timeMs * 0.0014) * 0.72; // smooth continuous sweep left <-> right
+    // Steel tripod mast on rooftop edge
+    fillR(ctx, rdx - 1, rdy + 6, 3, 18, '#475569');
+    fillR(ctx, rdx - 5, rdy + 20, 11, 3, '#334155');
+    // Rotating parabolic pixel radar dish tilted along sweepAng
+    ctx.save();
+    ctx.translate(rdx, rdy + 5);
+    ctx.rotate(sweepAng * 0.55 - 0.35);
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, Math.PI * 0.75, Math.PI * 1.85);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(0, -1, 9.5, Math.PI * 0.8, Math.PI * 1.8);
+    ctx.closePath();
+    ctx.fill();
+    // Receiver feed horn & blinking red transceiver tip
+    fillR(ctx, -1, -12, 2, 11, '#64748b');
+    const blinkTip = Math.sin(timeMs * 0.008) > 0;
+    fillR(ctx, -1.5, -14, 3, 3, blinkTip ? '#34d399' : '#059669');
+    ctx.restore();
+    // Pulsing expanding emerald sonar scan wave arcs radiating from radar horn!
+    const emitX = rdx + Math.sin(sweepAng * 0.55 - 0.35) * 11;
+    const emitY = rdy - 6;
+    const sonarAng = -Math.PI * 0.5 + (sweepAng * 0.55 - 0.35);
+    for (let w = 0; w < 3; w++) {
+      const sp = (timeMs * 0.00085 + w * 0.333) % 1;
+      const rad = 8 + sp * 38;
+      const alpha = (1 - sp) * (night ? 0.82 : 0.62);
+      ctx.strokeStyle = `rgba(52, 211, 153, ${alpha.toFixed(2)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(emitX, emitY, rad, sonarAng - 0.45, sonarAng + 0.45);
+      ctx.stroke();
+    }
+    if (night) {
+      drawLayeredHalo(ctx, emitX, emitY, 10, '52, 211, 153', 0.25, 2);
+    }
+  }
+
   // 3rd Floor Timber Cabin Level (y=86..136)
   drawBevelPanel(ctx, hx, 86, hw, 50, '#7c4a26', '#a86b3d', '#4f2c14', '#241208');
   for (let ty = 94; ty < 134; ty += 8) {
@@ -2788,24 +3287,40 @@ function renderFortressPlaza(
     ctx,
     hx + 44,
     210,
-    18,
-    24,
+    20,
+    26,
     '#334155',
     sgHl ? '#fef08a' : '#64748b',
     '#0f172a',
     sgHl ? '#38bdf8' : '#020617'
   );
-  fillR(ctx, hx + 47, 213, 12, 7, '#0c4a6e'); // telemetry LCD
-  const pulseLed = Math.sin(timeMs * 0.006) > 0;
-  fillR(ctx, hx + 48, 215, 7, 2, '#38bdf8');
-  fillR(ctx, hx + 56, 215, 2, 2, pulseLed ? '#4ade80' : '#15803d');
-  fillR(ctx, hx + 48, 223, 4, 4, '#facc15'); // high-voltage bolt plate
-  fillR(ctx, hx + 54, 224, 4, 2, '#ef4444'); // breaker switch
-  // Armored conduit cable climbing up toward rooftop solar array
-  fillR(ctx, hx + 59, 134, 2, 76, '#1e293b');
-  if (night || sunset) {
-    drawLayeredHalo(ctx, hx + 53, 217, 10, '56, 189, 248', 0.24, 2);
+  fillR(ctx, hx + 47, 213, 14, 8, '#082f49'); // telemetry LCD screen
+  // Animated live solar power telemetry bars inside LCD
+  for (let tb = 0; tb < 4; tb++) {
+    const th = 2 + Math.round((0.5 + 0.5 * Math.sin(timeMs * 0.006 + tb * 1.4)) * 4);
+    fillR(ctx, hx + 48.5 + tb * 3, 220 - th, 2, th, tb === 3 ? '#facc15' : '#38bdf8');
   }
+  // Bank of 6 asynchronous blinking emerald-green & amber telemetry status LEDs!
+  for (let li = 0; li < 6; li++) {
+    const lx = hx + 47.5 + (li % 3) * 4.5;
+    const ly = li < 3 ? 223 : 227;
+    const ledWave = Math.sin(timeMs * (0.005 + li * 0.0014) + li * 1.7);
+    const isGreen = li % 2 === 0;
+    const on = ledWave > -0.15;
+    fillR(
+      ctx,
+      lx,
+      ly,
+      2.5,
+      2,
+      isGreen ? (on ? '#4ade80' : '#14532d') : on ? '#fbbf24' : '#78350f'
+    );
+  }
+  fillR(ctx, hx + 48, 231, 6, 2.5, '#facc15'); // high-voltage label plate
+  fillR(ctx, hx + 56, 231, 4, 2.5, '#ef4444'); // breaker switch
+  // Armored conduit cable climbing up toward rooftop solar array
+  fillR(ctx, hx + 60, 134, 2, 76, '#1e293b');
+  drawLayeredHalo(ctx, hx + 54, 220, night ? 14 : 9, '52, 211, 153', night ? 0.28 : 0.16, 2);
 
   // === COURTYARD SNOWY-GRAVEL COMPOUND GROUND (y = 242..360) ===
   const groundBase = season === 'winter' ? (night ? '#5a708a' : '#cfdce8') : night ? '#333b42' : '#78716c';
@@ -3000,12 +3515,27 @@ function renderFortressPlaza(
     fillR(ctx, fx - 5 + f1 * 0.4, fy - 33, 10, 9, '#f97316');
     fillR(ctx, fx - 3 + f2 * 0.4, fy - 36 - Math.abs(f1), 6, 9, '#facc15');
     fillR(ctx, fx - 2, fy - 30, 4, 6, '#fffbeb');
-    // Rising ambient campfire ember sparks
-    for (let e = 0; e < 4; e++) {
-      const ep = ((timeMs * 0.0009 + e * 0.25) % 1);
-      const ex = fx + Math.sin(timeMs * 0.005 + e * 2.1) * 7;
-      const ey = fy - 26 - ep * 24;
-      fillR(ctx, ex, ey, 1.5, 1.5, e % 2 === 0 ? '#fde047' : '#fb923c');
+    // Rich drifting glowing orange embers & soft silver ash motes rising from the steel oil-drum campfire!
+    for (let e = 0; e < 14; e++) {
+      const ep = ((timeMs * (0.00068 + (e % 4) * 0.00014) + e / 14) % 1);
+      const ex = fx + Math.sin(timeMs * 0.0042 + e * 2.1) * (5 + ep * 12) + ep * 8;
+      const ey = fy - 24 - ep * (34 + (e % 3) * 14);
+      const ea = Math.sin(ep * Math.PI);
+      const col =
+        ep < 0.3
+          ? `rgba(254, 240, 138, ${ea.toFixed(2)})`
+          : ep < 0.68
+          ? `rgba(251, 146, 60, ${ea.toFixed(2)})`
+          : `rgba(239, 68, 68, ${(ea * 0.85).toFixed(2)})`;
+      fillR(ctx, ex, ey, ep < 0.45 ? 1.8 : 1.3, ep < 0.45 ? 1.8 : 1.3, col);
+    }
+    // Floating warm gray-silver ash motes drifting gently higher on the thermal draft
+    for (let a0 = 0; a0 < 8; a0++) {
+      const ap = ((timeMs * 0.00046 + a0 / 8) % 1);
+      const ax = fx + Math.cos(timeMs * 0.0028 + a0 * 1.9) * (8 + ap * 14) + ap * 14;
+      const ay = fy - 32 - ap * 54;
+      const aa = Math.sin(ap * Math.PI) * 0.6;
+      fillR(ctx, ax, ay, 1.5, 1.2, `rgba(203, 213, 225, ${aa.toFixed(2)})`);
     }
     // Cozy cut pine log stool beside the fire drum
     drawBevelPanel(ctx, fx - 24, fy - 7, 11, 8, '#78350f', '#b45309', '#451a03', '#241008');
@@ -3017,6 +3547,10 @@ function renderFortressPlaza(
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 
   const drawables: { y: number; draw: () => void }[] = [
+    {
+      y: 256,
+      draw: () => drawNPC_FerretTechnician(ctx, 248, 256, timeMs),
+    },
     { y: 288, draw: drawSupplyCrates },
     { y: 292, draw: drawCampfireDrum },
     {

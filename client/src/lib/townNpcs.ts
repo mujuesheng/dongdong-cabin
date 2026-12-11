@@ -2,13 +2,34 @@
  * Interactive Wandering Town NPCs Engine (`640×360` world coordinates matching
  * `OUTDOOR_COLLISIONS` and `drawWorldCharacter`).
  *
- * Zero `ctx.shadowBlur` anywhere — sprites are pre-baked with crisp 1px pixel
- * outlines and cached offscreen for silky 60fps performance.
+ * Strictly 12 Zone-Exclusive Koi-Density 72×96 pixel-art Furry NPCs (2 per zone
+ * across 6 outdoor zones; ZERO NPCs appear in more than one zone).
+ *
+ * Zero `ctx.shadowBlur` anywhere — sprites are pre-baked with crisp 1px dark
+ * pixel outlines (`#21130d`) and cached offscreen for silky 60fps performance.
  */
 
 import { isPositionWalkable, OUTDOOR_COLLISIONS } from './collision';
 
-export type TownNpcId = 'fox_shopkeeper' | 'corgi_instructor' | 'bear_scrub_master';
+export type TownNpcId =
+  // yard (小屋庭院)
+  | 'fox_shopkeeper'
+  | 'calico_gardener'
+  // pond (绒溪鱼塘)
+  | 'beaver_angler'
+  | 'otter_painter'
+  // farm (像素农场)
+  | 'corgi_farmer'
+  | 'collie_herder'
+  // station (森林车站)
+  | 'corgi_instructor'
+  | 'bunny_newsie'
+  // hotspring (樱花温泉)
+  | 'bear_scrub_master'
+  | 'redfox_okami'
+  // market (福瑞夜市)
+  | 'raccoon_gacha'
+  | 'snowleopard_gamer';
 
 export type TownNpcZone =
   | 'pond'
@@ -67,77 +88,122 @@ interface ZonePlacement {
 }
 
 /**
+ * Strictly zone-exclusive placements (2 unique NPCs per zone, 12 total).
  * Every patrol segment `[minX, maxX]` at `y` has been verified 100% collision-free
  * against `OUTDOOR_COLLISIONS` in `collision.ts` (640×360 world coordinates).
  */
 const ZONE_PLACEMENTS: Record<TownNpcZone, readonly ZonePlacement[]> = {
-  // Fox Shopkeeper (yard, market, hotspring)
+  // 1. 小屋庭院 (bounds x:10..630 y:236..348; blocked cabin y<=248, mailbox y<=272)
   yard: [
     {
       id: 'fox_shopkeeper',
       homeX: 478,
       y: 294,
       minX: 432,
-      maxX: 528,
+      maxX: 544,
       initialDir: -1,
     },
-  ],
-  market: [
     {
-      id: 'fox_shopkeeper',
-      homeX: 176,
-      y: 282,
-      minX: 112,
-      maxX: 248,
+      id: 'calico_gardener',
+      homeX: 152,
+      y: 312,
+      minX: 84,
+      maxX: 224,
       initialDir: 1,
     },
   ],
+  // 2. 绒溪鱼塘 (bounds x:10..630 y:214..348; pier override x:344..502 y:248..272; south bank y>=315)
+  pond: [
+    {
+      id: 'beaver_angler',
+      homeX: 426,
+      y: 262,
+      minX: 372,
+      maxX: 484,
+      initialDir: -1,
+    },
+    {
+      id: 'otter_painter',
+      homeX: 256,
+      y: 328,
+      minX: 164,
+      maxX: 348,
+      initialDir: 1,
+    },
+  ],
+  // 3. 像素农场 (bounds x:10..630 y:236..348; blocked barn/windmill y<=246, crop bed y<=272)
+  farm: [
+    {
+      id: 'corgi_farmer',
+      homeX: 146,
+      y: 292,
+      minX: 78,
+      maxX: 224,
+      initialDir: 1,
+    },
+    {
+      id: 'collie_herder',
+      homeX: 504,
+      y: 304,
+      minX: 432,
+      maxX: 572,
+      initialDir: -1,
+    },
+  ],
+  // 4. 森林车站 (bounds x:10..630 y:254..348; blocked tracks y<=254, vending machine y<=258)
+  station: [
+    {
+      id: 'corgi_instructor',
+      homeX: 196,
+      y: 294,
+      minX: 112,
+      maxX: 282,
+      initialDir: 1,
+    },
+    {
+      id: 'bunny_newsie',
+      homeX: 486,
+      y: 312,
+      minX: 404,
+      maxX: 564,
+      initialDir: -1,
+    },
+  ],
+  // 5. 樱花温泉 (bounds x:10..630 y:236..348; hinoki deck override x:344..400 y:242..298; south path y>=295)
   hotspring: [
     {
       id: 'bear_scrub_master',
       homeX: 374,
-      y: 292,
+      y: 286,
       minX: 356,
       maxX: 396,
       initialDir: -1,
     },
     {
-      id: 'fox_shopkeeper',
-      homeX: 454,
-      y: 314,
-      minX: 422,
-      maxX: 504,
+      id: 'redfox_okami',
+      homeX: 472,
+      y: 318,
+      minX: 416,
+      maxX: 548,
       initialDir: -1,
     },
   ],
-  // Corgi Instructor (station, pond, farm)
-  station: [
+  // 6. 福瑞夜市 (bounds x:10..630 y:240..348; blocked stalls y<=240)
+  market: [
     {
-      id: 'corgi_instructor',
-      homeX: 228,
-      y: 296,
-      minX: 168,
-      maxX: 292,
+      id: 'raccoon_gacha',
+      homeX: 176,
+      y: 282,
+      minX: 98,
+      maxX: 256,
       initialDir: 1,
     },
-  ],
-  pond: [
     {
-      id: 'corgi_instructor',
-      homeX: 312,
-      y: 326,
-      minX: 232,
-      maxX: 388,
-      initialDir: -1,
-    },
-  ],
-  farm: [
-    {
-      id: 'corgi_instructor',
-      homeX: 510,
-      y: 296,
-      minX: 456,
-      maxX: 566,
+      id: 'snowleopard_gamer',
+      homeX: 476,
+      y: 306,
+      minX: 392,
+      maxX: 558,
       initialDir: -1,
     },
   ],
@@ -150,25 +216,123 @@ interface NpcProfile {
   title: string;
   speed: number;
   greeting: string;
+  shadowHalfW: number;
+  headWorldH: number;
+  blinkCycleMs: number;
+  blinkOffsetMs: number;
+  bobPhaseOffset: number;
 }
 
 const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
+  // yard
   fox_shopkeeper: {
-    name: '狐狸店主·阿东',
+    name: '狐狸管家·阿东',
     shortName: '阿东',
     emoji: '🦊',
-    title: '小镇杂货与夜市掌柜',
+    title: '小屋庭院总管',
     speed: 22,
-    greeting: '哟～欢迎光临东东小镇！今天也要开心逛逛哦～',
+    greeting: '哟～欢迎回到小屋庭院！今天的信件和茶点都替你打理好啦～',
+    shadowHalfW: 10,
+    headWorldH: 43,
+    blinkCycleMs: 3600,
+    blinkOffsetMs: 0,
+    bobPhaseOffset: 0,
   },
-  corgi_instructor: {
-    name: '柯基教官·旺财',
-    shortName: '旺财',
+  calico_gardener: {
+    name: '三花猫园丁·阿橘',
+    shortName: '阿橘',
+    emoji: '🐱',
+    title: '樱花庭院花艺师',
+    speed: 19,
+    greeting: '喵呜～刚给樱花树松完土！阳光晒得暖洋洋的，要不要来花坛边歇会儿？',
+    shadowHalfW: 10,
+    headWorldH: 42,
+    blinkCycleMs: 3850,
+    blinkOffsetMs: 1450,
+    bobPhaseOffset: 2.1,
+  },
+  // pond
+  beaver_angler: {
+    name: '河狸钓翁·老木',
+    shortName: '老木',
+    emoji: '🦫',
+    title: '绒溪资深垂钓翁',
+    speed: 15,
+    greeting: '咯吱咯吱～这木栈道是我亲手修的！今天水色清亮，大锦鲤正活跃着呢！',
+    shadowHalfW: 11,
+    headWorldH: 41,
+    blinkCycleMs: 4050,
+    blinkOffsetMs: 400,
+    bobPhaseOffset: 0.7,
+  },
+  otter_painter: {
+    name: '水獭画师·团子',
+    shortName: '团子',
+    emoji: '🦦',
+    title: '绒溪写生插画师',
+    speed: 20,
+    greeting: '呀！正好把涟漪和樱花倒影调进颜料里啦～你也来鱼塘边找灵感吗？',
+    shadowHalfW: 10,
+    headWorldH: 40,
+    blinkCycleMs: 3700,
+    blinkOffsetMs: 1900,
+    bobPhaseOffset: 2.8,
+  },
+  // farm
+  corgi_farmer: {
+    name: '柯基农夫·麦兜',
+    shortName: '麦兜',
     emoji: '🐶',
-    title: '冒险与实训总教官',
-    speed: 26,
-    greeting: '立正！冒险者精神满满！随时准备迎接新挑战！',
+    title: '像素农场丰收队长',
+    speed: 21,
+    greeting: '汪！新翻的田垄散发着泥土香，红谷仓和风车塔今天也敞开大门迎客啦！',
+    shadowHalfW: 11,
+    headWorldH: 39,
+    blinkCycleMs: 3750,
+    blinkOffsetMs: 650,
+    bobPhaseOffset: 1.1,
   },
+  collie_herder: {
+    name: '牧羊犬小工·麦穗',
+    shortName: '麦穗',
+    emoji: '🐕',
+    title: '风车农场巡田小工',
+    speed: 25,
+    greeting: '嗨！风车叶片转得正欢呢～刚把金黄谷物装袋完毕，进谷仓或风车塔逛逛吧！',
+    shadowHalfW: 10,
+    headWorldH: 43,
+    blinkCycleMs: 3550,
+    blinkOffsetMs: 2100,
+    bobPhaseOffset: 3.3,
+  },
+  // station
+  corgi_instructor: {
+    name: '柴犬站台警卫·旺财',
+    shortName: '旺财',
+    emoji: '🐕',
+    title: '森林车站巡逻教官',
+    speed: 26,
+    greeting: '立正！森林车站全线畅通！冒险者随时准备出发迎接新挑战！',
+    shadowHalfW: 11,
+    headWorldH: 39,
+    blinkCycleMs: 3900,
+    blinkOffsetMs: 1700,
+    bobPhaseOffset: 1.8,
+  },
+  bunny_newsie: {
+    name: '垂耳兔报童·雪球',
+    shortName: '雪球',
+    emoji: '🐰',
+    title: '小镇晨报特派报童',
+    speed: 23,
+    greeting: '号外！号外！东东小镇今日新鲜头条出炉，站台头班车马上进站啦！',
+    shadowHalfW: 10,
+    headWorldH: 41,
+    blinkCycleMs: 3500,
+    blinkOffsetMs: 300,
+    bobPhaseOffset: 3.9,
+  },
+  // hotspring
   bear_scrub_master: {
     name: '壮熊搓澡师·大熊师傅',
     shortName: '大熊师傅',
@@ -176,14 +340,68 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
     title: '樱花温泉金牌搓澡大师',
     speed: 14,
     greeting: '哈哈！欢迎来樱花温泉！刚泡暖和了吧？要不要让师傅给你搓个背松松筋骨？',
+    shadowHalfW: 13,
+    headWorldH: 43,
+    blinkCycleMs: 4100,
+    blinkOffsetMs: 900,
+    bobPhaseOffset: 3.4,
+  },
+  redfox_okami: {
+    name: '温泉女将·红叶',
+    shortName: '红叶',
+    emoji: '🦊',
+    title: '樱花汤屋和风女将',
+    speed: 17,
+    greeting: '欢迎光临樱花汤屋～泉温正好四十二度，冰镇鲜奶也已备妥，请慢慢享用。',
+    shadowHalfW: 10,
+    headWorldH: 43,
+    blinkCycleMs: 3950,
+    blinkOffsetMs: 2450,
+    bobPhaseOffset: 1.3,
+  },
+  // market
+  raccoon_gacha: {
+    name: '扭蛋店长·叮当',
+    shortName: '叮当',
+    emoji: '🦝',
+    title: '星光夜市扭蛋摊主',
+    speed: 21,
+    greeting: '咔哒咔哒～欢迎光临夜市扭蛋铺！今天这颗闪亮金蛋看着就和你超有缘！',
+    shadowHalfW: 10,
+    headWorldH: 41,
+    blinkCycleMs: 3650,
+    blinkOffsetMs: 1100,
+    bobPhaseOffset: 0.4,
+  },
+  snowleopard_gamer: {
+    name: '电玩少年·零度',
+    shortName: '零度',
+    emoji: '🐆',
+    title: '夜市霓虹电玩高手',
+    speed: 24,
+    greeting: '哟，节奏感不错嘛～霓虹灯亮起来了，要不要去街机厅比一局手速？',
+    shadowHalfW: 10,
+    headWorldH: 43,
+    blinkCycleMs: 3800,
+    blinkOffsetMs: 2650,
+    bobPhaseOffset: 2.6,
   },
 };
 
 // Track per-NPC dialogue cycle index across clicks
 const dialogueCursor: Record<TownNpcId, number> = {
   fox_shopkeeper: 0,
+  calico_gardener: 0,
+  beaver_angler: 0,
+  otter_painter: 0,
+  corgi_farmer: 0,
+  collie_herder: 0,
   corgi_instructor: 0,
+  bunny_newsie: 0,
   bear_scrub_master: 0,
+  redfox_okami: 0,
+  raccoon_gacha: 0,
+  snowleopard_gamer: 0,
 };
 
 /**
@@ -193,7 +411,7 @@ export function createZoneNpcs(zone: TownNpcZone): TownNpcRuntime[] {
   const placements = ZONE_PLACEMENTS[zone];
   const colMap = OUTDOOR_COLLISIONS[zone];
 
-  return placements.map((p) => {
+  return placements.map((p, idx) => {
     const profile = NPC_PROFILES[p.id];
     const safeX = isPositionWalkable(p.homeX, p.y, colMap)
       ? p.homeX
@@ -214,7 +432,7 @@ export function createZoneNpcs(zone: TownNpcZone): TownNpcRuntime[] {
       maxX: p.maxX,
       speed: profile.speed,
       dir: p.initialDir,
-      pauseTimer: 0.9,
+      pauseTimer: 0.6 + idx * 0.75,
       greeting: profile.greeting,
     };
   });
@@ -279,6 +497,7 @@ const NPC_SPRITE_W = 72;
 const NPC_SPRITE_H = 96;
 const NPC_WORLD_W = 36;
 const NPC_WORLD_H = 48;
+const NPC_OUTLINE = '#21130d';
 
 const npcSpriteCache = new Map<string, HTMLCanvasElement>();
 
@@ -293,7 +512,7 @@ interface ColorRamp {
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
   const full = clean.length === 3 ? clean.split('').map((ch) => ch + ch).join('') : clean;
-  const n = parseInt(full || '23140e', 16);
+  const n = parseInt(full || '21130d', 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
@@ -456,7 +675,7 @@ function fillSculptedShape(
   }
 }
 
-function applyPixelOutline(src: HTMLCanvasElement, outlineHex = '#23140e'): HTMLCanvasElement {
+function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HTMLCanvasElement {
   const w = src.width;
   const h = src.height;
   const out = document.createElement('canvas');
@@ -501,38 +720,35 @@ function applyPixelOutline(src: HTMLCanvasElement, outlineHex = '#23140e'): HTML
 
 type NpcPose = 'walk0' | 'walk1' | 'walk2' | 'walk3' | 'idle0' | 'idle1';
 
-/**
- * Fox Shopkeeper ("🦊 狐狸店主·阿东"): Native 72×96 hi-res pixel sprite facing RIGHT.
- * Lithe, charming red-fox merchant with V-shaped diamond fox head, fluffy snowy-white
- * cheek tufts, elongated pointed orange-to-cream muzzle, huge charcoal-tipped ears,
- * warm amber/espresso eyes (with gentle blink), rolled-sleeve cream linen shirt,
- * dark fox-stocking forearms/paws, rich emerald canvas grocer apron with pocket
- * (wooden pencil + coin pouch), brass nameplate pin, knotted crimson neckerchief,
- * dark trousers, polished brown leather boots, and a massive lush swaying plume tail.
- */
-function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
-  const key = `fox72_${pose}_${blink ? 'b' : 'o'}`;
-  const cached = npcSpriteCache.get(key);
-  if (cached) return cached;
-
+function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const raw = document.createElement('canvas');
   raw.width = NPC_SPRITE_W;
   raw.height = NPC_SPRITE_H;
   const c = raw.getContext('2d')!;
   c.imageSmoothingEnabled = false;
+  return [raw, c];
+}
 
+// =========================================================================
+// 1. YARD — FOX BUTLER ("🦊 狐狸管家·阿东")
+// Red fox in emerald apron, mail pouch with letter, crimson neckerchief
+// =========================================================================
+function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `fox72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
   const cx = 37;
   const isWave = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
-  const tailSway =
-    pose === 'walk1' || pose === 'idle1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const tailSway = pose === 'walk1' || pose === 'idle1' ? -2 : pose === 'walk3' ? 2 : 0;
   const backLegY = pose === 'walk1' ? -3 : pose === 'walk3' ? 1 : 0;
   const frontLegY = pose === 'walk3' ? -3 : pose === 'walk1' ? 1 : 0;
   const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
   const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
   const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
 
-  // 5-tone hue-shifted palettes
   const fur = makeRamp('#ea580c');
   const cream = makeRamp('#fff7ed');
   const linen = makeRamp('#f8ecd4');
@@ -542,209 +758,148 @@ function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElem
   const boot = makeRamp('#6e3514');
   const stocking = makeRamp('#27272a');
 
-  // -----------------------------------------------------------------------
-  // 1. MASSIVE LUSH CURVING ORANGE-AND-CREAM FOX PLUME TAIL (behind body)
-  // -----------------------------------------------------------------------
+  // 1. Lush fox plume tail
   const ty = 64 + bobY + tailSway;
-  // Tail root connecting neatly to lower back
   fillEllipse(c, cx - 9, 68 + bobY, 6, 5, fur.sh);
-  // Sweeping lush body of the plume
   fillEllipse(c, cx - 16, 67 + bobY + Math.round(tailSway * 0.5), 11, 7, fur.base);
   fillEllipse(c, cx - 21, ty - 2, 10, 8, fur.base);
-  // Upper sunlit fluffy fur curve
   fillEllipse(c, cx - 19, ty - 6, 8, 4, fur.hi);
   rect(c, cx - 22, ty - 8, 6, 2, fur.hi2);
-  // Deep warm underside shadow
   fillEllipse(c, cx - 17, 71 + bobY + Math.round(tailSway * 0.5), 9, 3, fur.sh);
   rect(c, cx - 22, 72 + bobY + Math.round(tailSway * 0.5), 8, 2, fur.sh2);
-  // Individual layered fur tufts along plume
   rect(c, cx - 14, ty, 4, 2, fur.hi);
   rect(c, cx - 23, ty + 2, 5, 2, fur.sh);
-  rect(c, cx - 17, ty - 4, 4, 2, fur.hi2);
-  // Lush snowy-cream tail tip with jagged fur seam!
   fillEllipse(c, cx - 27, ty - 6, 5, 6, cream.base);
   fillEllipse(c, cx - 28, ty - 9, 3, 3, '#ffffff');
-  // Jagged cream-into-orange fur interlock
   rect(c, cx - 23, ty - 9, 3, 2, cream.base);
   rect(c, cx - 22, ty - 5, 3, 2, cream.base);
   rect(c, cx - 24, ty - 2, 3, 2, cream.sh);
-  rect(c, cx - 26, ty, 3, 2, cream.sh2);
-  // Upturned snowy tip curl
   rect(c, cx - 31, ty - 12, 3, 3, '#ffffff');
   px(c, cx - 31, ty - 13, '#ffffff');
 
-  // -----------------------------------------------------------------------
-  // 2. SLENDER LEGS, DARK TROUSERS & POLISHED BROWN LEATHER BOOTS
-  // -----------------------------------------------------------------------
+  // 2. Legs & polished leather boots
   const drawFoxLeg = (lx: number, dy: number, isFront: boolean) => {
     const legTop = 69 + dy;
     const bootTop = 81 + dy;
-    // Tailored dark trousers (slim build)
     rect(c, lx, legTop, 6, 13, isFront ? pants.base : pants.sh);
     rect(c, lx + 1, legTop, 2, 12, isFront ? pants.hi : pants.base);
     rect(c, lx + 5, legTop, 1, 12, pants.sh2);
-    // Trouser hem cuff
     hline(c, lx, lx + 5, bootTop - 1, pants.sh2);
 
-    // Polished brown leather shopkeeper boot (sleek toe facing right)
     const bx = lx - 1;
     rect(c, bx, bootTop, 8, 8, boot.base);
-    rect(c, bx + 7, bootTop + 3, 3, 5, boot.base); // Sleek extended leather toe cap
-    // Boot collar trim
+    rect(c, bx + 7, bootTop + 3, 3, 5, boot.base);
     rect(c, bx, bootTop, 8, 2, boot.sh);
     hline(c, bx + 1, bx + 6, bootTop, boot.hi);
-    // Polished leather specular highlights
     rect(c, bx + 2, bootTop + 2, 4, 2, boot.hi);
     rect(c, bx + 6, bootTop + 4, 3, 2, '#d97706');
-    px(c, bx + 7, bootTop + 4, '#fbbf24'); // Bright polished toe glint
-    // Tiny brass side ankle buckle
+    px(c, bx + 7, bootTop + 4, '#fbbf24');
     rect(c, bx + 1, bootTop + 2, 2, 2, '#facc15');
-    // Dark heel & crisp leather sole (ends at y = 89 -> outline y = 90)
     rect(c, bx, bootTop + 7, 10, 2, '#2a1206');
-    px(c, bx + 4, bootTop + 7, '#451a03'); // Slight heel arch cut
+    px(c, bx + 4, bootTop + 7, '#451a03');
   };
-
   drawFoxLeg(cx - 7 + backLegX, backLegY, false);
   drawFoxLeg(cx + 1 + frontLegX, frontLegY, true);
 
-  // -----------------------------------------------------------------------
-  // 3. SLEEK TORSO: CREAM LINEN SHIRT + EMERALD CANVAS GROCER APRON
-  // -----------------------------------------------------------------------
+  // 3. Torso: cream linen shirt + emerald apron + mail pouch with letter
   const torsoTop = 47 + bobY;
   const torsoBot = 70 + bobY;
-
-  // Slender fox neck
   rect(c, cx - 3, torsoTop - 4, 6, 5, fur.base);
-  rect(c, cx - 2, torsoTop - 4, 4, 2, fur.sh); // Cast shadow under chin
-  rect(c, cx - 1, torsoTop - 2, 3, 3, cream.base); // Soft cream throat
+  rect(c, cx - 2, torsoTop - 4, 4, 2, fur.sh);
+  rect(c, cx - 1, torsoTop - 2, 3, 3, cream.base);
 
-  // Crisp cream linen shirt (lithe narrow shoulders & slim waist)
-  fillSculptedShape(
-    c,
-    cx,
-    torsoTop,
-    torsoBot,
-    (t) => 9.2 - t * 0.9,
-    linen,
-    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
-  );
-  // Subtle shirt collar edge & button placket
+  fillSculptedShape(c, cx, torsoTop, torsoBot, (t) => 9.2 - t * 0.9, linen, {
+    highlightRows: 2,
+    shadowRows: 2,
+    rimLeftHi: true,
+  });
   rect(c, cx + 1, torsoTop + 2, 1, 7, linen.sh);
 
-  // Rich emerald-green canvas barista/grocer apron
-  // Apron waist tie fluttering slightly on left hip
+  // Emerald apron
   rect(c, cx - 11, torsoTop + 14, 3, 4, apron.sh);
   rect(c, cx - 12, torsoTop + 17, 2, 4, apron.base);
-  // Dual shoulder straps with brass rivets
   rect(c, cx - 6, torsoTop, 2, 6, apron.base);
   rect(c, cx - 6, torsoTop, 1, 5, apron.hi);
   rect(c, cx + 5, torsoTop, 2, 6, apron.base);
   rect(c, cx + 5, torsoTop, 1, 5, apron.hi);
-  // Apron chest bib
   rect(c, cx - 6, torsoTop + 4, 13, 11, apron.base);
   hline(c, cx - 6, cx + 6, torsoTop + 4, apron.hi);
   rect(c, cx - 5, torsoTop + 5, 2, 9, apron.hi);
   rect(c, cx + 5, torsoTop + 5, 2, 10, apron.sh);
-  // Brass strap rivets
   px(c, cx - 5, torsoTop + 5, '#fde047');
   px(c, cx + 5, torsoTop + 5, '#fde047');
 
-  // Brass shopkeeper nameplate pin on upper-right apron chest!
+  // Brass butler nameplate pin
   rect(c, cx + 1, torsoTop + 7, 5, 3, '#b45309');
   rect(c, cx + 2, torsoTop + 7, 3, 2, '#facc15');
   px(c, cx + 2, torsoTop + 7, '#fef9c3');
 
-  // Apron waist sash & lower canvas skirt
+  // Apron waist sash & lower skirt
   rect(c, cx - 8, torsoTop + 14, 17, 2, apron.sh2);
   hline(c, cx - 8, cx + 8, torsoTop + 14, apron.hi);
-  fillSculptedShape(
-    c,
-    cx,
-    torsoTop + 15,
-    torsoTop + 26,
-    (t) => 8.5 + t * 1.4,
-    apron,
-    { highlightRows: 1, shadowRows: 2, rimLeftHi: true }
-  );
-  // Subtle woven canvas vertical crease shadows on skirt
+  fillSculptedShape(c, cx, torsoTop + 15, torsoTop + 26, (t) => 8.5 + t * 1.4, apron, {
+    highlightRows: 1,
+    shadowRows: 2,
+    rimLeftHi: true,
+  });
   rect(c, cx - 4, torsoTop + 16, 1, 9, apron.sh);
   rect(c, cx + 5, torsoTop + 16, 1, 9, apron.sh);
-  // Stitched light-emerald bottom hem trim
   hline(c, cx - 8, cx + 8, torsoTop + 24, apron.hi);
 
-  // Stitched front apron pocket + TINY WOODEN PENCIL & COIN POUCH peeking out!
+  // Leather mail pouch slung at hip + sealed white letter peeking out!
   const pX = cx - 4;
   const pY = torsoTop + 16;
-  // Tiny wooden pencil peeking up-left out of pocket
-  drawPixelLine(c, pX + 1, pY + 1, pX - 1, pY - 4, 1, '#facc15'); // Yellow wood shaft
-  px(c, pX, pY - 2, '#fde047');
-  px(c, pX - 1, pY - 4, '#cbd5e1'); // Metal ferrule
-  px(c, pX - 2, pY - 5, '#fda4af'); // Cute pink eraser tip!
-  // Plump leather coin pouch + gleaming honey coin peeking up-right out of pocket
-  rect(c, pX + 5, pY - 3, 4, 4, '#92400e');
-  rect(c, pX + 6, pY - 3, 2, 2, '#d97706');
-  rect(c, pX + 6, pY - 4, 2, 1, '#facc15'); // Drawstring gold knot
-  rect(c, pX + 8, pY - 2, 2, 2, '#fde047'); // Gleaming honey coin peeking!
-  px(c, pX + 8, pY - 2, '#ffffff');
-  // Pocket front cloth covering lower half of pencil & pouch
-  rect(c, pX, pY, 10, 7, apron.sh);
-  rect(c, pX + 1, pY + 1, 8, 5, apron.base);
-  hline(c, pX, pX + 9, pY, apron.hi2); // Crisp stitched pocket lip
-  rect(c, pX + 4, pY + 1, 1, 5, apron.sh); // Center pocket divider stitch
+  drawPixelLine(c, cx - 7, torsoTop + 2, pX + 5, pY, 1, '#92400e'); // Mail satchel strap
+  // White wax-sealed envelope peeking out of mail pouch
+  rect(c, pX + 2, pY - 4, 7, 5, '#ffffff');
+  hline(c, pX + 2, pX + 8, pY - 4, '#e2e8f0');
+  px(c, pX + 5, pY - 2, '#dc2626'); // Crimson wax seal!
+  // Pencil beside letter
+  drawPixelLine(c, pX + 1, pY + 1, pX - 1, pY - 4, 1, '#facc15');
+  px(c, pX - 2, pY - 5, '#fda4af');
+  // Mail pouch leather pocket body
+  rect(c, pX, pY, 10, 7, '#78350f');
+  rect(c, pX + 1, pY + 1, 8, 5, '#b45309');
+  hline(c, pX, pX + 9, pY, '#d97706');
+  rect(c, pX + 4, pY + 2, 2, 2, '#facc15'); // Brass mail-pouch clasp
 
-  // -----------------------------------------------------------------------
-  // 4. COZY CRIMSON NECKERCHIEF KNOTTED AT NECK (with fluttering ends)
-  // -----------------------------------------------------------------------
+  // 4. Crimson neckerchief
   const ny = torsoTop - 1;
-  // Fluttering crimson kerchief tails trailing left
   const scarfFlutter = tailSway < 0 ? -1 : 0;
   rect(c, cx - 12, ny + 3 + scarfFlutter, 5, 4, scarf.base);
   rect(c, cx - 14, ny + 5 + scarfFlutter, 4, 4, scarf.sh);
   rect(c, cx - 11, ny + 3 + scarfFlutter, 3, 1, scarf.hi);
-  px(c, cx - 13, ny + 8 + scarfFlutter, '#fde047'); // Tiny gold corner trim
-  // Neck wrap band
+  px(c, cx - 13, ny + 8 + scarfFlutter, '#fde047');
   rect(c, cx - 8, ny, 16, 4, scarf.base);
   hline(c, cx - 7, cx + 6, ny, scarf.hi);
   hline(c, cx - 7, cx + 7, ny + 3, scarf.sh);
-  // Crisp front-right knot + triangular folded neckerchief bib point
   rect(c, cx + 1, ny + 2, 5, 4, scarf.sh);
   rect(c, cx + 2, ny + 2, 3, 3, scarf.hi);
   rect(c, cx + 2, ny + 5, 4, 3, scarf.base);
   rect(c, cx + 3, ny + 7, 2, 2, scarf.sh);
 
-  // -----------------------------------------------------------------------
-  // 5. ARMS: ROLLED CREAM LINEN SLEEVES + DARK FOX-STOCKING FOREARMS/PAWS
-  // -----------------------------------------------------------------------
-  // Left (near-side) arm swinging naturally
+  // 5. Arms
   const lArmX = cx - 11;
   const lArmY = torsoTop + 2 - Math.round(armSwing * 0.5);
-  // Rolled linen upper sleeve
   rect(c, lArmX, lArmY, 4, 8, linen.base);
   rect(c, lArmX, lArmY, 2, 7, linen.hi);
   rect(c, lArmX + 3, lArmY + 1, 1, 7, linen.sh);
-  // Rolled linen cuff fold
   rect(c, lArmX - 1, lArmY + 7, 5, 2, linen.hi2);
   hline(c, lArmX - 1, lArmX + 3, lArmY + 8, linen.sh);
-  // Dark fox-stocking forearm & dainty paw
   rect(c, lArmX, lArmY + 9, 4, 6, stocking.base);
   rect(c, lArmX + 1, lArmY + 9, 1, 5, stocking.hi);
   rect(c, lArmX, lArmY + 14, 4, 3, stocking.sh2);
-  px(c, lArmX + 2, lArmY + 16, '#52525b'); // Subtle dainty toe highlight
+  px(c, lArmX + 2, lArmY + 16, '#52525b');
 
-  // Right (forward) arm: waves warmly in idle1, swings briskly during walk!
   if (isWave) {
-    // Raised rolled cream linen sleeve extending outward-up
     drawPixelLine(c, cx + 9, torsoTop + 4, cx + 14, torsoTop - 1, 4, linen.base);
     drawPixelLine(c, cx + 9, torsoTop + 3, cx + 13, torsoTop - 2, 2, linen.hi);
-    // Crisp rolled cuff
     rect(c, cx + 13, torsoTop - 3, 3, 4, linen.hi2);
-    // Dark fox-stocking forearm raised cheerfully
     drawPixelLine(c, cx + 15, torsoTop - 2, cx + 18, torsoTop - 8, 4, stocking.base);
     drawPixelLine(c, cx + 15, torsoTop - 3, cx + 17, torsoTop - 8, 1, stocking.hi);
-    // Open welcoming fox paw
     fillEllipse(c, cx + 19, torsoTop - 10, 3, 3, stocking.base);
     rect(c, cx + 18, torsoTop - 11, 2, 2, '#52525b');
-    px(c, cx + 18, torsoTop - 13, '#71717a'); // Dainty waving finger tips
+    px(c, cx + 18, torsoTop - 13, '#71717a');
     px(c, cx + 20, torsoTop - 12, '#71717a');
   } else {
     const rArmX = cx + 8;
@@ -760,59 +915,45 @@ function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElem
     px(c, rArmX + 3, rArmY + 16, '#52525b');
   }
 
-  // -----------------------------------------------------------------------
-  // 6. HUGE CHARCOAL-TIPPED TRIANGULAR FOX EARS WITH SNOWY INNER FUR
-  // -----------------------------------------------------------------------
+  // 6. Fox ears
   const headTop = 22 + bobY;
   const headBot = 44 + bobY;
   const headCx = cx + 1;
 
-  // Back (left) tall triangular fox ear (17px tall, swept slightly back!)
   for (let row = 0; row < 17; row++) {
     const y = headTop - 15 + row;
     const w = Math.max(2, Math.round(2 + (row / 16) * 10));
     const x = headCx - 14 + Math.round((row / 16) * 3) - Math.floor(w * 0.15);
     const col = row < 5 ? '#1e293b' : row < 7 ? fur.sh2 : fur.base;
     rect(c, x, y, w, 1, col);
-    if (row >= 5 && row < 15) {
-      px(c, x, y, fur.hi); // Sunlit outer ear rim
-    }
+    if (row >= 5 && row < 15) px(c, x, y, fur.hi);
     if (row >= 6 && w >= 5) {
-      const iw = Math.max(2, w - 4);
-      rect(c, x + 3, y, iw, 1, row > 11 ? '#ffffff' : cream.base);
+      rect(c, x + 3, y, Math.max(2, w - 4), 1, row > 11 ? '#ffffff' : cream.base);
     }
   }
-  // Fluffy snowy inner ear tuft on left ear
   rect(c, headCx - 9, headTop - 3, 3, 2, '#ffffff');
 
-  // Front (right) tall triangular fox ear (16px tall, perky forward!)
   for (let row = 0; row < 16; row++) {
     const y = headTop - 14 + row;
     const w = Math.max(2, Math.round(2 + (row / 15) * 9));
     const x = headCx + 3 + Math.round((1 - row / 15) * 4);
     const col = row < 4 ? '#1e293b' : row < 6 ? fur.sh2 : fur.base;
     rect(c, x, y, w, 1, col);
-    if (row >= 5 && row < 14) {
-      px(c, x + w - 1, y, fur.sh);
-    }
+    if (row >= 5 && row < 14) px(c, x + w - 1, y, fur.sh);
     if (row >= 6 && w >= 5) {
-      const iw = Math.max(2, w - 4);
-      rect(c, x + 1, y, iw, 1, row > 10 ? '#ffffff' : cream.base);
+      rect(c, x + 1, y, Math.max(2, w - 4), 1, row > 10 ? '#ffffff' : cream.base);
     }
   }
   rect(c, headCx + 5, headTop - 2, 2, 2, '#ffffff');
 
-  // -----------------------------------------------------------------------
-  // 7. V-SHAPED DIAMOND FOX HEAD, FLUFFY WHITE CHEEKS & POINTED MUZZLE
-  // -----------------------------------------------------------------------
+  // 7. V-shaped fox head & pointed muzzle
   fillSculptedShape(
     c,
     headCx,
     headTop,
     headBot,
     (t) => {
-      // Unmistakable V-shaped diamond fox head: sleek brow -> wide cheeks -> narrow chin!
-      if (t < 0.28) return 13 * (0.58 + (t / 0.28) * 0.30);
+      if (t < 0.28) return 13 * (0.58 + (t / 0.28) * 0.3);
       if (t < 0.62) return 13 * (0.88 + ((t - 0.28) / 0.34) * 0.16);
       const u = (t - 0.62) / 0.38;
       return 13 * (1.04 * (1 - u * 0.68));
@@ -820,14 +961,10 @@ function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElem
     fur,
     { highlightRows: 3, shadowRows: 2, rimLeftHi: true }
   );
-
-  // Charming fox forelock hair tuft on crown
   rect(c, headCx - 4, headTop - 2, 7, 3, fur.hi);
   rect(c, headCx - 2, headTop - 3, 3, 2, fur.hi2);
-  px(c, headCx + 2, headTop - 1, fur.base);
 
-  // WIDE FLUFFY SNOWY-WHITE CHEEK TUFTS flaring dramatically!
-  // Left (back) cheek plume (3 layered fur spikes!)
+  // Fluffy cheek tufts
   rect(c, headCx - 16, headTop + 10, 6, 3, fur.base);
   rect(c, headCx - 18, headTop + 11, 4, 2, fur.hi);
   rect(c, headCx - 17, headTop + 13, 10, 4, cream.base);
@@ -835,7 +972,6 @@ function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElem
   rect(c, headCx - 15, headTop + 17, 9, 3, cream.base);
   rect(c, headCx - 13, headTop + 19, 8, 2, cream.sh);
 
-  // Lower snowy-white cheek & chin mask sweeping up toward snout
   fillSculptedShape(
     c,
     headCx + 1,
@@ -846,164 +982,1234 @@ function buildFoxShopkeeperSprite(pose: NpcPose, blink: boolean): HTMLCanvasElem
     { highlightRows: 1, shadowRows: 2, rimLeftHi: false }
   );
 
-  // ELONGATED POINTED ORANGE-TO-CREAM FOX MUZZLE projecting distinctly RIGHT!
   const snoutY = headTop + 12;
-  // Upper orange nose bridge tapering outward to tip
   rect(c, headCx + 7, snoutY, 9, 3, fur.base);
   hline(c, headCx + 8, headCx + 14, snoutY, fur.hi);
   rect(c, headCx + 14, snoutY + 1, 4, 2, fur.base);
-  // Lower snowy-cream pointed muzzle tapering smoothly
   rect(c, headCx + 6, snoutY + 3, 12, 4, cream.base);
   hline(c, headCx + 8, headCx + 17, snoutY + 3, '#ffffff');
   rect(c, headCx + 15, snoutY + 3, 4, 3, cream.base);
   rect(c, headCx + 7, snoutY + 7, 9, 2, cream.sh);
-  // Cute dark button nose right at the tip of the pointed fox muzzle!
   rect(c, headCx + 16, snoutY + 1, 4, 3, '#1c1917');
   rect(c, headCx + 17, snoutY + 4, 2, 1, '#1c1917');
-  px(c, headCx + 17, snoutY + 1, '#78716c'); // Glossy wet nose catchlight
-  // Warm welcoming friendly smile along muzzle
+  px(c, headCx + 17, snoutY + 1, '#78716c');
   hline(c, headCx + 9, headCx + 15, snoutY + 6, '#7c2d12');
-  px(c, headCx + 8, snoutY + 5, '#7c2d12'); // Upward smile corner
+  px(c, headCx + 8, snoutY + 5, '#7c2d12');
   px(c, headCx + 16, snoutY + 5, '#7c2d12');
 
-  // -----------------------------------------------------------------------
-  // 8. BRIGHT WARM AMBER/ESPRESSO EXPRESSIVE EYES (WITH GENTLE BLINK)
-  // -----------------------------------------------------------------------
+  // 8. Eyes
   const eyeY = headTop + 9;
   if (blink) {
-    // Gentle warm smiling closed-eye arcs!
-    hline(c, headCx - 5, headCx - 1, eyeY + 2, '#23140e');
-    px(c, headCx - 6, eyeY + 3, '#23140e');
-    px(c, headCx, eyeY + 3, '#23140e');
-
-    hline(c, headCx + 5, headCx + 8, eyeY + 2, '#23140e');
-    px(c, headCx + 4, eyeY + 3, '#23140e');
-    px(c, headCx + 9, eyeY + 3, '#23140e');
+    hline(c, headCx - 5, headCx - 1, eyeY + 2, NPC_OUTLINE);
+    px(c, headCx - 6, eyeY + 3, NPC_OUTLINE);
+    px(c, headCx, eyeY + 3, NPC_OUTLINE);
+    hline(c, headCx + 5, headCx + 8, eyeY + 2, NPC_OUTLINE);
+    px(c, headCx + 4, eyeY + 3, NPC_OUTLINE);
+    px(c, headCx + 9, eyeY + 3, NPC_OUTLINE);
   } else {
-    // Left (near) expressive eye (4×5px, espresso pupil + warm amber iris + bright catchlight)
     rect(c, headCx - 5, eyeY, 4, 5, '#1c120c');
-    hline(c, headCx - 6, headCx - 1, eyeY, '#1c120c'); // Subtle fox eyelash wing
-    rect(c, headCx - 4, eyeY + 3, 3, 2, '#d97706'); // Warm amber iris
-    rect(c, headCx - 3, eyeY + 4, 2, 1, '#fbbf24'); // Luminous gold iris glow
-    rect(c, headCx - 5, eyeY + 1, 2, 2, '#ffffff'); // Crisp top catchlight
-    px(c, headCx - 2, eyeY + 3, '#fef3c7'); // Tiny lower sparkle
+    hline(c, headCx - 6, headCx - 1, eyeY, '#1c120c');
+    rect(c, headCx - 4, eyeY + 3, 3, 2, '#d97706');
+    rect(c, headCx - 3, eyeY + 4, 2, 1, '#fbbf24');
+    rect(c, headCx - 5, eyeY + 1, 2, 2, '#ffffff');
+    px(c, headCx - 2, eyeY + 3, '#fef3c7');
 
-    // Right (forward) expressive eye (3×5px for crisp 3/4 perspective!)
     rect(c, headCx + 5, eyeY, 3, 5, '#1c120c');
     hline(c, headCx + 5, headCx + 8, eyeY, '#1c120c');
     rect(c, headCx + 5, eyeY + 3, 3, 2, '#d97706');
     rect(c, headCx + 6, eyeY + 4, 2, 1, '#fbbf24');
     rect(c, headCx + 5, eyeY + 1, 2, 2, '#ffffff');
   }
-
-  // Expressive gentle fox eyebrows
   hline(c, headCx - 5, headCx - 2, eyeY - 2, fur.sh2);
   hline(c, headCx + 5, headCx + 7, eyeY - 2, fur.sh2);
-  // Warm rosy cheek blushes
   rect(c, headCx - 8, eyeY + 5, 3, 2, '#fda4af');
   rect(c, headCx + 7, eyeY + 5, 2, 2, '#fda4af');
 
-  const outlined = applyPixelOutline(raw, '#23140e');
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
   npcSpriteCache.set(key, outlined);
   return outlined;
 }
 
-/**
- * Corgi Instructor ("🐶 柯基教官·旺财"): Native 72×96 hi-res pixel sprite facing RIGHT.
- * Stout, broad-chested, lower-center-of-gravity athletic corgi build (visibly shorter &
- * wider than 阿东!), huge perky rounded-tip corgi ears with soft blush interiors, iconic
- * creamy-white forehead blaze & plump golden-ginger cheeks, determined cheerful eyes with
- * tiny white maro eyebrow dots, crisp forest-green peaked officer cap with glossy visor &
- * gold star insignia, tailored olive-emerald tactical training jacket with brass buttons &
- * golden shoulder epaulettes, plush snowy-white chest ruff with silver coach whistle on
- * lanyard, tan utility belt with brass buckle, sturdy laced field boots, and a cute
- * plump wiggling corgi nub tail!
- */
-function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
-  const key = `corgi72_${pose}_${blink ? 'b' : 'o'}`;
+// =========================================================================
+// 2. YARD — CALICO GARDENER ("🐱 三花猫园丁·阿橘")
+// Warm orange-and-cream calico cat with straw sunhat, denim overalls & flower sprig
+// =========================================================================
+function buildCalicoGardenerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `calico72_${pose}_${blink ? 'b' : 'o'}`;
   const cached = npcSpriteCache.get(key);
   if (cached) return cached;
 
-  const raw = document.createElement('canvas');
-  raw.width = NPC_SPRITE_W;
-  raw.height = NPC_SPRITE_H;
-  const c = raw.getContext('2d')!;
-  c.imageSmoothingEnabled = false;
-
+  const [raw, c] = createRawSpriteCanvas();
   const cx = 36;
-  const isSalute = pose === 'idle1';
+  const isHoldFlower = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
-  const tailWag =
-    pose === 'walk1' || pose === 'idle1' ? -3 : pose === 'walk3' ? 2 : 0;
+  const tailSway = pose === 'walk1' || pose === 'idle1' ? -2 : pose === 'walk3' ? 2 : 0;
   const backLegY = pose === 'walk1' ? -2 : pose === 'walk3' ? 1 : 0;
   const frontLegY = pose === 'walk3' ? -2 : pose === 'walk1' ? 1 : 0;
   const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
   const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
   const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
 
-  // 5-tone hue-shifted palettes
-  const fur = makeRamp('#f59e0b'); // Golden-ginger corgi coat
-  const white = makeRamp('#fffbf5'); // Plush snowy-white blaze & chest ruff
-  const jacket = makeRamp('#047857'); // Tailored olive-emerald tactical jacket
-  const cap = makeRamp('#065f46'); // Crisp forest-green officer cap
-  const pants = makeRamp('#3f4f3c'); // Olive-khaki field trousers
-  const belt = makeRamp('#b45309'); // Tan leather utility belt
-  const boot = makeRamp('#573014'); // Sturdy brown laced field boots
+  const cream = makeRamp('#fef3c7'); // Warm creamy calico coat
+  const ginger = makeRamp('#f97316'); // Bright ginger-orange tabby patches
+  const cocoa = makeRamp('#44261a'); // Espresso calico spot patches
+  const straw = makeRamp('#eab308'); // Woven straw sunhat
+  const denim = makeRamp('#3b82f6'); // Garden denim overalls
+  const tee = makeRamp('#fffbeb'); // Soft cream gardening tee
+  const boot = makeRamp('#15803d'); // Mossy-green garden rain boots
 
-  // -----------------------------------------------------------------------
-  // 1. CUTE PLUMP WIGGLING CORGI NUB TAIL (behind stout hip, left side)
-  // -----------------------------------------------------------------------
-  const nubY = 69 + bobY + tailWag;
-  fillEllipse(c, cx - 16, nubY, 5, 5, fur.base);
+  // 1. Graceful upright curved tricolor cat tail (S-curve rising behind back!)
+  const ty = 64 + bobY + tailSway;
+  drawPixelLine(c, cx - 8, 69 + bobY, cx - 17, ty, 5, cream.base);
+  drawPixelLine(c, cx - 17, ty, cx - 22, ty - 11, 4, ginger.base);
+  drawPixelLine(c, cx - 22, ty - 11, cx - 18, ty - 17, 4, cocoa.base);
+  // Crisp highlight along tail curve & bright ginger stripe ring
+  rect(c, cx - 16, ty - 4, 3, 3, ginger.hi);
+  rect(c, cx - 23, ty - 12, 2, 3, ginger.hi2);
+  rect(c, cx - 19, ty - 18, 3, 2, '#ffffff'); // Cute creamy tail tip
+
+  // 2. Denim pant cuffs & mossy-green rubber garden boots
+  const drawCatLeg = (lx: number, dy: number, isFront: boolean) => {
+    const legTop = 71 + dy;
+    const bootTop = 80 + dy;
+    rect(c, lx, legTop, 6, 10, isFront ? denim.base : denim.sh);
+    rect(c, lx + 1, legTop, 2, 9, isFront ? denim.hi : denim.base);
+    // Rolled denim cuff
+    rect(c, lx - 1, bootTop - 2, 8, 2, '#93c5fd');
+    hline(c, lx - 1, lx + 6, bootTop - 1, denim.sh);
+    // Moss-green rubber gardening boot with yellow top trim
+    const bx = lx - 1;
+    rect(c, bx, bootTop, 8, 9, boot.base);
+    rect(c, bx + 7, bootTop + 4, 3, 5, boot.base);
+    hline(c, bx, bx + 7, bootTop, '#fde047'); // Sunny yellow boot collar trim
+    rect(c, bx + 1, bootTop + 2, 3, 5, boot.hi);
+    px(c, bx + 8, bootTop + 5, boot.hi2);
+    rect(c, bx, bootTop + 8, 10, 1, '#14532d'); // Sole ends at y=89
+  };
+  drawCatLeg(cx - 7 + backLegX, backLegY, false);
+  drawCatLeg(cx + 2 + frontLegX, frontLegY, true);
+
+  // 3. Torso: cream gardening tee + indigo denim overalls + flower sprig in pocket!
+  const torsoTop = 48 + bobY;
+  const torsoBot = 72 + bobY;
+  // Soft cream cat neck
+  rect(c, cx - 3, torsoTop - 3, 6, 4, cream.base);
+  // Cream gardening tee underneath
+  fillSculptedShape(c, cx, torsoTop, torsoBot, (t) => 9.8 + Math.sin(t * Math.PI) * 1.0, tee, {
+    highlightRows: 2,
+    shadowRows: 2,
+    rimLeftHi: true,
+  });
+  // Green leafy neckband ribbon
+  rect(c, cx - 6, torsoTop, 12, 2, '#16a34a');
+  px(c, cx + 2, torsoTop + 1, '#bbf7d0');
+
+  // Denim overall straps & chest bib
+  rect(c, cx - 7, torsoTop + 1, 3, 7, denim.base);
+  rect(c, cx - 7, torsoTop + 1, 1, 6, denim.hi);
+  rect(c, cx + 5, torsoTop + 1, 3, 7, denim.base);
+  rect(c, cx + 5, torsoTop + 1, 1, 6, denim.hi);
+
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop + 6,
+    torsoBot,
+    (t) => 9.2 + t * 1.4,
+    denim,
+    { highlightRows: 1, shadowRows: 2, rimLeftHi: true }
+  );
+  // Brass overall strap buttons
+  rect(c, cx - 6, torsoTop + 7, 2, 2, '#facc15');
+  rect(c, cx + 5, torsoTop + 7, 2, 2, '#facc15');
+  // Gold denim topstitching waist seam
+  hline(c, cx - 9, cx + 9, torsoTop + 15, '#93c5fd');
+
+  // Front overall bib pocket with tiny garden trowel & blooming sakura sprig!
+  rect(c, cx - 4, torsoTop + 10, 9, 6, denim.sh);
+  rect(c, cx - 3, torsoTop + 11, 7, 4, denim.base);
+  hline(c, cx - 4, cx + 4, torsoTop + 10, denim.hi2);
+  // Tiny blooming pink flower sprig peeking from pocket!
+  drawPixelLine(c, cx - 1, torsoTop + 10, cx - 2, torsoTop + 6, 1, '#22c55e');
+  rect(c, cx - 3, torsoTop + 4, 3, 3, '#f472b6');
+  px(c, cx - 2, torsoTop + 5, '#fef08a');
+  // Tiny metallic garden trowel handle peeking on right of pocket
+  rect(c, cx + 2, torsoTop + 7, 2, 3, '#b45309');
+  px(c, cx + 2, torsoTop + 6, '#e2e8f0');
+
+  // 4. Arms & calico mittens/paws
+  const lArmX = cx - 13;
+  const lArmY = torsoTop + 2 - Math.round(armSwing * 0.5);
+  rect(c, lArmX, lArmY, 4, 7, tee.base);
+  rect(c, lArmX, lArmY, 2, 6, '#ffffff');
+  // Ginger-and-cream calico forearm & cute round cat paw
+  rect(c, lArmX, lArmY + 7, 4, 6, ginger.base);
+  rect(c, lArmX + 1, lArmY + 7, 2, 4, ginger.hi);
+  fillEllipse(c, lArmX + 2, lArmY + 14, 3, 3, '#ffffff');
+
+  if (isHoldFlower) {
+    // Cheerfully raises a lush blooming sakura/daisy flower sprig!
+    drawPixelLine(c, cx + 9, torsoTop + 4, cx + 15, torsoTop - 1, 4, tee.base);
+    drawPixelLine(c, cx + 15, torsoTop - 1, cx + 18, torsoTop - 7, 4, cream.base);
+    rect(c, cx + 15, torsoTop - 5, 3, 3, ginger.base); // Calico wrist spot
+    fillEllipse(c, cx + 19, torsoTop - 8, 3, 3, '#ffffff');
+    // Stem + leafy sprig + bright 5-petal sakura blossom!
+    drawPixelLine(c, cx + 19, torsoTop - 10, cx + 22, torsoTop - 19, 1, '#16a34a');
+    rect(c, cx + 17, torsoTop - 14, 3, 2, '#22c55e');
+    rect(c, cx + 21, torsoTop - 15, 3, 2, '#4ade80');
+    rect(c, cx + 20, torsoTop - 22, 5, 5, '#f9a8d4');
+    px(c, cx + 22, torsoTop - 23, '#fbcfe8');
+    px(c, cx + 22, torsoTop - 20, '#fde047'); // Golden flower center
+    px(c, cx + 20, torsoTop - 20, '#f472b6');
+    px(c, cx + 24, torsoTop - 20, '#f472b6');
+  } else {
+    const rArmX = cx + 9;
+    const rArmY = torsoTop + 2 + Math.round(armSwing * 0.5);
+    rect(c, rArmX, rArmY, 4, 7, tee.base);
+    rect(c, rArmX, rArmY, 2, 6, '#ffffff');
+    rect(c, rArmX + 1, rArmY + 7, 4, 6, cream.base);
+    rect(c, rArmX + 2, rArmY + 8, 3, 3, cocoa.base); // Calico arm patch
+    fillEllipse(c, rArmX + 3, rArmY + 14, 3, 3, '#ffffff');
+  }
+
+  // 5. Rounded tricolor calico cat head (with distinct ginger & espresso calico patches!)
+  const headTop = 24 + bobY;
+  const headBot = 47 + bobY;
+  const headCx = cx + 1;
+
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      // Soft adorable rounded feline head with fluffy side cheeks
+      const dome = Math.sin(t * Math.PI);
+      return 14.2 * (0.58 + dome * 0.45);
+    },
+    cream,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+
+  // Calico patch 1: warm ginger-orange patch over left ear/temple/cheek + tabby stripes!
+  fillEllipse(c, headCx - 8, headTop + 6, 7, 6, ginger.base);
+  rect(c, headCx - 13, headTop + 5, 4, 2, ginger.hi);
+  hline(c, headCx - 12, headCx - 8, headTop + 8, ginger.sh2); // Tabby cheek stripe!
+  hline(c, headCx - 13, headCx - 9, headTop + 11, ginger.sh);
+  // Calico patch 2: dark espresso patch on right forehead/temple!
+  fillEllipse(c, headCx + 8, headTop + 5, 5, 5, cocoa.base);
+  rect(c, headCx + 6, headTop + 3, 3, 2, cocoa.hi);
+
+  // Fluffy feline side cheek tufts & tiny whiskers
+  rect(c, headCx - 16, headTop + 12, 3, 3, ginger.base);
+  rect(c, headCx - 15, headTop + 15, 3, 2, cream.base);
+  hline(c, headCx - 17, headCx - 14, headTop + 14, '#78350f'); // Left whisker
+  hline(c, headCx + 14, headCx + 17, headTop + 14, '#78350f'); // Right whisker
+  hline(c, headCx + 14, headCx + 16, headTop + 16, '#78350f');
+
+  // Sweet snowy cat muzzle, tiny pink triangle nose & `:3` cat smile!
+  const snoutY = headTop + 13;
+  fillEllipse(c, headCx + 5, snoutY + 3, 7, 4, '#ffffff');
+  rect(c, headCx + 7, snoutY, 3, 2, '#fb7185'); // Cute pink cat nose
+  px(c, headCx + 8, snoutY + 2, '#f43f5e');
+  // Iconic `:3` happy cat mouth
+  px(c, headCx + 6, snoutY + 4, '#5c2d0c');
+  px(c, headCx + 7, snoutY + 3, '#5c2d0c');
+  px(c, headCx + 8, snoutY + 4, '#5c2d0c');
+  px(c, headCx + 9, snoutY + 3, '#5c2d0c');
+  px(c, headCx + 10, snoutY + 4, '#5c2d0c');
+
+  // Bright emerald-green expressive feline eyes
+  const eyeY = headTop + 10;
+  if (blink) {
+    hline(c, headCx - 5, headCx - 1, eyeY + 2, NPC_OUTLINE);
+    px(c, headCx - 6, eyeY + 3, NPC_OUTLINE);
+    hline(c, headCx + 5, headCx + 8, eyeY + 2, NPC_OUTLINE);
+    px(c, headCx + 9, eyeY + 3, NPC_OUTLINE);
+  } else {
+    rect(c, headCx - 5, eyeY, 4, 5, '#14532d');
+    rect(c, headCx - 4, eyeY + 2, 3, 3, '#22c55e');
+    rect(c, headCx - 4, eyeY + 3, 2, 2, '#86efac');
+    rect(c, headCx - 5, eyeY + 1, 2, 2, '#ffffff');
+
+    rect(c, headCx + 5, eyeY, 3, 5, '#14532d');
+    rect(c, headCx + 5, eyeY + 2, 3, 3, '#22c55e');
+    rect(c, headCx + 6, eyeY + 3, 2, 2, '#86efac');
+    rect(c, headCx + 5, eyeY + 1, 2, 2, '#ffffff');
+  }
+  rect(c, headCx - 9, eyeY + 5, 3, 2, '#fda4af');
+  rect(c, headCx + 9, eyeY + 5, 2, 2, '#fda4af');
+
+  // 6. Wide woven golden STRAW SUNHAT (`草帽`) with perky calico ears poking through & daisy!
+  const hatY = headTop - 5;
+  // Wide sunlit brim shading the brow
+  fillEllipse(c, headCx, hatY + 7, 19, 4, straw.base);
+  hline(c, headCx - 17, headCx + 16, hatY + 5, straw.hi2);
+  hline(c, headCx - 18, headCx + 17, hatY + 8, straw.sh);
+  // Woven straw criss-cross texture pixels on brim
+  for (let wx = -14; wx <= 14; wx += 4) {
+    px(c, headCx + wx, hatY + 6, straw.sh);
+    px(c, headCx + wx + 2, hatY + 7, straw.hi);
+  }
+  // Rounded woven sunhat dome crown
+  fillSculptedShape(
+    c,
+    headCx,
+    hatY - 4,
+    hatY + 5,
+    (t) => 11.5 * (0.65 + Math.sin(t * Math.PI * 0.65) * 0.4),
+    straw,
+    { highlightRows: 2, shadowRows: 1, rimLeftHi: true }
+  );
+  // Crimson ribbon band around hat crown + cute white-and-yellow daisy tucked on side!
+  rect(c, headCx - 11, hatY + 3, 22, 2, '#dc2626');
+  hline(c, headCx - 10, headCx + 8, hatY + 3, '#f87171');
+  rect(c, headCx + 6, hatY, 5, 5, '#ffffff');
+  px(c, headCx + 8, hatY + 2, '#facc15'); // Daisy center
+  rect(c, headCx + 11, hatY + 2, 2, 2, '#22c55e'); // Tiny leaf
+
+  // Perky triangular cat ears poking adorably out of the straw sunhat!
+  // Left ginger cat ear
+  for (let r = 0; r < 9; r++) {
+    const w = Math.max(2, Math.round(2 + (r / 8) * 6));
+    rect(c, headCx - 13 + Math.round(r * 0.2), hatY - 6 + r, w, 1, r < 2 ? ginger.hi : ginger.base);
+    if (r >= 3 && w >= 5) rect(c, headCx - 11 + Math.round(r * 0.2), hatY - 6 + r, w - 3, 1, '#fda4af');
+  }
+  // Right dark-espresso calico cat ear
+  for (let r = 0; r < 9; r++) {
+    const w = Math.max(2, Math.round(2 + (r / 8) * 6));
+    rect(c, headCx + 6 - Math.round(r * 0.15), hatY - 6 + r, w, 1, r < 2 ? cocoa.hi : cocoa.base);
+    if (r >= 3 && w >= 5) rect(c, headCx + 7 - Math.round(r * 0.15), hatY - 6 + r, w - 3, 1, '#fda4af');
+  }
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  npcSpriteCache.set(key, outlined);
+  return outlined;
+}
+
+// =========================================================================
+// 3. POND — BEAVER ANGLER ("🦫 河狸钓翁·老木")
+// Sturdy brown beaver with reed fishing hat, khaki multi-pocket vest & flat checkered tail
+// =========================================================================
+function buildBeaverAnglerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `beaver72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
+  const cx = 37;
+  const isCast = pose === 'idle1';
+  const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
+  const tailBob = pose === 'walk1' ? -1 : pose === 'walk3' ? 1 : 0;
+  const backLegY = pose === 'walk1' ? -2 : pose === 'walk3' ? 1 : 0;
+  const frontLegY = pose === 'walk3' ? -2 : pose === 'walk1' ? 1 : 0;
+  const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
+  const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
+
+  const fur = makeRamp('#78350f'); // Rich chestnut-umber beaver fur
+  const cheek = makeRamp('#d6a87c'); // Warm tan beaver cheeks & muzzle
+  const vest = makeRamp('#a89262'); // Khaki multi-pocket fishing vest
+  const shirt = makeRamp('#b91c1c'); // Cozy red flannel under-shirt
+  const reed = makeRamp('#ca8a04'); // Woven reed fishing hat
+  const tailCol = makeRamp('#3f322c'); // Flat dark leather-checkered beaver paddle tail
+  const boot = makeRamp('#365314'); // Waterproof olive-green angler wading boots
+
+  // 1. SIGNATURE FLAT CHECKERED BEAVER PADDLE TAIL (thick & unmistakably beaver!)
+  const ty = 74 + bobY + tailBob;
+  fillEllipse(c, cx - 18, ty, 13, 6, tailCol.base);
+  fillEllipse(c, cx - 19, ty - 2, 11, 3, tailCol.hi);
+  fillEllipse(c, cx - 18, ty + 3, 11, 2, tailCol.sh2);
+  // Crisp checkered scale cross-hatch pattern across the flat paddle tail!
+  for (let dx = -28; dx <= -9; dx += 4) {
+    px(c, cx + dx, ty - 2, tailCol.sh2);
+    px(c, cx + dx + 2, ty, tailCol.sh2);
+    px(c, cx + dx, ty + 2, tailCol.sh2);
+    px(c, cx + dx + 1, ty - 1, tailCol.hi2);
+    px(c, cx + dx + 3, ty + 1, tailCol.hi);
+  }
+
+  // 2. Sturdy short beaver legs & waterproof wading boots
+  const drawBeaverLeg = (lx: number, dy: number, isFront: boolean) => {
+    const legTop = 73 + dy;
+    const bootTop = 80 + dy;
+    rect(c, lx, legTop, 8, 8, isFront ? '#4b5563' : '#374151');
+    rect(c, lx + 1, legTop, 3, 7, '#6b7280');
+    const bx = lx - 1;
+    rect(c, bx, bootTop, 9, 9, boot.base);
+    rect(c, bx + 8, bootTop + 4, 3, 5, boot.base);
+    hline(c, bx, bx + 8, bootTop, boot.hi2);
+    rect(c, bx + 1, bootTop + 2, 3, 5, boot.hi);
+    rect(c, bx, bootTop + 8, 11, 1, '#1a2e05');
+  };
+  drawBeaverLeg(cx - 9 + backLegX, backLegY, false);
+  drawBeaverLeg(cx + 2 + frontLegX, frontLegY, true);
+
+  // 3. Stout torso: red flannel shirt + khaki multi-pocket angler vest!
+  const torsoTop = 47 + bobY;
+  const torsoBot = 74 + bobY;
+  // Red plaid flannel base
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop,
+    torsoBot,
+    (t) => 12.6 + Math.sin(t * Math.PI) * 2.0,
+    shirt,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Flannel plaid lines across chest V-neck
+  hline(c, cx - 5, cx + 6, torsoTop + 3, '#7f1d1d');
+  hline(c, cx - 4, cx + 5, torsoTop + 7, '#7f1d1d');
+  rect(c, cx + 1, torsoTop + 1, 1, 9, '#fef2f2');
+
+  // Khaki multi-pocket fishing vest wrapping over flannel!
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop + 2,
+    torsoBot - 1,
+    (t) => 13.0 + Math.sin(t * Math.PI) * 2.0,
+    vest,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Open front V-neck revealing red flannel & center brass zipper
+  rect(c, cx - 1, torsoTop + 2, 5, 7, shirt.base);
+  hline(c, cx - 1, cx + 3, torsoTop + 4, '#7f1d1d');
+  rect(c, cx + 1, torsoTop + 9, 2, 14, vest.sh2); // Zipper track
+  for (let zy = torsoTop + 10; zy < torsoTop + 22; zy += 3) {
+    px(c, cx + 1, zy, '#fde047'); // Zipper teeth
+  }
+
+  // FOUR detailed angler vest pockets + red-and-white fishing bobber + metal D-ring!
+  // Upper-left tackle pocket
+  rect(c, cx - 10, torsoTop + 6, 7, 5, vest.sh);
+  rect(c, cx - 9, torsoTop + 7, 5, 3, vest.base);
+  hline(c, cx - 10, cx - 4, torsoTop + 6, vest.hi2);
+  px(c, cx - 7, torsoTop + 8, '#78350f');
+  // Upper-right lure pocket with shiny red-white fishing bobber dangling!
+  rect(c, cx + 5, torsoTop + 6, 7, 5, vest.sh);
+  rect(c, cx + 6, torsoTop + 7, 5, 3, vest.base);
+  hline(c, cx + 5, cx + 11, torsoTop + 6, vest.hi2);
+  rect(c, cx + 8, torsoTop + 11, 3, 2, '#ef4444'); // Red bobber top
+  rect(c, cx + 8, torsoTop + 13, 3, 2, '#ffffff'); // White bobber bottom
+  // Lower-left & lower-right cargo gear pockets
+  rect(c, cx - 11, torsoTop + 14, 8, 7, vest.sh);
+  rect(c, cx - 10, torsoTop + 15, 6, 5, vest.base);
+  hline(c, cx - 11, cx - 4, torsoTop + 14, vest.hi2);
+  rect(c, cx + 4, torsoTop + 14, 8, 7, vest.sh);
+  rect(c, cx + 5, torsoTop + 15, 6, 5, vest.base);
+  hline(c, cx + 4, cx + 11, torsoTop + 14, vest.hi2);
+
+  // 4. Sturdy flannel sleeves & beaver paws (+ bamboo fishing rod in idle1!)
+  const lArmX = cx - 16;
+  const lArmY = torsoTop + 3 - Math.round(armSwing * 0.5);
+  rect(c, lArmX, lArmY, 5, 10, shirt.base);
+  rect(c, lArmX, lArmY, 2, 9, shirt.hi);
+  hline(c, lArmX, lArmX + 4, lArmY + 4, '#7f1d1d');
+  rect(c, lArmX, lArmY + 10, 5, 5, fur.base);
+  fillEllipse(c, lArmX + 2, lArmY + 15, 3, 3, fur.sh);
+
+  if (isCast) {
+    // Raises a crisp bamboo fishing pole with bobber!
+    drawPixelLine(c, cx + 11, torsoTop + 5, cx + 17, torsoTop, 5, shirt.base);
+    drawPixelLine(c, cx + 17, torsoTop, cx + 19, torsoTop - 5, 4, fur.base);
+    fillEllipse(c, cx + 19, torsoTop - 6, 3, 3, fur.sh);
+    // Bamboo rod extending up-right + dangling line & bobber!
+    drawPixelLine(c, cx + 19, torsoTop - 7, cx + 29, torsoTop - 25, 2, '#d97706');
+    px(c, cx + 22, torsoTop - 13, '#fef08a'); // Bamboo joint
+    px(c, cx + 26, torsoTop - 20, '#fef08a');
+    drawPixelLine(c, cx + 29, torsoTop - 24, cx + 29, torsoTop - 10, 1, '#e0f2fe'); // Line
+    rect(c, cx + 28, torsoTop - 10, 3, 2, '#ef4444');
+    rect(c, cx + 28, torsoTop - 8, 3, 2, '#ffffff');
+  } else {
+    const rArmX = cx + 11;
+    const rArmY = torsoTop + 3 + Math.round(armSwing * 0.5);
+    rect(c, rArmX, rArmY, 5, 10, shirt.base);
+    rect(c, rArmX, rArmY, 2, 9, shirt.hi);
+    hline(c, rArmX, rArmX + 4, rArmY + 4, '#7f1d1d');
+    rect(c, rArmX + 1, rArmY + 10, 5, 5, fur.base);
+    fillEllipse(c, rArmX + 3, rArmY + 15, 3, 3, fur.sh);
+  }
+
+  // 5. Rounded beaver head, small ears, chubby tan cheeks & ICONIC BUCK TEETH!
+  const headTop = 24 + bobY;
+  const headBot = 47 + bobY;
+  const headCx = cx + 1;
+
+  // Small rounded beaver ears
+  fillEllipse(c, headCx - 12, headTop + 6, 4, 4, fur.base);
+  fillEllipse(c, headCx - 11, headTop + 6, 2, 2, cheek.base);
+  fillEllipse(c, headCx + 10, headTop + 6, 4, 4, fur.base);
+  fillEllipse(c, headCx + 10, headTop + 6, 2, 2, cheek.base);
+
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      // Wide jovial chubby-cheeked beaver head
+      if (t < 0.35) return 14.5 * (0.64 + (t / 0.35) * 0.3);
+      return 14.5 * (0.94 + Math.sin(((t - 0.35) / 0.65) * Math.PI * 0.85) * 0.14);
+    },
+    fur,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+
+  // Chubby warm-tan beaver snout & twin rounded whisker pads
+  const snoutY = headTop + 12;
+  fillEllipse(c, headCx + 7, snoutY + 4, 8, 5, cheek.base);
+  fillEllipse(c, headCx + 8, snoutY + 2, 6, 3, cheek.hi2);
+  // Broad glossy dark-brown beaver nose
+  rect(c, headCx + 10, snoutY - 1, 6, 4, '#1c120c');
+  rect(c, headCx + 11, snoutY - 1, 3, 1, '#78523d');
+  // ICONIC PAIR OF CUTE IVORY BEAVER BUCK TEETH!
+  rect(c, headCx + 8, snoutY + 6, 5, 4, '#ffffff');
+  rect(c, headCx + 8, snoutY + 9, 5, 1, '#fde68a');
+  rect(c, headCx + 10, snoutY + 6, 1, 4, '#92400e'); // Crisp center divider between the two teeth!
+  hline(c, headCx + 6, headCx + 14, snoutY + 5, '#451a03'); // Upper lip line
+
+  // Warm squinting/friendly angler eyes & bushy brows
+  const eyeY = headTop + 9;
+  rect(c, headCx - 6, eyeY - 2, 5, 2, fur.sh2);
+  rect(c, headCx + 5, eyeY - 2, 4, 2, fur.sh2);
+  if (blink) {
+    hline(c, headCx - 5, headCx - 1, eyeY + 2, NPC_OUTLINE);
+    hline(c, headCx + 5, headCx + 8, eyeY + 2, NPC_OUTLINE);
+  } else {
+    rect(c, headCx - 5, eyeY, 4, 4, '#1c120c');
+    rect(c, headCx - 4, eyeY + 2, 3, 2, '#92400e');
+    rect(c, headCx - 5, eyeY, 2, 2, '#ffffff');
+    rect(c, headCx + 5, eyeY, 3, 4, '#1c120c');
+    rect(c, headCx + 5, eyeY + 2, 3, 2, '#92400e');
+    rect(c, headCx + 5, eyeY, 2, 2, '#ffffff');
+  }
+  rect(c, headCx - 9, eyeY + 5, 3, 2, '#fda4af');
+
+  // 6. WOVEN REED FISHING HAT (`芦苇斗笠渔夫帽`) with colorful fly-fishing lures tucked in!
+  const hatY = headTop - 6;
+  // Wide woven reed brim
+  fillEllipse(c, headCx, hatY + 9, 20, 4, reed.base);
+  hline(c, headCx - 18, headCx + 17, hatY + 7, reed.hi2);
+  hline(c, headCx - 19, headCx + 18, hatY + 10, reed.sh2);
+  // Conical-domed woven reed crown
+  fillSculptedShape(
+    c,
+    headCx,
+    hatY - 2,
+    hatY + 7,
+    (t) => 4 + t * 11,
+    reed,
+    { highlightRows: 2, shadowRows: 1, rimLeftHi: true }
+  );
+  // Dark forest-green hatband + bright turquoise/red fishing feather lure!
+  rect(c, headCx - 11, hatY + 5, 22, 2, '#14532d');
+  rect(c, headCx + 7, hatY + 3, 3, 3, '#ef4444'); // Red fly lure
+  rect(c, headCx + 10, hatY + 1, 2, 3, '#38bdf8'); // Sky-blue feather tuft
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  npcSpriteCache.set(key, outlined);
+  return outlined;
+}
+
+// =========================================================================
+// 4. POND — OTTER PAINTER ("🦦 水獭画师·团子")
+// Cute river otter with wine-red beret, paint-splashed cream smock & wooden paintbrush
+// =========================================================================
+function buildOtterPainterSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `otter72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
+  const cx = 37;
+  const isPaint = pose === 'idle1';
+  const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
+  const tailSway = pose === 'walk1' || pose === 'idle1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const backLegY = pose === 'walk1' ? -2 : pose === 'walk3' ? 1 : 0;
+  const frontLegY = pose === 'walk3' ? -2 : pose === 'walk1' ? 1 : 0;
+  const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
+  const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
+
+  const fur = makeRamp('#85583f'); // Warm sleek cocoa-taupe river otter fur
+  const cream = makeRamp('#f5e6d3'); // Soft pale beige otter face & throat
+  const smock = makeRamp('#fef9ef'); // Cream artist smock
+  const beret = makeRamp('#9f1239'); // Wine-red artist beret
+  const scarf = makeRamp('#0ea5e9'); // Artistic cerulean neck ribbon
+  const pants = makeRamp('#57534e'); // Warm charcoal corduroy pants
+  const shoe = makeRamp('#7c2d12'); // Cozy chestnut studio loafers
+
+  // 1. Sleek thick tapered river-otter tail sweeping cleanly out behind!
+  const ty = 72 + bobY + tailSway;
+  drawPixelLine(c, cx - 7, 70 + bobY, cx - 18, ty + 2, 7, fur.base);
+  drawPixelLine(c, cx - 18, ty + 2, cx - 28, ty - 2, 4, fur.base);
+  drawPixelLine(c, cx - 28, ty - 2, cx - 32, ty - 4, 2, fur.sh);
+  // Sleek otter tail dorsal highlight & shadow
+  drawPixelLine(c, cx - 10, 68 + bobY, cx - 25, ty - 2, 2, fur.hi);
+  drawPixelLine(c, cx - 11, 73 + bobY, cx - 24, ty + 3, 2, fur.sh2);
+
+  // 2. Corduroy trousers & studio loafers
+  const drawOtterLeg = (lx: number, dy: number, isFront: boolean) => {
+    const legTop = 73 + dy;
+    const shoeTop = 82 + dy;
+    rect(c, lx, legTop, 6, 10, isFront ? pants.base : pants.sh);
+    rect(c, lx + 1, legTop, 2, 9, isFront ? pants.hi : pants.base);
+    const bx = lx - 1;
+    rect(c, bx, shoeTop, 8, 7, shoe.base);
+    rect(c, bx + 7, shoeTop + 3, 3, 4, shoe.base);
+    rect(c, bx + 2, shoeTop + 1, 4, 2, shoe.hi);
+    rect(c, bx, shoeTop + 6, 10, 1, '#29150c');
+  };
+  drawOtterLeg(cx - 7 + backLegX, backLegY, false);
+  drawOtterLeg(cx + 2 + frontLegX, frontLegY, true);
+
+  // 3. Paint-splashed cream artist smock (`画师罩衫`)!
+  const torsoTop = 48 + bobY;
+  const torsoBot = 75 + bobY;
+  // Soft beige otter throat
+  rect(c, cx - 4, torsoTop - 3, 8, 5, cream.base);
+  // Flared comfortable artist smock tunic
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop,
+    torsoBot,
+    (t) => 9.8 + t * 2.8,
+    smock,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Soft vertical smock pleats
+  rect(c, cx - 5, torsoTop + 5, 1, 18, smock.sh);
+  rect(c, cx + 4, torsoTop + 5, 1, 18, smock.sh);
+  // Colorful artist PAINT SPLATTERS across the cream smock!
+  rect(c, cx - 7, torsoTop + 11, 3, 2, '#38bdf8'); // Sky-blue paint splash
+  px(c, cx - 4, torsoTop + 12, '#0284c7');
+  rect(c, cx + 3, torsoTop + 16, 3, 3, '#f472b6'); // Sakura-pink paint splash
+  px(c, cx + 6, torsoTop + 17, '#db2777');
+  rect(c, cx - 3, torsoTop + 19, 3, 2, '#facc15'); // Sunflower-yellow paint splash
+  px(c, cx - 8, torsoTop + 21, '#4ade80'); // Meadow-green paint dab
+  // Wide front smock pocket with extra pastel crayons peeking out
+  rect(c, cx - 5, torsoTop + 13, 10, 6, smock.sh);
+  rect(c, cx - 4, torsoTop + 14, 8, 4, '#ffffff');
+  hline(c, cx - 5, cx + 4, torsoTop + 13, '#d6d3d1');
+  rect(c, cx - 3, torsoTop + 10, 2, 3, '#ef4444'); // Red crayon
+  rect(c, cx, torsoTop + 10, 2, 3, '#3b82f6'); // Blue crayon
+
+  // Cerulean artist bow ribbon at collar
+  rect(c, cx - 6, torsoTop, 12, 3, scarf.base);
+  hline(c, cx - 5, cx + 5, torsoTop, scarf.hi);
+  rect(c, cx + 1, torsoTop + 2, 4, 4, scarf.hi);
+  rect(c, cx + 2, torsoTop + 5, 3, 2, scarf.sh);
+
+  // 4. Arms: left paw holds a wooden artist palette, right paw holds WOODEN PAINTBRUSH!
+  const lArmX = cx - 13;
+  const lArmY = torsoTop + 3 - Math.round(armSwing * 0.5);
+  rect(c, lArmX, lArmY, 4, 9, smock.base);
+  rect(c, lArmX, lArmY, 2, 8, '#ffffff');
+  rect(c, lArmX, lArmY + 9, 4, 5, fur.base);
+  // Cute little wooden thumb-palette in left paw with primary paint dots!
+  fillEllipse(c, lArmX - 2, lArmY + 14, 5, 4, '#b45309');
+  fillEllipse(c, lArmX - 2, lArmY + 13, 4, 3, '#d97706');
+  px(c, lArmX - 4, lArmY + 12, '#ef4444');
+  px(c, lArmX - 1, lArmY + 12, '#facc15');
+  px(c, lArmX - 3, lArmY + 15, '#38bdf8');
+  px(c, lArmX, lArmY + 14, '#f472b6');
+
+  // Right arm holding WOODEN PAINTBRUSH dipped in bright cyan/sakura paint!
+  if (isPaint) {
+    drawPixelLine(c, cx + 9, torsoTop + 5, cx + 15, torsoTop, 4, smock.base);
+    drawPixelLine(c, cx + 15, torsoTop, cx + 18, torsoTop - 5, 4, fur.base);
+    fillEllipse(c, cx + 19, torsoTop - 6, 3, 3, fur.sh);
+    // Wooden paintbrush angled upward sketching in mid-air!
+    drawPixelLine(c, cx + 17, torsoTop - 2, cx + 24, torsoTop - 16, 2, '#92400e');
+    px(c, cx + 23, torsoTop - 15, '#cbd5e1'); // Silver ferrule
+    rect(c, cx + 23, torsoTop - 19, 3, 3, '#38bdf8'); // Bright cyan paint tip!
+    px(c, cx + 25, torsoTop - 20, '#bae6fd');
+  } else {
+    const rArmX = cx + 9;
+    const rArmY = torsoTop + 3 + Math.round(armSwing * 0.5);
+    rect(c, rArmX, rArmY, 4, 9, smock.base);
+    rect(c, rArmX, rArmY, 2, 8, '#ffffff');
+    rect(c, rArmX + 1, rArmY + 9, 4, 5, fur.base);
+    // Wooden paintbrush carried ready at side!
+    drawPixelLine(c, rArmX + 3, rArmY + 12, rArmX + 9, rArmY + 5, 2, '#92400e');
+    px(c, rArmX + 8, rArmY + 6, '#cbd5e1');
+    rect(c, rArmX + 8, rArmY + 2, 3, 3, '#f472b6'); // Sakura-pink paint on brush tip
+  }
+
+  // 5. Adorable rounded river-otter head, low-set small ears & creamy mask
+  const headTop = 26 + bobY;
+  const headBot = 47 + bobY;
+  const headCx = cx + 1;
+
+  // Low-set small rounded otter ears (distinctly otter, NOT cat or fox!)
+  fillEllipse(c, headCx - 13, headTop + 8, 3, 3, fur.base);
+  px(c, headCx - 12, headTop + 8, cream.sh);
+  fillEllipse(c, headCx + 12, headTop + 8, 3, 3, fur.base);
+  px(c, headCx + 11, headTop + 8, cream.sh);
+
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      // Sleek softly oval river-otter dome
+      const dome = Math.sin(t * Math.PI);
+      return 13.8 * (0.62 + dome * 0.42);
+    },
+    fur,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+
+  // Soft pale-beige river otter face & cheek mask
+  fillSculptedShape(
+    c,
+    headCx + 2,
+    headTop + 9,
+    headBot,
+    (t) => Math.max(5, 11.8 * (1 - t * 0.35)),
+    cream,
+    { highlightRows: 1, shadowRows: 2, rimLeftHi: false }
+  );
+
+  // Broad diamond charcoal-brown otter nose + cute smile & whiskers!
+  const snoutY = headTop + 12;
+  rect(c, headCx + 8, snoutY, 5, 3, '#29150c');
+  rect(c, headCx + 9, snoutY + 3, 3, 1, '#29150c');
+  rect(c, headCx + 9, snoutY, 2, 1, '#78523d');
+  hline(c, headCx + 6, headCx + 12, snoutY + 5, '#5c2d0c');
+  px(c, headCx + 5, snoutY + 4, '#5c2d0c');
+  px(c, headCx + 13, snoutY + 4, '#5c2d0c');
+  // Delicate river-otter whiskers
+  hline(c, headCx - 15, headCx - 12, snoutY + 3, '#d6c4b0');
+  hline(c, headCx + 14, headCx + 17, snoutY + 3, '#d6c4b0');
+
+  // Bright dark sparkling otter eyes
+  const eyeY = headTop + 8;
+  if (blink) {
+    hline(c, headCx - 5, headCx - 1, eyeY + 2, NPC_OUTLINE);
+    hline(c, headCx + 5, headCx + 8, eyeY + 2, NPC_OUTLINE);
+  } else {
+    rect(c, headCx - 5, eyeY, 4, 4, '#1c120c');
+    rect(c, headCx - 4, eyeY + 2, 3, 2, '#92400e');
+    rect(c, headCx - 5, eyeY, 2, 2, '#ffffff');
+    rect(c, headCx + 5, eyeY, 3, 4, '#1c120c');
+    rect(c, headCx + 5, eyeY + 2, 3, 2, '#92400e');
+    rect(c, headCx + 5, eyeY, 2, 2, '#ffffff');
+  }
+  rect(c, headCx - 8, eyeY + 5, 3, 2, '#fda4af');
+  rect(c, headCx + 8, eyeY + 5, 2, 2, '#fda4af');
+
+  // 6. JAUNTY TILTED WINE-RED ARTIST BERET (`酒红贝雷帽`)!
+  const beretY = headTop - 5;
+  // Tilted plush beret puff leaning stylishly left!
+  fillEllipse(c, headCx - 3, beretY + 4, 15, 6, beret.base);
+  fillEllipse(c, headCx - 5, beretY + 2, 12, 4, beret.hi);
+  hline(c, headCx - 12, headCx + 2, beretY, beret.hi2);
+  // Crisp beret fold rim hugging brow
+  rect(c, headCx - 12, beretY + 8, 22, 2, beret.sh2);
+  // Little beret top stem nub
+  rect(c, headCx - 4, beretY - 4, 3, 3, beret.sh2);
+  px(c, headCx - 3, beretY - 4, beret.base);
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  npcSpriteCache.set(key, outlined);
+  return outlined;
+}
+
+// =========================================================================
+// 5. FARM — CORGI FARMER ("🐶 柯基农夫·麦兜")
+// Plush golden corgi with blue denim farm overalls, red plaid kerchief & straw hat
+// =========================================================================
+function buildCorgiFarmerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `corgi_farm72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
+  const cx = 36;
+  const isHarvest = pose === 'idle1';
+  const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
+  const tailWag = pose === 'walk1' || pose === 'idle1' ? -3 : pose === 'walk3' ? 2 : 0;
+  const backLegY = pose === 'walk1' ? -2 : pose === 'walk3' ? 1 : 0;
+  const frontLegY = pose === 'walk3' ? -2 : pose === 'walk1' ? 1 : 0;
+  const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
+  const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
+
+  const fur = makeRamp('#f59e0b'); // Plush golden-honey corgi coat
+  const white = makeRamp('#fffbf5'); // Snowy corgi blaze, muzzle & chest
+  const denim = makeRamp('#2563eb'); // Blue denim farm overalls
+  const plaid = makeRamp('#dc2626'); // Red plaid farm shirt & kerchief
+  const straw = makeRamp('#facc15'); // Sun-bleached golden farm straw hat
+  const boot = makeRamp('#6e3b17'); // Sturdy brown leather farm boots
+
+  // 1. Plump wiggling white-tipped corgi nub tail
+  const nubY = 70 + bobY + tailWag;
+  fillEllipse(c, cx - 15, nubY, 5, 5, fur.base);
   fillEllipse(c, cx - 17, nubY - 2, 4, 2, fur.hi);
-  fillEllipse(c, cx - 19, nubY - 1, 3, 3, '#ffffff'); // Fluffy white tip puff
-  rect(c, cx - 19, nubY + 3, 6, 2, fur.sh);
-  px(c, cx - 21, nubY - 2, '#ffffff');
+  fillEllipse(c, cx - 19, nubY - 1, 3, 3, '#ffffff');
 
-  // -----------------------------------------------------------------------
-  // 2. STURDY SHORT CORGI LEGS & LACED FIELD BOOTS
-  // -----------------------------------------------------------------------
-  const drawCorgiLeg = (lx: number, dy: number, isFront: boolean) => {
+  // 2. Short sturdy denim legs & muddy farm boots
+  const drawFarmLeg = (lx: number, dy: number, isFront: boolean) => {
     const legTop = 75 + dy;
     const bootTop = 81 + dy;
-    // Short sturdy field trousers (thick athletic corgi thighs!)
-    rect(c, lx, legTop, 8, 6, isFront ? pants.base : pants.sh);
-    rect(c, lx + 1, legTop, 3, 5, isFront ? pants.hi : pants.base);
-    rect(c, lx + 7, legTop, 1, 5, pants.sh2);
-    // Cute snowy-white corgi ankle fur peek above boot cuff!
+    rect(c, lx, legTop, 8, 6, isFront ? denim.base : denim.sh);
+    rect(c, lx + 1, legTop, 3, 5, isFront ? denim.hi : denim.base);
+    // White corgi fur peek above boot
     rect(c, lx + 1, bootTop - 1, 6, 2, '#ffffff');
-
-    // Sturdy laced field boot (chunky rugged profile!)
     const bx = lx - 1;
     rect(c, bx, bootTop, 9, 8, boot.base);
-    rect(c, bx + 8, bootTop + 3, 3, 5, boot.base); // Sturdy rounded field toe
-    // Padded leather collar cuff
-    rect(c, bx, bootTop, 9, 2, boot.sh);
-    hline(c, bx + 1, bx + 7, bootTop, boot.hi);
-    // Highlight on leather vamp
+    rect(c, bx + 8, bootTop + 3, 3, 5, boot.base);
     rect(c, bx + 2, bootTop + 2, 4, 2, boot.hi);
-    rect(c, bx + 8, bootTop + 4, 2, 2, boot.hi2);
-    // Crisp tan shoelace cross-stitches down instep!
-    hline(c, bx + 5, bx + 7, bootTop + 2, '#fde68a');
-    hline(c, bx + 6, bx + 8, bootTop + 4, '#fde68a');
-    px(c, bx + 5, bootTop + 3, '#d97706');
-    px(c, bx + 7, bootTop + 5, '#d97706');
-    // Rugged dark tread sole (bottom at y = 89 -> outline y = 90)
-    rect(c, bx, bootTop + 7, 11, 2, '#1c1917');
-    px(c, bx + 3, bootTop + 8, '#3f3f46');
-    px(c, bx + 7, bootTop + 8, '#3f3f46');
+    hline(c, bx + 1, bx + 7, bootTop, '#a16207');
+    rect(c, bx, bootTop + 7, 11, 2, '#29150c');
   };
+  drawFarmLeg(cx - 10 + backLegX, backLegY, false);
+  drawFarmLeg(cx + 2 + frontLegX, frontLegY, true);
 
-  drawCorgiLeg(cx - 10 + backLegX, backLegY, false);
-  drawCorgiLeg(cx + 2 + frontLegX, frontLegY, true);
-
-  // -----------------------------------------------------------------------
-  // 3. BROAD STOUT TORSO, TACTICAL JACKET, SNOWY CHEST RUFF, WHISTLE & BELT
-  // -----------------------------------------------------------------------
+  // 3. Plump stout torso: red plaid flannel + blue denim farm overalls!
   const torsoTop = 52 + bobY;
   const torsoBot = 76 + bobY;
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop,
+    torsoBot,
+    (t) => 12.6 + Math.sin(t * Math.PI) * 2.0,
+    plaid,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Crisp plaid check weave lines on flannel shirt
+  for (let py = torsoTop + 3; py <= torsoTop + 9; py += 3) {
+    hline(c, cx - 11, cx + 11, py, '#7f1d1d');
+  }
+  rect(c, cx - 8, torsoTop + 1, 1, 10, '#fee2e2');
+  rect(c, cx + 7, torsoTop + 1, 1, 10, '#fee2e2');
 
-  // Broad muscular barrel-chested tactical training jacket (visibly wider than fox!)
+  // Blue denim farm overalls wrapping over flannel
+  rect(c, cx - 8, torsoTop + 1, 3, 7, denim.base);
+  rect(c, cx - 8, torsoTop + 1, 1, 6, denim.hi);
+  rect(c, cx + 6, torsoTop + 1, 3, 7, denim.base);
+  rect(c, cx + 6, torsoTop + 1, 1, 6, denim.hi);
+
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop + 6,
+    torsoBot,
+    (t) => 12.2 + Math.sin(t * Math.PI) * 1.6,
+    denim,
+    { highlightRows: 1, shadowRows: 2, rimLeftHi: true }
+  );
+  // Shiny brass overall clasps
+  rect(c, cx - 7, torsoTop + 7, 2, 2, '#facc15');
+  rect(c, cx + 6, torsoTop + 7, 2, 2, '#facc15');
+  // Gold stitched waist band & front bib pocket with wheat stalk peeking out!
+  hline(c, cx - 12, cx + 12, torsoTop + 15, '#93c5fd');
+  rect(c, cx - 5, torsoTop + 9, 10, 6, denim.sh);
+  rect(c, cx - 4, torsoTop + 10, 8, 4, denim.base);
+  hline(c, cx - 5, cx + 4, torsoTop + 9, denim.hi2);
+  // Golden wheat ear peeking out of bib pocket
+  drawPixelLine(c, cx + 1, torsoTop + 9, cx + 3, torsoTop + 5, 1, '#facc15');
+  px(c, cx + 4, torsoTop + 4, '#fef08a');
+  px(c, cx + 2, torsoTop + 5, '#eab308');
+
+  // Red plaid farm kerchief knotted at collar!
+  rect(c, cx - 8, torsoTop, 16, 3, plaid.base);
+  hline(c, cx - 7, cx + 6, torsoTop, plaid.hi);
+  rect(c, cx + 1, torsoTop + 2, 6, 4, plaid.base);
+  px(c, cx + 3, torsoTop + 3, '#fef2f2'); // Plaid knot highlight
+  rect(c, cx + 2, torsoTop + 5, 4, 2, plaid.sh);
+
+  // 4. Sturdy flannel sleeves & snowy corgi paws (+ fresh harvest carrot in idle1!)
+  const lArmX = cx - 17;
+  const lArmY = torsoTop + 3 - Math.round(armSwing * 0.5);
+  rect(c, lArmX, lArmY, 5, 9, plaid.base);
+  rect(c, lArmX, lArmY, 2, 8, plaid.hi);
+  hline(c, lArmX, lArmX + 4, lArmY + 4, '#7f1d1d');
+  rect(c, lArmX, lArmY + 9, 5, 3, fur.base);
+  fillEllipse(c, lArmX + 2, lArmY + 13, 3, 3, '#ffffff');
+
+  if (isHarvest) {
+    // Proudly holds up a fresh plump orange pixel carrot!
+    drawPixelLine(c, cx + 11, torsoTop + 5, cx + 17, torsoTop - 1, 5, plaid.base);
+    drawPixelLine(c, cx + 17, torsoTop - 1, cx + 19, torsoTop - 6, 4, fur.base);
+    fillEllipse(c, cx + 19, torsoTop - 7, 3, 3, '#ffffff');
+    // Plump orange harvest carrot with leafy green top!
+    drawPixelLine(c, cx + 19, torsoTop - 7, cx + 23, torsoTop - 14, 4, '#f97316');
+    drawPixelLine(c, cx + 18, torsoTop - 5, cx + 20, torsoTop - 8, 2, '#ea580c');
+    px(c, cx + 21, torsoTop - 11, '#fdba74');
+    // Leafy green carrot tops!
+    rect(c, cx + 22, torsoTop - 18, 3, 4, '#16a34a');
+    rect(c, cx + 24, torsoTop - 19, 3, 3, '#4ade80');
+    rect(c, cx + 20, torsoTop - 17, 2, 3, '#22c55e');
+  } else {
+    const rArmX = cx + 11;
+    const rArmY = torsoTop + 3 + Math.round(armSwing * 0.5);
+    rect(c, rArmX, rArmY, 5, 9, plaid.base);
+    rect(c, rArmX, rArmY, 2, 8, plaid.hi);
+    hline(c, rArmX, rArmX + 4, rArmY + 4, '#7f1d1d');
+    rect(c, rArmX + 1, rArmY + 9, 4, 3, fur.base);
+    fillEllipse(c, rArmX + 3, rArmY + 13, 3, 3, '#ffffff');
+  }
+
+  // 5. Big rounded corgi ears, wide golden corgi head, white blaze & maro dots
+  const headTop = 29 + bobY;
+  const headBot = 52 + bobY;
+  const headCx = cx + 1;
+
+  // Big round-tipped corgi ears poking outward below the farm straw hat brim!
+  for (let row = 0; row < 15; row++) {
+    const y = headTop - 9 + row;
+    const t = row / 14;
+    const w = Math.round(4 + Math.sin(Math.pow(t, 0.65) * Math.PI * 0.8) * 6.5);
+    const lx = headCx - 21 + Math.round(t * 5);
+    rect(c, lx, y, w, 1, row < 3 ? fur.hi : fur.base);
+    if (row >= 3 && row <= 12 && w >= 6) rect(c, lx + 2, y, w - 4, 1, '#fda4af');
+    const rx = headCx + 10 + Math.round((1 - t) * 3);
+    rect(c, rx, y, Math.max(4, w - 1), 1, row < 3 ? fur.hi : fur.base);
+    if (row >= 3 && row <= 12 && w >= 6) rect(c, rx + 1, y, w - 4, 1, '#fda4af');
+  }
+
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      if (t < 0.3) return 15.2 * (0.65 + (t / 0.3) * 0.28);
+      if (t < 0.68) return 15.2 * (0.93 + ((t - 0.3) / 0.38) * 0.11);
+      return 15.2 * (1.04 * (1 - ((t - 0.68) / 0.32) * 0.42));
+    },
+    fur,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+
+  // White corgi forehead blaze & broad snowy muzzle
+  rect(c, headCx + 1, headTop + 3, 4, 10, '#ffffff');
+  fillSculptedShape(
+    c,
+    headCx + 2,
+    headTop + 12,
+    headBot,
+    (t) => Math.max(5, 13.2 * (1 - t * 0.36)),
+    white,
+    { highlightRows: 1, shadowRows: 2, rimLeftHi: false }
+  );
+  const snoutY = headTop + 12;
+  rect(c, headCx + 10, snoutY, 9, 8, '#ffffff');
+  rect(c, headCx + 11, snoutY + 7, 7, 2, white.sh);
+  rect(c, headCx + 15, snoutY, 4, 4, '#1c1917');
+  rect(c, headCx + 16, snoutY, 2, 1, '#71717a');
+  hline(c, headCx + 9, headCx + 16, snoutY + 6, '#573014');
+  px(c, headCx + 8, snoutY + 5, '#573014');
+  // Happy farming grin with tiny wheat straw in corner of mouth!
+  drawPixelLine(c, headCx + 14, snoutY + 6, headCx + 21, snoutY + 3, 1, '#fde047');
+
+  // Maro brow dots + sparkling eyes
+  const eyeY = headTop + 9;
+  rect(c, headCx - 5, eyeY - 3, 3, 2, '#fff7ed');
+  rect(c, headCx + 6, eyeY - 3, 3, 2, '#fff7ed');
+  if (blink) {
+    hline(c, headCx - 6, headCx - 2, eyeY + 2, NPC_OUTLINE);
+    hline(c, headCx + 6, headCx + 9, eyeY + 2, NPC_OUTLINE);
+  } else {
+    rect(c, headCx - 6, eyeY, 4, 5, '#1c1410');
+    rect(c, headCx - 5, eyeY + 3, 3, 2, '#92400e');
+    rect(c, headCx - 6, eyeY + 1, 2, 2, '#ffffff');
+    rect(c, headCx + 6, eyeY, 3, 5, '#1c1410');
+    rect(c, headCx + 6, eyeY + 3, 3, 2, '#92400e');
+    rect(c, headCx + 6, eyeY + 1, 2, 2, '#ffffff');
+  }
+  rect(c, headCx - 9, eyeY + 5, 3, 2, '#fda4af');
+  rect(c, headCx + 8, eyeY + 5, 2, 2, '#fda4af');
+
+  // 6. CLASSIC WIDE FARMER STRAW HAT (`农夫草帽`) with crimson band!
+  const hatY = headTop - 7;
+  fillEllipse(c, headCx, hatY + 8, 19, 4, straw.base);
+  hline(c, headCx - 17, headCx + 16, hatY + 6, straw.hi2);
+  hline(c, headCx - 18, headCx + 17, hatY + 9, straw.sh);
+  fillSculptedShape(
+    c,
+    headCx,
+    hatY - 1,
+    hatY + 6,
+    (t) => 10.8 + t * 1.4,
+    straw,
+    { highlightRows: 2, shadowRows: 1, rimLeftHi: true }
+  );
+  rect(c, headCx - 11, hatY + 4, 22, 2, '#dc2626'); // Crimson farmer hat ribbon
+  // Golden wheat stalk tucked jauntily into hatband!
+  drawPixelLine(c, headCx - 9, hatY + 4, headCx - 16, hatY - 2, 1, '#facc15');
+  rect(c, headCx - 17, hatY - 3, 3, 2, '#fef08a');
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  npcSpriteCache.set(key, outlined);
+  return outlined;
+}
+
+// =========================================================================
+// 6. FARM — BORDER COLLIE HERDER ("🐕 牧羊犬小工·麦穗")
+// Sleek black-and-white border collie with crimson bandana, leather grain satchel & cheerful grin
+// =========================================================================
+function buildCollieHerderSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `collie72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
+  const cx = 37;
+  const isWave = pose === 'idle1';
+  const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
+  const tailSway = pose === 'walk1' || pose === 'idle1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const backLegY = pose === 'walk1' ? -3 : pose === 'walk3' ? 1 : 0;
+  const frontLegY = pose === 'walk3' ? -3 : pose === 'walk1' ? 1 : 0;
+  const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
+  const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
+
+  const blackFur = makeRamp('#27272a'); // Sleek glossy border-collie jet coat
+  const whiteFur = makeRamp('#f8fafc'); // Snowy white collie blaze, chest & tail tip
+  const shirt = makeRamp('#f5ead6'); // Rugged cream farmhand linen shirt
+  const bandana = makeRamp('#dc2626'); // Bright crimson ranch bandana
+  const leather = makeRamp('#92400e'); // Weathered leather grain satchel
+  const pants = makeRamp('#574434'); // Earthy ranch work trousers
+  const boot = makeRamp('#451a03'); // Laced ranch boots
+
+  // 1. Lush sweeping black-and-white plumed border collie tail!
+  const ty = 65 + bobY + tailSway;
+  fillEllipse(c, cx - 14, 68 + bobY, 10, 6, blackFur.base);
+  fillEllipse(c, cx - 20, ty - 1, 9, 6, blackFur.base);
+  fillEllipse(c, cx - 18, ty - 4, 7, 3, blackFur.hi);
+  // Crisp snowy-white feathered tail tip!
+  fillEllipse(c, cx - 27, ty - 4, 5, 5, whiteFur.base);
+  fillEllipse(c, cx - 29, ty - 6, 3, 3, '#ffffff');
+  rect(c, cx - 23, ty - 4, 3, 2, '#ffffff');
+
+  // 2. Agile ranch legs & laced farm boots
+  const drawCollieLeg = (lx: number, dy: number, isFront: boolean) => {
+    const legTop = 69 + dy;
+    const bootTop = 81 + dy;
+    rect(c, lx, legTop, 6, 13, isFront ? pants.base : pants.sh);
+    rect(c, lx + 1, legTop, 2, 12, isFront ? pants.hi : pants.base);
+    const bx = lx - 1;
+    rect(c, bx, bootTop, 8, 8, boot.base);
+    rect(c, bx + 7, bootTop + 3, 3, 5, boot.base);
+    rect(c, bx + 2, bootTop + 2, 4, 2, boot.hi);
+    hline(c, bx + 5, bx + 7, bootTop + 3, '#fde68a'); // Boot lace
+    rect(c, bx, bootTop + 7, 10, 2, '#1c1008');
+  };
+  drawCollieLeg(cx - 7 + backLegX, backLegY, false);
+  drawCollieLeg(cx + 1 + frontLegX, frontLegY, true);
+
+  // 3. Athletic torso: cream linen work shirt + snowy chest ruff + leather grain satchel!
+  const torsoTop = 47 + bobY;
+  const torsoBot = 70 + bobY;
+  fillSculptedShape(c, cx, torsoTop, torsoBot, (t) => 9.8 - t * 0.6, shirt, {
+    highlightRows: 2,
+    shadowRows: 2,
+    rimLeftHi: true,
+  });
+  // Fluffy snowy-white collie chest ruff peeking at open collar
+  fillEllipse(c, cx + 2, torsoTop + 3, 5, 4, '#ffffff');
+  // Dark leather work belt
+  rect(c, cx - 9, torsoTop + 17, 19, 3, '#451a03');
+  rect(c, cx + 1, torsoTop + 17, 4, 3, '#facc15'); // Brass buckle
+
+  // CROSS-BODY LEATHER GRAIN SATCHEL (`皮质谷物挎包`) with golden wheat ears peeking out!
+  drawPixelLine(c, cx - 7, torsoTop + 1, cx + 8, torsoTop + 17, 2, leather.base);
+  drawPixelLine(c, cx - 7, torsoTop, cx + 7, torsoTop + 16, 1, leather.hi);
+  // Plump grain satchel resting on forward-right hip
+  rect(c, cx + 4, torsoTop + 14, 10, 9, leather.sh);
+  rect(c, cx + 5, torsoTop + 15, 8, 7, leather.base);
+  rect(c, cx + 4, torsoTop + 14, 10, 4, leather.hi); // Satchel flap
+  rect(c, cx + 8, torsoTop + 17, 2, 2, '#facc15'); // Brass latch
+  // Golden wheat stalks peeking out of grain satchel!
+  drawPixelLine(c, cx + 6, torsoTop + 14, cx + 4, torsoTop + 9, 1, '#facc15');
+  drawPixelLine(c, cx + 11, torsoTop + 14, cx + 13, torsoTop + 9, 1, '#eab308');
+  px(c, cx + 4, torsoTop + 8, '#fef08a');
+  px(c, cx + 13, torsoTop + 8, '#fef08a');
+
+  // Bright CRIMSON BANDANA (`赤红领巾`) tied jauntily at neck!
+  const ny = torsoTop - 1;
+  rect(c, cx - 12, ny + 3, 5, 3, bandana.sh);
+  rect(c, cx - 8, ny, 16, 4, bandana.base);
+  hline(c, cx - 7, cx + 6, ny, bandana.hi);
+  // Crisp front triangular bandana bib with white western stitch dots
+  rect(c, cx - 2, ny + 3, 9, 4, bandana.base);
+  rect(c, cx, ny + 7, 5, 3, bandana.sh);
+  px(c, cx + 2, ny + 10, bandana.sh2);
+  px(c, cx + 1, ny + 5, '#fef2f2');
+  px(c, cx + 4, ny + 5, '#fef2f2');
+
+  // 4. Rolled-sleeve arms & black-and-white collie paws
+  const lArmX = cx - 12;
+  const lArmY = torsoTop + 2 - Math.round(armSwing * 0.5);
+  rect(c, lArmX, lArmY, 4, 8, shirt.base);
+  rect(c, lArmX, lArmY, 2, 7, '#ffffff');
+  rect(c, lArmX, lArmY + 8, 4, 5, blackFur.base);
+  fillEllipse(c, lArmX + 2, lArmY + 14, 3, 3, '#ffffff'); // Classic white collie sock paw!
+
+  if (isWave) {
+    drawPixelLine(c, cx + 9, torsoTop + 4, cx + 15, torsoTop - 1, 4, shirt.base);
+    drawPixelLine(c, cx + 15, torsoTop - 1, cx + 18, torsoTop - 8, 4, blackFur.base);
+    fillEllipse(c, cx + 19, torsoTop - 10, 3, 3, '#ffffff');
+    px(c, cx + 20, torsoTop - 12, '#ffffff');
+  } else {
+    const rArmX = cx + 8;
+    const rArmY = torsoTop + 2 + Math.round(armSwing * 0.5);
+    rect(c, rArmX, rArmY, 4, 8, shirt.base);
+    rect(c, rArmX, rArmY, 2, 7, '#ffffff');
+    rect(c, rArmX + 1, rArmY + 8, 4, 5, blackFur.base);
+    fillEllipse(c, rArmX + 3, rArmY + 14, 3, 3, '#ffffff');
+  }
+
+  // 5. Semi-tipped Border Collie ears (iconic bent-tip black collie ears!)
+  const headTop = 22 + bobY;
+  const headBot = 45 + bobY;
+  const headCx = cx + 1;
+
+  // Back left collie ear (tall base with adorable semi-folded flop tip!)
+  for (let row = 0; row < 12; row++) {
+    const y = headTop - 10 + row;
+    const w = Math.max(3, Math.round(4 + (row / 11) * 6));
+    rect(c, headCx - 15 + Math.round(row * 0.25), y, w, 1, blackFur.base);
+    if (row >= 5 && w >= 6) rect(c, headCx - 12 + Math.round(row * 0.25), y, w - 4, 1, '#fda4af');
+  }
+  rect(c, headCx - 18, headTop - 9, 5, 4, blackFur.hi); // Flopped ear tip!
+  // Front right collie ear (perky with cute bent tip!)
+  for (let row = 0; row < 12; row++) {
+    const y = headTop - 10 + row;
+    const w = Math.max(3, Math.round(4 + (row / 11) * 5));
+    rect(c, headCx + 5, y, w, 1, blackFur.base);
+    if (row >= 5 && w >= 6) rect(c, headCx + 6, y, w - 4, 1, '#fda4af');
+  }
+  rect(c, headCx + 9, headTop - 9, 4, 4, blackFur.hi);
+
+  // 6. Sleek black-and-white Border Collie head, white forehead blaze & CHEERFUL GRIN!
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      if (t < 0.3) return 13.5 * (0.62 + (t / 0.3) * 0.3);
+      if (t < 0.65) return 13.5 * (0.92 + ((t - 0.3) / 0.35) * 0.12);
+      return 13.5 * (1.04 * (1 - ((t - 0.65) / 0.35) * 0.56));
+    },
+    blackFur,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+
+  // Iconic crisp snowy-white Border Collie forehead blaze & white lower cheek/muzzle!
+  rect(c, headCx + 1, headTop, 4, 13, '#ffffff');
+  rect(c, headCx + 2, headTop - 1, 2, 2, '#ffffff');
+  fillSculptedShape(
+    c,
+    headCx + 2,
+    headTop + 13,
+    headBot,
+    (t) => Math.max(4, 12.2 * (1 - t * 0.55)),
+    whiteFur,
+    { highlightRows: 1, shadowRows: 2, rimLeftHi: false }
+  );
+  // Elongated friendly collie muzzle projecting right
+  const snoutY = headTop + 12;
+  rect(c, headCx + 8, snoutY + 1, 11, 6, '#ffffff');
+  rect(c, headCx + 9, snoutY + 7, 9, 2, whiteFur.sh);
+  // Glossy black canine nose
+  rect(c, headCx + 16, snoutY, 4, 3, '#09090b');
+  rect(c, headCx + 17, snoutY + 3, 2, 1, '#09090b');
+  px(c, headCx + 17, snoutY, '#71717a');
+  // Cheerful energetic Border Collie open grin & pink tongue!
+  hline(c, headCx + 9, headCx + 16, snoutY + 5, '#3f2212');
+  rect(c, headCx + 11, snoutY + 6, 4, 3, '#fb7185');
+  px(c, headCx + 12, snoutY + 6, '#fda4af');
+  px(c, headCx + 8, snoutY + 4, '#3f2212');
+
+  // Bright amber-gold collie eyes shining against the sleek black eye mask!
+  const eyeY = headTop + 8;
+  if (blink) {
+    hline(c, headCx - 5, headCx - 1, eyeY + 2, '#f8fafc');
+    hline(c, headCx + 6, headCx + 9, eyeY + 2, '#f8fafc');
+  } else {
+    rect(c, headCx - 5, eyeY, 4, 5, '#09090b');
+    rect(c, headCx - 4, eyeY + 3, 3, 2, '#f59e0b'); // Luminous amber collie eye!
+    rect(c, headCx - 5, eyeY + 1, 2, 2, '#ffffff');
+
+    rect(c, headCx + 6, eyeY, 3, 5, '#09090b');
+    rect(c, headCx + 6, eyeY + 3, 3, 2, '#f59e0b');
+    rect(c, headCx + 6, eyeY + 1, 2, 2, '#ffffff');
+  }
+  rect(c, headCx - 8, eyeY + 5, 3, 2, '#fda4af');
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  npcSpriteCache.set(key, outlined);
+  return outlined;
+}
+
+// =========================================================================
+// 7. STATION — SHIBA/CORGI STATION GUARD ("🐕 柴犬站台警卫·旺财")
+// Crisp navy officer cap, navy station-patrol jacket, gold epaulettes & whistle lanyard
+// =========================================================================
+function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `corgi_station72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
+  const cx = 36;
+  const isSalute = pose === 'idle1';
+  const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
+  const tailWag = pose === 'walk1' || pose === 'idle1' ? -3 : pose === 'walk3' ? 2 : 0;
+  const backLegY = pose === 'walk1' ? -2 : pose === 'walk3' ? 1 : 0;
+  const frontLegY = pose === 'walk3' ? -2 : pose === 'walk1' ? 1 : 0;
+  const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
+  const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
+
+  const fur = makeRamp('#f59e0b'); // Golden shiba/corgi coat
+  const white = makeRamp('#fffbf5'); // Plush snowy-white blaze & chest ruff
+  const jacket = makeRamp('#1e3a8a'); // Crisp navy station-guard uniform jacket
+  const cap = makeRamp('#172554'); // Deep navy peaked station officer cap
+  const pants = makeRamp('#1e293b'); // Crisp slate-navy uniform trousers
+  const belt = makeRamp('#92400e'); // Polished tan leather duty belt
+  const boot = makeRamp('#3b2210'); // Sturdy polished patrol boots
+
+  // 1. Curled fluffy shiba/corgi tail wagging behind hip
+  const nubY = 67 + bobY + tailWag;
+  fillEllipse(c, cx - 16, nubY, 6, 5, fur.base);
+  fillEllipse(c, cx - 17, nubY - 2, 4, 3, fur.hi);
+  fillEllipse(c, cx - 19, nubY - 2, 3, 3, '#ffffff');
+  rect(c, cx - 19, nubY + 3, 6, 2, fur.sh);
+
+  // 2. Sturdy legs & laced station patrol boots
+  const drawGuardLeg = (lx: number, dy: number, isFront: boolean) => {
+    const legTop = 75 + dy;
+    const bootTop = 81 + dy;
+    rect(c, lx, legTop, 8, 6, isFront ? pants.base : pants.sh);
+    rect(c, lx + 1, legTop, 3, 5, isFront ? pants.hi : pants.base);
+    rect(c, lx + 1, bootTop - 1, 6, 2, '#ffffff');
+    const bx = lx - 1;
+    rect(c, bx, bootTop, 9, 8, boot.base);
+    rect(c, bx + 8, bootTop + 3, 3, 5, boot.base);
+    rect(c, bx, bootTop, 9, 2, boot.sh);
+    hline(c, bx + 1, bx + 7, bootTop, boot.hi);
+    rect(c, bx + 2, bootTop + 2, 4, 2, boot.hi);
+    hline(c, bx + 5, bx + 7, bootTop + 2, '#fde68a');
+    hline(c, bx + 6, bx + 8, bootTop + 4, '#fde68a');
+    rect(c, bx, bootTop + 7, 11, 2, '#0f172a');
+  };
+  drawGuardLeg(cx - 10 + backLegX, backLegY, false);
+  drawGuardLeg(cx + 2 + frontLegX, frontLegY, true);
+
+  // 3. Broad torso: tailored NAVY station-patrol jacket, snowy ruff, silver whistle & gold epaulettes!
+  const torsoTop = 52 + bobY;
+  const torsoBot = 76 + bobY;
   fillSculptedShape(
     c,
     cx,
@@ -1013,111 +2219,80 @@ function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
     jacket,
     { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
   );
-
-  // Tailored dark-emerald jacket lapel trim & center placket
   rect(c, cx - 2, torsoTop + 2, 2, 16, jacket.sh2);
-  // Flap chest pocket on left jacket breast
+  // Left breast patrol pocket + silver railway badge!
   rect(c, cx - 10, torsoTop + 6, 7, 6, jacket.sh);
   rect(c, cx - 9, torsoTop + 7, 5, 4, jacket.base);
   hline(c, cx - 10, cx - 4, torsoTop + 6, jacket.hi);
-  px(c, cx - 7, torsoTop + 8, '#fde047'); // Tiny brass pocket button
+  rect(c, cx - 8, torsoTop + 8, 3, 2, '#facc15');
 
-  // Gleaming brass buttons down jacket front
+  // Gleaming brass uniform buttons
   for (const by of [torsoTop + 5, torsoTop + 9, torsoTop + 13]) {
     rect(c, cx - 3, by, 2, 2, '#facc15');
     px(c, cx - 3, by, '#fef9c3');
   }
 
-  // PLUSH FLUFFY SNOWY-WHITE CORGI CHEST RUFF billowing out of jacket V-collar!
+  // Snowy chest ruff billowing at collar
   fillSculptedShape(
     c,
     cx + 6,
     torsoTop,
     torsoTop + 15,
-    (t) => {
-      if (t < 0.3) return 7 + t * 5;
-      return Math.max(2, 8.5 * (1 - ((t - 0.3) / 0.7) * 0.72));
-    },
+    (t) => (t < 0.3 ? 7 + t * 5 : Math.max(2, 8.5 * (1 - ((t - 0.3) / 0.7) * 0.72))),
     white,
     { highlightRows: 2, shadowRows: 2, rimLeftHi: false }
   );
-  // Layered fluffy white chest-ruff fur tufts!
   rect(c, cx + 1, torsoTop + 3, 3, 3, '#ffffff');
   rect(c, cx + 10, torsoTop + 4, 4, 4, '#ffffff');
-  rect(c, cx + 12, torsoTop + 6, 3, 3, white.base);
-  rect(c, cx + 4, torsoTop + 12, 4, 3, '#ffffff');
-  px(c, cx + 3, torsoTop + 8, '#cbd5e1'); // Soft fur tuft groove
-  px(c, cx + 9, torsoTop + 10, '#cbd5e1');
-
-  // Crisp angled olive-emerald collar lapels framing the snowy chest ruff
   drawPixelLine(c, cx - 1, torsoTop + 1, cx + 1, torsoTop + 13, 2, jacket.hi);
   drawPixelLine(c, cx + 11, torsoTop + 1, cx + 12, torsoTop + 9, 2, jacket.sh);
 
-  // SILVER COACH WHISTLE ON A LANYARD resting prominently on his chest ruff!
-  drawPixelLine(c, cx + 2, torsoTop + 1, cx + 6, torsoTop + 7, 1, '#64748b'); // Left lanyard cord
-  drawPixelLine(c, cx + 9, torsoTop + 1, cx + 7, torsoTop + 7, 1, '#94a3b8'); // Right lanyard cord
-  // Metallic silver whistle body (crisp pea chamber + spout!)
+  // Silver station whistle on lanyard resting prominently on chest ruff!
+  drawPixelLine(c, cx + 2, torsoTop + 1, cx + 6, torsoTop + 7, 1, '#94a3b8');
+  drawPixelLine(c, cx + 9, torsoTop + 1, cx + 7, torsoTop + 7, 1, '#cbd5e1');
   rect(c, cx + 5, torsoTop + 7, 4, 4, '#94a3b8');
   rect(c, cx + 5, torsoTop + 7, 3, 3, '#e2e8f0');
-  rect(c, cx + 6, torsoTop + 7, 2, 1, '#ffffff'); // Bright metallic glint!
-  rect(c, cx + 9, torsoTop + 8, 3, 2, '#cbd5e1'); // Whistle mouthpiece
-  px(c, cx + 10, torsoTop + 8, '#ffffff');
-  px(c, cx + 7, torsoTop + 9, '#334155'); // Whistle sound-slot detail
+  rect(c, cx + 6, torsoTop + 7, 2, 1, '#ffffff');
+  rect(c, cx + 9, torsoTop + 8, 3, 2, '#cbd5e1');
+  px(c, cx + 7, torsoTop + 9, '#334155');
 
-  // GOLDEN SHOULDER EPAULETTES on BOTH broad shoulders!
-  // Left shoulder epaulette
+  // Golden shoulder epaulettes
   rect(c, cx - 14, torsoTop, 7, 3, '#d97706');
   hline(c, cx - 13, cx - 8, torsoTop, '#fde047');
-  px(c, cx - 13, torsoTop + 1, '#ffffff');
-  px(c, cx - 8, torsoTop + 1, '#fef08a'); // Gold pip
-  // Right shoulder epaulette
   rect(c, cx + 8, torsoTop, 7, 3, '#d97706');
   hline(c, cx + 9, cx + 14, torsoTop, '#fde047');
-  px(c, cx + 10, torsoTop + 1, '#ffffff');
-  px(c, cx + 13, torsoTop + 1, '#fef08a');
 
-  // TAN UTILITY BELT WITH GLEAMING BRASS BUCKLE & HIP POUCH!
+  // Tan utility belt with brass buckle
   const beltY = torsoTop + 16;
   rect(c, cx - 14, beltY, 28, 4, belt.base);
   hline(c, cx - 13, cx + 13, beltY, belt.hi);
   hline(c, cx - 13, cx + 13, beltY + 3, belt.sh2);
-  // Tan utility belt pouch on left hip
   rect(c, cx - 12, beltY, 6, 6, belt.sh);
   rect(c, cx - 11, beltY + 1, 4, 4, belt.hi);
-  px(c, cx - 9, beltY + 3, '#fde047'); // Tiny brass clasp
-  // Square gleaming brass buckle on front-right
+  px(c, cx - 9, beltY + 3, '#fde047');
   rect(c, cx + 1, beltY - 1, 6, 6, '#b45309');
   rect(c, cx + 2, beltY, 4, 4, '#facc15');
   rect(c, cx + 3, beltY + 1, 2, 2, belt.sh2);
-  hline(c, cx + 2, cx + 5, beltY, '#fef9c3'); // Bright brass top shine
+  hline(c, cx + 2, cx + 5, beltY, '#fef9c3');
 
-  // -----------------------------------------------------------------------
-  // 4. STURDY ATHLETIC ARMS & SNOWY-WHITE CORGI PAWS
-  // -----------------------------------------------------------------------
-  // Left (near-side) arm with olive jacket sleeve, gold cuff stripe & snowy paw
+  // 4. Arms & crisp station-guard salute in idle1!
   const lArmX = cx - 17;
   const lArmY = torsoTop + 3 - Math.round(armSwing * 0.5);
   rect(c, lArmX, lArmY, 5, 11, jacket.base);
   rect(c, lArmX, lArmY, 2, 10, jacket.hi);
   rect(c, lArmX + 4, lArmY + 1, 1, 10, jacket.sh);
-  hline(c, lArmX, lArmX + 4, lArmY + 9, '#fde047'); // Gold rank cuff stripe!
-  // Plump snowy-white corgi paw
+  hline(c, lArmX, lArmX + 4, lArmY + 9, '#fde047');
   fillEllipse(c, lArmX + 2, lArmY + 13, 3, 3, '#ffffff');
   rect(c, lArmX, lArmY + 14, 4, 2, white.sh);
 
-  // Right (forward) arm: crisp drill-instructor salute in idle1!
   if (isSalute) {
-    // Upper arm angled smartly outward-up
     drawPixelLine(c, cx + 12, torsoTop + 5, cx + 18, torsoTop - 1, 5, jacket.base);
     drawPixelLine(c, cx + 12, torsoTop + 4, cx + 17, torsoTop - 2, 2, jacket.hi);
-    // Forearm bent crisply up toward officer cap visor!
     drawPixelLine(c, cx + 18, torsoTop - 2, cx + 16, torsoTop - 12, 5, jacket.base);
     drawPixelLine(c, cx + 17, torsoTop - 3, cx + 15, torsoTop - 11, 2, jacket.hi);
-    hline(c, cx + 14, cx + 18, torsoTop - 10, '#fde047'); // Gold rank cuff stripe
-    // Crisp saluting snowy-white corgi paw
+    hline(c, cx + 14, cx + 18, torsoTop - 10, '#fde047');
     rect(c, cx + 12, torsoTop - 15, 6, 4, '#ffffff');
     hline(c, cx + 12, cx + 17, torsoTop - 12, white.sh);
-    px(c, cx + 13, torsoTop - 15, '#ffffff');
   } else {
     const rArmX = cx + 11;
     const rArmY = torsoTop + 3 + Math.round(armSwing * 0.5);
@@ -1129,75 +2304,48 @@ function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
     rect(c, rArmX + 1, rArmY + 14, 4, 2, white.sh);
   }
 
-  // -----------------------------------------------------------------------
-  // 5. HUGE PERKY ROUNDED-TIP CORGI EARS WITH SOFT BLUSH INTERIORS
-  // -----------------------------------------------------------------------
+  // 5. Perky shiba/corgi ears & wide charming head
   const headTop = 29 + bobY;
   const headBot = 52 + bobY;
   const headCx = cx + 1;
 
-  // Left (back) HUGE rounded-tip corgi ear (18px tall, wide & adorably rounded at tip!)
   for (let row = 0; row < 18; row++) {
     const y = headTop - 14 + row;
     const t = row / 17;
-    // Rounded broad corgi ear width profile (soft rounded dome tip, not sharp!)
     const w = Math.round(5 + Math.sin(Math.pow(t, 0.65) * Math.PI * 0.78) * 7.5);
     const x = headCx - 20 + Math.round(t * 5);
     rect(c, x, y, w, 1, row < 3 ? fur.hi : fur.base);
-    px(c, x, y, fur.hi);
-    px(c, x + w - 1, y, fur.sh);
-    // Soft blush-pink inner ear!
     if (row >= 3 && row <= 15 && w >= 6) {
-      const iw = Math.max(3, w - 5);
-      rect(c, x + 3, y, iw, 1, row < 8 ? '#fda4af' : '#fecdd3');
+      rect(c, x + 3, y, Math.max(3, w - 5), 1, row < 8 ? '#fda4af' : '#fecdd3');
     }
   }
-  // Fluffy snowy ear-base tuft
-  rect(c, headCx - 13, headTop - 1, 3, 3, '#fff7ed');
-
-  // Right (front) HUGE rounded-tip corgi ear!
   for (let row = 0; row < 17; row++) {
     const y = headTop - 13 + row;
     const t = row / 16;
     const w = Math.round(4 + Math.sin(Math.pow(t, 0.65) * Math.PI * 0.78) * 6.5);
     const x = headCx + 8 + Math.round((1 - t) * 3);
     rect(c, x, y, w, 1, row < 3 ? fur.hi : fur.base);
-    px(c, x + w - 1, y, fur.sh);
     if (row >= 3 && row <= 14 && w >= 6) {
-      const iw = Math.max(2, w - 4);
-      rect(c, x + 1, y, iw, 1, row < 8 ? '#fda4af' : '#fecdd3');
+      rect(c, x + 1, y, Math.max(2, w - 4), 1, row < 8 ? '#fda4af' : '#fecdd3');
     }
   }
-  rect(c, headCx + 9, headTop - 1, 2, 2, '#fff7ed');
 
-  // -----------------------------------------------------------------------
-  // 6. WIDE ADORABLE CORGI HEAD, WHITE BLAZE, MARO EYEBROW DOTS & MUZZLE
-  // -----------------------------------------------------------------------
   fillSculptedShape(
     c,
     headCx,
     headTop,
     headBot,
     (t) => {
-      // Wide plump corgi head with generous chubby cheeks!
       if (t < 0.3) return 15.5 * (0.64 + (t / 0.3) * 0.28);
       if (t < 0.68) return 15.5 * (0.92 + ((t - 0.3) / 0.38) * 0.12);
-      const u = (t - 0.68) / 0.32;
-      return 15.5 * (1.04 * (1 - u * 0.42));
+      return 15.5 * (1.04 * (1 - ((t - 0.68) / 0.32) * 0.42));
     },
     fur,
     { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
   );
-
-  // Plump golden-ginger lateral cheek tufts
   rect(c, headCx - 17, headTop + 10, 3, 5, fur.base);
-  rect(c, headCx - 18, headTop + 12, 2, 3, fur.hi);
-
-  // Iconic creamy-white corgi forehead blaze running smoothly down between the eyes!
   rect(c, headCx + 1, headTop + 2, 4, 11, '#ffffff');
-  rect(c, headCx + 2, headTop + 1, 2, 2, white.hi);
 
-  // Broad creamy-white corgi lower cheeks & cheerful rounded snout!
   fillSculptedShape(
     c,
     headCx + 2,
@@ -1207,128 +2355,279 @@ function buildCorgiInstructorSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
     white,
     { highlightRows: 1, shadowRows: 2, rimLeftHi: false }
   );
-  // Sturdy friendly rounded corgi muzzle projecting right
   const snoutY = headTop + 12;
   rect(c, headCx + 10, snoutY, 9, 8, '#ffffff');
   rect(c, headCx + 11, snoutY + 7, 7, 2, white.sh);
-  hline(c, headCx + 11, headCx + 17, snoutY, '#ffffff');
-
-  // Broad shiny dark dog button nose!
   rect(c, headCx + 15, snoutY, 4, 4, '#1c1917');
-  rect(c, headCx + 16, snoutY + 4, 2, 1, '#1c1917');
-  rect(c, headCx + 16, snoutY, 2, 1, '#71717a'); // Wet glossy shine
-  px(c, headCx + 16, snoutY + 1, '#a1a1aa');
-
-  // Determined cheerful corgi grin (+ adorable pink tongue during salute idle1!)
+  rect(c, headCx + 16, snoutY, 2, 1, '#71717a');
   hline(c, headCx + 9, headCx + 16, snoutY + 6, '#573014');
-  px(c, headCx + 8, snoutY + 5, '#573014');
-  px(c, headCx + 16, snoutY + 5, '#573014');
   if (isSalute) {
-    rect(c, headCx + 11, snoutY + 7, 4, 3, '#fb7185'); // Cheerful corgi pink tongue!
+    rect(c, headCx + 11, snoutY + 7, 4, 3, '#fb7185');
     rect(c, headCx + 12, snoutY + 7, 2, 1, '#fda4af');
-    px(c, headCx + 12, snoutY + 9, '#e11d48');
   }
 
-  // Expressive determined dark eyes + TINY WHITE MARO EYEBROW DOTS!
   const eyeY = headTop + 9;
-  // Iconic creamy-white maro eyebrow dots perched right above both eyes!
   rect(c, headCx - 5, eyeY - 3, 3, 2, '#fff7ed');
-  px(c, headCx - 4, eyeY - 3, '#ffffff');
   rect(c, headCx + 6, eyeY - 3, 3, 2, '#fff7ed');
-  px(c, headCx + 7, eyeY - 3, '#ffffff');
-
   if (blink) {
-    // Cheerful confident squinting smile arcs
-    hline(c, headCx - 6, headCx - 2, eyeY + 2, '#1c1917');
-    px(c, headCx - 7, eyeY + 3, '#1c1917');
-    px(c, headCx - 1, eyeY + 3, '#1c1917');
-
-    hline(c, headCx + 6, headCx + 9, eyeY + 2, '#1c1917');
-    px(c, headCx + 5, eyeY + 3, '#1c1917');
-    px(c, headCx + 10, eyeY + 3, '#1c1917');
+    hline(c, headCx - 6, headCx - 2, eyeY + 2, NPC_OUTLINE);
+    hline(c, headCx + 6, headCx + 9, eyeY + 2, NPC_OUTLINE);
   } else {
-    // Left (near) sparkling dark corgi eye (4×5px)
     rect(c, headCx - 6, eyeY, 4, 5, '#1c1410');
-    rect(c, headCx - 5, eyeY + 3, 3, 2, '#78350f'); // Warm chestnut iris glow
-    rect(c, headCx - 6, eyeY + 1, 2, 2, '#ffffff'); // Crisp top catchlight
-    px(c, headCx - 3, eyeY + 4, '#fde68a');
-
-    // Right (forward) sparkling dark corgi eye (3×5px)
+    rect(c, headCx - 5, eyeY + 3, 3, 2, '#78350f');
+    rect(c, headCx - 6, eyeY + 1, 2, 2, '#ffffff');
     rect(c, headCx + 6, eyeY, 3, 5, '#1c1410');
     rect(c, headCx + 6, eyeY + 3, 3, 2, '#78350f');
     rect(c, headCx + 6, eyeY + 1, 2, 2, '#ffffff');
   }
-
-  // Rosy enthusiastic cheek blushes
   rect(c, headCx - 9, eyeY + 5, 3, 2, '#fda4af');
   rect(c, headCx + 8, eyeY + 5, 2, 2, '#fda4af');
 
-  // -----------------------------------------------------------------------
-  // 7. CRISP FOREST-GREEN PEAKED OFFICER CAP, GLOSSY VISOR & GOLD STAR!
-  // -----------------------------------------------------------------------
+  // 6. CRISP NAVY PEAKED STATION OFFICER CAP, GOLD STAR BADGE & GLOSSY VISOR!
   const capTop = headTop - 10;
-  // Structured peaked officer cap crown (flared wider at top!)
   fillSculptedShape(
     c,
     headCx,
     capTop,
     capTop + 9,
-    (t) => {
-      if (t < 0.35) return 11.5 + t * 5.5; // Flared crisp officer crown!
-      return 13.4 - ((t - 0.35) / 0.65) * 2.2;
-    },
+    (t) => (t < 0.35 ? 11.5 + t * 5.5 : 13.4 - ((t - 0.35) / 0.65) * 2.2),
     cap,
     { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
   );
-  // Dark-emerald rigid cap band + gleaming gold braid cord
-  rect(c, headCx - 11, capTop + 9, 22, 3, '#022c22');
-  hline(c, headCx - 11, headCx + 10, capTop + 9, '#facc15'); // Gold officer cord
+  rect(c, headCx - 11, capTop + 9, 22, 3, '#0f172a');
+  hline(c, headCx - 11, headCx + 10, capTop + 9, '#facc15');
   hline(c, headCx - 9, headCx + 6, capTop + 9, '#fef08a');
-
-  // Golden star insignia centered on front-right of cap crown!
+  // Gold station emblem star
   rect(c, headCx + 3, capTop + 3, 3, 3, '#facc15');
-  px(c, headCx + 4, capTop + 2, '#fde047'); // Top star point
-  px(c, headCx + 2, capTop + 4, '#fde047'); // Left star point
-  px(c, headCx + 6, capTop + 4, '#fde047'); // Right star point
-  px(c, headCx + 3, capTop + 6, '#eab308'); // Bottom-left point
-  px(c, headCx + 5, capTop + 6, '#eab308'); // Bottom-right point
-  px(c, headCx + 4, capTop + 4, '#ffffff'); // Crisp center gleam!
-
-  // Glossy dark peaked visor projecting smartly forward-right!
+  px(c, headCx + 4, capTop + 2, '#fde047');
+  px(c, headCx + 2, capTop + 4, '#fde047');
+  px(c, headCx + 6, capTop + 4, '#fde047');
+  px(c, headCx + 4, capTop + 4, '#ffffff');
+  // Glossy black peaked visor
   rect(c, headCx + 1, capTop + 11, 15, 2, '#0f172a');
   rect(c, headCx + 4, capTop + 13, 14, 2, '#0f172a');
-  rect(c, headCx + 10, capTop + 14, 9, 1, '#1e293b');
-  // Glossy angled specular sheen across visor!
   hline(c, headCx + 5, headCx + 11, capTop + 12, '#475569');
   hline(c, headCx + 7, headCx + 10, capTop + 12, '#94a3b8');
-  px(c, headCx + 13, capTop + 13, '#64748b');
 
-  const outlined = applyPixelOutline(raw, '#23140e');
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
   npcSpriteCache.set(key, outlined);
   return outlined;
 }
 
-/**
- * Muscular Bear Scrub Master ("🐻 壮熊搓澡师·大熊师傅"): Native 72×96 hi-res pixel sprite facing RIGHT.
- * Burly, tall, broad-shouldered muscular bear physique (visibly taller & much broader than
- * both 阿东 and 旺财!) with warm chestnut-brown 5-tone fur, sculpted chest pecs & fuzzy tan
- * chest tuft, snow-white terrycloth bath towel (`浴巾`) with cobalt-blue onsen stripes wrapped
- * around waist with diagonal fold creases & tucked hip knot, folded white hand towel draped over
- * one broad shoulder, textured pink-and-cream bath scrub mitt (`搓澡巾`) on right paw, cute folded
- * mini onsen towel balanced on top of his jovial round bear head, steam-flushed rosy cheeks,
- * sparkling expressive eyes (with gentle blink), and sturdy hinoki-wood Japanese geta sandals!
- */
+// =========================================================================
+// 8. STATION — LOP-EARED BUNNY NEWSIE ("🐰 垂耳兔报童·雪球")
+// Snowy lop-eared rabbit in tweed newsboy cap, suspenders & canvas newspaper bag
+// =========================================================================
+function buildBunnyNewsieSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `bunny72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
+  const cx = 36;
+  const isHawk = pose === 'idle1';
+  const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
+  const backLegY = pose === 'walk1' ? -3 : pose === 'walk3' ? 1 : 0;
+  const frontLegY = pose === 'walk3' ? -3 : pose === 'walk1' ? 1 : 0;
+  const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
+  const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
+
+  const fur = makeRamp('#f8fafc'); // Snowy plush rabbit coat
+  const tweed = makeRamp('#78553a'); // Warm brown tweed newsboy cap & knickers
+  const shirt = makeRamp('#fef9ef'); // Crisp cream newsie button-up shirt
+  const canvasBag = makeRamp('#d6b98c'); // Canvas newspaper satchel
+  const bow = makeRamp('#dc2626'); // Bright crimson bow tie
+  const shoe = makeRamp('#451a03'); // Vintage oxford newsie shoes
+
+  // 1. Plump snowy cotton-ball bunny puff tail behind hip!
+  fillEllipse(c, cx - 12, 70 + bobY, 5, 5, '#ffffff');
+  fillEllipse(c, cx - 13, 69 + bobY, 3, 3, '#ffffff');
+  rect(c, cx - 15, 73 + bobY, 6, 2, fur.sh);
+
+  // 2. Vintage tweed trousers, white socks & brown oxford shoes
+  const drawBunnyLeg = (lx: number, dy: number, isFront: boolean) => {
+    const legTop = 71 + dy;
+    const sockTop = 79 + dy;
+    const shoeTop = 83 + dy;
+    rect(c, lx, legTop, 6, 9, isFront ? tweed.base : tweed.sh);
+    rect(c, lx + 1, legTop, 2, 8, isFront ? tweed.hi : tweed.base);
+    rect(c, lx + 1, sockTop, 4, 4, '#ffffff'); // Classic knee socks
+    const bx = lx - 1;
+    rect(c, bx, shoeTop, 8, 6, shoe.base);
+    rect(c, bx + 7, shoeTop + 2, 3, 4, shoe.base);
+    rect(c, bx + 2, shoeTop + 1, 4, 2, shoe.hi);
+    rect(c, bx, shoeTop + 5, 10, 1, '#1c0f06');
+  };
+  drawBunnyLeg(cx - 7 + backLegX, backLegY, false);
+  drawBunnyLeg(cx + 2 + frontLegX, frontLegY, true);
+
+  // 3. Torso: cream newsie shirt, red bow tie, leather SUSPENDERS & CANVAS NEWSPAPER BAG!
+  const torsoTop = 49 + bobY;
+  const torsoBot = 72 + bobY;
+  fillSculptedShape(c, cx, torsoTop, torsoBot, (t) => 9.5 + t * 0.6, shirt, {
+    highlightRows: 2,
+    shadowRows: 2,
+    rimLeftHi: true,
+  });
+  // Vintage brown tweed trousers waist
+  rect(c, cx - 10, torsoTop + 14, 20, 9, tweed.base);
+  hline(c, cx - 9, cx + 9, torsoTop + 14, tweed.hi);
+  rect(c, cx - 9, torsoTop + 21, 18, 2, tweed.sh);
+
+  // Twin vertical leather SUSPENDERS (`背带`) with gleaming brass clips!
+  rect(c, cx - 6, torsoTop + 1, 2, 14, '#7c2d12');
+  rect(c, cx - 6, torsoTop + 1, 1, 13, '#b45309');
+  rect(c, cx + 4, torsoTop + 1, 2, 14, '#7c2d12');
+  rect(c, cx + 4, torsoTop + 1, 1, 13, '#b45309');
+  rect(c, cx - 6, torsoTop + 14, 2, 2, '#facc15');
+  rect(c, cx + 4, torsoTop + 14, 2, 2, '#facc15');
+
+  // Bright crimson newsie bow tie at collar!
+  rect(c, cx - 4, torsoTop + 1, 3, 3, bow.base);
+  rect(c, cx + 1, torsoTop + 1, 3, 3, bow.base);
+  rect(c, cx - 1, torsoTop + 1, 2, 3, bow.hi);
+  px(c, cx - 3, torsoTop + 1, bow.hi2);
+
+  // Slung CANVAS NEWSPAPER BAG (`帆布报童袋`) stuffed with rolled newspapers!
+  drawPixelLine(c, cx - 8, torsoTop + 2, cx + 7, torsoTop + 15, 2, canvasBag.sh);
+  // Rolled crisp white pixel newspapers peeking out of bag!
+  rect(c, cx + 4, torsoTop + 10, 4, 6, '#ffffff');
+  hline(c, cx + 5, cx + 7, torsoTop + 11, '#64748b'); // Newspaper headline ink lines
+  hline(c, cx + 5, cx + 7, torsoTop + 13, '#94a3b8');
+  rect(c, cx + 9, torsoTop + 11, 4, 5, '#f1f5f9');
+  hline(c, cx + 10, cx + 12, torsoTop + 12, '#64748b');
+  // Canvas satchel body
+  rect(c, cx + 3, torsoTop + 14, 11, 9, canvasBag.sh);
+  rect(c, cx + 4, torsoTop + 15, 9, 7, canvasBag.base);
+  hline(c, cx + 3, cx + 13, torsoTop + 14, canvasBag.hi2);
+  rect(c, cx + 7, torsoTop + 18, 3, 2, '#78350f');
+
+  // 4. Arms & snowy bunny paws (+ raising rolled "EXTRA!" newspaper in idle1!)
+  const lArmX = cx - 12;
+  const lArmY = torsoTop + 2 - Math.round(armSwing * 0.5);
+  rect(c, lArmX, lArmY, 4, 8, shirt.base);
+  rect(c, lArmX, lArmY, 2, 7, '#ffffff');
+  rect(c, lArmX, lArmY + 8, 4, 5, '#ffffff');
+  fillEllipse(c, lArmX + 2, lArmY + 13, 3, 3, '#ffffff');
+
+  if (isHawk) {
+    // Enthusiastically raises a rolled morning newspaper ("号外！号外！")!
+    drawPixelLine(c, cx + 8, torsoTop + 4, cx + 14, torsoTop - 1, 4, shirt.base);
+    drawPixelLine(c, cx + 14, torsoTop - 1, cx + 17, torsoTop - 7, 4, '#ffffff');
+    fillEllipse(c, cx + 18, torsoTop - 8, 3, 3, '#ffffff');
+    // Rolled white newspaper with crisp black ink lines & red ribbon tie!
+    drawPixelLine(c, cx + 16, torsoTop - 6, cx + 24, torsoTop - 16, 4, '#ffffff');
+    drawPixelLine(c, cx + 17, torsoTop - 8, cx + 23, torsoTop - 15, 1, '#64748b');
+    rect(c, cx + 19, torsoTop - 11, 3, 2, '#dc2626'); // Red paper tie
+  } else {
+    const rArmX = cx + 8;
+    const rArmY = torsoTop + 2 + Math.round(armSwing * 0.5);
+    rect(c, rArmX, rArmY, 4, 8, shirt.base);
+    rect(c, rArmX, rArmY, 2, 7, '#ffffff');
+    rect(c, rArmX + 1, rArmY + 8, 4, 5, '#ffffff');
+    fillEllipse(c, rArmX + 3, rArmY + 13, 3, 3, '#ffffff');
+  }
+
+  // 5. Snowy round bunny head + SIGNATURE LONG DROOPING LOP EARS (`垂耳`)!
+  const headTop = 26 + bobY;
+  const headBot = 48 + bobY;
+  const headCx = cx + 1;
+
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      const dome = Math.sin(t * Math.PI);
+      return 13.5 * (0.6 + dome * 0.43);
+    },
+    fur,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+
+  // Cute pink Y-shaped bunny nose, rosy cheeks & sparkling warm-amber eyes
+  const snoutY = headTop + 13;
+  rect(c, headCx + 8, snoutY, 3, 2, '#fb7185');
+  px(c, headCx + 9, snoutY + 2, '#f43f5e');
+  px(c, headCx + 8, snoutY + 4, '#7c2d12');
+  px(c, headCx + 9, snoutY + 3, '#7c2d12');
+  px(c, headCx + 10, snoutY + 4, '#7c2d12');
+  if (isHawk) {
+    rect(c, headCx + 8, snoutY + 4, 4, 3, '#fb7185'); // Excited calling mouth!
+  }
+
+  const eyeY = headTop + 9;
+  if (blink) {
+    hline(c, headCx - 4, headCx, eyeY + 2, NPC_OUTLINE);
+    hline(c, headCx + 6, headCx + 9, eyeY + 2, NPC_OUTLINE);
+  } else {
+    rect(c, headCx - 4, eyeY, 4, 5, '#29150c');
+    rect(c, headCx - 3, eyeY + 3, 3, 2, '#d97706');
+    rect(c, headCx - 4, eyeY + 1, 2, 2, '#ffffff');
+    rect(c, headCx + 6, eyeY, 3, 5, '#29150c');
+    rect(c, headCx + 6, eyeY + 3, 3, 2, '#d97706');
+    rect(c, headCx + 6, eyeY + 1, 2, 2, '#ffffff');
+  }
+  rect(c, headCx - 7, eyeY + 5, 3, 2, '#fda4af');
+  rect(c, headCx + 8, eyeY + 5, 2, 2, '#fda4af');
+
+  // SIGNATURE LONG FLOPPY LOP-BUNNY EARS hanging gracefully past cheeks to shoulders!
+  // Left (near-side) plush drooping lop ear with soft blush-pink inner-ear edge
+  fillSculptedShape(
+    c,
+    headCx - 13,
+    headTop + 4,
+    headTop + 26,
+    (t) => 3.5 + Math.sin(t * Math.PI * 0.85) * 2.4,
+    fur,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  rect(c, headCx - 12, headTop + 10, 2, 12, '#fecdd3'); // Soft blush inner ear peek
+  // Right (far-side) drooping lop ear tucked behind forward cheek
+  fillSculptedShape(
+    c,
+    headCx + 14,
+    headTop + 5,
+    headTop + 22,
+    (t) => 2.5 + Math.sin(t * Math.PI * 0.85) * 1.8,
+    fur,
+    { highlightRows: 1, shadowRows: 2, rimLeftHi: false }
+  );
+  rect(c, headCx + 13, headTop + 10, 1, 8, '#fecdd3');
+
+  // 6. VINTAGE BROWN TWEED NEWSBOY FLAT CAP (`粗花呢报童帽`)!
+  const capY = headTop - 7;
+  fillEllipse(c, headCx - 1, capY + 6, 15, 6, tweed.base);
+  fillEllipse(c, headCx - 2, capY + 4, 12, 3, tweed.hi);
+  // Tweed herringbone speckles
+  for (let tx = -10; tx <= 8; tx += 4) {
+    px(c, headCx + tx, capY + 5, tweed.hi2);
+    px(c, headCx + tx + 2, capY + 7, tweed.sh2);
+  }
+  // Top cap button
+  rect(c, headCx - 1, capY - 1, 3, 2, tweed.sh2);
+  // Crisp short tweed peak visor pointing right
+  rect(c, headCx + 3, capY + 10, 13, 2, tweed.sh2);
+  rect(c, headCx + 6, capY + 11, 11, 2, '#451a03');
+  hline(c, headCx + 6, headCx + 14, capY + 10, tweed.hi);
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  npcSpriteCache.set(key, outlined);
+  return outlined;
+}
+
+// =========================================================================
+// 9. HOTSPRING — BEAR SCRUB MASTER ("🐻 壮熊搓澡师·大熊师傅")
+// Broad-shouldered brown bear in spa headband, mini head towel, white wrap towel & scrub mitt
+// =========================================================================
 function buildBearScrubMasterSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
   const key = `bear72_${pose}_${blink ? 'b' : 'o'}`;
   const cached = npcSpriteCache.get(key);
   if (cached) return cached;
 
-  const raw = document.createElement('canvas');
-  raw.width = NPC_SPRITE_W;
-  raw.height = NPC_SPRITE_H;
-  const c = raw.getContext('2d')!;
-  c.imageSmoothingEnabled = false;
-
+  const [raw, c] = createRawSpriteCanvas();
   const cx = 36;
   const isFlexScrub = pose === 'idle1';
   const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
@@ -1338,69 +2637,46 @@ function buildBearScrubMasterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
   const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
   const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
 
-  // 5-tone hue-shifted palettes
-  const fur = makeRamp('#7c3f1d'); // Rich warm chestnut-brown bear fur
-  const tan = makeRamp('#e9c297'); // Plush creamy-tan snout, chest tuft & inner ears
-  const towel = makeRamp('#f1f5f9'); // Crisp snow-white terrycloth bath towel
-  const stripe = makeRamp('#2563eb'); // Classic cobalt-blue Japanese onsen stripes
-  const mitt = makeRamp('#f472b6'); // Textured rosy-pink bath scrub mitt (搓澡巾)
-  const wood = makeRamp('#b45309'); // Warm hinoki-cedar wooden geta sandals
+  const fur = makeRamp('#7c3f1d');
+  const tan = makeRamp('#e9c297');
+  const towel = makeRamp('#f1f5f9');
+  const stripe = makeRamp('#2563eb');
+  const mitt = makeRamp('#f472b6');
+  const wood = makeRamp('#b45309');
 
-  // -----------------------------------------------------------------------
-  // 1. PLUSH ROUND BEAR POM TAIL (peeking subtly behind towel on back-left)
-  // -----------------------------------------------------------------------
+  // 1. Round bear pom tail
   fillEllipse(c, cx - 16, 67 + bobY, 4, 4, fur.sh);
   fillEllipse(c, cx - 17, 66 + bobY, 3, 2, fur.base);
   px(c, cx - 18, 65 + bobY, fur.hi);
 
-  // -----------------------------------------------------------------------
-  // 2. STURDY FURRY BEAR LEGS & WOODEN JAPANESE GETA BATH SANDALS (下駄)
-  // -----------------------------------------------------------------------
+  // 2. Sturdy bear legs & hinoki wooden geta sandals
   const drawBearLeg = (lx: number, dy: number, isFront: boolean) => {
     const legTop = 73 + dy;
     const footY = 82 + dy;
-    // Thick muscular furry bear calves
     rect(c, lx, legTop, 8, 10, isFront ? fur.base : fur.sh);
     rect(c, lx + 1, legTop, 3, 9, isFront ? fur.hi : fur.base);
     rect(c, lx + 7, legTop, 1, 9, fur.sh2);
 
-    // Padded brown bear foot resting atop wooden hinoki geta sandal
     const bx = lx - 1;
     rect(c, bx, footY, 10, 4, fur.base);
     rect(c, bx + 2, footY, 6, 2, fur.hi);
-    // Cute bear toe nails / pads
     px(c, bx + 9, footY + 1, tan.base);
-    px(c, bx + 9, footY + 3, tan.sh);
-    // Classic cobalt-blue cloth hanao thong strap across bear foot
     drawPixelLine(c, bx + 3, footY + 2, bx + 8, footY, 2, stripe.base);
-    px(c, bx + 6, footY, stripe.hi2);
-
-    // Hinoki-cedar wooden geta platform + twin dark stilts (ends at y = 89 -> outline y = 90)
     rect(c, bx - 1, footY + 4, 12, 2, wood.base);
     hline(c, bx - 1, bx + 9, footY + 4, wood.hi2);
-    hline(c, bx - 1, bx + 10, footY + 5, wood.sh);
-    // Twin wooden geta ha (teeth stilts)
     rect(c, bx + 1, footY + 6, 3, 2, '#5c2d0c');
     rect(c, bx + 7, footY + 6, 3, 2, '#5c2d0c');
-    px(c, bx + 1, footY + 6, wood.base);
-    px(c, bx + 7, footY + 6, wood.base);
   };
-
   drawBearLeg(cx - 10 + backLegX, backLegY, false);
   drawBearLeg(cx + 2 + frontLegX, frontLegY, true);
 
-  // -----------------------------------------------------------------------
-  // 3. MASSIVE BROAD-SHOULDERED MUSCULAR BEAR TORSO (SCULPTED PECS & TUFT)
-  // -----------------------------------------------------------------------
+  // 3. Broad-shouldered muscular bear torso
   const torsoTop = 40 + bobY;
   const waistY = 59 + bobY;
-
-  // Thick muscular bear neck & trapezius muscles
   rect(c, cx - 9, torsoTop - 3, 18, 5, fur.base);
   hline(c, cx - 8, cx + 7, torsoTop - 3, fur.hi);
-  rect(c, cx - 6, torsoTop - 3, 12, 2, fur.sh2); // Chin cast shadow
+  rect(c, cx - 6, torsoTop - 3, 12, 2, fur.sh2);
 
-  // Broad muscular V-tapered bear upper torso (shoulderHalfW = 16.5 — visibly huge!)
   fillSculptedShape(
     c,
     cx,
@@ -1410,290 +2686,787 @@ function buildBearScrubMasterSprite(pose: NpcPose, blink: boolean): HTMLCanvasEl
     fur,
     { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
   );
-
-  // Sculpted broad muscular pectoral contours (left & right pecs!)
-  // Left (near) broad pec
   fillEllipse(c, cx - 6, torsoTop + 8, 6, 4, fur.hi);
   hline(c, cx - 10, cx - 3, torsoTop + 5, fur.hi2);
-  hline(c, cx - 11, cx - 2, torsoTop + 12, fur.sh2); // Crisp under-pec muscle line
-  // Right (forward) broad pec
+  hline(c, cx - 11, cx - 2, torsoTop + 12, fur.sh2);
   fillEllipse(c, cx + 6, torsoTop + 8, 6, 4, fur.base);
   hline(c, cx + 3, cx + 9, torsoTop + 5, fur.hi);
   hline(c, cx + 2, cx + 11, torsoTop + 12, fur.sh2);
-  // Subtle sternum centerline crease & athletic ab definition above towel
   rect(c, cx, torsoTop + 6, 1, 7, fur.sh);
-  hline(c, cx - 5, cx + 5, torsoTop + 16, fur.sh);
 
-  // Plush creamy-tan fuzzy bear chest tuft curving across center chest!
+  // Creamy-tan fuzzy chest tuft
   fillSculptedShape(
     c,
     cx + 1,
     torsoTop + 3,
     torsoTop + 15,
-    (t) => {
-      if (t < 0.35) return 5.5 + t * 5;
-      return Math.max(2, 7.2 * (1 - ((t - 0.35) / 0.65) * 0.72));
-    },
+    (t) => (t < 0.35 ? 5.5 + t * 5 : Math.max(2, 7.2 * (1 - ((t - 0.35) / 0.65) * 0.72))),
     tan,
     { highlightRows: 2, shadowRows: 2, rimLeftHi: false }
   );
-  // Fluffy jagged chest-fur tuft highlights
   rect(c, cx - 3, torsoTop + 4, 2, 3, tan.hi2);
   rect(c, cx + 3, torsoTop + 5, 3, 2, tan.hi);
-  px(c, cx + 1, torsoTop + 10, tan.sh);
-  px(c, cx - 2, torsoTop + 9, tan.sh);
 
-  // -----------------------------------------------------------------------
-  // 4. SIGNATURE SNOW-WHITE WRAPPED BATH TOWEL (`浴巾`) WITH COBALT STRIPES
-  // -----------------------------------------------------------------------
+  // 4. White wrapped bath towel with cobalt onsen stripes
   const towelTop = waistY;
   const towelBot = 76 + bobY;
-
-  // Main wrapped terrycloth bath towel silhouette around waist & hips
-  fillSculptedShape(
-    c,
-    cx,
-    towelTop,
-    towelBot,
-    (t) => 14.8 + t * 1.0,
-    towel,
-    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
-  );
-
-  // Plush thick rolled top waistband of towel (`y = towelTop..towelTop + 3`)
+  fillSculptedShape(c, cx, towelTop, towelBot, (t) => 14.8 + t * 1.0, towel, {
+    highlightRows: 2,
+    shadowRows: 2,
+    rimLeftHi: true,
+  });
   rect(c, cx - 15, towelTop, 30, 3, '#ffffff');
-  hline(c, cx - 14, cx + 14, towelTop + 3, '#cbd5e1'); // Under-roll shadow crease
-  hline(c, cx - 14, cx + 13, towelTop + 2, '#e2e8f0');
-
-  // Classic Japanese onsen DOUBLE COBALT-BLUE horizontal stripes!
-  // Upper stripe band
+  hline(c, cx - 14, cx + 14, towelTop + 3, '#cbd5e1');
   rect(c, cx - 15, towelTop + 5, 30, 2, stripe.base);
   hline(c, cx - 13, cx + 8, towelTop + 5, stripe.hi);
-  rect(c, cx + 11, towelTop + 5, 4, 2, stripe.sh);
-  // Lower double hem stripe band
   rect(c, cx - 16, towelBot - 4, 32, 2, stripe.base);
   hline(c, cx - 14, cx + 9, towelBot - 4, stripe.hi);
-  rect(c, cx + 11, towelBot - 4, 5, 2, stripe.sh);
-  hline(c, cx - 15, cx + 14, towelBot - 1, '#94a3b8'); // Crisp terrycloth bottom hem shadow
-
-  // Diagonal layered fabric fold creases & overlapping front-right hip flap!
   drawPixelLine(c, cx - 11, towelTop + 4, cx - 4, towelBot - 2, 1, '#cbd5e1');
-  drawPixelLine(c, cx - 3, towelTop + 6, cx + 2, towelBot - 2, 1, '#e2e8f0');
-  // Overlapping vertical tucked towel flap seam on right hip
   rect(c, cx + 5, towelTop + 3, 2, towelBot - towelTop - 3, '#cbd5e1');
-  rect(c, cx + 6, towelTop + 3, 1, towelBot - towelTop - 3, '#94a3b8');
-  // Plump tucked knotted hip fold at front-right waist!
   rect(c, cx + 4, towelTop - 1, 6, 5, '#ffffff');
-  rect(c, cx + 5, towelTop + 3, 5, 3, '#e2e8f0');
-  hline(c, cx + 4, cx + 9, towelTop + 4, '#94a3b8');
-  rect(c, cx + 6, towelTop + 1, 3, 1, stripe.base); // Tiny blue stripe peeking in tuck knot!
+  rect(c, cx + 6, towelTop + 1, 3, 1, stripe.base);
 
-  // -----------------------------------------------------------------------
-  // 5. FOLDED WHITE HAND TOWEL DRAPED OVER BROAD LEFT SHOULDER
-  // -----------------------------------------------------------------------
+  // 5. Shoulder hand towel
   rect(c, cx - 16, torsoTop - 1, 8, 17, '#ffffff');
-  rect(c, cx - 15, torsoTop, 5, 14, '#f8fafc');
-  rect(c, cx - 9, torsoTop, 2, 16, '#cbd5e1'); // Soft fold edge shadow
-  // Matching cobalt-blue end stripe & cute terrycloth fringe pixels
+  rect(c, cx - 9, torsoTop, 2, 16, '#cbd5e1');
   rect(c, cx - 16, torsoTop + 12, 8, 2, stripe.base);
-  hline(c, cx - 15, cx - 10, torsoTop + 12, stripe.hi);
-  px(c, cx - 15, torsoTop + 16, '#cbd5e1');
-  px(c, cx - 12, torsoTop + 16, '#cbd5e1');
-  px(c, cx - 9, torsoTop + 16, '#94a3b8');
 
-  // -----------------------------------------------------------------------
-  // 6. THICK MUSCULAR BEAR ARMS + TEXTURED ROSY BATH SCRUB MITT (`搓澡巾`)!
-  // -----------------------------------------------------------------------
-  // Left (near-side) thick muscular bear arm swinging steadily
+  // 6. Muscular bear arms + bath scrub mitt
   const lArmX = cx - 22;
   const lArmY = torsoTop + 3 - Math.round(armSwing * 0.5);
-  // Broad muscular deltoid & bicep
   fillEllipse(c, lArmX + 4, lArmY + 3, 4, 4, fur.base);
-  fillEllipse(c, lArmX + 3, lArmY + 1, 3, 2, fur.hi);
   rect(c, lArmX, lArmY + 4, 7, 13, fur.base);
   rect(c, lArmX + 1, lArmY + 4, 2, 11, fur.hi);
-  rect(c, lArmX + 6, lArmY + 5, 1, 11, fur.sh2);
-  // Strong rounded bear paw
   fillEllipse(c, lArmX + 3, lArmY + 18, 4, 3, fur.sh);
-  rect(c, lArmX + 1, lArmY + 16, 4, 3, fur.base);
-  px(c, lArmX + 1, lArmY + 19, tan.base);
-  px(c, lArmX + 3, lArmY + 20, tan.base);
 
-  // Right (forward) thick muscular arm wearing the TEXTURED BATH SCRUB MITT (`搓澡巾`)!
   if (isFlexScrub) {
-    // Hearty proud flex raising his bath scrub mitt with sparkling soap bubbles!
     fillEllipse(c, cx + 16, torsoTop + 6, 4, 4, fur.base);
-    fillEllipse(c, cx + 15, torsoTop + 4, 3, 2, fur.hi);
-    // Thick muscular bicep curving outward
     drawPixelLine(c, cx + 15, torsoTop + 7, cx + 21, torsoTop + 4, 6, fur.base);
-    drawPixelLine(c, cx + 15, torsoTop + 5, cx + 20, torsoTop + 2, 2, fur.hi);
-    // Forearm raised briskly upward
     drawPixelLine(c, cx + 21, torsoTop + 4, cx + 20, torsoTop - 5, 5, fur.base);
-    drawPixelLine(c, cx + 19, torsoTop + 3, cx + 18, torsoTop - 4, 2, fur.hi);
-    // White elastic cuff of bath scrub mitt
     rect(c, cx + 17, torsoTop - 6, 7, 2, '#ffffff');
-    hline(c, cx + 17, cx + 23, torsoTop - 5, '#cbd5e1');
-    // Textured rosy-pink & cream bath scrub mitt (`搓澡巾`)!
     rect(c, cx + 16, torsoTop - 13, 8, 7, mitt.base);
     rect(c, cx + 17, torsoTop - 14, 6, 2, mitt.hi);
-    rect(c, cx + 15, torsoTop - 10, 2, 3, mitt.base); // Mitt thumb
-    // Woven crisscross scrub-cloth texture pixels!
+    rect(c, cx + 15, torsoTop - 10, 2, 3, mitt.base);
     px(c, cx + 18, torsoTop - 12, '#fbcfe8');
-    px(c, cx + 21, torsoTop - 12, '#fbcfe8');
-    px(c, cx + 19, torsoTop - 10, '#fbcfe8');
-    px(c, cx + 22, torsoTop - 10, '#db2777');
-    px(c, cx + 18, torsoTop - 8, '#db2777');
-    px(c, cx + 21, torsoTop - 8, '#fbcfe8');
-    // Two sparkling pixel soap bubbles floating by the scrub mitt!
+    px(c, cx + 21, torsoTop - 10, '#db2777');
     rect(c, cx + 24, torsoTop - 16, 3, 3, '#bae6fd');
     px(c, cx + 24, torsoTop - 16, '#ffffff');
-    rect(c, cx + 26, torsoTop - 11, 2, 2, '#e0f2fe');
   } else {
     const rArmX = cx + 14;
     const rArmY = torsoTop + 3 + Math.round(armSwing * 0.5);
     fillEllipse(c, rArmX + 2, rArmY + 3, 4, 4, fur.base);
-    fillEllipse(c, rArmX + 2, rArmY + 1, 3, 2, fur.hi);
     rect(c, rArmX, rArmY + 4, 7, 10, fur.base);
     rect(c, rArmX + 1, rArmY + 4, 2, 9, fur.hi);
-    rect(c, rArmX + 6, rArmY + 5, 1, 9, fur.sh2);
-    // White elastic cuff + rosy-pink textured bath scrub mitt (`搓澡巾`) on right paw!
     rect(c, rArmX, rArmY + 13, 7, 2, '#ffffff');
-    hline(c, rArmX, rArmX + 6, rArmY + 14, '#cbd5e1');
     rect(c, rArmX, rArmY + 15, 8, 7, mitt.base);
     rect(c, rArmX + 1, rArmY + 15, 6, 2, mitt.hi);
-    rect(c, rArmX + 7, rArmY + 17, 2, 3, mitt.base); // Mitt thumb
-    rect(c, rArmX + 1, rArmY + 21, 6, 1, mitt.sh);
-    // Crisscross scrub-cloth texture pixels
+    rect(c, rArmX + 7, rArmY + 17, 2, 3, mitt.base);
     px(c, rArmX + 2, rArmY + 16, '#fbcfe8');
-    px(c, rArmX + 5, rArmY + 16, '#fbcfe8');
-    px(c, rArmX + 3, rArmY + 18, '#db2777');
-    px(c, rArmX + 6, rArmY + 18, '#fbcfe8');
-    px(c, rArmX + 2, rArmY + 20, '#db2777');
-    px(c, rArmX + 5, rArmY + 20, '#db2777');
+    px(c, rArmX + 5, rArmY + 18, '#db2777');
   }
 
-  // -----------------------------------------------------------------------
-  // 7. PLUSH CUPPED BEAR EARS & WIDE JOVIAL ROUND BEAR HEAD
-  // -----------------------------------------------------------------------
+  // 7. Round bear ears, jovial head, twisted SPA HEADBAND & folded mini head towel!
   const headTop = 17 + bobY;
   const headBot = 40 + bobY;
   const headCx = cx + 1;
 
-  // Plush cupped round bear ears on upper corners
-  // Left (back) bear ear
   fillEllipse(c, headCx - 13, headTop + 3, 5, 5, fur.base);
-  fillEllipse(c, headCx - 14, headTop + 1, 3, 2, fur.hi);
   fillEllipse(c, headCx - 12, headTop + 4, 3, 3, tan.base);
-  px(c, headCx - 12, headTop + 4, tan.sh);
-  // Right (front) bear ear
   fillEllipse(c, headCx + 11, headTop + 3, 5, 5, fur.base);
-  fillEllipse(c, headCx + 10, headTop + 1, 3, 2, fur.hi);
   fillEllipse(c, headCx + 11, headTop + 4, 3, 3, tan.base);
-  px(c, headCx + 11, headTop + 4, tan.sh);
 
-  // Wide jovial round sculpted bear head!
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => 15.5 * (0.56 + Math.sin(t * Math.PI) * 0.46),
+    fur,
+    { highlightRows: 3, shadowRows: 3, rimLeftHi: true }
+  );
+  rect(c, headCx - 17, headTop + 12, 3, 5, fur.base);
+
+  const snoutY = headTop + 10;
+  fillEllipse(c, headCx + 9, snoutY + 5, 8, 6, tan.base);
+  fillEllipse(c, headCx + 10, snoutY + 3, 6, 3, tan.hi2);
+  rect(c, headCx + 12, snoutY + 1, 6, 4, '#29150c');
+  rect(c, headCx + 13, snoutY + 1, 3, 1, '#78523d');
+  if (isFlexScrub) {
+    hline(c, headCx + 7, headCx + 15, snoutY + 7, '#451a03');
+    rect(c, headCx + 9, snoutY + 8, 5, 3, '#fb7185');
+    hline(c, headCx + 9, headCx + 13, snoutY + 8, '#ffffff');
+  } else {
+    hline(c, headCx + 8, headCx + 15, snoutY + 7, '#451a03');
+    px(c, headCx + 7, snoutY + 6, '#451a03');
+    px(c, headCx + 16, snoutY + 6, '#451a03');
+  }
+
+  const eyeY = headTop + 8;
+  rect(c, headCx - 6, eyeY - 3, 5, 2, fur.sh2);
+  rect(c, headCx + 5, eyeY - 3, 4, 2, fur.sh2);
+  if (blink || isFlexScrub) {
+    hline(c, headCx - 6, headCx - 2, eyeY + 1, '#1c120c');
+    hline(c, headCx + 5, headCx + 8, eyeY + 1, '#1c120c');
+  } else {
+    rect(c, headCx - 6, eyeY, 4, 4, '#1c120c');
+    rect(c, headCx - 5, eyeY + 2, 3, 2, '#78350f');
+    rect(c, headCx - 6, eyeY, 2, 2, '#ffffff');
+    rect(c, headCx + 5, eyeY, 3, 4, '#1c120c');
+    rect(c, headCx + 5, eyeY + 2, 3, 2, '#78350f');
+    rect(c, headCx + 5, eyeY, 2, 2, '#ffffff');
+  }
+  rect(c, headCx - 9, eyeY + 5, 4, 2, '#fb7185');
+  rect(c, headCx + 7, eyeY + 5, 3, 2, '#fb7185');
+
+  // Twisted white-and-cobalt Japanese SPA HEADBAND (`温泉鉢巻`) across brow!
+  rect(c, headCx - 13, headTop + 2, 26, 3, '#ffffff');
+  hline(c, headCx - 12, headCx + 11, headTop + 4, '#cbd5e1');
+  for (let hx = -10; hx <= 8; hx += 5) {
+    rect(c, headCx + hx, headTop + 2, 2, 3, stripe.base);
+  }
+  // Trailing spa headband knot tails on back-left!
+  rect(c, headCx - 17, headTop + 2, 4, 3, '#ffffff');
+  rect(c, headCx - 19, headTop + 4, 3, 3, stripe.base);
+
+  // Cute folded mini onsen towel balanced atop head!
+  const htY = headTop - 6;
+  rect(c, headCx - 7, htY + 1, 14, 6, '#ffffff');
+  hline(c, headCx - 6, headCx + 5, htY, '#ffffff');
+  hline(c, headCx - 7, headCx + 6, htY + 3, '#cbd5e1');
+  rect(c, headCx + 3, htY + 1, 2, 2, stripe.base);
+  rect(c, headCx + 3, htY + 4, 2, 2, stripe.sh);
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  npcSpriteCache.set(key, outlined);
+  return outlined;
+}
+
+// =========================================================================
+// 10. HOTSPRING — RED FOX OKAMI ("🦊 温泉女将·红叶")
+// Graceful crimson-kimono fox hostess with gold obi sash, sakura hairpin & folding fan
+// =========================================================================
+function buildRedfoxOkamiSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `okami72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
+  const cx = 37;
+  const isFan = pose === 'idle1';
+  const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
+  const tailSway = pose === 'walk1' || pose === 'idle1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const backLegY = pose === 'walk1' ? -2 : pose === 'walk3' ? 1 : 0;
+  const frontLegY = pose === 'walk3' ? -2 : pose === 'walk1' ? 1 : 0;
+  const backLegX = pose === 'walk1' ? -1 : pose === 'walk3' ? 1 : 0;
+  const frontLegX = pose === 'walk3' ? -1 : pose === 'walk1' ? 1 : 0;
+
+  const fur = makeRamp('#dc4a1c'); // Autumn-maple russet red-fox fur
+  const cream = makeRamp('#fff7ed'); // Snowy cream cheeks & tail tip
+  const kimono = makeRamp('#be123c'); // Graceful crimson Japanese kimono
+  const obi = makeRamp('#eab308'); // Gleaming gold brocade obi sash
+  const sakura = makeRamp('#f9a8d4'); // Sakura hairpin & kimono blossom accents
+
+  // 1. Lush graceful autumn-fox plume tail sweeping behind kimono!
+  const ty = 66 + bobY + tailSway;
+  fillEllipse(c, cx - 15, 69 + bobY, 10, 6, fur.base);
+  fillEllipse(c, cx - 22, ty - 1, 10, 7, fur.base);
+  fillEllipse(c, cx - 20, ty - 5, 7, 3, fur.hi);
+  fillEllipse(c, cx - 28, ty - 5, 5, 6, cream.base);
+  fillEllipse(c, cx - 30, ty - 8, 3, 3, '#ffffff');
+  rect(c, cx - 24, ty - 7, 3, 2, cream.base);
+  rect(c, cx - 24, ty - 3, 3, 2, cream.sh);
+
+  // 2. White tabi socks & crimson-strapped zori sandals peeking beneath kimono hem!
+  const drawZoriFoot = (lx: number, dy: number) => {
+    const footY = 82 + dy;
+    rect(c, lx, footY, 6, 4, '#ffffff'); // White tabi sock
+    rect(c, lx + 1, footY + 3, 4, 1, '#e2e8f0');
+    rect(c, lx - 1, footY + 4, 9, 3, '#d6b98c'); // Woven straw zori sole
+    hline(c, lx - 1, lx + 7, footY + 6, '#78350f');
+    rect(c, lx + 3, footY + 2, 3, 2, '#be123c'); // Crimson hanao strap
+  };
+  drawZoriFoot(cx - 6 + backLegX, backLegY);
+  drawZoriFoot(cx + 2 + frontLegX, frontLegY);
+
+  // 3. Flowing CRIMSON KIMONO (`绯红和服`) with gold brocade OBI SASH (`金织腰带`)!
+  const torsoTop = 46 + bobY;
+  const hemBot = 83 + bobY;
+  // Slender fox throat
+  rect(c, cx - 3, torsoTop - 3, 6, 4, cream.base);
+
+  // Ornate gold obi bow (`太鼓结`) peeking behind back on left!
+  rect(c, cx - 15, torsoTop + 10, 7, 9, obi.sh);
+  rect(c, cx - 14, torsoTop + 11, 5, 7, obi.base);
+  hline(c, cx - 14, cx - 10, torsoTop + 11, obi.hi2);
+  rect(c, cx - 13, torsoTop + 18, 4, 4, obi.sh2);
+
+  // Flowing full-length crimson kimono silhouette
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop,
+    hemBot,
+    (t) => 8.6 + t * 2.8,
+    kimono,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Crisp snowy-white overlapping Y-shaped kimono under-collar (`白半襟`)!
+  drawPixelLine(c, cx - 5, torsoTop, cx + 2, torsoTop + 10, 2, '#ffffff');
+  drawPixelLine(c, cx + 6, torsoTop, cx + 1, torsoTop + 9, 2, '#f8fafc');
+  // Delicate pink sakura blossom petals embroidered on lower kimono skirt!
+  rect(c, cx - 6, torsoTop + 23, 3, 3, sakura.base);
+  px(c, cx - 5, torsoTop + 24, '#fef08a');
+  rect(c, cx + 3, torsoTop + 28, 3, 3, sakura.hi);
+  px(c, cx + 4, torsoTop + 29, '#fef08a');
+  rect(c, cx - 2, torsoTop + 32, 2, 2, '#fbcfe8');
+  // Gold embroidered bottom kimono hem border
+  hline(c, cx - 10, cx + 10, hemBot - 2, '#facc15');
+  hline(c, cx - 10, cx + 10, hemBot - 1, kimono.sh2);
+
+  // WIDE GLEAMING GOLD BROCADE OBI SASH (`金织腰带`) around waist!
+  const obiY = torsoTop + 11;
+  rect(c, cx - 10, obiY, 20, 8, obi.base);
+  hline(c, cx - 9, cx + 8, obiY, obi.hi2);
+  hline(c, cx - 9, cx + 9, obiY + 7, obi.sh2);
+  // Brocade diamond highlights along obi
+  for (let ox = -6; ox <= 6; ox += 4) {
+    px(c, cx + ox, obiY + 2, '#fef9c3');
+    px(c, cx + ox + 2, obiY + 5, obi.sh);
+  }
+  // Crimson-and-gold knotted obijime cord centered on obi!
+  hline(c, cx - 10, cx + 9, obiY + 4, '#9f1239');
+  rect(c, cx, obiY + 3, 4, 3, '#fde047');
+  px(c, cx + 1, obiY + 4, '#ffffff');
+
+  // 4. Graceful draped kimono furisode sleeves (+ folding sakura fan in idle1!)
+  // Left draped sleeve
+  rect(c, cx - 13, torsoTop + 2, 5, 16, kimono.base);
+  rect(c, cx - 13, torsoTop + 2, 2, 14, kimono.hi);
+  hline(c, cx - 13, cx - 9, torsoTop + 17, '#facc15'); // Gold sleeve hem
+  rect(c, cx - 11, torsoTop + 14, 3, 3, cream.base); // Dainty paw tucked gracefully
+
+  if (isFan) {
+    // Gracefully raises an open GOLD-AND-SAKURA FOLDING FAN (`和风折扇`)!
+    drawPixelLine(c, cx + 8, torsoTop + 5, cx + 14, torsoTop + 1, 5, kimono.base);
+    rect(c, cx + 10, torsoTop + 4, 5, 7, kimono.sh); // Hanging sleeve drape
+    fillEllipse(c, cx + 15, torsoTop, 2, 2, cream.base);
+    // Open semicircular Japanese gold-and-sakura fan!
+    fillEllipse(c, cx + 19, torsoTop - 6, 7, 5, '#fef08a');
+    fillEllipse(c, cx + 19, torsoTop - 7, 6, 3, '#f9a8d4');
+    rect(c, cx + 15, torsoTop - 5, 8, 3, '#facc15');
+    drawPixelLine(c, cx + 15, torsoTop - 1, cx + 19, torsoTop - 8, 1, '#92400e'); // Fan ribs
+    drawPixelLine(c, cx + 15, torsoTop - 1, cx + 24, torsoTop - 6, 1, '#92400e');
+    px(c, cx + 20, torsoTop - 8, '#be123c'); // Crimson sakura accent on fan
+  } else {
+    rect(c, cx + 8, torsoTop + 2, 5, 15, kimono.base);
+    rect(c, cx + 8, torsoTop + 2, 2, 13, kimono.hi);
+    hline(c, cx + 8, cx + 12, torsoTop + 16, '#facc15');
+    rect(c, cx + 10, torsoTop + 13, 3, 3, cream.base);
+  }
+
+  // 5. Tall elegant fox ears + BLOOMING SAKURA HAIRPIN (`樱花发簪`) with dangling pearl tassel!
+  const headTop = 21 + bobY;
+  const headBot = 44 + bobY;
+  const headCx = cx + 1;
+
+  for (let row = 0; row < 16; row++) {
+    const y = headTop - 14 + row;
+    const w = Math.max(2, Math.round(2 + (row / 15) * 9));
+    const lx = headCx - 13 + Math.round((row / 15) * 3);
+    rect(c, lx, y, w, 1, row < 4 ? '#1e293b' : fur.base);
+    if (row >= 6 && w >= 5) rect(c, lx + 2, y, w - 4, 1, '#ffffff');
+    const rx = headCx + 4 + Math.round((1 - row / 15) * 3);
+    rect(c, rx, y, Math.max(2, w - 1), 1, row < 4 ? '#1e293b' : fur.base);
+    if (row >= 6 && w >= 5) rect(c, rx + 1, y, w - 4, 1, '#ffffff');
+  }
+
+  // Graceful V-shaped vixen head
   fillSculptedShape(
     c,
     headCx,
     headTop,
     headBot,
     (t) => {
-      const dome = Math.sin(t * Math.PI);
-      return 15.5 * (0.56 + dome * 0.46);
+      if (t < 0.3) return 12.6 * (0.58 + (t / 0.3) * 0.32);
+      if (t < 0.62) return 12.6 * (0.9 + ((t - 0.3) / 0.32) * 0.14);
+      return 12.6 * (1.04 * (1 - ((t - 0.62) / 0.38) * 0.7));
     },
     fur,
-    { highlightRows: 3, shadowRows: 3, rimLeftHi: true }
+    { highlightRows: 3, shadowRows: 2, rimLeftHi: true }
   );
+  // Soft snowy cheeks & slender smiling vixen muzzle
+  rect(c, headCx - 16, headTop + 12, 8, 4, cream.base);
+  rect(c, headCx - 17, headTop + 13, 4, 2, '#ffffff');
+  fillSculptedShape(
+    c,
+    headCx + 1,
+    headTop + 14,
+    headBot,
+    (t) => Math.max(3, 11.8 * (1 - t * 0.65)),
+    cream,
+    { highlightRows: 1, shadowRows: 2, rimLeftHi: false }
+  );
+  const snoutY = headTop + 12;
+  rect(c, headCx + 7, snoutY, 9, 3, fur.base);
+  rect(c, headCx + 6, snoutY + 3, 12, 4, '#ffffff');
+  rect(c, headCx + 16, snoutY + 1, 3, 3, '#1c1917');
+  px(c, headCx + 16, snoutY + 1, '#78716c');
+  // Warm serene hostess smile with subtle crimson lip tint
+  hline(c, headCx + 9, headCx + 14, snoutY + 6, '#9f1239');
+  px(c, headCx + 8, snoutY + 5, '#9f1239');
+  px(c, headCx + 15, snoutY + 5, '#9f1239');
 
-  // Soft lateral bear cheek fur tufts
-  rect(c, headCx - 17, headTop + 12, 3, 5, fur.base);
-  rect(c, headCx - 18, headTop + 14, 2, 3, fur.hi);
-
-  // Prominent warm creamy-tan rounded bear snout projecting right!
-  const snoutY = headTop + 10;
-  fillEllipse(c, headCx + 9, snoutY + 5, 8, 6, tan.base);
-  fillEllipse(c, headCx + 10, snoutY + 3, 6, 3, tan.hi2);
-  rect(c, headCx + 5, snoutY + 9, 10, 2, tan.sh);
-
-  // Large glossy dark-chocolate bear button nose!
-  rect(c, headCx + 12, snoutY + 1, 6, 4, '#29150c');
-  rect(c, headCx + 13, snoutY + 5, 4, 1, '#29150c');
-  rect(c, headCx + 13, snoutY + 1, 3, 1, '#78523d'); // Wet glossy nose shine
-  px(c, headCx + 14, snoutY + 2, '#a8836b');
-
-  // Hearty warm friendly bear smile (joyful big grin during idle1!)
-  if (isFlexScrub) {
-    hline(c, headCx + 7, headCx + 15, snoutY + 7, '#451a03');
-    rect(c, headCx + 9, snoutY + 8, 5, 3, '#fb7185'); // Hearty laughing smile!
-    hline(c, headCx + 9, headCx + 13, snoutY + 8, '#ffffff');
-    px(c, headCx + 6, snoutY + 6, '#451a03');
+  // Serene expressive golden-amber eyes with graceful lashes
+  const eyeY = headTop + 9;
+  if (blink || isFan) {
+    // Graceful smiling crescent eyes (`◡ ◡`) when fanning!
+    hline(c, headCx - 5, headCx - 1, eyeY + 2, NPC_OUTLINE);
+    px(c, headCx - 6, eyeY + 1, NPC_OUTLINE);
+    hline(c, headCx + 5, headCx + 8, eyeY + 2, NPC_OUTLINE);
+    px(c, headCx + 9, eyeY + 1, NPC_OUTLINE);
   } else {
-    hline(c, headCx + 8, headCx + 15, snoutY + 7, '#451a03');
-    px(c, headCx + 7, snoutY + 6, '#451a03');
-    px(c, headCx + 16, snoutY + 6, '#451a03');
-    px(c, headCx + 14, snoutY + 6, '#451a03'); // Nose-to-mouth philtrum line
+    rect(c, headCx - 5, eyeY, 4, 5, '#1c120c');
+    hline(c, headCx - 7, headCx - 1, eyeY, '#1c120c'); // Winged eyelash!
+    rect(c, headCx - 4, eyeY + 3, 3, 2, '#f59e0b');
+    rect(c, headCx - 5, eyeY + 1, 2, 2, '#ffffff');
+    rect(c, headCx + 5, eyeY, 3, 5, '#1c120c');
+    hline(c, headCx + 5, headCx + 9, eyeY, '#1c120c');
+    rect(c, headCx + 5, eyeY + 3, 3, 2, '#f59e0b');
+    rect(c, headCx + 5, eyeY + 1, 2, 2, '#ffffff');
+  }
+  rect(c, headCx - 8, eyeY + 5, 3, 2, '#fda4af');
+  rect(c, headCx + 7, eyeY + 5, 2, 2, '#fda4af');
+
+  // BLOOMING PINK SAKURA HAIRPIN (`樱花发簪`) with dangling gold/pearl kanzashi tassel!
+  const pinX = headCx - 9;
+  const pinY = headTop + 1;
+  drawPixelLine(c, pinX - 4, pinY - 3, pinX + 4, pinY + 3, 1, '#facc15'); // Gold pin shaft
+  rect(c, pinX - 2, pinY - 2, 5, 5, '#f472b6'); // Sakura blossom
+  px(c, pinX, pinY - 3, '#fbcfe8');
+  px(c, pinX - 3, pinY, '#fbcfe8');
+  px(c, pinX, pinY, '#fef08a'); // Golden pollen center
+  // Dangling sakura kanzashi tassel beside ear!
+  px(c, pinX - 4, pinY + 3, '#ffffff');
+  px(c, pinX - 5, pinY + 5, '#f9a8d4');
+  px(c, pinX - 5, pinY + 7, '#facc15');
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  npcSpriteCache.set(key, outlined);
+  return outlined;
+}
+
+// =========================================================================
+// 11. MARKET — RACCOON GACHA KEEPER ("🦝 扭蛋店长·叮当")
+// Masked raccoon with ringed tail in purple-gold starry vest holding a golden capsule
+// =========================================================================
+function buildRaccoonGachaSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `raccoon72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
+  const cx = 37;
+  const isTossCapsule = pose === 'idle1';
+  const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
+  const tailSway = pose === 'walk1' || pose === 'idle1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const backLegY = pose === 'walk1' ? -2 : pose === 'walk3' ? 1 : 0;
+  const frontLegY = pose === 'walk3' ? -2 : pose === 'walk1' ? 1 : 0;
+  const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
+  const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
+
+  const fur = makeRamp('#78716c'); // Plush silver-taupe raccoon coat
+  const dark = makeRamp('#27272a'); // Bandit mask & tail rings
+  const vest = makeRamp('#6d28d9'); // Royal-purple starry showman vest
+  const shirt = makeRamp('#ffffff'); // Crisp white market shirt
+  const pants = makeRamp('#312e81'); // Deep indigo trousers
+  const boot = makeRamp('#4c1d95'); // Purple-gold trimmed market boots
+
+  // 1. SIGNATURE BUSHY RINGED RACCOON TAIL (`环纹浣熊尾`)!
+  const ty = 65 + bobY + tailSway;
+  fillEllipse(c, cx - 15, 68 + bobY, 10, 6, fur.base);
+  fillEllipse(c, cx - 22, ty - 2, 10, 7, fur.base);
+  fillEllipse(c, cx - 26, ty - 6, 7, 6, dark.base); // Dark tail tip!
+  // Crisp alternating charcoal-black raccoon tail rings!
+  rect(c, cx - 15, ty - 2, 3, 10, dark.base);
+  rect(c, cx - 21, ty - 7, 3, 11, dark.base);
+  rect(c, cx - 27, ty - 10, 3, 9, dark.sh2);
+  // Silvery highlights between the rings
+  rect(c, cx - 18, ty - 5, 3, 3, fur.hi2);
+  rect(c, cx - 24, ty - 8, 3, 3, fur.hi2);
+
+  // 2. Indigo trousers & gold-buckled market boots
+  const drawRaccoonLeg = (lx: number, dy: number, isFront: boolean) => {
+    const legTop = 71 + dy;
+    const bootTop = 81 + dy;
+    rect(c, lx, legTop, 6, 11, isFront ? pants.base : pants.sh);
+    rect(c, lx + 1, legTop, 2, 10, isFront ? pants.hi : pants.base);
+    const bx = lx - 1;
+    rect(c, bx, bootTop, 8, 8, boot.base);
+    rect(c, bx + 7, bootTop + 3, 3, 5, boot.base);
+    hline(c, bx, bx + 7, bootTop, '#facc15'); // Gold boot cuff trim!
+    rect(c, bx + 2, bootTop + 2, 4, 2, boot.hi);
+    rect(c, bx, bootTop + 7, 10, 2, '#1e1b4b');
+  };
+  drawRaccoonLeg(cx - 7 + backLegX, backLegY, false);
+  drawRaccoonLeg(cx + 2 + frontLegX, frontLegY, true);
+
+  // 3. Torso: white shirt + PURPLE-GOLD STARRY VEST (`紫金星空马甲`) + gold bowtie!
+  const torsoTop = 48 + bobY;
+  const torsoBot = 72 + bobY;
+  fillSculptedShape(c, cx, torsoTop, torsoBot, (t) => 10.2 + Math.sin(t * Math.PI) * 1.0, vest, {
+    highlightRows: 2,
+    shadowRows: 2,
+    rimLeftHi: true,
+  });
+  // White shirt V-neck peeking at top
+  rect(c, cx - 3, torsoTop, 7, 6, '#ffffff');
+  // Gold embroidered vest trim along lapels & bottom hem
+  drawPixelLine(c, cx - 4, torsoTop, cx + 1, torsoTop + 7, 1, '#facc15');
+  drawPixelLine(c, cx + 4, torsoTop, cx + 1, torsoTop + 7, 1, '#facc15');
+  hline(c, cx - 9, cx + 9, torsoBot - 1, '#facc15');
+  // Twinkling gold pixel stars woven into the royal-purple vest!
+  px(c, cx - 6, torsoTop + 8, '#fde047');
+  px(c, cx - 7, torsoTop + 15, '#fef08a');
+  px(c, cx + 6, torsoTop + 11, '#fde047');
+  px(c, cx + 5, torsoTop + 18, '#fef08a');
+  px(c, cx - 2, torsoTop + 19, '#facc15');
+  // Gold vest buttons down center
+  rect(c, cx, torsoTop + 9, 2, 2, '#facc15');
+  rect(c, cx, torsoTop + 14, 2, 2, '#facc15');
+  // Gleaming golden showman bowtie!
+  rect(c, cx - 4, torsoTop + 1, 3, 3, '#facc15');
+  rect(c, cx + 2, torsoTop + 1, 3, 3, '#facc15');
+  rect(c, cx - 1, torsoTop + 1, 3, 3, '#fef08a');
+
+  // 4. Arms + GLEAMING GOLDEN GACHA CAPSULE (`金色扭蛋`) held in right paw!
+  const lArmX = cx - 13;
+  const lArmY = torsoTop + 2 - Math.round(armSwing * 0.5);
+  rect(c, lArmX, lArmY, 4, 8, shirt.base);
+  rect(c, lArmX, lArmY + 8, 4, 5, dark.base); // Dark raccoon paws
+  fillEllipse(c, lArmX + 2, lArmY + 13, 3, 3, dark.sh);
+
+  if (isTossCapsule) {
+    // Proudly presents a sparkling GOLDEN GACHA CAPSULE raised high!
+    drawPixelLine(c, cx + 9, torsoTop + 4, cx + 15, torsoTop - 1, 4, shirt.base);
+    drawPixelLine(c, cx + 15, torsoTop - 1, cx + 18, torsoTop - 6, 4, dark.base);
+    // Gleaming two-tone golden & pearl gacha capsule!
+    fillEllipse(c, cx + 20, torsoTop - 11, 5, 5, '#eab308');
+    fillEllipse(c, cx + 20, torsoTop - 13, 4, 3, '#fef08a');
+    rect(c, cx + 16, torsoTop - 10, 9, 4, '#ffffff'); // Lower pearl half
+    hline(c, cx + 15, cx + 24, torsoTop - 11, '#b45309'); // Capsule equator seam
+    px(c, cx + 18, torsoTop - 14, '#ffffff'); // Specular shine!
+    // Little pixel sparkles around the golden capsule!
+    px(c, cx + 26, torsoTop - 16, '#fef08a');
+    px(c, cx + 14, torsoTop - 17, '#facc15');
+  } else {
+    const rArmX = cx + 9;
+    const rArmY = torsoTop + 2 + Math.round(armSwing * 0.5);
+    rect(c, rArmX, rArmY, 4, 8, shirt.base);
+    rect(c, rArmX + 1, rArmY + 8, 4, 4, dark.base);
+    // Golden gacha capsule cradled in right paw even while strolling!
+    fillEllipse(c, rArmX + 6, rArmY + 11, 4, 4, '#eab308');
+    rect(c, rArmX + 3, rArmY + 12, 7, 3, '#ffffff');
+    hline(c, rArmX + 2, rArmX + 9, rArmY + 11, '#b45309');
+    px(c, rArmX + 4, rArmY + 9, '#ffffff');
   }
 
-  // Expressive sparkling bear eyes + thick warm friendly brows!
+  // 5. Rounded raccoon ears, fluffy silver-grey head & ICONIC DARK BANDIT MASK!
+  const headTop = 24 + bobY;
+  const headBot = 47 + bobY;
+  const headCx = cx + 1;
+
+  // Rounded dark-backed, white-rimmed raccoon ears!
+  fillEllipse(c, headCx - 12, headTop + 1, 5, 5, dark.base);
+  fillEllipse(c, headCx - 12, headTop + 1, 3, 3, '#f1f5f9');
+  fillEllipse(c, headCx + 10, headTop + 1, 5, 5, dark.base);
+  fillEllipse(c, headCx + 10, headTop + 1, 3, 3, '#f1f5f9');
+
+  // Wide fluffy raccoon head (cheek-flared diamond shape!)
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      if (t < 0.35) return 14.2 * (0.62 + (t / 0.35) * 0.32);
+      if (t < 0.65) return 14.2 * (0.94 + ((t - 0.35) / 0.3) * 0.14);
+      return 14.2 * (1.08 * (1 - ((t - 0.65) / 0.35) * 0.58));
+    },
+    fur,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Crisp snowy-white cheek flares & brow arcs framing the bandit mask!
+  rect(c, headCx - 16, headTop + 11, 7, 5, '#f8fafc');
+  rect(c, headCx - 7, headTop + 5, 16, 2, '#f8fafc');
+
+  // ICONIC CHARCOAL-BLACK RACCOON BANDIT EYE MASK!
+  fillEllipse(c, headCx - 4, headTop + 10, 6, 4, dark.sh2);
+  fillEllipse(c, headCx + 7, headTop + 10, 5, 4, dark.sh2);
+  rect(c, headCx - 2, headTop + 8, 7, 4, dark.base);
+
+  // Cute pointed white-and-silver raccoon snout with glossy black button nose & sly grin!
+  const snoutY = headTop + 13;
+  fillEllipse(c, headCx + 7, snoutY + 3, 7, 4, '#f8fafc');
+  rect(c, headCx + 13, snoutY, 4, 3, '#09090b');
+  px(c, headCx + 14, snoutY, '#71717a');
+  hline(c, headCx + 7, headCx + 13, snoutY + 5, '#3f3f46');
+  px(c, headCx + 6, snoutY + 4, '#3f3f46');
+  px(c, headCx + 14, snoutY + 4, '#3f3f46');
+
+  // Bright sparkling amber-gold eyes popping crisply inside the dark raccoon mask!
   const eyeY = headTop + 8;
-  // Thick reassuring bear eyebrows
-  rect(c, headCx - 6, eyeY - 3, 5, 2, fur.sh2);
-  rect(c, headCx + 5, eyeY - 3, 4, 2, fur.sh2);
-
-  if (blink || isFlexScrub) {
-    // Hearty warm laughing/blinking closed-eye arcs (^ ^)
-    hline(c, headCx - 6, headCx - 2, eyeY + 1, '#1c120c');
-    px(c, headCx - 7, eyeY + 2, '#1c120c');
-    px(c, headCx - 1, eyeY + 2, '#1c120c');
-
-    hline(c, headCx + 5, headCx + 8, eyeY + 1, '#1c120c');
-    px(c, headCx + 4, eyeY + 2, '#1c120c');
-    px(c, headCx + 9, eyeY + 2, '#1c120c');
+  if (blink) {
+    hline(c, headCx - 6, headCx - 2, eyeY + 2, '#fef08a');
+    hline(c, headCx + 5, headCx + 8, eyeY + 2, '#fef08a');
   } else {
-    // Left (near) sparkling dark bear eye
-    rect(c, headCx - 6, eyeY, 4, 4, '#1c120c');
-    rect(c, headCx - 5, eyeY + 2, 3, 2, '#78350f');
-    rect(c, headCx - 6, eyeY, 2, 2, '#ffffff'); // Bright catchlight
-    // Right (forward) sparkling dark bear eye
-    rect(c, headCx + 5, eyeY, 3, 4, '#1c120c');
-    rect(c, headCx + 5, eyeY + 2, 3, 2, '#78350f');
-    rect(c, headCx + 5, eyeY, 2, 2, '#ffffff');
+    rect(c, headCx - 6, eyeY, 4, 5, '#09090b');
+    rect(c, headCx - 5, eyeY + 2, 3, 3, '#facc15');
+    rect(c, headCx - 6, eyeY + 1, 2, 2, '#ffffff');
+    rect(c, headCx + 5, eyeY, 3, 5, '#09090b');
+    rect(c, headCx + 5, eyeY + 2, 3, 3, '#facc15');
+    rect(c, headCx + 5, eyeY + 1, 2, 2, '#ffffff');
   }
 
-  // Warm steam-flushed rosy bathhouse cheeks!
-  rect(c, headCx - 9, eyeY + 5, 4, 2, '#fb7185');
-  px(c, headCx - 8, eyeY + 5, '#fda4af');
-  rect(c, headCx + 7, eyeY + 5, 3, 2, '#fb7185');
-  px(c, headCx + 8, eyeY + 5, '#fda4af');
+  // Jaunty miniature purple-and-gold starry showman top-hat clip tilted on brow!
+  rect(c, headCx - 5, headTop - 5, 11, 6, vest.base);
+  hline(c, headCx - 4, headCx + 4, headTop - 5, vest.hi2);
+  rect(c, headCx - 7, headTop, 15, 2, vest.sh2);
+  hline(c, headCx - 5, headCx + 5, headTop - 1, '#facc15'); // Gold hatband
+  px(c, headCx, headTop - 3, '#fef08a'); // Tiny star emblem
 
-  // -----------------------------------------------------------------------
-  // 8. CUTE FOLDED WHITE MINI ONSEN TOWEL BALANCED ON TOP OF HIS HEAD!
-  // -----------------------------------------------------------------------
-  const htY = headTop - 6;
-  // Folded fluffy snow-white mini bath towel resting snugly between bear ears
-  rect(c, headCx - 7, htY + 1, 14, 6, '#ffffff');
-  hline(c, headCx - 6, headCx + 5, htY, '#ffffff'); // Rounded top terrycloth puff
-  hline(c, headCx - 7, headCx + 6, htY + 3, '#cbd5e1'); // Layered middle fold crease!
-  hline(c, headCx - 7, headCx + 6, htY + 6, '#94a3b8'); // Bottom cast shadow onto crown
-  // Matching cobalt-blue mini onsen stripe accent on towel edge
-  rect(c, headCx + 3, htY + 1, 2, 2, stripe.base);
-  rect(c, headCx + 3, htY + 4, 2, 2, stripe.sh);
-  // Subtle rising hot-spring steam wisp pixels above head towel when flexing!
-  if (isFlexScrub) {
-    px(c, headCx - 3, htY - 2, '#e0f2fe');
-    px(c, headCx - 2, htY - 4, '#ffffff');
-    px(c, headCx + 4, htY - 3, '#e0f2fe');
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  npcSpriteCache.set(key, outlined);
+  return outlined;
+}
+
+// =========================================================================
+// 12. MARKET — SNOW LEOPARD GAMER ("🐆 电玩少年·零度")
+// Pale-silver spotted snow leopard with cyan neon headphones & cyber hoodie
+// =========================================================================
+function buildSnowleopardGamerSprite(pose: NpcPose, blink: boolean): HTMLCanvasElement {
+  const key = `leopard72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = npcSpriteCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawSpriteCanvas();
+  const cx = 37;
+  const isPlay = pose === 'idle1';
+  const bobY = pose === 'walk1' || pose === 'walk3' ? -2 : 0;
+  const tailSway = pose === 'walk1' || pose === 'idle1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const backLegY = pose === 'walk1' ? -3 : pose === 'walk3' ? 1 : 0;
+  const frontLegY = pose === 'walk3' ? -3 : pose === 'walk1' ? 1 : 0;
+  const backLegX = pose === 'walk1' ? -2 : pose === 'walk3' ? 2 : 0;
+  const frontLegX = pose === 'walk3' ? -2 : pose === 'walk1' ? 2 : 0;
+  const armSwing = pose === 'walk1' ? 2 : pose === 'walk3' ? -2 : 0;
+
+  const fur = makeRamp('#e2e8f0'); // Cool pale-silver snow leopard coat
+  const spot = '#475569'; // Charcoal snow-leopard rosette spots
+  const hoodie = makeRamp('#1e293b'); // Sleek dark-slate cyber streetwear hoodie
+  const neon = '#22d3ee'; // Electric cyan neon trim (zero shadowBlur!)
+  const neonHi = '#a5f3fc';
+  const pants = makeRamp('#334155'); // Techwear cargo joggers
+  const sneaker = makeRamp('#f8fafc'); // Chunky white-and-cyan cyber sneakers
+
+  // 1. EXTRA-LONG ULTRA-FLUFFY SPOTTED SNOW LEOPARD TAIL curling stylishly behind!
+  const ty = 64 + bobY + tailSway;
+  drawPixelLine(c, cx - 8, 69 + bobY, cx - 22, ty + 4, 7, fur.base);
+  drawPixelLine(c, cx - 22, ty + 4, cx - 30, ty - 7, 7, fur.base);
+  fillEllipse(c, cx - 29, ty - 11, 5, 5, '#ffffff'); // Plush snowy tail puff tip
+  // Cool charcoal snow-leopard rosette spots along the long fluffy tail!
+  rect(c, cx - 16, ty + 3, 3, 2, spot);
+  rect(c, cx - 23, ty + 2, 3, 3, spot);
+  rect(c, cx - 28, ty - 3, 3, 2, spot);
+  rect(c, cx - 30, ty - 9, 2, 2, spot);
+  rect(c, cx - 20, ty + 1, 2, 2, '#ffffff');
+
+  // 2. Techwear cargo joggers & chunky cyan-trimmed cyber sneakers
+  const drawGamerLeg = (lx: number, dy: number, isFront: boolean) => {
+    const legTop = 70 + dy;
+    const shoeTop = 81 + dy;
+    rect(c, lx, legTop, 6, 12, isFront ? pants.base : pants.sh);
+    rect(c, lx + 1, legTop, 2, 11, isFront ? pants.hi : pants.base);
+    rect(c, lx + 4, legTop + 3, 2, 4, neon); // Cyan techwear side-stripe!
+    // Chunky white & cyan neon streetwear sneakers
+    const bx = lx - 1;
+    rect(c, bx, shoeTop, 8, 8, sneaker.base);
+    rect(c, bx + 7, shoeTop + 3, 4, 5, sneaker.base);
+    hline(c, bx, bx + 10, shoeTop + 6, neon); // Glowing cyan sole accent!
+    hline(c, bx, bx + 10, shoeTop + 7, '#0f172a');
+    rect(c, bx + 2, shoeTop + 2, 4, 2, '#0284c7');
+  };
+  drawGamerLeg(cx - 7 + backLegX, backLegY, false);
+  drawGamerLeg(cx + 1 + frontLegX, frontLegY, true);
+
+  // 3. Sleek dark-slate CYBER STREETWEAR HOODIE (`赛博连帽卫衣`) with cyan neon seams!
+  const torsoTop = 47 + bobY;
+  const torsoBot = 71 + bobY;
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop,
+    torsoBot,
+    (t) => 10.6 + Math.sin(t * Math.PI) * 1.0,
+    hoodie,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Draped cyber hood collar framing neck
+  rect(c, cx - 9, torsoTop - 1, 18, 4, hoodie.hi);
+  hline(c, cx - 8, cx + 7, torsoTop - 1, neon);
+  // Glowing cyan hoodie drawstrings!
+  rect(c, cx - 2, torsoTop + 3, 1, 7, neonHi);
+  rect(c, cx + 3, torsoTop + 3, 1, 7, neonHi);
+  // Crisp cyan pixel-gamepad emblem on hoodie chest!
+  rect(c, cx - 4, torsoTop + 9, 9, 5, '#0f172a');
+  hline(c, cx - 4, cx + 4, torsoTop + 9, neon);
+  px(c, cx - 2, torsoTop + 11, neonHi); // D-pad pixel
+  px(c, cx + 2, torsoTop + 11, '#f472b6'); // Pink arcade button pixel
+  px(c, cx + 3, torsoTop + 12, neonHi); // Cyan arcade button pixel
+  // Front kangaroo hoodie pocket with cyan piping
+  rect(c, cx - 7, torsoTop + 16, 15, 6, hoodie.sh);
+  hline(c, cx - 7, cx + 7, torsoTop + 16, neon);
+  hline(c, cx - 9, cx + 9, torsoBot - 1, hoodie.sh2);
+
+  // 4. Cyber hoodie sleeves, fingerless gamer gloves & retro pixel handheld in idle1!
+  const lArmX = cx - 14;
+  const lArmY = torsoTop + 2 - Math.round(armSwing * 0.5);
+  rect(c, lArmX, lArmY, 5, 11, hoodie.base);
+  rect(c, lArmX, lArmY, 2, 10, hoodie.hi);
+  rect(c, lArmX, lArmY + 2, 1, 8, neon); // Cyan sleeve neon stripe!
+  rect(c, lArmX, lArmY + 11, 4, 3, '#0f172a'); // Fingerless gamer glove
+  fillEllipse(c, lArmX + 2, lArmY + 14, 3, 2, fur.base);
+
+  if (isPlay) {
+    // Raises a glowing retro pixel handheld console ("GG!")!
+    drawPixelLine(c, cx + 9, torsoTop + 4, cx + 15, torsoTop, 5, hoodie.base);
+    drawPixelLine(c, cx + 15, torsoTop, cx + 18, torsoTop - 5, 4, hoodie.hi);
+    fillEllipse(c, cx + 18, torsoTop - 6, 3, 3, fur.base);
+    // Retro pixel handheld console with glowing cyan screen!
+    rect(c, cx + 17, torsoTop - 15, 9, 10, '#334155');
+    rect(c, cx + 18, torsoTop - 14, 7, 5, neon); // Glowing cyan game screen
+    rect(c, cx + 19, torsoTop - 13, 5, 3, neonHi);
+    px(c, cx + 21, torsoTop - 12, '#0284c7');
+    px(c, cx + 19, torsoTop - 7, '#f8fafc'); // D-pad
+    px(c, cx + 23, torsoTop - 7, '#f472b6'); // Action button
+    px(c, cx + 24, torsoTop - 8, '#facc15');
+  } else {
+    const rArmX = cx + 9;
+    const rArmY = torsoTop + 2 + Math.round(armSwing * 0.5);
+    rect(c, rArmX, rArmY, 5, 11, hoodie.base);
+    rect(c, rArmX, rArmY, 2, 10, hoodie.hi);
+    rect(c, rArmX + 4, rArmY + 2, 1, 8, neon);
+    rect(c, rArmX + 1, rArmY + 11, 4, 3, '#0f172a');
+    fillEllipse(c, rArmX + 3, rArmY + 14, 3, 2, fur.base);
   }
 
-  const outlined = applyPixelOutline(raw, '#23140e');
+  // 5. Rounded snow leopard ears, pale-silver spotted head & CYAN NEON HEADPHONES!
+  const headTop = 23 + bobY;
+  const headBot = 46 + bobY;
+  const headCx = cx + 1;
+
+  // Rounded small pale-silver snow-leopard ears with dark outer rims!
+  fillEllipse(c, headCx - 11, headTop, 4, 4, fur.base);
+  rect(c, headCx - 14, headTop - 3, 4, 2, spot);
+  fillEllipse(c, headCx - 11, headTop + 1, 2, 2, '#fecdd3');
+  fillEllipse(c, headCx + 10, headTop, 4, 4, fur.base);
+  rect(c, headCx + 9, headTop - 3, 4, 2, spot);
+  fillEllipse(c, headCx + 10, headTop + 1, 2, 2, '#fecdd3');
+
+  // Sleek athletic snow-leopard feline head
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      if (t < 0.32) return 13.6 * (0.62 + (t / 0.32) * 0.3);
+      if (t < 0.68) return 13.6 * (0.92 + ((t - 0.32) / 0.36) * 0.12);
+      return 13.6 * (1.04 * (1 - ((t - 0.68) / 0.32) * 0.52));
+    },
+    fur,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Subtle charcoal snow-leopard spots on forehead & cheeks!
+  rect(c, headCx - 5, headTop + 3, 2, 2, spot);
+  rect(c, headCx + 3, headTop + 2, 2, 2, spot);
+  px(c, headCx, headTop + 5, spot);
+  rect(c, headCx - 10, headTop + 14, 2, 2, spot);
+  px(c, headCx - 8, headTop + 17, spot);
+  // Stylish swept frost-white feline hair fringe
+  rect(c, headCx - 4, headTop - 2, 9, 4, '#ffffff');
+  px(c, headCx + 4, headTop + 1, neon); // Tiny cyan cyber hair clip!
+
+  // Snow-leopard muzzle, dark feline nose & cool confident smirk!
+  const snoutY = headTop + 13;
+  fillEllipse(c, headCx + 7, snoutY + 3, 7, 4, '#ffffff');
+  rect(c, headCx + 11, snoutY, 4, 2, '#334155');
+  px(c, headCx + 12, snoutY + 2, '#1e293b');
+  hline(c, headCx + 7, headCx + 13, snoutY + 5, '#334155');
+  px(c, headCx + 14, snoutY + 4, '#334155'); // Cool confident half-smirk!
+
+  // Vivid ice-cyan snow-leopard eyes!
+  const eyeY = headTop + 9;
+  if (blink) {
+    hline(c, headCx - 5, headCx - 1, eyeY + 2, NPC_OUTLINE);
+    hline(c, headCx + 5, headCx + 8, eyeY + 2, NPC_OUTLINE);
+  } else {
+    rect(c, headCx - 5, eyeY, 4, 5, '#0f172a');
+    rect(c, headCx - 4, eyeY + 2, 3, 3, neon);
+    rect(c, headCx - 4, eyeY + 3, 2, 2, neonHi);
+    rect(c, headCx - 5, eyeY + 1, 2, 2, '#ffffff');
+    rect(c, headCx + 5, eyeY, 3, 5, '#0f172a');
+    rect(c, headCx + 5, eyeY + 2, 3, 3, neon);
+    rect(c, headCx + 6, eyeY + 3, 2, 2, neonHi);
+    rect(c, headCx + 5, eyeY + 1, 2, 2, '#ffffff');
+  }
+
+  // 6. SLEEK GLOWING CYAN NEON OVER-EAR HEADPHONES (`青色霓虹耳机`)!
+  // Arching dark headband over crown with cyan LED strip
+  hline(c, headCx - 12, headCx + 11, headTop - 4, '#0f172a');
+  hline(c, headCx - 10, headCx + 9, headTop - 5, '#1e293b');
+  hline(c, headCx - 8, headCx + 7, headTop - 5, neon);
+  // Left (near-side) chunky over-ear headphone cup with crisp cyan LED ring!
+  rect(c, headCx - 17, headTop + 6, 6, 10, '#0f172a');
+  rect(c, headCx - 16, headTop + 7, 4, 8, '#1e293b');
+  rect(c, headCx - 15, headTop + 8, 2, 6, neon);
+  px(c, headCx - 15, headTop + 9, neonHi);
+  drawPixelLine(c, headCx - 14, headTop + 6, headCx - 12, headTop - 3, 2, '#0f172a');
+  // Right (far-side) headphone cup edge peeking cleanly
+  rect(c, headCx + 12, headTop + 7, 4, 8, '#0f172a');
+  rect(c, headCx + 14, headTop + 8, 2, 6, neon);
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
   npcSpriteCache.set(key, outlined);
   return outlined;
 }
 
 function getNpcSprite(id: TownNpcId, pose: NpcPose, blink: boolean): HTMLCanvasElement {
-  if (id === 'fox_shopkeeper') return buildFoxShopkeeperSprite(pose, blink);
-  if (id === 'bear_scrub_master') return buildBearScrubMasterSprite(pose, blink);
-  return buildCorgiInstructorSprite(pose, blink);
+  switch (id) {
+    case 'fox_shopkeeper':
+      return buildFoxShopkeeperSprite(pose, blink);
+    case 'calico_gardener':
+      return buildCalicoGardenerSprite(pose, blink);
+    case 'beaver_angler':
+      return buildBeaverAnglerSprite(pose, blink);
+    case 'otter_painter':
+      return buildOtterPainterSprite(pose, blink);
+    case 'corgi_farmer':
+      return buildCorgiFarmerSprite(pose, blink);
+    case 'collie_herder':
+      return buildCollieHerderSprite(pose, blink);
+    case 'corgi_instructor':
+      return buildCorgiInstructorSprite(pose, blink);
+    case 'bunny_newsie':
+      return buildBunnyNewsieSprite(pose, blink);
+    case 'bear_scrub_master':
+      return buildBearScrubMasterSprite(pose, blink);
+    case 'redfox_okami':
+      return buildRedfoxOkamiSprite(pose, blink);
+    case 'raccoon_gacha':
+      return buildRaccoonGachaSprite(pose, blink);
+    case 'snowleopard_gamer':
+      return buildSnowleopardGamerSprite(pose, blink);
+  }
 }
 
 /**
@@ -1701,7 +3474,7 @@ function getNpcSprite(id: TownNpcId, pose: NpcPose, blink: boolean): HTMLCanvasE
  * world coordinates (matching `drawWorldCharacter`), rendering native `72×96`
  * sprites into the exact `36×48` world footprint (1:1 density on `1280×720`),
  * plus a crisp floating nameplate tag clamped strictly inside `[38, 602]`.
- * Zero `ctx.shadowBlur`.
+ * Strictly ZERO `ctx.shadowBlur`.
  */
 export function drawTownNpc(
   ctx: CanvasRenderingContext2D,
@@ -1709,6 +3482,7 @@ export function drawTownNpc(
   timeMs: number,
   isHovered = false
 ): void {
+  const profile = NPC_PROFILES[npc.id];
   const isPaused = npc.pauseTimer > 0;
   let pose: NpcPose;
   if (isPaused) {
@@ -1725,21 +3499,16 @@ export function drawTownNpc(
             : 'walk3';
   }
 
-  // Gentle staggered natural eye blink (~every 3.6-4.1s for 160ms)
+  // Gentle staggered natural eye blink (~every 3.5-4.1s for 160ms, never synchronized)
   const blink =
-    npc.id === 'fox_shopkeeper'
-      ? timeMs % 3600 > 3440
-      : npc.id === 'bear_scrub_master'
-        ? (timeMs + 900) % 4100 > 3940
-        : (timeMs + 1700) % 3900 > 3740;
+    (timeMs + profile.blinkOffsetMs) % profile.blinkCycleMs > profile.blinkCycleMs - 160;
 
   const sprite = getNpcSprite(npc.id, pose, blink);
   const drawX = Math.round(npc.x);
   const drawY = Math.round(npc.y);
 
   // 1. Crisp pixel ground contact shadow
-  const shadowHalfW =
-    npc.id === 'bear_scrub_master' ? 13 : npc.id === 'corgi_instructor' ? 11 : 10;
+  const shadowHalfW = profile.shadowHalfW;
   ctx.fillStyle = 'rgba(20, 12, 8, 0.30)';
   ctx.fillRect(drawX - shadowHalfW, drawY - 2, shadowHalfW * 2, 4);
   ctx.fillRect(drawX - shadowHalfW + 2, drawY - 3, (shadowHalfW - 2) * 2, 6);
@@ -1781,7 +3550,6 @@ export function drawTownNpc(
 
   // 4. Crisp floating wood/parchment nameplate badge (clamped inside [38, 602], 16:10-safe!)
   ctx.save();
-  const profile = NPC_PROFILES[npc.id];
   const label = isHovered
     ? `💬 ${profile.shortName} · 点击聊天`
     : `${npc.emoji} ${profile.shortName}`;
@@ -1793,12 +3561,9 @@ export function drawTownNpc(
   const padX = isHovered ? 6 : 5;
   const boxW = Math.max(isHovered ? 74 : 44, textW + padX * 2);
   const boxH = isHovered ? 16 : 13;
-  const bobPhaseOffset =
-    npc.id === 'fox_shopkeeper' ? 0 : npc.id === 'corgi_instructor' ? 1.8 : 3.4;
-  const bob = Math.round(Math.sin(timeMs / 340 + bobPhaseOffset) * 1.2);
-  const headWorldH = npc.id === 'corgi_instructor' ? 39 : 43;
+  const bob = Math.round(Math.sin(timeMs / 340 + profile.bobPhaseOffset) * 1.2);
   const bx = Math.max(38, Math.min(602 - boxW, Math.round(drawX - boxW / 2)));
-  const by = Math.max(6, Math.round(drawY - headWorldH - (isHovered ? 18 : 14) + bob));
+  const by = Math.max(6, Math.round(drawY - profile.headWorldH - (isHovered ? 18 : 14) + bob));
 
   // Crisp 1px pixel drop shadow (zero shadowBlur)
   ctx.fillStyle = 'rgba(30, 15, 6, 0.36)';
@@ -1841,7 +3606,8 @@ export function drawTownNpc(
 }
 
 // =========================================================================
-// CONTEXTUAL DIALOGUE ENGINE + ONCE-DAILY +10 HONEY COIN GREETING GIFT
+// CONTEXTUAL DIALOGUE ENGINE (12 BESPOKE ZONE-EXCLUSIVE POOLS)
+// + ONCE-DAILY +10 HONEY COIN GREETING GIFT
 // =========================================================================
 
 function getLocalCalendarDateKey(): string {
@@ -1873,185 +3639,358 @@ interface DialogueTemplate {
   actionKey?: TownNpcActionKey;
 }
 
-function getFoxDialoguePool(
-  zone: TownNpcZone,
+function getNpcDialoguePool(
+  id: TownNpcId,
   skyMode: 'day' | 'sunset' | 'night'
 ): DialogueTemplate[] {
-  const skyFireworkTip: DialogueTemplate =
-    skyMode === 'night'
-      ? {
-          text: '今晚的星空雨夜美极啦！直接点击夜空就能燃放樱花、爱心或赛博霓虹像素烟花，点我也能一键放一场烟花秀哦～',
-          actionLabel: '🎆 来一场星空烟花秀',
-          actionKey: 'fireworks',
-        }
-      : {
-          text: '悄悄告诉你：切到黄昏或星空夜晚再点击天空，就能亲手燃放 5 种图案的像素烟花！现在也可以先放一轮庆祝烟花试试手气～',
-          actionLabel: '🎆 立刻燃放像素烟花',
-          actionKey: 'fireworks',
-        };
-
-  const zoneFlavor: DialogueTemplate =
-    zone === 'market'
-      ? {
-          text: '欢迎来福瑞夜市逛吃！摊位上的狐狸拉面和扭蛋机都是小镇招牌，想俯瞰整个像素小镇的话，记得坐电梯去「3D 浮空像素岛」打卡哦！',
-          actionLabel: '🗺️ 打开世界地图·去3D浮空岛',
+  switch (id) {
+    // 1. YARD — 狐狸管家·阿东
+    case 'fox_shopkeeper': {
+      const skyTip: DialogueTemplate =
+        skyMode === 'night'
+          ? {
+              text: '庭院的星夜风好温柔呀！直接点击夜空就能燃放樱花、爱心或星环像素烟花，点我也能一键开启庭院烟花秀哦～',
+              actionLabel: '🎆 燃放庭院星空烟花',
+              actionKey: 'fireworks',
+            }
+          : {
+              text: '悄悄告诉你：切到黄昏或星空夜晚点击天空，就能亲手绽放 5 种图案的像素烟花！现在也可以先放一轮庆祝礼花试试看～',
+              actionLabel: '🎆 立刻放一轮像素烟花',
+              actionKey: 'fireworks',
+            };
+      const base: DialogueTemplate[] = [
+        {
+          text: '欢迎回到小屋庭院！门口红邮筒的来信我都收整好啦，推开门就能进客厅、阁楼与学习书房，打开全景地图还能直达「3D 浮空像素岛」呢～',
+          actionLabel: '🗺️ 打开小镇全景地图',
           actionKey: 'map',
-        }
-      : zone === 'hotspring'
-        ? {
-            text: '泡完樱花温泉整个人都轻飘飘的～如果你还不知道小镇藏了哪些宝藏玩法，翻翻我整理的《小镇游玩指南》绝对不亏！',
-            actionLabel: '📖 查看小镇游玩指南',
-            actionKey: 'guide',
-          }
-        : {
-            text: '欢迎来到小屋庭院！推开门就能进客厅与学习书房，往高处还能直达「3D 浮空像素岛」，从空中俯瞰整座像素世界超治愈～',
-            actionLabel: '🗺️ 打开小镇全景地图',
-            actionKey: 'map',
-          };
-
-  const pool: DialogueTemplate[] =
-    skyMode === 'night'
-      ? [
-          skyFireworkTip,
-          zoneFlavor,
-          {
-            text: '听说阁楼那扇神秘的「404 门」里藏着超上头的猛鬼躺平发育玩法！建炮塔、升铁门、守到天亮，晚上玩氛围感直接拉满～',
-            actionLabel: '🎮 去街机厅 / 探索秘密玩法',
-            actionKey: 'arcade',
-          },
-          {
-            text: '逛累了就回屋里翻翻「学习书房」吧！里面整理了满满的编程技术笔记，还有 CS 知识问答挑战可以一边刷题一边赚蜜罐币！',
-            actionLabel: '📚 前往学习书房 & CS 问答',
-            actionKey: 'study',
-          },
-          {
-            text: '我们街机厅已经收齐了整整 24 款复古像素小游戏！从俄罗斯方块、贪吃蛇到节奏音游应有尽有，要不要去刷新一下高分榜？',
-            actionLabel: '🕹️ 打开 24 合一像素街机厅',
-            actionKey: 'arcade',
-          },
-        ]
-      : [
-          zoneFlavor,
-          skyFireworkTip,
-          {
-            text: '街机厅里整整 24 款经典像素小游戏全部免投币畅玩！而且二楼阁楼的「404 秘密门」还能触发猛鬼躺平发育模式，胆大就去试试看～',
-            actionLabel: '🕹️ 前往 24 款像素街机厅',
-            actionKey: 'arcade',
-          },
-          {
-            text: '学习与摸鱼要两手抓！去「学习书房」不仅能逛技术笔记库，还能挑战 CS 计算机知识问答，答对题目有丰厚蜜罐币奖励哦！',
-            actionLabel: '📚 打开学习书房',
-            actionKey: 'study',
-          },
-          {
-            text: '第一次来东东小镇？点开游玩指南可以一眼看清钓鱼、种田、地牢、3D 浮空岛和隐藏星穹宝藏的全部秘密路线！',
-            actionLabel: '📖 打开小镇游玩指南',
-            actionKey: 'guide',
-          },
-        ];
-
-  return pool;
-}
-
-function getCorgiDialoguePool(
-  zone: TownNpcZone,
-  skyMode: 'day' | 'sunset' | 'night'
-): DialogueTemplate[] {
-  const dungeonTip: DialogueTemplate = {
-    text: '立正！冒险者注意：像素地牢里不仅有刺激的「Boss Rush 连战」模式，墙面出现细微裂纹的地方还藏着「隐藏暗墙秘室」，一拳轰开必有惊喜！',
-    actionLabel: '⚔️ 出发挑战像素地牢',
-    actionKey: 'dungeon',
-  };
-
-  const atticTip: DialogueTemplate = {
-    text: '特训情报汇报！小屋阁楼角落的「404 门」可不是普通彩蛋——推开它就能进入猛鬼躺平发育攻防战，记得优先升床和修大门！',
-    actionLabel: '🕹️ 打开街机 / 挑战模式',
-    actionKey: 'arcade',
-  };
-
-  const studyTip: DialogueTemplate = {
-    text: '头脑和身手一样重要！去学习书房刷几道「CS 知识问答」或者复习技术笔记，既能涨经验又能拿蜜罐币，教官给你打满分！',
-    actionLabel: '📚 进入学习书房 & CS 问答',
-    actionKey: 'study',
-  };
-
-  const skyIslandTip: DialogueTemplate = {
-    text: '站台列车快进站啦！顺便一提，打开小镇世界地图可以直接传送到「3D 浮空像素岛」和各大景点，省腿又拉风！',
-    actionLabel: '🗺️ 打开世界地图传送',
-    actionKey: 'map',
-  };
-
-  const fireworkTip: DialogueTemplate = {
-    text:
-      skyMode === 'night'
-        ? '夜晚巡逻完毕，天空视野极佳！随时可以发射一波信号烟花点亮夜空，五种像素礼花轮番绽放超带感！'
-        : '虽然现在天还亮着，但教官特批演习礼花！点一下就能朝天空发射一组彩色像素烟花，切到夜晚看更是绝美！',
-    actionLabel: '🎆 发射庆祝烟花秀',
-    actionKey: 'fireworks',
-  };
-
-  const arcadeTip: DialogueTemplate = {
-    text: '想练反应速度和手速？街机厅里足足 24 款硬核与休闲像素游戏任你挑，每天来热身五分钟，地牢走位直接起飞！',
-    actionLabel: '🎮 启动 24 游戏街机厅',
-    actionKey: 'arcade',
-  };
-
-  if (skyMode === 'night') {
-    return [fireworkTip, dungeonTip, atticTip, studyTip, arcadeTip, skyIslandTip];
-  }
-  if (zone === 'station') {
-    return [skyIslandTip, dungeonTip, atticTip, studyTip, arcadeTip, fireworkTip];
-  }
-  if (zone === 'pond') {
-    return [dungeonTip, studyTip, arcadeTip, skyIslandTip, atticTip, fireworkTip];
-  }
-  // farm
-  return [dungeonTip, atticTip, arcadeTip, studyTip, skyIslandTip, fireworkTip];
-}
-
-function getBearDialoguePool(
-  skyMode: 'day' | 'sunset' | 'night'
-): DialogueTemplate[] {
-  const scrubWelcome: DialogueTemplate =
-    skyMode === 'night'
-      ? {
-          text: '哈哈！星空下的樱花温泉最解乏啦！刚泡软身子吧？来木台边坐会儿，大熊师傅用独门搓澡巾给你松松肩颈——顺便点点夜空还能看烟花秀呢！',
-          actionLabel: '🎆 在温泉夜空放一轮烟花',
-          actionKey: 'fireworks',
-        }
-      : {
-          text: '哈哈，小友欢迎光临樱花温泉！走累了就先下池子泡透，再让大熊师傅给你来套「招牌樱花搓澡＋熊掌肩颈推拿」，保准搓完浑身轻飘飘！',
-          actionLabel: '📖 查看温泉与小镇游玩指南',
+        },
+        skyTip,
+        {
+          text: '宅在屋里也能收获满满！去「学习书房」翻翻编程技术笔记，再挑战几轮 CS 知识问答，一边充电一边把蜜罐币装满口袋吧～',
+          actionLabel: '📚 前往学习书房 & CS 问答',
+          actionKey: 'study',
+        },
+        {
+          text: '小镇六个户外区域各有专属住民和隐藏彩蛋！点开我整理的《小镇游玩指南》，钓鱼、种田、地牢和夜市秘籍一目了然！',
+          actionLabel: '📖 查看小镇游玩指南',
           actionKey: 'guide',
-        };
+        },
+      ];
+      return skyMode === 'night' ? [skyTip, base[0]!, base[2]!, base[3]!] : base;
+    }
 
-  const soakTip: DialogueTemplate = {
-    text: '听大熊师傅一句劝：泡温泉讲究“先暖后松”！直接点旁边的竹石汤池就能下水泡汤，四十二度樱花泉水热气腾腾，连疲惫都能一起泡化掉～',
-    actionLabel: '📖 打开小镇游玩指南',
-    actionKey: 'guide',
-  };
+    // 2. YARD — 三花猫园丁·阿橘
+    case 'calico_gardener':
+      return [
+        {
+          text: '喵呜～悄悄分享庭院小秘密：靠近树下轻轻摇一摇樱花树，就会落下浪漫花瓣雨哦！逛累了也能坐到庭院木长椅上晒晒太阳～',
+          actionLabel: '📖 查看庭院互动小贴士',
+          actionKey: 'guide',
+        },
+        {
+          text: '我刚给花坛浇完水，连蝴蝶都飞来打转啦！听说农场那边新开放了红谷仓和风车塔，用小镇地图传送过去只要一眨眼喵！',
+          actionLabel: '🗺️ 打开地图去农场逛逛',
+          actionKey: 'map',
+        },
+        {
+          text:
+            skyMode === 'night'
+              ? '夜晚坐在庭院长椅上看樱花瓣映着烟花光，简直像童话绘本一样喵！要不要一起放一轮樱花像素烟花？'
+              : '傍晚的暖阳洒在草帽上最舒服啦～就算白天也能放一轮彩色像素礼花，给庭院花朵加点好心情喵！',
+          actionLabel: '🎆 点亮庭院樱花烟花',
+          actionKey: 'fireworks',
+        },
+        {
+          text: '阿东说书房里藏着好多厉害的笔记和问答挑战，不过园艺和写代码一样，都要耐心浇水才能开出漂亮的花朵喵～',
+          actionLabel: '📚 去学习书房充充电',
+          actionKey: 'study',
+        },
+      ];
 
-  const stargazeTip: DialogueTemplate = {
-    text: '搓完澡吹着晚风看星星才叫享受！切到星空夜色就能在木栈道仰望银河，想站得更高看全景的话，打开世界地图还能直达「3D 浮空像素岛」哦！',
-    actionLabel: '🗺️ 打开世界地图·去浮空岛',
-    actionKey: 'map',
-  };
+    // 3. POND — 河狸钓翁·老木
+    case 'beaver_angler':
+      return [
+        {
+          text: '咯吱咯吱～欢迎踏上我亲手修的木栈道！钓锦鲤讲究沉住气：浮标刚点水别急着提竿，等鱼线猛地一沉再收竿，稀有黄金锦鲤十拿九稳！',
+          actionLabel: '📖 查看锦鲤垂钓指南',
+          actionKey: 'guide',
+        },
+        {
+          text: '绒溪鱼塘水清草美，不同天色里游出来的鱼群也各有脾气～多在栈道甩几竿，钓到的稀罕锦鲤还能换成丰厚蜜罐币呢！',
+          actionLabel: '🗺️ 打开小镇地图看各区',
+          actionKey: 'map',
+        },
+        {
+          text:
+            skyMode === 'night'
+              ? '夜钓最惬意的事，就是看水面同时倒映出银河和像素烟花！老木请你放一轮湖面烟花，顺便给鱼儿助助兴！'
+              : '在池塘边守着浮标发发呆最解压啦～想热闹一下的话，也可以在湖面上空放几朵像素礼花庆祝丰收！',
+          actionLabel: '🎆 绽放绒溪湖面烟花',
+          actionKey: 'fireworks',
+        },
+        {
+          text: '年轻时我也爱往像素地牢里钻，现在老骨头只爱甩竿听水声喽！你要是手痒想活动筋骨，随时可以去地牢里历练一番！',
+          actionLabel: '⚔️ 出发挑战像素地牢',
+          actionKey: 'dungeon',
+        },
+      ];
 
-  const muscleBanter: DialogueTemplate = {
-    text: '别看师傅整天系着浴巾守在汤池边，这身结实熊掌可是天天帮冒险者搓背练出来的！下像素地牢前记得先来泡个汤活络筋骨，走位包你稳如泰山！',
-    actionLabel: '⚔️ 精神满满去挑战像素地牢',
-    actionKey: 'dungeon',
-  };
+    // 4. POND — 水獭画师·团子
+    case 'otter_painter':
+      return [
+        {
+          text: '看我围裙上沾满的颜料～刚才正对着池塘调色呢！阳光穿过柳梢落在锦鲤尾鳍上的那抹橙金色，怎么画都看不够呀！',
+          actionLabel: '📖 翻阅小镇风景指南',
+          actionKey: 'guide',
+        },
+        {
+          text:
+            skyMode === 'night'
+              ? '星空倒映在绒溪水面上的瞬间太梦幻啦！帮我在夜空放一轮烟花当速写模特吧，我要把光晕全都画进画册里！'
+              : '如果把天色切到黄昏或夜晚，池塘会变成一整面粉紫与星蓝色的调色盘～现在放一轮像素烟花也超适合写生！',
+          actionLabel: '🎆 为写生放一轮烟花',
+          actionKey: 'fireworks',
+        },
+        {
+          text: '听说坐地图传送就能飞上「3D 浮空像素岛」俯瞰整座小镇！等我画完这张鱼塘水彩，一定要带着画板上去画一张全景大作！',
+          actionLabel: '🗺️ 打开地图·前往浮空岛',
+          actionKey: 'map',
+        },
+        {
+          text: '画画和学编程一样都要勤做笔记呀～去小屋的学习书房逛逛，里面整理了超清晰的技术文章和 CS 趣味问答，灵感满满！',
+          actionLabel: '📚 前往学习书房找灵感',
+          actionKey: 'study',
+        },
+      ];
 
-  const honeyMilkTip: DialogueTemplate = {
-    text: '搓完澡喝一杯冰镇蜂蜜牛奶，再去小屋书房看看技术笔记、刷两道 CS 知识问答，劳逸结合才是真正的高手养生之道！哈哈！',
-    actionLabel: '📚 前往学习书房 & CS 问答',
-    actionKey: 'study',
-  };
+    // 5. FARM — 柯基农夫·麦兜
+    case 'corgi_farmer':
+      return [
+        {
+          text: '汪！好消息好消息——像素农场的「红谷仓」和「风车塔」刚刚正式对外开放啦！直接走近大门就能进去参观干草堆、农具架和观景齿轮哦！',
+          actionLabel: '📖 查看农场与谷仓指南',
+          actionKey: 'guide',
+        },
+        {
+          text: '田垄里的萝卜和小麦长势喜人！记得勤浇水、按时收获，把丰收作物卖掉就能攒下满满一袋蜜罐币，去夜市扭蛋手都不带抖的！',
+          actionLabel: '🗺️ 打开小镇地图传送',
+          actionKey: 'map',
+        },
+        {
+          text:
+            skyMode === 'night'
+              ? '丰收的夜晚最适合在麦田边放一场庆祝烟花啦！金黄麦浪配上满天像素礼花，麦兜尾巴都要摇成小风扇喽！'
+              : '干完农活抹把汗，给大伙儿放一轮丰收礼花提提神吧！顺便别忘了钻进红谷仓和风车塔里面探险一番汪！',
+          actionLabel: '🎆 燃放农场丰收烟花',
+          actionKey: 'fireworks',
+        },
+        {
+          text: '种田讲究科学轮作，写代码讲究扎实基础！农闲时去学习书房刷两轮 CS 知识问答，智慧与体魄双丰收汪！',
+          actionLabel: '📚 去学习书房刷题充电',
+          actionKey: 'study',
+        },
+      ];
 
-  return skyMode === 'night'
-    ? [scrubWelcome, stargazeTip, soakTip, muscleBanter, honeyMilkTip]
-    : [scrubWelcome, soakTip, stargazeTip, muscleBanter, honeyMilkTip];
+    // 6. FARM — 牧羊犬小工·麦穗
+    case 'collie_herder':
+      return [
+        {
+          text: '嗨！顺着我身后的小路走，就能推门进入刚刚开放的「风车塔」和「红谷仓」啦！风车塔里还能听到木齿轮咔哒咔哒转动的声音，超治愈！',
+          actionLabel: '📖 打开小镇游玩指南',
+          actionKey: 'guide',
+        },
+        {
+          text: '每天绕着农田和风车快跑三圈，是我保持充沛精力的秘诀！如果你也热身完毕了，像素地牢里的试炼正等着身手敏捷的冒险者呢！',
+          actionLabel: '⚔️ 出发挑战像素地牢',
+          actionKey: 'dungeon',
+        },
+        {
+          text: '背上这袋刚晒好的金黄麦穗，连微风都带着烘焙面包的香气～想俯瞰整片农场田野的话，打开世界地图去「3D 浮空像素岛」视野绝佳！',
+          actionLabel: '🗺️ 打开地图·俯瞰小镇',
+          actionKey: 'map',
+        },
+        {
+          text: '干完农活别忘了劳逸结合！夜市那边的 24 合一像素街机厅特别热闹，去练练反应速度，下次巡田比我还快！',
+          actionLabel: '🕹️ 前往 24 合一街机厅',
+          actionKey: 'arcade',
+        },
+      ];
+
+    // 7. STATION — 柴犬站台警卫·旺财
+    case 'corgi_instructor': {
+      const skyTip: DialogueTemplate =
+        skyMode === 'night'
+          ? {
+              text: '森林车站夜间巡逻完毕，视野极佳！随时可以朝站台夜空发射一组信号烟花，五种像素礼花轮番绽放超提神！',
+              actionLabel: '🎆 发射站台信号烟花',
+              actionKey: 'fireworks',
+            }
+          : {
+              text: '虽然天还亮着，但站台警卫特批演习礼花！点一下就能朝天空放出一组彩色像素烟花，切到夜晚看更是绝美！',
+              actionLabel: '🎆 发射庆祝烟花秀',
+              actionKey: 'fireworks',
+            };
+      const lines: DialogueTemplate[] = [
+        {
+          text: '立正！森林车站全线畅通！打开世界地图就能一键直达「3D 浮空像素岛」和六大户外区域，省腿又拉风！',
+          actionLabel: '🗺️ 打开世界地图传送',
+          actionKey: 'map',
+        },
+        {
+          text: '冒险者注意：像素地牢里不仅有热血刺激的「首领连战」模式，墙面出现细微裂纹的地方还藏着「隐藏暗墙秘室」，一拳轰开必有惊喜！',
+          actionLabel: '⚔️ 出发挑战像素地牢',
+          actionKey: 'dungeon',
+        },
+        {
+          text: '身手和头脑同样重要！回小屋的学习书房刷几道「CS 知识问答」或者复习技术笔记，既长本事又赚蜜罐币，教官给你打满分！',
+          actionLabel: '📚 进入学习书房 & CS 问答',
+          actionKey: 'study',
+        },
+        skyTip,
+      ];
+      return skyMode === 'night' ? [skyTip, lines[0]!, lines[1]!, lines[2]!] : lines;
+    }
+
+    // 8. STATION — 垂耳兔报童·雪球
+    case 'bunny_newsie':
+      return [
+        {
+          text: '号外！号外！东东小镇今日头版头条：像素农场的红谷仓与风车塔双双开放迎客，樱花温泉与福瑞夜市也迎来全新驻场住民啦！',
+          actionLabel: '🗺️ 打开地图直达各景点',
+          actionKey: 'map',
+        },
+        {
+          text: '刚印好还热乎的《小镇晨报》特刊！上面汇总了 24 款街机小游戏、神秘阁楼 404 门守夜塔防和全部隐藏彩蛋位置，快翻翻指南吧！',
+          actionLabel: '📖 翻阅小镇游玩指南',
+          actionKey: 'guide',
+        },
+        {
+          text: '头班列车靠站间隙，最适合来学习书房看看科技专栏、挑战一下 CS 知识问答！答对题目就能登顶今日学霸快讯榜哦！',
+          actionLabel: '📚 打开学习书房 & 问答',
+          actionKey: 'study',
+        },
+        {
+          text:
+            skyMode === 'night'
+              ? '晚报速递！听说今晚森林车站上空会有绝美像素烟花秀，雪球已经把相机和笔记本都准备好啦！'
+              : '快讯播报！在站台抬头放一轮像素烟花，连路过的小火车都会鸣笛回应呢，要不要立刻试试看？',
+          actionLabel: '🎆 绽放站台头条烟花',
+          actionKey: 'fireworks',
+        },
+      ];
+
+    // 9. HOTSPRING — 壮熊搓澡师·大熊师傅
+    case 'bear_scrub_master':
+      return [
+        {
+          text:
+            skyMode === 'night'
+              ? '哈哈！星空下的樱花温泉最解乏啦！刚泡软身子吧？来木台边坐会儿，大熊师傅用独门搓澡巾给你松松肩颈——顺便点点夜空还能看烟花秀呢！'
+              : '哈哈，小友欢迎光临樱花温泉！走累了就先下池子泡透，再让大熊师傅给你来套「招牌樱花搓澡＋熊掌肩颈推拿」，保准搓完浑身轻飘飘！',
+          actionLabel: skyMode === 'night' ? '🎆 在温泉夜空放一轮烟花' : '📖 查看温泉与小镇指南',
+          actionKey: skyMode === 'night' ? 'fireworks' : 'guide',
+        },
+        {
+          text: '听大熊师傅一句劝：泡温泉讲究“先暖后松”！直接点旁边的竹石汤池就能下水泡汤，四十二度樱花泉水热气腾腾，疲惫全泡化掉～',
+          actionLabel: '📖 打开小镇游玩指南',
+          actionKey: 'guide',
+        },
+        {
+          text: '别看师傅整天系着浴巾守在汤池边，这身结实熊掌可是天天帮冒险者搓背练出来的！下像素地牢前先泡个汤活络筋骨，走位稳如泰山！',
+          actionLabel: '⚔️ 精神满满挑战像素地牢',
+          actionKey: 'dungeon',
+        },
+        {
+          text: '搓完澡吹着晚风看星星才叫享受！想站得更高眺望全镇风景，打开世界地图还能直达「3D 浮空像素岛」哦！哈哈！',
+          actionLabel: '🗺️ 打开地图·去浮空岛',
+          actionKey: 'map',
+        },
+      ];
+
+    // 10. HOTSPRING — 温泉女将·红叶
+    case 'redfox_okami':
+      return [
+        {
+          text: '欢迎光临樱花汤屋～竹石汤池今日泉水清润暖融，泡完汤别忘了喝一杯冰镇蜂蜜鲜奶，清甜沁爽，连眉宇间的倦意都会一扫而空哦。',
+          actionLabel: '📖 查看温泉与小镇指南',
+          actionKey: 'guide',
+        },
+        {
+          text:
+            skyMode === 'night'
+              ? '夜樱飘落进汤池的景致最是动人～若能在夜空中绽放几朵樱花像素烟花，映在温泉水汽里，便是今晚最难忘的一幕呢。'
+              : '待到日暮微凉、樱花灯光亮起时，汤屋别有一番和风雅韵～此刻先放一轮樱花像素礼花，也十分赏心悦目呢。',
+          actionLabel: '🎆 绽放温泉樱花烟花',
+          actionKey: 'fireworks',
+        },
+        {
+          text: '泡完温泉神清气爽，正适合去学习书房静心阅读几篇技术笔记，再轻松答上几道 CS 知识问答，正是雅致又充实的假日节奏。',
+          actionLabel: '📚 前往学习书房静心阅读',
+          actionKey: 'study',
+        },
+        {
+          text: '若想饱览东东小镇的四季风物，展开全景世界地图即可随时启程——无论是绒溪鱼塘、福瑞夜市还是 3D 浮空岛都近在咫尺。',
+          actionLabel: '🗺️ 打开小镇全景地图',
+          actionKey: 'map',
+        },
+      ];
+
+    // 11. MARKET — 扭蛋店长·叮当
+    case 'raccoon_gacha':
+      return [
+        {
+          text: '咔哒咔哒～欢迎光临福瑞夜市扭蛋铺！手里的蜜罐币攒够了吗？来转一颗闪亮扭蛋收藏 3D 像素公仔，再去旁边星光喷泉许个欧气满满的心愿吧！',
+          actionLabel: '🕹️ 去街机厅赢蜜罐币',
+          actionKey: 'arcade',
+        },
+        {
+          text: '夜市霓虹亮起来就是我们的主场！街机厅里整整 24 款复古像素小游戏全免投币畅玩，打完高分再来星光喷泉边吃碗热乎狐狸拉面超享受！',
+          actionLabel: '🎮 打开 24 合一像素街机厅',
+          actionKey: 'arcade',
+        },
+        {
+          text:
+            skyMode === 'night'
+              ? '福瑞夜市的夜空怎能少了烟花压轴！点我立刻在灯笼街上空放一场星光烟花秀，连扭蛋机里的金蛋都会跟着闪闪发光哦！'
+              : '别看现在天色还早，扭蛋店长照样能给你放一轮庆典烟花拉满好运气！转金蛋前放一发，手气直接飙升！',
+          actionLabel: '🎆 燃放夜市欧气烟花',
+          actionKey: 'fireworks',
+        },
+        {
+          text: '想一次逛遍整个像素世界？打开全景地图不仅能穿梭六大主题街区，还能直飞「3D 浮空像素岛」打卡拍照！',
+          actionLabel: '🗺️ 打开世界地图·去浮空岛',
+          actionKey: 'map',
+        },
+      ];
+
+    // 12. MARKET — 电玩少年·零度
+    case 'snowleopard_gamer':
+      return [
+        {
+          text: '哟，节奏卡得很准嘛～福瑞夜市的 24 合一像素街机厅今晚火力全开，方块消除、弹幕射击、节奏音游全都有，敢不敢来刷新我的纪录？',
+          actionLabel: '🕹️ 启动 24 合一像素街机厅',
+          actionKey: 'arcade',
+        },
+        {
+          text: '打完一局高强度街机，去夜市星光喷泉边吹吹晚风、戴上耳机听几首像素芯片音乐，瞬间回满状态！对了，阁楼 404 门里还有超硬核的守夜塔防彩蛋哦！',
+          actionLabel: '🎮 进入街机厅热热身',
+          actionKey: 'arcade',
+        },
+        {
+          text: '操作够丝滑的话，像素地牢的「首领连战」绝对合你胃口！提前熟悉好闪避节奏和隐藏暗墙，速通成绩直接起飞！',
+          actionLabel: '⚔️ 速通挑战像素地牢',
+          actionKey: 'dungeon',
+        },
+        {
+          text:
+            skyMode === 'night'
+              ? '赛博霓虹配夜空烟花才是终极浪漫！来一轮冰蓝与霓虹色的像素烟花秀，把整条夜市街照亮吧！'
+              : '技术宅也要多充电！去学习书房刷几道 CS 算法和计算机问答，既涨实力又拿蜜罐币，回头再来街机厅开黑！',
+          actionLabel: skyMode === 'night' ? '🎆 发射赛博霓虹烟花' : '📚 去学习书房刷 CS 问答',
+          actionKey: skyMode === 'night' ? 'fireworks' : 'study',
+        },
+      ];
+  }
 }
 
 /**
@@ -2063,20 +4002,14 @@ export function getNpcDialogue(
   npc: TownNpcRuntime,
   skyMode: 'day' | 'sunset' | 'night'
 ): TownNpcDialogue {
-  const pool =
-    npc.id === 'fox_shopkeeper'
-      ? getFoxDialoguePool(npc.zone, skyMode)
-      : npc.id === 'bear_scrub_master'
-        ? getBearDialoguePool(skyMode)
-        : getCorgiDialoguePool(npc.zone, skyMode);
-
+  const pool = getNpcDialoguePool(npc.id, skyMode);
   const idx = dialogueCursor[npc.id] % pool.length;
   dialogueCursor[npc.id] = (idx + 1) % pool.length;
   const chosen = pool[idx]!;
 
   const dailyGiftCoins = tryClaimDailyNpcGift();
   const giftSuffix = dailyGiftCoins
-    ? npc.id === 'bear_scrub_master'
+    ? npc.id === 'bear_scrub_master' || npc.id === 'redfox_okami'
       ? ` ✨（温泉元气问候奖励：+${dailyGiftCoins} 🍯 蜜罐币已送达！）`
       : ` ✨（每日初次问候奖励：+${dailyGiftCoins} 🍯 蜜罐币已送达！）`
     : '';

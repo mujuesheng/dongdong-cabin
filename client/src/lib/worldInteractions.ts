@@ -123,6 +123,13 @@ interface FloatingFeedbackPill {
   duration: number;
 }
 
+interface CarFlashFx {
+  x: number;
+  y: number;
+  elapsed: number;
+  duration: number;
+}
+
 const NOTE_COLORS = ['#fde047', '#38bdf8', '#f472b6', '#a78bfa', '#34d399'];
 const PETAL_COLORS = ['#fbcfe8', '#f9a8d4', '#fda4af', '#fff1f2'];
 
@@ -211,6 +218,7 @@ export class WorldInteractionVfxManager {
   private coinArcs: CoinArcFx[] = [];
   private fountainSurges: FountainSurgeFx[] = [];
   private skippingStones: SkippingStoneFx[] = [];
+  private carFlashes: CarFlashFx[] = [];
   private pills: FloatingFeedbackPill[] = [];
   private ambientAccum = 0;
 
@@ -220,7 +228,62 @@ export class WorldInteractionVfxManager {
     this.coinArcs = [];
     this.fountainSurges = [];
     this.skippingStones = [];
+    this.carFlashes = [];
     this.pills = [];
+  }
+
+  public spawnCarWelcomeLight(carX: number, carY: number, pillText?: string): void {
+    this.carFlashes.push({ x: carX, y: carY, elapsed: 0, duration: 2.2 });
+    // Twin musical horn acoustic rings ("哔哔!")
+    for (let i = 0; i < 2; i++) {
+      this.rings.push({
+        x: carX - 24,
+        y: carY - 12,
+        rx: 5,
+        ry: 5,
+        maxRx: 36 + i * 12,
+        life: -i * 0.22,
+        maxLife: 0.72,
+        color: '#fde047',
+        lineWidth: 1.5,
+      });
+    }
+    // Violet-gold starlight welcome sparkles + tiny tailpipe puffs
+    for (let i = 0; i < 16; i++) {
+      const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+      const spd = 28 + Math.random() * 50;
+      this.particles.push({
+        kind: i % 3 === 0 ? 'note' : 'star',
+        x: carX + (Math.random() - 0.5) * 48,
+        y: carY - 14 + (Math.random() - 0.5) * 10,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 8,
+        gravity: 22,
+        life: 0,
+        maxLife: 0.85 + Math.random() * 0.4,
+        size: 2,
+        color: i % 2 === 0 ? '#fde047' : '#c084fc',
+        phase: Math.random() * 6.28,
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      this.particles.push({
+        kind: 'steam',
+        x: carX + 34 + i * 2,
+        y: carY - 4,
+        vx: 16 + Math.random() * 14,
+        vy: -8 - Math.random() * 8,
+        gravity: -2,
+        life: 0,
+        maxLife: 0.75,
+        size: 3,
+        color: '#e2e8f0',
+        phase: Math.random() * 6.28,
+      });
+    }
+    if (pillText) {
+      this.spawnFeedbackPill(carX, carY - 34, pillText, '#fde047');
+    }
   }
 
   public spawnFeedbackPill(x: number, y: number, text: string, color = '#fef08a'): void {
@@ -617,6 +680,15 @@ export class WorldInteractionVfxManager {
       }
     }
 
+    // 6b. Update car welcome headlight & double-flash hazards
+    for (let i = this.carFlashes.length - 1; i >= 0; i--) {
+      const cf = this.carFlashes[i];
+      cf.elapsed += dt;
+      if (cf.elapsed >= cf.duration) {
+        this.carFlashes.splice(i, 1);
+      }
+    }
+
     // 7. Update floating pills
     for (let i = this.pills.length - 1; i >= 0; i--) {
       const pl = this.pills[i];
@@ -678,6 +750,38 @@ export class WorldInteractionVfxManager {
       const sy = s.y - hopH;
       rect(ctx, sx - 2, sy - 1, 5, 2, '#e2e8f0');
       px(ctx, sx, sy - 1, '#ffffff');
+    }
+
+    // 4b. Luxury car sweeping headlights + double-flash amber hazards (zero shadowBlur!)
+    for (const cf of this.carFlashes) {
+      const env = Math.sin(Math.min(1, cf.elapsed / cf.duration) * Math.PI);
+      const blinkOn = Math.floor(cf.elapsed * 6.5) % 2 === 0;
+      // Warm sweeping left headlight cone
+      ctx.save();
+      ctx.fillStyle = `rgba(254, 240, 138, ${(0.28 * env).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(cf.x - 32), Math.round(cf.y - 10));
+      ctx.lineTo(Math.round(cf.x - 98), Math.round(cf.y - 24));
+      ctx.lineTo(Math.round(cf.x - 98), Math.round(cf.y + 4));
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.22 * env).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(cf.x - 32), Math.round(cf.y - 10));
+      ctx.lineTo(Math.round(cf.x - 74), Math.round(cf.y - 16));
+      ctx.lineTo(Math.round(cf.x - 74), Math.round(cf.y - 4));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // Blinking front & rear amber double-flash hazard glow
+      if (blinkOn) {
+        drawLayeredAlphaGlow(ctx, cf.x - 32, cf.y - 10, 11, 7, '251,191,36', 0.65 * env, 3);
+        drawLayeredAlphaGlow(ctx, cf.x + 32, cf.y - 10, 10, 6, '251,146,60', 0.58 * env, 3);
+        rect(ctx, cf.x - 35, cf.y - 12, 4, 4, '#fef9c3');
+        rect(ctx, cf.x + 31, cf.y - 12, 4, 4, '#fb923c');
+      }
+      // Subtle starry roof crest pulse
+      drawPixelStar(ctx, cf.x, cf.y - 24, blinkOn ? 3 : 2, '#fde047');
     }
 
     // 5. Particles
@@ -769,43 +873,62 @@ export function drawInteractiveWorldCharacter(
 
   // ---- 1. SEATED & SIPPING TEA / LATTE / FRUIT MILK ----
   if (action.kind === 'sit' || action.kind === 'sip_tea') {
-    const breathBob = Math.sin(tSec * 2.4) * 0.7;
-    const legSwingL = Math.sin(tSec * 3.1) * 2.2;
-    const legSwingR = Math.sin(tSec * 3.1 + Math.PI) * 2.2;
+    const breathBob = Math.sin(tSec * 2.4) * 0.6;
+    const legSwingL = Math.sin(tSec * 2.8) * 1.3;
+    const legSwingR = Math.sin(tSec * 2.8 + Math.PI) * 1.3;
     const seatX = Math.round(action.x);
     const seatY = Math.round(action.y);
 
-    // Subtle seated shadow on chair/bench cushion
-    ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
-    ctx.fillRect(seatX - 10, seatY - 3, 20, 4);
+    // Subtle seated contact shadow right on chair/bench cushion
+    ctx.fillStyle = 'rgba(20, 12, 8, 0.24)';
+    ctx.fillRect(seatX - 8, seatY - 6, 16, 3);
 
-    // Clip standing legs below the hip line so character sits authentically ON the seat!
+    // Clip standing legs cleanly AT THE HIP/WAIST LINE (seatY - 9) so ZERO standing
+    // leg or cloak-hem pixels ever poke through the seat or overlap seated paws!
     ctx.save();
     ctx.beginPath();
-    ctx.rect(seatX - 24, seatY - 54, 48, 49);
+    ctx.rect(seatX - 24, seatY - 56, 48, 47);
     ctx.clip();
-    drawWorldCharacter(ctx, seatX, seatY + 5 + breathBob, config, action.facing, false, timeMs, false);
+    drawWorldCharacter(ctx, seatX, seatY + 4 + breathBob, config, action.facing, false, timeMs, false);
     ctx.restore();
 
-    // Draw tucked-forward swinging seated legs & cozy shoes right over the seat edge!
-    const shoeColor = '#3f2718';
-    const sockColor = config.skinColor || '#fde68a';
-    const legY = seatY - 3;
-    // Back leg
-    rect(ctx, seatX - 5 + dir * 2, legY + Math.round(legSwingL * 0.4), 4, 5, '#1e1b2e');
-    rect(ctx, seatX - 4 + dir * 2, legY + Math.round(legSwingL * 0.4), 2, 3, sockColor);
-    rect(ctx, seatX - 5 + dir * 3, legY + 3 + Math.round(legSwingL * 0.5), 5, 3, shoeColor);
-    // Front leg
-    rect(ctx, seatX + 1 + dir * 2, legY + Math.round(legSwingR * 0.4), 4, 5, '#1e1b2e');
-    rect(ctx, seatX + 2 + dir * 2, legY + Math.round(legSwingR * 0.4), 2, 3, sockColor);
-    rect(ctx, seatX + 1 + dir * 3, legY + 3 + Math.round(legSwingR * 0.5), 5, 3, shoeColor);
+    // Draw clean, proportionate tucked seated thighs + short swinging shoes/paws
+    // starting right below the clipped hip line (seatY - 9) with 0 double-leg overlap!
+    const pantsFill = config.pantsColor || '#334155';
+    const shoeColor =
+      config.species === 'fox' || config.species === 'panda'
+        ? '#1e293b'
+        : config.species === 'deer'
+          ? '#451a03'
+          : '#3f2718';
+    const hipY = seatY - 9;
+    const swL = Math.round(legSwingL);
+    const swR = Math.round(legSwingR);
+
+    // Seated thigh bridge tucked forward along the cushion edge
+    rect(ctx, seatX - 6 + dir, hipY, 12, 3, '#21130d');
+    rect(ctx, seatX - 5 + dir, hipY, 10, 2, pantsFill);
+
+    // Left dangling lower leg & neat shoe/paw
+    const lx = seatX - 5 + dir * 2;
+    const ly = hipY + 2 + swL;
+    rect(ctx, lx, ly, 4, 5, '#21130d');
+    rect(ctx, lx + 1, ly, 2, 2, pantsFill);
+    rect(ctx, lx + (dir > 0 ? 1 : 0), ly + 2, 3, 2, shoeColor);
+
+    // Right dangling lower leg & neat shoe/paw
+    const rx = seatX + 1 + dir * 2;
+    const ry = hipY + 2 + swR;
+    rect(ctx, rx, ry, 4, 5, '#21130d');
+    rect(ctx, rx + 1, ry, 2, 2, pantsFill);
+    rect(ctx, rx + (dir > 0 ? 1 : 0), ry + 2, 3, 2, shoeColor);
 
     // Holding steaming teacup / latte / fruit milk (lifts periodically for a cozy sip!)
     if (action.kind === 'sip_tea') {
       const sipPhase = Math.max(0, Math.sin(tSec * 1.9));
       const liftY = Math.round(sipPhase * 4);
       const cupX = seatX + dir * 9;
-      const cupY = seatY - 14 - liftY;
+      const cupY = seatY - 16 - liftY;
       const cupFill = action.cupColor || '#f8fafc';
       // Pixel cup with dark outline & handle
       rect(ctx, cupX - 3, cupY - 3, 6, 6, '#3d2210');
@@ -815,8 +938,8 @@ export function drawInteractiveWorldCharacter(
       // Rosy happy cheeks while sipping!
       if (sipPhase > 0.55) {
         ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
-        ctx.fillRect(seatX - 6, seatY - 24, 3, 2);
-        ctx.fillRect(seatX + 3, seatY - 24, 3, 2);
+        ctx.fillRect(seatX - 6, seatY - 26, 3, 2);
+        ctx.fillRect(seatX + 3, seatY - 26, 3, 2);
       }
     }
     return;

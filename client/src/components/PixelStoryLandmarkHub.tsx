@@ -20,7 +20,13 @@ import {
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
-import { computeWalkPath, moveWithCollision, type WalkPoint } from '../lib/collision';
+import {
+  computeWalkPath,
+  findNearestWalkable,
+  isPositionWalkable,
+  moveWithCollision,
+  type WalkPoint,
+} from '../lib/collision';
 import {
   LANDMARK_H,
   LANDMARK_W,
@@ -191,6 +197,7 @@ export function PixelStoryLandmarkHub({
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
+  const preActionSafePosRef = useRef<{ x: number; y: number } | null>(null);
   const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const pendingModalTimerRef = useRef<number | null>(null);
   const fountainPromptTimerRef = useRef<number | null>(null);
@@ -239,9 +246,34 @@ export function PixelStoryLandmarkHub({
       playerActionRef.current = null;
       setPlayerAction(null);
     }
+    // Always guarantee avatar stands up on verified walkable ground (never trapped inside a bench/prop!)
+    const col = STORY_LANDMARK_COLLISIONS[landmarkRef.current];
+    const av = avatarRef.current;
+    if (!isPositionWalkable(av.x, av.y, col)) {
+      const saved = preActionSafePosRef.current;
+      if (saved && isPositionWalkable(saved.x, saved.y, col)) {
+        av.x = saved.x;
+        av.y = saved.y;
+      } else {
+        const safe = findNearestWalkable(av.x, av.y, col, 120);
+        if (safe) {
+          av.x = safe.x;
+          av.y = safe.y;
+        }
+      }
+    }
+    preActionSafePosRef.current = null;
   }, [clearPendingModalTimer]);
 
   const startPlayerAction = useCallback((next: WorldPlayerActionState) => {
+    const col = STORY_LANDMARK_COLLISIONS[landmarkRef.current];
+    const av = avatarRef.current;
+    if (!playerActionRef.current && isPositionWalkable(av.x, av.y, col)) {
+      preActionSafePosRef.current = { x: av.x, y: av.y };
+    } else if (!preActionSafePosRef.current) {
+      const safe = findNearestWalkable(next.x, next.y, col, 120);
+      if (safe) preActionSafePosRef.current = safe;
+    }
     playerActionRef.current = next;
     setPlayerAction(next);
   }, []);
@@ -405,6 +437,44 @@ export function PixelStoryLandmarkHub({
           vfxRef.current.spawnBellWave(376, 224, '🔔 叮铃铃——下课钟响！');
           return;
         }
+        if (spot.id === 'countdown_board') {
+          soundEngine.playClick();
+          startPlayerAction({
+            kind: 'telescope_peek',
+            x: spot.walkX,
+            y: spot.walkY,
+            facing: 'left',
+            startedAt: now,
+            durationMs: 700,
+            label: '📋 查看高考倒计时牌',
+            propId: 'countdown_board',
+          });
+          vfxRef.current.spawnSparkBurst(spot.tagX, spot.y + 18, '#fb923c', 12, '🔥 考前冲刺，干劲满满！');
+          pendingModalTimerRef.current = window.setTimeout(() => {
+            pendingModalTimerRef.current = null;
+            setActiveModal('countdown_board');
+          }, 360);
+          return;
+        }
+        if (spot.id === 'honor_roll') {
+          soundEngine.playSecretUnlock();
+          startPlayerAction({
+            kind: 'telescope_peek',
+            x: spot.walkX,
+            y: spot.walkY,
+            facing: 'right',
+            startedAt: now,
+            durationMs: 700,
+            label: '🏆 瞻仰学园光荣榜',
+            propId: 'honor_roll',
+          });
+          vfxRef.current.spawnSparkBurst(spot.tagX, spot.y + 18, '#fde047', 12, '🏆 绒毛状元荣誉闪耀！');
+          pendingModalTimerRef.current = window.setTimeout(() => {
+            pendingModalTimerRef.current = null;
+            setActiveModal('honor_roll');
+          }, 360);
+          return;
+        }
         if (spot.id === 'story_npc') {
           soundEngine.playJump();
           startPlayerAction({
@@ -444,6 +514,43 @@ export function PixelStoryLandmarkHub({
             propId: 'plazaBench',
           });
           vfxRef.current.spawnFeedbackPill(88, 240, '🪑 欣赏金融港星光夜景～', '#e2e8f0');
+          return;
+        }
+        if (spot.id === 'luxury_car') {
+          soundEngine.playSecretUnlock();
+          setCarHornCount((c) => c + 1);
+          startPlayerAction({
+            kind: 'bell_ring',
+            x: spot.walkX,
+            y: spot.walkY,
+            facing: 'right',
+            startedAt: now,
+            durationMs: 1350,
+            label: '🚗 触发星穹专车迎宾双闪！',
+            secondaryLabel: '📋 专车档案',
+            propId: 'luxury_car',
+          });
+          vfxRef.current.spawnCarWelcomeLight(532, 290, '🚗 滴嘟！星穹迎宾双闪开启✨');
+          koiRef.current?.burst(0.83, 0.78, '#fbbf24', { count: 16 });
+          return;
+        }
+        if (spot.id === 'tower_lobby') {
+          soundEngine.playDoorOpen();
+          startPlayerAction({
+            kind: 'telescope_peek',
+            x: spot.walkX,
+            y: spot.walkY,
+            facing: 'right',
+            startedAt: now,
+            durationMs: 650,
+            label: '🏢 查看昭盛大堂公示屏',
+            propId: 'tower_lobby',
+          });
+          vfxRef.current.spawnSparkBurst(spot.tagX, spot.y + 22, '#38bdf8', 12, '📊 金融港行情大屏闪烁！');
+          pendingModalTimerRef.current = window.setTimeout(() => {
+            pendingModalTimerRef.current = null;
+            setActiveModal('tower_lobby');
+          }, 340);
           return;
         }
         if (spot.id === 'story_npc') {
@@ -574,6 +681,9 @@ export function PixelStoryLandmarkHub({
       soundEngine.playClick();
       setFountainWishPrompt(false);
       setActiveModal('fountain');
+    } else if (act.propId === 'luxury_car') {
+      soundEngine.playClick();
+      setActiveModal('luxury_car');
     }
   }, [startPlayerAction]);
 
@@ -692,6 +802,20 @@ export function PixelStoryLandmarkHub({
         } else {
           playerActionRef.current = null;
           setPlayerAction(null);
+          if (!isPositionWalkable(av.x, av.y, curCollision)) {
+            const saved = preActionSafePosRef.current;
+            if (saved && isPositionWalkable(saved.x, saved.y, curCollision)) {
+              av.x = saved.x;
+              av.y = saved.y;
+            } else {
+              const safe = findNearestWalkable(av.x, av.y, curCollision, 120);
+              if (safe) {
+                av.x = safe.x;
+                av.y = safe.y;
+              }
+            }
+          }
+          preActionSafePosRef.current = null;
         }
       }
       const activeAction = playerActionRef.current;
@@ -1040,6 +1164,15 @@ export function PixelStoryLandmarkHub({
 
             {/* Compact Arcade-Hall-Style Floating SVG Tags */}
             {visibleTags.map((sp) => {
+              // Hide prop tag while actively sitting/sipping or triggering car lightshow so nothing overlaps!
+              if (
+                playerAction?.propId === sp.id &&
+                (playerAction.kind === 'sit' ||
+                  playerAction.kind === 'sip_tea' ||
+                  sp.id === 'luxury_car')
+              ) {
+                return null;
+              }
               const isNear = nearbyId === sp.id;
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
@@ -1122,6 +1255,48 @@ export function PixelStoryLandmarkHub({
                 </g>
               );
             })}
+
+            {/* Direct Enterable Building Doorways: School Classroom Building & Zhaosheng Grand Lobby */}
+            {landmark === 'school' && (
+              <g
+                className="cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundEngine.playDoorOpen();
+                  onChangeZone('school_interior');
+                }}
+              >
+                <rect x="284" y="166" width="72" height="64" rx="4" fill="transparent" />
+                {showAllTags && (
+                  <>
+                    <rect x="286" y="154" width="68" height="11.5" rx="3" fill="#1e3a8a" fillOpacity="0.93" stroke="#93c5fd" strokeWidth="0.8" />
+                    <text x="320" y="161.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef9c3" style={{ userSelect: 'none' }}>
+                      🚪 进教学楼教室
+                    </text>
+                  </>
+                )}
+              </g>
+            )}
+            {landmark === 'zhaosheng' && (
+              <g
+                className="cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundEngine.playDoorOpen();
+                  onChangeZone('zhaosheng_interior');
+                }}
+              >
+                <rect x="282" y="162" width="76" height="62" rx="4" fill="transparent" />
+                {showAllTags && (
+                  <>
+                    <rect x="284" y="150" width="72" height="11.5" rx="3" fill="#312e81" fillOpacity="0.94" stroke="#fbbf24" strokeWidth="0.8" />
+                    <text x="320" y="157.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef08a" style={{ userSelect: 'none' }}>
+                      🏢 步入晶辉大堂
+                    </text>
+                  </>
+                )}
+              </g>
+            )}
           </svg>
         </div>
       </div>
@@ -2136,6 +2311,17 @@ export function PixelStoryLandmarkHub({
               <p className="text-[11px] font-bold text-slate-700">
                 💡 提示：前往广场右侧与黑豹少女「沈昭宁」对话，亲身走进《真假千金》11 幕商战迷局吧！
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveModal(null);
+                  soundEngine.playDoorOpen();
+                  onChangeZone('zhaosheng_interior');
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-amber-400 bg-gradient-to-r from-indigo-900 via-violet-800 to-indigo-900 px-4 py-2.5 text-xs font-black text-amber-100 shadow-lg transition hover:brightness-110"
+              >
+                <span>🏢 步入昭盛集团·晶辉大堂内部</span>
+              </button>
             </div>
           </div>
         </div>

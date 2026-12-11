@@ -297,6 +297,8 @@ export function computeWalkPath(
 /**
  * Smooth RPG sliding movement: tries moving along X and Y independently so characters
  * glide cleanly along shorelines, walls, and furniture instead of getting stuck.
+ * Also includes automatic anti-stuck escape if the character somehow starts inside
+ * a solid collider (e.g. after standing up from a bench or chair).
  */
 export function moveWithCollision(
   curX: number,
@@ -305,6 +307,14 @@ export function moveWithCollision(
   dy: number,
   map: ZoneCollisionMap
 ): { x: number; y: number; moved: boolean } {
+  // Anti-stuck recovery: if currently inside a blocked box, smoothly eject toward nearest walkable spot!
+  if (!isPositionWalkable(curX, curY, map)) {
+    const safe = findNearestWalkable(curX, curY, map, 120);
+    if (safe) {
+      return { x: safe.x, y: safe.y, moved: true };
+    }
+  }
+
   let nx = curX;
   let ny = curY;
 

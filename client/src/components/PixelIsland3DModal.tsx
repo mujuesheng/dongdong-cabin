@@ -358,7 +358,21 @@ const LANDMARK_META: Readonly<
 
 function mapZoneToLandmark(zone: WorldZone): LandmarkZoneId {
   if (zone === 'living' || zone === 'loft' || zone === 'sunroom' || zone === 'arcade') return 'yard';
-  if (zone === 'train' || zone === 'seaside' || zone === 'school' || zone === 'zhaosheng' || zone === 'fortress') {
+  if (zone === 'barn' || zone === 'windmill') return 'farm';
+  if (
+    zone === 'train' ||
+    zone === 'seaside' ||
+    zone === 'seaside_cafe' ||
+    zone === 'lighthouse_interior' ||
+    zone === 'lighthouse_mystery' ||
+    zone === 'school' ||
+    zone === 'school_interior' ||
+    zone === 'zhaosheng' ||
+    zone === 'zhaosheng_interior' ||
+    zone === 'fortress' ||
+    zone === 'aurora' ||
+    zone === 'snowstorm_manor'
+  ) {
     return 'station';
   }
   return zone;
