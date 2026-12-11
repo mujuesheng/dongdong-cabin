@@ -6,36 +6,25 @@
 // ============================================================================
 
 import type {
-  StoryActorPose,
   StoryActorSpecies,
   StoryBookId,
   StoryDeathGagAnim,
   StoryEmoteId,
+  StoryRenderActor,
   StoryStageTheme,
   StoryWalkObjective,
 } from './storyTheaterTypes';
+import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
+import { drawStageAtmosphereLayer, getStageDepthProps } from './storyTheaterStageProps';
+import { drawGaokaoOrZhenjiaDeathGag } from './storyDeathGagsA';
+import { drawMoshiDeathGag } from './storyDeathGagsB';
+
+export type { StoryRenderActor };
 
 export const STAGE_W = 640;
 export const STAGE_H = 360;
 
 const OUTLINE = '#120b1e';
-
-export interface StoryRenderActor {
-  id: string;
-  name: string;
-  title: string;
-  species: StoryActorSpecies;
-  x: number;
-  y: number;
-  facing: 'left' | 'right';
-  pose: StoryActorPose;
-  emote: StoryEmoteId;
-  isPlayer?: boolean;
-  outfitColor?: string;
-  walking: boolean;
-  hopOffset: number;
-  isSpeaking?: boolean;
-}
 
 export interface StoryStageRenderState {
   stage: StoryStageTheme;
@@ -51,6 +40,7 @@ export interface StoryStageRenderState {
   projectorRevealed?: boolean;
   deathGag?: {
     anim: StoryDeathGagAnim;
+    deathId?: string;
     progress: number; // 0..1
     targetX: number;
     targetY: number;
@@ -946,25 +936,7 @@ function drawBanquetHallStage(
   rect(ctx, 319, 148, 3, 36, '#e2e8f0');
   outlinedRect(ctx, 312, 182, 16, 4, '#64748b', OUTLINE, '#cbd5e1');
   outlinedRect(ctx, 316, 142, 9, 7, '#94a3b8', OUTLINE, '#ffffff');
-
-  // Round Banquet Tables (Foreground left & right)
-  const drawTable = (tx: number, ty: number) => {
-    ctx.fillStyle = OUTLINE;
-    ctx.beginPath();
-    ctx.ellipse(tx, ty, 52, 20, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fef2f2';
-    ctx.beginPath();
-    ctx.ellipse(tx, ty, 49, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Gold runner & floral centerpiece
-    rect(ctx, tx - 38, ty - 2, 76, 4, '#fbbf24');
-    outlinedRect(ctx, tx - 6, ty - 14, 12, 10, '#f43f5e', OUTLINE, '#fda4af');
-    rect(ctx, tx - 24, ty - 9, 4, 8, '#fde047'); // champagne flute
-    rect(ctx, tx + 20, ty - 9, 4, 8, '#fde047');
-  };
-  drawTable(74, 314);
-  drawTable(566, 314);
+  // Foreground round banquet tables are rendered dynamically in Layer 3 via getStageDepthProps for true Y-sorting!
 }
 
 function drawAirportDawnStage(ctx: CanvasRenderingContext2D, time: number): void {
@@ -1632,32 +1604,7 @@ function drawCrystalBallroomStage(
   };
   drawFloralPillar(22);
   drawFloralPillar(592);
-
-  // Foreground Golden Champagne Fountains (Left & Right)
-  const drawChampagneFountain = (fx: number, fy: number) => {
-    // Round white & gold table base
-    ctx.fillStyle = OUTLINE;
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 16, 36, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#faf5ff';
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 16, 33, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // 3-tier golden champagne glass pyramid
-    outlinedRect(ctx, fx - 22, fy + 4, 44, 9, '#fde047', '#b45309', '#fef9c3');
-    outlinedRect(ctx, fx - 14, fy - 6, 28, 10, '#fbbf24', '#b45309', '#fef9c3');
-    outlinedRect(ctx, fx - 6, fy - 16, 12, 10, '#fef08a', '#b45309', '#ffffff');
-    drawLayeredHalo(ctx, fx, fy - 4, 28, 22, 253, 224, 71, 0.25, 3);
-    // Shimmering champagne bubbles
-    for (let i = 0; i < 4; i++) {
-      const by = fy + 4 - ((time * 16 + i * 7) % 24);
-      const bx = fx - 10 + i * 7 + Math.sin(time * 4 + i) * 2;
-      rect(ctx, bx, by, 2, 2, '#ffffff');
-    }
-  };
-  drawChampagneFountain(68, 304);
-  drawChampagneFountain(572, 304);
+  // Foreground crystal champagne towers are rendered dynamically in Layer 3 via getStageDepthProps for true Y-sorting!
 }
 
 function drawSupermarketRushStage(ctx: CanvasRenderingContext2D, time: number): void {
@@ -3490,6 +3437,12 @@ function drawDeathGag(
   gag: NonNullable<StoryStageRenderState['deathGag']>,
   time: number
 ): void {
+  // First dispatch to ALL 41 unique bespoke Koi-Density death gags by deathId (zero repetition!)
+  if (gag.deathId) {
+    if (drawGaokaoOrZhenjiaDeathGag(ctx, gag, time)) return;
+    if (drawMoshiDeathGag(ctx, gag, time)) return;
+  }
+
   const { anim, progress, targetX, targetY } = gag;
 
   if (anim === 'truck') {
@@ -3655,6 +3608,105 @@ function drawDeathGag(
 // Main Stage Entry Point
 // ============================================================================
 
+/**
+ * Physical Architectural Barrier Overlay rendered strictly IN FRONT OF `layer === 'behind_bars'` actors
+ * (outside blizzard vent bars, exterior rooftop CCTV railings, welded fortress gates, or ajar corridor doors)
+ * so exterior threats/peeking actors NEVER look like they are hopping around inside the safe room!
+ */
+function drawStageBarrierOverlay(
+  ctx: CanvasRenderingContext2D,
+  stage: StoryStageTheme,
+  time: number,
+  bookId?: StoryBookId
+): void {
+  if (stage === 'winter_watch') {
+    // Reinforced steel basement ventilation louver grille & blizzard frost mullions over left window (x = 52..384, y = 32..146)
+    const rattle = Math.round(Math.sin(time * 28) * 1.2);
+    // Frosted blowing blizzard streaks right across glass/bars
+    ctx.strokeStyle = 'rgba(224,242,254,0.52)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 18; i++) {
+      const sx = 56 + (((i * 31 - time * 140) % 320 + 320) % 320);
+      const sy = 36 + ((i * 19 + time * 64) % 104);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(Math.max(52, sx - 9), Math.min(145, sy + 5));
+      ctx.stroke();
+    }
+    // Heavy vertical riveted steel ventilation bars in front of intruder!
+    for (let bx = 76; bx <= 178; bx += 14) {
+      rect(ctx, bx + (bx < 152 ? rattle * 0.4 : 0), 34, 4, 112, '#1e293b');
+      rect(ctx, bx + 1 + (bx < 152 ? rattle * 0.4 : 0), 34, 1, 112, '#94a3b8');
+    }
+    // Horizontal cross-bars + steel vent louver frame
+    rect(ctx, 52, 86, 332, 5, '#334155');
+    rect(ctx, 72, 134, 112, 12, '#334155');
+    rect(ctx, 74, 136, 108, 2, '#94a3b8');
+    drawPixelTextOutlined(ctx, '⚠ 地窖通风铁栅 ⚠', 128, 141, '#fde047', 7, 'center', '#0f172a');
+    // Animated orange bolt-cutter prying sparks rattling against the steel bars!
+    if (Math.sin(time * 16) > 0.15) {
+      drawLayeredHalo(ctx, 136, 116, 16, 12, 251, 146, 60, 0.36, 2);
+      rect(ctx, 132 + rattle, 112, 3, 3, '#fef08a');
+      rect(ctx, 140 - rattle, 118, 2, 2, '#fb923c');
+      rect(ctx, 128, 121, 2, 2, '#ffffff');
+    }
+    // Outer steel window casing border
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(50, 30, 336, 118);
+  } else if (stage === 'fortress_rooftop') {
+    // Exterior reinforced steel parapet railing & CCTV camera bracket drawn IN FRONT OF exterior zombie hounds!
+    const rattle = Math.round(Math.sin(time * 24) * 1.1);
+    // Horizontal top & mid steel safety rails across right-side exterior parapet
+    outlinedRect(ctx, 396, 166 + rattle * 0.3, 188, 5, '#475569', OUTLINE, '#cbd5e1');
+    outlinedRect(ctx, 396, 186, 188, 4, '#334155', OUTLINE, '#94a3b8');
+    // Vertical steel stanchion bars
+    for (let bx = 404; bx <= 578; bx += 18) {
+      rect(ctx, bx, 166, 4, 44, '#1e293b');
+      rect(ctx, bx + 1, 166, 1, 44, '#94a3b8');
+    }
+    // Concrete knee-wall base hiding lower legs of exterior climbing hounds
+    outlinedRect(ctx, 394, 198, 194, 14, '#64748b', OUTLINE, '#cbd5e1');
+    // Exterior CCTV monitoring camera arm on pole (rattling under attack!)
+    rect(ctx, 482, 144, 4, 54, '#334155');
+    outlinedRect(ctx, 474 + rattle, 140, 20, 10, '#1e293b', OUTLINE, '#64748b');
+    rect(ctx, 489 + rattle, 143, 3, 3, Math.floor(time * 4) % 2 === 0 ? '#ef4444' : '#7f1d1d');
+    if (Math.sin(time * 18) > 0.25) {
+      rect(ctx, 476 + rattle, 168, 3, 3, '#fef08a');
+      rect(ctx, 494 - rattle, 174, 2, 2, '#38bdf8');
+    }
+  } else if (stage === 'homestead_yard') {
+    // Double-layer welded I-beam steel security gate grille drawn IN FRONT OF exterior visitors/intruders!
+    outlinedRect(ctx, 464, 196, 98, 6, '#475569', OUTLINE, '#94a3b8');
+    outlinedRect(ctx, 464, 266, 98, 8, '#334155', OUTLINE, '#64748b');
+    for (let bx = 470; bx <= 556; bx += 12) {
+      rect(ctx, bx, 200, 3, 70, '#1e293b');
+      rect(ctx, bx + 1, 200, 1, 70, '#94a3b8');
+    }
+    // Diagonal welded cross-brace bar
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(468, 202);
+    ctx.lineTo(558, 268);
+    ctx.stroke();
+    // Gate lock plate
+    outlinedRect(ctx, 466, 230, 14, 16, '#b45309', OUTLINE, '#fde047');
+  } else if (stage === 'bedroom_night' && (!bookId || bookId === 'gaokao')) {
+    // Slightly ajar wooden bedroom door leaf drawn IN FRONT OF hallway actor peeking through the crack!
+    const doorX = 468;
+    outlinedRect(ctx, doorX + 18, 58, 66, 140, '#69402e', OUTLINE, '#8c5840');
+    outlinedRect(ctx, doorX + 28, 72, 46, 48, '#543224', '#3b2218', '#7d4d38');
+    outlinedRect(ctx, doorX + 28, 132, 46, 52, '#543224', '#3b2218', '#7d4d38');
+    outlinedRect(ctx, doorX + 22, 124, 6, 6, '#fbbf24', OUTLINE, '#fef08a');
+    // Subtle pulsing violet static edge along door crack
+    for (let i = 0; i < 6; i++) {
+      const gy = 72 + ((i * 21 + Math.floor(time * 24)) % 116);
+      rect(ctx, doorX + 14, gy, 7, 2, i % 2 === 0 ? 'rgba(232,121,249,0.75)' : 'rgba(244,63,94,0.65)');
+    }
+  }
+}
+
 export function renderStoryStage(
   ctx: CanvasRenderingContext2D,
   state: StoryStageRenderState
@@ -3753,7 +3805,16 @@ export function renderStoryStage(
       break;
   }
 
-  // 2. Walk-to-Trigger Ground Beacon & Click Destination Ripple
+  // 1.5 Layer 1.5 — Exterior / Behind-Bars Actors + Physical Architectural Barriers IN FRONT of Them!
+  const behindActors = state.actors.filter((a) => a.layer === 'behind_bars').sort((a, b) => a.y - b.y);
+  if (behindActors.length > 0) {
+    for (const actor of behindActors) {
+      drawKoiActorBody(ctx, actor, state.time);
+    }
+    drawStageBarrierOverlay(ctx, state.stage, state.time, state.bookId);
+  }
+
+  // 2. Walk-to-Trigger Ground Beacon & Click Destination Ripple (Floor Layer)
   if (state.walkObjective) {
     drawWalkBeacon(ctx, state.walkObjective, state.time, Boolean(state.walkObjectiveNear));
   }
@@ -3761,16 +3822,36 @@ export function renderStoryStage(
     drawWalkTargetRipple(ctx, state.walkTargetPos, state.time);
   }
 
-  // 3. Y-Sorted Expressive Furry Chibi Actors
-  const sortedActors = [...state.actors].sort((a, b) => a.y - b.y);
-  for (const actor of sortedActors) {
-    drawActorChibi(ctx, actor, state.time);
+  // 3. Layer 3 — True 2.5D Y-Sorted Interior Koi-Density Actors Interleaved with Midground & Foreground Stage Depth Props!
+  const depthQueue: Array<{ y: number; draw: () => void }> = [];
+  for (const actor of state.actors) {
+    if (actor.layer === 'behind_bars') continue;
+    depthQueue.push({
+      y: actor.y,
+      draw: () => drawKoiActorBody(ctx, actor, state.time),
+    });
+  }
+  const stageProps = getStageDepthProps(state.stage, state.time, state.bookId);
+  for (const prop of stageProps) {
+    depthQueue.push({
+      y: prop.y,
+      draw: () => prop.draw(ctx),
+    });
+  }
+  depthQueue.sort((a, b) => a.y - b.y);
+  for (const item of depthQueue) {
+    item.draw();
   }
 
-  // 4. Dramatic Stage Visual FX
+  // 4. Layer 4 — Living Stage Atmosphere (Light Shafts, Dust Motes, Petals, Snow, Embers) + Dramatic Stage FX
+  drawStageAtmosphereLayer(ctx, state.stage, state.time, state.bookId);
   drawStageFx(ctx, state);
 
-  // 5. Hilarious Animated Death Gag Overlay (when active)
+  // 5. Layer 5 — Crisp Unobstructed Actor Emotes & Nameplates + Death Gag Overlay (Strictly ABOVE Props & Weather!)
+  const sortedOverlayActors = [...state.actors].sort((a, b) => a.y - b.y);
+  for (const actor of sortedOverlayActors) {
+    drawKoiActorOverlay(ctx, actor, state.time);
+  }
   if (state.deathGag) {
     drawDeathGag(ctx, state.deathGag, state.time);
   }
@@ -3814,26 +3895,25 @@ export function renderStoryActorPreview(
   ctx.ellipse(60, 92, 34, 10, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  drawActorChibi(
-    ctx,
-    {
-      id: 'preview',
-      name,
-      title: '',
-      species,
-      x: 60,
-      y: 90,
-      facing: 'right',
-      pose: 'wave',
-      emote: 'sparkle',
-      isPlayer: true,
-      outfitColor,
-      walking: false,
-      hopOffset: 0,
-      isSpeaking: false,
-    },
-    time
-  );
+  const previewActor: StoryRenderActor = {
+    id: 'preview',
+    name,
+    title: '',
+    species,
+    x: 60,
+    y: 90,
+    facing: 'right',
+    pose: 'wave',
+    emote: 'sparkle',
+    isPlayer: true,
+    outfitColor,
+    walking: false,
+    hopOffset: 0,
+    isSpeaking: false,
+    squashY: 1,
+  };
+  drawKoiActorBody(ctx, previewActor, time);
+  drawKoiActorOverlay(ctx, previewActor, time);
 
   ctx.restore();
 }

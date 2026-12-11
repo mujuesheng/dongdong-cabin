@@ -453,6 +453,19 @@ export function FurryArcadeHubModal({
     }
   }, [open]);
 
+  useEffect(() => {
+    if (!open || activeMini) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        soundEngine.playClick();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, activeMini, onClose]);
+
   if (!open) return null;
 
   const visibleGames =
@@ -535,10 +548,15 @@ export function FurryArcadeHubModal({
                 )}
                 <button
                   type="button"
-                  onClick={onClose}
-                  className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:border-slate-400 hover:text-white"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onClose();
+                  }}
+                  title="关闭游艺厅目录并返回当前场景 (ESC)"
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/65 bg-amber-950/80 px-2.5 py-1 text-xs font-black text-amber-100 hover:border-amber-300 hover:bg-amber-900/90"
                 >
                   <X className="h-4 w-4" />
+                  <span>关闭</span>
                 </button>
               </div>
             </div>

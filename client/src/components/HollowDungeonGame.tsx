@@ -25,6 +25,7 @@ import {
   rect,
 } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
+import { weaponSfx } from '../lib/weaponSfx';
 import { dungeonBgmEngine, type ActiveBgmStatus } from '../lib/dungeonBgm';
 import type { BgmMood } from '../lib/dungeonBgmTracks';
 import {
@@ -246,6 +247,7 @@ export type { FurryWeaponId as WeaponId };
 interface HollowDungeonGameProps {
   character: CharacterConfig;
   pet: PetConfig;
+  returnZone?: WorldZone;
   onExitToWorld: (zone: WorldZone) => void;
   onOpenMap: () => void;
   onBossDefeated: () => void;
@@ -1215,6 +1217,7 @@ let nextEntityUid = 1;
 export function HollowDungeonGame({
   character,
   pet,
+  returnZone = 'living',
   onExitToWorld,
   onOpenMap,
   onBossDefeated,
@@ -1295,7 +1298,7 @@ export function HollowDungeonGame({
     }
     dungeonBgmEngine.stop(0.18);
     if (playDoorSfx) soundEngine.playDoorOpen();
-    onExitToWorld('living');
+    onExitToWorld(returnZone);
   };
 
   // Dynamic 24-Biome × 5-Mood BGM Resolver & Lifecycle Manager
@@ -1325,9 +1328,13 @@ export function HollowDungeonGame({
     // Pause cozy cabin BGM while inside the roguelike dungeon
     isExitingRef.current = false;
     soundEngine.stopBgm();
+    weaponSfx.preload();
     const unsub = dungeonBgmEngine.subscribe(setBgmStatus);
     const unlockOnce = () => {
-      if (!isExitingRef.current) dungeonBgmEngine.unlock();
+      if (!isExitingRef.current) {
+        dungeonBgmEngine.unlock();
+        weaponSfx.unlock();
+      }
     };
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
     window.addEventListener('keydown', unlockOnce, { passive: true });
@@ -4067,7 +4074,11 @@ export function HollowDungeonGame({
       sim.pogoGraceMs = 175;
       sim.hitstopMs = Math.max(sim.hitstopMs, 34);
       addShake(sim.cam, 3.2, 95, 0, -1);
-      soundEngine.playHit();
+      const pogoWId =
+        inventoryRef.current[activeSlotRef.current] ??
+        inventoryRef.current[0] ??
+        getFurryClassDef(classRef.current).starterWeaponId;
+      weaponSfx.playWeaponHit(getFurryWeaponDef(pogoWId), false);
       sim.hitStars.push({ x: impactX, y: impactY, color: '#ffffff', life: 130, maxLife: 130 });
       spawnRing(impactX, impactY, 26, color, 200);
       spawnParticles(impactX, impactY, '#ffffff', 10, 3.0, 0.02);
@@ -4456,7 +4467,6 @@ export function HollowDungeonGame({
       if (killed) {
         spawnParticles(hitX, hitY, '#ffffff', 8, 3.6, 0.12);
         spawnParticles(hitX, hitY, weaponColor, 14, 4.4, 0.14);
-        soundEngine.playSlash();
       }
 
       const dmgLabel = Number.isInteger(dmg) ? String(dmg) : dmg.toFixed(1);
@@ -4481,9 +4491,12 @@ export function HollowDungeonGame({
       }
 
       const nowMs = performance.now();
-      if (nowMs - sim.lastHitSoundAt >= 45) {
+      if (killed || nowMs - sim.lastHitSoundAt >= 45) {
         sim.lastHitSoundAt = nowMs;
-        soundEngine.playHit();
+        weaponSfx.playWeaponHit(activeHeldW, isCrit || killed, {
+          heavy: heavyHit || en.kind === 'boss',
+          killed,
+        });
       }
 
       if (isDownPogo) {
@@ -4631,15 +4644,20 @@ export function HollowDungeonGame({
       d.wobbleMs = 150;
       const [c1, c2] = getDestructibleDebrisColors(d.variant, biome);
       const midY = d.y - d.h * 0.5;
+      const hitWId =
+        inventoryRef.current[activeSlotRef.current] ??
+        inventoryRef.current[0] ??
+        getFurryClassDef(classRef.current).starterWeaponId;
+      const hitW = getFurryWeaponDef(hitWId);
       if (d.hp > 0) {
         spawnParticles(d.x, midY, c1, 4, 2.2, 0.08, 'shard', c2);
-        soundEngine.playHit();
+        weaponSfx.playWeaponHit(hitW, false);
         return;
       }
       // Shatter destructible!
       d.broken = true;
       sim.brokenDestructibleIds.add(d.id);
-      soundEngine.playHit();
+      weaponSfx.playWeaponHit(hitW, true, { heavy: true });
       spawnParticles(d.x, midY, c1, 8, 3.2, 0.12, 'shard', c2);
       spawnParticles(d.x, midY, c2, 4, 2.5, 0.09, 'square', '#ffffff');
       const drop = rollDestructibleDrop();
@@ -4681,7 +4699,7 @@ export function HollowDungeonGame({
       sw.hitFlashMs = 200;
       const cx = sw.x + sw.w * 0.5;
       const cy = sw.y + sw.h * 0.5;
-      soundEngine.playHit();
+      weaponSfx.playWeaponHit(null, false, { heavy: true });
       spawnParticles(cx, cy, '#cbd5e1', 8, 2.8, 0.08);
       if (sw.hp <= 0) {
         sw.broken = true;
@@ -4734,7 +4752,7 @@ export function HollowDungeonGame({
     ) => {
       const sim = simRef.current;
       addShake(sim.cam, 4.2, 140);
-      soundEngine.playHit();
+      weaponSfx.playExplosion(radius >= 65);
       spawnRing(x, y, radius, color, 260);
       spawnRing(x, y, radius * 0.55, '#fef08a', 200);
       spawnParticles(x, y, color, 16, 4.0, 0.03);
@@ -6042,7 +6060,7 @@ export function HollowDungeonGame({
               weaponId: curWeapon.id,
               weaponName: curWeapon.name,
             });
-            soundEngine.playDash();
+            weaponSfx.playWeaponAttack(curWeapon, comboStep, { isDashSlash: true });
             addShake(sim.cam, 4.0, 125, dCos, dSin);
             spawnText(sim.px, sim.py - 42, '⚡ 冲刺瞬斩!', '#7dd3fc');
             const dashDmg = Math.round(dmg * 1.55 * surgeMult * 10) / 10;
@@ -6109,7 +6127,7 @@ export function HollowDungeonGame({
               sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 240);
               sim.swingAnimMs = 260;
               sim.meleeAnimKind = 'overhead';
-              soundEngine.playDash();
+              weaponSfx.playWeaponAttack(curWeapon, 2);
               spawnRing(sim.px, sim.py - 18, 30, colorOuter, 180);
               spawnText(sim.px, sim.py - 42, '☄️ 破空下砸!', colorCore);
               return;
@@ -6498,7 +6516,7 @@ export function HollowDungeonGame({
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
           sim.swingAnimMs = 160;
           sim.meleeAnimKind = 'thrust';
-          soundEngine.playSlash();
+          weaponSfx.playWeaponAttack(curWeapon, yoyoStep);
 
           if (isDownPogo) {
             // Trick A: Walk-the-Dog Pogo Snap downward!
@@ -6528,7 +6546,7 @@ export function HollowDungeonGame({
             // Trick B: Dash-Attack Flash Whip-Snap!
             sim.dashSlashWindowMs = 0;
             sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 160);
-            soundEngine.playDash();
+            weaponSfx.playWeaponAttack(curWeapon, 2, { isDashSlash: true });
             spawnText(sim.px, sim.py - 42, '🪀 闪瞬抽打!', curWeapon.colorCore);
             sim.activeYoyos.push({
               mode: 'flashSnap',
@@ -6633,7 +6651,7 @@ export function HollowDungeonGame({
             sim.activeYoyos.splice(0, sim.activeYoyos.length - 5);
           }
         } else if (beh === 'meleeSlash' || beh === 'meleeLifesteal') {
-          soundEngine.playSlash();
+          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow);
           if (curWeapon.explosionRadius && !isDownPogo) {
             explodeAt(
@@ -6646,7 +6664,7 @@ export function HollowDungeonGame({
             );
           }
         } else if (beh === 'meleeFlurry') {
-          soundEngine.playSlash();
+          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow);
           // Secondary quick thrust arc (scales with Warrior rarity range!)
           sim.slashEffects.push({
@@ -6689,7 +6707,7 @@ export function HollowDungeonGame({
             });
           }
         } else if (beh === 'meleeSlam') {
-          soundEngine.playHit();
+          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep, { isSlam: true });
           addShake(sim.cam, 3.6, 120, aimCos, aimSin);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow, 14);
           if (curWeapon.explosionRadius) {
@@ -6735,7 +6753,7 @@ export function HollowDungeonGame({
             });
           }
         } else if (beh === 'meleeWave') {
-          soundEngine.playSlash();
+          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow);
           const count = curWeapon.projectileCount ?? 1;
           const sp = toFrameSpeed(curWeapon.projectileSpeed, 9.2);
@@ -6768,7 +6786,7 @@ export function HollowDungeonGame({
         } else if (beh === 'meleeBounceCat') {
           const bounceKind = resolveBounceVisualKind(curWeapon);
           if (bounceKind === 'meowCat') soundEngine.playCatMeow();
-          else soundEngine.playSlash();
+          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, Boolean(curWeapon.rainbow));
           spawnRainbowConfetti(barrelX, barrelY, 10, 2.6);
           const count = curWeapon.projectileCount ?? 1;
@@ -6791,7 +6809,7 @@ export function HollowDungeonGame({
             });
           }
         } else if (beh === 'meleeZenith') {
-          soundEngine.playSlash();
+          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, Boolean(curWeapon.rainbow));
           const zenithTheme = resolveZenithTheme(curWeapon);
           const cursorDist = sim.mouseActive
@@ -6839,15 +6857,13 @@ export function HollowDungeonGame({
           const isChargedBowShot = bowChargeT > 0.05;
           sim.weaponRecoilMs =
             beh === 'rangedRail' || beh === 'rangedExplosive' || bowChargeT >= 0.65 ? 140 : 75;
+          weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: bowChargeT });
           if (beh === 'rangedRail' || bowChargeT >= 0.85) {
-            soundEngine.playDash();
             addShake(sim.cam, 3.6 + bowChargeT * 1.8, 125, -aimCos, -aimSin);
             if (bowChargeT >= 0.92) {
               spawnRing(barrelX, barrelY, 36, curWeapon.colorOuter, 210);
               spawnText(sim.px, sim.py - 46, '🏹 破空满蓄箭!', '#fef08a');
             }
-          } else {
-            soundEngine.playClick();
           }
           sim.muzzleFlashes.push({
             x: barrelX,
@@ -6916,7 +6932,7 @@ export function HollowDungeonGame({
           }
         } else if (beh === 'rangedSpread') {
           sim.weaponRecoilMs = 110;
-          soundEngine.playHit();
+          weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: bowChargeT });
           addShake(sim.cam, 2.5 + bowChargeT * 1.5, 85, -aimCos, -aimSin);
           sim.muzzleFlashes.push({
             x: barrelX,
@@ -6962,7 +6978,7 @@ export function HollowDungeonGame({
         } else if (beh === 'rangedRapid') {
           sim.gatlingIdx += 1;
           sim.weaponRecoilMs = 50;
-          soundEngine.playLampSwitch(sim.gatlingIdx % 2 === 0);
+          weaponSfx.playWeaponAttack(curWeapon, sim.gatlingIdx % 3);
           const el = curWeapon.rainbow
             ? GATLING_ELEMENTS[sim.gatlingIdx % GATLING_ELEMENTS.length]
             : null;
@@ -7007,8 +7023,7 @@ export function HollowDungeonGame({
           const laserHitPad = Math.round(12 * (1 + laserChargeT * 1.1));
           sim.weaponRecoilMs = 150;
           sim.swingAnimMs = 120;
-          soundEngine.playDash();
-          soundEngine.playLampSwitch(true);
+          weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: laserChargeT });
           addShake(sim.cam, 5.0 + laserChargeT * 2.2, 170, -aimCos, -aimSin);
           if (laserChargeT >= 0.92) {
             spawnRing(barrelX, barrelY, 40, curWeapon.colorOuter, 230);
@@ -7088,9 +7103,8 @@ export function HollowDungeonGame({
           sim.weaponRecoilMs = 65 + Math.round(mageChargeT * 55);
           sim.swingAnimMs = 105;
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
-          soundEngine.playLampSwitch(beh !== 'mageBounce');
+          weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: mageChargeT });
           if (mageChargeT >= 0.92) {
-            soundEngine.playDash();
             addShake(sim.cam, 3.6, 120, -aimCos, -aimSin);
             spawnRing(barrelX, barrelY, 38, curWeapon.colorOuter, 220);
             spawnText(sim.px, sim.py - 46, '🔮 奥术满蓄爆发!', '#e879f9');
@@ -7154,7 +7168,7 @@ export function HollowDungeonGame({
           sim.weaponRecoilMs = 85;
           sim.swingAnimMs = 130;
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
-          soundEngine.playSlash();
+          weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: mageChargeT });
           if (mageChargeT >= 0.92) {
             addShake(sim.cam, 4.2, 130);
             spawnText(sim.px, sim.py - 46, '☄️ 满蓄天坠陨星!', '#fef08a');
@@ -7216,7 +7230,7 @@ export function HollowDungeonGame({
           sim.weaponRecoilMs = 95;
           sim.swingAnimMs = 115;
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
-          soundEngine.playDash();
+          weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: mageChargeT });
           addShake(sim.cam, 3.0 + mageChargeT * 2.0, 110);
           if (mageChargeT >= 0.92) {
             spawnText(sim.px, sim.py - 46, '⚡ 满蓄超载雷链!', '#fef08a');
@@ -7309,7 +7323,7 @@ export function HollowDungeonGame({
           sim.weaponRecoilMs = 110;
           sim.swingAnimMs = 135;
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
-          soundEngine.playDash();
+          weaponSfx.playWeaponAttack(curWeapon, 0, { chargeRatio: mageChargeT });
           if (mageChargeT >= 0.92) {
             addShake(sim.cam, 4.4, 140);
             spawnText(sim.px, sim.py - 46, '🌌 满蓄超大奇点!', '#e879f9');
@@ -7345,7 +7359,7 @@ export function HollowDungeonGame({
         else if (beh === 'summonWhip') {
           sim.swingAnimMs = 160;
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
-          soundEngine.playSlash();
+          weaponSfx.playWeaponAttack(curWeapon, 0);
 
           const whipRange = curWeapon.range || 135;
           const lashAng = isDownPogo ? Math.PI / 2 : aimAng;
@@ -7462,7 +7476,7 @@ export function HollowDungeonGame({
         else if (beh === 'summonMinion' && curWeapon.minionKind) {
           sim.swingAnimMs = 135;
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
-          soundEngine.playLampSwitch(true);
+          weaponSfx.playWeaponAttack(curWeapon, 0);
 
           // Skip extra minion spam when player is specifically doing a mid-air downward pogo
           if (!isDownPogo) {
@@ -8148,8 +8162,7 @@ export function HollowDungeonGame({
 
         spawnPixelfx('landSmoke', sim.px, sim.py, 0, slamCol, slamCore, 1.45, 360);
         spawnPixelfx('weaponExplosion', sim.px, sim.py - 8, 0, slamCol, slamCore, 1.35, 340);
-        soundEngine.playHit();
-        soundEngine.playSlash();
+        weaponSfx.playExplosion(true);
         addShake(sim.cam, 6.8, 220, 0, 1);
         sim.slashEffects.push({
           x: sim.px,
@@ -9482,7 +9495,7 @@ export function HollowDungeonGame({
         for (const bomb of sim.dashBombs) {
           bomb.fuseMs -= dt;
           if (bomb.fuseMs <= 0) {
-            soundEngine.playHit();
+            weaponSfx.playExplosion(false);
             addShake(sim.cam, 4.2, 130);
             spawnRing(bomb.x, bomb.y, bomb.radius, '#facc15', 260);
             spawnRing(bomb.x, bomb.y, Math.round(bomb.radius * 0.6), '#fef08a', 200);
@@ -11796,6 +11809,15 @@ export function HollowDungeonGame({
                     回 {savedFloorCode}
                   </button>
                 )}
+                <button
+                  type="button"
+                  title="返回上一场景"
+                  onClick={() => handleExitToCabin(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/70 bg-amber-950/80 px-2 py-1 text-[11px] font-black text-amber-100 shadow-md backdrop-blur-xs transition hover:border-amber-300 hover:bg-amber-900/90 hover:text-white"
+                >
+                  <Home className="h-3.5 w-3.5 text-amber-300" />
+                  <span>返回</span>
+                </button>
                 <button
                   type="button"
                   aria-expanded={menuOpen}

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import type { SkyMode } from '../components/PixelCabinExterior';
@@ -121,6 +121,42 @@ const TownDailyNewsModal = lazy(() =>
 );
 
 const DAILY_FORTUNE_STORAGE_KEY = 'dongdong_daily_fortune_v1';
+const MENU_BADGE_DISMISS_STORAGE_KEY = 'dongdong_menu_badge_dismissed_v1';
+
+function getTodayDateKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function isMenuBadgeDismissedToday(unclaimedAch: number): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem(MENU_BADGE_DISMISS_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { date?: unknown; dismissedAchCount?: unknown } | null;
+    if (!parsed || typeof parsed !== 'object') return false;
+    if (parsed.date !== getTodayDateKey()) return false;
+    const dismissedCount =
+      typeof parsed.dismissedAchCount === 'number' && Number.isFinite(parsed.dismissedAchCount)
+        ? parsed.dismissedAchCount
+        : 0;
+    return unclaimedAch <= dismissedCount;
+  } catch {
+    return false;
+  }
+}
+
+function saveMenuBadgeDismissedToday(unclaimedAch: number): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(
+      MENU_BADGE_DISMISS_STORAGE_KEY,
+      JSON.stringify({ date: getTodayDateKey(), dismissedAchCount: unclaimedAch }),
+    );
+  } catch {
+    // ignore storage failures
+  }
+}
 
 function hasDailyFortuneAvailable(): boolean {
   try {
@@ -129,8 +165,7 @@ function hasDailyFortuneAvailable(): boolean {
     if (!raw) return true;
     const parsed = JSON.parse(raw) as { lastFreeDate?: unknown; lastFreeSpinDate?: unknown } | null;
     if (!parsed || typeof parsed !== 'object') return true;
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const today = getTodayDateKey();
     const lastFreeDate =
       typeof parsed.lastFreeDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastFreeDate)
         ? parsed.lastFreeDate
@@ -170,7 +205,17 @@ export function CabinPage() {
   const navigate = useNavigate();
   const { settings } = useApp();
   const [zone, setZone] = useState<WorldZone>('yard');
+  const previousZoneRef = useRef<WorldZone>('yard');
   const [skyMode, setSkyMode] = useState<SkyMode>('day');
+
+  const navigateToZone = (next: WorldZone) => {
+    setZone((cur) => {
+      if (cur !== 'dorm' && cur !== 'dungeon' && cur !== 'train' && cur !== next) {
+        previousZoneRef.current = cur;
+      }
+      return next;
+    });
+  };
 
   const [character, setCharacter] = useState<CharacterConfig>(() => loadOrCreateCharacter());
   const [pet, setPet] = useState<PetConfig>(() => loadOrCreatePet());
@@ -297,6 +342,9 @@ export function CabinPage() {
     setPhotoModal({ open: true, dataUrl, zoneLabel });
   };
   const [unclaimedAch, setUnclaimedAch] = useState<number>(() => getAchievementSummary().unclaimedReady);
+  const [menuBadgeDismissed, setMenuBadgeDismissed] = useState<boolean>(() =>
+    isMenuBadgeDismissedToday(getAchievementSummary().unclaimedReady),
+  );
 
   const open3DViewer = (itemId = 'avatar') => {
     setViewer3DItem(itemId);
@@ -304,9 +352,16 @@ export function CabinPage() {
   };
 
   const refreshAchievements = () => {
-    setUnclaimedAch(getAchievementSummary().unclaimedReady);
+    const nextUnclaimed = getAchievementSummary().unclaimedReady;
+    setUnclaimedAch(nextUnclaimed);
     setFortuneReady(hasDailyFortuneAvailable());
+    setMenuBadgeDismissed(isMenuBadgeDismissedToday(nextUnclaimed));
     setEquippedTitle(getEquippedTitle());
+  };
+
+  const handleDismissMenuBadge = () => {
+    saveMenuBadgeDismissedToday(unclaimedAch);
+    setMenuBadgeDismissed(true);
   };
 
   useEffect(() => {
@@ -410,7 +465,8 @@ export function CabinPage() {
             <HollowDungeonGame
               character={character}
               pet={pet}
-              onExitToWorld={setZone}
+              returnZone={previousZoneRef.current}
+              onExitToWorld={navigateToZone}
               onOpenMap={() => setMapOpen(true)}
               onBossDefeated={() => handleMarkExplored('dungeon')}
             />
@@ -420,12 +476,13 @@ export function CabinPage() {
         <ErrorBoundary
           label="猛鬼宿舍战局"
           resetKey={zone}
-          onReset={() => setZone('yard')}
+          onReset={() => navigateToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载猛鬼宿舍战局中..." />}>
             <LyingFlatGame
               character={character}
-              onExitToWorld={setZone}
+              returnZone={previousZoneRef.current}
+              onExitToWorld={navigateToZone}
               onOpenMap={() => setMapOpen(true)}
               onVictory={() => handleMarkExplored('dorm')}
             />
@@ -435,12 +492,13 @@ export function CabinPage() {
         <ErrorBoundary
           label="K404 午夜规则怪谈列车"
           resetKey={zone}
-          onReset={() => setZone('station')}
+          onReset={() => navigateToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="K404 次午夜列车进站中..." />}>
             <MidnightTrainGame
               character={character}
-              onExitToWorld={setZone}
+              returnZone={previousZoneRef.current}
+              onExitToWorld={navigateToZone}
               onOpenMap={() => setMapOpen(true)}
               onRailwayUnlocked={() => handleMarkExplored('train')}
             />
@@ -465,7 +523,7 @@ export function CabinPage() {
               character={character}
               pet={pet}
               onCycleSky={handleCycleSky}
-              onChangeZone={setZone}
+              onChangeZone={navigateToZone}
               onOpenMap={() => setMapOpen(true)}
               onOpenArcade={openArcadeHub}
               onOpenStudio={openStudio}
@@ -487,7 +545,7 @@ export function CabinPage() {
               character={character}
               pet={pet}
               onCycleSky={handleCycleSky}
-              onChangeZone={setZone}
+              onChangeZone={navigateToZone}
               onOpenMap={() => setMapOpen(true)}
               onOpenArcade={openArcadeHub}
               onOpenStudio={openStudio}
@@ -510,7 +568,7 @@ export function CabinPage() {
               skyMode={skyMode}
               character={character}
               pet={pet}
-              onChangeZone={setZone}
+              onChangeZone={navigateToZone}
               onOpenMap={() => setMapOpen(true)}
               onOpenArcade={openArcadeHub}
               onLaunchArcadeGame={handleLaunchArcadeGame}
@@ -536,7 +594,7 @@ export function CabinPage() {
           character={character}
           pet={pet}
           onCycleSky={handleCycleSky}
-          onChangeZone={setZone}
+          onChangeZone={navigateToZone}
           onOpenStudio={openStudio}
           onOpenMap={() => setMapOpen(true)}
           onOpenArcade={openArcadeHub}
@@ -564,6 +622,8 @@ export function CabinPage() {
           onTakePhoto={openPhotoStudio}
           dailyFortuneReady={fortuneReady}
           unclaimedAchievements={unclaimedAch}
+          menuBadgeDismissed={menuBadgeDismissed}
+          onDismissMenuBadge={handleDismissMenuBadge}
         />
       ) : (
         <PixelRoomInterior
@@ -577,7 +637,7 @@ export function CabinPage() {
           explored={explored}
           onMarkExplored={handleMarkExplored}
           onCycleSky={handleCycleSky}
-          onChangeZone={setZone}
+          onChangeZone={navigateToZone}
           onOpenStudio={openStudio}
           onOpenDecorator={() => setDecoratorOpen(true)}
           onOpenMap={() => setMapOpen(true)}
@@ -607,6 +667,8 @@ export function CabinPage() {
           onTakePhoto={openPhotoStudio}
           dailyFortuneReady={fortuneReady}
           unclaimedAchievements={unclaimedAch}
+          menuBadgeDismissed={menuBadgeDismissed}
+          onDismissMenuBadge={handleDismissMenuBadge}
         />
       )}
 
@@ -638,7 +700,7 @@ export function CabinPage() {
       <WorldMapModal
         open={mapOpen}
         currentZone={zone}
-        onSelectZone={setZone}
+        onSelectZone={navigateToZone}
         onOpenArcade={() => {
           setMapOpen(false);
           openArcadeHub();
@@ -661,7 +723,7 @@ export function CabinPage() {
             <PixelIsland3DModal
               open={island3DOpen}
               currentZone={zone}
-              onSelectZone={setZone}
+              onSelectZone={navigateToZone}
               onClose={() => setIsland3DOpen(false)}
             />
           </Suspense>
@@ -680,7 +742,7 @@ export function CabinPage() {
               open={arcadeOpen}
               character={character}
               onClose={handleCloseArcadeHub}
-              onLaunchZone={(z) => setZone(z)}
+              onLaunchZone={(z) => navigateToZone(z)}
             />
           </Suspense>
         </ErrorBoundary>

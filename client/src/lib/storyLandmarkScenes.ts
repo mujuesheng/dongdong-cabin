@@ -1083,47 +1083,74 @@ function drawNPC_ShenZhaoning(
   ctx.quadraticCurveTo(rx + 16, ry - 10 + tailWave, rx + 18, ry - 19 + tailWave * 0.6);
   ctx.stroke();
 
-  // Heels & dark slacks
-  fillR(ctx, rx - 5, ry - 7, 3.5, 6, '#18181b');
-  fillR(ctx, rx + 1.5, ry - 7, 3.5, 6, '#18181b');
-  fillR(ctx, rx - 5.5, ry - 2, 4.5, 2, '#b45309'); // gold-buckled heels
-  fillR(ctx, rx + 1.5, ry - 2, 4.5, 2, '#b45309');
+  // Flowing long midnight-plum wavy hair behind shoulders
+  fillR(ctx, rx - 11, ry - 36, 4, 17, '#0f0a24');
+  fillR(ctx, rx + 7, ry - 36, 4, 19, '#0f0a24');
+  fillR(ctx, rx - 10, ry - 34, 2, 13, '#312e81');
+  fillR(ctx, rx + 8, ry - 34, 2, 14, '#312e81');
 
-  // Tailored Executive Trench Coat (obsidian-plum with burnished gold lapels & belt)
-  drawBevelPanel(ctx, rx - 9, ry - 25, 18, 19, '#1f1636', '#3b2a66', '#0e091c', '#090612');
-  // Gold double-breasted lapel & crimson silk blouse
-  fillR(ctx, rx - 3, ry - 24, 6, 8, '#881337');
-  fillR(ctx, rx - 5, ry - 24, 2, 9, '#f59e0b');
-  fillR(ctx, rx + 3, ry - 24, 2, 9, '#f59e0b');
-  // Waist belt with gold buckle
-  fillR(ctx, rx - 8, ry - 15, 16, 2, '#090612');
-  fillR(ctx, rx - 2, ry - 15.5, 4, 3, '#fde047');
+  // Slender black-stockinged legs & gold-buckled stilettos
+  fillR(ctx, rx - 4.5, ry - 8, 2.5, 7, '#18181b');
+  fillR(ctx, rx + 2, ry - 8, 2.5, 7, '#18181b');
+  fillR(ctx, rx - 5, ry - 2, 4, 2, '#d97706');
+  fillR(ctx, rx + 1.5, ry - 2, 4, 2, '#d97706');
+  fillR(ctx, rx - 4, ry - 2, 2, 1, '#fef08a');
+  fillR(ctx, rx + 2.5, ry - 2, 2, 1, '#fef08a');
+
+  // Fitted Hourglass Obsidian-Plum Evening Trench Dress (cinched waist + flared pleated skirt hem)
+  // Upper tailored bodice (narrower waist)
+  drawBevelPanel(ctx, rx - 7.5, ry - 25, 15, 10, '#1f1636', '#4c3582', '#0e091c', '#090612');
+  // Tasteful V-neck crimson silk blouse + gold double-breasted lapel + subtle bust highlight
+  fillR(ctx, rx - 3, ry - 24, 6, 7, '#9f1239');
+  fillR(ctx, rx - 2, ry - 23, 4, 3, '#e11d48');
+  fillR(ctx, rx - 5, ry - 24, 2, 8, '#f59e0b');
+  fillR(ctx, rx + 3, ry - 24, 2, 8, '#f59e0b');
+  fillR(ctx, rx - 5, ry - 20, 4, 2, '#3b2a66');
+  fillR(ctx, rx + 1, ry - 20, 4, 2, '#3b2a66');
+  // Cinched waist belt with golden clasp
+  fillR(ctx, rx - 6.5, ry - 16, 13, 2, '#090612');
+  fillR(ctx, rx - 2, ry - 16.5, 4, 3, '#fde047');
+  // Flared pleated evening skirt hem
+  drawBevelPanel(ctx, rx - 9.5, ry - 14, 19, 8, '#1f1636', '#3b2a66', '#0e091c', '#090612');
+  fillR(ctx, rx - 8.5, ry - 7.5, 17, 1.5, '#d97706'); // gold hem trim
+  fillR(ctx, rx - 4, ry - 13, 1, 5, '#0e091c');
+  fillR(ctx, rx + 3, ry - 13, 1, 5, '#0e091c');
 
   // Glowing Equity Tablet held in left paw!
-  drawBevelPanel(ctx, rx - 14, ry - 21, 9, 10, '#0f172a', '#67e8f9', '#020617', '#38bdf8');
-  fillR(ctx, rx - 12, ry - 19, 5, 2, '#34d399');
-  fillR(ctx, rx - 12, ry - 16, 4, 1.5, '#fde047');
-  fillR(ctx, rx - 12, ry - 14, 5, 1.5, '#c084fc');
-  drawLayeredHalo(ctx, rx - 9.5, ry - 16, 8, '56, 189, 248', 0.25, 2);
+  drawBevelPanel(ctx, rx - 14, ry - 21, 8, 9, '#0f172a', '#67e8f9', '#020617', '#38bdf8');
+  fillR(ctx, rx - 12.5, ry - 19, 5, 1.5, '#34d399');
+  fillR(ctx, rx - 12.5, ry - 16.5, 4, 1.5, '#fde047');
+  fillR(ctx, rx - 12.5, ry - 14.5, 5, 1.5, '#c084fc');
+  drawLayeredHalo(ctx, rx - 10, ry - 16.5, 8, '56, 189, 248', 0.25, 2);
 
-  // Sleek Black Panther Head (jet black with cool indigo rim highlight)
-  drawBevelPanel(ctx, rx - 9, ry - 39, 18, 15, '#18181b', '#3f3f46', '#09090b', '#020617');
+  // Sleek Black Panther Head (jet black with cool indigo sheen & graceful side-swept bangs)
+  drawBevelPanel(ctx, rx - 8.5, ry - 39, 17, 15, '#18181b', '#3f3f46', '#09090b', '#020617');
+  // Side-swept dark-indigo bangs framing her forehead
+  fillR(ctx, rx - 8, ry - 39, 12, 3, '#1e1b4b');
+  fillR(ctx, rx - 7, ry - 38, 6, 2, '#4338ca');
+  fillR(ctx, rx + 4, ry - 38, 4, 5, '#1e1b4b');
   // Rounded black panther ears with gold ear-cuff!
   fillR(ctx, rx - 9, ry - 43, 5, 5, '#09090b');
-  fillR(ctx, rx - 8, ry - 42, 3, 3, '#27272a');
+  fillR(ctx, rx - 8, ry - 42, 3, 3, '#312e81');
   fillR(ctx, rx - 9, ry - 41, 1.5, 2, '#fde047'); // gold ear-cuff
   fillR(ctx, rx + 4, ry - 43, 5, 5, '#09090b');
-  fillR(ctx, rx + 5, ry - 42, 3, 3, '#27272a');
-  // Subtle dark slate muzzle & fierce golden-amber feline eyes
+  fillR(ctx, rx + 5, ry - 42, 3, 3, '#312e81');
+  // Delicate muzzle + rosy cheek blush + crimson lip dot
   fillR(ctx, rx - 4, ry - 30, 8, 4, '#27272a');
-  fillR(ctx, rx - 1, ry - 29.5, 2, 1.5, '#52525b');
+  fillR(ctx, rx - 1, ry - 29.5, 2, 1.2, '#52525b');
+  fillR(ctx, rx - 1.5, ry - 27.5, 3, 1.2, '#e11d48'); // subtle crimson lip tint
+  fillR(ctx, rx - 7, ry - 29, 2, 1.5, 'rgba(244,114,182,0.55)');
+  fillR(ctx, rx + 5, ry - 29, 2, 1.5, 'rgba(244,114,182,0.55)');
   const blink = Math.floor(timeMs / 320) % 21 === 0;
   if (blink) {
     fillR(ctx, rx - 6, ry - 33, 4, 1, '#fbbf24');
     fillR(ctx, rx + 2, ry - 33, 4, 1, '#fbbf24');
   } else {
+    // Winged feminine upper eyelashes!
+    fillR(ctx, rx - 7.5, ry - 35, 5.5, 1.2, '#020617');
+    fillR(ctx, rx + 2, ry - 35, 5.5, 1.2, '#020617');
     fillR(ctx, rx - 6, ry - 34, 4, 3, '#f59e0b');
-    fillR(ctx, rx - 4.5, ry - 34, 1.5, 3, '#09090b'); // slit pupil
+    fillR(ctx, rx - 4.5, ry - 34, 1.5, 3, '#09090b'); // feline slit pupil
     fillR(ctx, rx - 6, ry - 34, 1, 1, '#fef9c3');
     fillR(ctx, rx + 2, ry - 34, 4, 3, '#f59e0b');
     fillR(ctx, rx + 3, ry - 34, 1.5, 3, '#09090b');

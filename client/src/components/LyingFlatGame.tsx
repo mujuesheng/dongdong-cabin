@@ -86,6 +86,7 @@ import {
 
 interface LyingFlatGameProps {
   character: CharacterConfig;
+  returnZone?: WorldZone;
   onExitToWorld: (zone: WorldZone) => void;
   onOpenMap: () => void;
   onVictory?: () => void;
@@ -93,7 +94,10 @@ interface LyingFlatGameProps {
 
 const VIEW_W = 1280;
 const VIEW_H = 720;
-const TIGHT_DORM_ZOOM = 2.65; // Frames own room + corridor + ~half adjacent room!
+const MIN_CAM_ZOOM = 0.55; // Wide tactical dormitory overview
+const MAX_CAM_ZOOM = 2.15; // Crisp close-up dorm inspection
+const DEFAULT_CAM_ZOOM = 1.5; // Balanced dorm + corridor default framing
+const DRAG_THRESHOLD_PX = 6; // Pointer travel distance to distinguish drag-pan from click/tap
 const COUNTDOWN_DURATION_SEC = 28;
 const CLASSIC_DAWN_DURATION_SEC = 180; // 3 minutes to survive until dawn (or slay hunter early!)
 const HUNTER_COUNTDOWN_DURATION_SEC = 8; // Brief countdown so all 7 AI roommates rush into rooms!
@@ -371,7 +375,7 @@ function createFreshSimulation(
     hoverTile: null,
     camX: isHunterMode ? fCenter.x : map.playerSpawn.x,
     camY: isHunterMode ? fCenter.y : map.playerSpawn.y,
-    zoom: TIGHT_DORM_ZOOM,
+    zoom: DEFAULT_CAM_ZOOM,
     flashlightAngle: -Math.PI * 0.5,
     cameraTarget: isHunterMode ? { kind: 'hunter' } : { kind: 'self' },
     shakeMs: 0,
@@ -406,6 +410,7 @@ function createFreshSimulation(
 
 export function LyingFlatGame({
   character,
+  returnZone = 'loft',
   onExitToWorld,
   onOpenMap,
   onVictory,
@@ -469,12 +474,77 @@ export function LyingFlatGame({
       hotkeyToastTimerRef.current = null;
     }
     lyingFlatBgm.stop(0.18);
-    onExitToWorld('living');
+    onExitToWorld(returnZone);
   };
+  const handleExitRef = useRef(handleExitToCabin);
+  handleExitRef.current = handleExitToCabin;
 
   const simRef = useRef<SimState>(
     createFreshSimulation(character, shop, 'classic', 'lobby', 'classic_dorm')
   );
+
+  // Free Camera Drag-to-Pan & Two-Finger Pinch-to-Zoom State
+  const [isPanningCanvas, setIsPanningCanvas] = useState(false);
+  const dragStateRef = useRef<{
+    activePointers: Map<number, { clientX: number; clientY: number }>;
+    primaryPointerId: number | null;
+    primaryButton: number;
+    startClientX: number;
+    startClientY: number;
+    lastClientX: number;
+    lastClientY: number;
+    isDragging: boolean;
+    wasPinching: boolean;
+    prevPinchDist: number;
+    prevPinchMidX: number;
+    prevPinchMidY: number;
+  }>({
+    activePointers: new Map(),
+    primaryPointerId: null,
+    primaryButton: 0,
+    startClientX: 0,
+    startClientY: 0,
+    lastClientX: 0,
+    lastClientY: 0,
+    isDragging: false,
+    wasPinching: false,
+    prevPinchDist: 0,
+    prevPinchMidX: 0,
+    prevPinchMidY: 0,
+  });
+
+  const clampCamZoom = (z: number) =>
+    Math.max(MIN_CAM_ZOOM, Math.min(MAX_CAM_ZOOM, Math.round(z * 1000) / 1000));
+
+  const getVisibleCanvasSize = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { visW: VIEW_W, visH: VIEW_H };
+    const rectBox = canvas.getBoundingClientRect();
+    if (rectBox.width <= 0 || rectBox.height <= 0) return { visW: VIEW_W, visH: VIEW_H };
+    const scale = Math.max(rectBox.width / VIEW_W, rectBox.height / VIEW_H);
+    return {
+      visW: Math.min(VIEW_W, rectBox.width / scale),
+      visH: Math.min(VIEW_H, rectBox.height / scale),
+    };
+  };
+
+  const clampCameraToBounds = (x: number, y: number, zoom: number) => {
+    const safeZoom = clampCamZoom(zoom);
+    const { visW, visH } = getVisibleCanvasSize();
+    const halfW = visW / (2 * safeZoom);
+    const halfH = visH / (2 * safeZoom);
+    // Keep a small comfortable margin (64px) so corner rooms clear HUD overlays, never endless black void!
+    const padX = 64;
+    const padY = 64;
+    const minX = halfW - padX;
+    const maxX = WORLD_WIDTH - halfW + padX;
+    const minY = halfH - padY;
+    const maxY = WORLD_HEIGHT - halfH + padY;
+    return {
+      x: minX >= maxX ? WORLD_WIDTH * 0.5 : Math.max(minX, Math.min(maxX, x)),
+      y: minY >= maxY ? WORLD_HEIGHT * 0.5 : Math.max(minY, Math.min(maxY, y)),
+    };
+  };
 
   // Mobile / Touch Thumbstick + Collapsed Top Utility Menu State
   const detectTouchOrCompactViewport = () => {
@@ -537,6 +607,12 @@ export function LyingFlatGame({
     const handleBlur = () => {
       clearTouchMovementKeys();
       simRef.current.keys.clear();
+      const ds = dragStateRef.current;
+      ds.activePointers.clear();
+      ds.primaryPointerId = null;
+      ds.isDragging = false;
+      ds.wasPinching = false;
+      setIsPanningCanvas(false);
     };
     window.addEventListener('resize', handleViewport);
     window.addEventListener('orientationchange', handleViewport);
@@ -612,6 +688,7 @@ export function LyingFlatGame({
     spectateTargets: [] as SpectateTargetSnap[],
     activeSpectateKey: 'self',
     activeSpectateLabel: '自己',
+    zoom: DEFAULT_CAM_ZOOM,
     emergencyRepairCdSec: 0,
     emergencyRepairCdMs: 0,
     repairBoostMs: 0,
@@ -731,8 +808,9 @@ export function LyingFlatGame({
         ty: o.y / TILE_SIZE,
       }));
 
-    const viewTilesW = VIEW_W / (TILE_SIZE * Math.max(0.25, sim.zoom));
-    const viewTilesH = VIEW_H / (TILE_SIZE * Math.max(0.25, sim.zoom));
+    const { visW, visH } = getVisibleCanvasSize();
+    const viewTilesW = visW / (TILE_SIZE * Math.max(MIN_CAM_ZOOM, sim.zoom));
+    const viewTilesH = visH / (TILE_SIZE * Math.max(MIN_CAM_ZOOM, sim.zoom));
 
     const spectateTargets: SpectateTargetSnap[] = [];
     if (sim.mode !== 'hunter') {
@@ -847,6 +925,7 @@ export function LyingFlatGame({
       spectateTargets,
       activeSpectateKey,
       activeSpectateLabel,
+      zoom: sim.zoom,
       emergencyRepairCdSec: Math.ceil(Math.max(0, sim.emergencyRepairCdMs) / 1000),
       emergencyRepairCdMs: Math.max(0, sim.emergencyRepairCdMs),
       repairBoostMs: Math.max(0, pRoom?.repairBoostMs ?? 0),
@@ -936,8 +1015,15 @@ export function LyingFlatGame({
       }
       sim.playerRoomId = room.id;
       sim.playerPath = [];
-      sim.camX = bedPos.x;
-      sim.camY = bedPos.y;
+      sim.cameraTarget = { kind: 'self' };
+      const doorPos = tileToWorldCenter(room.doorTx, room.doorTy);
+      const clampedBed = clampCameraToBounds(
+        (bedPos.x + doorPos.x) * 0.5,
+        (bedPos.y + doorPos.y) * 0.5,
+        sim.zoom
+      );
+      sim.camX = clampedBed.x;
+      sim.camY = clampedBed.y;
       lyingFlatBgm.playBuild();
       lyingFlatBgm.setMood('dorm');
       spawnPopup(
@@ -1147,8 +1233,9 @@ export function LyingFlatGame({
       if (emptyTile) {
         sim.selectedTile = { tx: emptyTile.tx, ty: emptyTile.ty };
         const p = tileToWorldCenter(emptyTile.tx, emptyTile.ty);
-        sim.camX = p.x;
-        sim.camY = p.y;
+        const clamped = clampCameraToBounds(p.x, p.y, sim.zoom);
+        sim.camX = clamped.x;
+        sim.camY = clamped.y;
         showHotkeyToast('🔧 房门满血 ✨ 已选中空地可造【维修台】(64 🪙)', 'info', 2200);
         setBanner(
           '🔧 房门满血！已选中空地，可在建造栏造【维修台】(64🪙) 自动持续修门！',
@@ -1782,16 +1869,9 @@ export function LyingFlatGame({
     } else {
       sim.cameraTarget = { kind: 'free' };
     }
-    const halfW = VIEW_W / (2 * sim.zoom);
-    const halfH = VIEW_H / (2 * sim.zoom);
-    sim.camX =
-      WORLD_WIDTH <= halfW * 2
-        ? WORLD_WIDTH * 0.5
-        : Math.max(halfW - 24, Math.min(WORLD_WIDTH - halfW + 24, roomSnap.cx));
-    sim.camY =
-      WORLD_HEIGHT <= halfH * 2
-        ? WORLD_HEIGHT * 0.5
-        : Math.max(halfH - 24, Math.min(WORLD_HEIGHT - halfH + 24, roomSnap.cy));
+    const clamped = clampCameraToBounds(roomSnap.cx, roomSnap.cy, sim.zoom);
+    sim.camX = clamped.x;
+    sim.camY = clamped.y;
     syncHudNow();
   };
 
@@ -2396,9 +2476,34 @@ export function LyingFlatGame({
             }
           }
 
-          // Camera smoothly tracks the player-controlled Dream Hunter!
-          sim.camX += (h.x - sim.camX) * Math.min(1, dtSec * 7);
-          sim.camY += (h.y - sim.camY) * Math.min(1, dtSec * 7);
+          // Camera smoothly tracks active target (Hunter / Teammate) unless user dragged into 'free' view!
+          if (sim.cameraTarget.kind === 'hunter') {
+            sim.camX += (h.x - sim.camX) * Math.min(1, dtSec * 7);
+            sim.camY += (h.y - sim.camY) * Math.min(1, dtSec * 7);
+          } else if (sim.cameraTarget.kind === 'occupant') {
+            const spOcc = sim.occupants.find(
+              (o) => o.id === (sim.cameraTarget as { kind: 'occupant'; id: string }).id
+            );
+            if (spOcc && spOcc.alive) {
+              const spRm = spOcc.roomId ? sim.rooms.find((r) => r.id === spOcc.roomId) : null;
+              const goalX =
+                spOcc.inBed && spRm
+                  ? (tileToWorldCenter(spRm.bedTx, spRm.bedTy).x +
+                      tileToWorldCenter(spRm.doorTx, spRm.doorTy).x) *
+                    0.5
+                  : spOcc.x;
+              const goalY =
+                spOcc.inBed && spRm
+                  ? (tileToWorldCenter(spRm.bedTx, spRm.bedTy).y +
+                      tileToWorldCenter(spRm.doorTx, spRm.doorTy).y) *
+                    0.5
+                  : spOcc.y;
+              sim.camX += (goalX - sim.camX) * Math.min(1, dtSec * 6.5);
+              sim.camY += (goalY - sim.camY) * Math.min(1, dtSec * 6.5);
+            } else {
+              sim.cameraTarget = { kind: 'hunter' };
+            }
+          }
         } else if (player && player.alive && !player.inBed) {
           let mx = 0;
           let my = 0;
@@ -2457,7 +2562,7 @@ export function LyingFlatGame({
             claimRoomAndSleep(player, roomAtBed);
           }
 
-          // Smooth camera follow player while running (or active spectate target!)
+          // Smooth camera follow player while running (or active spectate target!), respecting 'free' drag pan!
           if (sim.cameraTarget.kind === 'hunter') {
             sim.camX += (sim.hunter.x - sim.camX) * Math.min(1, dtSec * 6.5);
             sim.camY += (sim.hunter.y - sim.camY) * Math.min(1, dtSec * 6.5);
@@ -2469,13 +2574,13 @@ export function LyingFlatGame({
             } else {
               sim.cameraTarget = { kind: 'self' };
             }
-          } else {
+          } else if (sim.cameraTarget.kind === 'self') {
             sim.camX += (player.x - sim.camX) * Math.min(1, dtSec * 6.5);
             sim.camY += (player.y - sim.camY) * Math.min(1, dtSec * 6.5);
           }
         } else {
           // While lying in bed: WASD pans freely (switching to 'free'), otherwise smoothly tracks active Spectate target (Self / Teammate / Ghost)!
-          const panSpeed = 300;
+          const panSpeed = 360 / Math.max(MIN_CAM_ZOOM, sim.zoom);
           const panUp = sim.keys.has('KeyW') || sim.keys.has('ArrowUp');
           const panDown = sim.keys.has('KeyS') || sim.keys.has('ArrowDown');
           const panLeft = sim.keys.has('KeyA') || sim.keys.has('ArrowLeft');
@@ -2507,23 +2612,16 @@ export function LyingFlatGame({
               const doorP = tileToWorldCenter(pRm.doorTx, pRm.doorTy);
               const gx = (bedP.x + doorP.x) * 0.5;
               const gy = (bedP.y + doorP.y) * 0.5;
-              sim.camX += (gx - sim.camX) * Math.min(1, dtSec * 5.5);
-              sim.camY += (gy - sim.camY) * Math.min(1, dtSec * 5.5);
+              sim.camX += (gx - sim.camX) * Math.min(1, dtSec * 7.5);
+              sim.camY += (gy - sim.camY) * Math.min(1, dtSec * 7.5);
             }
           }
         }
 
-        // Clamp camera gently to world bounds
-        const halfW = VIEW_W / (2 * sim.zoom);
-        const halfH = VIEW_H / (2 * sim.zoom);
-        sim.camX =
-          WORLD_WIDTH <= halfW * 2
-            ? WORLD_WIDTH * 0.5
-            : Math.max(halfW - 24, Math.min(WORLD_WIDTH - halfW + 24, sim.camX));
-        sim.camY =
-          WORLD_HEIGHT <= halfH * 2
-            ? WORLD_HEIGHT * 0.5
-            : Math.max(halfH - 24, Math.min(WORLD_HEIGHT - halfH + 24, sim.camY));
+        // Clamp camera gently to world bounds (accounting for live zoom & object-cover visible viewport)
+        const clampedCam = clampCameraToBounds(sim.camX, sim.camY, sim.zoom);
+        sim.camX = clampedCam.x;
+        sim.camY = clampedCam.y;
 
         // ---- 3. AI Roommates: Sprint to Claim Rooms OR Corrupted 伥鬼 Siege! ----
         for (const occ of sim.occupants) {
@@ -3262,6 +3360,11 @@ export function LyingFlatGame({
           syncHudNow();
           return;
         }
+        if (simRef.current.phase === 'lobby') {
+          e.preventDefault();
+          handleExitRef.current();
+          return;
+        }
       }
       if (shopOpenRef.current || codexOpenRef.current) {
         return;
@@ -3280,7 +3383,36 @@ export function LyingFlatGame({
       const sim = simRef.current;
       sim.keys.add(e.code);
 
+      // Camera recenter (C) & zoom (+ / - / 0) hotkeys work in ALL playing modes!
+      if (sim.phase === 'playing') {
+        if (e.code === 'KeyC' && !e.repeat) {
+          e.preventDefault();
+          handleCenterOnSelf();
+          return;
+        }
+        if ((e.code === 'Equal' || e.code === 'NumpadAdd') && !e.repeat) {
+          e.preventDefault();
+          handleStepZoom(0.2);
+          return;
+        }
+        if ((e.code === 'Minus' || e.code === 'NumpadSubtract') && !e.repeat) {
+          e.preventDefault();
+          handleStepZoom(-0.2);
+          return;
+        }
+        if ((e.code === 'Digit0' || e.code === 'Numpad0') && !e.repeat) {
+          e.preventDefault();
+          handleResetZoom();
+          return;
+        }
+      }
+
       if (sim.mode === 'hunter' && sim.phase === 'playing') {
+        if (e.code === 'Tab' && !e.repeat) {
+          e.preventDefault();
+          handleCycleSpectateTarget();
+          return;
+        }
         if (e.code === 'KeyQ' && !e.repeat) {
           e.preventDefault();
           handleHunterSkillQ();
@@ -3344,18 +3476,6 @@ export function LyingFlatGame({
         syncHudNow();
         return;
       }
-      if (e.code === 'KeyC') {
-        sim.cameraTarget = { kind: 'self' };
-        if (sim.playerRoomId) {
-          const rm = sim.rooms.find((r) => r.id === sim.playerRoomId);
-          if (rm) {
-            const p = tileToWorldCenter(rm.bedTx, rm.bedTy);
-            sim.camX = p.x;
-            sim.camY = p.y;
-          }
-        }
-        syncHudNow();
-      }
       if ((e.code === 'KeyE' || e.code === 'Space') && sim.phase === 'playing' && !sim.playerRoomId && !e.repeat) {
         e.preventDefault();
         handleQuickClaimNearestRoom();
@@ -3373,59 +3493,142 @@ export function LyingFlatGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Pixel-exact projection from client mouse coordinates into VIEW_W x VIEW_H (accounts for object-cover!)
-  const clientToCanvasXY = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  // Pixel-exact projection from client pointer coordinates into VIEW_W x VIEW_H (accounts for object-cover!)
+  const clientToCanvasXY = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rectBox = canvas.getBoundingClientRect();
+    if (rectBox.width <= 0 || rectBox.height <= 0) return null;
     const scale = Math.max(rectBox.width / VIEW_W, rectBox.height / VIEW_H);
     const drawW = VIEW_W * scale;
     const drawH = VIEW_H * scale;
     const offX = (rectBox.width - drawW) * 0.5;
     const offY = (rectBox.height - drawH) * 0.5;
     return {
-      sx: (e.clientX - rectBox.left - offX) / scale,
-      sy: (e.clientY - rectBox.top - offY) / scale,
+      sx: (clientX - rectBox.left - offX) / scale,
+      sy: (clientY - rectBox.top - offY) / scale,
+      scale,
     };
   };
 
-  // Canvas Click & Hover Interaction
-  const getCanvasTileFromEvent = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const pt = clientToCanvasXY(e);
+  // Exact world-to-tile hit testing sharing the identical (camX, camY, zoom) transform as drawLyingFlatWorld
+  const getCanvasTileFromClient = (clientX: number, clientY: number) => {
+    const pt = clientToCanvasXY(clientX, clientY);
     if (!pt) return null;
     const sim = simRef.current;
-    const world = screenToWorld(pt.sx, pt.sy, VIEW_W, VIEW_H, sim.camX, sim.camY, sim.zoom);
+    const world = screenToWorld(
+      pt.sx,
+      pt.sy,
+      VIEW_W,
+      VIEW_H,
+      Math.round(sim.camX),
+      Math.round(sim.camY),
+      sim.zoom
+    );
     const tile = worldToTile(world.x, world.y);
     if (tile.tx < 0 || tile.tx >= MAP_COLS || tile.ty < 0 || tile.ty >= MAP_ROWS) return null;
     return tile;
   };
 
-  const handleCanvasMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const pt = clientToCanvasXY(e);
+  // Zoom smoothly around any canvas logical focal point (sx, sy), keeping the world tile under it anchored!
+  const applyZoomAtCanvasPoint = (
+    targetZoom: number,
+    sx: number,
+    sy: number,
+    allowFreeAnchor = true
+  ) => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    const oldZoom = Math.max(MIN_CAM_ZOOM, sim.zoom);
+    const newZoom = clampCamZoom(targetZoom);
+    if (Math.abs(newZoom - oldZoom) < 0.0005) return;
+
+    const worldBefore = screenToWorld(sx, sy, VIEW_W, VIEW_H, sim.camX, sim.camY, oldZoom);
+    const rawCamX = worldBefore.x - (sx - VIEW_W / 2) / newZoom;
+    const rawCamY = worldBefore.y - (sy - VIEW_H / 2) / newZoom;
+    const clamped = clampCameraToBounds(rawCamX, rawCamY, newZoom);
+
+    sim.zoom = newZoom;
+    sim.camX = clamped.x;
+    sim.camY = clamped.y;
+
+    // When lying stationary in bed and zooming toward an off-center point, enter 'free' mode so cursor stays anchored!
+    if (allowFreeAnchor && sim.cameraTarget.kind === 'self' && sim.mode !== 'hunter') {
+      const player = sim.occupants.find((o) => o.isPlayer);
+      if (player?.inBed && Math.hypot(sx - VIEW_W / 2, sy - VIEW_H / 2) > 28) {
+        sim.cameraTarget = { kind: 'free' };
+      }
+    }
+    syncHudNow();
+  };
+
+  const handleStepZoom = (delta: number) => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    applyZoomAtCanvasPoint(sim.zoom + delta, VIEW_W / 2, VIEW_H / 2, false);
+  };
+
+  const handleResetZoom = () => {
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    // Toggle cleanly between default comfortable framing (150%) and 100% panoramic overview if already at default!
+    const nextZoom = Math.abs(sim.zoom - DEFAULT_CAM_ZOOM) <= 0.03 ? 1.0 : DEFAULT_CAM_ZOOM;
+    applyZoomAtCanvasPoint(nextZoom, VIEW_W / 2, VIEW_H / 2, false);
+    showHotkeyToast(`🔍 视角缩放：${Math.round(nextZoom * 100)}%`, 'info', 1200);
+  };
+
+  // Native non-passive wheel listener on <canvas> for smooth cursor-anchored desktop zoom (prevents page scroll!)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      const sim = simRef.current;
+      if (sim.phase !== 'playing' || shopOpenRef.current || codexOpenRef.current) return;
+      e.preventDefault();
+      const pt = clientToCanvasXY(e.clientX, e.clientY);
+      if (!pt) return;
+      const rawDy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 120 : e.deltaY;
+      const clampedDy = Math.max(-180, Math.min(180, rawDy));
+      const factor = Math.exp(-clampedDy * 0.0014);
+      applyZoomAtCanvasPoint(sim.zoom * factor, pt.sx, pt.sy, true);
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      canvas.removeEventListener('wheel', onWheel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const updateCanvasHoverAt = (clientX: number, clientY: number) => {
+    const pt = clientToCanvasXY(clientX, clientY);
     const sim = simRef.current;
     if (pt) {
-      const world = screenToWorld(pt.sx, pt.sy, VIEW_W, VIEW_H, sim.camX, sim.camY, sim.zoom);
+      const world = screenToWorld(
+        pt.sx,
+        pt.sy,
+        VIEW_W,
+        VIEW_H,
+        Math.round(sim.camX),
+        Math.round(sim.camY),
+        sim.zoom
+      );
       const player = sim.occupants.find((o) => o.isPlayer && o.alive && !o.inBed);
       if (player) {
         sim.flashlightAngle = Math.atan2(world.y - (player.y - 4), world.x - player.x);
       }
+      const tile = worldToTile(world.x, world.y);
+      sim.hoverTile =
+        tile.tx >= 0 && tile.tx < MAP_COLS && tile.ty >= 0 && tile.ty < MAP_ROWS ? tile : null;
+    } else {
+      sim.hoverTile = null;
     }
-    sim.hoverTile = getCanvasTileFromEvent(e);
   };
 
-  const handleCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    const sim = simRef.current;
-    if (sim.phase !== 'playing') return;
-    // Clamp zoom tightly to [2.35, 3.15] so camera stays authentically claustrophobic (~1 room + half neighbor!)
-    const delta = e.deltaY > 0 ? -0.1 : 0.1;
-    sim.zoom = Math.max(2.35, Math.min(3.15, Math.round((sim.zoom + delta) * 100) / 100));
-  };
-
-  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleTileTapAt = (clientX: number, clientY: number) => {
     lyingFlatBgm.unlock();
     const sim = simRef.current;
     if (sim.phase !== 'playing') return;
-    const tile = getCanvasTileFromEvent(e);
+    const tile = getCanvasTileFromClient(clientX, clientY);
     if (!tile) return;
 
     // Hunter Mode: Left-click a room/door to lunge-scratch (if close) or pathfind straight to it!
@@ -3513,6 +3716,202 @@ export function LyingFlatGame({
     syncHudNow();
   };
 
+  // Unified Pointer Handlers: 6px Click-vs-Drag Pan + Right/Middle Drag + Two-Finger Touch Pinch-to-Zoom!
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    lyingFlatBgm.unlock();
+    const sim = simRef.current;
+    if (sim.phase !== 'playing') return;
+    if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+    if (e.button === 1) e.preventDefault();
+
+    const ds = dragStateRef.current;
+    ds.activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture failure on synthetic events
+    }
+
+    if (ds.activePointers.size === 1) {
+      ds.primaryPointerId = e.pointerId;
+      ds.primaryButton = e.button;
+      ds.startClientX = e.clientX;
+      ds.startClientY = e.clientY;
+      ds.lastClientX = e.clientX;
+      ds.lastClientY = e.clientY;
+      ds.isDragging = false;
+      ds.wasPinching = false;
+    } else if (ds.activePointers.size >= 2) {
+      const pts = Array.from(ds.activePointers.values());
+      const p1 = pts[0];
+      const p2 = pts[1];
+      ds.wasPinching = true;
+      ds.isDragging = true;
+      ds.prevPinchDist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+      ds.prevPinchMidX = (p1.clientX + p2.clientX) * 0.5;
+      ds.prevPinchMidY = (p1.clientY + p2.clientY) * 0.5;
+      sim.cameraTarget = { kind: 'free' };
+      sim.hoverTile = null;
+      setIsPanningCanvas(true);
+    }
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const ds = dragStateRef.current;
+    const sim = simRef.current;
+
+    if (!ds.activePointers.has(e.pointerId)) {
+      updateCanvasHoverAt(e.clientX, e.clientY);
+      return;
+    }
+
+    ds.activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    if (sim.phase !== 'playing') return;
+
+    // Two-finger pinch-to-zoom + midpoint pan!
+    if (ds.activePointers.size >= 2) {
+      const pts = Array.from(ds.activePointers.values());
+      const p1 = pts[0];
+      const p2 = pts[1];
+      const currDist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+      const currMidX = (p1.clientX + p2.clientX) * 0.5;
+      const currMidY = (p1.clientY + p2.clientY) * 0.5;
+
+      const prevCanvas = clientToCanvasXY(ds.prevPinchMidX, ds.prevPinchMidY);
+      const currCanvas = clientToCanvasXY(currMidX, currMidY);
+      if (prevCanvas && currCanvas) {
+        const oldZoom = Math.max(MIN_CAM_ZOOM, sim.zoom);
+        const ratio = ds.prevPinchDist > 8 && currDist > 8 ? currDist / ds.prevPinchDist : 1;
+        const newZoom = clampCamZoom(oldZoom * ratio);
+        const worldAnchor = screenToWorld(
+          prevCanvas.sx,
+          prevCanvas.sy,
+          VIEW_W,
+          VIEW_H,
+          sim.camX,
+          sim.camY,
+          oldZoom
+        );
+        const rawCamX = worldAnchor.x - (currCanvas.sx - VIEW_W / 2) / newZoom;
+        const rawCamY = worldAnchor.y - (currCanvas.sy - VIEW_H / 2) / newZoom;
+        const clamped = clampCameraToBounds(rawCamX, rawCamY, newZoom);
+        sim.zoom = newZoom;
+        sim.camX = clamped.x;
+        sim.camY = clamped.y;
+        sim.cameraTarget = { kind: 'free' };
+        sim.hoverTile = null;
+      }
+
+      ds.prevPinchDist = currDist;
+      ds.prevPinchMidX = currMidX;
+      ds.prevPinchMidY = currMidY;
+      return;
+    }
+
+    // Single-pointer drag-to-pan (> 6px threshold distinguishes drag from click/tap!)
+    if (e.pointerId !== ds.primaryPointerId) return;
+
+    if (!ds.isDragging) {
+      const totalDist = Math.hypot(e.clientX - ds.startClientX, e.clientY - ds.startClientY);
+      if (totalDist > DRAG_THRESHOLD_PX) {
+        ds.isDragging = true;
+        sim.cameraTarget = { kind: 'free' };
+        sim.hoverTile = null;
+        setIsPanningCanvas(true);
+        const canvasPt = clientToCanvasXY(e.clientX, e.clientY);
+        if (canvasPt) {
+          const denom = canvasPt.scale * Math.max(MIN_CAM_ZOOM, sim.zoom);
+          const clamped = clampCameraToBounds(
+            sim.camX - (e.clientX - ds.startClientX) / denom,
+            sim.camY - (e.clientY - ds.startClientY) / denom,
+            sim.zoom
+          );
+          sim.camX = clamped.x;
+          sim.camY = clamped.y;
+        }
+        ds.lastClientX = e.clientX;
+        ds.lastClientY = e.clientY;
+      } else {
+        updateCanvasHoverAt(e.clientX, e.clientY);
+      }
+      return;
+    }
+
+    const stepDx = e.clientX - ds.lastClientX;
+    const stepDy = e.clientY - ds.lastClientY;
+    ds.lastClientX = e.clientX;
+    ds.lastClientY = e.clientY;
+    const canvasPt = clientToCanvasXY(e.clientX, e.clientY);
+    if (canvasPt) {
+      const denom = canvasPt.scale * Math.max(MIN_CAM_ZOOM, sim.zoom);
+      const clamped = clampCameraToBounds(
+        sim.camX - stepDx / denom,
+        sim.camY - stepDy / denom,
+        sim.zoom
+      );
+      sim.camX = clamped.x;
+      sim.camY = clamped.y;
+      sim.cameraTarget = { kind: 'free' };
+    }
+  };
+
+  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const ds = dragStateRef.current;
+    const wasTracked = ds.activePointers.delete(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore capture release error
+    }
+    if (!wasTracked) return;
+
+    // If lifting 1 finger from a 2-finger pinch, keep dragging smoothly with the remaining finger without jumping!
+    if (ds.activePointers.size === 1) {
+      const [[remId, remPt]] = Array.from(ds.activePointers.entries());
+      ds.primaryPointerId = remId;
+      ds.lastClientX = remPt.clientX;
+      ds.lastClientY = remPt.clientY;
+      return;
+    }
+
+    if (ds.activePointers.size === 0) {
+      const shouldTap = !ds.isDragging && !ds.wasPinching && ds.primaryButton === 0;
+      ds.primaryPointerId = null;
+      ds.isDragging = false;
+      ds.wasPinching = false;
+      setIsPanningCanvas(false);
+      if (shouldTap) {
+        handleTileTapAt(e.clientX, e.clientY);
+      }
+    }
+  };
+
+  const handleCanvasPointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const ds = dragStateRef.current;
+    ds.activePointers.delete(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore capture release error
+    }
+    if (ds.activePointers.size === 0) {
+      ds.primaryPointerId = null;
+      ds.isDragging = false;
+      ds.wasPinching = false;
+      setIsPanningCanvas(false);
+    }
+  };
+
+  const handleCanvasContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (simRef.current.phase === 'playing') {
+      e.preventDefault();
+    }
+  };
+
   const nextBed = useMemo(() => getNextBedSpec(hud.bedLevel), [hud.bedLevel]);
   const nextDoor = useMemo(() => getNextDoorSpec(hud.doorLevel), [hud.doorLevel]);
   const activeDawnDuration =
@@ -3527,15 +3926,15 @@ export function LyingFlatGame({
 
   const handleCenterOnSelf = () => {
     const sim = simRef.current;
-    sim.cameraTarget = { kind: 'self' };
-    if (sim.playerRoomId) {
-      const rm = sim.rooms.find((r) => r.id === sim.playerRoomId);
-      if (rm) {
-        const p = tileToWorldCenter(rm.bedTx, rm.bedTy);
-        sim.camX = p.x;
-        sim.camY = p.y;
-      }
+    if (sim.phase !== 'playing') return;
+    if (sim.mode === 'hunter') {
+      sim.cameraTarget = { kind: 'hunter' };
+      showHotkeyToast('⌖ 已回中：👹 暗影猎梦者', 'info', 1200);
+      syncHudNow();
+      return;
     }
+    sim.cameraTarget = { kind: 'self' };
+    showHotkeyToast(sim.playerRoomId ? '⌖ 已回到自己宿舍' : '⌖ 已回到角色视角', 'info', 1200);
     syncHudNow();
   };
 
@@ -3739,6 +4138,16 @@ export function LyingFlatGame({
 
           <button
             type="button"
+            onClick={handleExitToCabin}
+            title="返回上一场景"
+            className="inline-flex items-center gap-1 rounded-md border border-amber-400/70 bg-amber-950/80 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-xs transition hover:border-amber-300 hover:bg-amber-900/85 hover:text-white"
+          >
+            <Home className="h-3.5 w-3.5 text-amber-300" />
+            <span>返回</span>
+          </button>
+
+          <button
+            type="button"
             aria-expanded={topMenuOpen}
             aria-haspopup="menu"
             title="展开/收起宿舍菜单（触控、商店、图鉴、重开、世界地图、小屋）"
@@ -3861,18 +4270,28 @@ export function LyingFlatGame({
           ref={canvasRef}
           width={VIEW_W}
           height={VIEW_H}
-          onMouseMove={handleCanvasMove}
-          onClick={handleCanvasClick}
-          onWheel={handleCanvasWheel}
-          className="pixel-art h-full w-full cursor-pointer touch-none object-cover"
+          onPointerDown={handleCanvasPointerDown}
+          onPointerMove={handleCanvasPointerMove}
+          onPointerUp={handleCanvasPointerUp}
+          onPointerCancel={handleCanvasPointerCancel}
+          onContextMenu={handleCanvasContextMenu}
+          className={`pixel-art h-full w-full touch-none object-cover ${
+            hud.phase !== 'playing'
+              ? 'cursor-default'
+              : isPanningCanvas
+                ? 'cursor-grabbing'
+                : 'cursor-grab'
+          }`}
         />
 
-        {/* Live 👁️ Camera Spectate Switcher Dock (Self / Teammates / Ghost + Tab/G/C Hotkeys!) */}
+        {/* Live 👁️ Camera Spectate Switcher + Free Zoom / Re-center Dock */}
         {hud.phase === 'playing' && hud.spectateTargets.length > 0 && (
-          <div className="absolute top-2 left-2 z-20 flex max-w-[164px] flex-col gap-1 rounded-xl border border-amber-400/40 bg-slate-950/80 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.68)] backdrop-blur-xs sm:top-2.5 sm:left-2.5 sm:max-w-[235px]">
+          <div className="absolute top-2 left-2 z-20 flex max-w-[186px] flex-col gap-1 rounded-xl border border-amber-400/40 bg-slate-950/82 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.68)] backdrop-blur-xs sm:top-2.5 sm:left-2.5 sm:max-w-[252px]">
             <div className="flex items-center justify-between gap-2 px-1 text-[9px] font-black text-amber-200">
-              <span>👁️ 视角切换 · {hud.activeSpectateLabel}</span>
-              <span className="text-[8px] font-semibold text-slate-400">Tab/G/C</span>
+              <span className="truncate">👁️ 视角 · {hud.activeSpectateLabel}</span>
+              <span className="hidden shrink-0 text-[8px] font-semibold text-slate-400 sm:inline">
+                拖拽/滚轮 · C
+              </span>
             </div>
             <div className="flex flex-wrap gap-1">
               {hud.spectateTargets.map((t) => {
@@ -3914,6 +4333,51 @@ export function LyingFlatGame({
                   </button>
                 );
               })}
+            </div>
+            {/* Compact Free-Zoom (➖ / live % / ➕) & ⌖ 回自己 Controls */}
+            <div className="flex items-center justify-between gap-1 border-t border-slate-700/60 pt-1">
+              <div className="inline-flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleStepZoom(-0.2)}
+                  disabled={hud.zoom <= MIN_CAM_ZOOM + 0.005}
+                  title="缩小视角 (- 键 / 鼠标滚轮 / 双指捏合)"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-700/85 bg-slate-900/90 text-[10px] font-black text-slate-200 transition hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:h-5 sm:w-5"
+                >
+                  ➖
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetZoom}
+                  title="点击切换默认缩放 (150%) / 全景 (100%)"
+                  className="inline-flex h-6 min-w-[42px] items-center justify-center rounded-md border border-sky-500/40 bg-sky-950/65 px-1.5 text-[10px] font-black tabular-nums text-sky-100 transition hover:border-sky-300 hover:bg-sky-900/75 sm:h-5 sm:text-[9px]"
+                >
+                  {Math.round(hud.zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleStepZoom(0.2)}
+                  disabled={hud.zoom >= MAX_CAM_ZOOM - 0.005}
+                  title="放大视角 (+ 键 / 鼠标滚轮 / 双指张开)"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-700/85 bg-slate-900/90 text-[10px] font-black text-slate-200 transition hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:h-5 sm:w-5"
+                >
+                  ➕
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={handleCenterOnSelf}
+                title={isHunterMode ? '回到猎梦者视角 (C 键)' : '回到自己视角 (C 键)'}
+                className={`inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md border px-1.5 text-[9px] font-black transition sm:h-5 ${
+                  hud.activeSpectateKey === 'free' ||
+                  (isHunterMode ? hud.activeSpectateKey !== 'hunter' : hud.activeSpectateKey !== 'self')
+                    ? 'border-emerald-300/85 bg-emerald-900/80 text-emerald-100 shadow-[0_0_10px_rgba(52,211,153,0.35)] hover:bg-emerald-800/85'
+                    : 'border-slate-700/85 bg-slate-900/80 text-slate-300 hover:border-emerald-400 hover:text-emerald-100'
+                }`}
+              >
+                <span>⌖</span>
+                <span>{isHunterMode ? '回猛鬼' : '回自己'}</span>
+              </button>
             </div>
           </div>
         )}
@@ -4046,19 +4510,17 @@ export function LyingFlatGame({
                 );
               })}
 
-              {/* Camera Viewport Frame in Defender modes */}
-              {!isHunterMode && (
-                <rect
-                  x={hud.radarCam.x}
-                  y={hud.radarCam.y}
-                  width={hud.radarCam.w}
-                  height={hud.radarCam.h}
-                  fill="none"
-                  stroke="rgba(255, 255, 255, 0.24)"
-                  strokeWidth={0.25}
-                  className="pointer-events-none"
-                />
-              )}
+              {/* Live Camera Viewport Frame (reflects live pan & zoom across all modes!) */}
+              <rect
+                x={hud.radarCam.x}
+                y={hud.radarCam.y}
+                width={hud.radarCam.w}
+                height={hud.radarCam.h}
+                fill="none"
+                stroke="rgba(255, 255, 255, 0.3)"
+                strokeWidth={0.28}
+                className="pointer-events-none"
+              />
 
               {/* Live 伥鬼 Minion Dots (Violet) */}
               {hud.radarMinions.map((m) => (
@@ -4723,7 +5185,16 @@ export function LyingFlatGame({
         {/* Lobby Overlay (compact-adaptive on mobile landscape screens!) */}
         {hud.phase === 'lobby' && (
           <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/72 p-2.5 backdrop-blur-xs sm:p-4 [@media(max-height:540px)]:items-start [@media(max-height:540px)]:p-2">
-            <div className="my-auto max-h-[calc(100dvh-1rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-violet-400/70 bg-slate-950/95 p-4 text-center shadow-[0_0_50px_rgba(139,92,246,0.35)] sm:p-5 [@media(max-height:540px)]:p-3">
+            <div className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-violet-400/70 bg-slate-950/95 p-4 text-center shadow-[0_0_50px_rgba(139,92,246,0.35)] sm:p-5 [@media(max-height:540px)]:p-3">
+              <button
+                type="button"
+                onClick={handleExitToCabin}
+                title="关闭并返回上一场景 (ESC)"
+                className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-lg border border-amber-400/65 bg-amber-950/80 px-2.5 py-1 text-xs font-black text-amber-100 transition hover:border-amber-300 hover:bg-amber-900/90"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>返回</span>
+              </button>
               <div className="text-2xl sm:text-3xl [@media(max-height:540px)]:hidden">🌙👻🛏️</div>
               <h2 className="mt-1 text-xl font-black tracking-wide text-white sm:text-2xl [@media(max-height:540px)]:mt-0 [@media(max-height:540px)]:text-base">
                 🌙 躺平发育 · 福瑞猛鬼宿舍
@@ -4857,6 +5328,14 @@ export function LyingFlatGame({
                 >
                   <BookOpen className="h-3.5 w-3.5 text-violet-300" />
                   📖 建筑与猎梦者百科
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExitToCabin}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-500/75 bg-slate-900/90 px-4 py-1.5 text-xs font-black text-slate-100 hover:border-amber-400 hover:text-amber-200"
+                >
+                  <Home className="h-3.5 w-3.5 text-amber-300" />
+                  ← 返回上一场景
                 </button>
               </div>
             </div>

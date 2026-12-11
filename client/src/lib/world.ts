@@ -163,7 +163,7 @@ export const WORLD_ZONES: {
   { id: 'dungeon', name: '福瑞的地牢冒险', emoji: '🐾', group: 'underground', desc: '5大职业随机肉鸽地牢：宝箱开神器、10上限召唤大军、绒锋跑酷试炼与深渊 Boss 战！' },
   { id: 'dorm', name: '躺平发育·猛鬼宿舍', emoji: '🌙', group: 'underground', desc: '反向塔防生存游戏：抢宿舍关门躺平赚金币，升床升门建炮台游戏机，抵御暗影猎梦者！' },
   { id: 'train', name: 'K404 午夜怪谈列车', emoji: '🚂', group: 'underground', desc: '高自由度诡异支线：6 节可漫步规则怪谈车厢、真假守则推理与 SAN 污染，通关解锁超炫酷 404 星穹专列皮肤与专属豪华观景车厢！' },
-  { id: 'school', name: '绒谷第一学园', emoji: '🏫', group: 'outdoor', desc: '枫影古巷学园镇地标：可漫步校园广场，与银耳雪狐「苏晴」对话开启《重启高三》11幕坎公风像素演绎副本！' },
-  { id: 'zhaosheng', name: '昭盛绒光集团大楼', emoji: '🏢', group: 'outdoor', desc: '绒海市金融港地标：黑曜金摩天大厦与星光喷泉广场，拜访黑豹少女「沈昭宁」，开启《真假千金》11幕坎公风像素演绎副本！' },
-  { id: 'fortress', name: '雾岭三层老宅堡垒', emoji: '🏚️', group: 'outdoor', desc: '云杉雪岭荒原地标：三层山岭老宅广场，拜访柴犬「林越」与老柴爷爷，开启《末世重生》11幕坎公风像素演绎副本！' },
+  { id: 'school', name: '绒谷第一学园', emoji: '🏫', group: 'outdoor', desc: '漫步校园广场，与银耳雪狐「苏晴」对话开启《重启高三》剧情副本' },
+  { id: 'zhaosheng', name: '昭盛绒光集团大楼', emoji: '🏢', group: 'outdoor', desc: '星光喷泉广场，拜访黑豹少女「沈昭宁」，开启《真假千金》剧情副本' },
+  { id: 'fortress', name: '雾岭三层老宅堡垒', emoji: '🏚️', group: 'outdoor', desc: '雪岭老宅广场，拜访柴犬「林越」与老柴爷爷，开启《末世重生》剧情副本' },
 ];

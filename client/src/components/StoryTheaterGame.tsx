@@ -27,6 +27,7 @@ import {
   type StoryChoiceOption,
   type StoryDeathGagAnim,
   type StoryDialogueBeat,
+  type StoryRenderActor,
   type StoryTheaterSaveState,
 } from '../lib/storyTheaterTypes';
 import {
@@ -34,7 +35,6 @@ import {
   STAGE_W,
   renderStoryActorPreview,
   renderStoryStage,
-  type StoryRenderActor,
 } from '../lib/storyTheaterRenderer';
 import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer, type StudioTrackSource } from '../lib/studioAudioPlayer';
@@ -54,6 +54,11 @@ interface LiveActorState extends StoryRenderActor {
   targetX: number | null;
   targetY: number | null;
   hopTimer: number;
+  hopDuration: number;
+  vx: number;
+  vy: number;
+  squashY: number;
+  dustTimer: number;
 }
 
 interface ActiveDeathState {
@@ -188,6 +193,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     projectorRevealed: boolean;
     deathGag: {
       anim: StoryDeathGagAnim;
+      deathId?: string;
       startTime: number;
       duration: number;
       targetX: number;
@@ -251,12 +257,18 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       emote: a.emote ?? 'none',
       isPlayer: a.isPlayer,
       outfitColor: a.outfitColor,
+      layer: a.layer ?? 'stage',
       walking: false,
       hopOffset: 0,
       isSpeaking: false,
       targetX: null,
       targetY: null,
       hopTimer: 0,
+      hopDuration: 0.36,
+      vx: 0,
+      vy: 0,
+      squashY: 1,
+      dustTimer: 0,
     }));
     liveRef.current.walkTarget = null;
     liveRef.current.activeFx = 'none';
@@ -343,8 +355,23 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         if (typeof act.moveToY === 'number') target.targetY = act.moveToY;
         if (act.facing) target.facing = act.facing;
         if (act.pose) target.pose = act.pose;
-        if (act.emote !== undefined) target.emote = act.emote;
-        if (act.hop) target.hopTimer = 0.36;
+        if (act.emote !== undefined) {
+          target.emote = act.emote;
+          const fxX = clamp(target.x / STAGE_W, 0.04, 0.96);
+          const fxY = Math.max(0.15, (target.y - 54) / STAGE_H);
+          if (act.emote === 'sparkle' || act.emote === 'idea') {
+            koiRef.current?.burst(fxX, fxY, '#fbbf24', { count: 6, speed: 68 });
+          } else if (act.emote === 'shock' || act.emote === 'anger') {
+            koiRef.current?.burst(fxX, fxY, '#f43f5e', { count: 6, speed: 82 });
+          } else if (act.emote === 'heartbreak') {
+            koiRef.current?.burst(fxX, fxY, '#ec4899', { count: 5, speed: 52 });
+          }
+        }
+        if (act.hop) {
+          target.hopTimer = 0.36;
+          target.hopDuration = 0.36;
+          target.squashY = 1.18;
+        }
       }
     }
 
@@ -390,7 +417,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     if (player) {
       player.walking = false;
       player.pose = 'idle';
+      player.vx = 0;
+      player.vy = 0;
       player.hopTimer = 0.3;
+      player.hopDuration = 0.3;
+      player.squashY = 1.18;
     }
 
     soundEngine.playDoorOpen();
@@ -515,8 +546,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
         liveRef.current.deathGag = {
           anim: gag,
+          deathId,
           startTime: liveRef.current.elapsed,
-          duration: 1.3,
+          duration: 1.45,
           targetX: tx,
           targetY: ty,
         };
@@ -565,6 +597,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       if (actor.emote === 'shock' || actor.emote === 'pact') {
         actor.emote = 'none';
       }
+      actor.vx = 0;
+      actor.vy = 0;
+      actor.squashY = 1;
+      actor.dustTimer = 0;
     }
     setActiveDeath(null);
     setDeathCardReady(false);
@@ -742,12 +778,37 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       live.elapsed += dt;
 
       if (currentAct) {
-        // 1. Update choreographed actor movements & hop arcs
+        const activeWalkPlayer =
+          phase === 'playing' && actStep === 'walk'
+            ? (live.actors.find((a) => a.isPlayer) ?? live.actors[0] ?? null)
+            : null;
+
+        // 1. Update choreographed actor movements, ease-out physics, hop arcs & squash-and-stretch
         for (const actor of live.actors) {
+          // Damped spring squash-and-stretch + expressive pose overrides
+          if (actor.pose === 'shock_jump') {
+            actor.squashY = 1 + Math.sin(live.elapsed * 22) * 0.08;
+          } else {
+            const restSquash = actor.pose === 'kneel_defeat' ? 0.92 : 1;
+            actor.squashY += (restSquash - actor.squashY) * Math.min(1, dt * 14);
+          }
+
           if (actor.hopTimer > 0) {
+            const prevHopTimer = actor.hopTimer;
             actor.hopTimer = Math.max(0, actor.hopTimer - dt);
-            const p = 1 - actor.hopTimer / 0.36;
+            const dur = actor.hopDuration > 0 ? actor.hopDuration : 0.36;
+            const p = 1 - actor.hopTimer / dur;
             actor.hopOffset = Math.sin(p * Math.PI) * 14;
+            // Rubbery landing squash + tiny golden dust puff when landing
+            if (prevHopTimer > 0 && actor.hopTimer === 0) {
+              actor.squashY = 0.84;
+              koiRef.current?.burst(
+                clamp(actor.x / STAGE_W, 0.04, 0.96),
+                clamp(actor.y / STAGE_H, 0.08, 0.96),
+                '#fde68a',
+                { count: 5, speed: 42 }
+              );
+            }
           } else {
             actor.hopOffset = 0;
           }
@@ -758,18 +819,54 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             const dx = tx - actor.x;
             const dy = ty - actor.y;
             const dist = Math.hypot(dx, dy);
-            const speed = 138;
-            if (dist <= speed * dt + 1) {
+            const maxSpeed = 142;
+
+            if (dist <= 1.2) {
               actor.x = tx;
               actor.y = ty;
               actor.targetX = null;
               actor.targetY = null;
+              actor.vx = 0;
+              actor.vy = 0;
               actor.walking = false;
             } else {
-              actor.x += (dx / dist) * speed * dt;
-              actor.y += (dy / dist) * speed * dt;
-              if (Math.abs(dx) > 1.5) actor.facing = dx >= 0 ? 'right' : 'left';
-              actor.walking = true;
+              // Gentle ease-out deceleration within the last 36px + smooth acceleration
+              const easeT = clamp(dist / 36, 0, 1);
+              const easedRatio = easeT * (2 - easeT);
+              const desiredSpeed = Math.max(26, maxSpeed * easedRatio);
+              const desiredVx = (dx / dist) * desiredSpeed;
+              const desiredVy = (dy / dist) * desiredSpeed;
+              const accelLerp = Math.min(1, dt * 14);
+              actor.vx += (desiredVx - actor.vx) * accelLerp;
+              actor.vy += (desiredVy - actor.vy) * accelLerp;
+
+              const stepX = actor.vx * dt;
+              const stepY = actor.vy * dt;
+              const stepDist = Math.hypot(stepX, stepY);
+
+              if (dist <= Math.max(1.5, stepDist)) {
+                actor.x = tx;
+                actor.y = ty;
+                actor.targetX = null;
+                actor.targetY = null;
+                actor.vx = 0;
+                actor.vy = 0;
+                actor.walking = false;
+              } else {
+                actor.x += stepX;
+                actor.y += stepY;
+                if (Math.abs(dx) > 1.5) actor.facing = dx >= 0 ? 'right' : 'left';
+                actor.walking = true;
+              }
+            }
+          } else if (actor !== activeWalkPlayer) {
+            // Smoothly settle residual velocity back to zero when idle
+            const dampLerp = Math.min(1, dt * 16);
+            actor.vx += (0 - actor.vx) * dampLerp;
+            actor.vy += (0 - actor.vy) * dampLerp;
+            if (Math.hypot(actor.vx, actor.vy) < 1) {
+              actor.vx = 0;
+              actor.vy = 0;
             }
           }
         }
@@ -794,40 +891,74 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           }
         }
 
-        // 2. Player movement during playable walkObjective phase
-        if (phase === 'playing' && actStep === 'walk') {
-          const player = live.actors.find((a) => a.isPlayer) ?? live.actors[0];
-          if (player) {
-            let vx = 0;
-            let vy = 0;
-            if (live.keys.left) vx -= 1;
-            if (live.keys.right) vx += 1;
-            if (live.keys.up) vy -= 1;
-            if (live.keys.down) vy += 1;
+        // 2. Player movement during playable walkObjective phase (smooth accel + ease-out arrival)
+        if (activeWalkPlayer) {
+          const player = activeWalkPlayer;
+          let inX = 0;
+          let inY = 0;
+          if (live.keys.left) inX -= 1;
+          if (live.keys.right) inX += 1;
+          if (live.keys.up) inY -= 1;
+          if (live.keys.down) inY += 1;
 
-            const moveSpeed = 148;
-            if (vx !== 0 || vy !== 0) {
-              const mag = Math.hypot(vx, vy);
-              player.x = clamp(
-                player.x + (vx / mag) * moveSpeed * dt,
-                currentAct.walkBounds.minX,
-                currentAct.walkBounds.maxX
-              );
-              player.y = clamp(
-                player.y + (vy / mag) * moveSpeed * dt,
-                currentAct.walkBounds.minY,
-                currentAct.walkBounds.maxY
-              );
-              if (vx !== 0) player.facing = vx > 0 ? 'right' : 'left';
-              player.walking = true;
-              player.pose = 'walk';
-            } else if (live.walkTarget) {
-              const dx = live.walkTarget.x - player.x;
-              const dy = live.walkTarget.y - player.y;
-              const dist = Math.hypot(dx, dy);
-              if (dist <= moveSpeed * dt + 2) {
+          const moveSpeed = 148;
+          if (inX !== 0 || inY !== 0) {
+            const mag = Math.hypot(inX, inY);
+            const desiredVx = (inX / mag) * moveSpeed;
+            const desiredVy = (inY / mag) * moveSpeed;
+            const accelLerp = Math.min(1, dt * 15);
+            player.vx += (desiredVx - player.vx) * accelLerp;
+            player.vy += (desiredVy - player.vy) * accelLerp;
+            player.x = clamp(
+              player.x + player.vx * dt,
+              currentAct.walkBounds.minX,
+              currentAct.walkBounds.maxX
+            );
+            player.y = clamp(
+              player.y + player.vy * dt,
+              currentAct.walkBounds.minY,
+              currentAct.walkBounds.maxY
+            );
+            if (inX !== 0) player.facing = inX > 0 ? 'right' : 'left';
+            player.walking = true;
+            player.pose = 'walk';
+          } else if (live.walkTarget) {
+            const dx = live.walkTarget.x - player.x;
+            const dy = live.walkTarget.y - player.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist <= 2) {
+              player.x = live.walkTarget.x;
+              player.y = live.walkTarget.y;
+              player.vx = 0;
+              player.vy = 0;
+              const shouldTrigger = live.walkTarget.triggerOnArrive;
+              live.walkTarget = null;
+              player.walking = false;
+              player.pose = 'idle';
+              if (shouldTrigger) {
+                completeWalkObjective();
+              }
+            } else {
+              // Gentle ease-out deceleration within the last 36px of click-to-walk target
+              const easeT = clamp(dist / 36, 0, 1);
+              const easedRatio = easeT * (2 - easeT);
+              const desiredSpeed = Math.max(28, moveSpeed * easedRatio);
+              const desiredVx = (dx / dist) * desiredSpeed;
+              const desiredVy = (dy / dist) * desiredSpeed;
+              const accelLerp = Math.min(1, dt * 14);
+              player.vx += (desiredVx - player.vx) * accelLerp;
+              player.vy += (desiredVy - player.vy) * accelLerp;
+
+              const stepX = player.vx * dt;
+              const stepY = player.vy * dt;
+              const stepDist = Math.hypot(stepX, stepY);
+
+              if (dist <= Math.max(2, stepDist)) {
                 player.x = live.walkTarget.x;
                 player.y = live.walkTarget.y;
+                player.vx = 0;
+                player.vy = 0;
                 const shouldTrigger = live.walkTarget.triggerOnArrive;
                 live.walkTarget = null;
                 player.walking = false;
@@ -836,30 +967,77 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   completeWalkObjective();
                 }
               } else {
-                player.x += (dx / dist) * moveSpeed * dt;
-                player.y += (dy / dist) * moveSpeed * dt;
+                player.x = clamp(
+                  player.x + stepX,
+                  currentAct.walkBounds.minX,
+                  currentAct.walkBounds.maxX
+                );
+                player.y = clamp(
+                  player.y + stepY,
+                  currentAct.walkBounds.minY,
+                  currentAct.walkBounds.maxY
+                );
                 if (Math.abs(dx) > 1.5) player.facing = dx > 0 ? 'right' : 'left';
                 player.walking = true;
                 player.pose = 'walk';
               }
+            }
+          } else {
+            // Crisp eased stop when movement keys are released
+            const decelLerp = Math.min(1, dt * 18);
+            player.vx += (0 - player.vx) * decelLerp;
+            player.vy += (0 - player.vy) * decelLerp;
+            const speed = Math.hypot(player.vx, player.vy);
+            if (speed > 8) {
+              player.x = clamp(
+                player.x + player.vx * dt,
+                currentAct.walkBounds.minX,
+                currentAct.walkBounds.maxX
+              );
+              player.y = clamp(
+                player.y + player.vy * dt,
+                currentAct.walkBounds.minY,
+                currentAct.walkBounds.maxY
+              );
+              player.walking = true;
             } else {
+              player.vx = 0;
+              player.vy = 0;
               player.walking = false;
               if (player.pose === 'walk') player.pose = 'idle';
             }
+          }
 
-            // Check distance to walk objective beacon
-            const obj = currentAct.walkObjective;
-            if (obj) {
-              const dist = Math.hypot(player.x - obj.targetX, player.y - obj.targetY);
-              const isNear = dist <= obj.radius + 16;
-              if (isNear !== prevNear) {
-                prevNear = isNear;
-                setWalkNear(isNear);
-              }
-              if (dist <= obj.radius) {
-                completeWalkObjective();
-              }
+          // Check distance to walk objective beacon
+          const obj = currentAct.walkObjective;
+          if (obj) {
+            const dist = Math.hypot(player.x - obj.targetX, player.y - obj.targetY);
+            const isNear = dist <= obj.radius + 16;
+            if (isNear !== prevNear) {
+              prevNear = isNear;
+              setWalkNear(isNear);
             }
+            if (dist <= obj.radius) {
+              completeWalkObjective();
+            }
+          }
+        }
+
+        // 2b. Subtle footstep dust puffs for any actively walking actor (~0.28s cadence)
+        for (const actor of live.actors) {
+          if (actor.walking) {
+            actor.dustTimer += dt;
+            if (actor.dustTimer >= 0.28) {
+              actor.dustTimer -= 0.28;
+              koiRef.current?.burst(
+                clamp(actor.x / STAGE_W, 0.02, 0.98),
+                clamp(actor.y / STAGE_H, 0.05, 0.98),
+                '#e2e8f0',
+                { count: 2, speed: 24 }
+              );
+            }
+          } else {
+            actor.dustTimer = Math.min(actor.dustTimer, 0.16);
           }
         }
 
@@ -870,6 +1048,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           const gagState = live.deathGag
             ? {
                 anim: live.deathGag.anim,
+                deathId: live.deathGag.deathId,
                 progress: clamp(
                   (live.elapsed - live.deathGag.startTime) / live.deathGag.duration,
                   0,
@@ -1441,7 +1620,20 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             }}
             className="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-500/25 sm:px-2.5 sm:text-xs [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]"
           >
-            返回目录
+            目录
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onExit();
+            }}
+            title="退出副本并返回当前地标场景"
+            className="inline-flex items-center gap-1 rounded-lg border border-rose-400/55 bg-rose-950/75 px-2 py-1 text-[11px] font-black text-rose-100 hover:bg-rose-900/85 sm:px-2.5 sm:text-xs [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]"
+          >
+            <X className="h-3.5 w-3.5" />
+            <span>返回</span>
           </button>
         </div>
       </header>
@@ -1492,7 +1684,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             {/* Koi-Fish-Density Micro-Particle Overlay */}
             <KoiParticleOverlay ref={koiRef} zIndexClass="z-20" />
 
-            {/* Guardian-Tales (坎公骑冠剑) Compact Floating Pixel Speech Bubble — Anchored Strictly ABOVE Actors (Zero Occlusion!) */}
+            {/* Compact Floating Pixel Speech Bubble — Anchored Strictly ABOVE Actors (Zero Occlusion!) */}
             {phase === 'playing' && currentBeat && dialogueMode === 'bubble' && (() => {
               if (speakerAnchor) {
                 const xPct = (speakerAnchor.x / STAGE_W) * 100;
@@ -1852,7 +2044,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     soundEngine.playClick();
                     setDialogueMode('bubble');
                   }}
-                  title="切换为坎公骑冠剑人物悬浮气泡模式"
+                  title="切换为角色悬浮气泡模式"
                   className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-white/15 sm:text-[11px] [@media(max-height:460px)]:py-0"
                 >
                   <span>📜</span>

@@ -57,6 +57,7 @@ import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay'
 
 export interface MidnightTrainGameProps {
   character: CharacterConfig;
+  returnZone?: WorldZone;
   onExitToWorld: (zone: WorldZone) => void;
   onOpenMap: () => void;
   onRailwayUnlocked?: () => void;
@@ -418,6 +419,7 @@ function getShelterX(carriageIndex: number): number | null {
 
 export function MidnightTrainGame({
   character,
+  returnZone = 'station',
   onExitToWorld,
   onOpenMap,
   onRailwayUnlocked,
@@ -2365,14 +2367,24 @@ export function MidnightTrainGame({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onOpenMap}
-              className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-sky-200 hover:bg-slate-800"
-            >
-              <MapIcon className="h-3.5 w-3.5" />
-              世界地图
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onOpenMap}
+                className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-sky-200 hover:bg-slate-800"
+              >
+                <MapIcon className="h-3.5 w-3.5" />
+                世界地图
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExitTrain(returnZone)}
+                className="flex items-center gap-1 rounded-lg border border-amber-400/65 bg-amber-950/80 px-2.5 py-1.5 text-xs font-black text-amber-100 hover:bg-amber-900/85"
+              >
+                <X className="h-3.5 w-3.5" />
+                返回
+              </button>
+            </div>
           </div>
 
           {/* Mainline Worldview Banner */}
@@ -2698,7 +2710,16 @@ export function MidnightTrainGame({
             }}
             className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
           >
-            返回
+            大厅
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExitTrain(returnZone)}
+            title="退出列车并返回上一场景"
+            className="inline-flex items-center gap-1 rounded-md border border-amber-400/65 bg-amber-950/80 px-2 py-1 font-black text-amber-100 hover:bg-amber-900/85"
+          >
+            <X className="h-3.5 w-3.5" />
+            <span>返回</span>
           </button>
         </div>
       </header>

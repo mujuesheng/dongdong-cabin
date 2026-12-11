@@ -162,7 +162,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   school: {
     badge: '剧情副本',
-    tagline: '枫影古巷学园镇 · 绒谷第一学园：《重启高三》11幕坎公风像素演绎副本',
+    tagline: '绒谷第一学园 · 《重启高三》剧情副本',
     highlights: ['🦊 化身银耳雪狐「苏晴」，重返高考前十四天追查离奇谜团', '🎭 亲手走位探索 + 角色悬浮气泡演出 + 毒舌副本系统吐槽', '💀 收集13种花式死亡图鉴 · 通关赢 +120 🍯 与专属荣誉匾'],
     accentBorder: 'border-sky-700/50',
     accentBg: 'bg-sky-100/85',
@@ -170,7 +170,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   zhaosheng: {
     badge: '剧情副本',
-    tagline: '绒海市金融港 · 昭盛绒光集团大楼：《真假千金》11幕坎公风像素演绎副本',
+    tagline: '昭盛绒光集团大楼 · 《真假千金》剧情副本',
     highlights: ['🐆 化身阔别二十年归来的曜石黑豹「沈昭宁」，直面豪门暗流', '🎭 亲手走位搜证 + 步步为营的商战抉择与惊艳反转', '👑 收集14种花式死亡图鉴 · 通关赢 +150 🍯 与专属荣誉金印'],
     accentBorder: 'border-violet-700/50',
     accentBg: 'bg-violet-100/85',
@@ -178,7 +178,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   },
   fortress: {
     badge: '剧情副本',
-    tagline: '云杉雪岭荒原 · 雾岭三层老宅堡垒：《末世重生》11幕坎公风像素演绎副本',
+    tagline: '雾岭三层老宅堡垒 · 《末世重生》剧情副本',
     highlights: ['🐕 化身重返灾前72小时的柴犬「林越」，联手老柴爷爷守卫家园', '❄️ 争分夺秒筹备物资与防线，在风雪危机中走出绝境', '🛡️ 收集14种花式死亡图鉴 · 通关赢 +150 🍯 与专属钢铁盾'],
     accentBorder: 'border-teal-700/50',
     accentBg: 'bg-teal-100/85',

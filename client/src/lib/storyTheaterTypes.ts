@@ -86,6 +86,32 @@ export interface StoryActorInit {
   isPlayer?: boolean;
   /** Optional outfit tint override */
   outfitColor?: string;
+  /** Physical depth placement: 'behind_bars' renders actor outside windows/vents/gates/doors behind stage iron bars! */
+  layer?: 'stage' | 'behind_bars';
+}
+
+export interface StoryRenderActor {
+  id: string;
+  name: string;
+  title: string;
+  species: StoryActorSpecies;
+  x: number;
+  y: number;
+  facing: 'left' | 'right';
+  pose: StoryActorPose;
+  emote: StoryEmoteId;
+  isPlayer?: boolean;
+  outfitColor?: string;
+  layer?: 'stage' | 'behind_bars';
+  walking: boolean;
+  hopOffset: number;
+  isSpeaking?: boolean;
+  /** Smooth horizontal velocity (px/s) for leaning & footstep dust */
+  vx?: number;
+  /** Smooth vertical velocity (px/s) */
+  vy?: number;
+  /** Squash-and-stretch factor (1.0 = neutral, <1 = squash on land, >1 = stretch on jump) */
+  squashY?: number;
 }
 
 export interface StoryBeatActorAction {

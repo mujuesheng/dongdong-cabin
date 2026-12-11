@@ -1,0 +1,1187 @@
+// ============================================================================
+// 《福瑞的地牢冒险》 Studio Weapon SFX Engine (CC0 Foley & Studio Samples)
+// ============================================================================
+// • Replaces generic Web Audio sawtooth buzz with 23 verified CC0 studio SFX
+//   samples under `public/audio/sfx/weapons/` (Kenney.nl + OpenGameArt CC0).
+// • Smart classifier `resolveWeaponSfxProfile` maps all 504 weapons across all
+//   5 classes (Warrior, Ranger, Mage, Summoner, Student) by attackStyle,
+//   weaponShape, behavior, projectileKind, elemental traits, and rarity.
+// • Built-in per-clip cooldown throttling (>= 38ms), concurrent voice limiting,
+//   master DynamicsCompressor anti-clipping, ±6% natural pitch jitter, combo
+//   inflection, and filtered-noise transient fallback (never sawtooth buzz).
+// • `import.meta.env.BASE_URL` aware so local Express (`/`) and static builds
+//   (`./` / `/dongdong-cabin/`) resolve identically.
+// ============================================================================
+
+import type { FurryWeaponDef } from './furryWeapons';
+import { resolveMeleeSlashStyle } from './weaponQuirksAndCombos';
+import { soundEngine } from './sound';
+import { resolvePublicAudioUrl } from './studioAudioPlayer';
+
+export type WeaponSfxClipId =
+  | 'sword_light'
+  | 'sword_cut'
+  | 'heavy_cleave'
+  | 'axe_chop'
+  | 'dagger_thrust'
+  | 'hammer_smash'
+  | 'pan_clang'
+  | 'whip_crack'
+  | 'bow_twang'
+  | 'throw_whoosh'
+  | 'gun_shot'
+  | 'shotgun_blast'
+  | 'cannon_boom'
+  | 'laser_zap'
+  | 'magic_fire'
+  | 'magic_ice'
+  | 'magic_thunder'
+  | 'magic_arcane'
+  | 'bubble_pop'
+  | 'music_strum'
+  | 'hit_blade'
+  | 'hit_heavy'
+  | 'hit_crit';
+
+export interface WeaponSfxProfile {
+  /** Human-readable family label for diagnostics & profiling. */
+  family: string;
+  /** Primary studio audio clip played on attack. */
+  clip: WeaponSfxClipId;
+  /** Base playback speed / pitch multiplier. */
+  playbackRate: number;
+  /** Base gain (0..1, scaled globally by soundEngine.getSfxVolume()). */
+  gain: number;
+  /** Optional secondary studio texture clip (e.g. elemental blade overlay). */
+  layerClip?: WeaponSfxClipId;
+  layerRate?: number;
+  layerGain?: number;
+  /** Optional subtle biquad shaping. */
+  filterType?: 'highpass' | 'lowpass' | 'bandpass';
+  filterFreq?: number;
+  /** Preferred impact clip when this weapon lands a hit. */
+  hitClip: WeaponSfxClipId;
+  hitRate: number;
+  hitGain: number;
+  /** Per-clip minimum trigger interval in ms (>= 38ms to prevent rapid clipping). */
+  minIntervalMs: number;
+  /** Natural random pitch jitter (±fraction, default 0.06 = ±6%). */
+  pitchJitter: number;
+}
+
+const CLIP_FILES: Record<WeaponSfxClipId, string> = {
+  sword_light: 'audio/sfx/weapons/sword_light.ogg',
+  sword_cut: 'audio/sfx/weapons/sword_cut.ogg',
+  heavy_cleave: 'audio/sfx/weapons/heavy_cleave.ogg',
+  axe_chop: 'audio/sfx/weapons/axe_chop.ogg',
+  dagger_thrust: 'audio/sfx/weapons/dagger_thrust.ogg',
+  hammer_smash: 'audio/sfx/weapons/hammer_smash.ogg',
+  pan_clang: 'audio/sfx/weapons/pan_clang.ogg',
+  whip_crack: 'audio/sfx/weapons/whip_crack.wav',
+  bow_twang: 'audio/sfx/weapons/bow_twang.ogg',
+  throw_whoosh: 'audio/sfx/weapons/throw_whoosh.wav',
+  gun_shot: 'audio/sfx/weapons/gun_shot.ogg',
+  shotgun_blast: 'audio/sfx/weapons/shotgun_blast.ogg',
+  cannon_boom: 'audio/sfx/weapons/cannon_boom.ogg',
+  laser_zap: 'audio/sfx/weapons/laser_zap.mp3',
+  magic_fire: 'audio/sfx/weapons/magic_fire.ogg',
+  magic_ice: 'audio/sfx/weapons/magic_ice.ogg',
+  magic_thunder: 'audio/sfx/weapons/magic_thunder.wav',
+  magic_arcane: 'audio/sfx/weapons/magic_arcane.ogg',
+  bubble_pop: 'audio/sfx/weapons/bubble_pop.ogg',
+  music_strum: 'audio/sfx/weapons/music_strum.ogg',
+  hit_blade: 'audio/sfx/weapons/hit_blade.ogg',
+  hit_heavy: 'audio/sfx/weapons/hit_heavy.ogg',
+  hit_crit: 'audio/sfx/weapons/hit_crit.ogg',
+};
+
+const ALL_CLIP_IDS = Object.keys(CLIP_FILES) as WeaponSfxClipId[];
+
+type ElementFlavor = 'fire' | 'ice' | 'thunder' | 'water' | 'music' | 'arcane' | null;
+
+function detectElementFlavor(weapon: FurryWeaponDef, key: string): ElementFlavor {
+  const pk = weapon.projectileKind;
+  if (
+    weapon.burn ||
+    pk === 'flameWave' ||
+    pk === 'foxEmber' ||
+    pk === 'chili' ||
+    weapon.whipEffect === 'firecracker' ||
+    /(fire|flame|blaze|inferno|ember|magma|lava|pyro|solar|sun|phoenix|火|焰|炎|熔|焚|烈日|炙|辣)/.test(key)
+  ) {
+    return 'fire';
+  }
+  if (
+    pk === 'icicle' ||
+    pk === 'snowflake' ||
+    pk === 'crystalShard' ||
+    weapon.whipEffect === 'frost' ||
+    /(ice|frost|snow|glacier|blizzard|crystal|freeze|chill|cryo|diamond|冰|霜|雪|晶|寒|冻|棱镜)/.test(key)
+  ) {
+    return 'ice';
+  }
+  if (
+    weapon.behavior === 'mageChain' ||
+    (weapon.chainJumps ?? 0) > 0 ||
+    /(thunder|lightning|volt|spark|storm|shock|plasma|tesla|electric|雷|电|霆|闪|磁|高压)/.test(key)
+  ) {
+    return 'thunder';
+  }
+  if (
+    pk === 'bubble' ||
+    pk === 'waterDrop' ||
+    pk === 'bobaPearl' ||
+    pk === 'paintBlob' ||
+    /(bubble|water|aqua|ocean|wave|boba|tea|milk|slime|ink|paint|splash|泡|水|海|浪|奶茶|波霸|汁|颜料|墨)/.test(key)
+  ) {
+    return 'water';
+  }
+  if (
+    pk === 'musicNote' ||
+    pk === 'soundWave' ||
+    weapon.weaponShape === 'guitar' ||
+    weapon.weaponShape === 'trumpet' ||
+    weapon.weaponShape === 'whistle' ||
+    weapon.weaponShape === 'megaphone' ||
+    /(guitar|trumpet|violin|piano|harp|flute|melody|chord|song|music|bell|chime|sonic|bass|吉他|小号|喇叭|哨|琴|音|乐|歌|笛|铃)/.test(key)
+  ) {
+    return 'music';
+  }
+  if (
+    weapon.rainbow ||
+    weapon.behavior === 'mageBlackHole' ||
+    weapon.behavior === 'mageMeteor' ||
+    /(star|lunar|moon|void|nebula|cosmos|galaxy|astral|arcane|prism|zenith|spirit|soul|holy|星|月|虚空|黑洞|奥术|虹|神圣|魂|灵)/.test(key)
+  ) {
+    return 'arcane';
+  }
+  return null;
+}
+
+/** Stable tiny per-weapon deterministic pitch offset (-3.5%..+3.5%) so siblings in the same family sound distinct. */
+function weaponTimbreOffset(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (((h >>> 0) % 1000) / 1000 - 0.5) * 0.07;
+}
+
+function rarityWeightScale(rarity: FurryWeaponDef['rarity']): number {
+  switch (rarity) {
+    case 'legendary':
+      return 0.96;
+    case 'epic':
+      return 0.985;
+    case 'fine':
+      return 1.0;
+    default:
+      return 1.02;
+  }
+}
+
+const profileCache = new Map<string, WeaponSfxProfile>();
+
+/**
+ * Classifies any of the 504 `FurryWeaponDef` weapons into a tailored studio
+ * SFX profile (primary clip, optional elemental overlay, EQ filter, hit clip,
+ * pitch/gain, and throttle interval).
+ */
+export function resolveWeaponSfxProfile(weapon: FurryWeaponDef): WeaponSfxProfile {
+  const cached = profileCache.get(weapon.id);
+  if (cached) return cached;
+
+  const key = `${weapon.id} ${weapon.name} ${weapon.enName}`.toLowerCase();
+  const shape = weapon.weaponShape;
+  const beh = weapon.behavior;
+  const pk = weapon.projectileKind;
+  const elem = detectElementFlavor(weapon, key);
+  const timbre = weaponTimbreOffset(weapon.id);
+  const rScale = rarityWeightScale(weapon.rarity);
+
+  const build = (partial: Omit<WeaponSfxProfile, 'minIntervalMs' | 'pitchJitter'> & {
+    minIntervalMs?: number;
+    pitchJitter?: number;
+  }): WeaponSfxProfile => {
+    const profile: WeaponSfxProfile = {
+      ...partial,
+      playbackRate: Math.max(0.62, Math.min(1.65, Number((partial.playbackRate * rScale + timbre).toFixed(3)))),
+      minIntervalMs: Math.max(38, partial.minIntervalMs ?? 45),
+      pitchJitter: partial.pitchJitter ?? 0.06,
+    };
+    profileCache.set(weapon.id, profile);
+    return profile;
+  };
+
+  // ---- 1. SUMMONER WHIPS ----
+  if (beh === 'summonWhip' || shape === 'whip') {
+    const layer =
+      elem === 'fire'
+        ? { layerClip: 'magic_fire' as const, layerRate: 1.18, layerGain: 0.28 }
+        : elem === 'ice'
+        ? { layerClip: 'magic_ice' as const, layerRate: 1.15, layerGain: 0.28 }
+        : elem === 'thunder'
+        ? { layerClip: 'magic_thunder' as const, layerRate: 1.12, layerGain: 0.24 }
+        : elem === 'arcane'
+        ? { layerClip: 'magic_arcane' as const, layerRate: 1.35, layerGain: 0.2 }
+        : {};
+    return build({
+      family: 'whip_crack',
+      clip: 'whip_crack',
+      playbackRate: weapon.whipEffect === 'morningStar' ? 0.88 : 1.05,
+      gain: 0.62,
+      filterType: 'highpass',
+      filterFreq: 240,
+      hitClip: weapon.whipEffect === 'morningStar' ? 'hit_heavy' : 'hit_blade',
+      hitRate: 1.08,
+      hitGain: 0.56,
+      minIntervalMs: 48,
+      ...layer,
+    });
+  }
+
+  // ---- 2. SUMMONER MINION STAVES / ITEMS ----
+  if (beh === 'summonMinion' || weapon.attackStyle === 'summon') {
+    if (elem === 'music') {
+      return build({
+        family: 'summon_music',
+        clip: 'music_strum',
+        playbackRate: 1.12,
+        gain: 0.48,
+        layerClip: 'magic_arcane',
+        layerRate: 1.32,
+        layerGain: 0.22,
+        hitClip: 'hit_blade',
+        hitRate: 1.12,
+        hitGain: 0.45,
+        minIntervalMs: 55,
+      });
+    }
+    if (elem === 'fire') {
+      return build({
+        family: 'summon_fire',
+        clip: 'magic_arcane',
+        playbackRate: 1.08,
+        gain: 0.42,
+        layerClip: 'magic_fire',
+        layerRate: 1.08,
+        layerGain: 0.34,
+        hitClip: 'hit_blade',
+        hitRate: 1.0,
+        hitGain: 0.48,
+        minIntervalMs: 55,
+      });
+    }
+    if (elem === 'ice') {
+      return build({
+        family: 'summon_ice',
+        clip: 'magic_ice',
+        playbackRate: 1.08,
+        gain: 0.5,
+        layerClip: 'magic_arcane',
+        layerRate: 1.25,
+        layerGain: 0.24,
+        hitClip: 'hit_blade',
+        hitRate: 1.15,
+        hitGain: 0.48,
+        minIntervalMs: 55,
+      });
+    }
+    if (elem === 'thunder') {
+      return build({
+        family: 'summon_thunder',
+        clip: 'magic_thunder',
+        playbackRate: 1.08,
+        gain: 0.44,
+        layerClip: 'magic_arcane',
+        layerRate: 1.18,
+        layerGain: 0.26,
+        hitClip: 'hit_blade',
+        hitRate: 1.12,
+        hitGain: 0.48,
+        minIntervalMs: 55,
+      });
+    }
+    return build({
+      family: 'summon_arcane',
+      clip: 'magic_arcane',
+      playbackRate: shape === 'book' || shape === 'tome' ? 1.16 : 1.04,
+      gain: 0.46,
+      filterType: 'highpass',
+      filterFreq: 180,
+      hitClip: 'hit_blade',
+      hitRate: 1.05,
+      hitGain: 0.48,
+      minIntervalMs: 55,
+    });
+  }
+
+  // ---- 3. LASERS & RAILGUNS (Ranger & Mage) ----
+  if (beh === 'rangedLaser' || beh === 'mageMultiLaser' || beh === 'rangedRail' || pk === 'railBolt') {
+    return build({
+      family: beh === 'rangedRail' ? 'railgun_laser' : 'laser_beam',
+      clip: 'laser_zap',
+      playbackRate: beh === 'rangedRail' ? 0.84 : beh === 'mageMultiLaser' ? 1.12 : 1.0,
+      gain: 0.52,
+      layerClip: beh === 'rangedRail' ? 'gun_shot' : elem === 'thunder' ? 'magic_thunder' : undefined,
+      layerRate: beh === 'rangedRail' ? 0.82 : 1.1,
+      layerGain: 0.3,
+      hitClip: beh === 'rangedRail' ? 'hit_heavy' : 'hit_blade',
+      hitRate: 1.15,
+      hitGain: 0.52,
+      minIntervalMs: 48,
+    });
+  }
+
+  // ---- 4. HEAVY CANNONS / EXPLOSIVE LAUNCHERS / GRENADES ----
+  if (
+    beh === 'rangedExplosive' ||
+    shape === 'cannon' ||
+    pk === 'explosive' ||
+    pk === 'missile' ||
+    pk === 'grenade'
+  ) {
+    return build({
+      family: 'cannon_explosive',
+      clip: 'cannon_boom',
+      playbackRate: pk === 'grenade' ? 1.18 : pk === 'missile' ? 1.08 : 0.96,
+      gain: 0.58,
+      filterType: 'lowpass',
+      filterFreq: 5200,
+      hitClip: 'hit_heavy',
+      hitRate: 0.88,
+      hitGain: 0.62,
+      minIntervalMs: 65,
+    });
+  }
+
+  // ---- 5. MUSICAL / SONIC WEAPONS (Guitar, Trumpet, Megaphone, Music Notes) ----
+  if (
+    elem === 'music' &&
+    (weapon.attackStyle === 'ranged' ||
+      weapon.attackStyle === 'mage' ||
+      shape === 'trumpet' ||
+      shape === 'megaphone' ||
+      shape === 'whistle')
+  ) {
+    return build({
+      family: 'music_sonic',
+      clip: 'music_strum',
+      playbackRate:
+        shape === 'whistle' ? 1.45 : shape === 'trumpet' ? 1.24 : shape === 'megaphone' ? 0.92 : 1.04,
+      gain: 0.52,
+      hitClip: 'hit_blade',
+      hitRate: 1.12,
+      hitGain: 0.48,
+      minIntervalMs: 45,
+    });
+  }
+
+  // ---- 6. MELEE WEAPONS (Warrior + Melee Student) ----
+  if (weapon.attackStyle === 'melee') {
+    // 6a. Yo-yo melee moveset
+    if (shape === 'yoyo' || pk === 'yoyoOrb') {
+      return build({
+        family: 'yoyo_throw',
+        clip: 'throw_whoosh',
+        playbackRate: 1.12,
+        gain: 0.54,
+        filterType: 'bandpass',
+        filterFreq: 1650,
+        hitClip: 'hit_blade',
+        hitRate: 1.18,
+        hitGain: 0.5,
+        minIntervalMs: 42,
+      });
+    }
+
+    // 6b. Frying pans / metal pots / shields — unmistakable metallic clang!
+    if (shape === 'pan' || /\b(pan|wok|pot|skillet|shield)\b|(平底锅|铁锅|煎锅|锣|盾)/.test(key)) {
+      return build({
+        family: 'pan_clang',
+        clip: 'pan_clang',
+        playbackRate: 1.06,
+        gain: 0.52,
+        hitClip: 'pan_clang',
+        hitRate: 1.22,
+        hitGain: 0.56,
+        minIntervalMs: 52,
+      });
+    }
+
+    const meleeStyle = resolveMeleeSlashStyle(weapon);
+
+    // 6c. Battleaxe / Hatchet cleave (check shape === 'axe' before generic meleeSlam!)
+    if (shape === 'axe' || (meleeStyle === 'axe' && shape !== 'guitar')) {
+      return build({
+        family: 'axe_chop',
+        clip: 'axe_chop',
+        playbackRate: beh === 'meleeSlam' ? 0.88 : 0.96,
+        gain: 0.62,
+        layerClip:
+          elem === 'fire'
+            ? 'magic_fire'
+            : elem === 'ice'
+            ? 'magic_ice'
+            : elem === 'thunder'
+            ? 'magic_thunder'
+            : 'heavy_cleave',
+        layerRate: 0.94,
+        layerGain: 0.28,
+        hitClip: 'hit_heavy',
+        hitRate: 0.92,
+        hitGain: 0.62,
+        minIntervalMs: 48,
+      });
+    }
+
+    // 6d. Greatsword / Heavy Scythe cleave
+    if (shape === 'greatsword' || meleeStyle === 'greatsword' || meleeStyle === 'scythe') {
+      return build({
+        family: meleeStyle === 'scythe' ? 'scythe_cleave' : 'greatsword_cleave',
+        clip: 'heavy_cleave',
+        playbackRate: meleeStyle === 'scythe' ? 1.02 : 0.88,
+        gain: 0.58,
+        layerClip:
+          elem === 'fire'
+            ? 'magic_fire'
+            : elem === 'ice'
+            ? 'magic_ice'
+            : elem === 'thunder'
+            ? 'magic_thunder'
+            : undefined,
+        layerRate: 0.96,
+        layerGain: 0.28,
+        hitClip: 'hit_heavy',
+        hitRate: 0.96,
+        hitGain: 0.6,
+        minIntervalMs: 50,
+      });
+    }
+
+    // 6e. Katana / Razor Blade — crisp metallic slice!
+    if (shape === 'katana' || meleeStyle === 'katana' || beh === 'meleeZenith') {
+      return build({
+        family: beh === 'meleeZenith' ? 'zenith_blade' : 'katana_cut',
+        clip: 'sword_cut',
+        playbackRate: beh === 'meleeZenith' ? 1.16 : 1.08,
+        gain: 0.56,
+        layerClip:
+          beh === 'meleeZenith'
+            ? 'magic_arcane'
+            : elem === 'fire'
+            ? 'magic_fire'
+            : elem === 'ice'
+            ? 'magic_ice'
+            : elem === 'thunder'
+            ? 'magic_thunder'
+            : undefined,
+        layerRate: beh === 'meleeZenith' ? 1.38 : 1.15,
+        layerGain: 0.25,
+        filterType: 'highpass',
+        filterFreq: 260,
+        hitClip: 'hit_blade',
+        hitRate: 1.12,
+        hitGain: 0.54,
+        minIntervalMs: 40,
+      });
+    }
+
+    // 6f. Dagger / Spear / Pencil / Ruler / Scissors — fast piercing thrust!
+    if (shape === 'dagger' || meleeStyle === 'dagger' || meleeStyle === 'spear' || beh === 'meleeFlurry') {
+      return build({
+        family: meleeStyle === 'spear' ? 'spear_thrust' : 'dagger_thrust',
+        clip: 'dagger_thrust',
+        playbackRate: meleeStyle === 'spear' ? 0.96 : 1.18,
+        gain: 0.56,
+        layerClip:
+          elem === 'ice'
+            ? 'magic_ice'
+            : elem === 'fire'
+            ? 'magic_fire'
+            : elem === 'thunder'
+            ? 'magic_thunder'
+            : undefined,
+        layerRate: 1.18,
+        layerGain: 0.22,
+        filterType: 'highpass',
+        filterFreq: 320,
+        hitClip: 'hit_blade',
+        hitRate: 1.18,
+        hitGain: 0.5,
+        minIntervalMs: 38,
+      });
+    }
+
+    // 6g. Heavy Hammer / Bat / Slam / Guitar melee
+    if (meleeStyle === 'hammer' || beh === 'meleeSlam') {
+      const isGuitar = shape === 'guitar';
+      return build({
+        family: isGuitar ? 'guitar_smash' : 'hammer_smash',
+        clip: isGuitar ? 'music_strum' : 'hammer_smash',
+        playbackRate: isGuitar ? 0.92 : beh === 'meleeSlam' ? 0.9 : 1.02,
+        gain: isGuitar ? 0.54 : 0.62,
+        layerClip: isGuitar
+          ? 'hammer_smash'
+          : elem === 'fire'
+          ? 'magic_fire'
+          : elem === 'thunder'
+          ? 'magic_thunder'
+          : elem === 'ice'
+          ? 'magic_ice'
+          : undefined,
+        layerRate: 1.0,
+        layerGain: isGuitar ? 0.36 : 0.28,
+        filterType: isGuitar ? undefined : 'lowpass',
+        filterFreq: isGuitar ? undefined : 3800,
+        hitClip: 'hit_heavy',
+        hitRate: 0.9,
+        hitGain: 0.64,
+        minIntervalMs: 52,
+      });
+    }
+
+    // 6h. Fan / Umbrella / Racket / Paintbrush / Chalk — airy swift whoosh!
+    if (meleeStyle === 'fan' && shape !== 'sword') {
+      return build({
+        family: 'fan_whoosh',
+        clip: 'throw_whoosh',
+        playbackRate: shape === 'umbrella' ? 0.92 : 1.14,
+        gain: 0.54,
+        layerClip: elem === 'water' ? 'bubble_pop' : elem === 'ice' ? 'magic_ice' : undefined,
+        layerRate: 1.15,
+        layerGain: 0.24,
+        hitClip: 'hit_blade',
+        hitRate: 1.08,
+        hitGain: 0.5,
+        minIntervalMs: 42,
+      });
+    }
+
+    // 6i. Standard Swords & Melee Waves
+    return build({
+      family: 'sword_light',
+      clip: 'sword_light',
+      playbackRate: beh === 'meleeWave' ? 1.06 : 1.02,
+      gain: 0.56,
+      layerClip:
+        elem === 'fire'
+          ? 'magic_fire'
+          : elem === 'ice'
+          ? 'magic_ice'
+          : elem === 'thunder'
+          ? 'magic_thunder'
+          : elem === 'arcane'
+          ? 'magic_arcane'
+          : undefined,
+      layerRate: 1.18,
+      layerGain: 0.24,
+      hitClip: 'hit_blade',
+      hitRate: 1.04,
+      hitGain: 0.54,
+      minIntervalMs: 42,
+    });
+  }
+
+  // ---- 7. RANGED WEAPONS (Bows, Guns, Shotguns, Gatlings, Thrown Weapons) ----
+  if (weapon.attackStyle === 'ranged') {
+    // 7a. Bows & Slingshots
+    if (shape === 'bow' || shape === 'slingshot' || pk === 'starArrow' || /(bow|arrow|crossbow|sling|弓|箭|弩|弹弓)/.test(key)) {
+      return build({
+        family: shape === 'slingshot' ? 'slingshot_twang' : 'bow_twang',
+        clip: 'bow_twang',
+        playbackRate: shape === 'slingshot' ? 1.24 : 1.06,
+        gain: 0.56,
+        layerClip: 'throw_whoosh',
+        layerRate: 1.28,
+        layerGain: 0.24,
+        filterType: 'highpass',
+        filterFreq: 180,
+        hitClip: 'hit_blade',
+        hitRate: 1.12,
+        hitGain: 0.52,
+        minIntervalMs: 45,
+      });
+    }
+
+    // 7b. Shotguns & Heavy Spread Blasters
+    if (shape === 'shotgun' || (beh === 'rangedSpread' && (shape === 'rifle' || pk === 'pellet' || /(shotgun|scatter|blunderbuss|霰弹|散弹|喷子)/.test(key)))) {
+      return build({
+        family: 'shotgun_blast',
+        clip: 'shotgun_blast',
+        playbackRate: 0.98,
+        gain: 0.56,
+        hitClip: 'hit_heavy',
+        hitRate: 1.02,
+        hitGain: 0.56,
+        minIntervalMs: 55,
+      });
+    }
+
+    // 7c. Gatlings / SMGs / Rapid Fire Guns
+    if (shape === 'gatling' || shape === 'smg' || (beh === 'rangedRapid' && (shape === 'rifle' || pk === 'gatling' || pk === 'pellet'))) {
+      return build({
+        family: shape === 'gatling' ? 'gatling_rapid' : 'smg_rapid',
+        clip: 'gun_shot',
+        playbackRate: shape === 'gatling' ? 1.28 : 1.18,
+        gain: 0.44,
+        filterType: 'highpass',
+        filterFreq: 260,
+        hitClip: 'hit_blade',
+        hitRate: 1.18,
+        hitGain: 0.44,
+        minIntervalMs: 38,
+      });
+    }
+
+    // 7d. Rifles / Pistols / Blasters
+    if (shape === 'rifle' || pk === 'pellet' || /(gun|rifle|pistol|sniper|revolver|carbine|musket|枪|狙|步枪|左轮)/.test(key)) {
+      return build({
+        family: 'rifle_shot',
+        clip: 'gun_shot',
+        playbackRate: beh === 'rangedPierce' ? 0.9 : 1.04,
+        gain: 0.52,
+        hitClip: beh === 'rangedPierce' ? 'hit_heavy' : 'hit_blade',
+        hitRate: 1.06,
+        hitGain: 0.52,
+        minIntervalMs: 44,
+      });
+    }
+
+    // 7e. Bubble / Boba / Water / Paint ranged launchers
+    if (elem === 'water' || pk === 'bobaPearl' || pk === 'paintBlob' || pk === 'bubble' || pk === 'waterDrop') {
+      return build({
+        family: 'bubble_pop',
+        clip: 'bubble_pop',
+        playbackRate: beh === 'rangedRapid' ? 1.16 : 1.02,
+        gain: 0.56,
+        hitClip: 'bubble_pop',
+        hitRate: 1.24,
+        hitGain: 0.46,
+        minIntervalMs: 40,
+      });
+    }
+
+    // 7f. Thrown blades / boomerangs / shurikens / cards / paper planes / balls / fruits / school supplies
+    return build({
+      family: 'throw_whoosh',
+      clip: 'throw_whoosh',
+      playbackRate:
+        pk === 'boomerang' || pk === 'disc' || pk === 'card' || pk === 'paperPlane'
+          ? 1.16
+          : shape === 'ball' || shape === 'fruit'
+          ? 0.94
+          : 1.06,
+      gain: 0.56,
+      layerClip:
+        elem === 'fire'
+          ? 'magic_fire'
+          : elem === 'ice'
+          ? 'magic_ice'
+          : elem === 'thunder'
+          ? 'magic_thunder'
+          : undefined,
+      layerRate: 1.15,
+      layerGain: 0.24,
+      hitClip: shape === 'ball' || pk === 'bowlingBall' || pk === 'watermelon' ? 'hit_heavy' : 'hit_blade',
+      hitRate: 1.04,
+      hitGain: 0.52,
+      minIntervalMs: 42,
+    });
+  }
+
+  // ---- 8. MAGE WEAPONS (Fire, Ice, Thunder, Water/Bubble, Meteor, Black Hole, Arcane) ----
+  if (beh === 'mageChain' || elem === 'thunder') {
+    return build({
+      family: 'magic_thunder',
+      clip: 'magic_thunder',
+      playbackRate: beh === 'mageChain' ? 1.02 : 1.12,
+      gain: 0.54,
+      filterType: 'highpass',
+      filterFreq: 220,
+      hitClip: 'magic_thunder',
+      hitRate: 1.25,
+      hitGain: 0.44,
+      minIntervalMs: 48,
+    });
+  }
+
+  if (elem === 'fire') {
+    return build({
+      family: 'magic_fire',
+      clip: 'magic_fire',
+      playbackRate: beh === 'mageMeteor' ? 0.86 : 1.04,
+      gain: 0.62,
+      layerClip: beh === 'mageMeteor' ? 'cannon_boom' : undefined,
+      layerRate: 1.12,
+      layerGain: 0.28,
+      hitClip: 'hit_heavy',
+      hitRate: 1.06,
+      hitGain: 0.52,
+      minIntervalMs: 46,
+    });
+  }
+
+  if (elem === 'ice') {
+    return build({
+      family: 'magic_ice',
+      clip: 'magic_ice',
+      playbackRate: beh === 'mageFan' ? 1.12 : 1.02,
+      gain: 0.56,
+      filterType: 'highpass',
+      filterFreq: 350,
+      hitClip: 'magic_ice',
+      hitRate: 1.22,
+      hitGain: 0.48,
+      minIntervalMs: 44,
+    });
+  }
+
+  if (elem === 'water' || beh === 'mageBounce') {
+    return build({
+      family: 'magic_water',
+      clip: 'bubble_pop',
+      playbackRate: 1.04,
+      gain: 0.54,
+      layerClip: 'magic_arcane',
+      layerRate: 1.32,
+      layerGain: 0.18,
+      hitClip: 'bubble_pop',
+      hitRate: 1.22,
+      hitGain: 0.46,
+      minIntervalMs: 44,
+    });
+  }
+
+  if (beh === 'mageMeteor') {
+    return build({
+      family: 'magic_meteor',
+      clip: 'magic_arcane',
+      playbackRate: 0.9,
+      gain: 0.46,
+      layerClip: 'magic_fire',
+      layerRate: 0.92,
+      layerGain: 0.36,
+      hitClip: 'hit_heavy',
+      hitRate: 0.92,
+      hitGain: 0.58,
+      minIntervalMs: 55,
+    });
+  }
+
+  if (beh === 'mageBlackHole') {
+    return build({
+      family: 'magic_blackhole',
+      clip: 'magic_arcane',
+      playbackRate: 0.74,
+      gain: 0.52,
+      filterType: 'lowpass',
+      filterFreq: 2600,
+      hitClip: 'hit_heavy',
+      hitRate: 0.84,
+      hitGain: 0.5,
+      minIntervalMs: 65,
+    });
+  }
+
+  // Default Arcane / Starlight / Homing Mage spell
+  return build({
+    family: 'magic_arcane',
+    clip: 'magic_arcane',
+    playbackRate: beh === 'mageHoming' ? 1.18 : 1.08,
+    gain: 0.48,
+    filterType: 'highpass',
+    filterFreq: 200,
+    hitClip: 'hit_blade',
+    hitRate: 1.14,
+    hitGain: 0.48,
+    minIntervalMs: 46,
+  });
+}
+
+interface ActiveVoice {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  startedAt: number;
+}
+
+class WeaponSfxEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
+  private buffers = new Map<WeaponSfxClipId, AudioBuffer>();
+  private loadingPromises = new Map<WeaponSfxClipId, Promise<AudioBuffer | null>>();
+  private rawArrayBuffers = new Map<WeaponSfxClipId, ArrayBuffer>();
+  private lastPlayedMs = new Map<string, number>();
+  private activeVoices: ActiveVoice[] = [];
+  private noiseBuffer: AudioBuffer | null = null;
+  private preloaded = false;
+
+  private readonly MAX_VOICES = 14;
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+      this.compressor = this.ctx.createDynamicsCompressor();
+      this.compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
+      this.compressor.knee.setValueAtTime(16, this.ctx.currentTime);
+      this.compressor.ratio.setValueAtTime(5, this.ctx.currentTime);
+      this.compressor.attack.setValueAtTime(0.003, this.ctx.currentTime);
+      this.compressor.release.setValueAtTime(0.12, this.ctx.currentTime);
+
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.setValueAtTime(0.92, this.ctx.currentTime);
+      this.masterGain.connect(this.compressor);
+      this.compressor.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private getVolumeScale(): number {
+    const vol = soundEngine.getSfxVolume();
+    if (!Number.isFinite(vol) || vol <= 0.001) return 0;
+    return Math.min(1, Math.max(0, vol));
+  }
+
+  /** Eagerly fetches & decodes all 23 CC0 studio SFX clips in the background. */
+  public preload(): void {
+    if (typeof window === 'undefined') return;
+    if (this.preloaded) {
+      // If AudioContext is now ready, decode any raw buffers fetched earlier
+      if (this.ctx && this.rawArrayBuffers.size > 0) {
+        for (const clipId of Array.from(this.rawArrayBuffers.keys())) {
+          void this.loadClip(clipId);
+        }
+      }
+      return;
+    }
+    this.preloaded = true;
+    for (const clipId of ALL_CLIP_IDS) {
+      void this.loadClip(clipId);
+    }
+  }
+
+  /** Unlocks the AudioContext on first pointer/keyboard gesture and ensures preloading. */
+  public unlock(): void {
+    this.ensureContext();
+    this.preload();
+  }
+
+  private loadClip(clipId: WeaponSfxClipId): Promise<AudioBuffer | null> {
+    const existing = this.buffers.get(clipId);
+    if (existing) return Promise.resolve(existing);
+
+    const inflight = this.loadingPromises.get(clipId);
+    if (inflight) return inflight;
+
+    const promise = (async () => {
+      try {
+        let raw = this.rawArrayBuffers.get(clipId);
+        if (!raw) {
+          const url = resolvePublicAudioUrl(CLIP_FILES[clipId]);
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          raw = await res.arrayBuffer();
+        }
+        const ctx = this.ensureContext();
+        if (!ctx) {
+          this.rawArrayBuffers.set(clipId, raw);
+          return null;
+        }
+        // Copy before decodeAudioData because decoding detaches the ArrayBuffer
+        const decoded = await ctx.decodeAudioData(raw.slice(0));
+        this.rawArrayBuffers.delete(clipId);
+        this.buffers.set(clipId, decoded);
+        return decoded;
+      } catch {
+        return null;
+      } finally {
+        this.loadingPromises.delete(clipId);
+      }
+    })();
+
+    this.loadingPromises.set(clipId, promise);
+    return promise;
+  }
+
+  private checkThrottle(key: string, minIntervalMs: number): boolean {
+    const now = performance.now();
+    const prev = this.lastPlayedMs.get(key) ?? 0;
+    if (now - prev < minIntervalMs) return false;
+    this.lastPlayedMs.set(key, now);
+    return true;
+  }
+
+  private allocateVoiceSlot(ctx: AudioContext): void {
+    while (this.activeVoices.length >= this.MAX_VOICES) {
+      const oldest = this.activeVoices.shift();
+      if (!oldest) break;
+      try {
+        oldest.gain.gain.cancelScheduledValues(ctx.currentTime);
+        oldest.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.008);
+        oldest.source.stop(ctx.currentTime + 0.025);
+      } catch {
+        // Already stopped
+      }
+    }
+  }
+
+  /**
+   * Short, crisp filtered white-noise transient fallback ONLY while a real studio
+   * buffer is still decoding on the very first millisecond of play (never raw sawtooth!).
+   */
+  private playFilteredNoiseTransient(
+    ctx: AudioContext,
+    gainLevel: number,
+    centerFreq: number,
+    durationSec: number
+  ): void {
+    if (!this.masterGain) return;
+    if (!this.noiseBuffer) {
+      const len = Math.floor(ctx.sampleRate * 0.14);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+      }
+      this.noiseBuffer = buf;
+    }
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(centerFreq, now);
+    filter.Q.setValueAtTime(1.4, now);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(Math.max(0.0005, gainLevel * 0.55), now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + durationSec + 0.01);
+  }
+
+  private playBufferClip(
+    clipId: WeaponSfxClipId,
+    opts: {
+      playbackRate: number;
+      gain: number;
+      pitchJitter?: number;
+      filterType?: 'highpass' | 'lowpass' | 'bandpass';
+      filterFreq?: number;
+      delaySec?: number;
+      throttleKey?: string;
+      minIntervalMs?: number;
+    }
+  ): void {
+    const volScale = this.getVolumeScale();
+    if (volScale <= 0) return;
+
+    const minMs = Math.max(38, opts.minIntervalMs ?? 38);
+    const tKey = opts.throttleKey ?? clipId;
+    if (!this.checkThrottle(tKey, minMs)) return;
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const buffer = this.buffers.get(clipId);
+    if (!buffer) {
+      void this.loadClip(clipId);
+      // Crisp filtered-noise transient while studio clip decodes on first frame
+      const freq =
+        clipId.includes('cannon') || clipId.includes('hammer')
+          ? 340
+          : clipId.includes('ice') || clipId.includes('dagger')
+          ? 2400
+          : 1200;
+      this.playFilteredNoiseTransient(ctx, opts.gain * volScale, freq, 0.065);
+      return;
+    }
+
+    this.allocateVoiceSlot(ctx);
+
+    const jitter = opts.pitchJitter ?? 0.06;
+    const randFactor = 1 + (Math.random() * 2 - 1) * jitter;
+    const finalRate = Math.max(0.5, Math.min(2.0, opts.playbackRate * randFactor));
+    const finalGain = Math.max(0.001, Math.min(1.2, opts.gain * volScale));
+
+    const now = ctx.currentTime + (opts.delaySec ?? 0);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.setValueAtTime(finalRate, now);
+
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(finalGain, now);
+
+    if (opts.filterType && opts.filterFreq) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = opts.filterType;
+      filter.frequency.setValueAtTime(opts.filterFreq, now);
+      src.connect(filter);
+      filter.connect(gainNode);
+    } else {
+      src.connect(gainNode);
+    }
+
+    gainNode.connect(this.masterGain);
+
+    const voice: ActiveVoice = { source: src, gain: gainNode, startedAt: now };
+    this.activeVoices.push(voice);
+    src.onended = () => {
+      const idx = this.activeVoices.indexOf(voice);
+      if (idx >= 0) this.activeVoices.splice(idx, 1);
+      src.disconnect();
+      gainNode.disconnect();
+    };
+
+    src.start(now);
+  }
+
+  /**
+   * Plays the tailored studio attack sound for any of the 504 weapons, with
+   * optional 3-hit combo inflection and charge/dash/slam accent.
+   */
+  public playWeaponAttack(
+    weapon: FurryWeaponDef,
+    comboStep = 0,
+    options?: {
+      chargeRatio?: number;
+      isDashSlash?: boolean;
+      isSlam?: boolean;
+    }
+  ): void {
+    const profile = resolveWeaponSfxProfile(weapon);
+    const charge = Math.max(0, Math.min(1, options?.chargeRatio ?? 0));
+
+    // Combo progression: step 0 neutral, step 1 slightly brighter (+5%), step 2 weighty finisher (-6% pitch, +10% gain)
+    let comboRateMult = 1;
+    let comboGainMult = 1;
+    if (comboStep === 1) {
+      comboRateMult = 1.05;
+    } else if (comboStep >= 2) {
+      comboRateMult = 0.94;
+      comboGainMult = 1.1;
+    }
+
+    if (options?.isDashSlash) {
+      comboRateMult *= 1.1;
+      comboGainMult *= 1.12;
+    }
+    if (options?.isSlam) {
+      this.playBufferClip('hammer_smash', {
+        playbackRate: 0.86,
+        gain: 0.66,
+        filterType: 'lowpass',
+        filterFreq: 3400,
+        throttleKey: 'attack:slam',
+        minIntervalMs: 55,
+      });
+      return;
+    }
+
+    const rate = profile.playbackRate * comboRateMult * (1 - charge * 0.08);
+    const gain = profile.gain * comboGainMult * (1 + charge * 0.18);
+
+    this.playBufferClip(profile.clip, {
+      playbackRate: rate,
+      gain,
+      pitchJitter: profile.pitchJitter,
+      filterType: profile.filterType,
+      filterFreq: profile.filterFreq,
+      throttleKey: `atk:${profile.clip}`,
+      minIntervalMs: profile.minIntervalMs,
+    });
+
+    if (profile.layerClip) {
+      this.playBufferClip(profile.layerClip, {
+        playbackRate: (profile.layerRate ?? 1.0) * comboRateMult,
+        gain: (profile.layerGain ?? 0.25) * (1 + charge * 0.2),
+        pitchJitter: 0.05,
+        throttleKey: `layer:${profile.layerClip}`,
+        minIntervalMs: Math.max(45, profile.minIntervalMs),
+      });
+    }
+
+    // Full-charge bow/mage release gets a subtle shimmering arcane/whoosh accent
+    if (charge >= 0.85) {
+      this.playBufferClip(weapon.attackStyle === 'mage' ? 'magic_arcane' : 'throw_whoosh', {
+        playbackRate: weapon.attackStyle === 'mage' ? 1.24 : 0.92,
+        gain: 0.34,
+        throttleKey: 'charge_accent',
+        minIntervalMs: 90,
+      });
+    }
+  }
+
+  /**
+   * Plays a crisp studio impact sound tailored to the active weapon and
+   * whether the hit was a critical strike / heavy blow / kill.
+   */
+  public playWeaponHit(
+    weapon: FurryWeaponDef | null | undefined,
+    isCrit = false,
+    options?: { heavy?: boolean; killed?: boolean }
+  ): void {
+    const profile = weapon ? resolveWeaponSfxProfile(weapon) : null;
+
+    if (isCrit) {
+      this.playBufferClip('hit_crit', {
+        playbackRate: options?.killed ? 1.08 : 1.02,
+        gain: 0.56,
+        pitchJitter: 0.05,
+        throttleKey: 'hit:crit',
+        minIntervalMs: 48,
+      });
+      // Add subtle physical body punch under the steel crit ring
+      this.playBufferClip(options?.heavy ? 'hit_heavy' : 'hit_blade', {
+        playbackRate: 0.96,
+        gain: 0.34,
+        pitchJitter: 0.06,
+        throttleKey: 'hit:crit_body',
+        minIntervalMs: 48,
+      });
+      return;
+    }
+
+    const clipId: WeaponSfxClipId = options?.heavy
+      ? 'hit_heavy'
+      : profile?.hitClip ?? 'hit_blade';
+    const rate = (profile?.hitRate ?? 1.04) * (options?.killed ? 0.92 : 1.0);
+    const gain = (profile?.hitGain ?? 0.52) * (options?.killed ? 1.12 : 1.0);
+
+    this.playBufferClip(clipId, {
+      playbackRate: rate,
+      gain,
+      pitchJitter: 0.06,
+      throttleKey: `hit:${clipId}`,
+      minIntervalMs: 42,
+    });
+  }
+
+  /** Plays a punchy studio explosion / crater slam sound (for bombs, meteors, dive-slam). */
+  public playExplosion(heavy = false): void {
+    this.playBufferClip(heavy ? 'cannon_boom' : 'hammer_smash', {
+      playbackRate: heavy ? 0.92 : 0.98,
+      gain: heavy ? 0.6 : 0.54,
+      pitchJitter: 0.06,
+      throttleKey: 'sfx:explosion',
+      minIntervalMs: 65,
+    });
+  }
+}
+
+export const weaponSfx = new WeaponSfxEngine();

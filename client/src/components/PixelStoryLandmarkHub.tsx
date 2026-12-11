@@ -1314,8 +1314,8 @@ export function PixelStoryLandmarkHub({
                 <BookOpen className="h-4 w-4" />
                 <span>
                   {gaokaoCleared
-                    ? '📘 重温《重启高三》11幕坎公风像素演绎副本'
-                    : '📘 开启《重启高三》11幕坎公风像素演绎副本！'}
+                    ? '📘 重温《重启高三》剧情副本'
+                    : '📘 开启《重启高三》剧情副本'}
                 </span>
               </button>
             </div>
@@ -1606,7 +1606,7 @@ export function PixelStoryLandmarkHub({
                 <span>
                   {storySave.clearedBooks.includes('zhenjiaqianjin')
                     ? '👑 重温《真假千金》11幕剧场 · 收集全死亡图鉴'
-                    : '👑 开启《真假千金》11幕坎公风像素演绎副本！'}
+                    : '👑 开启《真假千金》剧情副本'}
                 </span>
               </button>
             </div>
@@ -1853,7 +1853,7 @@ export function PixelStoryLandmarkHub({
                 <span>
                   {storySave.clearedBooks.includes('moshi')
                     ? '🛡️ 重温《末世重生》11幕剧场 · 收集全死亡图鉴'
-                    : '🛡️ 开启《末世重生》11幕坎公风像素演绎副本！'}
+                    : '🛡️ 开启《末世重生》剧情副本'}
                 </span>
               </button>
             </div>

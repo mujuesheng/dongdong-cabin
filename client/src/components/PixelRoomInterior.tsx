@@ -101,6 +101,8 @@ interface PixelRoomInteriorProps {
   onTakePhoto?: (snapshotDataUrl: string | null, zoneLabel: string) => void;
   dailyFortuneReady?: boolean;
   unclaimedAchievements?: number;
+  menuBadgeDismissed?: boolean;
+  onDismissMenuBadge?: () => void;
 }
 
 const EXPLORATION_GOALS = [
@@ -251,6 +253,8 @@ export function PixelRoomInterior({
   onTakePhoto,
   dailyFortuneReady = false,
   unclaimedAchievements = 0,
+  menuBadgeDismissed = false,
+  onDismissMenuBadge,
 }: PixelRoomInteriorProps) {
   const navigate = useNavigate();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1278,7 +1282,9 @@ export function PixelRoomInterior({
     (b) => showAllTags || hoveredId === b.id || nearbyId === b.id
   );
 
-  const hasMobileBadge = unclaimedAchievements > 0 || dailyFortuneReady;
+  const showAchBadge = unclaimedAchievements > 0 && !menuBadgeDismissed;
+  const showFortuneBadge = dailyFortuneReady && !menuBadgeDismissed;
+  const hasMobileBadge = showAchBadge || showFortuneBadge;
 
   return (
     <div className="game-no-select relative h-full w-full overflow-hidden bg-[#1a1410]">
@@ -1605,6 +1611,53 @@ export function PixelRoomInterior({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:520px)]:p-2">
+              {hasMobileBadge && (
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-rose-400/70 bg-rose-50/95 px-2.5 py-2 text-[11px] font-black text-rose-950 shadow-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex h-2 w-2 rounded-full bg-rose-600 animate-pulse" />
+                    <span>待领提醒：</span>
+                    {showAchBadge && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          soundEngine.playClick();
+                          if (onOpenTrophyHall) onOpenTrophyHall();
+                          else setJournalOpen(true);
+                        }}
+                        className="rounded-md border border-rose-500/50 bg-white px-2 py-0.5 text-[10px] font-black text-rose-700 hover:bg-rose-100"
+                      >
+                        🏆 成就待领 ({unclaimedAchievements})
+                      </button>
+                    )}
+                    {showFortuneBadge && onOpenDailyFortune && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          soundEngine.playClick();
+                          onOpenDailyFortune();
+                        }}
+                        className="rounded-md border border-rose-500/50 bg-white px-2 py-0.5 text-[10px] font-black text-rose-700 hover:bg-rose-100"
+                      >
+                        🎋 今日免费签/转盘
+                      </button>
+                    )}
+                  </div>
+                  {onDismissMenuBadge && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onDismissMenuBadge();
+                      }}
+                      className="shrink-0 rounded-md border border-[#b98344]/70 bg-[#fff7dc] px-2 py-0.5 text-[10px] font-black text-[#6b3e1f] hover:bg-[#fde68a]"
+                    >
+                      ✕ 消红点
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="grid grid-cols-3 gap-2 [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:gap-1.5">
                 <button
                   type="button"
@@ -1654,8 +1707,8 @@ export function PixelRoomInterior({
                 >
                   <span className="text-base">🏆</span>
                   <span>成就殿堂</span>
-                  {unclaimedAchievements > 0 && (
-                    <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] text-white">
+                  {showAchBadge && (
+                    <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow">
                       {unclaimedAchievements}
                     </span>
                   )}
@@ -1672,8 +1725,10 @@ export function PixelRoomInterior({
                   >
                     <span className="text-base">🎋</span>
                     <span>每日签筒</span>
-                    {dailyFortuneReady && (
-                      <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse" />
+                    {showFortuneBadge && (
+                      <span className="absolute top-1 right-1 flex h-4 items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow animate-pulse">
+                        免费
+                      </span>
                     )}
                   </button>
                 )}
@@ -1969,7 +2024,7 @@ export function PixelRoomInterior({
           <span>{mobileMenuOpen ? '收起菜单' : '更多功能'}</span>
           {hasMobileBadge && !mobileMenuOpen && (
             <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow animate-pulse">
-              {unclaimedAchievements > 0 ? unclaimedAchievements : '!'}
+              {showAchBadge ? unclaimedAchievements : '!'}
             </span>
           )}
         </button>
