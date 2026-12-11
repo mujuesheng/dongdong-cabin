@@ -11,7 +11,42 @@ import {
   type AchievementStatus,
 } from '../lib/townAchievements';
 import { getTownHoneyCoins } from '../lib/townEconomy';
+import { loadStoryTheaterSave, type StoryBookId } from '../lib/storyTheaterTypes';
 import { soundEngine } from '../lib/sound';
+
+const STORY_TROPHY_SHELF: readonly {
+  bookId: StoryBookId;
+  emoji: string;
+  title: string;
+  landmark: string;
+  storyTitle: string;
+  accent: string;
+}[] = [
+  {
+    bookId: 'gaokao',
+    emoji: '🏅',
+    title: '723分反杀状元匾',
+    landmark: '绒谷第一学园',
+    storyTitle: '《重启高三 · 绒毛状元反杀录》',
+    accent: 'from-sky-900/70 to-indigo-950/80 border-sky-400/55',
+  },
+  {
+    bookId: 'zhenjiaqianjin',
+    emoji: '👑',
+    title: '昭盛控股金印',
+    landmark: '昭盛绒光集团大楼',
+    storyTitle: '《真假千金 · 昭盛股权大翻盘》',
+    accent: 'from-violet-900/70 to-fuchsia-950/80 border-violet-400/55',
+  },
+  {
+    bookId: 'moshi',
+    emoji: '🛡️',
+    title: '曙光钢铁盾',
+    landmark: '雾岭三层老宅堡垒',
+    storyTitle: '《末世重生 · 72小时坚果堡垒》',
+    accent: 'from-amber-900/70 to-emerald-950/80 border-amber-400/55',
+  },
+];
 
 export interface TownTrophyHallModalProps {
   open: boolean;
@@ -39,6 +74,7 @@ export function TownTrophyHallModal({
   const [honeyCoins, setHoneyCoins] = useState<number>(() =>
     getTownHoneyCoins()
   );
+  const [storySave, setStorySave] = useState(() => loadStoryTheaterSave());
   const [recentClaimIds, setRecentClaimIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ClaimToastState | null>(null);
 
@@ -48,6 +84,7 @@ export function TownTrophyHallModal({
   const refreshLiveData = useCallback(() => {
     setStatuses(getAllAchievementStatuses());
     setHoneyCoins(getTownHoneyCoins());
+    setStorySave(loadStoryTheaterSave());
   }, []);
 
   // Refresh live progress every time the modal opens
@@ -265,7 +302,7 @@ export function TownTrophyHallModal({
                   </span>
                 </div>
                 <p className="text-xs text-[#e7c79a]/90 mt-0.5">
-                  记录你在田园生活、地牢肉鸽、躺平宿舍与 25 款游艺街机中的每一步闪耀足迹
+                  记录你在田园生活、地牢肉鸽、躺平宿舍、三大剧情副本与 29 款游艺街机中的每一步闪耀足迹
                 </p>
               </div>
             </div>
@@ -399,6 +436,45 @@ export function TownTrophyHallModal({
                   : '暂无待领取赏金'}
               </div>
             )}
+          </div>
+
+          {/* ==================== 3 Story Dungeon Relic Pedestals ==================== */}
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {STORY_TROPHY_SHELF.map((item) => {
+              const unlocked = storySave.clearedBooks.includes(item.bookId);
+              const deathsFound = (storySave.discoveredDeaths[item.bookId] ?? []).length;
+              return (
+                <div
+                  key={item.bookId}
+                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition ${
+                    unlocked
+                      ? `bg-gradient-to-r ${item.accent} shadow-md`
+                      : 'border-[#78350f]/50 bg-[#1f0d06]/70 opacity-75'
+                  }`}
+                >
+                  <span className={`text-xl ${unlocked ? '' : 'grayscale opacity-50'}`}>{item.emoji}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-black text-[#fef3c7]">
+                        {item.title}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded px-1.5 py-0.2 text-[9px] font-black ${
+                          unlocked
+                            ? 'bg-emerald-400/25 text-emerald-200'
+                            : 'bg-black/40 text-amber-200/60'
+                        }`}
+                      >
+                        {unlocked ? '已陈列' : '待解锁'}
+                      </span>
+                    </div>
+                    <div className="truncate text-[10px] font-semibold text-[#e7c79a]/80">
+                      {item.landmark} · 死法图鉴 {deathsFound}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 

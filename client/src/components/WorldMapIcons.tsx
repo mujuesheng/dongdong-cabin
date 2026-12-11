@@ -820,3 +820,37 @@ export function SeasideOtterCafeIcon({ x = 0, y = 0, scale = 1 }: MapEmblemProps
     </g>
   );
 }
+
+/** 6. 昭盛绒光集团大楼 — Obsidian-Gold Financial Skyscraper & Starlight Plaza Fountain */
+export function TownZhaoshengTowerIcon({ x = 0, y = 0, scale = 1 }: MapEmblemProps) {
+  return (
+    <g transform={`translate(${x}, ${y}) scale(${scale})`}>
+      <circle cx="0" cy="0" r="26" fill="#171130" stroke="#f59e0b" strokeWidth="2.4" />
+      <circle cx="0" cy="0" r="23" fill="#1e1b4b" stroke="#fde68a" strokeWidth="0.9" opacity="0.9" />
+      {/* Starry Harbor Backdrop */}
+      <circle cx="-13" cy="-12" r="1.2" fill="#fef08a" />
+      <circle cx="14" cy="-13" r="1.4" fill="#38bdf8" />
+      <circle cx="16" cy="-4" r="1" fill="#f9a8d4" />
+      {/* Marble Plaza Base */}
+      <path d="M -21 11 A 23 23 0 0 0 21 11 Z" fill="#334155" />
+      <rect x="-18" y="9" width="36" height="3" fill="#f59e0b" opacity="0.85" />
+      {/* Left & Right Wing Towers */}
+      <rect x="-15" y="-5" width="8" height="15" rx="1" fill="#312e81" stroke="#c084fc" strokeWidth="0.9" />
+      <rect x="7" y="-3" width="8" height="13" rx="1" fill="#312e81" stroke="#c084fc" strokeWidth="0.9" />
+      {/* Central Soaring Obsidian-Gold Zhaosheng Skyscraper */}
+      <rect x="-7" y="-17" width="14" height="27" rx="1.2" fill="#0f172a" stroke="#fbbf24" strokeWidth="1.2" />
+      <polygon points="-5,-17 0,-22 5,-17" fill="#f59e0b" />
+      <line x1="0" y1="-22" x2="0" y2="-25" stroke="#fef08a" strokeWidth="1.3" />
+      {/* Lit Gold-Cyan Glass Office Windows */}
+      {[-13, -9, -5, -1, 3].map((wy, idx) => (
+        <g key={idx}>
+          <rect x="-4.5" y={wy} width="3.5" height="2" fill={idx % 2 === 0 ? '#fde047' : '#38bdf8'} />
+          <rect x="1" y={wy} width="3.5" height="2" fill={idx % 2 === 0 ? '#38bdf8' : '#fde047'} />
+        </g>
+      ))}
+      {/* Plaza Starlight Fountain */}
+      <ellipse cx="0" cy="14" rx="7" ry="2.2" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="0.8" />
+      <circle cx="0" cy="12" r="1.5" fill="#ffffff" />
+    </g>
+  );
+}

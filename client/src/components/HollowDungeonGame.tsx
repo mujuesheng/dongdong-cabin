@@ -1285,6 +1285,14 @@ export function HollowDungeonGame({
       cancelAnimationFrame(rafIdRef.current);
       rafIdRef.current = 0;
     }
+    if (bannerTimerRef.current !== null) {
+      window.clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = null;
+    }
+    if (lootTimerRef.current !== null) {
+      window.clearTimeout(lootTimerRef.current);
+      lootTimerRef.current = null;
+    }
     dungeonBgmEngine.stop(0.18);
     if (playDoorSfx) soundEngine.playDoorOpen();
     onExitToWorld('living');
@@ -1325,6 +1333,14 @@ export function HollowDungeonGame({
     window.addEventListener('keydown', unlockOnce, { passive: true });
     return () => {
       isExitingRef.current = true;
+      if (bannerTimerRef.current !== null) {
+        window.clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = null;
+      }
+      if (lootTimerRef.current !== null) {
+        window.clearTimeout(lootTimerRef.current);
+        lootTimerRef.current = null;
+      }
       unsub();
       window.removeEventListener('pointerdown', unlockOnce);
       window.removeEventListener('keydown', unlockOnce);
@@ -3821,6 +3837,13 @@ export function HollowDungeonGame({
         }
         return;
       }
+      if (showCodexRef.current) {
+        if (e.key === 'Escape') {
+          setShowCodex(false);
+          showCodexRef.current = false;
+        }
+        return;
+      }
       if (
         showKeybindsRef.current ||
         showClassSelectRef.current ||
@@ -3879,6 +3902,7 @@ export function HollowDungeonGame({
         mapExpandedRef.current ||
         showInstructorRef.current ||
         showAdminRef.current ||
+        showCodexRef.current ||
         trainingPickerOpenRef.current ||
         endlessIntermissionRef.current !== null ||
         endlessGameOverRef.current !== null

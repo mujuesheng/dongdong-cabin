@@ -1852,7 +1852,7 @@ export function PixelOutdoorWorld({
 
         </svg>
 
-        {/* ========== STAGE-ANCHORED WOODEN ROAD SIGNPOSTS (Tablets, Landscape & Desktop: 100% planted on meadow grass, NEVER poking into black letterbox borders!) ========== */}
+        {/* ========== STAGE-ANCHORED WOODEN ROAD SIGNPOSTS (Tablets, Landscape & Desktop: planted along roadside meadow well above bottom HUD bars!) ========== */}
         {!dialogue && leftZone && (
           <button
             type="button"
@@ -1861,7 +1861,7 @@ export function PixelOutdoorWorld({
               onChangeZone(leftZone);
             }}
             title={`前往左侧区域：${ZONE_LABELS[leftZone]}`}
-            className="group absolute bottom-[3%] left-[1.1%] z-10 hidden w-[11.5%] min-w-[78px] max-w-[132px] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:block [@media(orientation:landscape)]:block"
+            className="group absolute bottom-[13%] left-[1.1%] z-10 hidden w-[11.5%] min-w-[78px] max-w-[132px] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:block xl:bottom-[12%] [@media(orientation:landscape)]:block"
           >
             <svg
               viewBox="0 0 136 68"
@@ -1918,7 +1918,7 @@ export function PixelOutdoorWorld({
               onChangeZone(rightZone);
             }}
             title={`前往右侧区域：${ZONE_LABELS[rightZone]}`}
-            className="group absolute right-[1.1%] bottom-[3%] z-10 hidden w-[11.5%] min-w-[78px] max-w-[132px] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:block [@media(orientation:landscape)]:block"
+            className="group absolute right-[1.1%] bottom-[13%] z-10 hidden w-[11.5%] min-w-[78px] max-w-[132px] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:block xl:bottom-[12%] [@media(orientation:landscape)]:block"
           >
             <svg
               viewBox="0 0 136 68"
@@ -2176,26 +2176,26 @@ export function PixelOutdoorWorld({
         </div>
 
         {/* Compact mobile zone & honey coin pill */}
-        <div className="pointer-events-none flex items-center justify-between gap-2 px-0.5">
-          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-[#8c5a2b]/80 bg-[#fdf2d0]/92 px-2 py-0.5 text-[11px] font-black text-[#451a03] shadow-sm backdrop-blur-xs">
-            <span>{ZONE_LABELS[zone]}</span>
-            <span className="opacity-35">|</span>
-            <span>🍯 {honeyCoins}</span>
-            <span className="opacity-35">|</span>
-            <span>{getTownSeasonMeta(season).emoji}</span>
+        <div className="pointer-events-none flex items-center justify-between gap-1.5 px-0.5">
+          <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-[#8c5a2b]/80 bg-[#fdf2d0]/92 px-2 py-0.5 text-[11px] font-black text-[#451a03] shadow-sm backdrop-blur-xs">
+            <span className="truncate">{ZONE_LABELS[zone]}</span>
+            <span className="shrink-0 opacity-35">|</span>
+            <span className="shrink-0">🍯 {honeyCoins}</span>
+            <span className="shrink-0 opacity-35">|</span>
+            <span className="shrink-0">{getTownSeasonMeta(season).emoji}</span>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => {
                 soundEngine.playClick();
                 setShowAllTags((v) => !v);
               }}
-              className={`stardew-btn pointer-events-auto inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black ${
+              className={`stardew-btn pointer-events-auto inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
                 showAllTags ? 'ring-2 ring-amber-700' : ''
               }`}
             >
-              <Compass className="h-3 w-3 text-amber-800" />
+              <Compass className="h-3 w-3 shrink-0 text-amber-800" />
               <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
             </button>
             {zone !== 'yard' && (
@@ -2205,7 +2205,7 @@ export function PixelOutdoorWorld({
                   soundEngine.playClick();
                   onChangeZone('yard');
                 }}
-                className="stardew-btn pointer-events-auto inline-flex min-h-[30px] items-center rounded-lg px-2 py-0.5 text-[11px] font-black"
+                className="stardew-btn pointer-events-auto inline-flex min-h-[32px] shrink-0 items-center rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap"
               >
                 🏡 回庭院
               </button>
@@ -2502,17 +2502,17 @@ export function PixelOutdoorWorld({
       )}
 
       {/* ========== DESKTOP COMPACT TOP-LEFT STARDEW WORLD HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
+      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:left-2 [@media(max-height:460px)]:py-1">
         <button
           type="button"
           onClick={() => {
             soundEngine.playClick();
             onOpenMap();
           }}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
         >
-          <MapIcon className="h-3.5 w-3.5 text-amber-800" />
-          <span>世界地图</span>
+          <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+          <span><span className="hidden lg:inline">世界</span>地图</span>
         </button>
 
         {onOpenArcade && (
@@ -2523,7 +2523,7 @@ export function PixelOutdoorWorld({
               onOpenArcade();
             }}
             title="打开东东福瑞像素游艺厅（26款完整内置游戏含吉米多维奇LaTeX刷题）"
-            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
           >
             <span>🕹️</span>
             <span>游艺厅</span>
@@ -2554,7 +2554,7 @@ export function PixelOutdoorWorld({
       </div>
 
       {/* ========== DESKTOP COLLAPSIBLE TOP-RIGHT STARDEW HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
+      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:py-1">
         <button
           type="button"
           onClick={() => {
@@ -2562,12 +2562,13 @@ export function PixelOutdoorWorld({
             setShowAllTags((v) => !v);
           }}
           title="显示或隐藏所有户外地标互动标签"
-          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black ${
+          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7 ${
             showAllTags ? 'ring-2 ring-amber-700' : ''
           }`}
         >
-          <Compass className="h-3.5 w-3.5 text-amber-800" />
-          <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
+          <Compass className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+          <span className="hidden lg:inline">{showAllTags ? '隐藏标签' : '显示标签'}</span>
+          <span className="lg:hidden">{showAllTags ? '隐标' : '标签'}</span>
         </button>
 
         <button
@@ -2582,7 +2583,7 @@ export function PixelOutdoorWorld({
             }
           }}
           title={`黑胶点唱机与调音台：${bgmStatus.title}（${bgmStatus.instruments} · ${bgmStatus.skyLabel}）`}
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
+          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
         >
           {!bgmStatus.muted ? (
             <Music className="h-3.5 w-3.5 text-emerald-700" />
@@ -2599,10 +2600,11 @@ export function PixelOutdoorWorld({
           }}
           aria-expanded={mobileMenuOpen}
           title="展开或收起全部小镇功能（成就/签筒/换装/萌宠/天气/拍立得/八音盒/留言板等）"
-          className="stardew-btn relative inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-black"
+          className="stardew-btn relative inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:px-2"
         >
           {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
-          <span>{mobileMenuOpen ? '收起菜单' : '更多功能'}</span>
+          <span className="hidden lg:inline">{mobileMenuOpen ? '收起菜单' : '更多功能'}</span>
+          <span className="lg:hidden">{mobileMenuOpen ? '收起' : '更多'}</span>
           {hasMobileBadge && !mobileMenuOpen && (
             <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow animate-pulse">
               {unclaimedAchievements > 0 ? unclaimedAchievements : '!'}
@@ -2660,8 +2662,8 @@ export function PixelOutdoorWorld({
 
       {!dialogue && (
         <div
-          className={`fixed right-4 z-20 hidden items-center gap-1.5 md:flex ${
-            zone === 'farm' ? 'bottom-[4.35rem] 2xl:bottom-3' : 'bottom-3'
+          className={`fixed right-4 z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:gap-1 ${
+            zone === 'farm' ? 'bottom-[4.35rem] 2xl:bottom-3' : 'bottom-3 [@media(max-height:460px)]:bottom-2'
           }`}
         >
           <div className="relative">
@@ -2747,7 +2749,7 @@ export function PixelOutdoorWorld({
       {dialogue && (
         <div
           onClick={() => setDialogue(null)}
-          className="stardew-wood fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-30 mx-auto max-w-2xl cursor-pointer rounded-2xl p-3.5 sm:right-4 sm:bottom-5 sm:left-4 sm:p-4"
+          className="stardew-wood fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-30 mx-auto max-w-2xl cursor-pointer rounded-2xl p-3.5 sm:right-4 sm:bottom-5 sm:left-4 sm:p-4 [@media(max-height:460px)]:bottom-2 [@media(max-height:460px)]:p-2.5"
         >
           <div className="flex items-start gap-3.5">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-2xl">

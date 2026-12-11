@@ -1077,9 +1077,16 @@ function drawOceanAndWaves(
   fillR(ctx, 0, 158, SEASIDE_W, 30, pal.seaDeep);
   fillR(ctx, 0, 188, SEASIDE_W, 42, pal.seaMid);
   fillR(ctx, 136, 222, 360, 74, pal.seaShallow);
-  // Deep bay pocket right beneath pier (x: 330..490)
-  fillR(ctx, 330, 196, 164, 96, pal.seaMid);
-  fillR(ctx, 344, 214, 142, 74, pal.seaDeep);
+  // Deep bay pocket right beneath pier (x: 330..490) with soft organic coastal contour
+  fillR(ctx, 332, 196, 162, 96, pal.seaMid);
+  fillR(ctx, 344, 214, 144, 74, pal.seaDeep);
+  // Soften left transition edge between sandy shallows and deep pier bay
+  for (let row = 0; row < 12; row++) {
+    const sy = 198 + row * 7;
+    const stepX = 326 + Math.round(Math.sin(row * 0.65) * 6 + row * 1.1);
+    fillR(ctx, stepX, sy, 14, 7, pal.seaMid);
+    fillR(ctx, stepX + 12, sy + 2, 12, 6, pal.seaDeep);
+  }
 
   // Horizon crisp shimmer line
   fillR(ctx, 0, 158, SEASIDE_W, 1.5, skyMode === 'sunset' ? '#fde68a' : skyMode === 'night' ? '#38bdf8' : '#bae6fd');
@@ -1121,6 +1128,27 @@ function drawOceanAndWaves(
       if (i % 2 === 0) {
         fillR(ctx, wx + 2, wy - 1, Math.max(4, wLen - 5), 1, pal.foam);
       }
+      // Crisp animated wave-crest foam sparkles riding the breaking tips!
+      const crestSpark = Math.sin(t * 4.8 + i * 1.9 + layer * 2.3);
+      if (crestSpark > 0.52) {
+        const spX = wx + wLen * 0.45;
+        const spY = wy - 1;
+        fillR(ctx, spX, spY, 2, 1, pal.foamHi);
+        if (crestSpark > 0.82) {
+          fillR(ctx, spX + 0.5, spY - 1, 1, 3, pal.glintColor);
+          fillR(ctx, spX - 1, spY, 4, 1, pal.foamHi);
+        }
+      }
+    }
+  }
+
+  // Sea-spray foam crest lapping gently against the rocky headland cliff base (x: 472..486)
+  for (let r = 0; r < 5; r++) {
+    const ry = 216 + r * 9;
+    const surge = Math.sin(t * 2.6 + r * 1.3) * 2.5;
+    fillR(ctx, 473 + surge - r * 0.6, ry, 7, 1.5, pal.foam);
+    if (Math.sin(t * 4.2 + r * 2.1) > 0.3) {
+      fillR(ctx, 474 + surge - r * 0.6, ry - 1, 3, 1, pal.foamHi);
     }
   }
 
@@ -1724,19 +1752,50 @@ function drawFishingPierAndBoat(
   // Wooden fish crate & tackle bucket on pier
   drawBevelPanel(ctx, 354, 232, 13, 10, '#925d33', '#c48956', '#613a1c', '#24140a');
   fillR(ctx, 356, 236, 9, 1, '#5c361a');
-  // Brass Pier Lantern Post at tip of pier (x: 462, y: 204..234)
+  // Brass Pier Lantern Post at tip of pier (x: 462, y: 204..234) with lively warm shimmer!
+  const pierFlicker = 0.86 + 0.14 * Math.sin(t * 6.4) + 0.06 * Math.sin(t * 11.2);
   fillR(ctx, 462, 206, 2.5, 22, '#334155');
   fillR(ctx, 456, 206, 8, 2, '#334155');
-  drawBevelPanel(ctx, 454, 208, 6, 8, '#fde047', '#ffffff', '#d97706', '#241608');
+  drawBevelPanel(
+    ctx,
+    454,
+    208,
+    6,
+    8,
+    pierFlicker > 0.94 ? '#fef9c3' : '#fde047',
+    '#ffffff',
+    '#d97706',
+    '#241608'
+  );
+  // Crisp flickering inner flame pixel
+  fillR(ctx, 456.5, 210.5, 1.5, 3, '#ffffff');
   drawLayeredHalo(
     ctx,
     457,
     212,
-    skyMode === 'night' ? 28 : skyMode === 'sunset' ? 20 : 12,
+    (skyMode === 'night' ? 29 : skyMode === 'sunset' ? 21 : 12) * (0.94 + pierFlicker * 0.08),
     '253, 224, 71',
-    skyMode === 'night' ? 0.48 : skyMode === 'sunset' ? 0.32 : 0.14,
+    (skyMode === 'night' ? 0.5 : skyMode === 'sunset' ? 0.34 : 0.14) * pierFlicker,
     4
   );
+  // Lively golden lantern shimmer sparkles & shimmering water reflection bars below pier tip
+  if (skyMode !== 'day') {
+    for (let m = 0; m < 4; m++) {
+      const ang = t * 1.6 + (m * Math.PI) / 2;
+      const mx = 457 + Math.cos(ang) * (7 + (m % 2) * 3);
+      const my = 212 + Math.sin(ang * 1.3) * 5;
+      const ma = 0.4 + 0.6 * Math.abs(Math.sin(t * 4.5 + m * 1.7));
+      fillR(ctx, mx, my, 1.5, 1.5, `rgba(254, 249, 195, ${ma.toFixed(2)})`);
+    }
+    // Warm dancing golden water reflection strips under pier lantern
+    for (let row = 0; row < 5; row++) {
+      const ry = 256 + row * 4.5;
+      const rw = Math.max(4, 15 - row * 2 + Math.sin(t * 4.2 + row * 1.4) * 2.5);
+      const rxOff = Math.sin(t * 3.1 + row * 1.9) * 2.5;
+      const ra = (skyMode === 'night' ? 0.42 : 0.24) * (1 - row * 0.14) * pierFlicker;
+      fillR(ctx, 457 + rxOff - rw / 2, ry, rw, 1.5, `rgba(254, 240, 138, ${ra.toFixed(2)})`);
+    }
+  }
 
   // === GENTLY BOBBING PAINTED FISHING BOAT ("海风号", x: 394..462, y: 256..284) ===
   const bobY = Math.sin(t * 2.0) * 1.8;
@@ -1856,8 +1915,18 @@ function drawLighthouseAndCafe(
   ctx.lineTo(484, 220);
   ctx.closePath();
   ctx.fill();
-  // Highlight grass fringe
+  // Highlight grass fringe & crisp coastal headland wildflowers/tufts
   fillR(ctx, 530, 189, 108, 3, pal.cliffGrassHi);
+  const cliffAccent =
+    season === 'winter' ? '#ffffff' : season === 'autumn' ? '#fbbf24' : season === 'spring' ? '#fbcfe8' : '#fef08a';
+  for (let i = 0; i < 8; i++) {
+    const gx = 536 + i * 13;
+    const gy = 191 + (i % 3) * 3;
+    fillR(ctx, gx, gy, 2, 2, pal.cliffGrassHi);
+    if (i % 2 === 0) {
+      fillR(ctx, gx + 1, gy - 1, 1.5, 1.5, cliffAccent);
+    }
+  }
 
   // === TALL RED-AND-WHITE STRIPED BRICK LIGHTHOUSE (cx: 582, y: 42..196) ===
   const lx = 582;
@@ -1896,6 +1965,27 @@ function drawLighthouseAndCafe(
   ctx.lineTo(originX + Math.cos(revAngle + 0.11) * 110, originY + Math.sin(revAngle + 0.11) * 110);
   ctx.closePath();
   ctx.fill();
+
+  // Golden lighthouse beacon dust motes & sea-mist sparkles drifting inside the beam at sunset/night!
+  if (skyMode !== 'day') {
+    const moteCount = skyMode === 'night' ? 20 : 14;
+    for (let m = 0; m < moteCount; m++) {
+      const distFrac = 0.08 + ((hash2d(m, 331) + t * (0.04 + (m % 3) * 0.015)) % 0.8);
+      const dist = distFrac * beamLen * 0.88;
+      const angOff = (hash2d(m, 337) - 0.5) * 0.28 + Math.sin(t * 1.4 + m * 1.9) * 0.025;
+      const mx = originX + Math.cos(beamAngle + angOff) * dist;
+      const my = originY + Math.sin(beamAngle + angOff) * dist;
+      if (mx < 0 || mx > SEASIDE_W || my < 0 || my > 240) continue;
+      const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(t * 3.8 + m * 2.4));
+      const fade = (1 - distFrac * 0.65) * (skyMode === 'night' ? 0.88 : 0.68) * twinkle;
+      const col = m % 3 === 0 ? `rgba(255, 253, 224, ${fade.toFixed(2)})` : `rgba(254, 240, 138, ${fade.toFixed(2)})`;
+      fillR(ctx, mx, my, m % 4 === 0 ? 2 : 1.5, m % 4 === 0 ? 2 : 1.5, col);
+      if (m % 5 === 0 && twinkle > 0.78) {
+        fillR(ctx, mx - 1.5, my, 4.5, 0.8, col);
+        fillR(ctx, mx + 0.3, my - 1.5, 0.8, 4.5, col);
+      }
+    }
+  }
   ctx.restore();
 
   // 2. Lighthouse stone plinth
@@ -2141,9 +2231,13 @@ function drawLighthouseAndCafe(
     const f = (b + 1) / 6;
     const bx = 548 + f * 38;
     const by = 206 + Math.sin(f * Math.PI) * 9 - f * 6;
+    const bulbTwinkle = 0.78 + 0.22 * Math.sin(t * 4.4 + b * 1.5);
     fillR(ctx, bx - 1, by, 2.5, 2.5, bulbColors[b]);
     if (skyMode !== 'day') {
-      drawLayeredHalo(ctx, bx, by + 1, 7, '254, 240, 138', 0.28, 2);
+      drawLayeredHalo(ctx, bx, by + 1, 7 * (0.9 + bulbTwinkle * 0.15), '254, 240, 138', 0.3 * bulbTwinkle, 2);
+      if (bulbTwinkle > 0.92) {
+        fillR(ctx, bx, by + 0.5, 1, 1, '#ffffff');
+      }
     }
   }
 
@@ -2154,7 +2248,7 @@ function drawLighthouseAndCafe(
   }
 }
 
-function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, skyMode: SkyMode, season: TownSeason) {
+function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMode: SkyMode, season: TownSeason) {
   // Warm weathered driftwood coastal boardwalk across bottom (y: 286..360)
   // Left station plaza & right café patio connect seamlessly
   drawBevelPanel(ctx, 0, 294, SEASIDE_W, 66, '#b8885c', '#d9aa7c', '#855834', '#2b1a0e');
@@ -2190,14 +2284,40 @@ function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, skyMode: SkyMode,
     fillR(ctx, 2, py, 144, 1, '#94623b');
   }
 
-  // Warm brass promenade lanterns along boardwalk
+  // Warm brass promenade lanterns along boardwalk with lively gentle flame shimmer
   const lampXs = [138, 336, 478, 616];
-  for (const lx of lampXs) {
+  for (let li = 0; li < lampXs.length; li++) {
+    const lx = lampXs[li];
+    const shimmer = 0.86 + 0.14 * Math.sin(t * 5.2 + li * 1.8);
     fillR(ctx, lx, 272, 2.5, 22, '#334155');
     fillR(ctx, lx - 1, 292, 4.5, 2.5, '#1e293b');
-    drawBevelPanel(ctx, lx - 2, 266, 6.5, 7, '#fde047', '#ffffff', '#d97706', '#241508');
+    drawBevelPanel(
+      ctx,
+      lx - 2,
+      266,
+      6.5,
+      7,
+      shimmer > 0.94 ? '#fef9c3' : '#fde047',
+      '#ffffff',
+      '#d97706',
+      '#241508'
+    );
+    fillR(ctx, lx + 0.5, 268.5, 1.5, 2, '#ffffff');
     if (skyMode !== 'day') {
-      drawLayeredHalo(ctx, lx + 1.2, 269.5, skyMode === 'night' ? 24 : 16, '253, 224, 71', skyMode === 'night' ? 0.36 : 0.22, 4);
+      drawLayeredHalo(
+        ctx,
+        lx + 1.2,
+        269.5,
+        (skyMode === 'night' ? 24 : 16) * (0.94 + shimmer * 0.08),
+        '253, 224, 71',
+        (skyMode === 'night' ? 0.38 : 0.23) * shimmer,
+        4
+      );
+      // Warm soft boardwalk light pool beneath each brass post
+      ctx.fillStyle = `rgba(254, 240, 138, ${((skyMode === 'night' ? 0.14 : 0.08) * shimmer).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(lx + 1, 295, 15, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -2315,7 +2435,7 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   drawBeachAndTidePools(ctx, t, state.skyMode, pal, state.hoveredId, state.diggingPoolIndex);
 
   // 6. Walkable Promenade & Café Stone Patio
-  drawPromenadeBoardwalk(ctx, state.skyMode, state.season);
+  drawPromenadeBoardwalk(ctx, t, state.skyMode, state.season);
 
   // 7. Center-Right Weathered Timber Pier, Barnacle Pilings, Pier Lantern & Bobbing Boat
   drawFishingPierAndBoat(ctx, t, state.skyMode, state.hoveredId);

@@ -147,6 +147,18 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
     badge: '地下',
     keywords: 'dorm lyingflat tower defense ghost 躺平 躺平发育 猛鬼宿舍 宿舍 塔防 猎梦者 炮台 生存 地下',
   },
+  school: {
+    badge: '副本',
+    keywords: 'school gaokao academy suqing 绒谷第一学园 学园 学校 重启高三 高考 副本 剧情 穿书 苏晴 剧场 枫影',
+  },
+  zhaosheng: {
+    badge: '副本',
+    keywords: 'zhaosheng tower ceo 昭盛 昭盛集团 集团大楼 真假千金 沈昭宁 金融港 副本 剧情 穿书 豪门',
+  },
+  fortress: {
+    badge: '副本',
+    keywords: 'fortress moshi zombie 雾岭 老宅 堡垒 末世 末世重生 林越 爷爷 囤货 雪岭 副本 剧情 穿书',
+  },
 };
 
 const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({

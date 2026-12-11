@@ -358,7 +358,9 @@ const LANDMARK_META: Readonly<
 
 function mapZoneToLandmark(zone: WorldZone): LandmarkZoneId {
   if (zone === 'living' || zone === 'loft' || zone === 'sunroom' || zone === 'arcade') return 'yard';
-  if (zone === 'train' || zone === 'seaside') return 'station';
+  if (zone === 'train' || zone === 'seaside' || zone === 'school' || zone === 'zhaosheng' || zone === 'fortress') {
+    return 'station';
+  }
   return zone;
 }
 

@@ -4,6 +4,7 @@ import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { DEFAULT_LYING_FLAT_SAVE, loadLyingFlatSave } from '../lib/lyingFlatTypes';
 import { isRailwayUnlocked } from '../lib/anomalyTrainData';
+import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
   getTownSeasonMeta,
   loadTownSeason,
@@ -32,6 +33,7 @@ import {
   TownMapleAcademyIcon,
   TownSeasideIcon,
   TownSpruceOnsenIcon,
+  TownZhaoshengTowerIcon,
 } from './WorldMapIcons';
 
 interface WorldMapModalProps {
@@ -458,10 +460,12 @@ export function WorldMapModal({
   const [inspectedNode, setInspectedNode] = useState<InspectedNode | null>(null);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
 
-  // Always reset to smallest level (current town's interior) whenever opened!
+  // Always reset to smallest level (current town's interior, or towns map when inside a story landmark) whenever opened!
   useEffect(() => {
     if (!open) return;
-    setMapLevel('town_interior');
+    const isStoryLandmark =
+      currentZone === 'school' || currentZone === 'zhaosheng' || currentZone === 'fortress';
+    setMapLevel(isStoryLandmark ? 'towns' : 'town_interior');
     setSelectedTown(currentZone === 'seaside' ? 'seaside' : 'dongdong');
     setInspectedNode(null);
     setHoveredZone(null);
@@ -487,6 +491,15 @@ export function WorldMapModal({
     return isRailwayUnlocked();
   }, [open]);
 
+  const storySave = useMemo(() => {
+    if (!open) return loadStoryTheaterSave();
+    return loadStoryTheaterSave();
+  }, [open]);
+
+  const gaokaoCleared = storySave.clearedBooks.includes('gaokao');
+  const zhenjiaCleared = storySave.clearedBooks.includes('zhenjiaqianjin');
+  const moshiCleared = storySave.clearedBooks.includes('moshi');
+
   // ESC key dismissal
   useEffect(() => {
     if (!open) return;
@@ -507,7 +520,11 @@ export function WorldMapModal({
   const seasonMeta = getTownSeasonMeta(season);
   const playerInSeaside = currentZone === 'seaside';
   const playerInTrain = currentZone === 'train';
-  const playerInDongdong = !playerInSeaside && !playerInTrain;
+  const playerInSchool = currentZone === 'school';
+  const playerInZhaosheng = currentZone === 'zhaosheng';
+  const playerInFortress = currentZone === 'fortress';
+  const playerInDongdong =
+    !playerInSeaside && !playerInTrain && !playerInSchool && !playerInZhaosheng && !playerInFortress;
 
   const handleGo = (zone: WorldZone) => {
     soundEngine.playDoorOpen();
@@ -582,7 +599,7 @@ export function WorldMapModal({
             id: 'city_default',
             emoji: '🏙️',
             title: '星绒海湾省 · 城市群图',
-            desc: '绒海市是联邦最温暖的森林海岸都市圈，点击【绒海市】即可查看辖区内的五大特色小镇与铁路干线！',
+            desc: '绒海市是联邦最温暖的森林海岸都市圈，点击【绒海市】即可查看辖区内的六大特色地标与铁路干线！',
             badgeText: '省级城市群',
             badgeTone: 'open',
             actionLabel: '🔍 进入绒海市小镇群',
@@ -592,7 +609,7 @@ export function WorldMapModal({
           ? {
               id: 'towns_default',
               emoji: '🏘️',
-              title: '绒海市辖区 · 五大特色小镇',
+              title: '绒海市辖区 · 六大特色地标',
               desc: '点击【东东绒谷小镇】或【潮汐灯塔海滨镇】查看内部全图；点击【K404 午夜迷雾铁道】直接登车探秘！',
               badgeText: '市级小镇图',
               badgeTone: 'open',
@@ -1669,10 +1686,16 @@ export function WorldMapModal({
         ))}
 
         {/* ================= RAILWAY TRACKS + LIVE ANIMATED MINIATURE TRAIN ================= */}
-        {/* Future dashed rail lines to Spruce Onsen & Maple Academy */}
-        <g fill="none" strokeLinecap="round" opacity="0.62">
-          <path d="M 254 204 Q 214 158 176 112" stroke="#64748b" strokeWidth="4" strokeDasharray="6 6" />
-          <path d="M 248 242 Q 210 302 180 356" stroke="#92400e" strokeWidth="4" strokeDasharray="6 6" />
+        {/* Active branch lines connecting Dongdong Town to all 3 Story Landmarks! */}
+        <g fill="none" strokeLinecap="round" opacity="0.82">
+          <path d="M 254 204 Q 214 158 176 112" stroke="#475569" strokeWidth="5" />
+          <path d="M 254 204 Q 214 158 176 112" stroke="#e2e8f0" strokeWidth="1.8" strokeDasharray="5 5" />
+          <path d="M 248 242 Q 210 302 180 356" stroke="#92400e" strokeWidth="5" />
+          <path d="M 248 242 Q 210 302 180 356" stroke="#fde68a" strokeWidth="1.8" strokeDasharray="5 5" />
+          <path d="M 294 202 Q 388 128 486 96" stroke="#4c1d95" strokeWidth="5" />
+          <path d="M 294 202 Q 388 128 486 96" stroke="#fbbf24" strokeWidth="1.8" strokeDasharray="5 5" />
+          <path d="M 518 102 Q 608 134 674 188" stroke="#4c1d95" strokeWidth="4.5" opacity="0.78" />
+          <path d="M 518 102 Q 608 134 674 188" stroke="#fde047" strokeWidth="1.6" strokeDasharray="5 5" />
         </g>
 
         {/* Active Scenic Coastal Main Line: Dongdong -> Seaside */}
@@ -1887,85 +1910,156 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 4. ⛰️ 云杉温泉雪岭镇 (Preview) */}
+        {/* 4. 🏚️ 云杉雪岭 · 雾岭老宅堡垒 (OPEN Story Landmark!) */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="云杉温泉雪岭镇"
-          onClick={() => {
-            soundEngine.playClick();
-            inspectTownNode({
-              id: 'town_spruce',
-              emoji: '⛰️',
-              title: '云杉温泉雪岭镇',
-              desc: '藏在绒海市北麓云杉雪峰间的秘境雪镇，拥有天然火山露天温泉与雪橇滑道。北线登山铁道修建中，敬请期待！',
-              badgeText: '🔒 敬请期待 · 铁道延伸中',
-              badgeTone: 'locked',
-            });
-          }}
+          aria-label="雾岭三层老宅堡垒"
+          onClick={() => handleGo('fortress')}
           onMouseEnter={() => {
             setHoveredNodeId('town_spruce');
             inspectTownNode({
               id: 'town_spruce',
-              emoji: '⛰️',
-              title: '云杉温泉雪岭镇',
-              desc: '藏在绒海市北麓云杉雪峰间的秘境雪镇，拥有天然火山露天温泉与雪橇滑道。北线登山铁道修建中，敬请期待！',
-              badgeText: '🔒 敬请期待 · 铁道延伸中',
-              badgeTone: 'locked',
+              emoji: '🏚️',
+              title: '云杉雪岭 · 雾岭老宅堡垒',
+              desc: '《末世重生 · 72小时坚果堡垒》11幕坎公风像素演绎副本已开放！重返灾前 72 小时，拜访柴犬林越与老柴爷爷开启守护之战！',
+              badgeText: moshiCleared ? '🛡️ 已通关 · 可重温选幕' : playerInFortress ? '当前所在 · 雪岭老宅' : '🛡️ 11幕剧情副本·可玩!',
+              badgeTone: playerInFortress ? 'current' : 'mystery',
+              actionLabel: '🏚️ 前往雾岭老宅',
+              onAction: () => handleGo('fortress'),
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <TownSpruceOnsenIcon x={166} y={98} scale={1.02} />
+          {playerInFortress && <CurrentLocationBeacon x={166} y={98} color="#f59e0b" ringRadius={34} />}
+          <TownSpruceOnsenIcon x={166} y={98} scale={1.06} />
+          <g transform="translate(166, 56)">
+            <rect
+              x="-46"
+              y="-9"
+              width="92"
+              height="16"
+              rx="6"
+              fill={moshiCleared ? '#b45309' : '#0f766e'}
+              stroke="#fef08a"
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.4" fontWeight="900" fill="#ffffff">
+              {moshiCleared ? '🛡️ 末世重生·已通' : '🛡️ 末世重生·可玩!'}
+            </text>
+          </g>
           <MapNodePlaque
             x={166}
             y={148}
-            title="⛰️ 云杉温泉雪岭镇"
-            sub="🔒 敬请期待"
+            title="🏚️ 雾岭老宅堡垒"
+            sub={playerInFortress ? '📍 当前所在 · 点击返回' : '点击进入雪岭广场'}
+            isCurrent={playerInFortress}
             isHovered={hoveredNodeId === 'town_spruce'}
-            accentColor="#64748b"
-            width={148}
+            isOpen
+            accentColor="#0f766e"
+            width={154}
           />
         </g>
 
-        {/* 5. 🏮 枫影古巷学园镇 (Preview) */}
+        {/* 5. 🏫 枫影古巷 · 绒谷第一学园 (OPEN Playable 11-Act Story Theater!) */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="枫影古巷学园镇"
-          onClick={() => {
-            soundEngine.playClick();
-            inspectTownNode({
-              id: 'town_maple',
-              emoji: '🏮',
-              title: '枫影古巷学园镇',
-              desc: '红枫与青石古巷交织的文艺学园小镇，钟楼下有二手书店、手冲咖啡馆与秋夜灯会。南线支轨筹备中，敬请期待！',
-              badgeText: '🔒 敬请期待 · 铁道延伸中',
-              badgeTone: 'locked',
-            });
-          }}
+          aria-label="绒谷第一学园"
+          onClick={() => handleGo('school')}
           onMouseEnter={() => {
             setHoveredNodeId('town_maple');
             inspectTownNode({
               id: 'town_maple',
-              emoji: '🏮',
-              title: '枫影古巷学园镇',
-              desc: '红枫与青石古巷交织的文艺学园小镇，钟楼下有二手书店、手冲咖啡馆与秋夜灯会。南线支轨筹备中，敬请期待！',
-              badgeText: '🔒 敬请期待 · 铁道延伸中',
-              badgeTone: 'locked',
+              emoji: '🏫',
+              title: '枫影古巷 · 绒谷第一学园',
+              desc: '《重启高三 · 绒毛状元反杀录》11幕坎公风像素演绎副本已开放！重返考前十四天，找银耳雪狐苏晴揭开离奇失分之谜！',
+              badgeText: gaokaoCleared ? '🏅 已通关 · 可重温选幕' : '📘 可玩剧情副本！',
+              badgeTone: playerInSchool ? 'current' : 'mystery',
+              actionLabel: '🏫 前往绒谷第一学园',
+              onAction: () => handleGo('school'),
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <TownMapleAcademyIcon x={170} y={362} scale={1.02} />
+          {playerInSchool && <CurrentLocationBeacon x={170} y={348} color="#ef4444" ringRadius={36} />}
+          <TownMapleAcademyIcon x={170} y={348} scale={1.06} />
+          <g transform="translate(170, 304)">
+            <rect
+              x="-48"
+              y="-9.5"
+              width="96"
+              height="17"
+              rx="6"
+              fill={gaokaoCleared ? '#b45309' : '#2563eb'}
+              stroke="#fef08a"
+              strokeWidth="1.3"
+            />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.6" fontWeight="900" fill="#ffffff">
+              {gaokaoCleared ? '🏅 重启高三·已通' : '📘 重启高三·可玩!'}
+            </text>
+          </g>
           <MapNodePlaque
             x={170}
-            y={412}
-            title="🏮 枫影古巷学园镇"
-            sub="🔒 敬请期待"
+            y={398}
+            title="🏫 绒谷第一学园"
+            sub={playerInSchool ? '📍 当前所在 · 点击进入' : '点击前往校园演剧本'}
+            isCurrent={playerInSchool}
             isHovered={hoveredNodeId === 'town_maple'}
-            accentColor="#d97706"
-            width={148}
+            isOpen
+            accentColor="#2563eb"
+            width={158}
+          />
+        </g>
+
+        {/* 6. 🏢 绒海金融港 · 昭盛绒光集团大楼 (OPEN Story Landmark!) */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="昭盛绒光集团大楼"
+          onClick={() => handleGo('zhaosheng')}
+          onMouseEnter={() => {
+            setHoveredNodeId('town_zhaosheng');
+            inspectTownNode({
+              id: 'town_zhaosheng',
+              emoji: '🏢',
+              title: '绒海金融港 · 昭盛集团大楼',
+              desc: '《真假千金 · 昭盛股权大翻盘》11幕坎公风像素演绎副本已开放！拜访归来的黑豹少女沈昭宁，踏入霓虹豪门暗流迷局！',
+              badgeText: zhenjiaCleared ? '👑 已通关 · 可重温选幕' : playerInZhaosheng ? '当前所在 · 昭盛大楼' : '👑 11幕剧情副本·可玩!',
+              badgeTone: playerInZhaosheng ? 'current' : 'mystery',
+              actionLabel: '🏢 前往昭盛集团大楼',
+              onAction: () => handleGo('zhaosheng'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          {playerInZhaosheng && <CurrentLocationBeacon x={488} y={96} color="#f59e0b" ringRadius={34} />}
+          <TownZhaoshengTowerIcon x={488} y={96} scale={1.06} />
+          <g transform="translate(488, 54)">
+            <rect
+              x="-48"
+              y="-9"
+              width="96"
+              height="16"
+              rx="6"
+              fill={zhenjiaCleared ? '#b45309' : '#6d28d9'}
+              stroke="#fde047"
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.4" fontWeight="900" fill="#fef9c3">
+              {zhenjiaCleared ? '👑 真假千金·已通' : '👑 真假千金·可玩!'}
+            </text>
+          </g>
+          <MapNodePlaque
+            x={488}
+            y={146}
+            title="🏢 昭盛集团大楼"
+            sub={playerInZhaosheng ? '📍 当前所在 · 点击返回' : '点击前往金融港广场'}
+            isCurrent={playerInZhaosheng}
+            isHovered={hoveredNodeId === 'town_zhaosheng'}
+            isOpen
+            accentColor="#7c3aed"
+            width={154}
           />
         </g>
 
@@ -3178,32 +3272,32 @@ export function WorldMapModal({
 
   return (
     <div
-      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 backdrop-blur-xs sm:p-3.5"
+      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 backdrop-blur-xs sm:p-3.5 [@media(max-height:480px)]:p-1.5"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label="东东的小世界多级探险图集"
     >
       <div
-        className="stardew-wood flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
+        className="stardew-wood flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] [@media(max-height:480px)]:max-h-[96dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ================= TOP GILDED WOODEN HEADER WITH PROMINENT BACK BUTTON ================= */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#a87236] bg-gradient-to-r from-[#f3d499] via-[#fbedc8] to-[#efd092] px-2.5 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#a87236] bg-gradient-to-r from-[#f3d499] via-[#fbedc8] to-[#efd092] px-2.5 py-2 sm:px-4 sm:py-2.5 [@media(max-height:480px)]:py-1">
           {/* Prominent Top-Left Back Button (返回上一级) */}
           <div className="flex min-w-0 items-center gap-2">
             {mapLevel !== 'country' ? (
               <button
                 type="button"
                 onClick={handleGoUpLevel}
-                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border-2 border-[#8c4a16] bg-gradient-to-b from-[#fff7dc] to-[#f4d18e] px-2.5 py-1.5 text-xs font-black text-[#451a03] shadow-sm transition hover:brightness-105 active:scale-[0.98] sm:min-h-0 sm:px-3"
+                className="inline-flex min-h-[38px] max-w-full shrink-0 items-center gap-1.5 rounded-xl border-2 border-[#8c4a16] bg-gradient-to-b from-[#fff7dc] to-[#f4d18e] px-2.5 py-1.5 text-xs font-black text-[#451a03] shadow-sm transition hover:brightness-105 active:scale-[0.98] sm:min-h-0 sm:px-3 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-1"
                 title="返回上一级地图"
               >
                 <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9a3412]" />
                 <span className="truncate">{backButtonLabel}</span>
               </button>
             ) : (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#b48142] bg-[#f7e7c0] px-2.5 py-1.5 text-xs font-black text-[#7c4a21]">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#b48142] bg-[#f7e7c0] px-2.5 py-1.5 text-xs font-black text-[#7c4a21] [@media(max-height:480px)]:py-1">
                 <span>🌍</span>
                 <span className="truncate">国家全图 · 最高级</span>
               </span>
@@ -3226,7 +3320,7 @@ export function WorldMapModal({
                   soundEngine.playSecretUnlock();
                   onOpen3DIsland();
                 }}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border-2 border-indigo-400/90 bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 px-2.5 py-1.5 text-[11px] font-black text-white shadow-sm transition hover:brightness-110 sm:min-h-0 sm:gap-1.5 sm:px-3 sm:text-xs"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border-2 border-indigo-400/90 bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 px-2.5 py-1.5 text-[11px] font-black text-white shadow-sm transition hover:brightness-110 sm:min-h-0 sm:gap-1.5 sm:px-3 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-1"
               >
                 <span>🌍</span>
                 <span className="sm:hidden">3D 岛</span>
@@ -3239,7 +3333,7 @@ export function WorldMapModal({
             <button
               type="button"
               onClick={handleClose}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2]/80 text-[#593318] transition-colors hover:bg-[#593318]/15 sm:h-8 sm:w-8"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2]/80 text-[#593318] transition-colors hover:bg-[#593318]/15 sm:h-8 sm:w-8 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7"
               aria-label="关闭世界地图"
             >
               <X className="h-4 w-4" />
@@ -3248,13 +3342,13 @@ export function WorldMapModal({
         </div>
 
         {/* ================= INTERACTIVE BREADCRUMB & 4-TIER SCALE SWITCHER SUB-BAR ================= */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#8c5a2b]/70 bg-[#2d1c11] px-3 py-1.5 text-[11px] font-bold text-amber-100 sm:px-4">
-          {/* Clickable Breadcrumb Trail */}
-          <nav className="flex min-w-0 flex-wrap items-center gap-1" aria-label="地图层级路径">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#8c5a2b]/70 bg-[#2d1c11] px-3 py-1.5 text-[11px] font-bold text-amber-100 sm:px-4 [@media(max-height:480px)]:py-1">
+          {/* Clickable Breadcrumb Trail (single crisp row with horizontal scroll fallback on narrow phones) */}
+          <nav className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap" aria-label="地图层级路径">
             <button
               type="button"
               onClick={() => goLevel('country')}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
                 mapLevel === 'country'
                   ? 'bg-amber-400 text-[#3b200e] font-black shadow-xs'
                   : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
@@ -3267,7 +3361,7 @@ export function WorldMapModal({
             <button
               type="button"
               onClick={() => goLevel('city')}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
                 mapLevel === 'city'
                   ? 'bg-amber-400 text-[#3b200e] font-black shadow-xs'
                   : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
@@ -3280,7 +3374,7 @@ export function WorldMapModal({
             <button
               type="button"
               onClick={() => goLevel('towns')}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
                 mapLevel === 'towns'
                   ? 'bg-amber-400 text-[#3b200e] font-black shadow-xs'
                   : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
@@ -3293,7 +3387,7 @@ export function WorldMapModal({
             <button
               type="button"
               onClick={() => goLevel('town_interior', selectedTown)}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 transition ${
                 mapLevel === 'town_interior'
                   ? 'bg-amber-400 text-[#3b200e] font-black shadow-xs'
                   : 'text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
@@ -3305,7 +3399,7 @@ export function WorldMapModal({
           </nav>
 
           {/* 4-Tier Scale Switcher Pills */}
-          <div className="hidden items-center gap-1 rounded-lg border border-[#8c5a2b]/60 bg-[#1d120a] p-0.5 sm:flex">
+          <div className="hidden shrink-0 items-center gap-1 rounded-lg border border-[#8c5a2b]/60 bg-[#1d120a] p-0.5 sm:flex">
             {(
               [
                 { id: 'country', label: '国家' },
@@ -3334,14 +3428,14 @@ export function WorldMapModal({
         </div>
 
         {/* ================= MAIN ILLUSTRATED ATLAS CANVAS ================= */}
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#23170f] p-2 sm:p-3">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[#23170f] p-2 sm:p-3 [@media(max-height:480px)]:p-1.5">
           {/* Mobile horizontal pan hint */}
           <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-bold text-amber-200/85 md:hidden">
             <span>👈 左右滑动浏览图集，点击地标缩放或瞬移 👉</span>
-            <span>{seasonMeta.emoji} {seasonMeta.shortLabel}季</span>
+            <span className="shrink-0">{seasonMeta.emoji} {seasonMeta.shortLabel}季</span>
           </div>
 
-          <div className="no-scrollbar touch-pan-x-smooth relative overflow-x-auto rounded-xl border-2 border-[#a87236] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] sm:overflow-hidden">
+          <div className="no-scrollbar touch-pan-x-smooth relative overflow-x-auto rounded-xl border-2 border-[#a87236] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] sm:overflow-hidden [@media(max-height:480px)]:mx-auto [@media(max-height:480px)]:max-w-[540px]">
             {mapLevel === 'country' && renderCountryMap()}
             {mapLevel === 'city' && renderCityMap()}
             {mapLevel === 'towns' && renderTownsMap()}
@@ -3480,6 +3574,30 @@ export function WorldMapModal({
                     <span>🚂</span>
                     <span>K404 列车</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleGo('school')}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-sky-400 bg-[#0c2348] px-2 py-1.5 text-xs font-black text-sky-100"
+                  >
+                    <span>🏫</span>
+                    <span>绒谷学园</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleGo('zhaosheng')}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-amber-400 bg-[#231442] px-2 py-1.5 text-xs font-black text-amber-100"
+                  >
+                    <span>🏢</span>
+                    <span>昭盛大楼</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleGo('fortress')}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-emerald-400 bg-[#0d2b2a] px-2 py-1.5 text-xs font-black text-emerald-100"
+                  >
+                    <span>🏚️</span>
+                    <span>雾岭老宅</span>
+                  </button>
                 </div>
               </div>
             )}
@@ -3501,49 +3619,52 @@ export function WorldMapModal({
           </div>
         </div>
 
-        {/* ================= BOTTOM CARTOGRAPHER INFO & QUICK-TELEPORT BAR ================= */}
-        <div className="flex shrink-0 flex-col gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-2.5 text-[#3d2210] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#8c5a2b] bg-[#fff9eb] text-xl shadow-xs">
-              {activeBottomInfo.emoji}
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 text-xs font-black sm:text-sm">
-                <span className="truncate">{activeBottomInfo.title}</span>
-                <span
-                  className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black ${
-                    activeBottomInfo.badgeTone === 'current'
-                      ? 'bg-rose-600 text-white'
-                      : activeBottomInfo.badgeTone === 'mystery'
-                        ? 'bg-indigo-700 text-indigo-100'
-                        : activeBottomInfo.badgeTone === 'locked'
-                          ? 'bg-slate-600 text-slate-100'
-                          : 'bg-emerald-700 text-emerald-50'
-                  }`}
-                >
-                  {activeBottomInfo.badgeTone === 'current' && <MapPin className="h-2.5 w-2.5" />}
-                  {activeBottomInfo.badgeTone === 'mystery' && <Sparkles className="h-2.5 w-2.5" />}
-                  {activeBottomInfo.badgeText}
-                </span>
+        {/* ================= BOTTOM CARTOGRAPHER INFO & QUICK-TELEPORT BAR (2-Tier: Zero Description Squeezing!) ================= */}
+        <div className="flex shrink-0 flex-col gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-2 text-[#3d2210] sm:px-4 sm:py-2.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:py-1.5">
+          {/* Tier 1: Full-Width Readable Location Info + Contextual Primary CTA */}
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#8c5a2b] bg-[#fff9eb] text-lg shadow-xs sm:h-9 sm:w-9 sm:text-xl [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7 [@media(max-height:480px)]:text-base">
+                {activeBottomInfo.emoji}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs font-black sm:text-sm [@media(max-height:480px)]:text-xs">
+                  <span className="truncate">{activeBottomInfo.title}</span>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black ${
+                      activeBottomInfo.badgeTone === 'current'
+                        ? 'bg-rose-600 text-white'
+                        : activeBottomInfo.badgeTone === 'mystery'
+                          ? 'bg-indigo-700 text-indigo-100'
+                          : activeBottomInfo.badgeTone === 'locked'
+                            ? 'bg-slate-600 text-slate-100'
+                            : 'bg-emerald-700 text-emerald-50'
+                    }`}
+                  >
+                    {activeBottomInfo.badgeTone === 'current' && <MapPin className="h-2.5 w-2.5" />}
+                    {activeBottomInfo.badgeTone === 'mystery' && <Sparkles className="h-2.5 w-2.5" />}
+                    {activeBottomInfo.badgeText}
+                  </span>
+                </div>
+                <p className="line-clamp-2 text-[11px] leading-snug font-semibold text-[#754822] [@media(max-height:480px)]:line-clamp-1 [@media(max-height:480px)]:text-[10.5px]">
+                  {activeBottomInfo.desc}
+                </p>
               </div>
-              <p className="truncate text-[11px] font-semibold text-[#754822]">
-                {activeBottomInfo.desc}
-              </p>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[#754822] sm:gap-2">
-            {/* Contextual primary action button for inspected/selected region */}
             {activeBottomInfo.actionLabel && activeBottomInfo.onAction && (
               <button
                 type="button"
                 onClick={activeBottomInfo.onAction}
-                className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border-2 border-amber-600 bg-gradient-to-b from-amber-400 to-amber-500 px-3 py-1.5 text-xs font-black text-[#3b200e] shadow-sm transition hover:brightness-105 sm:min-h-0"
+                className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1 rounded-xl border-2 border-amber-600 bg-gradient-to-b from-amber-400 to-amber-500 px-3 py-1.5 text-xs font-black whitespace-nowrap text-[#3b200e] shadow-sm transition hover:brightness-105 sm:min-h-0 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px]"
               >
                 {activeBottomInfo.actionLabel}
               </button>
             )}
+          </div>
 
+          {/* Tier 2: Crisp Quick-Teleport & 3-Story-Dungeon Shortcut Strip (Swipeable on narrow/short screens, clean wrap on desktop) */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-bold text-[#754822] md:flex-wrap md:overflow-visible md:pb-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:overflow-x-auto">
             {onOpenArcade && (
               <button
                 type="button"
@@ -3551,10 +3672,10 @@ export function WorldMapModal({
                   soundEngine.playDoorOpen();
                   onOpenArcade();
                 }}
-                className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-fuchsia-500/80 bg-[#231042] px-3 py-1.5 text-xs font-black text-fuchsia-100 shadow-sm transition hover:bg-fuchsia-900 sm:min-h-0 sm:flex-initial"
+                className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 border-fuchsia-500/80 bg-[#231042] px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-fuchsia-100 shadow-xs transition hover:bg-fuchsia-900 sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
               >
                 <span>🕹️</span>
-                <span className="truncate">福瑞游艺厅 (29款)</span>
+                <span>游艺厅</span>
               </button>
             )}
 
@@ -3563,14 +3684,14 @@ export function WorldMapModal({
               onClick={() => handleGo('dorm')}
               onMouseEnter={() => setHoveredZone('dorm')}
               onMouseLeave={() => setHoveredZone(null)}
-              className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border-2 px-2.5 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
                 currentZone === 'dorm'
                   ? 'border-violet-300 bg-violet-700 text-white'
                   : 'border-violet-500/80 bg-[#1e153a] text-violet-100 hover:bg-violet-900'
               }`}
             >
               <span>🌙</span>
-              <span className="truncate">猛鬼宿舍</span>
+              <span>猛鬼宿舍</span>
             </button>
 
             <button
@@ -3578,14 +3699,14 @@ export function WorldMapModal({
               onClick={() => handleGo('train')}
               onMouseEnter={() => setHoveredZone('train')}
               onMouseLeave={() => setHoveredZone(null)}
-              className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border-2 px-2.5 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
                 currentZone === 'train'
                   ? 'border-rose-300 bg-rose-700 text-white'
                   : 'border-rose-500/80 bg-[#2b101d] text-rose-100 hover:bg-rose-900'
               }`}
             >
               <span>🚂</span>
-              <span className="truncate">K404 列车</span>
+              <span>K404列车</span>
             </button>
 
             <button
@@ -3594,19 +3715,73 @@ export function WorldMapModal({
               onMouseEnter={() => setHoveredZone('seaside')}
               onMouseLeave={() => setHoveredZone(null)}
               title="乘森林车站普通列车（或已解锁的炫酷 404 星穹专列）直达潮汐灯塔海滨镇！"
-              className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border-2 px-2.5 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
                 currentZone === 'seaside'
                   ? 'border-cyan-300 bg-cyan-700 text-white'
                   : 'border-cyan-400/85 bg-[#0c2d48] text-cyan-100 hover:bg-cyan-900'
               }`}
             >
               <span>🌊</span>
-              <span className="truncate">潮汐海滨镇</span>
+              <span>潮汐海滨镇</span>
               {railwayPurified && (
-                <span className="hidden rounded bg-fuchsia-400/25 px-1 py-0.5 text-[9px] text-fuchsia-200 sm:inline">
-                  ⚡404专列
+                <span className="rounded bg-fuchsia-400/25 px-1 py-0.5 text-[9px] text-fuchsia-200">
+                  ⚡404
                 </span>
               )}
+            </button>
+
+            <span className="mx-0.5 h-4 w-px shrink-0 bg-[#b48142]/60" aria-hidden="true" />
+
+            {/* All 3 Interactive Story Theater Landmarks */}
+            <button
+              type="button"
+              onClick={() => handleGo('school')}
+              onMouseEnter={() => setHoveredZone('school')}
+              onMouseLeave={() => setHoveredZone(null)}
+              title="前往绒谷第一学园，游玩《重启高三 · 绒毛状元反杀录》剧情演绎副本！"
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+                currentZone === 'school'
+                  ? 'border-sky-300 bg-sky-700 text-white'
+                  : 'border-sky-400/85 bg-[#0f2547] text-sky-100 hover:bg-sky-900'
+              }`}
+            >
+              <span>🏫</span>
+              <span>绒谷学园</span>
+              {gaokaoCleared && <span className="text-[10px] text-emerald-300">✓</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGo('zhaosheng')}
+              onMouseEnter={() => setHoveredZone('zhaosheng')}
+              onMouseLeave={() => setHoveredZone(null)}
+              title="前往昭盛绒光集团大楼，游玩《真假千金 · 昭盛股权大翻盘》剧情演绎副本！"
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+                currentZone === 'zhaosheng'
+                  ? 'border-amber-300 bg-amber-700 text-white'
+                  : 'border-amber-400/85 bg-[#261645] text-amber-100 hover:bg-[#382166]'
+              }`}
+            >
+              <span>🏢</span>
+              <span>昭盛大楼</span>
+              {zhenjiaCleared && <span className="text-[10px] text-emerald-300">✓</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGo('fortress')}
+              onMouseEnter={() => setHoveredZone('fortress')}
+              onMouseLeave={() => setHoveredZone(null)}
+              title="前往雾岭三层老宅堡垒，游玩《末世重生 · 雾岭安全屋》剧情演绎副本！"
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+                currentZone === 'fortress'
+                  ? 'border-emerald-300 bg-emerald-700 text-white'
+                  : 'border-emerald-400/85 bg-[#0d2b2a] text-emerald-100 hover:bg-emerald-900'
+              }`}
+            >
+              <span>🏚️</span>
+              <span>雾岭老宅</span>
+              {moshiCleared && <span className="text-[10px] text-amber-300">✓</span>}
             </button>
           </div>
         </div>

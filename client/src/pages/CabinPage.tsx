@@ -41,6 +41,9 @@ const MidnightTrainGame = lazy(() =>
 const PixelSeasideTown = lazy(() =>
   import('../components/PixelSeasideTown').then((m) => ({ default: m.PixelSeasideTown })),
 );
+const PixelStoryLandmarkHub = lazy(() =>
+  import('../components/PixelStoryLandmarkHub').then((m) => ({ default: m.PixelStoryLandmarkHub })),
+);
 const FurryArcadeHubModal = lazy(() =>
   import('../components/FurryArcadeHubModal').then((m) => ({ default: m.FurryArcadeHubModal })),
 );
@@ -224,7 +227,7 @@ export function CabinPage() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((v) => !v);
-      } else if (e.key === '/' && !isTyping && zone !== 'dungeon' && zone !== 'dorm') {
+      } else if (e.key === '/' && !isTyping && zone !== 'dungeon' && zone !== 'dorm' && zone !== 'train') {
         e.preventDefault();
         setPaletteOpen(true);
       }
@@ -341,14 +344,20 @@ export function CabinPage() {
     setSkyMode((prev) => SKY_ORDER[(SKY_ORDER.indexOf(prev) + 1) % SKY_ORDER.length]);
   };
 
-  // Drive seamless Scene BGM (auto-stops inside Dungeon, Lying Flat & K404 Midnight Train!)
+  // Drive seamless Scene BGM (auto-stops inside Dungeon, Lying Flat, K404 Midnight Train & Arcade Minigames!)
   useEffect(() => {
-    if (zone === 'dungeon' || zone === 'dorm' || zone === 'train') {
+    if (zone === 'dungeon' || zone === 'dorm' || zone === 'train' || arcadeOpen) {
       worldBgmEngine.stop(0.35);
+    } else if (zone === 'school') {
+      worldBgmEngine.playZone('yard', skyMode);
+    } else if (zone === 'zhaosheng') {
+      worldBgmEngine.playZone('market', skyMode);
+    } else if (zone === 'fortress') {
+      worldBgmEngine.playZone('station', skyMode);
     } else {
       worldBgmEngine.playZone(zone as WorldBgmZone, skyMode);
     }
-  }, [zone, skyMode]);
+  }, [zone, skyMode, arcadeOpen]);
 
   useEffect(() => {
     return () => {
@@ -434,6 +443,35 @@ export function CabinPage() {
               onExitToWorld={setZone}
               onOpenMap={() => setMapOpen(true)}
               onRailwayUnlocked={() => handleMarkExplored('train')}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'school' || zone === 'zhaosheng' || zone === 'fortress' ? (
+        <ErrorBoundary
+          label={
+            zone === 'school'
+              ? '绒谷第一学园'
+              : zone === 'zhaosheng'
+                ? '昭盛绒光集团大楼'
+                : '雾岭三层老宅堡垒'
+          }
+          resetKey={zone}
+          onReset={() => setZone('yard')}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载剧情副本广场中..." />}>
+            <PixelStoryLandmarkHub
+              landmark={zone}
+              skyMode={skyMode}
+              character={character}
+              pet={pet}
+              onCycleSky={handleCycleSky}
+              onChangeZone={setZone}
+              onOpenMap={() => setMapOpen(true)}
+              onOpenArcade={openArcadeHub}
+              onOpenStudio={openStudio}
+              onOpenJukebox={() => setJukeboxOpen(true)}
+              onTakePhoto={openPhotoStudio}
+              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
             />
           </Suspense>
         </ErrorBoundary>
@@ -928,7 +966,7 @@ export function CabinPage() {
               refreshAchievements();
             }}
             stats={settings?.stats}
-            onOpenArcade={() => setArcadeOpen(true)}
+            onOpenArcade={openArcadeHub}
             onOpenQuests={() => setQuestsOpen(true)}
             onOpenFortune={() => setFortuneOpen(true)}
             onOpenCSQuiz={() => setCsQuizOpen(true)}

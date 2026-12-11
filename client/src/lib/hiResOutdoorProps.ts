@@ -394,12 +394,13 @@ function drawTinyFlower(
   rect(ctx, bx, by - 4, 1, 5, stem);
   px(ctx, bx - 1, by - 2, shadeHex(stem, 0.22));
   px(ctx, bx + 1, by - 1, stem);
-  // 5-pixel crisp flower head
+  // 5-pixel crisp flower head with sunlit micro-highlight
   px(ctx, hx - 2, by - 5, petal);
   px(ctx, hx + 2, by - 5, petal);
   px(ctx, hx, by - 7, petal);
   px(ctx, hx, by - 3, petal);
   rect(ctx, hx - 1, by - 6, 3, 3, petal);
+  px(ctx, hx - 1, by - 6, shadeHex(petal, 0.28));
   px(ctx, hx, by - 5, center);
 }
 
@@ -1367,6 +1368,20 @@ function drawHiResPineTree(
   rect(ctx, cx + topSway - 2, groundY - 176, 4, 8, palette.out);
   rect(ctx, cx + topSway - 1, groundY - 175, 2, 6, season === 'winter' ? '#ffffff' : palette.tip);
 
+  // Crisp seasonal crown accents on pine boughs (winter snow frost glints / sunlit dew flecks)
+  for (let i = 0; i < 6; i++) {
+    const gx = cx - 34 + Math.floor(hash2d(i, 421) * 68);
+    const gy = groundY - 152 + Math.floor(hash2d(i, 427) * 86);
+    const pulse = Math.sin(timeMs / 580 + i * 2.1);
+    if (season === 'winter' && pulse > 0.35) {
+      px(ctx, gx, gy, '#ffffff');
+      px(ctx, gx - 1, gy, '#bae6fd');
+      px(ctx, gx + 1, gy, '#bae6fd');
+    } else if (season !== 'winter' && pulse > 0.55) {
+      px(ctx, gx, gy, season === 'autumn' ? '#fef08a' : '#ecfccb');
+    }
+  }
+
   // Fallen golden-russet needles & leaves at base in autumn
   if (season === 'autumn') {
     for (let i = 0; i < 12; i++) {
@@ -1456,14 +1471,20 @@ function drawHiResAppleTree(
     fillPixelEllipse(ctx, cx - 21, groundY, 14, 4, '#ffffff');
     fillPixelEllipse(ctx, cx + 22, groundY + 3, 18, 6, '#dbeafe');
     fillPixelEllipse(ctx, cx + 21, groundY + 1, 14, 4, '#ffffff');
-    for (const [gx, gy] of [
-      [-48, -104],
-      [42, -100],
-      [-16, -130],
-      [20, -124],
-    ]) {
+    for (let gi = 0; gi < 4; gi++) {
+      const [gx, gy] = [
+        [-48, -104],
+        [42, -100],
+        [-16, -130],
+        [20, -124],
+      ][gi];
+      const glint = Math.sin(timeMs / 520 + gi * 1.9) > 0.2;
       px(ctx, cx + gx, groundY + gy, '#ffffff');
       px(ctx, cx + gx + 1, groundY + gy + 1, '#bae6fd');
+      if (glint) {
+        px(ctx, cx + gx - 1, groundY + gy, '#e0f2fe');
+        px(ctx, cx + gx, groundY + gy - 1, '#ffffff');
+      }
     }
     return;
   }
@@ -1549,6 +1570,14 @@ function drawHiResAppleTree(
       const py0 = groundY - 2 + Math.floor(hash2d(i, 832) * 16);
       rect(ctx, px0, py0, 3, 2, i % 2 === 0 ? '#f9a8d4' : '#ffffff');
     }
+    // Gentle fluttering sakura petals drifting down from the blooming crown
+    for (let p = 0; p < 5; p++) {
+      const prog = ((timeMs / 3400 + p * 0.2) % 1);
+      const fx = Math.round(cx - 38 + p * 19 + Math.sin(timeMs / 680 + p * 1.6) * 8);
+      const fy = Math.round(groundY - 102 + prog * 98);
+      rect(ctx, fx, fy, 3, 2, p % 2 === 0 ? '#fbcfe8' : '#f9a8d4');
+      px(ctx, fx, fy, '#ffffff');
+    }
   } else {
     // Summer: Bright ripe red apples | Autumn: Ripe harvest red & golden-amber apples + raked leaf pile
     const apples: [number, number][] = [
@@ -1575,6 +1604,22 @@ function drawHiResAppleTree(
         const lx = cx - 54 + Math.floor(hash2d(i, 845) * 108);
         const ly = groundY - 2 + Math.floor(hash2d(i, 846) * 14);
         drawFallenLeaf(ctx, lx, ly, i % 2 === 0 ? '#dc2626' : '#eab308', '#fef08a', i);
+      }
+      // Softly drifting crimson & gold maple leaves falling from the autumn crown
+      for (let p = 0; p < 4; p++) {
+        const prog = ((timeMs / 3600 + p * 0.25) % 1);
+        const fx = Math.round(cx - 34 + p * 23 + Math.sin(timeMs / 720 + p * 1.9) * 10);
+        const fy = Math.round(groundY - 98 + prog * 94);
+        drawFallenLeaf(ctx, fx, fy, p % 2 === 0 ? '#dc2626' : '#f59e0b', '#fef08a', p);
+      }
+    } else if (season === 'summer') {
+      // Crisp sunlit summer leaf-dapple sparkles along the lush canopy
+      for (let s = 0; s < 5; s++) {
+        if (Math.sin(timeMs / 620 + s * 2.1) > 0.35) {
+          const sx = cx - 34 + s * 17 + sway;
+          const sy = groundY - 118 + (s % 3) * 14;
+          rect(ctx, sx, sy, 2, 2, '#ecfccb');
+        }
       }
     }
 
@@ -2045,18 +2090,31 @@ export function drawHiResYardScene(
   // Glowing Wrought-Iron Porch Lantern (x=686..704, y=348..384)
   rect(ctx, 684, 352, 16, 4, '#18181b');
   rect(ctx, 694, 352, 4, 10, '#27272a');
-  // Subtle warm lantern glow halo
-  const lanternPulse = 0.22 + Math.sin(timeMs / 420) * 0.04;
-  drawPixelGlow(ctx, 695, 372, 34, '#fde047', lanternPulse);
+  // Subtle warm lantern glow halo with lively flame breathing
+  const lanternPulse = 0.24 + Math.sin(timeMs / 420) * 0.05 + Math.sin(timeMs / 170) * 0.02;
+  drawPixelGlow(ctx, 695, 372, 38, '#fde047', lanternPulse);
   // Lantern cap, warm glowing glass & mullions
   rect(ctx, 688, 360, 14, 4, '#18181b');
   rect(ctx, 691, 357, 8, 3, '#3f3f46');
+  if (season === 'winter') {
+    // Crisp tiny snow tuft resting on porch lantern hood
+    rect(ctx, 689, 356, 12, 3, '#dbeafe');
+    rect(ctx, 691, 355, 8, 2, '#ffffff');
+  }
   drawBevelPanel(ctx, 687, 364, 16, 18, '#fbbf24', '#18181b', 2);
   rect(ctx, 690, 367, 10, 12, '#fef08a');
-  rect(ctx, 693, 369, 4, 7, '#ffffff');
+  const flameH = Math.sin(timeMs / 210) > 0 ? 7 : 6;
+  rect(ctx, 693, 369 + (7 - flameH), 4, flameH, '#ffffff');
   rect(ctx, 694, 364, 2, 18, '#27272a');
   rect(ctx, 687, 372, 16, 2, '#27272a');
   rect(ctx, 689, 382, 12, 3, '#18181b');
+  // Tiny orbiting warm lantern light motes
+  for (let m = 0; m < 3; m++) {
+    const ang = timeMs / 780 + (m * Math.PI * 2) / 3;
+    const mx = Math.round(695 + Math.cos(ang) * (13 + (m % 2) * 4));
+    const my = Math.round(372 + Math.sin(ang * 1.3) * 9);
+    rect(ctx, mx, my, 2, 2, m === 0 ? '#ffffff' : '#fef08a');
+  }
 
   // 4. Textured Flagstone Stepping-Stone Garden Path (y=496..568)
   const flagstones = [
@@ -2312,7 +2370,7 @@ function drawHiResCrop(
       const my = by + oy;
       rect(ctx, mx - 3, my - 3, 6, 6, '#0c4a6e');
       rect(ctx, mx - 2, my - 2, 4, 4, '#38bdf8');
-      px(ctx, mx - 1, my - 1, '#e0f2fe');
+      px(ctx, mx, my - 1, '#e0f2fe');
       px(ctx, mx - 1, my - 1, '#ffffff');
     }
   } else {
@@ -2942,6 +3000,9 @@ function drawHiResWeepingWillow(
       px(ctx, ix, iy + len, '#38bdf8');
       px(ctx, ix - 1, iy + 2, '#ffffff');
       if (len > 22) px(ctx, ix, iy + 10, '#ffffff');
+      if (Math.sin(timeMs / 480 + i * 1.7) > 0.55) {
+        px(ctx, ix, iy + Math.floor(len * 0.45), '#ffffff');
+      }
     }
     return;
   }
@@ -3005,6 +3066,21 @@ function drawHiResWeepingWillow(
         rect(ctx, fx - 1, fy, 3, 2, '#f9a8d4');
         px(ctx, fx, fy, '#ffffff');
       }
+    }
+  }
+  // Subtle seasonal shimmer motes dancing gently around the drooping willow fronds
+  for (let m = 0; m < 4; m++) {
+    const mx = Math.round(baseX - 24 + m * 24 + Math.sin(timeMs / 900 + m * 2.1) * 7);
+    const my = Math.round(baseY - 78 + (m % 2) * 26 + Math.cos(timeMs / 750 + m) * 5);
+    if (Math.sin(timeMs / 520 + m * 1.8) > 0.2) {
+      rect(
+        ctx,
+        mx,
+        my,
+        2,
+        2,
+        season === 'autumn' ? '#fde047' : season === 'spring' ? '#fbcfe8' : '#fef08a'
+      );
     }
   }
 }
@@ -3381,15 +3457,15 @@ export function drawHiResPondScene(
   rect(ctx, 706, 386, 4, 28, '#27272a');
   drawPixelLine(ctx, 706, 404, 698, 390, '#27272a', 2);
 
-  // Warm layered lantern halo & water shimmer reflection
-  const lPulse = 0.25 + Math.sin(timeMs / 460) * 0.04;
-  drawPixelGlow(ctx, 708, 406, 44, '#fde047', lPulse);
+  // Warm layered lantern halo & lively water shimmer reflection
+  const lPulse = 0.27 + Math.sin(timeMs / 460) * 0.05 + Math.sin(timeMs / 190) * 0.02;
+  drawPixelGlow(ctx, 708, 406, 48, '#fde047', lPulse);
   ctx.save();
-  ctx.globalAlpha = 0.28;
+  ctx.globalAlpha = 0.32;
   for (let r = 0; r < 5; r++) {
-    const rw = 26 - r * 3;
+    const rw = 26 - r * 3 + Math.round(Math.sin(timeMs / 360 + r * 1.3) * 3);
     const rxShift = Math.round(Math.sin(timeMs / 500 + r) * 3);
-    rect(ctx, 708 - Math.round(rw / 2) + rxShift, 548 + r * 7, rw, 2, '#fde047');
+    rect(ctx, 708 - Math.round(rw / 2) + rxShift, 548 + r * 7, rw, 2, r === 0 ? '#fef9c3' : '#fde047');
   }
   ctx.restore();
 
@@ -3399,11 +3475,19 @@ export function drawHiResPondScene(
   drawBevelPanel(ctx, 696, 392, 24, 24, '#f59e0b', '#18181b', 2);
   rect(ctx, 700, 395, 16, 18, '#fde047');
   rect(ctx, 703, 398, 10, 12, '#fef9c3');
-  rect(ctx, 706, 400, 4, 7, '#ffffff');
+  const pierFlameH = Math.sin(timeMs / 220) > 0 ? 7 : 6;
+  rect(ctx, 706, 400 + (7 - pierFlameH), 4, pierFlameH, '#ffffff');
   // Crisp iron mullions & ornate base
   rect(ctx, 707, 392, 2, 24, '#27272a');
   rect(ctx, 696, 403, 24, 2, '#27272a');
   drawBevelPanel(ctx, 695, 416, 26, 6, '#27272a', '#09090b', 2);
+  // Tiny warm light motes orbiting the pier lantern
+  for (let m = 0; m < 3; m++) {
+    const ang = timeMs / 820 + (m * Math.PI * 2) / 3;
+    const mx = Math.round(708 + Math.cos(ang) * (18 + (m % 2) * 4));
+    const my = Math.round(405 + Math.sin(ang * 1.4) * 11);
+    rect(ctx, mx, my, 2, 2, m === 1 ? '#ffffff' : '#fef08a');
+  }
   if (season === 'winter') {
     // Crisp snow cap & tiny hanging icicles on pier lamppost lantern roof + tackle box!
     drawSnowBlanketStrip(ctx, 694, 381, 28, 6, 708);
@@ -3658,17 +3742,36 @@ export function drawHiResStationScene(
           rect(ctx, sx, ty + 88, 3, 3, tw ? '#fef08a' : '#38bdf8');
         }
       }
-      // 3 glowing framed passenger windows with silhouettes
+      // 3 glowing framed passenger windows with silhouettes & warm layered coach window glow!
+      const coachGlowBoost = trainDocked ? (skyMode === 'day' ? 0.16 : 0.3) : skyMode === 'day' ? 0.08 : 0.2;
+      const coachGlowCol = isK404Visual ? (isEerieK404 ? '#c084fc' : '#fef08a') : '#fde047';
+      const winShimmer = 0.9 + 0.1 * Math.sin(timeMs / 480 + ox * 0.05);
       for (let w = 0; w < 3; w++) {
         const wx = cx0 + 16 + w * 42;
+        // Skip middle window glow on Coach 2 when docked because the open boarding doorway occupies it
+        const coveredByDoor = trainDocked && ox === 164 && w === 1;
         drawBevelPanel(ctx, wx, ty + 40, 34, 28, isK404Visual ? '#ca8a04' : '#593318', '#09090b', 2);
         rect(ctx, wx + 4, ty + 44, 26, 20, winGlass);
         rect(ctx, wx + 6, ty + 46, 22, 9, winCore);
+        if (trainDocked && !coveredByDoor) {
+          // Cozy warm interior lamp valance glow at top of docked coach window
+          rect(ctx, wx + 10, ty + 45, 14, 3, '#ffffff');
+        }
         if ((w + ox) % 2 === 0) {
           fillPixelEllipse(ctx, wx + 17, ty + 55, 4, 4, isK404Visual ? '#1e1b4b' : '#78350f');
           rect(ctx, wx + 11, ty + 59, 12, 5, isK404Visual ? '#1e1b4b' : '#78350f');
         }
         drawPixelLine(ctx, wx + 6, ty + 62, wx + 14, ty + 48, '#ffffff', 1);
+        if (!coveredByDoor) {
+          drawPixelGlow(ctx, wx + 17, ty + 54, trainDocked ? 28 : 20, coachGlowCol, coachGlowBoost * winShimmer);
+          // Subtle warm light spill down onto the lower coach wall & platform when docked
+          if (trainDocked) {
+            ctx.save();
+            ctx.globalAlpha = (skyMode === 'day' ? 0.1 : 0.2) * winShimmer;
+            rect(ctx, wx + 2, ty + 102, 30, 12, coachGlowCol);
+            ctx.restore();
+          }
+        }
       }
       // Brass entry handrails & flexible coupler
       rect(ctx, cx0 + 4, ty + 42, 2, 52, '#facc15');
@@ -3702,22 +3805,26 @@ export function drawHiResStationScene(
 
     // Steam Locomotive (ox = 328)
     const lx = tx + 328;
-    // Billowing steam or violet-gold stardust plumes from smokestack (gentle upward idle puff when docked!)
-    for (let s = 0; s < 6; s++) {
-      const prog = ((timeMs / (trainDocked ? 1600 : 860) + s * 0.166) % 1);
+    // Billowing steam or violet-gold stardust plumes from smokestack (extra-cozy layered idle puffs when docked!)
+    const puffCount = trainDocked ? 8 : 6;
+    for (let s = 0; s < puffCount; s++) {
+      const prog = ((timeMs / (trainDocked ? 2100 : 860) + s / puffCount) % 1);
       const sx = trainDocked
-        ? Math.round(lx + 110 + Math.sin(prog * 5 + s) * 10 - prog * 14)
+        ? Math.round(lx + 112 + Math.sin(prog * 6.5 + s * 1.2) * (6 + prog * 8) - prog * 18)
         : Math.round(lx + 110 - prog * 108);
-      const sy = Math.round(ty - 14 - prog * (trainDocked ? 62 : 52));
-      const sr = Math.round((trainDocked ? 8 : 10) + prog * (trainDocked ? 15 : 18));
+      const sy = Math.round(ty - 14 - prog * (trainDocked ? 74 : 52));
+      const sr = Math.round((trainDocked ? 6 : 10) + prog * (trainDocked ? 16 : 18));
+      const puffAlpha = trainDocked
+        ? Math.sin(prog * Math.PI) * (isK404Visual ? 0.82 : 0.76)
+        : (1 - prog) * (isK404Visual ? 0.85 : 0.78);
       ctx.save();
-      ctx.globalAlpha = (1 - prog) * (isK404Visual ? 0.85 : 0.78);
+      ctx.globalAlpha = puffAlpha;
       fillPixelEllipse(
         ctx,
-        sx,
+        sx + 1,
         sy + 2,
         sr,
-        Math.round(sr * 0.75),
+        Math.round(sr * 0.74),
         isK404Visual ? (isEerieK404 ? '#581c87' : '#6366f1') : '#cbd5e1'
       );
       fillPixelEllipse(
@@ -3725,13 +3832,34 @@ export function drawHiResStationScene(
         sx,
         sy,
         sr,
-        Math.round(sr * 0.7),
-        isK404Visual ? (isEerieK404 ? '#c084fc' : '#e879f9') : '#ffffff'
+        Math.round(sr * 0.68),
+        isK404Visual ? (isEerieK404 ? '#c084fc' : '#e879f9') : '#f8fafc'
+      );
+      // Crisp bright sunlit highlight cap on each curling puff
+      fillPixelEllipse(
+        ctx,
+        sx - 2,
+        sy - 2,
+        Math.max(3, Math.round(sr * 0.55)),
+        Math.max(2, Math.round(sr * 0.42)),
+        isK404Visual ? '#fef08a' : '#ffffff'
       );
       if (isK404Visual) {
         rect(ctx, sx - 2, sy - 2, 4, 4, '#fef08a');
       }
       ctx.restore();
+    }
+    // Delicate secondary idle steam wisp drifting lazily from the brass steam dome when docked
+    if (trainDocked) {
+      for (let d = 0; d < 3; d++) {
+        const dp = ((timeMs / 1700 + d / 3) % 1);
+        const dx = Math.round(lx + 87 + Math.sin(dp * 5 + d) * 4 - dp * 8);
+        const dy = Math.round(ty + 10 - dp * 28);
+        ctx.save();
+        ctx.globalAlpha = Math.sin(dp * Math.PI) * 0.52;
+        fillPixelEllipse(ctx, dx, dy, Math.round(3 + dp * 5), Math.round(2 + dp * 3), isK404Visual ? '#e879f9' : '#ffffff');
+        ctx.restore();
+      }
     }
 
     // Engineer's cab (rear of locomotive)
@@ -3739,6 +3867,16 @@ export function drawHiResStationScene(
     drawBevelPanel(ctx, lx, ty + 16, 54, 88, locoCab, '#09090b', 2);
     drawBevelPanel(ctx, lx + 12, ty + 28, 30, 28, winGlass, '#09090b', 2);
     rect(ctx, lx + 16, ty + 32, 22, 12, winCore);
+    if (trainDocked || skyMode !== 'day') {
+      drawPixelGlow(
+        ctx,
+        lx + 27,
+        ty + 42,
+        24,
+        isK404Visual ? (isEerieK404 ? '#c084fc' : '#fef08a') : '#fde047',
+        trainDocked ? 0.24 : 0.16
+      );
+    }
     if (isK404Visual) {
       // Glowing K404 numberplate on cab side
       drawBevelPanel(ctx, lx + 6, ty + 66, 42, 18, '#09090b', '#f59e0b', 1);
@@ -3943,11 +4081,18 @@ export function drawHiResStationScene(
     drawIcicleFringe(ctx, 312, 404, 303, 14, 312);
     drawIcicleFringe(ctx, 660, 748, 303, 14, 660);
   }
-  for (const lx of [356, 708]) {
+  for (let li = 0; li < 2; li++) {
+    const lx = li === 0 ? 356 : 708;
+    const eavesPulse = 0.24 + Math.sin(timeMs / 440 + li * 1.9) * 0.05;
     rect(ctx, lx - 1, 302, 2, 8, '#18181b');
-    drawPixelGlow(ctx, lx, 318, 28, '#fde047', 0.22);
+    drawPixelGlow(ctx, lx, 318, skyMode === 'night' ? 36 : 28, '#fde047', skyMode === 'night' ? eavesPulse * 1.25 : eavesPulse);
     drawBevelPanel(ctx, lx - 6, 310, 12, 14, '#f59e0b', '#18181b', 2);
     rect(ctx, lx - 3, 313, 6, 8, '#fef9c3');
+    rect(ctx, lx - 1, 315, 2, 4, '#ffffff');
+    if (season === 'winter') {
+      rect(ctx, lx - 6, 308, 12, 3, '#dbeafe');
+      rect(ctx, lx - 4, 307, 8, 2, '#ffffff');
+    }
   }
 
   // Crisp Framed "东东森林站" Station Signboard (x=412..652, y=276..324)

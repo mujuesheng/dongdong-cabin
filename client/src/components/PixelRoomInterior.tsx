@@ -45,6 +45,7 @@ import {
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import { getAchievementSummary } from '../lib/townAchievements';
+import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
   cycleTownSeason,
   getTownSeasonMeta,
@@ -580,14 +581,24 @@ export function PixelRoomInterior({
         soundEngine.playClick();
         if (room === 'sunroom') {
           const ach = getAchievementSummary();
+          const storySave = loadStoryTheaterSave();
+          const relicLabels = [
+            storySave.clearedBooks.includes('gaokao') ? '🏅 723分反杀状元匾' : null,
+            storySave.clearedBooks.includes('zhenjiaqianjin') ? '👑 昭盛控股金印' : null,
+            storySave.clearedBooks.includes('moshi') ? '🛡️ 曙光钢铁盾' : null,
+          ].filter(Boolean);
+          const relicHint =
+            relicLabels.length > 0
+              ? `展柜顶座已陈列你的剧情副本珍藏：${relicLabels.join('、')}（${relicLabels.length}/3）！`
+              : '展柜顶座预留了 3 座剧情副本荣誉金座（通关学园 / 昭盛 / 雾岭老宅即可点亮）！';
           const rewardHint =
             ach.unclaimedReady > 0
               ? `当前还有 ${ach.unclaimedReady} 项成就赏金（共 +${ach.unclaimedCoins} 🍯）待领取！`
-              : '每一件传奇兵器、金杯与深渊遗物都在丝绒灯光下熠熠生辉～';
+              : '每一件传奇兵器、金杯与副本荣誉都在丝绒灯光下熠熠生辉～';
           setDialogue({
             speaker: `⚔️ 传奇兵器与奖杯红丝绒展柜 · 成就 ${ach.unlocked}/${ach.total}`,
             emoji: '🏆',
-            text: `红丝绒展柜内陈列着星穹圣刃、冠军奖杯、深渊紫晶魔球、探索者罗盘与金龙雕像！你已点亮 ${ach.unlocked}/${ach.total} 项小镇荣誉成就。${rewardHint}`,
+            text: `红丝绒展柜内陈列着星穹圣刃、冠军奖杯、深渊紫晶魔球与金龙雕像！${relicHint}${rewardHint}`,
             actionLabel: onOpenTrophyHall ? '🏆 打开成就殿堂' : '🏆 查看小屋探索图鉴',
             onAction: () => {
               setDialogue(null);

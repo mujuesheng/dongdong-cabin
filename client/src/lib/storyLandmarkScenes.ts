@@ -1,0 +1,2714 @@
+/**
+ * 📘 Walkable Koi-Fish-Density Overworld Story Landmark Plazas for 《东东的小屋》
+ *
+ * 3 Ultra-Detailed 640x360 (rendered at 2x native 1280x720) Story Plazas:
+ *  - `school`    🏫 绒谷第一学园（枫影古巷学园镇） — 《重启高三》银耳雪狐「苏晴」
+ *  - `zhaosheng` 🏢 昭盛绒光集团大楼（绒海市金融港） — 《真假千金》优雅黑豹总裁「沈昭宁」
+ *  - `fortress`  🏚️ 雾岭三层老宅堡垒（云杉雪岭荒原） — 《末世重生》热血柴犬「林越」& 白眉老柴爷爷
+ *
+ * Performance rule: STRICTLY ZERO canvas blur! All glows, spotlights, rift
+ * auras, and window reflections use crisp layered translucent alpha polygons &
+ * micro-pixel stipples for silky 60fps on desktop, tablet, and mobile.
+ */
+
+import type { CharacterConfig, PetConfig } from './character';
+import type { ZoneCollisionMap } from './collision';
+import type { SkyMode } from '../components/PixelCabinExterior';
+import type { TownSeason } from './townSeason';
+import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
+import { drawPetSpeechBubble } from './petEmotes';
+import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
+
+export type StoryLandmarkZone = 'school' | 'zhaosheng' | 'fortress';
+
+export const LANDMARK_W = 640;
+export const LANDMARK_H = 360;
+
+// ============================================================================
+// 1. Landmark Metadata, Hotspots & Collision Maps
+// ============================================================================
+
+export interface LandmarkHotspotDef {
+  readonly id: string;
+  readonly emoji: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly subLabel: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly tagX: number;
+  readonly tagY: number;
+  readonly walkX: number;
+  readonly walkY: number;
+  readonly accent: string;
+}
+
+export interface LandmarkMeta {
+  readonly id: StoryLandmarkZone;
+  readonly name: string;
+  readonly shortName: string;
+  readonly regionName: string;
+  readonly emoji: string;
+  readonly bgHex: string;
+  readonly borderClass: string;
+  readonly accentHex: string;
+  readonly spawnX: number;
+  readonly spawnY: number;
+  readonly petSpawnX: number;
+  readonly petSpawnY: number;
+  readonly walkFloorMinY: number;
+  readonly petLines: readonly string[];
+  readonly welcomeToast: string;
+}
+
+export const STORY_LANDMARK_META: Readonly<Record<StoryLandmarkZone, LandmarkMeta>> = {
+  school: {
+    id: 'school',
+    name: '绒谷第一学园',
+    shortName: '第一学园',
+    regionName: '枫影古巷学园镇',
+    emoji: '🏫',
+    bgHex: '#181422',
+    borderClass: 'md:border-amber-800/75',
+    accentHex: '#38bdf8',
+    spawnX: 112,
+    spawnY: 306,
+    petSpawnX: 84,
+    petSpawnY: 312,
+    walkFloorMinY: 234,
+    petLines: [
+      '狐狸姐姐旁边的蓝光书页好神奇！📘',
+      '距高考还有30天，主人也要加油呀～',
+      '钟楼报时叮当响，好好听！🔔',
+      '光荣榜上金闪闪的，好想上榜呀✨',
+      '枫影古巷的风里有淡淡粉笔香～',
+    ],
+    welcomeToast: '🏫 抵达「绒谷第一学园」！去找银耳雪狐「苏晴」开启《重启高三》剧情副本吧📘',
+  },
+  zhaosheng: {
+    id: 'zhaosheng',
+    name: '昭盛绒光集团大楼',
+    shortName: '昭盛集团',
+    regionName: '绒海市金融港',
+    emoji: '🏢',
+    bgHex: '#100c1e',
+    borderClass: 'md:border-violet-700/75',
+    accentHex: '#c084fc',
+    spawnX: 102,
+    spawnY: 308,
+    petSpawnX: 74,
+    petSpawnY: 314,
+    walkFloorMinY: 238,
+    petLines: [
+      '黑豹姐姐穿风衣也太飒了吧！🐆✨',
+      '星光喷泉的水花亮晶晶的～⛲',
+      '那辆紫金专车可以蹭一下副驾吗🚗',
+      'Z-CAPITAL +404%！好厉害的数字！',
+      '金融港的夜景像星河洒在大楼上🌃',
+    ],
+    welcomeToast: '🏢 抵达「昭盛绒光集团大楼」！优雅黑豹总裁「沈昭宁」正在星光广场等候👑',
+  },
+  fortress: {
+    id: 'fortress',
+    name: '雾岭三层老宅堡垒',
+    shortName: '雾岭老宅',
+    regionName: '云杉雪岭荒原',
+    emoji: '🏚️',
+    bgHex: '#111a24',
+    borderClass: 'md:border-amber-700/75',
+    accentHex: '#f59e0b',
+    spawnX: 118,
+    spawnY: 312,
+    petSpawnX: 90,
+    petSpawnY: 316,
+    walkFloorMinY: 242,
+    petLines: [
+      '柴犬哥哥和老柴爷爷好有安全感！🐕',
+      '物资箱里是不是藏着肉罐头呀🍖',
+      '屋顶上种的小白菜在晒太阳能呢☀️',
+      '这扇焊死的铁门看起来超级结实🛡️',
+      '烟囱飘着暖呼呼的柴火香～🔥',
+    ],
+    welcomeToast: '🏚️ 抵达「雾岭三层老宅堡垒」！快找柴犬「林越」与爷爷查看末世囤货清单🛡️',
+  },
+};
+
+export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonly LandmarkHotspotDef[]>> = {
+  school: [
+    {
+      id: 'back_map',
+      emoji: '🚏',
+      label: '校门公交站牌',
+      shortLabel: '公交站',
+      subLabel: '世界地图 / 回小屋',
+      x: 18,
+      y: 214,
+      w: 58,
+      h: 74,
+      tagX: 52,
+      tagY: 204,
+      walkX: 64,
+      walkY: 288,
+      accent: '#fbbf24',
+    },
+    {
+      id: 'countdown_board',
+      emoji: '📋',
+      label: '高考倒计时牌',
+      shortLabel: '倒计时牌',
+      subLabel: '每日励志打卡 +8🍯',
+      x: 102,
+      y: 196,
+      w: 76,
+      h: 64,
+      tagX: 140,
+      tagY: 185,
+      walkX: 144,
+      walkY: 270,
+      accent: '#fb923c',
+    },
+    {
+      id: 'honor_roll',
+      emoji: '🏆',
+      label: '学园光荣榜',
+      shortLabel: '光荣榜',
+      subLabel: '查看通关状态与状元匾',
+      x: 244,
+      y: 186,
+      w: 94,
+      h: 62,
+      tagX: 291,
+      tagY: 174,
+      walkX: 292,
+      walkY: 258,
+      accent: '#fde047',
+    },
+    {
+      id: 'story_npc',
+      emoji: '🦊',
+      label: '苏晴 · 剧情副本',
+      shortLabel: '苏晴 📘',
+      subLabel: '开启《重启高三》11幕副本',
+      x: 398,
+      y: 204,
+      w: 104,
+      h: 82,
+      tagX: 448,
+      tagY: 192,
+      walkX: 404,
+      walkY: 288,
+      accent: '#38bdf8',
+    },
+  ],
+  zhaosheng: [
+    {
+      id: 'tower_lobby',
+      emoji: '📊',
+      label: '昭盛股权公示屏',
+      shortLabel: '股权大厅',
+      subLabel: '查看商战背景线索',
+      x: 84,
+      y: 176,
+      w: 92,
+      h: 72,
+      tagX: 130,
+      tagY: 166,
+      walkX: 130,
+      walkY: 258,
+      accent: '#38bdf8',
+    },
+    {
+      id: 'fountain',
+      emoji: '⛲',
+      label: '星光许愿喷泉',
+      shortLabel: '星光喷泉',
+      subLabel: '每日金融港打卡 +10🍯',
+      x: 218,
+      y: 222,
+      w: 108,
+      h: 64,
+      tagX: 272,
+      tagY: 208,
+      walkX: 272,
+      walkY: 296,
+      accent: '#67e8f9',
+    },
+    {
+      id: 'story_npc',
+      emoji: '🐆',
+      label: '沈昭宁 · 剧情副本',
+      shortLabel: '沈昭宁 👑',
+      subLabel: '《真假千金》预告档案',
+      x: 386,
+      y: 202,
+      w: 106,
+      h: 82,
+      tagX: 438,
+      tagY: 190,
+      walkX: 392,
+      walkY: 286,
+      accent: '#c084fc',
+    },
+    {
+      id: 'luxury_car',
+      emoji: '🚗',
+      label: '星穹总裁专车',
+      shortLabel: '星穹专车',
+      subLabel: '趣味互动 · 检视豪车',
+      x: 500,
+      y: 256,
+      w: 124,
+      h: 62,
+      tagX: 562,
+      tagY: 244,
+      walkX: 492,
+      walkY: 308,
+      accent: '#fbbf24',
+    },
+  ],
+  fortress: [
+    {
+      id: 'gate_barricade',
+      emoji: '🚪',
+      label: '焊死钢铁大门',
+      shortLabel: '钢铁大门',
+      subLabel: '查看堡垒防御值',
+      x: 16,
+      y: 204,
+      w: 68,
+      h: 80,
+      tagX: 56,
+      tagY: 192,
+      walkX: 88,
+      walkY: 290,
+      accent: '#94a3b8',
+    },
+    {
+      id: 'supply_crates',
+      emoji: '📦',
+      label: '72小时物资囤积箱',
+      shortLabel: '物资囤积箱',
+      subLabel: '每日清点物资 +10🍯',
+      x: 112,
+      y: 244,
+      w: 84,
+      h: 58,
+      tagX: 154,
+      tagY: 232,
+      walkX: 198,
+      walkY: 292,
+      accent: '#fbbf24',
+    },
+    {
+      id: 'solar_garden',
+      emoji: '🌱',
+      label: '屋顶太阳能菜园',
+      shortLabel: '太阳能菜园',
+      subLabel: '检查光伏板与抗寒菜圃',
+      x: 224,
+      y: 122,
+      w: 118,
+      h: 120,
+      tagX: 282,
+      tagY: 112,
+      walkX: 282,
+      walkY: 264,
+      accent: '#4ade80',
+    },
+    {
+      id: 'story_npc',
+      emoji: '🐕',
+      label: '林越与爷爷 · 剧情副本',
+      shortLabel: '林越&爷爷 🛡️',
+      subLabel: '《末世重生》囤货档案',
+      x: 374,
+      y: 204,
+      w: 128,
+      h: 82,
+      tagX: 438,
+      tagY: 192,
+      walkX: 372,
+      walkY: 290,
+      accent: '#f59e0b',
+    },
+  ],
+};
+
+export const STORY_LANDMARK_COLLISIONS: Readonly<Record<StoryLandmarkZone, ZoneCollisionMap>> = {
+  school: {
+    bounds: { x: 18, y: 244, w: 604, h: 102 },
+    blocked: [
+      // Bus stop post on far left
+      { x: 24, y: 242, w: 30, h: 30 },
+      // Countdown board wooden base
+      { x: 112, y: 242, w: 58, h: 16 },
+      // Honor roll showcase base
+      { x: 256, y: 240, w: 72, h: 12 },
+      // Su Qing + Sapphire Storybook Rift footprint
+      { x: 422, y: 252, w: 68, h: 24 },
+      // Right maple planter bench
+      { x: 544, y: 244, w: 68, h: 26 },
+    ],
+  },
+  zhaosheng: {
+    bounds: { x: 18, y: 248, w: 604, h: 98 },
+    blocked: [
+      // Tiered Starlight Fountain basin (walk all the way around!)
+      { x: 224, y: 250, w: 96, h: 34 },
+      // Shen Zhaoning + Violet-Gold Rift footprint
+      { x: 406, y: 252, w: 78, h: 24 },
+      // Parked Executive Starlight Sedan
+      { x: 506, y: 274, w: 114, h: 36 },
+    ],
+  },
+  fortress: {
+    bounds: { x: 22, y: 252, w: 598, h: 94 },
+    blocked: [
+      // Steel barricade gate & sandbags on far left
+      { x: 18, y: 248, w: 52, h: 34 },
+      // Stacked 72-hour supply crates
+      { x: 114, y: 256, w: 74, h: 36 },
+      // Lin Yue, Grandpa Shiba & Amber Rift footprint
+      { x: 386, y: 254, w: 104, h: 24 },
+      // Right firewood & snowdrift pile
+      { x: 548, y: 252, w: 72, h: 32 },
+    ],
+  },
+};
+
+// ============================================================================
+// 2. Shared Micro-Pixel Primitives (Pure Layered Alpha, Zero Blur!)
+// ============================================================================
+
+function fillR(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+function drawBevelPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: string,
+  hi: string,
+  sh: string,
+  outline = '#1c120c'
+) {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  ctx.fillStyle = outline;
+  ctx.fillRect(rx, ry, rw, rh);
+  if (rw > 2 && rh > 2) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(rx + 1, ry + 1, rw - 2, rh - 2);
+    ctx.fillStyle = hi;
+    ctx.fillRect(rx + 1, ry + 1, rw - 2, 1);
+    ctx.fillRect(rx + 1, ry + 1, 1, rh - 3);
+    ctx.fillStyle = sh;
+    ctx.fillRect(rx + 1, ry + rh - 2, rw - 2, 1);
+    ctx.fillRect(rx + rw - 2, ry + 2, 1, rh - 3);
+  }
+}
+
+/**
+ * Layered translucent alpha halo for lamps, portals, fountains, and windows.
+ */
+function drawLayeredHalo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  rgb: string,
+  maxAlpha: number,
+  rings = 3
+) {
+  for (let i = rings; i >= 1; i--) {
+    const r = (radius * i) / rings;
+    const alpha = maxAlpha * (1 - (i - 1) / (rings + 0.4)) * 0.52;
+    ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+interface SeasonPalette {
+  foliageDark: string;
+  foliageMid: string;
+  foliageLight: string;
+  foliageHighlight: string;
+  grassBase: string;
+  grassLight: string;
+  grassDark: string;
+  particleColors: readonly string[];
+  snowCap: boolean;
+}
+
+function getSeasonPalette(season: TownSeason, skyMode: SkyMode): SeasonPalette {
+  const night = skyMode === 'night';
+  const sunset = skyMode === 'sunset';
+  if (season === 'spring') {
+    return {
+      foliageDark: night ? '#6b274b' : sunset ? '#b5456c' : '#db5b89',
+      foliageMid: night ? '#9d3e6e' : sunset ? '#e8799d' : '#f472b6',
+      foliageLight: night ? '#c26996' : '#fbcfe8',
+      foliageHighlight: night ? '#e8a8c8' : '#fff1f5',
+      grassBase: night ? '#1c4232' : sunset ? '#4e773e' : '#539447',
+      grassLight: night ? '#275742' : sunset ? '#759c4d' : '#74b857',
+      grassDark: night ? '#132e23' : '#3a6e34',
+      particleColors: ['#fbcfe8', '#f9a8d4', '#fff1f2'],
+      snowCap: false,
+    };
+  }
+  if (season === 'summer') {
+    return {
+      foliageDark: night ? '#103528' : sunset ? '#1e5838' : '#1b5e38',
+      foliageMid: night ? '#1a523c' : sunset ? '#2e7d47' : '#2f8a4c',
+      foliageLight: night ? '#2a7554' : sunset ? '#6ba353' : '#52b862',
+      foliageHighlight: night ? '#489970' : '#a7e887',
+      grassBase: night ? '#153b2c' : sunset ? '#487539' : '#438f44',
+      grassLight: night ? '#215440' : sunset ? '#6b9a49' : '#65b856',
+      grassDark: night ? '#0e281d' : '#2e6830',
+      particleColors: night ? ['#fef08a', '#bef264', '#fde047'] : ['#d9f99d', '#fef9c3', '#bbf7d0'],
+      snowCap: false,
+    };
+  }
+  if (season === 'autumn') {
+    return {
+      foliageDark: night ? '#5c1d18' : '#991b1b',
+      foliageMid: night ? '#8f301e' : '#dc2626',
+      foliageLight: night ? '#ba5a25' : '#f97316',
+      foliageHighlight: night ? '#d98b32' : '#fbbf24',
+      grassBase: night ? '#3c3420' : sunset ? '#8c6932' : '#947838',
+      grassLight: night ? '#54482a' : '#b89444',
+      grassDark: night ? '#292214' : '#6e5624',
+      particleColors: ['#ef4444', '#f97316', '#fbbf24'],
+      snowCap: false,
+    };
+  }
+  // winter
+  return {
+    foliageDark: night ? '#273a4f' : '#475e75',
+    foliageMid: night ? '#3f5a75' : '#6f8aa6',
+    foliageLight: night ? '#7f9cb8' : '#cbd5e1',
+    foliageHighlight: night ? '#cbd5e1' : '#f8fafc',
+    grassBase: night ? '#6f859e' : sunset ? '#c8c0cf' : '#dbe6f2',
+    grassLight: night ? '#94acc4' : '#f1f5f9',
+    grassDark: night ? '#4f657d' : '#b5c7db',
+    particleColors: ['#ffffff', '#e0f2fe', '#bae6fd'],
+    snowCap: true,
+  };
+}
+
+function drawSharedSky(
+  ctx: CanvasRenderingContext2D,
+  skyMode: SkyMode,
+  timeMs: number,
+  horizonY: number,
+  tint: 'school' | 'zhaosheng' | 'fortress'
+) {
+  const grad = ctx.createLinearGradient(0, 0, 0, horizonY);
+  if (skyMode === 'day') {
+    if (tint === 'zhaosheng') {
+      grad.addColorStop(0, '#1e4fa3');
+      grad.addColorStop(0.55, '#4b92e3');
+      grad.addColorStop(1, '#c4e4ff');
+    } else if (tint === 'fortress') {
+      grad.addColorStop(0, '#366291');
+      grad.addColorStop(0.55, '#72a1c9');
+      grad.addColorStop(1, '#d8ebf7');
+    } else {
+      grad.addColorStop(0, '#2b70c9');
+      grad.addColorStop(0.55, '#68b4f2');
+      grad.addColorStop(1, '#d8f0ff');
+    }
+  } else if (skyMode === 'sunset') {
+    if (tint === 'zhaosheng') {
+      grad.addColorStop(0, '#28154a');
+      grad.addColorStop(0.42, '#7e2a6b');
+      grad.addColorStop(0.78, '#ea5858');
+      grad.addColorStop(1, '#fcd38d');
+    } else {
+      grad.addColorStop(0, '#362359');
+      grad.addColorStop(0.45, '#a63e5c');
+      grad.addColorStop(0.78, '#f07c4f');
+      grad.addColorStop(1, '#fde08d');
+    }
+  } else {
+    if (tint === 'zhaosheng') {
+      grad.addColorStop(0, '#070616');
+      grad.addColorStop(0.55, '#151238');
+      grad.addColorStop(1, '#2a1f52');
+    } else if (tint === 'fortress') {
+      grad.addColorStop(0, '#07101f');
+      grad.addColorStop(0.55, '#122642');
+      grad.addColorStop(1, '#1e3a59');
+    } else {
+      grad.addColorStop(0, '#0b1026');
+      grad.addColorStop(0.55, '#1a244f');
+      grad.addColorStop(1, '#2d3b6e');
+    }
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, LANDMARK_W, horizonY + 8);
+
+  // Stars & crescent moon at night
+  if (skyMode === 'night') {
+    for (let i = 0; i < 64; i++) {
+      const sx = Math.floor(hash2d(i, 11) * LANDMARK_W);
+      const sy = Math.floor(hash2d(i, 19) * (horizonY - 24));
+      const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(timeMs * 0.0022 + i * 1.37));
+      const sz = i % 7 === 0 ? 2 : 1;
+      ctx.fillStyle = `rgba(254, 249, 195, ${twinkle.toFixed(2)})`;
+      ctx.fillRect(sx, sy, sz, sz);
+    }
+    // Moon
+    const mx = tint === 'zhaosheng' ? 520 : 492;
+    const my = 44;
+    drawLayeredHalo(ctx, mx, my, 28, '254, 243, 199', 0.25, 3);
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(mx, my, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = tint === 'zhaosheng' ? '#0c0a24' : '#0f1838';
+    ctx.beginPath();
+    ctx.arc(mx + 5, my - 3, 10, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (skyMode === 'sunset') {
+    const sx = tint === 'zhaosheng' ? 496 : 482;
+    const sy = 96;
+    drawLayeredHalo(ctx, sx, sy, 44, '253, 186, 116', 0.35, 4);
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 15, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const sx = tint === 'fortress' ? 524 : 504;
+    const sy = 44;
+    drawLayeredHalo(ctx, sx, sy, 34, '254, 249, 195', 0.32, 3);
+    ctx.fillStyle = '#fffbeb';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Soft pixel clouds drifting gently
+  const cloudColor =
+    skyMode === 'night'
+      ? 'rgba(71, 85, 130, 0.34)'
+      : skyMode === 'sunset'
+      ? 'rgba(253, 186, 140, 0.56)'
+      : 'rgba(255, 255, 255, 0.84)';
+  const cloudShade =
+    skyMode === 'night'
+      ? 'rgba(42, 52, 92, 0.38)'
+      : skyMode === 'sunset'
+      ? 'rgba(217, 119, 110, 0.48)'
+      : 'rgba(203, 224, 245, 0.65)';
+
+  for (let c = 0; c < 5; c++) {
+    const speed = 0.004 + (c % 3) * 0.002;
+    const cx = ((hash2d(c, 31) * 700 + timeMs * speed) % (LANDMARK_W + 110)) - 60;
+    const cy = 26 + c * 17 + Math.sin(timeMs * 0.0005 + c) * 2;
+    const cw = 42 + (c % 3) * 18;
+    fillR(ctx, cx + 2, cy + 5, cw - 4, 6, cloudShade);
+    fillR(ctx, cx, cy + 3, cw, 5, cloudColor);
+    fillR(ctx, cx + 6, cy - 1, cw - 14, 5, cloudColor);
+    fillR(ctx, cx + 12, cy - 4, Math.max(10, cw - 28), 4, cloudColor);
+  }
+}
+
+function drawSeasonalParticles(
+  ctx: CanvasRenderingContext2D,
+  season: TownSeason,
+  skyMode: SkyMode,
+  timeMs: number
+) {
+  const pal = getSeasonPalette(season, skyMode);
+  const count = season === 'winter' ? 42 : 24;
+  for (let i = 0; i < count; i++) {
+    const seedX = hash2d(i, 701) * LANDMARK_W;
+    const seedY = hash2d(i, 709) * LANDMARK_H;
+    const col = pal.particleColors[i % pal.particleColors.length];
+    if (season === 'summer' && skyMode === 'night') {
+      // Gentle fireflies drifting over plaza
+      const fx = (seedX + Math.sin(timeMs * 0.001 + i) * 24 + LANDMARK_W) % LANDMARK_W;
+      const fy = 140 + ((seedY + Math.cos(timeMs * 0.0014 + i * 2) * 16) % 200);
+      const pulse = 0.35 + 0.65 * Math.abs(Math.sin(timeMs * 0.004 + i * 1.7));
+      ctx.fillStyle = `rgba(254, 240, 138, ${(pulse * 0.35).toFixed(2)})`;
+      ctx.fillRect(Math.round(fx - 2), Math.round(fy - 2), 5, 5);
+      ctx.fillStyle = `rgba(254, 249, 195, ${pulse.toFixed(2)})`;
+      ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+    } else if (season === 'winter') {
+      const fallSpeed = 0.018 + (i % 4) * 0.005;
+      const fx = (seedX + Math.sin(timeMs * 0.0012 + i) * 18 + timeMs * 0.006) % LANDMARK_W;
+      const fy = (seedY + timeMs * fallSpeed) % LANDMARK_H;
+      const sz = i % 5 === 0 ? 2 : 1.5;
+      fillR(ctx, fx, fy, sz, sz, col);
+    } else {
+      // Drifting sakura petals / autumn maple leaves / summer motes
+      const fallSpeed = 0.012 + (i % 3) * 0.004;
+      const drift = Math.sin(timeMs * 0.0018 + i * 1.3) * 22;
+      const fx = (seedX + timeMs * 0.014 + drift) % LANDMARK_W;
+      const fy = (seedY + timeMs * fallSpeed) % LANDMARK_H;
+      const w = season === 'autumn' ? 3 : 2;
+      const h = 2;
+      fillR(ctx, fx, fy, w, h, col);
+      if (season === 'autumn' && i % 2 === 0) {
+        fillR(ctx, fx + 1, fy - 1, 1, 1, '#fef08a');
+      }
+    }
+  }
+}
+
+/**
+ * Lush layered Koi-density pixel tree (adapts to spring cherry, summer lush, autumn maple, winter snow).
+ */
+function drawSeasonalTree(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  scale: number,
+  pal: SeasonPalette,
+  timeMs: number,
+  seed: number
+) {
+  const sway = Math.sin(timeMs * 0.0018 + seed) * 1.4 * scale;
+  const trunkW = Math.max(5, Math.round(7 * scale));
+  const trunkH = Math.round(28 * scale);
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(18, 12, 10, 0.24)';
+  ctx.fillRect(Math.round(cx - 16 * scale), Math.round(baseY - 3), Math.round(32 * scale), 6);
+
+  // Bark trunk with wood grain
+  drawBevelPanel(
+    ctx,
+    cx - trunkW / 2,
+    baseY - trunkH,
+    trunkW,
+    trunkH,
+    '#6b4226',
+    '#8c5a37',
+    '#472a16',
+    '#24140a'
+  );
+  // Branches
+  fillR(ctx, cx - trunkW / 2 - 4 * scale, baseY - trunkH + 4, 5 * scale, 3, '#57351e');
+  fillR(ctx, cx + trunkW / 2 - 1, baseY - trunkH + 6, 5 * scale, 3, '#57351e');
+
+  // Layered canopy clusters (back-to-front for lush volumetric depth)
+  const clusters: [number, number, number][] = [
+    [-13 * scale + sway * 0.5, -trunkH - 4 * scale, 13 * scale],
+    [13 * scale + sway * 0.5, -trunkH - 2 * scale, 12 * scale],
+    [0 + sway, -trunkH - 14 * scale, 16 * scale],
+    [-9 * scale + sway * 0.8, -trunkH - 11 * scale, 12 * scale],
+    [10 * scale + sway * 0.8, -trunkH - 10 * scale, 12 * scale],
+  ];
+
+  // Outline silhouette
+  ctx.fillStyle = '#1d1216';
+  for (const [ox, oy, r] of clusters) {
+    ctx.beginPath();
+    ctx.arc(cx + ox, baseY + oy, r + 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Dark base foliage
+  ctx.fillStyle = pal.foliageDark;
+  for (const [ox, oy, r] of clusters) {
+    ctx.beginPath();
+    ctx.arc(cx + ox, baseY + oy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Mid foliage shifted slightly up
+  ctx.fillStyle = pal.foliageMid;
+  for (const [ox, oy, r] of clusters) {
+    ctx.beginPath();
+    ctx.arc(cx + ox - 0.5, baseY + oy - 2 * scale, r * 0.84, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Bright sunlit leaf clusters
+  ctx.fillStyle = pal.foliageLight;
+  for (let i = 0; i < clusters.length; i++) {
+    const [ox, oy, r] = clusters[i];
+    ctx.beginPath();
+    ctx.arc(cx + ox - 2 * scale, baseY + oy - 4.2 * scale, r * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Micro-pixel highlights / snow dusting
+  for (let i = 0; i < 16; i++) {
+    const px = cx + (hash2d(seed + i, 17) - 0.5) * 34 * scale + sway * 0.7;
+    const py = baseY - trunkH - 4 * scale - hash2d(seed + i, 29) * 20 * scale;
+    fillR(ctx, px, py, 2, 1.5, pal.snowCap ? '#f8fafc' : pal.foliageHighlight);
+  }
+}
+
+/**
+ * Shimmering Transmigration Storybook Anomaly Rift (Sapphire / Violet-Gold / Amber).
+ * Pure layered polygons + orbiting micro-pixel pages, crisp 60fps zero blur!
+ */
+function drawStorybookRift(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  groundY: number,
+  timeMs: number,
+  theme: 'sapphire' | 'violet' | 'amber',
+  highlighted: boolean
+) {
+  const pulse = 0.86 + 0.14 * Math.sin(timeMs * 0.0045);
+  const floatY = Math.sin(timeMs * 0.0032) * 3.5;
+  const centerY = groundY - 26 + floatY;
+
+  const palette =
+    theme === 'sapphire'
+      ? {
+          rgb: '56, 189, 248',
+          outer: '#1d4ed8',
+          mid: '#38bdf8',
+          core: '#e0f2fe',
+          bookCover: '#1e3a8a',
+          bookTrim: '#fde047',
+          spark: '#fef08a',
+        }
+      : theme === 'violet'
+      ? {
+          rgb: '192, 132, 252',
+          outer: '#6b21a8',
+          mid: '#c084fc',
+          core: '#fae8ff',
+          bookCover: '#4c1d95',
+          bookTrim: '#fbbf24',
+          spark: '#fef08a',
+        }
+      : {
+          rgb: '245, 158, 11',
+          outer: '#b45309',
+          mid: '#f59e0b',
+          core: '#fef3c7',
+          bookCover: '#78350f',
+          bookTrim: '#34d399',
+          spark: '#fef08a',
+        };
+
+  // Ground magic rune ring
+  ctx.fillStyle = `rgba(${palette.rgb}, ${(highlighted ? 0.34 : 0.22).toFixed(2)})`;
+  ctx.beginPath();
+  ctx.ellipse(cx, groundY, 20 * pulse, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(${palette.rgb}, 0.72)`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(cx, groundY, 15 * pulse, 4, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Vertical rift light column (layered translucent alpha)
+  const beamW = highlighted ? 16 : 12;
+  ctx.fillStyle = `rgba(${palette.rgb}, ${(highlighted ? 0.22 : 0.14).toFixed(2)})`;
+  ctx.fillRect(Math.round(cx - beamW), Math.round(groundY - 56), beamW * 2, 56);
+  ctx.fillStyle = `rgba(${palette.rgb}, 0.24)`;
+  ctx.fillRect(Math.round(cx - beamW * 0.5), Math.round(groundY - 52), beamW, 52);
+
+  // Layered circular aura behind floating storybook
+  drawLayeredHalo(ctx, cx, centerY, highlighted ? 26 : 21, palette.rgb, highlighted ? 0.45 : 0.32, 4);
+
+  // Diamond rift tear silhouette
+  ctx.fillStyle = palette.outer;
+  ctx.beginPath();
+  ctx.moveTo(cx, centerY - 19 * pulse);
+  ctx.lineTo(cx + 12 * pulse, centerY);
+  ctx.lineTo(cx, centerY + 19 * pulse);
+  ctx.lineTo(cx - 12 * pulse, centerY);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = palette.mid;
+  ctx.beginPath();
+  ctx.moveTo(cx, centerY - 14 * pulse);
+  ctx.lineTo(cx + 8 * pulse, centerY);
+  ctx.lineTo(cx, centerY + 14 * pulse);
+  ctx.lineTo(cx - 8 * pulse, centerY);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = palette.core;
+  ctx.beginPath();
+  ctx.moveTo(cx, centerY - 8 * pulse);
+  ctx.lineTo(cx + 4 * pulse, centerY);
+  ctx.lineTo(cx, centerY + 8 * pulse);
+  ctx.lineTo(cx - 4 * pulse, centerY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Floating open pixel storybook right in front of the rift!
+  const bx = Math.round(cx - 9);
+  const by = Math.round(centerY - 5);
+  // Book cover back
+  drawBevelPanel(ctx, bx - 1, by + 2, 20, 11, palette.bookCover, palette.bookTrim, '#111827', '#0f172a');
+  // Open left & right parchment pages
+  fillR(ctx, bx + 1, by + 1, 8, 9, '#fffbeb');
+  fillR(ctx, bx + 10, by + 1, 8, 9, '#fef3c7');
+  fillR(ctx, bx + 9, by + 2, 1, 8, '#b45309'); // spine fold
+  // Tiny text lines on pages
+  fillR(ctx, bx + 2, by + 3, 5, 1, palette.outer);
+  fillR(ctx, bx + 2, by + 5, 6, 1, '#94a3b8');
+  fillR(ctx, bx + 2, by + 7, 4, 1, '#94a3b8');
+  fillR(ctx, bx + 11, by + 3, 5, 1, palette.outer);
+  fillR(ctx, bx + 11, by + 5, 6, 1, '#94a3b8');
+  fillR(ctx, bx + 11, by + 7, 5, 1, palette.bookTrim);
+
+  // Orbiting glowing parchment pages & pixel sparkles
+  for (let i = 0; i < 6; i++) {
+    const ang = timeMs * 0.0022 + (i * Math.PI * 2) / 6;
+    const ox = cx + Math.cos(ang) * 18;
+    const oy = centerY + Math.sin(ang) * 11 - ((timeMs * 0.015 + i * 7) % 14) + 5;
+    if (i % 2 === 0) {
+      // Fluttering tiny glowing page
+      fillR(ctx, ox - 2, oy - 1.5, 4, 3, '#fffbeb');
+      fillR(ctx, ox - 1, oy - 0.5, 2, 1, palette.mid);
+    } else {
+      // Twinkling starlight diamond
+      fillR(ctx, ox, oy, 2, 2, palette.spark);
+      fillR(ctx, ox + 0.5, oy - 1, 1, 4, palette.core);
+    }
+  }
+}
+
+// ============================================================================
+// 3. Koi-Fish-Density Custom Furry NPC Sprites
+//    Species-consistent with biological families:
+//      - 苏晴 = 银耳雪狐 🦊
+//      - 沈昭宁 = 优雅黑豹总裁 🐆
+//      - 林越 = 热血柴犬 🐕  &  爷爷 = 白眉老柴犬 🐕
+// ============================================================================
+
+function drawNpcShadow(ctx: CanvasRenderingContext2D, x: number, y: number, halfW = 10) {
+  ctx.fillStyle = 'rgba(18, 12, 10, 0.34)';
+  ctx.fillRect(Math.round(x - halfW), Math.round(y - 2), halfW * 2, 4);
+  ctx.fillRect(Math.round(x - halfW + 2), Math.round(y - 3), (halfW - 2) * 2, 6);
+}
+
+/** 银耳雪狐「苏晴」— 绒谷第一学园高三学霸主角 */
+function drawNPC_SuQing(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  timeMs: number,
+  highlighted: boolean
+) {
+  const bob = Math.round(Math.sin(timeMs * 0.0038) * 1);
+  const tailSway = Math.sin(timeMs * 0.0042) * 2.5;
+  const rx = Math.round(x);
+  const ry = Math.round(y) + bob;
+
+  drawNpcShadow(ctx, x, y, 10);
+  // Crisp subtle sapphire-tinted ripple shadow under silver-fox 苏晴
+  const ripPhase = (timeMs * 0.0016) % 1;
+  const ripA = (1 - ripPhase) * (highlighted ? 0.55 : 0.34);
+  ctx.strokeStyle = `rgba(125, 211, 252, ${ripA.toFixed(2)})`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 0.5, 9 + ripPhase * 9, 2.6 + ripPhase * 2.4, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 11.5, 3.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (highlighted) {
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 14, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Fluffy snow-fox tail swaying behind her
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.ellipse(rx + 11 + tailSway * 0.4, ry - 11, 7.5, 4.5, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.ellipse(rx + 11 + tailSway * 0.4, ry - 11, 6.2, 3.4, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(rx + 14 + tailSway * 0.5, ry - 12.5, 3.2, 2.2, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Legs & white school socks + loafers
+  fillR(ctx, rx - 5, ry - 7, 3, 6, '#f8fafc');
+  fillR(ctx, rx + 2, ry - 7, 3, 6, '#f8fafc');
+  fillR(ctx, rx - 6, ry - 2, 5, 2.5, '#3b2416');
+  fillR(ctx, rx + 1, ry - 2, 5, 2.5, '#3b2416');
+
+  // Pleated navy academy skirt
+  drawBevelPanel(ctx, rx - 8, ry - 14, 16, 8, '#1e3a5f', '#2b5284', '#132640', '#0f172a');
+  fillR(ctx, rx - 4, ry - 13, 1, 6, '#132640');
+  fillR(ctx, rx, ry - 13, 1, 6, '#132640');
+  fillR(ctx, rx + 4, ry - 13, 1, 6, '#132640');
+
+  // Tailored academy blazer + white collar + crimson ribbon tie
+  drawBevelPanel(ctx, rx - 8, ry - 24, 16, 11, '#1e293b', '#334155', '#0f172a', '#0f172a');
+  fillR(ctx, rx - 3, ry - 23, 6, 4, '#ffffff');
+  fillR(ctx, rx - 1, ry - 21, 2, 4, '#e11d48'); // crimson ribbon
+  fillR(ctx, rx - 2, ry - 22, 4, 2, '#fb7185');
+  // Gold crest pin on blazer
+  fillR(ctx, rx + 3, ry - 21, 2, 2, '#fde047');
+
+  // Held glowing sapphire notebook / mock exam paper
+  drawBevelPanel(ctx, rx - 12, ry - 20, 7, 8, '#2563eb', '#93c5fd', '#1e3a8a', '#0f172a');
+  fillR(ctx, rx - 10, ry - 18, 3, 4, '#fef9c3');
+
+  // Snow-Fox Head (crisp outline + silver-white cheeks)
+  drawBevelPanel(ctx, rx - 9, ry - 38, 18, 15, '#f8fafc', '#ffffff', '#cbd5e1', '#1e293b');
+  // Fluffy cheek tufts
+  fillR(ctx, rx - 10, ry - 29, 2, 4, '#f1f5f9');
+  fillR(ctx, rx + 8, ry - 29, 2, 4, '#f1f5f9');
+  // Tall pointed snow-fox ears with silver tips & rose inner ear
+  // Left ear
+  fillR(ctx, rx - 9, ry - 44, 6, 7, '#1e293b');
+  fillR(ctx, rx - 8, ry - 43, 4, 6, '#f8fafc');
+  fillR(ctx, rx - 8, ry - 44, 4, 2, '#94a3b8'); // silver ear tip!
+  fillR(ctx, rx - 7, ry - 41, 2, 3, '#fda4af');
+  // Right ear
+  fillR(ctx, rx + 3, ry - 44, 6, 7, '#1e293b');
+  fillR(ctx, rx + 4, ry - 43, 4, 6, '#f8fafc');
+  fillR(ctx, rx + 4, ry - 44, 4, 2, '#94a3b8');
+  fillR(ctx, rx + 5, ry - 41, 2, 3, '#fda4af');
+  // Silvery-blue hair bangs
+  fillR(ctx, rx - 7, ry - 37, 14, 3, '#cbd5e1');
+  fillR(ctx, rx - 5, ry - 36, 3, 2, '#e2e8f0');
+  fillR(ctx, rx + 2, ry - 36, 4, 2, '#e2e8f0');
+
+  // Expressive amber-sapphire fox eyes + nose + blush
+  const blink = Math.floor(timeMs / 280) % 19 === 0;
+  if (blink) {
+    fillR(ctx, rx - 6, ry - 31, 4, 1, '#1e293b');
+    fillR(ctx, rx + 2, ry - 31, 4, 1, '#1e293b');
+  } else {
+    fillR(ctx, rx - 6, ry - 33, 3, 4, '#1e293b');
+    fillR(ctx, rx - 5, ry - 32, 2, 2, '#38bdf8');
+    fillR(ctx, rx - 6, ry - 33, 1, 1, '#ffffff');
+    fillR(ctx, rx + 3, ry - 33, 3, 4, '#1e293b');
+    fillR(ctx, rx + 3, ry - 32, 2, 2, '#38bdf8');
+    fillR(ctx, rx + 3, ry - 33, 1, 1, '#ffffff');
+  }
+  fillR(ctx, rx - 1, ry - 29, 2, 1.5, '#334155'); // dainty fox nose
+  fillR(ctx, rx - 7, ry - 28, 2, 1.5, '#fda4af');
+  fillR(ctx, rx + 5, ry - 28, 2, 1.5, '#fda4af');
+
+  // Floating blue quest exclamation/book emblem above head
+  const badgeY = ry - 52 + Math.round(Math.sin(timeMs * 0.005) * 1.5);
+  drawBevelPanel(ctx, rx - 5, badgeY, 10, 9, '#1d4ed8', '#93c5fd', '#1e3a8a', '#0f172a');
+  fillR(ctx, rx - 1, badgeY + 2, 2, 3, '#fef08a');
+  fillR(ctx, rx - 1, badgeY + 6, 2, 1.5, '#fef08a');
+}
+
+/** 校园漫步兽人同学 (Chibi Ginger Cat/Shiba Student) */
+function drawNPC_StudentWanderer(ctx: CanvasRenderingContext2D, x: number, y: number, facing: 'left' | 'right', timeMs: number) {
+  const step = Math.floor(timeMs / 180) % 4;
+  const legOff = step === 1 ? 1.5 : step === 3 ? -1.5 : 0;
+  const bob = step % 2 === 1 ? -1 : 0;
+  const rx = Math.round(x);
+  const ry = Math.round(y) + bob;
+
+  drawNpcShadow(ctx, x, y, 8);
+
+  // Legs
+  fillR(ctx, rx - 4, ry - 6 + legOff, 2.5, 6, '#334155');
+  fillR(ctx, rx + 1.5, ry - 6 - legOff, 2.5, 6, '#334155');
+
+  // School backpack on back side
+  const bagX = facing === 'right' ? rx - 10 : rx + 5;
+  drawBevelPanel(ctx, bagX, ry - 18, 5, 9, '#92400e', '#d97706', '#451a03', '#1c1008');
+
+  // Cream-navy academy sweater vest
+  drawBevelPanel(ctx, rx - 6, ry - 19, 12, 13, '#fef3c7', '#ffffff', '#cbd5e1', '#1e293b');
+  fillR(ctx, rx - 5, ry - 18, 10, 6, '#1e3a5f');
+  fillR(ctx, rx - 1, ry - 18, 2, 3, '#f87171');
+
+  // Cute ginger tabby head
+  drawBevelPanel(ctx, rx - 7, ry - 31, 14, 12, '#f59e0b', '#fcd34d', '#b45309', '#291508');
+  fillR(ctx, rx - 5, ry - 25, 10, 5, '#fffbeb'); // cream muzzle
+  // Pointy cat ears
+  fillR(ctx, rx - 7, ry - 35, 4, 4, '#b45309');
+  fillR(ctx, rx - 6, ry - 34, 2, 3, '#fda4af');
+  fillR(ctx, rx + 3, ry - 35, 4, 4, '#b45309');
+  fillR(ctx, rx + 4, ry - 34, 2, 3, '#fda4af');
+  // Eyes
+  const eyeShift = facing === 'right' ? 1 : -1;
+  fillR(ctx, rx - 4 + eyeShift, ry - 27, 2, 2.5, '#1c1917');
+  fillR(ctx, rx + 2 + eyeShift, ry - 27, 2, 2.5, '#1c1917');
+}
+
+/** 优雅黑豹总裁「沈昭宁」— 昭盛绒光集团大楼 */
+function drawNPC_ShenZhaoning(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  timeMs: number,
+  highlighted: boolean
+) {
+  const bob = Math.round(Math.sin(timeMs * 0.0032) * 0.9);
+  const tailWave = Math.sin(timeMs * 0.0036) * 3;
+  const rx = Math.round(x);
+  const ry = Math.round(y) + bob;
+
+  drawNpcShadow(ctx, x, y, 11);
+  if (highlighted) {
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 15, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Sleek S-curved black panther tail
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 3.6;
+  ctx.beginPath();
+  ctx.moveTo(rx + 6, ry - 11);
+  ctx.quadraticCurveTo(rx + 17, ry - 9 + tailWave, rx + 19, ry - 19 + tailWave * 0.6);
+  ctx.stroke();
+  ctx.strokeStyle = '#312e81';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(rx + 7, ry - 11.5);
+  ctx.quadraticCurveTo(rx + 16, ry - 10 + tailWave, rx + 18, ry - 19 + tailWave * 0.6);
+  ctx.stroke();
+
+  // Heels & dark slacks
+  fillR(ctx, rx - 5, ry - 7, 3.5, 6, '#18181b');
+  fillR(ctx, rx + 1.5, ry - 7, 3.5, 6, '#18181b');
+  fillR(ctx, rx - 5.5, ry - 2, 4.5, 2, '#b45309'); // gold-buckled heels
+  fillR(ctx, rx + 1.5, ry - 2, 4.5, 2, '#b45309');
+
+  // Tailored Executive Trench Coat (obsidian-plum with burnished gold lapels & belt)
+  drawBevelPanel(ctx, rx - 9, ry - 25, 18, 19, '#1f1636', '#3b2a66', '#0e091c', '#090612');
+  // Gold double-breasted lapel & crimson silk blouse
+  fillR(ctx, rx - 3, ry - 24, 6, 8, '#881337');
+  fillR(ctx, rx - 5, ry - 24, 2, 9, '#f59e0b');
+  fillR(ctx, rx + 3, ry - 24, 2, 9, '#f59e0b');
+  // Waist belt with gold buckle
+  fillR(ctx, rx - 8, ry - 15, 16, 2, '#090612');
+  fillR(ctx, rx - 2, ry - 15.5, 4, 3, '#fde047');
+
+  // Glowing Equity Tablet held in left paw!
+  drawBevelPanel(ctx, rx - 14, ry - 21, 9, 10, '#0f172a', '#67e8f9', '#020617', '#38bdf8');
+  fillR(ctx, rx - 12, ry - 19, 5, 2, '#34d399');
+  fillR(ctx, rx - 12, ry - 16, 4, 1.5, '#fde047');
+  fillR(ctx, rx - 12, ry - 14, 5, 1.5, '#c084fc');
+  drawLayeredHalo(ctx, rx - 9.5, ry - 16, 8, '56, 189, 248', 0.25, 2);
+
+  // Sleek Black Panther Head (jet black with cool indigo rim highlight)
+  drawBevelPanel(ctx, rx - 9, ry - 39, 18, 15, '#18181b', '#3f3f46', '#09090b', '#020617');
+  // Rounded black panther ears with gold ear-cuff!
+  fillR(ctx, rx - 9, ry - 43, 5, 5, '#09090b');
+  fillR(ctx, rx - 8, ry - 42, 3, 3, '#27272a');
+  fillR(ctx, rx - 9, ry - 41, 1.5, 2, '#fde047'); // gold ear-cuff
+  fillR(ctx, rx + 4, ry - 43, 5, 5, '#09090b');
+  fillR(ctx, rx + 5, ry - 42, 3, 3, '#27272a');
+  // Subtle dark slate muzzle & fierce golden-amber feline eyes
+  fillR(ctx, rx - 4, ry - 30, 8, 4, '#27272a');
+  fillR(ctx, rx - 1, ry - 29.5, 2, 1.5, '#52525b');
+  const blink = Math.floor(timeMs / 320) % 21 === 0;
+  if (blink) {
+    fillR(ctx, rx - 6, ry - 33, 4, 1, '#fbbf24');
+    fillR(ctx, rx + 2, ry - 33, 4, 1, '#fbbf24');
+  } else {
+    fillR(ctx, rx - 6, ry - 34, 4, 3, '#f59e0b');
+    fillR(ctx, rx - 4.5, ry - 34, 1.5, 3, '#09090b'); // slit pupil
+    fillR(ctx, rx - 6, ry - 34, 1, 1, '#fef9c3');
+    fillR(ctx, rx + 2, ry - 34, 4, 3, '#f59e0b');
+    fillR(ctx, rx + 3, ry - 34, 1.5, 3, '#09090b');
+    fillR(ctx, rx + 2, ry - 34, 1, 1, '#fef9c3');
+  }
+
+  // Floating violet-gold crown badge
+  const badgeY = ry - 52 + Math.round(Math.sin(timeMs * 0.0046) * 1.5);
+  drawBevelPanel(ctx, rx - 5, badgeY, 10, 9, '#6b21a8', '#e9d5ff', '#3b0764', '#090612');
+  fillR(ctx, rx - 3, badgeY + 5, 6, 2, '#fde047');
+  fillR(ctx, rx - 3, badgeY + 3, 1.5, 2, '#fde047');
+  fillR(ctx, rx - 0.5, badgeY + 2, 1.5, 3, '#fde047');
+  fillR(ctx, rx + 2, badgeY + 3, 1.5, 2, '#fde047');
+}
+
+/** 热血柴犬「林越」— 雾岭三层老宅堡垒 */
+function drawNPC_LinYue(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  timeMs: number,
+  highlighted: boolean
+) {
+  const bob = Math.round(Math.sin(timeMs * 0.0052) * 1.1);
+  const tailWag = Math.sin(timeMs * 0.009) * 2.2;
+  const rx = Math.round(x);
+  const ry = Math.round(y) + bob;
+
+  drawNpcShadow(ctx, x, y, 10);
+  if (highlighted) {
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(x + 14, y, 28, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Curled fluffy Shiba tail wagging enthusiastically!
+  fillR(ctx, rx - 12 + tailWag * 0.4, ry - 15, 6, 6, '#b45309');
+  fillR(ctx, rx - 11 + tailWag * 0.4, ry - 14, 4, 4, '#f59e0b');
+  fillR(ctx, rx - 10 + tailWag * 0.4, ry - 13, 2, 2, '#fef3c7');
+
+  // Heavy snow boots & tactical cargo pants
+  fillR(ctx, rx - 5, ry - 7, 4, 6, '#334155');
+  fillR(ctx, rx + 1, ry - 7, 4, 6, '#334155');
+  fillR(ctx, rx - 6, ry - 2.5, 5, 3, '#292524');
+  fillR(ctx, rx + 1, ry - 2.5, 5, 3, '#292524');
+
+  // Olive tactical utility vest over warm amber hoodie
+  drawBevelPanel(ctx, rx - 8, ry - 23, 16, 16, '#4d5e37', '#718554', '#2d381e', '#171c10');
+  fillR(ctx, rx - 3, ry - 22, 6, 14, '#d97706'); // warm hoodie center
+  fillR(ctx, rx - 7, ry - 14, 4, 4, '#364226'); // utility pocket
+  fillR(ctx, rx + 3, ry - 14, 4, 4, '#364226');
+  // Rolled fortress blueprint tucked under arm
+  drawBevelPanel(ctx, rx - 12, ry - 19, 5, 9, '#38bdf8', '#e0f2fe', '#0369a1', '#0f172a');
+
+  // Classic Cinnamon-Tan & Cream Shiba Inu Head
+  drawBevelPanel(ctx, rx - 9, ry - 37, 18, 15, '#d97706', '#fbbf24', '#92400e', '#291508');
+  // Signature Shiba cream cheeks, jaw & eyebrows!
+  fillR(ctx, rx - 8, ry - 28, 16, 5, '#fef3c7');
+  fillR(ctx, rx - 4, ry - 30, 8, 4, '#fffbeb');
+  fillR(ctx, rx - 5, ry - 35, 2, 1.5, '#fffbeb'); // Shiba brow dots
+  fillR(ctx, rx + 3, ry - 35, 2, 1.5, '#fffbeb');
+  // Perky triangular Shiba ears
+  fillR(ctx, rx - 9, ry - 43, 5, 6, '#92400e');
+  fillR(ctx, rx - 8, ry - 42, 3, 5, '#f59e0b');
+  fillR(ctx, rx - 7, ry - 40, 2, 3, '#fde68a');
+  fillR(ctx, rx + 4, ry - 43, 5, 6, '#92400e');
+  fillR(ctx, rx + 5, ry - 42, 3, 5, '#f59e0b');
+  fillR(ctx, rx + 5, ry - 40, 2, 3, '#fde68a');
+
+  // Determined bright eyes & black Shiba nose
+  fillR(ctx, rx - 6, ry - 32, 3, 3, '#1c1917');
+  fillR(ctx, rx - 6, ry - 32, 1, 1, '#ffffff');
+  fillR(ctx, rx + 3, ry - 32, 3, 3, '#1c1917');
+  fillR(ctx, rx + 3, ry - 32, 1, 1, '#ffffff');
+  fillR(ctx, rx - 1.5, ry - 28.5, 3, 2, '#1c1917');
+
+  // Floating amber shield emblem above Lin Yue
+  const badgeY = ry - 51 + Math.round(Math.sin(timeMs * 0.0048) * 1.5);
+  drawBevelPanel(ctx, rx - 5, badgeY, 10, 9, '#b45309', '#fef08a', '#78350f', '#291508');
+  fillR(ctx, rx - 2, badgeY + 2, 4, 4, '#fde047');
+  fillR(ctx, rx - 1, badgeY + 6, 2, 1.5, '#fde047');
+}
+
+/** 白眉老柴爷爷 — 同为柴犬爷孙，退伍老工兵 */
+function drawNPC_GrandpaShiba(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
+  const bob = Math.round(Math.sin(timeMs * 0.0028 + 1.2) * 0.7);
+  const rx = Math.round(x);
+  const ry = Math.round(y) + bob;
+
+  drawNpcShadow(ctx, x, y, 9);
+
+  // Wooden walking cane on right side
+  fillR(ctx, rx + 9, ry - 18, 2, 18, '#5c341a');
+  fillR(ctx, rx + 8, ry - 19, 4, 2, '#92400e');
+
+  // Warm corduroy trousers & boots
+  fillR(ctx, rx - 4.5, ry - 6, 3.5, 5, '#57534e');
+  fillR(ctx, rx + 1, ry - 6, 3.5, 5, '#57534e');
+  fillR(ctx, rx - 5, ry - 2, 4.5, 2.5, '#292524');
+  fillR(ctx, rx + 1, ry - 2, 4.5, 2.5, '#292524');
+
+  // Knitted burgundy grandpa cardigan over warm scarf
+  drawBevelPanel(ctx, rx - 8, ry - 21, 16, 15, '#7f1d1d', '#b91c1c', '#450a0a', '#240707');
+  fillR(ctx, rx - 2, ry - 20, 4, 13, '#fef3c7'); // undershirt
+  fillR(ctx, rx - 0.5, ry - 18, 1, 2, '#b45309'); // buttons
+  fillR(ctx, rx - 0.5, ry - 14, 1, 2, '#b45309');
+  // Cozy knitted amber scarf
+  fillR(ctx, rx - 7, ry - 22, 14, 3, '#f59e0b');
+  fillR(ctx, rx + 2, ry - 19, 3, 6, '#d97706');
+
+  // Distinguished Silver-Fawn Elder Shiba Inu Head
+  drawBevelPanel(ctx, rx - 8, ry - 34, 16, 13, '#d6a46c', '#eed0a8', '#9a6b3d', '#291508');
+  // White cheeks & elder beard tuft
+  fillR(ctx, rx - 7, ry - 26, 14, 5, '#f8fafc');
+  fillR(ctx, rx - 3, ry - 22, 6, 2.5, '#e2e8f0');
+  // Slightly folded elder Shiba ears
+  fillR(ctx, rx - 8, ry - 39, 5, 5, '#9a6b3d');
+  fillR(ctx, rx - 7, ry - 38, 3, 4, '#e2e8f0');
+  fillR(ctx, rx + 3, ry - 39, 5, 5, '#9a6b3d');
+  fillR(ctx, rx + 4, ry - 38, 3, 4, '#e2e8f0');
+  // Signature fluffy WHITE EYEBROWS!
+  fillR(ctx, rx - 7, ry - 31, 5, 2, '#ffffff');
+  fillR(ctx, rx + 2, ry - 31, 5, 2, '#ffffff');
+  // Warm crinkled smiling eyes & nose
+  fillR(ctx, rx - 5, ry - 28.5, 3, 1.5, '#291508');
+  fillR(ctx, rx + 2, ry - 28.5, 3, 1.5, '#291508');
+  fillR(ctx, rx - 1, ry - 26.5, 2.5, 1.5, '#291508');
+}
+
+// ============================================================================
+// 4. Scene 1: 🏫 绒谷第一学园（枫影古巷学园镇）
+// ============================================================================
+
+function renderSchoolPlaza(
+  ctx: CanvasRenderingContext2D,
+  params: StoryLandmarkRenderParams
+) {
+  const { timeMs, skyMode, season, hoveredId, gaokaoCleared } = params;
+  const pal = getSeasonPalette(season, skyMode);
+  const night = skyMode === 'night';
+  const sunset = skyMode === 'sunset';
+
+  drawSharedSky(ctx, skyMode, timeMs, 196, 'school');
+
+  // Distant maple-alley town hills & tiled roofs silhouette
+  ctx.fillStyle = night ? '#1c2440' : sunset ? '#7c3f58' : '#7ea89a';
+  ctx.beginPath();
+  ctx.moveTo(0, 196);
+  ctx.quadraticCurveTo(110, 146, 230, 174);
+  ctx.quadraticCurveTo(370, 134, 500, 166);
+  ctx.quadraticCurveTo(580, 148, 640, 172);
+  ctx.lineTo(640, 210);
+  ctx.lineTo(0, 210);
+  ctx.closePath();
+  ctx.fill();
+
+  // Distant academy wing buildings flanking left & right
+  const brickBase = night ? '#592929' : sunset ? '#a8473e' : '#b84b40';
+  const brickLight = night ? '#733838' : sunset ? '#c9624f' : '#d46355';
+  const brickDark = night ? '#3b1919' : '#7d2e27';
+  const stoneBase = night ? '#8a8275' : sunset ? '#e8cfa9' : '#efe3cc';
+  const stoneLight = night ? '#a69e8f' : '#fff7e6';
+  const stoneDark = night ? '#5e584e' : '#bfb093';
+  const roofCol = night ? '#1d2b40' : sunset ? '#3d3952' : '#2f455c';
+  const winGlow = night ? '#fde047' : sunset ? '#fdba74' : '#bae6fd';
+
+  // Left Classroom Wing
+  drawBevelPanel(ctx, 22, 114, 152, 92, brickBase, brickLight, brickDark, '#241010');
+  // Pitched slate roof
+  ctx.fillStyle = roofCol;
+  ctx.beginPath();
+  ctx.moveTo(14, 116);
+  ctx.lineTo(98, 86);
+  ctx.lineTo(182, 116);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#181e2c';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (pal.snowCap) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(18, 115);
+    ctx.lineTo(98, 87);
+    ctx.lineTo(178, 115);
+    ctx.lineTo(170, 115);
+    ctx.lineTo(98, 92);
+    ctx.lineTo(26, 115);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Stone cornice & arched classroom windows
+  fillR(ctx, 22, 116, 152, 5, stoneBase);
+  for (let i = 0; i < 4; i++) {
+    const wx = 34 + i * 33;
+    drawBevelPanel(ctx, wx, 130, 22, 28, winGlow, '#ffffff', '#64748b', '#241410');
+    fillR(ctx, wx + 10, 131, 2, 26, stoneBase);
+    fillR(ctx, wx + 1, 143, 20, 2, stoneBase);
+    if (night) drawLayeredHalo(ctx, wx + 11, 144, 14, '253, 224, 71', 0.18, 2);
+  }
+
+  // Right Library Wing
+  drawBevelPanel(ctx, 466, 114, 152, 92, brickBase, brickLight, brickDark, '#241010');
+  ctx.fillStyle = roofCol;
+  ctx.beginPath();
+  ctx.moveTo(458, 116);
+  ctx.lineTo(542, 86);
+  ctx.lineTo(626, 116);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#181e2c';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (pal.snowCap) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(462, 115);
+    ctx.lineTo(542, 87);
+    ctx.lineTo(622, 115);
+    ctx.lineTo(614, 115);
+    ctx.lineTo(542, 92);
+    ctx.lineTo(470, 115);
+    ctx.closePath();
+    ctx.fill();
+  }
+  fillR(ctx, 466, 116, 152, 5, stoneBase);
+  for (let i = 0; i < 4; i++) {
+    const wx = 478 + i * 33;
+    drawBevelPanel(ctx, wx, 130, 22, 28, winGlow, '#ffffff', '#64748b', '#241410');
+    fillR(ctx, wx + 10, 131, 2, 26, stoneBase);
+    fillR(ctx, wx + 1, 143, 20, 2, stoneBase);
+    if (night) drawLayeredHalo(ctx, wx + 11, 144, 14, '253, 224, 71', 0.18, 2);
+  }
+
+  // === CENTERPIECE: CLASSICAL RED-BRICK & CREAM-STONE ACADEMY ARCHWAY + GILDED CLOCKTOWER ===
+  // Clocktower shaft
+  drawBevelPanel(ctx, 272, 34, 96, 98, brickBase, brickLight, brickDark, '#241010');
+  // Subtle brick mortar courses
+  for (let by = 40; by < 126; by += 7) {
+    fillR(ctx, 274, by, 92, 1, 'rgba(30,12,10,0.22)');
+  }
+  // Cream stone corner quoins on clocktower
+  for (let qy = 38; qy < 124; qy += 10) {
+    fillR(ctx, 273, qy, 7, 5, stoneBase);
+    fillR(ctx, 360, qy, 7, 5, stoneBase);
+  }
+  // Steep gilded spire roof
+  ctx.fillStyle = roofCol;
+  ctx.beginPath();
+  ctx.moveTo(264, 38);
+  ctx.lineTo(320, 6);
+  ctx.lineTo(376, 38);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#181e2c';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // Golden finial spire + animated warm brass glint
+  fillR(ctx, 319, 0, 2, 10, '#fbbf24');
+  fillR(ctx, 317, 4, 6, 2, '#fef08a');
+  const spireGlint = Math.sin(timeMs * 0.0042);
+  if (spireGlint > 0.35) {
+    const ga = ((spireGlint - 0.35) / 0.65) * 0.9;
+    ctx.fillStyle = `rgba(255, 251, 235, ${ga.toFixed(2)})`;
+    ctx.fillRect(317, 2, 6, 1);
+    ctx.fillRect(319, 0, 2, 5);
+  }
+
+  // Illuminated Gilded Clock Face!
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath();
+  ctx.arc(320, 74, 21, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath();
+  ctx.arc(320, 74, 19.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Warm clocktower brass bezel glint (slow orbiting specular highlight!)
+  const brassAng = -Math.PI * 0.72 + Math.sin(timeMs * 0.0014) * 0.45;
+  const bgx = 320 + Math.cos(brassAng) * 19;
+  const bgy = 74 + Math.sin(brassAng) * 19;
+  fillR(ctx, bgx - 1.5, bgy - 0.5, 4, 1.5, '#fffbeb');
+  fillR(ctx, bgx - 0.5, bgy - 1.5, 1.5, 4, '#fef08a');
+  if (skyMode !== 'night') {
+    drawLayeredHalo(ctx, bgx, bgy, 6, '254, 240, 138', 0.28, 2);
+  }
+  ctx.fillStyle = night ? '#fef9c3' : '#fffdf5';
+  ctx.beginPath();
+  ctx.arc(320, 74, 16.5, 0, Math.PI * 2);
+  ctx.fill();
+  if (night) {
+    drawLayeredHalo(ctx, 320, 74, 28, '254, 240, 138', 0.28, 3);
+  } else if (sunset) {
+    drawLayeredHalo(ctx, 320, 74, 24, '253, 186, 116', 0.16, 2);
+  }
+  // Clock hour ticks + moving hands
+  for (let h = 0; h < 12; h++) {
+    const a = (h / 12) * Math.PI * 2;
+    fillR(ctx, 320 + Math.cos(a) * 13.5 - 0.5, 74 + Math.sin(a) * 13.5 - 0.5, 1.5, 1.5, '#1e293b');
+  }
+  const minAng = (timeMs * 0.00018) % (Math.PI * 2);
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(320, 74);
+  ctx.lineTo(320 + Math.cos(-Math.PI / 3) * 8, 74 + Math.sin(-Math.PI / 3) * 8);
+  ctx.stroke();
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(320, 74);
+  ctx.lineTo(320 + Math.cos(minAng) * 12, 74 + Math.sin(minAng) * 12);
+  ctx.stroke();
+  fillR(ctx, 319, 73, 2, 2, '#dc2626');
+
+  // Grand Classical Archway Base
+  drawBevelPanel(ctx, 184, 114, 272, 118, stoneBase, stoneLight, stoneDark, '#2b2016');
+  // Recessed archway tunnel opening
+  drawBevelPanel(ctx, 250, 152, 140, 80, night ? '#111827' : '#334155', '#1e293b', '#0f172a', '#1e1610');
+  // Warm interior courtyard glow behind archway
+  fillR(ctx, 256, 158, 128, 72, night ? '#1e293b' : sunset ? '#d98a5b' : '#94b8c9');
+  // Decorative wrought-iron school gate open wings
+  for (let gx = 258; gx <= 278; gx += 5) {
+    fillR(ctx, gx, 162, 1.5, 68, '#1e293b');
+  }
+  for (let gx = 362; gx <= 382; gx += 5) {
+    fillR(ctx, gx, 162, 1.5, 68, '#1e293b');
+  }
+  // Ornate gilded plaque: 「绒谷第一学园」
+  drawBevelPanel(ctx, 224, 122, 192, 24, '#24140d', '#fde047', '#78350f', '#fbbf24');
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 11px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('✦ 绒谷第一学园 ✦', 320, 138);
+  ctx.textAlign = 'left';
+
+  // Fluttering Academy Pennants strung across the archway!
+  const pennantColors = ['#ef4444', '#38bdf8', '#fbbf24', '#34d399', '#f472b6'];
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(148, 128);
+  ctx.quadraticCurveTo(320, 152, 492, 128);
+  ctx.stroke();
+  for (let p = 0; p < 11; p++) {
+    const t = (p + 0.5) / 11;
+    const px = 148 + t * 344;
+    const py = 128 + 4 * t * (1 - t) * 18;
+    const flutter = Math.sin(timeMs * 0.006 + p * 0.9) * 2;
+    ctx.fillStyle = pennantColors[p % pennantColors.length];
+    ctx.beginPath();
+    ctx.moveTo(px - 5, py);
+    ctx.lineTo(px + 5, py);
+    ctx.lineTo(px + flutter, py + 11);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Low perimeter academy brick wall with wrought-iron railings
+  drawBevelPanel(ctx, 0, 198, 186, 36, brickBase, brickLight, brickDark, '#241010');
+  drawBevelPanel(ctx, 454, 198, 186, 36, brickBase, brickLight, brickDark, '#241010');
+  fillR(ctx, 0, 196, 186, 5, stoneBase);
+  fillR(ctx, 454, 196, 186, 5, stoneBase);
+
+  // Lush seasonal trees framing both sides of the campus courtyard
+  drawSeasonalTree(ctx, 76, 224, 1.05, pal, timeMs, 11);
+  drawSeasonalTree(ctx, 192, 226, 0.88, pal, timeMs, 23);
+  drawSeasonalTree(ctx, 456, 226, 0.88, pal, timeMs, 37);
+  drawSeasonalTree(ctx, 578, 228, 1.12, pal, timeMs, 51);
+
+  // === COURTYARD STONE PAVING & WALKABLE PLAZA GROUND (y = 232..360) ===
+  fillR(ctx, 0, 232, LANDMARK_W, 128, pal.grassBase);
+  // Warm cream-cobblestone courtyard plaza
+  const stoneTileBase = night ? '#575b6e' : sunset ? '#cbb092' : '#d6cbb8';
+  const stoneTileAlt = night ? '#4b4f61' : sunset ? '#ba9d7f' : '#c7baa4';
+  const stoneGrout = night ? '#333645' : '#8c7e6a';
+  fillR(ctx, 0, 236, LANDMARK_W, 116, stoneTileBase);
+  // Brick-pattern courtyard cobbles (zero flicker via hash2d)
+  for (let row = 0; row < 10; row++) {
+    const ty = 238 + row * 12;
+    fillR(ctx, 0, ty, LANDMARK_W, 1, stoneGrout);
+    const offset = (row % 2) * 14;
+    for (let col = -1; col < 24; col++) {
+      const tx = col * 28 + offset;
+      const h = hash2d(col + 10, row + 30);
+      if (h > 0.55) {
+        fillR(ctx, tx + 1, ty + 1, 26, 10, stoneTileAlt);
+      }
+      fillR(ctx, tx, ty, 1, 12, stoneGrout);
+      // Occasional fallen seasonal petals/leaves on stone
+      if (h < 0.14) {
+        fillR(ctx, tx + 8, ty + 5, 2, 2, pal.particleColors[col & 1]);
+      }
+    }
+  }
+  // Center red-stone academy ceremonial walkway leading out from the gate
+  drawBevelPanel(ctx, 266, 234, 108, 126, night ? '#5e3b45' : '#b8685a', '#d98878', '#7d3f36', '#4a2520');
+  for (let y = 242; y < 358; y += 14) {
+    fillR(ctx, 270, y, 100, 1, 'rgba(35,16,12,0.28)');
+  }
+  // Lower curb grass strip
+  fillR(ctx, 0, 348, LANDMARK_W, 12, pal.grassDark);
+  fillR(ctx, 0, 348, LANDMARK_W, 3, pal.grassLight);
+
+  // === HOTSPOT PROP 1: 🚏 校门公交站牌 (Left, x=38, y=224..274) ===
+  const busHighlight = hoveredId === 'back_map';
+  fillR(ctx, 37, 224, 4, 48, '#475569');
+  drawBevelPanel(
+    ctx,
+    24,
+    218,
+    34,
+    24,
+    '#0284c7',
+    busHighlight ? '#fef08a' : '#7dd3fc',
+    '#0369a1',
+    busHighlight ? '#fef08a' : '#0f172a'
+  );
+  fillR(ctx, 28, 223, 26, 7, '#f8fafc');
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 6px monospace';
+  ctx.fillText('BUS 404', 29, 228.5);
+  fillR(ctx, 28, 233, 26, 5, '#fbbf24');
+  // Bus stop wooden bench
+  drawBevelPanel(ctx, 44, 256, 28, 10, '#92400e', '#d97706', '#451a03', '#241208');
+
+  // === HOTSPOT PROP 2: 📋 "距高考仅剩 30 天" Countdown Board (x=108..174, y=200..256) ===
+  const cdHighlight = hoveredId === 'countdown_board';
+  // Twin wooden posts & pitched shelter roof
+  fillR(ctx, 114, 238, 5, 18, '#5c341a');
+  fillR(ctx, 163, 238, 5, 18, '#5c341a');
+  drawBevelPanel(
+    ctx,
+    106,
+    202,
+    70,
+    40,
+    '#7c2d12',
+    cdHighlight ? '#fef08a' : '#ea580c',
+    '#431407',
+    cdHighlight ? '#fef08a' : '#241008'
+  );
+  // Crisp blackboard / red-banner interior
+  fillR(ctx, 110, 206, 62, 32, '#1e293b');
+  fillR(ctx, 110, 206, 62, 9, '#dc2626');
+  ctx.fillStyle = '#fef9c3';
+  ctx.font = 'bold 6.5px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('距高考仅剩', 141, 213);
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('30天', 141, 230);
+  ctx.textAlign = 'left';
+  // Tiny roof eaves
+  drawBevelPanel(ctx, 102, 197, 78, 6, '#991b1b', '#f87171', '#450a0a', '#240b0b');
+
+  // === HOTSPOT PROP 3: 🏆 学园光荣榜 Glass Display Case (x=254..332, y=194..248) ===
+  const hrHighlight = hoveredId === 'honor_roll';
+  fillR(ctx, 260, 236, 4, 14, '#5c341a');
+  fillR(ctx, 320, 236, 4, 14, '#5c341a');
+  drawBevelPanel(
+    ctx,
+    252,
+    194,
+    80,
+    44,
+    '#78350f',
+    hrHighlight ? '#fef08a' : '#d97706',
+    '#451a03',
+    hrHighlight ? '#fef08a' : '#211007'
+  );
+  // Velvet board inside glass case
+  fillR(ctx, 256, 198, 72, 36, gaokaoCleared ? '#7f1d1d' : '#1e3a5f');
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 6.5px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('★ 学园光荣榜 ★', 292, 206);
+  if (gaokaoCleared) {
+    // Gleaming golden 723 plaque!
+    drawBevelPanel(ctx, 264, 210, 56, 19, '#b45309', '#fef08a', '#78350f', '#fde047');
+    ctx.fillStyle = '#fef9c3';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('🏆 723 状元', 292, 222);
+    // Sparkles on cleared board
+    if (Math.floor(timeMs / 250) % 2 === 0) {
+      fillR(ctx, 266, 212, 2, 2, '#ffffff');
+      fillR(ctx, 316, 224, 2, 2, '#ffffff');
+    }
+  } else {
+    // Three student honor portraits
+    for (let k = 0; k < 3; k++) {
+      fillR(ctx, 262 + k * 21, 211, 16, 18, '#fef3c7');
+      fillR(ctx, 265 + k * 21, 214, 10, 8, '#cbd5e1');
+      fillR(ctx, 264 + k * 21, 224, 12, 2, '#64748b');
+    }
+  }
+  ctx.textAlign = 'left';
+  // Glass sheen diagonal stripe
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(266, 198);
+  ctx.lineTo(278, 198);
+  ctx.lineTo(262, 234);
+  ctx.lineTo(256, 234);
+  ctx.closePath();
+  ctx.fill();
+
+  // Campus Victorian Streetlamps (glow warmly at sunset/night)
+  for (const lx of [214, 526]) {
+    fillR(ctx, lx - 1, 186, 3, 56, '#1e293b');
+    fillR(ctx, lx - 4, 238, 9, 4, '#334155');
+    drawBevelPanel(ctx, lx - 5, 174, 11, 12, night || sunset ? '#fef08a' : '#e0f2fe', '#ffffff', '#d97706', '#1e293b');
+    if (night || sunset) {
+      drawLayeredHalo(ctx, lx, 180, night ? 28 : 18, '254, 240, 138', night ? 0.32 : 0.18, 3);
+    }
+  }
+
+  // Right courtyard wooden bench & flowerbed
+  drawBevelPanel(ctx, 548, 244, 62, 18, brickBase, brickLight, brickDark, '#241010');
+  fillR(ctx, 552, 246, 54, 8, pal.grassLight);
+  for (let fx = 556; fx < 602; fx += 9) {
+    fillR(ctx, fx, 247, 3, 3, pal.particleColors[fx % pal.particleColors.length]);
+  }
+
+  // === Y-SORTED ACTORS (Player, Pet, Wandering Student, Su Qing + Sapphire Rift) ===
+  const studentPhase = (timeMs * 0.018) % 240;
+  const studentDir: 'left' | 'right' = studentPhase < 120 ? 'right' : 'left';
+  const studentX = studentDir === 'right' ? 168 + studentPhase : 168 + (240 - studentPhase);
+  const studentY = 264;
+
+  const drawables: { y: number; draw: () => void }[] = [
+    {
+      y: studentY,
+      draw: () => drawNPC_StudentWanderer(ctx, studentX, studentY, studentDir, timeMs),
+    },
+    {
+      y: 266,
+      draw: () => drawStorybookRift(ctx, 472, 266, timeMs, 'sapphire', hoveredId === 'story_npc'),
+    },
+    {
+      y: 270,
+      draw: () => drawNPC_SuQing(ctx, 434, 270, timeMs, hoveredId === 'story_npc'),
+    },
+    {
+      y: params.petY,
+      draw: () => {
+        drawWorldPet(ctx, params.petX, params.petY, params.pet, params.petFacing, params.petState, timeMs);
+        if (params.petBubbleText) {
+          drawPetSpeechBubble(ctx, params.petX, params.petY, params.petBubbleText, timeMs, true);
+        }
+      },
+    },
+    {
+      y: params.playerY,
+      draw: () => {
+        drawWorldCharacter(
+          ctx,
+          params.playerX,
+          params.playerY,
+          params.character,
+          params.playerFacing,
+          params.playerMoving,
+          timeMs
+        );
+        if (params.activeEmote) {
+          drawPlayerEmote(ctx, params.playerX, params.playerY, params.activeEmote, timeMs);
+        }
+      },
+    },
+  ];
+  drawables.sort((a, b) => a.y - b.y);
+  for (const d of drawables) d.draw();
+
+  drawSeasonalParticles(ctx, season, skyMode, timeMs);
+
+  // Subtle sunlit golden light shafts & floating dust motes across courtyard during day/sunset
+  if (!night) {
+    const shaftRgb = sunset ? '253, 186, 116' : '254, 243, 199';
+    const shaftAlpha = sunset ? 0.095 : 0.068;
+    const shafts: [number, number, number][] = [
+      [118, 56, 78],
+      [294, 72, 92],
+      [486, 60, 82],
+    ];
+    for (let s = 0; s < shafts.length; s++) {
+      const [topX, topW, slant] = shafts[s];
+      const breathe = 0.85 + 0.15 * Math.sin(timeMs * 0.0011 + s * 1.9);
+      ctx.fillStyle = `rgba(${shaftRgb}, ${(shaftAlpha * breathe).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(topX, 0);
+      ctx.lineTo(topX + topW, 0);
+      ctx.lineTo(topX + topW - slant, 336);
+      ctx.lineTo(topX - slant, 336);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Warm sunlit golden dust motes lazily bobbing in the courtyard shafts
+    for (let m = 0; m < 18; m++) {
+      const mx = (hash2d(m, 811) * LANDMARK_W + Math.sin(timeMs * 0.0009 + m * 1.4) * 14 + LANDMARK_W) % LANDMARK_W;
+      const my = 72 + ((hash2d(m, 823) * 250 - timeMs * 0.0045 + 25000) % 250);
+      const pulse = 0.3 + 0.7 * Math.abs(Math.sin(timeMs * 0.0028 + m * 2.1));
+      ctx.fillStyle = `rgba(${shaftRgb}, ${(pulse * 0.65).toFixed(2)})`;
+      ctx.fillRect(Math.round(mx), Math.round(my), m % 4 === 0 ? 2 : 1, m % 4 === 0 ? 2 : 1);
+    }
+  }
+
+  // Drifting soft cherry/maple petals breezing gracefully across the academy courtyard
+  const petalPal =
+    season === 'autumn'
+      ? ['#ef4444', '#f97316', '#fbbf24']
+      : season === 'winter'
+      ? ['#fce7f3', '#e0f2fe', '#fbcfe8']
+      : ['#fbcfe8', '#f9a8d4', '#fff1f2'];
+  for (let p = 0; p < 14; p++) {
+    const speedX = 0.018 + (p % 4) * 0.004;
+    const speedY = 0.009 + (p % 3) * 0.003;
+    const px = ((hash2d(p, 853) * LANDMARK_W + timeMs * speedX + Math.sin(timeMs * 0.0021 + p) * 16) % (LANDMARK_W + 16)) - 8;
+    const py = 128 + ((hash2d(p, 859) * 218 + timeMs * speedY) % 218);
+    const col = petalPal[p % petalPal.length];
+    const flip = Math.sin(timeMs * 0.005 + p * 1.7) > 0;
+    fillR(ctx, px, py, flip ? 3 : 2, flip ? 1.5 : 2, col);
+    if (p % 3 === 0) {
+      fillR(ctx, px + 1, py - 1, 1, 1, '#ffffff');
+    }
+  }
+}
+
+// ============================================================================
+// 5. Scene 2: 🏢 昭盛绒光集团大楼（绒海市金融港）
+// ============================================================================
+
+function renderZhaoshengPlaza(
+  ctx: CanvasRenderingContext2D,
+  params: StoryLandmarkRenderParams
+) {
+  const { timeMs, skyMode, season, hoveredId } = params;
+  const pal = getSeasonPalette(season, skyMode);
+  const night = skyMode === 'night';
+  const sunset = skyMode === 'sunset';
+
+  drawSharedSky(ctx, skyMode, timeMs, 212, 'zhaosheng');
+
+  // Distant Financial Harbor skyline towers
+  const bgTowers: [number, number, number, number][] = [
+    [6, 86, 46, 134],
+    [56, 62, 54, 158],
+    [118, 96, 48, 124],
+    [474, 72, 52, 148],
+    [532, 48, 56, 172],
+    [594, 88, 44, 132],
+  ];
+  for (let i = 0; i < bgTowers.length; i++) {
+    const [tx, ty, tw, th] = bgTowers[i];
+    const col = night ? '#151936' : sunset ? '#4c2d5e' : '#4a6b94';
+    const hi = night ? '#272f5c' : sunset ? '#7c4375' : '#6f95bf';
+    drawBevelPanel(ctx, tx, ty, tw, th, col, hi, '#0b0d1f', '#0a0c1c');
+    // Lit office window grids
+    for (let wy = ty + 8; wy < ty + th - 14; wy += 9) {
+      for (let wx = tx + 6; wx < tx + tw - 8; wx += 9) {
+        const lit = hash2d(wx + i * 7, wy) > (night ? 0.35 : 0.62);
+        if (lit) {
+          fillR(ctx, wx, wy, 5, 4, night ? '#fde68a' : sunset ? '#fed7aa' : '#e0f2fe');
+        }
+      }
+    }
+    // Rooftop communication spires & subtle rotating golden harbor beacon glints at sunset/night
+    const spireX = tx + Math.round(tw * 0.5);
+    fillR(ctx, spireX, ty - 10, 1.5, 10, night ? '#334155' : '#64748b');
+    if (night || sunset) {
+      const rot = Math.sin(timeMs * 0.0028 + i * 1.35);
+      const beaconAlpha = 0.25 + Math.max(0, rot) * 0.75;
+      drawLayeredHalo(ctx, spireX + 0.5, ty - 10, 8 + Math.max(0, rot) * 7, '253, 224, 71', beaconAlpha * (night ? 0.42 : 0.28), 3);
+      fillR(ctx, spireX - 0.5, ty - 11, 2.5, 2.5, '#fef08a');
+      if (rot > 0.55) {
+        // Crisp rotating golden lighthouse-like glint arms
+        const glintLen = 5 + (rot - 0.55) * 14;
+        ctx.fillStyle = `rgba(254, 249, 195, ${((rot - 0.55) * 1.8).toFixed(2)})`;
+        ctx.fillRect(Math.round(spireX - glintLen), Math.round(ty - 10.5), Math.round(glintLen * 2 + 1), 1);
+        ctx.fillRect(Math.round(spireX), Math.round(ty - 10 - glintLen * 0.6), 1, Math.round(glintLen * 1.2 + 1));
+      }
+    }
+  }
+
+  // === CENTERPIECE: OBSIDIAN-GLASS & BURNISHED-GOLD ZHAOSHENG SKYSCRAPER ===
+  const towerX = 166;
+  const towerW = 308;
+  // Upper obsidian glass curtain wall rising off the top edge
+  drawBevelPanel(
+    ctx,
+    towerX,
+    0,
+    towerW,
+    240,
+    night ? '#0e1126' : sunset ? '#231a3d' : '#1a2744',
+    night ? '#2c3563' : '#3d5885',
+    '#070814',
+    '#05060f'
+  );
+  // Diagonal glass reflection sheen bands (Koi-density specular glass!)
+  ctx.fillStyle = night
+    ? 'rgba(192, 132, 252, 0.08)'
+    : sunset
+    ? 'rgba(253, 186, 116, 0.14)'
+    : 'rgba(186, 230, 253, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(212, 0);
+  ctx.lineTo(254, 0);
+  ctx.lineTo(186, 180);
+  ctx.lineTo(168, 180);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(390, 0);
+  ctx.lineTo(422, 0);
+  ctx.lineTo(352, 180);
+  ctx.lineTo(324, 180);
+  ctx.closePath();
+  ctx.fill();
+
+  // Burnished-gold vertical Art-Deco pilasters
+  for (const gx of [170, 224, 412, 468]) {
+    fillR(ctx, gx, 0, 5, 236, '#b45309');
+    fillR(ctx, gx + 1, 0, 2, 236, '#fde047');
+  }
+  // Luminous skyscraper floor window bays
+  for (let row = 0; row < 8; row++) {
+    const wy = 8 + row * 16;
+    for (let col = 0; col < 11; col++) {
+      const wx = 182 + col * 25;
+      if (wx >= 220 && wx <= 228) continue;
+      if (wx >= 408 && wx <= 416) continue;
+      const lit = hash2d(col + 3, row + 7) > (night ? 0.25 : 0.48);
+      fillR(
+        ctx,
+        wx,
+        wy,
+        18,
+        9,
+        lit
+          ? night
+            ? 'rgba(254, 240, 138, 0.72)'
+            : sunset
+            ? 'rgba(253, 186, 116, 0.62)'
+            : 'rgba(186, 230, 253, 0.56)'
+          : 'rgba(15, 23, 42, 0.72)'
+      );
+    }
+  }
+  // Gentle animated starlight shimmer across the obsidian skyscraper glass facade
+  const facadeSweepX = 176 + ((timeMs * 0.022) % 288);
+  ctx.fillStyle = night
+    ? 'rgba(216, 180, 254, 0.08)'
+    : sunset
+    ? 'rgba(254, 215, 170, 0.11)'
+    : 'rgba(224, 242, 254, 0.12)';
+  ctx.beginPath();
+  ctx.moveTo(facadeSweepX, 0);
+  ctx.lineTo(facadeSweepX + 18, 0);
+  ctx.lineTo(Math.max(168, facadeSweepX - 38), 130);
+  ctx.lineTo(Math.max(168, facadeSweepX - 56), 130);
+  ctx.closePath();
+  ctx.fill();
+  for (let s = 0; s < 22; s++) {
+    const sx = 178 + Math.floor(hash2d(s, 911) * 284);
+    const sy = 6 + Math.floor(hash2d(s, 919) * 120);
+    const tw = Math.sin(timeMs * 0.0038 + s * 2.13);
+    if (tw > 0.48) {
+      const a = ((tw - 0.48) / 0.52) * (night ? 0.85 : 0.68);
+      const col = s % 3 === 0 ? `rgba(254, 240, 138, ${a.toFixed(2)})` : s % 3 === 1 ? `rgba(224, 242, 254, ${a.toFixed(2)})` : `rgba(233, 213, 255, ${a.toFixed(2)})`;
+      fillR(ctx, sx, sy, 1.5, 1.5, col);
+      if (tw > 0.82) {
+        fillR(ctx, sx - 1.5, sy, 4.5, 1, col);
+        fillR(ctx, sx, sy - 1.5, 1, 4.5, col);
+      }
+    }
+  }
+
+  // Grand Golden Corporate Crest Banner: `昭盛集团 · ZHAOSHENG`
+  drawBevelPanel(ctx, 210, 132, 220, 28, '#120a24', '#fef08a', '#92400e', '#f59e0b');
+  if (night || sunset) {
+    drawLayeredHalo(ctx, 320, 146, 46, '245, 158, 11', 0.22, 3);
+  }
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('👑 昭盛集团 · ZHAOSHENG', 320, 150);
+  ctx.textAlign = 'left';
+
+  // Revolving Glass Atrium Entrance Doors (center of building facade)
+  drawBevelPanel(ctx, 256, 174, 128, 66, '#0f172a', '#fde047', '#020617', '#d97706');
+  // Warm golden lobby interior glow
+  fillR(ctx, 262, 180, 116, 56, night ? '#422006' : '#78350f');
+  fillR(ctx, 272, 186, 96, 48, night ? '#b45309' : '#d97706');
+  // Animated revolving glass door blades!
+  const doorPhase = (timeMs * 0.002) % Math.PI;
+  const bladeOff = Math.cos(doorPhase) * 24;
+  fillR(ctx, 320 - 28, 186, 56, 48, 'rgba(186, 230, 253, 0.26)');
+  fillR(ctx, 320 + bladeOff - 1.5, 186, 3, 48, '#fde047');
+  fillR(ctx, 320 - bladeOff - 1.5, 186, 3, 48, '#e0f2fe');
+  fillR(ctx, 318.5, 186, 3, 48, '#f59e0b');
+  if (night) {
+    drawLayeredHalo(ctx, 320, 212, 36, '253, 224, 71', 0.24, 3);
+  }
+
+  // === HOTSPOT PROP 1: 📊 Financial Ticker Billboard (`Z-CAPITAL +404%`) on Left Facade ===
+  const lobbyHl = hoveredId === 'tower_lobby';
+  drawBevelPanel(
+    ctx,
+    78,
+    176,
+    98,
+    58,
+    '#090d1f',
+    lobbyHl ? '#fef08a' : '#38bdf8',
+    '#020617',
+    lobbyHl ? '#fef08a' : '#0284c7'
+  );
+  fillR(ctx, 83, 181, 88, 13, '#1e1b4b');
+  ctx.fillStyle = '#34d399';
+  ctx.font = 'bold 7.5px monospace';
+  ctx.fillText('Z-CAPITAL +404%', 86, 190);
+  // Animated miniature candlestick equity chart
+  const bars = [10, 14, 12, 18, 22, 19, 27, 30];
+  for (let b = 0; b < bars.length; b++) {
+    const pulse = Math.sin(timeMs * 0.004 + b) * 1.5;
+    const bh = bars[b] + pulse;
+    const bx = 86 + b * 10;
+    fillR(ctx, bx, 228 - bh, 6, bh, b >= 5 ? '#34d399' : b === 2 ? '#f43f5e' : '#38bdf8');
+  }
+  if (night) drawLayeredHalo(ctx, 127, 205, 32, '56, 189, 248', 0.16, 2);
+
+  // Ornamental seasonal plaza trees in marble planters
+  drawSeasonalTree(ctx, 44, 232, 0.85, pal, timeMs, 101);
+  drawSeasonalTree(ctx, 594, 232, 0.85, pal, timeMs, 109);
+  drawBevelPanel(ctx, 26, 226, 36, 16, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
+  drawBevelPanel(ctx, 576, 226, 36, 16, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
+
+  // === POLISHED MARBLE STARLIGHT PLAZA GROUND (y = 238..360) ===
+  const marbleA = night ? '#262b42' : sunset ? '#b8a9bd' : '#dbe3ed';
+  const marbleB = night ? '#1f2338' : sunset ? '#a493ab' : '#c7d3e3';
+  const marbleLine = night ? '#3c4366' : '#94a3b8';
+  fillR(ctx, 0, 238, LANDMARK_W, 122, marbleA);
+  // Checkerboard marble plaza tiles + subtle shimmering specular reflections
+  for (let row = 0; row < 9; row++) {
+    const ty = 240 + row * 14;
+    fillR(ctx, 0, ty, LANDMARK_W, 1, marbleLine);
+    for (let col = 0; col < 22; col++) {
+      const tx = col * 30;
+      if ((row + col) % 2 === 0) {
+        fillR(ctx, tx + 1, ty + 1, 28, 12, marbleB);
+      }
+      fillR(ctx, tx, ty, 1, 14, marbleLine);
+      // Shimmering specular marble reflection pulse on alternating polished tiles
+      const tileWave = Math.sin(timeMs * 0.0022 + col * 0.62 + row * 0.95);
+      if (tileWave > 0.62) {
+        const sa = ((tileWave - 0.62) / 0.38) * (night ? 0.22 : 0.28);
+        fillR(
+          ctx,
+          tx + 3,
+          ty + 2,
+          12,
+          2,
+          night
+            ? `rgba(192, 132, 252, ${sa.toFixed(2)})`
+            : sunset
+            ? `rgba(254, 240, 138, ${sa.toFixed(2)})`
+            : `rgba(255, 255, 255, ${sa.toFixed(2)})`
+        );
+      }
+    }
+  }
+  // Subtle polished marble specular reflection streaks from lobby & starlight fountain
+  const lobbyReflA = night ? 0.14 : sunset ? 0.11 : 0.08;
+  fillR(ctx, 276, 252, 88, 6, `rgba(254, 240, 138, ${lobbyReflA.toFixed(2)})`);
+  fillR(ctx, 290, 258, 60, 4, `rgba(253, 224, 71, ${(lobbyReflA * 0.7).toFixed(2)})`);
+  for (let g = 0; g < 16; g++) {
+    const gx = 16 + Math.floor(hash2d(g, 941) * 608);
+    const gy = 244 + Math.floor(hash2d(g, 947) * 108);
+    const spark = Math.sin(timeMs * 0.0044 + g * 1.9);
+    if (spark > 0.65) {
+      const a = ((spark - 0.65) / 0.35) * 0.85;
+      fillR(ctx, gx, gy, 2, 1, `rgba(255, 255, 255, ${a.toFixed(2)})`);
+      fillR(ctx, gx + 0.5, gy - 1, 1, 3, `rgba(224, 242, 254, ${(a * 0.8).toFixed(2)})`);
+    }
+  }
+  // Plush crimson-and-gold entrance welcome carpet right outside the revolving doors (stops cleanly before fountain!)
+  drawBevelPanel(ctx, 294, 239, 52, 12, '#7f1d1d', '#b91c1c', '#450a0a', '#d97706');
+  fillR(ctx, 298, 242, 44, 6, '#991b1b');
+  fillR(ctx, 296, 240, 48, 1, '#fde047');
+  fillR(ctx, 296, 249, 48, 1, '#fde047');
+  if (pal.snowCap) {
+    // Frosty snowdrifts along plaza corners
+    fillR(ctx, 0, 238, 70, 6, '#f8fafc');
+    fillR(ctx, 560, 238, 80, 6, '#f8fafc');
+  }
+
+  // === HOTSPOT PROP 2: ⛲ Tiered Marble Starlight Fountain (x=272, y=268) ===
+  const drawFountain = () => {
+    const fHl = hoveredId === 'fountain';
+    const fx = 272;
+    const fy = 266;
+    // Lower marble pool rim
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 6, 48, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = fHl ? '#fef08a' : '#e2e8f0';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 4, 46, 14.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Sparkling turquoise starlight basin water
+    ctx.fillStyle = night ? '#0369a1' : '#0ea5e9';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 4, 40, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#67e8f9';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 3, 28, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (night || sunset) {
+      drawLayeredHalo(ctx, fx, fy + 2, 34, '103, 232, 249', 0.24, 3);
+    }
+
+    // Center tiered marble pedestal & golden starlight finial
+    drawBevelPanel(ctx, fx - 9, fy - 18, 18, 22, '#f1f5f9', '#ffffff', '#94a3b8', '#334155');
+    drawBevelPanel(ctx, fx - 18, fy - 22, 36, 6, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
+    drawBevelPanel(ctx, fx - 5, fy - 36, 10, 14, '#f1f5f9', '#ffffff', '#94a3b8', '#334155');
+    fillR(ctx, fx - 3, fy - 42, 6, 6, '#fde047'); // golden star finial
+
+    // Animated sparkling water arcs!
+    for (let s = 0; s < 10; s++) {
+      const side = s < 5 ? -1 : 1;
+      const t = ((timeMs * 0.0022 + (s % 5) * 0.2) % 1);
+      const ax = fx + side * (4 + t * 28);
+      const ay = fy - 38 + t * t * 44 - (1 - t) * 8;
+      fillR(ctx, ax, ay, 2.5, 2.5, t > 0.7 ? '#e0f2fe' : '#67e8f9');
+    }
+    // Foam splash rings on water surface
+    const rPulse = 10 + ((timeMs * 0.014) % 24);
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 4, rPulse, rPulse * 0.28, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Animated rising fountain mist sparkle droplets
+    for (let m = 0; m < 12; m++) {
+      const mp = (timeMs * 0.00095 + m / 12) % 1;
+      const spreadX = (hash2d(m, 967) - 0.5) * 68;
+      const mx = fx + spreadX + Math.sin(timeMs * 0.003 + m * 1.7) * 3.5;
+      const my = fy + 2 - mp * 44;
+      const ma = Math.sin(mp * Math.PI) * 0.85;
+      const mCol = m % 3 === 0 ? `rgba(255, 255, 255, ${ma.toFixed(2)})` : m % 3 === 1 ? `rgba(165, 243, 252, ${ma.toFixed(2)})` : `rgba(254, 240, 138, ${(ma * 0.8).toFixed(2)})`;
+      fillR(ctx, mx, my, 1.5, 1.5, mCol);
+      if (m % 4 === 0 && ma > 0.55) {
+        fillR(ctx, mx - 1, my, 3.5, 0.8, mCol);
+        fillR(ctx, mx + 0.3, my - 1, 0.8, 3.5, mCol);
+      }
+    }
+  };
+
+  // === HOTSPOT PROP 3: 🚗 Sleek Purple-Gold Executive Starlight Sedan (x=510..616, y=274..308) ===
+  const drawLuxurySedan = () => {
+    const cHl = hoveredId === 'luxury_car';
+    const cx = 508;
+    const cy = 276;
+    // Soft car shadow
+    ctx.fillStyle = 'rgba(10, 8, 20, 0.42)';
+    ctx.fillRect(cx + 4, cy + 25, 104, 7);
+    // Lower executive body (deep amethyst-obsidian with gold trim)
+    drawBevelPanel(
+      ctx,
+      cx + 2,
+      cy + 10,
+      108,
+      17,
+      '#2e1065',
+      cHl ? '#fef08a' : '#7c3aed',
+      '#13062b',
+      cHl ? '#fef08a' : '#090414'
+    );
+    // Sleek coupe roofline & tinted windshield
+    ctx.fillStyle = '#090414';
+    ctx.beginPath();
+    ctx.moveTo(cx + 20, cy + 12);
+    ctx.lineTo(cx + 36, cy - 2);
+    ctx.lineTo(cx + 82, cy - 2);
+    ctx.lineTo(cx + 96, cy + 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#3b0764';
+    ctx.beginPath();
+    ctx.moveTo(cx + 22, cy + 11);
+    ctx.lineTo(cx + 37, cy);
+    ctx.lineTo(cx + 80, cy);
+    ctx.lineTo(cx + 93, cy + 11);
+    ctx.closePath();
+    ctx.fill();
+    // Tinted glass cabin windows
+    fillR(ctx, cx + 36, cy + 2, 22, 8, '#38bdf8');
+    fillR(ctx, cx + 61, cy + 2, 20, 8, '#0ea5e9');
+    fillR(ctx, cx + 38, cy + 3, 6, 3, '#e0f2fe'); // glass glint
+    // Burnished-gold body beltline stripe
+    fillR(ctx, cx + 4, cy + 17, 104, 2, '#fbbf24');
+    fillR(ctx, cx + 4, cy + 17, 104, 1, '#fef08a');
+    // Glowing LED headlights (facing left toward plaza)
+    fillR(ctx, cx + 2, cy + 13, 5, 4, '#fef9c3');
+    if (night || sunset) {
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.18)';
+      ctx.beginPath();
+      ctx.moveTo(cx + 2, cy + 13);
+      ctx.lineTo(cx - 34, cy + 6);
+      ctx.lineTo(cx - 34, cy + 24);
+      ctx.lineTo(cx + 2, cy + 17);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Ruby taillights
+    fillR(ctx, cx + 105, cy + 13, 4, 4, '#f43f5e');
+    // Gold alloy wheels
+    for (const wx of [cx + 24, cx + 88]) {
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.arc(wx, cy + 25, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(wx, cy + 25, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      fillR(ctx, wx - 1, cy + 24, 2, 2, '#1e1b4b');
+    }
+  };
+
+  // === Y-SORTED PLAZA OBJECTS & ACTORS ===
+  const drawables: { y: number; draw: () => void }[] = [
+    { y: 274, draw: drawFountain },
+    {
+      y: 266,
+      draw: () => drawStorybookRift(ctx, 468, 266, timeMs, 'violet', hoveredId === 'story_npc'),
+    },
+    {
+      y: 270,
+      draw: () => drawNPC_ShenZhaoning(ctx, 424, 270, timeMs, hoveredId === 'story_npc'),
+    },
+    { y: 304, draw: drawLuxurySedan },
+    {
+      y: params.petY,
+      draw: () => {
+        drawWorldPet(ctx, params.petX, params.petY, params.pet, params.petFacing, params.petState, timeMs);
+        if (params.petBubbleText) {
+          drawPetSpeechBubble(ctx, params.petX, params.petY, params.petBubbleText, timeMs, true);
+        }
+      },
+    },
+    {
+      y: params.playerY,
+      draw: () => {
+        drawWorldCharacter(
+          ctx,
+          params.playerX,
+          params.playerY,
+          params.character,
+          params.playerFacing,
+          params.playerMoving,
+          timeMs
+        );
+        if (params.activeEmote) {
+          drawPlayerEmote(ctx, params.playerX, params.playerY, params.activeEmote, timeMs);
+        }
+      },
+    },
+  ];
+  drawables.sort((a, b) => a.y - b.y);
+  for (const d of drawables) d.draw();
+
+  drawSeasonalParticles(ctx, season, skyMode, timeMs);
+}
+
+// ============================================================================
+// 6. Scene 3: 🏚️ 雾岭三层老宅堡垒（云杉雪岭荒原）
+// ============================================================================
+
+function drawSpruceTree(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  scale: number,
+  snowHeavy: boolean,
+  night: boolean
+) {
+  const dark = night ? '#0e2923' : '#1b4a3c';
+  const mid = night ? '#184237' : '#2a6b54';
+  fillR(ctx, cx - 2.5 * scale, baseY - 10 * scale, 5 * scale, 11 * scale, '#4a2c18');
+  for (let tier = 0; tier < 3; tier++) {
+    const ty = baseY - (10 + tier * 11) * scale;
+    const halfW = (15 - tier * 3.5) * scale;
+    const h = 15 * scale;
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.moveTo(cx, ty - h);
+    ctx.lineTo(cx - halfW, ty);
+    ctx.lineTo(cx + halfW, ty);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = mid;
+    ctx.beginPath();
+    ctx.moveTo(cx, ty - h);
+    ctx.lineTo(cx - halfW * 0.65, ty - 2);
+    ctx.lineTo(cx + halfW * 0.4, ty - 2);
+    ctx.closePath();
+    ctx.fill();
+    if (snowHeavy) {
+      ctx.fillStyle = night ? '#cbd5e1' : '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(cx, ty - h);
+      ctx.lineTo(cx - halfW * 0.55, ty - h * 0.45);
+      ctx.lineTo(cx + halfW * 0.55, ty - h * 0.45);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
+function renderFortressPlaza(
+  ctx: CanvasRenderingContext2D,
+  params: StoryLandmarkRenderParams
+) {
+  const { timeMs, skyMode, season, hoveredId } = params;
+  const pal = getSeasonPalette(season, skyMode);
+  const night = skyMode === 'night';
+  const sunset = skyMode === 'sunset';
+  const alpineSnow = season === 'winter' || season === 'spring';
+
+  drawSharedSky(ctx, skyMode, timeMs, 210, 'fortress');
+
+  // Dramatic Snowy Spruce Mountain Peaks across the horizon
+  const peaks: [number, number, number, number][] = [
+    [-20, 210, 124, 62],
+    [76, 210, 224, 48],
+    [354, 210, 496, 54],
+    [452, 210, 610, 74],
+  ];
+  for (const [x1, baseY, peakX, peakY] of peaks) {
+    const x2 = peakX + (peakX - x1);
+    ctx.fillStyle = night ? '#1b2b42' : sunset ? '#5c4b6e' : '#587494';
+    ctx.beginPath();
+    ctx.moveTo(x1, baseY);
+    ctx.lineTo(peakX, peakY);
+    ctx.lineTo(x2, baseY);
+    ctx.closePath();
+    ctx.fill();
+    // Sunlit mountain ridge face
+    ctx.fillStyle = night ? '#273c59' : sunset ? '#8c607c' : '#7999bd';
+    ctx.beginPath();
+    ctx.moveTo(peakX, peakY);
+    ctx.lineTo(peakX + (x2 - peakX) * 0.45, baseY);
+    ctx.lineTo(x2, baseY);
+    ctx.closePath();
+    ctx.fill();
+    // Permanent alpine snowcap on peaks!
+    ctx.fillStyle = night ? '#cbd5e1' : sunset ? '#fde2d0' : '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(peakX, peakY);
+    ctx.lineTo(peakX - 28, peakY + 34);
+    ctx.lineTo(peakX - 8, peakY + 26);
+    ctx.lineTo(peakX + 6, peakY + 36);
+    ctx.lineTo(peakX + 26, peakY + 32);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Rolling evergreen spruce treeline behind homestead
+  for (const [tx, ty, sc] of [
+    [28, 220, 1.1],
+    [66, 214, 0.95],
+    [104, 218, 1.0],
+    [146, 216, 0.9],
+    [474, 216, 0.92],
+    [516, 220, 1.05],
+    [560, 218, 1.15],
+    [608, 222, 1.1],
+  ] as const) {
+    drawSpruceTree(ctx, tx, ty, sc, alpineSnow, night);
+  }
+
+  // === CENTERPIECE: FORTIFIED 3-STORY TIMBER & FIELDSTONE HOMESTEAD FORTRESS ===
+  const hx = 178;
+  const hw = 216;
+  // Warm chimney + gentle cozy curling stove smoke puffs rising into mountain sky!
+  drawBevelPanel(ctx, hx + 168, 42, 22, 54, '#64748b', '#94a3b8', '#334155', '#1e293b');
+  drawBevelPanel(ctx, hx + 165, 39, 28, 5, '#475569', '#cbd5e1', '#1e293b', '#0f172a');
+  if (night || sunset) {
+    // Subtle cozy stove hearth warmth glowing faintly at chimney lip
+    drawLayeredHalo(ctx, hx + 179, 39, 10, '251, 146, 60', night ? 0.34 : 0.2, 2);
+  }
+  for (let s = 0; s < 9; s++) {
+    const p = ((timeMs * 0.00042 + s / 9) % 1);
+    const curl = Math.sin(p * 7.5 + s * 1.1) * (4 + p * 7);
+    const sx = hx + 179 + curl + p * 22;
+    const sy = 37 - p * 46;
+    const sr = 3.2 + p * 7.5;
+    const a = Math.sin(p * Math.PI) * 0.56;
+    // Soft shaded lower belly + cozy cream-white upper puff
+    ctx.fillStyle = `rgba(148, 163, 184, ${(a * 0.72).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(sx + 1, sy + 1.2, sr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(248, 250, 252, ${a.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr * 0.88, 0, Math.PI * 2);
+    ctx.fill();
+    if (p < 0.28 && (night || sunset)) {
+      // Tiny cozy floating hearth ember spark near chimney mouth
+      fillR(ctx, sx + Math.sin(s * 3) * 2, sy, 1.5, 1.5, '#fdba74');
+    }
+  }
+
+  // 3rd Story Rooftop Deck: Solar Panels + Lush Raised Vegetable Planters!
+  const sgHl = hoveredId === 'solar_garden';
+  // Rooftop safety railing
+  fillR(ctx, hx - 4, 84, hw + 8, 4, sgHl ? '#fef08a' : '#475569');
+  for (let rx = hx; rx <= hx + hw; rx += 16) {
+    fillR(ctx, rx, 70, 2, 16, '#334155');
+  }
+  fillR(ctx, hx - 4, 70, hw + 8, 2, '#64748b');
+
+  // Glowing Photovoltaic Solar Panel Array (Left half of rooftop)
+  for (let p = 0; p < 3; p++) {
+    const px = hx + 8 + p * 32;
+    drawBevelPanel(
+      ctx,
+      px,
+      62,
+      28,
+      20,
+      '#1e3a8a',
+      sgHl ? '#fef08a' : '#60a5fa',
+      '#0f172a',
+      sgHl ? '#fef08a' : '#94a3b8'
+    );
+    // Solar cell grid lines
+    fillR(ctx, px + 9, 63, 1, 18, '#38bdf8');
+    fillR(ctx, px + 18, 63, 1, 18, '#38bdf8');
+    fillR(ctx, px + 1, 71, 26, 1, '#38bdf8');
+    // Crisp animated diagonal solar-panel sheen glint + charge indicator LED
+    const sheenPhase = ((timeMs * 0.00065 + p * 0.24) % 1.4);
+    if (sheenPhase < 0.9) {
+      const gx = px + 2 + sheenPhase * 20;
+      const sheenA = Math.sin((sheenPhase / 0.9) * Math.PI) * (night ? 0.35 : 0.72);
+      ctx.fillStyle = `rgba(224, 242, 254, ${sheenA.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(gx, 63);
+      ctx.lineTo(Math.min(px + 27, gx + 4.5), 63);
+      ctx.lineTo(Math.max(px + 1, gx - 3.5), 81);
+      ctx.lineTo(Math.max(px + 1, gx - 8), 81);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (!night) {
+      fillR(ctx, px + 3, 65, 5, 1.5, '#e0f2fe');
+      const starPulse = Math.sin(timeMs * 0.004 + p * 2.1);
+      if (starPulse > 0.65) {
+        fillR(ctx, px + 5, 64, 1, 4, '#ffffff');
+        fillR(ctx, px + 3.5, 65.5, 4, 1, '#ffffff');
+      }
+    }
+    // Tiny green photovoltaic charging LED on bottom corner of panel
+    const ledOn = Math.sin(timeMs * 0.005 + p * 1.4) > -0.3;
+    fillR(ctx, px + 24, 78, 2, 2, ledOn ? '#4ade80' : '#14532d');
+  }
+  // Rooftop Raised Vegetable Planters (Right half of rooftop: lush greens & cherry tomatoes!)
+  drawBevelPanel(ctx, hx + 108, 72, 54, 12, '#78350f', '#b45309', '#451a03', '#241008');
+  for (let v = 0; v < 5; v++) {
+    const vx = hx + 114 + v * 10;
+    fillR(ctx, vx, 65, 7, 7, '#16a34a');
+    fillR(ctx, vx + 1, 64, 5, 4, '#4ade80');
+    if (v % 2 === 1) {
+      fillR(ctx, vx + 2, 66, 2, 2, '#ef4444'); // ripe cherry tomato!
+    }
+  }
+
+  // 3rd Floor Timber Cabin Level (y=86..136)
+  drawBevelPanel(ctx, hx, 86, hw, 50, '#7c4a26', '#a86b3d', '#4f2c14', '#241208');
+  for (let ty = 94; ty < 134; ty += 8) {
+    fillR(ctx, hx + 2, ty, hw - 4, 1, 'rgba(30,14,6,0.34)');
+  }
+  // 2nd Floor Reinforced Timber-Steel Level (y=136..188)
+  drawBevelPanel(ctx, hx - 4, 136, hw + 8, 52, '#6b3e20', '#965c33', '#422410', '#1f0f06');
+  // Steel reinforcement I-beam band between floors
+  drawBevelPanel(ctx, hx - 6, 133, hw + 12, 6, '#475569', '#94a3b8', '#1e293b', '#0f172a');
+  // 1st Floor Heavy Fieldstone Bunker Foundation (y=188..244)
+  drawBevelPanel(ctx, hx - 6, 188, hw + 12, 56, '#64748b', '#94a3b8', '#334155', '#1e293b');
+  for (let sy = 194; sy < 242; sy += 10) {
+    fillR(ctx, hx - 4, sy, hw + 8, 1, '#334155');
+    const rowParity = Math.floor((sy - 194) / 10) % 2;
+    for (let sx = hx + rowParity * 12; sx < hx + hw; sx += 24) {
+      fillR(ctx, sx, sy, 1, 10, '#334155');
+    }
+  }
+
+  // Welded Iron-Shuttered Warm Glowing Windows across all 3 stories!
+  const winGlow = night ? '#fde047' : sunset ? '#fdba74' : '#fef3c7';
+  const windowPositions: [number, number][] = [
+    [hx + 22, 98],
+    [hx + 88, 98],
+    [hx + 154, 98],
+    [hx + 22, 148],
+    [hx + 88, 148],
+    [hx + 154, 148],
+    [hx + 22, 200],
+    [hx + 154, 200],
+  ];
+  for (const [wx, wy] of windowPositions) {
+    // Warm lit glass
+    drawBevelPanel(ctx, wx, wy, 34, 24, winGlow, '#ffffff', '#b45309', '#1e293b');
+    // Welded iron security bars & side steel shutters!
+    fillR(ctx, wx - 6, wy, 6, 24, '#334155');
+    fillR(ctx, wx + 34, wy, 6, 24, '#334155');
+    fillR(ctx, wx + 10, wy + 1, 2, 22, '#1e293b');
+    fillR(ctx, wx + 22, wy + 1, 2, 22, '#1e293b');
+    fillR(ctx, wx + 1, wy + 11, 32, 2, '#1e293b');
+    if (night || sunset) {
+      drawLayeredHalo(ctx, wx + 17, wy + 12, 18, '253, 224, 71', night ? 0.24 : 0.14, 2);
+    }
+  }
+
+  // Heavy Reinforced Blast Front Door (1st floor center)
+  drawBevelPanel(ctx, hx + 86, 196, 44, 48, '#334155', '#64748b', '#0f172a', '#020617');
+  fillR(ctx, hx + 90, 200, 36, 40, '#475569');
+  // Rivets & X-brace steel weld
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(hx + 92, 202);
+  ctx.lineTo(hx + 124, 238);
+  ctx.moveTo(hx + 124, 202);
+  ctx.lineTo(hx + 92, 238);
+  ctx.stroke();
+  fillR(ctx, hx + 118, 220, 4, 4, '#fbbf24'); // lock wheel
+
+  // Side inspection ladder up to rooftop solar garden
+  fillR(ctx, hx + 66, 86, 2, 158, '#475569');
+  fillR(ctx, hx + 76, 86, 2, 158, '#475569');
+  for (let ly = 94; ly < 240; ly += 10) {
+    fillR(ctx, hx + 68, ly, 8, 2, '#94a3b8');
+  }
+
+  // === COURTYARD SNOWY-GRAVEL COMPOUND GROUND (y = 242..360) ===
+  const groundBase = season === 'winter' ? (night ? '#5a708a' : '#cfdce8') : night ? '#333b42' : '#78716c';
+  const groundLight = season === 'winter' ? (night ? '#7a92ad' : '#eef5fc') : night ? '#48525c' : '#a8a29e';
+  fillR(ctx, 0, 242, LANDMARK_W, 118, groundBase);
+  // Textured gravel / packed snow courtyard path
+  for (let i = 0; i < 120; i++) {
+    const gx = Math.floor(hash2d(i, 401) * LANDMARK_W);
+    const gy = 246 + Math.floor(hash2d(i, 409) * 108);
+    fillR(ctx, gx, gy, 4 + (i % 5), 2, i % 2 === 0 ? groundLight : 'rgba(15, 23, 42, 0.16)');
+  }
+  // Wooden boardwalk planks leading to fortress door
+  for (let py = 246; py < 344; py += 9) {
+    drawBevelPanel(ctx, 266, py, 44, 7, '#784826', '#9c6238', '#4a2a14', '#241308');
+  }
+  // Soft warm amber window light spill onto the front courtyard snow/cobbles at sunset/night!
+  if (night || sunset) {
+    const spillFlicker = 0.92 + 0.08 * Math.sin(timeMs * 0.0052);
+    const baseSpillA = (night ? 0.24 : 0.14) * spillFlicker;
+    for (const wx of [hx + 22, hx + 154]) {
+      // Outer soft amber trapezoid spilled diagonally across courtyard snow/cobbles
+      ctx.fillStyle = `rgba(251, 191, 36, ${(baseSpillA * 0.65).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(wx + 2, 242);
+      ctx.lineTo(wx + 32, 242);
+      ctx.lineTo(wx + 50, 294);
+      ctx.lineTo(wx - 16, 294);
+      ctx.closePath();
+      ctx.fill();
+      // Inner brighter hearth-amber light core right below window sill
+      ctx.fillStyle = `rgba(254, 240, 138, ${baseSpillA.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(wx + 6, 242);
+      ctx.lineTo(wx + 28, 242);
+      ctx.lineTo(wx + 39, 276);
+      ctx.lineTo(wx - 5, 276);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle twinkling snow-crystal amber catchlights inside the window light pool
+      for (let c = 0; c < 4; c++) {
+        const cx0 = wx - 4 + c * 13 + Math.sin(c * 2.3) * 3;
+        const cy0 = 250 + (c % 2) * 14;
+        fillR(ctx, cx0, cy0, 2, 1.5, 'rgba(255, 251, 235, 0.55)');
+      }
+    }
+    // Subtle warm floodlight spill on left gravel near steel barricade gate
+    ctx.fillStyle = `rgba(254, 240, 138, ${(night ? 0.14 : 0.08).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(24, 276);
+    ctx.lineTo(64, 276);
+    ctx.lineTo(94, 314);
+    ctx.lineTo(14, 314);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Perimeter barbed/steel fence posts on far right + firewood pile
+  drawBevelPanel(ctx, 552, 250, 62, 24, '#78350f', '#b45309', '#451a03', '#241008');
+  for (let fx = 556; fx < 608; fx += 8) {
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(fx + 3, 258, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(fx + 3, 266, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // === HOTSPOT PROP 1: 🚪 焊死钢铁大门 (Fortified Barricade Gate on Far Left) ===
+  const gateHl = hoveredId === 'gate_barricade';
+  drawBevelPanel(
+    ctx,
+    14,
+    208,
+    54,
+    72,
+    '#334155',
+    gateHl ? '#fef08a' : '#94a3b8',
+    '#0f172a',
+    gateHl ? '#fef08a' : '#020617'
+  );
+  // Yellow-black hazard stripes across steel gate
+  for (let hs = 0; hs < 6; hs++) {
+    fillR(ctx, 18 + hs * 8, 240, 5, 8, hs % 2 === 0 ? '#facc15' : '#0f172a');
+  }
+  // Steel weld bars & mounted floodlight (double-layer fortified steel gate)
+  fillR(ctx, 20, 224, 42, 4, '#64748b');
+  fillR(ctx, 20, 224, 42, 1, '#cbd5e1');
+  fillR(ctx, 20, 260, 42, 4, '#64748b');
+  fillR(ctx, 20, 260, 42, 1, '#cbd5e1');
+  // Subtle metallic specular sheen & Grandpa's fresh weld-seam glints on double-layer gate!
+  const steelSweep = ((timeMs * 0.025) % 44);
+  if (steelSweep < 38) {
+    fillR(ctx, 20 + steelSweep, 224, 4, 2, '#f8fafc');
+    fillR(ctx, 58 - steelSweep, 260, 4, 2, '#f8fafc');
+  }
+  // Occasional crisp warm welding-spark / metallic rivet glints along steel joints
+  const sparkCycle = (timeMs * 0.0018) % 3.2;
+  if (sparkCycle < 0.65) {
+    const sp = sparkCycle / 0.65;
+    const sx0 = 26 + Math.floor((timeMs / 1800) % 3) * 14;
+    const sy0 = Math.floor((timeMs / 1800) % 2) === 0 ? 226 : 262;
+    drawLayeredHalo(ctx, sx0, sy0, 7 * (1 - sp * 0.4), '251, 146, 60', (1 - sp) * 0.55, 2);
+    fillR(ctx, sx0 - 1, sy0 - 1, 2.5, 2.5, '#fffbeb');
+    // 3 tiny flying golden-orange metallic weld sparks
+    for (let k = 0; k < 3; k++) {
+      const ang = -0.5 + k * 0.85;
+      const dist = sp * (9 + k * 3);
+      const px0 = sx0 + Math.cos(ang) * dist;
+      const py0 = sy0 + Math.sin(ang) * dist + sp * sp * 8;
+      fillR(ctx, px0, py0, 1.5, 1.5, k === 1 ? '#fef08a' : '#fb923c');
+    }
+  }
+  fillR(ctx, 36, 202, 10, 6, '#fef08a');
+  if (night || sunset) {
+    drawLayeredHalo(ctx, 41, 205, 22, '254, 240, 138', 0.28, 3);
+  }
+  // Sandbag barricade at base
+  for (let sb = 0; sb < 3; sb++) {
+    drawBevelPanel(ctx, 16 + sb * 16, 274, 16, 8, '#a8916c', '#d6c3a1', '#6b5a40', '#292014');
+  }
+
+  // === HOTSPOT PROP 2: 📦 72小时物资囤积箱 (Canned Food / Water / Medkits) ===
+  const drawSupplyCrates = () => {
+    const crHl = hoveredId === 'supply_crates';
+    // Base large wooden supply crate
+    drawBevelPanel(
+      ctx,
+      116,
+      260,
+      44,
+      30,
+      '#92400e',
+      crHl ? '#fef08a' : '#d97706',
+      '#451a03',
+      crHl ? '#fef08a' : '#241008'
+    );
+    fillR(ctx, 120, 272, 36, 2, '#451a03');
+    // Bottled water blue 6-pack crate beside it
+    drawBevelPanel(ctx, 160, 266, 28, 24, '#0284c7', '#7dd3fc', '#075985', '#0f172a');
+    for (let w = 0; w < 3; w++) {
+      fillR(ctx, 164 + w * 7, 269, 5, 10, '#e0f2fe');
+      fillR(ctx, 165 + w * 7, 267, 3, 2, '#0ea5e9');
+    }
+    // White-red Medical First-Aid Kit stacked on top!
+    drawBevelPanel(ctx, 122, 244, 24, 16, '#f8fafc', '#ffffff', '#cbd5e1', '#1e293b');
+    fillR(ctx, 132, 247, 4, 10, '#ef4444');
+    fillR(ctx, 129, 250, 10, 4, '#ef4444');
+    // Canned food tins stacked next to medkit
+    for (let c = 0; c < 3; c++) {
+      drawBevelPanel(ctx, 148 + c * 6, 251, 6, 9, '#f59e0b', '#fef08a', '#b45309', '#291508');
+    }
+  };
+
+  // === Y-SORTED FORTRESS ACTORS & PROPS ===
+  const drawables: { y: number; draw: () => void }[] = [
+    { y: 288, draw: drawSupplyCrates },
+    {
+      y: 266,
+      draw: () => drawStorybookRift(ctx, 476, 266, timeMs, 'amber', hoveredId === 'story_npc'),
+    },
+    {
+      y: 270,
+      draw: () => drawNPC_GrandpaShiba(ctx, 434, 270, timeMs),
+    },
+    {
+      y: 273,
+      draw: () => drawNPC_LinYue(ctx, 400, 273, timeMs, hoveredId === 'story_npc'),
+    },
+    {
+      y: params.petY,
+      draw: () => {
+        drawWorldPet(ctx, params.petX, params.petY, params.pet, params.petFacing, params.petState, timeMs);
+        if (params.petBubbleText) {
+          drawPetSpeechBubble(ctx, params.petX, params.petY, params.petBubbleText, timeMs, true);
+        }
+      },
+    },
+    {
+      y: params.playerY,
+      draw: () => {
+        drawWorldCharacter(
+          ctx,
+          params.playerX,
+          params.playerY,
+          params.character,
+          params.playerFacing,
+          params.playerMoving,
+          timeMs
+        );
+        if (params.activeEmote) {
+          drawPlayerEmote(ctx, params.playerX, params.playerY, params.activeEmote, timeMs);
+        }
+      },
+    },
+  ];
+  drawables.sort((a, b) => a.y - b.y);
+  for (const d of drawables) d.draw();
+
+  drawSeasonalParticles(ctx, season, skyMode, timeMs);
+}
+
+// ============================================================================
+// 7. Unified Scene Dispatcher
+// ============================================================================
+
+export interface StoryLandmarkRenderParams {
+  landmark: StoryLandmarkZone;
+  timeMs: number;
+  skyMode: SkyMode;
+  season: TownSeason;
+  playerX: number;
+  playerY: number;
+  playerFacing: 'left' | 'right';
+  playerMoving: boolean;
+  character: CharacterConfig;
+  petX: number;
+  petY: number;
+  petFacing: 'left' | 'right';
+  petState: 'idle' | 'walking' | 'sleeping' | 'happy';
+  pet: PetConfig;
+  petBubbleText: string | null;
+  activeEmote: ActivePlayerEmote | null;
+  hoveredId: string | null;
+  gaokaoCleared: boolean;
+}
+
+export function renderStoryLandmarkScene(
+  ctx: CanvasRenderingContext2D,
+  params: StoryLandmarkRenderParams
+): void {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (params.landmark === 'school') {
+    renderSchoolPlaza(ctx, params);
+  } else if (params.landmark === 'zhaosheng') {
+    renderZhaoshengPlaza(ctx, params);
+  } else {
+    renderFortressPlaza(ctx, params);
+  }
+  ctx.restore();
+}

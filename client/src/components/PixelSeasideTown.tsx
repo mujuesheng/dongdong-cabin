@@ -1023,10 +1023,10 @@ export function PixelSeasideTown({
               className="pixel-art block h-full w-full"
               style={{ imageRendering: 'pixelated' }}
             />
-            <div className="pointer-events-none absolute inset-x-0 bottom-5 flex flex-col items-center gap-2 px-4">
-              <div className="stardew-wood pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-2 shadow-2xl">
-                <span className="text-base">{trainSkin === 'k404_express' ? '⚡' : '🚂'}</span>
-                <div className="text-xs font-black text-[#3d2210] md:text-sm">
+            <div className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-1.5 px-2.5 sm:bottom-5 sm:gap-2 sm:px-4">
+              <div className="stardew-wood pointer-events-auto flex max-w-full items-center gap-2 rounded-xl px-2.5 py-1.5 shadow-2xl sm:gap-3 sm:px-4 sm:py-2">
+                <span className="shrink-0 text-sm sm:text-base">{trainSkin === 'k404_express' ? '⚡' : '🚂'}</span>
+                <div className="min-w-0 text-[11px] leading-snug font-black text-[#3d2210] sm:text-xs md:text-sm">
                   {trainSkin === 'k404_express'
                     ? trainCutscene === 'arrival'
                       ? 'K404 星穹幻影专列巡航中 · 正在穿越星海极光驶向潮汐灯塔海滨镇…'
@@ -1046,12 +1046,12 @@ export function PixelSeasideTown({
                       onChangeZone('station');
                     }
                   }}
-                  className="stardew-btn rounded-lg px-2.5 py-1 text-xs font-black whitespace-nowrap"
+                  className="stardew-btn shrink-0 rounded-lg px-2 py-1 text-[11px] font-black whitespace-nowrap sm:px-2.5 sm:text-xs"
                 >
                   {trainCutscene === 'arrival' ? '跳过 ⏭️' : '立即返回 ⏭️'}
                 </button>
               </div>
-              <div className="h-1.5 w-48 overflow-hidden rounded-full bg-black/50">
+              <div className="h-1.5 w-40 overflow-hidden rounded-full bg-black/50 sm:w-48">
                 <div
                   className="h-full rounded-full bg-amber-300 transition-[width] duration-75"
                   style={{ width: `${Math.round(trainProgress * 100)}%` }}
@@ -1064,7 +1064,7 @@ export function PixelSeasideTown({
 
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !trainCutscene && (
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-30 w-[min(92vw,440px)] -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,440px)] -translate-x-1/2">
           <div className="stardew-wood rounded-xl px-3.5 py-2 text-center text-xs font-black text-[#3d2210] shadow-xl">
             {toastMsg}
           </div>
@@ -1081,7 +1081,7 @@ export function PixelSeasideTown({
                 soundEngine.playClick();
                 onOpenMap();
               }}
-              className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
+              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
             >
               <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
               <span>地图</span>
@@ -1094,7 +1094,7 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   onOpenArcade();
                 }}
-                className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
+                className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
               >
                 <span>🕹️</span>
                 <span>游艺厅</span>
@@ -1104,7 +1104,7 @@ export function PixelSeasideTown({
             <button
               type="button"
               onClick={() => handleReturnToStation(true)}
-              className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
+              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
             >
               <TrainFront className="h-3.5 w-3.5 shrink-0 text-sky-800" />
               <span>回车站</span>
@@ -1118,7 +1118,7 @@ export function PixelSeasideTown({
               setMoreMenuOpen((v) => !v);
             }}
             aria-label="展开更多功能"
-            className="stardew-btn inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap"
+            className="stardew-btn inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap"
           >
             {moreMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             <span>更多</span>
@@ -1126,19 +1126,19 @@ export function PixelSeasideTown({
         </div>
 
         <div className="pointer-events-none flex items-center justify-between gap-1.5 px-0.5">
-          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-sky-300/60 bg-[#0d2238]/92 px-2.5 py-0.5 text-[11px] font-black text-amber-200 shadow-sm">
-            <span>🌊 海滨镇</span>
-            <span className="opacity-40">|</span>
-            <span>🍯 {coins}</span>
+          <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-sky-300/60 bg-[#0d2238]/92 px-2.5 py-0.5 text-[11px] font-black text-amber-200 shadow-sm">
+            <span className="truncate">🌊 海滨镇</span>
+            <span className="shrink-0 opacity-40">|</span>
+            <span className="shrink-0">🍯 {coins}</span>
           </div>
-          <div className="pointer-events-auto flex items-center gap-1">
+          <div className="pointer-events-auto flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => {
                 soundEngine.playClick();
                 onCycleSky();
               }}
-              className="stardew-btn inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black"
+              className="stardew-btn inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap"
             >
               {skyMode === 'day' ? (
                 <Sun className="h-3 w-3 text-amber-600" />
@@ -1155,7 +1155,7 @@ export function PixelSeasideTown({
                 soundEngine.playClick();
                 setShowAllTags((v) => !v);
               }}
-              className={`stardew-btn inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black ${
+              className={`stardew-btn inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
                 showAllTags ? 'ring-2 ring-amber-600' : ''
               }`}
             >
@@ -1166,18 +1166,18 @@ export function PixelSeasideTown({
         </div>
       </div>
 
-      {/* ========== DESKTOP COMPACT TOP-LEFT HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
+      {/* ========== DESKTOP COMPACT TOP-LEFT HUD (>= 768px — tuned for zero collision on 768x1024 & 844x390!) ========== */}
+      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:left-2 [@media(max-height:460px)]:py-1">
         <button
           type="button"
           onClick={() => {
             soundEngine.playClick();
             onOpenMap();
           }}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
         >
-          <MapIcon className="h-3.5 w-3.5 text-amber-800" />
-          <span>世界地图</span>
+          <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+          <span><span className="hidden lg:inline">世界</span>地图</span>
         </button>
 
         {onOpenArcade && (
@@ -1187,9 +1187,9 @@ export function PixelSeasideTown({
               soundEngine.playClick();
               onOpenArcade();
             }}
-            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
           >
-            <Gamepad2 className="h-3.5 w-3.5 text-fuchsia-800" />
+            <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-fuchsia-800" />
             <span>游艺厅</span>
           </button>
         )}
@@ -1197,24 +1197,26 @@ export function PixelSeasideTown({
         <button
           type="button"
           onClick={() => handleReturnToStation(true)}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
         >
-          <TrainFront className="h-3.5 w-3.5 text-sky-800" />
-          <span>回森林车站</span>
+          <TrainFront className="h-3.5 w-3.5 shrink-0 text-sky-800" />
+          <span className="hidden lg:inline">回森林车站</span>
+          <span className="lg:hidden">回车站</span>
         </button>
 
         <span
           title={`当前位置 · 称号：${equippedTitleLabel || '海滨旅人'}`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-700/40 bg-[#451a03]/10 px-2 py-1 text-xs font-black whitespace-nowrap text-[#3d2210]"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-700/40 bg-[#451a03]/10 px-2 py-1 text-xs font-black whitespace-nowrap text-[#3d2210] [@media(max-height:460px)]:py-0.5"
         >
-          <span>🌊 潮汐灯塔镇</span>
+          <span className="hidden lg:inline">🌊 潮汐灯塔镇</span>
+          <span className="lg:hidden">🌊 海滨镇</span>
           <span className="opacity-35">|</span>
           <span className="text-amber-900">🍯 {coins}</span>
         </span>
       </div>
 
       {/* ========== DESKTOP COMPACT TOP-RIGHT HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
+      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:py-1">
         <button
           type="button"
           onClick={() => {
@@ -1222,12 +1224,13 @@ export function PixelSeasideTown({
             setShowAllTags((v) => !v);
           }}
           title="显示或隐藏海滨镇互动标签"
-          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black ${
+          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7 ${
             showAllTags ? 'ring-2 ring-amber-600' : ''
           }`}
         >
-          <Compass className="h-3.5 w-3.5 text-amber-800" />
-          <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
+          <Compass className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+          <span className="hidden lg:inline">{showAllTags ? '隐藏标签' : '显示标签'}</span>
+          <span className="lg:hidden">{showAllTags ? '隐标' : '标签'}</span>
         </button>
 
         <button
@@ -1237,7 +1240,7 @@ export function PixelSeasideTown({
             onCycleSky();
           }}
           title="切换晴昼 / 落日 / 星夜天色"
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
+          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
         >
           {skyMode === 'day' ? (
             <Sun className="h-3.5 w-3.5 text-amber-600" />
@@ -1261,7 +1264,7 @@ export function PixelSeasideTown({
             }
           }}
           title={`黑胶点唱机：${bgmStatus.title}`}
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
+          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
         >
           {musicOn ? (
             <Music className="h-3.5 w-3.5 text-emerald-700" />
@@ -1276,7 +1279,7 @@ export function PixelSeasideTown({
             soundEngine.playClick();
             setMoreMenuOpen((v) => !v);
           }}
-          className="stardew-btn inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-black"
+          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap lg:gap-1.5 lg:px-2.5 [@media(max-height:460px)]:h-7"
         >
           {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
           <span>{moreMenuOpen ? '收起' : '更多'}</span>
@@ -1539,8 +1542,8 @@ export function PixelSeasideTown({
             </div>
 
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
-              {/* 3 Interactive Shimmering Tide Pools */}
-              <div className="grid grid-cols-3 gap-2">
+              {/* 3 Interactive Shimmering Tide Pools (1-col tappable cards on narrow phones, 3-col on >= sm) */}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {[
                   { idx: 0, title: '西侧寄居蟹潮池', emoji: '🦀', desc: '礁石微浪 · 沙蟹藏身' },
                   { idx: 1, title: '中央星砂珍珠池', emoji: '🐚', desc: '晶亮潮水 · 珠光闪烁' },
@@ -1559,9 +1562,9 @@ export function PixelSeasideTown({
                           : 'border-sky-700/40 bg-gradient-to-b from-sky-950/90 to-cyan-950/90 text-sky-100 hover:border-amber-300'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-1.5">
                         <span className="text-xl">{pool.emoji}</span>
-                        <span className="rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                        <span className="shrink-0 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap text-amber-200">
                           {isDigging ? '翻找中…' : '点击挖掘'}
                         </span>
                       </div>
@@ -1665,26 +1668,33 @@ export function PixelSeasideTown({
             className="stardew-wood game-no-select flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">🎣</span>
-                <div>
-                  <div className="text-sm font-black text-[#3d2210]">深海灯塔栈桥 · 海钓挑战</div>
-                  <div className="text-[11px] font-bold text-[#7c4d24]">
-                    深海鱼图鉴 {caughtFishSpeciesCount} / {SEASIDE_FISH.length} 种 · 累计渔获 {seasideSave.totalCatches} 条 · 🍯 {coins}
+            <div className="flex items-center justify-between gap-2 border-b-2 border-[#c89454] bg-[#f7e1b5] px-3 py-2.5 sm:px-4">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="shrink-0 text-lg">🎣</span>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-black text-[#3d2210]">深海灯塔栈桥 · 海钓挑战</div>
+                  <div className="truncate text-[11px] font-bold text-[#7c4d24]">
+                    图鉴 {caughtFishSpeciesCount}/{SEASIDE_FISH.length} · 渔获 {seasideSave.totalCatches} · 🍯 {coins}
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
                     setFishTab((t) => (t === 'play' ? 'codex' : 'play'));
                   }}
-                  className="stardew-btn rounded-lg px-2.5 py-1 text-xs font-black"
+                  className="stardew-btn rounded-lg px-2 py-1 text-xs font-black whitespace-nowrap sm:px-2.5"
                 >
-                  {fishTab === 'play' ? `📖 鱼类图鉴 (${caughtFishSpeciesCount}/10)` : '🎣 返回垂钓'}
+                  {fishTab === 'play' ? (
+                    <>
+                      <span className="hidden sm:inline">📖 鱼类图鉴 ({caughtFishSpeciesCount}/10)</span>
+                      <span className="sm:hidden">📖 图鉴 ({caughtFishSpeciesCount}/10)</span>
+                    </>
+                  ) : (
+                    '🎣 返回垂钓'
+                  )}
                 </button>
                 <button
                   type="button"
@@ -1692,7 +1702,7 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     setActivePanel(null);
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -2142,7 +2152,7 @@ export function PixelSeasideTown({
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
               {/* Current Train Skin Status Banner */}
               <div
-                className={`flex items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 ${
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 ${
                   trainSkin === 'k404_express'
                     ? 'border-amber-400/80 bg-gradient-to-r from-[#1c1138] via-[#2b1754] to-[#190f30] text-amber-100'
                     : 'border-sky-600/40 bg-[#eef8ff] text-[#153652]'

@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Sparkles, TrainFront, X } from 'lucide-react';
+import { Sparkles, TrainFront, Volume2, VolumeX, X } from 'lucide-react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
+import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
+import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
+import { worldBgmEngine, type WorldBgmSky, type WorldBgmZone } from '../lib/worldBgm';
 
 const FALLBACK_LOUNGE_PET: PetConfig = {
   name: '小橘',
@@ -51,11 +54,10 @@ interface LoungeHotspotDef {
 }
 
 const LOUNGE_COLLISION: ZoneCollisionMap = {
-  bounds: { x: 34, y: 274, w: 572, h: 72 },
-  blocked: [
-    // Center-left obsidian cocktail table pedestal
-    { x: 222, y: 266, w: 62, h: 18 },
-  ],
+  // Strictly bounded inside the royal crimson-purple velvet carpet runner (x: 42..598, y: 294..350),
+  // cleanly south of gramophone (y<=292), sofa/chair (y<=284), cocktail table & bar stools (y<=299).
+  bounds: { x: 56, y: 300, w: 528, h: 44 },
+  blocked: [],
 };
 
 const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
@@ -70,7 +72,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
     tagX: 58,
     tagY: 168,
     walkX: 90,
-    walkY: 304,
+    walkY: 306,
   },
   {
     id: 'sofa',
@@ -83,7 +85,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
     tagX: 155,
     tagY: 188,
     walkX: 156,
-    walkY: 294,
+    walkY: 302,
   },
   {
     id: 'chair',
@@ -96,7 +98,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
     tagX: 362,
     tagY: 194,
     walkX: 362,
-    walkY: 294,
+    walkY: 302,
   },
   {
     id: 'bar',
@@ -109,7 +111,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
     tagX: 518,
     tagY: 132,
     walkX: 486,
-    walkY: 310,
+    walkY: 312,
   },
   {
     id: 'window',
@@ -122,7 +124,7 @@ const LOUNGE_HOTSPOTS: readonly LoungeHotspotDef[] = [
     tagX: 320,
     tagY: 108,
     walkX: 300,
-    walkY: 296,
+    walkY: 304,
   },
 ];
 
@@ -1050,12 +1052,16 @@ export function K404LuxuryLoungeModal({
   const [nearbySpotId, setNearbySpotId] = useState<LoungeHotspotDef['id'] | null>(null);
   const [seatedSpot, setSeatedSpot] = useState<LoungeSeatId>(null);
   const [loungeToast, setLoungeToast] = useState<string | null>(null);
+  const [loungeMuted, setLoungeMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
 
   const windowModeRef = useRef<WindowSceneMode>(windowMode);
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
   const activeDrinkRef = useRef<LoungeDrinkDef | null>(activeDrink);
   const celebrateUntilRef = useRef<number>(0);
+  const loungePlayerRef = useRef<StudioAudioPlayer | null>(null);
+  const travelingOutRef = useRef<boolean>(false);
+  const prevWorldBgmRef = useRef<{ zone: WorldBgmZone; sky: WorldBgmSky } | null>(null);
 
   // Free walkable movement, A* path queue, pet follow & pending interaction refs
   const actorRef = useRef<LoungeActorState>({
@@ -1129,6 +1135,7 @@ export function K404LuxuryLoungeModal({
       const a = actorRef.current;
       if (spot.id === 'gramophone') {
         soundEngine.playSecretUnlock();
+        loungePlayerRef.current?.unlock();
         a.gramophoneBoostUntil = performance.now() + 4500;
         celebrateUntilRef.current = performance.now() + 900;
         koiRef.current?.burst(0.14, 0.55, '#fef08a', { count: 20 });
@@ -1194,6 +1201,59 @@ export function K404LuxuryLoungeModal({
     soundEngine.playClick();
   }, []);
 
+  // Seamless Lounge Jazz BGM handoff (pauses worldBgmEngine while open, cleans up on close/unmount!)
+  useEffect(() => {
+    if (!open) return;
+    travelingOutRef.current = false;
+    const status = worldBgmEngine.getStatus();
+    const resumeZone: WorldBgmZone = status.zone ?? currentZone ?? 'station';
+    prevWorldBgmRef.current = { zone: resumeZone, sky: status.sky };
+    setLoungeMuted(status.muted);
+
+    // Stop outdoor/station/seaside BGM so two tracks never play simultaneously
+    worldBgmEngine.stop(0.3);
+
+    if (!loungePlayerRef.current) {
+      loungePlayerRef.current = new StudioAudioPlayer({
+        volume: worldBgmEngine.getVolume(),
+        volumeCeiling: 0.72,
+        muted: status.muted,
+      });
+    }
+    const player = loungePlayerRef.current;
+    player.setVolume(worldBgmEngine.getVolume(), 0.12);
+    player.setMuted(status.muted, 0.12);
+    const loungeTrack = STUDIO_WORLD_TRACKS.loft;
+    player.play(
+      {
+        id: 'k404-lounge-jazz',
+        primaryUrl: loungeTrack.localPath,
+        fallbackUrl: loungeTrack.remoteUrl,
+      },
+      0.6
+    );
+
+    return () => {
+      player.stop(0.25);
+      const prev = prevWorldBgmRef.current;
+      prevWorldBgmRef.current = null;
+      if (!travelingOutRef.current && prev && !worldBgmEngine.getStatus().muted) {
+        worldBgmEngine.playZone(prev.zone, prev.sky);
+      }
+    };
+  }, [open, currentZone]);
+
+  const handleToggleLoungeMute = useCallback(() => {
+    const nextMuted = !loungeMuted;
+    setLoungeMuted(nextMuted);
+    worldBgmEngine.setMuted(nextMuted);
+    const player = loungePlayerRef.current;
+    if (player) {
+      if (!nextMuted) player.unlock();
+      player.setMuted(nextMuted, 0.12);
+    }
+  }, [loungeMuted]);
+
   // Reset character cleanly when opening & bind WASD / Arrows / E / Escape
   useEffect(() => {
     if (!open) return;
@@ -1202,7 +1262,13 @@ export function K404LuxuryLoungeModal({
     pathQueueRef.current = [];
     pendingSpotRef.current = null;
     actorRef.current.seated = null;
+    actorRef.current.x = Math.max(56, Math.min(584, actorRef.current.x));
+    actorRef.current.y = Math.max(300, Math.min(344, actorRef.current.y));
     setSeatedSpot(null);
+
+    const clearHeldKeys = () => {
+      keysRef.current.clear();
+    };
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -1249,9 +1315,16 @@ export function K404LuxuryLoungeModal({
 
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', clearHeldKeys);
+    window.addEventListener('pointerup', clearHeldKeys);
+    window.addEventListener('pointercancel', clearHeldKeys);
     return () => {
+      keysRef.current.clear();
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('blur', clearHeldKeys);
+      window.removeEventListener('pointerup', clearHeldKeys);
+      window.removeEventListener('pointercancel', clearHeldKeys);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
   }, [open, onClose]);
@@ -1323,15 +1396,18 @@ export function K404LuxuryLoungeModal({
       }
 
       // 2. Companion Pet smooth follow on velvet carpet
-      const targetPetX = a.seated === 'sofa' ? 196 : a.seated === 'chair' ? 324 : a.x + (a.facing === 'right' ? -30 : 30);
-      const targetPetY = a.seated ? 304 : Math.max(284, Math.min(342, a.y + 4));
+      const targetPetX = Math.max(
+        56,
+        Math.min(584, a.seated === 'sofa' ? 196 : a.seated === 'chair' ? 324 : a.x + (a.facing === 'right' ? -30 : 30))
+      );
+      const targetPetY = a.seated ? 310 : Math.max(300, Math.min(344, a.y + 4));
       const pdx = targetPetX - a.petX;
       const pdy = targetPetY - a.petY;
       const pdist = Math.hypot(pdx, pdy);
       if (pdist > 8) {
         const pStep = Math.min(pdist, 98 * dt);
-        a.petX = Math.max(38, Math.min(602, a.petX + (pdx / pdist) * pStep));
-        a.petY = Math.max(280, Math.min(344, a.petY + (pdy / pdist) * pStep));
+        a.petX = Math.max(56, Math.min(584, a.petX + (pdx / pdist) * pStep));
+        a.petY = Math.max(300, Math.min(344, a.petY + (pdy / pdist) * pStep));
         a.petFacing = pdx < 0 ? 'left' : 'right';
         a.petState = 'walking';
       } else {
@@ -1460,6 +1536,15 @@ export function K404LuxuryLoungeModal({
             <span className="rounded-lg border border-amber-400/40 bg-amber-950/70 px-2.5 py-1 text-xs font-black text-amber-200">
               🍯 {coins}
             </span>
+            <button
+              type="button"
+              onClick={handleToggleLoungeMute}
+              aria-label={loungeMuted ? '开启留声机爵士配乐' : '静音留声机配乐'}
+              title={loungeMuted ? '开启留声机爵士配乐' : '静音留声机配乐'}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300/40 bg-[#2b1a4d] text-amber-100 transition hover:bg-[#3c246b]"
+            >
+              {loungeMuted ? <VolumeX className="h-4 w-4 text-purple-300" /> : <Volume2 className="h-4 w-4 text-amber-300" />}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -1618,7 +1703,7 @@ export function K404LuxuryLoungeModal({
                     onPointerUp={() => holdMove('a', false)}
                     onPointerLeave={() => holdMove('a', false)}
                     onPointerCancel={() => holdMove('a', false)}
-                    className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    className="flex h-8 w-9 touch-none items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
                     aria-label="向左走"
                   >
                     ◀
@@ -1629,7 +1714,7 @@ export function K404LuxuryLoungeModal({
                     onPointerUp={() => holdMove('w', false)}
                     onPointerLeave={() => holdMove('w', false)}
                     onPointerCancel={() => holdMove('w', false)}
-                    className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    className="flex h-8 w-9 touch-none items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
                     aria-label="向上走"
                   >
                     ▲
@@ -1640,7 +1725,7 @@ export function K404LuxuryLoungeModal({
                     onPointerUp={() => holdMove('s', false)}
                     onPointerLeave={() => holdMove('s', false)}
                     onPointerCancel={() => holdMove('s', false)}
-                    className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    className="flex h-8 w-9 touch-none items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
                     aria-label="向下走"
                   >
                     ▼
@@ -1651,7 +1736,7 @@ export function K404LuxuryLoungeModal({
                     onPointerUp={() => holdMove('d', false)}
                     onPointerLeave={() => holdMove('d', false)}
                     onPointerCancel={() => holdMove('d', false)}
-                    className="flex h-8 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
+                    className="flex h-8 w-9 touch-none items-center justify-center rounded-lg border border-amber-400/45 bg-[#261647] text-xs font-black text-amber-100 active:bg-amber-500/30"
                     aria-label="向右走"
                   >
                     ▶
@@ -1802,6 +1887,8 @@ export function K404LuxuryLoungeModal({
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
+                        travelingOutRef.current = true;
+                        loungePlayerRef.current?.stop(0.2);
                         onTravelTo('seaside');
                       }}
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-cyan-300/70 bg-gradient-to-b from-cyan-500/85 to-blue-700/90 px-3 py-2 text-xs font-black text-white shadow-md transition hover:brightness-110 active:scale-95"
@@ -1815,6 +1902,8 @@ export function K404LuxuryLoungeModal({
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
+                        travelingOutRef.current = true;
+                        loungePlayerRef.current?.stop(0.2);
                         onTravelTo('station');
                       }}
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-300/70 bg-gradient-to-b from-amber-400 to-amber-600 px-3 py-2 text-xs font-black text-[#261103] shadow-md transition hover:brightness-105 active:scale-95"

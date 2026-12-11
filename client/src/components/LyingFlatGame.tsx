@@ -421,6 +421,10 @@ export function LyingFlatGame({
   const [shopTab, setShopTab] = useState<'perks' | 'skins'>('perks');
   const [codexOpen, setCodexOpen] = useState(false);
   const [codexTab, setCodexTab] = useState<'buildings' | 'progression' | 'hunter'>('buildings');
+  const shopOpenRef = useRef(shopOpen);
+  shopOpenRef.current = shopOpen;
+  const codexOpenRef = useRef(codexOpen);
+  codexOpenRef.current = codexOpen;
   const [mode, setMode] = useState<LyingFlatMode>('classic');
   const [selectedMapId, setSelectedMapId] = useState<DormMapId>('classic_dorm');
   const selectedMapIdRef = useRef<DormMapId>('classic_dorm');
@@ -3244,6 +3248,24 @@ export function LyingFlatGame({
   // Keyboard Listeners (WASD movement/pan + 1/2/3 defender shortcuts + C recenter + Space quick-sleep + Hunter Q/E/R/Space)
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (codexOpenRef.current) {
+          setCodexOpen(false);
+          return;
+        }
+        if (shopOpenRef.current) {
+          setShopOpen(false);
+          return;
+        }
+        if (simRef.current.selectedTile) {
+          simRef.current.selectedTile = null;
+          syncHudNow();
+          return;
+        }
+      }
+      if (shopOpenRef.current || codexOpenRef.current) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -4843,9 +4865,9 @@ export function LyingFlatGame({
 
         {/* Victory / Defeat Overlay */}
         {(hud.phase === 'victory' || hud.phase === 'defeat') && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs">
+          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-2.5 backdrop-blur-xs sm:p-4">
             <div
-              className={`w-full max-w-md rounded-2xl border-2 bg-slate-950/95 p-6 text-center shadow-2xl ${
+              className={`my-auto max-h-[calc(100dvh-16px)] w-full max-w-md overflow-y-auto rounded-2xl border-2 bg-slate-950/95 p-4 text-center shadow-2xl sm:p-6 ${
                 isHunterMode ? 'border-rose-400/75' : 'border-amber-300/70'
               }`}
             >
@@ -4911,11 +4933,11 @@ export function LyingFlatGame({
         {/* 🍯 Honey Coin Permanent Shop & Dormitory Skins Modal */}
         {shopOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040e]/82 p-3 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040e]/82 p-2 backdrop-blur-xs sm:p-3"
             onClick={() => setShopOpen(false)}
           >
             <div
-              className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#1a1228] via-[#120d1f] to-[#0a0814] text-slate-100 shadow-[0_0_54px_rgba(251,191,36,0.32)]"
+              className="flex max-h-[calc(100dvh-16px)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#1a1228] via-[#120d1f] to-[#0a0814] text-slate-100 shadow-[0_0_54px_rgba(251,191,36,0.32)]"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
@@ -5157,11 +5179,11 @@ export function LyingFlatGame({
         {/* 📖 Interactive Dormitory Buildings & Dream Hunter Encyclopedia Modal */}
         {codexOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#05030e]/82 p-3 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#05030e]/82 p-2 backdrop-blur-xs sm:p-3"
             onClick={() => setCodexOpen(false)}
           >
             <div
-              className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-violet-400/75 bg-gradient-to-b from-[#130d26] via-[#0e0a1d] to-[#0a0817] text-slate-100 shadow-[0_0_54px_rgba(139,92,246,0.42)]"
+              className="flex max-h-[calc(100dvh-16px)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-violet-400/75 bg-gradient-to-b from-[#130d26] via-[#0e0a1d] to-[#0a0817] text-slate-100 shadow-[0_0_54px_rgba(139,92,246,0.42)]"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}

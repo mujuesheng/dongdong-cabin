@@ -23,6 +23,8 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import { addTownHoneyCoins } from '../lib/townEconomy';
+import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
+import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import {
   IMPOSTOR_QUESTIONS,
   LUGGAGE_CRATES,
@@ -459,10 +461,10 @@ export function MidnightTrainGame({
   const [endingCoinsEarned, setEndingCoinsEarned] = useState(0);
   const [endingNewlyUnlockedRailway, setEndingNewlyUnlockedRailway] = useState(false);
 
-  // Audio state
+  // Audio state (StudioAudioPlayer with automatic BASE_URL & remote fallback, zero duplicate <audio> tags)
   const [muted, setMuted] = useState(false);
   const foleyRef = useRef<TrainFoleyEngine | null>(null);
-  const bgmRef = useRef<HTMLAudioElement | null>(null);
+  const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & Engine Refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -470,6 +472,8 @@ export function MidnightTrainGame({
   const loopRef = useRef<LiveLoopState>(createInitialLoopState(0, 100));
   const toastCounterRef = useRef(0);
   const toastTimeoutRef = useRef<number | null>(null);
+  const sanZeroTimeoutRef = useRef<number | null>(null);
+  const impostorTimeoutRef = useRef<number | null>(null);
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
   const dialogOpenRef = useRef(false);
@@ -479,31 +483,68 @@ export function MidnightTrainGame({
   const collectedNotesRef = useRef<string[]>(collectedNotes);
   collectedNotesRef.current = collectedNotes;
 
+  const clearScheduledTimers = useCallback(() => {
+    if (toastTimeoutRef.current !== null) {
+      window.clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = null;
+    }
+    if (sanZeroTimeoutRef.current !== null) {
+      window.clearTimeout(sanZeroTimeoutRef.current);
+      sanZeroTimeoutRef.current = null;
+    }
+    if (impostorTimeoutRef.current !== null) {
+      window.clearTimeout(impostorTimeoutRef.current);
+      impostorTimeoutRef.current = null;
+    }
+  }, []);
+
+  const handleExitTrain = useCallback(
+    (targetZone: WorldZone) => {
+      clearScheduledTimers();
+      bgmPlayerRef.current?.stop(0.18);
+      onExitToWorld(targetZone);
+    },
+    [clearScheduledTimers, onExitToWorld]
+  );
+
   useEffect(() => {
     const engine = new TrainFoleyEngine();
     foleyRef.current = engine;
+    const player = new StudioAudioPlayer({
+      volume: 0.42,
+      volumeCeiling: 0.72,
+      muted: false,
+    });
+    bgmPlayerRef.current = player;
     return () => {
+      clearScheduledTimers();
+      player.stop(0.18);
+      bgmPlayerRef.current = null;
       engine.dispose();
       foleyRef.current = null;
-      if (toastTimeoutRef.current !== null) {
-        window.clearTimeout(toastTimeoutRef.current);
-      }
     };
-  }, []);
+  }, [clearScheduledTimers]);
 
   useEffect(() => {
     if (foleyRef.current) {
       foleyRef.current.muted = muted;
     }
-    const bgm = bgmRef.current;
-    if (bgm) {
-      bgm.muted = muted;
-      if (!muted && phase === 'playing') {
-        bgm.volume = 0.34;
-        void bgm.play().catch(() => {});
-      } else {
-        bgm.pause();
-      }
+    const player = bgmPlayerRef.current;
+    if (!player) return;
+    player.setMuted(muted, 0.15);
+    if (phase === 'playing') {
+      if (!muted) player.unlock();
+      const trainTrack = STUDIO_WORLD_TRACKS.train;
+      player.play(
+        {
+          id: 'k404-midnight-train',
+          primaryUrl: trainTrack.localPath,
+          fallbackUrl: trainTrack.remoteUrl,
+        },
+        0.55
+      );
+    } else {
+      player.stop(0.3);
     }
   }, [muted, phase]);
 
@@ -620,7 +661,11 @@ export function MidnightTrainGame({
         if (reason) pushToast(`${reason}（SAN ${delta}）`, 'warn', 3800);
         if (next <= 0) {
           pushToast('🕯️ 理智彻底沦陷于午夜迷雾，车票姓名正在改写为 404……', 'warn', 3200);
-          window.setTimeout(() => {
+          if (sanZeroTimeoutRef.current !== null) {
+            window.clearTimeout(sanZeroTimeoutRef.current);
+          }
+          sanZeroTimeoutRef.current = window.setTimeout(() => {
+            sanZeroTimeoutRef.current = null;
             if (phaseRef.current === 'playing') {
               finalizeEnding('passenger404');
             }
@@ -637,6 +682,10 @@ export function MidnightTrainGame({
 
   const enterCarriage = useCallback(
     (nextIndex: number, keepSan?: number, saveCheckpointFlag = true) => {
+      if (impostorTimeoutRef.current !== null) {
+        window.clearTimeout(impostorTimeoutRef.current);
+        impostorTimeoutRef.current = null;
+      }
       const clamped = Math.max(0, Math.min(5, nextIndex));
       const curSan = keepSan ?? loopRef.current.san;
       const fresh = createInitialLoopState(clamped, curSan);
@@ -670,6 +719,7 @@ export function MidnightTrainGame({
 
   const startRun = useCallback(
     (fromCheckpoint: boolean) => {
+      clearScheduledTimers();
       const current = loadAnomalyTrainSave();
       const startIdx = fromCheckpoint ? current.checkpointCarriage : 0;
       if (!fromCheckpoint) {
@@ -689,12 +739,11 @@ export function MidnightTrainGame({
       setPhase('playing');
       enterCarriage(startIdx, 100, false);
 
-      if (!muted && bgmRef.current) {
-        bgmRef.current.volume = 0.34;
-        void bgmRef.current.play().catch(() => {});
+      if (!muted) {
+        bgmPlayerRef.current?.unlock();
       }
     },
-    [enterCarriage, muted]
+    [clearScheduledTimers, enterCarriage, muted]
   );
 
   const unlockCurrentDoor = useCallback(
@@ -1417,7 +1466,11 @@ export function MidnightTrainGame({
       }
 
       const nextStep = impostorStep + 1;
-      window.setTimeout(() => {
+      if (impostorTimeoutRef.current !== null) {
+        window.clearTimeout(impostorTimeoutRef.current);
+      }
+      impostorTimeoutRef.current = window.setTimeout(() => {
+        impostorTimeoutRef.current = null;
         if (phaseRef.current !== 'playing') return;
         if (loopRef.current.san <= 0) {
           setImpostorStep(null);
@@ -1449,19 +1502,35 @@ export function MidnightTrainGame({
   );
 
   // ============================================================================
-  // Keyboard Controls
+  // Keyboard Controls (Global Escape modal close + Playing movement/actions)
   // ============================================================================
 
   useEffect(() => {
-    if (phase !== 'playing') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setActiveDialog(null);
-        setShowManual(false);
-        setShowArchive(false);
-        setShowEndingsModal(false);
+        if (showManual) {
+          setShowManual(false);
+          return;
+        }
+        if (showArchive) {
+          setShowArchive(false);
+          return;
+        }
+        if (showEndingsModal) {
+          setShowEndingsModal(false);
+          return;
+        }
+        if (activeDialog) {
+          setActiveDialog(null);
+          return;
+        }
+        if (impostorStep !== null && !impostorFeedback) {
+          setImpostorStep(null);
+          return;
+        }
         return;
       }
+      if (phase !== 'playing') return;
       if (e.key === 'Tab') {
         e.preventDefault();
         setShowManual((v) => !v);
@@ -1522,7 +1591,7 @@ export function MidnightTrainGame({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [interactWithHotspot, phase]);
+  }, [activeDialog, impostorFeedback, impostorStep, interactWithHotspot, phase, showArchive, showEndingsModal, showManual]);
 
   // ============================================================================
   // Main 60FPS Simulation & Canvas Render Loop
@@ -1949,8 +2018,14 @@ export function MidnightTrainGame({
   const renderManualModal = () => {
     if (!showManual) return null;
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs">
-        <div className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-amber-500/60 bg-slate-950 text-amber-50 shadow-2xl">
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
+        onClick={() => setShowManual(false)}
+      >
+        <div
+          className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-amber-500/60 bg-slate-950 text-amber-50 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-amber-500/30 bg-slate-900/95 px-3 py-2">
             <div className="flex items-center gap-2">
@@ -2122,8 +2197,14 @@ export function MidnightTrainGame({
       禁忌: 'bg-rose-900/80 text-rose-200 border-rose-500/50',
     };
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs">
-        <div className="flex max-h-[calc(100dvh-16px)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border-2 border-teal-500/50 bg-slate-950 text-slate-100 shadow-2xl">
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
+        onClick={() => setShowArchive(false)}
+      >
+        <div
+          className="flex max-h-[calc(100dvh-16px)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border-2 border-teal-500/50 bg-slate-950 text-slate-100 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-3 py-2">
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-teal-400" />
@@ -2183,8 +2264,14 @@ export function MidnightTrainGame({
     if (!showEndingsModal) return null;
     const endingOrder: TrainEndingId[] = ['dawn', 'conductor', 'passenger404'];
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs">
-        <div className="flex max-h-[calc(100dvh-16px)] w-full max-w-xl flex-col overflow-hidden rounded-xl border-2 border-amber-500/50 bg-slate-950 text-slate-100 shadow-2xl">
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
+        onClick={() => setShowEndingsModal(false)}
+      >
+        <div
+          className="flex max-h-[calc(100dvh-16px)] w-full max-w-xl flex-col overflow-hidden rounded-xl border-2 border-amber-500/50 bg-slate-950 text-slate-100 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-3 py-2">
             <div className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-amber-400" />
@@ -2255,7 +2342,6 @@ export function MidnightTrainGame({
   if (phase === 'lobby') {
     return (
       <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#0d1924] to-slate-950 p-2 text-slate-100">
-        <audio ref={bgmRef} src="./music/train.mp3" loop preload="none" />
         <KoiParticleOverlay ref={koiRef} />
 
         <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-amber-500/40 bg-slate-950/90 p-3.5 shadow-2xl sm:p-5">
@@ -2298,7 +2384,7 @@ export function MidnightTrainGame({
                 <span>✨ 森林铁道已净化！你已解锁【潮汐灯塔海滨镇】直达专列（最高通关 SAN：{save.bestSan}）</span>
                 <button
                   type="button"
-                  onClick={() => onExitToWorld('seaside')}
+                  onClick={() => handleExitTrain('seaside')}
                   className="rounded-md bg-sky-500 px-2.5 py-1 font-bold text-slate-950 hover:bg-sky-400"
                 >
                   🌊 乘专列前往海滨镇 →
@@ -2353,7 +2439,7 @@ export function MidnightTrainGame({
 
             <button
               type="button"
-              onClick={() => onExitToWorld('station')}
+              onClick={() => handleExitTrain('station')}
               className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
             >
               🚉 返回森林车站
@@ -2361,7 +2447,7 @@ export function MidnightTrainGame({
 
             <button
               type="button"
-              onClick={() => onExitToWorld('living')}
+              onClick={() => handleExitTrain('living')}
               className="flex items-center justify-center gap-2 rounded-xl border border-emerald-600/50 bg-emerald-950/70 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-900/80"
             >
               <Home className="h-4 w-4" />
@@ -2397,7 +2483,6 @@ export function MidnightTrainGame({
     const isGood = currentEnding.unlocksRailway;
     return (
       <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#161428] to-slate-950 p-2 text-slate-100">
-        <audio ref={bgmRef} src="./music/train.mp3" loop preload="none" />
         <KoiParticleOverlay ref={koiRef} />
 
         <div
@@ -2471,7 +2556,7 @@ export function MidnightTrainGame({
               </div>
               <button
                 type="button"
-                onClick={() => onExitToWorld('seaside')}
+                onClick={() => handleExitTrain('seaside')}
                 className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-teal-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
               >
                 🌊 乘破晓专列前往海滨镇 →
@@ -2495,14 +2580,14 @@ export function MidnightTrainGame({
             </button>
             <button
               type="button"
-              onClick={() => onExitToWorld('station')}
+              onClick={() => handleExitTrain('station')}
               className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
             >
               🚉 返回森林车站
             </button>
             <button
               type="button"
-              onClick={() => onExitToWorld('living')}
+              onClick={() => handleExitTrain('living')}
               className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-600/50 bg-emerald-950/80 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-900"
             >
               <Home className="h-3.5 w-3.5" />
@@ -2523,11 +2608,10 @@ export function MidnightTrainGame({
 
   return (
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
-      <audio ref={bgmRef} src="./music/train.mp3" loop preload="none" />
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* TOP SLIM HUD (Mobile Landscape Safe) */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2 py-1.5 text-[11px] sm:px-3">
+      {/* TOP SLIM HUD (Mobile Landscape 844x390 & Tablet 768x1024 Safe) */}
+      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
         {/* Left: Carriage & Objective */}
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0 rounded-md border border-emerald-500/50 bg-emerald-950 px-2 py-0.5 font-black text-emerald-200">
@@ -2605,7 +2689,13 @@ export function MidnightTrainGame({
           </button>
           <button
             type="button"
-            onClick={() => setPhase('lobby')}
+            onClick={() => {
+              clearScheduledTimers();
+              setActiveDialog(null);
+              setImpostorStep(null);
+              setImpostorFeedback(null);
+              setPhase('lobby');
+            }}
             className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
           >
             返回
@@ -2613,9 +2703,9 @@ export function MidnightTrainGame({
         </div>
       </header>
 
-      {/* MAIN VIEWPORT CANVAS AREA */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center bg-[#06090f] px-1 py-1">
-        {/* Crisp 16:9 Pixel Canvas */}
+      {/* MAIN VIEWPORT CANVAS AREA (Responsive 16:9 fit on 844x390 landscape, 768x1024 tablet & desktop) */}
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#06090f] px-1 py-1">
+        {/* Crisp 16:9 Pixel Canvas with exact getBoundingClientRect() hit coordinates */}
         <div className="relative flex h-full w-full items-center justify-center">
           <canvas
             ref={canvasRef}
@@ -2626,7 +2716,7 @@ export function MidnightTrainGame({
               loopRef.current.hoveredHotspotId = null;
             }}
             onClick={handleCanvasClick}
-            className="aspect-video max-h-full max-w-full cursor-pointer rounded-lg border border-slate-800 shadow-2xl"
+            className="aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-96px)*16/9))] max-w-full cursor-pointer rounded-lg border border-slate-800 shadow-2xl"
             style={{ imageRendering: 'pixelated' }}
           />
         </div>
@@ -2695,7 +2785,7 @@ export function MidnightTrainGame({
       </main>
 
       {/* COMPACT BOTTOM CONTROLS BAR (Desktop Hints + Mobile Touch Strip) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/95 px-2 py-1.5 sm:px-3">
+      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/95 px-2 py-1.5 sm:px-3 [@media(max-height:460px)]:py-1">
         {/* Movement Touch Buttons */}
         <div className="flex items-center gap-1.5">
           <button
@@ -2714,7 +2804,7 @@ export function MidnightTrainGame({
             onPointerCancel={() => {
               loopRef.current.keyLeft = false;
             }}
-            className="flex h-9 w-11 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sm font-black text-slate-100 active:border-amber-400 active:bg-slate-800"
+            className="flex h-9 w-11 touch-none items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sm font-black text-slate-100 active:border-amber-400 active:bg-slate-800 [@media(max-height:460px)]:h-8"
             aria-label="向左移动"
           >
             ◀
@@ -2735,7 +2825,7 @@ export function MidnightTrainGame({
             onPointerCancel={() => {
               loopRef.current.keyRight = false;
             }}
-            className="flex h-9 w-11 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sm font-black text-slate-100 active:border-amber-400 active:bg-slate-800"
+            className="flex h-9 w-11 touch-none items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-sm font-black text-slate-100 active:border-amber-400 active:bg-slate-800 [@media(max-height:460px)]:h-8"
             aria-label="向右移动"
           >
             ▶
@@ -2798,7 +2888,7 @@ export function MidnightTrainGame({
               loopRef.current.holdHide = false;
               setIsHoldingHide(false);
             }}
-            className={`flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold ${
+            className={`flex h-9 touch-none items-center gap-1 rounded-lg border px-2.5 text-xs font-bold [@media(max-height:460px)]:h-8 ${
               isHoldingHide
                 ? 'border-emerald-400 bg-emerald-600 text-slate-950'
                 : 'border-indigo-500/60 bg-indigo-950/80 text-indigo-200'
@@ -2812,8 +2902,14 @@ export function MidnightTrainGame({
 
       {/* INTERACTIVE HOTSPOT / CHOICE DIALOG */}
       {activeDialog && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-2 backdrop-blur-xs">
-          <div className="max-h-[calc(100dvh-16px)] w-full max-w-lg overflow-y-auto rounded-xl border-2 border-amber-500/55 bg-slate-950 p-3.5 text-slate-100 shadow-2xl">
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-2 backdrop-blur-xs"
+          onClick={() => setActiveDialog(null)}
+        >
+          <div
+            className="max-h-[calc(100dvh-16px)] w-full max-w-lg overflow-y-auto rounded-xl border-2 border-amber-500/55 bg-slate-950 p-3.5 text-slate-100 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2">
               <div className="flex items-center gap-2">
                 <span className="text-xl">{activeDialog.emoji}</span>
@@ -2893,14 +2989,26 @@ export function MidnightTrainGame({
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowManual(true)}
-                className="flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/70 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-900"
-              >
-                <ScrollText className="h-3.5 w-3.5" />
-                翻查手册
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowManual(true)}
+                  className="flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/70 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-900"
+                >
+                  <ScrollText className="h-3.5 w-3.5" />
+                  翻查手册
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(impostorFeedback)}
+                  onClick={() => setImpostorStep(null)}
+                  title="暂退查证车厢线索"
+                  aria-label="暂退对质"
+                  className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-400 hover:text-white disabled:opacity-40"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <p className="mt-3 rounded-lg border border-slate-800 bg-slate-900/85 p-3 text-xs leading-relaxed text-amber-50 sm:text-sm">

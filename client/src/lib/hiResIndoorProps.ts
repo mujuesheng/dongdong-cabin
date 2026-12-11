@@ -1,4 +1,21 @@
 import { bevelRect, hash2d, px, rect, shadeHex } from './pixelRenderer';
+import { loadStoryTheaterSave, type StoryBookId } from './storyTheaterTypes';
+
+let cachedStoryCleared: StoryBookId[] = [];
+let cachedStoryAtMs = -9999;
+
+function getClearedStoryBooksCached(): StoryBookId[] {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - cachedStoryAtMs > 1200) {
+    cachedStoryAtMs = now;
+    try {
+      cachedStoryCleared = loadStoryTheaterSave().clearedBooks;
+    } catch {
+      cachedStoryCleared = [];
+    }
+  }
+  return cachedStoryCleared;
+}
 
 const HIRES_W = 1280;
 const HIRES_H = 720;
@@ -2382,6 +2399,62 @@ function drawTrophyVelvetCabinet(
   drawPixelEllipse(ctx, x + w / 2, y - 9, 11, 5, '#facc15');
   px(ctx, x + w / 2 - 2, y - 10, '#ffffff');
   px(ctx, x + w / 2, y - 9, '#dc2626');
+
+  // --- LIVE STORY DUNGEON TROPHY PEDESTALS ON CABINET CORNICE (Zero shadowBlur!) ---
+  {
+    const cleared = getClearedStoryBooksCached();
+    const hasGaokao = cleared.includes('gaokao');
+    const hasZhenjia = cleared.includes('zhenjiaqianjin');
+    const hasMoshi = cleared.includes('moshi');
+    const tw = 0.5 + 0.5 * Math.sin(timeMs / 360);
+
+    // Left Cornice Pedestal: 🏅 723分反杀状元匾 (《重启高三》)
+    const lx = x + 32;
+    const ly = y - 2;
+    bevelRect(ctx, lx - 18, ly - 5, 36, 6, '#3b1e0a', '#1c0f07');
+    if (hasGaokao) {
+      drawPixelEllipse(ctx, lx, ly - 16, 22, 12, '#fde047', 0.16 + tw * 0.08);
+      bevelRect(ctx, lx - 16, ly - 24, 32, 18, '#7f1d1d', '#eab308');
+      rect(ctx, lx - 14, ly - 22, 28, 14, '#991b1b');
+      rect(ctx, lx - 10, ly - 18, 20, 4, '#fef08a');
+      rect(ctx, lx - 6, ly - 12, 12, 3, '#fde047');
+      if (tw > 0.55) drawSparkle4(ctx, lx - 13, ly - 22, 3, '#fde047', '#ffffff', tw);
+    } else {
+      bevelRect(ctx, lx - 14, ly - 20, 28, 14, '#292524', '#44403c');
+      rect(ctx, lx - 8, ly - 15, 16, 3, '#57534e');
+    }
+
+    // Center Pediment Crown Pedestal: 👑 昭盛控股金印 (《真假千金》)
+    const cx = x + w / 2;
+    const cy = y - 20;
+    if (hasZhenjia) {
+      drawPixelEllipse(ctx, cx, cy - 12, 20, 14, '#c084fc', 0.18 + tw * 0.08);
+      bevelRect(ctx, cx - 12, cy - 12, 24, 12, '#ca8a04', '#78350f');
+      rect(ctx, cx - 10, cy - 10, 20, 8, '#facc15');
+      rect(ctx, cx - 6, cy - 18, 12, 6, '#fef08a');
+      rect(ctx, cx - 3, cy - 22, 6, 4, '#a855f7'); // Amethyst finial
+      px(ctx, cx - 1, cy - 21, '#ffffff');
+      if (tw > 0.5) drawSparkle4(ctx, cx + 10, cy - 18, 3, '#e9d5ff', '#ffffff', tw);
+    }
+
+    // Right Cornice Pedestal: 🛡️ 曙光钢铁盾 (《末世重生》)
+    const rx = x + w - 32;
+    const ry = y - 2;
+    bevelRect(ctx, rx - 18, ry - 5, 36, 6, '#3b1e0a', '#1c0f07');
+    if (hasMoshi) {
+      drawPixelEllipse(ctx, rx, ry - 16, 20, 12, '#38bdf8', 0.16 + tw * 0.08);
+      rect(ctx, rx - 11, ry - 25, 22, 14, '#334155');
+      rect(ctx, rx - 9, ry - 23, 18, 11, '#94a3b8');
+      rect(ctx, rx - 7, ry - 21, 14, 8, '#0f766e');
+      rect(ctx, rx - 7, ry - 11, 14, 4, '#64748b');
+      rect(ctx, rx - 3, ry - 7, 6, 3, '#cbd5e1');
+      drawSparkle4(ctx, rx, ry - 17, 4, '#fbbf24', '#fef9c3', 1);
+      if (tw > 0.6) drawSparkle4(ctx, rx + 11, ry - 23, 3, '#7dd3fc', '#ffffff', tw);
+    } else {
+      rect(ctx, rx - 9, ry - 22, 18, 14, '#292524');
+      rect(ctx, rx - 5, ry - 18, 10, 6, '#44403c');
+    }
+  }
 
   // Heavy outer carved mahogany cabinet frame & overhanging cornice molding
   drawWoodPanel(ctx, x, y, w, h, '#5c2d16', '#1e0d05', true);
