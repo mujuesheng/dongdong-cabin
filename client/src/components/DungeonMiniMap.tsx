@@ -293,7 +293,7 @@ export function DungeonMiniMap({
       className={
         expanded
           ? 'h-auto max-h-[66vh] w-full select-none'
-          : 'block h-auto w-[124px] sm:w-[248px] select-none'
+          : 'block h-auto w-[124px] sm:w-[248px] [@media(max-height:500px)]:w-[146px] select-none'
       }
     >
       {/* Subtle Translucent Blueprint Grid Background */}

@@ -270,9 +270,21 @@ export function DungeonTouchControls({
     resetStick();
   };
 
-  const bottomStyle = `calc(env(safe-area-inset-bottom, 0px) + ${bottomOffsetPx}px)`;
-  const leftStyle = 'calc(env(safe-area-inset-left, 0px) + 14px)';
-  const rightStyle = 'calc(env(safe-area-inset-right, 0px) + 14px)';
+  const [compactLandscape, setCompactLandscape] = useState(() =>
+    typeof window !== 'undefined' ? window.innerHeight <= 460 : false
+  );
+
+  useEffect(() => {
+    const syncCompact = () => setCompactLandscape(window.innerHeight <= 460);
+    window.addEventListener('resize', syncCompact);
+    return () => window.removeEventListener('resize', syncCompact);
+  }, []);
+
+  const stickSize = compactLandscape ? 98 : STICK_SIZE;
+  const effectiveBottomOffset = compactLandscape ? Math.min(bottomOffsetPx, 10) : bottomOffsetPx;
+  const bottomStyle = `calc(env(safe-area-inset-bottom, 0px) + ${effectiveBottomOffset}px)`;
+  const leftStyle = 'calc(env(safe-area-inset-left, 0px) + 12px)';
+  const rightStyle = 'calc(env(safe-area-inset-right, 0px) + 12px)';
 
   return (
     <div
@@ -298,8 +310,8 @@ export function DungeonTouchControls({
           onLostPointerCapture={handleStickPointerUp}
           onContextMenu={(e) => e.preventDefault()}
           style={{
-            width: STICK_SIZE,
-            height: STICK_SIZE,
+            width: stickSize,
+            height: stickSize,
             touchAction: 'none',
           }}
           className={`relative flex touch-none items-center justify-center rounded-full border-2 backdrop-blur-[2px] transition-colors ${

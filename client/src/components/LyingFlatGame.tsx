@@ -4686,20 +4686,20 @@ export function LyingFlatGame({
           />
         )}
 
-        {/* Lobby Overlay */}
+        {/* Lobby Overlay (compact-adaptive on mobile landscape screens!) */}
         {hud.phase === 'lobby' && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/72 p-4 backdrop-blur-xs">
-            <div className="my-auto w-full max-w-3xl rounded-2xl border-2 border-violet-400/70 bg-slate-950/95 p-5 text-center shadow-[0_0_50px_rgba(139,92,246,0.35)]">
-              <div className="text-3xl">🌙👻🛏️</div>
-              <h2 className="mt-1.5 text-2xl font-black tracking-wide text-white">
-                躺平发育 · 福瑞猛鬼宿舍
+          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/72 p-2.5 backdrop-blur-xs sm:p-4 [@media(max-height:540px)]:items-start [@media(max-height:540px)]:p-2">
+            <div className="my-auto max-h-[calc(100dvh-1rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-violet-400/70 bg-slate-950/95 p-4 text-center shadow-[0_0_50px_rgba(139,92,246,0.35)] sm:p-5 [@media(max-height:540px)]:p-3">
+              <div className="text-2xl sm:text-3xl [@media(max-height:540px)]:hidden">🌙👻🛏️</div>
+              <h2 className="mt-1 text-xl font-black tracking-wide text-white sm:text-2xl [@media(max-height:540px)]:mt-0 [@media(max-height:540px)]:text-base">
+                🌙 躺平发育 · 福瑞猛鬼宿舍
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+              <p className="mt-1 text-xs leading-relaxed text-slate-300 [@media(max-height:540px)]:hidden">
                 熄灯前冲进宿舍关门躺平，或亲自化身暗影猎梦者猎杀全场！睡觉赚金币升床铺造炮台、
                 铺游戏机发电升钢门，小心失守的舍友会化作伥鬼反扑！
               </p>
 
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5 text-xs font-black">
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black sm:gap-2.5 sm:text-xs [@media(max-height:540px)]:mt-1.5">
                 <span className="rounded-lg border border-amber-500/40 bg-amber-950/50 px-3 py-1 text-amber-200">
                   🍯 蜜罐币：{shop.honeyCoins}
                 </span>

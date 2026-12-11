@@ -131,26 +131,29 @@ export function FurryClassSelectModal({
       role="dialog"
       aria-modal="true"
       aria-label="福瑞的地牢冒险职业与模式选择"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-gradient-to-b from-[#070b18]/95 via-[#10122c]/95 to-[#060712]/95 p-3 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-gradient-to-b from-[#070b18]/95 via-[#10122c]/95 to-[#060712]/95 p-2 backdrop-blur-sm sm:p-4 [@media(max-height:540px)]:p-1.5"
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border-2 border-indigo-400/50 bg-slate-950/90 text-slate-100 shadow-[0_0_60px_rgba(99,102,241,0.3)] outline-none sm:max-h-[calc(100vh-2rem)]"
+        className="my-auto flex max-h-[calc(100dvh-0.75rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border-2 border-indigo-400/50 bg-slate-950/92 text-slate-100 shadow-[0_0_60px_rgba(99,102,241,0.3)] outline-none sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)] [@media(max-height:540px)]:rounded-xl"
       >
-        {/* Title Hero Header */}
-        <div className="relative shrink-0 overflow-hidden border-b border-slate-800 bg-gradient-to-r from-indigo-950/90 via-purple-950/85 to-slate-900/90 px-5 py-3.5 sm:px-6 sm:py-4">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-black text-amber-200">
+        {/* Title Hero Header (auto-compacts to a slim 1-row bar on mobile landscape phones!) */}
+        <div className="relative shrink-0 overflow-hidden border-b border-slate-800 bg-gradient-to-r from-indigo-950/90 via-purple-950/85 to-slate-900/90 px-4 py-2.5 sm:px-6 sm:py-3.5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-black text-amber-200 sm:text-[11px] [@media(max-height:540px)]:hidden">
                 <Sparkles className="h-3 w-3" />
                 东东的小屋 · {TOTAL_BIOME_COUNT}种随机大层风格 · {TOTAL_WEAPON_COUNT}把福瑞武器库
               </div>
-              <h1 className="mt-1 flex items-center gap-2 text-xl font-black tracking-wide text-white sm:text-2xl">
+              <h1 className="mt-0.5 flex items-center gap-1.5 text-lg font-black tracking-wide text-white sm:text-2xl [@media(max-height:540px)]:mt-0 [@media(max-height:540px)]:text-sm">
                 <span>🐾</span>
-                <span>福瑞的地牢冒险</span>
+                <span className="truncate">福瑞的地牢冒险</span>
+                <span className="hidden rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200 [@media(max-height:540px)]:inline-flex">
+                  5 职业 · {TOTAL_WEAPON_COUNT} 武器
+                </span>
               </h1>
-              <p className="mt-0.5 text-[11px] text-slate-300 sm:text-xs">
+              <p className="mt-0.5 text-[11px] text-slate-300 sm:text-xs [@media(max-height:540px)]:hidden">
                 每次开局从三大层 {TOTAL_BIOME_COUNT} 种奇幻/校园/写字楼/外星/隐藏风格中随机抽取主题与专属首领！原生二段跳+冲刺+S+跳下平台，6格武器满后替换掉落可随时拾取！
               </p>
             </div>
@@ -161,19 +164,20 @@ export function FurryClassSelectModal({
                 soundEngine.playDoorOpen();
                 onExitToCabin();
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/60 bg-amber-950/75 px-3 py-1.5 text-xs font-black text-amber-200 transition hover:bg-amber-900/80"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-500/60 bg-amber-950/75 px-2.5 py-1.5 text-xs font-black text-amber-200 transition hover:bg-amber-900/80 [@media(max-height:540px)]:rounded-lg [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1 [@media(max-height:540px)]:text-[11px]"
             >
               <Home className="h-3.5 w-3.5" />
               <span>返回小屋</span>
-              <span className="rounded border border-amber-400/35 bg-amber-900/60 px-1 py-0.5 font-mono text-[9px] text-amber-300/90">
+              <span className="hidden rounded border border-amber-400/35 bg-amber-900/60 px-1 py-0.5 font-mono text-[9px] text-amber-300/90 sm:inline [@media(max-height:540px)]:hidden">
                 ESC
               </span>
             </button>
           </div>
         </div>
 
-        {/* 5 Furry Classes Grid */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto p-4 sm:grid-cols-2 lg:grid-cols-3 lg:px-5 lg:py-3.5">
+        {/* Unified Scrollable Body: 5 Furry Classes Grid + Live Career Record Bar (never crushed on landscape phones!) */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3 lg:px-5 lg:py-3.5 [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-2 [@media(max-height:540px)]:p-2.5 md:[@media(max-height:540px)]:grid-cols-3">
           {FURRY_CLASSES.map((cls) => {
             const starter = getFurryWeaponDef(cls.starterWeaponId);
             const secondaryStarter = cls.secondaryStarterWeaponId
@@ -196,7 +200,7 @@ export function FurryClassSelectModal({
                       }
                     : undefined
                 }
-                className={`group relative flex flex-col rounded-2xl border-2 p-3.5 text-left transition-all ${
+                className={`group relative flex flex-col rounded-2xl border-2 p-3 text-left transition-all sm:p-3.5 [@media(max-height:540px)]:rounded-xl [@media(max-height:540px)]:p-2 ${
                   active
                     ? 'scale-[1.01] bg-slate-900/95'
                     : 'border-slate-800 bg-slate-900/60 hover:border-slate-600 hover:bg-slate-900/85'
@@ -205,69 +209,69 @@ export function FurryClassSelectModal({
                 {active && (
                   <span
                     style={{ backgroundColor: cls.badgeColor }}
-                    className="absolute top-2.5 right-2.5 rounded-full px-2 py-0.5 text-[10px] font-black text-slate-950"
+                    className="absolute top-2 right-2 rounded-full px-2 py-0.5 text-[10px] font-black text-slate-950 [@media(max-height:540px)]:top-1.5 [@media(max-height:540px)]:right-1.5 [@media(max-height:540px)]:px-1.5 [@media(max-height:540px)]:text-[9px]"
                   >
-                    已选择 ✓
+                    已选 ✓
                   </span>
                 )}
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 [@media(max-height:540px)]:gap-1.5">
                   <div
                     style={{
                       borderColor: `${cls.badgeColor}88`,
                       backgroundColor: `${cls.badgeColor}20`,
                     }}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 text-2xl"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 text-xl sm:h-11 sm:w-11 sm:rounded-2xl sm:text-2xl [@media(max-height:540px)]:h-8 [@media(max-height:540px)]:w-8 [@media(max-height:540px)]:rounded-lg [@media(max-height:540px)]:text-lg"
                   >
                     {cls.emoji}
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 pr-10">
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-sm font-black text-white sm:text-base">{cls.name}</span>
+                      <span className="text-sm font-black text-white sm:text-base [@media(max-height:540px)]:text-xs">{cls.name}</span>
                       {cls.maxHpBonus && (
-                        <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
-                          +{cls.maxHpBonus} ♥生命
+                        <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-black text-rose-200 [@media(max-height:540px)]:px-1 [@media(max-height:540px)]:text-[9px]">
+                          +{cls.maxHpBonus}♥
                         </span>
                       )}
                       {cls.id === 'summoner' && (
                         <>
-                          <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                          <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-black text-emerald-200 [@media(max-height:540px)]:hidden">
                             长鞭 + 召唤杖双持
                           </span>
-                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-200 [@media(max-height:540px)]:hidden">
                             初始2栏位，找柯基教官升级（上限{MAX_SUMMON_SLOTS}）
                           </span>
                         </>
                       )}
                       {cls.id === 'student' && (
                         <>
-                          <span className="rounded bg-yellow-500/25 px-1.5 py-0.5 text-[10px] font-black text-yellow-200">
+                          <span className="rounded bg-yellow-500/25 px-1.5 py-0.5 text-[10px] font-black text-yellow-200 [@media(max-height:540px)]:hidden">
                             文具/纸模/学科魔法/粉笔召唤
                           </span>
-                          <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-black text-sky-200">
+                          <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-black text-sky-200 [@media(max-height:540px)]:hidden">
                             铅笔+纸飞机双持开局
                           </span>
                         </>
                       )}
                     </div>
-                    <div className="text-[11px] font-bold text-slate-400">{cls.title}</div>
+                    <div className="truncate text-[11px] font-bold text-slate-400 [@media(max-height:540px)]:text-[10px]">{cls.title}</div>
                   </div>
                 </div>
 
-                <p className="mt-2 text-xs leading-snug text-slate-300">{cls.desc}</p>
+                <p className="mt-1.5 text-xs leading-snug text-slate-300 [@media(max-height:540px)]:mt-1 [@media(max-height:540px)]:line-clamp-2 [@media(max-height:540px)]:text-[10px]">{cls.desc}</p>
 
                 {/* Starter Weapon Box */}
-                <div className="mt-2.5 rounded-xl border border-slate-700/80 bg-slate-950/80 px-2.5 py-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-bold text-slate-400">
-                      初始武器 · 专属武器库 {getClassWeaponCount(cls.id)} 把
+                <div className="mt-2 rounded-xl border border-slate-700/80 bg-slate-950/80 px-2 py-1.5 [@media(max-height:540px)]:mt-1.5 [@media(max-height:540px)]:rounded-lg [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1">
+                  <div className="flex items-center justify-between gap-1.5 text-[11px] [@media(max-height:540px)]:text-[10px]">
+                    <span className="truncate font-bold text-slate-400">
+                      武器库 {getClassWeaponCount(cls.id)} 把
                     </span>
                     <span className="shrink-0 font-black text-slate-100">
                       {starter.emoji} {starter.name}
                       {secondaryStarter ? ` + ${secondaryStarter.emoji}` : ''}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                  <div className="mt-1 flex flex-wrap items-center gap-1 [@media(max-height:540px)]:hidden">
                     <span className="text-[10px] font-bold text-slate-500">宝箱可开出：</span>
                     {cls.highlightWeapons.map((wName) => (
                       <span
@@ -282,86 +286,75 @@ export function FurryClassSelectModal({
               </button>
             );
           })}
-        </div>
+          </div>
 
-        {/* 🏆 深渊荣耀战绩 Compact Live Record Bar */}
-        <div className="shrink-0 border-t border-indigo-500/25 bg-gradient-to-r from-slate-950/95 via-indigo-950/55 to-slate-950/95 px-5 py-2 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-black tracking-wide text-amber-200">
-              <span>🏆</span>
-              <span>深渊荣耀战绩</span>
-            </span>
+          {/* 🏆 深渊荣耀战绩 Compact Live Record Bar (flows cleanly inside scrollable body on short landscape screens) */}
+          <div className="border-t border-indigo-500/25 bg-gradient-to-r from-slate-950/95 via-indigo-950/55 to-slate-950/95 px-4 py-2 sm:px-6 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-black tracking-wide text-amber-200 sm:text-[11px]">
+                <span>🏆</span>
+                <span>深渊荣耀战绩</span>
+              </span>
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/35 bg-violet-950/55 px-2.5 py-0.5 text-[11px]">
-                <span className="font-bold text-violet-200/90">🗼 无尽深渊最高层</span>
-                <span
-                  className={`font-mono font-black ${
-                    careerStats.endlessBestFloor > 0 ? 'text-amber-200' : 'text-slate-400'
-                  }`}
-                >
-                  F{careerStats.endlessBestFloor}
-                </span>
-              </div>
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/35 bg-violet-950/55 px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px]">
+                  <span className="font-bold text-violet-200/90">🗼 无尽最高</span>
+                  <span
+                    className={`font-mono font-black ${
+                      careerStats.endlessBestFloor > 0 ? 'text-amber-200' : 'text-slate-400'
+                    }`}
+                  >
+                    F{careerStats.endlessBestFloor}
+                  </span>
+                </div>
 
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-950/50 px-2.5 py-0.5 text-[11px]">
-                <span className="font-bold text-amber-200/90">👑 Boss 车轮战通关</span>
-                <span
-                  className={`font-mono font-black ${
-                    careerStats.bossRushClears > 0 ? 'text-amber-200' : 'text-slate-400'
-                  }`}
-                >
-                  {careerStats.bossRushClears} 次
-                </span>
-              </div>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-950/50 px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px]">
+                  <span className="font-bold text-amber-200/90">👑 Boss 车轮战</span>
+                  <span
+                    className={`font-mono font-black ${
+                      careerStats.bossRushClears > 0 ? 'text-amber-200' : 'text-slate-400'
+                    }`}
+                  >
+                    {careerStats.bossRushClears} 次
+                  </span>
+                </div>
 
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-fuchsia-950/45 px-2.5 py-0.5 text-[11px]">
-                <span className="font-bold text-fuchsia-200/90">💎 深渊遗物图鉴</span>
-                <span
-                  className={`font-mono font-black ${
-                    careerStats.discoveredRelics >= careerStats.totalRelics
-                      ? 'text-amber-200'
-                      : careerStats.discoveredRelics > 0
-                      ? 'text-fuchsia-200'
-                      : 'text-slate-400'
-                  }`}
-                >
-                  {careerStats.discoveredRelics} / {careerStats.totalRelics}
-                </span>
-              </div>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-fuchsia-950/45 px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px]">
+                  <span className="font-bold text-fuchsia-200/90">💎 遗物图鉴</span>
+                  <span
+                    className={`font-mono font-black ${
+                      careerStats.discoveredRelics >= careerStats.totalRelics
+                        ? 'text-amber-200'
+                        : careerStats.discoveredRelics > 0
+                        ? 'text-fuchsia-200'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {careerStats.discoveredRelics} / {careerStats.totalRelics}
+                  </span>
+                </div>
 
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-950/45 px-2.5 py-0.5 text-[11px]">
-                <span className="font-bold text-sky-200/90">⚔️ 全职业武器库</span>
-                <span className="font-mono font-black text-sky-100">
-                  {TOTAL_WEAPON_COUNT} 把 · {FURRY_CLASSES.length} 职业
-                </span>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-950/45 px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px]">
+                  <span className="font-bold text-sky-200/90">⚔️ 武器库</span>
+                  <span className="font-mono font-black text-sky-100">
+                    {TOTAL_WEAPON_COUNT} 把 · {FURRY_CLASSES.length} 职业
+                  </span>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom Mode Selector & Start Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-slate-800 bg-slate-900/90 px-5 py-3 sm:px-6 sm:py-3.5">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-            <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5">
-              🦋 原生二段跳 + 💨 原生冲刺
-            </span>
-            <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5">
-              🎯 360° 瞄准 + ⚡ 弹刀
-            </span>
-            <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5">
-              🗺️ 1-1 ～ 3-5 三大阶段随机拼接
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Sticky Compact Bottom Mode Selector & Primary Start Bar (ALWAYS visible & tappable on landscape phones!) */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/95 px-3 py-2 sm:px-5 sm:py-3 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
+          <div className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto py-0.5">
             <button
               type="button"
               onClick={handleRandomClass}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-black text-slate-200 transition hover:border-slate-400 hover:text-white"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-600 bg-slate-800 px-2.5 py-1.5 text-[11px] font-black text-slate-200 transition hover:border-slate-400 hover:text-white sm:px-3 sm:py-2 sm:text-xs"
             >
               <Shuffle className="h-3.5 w-3.5" />
-              手气不错
+              <span>随机</span>
             </button>
             <button
               type="button"
@@ -369,10 +362,10 @@ export function FurryClassSelectModal({
                 soundEngine.playDash();
                 onStartParkour(selected);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-rose-400/80 bg-rose-950/80 px-3.5 py-2 text-xs font-black text-rose-100 transition hover:border-rose-300 hover:bg-rose-900/90"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-rose-400/80 bg-rose-950/80 px-2.5 py-1.5 text-[11px] font-black text-rose-100 transition hover:border-rose-300 hover:bg-rose-900/90 sm:px-3 sm:py-2 sm:text-xs"
             >
-              <Flame className="h-4 w-4 text-rose-300" />
-              独立副本：绒锋跑酷试炼
+              <Flame className="h-3.5 w-3.5 text-rose-300" />
+              <span>绒锋跑酷</span>
             </button>
             {onStartTraining && (
               <button
@@ -381,10 +374,10 @@ export function FurryClassSelectModal({
                   soundEngine.playClick();
                   onStartTraining(selected);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-emerald-300/90 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-3.5 py-2 text-xs font-black text-emerald-50 shadow-[0_0_20px_rgba(16,185,129,0.38)] transition hover:border-emerald-200 hover:brightness-110"
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-emerald-300/90 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-2.5 py-1.5 text-[11px] font-black text-emerald-50 shadow-[0_0_16px_rgba(16,185,129,0.3)] transition hover:border-emerald-200 hover:brightness-110 sm:px-3 sm:py-2 sm:text-xs"
               >
                 <span>🎯</span>
-                <span>武器试炼靶场 (测{TOTAL_WEAPON_COUNT}把武器/DPS)</span>
+                <span>武器靶场</span>
               </button>
             )}
             {onStartBossRush && (
@@ -394,10 +387,10 @@ export function FurryClassSelectModal({
                   soundEngine.playSecretUnlock();
                   onStartBossRush(selected);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-300/90 bg-gradient-to-r from-amber-600 via-rose-600 to-red-700 px-3.5 py-2 text-xs font-black text-amber-50 shadow-[0_0_20px_rgba(245,158,11,0.38)] transition hover:border-amber-200 hover:brightness-110"
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-300/90 bg-gradient-to-r from-amber-600 via-rose-600 to-red-700 px-2.5 py-1.5 text-[11px] font-black text-amber-50 shadow-[0_0_16px_rgba(245,158,11,0.3)] transition hover:border-amber-200 hover:brightness-110 sm:px-3 sm:py-2 sm:text-xs"
               >
                 <span>👑</span>
-                <span>Boss 车轮战 (3大层连战)</span>
+                <span>Boss 车轮战</span>
               </button>
             )}
             {onStartEndless && (
@@ -407,29 +400,30 @@ export function FurryClassSelectModal({
                   soundEngine.playSecretUnlock();
                   onStartEndless(selected);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-violet-300/90 bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-700 px-3.5 py-2 text-xs font-black text-violet-50 shadow-[0_0_22px_rgba(139,92,246,0.42)] transition hover:border-violet-200 hover:brightness-110"
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-violet-300/90 bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-700 px-2.5 py-1.5 text-[11px] font-black text-violet-50 shadow-[0_0_18px_rgba(139,92,246,0.35)] transition hover:border-violet-200 hover:brightness-110 sm:px-3 sm:py-2 sm:text-xs"
               >
                 <span>🗼</span>
-                <span>无尽深渊爬塔 (无限层词缀)</span>
+                <span>无尽爬塔</span>
                 {careerStats.endlessBestFloor > 0 && (
-                  <span className="rounded-full border border-violet-200/60 bg-violet-950/75 px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-200">
-                    最高 F{careerStats.endlessBestFloor}
+                  <span className="rounded-full border border-violet-200/60 bg-violet-950/75 px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-200">
+                    F{careerStats.endlessBestFloor}
                   </span>
                 )}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playSecretUnlock();
-                onStartRun(selected);
-              }}
-              className="inline-flex items-center gap-2 rounded-xl border-2 border-sky-300 bg-gradient-to-r from-sky-500 via-indigo-500 to-fuchsia-500 px-5 py-2 text-sm font-black text-white shadow-[0_0_24px_rgba(56,189,248,0.45)] transition hover:brightness-110"
-            >
-              <Swords className="h-4 w-4" />
-              进入肉鸽地牢（纯战斗爽！）
-            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playSecretUnlock();
+              onStartRun(selected);
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-sky-300 bg-gradient-to-r from-sky-500 via-indigo-500 to-fuchsia-500 px-4 py-2 text-xs font-black text-white shadow-[0_0_22px_rgba(56,189,248,0.45)] transition hover:brightness-110 sm:px-5 sm:text-sm [@media(max-height:540px)]:px-3.5 [@media(max-height:540px)]:py-1.5"
+          >
+            <Swords className="h-4 w-4" />
+            <span>进入肉鸽地牢</span>
+          </button>
         </div>
       </div>
     </div>

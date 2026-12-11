@@ -461,18 +461,18 @@ export function FurryArcadeHubModal({
           onClick={onClose}
         >
           <div
-            className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-violet-400/80 bg-[#0d1021] text-slate-100 shadow-[0_0_50px_rgba(139,92,246,0.4)]"
+            className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-violet-400/80 bg-[#0d1021] text-slate-100 shadow-[0_0_50px_rgba(139,92,246,0.4)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/40 bg-gradient-to-r from-[#1a103b] via-[#131838] to-[#1e1238] px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/40 bg-gradient-to-r from-[#1a103b] via-[#131838] to-[#1e1238] px-4 py-2.5 sm:px-5 sm:py-3.5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
               <div className="flex items-center gap-2.5">
-                <Gamepad2 className="h-5 w-5 text-fuchsia-300" />
+                <Gamepad2 className="h-5 w-5 text-fuchsia-300 [@media(max-height:540px)]:h-4 [@media(max-height:540px)]:w-4" />
                 <div>
-                  <h2 className="text-base font-black tracking-wide text-white sm:text-lg">
+                  <h2 className="text-base font-black tracking-wide text-white sm:text-lg [@media(max-height:540px)]:text-sm">
                     🕹️ 东东福瑞像素游艺厅
                   </h2>
-                  <p className="text-[11px] font-semibold text-violet-200/80">
+                  <p className="text-[11px] font-semibold text-violet-200/80 [@media(max-height:540px)]:hidden">
                     全站 27 款完整内置游戏（含 力扣热题100在线判题 / 吉米多维奇数学分析 / Three.js 3D / 6室激光解谜 / 计科刷题）· 共享 🍯
                   </p>
                 </div>
