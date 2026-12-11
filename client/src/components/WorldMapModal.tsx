@@ -3,6 +3,7 @@ import { Compass, MapPin, Sparkles, X } from 'lucide-react';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { DEFAULT_LYING_FLAT_SAVE, loadLyingFlatSave } from '../lib/lyingFlatTypes';
+import { isRailwayUnlocked } from '../lib/anomalyTrainData';
 import {
   getTownSeasonMeta,
   loadTownSeason,
@@ -76,7 +77,7 @@ const OUTDOOR_PINS: PinDef[] = [
 const INDOOR_PINS: PinDef[] = [
   { id: 'living', emoji: '🛋️', label: '一楼客厅', x: 344, y: 235, badgeColor: '#b45309' },
   { id: 'loft', emoji: '🎮', label: '二楼阁楼', x: 472, y: 235, badgeColor: '#7c3aed' },
-  { id: 'sunroom', emoji: '🌿', label: '阳光花房', x: 600, y: 235, badgeColor: '#059669' },
+  { id: 'sunroom', emoji: '🔭', label: '星穹展馆', x: 600, y: 235, badgeColor: '#4f46e5' },
   { id: 'arcade', emoji: '🕹️', label: '像素游艺厅', x: 734, y: 235, badgeColor: '#e11d48' },
 ];
 
@@ -1480,6 +1481,22 @@ export function WorldMapModal({
                   <span>福瑞的地牢冒险 · 24生态肉鸽</span>
                   {isDungeonCurrent && <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px]">当前</span>}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleGo('train')}
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-rose-500/80 bg-[#2b101d] px-2 py-1.5 text-xs font-black text-rose-100 active:scale-[0.98]"
+                >
+                  <span>🚂</span>
+                  <span className="truncate">K404 怪谈列车</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleGo('seaside')}
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-cyan-400/85 bg-[#0c2d48] px-2 py-1.5 text-xs font-black text-cyan-100 active:scale-[0.98]"
+                >
+                  <span>🌊</span>
+                  <span className="truncate">潮汐海滨镇</span>
+                </button>
               </div>
             </div>
           </div>
@@ -1524,7 +1541,7 @@ export function WorldMapModal({
                 className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-fuchsia-500/80 bg-[#231042] px-3 py-1.5 text-xs font-black text-fuchsia-100 shadow-sm transition hover:bg-fuchsia-900 sm:min-h-0 sm:flex-initial"
               >
                 <span>🕹️</span>
-                <span className="truncate">福瑞游艺厅 (25款)</span>
+                <span className="truncate">福瑞游艺厅 (29款)</span>
                 <span className="hidden rounded bg-amber-400/25 px-1.5 py-0.5 text-[9px] text-amber-200 sm:inline">
                   HOT
                 </span>
@@ -1547,6 +1564,40 @@ export function WorldMapModal({
               <span className="hidden rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] text-amber-200 sm:inline">
                 NEW
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleGo('train')}
+              onMouseEnter={() => setHoveredZone('train')}
+              onMouseLeave={() => setHoveredZone(null)}
+              className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
+                currentZone === 'train'
+                  ? 'border-rose-300 bg-rose-700 text-white'
+                  : 'border-rose-500/80 bg-[#2b101d] text-rose-100 hover:bg-rose-900'
+              }`}
+            >
+              <span>🚂</span>
+              <span className="truncate">K404 怪谈列车</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleGo('seaside')}
+              onMouseEnter={() => setHoveredZone('seaside')}
+              onMouseLeave={() => setHoveredZone(null)}
+              title="乘森林车站普通列车（或已解锁的炫酷 404 星穹专列）直达潮汐灯塔海滨镇！"
+              className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black shadow-sm transition sm:min-h-0 sm:flex-initial ${
+                currentZone === 'seaside'
+                  ? 'border-cyan-300 bg-cyan-700 text-white'
+                  : 'border-cyan-400/85 bg-[#0c2d48] text-cyan-100 hover:bg-cyan-900'
+              }`}
+            >
+              <span>🌊</span>
+              <span className="truncate">潮汐海滨镇</span>
+              {isRailwayUnlocked() && (
+                <span className="hidden rounded bg-fuchsia-400/25 px-1 py-0.5 text-[9px] text-fuchsia-200 sm:inline">
+                  ⚡404专列
+                </span>
+              )}
             </button>
             <span className="hidden lg:inline">点击地标瞬移 · ESC 关闭</span>
           </div>

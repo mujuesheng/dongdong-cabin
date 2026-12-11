@@ -34,7 +34,17 @@ import {
   type PlayerEmoteId,
 } from '../lib/playerEmotes';
 import { discoverTreasureClue } from '../lib/townTreasureHunt';
-import { claimDailyActivityReward, getTownHoneyCoins } from '../lib/townEconomy';
+import {
+  claimDailyActivityReward,
+  FISH_SPECIES,
+  getTownHoneyCoins,
+  loadTownMeta,
+  recordStarDiscovery,
+  STAR_CONSTELLATIONS,
+  TOWN_RARITY_META,
+  type DailyCozyActivityId,
+} from '../lib/townEconomy';
+import { getAchievementSummary } from '../lib/townAchievements';
 import {
   cycleTownSeason,
   getTownSeasonMeta,
@@ -103,6 +113,8 @@ interface DialogueBox {
   text: string;
   actionLabel?: string;
   onAction?: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
 }
 
 interface HotspotBox {
@@ -120,6 +132,19 @@ interface HotspotBox {
 
 const SUNROOM_TEA_BONUS_COINS = 8;
 const SUNROOM_TEA_DAILY_LIMIT = 2;
+
+const OBSERVATORY_CONSTELLATION_IDS = [
+  'dongdong_crown',
+  'stardust_dragon',
+  'silver_wolf',
+  'steam_train',
+  'honey_bear',
+  'sleepy_cat',
+] as const;
+
+const OBSERVATORY_CONSTELLATIONS = OBSERVATORY_CONSTELLATION_IDS.map((id) =>
+  STAR_CONSTELLATIONS.find((c) => c.id === id)
+).filter((c): c is (typeof STAR_CONSTELLATIONS)[number] => Boolean(c));
 
 function claimDailySunroomTeaBonus(): {
   granted: boolean;
@@ -161,7 +186,7 @@ const LIVING_BOXES: HotspotBox[] = [
   { id: 'vinyl', label: '🎵 唱片机·八音盒', x: 34, y: 252, w: 68, h: 68, tx: 68, ty: 232, walkX: 112, walkY: 284 },
   { id: 'toDungeon', label: '🐾 福瑞的地牢冒险', x: 132, y: 282, w: 56, h: 36, tx: 160, ty: 262, walkX: 160, walkY: 282 },
   { id: 'chest', label: '🧰 神秘木箱', x: 442, y: 278, w: 46, h: 34, tx: 465, ty: 258, walkX: 436, walkY: 296 },
-  { id: 'toSunroom', label: '🌿 去阳光花房', x: 546, y: 294, w: 58, h: 42, tx: 565, ty: 274, walkX: 546, walkY: 304 },
+  { id: 'toSunroom', label: '🔭 去星穹展馆', x: 546, y: 294, w: 58, h: 42, tx: 565, ty: 274, walkX: 546, walkY: 304 },
 ];
 
 const LOFT_BOXES: HotspotBox[] = [
@@ -174,9 +199,12 @@ const LOFT_BOXES: HotspotBox[] = [
 ];
 
 const SUNROOM_BOXES: HotspotBox[] = [
-  { id: 'toLiving', label: '🚪 回一楼客厅', x: 36, y: 80, w: 50, h: 128, tx: 61, ty: 60, walkX: 76, walkY: 236 },
-  { id: 'teaTable', label: '☕ 阳光花茶桌', x: 254, y: 210, w: 124, h: 52, tx: 316, ty: 186, walkX: 316, walkY: 276 },
-  { id: 'flowers', label: '🌺 花卉杂交温室', x: 418, y: 112, w: 172, h: 90, tx: 504, ty: 96, walkX: 484, walkY: 248 },
+  { id: 'toLiving', label: '🚪 回一楼客厅', x: 14, y: 80, w: 56, h: 128, tx: 42, ty: 60, walkX: 56, walkY: 236 },
+  { id: 'trophyCase', label: '⚔️ 传奇兵器与奖杯柜', x: 72, y: 82, w: 124, h: 120, tx: 134, ty: 64, walkX: 134, walkY: 232 },
+  { id: 'specimenCase', label: '🐚 海洋贝壳与水族柜', x: 198, y: 88, w: 88, h: 114, tx: 242, ty: 70, walkX: 236, walkY: 234 },
+  { id: 'telescope', label: '🔭 穹顶望远镜与星象仪', x: 288, y: 128, w: 98, h: 132, tx: 337, ty: 110, walkX: 326, walkY: 274 },
+  { id: 'archiveWall', label: '🗂️ K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 58, walkX: 446, walkY: 234 },
+  { id: 'starTea', label: '🍵 星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 516, walkY: 274 },
 ];
 
 export function PixelRoomInterior({
@@ -199,9 +227,9 @@ export function PixelRoomInterior({
   onOpen3DViewer,
   onOpenDailyFortune,
   onOpenPetCare,
-  onOpenAquarium: _onOpenAquarium,
+  onOpenAquarium,
   onOpenMusicBox,
-  onOpenFlowerGarden,
+  onOpenFlowerGarden: _onOpenFlowerGarden,
   onOpenKitchen,
   onOpenPassport,
   onOpenJukebox,
@@ -255,7 +283,12 @@ export function PixelRoomInterior({
   const [chestCode, setChestCode] = useState(['0', '0', '0']);
   const [chestUnlocked, setChestUnlocked] = useState(false);
   const [chestShake, setChestShake] = useState(false);
-  const [flowerBloom, setFlowerBloom] = useState(1);
+  const [flowerBloom] = useState(1);
+  const [observatoryOpen, setObservatoryOpen] = useState(false);
+  const [selectedStarId, setSelectedStarId] = useState<string>(OBSERVATORY_CONSTELLATION_IDS[0]);
+  const [discoveredStars, setDiscoveredStars] = useState<string[]>(() => loadTownMeta().discoveredStars);
+  const [wishMessage, setWishMessage] = useState<string | null>(null);
+  const [wishClaimedToday, setWishClaimedToday] = useState(false);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
 
   // High-res 640x360 movement & pet AI refs
@@ -329,6 +362,7 @@ export function PixelRoomInterior({
   useEffect(() => {
     setResting(false);
     setDialogue(null);
+    setObservatoryOpen(false);
     setEmotePickerOpen(false);
     setHoveredId(null);
     setNearbyId(null);
@@ -509,6 +543,13 @@ export function PixelRoomInterior({
       }
       case 'telescope': {
         soundEngine.playSecretUnlock();
+        if (room === 'sunroom') {
+          setDialogue(null);
+          setDiscoveredStars(loadTownMeta().discoveredStars);
+          setWishMessage(null);
+          setObservatoryOpen(true);
+          break;
+        }
         const stars = [
           '透过望远镜看到了璀璨的像素猎户座✨ —— 今日运势：大吉！',
           '一只流星划过了东东小屋上空🌠 —— 快许个愿望吧！',
@@ -521,77 +562,131 @@ export function PixelRoomInterior({
         });
         break;
       }
-      case 'trophyCase':
+      case 'trophyCase': {
         soundEngine.playClick();
+        if (room === 'sunroom') {
+          const ach = getAchievementSummary();
+          const rewardHint =
+            ach.unclaimedReady > 0
+              ? `当前还有 ${ach.unclaimedReady} 项成就赏金（共 +${ach.unclaimedCoins} 🍯）待领取！`
+              : '每一件传奇兵器、金杯与深渊遗物都在丝绒灯光下熠熠生辉～';
+          setDialogue({
+            speaker: `⚔️ 传奇兵器与奖杯红丝绒展柜 · 成就 ${ach.unlocked}/${ach.total}`,
+            emoji: '🏆',
+            text: `红丝绒展柜内陈列着星穹圣刃、冠军奖杯、深渊紫晶魔球、探索者罗盘与金龙雕像！你已点亮 ${ach.unlocked}/${ach.total} 项小镇荣誉成就。${rewardHint}`,
+            actionLabel: onOpenTrophyHall ? '🏆 打开成就殿堂' : '🏆 查看小屋探索图鉴',
+            onAction: () => {
+              setDialogue(null);
+              if (onOpenTrophyHall) {
+                onOpenTrophyHall();
+              } else {
+                setJournalOpen(true);
+              }
+            },
+            secondaryActionLabel: onOpen3DViewer ? '🧊 打开 3D 奇珍展柜' : undefined,
+            onSecondaryAction: onOpen3DViewer
+              ? () => {
+                  setDialogue(null);
+                  onOpen3DViewer('avatar');
+                }
+              : undefined,
+          });
+          break;
+        }
         if (onOpenTrophyHall) {
           onOpenTrophyHall();
         } else {
           setJournalOpen(true);
         }
         break;
-      case 'teaTable': {
+      }
+      case 'specimenCase': {
+        soundEngine.playClick();
+        const meta = loadTownMeta();
+        const caughtSpecies = Object.keys(meta.caughtFish).length;
+        const totalCaught = Object.values(meta.caughtFish).reduce((sum, n) => sum + n, 0);
+        setDialogue({
+          speaker: `🐚 海洋贝壳与水族标本展柜 · 图鉴 ${caughtSpecies}/${FISH_SPECIES.length}`,
+          emoji: '🐚',
+          text: `碧蓝背光展柜里收藏着螺旋彩虹海螺、发光珊瑚海星、红珊瑚枝、珍珠巨贝与恒温生态锦鲤瓶！当前已收集 ${caughtSpecies}/${FISH_SPECIES.length} 种鱼类图鉴（累计钓获 ${totalCaught} 条），随时可打开像素水族箱近距离观赏游动的收藏鱼群～`,
+          actionLabel: onOpenAquarium
+            ? '🐠 打开像素水族箱 · 海滨收藏馆'
+            : onOpen3DViewer
+              ? '🧊 在 3D 展柜鉴赏奇珍'
+              : undefined,
+          onAction: onOpenAquarium
+            ? () => {
+                setDialogue(null);
+                onOpenAquarium();
+              }
+            : onOpen3DViewer
+              ? () => {
+                  setDialogue(null);
+                  onOpen3DViewer('avatar');
+                }
+              : undefined,
+        });
+        break;
+      }
+      case 'archiveWall': {
+        soundEngine.playClick();
+        setDialogue({
+          speaker: '🗂️ K404 怪谈密封档案柜与像素画廊墙',
+          emoji: '🗂️',
+          text: '上方鎏金画廊墙并排挂着《星夜小屋》《锦鲤碧池》《404绯月尖塔》三幅微缩像素藏品；下方贴着黄色封条的铁皮柜收存着 K404 怪谈绝密卷宗与星象地球仪。你可以亲自创作像素挂画，或翻阅完整小镇漫游指南！',
+          actionLabel: onOpenMuralStudio ? '🎨 打开像素挂画工坊' : onOpenGuide ? '📖 打开小镇漫游指南' : undefined,
+          onAction: onOpenMuralStudio
+            ? () => {
+                setDialogue(null);
+                onOpenMuralStudio();
+              }
+            : onOpenGuide
+              ? () => {
+                  setDialogue(null);
+                  onOpenGuide();
+                }
+              : undefined,
+          secondaryActionLabel: onOpenMuralStudio && onOpenGuide ? '📖 翻阅小镇漫游指南' : undefined,
+          onSecondaryAction:
+            onOpenMuralStudio && onOpenGuide
+              ? () => {
+                  setDialogue(null);
+                  onOpenGuide();
+                }
+              : undefined,
+        });
+        break;
+      }
+      case 'starTea': {
         soundEngine.playHeal();
         const nowTs = Date.now();
         teaSteamUntilRef.current = nowTs + 4000;
-        const floralTeas = [
-          '🌸 樱花蜂蜜阳光花茶',
-          '🌼 洋甘菊金盏暖茶',
-          '🌹 玫瑰荔枝像素花果茶',
-          '🍵 现点热抹茶奶盖',
+        const starTeas = [
+          '🌌 银河薰衣草星光茶',
+          '✨ 金桂琥珀观星茶',
+          '🌙 蓝莓薄荷午夜花茶',
+          '🍵 现点热抹茶星云奶盖',
         ];
-        const teaName = floralTeas[Math.floor(Math.random() * floralTeas.length)];
+        const teaName = starTeas[Math.floor(Math.random() * starTeas.length)];
         const teaBonus = claimDailySunroomTeaBonus();
         if (teaBonus.granted) {
           teaBonusToastUntilRef.current = nowTs + 2400;
         }
         const clueRes = discoverTreasureClue('sunroom_prism');
         const bonusNote = teaBonus.granted
-          ? `今日下午茶赏金（第 ${teaBonus.usedToday}/${teaBonus.dailyLimit} 次）+${teaBonus.bonus} 🍯 已入账（当前 ${teaBonus.totalCoins} 🍯）！`
-          : `今日前 ${teaBonus.dailyLimit} 次花茶赏金已领完，不过随时都可以继续免费品茗赏花哟～`;
+          ? `今日观星茶歇赏金（第 ${teaBonus.usedToday}/${teaBonus.dailyLimit} 次）+${teaBonus.bonus} 🍯 已入账（当前 ${teaBonus.totalCoins} 🍯）！`
+          : `今日前 ${teaBonus.dailyLimit} 次星茶赏金已领完，不过随时都可以继续在星穹展馆免费品茗读古籍哟～`;
         setDialogue({
           speaker: clueRes.newlyFound
-            ? '☕ 阳光花茶桌 · 发现星穹线索④！'
+            ? '🍵 星夜观星茶座 · 发现星穹线索④！'
             : teaBonus.granted
-            ? `☕ 阳光花茶桌 · +${teaBonus.bonus} 🍯 每日花茶赏金`
-            : '☕ 阳光花茶桌',
-          emoji: '☕',
+              ? `🍵 星夜观星茶座 · +${teaBonus.bonus} 🍯 每日星茶赏金`
+              : '🍵 星夜观星茶座',
+          emoji: '🍵',
           text: clueRes.newlyFound
-            ? `热气袅袅～ 端起一杯「${teaName}」时，玻璃穹顶折射出彩虹铭文：「${clueRes.clue?.clueText}」（已记入✨秘宝藏宝图！）${bonusNote}`
-            : `热气袅袅～ 为你斟好了一杯「${teaName}」，细密花香在阳光花房里缓缓升腾。${bonusNote}`,
+            ? `星灯摇曳、茶香袅袅～ 端起一杯「${teaName}」时，穹顶棱镜折射出璀璨铭文：「${clueRes.clue?.clueText}」（已记入✨秘宝藏宝图！）${bonusNote}`
+            : `星灯摇曳、茶香袅袅～ 在天象古籍架旁为你斟好了一杯「${teaName}」，温润茶雾与星尘一同升腾。${bonusNote}`,
         });
-        break;
-      }
-      case 'flowers': {
-        soundEngine.playClick();
-        const next = (flowerBloom % 3) + 1;
-        setFlowerBloom(next);
-        const clueRes = discoverTreasureClue('sunroom_prism');
-        if (clueRes.newlyFound) {
-          setDialogue({
-            speaker: '阳光花房花架 · 发现星穹线索④！',
-            emoji: '🌺',
-            text: `水珠落在玻璃花房棱镜上，折射出神秘星穹铭文：「${clueRes.clue?.clueText}」（已记入✨秘宝藏宝图！）`,
-            actionLabel: onOpenFlowerGarden ? '🌺 打开花卉杂交温室' : undefined,
-            onAction: onOpenFlowerGarden
-              ? () => {
-                  setDialogue(null);
-                  onOpenFlowerGarden();
-                }
-              : undefined,
-          });
-        } else if (onOpenFlowerGarden) {
-          setDialogue(null);
-          onOpenFlowerGarden();
-        } else {
-          setDialogue({
-            speaker: '阳光花房花架',
-            emoji: '🌺',
-            text:
-              next === 3
-                ? '哗啦啦～ 所有的像素花朵都盛开啦！(花开满园 ✨)'
-                : '给盆栽浇了点水，嫩绿的像素叶片变得更加精神了！再浇一次试试看～',
-          });
-        }
         break;
       }
       case 'cat': {
@@ -621,7 +716,7 @@ export function PixelRoomInterior({
             : '喵呜～';
 
         const lines = [
-          `${soundWord} 我是${pet.name}！无论在一楼客厅、二楼阁楼还是阳光花房，我都会陪着你散步哦～`,
+          `${soundWord} 我是${pet.name}！无论在一楼客厅、二楼阁楼还是星穹观星展馆，我都会陪着你散步哦～`,
           `${soundWord} 偷偷告诉你一个秘密：「宝箱密码线索②：中间那位数字是 6」！`,
           `${soundWord} 点右上角的「装修」按钮，还可以一键换樱花风/星空风哦！`,
           `${soundWord} 好喜欢被你摸头！(和${pet.name}的亲密度 Lv.${next} ♥)`,
@@ -654,6 +749,10 @@ export function PixelRoomInterior({
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (observatoryOpen) {
+          setObservatoryOpen(false);
+          return;
+        }
         if (chestModalOpen) {
           setChestModalOpen(false);
           return;
@@ -692,7 +791,7 @@ export function PixelRoomInterior({
         return;
       }
 
-      if (activeModal || chestModalOpen || journalOpen) return;
+      if (activeModal || chestModalOpen || journalOpen || observatoryOpen) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         if (resting) setResting(false);
@@ -925,21 +1024,17 @@ export function PixelRoomInterior({
             const teaElapsed = 4000 - teaRem;
             const env = teaRem < 800 ? teaRem / 800 : Math.min(1, teaElapsed / 220);
             ctx.save();
-            // Warm floral tea aura on teapot & freshly poured golden-rose tea inside both cups
-            ctx.globalAlpha = 0.16 * env;
+            // Warm golden star-tea aura on far-right midnight teapot & glowing tea cups
+            ctx.globalAlpha = 0.2 * env;
             ctx.fillStyle = '#fde047';
-            ctx.fillRect(298, 218, 36, 26);
+            ctx.fillRect(524, 210, 42, 22);
             ctx.globalAlpha = 0.92 * env;
-            ctx.fillStyle = '#f59e0b';
-            ctx.fillRect(278, 232, 10, 4);
-            ctx.fillStyle = '#fb7185';
-            ctx.fillRect(346, 232, 10, 4);
-            ctx.fillStyle = '#fef08a';
-            ctx.fillRect(280, 232, 4, 1);
-            ctx.fillRect(348, 232, 4, 1);
-            ctx.fillStyle = '#f9a8d4';
-            ctx.fillRect(285, 233, 2, 1);
-            ctx.fillRect(353, 233, 2, 1);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(526, 224, 6, 3);
+            ctx.fillRect(556, 222, 6, 3);
+            ctx.fillStyle = '#fef9c3';
+            ctx.fillRect(527, 224, 3, 1);
+            ctx.fillRect(557, 222, 3, 1);
             ctx.restore();
           }
         }
@@ -1005,28 +1100,28 @@ export function PixelRoomInterior({
           }
         }
 
-        // Rising pixel steam & floral tea petals above the sunroom tea table (4s animation)
+        // Rising pixel star-tea steam & starlight sparkles above far-right Observatory Tea Desk (4s animation)
         if (s.room === 'sunroom') {
           const teaRem = teaSteamUntilRef.current - now;
           if (teaRem > 0) {
             const teaElapsed = 4000 - teaRem;
             const env = teaRem < 800 ? teaRem / 800 : Math.min(1, teaElapsed / 220);
             const sources = [
-              { x: 283, y: 229 },
-              { x: 316, y: 220 },
-              { x: 351, y: 229 },
+              { x: 529, y: 222 },
+              { x: 542, y: 214 },
+              { x: 559, y: 220 },
             ];
             ctx.save();
             for (let si = 0; si < sources.length; si++) {
               const src = sources[si];
               for (let pi = 0; pi < 4; pi++) {
                 const prog = ((teaElapsed * 0.00095 + pi * 0.25 + si * 0.11) % 1);
-                const sx = Math.round(src.x + Math.sin(prog * Math.PI * 2.4 + si * 1.7 + pi) * 3.2);
+                const sx = Math.round(src.x + Math.sin(prog * Math.PI * 2.4 + si * 1.7 + pi) * 3.0);
                 const sy = Math.round(src.y - prog * 26);
                 const alpha = Math.sin(prog * Math.PI) * 0.88 * env;
                 if (alpha <= 0.02) continue;
                 ctx.globalAlpha = alpha;
-                ctx.fillStyle = pi % 2 === 0 ? '#ffffff' : '#fef3c7';
+                ctx.fillStyle = pi % 2 === 0 ? '#fef9c3' : '#bae6fd';
                 ctx.fillRect(sx - 1, sy, prog < 0.55 ? 3 : 2, 2);
                 if (prog < 0.7) {
                   ctx.globalAlpha = alpha * 0.65;
@@ -1034,30 +1129,30 @@ export function PixelRoomInterior({
                 }
               }
             }
-            // Tiny drifting blossom petals around the tea break
+            // Tiny drifting starlight sparkles around the star-tea desk
             for (let bi = 0; bi < 4; bi++) {
               const bp = ((teaElapsed * 0.00055 + bi * 0.27) % 1);
-              const bx = Math.round(272 + bi * 28 + Math.sin(bp * Math.PI * 2 + bi) * 5);
-              const by = Math.round(226 - bp * 22);
-              ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.85 * env;
-              ctx.fillStyle = bi % 2 === 0 ? '#f9a8d4' : '#fde047';
+              const bx = Math.round(522 + bi * 13 + Math.sin(bp * Math.PI * 2 + bi) * 4);
+              const by = Math.round(218 - bp * 24);
+              ctx.globalAlpha = Math.sin(bp * Math.PI) * 0.88 * env;
+              ctx.fillStyle = bi % 2 === 0 ? '#fde047' : '#c084fc';
               ctx.fillRect(bx, by, 2, 2);
             }
-            // Floating crisp pixel "+8 🍯" bonus toast on daily first tea break
+            // Floating crisp pixel "+8 🍯" bonus toast on daily star-tea break
             const toastRem = teaBonusToastUntilRef.current - now;
             if (toastRem > 0) {
               const tProg = 1 - toastRem / 2400;
               const tAlpha = toastRem < 500 ? toastRem / 500 : 1;
-              const ty = Math.round(202 - tProg * 20);
+              const ty = Math.round(196 - tProg * 20);
               ctx.globalAlpha = tAlpha;
               ctx.fillStyle = '#451a03';
-              ctx.fillRect(292, ty - 11, 48, 15);
+              ctx.fillRect(518, ty - 11, 48, 15);
               ctx.fillStyle = '#fef3c7';
-              ctx.fillRect(293, ty - 10, 46, 13);
+              ctx.fillRect(519, ty - 10, 46, 13);
               ctx.fillStyle = '#92400e';
               ctx.font = 'bold 9px monospace';
               ctx.textAlign = 'center';
-              ctx.fillText('+8 🍯', 316, ty);
+              ctx.fillText('+8 🍯', 542, ty);
             }
             ctx.restore();
           }
@@ -1130,7 +1225,7 @@ export function PixelRoomInterior({
   };
 
   const weatherName = skyMode === 'day' ? '晴朗午后' : skyMode === 'sunset' ? '温柔黄昏' : '星空雨夜';
-  const roomTitle = room === 'living' ? '🛋️ 一楼客厅' : room === 'loft' ? '🎮 二楼阁楼' : '🌿 阳光花房';
+  const roomTitle = room === 'living' ? '🛋️ 一楼客厅' : room === 'loft' ? '🎮 二楼阁楼' : '🔭 星穹观星展馆';
   const visibleTags = currentBoxes.filter(
     (b) => showAllTags || hoveredId === b.id || nearbyId === b.id
   );
@@ -1138,13 +1233,13 @@ export function PixelRoomInterior({
   const hasMobileBadge = unclaimedAchievements > 0 || dailyFortuneReady;
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#1a1410]">
-      {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, distortion-free exact 16:9 cover on >= md (0px hitbox drift!) */}
+    <div className="game-no-select relative h-full w-full overflow-hidden bg-[#1a1410]">
+      {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, full zero-crop 16:9 contain on tablets/desktop/landscape (0px hitbox drift!) */}
       <div
         ref={stageScrollRef}
-        className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:block md:overflow-hidden"
+        className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
-        <div className="relative aspect-video h-full shrink-0 md:absolute md:top-1/2 md:left-1/2 md:h-auto md:w-[max(100vw,calc(100dvh*16/9))] md:-translate-x-1/2 md:-translate-y-1/2">
+        <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
         <canvas
           ref={canvasRef}
           width={HIRES_W}
@@ -1832,9 +1927,9 @@ export function PixelRoomInterior({
         </button>
       </div>
 
-      {/* Concise Bottom-Left Indoor Hint Bar (>= 768px) */}
+      {/* Concise Bottom-Left Indoor Hint Bar (>= 1280px so tablets have clean uncluttered bottom bar!) */}
       {!dialogue && (
-        <div className="pointer-events-none fixed bottom-3 left-4 z-20 hidden rounded-lg border border-[#593318]/60 bg-[#fdf2d0]/85 px-2.5 py-1 text-[11px] font-bold text-[#451a03] shadow-sm md:block">
+        <div className="pointer-events-none fixed bottom-3 left-4 z-20 hidden rounded-lg border border-[#593318]/60 bg-[#fdf2d0]/85 px-2.5 py-1 text-[11px] font-bold text-[#451a03] shadow-sm xl:block">
           WASD / 点击散步 · 点击家具 / 挂画 / 阁楼404门 ·{' '}
           <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">E</span> 互动 ·{' '}
           <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">Ctrl+K</span> 快捷传送
@@ -1851,7 +1946,7 @@ export function PixelRoomInterior({
             {([
               ['living', '🛋️ 客厅'],
               ['loft', '🎮 阁楼'],
-              ['sunroom', '🌿 花房'],
+              ['sunroom', '🔭 展馆'],
               ['arcade', '🕹️ 游艺厅'],
             ] as [WorldZone, string][]).map(([id, label]) => (
               <button
@@ -1948,7 +2043,7 @@ export function PixelRoomInterior({
             {([
               ['living', '🛋️ 客厅'],
               ['loft', '🎮 阁楼'],
-              ['sunroom', '🌿 花房'],
+              ['sunroom', '🔭 星穹展馆'],
               ['arcade', '🕹️ 游艺厅'],
             ] as [WorldZone, string][]).map(([id, label]) => (
               <button
@@ -1986,17 +2081,33 @@ export function PixelRoomInterior({
             <div className="min-w-0 flex-1">
               <div className="text-xs font-black text-[#8c4a18]">{dialogue.speaker}</div>
               <p className="mt-1 text-sm leading-relaxed font-bold">{dialogue.text}</p>
-              {dialogue.actionLabel && dialogue.onAction && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    dialogue.onAction?.();
-                  }}
-                  className="stardew-btn mt-2.5 inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-black"
-                >
-                  {dialogue.actionLabel}
-                </button>
+              {(dialogue.actionLabel || dialogue.secondaryActionLabel) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {dialogue.actionLabel && dialogue.onAction && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dialogue.onAction?.();
+                      }}
+                      className="stardew-btn inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-black"
+                    >
+                      {dialogue.actionLabel}
+                    </button>
+                  )}
+                  {dialogue.secondaryActionLabel && dialogue.onSecondaryAction && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dialogue.onSecondaryAction?.();
+                      }}
+                      className="stardew-btn inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-black"
+                    >
+                      {dialogue.secondaryActionLabel}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
             <span className="anim-bob self-end text-xs font-black text-[#8c4a18]">▼ 关闭</span>
@@ -2115,6 +2226,240 @@ export function PixelRoomInterior({
           </div>
         </div>
       )}
+
+      {/* Built-in Observatory Dome Stargazing & Shooting Star Wish Modal */}
+      {observatoryOpen && (() => {
+        const activeStar =
+          OBSERVATORY_CONSTELLATIONS.find((c) => c.id === selectedStarId) || OBSERVATORY_CONSTELLATIONS[0];
+        const rarityMeta = activeStar ? TOWN_RARITY_META[activeStar.rarity] : TOWN_RARITY_META.common;
+        const isDiscovered = activeStar ? discoveredStars.includes(activeStar.id) : false;
+
+        const handleInspectStar = (starId: string) => {
+          soundEngine.playClick();
+          setSelectedStarId(starId);
+          const res = recordStarDiscovery(starId);
+          setDiscoveredStars(res.meta.discoveredStars);
+          if (res.isNew && res.constellation) {
+            soundEngine.playSecretUnlock();
+            setWishMessage(
+              `✨ 首次观测并收录「${res.constellation.emoji} ${res.constellation.name}」！获得观测赏金 +${res.coinsEarned} 🍯（当前 ${res.coinsTotal} 🍯）`
+            );
+          }
+        };
+
+        const handleObservatoryWish = () => {
+          const res = claimDailyActivityReward('observatory_wish' as DailyCozyActivityId, 10, 1);
+          if (res.granted) {
+            soundEngine.playSecretUnlock();
+            setWishClaimedToday(true);
+            setWishMessage(
+              `🌠 璀璨流星划过穹顶！许愿成真，每日观星许愿赏金 +${res.coinsEarned} 🍯 已入账（当前 ${res.coinsTotal} 🍯）！`
+            );
+          } else {
+            soundEngine.playHeal();
+            setWishClaimedToday(true);
+            const blessings = [
+              '🌠 又一颗金色流星掠过星海——愿你今天的每一行代码与每一次冒险都顺风顺水！',
+              '✨ 银河风铃轻轻作响，星辰已将你的新愿望温柔收藏～',
+              '🌙 穹顶星象仪指针缓缓转动，今日份的温柔与好运已续满！',
+            ];
+            setWishMessage(
+              `${blessings[Math.floor(Math.random() * blessings.length)]}（今日 +10 🍯 许愿赏金已领取，当前钱包 ${getTownHoneyCoins()} 🍯）`
+            );
+          }
+        };
+
+        return (
+          <div
+            className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-[#040717]/80 p-3 backdrop-blur-xs sm:p-4"
+            onClick={() => setObservatoryOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="穹顶观星与流星许愿台"
+          >
+            <div
+              className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/70 bg-gradient-to-b from-[#0b102c] via-[#121942] to-[#0a0f29] text-amber-50 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-amber-400/30 bg-[#171f4d]/85 px-4 py-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-2xl">🔭</span>
+                  <div>
+                    <h3 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
+                      穹顶观星与流星许愿台
+                    </h3>
+                    <p className="text-[11px] font-semibold text-indigo-200/80">
+                      已收录星座 {discoveredStars.length}/{STAR_CONSTELLATIONS.length} · 当前天象：{weatherName}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setObservatoryOpen(false)}
+                  className="rounded-lg border border-amber-400/40 bg-indigo-950/80 p-1.5 text-amber-200 hover:bg-indigo-900"
+                  aria-label="关闭观星台"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 sm:grid-cols-12">
+                {/* Left: Brass Telescope Eyepiece SVG Star Chart */}
+                <div className="flex flex-col items-center justify-center sm:col-span-5">
+                  <div className="relative aspect-square w-48 overflow-hidden rounded-full border-4 border-amber-400/85 bg-[#05081a] shadow-[inset_0_0_24px_rgba(99,102,241,0.45)] sm:w-52">
+                    <svg viewBox="0 0 100 100" className="h-full w-full">
+                      {/* Ambient starfield */}
+                      {[
+                        [14, 22], [28, 12], [72, 16], [86, 30], [18, 76], [82, 74],
+                        [62, 86], [36, 84], [12, 48], [88, 52], [48, 10], [76, 44],
+                      ].map(([sx, sy], idx) => (
+                        <circle
+                          key={idx}
+                          cx={sx}
+                          cy={sy}
+                          r={idx % 3 === 0 ? 0.9 : 0.6}
+                          fill="#cbd5e1"
+                          opacity={idx % 2 === 0 ? 0.65 : 0.4}
+                        />
+                      ))}
+                      {/* Brass eyepiece crosshair reticle */}
+                      <circle cx="50" cy="50" r="46" fill="none" stroke="#ca8a04" strokeWidth="0.4" strokeDasharray="2 2" opacity="0.45" />
+                      <line x1="50" y1="4" x2="50" y2="96" stroke="#ca8a04" strokeWidth="0.3" opacity="0.25" />
+                      <line x1="4" y1="50" x2="96" y2="50" stroke="#ca8a04" strokeWidth="0.3" opacity="0.25" />
+                      {/* Shooting star streak */}
+                      <line x1="78" y1="18" x2="62" y2="28" stroke="#fef08a" strokeWidth="0.9" strokeLinecap="round" opacity="0.7" />
+                      {/* Constellation edges */}
+                      {activeStar?.edges.map(([a, b], idx) => {
+                        const sa = activeStar.stars[a];
+                        const sb = activeStar.stars[b];
+                        if (!sa || !sb) return null;
+                        return (
+                          <line
+                            key={idx}
+                            x1={sa.x * 100}
+                            y1={sa.y * 100}
+                            x2={sb.x * 100}
+                            y2={sb.y * 100}
+                            stroke="#fde047"
+                            strokeWidth="1.2"
+                            strokeDasharray="2 1.5"
+                            opacity="0.88"
+                          />
+                        );
+                      })}
+                      {/* Constellation bright star nodes */}
+                      {activeStar?.stars.map((pt, idx) => (
+                        <g key={idx}>
+                          <circle cx={pt.x * 100} cy={pt.y * 100} r="3.4" fill="#38bdf8" opacity="0.32" />
+                          <circle cx={pt.x * 100} cy={pt.y * 100} r="1.9" fill="#fef08a" />
+                          <circle cx={pt.x * 100} cy={pt.y * 100} r="0.9" fill="#ffffff" />
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+
+                  {activeStar && (
+                    <div className="mt-3 w-full rounded-xl border border-indigo-400/35 bg-indigo-950/60 p-3 text-center">
+                      <div className="flex items-center justify-center gap-2">
+                        <span className="text-xl">{activeStar.emoji}</span>
+                        <span className="text-sm font-black text-amber-200">{activeStar.name}</span>
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[10px] font-black"
+                          style={{
+                            backgroundColor: rarityMeta.bgColor,
+                            color: rarityMeta.textColor,
+                            border: `1px solid ${rarityMeta.borderColor}`,
+                          }}
+                        >
+                          {rarityMeta.label}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-indigo-100/85">
+                        {activeStar.desc}
+                      </p>
+                      <div className="mt-1.5 text-[10px] font-bold text-amber-300/90">
+                        {isDiscovered ? '✅ 已点亮并收录至星穹图鉴' : '✨ 点击下方星座即可校准望远镜并收录'}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right: 6 Constellations Grid + Sky Switch & Daily Wish */}
+                <div className="flex flex-col justify-between gap-3 sm:col-span-7">
+                  <div>
+                    <div className="mb-2 flex items-center justify-between text-xs font-black text-amber-200/90">
+                      <span>✨ 穹顶精选六大星座（点击瞄准观测）</span>
+                      <span className="font-mono text-[11px] text-amber-300">🍯 {getTownHoneyCoins()}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {OBSERVATORY_CONSTELLATIONS.map((c) => {
+                        const selected = c.id === activeStar?.id;
+                        const found = discoveredStars.includes(c.id);
+                        const rm = TOWN_RARITY_META[c.rarity];
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => handleInspectStar(c.id)}
+                            className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-all ${
+                              selected
+                                ? 'border-amber-300 bg-indigo-800/75 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+                                : 'border-indigo-500/35 bg-indigo-950/60 hover:border-amber-400/60 hover:bg-indigo-900/60'
+                            }`}
+                          >
+                            <span className="text-xl">{c.emoji}</span>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-xs font-black text-amber-100">{c.name}</div>
+                              <div className="mt-0.5 flex items-center gap-1.5 text-[10px] font-bold">
+                                <span style={{ color: rm.color }}>{rm.label}</span>
+                                <span className="text-indigo-300/70">·</span>
+                                <span className={found ? 'text-emerald-300' : 'text-amber-300'}>
+                                  {found ? '已观测' : `+${c.rewardCoins}🍯`}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {wishMessage && (
+                    <div className="rounded-xl border border-amber-300/50 bg-amber-500/15 px-3 py-2 text-xs font-bold leading-relaxed text-amber-100">
+                      {wishMessage}
+                    </div>
+                  )}
+
+                  {/* Observatory Controls: Switch Sky to Night + Claim Daily Stargazing Wish */}
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onCycleSky();
+                      }}
+                      className="flex-1 rounded-xl border border-sky-400/60 bg-sky-950/80 px-3 py-2.5 text-xs font-black text-sky-100 transition hover:bg-sky-900"
+                    >
+                      {skyMode === 'night'
+                        ? '🌌 当前已是星夜天象 · 切换昼夜'
+                        : `🌙 切换星夜观测天象（当前：${weatherName}）`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleObservatoryWish}
+                      className="flex-1 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-yellow-400 px-3 py-2.5 text-xs font-black text-amber-950 shadow-md transition hover:brightness-105"
+                    >
+                      {wishClaimedToday ? '🌠 再次对流星许愿' : '🌠 对流星许愿 (+10 🍯 每日)'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <RoomModals
         active={activeModal}

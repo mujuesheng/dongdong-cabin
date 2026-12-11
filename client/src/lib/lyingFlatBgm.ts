@@ -7,7 +7,31 @@
 // procedural soundtracks crafted specifically to stay rich & non-fatiguing.
 // ============================================================================
 
+import { StudioAudioPlayer, type StudioTrackSource } from './studioAudioPlayer';
+
 export type LyingFlatBgmMood = 'countdown' | 'dorm' | 'underAttack' | 'bossEnraged';
+
+const DORM_STUDIO_TRACKS: Record<LyingFlatBgmMood, StudioTrackSource> = {
+  countdown: {
+    id: 'dorm-countdown',
+    primaryUrl: './music/dorm.mp3',
+  },
+  dorm: {
+    id: 'dorm-night',
+    primaryUrl: './music/train.mp3',
+    fallbackUrl: './music/dorm.mp3',
+  },
+  underAttack: {
+    id: 'dorm-attack',
+    primaryUrl: './music/dungeon_combat.mp3',
+    fallbackUrl: './music/dorm.mp3',
+  },
+  bossEnraged: {
+    id: 'dorm-boss',
+    primaryUrl: './music/dungeon_boss.mp3',
+    fallbackUrl: './music/dorm.mp3',
+  },
+};
 
 export type TurretShotKind = 'basic' | 'laser' | 'ice' | 'lightning' | 'spell';
 
@@ -675,6 +699,7 @@ class LyingFlatBgmEngine {
   private lastDoorScratchMs = 0;
   private lastGhostRoarMs = 0;
   private lastAlarmMs = 0;
+  private studioPlayer = new StudioAudioPlayer();
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -689,6 +714,8 @@ class LyingFlatBgmEngine {
         // Ignore restricted storage environments
       }
     }
+    this.studioPlayer.setVolume(this.volume);
+    this.studioPlayer.setMuted(this.muted);
   }
 
   // --------------------------------------------------------------------------
@@ -862,21 +889,10 @@ class LyingFlatBgmEngine {
   }
 
   public unlock(): void {
+    this.studioPlayer.unlock();
     if (!this.ensureAudio()) return;
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx
-        .resume()
-        .then(() => {
-          if (this.desiredMood && !this.isRunning) {
-            this.setMood(this.desiredMood, 0.7);
-          } else if (this.decks && this.isRunning && this.ctx) {
-            const active = this.decks[this.activeDeckIdx];
-            if (active.nextNoteTime < this.ctx.currentTime - 0.12) {
-              active.nextNoteTime = this.ctx.currentTime + 0.04;
-            }
-          }
-        })
-        .catch(() => {});
+      this.ctx.resume().catch(() => {});
     }
     if (this.desiredMood && (!this.isRunning || this.currentMood !== this.desiredMood)) {
       this.setMood(this.desiredMood, 0.7);
@@ -905,6 +921,7 @@ class LyingFlatBgmEngine {
 
   public setMuted(mute: boolean): void {
     this.muted = mute;
+    this.studioPlayer.setMuted(mute);
     try {
       window.localStorage.setItem(STORAGE_MUTE_KEY, mute ? '1' : '0');
     } catch {
@@ -929,6 +946,7 @@ class LyingFlatBgmEngine {
   public setVolume(v: number): void {
     if (!Number.isFinite(v)) return;
     this.volume = Math.max(0.05, Math.min(1, v));
+    this.studioPlayer.setVolume(this.volume);
     try {
       window.localStorage.setItem(STORAGE_VOL_KEY, String(this.volume));
     } catch {
@@ -1029,112 +1047,26 @@ class LyingFlatBgmEngine {
       return;
     }
 
-    const meta = MOOD_META[mood];
-    if (!this.ensureAudio() || !this.ctx || !this.decks) {
-      this.currentMood = mood;
-      this.emit();
-      return;
-    }
-
-    const now = this.ctx.currentTime;
-    const fadeSec = Math.max(0.05, crossfadeSec);
-    const oldDeck = this.decks[this.activeDeckIdx];
-    const nextIdx: 0 | 1 = this.activeDeckIdx === 0 ? 1 : 0;
-    const newDeck = this.decks[nextIdx];
-
-    // Smoothly crossfade out the previous deck while keeping its tail musical
-    if (oldDeck.fadeOutTimer !== null) {
-      window.clearTimeout(oldDeck.fadeOutTimer);
-      oldDeck.fadeOutTimer = null;
-    }
-    this.rampParamSmooth(oldDeck.gain.gain, now, 0, fadeSec);
-    oldDeck.fadeOutTimer = window.setTimeout(() => {
-      if (oldDeck.timer !== null) {
-        window.clearInterval(oldDeck.timer);
-        oldDeck.timer = null;
-      }
-      this.stopWindOnDeck(oldDeck);
-      oldDeck.mood = null;
-      oldDeck.fadeOutTimer = null;
-    }, Math.round(fadeSec * 1000) + 60);
-
-    // Tune shared hall echo smoothly to the incoming mood's tempo & atmosphere
-    if (this.echoDelay && this.echoFeedback) {
-      const dotted8th = Math.min(0.55, Math.max(0.19, (60 / meta.bpm) * 0.75));
-      this.echoDelay.delayTime.setTargetAtTime(dotted8th, now, 0.25);
-      this.echoFeedback.gain.setTargetAtTime(meta.echoFeedback, now, 0.25);
-    }
-
-    // Prepare new deck cleanly
-    this.clearDeckTimers(newDeck);
-    this.stopWindOnDeck(newDeck);
-
-    newDeck.mood = mood;
-    newDeck.step = 0;
-    newDeck.lastSectionStart = -1;
-    newDeck.nextNoteTime = now + 0.04;
-
-    newDeck.filter.frequency.cancelScheduledValues(now);
-    newDeck.filter.frequency.setValueAtTime(meta.filterCutoff * 0.85, now);
-
-    newDeck.echoSend.gain.cancelScheduledValues(now);
-    newDeck.echoSend.gain.setValueAtTime(meta.echoSend, now);
-
-    this.rampParamSmooth(newDeck.gain.gain, now, 1.0, fadeSec);
-
-    if (meta.hasMidnightWind) {
-      this.startWindOnDeck(newDeck, now);
-    }
-
-    const totalSteps = meta.totalBars * 16;
-
-    const tickScheduler = () => {
-      if (!this.ctx || newDeck.mood !== mood) return;
-      if (this.ctx.state !== 'running') return;
-
-      const cur = this.ctx.currentTime;
-      // Guard against tab-sleep / suspended-context catch-up bursts
-      if (newDeck.nextNoteTime < cur - 0.18) {
-        newDeck.nextNoteTime = cur + 0.04;
-      }
-
-      const lookahead = 0.14;
-      while (newDeck.nextNoteTime < cur + lookahead) {
-        this.scheduleStep(newDeck, mood, newDeck.step, newDeck.nextNoteTime);
-        const stepDur = 60 / meta.bpm / 4;
-        const swingOffset = newDeck.step % 2 === 0 ? stepDur * meta.swing : -stepDur * meta.swing;
-        newDeck.nextNoteTime += Math.max(0.035, stepDur + swingOffset);
-        newDeck.step = (newDeck.step + 1) % totalSteps;
-      }
-    };
-
-    newDeck.timer = window.setInterval(tickScheduler, 32);
-    tickScheduler();
-
-    this.activeDeckIdx = nextIdx;
     this.currentMood = mood;
     this.isRunning = true;
+    this.studioPlayer.setVolume(this.volume);
+    this.studioPlayer.setMuted(this.muted);
+    this.studioPlayer.play(DORM_STUDIO_TRACKS[mood], Math.max(0.15, crossfadeSec));
     this.emit();
   }
 
   public stop(fadeOutSec = 0.5): void {
     this.isRunning = false;
     this.desiredMood = null;
+    this.studioPlayer.stop(Math.max(0.05, fadeOutSec));
 
     if (this.ctx && this.decks) {
       const now = this.ctx.currentTime;
       const fade = Math.max(0.05, fadeOutSec);
       for (const deck of this.decks) {
-        // Cancel scheduler interval immediately so no new notes are queued after stop()
         this.clearDeckTimers(deck);
         deck.mood = null;
         this.rampParamSmooth(deck.gain.gain, now, 0, fade);
-        if (deck.windRig) {
-          deck.fadeOutTimer = window.setTimeout(() => {
-            this.stopWindOnDeck(deck);
-            deck.fadeOutTimer = null;
-          }, Math.round(fade * 1000) + 40);
-        }
       }
     }
 

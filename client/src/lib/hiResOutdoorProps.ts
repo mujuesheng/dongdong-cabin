@@ -1,5 +1,6 @@
 import { hash2d, px, rect, shadeHex } from './pixelRenderer';
 import type { TownSeason } from './townSeason';
+import { getEquippedTrainSkin, isRailwayUnlocked } from './anomalyTrainData';
 
 export interface OutdoorHiResPalette {
   s1: string;
@@ -3494,8 +3495,15 @@ export function drawHiResStationScene(
   pal: OutdoorHiResPalette,
   trainProgress: number | null,
   timeMs: number,
-  season: TownSeason = 'spring'
+  season: TownSeason = 'spring',
+  skyMode: 'day' | 'sunset' | 'night' = 'day'
 ): void {
+  const trainCleared = isRailwayUnlocked();
+  const equippedSkin = getEquippedTrainSkin();
+  const isK404Visual = trainCleared
+    ? equippedSkin === 'k404_express'
+    : skyMode === 'night';
+  const isEerieK404 = !trainCleared && skyMode === 'night';
   beginHiRes(ctx);
 
   // =========================================================================
@@ -3606,35 +3614,58 @@ export function drawHiResStationScene(
   rect(ctx, 197, 340, 4, 4, lampCore);
 
   // =========================================================================
-  //  3. VINTAGE STEAM LOCOMOTIVE & PASSENGER COACHES (trainProgress !== null)
+  //  3. VINTAGE STEAM LOCOMOTIVE OR ULTRA-COOL K404 ASTRAL PHANTOM EXPRESS
   // =========================================================================
   if (trainProgress !== null) {
     const tx = Math.round(trainProgress * 4);
     const ty = 344;
     const wheelAng = (timeMs / 95) % (Math.PI * 2);
 
-    // 2 Polished Cobalt Passenger Coaches
+    const coachBody = isK404Visual ? (isEerieK404 ? '#1e1b4b' : '#171133') : '#1d4ed8';
+    const coachHi = isK404Visual ? (isEerieK404 ? '#4338ca' : '#7c3aed') : '#3b82f6';
+    const coachStripeA = isK404Visual ? (isEerieK404 ? '#c084fc' : '#f59e0b') : '#fef3c7';
+    const coachStripeB = isK404Visual ? (isEerieK404 ? '#f43f5e' : '#38bdf8') : '#eab308';
+    const winGlass = isK404Visual ? (isEerieK404 ? '#a855f7' : '#e879f9') : '#fde047';
+    const winCore = isK404Visual ? (isEerieK404 ? '#f5d0fe' : '#fef08a') : '#fef9c3';
+    const locoCab = isK404Visual ? (isEerieK404 ? '#1e1338' : '#1b1035') : '#b91c1c';
+    const locoBoiler = isK404Visual ? (isEerieK404 ? '#2e1065' : '#24144a') : '#991b1b';
+    const locoHi = isK404Visual ? (isEerieK404 ? '#7e22ce' : '#9333ea') : '#dc2626';
+    const locoSpec = isK404Visual ? (isEerieK404 ? '#d8b4fe' : '#38bdf8') : '#f87171';
+    const wheelRim = isK404Visual ? (isEerieK404 ? '#a855f7' : '#f59e0b') : '#dc2626';
+    const beamCol = isK404Visual ? (isEerieK404 ? '#c084fc' : '#38bdf8') : '#fef08a';
+
+    // 2 Passenger Coaches
     for (const ox of [0, 164]) {
       const cx0 = tx + ox;
       // Curved clerestory roof
-      fillRoundedPixelRect(ctx, cx0 - 2, ty + 20, 154, 14, 6, '#0f172a');
-      fillRoundedPixelRect(ctx, cx0 + 2, ty + 22, 146, 8, 4, '#334155');
-      rect(ctx, cx0 + 16, ty + 16, 118, 6, '#1e293b');
-      // Cobalt body with cream & gold waist stripe
-      drawBevelPanel(ctx, cx0, ty + 30, 150, 74, '#1d4ed8', '#0f172a', 2);
-      rect(ctx, cx0 + 2, ty + 32, 146, 6, '#3b82f6');
-      rect(ctx, cx0 + 2, ty + 74, 146, 6, '#fef3c7');
-      rect(ctx, cx0 + 2, ty + 80, 146, 2, '#eab308');
-      // 3 glowing wood-framed passenger windows with silhouettes
+      fillRoundedPixelRect(ctx, cx0 - 2, ty + 20, 154, 14, 6, '#09090b');
+      fillRoundedPixelRect(ctx, cx0 + 2, ty + 22, 146, 8, 4, isK404Visual ? '#312e81' : '#334155');
+      rect(ctx, cx0 + 16, ty + 16, 118, 6, isK404Visual ? '#f59e0b' : '#1e293b');
+      if (isK404Visual) {
+        rect(ctx, cx0 + 20, ty + 18, 110, 2, isEerieK404 ? '#e879f9' : '#fef08a');
+      }
+      // Body with waist stripe
+      drawBevelPanel(ctx, cx0, ty + 30, 150, 74, coachBody, '#09090b', 2);
+      rect(ctx, cx0 + 2, ty + 32, 146, 6, coachHi);
+      rect(ctx, cx0 + 2, ty + 74, 146, 6, coachStripeA);
+      rect(ctx, cx0 + 2, ty + 80, 146, 2, coachStripeB);
+      if (isK404Visual && !isEerieK404) {
+        // Twinkling astral gold star studs along K404 Express hull
+        for (let st = 0; st < 6; st++) {
+          const sx = cx0 + 14 + st * 24;
+          const tw = Math.sin(timeMs * 0.008 + st + ox) > 0;
+          rect(ctx, sx, ty + 88, 3, 3, tw ? '#fef08a' : '#38bdf8');
+        }
+      }
+      // 3 glowing framed passenger windows with silhouettes
       for (let w = 0; w < 3; w++) {
         const wx = cx0 + 16 + w * 42;
-        drawBevelPanel(ctx, wx, ty + 40, 34, 28, '#593318', '#0f172a', 2);
-        rect(ctx, wx + 4, ty + 44, 26, 20, '#fde047');
-        rect(ctx, wx + 6, ty + 46, 22, 9, '#fef9c3');
+        drawBevelPanel(ctx, wx, ty + 40, 34, 28, isK404Visual ? '#ca8a04' : '#593318', '#09090b', 2);
+        rect(ctx, wx + 4, ty + 44, 26, 20, winGlass);
+        rect(ctx, wx + 6, ty + 46, 22, 9, winCore);
         if ((w + ox) % 2 === 0) {
-          // Cozy passenger silhouette
-          fillPixelEllipse(ctx, wx + 17, ty + 55, 4, 4, '#78350f');
-          rect(ctx, wx + 11, ty + 59, 12, 5, '#78350f');
+          fillPixelEllipse(ctx, wx + 17, ty + 55, 4, 4, isK404Visual ? '#1e1b4b' : '#78350f');
+          rect(ctx, wx + 11, ty + 59, 12, 5, isK404Visual ? '#1e1b4b' : '#78350f');
         }
         drawPixelLine(ctx, wx + 6, ty + 62, wx + 14, ty + 48, '#ffffff', 1);
       }
@@ -3645,36 +3676,61 @@ export function drawHiResStationScene(
       rect(ctx, cx0 + 154, ty + 42, 6, 54, '#3f3f46');
       // Bogie undercarriage & wheels
       rect(ctx, cx0 + 8, ty + 104, 134, 10, '#18181b');
-      drawSpokedWheel(ctx, cx0 + 28, ty + 112, 10, '#3f3f46', wheelAng);
-      drawSpokedWheel(ctx, cx0 + 54, ty + 112, 10, '#3f3f46', wheelAng);
-      drawSpokedWheel(ctx, cx0 + 96, ty + 112, 10, '#3f3f46', wheelAng);
-      drawSpokedWheel(ctx, cx0 + 122, ty + 112, 10, '#3f3f46', wheelAng);
+      drawSpokedWheel(ctx, cx0 + 28, ty + 112, 10, isK404Visual ? '#ca8a04' : '#3f3f46', wheelAng);
+      drawSpokedWheel(ctx, cx0 + 54, ty + 112, 10, isK404Visual ? '#ca8a04' : '#3f3f46', wheelAng);
+      drawSpokedWheel(ctx, cx0 + 96, ty + 112, 10, isK404Visual ? '#ca8a04' : '#3f3f46', wheelAng);
+      drawSpokedWheel(ctx, cx0 + 122, ty + 112, 10, isK404Visual ? '#ca8a04' : '#3f3f46', wheelAng);
     }
 
-    // Classic Crimson-and-Brass Steam Locomotive (ox = 328)
+    // Steam Locomotive (ox = 328)
     const lx = tx + 328;
-    // Billowing white steam plumes from smokestack
-    for (let s = 0; s < 5; s++) {
-      const prog = ((timeMs / 900 + s * 0.2) % 1);
-      const sx = Math.round(lx + 110 - prog * 96);
-      const sy = Math.round(ty - 14 - prog * 48);
+    // Billowing steam or violet-gold stardust plumes from smokestack
+    for (let s = 0; s < 6; s++) {
+      const prog = ((timeMs / 860 + s * 0.166) % 1);
+      const sx = Math.round(lx + 110 - prog * 108);
+      const sy = Math.round(ty - 14 - prog * 52);
       const sr = Math.round(10 + prog * 18);
       ctx.save();
-      ctx.globalAlpha = (1 - prog) * 0.78;
-      fillPixelEllipse(ctx, sx, sy + 2, sr, Math.round(sr * 0.75), '#cbd5e1');
-      fillPixelEllipse(ctx, sx, sy, sr, Math.round(sr * 0.7), '#ffffff');
+      ctx.globalAlpha = (1 - prog) * (isK404Visual ? 0.85 : 0.78);
+      fillPixelEllipse(
+        ctx,
+        sx,
+        sy + 2,
+        sr,
+        Math.round(sr * 0.75),
+        isK404Visual ? (isEerieK404 ? '#581c87' : '#6366f1') : '#cbd5e1'
+      );
+      fillPixelEllipse(
+        ctx,
+        sx,
+        sy,
+        sr,
+        Math.round(sr * 0.7),
+        isK404Visual ? (isEerieK404 ? '#c084fc' : '#e879f9') : '#ffffff'
+      );
+      if (isK404Visual) {
+        rect(ctx, sx - 2, sy - 2, 4, 4, '#fef08a');
+      }
       ctx.restore();
     }
 
-    // Engineer's crimson cab (rear of locomotive)
+    // Engineer's cab (rear of locomotive)
     drawBevelPanel(ctx, lx - 4, ty + 10, 62, 8, '#18181b', '#09090b', 2);
-    drawBevelPanel(ctx, lx, ty + 16, 54, 88, '#b91c1c', '#2b0d0d', 2);
-    drawBevelPanel(ctx, lx + 12, ty + 28, 30, 28, '#fde047', '#2b0d0d', 2);
-    rect(ctx, lx + 16, ty + 32, 22, 12, '#fef9c3');
-    // Cylindrical crimson & obsidian boiler
-    drawBevelPanel(ctx, lx + 54, ty + 32, 76, 62, '#991b1b', '#2b0d0d', 2);
-    rect(ctx, lx + 56, ty + 36, 72, 10, '#dc2626');
-    rect(ctx, lx + 56, ty + 38, 72, 3, '#f87171');
+    drawBevelPanel(ctx, lx, ty + 16, 54, 88, locoCab, '#09090b', 2);
+    drawBevelPanel(ctx, lx + 12, ty + 28, 30, 28, winGlass, '#09090b', 2);
+    rect(ctx, lx + 16, ty + 32, 22, 12, winCore);
+    if (isK404Visual) {
+      // Glowing K404 numberplate on cab side
+      drawBevelPanel(ctx, lx + 6, ty + 66, 42, 18, '#09090b', '#f59e0b', 1);
+      ctx.fillStyle = isEerieK404 ? '#f43f5e' : '#38bdf8';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('K404', lx + 27, ty + 79);
+    }
+    // Cylindrical boiler
+    drawBevelPanel(ctx, lx + 54, ty + 32, 76, 62, locoBoiler, '#09090b', 2);
+    rect(ctx, lx + 56, ty + 36, 72, 10, locoHi);
+    rect(ctx, lx + 56, ty + 38, 72, 3, locoSpec);
     // Gleaming brass boiler bands & steam dome
     for (const bx of [lx + 72, lx + 98, lx + 120]) {
       rect(ctx, bx, ty + 32, 5, 62, '#ca8a04');
@@ -3684,26 +3740,26 @@ export function drawHiResStationScene(
     fillRoundedPixelRect(ctx, lx + 80, ty + 16, 10, 14, 4, '#fde047');
     // Flared iron smokestack
     drawBevelPanel(ctx, lx + 104, ty - 4, 16, 38, '#27272a', '#09090b', 2);
-    drawBevelPanel(ctx, lx + 100, ty - 10, 24, 10, '#3f3f46', '#09090b', 2);
-    // Brass headlamp & warm beam ahead
+    drawBevelPanel(ctx, lx + 100, ty - 10, 24, 10, isK404Visual ? '#ca8a04' : '#3f3f46', '#09090b', 2);
+    // Brass headlamp & radiant beam ahead
     drawBevelPanel(ctx, lx + 126, ty + 42, 10, 14, '#eab308', '#422006', 2);
-    rect(ctx, lx + 132, ty + 44, 4, 10, '#fef9c3');
+    rect(ctx, lx + 132, ty + 44, 4, 10, isK404Visual ? '#e0f2fe' : '#fef9c3');
     ctx.save();
-    for (let dx = 0; dx < 84; dx += 3) {
-      const spread = Math.round(6 + dx * 0.28);
-      ctx.globalAlpha = 0.24 * (1 - dx / 84);
-      rect(ctx, lx + 136 + dx, ty + 49 - spread, 3, spread * 2, '#fef08a');
+    for (let dx = 0; dx < (isK404Visual ? 108 : 84); dx += 3) {
+      const spread = Math.round(6 + dx * 0.3);
+      ctx.globalAlpha = (isK404Visual ? 0.34 : 0.24) * (1 - dx / (isK404Visual ? 108 : 84));
+      rect(ctx, lx + 136 + dx, ty + 49 - spread, 3, spread * 2, beamCol);
     }
     ctx.restore();
     // Slatted iron cowcatcher at front
     for (let c = 0; c < 5; c++) {
-      drawPixelLine(ctx, lx + 128, ty + 90 + c * 4, lx + 146 - c * 2, ty + 116, '#3f3f46', 2);
+      drawPixelLine(ctx, lx + 128, ty + 90 + c * 4, lx + 146 - c * 2, ty + 116, isK404Visual ? '#eab308' : '#3f3f46', 2);
     }
-    // Chassis & large spoked crimson driving wheels + animated connecting rod
+    // Chassis & large spoked driving wheels + animated connecting rod
     rect(ctx, lx, ty + 94, 134, 16, '#18181b');
-    drawSpokedWheel(ctx, lx + 26, ty + 110, 15, '#dc2626', wheelAng);
-    drawSpokedWheel(ctx, lx + 64, ty + 110, 15, '#dc2626', wheelAng);
-    drawSpokedWheel(ctx, lx + 106, ty + 114, 10, '#71717a', wheelAng);
+    drawSpokedWheel(ctx, lx + 26, ty + 110, 15, wheelRim, wheelAng);
+    drawSpokedWheel(ctx, lx + 64, ty + 110, 15, wheelRim, wheelAng);
+    drawSpokedWheel(ctx, lx + 106, ty + 114, 10, isK404Visual ? '#38bdf8' : '#71717a', wheelAng);
     const rodOffX = Math.round(Math.cos(wheelAng) * 6);
     const rodOffY = Math.round(Math.sin(wheelAng) * 6);
     drawPixelLine(
@@ -3712,7 +3768,7 @@ export function drawHiResStationScene(
       ty + 110 + rodOffY,
       lx + 64 + rodOffX,
       ty + 110 + rodOffY,
-      '#e4e4e7',
+      isK404Visual ? '#fef08a' : '#e4e4e7',
       3
     );
   }
@@ -3922,26 +3978,143 @@ export function drawHiResStationScene(
   drawPixelLine(ctx, 382, 362, 389, 365, '#0f172a', 2);
   rect(ctx, 381, 361, 3, 3, '#b91c1c');
 
-  // Cozy Arched Wooden Ticket Window (x=416..514, y=342..414)
+  // Cozy Arched Wooden Ticket Window + Koi-Density Owl Ticket Agent 阿彻 (x=416..514, y=342..414)
   fillRoundedPixelRect(ctx, 416, 342, 98, 72, 14, '#4a2812');
-  fillRoundedPixelRect(ctx, 422, 348, 86, 60, 11, pal.glow);
-  rect(ctx, 426, 352, 78, 22, '#fef9c3');
-  // Ticket bars & semicircular pass-through opening
-  for (let bx = 438; bx <= 494; bx += 14) {
+  const boothBg = !trainCleared
+    ? skyMode === 'night'
+      ? '#1e1338'
+      : '#282438'
+    : pal.glow;
+  fillRoundedPixelRect(ctx, 422, 348, 86, 60, 11, boothBg);
+  rect(
+    ctx,
+    426,
+    352,
+    78,
+    18,
+    !trainCleared ? (skyMode === 'night' ? '#3b1c63' : '#3f3856') : '#fef9c3'
+  );
+
+  // Koi-Density Furry Owl Ticket Agent 阿彻 inside the booth!
+  const agentCx = 465;
+  const agentBob = !trainCleared
+    ? Math.round(Math.sin(timeMs * 0.0022) * 1)
+    : Math.round(Math.sin(timeMs * 0.0045) * 1.5);
+  const agentTilt = !trainCleared ? 2 : 0; // Eerie slight head tilt before K404 clear!
+  const blink = Math.floor(timeMs / 260) % 19 === 0;
+
+  // Shoulders & Conductor Uniform Coat
+  rect(ctx, agentCx - 16, 390 + agentBob, 32, 18, !trainCleared ? '#1e293b' : '#1d4ed8');
+  rect(ctx, agentCx - 14, 392 + agentBob, 28, 14, !trainCleared ? '#334155' : '#2563eb');
+  // Gold brass buttons & collar
+  rect(ctx, agentCx - 5, 390 + agentBob, 10, 4, !trainCleared ? '#94a3b8' : '#fef08a');
+  rect(ctx, agentCx - 1, 395 + agentBob, 2, 2, '#facc15');
+  rect(ctx, agentCx - 1, 400 + agentBob, 2, 2, '#facc15');
+  if (trainCleared) {
+    // Cheerful golden star stationmaster lapel badge
+    rect(ctx, agentCx + 7, 394 + agentBob, 4, 4, '#facc15');
+    px(ctx, agentCx + 8, 395 + agentBob, '#ffffff');
+  }
+
+  // Owl head & ear tufts
+  const hx = agentCx + agentTilt;
+  const hy = 374 + agentBob;
+  fillPixelEllipse(ctx, hx, hy, 12, 11, !trainCleared ? '#475569' : '#92400e');
+  fillPixelEllipse(ctx, hx, hy + 2, 9, 8, !trainCleared ? '#cbd5e1' : '#fde68a');
+  // Pointed owl feather ear tufts
+  rect(ctx, hx - 12, hy - 11, 5, 5, !trainCleared ? '#334155' : '#78350f');
+  rect(ctx, hx + 7, hy - 11, 5, 5, !trainCleared ? '#334155' : '#78350f');
+
+  // Conductor peaked cap (pulled low & shadowy when eerie!)
+  drawBevelPanel(ctx, hx - 13, hy - 13, 26, 7, !trainCleared ? '#0f172a' : '#1e3a8a', '#09090b', 1);
+  rect(ctx, hx - 15, hy - 7, 30, 3, '#09090b');
+  rect(ctx, hx - 3, hy - 11, 6, 3, !trainCleared ? '#c084fc' : '#facc15'); // cap badge
+
+  // Eyes & beak
+  if (!trainCleared) {
+    // Shadow cast under low cap brim + eerie pale amber glowing owl eyes
+    rect(ctx, hx - 10, hy - 5, 20, 6, '#1e293b');
+    if (!blink) {
+      rect(ctx, hx - 6, hy - 2, 3, 3, skyMode === 'night' ? '#f59e0b' : '#fde047');
+      rect(ctx, hx + 3, hy - 2, 3, 3, skyMode === 'night' ? '#f59e0b' : '#fde047');
+      px(ctx, hx - 5, hy - 1, '#ffffff');
+      px(ctx, hx + 4, hy - 1, '#ffffff');
+    }
+    rect(ctx, hx - 2, hy + 2, 4, 3, '#64748b');
+    // Gently swinging violet 404 pocket watch on brass chain!
+    const swing = Math.round(Math.sin(timeMs * 0.0038) * 5);
+    drawPixelLine(ctx, agentCx + 15, 392, agentCx + 20 + swing, 401, '#ca8a04', 1);
+    fillPixelEllipse(ctx, agentCx + 20 + swing, 403, 4, 4, '#7c3aed');
+    rect(ctx, agentCx + 19 + swing, 402, 2, 2, '#f5d0fe');
+    // Subtle eerie mist specks when unpurified (stronger at night)
+    if (skyMode === 'night') {
+      drawPixelGlow(ctx, agentCx, 384, 32, '#a855f7', 0.22);
+      for (let m = 0; m < 4; m++) {
+        const mx = 428 + Math.round(((timeMs * 0.015 + m * 22) % 74));
+        const my = 398 - Math.round(Math.sin(timeMs * 0.003 + m * 1.7) * 8);
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        rect(ctx, mx, my, 4, 2, '#c084fc');
+        ctx.restore();
+      }
+    }
+  } else {
+    // Bright cheerful smiling eyes + rosy cheeks + waving golden departure flag!
+    if (!blink) {
+      rect(ctx, hx - 6, hy - 2, 3, 4, '#1e1b4b');
+      rect(ctx, hx + 3, hy - 2, 3, 4, '#1e1b4b');
+      px(ctx, hx - 6, hy - 2, '#ffffff');
+      px(ctx, hx + 3, hy - 2, '#ffffff');
+    } else {
+      rect(ctx, hx - 6, hy, 4, 1, '#1e1b4b');
+      rect(ctx, hx + 2, hy, 4, 1, '#1e1b4b');
+    }
+    rect(ctx, hx - 9, hy + 3, 3, 2, '#fb7185');
+    rect(ctx, hx + 6, hy + 3, 3, 2, '#fb7185');
+    rect(ctx, hx - 2, hy + 1, 4, 3, '#f59e0b');
+    // Waving golden station flag on right
+    const wave = Math.round(Math.sin(timeMs * 0.006) * 2);
+    rect(ctx, agentCx + 18, 382 + wave, 2, 22, '#78350f');
+    rect(ctx, agentCx + 20, 382 + wave, 11, 8, '#facc15');
+    rect(ctx, agentCx + 22, 384 + wave, 7, 3, '#fef08a');
+  }
+
+  // Ticket bars & semicircular pass-through opening (drawn in front of agent cleanly)
+  for (const bx of [432, 498]) {
     rect(ctx, bx, 350, 2, 56, '#4a2812');
   }
-  fillPixelEllipse(ctx, 465, 408, 12, 10, '#23140e');
+  fillPixelEllipse(ctx, 465, 408, 12, 9, '#23140e');
   // Protruding cedar counter shelf
   drawBevelPanel(ctx, 408, 408, 114, 10, '#7c4d2b', '#23140e', 2);
-  rect(ctx, 456, 406, 18, 3, '#eab308'); // brass ticket tray
+  rect(ctx, 456, 406, 18, 3, !trainCleared ? '#a855f7' : '#eab308'); // brass/violet ticket tray
 
-  // Framed Timetable & Scenic Poster (x=532..584, y=348..408)
-  drawBevelPanel(ctx, 532, 348, 52, 60, '#593318', '#23140e', 2);
-  rect(ctx, 536, 352, 44, 52, '#f8fafc');
-  rect(ctx, 538, 354, 40, 10, '#2563eb');
-  for (let ly = 368; ly < 400; ly += 6) {
-    rect(ctx, 540, ly, 12, 2, '#64748b');
-    rect(ctx, 556, ly, 18, 2, '#94a3b8');
+  // Interactive Train-Switch Signboard & Timetable (x=532..584, y=348..408)
+  drawBevelPanel(
+    ctx,
+    532,
+    348,
+    52,
+    60,
+    isK404Visual ? '#ca8a04' : '#593318',
+    '#23140e',
+    2
+  );
+  rect(ctx, 536, 352, 44, 52, isK404Visual ? '#130e24' : '#f8fafc');
+  rect(
+    ctx,
+    538,
+    354,
+    40,
+    12,
+    isK404Visual ? (isEerieK404 ? '#9f1239' : '#7c3aed') : '#2563eb'
+  );
+  ctx.fillStyle = isK404Visual ? '#fef08a' : '#ffffff';
+  ctx.font = 'bold 9px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(isK404Visual ? 'K404' : '普通', 558, 363);
+  for (let ly = 370; ly < 400; ly += 6) {
+    rect(ctx, 540, ly, 12, 2, isK404Visual ? '#c084fc' : '#64748b');
+    rect(ctx, 556, ly, 18, 2, isK404Visual ? '#38bdf8' : '#94a3b8');
   }
 
   // Slatted Oak & Wrought-Iron Waiting Bench (x=380..524, y=434..480)

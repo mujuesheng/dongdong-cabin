@@ -34,6 +34,14 @@ import {
 } from '../lib/townNpcs';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
+import {
+  getEquippedTrainSkin,
+  isRailwayUnlocked,
+  loadAnomalyTrainSave,
+  setEquippedTrainSkin,
+  type TrainSkinId,
+} from '../lib/anomalyTrainData';
+import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import type { SkyMode } from './PixelCabinExterior';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble, getActivePetBubbleText } from '../lib/petEmotes';
@@ -186,6 +194,9 @@ export function PixelOutdoorWorld({
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [trainProgress, setTrainProgress] = useState<number | null>(null);
+  const [stationBoardOpen, setStationBoardOpen] = useState(false);
+  const [trainSkin, setTrainSkin] = useState<TrainSkinId>(() => getEquippedTrainSkin());
+  const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
@@ -961,13 +972,64 @@ export function PixelOutdoorWorld({
     soundEngine.playDoorOpen();
     setTrainProgress(-120);
     const clueRes = discoverTreasureClue('station_timetable');
+    const cleared = isRailwayUnlocked();
+    const curSkin = getEquippedTrainSkin();
+    setTrainSkin(curSkin);
+    if (!cleared && skyMode === 'night') {
+      setDialogue({
+        speaker: '🕯️ 午夜森林车站 · K404 次列车进站！',
+        emoji: '🚂',
+        text: clueRes.newlyFound
+          ? `幽雾翻涌，蓝黑涂装的 K404 午夜列车缓缓停靠站台！旧时刻表背面飘落星穹线索②：「${clueRes.clue?.clueText}」——点击【售票员阿彻】或站台列车即可登车挑战规则怪谈支线！`
+          : '铛——铛——夜雾中，诡异的「K404 次午夜列车」鸣着低沉汽笛滑入站台！点击售票员阿彻即可登车挑战规则怪谈支线（通关解锁超炫酷 404 星穹幻影专列皮肤与专属观景车厢！）。',
+      });
+      return;
+    }
+    if (cleared && curSkin === 'k404_express') {
+      setDialogue({
+        speaker: '⚡ 森林车站 · K404 星穹幻影专列进站！',
+        emoji: '✨',
+        text: '紫金流光划破森林铁道！已为你召来炫酷的【K404 星穹幻影专列】——随时可找站长阿彻乘车直达潮汐海滨镇，或登车参观豪华星穹观景车厢！',
+      });
+      return;
+    }
     setDialogue({
-      speaker: clueRes.newlyFound ? '东东森林车站 · 发现星穹线索②！' : '东东森林车站',
+      speaker: clueRes.newlyFound ? '东东森林车站 · 发现星穹线索②！' : '东东森林车站 · 普通观海列车',
       emoji: '🚂',
       text: clueRes.newlyFound
-        ? `叮咚叮咚～ 列车进站时，旧时刻表背面飘落一张星穹纸条：「${clueRes.clue?.clueText}」（已自动记入✨藏宝图！）`
-        : '叮咚叮咚～ 像素森林列车进站啦！下一站开往绒尾山谷与更多未知的秘密地图！',
+        ? `叮咚叮咚～ 复古观海列车进站时，旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入✨藏宝图！）随时可找售票员买票前往【🌊 潮汐灯塔海滨镇】！`
+        : !cleared
+          ? '叮咚叮咚～ 普通观海列车进站啦！平时随时可以找售票员免费乘车去【🌊 潮汐灯塔海滨镇】；如果把时间调成【星夜】再摇铃，还能唤出传说中的诡异 K404 午夜列车哦！'
+          : '叮咚叮咚～ 复古田园观海列车进站啦！点击站台旁的【站牌】可以随时切换成炫酷的【⚡ K404 星穹幻影专列】哦～',
     });
+  };
+
+  const handleToggleStationSignboard = () => {
+    const cleared = isRailwayUnlocked();
+    if (cleared) {
+      const next: TrainSkinId = getEquippedTrainSkin() === 'k404_express' ? 'normal' : 'k404_express';
+      setEquippedTrainSkin(next);
+      setTrainSkin(next);
+      soundEngine.playSecretUnlock();
+      setDialogue({
+        speaker: '🪧 森林车站站牌 · 列车已切换',
+        emoji: next === 'k404_express' ? '⚡' : '🚂',
+        text:
+          next === 'k404_express'
+            ? '已切换为【⚡ 超炫酷 K404 星穹幻影专列】！现在摇铃进站、前往潮汐海滨镇以及乘车窗景全部升级为星金紫霓虹炫酷涂装！'
+            : '已切换为【🚂 经典复古田园观光列车】！点击站牌随时可再换回炫酷 K404 星穹专列～',
+      });
+    } else {
+      soundEngine.playClick();
+      setDialogue({
+        speaker: '🪧 森林车站站牌 · 时刻表',
+        emoji: skyMode === 'night' ? '🕯️' : '📋',
+        text:
+          skyMode === 'night'
+            ? '站牌在夜色下渗出微弱暗红字迹：「00:00 · K404 次午夜列车（此刻摇铃即可召唤）」。通关 K404 诡异支线后，即可点击此站牌自由切换炫酷 404 专列皮肤！'
+            : '当前班次：【🚂 普通观海列车（直达潮汐灯塔海滨镇）】。提示：把时间调到【星夜】并摇铃，将会召唤神秘的 K404 午夜列车支线；通关后可在此站牌自由切车！',
+      });
+    }
   };
 
   // Stardew-style contextual E-key quick interaction across all 6 outdoor zones
@@ -984,7 +1046,8 @@ export function PixelOutdoorWorld({
         handleCropClick(targetIdx);
       }
     } else if (zone === 'station') {
-      handleSummonTrain();
+      soundEngine.playClick();
+      setStationBoardOpen(true);
     } else if (zone === 'hotspring') {
       handleToggleSoak();
     } else if (zone === 'market') {
@@ -1087,13 +1150,13 @@ export function PixelOutdoorWorld({
   };
 
   return (
-    <div className={`relative h-full w-full overflow-hidden bg-[#1a1410] ${entering ? 'anim-cabin-enter' : ''}`}>
-      {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, distortion-free exact 16:9 cover on >= md (0px hitbox drift!) */}
+    <div className={`game-no-select relative h-full w-full overflow-hidden bg-[#1a1410] ${entering ? 'anim-cabin-enter' : ''}`}>
+      {/* Shared 16:9 stage: touch-pannable panorama on portrait phones, full zero-crop 16:9 contain on tablets/desktop/landscape (0px hitbox drift!) */}
       <div
         ref={stageScrollRef}
-        className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:block md:overflow-hidden"
+        className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
-        <div className="relative aspect-video h-full shrink-0 md:absolute md:top-1/2 md:left-1/2 md:h-auto md:w-[max(100vw,calc(100dvh*16/9))] md:-translate-x-1/2 md:-translate-y-1/2">
+        <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
         <canvas
           ref={canvasRef}
           width={HIRES_W}
@@ -1312,6 +1375,63 @@ export function PixelOutdoorWorld({
           {/* STATION HITBOXES */}
           {zone === 'station' && (
             <>
+              {/* Ticket Window & Koi-Density Owl Ticket Agent 阿彻 */}
+              <rect
+                x="204"
+                y="168"
+                width="56"
+                height="44"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('stationAgent')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setTrainSkin(getEquippedTrainSkin());
+                  setStationBoardOpen(true);
+                }}
+              />
+              {renderOutdoorTag({
+                id: 'stationAgent',
+                cx: 232,
+                y: 162,
+                text: isRailwayUnlocked()
+                  ? '🦉 站长阿彻 · 专列售票'
+                  : skyMode === 'night'
+                    ? '🦉 诡异售票员 (K404)'
+                    : '🦉 售票员阿彻',
+                onClick: () => {
+                  soundEngine.playClick();
+                  setTrainSkin(getEquippedTrainSkin());
+                  setStationBoardOpen(true);
+                },
+              })}
+
+              {/* Station Signboard: Switch Train Skin (Normal <-> Ultra-Cool K404 Express) */}
+              <rect
+                x="264"
+                y="172"
+                width="30"
+                height="36"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('stationSignboard')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleToggleStationSignboard}
+              />
+              {renderOutdoorTag({
+                id: 'stationSignboard',
+                cx: 279,
+                y: 214,
+                text: isRailwayUnlocked()
+                  ? trainSkin === 'k404_express'
+                    ? '🪧 站牌: ⚡404专列'
+                    : '🪧 站牌: 🚂普通列车'
+                  : '🪧 站牌时刻表',
+                onClick: handleToggleStationSignboard,
+              })}
+
+              {/* Brass Station Bell: Summons K404 at Night (before clear), or Selected Train */}
               <rect
                 x="300"
                 y="186"
@@ -1327,7 +1447,10 @@ export function PixelOutdoorWorld({
                 id: 'stationBell',
                 cx: 318,
                 y: 170,
-                text: '🚂 摇铃发车',
+                text:
+                  !isRailwayUnlocked() && skyMode === 'night'
+                    ? '🔔 摇铃招 K404'
+                    : '🔔 摇铃发车',
                 onClick: handleSummonTrain,
               })}
               <rect
@@ -2413,6 +2536,267 @@ export function PixelOutdoorWorld({
           });
         }}
       />
+
+      {/* ========== FOREST STATION TICKET AGENT 阿彻 & TRAIN DISPATCH BOARD ========== */}
+      {zone === 'station' && stationBoardOpen && (() => {
+        const trainSave = loadAnomalyTrainSave();
+        const cleared = isRailwayUnlocked();
+        const activeSkin = getEquippedTrainSkin();
+        const isNight = skyMode === 'night';
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-xs"
+            onClick={() => setStationBoardOpen(false)}
+          >
+            <div
+              className="game-no-select max-h-[calc(100dvh-20px)] w-full max-w-lg overflow-y-auto rounded-2xl border-2 border-amber-400/70 bg-[#101324] p-4 text-slate-100 shadow-[0_0_45px_rgba(245,158,11,0.28)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Ticket Agent Header (Eerie before clear -> Cheerful Stationmaster after clear!) */}
+              <div className="flex items-start justify-between gap-2 border-b border-slate-700/80 pb-2.5">
+                <div className="flex items-start gap-2.5">
+                  <span
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-2xl ${
+                      cleared
+                        ? 'border-amber-300/80 bg-blue-900/70'
+                        : isNight
+                          ? 'border-purple-400/70 bg-purple-950/80'
+                          : 'border-slate-500/70 bg-slate-800/80'
+                    }`}
+                  >
+                    🦉
+                  </span>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="text-sm font-black text-amber-200 sm:text-base">
+                        {cleared ? '站长阿彻 · 森林车站专列售票处' : '售票员阿彻 · 森林车站窗口'}
+                      </h3>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-black ${
+                          cleared
+                            ? 'bg-emerald-500/25 text-emerald-200'
+                            : 'bg-purple-500/25 text-purple-200'
+                        }`}
+                      >
+                        {cleared ? '✨ 已恢复正常' : isNight ? '🕯️ 午夜诡异态' : '👀 略显诡异'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-300">
+                      {cleared
+                        ? '「欢迎乘车！迷雾彻底散去啦～你可以随时坐普通列车，或者切换我为你整备好的【⚡ 超炫酷 K404 星穹幻影专列】去潮汐灯塔海滨镇！」'
+                        : isNight
+                          ? '「……滴答。已经入夜了，摇铃会唤来 404 号午夜旧列车。去海滨镇的普通车票随时免费出票；但若你真想踏上 K404 支线……千万守好车厢里的规矩。」'
+                          : '「……去海滨镇的普通观海列车随时都能免费坐。只是……千万别在把时间调到【星夜】后去摇站台铜铃，否则 404 号列车会进站……」'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStationBoardOpen(false)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400 hover:text-white"
+                  aria-label="关闭售票窗"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Train Skin Switcher Bar (Unlocked after K404 side-quest!) */}
+              {cleared && (
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-fuchsia-400/50 bg-fuchsia-950/35 px-3 py-2">
+                  <div className="text-[11px] font-bold text-fuchsia-100">
+                    🚂 当前乘车涂装：
+                    <span className="ml-1 text-amber-300">
+                      {activeSkin === 'k404_express' ? '⚡ K404 星穹幻影专列（炫酷版）' : '🚂 经典田园观光列车'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setEquippedTrainSkin('normal');
+                        setTrainSkin('normal');
+                      }}
+                      className={`rounded-lg border px-2 py-1 text-[10px] font-black transition ${
+                        activeSkin === 'normal'
+                          ? 'border-sky-300 bg-sky-600 text-white'
+                          : 'border-slate-600 bg-slate-900 text-slate-300 hover:border-sky-400'
+                      }`}
+                    >
+                      🚂 普通列车
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playSecretUnlock();
+                        setEquippedTrainSkin('k404_express');
+                        setTrainSkin('k404_express');
+                      }}
+                      className={`rounded-lg border px-2 py-1 text-[10px] font-black transition ${
+                        activeSkin === 'k404_express'
+                          ? 'border-amber-300 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white'
+                          : 'border-slate-600 bg-slate-900 text-slate-300 hover:border-fuchsia-400'
+                      }`}
+                    >
+                      ⚡ K404 炫酷专列
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-3 space-y-2.5">
+                {/* ALWAYS UNLOCKED: Ride to Seaside Town! */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playDoorOpen();
+                    setStationBoardOpen(false);
+                    onChangeZone('seaside');
+                  }}
+                  className="flex w-full items-start gap-3 rounded-xl border-2 border-cyan-400/80 bg-gradient-to-r from-cyan-950/85 via-sky-950/90 to-indigo-950/85 p-3 text-left transition hover:border-cyan-300 hover:brightness-110"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-900/40 text-2xl">
+                    🌊
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-black text-cyan-100">
+                        {cleared && activeSkin === 'k404_express'
+                          ? '乘【⚡ K404 星穹专列】前往 · 潮汐灯塔海滨镇'
+                          : '乘【🚂 普通观海列车】前往 · 潮汐灯塔海滨镇'}
+                      </span>
+                      <span className="rounded bg-emerald-500/30 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                        随时免费发车
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                      自由出行零门槛！金色沙滩赶海拾贝（12种海宝）、栈桥深海垂钓（10种海鱼）、星穹灯塔许愿与海獭阿浪小馆！
+                    </p>
+                  </div>
+                </button>
+
+                {/* EXTRA UNLOCKABLE INTERIOR SCENE: K404 Starlight Luxury Lounge */}
+                {cleared && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playSecretUnlock();
+                      setStationBoardOpen(false);
+                      setK404LoungeOpen(true);
+                    }}
+                    className="flex w-full items-start gap-3 rounded-xl border-2 border-amber-400/80 bg-gradient-to-r from-violet-950/90 via-fuchsia-950/80 to-indigo-950/90 p-3 text-left transition hover:border-amber-300 hover:brightness-110"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-300/60 bg-violet-900/60 text-2xl">
+                      ✨
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-black text-amber-200">
+                          登车进入 · K404 星穹幻影豪华观景车厢
+                        </span>
+                        <span className="rounded bg-amber-400/25 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                          支线通关专属内部场景
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-relaxed text-fuchsia-100/85">
+                        净化后的紫金丝绒星穹观景车厢！全景极光星海车窗、复古星辉留声机，每日免费品尝星穹特调饮品（+12 🍯）！
+                      </p>
+                    </div>
+                  </button>
+                )}
+
+                {/* SIDE QUEST: K404 Rule-Horror Train */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playDoorOpen();
+                    setStationBoardOpen(false);
+                    onChangeZone('train');
+                  }}
+                  className="flex w-full items-start gap-3 rounded-xl border-2 border-rose-500/70 bg-gradient-to-r from-rose-950/85 via-slate-900/95 to-indigo-950/85 p-3 text-left transition hover:border-rose-400 hover:brightness-110"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-rose-400/50 bg-rose-900/50 text-2xl">
+                    🚂
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-black text-rose-100">
+                        [诡异支线] K404 次 · 午夜规则怪谈列车
+                      </span>
+                      <span className="rounded bg-rose-500/30 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+                        {cleared ? '已净化 · 可重温收集' : '通关解锁炫酷404专列+豪华车厢'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                      高自由度中式微恐规则怪谈支线（不卡主线进度、无贴脸吓人）· 6 节可漫步车厢、真假守则推理与 3 重结局。
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-bold text-amber-200/90">
+                      <span>📖 异常档案 {trainSave.discoveredAnomalies.length}/18</span>
+                      <span>🏆 结局 {trainSave.unlockedEndings.length}/3</span>
+                      {trainSave.checkpointCarriage > 0 && (
+                        <span>🔖 检查点：0{trainSave.checkpointCarriage + 1}号车厢</span>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStationBoardOpen(false);
+                      handleSummonTrain();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-950/60 px-2.5 py-1.5 text-xs font-black text-amber-200 hover:bg-amber-900/70"
+                  >
+                    <span>🔔</span>
+                    <span>{!cleared && isNight ? '摇铃召唤 K404' : '摇铃看车进站'}</span>
+                  </button>
+                  {!cleared && !isNight && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onCycleSky();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/50 bg-indigo-950/60 px-2.5 py-1.5 text-xs font-black text-indigo-200 hover:bg-indigo-900/70"
+                      title="切换昼夜时间（夜晚摇铃会召唤 K404 午夜列车）"
+                    >
+                      <span>🌙</span>
+                      <span>切换时间</span>
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStationBoardOpen(false)}
+                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
+                >
+                  留在站台
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {k404LoungeOpen && (
+        <K404LuxuryLoungeModal
+          open={k404LoungeOpen}
+          character={character}
+          currentZone="station"
+          onClose={() => {
+            setK404LoungeOpen(false);
+            setHoneyCoins(getTownHoneyCoins());
+          }}
+          onTravelTo={(target) => {
+            setK404LoungeOpen(false);
+            onChangeZone(target);
+          }}
+        />
+      )}
 
       <GachaponModal
         open={gachaModalOpen}

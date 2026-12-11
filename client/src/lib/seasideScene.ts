@@ -1,0 +1,2700 @@
+/**
+ * 🌊 《潮汐灯塔海滨镇》 (Tidal Lighthouse Seaside Town)
+ * Koi-Fish-Density Micro-Pixel Scene Renderer, Collectibles, Save State & Scenic Train Window
+ *
+ * All light beams, water glints, and lantern halos use
+ * crisp layered translucent alpha polygons & pixel stipples for silky 60fps.
+ */
+
+import type { CharacterConfig, PetConfig } from './character';
+import type { ZoneCollisionMap } from './collision';
+import type { SkyMode } from '../components/PixelCabinExterior';
+import type { TownSeason } from './townSeason';
+import type { RarityTier } from './townEconomy';
+import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
+import { drawPetSpeechBubble } from './petEmotes';
+import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
+import { getEquippedTrainSkin } from './anomalyTrainData';
+
+export const SEASIDE_W = 640;
+export const SEASIDE_H = 360;
+export const SEASIDE_SAVE_KEY = 'dongdong_seaside_save_v1';
+
+// ============================================================================
+// 1. Collectibles, Deep-Sea Fish, Café Dishes & Starry Wish Fortunes
+// ============================================================================
+
+export interface SeasideTreasureDef {
+  readonly id: string;
+  readonly name: string;
+  readonly emoji: string;
+  readonly rarity: RarityTier;
+  readonly coins: number;
+  readonly lore: string;
+  readonly accent: string;
+}
+
+export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
+  {
+    id: 'blue_hermit_crab',
+    name: '蓝纹寄居蟹',
+    emoji: '🦀',
+    rarity: 'common',
+    coins: 6,
+    lore: '背着青花釉纹小螺壳的害羞寄居蟹，看到人会举起小钳子打招呼。',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'clown_starfish',
+    name: '小丑海星',
+    emoji: '⭐',
+    rarity: 'common',
+    coins: 5,
+    lore: '橘白相间的五角小海星，晒太阳时会把角尖卷成可爱的笑脸。',
+    accent: '#fb923c',
+  },
+  {
+    id: 'coral_branch',
+    name: '珊瑚枝',
+    emoji: '🪸',
+    rarity: 'common',
+    coins: 8,
+    lore: '退潮后留在白沙上的嫣红珊瑚小枝，凑近还能嗅到清冽海盐香。',
+    accent: '#fb7185',
+  },
+  {
+    id: 'rainbow_conch',
+    name: '彩虹海螺',
+    emoji: '🐚',
+    rarity: 'rare',
+    coins: 12,
+    lore: '在阳光下折射七彩珠光的旋纹海螺，贴在耳边能听见灯塔潮声。',
+    accent: '#f472b6',
+  },
+  {
+    id: 'starlight_seaglass',
+    name: '星辰海玻璃',
+    emoji: '💎',
+    rarity: 'rare',
+    coins: 14,
+    lore: '被海浪温柔打磨百年的蔚蓝玻璃砾，内部封印着碎星般的气泡。',
+    accent: '#22d3ee',
+  },
+  {
+    id: 'amber_urchin_shell',
+    name: '琥珀海胆壳',
+    emoji: '🦔',
+    rarity: 'rare',
+    coins: 13,
+    lore: '蜜糖色半透明海胆空壳，对称花纹宛如精雕的像素星盘。',
+    accent: '#f59e0b',
+  },
+  {
+    id: 'moonlight_oyster',
+    name: '月光牡蛎',
+    emoji: '🌙',
+    rarity: 'rare',
+    coins: 15,
+    lore: '只在潮汐交替时微张的银蓝牡蛎，内壁泛着如满月般的柔和银晕。',
+    accent: '#93c5fd',
+  },
+  {
+    id: 'pink_pearl_shell',
+    name: '粉红珍珠贝',
+    emoji: '🦪',
+    rarity: 'epic',
+    coins: 18,
+    lore: '藏着一颗樱花粉圆润珍珠的珍稀贝壳，连海獭店长阿浪都赞叹不已。',
+    accent: '#f9a8d4',
+  },
+  {
+    id: 'drift_bottle_letter',
+    name: '漂流瓶情书',
+    emoji: '🍾',
+    rarity: 'epic',
+    coins: 20,
+    lore: '塞着软木塞的翡翠玻璃瓶，里面写着：「愿下一班海滨专列，载你驶向晴空。」',
+    accent: '#34d399',
+  },
+  {
+    id: 'golden_scallop',
+    name: '黄金扇贝',
+    emoji: '✨',
+    rarity: 'epic',
+    coins: 21,
+    lore: '每一道扇肋都镶着日光金边的稀有扇贝，是海滨渔民心中的幸运符。',
+    accent: '#fbbf24',
+  },
+  {
+    id: 'mini_lighthouse_badge',
+    name: '迷你灯塔徽章',
+    emoji: '🗼',
+    rarity: 'legendary',
+    coins: 24,
+    lore: '第一代守塔人遗落在潮池中的珐琅铜徽章，红白漆面依旧崭新发亮。',
+    accent: '#ef4444',
+  },
+  {
+    id: 'poseidon_tear_crystal',
+    name: '海神泪晶',
+    emoji: '💧',
+    rarity: 'legendary',
+    coins: 25,
+    lore: '传说在千年蓝眼泪潮汐中凝结的深海秘晶，握在掌心能感受温柔潮律。',
+    accent: '#60a5fa',
+  },
+];
+
+export interface SeasideFishDef {
+  readonly id: string;
+  readonly name: string;
+  readonly emoji: string;
+  readonly rarity: RarityTier;
+  readonly difficulty: 1 | 2 | 3 | 4 | 5;
+  readonly coins: number;
+  readonly sizeCm: readonly [number, number];
+  readonly lore: string;
+  readonly bodyColor: string;
+  readonly finColor: string;
+}
+
+export const SEASIDE_FISH: readonly SeasideFishDef[] = [
+  {
+    id: 'silver_sardine',
+    name: '银鳞沙丁鱼',
+    emoji: '🐟',
+    rarity: 'common',
+    difficulty: 1,
+    coins: 8,
+    sizeCm: [12, 22],
+    lore: '成群跃出浪花的银亮小鱼，日光下像洒在海面的碎锡纸。',
+    bodyColor: '#cbd5e1',
+    finColor: '#94a3b8',
+  },
+  {
+    id: 'coral_clownfish',
+    name: '珊瑚小丑鱼',
+    emoji: '🐠',
+    rarity: 'common',
+    difficulty: 1,
+    coins: 10,
+    sizeCm: [8, 16],
+    lore: '栈桥木桩海葵丛中的小住客，圆滚滚地吐着连串小泡泡。',
+    bodyColor: '#fb923c',
+    finColor: '#ffffff',
+  },
+  {
+    id: 'moonlight_ribbonfish',
+    name: '月光带鱼',
+    emoji: '🗡️',
+    rarity: 'common',
+    difficulty: 2,
+    coins: 12,
+    sizeCm: [45, 96],
+    lore: '修长如银丝缎带的海鱼，每当灯塔光束掠过便会跃水追光。',
+    bodyColor: '#e2e8f0',
+    finColor: '#60a5fa',
+  },
+  {
+    id: 'rainbow_snapper',
+    name: '彩虹鲷鱼',
+    emoji: '🐠',
+    rarity: 'rare',
+    difficulty: 2,
+    coins: 16,
+    sizeCm: [24, 48],
+    lore: '鳞片流转粉橘与天青渐变的贵族海鲷，拉线时手感灵巧有劲。',
+    bodyColor: '#f472b6',
+    finColor: '#38bdf8',
+  },
+  {
+    id: 'golden_seahorse',
+    name: '黄金海马',
+    emoji: '🐴',
+    rarity: 'rare',
+    difficulty: 3,
+    coins: 19,
+    sizeCm: [10, 20],
+    lore: '尾巴紧紧勾住海草的耀金小海马，据说遇见它一整周都会好运连连。',
+    bodyColor: '#fbbf24',
+    finColor: '#fef08a',
+  },
+  {
+    id: 'deep_thunder_eel',
+    name: '深海雷鳗',
+    emoji: '⚡',
+    rarity: 'rare',
+    difficulty: 3,
+    coins: 22,
+    sizeCm: [65, 132],
+    lore: '潜伏在灯塔暗礁下的靛蓝海鳗，背脊闪动着微弱的青蓝电弧光点。',
+    bodyColor: '#3b82f6',
+    finColor: '#67e8f9',
+  },
+  {
+    id: 'astral_jellyfish',
+    name: '发光星穹水母',
+    emoji: '🪼',
+    rarity: 'epic',
+    difficulty: 3,
+    coins: 24,
+    sizeCm: [18, 44],
+    lore: '伞盖内漂浮着微型银河的半透明水母，夜晚会伴随灯塔一明一暗。',
+    bodyColor: '#c084fc',
+    finColor: '#67e8f9',
+  },
+  {
+    id: 'spotted_manta',
+    name: '斑点魔鬼鱼',
+    emoji: '🪁',
+    rarity: 'epic',
+    difficulty: 4,
+    coins: 26,
+    sizeCm: [78, 165],
+    lore: '展翅如海风风筝的温柔蝠鲼，喜欢在渔船阴影下优雅滑翔。',
+    bodyColor: '#1e3a5f',
+    finColor: '#bae6fd',
+  },
+  {
+    id: 'bluefin_tuna',
+    name: '蓝鳍金枪鱼',
+    emoji: '🐟',
+    rarity: 'epic',
+    difficulty: 4,
+    coins: 28,
+    sizeCm: [92, 188],
+    lore: '深海冲刺冠军！拉杆时鱼线嗡嗡作响，阿浪看到会激动得直鼓掌。',
+    bodyColor: '#1d4ed8',
+    finColor: '#facc15',
+  },
+  {
+    id: 'legendary_baby_beluga',
+    name: '传说白鲸宝宝',
+    emoji: '🐳',
+    rarity: 'legendary',
+    difficulty: 5,
+    coins: 35,
+    sizeCm: [165, 260],
+    lore: '会吹出爱心水环的圆润小白鲸，只是好奇咬了咬鱼钩，合影后欢快游回大海！',
+    bodyColor: '#f8fafc',
+    finColor: '#bae6fd',
+  },
+];
+
+export interface SeasideDishDef {
+  readonly id: string;
+  readonly name: string;
+  readonly emoji: string;
+  readonly tagline: string;
+  readonly tasteNote: string;
+  readonly otterQuote: string;
+  readonly accent: string;
+}
+
+export const SEASIDE_DISHES: readonly SeasideDishDef[] = [
+  {
+    id: 'sea_salt_caramel_pudding',
+    name: '海盐焦糖布丁',
+    emoji: '🍮',
+    tagline: '灯塔手摇奶油 × 初晒潮汐海盐',
+    tasteNote: '勺尖轻触微微颤动，焦糖微苦与海盐回甘在舌尖化作温暖海风。',
+    otterQuote: '阿浪拍着小肚子笑眯眯：“嘿嘿，这颗海盐粒是我今早迎着朝阳筛出来的哟！”',
+    accent: '#f59e0b',
+  },
+  {
+    id: 'garlic_grilled_scallop',
+    name: '炭烤蒜蓉扇贝',
+    emoji: '🦪',
+    tagline: '现捞大扇贝 × 金黄蒜香黄油',
+    tasteNote: '炭火滋滋作响，鲜甜贝汁混着蒜蓉青葱香气瞬间抚慰旅途疲惫。',
+    otterQuote: '阿浪颠起小铁铲：“趁热吃呀！连码头上的海鸥都天天盯着我的烤架流口水呢！”',
+    accent: '#fb923c',
+  },
+  {
+    id: 'lime_breeze_soda',
+    name: '青柠海风气泡饮',
+    emoji: '🍹',
+    tagline: '蓝柑橘气泡 × 鲜榨香水青柠',
+    tasteNote: '澄澈海蓝气泡在杯壁噼啪升腾，薄荷与青柠带来一阵冰爽浪花。',
+    otterQuote: '阿浪递来条纹吸管：“喝完这杯，就像把整片晴空海湾都装进口袋啦！”',
+    accent: '#06b6d4',
+  },
+  {
+    id: 'lighthouse_prawn_udon',
+    name: '灯塔鲜虾乌冬',
+    emoji: '🍜',
+    tagline: '昆布柴鱼鲜汤 × 弹牙海虾天妇罗',
+    tasteNote: '热气腾腾的鲜香高汤配上脆爽鲜虾，夜风吹拂栈桥时最治愈的暖胃一碗。',
+    otterQuote: '阿浪认真系好围裙：“晚上看灯塔光束容易着凉，吃碗热乌冬再出发吧！”',
+    accent: '#ef4444',
+  },
+];
+
+export const SEASIDE_WISH_FORTUNES: readonly string[] = [
+  '灯塔的暖光穿透薄雾：你期待已久的小确幸，正顺着下一阵顺风靠岸。',
+  '潮汐带来银色星砂：今天非常适合放慢脚步，在灵感与好奇之间轻松漫步。',
+  '海鸥掠过红白塔尖：勇于开启的新尝试会收获意想不到的喝彩与好消息。',
+  '海风轻拂蔚蓝站牌：每一段用心走过的里程，都会在未来连成闪亮的海岸线。',
+  '浪花托起一枚粉红贝壳：温柔待己与认真热爱，将为你吸引最合拍的伙伴。',
+  '星河倒映在深海栈桥：沉下心来打磨的小目标，很快就会迎来破浪高光时刻。',
+  '观海专列鸣响清脆汽笛：保持童心与松弛感，前方站台藏着超赞的惊喜彩蛋！',
+];
+
+// ============================================================================
+// 2. Persistent Save State (`dongdong_seaside_save_v1`)
+// ============================================================================
+
+export interface SeasideFishRecord {
+  count: number;
+  bestCm: number;
+}
+
+export interface SeasideSaveState {
+  treasures: Record<string, number>;
+  caughtFish: Record<string, SeasideFishRecord>;
+  lastWishDate: string | null;
+  lastWishFortune: string | null;
+  cafeTreatDate: string | null;
+  cafeTreatCountToday: number;
+  tastedDishes: Record<string, number>;
+  totalBeachcombs: number;
+  totalCatches: number;
+}
+
+export const SEASIDE_CAFE_MAX_REWARDED_PER_DAY = 2;
+
+export function getSeasideTodayKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function makeDefaultSeasideSave(): SeasideSaveState {
+  return {
+    treasures: {},
+    caughtFish: {},
+    lastWishDate: null,
+    lastWishFortune: null,
+    cafeTreatDate: null,
+    cafeTreatCountToday: 0,
+    tastedDishes: {},
+    totalBeachcombs: 0,
+    totalCatches: 0,
+  };
+}
+
+function sanitizePositiveIntMap(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const n = typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+    if (n > 0) out[k] = n;
+  }
+  return out;
+}
+
+function sanitizeFishMap(raw: unknown): Record<string, SeasideFishRecord> {
+  const out: Record<string, SeasideFishRecord> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+    const obj = v as { count?: unknown; bestCm?: unknown };
+    const count = typeof obj.count === 'number' && Number.isFinite(obj.count) ? Math.max(0, Math.floor(obj.count)) : 0;
+    const bestCm = typeof obj.bestCm === 'number' && Number.isFinite(obj.bestCm) ? Math.max(1, Math.round(obj.bestCm)) : 10;
+    if (count > 0) out[k] = { count, bestCm };
+  }
+  return out;
+}
+
+export function loadSeasideSave(): SeasideSaveState {
+  if (typeof window === 'undefined') return makeDefaultSeasideSave();
+  try {
+    const raw = window.localStorage.getItem(SEASIDE_SAVE_KEY);
+    if (!raw) return makeDefaultSeasideSave();
+    const parsed = JSON.parse(raw) as Partial<SeasideSaveState>;
+    const today = getSeasideTodayKey();
+    const sameCafeDay = parsed.cafeTreatDate === today;
+    return {
+      treasures: sanitizePositiveIntMap(parsed.treasures),
+      caughtFish: sanitizeFishMap(parsed.caughtFish),
+      lastWishDate: typeof parsed.lastWishDate === 'string' ? parsed.lastWishDate : null,
+      lastWishFortune: typeof parsed.lastWishFortune === 'string' ? parsed.lastWishFortune : null,
+      cafeTreatDate: sameCafeDay ? today : null,
+      cafeTreatCountToday:
+        sameCafeDay && typeof parsed.cafeTreatCountToday === 'number' && Number.isFinite(parsed.cafeTreatCountToday)
+          ? Math.max(0, Math.floor(parsed.cafeTreatCountToday))
+          : 0,
+      tastedDishes: sanitizePositiveIntMap(parsed.tastedDishes),
+      totalBeachcombs:
+        typeof parsed.totalBeachcombs === 'number' && Number.isFinite(parsed.totalBeachcombs)
+          ? Math.max(0, Math.floor(parsed.totalBeachcombs))
+          : 0,
+      totalCatches:
+        typeof parsed.totalCatches === 'number' && Number.isFinite(parsed.totalCatches)
+          ? Math.max(0, Math.floor(parsed.totalCatches))
+          : 0,
+    };
+  } catch {
+    return makeDefaultSeasideSave();
+  }
+}
+
+export function saveSeasideSave(save: SeasideSaveState): SeasideSaveState {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(SEASIDE_SAVE_KEY, JSON.stringify(save));
+    }
+  } catch {
+    // Ignore storage quota / private mode failures
+  }
+  return save;
+}
+
+export function recordBeachcombFind(treasureId: string): { save: SeasideSaveState; isNew: boolean } {
+  const cur = loadSeasideSave();
+  const prevCount = cur.treasures[treasureId] ?? 0;
+  const next: SeasideSaveState = {
+    ...cur,
+    treasures: {
+      ...cur.treasures,
+      [treasureId]: prevCount + 1,
+    },
+    totalBeachcombs: cur.totalBeachcombs + 1,
+  };
+  saveSeasideSave(next);
+  return { save: next, isNew: prevCount === 0 };
+}
+
+export function recordSeasideFishCatch(
+  fishId: string,
+  sizeCm: number
+): { save: SeasideSaveState; isNew: boolean; isRecord: boolean } {
+  const cur = loadSeasideSave();
+  const prev = cur.caughtFish[fishId];
+  const rounded = Math.max(1, Math.round(sizeCm));
+  const isNew = !prev;
+  const isRecord = !prev || rounded > prev.bestCm;
+  const next: SeasideSaveState = {
+    ...cur,
+    caughtFish: {
+      ...cur.caughtFish,
+      [fishId]: {
+        count: (prev?.count ?? 0) + 1,
+        bestCm: prev ? Math.max(prev.bestCm, rounded) : rounded,
+      },
+    },
+    totalCatches: cur.totalCatches + 1,
+  };
+  saveSeasideSave(next);
+  return { save: next, isNew, isRecord };
+}
+
+export function recordDailySeasideWish(fortune: string): { save: SeasideSaveState; rewarded: boolean } {
+  const cur = loadSeasideSave();
+  const today = getSeasideTodayKey();
+  const rewarded = cur.lastWishDate !== today;
+  const next: SeasideSaveState = {
+    ...cur,
+    lastWishDate: today,
+    lastWishFortune: fortune,
+  };
+  saveSeasideSave(next);
+  return { save: next, rewarded };
+}
+
+export function recordCafeTreat(dishId: string): {
+  save: SeasideSaveState;
+  rewarded: boolean;
+  remainingRewardedToday: number;
+} {
+  const cur = loadSeasideSave();
+  const today = getSeasideTodayKey();
+  const countToday = cur.cafeTreatDate === today ? cur.cafeTreatCountToday : 0;
+  const rewarded = countToday < SEASIDE_CAFE_MAX_REWARDED_PER_DAY;
+  const nextCount = rewarded ? countToday + 1 : countToday;
+  const next: SeasideSaveState = {
+    ...cur,
+    cafeTreatDate: today,
+    cafeTreatCountToday: nextCount,
+    tastedDishes: {
+      ...cur.tastedDishes,
+      [dishId]: (cur.tastedDishes[dishId] ?? 0) + 1,
+    },
+  };
+  saveSeasideSave(next);
+  return {
+    save: next,
+    rewarded,
+    remainingRewardedToday: Math.max(0, SEASIDE_CAFE_MAX_REWARDED_PER_DAY - nextCount),
+  };
+}
+
+export function rollSeasideTreasure(): SeasideTreasureDef {
+  const weights: Record<RarityTier, number> = {
+    common: 48,
+    rare: 32,
+    epic: 15,
+    legendary: 5,
+  };
+  let r = Math.random() * 100;
+  let tier: RarityTier = 'common';
+  for (const t of ['common', 'rare', 'epic', 'legendary'] as const) {
+    r -= weights[t];
+    if (r <= 0) {
+      tier = t;
+      break;
+    }
+  }
+  const pool = SEASIDE_TREASURES.filter((item) => item.rarity === tier);
+  return pool[Math.floor(Math.random() * pool.length)] ?? SEASIDE_TREASURES[0];
+}
+
+export function rollSeasideFish(): SeasideFishDef {
+  const weights: Record<RarityTier, number> = {
+    common: 44,
+    rare: 32,
+    epic: 18,
+    legendary: 6,
+  };
+  let r = Math.random() * 100;
+  let tier: RarityTier = 'common';
+  for (const t of ['common', 'rare', 'epic', 'legendary'] as const) {
+    r -= weights[t];
+    if (r <= 0) {
+      tier = t;
+      break;
+    }
+  }
+  const pool = SEASIDE_FISH.filter((f) => f.rarity === tier);
+  return pool[Math.floor(Math.random() * pool.length)] ?? SEASIDE_FISH[0];
+}
+
+export function rollFishSizeCm(fish: SeasideFishDef): number {
+  const [min, max] = fish.sizeCm;
+  return Math.round(min + Math.random() * (max - min));
+}
+
+// ============================================================================
+// 3. Shared Collision Map & Interactive Hotspot Geometry (640x360)
+// ============================================================================
+
+export type SeasideHotspotAction = 'station' | 'beachcomb' | 'fishing' | 'lighthouse' | 'cafe';
+
+export interface SeasideHotspotDef {
+  readonly id: string;
+  readonly action: SeasideHotspotAction;
+  readonly poolIndex?: number;
+  readonly emoji: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly subLabel: string;
+  readonly accent: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly walkX: number;
+  readonly walkY: number;
+  readonly tagX: number;
+  readonly tagY: number;
+}
+
+export const SEASIDE_TIDE_POOLS: readonly { cx: number; cy: number; rx: number; ry: number }[] = [
+  { cx: 196, cy: 274, rx: 22, ry: 9 },
+  { cx: 254, cy: 256, rx: 24, ry: 9.5 },
+  { cx: 304, cy: 280, rx: 21, ry: 8.5 },
+];
+
+export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
+  {
+    id: 'station',
+    action: 'station',
+    emoji: '🚉',
+    label: '东东观海车站',
+    shortLabel: '观海车站',
+    subLabel: '乘专列回森林车站',
+    accent: '#38bdf8',
+    x: 16,
+    y: 146,
+    w: 130,
+    h: 108,
+    walkX: 92,
+    walkY: 274,
+    tagX: 80,
+    tagY: 132,
+  },
+  {
+    id: 'pool_0',
+    action: 'beachcomb',
+    poolIndex: 0,
+    emoji: '🦀',
+    label: '西侧闪光潮池',
+    shortLabel: '赶海潮池',
+    subLabel: '点击翻找贝壳宝藏',
+    accent: '#fb923c',
+    x: 170,
+    y: 258,
+    w: 52,
+    h: 32,
+    walkX: 196,
+    walkY: 294,
+    tagX: 196,
+    tagY: 244,
+  },
+  {
+    id: 'pool_1',
+    action: 'beachcomb',
+    poolIndex: 1,
+    emoji: '🐚',
+    label: '中央星砂潮池',
+    shortLabel: '赶海寻宝',
+    subLabel: '12种海岸贝壳收集',
+    accent: '#f472b6',
+    x: 228,
+    y: 240,
+    w: 54,
+    h: 32,
+    walkX: 254,
+    walkY: 276,
+    tagX: 254,
+    tagY: 222,
+  },
+  {
+    id: 'pool_2',
+    action: 'beachcomb',
+    poolIndex: 2,
+    emoji: '⭐',
+    label: '东侧珊瑚潮池',
+    shortLabel: '珊瑚潮池',
+    subLabel: '挖掘海玻璃与海星',
+    accent: '#22d3ee',
+    x: 280,
+    y: 264,
+    w: 48,
+    h: 32,
+    walkX: 302,
+    walkY: 298,
+    tagX: 304,
+    tagY: 250,
+  },
+  {
+    id: 'pier',
+    action: 'fishing',
+    emoji: '🎣',
+    label: '深海灯塔栈桥',
+    shortLabel: '栈桥垂钓',
+    subLabel: '10种深海鱼竿挑战',
+    accent: '#60a5fa',
+    x: 338,
+    y: 204,
+    w: 136,
+    h: 82,
+    walkX: 418,
+    walkY: 242,
+    tagX: 408,
+    tagY: 190,
+  },
+  {
+    id: 'cafe',
+    action: 'cafe',
+    emoji: '☕',
+    label: '浪花海鲜小馆 · 阿浪',
+    shortLabel: '海獭小馆',
+    subLabel: '品尝4道海滨限定料理',
+    accent: '#fbbf24',
+    x: 478,
+    y: 196,
+    w: 76,
+    h: 72,
+    walkX: 516,
+    walkY: 278,
+    tagX: 514,
+    tagY: 184,
+  },
+  {
+    id: 'lighthouse',
+    action: 'lighthouse',
+    emoji: '🗼',
+    label: '潮汐星穹灯塔',
+    shortLabel: '星穹灯塔',
+    subLabel: '每日海风星愿 +15🍯',
+    accent: '#f87171',
+    x: 548,
+    y: 44,
+    w: 74,
+    h: 180,
+    walkX: 582,
+    walkY: 278,
+    tagX: 578,
+    tagY: 32,
+  },
+];
+
+export const SEASIDE_COLLISION: ZoneCollisionMap = {
+  bounds: { x: 18, y: 230, w: 604, h: 118 },
+  blocked: [
+    // Station canopy & railway embankment
+    { x: 0, y: 180, w: 148, h: 72 },
+    // Shallow surf water above beach
+    { x: 148, y: 180, w: 186, h: 58 },
+    // Deep bay around pier & fishing boat
+    { x: 334, y: 180, w: 150, h: 108 },
+    // Café & lighthouse rocky cliff
+    { x: 484, y: 180, w: 156, h: 78 },
+    // Beach umbrella trunk base
+    { x: 162, y: 240, w: 22, h: 16 },
+  ],
+  walkableOverrides: [
+    // Walkable weathered timber pier deck over deep ocean
+    { x: 340, y: 232, w: 126, h: 20 },
+    // Timber approach ramp connecting boardwalk to pier
+    { x: 342, y: 248, w: 36, h: 46 },
+    // Open sandy beach zone & promenade
+    { x: 150, y: 238, w: 184, h: 110 },
+    // Café patio & cliff stairs plaza
+    { x: 484, y: 260, w: 134, h: 88 },
+  ],
+};
+
+// ============================================================================
+// 4. Micro-Pixel Drawing Primitives (Pure Layered Alpha)
+// ============================================================================
+
+function fillR(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x * 2) / 2, Math.round(y * 2) / 2, Math.round(w * 2) / 2, Math.round(h * 2) / 2);
+}
+
+function drawLayeredHalo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  maxR: number,
+  rgb: string,
+  peakAlpha: number,
+  rings = 4
+) {
+  for (let i = rings; i >= 1; i--) {
+    const frac = i / rings;
+    const r = maxR * frac;
+    const a = peakAlpha * (1 - frac * 0.72) * (1 / rings) * 2.1;
+    ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawBevelPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  base: string,
+  hi: string,
+  sh: string,
+  outline = '#1e1b24'
+) {
+  fillR(ctx, x, y, w, h, outline);
+  if (w > 2 && h > 2) {
+    fillR(ctx, x + 1, y + 1, w - 2, h - 2, base);
+    fillR(ctx, x + 1, y + 1, w - 2, 1, hi);
+    fillR(ctx, x + 1, y + 1, 1, h - 2, hi);
+    fillR(ctx, x + 1, y + h - 2, w - 2, 1, sh);
+    fillR(ctx, x + w - 2, y + 2, 1, h - 3, sh);
+  }
+}
+
+// ============================================================================
+// 5. Render State & Main Koi-Density Seaside Scene Renderer
+// ============================================================================
+
+export interface SeasideRenderState {
+  timeMs: number;
+  skyMode: SkyMode;
+  season: TownSeason;
+  playerX: number;
+  playerY: number;
+  playerFacing: 'left' | 'right';
+  playerMoving: boolean;
+  character: CharacterConfig;
+  petX: number;
+  petY: number;
+  petFacing: 'left' | 'right';
+  petState: 'idle' | 'walking' | 'sleeping' | 'happy';
+  pet: PetConfig;
+  petBubbleText?: string | null;
+  activeEmote?: ActivePlayerEmote | null;
+  hoveredId?: string | null;
+  diggingPoolIndex?: number | null;
+}
+
+function getSkyPalette(skyMode: SkyMode, season: TownSeason) {
+  if (skyMode === 'night') {
+    return {
+      bands: ['#081026', '#0d1b3e', '#132a54', '#1a3a6b', '#1f4978', '#25557f'],
+      seaDeep: '#091f3e',
+      seaMid: '#0e3258',
+      seaShallow: '#164d73',
+      foam: '#cbd5e1',
+      foamHi: '#f1f5f9',
+      sandBase: '#9b8667',
+      sandLight: '#b59d7a',
+      sandWet: '#6e5c47',
+      cliffGrass: season === 'winter' ? '#cbd5e1' : season === 'autumn' ? '#855830' : '#245243',
+      cliffGrassHi: season === 'winter' ? '#f8fafc' : season === 'autumn' ? '#a16b3b' : '#316e57',
+      ambientTint: 'rgba(10, 22, 54, 0.22)',
+      glintColor: 'rgba(191, 219, 254, 0.72)',
+      cloudBase: '#233b63',
+      cloudHi: '#426494',
+      cloudSh: '#172947',
+    };
+  }
+  if (skyMode === 'sunset') {
+    return {
+      bands: ['#3b2a6e', '#6f3d7a', '#b54f74', '#e0725b', '#f5a15b', '#fdd587'],
+      seaDeep: '#1d3c6a',
+      seaMid: '#2c5c82',
+      seaShallow: '#48889e',
+      foam: '#fde68a',
+      foamHi: '#fffbeb',
+      sandBase: '#d9a468',
+      sandLight: '#f0be82',
+      sandWet: '#a36e42',
+      cliffGrass: season === 'winter' ? '#e2d8d4' : season === 'autumn' ? '#b86228' : '#4a7a42',
+      cliffGrassHi: season === 'winter' ? '#fff7ed' : season === 'autumn' ? '#e0893d' : '#74a855',
+      ambientTint: 'rgba(235, 118, 52, 0.10)',
+      glintColor: 'rgba(254, 240, 138, 0.85)',
+      cloudBase: '#f4a282',
+      cloudHi: '#fef3c7',
+      cloudSh: '#a8556a',
+    };
+  }
+  // Day
+  const winterCool = season === 'winter';
+  return {
+    bands: winterCool
+      ? ['#2a6fb3', '#4990cf', '#6eb2e3', '#96ccf0', '#bce1f7', '#ddf2fc']
+      : ['#1f78c8', '#3395dc', '#52b2eb', '#78ccf5', '#a6e1fa', '#d4f3fc'],
+    seaDeep: '#125694',
+    seaMid: '#187cb5',
+    seaShallow: '#2ab0c9',
+    foam: '#e0f7fa',
+    foamHi: '#ffffff',
+    sandBase: '#e8c488',
+    sandLight: '#f7dba7',
+    sandWet: '#b9935d',
+    cliffGrass: winterCool ? '#e2eff8' : season === 'autumn' ? '#c2742e' : '#4e9c4b',
+    cliffGrassHi: winterCool ? '#ffffff' : season === 'autumn' ? '#e69b45' : '#7bc762',
+    ambientTint: 'rgba(255, 255, 255, 0)',
+    glintColor: 'rgba(255, 255, 255, 0.85)',
+    cloudBase: '#eef7fc',
+    cloudHi: '#ffffff',
+    cloudSh: '#b8d7eb',
+  };
+}
+
+function drawSkyAndHorizon(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  season: TownSeason,
+  pal: ReturnType<typeof getSkyPalette>
+) {
+  // Multi-band sky with crisp pixel dithering seams
+  const bandH = 27;
+  for (let i = 0; i < pal.bands.length; i++) {
+    const y0 = i * bandH;
+    fillR(ctx, 0, y0, SEASIDE_W, bandH + 2, pal.bands[i]);
+    if (i < pal.bands.length - 1) {
+      const seamY = y0 + bandH - 2;
+      ctx.fillStyle = pal.bands[i + 1];
+      for (let x = 0; x < SEASIDE_W; x += 4) {
+        ctx.fillRect(x + ((i % 2) * 2), seamY, 2, 1);
+        ctx.fillRect(x, seamY + 1, 2, 1);
+      }
+    }
+  }
+
+  // Night Milky Way & twinkling constellations
+  if (skyMode === 'night') {
+    ctx.save();
+    for (let i = 0; i < 48; i++) {
+      const mx = 90 + i * 10 + Math.sin(i * 0.7) * 26;
+      const my = 128 - i * 2.3 + Math.cos(i * 1.1) * 14;
+      const r = 6 + (i % 4) * 3;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(165, 180, 252, 0.055)' : 'rgba(125, 211, 252, 0.045)';
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 95; i++) {
+      const sx = Math.floor(hash2d(i, 11) * SEASIDE_W);
+      const sy = Math.floor(hash2d(i, 29) * 144);
+      const twinkle = 0.45 + 0.55 * Math.sin(t * 2.4 + i * 1.7);
+      const big = hash2d(i, 41) > 0.84;
+      ctx.fillStyle =
+        i % 5 === 0
+          ? `rgba(254, 240, 138, ${twinkle.toFixed(2)})`
+          : i % 7 === 0
+            ? `rgba(186, 230, 253, ${twinkle.toFixed(2)})`
+            : `rgba(255, 255, 255, ${twinkle.toFixed(2)})`;
+      ctx.fillRect(sx, sy, 1, 1);
+      if (big && twinkle > 0.72) {
+        ctx.fillRect(sx - 1, sy, 3, 1);
+        ctx.fillRect(sx, sy - 1, 1, 3);
+      }
+    }
+    // Occasional gentle shooting star
+    const shootCycle = t % 9.5;
+    if (shootCycle < 0.75) {
+      const p = shootCycle / 0.75;
+      const sx = 175 + p * 120;
+      const sy = 22 + p * 44;
+      ctx.strokeStyle = `rgba(254, 249, 195, ${(1 - p) * 0.85})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - 24, sy - 9);
+      ctx.stroke();
+      fillR(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
+    }
+    ctx.restore();
+  }
+
+  // Sun or Moon with layered translucent halos
+  if (skyMode === 'night') {
+    const mx = 424;
+    const my = 46;
+    drawLayeredHalo(ctx, mx, my, 36, '186, 230, 253', 0.34, 5);
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(mx, my, 12, 0, Math.PI * 2);
+    ctx.fill();
+    // Subtle crater micro-pixels
+    fillR(ctx, mx - 5, my - 3, 3, 2, '#fde68a');
+    fillR(ctx, mx + 2, my + 2, 4, 3, '#fde047');
+    fillR(ctx, mx - 1, my - 7, 2, 2, '#fef08a');
+  } else if (skyMode === 'sunset') {
+    const sx = 308;
+    const sy = 142;
+    drawLayeredHalo(ctx, sx, sy, 62, '253, 186, 116', 0.48, 6);
+    drawLayeredHalo(ctx, sx, sy, 30, '254, 240, 138', 0.55, 4);
+    ctx.fillStyle = '#fff7ed';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 12.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const sx = 414;
+    const sy = 44;
+    drawLayeredHalo(ctx, sx, sy, 46, '254, 249, 195', 0.42, 5);
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(sx - 2, sy - 2, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Drifting multi-tone cumulus clouds
+  const cloudDefs = [
+    { baseX: 46, y: 34, w: 66, h: 16, speed: 3.1 },
+    { baseX: 198, y: 52, w: 84, h: 19, speed: 2.3 },
+    { baseX: 356, y: 28, w: 58, h: 14, speed: 3.6 },
+    { baseX: 504, y: 58, w: 72, h: 16, speed: 2.7 },
+  ];
+  for (const c of cloudDefs) {
+    const cx = ((c.baseX + t * c.speed) % (SEASIDE_W + 120)) - 60;
+    // Shadow underbelly
+    fillR(ctx, cx + 4, c.y + c.h - 4, c.w - 8, 5, pal.cloudSh);
+    // Main puffs
+    fillR(ctx, cx, c.y + 5, c.w, c.h - 7, pal.cloudBase);
+    fillR(ctx, cx + 10, c.y, c.w * 0.42, c.h - 4, pal.cloudBase);
+    fillR(ctx, cx + c.w * 0.42, c.y + 2, c.w * 0.36, c.h - 5, pal.cloudBase);
+    // Top crisp rim highlight
+    fillR(ctx, cx + 12, c.y, c.w * 0.38, 2.5, pal.cloudHi);
+    fillR(ctx, cx + c.w * 0.44, c.y + 2, c.w * 0.32, 2, pal.cloudHi);
+    fillR(ctx, cx + 2, c.y + 5, 10, 2, pal.cloudHi);
+  }
+
+  // Distant misty archipelago islands on horizon
+  const islandColor = skyMode === 'night' ? '#142a4f' : skyMode === 'sunset' ? '#6d4c78' : '#5394bf';
+  const islandHi = skyMode === 'night' ? '#1e3e6b' : skyMode === 'sunset' ? '#9e627e' : '#73b3d6';
+  ctx.fillStyle = islandColor;
+  ctx.beginPath();
+  ctx.moveTo(156, 160);
+  ctx.lineTo(182, 144);
+  ctx.lineTo(206, 148);
+  ctx.lineTo(228, 138);
+  ctx.lineTo(254, 152);
+  ctx.lineTo(276, 160);
+  ctx.closePath();
+  ctx.fill();
+  fillR(ctx, 182, 145, 22, 2, islandHi);
+  fillR(ctx, 224, 139, 14, 2, islandHi);
+
+  // Second tiny far island near right horizon
+  ctx.fillStyle = islandColor;
+  ctx.beginPath();
+  ctx.moveTo(396, 160);
+  ctx.lineTo(418, 148);
+  ctx.lineTo(446, 153);
+  ctx.lineTo(466, 160);
+  ctx.closePath();
+  ctx.fill();
+  fillR(ctx, 417, 149, 12, 1.5, islandHi);
+
+  // Tiny distant sailboat gliding on horizon
+  const sailX = 280 + ((t * 4.5) % 135);
+  const sailBob = Math.sin(t * 2.2) * 0.7;
+  fillR(ctx, sailX, 158 + sailBob, 9, 2.5, '#7c2d12');
+  fillR(ctx, sailX + 4, 148 + sailBob, 1, 10, '#475569');
+  ctx.fillStyle = skyMode === 'night' ? '#cbd5e1' : '#fffbeb';
+  ctx.beginPath();
+  ctx.moveTo(sailX + 5, 149 + sailBob);
+  ctx.lineTo(sailX + 10, 156 + sailBob);
+  ctx.lineTo(sailX + 5, 156 + sailBob);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawOceanAndWaves(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  pal: ReturnType<typeof getSkyPalette>
+) {
+  // Base deep -> mid -> shallow ocean bands (y: 158..292)
+  fillR(ctx, 0, 158, SEASIDE_W, 30, pal.seaDeep);
+  fillR(ctx, 0, 188, SEASIDE_W, 42, pal.seaMid);
+  fillR(ctx, 136, 222, 360, 74, pal.seaShallow);
+  // Deep bay pocket right beneath pier (x: 330..490)
+  fillR(ctx, 330, 196, 164, 96, pal.seaMid);
+  fillR(ctx, 344, 214, 142, 74, pal.seaDeep);
+
+  // Horizon crisp shimmer line
+  fillR(ctx, 0, 158, SEASIDE_W, 1.5, skyMode === 'sunset' ? '#fde68a' : skyMode === 'night' ? '#38bdf8' : '#bae6fd');
+
+  // Sun/Moon vertical shimmer reflection pillar on ocean water
+  const reflX = skyMode === 'sunset' ? 308 : skyMode === 'night' ? 424 : 414;
+  for (let row = 0; row < 24; row++) {
+    const ry = 161 + row * 3.8;
+    const spread = 8 + row * 1.45;
+    const wobble = Math.sin(t * 2.8 + row * 0.9) * (3 + row * 0.18);
+    const segW = Math.max(4, spread * (0.45 + 0.35 * Math.sin(t * 3.4 + row * 1.7)));
+    const alpha = Math.max(0.12, 0.72 - row * 0.025);
+    ctx.fillStyle =
+      skyMode === 'sunset'
+        ? `rgba(254, 215, 130, ${alpha.toFixed(2)})`
+        : skyMode === 'night'
+          ? `rgba(186, 230, 253, ${(alpha * 0.78).toFixed(2)})`
+          : `rgba(255, 255, 255, ${(alpha * 0.72).toFixed(2)})`;
+    fillR(ctx, reflX + wobble - segW / 2, ry, segW, 1.5, ctx.fillStyle);
+  }
+
+  // Rolling multi-layer pixel wave crests across mid & deep sea
+  for (let layer = 0; layer < 4; layer++) {
+    const baseY = 172 + layer * 14;
+    const speed = 12 + layer * 4.5;
+    const crestColor =
+      layer === 3
+        ? pal.foamHi
+        : skyMode === 'night'
+          ? '#3872a8'
+          : skyMode === 'sunset'
+            ? '#f4a282'
+            : '#67d4e8';
+    for (let i = 0; i < 16; i++) {
+      const wx = ((i * 44 + (layer % 2) * 19 + t * speed * (layer % 2 === 0 ? 1 : -0.65)) % (SEASIDE_W + 40)) - 20;
+      const wy = baseY + Math.sin(t * 2.1 + i * 0.8 + layer) * 1.6;
+      const wLen = 10 + (i % 3) * 5;
+      fillR(ctx, wx, wy, wLen, 1.5, crestColor);
+      if (i % 2 === 0) {
+        fillR(ctx, wx + 2, wy - 1, Math.max(4, wLen - 5), 1, pal.foam);
+      }
+    }
+  }
+
+  // Twinkling pixel water sparkles
+  for (let i = 0; i < 36; i++) {
+    const sx = 148 + hash2d(i, 71) * 336;
+    const sy = 164 + hash2d(i, 83) * 96;
+    const pulse = Math.sin(t * 4.2 + i * 2.1);
+    if (pulse > 0.62) {
+      const len = pulse > 0.85 ? 4 : 2;
+      fillR(ctx, sx, sy, len, 1, pal.glintColor);
+      if (pulse > 0.88) {
+        fillR(ctx, sx + 1, sy - 1, 1, 3, pal.glintColor);
+      }
+    }
+  }
+
+  // Periodic leaping fish arc & water splash near the deep-sea pier!
+  const fishCycle = (t * 0.72) % 3.6;
+  if (fishCycle < 1.1) {
+    const p = fishCycle / 1.1;
+    const fx = 382 + p * 34;
+    const fy = 212 - Math.sin(p * Math.PI) * 18;
+    // Silver fish body
+    fillR(ctx, fx - 3, fy - 1.5, 6, 3, '#e2e8f0');
+    fillR(ctx, fx - 2, fy - 1.5, 4, 1, '#ffffff');
+    fillR(ctx, fx - 5, fy - 1, 2, 2, '#38bdf8'); // tail
+    fillR(ctx, fx + 2, fy - 0.5, 1, 1, '#0f172a'); // eye
+    // Entry/exit splash droplets
+    if (p < 0.25 || p > 0.78) {
+      const spX = p < 0.25 ? 382 : 416;
+      const spP = p < 0.25 ? p / 0.25 : (p - 0.78) / 0.22;
+      ctx.fillStyle = pal.foamHi;
+      fillR(ctx, spX - 5 - spP * 4, 212 - (1 - spP) * 5, 2, 2, pal.foamHi);
+      fillR(ctx, spX + 4 + spP * 4, 212 - (1 - spP) * 6, 2, 2, pal.foamHi);
+      fillR(ctx, spX - 4, 213, 8, 1.5, pal.foam);
+    }
+  }
+}
+
+function drawBeachAndTidePools(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  pal: ReturnType<typeof getSkyPalette>,
+  hoveredId?: string | null,
+  diggingPoolIndex?: number | null
+) {
+  // Golden coastal beach sand (x: 140..346, y: 226..360)
+  ctx.fillStyle = pal.sandBase;
+  ctx.beginPath();
+  ctx.moveTo(138, 240);
+  ctx.quadraticCurveTo(212, 224, 286, 232);
+  ctx.quadraticCurveTo(324, 236, 348, 250);
+  ctx.lineTo(348, 360);
+  ctx.lineTo(138, 360);
+  ctx.closePath();
+  ctx.fill();
+
+  // Upper dry sunlit sand dither
+  ctx.fillStyle = pal.sandLight;
+  ctx.beginPath();
+  ctx.moveTo(142, 260);
+  ctx.quadraticCurveTo(234, 248, 342, 270);
+  ctx.lineTo(342, 316);
+  ctx.lineTo(142, 316);
+  ctx.closePath();
+  ctx.fill();
+
+  // Micro-pixel sand grain speckles & tiny shells
+  for (let i = 0; i < 110; i++) {
+    const gx = 148 + hash2d(i, 101) * 188;
+    const gy = 236 + hash2d(i, 107) * 66;
+    const col = i % 3 === 0 ? pal.sandWet : i % 5 === 0 ? '#fffbeb' : pal.sandBase;
+    fillR(ctx, gx, gy, 1.5, 1, col);
+  }
+
+  // Animated 3-layer breathing tide line with wet sand & frothy pixel foam lace
+  const tideShift = Math.sin(t * 1.45) * 4.5;
+  // Wet sand band
+  ctx.fillStyle = pal.sandWet;
+  ctx.beginPath();
+  ctx.moveTo(142, 236 + tideShift * 0.4);
+  ctx.quadraticCurveTo(218, 222 + tideShift * 0.5, 294, 232 + tideShift * 0.4);
+  ctx.lineTo(338, 244 + tideShift * 0.3);
+  ctx.lineTo(338, 252 + tideShift * 0.2);
+  ctx.quadraticCurveTo(222, 236 + tideShift * 0.3, 142, 247 + tideShift * 0.3);
+  ctx.closePath();
+  ctx.fill();
+
+  // 3 animated rolling surf foam ribbons
+  for (let w = 0; w < 3; w++) {
+    const phase = (t * 0.55 + w * 0.33) % 1;
+    const wyOff = -8 + phase * 14;
+    const alpha = Math.sin(phase * Math.PI) * 0.9;
+    ctx.fillStyle = `rgba(240, 253, 255, ${alpha.toFixed(2)})`;
+    for (let x = 144; x < 334; x += 6) {
+      const arch = Math.sin(((x - 144) / 190) * Math.PI) * -9 + Math.sin(x * 0.14 + t * 2.5 + w) * 1.6;
+      const y = 236 + arch + wyOff;
+      fillR(ctx, x, y, 5, 1.5, ctx.fillStyle);
+      if ((x / 6) % 2 === 0) {
+        fillR(ctx, x + 1, y - 1, 2.5, 1, pal.foamHi);
+      }
+    }
+  }
+
+  // 3 Sparkling Interactive Tide Pools with skittering pixel crabs, starfish & shells
+  SEASIDE_TIDE_POOLS.forEach((pool, idx) => {
+    const isHover = hoveredId === `pool_${idx}`;
+    const isDigging = diggingPoolIndex === idx;
+
+    // Wet sand rim & mossy pebbles
+    ctx.fillStyle = pal.sandWet;
+    ctx.beginPath();
+    ctx.ellipse(pool.cx, pool.cy + 1, pool.rx + 3, pool.ry + 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pool water outer & inner turquoise tones
+    ctx.fillStyle = skyMode === 'night' ? '#155e75' : '#0891b2';
+    ctx.beginPath();
+    ctx.ellipse(pool.cx, pool.cy, pool.rx, pool.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = skyMode === 'night' ? '#22d3ee' : '#67e8f9';
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(pool.cx - 2, pool.cy - 1, pool.rx * 0.72, pool.ry * 0.65, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Hover highlight ring (crisp pixel ring)
+    if (isHover || isDigging) {
+      ctx.strokeStyle = isDigging ? '#fde047' : '#fef08a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(pool.cx, pool.cy, pool.rx + 2, pool.ry + 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Coastal pebbles around pool edge
+    fillR(ctx, pool.cx - pool.rx + 1, pool.cy + 4, 4, 2.5, '#64748b');
+    fillR(ctx, pool.cx - pool.rx + 2, pool.cy + 4, 2, 1, '#94a3b8');
+    fillR(ctx, pool.cx + pool.rx - 5, pool.cy - 4, 4, 2.5, '#78716c');
+    fillR(ctx, pool.cx + pool.rx - 4, pool.cy - 4, 2, 1, '#a8a29e');
+
+    // Animated water shimmer ripple inside pool
+    const rip = Math.sin(t * 3.1 + idx * 1.9);
+    fillR(ctx, pool.cx - 8 + rip * 2, pool.cy - 2, 7, 1, '#ffffff');
+    fillR(ctx, pool.cx + 2 - rip * 1.5, pool.cy + 2, 5, 1, '#cffafe');
+
+    // Pool inhabitants (skittering crab / starfish / spiral conch)
+    if (idx === 0 || idx === 2) {
+      // Skittering micro-pixel red crab!
+      const crabOff = Math.sin(t * 2.6 + idx * 2.2) * 8;
+      const cx = pool.cx + crabOff;
+      const cy = pool.cy + 1 + Math.abs(Math.sin(t * 8 + idx)) * -1;
+      fillR(ctx, cx - 3, cy - 1.5, 6, 3.5, '#ef4444');
+      fillR(ctx, cx - 2, cy - 1.5, 4, 1, '#fca5a5');
+      // Claws & legs
+      fillR(ctx, cx - 4.5, cy - 2.5, 2, 2, '#dc2626');
+      fillR(ctx, cx + 2.5, cy - 2.5, 2, 2, '#dc2626');
+      fillR(ctx, cx - 1.5, cy - 2.5, 1, 1, '#0f172a');
+      fillR(ctx, cx + 1, cy - 2.5, 1, 1, '#0f172a');
+    }
+    if (idx === 1 || idx === 0) {
+      // Orange micro-pixel starfish
+      const sx = pool.cx + (idx === 1 ? -7 : 10);
+      const sy = pool.cy + (idx === 1 ? 1 : -2);
+      fillR(ctx, sx, sy - 2, 1.5, 5, '#fb923c');
+      fillR(ctx, sx - 2, sy, 5.5, 1.5, '#fb923c');
+      fillR(ctx, sx, sy, 1.5, 1.5, '#fed7aa');
+    }
+    if (idx === 1 || idx === 2) {
+      // Pink pearl shell
+      const shx = pool.cx + (idx === 1 ? 9 : -9);
+      const shy = pool.cy + (idx === 1 ? -1 : 2);
+      fillR(ctx, shx - 2, shy - 1.5, 4.5, 3, '#f472b6');
+      fillR(ctx, shx - 1, shy - 1.5, 2.5, 1, '#fce7f3');
+    }
+
+    // Sparkling treasure glint star above pool
+    const starPulse = Math.sin(t * 4.5 + idx * 2.3);
+    if (starPulse > 0.25 || isHover || isDigging) {
+      const gx = pool.cx + Math.cos(idx * 2.1) * 6;
+      const gy = pool.cy - 4 - (isDigging ? Math.abs(Math.sin(t * 18)) * 6 : 0);
+      fillR(ctx, gx - 2, gy, 5, 1, '#fef08a');
+      fillR(ctx, gx, gy - 2, 1, 5, '#fef08a');
+      fillR(ctx, gx, gy, 1, 1, '#ffffff');
+    }
+  });
+
+  // Striped Beach Umbrella + Beach Mat + Wooden Sand Bucket (left side of beach x: 158..198)
+  // Soft oval shadow
+  ctx.fillStyle = 'rgba(65, 40, 18, 0.24)';
+  ctx.beginPath();
+  ctx.ellipse(174, 250, 18, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Rolled striped beach mat
+  drawBevelPanel(ctx, 182, 246, 20, 9, '#38bdf8', '#bae6fd', '#0284c7', '#1e293b');
+  fillR(ctx, 186, 247, 3, 7, '#ffffff');
+  fillR(ctx, 193, 247, 3, 7, '#ffffff');
+  // Sand bucket + tiny shovel
+  drawBevelPanel(ctx, 160, 246, 7, 7, '#f59e0b', '#fef08a', '#b45309', '#3b1d0a');
+  fillR(ctx, 168, 249, 4, 1.5, '#ef4444');
+  // Umbrella wooden pole
+  fillR(ctx, 173, 224, 2.5, 27, '#78350f');
+  fillR(ctx, 173, 224, 1, 27, '#b45309');
+  // Scalloped red-and-cream striped umbrella canopy
+  ctx.fillStyle = '#1f1614';
+  ctx.beginPath();
+  ctx.arc(174, 227, 19.5, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  const stripes = ['#ef4444', '#fffbeb', '#ef4444', '#fffbeb', '#ef4444'];
+  for (let s = 0; s < stripes.length; s++) {
+    const a0 = Math.PI + (s / stripes.length) * Math.PI;
+    const a1 = Math.PI + ((s + 1) / stripes.length) * Math.PI;
+    ctx.fillStyle = stripes[s];
+    ctx.beginPath();
+    ctx.moveTo(174, 211);
+    ctx.arc(174, 226.5, 18, a0, a1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Umbrella wooden finial tip
+  fillR(ctx, 173, 207, 2.5, 3, '#fbbf24');
+}
+
+function drawCoastalStationAndTrain(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  season: TownSeason,
+  hoveredId?: string | null
+) {
+  const isHover = hoveredId === 'station';
+
+  // Stone sea-wall embankment under railway (x: 0..146, y: 186..238)
+  drawBevelPanel(ctx, 0, 194, 146, 44, '#78716c', '#a8a29e', '#44403c', '#26201c');
+  // Individual chiseled coastal stone blocks
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 10; col++) {
+      const bx = col * 15 + (row % 2) * 7 - 2;
+      const by = 197 + row * 10;
+      if (bx < 140) {
+        fillR(ctx, bx, by, 13, 8, (row + col) % 2 === 0 ? '#8a827b' : '#716a64');
+        fillR(ctx, bx, by, 13, 1, '#b5aea6');
+        fillR(ctx, bx, by + 7, 13, 1, '#4d4743');
+      }
+    }
+  }
+
+  // Coastal railway tracks & weathered ties (y: 186..196)
+  fillR(ctx, 0, 190, 148, 5, '#57534e');
+  for (let x = 2; x < 146; x += 7) {
+    fillR(ctx, x, 189, 4, 6, '#5c3a21');
+    fillR(ctx, x, 189, 4, 1, '#855834');
+  }
+  fillR(ctx, 0, 190, 146, 1.5, '#cbd5e1');
+  fillR(ctx, 0, 194, 146, 1.5, '#94a3b8');
+
+  // Buffer stop at end of coastal track (x: 136..145)
+  drawBevelPanel(ctx, 136, 182, 9, 13, '#b91c1c', '#f87171', '#7f1d1d', '#241414');
+  fillR(ctx, 137, 185, 7, 2.5, '#fef08a');
+
+  // === PARKED EXPRESS TRAIN: ⚡ K404 STARLIGHT PHANTOM vs CLASSIC CYAN-CREAM COASTAL ===
+  const steamBob = Math.sin(t * 2.2) * 0.5;
+  const isK404 = getEquippedTrainSkin() === 'k404_express';
+
+  if (isK404) {
+    // Luminous astral-violet & gold stardust exhaust wisps rising from K404 roof vent
+    for (let p = 0; p < 5; p++) {
+      const sp = (t * 0.62 + p * 0.2) % 1;
+      const sx = 108 - sp * 18 + Math.sin(t * 2.6 + p) * 2.5;
+      const sy = 144 - sp * 25;
+      const sr = 2.2 + sp * 4.2;
+      ctx.fillStyle =
+        p % 2 === 0
+          ? `rgba(192, 132, 252, ${((1 - sp) * 0.5).toFixed(2)})`
+          : `rgba(254, 240, 138, ${((1 - sp) * 0.45).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Obsidian-armored bogies & glowing gold-rimmed wheels
+    for (const wx of [18, 34, 86, 102, 118]) {
+      fillR(ctx, wx - 4.5, 185, 9, 6, '#090617');
+      fillR(ctx, wx - 3, 186, 6, 4, '#b45309');
+      fillR(ctx, wx - 1.5, 187, 3, 2, '#fef08a');
+    }
+    // Subtle astral violet under-chassis shimmer along track
+    fillR(ctx, 8, 189, 120, 1.5, 'rgba(168, 85, 247, 0.52)');
+
+    // Obsidian-indigo armored body with beveled midnight sheen
+    drawBevelPanel(ctx, 4, 154 + steamBob, 126, 33, '#15102b', '#352766', '#0a0717', '#05030d');
+    // Deep royal-amethyst upper armor plating & metallic roof bevel
+    fillR(ctx, 5, 155 + steamBob, 124, 14, '#1f1640');
+    fillR(ctx, 5, 155 + steamBob, 124, 1.5, '#6d28d9');
+    // Armored vertical seam ribs & golden micro-rivets
+    for (const rx of [28, 48, 68, 88, 108]) {
+      fillR(ctx, rx, 156 + steamBob, 1, 29, '#0d091c');
+      fillR(ctx, rx + 1, 175 + steamBob, 1, 1, '#fde047');
+    }
+
+    // Dual burnished-gold & astral-violet neon express stripes!
+    const neonPulse = 0.72 + 0.28 * Math.sin(t * 5.2);
+    fillR(ctx, 5, 169.5 + steamBob, 125, 2, '#d97706');
+    fillR(ctx, 5, 169.5 + steamBob, 125, 1, '#fef08a');
+    fillR(ctx, 5, 172 + steamBob, 125, 2, `rgba(192, 132, 252, ${neonPulse.toFixed(2)})`);
+    fillR(ctx, 5, 172.5 + steamBob, 125, 1, '#e879f9');
+
+    // Angled armored obsidian-gold aerodynamic locomotive nose (x: 120..135)
+    fillR(ctx, 121, 156 + steamBob, 12, 29, '#120d26');
+    fillR(ctx, 121, 156 + steamBob, 10, 13, '#24194a');
+    fillR(ctx, 129, 161 + steamBob, 5, 24, '#0c081c');
+    // Golden prow spear trim & astral stripe on nose
+    fillR(ctx, 121, 169.5 + steamBob, 13, 2, '#fbbf24');
+    fillR(ctx, 121, 172 + steamBob, 13, 1.8, '#c084fc');
+    fillR(ctx, 131, 163 + steamBob, 2.5, 6, '#38bdf8'); // sleek cockpit visor
+
+    // Streamlined obsidian-gold roof + astral star-crest dome vent
+    drawBevelPanel(ctx, 6, 149 + steamBob, 119, 6, '#1c1438', '#4c3582', '#0d081c', '#05030d');
+    fillR(ctx, 8, 150 + steamBob, 115, 1, '#f59e0b');
+    fillR(ctx, 30, 147 + steamBob, 16, 3, '#b45309');
+    fillR(ctx, 32, 146.5 + steamBob, 12, 1.5, '#fef08a');
+    // Twin golden astral horn / collector housing
+    fillR(ctx, 97, 146 + steamBob, 16, 4, '#92400e');
+    fillR(ctx, 99, 145 + steamBob, 12, 1.5, '#fef08a');
+    fillR(ctx, 104, 143 + steamBob, 2, 2, '#c084fc');
+
+    // Glowing violet-gold starry panoramic windows!
+    for (const wx of [11, 31, 51, 71, 91, 111]) {
+      const ww = wx === 111 ? 11 : 14;
+      drawBevelPanel(ctx, wx, 157 + steamBob, ww, 11, '#311b63', '#f59e0b', '#1a0c38', '#d97706');
+      // Warm golden-lavender cosmic window radiance
+      fillR(ctx, wx + 1.5, 158.5 + steamBob, ww - 3, 4, '#6d28d9');
+      fillR(ctx, wx + 1.5, 162.5 + steamBob, ww - 3, 4, '#f59e0b');
+      fillR(ctx, wx + 2, 163.5 + steamBob, ww - 4, 2, '#fef08a');
+      // Twinkling micro-pixel stars inside the glass
+      const tw = Math.sin(t * 4.5 + wx) > 0;
+      fillR(ctx, wx + 3, 159.5 + steamBob, 1.5, 1.5, tw ? '#ffffff' : '#fef08a');
+      if (ww > 11) {
+        fillR(ctx, wx + ww - 5, 160.5 + steamBob, 1.5, 1.5, tw ? '#67e8f9' : '#f5d0fe');
+      }
+      if (skyMode !== 'day') {
+        drawLayeredHalo(ctx, wx + ww / 2, 162.5 + steamBob, 9, '253, 224, 71', 0.16, 2);
+      }
+    }
+
+    // Glowing inlaid `K404` emblem plaque on lower armored hull (x: 49..83, y: 175..185)
+    drawLayeredHalo(ctx, 66, 180 + steamBob, 18, '253, 224, 71', 0.24, 3);
+    drawBevelPanel(ctx, 49, 175.5 + steamBob, 34, 9.5, '#120924', '#fef08a', '#92400e', '#f59e0b');
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 6.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('K404', 66, 182.5 + steamBob);
+    ctx.textAlign = 'left';
+
+    // Astral golden-violet locomotive headlight + luminous layered beam cone
+    fillR(ctx, 131.5, 173 + steamBob, 3.5, 4, '#fef9c3');
+    drawLayeredHalo(ctx, 133, 175 + steamBob, 10, '254, 240, 138', 0.45, 3);
+    ctx.fillStyle = skyMode === 'night' ? 'rgba(254, 240, 138, 0.26)' : 'rgba(232, 121, 249, 0.15)';
+    ctx.beginPath();
+    ctx.moveTo(134, 174 + steamBob);
+    ctx.lineTo(182, 162 + steamBob);
+    ctx.lineTo(182, 189 + steamBob);
+    ctx.lineTo(134, 176.5 + steamBob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Drifting cosmic stardust particles orbiting the parked K404 express!
+    for (let i = 0; i < 14; i++) {
+      const sp = (t * 0.42 + hash2d(i, 613)) % 1;
+      const px = 8 + hash2d(i, 619) * 126 + Math.sin(t * 2.2 + i) * 4;
+      const py = 186 - sp * 42;
+      const alpha = Math.sin(sp * Math.PI);
+      const col =
+        i % 3 === 0
+          ? `rgba(254, 240, 138, ${alpha.toFixed(2)})`
+          : i % 3 === 1
+            ? `rgba(192, 132, 252, ${alpha.toFixed(2)})`
+            : `rgba(103, 232, 249, ${alpha.toFixed(2)})`;
+      fillR(ctx, px, py, 1.5, 1.5, col);
+      if (i % 4 === 0 && alpha > 0.6) {
+        fillR(ctx, px - 1, py, 3.5, 0.8, col);
+        fillR(ctx, px + 0.3, py - 1, 0.8, 3.5, col);
+      }
+    }
+  } else {
+    // Gentle rising steam puffs from coastal express roof vent
+    for (let p = 0; p < 4; p++) {
+      const sp = (t * 0.55 + p * 0.25) % 1;
+      const sx = 108 - sp * 14 + Math.sin(t * 2 + p) * 2;
+      const sy = 145 - sp * 22;
+      const sr = 2.5 + sp * 4.5;
+      ctx.fillStyle = `rgba(241, 245, 249, ${((1 - sp) * 0.55).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Bogies & iron wheels
+    for (const wx of [18, 34, 86, 102, 118]) {
+      fillR(ctx, wx - 4, 185, 8, 6, '#1e293b');
+      fillR(ctx, wx - 2.5, 186.5, 5, 3, '#64748b');
+      fillR(ctx, wx - 1, 187.5, 2, 1, '#e2e8f0');
+    }
+
+    // Train body (two-tone cream upper + coastal teal lower + gold pinstripe)
+    drawBevelPanel(ctx, 4, 154 + steamBob, 126, 33, '#0e7490', '#22d3ee', '#155e75', '#13202c');
+    fillR(ctx, 5, 155 + steamBob, 124, 15, '#fef9e7');
+    fillR(ctx, 5, 155 + steamBob, 124, 2, '#ffffff');
+    // Gold express trim line
+    fillR(ctx, 5, 170 + steamBob, 124, 2, '#f59e0b');
+    fillR(ctx, 5, 170 + steamBob, 124, 1, '#fef08a');
+    // Sloped aerodynamic locomotive nose on right (x: 120..134)
+    fillR(ctx, 122, 156 + steamBob, 11, 29, '#0891b2');
+    fillR(ctx, 122, 156 + steamBob, 9, 14, '#fef9e7');
+    fillR(ctx, 130, 162 + steamBob, 4, 23, '#0e7490');
+    fillR(ctx, 122, 170 + steamBob, 12, 2, '#fbbf24');
+    // Rounded roof & brass roof vents
+    drawBevelPanel(ctx, 6, 149 + steamBob, 118, 6, '#334155', '#64748b', '#1e293b', '#0f172a');
+    fillR(ctx, 32, 147 + steamBob, 12, 3, '#94a3b8');
+    fillR(ctx, 98, 146 + steamBob, 14, 4, '#b45309'); // chimney/horn housing
+    fillR(ctx, 100, 145 + steamBob, 10, 1.5, '#fde68a');
+
+    // Illuminated passenger windows with cozy curtains
+    const winGlow = skyMode === 'night' ? '#fef08a' : skyMode === 'sunset' ? '#fde68a' : '#bae6fd';
+    const winHi = skyMode === 'night' ? '#ffffff' : '#e0f2fe';
+    for (const wx of [12, 32, 52, 72, 92, 112]) {
+      const ww = wx === 112 ? 12 : 14;
+      drawBevelPanel(ctx, wx, 157 + steamBob, ww, 11, winGlow, winHi, '#38bdf8', '#1e293b');
+      // Tiny curtain valance
+      fillR(ctx, wx + 1, 158 + steamBob, 3, 5, '#fb7185');
+      if (wx < 110) fillR(ctx, wx + ww - 4, 158 + steamBob, 3, 5, '#fb7185');
+      // Glass diagonal glint
+      fillR(ctx, wx + 4, 159 + steamBob, 2, 1.5, '#ffffff');
+    }
+
+    // Brass locomotive headlight + translucent cone at sunset/night
+    fillR(ctx, 131, 173 + steamBob, 3.5, 4, '#fef08a');
+    if (skyMode !== 'day') {
+      ctx.fillStyle = skyMode === 'night' ? 'rgba(254, 249, 195, 0.24)' : 'rgba(254, 240, 138, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(134, 174 + steamBob);
+      ctx.lineTo(176, 164 + steamBob);
+      ctx.lineTo(176, 188 + steamBob);
+      ctx.lineTo(134, 176 + steamBob);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // === WOODEN COASTAL STATION PLATFORM & CANOPY (x: 10..148, y: 198..258) ===
+  // Timber platform deck
+  drawBevelPanel(ctx, 8, 232, 138, 24, '#c28b59', '#dfa975', '#8c5a32', '#2e1b0f');
+  for (let py = 236; py < 254; py += 5) {
+    fillR(ctx, 10, py, 134, 1, '#9c673b');
+  }
+  // Yellow safety tactile edge stripe
+  fillR(ctx, 10, 233, 134, 2, '#facc15');
+
+  // Support timber pillars
+  for (const px of [20, 68, 116]) {
+    drawBevelPanel(ctx, px, 206, 6, 36, '#7c4a26', '#a86b3e', '#522e14', '#26150b');
+  }
+
+  // Blue-and-white striped coastal station awning roof
+  drawBevelPanel(ctx, 10, 196, 128, 13, '#0284c7', '#7dd3fc', '#0369a1', '#0c2338');
+  for (let sx = 12; sx < 134; sx += 12) {
+    fillR(ctx, sx, 198, 6, 9, '#f8fafc');
+    fillR(ctx, sx, 207, 6, 2, '#cbd5e1');
+  }
+  // Winter snow frost on station roof
+  if (season === 'winter') {
+    fillR(ctx, 11, 195, 126, 3, '#f8fafc');
+    fillR(ctx, 14, 198, 18, 2, '#e0f2fe');
+    fillR(ctx, 64, 198, 24, 2, '#e0f2fe');
+  }
+
+  // Hanging warm brass station lantern
+  fillR(ctx, 45, 209, 1.5, 5, '#334155');
+  drawBevelPanel(ctx, 42, 214, 7, 8, '#fde047', '#ffffff', '#d97706', '#291709');
+  if (skyMode !== 'day') {
+    drawLayeredHalo(ctx, 45.5, 218, 22, '253, 224, 71', skyMode === 'night' ? 0.42 : 0.26, 4);
+  }
+
+  // Wooden coastal waiting bench
+  drawBevelPanel(ctx, 29, 236, 34, 6, '#a16207', '#eab308', '#713f12', '#261408');
+  drawBevelPanel(ctx, 28, 242, 36, 5, '#b45309', '#f59e0b', '#78350f', '#261408');
+  fillR(ctx, 31, 247, 3, 5, '#451a03');
+  fillR(ctx, 58, 247, 3, 5, '#451a03');
+
+  // Blue-and-white Coastal Timetable Sign ("东东观海站")
+  fillR(ctx, 126, 236, 2.5, 16, '#334155');
+  drawBevelPanel(ctx, 114, 216, 28, 21, '#f8fafc', '#ffffff', '#cbd5e1', '#0f2942');
+  fillR(ctx, 115, 217, 26, 5, '#0284c7');
+  fillR(ctx, 117, 224, 14, 2, '#334155');
+  fillR(ctx, 117, 228, 20, 1.5, '#64748b');
+  fillR(ctx, 117, 231, 16, 1.5, '#0ea5e9');
+
+  // Wildflower planter box on station edge
+  drawBevelPanel(ctx, 76, 244, 28, 9, '#854d0e', '#ca8a04', '#422006', '#24140a');
+  const flowerColors =
+    season === 'spring'
+      ? ['#f9a8d4', '#fbcfe8', '#fef08a']
+      : season === 'autumn'
+        ? ['#fb923c', '#f59e0b', '#ef4444']
+        : season === 'winter'
+          ? ['#bae6fd', '#e0f2fe', '#ffffff']
+          : ['#38bdf8', '#f472b6', '#fde047'];
+  for (let i = 0; i < 6; i++) {
+    fillR(ctx, 79 + i * 4, 241, 3, 3, '#22c55e');
+    fillR(ctx, 79.5 + i * 4, 239.5, 2, 2, flowerColors[i % flowerColors.length]);
+  }
+
+  // Hover subtle outline glow around station sign
+  if (isHover) {
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(113, 215, 30, 23);
+  }
+}
+
+function drawFishingPierAndBoat(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  hoveredId?: string | null
+) {
+  const isHover = hoveredId === 'pier';
+
+  // === TIMBER PILINGS WITH BARNACLES & FOAM RINGS ===
+  const pilings = [346, 378, 414, 456];
+  for (const px of pilings) {
+    // Water foam ring around piling base
+    const fWave = Math.sin(t * 2.5 + px * 0.1) * 1;
+    ctx.fillStyle = 'rgba(224, 247, 250, 0.65)';
+    fillR(ctx, px - 4, 267 + fWave, 15, 2, ctx.fillStyle);
+    // Reflection in deep sea
+    fillR(ctx, px + 1, 269, 5, 11, 'rgba(30, 20, 14, 0.34)');
+    // Timber piling
+    drawBevelPanel(ctx, px, 246, 7, 23, '#6b4226', '#9a633c', '#452714', '#1f120a');
+    // Barnacle micro-dots near waterline
+    fillR(ctx, px + 1, 263, 2, 1.5, '#cbd5e1');
+    fillR(ctx, px + 4, 261, 2, 2, '#94a3b8');
+    fillR(ctx, px + 2, 265, 2.5, 1.5, '#e2e8f0');
+  }
+
+  // === WEATHED TIMBER PIER APPROACH RAMP (x: 342..376, y: 248..292) ===
+  drawBevelPanel(ctx, 342, 248, 34, 42, '#9e6b43', '#c78f60', '#6e4526', '#26160c');
+  for (let ry = 252; ry < 288; ry += 5) {
+    fillR(ctx, 344, ry, 30, 1, '#754b2a');
+    fillR(ctx, 346, ry + 2, 1, 1, '#3b2314');
+    fillR(ctx, 370, ry + 2, 1, 1, '#3b2314');
+  }
+
+  // === MAIN EXTENDED TIMBER PIER DECK (x: 338..468, y: 230..252) ===
+  drawBevelPanel(ctx, 338, 230, 130, 22, '#a67248', '#d19866', '#734a2a', '#24150b');
+  // Individual vertical planks with grain & iron nail rivets
+  for (let x = 342; x < 464; x += 7) {
+    fillR(ctx, x, 232, 1, 18, '#6e4526');
+    if ((x / 7) % 2 === 0) {
+      fillR(ctx, x + 2, 233, 4, 16, '#b07b50');
+    }
+    fillR(ctx, x + 3, 234, 1, 1, '#361f11');
+    fillR(ctx, x + 3, 247, 1, 1, '#361f11');
+  }
+
+  // Pier top safety bollards + coiled hemp mooring rope
+  for (const bx of [344, 384, 424, 460]) {
+    drawBevelPanel(ctx, bx, 224, 7, 10, '#784624', '#a86b3e', '#4d2b14', '#211209');
+    fillR(ctx, bx + 1, 223, 5, 1.5, '#cbd5e1'); // weathered pale cap
+  }
+  // Rope swags between back bollards
+  ctx.strokeStyle = '#d6b47c';
+  ctx.lineWidth = 1.4;
+  for (const [x1, x2] of [
+    [350, 384],
+    [390, 424],
+    [430, 460],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(x1, 228);
+    ctx.quadraticCurveTo((x1 + x2) / 2, 233, x2, 228);
+    ctx.stroke();
+  }
+
+  // Coiled hemp mooring rope beside pier end (x: 444..456, y: 238..247)
+  ctx.strokeStyle = '#b48a52';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(450, 243, 6, 3.2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#e6c68a';
+  ctx.beginPath();
+  ctx.ellipse(450, 242.5, 4, 2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Wooden fish crate & tackle bucket on pier
+  drawBevelPanel(ctx, 354, 232, 13, 10, '#925d33', '#c48956', '#613a1c', '#24140a');
+  fillR(ctx, 356, 236, 9, 1, '#5c361a');
+  // Brass Pier Lantern Post at tip of pier (x: 462, y: 204..234)
+  fillR(ctx, 462, 206, 2.5, 22, '#334155');
+  fillR(ctx, 456, 206, 8, 2, '#334155');
+  drawBevelPanel(ctx, 454, 208, 6, 8, '#fde047', '#ffffff', '#d97706', '#241608');
+  drawLayeredHalo(
+    ctx,
+    457,
+    212,
+    skyMode === 'night' ? 28 : skyMode === 'sunset' ? 20 : 12,
+    '253, 224, 71',
+    skyMode === 'night' ? 0.48 : skyMode === 'sunset' ? 0.32 : 0.14,
+    4
+  );
+
+  // === GENTLY BOBBING PAINTED FISHING BOAT ("海风号", x: 394..462, y: 256..284) ===
+  const bobY = Math.sin(t * 2.0) * 1.8;
+  const tilt = Math.sin(t * 1.4) * 0.6;
+  const bx = 398;
+  const by = 266 + bobY;
+
+  // Water ripple reflection under hull
+  ctx.fillStyle = 'rgba(224, 247, 250, 0.55)';
+  fillR(ctx, bx + 4, by + 13, 52, 1.5, ctx.fillStyle);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  fillR(ctx, bx + 8, by + 15, 44, 4, ctx.fillStyle);
+
+  // Mooring line from bollard to boat bow
+  ctx.strokeStyle = '#d6b47c';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(427, 230);
+  ctx.quadraticCurveTo(414, 252, bx + 6, by + 4);
+  ctx.stroke();
+
+  // Boat mast & fluttering crimson pennant
+  fillR(ctx, bx + 28, by - 16 + tilt, 2, 20, '#78350f');
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.moveTo(bx + 30, by - 15 + tilt);
+  ctx.lineTo(bx + 42, by - 12 + Math.sin(t * 5) * 1.4);
+  ctx.lineTo(bx + 30, by - 9 + tilt);
+  ctx.closePath();
+  ctx.fill();
+
+  // Boat cabin & bench
+  drawBevelPanel(ctx, bx + 33, by - 5 + tilt, 16, 10, '#f8fafc', '#ffffff', '#cbd5e1', '#1e293b');
+  fillR(ctx, bx + 36, by - 2 + tilt, 9, 5, skyMode === 'night' ? '#fef08a' : '#38bdf8');
+  fillR(ctx, bx + 13, by + 1, 18, 3, '#b45309'); // wooden seat
+
+  // Painted white-and-navy hull with crimson trim stripe
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.moveTo(bx, by + 2);
+  ctx.lineTo(bx + 58, by + 2);
+  ctx.lineTo(bx + 50, by + 14);
+  ctx.lineTo(bx + 9, by + 14);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.moveTo(bx + 2, by + 3);
+  ctx.lineTo(bx + 56, by + 3);
+  ctx.lineTo(bx + 52, by + 9);
+  ctx.lineTo(bx + 6, by + 9);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crimson hull trim stripe
+  fillR(ctx, bx + 4, by + 6, 49, 2, '#dc2626');
+  // Navy keel underside
+  ctx.fillStyle = '#1d4ed8';
+  ctx.beginPath();
+  ctx.moveTo(bx + 6, by + 9);
+  ctx.lineTo(bx + 52, by + 9);
+  ctx.lineTo(bx + 49, by + 13);
+  ctx.lineTo(bx + 10, by + 13);
+  ctx.closePath();
+  ctx.fill();
+  // Life preserver ring on cabin side
+  fillR(ctx, bx + 22, by + 4, 5, 5, '#fb923c');
+  fillR(ctx, bx + 23.5, by + 5.5, 2, 2, '#f8fafc');
+
+  if (isHover) {
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(337, 229, 132, 24);
+  }
+}
+
+function drawLighthouseAndCafe(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  season: TownSeason,
+  pal: ReturnType<typeof getSkyPalette>,
+  hoveredId?: string | null
+) {
+  const hoverLighthouse = hoveredId === 'lighthouse';
+  const hoverCafe = hoveredId === 'cafe';
+
+  // === GRASSY COASTAL CLIFF HEADLAND (x: 478..640, y: 176..268) ===
+  // Rocky cliff face
+  ctx.fillStyle = '#57534e';
+  ctx.beginPath();
+  ctx.moveTo(476, 266);
+  ctx.lineTo(486, 210);
+  ctx.lineTo(526, 194);
+  ctx.lineTo(568, 186);
+  ctx.lineTo(640, 184);
+  ctx.lineTo(640, 268);
+  ctx.closePath();
+  ctx.fill();
+
+  // Chiseled cliff facets
+  fillR(ctx, 494, 212, 34, 16, '#78716c');
+  fillR(ctx, 540, 198, 42, 22, '#6b6560');
+  fillR(ctx, 588, 196, 48, 28, '#524d49');
+  fillR(ctx, 548, 200, 32, 3, '#a8a29e');
+  fillR(ctx, 594, 204, 26, 3, '#78716c');
+
+  // Lush cliff top turf (season-adapted)
+  ctx.fillStyle = pal.cliffGrass;
+  ctx.beginPath();
+  ctx.moveTo(484, 212);
+  ctx.quadraticCurveTo(532, 188, 578, 184);
+  ctx.lineTo(640, 182);
+  ctx.lineTo(640, 200);
+  ctx.lineTo(534, 208);
+  ctx.lineTo(484, 220);
+  ctx.closePath();
+  ctx.fill();
+  // Highlight grass fringe
+  fillR(ctx, 530, 189, 108, 3, pal.cliffGrassHi);
+
+  // === TALL RED-AND-WHITE STRIPED BRICK LIGHTHOUSE (cx: 582, y: 42..196) ===
+  const lx = 582;
+
+  // 1. ROTATING LAYERED TRANSLUCENT PIXEL LIGHT BEAM
+  const beamSweep = Math.sin(t * 0.78);
+  const beamAngle = Math.PI + beamSweep * 0.56; // sweeps gracefully left across ocean & sky
+  const beamLen = skyMode === 'night' ? 420 : skyMode === 'sunset' ? 320 : 190;
+  const baseAlpha = skyMode === 'night' ? 0.24 : skyMode === 'sunset' ? 0.16 : 0.08;
+  const originX = lx;
+  const originY = 72;
+
+  ctx.save();
+  // 3 nested translucent light wedges for crisp layered luminance
+  for (let layer = 0; layer < 3; layer++) {
+    const spread = 0.19 - layer * 0.052;
+    const len = beamLen * (1 - layer * 0.12);
+    const alpha = baseAlpha * (0.55 + layer * 0.45);
+    ctx.fillStyle =
+      layer === 2
+        ? `rgba(255, 253, 224, ${alpha.toFixed(3)})`
+        : `rgba(254, 240, 138, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(originX, originY);
+    ctx.lineTo(originX + Math.cos(beamAngle - spread) * len, originY + Math.sin(beamAngle - spread) * len);
+    ctx.lineTo(originX + Math.cos(beamAngle + spread) * len, originY + Math.sin(beamAngle + spread) * len);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Subtle opposite counter-beam on right side
+  const revAngle = beamAngle + Math.PI;
+  ctx.fillStyle = `rgba(254, 240, 138, ${(baseAlpha * 0.48).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.moveTo(originX, originY);
+  ctx.lineTo(originX + Math.cos(revAngle - 0.11) * 110, originY + Math.sin(revAngle - 0.11) * 110);
+  ctx.lineTo(originX + Math.cos(revAngle + 0.11) * 110, originY + Math.sin(revAngle + 0.11) * 110);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Lighthouse stone plinth
+  drawBevelPanel(ctx, lx - 24, 184, 48, 16, '#94a3b8', '#cbd5e1', '#475569', '#1e293b');
+  for (let sx = lx - 21; sx < lx + 20; sx += 10) {
+    fillR(ctx, sx, 187, 8, 5, '#cbd5e1');
+    fillR(ctx, sx + 2, 193, 8, 5, '#64748b');
+  }
+
+  // 3. Tapered red-and-white striped brick tower (y: 88..185)
+  const stripeBands = [
+    { y: 88, h: 16, red: true },
+    { y: 104, h: 16, red: false },
+    { y: 120, h: 17, red: true },
+    { y: 137, h: 16, red: false },
+    { y: 153, h: 16, red: true },
+    { y: 169, h: 16, red: false },
+  ];
+
+  // Outer silhouette outline
+  ctx.fillStyle = '#241414';
+  ctx.beginPath();
+  ctx.moveTo(lx - 13, 87);
+  ctx.lineTo(lx + 13, 87);
+  ctx.lineTo(lx + 21, 185);
+  ctx.lineTo(lx - 21, 185);
+  ctx.closePath();
+  ctx.fill();
+
+  for (const b of stripeBands) {
+    const t0 = (b.y - 88) / 97;
+    const t1 = (b.y + b.h - 88) / 97;
+    const hw0 = 11.5 + t0 * 8;
+    const hw1 = 11.5 + t1 * 8;
+
+    // Base fill
+    ctx.fillStyle = b.red ? '#dc2626' : '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(lx - hw0, b.y);
+    ctx.lineTo(lx + hw0, b.y);
+    ctx.lineTo(lx + hw1, b.y + b.h);
+    ctx.lineTo(lx - hw1, b.y + b.h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Left sunlit bevel highlight strip
+    ctx.fillStyle = b.red ? '#f87171' : '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(lx - hw0, b.y);
+    ctx.lineTo(lx - hw0 + 4.5, b.y);
+    ctx.lineTo(lx - hw1 + 5.5, b.y + b.h);
+    ctx.lineTo(lx - hw1, b.y + b.h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right cylindrical shadow strip
+    ctx.fillStyle = b.red ? '#991b1b' : '#cbd5e1';
+    ctx.beginPath();
+    ctx.moveTo(lx + hw0 - 5, b.y);
+    ctx.lineTo(lx + hw0, b.y);
+    ctx.lineTo(lx + hw1, b.y + b.h);
+    ctx.lineTo(lx + hw1 - 6, b.y + b.h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp micro-pixel mortar brick seams!
+    const mortar = b.red ? '#7f1d1d' : '#94a3b8';
+    for (let my = b.y + 4; my < b.y + b.h; my += 5) {
+      const mhw = 11 + ((my - 88) / 97) * 7.5;
+      fillR(ctx, lx - mhw + 1, my, mhw * 2 - 2, 0.8, mortar);
+      for (let mx = lx - mhw + 4 + ((my % 2) * 3); mx < lx + mhw - 3; mx += 7) {
+        fillR(ctx, mx, my - 4, 0.8, 4, mortar);
+      }
+    }
+  }
+
+  // Spiral staircase slit windows & arched oak doorway
+  for (const wy of [108, 130, 152]) {
+    drawBevelPanel(ctx, lx - 2.5, wy, 5, 8, skyMode === 'night' ? '#fef08a' : '#38bdf8', '#ffffff', '#0284c7', '#1e293b');
+  }
+  drawBevelPanel(ctx, lx - 6, 167, 12, 18, '#78350f', '#b45309', '#451a03', '#1c0f08');
+  fillR(ctx, lx - 2, 171, 4, 4, skyMode === 'night' ? '#fde047' : '#bae6fd'); // door porthole
+  fillR(ctx, lx + 3, 177, 1.5, 1.5, '#fbbf24'); // brass doorknob
+
+  // 4. Iron Gallery Balcony & Railings (y: 81..89)
+  drawBevelPanel(ctx, lx - 17, 84, 34, 5, '#334155', '#64748b', '#0f172a', '#090d16');
+  for (let rx = lx - 15; rx <= lx + 15; rx += 4) {
+    fillR(ctx, rx, 79, 1.2, 6, '#1e293b');
+  }
+  fillR(ctx, lx - 16, 79, 32, 1.5, '#475569');
+
+  // 5. Faceted Glass Lantern Room & Glowing Fresnel Core (y: 63..81)
+  drawBevelPanel(ctx, lx - 11, 63, 22, 18, '#fef9c3', '#ffffff', '#facc15', '#1e293b');
+  // Bright Fresnel pulsing core
+  const pulse = 0.82 + 0.18 * Math.sin(t * 4.5);
+  drawLayeredHalo(ctx, lx, 72, skyMode === 'night' ? 24 : 15, '254, 240, 138', 0.46 * pulse, 4);
+  fillR(ctx, lx - 4, 67, 8, 10, '#ffffff');
+  fillR(ctx, lx - 2.5, 68.5, 5, 7, '#fef08a');
+  // Dark iron mullion bars
+  fillR(ctx, lx - 5, 63, 1.2, 18, '#334155');
+  fillR(ctx, lx + 4, 63, 1.2, 18, '#334155');
+  fillR(ctx, lx - 10, 72, 20, 1, '#475569');
+
+  // 6. Crimson Dome Roof & Lightning Spire (y: 44..64)
+  ctx.fillStyle = '#241212';
+  ctx.beginPath();
+  ctx.arc(lx, 63, 13, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(lx, 63, 11.5, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#f87171';
+  ctx.beginPath();
+  ctx.arc(lx - 3, 61, 5.5, Math.PI, Math.PI * 1.55);
+  ctx.closePath();
+  ctx.fill();
+  // Gold weathervane & spire
+  fillR(ctx, lx - 1, 45, 2, 8, '#f59e0b');
+  fillR(ctx, lx - 2, 50, 4, 2.5, '#fef08a');
+  fillR(ctx, lx - 0.5, 42, 1, 4, '#ffffff');
+
+  if (hoverLighthouse) {
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(lx - 24, 42, 48, 158);
+  }
+
+  // === ☕ 浪花海鲜小馆 (SEA-BREEZE CAFÉ) & SEA-OTTER CHEF 阿浪 (x: 482..552, y: 198..264) ===
+  // Whitewashed coastal timber walls
+  drawBevelPanel(ctx, 484, 212, 64, 44, '#f8fafc', '#ffffff', '#cbd5e1', '#1e293b');
+  // Subtle wood siding lines
+  for (let wy = 218; wy < 252; wy += 6) {
+    fillR(ctx, 486, wy, 60, 0.8, '#e2e8f0');
+  }
+  // Coastal blue baseboard
+  fillR(ctx, 485, 246, 62, 9, '#0284c7');
+  fillR(ctx, 485, 246, 62, 1.5, '#38bdf8');
+
+  // Roof eaves & blue-white striped café awning!
+  drawBevelPanel(ctx, 480, 200, 72, 13, '#1e3a5f', '#38bdf8', '#0f172a', '#0c1624');
+  // Striped fabric awning jutting out
+  drawBevelPanel(ctx, 482, 211, 68, 12, '#0ea5e9', '#7dd3fc', '#0369a1', '#0f2942');
+  for (let ax = 484; ax < 546; ax += 10) {
+    fillR(ctx, ax, 212, 5, 10, '#ffffff');
+    fillR(ctx, ax, 222, 5, 2, '#e2e8f0');
+    fillR(ctx, ax + 5, 222, 5, 2, '#0284c7');
+  }
+  if (season === 'winter') {
+    fillR(ctx, 482, 199, 68, 2.5, '#ffffff');
+  }
+
+  // Warm café serving counter window
+  drawBevelPanel(
+    ctx,
+    492,
+    226,
+    36,
+    20,
+    skyMode === 'night' ? '#fef08a' : '#fde68a',
+    '#ffffff',
+    '#f59e0b',
+    '#451a03'
+  );
+  // Warm interior glow at dusk/night
+  if (skyMode !== 'day') {
+    drawLayeredHalo(ctx, 510, 236, 26, '253, 224, 71', skyMode === 'night' ? 0.34 : 0.2, 4);
+  }
+  // Wooden serving counter ledge & tiny dessert cloche
+  drawBevelPanel(ctx, 489, 243, 42, 4, '#a16207', '#eab308', '#713f12', '#291508');
+  fillR(ctx, 494, 239, 5, 4, '#f59e0b'); // pudding
+  fillR(ctx, 495, 238, 3, 1.5, '#78350f');
+  fillR(ctx, 522, 237, 4, 6, '#22d3ee'); // blue lime soda
+
+  // Chalkboard seafood menu sign on right wall
+  drawBevelPanel(ctx, 532, 229, 13, 17, '#1e293b', '#475569', '#0f172a', '#78350f');
+  fillR(ctx, 534, 232, 9, 1.5, '#fde047');
+  fillR(ctx, 534, 236, 7, 1, '#38bdf8');
+  fillR(ctx, 534, 239, 8, 1, '#f472b6');
+  fillR(ctx, 534, 242, 6, 1, '#ffffff');
+
+  // === ANIMATED FURRY SEA-OTTER CHEF 阿浪 (waving right in front of serving counter!) ===
+  const ox = 510;
+  const oy = 242;
+  const wavePhase = Math.sin(t * 5.2);
+  const bob = Math.sin(t * 2.6) * 0.6;
+  // Crisp white chef toque hat
+  fillR(ctx, ox - 4.5, oy - 16 + bob, 9, 4, '#ffffff');
+  fillR(ctx, ox - 3.5, oy - 18.5 + bob, 7, 3, '#f8fafc');
+  fillR(ctx, ox - 4.5, oy - 12.5 + bob, 9, 1.5, '#cbd5e1');
+  // Rounded furry otter head (warm cocoa brown + cream cheeks)
+  fillR(ctx, ox - 5.5, oy - 11.5 + bob, 11, 8.5, '#7c4a26');
+  fillR(ctx, ox - 4.5, oy - 11 + bob, 9, 2, '#9a6138');
+  // Tiny round ears
+  fillR(ctx, ox - 6.5, oy - 11 + bob, 2, 2.5, '#5c3419');
+  fillR(ctx, ox + 4.5, oy - 11 + bob, 2, 2.5, '#5c3419');
+  // Cream muzzle & smiling cheeks
+  fillR(ctx, ox - 4, oy - 7.5 + bob, 8, 4.5, '#fde8cd');
+  // Cute pixel eyes & dark button nose
+  fillR(ctx, ox - 3, oy - 8.5 + bob, 1.5, 1.5, '#1c1917');
+  fillR(ctx, ox + 1.5, oy - 8.5 + bob, 1.5, 1.5, '#1c1917');
+  fillR(ctx, ox - 1, oy - 6.5 + bob, 2, 1.5, '#291508');
+  // Whiskers
+  fillR(ctx, ox - 6, oy - 6 + bob, 2, 0.8, '#fef3c7');
+  fillR(ctx, ox + 4, oy - 6 + bob, 2, 0.8, '#fef3c7');
+  // Body + blue coastal neckerchief + white apron
+  fillR(ctx, ox - 5, oy - 3 + bob, 10, 6, '#7c4a26');
+  fillR(ctx, ox - 4, oy - 3 + bob, 8, 2, '#0284c7'); // sailor neckerchief
+  fillR(ctx, ox - 3.5, oy - 1 + bob, 7, 4, '#ffffff'); // chef apron
+  // Waving otter paw with tiny golden spatula!
+  const pawY = oy - 4 + bob + wavePhase * 2.2;
+  fillR(ctx, ox + 4.5, pawY, 3, 2.5, '#7c4a26');
+  fillR(ctx, ox + 6.5, pawY - 3, 1.2, 4, '#cbd5e1');
+  fillR(ctx, ox + 5.5, pawY - 4.5, 3, 2, '#94a3b8');
+
+  // Outdoor Wooden Barrel Tables & Stools beside Café (x: 554..616, y: 248..264)
+  for (const tx of [564, 598]) {
+    // Barrel base
+    drawBevelPanel(ctx, tx - 6, 250, 12, 13, '#854d0e', '#ca8a04', '#422006', '#24140a');
+    fillR(ctx, tx - 5, 254, 10, 1.5, '#475569'); // iron hoop
+    fillR(ctx, tx - 5, 259, 10, 1.5, '#475569');
+    // Round wooden tabletop
+    drawBevelPanel(ctx, tx - 9, 247, 18, 4.5, '#b45309', '#f59e0b', '#78350f', '#291508');
+    // Tiny coastal drink & candle on barrel table
+    fillR(ctx, tx - 4, 243, 3, 4, '#38bdf8');
+    fillR(ctx, tx + 2, 244, 2.5, 3, '#fef08a');
+    if (skyMode !== 'day') {
+      drawLayeredHalo(ctx, tx + 3, 244, 10, '253, 224, 71', 0.3, 3);
+    }
+  }
+
+  // Cozy café string fairy lights from café eave to lighthouse plinth
+  const bulbColors = ['#fde047', '#38bdf8', '#fb7185', '#fef08a', '#34d399'];
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(548, 206);
+  ctx.quadraticCurveTo(568, 218, 586, 200);
+  ctx.stroke();
+  for (let b = 0; b < 5; b++) {
+    const f = (b + 1) / 6;
+    const bx = 548 + f * 38;
+    const by = 206 + Math.sin(f * Math.PI) * 9 - f * 6;
+    fillR(ctx, bx - 1, by, 2.5, 2.5, bulbColors[b]);
+    if (skyMode !== 'day') {
+      drawLayeredHalo(ctx, bx, by + 1, 7, '254, 240, 138', 0.28, 2);
+    }
+  }
+
+  if (hoverCafe) {
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(481, 200, 70, 58);
+  }
+}
+
+function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, skyMode: SkyMode, season: TownSeason) {
+  // Warm weathered driftwood coastal boardwalk across bottom (y: 286..360)
+  // Left station plaza & right café patio connect seamlessly
+  drawBevelPanel(ctx, 0, 294, SEASIDE_W, 66, '#b8885c', '#d9aa7c', '#855834', '#2b1a0e');
+
+  // Horizontal weathered planks & woodgrain texture
+  for (let y = 300; y < 360; y += 8) {
+    fillR(ctx, 0, y, SEASIDE_W, 1, '#8c5e38');
+    for (let x = ((y / 8) % 2) * 26; x < SEASIDE_W; x += 52) {
+      fillR(ctx, x, y + 1, 1, 7, '#8c5e38');
+      fillR(ctx, x + 2, y + 3, 1, 1, '#4a2e1a');
+      fillR(ctx, x + 48, y + 5, 1, 1, '#4a2e1a');
+    }
+  }
+
+  // Sandy transition blend on central beach front (x: 152..332, y: 292..304)
+  for (let x = 152; x < 332; x += 4) {
+    const sandDrift = 3 + Math.floor(hash2d(x, 311) * 7);
+    fillR(ctx, x, 294, 4, sandDrift, skyMode === 'night' ? '#9b8667' : '#e8c488');
+  }
+
+  // Right Café stone-tiled patio (x: 478..640, y: 256..298)
+  drawBevelPanel(ctx, 478, 256, 162, 42, '#cbbba4', '#e5dac7', '#9a8b76', '#332920');
+  for (let ty = 260; ty < 294; ty += 9) {
+    for (let tx = 482 + ((ty % 2) * 6); tx < 636; tx += 14) {
+      fillR(ctx, tx, ty, 12, 7, (tx + ty) % 3 === 0 ? '#d8cab4' : '#bfb098');
+      fillR(ctx, tx, ty, 12, 1, '#efe7d8');
+    }
+  }
+
+  // Left Station wooden walkway plaza (x: 0..148, y: 254..298)
+  drawBevelPanel(ctx, 0, 254, 148, 44, '#c29062', '#dfae80', '#8f5f39', '#2b1a0e');
+  for (let py = 260; py < 294; py += 7) {
+    fillR(ctx, 2, py, 144, 1, '#94623b');
+  }
+
+  // Warm brass promenade lanterns along boardwalk
+  const lampXs = [138, 336, 478, 616];
+  for (const lx of lampXs) {
+    fillR(ctx, lx, 272, 2.5, 22, '#334155');
+    fillR(ctx, lx - 1, 292, 4.5, 2.5, '#1e293b');
+    drawBevelPanel(ctx, lx - 2, 266, 6.5, 7, '#fde047', '#ffffff', '#d97706', '#241508');
+    if (skyMode !== 'day') {
+      drawLayeredHalo(ctx, lx + 1.2, 269.5, skyMode === 'night' ? 24 : 16, '253, 224, 71', skyMode === 'night' ? 0.36 : 0.22, 4);
+    }
+  }
+
+  // Seasonal flower & shell accents along edges
+  if (season === 'winter') {
+    for (let x = 8; x < SEASIDE_W; x += 28) {
+      fillR(ctx, x, 294, 10, 2, '#f1f5f9');
+    }
+  }
+}
+
+function drawSeagullsAndSeasonParticles(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  season: TownSeason
+) {
+  // Gliding animated pixel seagulls
+  const gulls = [
+    { baseX: 70, y: 58, speed: 15, phase: 0.4, scale: 1 },
+    { baseX: 240, y: 42, speed: 12.5, phase: 2.1, scale: 0.85 },
+    { baseX: 430, y: 74, speed: 17, phase: 4.0, scale: 1.05 },
+    { baseX: 540, y: 36, speed: 11, phase: 5.2, scale: 0.78 },
+  ];
+  const gullWhite = skyMode === 'night' ? '#cbd5e1' : '#ffffff';
+  const gullTip = skyMode === 'night' ? '#475569' : '#64748b';
+  for (const g of gulls) {
+    const gx = ((g.baseX + t * g.speed) % (SEASIDE_W + 60)) - 30;
+    const gy = g.y + Math.sin(t * 1.8 + g.phase) * 5;
+    const flap = Math.sin(t * 5.6 + g.phase) * 3 * g.scale;
+    const s = g.scale;
+    // Body
+    fillR(ctx, gx - 2 * s, gy, 5 * s, 1.8 * s, gullWhite);
+    // Left & right flapping pixel wings
+    fillR(ctx, gx - 6 * s, gy - 1.5 * s + flap, 4.5 * s, 1.5 * s, gullWhite);
+    fillR(ctx, gx - 8 * s, gy - 2 * s + flap * 1.2, 2.5 * s, 1.2 * s, gullTip);
+    fillR(ctx, gx + 2 * s, gy - 1.5 * s + flap, 4.5 * s, 1.5 * s, gullWhite);
+    fillR(ctx, gx + 6 * s, gy - 2 * s + flap * 1.2, 2.5 * s, 1.2 * s, gullTip);
+  }
+
+  // Seasonal atmospheric particles
+  if (season === 'spring') {
+    for (let i = 0; i < 20; i++) {
+      const px = ((hash2d(i, 401) * SEASIDE_W + t * (14 + (i % 4) * 3)) % (SEASIDE_W + 20)) - 10;
+      const py = ((hash2d(i, 409) * SEASIDE_H + t * (10 + (i % 3) * 4)) % (SEASIDE_H + 10)) - 5;
+      const flutter = Math.sin(t * 3 + i) * 2;
+      fillR(ctx, px + flutter, py, 2.5, 1.5, i % 2 === 0 ? '#fbcfe8' : '#f9a8d4');
+    }
+  } else if (season === 'autumn') {
+    for (let i = 0; i < 18; i++) {
+      const px = ((hash2d(i, 419) * SEASIDE_W + t * (18 + (i % 3) * 4)) % (SEASIDE_W + 20)) - 10;
+      const py = ((hash2d(i, 421) * SEASIDE_H + t * (12 + (i % 3) * 3)) % (SEASIDE_H + 10)) - 5;
+      const sway = Math.cos(t * 2.7 + i) * 3;
+      fillR(ctx, px + sway, py, 3, 2, i % 3 === 0 ? '#ef4444' : i % 2 === 0 ? '#f97316' : '#f59e0b');
+    }
+  } else if (season === 'winter') {
+    for (let i = 0; i < 34; i++) {
+      const px = ((hash2d(i, 431) * SEASIDE_W + Math.sin(t * 1.2 + i) * 14 + t * 6) % (SEASIDE_W + 10)) - 5;
+      const py = ((hash2d(i, 433) * SEASIDE_H + t * (16 + (i % 4) * 5)) % (SEASIDE_H + 10)) - 5;
+      fillR(ctx, px, py, i % 3 === 0 ? 2 : 1.5, i % 3 === 0 ? 2 : 1.5, '#f8fafc');
+    }
+  } else if (skyMode === 'night' || season === 'summer') {
+    // Twinkling coastal fireflies / warm sea-breeze light motes
+    const count = skyMode === 'night' ? 18 : 10;
+    for (let i = 0; i < count; i++) {
+      const fx = 24 + hash2d(i, 443) * 592 + Math.sin(t * 1.1 + i * 1.7) * 12;
+      const fy = 200 + hash2d(i, 449) * 140 + Math.cos(t * 1.4 + i) * 8;
+      const glow = 0.35 + 0.65 * Math.sin(t * 3.8 + i * 2.3);
+      if (skyMode === 'night') {
+        drawLayeredHalo(ctx, fx, fy, 5, '253, 224, 71', 0.34 * glow, 2);
+      }
+      fillR(ctx, fx, fy, 1.5, 1.5, skyMode === 'night' ? '#fef08a' : 'rgba(255,255,255,0.65)');
+    }
+  }
+}
+
+function drawForegroundCoastalProps(ctx: CanvasRenderingContext2D, t: number, season: TownSeason) {
+  // Foreground rope posts & swaying sea oats at bottom corners for rich depth parallax
+  const sway = Math.sin(t * 2.1) * 1.8;
+  const grassCol = season === 'winter' ? '#cbd5e1' : season === 'autumn' ? '#ca8a04' : '#3f7d44';
+  const tipCol = season === 'winter' ? '#ffffff' : season === 'autumn' ? '#fde047' : '#86efac';
+
+  for (const gx of [12, 20, 29, 610, 620, 628]) {
+    const h = 11 + (gx % 5);
+    ctx.strokeStyle = grassCol;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(gx, 360);
+    ctx.quadraticCurveTo(gx + sway * 0.5, 360 - h * 0.6, gx + sway, 360 - h);
+    ctx.stroke();
+    fillR(ctx, gx + sway - 0.8, 360 - h - 1, 2, 2, tipCol);
+  }
+}
+
+export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: SeasideRenderState): void {
+  const t = state.timeMs / 1000;
+  const pal = getSkyPalette(state.skyMode, state.season);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. Sky, Sun/Moon, Clouds, Distant Archipelago & Sailboat
+  drawSkyAndHorizon(ctx, t, state.skyMode, state.season, pal);
+
+  // 2. Multi-Layer Ocean, Specular Glints & Leaping Fish
+  drawOceanAndWaves(ctx, t, state.skyMode, pal);
+
+  // 3. Far-Right Cliff, Tall Striped Lighthouse + Rotating Beam & Sea-Breeze Café (阿浪)
+  drawLighthouseAndCafe(ctx, t, state.skyMode, state.season, pal, state.hoveredId);
+
+  // 4. Left Coastal Station & Parked Vintage Express Train
+  drawCoastalStationAndTrain(ctx, t, state.skyMode, state.season, state.hoveredId);
+
+  // 5. Center-Left Golden Beach, Animated Surf Foam, Umbrella & 3 Sparkling Tide Pools
+  drawBeachAndTidePools(ctx, t, state.skyMode, pal, state.hoveredId, state.diggingPoolIndex);
+
+  // 6. Walkable Promenade & Café Stone Patio
+  drawPromenadeBoardwalk(ctx, state.skyMode, state.season);
+
+  // 7. Center-Right Weathered Timber Pier, Barnacle Pilings, Pier Lantern & Bobbing Boat
+  drawFishingPierAndBoat(ctx, t, state.skyMode, state.hoveredId);
+
+  // 8. Y-Sorted Player Character & Companion Pet
+  const actors: Array<{ y: number; draw: () => void }> = [
+    {
+      y: state.playerY,
+      draw: () => {
+        drawWorldCharacter(
+          ctx,
+          state.playerX,
+          state.playerY,
+          state.character,
+          state.playerFacing,
+          state.playerMoving,
+          state.timeMs
+        );
+        if (state.activeEmote) {
+          drawPlayerEmote(ctx, state.playerX, state.playerY - 46, state.activeEmote, state.timeMs);
+        }
+      },
+    },
+    {
+      y: state.petY,
+      draw: () => {
+        drawWorldPet(
+          ctx,
+          state.petX,
+          state.petY,
+          state.pet,
+          state.petFacing,
+          state.petState,
+          state.timeMs
+        );
+        if (state.petBubbleText) {
+          drawPetSpeechBubble(ctx, state.petX, state.petY - 26, state.petBubbleText, state.timeMs);
+        }
+      },
+    },
+  ];
+  actors.sort((a, b) => a.y - b.y);
+  for (const actor of actors) {
+    actor.draw();
+  }
+
+  // 9. Gliding Seagulls, Seasonal Petals/Snowflakes/Fireflies & Foreground Sea Oats
+  drawSeagullsAndSeasonParticles(ctx, t, state.skyMode, state.season);
+  drawForegroundCoastalProps(ctx, t, state.season);
+
+  // 10. Subtle cohesive sky-mood atmosphere veil
+  if (state.skyMode !== 'day') {
+    fillR(ctx, 0, 0, SEASIDE_W, SEASIDE_H, pal.ambientTint);
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// 6. Scenic Express Train Window Ride Renderer (2.4s Arrival / Return Cutscene)
+// ============================================================================
+
+export function renderScenicTrainWindow(
+  ctx: CanvasRenderingContext2D,
+  progress: number,
+  toSeaside: boolean,
+  skyMode: SkyMode
+): void {
+  const p = Math.max(0, Math.min(1, progress));
+  // t = 0 means deep pine forest, t = 1 means sparkling ocean & tidal lighthouse!
+  const sceneT = toSeaside ? p : 1 - p;
+  const pal = getSkyPalette(skyMode, 'spring');
+  const bounce = Math.sin(p * Math.PI * 16) * 1.1;
+  const isK404 = getEquippedTrainSkin() === 'k404_express';
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // === OUTSIDE SCENIC WINDOW CLIP REGION (x: 56..584, y: 38..272) ===
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(56, 38, 528, 234);
+  ctx.clip();
+
+  // Sky bands through train window
+  const bandH = 28;
+  for (let i = 0; i < pal.bands.length; i++) {
+    fillR(ctx, 56, 38 + i * bandH, 528, bandH + 2, pal.bands[i]);
+  }
+
+  // Night stars or Sun/Moon outside window
+  if (skyMode === 'night') {
+    for (let i = 0; i < 42; i++) {
+      const sx = 64 + hash2d(i, 503) * 512;
+      const sy = 44 + hash2d(i, 509) * 108;
+      fillR(ctx, sx, sy, 1.5, 1.5, i % 4 === 0 ? '#fef08a' : '#ffffff');
+    }
+    drawLayeredHalo(ctx, 448, 86, 28, '186, 230, 253', 0.38, 4);
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(448, 86, 11, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const sunX = 430 - sceneT * 40;
+    const sunY = skyMode === 'sunset' ? 148 : 82;
+    drawLayeredHalo(ctx, sunX, sunY, 44, skyMode === 'sunset' ? '253, 186, 116' : '254, 249, 195', 0.45, 5);
+    ctx.fillStyle = skyMode === 'sunset' ? '#fde047' : '#fffbeb';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Drifting clouds parallax
+  for (let i = 0; i < 4; i++) {
+    const cx = 590 - (((p * 190 + i * 155) % 620));
+    const cy = 62 + (i % 2) * 26;
+    fillR(ctx, cx, cy, 58, 12, pal.cloudBase);
+    fillR(ctx, cx + 10, cy - 5, 32, 8, pal.cloudHi);
+  }
+
+  // Sparkling Ocean smoothly opens up as sceneT -> 1
+  fillR(ctx, 56, 174, 528, 98, pal.seaMid);
+  fillR(ctx, 56, 174, 528, 22, pal.seaDeep);
+  fillR(ctx, 56, 218, 528, 54, pal.seaShallow);
+  // Scrolling ocean wave glints
+  for (let i = 0; i < 26; i++) {
+    const wx = 584 - (((p * 420 + i * 38) % 560));
+    const wy = 182 + (i % 7) * 11;
+    fillR(ctx, wx, wy, 14, 1.5, i % 3 === 0 ? pal.foamHi : pal.glintColor);
+  }
+
+  // Distant Tidal Lighthouse glides into view as sceneT approaches 1!
+  if (sceneT > 0.25) {
+    const lhX = 620 - (sceneT - 0.25) * 240;
+    // Rocky headland
+    ctx.fillStyle = '#57534e';
+    ctx.beginPath();
+    ctx.moveTo(lhX - 48, 198);
+    ctx.lineTo(lhX - 18, 174);
+    ctx.lineTo(lhX + 32, 172);
+    ctx.lineTo(lhX + 58, 198);
+    ctx.closePath();
+    ctx.fill();
+    fillR(ctx, lhX - 18, 172, 50, 4, pal.cliffGrass);
+    // Lighthouse tower
+    fillR(ctx, lhX - 6, 128, 12, 46, '#f8fafc');
+    fillR(ctx, lhX - 6, 128, 12, 9, '#dc2626');
+    fillR(ctx, lhX - 6, 146, 12, 9, '#dc2626');
+    fillR(ctx, lhX - 6, 164, 12, 9, '#dc2626');
+    fillR(ctx, lhX - 7, 120, 14, 8, '#fef08a');
+    fillR(ctx, lhX - 7, 115, 14, 5, '#dc2626');
+    // Rotating scenic beam
+    ctx.fillStyle = skyMode === 'night' ? 'rgba(254, 240, 138, 0.34)' : 'rgba(254, 249, 195, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(lhX, 124);
+    ctx.lineTo(lhX - 170, 92);
+    ctx.lineTo(lhX - 170, 144);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Forest pine hills smoothly slide away to reveal the ocean!
+  const forestEdgeX = 620 - sceneT * 640;
+  if (forestEdgeX > 50) {
+    ctx.fillStyle = skyMode === 'night' ? '#14332a' : '#2f6f44';
+    ctx.beginPath();
+    ctx.moveTo(50, 274);
+    ctx.lineTo(50, 152);
+    ctx.quadraticCurveTo(forestEdgeX * 0.55, 134, forestEdgeX, 186);
+    ctx.lineTo(forestEdgeX + 24, 274);
+    ctx.closePath();
+    ctx.fill();
+    // Pine trees along forest ridge
+    for (let tx = 62; tx < forestEdgeX - 8; tx += 22) {
+      const th = 26 + ((tx * 7) % 14);
+      const base = 224 + ((tx * 3) % 16);
+      fillR(ctx, tx + 5, base - 6, 3, 12, '#4a2c17');
+      ctx.fillStyle = skyMode === 'night' ? '#0f2922' : '#1f5434';
+      ctx.beginPath();
+      ctx.moveTo(tx + 6.5, base - th);
+      ctx.lineTo(tx - 4, base - 4);
+      ctx.lineTo(tx + 17, base - 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Fast foreground coastal meadow / sandy shoulder & wooden utility poles zooming by
+  fillR(ctx, 56, 244, 528, 30, sceneT > 0.5 ? pal.sandBase : '#4d7c41');
+  fillR(ctx, 56, 244, 528, 3, sceneT > 0.5 ? pal.sandLight : '#6fa856');
+  const poleX = 620 - (((p * 1150) % 620));
+  fillR(ctx, poleX, 54, 6, 220, '#3b2416');
+  fillR(ctx, poleX - 12, 86, 30, 3, '#573621');
+
+  // Subtle diagonal window glass reflection streaks
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
+  ctx.beginPath();
+  ctx.moveTo(118, 38);
+  ctx.lineTo(156, 38);
+  ctx.lineTo(94, 272);
+  ctx.lineTo(66, 272);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(466, 38);
+  ctx.lineTo(486, 38);
+  ctx.lineTo(426, 272);
+  ctx.lineTo(410, 272);
+  ctx.closePath();
+  ctx.fill();
+
+  // K404 Starlight Express: subtle aurora shimmer ribbons & golden shooting stars across the sea!
+  if (isK404) {
+    for (let x = 56; x < 584; x += 6) {
+      const wave = Math.sin(x * 0.02 + p * 8) * 11 + Math.cos(x * 0.012 - p * 5) * 5;
+      const ay = 64 + wave;
+      const col = (x / 6) % 2 === 0 ? '52, 211, 153' : '192, 132, 252';
+      fillR(ctx, x, ay, 6, 16, `rgba(${col}, 0.16)`);
+      fillR(ctx, x, ay + 16, 6, 10, `rgba(103, 232, 249, 0.11)`);
+    }
+    // Twin golden shooting stars streaking across the coastal sky
+    for (let s = 0; s < 2; s++) {
+      const sp = (p * 1.7 + s * 0.45) % 1;
+      const sx = 540 - s * 130 - sp * 240;
+      const sy = 50 + s * 20 + sp * 68;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${((1 - sp) * 0.92).toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + 38, sy - 11);
+      ctx.stroke();
+      fillR(ctx, sx - 1.5, sy - 1.5, 3, 3, '#fef9c3');
+    }
+    // Floating golden starlight motes over the waves
+    for (let i = 0; i < 16; i++) {
+      const mx = 70 + (((hash2d(i, 541) * 500 - p * 180) % 500 + 500) % 500);
+      const my = 165 + hash2d(i, 547) * 78;
+      fillR(ctx, mx, my, 2, 2, i % 2 === 0 ? '#fef08a' : '#e879f9');
+    }
+  }
+
+  ctx.restore(); // end window clip
+
+  // === CARRIAGE INTERIOR FRAME: OBSIDIAN-GOLD K404 LUXURY vs WARM MAHOGANY ===
+  const yB = bounce;
+  if (isK404) {
+    // Deep royal-obsidian & amethyst-gold bulkhead & pillars
+    drawBevelPanel(ctx, 0, -4 + yB, SEASIDE_W, 44, '#18102c', '#362463', '#0b0617', '#05030c');
+    drawBevelPanel(ctx, 0, 34 + yB, 58, 242, '#150d28', '#2f1f59', '#0a0514', '#05030c');
+    drawBevelPanel(ctx, 582, 34 + yB, 58, 242, '#150d28', '#2f1f59', '#0a0514', '#05030c');
+    drawBevelPanel(ctx, 0, 270 + yB, SEASIDE_W, 96, '#130b24', '#2c1c52', '#090512', '#05030c');
+    // Art-Deco vertical gold rivets on side pillars
+    for (const px of [28, 610]) {
+      fillR(ctx, px, 46 + yB, 3, 214, '#b45309');
+      fillR(ctx, px + 0.5, 46 + yB, 1.5, 214, '#fde047');
+    }
+    // Triple burnished-gold & astral-violet window bezel
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(55.5, 37.5 + yB, 529, 235);
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(57.5, 39.5 + yB, 525, 231);
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(53.5, 35.5 + yB, 533, 239);
+
+    // Royal crimson-purple velvet pleated curtains with gold piping & tassels
+    const curtainSway = Math.sin(p * Math.PI * 6) * 2.2;
+    for (const side of [-1, 1] as const) {
+      const base = side === -1 ? 57 : 583;
+      ctx.fillStyle = '#581c87';
+      ctx.beginPath();
+      ctx.moveTo(base, 40 + yB);
+      ctx.lineTo(base - side * 34, 40 + yB);
+      ctx.quadraticCurveTo(base - side * (22 + curtainSway), 155 + yB, base - side * (36 - curtainSway), 270 + yB);
+      ctx.lineTo(base, 270 + yB);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#3b0764';
+      ctx.beginPath();
+      ctx.moveTo(base - side * 12, 40 + yB);
+      ctx.lineTo(base - side * 20, 40 + yB);
+      ctx.quadraticCurveTo(base - side * (14 + curtainSway), 155 + yB, base - side * (22 - curtainSway), 270 + yB);
+      ctx.lineTo(base - side * 12, 270 + yB);
+      ctx.closePath();
+      ctx.fill();
+      fillR(ctx, side === -1 ? 58 : 558, 198 + yB, 24, 4, '#f59e0b');
+      fillR(ctx, side === -1 ? 58 : 558, 198 + yB, 24, 1.5, '#fef08a');
+    }
+
+    // Polished obsidian-gold marble windowsill table + iridescent starlight glass + VIP golden pass
+    drawBevelPanel(ctx, 134, 272 + yB, 372, 18, '#20143b', '#4b3282', '#0f0821', '#d97706');
+    fillR(ctx, 136, 273 + yB, 368, 1.5, '#fef08a');
+    // Glowing crystal starlight cocktail glass
+    fillR(ctx, 197, 271 + yB, 10, 2, '#e0f2fe');
+    fillR(ctx, 201, 265 + yB, 2, 6, '#bae6fd');
+    drawBevelPanel(ctx, 195, 254 + yB, 14, 12, '#7c3aed', '#67e8f9', '#311066', '#f8fafc');
+    fillR(ctx, 197, 256 + yB, 10, 3.5, '#67e8f9');
+    drawLayeredHalo(ctx, 202, 260 + yB, 16, '192, 132, 252', 0.32, 3);
+    for (let s = 0; s < 3; s++) {
+      const sy = 250 - ((p * 26 + s * 7) % 14);
+      fillR(ctx, 198 + s * 4 + Math.sin(p * 12 + s) * 1.5, sy + yB, 1.5, 2, '#fef08a');
+    }
+    // Gilded K404 VIP Starlight Express Pass on windowsill
+    drawBevelPanel(ctx, 410, 265 + yB, 44, 12, '#1a1030', '#fef08a', '#92400e', '#f59e0b');
+    fillR(ctx, 414, 268 + yB, 18, 2, '#fde047');
+    fillR(ctx, 414, 272 + yB, 24, 1.5, '#c084fc');
+    fillR(ctx, 444, 268 + yB, 5, 5, '#67e8f9');
+
+    // Overhead inlaid `K404 · STARLIGHT EXPRESS` gold plaque & luminous lantern halo
+    drawBevelPanel(ctx, 232, 4 + yB, 176, 22, '#150c2b', '#fef08a', '#92400e', '#f59e0b');
+    drawLayeredHalo(ctx, 320, 15 + yB, 40, '254, 240, 138', 0.24, 3);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 8.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('✦ K404 · STARLIGHT EXPRESS ✦', 320, 18 + yB);
+    ctx.textAlign = 'left';
+  } else {
+    // Top bulkhead
+    drawBevelPanel(ctx, 0, -4 + yB, SEASIDE_W, 44, '#6b3a22', '#9c5b38', '#422011', '#211008');
+    // Left & right mahogany pillars
+    drawBevelPanel(ctx, 0, 34 + yB, 58, 242, '#5c301b', '#874c2d', '#3a1c0e', '#1c0d06');
+    drawBevelPanel(ctx, 582, 34 + yB, 58, 242, '#5c301b', '#874c2d', '#3a1c0e', '#1c0d06');
+    // Lower wainscoting wall & windowsill table
+    drawBevelPanel(ctx, 0, 270 + yB, SEASIDE_W, 96, '#522917', '#7c4327', '#2e150b', '#1a0b05');
+    // Brass inner window bezel
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(56, 38 + yB, 528, 234);
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(57.5, 39.5 + yB, 525, 231);
+
+    // Softly swaying pleated linen curtains on both sides
+    const curtainSway = Math.sin(p * Math.PI * 6) * 2.2;
+    for (const side of [-1, 1] as const) {
+      const base = side === -1 ? 57 : 583;
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.moveTo(base, 40 + yB);
+      ctx.lineTo(base - side * 34, 40 + yB);
+      ctx.quadraticCurveTo(base - side * (22 + curtainSway), 155 + yB, base - side * (36 - curtainSway), 270 + yB);
+      ctx.lineTo(base, 270 + yB);
+      ctx.closePath();
+      ctx.fill();
+      // Curtain shade fold
+      ctx.fillStyle = '#e7d2a1';
+      ctx.beginPath();
+      ctx.moveTo(base - side * 12, 40 + yB);
+      ctx.lineTo(base - side * 20, 40 + yB);
+      ctx.quadraticCurveTo(base - side * (14 + curtainSway), 155 + yB, base - side * (22 - curtainSway), 270 + yB);
+      ctx.lineTo(base - side * 12, 270 + yB);
+      ctx.closePath();
+      ctx.fill();
+      // Gold tie-back ribbon
+      fillR(ctx, side === -1 ? 58 : 558, 198 + yB, 24, 4, '#d97706');
+    }
+
+    // Polished mahogany windowsill table + steaming pixel teacup + coastal train ticket
+    drawBevelPanel(ctx, 134, 272 + yB, 372, 18, '#854a28', '#b56d41', '#542c16', '#211007');
+    // Steaming ceramic teacup
+    drawBevelPanel(ctx, 194, 257 + yB, 16, 16, '#f8fafc', '#ffffff', '#cbd5e1', '#1e293b');
+    fillR(ctx, 210, 261 + yB, 4, 8, '#cbd5e1');
+    fillR(ctx, 196, 259 + yB, 12, 3, '#b45309'); // hot tea
+    for (let s = 0; s < 3; s++) {
+      const sy = 252 - ((p * 26 + s * 7) % 14);
+      fillR(ctx, 198 + s * 4 + Math.sin(p * 12 + s) * 1.5, sy + yB, 1.5, 4, 'rgba(255,255,255,0.68)');
+    }
+    // Vintage golden coastal train ticket on windowsill
+    drawBevelPanel(ctx, 412, 266 + yB, 38, 11, '#fde68a', '#fffbeb', '#d97706', '#451a03');
+    fillR(ctx, 416, 269 + yB, 14, 2, '#0284c7');
+    fillR(ctx, 416, 272 + yB, 22, 1.5, '#78350f');
+    fillR(ctx, 442, 269 + yB, 4, 5, '#dc2626');
+
+    // Warm brass overhead carriage lamp glow
+    drawBevelPanel(ctx, 294, 4 + yB, 52, 14, '#fef08a', '#ffffff', '#d97706', '#291508');
+    drawLayeredHalo(ctx, 320, 14 + yB, 34, '254, 240, 138', 0.28, 3);
+  }
+
+  ctx.restore();
+}

@@ -149,6 +149,7 @@ import {
   drawWeaponPedestal,
   generateFloorMap,
   generateParkourDungeon,
+  getSafeRoomTeleportSpawn,
   getSawbladePosition,
   type DungeonChest,
   type DungeonEnemySpawn,
@@ -11440,8 +11441,8 @@ export function HollowDungeonGame({
         soundEngine.playClick();
       }}
     >
-      {/* Fullscreen 640x360 Pixel Viewport Canvas */}
-      <div className="absolute top-1/2 left-1/2 aspect-video min-h-full min-w-full -translate-x-1/2 -translate-y-1/2">
+      {/* Fullscreen Zero-Crop 640x360 Pixel Viewport Canvas (100% visible on Desktop, 4:3 Tablets & Wide Phones!) */}
+      <div className="absolute top-1/2 left-1/2 aspect-video w-[min(100vw,calc(100dvh*16/9))] -translate-x-1/2 -translate-y-1/2">
         <canvas
           ref={canvasRef}
           width={VIEW_W}
@@ -11749,10 +11750,8 @@ export function HollowDungeonGame({
               expanded={false}
               onToggleExpand={() => setMapExpanded(true)}
               onFastTravel={(rm) => {
-                const safePlat = rm.platforms.find((p) => !p.bounce && !p.oneWay && p.w >= 120 && p.y >= rm.height - 120);
-                const sx = rm.bench?.x ?? (safePlat ? Math.round(safePlat.x + safePlat.w * 0.5) : Math.round(rm.width * 0.5));
-                const sy = rm.bench?.y ?? (safePlat ? safePlat.y : rm.height - 52);
-                enterRoom(rm.id, sx, sy);
+                const safePt = getSafeRoomTeleportSpawn(rm);
+                enterRoom(rm.id, safePt.x, safePt.y);
               }}
             />
 
@@ -12080,10 +12079,8 @@ export function HollowDungeonGame({
           onToggleExpand={() => setMapExpanded(false)}
           onFastTravel={(rm) => {
             setMapExpanded(false);
-            const safePlat = rm.platforms.find((p) => !p.bounce && !p.oneWay && p.w >= 120 && p.y >= rm.height - 120);
-            const sx = rm.bench?.x ?? (safePlat ? Math.round(safePlat.x + safePlat.w * 0.5) : Math.round(rm.width * 0.5));
-            const sy = rm.bench?.y ?? (safePlat ? safePlat.y : rm.height - 52);
-            enterRoom(rm.id, sx, sy);
+            const safePt = getSafeRoomTeleportSpawn(rm);
+            enterRoom(rm.id, safePt.x, safePt.y);
           }}
         />
       )}

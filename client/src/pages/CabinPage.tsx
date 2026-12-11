@@ -35,6 +35,12 @@ const HollowDungeonGame = lazy(() =>
 const LyingFlatGame = lazy(() =>
   import('../components/LyingFlatGame').then((m) => ({ default: m.LyingFlatGame })),
 );
+const MidnightTrainGame = lazy(() =>
+  import('../components/MidnightTrainGame').then((m) => ({ default: m.MidnightTrainGame })),
+);
+const PixelSeasideTown = lazy(() =>
+  import('../components/PixelSeasideTown').then((m) => ({ default: m.PixelSeasideTown })),
+);
 const FurryArcadeHubModal = lazy(() =>
   import('../components/FurryArcadeHubModal').then((m) => ({ default: m.FurryArcadeHubModal })),
 );
@@ -335,9 +341,9 @@ export function CabinPage() {
     setSkyMode((prev) => SKY_ORDER[(SKY_ORDER.indexOf(prev) + 1) % SKY_ORDER.length]);
   };
 
-  // Drive seamless 9-zone Stardew/Animal Crossing Scene BGM (auto-stops inside Dungeon & Lying Flat!)
+  // Drive seamless Scene BGM (auto-stops inside Dungeon, Lying Flat & K404 Midnight Train!)
   useEffect(() => {
-    if (zone === 'dungeon' || zone === 'dorm') {
+    if (zone === 'dungeon' || zone === 'dorm' || zone === 'train') {
       worldBgmEngine.stop(0.35);
     } else {
       worldBgmEngine.playZone(zone as WorldBgmZone, skyMode);
@@ -413,6 +419,45 @@ export function CabinPage() {
               onExitToWorld={setZone}
               onOpenMap={() => setMapOpen(true)}
               onVictory={() => handleMarkExplored('dorm')}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'train' ? (
+        <ErrorBoundary
+          label="K404 午夜规则怪谈列车"
+          resetKey={zone}
+          onReset={() => setZone('station')}
+        >
+          <Suspense fallback={<LazyModalFallback label="K404 次午夜列车进站中..." />}>
+            <MidnightTrainGame
+              character={character}
+              onExitToWorld={setZone}
+              onOpenMap={() => setMapOpen(true)}
+              onRailwayUnlocked={() => handleMarkExplored('train')}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'seaside' ? (
+        <ErrorBoundary
+          label="潮汐灯塔海滨镇"
+          resetKey={zone}
+          onReset={() => setZone('station')}
+        >
+          <Suspense fallback={<LazyModalFallback label="观光专列正驶向潮汐灯塔海滨镇..." />}>
+            <PixelSeasideTown
+              skyMode={skyMode}
+              character={character}
+              pet={pet}
+              onCycleSky={handleCycleSky}
+              onChangeZone={setZone}
+              onOpenMap={() => setMapOpen(true)}
+              onOpenArcade={openArcadeHub}
+              onOpenStudio={openStudio}
+              onOpenJukebox={() => setJukeboxOpen(true)}
+              onOpenTrophyHall={() => setTrophyOpen(true)}
+              onOpenGuide={() => setGuideOpen(true)}
+              onTakePhoto={openPhotoStudio}
+              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
             />
           </Suspense>
         </ErrorBoundary>

@@ -43,7 +43,7 @@ interface FurryArcadeHubModalProps {
   open: boolean;
   character: CharacterConfig;
   onClose: () => void;
-  onLaunchZone: (zone: 'dungeon' | 'dorm' | 'arcade') => void;
+  onLaunchZone: (zone: 'dungeon' | 'dorm' | 'arcade' | 'train') => void;
   onOpenGameCards?: () => void;
 }
 
@@ -52,7 +52,7 @@ type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' 
 type ArcadeCategory = 'all' | 'flagship' | 'action' | 'board' | 'puzzle';
 
 const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; emoji: string }> = [
-  { id: 'all', label: '全部 28', emoji: '🕹️' },
+  { id: 'all', label: '全部 29', emoji: '🕹️' },
   { id: 'flagship', label: '大型/3D/竞速', emoji: '🌌' },
   { id: 'action', label: '动作/射击/音游', emoji: '⚡' },
   { id: 'board', label: '棋牌/桌游/大富翁', emoji: '🃏' },
@@ -60,7 +60,7 @@ const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; emoj
 ];
 
 const ARCADE_GAMES: Array<{
-  id: 'dungeon' | 'dorm' | 'skyrunner3d' | 'racer' | 'rhythm' | 'breakout' | 'gomoku' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'csquiz' | 'demidovich' | 'leetcode100' | 'gaokao' | 'blackjack' | 'bubble' | 'pinball' | 'cipher' | 'liarsBar' | 'landlord' | 'pacman' | 'minesweeper';
+  id: 'dungeon' | 'dorm' | 'train' | 'skyrunner3d' | 'racer' | 'rhythm' | 'breakout' | 'gomoku' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'csquiz' | 'demidovich' | 'leetcode100' | 'gaokao' | 'blackjack' | 'bubble' | 'pinball' | 'cipher' | 'liarsBar' | 'landlord' | 'pacman' | 'minesweeper';
   category: Exclude<ArcadeCategory, 'all'>;
   emoji: string;
   title: string;
@@ -91,6 +91,17 @@ const ARCADE_GAMES: Array<{
     desc: '抢宿舍关门躺平建11种炮台电塔，或切换【猎梦者模式】亲自扮演猛鬼用Q/E/R技能破门！',
     gradient: 'from-violet-950/90 to-rose-950/85',
     border: 'border-violet-400/70',
+  },
+  {
+    id: 'train',
+    category: 'flagship',
+    emoji: '🚂',
+    title: 'K404 午夜规则怪谈列车',
+    tag: '规则怪谈主线',
+    difficulty: '难度：6节高精车厢 · 真假规则 · 3重结局',
+    desc: '中式微恐规则怪谈（无贴脸吓人）！穿行硬座/餐车/软卧/洗手间/行李车/驾驶舱，通关永久解锁【🌊 潮汐灯塔海滨镇】！',
+    gradient: 'from-rose-950/95 to-slate-950/95',
+    border: 'border-rose-400/80',
   },
   {
     id: 'skyrunner3d',
@@ -460,7 +471,7 @@ export function FurryArcadeHubModal({
 
   const handleCardClick = (id: (typeof ARCADE_GAMES)[number]['id']) => {
     soundEngine.playDoorOpen();
-    if (id === 'dungeon' || id === 'dorm') {
+    if (id === 'dungeon' || id === 'dorm' || id === 'train') {
       onClose();
       onLaunchZone(id);
       return;
@@ -488,7 +499,7 @@ export function FurryArcadeHubModal({
                     🕹️ 东东福瑞像素游艺厅
                   </h2>
                   <p className="text-[11px] font-semibold text-violet-200/80 [@media(max-height:540px)]:hidden">
-                    全站 28 款完整内置游戏（含 高考六科零基础学院 / 力扣热题100 / 吉米多维奇 / Three.js 3D / 6室激光解谜 / 计科刷题）· 共享 🍯
+                    全站 29 款完整内置游戏（含 K404 午夜规则怪谈列车 / 高考六科零基础学院 / 力扣热题100 / 吉米多维奇 / Three.js 3D）· 共享 🍯
                   </p>
                 </div>
               </div>

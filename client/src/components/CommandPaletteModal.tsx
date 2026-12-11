@@ -125,11 +125,19 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   sunroom: {
     badge: '室内',
-    keywords: 'sunroom greenhouse flower tea matcha 阳光 花房 玻璃房 花 浇花 育种 抹茶 下午茶 室内',
+    keywords: 'sunroom observatory gallery telescope trophy specimen 观星 展馆 星穹 望远镜 展览 标本 奖杯 档案 室内',
   },
   arcade: {
     badge: '室内',
     keywords: 'arcade hall cabinet pinball racer leetcode demidovich 游艺厅 街机厅 像素游艺厅 电玩城 赛车 弹珠 牌桌 桌游 力扣 室内',
+  },
+  seaside: {
+    badge: '海滨',
+    keywords: 'seaside beach lighthouse pier fishing shell crab 海滨 灯塔 潮汐 赶海 贝壳 深海 垂钓 海獭 专列 户外',
+  },
+  train: {
+    badge: '怪谈',
+    keywords: 'train k404 anomaly rule horror midnight 火车 列车 怪谈 规则 午夜 车厢 副本 理智 车站',
   },
   dungeon: {
     badge: '地下',

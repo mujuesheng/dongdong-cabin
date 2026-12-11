@@ -67,12 +67,12 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeText: '#3730a3',
   },
   sunroom: {
-    emoji: '🌿',
-    labelMain: '#10b981',
-    labelAccent: '#a7f3d0',
-    labelRing: '#065f46',
-    badgeBg: '#d1fae5',
-    badgeText: '#065f46',
+    emoji: '🔭',
+    labelMain: '#4f46e5',
+    labelAccent: '#c7d2fe',
+    labelRing: '#312e81',
+    badgeBg: '#e0e7ff',
+    badgeText: '#3730a3',
   },
   arcade: {
     emoji: '🕹️',
@@ -105,6 +105,14 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     labelRing: '#881337',
     badgeBg: '#ffe4e6',
     badgeText: '#9f1239',
+  },
+  seaside: {
+    emoji: '🌊',
+    labelMain: '#0284c7',
+    labelAccent: '#7dd3fc',
+    labelRing: '#0c4a6e',
+    badgeBg: '#e0f2fe',
+    badgeText: '#0369a1',
   },
   hotspring: {
     emoji: '🌸',

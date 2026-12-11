@@ -28,40 +28,31 @@ const ARCADE_BTN_COLS = ['#22c55e', '#facc15', '#38bdf8', '#f43f5e', '#a855f7', 
 
 const NOTE_COLS = ['#fef08a', '#fda4af', '#7dd3fc'] as const;
 
-const TERRACOTTA_PALETTE = ['#d4956a', '#cb885c', '#dc9f74', '#c27e53', '#d8976b'] as const;
+const WALNUT_PARQUET_COLS = ['#3c2415', '#492c19', '#341f12', '#52321d', '#422716'] as const;
 
-const SAGE_BRICK_PALETTE = ['#c7dec5', '#b8d4b6', '#d2e6d0', '#aecbab'] as const;
+const OBSERVATORY_NIGHT_STARS: readonly (readonly [number, number, number])[] = [
+  [52, 46, 0.2], [116, 78, 1.4], [178, 36, 2.5], [244, 62, 0.9], [312, 40, 3.1],
+  [378, 86, 1.8], [446, 48, 0.5], [516, 30, 2.7], [588, 74, 1.1], [646, 42, 3.8],
+  [712, 60, 0.6], [778, 34, 2.1], [846, 82, 1.5], [918, 46, 3.3], [988, 70, 0.8],
+  [1054, 38, 2.9], [1124, 84, 1.9], [1192, 44, 2.3], [1246, 76, 0.4], [86, 114, 1.7],
+  [210, 108, 2.8], [344, 116, 0.7], [482, 106, 3.5], [618, 112, 1.2], [754, 104, 2.6],
+  [892, 114, 0.3], [1024, 108, 2.2], [1158, 116, 3.0], [148, 152, 1.1], [412, 148, 2.4],
+  [674, 146, 0.9], [946, 150, 3.4], [1214, 142, 1.6], [286, 158, 2.0], [548, 156, 0.5],
+];
 
-const IVY_ANCHORS = [
-  { x: 344, strands: [106, 138, 86] },
-  { x: 608, strands: [96, 128, 112] },
-  { x: 896, strands: [102, 134, 88] },
-  { x: 1104, strands: [90, 122, 104] },
-] as const;
+const OBSERVATORY_CONSTELLATIONS: readonly (readonly (readonly [number, number])[])[] = [
+  // Western Crown Constellation
+  [[148, 88], [186, 62], [224, 78], [262, 52], [302, 82], [268, 112]],
+  // Zenith Star-Dragon Arc above Telescope Dome Slit
+  [[564, 96], [608, 66], [654, 78], [696, 48], [742, 64], [778, 42]],
+  // Eastern Celestial Ship / Fox
+  [[918, 92], [964, 66], [1012, 84], [1062, 58], [1114, 76], [1072, 114]],
+];
 
-const SUNROOM_NIGHT_STARS: readonly (readonly [number, number, number])[] = [
-  [74, 42, 0.2],
-  [148, 76, 1.4],
-  [212, 34, 2.5],
-  [298, 56, 0.9],
-  [386, 38, 3.1],
-  [448, 88, 1.8],
-  [544, 48, 0.5],
-  [618, 28, 2.7],
-  [694, 72, 1.1],
-  [740, 44, 3.8],
-  [818, 58, 0.6],
-  [884, 34, 2.1],
-  [962, 82, 1.5],
-  [1054, 46, 3.3],
-  [1126, 70, 0.8],
-  [1198, 36, 2.9],
-  [1242, 86, 1.9],
-  [116, 112, 2.3],
-  [332, 108, 0.4],
-  [578, 104, 3.5],
-  [848, 114, 1.2],
-  [1086, 110, 2.6],
+const OBSERVATORY_MILKY_WAY_PUFFS: readonly (readonly [number, number, number, number, string])[] = [
+  [192, 118, 68, 16, '#4338ca'], [296, 98, 82, 18, '#6366f1'], [414, 82, 92, 20, '#38bdf8'],
+  [544, 68, 104, 22, '#818cf8'], [668, 58, 112, 20, '#38bdf8'], [796, 72, 94, 18, '#6366f1'],
+  [926, 86, 86, 18, '#4f46e5'], [1048, 104, 76, 16, '#818cf8'],
 ];
 
 // ---------------------------------------------------------------------------
@@ -420,38 +411,6 @@ function drawPixelNote(
   }
 }
 
-function drawHeartLeaf(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  dir: -1 | 1,
-  dark: string,
-  mid: string,
-  hi: string
-): void {
-  const ix = Math.round(cx);
-  const iy = Math.round(cy);
-  // Delicate 1px botanical leaf outline with angled pointed apex & midrib vein
-  rect(ctx, ix - 3, iy - 2, 7, 5, '#0c2b16');
-  rect(ctx, ix - 2, iy - 3, 5, 7, '#0c2b16');
-  rect(ctx, ix - 2, iy - 2, 5, 5, mid);
-  rect(ctx, ix - 1, iy, 3, 3, dark);
-  // Sunlit upper lobe, pale midrib vein & pointed leaf tip
-  if (dir > 0) {
-    rect(ctx, ix - 2, iy - 2, 3, 2, hi);
-    px(ctx, ix, iy - 1, '#bbf7d0');
-    px(ctx, ix + 1, iy + 1, '#86efac');
-    px(ctx, ix + 2, iy + 2, mid);
-    px(ctx, ix + 3, iy + 3, '#0c2b16');
-  } else {
-    rect(ctx, ix, iy - 2, 3, 2, hi);
-    px(ctx, ix, iy - 1, '#bbf7d0');
-    px(ctx, ix - 1, iy + 1, '#86efac');
-    px(ctx, ix - 2, iy + 2, mid);
-    px(ctx, ix - 3, iy + 3, '#0c2b16');
-  }
-}
-
 /**
  * Plump organic tufted floor pillow with pinched corner ears, corner tassels,
  * multi-band dome lighting, and soft ground contact shadow (pure integer fillRect).
@@ -527,89 +486,6 @@ function drawPlushFloorPillow(
   rect(ctx, icx - 4, icy - 2, 8, 6, deepSh);
   rect(ctx, icx - 3, icy - 2, 6, 4, tasselCol);
   rect(ctx, icx - 2, icy - 2, 2, 2, '#ffffff');
-}
-
-/**
- * Victorian wrought-iron hanging basket brimming with lush arching pinnate Boston fern fronds.
- */
-function drawHangingFernBasket(
-  ctx: CanvasRenderingContext2D,
-  ax: number,
-  topY: number,
-  timeMs: number,
-  phase: number
-): void {
-  const sway = Math.sin(timeMs / 1080 + phase);
-  const bx = ax + Math.round(sway * 1.5);
-  const basketY = topY + 34;
-
-  // Wrought-iron ceiling ring & 3 slender dark-iron suspension chains
-  rect(ctx, ax - 2, topY, 5, 5, '#475569');
-  px(ctx, ax - 1, topY + 1, '#f8fafc');
-  drawPixelLine(ctx, ax, topY + 5, bx - 17, basketY, '#475569', 2);
-  drawPixelLine(ctx, ax, topY + 5, bx + 17, basketY, '#475569', 2);
-  drawPixelLine(ctx, ax, topY + 5, bx, basketY + 2, '#64748b', 1);
-  // Subtle metallic chain glint dots
-  px(ctx, Math.round((ax + bx - 17) / 2), topY + 18, '#e2e8f0');
-  px(ctx, Math.round((ax + bx + 17) / 2), topY + 18, '#e2e8f0');
-
-  // Curved coconut-moss & white-iron wire half-round basket (y=basketY..basketY+18)
-  for (let row = 0; row < 16; row++) {
-    const shrink = Math.floor((row * row) / 24);
-    const rw = Math.max(10, 38 - shrink * 2);
-    const rx0 = bx - Math.floor(rw / 2);
-    rect(ctx, rx0, basketY + row, rw, 1, '#334155');
-    if (rw > 4) {
-      rect(ctx, rx0 + 2, basketY + row, rw - 4, 1, row % 4 === 0 ? '#92400e' : '#78350f');
-      // White wrought-iron lattice wire bars crossing moss liner
-      for (let wx = rx0 + 4; wx < rx0 + rw - 3; wx += 7) {
-        rect(ctx, wx, basketY + row, 2, 1, '#e2e8f0');
-      }
-    }
-  }
-  // White wrought-iron basket top rim ring
-  bevelRect(ctx, bx - 20, basketY - 2, 40, 5, '#f8fafc', '#475569');
-
-  // Lush domed crown of deep emerald & sunlit fern foliage
-  drawPixelEllipse(ctx, bx, basketY - 4, 20, 8, '#14532d');
-  drawPixelEllipse(ctx, bx - 6, basketY - 6, 12, 6, '#16a34a');
-  drawPixelEllipse(ctx, bx + 7, basketY - 5, 11, 5, '#15803d');
-  drawPixelEllipse(ctx, bx - 2, basketY - 8, 8, 4, '#4ade80');
-
-  // 5 graceful arching pinnate Boston fern fronds cascading down & outward!
-  const fronds: readonly (readonly [number, number, number])[] = [
-    [-16, -26, 46],
-    [-8, -14, 58],
-    [0, 2, 64],
-    [8, 16, 56],
-    [16, 26, 44],
-  ];
-  for (let fi = 0; fi < fronds.length; fi++) {
-    const [sxOff, spreadX, dropH] = fronds[fi];
-    const startX = bx + sxOff;
-    const startY = basketY - 2;
-    let px0 = startX;
-    let py0 = startY;
-    const steps = 6;
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      // Parabolic outward arch then graceful downward cascade
-      const nx = Math.round(startX + spreadX * Math.sin(t * Math.PI * 0.65) + sway * (t * 4.5));
-      const ny = Math.round(startY - Math.sin(t * Math.PI) * 5 + dropH * t * t * 0.85 + dropH * t * 0.15);
-      drawPixelLine(ctx, px0, py0, nx, ny, '#14532d', 2);
-      // Paired feathered pinnate fern leaflets along both sides of stem
-      const leafSpan = Math.max(2, Math.round((1 - t * 0.55) * 6));
-      const leafCol = s <= 2 ? '#4ade80' : s <= 4 ? '#22c55e' : '#16a34a';
-      const darkCol = '#14532d';
-      rect(ctx, nx - leafSpan - 1, ny - 1, leafSpan * 2 + 3, 4, darkCol);
-      rect(ctx, nx - leafSpan, ny, leafSpan * 2 + 1, 2, leafCol);
-      if (s <= 3) {
-        rect(ctx, nx - Math.floor(leafSpan * 0.6), ny, Math.max(2, leafSpan), 1, '#86efac');
-      }
-      px0 = nx;
-      py0 = ny;
-    }
-  }
 }
 
 // ===========================================================================
@@ -1444,7 +1320,7 @@ export function drawHiResLivingForegroundProps(
   }
 
   // -------------------------------------------------------------------------
-  // 2E. Botanical Woven Sunroom Doorway Mat (x=1092..1208, y=588..672)
+  // 2E. Celestial Observatory & Exhibition Gallery Doorway Mat (x=1092..1208, y=588..672)
   // -------------------------------------------------------------------------
   {
     const mx = 1092;
@@ -1452,60 +1328,57 @@ export function drawHiResLivingForegroundProps(
     const mw = 116;
     const mh = 84;
 
-    pRect(ctx, mx + 3, my + 4, mw, mh, '#0c2b16', 0.28);
-    // Tiny woven fringe tassels on left & right edges
+    pRect(ctx, mx + 3, my + 4, mw, mh, '#0b0a1f', 0.32);
+    // Tiny woven golden fringe tassels on left & right edges
     for (let fy = my + 6; fy < my + mh - 6; fy += 6) {
-      rect(ctx, mx - 4, fy, 4, 3, '#bbf7d0');
-      rect(ctx, mx + mw, fy, 4, 3, '#bbf7d0');
+      rect(ctx, mx - 4, fy, 4, 3, '#fde047');
+      rect(ctx, mx + mw, fy, 4, 3, '#fde047');
     }
-    // Outer forest border & rich emerald coir field
-    bevelRect(ctx, mx, my, mw, mh, '#15803d', '#0c2b16');
-    rect(ctx, mx + 4, my + 4, mw - 8, mh - 8, '#16a34a');
+    // Outer midnight-velvet border & royal indigo field
+    bevelRect(ctx, mx, my, mw, mh, '#312e81', '#0f0e29');
+    rect(ctx, mx + 4, my + 4, mw - 8, mh - 8, '#1e1b4b');
 
-    // Braided border trim all around perimeter
+    // Braided burnished-gold border trim all around perimeter
     for (let bx = mx + 6; bx < mx + mw - 10; bx += 8) {
-      rect(ctx, bx, my + 5, 5, 3, '#4ade80');
-      rect(ctx, bx + 3, my + 5, 2, 3, '#14532d');
-      rect(ctx, bx, my + mh - 8, 5, 3, '#4ade80');
-      rect(ctx, bx + 3, my + mh - 8, 2, 3, '#14532d');
+      rect(ctx, bx, my + 5, 5, 3, '#eab308');
+      rect(ctx, bx + 3, my + 5, 2, 3, '#fef08a');
+      rect(ctx, bx, my + mh - 8, 5, 3, '#eab308');
+      rect(ctx, bx + 3, my + mh - 8, 2, 3, '#fef08a');
     }
     for (let by = my + 8; by < my + mh - 12; by += 8) {
-      rect(ctx, mx + 5, by, 3, 5, '#4ade80');
-      rect(ctx, mx + mw - 8, by, 3, 5, '#4ade80');
+      rect(ctx, mx + 5, by, 3, 5, '#eab308');
+      rect(ctx, mx + mw - 8, by, 3, 5, '#eab308');
     }
 
-    // Inner woven sage-emerald field with subtle basket-weave texture
-    rect(ctx, mx + 10, my + 10, mw - 20, mh - 20, '#15803d');
+    // Inner starry velvet field with subtle gold thread weave
+    rect(ctx, mx + 10, my + 10, mw - 20, mh - 20, '#17153b');
     for (let wy = my + 12; wy < my + mh - 12; wy += 6) {
       for (let wx = mx + 12; wx < mx + mw - 14; wx += 10) {
         const shift = ((wy - my) % 12 === 0) ? 0 : 5;
-        pRect(ctx, wx + shift, wy, 4, 2, '#22c55e', 0.5);
+        pRect(ctx, wx + shift, wy, 4, 2, '#4338ca', 0.45);
       }
     }
 
-    // 4 delicate pixel leaf embroidery corners
-    const leafCorners: readonly (readonly [number, number, number, number])[] = [
-      [mx + 14, my + 14, 1, 1],
-      [mx + mw - 18, my + 14, -1, 1],
-      [mx + 14, my + mh - 18, 1, -1],
-      [mx + mw - 18, my + mh - 18, -1, -1],
+    // 4 delicate golden embroidered star corners
+    const starCorners: readonly (readonly [number, number])[] = [
+      [mx + 16, my + 16],
+      [mx + mw - 16, my + 16],
+      [mx + 16, my + mh - 16],
+      [mx + mw - 16, my + mh - 16],
     ];
-    for (const [lx0, ly0, dx, dy] of leafCorners) {
-      rect(ctx, lx0, ly0, 4, 4, '#bbf7d0');
-      rect(ctx, lx0 + dx * 4, ly0 + dy, 4, 2, '#86efac');
-      rect(ctx, lx0 + dx, ly0 + dy * 4, 2, 4, '#86efac');
-      px(ctx, lx0 + dx, ly0 + dy, '#fef08a');
+    for (const [sx0, sy0] of starCorners) {
+      drawSparkle4(ctx, sx0, sy0, 3, '#eab308', '#fef9c3', 0.95);
     }
 
-    // Crisp centered "花房 →" lettering
+    // Crisp centered "展馆 →" lettering
     ctx.save();
     ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#0c2b16';
-    ctx.fillText('花房 →', mx + mw / 2 + 1, my + mh / 2 + 2);
-    ctx.fillStyle = '#f0fdf4';
-    ctx.fillText('花房 →', mx + mw / 2, my + mh / 2);
+    ctx.fillStyle = '#09071a';
+    ctx.fillText('展馆 →', mx + mw / 2 + 1, my + mh / 2 + 2);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText('展馆 →', mx + mw / 2, my + mh / 2);
     ctx.restore();
   }
 
@@ -2358,11 +2231,12 @@ export function drawHiResLoftScene(
   ctx.restore();
 }
 
+
 // ===========================================================================
-// 4. SUNROOM — FULL BOTANICAL CONSERVATORY SCENE (1280x720)
+// 4. SUNROOM — CELESTIAL OBSERVATORY & GRAND EXHIBITION GALLERY (1280x720)
 // ===========================================================================
 
-function drawConservatoryCloud(
+function drawObservatoryCloud(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -2386,439 +2260,1141 @@ function drawConservatoryCloud(
   }
 }
 
-function drawTerracottaPot(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-  // Grounded pot contact shadow on wooden bench
-  drawPixelEllipse(ctx, x + 24, y + 42, 21, 3, '#2b1608', 0.36);
-
-  // Tapered pot body (y+10..y+42) with 1px outline & 5-stop cylindrical clay shading!
-  for (let row = 0; row < 32; row++) {
-    const taper = Math.floor(row * 0.22);
-    const rw = 44 - taper * 2;
-    const rx0 = x + 2 + taper;
-    rect(ctx, rx0, y + 10 + row, rw, 1, '#3b1206');
-    if (rw > 4) {
-      const ix = rx0 + 1;
-      const iw = rw - 2;
-      rect(ctx, ix, y + 10 + row, iw, 1, '#c2410c');
-      // 5-stop cylindrical terracotta lighting: warm specular left → bright clay → base → shaded → deep shadow right
-      rect(ctx, ix + 1, y + 10 + row, Math.max(4, Math.floor(iw * 0.28)), 1, '#ea580c');
-      rect(ctx, ix + 3, y + 10 + row, 2, 1, '#fb923c');
-      if (row > 3 && row < 27) {
-        px(ctx, ix + 4, y + 10 + row, '#fed7aa');
-      }
-      rect(ctx, ix + iw - Math.max(5, Math.floor(iw * 0.3)), y + 10 + row, Math.max(4, Math.floor(iw * 0.28)), 1, '#9a3412');
-      rect(ctx, ix + iw - 3, y + 10 + row, 3, 1, '#7c2d12');
-      // Cast shadow directly under overhanging flared rim
-      if (row < 3) {
-        pRect(ctx, ix, y + 10 + row, iw, 1, '#3b1206', 0.42 - row * 0.12);
-      }
-      // Subtle embossed decorative pottery shoulder rib & mineral patina flecks near base
-      if (row === 8) rect(ctx, ix + 1, y + 10 + row, iw - 2, 1, '#fb923c', );
-      if (row === 9) rect(ctx, ix + 1, y + 10 + row, iw - 2, 1, '#7c2d12');
-      if (row >= 26 && (row % 2 === 0)) {
-        pRect(ctx, ix + 6 + (row % 5) * 4, y + 10 + row, 3, 1, '#fde68a', 0.28);
-      }
-    }
-  }
-  // Curved flared terracotta rim lip with 1px outline & glossy upper highlight (y+1..y+11)
-  rect(ctx, x, y + 2, 48, 9, '#3b1206');
-  rect(ctx, x + 1, y + 3, 46, 7, '#d9531e');
-  rect(ctx, x + 2, y + 3, 44, 1, '#fdba74');
-  rect(ctx, x + 3, y + 4, 13, 4, '#ea580c');
-  rect(ctx, x + 5, y + 4, 4, 3, '#fb923c');
-  rect(ctx, x + 34, y + 4, 12, 5, '#9a3412');
-  rect(ctx, x + 41, y + 4, 5, 5, '#7c2d12');
-
-  // Rich dark mounded potting soil with perlite grains & velvety moss tufts
-  drawPixelEllipse(ctx, x + 24, y + 1, 20, 4, '#2a1206');
-  drawPixelEllipse(ctx, x + 24, y, 17, 3, '#4a2410');
-  for (const [sx, sy] of [[x + 12, y], [x + 21, y - 1], [x + 31, y + 1], [x + 36, y - 1]]) {
-    px(ctx, sx, sy, '#a8a29e');
-  }
-  drawPixelEllipse(ctx, x + 13, y + 1, 5, 2, '#15803d');
-  px(ctx, x + 12, y, '#4ade80');
-  drawPixelEllipse(ctx, x + 34, y + 1, 4, 2, '#16a34a');
-  px(ctx, x + 33, y, '#86efac');
-}
-
-/**
- * Koi-density sculpted serrated botanical leaf with 1px outline, midrib & lateral veins.
- */
-function drawSculptedLeaf(
+function drawBrassWallSconce(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  dir: -1 | 1,
-  len: number,
-  dark: string,
-  mid: string,
-  hi: string
+  skyMode: 'day' | 'sunset' | 'night',
+  timeMs: number,
+  phase: number
 ): void {
-  const ix = Math.round(x);
-  const iy = Math.round(y);
-  const steps = Math.max(6, Math.round(len));
-  for (let s = 0; s <= steps; s++) {
-    const t = s / steps;
-    const lx = ix + Math.round(dir * s);
-    const ly = iy - Math.round(Math.sin(t * Math.PI * 0.72) * 5) + Math.round(t * 2);
-    const halfH = Math.max(1, Math.round(Math.sin(t * Math.PI) * 3.8));
-    // 1px dark outline
-    rect(ctx, lx, ly - halfH - 1, 2, halfH * 2 + 2, '#0c2b16');
-    // Upper sunlit blade & lower shaded blade
-    rect(ctx, lx, ly - halfH, 1, halfH, hi);
-    rect(ctx, lx, ly, 1, halfH, s % 2 === 0 ? mid : dark);
-    // Pale central midrib vein
-    if (s > 1 && s < steps - 1) {
-      px(ctx, lx, ly, '#bbf7d0');
+  const pulse = 0.88 + 0.12 * Math.sin(timeMs / 460 + phase);
+  const glowBoost = skyMode === 'night' ? 1.35 : skyMode === 'sunset' ? 1.15 : 0.72;
+
+  // Soft concentric layered pixel warmth halo (pure integer fillRect glow)
+  drawPixelEllipse(ctx, x, y - 6, 28, 24, '#f59e0b', 0.06 * glowBoost * pulse);
+  drawPixelEllipse(ctx, x, y - 6, 18, 16, '#fbbf24', 0.12 * glowBoost * pulse);
+  drawPixelEllipse(ctx, x, y - 6, 11, 10, '#fef08a', 0.18 * glowBoost * pulse);
+
+  // Carved mahogany & brass wall backplate
+  bevelRect(ctx, x - 5, y + 2, 10, 22, '#92400e', '#2a1508');
+  rect(ctx, x - 3, y + 5, 6, 16, '#ca8a04');
+  px(ctx, x - 1, y + 7, '#fef9c3');
+  px(ctx, x - 1, y + 18, '#fef9c3');
+  // Curved brass swan-neck arm & cup holder
+  rect(ctx, x - 2, y - 1, 4, 8, '#eab308');
+  rect(ctx, x - 6, y - 2, 12, 3, '#b45309');
+  rect(ctx, x - 5, y - 2, 10, 1, '#fef08a');
+  // Frosted glowing amber lantern globe
+  drawPixelEllipse(ctx, x, y - 9, 7, 8, '#78350f');
+  drawPixelEllipse(ctx, x, y - 9, 6, 7, '#f59e0b');
+  drawPixelEllipse(ctx, x, y - 10, 4, 5, '#fef08a');
+  rect(ctx, x - 2, y - 12, 3, 3, '#ffffff');
+  // Tiny brass finial cap
+  rect(ctx, x - 3, y - 18, 6, 2, '#ca8a04');
+  px(ctx, x, y - 20, '#fef08a');
+}
+
+function drawZodiacCompassRug(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  timeMs: number
+): void {
+  // Grounded rug shadow on dark walnut parquet
+  drawPixelEllipse(ctx, cx + 3, cy + 5, rx + 5, ry + 3, '#0b0603', 0.36);
+  // Outer antique-gold braided fringe ring & deep burgundy velvet welt
+  drawPixelEllipse(ctx, cx, cy, rx + 2, ry + 2, '#451a03');
+  drawPixelEllipse(ctx, cx, cy, rx, ry, '#991b1b');
+  drawPixelEllipse(ctx, cx, cy, rx - 5, ry - 3, '#ca8a04');
+  drawPixelEllipse(ctx, cx, cy, rx - 8, ry - 4, '#17153b');
+  drawPixelEllipse(ctx, cx, cy, rx - 14, ry - 6, '#1e1b4b');
+
+  // Outer zodiac ring inlaid gold track + 12 gold zodiac division ticks & glowing stars
+  drawPixelEllipse(ctx, cx, cy, rx - 24, ry - 11, '#ca8a04');
+  drawPixelEllipse(ctx, cx, cy, rx - 27, ry - 12, '#1e1b4b');
+  drawPixelEllipse(ctx, cx, cy, rx - 54, ry - 22, '#a16207');
+  drawPixelEllipse(ctx, cx, cy, rx - 57, ry - 23, '#17153b');
+
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
+    const x1 = cx + Math.round(Math.cos(ang) * (rx - 52));
+    const y1 = cy + Math.round(Math.sin(ang) * (ry - 21));
+    const x2 = cx + Math.round(Math.cos(ang) * (rx - 26));
+    const y2 = cy + Math.round(Math.sin(ang) * (ry - 12));
+    drawPixelLine(ctx, x1, y1, x2, y2, '#ca8a04', 2);
+
+    // Mid-sector golden zodiac glyph star dot
+    const midAng = ((i + 0.5) / 12) * Math.PI * 2;
+    const gx = cx + Math.round(Math.cos(midAng) * (rx - 39));
+    const gy = cy + Math.round(Math.sin(midAng) * (ry - 16));
+    const tw = 0.65 + 0.35 * Math.sin(timeMs / 620 + i * 0.9);
+    drawSparkle4(ctx, gx, gy, 2, '#facc15', '#fef9c3', tw);
+  }
+
+  // Ornate 8-point gold & ivory compass star rose inlaid at rug center
+  const minorPts: readonly (readonly [number, number])[] = [
+    [-72, -26], [72, -26], [-72, 26], [72, 26],
+  ];
+  for (const [dx, dy] of minorPts) {
+    drawPixelLine(ctx, cx, cy, cx + dx, cy + dy, '#b45309', 4);
+    drawPixelLine(ctx, cx, cy, cx + dx, cy + dy, '#fde047', 2);
+  }
+  const majorPts: readonly (readonly [number, number])[] = [
+    [-124, 0], [124, 0], [0, -42], [0, 42],
+  ];
+  for (const [dx, dy] of majorPts) {
+    drawPixelLine(ctx, cx, cy, cx + dx, cy + dy, '#78350f', 6);
+    drawPixelLine(ctx, cx, cy, cx + dx, cy + dy, '#eab308', 4);
+    drawPixelLine(ctx, cx, cy, cx + dx, cy + dy, '#fef9c3', 1);
+  }
+  // Center gilded sunburst medallion
+  drawPixelEllipse(ctx, cx, cy, 24, 10, '#78350f');
+  drawPixelEllipse(ctx, cx, cy, 21, 8, '#eab308');
+  drawPixelEllipse(ctx, cx, cy, 14, 5, '#fef08a');
+  drawPixelEllipse(ctx, cx, cy, 6, 3, '#312e81');
+  px(ctx, cx, cy, '#ffffff');
+}
+
+/**
+ * Landmark 1 (Left x=148..388, y=166..398):
+ * ⚔️ 传奇兵器与奖杯红丝绒展柜 (Mahogany & Crimson Velvet Trophy & Legendary Weapon Cabinet)
+ */
+function drawTrophyVelvetCabinet(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  timeMs: number
+): void {
+  // Floor & wall contact shadows
+  pRect(ctx, x + 6, y + h - 4, w - 4, 10, '#090503', 0.42);
+  pRect(ctx, x + 5, y + 6, w, h - 6, '#140a04', 0.32);
+
+  // Carved pediment crest crown above cabinet
+  bevelRect(ctx, x + 68, y - 14, w - 136, 16, '#5c2d16', '#210e05');
+  bevelRect(ctx, x + 84, y - 20, w - 168, 10, '#7c4d2b', '#210e05');
+  // Golden crest medallion at pediment apex
+  drawPixelEllipse(ctx, x + w / 2, y - 9, 14, 7, '#78350f');
+  drawPixelEllipse(ctx, x + w / 2, y - 9, 11, 5, '#facc15');
+  px(ctx, x + w / 2 - 2, y - 10, '#ffffff');
+  px(ctx, x + w / 2, y - 9, '#dc2626');
+
+  // Heavy outer carved mahogany cabinet frame & overhanging cornice molding
+  drawWoodPanel(ctx, x, y, w, h, '#5c2d16', '#1e0d05', true);
+  bevelRect(ctx, x - 6, y, w + 12, 12, '#7c4d2b', '#1e0d05');
+  rect(ctx, x - 4, y + 2, w + 8, 2, '#d4a373');
+  rect(ctx, x - 4, y + 10, w + 8, 2, '#ca8a04'); // Gold cornice inlay strip
+
+  // Lower walnut drawer plinth base (y + 178 .. y + h)
+  const baseTop = y + 178;
+  drawWoodPanel(ctx, x + 4, baseTop, w - 8, h - 180, '#4a2310', '#1e0d05', false);
+  rect(ctx, x + 4, baseTop, w - 8, 3, '#ca8a04');
+  // Two recessed drawer panels with brass pulls
+  for (const dx0 of [x + 12, x + w / 2 + 4]) {
+    const dw = w / 2 - 16;
+    bevelRect(ctx, dx0, baseTop + 8, dw, 36, '#5c2d16', '#210e05');
+    rect(ctx, dx0 + 4, baseTop + 12, dw - 8, 28, '#3f1d0c');
+    // Brass pull handle
+    rect(ctx, dx0 + dw / 2 - 10, baseTop + 23, 20, 5, '#78350f');
+    rect(ctx, dx0 + dw / 2 - 9, baseTop + 24, 18, 3, '#eab308');
+    rect(ctx, dx0 + dw / 2 - 7, baseTop + 24, 6, 1, '#fef9c3');
+  }
+  // Gleaming centered brass exhibition nameplate on plinth
+  drawOrnatePlaque(ctx, x + w / 2 - 58, baseTop + 12, 116, 26, '传奇兵器 · 奖杯', {
+    frameCol: '#92400e',
+    fillCol: '#fef08a',
+    inlayCol: '#eab308',
+    textCol: '#451a03',
+    font: 'bold 13px "Microsoft YaHei", sans-serif',
+  });
+
+  // Illuminated Crimson Velvet Display Vitrine Interior (x+10..x+w-10, y+16..y+174)
+  const vx = x + 10;
+  const vy = y + 16;
+  const vw = w - 20;
+  const vh = 158;
+  rect(ctx, vx, vy, vw, vh, '#450a0a');
+  rect(ctx, vx + 2, vy + 2, vw - 4, vh - 4, '#7f1d1d');
+  // Pleated crimson velvet drapery vertical folds
+  for (let fx = vx + 6; fx < vx + vw - 6; fx += 12) {
+    pRect(ctx, fx, vy + 3, 5, vh - 6, '#991b1b', 0.65);
+    pRect(ctx, fx + 5, vy + 3, 3, vh - 6, '#5c0f14', 0.55);
+  }
+  // Twin warm museum spotlight cones from top bar
+  for (const sx of [vx + 56, vx + vw - 56]) {
+    rect(ctx, sx - 12, vy + 2, 24, 4, '#ca8a04');
+    rect(ctx, sx - 8, vy + 4, 16, 2, '#fef9c3');
+    for (let step = 0; step < 18; step++) {
+      const cw = 18 + step * 5;
+      pRect(ctx, sx - cw / 2, vy + 6 + step * 8, cw, 8, '#fef08a', Math.max(0.015, 0.14 - step * 0.007));
+    }
+  }
+
+  // 2 horizontal thick tempered-glass display shelves (creating 3 richly stocked exhibition tiers!)
+  const shelfYs = [vy + 54, vy + 108] as const;
+  for (const sy of shelfYs) {
+    pRect(ctx, vx + 2, sy + 4, vw - 4, 4, '#2a0505', 0.45);
+    rect(ctx, vx + 2, sy, vw - 4, 4, '#94a3b8');
+    rect(ctx, vx + 2, sy, vw - 4, 2, '#e0f2fe');
+    // Brass shelf brackets
+    rect(ctx, vx + 4, sy + 3, 8, 5, '#ca8a04');
+    rect(ctx, vx + vw - 12, sy + 3, 8, 5, '#ca8a04');
+  }
+
+  // --- TIER 1 LEFT: Miniature Glowing Legendary Pixel Starblade Sword (on twin brass cradles) ---
+  {
+    const sx = vx + 14;
+    const sy = vy + 24;
+    // Brass cradle stands
+    rect(ctx, sx + 14, sy + 20, 6, 10, '#ca8a04');
+    rect(ctx, sx + 68, sy + 20, 6, 10, '#ca8a04');
+    rect(ctx, sx + 10, sy + 28, 14, 3, '#78350f');
+    rect(ctx, sx + 64, sy + 28, 14, 3, '#78350f');
+    // Sword pommel, wrapped leather hilt & gilded winged crossguard
+    rect(ctx, sx + 4, sy + 12, 6, 6, '#eab308');
+    px(ctx, sx + 6, sy + 14, '#fef9c3');
+    rect(ctx, sx + 10, sy + 13, 12, 4, '#451a03');
+    rect(ctx, sx + 12, sy + 14, 8, 2, '#92400e');
+    rect(ctx, sx + 22, sy + 6, 5, 18, '#78350f');
+    rect(ctx, sx + 23, sy + 7, 3, 16, '#facc15');
+    px(ctx, sx + 24, sy + 14, '#38bdf8'); // Sapphire hilt gem
+    // Faceted glowing sapphire-silver legendary blade
+    rect(ctx, sx + 27, sy + 11, 56, 8, '#0c4a6e');
+    rect(ctx, sx + 27, sy + 12, 54, 6, '#38bdf8');
+    rect(ctx, sx + 27, sy + 12, 50, 3, '#bae6fd');
+    rect(ctx, sx + 27, sy + 13, 44, 1, '#ffffff');
+    // Tapered razor sword tip
+    rect(ctx, sx + 81, sy + 12, 5, 6, '#7dd3fc');
+    rect(ctx, sx + 86, sy + 13, 4, 4, '#e0f2fe');
+    rect(ctx, sx + 90, sy + 14, 3, 2, '#ffffff');
+    // Animated starlight glint sliding along blade
+    const glintX = sx + 32 + Math.floor(((timeMs * 0.045) % 52));
+    drawSparkle4(ctx, glintX, sy + 14, 4, '#7dd3fc', '#ffffff', 0.92);
+  }
+
+  // --- TIER 1 RIGHT: Grand Golden Championship Trophy Cup ---
+  {
+    const tx = vx + 158;
+    const ty = vy + 10;
+    // Stepped dark walnut trophy plinth
+    bevelRect(ctx, tx - 16, ty + 35, 32, 9, '#3b1e0a', '#1c0f07');
+    rect(ctx, tx - 10, ty + 38, 20, 4, '#eab308');
+    // Trophy stem & flared base
+    rect(ctx, tx - 8, ty + 31, 16, 4, '#ca8a04');
+    rect(ctx, tx - 3, ty + 24, 6, 8, '#eab308');
+    // Curved golden laurel handles
+    rect(ctx, tx - 17, ty + 9, 6, 13, '#b45309');
+    rect(ctx, tx - 15, ty + 11, 3, 9, '#7f1d1d');
+    rect(ctx, tx + 11, ty + 9, 6, 13, '#b45309');
+    rect(ctx, tx + 12, ty + 11, 3, 9, '#7f1d1d');
+    // Sculpted gleaming gold chalice bowl
+    rect(ctx, tx - 12, ty + 5, 24, 18, '#78350f');
+    rect(ctx, tx - 11, ty + 6, 22, 16, '#eab308');
+    rect(ctx, tx - 9, ty + 7, 7, 13, '#fde047');
+    rect(ctx, tx - 7, ty + 8, 3, 10, '#ffffff');
+    rect(ctx, tx + 4, ty + 7, 6, 14, '#ca8a04');
+    // Rim & ruby centerpiece gem
+    rect(ctx, tx - 13, ty + 4, 26, 3, '#fef08a');
+    rect(ctx, tx - 2, ty + 12, 4, 4, '#e11d48');
+    px(ctx, tx - 1, ty + 12, '#fda4af');
+    const cupTw = 0.5 + 0.5 * Math.sin(timeMs / 410);
+    if (cupTw > 0.6) drawSparkle4(ctx, tx - 10, ty + 6, 3, '#fde047', '#ffffff', cupTw);
+  }
+
+  // --- TIER 2 LEFT: Pulsing Abyssal Relic Orb on Bronze Claw Pedestal ---
+  {
+    const ox = vx + 52;
+    const oy = vy + 78;
+    const orbPulse = 0.72 + 0.28 * Math.sin(timeMs / 390);
+    // Layered violet/cyan crystal aura (pure integer fillRect glow)
+    drawPixelEllipse(ctx, ox, oy, 22, 18, '#a855f7', 0.16 * orbPulse);
+    drawPixelEllipse(ctx, ox, oy, 15, 14, '#22d3ee', 0.22 * orbPulse);
+    // Sculpted bronze claw pedestal
+    bevelRect(ctx, ox - 12, oy + 20, 24, 10, '#78350f', '#2a1508');
+    rect(ctx, ox - 6, oy + 14, 12, 6, '#b45309');
+    drawPixelLine(ctx, ox - 8, oy + 15, ox - 12, oy + 6, '#eab308', 2);
+    drawPixelLine(ctx, ox + 8, oy + 15, ox + 12, oy + 6, '#eab308', 2);
+    // Faceted glowing Abyssal Orb
+    drawPixelEllipse(ctx, ox, oy, 12, 12, '#3b0764');
+    drawPixelEllipse(ctx, ox, oy, 10, 10, '#7e22ce');
+    drawPixelEllipse(ctx, ox - 2, oy - 2, 7, 7, '#a855f7');
+    drawPixelEllipse(ctx, ox - 3, oy - 3, 4, 4, '#67e8f9');
+    rect(ctx, ox - 5, oy - 6, 3, 3, '#ffffff');
+    // Tiny orbiting mystic rune mote
+    const mAng = timeMs / 520;
+    const mx = ox + Math.round(Math.cos(mAng) * 16);
+    const my = oy + Math.round(Math.sin(mAng) * 8);
+    rect(ctx, mx - 1, my - 1, 3, 3, '#fef08a');
+  }
+
+  // --- TIER 2 RIGHT: Royal Pixel Crown & Explorer's Golden Compass ---
+  {
+    const cx0 = vx + 132;
+    const cy0 = vy + 82;
+    // Crimson velvet pillow beneath royal crown
+    drawPixelEllipse(ctx, cx0, cy0 + 20, 18, 6, '#4c0519');
+    drawPixelEllipse(ctx, cx0, cy0 + 18, 16, 5, '#be123c');
+    // 3-spired golden pixel crown
+    rect(ctx, cx0 - 12, cy0 + 8, 24, 10, '#78350f');
+    rect(ctx, cx0 - 11, cy0 + 9, 22, 8, '#eab308');
+    rect(ctx, cx0 - 11, cy0 + 2, 5, 8, '#facc15');
+    rect(ctx, cx0 - 3, cy0, 6, 10, '#fef08a');
+    rect(ctx, cx0 + 6, cy0 + 2, 5, 8, '#facc15');
+    px(ctx, cx0 - 9, cy0 + 1, '#ffffff');
+    px(ctx, cx0, cy0 - 1, '#38bdf8');
+    px(ctx, cx0 + 8, cy0 + 1, '#ffffff');
+    rect(ctx, cx0 - 2, cy0 + 11, 4, 4, '#e11d48');
+    // Golden Explorer Compass standing beside crown
+    const gx = vx + 184;
+    const gy = vy + 90;
+    drawPixelEllipse(ctx, gx, gy, 13, 13, '#451a03');
+    drawPixelEllipse(ctx, gx, gy, 11, 11, '#eab308');
+    drawPixelEllipse(ctx, gx, gy, 8, 8, '#fef3c7');
+    drawPixelLine(ctx, gx - 5, gy + 3, gx + 5, gy - 3, '#dc2626', 2);
+    px(ctx, gx, gy, '#1e293b');
+    rect(ctx, gx - 3, gy - 16, 6, 4, '#ca8a04');
+  }
+
+  // --- TIER 3 LEFT: Ancient Knight Kite Shield & Glowing Ruby Gem Cluster ---
+  {
+    const shx = vx + 44;
+    const shy = vy + 120;
+    // Knight kite shield with silver trim & golden star crest
+    rect(ctx, shx - 13, shy, 26, 22, '#334155');
+    rect(ctx, shx - 11, shy + 2, 22, 18, '#cbd5e1');
+    rect(ctx, shx - 9, shy + 4, 18, 15, '#1d4ed8');
+    rect(ctx, shx - 9, shy + 22, 18, 6, '#334155');
+    rect(ctx, shx - 7, shy + 22, 14, 5, '#cbd5e1');
+    rect(ctx, shx - 4, shy + 27, 8, 4, '#334155');
+    rect(ctx, shx - 2, shy + 27, 4, 3, '#cbd5e1');
+    // Golden star emblem on shield
+    drawSparkle4(ctx, shx, shy + 13, 5, '#eab308', '#fef9c3', 1);
+    // Glowing ruby crystal cluster beside shield
+    const rx = vx + 82;
+    const ry = vy + 136;
+    rect(ctx, rx - 6, ry + 4, 8, 12, '#881337');
+    rect(ctx, rx - 5, ry + 5, 6, 10, '#f43f5e');
+    rect(ctx, rx - 4, ry + 6, 2, 6, '#fda4af');
+    rect(ctx, rx + 2, ry - 4, 10, 20, '#881337');
+    rect(ctx, rx + 3, ry - 3, 8, 18, '#e11d48');
+    rect(ctx, rx + 4, ry - 2, 3, 12, '#ffe4e6');
+    rect(ctx, rx + 11, ry + 6, 7, 10, '#9f1239');
+    rect(ctx, rx + 12, ry + 7, 5, 8, '#fb7185');
+  }
+
+  // --- TIER 3 RIGHT: Golden Dragon Statuette & Achievement Medal Ribbon ---
+  {
+    const dx = vx + 148;
+    const dy = vy + 122;
+    // Stepped obsidian base + golden pixel dragon silhouette
+    bevelRect(ctx, dx - 18, dy + 24, 36, 8, '#1e293b', '#09071a');
+    rect(ctx, dx - 12, dy + 14, 24, 10, '#b45309');
+    rect(ctx, dx - 10, dy + 12, 18, 10, '#eab308');
+    rect(ctx, dx - 14, dy + 4, 10, 12, '#facc15'); // Dragon neck & head
+    rect(ctx, dx - 17, dy + 6, 6, 4, '#fef08a'); // Snout
+    px(ctx, dx - 12, dy + 7, '#ef4444'); // Ruby eye
+    // Raised golden dragon wings
+    rect(ctx, dx - 2, dy + 2, 14, 10, '#ca8a04');
+    rect(ctx, dx, dy + 3, 10, 6, '#fde047');
+    rect(ctx, dx + 10, dy + 16, 8, 5, '#eab308'); // Curled tail
+    // Achievement crimson-gold medal pinned on velvet right
+    const mx = vx + 194;
+    const my = vy + 126;
+    rect(ctx, mx - 5, my - 6, 10, 14, '#dc2626');
+    rect(ctx, mx - 2, my - 6, 4, 14, '#fde047');
+    drawPixelEllipse(ctx, mx, my + 12, 8, 8, '#78350f');
+    drawPixelEllipse(ctx, mx, my + 12, 6, 6, '#facc15');
+    px(ctx, mx - 2, my + 10, '#ffffff');
+  }
+
+  // Front glass doors vertical center mullion + brass lock + diagonal glass reflection sheen!
+  rect(ctx, x + w / 2 - 3, vy, 6, vh, '#3b1e0a');
+  rect(ctx, x + w / 2 - 2, vy, 4, vh, '#7c4d2b');
+  rect(ctx, x + w / 2 - 2, vy + 74, 5, 14, '#eab308');
+  px(ctx, x + w / 2, vy + 79, '#3b1e0a');
+  // Crisp diagonal museum glass reflection streaks
+  for (let s = 0; s < 26; s++) {
+    pRect(ctx, vx + 14 + s * 3, vy + 8 + s * 5, 14, 5, '#ffffff', 0.08);
+    pRect(ctx, vx + 124 + s * 3, vy + 12 + s * 5, 10, 5, '#ffffff', 0.07);
+  }
+  // 4 corner antique brass trim brackets
+  for (const [bx, by] of [[vx, vy], [vx + vw - 8, vy], [vx, vy + vh - 8], [vx + vw - 8, vy + vh - 8]]) {
+    rect(ctx, bx, by, 8, 3, '#eab308');
+    rect(ctx, bx, by, 3, 8, '#eab308');
+    px(ctx, bx + 1, by + 1, '#fef9c3');
+  }
+}
+
+/**
+ * Landmark 2 (Center-Left x=400..582, y=182..398):
+ * 🐚 海洋贝壳与水族标本展柜 (Illuminated Turquoise Marine Shell & Koi Specimen Vitrine)
+ */
+function drawMarineSpecimenCabinet(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  timeMs: number
+): void {
+  pRect(ctx, x + 5, y + h - 4, w - 4, 10, '#090503', 0.42);
+  pRect(ctx, x + 4, y + 6, w, h - 6, '#0d0704', 0.3);
+
+  // Scalloped marine brass-shell pediment crest on top
+  bevelRect(ctx, x + 44, y - 10, w - 88, 12, '#4a2c19', '#1e0d05');
+  drawPixelEllipse(ctx, x + w / 2, y - 5, 16, 7, '#0e7490');
+  drawPixelEllipse(ctx, x + w / 2, y - 6, 12, 5, '#38bdf8');
+  px(ctx, x + w / 2 - 2, y - 7, '#e0f2fe');
+
+  // Outer carved dark-teak & brass vitrine shell
+  drawWoodPanel(ctx, x, y, w, h, '#4a2c19', '#1c0f07', true);
+  bevelRect(ctx, x - 4, y, w + 8, 10, '#6b3c1c', '#1c0f07');
+  rect(ctx, x - 2, y + 8, w + 4, 2, '#ca8a04');
+
+  // Illuminated Turquoise-Aqua Backlit Curio Interior (x+10..x+w-10, y+14..y+162)
+  const ix = x + 10;
+  const iy = y + 14;
+  const iw = w - 20;
+  const ih = 148;
+  rect(ctx, ix, iy, iw, ih, '#062c3b');
+  rect(ctx, ix + 2, iy + 2, iw - 4, ih - 4, '#0c4a6e');
+  rect(ctx, ix + 4, iy + 4, iw - 8, 66, '#0e7490');
+  // Subtle animated underwater turquoise caustic bands inside display backplane
+  for (let cy = iy + 10; cy < iy + ih - 12; cy += 18) {
+    const shift = Math.round(Math.sin(timeMs / 950 + cy * 0.08) * 8);
+    pRect(ctx, ix + 12 + shift, cy, iw - 32, 4, '#67e8f9', 0.12);
+  }
+  // Top aqua LED bar
+  rect(ctx, ix + 16, iy + 2, iw - 32, 3, '#a5f3fc');
+
+  // Tempered glass mid shelf
+  const shelfY = iy + 68;
+  rect(ctx, ix + 2, shelfY, iw - 4, 4, '#94a3b8');
+  rect(ctx, ix + 2, shelfY, iw - 4, 2, '#cffafe');
+
+  // --- TOP SHELF: Spiral Rainbow Conch + Glowing Coral Starfish + Crimson Branching Coral ---
+  // 1. Spiral Rainbow Mother-of-Pearl Conch (left)
+  {
+    const cx = ix + 30;
+    const cy = shelfY - 18;
+    drawPixelEllipse(ctx, cx, cy + 14, 16, 4, '#083344', 0.45);
+    drawPixelEllipse(ctx, cx, cy + 2, 16, 13, '#701a75');
+    drawPixelEllipse(ctx, cx - 1, cy + 1, 14, 11, '#f472b6');
+    drawPixelEllipse(ctx, cx - 3, cy - 1, 10, 8, '#fbcfe8');
+    drawPixelEllipse(ctx, cx + 6, cy + 3, 7, 7, '#c084fc');
+    drawPixelEllipse(ctx, cx + 9, cy + 4, 4, 5, '#fef08a');
+    // Spire tip & mother-of-pearl sheen ribs
+    rect(ctx, cx - 19, cy - 1, 6, 5, '#f9a8d4');
+    rect(ctx, cx - 22, cy, 4, 3, '#fce7f3');
+    rect(ctx, cx - 7, cy - 6, 5, 2, '#ffffff');
+    px(ctx, cx + 2, cy - 4, '#67e8f9');
+  }
+  // 2. Glowing Coral-Gold 5-Point Starfish (center)
+  {
+    const sx = ix + 82;
+    const sy = shelfY - 22;
+    const stPulse = 0.78 + 0.22 * Math.sin(timeMs / 480);
+    drawPixelEllipse(ctx, sx, sy, 17, 15, '#fb923c', 0.16 * stPulse);
+    const arms: readonly (readonly [number, number])[] = [
+      [0, -14], [14, -4], [9, 13], [-9, 13], [-14, -4],
+    ];
+    for (const [ax, ay] of arms) {
+      drawPixelLine(ctx, sx, sy, sx + ax, sy + ay, '#7c2d12', 6);
+      drawPixelLine(ctx, sx, sy, sx + ax, sy + ay, '#f97316', 4);
+      drawPixelLine(ctx, sx, sy, sx + Math.round(ax * 0.75), sy + Math.round(ay * 0.75), '#fdba74', 2);
+    }
+    drawPixelEllipse(ctx, sx, sy, 6, 6, '#fb923c');
+    px(ctx, sx, sy, '#fef08a');
+    px(ctx, sx, sy - 7, '#fef08a');
+    px(ctx, sx + 7, sy - 2, '#fef08a');
+  }
+  // 3. Branching Crimson Sea Coral Fan (right)
+  {
+    const kx = ix + 132;
+    const ky = shelfY - 2;
+    // Driftwood base block
+    rect(ctx, kx - 14, ky - 4, 28, 4, '#5c2d16');
+    // Multi-forked sculpted coral branches
+    const branches: readonly (readonly [number, number, number, number])[] = [
+      [0, -4, 0, -28],
+      [0, -14, -14, -34],
+      [-8, -24, -18, -42],
+      [0, -16, 13, -36],
+      [8, -26, 17, -44],
+      [0, -24, -6, -42],
+      [0, -24, 7, -40],
+    ];
+    for (const [x0, y0, x1, y1] of branches) {
+      drawPixelLine(ctx, kx + x0, ky + y0, kx + x1, ky + y1, '#881337', 5);
+      drawPixelLine(ctx, kx + x0, ky + y0, kx + x1, ky + y1, '#f43f5e', 3);
+      drawPixelLine(ctx, kx + x0, ky + y0 - 1, kx + x1, ky + y1 - 1, '#fda4af', 1);
+    }
+  }
+
+  // --- MIDDLE SHELF: Illuminated Glass Specimen Koi/Lanternfish Tank + Iridescent Pearl Clam ---
+  // 1. Illuminated Glass Specimen Aquarium Jar (left-center)
+  {
+    const jx = ix + 10;
+    const jy = shelfY + 12;
+    const jw = 88;
+    const jh = 60;
+    // Brass jar cap & pedestal base
+    bevelRect(ctx, jx + 6, jy - 5, jw - 12, 7, '#ca8a04', '#451a03');
+    rect(ctx, jx + 12, jy - 3, jw - 24, 2, '#fef08a');
+    bevelRect(ctx, jx + 2, jy + jh - 4, jw - 4, 7, '#b45309', '#451a03');
+    // Thick glowing cyan water glass tank
+    bevelRect(ctx, jx, jy, jw, jh - 3, '#38bdf8', '#083344');
+    rect(ctx, jx + 3, jy + 3, jw - 6, jh - 9, '#0284c7');
+    rect(ctx, jx + 4, jy + 4, jw - 8, 22, '#0ea5e9');
+    // Fine sand floor & swaying green pixel kelp fronds
+    rect(ctx, jx + 3, jy + jh - 12, jw - 6, 6, '#d97706');
+    rect(ctx, jx + 5, jy + jh - 11, jw - 10, 3, '#fde68a');
+    const kelpSway = Math.round(Math.sin(timeMs / 680) * 2);
+    for (const kx0 of [jx + 14, jx + 24, jx + jw - 16]) {
+      drawPixelLine(ctx, kx0, jy + jh - 12, kx0 + kelpSway, jy + 18, '#14532d', 4);
+      drawPixelLine(ctx, kx0, jy + jh - 12, kx0 + kelpSway, jy + 18, '#22c55e', 2);
+    }
+    // Animated Miniature Preserved Koi / Deep-Sea Lanternfish swimming gently inside!
+    const swimT = Math.sin(timeMs / 920);
+    const fx = jx + 44 + Math.round(swimT * 18);
+    const fy = jy + 28 + Math.round(Math.cos(timeMs / 620) * 4);
+    const dir = Math.cos(timeMs / 920) >= 0 ? 1 : -1;
+    // Tail fin with brisk wiggle
+    const tailWag = Math.round(Math.sin(timeMs / 140) * 2);
+    rect(ctx, fx - dir * 13, fy - 4 + tailWag, 6, 8, '#fb923c');
+    // Plump Koi body (ivory-white with vivid vermilion & gold calico markings!)
+    drawPixelEllipse(ctx, fx, fy, 11, 6, '#7c2d12');
+    drawPixelEllipse(ctx, fx, fy, 9, 5, '#fff7ed');
+    rect(ctx, fx - 4, fy - 4, 7, 5, '#f97316');
+    rect(ctx, fx + dir * 2, fy - 2, 4, 4, '#ef4444');
+    rect(ctx, fx - 5, fy - 3, 6, 1, '#ffffff');
+    // Eye
+    px(ctx, fx + dir * 6, fy - 1, '#0f172a');
+    // Rising animated micro-bubbles inside jar
+    for (let bi = 0; bi < 3; bi++) {
+      const bProg = ((timeMs * 0.0005 + bi * 0.34) % 1);
+      const bx = jx + 26 + bi * 22 + Math.round(Math.sin(bProg * 6 + bi) * 2);
+      const by = jy + jh - 14 - Math.round(bProg * 38);
+      rect(ctx, bx, by, 3, 3, '#e0f2fe');
+      px(ctx, bx, by, '#ffffff');
+    }
+    // Crisp glass jar vertical specular reflection bar
+    pRect(ctx, jx + 6, jy + 5, 5, jh - 16, '#ffffff', 0.35);
+    pRect(ctx, jx + 13, jy + 6, 2, jh - 18, '#e0f2fe', 0.22);
+  }
+
+  // 2. Iridescent Giant Pearl Clam (right of specimen jar)
+  {
+    const px0 = ix + 130;
+    const py0 = shelfY + 52;
+    drawPixelEllipse(ctx, px0, py0 + 10, 22, 7, '#083344', 0.45);
+    // Upper opened scalloped violet-teal shell lid
+    drawPixelEllipse(ctx, px0, py0 - 8, 19, 11, '#312e81');
+    drawPixelEllipse(ctx, px0, py0 - 8, 16, 9, '#6366f1');
+    drawPixelEllipse(ctx, px0, py0 - 7, 12, 6, '#c4b5fd');
+    // Lower shell cup
+    drawPixelEllipse(ctx, px0, py0 + 5, 20, 8, '#1e1b4b');
+    drawPixelEllipse(ctx, px0, py0 + 4, 17, 6, '#4f46e5');
+    // Luminous giant iridescent pearl nestled inside!
+    const pGlow = 0.72 + 0.28 * Math.sin(timeMs / 500 + 1.2);
+    drawPixelEllipse(ctx, px0, py0 + 1, 11, 10, '#a5f3fc', 0.24 * pGlow);
+    drawPixelEllipse(ctx, px0, py0 + 1, 7, 7, '#e2e8f0');
+    drawPixelEllipse(ctx, px0 - 1, py0, 5, 5, '#ffffff');
+    px(ctx, px0 - 2, py0 - 2, '#fef08a');
+  }
+
+  // Lower Driftwood Pedestal & Marine Nameplate (y + 166 .. y + h)
+  const baseY = y + 166;
+  drawWoodPanel(ctx, x + 4, baseY, w - 8, h - 168, '#52341e', '#1c0f07', false);
+  rect(ctx, x + 4, baseY, w - 8, 3, '#38bdf8');
+  drawOrnatePlaque(ctx, x + w / 2 - 52, baseY + 11, 104, 24, '海贝 · 水族馆', {
+    frameCol: '#0e7490',
+    fillCol: '#e0f2fe',
+    inlayCol: '#38bdf8',
+    textCol: '#083344',
+    font: 'bold 13px "Microsoft YaHei", sans-serif',
+  });
+
+  // Front glass diagonal highlight streaks
+  for (let s = 0; s < 22; s++) {
+    pRect(ctx, ix + 10 + s * 3, iy + 8 + s * 5, 12, 4, '#ffffff', 0.08);
+  }
+}
+
+/**
+ * Landmark 3 (Hero Center x=572..776, y=264..520):
+ * 🔭 穹顶黄铜天文望远镜与旋转星象仪 (Hero Equatorial Brass Telescope + Rotating Golden Planetary Orrery)
+ */
+function drawHeroTelescopeAndOrrery(
+  ctx: CanvasRenderingContext2D,
+  timeMs: number
+): void {
+  const cx = 644;
+  const mountY = 392;
+
+  // --- PART A: Heavy Carved Mahogany Tripod & Equatorial Brass Mount ---
+  // Ground shadows on the Zodiac Star Compass Rug
+  drawPixelEllipse(ctx, cx, 506, 62, 12, '#090503', 0.44);
+  drawPixelEllipse(ctx, 748, 496, 26, 8, '#090503', 0.36);
+
+  // Rear center tripod leg
+  drawPixelLine(ctx, cx, mountY + 8, cx + 6, 488, '#1e0d05', 10);
+  drawPixelLine(ctx, cx, mountY + 8, cx + 6, 488, '#4a2310', 6);
+  // Left & right splayed turned mahogany tripod legs with brass leg ferrules & claw feet
+  drawPixelLine(ctx, cx - 6, mountY + 8, cx - 50, 508, '#1e0d05', 12);
+  drawPixelLine(ctx, cx - 6, mountY + 8, cx - 50, 508, '#6b3c1c', 8);
+  drawPixelLine(ctx, cx - 7, mountY + 8, cx - 51, 508, '#a6683c', 2);
+  drawPixelLine(ctx, cx + 6, mountY + 8, cx + 52, 508, '#1e0d05', 12);
+  drawPixelLine(ctx, cx + 6, mountY + 8, cx + 52, 508, '#5c2d16', 8);
+  drawPixelLine(ctx, cx + 5, mountY + 8, cx + 51, 508, '#92400e', 2);
+  // Brass claw feet & mid-leg engraved brass stabilizer tray
+  for (const [fx, fy] of [[cx - 52, 506], [cx + 48, 506], [cx + 2, 486]]) {
+    bevelRect(ctx, fx - 5, fy - 2, 12, 7, '#eab308', '#451a03');
+    px(ctx, fx - 2, fy, '#fef9c3');
+  }
+  rect(ctx, cx - 34, 456, 68, 6, '#451a03');
+  rect(ctx, cx - 32, 457, 64, 4, '#ca8a04');
+  rect(ctx, cx - 28, 457, 56, 1, '#fef08a');
+
+  // Heavy Equatorial Brass Gear Head, Counterweight Bar & Setting Circles
+  bevelRect(ctx, cx - 16, mountY - 8, 32, 20, '#b45309', '#451a03');
+  rect(ctx, cx - 12, mountY - 5, 24, 14, '#eab308');
+  rect(ctx, cx - 10, mountY - 4, 20, 3, '#fef9c3');
+  // Brass declination gear circle
+  drawPixelEllipse(ctx, cx, mountY - 12, 16, 16, '#451a03');
+  drawPixelEllipse(ctx, cx, mountY - 12, 14, 14, '#ca8a04');
+  drawPixelEllipse(ctx, cx, mountY - 12, 10, 10, '#facc15');
+  drawPixelEllipse(ctx, cx, mountY - 12, 5, 5, '#78350f');
+  px(ctx, cx - 4, mountY - 16, '#ffffff');
+  // Counterweight shaft & heavy brass cylinder weight hanging bottom-left
+  drawPixelLine(ctx, cx - 6, mountY - 4, cx - 34, mountY + 26, '#451a03', 5);
+  drawPixelLine(ctx, cx - 6, mountY - 4, cx - 34, mountY + 26, '#eab308', 2);
+  drawPixelEllipse(ctx, cx - 32, mountY + 24, 10, 9, '#451a03');
+  drawPixelEllipse(ctx, cx - 32, mountY + 24, 8, 7, '#eab308');
+  rect(ctx, cx - 36, mountY + 20, 4, 3, '#fef9c3');
+
+  // --- PART B: Grand Polished Brass Equatorial Refracting Telescope Barrel ---
+  // Angled diagonally upward-right aimed straight through the glass observatory dome slit!
+  const eyeX = 576;
+  const eyeY = 418;
+  const objX = 738;
+  const objY = 286;
+
+  // Main outer dark bronze outline + thick tapered cylindrical brass optical barrel
+  const segs = 36;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const bx = Math.round(eyeX + (objX - eyeX) * t);
+    const by = Math.round(eyeY + (objY - eyeY) * t);
+    // Taper from slender eyepiece drawtube (t<0.22) to grand objective barrel (t>=0.22)
+    const r = t < 0.2 ? 6 : t < 0.84 ? Math.round(11 + t * 5) : 17;
+    // Deep outline
+    drawPixelEllipse(ctx, bx, by, r + 2, r + 2, '#3b1604');
+    // Cylindrical multi-stop burnished brass shading (shadow underside → gold mid → specular ridge)
+    drawPixelEllipse(ctx, bx, by, r, r, '#92400e');
+    drawPixelEllipse(ctx, bx - 1, by - 1, Math.max(3, r - 2), Math.max(3, r - 2), '#ca8a04');
+    drawPixelEllipse(ctx, bx - 2, by - 3, Math.max(2, r - 5), Math.max(2, r - 5), '#facc15');
+    if (r >= 9) {
+      rect(ctx, bx - Math.floor(r * 0.45), by - Math.floor(r * 0.65), 4, 2, '#fef9c3');
+    }
+    // Engraved reinforcing brass collar rings along tube
+    if (i === 8 || i === 17 || i === 29) {
+      drawPixelEllipse(ctx, bx, by, r + 3, r + 3, '#451a03');
+      drawPixelEllipse(ctx, bx, by, r + 1, r + 1, '#fef08a');
+    }
+  }
+
+  // Piggyback miniature brass Finder Scope mounted along upper-left side of main barrel
+  drawPixelLine(ctx, 624, 344, 696, 286, '#451a03', 8);
+  drawPixelLine(ctx, 624, 344, 696, 286, '#eab308', 4);
+  drawPixelLine(ctx, 624, 342, 696, 284, '#fef9c3', 1);
+  // Finder mounting rings
+  rect(ctx, 642, 326, 4, 18, '#78350f');
+  rect(ctx, 678, 298, 4, 18, '#78350f');
+
+  // Flared Objective Lens Hood & Coated Sapphire Optical Glass Glint at top-right (objX, objY)
+  drawPixelEllipse(ctx, objX + 4, objY - 2, 19, 19, '#3b1604');
+  drawPixelEllipse(ctx, objX + 4, objY - 2, 16, 16, '#eab308');
+  drawPixelEllipse(ctx, objX + 6, objY - 4, 13, 13, '#0c4a6e');
+  drawPixelEllipse(ctx, objX + 6, objY - 4, 10, 10, '#0284c7');
+  drawPixelEllipse(ctx, objX + 4, objY - 7, 6, 5, '#7dd3fc');
+  rect(ctx, objX + 1, objY - 10, 4, 3, '#ffffff');
+  // Animated starlight beam sparkle at telescope objective lens
+  const lensTw = 0.55 + 0.45 * Math.sin(timeMs / 420);
+  drawSparkle4(ctx, objX + 10, objY - 10, 5, '#7dd3fc', '#ffffff', lensTw);
+
+  // Brass Eyepiece & Knurled Focus Wheel at bottom-left (eyeX, eyeY)
+  drawPixelEllipse(ctx, eyeX - 6, eyeY + 5, 8, 8, '#2a1508');
+  drawPixelEllipse(ctx, eyeX - 6, eyeY + 5, 5, 5, '#475569');
+  px(ctx, eyeX - 7, eyeY + 4, '#bae6fd');
+  drawPixelEllipse(ctx, eyeX + 18, eyeY + 2, 6, 6, '#451a03');
+  drawPixelEllipse(ctx, eyeX + 18, eyeY + 2, 4, 4, '#facc15');
+
+  // --- PART C: Rotating Golden Planetary Orrery on Companion Mahogany-Brass Column ---
+  {
+    const ox = 748;
+    const oy = 392;
+    // Turned mahogany & brass pedestal column (y=424..496)
+    bevelRect(ctx, ox - 18, 486, 36, 10, '#4a2310', '#1e0d05');
+    bevelRect(ctx, ox - 12, 478, 24, 10, '#6b3c1c', '#1e0d05');
+    rect(ctx, ox - 6, 428, 12, 52, '#5c2d16');
+    rect(ctx, ox - 4, 428, 4, 52, '#92400e');
+    // Brass gear bowl supporting orrery
+    bevelRect(ctx, ox - 14, 420, 28, 10, '#ca8a04', '#451a03');
+    rect(ctx, ox - 10, 422, 20, 2, '#fef08a');
+    rect(ctx, ox - 2, oy + 4, 4, 24, '#eab308');
+
+    // Warm golden ambient halo around floating orrery
+    const sunPulse = 0.8 + 0.2 * Math.sin(timeMs / 360);
+    drawPixelEllipse(ctx, ox, oy, 38, 26, '#f59e0b', 0.12 * sunPulse);
+    drawPixelEllipse(ctx, ox, oy, 24, 16, '#fde047', 0.18 * sunPulse);
+
+    // 3 Concentric Tilted Rotating Golden Armillary / Orbital Rings (drawn as crisp pixel ellipses)
+    const ringSpecs: readonly (readonly [number, number, string])[] = [
+      [34, 14, '#ca8a04'],
+      [25, 10, '#eab308'],
+      [17, 7, '#fde047'],
+    ];
+    for (const [rrx, rry, col] of ringSpecs) {
+      for (let step = 0; step < 36; step++) {
+        const a = (step / 36) * Math.PI * 2;
+        const rxp = ox + Math.round(Math.cos(a) * rrx);
+        const ryp = oy + Math.round(Math.sin(a) * rry);
+        rect(ctx, rxp, ryp, 2, 2, col);
+      }
+    }
+    // Tilted diagonal meridian brass ring rotating slowly
+    const rot = timeMs / 1600;
+    for (let step = 0; step < 28; step++) {
+      const a = (step / 28) * Math.PI * 2;
+      const mx = ox + Math.round(Math.cos(a) * 26 * Math.cos(rot * 0.4) - Math.sin(a) * 14);
+      const my = oy + Math.round(Math.sin(a) * 22);
+      pRect(ctx, mx, my, 2, 2, '#fef08a', 0.65);
+    }
+
+    // Glowing Miniature Golden Sun Core
+    drawPixelEllipse(ctx, ox, oy, 8, 8, '#d97706');
+    drawPixelEllipse(ctx, ox, oy, 6, 6, '#facc15');
+    drawPixelEllipse(ctx, ox - 1, oy - 1, 4, 4, '#fef9c3');
+    px(ctx, ox - 1, oy - 1, '#ffffff');
+
+    // 3 Animated Orbiting Pixel Planets (Azure Earth, Crimson Mars, Ringed Amber Saturn!)
+    const planets = [
+      { rx: 17, ry: 7, spd: 0.0018, ph: 0.4, r: 3, col: '#f43f5e', hi: '#fda4af', ringed: false },
+      { rx: 25, ry: 10, spd: 0.0012, ph: 2.3, r: 4, col: '#38bdf8', hi: '#e0f2fe', ringed: false },
+      { rx: 34, ry: 14, spd: 0.0008, ph: 4.5, r: 4, col: '#f59e0b', hi: '#fef08a', ringed: true },
+    ];
+    for (const pl of planets) {
+      const a = timeMs * pl.spd + pl.ph;
+      const px0 = ox + Math.round(Math.cos(a) * pl.rx);
+      const py0 = oy + Math.round(Math.sin(a) * pl.ry);
+      if (pl.ringed) {
+        drawPixelLine(ctx, px0 - 7, py0 + 2, px0 + 7, py0 - 2, '#fde047', 2);
+      }
+      drawPixelEllipse(ctx, px0, py0, pl.r + 1, pl.r + 1, '#1e1b4b');
+      drawPixelEllipse(ctx, px0, py0, pl.r, pl.r, pl.col);
+      px(ctx, px0 - 1, py0 - 1, pl.hi);
     }
   }
 }
 
 /**
- * Miniature spiraled crimson velvet rose head (reusable for primary & companion blooms).
+ * Landmark 4 (Center-Right x=792..992, y=156..398):
+ * 🗂️ 怪谈密封档案柜与像素画廊墙 (3 Framed Miniature Pixel Artworks + Sealed K404 Steel Archive Cabinet & Celestial Globe)
  */
-function drawRoseHead(
+function drawArchiveAndGalleryWall(
   ctx: CanvasRenderingContext2D,
-  bx: number,
-  by: number,
-  radius: number
+  x: number,
+  y: number,
+  w: number,
+  timeMs: number
 ): void {
-  // Calyx sepals cradling rose base
-  rect(ctx, bx - Math.floor(radius * 0.5), by - 1, radius, 3, '#14532d');
-  px(ctx, bx - Math.floor(radius * 0.6), by + 1, '#16a34a');
-  px(ctx, bx + Math.floor(radius * 0.6), by + 1, '#16a34a');
+  // --- UPPER HALF: Gilded Pixel Art Gallery Wall Panel (y=156..268) ---
+  {
+    const gx = x;
+    const gy = y;
+    const gw = w;
+    const gh = 112;
+    pRect(ctx, gx + 4, gy + 4, gw, gh, '#0b0604', 0.34);
+    bevelRect(ctx, gx, gy, gw, gh, '#5c2d16', '#1e0d05');
+    rect(ctx, gx + 4, gy + 4, gw - 8, gh - 8, '#1e1b4b');
+    rect(ctx, gx + 6, gy + 6, gw - 12, gh - 12, '#27235c');
+    // Subtle gold museum gallery border trim
+    rect(ctx, gx + 8, gy + 8, gw - 16, 1, '#ca8a04');
+    rect(ctx, gx + 8, gy + gh - 9, gw - 16, 1, '#ca8a04');
 
-  const cy = by - Math.round(radius * 0.72);
-  // 1px deep burgundy outline + layered scalloped outer velvet petals
-  drawPixelEllipse(ctx, bx, cy, radius + 1, Math.max(5, radius - 1), '#4c0519');
-  drawPixelEllipse(ctx, bx - Math.round(radius * 0.36), cy - 1, Math.round(radius * 0.56), Math.round(radius * 0.52), '#be123c');
-  drawPixelEllipse(ctx, bx + Math.round(radius * 0.36), cy, Math.round(radius * 0.54), Math.round(radius * 0.5), '#9f1239');
-  drawPixelEllipse(ctx, bx, cy - Math.round(radius * 0.34), Math.round(radius * 0.64), Math.round(radius * 0.48), '#e11d48');
-  // Curled sunlit petal rims
-  drawPixelEllipse(ctx, bx - 1, cy - Math.round(radius * 0.14), Math.round(radius * 0.56), Math.round(radius * 0.46), '#f43f5e');
-  // Inner spiraled crimson whorl shadows & blush highlights
-  drawPixelEllipse(ctx, bx, cy, Math.max(3, Math.round(radius * 0.34)), Math.max(3, Math.round(radius * 0.3)), '#881337');
-  drawPixelEllipse(ctx, bx - 1, cy - 1, Math.max(2, Math.round(radius * 0.24)), Math.max(2, Math.round(radius * 0.2)), '#fb7185');
-  rect(ctx, bx - Math.round(radius * 0.42), cy - Math.round(radius * 0.38), Math.max(3, Math.round(radius * 0.55)), 1, '#ffe4e6');
-  rect(ctx, bx + 1, cy + Math.round(radius * 0.18), Math.max(2, Math.round(radius * 0.3)), 1, '#fda4af');
-  px(ctx, bx - 1, cy - 2, '#fff1f2');
-}
+    // 3 Ornate Gilded Miniature Pixel Artworks side-by-side!
+    const frames = [
+      { fx: gx + 12, fy: gy + 24, fw: 52, fh: 72, kind: 'cabin' as const },
+      { fx: gx + 74, fy: gy + 24, fw: 52, fh: 72, kind: 'koi' as const },
+      { fx: gx + 136, fy: gy + 24, fw: 52, fh: 72, kind: 'spire' as const },
+    ];
+    for (const f of frames) {
+      // Brass picture-rail lamp perched above each frame casting warm glow
+      rect(ctx, f.fx + 14, f.fy - 11, 24, 4, '#ca8a04');
+      rect(ctx, f.fx + 18, f.fy - 9, 16, 2, '#fef9c3');
+      pRect(ctx, f.fx + 8, f.fy - 6, 36, 16, '#fef08a', 0.14);
 
-function drawRoseFlower(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  potY: number,
-  bloom: number,
-  sway: number
-): void {
-  const stemH = 26 + bloom * 15;
-  const topY = potY - stemH;
+      // Carved gilded frame
+      bevelRect(ctx, f.fx, f.fy, f.fw, f.fh, '#ca8a04', '#451a03');
+      rect(ctx, f.fx + 3, f.fy + 3, f.fw - 6, f.fh - 6, '#fef3c7'); // Cream matting
+      const ax = f.fx + 6;
+      const ay = f.fy + 6;
+      const aw = f.fw - 12;
+      const ah = f.fh - 12;
 
-  // Lush basal leafy bush spilling softly over terracotta pot rim!
-  drawSculptedLeaf(ctx, cx - 2, potY - 3, -1, 13, '#14532d', '#15803d', '#22c55e');
-  drawSculptedLeaf(ctx, cx + 2, potY - 2, 1, 12, '#14532d', '#16a34a', '#4ade80');
-
-  // Secondary arching side branch with unfurling rosebud (present even at bloom === 1!)
-  const sideX = cx - 12 + Math.floor(sway * 0.6);
-  const sideY = potY - Math.round(stemH * 0.62);
-  drawPixelLine(ctx, cx - 1, potY - 10, sideX, sideY, '#14532d', 2);
-  drawPixelLine(ctx, cx, potY - 10, sideX + 1, sideY, '#16a34a', 1);
-  if (bloom >= 1) {
-    drawRoseHead(ctx, sideX, sideY, bloom >= 3 ? 8 : 6);
-  }
-  if (bloom >= 2) {
-    const rSideX = cx + 13 + Math.floor(sway * 0.7);
-    const rSideY = potY - Math.round(stemH * 0.72);
-    drawPixelLine(ctx, cx + 1, potY - 14, rSideX, rSideY, '#14532d', 2);
-    drawRoseHead(ctx, rSideX, rSideY, bloom >= 3 ? 9 : 7);
-  }
-
-  // Primary curved thorny rose stem with bright highlight edge
-  drawPixelLine(ctx, cx, potY - 1, cx + sway, topY, '#0c2b16', 4);
-  drawPixelLine(ctx, cx, potY - 1, cx + sway, topY, '#15803d', 2);
-  drawPixelLine(ctx, cx - 1, potY - 2, cx - 1 + sway, topY, '#4ade80', 1);
-  // Crisp rose thorns & mid-stem serrated compound leaves
-  px(ctx, cx + 3, potY - 15, '#86efac');
-  px(ctx, cx - 3, potY - 25, '#86efac');
-  drawSculptedLeaf(ctx, cx - 2 + Math.floor(sway * 0.4), potY - 16, -1, 11, '#14532d', '#16a34a', '#4ade80');
-  drawSculptedLeaf(ctx, cx + 2 + Math.floor(sway * 0.5), potY - 22, 1, 11, '#14532d', '#16a34a', '#4ade80');
-
-  if (bloom <= 0) return;
-
-  // Primary grand velvet rose blossom (already sculpted & multi-petaled at bloom === 1!)
-  const mainR = bloom === 1 ? 9 : bloom === 2 ? 12 : 14;
-  drawRoseHead(ctx, cx + sway, topY, mainR);
-}
-
-/**
- * Multi-layered radial golden sunflower blossom (16 pointed petals + Fibonacci seed disk).
- */
-function drawSunflowerHead(
-  ctx: CanvasRenderingContext2D,
-  bx: number,
-  by: number,
-  petR: number,
-  diskR: number
-): void {
-  // Back layer: 8 rich amber-gold pointed petals
-  for (let i = 0; i < 8; i++) {
-    const ang = ((i + 0.5) / 8) * Math.PI * 2;
-    const tipX = bx + Math.round(Math.cos(ang) * (petR + 3));
-    const tipY = by + Math.round(Math.sin(ang) * (petR + 3));
-    const midX = bx + Math.round(Math.cos(ang) * (petR * 0.78));
-    const midY = by + Math.round(Math.sin(ang) * (petR * 0.78));
-    drawPixelLine(ctx, midX, midY, tipX, tipY, '#78350f', 5);
-    drawPixelLine(ctx, midX, midY, tipX, tipY, '#d97706', 3);
-    px(ctx, tipX, tipY, '#f59e0b');
-  }
-  // Front layer: 8 radiant lemon-gold overlapping pointed petals with sunlit tips
-  for (let i = 0; i < 8; i++) {
-    const ang = (i / 8) * Math.PI * 2;
-    const tipX = bx + Math.round(Math.cos(ang) * (petR + 4));
-    const tipY = by + Math.round(Math.sin(ang) * (petR + 4));
-    const midX = bx + Math.round(Math.cos(ang) * (petR * 0.72));
-    const midY = by + Math.round(Math.sin(ang) * (petR * 0.72));
-    drawPixelLine(ctx, midX, midY, tipX, tipY, '#713f12', 5);
-    drawPixelLine(ctx, midX, midY, tipX, tipY, '#facc15', 3);
-    drawPixelLine(ctx, midX, midY, tipX, tipY, '#fef08a', 1);
-  }
-  // Golden pollen collar & textured espresso seed disk
-  drawPixelEllipse(ctx, bx, by, diskR + 1, diskR + 1, '#451a03');
-  drawPixelEllipse(ctx, bx, by, diskR, diskR, '#2b1608');
-  drawPixelEllipse(ctx, bx, by, Math.max(3, diskR - 1), Math.max(3, diskR - 1), '#5c2d16');
-  for (let sy = -diskR + 2; sy <= diskR - 2; sy += 2) {
-    for (let sx = -diskR + 2; sx <= diskR - 2; sx += 2) {
-      if (sx * sx + sy * sy <= (diskR - 1) * (diskR - 1)) {
-        px(ctx, bx + sx, by + sy, (sx + sy) % 4 === 0 ? '#b45309' : '#3b1e0a');
+      if (f.kind === 'cabin') {
+        // Artwork 1: Starry Night Pixel Cabin
+        rect(ctx, ax, ay, aw, ah, '#0f172a');
+        rect(ctx, ax, ay + 36, aw, ah - 36, '#14532d');
+        drawPixelEllipse(ctx, ax + 30, ay + 12, 5, 5, '#fef08a');
+        px(ctx, ax + 8, ay + 8, '#ffffff');
+        px(ctx, ax + 18, ay + 14, '#7dd3fc');
+        // Miniature cozy pixel cabin with warm glowing window
+        rect(ctx, ax + 10, ay + 28, 20, 16, '#7c4d2b');
+        rect(ctx, ax + 7, ay + 22, 26, 7, '#b91c1c');
+        rect(ctx, ax + 16, ay + 32, 7, 7, '#fef08a');
+      } else if (f.kind === 'koi') {
+        // Artwork 2: Crimson & Gold Koi Pond
+        rect(ctx, ax, ay, aw, ah, '#0369a1');
+        rect(ctx, ax + 2, ay + 2, aw - 4, 24, '#0284c7');
+        // Emerald lily pads & pink lotus
+        drawPixelEllipse(ctx, ax + 10, ay + 14, 7, 5, '#15803d');
+        drawPixelEllipse(ctx, ax + 30, ay + 46, 8, 5, '#16a34a');
+        rect(ctx, ax + 28, ay + 43, 5, 4, '#f472b6');
+        // Curved orange-white pixel koi
+        drawPixelEllipse(ctx, ax + 20, ay + 30, 8, 5, '#f97316');
+        rect(ctx, ax + 18, ay + 28, 5, 4, '#ffffff');
+        rect(ctx, ax + 10, ay + 32, 6, 4, '#fb923c');
+      } else {
+        // Artwork 3: 404 Crimson Moonlit Spire
+        rect(ctx, ax, ay, aw, ah, '#1e1038');
+        rect(ctx, ax, ay + 34, aw, ah - 34, '#311042');
+        drawPixelEllipse(ctx, ax + 20, ay + 16, 8, 8, '#f43f5e');
+        drawPixelEllipse(ctx, ax + 19, ay + 15, 6, 6, '#fda4af');
+        // Gothic silhouette spire with eerie violet window
+        rect(ctx, ax + 14, ay + 26, 12, 34, '#090412');
+        rect(ctx, ax + 17, ay + 18, 6, 10, '#090412');
+        rect(ctx, ax + 18, ay + 34, 4, 6, '#c084fc');
       }
     }
   }
-  // Subtle sunlit amber arc on upper-left seed disk
-  rect(ctx, bx - Math.floor(diskR * 0.55), by - Math.floor(diskR * 0.55), 3, 2, '#f59e0b');
-}
 
-function drawSunflower(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  potY: number,
-  bloom: number,
-  sway: number
-): void {
-  const stemH = 28 + bloom * 16;
-  const topY = potY - stemH;
+  // --- LOWER HALF: Vintage Riveted Steel K404 Sealed Anomaly Archive Cabinet (y=282..398) ---
+  {
+    const cx = x + 6;
+    const cy = 284;
+    const cw = w - 12;
+    const ch = 114;
 
-  // Lush broad veined basal sunflower leaves hugging pot rim
-  drawSculptedLeaf(ctx, cx - 2, potY - 4, -1, 14, '#14532d', '#15803d', '#4ade80');
-  drawSculptedLeaf(ctx, cx + 2, potY - 6, 1, 13, '#14532d', '#16a34a', '#4ade80');
+    pRect(ctx, cx + 5, cy + ch - 2, cw - 4, 9, '#090503', 0.44);
+    // Heavy dark slate-steel cabinet casing with riveted brass corners
+    bevelRect(ctx, cx, cy, cw, ch, '#334155', '#0f172a');
+    rect(ctx, cx + 4, cy + 4, cw - 8, ch - 8, '#1e293b');
+    // Polished oak top counter slab on archive cabinet
+    drawWoodPanel(ctx, cx - 4, cy - 6, cw + 8, 10, '#6b3c1c', '#1e0d05', false);
+    rect(ctx, cx - 2, cy - 5, cw + 4, 2, '#b57445');
 
-  // Sturdy slightly arching fibrous sunflower stem
-  drawPixelLine(ctx, cx, potY - 1, cx + sway, topY, '#0c2b16', 5);
-  drawPixelLine(ctx, cx, potY - 1, cx + sway, topY, '#15803d', 3);
-  drawPixelLine(ctx, cx - 1, potY - 2, cx - 1 + sway, topY, '#4ade80', 1);
-  // Broad mid-stem heart leaves
-  drawSculptedLeaf(ctx, cx - 2 + Math.floor(sway * 0.4), potY - 18, -1, 12, '#14532d', '#22c55e', '#86efac');
-  drawSculptedLeaf(ctx, cx + 2 + Math.floor(sway * 0.5), potY - 24, 1, 12, '#14532d', '#22c55e', '#86efac');
+    // 2 Columns × 3 Steel Archive Drawers with brass index-card frames & handles
+    const colW = Math.floor((cw - 18) / 2);
+    for (let col = 0; col < 2; col++) {
+      const dx0 = cx + 6 + col * (colW + 6);
+      for (let row = 0; row < 3; row++) {
+        const dy0 = cy + 8 + row * 33;
+        bevelRect(ctx, dx0, dy0, colW, 29, '#475569', '#0f172a');
+        rect(ctx, dx0 + 3, dy0 + 3, colW - 6, 23, '#334155');
+        // Brass index label holder
+        rect(ctx, dx0 + colW / 2 - 14, dy0 + 5, 28, 8, '#ca8a04');
+        rect(ctx, dx0 + colW / 2 - 12, dy0 + 6, 24, 6, '#fef3c7');
+        rect(ctx, dx0 + colW / 2 - 9, dy0 + 8, 18, 2, '#64748b');
+        // Brass drawer pull
+        rect(ctx, dx0 + colW / 2 - 10, dy0 + 17, 20, 5, '#78350f');
+        rect(ctx, dx0 + colW / 2 - 9, dy0 + 18, 18, 3, '#eab308');
+      }
+    }
 
-  if (bloom <= 0) return;
+    // Iconic Bright Yellow Paper Talisman Seal ("K404 档案") pasted diagonally across left drawers!
+    drawPixelLine(ctx, cx + 10, cy + 16, cx + 88, cy + 56, '#713f12', 14);
+    drawPixelLine(ctx, cx + 10, cy + 16, cx + 88, cy + 56, '#facc15', 11);
+    drawPixelLine(ctx, cx + 10, cy + 16, cx + 88, cy + 56, '#fef08a', 3);
+    // Crimson seal glyphs & wax stamp dot
+    for (let gi = 0; gi < 5; gi++) {
+      const gx = cx + 22 + gi * 13;
+      const gy = cy + 22 + Math.round(gi * 6.5);
+      rect(ctx, gx, gy, 5, 2, '#dc2626');
+      rect(ctx, gx + 1, gy + 2, 2, 4, '#dc2626');
+    }
+    drawPixelEllipse(ctx, cx + 48, cy + 36, 6, 6, '#b91c1c');
+    px(ctx, cx + 46, cy + 34, '#fca5a5');
 
-  // Secondary companion sunflower bud/blossom on side branch!
-  if (bloom >= 2) {
-    const sx = cx + 14 + Math.floor(sway * 0.6);
-    const sy = potY - Math.round(stemH * 0.68);
-    drawPixelLine(ctx, cx + 1, potY - 15, sx, sy, '#14532d', 3);
-    drawPixelLine(ctx, cx + 1, potY - 15, sx, sy, '#22c55e', 1);
-    drawSunflowerHead(ctx, sx, sy - 4, bloom >= 3 ? 7 : 6, 4);
+    // Crisp "K404 档案" badge on lower-right drawer
+    drawOrnatePlaque(ctx, cx + colW + 16, cy + 74, colW - 10, 22, 'K404 档案', {
+      frameCol: '#7f1d1d',
+      fillCol: '#fef08a',
+      inlayCol: '#dc2626',
+      textCol: '#7f1d1d',
+      font: 'bold 12px "Microsoft YaHei", sans-serif',
+    });
+
+    // --- ON TOP OF CABINET: Glowing Brass Celestial Desk Globe + Red-Sealed Dossiers + Anomaly Vial ---
+    // 1. Glowing Brass Celestial Desk Globe (left)
+    {
+      const glx = cx + 34;
+      const gly = cy - 26;
+      const gPulse = 0.78 + 0.22 * Math.sin(timeMs / 540);
+      drawPixelEllipse(ctx, glx, gly, 20, 18, '#38bdf8', 0.16 * gPulse);
+      // Brass stand & semi-circular meridian arc
+      bevelRect(ctx, glx - 10, cy - 10, 20, 5, '#b45309', '#451a03');
+      rect(ctx, glx - 2, cy - 16, 4, 8, '#eab308');
+      drawPixelEllipse(ctx, glx, gly, 15, 15, '#ca8a04');
+      drawPixelEllipse(ctx, glx, gly, 13, 13, '#1e3a8a');
+      drawPixelEllipse(ctx, glx - 2, gly - 2, 10, 10, '#0284c7');
+      // Golden latitude/longitude constellation lines on globe
+      rect(ctx, glx - 11, gly, 22, 1, '#fde047');
+      rect(ctx, glx - 1, gly - 11, 2, 22, '#fde047');
+      px(ctx, glx - 5, gly - 5, '#ffffff');
+      px(ctx, glx + 5, gly + 4, '#fef08a');
+    }
+    // 2. Stacked Classified K404 Manila Dossiers with Crimson Wax Seal (center)
+    {
+      const fx = cx + 74;
+      const fy = cy - 20;
+      bevelRect(ctx, fx, fy + 6, 54, 9, '#d6b478', '#451a03');
+      bevelRect(ctx, fx + 4, fy, 50, 8, '#fde68a', '#78350f');
+      rect(ctx, fx + 10, fy + 2, 22, 2, '#92400e');
+      drawPixelEllipse(ctx, fx + 42, fy + 4, 4, 4, '#dc2626');
+    }
+    // 3. Glowing Violet Anomaly Specimen Vial (right)
+    {
+      const vx = cx + 144;
+      const vy = cy - 28;
+      const vPulse = 0.65 + 0.35 * Math.sin(timeMs / 340);
+      drawPixelEllipse(ctx, vx + 7, vy + 12, 12, 12, '#c084fc', 0.2 * vPulse);
+      rect(ctx, vx + 3, vy, 8, 4, '#92400e'); // Cork stopper
+      bevelRect(ctx, vx, vy + 4, 14, 18, '#e0f2fe', '#334155');
+      rect(ctx, vx + 2, vy + 9, 10, 11, '#a855f7');
+      rect(ctx, vx + 3, vy + 10, 4, 8, '#e879f9');
+      px(ctx, vx + 4, vy + 12, '#ffffff');
+    }
   }
-
-  // Primary sunflower head (already sculpted with pointed golden crown petals at bloom === 1!)
-  const petR = bloom === 1 ? 8 : bloom === 2 ? 11 : 13;
-  const diskR = bloom === 1 ? 5 : bloom === 2 ? 7 : 8;
-  drawSunflowerHead(ctx, cx + sway, topY - 7, petR, diskR);
 }
 
 /**
- * Cupped multi-petal blush-rose & cream botanical tulip goblet.
+ * Landmark 5 (Far-Right x=1010..1224, y=168..520):
+ * 🍵 星夜观星茶座与天象古籍架 (Celestial Ancient Bookcase + Star-Map Tea Desk + Brass Armillary Lamp + Velvet Armchair)
  */
-function drawTulipCup(
+function drawStarTeaAndBookcase(
   ctx: CanvasRenderingContext2D,
-  bx: number,
-  by: number,
-  w: number,
-  h: number,
-  mainCol: string,
-  hiCol: string,
-  outCol: string
+  timeMs: number
 ): void {
-  const hw = Math.floor(w / 2);
-  // Rounded goblet base + dark 1px botanical outline
-  drawPixelEllipse(ctx, bx, by - Math.floor(h * 0.42), hw, Math.floor(h * 0.52), outCol);
-  drawPixelEllipse(ctx, bx, by - Math.floor(h * 0.42), Math.max(2, hw - 1), Math.max(2, Math.floor(h * 0.52) - 1), shadeHex(mainCol, -0.18));
-  // Left & right sculpted overlapping wing petals
-  for (let row = 0; row < h - 3; row++) {
-    const t = row / Math.max(1, h - 3);
-    const spread = Math.round(hw * (0.62 + 0.38 * Math.sin(t * Math.PI * 0.85)));
-    rect(ctx, bx - spread, by - h + row, 4, 1, outCol);
-    rect(ctx, bx - spread + 1, by - h + row, 2, 1, mainCol);
-    rect(ctx, bx + spread - 4, by - h + row, 4, 1, outCol);
-    rect(ctx, bx + spread - 3, by - h + row, 2, 1, shadeHex(mainCol, -0.12));
-  }
-  // Center front cupped petal with warm creamy blush highlight & sunlit specular streak!
-  const cw = Math.max(6, Math.round(w * 0.52));
-  const chw = Math.floor(cw / 2);
-  for (let row = 0; row < h; row++) {
-    const t = row / Math.max(1, h - 1);
-    const curW = Math.max(3, Math.round(cw * Math.sin(Math.min(1, t * 0.85 + 0.15) * Math.PI * 0.82)));
-    const x0 = bx - Math.floor(curW / 2);
-    rect(ctx, x0 - 1, by - h - 1 + row, curW + 2, 1, outCol);
-    rect(ctx, x0, by - h - 1 + row, curW, 1, row > h - 4 ? '#fef08a' : mainCol);
-    if (curW >= 4 && row < h - 3) {
-      rect(ctx, x0 + 1, by - h - 1 + row, Math.max(1, chw - 1), 1, hiCol);
+  // --- PART A: Back-Right Tall Celestial Ancient Bookcase (x=1016..1218, y=168..398) ---
+  {
+    const bx = 1016;
+    const by = 168;
+    const bw = 202;
+    const bh = 230;
+    pRect(ctx, bx + 5, by + bh - 4, bw - 4, 10, '#090503', 0.42);
+    drawWoodPanel(ctx, bx, by, bw, bh, '#4a2310', '#1c0d05', true);
+    bevelRect(ctx, bx - 6, by, bw + 12, 12, '#6b3c1c', '#1c0d05');
+    rect(ctx, bx - 4, by + 10, bw + 8, 2, '#ca8a04');
+
+    // 4 Richly Packed Astronomical Shelves
+    const shelfBookCols = [
+      '#991b1b', '#1e3a8a', '#065f46', '#581c87', '#92400e', '#1e40af', '#7f1d1d', '#0f766e',
+    ] as const;
+    for (let row = 0; row < 4; row++) {
+      const sy = by + 18 + row * 50;
+      rect(ctx, bx + 10, sy, bw - 20, 44, '#241006');
+      // Shelf plank
+      bevelRect(ctx, bx + 8, sy + 42, bw - 16, 7, '#6b3c1c', '#1c0d05');
+
+      if (row === 0 || row === 2) {
+        // Packed rows of gilded leather star-atlases & astronomy tomes
+        let curX = bx + 14;
+        let idx = row * 7;
+        while (curX < bx + bw - 24) {
+          const bookW = 10 + (idx % 3) * 3;
+          const bookH = 30 + (idx % 4) * 3;
+          const col = shelfBookCols[idx % shelfBookCols.length];
+          bevelRect(ctx, curX, sy + 42 - bookH, bookW, bookH, col, '#140804');
+          // Gilded spine bands & tiny star emblem
+          rect(ctx, curX + 2, sy + 42 - bookH + 5, bookW - 4, 2, '#eab308');
+          rect(ctx, curX + 2, sy + 42 - 8, bookW - 4, 2, '#eab308');
+          px(ctx, curX + Math.floor(bookW / 2), sy + 42 - Math.floor(bookH / 2), '#fef08a');
+          curX += bookW + 2;
+          idx++;
+        }
+      } else if (row === 1) {
+        // Left: Rolled Star-Chart Parchment Scrolls tied with crimson ribbon
+        for (let sc = 0; sc < 3; sc++) {
+          const sx0 = bx + 16 + sc * 20;
+          bevelRect(ctx, sx0, sy + 14, 16, 28, '#fef3c7', '#78350f');
+          rect(ctx, sx0 + 2, sy + 24, 12, 4, '#dc2626');
+          rect(ctx, sx0 + 4, sy + 16, 8, 2, '#d4a373');
+        }
+        // Center: Gleaming Brass Sextant & Golden Hourglass
+        const hx = bx + 96;
+        rect(ctx, hx, sy + 10, 18, 4, '#ca8a04');
+        rect(ctx, hx, sy + 38, 18, 4, '#ca8a04');
+        rect(ctx, hx + 2, sy + 14, 2, 24, '#eab308');
+        rect(ctx, hx + 14, sy + 14, 2, 24, '#eab308');
+        rect(ctx, hx + 5, sy + 15, 8, 9, '#bae6fd');
+        rect(ctx, hx + 7, sy + 24, 4, 4, '#fef08a');
+        rect(ctx, hx + 5, sy + 28, 8, 9, '#facc15');
+        // Right: Glowing Bottle of Captured Starlight!
+        const lx = bx + 142;
+        const lPulse = 0.72 + 0.28 * Math.sin(timeMs / 410 + 0.7);
+        drawPixelEllipse(ctx, lx + 12, sy + 26, 18, 15, '#fde047', 0.18 * lPulse);
+        rect(ctx, lx + 8, sy + 10, 8, 5, '#92400e');
+        bevelRect(ctx, lx + 3, sy + 15, 18, 26, '#e0f2fe', '#334155');
+        rect(ctx, lx + 5, sy + 20, 14, 19, '#1e1b4b');
+        drawSparkle4(ctx, lx + 12, sy + 29, 4, '#facc15', '#ffffff', lPulse);
+        px(ctx, lx + 8, sy + 24, '#7dd3fc');
+        px(ctx, lx + 16, sy + 34, '#fde047');
+      } else {
+        // Bottom shelf: Heavy horizontal star-atlas folio stacks & brass telescope case
+        bevelRect(ctx, bx + 16, sy + 28, 66, 14, '#1e3a8a', '#0f172a');
+        rect(ctx, bx + 20, sy + 32, 58, 2, '#eab308');
+        bevelRect(ctx, bx + 20, sy + 16, 58, 12, '#7f1d1d', '#2a0505');
+        rect(ctx, bx + 24, sy + 20, 50, 2, '#fef08a');
+        bevelRect(ctx, bx + 96, sy + 16, 84, 26, '#5c2d16', '#1c0d05');
+        rect(ctx, bx + 104, sy + 24, 68, 4, '#ca8a04');
+        rect(ctx, bx + 134, sy + 21, 10, 10, '#eab308');
+      }
     }
   }
-  rect(ctx, bx - 1, by - h, 2, 3, '#ffffff');
-}
 
-function drawTulipFlower(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  potY: number,
-  bloom: number,
-  sway: number
-): void {
-  const stemH = 26 + bloom * 15;
-  const topY = potY - stemH;
+  // --- PART B: Foreground-Right Cozy Stargazing Tea Desk & Plush Velvet Armchair ---
+  {
+    const tx = 1014;
+    const ty = 426;
+    const tw = 128;
 
-  // Sweeping curved arching sword-shaped tulip leaves emerging organically from pot soil!
-  const leafCurves: readonly [number, number, number][] = [
-    [-1, 15, 28],
-    [1, 16, 25],
-    [-1, 10, 20],
-    [1, 10, 18],
-  ];
-  for (const [dir, reachX, reachH] of leafCurves) {
-    let lx0 = cx + dir * 2;
-    let ly0 = potY;
-    for (let s = 1; s <= 5; s++) {
-      const t = s / 5;
-      const nx = cx + dir * Math.round(2 + reachX * Math.sin(t * Math.PI * 0.65) + sway * t * 0.4);
-      const ny = potY - Math.round(reachH * t);
-      const thick = Math.max(2, 5 - Math.floor(t * 3));
-      drawPixelLine(ctx, lx0, ly0, nx, ny, '#14532d', thick + 1);
-      drawPixelLine(ctx, lx0, ly0, nx, ny, dir < 0 ? '#22c55e' : '#16a34a', thick - 1);
-      drawPixelLine(ctx, lx0, ly0 - 1, nx, ny - 1, '#86efac', 1);
-      lx0 = nx;
-      ly0 = ny;
+    // Ground shadows under star-tea desk & velvet armchair
+    drawPixelEllipse(ctx, tx + tw / 2, ty + 88, 66, 10, '#090503', 0.42);
+    drawPixelEllipse(ctx, 1184, 514, 38, 11, '#090503', 0.42);
+
+    // Carved Walnut Star-Map Tea Desk Legs & Brass Stretcher
+    for (const lx of [tx + 10, tx + tw - 18]) {
+      drawWoodPanel(ctx, lx, ty + 36, 9, 50, '#4a2310', '#1c0d05', true);
+      rect(ctx, lx + 1, ty + 80, 7, 6, '#ca8a04'); // Brass foot cap
+    }
+    rect(ctx, tx + 18, ty + 70, tw - 36, 4, '#ca8a04');
+
+    // Carved Star-Map Tabletop + Inlaid Indigo-Gold Celestial Runner
+    drawWoodPanel(ctx, tx, ty, tw, 44, '#5c2d16', '#1e0d05', false);
+    rect(ctx, tx + 3, ty + 3, tw - 6, 3, '#a6683c');
+    // Midnight-indigo star-map runner draped across center
+    rect(ctx, tx + 22, ty + 4, tw - 44, 42, '#1e1b4b');
+    rect(ctx, tx + 24, ty + 4, 2, 42, '#eab308');
+    rect(ctx, tx + tw - 26, ty + 4, 2, 42, '#eab308');
+    rect(ctx, tx + 24, ty + 42, tw - 48, 4, '#ca8a04');
+    // Tiny embroidered gold stars on runner
+    px(ctx, tx + 44, ty + 14, '#fef08a');
+    px(ctx, tx + 78, ty + 28, '#fef08a');
+    px(ctx, tx + 60, ty + 38, '#fde047');
+
+    // 1. Brass Celestial Armillary Table Lamp (left corner of desk)
+    {
+      const lx = tx + 20;
+      const ly = ty - 20;
+      const lampPulse = 0.85 + 0.15 * Math.sin(timeMs / 440);
+      drawPixelEllipse(ctx, lx, ly + 8, 30, 22, '#f59e0b', 0.14 * lampPulse);
+      drawPixelEllipse(ctx, lx, ly + 8, 18, 14, '#fef08a', 0.22 * lampPulse);
+      bevelRect(ctx, lx - 9, ty + 6, 18, 6, '#b45309', '#451a03');
+      rect(ctx, lx - 2, ly + 18, 4, 12, '#ca8a04');
+      // Concentric glowing brass armillary lamp shade
+      drawPixelEllipse(ctx, lx, ly + 8, 12, 11, '#b45309');
+      drawPixelEllipse(ctx, lx, ly + 8, 10, 9, '#f59e0b');
+      drawPixelEllipse(ctx, lx, ly + 8, 7, 7, '#fef08a');
+      rect(ctx, lx - 2, ly + 5, 4, 5, '#ffffff');
+      rect(ctx, lx - 12, ly + 7, 24, 2, '#ca8a04');
+    }
+
+    // 2. Glowing Midnight-Porcelain Star-Tea Pot & Twin Gold-Rim Teacups
+    {
+      const px0 = tx + 52;
+      const py0 = ty - 4;
+      // Curved spout & handle
+      drawPixelLine(ctx, px0 + 6, py0 + 20, px0 - 3, py0 + 10, '#0f172a', 5);
+      drawPixelLine(ctx, px0 + 6, py0 + 19, px0 - 2, py0 + 10, '#312e81', 3);
+      rect(ctx, px0 - 4, py0 + 8, 4, 2, '#facc15');
+      rect(ctx, px0 + 28, py0 + 10, 8, 14, '#0f172a');
+      rect(ctx, px0 + 29, py0 + 11, 6, 12, '#4338ca');
+      rect(ctx, px0 + 29, py0 + 13, 4, 8, '#1e1b4b');
+      // Midnight-blue porcelain belly with gilded star motifs
+      drawPixelEllipse(ctx, px0 + 17, py0 + 18, 13, 12, '#0f172a');
+      drawPixelEllipse(ctx, px0 + 17, py0 + 18, 11, 10, '#1e1b4b');
+      drawPixelEllipse(ctx, px0 + 15, py0 + 16, 8, 7, '#312e81');
+      rect(ctx, px0 + 10, py0 + 12, 4, 3, '#818cf8');
+      px(ctx, px0 + 17, py0 + 18, '#fef08a');
+      px(ctx, px0 + 21, py0 + 15, '#fde047');
+      px(ctx, px0 + 13, py0 + 21, '#7dd3fc');
+      // Gold lid & finial
+      drawPixelEllipse(ctx, px0 + 17, py0 + 7, 8, 3, '#ca8a04');
+      rect(ctx, px0 + 15, py0 + 2, 4, 4, '#fef08a');
+
+      // Continuous gentle rising star-tea pixel steam wisps!
+      for (let st = 0; st < 3; st++) {
+        const rise = (timeMs * 0.018 + st * 11) % 32;
+        const sx = px0 - 2 + Math.sin(timeMs / 380 + st * 2.0) * 3.5;
+        const sy = py0 + 6 - rise;
+        pRect(ctx, sx, sy, st === 0 ? 3 : 2, st === 0 ? 3 : 2, st === 1 ? '#fef08a' : '#e0f2fe', (1 - rise / 32) * 0.8);
+      }
+
+      // Twin Gold-Rim Teacups with glowing honey-starlight tea
+      for (const [cx0, cy0] of [[tx + 36, ty + 24], [tx + 96, ty + 20]] as const) {
+        drawPixelEllipse(ctx, cx0 + 8, cy0 + 11, 11, 4, '#ca8a04');
+        drawPixelEllipse(ctx, cx0 + 8, cy0 + 10, 10, 3, '#e0e7ff');
+        bevelRect(ctx, cx0 + 2, cy0 + 1, 12, 10, '#312e81', '#0f172a');
+        rect(ctx, cx0 + 3, cy0 + 2, 10, 2, '#facc15'); // Glowing star-tea surface
+        px(ctx, cx0 + 5, cy0 + 2, '#ffffff');
+        rect(ctx, cx0 + 14, cy0 + 3, 4, 5, '#ca8a04');
+      }
+    }
+
+    // 3. Plush Winged Midnight-Velvet Observatory Armchair (far-right x=1146..1222, y=406..518)
+    {
+      const ax = 1146;
+      const ay = 408;
+      // Mahogany claw legs
+      rect(ctx, ax + 10, ay + 84, 8, 22, '#3b1e0a');
+      rect(ctx, ax + 56, ay + 84, 8, 22, '#3b1e0a');
+      // Winged midnight-indigo velvet high backrest
+      bevelRect(ctx, ax + 12, ay, 56, 66, '#312e81', '#0f0e29');
+      rect(ctx, ax + 16, ay + 4, 48, 56, '#1e1b4b');
+      // Brass upholstery stud trim along wings
+      for (let sy = ay + 8; sy < ay + 54; sy += 9) {
+        px(ctx, ax + 14, sy, '#facc15');
+        px(ctx, ax + 64, sy, '#facc15');
+      }
+      // Tufted golden diamond buttons on chair back
+      px(ctx, ax + 30, ay + 20, '#eab308');
+      px(ctx, ax + 50, ay + 20, '#eab308');
+      px(ctx, ax + 40, ay + 34, '#eab308');
+      // Rolled padded armrests
+      bevelRect(ctx, ax + 2, ay + 44, 16, 40, '#312e81', '#0f0e29');
+      bevelRect(ctx, ax + 60, ay + 44, 16, 40, '#312e81', '#0f0e29');
+      // Plump golden-piped velvet seat cushion + embroidered crescent pillow
+      bevelRect(ctx, ax + 14, ay + 58, 50, 26, '#3730a3', '#0f0e29');
+      rect(ctx, ax + 16, ay + 60, 46, 3, '#eab308');
+      // Embroidered crescent-moon throw cushion resting on seat
+      bevelRect(ctx, ax + 26, ay + 42, 24, 20, '#fef3c7', '#78350f');
+      drawPixelEllipse(ctx, ax + 38, ay + 52, 5, 5, '#eab308');
+      drawPixelEllipse(ctx, ax + 40, ay + 50, 4, 4, '#fef3c7');
     }
   }
-
-  // Flanking companion tulip stems & cupped blooms (2 tulips at bloom === 1, lush trio at bloom >= 2!)
-  if (bloom >= 1) {
-    const lx = cx - 10 + Math.floor(sway * 0.7);
-    const ly = potY - Math.round(stemH * 0.78);
-    drawPixelLine(ctx, cx - 2, potY - 1, lx, ly, '#14532d', 3);
-    drawPixelLine(ctx, cx - 2, potY - 1, lx, ly, '#22c55e', 1);
-    drawTulipCup(ctx, lx, ly, bloom >= 2 ? 12 : 10, bloom >= 2 ? 14 : 12, '#fb7185', '#ffe4e6', '#881337');
-  }
-  if (bloom >= 2) {
-    const rx = cx + 11 + Math.floor(sway * 0.75);
-    const ry = potY - Math.round(stemH * 0.84);
-    drawPixelLine(ctx, cx + 2, potY - 1, rx, ry, '#14532d', 3);
-    drawPixelLine(ctx, cx + 2, potY - 1, rx, ry, '#22c55e', 1);
-    drawTulipCup(ctx, rx, ry, 12, 14, '#f472b6', '#fce7f3', '#831843');
-  }
-
-  // Primary tall slender tulip stem + sculpted goblet tulip blossom
-  drawPixelLine(ctx, cx, potY - 1, cx + sway, topY, '#14532d', 3);
-  drawPixelLine(ctx, cx, potY - 1, cx + sway, topY, '#22c55e', 2);
-  drawPixelLine(ctx, cx + 1, potY - 1, cx + 1 + sway, topY, '#bbf7d0', 1);
-  if (bloom <= 0) return;
-
-  const tw = bloom === 1 ? 13 : bloom === 2 ? 16 : 18;
-  const th = bloom === 1 ? 16 : bloom === 2 ? 19 : 21;
-  drawTulipCup(ctx, cx + sway, topY, tw, th, '#ec4899', '#fbcfe8', '#831843');
-}
-
-/**
- * Billowing cloud of individual 4-petal azure/periwinkle/lavender hydrangea florets!
- */
-function drawHydrangeaCluster(
-  ctx: CanvasRenderingContext2D,
-  bx: number,
-  by: number,
-  rad: number,
-  scale: number
-): void {
-  drawPixelEllipse(ctx, bx, by, rad + 1, rad, '#0c4a6e');
-  drawPixelEllipse(ctx, bx, by, rad - 1, Math.max(3, rad - 2), '#0369a1');
-  const florets: readonly (readonly [number, number, string, string])[] = [
-    [-9, -8, '#7dd3fc', '#e0f2fe'], [-2, -11, '#bae6fd', '#ffffff'], [6, -9, '#818cf8', '#e0e7ff'],
-    [-11, -2, '#38bdf8', '#bae6fd'], [-5, -5, '#e0f2fe', '#ffffff'], [2, -5, '#7dd3fc', '#e0f2fe'], [9, -3, '#a5b4fc', '#e0e7ff'],
-    [-8, 4, '#818cf8', '#c7d2fe'], [-2, 2, '#38bdf8', '#bae6fd'], [5, 3, '#c4b5fd', '#f3e8ff'],
-    [-1, -8, '#38bdf8', '#e0f2fe'], [6, -6, '#bae6fd', '#ffffff'], [-6, -1, '#c4b5fd', '#f3e8ff'], [2, 0, '#e0f2fe', '#ffffff'],
-    [-5, 6, '#38bdf8', '#7dd3fc'], [3, 6, '#818cf8', '#c7d2fe'],
-  ];
-  for (const [ox, oy, col, hi] of florets) {
-    const fx = bx + Math.round(ox * scale);
-    const fy = by + Math.round(oy * scale);
-    // Crisp 4-petal floret cross with 1px dark cleft & sunlit upper petal + golden center!
-    rect(ctx, fx - 3, fy - 1, 7, 3, '#0c4a6e');
-    rect(ctx, fx - 1, fy - 3, 3, 7, '#0c4a6e');
-    rect(ctx, fx - 2, fy - 1, 5, 2, col);
-    rect(ctx, fx - 1, fy - 2, 2, 5, col);
-    px(ctx, fx - 1, fy - 2, hi);
-    px(ctx, fx - 2, fy - 1, hi);
-    px(ctx, fx, fy, '#fef08a');
-  }
-}
-
-function drawHydrangeaFlower(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  potY: number,
-  bloom: number,
-  sway: number
-): void {
-  const stemH = 24 + bloom * 14;
-  const topY = potY - stemH;
-
-  // Lush broad serrated hydrangea leaves spilling over terracotta rim
-  drawSculptedLeaf(ctx, cx - 2, potY - 4, -1, 14, '#14532d', '#15803d', '#4ade80');
-  drawSculptedLeaf(ctx, cx + 2, potY - 4, 1, 14, '#14532d', '#16a34a', '#4ade80');
-
-  // Woody branched hydrangea stems
-  drawPixelLine(ctx, cx, potY - 1, cx + sway, topY, '#0c2b16', 4);
-  drawPixelLine(ctx, cx, potY - 1, cx + sway, topY, '#15803d', 2);
-  drawPixelLine(ctx, cx - 1, potY - 2, cx - 1 + sway, topY, '#4ade80', 1);
-  drawSculptedLeaf(ctx, cx - 2 + Math.floor(sway * 0.4), potY - 16, -1, 11, '#14532d', '#16a34a', '#4ade80');
-  drawSculptedLeaf(ctx, cx + 2 + Math.floor(sway * 0.4), potY - 17, 1, 11, '#14532d', '#16a34a', '#4ade80');
-
-  if (bloom <= 0) return;
-
-  // Secondary companion hydrangea dome (bloom >= 2)
-  if (bloom >= 2) {
-    const sx = cx - 11 + Math.floor(sway * 0.7);
-    const sy = topY + 6;
-    drawPixelLine(ctx, cx - 1, potY - 12, sx, sy, '#14532d', 2);
-    drawHydrangeaCluster(ctx, sx, sy - 4, bloom >= 3 ? 11 : 9, bloom >= 3 ? 0.74 : 0.62);
-  }
-  if (bloom >= 3) {
-    const rx = cx + 12 + Math.floor(sway * 0.7);
-    const ry = topY + 7;
-    drawPixelLine(ctx, cx + 1, potY - 12, rx, ry, '#14532d', 2);
-    drawHydrangeaCluster(ctx, rx, ry - 4, 10, 0.68);
-  }
-
-  // Primary billowing hydrangea cluster (already rich 4-petal floret bouquet at bloom === 1!)
-  const rad = bloom === 1 ? 11 : bloom === 2 ? 14 : 16;
-  const sc = bloom === 1 ? 0.72 : bloom === 2 ? 0.94 : 1.08;
-  drawHydrangeaCluster(ctx, cx + sway, topY - 8, rad, sc);
 }
 
 export function drawHiResSunroomScene(
   ctx: CanvasRenderingContext2D,
   winSky: { s1: string; s2: string },
   skyMode: 'day' | 'sunset' | 'night',
-  flowerBloom: number,
+  _flowerBloom: number,
   timeMs: number
 ): void {
   ctx.save();
@@ -2826,693 +3402,365 @@ export function drawHiResSunroomScene(
   ctx.imageSmoothingEnabled = false;
 
   // -------------------------------------------------------------------------
-  // 4A. Conservatory Sky & Tall Arched White-Iron Glass Panes (y=0..300)
+  // 4A. Live Observatory Dome Sky & Arched Brass-and-Mahogany Vault (y=0..286)
   // -------------------------------------------------------------------------
-  rect(ctx, 0, 0, HIRES_W, 148, winSky.s1);
-  // Crisp 4x4 Bayer dither transition band (y=148..244)
-  for (let dy = 0; dy < 96; dy += 2) {
-    const ratio = dy / 96;
+  const skyTop = skyMode === 'night' ? '#05091a' : skyMode === 'sunset' ? '#311552' : winSky.s1;
+  const skyMid = skyMode === 'night' ? '#11193b' : skyMode === 'sunset' ? '#9d365c' : winSky.s2;
+  const skyBot = skyMode === 'night' ? '#1e1b4b' : skyMode === 'sunset' ? '#f59e0b' : '#dbeafe';
+
+  rect(ctx, 0, 0, HIRES_W, 112, skyTop);
+  // Crisp 4x4 Bayer dither transition band 1 (y=112..204)
+  for (let dy = 0; dy < 92; dy += 2) {
+    const ratio = dy / 92;
     for (let dx = 0; dx < HIRES_W; dx += 4) {
       const th = BAYER4[(dy >> 1) & 3][(dx >> 2) & 3] / 16;
-      ctx.fillStyle = ratio > th ? winSky.s2 : winSky.s1;
-      ctx.fillRect(dx, 148 + dy, 4, 2);
+      ctx.fillStyle = ratio > th ? skyMid : skyTop;
+      ctx.fillRect(dx, 112 + dy, 4, 2);
     }
   }
-  rect(ctx, 0, 244, HIRES_W, 56, winSky.s2);
+  // Crisp 4x4 Bayer dither transition band 2 (y=204..286)
+  for (let dy = 0; dy < 82; dy += 2) {
+    const ratio = dy / 82;
+    for (let dx = 0; dx < HIRES_W; dx += 4) {
+      const th = BAYER4[(dy >> 1) & 3][(dx >> 2) & 3] / 16;
+      ctx.fillStyle = ratio > th ? skyBot : skyMid;
+      ctx.fillRect(dx, 204 + dy, 4, 2);
+    }
+  }
 
-  // Sky celestial / cloud details visible through glass
+  // Live Celestial Sky Details visible through the Grand Glass Dome
   if (skyMode === 'day' || skyMode === 'sunset') {
-    const cTint = skyMode === 'day' ? '#f1f5f9' : '#fed7aa';
-    const cSh = skyMode === 'day' ? '#cbd5e1' : '#fb923c';
-    const c1x = ((timeMs * 0.015) % (HIRES_W + 240)) - 120;
-    const c2x = (((timeMs * 0.011) + 640) % (HIRES_W + 240)) - 120;
-    drawConservatoryCloud(ctx, c1x, 86, 1.0, cTint, cSh);
-    drawConservatoryCloud(ctx, c2x, 118, 0.8, cTint, cSh);
+    const cTint = skyMode === 'day' ? '#f8fafc' : '#fed7aa';
+    const cSh = skyMode === 'day' ? '#cbd5e1' : '#fb7185';
+    // Sun glow disk peeking through upper-right dome
+    if (skyMode === 'day') {
+      drawPixelEllipse(ctx, 1084, 72, 42, 42, '#fef08a', 0.22);
+      drawPixelEllipse(ctx, 1084, 72, 24, 24, '#fef9c3', 0.45);
+      drawPixelEllipse(ctx, 1084, 72, 14, 14, '#ffffff', 0.85);
+    } else {
+      drawPixelEllipse(ctx, 640, 178, 92, 44, '#fb923c', 0.2);
+      drawPixelEllipse(ctx, 640, 186, 52, 26, '#fde047', 0.32);
+      // Early twilight stars twinkling at top of sunset dome
+      for (let i = 0; i < 12; i++) {
+        const [sx, sy, ph] = OBSERVATORY_NIGHT_STARS[i];
+        const tw = 0.25 + 0.55 * Math.sin(timeMs / 520 + ph);
+        pRect(ctx, sx, sy, 2, 2, '#fef9c3', tw);
+      }
+    }
+    const c1x = ((timeMs * 0.014) % (HIRES_W + 260)) - 130;
+    const c2x = (((timeMs * 0.01) + 640) % (HIRES_W + 260)) - 130;
+    drawObservatoryCloud(ctx, c1x, 82, 1.05, cTint, cSh);
+    drawObservatoryCloud(ctx, c2x, 124, 0.82, cTint, cSh);
   } else {
-    // Twinkling stars & crescent moon at night
-    drawPixelEllipse(ctx, 1084, 72, 16, 16, '#fef08a');
-    drawPixelEllipse(ctx, 1092, 66, 13, 13, winSky.s1);
-    for (const [sx, sy, ph] of SUNROOM_NIGHT_STARS) {
-      const tw = 0.35 + 0.65 * Math.sin(timeMs / 450 + ph);
-      if (tw > 0.78) {
+    // DEEP INDIGO MILKY WAY BAND across the observatory dome
+    for (const [mx, my, mrx, mry, mcol] of OBSERVATORY_MILKY_WAY_PUFFS) {
+      drawPixelEllipse(ctx, mx, my, mrx, mry, mcol, 0.14);
+      drawPixelEllipse(ctx, mx + 12, my - 4, Math.round(mrx * 0.55), Math.round(mry * 0.55), '#e0e7ff', 0.07);
+    }
+    // Luminous Crescent Moon with layered pixel halo
+    drawPixelEllipse(ctx, 1094, 76, 36, 36, '#fef08a', 0.09);
+    drawPixelEllipse(ctx, 1094, 76, 24, 24, '#fef9c3', 0.18);
+    drawPixelEllipse(ctx, 1094, 76, 16, 16, '#fef08a');
+    drawPixelEllipse(ctx, 1102, 70, 13, 13, skyTop);
+
+    // 3 Glowing Constellation Patterns with fine star-chart lines & sparkling nodes
+    for (const poly of OBSERVATORY_CONSTELLATIONS) {
+      for (let i = 0; i < poly.length - 1; i++) {
+        const [x0, y0] = poly[i];
+        const [x1, y1] = poly[i + 1];
+        const steps = 18;
+        for (let s = 1; s < steps; s += 2) {
+          const lx = Math.round(x0 + ((x1 - x0) * s) / steps);
+          const ly = Math.round(y0 + ((y1 - y0) * s) / steps);
+          pRect(ctx, lx, ly, 2, 1, '#93c5fd', 0.34);
+        }
+      }
+      for (let i = 0; i < poly.length; i++) {
+        const [sx, sy] = poly[i];
+        const tw = 0.6 + 0.4 * Math.sin(timeMs / 460 + sx * 0.05);
+        drawSparkle4(ctx, sx, sy, 3, '#bae6fd', '#ffffff', tw);
+      }
+    }
+
+    // Dense twinkling background starfield
+    for (const [sx, sy, ph] of OBSERVATORY_NIGHT_STARS) {
+      const tw = 0.35 + 0.65 * Math.sin(timeMs / 430 + ph);
+      if (tw > 0.8) {
         drawSparkle4(ctx, sx, sy, 3, '#fef08a', '#ffffff', tw);
       } else {
         pRect(ctx, sx, sy, 2, 2, '#e0f2fe', tw);
       }
     }
-  }
 
-  // Diagonal glass reflection sheen bands across bays
-  const glassSheenA = skyMode === 'night' ? 0.05 : 0.12;
-  for (let bay = 0; bay < 5; bay++) {
-    const bx = bay * 256;
-    for (let step = 0; step < 52; step++) {
-      pRect(ctx, bx + 28 + step * 3, 28 + step * 4, 18, 4, '#ffffff', glassSheenA);
-      pRect(ctx, bx + 78 + step * 3, 38 + step * 4, 8, 4, '#ffffff', glassSheenA * 0.7);
+    // Occasional Animated Shooting Star streaking across the dome every 6.5s!
+    const cycle = (timeMs % 6500) / 6500;
+    if (cycle < 0.16) {
+      const p = cycle / 0.16;
+      const sx = Math.round(880 - p * 420);
+      const sy = Math.round(36 + p * 116);
+      const fade = Math.sin(p * Math.PI);
+      for (let t = 0; t < 18; t++) {
+        const tx = sx + t * 4;
+        const ty = sy - Math.round(t * 1.1);
+        pRect(ctx, tx, ty, Math.max(1, 4 - Math.floor(t / 5)), 2, t < 6 ? '#ffffff' : '#fef08a', fade * (1 - t / 18) * 0.9);
+      }
+      drawSparkle4(ctx, sx, sy, 5, '#fef08a', '#ffffff', fade);
     }
   }
 
-  // Painted white-iron conservatory mullions, arches & fanlight transoms
+  // Diagonal glass dome reflection sheen across bays
+  const glassSheenA = skyMode === 'night' ? 0.045 : 0.1;
   for (let bay = 0; bay < 5; bay++) {
     const bx = bay * 256;
-    // Intermediate thin glazing bar down bay center
-    rect(ctx, bx + 126, 136, 4, 162, '#cbd5e1');
-    rect(ctx, bx + 127, 136, 2, 162, '#f8fafc');
-    // Stepped arched fanlight frame spanning top of each 256px bay
+    for (let step = 0; step < 48; step++) {
+      pRect(ctx, bx + 26 + step * 3, 28 + step * 4, 16, 4, '#ffffff', glassSheenA);
+      pRect(ctx, bx + 74 + step * 3, 38 + step * 4, 7, 4, '#ffffff', glassSheenA * 0.65);
+    }
+  }
+
+  // Grand Arched Brass-and-Mahogany Glass Observatory Dome Ribs & Transoms
+  for (let bay = 0; bay < 5; bay++) {
+    const bx = bay * 256;
     const archCx = bx + 128;
     const archRx = 118;
     const archRy = 86;
+    // Thin vertical brass glazing bar
+    rect(ctx, bx + 126, 134, 4, 154, '#92400e');
+    rect(ctx, bx + 127, 134, 2, 154, '#eab308');
+    // Stepped arched mahogany & polished-brass observatory rib vault
     for (let ax = -archRx; ax <= archRx; ax += 2) {
       const norm = ax / archRx;
-      const ay = 132 - Math.round(archRy * Math.sqrt(Math.max(0, 1 - norm * norm)));
-      rect(ctx, archCx + ax, ay - 2, 3, 6, '#64748b');
-      rect(ctx, archCx + ax, ay - 1, 2, 4, '#f8fafc');
+      const ay = 130 - Math.round(archRy * Math.sqrt(Math.max(0, 1 - norm * norm)));
+      rect(ctx, archCx + ax, ay - 3, 4, 8, '#3b1e0a');
+      rect(ctx, archCx + ax, ay - 1, 3, 4, '#ca8a04');
+      px(ctx, archCx + ax, ay - 1, '#fef08a');
     }
-    // Delicate radial iron fanlight spokes
-    drawPixelLine(ctx, archCx, 132, archCx - 66, 62, '#e2e8f0', 2);
-    drawPixelLine(ctx, archCx, 132, archCx, 46, '#e2e8f0', 2);
-    drawPixelLine(ctx, archCx, 132, archCx + 66, 62, '#e2e8f0', 2);
+    // Delicate radial brass astrolabe fanlight spokes
+    drawPixelLine(ctx, archCx, 130, archCx - 66, 60, '#b45309', 2);
+    drawPixelLine(ctx, archCx, 130, archCx, 44, '#ca8a04', 2);
+    drawPixelLine(ctx, archCx, 130, archCx + 66, 60, '#b45309', 2);
+    // Center bay (bay === 2): highlight Observatory Telescope Dome Viewing Slit Rails!
+    if (bay === 2) {
+      rect(ctx, bx + 26, 36, 6, 98, '#78350f');
+      rect(ctx, bx + 28, 36, 2, 98, '#fde047');
+      rect(ctx, bx + 224, 36, 6, 98, '#78350f');
+      rect(ctx, bx + 226, 36, 2, 98, '#fde047');
+    }
   }
 
-  // Main conservatory eaves beam, Victorian wrought-iron lattice trusses & horizontal transom rail
-  bevelRect(ctx, 0, 0, HIRES_W, 20, '#f1f5f9', '#64748b');
-  // Ornate Victorian white-iron roof truss frieze (y=20..36) with crisp diagonal X-braces!
-  rect(ctx, 0, 34, HIRES_W, 5, '#64748b');
-  rect(ctx, 0, 35, HIRES_W, 3, '#f8fafc');
+  // Upper Mahogany & Brass Cornice Beam + Riveted Celestial Truss Frieze (y=0..38)
+  bevelRect(ctx, 0, 0, HIRES_W, 20, '#4a2310', '#1c0d05');
+  rect(ctx, 0, 16, HIRES_W, 3, '#ca8a04');
+  rect(ctx, 0, 34, HIRES_W, 5, '#3b1e0a');
+  rect(ctx, 0, 35, HIRES_W, 3, '#eab308');
   for (let tx0 = 16; tx0 < HIRES_W - 16; tx0 += 32) {
-    drawPixelLine(ctx, tx0, 20, tx0 + 28, 34, '#cbd5e1', 2);
-    drawPixelLine(ctx, tx0 + 28, 20, tx0, 34, '#cbd5e1', 2);
-    drawPixelLine(ctx, tx0 + 1, 20, tx0 + 27, 33, '#ffffff', 1);
-    // Tiny riveted truss node rosette at each cross point
-    rect(ctx, tx0 + 13, 25, 4, 4, '#64748b');
-    rect(ctx, tx0 + 14, 26, 2, 2, '#f8fafc');
+    drawPixelLine(ctx, tx0, 20, tx0 + 28, 34, '#78350f', 2);
+    drawPixelLine(ctx, tx0 + 28, 20, tx0, 34, '#78350f', 2);
+    drawPixelLine(ctx, tx0 + 1, 20, tx0 + 27, 33, '#eab308', 1);
+    rect(ctx, tx0 + 13, 25, 4, 4, '#451a03');
+    rect(ctx, tx0 + 14, 26, 2, 2, '#fef08a');
   }
-  // Decorative arch apex iron rosettes above each bay fanlight
+  // Golden apex star rosettes above each observatory bay arch
   for (let bay = 0; bay < 5; bay++) {
     const peakX = bay * 256 + 128;
-    rect(ctx, peakX - 5, 41, 10, 10, '#64748b');
-    rect(ctx, peakX - 4, 42, 8, 8, '#f8fafc');
-    rect(ctx, peakX - 2, 44, 4, 4, '#cbd5e1');
-    px(ctx, peakX - 1, 44, '#ffffff');
+    drawPixelEllipse(ctx, peakX, 45, 7, 7, '#451a03');
+    drawPixelEllipse(ctx, peakX, 45, 5, 5, '#eab308');
+    px(ctx, peakX - 1, 44, '#fef9c3');
   }
-  bevelRect(ctx, 0, 132, HIRES_W, 12, '#f8fafc', '#64748b');
-  // Main structural white-iron bay columns + curved Victorian wrought-iron corner spandrel brackets!
+  // Horizontal brass & mahogany transom beam (y=130..142)
+  bevelRect(ctx, 0, 130, HIRES_W, 12, '#5c2d16', '#1c0d05');
+  rect(ctx, 0, 134, HIRES_W, 3, '#eab308');
+  rect(ctx, 0, 135, HIRES_W, 1, '#fef9c3');
+
+  // Heavy Structural Mahogany-and-Brass Dome Columns + Curved Spandrel Scroll Braces
   for (let gx = 0; gx <= HIRES_W; gx += 256) {
-    bevelRect(ctx, gx - 8, 0, 16, 300, '#f8fafc', '#475569');
-    rect(ctx, gx - 4, 18, 8, 280, '#e2e8f0');
-    rect(ctx, gx - 6, 20, 2, 276, '#ffffff');
-    // Decorative capital bracket under eaves & truss chord
-    bevelRect(ctx, gx - 12, 18, 24, 10, '#f8fafc', '#64748b');
-    bevelRect(ctx, gx - 11, 34, 22, 6, '#e2e8f0', '#64748b');
-    // Curved wrought-iron spandrel scroll braces flanking each column below truss
+    bevelRect(ctx, gx - 9, 0, 18, 290, '#4a2310', '#1c0d05');
+    rect(ctx, gx - 4, 18, 8, 270, '#6b3c1c');
+    rect(ctx, gx - 6, 20, 2, 266, '#ca8a04');
+    rect(ctx, gx + 4, 20, 2, 266, '#ca8a04');
+    // Brass capitals
+    bevelRect(ctx, gx - 13, 18, 26, 10, '#ca8a04', '#3b1e0a');
+    bevelRect(ctx, gx - 11, 34, 22, 6, '#eab308', '#3b1e0a');
     for (const dir of [-1, 1] as const) {
       if (gx + dir * 32 < 0 || gx + dir * 32 > HIRES_W) continue;
-      drawPixelLine(ctx, gx + dir * 8, 66, gx + dir * 30, 38, '#64748b', 3);
-      drawPixelLine(ctx, gx + dir * 8, 65, gx + dir * 29, 38, '#f8fafc', 1);
-      // Hollow iron scroll ring nestled in spandrel corner
-      rect(ctx, gx + dir * 16 - 4, 44, 8, 8, '#64748b');
-      rect(ctx, gx + dir * 16 - 3, 45, 6, 6, '#f8fafc');
-      rect(ctx, gx + dir * 16 - 1, 47, 2, 2, winSky.s1);
+      drawPixelLine(ctx, gx + dir * 9, 66, gx + dir * 30, 38, '#451a03', 3);
+      drawPixelLine(ctx, gx + dir * 9, 65, gx + dir * 29, 38, '#eab308', 1);
+      rect(ctx, gx + dir * 16 - 4, 44, 8, 8, '#78350f');
+      rect(ctx, gx + dir * 16 - 3, 45, 6, 6, '#eab308');
+      rect(ctx, gx + dir * 16 - 1, 47, 2, 2, skyTop);
     }
   }
 
   // -------------------------------------------------------------------------
-  // 4B. Pale Sage-Green Glazed Brick Wainscoting (y=292..386)
+  // 4B. Carved Dark Mahogany Gallery Wainscoting Wall (y=282..390)
   // -------------------------------------------------------------------------
-  rect(ctx, 0, 298, HIRES_W, 88, '#5d7d5a'); // mortar base
-  const brickW = 44;
-  const brickH = 16;
-  for (let row = 0; row < 5; row++) {
-    const by = 304 + row * brickH;
-    const xOff = (row % 2) * 22;
-    for (let bx = -22 + xOff; bx < HIRES_W; bx += brickW) {
-      const h = hash2d(bx, row * 17);
-      const col = SAGE_BRICK_PALETTE[Math.floor(h * SAGE_BRICK_PALETTE.length)];
-      rect(ctx, bx + 2, by + 2, brickW - 3, brickH - 3, col);
-      // Glazed top-left sheen
-      rect(ctx, bx + 2, by + 2, brickW - 4, 2, shadeHex(col, 0.22));
-      rect(ctx, bx + 2, by + brickH - 2, brickW - 3, 1, shadeHex(col, -0.18));
-    }
+  rect(ctx, 0, 286, HIRES_W, 104, '#361a0c');
+  // Recessed gilded wainscot panels spanning gallery wall
+  for (let px0 = 16; px0 < HIRES_W - 16; px0 += 64) {
+    bevelRect(ctx, px0, 300, 52, 72, '#4a2310', '#1e0d05');
+    rect(ctx, px0 + 5, 305, 42, 62, '#3b1c0c');
+    rect(ctx, px0 + 6, 306, 40, 1, '#92400e');
+    rect(ctx, px0 + 6, 365, 40, 1, '#1e0d05');
   }
-  // Cream-painted wooden dado cap rail & baseboard
-  bevelRect(ctx, 0, 292, HIRES_W, 12, '#f1f5f9', '#4d6b4b');
-  rect(ctx, 0, 294, HIRES_W, 3, '#ffffff');
-  bevelRect(ctx, 0, 378, HIRES_W, 8, '#dcead8', '#4d6b4b');
+  // Brass-inlaid mahogany dado rail & heavy baseboard
+  bevelRect(ctx, 0, 282, HIRES_W, 12, '#6b3c1c', '#1e0d05');
+  rect(ctx, 0, 285, HIRES_W, 3, '#eab308');
+  rect(ctx, 0, 285, HIRES_W, 1, '#fef9c3');
+  bevelRect(ctx, 0, 380, HIRES_W, 10, '#5c2d16', '#1c0d05');
+  rect(ctx, 0, 382, HIRES_W, 2, '#ca8a04');
 
-  // Subtle creeping ivy sprigs peeking over the dado cap rail
-  for (const ix of [240, 488, 752]) {
-    drawHeartLeaf(ctx, ix, 304, -1, '#14532d', '#16a34a', '#4ade80');
-    drawHeartLeaf(ctx, ix + 10, 308, 1, '#15803d', '#22c55e', '#86efac');
-  }
-
-  // -------------------------------------------------------------------------
-  // 4C. Warm Sunlit Hand-Laid Terracotta Tile Floor (y=386..720)
-  // -------------------------------------------------------------------------
-  rect(ctx, 0, 386, HIRES_W, HIRES_H - 386, '#7d4b2d'); // grout mortar
-  const tileW = 64;
-  const tileH = 34;
-  for (let row = 0; row < 10; row++) {
-    const ty = 386 + row * tileH;
-    const xOff = (row % 2) * 32;
-    for (let tx = -32 + xOff; tx < HIRES_W; tx += tileW) {
-      const h = hash2d(tx, row * 29 + 3);
-      const col = TERRACOTTA_PALETTE[Math.floor(h * TERRACOTTA_PALETTE.length)];
-      rect(ctx, tx + 2, ty + 2, tileW - 3, tileH - 3, col);
-      // Warm hand-laid bevel highlights & shadows
-      rect(ctx, tx + 2, ty + 2, tileW - 4, 2, shadeHex(col, 0.16));
-      rect(ctx, tx + 2, ty + 2, 2, tileH - 4, shadeHex(col, 0.12));
-      rect(ctx, tx + 2, ty + tileH - 3, tileW - 3, 2, shadeHex(col, -0.16));
-      // Natural clay texture speck
-      if (h > 0.45) {
-        rect(ctx, tx + 14 + Math.floor(h * 30), ty + 12 + Math.floor(h * 10), 3, 2, shadeHex(col, -0.22));
-      }
-    }
-  }
-
-  // Warm angled sunlit window-pane light patches across the terracotta floor
-  if (skyMode !== 'night') {
-    const sunCol = skyMode === 'day' ? '#fef9c3' : '#fdba74';
-    const sunA = skyMode === 'day' ? 0.18 : 0.2;
-    for (const startX of [210, 490, 770]) {
-      for (let strip = 0; strip < 26; strip++) {
-        const sy = 408 + strip * 10;
-        const sx = startX + strip * 4;
-        // Split each window light pool with a subtle mullion shadow gap
-        pRect(ctx, sx, sy, 76, 8, sunCol, sunA);
-        pRect(ctx, sx + 88, sy, 76, 8, sunCol, sunA);
-      }
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // 4D. Carved Oak Door Back to Living Room (x=72..172, y=160..416)
-  // -------------------------------------------------------------------------
-  drawOrnatePlaque(ctx, 72, 160, 104, 32, '← 回客厅', {
-    frameCol: '#7c4d2b',
-    fillCol: '#fef3c7',
-    inlayCol: '#b45309',
-    textCol: '#451a03',
-    font: 'bold 17px "Microsoft YaHei", sans-serif',
-  });
-  drawCarvedOakDoor(ctx, 76, 200, 96, 188);
-  drawBraidedMat(ctx, 80, 392, 88, 24);
-
-  // -------------------------------------------------------------------------
-  // 4E. Organic Trailing Botanical Hanging Ivy & Macramé Planters
-  // -------------------------------------------------------------------------
-  for (const anchor of IVY_ANCHORS) {
-    const ax = anchor.x;
-    const swayBase = Math.sin(timeMs / 980 + ax * 0.02);
-
-    // Brass hook at conservatory eaves
-    rect(ctx, ax - 2, 16, 4, 6, '#ca8a04');
-    px(ctx, ax - 1, 17, '#fef08a');
-
-    // Woven cream macramé hanging cords & decorative knots
-    drawPixelLine(ctx, ax, 22, ax - 15, 56, '#fef3c7', 2);
-    drawPixelLine(ctx, ax, 22, ax + 15, 56, '#fef3c7', 2);
-    drawPixelLine(ctx, ax, 22, ax, 56, '#d6c5a3', 1);
-    rect(ctx, ax - 3, 34, 6, 4, '#d6c5a3');
-    rect(ctx, ax - 11, 44, 4, 3, '#d6c5a3');
-    rect(ctx, ax + 7, 44, 4, 3, '#d6c5a3');
-
-    // Shaded terracotta hanging bowl (y=54..74)
-    for (let row = 0; row < 18; row++) {
-      const shrink = Math.floor((row * row) / 36);
-      const bw = Math.max(12, 36 - shrink * 2);
-      const bx0 = ax - Math.floor(bw / 2);
-      rect(ctx, bx0, 56 + row, bw, 1, '#431407');
-      if (bw > 4) {
-        rect(ctx, bx0 + 2, 56 + row, bw - 4, 1, '#c2410c');
-        rect(ctx, bx0 + 3, 56 + row, Math.max(2, Math.floor(bw * 0.28)), 1, '#ea580c');
-        rect(ctx, bx0 + bw - Math.max(3, Math.floor(bw * 0.25)), 56 + row, Math.max(2, Math.floor(bw * 0.2)), 1, '#9a3412');
-      }
-    }
-    bevelRect(ctx, ax - 20, 52, 40, 7, '#d9531e', '#431407');
-    // Lush billowing crown of spilling botanical leaves over the terracotta bowl rim!
-    drawPixelEllipse(ctx, ax, 52, 20, 8, '#14532d');
-    drawPixelEllipse(ctx, ax - 7, 50, 12, 6, '#15803d');
-    drawPixelEllipse(ctx, ax + 7, 51, 11, 5, '#16a34a');
-    drawPixelEllipse(ctx, ax - 2, 48, 9, 4, '#22c55e');
-    drawHeartLeaf(ctx, ax - 17, 57, -1, '#14532d', '#16a34a', '#4ade80');
-    drawHeartLeaf(ctx, ax + 17, 57, 1, '#14532d', '#16a34a', '#4ade80');
-    drawHeartLeaf(ctx, ax - 9, 59, -1, '#15803d', '#22c55e', '#86efac');
-    drawHeartLeaf(ctx, ax + 9, 60, 1, '#15803d', '#22c55e', '#86efac');
-
-    // 3 lush, dense cascading leafy ivy garlands with overlapping paired leaves, curly tendrils & 4-petal jasmine blossoms!
-    const offsets = [-13, 0, 13];
-    for (let si = 0; si < anchor.strands.length; si++) {
-      const len = anchor.strands[si];
-      const startX = ax + offsets[si];
-      let prevX = startX;
-      let prevY = 60;
-      let stepIdx = 0;
-      for (let d = 6; d <= len; d += 7) {
-        const frac = d / len;
-        const vx = Math.round(
-          startX + Math.sin(d * 0.075 + si * 1.7) * 5.5 + swayBase * (frac * 6.5)
-        );
-        const vy = 60 + d;
-        drawPixelLine(ctx, prevX, prevY, vx, vy, '#14532d', 2);
-        drawPixelLine(ctx, prevX + 1, prevY, vx + 1, vy, '#16a34a', 1);
-        const side: -1 | 1 = ((stepIdx + si) % 2 === 0) ? -1 : 1;
-        // Dense overlapping foliage clusters near top, tapering into delicate leaves & curly tendril at tip
-        drawHeartLeaf(
-          ctx,
-          vx + side * 4,
-          vy - 1,
-          side,
-          '#14532d',
-          stepIdx % 3 === 0 ? '#15803d' : '#22c55e',
-          stepIdx % 2 === 0 ? '#86efac' : '#4ade80'
-        );
-        if (frac < 0.65 && stepIdx % 2 === 0) {
-          // Second opposite-side companion leaf for full lush garland density!
-          drawHeartLeaf(ctx, vx - side * 3, vy + 1, (side === 1 ? -1 : 1), '#14532d', '#16a34a', '#4ade80');
-        }
-        // Dainty 4-petal white jasmine blossoms with golden pollen centers
-        if ((stepIdx === 4 && si === 1) || (stepIdx === 7 && si !== 1) || (stepIdx === 12 && si === 1)) {
-          const jx = vx - side * 5;
-          const jy = vy - 1;
-          rect(ctx, jx - 2, jy - 1, 5, 3, '#cbd5e1');
-          rect(ctx, jx - 1, jy - 2, 3, 5, '#cbd5e1');
-          rect(ctx, jx - 2, jy, 5, 1, '#ffffff');
-          rect(ctx, jx, jy - 2, 1, 5, '#ffffff');
-          px(ctx, jx, jy, '#facc15');
-        }
-        prevX = vx;
-        prevY = vy;
-        stepIdx++;
-      }
-      // Delicate tapering green vine tip & tiny sprout curl
-      px(ctx, prevX + 1, prevY + 2, '#22c55e');
-      px(ctx, prevX + 2, prevY + 3, '#86efac');
-    }
-  }
-
-  // Hanging Trailing Boston Fern Baskets suspended from the Victorian white-iron roof trusses!
-  const fernAnchors: readonly (readonly [number, number])[] = [
-    [204, 0.4],
-    [464, 1.9],
-    [720, 3.2],
-    [980, 4.7],
+  // Warm Brass Wall Sconces spaced cleanly between exhibition landmarks!
+  const sconceXs: readonly (readonly [number, number])[] = [
+    [140, 0.2],
+    [394, 1.3],
+    [590, 2.5],
+    [786, 3.6],
+    [1004, 4.8],
+    [1242, 5.7],
   ];
-  for (const [fx, fPhase] of fernAnchors) {
-    drawHangingFernBasket(ctx, fx, 36, timeMs, fPhase);
+  for (const [sx, sph] of sconceXs) {
+    drawBrassWallSconce(ctx, sx, 224, skyMode, timeMs, sph);
   }
 
   // -------------------------------------------------------------------------
-  // 4F. Wrought-Iron & Lace Conservatory Tea Table (x=512..752, y=424..520)
+  // 4C. Dark Walnut Chevron Parquet Floor (y=390..720) + Brass Gallery Trim
   // -------------------------------------------------------------------------
-  {
-    const tx = 512;
-    const ty = 424;
-    const tw = 240;
-
-    // Ground shadows for flanking wicker stools & tea table
-    drawPixelEllipse(ctx, tx - 26, ty + 90, 22, 6, '#5c341d', 0.32);
-    drawPixelEllipse(ctx, tx + tw + 26, ty + 90, 22, 6, '#5c341d', 0.32);
-    drawPixelEllipse(ctx, tx + tw / 2, ty + 94, 114, 10, '#5c341d', 0.32);
-
-    // Two cozy cushioned wicker garden stools flanking the table
-    for (const [stoolX, cushCol] of [
-      [tx - 46, '#86efac'],
-      [tx + tw + 6, '#fbcfe8'],
-    ] as const) {
-      // White wrought-iron stool legs
-      rect(ctx, stoolX + 6, ty + 52, 4, 38, '#64748b');
-      rect(ctx, stoolX + 7, ty + 52, 2, 36, '#f8fafc');
-      rect(ctx, stoolX + 30, ty + 52, 4, 38, '#64748b');
-      rect(ctx, stoolX + 31, ty + 52, 2, 36, '#f8fafc');
-      rect(ctx, stoolX + 8, ty + 76, 24, 3, '#cbd5e1');
-      // Woven wicker seat drum
-      bevelRect(ctx, stoolX + 2, ty + 42, 36, 14, '#c48f5a', '#451a03');
-      for (let wx = stoolX + 6; wx < stoolX + 34; wx += 6) {
-        rect(ctx, wx, ty + 46, 3, 6, '#92400e');
-      }
-      // Plump tufted pastel cushion
-      bevelRect(ctx, stoolX, ty + 32, 40, 12, cushCol, '#475569');
-      rect(ctx, stoolX + 4, ty + 34, 32, 3, '#ffffff');
-    }
-
-    // Scrolled white wrought-iron legs & S-scroll cross-stretcher
-    for (const lx0 of [tx + 14, tx + tw - 20]) {
-      rect(ctx, lx0, ty + 46, 6, 48, '#475569');
-      rect(ctx, lx0 + 1, ty + 46, 4, 46, '#f8fafc');
-      rect(ctx, lx0 + 4, ty + 46, 1, 46, '#cbd5e1');
-    }
-    // Delicate scrolled iron stretcher bar & decorative open S-scroll rings
-    rect(ctx, tx + 20, ty + 78, tw - 40, 5, '#475569');
-    rect(ctx, tx + 20, ty + 79, tw - 40, 3, '#f8fafc');
-    // Open iron scroll arch above stretcher (truly hollow!)
-    for (let sx = -16; sx <= 16; sx += 2) {
-      const sy = Math.round(8 * Math.sqrt(Math.max(0, 1 - (sx / 16) * (sx / 16))));
-      rect(ctx, tx + tw / 2 + sx - 1, ty + 78 - sy - 1, 3, 4, '#475569');
-      rect(ctx, tx + tw / 2 + sx, ty + 78 - sy, 2, 2, '#f8fafc');
-    }
-
-    // White wrought-iron tabletop rim
-    bevelRect(ctx, tx, ty, tw, 64, '#f8fafc', '#475569');
-    rect(ctx, tx + 4, ty + 4, tw - 8, 56, '#e2e8f0');
-
-    // Delicate embroidered cream lace tablecloth with scalloped eyelet hanging edge & gold floral weave
-    const clothX = tx + 10;
-    const clothY = ty + 6;
-    const clothW = tw - 20;
-    rect(ctx, clothX, clothY, clothW, 56, '#fffbeb');
-    rect(ctx, clothX + 2, clothY + 2, clothW - 4, 50, '#fef3c7');
-    rect(ctx, clothX + 6, clothY + 6, clothW - 12, 42, '#fffbeb');
-    // Pale gold embroidered inner border & delicate corner floral filigree
-    rect(ctx, clothX + 10, clothY + 10, clothW - 20, 1, '#f59e0b');
-    rect(ctx, clothX + 10, clothY + 44, clothW - 20, 1, '#f59e0b');
-    for (const [fx, fy] of [[clothX + 14, clothY + 14], [clothX + clothW - 18, clothY + 14], [clothX + 14, clothY + 38], [clothX + clothW - 18, clothY + 38]]) {
-      rect(ctx, fx, fy + 1, 5, 1, '#f59e0b');
-      rect(ctx, fx + 2, fy - 1, 1, 5, '#f59e0b');
-      px(ctx, fx + 2, fy + 1, '#fb7185');
-    }
-    // Scalloped hanging lace skirt along front edge with soft drape shadows
-    for (let sx = clothX; sx < clothX + clothW - 8; sx += 12) {
-      pRect(ctx, sx + 1, clothY + 64, 10, 4, '#5c341d', 0.18);
-      rect(ctx, sx, clothY + 56, 12, 8, '#fde68a');
-      rect(ctx, sx + 1, clothY + 56, 10, 7, '#ffffff');
-      rect(ctx, sx + 2, clothY + 63, 8, 3, '#ffffff');
-      // Tiny lace eyelet hole
-      rect(ctx, sx + 5, clothY + 59, 2, 2, '#b45309');
-    }
-
-    // --- Ornate Glazed Celadon & Gold-Rim Floral Ceramic Teapot (center-left) ---
-    {
-      const px0 = tx + 86;
-      const py0 = ty + 14;
-      drawPixelEllipse(ctx, px0 + 22, py0 + 36, 17, 5, '#b45309', 0.25);
-      // Curved glazed spout (left) with gold rim tip
-      drawPixelLine(ctx, px0 + 8, py0 + 24, px0 - 2, py0 + 12, '#064e3b', 5);
-      drawPixelLine(ctx, px0 + 8, py0 + 23, px0 - 1, py0 + 12, '#10b981', 3);
-      drawPixelLine(ctx, px0 + 7, py0 + 22, px0, py0 + 13, '#6ee7b7', 1);
-      rect(ctx, px0 - 3, py0 + 10, 4, 2, '#facc15');
-      // Arched porcelain handle (right) with highlight
-      rect(ctx, px0 + 36, py0 + 12, 11, 18, '#064e3b');
-      rect(ctx, px0 + 37, py0 + 13, 9, 16, '#10b981');
-      rect(ctx, px0 + 38, py0 + 13, 7, 2, '#a7f3d0');
-      rect(ctx, px0 + 37, py0 + 16, 6, 10, '#fffbeb');
-      // Rounded layered-glaze celadon ceramic body with glossy porcelain shine!
-      drawPixelEllipse(ctx, px0 + 22, py0 + 22, 17, 15, '#064e3b');
-      drawPixelEllipse(ctx, px0 + 22, py0 + 22, 15, 13, '#059669');
-      drawPixelEllipse(ctx, px0 + 21, py0 + 20, 13, 11, '#10b981');
-      drawPixelEllipse(ctx, px0 + 18, py0 + 17, 9, 7, '#34d399');
-      drawPixelEllipse(ctx, px0 + 16, py0 + 16, 6, 4, '#a7f3d0');
-      // Crisp curved porcelain specular crescent highlight
-      rect(ctx, px0 + 11, py0 + 13, 5, 3, '#ecfdf5');
-      rect(ctx, px0 + 12, py0 + 13, 3, 2, '#ffffff');
-      px(ctx, px0 + 10, py0 + 17, '#ffffff');
-      // Golden porcelain foot ring & neck collar band
-      rect(ctx, px0 + 12, py0 + 34, 20, 2, '#eab308');
-      rect(ctx, px0 + 12, py0 + 11, 20, 2, '#facc15');
-      // Delicate hand-painted rose-blossom sprig on teapot belly
-      rect(ctx, px0 + 21, py0 + 22, 5, 5, '#fef3c7');
-      px(ctx, px0 + 23, py0 + 24, '#f43f5e');
-      px(ctx, px0 + 26, py0 + 26, '#86efac');
-      px(ctx, px0 + 19, py0 + 25, '#86efac');
-      // Domed porcelain lid with white glaze shine & golden finial knob
-      drawPixelEllipse(ctx, px0 + 22, py0 + 8, 10, 4, '#064e3b');
-      drawPixelEllipse(ctx, px0 + 22, py0 + 8, 8, 3, '#34d399');
-      rect(ctx, px0 + 17, py0 + 7, 5, 1, '#ffffff');
-      rect(ctx, px0 + 20, py0 + 2, 5, 5, '#ca8a04');
-      px(ctx, px0 + 21, py0 + 3, '#fef9c3');
-
-      // Gentle animated curling pixel steam wisps rising from teapot spout
-      for (let st = 0; st < 3; st++) {
-        const rise = (timeMs * 0.018 + st * 10) % 30;
-        const sx = px0 - 2 + Math.sin(timeMs / 380 + st * 2.1) * 3.5;
-        const sy = py0 + 8 - rise;
-        pRect(ctx, sx, sy, st === 0 ? 3 : 2, st === 0 ? 3 : 2, '#ffffff', (1 - rise / 30) * 0.78);
-      }
-    }
-
-    // --- Extra Glazed Porcelain Berry Tartlet Plate (front-left beside teapot) ---
-    {
-      const dpx = tx + 64;
-      const dpy = ty + 20;
-      drawPixelEllipse(ctx, dpx, dpy + 3, 15, 6, '#94a3b8');
-      drawPixelEllipse(ctx, dpx, dpy + 2, 14, 5, '#ffffff');
-      drawPixelEllipse(ctx, dpx, dpy + 2, 11, 3, '#e0f2fe');
-      // Gold rim highlight dots on porcelain plate
-      px(ctx, dpx - 12, dpy + 2, '#eab308');
-      px(ctx, dpx + 12, dpy + 2, '#eab308');
-      // Miniature fluted berry tartlet (golden crust + vanilla custard + ruby & blueberry glaze)
-      rect(ctx, dpx - 7, dpy - 3, 14, 6, '#b45309');
-      rect(ctx, dpx - 6, dpy - 3, 12, 4, '#d97706');
-      rect(ctx, dpx - 5, dpy - 4, 10, 3, '#fef3c7');
-      // Glossy ruby strawberry & sapphire blueberries + tiny mint leaf
-      rect(ctx, dpx - 4, dpy - 7, 5, 4, '#e11d48');
-      px(ctx, dpx - 3, dpy - 6, '#ffffff');
-      rect(ctx, dpx + 1, dpy - 6, 3, 3, '#2563eb');
-      px(ctx, dpx + 2, dpy - 6, '#bae6fd');
-      rect(ctx, dpx + 4, dpy - 5, 3, 2, '#22c55e');
-    }
-
-    // --- Two Delicate Layered-Porcelain Teacups, Gold-Trim Saucers & Silver Teaspoons ---
-    for (const [cupX, phaseOff] of [[tx + 30, 0], [tx + 184, 1.7]] as const) {
-      const cupY = ty + 32;
-      drawPixelEllipse(ctx, cupX + 12, cupY + 15, 16, 6, '#b45309', 0.18);
-      drawPixelEllipse(ctx, cupX + 12, cupY + 14, 15, 6, '#94a3b8');
-      drawPixelEllipse(ctx, cupX + 12, cupY + 13, 14, 5, '#ffffff');
-      // Cobalt-blue & gold porcelain saucer ring
-      drawPixelEllipse(ctx, cupX + 12, cupY + 13, 11, 3, '#bae6fd');
-      drawPixelEllipse(ctx, cupX + 12, cupY + 13, 9, 2, '#fef3c7');
-      // Tiny gleaming silver teaspoon resting on saucer right lip
-      drawPixelLine(ctx, cupX + 20, cupY + 14, cupX + 27, cupY + 12, '#64748b', 2);
-      drawPixelLine(ctx, cupX + 21, cupY + 13, cupX + 26, cupY + 12, '#f8fafc', 1);
-      // Curved porcelain cup handle
-      rect(ctx, cupX + 20, cupY + 4, 6, 7, '#64748b');
-      rect(ctx, cupX + 21, cupY + 5, 4, 5, '#ffffff');
-      rect(ctx, cupX + 21, cupY + 6, 2, 3, '#fffbeb');
-      // Layered glazed porcelain cup body with vertical specular shine & gold rim!
-      bevelRect(ctx, cupX + 4, cupY + 1, 16, 13, '#f8fafc', '#64748b');
-      rect(ctx, cupX + 5, cupY + 4, 14, 1, '#eab308'); // Gold porcelain band
-      rect(ctx, cupX + 6, cupY + 5, 3, 7, '#ffffff'); // Crisp glaze shine strip
-      rect(ctx, cupX + 15, cupY + 5, 3, 7, '#e2e8f0'); // Soft shade curve
-      px(ctx, cupX + 11, cupY + 8, '#38bdf8'); // Tiny blue floral dot
-      // Warm amber honey tea visible inside rim with shimmer highlight
-      rect(ctx, cupX + 6, cupY + 2, 12, 3, '#d97706');
-      rect(ctx, cupX + 8, cupY + 2, 6, 1, '#fde047');
-      px(ctx, cupX + 9, cupY + 2, '#ffffff');
-      // Delicate faint rising tea steam curl
-      const cRise = (timeMs * 0.015 + phaseOff * 9) % 18;
-      pRect(ctx, cupX + 11 + Math.sin(timeMs / 460 + phaseOff) * 2, cupY - 2 - cRise, 2, 2, '#ffffff', (1 - cRise / 18) * 0.58);
-    }
-
-    // --- 2-Tier Layered Porcelain Pastry, Macaron & Glazed Berry Tart Stand (center-right) ---
-    {
-      const sx = tx + 138;
-      const sy = ty + 2;
-      // Brass center post & ornate top ring handle with metallic gleam
-      rect(ctx, sx + 17, sy + 2, 6, 6, '#ca8a04');
-      rect(ctx, sx + 18, sy + 3, 4, 4, '#fffbeb');
-      px(ctx, sx + 18, sy + 2, '#fef9c3');
-      rect(ctx, sx + 19, sy + 8, 2, 34, '#ca8a04');
-      // Lower glossy porcelain cake plate with gold rim glint
-      drawPixelEllipse(ctx, sx + 20, sy + 43, 21, 6, '#b45309', 0.18);
-      drawPixelEllipse(ctx, sx + 20, sy + 42, 20, 6, '#94a3b8');
-      drawPixelEllipse(ctx, sx + 20, sy + 41, 19, 5, '#ffffff');
-      drawPixelEllipse(ctx, sx + 20, sy + 41, 15, 3, '#f0f9ff');
-      // 4 plump French macarons (strawberry, lemon, pistachio, lavender) with glossy shells & cream filling!
-      const macs: readonly (readonly [number, number, string, string])[] = [
-        [4, 33, '#f472b6', '#fbcfe8'],
-        [13, 35, '#facc15', '#fef9c3'],
-        [22, 35, '#4ade80', '#bbf7d0'],
-        [30, 32, '#c084fc', '#f3e8ff'],
-      ];
-      for (const [mx0, my0, col, hi] of macs) {
-        rect(ctx, sx + mx0, sy + my0, 9, 8, '#78350f');
-        rect(ctx, sx + mx0 + 1, sy + my0 + 1, 7, 2, col);
-        rect(ctx, sx + mx0 + 1, sy + my0 + 3, 7, 2, '#fffbeb');
-        rect(ctx, sx + mx0 + 1, sy + my0 + 5, 7, 2, col);
-        rect(ctx, sx + mx0 + 2, sy + my0 + 1, 3, 1, hi);
-        px(ctx, sx + mx0 + 2, sy + my0 + 1, '#ffffff');
-      }
-      // Upper porcelain tier + fluted strawberry-blueberry cream tart with mint garnish!
-      drawPixelEllipse(ctx, sx + 20, sy + 24, 15, 4, '#94a3b8');
-      drawPixelEllipse(ctx, sx + 20, sy + 23, 14, 4, '#ffffff');
-      // Fluted golden pastry tart shell
-      rect(ctx, sx + 12, sy + 16, 16, 7, '#b45309');
-      rect(ctx, sx + 13, sy + 16, 14, 6, '#d97706');
-      for (let fx = sx + 14; fx <= sx + 25; fx += 3) {
-        rect(ctx, fx, sy + 17, 1, 4, '#f59e0b');
-      }
-      // Piped whipped cream cloud + ruby strawberry + blueberries + fresh mint leaf
-      rect(ctx, sx + 13, sy + 13, 14, 4, '#ffffff');
-      rect(ctx, sx + 15, sy + 12, 10, 2, '#fefce8');
-      rect(ctx, sx + 16, sy + 9, 6, 5, '#e11d48');
-      px(ctx, sx + 17, sy + 10, '#ffffff');
-      rect(ctx, sx + 22, sy + 11, 3, 3, '#2563eb');
-      px(ctx, sx + 22, sy + 11, '#bae6fd');
-      rect(ctx, sx + 13, sy + 11, 3, 2, '#22c55e');
-      rect(ctx, sx + 24, sy + 10, 3, 2, '#16a34a');
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // 4G. Greenhouse Potting Bench & 4 Lush Blooming Flower Pots (x=840..1176)
-  // -------------------------------------------------------------------------
-  {
-    const bx = 840;
-    const by = 342;
-    const bw = 336;
-
-    // Bench floor shadow
-    pRect(ctx, bx + 6, 396, bw - 8, 8, '#5c341d', 0.34);
-
-    // Sturdy square cedar bench legs
-    for (const lx0 of [bx + 8, bx + bw - 22]) {
-      drawWoodPanel(ctx, lx0, by + 12, 14, 48, '#7c4d2b', '#2b1608', true);
-    }
-
-    // Lower slatted cedar storage shelf (y=376..388)
-    drawWoodPanel(ctx, bx + 16, by + 34, bw - 32, 12, '#8b5a2b', '#2b1608', false);
-
-    // --- Gleaming Copper Watering Can on lower shelf ---
-    {
-      const wx = bx + 36;
-      const wy = by + 12;
-      // Open arched rear handle (genuinely hollow C-shape)
-      rect(ctx, wx - 7, wy + 5, 8, 4, '#431407');
-      rect(ctx, wx - 7, wy + 5, 4, 17, '#431407');
-      rect(ctx, wx - 7, wy + 18, 8, 4, '#431407');
-      rect(ctx, wx - 6, wy + 6, 7, 2, '#ea580c');
-      rect(ctx, wx - 6, wy + 6, 2, 15, '#ea580c');
-      rect(ctx, wx - 6, wy + 19, 7, 2, '#ea580c');
-      // Arched top carry handle
-      rect(ctx, wx + 4, wy - 2, 14, 4, '#431407');
-      rect(ctx, wx + 5, wy - 1, 12, 2, '#fdba74');
-      rect(ctx, wx + 4, wy, 3, 5, '#431407');
-      rect(ctx, wx + 15, wy, 3, 5, '#431407');
-      // Long angled copper spout + perforated sprinkler rose
-      drawPixelLine(ctx, wx + 22, wy + 20, wx + 42, wy + 4, '#431407', 5);
-      drawPixelLine(ctx, wx + 22, wy + 19, wx + 42, wy + 4, '#ea580c', 3);
-      bevelRect(ctx, wx + 38, wy, 9, 9, '#f97316', '#431407');
-      px(ctx, wx + 44, wy + 2, '#fef08a');
-      px(ctx, wx + 44, wy + 5, '#fef08a');
-      // Burnished copper can cylinder
-      bevelRect(ctx, wx, wy + 4, 24, 24, '#c2410c', '#431407');
-      rect(ctx, wx + 3, wy + 6, 7, 20, '#ea580c');
-      rect(ctx, wx + 5, wy + 6, 3, 18, '#fdba74');
-      rect(ctx, wx + 17, wy + 6, 5, 20, '#9a3412');
-    }
-
-    // --- Tiny Colorful Seed Packets on lower shelf ---
-    const pktCols = ['#f43f5e', '#facc15', '#38bdf8'] as const;
-    for (let pi = 0; pi < 3; pi++) {
-      const px0 = bx + 124 + pi * 18;
-      bevelRect(ctx, px0, by + 18, 14, 18, '#fffbeb', '#78350f');
-      rect(ctx, px0 + 3, by + 21, 8, 8, pktCols[pi]);
-      px(ctx, px0 + 6, by + 24, '#ffffff');
-      rect(ctx, px0 + 3, by + 31, 8, 2, '#92400e');
-    }
-
-    // --- Garden Hand Trowel on lower shelf ---
-    rect(ctx, bx + 212, by + 28, 16, 6, '#92400e');
-    rect(ctx, bx + 213, by + 29, 14, 2, '#d97706');
-    rect(ctx, bx + 228, by + 29, 6, 4, '#64748b');
-    bevelRect(ctx, bx + 234, by + 26, 20, 10, '#cbd5e1', '#334155');
-    rect(ctx, bx + 236, by + 28, 14, 2, '#ffffff');
-
-    // --- Spare Stacked Terracotta Saucer ---
-    bevelRect(ctx, bx + 272, by + 28, 30, 7, '#c2410c', '#431407');
-    bevelRect(ctx, bx + 276, by + 22, 22, 6, '#ea580c', '#431407');
-
-    // Thick slatted cedar bench tabletop (y=342..358)
-    drawWoodPanel(ctx, bx, by, bw, 16, '#9a6338', '#2b1608', false);
-    rect(ctx, bx + 2, by + 2, bw - 4, 3, '#c48f5a');
-    for (let nx = bx + 12; nx < bx + bw - 8; nx += 54) {
-      px(ctx, nx, by + 7, '#3b1e0a');
-      px(ctx, nx + 1, by + 7, '#d4a373');
-    }
-
-    // 4 Sculpted Shaded Terracotta Flower Pots & 4 Distinct Botanical Flowers
-    const potXs = [872, 952, 1032, 1104] as const;
-    const clampedBloom = Math.max(0, Math.min(4, Math.floor(flowerBloom)));
-    const potTopY = 304;
-
-    for (let i = 0; i < potXs.length; i++) {
-      const px0 = potXs[i];
-      const cx = px0 + 24;
-      const sway = Math.round(Math.sin(timeMs / 1050 + i * 1.4) * (clampedBloom >= 2 ? 2.2 : 1.0));
-
-      drawTerracottaPot(ctx, px0, potTopY);
-
-      if (i === 0) {
-        drawRoseFlower(ctx, cx, potTopY, clampedBloom, sway);
-      } else if (i === 1) {
-        drawSunflower(ctx, cx, potTopY, clampedBloom, sway);
-      } else if (i === 2) {
-        drawTulipFlower(ctx, cx, potTopY, clampedBloom, sway);
-      } else {
-        drawHydrangeaFlower(ctx, cx, potTopY, clampedBloom, sway);
-      }
-
-      // Radiant pollen/dew sparkles around fully bloomed flowers (bloom >= 3)
-      if (clampedBloom >= 3) {
-        const sp = 0.4 + 0.6 * Math.sin(timeMs / 440 + i * 1.7);
-        if (sp > 0.65) {
-          drawSparkle4(
-            ctx,
-            cx + sway + (i % 2 === 0 ? 14 : -14),
-            potTopY - (44 + clampedBloom * 14),
-            3,
-            '#fef08a',
-            '#ffffff',
-            sp
-          );
-        }
+  rect(ctx, 0, 390, HIRES_W, HIRES_H - 390, '#26150b');
+  const chevW = 48;
+  const chevH = 18;
+  for (let row = 0; row < 20; row++) {
+    const py = 390 + row * chevH;
+    for (let colIdx = 0; colIdx < Math.ceil(HIRES_W / chevW) + 1; colIdx++) {
+      const px0 = colIdx * chevW;
+      const dir = colIdx % 2 === 0 ? 1 : -1;
+      const h = hash2d(colIdx * 13, row * 29 + 7);
+      const base = WALNUT_PARQUET_COLS[Math.floor(h * WALNUT_PARQUET_COLS.length)];
+      const hi = shadeHex(base, 0.16);
+      const sh = shadeHex(base, -0.18);
+      // Stepped chevron diagonal plank slices (crisp 100% fillRect!)
+      for (let step = 0; step < 6; step++) {
+        const sx = px0 + step * 8;
+        const sy = py + (dir > 0 ? step * 2 : (5 - step) * 2);
+        rect(ctx, sx, sy, 8, chevH - 2, base);
+        rect(ctx, sx, sy, 8, 2, hi);
+        rect(ctx, sx, sy + chevH - 4, 8, 2, sh);
+        if (step === 0) rect(ctx, sx, sy, 1, chevH - 2, '#1a0e06');
       }
     }
   }
+  // Inlaid golden brass gallery border strips framing floor perimeter
+  rect(ctx, 18, 404, HIRES_W - 36, 3, '#ca8a04');
+  rect(ctx, 18, 404, HIRES_W - 36, 1, '#fef08a');
+  rect(ctx, 18, 696, HIRES_W - 36, 3, '#ca8a04');
+  rect(ctx, 18, 404, 3, 295, '#ca8a04');
+  rect(ctx, HIRES_W - 21, 404, 3, 295, '#ca8a04');
+
+  // Soft skylight / moonlight pools cast across dark walnut parquet
+  const poolCol = skyMode === 'day' ? '#fef9c3' : skyMode === 'sunset' ? '#fdba74' : '#818cf8';
+  const poolA = skyMode === 'night' ? 0.07 : 0.11;
+  for (const startX of [224, 536, 848]) {
+    for (let strip = 0; strip < 18; strip++) {
+      pRect(ctx, startX + strip * 4, 424 + strip * 12, 92, 9, poolCol, poolA);
+    }
+  }
+
+  // Grand Circular Gold-Inlaid Zodiac Star Compass Rug centered under Hero Telescope!
+  drawZodiacCompassRug(ctx, 648, 526, 228, 78, timeMs);
 
   // -------------------------------------------------------------------------
-  // 4H. Cozy Plush Botanical Floor Pillows & Sunlit Reading Lounges
+  // 4D. Carved Mahogany & Brass Doorway Back to Living Room (x=24..136)
+  // -------------------------------------------------------------------------
+  drawOrnatePlaque(ctx, 24, 156, 112, 30, '← 回客厅', {
+    frameCol: '#5c2d16',
+    fillCol: '#fef3c7',
+    inlayCol: '#ca8a04',
+    textCol: '#451a03',
+    font: 'bold 16px "Microsoft YaHei", sans-serif',
+  });
+  drawCarvedOakDoor(ctx, 32, 194, 96, 194);
+  // Royal indigo-gold welcome runner mat
+  bevelRect(ctx, 34, 392, 92, 26, '#312e81', '#0f0e29');
+  rect(ctx, 38, 396, 84, 18, '#1e1b4b');
+  rect(ctx, 40, 398, 80, 1, '#eab308');
+  rect(ctx, 40, 411, 80, 1, '#eab308');
+  drawSparkle4(ctx, 80, 405, 3, '#eab308', '#fef9c3', 0.9);
+
+  // -------------------------------------------------------------------------
+  // 4E. Five Handcrafted Koi-Fish-Density Exhibition Landmarks
+  // -------------------------------------------------------------------------
+  // Landmark 1 (Left x=148..388): ⚔️ 传奇兵器与奖杯红丝绒展柜
+  drawTrophyVelvetCabinet(ctx, 148, 168, 240, 230, timeMs);
+
+  // Landmark 2 (Center-Left x=400..582): 🐚 海洋贝壳与水族标本展柜
+  drawMarineSpecimenCabinet(ctx, 400, 182, 182, 216, timeMs);
+
+  // Landmark 4 (Center-Right x=792..992): 🗂️ 怪谈密封档案柜与像素画廊墙
+  drawArchiveAndGalleryWall(ctx, 792, 156, 200, timeMs);
+
+  // Landmark 5 (Far-Right x=1010..1224): 🍵 星夜观星茶座与天象古籍架
+  drawStarTeaAndBookcase(ctx, timeMs);
+
+  // Landmark 3 (Hero Foreground-Center x=572..776): 🔭 穹顶黄铜天文望远镜与旋转星象仪
+  drawHeroTelescopeAndOrrery(ctx, timeMs);
+
+  // -------------------------------------------------------------------------
+  // 4F. Foreground Museum Gallery Finishing Touches (Zero Empty Space!)
   // -------------------------------------------------------------------------
   {
-    // Left Sunlit Reading Nook (x=196..364, y=528..636) — round braided jute mat + layered linen pillows!
-    drawPixelEllipse(ctx, 278, 586, 78, 34, '#5c341d', 0.24);
-    drawPixelEllipse(ctx, 278, 582, 74, 31, '#78350f');
-    drawPixelEllipse(ctx, 278, 581, 70, 29, '#c48f5a');
-    drawPixelEllipse(ctx, 278, 581, 58, 24, '#d4a373');
-    drawPixelEllipse(ctx, 278, 581, 44, 18, '#b8834d');
-    drawPixelEllipse(ctx, 278, 581, 30, 12, '#d4a373');
-
-    // Sage-green botanical tufted floor pillow + blush-rose plush bolster pillow
-    drawPlushFloorPillow(ctx, 262, 574, 34, 20, '#86efac', '#14532d', '#fef08a', '#dcfce7');
-    drawPlushFloorPillow(ctx, 306, 558, 25, 15, '#fbcfe8', '#9d174d', '#ffffff', '#f9a8d4');
-
-    // Open botanical watercolor flower sketchbook resting on jute mat
-    pRect(ctx, 214, 594, 34, 18, '#451a03', 0.26);
-    bevelRect(ctx, 212, 590, 34, 18, '#7c4d2b', '#2b1608');
-    rect(ctx, 215, 592, 13, 14, '#fffbeb');
-    rect(ctx, 230, 592, 13, 14, '#fffbeb');
-    // Tiny painted flower sketch on left page & neat ink notes on right
-    rect(ctx, 220, 598, 2, 6, '#16a34a');
-    rect(ctx, 219, 595, 4, 4, '#f43f5e');
-    px(ctx, 220, 596, '#fef08a');
-    rect(ctx, 233, 595, 7, 2, '#92400e');
-    rect(ctx, 233, 599, 6, 2, '#92400e');
-
-    // Right Conservatory Garden Lounge Nook (x=956..1110, y=540..626)
-    drawPlushFloorPillow(ctx, 1002, 584, 34, 20, '#f59e0b', '#78350f', '#fef3c7', '#fde68a');
-    drawPlushFloorPillow(ctx, 1044, 566, 24, 15, '#fef3c7', '#92400e', '#f472b6', '#fde68a');
-    // Cozy woven wicker blanket basket tucked right beside right lounge pillows
-    drawPixelEllipse(ctx, 1084, 598, 22, 7, '#5c341d', 0.28);
-    bevelRect(ctx, 1066, 566, 36, 30, '#b45309', '#451a03');
-    for (let wy = 572; wy < 592; wy += 5) {
-      for (let wx = 1070; wx < 1098; wx += 8) {
-        rect(ctx, wx + ((wy % 10 === 0) ? 0 : 4), wy, 4, 3, '#d97706');
-      }
+    // Bottom-Left Crimson Velvet Gallery Viewing Bench & Brass Visitor Guestbook Lectern (x=114..324, y=596..684)
+    const bx = 122;
+    const by = 608;
+    drawPixelEllipse(ctx, bx + 64, by + 58, 70, 11, '#090503', 0.42);
+    // Carved mahogany cabriole legs with brass feet
+    for (const lx of [bx + 8, bx + 114]) {
+      rect(ctx, lx, by + 28, 9, 30, '#3b1e0a');
+      rect(ctx, lx + 2, by + 28, 3, 28, '#7c4d2b');
+      rect(ctx, lx, by + 54, 9, 4, '#ca8a04');
     }
-    // Soft folded pastel sage & cream throws peeking over wicker basket rim
-    drawPixelEllipse(ctx, 1078, 565, 10, 6, '#86efac');
-    drawPixelEllipse(ctx, 1078, 564, 7, 4, '#bbf7d0');
-    drawPixelEllipse(ctx, 1090, 566, 9, 5, '#fbcfe8');
-    drawPixelEllipse(ctx, 1090, 565, 6, 3, '#fff1f2');
+    // Carved mahogany apron & tufted crimson velvet cushion
+    bevelRect(ctx, bx, by + 20, 132, 14, '#5c2d16', '#1e0d05');
+    rect(ctx, bx + 4, by + 24, 124, 2, '#ca8a04');
+    bevelRect(ctx, bx - 2, by + 2, 136, 20, '#991b1b', '#450a0a');
+    rect(ctx, bx + 2, by + 4, 128, 4, '#dc2626');
+    for (let tx = bx + 20; tx <= bx + 112; tx += 23) {
+      rect(ctx, tx, by + 10, 4, 4, '#7f1d1d');
+      px(ctx, tx + 1, by + 11, '#facc15');
+    }
+    // Miniature Brass Museum Guestbook Lectern beside bench
+    const lx = 282;
+    const ly = 594;
+    drawPixelEllipse(ctx, lx + 16, ly + 66, 18, 6, '#090503', 0.36);
+    bevelRect(ctx, lx + 6, ly + 56, 20, 9, '#b45309', '#451a03');
+    rect(ctx, lx + 13, ly + 22, 6, 36, '#ca8a04');
+    rect(ctx, lx + 14, ly + 22, 2, 36, '#fef08a');
+    bevelRect(ctx, lx - 2, ly + 6, 36, 18, '#5c2d16', '#1e0d05');
+    // Open golden starlight visitor guestbook
+    rect(ctx, lx + 2, ly + 8, 13, 13, '#fffbeb');
+    rect(ctx, lx + 17, ly + 8, 13, 13, '#fffbeb');
+    rect(ctx, lx + 5, ly + 11, 7, 2, '#92400e');
+    rect(ctx, lx + 5, ly + 15, 6, 2, '#92400e');
+    rect(ctx, lx + 20, ly + 11, 7, 2, '#1e3a8a');
+    px(ctx, lx + 23, ly + 16, '#eab308');
+
+    // Bottom-Right Celestial Floor Cushion Nook & Brass Eyepiece Lens Trunk (x=966..1168, y=596..684)
+    drawPlushFloorPillow(ctx, 1004, 640, 34, 19, '#312e81', '#0f0e29', '#facc15', '#818cf8');
+    drawPlushFloorPillow(ctx, 1044, 622, 23, 14, '#fef3c7', '#78350f', '#eab308', '#fde68a');
+    // Brass-cornered vintage observatory eyepiece trunk + rolled star charts
+    const kx = 1084;
+    const ky = 610;
+    drawPixelEllipse(ctx, kx + 34, ky + 56, 40, 9, '#090503', 0.4);
+    drawWoodPanel(ctx, kx, ky + 12, 68, 42, '#5c2d16', '#1e0d05', false);
+    bevelRect(ctx, kx - 2, ky + 6, 72, 12, '#7c4d2b', '#1e0d05');
+    // Brass corner straps & center clasp
+    for (const sx of [kx, kx + 58]) {
+      rect(ctx, sx, ky + 6, 10, 48, '#ca8a04');
+      rect(ctx, sx + 2, ky + 8, 3, 44, '#fef08a');
+    }
+    bevelRect(ctx, kx + 28, ky + 16, 12, 14, '#eab308', '#451a03');
+    px(ctx, kx + 33, ky + 23, '#1e0d05');
+    // Rolled celestial chart resting atop trunk
+    bevelRect(ctx, kx + 10, ky - 2, 46, 9, '#fef3c7', '#78350f');
+    rect(ctx, kx + 30, ky - 2, 5, 9, '#dc2626');
   }
 
   ctx.restore();

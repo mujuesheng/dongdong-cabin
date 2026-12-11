@@ -1,0 +1,478 @@
+// ============================================================================
+// 《东东的小屋》 Studio Audio Player — Dual-Deck HTML5 Crossfade Engine
+// ============================================================================
+// • Seamless 0.85s dual-deck crossfade between studio-recorded MP3 tracks
+// • Automatic remote URL -> local bundled `./music/...` fallback (error + timeout)
+// • `import.meta.env.BASE_URL` aware relative path resolution (works on `/` & subpaths)
+// • Autoplay-safe `.unlock()` + automatic first-gesture recovery
+// ============================================================================
+
+export interface StudioTrackSource {
+  /** Unique track identifier (used to skip redundant transitions). */
+  readonly id: string;
+  /** Primary audio URL (local `./music/...` or remote HTTPS MP3). */
+  readonly primaryUrl: string;
+  /** Optional local bundled fallback URL when `primaryUrl` is remote & fails/times out. */
+  readonly fallbackUrl?: string;
+}
+
+export interface StudioPlayerCallbacks {
+  onPlaybackChange?: (info: {
+    trackId: string | null;
+    playing: boolean;
+    usingFallback: boolean;
+    pendingUnlock: boolean;
+  }) => void;
+}
+
+const DEFAULT_CROSSFADE_SEC = 0.85;
+const REMOTE_TIMEOUT_MS = 6500;
+const FADE_TICK_MS = 25;
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function isRemoteUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url);
+}
+
+/**
+ * Resolves a public asset path (e.g. `./music/yard.mp3` or `music/yard.mp3`)
+ * safely against Vite's `import.meta.env.BASE_URL` (works for `/`, `./`, `/repo/`).
+ * Absolute `http(s)://`, `data:`, and `blob:` URLs are returned unchanged.
+ */
+export function resolvePublicAudioUrl(pathOrUrl: string): string {
+  if (!pathOrUrl) return pathOrUrl;
+  if (/^(https?:|blob:|data:|file:)/i.test(pathOrUrl)) {
+    return pathOrUrl;
+  }
+  const cleanRel = pathOrUrl.replace(/^\.\//, '').replace(/^\/+/, '');
+  const base =
+    (typeof import.meta !== 'undefined' &&
+      (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL) ||
+    './';
+  if (base === './' || base === '.') {
+    return `./${cleanRel}`;
+  }
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}${cleanRel}`;
+}
+
+interface AudioDeck {
+  audio: HTMLAudioElement;
+  trackId: string | null;
+  url: string;
+  usingFallback: boolean;
+  fadeTimer: number | null;
+  remoteTimer: number | null;
+  onError: (() => void) | null;
+  onCanPlay: (() => void) | null;
+}
+
+export class StudioAudioPlayer {
+  private decks: [AudioDeck, AudioDeck] | null = null;
+  private activeIdx: 0 | 1 = 0;
+
+  private volume = 0.72;
+  private volumeCeiling = 0.85;
+  private muted = false;
+
+  private desiredSource: StudioTrackSource | null = null;
+  private currentTrackId: string | null = null;
+  private isPlaying = false;
+  private usingFallback = false;
+  private pendingUnlock = false;
+  private gestureHooked = false;
+  private callbacks: StudioPlayerCallbacks;
+
+  constructor(options?: {
+    volume?: number;
+    volumeCeiling?: number;
+    muted?: boolean;
+    callbacks?: StudioPlayerCallbacks;
+  }) {
+    if (typeof options?.volume === 'number' && Number.isFinite(options.volume)) {
+      this.volume = clamp(options.volume, 0, 1);
+    }
+    if (typeof options?.volumeCeiling === 'number' && Number.isFinite(options.volumeCeiling)) {
+      this.volumeCeiling = clamp(options.volumeCeiling, 0.05, 1);
+    }
+    if (typeof options?.muted === 'boolean') {
+      this.muted = options.muted;
+    }
+    this.callbacks = options?.callbacks ?? {};
+  }
+
+  private ensureDecks(): [AudioDeck, AudioDeck] | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') {
+      return null;
+    }
+    if (this.decks) return this.decks;
+
+    const makeDeck = (): AudioDeck => {
+      const audio = new Audio();
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = 0;
+      return {
+        audio,
+        trackId: null,
+        url: '',
+        usingFallback: false,
+        fadeTimer: null,
+        remoteTimer: null,
+        onError: null,
+        onCanPlay: null,
+      };
+    };
+
+    this.decks = [makeDeck(), makeDeck()];
+    return this.decks;
+  }
+
+  private getTargetVolume(): number {
+    if (this.muted || this.volume <= 0.001) return 0;
+    return clamp(this.volume * this.volumeCeiling, 0, 1);
+  }
+
+  private notify(): void {
+    this.callbacks.onPlaybackChange?.({
+      trackId: this.currentTrackId,
+      playing: this.isPlaying && !this.muted && this.volume > 0.001,
+      usingFallback: this.usingFallback,
+      pendingUnlock: this.pendingUnlock,
+    });
+  }
+
+  private clearDeckHandlers(deck: AudioDeck): void {
+    if (deck.remoteTimer !== null) {
+      window.clearTimeout(deck.remoteTimer);
+      deck.remoteTimer = null;
+    }
+    if (deck.onError) {
+      deck.audio.removeEventListener('error', deck.onError);
+      deck.onError = null;
+    }
+    if (deck.onCanPlay) {
+      deck.audio.removeEventListener('canplay', deck.onCanPlay);
+      deck.onCanPlay = null;
+    }
+  }
+
+  private clearFade(deck: AudioDeck): void {
+    if (deck.fadeTimer !== null) {
+      window.clearInterval(deck.fadeTimer);
+      deck.fadeTimer = null;
+    }
+  }
+
+  private fadeDeck(
+    deck: AudioDeck,
+    targetVol: number,
+    durationSec: number,
+    stopAtZero: boolean
+  ): void {
+    this.clearFade(deck);
+    const clampedTarget = clamp(targetVol, 0, 1);
+    const durMs = Math.max(0, Math.round(durationSec * 1000));
+
+    if (durMs <= FADE_TICK_MS) {
+      deck.audio.volume = clampedTarget;
+      if (stopAtZero && clampedTarget <= 0.001) {
+        this.resetDeck(deck);
+      }
+      return;
+    }
+
+    const startVol = deck.audio.volume;
+    const totalSteps = Math.max(2, Math.round(durMs / FADE_TICK_MS));
+    let step = 0;
+
+    deck.fadeTimer = window.setInterval(() => {
+      step += 1;
+      const frac = Math.min(1, step / totalSteps);
+      // Smooth ease-in-out curve for natural studio crossfades
+      const eased = frac < 0.5 ? 2 * frac * frac : 1 - Math.pow(-2 * frac + 2, 2) / 2;
+      deck.audio.volume = clamp(startVol + (clampedTarget - startVol) * eased, 0, 1);
+      if (frac >= 1) {
+        this.clearFade(deck);
+        if (stopAtZero && clampedTarget <= 0.001) {
+          this.resetDeck(deck);
+        }
+      }
+    }, FADE_TICK_MS);
+  }
+
+  private resetDeck(deck: AudioDeck): void {
+    this.clearFade(deck);
+    this.clearDeckHandlers(deck);
+    try {
+      deck.audio.pause();
+      deck.audio.currentTime = 0;
+    } catch {
+      // Ignore media state errors
+    }
+    deck.audio.volume = 0;
+    deck.trackId = null;
+    deck.url = '';
+    deck.usingFallback = false;
+  }
+
+  private hookFirstUserGesture(): void {
+    if (this.gestureHooked || typeof window === 'undefined') return;
+    this.gestureHooked = true;
+    const onGesture = () => {
+      window.removeEventListener('pointerdown', onGesture, true);
+      window.removeEventListener('keydown', onGesture, true);
+      window.removeEventListener('touchstart', onGesture, true);
+      this.gestureHooked = false;
+      this.unlock();
+    };
+    window.addEventListener('pointerdown', onGesture, true);
+    window.addEventListener('keydown', onGesture, true);
+    window.addEventListener('touchstart', onGesture, true);
+  }
+
+  public getTrackId(): string | null {
+    return this.currentTrackId;
+  }
+
+  public isActive(): boolean {
+    return this.isPlaying;
+  }
+
+  public isUsingFallback(): boolean {
+    return this.usingFallback;
+  }
+
+  public getCurrentTime(): number {
+    const decks = this.decks;
+    if (!decks) return 0;
+    const active = decks[this.activeIdx];
+    return Number.isFinite(active.audio.currentTime) ? active.audio.currentTime : 0;
+  }
+
+  public getDuration(): number {
+    const decks = this.decks;
+    if (!decks) return 0;
+    const active = decks[this.activeIdx];
+    return Number.isFinite(active.audio.duration) ? active.audio.duration : 0;
+  }
+
+  public play(source: StudioTrackSource, crossfadeSec = DEFAULT_CROSSFADE_SEC): void {
+    this.desiredSource = source;
+    const decks = this.ensureDecks();
+    if (!decks) {
+      this.currentTrackId = source.id;
+      this.isPlaying = false;
+      this.notify();
+      return;
+    }
+
+    const activeDeck = decks[this.activeIdx];
+    if (
+      this.isPlaying &&
+      this.currentTrackId === source.id &&
+      activeDeck.trackId === source.id &&
+      !this.pendingUnlock
+    ) {
+      // Already playing this exact track; ensure audio is unpaused & at target gain
+      if (!this.muted && activeDeck.audio.paused) {
+        activeDeck.audio.play().catch(() => {
+          this.pendingUnlock = true;
+          this.hookFirstUserGesture();
+        });
+      }
+      this.fadeDeck(activeDeck, this.getTargetVolume(), 0.25, false);
+      this.notify();
+      return;
+    }
+
+    const nextIdx: 0 | 1 = this.activeIdx === 0 ? 1 : 0;
+    const outDeck = decks[this.activeIdx];
+    const inDeck = decks[nextIdx];
+    const fadeSec = Math.max(0.05, crossfadeSec);
+
+    if (outDeck.trackId !== null) {
+      this.fadeDeck(outDeck, 0, fadeSec, true);
+    }
+
+    this.activeIdx = nextIdx;
+    this.currentTrackId = source.id;
+    this.isPlaying = true;
+    this.usingFallback = false;
+
+    const primaryResolved = resolvePublicAudioUrl(source.primaryUrl);
+    const fallbackResolved = source.fallbackUrl
+      ? resolvePublicAudioUrl(source.fallbackUrl)
+      : undefined;
+
+    this.loadAndStartDeck(inDeck, source.id, primaryResolved, fallbackResolved, fadeSec, false);
+    this.notify();
+  }
+
+  private loadAndStartDeck(
+    deck: AudioDeck,
+    trackId: string,
+    url: string,
+    fallbackUrl: string | undefined,
+    fadeSec: number,
+    isFallbackAttempt: boolean
+  ): void {
+    this.clearFade(deck);
+    this.clearDeckHandlers(deck);
+
+    deck.trackId = trackId;
+    deck.url = url;
+    deck.usingFallback = isFallbackAttempt;
+    deck.audio.loop = true;
+    deck.audio.volume = 0;
+
+    const triggerFallback = () => {
+      if (deck.trackId !== trackId || isFallbackAttempt || !fallbackUrl || fallbackUrl === url) {
+        return;
+      }
+      this.usingFallback = true;
+      this.loadAndStartDeck(deck, trackId, fallbackUrl, undefined, Math.min(fadeSec, 0.55), true);
+      this.notify();
+    };
+
+    const onError = () => {
+      this.clearDeckHandlers(deck);
+      triggerFallback();
+    };
+
+    const onCanPlay = () => {
+      if (deck.remoteTimer !== null) {
+        window.clearTimeout(deck.remoteTimer);
+        deck.remoteTimer = null;
+      }
+    };
+
+    deck.onError = onError;
+    deck.onCanPlay = onCanPlay;
+    deck.audio.addEventListener('error', onError, { once: true });
+    deck.audio.addEventListener('canplay', onCanPlay, { once: true });
+
+    // If streaming a remote URL and offline / blocked, fail over to bundled local MP3 cleanly
+    if (!isFallbackAttempt && fallbackUrl && isRemoteUrl(url)) {
+      deck.remoteTimer = window.setTimeout(() => {
+        deck.remoteTimer = null;
+        if (deck.trackId === trackId && deck.audio.readyState < 2) {
+          triggerFallback();
+        }
+      }, REMOTE_TIMEOUT_MS);
+    }
+
+    try {
+      deck.audio.src = url;
+      deck.audio.currentTime = 0;
+      deck.audio.load();
+    } catch {
+      triggerFallback();
+      return;
+    }
+
+    const playPromise = deck.audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          if (deck.trackId !== trackId) return;
+          this.pendingUnlock = false;
+          this.fadeDeck(deck, this.getTargetVolume(), fadeSec, false);
+          this.notify();
+        })
+        .catch((err: unknown) => {
+          if (deck.trackId !== trackId) return;
+          const name = (err as { name?: string } | null)?.name ?? '';
+          if (name === 'NotAllowedError') {
+            this.pendingUnlock = true;
+            this.hookFirstUserGesture();
+            this.notify();
+          } else if (name !== 'AbortError') {
+            triggerFallback();
+          }
+        });
+    } else {
+      this.pendingUnlock = false;
+      this.fadeDeck(deck, this.getTargetVolume(), fadeSec, false);
+    }
+  }
+
+  public unlock(): void {
+    const decks = this.ensureDecks();
+    if (!decks) return;
+
+    const active = decks[this.activeIdx];
+    if (this.isPlaying && active.trackId && active.audio.paused) {
+      const p = active.audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          this.pendingUnlock = false;
+          this.fadeDeck(active, this.getTargetVolume(), 0.35, false);
+          this.notify();
+        }).catch(() => {
+          this.pendingUnlock = true;
+          this.hookFirstUserGesture();
+        });
+      }
+      return;
+    }
+
+    if (this.pendingUnlock && this.desiredSource) {
+      this.pendingUnlock = false;
+      this.play(this.desiredSource, 0.45);
+    }
+  }
+
+  public stop(fadeSec = 0.55): void {
+    this.isPlaying = false;
+    this.pendingUnlock = false;
+    this.desiredSource = null;
+    this.usingFallback = false;
+
+    const decks = this.decks;
+    if (decks) {
+      for (const deck of decks) {
+        if (deck.trackId !== null || !deck.audio.paused) {
+          this.fadeDeck(deck, 0, Math.max(0.03, fadeSec), true);
+        } else {
+          this.resetDeck(deck);
+        }
+      }
+    }
+    this.notify();
+  }
+
+  public setMuted(muted: boolean, rampSec = 0.16): void {
+    this.muted = Boolean(muted);
+    const decks = this.decks;
+    if (decks && this.isPlaying) {
+      const active = decks[this.activeIdx];
+      if (active.trackId) {
+        if (!this.muted && active.audio.paused) {
+          active.audio.play().catch(() => {
+            this.pendingUnlock = true;
+            this.hookFirstUserGesture();
+          });
+        }
+        this.fadeDeck(active, this.getTargetVolume(), rampSec, false);
+      }
+    }
+    this.notify();
+  }
+
+  public setVolume(vol: number, rampSec = 0.08): void {
+    if (!Number.isFinite(vol)) return;
+    this.volume = clamp(vol, 0, 1);
+    const decks = this.decks;
+    if (decks && this.isPlaying) {
+      const active = decks[this.activeIdx];
+      if (active.trackId) {
+        this.fadeDeck(active, this.getTargetVolume(), rampSec, false);
+      }
+    }
+    this.notify();
+  }
+}

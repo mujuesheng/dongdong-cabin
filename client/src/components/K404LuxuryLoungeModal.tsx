@@ -1,0 +1,1214 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Sparkles, TrainFront, X } from 'lucide-react';
+import type { CharacterConfig } from '../lib/character';
+import { drawWorldCharacter, hash2d } from '../lib/pixelRenderer';
+import {
+  claimDailyActivityReward,
+  getTownHoneyCoins,
+  type DailyCozyActivityId,
+} from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+
+export interface K404LuxuryLoungeModalProps {
+  open: boolean;
+  character: CharacterConfig;
+  onClose: () => void;
+  onTravelTo?: (zone: 'station' | 'seaside') => void;
+  currentZone?: 'station' | 'seaside';
+}
+
+type WindowSceneMode = 'aurora' | 'rose_dawn' | 'azure_sea';
+
+interface LoungeDrinkDef {
+  readonly id: string;
+  readonly emoji: string;
+  readonly name: string;
+  readonly tagline: string;
+  readonly tasteNote: string;
+  readonly liquidTop: string;
+  readonly liquidMid: string;
+  readonly accent: string;
+}
+
+const LOUNGE_W = 640;
+const LOUNGE_H = 360;
+
+const WINDOW_SCENES: readonly { id: WindowSceneMode; emoji: string; label: string; desc: string }[] = [
+  { id: 'aurora', emoji: '🌌', label: '极光星海', desc: '翡翠极光与银河倒映月夜深海' },
+  { id: 'rose_dawn', emoji: '🌅', label: '玫瑰破晓', desc: '绯金晨曦点亮海面薄雾与云霞' },
+  { id: 'azure_sea', emoji: '☀️', label: '碧海晴空', desc: '湛蓝浪花与海鸥掠过阳光海岸' },
+];
+
+const K404_DRINKS: readonly LoungeDrinkDef[] = [
+  {
+    id: 'aurora_blueberry',
+    emoji: '🌌',
+    name: '极光蓝莓星沙饮',
+    tagline: '蓝莓蝶豆花 × 食用银星砂',
+    tasteNote: '杯中流转着极光般的靛紫与青绿光晕，入口是清甜冰爽的蓝莓海盐微泡！',
+    liquidTop: '#67e8f9',
+    liquidMid: '#7c3aed',
+    accent: '#a855f7',
+  },
+  {
+    id: 'rose_gold_fizz',
+    emoji: '🥂',
+    name: '玫瑰金晨曦气泡',
+    tagline: '白桃玫瑰露 × 细密香槟气泡',
+    tasteNote: '柔粉金泽的细密气泡在水晶杯沿轻跃，像把破晓时分的海风温柔捧在手心。',
+    liquidTop: '#fde68a',
+    liquidMid: '#f472b6',
+    accent: '#fb7185',
+  },
+  {
+    id: 'galaxy_caramel',
+    emoji: '☕',
+    name: '银河焦糖玛奇朵',
+    tagline: '海盐焦糖 × 绵密云朵奶盖',
+    tasteNote: '浓郁烘焙香伴着微咸焦糖与丝滑奶泡，在星穹列车缓缓摇曳中格外治愈暖心。',
+    liquidTop: '#fef3c7',
+    liquidMid: '#b45309',
+    accent: '#f59e0b',
+  },
+];
+
+// ============================================================================
+// Koi-Fish-Density Micro-Pixel Drawing Helpers (Pure Layered Alpha)
+// ============================================================================
+
+function fillR(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x * 2) / 2, Math.round(y * 2) / 2, Math.round(w * 2) / 2, Math.round(h * 2) / 2);
+}
+
+function drawBevel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  base: string,
+  hi: string,
+  sh: string,
+  outline = '#0d081a'
+) {
+  fillR(ctx, x, y, w, h, outline);
+  if (w > 2 && h > 2) {
+    fillR(ctx, x + 1, y + 1, w - 2, h - 2, base);
+    fillR(ctx, x + 1, y + 1, w - 2, 1, hi);
+    fillR(ctx, x + 1, y + 1, 1, h - 2, hi);
+    fillR(ctx, x + 1, y + h - 2, w - 2, 1, sh);
+    fillR(ctx, x + w - 2, y + 2, 1, h - 3, sh);
+  }
+}
+
+function drawLayeredHalo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  maxR: number,
+  rgb: string,
+  peakAlpha: number,
+  rings = 4
+) {
+  for (let i = rings; i >= 1; i--) {
+    const frac = i / rings;
+    const r = maxR * frac;
+    const a = peakAlpha * (1 - frac * 0.7) * (1 / rings) * 2.1;
+    ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawPixelStar(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  fillR(ctx, x - size, y, size * 2 + 1, 1, color);
+  fillR(ctx, x, y - size, 1, size * 2 + 1, color);
+  fillR(ctx, x, y, 1, 1, '#ffffff');
+}
+
+function drawPixelNote(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, doubleNote: boolean) {
+  fillR(ctx, x, y, 2.5, 2, color);
+  fillR(ctx, x + 1.5, y - 5, 1, 6, color);
+  fillR(ctx, x + 2.5, y - 5, 3, 1.5, color);
+  if (doubleNote) {
+    fillR(ctx, x + 4.5, y - 4, 1, 5.5, color);
+    fillR(ctx, x + 3, y + 1, 2.5, 2, color);
+  }
+}
+
+// ============================================================================
+// Panoramic Window Backdrop Renderer (Aurora / Rose Dawn / Azure Sea)
+// ============================================================================
+
+function drawPanoramicOutside(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  mode: WindowSceneMode
+) {
+  // Panoramic window bounding region: x 56..584, y 42..224
+  const wx = 56;
+  const wy = 42;
+  const ww = 528;
+  const wh = 182;
+
+  if (mode === 'aurora') {
+    const bands = ['#050819', '#09112e', '#0e1b44', '#142758', '#1b346a', '#214075'];
+    const bh = 21;
+    for (let i = 0; i < bands.length; i++) {
+      fillR(ctx, wx, wy + i * bh, ww, bh + 2, bands[i]);
+      if (i < bands.length - 1) {
+        const sy = wy + (i + 1) * bh - 2;
+        ctx.fillStyle = bands[i + 1];
+        for (let x = wx; x < wx + ww; x += 4) {
+          ctx.fillRect(x + (i % 2) * 2, sy, 2, 1);
+        }
+      }
+    }
+
+    // Diagonal Milky Way nebula band (scrolling gently)
+    for (let i = 0; i < 44; i++) {
+      const mx = wx + (((i * 15 - t * 6) % (ww + 60) + (ww + 60)) % (ww + 60)) - 20;
+      const my = wy + 96 - ((mx - wx) / ww) * 68 + Math.sin(i * 0.9) * 12;
+      const r = 8 + (i % 4) * 3.5;
+      ctx.fillStyle =
+        i % 3 === 0
+          ? 'rgba(192, 132, 252, 0.065)'
+          : i % 2 === 0
+            ? 'rgba(103, 232, 249, 0.055)'
+            : 'rgba(253, 224, 71, 0.04)';
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Undulating multi-layered Aurora Borealis ribbons!
+    const auroraRibbons = [
+      { yBase: 76, amp: 14, freq: 0.016, speed: 0.9, col1: '52, 211, 153', col2: '34, 211, 238', h: 30 },
+      { yBase: 92, amp: 11, freq: 0.021, speed: -0.7, col1: '168, 85, 247', col2: '56, 189, 248', h: 24 },
+      { yBase: 64, amp: 9, freq: 0.013, speed: 1.15, col1: '103, 232, 249', col2: '244, 114, 182', h: 20 },
+    ];
+    for (const rb of auroraRibbons) {
+      for (let x = wx; x < wx + ww; x += 4) {
+        const wave = Math.sin(x * rb.freq + t * rb.speed) * rb.amp + Math.cos(x * rb.freq * 0.5 - t * 0.6) * 5;
+        const y0 = rb.yBase + wave;
+        const shimmer = 0.55 + 0.45 * Math.sin(x * 0.04 + t * 2.1);
+        const col = ((x / 4) % 2 === 0) ? rb.col1 : rb.col2;
+        fillR(ctx, x, y0, 4, rb.h * 0.35, `rgba(${col}, ${(0.14 * shimmer).toFixed(3)})`);
+        fillR(ctx, x, y0 + rb.h * 0.35, 4, rb.h * 0.4, `rgba(${col}, ${(0.28 * shimmer).toFixed(3)})`);
+        fillR(ctx, x, y0 + rb.h * 0.75, 4, rb.h * 0.25, `rgba(${col}, ${(0.11 * shimmer).toFixed(3)})`);
+      }
+    }
+
+    // Twinkling constellations + scrolling starfield
+    for (let i = 0; i < 88; i++) {
+      const sx = wx + (((hash2d(i, 13) * ww - t * (3.5 + (i % 3) * 1.5)) % ww + ww) % ww);
+      const sy = wy + 4 + hash2d(i, 29) * 110;
+      const tw = 0.4 + 0.6 * Math.sin(t * 2.8 + i * 1.9);
+      const col =
+        i % 5 === 0
+          ? `rgba(254, 240, 138, ${tw.toFixed(2)})`
+          : i % 7 === 0
+            ? `rgba(192, 132, 252, ${tw.toFixed(2)})`
+            : `rgba(241, 245, 249, ${tw.toFixed(2)})`;
+      fillR(ctx, sx, sy, 1.5, 1.5, col);
+      if (hash2d(i, 47) > 0.85 && tw > 0.72) {
+        drawPixelStar(ctx, Math.round(sx), Math.round(sy), 2, col);
+      }
+    }
+
+    // Subtle constellation golden guide threads
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.22)';
+    ctx.lineWidth = 0.8;
+    const cShift = (t * 4) % ww;
+    const constPts: readonly [number, number][] = [
+      [130, 68],
+      [158, 78],
+      [182, 62],
+      [208, 72],
+      [230, 56],
+    ];
+    ctx.beginPath();
+    constPts.forEach(([px, py], idx) => {
+      const rx = wx + (((px - cShift) % ww + ww) % ww);
+      if (idx === 0) ctx.moveTo(rx, py);
+      else if (Math.abs(rx - (wx + (((constPts[idx - 1][0] - cShift) % ww + ww) % ww))) < 120) {
+        ctx.lineTo(rx, py);
+      } else {
+        ctx.moveTo(rx, py);
+      }
+    });
+    ctx.stroke();
+
+    // Shooting stars (2 staggered cycles)
+    for (let s = 0; s < 2; s++) {
+      const cyc = (t + s * 3.8) % 6.4;
+      if (cyc < 0.85) {
+        const p = cyc / 0.85;
+        const sx = 490 - s * 150 - p * 160;
+        const sy = 52 + s * 16 + p * 48;
+        ctx.strokeStyle = `rgba(254, 249, 195, ${((1 - p) * 0.92).toFixed(2)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + 32, sy - 10);
+        ctx.stroke();
+        drawPixelStar(ctx, sx, sy, 2, '#fef08a');
+      }
+    }
+
+    // Luminous full silver-gold moon
+    const moonX = 434;
+    const moonY = 82;
+    drawLayeredHalo(ctx, moonX, moonY, 38, '186, 230, 253', 0.34, 5);
+    drawLayeredHalo(ctx, moonX, moonY, 20, '254, 249, 195', 0.45, 3);
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 12, 0, Math.PI * 2);
+    ctx.fill();
+    fillR(ctx, moonX - 4, moonY - 3, 3, 2, '#fde68a');
+    fillR(ctx, moonX + 3, moonY + 2, 3, 2.5, '#fde047');
+
+    // Moonlit sparkling ocean below horizon (y: 158..224)
+    fillR(ctx, wx, 158, ww, 24, '#081838');
+    fillR(ctx, wx, 182, ww, 42, '#0d2650');
+    fillR(ctx, wx, 158, ww, 1.5, '#67e8f9');
+
+    // Moon reflection shimmer column on sea
+    for (let r = 0; r < 14; r++) {
+      const ry = 162 + r * 4.2;
+      const wobble = Math.sin(t * 2.6 + r * 0.9) * (3 + r * 0.25);
+      const sw = 12 + r * 1.9 + Math.sin(t * 3.4 + r) * 4;
+      fillR(ctx, moonX + wobble - sw / 2, ry, sw, 1.5, `rgba(254, 249, 195, ${(0.72 - r * 0.038).toFixed(2)})`);
+    }
+
+    // Fast scrolling moonlit sea waves & aurora reflections
+    for (let i = 0; i < 34; i++) {
+      const waveX = wx + (((hash2d(i, 61) * ww - t * (48 + (i % 4) * 14)) % ww + ww) % ww);
+      const waveY = 164 + (i % 10) * 5.6;
+      const wLen = 9 + (i % 4) * 4;
+      const col = i % 5 === 0 ? '#67e8f9' : i % 3 === 0 ? '#a855f7' : '#e0f2fe';
+      fillR(ctx, waveX, waveY, wLen, 1.5, col);
+    }
+  } else if (mode === 'rose_dawn') {
+    const bands = ['#2d1b4e', '#5b2a66', '#9b3d6d', '#d45f6f', '#f29568', '#fcd48b'];
+    const bh = 20;
+    for (let i = 0; i < bands.length; i++) {
+      fillR(ctx, wx, wy + i * bh, ww, bh + 2, bands[i]);
+    }
+    // Fading morning stars in upper violet band
+    for (let i = 0; i < 26; i++) {
+      const sx = wx + hash2d(i, 101) * ww;
+      const sy = wy + 4 + hash2d(i, 109) * 38;
+      const tw = 0.35 + 0.5 * Math.sin(t * 2.5 + i);
+      fillR(ctx, sx, sy, 1.5, 1.5, `rgba(255, 247, 237, ${tw.toFixed(2)})`);
+    }
+    // Rising rose-gold dawn sun on horizon
+    const sunX = 330;
+    const sunY = 152;
+    drawLayeredHalo(ctx, sunX, sunY, 64, '253, 186, 116', 0.45, 6);
+    drawLayeredHalo(ctx, sunX, sunY, 32, '254, 240, 138', 0.55, 4);
+    ctx.fillStyle = '#fff7ed';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rosy drifting clouds
+    for (let i = 0; i < 5; i++) {
+      const cx = wx + (((i * 124 - t * 14) % (ww + 90) + (ww + 90)) % (ww + 90)) - 60;
+      const cy = 70 + (i % 3) * 22;
+      fillR(ctx, cx, cy + 5, 64, 10, '#c0607c');
+      fillR(ctx, cx + 8, cy, 42, 11, '#f7a588');
+      fillR(ctx, cx + 10, cy, 38, 2.5, '#fef3c7');
+    }
+
+    // Rose-gold dawn sea
+    fillR(ctx, wx, 158, ww, 24, '#293566');
+    fillR(ctx, wx, 182, ww, 42, '#414b7a');
+    fillR(ctx, wx, 158, ww, 2, '#fde68a');
+    for (let r = 0; r < 14; r++) {
+      const ry = 162 + r * 4.2;
+      const wobble = Math.sin(t * 2.4 + r) * 4;
+      const sw = 18 + r * 2.2;
+      fillR(ctx, sunX + wobble - sw / 2, ry, sw, 1.8, `rgba(253, 224, 138, ${(0.82 - r * 0.04).toFixed(2)})`);
+    }
+    for (let i = 0; i < 30; i++) {
+      const waveX = wx + (((hash2d(i, 127) * ww - t * (44 + (i % 3) * 14)) % ww + ww) % ww);
+      const waveY = 164 + (i % 10) * 5.6;
+      fillR(ctx, waveX, waveY, 12, 1.5, i % 2 === 0 ? '#fde68a' : '#f9a8d4');
+    }
+  } else {
+    // Azure Sea (晴空碧海)
+    const bands = ['#1968b8', '#2c88d4', '#4da9e8', '#78caf5', '#a6e0fa', '#d4f3fc'];
+    const bh = 20;
+    for (let i = 0; i < bands.length; i++) {
+      fillR(ctx, wx, wy + i * bh, ww, bh + 2, bands[i]);
+    }
+    drawLayeredHalo(ctx, 444, 78, 44, '254, 249, 195', 0.45, 5);
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(444, 78, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(442, 76, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sunlit puffy cumulus clouds
+    for (let i = 0; i < 5; i++) {
+      const cx = wx + (((i * 118 - t * 18) % (ww + 90) + (ww + 90)) % (ww + 90)) - 60;
+      const cy = 62 + (i % 3) * 20;
+      fillR(ctx, cx + 3, cy + 10, 56, 5, '#b8d7eb');
+      fillR(ctx, cx, cy + 4, 62, 9, '#eef7fc');
+      fillR(ctx, cx + 10, cy, 32, 9, '#ffffff');
+    }
+
+    // Gliding coastal seagulls
+    for (let g = 0; g < 3; g++) {
+      const gx = wx + (((g * 170 + t * 24) % (ww + 40) + (ww + 40)) % (ww + 40)) - 20;
+      const gy = 88 + g * 18 + Math.sin(t * 2.4 + g) * 4;
+      const flap = Math.sin(t * 6 + g * 2) * 2.5;
+      fillR(ctx, gx - 5, gy + flap, 5, 1.5, '#ffffff');
+      fillR(ctx, gx + 1, gy + flap, 5, 1.5, '#ffffff');
+      fillR(ctx, gx - 1, gy, 3, 1.5, '#e2e8f0');
+    }
+
+    // Sparkling turquoise ocean
+    fillR(ctx, wx, 158, ww, 24, '#0f5e9c');
+    fillR(ctx, wx, 182, ww, 42, '#1a9bc2');
+    fillR(ctx, wx, 158, ww, 1.5, '#bae6fd');
+    for (let i = 0; i < 34; i++) {
+      const waveX = wx + (((hash2d(i, 151) * ww - t * (52 + (i % 4) * 14)) % ww + ww) % ww);
+      const waveY = 163 + (i % 10) * 5.6;
+      fillR(ctx, waveX, waveY, 13, 1.5, i % 3 === 0 ? '#ffffff' : '#bae6fd');
+    }
+  }
+
+  // Subtle diagonal luxury crystal glass sheen
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.beginPath();
+  ctx.moveTo(132, wy);
+  ctx.lineTo(164, wy);
+  ctx.lineTo(114, wy + wh);
+  ctx.lineTo(86, wy + wh);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(436, wy);
+  ctx.lineTo(456, wy);
+  ctx.lineTo(408, wy + wh);
+  ctx.lineTo(392, wy + wh);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// ============================================================================
+// Full Purified K404 VIP Starlight Lounge Coach Renderer (640x360)
+// ============================================================================
+
+function renderK404LuxuryLounge(
+  ctx: CanvasRenderingContext2D,
+  timeMs: number,
+  windowMode: WindowSceneMode,
+  character: CharacterConfig,
+  activeDrink: LoungeDrinkDef | null,
+  celebrateUntilMs: number
+) {
+  const t = timeMs / 1000;
+  const railSway = Math.sin(t * 2.3) * 0.65;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. Deep Obsidian-Amethyst Base Fill
+  fillR(ctx, 0, 0, LOUNGE_W, LOUNGE_H, '#120b22');
+
+  // 2. Outside Panoramic Scenic Vista (clipped to window area)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(56, 42, 528, 182);
+  ctx.clip();
+  drawPanoramicOutside(ctx, t, windowMode);
+  ctx.restore();
+
+  // 3. Vaulted Obsidian-Gold Dome Ceiling & Arched Window Frames
+  // Top bulkhead vault
+  drawBevel(ctx, 0, 0, LOUNGE_W, 44, '#1a1130', '#342459', '#0e081c', '#07040f');
+  // Subtle amethyst vaulted ceiling panels
+  for (let x = 22; x < LOUNGE_W - 22; x += 64) {
+    fillR(ctx, x, 6, 56, 26, '#231740');
+    fillR(ctx, x + 2, 8, 52, 1.5, '#4b337d');
+    fillR(ctx, x + 26, 16, 4, 4, '#d97706');
+    fillR(ctx, x + 27, 17, 2, 2, '#fef08a');
+  }
+  // Golden cornice trim across entire top
+  fillR(ctx, 0, 41, LOUNGE_W, 3, '#b45309');
+  fillR(ctx, 0, 41, LOUNGE_W, 1.5, '#fef08a');
+
+  // Left & Right Obsidian-Gold Coach Bulkhead Walls
+  drawBevel(ctx, 0, 44, 62, 224, '#18102c', '#2e2050', '#0c0718', '#06030d');
+  drawBevel(ctx, 578, 44, 62, 224, '#18102c', '#2e2050', '#0c0718', '#06030d');
+
+  // 3 Panoramic Arched Midnight-Gold Window Bays with Riveted Brass Dome Ribs!
+  const bayPillars = [60, 228, 404, 574];
+  for (let i = 0; i < bayPillars.length; i++) {
+    const px = bayPillars[i];
+    drawBevel(ctx, px - 5, 42, 10, 182, '#22183d', '#433073', '#100a21', '#07040f');
+    // Vertical burnished-gold rib inset with brass rivets
+    fillR(ctx, px - 2, 44, 4, 178, '#b45309');
+    fillR(ctx, px - 1, 44, 1.5, 178, '#fde047');
+    for (let ry = 54; ry < 214; ry += 20) {
+      fillR(ctx, px - 1, ry, 2, 2, '#fef9c3');
+    }
+    // Art-Deco wall sconce lantern on inner pillars
+    if (i === 1 || i === 2) {
+      drawBevel(ctx, px - 4, 122, 8, 12, '#fef08a', '#ffffff', '#d97706', '#291508');
+      drawLayeredHalo(ctx, px, 128, 22, '254, 240, 138', 0.25, 4);
+    }
+  }
+
+  // Graceful arched gold spandrels at top of each panoramic bay
+  const bays: readonly [number, number][] = [
+    [65, 223],
+    [233, 399],
+    [409, 569],
+  ];
+  for (const [bx1, bx2] of bays) {
+    const mid = (bx1 + bx2) / 2;
+    const span = bx2 - bx1;
+    // Left & right obsidian corner spandrels forming an arch silhouette
+    ctx.fillStyle = '#18102c';
+    ctx.beginPath();
+    ctx.moveTo(bx1, 44);
+    ctx.lineTo(mid, 44);
+    ctx.quadraticCurveTo(bx1 + span * 0.14, 46, bx1, 76);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(bx2, 44);
+    ctx.lineTo(mid, 44);
+    ctx.quadraticCurveTo(bx2 - span * 0.14, 46, bx2, 76);
+    ctx.closePath();
+    ctx.fill();
+
+    // Burnished gold arch rim + inner highlight
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(bx1, 76);
+    ctx.quadraticCurveTo(bx1 + span * 0.14, 46, mid, 45);
+    ctx.quadraticCurveTo(bx2 - span * 0.14, 46, bx2, 76);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(bx1 + 1, 77);
+    ctx.quadraticCurveTo(bx1 + span * 0.15, 47.5, mid, 46.5);
+    ctx.quadraticCurveTo(bx2 - span * 0.15, 47.5, bx2 - 1, 77);
+    ctx.stroke();
+
+    // Plush royal crimson-purple draped side valances inside each bay
+    const sway = Math.sin(t * 2 + bx1) * 1.4;
+    for (const side of [-1, 1] as const) {
+      const edge = side === -1 ? bx1 : bx2;
+      ctx.fillStyle = '#581c87';
+      ctx.beginPath();
+      ctx.moveTo(edge, 64);
+      ctx.lineTo(edge - side * 14, 64);
+      ctx.quadraticCurveTo(edge - side * (9 + sway), 144, edge - side * (14 - sway), 220);
+      ctx.lineTo(edge, 220);
+      ctx.closePath();
+      ctx.fill();
+      // Gold piping edge on velvet curtain
+      fillR(ctx, side === -1 ? edge + 11 : edge - 13, 152, 2, 18, '#fbbf24');
+      fillR(ctx, side === -1 ? edge + 1 : edge - 13, 166, 12, 3, '#d97706');
+    }
+  }
+
+  // Lower obsidian-gold dado wainscoting beneath panoramic windows (y: 220..268)
+  drawBevel(ctx, 0, 220, LOUNGE_W, 48, '#1e1436', '#3c2a66', '#100a21', '#07040f');
+  fillR(ctx, 0, 220, LOUNGE_W, 3, '#d97706');
+  fillR(ctx, 0, 220, LOUNGE_W, 1.5, '#fef08a');
+  for (let x = 18; x < LOUNGE_W - 18; x += 48) {
+    drawBevel(ctx, x, 228, 38, 32, '#251942', '#3c296b', '#140c29', '#0b0617');
+    fillR(ctx, x + 17, 241, 4, 4, '#b45309');
+    fillR(ctx, x + 18, 242, 2, 2, '#fde047');
+  }
+
+  // 4. Glowing Inlaid `K404 · STARLIGHT EXPRESS` Brass Plaque (center top header)
+  drawBevel(ctx, 212, 7 + railSway * 0.25, 216, 26, '#140c26', '#fbbf24', '#92400e', '#f59e0b');
+  fillR(ctx, 215, 10 + railSway * 0.25, 210, 20, '#1e1238');
+  fillR(ctx, 216, 10 + railSway * 0.25, 208, 1, '#fef08a');
+  fillR(ctx, 216, 29 + railSway * 0.25, 208, 1, '#b45309');
+  // Twin inlaid astral star crests
+  drawPixelStar(ctx, 226, Math.round(20 + railSway * 0.25), 3, '#fde047');
+  drawPixelStar(ctx, 414, Math.round(20 + railSway * 0.25), 3, '#fde047');
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 9.5px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('K404 · STARLIGHT EXPRESS', 320, 23.5 + railSway * 0.25);
+
+  // 5. Rotating Golden Celestial Compass Chandelier (center ceiling, x: 320, y: 42..98)
+  const chX = 320;
+  const chY = 74 + railSway * 0.6;
+  const rot = t * 0.9;
+  // Brass ceiling stem
+  fillR(ctx, chX - 2, 34, 4, 24, '#b45309');
+  fillR(ctx, chX - 1, 34, 1.5, 24, '#fef08a');
+  // Soft warm chandelier luminance (layered translucent alpha circles)
+  drawLayeredHalo(ctx, chX, chY, 54, '254, 240, 138', 0.22, 5);
+  drawLayeredHalo(ctx, chX, chY, 26, '192, 132, 252', 0.16, 3);
+  // Outer astrolabe golden ring
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(chX, chY, 34, 12, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(chX, chY - 0.5, 34, 12, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // Rotating tilted celestial compass ring + 4 glowing star tips!
+  for (let i = 0; i < 6; i++) {
+    const a = rot + (i / 6) * Math.PI * 2;
+    const rx = chX + Math.cos(a) * 32;
+    const ry = chY + Math.sin(a) * 11;
+    // Hanging crystal drop
+    fillR(ctx, rx - 1, ry + 1, 2, 5, i % 2 === 0 ? '#fef08a' : '#e0f2fe');
+    fillR(ctx, rx - 0.5, ry + 5, 1.5, 2, '#c084fc');
+    // Glowing mini candle pearl on rim
+    fillR(ctx, rx - 1.5, ry - 4, 3, 4, '#fffbeb');
+    fillR(ctx, rx - 1, ry - 6, 2, 2.5, '#fde047');
+  }
+  // Rotating inner 4-point celestial compass needle
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 1.4;
+  for (let k = 0; k < 4; k++) {
+    const a = -rot * 1.3 + (k * Math.PI) / 2;
+    ctx.beginPath();
+    ctx.moveTo(chX, chY);
+    ctx.lineTo(chX + Math.cos(a) * 18, chY + Math.sin(a) * 7);
+    ctx.stroke();
+  }
+  // Central luminous amethyst-gold sun orb
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath();
+  ctx.arc(chX, chY, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fef9c3';
+  ctx.beginPath();
+  ctx.arc(chX - 1, chY - 1, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 6. Polished Obsidian Parquet Floor & Royal Amethyst-Gold Starlight Carpet Runner (y: 266..360)
+  drawBevel(ctx, 0, 266, LOUNGE_W, 94, '#1b1126', '#2e1f40', '#0c0714', '#06030d');
+  // Subtle herringbone dark parquet boards
+  for (let py = 272; py < 360; py += 10) {
+    fillR(ctx, 0, py, LOUNGE_W, 1, '#120a1c');
+    for (let px = ((py / 10) % 2) * 28; px < LOUNGE_W; px += 56) {
+      fillR(ctx, px, py, 1, 10, '#120a1c');
+    }
+  }
+  // Royal crimson-purple velvet carpet runner down the center
+  drawBevel(ctx, 42, 294, 556, 56, '#4c1143', '#7e2269', '#2b0827', '#140414');
+  // Gold embroidered double carpet borders
+  fillR(ctx, 46, 298, 548, 2, '#d97706');
+  fillR(ctx, 46, 298, 548, 1, '#fef08a');
+  fillR(ctx, 46, 344, 548, 2, '#d97706');
+  fillR(ctx, 46, 344, 548, 1, '#fef08a');
+  // Inlaid golden 4-point star diamonds along carpet
+  for (let cx = 86; cx <= 554; cx += 66) {
+    drawPixelStar(ctx, cx, 322, 4, '#d97706');
+    drawPixelStar(ctx, cx, 322, 2, '#fef08a');
+  }
+
+  // 7. Antique Golden Gramophone with Floating Pixel Musical Notes (Left, x: 24..88, y: 184..294)
+  // Carved obsidian-mahogany gramophone cabinet
+  drawBevel(ctx, 28, 232, 48, 60, '#2a1638', '#4c2b66', '#160a21', '#090412');
+  drawBevel(ctx, 33, 240, 38, 44, '#1f102b', '#3a2052', '#12081a', '#b45309');
+  // Gold cabinet handles & brass trim
+  fillR(ctx, 26, 230, 52, 4, '#d97706');
+  fillR(ctx, 27, 230, 50, 1.5, '#fef08a');
+  fillR(ctx, 48, 258, 8, 2.5, '#fbbf24');
+  // Spinning black vinyl disc + golden label on top
+  fillR(ctx, 35, 226, 34, 4, '#0f172a');
+  fillR(ctx, 38 + Math.sin(t * 9) * 2, 227, 8, 1, '#475569');
+  fillR(ctx, 48, 226.5, 8, 2, '#f59e0b');
+  // Brass tonearm & flared antique gramophone horn!
+  fillR(ctx, 64, 214, 4, 16, '#b45309');
+  fillR(ctx, 65, 214, 1.5, 16, '#fef08a');
+  // Flared golden horn polygon
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath();
+  ctx.moveTo(64, 215);
+  ctx.lineTo(44, 189);
+  ctx.lineTo(72, 198);
+  ctx.lineTo(66, 218);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath();
+  ctx.moveTo(64, 215);
+  ctx.lineTo(46, 191);
+  ctx.lineTo(68, 198);
+  ctx.lineTo(65, 216);
+  ctx.closePath();
+  ctx.fill();
+  // Horn mouth opening
+  ctx.fillStyle = '#451a03';
+  ctx.beginPath();
+  ctx.ellipse(58, 194, 13, 6.5, 0.32, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(58, 194, 13, 6.5, 0.32, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Animated Floating Pixel Musical Notes rising from the golden gramophone!
+  const noteColors = ['#fef08a', '#c084fc', '#67e8f9', '#f9a8d4'];
+  for (let n = 0; n < 5; n++) {
+    const np = (t * 0.36 + n * 0.2) % 1;
+    const nx = 60 + Math.sin(t * 2.5 + n * 1.8) * 14 + np * 24;
+    const ny = 186 - np * 68;
+    const alpha = Math.sin(np * Math.PI);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    drawPixelNote(ctx, nx, ny, noteColors[n % noteColors.length], n % 2 === 0);
+    ctx.restore();
+  }
+
+  // 8. Plush Royal Crimson-Purple Velvet Lounge Booths with Gold Piping (x: 102..354, y: 204..294)
+  // Left Booth Sofa (facing right/front)
+  drawBevel(ctx, 102, 206, 106, 78, '#6b1448', '#a2296e', '#3d0829', '#140414');
+  // Gold piping arch frame around backrest
+  fillR(ctx, 104, 207, 102, 2.5, '#f59e0b');
+  fillR(ctx, 104, 207, 102, 1, '#fef08a');
+  // Quilted diamond velvet tuft buttons
+  for (let bx = 118; bx <= 194; bx += 24) {
+    fillR(ctx, bx, 222, 3, 3, '#3b0726');
+    fillR(ctx, bx + 0.5, 222.5, 2, 2, '#fbbf24');
+    fillR(ctx, bx + 12, 236, 3, 3, '#3b0726');
+    fillR(ctx, bx + 12.5, 236.5, 2, 2, '#fbbf24');
+  }
+  // Plush seat cushion + gold tassels
+  drawBevel(ctx, 106, 250, 98, 22, '#86195a', '#be3685', '#4c0d34', '#1a0616');
+  fillR(ctx, 108, 252, 94, 2, '#f472b6');
+  // Carved armrests with brass finials
+  drawBevel(ctx, 98, 234, 12, 46, '#58103c', '#8f2463', '#300720', '#12030f');
+  drawBevel(ctx, 200, 234, 12, 46, '#58103c', '#8f2463', '#300720', '#12030f');
+  fillR(ctx, 101, 232, 6, 3, '#fef08a');
+  fillR(ctx, 203, 232, 6, 3, '#fef08a');
+  // Gold velvet throw pillow
+  drawBevel(ctx, 114, 234, 18, 16, '#d97706', '#fef08a', '#92400e', '#291206');
+  drawPixelStar(ctx, 123, 242, 2, '#fffbeb');
+
+  // Center-Left Obsidian-Gold Cocktail Table (between booth and lounge promenade)
+  // Brass pedestal base
+  fillR(ctx, 240, 266, 26, 4, '#92400e');
+  fillR(ctx, 242, 265, 22, 2, '#fef08a');
+  fillR(ctx, 250, 244, 6, 22, '#b45309');
+  fillR(ctx, 251, 244, 2, 22, '#fde047');
+  // Polished obsidian marble tabletop with gold rim
+  drawBevel(ctx, 222, 238, 62, 10, '#1e1638', '#433175', '#0e091f', '#d97706');
+  fillR(ctx, 224, 239, 58, 1.5, '#fef08a');
+  // Mini brass starlight table lamp on cocktail table
+  fillR(ctx, 249, 226, 4, 12, '#d97706');
+  drawBevel(ctx, 244, 217, 14, 10, '#fef08a', '#ffffff', '#f59e0b', '#451a03');
+  drawLayeredHalo(ctx, 251, 222, 22, '254, 240, 138', 0.34, 4);
+
+  // Ordered signature drink resting on the cocktail table if player ordered one!
+  if (activeDrink) {
+    const gx = 266;
+    const gy = 224;
+    // Glowing crystal stemware
+    fillR(ctx, gx + 1, gy + 11, 7, 1.5, '#e0f2fe');
+    fillR(ctx, gx + 4, gy + 7, 1.5, 4, '#bae6fd');
+    drawBevel(ctx, gx, gy, 9, 8, activeDrink.liquidMid, activeDrink.liquidTop, '#1e1b4b', '#e0f2fe');
+    fillR(ctx, gx + 1.5, gy + 1.5, 6, 2.5, activeDrink.liquidTop);
+    drawLayeredHalo(ctx, gx + 4.5, gy + 4, 14, '254, 240, 138', 0.32, 3);
+    // Rising iridescent bubbles above glass
+    for (let b = 0; b < 3; b++) {
+      const bp = (t * 1.3 + b * 0.33) % 1;
+      fillR(ctx, gx + 2 + b * 2.5, gy - 2 - bp * 12, 1.5, 1.5, activeDrink.liquidTop);
+    }
+  }
+
+  // Second Plush Velvet Lounge Chair (center-right, x: 326..396)
+  drawBevel(ctx, 330, 212, 64, 72, '#5e144a', '#962875', '#340829', '#140414');
+  fillR(ctx, 332, 213, 60, 2, '#f59e0b');
+  fillR(ctx, 332, 213, 60, 1, '#fef08a');
+  drawBevel(ctx, 334, 250, 56, 20, '#7c1c62', '#b53591', '#450c36', '#1a0616');
+  fillR(ctx, 348, 228, 3, 3, '#fbbf24');
+  fillR(ctx, 372, 228, 3, 3, '#fbbf24');
+
+  // 9. Gleaming Brass Starlight Bar Counter & Iridescent Crystal Cocktail Glasses (Right, x: 428..618)
+  // Backlit crystal elixir display shelf against right wall
+  drawBevel(ctx, 450, 148, 120, 74, '#140c29', '#32205c', '#090514', '#b45309');
+  // Subtle warm violet-gold shelf backlighting
+  drawLayeredHalo(ctx, 510, 184, 58, '168, 85, 247', 0.2, 4);
+  drawLayeredHalo(ctx, 510, 184, 34, '254, 240, 138', 0.16, 3);
+  // 2 horizontal brass shelves with iridescent elixir bottles
+  for (const sy of [174, 202]) {
+    fillR(ctx, 454, sy, 112, 3, '#d97706');
+    fillR(ctx, 454, sy, 112, 1, '#fef08a');
+  }
+  const bottleCols = ['#38bdf8', '#c084fc', '#fb7185', '#fbbf24', '#34d399', '#818cf8', '#f472b6'];
+  for (let i = 0; i < 7; i++) {
+    const bx = 460 + i * 15;
+    const col = bottleCols[i];
+    // Top shelf slender starlight bottles
+    fillR(ctx, bx + 2, 155, 3, 5, '#e2e8f0');
+    drawBevel(ctx, bx, 160, 7, 14, col, '#ffffff', '#1e1b4b', '#0f172a');
+    // Lower shelf crystal decanters
+    const col2 = bottleCols[(i + 3) % bottleCols.length];
+    fillR(ctx, bx + 2, 184, 3, 4, '#fef08a');
+    drawBevel(ctx, bx - 1, 188, 9, 14, col2, '#ffffff', '#1e1b4b', '#0f172a');
+  }
+
+  // Main Curved Brass & Obsidian Marble Bar Counter (x: 426..616, y: 230..298)
+  drawBevel(ctx, 428, 236, 186, 62, '#22143d', '#3e276b', '#110821', '#07040f');
+  // Fluted vertical burnished-gold art-deco bar ribs
+  for (let fx = 436; fx < 608; fx += 12) {
+    fillR(ctx, fx, 244, 4, 46, '#92400e');
+    fillR(ctx, fx + 1, 244, 1.5, 46, '#fbbf24');
+  }
+  // Footrail brass bar
+  fillR(ctx, 432, 292, 178, 3, '#d97706');
+  fillR(ctx, 432, 292, 178, 1, '#fef08a');
+  // Polished amethyst-obsidian bar top with golden bevel
+  drawBevel(ctx, 422, 228, 196, 11, '#2a1b4f', '#583d99', '#140c29', '#f59e0b');
+  fillR(ctx, 424, 229, 192, 1.5, '#fef08a');
+
+  // 3 Gleaming Iridescent Crystal Cocktail Glasses on the Starlight Bar!
+  const barGlasses = [
+    { x: 446, top: '#67e8f9', mid: '#7c3aed', rgb: '103, 232, 249' },
+    { x: 486, top: '#fde68a', mid: '#f472b6', rgb: '244, 114, 182' },
+    { x: 526, top: '#fef3c7', mid: '#d97706', rgb: '253, 224, 71' },
+  ];
+  barGlasses.forEach((g, idx) => {
+    const gy = 213;
+    drawLayeredHalo(ctx, g.x + 5, gy + 5, 13, g.rgb, 0.3, 3);
+    // Stem & crystal base
+    fillR(ctx, g.x + 1, gy + 13, 8, 1.5, '#e0f2fe');
+    fillR(ctx, g.x + 4.5, gy + 8, 1.5, 5, '#bae6fd');
+    // Martini / coupe bowl
+    drawBevel(ctx, g.x, gy, 10, 9, g.mid, g.top, '#1e1b4b', '#f8fafc');
+    fillR(ctx, g.x + 1.5, gy + 1.5, 7, 2.5, g.top);
+    // Tiny garnish star & sparkle bubble
+    const bp = (t * 1.1 + idx * 0.4) % 1;
+    fillR(ctx, g.x + 4 + Math.sin(t * 4 + idx) * 1.5, gy - 2 - bp * 10, 1.5, 1.5, g.top);
+  });
+
+  // Gleaming brass cocktail shaker & starlight bar lamp on right end of counter
+  drawBevel(ctx, 566, 211, 10, 17, '#cbd5e1', '#ffffff', '#64748b', '#1e293b');
+  fillR(ctx, 568, 208, 6, 3, '#fbbf24');
+  drawBevel(ctx, 590, 212, 12, 16, '#fef08a', '#ffffff', '#d97706', '#451a03');
+  drawLayeredHalo(ctx, 596, 218, 20, '254, 240, 138', 0.34, 4);
+
+  // Two plush velvet & gold bar stools in front of counter
+  for (const sx of [458, 514]) {
+    fillR(ctx, sx + 5, 274, 4, 24, '#b45309');
+    fillR(ctx, sx + 6, 274, 1.5, 24, '#fef08a');
+    fillR(ctx, sx, 296, 14, 3, '#92400e');
+    drawBevel(ctx, sx - 2, 266, 18, 9, '#7e2269', '#c044a3', '#450a38', '#f59e0b');
+  }
+
+  // 10. The Player's Own Furry Character Relaxing Inside the VIP Starlight Lounge!
+  const isCelebrating = timeMs < celebrateUntilMs;
+  const charBob = isCelebrating ? -Math.abs(Math.sin(t * 11)) * 5 : Math.sin(t * 2.2) * 0.8;
+  const charX = 294;
+  const charY = 304 + charBob;
+  drawWorldCharacter(ctx, charX, charY, character, 'right', isCelebrating, timeMs);
+
+  // Floating cozy speech/drink bubble above player when tasting a signature drink!
+  if (activeDrink) {
+    const by = charY - 56 + Math.sin(t * 3.5) * 1.8;
+    drawBevel(ctx, charX - 14, by - 12, 28, 16, '#1e133b', '#fef08a', '#4c1d95', '#f59e0b');
+    fillR(ctx, charX - 2, by + 4, 4, 3, '#f59e0b');
+    // Mini glowing drink icon inside bubble
+    fillR(ctx, charX - 4, by - 9, 8, 9, activeDrink.liquidMid);
+    fillR(ctx, charX - 3, by - 8, 6, 3, activeDrink.liquidTop);
+    drawPixelStar(ctx, charX + 7, Math.round(by - 8), 2, '#fef08a');
+  }
+
+  // 11. Ambient Drifting Golden & Astral Stardust Motes across the Luxury Carriage
+  for (let i = 0; i < 24; i++) {
+    const sx = 24 + ((hash2d(i, 701) * 592 + Math.sin(t * 0.9 + i) * 16) % 592);
+    const sy = 50 + ((hash2d(i, 709) * 280 - t * (7 + (i % 4) * 2.5)) % 280 + 280) % 280;
+    const tw = 0.35 + 0.65 * Math.sin(t * 3.4 + i * 2.1);
+    const col =
+      i % 3 === 0
+        ? `rgba(254, 240, 138, ${tw.toFixed(2)})`
+        : i % 3 === 1
+          ? `rgba(192, 132, 252, ${tw.toFixed(2)})`
+          : `rgba(103, 232, 249, ${tw.toFixed(2)})`;
+    fillR(ctx, sx, sy, 1.5, 1.5, col);
+    if (tw > 0.85 && i % 4 === 0) {
+      drawPixelStar(ctx, Math.round(sx), Math.round(sy), 2, col);
+    }
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// React Modal Component (Mobile Landscape 844x390 Safe)
+// ============================================================================
+
+export function K404LuxuryLoungeModal({
+  open,
+  character,
+  onClose,
+  onTravelTo,
+  currentZone,
+}: K404LuxuryLoungeModalProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
+
+  const [windowMode, setWindowMode] = useState<WindowSceneMode>('aurora');
+  const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [activeDrink, setActiveDrink] = useState<LoungeDrinkDef | null>(null);
+  const [drinkBanner, setDrinkBanner] = useState<{
+    drink: LoungeDrinkDef;
+    rewarded: boolean;
+  } | null>(null);
+  const [dailyRewardClaimed, setDailyRewardClaimed] = useState<boolean>(false);
+
+  const windowModeRef = useRef<WindowSceneMode>(windowMode);
+  const characterRef = useRef<CharacterConfig>(character);
+  const activeDrinkRef = useRef<LoungeDrinkDef | null>(activeDrink);
+  const celebrateUntilRef = useRef<number>(0);
+
+  windowModeRef.current = windowMode;
+  characterRef.current = character;
+  activeDrinkRef.current = activeDrink;
+
+  // Sync wallet when opened
+  useEffect(() => {
+    if (!open) return;
+    setCoins(getTownHoneyCoins());
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  // 60fps Koi-Density 640x360 (2x native 1280x720) Lounge Animation Loop
+  useEffect(() => {
+    if (!open) return;
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(2, 0, 0, 2, 0, 0);
+          renderK404LuxuryLounge(
+            ctx,
+            now,
+            windowModeRef.current,
+            characterRef.current,
+            activeDrinkRef.current,
+            celebrateUntilRef.current
+          );
+        }
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open]);
+
+  const handleOrderDrink = useCallback((drink: LoungeDrinkDef) => {
+    setActiveDrink(drink);
+    celebrateUntilRef.current = performance.now() + 1800;
+
+    const result = claimDailyActivityReward(
+      'k404_lounge_drink' as DailyCozyActivityId,
+      12,
+      1
+    );
+    setCoins(result.coinsTotal);
+    setDailyRewardClaimed(true);
+    setDrinkBanner({ drink, rewarded: result.granted });
+
+    if (result.granted) {
+      soundEngine.playSecretUnlock();
+      koiRef.current?.victoryShower(0.5, 0.34, 40);
+      koiRef.current?.burst(0.46, 0.52, drink.accent, { count: 28, withPaw: true });
+    } else {
+      soundEngine.playHeal();
+      koiRef.current?.burst(0.46, 0.52, drink.accent, { count: 22 });
+      koiRef.current?.burst(0.74, 0.55, '#fef08a', { count: 16 });
+    }
+  }, []);
+
+  const handleSceneChange = useCallback((mode: WindowSceneMode) => {
+    soundEngine.playClick();
+    setWindowMode(mode);
+    koiRef.current?.burst(0.5, 0.28, mode === 'aurora' ? '#a855f7' : mode === 'rose_dawn' ? '#fb7185' : '#38bdf8', {
+      count: 16,
+    });
+  }, []);
+
+  if (!open) return null;
+
+  const activeSceneMeta = WINDOW_SCENES.find((s) => s.id === windowMode) ?? WINDOW_SCENES[0];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="game-no-select relative flex max-h-[calc(100dvh-16px)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#1a1030] via-[#150c28] to-[#0e081c] text-amber-50 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Koi Stardust Particle Overlay */}
+        <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
+
+        {/* Header Bar */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-amber-400/35 bg-gradient-to-r from-[#241442] via-[#2e1854] to-[#1e1238] px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-300/60 bg-amber-400/20 text-base">
+              ✨
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-black tracking-wide text-amber-200 sm:text-sm">
+                K404 星穹豪华观景车厢 · VIP 净化专列
+              </div>
+              <div className="truncate text-[10px] font-bold text-purple-200/80">
+                全景观星穹顶 · 留声机爵士旋律 · 每日特调吧台 +12 🍯
+              </div>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="rounded-lg border border-amber-400/40 bg-amber-950/70 px-2.5 py-1 text-xs font-black text-amber-200">
+              🍯 {coins}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
+              aria-label="离开观景车厢"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300/40 bg-[#2b1a4d] text-amber-100 transition hover:bg-[#3c246b]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Body (Safe on 844x390 Mobile Landscape & Desktop) */}
+        <div className="min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3.5">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+            {/* Left / Top: 640x360 Animated Koi-Density Lounge Canvas */}
+            <div className="space-y-2 lg:col-span-7">
+              <div
+                className="relative overflow-hidden rounded-xl border-2 border-amber-400/60 bg-[#0c0718] shadow-inner cursor-pointer"
+                onClick={() => {
+                  soundEngine.playClick();
+                  celebrateUntilRef.current = performance.now() + 900;
+                  koiRef.current?.burst(0.45, 0.55, '#fef08a', { count: 16, withPaw: true });
+                }}
+                title="点击车厢与角色互动撒星砂 ✨"
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={LOUNGE_W * 2}
+                  height={LOUNGE_H * 2}
+                  className="pixel-art block aspect-video w-full"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+                <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1.5 rounded-lg border border-amber-300/45 bg-[#120924]/85 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                  <span>{activeSceneMeta.emoji}</span>
+                  <span>窗景：{activeSceneMeta.label}</span>
+                </div>
+                <div className="pointer-events-none absolute right-2 bottom-2 rounded-lg border border-purple-300/40 bg-[#120924]/80 px-2 py-0.5 text-[10px] font-bold text-purple-200">
+                  {character.nickname || '星穹旅人'} 正在 VIP 观景车厢休憩中
+                </div>
+              </div>
+
+              {/* 🎵 观景窗景模式切换 */}
+              <div className="rounded-xl border border-purple-400/35 bg-[#20133a]/85 p-2.5">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
+                    <span>🎵</span>
+                    <span>全景观景窗景模式</span>
+                  </div>
+                  <span className="truncate text-[10px] font-semibold text-purple-200/80">
+                    {activeSceneMeta.desc}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {WINDOW_SCENES.map((sc) => {
+                    const active = sc.id === windowMode;
+                    return (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        onClick={() => handleSceneChange(sc.id)}
+                        className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-black transition active:scale-95 ${
+                          active
+                            ? 'border-amber-300 bg-gradient-to-b from-amber-400/30 to-purple-600/40 text-amber-100 shadow-sm'
+                            : 'border-purple-400/30 bg-[#140b26] text-purple-200/85 hover:border-amber-300/60 hover:text-amber-100'
+                        }`}
+                      >
+                        <span>{sc.emoji}</span>
+                        <span>{sc.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Right / Bottom: 🍸 Starlight Bar + 🚂 Express Travel */}
+            <div className="flex flex-col justify-between gap-2.5 lg:col-span-5">
+              {/* 🍸 星穹海盐特调吧台 */}
+              <div className="rounded-xl border border-amber-400/40 bg-[#20133a]/90 p-2.5 sm:p-3">
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
+                    <span>🍸</span>
+                    <span>星穹海盐特调吧台</span>
+                  </div>
+                  <span className="rounded-md border border-amber-400/40 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                    {dailyRewardClaimed ? '免费无限续杯 ✨' : '每日首杯 +12 🍯'}
+                  </span>
+                </div>
+
+                <div className="mt-2 space-y-1.5">
+                  {K404_DRINKS.map((drink) => {
+                    const selected = activeDrink?.id === drink.id;
+                    return (
+                      <button
+                        key={drink.id}
+                        type="button"
+                        onClick={() => handleOrderDrink(drink)}
+                        className={`group flex w-full items-center justify-between gap-2 rounded-xl border p-2 text-left transition active:scale-[0.99] ${
+                          selected
+                            ? 'border-amber-300 bg-gradient-to-r from-[#341c5e] to-[#281548]'
+                            : 'border-purple-400/30 bg-[#150c28]/90 hover:border-amber-300/65 hover:bg-[#231442]'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-base"
+                            style={{
+                              borderColor: `${drink.accent}88`,
+                              backgroundColor: `${drink.accent}24`,
+                            }}
+                          >
+                            {drink.emoji}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-black text-amber-100">
+                              {drink.name}
+                            </div>
+                            <div className="truncate text-[10px] font-semibold text-purple-200/80">
+                              {drink.tagline}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-md bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-200 group-hover:bg-amber-400/30">
+                          点单品尝
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Tasting Feedback Box */}
+                {drinkBanner ? (
+                  <div className="mt-2 rounded-lg border border-amber-300/50 bg-[#140a26] p-2 text-[11px] leading-relaxed">
+                    <div className="flex items-center justify-between gap-1 font-black text-amber-200">
+                      <span>
+                        {drinkBanner.drink.emoji} 已奉上「{drinkBanner.drink.name}」
+                      </span>
+                      {drinkBanner.rewarded ? (
+                        <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004]">
+                          🎉 +12 🍯
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-purple-300">VIP 免费畅饮</span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-purple-100/90">{drinkBanner.drink.tasteNote}</p>
+                  </div>
+                ) : (
+                  <div className="mt-2 rounded-lg border border-purple-400/25 bg-[#140a26]/70 px-2.5 py-2 text-[11px] font-semibold text-purple-200/85">
+                    ✨ 净化后的 K404 列车不再有规则压迫，挑一杯星穹特调听着留声机小憩吧～
+                  </div>
+                )}
+              </div>
+
+              {/* 🚂 快捷发车按钮 */}
+              <div className="rounded-xl border border-amber-400/35 bg-[#1b1033]/90 p-2.5">
+                <div className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-amber-200">
+                  <TrainFront className="h-3.5 w-3.5 text-amber-300" />
+                  <span>K404 星穹专列 · 快捷直达</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {onTravelTo && currentZone !== 'seaside' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onTravelTo('seaside');
+                      }}
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-cyan-300/70 bg-gradient-to-b from-cyan-500/85 to-blue-700/90 px-3 py-2 text-xs font-black text-white shadow-md transition hover:brightness-110 active:scale-95"
+                    >
+                      <span>🌊</span>
+                      <span>直达潮汐海滨镇</span>
+                    </button>
+                  )}
+                  {onTravelTo && currentZone !== 'station' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onTravelTo('station');
+                      }}
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-300/70 bg-gradient-to-b from-amber-400 to-amber-600 px-3 py-2 text-xs font-black text-[#261103] shadow-md transition hover:brightness-105 active:scale-95"
+                    >
+                      <span>🚉</span>
+                      <span>返回森林车站</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onClose();
+                    }}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-purple-300/40 bg-[#2a194d] px-3 py-2 text-xs font-black text-purple-100 transition hover:bg-[#382266] active:scale-95"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                    <span>返回站台</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

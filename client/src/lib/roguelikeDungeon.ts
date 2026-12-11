@@ -2068,6 +2068,161 @@ function wireRoomExits(rooms: Record<string, RoguelikeRoomDef>): void {
   }
 }
 
+export function getSafeRoomTeleportSpawn(rm: RoguelikeRoomDef): { x: number; y: number } {
+  const floorY = rm.height - FLOOR_H;
+  const hasSolidFloorAt = (x: number, y: number): boolean =>
+    rm.platforms.some(
+      (p) =>
+        !p.bounce &&
+        x >= p.x + 22 &&
+        x <= p.x + p.w - 22 &&
+        Math.abs(p.y - y) <= 14
+    );
+
+  const isHazardClear = (x: number, y: number, padX = 140, padY = 110): boolean => {
+    for (const sp of rm.spikes) {
+      if (x + padX > sp.x && x - padX < sp.x + sp.w && y + 36 > sp.y - padY && y - padY < sp.y + sp.h) {
+        return false;
+      }
+    }
+    for (const saw of rm.sawblades) {
+      const ex = saw.endX ?? saw.x;
+      const ey = saw.endY ?? saw.y;
+      const minX = Math.min(saw.x, ex) - saw.radius;
+      const maxX = Math.max(saw.x, ex) + saw.radius;
+      const minY = Math.min(saw.y, ey) - saw.radius;
+      const maxY = Math.max(saw.y, ey) + saw.radius;
+      if (x + padX > minX && x - padX < maxX && y + 36 > minY - padY && y - padY < maxY) {
+        return false;
+      }
+    }
+    for (const tr of rm.traps ?? []) {
+      let minX = 0;
+      let maxX = 0;
+      let minY = 0;
+      let maxY = 0;
+      if (tr.kind === 'pendulum') {
+        const reach = tr.armLength + tr.ballRadius;
+        minX = tr.pivotX - reach;
+        maxX = tr.pivotX + reach;
+        minY = tr.pivotY;
+        maxY = tr.pivotY + reach;
+      } else if (tr.kind === 'flameVent') {
+        minX = tr.x;
+        maxX = tr.x + tr.width;
+        minY = tr.dir === 'up' ? tr.y - tr.jetHeight : tr.y;
+        maxY = tr.dir === 'up' ? tr.y : tr.y + tr.jetHeight;
+      } else if (tr.kind === 'laserGate') {
+        minX = Math.min(tr.x1, tr.x2) - 10;
+        maxX = Math.max(tr.x1, tr.x2) + 10;
+        minY = Math.min(tr.y1, tr.y2) - 10;
+        maxY = Math.max(tr.y1, tr.y2) + 10;
+      } else {
+        minX = tr.x;
+        maxX = tr.x + tr.w;
+        minY = tr.topY;
+        maxY = tr.bottomY + tr.h;
+      }
+      if (x + padX > minX && x - padX < maxX && y + 36 > minY - padY && y - padY < maxY) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const candidates: Array<{ x: number; y: number }> = [];
+  if (rm.bench) candidates.push({ x: Math.round(rm.bench.x), y: Math.round(rm.bench.y) });
+  if (rm.eventShrine) candidates.push({ x: Math.round(rm.eventShrine.x), y: Math.round(rm.eventShrine.y) });
+  if (rm.portal) candidates.push({ x: Math.round(rm.portal.x), y: Math.round(rm.portal.y) });
+  if (rm.weaponPedestals && rm.weaponPedestals[0]) {
+    candidates.push({ x: Math.round(rm.weaponPedestals[0].x), y: Math.round(rm.weaponPedestals[0].y) });
+  }
+  // Prefer left & right doorway safe corridors before room center!
+  candidates.push({ x: 108, y: floorY });
+  candidates.push({ x: rm.width - 108, y: floorY });
+  for (const ch of rm.chests) {
+    candidates.push({ x: Math.round(ch.x), y: Math.round(ch.y) });
+  }
+  // Scan evenly across solid floor platforms
+  for (const frac of [0.22, 0.78, 0.35, 0.65, 0.5]) {
+    candidates.push({ x: Math.round(rm.width * frac), y: floorY });
+  }
+
+  for (const pt of candidates) {
+    if (hasSolidFloorAt(pt.x, pt.y) && isHazardClear(pt.x, pt.y, 140, 110)) {
+      return pt;
+    }
+  }
+  for (const pt of candidates) {
+    if (hasSolidFloorAt(pt.x, pt.y) && isHazardClear(pt.x, pt.y, 70, 70)) {
+      return pt;
+    }
+  }
+  return { x: 108, y: floorY };
+}
+
+function enforceUniversalTeleportSafety(rooms: Record<string, RoguelikeRoomDef>): void {
+  const incomingSpawns: Record<string, Array<{ x: number; y: number }>> = {};
+  for (const room of Object.values(rooms)) {
+    const exits = [room.exits.left, room.exits.right, room.exits.up, room.exits.down];
+    for (const ex of exits) {
+      if (!ex) continue;
+      if (!incomingSpawns[ex.to]) incomingSpawns[ex.to] = [];
+      incomingSpawns[ex.to].push({ x: ex.spawnX, y: ex.spawnY });
+    }
+  }
+
+  for (const room of Object.values(rooms)) {
+    if (room.kind === 'parkour') continue;
+
+    // Guarantee sanctuary & reward rooms NEVER contain traps or floor spikes!
+    if (
+      room.kind === 'start' ||
+      room.kind === 'treasure' ||
+      room.kind === 'event' ||
+      room.kind === 'portal'
+    ) {
+      room.spikes = [];
+      room.traps = [];
+      room.sawblades = [];
+      continue;
+    }
+
+    const floorY = room.height - FLOOR_H;
+    const tp = getSafeRoomTeleportSpawn(room);
+    const zones: SafeZoneRect[] = [
+      // Generous 240px doorway entry corridors on both ends
+      { x: 0, y: floorY - 230, w: 240, h: 260 },
+      { x: room.width - 240, y: floorY - 230, w: 240, h: 260 },
+      // Fast-travel spawn safe shield (160px radius!)
+      { x: tp.x - 160, y: tp.y - 160, w: 320, h: 210 },
+    ];
+
+    for (const sp of incomingSpawns[room.id] ?? []) {
+      zones.push({ x: sp.x - 160, y: sp.y - 160, w: 320, h: 220 });
+    }
+    if (room.bench) {
+      zones.push({ x: room.bench.x - 160, y: room.bench.y - 150, w: 320, h: 200 });
+    }
+    for (const ch of room.chests) {
+      zones.push({ x: ch.x - 130, y: ch.y - 120, w: 260, h: 160 });
+    }
+
+    const filtered = filterSpikesAndTrapsSafe(room.spikes, room.traps ?? [], zones);
+    room.spikes = filtered.spikes;
+    room.traps = filtered.traps;
+    room.sawblades = room.sawblades.filter((saw) => {
+      const ex = saw.endX ?? saw.x;
+      const ey = saw.endY ?? saw.y;
+      const minX = Math.min(saw.x, ex) - saw.radius;
+      const maxX = Math.max(saw.x, ex) + saw.radius;
+      const minY = Math.min(saw.y, ey) - saw.radius;
+      const maxY = Math.max(saw.y, ey) + saw.radius;
+      return !zones.some((z) => maxX > z.x && minX < z.x + z.w && maxY > z.y && minY < z.y + z.h);
+    });
+  }
+}
+
 // ============================================================================
 // Public Procedural Floor Generator: Soul Knight 3-Stage x 5-Floor (1-1 to 3-5)
 // ============================================================================
@@ -2133,6 +2288,7 @@ export function generateFloorMap(
   }
 
   wireRoomExits(rooms);
+  enforceUniversalTeleportSafety(rooms);
 
   return {
     stage,
@@ -2419,6 +2575,7 @@ export function generateParkourDungeon(seed?: number): FloorMap {
     [room3.id]: room3,
   };
   wireRoomExits(rooms);
+  enforceUniversalTeleportSafety(rooms);
 
   const palaceBiome = getBiomeById('palace');
   return {
