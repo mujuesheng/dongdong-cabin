@@ -293,7 +293,7 @@ export function DungeonMiniMap({
       className={
         expanded
           ? 'h-auto max-h-[66vh] w-full select-none'
-          : 'block h-auto w-[212px] sm:w-[248px] select-none'
+          : 'block h-auto w-[124px] sm:w-[248px] select-none'
       }
     >
       {/* Subtle Translucent Blueprint Grid Background */}
@@ -640,7 +640,7 @@ export function DungeonMiniMap({
             <span className="rounded bg-sky-500/25 px-1.5 py-0.5 font-mono text-sky-100">
               {floorMap.floorCode}
             </span>
-            <span className="max-w-[116px] sm:max-w-[140px] truncate text-slate-100">
+            <span className="max-w-[54px] sm:max-w-[140px] truncate text-slate-100">
               {currentRoom.name}
             </span>
           </div>
@@ -678,7 +678,7 @@ export function DungeonMiniMap({
 
       {renderSvgMap()}
 
-      <div className="mt-1 flex items-center justify-between text-[9px] font-bold text-slate-300/90">
+      <div className="mt-1 hidden items-center justify-between text-[9px] font-bold text-slate-300/90 sm:flex">
         <span>
           已探 {visitedIds.length}/{floorMap.roomList.length} 房
         </span>

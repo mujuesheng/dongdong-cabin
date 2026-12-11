@@ -18,6 +18,7 @@ export type WorldBgmZone =
   | 'living'
   | 'loft'
   | 'sunroom'
+  | 'arcade'
   | 'pond'
   | 'farm'
   | 'station'
@@ -115,6 +116,7 @@ const VALID_BGM_ZONES: readonly WorldBgmZone[] = [
   'living',
   'loft',
   'sunroom',
+  'arcade',
   'pond',
   'farm',
   'station',
@@ -1782,11 +1784,83 @@ const MARKET_COMPOSITION: ZoneComposition = {
   ],
 };
 
+const ARCADE_COMPOSITION: ZoneComposition = {
+  zone: 'arcade',
+  title: '像素游艺厅霓虹夜',
+  instruments: '芯片音铃·复古电钢·行进贝斯',
+  bpm: 112,
+  stepsPerBar: 16,
+  swing: 0.12,
+  baseFilterScale: 1.04,
+  echoSend: 0.28,
+  sections: [
+    {
+      name: '投币前奏 · 霓虹点亮',
+      bars: 4,
+      chords: [C.Cm9, C.Fm9, C.Bb13, C.Ebmaj9],
+      lead: 'chipBell',
+      leadPhrase: [
+        [79, null, 82, null, 84, null, 79, null, 75, null, 79, null, 74, null, null, null],
+        [75, null, 79, null, 82, null, 84, null, 86, null, null, null, 82, null, null, null],
+      ],
+      counter: 'none',
+      counterPhrase: null,
+      accomp: 'rhodesComp',
+      bass: 'walkingJazz',
+      perc: 'lofiBrush',
+      dynamics: 0.78,
+    },
+    {
+      name: '主歌 A · 街机狂欢',
+      bars: 8,
+      chords: [C.Cm9, C.Fm9, C.Bb13, C.Ebmaj9, C.Abmaj7, C.Dm7b5, C.G7b9, C.Cm9],
+      lead: 'chipBell',
+      leadPhrase: [
+        [84, null, 82, null, 79, null, 75, null, 79, null, 82, null, 84, null, null, null],
+        [86, null, 84, null, 82, null, 79, null, 77, null, 79, null, 75, null, null, null],
+        [80, null, 82, null, 84, null, 87, null, 86, null, 84, null, 82, null, 79, null],
+        [82, null, 80, null, 79, null, 77, null, 79, null, null, null, null, null, null, null],
+      ],
+      counter: 'rhodes',
+      counterPhrase: [
+        [null, null, 72, null, null, null, 75, null, null, null, 74, null, 72, null, null, null],
+        [null, null, 74, null, null, null, 75, null, null, null, 79, null, null, null, null, null],
+      ],
+      accomp: 'rhodesComp',
+      bass: 'walkingJazz',
+      perc: 'nightMarketSwing',
+      dynamics: 0.90,
+    },
+    {
+      name: '桥段 B · 霓虹弹珠狂热',
+      bars: 8,
+      chords: [C.Abmaj7, C.Bb13, C.Gm7_Eb, C.Cm9, C.Fm9, C.F9_Eb, C.Bb13, C.G7b9],
+      lead: 'rhodes',
+      leadPhrase: [
+        [80, null, 79, null, 77, null, 75, null, 77, null, 79, null, 82, null, null, null],
+        [84, null, 82, null, 79, null, 77, null, 75, null, 74, null, 72, null, null, null],
+        [77, null, 79, null, 80, null, 82, null, 84, null, 82, null, 79, null, null, null],
+        [82, null, 80, null, 79, null, 77, null, 74, null, null, null, 79, null, null, null],
+      ],
+      counter: 'chipBell',
+      counterPhrase: [
+        [null, null, 87, null, null, null, 86, null, null, null, 84, null, 82, null, null, null],
+        [null, null, 84, null, null, null, 82, null, null, null, 79, null, null, null, null, null],
+      ],
+      accomp: 'rhodesComp',
+      bass: 'walkingJazz',
+      perc: 'nightMarketSwing',
+      dynamics: 0.94,
+    },
+  ],
+};
+
 const ZONE_CATALOG: Record<WorldBgmZone, ZoneComposition> = {
   yard: YARD_COMPOSITION,
   living: LIVING_COMPOSITION,
   loft: LOFT_COMPOSITION,
   sunroom: SUNROOM_COMPOSITION,
+  arcade: ARCADE_COMPOSITION,
   pond: POND_COMPOSITION,
   farm: FARM_COMPOSITION,
   station: STATION_COMPOSITION,
@@ -1826,6 +1900,14 @@ export const WORLD_BGM_CATALOG: readonly WorldBgmCatalogItem[] = Object.freeze([
     instruments: SUNROOM_COMPOSITION.instruments,
     moodDesc: '通透灵动的植物园午后小调，竖琴琶音与钢片琴洒落光斑。',
     bpm: SUNROOM_COMPOSITION.bpm,
+  },
+  {
+    id: 'arcade',
+    zoneLabel: '像素游艺厅',
+    title: ARCADE_COMPOSITION.title,
+    instruments: ARCADE_COMPOSITION.instruments,
+    moodDesc: '欢快复古的 8-bit 芯片音铃摇摆爵士，陪伴霓虹街机与桌游时光。',
+    bpm: ARCADE_COMPOSITION.bpm,
   },
   {
     id: 'pond',

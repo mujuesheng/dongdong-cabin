@@ -1,0 +1,923 @@
+/**
+ * Sandboxed Browser Online Judge (Blob Web Worker) & AI/Local Code Reviewer
+ * for 《力扣热题 100 · 在线刷题与自动判题工坊》.
+ *
+ * - Runs user JavaScript strictly inside an isolated Blob Web Worker with a hard 2000 ms timeout.
+ * - Zero backend dependencies: works 100% cleanly on both local Express and pure-static GitHub Pages.
+ * - Optional AI code review reads shared `dongdong_demidovich_ai_cfg_v1` localStorage config,
+ *   with an instant local complexity/style heuristic reviewer when offline or unconfigured.
+ */
+
+import type { LeetCodeProblem } from './leetcodeHot100Bank';
+
+export type CodeLanguage = 'js' | 'cpp' | 'py';
+export type JudgeStatus = 'AC' | 'WA' | 'TLE' | 'RE';
+
+export interface JudgeCaseResult {
+  index: number;
+  passed: boolean;
+  input: string;
+  expected: string;
+  actual: string;
+  stdout?: string;
+  error?: string;
+}
+
+export interface JudgeResult {
+  status: JudgeStatus;
+  passedCount: number;
+  totalCount: number;
+  runtimeMs: number;
+  cases: JudgeCaseResult[];
+}
+
+export interface AiCodeReviewResult {
+  mode: 'ai' | 'local';
+  score: number;
+  summary: string;
+  complexity: string;
+  strengths: string[];
+  suggestions: string[];
+  note?: string;
+}
+
+const WORKER_TIMEOUT_MS = 2000;
+const SHARED_AI_CONFIG_KEY = 'dongdong_demidovich_ai_cfg_v1';
+
+interface SharedAiConfig {
+  mode?: 'local' | 'ai';
+  provider?: 'deepseek' | 'openai' | 'gemini' | 'custom';
+  apiKey?: string;
+  baseUrl?: string;
+  model?: string;
+}
+
+/**
+ * Generates the self-contained Web Worker source code for judging a LeetCode problem.
+ * Exported so automated Node self-tests can exercise the exact same judge harness.
+ */
+export function buildLeetCodeWorkerSource(): string {
+  return `
+'use strict';
+
+class ListNode {
+  constructor(val = 0, next = null) {
+    this.val = val;
+    this.next = next;
+  }
+}
+
+class TreeNode {
+  constructor(val = 0, left = null, right = null) {
+    this.val = val;
+    this.left = left;
+    this.right = right;
+  }
+}
+
+class _Node {
+  constructor(val = 0, next = null, random = null) {
+    this.val = val;
+    this.next = next;
+    this.random = random;
+  }
+}
+const Node = _Node;
+
+function buildList(arr) {
+  if (!Array.isArray(arr) || arr.length === 0) return null;
+  const dummy = new ListNode(0);
+  let cur = dummy;
+  for (let i = 0; i < arr.length; i++) {
+    cur.next = new ListNode(arr[i]);
+    cur = cur.next;
+  }
+  return dummy.next;
+}
+
+function listToArray(head, limit = 10000) {
+  const out = [];
+  let cur = head;
+  let steps = 0;
+  while (cur) {
+    if (++steps > limit) {
+      throw new Error('链表疑似存在环或长度超过 ' + limit);
+    }
+    out.push(cur.val);
+    cur = cur.next;
+  }
+  return out;
+}
+
+function buildTree(arr) {
+  if (!Array.isArray(arr) || arr.length === 0 || arr[0] === null || arr[0] === undefined) return null;
+  const root = new TreeNode(arr[0]);
+  const q = [root];
+  let idx = 1;
+  while (q.length && idx < arr.length) {
+    const node = q.shift();
+    if (idx < arr.length) {
+      const lv = arr[idx++];
+      if (lv !== null && lv !== undefined) {
+        node.left = new TreeNode(lv);
+        q.push(node.left);
+      }
+    }
+    if (idx < arr.length) {
+      const rv = arr[idx++];
+      if (rv !== null && rv !== undefined) {
+        node.right = new TreeNode(rv);
+        q.push(node.right);
+      }
+    }
+  }
+  return root;
+}
+
+function treeToArray(root, limit = 10000) {
+  if (!root) return [];
+  const res = [];
+  const q = [root];
+  let count = 0;
+  while (q.length) {
+    const node = q.shift();
+    if (node) {
+      if (++count > limit) throw new Error('树节点数超出限制或存在环');
+      res.push(node.val);
+      q.push(node.left || null);
+      q.push(node.right || null);
+    } else {
+      res.push(null);
+    }
+  }
+  while (res.length > 0 && res[res.length - 1] === null) res.pop();
+  return res;
+}
+
+function deepClone(v) {
+  return JSON.parse(JSON.stringify(v));
+}
+
+function safeStringify(v) {
+  if (v === undefined) return 'undefined';
+  try {
+    return JSON.stringify(v);
+  } catch {
+    return String(v);
+  }
+}
+
+function deepEqual(a, b, tol = 0) {
+  if (Object.is(a, b)) return true;
+  if (typeof a === 'number' && typeof b === 'number') {
+    if (Number.isNaN(a) && Number.isNaN(b)) return true;
+    if (a === 0 && b === 0) return true;
+    return tol > 0 ? Math.abs(a - b) <= tol : a === b;
+  }
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
+    return false;
+  }
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqual(a[i], b[i], tol)) return false;
+    }
+    return true;
+  }
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) {
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if (!deepEqual(a[k], b[k], tol)) return false;
+  }
+  return true;
+}
+
+function canonicalSort1D(arr) {
+  if (!Array.isArray(arr)) return arr;
+  return arr.slice().sort((x, y) => {
+    const sx = safeStringify(x);
+    const sy = safeStringify(y);
+    return sx < sy ? -1 : sx > sy ? 1 : 0;
+  });
+}
+
+function canonicalSort2D(arr, sortInner) {
+  if (!Array.isArray(arr)) return arr;
+  const mapped = arr.map((row) => (sortInner && Array.isArray(row) ? canonicalSort1D(row) : row));
+  return canonicalSort1D(mapped);
+}
+
+function isPalindromeStr(s) {
+  let l = 0, r = s.length - 1;
+  while (l < r) {
+    if (s[l++] !== s[r--]) return false;
+  }
+  return true;
+}
+
+function verifyBalancedBST(root, expectedNums) {
+  const inorder = [];
+  let balanced = true;
+  let validBst = true;
+  const dfs = (node, lo, hi) => {
+    if (!node) return 0;
+    if (node.val <= lo || node.val >= hi) validBst = false;
+    const lh = dfs(node.left, lo, node.val);
+    inorder.push(node.val);
+    const rh = dfs(node.right, node.val, hi);
+    if (Math.abs(lh - rh) > 1) balanced = false;
+    return 1 + Math.max(lh, rh);
+  };
+  dfs(root, -Infinity, Infinity);
+  const sameOrder = deepEqual(inorder, expectedNums, 0);
+  return { ok: validBst && balanced && sameOrder, validBst, balanced, inorder };
+}
+
+function runJudgePayload(payload) {
+  const { code, funcName, judgeKind, judgeMeta = {}, testCases } = payload;
+  const tStart = performance.now();
+  const cases = [];
+
+  let userTarget;
+  try {
+    const factory = new Function(
+      'ListNode',
+      'TreeNode',
+      '_Node',
+      'Node',
+      'buildList',
+      'listToArray',
+      'buildTree',
+      'treeToArray',
+      'console',
+      code + '\\n;return (typeof ' + funcName + ' !== "undefined" ? ' + funcName + ' : undefined);'
+    );
+    const initLogs = [];
+    const initConsole = {
+      log: (...a) => { if (initLogs.length < 30) initLogs.push(a.map(safeStringify).join(' ')); },
+      warn: (...a) => { if (initLogs.length < 30) initLogs.push(a.map(safeStringify).join(' ')); },
+      info: (...a) => { if (initLogs.length < 30) initLogs.push(a.map(safeStringify).join(' ')); },
+      error: (...a) => { if (initLogs.length < 30) initLogs.push(a.map(safeStringify).join(' ')); },
+    };
+    userTarget = factory(ListNode, TreeNode, _Node, Node, buildList, listToArray, buildTree, treeToArray, initConsole);
+    if (typeof userTarget !== 'function') {
+      throw new Error('未找到函数或类 "' + funcName + '"，请保留默认签名。');
+    }
+  } catch (err) {
+    return {
+      status: 'RE',
+      passedCount: 0,
+      totalCount: testCases.length,
+      runtimeMs: Math.max(1, Math.round(performance.now() - tStart)),
+      cases: [
+        {
+          index: 0,
+          passed: false,
+          input: '编译/加载阶段',
+          expected: '无语法错误并导出 ' + funcName,
+          actual: '',
+          error: err && err.message ? err.message : String(err),
+        },
+      ],
+    };
+  }
+
+  let passedCount = 0;
+  let hasRuntimeError = false;
+  const tol = typeof judgeMeta.floatTolerance === 'number' ? judgeMeta.floatTolerance : 0;
+
+  // Bind a fresh console capture inside user execution via dynamic wrapper per case
+  const logsRef = { list: [] };
+  const activeConsole = {
+    log: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
+    warn: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
+    info: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
+    error: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
+  };
+  try {
+    const reboundFactory = new Function(
+      'ListNode',
+      'TreeNode',
+      '_Node',
+      'Node',
+      'buildList',
+      'listToArray',
+      'buildTree',
+      'treeToArray',
+      'console',
+      code + '\\n;return ' + funcName + ';'
+    );
+    userTarget = reboundFactory(ListNode, TreeNode, _Node, Node, buildList, listToArray, buildTree, treeToArray, activeConsole);
+  } catch {
+    // fallback to previously compiled userTarget
+  }
+
+  for (let idx = 0; idx < testCases.length; idx++) {
+    const tc = testCases[idx];
+    logsRef.list = [];
+    const inputDisplay = tc.displayInput || tc.args.map(safeStringify).join(', ');
+    const expectedDisplay = safeStringify(tc.expected);
+
+    try {
+      const args = deepClone(tc.args);
+      let actual;
+      let passed = false;
+      let actualDisplay = '';
+
+      if (judgeKind === 'standard') {
+        actual = userTarget(...args);
+        passed = deepEqual(actual, tc.expected, tol);
+        actualDisplay = safeStringify(actual);
+      } else if (judgeKind === 'unordered-array') {
+        actual = userTarget(...args);
+        passed = Array.isArray(actual) && deepEqual(canonicalSort1D(actual), canonicalSort1D(tc.expected), tol);
+        actualDisplay = safeStringify(actual);
+      } else if (judgeKind === 'unordered-2d') {
+        actual = userTarget(...args);
+        const sortInner = Boolean(judgeMeta.sortInner);
+        passed =
+          Array.isArray(actual) &&
+          deepEqual(canonicalSort2D(actual, sortInner), canonicalSort2D(tc.expected, sortInner), tol);
+        actualDisplay = safeStringify(actual);
+      } else if (judgeKind === 'in-place-first-arg') {
+        userTarget(...args);
+        actual = args[0];
+        passed = deepEqual(actual, tc.expected, tol);
+        actualDisplay = safeStringify(actual);
+      } else if (judgeKind === 'linked-list') {
+        const listIndices = judgeMeta.listArgIndices || [0];
+        for (const li of listIndices) args[li] = buildList(args[li]);
+        const ret = userTarget(...args);
+        actual = judgeMeta.returnsList ? listToArray(ret) : ret;
+        passed = deepEqual(actual, tc.expected, tol);
+        actualDisplay = safeStringify(actual);
+      } else if (judgeKind === 'linked-list-cycle') {
+        const vals = args[0];
+        const pos = args[1];
+        const nodes = vals.map((v) => new ListNode(v));
+        for (let i = 0; i < nodes.length - 1; i++) nodes[i].next = nodes[i + 1];
+        if (pos >= 0 && pos < nodes.length && nodes.length > 0) {
+          nodes[nodes.length - 1].next = nodes[pos];
+        }
+        const head = nodes.length ? nodes[0] : null;
+        const ret = userTarget(head);
+        if (typeof tc.expected === 'boolean') {
+          actual = ret;
+          passed = actual === tc.expected;
+          actualDisplay = safeStringify(actual);
+        } else {
+          if (ret === null || ret === undefined) {
+            actual = -1;
+            actualDisplay = 'null (pos=-1)';
+          } else {
+            const foundIdx = nodes.indexOf(ret);
+            actual = foundIdx;
+            actualDisplay = foundIdx >= 0 ? '节点索引 ' + foundIdx + ' (val=' + ret.val + ')' : '非原链表节点引用';
+          }
+          passed = actual === tc.expected;
+        }
+      } else if (judgeKind === 'binary-tree') {
+        const treeIndices = judgeMeta.treeArgIndices || [];
+        for (const ti of treeIndices) args[ti] = buildTree(args[ti]);
+        const ret = userTarget(...args);
+        actual = judgeMeta.returnsTree ? treeToArray(ret) : ret;
+        passed = deepEqual(actual, tc.expected, tol);
+        actualDisplay = safeStringify(actual);
+      } else if (judgeKind === 'class-ops') {
+        const spec = args[0];
+        const ops = spec.ops;
+        const vals = spec.vals;
+        const inst = new userTarget(...vals[0]);
+        const out = [null];
+        for (let k = 1; k < ops.length; k++) {
+          const method = ops[k];
+          if (typeof inst[method] !== 'function') {
+            throw new Error('实例缺少方法 ' + method);
+          }
+          const r = inst[method](...vals[k]);
+          out.push(r === undefined ? null : r);
+        }
+        actual = out;
+        passed = deepEqual(actual, tc.expected, tol);
+        actualDisplay = safeStringify(actual);
+      } else if (judgeKind === 'any-valid-substr') {
+        const s = args[0];
+        actual = userTarget(s);
+        passed =
+          typeof actual === 'string' &&
+          actual.length === tc.expected.length &&
+          s.includes(actual) &&
+          isPalindromeStr(actual);
+        actualDisplay = safeStringify(actual);
+      } else if (judgeKind === 'custom') {
+        const mode = judgeMeta.customMode;
+        if (mode === 'intersection-list') {
+          const [arrA, arrB, skipA, skipB, intersectVal] = args;
+          const headA = buildList(arrA.slice(0, skipA));
+          const headB = buildList(arrB.slice(0, skipB));
+          const shared = intersectVal !== 0 ? buildList(arrA.slice(skipA)) : null;
+          let finalA = headA;
+          if (finalA) {
+            let p = finalA;
+            while (p.next) p = p.next;
+            p.next = shared;
+          } else {
+            finalA = shared;
+          }
+          let finalB = headB;
+          if (finalB) {
+            let p = finalB;
+            while (p.next) p = p.next;
+            p.next = shared;
+          } else {
+            finalB = shared;
+          }
+          const ret = userTarget(finalA, finalB);
+          if (tc.expected === null) {
+            passed = ret === null;
+            actualDisplay = ret === null ? 'null' : '节点(' + ret.val + ')';
+          } else {
+            passed = ret === shared && ret !== null && ret.val === tc.expected;
+            actualDisplay = ret ? (ret === shared ? String(ret.val) : '非共享引用节点(' + ret.val + ')') : 'null';
+          }
+        } else if (mode === 'copy-random-list') {
+          const pairs = args[0];
+          const origNodes = pairs.map((p) => new _Node(p[0], null, null));
+          const origSet = new Set(origNodes);
+          for (let i = 0; i < origNodes.length; i++) {
+            origNodes[i].next = i + 1 < origNodes.length ? origNodes[i + 1] : null;
+            const rIdx = pairs[i][1];
+            origNodes[i].random = rIdx !== null && rIdx !== undefined ? origNodes[rIdx] : null;
+          }
+          const ret = userTarget(origNodes.length ? origNodes[0] : null);
+          const copied = [];
+          const copyIndex = new Map();
+          let cur = ret;
+          let deepCopyOk = true;
+          while (cur) {
+            if (copied.length > 2000) throw new Error('复制链表疑似存在环');
+            if (origSet.has(cur)) deepCopyOk = false;
+            copyIndex.set(cur, copied.length);
+            copied.push(cur);
+            cur = cur.next;
+          }
+          const serialized = copied.map((n) => [
+            n.val,
+            n.random ? (copyIndex.has(n.random) ? copyIndex.get(n.random) : -999) : null,
+          ]);
+          passed = deepCopyOk && deepEqual(serialized, tc.expected, 0);
+          actualDisplay = deepCopyOk ? safeStringify(serialized) : '浅拷贝错误(复用了原链表节点)';
+        } else if (mode === 'merge-k-lists') {
+          const heads = args[0].map((a) => buildList(a));
+          const ret = userTarget(heads);
+          actual = listToArray(ret);
+          passed = deepEqual(actual, tc.expected, 0);
+          actualDisplay = safeStringify(actual);
+        } else if (mode === 'sorted-array-to-bst') {
+          const nums = args[0];
+          const ret = userTarget(nums);
+          const check = verifyBalancedBST(ret, nums);
+          passed = check.ok;
+          actualDisplay =
+            '层序=' +
+            safeStringify(treeToArray(ret)) +
+            ' (BST:' +
+            check.validBst +
+            ', 平衡:' +
+            check.balanced +
+            ')';
+        } else if (mode === 'flatten-tree') {
+          const root = buildTree(args[0]);
+          userTarget(root);
+          let hasLeft = false;
+          for (let cur = root; cur; cur = cur.right) {
+            if (cur.left !== null) {
+              hasLeft = true;
+              break;
+            }
+          }
+          actual = treeToArray(root);
+          passed = !hasLeft && deepEqual(actual, tc.expected, 0);
+          actualDisplay = hasLeft ? '存在非空 left 指针: ' + safeStringify(actual) : safeStringify(actual);
+        } else if (mode === 'lca-tree') {
+          const [treeArr, pVal, qVal] = args;
+          const root = buildTree(treeArr);
+          let pNode = null;
+          let qNode = null;
+          const nodeSet = new Set();
+          const find = (u) => {
+            if (!u) return;
+            nodeSet.add(u);
+            if (u.val === pVal) pNode = u;
+            if (u.val === qVal) qNode = u;
+            find(u.left);
+            find(u.right);
+          };
+          find(root);
+          const ret = userTarget(root, pNode, qNode);
+          passed = Boolean(ret && nodeSet.has(ret) && ret.val === tc.expected);
+          actualDisplay = ret ? String(ret.val) : 'null';
+        } else {
+          throw new Error('未知自定义判题模式: ' + mode);
+        }
+      }
+
+      if (passed) passedCount++;
+      cases.push({
+        index: idx,
+        passed,
+        input: inputDisplay,
+        expected: expectedDisplay,
+        actual: actualDisplay,
+        stdout: logsRef.list.length ? logsRef.list.join('\\n') : undefined,
+      });
+    } catch (err) {
+      hasRuntimeError = true;
+      cases.push({
+        index: idx,
+        passed: false,
+        input: inputDisplay,
+        expected: expectedDisplay,
+        actual: '',
+        stdout: logsRef.list.length ? logsRef.list.join('\\n') : undefined,
+        error: err && err.message ? err.message : String(err),
+      });
+    }
+  }
+
+  const runtimeMs = Math.max(1, Math.round(performance.now() - tStart));
+  const status = hasRuntimeError ? 'RE' : passedCount === testCases.length ? 'AC' : 'WA';
+  return {
+    status,
+    passedCount,
+    totalCount: testCases.length,
+    runtimeMs,
+    cases,
+  };
+}
+
+if (typeof self !== 'undefined' && typeof self.onmessage !== 'undefined') {
+  self.onmessage = function (ev) {
+    try {
+      const result = runJudgePayload(ev.data);
+      self.postMessage(result);
+    } catch (err) {
+      self.postMessage({
+        status: 'RE',
+        passedCount: 0,
+        totalCount: (ev.data && ev.data.testCases && ev.data.testCases.length) || 0,
+        runtimeMs: 1,
+        cases: [
+          {
+            index: 0,
+            passed: false,
+            input: '判题引擎异常',
+            expected: '',
+            actual: '',
+            error: err && err.message ? err.message : String(err),
+          },
+        ],
+      });
+    }
+  };
+}
+`;
+}
+
+/**
+ * Runs user JavaScript code inside an isolated Blob Web Worker with a hard 2000ms timeout.
+ */
+export function runLeetCodeJS(problem: LeetCodeProblem, userCode: string): Promise<JudgeResult> {
+  return new Promise((resolve) => {
+    if (typeof Worker === 'undefined' || typeof Blob === 'undefined') {
+      resolve({
+        status: 'RE',
+        passedCount: 0,
+        totalCount: problem.testCases.length,
+        runtimeMs: 0,
+        cases: [
+          {
+            index: 0,
+            passed: false,
+            input: '环境检查',
+            expected: '支持 Web Worker 的浏览器环境',
+            actual: '',
+            error: '当前运行环境不支持 Web Worker 沙箱判题。',
+          },
+        ],
+      });
+      return;
+    }
+
+    const blob = new Blob([buildLeetCodeWorkerSource()], { type: 'application/javascript' });
+    const workerUrl = URL.createObjectURL(blob);
+    const worker = new Worker(workerUrl);
+
+    let settled = false;
+    const cleanup = () => {
+      try {
+        worker.terminate();
+      } catch {
+        // Ignore termination error
+      }
+      URL.revokeObjectURL(workerUrl);
+    };
+
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve({
+        status: 'TLE',
+        passedCount: 0,
+        totalCount: problem.testCases.length,
+        runtimeMs: WORKER_TIMEOUT_MS,
+        cases: [
+          {
+            index: 0,
+            passed: false,
+            input: '全局超时保护',
+            expected: `<= ${WORKER_TIMEOUT_MS} ms`,
+            actual: `> ${WORKER_TIMEOUT_MS} ms`,
+            error: `Time Limit Exceeded：代码执行超过 ${WORKER_TIMEOUT_MS}ms（请检查是否存在死循环或复杂度过高），沙箱已安全终止。`,
+          },
+        ],
+      });
+    }, WORKER_TIMEOUT_MS);
+
+    worker.onmessage = (ev: MessageEvent<JudgeResult>) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      cleanup();
+      resolve(ev.data);
+    };
+
+    worker.onerror = (ev: ErrorEvent) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      cleanup();
+      resolve({
+        status: 'RE',
+        passedCount: 0,
+        totalCount: problem.testCases.length,
+        runtimeMs: 1,
+        cases: [
+          {
+            index: 0,
+            passed: false,
+            input: 'Worker 运行时错误',
+            expected: '正常执行',
+            actual: '',
+            error: ev.message || '代码执行时发生未捕获异常。',
+          },
+        ],
+      });
+    };
+
+    worker.postMessage({
+      code: userCode,
+      funcName: problem.funcName,
+      judgeKind: problem.judgeKind,
+      judgeMeta: problem.judgeMeta ?? {},
+      testCases: problem.testCases,
+    });
+  });
+}
+
+function loadSharedAiConfig(): SharedAiConfig | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SHARED_AI_CONFIG_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SharedAiConfig;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function hasConfiguredAiKey(): boolean {
+  const cfg = loadSharedAiConfig();
+  return Boolean(cfg && cfg.apiKey && cfg.apiKey.trim().length > 6);
+}
+
+/**
+ * Instant offline heuristic code review for JS, C++, and Python.
+ */
+function buildLocalHeuristicReview(
+  problem: LeetCodeProblem,
+  language: CodeLanguage,
+  code: string,
+  lastJudge: JudgeResult | null,
+): AiCodeReviewResult {
+  const trimmed = code.trim();
+  const starter = problem.starterCode[language].trim();
+  const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0 && !l.trim().startsWith('//') && !l.trim().startsWith('#'));
+
+  if (!trimmed || trimmed === starter || lines.length <= 2) {
+    return {
+      mode: 'local',
+      score: 15,
+      summary: '当前代码仍接近初始模板，尚未写出核心算法实现。',
+      complexity: `目标参考复杂度：${problem.solution.complexity}`,
+      strengths: ['已保留标准函数/类签名，结构清晰'],
+      suggestions: [
+        `先阅读核心提示：${problem.hint}`,
+        language === 'js'
+          ? '补全逻辑后按 Ctrl+Enter 运行沙箱判题，或点击「填入参考题解」对比学习。'
+          : '补全核心算法后可再次点击 AI 代码点评，或切换至「三语言官方题解」核对实现细节。',
+      ],
+      note: '本地启发式快评（在《吉米多维奇》中配置大模型 API Key 后将自动启用深度 AI 点评）',
+    };
+  }
+
+  const strengths: string[] = [];
+  const suggestions: string[] = [];
+  let score = 74;
+
+  const hasHash = /(new Map|new Set|unordered_map|unordered_set|defaultdict|Counter|\bdict\b|\bset\()/.test(trimmed);
+  const hasSort = /(\.sort\(|std::sort|sort\(|sorted\()/.test(trimmed);
+  const hasBinarySearch = /(>> 1|\/\/ 2|lower_bound|upper_bound|bisect)/.test(trimmed);
+  const hasStackQueue = /(stack<|queue<|deque|\.pop\(|\.shift\(|heapq|priority_queue)/.test(trimmed);
+  const hasDp = /(\bdp\b|memo|cache)/.test(trimmed);
+  const hasRecursion = new RegExp(`\\b(dfs|bfs|backtrack|solve|${problem.funcName})\\s*\\(`).test(trimmed);
+  const loopCount = (trimmed.match(/\b(for|while)\b/g) || []).length;
+
+  if (hasHash) strengths.push('善用哈希表/集合优化查找，有助于降低重复查询开销');
+  if (hasBinarySearch) strengths.push('使用了二分收缩思路，能将搜索维度压至对数级');
+  if (hasStackQueue) strengths.push('使用了栈/队列/堆等经典数据结构管理候选状态');
+  if (hasDp) strengths.push('采用了动态规划/状态数组记录子问题最优解');
+  if (hasRecursion) strengths.push('使用了清晰的递归/搜索函数分解问题结构');
+  if (strengths.length === 0) {
+    strengths.push(`代码共 ${lines.length} 行有效语句，整体结构紧凑可读`);
+  }
+
+  // Cross-check with JS judge result if available
+  if (language === 'js' && lastJudge) {
+    if (lastJudge.status === 'AC') {
+      score = 92;
+      strengths.unshift(`已通过全部 ${lastJudge.totalCount}/${lastJudge.totalCount} 组自动化测试（耗时 ${lastJudge.runtimeMs}ms）`);
+    } else if (lastJudge.status === 'TLE') {
+      score = 52;
+      suggestions.push('实测触发超时（TLE）：请排查死循环，或将嵌套循环降维至目标复杂度。');
+    } else if (lastJudge.status === 'RE') {
+      score = 48;
+      suggestions.push('实测发生运行时错误（RE）：请重点检查空指针/数组越界（如 head === null 或空数组）。');
+    } else {
+      score = Math.max(55, Math.round(55 + (lastJudge.passedCount / Math.max(1, lastJudge.totalCount)) * 28));
+      suggestions.push(
+        `当前通过 ${lastJudge.passedCount}/${lastJudge.totalCount} 组用例，建议对照首个未通过用例的期望输出排查边界条件。`,
+      );
+    }
+  } else {
+    // Static hints for C++ / Python or unrun JS
+    if (language === 'cpp' && !trimmed.includes('return') && !trimmed.includes('void')) {
+      score -= 10;
+      suggestions.push('未检测到明显的 return 语句，请确认非 void 函数在所有分支均有返回值。');
+    }
+    if (language === 'py' && /\bpass\b/.test(trimmed)) {
+      score -= 12;
+      suggestions.push('代码中仍包含占位语句 pass，请确认所有分支已实现完毕。');
+    }
+    if (loopCount >= 3 && !hasDp && !hasBinarySearch) {
+      suggestions.push('检测到较多循环结构，可评估是否存在可合并的遍历或使用哈希/双指针降维。');
+    }
+    if (hasSort && problem.solution.complexity.includes('O(n)') && !problem.solution.complexity.includes('log')) {
+      suggestions.push('本题存在线性时间 O(n) 的最优解法，可尝试摆脱排序以进一步提速。');
+    }
+  }
+
+  // Edge case reminder
+  if (!/(if\s*\(|==\s*0|===?\s*0|empty\(|not\s+|!\w+\.length|!root|!head)/.test(trimmed)) {
+    suggestions.push('建议补充空输入、单元素或空指针等边界防御判断。');
+  }
+
+  if (suggestions.length === 0) {
+    suggestions.push(`可对照官方参考思路（${problem.solution.complexity}）进一步审视空间常数与边界可读性。`);
+  }
+
+  let estimatedComplexity = `参考最优：${problem.solution.complexity}`;
+  if (hasBinarySearch && loopCount <= 1) estimatedComplexity = `预估含对数二分阶段 · ${estimatedComplexity}`;
+  else if (hasSort) estimatedComplexity = `预估含 O(n log n) 排序阶段 · ${estimatedComplexity}`;
+  else if (loopCount >= 2 && !hasHash && !hasStackQueue) estimatedComplexity = `预估含多重循环（留意 O(n²) 风险） · ${estimatedComplexity}`;
+
+  return {
+    mode: 'local',
+    score: Math.min(98, Math.max(30, score)),
+    summary:
+      score >= 90
+        ? '代码逻辑扎实且已通过全部沙箱验证，达到了面试高质量标准！'
+        : score >= 72
+          ? '核心框架已具雏形，算法方向清晰，建议结合边界与复杂度提示进一步打磨。'
+          : '代码已具备基础逻辑，但存在边界或性能隐患，建议先修复报错/用例偏差。',
+    complexity: estimatedComplexity,
+    strengths: strengths.slice(0, 3),
+    suggestions: suggestions.slice(0, 3),
+    note: '本地智能代码快评（若在《吉米多维奇》中配置了 DeepSeek/OpenAI/Gemini Key，将自动升级为大模型深度评审）',
+  };
+}
+
+/**
+ * Reviews user code (JS / C++ / Python) using the user's configured LLM API if available,
+ * automatically falling back to instant local heuristic analysis.
+ */
+export async function reviewLeetCodeSolution(
+  problem: LeetCodeProblem,
+  language: CodeLanguage,
+  code: string,
+  lastJudge: JudgeResult | null,
+): Promise<AiCodeReviewResult> {
+  const localFallback = () => buildLocalHeuristicReview(problem, language, code, lastJudge);
+  const cfg = loadSharedAiConfig();
+  const apiKey = cfg?.apiKey?.trim() || '';
+
+  if (!apiKey) {
+    return localFallback();
+  }
+
+  const langLabel = language === 'js' ? 'JavaScript' : language === 'cpp' ? 'C++' : 'Python';
+  const judgeSummary =
+    language === 'js' && lastJudge
+      ? `浏览器沙箱实测结果：${lastJudge.status}（通过 ${lastJudge.passedCount}/${lastJudge.totalCount}，耗时 ${lastJudge.runtimeMs}ms）。`
+      : '（未在浏览器沙箱运行，请直接静态审查正确性与边界条件）';
+
+  const systemPrompt =
+    '你是一位资深算法面试官与力扣导师。请用简洁中文评审用户的代码，严格只输出合法 JSON 对象（不要加 Markdown 代码块）：{"score":0-100整数,"summary":"一句总评","complexity":"时间与空间复杂度分析","strengths":["优点1","优点2"],"suggestions":["改进建议1","改进建议2"]}';
+  const userPrompt = `题目：LC ${problem.id} ${problem.title} (${problem.enTitle})\n题意：${problem.statement}\n参考思路：${problem.solution.approach} (${problem.solution.complexity})\n语言：${langLabel}\n${judgeSummary}\n用户代码：\n${code}`;
+
+  try {
+    const provider = cfg?.provider || 'deepseek';
+    let rawText = '';
+
+    if (provider === 'gemini') {
+      const base = (cfg?.baseUrl || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+      const model = cfg?.model || 'gemini-2.0-flash';
+      const resp = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+          generationConfig: { temperature: 0.2 },
+        }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = (await resp.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else {
+      const defaultBase = provider === 'openai' ? 'https://api.openai.com/v1' : 'https://api.deepseek.com/v1';
+      const base = (cfg?.baseUrl || defaultBase).replace(/\/+$/, '');
+      const model = cfg?.model || (provider === 'openai' ? 'gpt-4o-mini' : 'deepseek-chat');
+      const resp = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = (await resp.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      rawText = json.choices?.[0]?.message?.content || '';
+    }
+
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(match ? match[0] : cleaned) as Partial<AiCodeReviewResult>;
+
+    return {
+      mode: 'ai',
+      score: typeof parsed.score === 'number' ? Math.max(0, Math.min(100, Math.round(parsed.score))) : 80,
+      summary: typeof parsed.summary === 'string' && parsed.summary ? parsed.summary : 'AI 已完成代码评审。',
+      complexity:
+        typeof parsed.complexity === 'string' && parsed.complexity
+          ? parsed.complexity
+          : problem.solution.complexity,
+      strengths: Array.isArray(parsed.strengths) ? parsed.strengths.map(String).slice(0, 4) : [],
+      suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions.map(String).slice(0, 4) : [],
+      note: `由已配置的 ${provider.toUpperCase()} 大模型生成`,
+    };
+  } catch (err) {
+    const fb = localFallback();
+    return {
+      ...fb,
+      note: `远程 AI 接口调用失败（${err instanceof Error ? err.message : '网络受限'}），已自动切换为本地智能快评`,
+    };
+  }
+}

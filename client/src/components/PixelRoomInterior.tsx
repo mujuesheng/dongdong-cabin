@@ -2,19 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
-  CloudRain,
   Compass,
   DoorOpen,
-  KeyRound,
   Lock,
   Map as MapIcon,
   Menu,
   Music,
-  Paintbrush,
-  PawPrint,
   Sparkles,
-  Sun,
-  Sunset,
   Trophy,
   VolumeX,
   X,
@@ -1408,10 +1402,10 @@ export function PixelRoomInterior({
         </div>
       </div>
 
-      {/* ========== MOBILE "更多功能" DRAWER (< 768px) ========== */}
+      {/* ========== UNIFIED "更多功能" DRAWER (Mobile Bottom Sheet + Desktop Top-Right Popover) ========== */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:items-start md:justify-end md:bg-black/25 md:pt-16 md:pr-4 md:backdrop-blur-[1px]"
           onClick={() => setMobileMenuOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -1694,8 +1688,8 @@ export function PixelRoomInterior({
         </div>
       )}
 
-      {/* ========== DESKTOP TOP-LEFT STARDEW HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1 rounded-xl px-2 py-1.5 md:flex">
+      {/* ========== DESKTOP COMPACT TOP-LEFT STARDEW HUD (>= 768px) ========== */}
+      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
         <button
           type="button"
           onClick={() => {
@@ -1705,7 +1699,7 @@ export function PixelRoomInterior({
           className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
         >
           <MapIcon className="h-3.5 w-3.5 text-amber-800" />
-          <span>地图</span>
+          <span>世界地图</span>
         </button>
 
         {onOpenArcade && (
@@ -1715,7 +1709,7 @@ export function PixelRoomInterior({
               soundEngine.playClick();
               onOpenArcade();
             }}
-            title="打开东东福瑞像素游艺厅（25款完整内置游戏）"
+            title="打开东东福瑞像素游艺厅（26款完整内置游戏含吉米多维奇LaTeX刷题）"
             className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
           >
             <span>🕹️</span>
@@ -1732,199 +1726,31 @@ export function PixelRoomInterior({
           <span>出门</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setShowAllTags((v) => !v);
-          }}
-          title="显示或隐藏所有家具交互气泡"
-          className={`stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black ${
-            showAllTags ? 'ring-2 ring-amber-700' : ''
-          }`}
+        <span
+          title={`当前位置 · 称号：${equippedTitleLabel || '绒谷初访者'}`}
+          className="px-1 text-xs font-black whitespace-nowrap opacity-85"
         >
-          <Compass className="h-3.5 w-3.5" />
-          <span className="hidden 2xl:inline">{showAllTags ? '隐藏气泡' : '提示'}</span>
-        </button>
+          {roomTitle}
+        </span>
 
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            if (onOpenTrophyHall) {
-              onOpenTrophyHall();
-            } else {
-              setJournalOpen(true);
-            }
-          }}
-          title="打开东东小镇全站成就殿堂（45项全球成就·领取蜜罐币赏金）"
-          className="stardew-btn relative inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
-        >
-          <Trophy className="h-3.5 w-3.5 text-amber-700" />
-          <span className="hidden sm:inline">成就</span>
-          {unclaimedAchievements > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow">
-              {unclaimedAchievements}
-            </span>
-          )}
-        </button>
-
-        {onOpenTreasureHunt && (
+        {room === 'loft' && (
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
-              onOpenTreasureHunt();
+              soundEngine.playDoorOpen();
+              onChangeZone('arcade');
             }}
-            title="第二章多场景联动解谜：星穹秘宝四地藏宝图（+120🍯大奖）"
-            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+            title="从阁楼直通可漫步的实体《东东像素游艺厅》"
+            className="inline-flex items-center gap-1 rounded-lg border-2 border-fuchsia-400/80 bg-[#231042] px-2 py-1 text-xs font-black text-amber-200 shadow-xs transition hover:bg-fuchsia-900"
           >
-            <span>🗺️</span>
-            <span className="hidden 2xl:inline">秘宝</span>
+            <span>🕹️</span>
+            <span>进游艺大厅</span>
           </button>
         )}
-
-        {onOpenPassport && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenPassport();
-            }}
-            title={`冒险者护照（当前称号：${equippedTitleLabel || '绒谷初访者'}）· 6维雷达图 + 12款可装备称号`}
-            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
-          >
-            <span>🪪</span>
-            <span className="hidden max-w-[104px] truncate 2xl:inline">{equippedTitleLabel || '护照'}</span>
-          </button>
-        )}
-
-        <span className="hidden px-1 text-xs font-black whitespace-nowrap opacity-85 xl:inline">{roomTitle}</span>
       </div>
 
-      {/* ========== DESKTOP TOP-RIGHT STARDEW HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1 rounded-xl px-2 py-1.5 md:flex">
-        {onOpenDailyFortune && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenDailyFortune();
-            }}
-            title="每日像素签筒与幸运大转盘（免费签到领蜜罐币！）"
-            className="stardew-btn relative flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            <span>🎋</span>
-            {dailyFortuneReady && (
-              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-[#fffbeb] bg-amber-500 shadow animate-pulse" />
-            )}
-          </button>
-        )}
-
-        {onOpen3DViewer && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpen3DViewer('avatar');
-            }}
-            title="打开 Three.js 3D 福瑞角色与扭蛋手办旋转展柜"
-            className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
-          >
-            <span>🧊</span>
-            <span className="hidden 2xl:inline">3D展柜</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onOpenDecorator();
-          }}
-          title="装修小屋（6套全换形家具主题 / 调整单个家具）"
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
-        >
-          <Paintbrush className="h-3.5 w-3.5 text-rose-700" />
-          <span className="hidden sm:inline">装修</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onOpenStudio('character');
-          }}
-          title="换装捏人 / 图片转像素小人"
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-amber-700" />
-          <span className="hidden sm:inline">换装</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playCatMeow();
-            if (onOpenPetCare) {
-              onOpenPetCare();
-            } else {
-              onOpenStudio('pet');
-            }
-          }}
-          title="萌宠亲密度养成与装扮小屋（喂零食/梳毛/换装）"
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
-        >
-          <PawPrint className="h-4 w-4 text-orange-700" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onCycleSky();
-          }}
-          title={`切换天气（当前：${weatherName}）`}
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
-        >
-          {skyMode === 'day' ? (
-            <Sun className="h-4 w-4 text-amber-600" />
-          ) : skyMode === 'sunset' ? (
-            <Sunset className="h-4 w-4 text-orange-600" />
-          ) : (
-            <CloudRain className="h-4 w-4 text-indigo-700" />
-          )}
-        </button>
-
-        {onTakePhoto && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSecretUnlock();
-              const snap = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
-              onTakePhoto(snap, roomTitle);
-            }}
-            title="像素拍立得留念相机（一键抓拍当前小屋画面 + 4款相框 + 小镇相册）"
-            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            📸
-          </button>
-        )}
-
-        {onOpenMusicBox && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenMusicBox();
-            }}
-            title="打开东东像素八音盒作曲工坊（16步多轨编曲·钢琴/八音盒/古筝/8-bit）"
-            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            🎹
-          </button>
-        )}
-
+      {/* ========== DESKTOP COLLAPSIBLE TOP-RIGHT STARDEW HUD (>= 768px) ========== */}
+      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
         <button
           type="button"
           onClick={() => {
@@ -1937,52 +1763,28 @@ export function PixelRoomInterior({
             }
           }}
           title={`黑胶点唱机与调音台：${bgmStatus.title}（${bgmStatus.instruments} · ${bgmStatus.skyLabel}）`}
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
+          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
         >
           {musicOn ? <Music className="h-3.5 w-3.5 text-emerald-700" /> : <VolumeX className="h-3.5 w-3.5 opacity-70" />}
-          <span className="hidden max-w-[92px] truncate 2xl:inline">
-            {musicOn ? bgmStatus.title || '点唱机' : '静音'}
-          </span>
         </button>
-
-        {onOpenGuestbook && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenGuestbook();
-            }}
-            title="东东小屋·像素明信片访客留言板"
-            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            📮
-          </button>
-        )}
-
-        {onOpenGuide && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenGuide();
-            }}
-            title="东东小镇·漫游百科指南与全站快捷导航"
-            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            📖
-          </button>
-        )}
 
         <button
           type="button"
           onClick={() => {
             soundEngine.playClick();
-            navigate('/admin');
+            setMobileMenuOpen((v) => !v);
           }}
-          title="屋主后台"
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
+          aria-expanded={mobileMenuOpen}
+          title="展开或收起全部小屋功能（装修/换装/成就/签筒/萌宠/天气/拍立得/八音盒/留言板/书架等）"
+          className="stardew-btn relative inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-black"
         >
-          <KeyRound className="h-4 w-4 text-amber-900" />
+          {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
+          <span>{mobileMenuOpen ? '收起菜单' : '更多功能'}</span>
+          {hasMobileBadge && !mobileMenuOpen && (
+            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow animate-pulse">
+              {unclaimedAchievements > 0 ? unclaimedAchievements : '!'}
+            </span>
+          )}
         </button>
       </div>
 
@@ -2001,12 +1803,13 @@ export function PixelRoomInterior({
           <div className="pointer-events-none rounded-full border border-[#593318]/50 bg-[#fdf2d0]/88 px-3 py-0.5 text-[10px] font-bold text-[#451a03] shadow-xs backdrop-blur-xs">
             点击家具互动 · 左右滑动探索房间
           </div>
-          <div className="stardew-wood flex w-full max-w-sm items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
+          <div className="stardew-wood flex w-full max-w-md items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
             {([
               ['living', '🛋️ 客厅'],
               ['loft', '🎮 阁楼'],
               ['sunroom', '🌿 花房'],
-            ] as [IndoorRoom, string][]).map(([id, label]) => (
+              ['arcade', '🕹️ 游艺厅'],
+            ] as [WorldZone, string][]).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -2014,10 +1817,12 @@ export function PixelRoomInterior({
                   soundEngine.playClick();
                   onChangeZone(id);
                 }}
-                className={`min-h-[38px] flex-1 rounded-lg px-2 py-1 text-xs font-black whitespace-nowrap transition-all ${
+                className={`min-h-[38px] flex-1 rounded-lg px-1.5 py-1 text-[11px] font-black whitespace-nowrap transition-all ${
                   room === id
                     ? 'border-2 border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-xs'
-                    : 'text-[#6b3e1f] hover:bg-[#fcecc9]'
+                    : id === 'arcade'
+                      ? 'text-fuchsia-900 hover:bg-[#fcecc9]'
+                      : 'text-[#6b3e1f] hover:bg-[#fcecc9]'
                 }`}
               >
                 {label}
@@ -2100,7 +1905,8 @@ export function PixelRoomInterior({
               ['living', '🛋️ 客厅'],
               ['loft', '🎮 阁楼'],
               ['sunroom', '🌿 花房'],
-            ] as [IndoorRoom, string][]).map(([id, label]) => (
+              ['arcade', '🕹️ 游艺厅'],
+            ] as [WorldZone, string][]).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -2111,7 +1917,9 @@ export function PixelRoomInterior({
                 className={`rounded-lg px-2 py-1 text-[11px] font-black transition-all ${
                   room === id
                     ? 'border-2 border-[#593318] bg-[#fde08d] text-[#3d2210]'
-                    : 'text-[#6b3e1f] hover:bg-[#fcecc9]'
+                    : id === 'arcade'
+                      ? 'text-fuchsia-900 hover:bg-[#fcecc9]'
+                      : 'text-[#6b3e1f] hover:bg-[#fcecc9]'
                 }`}
               >
                 {label}

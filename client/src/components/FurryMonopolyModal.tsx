@@ -16,6 +16,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryMonopolyModalProps {
   open: boolean;
@@ -945,6 +946,7 @@ export function FurryMonopolyModal({
   const bannerIdRef = useRef(1);
   const rewardGrantedRef = useRef(false);
   const timersRef = useRef<Set<number>>(new Set());
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
 
   useEffect(() => {
     fastModeRef.current = fastMode;
@@ -1187,6 +1189,7 @@ export function FurryMonopolyModal({
 
       if (placement === 1) {
         soundEngine.playSecretUnlock();
+        koiRef.current?.victoryShower(0.5, 0.72, 36);
       } else {
         soundEngine.playDoorOpen();
       }
@@ -1348,6 +1351,7 @@ export function FurryMonopolyModal({
       // 2. Cozy Hot Spring Rest tile
       if (tile.kind === 'rest') {
         soundEngine.playHeal();
+        koiRef.current?.burst(0.5, 0.48, '#f472b6', { count: 14, kind: 'petal', withPaw: true });
         commitState((prev) => {
           const nextPlayers = prev.players.map((p, idx) =>
             idx === playerIdx ? { ...p, cash: p.cash + 100 } : p
@@ -1384,6 +1388,7 @@ export function FurryMonopolyModal({
         if (card.effect.kind === 'cash') {
           const delta = card.effect.delta;
           if (delta >= 0) {
+            koiRef.current?.burst(0.5, 0.48, '#f472b6', { count: 14, kind: 'petal', withPaw: true });
             commitState((prev) => {
               const nextPlayers = prev.players.map((p, idx) =>
                 idx === playerIdx ? { ...p, cash: p.cash + delta } : p
@@ -1409,6 +1414,7 @@ export function FurryMonopolyModal({
             });
           } else {
             const cost = Math.abs(delta);
+            koiRef.current?.burst(0.5, 0.5, '#f59e0b', { count: 10, kind: 'ember' });
             commitState((prev) => {
               const settled = applyCashCharge(
                 prev.players,
@@ -1453,6 +1459,7 @@ export function FurryMonopolyModal({
           const isPositive = card.effect.deltaPerProp >= 0;
 
           if (isPositive) {
+            koiRef.current?.burst(0.5, 0.48, '#f472b6', { count: 14, kind: 'petal', withPaw: true });
             commitState((prev) => {
               const nextPlayers = prev.players.map((p, idx) =>
                 idx === playerIdx ? { ...p, cash: p.cash + amt } : p
@@ -1477,6 +1484,7 @@ export function FurryMonopolyModal({
               };
             });
           } else {
+            koiRef.current?.burst(0.5, 0.5, '#f59e0b', { count: 10, kind: 'ember' });
             commitState((prev) => {
               const settled = applyCashCharge(
                 prev.players,
@@ -1516,6 +1524,7 @@ export function FurryMonopolyModal({
 
         if (card.effect.kind === 'collectFromRivals') {
           const perRival = card.effect.amount;
+          koiRef.current?.burst(0.5, 0.48, '#f472b6', { count: 14, kind: 'petal', withPaw: true });
           commitState((prev) => {
             let playersWork = prev.players;
             let propsWork = prev.properties;
@@ -1569,6 +1578,7 @@ export function FurryMonopolyModal({
 
         if (card.effect.kind === 'extraTurn') {
           soundEngine.playSecretUnlock();
+          koiRef.current?.burst(0.5, 0.48, '#f472b6', { count: 14, kind: 'petal', withPaw: true });
           commitState((prev) => ({
             ...prev,
             phase: 'resolving',
@@ -1594,6 +1604,7 @@ export function FurryMonopolyModal({
         if (card.effect.kind === 'moveBack') {
           const steps = card.effect.steps;
           const nextPos = (tileIndex - steps + BOARD_TILES.length) % BOARD_TILES.length;
+          koiRef.current?.burst(0.5, 0.5, '#f59e0b', { count: 10, kind: 'ember' });
           commitState((prev) => {
             const nextPlayers = prev.players.map((p, idx) =>
               idx === playerIdx ? { ...p, pos: nextPos } : p
@@ -1628,6 +1639,7 @@ export function FurryMonopolyModal({
         if (card.effect.kind === 'teleport') {
           const targetTile = card.effect.targetTile;
           const bonus = card.effect.bonus;
+          koiRef.current?.burst(0.5, 0.48, '#f472b6', { count: 14, kind: 'petal', withPaw: true });
           commitState((prev) => {
             const nextPlayers = prev.players.map((p, idx) =>
               idx === playerIdx ? { ...p, pos: targetTile, cash: p.cash + bonus } : p
@@ -1729,6 +1741,7 @@ export function FurryMonopolyModal({
 
         if (wantsToBuy) {
           soundEngine.playClick();
+          koiRef.current?.burst(0.5, 0.48, '#facc15', { count: 15, kind: 'goldCoin', withPaw: true });
           commitState((prev) => {
             const nextPlayers = prev.players.map((p, idx) =>
               idx === playerIdx ? { ...p, cash: p.cash - price } : p
@@ -1832,6 +1845,7 @@ export function FurryMonopolyModal({
               : diffMeta.aiReserve + 20;
           if (activePlayer.cash >= upCost + upReserve) {
             soundEngine.playHeal();
+            koiRef.current?.burst(0.5, 0.48, '#facc15', { count: 15, kind: 'goldCoin', withPaw: true });
             commitState((prev) => {
               const nextPlayers = prev.players.map((p, idx) =>
                 idx === playerIdx ? { ...p, cash: p.cash - upCost } : p
@@ -1917,10 +1931,13 @@ export function FurryMonopolyModal({
 
       if (activePlayer.id === 'player') {
         soundEngine.playHurt();
+        koiRef.current?.burst(0.5, 0.5, '#f59e0b', { count: 10, kind: 'ember' });
       } else if (owner.id === 'player') {
         soundEngine.playSecretUnlock();
+        koiRef.current?.burst(0.5, 0.48, '#facc15', { count: 15, kind: 'goldCoin', withPaw: true });
       } else {
         soundEngine.playHit();
+        koiRef.current?.burst(0.5, 0.48, '#facc15', { count: 10, kind: 'goldCoin' });
       }
 
       commitState((prev) => {
@@ -1972,6 +1989,7 @@ export function FurryMonopolyModal({
       const activePlayer = cur.players[playerIdx];
 
       soundEngine.playClick();
+      koiRef.current?.burst(0.5, 0.5, '#38bdf8', { count: 9, kind: 'starGlint' });
       const finalRoll = 1 + Math.floor(Math.random() * 6);
 
       commitState((prev) => ({
@@ -2098,6 +2116,7 @@ export function FurryMonopolyModal({
     } else {
       soundEngine.playHeal();
     }
+    koiRef.current?.burst(0.5, 0.48, '#facc15', { count: 15, kind: 'goldCoin', withPaw: true });
 
     commitState((prev) => {
       const nextPlayers = prev.players.map((p, idx) =>
@@ -2303,6 +2322,7 @@ export function FurryMonopolyModal({
         aria-label="福瑞大富翁·东东小镇环游记"
         className="relative w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-[#1f162a] via-[#171326] to-[#111827] text-amber-50 shadow-2xl"
       >
+        <KoiParticleOverlay ref={koiRef} />
         {/* Top Compact Header Bar */}
         <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-amber-400/35 bg-gradient-to-r from-[#2e1c13]/95 via-[#251738]/95 to-[#162038]/95 shrink-0">
           <div className="flex items-center gap-2 min-w-0">

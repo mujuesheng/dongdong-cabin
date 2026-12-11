@@ -74,9 +74,10 @@ const OUTDOOR_PINS: PinDef[] = [
 ];
 
 const INDOOR_PINS: PinDef[] = [
-  { id: 'living', emoji: '🛋️', label: '一楼客厅', x: 382, y: 235, badgeColor: '#b45309' },
-  { id: 'loft', emoji: '🎮', label: '二楼阁楼', x: 516, y: 235, badgeColor: '#7c3aed' },
-  { id: 'sunroom', emoji: '🌿', label: '阳光花房', x: 650, y: 235, badgeColor: '#059669' },
+  { id: 'living', emoji: '🛋️', label: '一楼客厅', x: 344, y: 235, badgeColor: '#b45309' },
+  { id: 'loft', emoji: '🎮', label: '二楼阁楼', x: 472, y: 235, badgeColor: '#7c3aed' },
+  { id: 'sunroom', emoji: '🌿', label: '阳光花房', x: 600, y: 235, badgeColor: '#059669' },
+  { id: 'arcade', emoji: '🕹️', label: '像素游艺厅', x: 734, y: 235, badgeColor: '#e11d48' },
 ];
 
 const DUNGEON_STAGES = [
@@ -417,7 +418,8 @@ export function WorldMapModal({
   const renderIndoorPin = (pin: PinDef) => {
     const isCurrent = currentZone === pin.id;
     const isHovered = hoveredZone === pin.id;
-    const w = 114;
+    const isArcade = pin.id === 'arcade';
+    const w = isArcade ? 124 : 110;
     const h = 34;
 
     return (
@@ -453,8 +455,28 @@ export function WorldMapModal({
           width={w}
           height={h}
           rx={8.5}
-          fill={isCurrent ? '#fde68a' : isHovered ? '#fef3c7' : '#fffdf7'}
-          stroke={isCurrent ? '#b91c1c' : isHovered ? '#8b5a2b' : '#b07d48'}
+          fill={
+            isCurrent
+              ? '#fde68a'
+              : isArcade
+                ? isHovered
+                  ? '#2e1065'
+                  : '#1b1138'
+                : isHovered
+                  ? '#fef3c7'
+                  : '#fffdf7'
+          }
+          stroke={
+            isCurrent
+              ? '#b91c1c'
+              : isArcade
+                ? isHovered
+                  ? '#38bdf8'
+                  : '#ec4899'
+                : isHovered
+                  ? '#8b5a2b'
+                  : '#b07d48'
+          }
           strokeWidth={isCurrent ? 2.3 : 1.7}
         />
         <rect
@@ -464,19 +486,30 @@ export function WorldMapModal({
           height={h - 5}
           rx={6}
           fill="none"
-          stroke={isCurrent ? '#f59e0b' : '#ead19c'}
+          stroke={isCurrent ? '#f59e0b' : isArcade ? '#38bdf8' : '#ead19c'}
           strokeWidth={0.85}
+          opacity={isArcade && !isCurrent ? 0.65 : 1}
         />
+        {isArcade && (
+          <g transform={`translate(${-w / 2 + 12}, -8)`}>
+            {/* Crisp miniature neon pixel arcade cabinet icon */}
+            <rect x="0" y="0" width="11" height="16" rx="1.5" fill="#0f172a" stroke="#38bdf8" strokeWidth="1" />
+            <rect x="1.5" y="1.5" width="8" height="2.2" fill="#facc15" />
+            <rect x="1.5" y="4.8" width="8" height="5.2" fill="#ec4899" />
+            <rect x="2.5" y="11.2" width="2.2" height="2.2" fill="#38bdf8" />
+            <rect x="6" y="11.5" width="3" height="1.6" fill="#4ade80" />
+          </g>
+        )}
         <text
-          x={0}
+          x={isArcade ? 8 : 0}
           y={4.5}
           textAnchor="middle"
-          fontSize="12"
+          fontSize="11.6"
           fontWeight="900"
-          fill="#3d2210"
+          fill={isArcade && !isCurrent ? '#fef08a' : '#3d2210'}
           style={{ userSelect: 'none' }}
         >
-          {pin.emoji} {pin.label}
+          {isArcade ? '像素游艺厅' : `${pin.emoji} ${pin.label}`}
         </text>
         {isCurrent && (
           <g transform="translate(38, -20)">
@@ -968,7 +1001,7 @@ export function WorldMapModal({
                 </text>
               </g>
 
-              {/* ================= CABIN 3-ROOM ARCHITECTURAL INSET PANEL ================= */}
+              {/* ================= CABIN 4-ROOM ARCHITECTURAL INSET PANEL ================= */}
               {/* Crisp brass connector descending directly from 小屋庭院 (x=356) into Cabin Inset! */}
               <path
                 d="M 356 158 L 356 196"
@@ -981,9 +1014,9 @@ export function WorldMapModal({
 
               <g>
                 <rect
-                  x="312"
+                  x="278"
                   y="194"
-                  width="408"
+                  width="530"
                   height="74"
                   rx="12"
                   fill="#fdf5df"
@@ -992,9 +1025,9 @@ export function WorldMapModal({
                   strokeWidth="2.2"
                 />
                 <rect
-                  x="316"
+                  x="282"
                   y="198"
-                  width="400"
+                  width="522"
                   height="66"
                   rx="9"
                   fill="none"
@@ -1003,13 +1036,14 @@ export function WorldMapModal({
                   strokeDasharray="4 3"
                 />
                 {/* Inset Header Pill */}
-                <rect x="326" y="185" width="152" height="18" rx="6" fill="#6b3e1e" stroke="#e5b979" strokeWidth="1" />
-                <text x="402" y="197.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#fef3c7">
-                  🏡 东东的小屋 · 室内三厅
+                <rect x="292" y="185" width="166" height="18" rx="6" fill="#6b3e1e" stroke="#e5b979" strokeWidth="1" />
+                <text x="375" y="197.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#fef3c7">
+                  🏡 东东的小屋 · 室内四厅
                 </text>
                 {/* Connecting indoor corridor arrows */}
-                <line x1="439" y1="235" x2="459" y2="235" stroke="#8c5a2b" strokeWidth="2.4" strokeDasharray="3 3" />
-                <line x1="573" y1="235" x2="593" y2="235" stroke="#8c5a2b" strokeWidth="2.4" strokeDasharray="3 3" />
+                <line x1="400" y1="235" x2="416" y2="235" stroke="#8c5a2b" strokeWidth="2.4" strokeDasharray="3 3" />
+                <line x1="528" y1="235" x2="544" y2="235" stroke="#8c5a2b" strokeWidth="2.4" strokeDasharray="3 3" />
+                <line x1="656" y1="235" x2="672" y2="235" stroke="#ec4899" strokeWidth="2.4" strokeDasharray="3 3" />
               </g>
 
               {/* Render All 6 Outdoor & 3 Indoor Interactive Pins */}
@@ -1409,11 +1443,12 @@ export function WorldMapModal({
 
             <div>
               <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
-                🏡 室内房间 & 地下秘境
+                🏡 室内四厅 & 地下秘境
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 {INDOOR_PINS.map((pin) => {
                   const active = currentZone === pin.id;
+                  const isArcadePin = pin.id === 'arcade';
                   return (
                     <button
                       key={pin.id}
@@ -1422,7 +1457,9 @@ export function WorldMapModal({
                       className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 text-xs font-black transition-all ${
                         active
                           ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-sm'
-                          : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
+                          : isArcadePin
+                            ? 'border-fuchsia-400/80 bg-[#231042] text-amber-200 active:scale-[0.98]'
+                            : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
                       }`}
                     >
                       <span>{pin.emoji}</span>
@@ -1433,7 +1470,7 @@ export function WorldMapModal({
                 <button
                   type="button"
                   onClick={() => handleGo('dungeon')}
-                  className={`col-span-3 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-all ${
+                  className={`col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-all ${
                     isDungeonCurrent
                       ? 'border-indigo-300 bg-indigo-600 text-white'
                       : 'border-indigo-500/80 bg-[#18173b] text-indigo-100 active:scale-[0.98]'

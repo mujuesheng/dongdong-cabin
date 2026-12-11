@@ -13,6 +13,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 // ============================================================================
 // 1. Types, Constants & Arena Configs
@@ -1489,6 +1490,7 @@ export function FurryLandlordModal({
   const matchIdRef = useRef<number>(0);
   const dragModeRef = useRef<'add' | 'remove' | null>(null);
   const vfxIdRef = useRef<number>(0);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
 
   const arena = useMemo(
     () => ARENA_CONFIGS.find((a) => a.id === arenaId) ?? ARENA_CONFIGS[0],
@@ -1830,6 +1832,7 @@ export function FurryLandlordModal({
 
       if (playerWon) {
         soundEngine.playSecretUnlock();
+        koiRef.current?.victoryShower(0.5, 0.72, 34);
       } else {
         soundEngine.playHurt();
       }
@@ -1911,25 +1914,34 @@ export function FurryLandlordModal({
         soundEngine.playHit();
         soundEngine.playSecretUnlock();
         triggerVfx('rocket', '🚀 王炸降临！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, '🚀', actorName, true);
+        koiRef.current?.explosion(0.5, 0.5, '#f97316', 1.35);
+        koiRef.current?.electricHit(0.5, 0.48, '#38bdf8', 10);
       } else if (ev.type === 'bomb') {
         soundEngine.playHit();
         soundEngine.playDash();
         triggerVfx('bomb', '💣 超级炸弹！', `倍率翻倍 ×${Math.pow(2, nextBombCount)}`, '💣', actorName, true);
+        koiRef.current?.explosion(0.5, 0.5, '#f97316', 1.35);
+        koiRef.current?.electricHit(0.5, 0.48, '#38bdf8', 10);
       } else if (ev.type === 'plane' || ev.type === 'planeSingle' || ev.type === 'planePair') {
         soundEngine.playJump();
         soundEngine.playDoorOpen();
         triggerVfx('plane', '✈️ 飞机起飞！', ev.label, '✈️', actorName, false);
+        koiRef.current?.burst(0.5, 0.52, '#facc15', { count: 16, kind: 'slashSpark', withPaw: true });
       } else if (ev.type === 'straight') {
         soundEngine.playJump();
         triggerVfx('straight', '🌈 顺子出击！', ev.label, '🌈', actorName, false);
+        koiRef.current?.burst(0.5, 0.52, '#facc15', { count: 16, kind: 'slashSpark', withPaw: true });
       } else if (ev.type === 'doubleStraight') {
         soundEngine.playJump();
         triggerVfx('doubleStraight', '✨ 超级连对！', ev.label, '✨', actorName, false);
+        koiRef.current?.burst(0.5, 0.52, '#facc15', { count: 16, kind: 'slashSpark', withPaw: true });
       } else if (ev.type === 'fourTwoSingle' || ev.type === 'fourTwoPair') {
         soundEngine.playDash();
         triggerVfx('fourTwo', '⚡ 四带二连击！', ev.label, '⚡', actorName, false);
+        koiRef.current?.burst(0.5, 0.55, '#38bdf8', { count: 7, kind: 'starGlint' });
       } else {
         soundEngine.playSlash();
+        koiRef.current?.burst(0.5, 0.55, '#38bdf8', { count: 7, kind: 'starGlint' });
       }
 
       // Check Victory!
@@ -2221,6 +2233,7 @@ export function FurryLandlordModal({
           tableShaking ? 'landlord-table-shake' : ''
         }`}
       >
+        <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
         {/* =================================================================== */}
         {/* HEADER BAR                                                          */}
         {/* =================================================================== */}

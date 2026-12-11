@@ -120,6 +120,14 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     accentBg: 'bg-lime-100/85',
     accentText: 'text-lime-900',
   },
+  arcade: {
+    badge: '小屋室内',
+    tagline: '可漫步实体像素游艺厅：16台微缩街机、赛车座舱、牌桌与刷题桌',
+    highlights: ['🕹️ 18台微缩可互动机台直达27款游戏', '🏎️ OutRun赛车舱 / 🔮 弹珠台 / 🌌 3D跑酷舱', '📐 吉米多维奇 / 💻 力扣100 / 🎓 计科抢答台'],
+    accentBorder: 'border-fuchsia-700/45',
+    accentBg: 'bg-fuchsia-100/85',
+    accentText: 'text-fuchsia-950',
+  },
   dungeon: {
     badge: '地下冒险',
     tagline: '五大职业横向动作肉鸽地牢、召唤流与深渊首领战',

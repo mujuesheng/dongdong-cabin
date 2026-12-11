@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 // ---------------------------------------------------------------------------
 // Props & Persistent Progress Storage
@@ -1290,6 +1291,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
   const [c6Solved, setC6Solved] = useState<boolean>(false);
 
   const unlockSoundTimerRef = useRef<number | null>(null);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
 
   // Sync wallet & save when opened; clear pending chime timer on close/unmount
   useEffect(() => {
@@ -1377,6 +1379,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       });
 
       soundEngine.playDoorOpen();
+      koiRef.current?.victoryShower(0.5, 0.72, 36);
+      koiRef.current?.burst(0.5, 0.45, '#facc15', { count: 20, kind: 'goldCoin', withPaw: true });
       if (unlockSoundTimerRef.current !== null) {
         window.clearTimeout(unlockSoundTimerRef.current);
       }
@@ -1620,8 +1624,17 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     } else if (nextAttempts.length >= MASTERMIND_MAX_ATTEMPTS) {
       setC2Status('lost');
       soundEngine.playHurt();
+      koiRef.current?.explosion(0.5, 0.5, '#ef4444', 1.0);
     } else {
       soundEngine.playLampSwitch(exact > 0);
+      if (exact > 0) {
+        koiRef.current?.electricHit(0.5, 0.45, '#34d399', 8);
+        koiRef.current?.burst(0.5, 0.45, '#34d399', {
+          count: 6 + exact * 5,
+          kind: 'crystalShard',
+          withPaw: exact >= 2,
+        });
+      }
     }
   };
 
@@ -1744,6 +1757,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       }}
     >
       <div className="relative flex max-h-[92vh] w-[96vw] max-w-[980px] flex-col overflow-hidden rounded-2xl border-2 border-amber-400/65 bg-gradient-to-b from-[#0b0e21] via-[#10132a] to-[#080a18] text-amber-50 shadow-2xl">
+        <KoiParticleOverlay ref={koiRef} />
         {/* Top Brass Alchemy Header */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-400/35 bg-gradient-to-r from-[#17122d] via-[#21193b] to-[#17122d] px-4 py-2.5">
           <div className="flex items-center gap-2.5">

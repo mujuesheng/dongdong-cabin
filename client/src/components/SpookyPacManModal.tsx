@@ -19,6 +19,17 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import {
+  emitKoiBurst,
+  emitKoiElectricHit,
+  emitKoiExplosion,
+  emitKoiTrail,
+  emitKoiVictoryShower,
+  renderKoiParticles,
+  spawnKoiParticle,
+  updateKoiParticles,
+  type KoiParticle,
+} from '../lib/koiParticleEngine';
 
 // ---------------------------------------------------------------------------
 // Constants & Stage Definitions (5-Stage Progressive Difficulty Curve)
@@ -419,6 +430,14 @@ interface GameWorld {
   flickerLevel: number;
   elapsed: number;
   particles: Particle[];
+  koiParticles: KoiParticle[];
+  bonusFruit: {
+    active: boolean;
+    spawned: boolean;
+    x: number;
+    y: number;
+    timer: number;
+  };
   popups: FloatingPopup[];
   dustMotes: DustMote[];
   // Pre-allocated ray polygon buffers to avoid GC churn at 60fps
@@ -741,6 +760,14 @@ function buildStageWorld(
     flickerLevel: 1,
     elapsed: 0,
     particles: [],
+    koiParticles: [],
+    bonusFruit: {
+      active: false,
+      spawned: false,
+      x: 10 * TILE + TILE / 2,
+      y: 9 * TILE + TILE / 2,
+      timer: 0,
+    },
     popups: [],
     dustMotes,
     conePoly,
@@ -1452,10 +1479,12 @@ export function SpookyPacManModal({
           p.x = MAZE_W + 6;
           audioRef.current?.playWarp();
           spawnBurst(w, MAZE_W - 8, p.y, ['#a855f7', '#e9d5ff', '#38bdf8'], 10, 40, 110);
+          emitKoiElectricHit(w.koiParticles, MAZE_W - 10, p.y, '#a855f7', 8);
         } else if (p.x > MAZE_W + 8) {
           p.x = -6;
           audioRef.current?.playWarp();
           spawnBurst(w, 8, p.y, ['#a855f7', '#e9d5ff', '#38bdf8'], 10, 40, 110);
+          emitKoiElectricHit(w.koiParticles, 10, p.y, '#a855f7', 8);
         }
       } else {
         p.x = Math.max(TILE * 0.5, Math.min(MAZE_W - TILE * 0.5, p.x));
@@ -1468,16 +1497,37 @@ export function SpookyPacManModal({
         p.trailTimer -= dt;
         if (p.trailTimer <= 0) {
           p.trailTimer = 0.085;
-          w.particles.push({
-            x: p.x - DIR_VEC[p.dir].dx * 8 + (Math.random() - 0.5) * 4,
-            y: p.y - DIR_VEC[p.dir].dy * 8 + 8,
-            vx: -DIR_VEC[p.dir].dx * 14 + (Math.random() - 0.5) * 10,
-            vy: -DIR_VEC[p.dir].dy * 14 - 4,
-            size: w.powerTimer > 0 ? 3.2 : 2.2,
-            color: w.powerTimer > 0 ? '#fde047' : '#94a3b8',
-            life: 0.28,
-            maxLife: 0.28,
-          });
+          if (w.powerTimer > 0) {
+            emitKoiTrail(
+              w.koiParticles,
+              p.x - DIR_VEC[p.dir].dx * 8,
+              p.y - DIR_VEC[p.dir].dy * 8 + 4,
+              '#fde047',
+              'starGlint',
+              3.8
+            );
+            if (Math.random() < 0.45) {
+              emitKoiTrail(
+                w.koiParticles,
+                p.x - DIR_VEC[p.dir].dx * 6,
+                p.y - DIR_VEC[p.dir].dy * 6 + 4,
+                '#38bdf8',
+                'crystalShard',
+                3.0
+              );
+            }
+          } else {
+            w.particles.push({
+              x: p.x - DIR_VEC[p.dir].dx * 8 + (Math.random() - 0.5) * 4,
+              y: p.y - DIR_VEC[p.dir].dy * 8 + 8,
+              vx: -DIR_VEC[p.dir].dx * 14 + (Math.random() - 0.5) * 10,
+              vy: -DIR_VEC[p.dir].dy * 14 - 4,
+              size: 2.2,
+              color: '#94a3b8',
+              life: 0.28,
+              maxLife: 0.28,
+            });
+          }
         }
       }
 
@@ -1500,7 +1550,8 @@ export function SpookyPacManModal({
           if (item === 1) {
             w.score += 10;
             audioRef.current?.playChomp();
-            spawnBurst(w, cx, cy, ['#fde68a', '#fbbf24', '#ffffff'], 5, 25, 75, 1.8, 3);
+            spawnBurst(w, cx, cy, ['#fde68a', '#fbbf24', '#ffffff'], 4, 25, 70, 1.8, 2.8);
+            emitKoiTrail(w.koiParticles, cx, cy, '#fde68a', 'starGlint', 3.2);
           } else {
             // 🌟 Power Orb! Flood the maze with golden radiance for 7 seconds!
             w.score += 50;
@@ -1510,7 +1561,23 @@ export function SpookyPacManModal({
             w.shakeTimer = 0.22;
             w.shakeIntensity = 5;
             audioRef.current?.playPowerOrb();
-            spawnBurst(w, cx, cy, ['#fef08a', '#fbbf24', '#f59e0b', '#ffffff'], 24, 55, 195, 3, 6);
+            emitKoiElectricHit(w.koiParticles, cx, cy, '#38bdf8', 12);
+            spawnKoiParticle(w.koiParticles, {
+              kind: 'shockRing',
+              x: cx,
+              y: cy,
+              color: '#22d3ee',
+              coreColor: '#e0f2fe',
+              size: 38,
+              maxLife: 0.44,
+              drag: 1,
+            });
+            emitKoiBurst(w.koiParticles, cx, cy, '#facc15', {
+              count: 14,
+              speed: 155,
+              kind: 'starGlint',
+              gravity: 40,
+            });
             spawnPopup(w, cx, cy - 10, '🌟 星光充能!', '#fef08a', 1.15);
 
             for (const g of w.ghosts) {
@@ -1524,6 +1591,19 @@ export function SpookyPacManModal({
           if (w.score > w.bestScore) {
             w.bestScore = w.score;
             saveBestScore(w.bestScore);
+          }
+
+          // Spawn bonus cherry pickup mid-stage
+          if (!w.bonusFruit.spawned && w.pelletsLeft > 0 && w.pelletsLeft <= Math.floor(w.totalPellets * 0.65)) {
+            w.bonusFruit.spawned = true;
+            w.bonusFruit.active = true;
+            w.bonusFruit.timer = 14;
+            emitKoiBurst(w.koiParticles, w.bonusFruit.x, w.bonusFruit.y, '#fda4af', {
+              count: 10,
+              speed: 85,
+              kind: 'starGlint',
+              gravity: 20,
+            });
           }
 
           // Check Stage Clear!
@@ -1540,10 +1620,44 @@ export function SpookyPacManModal({
             }
             w.phase = 'stageClear';
             audioRef.current?.playStageClear();
-            spawnBurst(w, p.x, p.y, ['#fde047', '#38bdf8', '#f472b6', '#4ade80'], 36, 65, 220, 3, 6.5);
+            emitKoiVictoryShower(w.koiParticles, p.x, p.y, 34);
+            emitKoiVictoryShower(w.koiParticles, MAZE_W * 0.28, MAZE_H * 0.72, 22);
+            emitKoiVictoryShower(w.koiParticles, MAZE_W * 0.72, MAZE_H * 0.72, 22);
             spawnPopup(w, p.x, p.y - 16, `通关 +${reward} 🍯`, '#fde047', 1.35);
             syncHudFromWorld(w);
           }
+        }
+      }
+
+      // Bonus cherry / fruit pickup timer & collision
+      if (w.bonusFruit.active) {
+        w.bonusFruit.timer -= dt;
+        if (w.bonusFruit.timer <= 0) {
+          w.bonusFruit.active = false;
+        } else if (Math.hypot(p.x - w.bonusFruit.x, p.y - w.bonusFruit.y) < 18) {
+          w.bonusFruit.active = false;
+          const bonusPts = 150 + w.stage * 50;
+          w.score += bonusPts;
+          if (w.score > w.bestScore) {
+            w.bestScore = w.score;
+            saveBestScore(w.bestScore);
+          }
+          soundEngine.playHeal();
+          emitKoiBurst(w.koiParticles, w.bonusFruit.x, w.bonusFruit.y, '#fb7185', {
+            count: 16,
+            speed: 145,
+            kind: 'petal',
+            withPaw: true,
+            gravity: 120,
+          });
+          emitKoiBurst(w.koiParticles, w.bonusFruit.x, w.bonusFruit.y, '#fde047', {
+            count: 10,
+            speed: 120,
+            kind: 'starGlint',
+            gravity: 60,
+          });
+          spawnPopup(w, w.bonusFruit.x, w.bonusFruit.y - 12, `🍒 +${bonusPts}`, '#fda4af', 1.25);
+          syncHudFromWorld(w);
         }
       }
     };
@@ -1750,17 +1864,19 @@ export function SpookyPacManModal({
             w.shakeTimer = 0.26;
             w.shakeIntensity = 7;
             audioRef.current?.playGhostEat(w.ghostCombo);
-            spawnBurst(
-              w,
-              g.x,
-              g.y,
-              ['#38bdf8', '#fde047', '#ffffff', g.color],
-              28,
-              65,
-              215,
-              3,
-              6.5
-            );
+            emitKoiBurst(w.koiParticles, g.x, g.y, '#38bdf8', {
+              count: 16,
+              speed: 175,
+              kind: 'crystalShard',
+              withPaw: true,
+              gravity: 135,
+            });
+            emitKoiBurst(w.koiParticles, g.x, g.y, '#facc15', {
+              count: 10,
+              speed: 150,
+              kind: 'goldCoin',
+              gravity: 210,
+            });
             spawnPopup(w, g.x, g.y - 12, `+${comboPoints}`, '#38bdf8', 1.3);
             syncHudFromWorld(w);
           } else if (g.state === 'active' && w.player.invulnTimer <= 0) {
@@ -1770,17 +1886,7 @@ export function SpookyPacManModal({
             w.shakeIntensity = 9;
             w.hurtFlash = 0.65;
             audioRef.current?.playHurt();
-            spawnBurst(
-              w,
-              w.player.x,
-              w.player.y,
-              ['#ef4444', '#fca5a5', '#ffffff', '#fbbf24'],
-              26,
-              55,
-              190,
-              3,
-              6
-            );
+            emitKoiExplosion(w.koiParticles, w.player.x, w.player.y, '#ef4444', 1.25);
             spawnPopup(w, w.player.x, w.player.y - 14, '受到惊吓! -1 ♥', '#fca5a5', 1.15);
 
             if (w.lives <= 0) {
@@ -1835,6 +1941,8 @@ export function SpookyPacManModal({
         pt.vx *= 0.94;
         pt.vy *= 0.94;
       }
+
+      updateKoiParticles(w.koiParticles, dt);
 
       for (let i = w.popups.length - 1; i >= 0; i--) {
         const pop = w.popups[i];
@@ -2039,6 +2147,40 @@ export function SpookyPacManModal({
         }
       }
 
+      // 3b. Render Bonus Cherry Pickup (crisp micro-pixel art, zero shadowBlur)
+      if (w.bonusFruit.active) {
+        const fx = Math.round(OFFSET_X + w.bonusFruit.x);
+        const fy = Math.round(OFFSET_Y + w.bonusFruit.y + Math.sin(w.elapsed * 6) * 2);
+        const pulse = 0.85 + 0.15 * Math.sin(w.elapsed * 7);
+        ctx.fillStyle = `rgba(251, 113, 133, ${(0.24 * pulse).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 13, 0, Math.PI * 2);
+        ctx.fill();
+        // Curved stems + leaf
+        ctx.strokeStyle = '#65a30d';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(fx - 4, fy + 1);
+        ctx.quadraticCurveTo(fx - 1, fy - 7, fx + 2, fy - 9);
+        ctx.moveTo(fx + 4, fy + 2);
+        ctx.quadraticCurveTo(fx + 3, fy - 5, fx + 2, fy - 9);
+        ctx.stroke();
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(fx + 2, fy - 10, 5, 3);
+        // Twin ruby pixel cherries + specular dot
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        ctx.arc(fx - 4, fy + 3, 4.5, 0, Math.PI * 2);
+        ctx.arc(fx + 4, fy + 4, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fda4af';
+        ctx.fillRect(fx - 6, fy + 1, 2, 2);
+        ctx.fillRect(fx + 2, fy + 2, 2, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(fx - 6, fy + 1, 1, 1);
+        ctx.fillRect(fx + 2, fy + 2, 1, 1);
+      }
+
       // 4. Draw Ghosts (full lit bodies) & Furry Hero
       for (const g of w.ghosts) {
         drawGhostBody(ctx, g, w.powerTimer, w.elapsed);
@@ -2214,7 +2356,7 @@ export function SpookyPacManModal({
         drawGhostEyesInShadow(ctx, g, w.player, w.powerTimer, w.elapsed);
       }
 
-      // 10. Crisp Pixel Particles (above darkness so explosions pop vividly!)
+      // 10. Crisp Pixel Particles + Koi-Fish-Density Micro-Pixel VFX (above darkness!)
       for (const pt of w.particles) {
         const alpha = Math.max(0, pt.life / pt.maxLife);
         ctx.globalAlpha = alpha;
@@ -2227,6 +2369,12 @@ export function SpookyPacManModal({
         );
       }
       ctx.globalAlpha = 1;
+      if (w.koiParticles.length > 0) {
+        ctx.save();
+        ctx.translate(OFFSET_X, OFFSET_Y);
+        renderKoiParticles(ctx, w.koiParticles, performance.now());
+        ctx.restore();
+      }
 
       // 11. Floating Combo & Reward Popups (+200 -> +400 -> +800 -> +1600)
       ctx.textAlign = 'center';

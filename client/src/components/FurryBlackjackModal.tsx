@@ -11,6 +11,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 // ============================================================================
 // 1. Types & Constants
@@ -506,6 +507,7 @@ function PixelPlayingCard({
 export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjackModalProps) {
   const shoeRef = useRef<PlayingCard[]>(createShuffledShoe());
   const timersRef = useRef<number[]>([]);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
 
   const [shoeRemaining, setShoeRemaining] = useState<number>(() => shoeRef.current.length);
   const [reshuffleFlash, setReshuffleFlash] = useState<boolean>(false);
@@ -659,6 +661,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       let subtitle = '';
       if (kind === 'blackjack') {
         soundEngine.playSecretUnlock();
+        koiRef.current?.victoryShower(0.5, 0.7, 30);
+        koiRef.current?.burst(0.5, 0.45, '#facc15', { count: 18, kind: 'goldCoin', withPaw: true });
         setDealerMood('blackjack');
         setDealerLine(pickLine(DEALER_LINES.playerBlackjack));
         title = '✨ 天生 21 点 · BLACKJACK! ✨';
@@ -667,6 +671,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           : `黄金 1.5× 净赚 +${netDelta} 🍯（返还 ${payout} 🍯）`;
       } else if (kind === 'dealer_bust') {
         soundEngine.playHeal();
+        koiRef.current?.burst(0.5, 0.5, '#facc15', { count: 16, kind: 'goldCoin', withPaw: true });
         setDealerMood('sweating');
         setDealerLine(pickLine(DEALER_LINES.dealerBust));
         title = '🎉 荷官爆牌 · 你赢啦！';
@@ -675,6 +680,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           : `阿东爆牌 ${dEval.total} 点 · 净赚 +${netDelta} 🍯`;
       } else if (kind === 'win') {
         soundEngine.playHeal();
+        koiRef.current?.burst(0.5, 0.5, '#facc15', { count: 16, kind: 'goldCoin', withPaw: true });
         setDealerMood('impressed');
         setDealerLine(pickLine(DEALER_LINES.playerWin));
         title = '🏆 点数致胜 · 恭喜获胜！';
@@ -691,6 +697,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           : `双方同为 ${pEval.total} 点 · 原注 ${betAmount} 🍯 已完整退还`;
       } else if (kind === 'bust') {
         soundEngine.playHurt();
+        koiRef.current?.explosion(0.5, 0.58, '#ef4444', 0.85);
         setDealerMood('sympathy');
         setDealerLine(pickLine(DEALER_LINES.playerBust));
         title = '💥 超过 21 点 · 爆牌了';
@@ -860,6 +867,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   const handleHit = useCallback(() => {
     if (phase !== 'player_turn') return;
     soundEngine.playClick();
+    koiRef.current?.burst(0.5, 0.68, '#38bdf8', { count: 8, kind: 'starGlint' });
     const newCard = drawCard();
     const nextHand = [...playerHand, newCard];
     setPlayerHand(nextHand);
@@ -914,6 +922,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
     setIsDoubled(true);
     soundEngine.playDash();
+    koiRef.current?.burst(0.5, 0.68, '#facc15', { count: 12, kind: 'starGlint', withPaw: true });
     setDealerMood('impressed');
     setDealerLine(pickLine(DEALER_LINES.playerDouble));
 
@@ -1020,6 +1029,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       aria-label="福瑞幸运 21 点 · 小镇茶馆牌局"
     >
       <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border-4 border-[#78350f] bg-[#2a150a] text-[#fef3c7] shadow-2xl">
+        <KoiParticleOverlay ref={koiRef} />
         {/* ================================================================ */}
         {/* 1. Cozy Tea-House Top Header Bar                                 */}
         {/* ================================================================ */}

@@ -3,6 +3,7 @@ import { Lightbulb, RotateCcw, Sparkles, Trophy, Undo2, X } from 'lucide-react';
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryGomokuModalProps {
   open: boolean;
@@ -947,9 +948,35 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   const [lastAiMs, setLastAiMs] = useState<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
   const turnTokenRef = useRef<number>(0);
   const aiTimerRef = useRef<number | null>(null);
   const rewardGrantedRef = useRef<boolean>(false);
+
+  const emitStoneBurst = useCallback(
+    (
+      row: number,
+      col: number,
+      color: string,
+      opts: { count?: number; speed?: number; kind?: 'petal' | 'starGlint' | 'goldCoin'; withPaw?: boolean }
+    ) => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const size = rect.width;
+        const pad = size * 0.068;
+        const step = (size - pad * 2) / (BOARD_SIZE - 1);
+        const cx = rect.left + pad + col * step;
+        const cy = rect.top + pad + row * step;
+        koiRef.current?.burstAtClientPoint(cx, cy, color, opts);
+      } else {
+        const nx = 0.08 + (col / (BOARD_SIZE - 1)) * 0.48;
+        const ny = 0.16 + (row / (BOARD_SIZE - 1)) * 0.72;
+        koiRef.current?.burst(nx, ny, color, opts);
+      }
+    },
+    []
+  );
 
   const opponent = OPPONENT_MAP[opponentId];
   const playerStone: ActiveStone = playerSide === 'black' ? 1 : 2;
@@ -1057,6 +1084,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         setAiThinking(false);
         setHintCell(null);
         soundEngine.playLampSwitch(false);
+        emitStoneBurst(
+          decision.row,
+          decision.col,
+          targetAiStone === 1 ? '#34d399' : '#f5d0fe',
+          { kind: targetAiStone === 1 ? 'starGlint' : 'petal', count: 8, speed: 82 }
+        );
 
         const winCoords = findWinningLine(tempBoard, decision.row, decision.col, targetAiStone);
         if (winCoords) {
@@ -1064,6 +1097,11 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
           setWinAnimStart(performance.now());
           setStatus('ai_won');
           recordOutcome('ai_won', targetOppId);
+          emitStoneBurst(decision.row, decision.col, '#c084fc', {
+            kind: 'starGlint',
+            count: 14,
+            speed: 130,
+          });
           return;
         }
 
@@ -1080,7 +1118,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         }
       }, AI_THINK_DELAY_MS);
     },
-    [clearAiTimer, recordOutcome]
+    [clearAiTimer, emitStoneBurst, recordOutcome]
   );
 
   const startNewGame = useCallback(
@@ -1169,6 +1207,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       setMoves(updatedMoves);
       setHintCell(null);
       soundEngine.playClick();
+      emitStoneBurst(
+        row,
+        col,
+        playerStone === 1 ? '#34d399' : '#fef08a',
+        { kind: playerStone === 1 ? 'starGlint' : 'petal', count: 8, speed: 84 }
+      );
 
       const winCoords = findWinningLine(tempBoard, row, col, playerStone);
       if (winCoords) {
@@ -1176,6 +1220,15 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         setWinAnimStart(performance.now());
         setStatus('player_won');
         recordOutcome('player_won', opponentId);
+        const midCoord = winCoords[Math.floor(winCoords.length / 2)] ?? { row, col };
+        emitStoneBurst(midCoord.row, midCoord.col, '#facc15', {
+          kind: 'goldCoin',
+          count: 18,
+          speed: 155,
+          withPaw: true,
+        });
+        koiRef.current?.victoryShower(0.32, 0.72, 26);
+        koiRef.current?.victoryShower(0.62, 0.72, 26);
         return;
       }
 
@@ -1194,7 +1247,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
 
       scheduleAiMove(updatedMoves, opponentId, aiStone);
     },
-    [aiStone, board, isPlayerTurn, moves, opponent, opponentId, playerStone, recordOutcome, scheduleAiMove]
+    [aiStone, board, emitStoneBurst, isPlayerTurn, moves, opponent, opponentId, playerStone, recordOutcome, scheduleAiMove]
   );
 
   // Can undo only while match is active, not AI thinking, and player has at least 1 stone on board
@@ -1692,6 +1745,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       }}
     >
       <div className="relative w-full max-w-[1060px] max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-br from-[#1b1429] via-[#171225] to-[#231710] text-amber-50 shadow-2xl">
+        <KoiParticleOverlay ref={koiRef} />
         {/* Top Header */}
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-amber-400/30 bg-gradient-to-r from-[#2c1a10]/90 via-[#221735]/90 to-[#1c132d]/90 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">

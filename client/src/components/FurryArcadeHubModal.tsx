@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Gamepad2, Sparkles, X } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
 import { getTownHoneyCoins } from '../lib/townEconomy';
@@ -32,21 +32,24 @@ const FurrySkyRunner3DModal = lazy(() =>
 const FurryDemidovichModal = lazy(() =>
   import('./FurryDemidovichModal').then((m) => ({ default: m.FurryDemidovichModal })),
 );
+const FurryLeetCode100Modal = lazy(() =>
+  import('./FurryLeetCode100Modal').then((m) => ({ default: m.FurryLeetCode100Modal })),
+);
 
 interface FurryArcadeHubModalProps {
   open: boolean;
   character: CharacterConfig;
   onClose: () => void;
-  onLaunchZone: (zone: 'dungeon' | 'dorm') => void;
+  onLaunchZone: (zone: 'dungeon' | 'dorm' | 'arcade') => void;
   onOpenGameCards?: () => void;
 }
 
-type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' | 'skyrunner3d' | 'rhythm' | 'gomoku' | 'breakout' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'racer' | 'csquiz' | 'demidovich' | 'blackjack' | 'bubble' | 'pinball' | 'cipher';
+type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' | 'skyrunner3d' | 'rhythm' | 'gomoku' | 'breakout' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'racer' | 'csquiz' | 'demidovich' | 'leetcode100' | 'blackjack' | 'bubble' | 'pinball' | 'cipher';
 
 type ArcadeCategory = 'all' | 'flagship' | 'action' | 'board' | 'puzzle';
 
 const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; emoji: string }> = [
-  { id: 'all', label: '全部 26', emoji: '🕹️' },
+  { id: 'all', label: '全部 27', emoji: '🕹️' },
   { id: 'flagship', label: '大型/3D/竞速', emoji: '🌌' },
   { id: 'action', label: '动作/射击/音游', emoji: '⚡' },
   { id: 'board', label: '棋牌/桌游/大富翁', emoji: '🃏' },
@@ -54,7 +57,7 @@ const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; emoj
 ];
 
 const ARCADE_GAMES: Array<{
-  id: 'dungeon' | 'dorm' | 'skyrunner3d' | 'racer' | 'rhythm' | 'breakout' | 'gomoku' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'csquiz' | 'demidovich' | 'blackjack' | 'bubble' | 'pinball' | 'cipher' | 'liarsBar' | 'landlord' | 'pacman' | 'minesweeper';
+  id: 'dungeon' | 'dorm' | 'skyrunner3d' | 'racer' | 'rhythm' | 'breakout' | 'gomoku' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'csquiz' | 'demidovich' | 'leetcode100' | 'blackjack' | 'bubble' | 'pinball' | 'cipher' | 'liarsBar' | 'landlord' | 'pacman' | 'minesweeper';
   category: Exclude<ArcadeCategory, 'all'>;
   emoji: string;
   title: string;
@@ -329,6 +332,17 @@ const ARCADE_GAMES: Array<{
     border: 'border-amber-300/85',
   },
   {
+    id: 'leetcode100',
+    category: 'puzzle',
+    emoji: '💻',
+    title: '力扣热题 100 · 在线刷题',
+    tag: '算法·在线判题',
+    difficulty: '全15大算法专题 100 题 · 简单 / 中等 / 困难',
+    desc: '独立 Web Worker 沙箱自动判题 + 300+ 用例 + JS/C++/Python 三语言官方题解与 AI 代码点评，首通赢蜜罐币！',
+    gradient: 'from-cyan-950/95 via-slate-950/90 to-indigo-950/95',
+    border: 'border-cyan-300/85',
+  },
+  {
     id: 'blackjack',
     category: 'board',
     emoji: '🃏',
@@ -352,6 +366,34 @@ const ARCADE_GAMES: Array<{
   },
 ];
 
+const VALID_MINI_GAMES = new Set<Exclude<ActiveMiniGame, null>>([
+  'liarsBar',
+  'pacman',
+  'landlord',
+  'minesweeper',
+  'skyrunner3d',
+  'rhythm',
+  'gomoku',
+  'breakout',
+  'furry2048',
+  'neonsnake',
+  'memory',
+  'galaga',
+  'tetris',
+  'archery',
+  'monopoly',
+  'whack',
+  'mahjong',
+  'racer',
+  'csquiz',
+  'demidovich',
+  'leetcode100',
+  'blackjack',
+  'bubble',
+  'pinball',
+  'cipher',
+]);
+
 export function FurryArcadeHubModal({
   open,
   character,
@@ -362,6 +404,28 @@ export function FurryArcadeHubModal({
   const [activeMini, setActiveMini] = useState<ActiveMiniGame>(null);
   const [activeCat, setActiveCat] = useState<ArcadeCategory>('all');
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const directLaunchRef = useRef(false);
+
+  useEffect(() => {
+    if (!open) {
+      setActiveMini(null);
+      directLaunchRef.current = false;
+      return;
+    }
+    setCoins(getTownHoneyCoins());
+    try {
+      const pending = sessionStorage.getItem('dongdong_pending_arcade_game');
+      if (pending) {
+        sessionStorage.removeItem('dongdong_pending_arcade_game');
+        if (VALID_MINI_GAMES.has(pending as Exclude<ActiveMiniGame, null>)) {
+          directLaunchRef.current = true;
+          setActiveMini(pending as Exclude<ActiveMiniGame, null>);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [open]);
 
   if (!open) return null;
 
@@ -373,6 +437,10 @@ export function FurryArcadeHubModal({
   const handleCloseMini = () => {
     setActiveMini(null);
     refreshCoins();
+    if (directLaunchRef.current) {
+      directLaunchRef.current = false;
+      onClose();
+    }
   };
 
   const handleCardClick = (id: (typeof ARCADE_GAMES)[number]['id']) => {
@@ -405,15 +473,27 @@ export function FurryArcadeHubModal({
                     🕹️ 东东福瑞像素游艺厅
                   </h2>
                   <p className="text-[11px] font-semibold text-violet-200/80">
-                    全站 26 款完整内置游戏（含 吉米多维奇数学分析 / Three.js 3D / 6室激光解谜 / 物理弹珠台 / 泡泡龙 / 计科刷题）· 共享 🍯
+                    全站 27 款完整内置游戏（含 力扣热题100在线判题 / 吉米多维奇数学分析 / Three.js 3D / 6室激光解谜 / 计科刷题）· 共享 🍯
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-lg border border-amber-400/60 bg-amber-950/70 px-3 py-1 text-xs font-black text-amber-200">
                   🍯 {coins} 蜜罐币
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playDoorOpen();
+                    onClose();
+                    onLaunchZone('arcade');
+                  }}
+                  title="传送至可漫游的实体像素游艺厅房间，点击微缩游戏机台游玩"
+                  className="rounded-lg border border-fuchsia-400/70 bg-fuchsia-950/75 px-3 py-1 text-xs font-black text-fuchsia-200 hover:bg-fuchsia-900"
+                >
+                  🏛️ 进入实体游艺厅
+                </button>
                 {onOpenGameCards && (
                   <button
                     type="button"
@@ -675,6 +755,30 @@ export function FurryArcadeHubModal({
           }
         >
           <FurryDemidovichModal
+            open
+            character={character}
+            onClose={handleCloseMini}
+          />
+        </Suspense>
+      )}
+      {activeMini === 'leetcode100' && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b1022]/85 p-4 backdrop-blur-xs">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-cyan-300/80 bg-[#0d1224] px-7 py-5 text-center shadow-2xl">
+                <div className="flex items-center gap-2 text-2xl animate-pulse">
+                  <span>💻</span>
+                  <span>⚡</span>
+                  <span>✨</span>
+                </div>
+                <div className="text-sm font-black tracking-wide text-cyan-200">
+                  加载力扣热题 100 在线判题工坊中...
+                </div>
+              </div>
+            </div>
+          }
+        >
+          <FurryLeetCode100Modal
             open
             character={character}
             onClose={handleCloseMini}

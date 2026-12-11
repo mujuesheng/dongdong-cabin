@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Coins,
@@ -78,6 +78,11 @@ import {
 import { drawLyingFlatWorld, screenToWorld } from '../lib/lyingFlatRenderer';
 import type { HoneyPuddle } from '../lib/lyingFlatFurryVfx';
 import { lyingFlatBgm, type LyingFlatBgmStatus } from '../lib/lyingFlatBgm';
+import {
+  DungeonTouchControls,
+  type DormQuickAction,
+  type TouchDirectionState,
+} from './DungeonTouchControls';
 
 interface LyingFlatGameProps {
   character: CharacterConfig;
@@ -466,6 +471,97 @@ export function LyingFlatGame({
   const simRef = useRef<SimState>(
     createFreshSimulation(character, shop, 'classic', 'lobby', 'classic_dorm')
   );
+
+  // Mobile / Touch Thumbstick + Collapsed Top Utility Menu State
+  const detectTouchOrCompactViewport = () => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+  };
+  const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(
+    detectTouchOrCompactViewport
+  );
+  const touchUserOverrodeRef = useRef(false);
+  const [topMenuOpen, setTopMenuOpen] = useState(false);
+  const topMenuRef = useRef<HTMLDivElement | null>(null);
+  const touchDirKeysRef = useRef<Set<string>>(new Set());
+
+  const clearTouchMovementKeys = useCallback(() => {
+    const sim = simRef.current;
+    for (const code of touchDirKeysRef.current) {
+      sim.keys.delete(code);
+    }
+    touchDirKeysRef.current.clear();
+  }, []);
+
+  const handleTouchDirectionChange = useCallback((dirs: TouchDirectionState) => {
+    const sim = simRef.current;
+    const mapping: Array<[string, boolean]> = [
+      ['KeyW', dirs.up],
+      ['KeyS', dirs.down],
+      ['KeyA', dirs.left],
+      ['KeyD', dirs.right],
+    ];
+    for (const [code, pressed] of mapping) {
+      if (pressed) {
+        touchDirKeysRef.current.add(code);
+        sim.keys.add(code);
+      } else if (touchDirKeysRef.current.has(code)) {
+        touchDirKeysRef.current.delete(code);
+        sim.keys.delete(code);
+      }
+    }
+  }, []);
+
+  const toggleTouchControls = useCallback(() => {
+    touchUserOverrodeRef.current = true;
+    setTouchControlsEnabled((prev) => {
+      const next = !prev;
+      if (!next) clearTouchMovementKeys();
+      return next;
+    });
+  }, [clearTouchMovementKeys]);
+
+  useEffect(() => {
+    const handleViewport = () => {
+      if (!touchUserOverrodeRef.current) {
+        const autoTouch =
+          window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+        setTouchControlsEnabled(autoTouch);
+        if (!autoTouch) clearTouchMovementKeys();
+      }
+    };
+    const handleBlur = () => {
+      clearTouchMovementKeys();
+      simRef.current.keys.clear();
+    };
+    window.addEventListener('resize', handleViewport);
+    window.addEventListener('orientationchange', handleViewport);
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      window.removeEventListener('resize', handleViewport);
+      window.removeEventListener('orientationchange', handleViewport);
+      window.removeEventListener('blur', handleBlur);
+      clearTouchMovementKeys();
+    };
+  }, [clearTouchMovementKeys]);
+
+  useEffect(() => {
+    if (!topMenuOpen) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (topMenuRef.current && !topMenuRef.current.contains(e.target as Node)) {
+        setTopMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTopMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [topMenuOpen]);
 
   // Lightweight React HUD snapshot synced ~10x/sec (canvas runs smoothly at 60 FPS!)
   const [hud, setHud] = useState({
@@ -3407,33 +3503,117 @@ export function LyingFlatGame({
   const activeMapMeta = useMemo(() => getDormMapMeta(hud.mapId), [hud.mapId]);
   const equippedSkinSpec = useMemo(() => getDormSkinSpec(shop.equippedSkin), [shop.equippedSkin]);
 
+  const handleCenterOnSelf = () => {
+    const sim = simRef.current;
+    sim.cameraTarget = { kind: 'self' };
+    if (sim.playerRoomId) {
+      const rm = sim.rooms.find((r) => r.id === sim.playerRoomId);
+      if (rm) {
+        const p = tileToWorldCenter(rm.bedTx, rm.bedTy);
+        sim.camX = p.x;
+        sim.camY = p.y;
+      }
+    }
+    syncHudNow();
+  };
+
+  const showDormTouchControls =
+    hud.phase === 'playing' &&
+    !shopOpen &&
+    !codexOpen &&
+    touchControlsEnabled &&
+    hud.selectedKind !== 'empty';
+
+  useEffect(() => {
+    if (!showDormTouchControls) {
+      clearTouchMovementKeys();
+    }
+  }, [showDormTouchControls, clearTouchMovementKeys]);
+
+  const dormTouchActions: DormQuickAction[] = isHunterMode
+    ? [
+        {
+          id: 'scratch',
+          emoji: '👹',
+          label: '猛挠破门',
+          accentClass:
+            'border-rose-300/90 bg-rose-950/80 text-rose-100 shadow-[0_0_16px_rgba(244,63,94,0.38)]',
+          onPress: () => triggerHunterLungeScratch(),
+          disabled: hud.countdownSec > 0,
+        },
+        {
+          id: 'spectate',
+          emoji: '🔍',
+          label: '切视角',
+          accentClass: 'border-indigo-300/75 bg-slate-950/75 text-indigo-100',
+          onPress: handleCycleSpectateTarget,
+        },
+      ]
+    : !hud.inBed
+      ? [
+          {
+            id: 'claim',
+            emoji: '🛏️',
+            label: '抢房躺床',
+            accentClass:
+              'border-amber-300/90 bg-amber-950/85 text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.4)]',
+            onPress: handleQuickClaimNearestRoom,
+          },
+          {
+            id: 'spectate',
+            emoji: '🔍',
+            label: '切视角',
+            accentClass: 'border-sky-300/75 bg-slate-950/75 text-sky-100',
+            onPress: handleCycleSpectateTarget,
+          },
+        ]
+      : [
+          {
+            id: 'spectate',
+            emoji: '🔍',
+            label: '切视角',
+            accentClass: 'border-sky-300/75 bg-slate-950/75 text-sky-100',
+            onPress: handleCycleSpectateTarget,
+          },
+          {
+            id: 'center',
+            emoji: '🎯',
+            label: '回房间',
+            accentClass: 'border-emerald-300/80 bg-emerald-950/80 text-emerald-100',
+            onPress: handleCenterOnSelf,
+          },
+        ];
+
   return (
-    <div className="relative flex h-screen w-screen select-none flex-col overflow-hidden bg-[#0a0c16] text-slate-100">
-      {/* Top Slim HUD Bar */}
-      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-indigo-900/70 bg-slate-950/90 px-3 py-1.5 backdrop-blur-xs">
-        <div className="flex items-center gap-2">
+    <div className="relative flex h-[100dvh] w-screen select-none flex-col overflow-hidden bg-[#0a0c16] text-slate-100">
+      {/* Top Slim HUD Bar (Single-row horizontal scroll on < 768px + collapsed ⚙️ 菜单 on all screens!) */}
+      <div className="z-30 flex items-center justify-between gap-2 border-b border-indigo-900/70 bg-slate-950/90 px-2.5 py-1.5 backdrop-blur-xs sm:px-3">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap md:flex-wrap md:overflow-visible">
           <span
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-xs font-black ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-black sm:px-2.5 sm:text-xs ${
               isHunterMode
                 ? 'border-rose-500/60 bg-rose-950/75 text-rose-100'
                 : 'border-violet-500/50 bg-violet-950/70 text-violet-100'
             }`}
           >
-            {isHunterMode ? '👹 猎梦者模式 · 扮演猛鬼' : '🌙 躺平发育 · 福瑞猛鬼宿舍'}
+            <span className="sm:hidden">{isHunterMode ? '👹 猎梦者' : '🌙 猛鬼宿舍'}</span>
+            <span className="hidden sm:inline">
+              {isHunterMode ? '👹 猎梦者模式 · 扮演猛鬼' : '🌙 躺平发育 · 福瑞猛鬼宿舍'}
+            </span>
           </span>
-          <span className="hidden items-center gap-1 rounded-md border border-indigo-500/40 bg-indigo-950/55 px-2 py-0.5 text-[10px] font-bold text-indigo-200 md:inline-flex">
+          <span className="hidden shrink-0 items-center gap-1 rounded-md border border-indigo-500/40 bg-indigo-950/55 px-2 py-0.5 text-[10px] font-bold text-indigo-200 md:inline-flex">
             {activeMapMeta.emoji} {activeMapMeta.name}
           </span>
           {hud.phase === 'playing' && !isHunterMode && (
             <>
-              <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/60 px-2 py-0.5 text-xs font-black text-amber-200">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/60 px-1.5 py-0.5 text-[11px] font-black text-amber-200 sm:px-2 sm:text-xs">
                 <Coins className="h-3.5 w-3.5 text-amber-300" />
                 {hud.gold}
                 {hud.goldPerSec > 0 && (
                   <span className="text-[10px] font-bold text-amber-300/80">+{hud.goldPerSec}/s</span>
                 )}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-md border border-sky-500/50 bg-sky-950/60 px-2 py-0.5 text-xs font-black text-sky-200">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-sky-500/50 bg-sky-950/60 px-1.5 py-0.5 text-[11px] font-black text-sky-200 sm:px-2 sm:text-xs">
                 <Zap className="h-3.5 w-3.5 text-sky-300" />
                 {hud.power}
                 {hud.powerPerSec > 0 && (
@@ -3441,8 +3621,8 @@ export function LyingFlatGame({
                 )}
               </span>
               {hud.inBed && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-950/50 px-2 py-0.5 text-[11px] font-bold text-emerald-200">
-                  <DoorClosed className="h-3.5 w-3.5" />
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-950/50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200 sm:px-2 sm:text-[11px]">
+                  <DoorClosed className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   {hud.playerRoomName} · 门 {hud.doorHp}/{hud.doorMaxHp}
                 </span>
               )}
@@ -3450,87 +3630,69 @@ export function LyingFlatGame({
           )}
           {hud.phase === 'playing' && isHunterMode && (
             <>
-              <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/65 px-2 py-0.5 text-xs font-black text-rose-100">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/65 px-2 py-0.5 text-[11px] font-black text-rose-100 sm:text-xs">
                 👹 Lv.{hud.hunterLevel}
                 <span className="text-[10px] font-bold text-rose-300/85">
                   XP {hud.hunterXp}/{hud.hunterXpToNext}
                 </span>
               </span>
-              <span className="inline-flex items-center gap-1 rounded-md border border-red-500/55 bg-red-950/65 px-2 py-0.5 text-xs font-black text-red-200">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-red-500/55 bg-red-950/65 px-2 py-0.5 text-[11px] font-black text-red-200 sm:text-xs">
                 ❤️ {hud.hunterHp}/{hud.hunterMaxHp}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-md border border-fuchsia-500/50 bg-fuchsia-950/60 px-2 py-0.5 text-[11px] font-black text-fuchsia-200">
-                👻 已攻破 {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-fuchsia-500/50 bg-fuchsia-950/60 px-2 py-0.5 text-[10px] font-black text-fuchsia-200 sm:text-[11px]">
+                👻 {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
               </span>
             </>
           )}
+
+          {/* Center Status: Countdown OR Dawn Clock + Hunter Level */}
+          {hud.phase === 'playing' && (
+            <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-black sm:ml-auto sm:text-xs">
+              {hud.countdownSec > 0 ? (
+                <span className="animate-pulse rounded-full border border-rose-400/70 bg-rose-950/80 px-2.5 py-0.5 text-rose-100 sm:px-3">
+                  {isHunterMode
+                    ? `⏳ ${hud.countdownSec}s 后开猎`
+                    : `⏳ 猛鬼倒计时 ${hud.countdownSec}s`}
+                </span>
+              ) : isHunterMode ? (
+                <>
+                  <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 text-amber-100 sm:px-2.5">
+                    🌅 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
+                  </span>
+                  <span className="rounded-full border border-rose-500/60 bg-rose-950/75 px-2 py-0.5 text-rose-200 sm:px-2.5">
+                    🎯 剩 {hud.aliveHumans} 间
+                  </span>
+                  {hud.turretStunSec > 0 && (
+                    <span className="animate-pulse rounded-full border border-purple-400/70 bg-purple-950/80 px-2 py-0.5 text-[10px] text-purple-200">
+                      ⚡ 停塔 {hud.turretStunSec}s
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span className="rounded-full border border-rose-500/60 bg-rose-950/75 px-2 py-0.5 text-rose-200 sm:px-2.5">
+                    👹 Lv.{hud.hunterLevel} · {hud.hunterHp}/{hud.hunterMaxHp}
+                  </span>
+                  {hud.mode === 'classic' ? (
+                    <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 text-amber-100 sm:px-2.5">
+                      🌅 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-fuchsia-400/60 bg-fuchsia-950/70 px-2 py-0.5 text-fuchsia-100 sm:px-2.5">
+                      🔥 第 {hud.wave} 波
+                    </span>
+                  )}
+                  <span className="hidden rounded-md bg-slate-800/80 px-2 py-0.5 text-[10px] text-slate-300 lg:inline">
+                    存活 {hud.aliveHumans} · 伥鬼 {hud.minionsCount}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Center Status: Countdown OR Dawn Clock + Hunter Level */}
-        {hud.phase === 'playing' && (
-          <div className="flex items-center gap-2 text-xs font-black">
-            {hud.countdownSec > 0 ? (
-              <span className="animate-pulse rounded-full border border-rose-400/70 bg-rose-950/80 px-3 py-0.5 text-rose-100">
-                {isHunterMode
-                  ? `⏳ 舍友入室中 · ${hud.countdownSec}s 后苏醒开猎`
-                  : `⏳ 猛鬼来袭倒计时：${hud.countdownSec}s`}
-              </span>
-            ) : isHunterMode ? (
-              <>
-                <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2.5 py-0.5 text-amber-100">
-                  🌅 天亮倒计时 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
-                </span>
-                <span className="rounded-full border border-rose-500/60 bg-rose-950/75 px-2.5 py-0.5 text-rose-200">
-                  🎯 剩余目标 {hud.aliveHumans} 间
-                </span>
-                {hud.turretStunSec > 0 && (
-                  <span className="animate-pulse rounded-full border border-purple-400/70 bg-purple-950/80 px-2 py-0.5 text-[10px] text-purple-200">
-                    ⚡ 炮台瘫痪 {hud.turretStunSec}s
-                  </span>
-                )}
-              </>
-            ) : (
-              <>
-                <span className="rounded-full border border-rose-500/60 bg-rose-950/75 px-2.5 py-0.5 text-rose-200">
-                  👹 Lv.{hud.hunterLevel} 猎梦者 · HP {hud.hunterHp}/{hud.hunterMaxHp}
-                </span>
-                {hud.mode === 'classic' ? (
-                  <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2.5 py-0.5 text-amber-100">
-                    🌅 距天亮 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
-                  </span>
-                ) : (
-                  <span className="rounded-full border border-fuchsia-400/60 bg-fuchsia-950/70 px-2.5 py-0.5 text-fuchsia-100">
-                    🔥 无尽第 {hud.wave} 波
-                  </span>
-                )}
-                <span className="hidden rounded-md bg-slate-800/80 px-2 py-0.5 text-[10px] text-slate-300 md:inline">
-                  存活 {hud.aliveHumans} · 伥鬼 {hud.minionsCount}
-                </span>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Right Controls */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShopOpen((v) => !v)}
-            title="打开蜜罐币永久强化与宿舍皮肤商店"
-            className="inline-flex items-center gap-1 rounded-md border border-amber-400/55 bg-amber-950/70 px-2 py-1 text-[10px] font-black text-amber-100 hover:border-amber-300 hover:bg-amber-900/80"
-          >
-            <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
-            <span className="hidden sm:inline">蜜罐商店</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCodexOpen((v) => !v)}
-            title="打开宿舍建筑百科与猎梦者图鉴"
-            className="inline-flex items-center gap-1 rounded-md border border-violet-500/55 bg-violet-950/70 px-2 py-1 text-[10px] font-black text-violet-100 hover:border-violet-300 hover:bg-violet-900/80"
-          >
-            <BookOpen className="h-3.5 w-3.5 text-violet-300" />
-            <span className="hidden sm:inline">百科图鉴</span>
-          </button>
+        {/* Right Controls: Slim BGM Toggle + Click-to-Expand ⚙️ 菜单 Popover (All Screen Sizes!) */}
+        <div ref={topMenuRef} className="relative flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -3538,35 +3700,124 @@ export function LyingFlatGame({
               lyingFlatBgm.toggleMute();
             }}
             title={`当前配乐：${bgmStatus.title}（${bgmStatus.moodLabel}）`}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-sky-400"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/85 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-sky-400"
           >
-            {bgmStatus.muted ? <VolumeX className="h-3.5 w-3.5 text-slate-400" /> : <Volume2 className="h-3.5 w-3.5 text-sky-300" />}
-            <span className="hidden sm:inline">{bgmStatus.muted ? '静音' : bgmStatus.moodLabel}</span>
+            {bgmStatus.muted ? (
+              <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5 text-sky-300" />
+            )}
+            <span className="hidden lg:inline">{bgmStatus.muted ? '静音' : bgmStatus.moodLabel}</span>
           </button>
+
           <button
             type="button"
-            onClick={() => startGame(mode)}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-amber-400"
+            aria-expanded={topMenuOpen}
+            aria-haspopup="menu"
+            title="展开/收起宿舍菜单（触控、商店、图鉴、重开、世界地图、小屋）"
+            onClick={() => setTopMenuOpen((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-black transition ${
+              topMenuOpen
+                ? 'border-sky-300 bg-sky-950/90 text-white shadow-[0_0_14px_rgba(56,189,248,0.35)]'
+                : 'border-slate-600/80 bg-slate-900/90 text-slate-100 hover:border-sky-400 hover:text-white'
+            }`}
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            重开
+            <span>⚙️</span>
+            <span>菜单</span>
           </button>
-          <button
-            type="button"
-            onClick={onOpenMap}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-emerald-400"
-          >
-            <MapIcon className="h-3.5 w-3.5" />
-            世界
-          </button>
-          <button
-            type="button"
-            onClick={handleExitToCabin}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-amber-300"
-          >
-            <Home className="h-3.5 w-3.5" />
-            小屋
-          </button>
+
+          {topMenuOpen && (
+            <div
+              role="menu"
+              className="absolute top-full right-0 z-50 mt-1.5 flex w-44 flex-col gap-1 rounded-xl border border-indigo-500/50 bg-slate-950/95 p-2 shadow-[0_14px_36px_rgba(0,0,0,0.78)] backdrop-blur-sm"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  toggleTouchControls();
+                  setTopMenuOpen(false);
+                }}
+                className={`inline-flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
+                  touchControlsEnabled
+                    ? 'border-sky-400/80 bg-sky-950/85 text-sky-100 hover:border-sky-300'
+                    : 'border-slate-700 bg-slate-900/85 text-slate-300 hover:border-slate-500 hover:text-white'
+                }`}
+              >
+                <span>🎮 触控</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[9px] font-black ${
+                    touchControlsEnabled
+                      ? 'bg-sky-400/25 text-sky-200'
+                      : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {touchControlsEnabled ? '开启' : '关闭'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTopMenuOpen(false);
+                  setShopOpen((v) => !v);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/55 bg-amber-950/75 px-2.5 py-1.5 text-[11px] font-black text-amber-100 hover:border-amber-300 hover:bg-amber-900/80"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
+                蜜罐商店
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTopMenuOpen(false);
+                  setCodexOpen((v) => !v);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/55 bg-violet-950/75 px-2.5 py-1.5 text-[11px] font-black text-violet-100 hover:border-violet-300 hover:bg-violet-900/80"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-violet-300" />
+                百科图鉴
+              </button>
+
+              <div className="my-0.5 h-px bg-slate-800" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTopMenuOpen(false);
+                  startGame(mode);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-black text-slate-200 hover:border-amber-400"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                重开本局
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTopMenuOpen(false);
+                  onOpenMap();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-black text-slate-200 hover:border-emerald-400"
+              >
+                <MapIcon className="h-3.5 w-3.5 text-emerald-300" />
+                世界地图
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTopMenuOpen(false);
+                  handleExitToCabin();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/65 bg-amber-950/75 px-2.5 py-1.5 text-[11px] font-black text-amber-200 hover:bg-amber-900"
+              >
+                <Home className="h-3.5 w-3.5" />
+                返回小屋
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -3579,12 +3830,12 @@ export function LyingFlatGame({
           onMouseMove={handleCanvasMove}
           onClick={handleCanvasClick}
           onWheel={handleCanvasWheel}
-          className="pixel-art h-full w-full cursor-pointer object-cover"
+          className="pixel-art h-full w-full cursor-pointer touch-none object-cover"
         />
 
         {/* Live 👁️ Camera Spectate Switcher Dock (Self / Teammates / Ghost + Tab/G/C Hotkeys!) */}
         {hud.phase === 'playing' && hud.spectateTargets.length > 0 && (
-          <div className="absolute top-2.5 left-2.5 z-20 flex max-w-[235px] flex-col gap-1 rounded-xl border border-amber-400/40 bg-slate-950/80 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.68)] backdrop-blur-xs">
+          <div className="absolute top-2 left-2 z-20 flex max-w-[164px] flex-col gap-1 rounded-xl border border-amber-400/40 bg-slate-950/80 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.68)] backdrop-blur-xs sm:top-2.5 sm:left-2.5 sm:max-w-[235px]">
             <div className="flex items-center justify-between gap-2 px-1 text-[9px] font-black text-amber-200">
               <span>👁️ 视角切换 · {hud.activeSpectateLabel}</span>
               <span className="text-[8px] font-semibold text-slate-400">Tab/G/C</span>
@@ -3663,10 +3914,10 @@ export function LyingFlatGame({
 
         {/* Live 🗺️ Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
         {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
-          <div className="absolute top-2.5 right-2.5 z-20 rounded-xl border border-indigo-400/45 bg-slate-950/78 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.65)] backdrop-blur-xs">
+          <div className="absolute top-2 right-2 z-20 rounded-xl border border-indigo-400/45 bg-slate-950/78 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.65)] backdrop-blur-xs sm:top-2.5 sm:right-2.5">
             <div className="mb-1 flex items-center justify-between px-0.5 text-[9px] font-black text-indigo-200">
               <span>🗺️ 宿舍雷达</span>
-              <span className="text-[8px] font-semibold text-slate-400">
+              <span className="hidden text-[8px] font-semibold text-slate-400 sm:inline">
                 {isHunterMode ? '点击锁定' : '点击切视角'}
               </span>
             </div>
@@ -3674,7 +3925,7 @@ export function LyingFlatGame({
               viewBox={`0 0 ${MAP_COLS} ${MAP_ROWS}`}
               width={164}
               height={116}
-              className="block rounded-md border border-slate-800 bg-[#0d1020]"
+              className="block h-auto w-[112px] rounded-md border border-slate-800 bg-[#0d1020] sm:w-[164px]"
             >
               {/* Corridor faint grid guide (map-aware) */}
               {hud.mapId === 'twin_manor' ? (
@@ -3835,25 +4086,25 @@ export function LyingFlatGame({
 
         {/* Quick Claim Room Button + Live Flashlight Guide during Countdown if not yet in bed (Defender modes only) */}
         {hud.phase === 'playing' && !isHunterMode && !hud.inBed && (
-          <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
-            <div className="pointer-events-none rounded-full border border-amber-300/45 bg-slate-950/88 px-3.5 py-1 text-[11px] font-black text-amber-200 shadow-lg backdrop-blur-xs">
+          <div className="absolute bottom-2.5 left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 flex-col items-center gap-1 sm:bottom-4 sm:gap-1.5">
+            <div className="pointer-events-none hidden rounded-full border border-amber-300/45 bg-slate-950/88 px-3.5 py-1 text-[11px] font-black text-amber-200 shadow-lg backdrop-blur-xs sm:block">
               🔦 走廊已熄灯！移动鼠标用手电筒打光寻房 · WASD 走入空床即可关门躺平
             </div>
             <button
               type="button"
               onClick={handleQuickClaimNearestRoom}
-              className="animate-bounce rounded-xl border-2 border-amber-300 bg-amber-500/95 px-5 py-2 text-sm font-black text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.45)] hover:bg-amber-400"
+              className="animate-bounce rounded-xl border-2 border-amber-300 bg-amber-500/95 px-4 py-1.5 text-xs font-black text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.45)] hover:bg-amber-400 sm:px-5 sm:py-2 sm:text-sm"
             >
-              🛏️ 一键冲入最近空宿舍躺平 (空格/点击宿舍)
+              🛏️ 一键冲入最近空宿舍躺平 <span className="hidden sm:inline">(空格/点击宿舍)</span>
             </button>
           </div>
         )}
 
         {/* Hunter Mode Crimson Boss Skill Bar */}
         {hud.phase === 'playing' && isHunterMode && (
-          <div className="absolute bottom-3 left-1/2 z-20 flex w-[95%] max-w-3xl -translate-x-1/2 flex-col items-center gap-1.5">
-            <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-rose-500/70 bg-gradient-to-r from-[#1c0914]/95 via-[#260b19]/95 to-[#1c0914]/95 px-3 py-2 shadow-[0_0_32px_rgba(225,29,72,0.42)] backdrop-blur-xs">
-              <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="absolute bottom-2.5 left-1/2 z-20 flex w-[96%] max-w-3xl -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-3">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-rose-500/70 bg-gradient-to-r from-[#1c0914]/95 via-[#260b19]/95 to-[#1c0914]/95 px-2 py-1.5 shadow-[0_0_32px_rgba(225,29,72,0.42)] backdrop-blur-xs sm:px-3 sm:py-2">
+              <div className="grid flex-1 grid-cols-3 gap-1.5 sm:gap-2">
                 {[
                   {
                     key: 'Q',
@@ -4184,8 +4435,8 @@ export function LyingFlatGame({
               const curDoorSpec = getDoorSpec(hud.doorLevel);
 
               return (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-700/85 bg-slate-950/92 px-3 py-2 text-xs shadow-[0_6px_28px_rgba(0,0,0,0.65)] backdrop-blur-xs">
-                  <div className="flex flex-wrap items-stretch gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-700/85 bg-slate-950/92 px-2 py-1.5 text-xs shadow-[0_6px_28px_rgba(0,0,0,0.65)] backdrop-blur-xs sm:px-3 sm:py-2">
+                  <div className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-stretch sm:gap-2">
                     {/* [1] 升级床铺 */}
                     <button
                       type="button"
@@ -4196,7 +4447,7 @@ export function LyingFlatGame({
                           ? `快捷键 [1]：升级床铺 Lv.${hud.bedLevel} → Lv.${nextBed.level}（${nextBed.name}），产金提升至 +${nextBed.goldPerSec}/s`
                           : `床铺已满级（Lv.${hud.bedLevel}）`
                       }
-                      className={`flex min-w-[176px] flex-col justify-between rounded-xl border px-2.5 py-1.5 text-left transition ${
+                      className={`flex min-w-0 flex-col justify-between rounded-xl border px-2 py-1 text-left transition sm:min-w-[176px] sm:px-2.5 sm:py-1.5 ${
                         !nextBed
                           ? 'border-amber-500/45 bg-amber-950/45 text-amber-200'
                           : canUpgradeBed
@@ -4247,7 +4498,7 @@ export function LyingFlatGame({
                           ? `快捷键 [2]：升级房门（当前 ${curDoorSpec.name} Lv.${hud.doorLevel} → Lv.${nextDoor.level} ${nextDoor.name}），升级立刻回满 HP！`
                           : `房门已满级（${curDoorSpec.name} Lv.${hud.doorLevel}）`
                       }
-                      className={`flex min-w-[202px] flex-col justify-between rounded-xl border px-2.5 py-1.5 text-left transition ${
+                      className={`flex min-w-0 flex-col justify-between rounded-xl border px-2 py-1 text-left transition sm:min-w-[202px] sm:px-2.5 sm:py-1.5 ${
                         doorLowHp && canUpgradeDoor
                           ? 'animate-pulse border-amber-200 bg-gradient-to-b from-amber-400/95 to-amber-500/95 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.78)] hover:from-amber-300 hover:to-amber-400'
                           : doorLowHp
@@ -4347,7 +4598,7 @@ export function LyingFlatGame({
                           ? `快捷键 [3]：立即抢修房门 +28% HP 并加速修门 4.2s（当前已有 ${hud.repairStationCount} 座维修台自动守护）`
                           : '快捷键 [3]：房门掉血时立即抢修 +28% HP；满血时点击可快速定位空地建造【维修台】(64🪙)！'
                       }
-                      className={`relative flex min-w-[162px] flex-col justify-between overflow-hidden rounded-xl border px-2.5 py-1.5 text-left transition ${
+                      className={`relative flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border px-2 py-1 text-left transition sm:min-w-[162px] sm:px-2.5 sm:py-1.5 ${
                         hud.repairBoostMs > 0
                           ? 'border-emerald-200 bg-emerald-600/95 text-slate-950 shadow-[0_0_18px_rgba(52,211,153,0.65)]'
                           : !repairOnCd && doorDamaged
@@ -4423,6 +4674,16 @@ export function LyingFlatGame({
               );
             })()}
           </div>
+        )}
+
+        {/* Mobile / Touch Virtual Left Thumbstick + Compact Dorm Quick Actions (Positioned cleanly above bottom dock!) */}
+        {showDormTouchControls && (
+          <DungeonTouchControls
+            mode="dorm"
+            onDirectionChange={handleTouchDirectionChange}
+            dormActions={dormTouchActions}
+            bottomOffsetPx={isHunterMode ? 104 : hud.inBed ? 96 : 86}
+          />
         )}
 
         {/* Lobby Overlay */}

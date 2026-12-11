@@ -14,6 +14,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryMahjongMatchModalProps {
   open: boolean;
@@ -1139,6 +1140,9 @@ export function FurryMahjongMatchModal({
   const [bursts, setBursts] = useState<SparkleBurst[]>([]);
 
   const boardWrapRef = useRef<HTMLDivElement | null>(null);
+  const modalCardRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
   const [boardSize, setBoardSize] = useState<{ w: number; h: number }>({ w: 880, h: 450 });
   const popTimerRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
@@ -1357,6 +1361,45 @@ export function FurryMahjongMatchModal({
     };
   }, [currentLayout.slots, boardSize]);
 
+  const getTileClientCenter = useCallback(
+    (tile: BoardTile) => {
+      const stage = stageRef.current;
+      if (!stage) return null;
+      const rect = stage.getBoundingClientRect();
+      const left =
+        (tile.x - boardMetrics.minX) * boardMetrics.halfW +
+        (boardMetrics.maxZ - tile.z) * boardMetrics.layerShiftX;
+      const top =
+        (tile.y - boardMetrics.minY) * boardMetrics.halfH +
+        (boardMetrics.maxZ - tile.z) * boardMetrics.layerShiftY;
+      return {
+        clientX: rect.left + left + boardMetrics.tileW * 0.5,
+        clientY: rect.top + top + boardMetrics.tileH * 0.5,
+      };
+    },
+    [boardMetrics]
+  );
+
+  const emitTileElectric = useCallback(
+    (tile: BoardTile) => {
+      const card = modalCardRef.current;
+      const pt = getTileClientCenter(tile);
+      if (card && pt) {
+        const cardRect = card.getBoundingClientRect();
+        koiRef.current?.electricHit(
+          pt.clientX - cardRect.left,
+          pt.clientY - cardRect.top,
+          '#38bdf8',
+          8,
+          false
+        );
+      } else {
+        koiRef.current?.electricHit(0.5, 0.52, '#38bdf8', 8);
+      }
+    },
+    [getTileClientCenter]
+  );
+
   const spawnBurst = useCallback(
     (tileA: BoardTile, tileB: BoardTile, label: string, tone: 'gold' | 'jade' | 'pink') => {
       const avgZ = (tileA.z + tileB.z) / 2;
@@ -1384,6 +1427,9 @@ export function FurryMahjongMatchModal({
     (finalScore: number, finalMaxCombo: number) => {
       setStatus('won');
       soundEngine.playSecretUnlock();
+      koiRef.current?.victoryShower(0.3, 0.72, 28);
+      koiRef.current?.victoryShower(0.5, 0.68, 34);
+      koiRef.current?.victoryShower(0.7, 0.72, 28);
 
       const speedBonus =
         elapsedSec <= Math.round(currentLayout.parSeconds * 0.65)
@@ -1510,6 +1556,58 @@ export function FurryMahjongMatchModal({
           nextCombo >= 4 ? 'gold' : isFlower ? 'pink' : 'jade';
         spawnBurst(firstTile, tile, burstLabel, burstTone);
 
+        // Koi-fish emerald/gold crystalShard bursts on both eliminated Mahjong tiles
+        const pairColor = nextCombo >= 3 ? '#facc15' : isFlower ? '#f472b6' : '#10b981';
+        const ptA = getTileClientCenter(firstTile);
+        const ptB = getTileClientCenter(tile);
+        const shardCount = Math.min(20, 12 + nextCombo * 2);
+        if (ptA) {
+          koiRef.current?.burstAtClientPoint(ptA.clientX, ptA.clientY, pairColor, {
+            kind: 'crystalShard',
+            count: shardCount,
+            speed: 130,
+            withPaw: nextCombo >= 2,
+          });
+        }
+        if (ptB) {
+          koiRef.current?.burstAtClientPoint(ptB.clientX, ptB.clientY, pairColor, {
+            kind: 'crystalShard',
+            count: shardCount,
+            speed: 130,
+            withPaw: nextCombo >= 2,
+          });
+        }
+        if (!ptA && !ptB) {
+          koiRef.current?.burst(0.5, 0.52, pairColor, {
+            kind: 'crystalShard',
+            count: shardCount,
+            speed: 130,
+            withPaw: nextCombo >= 2,
+          });
+        }
+        if (nextCombo >= 3) {
+          if (ptA && ptB) {
+            koiRef.current?.burstAtClientPoint(
+              (ptA.clientX + ptB.clientX) * 0.5,
+              (ptA.clientY + ptB.clientY) * 0.5,
+              '#facc15',
+              {
+                kind: 'goldCoin',
+                count: Math.min(22, 10 + nextCombo * 2),
+                speed: 155,
+                withPaw: true,
+              }
+            );
+          } else {
+            koiRef.current?.burst(0.5, 0.5, '#facc15', {
+              kind: 'goldCoin',
+              count: 14,
+              speed: 155,
+              withPaw: true,
+            });
+          }
+        }
+
         const remainingAfter = remainingTilesCount - 2;
         popTimerRef.current = window.setTimeout(() => {
           setTiles((prev) =>
@@ -1548,6 +1646,7 @@ export function FurryMahjongMatchModal({
       maxCombo,
       score,
       remainingTilesCount,
+      getTileClientCenter,
       spawnBurst,
       completeVictory,
       triggerShake,
@@ -1571,6 +1670,8 @@ export function FurryMahjongMatchModal({
     setSelectedId(null);
     setHintIds([a.tileId, b.tileId]);
     setHintsUsed((prev) => prev + 1);
+    emitTileElectric(a);
+    emitTileElectric(b);
 
     if (hintTimerRef.current !== null) {
       window.clearTimeout(hintTimerRef.current);
@@ -1579,7 +1680,7 @@ export function FurryMahjongMatchModal({
       setHintIds(null);
       hintTimerRef.current = null;
     }, 3200);
-  }, [status, matchingIds, availablePairs, shufflesLeft, showToast]);
+  }, [status, matchingIds, availablePairs, shufflesLeft, showToast, emitTileElectric]);
 
   const handleShuffle = useCallback(() => {
     if ((status !== 'playing' && status !== 'deadlock') || matchingIds !== null) return;
@@ -1598,6 +1699,9 @@ export function FurryMahjongMatchModal({
     }
 
     soundEngine.playDash();
+    koiRef.current?.electricHit(0.36, 0.52, '#38bdf8', 8);
+    koiRef.current?.electricHit(0.5, 0.5, '#22d3ee', 10);
+    koiRef.current?.electricHit(0.64, 0.52, '#38bdf8', 8);
     setTiles(nextTiles);
     setSelectedId(null);
     setHintIds(null);
@@ -1705,12 +1809,14 @@ export function FurryMahjongMatchModal({
       `}</style>
 
       <div
+        ref={modalCardRef}
         className="relative flex w-full max-w-5xl max-h-[92vh] flex-col overflow-hidden rounded-2xl border-2 border-amber-400/60 bg-gradient-to-b from-[#173026] via-[#10241c] to-[#0a1712] text-amber-50"
         style={{
           boxShadow: '0 0 0 3px #091410, 0 18px 0 rgba(0, 0, 0, 0.35)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
+        <KoiParticleOverlay ref={koiRef} />
         {/* Top Header Bar */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 bg-[#12261e]/95 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
@@ -1905,6 +2011,7 @@ export function FurryMahjongMatchModal({
 
           {/* 3D Layered Mahjong Tile Stage */}
           <div
+            ref={stageRef}
             className="relative"
             style={{
               width: `${boardMetrics.stageW}px`,

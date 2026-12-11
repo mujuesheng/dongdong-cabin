@@ -12,6 +12,7 @@ import {
 import type { CharacterConfig, CharacterSpecies } from '../lib/character';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryLiarsBarModalProps {
   open: boolean;
@@ -1018,6 +1019,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   } | null>(null);
 
   // Timers & session guard to prevent stale async callbacks
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
   const timersRef = useRef<number[]>([]);
   const matchTokenRef = useRef(0);
   const seatsRef = useRef<SeatState[]>(seats);
@@ -1349,11 +1351,13 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           soundEngine.playHit();
           soundEngine.playHurt();
           triggerBurst('pie');
+          koiRef.current?.explosion(0.5, 0.48, '#ef4444', 1.2);
           setTableNotice(`🥧 砰！${targetSeat.shortName} 糊了一脸奶油派，淘汰出局！`);
         } else {
           soundEngine.playJump();
           soundEngine.playHeal();
           triggerBurst('puff');
+          koiRef.current?.burst(0.5, 0.5, '#34d399', { count: 12, kind: 'starGlint', withPaw: true });
           setTableNotice(`💨 咔哒——空弹！${targetSeat.shortName} 惊险逃过一劫！（${nextChambers}/6）`);
           if (loserIdx === 0) {
             setStats((prev) => ({ ...prev, luckyDodges: prev.luckyDodges + 1 }));
@@ -1388,6 +1392,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             setPhase('match_over');
             soundEngine.playSecretUnlock();
             triggerBurst('confetti');
+            koiRef.current?.victoryShower(0.5, 0.7, 32);
             setTableNotice(
               prize > 0
                 ? `🏆 大获全胜！你是最后的幸存福瑞，赢得 ${prize} 🍯 蜜罐币！`
@@ -1425,6 +1430,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       const loserIdx = wasBluff ? accusedIdx : challengerIdx;
 
       soundEngine.playDash();
+      koiRef.current?.electricHit(0.5, 0.45, '#f43f5e', 10);
       setIsAutoResolving(false);
       setPhase('revealing');
       setSelectedCardIds([]);
@@ -1862,6 +1868,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
         {/* Particle Canvas Layer */}
         <TavernParticleLayer burstSignal={burstSignal} />
+        <KoiParticleOverlay ref={koiRef} />
 
         {/* Header Bar */}
         <div className="relative z-20 flex items-center justify-between gap-2 px-4 py-3 border-b border-amber-800/60 bg-gradient-to-r from-[#2c160d]/95 via-[#381c10]/95 to-[#2c160d]/95">

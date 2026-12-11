@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Flag, Radar, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryMinesweeperModalProps {
   open: boolean;
@@ -570,6 +571,29 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const radarTimerRef = useRef<number | null>(null);
   const tipTimerRef = useRef<number | null>(null);
   const lossHitTimerRef = useRef<number | null>(null);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
+  const modalCardRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+
+  const getCellOverlayPoint = useCallback(
+    (row: number, col: number) => {
+      const card = modalCardRef.current;
+      const grid = gridRef.current;
+      if (card && grid) {
+        const cardRect = card.getBoundingClientRect();
+        const gridRect = grid.getBoundingClientRect();
+        const x = gridRect.left - cardRect.left + ((col + 0.5) / config.cols) * gridRect.width;
+        const y = gridRect.top - cardRect.top + ((row + 0.5) / config.rows) * gridRect.height;
+        return { x, y, normalized: false as const };
+      }
+      return {
+        x: 0.14 + ((col + 0.5) / config.cols) * 0.72,
+        y: 0.36 + ((row + 0.5) / config.rows) * 0.54,
+        normalized: true as const,
+      };
+    },
+    [config.cols, config.rows]
+  );
 
   const showToastTip = useCallback((msg: string) => {
     setStatusTip(msg);
@@ -731,24 +755,33 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
       setConfetti(generateConfettiBurst(48));
       soundEngine.playSecretUnlock();
+      koiRef.current?.victoryShower(0.28, 0.74, 24);
+      koiRef.current?.victoryShower(0.5, 0.68, 32);
+      koiRef.current?.victoryShower(0.72, 0.74, 24);
     },
     [bestTimes, config.id, config.reward, elapsedMs]
   );
 
-  const triggerLoss = useCallback((nextBoard: CellState[][], hitRow: number, hitCol: number) => {
-    finalizeLossBoard(nextBoard);
-    setStatus('lost');
-    setShockwaveKey(`${hitRow},${hitCol}`);
-    setBoardShakeTick((t) => t + 1);
-    soundEngine.playHurt();
-    if (lossHitTimerRef.current !== null) {
-      window.clearTimeout(lossHitTimerRef.current);
-    }
-    lossHitTimerRef.current = window.setTimeout(() => {
-      lossHitTimerRef.current = null;
-      soundEngine.playHit();
-    }, 70);
-  }, []);
+  const triggerLoss = useCallback(
+    (nextBoard: CellState[][], hitRow: number, hitCol: number) => {
+      finalizeLossBoard(nextBoard);
+      setStatus('lost');
+      setShockwaveKey(`${hitRow},${hitCol}`);
+      setBoardShakeTick((t) => t + 1);
+      soundEngine.playHurt();
+      const pt = getCellOverlayPoint(hitRow, hitCol);
+      koiRef.current?.explosion(pt.x, pt.y, '#f97316', 1.25, pt.normalized);
+      koiRef.current?.explosion(pt.x, pt.y, '#ef4444', 0.9, pt.normalized);
+      if (lossHitTimerRef.current !== null) {
+        window.clearTimeout(lossHitTimerRef.current);
+      }
+      lossHitTimerRef.current = window.setTimeout(() => {
+        lossHitTimerRef.current = null;
+        soundEngine.playHit();
+      }, 70);
+    },
+    [getCellOverlayPoint]
+  );
 
   const cycleCellMark = useCallback(
     (row: number, col: number) => {
@@ -766,11 +799,18 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       setBoard(nextBoard);
       if (nextMark === 'flag') {
         soundEngine.playLampSwitch(true);
+        const pt = getCellOverlayPoint(row, col);
+        koiRef.current?.burst(pt.x, pt.y, '#facc15', {
+          kind: 'starGlint',
+          count: 8,
+          speed: 82,
+          normalized: pt.normalized,
+        });
       } else {
         soundEngine.playLampSwitch(false);
       }
     },
-    [board, status]
+    [board, getCellOverlayPoint, status]
   );
 
   const handleChordClick = useCallback(
@@ -822,6 +862,29 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       }
 
       if (revealedCount > 0) {
+        const pt = getCellOverlayPoint(row, col);
+        if (revealedCount >= 4) {
+          koiRef.current?.splash(
+            pt.x,
+            pt.y,
+            '#38bdf8',
+            Math.min(24, 12 + Math.floor(revealedCount / 2)),
+            pt.normalized
+          );
+          koiRef.current?.burst(pt.x, pt.y, '#34d399', {
+            kind: 'petal',
+            count: 10,
+            speed: 115,
+            normalized: pt.normalized,
+          });
+        } else {
+          koiRef.current?.burst(pt.x, pt.y, '#6ee7b7', {
+            kind: 'petal',
+            count: 6,
+            speed: 85,
+            normalized: pt.normalized,
+          });
+        }
         if (revealedCount >= 6) {
           soundEngine.playDoorOpen();
         } else {
@@ -833,7 +896,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         setBoard(nextBoard);
       }
     },
-    [board, config.cols, config.mines, config.rows, status, triggerLoss, triggerVictory]
+    [board, config.cols, config.mines, config.rows, getCellOverlayPoint, status, triggerLoss, triggerVictory]
   );
 
   const handleCellLeftClick = useCallback(
@@ -876,6 +939,32 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         return;
       }
 
+      if (revealedCount > 0) {
+        const pt = getCellOverlayPoint(row, col);
+        if (revealedCount >= 4) {
+          koiRef.current?.splash(
+            pt.x,
+            pt.y,
+            '#38bdf8',
+            Math.min(26, 14 + Math.floor(revealedCount / 2)),
+            pt.normalized
+          );
+          koiRef.current?.burst(pt.x, pt.y, '#34d399', {
+            kind: 'petal',
+            count: 10,
+            speed: 120,
+            normalized: pt.normalized,
+          });
+        } else {
+          koiRef.current?.burst(pt.x, pt.y, '#6ee7b7', {
+            kind: 'petal',
+            count: 6,
+            speed: 82,
+            normalized: pt.normalized,
+          });
+        }
+      }
+
       if (revealedCount >= 8) {
         soundEngine.playDoorOpen();
       } else if (revealedCount > 0) {
@@ -893,6 +982,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       config.mines,
       cycleCellMark,
       flagMode,
+      getCellOverlayPoint,
       handleChordClick,
       status,
       triggerLoss,
@@ -989,12 +1079,20 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     }, 1300);
 
     soundEngine.playHeal();
+    const radarPt = getCellOverlayPoint(mr, mc);
+    koiRef.current?.electricHit(radarPt.x, radarPt.y, '#22d3ee', 8, radarPt.normalized);
+    koiRef.current?.burst(radarPt.x, radarPt.y, '#facc15', {
+      kind: 'starGlint',
+      count: 8,
+      speed: 85,
+      normalized: radarPt.normalized,
+    });
     showToastTip(
       isFree
         ? '🔍 免费雷达锁定 1 颗真实地雷并已安全插旗！'
         : `🔍 消耗 ${RADAR_HINT_COST} 🍯，雷达已锁定 1 颗真实地雷！`
     );
-  }, [board, config.cols, config.rows, freeHintsLeft, showToastTip, status]);
+  }, [board, config.cols, config.rows, freeHintsLeft, getCellOverlayPoint, showToastTip, status]);
 
   // Mascot mood & label
   const mascotInfo = useMemo(() => {
@@ -1108,9 +1206,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       `}</style>
 
       <div
+        ref={modalCardRef}
         className="stardew-wood relative flex max-h-[92vh] w-full max-w-[920px] flex-col overflow-hidden rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <KoiParticleOverlay ref={koiRef} />
         {/* Confetti Particle Layer on Victory */}
         {confetti.length > 0 && (
           <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
@@ -1374,6 +1474,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             >
               <div className="flex min-w-fit justify-center">
                 <div
+                  ref={gridRef}
                   className="grid select-none rounded-lg border-2 border-black/45 bg-black/35 p-1"
                   style={{
                     gridTemplateColumns: `repeat(${config.cols}, ${config.cellSizePx}px)`,

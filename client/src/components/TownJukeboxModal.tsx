@@ -74,6 +74,14 @@ const ZONE_THEMES: Record<WorldBgmZone, ZoneVisualTheme> = {
     badgeBg: '#d1fae5',
     badgeText: '#065f46',
   },
+  arcade: {
+    emoji: '🕹️',
+    labelMain: '#ec4899',
+    labelAccent: '#fde047',
+    labelRing: '#831843',
+    badgeBg: '#fce7f3',
+    badgeText: '#9d174d',
+  },
   pond: {
     emoji: '🐟',
     labelMain: '#0284c7',

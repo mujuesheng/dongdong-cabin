@@ -38,6 +38,9 @@ const LyingFlatGame = lazy(() =>
 const FurryArcadeHubModal = lazy(() =>
   import('../components/FurryArcadeHubModal').then((m) => ({ default: m.FurryArcadeHubModal })),
 );
+const PixelArcadeHall = lazy(() =>
+  import('../components/PixelArcadeHall').then((m) => ({ default: m.PixelArcadeHall })),
+);
 const PixelIsland3DModal = lazy(() =>
   import('../components/PixelIsland3DModal').then((m) => ({ default: m.PixelIsland3DModal })),
 );
@@ -171,6 +174,7 @@ export function CabinPage() {
   const [mapOpen, setMapOpen] = useState(false);
   const [island3DOpen, setIsland3DOpen] = useState(false);
   const [arcadeOpen, setArcadeOpen] = useState(false);
+  const [arcadeInitialGame, setArcadeInitialGame] = useState<string | null>(null);
   const [trophyOpen, setTrophyOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [viewer3DOpen, setViewer3DOpen] = useState(false);
@@ -225,7 +229,7 @@ export function CabinPage() {
 
   const handleExecuteCommand = (actionId: CommandActionId) => {
     switch (actionId) {
-      case 'arcade': setArcadeOpen(true); break;
+      case 'arcade': openArcadeHub(); break;
       case 'trophy': setTrophyOpen(true); break;
       case 'passport': setPassportOpen(true); break;
       case 'treasure': setTreasureOpen(true); break;
@@ -259,7 +263,7 @@ export function CabinPage() {
 
   const handleOpenGuideModal = (modal: TownGuideModalKey) => {
     switch (modal) {
-      case 'arcade': setArcadeOpen(true); break;
+      case 'arcade': openArcadeHub(); break;
       case 'trophy': setTrophyOpen(true); break;
       case 'passport': setPassportOpen(true); break;
       case 'treasure': setTreasureOpen(true); break;
@@ -346,6 +350,37 @@ export function CabinPage() {
     };
   }, []);
 
+  const openArcadeHub = () => {
+    try {
+      sessionStorage.removeItem('dongdong_pending_arcade_game');
+    } catch {
+      // ignore
+    }
+    setArcadeInitialGame(null);
+    setArcadeOpen(true);
+  };
+
+  const handleLaunchArcadeGame = (gameId: string) => {
+    try {
+      sessionStorage.setItem('dongdong_pending_arcade_game', gameId);
+    } catch {
+      // ignore
+    }
+    setArcadeInitialGame(gameId);
+    setArcadeOpen(true);
+  };
+
+  const handleCloseArcadeHub = () => {
+    try {
+      sessionStorage.removeItem('dongdong_pending_arcade_game');
+    } catch {
+      // ignore
+    }
+    setArcadeInitialGame(null);
+    setArcadeOpen(false);
+    refreshAchievements();
+  };
+
   const isOutdoor = OUTDOOR_SET.has(zone);
 
   return (
@@ -381,6 +416,34 @@ export function CabinPage() {
             />
           </Suspense>
         </ErrorBoundary>
+      ) : zone === 'arcade' ? (
+        <ErrorBoundary
+          label="东东像素游艺厅"
+          resetKey={zone}
+          onReset={() => setZone('loft')}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载东东像素游艺厅中..." />}>
+            <PixelArcadeHall
+              skyMode={skyMode}
+              character={character}
+              pet={pet}
+              onChangeZone={setZone}
+              onOpenMap={() => setMapOpen(true)}
+              onOpenArcade={openArcadeHub}
+              onLaunchArcadeGame={handleLaunchArcadeGame}
+              onOpenStudio={openStudio}
+              onOpenJukebox={() => setJukeboxOpen(true)}
+              onOpenTrophyHall={() => setTrophyOpen(true)}
+              onOpenPetCare={() => {
+                setPetCareOpen(true);
+                handleMarkExplored('pet');
+              }}
+              onOpenGuide={() => setGuideOpen(true)}
+              onTakePhoto={openPhotoStudio}
+              equippedTitleLabel={`${equippedTitle.emoji} ${equippedTitle.name}`}
+            />
+          </Suspense>
+        </ErrorBoundary>
       ) : isOutdoor ? (
         <PixelOutdoorWorld
           zone={zone as OutdoorZone}
@@ -393,7 +456,7 @@ export function CabinPage() {
           onChangeZone={setZone}
           onOpenStudio={openStudio}
           onOpenMap={() => setMapOpen(true)}
-          onOpenArcade={() => setArcadeOpen(true)}
+          onOpenArcade={openArcadeHub}
           onOpenTrophyHall={() => setTrophyOpen(true)}
           onOpenTreasureHunt={() => setTreasureOpen(true)}
           onOpen3DViewer={open3DViewer}
@@ -435,7 +498,7 @@ export function CabinPage() {
           onOpenStudio={openStudio}
           onOpenDecorator={() => setDecoratorOpen(true)}
           onOpenMap={() => setMapOpen(true)}
-          onOpenArcade={() => setArcadeOpen(true)}
+          onOpenArcade={openArcadeHub}
           onOpenTrophyHall={() => setTrophyOpen(true)}
           onOpenTreasureHunt={() => setTreasureOpen(true)}
           onOpen3DViewer={open3DViewer}
@@ -495,7 +558,7 @@ export function CabinPage() {
         onSelectZone={setZone}
         onOpenArcade={() => {
           setMapOpen(false);
-          setArcadeOpen(true);
+          openArcadeHub();
         }}
         onOpen3DIsland={() => {
           setMapOpen(false);
@@ -526,20 +589,14 @@ export function CabinPage() {
         <ErrorBoundary
           label="像素游艺厅"
           overlay
-          resetKey={arcadeOpen}
-          onReset={() => {
-            setArcadeOpen(false);
-            refreshAchievements();
-          }}
+          resetKey={`${arcadeOpen}-${arcadeInitialGame ?? 'hub'}`}
+          onReset={handleCloseArcadeHub}
         >
           <Suspense fallback={<LazyModalFallback label="加载像素游艺厅中..." />}>
             <FurryArcadeHubModal
               open={arcadeOpen}
               character={character}
-              onClose={() => {
-                setArcadeOpen(false);
-                refreshAchievements();
-              }}
+              onClose={handleCloseArcadeHub}
               onLaunchZone={(z) => setZone(z)}
             />
           </Suspense>
@@ -755,7 +812,7 @@ export function CabinPage() {
                 setFlowerGardenOpen(true);
               } else if (action === 'gacha') setZone('market');
               else if (action === 'fishing') setZone('pond');
-              else if (action === 'arcade') setArcadeOpen(true);
+              else if (action === 'arcade') openArcadeHub();
               else if (action === 'photo') openPhotoStudio(null, '东东小镇');
             }}
           />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Compass,
   Flame,
@@ -35,8 +35,14 @@ import {
   normalizeKeyboardEvent,
   normalizeMouseButton,
   saveKeybinds,
+  type DungeonActionId,
   type KeybindMap,
 } from '../lib/keybinds';
+import {
+  DungeonTouchControls,
+  type DungeonTouchAction,
+  type TouchDirectionState,
+} from './DungeonTouchControls';
 import { KeybindSettingsModal } from './KeybindSettingsModal';
 import { FurryClassSelectModal } from './FurryClassSelectModal';
 import { DungeonMiniMap } from './DungeonMiniMap';
@@ -1434,6 +1440,203 @@ export function HollowDungeonGame({
   const bannerTimerRef = useRef<number | null>(null);
   const lootTimerRef = useRef<number | null>(null);
 
+  // Mobile / Touch Virtual Gamepad + Compact Menu + Smart Auto-Aim State
+  const detectTouchOrCompactViewport = () => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+  };
+  const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(
+    detectTouchOrCompactViewport
+  );
+  const touchControlsEnabledRef = useRef(touchControlsEnabled);
+  touchControlsEnabledRef.current = touchControlsEnabled;
+  const touchUserOverrodeRef = useRef(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const [isNarrowPortrait, setIsNarrowPortrait] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      window.innerWidth < window.innerHeight &&
+      window.innerWidth < 640
+  );
+  const [portraitHintDismissed, setPortraitHintDismissed] = useState(false);
+  const lastRealMouseMoveRef = useRef<number>(0);
+  const lastTouchPointerRef = useRef<number>(0);
+  const touchHeldCodesRef = useRef<Set<string>>(new Set());
+  const touchDirRef = useRef<TouchDirectionState>({
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+  });
+  const touchActionHeldRef = useRef<Partial<Record<DungeonTouchAction, boolean>>>({});
+
+  const getPrimaryActionCode = useCallback((action: DungeonActionId): string | null => {
+    const slots = keybindsRef.current[action];
+    return slots?.[0] ?? slots?.[1] ?? null;
+  }, []);
+
+  const clearAllTouchInputs = useCallback(() => {
+    const sim = simRef.current;
+    for (const code of touchHeldCodesRef.current) {
+      sim.keys.delete(code);
+    }
+    touchHeldCodesRef.current.clear();
+    touchDirRef.current = { left: false, right: false, up: false, down: false };
+    touchActionHeldRef.current = {};
+  }, []);
+
+  const setTouchKeyState = useCallback(
+    (action: DungeonActionId, pressed: boolean) => {
+      const code = getPrimaryActionCode(action);
+      if (!code) return;
+      const sim = simRef.current;
+      if (pressed) {
+        const wasDown = sim.keys.has(code);
+        touchHeldCodesRef.current.add(code);
+        sim.keys.add(code);
+        if (!wasDown) sim.justPressed.add(code);
+      } else {
+        touchHeldCodesRef.current.delete(code);
+        sim.keys.delete(code);
+      }
+    },
+    [getPrimaryActionCode]
+  );
+
+  const handleTouchDirectionChange = useCallback(
+    (next: TouchDirectionState) => {
+      const prev = touchDirRef.current;
+      touchDirRef.current = next;
+      if (prev.left !== next.left) setTouchKeyState('moveLeft', next.left);
+      if (prev.right !== next.right) setTouchKeyState('moveRight', next.right);
+      if (prev.up !== next.up) setTouchKeyState('up', next.up);
+      if (prev.down !== next.down) setTouchKeyState('down', next.down);
+    },
+    [setTouchKeyState]
+  );
+
+  const handleTouchActionChange = useCallback(
+    (action: DungeonTouchAction, pressed: boolean) => {
+      const prev = Boolean(touchActionHeldRef.current[action]);
+      if (prev === pressed) return;
+      touchActionHeldRef.current[action] = pressed;
+      if (action === 'switchWeapon') {
+        if (pressed) {
+          const len = inventoryRef.current.length;
+          if (len > 1) {
+            const nextIdx = (activeSlotRef.current + 1) % len;
+            setActiveSlot(nextIdx);
+            soundEngine.playClick();
+          }
+        }
+        return;
+      }
+      setTouchKeyState(action, pressed);
+    },
+    [setTouchKeyState]
+  );
+
+  const toggleTouchControls = useCallback(() => {
+    soundEngine.playClick();
+    touchUserOverrodeRef.current = true;
+    setTouchControlsEnabled((prev) => {
+      const next = !prev;
+      if (!next) clearAllTouchInputs();
+      return next;
+    });
+  }, [clearAllTouchInputs]);
+
+  useEffect(() => {
+    const updateViewport = () => {
+      const narrowPort = window.innerWidth < window.innerHeight && window.innerWidth < 640;
+      setIsNarrowPortrait(narrowPort);
+      if (!touchUserOverrodeRef.current) {
+        const autoTouch =
+          window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+        setTouchControlsEnabled(autoTouch);
+        if (!autoTouch) clearAllTouchInputs();
+      }
+    };
+    const onPointerEvent = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        lastTouchPointerRef.current = performance.now();
+      }
+    };
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('orientationchange', updateViewport);
+    window.addEventListener('pointerdown', onPointerEvent, { passive: true });
+    window.addEventListener('pointermove', onPointerEvent, { passive: true });
+    return () => {
+      window.removeEventListener('resize', updateViewport);
+      window.removeEventListener('orientationchange', updateViewport);
+      window.removeEventListener('pointerdown', onPointerEvent);
+      window.removeEventListener('pointermove', onPointerEvent);
+      clearAllTouchInputs();
+    };
+  }, [clearAllTouchInputs]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [menuOpen]);
+
+  const isBlockingModalOpen =
+    !selectedClass ||
+    showKeybinds ||
+    showInstructor ||
+    showAdminModal ||
+    showCodex ||
+    mapExpanded ||
+    trainingPickerOpen ||
+    (relicDraftChoices !== null && relicDraftChoices.length > 0) ||
+    bossRushInfo.cleared ||
+    endlessIntermission !== null ||
+    endlessGameOver !== null ||
+    popup !== null;
+
+  const showTouchGamepad = touchControlsEnabled && !isBlockingModalOpen;
+
+  useEffect(() => {
+    if (!showTouchGamepad) {
+      clearAllTouchInputs();
+    }
+  }, [showTouchGamepad, clearAllTouchInputs]);
+
+  useEffect(() => {
+    // Clear transient touch-held keys cleanly on floor switches
+    clearAllTouchInputs();
+  }, [floorMap.floorCode, clearAllTouchInputs]);
+
+  useEffect(() => {
+    // Prevent stale combat buttons across room transitions while preserving held joystick movement
+    const sim = simRef.current;
+    for (const act of ['attack', 'jump', 'dash', 'interact', 'heal', 'spell'] as const) {
+      if (touchActionHeldRef.current[act]) {
+        const code = getPrimaryActionCode(act);
+        if (code) {
+          touchHeldCodesRef.current.delete(code);
+          sim.keys.delete(code);
+        }
+        touchActionHeldRef.current[act] = false;
+      }
+    }
+    sim.justPressed.clear();
+  }, [roomId, getPrimaryActionCode]);
+
   const handleKeybindsChange = (next: KeybindMap) => {
     setKeybinds(next);
     saveKeybinds(next);
@@ -1452,6 +1655,7 @@ export function HollowDungeonGame({
   };
 
   const updateMouseCoords = (clientX: number, clientY: number) => {
+    if (performance.now() - lastTouchPointerRef.current < 700) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rectBox = canvas.getBoundingClientRect();
@@ -1461,6 +1665,7 @@ export function HollowDungeonGame({
     simRef.current.mouseScreenX = Math.max(0, Math.min(VIEW_W, mx));
     simRef.current.mouseScreenY = Math.max(0, Math.min(VIEW_H, my));
     simRef.current.mouseActive = true;
+    lastRealMouseMoveRef.current = performance.now();
   };
 
   const spawnParticles = (
@@ -2136,6 +2341,7 @@ export function HollowDungeonGame({
     const oy = opts.originScreenY ?? Math.max(40, Math.min(VIEW_H - 40, sim.py - 18 - sim.camRenderY));
     sim.keys.clear();
     sim.justPressed.clear();
+    clearAllTouchInputs();
     sim.vx = 0;
     sim.vy = 0;
     sim.dashMs = 0;
@@ -2507,6 +2713,7 @@ export function HollowDungeonGame({
     setRoomsWithUnopenedChest([]);
     sim.keys.clear();
     sim.justPressed.clear();
+    clearAllTouchInputs();
 
     if (clsId === 'summoner') {
       const staffId = cls.secondaryStarterWeaponId ?? 'finchStaff';
@@ -2636,6 +2843,7 @@ export function HollowDungeonGame({
     sim.checkpointY = startY;
     sim.keys.clear();
     sim.justPressed.clear();
+    clearAllTouchInputs();
 
     enterRoom(pkMap.startRoomId, startX, startY, 0, 0, pkMap, freshProg);
     setHud({
@@ -2813,6 +3021,7 @@ export function HollowDungeonGame({
     sim.hiredMercenary = null;
     sim.keys.clear();
     sim.justPressed.clear();
+    clearAllTouchInputs();
 
     if (clsId === 'summoner') {
       const staffId = cls.secondaryStarterWeaponId ?? 'finchStaff';
@@ -3152,6 +3361,7 @@ export function HollowDungeonGame({
     sim.hiredMercenary = null;
     sim.keys.clear();
     sim.justPressed.clear();
+    clearAllTouchInputs();
 
     if (clsId === 'summoner') {
       const staffId = cls.secondaryStarterWeaponId ?? 'finchStaff';
@@ -3422,6 +3632,7 @@ export function HollowDungeonGame({
     sim.checkpointY = 372;
     sim.keys.clear();
     sim.justPressed.clear();
+    clearAllTouchInputs();
 
     enterRoom(courtyardRoom.id, 210, 372, 0, 0, trainingMap, freshProg);
     sim.secretWall = null;
@@ -3681,6 +3892,7 @@ export function HollowDungeonGame({
     const onBlur = () => {
       simRef.current.keys.clear();
       simRef.current.justPressed.clear();
+      clearAllTouchInputs();
     };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
@@ -5116,19 +5328,81 @@ export function HollowDungeonGame({
         skipCutscene(sim.cam);
       }
 
-      sim.mouseWorldX = sim.mouseScreenX + sim.camRenderX;
-      sim.mouseWorldY = sim.mouseScreenY + sim.camRenderY;
-      if (sim.mouseActive) {
-        sim.aimAngle = Math.atan2(sim.mouseWorldY - (sim.py - 18), sim.mouseWorldX - sim.px);
-        sim.facing = Math.cos(sim.aimAngle) >= 0 ? 1 : -1;
+      const useTouchAutoAim =
+        touchControlsEnabledRef.current && now - lastRealMouseMoveRef.current > 2000;
+      if (useTouchAutoAim) {
+        if (moveLeft && !moveRight) sim.facing = -1;
+        else if (moveRight && !moveLeft) sim.facing = 1;
+
+        const playerAimY = sim.py - 18;
+        if (!sim.grounded && holdDown) {
+          // Air Down + Attack -> Hammer Slam / Down Pogo straight down
+          sim.mouseWorldX = sim.px;
+          sim.mouseWorldY = playerAimY + 140;
+          sim.mouseScreenX = Math.max(0, Math.min(VIEW_W, sim.mouseWorldX - sim.camRenderX));
+          sim.mouseScreenY = Math.max(0, Math.min(VIEW_H, sim.mouseWorldY - sim.camRenderY));
+          sim.aimAngle = Math.PI / 2;
+          sim.mouseActive = false;
+        } else {
+          let bestEnemy: ActiveEnemy | null = null;
+          let bestDist = 520;
+          for (const en of sim.enemies) {
+            if (en.hp <= 0) continue;
+            const ex = en.x;
+            const ey = en.y - en.h * 0.5;
+            if (
+              ex < sim.camRenderX - 36 ||
+              ex > sim.camRenderX + VIEW_W + 36 ||
+              ey < sim.camRenderY - 36 ||
+              ey > sim.camRenderY + VIEW_H + 36
+            ) {
+              continue;
+            }
+            const d = Math.hypot(ex - sim.px, ey - playerAimY);
+            if (d <= bestDist) {
+              bestDist = d;
+              bestEnemy = en;
+            }
+          }
+
+          if (bestEnemy) {
+            const tx = bestEnemy.x;
+            const ty = bestEnemy.y - bestEnemy.h * 0.5;
+            sim.mouseWorldX = tx;
+            sim.mouseWorldY = ty;
+            sim.mouseScreenX = Math.max(0, Math.min(VIEW_W, tx - sim.camRenderX));
+            sim.mouseScreenY = Math.max(0, Math.min(VIEW_H, ty - sim.camRenderY));
+            sim.aimAngle = Math.atan2(ty - playerAimY, tx - sim.px);
+            sim.mouseActive = true;
+            if (wantAttack || (!moveLeft && !moveRight)) {
+              sim.facing = Math.cos(sim.aimAngle) >= 0 ? 1 : -1;
+            }
+          } else {
+            const tx = sim.px + sim.facing * 200;
+            const ty = playerAimY + (holdUp ? -140 : holdDown ? 140 : 0);
+            sim.mouseWorldX = tx;
+            sim.mouseWorldY = ty;
+            sim.mouseScreenX = Math.max(0, Math.min(VIEW_W, tx - sim.camRenderX));
+            sim.mouseScreenY = Math.max(0, Math.min(VIEW_H, ty - sim.camRenderY));
+            sim.aimAngle = Math.atan2(ty - playerAimY, tx - sim.px);
+            sim.mouseActive = false;
+          }
+        }
       } else {
-        sim.aimAngle = holdUp
-          ? -Math.PI / 2
-          : !sim.grounded && holdDown
-          ? Math.PI / 2
-          : sim.facing === 1
-          ? 0
-          : Math.PI;
+        sim.mouseWorldX = sim.mouseScreenX + sim.camRenderX;
+        sim.mouseWorldY = sim.mouseScreenY + sim.camRenderY;
+        if (sim.mouseActive) {
+          sim.aimAngle = Math.atan2(sim.mouseWorldY - (sim.py - 18), sim.mouseWorldX - sim.px);
+          sim.facing = Math.cos(sim.aimAngle) >= 0 ? 1 : -1;
+        } else {
+          sim.aimAngle = holdUp
+            ? -Math.PI / 2
+            : !sim.grounded && holdDown
+            ? Math.PI / 2
+            : sim.facing === 1
+            ? 0
+            : Math.PI;
+        }
       }
 
       // Hollow Knight Style Look-Up / Look-Down Camera Peek (Hold Up/Down while standing to inspect hazards above/below!)
@@ -11187,6 +11461,8 @@ export function HollowDungeonGame({
           }}
           onMouseDown={(e) => {
             if (
+              (touchControlsEnabledRef.current &&
+                performance.now() - lastTouchPointerRef.current < 700) ||
               showKeybindsRef.current ||
               showClassSelectRef.current ||
               mapExpandedRef.current ||
@@ -11209,7 +11485,7 @@ export function HollowDungeonGame({
             }
             simRef.current.keys.add(code);
           }}
-          className={`pixel-art block h-full w-full ${
+          className={`pixel-art block h-full w-full touch-none ${
             showKeybinds ||
             mapExpanded ||
             showInstructor ||
@@ -11476,100 +11752,239 @@ export function HollowDungeonGame({
               }}
             />
 
-            <div className="flex flex-col gap-1">
-              {bossRushInfo.active || trainingMode || endlessTowerInfo.active ? null : !isParkourMode ? (
+            <div ref={menuContainerRef} className="relative flex flex-col items-end gap-1">
+              <div className="flex items-center gap-1">
+                {isParkourMode && savedFloorCode && (
+                  <button
+                    type="button"
+                    title={`放弃当前试炼，直接返回已保存的 ${savedFloorCode} 层原进度`}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMenuOpen(false);
+                      returnFromParkour(false);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/80 bg-emerald-950/85 px-2 py-1 text-[10px] font-black text-emerald-100 backdrop-blur-xs hover:border-emerald-300"
+                  >
+                    <Undo2 className="h-3 w-3 text-emerald-300" />
+                    回 {savedFloorCode}
+                  </button>
+                )}
                 <button
                   type="button"
-                  title="随时挑战极难《绒锋试炼》（3大难关）！通关可携本职业传奇神器返回当前层继续战斗（神器仅本层有效）"
+                  aria-expanded={menuOpen}
+                  aria-haspopup="menu"
+                  title="展开/收起地牢菜单（绒锋试炼、世界、图鉴、键位、触控、重开、小屋）"
                   onClick={() => {
                     soundEngine.playClick();
-                    enterParkourMidRun();
+                    setMenuOpen((v) => !v);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-orange-400/75 bg-orange-950/80 px-2 py-1 text-[10px] font-black text-orange-100 backdrop-blur-xs hover:border-amber-300 hover:bg-orange-900/80"
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black shadow-md backdrop-blur-xs transition ${
+                    menuOpen
+                      ? 'border-sky-300 bg-sky-950/90 text-white shadow-[0_0_16px_rgba(56,189,248,0.35)]'
+                      : 'border-slate-500/75 bg-slate-950/80 text-slate-100 hover:border-sky-400 hover:text-white'
+                  }`}
                 >
-                  <Flame className="h-3 w-3 text-amber-300" />
-                  绒锋试炼
+                  <span>⚙️</span>
+                  <span>菜单</span>
                 </button>
-              ) : savedFloorCode ? (
-                <button
-                  type="button"
-                  title={`放弃当前试炼，直接返回已保存的 ${savedFloorCode} 层原进度`}
-                  onClick={() => {
-                    soundEngine.playClick();
-                    returnFromParkour(false);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/80 bg-emerald-950/85 px-2 py-1 text-[10px] font-black text-emerald-100 backdrop-blur-xs hover:border-emerald-300"
+              </div>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute top-full right-0 z-40 mt-1.5 flex w-44 flex-col gap-1 rounded-xl border border-slate-600/80 bg-slate-950/95 p-2 shadow-[0_12px_36px_rgba(0,0,0,0.72)] backdrop-blur-sm"
                 >
-                  <Undo2 className="h-3 w-3 text-emerald-300" />
-                  回 {savedFloorCode}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onOpenMap();
-                }}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-500/75 bg-slate-900/75 px-2 py-1 text-[10px] font-black text-slate-100 backdrop-blur-xs hover:border-sky-400"
-              >
-                <MapIcon className="h-3 w-3 text-sky-300" />
-                世界
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  simRef.current.keys.clear();
-                  simRef.current.justPressed.clear();
-                  setShowCodex(true);
-                }}
-                title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
-                className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-950/75 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:border-amber-300 hover:text-white"
-              >
-                📖 图鉴
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  simRef.current.keys.clear();
-                  simRef.current.justPressed.clear();
-                  setShowKeybinds(true);
-                }}
-                className="inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/60 bg-fuchsia-950/75 px-2 py-1 text-[10px] font-black text-fuchsia-100 backdrop-blur-xs hover:border-fuchsia-300"
-              >
-                <Keyboard className="h-3 w-3 text-fuchsia-300" />
-                键位
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  simRef.current.keys.clear();
-                  setTrainingMode(false);
-                  trainingModeRef.current = false;
-                  setTrainingPickerOpen(false);
-                  trainingPickerOpenRef.current = false;
-                  resetDpsStats();
-                  bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
-                  bossRushClearedRef.current = false;
-                  setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
-                  resetEndlessTower();
-                  setSelectedClass(null);
-                }}
-                className="inline-flex items-center gap-1 rounded-lg border border-indigo-400/60 bg-indigo-950/75 px-2 py-1 text-[10px] font-black text-indigo-100 backdrop-blur-xs hover:border-indigo-300"
-              >
-                <Swords className="h-3 w-3 text-indigo-300" />
-                重开
-              </button>
-              <button
-                type="button"
-                onClick={() => handleExitToCabin(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/70 bg-amber-950/75 px-2 py-1 text-[10px] font-black text-amber-200 backdrop-blur-xs hover:bg-amber-900"
-              >
-                <Home className="h-3 w-3" />
-                小屋
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleTouchControls();
+                      setMenuOpen(false);
+                    }}
+                    className={`inline-flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
+                      touchControlsEnabled
+                        ? 'border-sky-400/80 bg-sky-950/85 text-sky-100 hover:border-sky-300'
+                        : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500 hover:text-white'
+                    }`}
+                  >
+                    <span>🎮 触控</span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[9px] font-black ${
+                        touchControlsEnabled
+                          ? 'bg-sky-400/25 text-sky-200'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {touchControlsEnabled ? '开启' : '关闭'}
+                    </span>
+                  </button>
+
+                  {bossRushInfo.active || trainingMode || endlessTowerInfo.active ? null : !isParkourMode ? (
+                    <button
+                      type="button"
+                      title="随时挑战极难《绒锋试炼》（3大难关）！通关可携本职业传奇神器返回当前层继续战斗（神器仅本层有效）"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setMenuOpen(false);
+                        enterParkourMidRun();
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-orange-400/75 bg-orange-950/80 px-2.5 py-1.5 text-[11px] font-black text-orange-100 hover:border-amber-300 hover:bg-orange-900/80"
+                    >
+                      <Flame className="h-3.5 w-3.5 text-amber-300" />
+                      绒锋试炼
+                    </button>
+                  ) : savedFloorCode ? (
+                    <button
+                      type="button"
+                      title={`放弃当前试炼，直接返回已保存的 ${savedFloorCode} 层原进度`}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setMenuOpen(false);
+                        returnFromParkour(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/80 bg-emerald-950/85 px-2.5 py-1.5 text-[11px] font-black text-emerald-100 hover:border-emerald-300"
+                    >
+                      <Undo2 className="h-3.5 w-3.5 text-emerald-300" />
+                      回 {savedFloorCode}
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMenuOpen(false);
+                      simRef.current.keys.clear();
+                      simRef.current.justPressed.clear();
+                      clearAllTouchInputs();
+                      setShowCodex(true);
+                    }}
+                    title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-950/75 px-2.5 py-1.5 text-[11px] font-black text-amber-200 hover:border-amber-300 hover:text-white"
+                  >
+                    <span>📖</span>
+                    <span>图鉴</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMenuOpen(false);
+                      simRef.current.keys.clear();
+                      simRef.current.justPressed.clear();
+                      clearAllTouchInputs();
+                      setShowKeybinds(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-400/60 bg-fuchsia-950/75 px-2.5 py-1.5 text-[11px] font-black text-fuchsia-100 hover:border-fuchsia-300"
+                  >
+                    <Keyboard className="h-3.5 w-3.5 text-fuchsia-300" />
+                    键位设置
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dungeonBgmEngine.unlock();
+                      dungeonBgmEngine.toggleMute();
+                    }}
+                    className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-slate-600/75 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-black text-slate-200 hover:border-sky-400"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      {bgmStatus.muted ? (
+                        <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                      ) : (
+                        <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
+                      )}
+                      配乐
+                    </span>
+                    <span className="text-[9px] text-slate-400">
+                      {bgmStatus.muted ? '静音' : bgmStatus.moodLabel}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMenuOpen(false);
+                      simRef.current.keys.clear();
+                      simRef.current.justPressed.clear();
+                      clearAllTouchInputs();
+                      setShowAdminModal(true);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition-colors ${
+                      adminUnlocked
+                        ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-200 hover:border-emerald-300'
+                        : 'border-slate-700/80 bg-slate-900/80 text-slate-300 hover:border-slate-500 hover:text-white'
+                    }`}
+                  >
+                    {adminUnlocked ? (
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5" />
+                    )}
+                    {adminUnlocked ? '调试台' : '管理员'}
+                  </button>
+
+                  <div className="my-0.5 h-px bg-slate-800" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMenuOpen(false);
+                      onOpenMap();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-500/75 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-black text-slate-100 hover:border-sky-400"
+                  >
+                    <MapIcon className="h-3.5 w-3.5 text-sky-300" />
+                    世界地图
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMenuOpen(false);
+                      simRef.current.keys.clear();
+                      simRef.current.justPressed.clear();
+                      clearAllTouchInputs();
+                      setTrainingMode(false);
+                      trainingModeRef.current = false;
+                      setTrainingPickerOpen(false);
+                      trainingPickerOpenRef.current = false;
+                      resetDpsStats();
+                      bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+                      bossRushClearedRef.current = false;
+                      setBossRushInfo({
+                        active: false,
+                        round: 0,
+                        totalRounds: 3,
+                        cleared: false,
+                        totalHoneyEarned: 0,
+                      });
+                      resetEndlessTower();
+                      setSelectedClass(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/60 bg-indigo-950/75 px-2.5 py-1.5 text-[11px] font-black text-indigo-100 hover:border-indigo-300"
+                  >
+                    <Swords className="h-3.5 w-3.5 text-indigo-300" />
+                    重开选职业
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      handleExitToCabin(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/70 bg-amber-950/80 px-2.5 py-1.5 text-[11px] font-black text-amber-200 hover:bg-amber-900"
+                  >
+                    <Home className="h-3.5 w-3.5" />
+                    返回小屋
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -11776,8 +12191,40 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* Slim Bottom Dynamic Controls Bar */}
-      {selectedClass && (
+      {/* Narrow Portrait Touch Hint Banner */}
+      {showTouchGamepad && isNarrowPortrait && !portraitHintDismissed && (
+        <div className="fixed top-[84px] left-1/2 z-30 hidden max-w-[92vw] -translate-x-1/2 max-sm:block">
+          <div className="flex items-center gap-2 rounded-full border border-sky-400/50 bg-slate-950/85 px-3 py-1 text-[10px] font-bold text-sky-100 shadow-lg backdrop-blur-xs">
+            <span className="truncate">📱 已开启触控摇杆 · 横屏游玩视野更佳</span>
+            <button
+              type="button"
+              aria-label="关闭提示"
+              onClick={() => setPortraitHintDismissed(true)}
+              className="shrink-0 rounded-full p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Pro Multi-Touch Virtual Gamepad (Active Gameplay Only) */}
+      {showTouchGamepad && (
+        <DungeonTouchControls
+          mode="dungeon"
+          onDirectionChange={handleTouchDirectionChange}
+          onActionChange={handleTouchActionChange}
+          activeWeaponEmoji={
+            inventory[activeSlot] ? getFurryWeaponDef(inventory[activeSlot]).emoji : undefined
+          }
+          canHeal={hud.soul >= 33 && hud.hp < hud.maxHp}
+          canSpell={hud.soul >= 25}
+          hasMultipleWeapons={inventory.length > 1}
+        />
+      )}
+
+      {/* Slim Bottom Dynamic Controls Bar (Hidden while touch gamepad is active to keep bottom clear) */}
+      {selectedClass && !showTouchGamepad && (
         <div className="fixed right-2.5 bottom-2 left-2.5 z-20 flex flex-wrap items-center justify-between gap-1.5">
           <div className="rounded-md border border-slate-700/60 bg-slate-950/65 px-2 py-0.5 text-[10px] font-semibold text-slate-300 backdrop-blur-xs">
             <b className="text-white">
@@ -11911,17 +12358,19 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* 4-Class Roguelike Start Screen */}
+      {/* 4-Class Roguelike Start Screen (Cleanly scrollable on mobile phones!) */}
       {selectedClass === null && (
-        <FurryClassSelectModal
-          initialClass={classRef.current}
-          onStartRun={startNewRoguelikeRun}
-          onStartParkour={startParkourChallenge}
-          onStartBossRush={startBossRush}
-          onStartTraining={startTrainingRange}
-          onStartEndless={startEndlessTower}
-          onExitToCabin={() => handleExitToCabin(false)}
-        />
+        <div className="max-md:[&_[role=dialog]]:items-start max-md:[&_[role=dialog]]:overflow-y-auto max-md:[&_[role=dialog]>div]:my-0 max-md:[&_[role=dialog]>div]:max-h-[94dvh] max-md:[&_[role=dialog]>div]:overflow-y-auto max-md:[&_[role=dialog]>div>div]:flex-none max-md:[&_[role=dialog]>div>div]:overflow-visible">
+          <FurryClassSelectModal
+            initialClass={classRef.current}
+            onStartRun={startNewRoguelikeRun}
+            onStartParkour={startParkourChallenge}
+            onStartBossRush={startBossRush}
+            onStartTraining={startTrainingRange}
+            onStartEndless={startEndlessTower}
+            onExitToCabin={() => handleExitToCabin(false)}
+          />
+        </div>
       )}
 
       {/* Training Range Searchable 504-Weapon Picker Drawer */}

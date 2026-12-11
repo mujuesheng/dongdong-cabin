@@ -8,6 +8,7 @@ export type WorldZone =
   | 'living'
   | 'loft'
   | 'sunroom'
+  | 'arcade'
   | 'dungeon'
   | 'dorm';
 
@@ -152,6 +153,7 @@ export const WORLD_ZONES: {
   { id: 'living', name: '一楼客厅', emoji: '🛋️', group: 'indoor', desc: '百变家具主题、书架、笔记与宝箱' },
   { id: 'loft', name: '二楼阁楼', emoji: '🎮', group: 'indoor', desc: '游戏机名片墙、像素街机、观星望远镜' },
   { id: 'sunroom', name: '阳光花房', emoji: '🌿', group: 'indoor', desc: '玻璃花房、像素浇花、抹茶下午茶桌' },
+  { id: 'arcade', name: '像素游艺厅', emoji: '🕹️', group: 'indoor', desc: '可漫步实体像素游艺厅：16台微缩街机、赛车座舱、弹珠台、酒馆牌桌、桌游雅座与刷题黑板桌，点击即玩全部27款游戏！' },
   { id: 'dungeon', name: '福瑞的地牢冒险', emoji: '🐾', group: 'underground', desc: '5大职业随机肉鸽地牢：宝箱开神器、10上限召唤大军、绒锋跑酷试炼与深渊 Boss 战！' },
   { id: 'dorm', name: '躺平发育·猛鬼宿舍', emoji: '🌙', group: 'underground', desc: '反向塔防生存游戏：抢宿舍关门躺平赚金币，升床升门建炮台游戏机，抵御暗影猎梦者！' },
 ];

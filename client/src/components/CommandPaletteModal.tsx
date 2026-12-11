@@ -127,6 +127,10 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
     badge: '室内',
     keywords: 'sunroom greenhouse flower tea matcha 阳光 花房 玻璃房 花 浇花 育种 抹茶 下午茶 室内',
   },
+  arcade: {
+    badge: '室内',
+    keywords: 'arcade hall cabinet pinball racer leetcode demidovich 游艺厅 街机厅 像素游艺厅 电玩城 赛车 弹珠 牌桌 桌游 力扣 室内',
+  },
   dungeon: {
     badge: '地下',
     keywords: 'dungeon roguelike boss hollow adventure 地牢 肉鸽 冒险 刷怪 召唤 绒锋试炼 职业 地下城 战斗',

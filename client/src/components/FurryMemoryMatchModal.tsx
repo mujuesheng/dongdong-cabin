@@ -14,6 +14,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryMemoryMatchModalProps {
   open: boolean;
@@ -574,6 +575,30 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   const feedbackTimerRef = useRef<number | null>(null);
   const matchPulseTimerRef = useRef<number | null>(null);
   const feedbackSeqRef = useRef(0);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
+  const cardElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  const emitCardBurst = useCallback(
+    (
+      uid: string,
+      color: string,
+      opts: { count?: number; speed?: number; kind?: 'petal' | 'goldCoin' | 'ember' | 'starGlint'; withPaw?: boolean }
+    ) => {
+      const el = cardElsRef.current.get(uid);
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        koiRef.current?.burstAtClientPoint(
+          rect.left + rect.width * 0.5,
+          rect.top + rect.height * 0.5,
+          color,
+          opts
+        );
+      } else {
+        koiRef.current?.burst(0.38, 0.54, color, opts);
+      }
+    },
+    []
+  );
 
   const clearPendingTimers = useCallback(() => {
     if (mismatchTimerRef.current !== null) {
@@ -689,6 +714,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     setPeekCharges((c) => Math.max(0, c - 1));
     setIsPeeking(true);
     setPeekMsLeft(PEEK_DURATION_MS);
+    koiRef.current?.electricHit(0.38, 0.54, '#38bdf8', 10);
     showFeedback('👁️', '星光透视发动！', '全牌显形 1.5 秒，快记下配对位置', 'cyan');
 
     const startedAt = Date.now();
@@ -798,6 +824,28 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         setMatchedPairs(nextMatchedPairs);
         setSelectedUids([]);
 
+        // Koi-fish micro-pixel match bursts at both matched cards
+        emitCardBurst(firstUid, target.theme.accent, {
+          kind: 'petal',
+          count: 14,
+          speed: 125,
+          withPaw: true,
+        });
+        emitCardBurst(cardUid, target.theme.accent, {
+          kind: 'petal',
+          count: 14,
+          speed: 125,
+          withPaw: true,
+        });
+        if (nextStreak >= 2) {
+          emitCardBurst(cardUid, '#facc15', {
+            kind: 'goldCoin',
+            count: Math.min(20, 10 + nextStreak * 2),
+            speed: 150,
+            withPaw: true,
+          });
+        }
+
         const updatedDeck = flippedCards.map((c) =>
           c.uid === firstUid || c.uid === cardUid
             ? { ...c, flipped: true, matched: true, justMatched: true }
@@ -817,6 +865,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           // BOARD CLEARED!
           soundEngine.playSecretUnlock();
           setStatus('won');
+          koiRef.current?.victoryShower(0.32, 0.72, 28);
+          koiRef.current?.victoryShower(0.55, 0.68, 32);
 
           const stars = computeStarRating(difficulty, nextMoves, elapsedSec);
           const baseCoins = difficulty.baseReward;
@@ -895,6 +945,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         setMismatchUids([firstUid, cardUid]);
         setIsBusy(true);
         soundEngine.playHit();
+        emitCardBurst(firstUid, '#94a3b8', { kind: 'ember', count: 6, speed: 68 });
+        emitCardBurst(cardUid, '#94a3b8', { kind: 'ember', count: 6, speed: 68 });
 
         mismatchTimerRef.current = window.setTimeout(() => {
           setCards((prev) =>
@@ -922,6 +974,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       matchedPairs,
       difficulty,
       elapsedSec,
+      emitCardBurst,
       showFeedback,
     ]
   );
@@ -1064,6 +1117,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         aria-label="福瑞像素记忆翻牌大挑战"
         className="relative w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-[#23152a] via-[#181326] to-[#121a2a] text-amber-50 shadow-2xl"
       >
+        <KoiParticleOverlay ref={koiRef} />
         {/* Floating Combo / Skill Toast */}
         {feedback && (
           <div
@@ -1226,6 +1280,13 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                 return (
                   <button
                     key={card.uid}
+                    ref={(el) => {
+                      if (el) {
+                        cardElsRef.current.set(card.uid, el);
+                      } else {
+                        cardElsRef.current.delete(card.uid);
+                      }
+                    }}
                     type="button"
                     disabled={card.matched || isBusy || isPeeking || status === 'won'}
                     onClick={() => handleCardClick(card.uid)}

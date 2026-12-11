@@ -16,6 +16,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface Furry2048ModalProps {
   open: boolean;
@@ -464,6 +465,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   const nextToastIdRef = useRef<number>(1);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const koiRef = useRef<KoiOverlayHandle | null>(null);
+  const boardRef = useRef<HTMLDivElement | null>(null);
 
   const allocTileId = useCallback(() => {
     const id = nextTileIdRef.current;
@@ -708,6 +711,57 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         setLastScoreGain({ id: nextMoves, amount: result.scoreGain });
       }
 
+      // Koi-fish micro-pixel merge bursts scaled by merged tile tier
+      const mergedTiles = result.tiles.filter((t) => t.isMerged);
+      if (mergedTiles.length > 0 && koiRef.current) {
+        const boardRect = boardRef.current?.getBoundingClientRect() ?? null;
+        for (const tile of mergedTiles) {
+          const meta = getTierMeta(tile.value);
+          const emitTierBurst = (
+            color: string,
+            opts: { count: number; speed: number; kind: 'starGlint' | 'crystalShard' | 'goldCoin'; withPaw?: boolean }
+          ) => {
+            if (boardRect) {
+              const cx = boardRect.left + ((tile.col + 0.5) / GRID_SIZE) * boardRect.width;
+              const cy = boardRect.top + ((tile.row + 0.5) / GRID_SIZE) * boardRect.height;
+              koiRef.current?.burstAtClientPoint(cx, cy, color, opts);
+            } else {
+              const nx = 0.16 + ((tile.col + 0.5) / GRID_SIZE) * 0.44;
+              const ny = 0.24 + ((tile.row + 0.5) / GRID_SIZE) * 0.56;
+              koiRef.current?.burst(nx, ny, color, opts);
+            }
+          };
+
+          if (tile.value <= 16) {
+            emitTierBurst(tile.value === 16 ? '#f472b6' : '#f59e0b', {
+              kind: 'starGlint',
+              count: tile.value >= 8 ? 11 : 8,
+              speed: 100,
+            });
+          } else if (tile.value <= 256) {
+            emitTierBurst(meta.codexAccent, {
+              kind: 'crystalShard',
+              count: tile.value >= 128 ? 18 : 14,
+              speed: tile.value >= 128 ? 145 : 125,
+              withPaw: true,
+            });
+          } else {
+            emitTierBurst('#facc15', {
+              kind: 'goldCoin',
+              count: 14,
+              speed: 155,
+              withPaw: true,
+            });
+            emitTierBurst(meta.codexAccent, {
+              kind: 'crystalShard',
+              count: 18,
+              speed: 170,
+              withPaw: true,
+            });
+          }
+        }
+      }
+
       // Milestone Honey Coin rewards (first time reaching each milestone in this run)
       const newlyClaimedMilestones: number[] = [];
       let milestoneCoinsTotal = 0;
@@ -750,11 +804,24 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         newlyWon2048 = true;
         setReached2048InRun(true);
         setShowVictoryOverlay(true);
+        koiRef.current?.victoryShower(0.5, 0.72, 34);
+        koiRef.current?.victoryShower(0.28, 0.75, 22);
+        koiRef.current?.victoryShower(0.72, 0.75, 22);
       }
       if (!cur.reached4096InRun && uniqueMerged.some((v) => v >= 4096)) {
         setReached4096InRun(true);
         soundEngine.playSecretUnlock();
         pushToast('👑', '无尽巅峰 · 万兽之王诞生！', 0, 'violet');
+        koiRef.current?.victoryShower(0.5, 0.72, 34);
+      }
+      // New high-score milestone shower (once per run when crossing previous personal best)
+      if (
+        !newlyWon2048 &&
+        cur.saveData.bestScore > 0 &&
+        cur.score <= cur.saveData.bestScore &&
+        nextScore > cur.saveData.bestScore
+      ) {
+        koiRef.current?.victoryShower(0.5, 0.72, 34);
       }
 
       // Persist best score & discovered tiers
@@ -913,6 +980,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         aria-label="福瑞萌宠 2048 进化合成"
         className="relative w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-[#241712] via-[#1c1324] to-[#171120] text-amber-50 shadow-2xl"
       >
+        <KoiParticleOverlay ref={koiRef} />
         {/* Floating Milestone / Coin Reward Toasts */}
         {toasts.length > 0 && (
           <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 w-full max-w-sm px-3">
@@ -1108,7 +1176,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
               }}
             >
               {/* Inner relative container for pixel-aligned background slots & animated tiles */}
-              <div className="relative w-full h-full">
+              <div ref={boardRef} className="relative w-full h-full">
                 {/* 16 Recessed Wooden Slots */}
                 <div className="grid grid-cols-4 grid-rows-4 w-full h-full">
                   {Array.from({ length: GRID_SIZE * GRID_SIZE }).map((_, idx) => (

@@ -2,17 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
-  CloudRain,
   DoorOpen,
-  KeyRound,
   Map as MapIcon,
   Menu,
   Music,
-  PawPrint,
-  Sparkles,
-  Sun,
-  Sunset,
-  Trophy,
   VolumeX,
   X,
 } from 'lucide-react';
@@ -1703,10 +1696,10 @@ export function PixelOutdoorWorld({
         </div>
       </div>
 
-      {/* ========== MOBILE "更多功能" DRAWER (< 768px) ========== */}
+      {/* ========== UNIFIED "更多功能" DRAWER (Mobile Bottom Sheet + Desktop Top-Right Popover) ========== */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:items-start md:justify-end md:bg-black/25 md:pt-16 md:pr-4 md:backdrop-blur-[1px]"
           onClick={() => setMobileMenuOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -1990,8 +1983,8 @@ export function PixelOutdoorWorld({
         </div>
       )}
 
-      {/* ========== DESKTOP TOP-LEFT STARDEW WORLD HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1 rounded-xl px-2 py-1.5 md:flex">
+      {/* ========== DESKTOP COMPACT TOP-LEFT STARDEW WORLD HUD (>= 768px) ========== */}
+      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
         <button
           type="button"
           onClick={() => {
@@ -2011,7 +2004,7 @@ export function PixelOutdoorWorld({
               soundEngine.playClick();
               onOpenArcade();
             }}
-            title="打开东东福瑞像素游艺厅（25款完整内置游戏：地牢/躺平发育/3D跑酷/6室机关密室解谜/霓虹弹珠台/OutRun赛车/泡泡龙/21点/计科100题刷题/大富翁/麻将/音游/2D光追吃豆人等）"
+            title="打开东东福瑞像素游艺厅（26款完整内置游戏含吉米多维奇LaTeX刷题）"
             className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
           >
             <span>🕹️</span>
@@ -2019,60 +2012,10 @@ export function PixelOutdoorWorld({
           </button>
         )}
 
-        {onOpenTrophyHall && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenTrophyHall();
-            }}
-            title="打开东东小镇全站成就殿堂（45项全球成就·领取蜜罐币赏金）"
-            className="stardew-btn relative inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
-          >
-            <Trophy className="h-3.5 w-3.5 text-amber-700" />
-            <span className="hidden sm:inline">成就</span>
-            {unclaimedAchievements > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow">
-                {unclaimedAchievements}
-              </span>
-            )}
-          </button>
-        )}
-
-        {onOpenTreasureHunt && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenTreasureHunt();
-            }}
-            title="第二章多场景联动解谜：星穹秘宝四地藏宝图（+120🍯大奖）"
-            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
-          >
-            <span>🗺️</span>
-            <span className="hidden 2xl:inline">秘宝</span>
-          </button>
-        )}
-
-        {onOpenPassport && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenPassport();
-            }}
-            title={`冒险者护照（当前称号：${equippedTitleLabel || '绒谷初访者'}）· 6维雷达图 + 12款可装备称号`}
-            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
-          >
-            <span>🪪</span>
-            <span className="hidden max-w-[104px] truncate 2xl:inline">{equippedTitleLabel || '护照'}</span>
-          </button>
-        )}
-
         <span className="px-1 text-xs font-black whitespace-nowrap text-[#451a03]">{ZONE_LABELS[zone]}</span>
 
         <span
-          title="全镇通用蜜罐币（钓鱼/种菜/温泉/游艺厅/躺平发育通用）"
+          title={`全镇通用蜜罐币 · 当前称号：${equippedTitleLabel || '绒谷初访者'}`}
           className="inline-flex items-center gap-1 rounded-md border border-[#b98344] bg-[#fff7dc] px-1.5 py-0.5 text-[11px] font-black whitespace-nowrap text-[#7c3e0a]"
         >
           🍯 {honeyCoins}
@@ -2085,124 +2028,15 @@ export function PixelOutdoorWorld({
               soundEngine.playClick();
               onChangeZone('yard');
             }}
-            className="stardew-btn hidden items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-black whitespace-nowrap lg:inline-flex"
+            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-black whitespace-nowrap"
           >
             回小屋
           </button>
         )}
       </div>
 
-      {/* ========== DESKTOP TOP-RIGHT STARDEW CONTROLS HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1 rounded-xl px-2 py-1.5 md:flex">
-        {onOpenDailyFortune && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenDailyFortune();
-            }}
-            title="每日像素签筒与幸运大转盘（免费签到领蜜罐币！）"
-            className="stardew-btn relative flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            <span>🎋</span>
-            {dailyFortuneReady && (
-              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-[#fffbeb] bg-amber-500 shadow animate-pulse" />
-            )}
-          </button>
-        )}
-
-        {onOpen3DViewer && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpen3DViewer('avatar');
-            }}
-            title="打开 Three.js 3D 福瑞角色与扭蛋手办旋转展柜"
-            className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
-          >
-            <span>🧊</span>
-            <span className="hidden 2xl:inline">3D展柜</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onOpenStudio('character');
-          }}
-          title="角色换装、256×256 像素头像导出与随机盲盒造型"
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-amber-700" />
-          <span className="hidden sm:inline">换装</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playCatMeow();
-            if (onOpenPetCare) {
-              onOpenPetCare();
-            } else {
-              onOpenStudio('pet');
-            }
-          }}
-          title="萌宠亲密度养成与装扮小屋（喂零食/梳毛/换装）"
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
-        >
-          <PawPrint className="h-4 w-4 text-orange-700" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onCycleSky();
-          }}
-          title={`切换天气（当前：${weatherName}）`}
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
-        >
-          {skyMode === 'day' ? (
-            <Sun className="h-4 w-4 text-amber-600" />
-          ) : skyMode === 'sunset' ? (
-            <Sunset className="h-4 w-4 text-orange-600" />
-          ) : (
-            <CloudRain className="h-4 w-4 text-indigo-700" />
-          )}
-          <span className="hidden 2xl:inline">{weatherName}</span>
-        </button>
-
-        {onTakePhoto && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSecretUnlock();
-              const snap = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
-              onTakePhoto(snap, ZONE_LABELS[zone]);
-            }}
-            title="像素拍立得留念相机（一键抓拍当前画面 + 4款相框 + 四季印章联动 + 小镇相册）"
-            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            📸
-          </button>
-        )}
-
-        {onOpenMusicBox && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenMusicBox();
-            }}
-            title="打开东东像素八音盒作曲工坊（16步多轨编曲·钢琴/八音盒/古筝/8-bit）"
-            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            🎹
-          </button>
-        )}
-
+      {/* ========== DESKTOP COLLAPSIBLE TOP-RIGHT STARDEW HUD (>= 768px) ========== */}
+      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
         <button
           type="button"
           onClick={() => {
@@ -2215,56 +2049,32 @@ export function PixelOutdoorWorld({
             }
           }}
           title={`黑胶点唱机与调音台：${bgmStatus.title}（${bgmStatus.instruments} · ${bgmStatus.skyLabel}）`}
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
+          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
         >
           {!bgmStatus.muted ? (
             <Music className="h-3.5 w-3.5 text-emerald-700" />
           ) : (
             <VolumeX className="h-3.5 w-3.5 opacity-70" />
           )}
-          <span className="hidden max-w-[92px] truncate 2xl:inline">
-            {bgmStatus.muted ? '静音' : bgmStatus.title || '点唱机'}
-          </span>
         </button>
-
-        {onOpenGuestbook && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenGuestbook();
-            }}
-            title="东东小屋·像素明信片访客留言板"
-            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            📮
-          </button>
-        )}
-
-        {onOpenGuide && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenGuide();
-            }}
-            title="东东小镇·漫游百科指南与全站快捷导航"
-            className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg text-sm"
-          >
-            📖
-          </button>
-        )}
 
         <button
           type="button"
           onClick={() => {
             soundEngine.playClick();
-            navigate('/admin');
+            setMobileMenuOpen((v) => !v);
           }}
-          title="屋主后台"
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
+          aria-expanded={mobileMenuOpen}
+          title="展开或收起全部小镇功能（成就/签筒/换装/萌宠/天气/拍立得/八音盒/留言板等）"
+          className="stardew-btn relative inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-black"
         >
-          <KeyRound className="h-4 w-4 text-amber-900" />
+          {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
+          <span>{mobileMenuOpen ? '收起菜单' : '更多功能'}</span>
+          {hasMobileBadge && !mobileMenuOpen && (
+            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#fef08a] bg-rose-600 px-1 text-[9px] font-black text-white shadow animate-pulse">
+              {unclaimedAchievements > 0 ? unclaimedAchievements : '!'}
+            </span>
+          )}
         </button>
       </div>
 

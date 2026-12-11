@@ -15,7 +15,8 @@ export type PetEmoteZone =
   | 'market'
   | 'living'
   | 'loft'
-  | 'sunroom';
+  | 'sunroom'
+  | 'arcade';
 
 const ZONE_EMOTES: Record<PetEmoteZone, readonly string[]> = {
   pond: ['🐟 鱼儿咬钩啦!', '💧 涟漪好好玩~', '🎣 钓条金鲤鱼!'],
@@ -27,6 +28,7 @@ const ZONE_EMOTES: Record<PetEmoteZone, readonly string[]> = {
   living: ['🔥 烤火真暖和~', '📚 一起看笔记!', '🎵 跟着音乐摇摆~'],
   loft: ['🎮 带我一起玩!', '🏆 奖杯闪闪发光!', '🌙 404门好神秘...'],
   sunroom: ['🌺 花朵全开啦!', '🍵 下午茶时间~', '☀️ 阳光好舒服!'],
+  arcade: ['🕹️ 我也要投币玩!', '🏎️ 赛车冲鸭冲鸭!', '💻 主人刷题加油~'],
 };
 
 const SKY_EMOTES: Record<SkyMode, readonly string[]> = {
