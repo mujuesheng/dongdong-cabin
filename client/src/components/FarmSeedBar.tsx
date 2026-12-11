@@ -35,7 +35,7 @@ export function FarmSeedBar({
 
   return (
     <div
-      className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 z-20 w-[calc(100vw-1rem)] max-w-max -translate-x-1/2 px-0.5 md:bottom-11 md:w-max md:max-w-[96vw] md:px-1"
+      className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 z-20 w-[calc(100vw-1rem)] max-w-max -translate-x-1/2 px-0.5 md:bottom-2.5 md:w-max md:max-w-[96vw] md:px-1"
       aria-label="像素农场种子与洒水器工具栏"
     >
       <div className="stardew-wood no-scrollbar flex items-center gap-1 overflow-x-auto rounded-2xl px-2 py-1.5 shadow-xl">

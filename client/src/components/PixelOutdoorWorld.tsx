@@ -1156,7 +1156,7 @@ export function PixelOutdoorWorld({
         ref={stageScrollRef}
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
-        <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
+        <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-[#593318]/75 md:shadow-[0_0_32px_rgba(0,0,0,0.65)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
         <canvas
           ref={canvasRef}
           width={HIRES_W}
@@ -1673,10 +1673,126 @@ export function PixelOutdoorWorld({
           )}
 
         </svg>
+
+        {/* ========== STAGE-ANCHORED WOODEN ROAD SIGNPOSTS (Tablets, Landscape & Desktop: 100% planted on meadow grass, NEVER poking into black letterbox borders!) ========== */}
+        {!dialogue && leftZone && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onChangeZone(leftZone);
+            }}
+            title={`前往左侧区域：${ZONE_LABELS[leftZone]}`}
+            className="group absolute bottom-[3%] left-[1.1%] z-10 hidden w-[11.5%] min-w-[78px] max-w-[132px] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:block [@media(orientation:landscape)]:block"
+          >
+            <svg
+              viewBox="0 0 136 68"
+              shapeRendering="crispEdges"
+              className="block h-auto w-full drop-shadow-[0_3px_0_rgba(35,18,8,0.45)]"
+            >
+              {/* Planted wooden post & seasonal base tuft */}
+              <rect x="64" y="34" width="12" height="30" fill="#2b160a" />
+              <rect x="66" y="34" width="8" height="28" fill="#7c4a26" />
+              <rect x="66" y="34" width="2" height="28" fill="#a4693b" />
+              <rect x="72" y="34" width="2" height="28" fill="#593318" />
+              <rect x="56" y="60" width="28" height="4" fill={season === 'winter' ? '#cbd5e1' : season === 'autumn' ? '#b45309' : season === 'spring' ? '#16a34a' : '#15803d'} />
+              <rect x="58" y="58" width="6" height="4" fill={season === 'winter' ? '#f1f5f9' : season === 'autumn' ? '#d97706' : season === 'spring' ? '#4ade80' : '#22c55e'} />
+              <rect x="74" y="58" width="8" height="4" fill={season === 'winter' ? '#e2e8f0' : season === 'autumn' ? '#ea580c' : season === 'spring' ? '#f9a8d4' : '#22c55e'} />
+              <rect x="62" y="56" width="4" height="4" fill={season === 'winter' ? '#ffffff' : season === 'autumn' ? '#f59e0b' : season === 'spring' ? '#fbcfe8' : '#4ade80'} />
+              <rect x="76" y="56" width="4" height="4" fill={season === 'winter' ? '#ffffff' : season === 'autumn' ? '#dc2626' : '#4ade80'} />
+              {/* Pointed-left wooden arrow board */}
+              <polygon points="18,4 132,4 132,36 18,36 4,20" fill="#2b160a" />
+              <polygon points="20,6 130,6 130,34 20,34 8,20" fill="#9a5e2f" />
+              <polygon points="20,6 130,6 130,9 20,9 11,18" fill="#cfa06b" />
+              <polygon points="20,31 130,31 130,34 20,34 11,22" fill="#6b3e1d" />
+              {season === 'winter' && (
+                <>
+                  <rect x="18" y="3" width="114" height="4" fill="#f8fafc" />
+                  <rect x="24" y="7" width="22" height="2" fill="#e2e8f0" />
+                  <rect x="82" y="7" width="32" height="2" fill="#e2e8f0" />
+                </>
+              )}
+              {/* Warm parchment inset plaque */}
+              <polygon points="22,10 126,10 126,30 22,30 13,20" fill="#fef3c7" />
+              <rect x="22" y="10" width="104" height="2" fill="#ffffff" />
+              {/* Tiny iron nail rivets */}
+              <rect x="120" y="13" width="3" height="3" fill="#593318" />
+              <rect x="120" y="24" width="3" height="3" fill="#593318" />
+              <text
+                x="73"
+                y="24"
+                textAnchor="middle"
+                fontSize="13.5"
+                fontWeight="bold"
+                fill="#451a03"
+                style={{ fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif' }}
+              >
+                ← {ZONE_SHORT_NAMES[leftZone]}
+              </text>
+            </svg>
+          </button>
+        )}
+        {!dialogue && rightZone && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onChangeZone(rightZone);
+            }}
+            title={`前往右侧区域：${ZONE_LABELS[rightZone]}`}
+            className="group absolute right-[1.1%] bottom-[3%] z-10 hidden w-[11.5%] min-w-[78px] max-w-[132px] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:block [@media(orientation:landscape)]:block"
+          >
+            <svg
+              viewBox="0 0 136 68"
+              shapeRendering="crispEdges"
+              className="block h-auto w-full drop-shadow-[0_3px_0_rgba(35,18,8,0.45)]"
+            >
+              {/* Planted wooden post & seasonal base tuft */}
+              <rect x="60" y="34" width="12" height="30" fill="#2b160a" />
+              <rect x="62" y="34" width="8" height="28" fill="#7c4a26" />
+              <rect x="62" y="34" width="2" height="28" fill="#a4693b" />
+              <rect x="68" y="34" width="2" height="28" fill="#593318" />
+              <rect x="52" y="60" width="28" height="4" fill={season === 'winter' ? '#cbd5e1' : season === 'autumn' ? '#b45309' : season === 'spring' ? '#16a34a' : '#15803d'} />
+              <rect x="54" y="58" width="8" height="4" fill={season === 'winter' ? '#f1f5f9' : season === 'autumn' ? '#d97706' : season === 'spring' ? '#4ade80' : '#22c55e'} />
+              <rect x="70" y="58" width="6" height="4" fill={season === 'winter' ? '#e2e8f0' : season === 'autumn' ? '#ea580c' : season === 'spring' ? '#f9a8d4' : '#22c55e'} />
+              <rect x="56" y="56" width="4" height="4" fill={season === 'winter' ? '#ffffff' : season === 'autumn' ? '#f59e0b' : season === 'spring' ? '#fbcfe8' : '#4ade80'} />
+              <rect x="70" y="56" width="4" height="4" fill={season === 'winter' ? '#ffffff' : season === 'autumn' ? '#dc2626' : '#4ade80'} />
+              {/* Pointed-right wooden arrow board */}
+              <polygon points="4,4 118,4 132,20 118,36 4,36" fill="#2b160a" />
+              <polygon points="6,6 116,6 128,20 116,34 6,34" fill="#9a5e2f" />
+              <polygon points="6,6 116,6 125,18 116,9 6,9" fill="#cfa06b" />
+              <polygon points="6,31 116,31 125,22 116,34 6,34" fill="#6b3e1d" />
+              {season === 'winter' && (
+                <>
+                  <rect x="4" y="3" width="114" height="4" fill="#f8fafc" />
+                  <rect x="14" y="7" width="28" height="2" fill="#e2e8f0" />
+                  <rect x="76" y="7" width="24" height="2" fill="#e2e8f0" />
+                </>
+              )}
+              {/* Warm parchment inset plaque */}
+              <polygon points="10,10 114,10 123,20 114,30 10,30" fill="#fef3c7" />
+              <rect x="10" y="10" width="104" height="2" fill="#ffffff" />
+              {/* Tiny iron nail rivets */}
+              <rect x="13" y="13" width="3" height="3" fill="#593318" />
+              <rect x="13" y="24" width="3" height="3" fill="#593318" />
+              <text
+                x="63"
+                y="24"
+                textAnchor="middle"
+                fontSize="13.5"
+                fontWeight="bold"
+                fill="#451a03"
+                style={{ fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif' }}
+              >
+                {ZONE_SHORT_NAMES[rightZone]} →
+              </text>
+            </svg>
+          </button>
+        )}
         </div>
       </div>
 
-      {/* ========== VIEWPORT-SAFE STARDEW WOODEN ROAD SIGNPOSTS (Zero Edge Clipping on Mobile & Desktop) ========== */}
+      {/* ========== PORTRAIT-PHONE-ONLY FIXED ROAD SIGNPOSTS (Full-height panoramic scroll on narrow phones, hidden on tablets/landscape/desktop) ========== */}
       {!dialogue && leftZone && (
         <button
           type="button"
@@ -1685,18 +1801,18 @@ export function PixelOutdoorWorld({
             onChangeZone(leftZone);
           }}
           title={`前往左侧区域：${ZONE_LABELS[leftZone]}`}
-          className={`group fixed left-2 z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 sm:left-3 ${
+          className={`group fixed left-2 z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
             zone === 'farm'
-              ? 'bottom-[calc(8.4rem+env(safe-area-inset-bottom))] md:bottom-[12%]'
-              : 'bottom-[calc(4.3rem+env(safe-area-inset-bottom))] md:bottom-[8.5%]'
+              ? 'bottom-[calc(8.4rem+env(safe-area-inset-bottom))]'
+              : 'bottom-[calc(4.3rem+env(safe-area-inset-bottom))]'
           }`}
         >
           <svg
-            width="132"
-            height="66"
+            width="92"
+            height="46"
             viewBox="0 0 136 68"
             shapeRendering="crispEdges"
-            className="block h-[46px] w-[92px] drop-shadow-[0_3px_0_rgba(35,18,8,0.45)] sm:h-[66px] sm:w-[132px]"
+            className="block h-[46px] w-[92px] drop-shadow-[0_3px_0_rgba(35,18,8,0.45)]"
           >
             {/* Planted wooden post & seasonal base tuft */}
             <rect x="64" y="34" width="12" height="30" fill="#2b160a" />
@@ -1748,18 +1864,18 @@ export function PixelOutdoorWorld({
             onChangeZone(rightZone);
           }}
           title={`前往右侧区域：${ZONE_LABELS[rightZone]}`}
-          className={`group fixed right-2 z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 sm:right-3 ${
+          className={`group fixed right-2 z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
             zone === 'farm'
-              ? 'bottom-[calc(8.4rem+env(safe-area-inset-bottom))] md:bottom-[12%]'
-              : 'bottom-[calc(4.3rem+env(safe-area-inset-bottom))] md:bottom-[8.5%]'
+              ? 'bottom-[calc(8.4rem+env(safe-area-inset-bottom))]'
+              : 'bottom-[calc(4.3rem+env(safe-area-inset-bottom))]'
           }`}
         >
           <svg
-            width="132"
-            height="66"
+            width="92"
+            height="46"
             viewBox="0 0 136 68"
             shapeRendering="crispEdges"
-            className="block h-[46px] w-[92px] drop-shadow-[0_3px_0_rgba(35,18,8,0.45)] sm:h-[66px] sm:w-[132px]"
+            className="block h-[46px] w-[92px] drop-shadow-[0_3px_0_rgba(35,18,8,0.45)]"
           >
             {/* Planted wooden post & seasonal base tuft */}
             <rect x="60" y="34" width="12" height="30" fill="#2b160a" />
@@ -2318,7 +2434,7 @@ export function PixelOutdoorWorld({
       </div>
 
       {!dialogue && zone !== 'farm' && (
-        <div className="pointer-events-none fixed bottom-3 left-4 z-10 hidden rounded-lg border border-[#593318]/60 bg-[#fdf2d0]/85 px-2.5 py-1 text-[11px] font-bold text-[#451a03] shadow-sm md:block">
+        <div className="pointer-events-none fixed bottom-3 left-4 z-10 hidden rounded-lg border border-[#593318]/60 bg-[#fdf2d0]/85 px-2.5 py-1 text-[11px] font-bold text-[#451a03] shadow-sm xl:block">
           WASD 散步 · <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">E</span> 场景互动 ·{' '}
           <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">1–5</span> 表情 · 点天空放烟花 ·{' '}
           <span className="rounded bg-[#593318]/15 px-1 font-mono font-black">Ctrl+K</span> 传送
@@ -2367,7 +2483,7 @@ export function PixelOutdoorWorld({
       {!dialogue && (
         <div
           className={`fixed right-4 z-20 hidden items-center gap-1.5 md:flex ${
-            zone === 'farm' ? 'bottom-16 xl:bottom-3' : 'bottom-3'
+            zone === 'farm' ? 'bottom-[4.35rem] xl:bottom-3' : 'bottom-3'
           }`}
         >
           <div className="relative">

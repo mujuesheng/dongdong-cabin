@@ -634,7 +634,7 @@ export function PixelArcadeHall({
   const indoorTabs: readonly [WorldZone, string][] = [
     ['living', '🛋️ 客厅'],
     ['loft', '🎮 阁楼'],
-    ['sunroom', '🌿 花房'],
+    ['sunroom', '🔭 展馆'],
     ['arcade', '🕹️ 游艺厅'],
   ];
 
@@ -643,11 +643,10 @@ export function PixelArcadeHall({
       {/* Shared 16:9 Stage: panoramic horizontal touch-pan on portrait phones, crisp uncropped 16:9 fit on >= md so all 18 models & labels align 1:1 */}
       <div
         ref={stageScrollRef}
-        className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden"
+        className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
         <div
-          className="relative aspect-video h-full shrink-0 md:h-auto md:w-full"
-          style={{ maxHeight: '100%', maxWidth: 'calc(100dvh * 16 / 9)' }}
+          className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-indigo-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]"
         >
           <canvas
             ref={canvasRef}
@@ -1210,7 +1209,7 @@ export function PixelArcadeHall({
       )}
 
       {/* Desktop Bottom-Left Control Hint */}
-      <div className="pointer-events-none fixed bottom-3 left-4 z-20 hidden rounded-lg border border-amber-400/50 bg-[#140e28]/88 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow-sm md:block">
+      <div className="pointer-events-none fixed bottom-3 left-4 z-20 hidden rounded-lg border border-amber-400/50 bg-[#140e28]/88 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow-sm xl:block">
         WASD / 点击散步 · 点击任意街机 / 赛车 / 牌桌 / 刷题台直接开玩 ·{' '}
         <span className="rounded bg-amber-400/20 px-1 font-mono font-black text-amber-200">E</span> 互动 ·{' '}
         <span className="rounded bg-amber-400/20 px-1 font-mono font-black text-amber-200">Ctrl+K</span> 传送
