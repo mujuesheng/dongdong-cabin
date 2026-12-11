@@ -165,11 +165,12 @@ const LIVING_BOXES: HotspotBox[] = [
 ];
 
 const LOFT_BOXES: HotspotBox[] = [
-  { id: 'toLiving', label: '🪜 回一楼客厅', x: 36, y: 80, w: 74, h: 120, tx: 73, ty: 60, walkX: 80, walkY: 236 },
-  { id: 'games', label: '🎮 复古游戏机', x: 146, y: 82, w: 162, h: 116, tx: 228, ty: 62, walkX: 228, walkY: 236 },
+  { id: 'toLiving', label: '🪜 回一楼客厅', x: 36, y: 82, w: 74, h: 118, tx: 73, ty: 60, walkX: 80, walkY: 236 },
+  { id: 'toArcade', label: '🕹️ 像素游艺厅入口', x: 140, y: 74, w: 72, h: 130, tx: 176, ty: 56, walkX: 176, walkY: 236 },
+  { id: 'games', label: '🎮 复古游戏机', x: 218, y: 100, w: 88, h: 98, tx: 262, ty: 84, walkX: 262, walkY: 236 },
   { id: 'telescope', label: '🔭 观星望远镜', x: 344, y: 40, w: 96, h: 158, tx: 392, ty: 94, walkX: 388, walkY: 236 },
-  { id: 'trophyCase', label: '🏆 探索成就柜', x: 442, y: 82, w: 86, h: 116, tx: 485, ty: 62, walkX: 482, walkY: 238 },
-  { id: 'toDorm', label: '🚪 404 诡异宿舍 · 躺平发育', x: 532, y: 78, w: 66, h: 122, tx: 530, ty: 52, walkX: 544, walkY: 238 },
+  { id: 'trophyCase', label: '🏆 探索成就柜', x: 444, y: 84, w: 82, h: 112, tx: 485, ty: 64, walkX: 482, walkY: 238 },
+  { id: 'toDorm', label: '🚪 404 诡异宿舍 · 躺平发育', x: 532, y: 80, w: 66, h: 120, tx: 565, ty: 58, walkX: 544, walkY: 238 },
 ];
 
 const SUNROOM_BOXES: HotspotBox[] = [
@@ -386,6 +387,10 @@ export function PixelRoomInterior({
       case 'toDorm':
         soundEngine.playDoorOpen();
         onChangeZone('dorm');
+        break;
+      case 'toArcade':
+        soundEngine.playDoorOpen();
+        onChangeZone('arcade');
         break;
       case 'toLiving':
         soundEngine.playDoorOpen();
@@ -1191,9 +1196,16 @@ export function PixelRoomInterior({
               const clampedX = Math.max(boxW / 2 + 10, Math.min(630 - boxW / 2, tag.tx));
               const pillY = Math.max(4, Math.min(344, tag.ty + 6));
               const isDorm = tag.id === 'toDorm';
+              const isArcadeDoor = tag.id === 'toArcade';
 
-              if (isDorm) {
-                const borderCol = isFocused ? '#f43f5e' : '#c084fc';
+              if (isDorm || isArcadeDoor) {
+                const borderCol = isArcadeDoor
+                  ? isFocused
+                    ? '#22d3ee'
+                    : '#c084fc'
+                  : isFocused
+                    ? '#f43f5e'
+                    : '#c084fc';
                 return (
                   <g
                     key={tag.id}
@@ -1220,7 +1232,7 @@ export function PixelRoomInterior({
                       width={boxW}
                       height={boxH}
                       rx="2.6"
-                      fill="#140624"
+                      fill={isArcadeDoor ? '#1a0b3b' : '#140624'}
                       fillOpacity="0.92"
                       stroke={borderCol}
                       strokeWidth={isFocused ? '1' : '0.65'}

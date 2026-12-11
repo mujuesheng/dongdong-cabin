@@ -1581,204 +1581,146 @@ export function drawHiResLoftScene(
   }
 
   // -------------------------------------------------------------------------
-  // 3B. Museum-Grade Upright Retro Arcade Cabinet (x=296..412, y=168..392)
+  // 3B. Koi-Density Glowing Neon "像素游艺厅" Entrance Archway (x=284..418, y=150..404)
   // -------------------------------------------------------------------------
   {
-    const ax = 296;
-    const ay = 168;
-    const aw = 116;
-    const ah = 224;
+    const ax = 284;
+    const ay = 150;
+    const aw = 134;
+    const ah = 254;
+    const neonPulse = 0.72 + 0.28 * Math.sin(timeMs / 360);
+    const chaseStep = Math.floor(timeMs / 160);
 
-    pRect(ctx, ax + 4, ay + ah - 2, aw, 8, '#090414', 0.32);
+    // Subtle warm neon carpet light spill onto Loft wood floor right in front of the archway
+    pRect(ctx, ax - 6, ay + ah - 4, aw + 12, 26, '#c084fc', 0.14 * neonPulse);
+    pRect(ctx, ax + 6, ay + ah - 2, aw - 12, 16, '#22d3ee', 0.12 * neonPulse);
 
-    // Main sculpted violet/indigo cabinet silhouette
-    bevelRect(ctx, ax, ay, aw, ah, '#4c1d95', '#160b2e');
-    // Left & right side cheeks with glowing neon cyan/magenta T-molding trim
-    const neonPulse = 0.72 + 0.28 * Math.sin(timeMs / 400);
-    rect(ctx, ax + 2, ay + 4, 5, ah - 8, '#2e1065');
-    rect(ctx, ax + aw - 7, ay + 4, 5, ah - 8, '#2e1065');
-    pRect(ctx, ax + 3, ay + 6, 2, ah - 12, '#f43f5e', neonPulse);
-    pRect(ctx, ax + aw - 5, ay + 6, 2, ah - 12, '#22d3ee', neonPulse);
+    // Velvet arcade welcome mat at doorway threshold (y=396..420)
+    bevelRect(ctx, ax + 16, ay + ah - 4, aw - 32, 22, '#581c87', '#1e0b36');
+    rect(ctx, ax + 20, ay + ah, aw - 40, 14, '#7e22ce');
+    rect(ctx, ax + 22, ay + ah + 2, aw - 44, 10, '#3b0764');
+    // Golden woven pixel stars on the welcome mat
+    drawSparkle4(ctx, ax + 34, ay + ah + 7, 2, '#facc15', '#fef9c3', 0.9);
+    drawSparkle4(ctx, ax + aw - 34, ay + ah + 7, 2, '#facc15', '#fef9c3', 0.9);
+    rect(ctx, ax + aw / 2 - 14, ay + ah + 5, 28, 4, '#f59e0b');
+    rect(ctx, ax + aw / 2 - 12, ay + ah + 6, 24, 2, '#fef08a');
 
-    // Illuminated pixel-art marquee header ("ARCADE")
-    bevelRect(ctx, ax + 8, ay + 8, aw - 16, 30, '#be123c', '#3b0722');
-    rect(ctx, ax + 11, ay + 11, aw - 22, 12, '#f43f5e');
-    rect(ctx, ax + 11, ay + 23, aw - 22, 12, '#fb7185');
-    // Checkered neon rim accents
-    for (let cx0 = ax + 12; cx0 < ax + aw - 14; cx0 += 8) {
-      rect(ctx, cx0, ay + 11, 4, 2, '#fef08a');
-      rect(ctx, cx0 + 4, ay + 33, 4, 2, '#22d3ee');
+    // Sculpted dark-walnut & obsidian-indigo entrance portal frame
+    bevelRect(ctx, ax, ay + 28, aw, ah - 28, '#3b1c6e', '#120724');
+    rect(ctx, ax + 4, ay + 32, 12, ah - 34, '#241046');
+    rect(ctx, ax + aw - 16, ay + 32, 12, ah - 34, '#241046');
+
+    // Dual vertical neon tube strips framing the doorway (magenta left, cyan right)
+    pRect(ctx, ax + 6, ay + 36, 6, ah - 42, '#f43f5e', 0.25 * neonPulse);
+    rect(ctx, ax + 8, ay + 38, 2, ah - 46, '#fb7185');
+    px(ctx, ax + 8, ay + 40, '#ffffff');
+    pRect(ctx, ax + aw - 12, ay + 36, 6, ah - 42, '#22d3ee', 0.25 * neonPulse);
+    rect(ctx, ax + aw - 10, ay + 38, 2, ah - 46, '#67e8f9');
+    px(ctx, ax + aw - 10, ay + 40, '#ffffff');
+
+    // Grand Overhead Glowing Marquee Crown ("🕹️ 游艺厅 · ARCADE")
+    bevelRect(ctx, ax - 8, ay, aw + 16, 42, '#4c1d95', '#16072d');
+    rect(ctx, ax - 4, ay + 4, aw + 8, 34, '#1b0d38');
+    rect(ctx, ax - 2, ay + 6, aw + 4, 30, '#2e1065');
+    // Chasing pixel marquee bulbs around the sign perimeter
+    const bulbPalette = ['#fef08a', '#38bdf8', '#f472b6', '#34d399'];
+    for (let i = 0; i < 12; i++) {
+      const bx = ax - 2 + i * 12;
+      const topCol = bulbPalette[(i + chaseStep) % bulbPalette.length];
+      const botCol = bulbPalette[(i + 2 + chaseStep) % bulbPalette.length];
+      rect(ctx, bx, ay + 3, 4, 3, topCol);
+      rect(ctx, bx, ay + 36, 4, 3, botCol);
     }
     ctx.save();
-    ctx.font = 'bold 16px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillText('★ ARCADE HALL ★', ax + aw / 2, ay + 14);
+    ctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
     ctx.fillStyle = '#3b0722';
-    ctx.fillText('ARCADE', ax + aw / 2 + 1, ay + 25);
+    ctx.fillText('游 艺 厅 入 口', ax + aw / 2 + 1, ay + 29);
     ctx.fillStyle = '#fef08a';
-    ctx.fillText('ARCADE', ax + aw / 2, ay + 24);
+    ctx.fillText('游 艺 厅 入 口', ax + aw / 2, ay + 28);
     ctx.restore();
 
-    // Recessed speaker grille vents
-    rect(ctx, ax + 12, ay + 41, aw - 24, 10, '#1e1b4b');
-    for (let gx = ax + 16; gx < ax + aw - 16; gx += 6) {
-      rect(ctx, gx, ay + 43, 3, 6, '#09090b');
-    }
+    // Recessed Open Portal Interior: peeking straight into the glowing starlight Pixel Arcade Hall!
+    const dx = ax + 18;
+    const dy = ay + 46;
+    const dw = aw - 36; // 98
+    const dh = ah - 50; // 204
+    bevelRect(ctx, dx - 2, dy - 2, dw + 4, dh + 4, '#0f0722', '#05020d');
+    rect(ctx, dx, dy, dw, dh, '#130c29');
 
-    // Curved CRT glass bezel & live animated mini pixel platformer game
-    const sx = ax + 12;
-    const sy = ay + 54;
-    const sw = aw - 24; // 92
-    const sh = 70;
-    // Soft stepped CRT phosphor light spill onto surrounding cabinet bezel
-    pRect(ctx, sx - 3, sy - 3, sw + 6, sh + 6, '#38bdf8', 0.14);
-    bevelRect(ctx, sx, sy, sw, sh, '#1e293b', '#09090b');
-    rect(ctx, sx + 4, sy + 4, sw - 8, sh - 8, '#090d24');
+    // Perspective Arcade Hall ceiling & neon wall stripe inside the doorway
+    rect(ctx, dx, dy, dw, 32, '#1f1238');
+    rect(ctx, dx + 6, dy + 28, dw - 12, 3, '#22d3ee');
+    rect(ctx, dx + 10, dy + 33, dw - 20, 2, '#f472b6');
 
-    // Deep night-nebula gradient bands & twinkling stars inside CRT screen
-    pRect(ctx, sx + 4, sy + 18, sw - 8, 16, '#3b0764', 0.45);
-    pRect(ctx, sx + 4, sy + 34, sw - 8, 18, '#0c4a6e', 0.35);
-    const gameStars: readonly (readonly [number, number])[] = [
-      [14, 15], [32, 18], [56, 13], [74, 19], [44, 24], [24, 29], [66, 28],
+    // Hanging miniature starlight lantern inside the arcade corridor
+    rect(ctx, dx + dw / 2 - 1, dy, 2, 14, '#78350f');
+    rect(ctx, dx + dw / 2 - 5, dy + 14, 10, 12, '#f59e0b');
+    rect(ctx, dx + dw / 2 - 3, dy + 16, 6, 8, '#fef08a');
+    pRect(ctx, dx + dw / 2 - 11, dy + 10, 22, 20, '#fde047', 0.16 * neonPulse);
+
+    // Peeking miniature glowing arcade cabinets on the far wall inside the hall!
+    const miniCabs: readonly [number, string, string][] = [
+      [dx + 8, '#1e3a8a', '#38bdf8'],
+      [dx + 36, '#581c87', '#f472b6'],
+      [dx + 64, '#065f46', '#34d399'],
     ];
-    for (let si = 0; si < gameStars.length; si++) {
-      const [ox, oy] = gameStars[si];
-      const tw = 0.55 + 0.45 * Math.sin(timeMs / 280 + si * 1.4);
-      pRect(ctx, sx + ox, sy + oy, si % 3 === 0 ? 2 : 1, 1, si % 2 === 0 ? '#e0f2fe' : '#fde047', tw);
-    }
-    // Mini HUD hearts (left) + blinking "1UP" & score pips (right)
-    for (let hi = 0; hi < 3; hi++) {
-      rect(ctx, sx + 8 + hi * 7, sy + 8, 4, 4, '#f43f5e');
-      px(ctx, sx + 9 + hi * 7, sy + 8, '#fecdd3');
-    }
-    if (Math.floor(timeMs / 420) % 2 === 0) {
-      rect(ctx, sx + 54, sy + 8, 2, 4, '#4ade80');
-      rect(ctx, sx + 58, sy + 8, 4, 4, '#4ade80');
-      rect(ctx, sx + 64, sy + 8, 4, 4, '#4ade80');
-    }
-    for (let d = 0; d < 4; d++) {
-      rect(ctx, sx + 70 + d * 4, sy + 8, 2, 4, '#fef08a');
-    }
-    // Grassy brick ground + floating mid-right platform with subtle brick seams
-    rect(ctx, sx + 4, sy + sh - 14, sw - 8, 4, '#22c55e');
-    rect(ctx, sx + 4, sy + sh - 13, sw - 8, 1, '#86efac');
-    rect(ctx, sx + 4, sy + sh - 10, sw - 8, 6, '#92400e');
-    for (let bx0 = sx + 12; bx0 < sx + sw - 8; bx0 += 12) {
-      rect(ctx, bx0, sy + sh - 10, 1, 6, '#5c2d16');
-    }
-    rect(ctx, sx + 50, sy + 36, 28, 4, '#22c55e');
-    rect(ctx, sx + 50, sy + 36, 28, 1, '#86efac');
-    rect(ctx, sx + 50, sy + 40, 28, 4, '#92400e');
-
-    // Patrolling bouncy emerald pixel slime enemy on lower right ground!
-    const slimeX = sx + 58 + Math.round(Math.sin(timeMs / 520) * 14);
-    const slimeSquish = Math.floor(timeMs / 240) % 2;
-    const slimeY = sy + sh - 20 + slimeSquish;
-    rect(ctx, slimeX, slimeY, 10, 6 - slimeSquish, '#10b981');
-    rect(ctx, slimeX + 2, slimeY - 2, 6, 3, '#34d399');
-    px(ctx, slimeX + 2, slimeY + 1, '#09090b');
-    px(ctx, slimeX + 6, slimeY + 1, '#09090b');
-    px(ctx, slimeX + 3, slimeY - 1, '#ffffff');
-
-    // Animated jumping furry fox hero on CRT screen
-    const jumpArc = Math.abs(Math.sin(timeMs / 300));
-    const hx = sx + 18 + Math.round(Math.sin(timeMs / 900) * 10);
-    const hy = sy + sh - 28 - Math.round(jumpArc * 16);
-    // Fox ears, head, body & fluffy tail
-    rect(ctx, hx + 1, hy - 3, 3, 3, '#f97316');
-    rect(ctx, hx + 8, hy - 3, 3, 3, '#f97316');
-    rect(ctx, hx + 1, hy, 10, 7, '#fb923c');
-    rect(ctx, hx + 3, hy + 2, 2, 2, '#09090b');
-    rect(ctx, hx + 7, hy + 2, 2, 2, '#09090b');
-    rect(ctx, hx + 2, hy + 7, 8, 7, '#38bdf8');
-    rect(ctx, hx - 3, hy + 8, 5, 4, '#fef3c7'); // tail tip
-
-    // Spinning golden coins floating above platform + twinkling star glint
-    const coinW = Math.max(2, Math.round(Math.abs(Math.cos(timeMs / 240)) * 7));
-    for (let ci = 0; ci < 2; ci++) {
-      const coinCx = sx + 58 + ci * 12;
-      const coinCy = sy + 24 + Math.round(Math.sin(timeMs / 320 + ci) * 2);
-      rect(ctx, coinCx - Math.floor(coinW / 2), coinCy, coinW, 8, '#facc15');
-      if (coinW >= 4) rect(ctx, coinCx - 1, coinCy + 1, 2, 5, '#fef9c3');
-    }
-    if (Math.floor(timeMs / 320) % 2 === 0) {
-      drawSparkle4(ctx, sx + 64, sy + 20, 3, '#fde047', '#ffffff', 0.9);
+    for (let ci = 0; ci < miniCabs.length; ci++) {
+      const [cx0, bodyCol, scrCol] = miniCabs[ci];
+      bevelRect(ctx, cx0, dy + 48, 24, 62, bodyCol, '#090616');
+      rect(ctx, cx0 + 3, dy + 52, 18, 6, '#facc15');
+      rect(ctx, cx0 + 3, dy + 62, 18, 22, '#090d24');
+      // Animated tiny attract-mode pixels inside each peeking cabinet
+      const animOff = Math.floor(timeMs / 240 + ci * 2) % 3;
+      rect(ctx, cx0 + 6 + animOff * 3, dy + 68, 5, 5, scrCol);
+      rect(ctx, cx0 + 13 - animOff * 2, dy + 75, 4, 4, '#fef08a');
+      rect(ctx, cx0 + 4, dy + 88, 16, 4, '#334155');
     }
 
-    // Subtle scanlines & curved CRT glass diagonal specular reflection
-    for (let ly = sy + 6; ly < sy + sh - 5; ly += 4) {
-      pRect(ctx, sx + 4, ly, sw - 8, 1, '#020617', 0.25);
+    // Perspective checkered starlight arcade carpet leading forward into the Loft!
+    const floorY = dy + 112;
+    const floorH = dh - 112; // 92
+    for (let row = 0; row < 8; row++) {
+      const ry = floorY + row * 12;
+      const rh = Math.min(12, floorY + floorH - ry);
+      if (rh <= 0) break;
+      for (let col = 0; col < 6; col++) {
+        const rx = dx + col * 17;
+        const rw = Math.min(17, dx + dw - rx);
+        const checker = (row + col) % 2 === 0;
+        rect(ctx, rx, ry, rw, rh, checker ? '#1e1b4b' : '#2e1065');
+        if (checker && row % 2 === 0) {
+          px(ctx, rx + 7, ry + 5, '#fef08a');
+        }
+      }
     }
-    pRect(ctx, sx + 8, sy + 7, 16, 3, '#ffffff', 0.3);
-    pRect(ctx, sx + 8, sy + 10, 6, 10, '#ffffff', 0.18);
-    pRect(ctx, sx + sw - 16, sy + sh - 12, 8, 2, '#38bdf8', 0.22);
+    // Red-gold velvet runner stripe right down the middle of the corridor
+    rect(ctx, dx + 28, floorY, 42, floorH, '#7f1d1d');
+    rect(ctx, dx + 31, floorY, 2, floorH, '#facc15');
+    rect(ctx, dx + 65, floorY, 2, floorH, '#facc15');
 
-    // Angled control deck (y=296..328) with subtle CRT screen light reflection
-    bevelRect(ctx, ax - 2, ay + 128, aw + 4, 30, '#1e293b', '#09090b');
-    rect(ctx, ax, ay + 130, aw, 16, '#334155');
-    pRect(ctx, ax + 14, ay + 130, aw - 28, 5, '#38bdf8', 0.14);
-    rect(ctx, ax, ay + 146, aw, 3, '#22d3ee');
-    rect(ctx, ax + 10, ay + 147, aw - 20, 1, '#a5f3fc');
-
-    // Gleaming chrome-shaft red ball-top joystick on left
-    const joyTilt = Math.round(Math.sin(timeMs / 420) * 2);
-    // Dust washer collar
-    drawPixelEllipse(ctx, ax + 25, ay + 142, 8, 3, '#09090b');
-    drawPixelEllipse(ctx, ax + 25, ay + 141, 6, 2, '#475569');
-    // Polished steel shaft + white highlight streak
-    rect(ctx, ax + 23 + Math.floor(joyTilt / 2), ay + 131, 4, 12, '#64748b');
-    rect(ctx, ax + 24 + Math.floor(joyTilt / 2), ay + 131, 2, 11, '#f8fafc');
-    // Multi-tone glossy crimson ball-top with crisp specular shine
-    rect(ctx, ax + 20 + joyTilt, ay + 122, 11, 11, '#450a0a');
-    rect(ctx, ax + 21 + joyTilt, ay + 123, 9, 9, '#dc2626');
-    rect(ctx, ax + 21 + joyTilt, ay + 123, 7, 6, '#ef4444');
-    rect(ctx, ax + 22 + joyTilt, ay + 124, 3, 3, '#fca5a5');
-    px(ctx, ax + 22 + joyTilt, ay + 124, '#ffffff');
-
-    // 6 colorful backlit arcade buttons (2x3 grid) with animated press highlight
-    const activeBtn = Math.floor(timeMs / 260) % 6;
-    for (let bi = 0; bi < 6; bi++) {
-      const col = ARCADE_BTN_COLS[bi];
-      const bx0 = ax + 50 + (bi % 3) * 18;
-      const by0 = ay + 131 + Math.floor(bi / 3) * 9;
-      const pressed = bi === activeBtn ? 1 : 0;
-      pRect(ctx, bx0 - 1, by0 - 1, 13, 9, col, bi === activeBtn ? 0.35 : 0.14);
-      rect(ctx, bx0, by0, 11, 7, '#09090b');
-      rect(ctx, bx0 + 1, by0 + 1 + pressed, 9, 5 - pressed, col);
-      rect(ctx, bx0 + 2, by0 + 1 + pressed, 4, 2, '#ffffff');
+    // Warm animated floorlight arrow chevrons inviting the player inside!
+    const arrowIdx = Math.floor(timeMs / 280) % 3;
+    for (let ai = 0; ai < 3; ai++) {
+      const ay0 = floorY + 62 - ai * 18;
+      const bright = ai === arrowIdx;
+      const col = bright ? '#fef08a' : '#f59e0b';
+      const alpha = bright ? 0.95 : 0.4;
+      pRect(ctx, dx + 44, ay0, 10, 3, col, alpha);
+      pRect(ctx, dx + 41, ay0 + 3, 4, 3, col, alpha);
+      pRect(ctx, dx + 53, ay0 + 3, 4, 3, col, alpha);
+      pRect(ctx, dx + 38, ay0 + 6, 4, 3, col, alpha);
+      pRect(ctx, dx + 56, ay0 + 6, 4, 3, col, alpha);
     }
 
-    // Lower coin-door panel with metallic rivets, gleaming chrome coin slots & backlit "25¢" reject buttons!
-    bevelRect(ctx, ax + 10, ay + 164, aw - 20, 52, '#2e1065', '#0f0720');
-    // Retro diagonal magenta-cyan cabinet kickplate accent stripes
-    drawPixelLine(ctx, ax + 12, ay + 174, ax + 20, ay + 166, '#f43f5e', 2);
-    drawPixelLine(ctx, ax + aw - 20, ay + 166, ax + aw - 12, ay + 174, '#22d3ee', 2);
-    bevelRect(ctx, ax + 22, ay + 170, aw - 44, 40, '#1e293b', '#09090b');
-    // Corner metallic coin-door bolts + keyhole lock
-    for (const [rx, ry] of [[ax + 25, ay + 173], [ax + aw - 27, ay + 173], [ax + 25, ay + 205], [ax + aw - 27, ay + 205]]) {
-      rect(ctx, rx, ry, 2, 2, '#94a3b8');
-      px(ctx, rx, ry, '#f8fafc');
-    }
-    rect(ctx, ax + aw / 2 - 2, ay + 173, 4, 4, '#cbd5e1');
-    px(ctx, ax + aw / 2, ay + 174, '#09090b');
-    for (const rx0 of [ax + 34, ax + 64]) {
-      // Polished chrome coin mechanism plate
-      rect(ctx, rx0 - 1, ay + 179, 17, 25, '#09090b');
-      rect(ctx, rx0, ay + 180, 15, 23, '#475569');
-      rect(ctx, rx0, ay + 180, 15, 2, '#cbd5e1');
-      // Backlit crimson 25¢ reject button
-      pRect(ctx, rx0 + 1, ay + 182, 13, 8, '#f43f5e', 0.35);
-      rect(ctx, rx0 + 2, ay + 183, 11, 6, '#e11d48');
-      rect(ctx, rx0 + 3, ay + 184, 5, 2, '#fecdd3');
-      px(ctx, rx0 + 3, ay + 184, '#ffffff');
-      // Vertical chrome coin insertion slit with glint
-      rect(ctx, rx0 + 11, ay + 184, 2, 5, '#09090b');
-      px(ctx, rx0 + 10, ay + 184, '#f8fafc');
-      // Recessed metallic coin return pocket
-      rect(ctx, rx0 + 2, ay + 193, 11, 8, '#09090b');
-      rect(ctx, rx0 + 3, ay + 194, 9, 5, '#334155');
-      rect(ctx, rx0 + 4, ay + 194, 7, 1, '#94a3b8');
-    }
+    // Swung-open glass-paneled arcade door leaf tucked neatly on the left side
+    bevelRect(ctx, dx + 2, dy + 4, 10, dh - 8, '#312e81', '#0f172a');
+    pRect(ctx, dx + 4, dy + 14, 6, 86, '#38bdf8', 0.28);
+    rect(ctx, dx + 8, dy + 114, 2, 10, '#facc15'); // brass handle
   }
 
   // -------------------------------------------------------------------------
