@@ -374,10 +374,14 @@ function mapZoneToLandmark(zone: WorldZone): LandmarkZoneId {
     zone === 'snowstorm_manor' ||
     zone === 'maple_town' ||
     zone === 'maple_parade' ||
-    zone === 'midnight_zoo'
+    zone === 'midnight_zoo' ||
+    zone === 'coral_island' ||
+    zone === 'ghost_ship' ||
+    zone === 'fortress_interior'
   ) {
     return 'station';
   }
+  if (zone === 'ramen_interior') return 'market';
   return zone;
 }
 

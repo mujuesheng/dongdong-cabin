@@ -27,7 +27,11 @@ export type WorldZone =
   | 'snowstorm_manor'
   | 'maple_town'
   | 'maple_parade'
-  | 'midnight_zoo';
+  | 'midnight_zoo'
+  | 'coral_island'
+  | 'ghost_ship'
+  | 'fortress_interior'
+  | 'ramen_interior';
 
 export type FurnitureStyleId = 'stardew' | 'candy' | 'space' | 'magic' | 'sakura' | 'cyber';
 
@@ -214,4 +218,8 @@ export const WORLD_ZONES: {
   { id: 'maple_town', name: '赤枫古镇', emoji: '🍁', group: 'outdoor', desc: '东方秋日红枫古镇：锦鲤拱桥、升空天灯、鲷鱼烧抹茶摊、古社绘马架与百鬼夜行鸟居门！' },
   { id: 'maple_parade', name: '赤枫百鬼夜行·红灯笼守则录', emoji: '🏮', group: 'underground', desc: '经典红灯笼规则怪谈纯剧情副本：5 处灯火古巷探索、6 条红灯笼守则与月见百灯大游行！' },
   { id: 'midnight_zoo', name: '404 午夜动物园·守则怪谈漫游', emoji: '🦁', group: 'underground', desc: '经典动物园规则怪谈纯剧情副本：5 大月光展区自由探索、辨析真假游客守则与鲸鱼水族馆真相！' },
+  { id: 'coral_island', name: '珊瑚珍珠岛', emoji: '🏝️', group: 'outdoor', desc: '热带珊瑚群岛：荧光蓝海夜潮、摇曳椰林、彩羽椰汁吧、珍珠贝壳拱门与星潮幽灵帆船栈桥！' },
+  { id: 'ghost_ship', name: '星潮幽灵船·珍珠罗盘航海录', emoji: '🏴‍☠️', group: 'underground', desc: '航海探秘纯剧情副本：漫步 5 层月夜古帆船舱室搜集线索，重聚珍珠星核扬帆起航！' },
+  { id: 'fortress_interior', name: '雾岭老宅·地下安全屋', emoji: '🛡️', group: 'indoor', desc: '实时警戒雷达屏、铁炉烤手煮热汤、满架应急物资，拜访德牧安全官「铁盾」' },
+  { id: 'ramen_interior', name: '夜市·狐狸拉面奶茶馆', emoji: '🍜', group: 'indoor', desc: '沸腾豚骨汤锅、吧台嗦拉面、现摇波霸奶茶，拜访赤狐老板「阿焰」' },
 ];

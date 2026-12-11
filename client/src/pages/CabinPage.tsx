@@ -66,6 +66,12 @@ const MapleNightParadeGame = lazy(() =>
 const MidnightZooGame = lazy(() =>
   import('../components/MidnightZooGame').then((m) => ({ default: m.MidnightZooGame })),
 );
+const PixelCoralIsland = lazy(() =>
+  import('../components/PixelCoralIsland').then((m) => ({ default: m.PixelCoralIsland })),
+);
+const GhostShipMysteryGame = lazy(() =>
+  import('../components/GhostShipMysteryGame').then((m) => ({ default: m.GhostShipMysteryGame })),
+);
 const FurryArcadeHubModal = lazy(() =>
   import('../components/FurryArcadeHubModal').then((m) => ({ default: m.FurryArcadeHubModal })),
 );
@@ -433,18 +439,19 @@ export function CabinPage() {
       zone === 'lighthouse_mystery' ||
       zone === 'maple_parade' ||
       zone === 'midnight_zoo' ||
+      zone === 'ghost_ship' ||
       arcadeOpen
     ) {
       worldBgmEngine.stop(0.35);
     } else if (zone === 'school' || zone === 'school_interior') {
       worldBgmEngine.playZone('yard', skyMode);
-    } else if (zone === 'zhaosheng' || zone === 'zhaosheng_interior') {
+    } else if (zone === 'zhaosheng' || zone === 'zhaosheng_interior' || zone === 'ramen_interior') {
       worldBgmEngine.playZone('market', skyMode);
-    } else if (zone === 'fortress') {
+    } else if (zone === 'fortress' || zone === 'fortress_interior') {
       worldBgmEngine.playZone('station', skyMode);
     } else if (zone === 'barn' || zone === 'windmill') {
       worldBgmEngine.playZone('farm', skyMode);
-    } else if (zone === 'seaside_cafe' || zone === 'lighthouse_interior') {
+    } else if (zone === 'seaside_cafe' || zone === 'lighthouse_interior' || zone === 'coral_island') {
       worldBgmEngine.playZone('seaside', skyMode);
     } else if (zone === 'aurora') {
       worldBgmEngine.playZone('sunroom', skyMode);
@@ -574,6 +581,43 @@ export function CabinPage() {
             />
           </Suspense>
         </ErrorBoundary>
+      ) : zone === 'ghost_ship' ? (
+        <ErrorBoundary
+          label="星潮幽灵船 · 珍珠罗盘航海录"
+          resetKey={zone}
+          onReset={() => navigateToZone('coral_island')}
+        >
+          <Suspense fallback={<LazyModalFallback label="登上星潮幽灵古帆船中..." />}>
+            <GhostShipMysteryGame
+              character={character}
+              onExit={() => navigateToZone('coral_island')}
+              onCleared={() => {
+                handleMarkExplored('ghost_ship');
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : zone === 'coral_island' ? (
+        <ErrorBoundary
+          label="珊瑚珍珠岛"
+          resetKey={zone}
+          onReset={() => navigateToZone('seaside')}
+        >
+          <Suspense fallback={<LazyModalFallback label="远洋帆船正驶入珊瑚珍珠岛..." />}>
+            <PixelCoralIsland
+              character={character}
+              pet={pet}
+              skyMode={skyMode}
+              onCycleSky={handleCycleSky}
+              onOpenMap={() => setMapOpen(true)}
+              onReturnSeaside={() => navigateToZone('seaside')}
+              onOpenGhostShip={() => navigateToZone('ghost_ship')}
+              onOpenArcade={openArcadeHub}
+              onOpenPhoto={() => openPhotoStudio(null, '🏝️ 珊瑚珍珠岛')}
+            />
+          </Suspense>
+        </ErrorBoundary>
       ) : zone === 'midnight_zoo' ? (
         <ErrorBoundary
           label="404 午夜动物园 · 守则怪谈漫游"
@@ -687,7 +731,9 @@ export function CabinPage() {
         zone === 'school_interior' ||
         zone === 'zhaosheng_interior' ||
         zone === 'seaside_cafe' ||
-        zone === 'lighthouse_interior' ? (
+        zone === 'lighthouse_interior' ||
+        zone === 'fortress_interior' ||
+        zone === 'ramen_interior' ? (
         <ErrorBoundary
           label="可漫步建筑内部"
           resetKey={zone}
@@ -703,12 +749,15 @@ export function CabinPage() {
                 if (zone === 'barn' || zone === 'windmill') navigateToZone('farm');
                 else if (zone === 'school_interior') navigateToZone('school');
                 else if (zone === 'zhaosheng_interior') navigateToZone('zhaosheng');
+                else if (zone === 'fortress_interior') navigateToZone('fortress');
+                else if (zone === 'ramen_interior') navigateToZone('market');
                 else navigateToZone('seaside');
               }}
               onOpenMap={() => setMapOpen(true)}
               onTriggerSpecial={(specialId) => {
                 if (specialId === 'school_story') navigateToZone('school');
                 else if (specialId === 'zhaosheng_story') navigateToZone('zhaosheng');
+                else if (specialId === 'fortress_story') navigateToZone('fortress');
                 else if (specialId === 'lighthouse_mystery') navigateToZone('lighthouse_mystery');
               }}
             />

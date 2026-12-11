@@ -207,6 +207,22 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
     badge: '怪谈',
     keywords: 'zoo rules 404 whale lion aquarium 午夜动物园 404动物园 动物园规则怪谈 鲸鱼水族馆 剧情副本',
   },
+  coral_island: {
+    badge: '群岛',
+    keywords: 'coral island tropical pearl coconut dolphin 珊瑚珍珠岛 珊瑚群岛 热带 海岛 椰汁 珍珠 彩羽 青壳 泡泡',
+  },
+  ghost_ship: {
+    badge: '航海',
+    keywords: 'ghost ship pirate compass orca 星潮幽灵船 幽灵船 珍珠罗盘 航海 副本 剧情 墨潮',
+  },
+  fortress_interior: {
+    badge: '建筑',
+    keywords: 'fortress bunker safe house radar stove 安全屋 堡垒 地下 雷达 铁炉 铁盾 室内',
+  },
+  ramen_interior: {
+    badge: '建筑',
+    keywords: 'ramen boba noodle izakaya fox chef 拉面馆 狐狸拉面 奶茶 豚骨 波霸 阿焰 夜市 室内',
+  },
 };
 
 const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({

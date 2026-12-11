@@ -7,6 +7,7 @@ import { isRailwayUnlocked } from '../lib/anomalyTrainData';
 import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
 import { isMapleParadeCleared } from '../lib/mapleParadeScript';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
+import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
   getTownSeasonMeta,
@@ -516,6 +517,7 @@ export function WorldMapModal({
   const snowstormCleared = open ? isSnowstormManorCleared() : false;
   const mapleParadeCleared = open ? isMapleParadeCleared() : false;
   const midnightZooCleared = open ? isMidnightZooCleared() : false;
+  const ghostShipCleared = open ? isGhostShipCleared() : false;
 
   // ESC key dismissal
   useEffect(() => {
@@ -543,10 +545,11 @@ export function WorldMapModal({
   const playerInTrain = currentZone === 'train';
   const playerInSchool = currentZone === 'school' || currentZone === 'school_interior';
   const playerInZhaosheng = currentZone === 'zhaosheng' || currentZone === 'zhaosheng_interior';
-  const playerInFortress = currentZone === 'fortress';
+  const playerInFortress = currentZone === 'fortress' || currentZone === 'fortress_interior';
   const playerInAurora = currentZone === 'aurora' || currentZone === 'snowstorm_manor';
   const playerInMaple = currentZone === 'maple_town' || currentZone === 'maple_parade';
   const playerInZoo = currentZone === 'midnight_zoo';
+  const playerInCoral = currentZone === 'coral_island' || currentZone === 'ghost_ship';
   const playerInDongdong =
     !playerInSeaside &&
     !playerInTrain &&
@@ -555,7 +558,8 @@ export function WorldMapModal({
     !playerInFortress &&
     !playerInAurora &&
     !playerInMaple &&
-    !playerInZoo;
+    !playerInZoo &&
+    !playerInCoral;
 
   const handleGo = (zone: WorldZone) => {
     soundEngine.playDoorOpen();
@@ -618,8 +622,8 @@ export function WorldMapModal({
       ? {
           id: 'country_default',
           emoji: '🌍',
-          title: '绒星联邦 · 四大地理省域',
-          desc: '点击【星绒海湾省】缩放进入城市群图；其余三大省域的跨海铁路与星港航线正在施工延伸中！',
+          title: '绒星联邦 · 四大地理省域已全部开放！',
+          desc: '星绒海湾、极光雪峰、赤枫高原、珊瑚群岛四大省域现已全线贯通！点击任意省域即可直达体验！',
           badgeText: '国家全图',
           badgeTone: 'open',
           actionLabel: '🔍 进入星绒海湾省',
@@ -1197,42 +1201,39 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 4. 珊瑚群岛省 */}
+        {/* 4. 珊瑚群岛省 (OPEN — Coral Pearl Island & Ghost Ship Mystery!) */}
         <g
           className="cursor-pointer"
           role="button"
           aria-label="珊瑚群岛省"
-          onClick={() => {
-            soundEngine.playClick();
-            inspectProvince(
-              'prov_coral',
-              '🏝️',
-              '珊瑚群岛省',
-              '散布在翡翠暖流中的珍珠环礁与椰林岛链，潮汐海滨镇的远洋帆船正筹备首航路线。敬请期待！',
-              false
-            );
-          }}
+          onClick={() => handleGo('coral_island')}
           onMouseEnter={() => {
             setHoveredNodeId('prov_coral');
-            inspectProvince(
-              'prov_coral',
-              '🏝️',
-              '珊瑚群岛省',
-              '散布在翡翠暖流中的珍珠环礁与椰林岛链，潮汐海滨镇的远洋帆船正筹备首航路线。敬请期待！',
-              false
-            );
+            setInspectedNode({
+              id: 'prov_coral',
+              emoji: '🏝️',
+              title: '珊瑚群岛省 · 珊瑚珍珠岛已开放！',
+              desc: '翡翠珊瑚环礁、荧光蓝海夜潮、彩羽椰汁吧与星潮幽灵帆船已正式启航！点击即可登岛探索！',
+              badgeText: playerInCoral ? '当前所在 · 珊瑚珍珠岛' : '✨ 全新开放 · 可直达',
+              badgeTone: playerInCoral ? 'current' : 'open',
+              actionLabel: '🏝️ 登岛珊瑚珍珠岛',
+              onAction: () => handleGo('coral_island'),
+            });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <CountryCoralIslesIcon x={694} y={326} scale={1.06} />
+          {playerInCoral && <CurrentLocationBeacon x={694} y={326} color="#06b6d4" ringRadius={36} />}
+          <CountryCoralIslesIcon x={694} y={326} scale={1.1} />
           <MapNodePlaque
             x={694}
             y={384}
             title="🏝️ 珊瑚群岛省"
-            sub="🔒 敬请期待 · 航线筹备中"
+            sub={playerInCoral ? '📍 当前所在 · 点击返回' : '✨ 已开放 · 珊瑚珍珠岛'}
+            isCurrent={playerInCoral}
             isHovered={hoveredNodeId === 'prov_coral'}
+            isOpen
             accentColor="#06b6d4"
-            width={148}
+            width={158}
           />
         </g>
 
@@ -3910,6 +3911,23 @@ export function WorldMapModal({
               <span>🦁</span>
               <span>404动物园</span>
               {midnightZooCleared && <span className="text-[10px] text-amber-300">✓</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGo('coral_island')}
+              onMouseEnter={() => setHoveredZone('coral_island')}
+              onMouseLeave={() => setHoveredZone(null)}
+              title="登岛珊瑚珍珠岛，喝冰椰汁、赏荧光夜潮并登上《星潮幽灵船》！"
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+                playerInCoral
+                  ? 'border-teal-200 bg-teal-600 text-white'
+                  : 'border-teal-400/85 bg-[#082f3a] text-teal-100 hover:bg-teal-900'
+              }`}
+            >
+              <span>🏝️</span>
+              <span>珊瑚珍珠岛</span>
+              {ghostShipCleared && <span className="text-[10px] text-amber-300">✓</span>}
             </button>
           </div>
         </div>

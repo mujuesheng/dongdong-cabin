@@ -1,18 +1,20 @@
 /**
  * 🏠 Walkable Koi-Density Building Interiors Engine for 《东东的小屋》
  *
- * 6 Ultra-Detailed 640×360 (rendered at 2× native 1280×720) Enterable Interiors:
+ * 8 Ultra-Detailed 640×360 (rendered at 2× native 1280×720) Enterable Interiors:
  *   1. `barn`                🌾 农场红谷仓内部 (returns to 'farm')
  *   2. `windmill`            🌬️ 农场风车塔内部 (returns to 'farm')
  *   3. `school_interior`     🏫 绒谷第一学园 · 教学楼教室 (returns to 'school')
  *   4. `zhaosheng_interior`  🏢 昭盛集团大楼 · 晶辉大堂 (returns to 'zhaosheng')
  *   5. `seaside_cafe`        ☕ 海獭阿浪小馆 · 咖啡馆内部 (returns to 'seaside')
  *   6. `lighthouse_interior` 🗼 星穹古灯塔 · 螺旋守夜厅 (returns to 'seaside')
+ *   7. `fortress_interior`   🏚️ 雾岭老宅 · 地下安全屋内部 (returns to 'fortress')
+ *   8. `ramen_interior`      🍜 福瑞夜市 · 狐狸拉面奶茶馆内部 (returns to 'market')
  *
  * Strict Rules:
  *   • ZERO canvas blur anywhere — crisp 1px outlines, multi-tone pixel shading,
  *     and layered translucent alpha polygons for silky 60fps across all devices.
- *   • Strictly interior-exclusive bespoke Furry NPCs (8 unique sprites cached at 72×96).
+ *   • Strictly interior-exclusive bespoke Furry NPCs (10 unique sprites cached at 72×96).
  *   • Zero story spoilers, zero third-party game names.
  */
 
@@ -35,11 +37,14 @@ export type BuildingInteriorId =
   | 'school_interior'
   | 'zhaosheng_interior'
   | 'seaside_cafe'
-  | 'lighthouse_interior';
+  | 'lighthouse_interior'
+  | 'fortress_interior'
+  | 'ramen_interior';
 
 export type InteriorSpecialTriggerId =
   | 'school_story'
   | 'zhaosheng_story'
+  | 'fortress_story'
   | 'lighthouse_mystery';
 
 export const INTERIOR_W = 640;
@@ -252,6 +257,54 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
     ],
     welcomeToast: '🗼 登上星穹古灯塔守夜厅！翻阅《雾海守夜人航海志》或向老海鸥船长「白帆」打听雾海传说🧭',
   },
+  fortress_interior: {
+    id: 'fortress_interior',
+    name: '雾岭老宅 · 地下安全屋内部',
+    shortName: '地下安全屋',
+    returnZoneLabel: '返回雾岭老宅',
+    emoji: '🏚️',
+    bgHex: '#101714',
+    borderClass: 'md:border-emerald-600/75',
+    accentHex: '#34d399',
+    bgmZone: 'station',
+    spawnX: 320,
+    spawnY: 300,
+    petSpawnX: 288,
+    petSpawnY: 306,
+    walkFloorMinY: 224,
+    petLines: [
+      '铸铁火炉噼啪作响，铜壶里咕嘟咕嘟冒着热汤香气🍲',
+      '绿色警戒雷达一圈一圈扫过屏幕，好有安全感呀📡',
+      '货架上的黄桃罐头码得整整齐齐，真想尝一口🍑',
+      '德牧铁盾大叔戴着无线电耳机看起来超可靠🐕',
+      '毛毯长凳暖烘烘的，外面风声再大都不怕🛡️',
+    ],
+    welcomeToast: '🏚️ 步入雾岭老宅地下安全屋！在铁炉旁烤手煮热汤、检查外围雷达，或找德牧安全官「铁盾」聊聊🛡️',
+  },
+  ramen_interior: {
+    id: 'ramen_interior',
+    name: '福瑞夜市 · 狐狸拉面奶茶馆内部',
+    shortName: '狐狸拉面馆',
+    returnZoneLabel: '返回福瑞夜市',
+    emoji: '🍜',
+    bgHex: '#21100c',
+    borderClass: 'md:border-rose-600/75',
+    accentHex: '#fb923c',
+    bgmZone: 'market',
+    spawnX: 320,
+    spawnY: 300,
+    petSpawnX: 288,
+    petSpawnY: 306,
+    walkFloorMinY: 224,
+    petLines: [
+      '大锅里的豚骨浓汤咕噜咕噜翻滚，香气直钻鼻尖🍜',
+      '红纸灯笼轻轻晃悠，把整个拉面馆照得暖融融的🏮',
+      '黑糖波霸奶茶摇起来沙沙响，珍珠一定超级Q弹🧋',
+      '墙上的招财猫海报好像也在朝我们招小爪子呢🐾',
+      '赤狐老板阿焰甩面勺的架势太帅气啦🦊',
+    ],
+    welcomeToast: '🍜 欢迎光临狐狸拉面奶茶馆！来吧台嗦热腾腾豚骨拉面、摇黑糖波霸奶茶，或找赤狐老板「阿焰」唠唠🦊',
+  },
 };
 
 export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonly InteriorNpcDef[]>> = {
@@ -431,6 +484,54 @@ export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonl
       },
     },
   ],
+  fortress_interior: [
+    {
+      id: 'npc_tiedun',
+      buildingId: 'fortress_interior',
+      name: '德牧安全官「铁盾」',
+      shortName: '铁盾',
+      emoji: '🐕',
+      title: '雾岭地下安全屋首席防务官',
+      x: 422,
+      y: 254,
+      facing: 'left',
+      accent: '#34d399',
+      dailyGiftCoins: 6,
+      greeting: '敬礼！厚钢气密门与外围雷达全部绿灯运转，进安全屋就把心放到肚子里吧🛡️',
+      lines: [
+        '右侧货架刚清点过一遍——黄桃罐头、桶装净水和急救箱储备充足，足够安稳过冬！',
+        '太阳能蓄电池组今天充到 98%，中控雷达每一圈扫描都干干净净，雾岭外围很平静📡',
+        '右边铸铁火炉上挂着铜壶熬着热蔬菜浓汤，手冷的话快去炉边烤烤手暖和暖和🔥',
+        '左边的格子毛毯长凳很结实，坐下来核对一下物资清单，或者随时去雷达台重温雾岭防线故事。',
+      ],
+      specialAction: {
+        label: '🛡️ 进入末世剧情',
+        specialId: 'fortress_story',
+      },
+    },
+  ],
+  ramen_interior: [
+    {
+      id: 'npc_ayan',
+      buildingId: 'ramen_interior',
+      name: '赤狐拉面老板「阿焰」',
+      shortName: '阿焰',
+      emoji: '🦊',
+      title: '狐狸拉面奶茶馆元气主厨',
+      x: 446,
+      y: 256,
+      facing: 'left',
+      accent: '#fb923c',
+      dailyGiftCoins: 8,
+      greeting: '欢迎光临！这锅熬足十二小时的招牌豚骨浓汤正沸着呢，快上吧台坐，热面马上出锅🍜',
+      lines: [
+        '嗦拉面就得趁热！溏心蛋吸满醇厚豚骨汤汁，再来一口，夜市晚风的寒气瞬间全散啦✨',
+        '隔壁奶茶台刚煮好一锅琥珀黑糖波霸珍珠，亲自摇一杯奶茶，香气能飘出半条福瑞夜市🧋',
+        '头顶这排红暖帘和纸灯笼是我亲手挂的，只要灯亮着，晚归的旅人就总有口热汤喝🏮',
+        '右下角音箱正放着夜市轻音乐，吃饱喝足跟着节拍晃两下，心情准保像冒泡的奶盖一样轻盈🎵',
+      ],
+    },
+  ],
 };
 
 export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, ZoneCollisionMap>> = {
@@ -492,6 +593,24 @@ export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, Z
       { x: 66, y: 262, w: 74, h: 42 },
       // Right-center antique nautical chart table
       { x: 292, y: 238, w: 94, h: 44 },
+    ],
+  },
+  fortress_interior: {
+    bounds: { x: 38, y: 224, w: 564, h: 120 },
+    blocked: [
+      // Lower-left cozy survival cot / bench with plaid blanket
+      { x: 58, y: 260, w: 92, h: 42 },
+      // Lower-right cast-iron woodstove & firewood rack
+      { x: 500, y: 244, w: 82, h: 46 },
+    ],
+  },
+  ramen_interior: {
+    bounds: { x: 38, y: 224, w: 564, h: 120 },
+    blocked: [
+      // Open kitchen ramen broth & boba counter
+      { x: 64, y: 218, w: 334, h: 34 },
+      // Lower-right night-market lantern & music shelf
+      { x: 516, y: 238, w: 76, h: 46 },
     ],
   },
 };
@@ -1049,6 +1168,182 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       label: '走出星穹古灯塔',
       shortLabel: '走出古灯塔',
       subLabel: '返回绒海海滨',
+      x: 274,
+      y: 316,
+      w: 92,
+      h: 40,
+      tagX: 320,
+      tagY: 304,
+      walkX: 320,
+      walkY: 324,
+      accent: '#4ade80',
+      kind: 'exit',
+    },
+  ],
+  fortress_interior: [
+    {
+      id: 'bunkerBench',
+      emoji: '🛋️',
+      label: '格子毛毯安全屋长凳',
+      shortLabel: '整理物资',
+      subLabel: '坐下核对清单',
+      x: 56,
+      y: 246,
+      w: 96,
+      h: 60,
+      tagX: 104,
+      tagY: 230,
+      walkX: 166,
+      walkY: 286,
+      accent: '#f59e0b',
+      kind: 'prop',
+    },
+    {
+      id: 'radarMonitor',
+      emoji: '📡',
+      label: '外围警戒雷达与蓄电墙',
+      shortLabel: '警戒雷达',
+      subLabel: '巡检 / 末世剧情',
+      x: 214,
+      y: 80,
+      w: 158,
+      h: 128,
+      tagX: 292,
+      tagY: 66,
+      walkX: 292,
+      walkY: 238,
+      accent: '#34d399',
+      kind: 'prop',
+    },
+    {
+      id: 'bunkerStove',
+      emoji: '🔥',
+      label: '铸铁火炉与铜壶热汤',
+      shortLabel: '煮热汤+8🍯',
+      subLabel: '烤手暖身 · 每日×2',
+      x: 496,
+      y: 204,
+      w: 90,
+      h: 88,
+      tagX: 540,
+      tagY: 188,
+      walkX: 480,
+      walkY: 274,
+      accent: '#fb923c',
+      kind: 'prop',
+    },
+    {
+      id: 'npc_tiedun',
+      emoji: '🐕',
+      label: '德牧安全官「铁盾」',
+      shortLabel: '铁盾',
+      subLabel: '聊天 / 每日问候礼',
+      x: 398,
+      y: 200,
+      w: 48,
+      h: 60,
+      tagX: 422,
+      tagY: 186,
+      walkX: 384,
+      walkY: 260,
+      accent: '#34d399',
+      kind: 'npc',
+      npcId: 'npc_tiedun',
+    },
+    {
+      id: 'exitDoor',
+      emoji: '🚪',
+      label: '走出地下安全屋',
+      shortLabel: '走出安全屋',
+      subLabel: '返回雾岭老宅',
+      x: 274,
+      y: 316,
+      w: 92,
+      h: 40,
+      tagX: 320,
+      tagY: 304,
+      walkX: 320,
+      walkY: 324,
+      accent: '#4ade80',
+      kind: 'exit',
+    },
+  ],
+  ramen_interior: [
+    {
+      id: 'ramenStool',
+      emoji: '🍜',
+      label: '招牌豚骨拉面吧台',
+      shortLabel: '豚骨拉面+8🍯',
+      subLabel: '吧台嗦面 · 每日×2',
+      x: 84,
+      y: 232,
+      w: 132,
+      h: 64,
+      tagX: 150,
+      tagY: 216,
+      walkX: 152,
+      walkY: 278,
+      accent: '#fb923c',
+      kind: 'prop',
+    },
+    {
+      id: 'bobaCounter',
+      emoji: '🧋',
+      label: '黑糖波霸珍珠奶茶台',
+      shortLabel: '摇波霸奶茶',
+      subLabel: '手摇琥珀珍珠',
+      x: 276,
+      y: 174,
+      w: 118,
+      h: 78,
+      tagX: 336,
+      tagY: 158,
+      walkX: 336,
+      walkY: 266,
+      accent: '#fbbf24',
+      kind: 'prop',
+    },
+    {
+      id: 'lanternCorner',
+      emoji: '🎵',
+      label: '夜市暖灯轻音乐角',
+      shortLabel: '轻音乐摇摆',
+      subLabel: '随节拍惬意晃动',
+      x: 514,
+      y: 204,
+      w: 80,
+      h: 84,
+      tagX: 554,
+      tagY: 188,
+      walkX: 492,
+      walkY: 274,
+      accent: '#f472b6',
+      kind: 'prop',
+    },
+    {
+      id: 'npc_ayan',
+      emoji: '🦊',
+      label: '赤狐拉面老板「阿焰」',
+      shortLabel: '阿焰',
+      subLabel: '聊天 / 每日问候礼',
+      x: 422,
+      y: 202,
+      w: 48,
+      h: 60,
+      tagX: 446,
+      tagY: 188,
+      walkX: 406,
+      walkY: 264,
+      accent: '#fb923c',
+      kind: 'npc',
+      npcId: 'npc_ayan',
+    },
+    {
+      id: 'exitDoor',
+      emoji: '🚪',
+      label: '走出狐狸拉面馆',
+      shortLabel: '走出拉面馆',
+      subLabel: '返回福瑞夜市',
       x: 274,
       y: 316,
       w: 92,
@@ -1651,6 +1946,114 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx - 7, 38 + bob, 3, 2, '#fda4af');
     rect(c, cx + 6, 38 + bob, 3, 2, '#fda4af');
     drawCuteEyes(32 + bob, '#0f172a');
+  } else if (npcId === 'npc_tiedun') {
+    // 🐕 德牧安全官「铁盾」: Sturdy German Shepherd in olive-slate tactical vest & radio headset!
+    // Bushy German Shepherd tail (black saddle top + warm tan underside)
+    rect(c, cx - 19, 60 + bob, 7, 13, '#1e293b');
+    rect(c, cx - 18, 66 + bob, 5, 8, '#d97706');
+    drawShoes('#18181b', '#334155', true);
+    // Broad tactical olive-slate utility vest over charcoal field shirt!
+    fillPixelEllipse(c, cx, 57 + bob, 13, 15, '#334155');
+    rect(c, cx - 10, 46 + bob, 20, 24, '#365314'); // olive tactical plate carrier
+    rect(c, cx - 9, 47 + bob, 18, 3, '#4d7c0f');
+    // Tactical chest pouches & utility straps
+    rect(c, cx - 8, 57 + bob, 6, 8, '#3f6212');
+    rect(c, cx + 2, 57 + bob, 6, 8, '#3f6212');
+    rect(c, cx - 8, 57 + bob, 6, 2, '#65a30d');
+    rect(c, cx + 2, 57 + bob, 6, 2, '#65a30d');
+    // Gleaming metallic shield badge & emerald radio clip on chest!
+    rect(c, cx - 7, 50 + bob, 5, 5, '#cbd5e1');
+    rect(c, cx - 6, 51 + bob, 3, 3, '#34d399');
+    rect(c, cx + 4, 50 + bob, 4, 5, '#1e293b'); // shoulder radio mic
+    px(c, cx + 5, 51 + bob, '#22c55e'); // live green comms LED
+    // Sturdy arms with tan shepherd paws
+    rect(c, cx - 16, 47 + bob, 5, 16, '#1e293b');
+    rect(c, cx - 16, 61 + bob, 5, 4, '#d97706');
+    if (wave) {
+      rect(c, cx + 11, 36 + bob, 5, 13, '#1e293b');
+      rect(c, cx + 12, 32 + bob, 5, 5, '#d97706');
+    } else {
+      rect(c, cx + 11, 47 + bob, 5, 16, '#1e293b');
+      rect(c, cx + 11, 61 + bob, 5, 4, '#d97706');
+    }
+    // Sturdy German Shepherd head (amber-tan fur with classic dark saddle mask & muzzle!)
+    fillPixelEllipse(c, cx + 1, 30 + bob, 12, 11, '#d97706');
+    fillPixelEllipse(c, cx, 26 + bob, 10, 6, '#1e293b'); // dark forehead cap
+    fillPixelEllipse(c, cx + 3, 36 + bob, 8, 5, '#b45309');
+    fillPixelEllipse(c, cx + 4, 35 + bob, 5, 4, '#1e293b'); // classic shepherd dark muzzle
+    // Tall erect pointed German Shepherd ears (black outer, warm tan inner!)
+    for (let i = 0; i < 11; i++) {
+      const ew = 2 + Math.floor(i * 0.55);
+      rect(c, cx - 10 + Math.floor(i * 0.15), 11 + bob + i, ew, 1, '#1e293b');
+      rect(c, cx + 5 + Math.floor((10 - i) * 0.15), 11 + bob + i, ew, 1, '#1e293b');
+      if (i > 3) {
+        rect(c, cx - 8 + Math.floor(i * 0.2), 11 + bob + i, Math.max(1, ew - 3), 1, '#f59e0b');
+        rect(c, cx + 6 + Math.floor((10 - i) * 0.15), 11 + bob + i, Math.max(1, ew - 3), 1, '#f59e0b');
+      }
+    }
+    // Tactical radio headset band, earcup & boom mic with glowing green LED!
+    rect(c, cx - 10, 22 + bob, 22, 2, '#475569');
+    rect(c, cx - 11, 26 + bob, 4, 9, '#0f172a');
+    rect(c, cx - 10, 27 + bob, 2, 7, '#64748b');
+    px(c, cx - 10, 28 + bob, '#34d399'); // glowing headset status LED
+    rect(c, cx - 9, 35 + bob, 10, 2, '#334155'); // boom mic arm
+    rect(c, cx + 1, 35 + bob, 3, 2, '#0f172a'); // mic foam tip
+    rect(c, cx + 5, 34 + bob, 3, 2, '#09090b'); // dark nose
+    drawCuteEyes(29 + bob, '#b45309');
+  } else if (npcId === 'npc_ayan') {
+    // 🦊 赤狐拉面老板「阿焰」: Spirited red fox chef in white headband, dark apron & broth ladle!
+    // Big fluffy red-orange fox tail with snow-white tip!
+    fillPixelEllipse(c, cx - 17, 63 + bob, 8, 9, '#ea580c');
+    fillPixelEllipse(c, cx - 20, 58 + bob, 5, 6, '#f8fafc');
+    drawShoes('#78350f', '#1e293b');
+    // Warm cream-red izakaya chef coat + deep indigo-charcoal ramen apron!
+    fillPixelEllipse(c, cx, 59 + bob, 11, 14, '#7f1d1d');
+    rect(c, cx - 9, 51 + bob, 18, 22, '#1e293b'); // dark ramen chef apron
+    rect(c, cx - 9, 51 + bob, 18, 2, '#f97316'); // flame-orange waist sash
+    rect(c, cx - 5, 58 + bob, 10, 8, '#0f172a'); // apron front pocket
+    // Tiny golden flame-bowl emblem on apron
+    rect(c, cx - 3, 60 + bob, 6, 3, '#facc15');
+    px(c, cx, 59 + bob, '#fb923c');
+    // Arms (holding gleaming wooden/brass ramen broth ladle!)
+    rect(c, cx - 14, 49 + bob, 5, 13, '#991b1b');
+    rect(c, cx - 14, 61 + bob, 5, 4, '#fff7ed');
+    if (wave) {
+      rect(c, cx + 10, 38 + bob, 5, 13, '#991b1b');
+      rect(c, cx + 11, 34 + bob, 5, 5, '#fff7ed');
+      // Ladle raised triumphantly while waving!
+      rect(c, cx + 15, 22 + bob, 2, 16, '#d97706');
+      fillPixelEllipse(c, cx + 16, 21 + bob, 4, 3, '#fbbf24');
+    } else {
+      rect(c, cx + 10, 49 + bob, 5, 13, '#991b1b');
+      rect(c, cx + 10, 61 + bob, 5, 4, '#fff7ed');
+      // Long wooden-and-brass ramen soup ladle held in paw!
+      rect(c, cx + 14, 46 + bob, 2, 20, '#d97706');
+      fillPixelEllipse(c, cx + 15, 45 + bob, 4, 3, '#fbbf24');
+      rect(c, cx + 13, 44 + bob, 4, 1, '#fef9c3');
+    }
+    // Spirited crimson-orange red fox head with cream cheeks & fluffy tufts!
+    fillPixelEllipse(c, cx + 1, 33 + bob, 12, 11, '#ea580c');
+    fillPixelEllipse(c, cx + 1, 38 + bob, 10, 6, '#fff7ed');
+    // Tall pointed red fox ears with charcoal tips & cream fluff!
+    for (let i = 0; i < 10; i++) {
+      const ew = 2 + Math.floor(i * 0.6);
+      const earCol = i < 3 ? '#1e293b' : '#ea580c';
+      rect(c, cx - 10 + Math.floor(i * 0.2), 14 + bob + i, ew, 1, earCol);
+      rect(c, cx + 5 + Math.floor((9 - i) * 0.2), 14 + bob + i, ew, 1, earCol);
+      if (i > 4) {
+        rect(c, cx - 8 + Math.floor(i * 0.25), 14 + bob + i, Math.max(1, ew - 3), 1, '#fef3c7');
+        rect(c, cx + 6 + Math.floor((9 - i) * 0.2), 14 + bob + i, Math.max(1, ew - 3), 1, '#fef3c7');
+      }
+    }
+    // Crisp white twisted chef hachimaki headband with fluttering crimson-tipped tails!
+    rect(c, cx - 11, 24 + bob, 24, 4, '#f8fafc');
+    rect(c, cx - 10, 25 + bob, 22, 1, '#e2e8f0');
+    rect(c, cx - 2, 24 + bob, 5, 4, '#ef4444'); // center crimson flame seal
+    px(c, cx, 25 + bob, '#fde047');
+    rect(c, cx - 15, 25 + bob, 5, 3, '#f8fafc'); // knotted ribbon tail
+    rect(c, cx - 17, 28 + bob, 4, 3, '#e2e8f0');
+    rect(c, cx + 1, 37 + bob, 3, 2, '#1e1b2e'); // fox nose
+    drawCuteEyes(31 + bob, '#f59e0b');
   } else {
     // 🕊️ 老海鸥船长「白帆」: Weathered white-and-slate seagull captain in navy peacoat, cap & lantern!
     drawShoes('#1e293b', '#334155');
@@ -3625,6 +4028,762 @@ function drawLighthouseInteriorScene(
   drawExitThresholdMat(ctx, 278, 320, 84, 32, '#1e3a8a', '#fde047', tSec, hoveredId === 'exitDoor');
 }
 
+function drawFortressInteriorScene(
+  ctx: CanvasRenderingContext2D,
+  tSec: number,
+  skyMode: SkyMode,
+  hoveredId: string | null
+): void {
+  // 1. Reinforced Timber-and-Steel Survival Safe-House Back Wall & Overhead Ducting!
+  rect(ctx, 0, 0, INTERIOR_W, 222, '#272c2a');
+  // Reinforced dark-olive timber plank paneling between steel structural ribs
+  for (let x = 0; x < INTERIOR_W; x += 20) {
+    rect(ctx, x, 24, 19, 198, x % 40 === 0 ? '#3f352a' : '#372e24');
+    rect(ctx, x + 19, 24, 1, 198, '#201b16');
+  }
+  // Heavy riveted steel structural I-beam columns
+  for (const bx of [8, 118, 206, 382, 476, 610]) {
+    framedRect(ctx, bx, 0, 14, 222, '#334155', '#0f172a');
+    rect(ctx, bx + 3, 0, 2, 222, '#475569');
+    for (let ry = 14; ry < 214; ry += 22) {
+      px(ctx, bx + 3, ry, '#94a3b8');
+      px(ctx, bx + 10, ry, '#94a3b8');
+    }
+  }
+  // Overhead steel ceiling truss & insulated survival ventilation pipe with brass valves!
+  framedRect(ctx, 0, 0, INTERIOR_W, 24, '#1e293b', '#090d16');
+  rect(ctx, 0, 20, INTERIOR_W, 3, '#475569');
+  // Diagonal steel ceiling braces
+  for (let tx = 16; tx < INTERIOR_W - 24; tx += 48) {
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tx, 4);
+    ctx.lineTo(tx + 24, 20);
+    ctx.lineTo(tx + 48, 4);
+    ctx.stroke();
+  }
+  // Overhead insulated olive-steel conduit pipe & brass pressure wheel valve
+  framedRect(ctx, 18, 32, INTERIOR_W - 36, 9, '#475569', '#0f172a');
+  rect(ctx, 20, 34, INTERIOR_W - 40, 2, '#64748b');
+  fillPixelEllipse(ctx, 162, 36, 7, 7, '#b91c1c');
+  fillPixelEllipse(ctx, 162, 36, 4, 4, '#475569');
+  px(ctx, 162, 36, '#fde047');
+
+  // 1b. Armored High Slit-Window with Clipped Sky Backdrop & Steel Security Bars!
+  const swX = 246;
+  const swY = 46;
+  const swW = 94;
+  const swH = 26;
+  framedRect(ctx, swX - 4, swY - 4, swW + 8, swH + 8, '#334155', '#0f172a');
+  drawSkyWindowBackdrop(ctx, swX, swY, swW, swH, skyMode, tSec);
+  // Steel bunker slit bars & bolts
+  for (let bar = swX + 18; bar < swX + swW; bar += 19) {
+    rect(ctx, bar, swY, 3, swH, '#1e293b');
+    rect(ctx, bar + 1, swY, 1, swH, '#64748b');
+  }
+  px(ctx, swX - 2, swY - 2, '#94a3b8');
+  px(ctx, swX + swW + 1, swY - 2, '#94a3b8');
+  px(ctx, swX - 2, swY + swH + 1, '#94a3b8');
+  px(ctx, swX + swW + 1, swY + swH + 1, '#94a3b8');
+
+  // Overhead warm cage-lamp bunker lights (layered soft glow, ZERO blur!)
+  for (const lx of [162, 434]) {
+    rect(ctx, lx - 1, 24, 2, 24, '#1e293b');
+    const pulse = 0.2 + 0.03 * Math.sin(tSec * 3.1 + lx);
+    drawSoftGlow(ctx, lx, 56, 36, 26, '253,224,71', pulse, 3);
+    framedRect(ctx, lx - 8, 48, 16, 6, '#334155', '#0f172a');
+    rect(ctx, lx - 4, 54, 8, 6, '#fef08a');
+    rect(ctx, lx - 2, 55, 4, 4, '#ffffff');
+  }
+
+  // 2. Thick Insulated Steel Bulkhead Door on Far-Left Back Wall (x=24..112, y=82..220)!
+  framedRect(ctx, 24, 82, 88, 138, '#334155', '#0f172a');
+  // Yellow-and-black hazard safety border across top threshold
+  for (let hx = 28; hx < 104; hx += 12) {
+    rect(ctx, hx, 86, 6, 5, '#eab308');
+    rect(ctx, hx + 6, 86, 6, 5, '#18181b');
+  }
+  // Recessed armored steel door slab with welded reinforcements
+  framedRect(ctx, 32, 96, 72, 120, '#475569', '#0f172a');
+  framedRect(ctx, 38, 104, 60, 44, '#334155', '#1e293b');
+  framedRect(ctx, 38, 156, 60, 52, '#334155', '#1e293b');
+  // Heavy welded steel hinges on left
+  framedRect(ctx, 27, 114, 9, 14, '#64748b', '#0f172a');
+  framedRect(ctx, 27, 180, 9, 14, '#64748b', '#0f172a');
+  // Submarine-style spoked steel bulkhead locking wheel!
+  const whX = 72;
+  const whY = 154;
+  fillPixelEllipse(ctx, whX, whY, 13, 13, '#1e293b');
+  fillPixelEllipse(ctx, whX, whY, 11, 11, '#94a3b8');
+  fillPixelEllipse(ctx, whX, whY, 7, 7, '#334155');
+  rect(ctx, whX - 11, whY - 1, 22, 3, '#cbd5e1');
+  rect(ctx, whX - 1, whY - 11, 3, 22, '#cbd5e1');
+  fillPixelEllipse(ctx, whX, whY, 4, 4, '#ef4444'); // red wheel hub
+  // Blinking green airlock sealed indicator LED above door!
+  const sealBlink = Math.sin(tSec * 2.8) > -0.35;
+  framedRect(ctx, 56, 68, 24, 10, '#0f172a', '#475569');
+  rect(ctx, 60, 71, 6, 4, sealBlink ? '#22c55e' : '#14532d');
+  rect(ctx, 70, 71, 6, 4, '#38bdf8');
+  if (sealBlink) {
+    drawSoftGlow(ctx, 63, 73, 10, 8, '34,197,94', 0.25, 2);
+  }
+
+  // 3. Hanging Wall Flashlight, Tactical Radio Transceiver & Pinned Sector Map (x=136..202)!
+  // Pinned weathered ridge map on upper pegboard
+  framedRect(ctx, 136, 82, 64, 44, '#78350f', '#271409');
+  rect(ctx, 140, 86, 56, 36, '#fef3c7');
+  ctx.strokeStyle = '#65a30d';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(144, 114);
+  ctx.quadraticCurveTo(160, 96, 174, 106);
+  ctx.quadraticCurveTo(184, 112, 192, 94);
+  ctx.stroke();
+  rect(ctx, 166, 100, 4, 4, '#dc2626'); // safehouse red pin!
+  // Wall steel tool rack holding Flashlight + Radio Transceiver!
+  framedRect(ctx, 136, 134, 64, 68, '#1e293b', '#090d16');
+  // Heavy tactical aluminum flashlight hanging on left hook
+  rect(ctx, 149, 140, 4, 6, '#94a3b8'); // lanyard ring
+  framedRect(ctx, 146, 146, 10, 26, '#475569', '#0f172a');
+  framedRect(ctx, 144, 170, 14, 8, '#64748b', '#0f172a'); // flared bezel
+  rect(ctx, 146, 178, 10, 2, '#fef08a'); // reflector lens
+  rect(ctx, 149, 154, 4, 4, '#ef4444'); // tactical power switch
+  drawSoftGlow(ctx, 151, 184, 10, 8, '254,240,138', 0.16, 2);
+  // Rugged tactical radio transceiver on right bracket with telescoping whip antenna!
+  rect(ctx, 185, 110, 2, 36, '#cbd5e1'); // tall whip antenna
+  px(ctx, 185, 110, '#ef4444');
+  framedRect(ctx, 166, 146, 26, 36, '#334155', '#0f172a');
+  rect(ctx, 170, 150, 18, 9, '#064e3b'); // backlit LCD display
+  rect(ctx, 172, 153, 12, 3, '#34d399'); // frequency bar
+  // Speaker grille lines
+  for (let sy = 163; sy <= 173; sy += 3) {
+    rect(ctx, 170, sy, 18, 1, '#0f172a');
+  }
+  const txBlink = Math.floor(tSec * 2.2) % 2 === 0;
+  rect(ctx, 170, 177, 4, 2, txBlink ? '#22c55e' : '#14532d');
+  rect(ctx, 176, 177, 4, 2, '#f59e0b');
+  // Coiled black handset cord dangling underneath
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(179, 182);
+  ctx.quadraticCurveTo(174, 194, 186, 192);
+  ctx.stroke();
+
+  // 4. Glowing Green PERIMETER RADAR & SOLAR BATTERY MONITOR WALL (x=222..378, y=82..208)!
+  framedRect(ctx, 222, 82, 156, 126, '#1e293b', '#090d16');
+  rect(ctx, 226, 86, 148, 4, '#334155');
+  // Desk ledge below screens
+  framedRect(ctx, 218, 194, 164, 18, '#334155', '#0f172a');
+  rect(ctx, 224, 198, 44, 6, '#0f172a'); // rugged keyboard
+  for (let kx = 226; kx < 264; kx += 5) {
+    rect(ctx, kx, 200, 3, 2, '#64748b');
+  }
+  // --- Left Main Screen: LIVE SWEEPING GREEN PERIMETER RADAR ---
+  const radCx = 272;
+  const radCy = 138;
+  const radR = 38;
+  framedRect(ctx, 230, 96, 84, 86, '#090d16', '#475569');
+  drawSoftGlow(ctx, radCx, radCy, 46, 46, '16,185,129', 0.22, 3);
+  fillPixelEllipse(ctx, radCx, radCy, radR, radR, '#022c22');
+  // Concentric phosphor-green range rings & crosshair
+  ctx.save();
+  ctx.strokeStyle = 'rgba(52,211,153,0.45)';
+  ctx.lineWidth = 1;
+  for (const rr of [13, 25, 36]) {
+    ctx.beginPath();
+    ctx.arc(radCx, radCy, rr, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(radCx - radR + 2, radCy);
+  ctx.lineTo(radCx + radR - 2, radCy);
+  ctx.moveTo(radCx, radCy - radR + 2);
+  ctx.lineTo(radCx, radCy + radR - 2);
+  ctx.stroke();
+  // Live rotating radar sweep wedge & crisp bright emerald beam!
+  const sweepAng = (tSec * 1.45) % (Math.PI * 2);
+  ctx.fillStyle = 'rgba(52,211,153,0.22)';
+  ctx.beginPath();
+  ctx.moveTo(radCx, radCy);
+  ctx.arc(radCx, radCy, radR - 1, sweepAng - 0.58, sweepAng);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#6ee7b7';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(radCx, radCy);
+  ctx.lineTo(radCx + Math.cos(sweepAng) * (radR - 2), radCy + Math.sin(sweepAng) * (radR - 2));
+  ctx.stroke();
+  // 3 subtle radar blips that flash brighter right after sweep passes!
+  const blips = [
+    { ang: 0.9, dist: 22 },
+    { ang: 2.6, dist: 29 },
+    { ang: 4.8, dist: 16 },
+  ];
+  for (const bl of blips) {
+    const diff = ((sweepAng - bl.ang) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    const fade = Math.max(0.2, 1 - diff / (Math.PI * 1.4));
+    const bx = Math.round(radCx + Math.cos(bl.ang) * bl.dist);
+    const by = Math.round(radCy + Math.sin(bl.ang) * bl.dist);
+    ctx.fillStyle = `rgba(110,231,183,${fade.toFixed(2)})`;
+    ctx.fillRect(bx - 1, by - 1, 3, 3);
+    if (fade > 0.72) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx, by, 1, 1);
+    }
+  }
+  ctx.restore();
+  fillPixelEllipse(ctx, radCx, radCy, 2, 2, '#a7f3d0');
+
+  // --- Right Sub-Panel: SOLAR BATTERY MONITOR & BLINKING STATUS LEDs ---
+  framedRect(ctx, 320, 96, 52, 54, '#020617', '#475569');
+  // Solar sun icon + 4 vertical glowing battery charge cells!
+  rect(ctx, 325, 101, 6, 6, '#facc15');
+  rect(ctx, 334, 102, 32, 4, '#064e3b');
+  rect(ctx, 334, 102, 28, 4, '#34d399');
+  for (let c = 0; c < 4; c++) {
+    const cx0 = 325 + c * 11;
+    rect(ctx, cx0, 112, 8, 22, '#064e3b');
+    const level = c < 3 ? 18 : 13 + Math.round(Math.sin(tSec * 2.2) * 3);
+    rect(ctx, cx0 + 1, 133 - level, 6, level, c === 3 ? '#facc15' : '#22c55e');
+    rect(ctx, cx0 + 1, 133 - level, 6, 2, '#bbf7d0');
+  }
+  // Tiny live power waveform strip
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let wx = 0; wx < 42; wx += 4) {
+    const wy = 143 + Math.round(Math.sin(tSec * 4.5 + wx * 0.4) * 2.5);
+    if (wx === 0) ctx.moveTo(325 + wx, wy);
+    else ctx.lineTo(325 + wx, wy);
+  }
+  ctx.stroke();
+
+  // Blinking Status LED Bank below solar monitor!
+  framedRect(ctx, 320, 154, 52, 28, '#0f172a', '#475569');
+  const ledColors = ['#22c55e', '#34d399', '#38bdf8', '#facc15', '#22c55e', '#fb923c'];
+  for (let i = 0; i < 6; i++) {
+    const lx = 326 + (i % 3) * 15;
+    const ly = 160 + Math.floor(i / 3) * 11;
+    const on = Math.sin(tSec * (2.2 + i * 0.7) + i * 1.4) > -0.25;
+    rect(ctx, lx, ly, 7, 5, on ? ledColors[i]! : '#1e293b');
+    if (on) px(ctx, lx + 1, ly + 1, '#ffffff');
+  }
+  if (hoveredId === 'radarMonitor') {
+    drawSoftGlow(ctx, 298, 144, 86, 56, '52,211,153', 0.25, 2);
+  }
+
+  // 5. Heavy Steel Supply Racks Stacked with Labeled Canned Peaches, Water Jugs & First-Aid Kits (x=494..606)!
+  framedRect(ctx, 494, 84, 112, 136, '#1e293b', '#090d16');
+  // Steel rack uprights & 4 shelves
+  rect(ctx, 496, 86, 4, 132, '#475569');
+  rect(ctx, 600, 86, 4, 132, '#475569');
+  for (const sy of [118, 152, 186, 214]) {
+    framedRect(ctx, 494, sy, 112, 5, '#475569', '#0f172a');
+  }
+  // Shelf 1 (top): Crisp White First-Aid Kits with Red Cross + Emergency Lanterns!
+  for (let f = 0; f < 2; f++) {
+    const fx = 504 + f * 34;
+    framedRect(ctx, fx, 94, 28, 22, '#f8fafc', '#334155');
+    rect(ctx, fx + 9, 91, 10, 3, '#64748b'); // handle
+    rect(ctx, fx + 12, 99, 4, 12, '#dc2626'); // medical cross
+    rect(ctx, fx + 8, 103, 12, 4, '#dc2626');
+  }
+  // Emergency amber camping lantern on top-right
+  framedRect(ctx, 576, 98, 16, 18, '#b45309', '#451a03');
+  rect(ctx, 579, 102, 10, 9, '#fde047');
+
+  // Shelf 2: Stacked Rows of Labeled Canned Peaches (golden-peach labels with tiny peach dot)!
+  for (let row = 0; row < 2; row++) {
+    for (let c = 0; c < 6; c++) {
+      const cx0 = 503 + c * 15;
+      const cy0 = 136 - row * 12;
+      framedRect(ctx, cx0, cy0, 13, 13, '#cbd5e1', '#334155');
+      rect(ctx, cx0 + 1, cy0 + 3, 11, 7, '#fb923c'); // peach can label!
+      rect(ctx, cx0 + 4, cy0 + 5, 4, 3, '#fde047'); // golden peach emblem
+      px(ctx, cx0 + 6, cy0 + 4, '#22c55e'); // tiny peach leaf
+    }
+  }
+
+  // Shelf 3: Translucent Blue Water Jugs with Handles & Water-Level Shimmer!
+  for (let w = 0; w < 3; w++) {
+    const wx = 504 + w * 31;
+    framedRect(ctx, wx, 159, 24, 26, '#38bdf8', '#0c4a6e');
+    rect(ctx, wx + 2, 162, 20, 8, '#bae6fd'); // air space highlight
+    rect(ctx, wx + 2, 170, 20, 13, '#0284c7'); // pure drinking water
+    rect(ctx, wx + 4, 171, 4, 10, '#7dd3fc'); // glass specular sheen
+    rect(ctx, wx + 8, 155, 8, 4, '#f8fafc'); // white screw cap
+    rect(ctx, wx + 18, 164, 4, 9, '#0369a1'); // molded jug handle
+  }
+
+  // Shelf 4 (bottom): Sealed Ration Crates & Spare Battery Packs
+  framedRect(ctx, 504, 194, 44, 19, '#78350f', '#271409');
+  rect(ctx, 512, 200, 28, 6, '#facc15');
+  framedRect(ctx, 554, 194, 40, 19, '#3f6212', '#1a2e05');
+  rect(ctx, 560, 199, 10, 8, '#22c55e');
+
+  // 6. Reinforced Concrete-and-Steel Floor Slabs with Warm Survival Rug!
+  rect(ctx, 0, 222, INTERIOR_W, 138, '#475569');
+  for (let row = 0; row < 5; row++) {
+    const fy = 222 + row * 28;
+    for (let col = 0; col < 10; col++) {
+      const fx = col * 64;
+      const shade = (row + col) % 2 === 0 ? '#525f70' : '#4a5666';
+      rect(ctx, fx, fy, 63, 27, shade);
+      rect(ctx, fx, fy + 27, 64, 1, '#334155');
+      rect(ctx, fx + 63, fy, 1, 28, '#334155');
+    }
+  }
+  // Bolted steel diamond-plate walkway mat leading down center
+  framedRect(ctx, 276, 226, 88, 92, '#334155', '#1e293b');
+  for (let dy = 234; dy < 312; dy += 12) {
+    for (let dx = 286; dx < 358; dx += 14) {
+      rect(ctx, dx, dy, 4, 2, '#64748b');
+    }
+  }
+  // Cozy warm olive-and-rust wool survival rug under the lower-left bench
+  framedRect(ctx, 48, 254, 114, 56, '#7c2d12', '#271409');
+  rect(ctx, 54, 260, 102, 44, '#9a3412');
+  rect(ctx, 58, 264, 94, 36, '#b45309');
+
+  // 7. Cozy Survival Cot / Bench with Red-and-Cream Plaid Blanket (Lower-Left, x=58..150)!
+  // Sturdy steel-and-oak cot legs & frame
+  rect(ctx, 64, 290, 5, 14, '#1e293b');
+  rect(ctx, 140, 290, 5, 14, '#1e293b');
+  framedRect(ctx, 58, 262, 92, 32, '#78350f', '#271409');
+  // Plump canvas pillow on left end
+  framedRect(ctx, 63, 266, 22, 18, '#fef3c7', '#78350f');
+  rect(ctx, 66, 269, 14, 4, '#ffffff');
+  // Folded tartan plaid blanket draped warmly across the bench!
+  const plX = 84;
+  const plY = 265;
+  const plW = 62;
+  const plH = 26;
+  framedRect(ctx, plX, plY, plW, plH, '#991b1b', '#450a0a');
+  for (let py = 0; py < plH - 4; py += 6) {
+    rect(ctx, plX + 2, plY + 2 + py, plW - 4, 2, '#f59e0b');
+  }
+  for (let px0 = 0; px0 < plW - 4; px0 += 8) {
+    rect(ctx, plX + 2 + px0, plY + 2, 2, plH - 4, '#fef3c7');
+  }
+  // Supply checklist clipboard resting neatly on blanket edge
+  framedRect(ctx, 126, 272, 14, 16, '#92400e', '#271409');
+  rect(ctx, 128, 274, 10, 12, '#fef9c3');
+  rect(ctx, 130, 277, 6, 1, '#475569');
+  rect(ctx, 130, 280, 6, 1, '#475569');
+  rect(ctx, 130, 283, 4, 1, '#16a34a');
+  if (hoveredId === 'bunkerBench') {
+    drawSoftGlow(ctx, 104, 278, 54, 26, '245,158,11', 0.25, 2);
+  }
+
+  // 8. Crackling Cast-Iron Woodstove with Warm Embers & Hanging Copper Kettle (Lower-Right, x=504..582)!
+  // Dark iron stove chimney flue pipe rising cleanly to ceiling
+  framedRect(ctx, 534, 22, 16, 206, '#1e293b', '#090d16');
+  rect(ctx, 537, 24, 3, 202, '#475569');
+  rect(ctx, 532, 72, 20, 4, '#64748b'); // pipe collar clamp
+  rect(ctx, 532, 166, 20, 4, '#64748b');
+  // Stone fireproof hearth slab beneath stove
+  framedRect(ctx, 496, 272, 92, 24, '#334155', '#0f172a');
+  // Warm hearth ambient glow cast across surrounding floor (ZERO blur!)
+  const firePulse = 0.28 + 0.07 * Math.sin(tSec * 6.4);
+  drawSoftGlow(ctx, 536, 258, 56, 36, '251,146,60', firePulse, 3);
+  drawSoftGlow(ctx, 536, 256, 26, 18, '254,240,138', firePulse * 0.9, 2);
+  // Heavy ribbed cast-iron woodstove body
+  framedRect(ctx, 508, 228, 52, 52, '#1e293b', '#090d16');
+  rect(ctx, 505, 224, 58, 6, '#334155'); // broad cast-iron cooktop
+  rect(ctx, 512, 278, 6, 10, '#090d16'); // stout iron feet
+  rect(ctx, 550, 278, 6, 10, '#090d16');
+  // Glowing hearth grate with live flickering orange-gold flames & embers!
+  framedRect(ctx, 516, 242, 36, 24, '#450a0a', '#090d16');
+  const flH = 8 + Math.round(Math.sin(tSec * 9.2) * 3);
+  rect(ctx, 520, 264 - flH, 28, flH, '#ea580c');
+  rect(ctx, 524, 264 - Math.max(4, flH - 2), 20, Math.max(4, flH - 2), '#facc15');
+  rect(ctx, 529, 260, 10, 4, '#fef9c3');
+  // Cast-iron firebox vertical grate bars
+  for (let gx = 522; gx <= 546; gx += 6) {
+    rect(ctx, gx, 244, 2, 20, '#0f172a');
+  }
+  // Wrought-iron stove crane & HANGING COPPER KETTLE simmering hot soup!
+  rect(ctx, 552, 198, 3, 28, '#475569');
+  rect(ctx, 528, 198, 26, 3, '#475569');
+  const ketSway = Math.sin(tSec * 2.1) * 1.2;
+  const kx = 532 + ketSway;
+  const ky = 212;
+  rect(ctx, kx - 1, 200, 2, 8, '#94a3b8'); // hanging chain
+  fillPixelEllipse(ctx, kx, ky + 4, 11, 8, '#b45309'); // copper kettle body
+  fillPixelEllipse(ctx, kx - 2, ky + 2, 7, 5, '#ea580c');
+  fillPixelEllipse(ctx, kx - 4, ky + 1, 3, 2, '#fed7aa'); // copper specular glint!
+  rect(ctx, kx - 5, ky - 4, 10, 3, '#d97706'); // kettle lid
+  rect(ctx, kx + 9, ky, 5, 3, '#b45309'); // copper spout
+  // Continuous rising white soup/kettle steam wisps!
+  for (let s = 0; s < 6; s++) {
+    const life = (tSec * 0.72 + s * 0.31) % 1;
+    const sy = ky - 6 - life * 32;
+    const sx = kx + 6 + Math.sin(tSec * 3.4 + s * 1.7 + life * 4) * (2.5 + life * 3);
+    const a = Math.sin(life * Math.PI) * 0.65;
+    ctx.fillStyle = `rgba(255,251,235,${a.toFixed(2)})`;
+    ctx.fillRect(Math.round(sx), Math.round(sy), life > 0.5 ? 3 : 2, 2);
+  }
+  // Stacked split firewood logs tucked neatly right beside the stove!
+  for (let row = 0; row < 3; row++) {
+    for (let c = 0; c < 3 - (row === 2 ? 1 : 0); c++) {
+      const lx = 564 + c * 8 + (row === 2 ? 4 : 0);
+      const ly = 278 - row * 7;
+      fillPixelEllipse(ctx, lx, ly, 4, 4, '#78350f');
+      fillPixelEllipse(ctx, lx, ly, 2, 2, '#fde68a');
+    }
+  }
+  if (hoveredId === 'bunkerStove') {
+    drawSoftGlow(ctx, 540, 246, 52, 34, '251,146,60', 0.28, 2);
+  }
+
+  // 9. Rising warm hearth ember sparks & soft bunker dust motes
+  for (let i = 0; i < 20; i++) {
+    const ex = 490 + ((i * 19 + Math.sin(tSec * 2 + i) * 16) % 104);
+    const ey = 266 - ((tSec * (14 + (i % 4) * 4) + i * 23) % 130);
+    const a = 0.25 + 0.55 * Math.sin(tSec * 4.2 + i);
+    ctx.fillStyle = i % 2 === 0 ? `rgba(251,146,60,${a.toFixed(2)})` : `rgba(254,240,138,${a.toFixed(2)})`;
+    ctx.fillRect(Math.round(ex), Math.round(ey), 2, 2);
+  }
+
+  // 10. Reinforced steel exit hatch threshold mat
+  drawExitThresholdMat(ctx, 278, 320, 84, 32, '#1e293b', '#34d399', tSec, hoveredId === 'exitDoor');
+}
+
+function drawRamenInteriorScene(
+  ctx: CanvasRenderingContext2D,
+  tSec: number,
+  skyMode: SkyMode,
+  hoveredId: string | null
+): void {
+  // 1. Warm Bustling Izakaya-Style Cedar & Plaster Back Wall!
+  rect(ctx, 0, 0, INTERIOR_W, 222, '#f5e6c8'); // warm cream shikkui plaster upper wall
+  // Lower cedar timber wainscoting slats
+  rect(ctx, 0, 128, INTERIOR_W, 94, '#78350f');
+  for (let x = 0; x < INTERIOR_W; x += 14) {
+    rect(ctx, x, 128, 13, 94, x % 28 === 0 ? '#854d0e' : '#78350f');
+    rect(ctx, x + 13, 128, 1, 94, '#451a03');
+  }
+  // Dark mahogany izakaya ceiling & structural crossbeams!
+  framedRect(ctx, 0, 0, INTERIOR_W, 26, '#3b180c', '#1c0a04');
+  rect(ctx, 0, 22, INTERIOR_W, 3, '#78350f');
+  for (const px0 of [12, 160, 456, 612]) {
+    framedRect(ctx, px0, 0, 16, 222, '#451a03', '#1c0a04');
+    rect(ctx, px0 + 3, 0, 3, 222, '#78350f');
+  }
+  framedRect(ctx, 0, 124, INTERIOR_W, 8, '#451a03', '#1c0a04');
+
+  // 2. Traditional Shoji Lattice Night-Market Window (Upper-Left, Clipped Sky!)
+  const wx = 38;
+  const wy = 46;
+  const ww = 110;
+  const wh = 72;
+  framedRect(ctx, wx - 4, wy - 4, ww + 8, wh + 8, '#451a03', '#1c0a04');
+  drawSkyWindowBackdrop(ctx, wx, wy, ww, wh, skyMode, tSec);
+  // Crisp warm cedar shoji lattice muntin grid!
+  for (let gx = wx + 22; gx < wx + ww; gx += 22) {
+    rect(ctx, gx, wy, 3, wh, '#5c2d12');
+  }
+  for (let gy = wy + 24; gy < wy + wh; gy += 24) {
+    rect(ctx, wx, gy, ww, 3, '#5c2d12');
+  }
+
+  // 3. Wooden Wall Menu Plaques (招牌豚骨拉面 / 黑糖波霸奶茶 / 溏心蛋) on Kitchen Back Wall!
+  const plaques: ReadonlyArray<{ x: number; w: number; text: string; stamp: string }> = [
+    { x: 184, w: 94, text: '招牌豚骨拉面', stamp: '热' },
+    { x: 284, w: 94, text: '黑糖波霸奶茶', stamp: '赞' },
+    { x: 384, w: 62, text: '溏心蛋', stamp: '鲜' },
+  ];
+  for (const pl of plaques) {
+    framedRect(ctx, pl.x, 96, pl.w, 26, '#fde68a', '#451a03');
+    rect(ctx, pl.x + 2, 98, pl.w - 4, 22, '#fef3c7');
+    // Tiny hanging brass nail at top center
+    rect(ctx, pl.x + Math.floor(pl.w / 2) - 1, 93, 2, 4, '#78350f');
+    ctx.save();
+    ctx.fillStyle = '#291509';
+    ctx.font = 'bold 9.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pl.text, pl.x + pl.w / 2 - 4, 109);
+    // Tiny crimson izakaya seal stamp on right corner
+    rect(ctx, pl.x + pl.w - 13, 103, 9, 10, '#dc2626');
+    ctx.fillStyle = '#fef9c3';
+    ctx.font = 'bold 6.5px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.fillText(pl.stamp, pl.x + pl.w - 8.5, 108.5);
+    ctx.restore();
+  }
+
+  // 4. Framed Lucky Beckoning-Cat Poster (Maneki-Neko) on Back-Right Wall (x=484..552, y=46..118)!
+  framedRect(ctx, 484, 46, 68, 72, '#92400e', '#3b180c');
+  rect(ctx, 489, 51, 58, 62, '#dc2626'); // lucky crimson poster field
+  rect(ctx, 492, 54, 52, 56, '#fef3c7'); // warm gold-bordered inner cream card
+  // Subtle golden sunburst rays behind beckoning cat
+  drawSoftGlow(ctx, 518, 80, 22, 22, '253,224,71', 0.35, 2);
+  // Cute white Maneki-Neko lucky cat with animated waving paw!
+  fillPixelEllipse(ctx, 518, 92, 13, 12, '#ffffff'); // plump body
+  fillPixelEllipse(ctx, 518, 74, 11, 10, '#ffffff'); // round head
+  // Pointed cat ears with pink insides
+  rect(ctx, 508, 61, 5, 6, '#ffffff');
+  rect(ctx, 509, 63, 3, 3, '#fda4af');
+  rect(ctx, 523, 61, 5, 6, '#ffffff');
+  rect(ctx, 524, 63, 3, 3, '#fda4af');
+  // Red lucky collar & golden bell
+  rect(ctx, 509, 82, 18, 3, '#ef4444');
+  rect(ctx, 516, 84, 4, 4, '#facc15');
+  // Happy curved eyes & whiskers
+  rect(ctx, 512, 73, 3, 1, '#1e293b');
+  rect(ctx, 521, 73, 3, 1, '#1e293b');
+  px(ctx, 518, 76, '#f472b6');
+  // Golden oval koban coin held in left paw
+  framedRect(ctx, 510, 88, 9, 12, '#facc15', '#b45309');
+  // Animated beckoning right paw bobbing gently!
+  const pawLift = Math.round(Math.sin(tSec * 3.6) * 3);
+  fillPixelEllipse(ctx, 531, 76 - pawLift, 4, 6, '#ffffff');
+  px(ctx, 531, 74 - pawLift, '#fda4af');
+
+  // Small wooden sake/tea spice shelf on far-right wall (x=562..606)
+  framedRect(ctx, 562, 86, 44, 6, '#78350f', '#3b180c');
+  framedRect(ctx, 568, 70, 8, 16, '#f8fafc', '#475569');
+  rect(ctx, 569, 75, 6, 4, '#dc2626');
+  framedRect(ctx, 580, 72, 9, 14, '#16a34a', '#14532d');
+  framedRect(ctx, 593, 74, 8, 12, '#ea580c', '#7c2d12');
+
+  // 5. Hanging Crimson Noren Curtains Draped Across the Kitchen Beam (x=178..454, y=28..76)!
+  rect(ctx, 174, 28, 284, 4, '#d97706'); // bamboo noren rod
+  for (let n = 0; n < 5; n++) {
+    const nx = 180 + n * 55;
+    const sway = Math.round(Math.sin(tSec * 1.55 + n * 0.75) * 1.8);
+    framedRect(ctx, nx + sway * 0.4, 32, 50, 40, '#b91c1c', '#450a0a');
+    rect(ctx, nx + 2 + sway * 0.4, 34, 46, 3, '#dc2626');
+    rect(ctx, nx + 2 + sway * 0.4, 68, 46, 2, '#facc15'); // golden hem accent
+    // Gold circular fox-crest / ramen wave emblem on each noren panel!
+    const emX = nx + 25 + sway * 0.5;
+    fillPixelEllipse(ctx, emX, 52, 9, 9, '#fef08a');
+    fillPixelEllipse(ctx, emX, 52, 7, 7, '#b91c1c');
+    if (n % 2 === 0) {
+      // Tiny golden fox-ear silhouette inside crest
+      rect(ctx, emX - 4, 48, 3, 5, '#fef08a');
+      rect(ctx, emX + 1, 48, 3, 5, '#fef08a');
+      rect(ctx, emX - 3, 52, 6, 3, '#fef08a');
+    } else {
+      // Tiny golden ramen swirl / wave emblem
+      rect(ctx, emX - 4, 50, 8, 2, '#fef08a');
+      rect(ctx, emX - 3, 53, 6, 2, '#fde047');
+    }
+  }
+
+  // 6. Glowing Red & Amber Paper Lanterns (Chochin) Swaying Gently Along Ceiling!
+  const lanterns: ReadonlyArray<{ x: number; y: number; isRed: boolean; phase: number }> = [
+    { x: 92, y: 50, isRed: true, phase: 0.2 },
+    { x: 224, y: 46, isRed: false, phase: 1.4 },
+    { x: 404, y: 46, isRed: true, phase: 2.5 },
+    { x: 548, y: 48, isRed: false, phase: 3.6 },
+  ];
+  for (const lt of lanterns) {
+    const sw = Math.sin(tSec * 1.35 + lt.phase) * 3.2;
+    const lx = lt.x + sw;
+    const ly = lt.y;
+    ctx.strokeStyle = '#1c0a04';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(lt.x, 22);
+    ctx.lineTo(lx, ly - 13);
+    ctx.stroke();
+    // Layered warm amber/coral paper lantern glow (ZERO blur!)
+    const glowRgb = lt.isRed ? '251,113,133' : '251,191,36';
+    const glowA = 0.26 + 0.05 * Math.sin(tSec * 2.8 + lt.phase);
+    drawSoftGlow(ctx, lx, ly, 36, 30, glowRgb, glowA, 3);
+    drawSoftGlow(ctx, lx, ly, 16, 16, '254,240,138', 0.28, 2);
+    // Paper lantern oval body with traditional horizontal ribs
+    const bodyCol = lt.isRed ? '#ef4444' : '#f59e0b';
+    const coreCol = lt.isRed ? '#fca5a5' : '#fef08a';
+    fillPixelEllipse(ctx, lx, ly, 11, 13, '#450a0a');
+    fillPixelEllipse(ctx, lx, ly, 10, 12, bodyCol);
+    fillPixelEllipse(ctx, lx, ly, 6, 9, coreCol);
+    // Rib lines & black top/bottom caps
+    rect(ctx, lx - 9, ly - 5, 18, 1, 'rgba(69,10,10,0.45)');
+    rect(ctx, lx - 10, ly, 20, 1, 'rgba(69,10,10,0.45)');
+    rect(ctx, lx - 9, ly + 5, 18, 1, 'rgba(69,10,10,0.45)');
+    rect(ctx, lx - 6, ly - 14, 12, 3, '#1c0a04');
+    rect(ctx, lx - 6, ly + 11, 12, 3, '#1c0a04');
+    // Dangling golden-red tassel
+    rect(ctx, lx - 1, ly + 14, 2, 7, '#facc15');
+    rect(ctx, lx - 2, ly + 20, 4, 3, '#dc2626');
+  }
+
+  // 7. Warm Cedar Floor with CHECKERED WARM TATAMI FLOOR TRIM!
+  rect(ctx, 0, 222, INTERIOR_W, 138, '#a16207');
+  for (let y = 222; y < INTERIOR_H; y += 14) {
+    rect(ctx, 0, y, INTERIOR_W, 13, y % 28 === 0 ? '#b47228' : '#a36420');
+    rect(ctx, 0, y + 13, INTERIOR_W, 1, '#5c3310');
+  }
+  // Checkered warm tatami floor border trim framing the cozy dining room!
+  const drawTatamiTile = (tx: number, ty: number, tw: number, th: number, alt: boolean) => {
+    framedRect(ctx, tx, ty, tw, th, alt ? '#a3b154' : '#d6b46b', '#451a03');
+    // Fine woven rush lines
+    for (let ly = ty + 3; ly < ty + th - 2; ly += 3) {
+      rect(ctx, tx + 2, ly, tw - 4, 1, alt ? '#8d9b44' : '#c29c52');
+    }
+    // Crimson brocade edge trim
+    rect(ctx, tx + 1, ty + 1, tw - 2, 2, '#991b1b');
+  };
+  // Bottom checkered tatami runner strip flanking the exit mat
+  for (let i = 0; i < 20; i++) {
+    const tx = i * 32;
+    if (tx >= 264 && tx < 368) continue;
+    drawTatamiTile(tx, 332, 32, 28, i % 2 === 0);
+  }
+  // Left & right vertical checkered tatami trim strips
+  for (let j = 0; j < 4; j++) {
+    drawTatamiTile(0, 222 + j * 28, 32, 28, j % 2 === 0);
+    drawTatamiTile(608, 222 + j * 28, 32, 28, j % 2 === 1);
+  }
+
+  // 8. Open Kitchen Counter with GIANT BUBBLING TONKOTSU BROTH CAULDRON, Ramen Bowls, Chopsticks & Pastel Boba Cups!
+  framedRect(ctx, 64, 198, 334, 50, '#78350f', '#3b180c');
+  // Slatted wooden izakaya counter apron
+  for (let cx0 = 70; cx0 < 392; cx0 += 12) {
+    rect(ctx, cx0, 208, 9, 36, '#92400e');
+    rect(ctx, cx0 + 9, 208, 3, 36, '#451a03');
+  }
+  // Polished warm hinoki wood counter top
+  framedRect(ctx, 60, 194, 342, 10, '#fde68a', '#451a03');
+  rect(ctx, 62, 196, 338, 2, '#fef9c3');
+
+  // --- GIANT BUBBLING TONKOTSU BROTH CAULDRON (x=152..216, y=156..198)! ---
+  // Warm coal burner glow underneath cauldron
+  drawSoftGlow(ctx, 184, 192, 30, 14, '251,146,60', 0.25, 2);
+  framedRect(ctx, 152, 166, 64, 30, '#1e293b', '#090d16'); // giant cast-iron cauldron
+  rect(ctx, 156, 170, 8, 22, '#334155'); // iron sheen
+  rect(ctx, 146, 172, 6, 8, '#475569'); // side iron lug handles
+  rect(ctx, 216, 172, 6, 8, '#475569');
+  // Rich simmering creamy-gold tonkotsu broth top!
+  fillPixelEllipse(ctx, 184, 166, 30, 9, '#0f172a');
+  fillPixelEllipse(ctx, 184, 166, 27, 7, '#fef3c7');
+  fillPixelEllipse(ctx, 184, 167, 22, 5, '#fde68a');
+  // Animated bubbling tonkotsu broth pops!
+  for (let b = 0; b < 5; b++) {
+    const bp = (tSec * 2.1 + b * 0.43) % 1;
+    const bx = 166 + b * 9 + Math.sin(b * 2.1) * 3;
+    const by = 166 + Math.cos(b * 1.7) * 2;
+    const br = Math.max(1, Math.round(Math.sin(bp * Math.PI) * 3.5));
+    fillPixelEllipse(ctx, bx, by, br, Math.max(1, Math.round(br * 0.7)), '#ffffff');
+  }
+  // Wooden broth ladle resting over cauldron rim
+  rect(ctx, 202, 144, 3, 22, '#d97706');
+  fillPixelEllipse(ctx, 200, 165, 5, 3, '#b45309');
+  // RICH RISING STEAM CURLS curling up from the giant broth cauldron!
+  for (let s = 0; s < 12; s++) {
+    const life = (tSec * 0.58 + s * 0.19) % 1;
+    const sx = 164 + (s % 5) * 10 + Math.sin(tSec * 2.8 + s * 1.4 + life * 5) * (3 + life * 5);
+    const sy = 162 - life * 54;
+    const alpha = Math.sin(life * Math.PI) * 0.62;
+    const sz = life > 0.5 ? 4 : 3;
+    ctx.fillStyle = `rgba(255,251,235,${alpha.toFixed(2)})`;
+    ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
+    ctx.fillStyle = `rgba(255,255,255,${(alpha * 0.7).toFixed(2)})`;
+    ctx.fillRect(Math.round(sx + 2), Math.round(sy - 2), 2, 2);
+  }
+
+  // Served Steaming Ceramic Ramen Bowls & Bamboo Chopstick Holders on Left Bar!
+  const drawRamenBowl = (rx: number, ry: number) => {
+    fillPixelEllipse(ctx, rx, ry + 5, 11, 5, '#450a0a');
+    fillPixelEllipse(ctx, rx, ry + 3, 12, 6, '#dc2626'); // crimson ceramic bowl
+    fillPixelEllipse(ctx, rx, ry, 10, 4, '#fef3c7'); // creamy tonkotsu soup
+    rect(ctx, rx - 6, ry - 1, 5, 3, '#fb923c'); // chashu slice
+    fillPixelEllipse(ctx, rx + 3, ry - 1, 3, 2, '#facc15'); // ajitama egg!
+    px(ctx, rx - 1, ry + 1, '#22c55e'); // green scallions
+    px(ctx, rx + 5, ry + 1, '#f472b6'); // pink narutomaki swirl
+  };
+  drawRamenBowl(92, 190);
+  drawRamenBowl(128, 190);
+  // Bamboo chopstick holder & chili-oil bottle!
+  framedRect(ctx, 224, 182, 12, 13, '#a16207', '#451a03');
+  rect(ctx, 226, 172, 2, 11, '#fde68a'); // bamboo chopsticks sticking out!
+  rect(ctx, 229, 173, 2, 10, '#fef08a');
+  rect(ctx, 232, 171, 2, 12, '#fde68a');
+  framedRect(ctx, 240, 184, 8, 11, '#dc2626', '#450a0a'); // rayu chili oil bottle
+  rect(ctx, 242, 181, 4, 3, '#f8fafc');
+
+  // --- BOBA TEA STATION: Rows of Pastel Boba Cups, Shaker & Pearls (x=276..392)! ---
+  // Stainless boba shaker cup & brown-sugar syrup jar
+  framedRect(ctx, 278, 174, 14, 21, '#cbd5e1', '#334155');
+  rect(ctx, 280, 176, 4, 16, '#ffffff');
+  framedRect(ctx, 296, 178, 13, 17, '#92400e', '#451a03'); // brown sugar pearl jar
+  rect(ctx, 298, 187, 9, 6, '#1c1917'); // dark tapioca pearls inside!
+  // Rows of colorful pastel boba cups with tapioca pearls & wide straws!
+  const bobaCups: ReadonlyArray<{ x: number; fill: string; straw: string }> = [
+    { x: 316, fill: '#d8b4fe', straw: '#9333ea' }, // taro lavender
+    { x: 334, fill: '#86efac', straw: '#16a34a' }, // matcha green
+    { x: 352, fill: '#fbcfe8', straw: '#ec4899' }, // strawberry milk
+    { x: 370, fill: '#fde68a', straw: '#d97706' }, // brown-sugar boba!
+  ];
+  for (const cup of bobaCups) {
+    // Wide boba straw angling up
+    rect(ctx, cup.x + 6, 168, 3, 10, cup.straw);
+    // Clear cup body + pastel milk tea
+    framedRect(ctx, cup.x, 176, 14, 19, cup.fill, '#451a03');
+    rect(ctx, cup.x - 1, 175, 16, 3, '#ffffff'); // sealed film lid
+    // Dark shiny boba pearls resting along the bottom!
+    rect(ctx, cup.x + 2, 190, 3, 3, '#1c1917');
+    rect(ctx, cup.x + 6, 191, 3, 3, '#1c1917');
+    rect(ctx, cup.x + 10, 190, 3, 3, '#1c1917');
+    px(ctx, cup.x + 3, 190, '#a8a29e');
+  }
+  if (hoveredId === 'bobaCounter') {
+    drawSoftGlow(ctx, 336, 186, 58, 24, '251,191,36', 0.28, 2);
+  }
+
+  // 9. Cozy Wooden Counter Stools with Crimson Cushions (x=108, 152, 196)!
+  for (const sx of [108, 152, 196]) {
+    rect(ctx, sx - 8, 256, 3, 24, '#451a03');
+    rect(ctx, sx + 5, 256, 3, 24, '#451a03');
+    rect(ctx, sx - 7, 272, 14, 3, '#78350f');
+    framedRect(ctx, sx - 12, 248, 24, 10, '#dc2626', '#450a0a');
+    rect(ctx, sx - 9, 250, 18, 2, '#f87171');
+  }
+  if (hoveredId === 'ramenStool') {
+    drawSoftGlow(ctx, 152, 258, 56, 22, '251,146,60', 0.26, 2);
+  }
+
+  // 10. Night-Market Music & Lantern Groove Corner (Lower-Right, x=518..592)!
+  framedRect(ctx, 518, 232, 72, 50, '#78350f', '#3b180c');
+  // Glowing tabletop amber mini-lantern
+  drawSoftGlow(ctx, 534, 218, 20, 18, '251,191,36', 0.28, 2);
+  framedRect(ctx, 528, 210, 12, 18, '#f59e0b', '#451a03');
+  rect(ctx, 530, 213, 8, 11, '#fef08a');
+  // Retro izakaya speaker & cassette music box with live animated equalizer!
+  framedRect(ctx, 546, 214, 38, 20, '#334155', '#0f172a');
+  fillPixelEllipse(ctx, 556, 224, 6, 6, '#0f172a');
+  fillPixelEllipse(ctx, 556, 224, 3, 3, '#475569');
+  // Animated equalizer bars
+  for (let b = 0; b < 4; b++) {
+    const bh = 3 + Math.round(Math.abs(Math.sin(tSec * 6.2 + b * 1.3)) * 9);
+    rect(ctx, 566 + b * 4, 230 - bh, 3, bh, b % 2 === 0 ? '#fb923c' : '#fde047');
+  }
+  // Floating ambient musical note rising above speaker
+  const mNoteY = 204 - ((tSec * 16) % 28);
+  ctx.fillStyle = '#f472b6';
+  ctx.fillRect(566 + Math.round(Math.sin(tSec * 3.2) * 4), Math.round(mNoteY), 3, 4);
+  if (hoveredId === 'lanternCorner') {
+    drawSoftGlow(ctx, 554, 232, 42, 30, '244,114,182', 0.26, 2);
+  }
+
+  // 11. Warm floating izakaya lantern motes & golden sparkles
+  for (let i = 0; i < 20; i++) {
+    const gx = 54 + ((i * 29 + Math.sin(tSec * 1.1 + i) * 14) % 532);
+    const gy = 54 + ((i * 23 + tSec * 7) % 190);
+    const a = 0.22 + 0.45 * Math.sin(tSec * 2.8 + i * 1.5);
+    ctx.fillStyle = i % 2 === 0 ? `rgba(254,240,138,${a.toFixed(2)})` : `rgba(251,146,60,${a.toFixed(2)})`;
+    ctx.fillRect(Math.round(gx), Math.round(gy), 2, 2);
+  }
+
+  // 12. Crimson-and-gold izakaya entrance threshold mat
+  drawExitThresholdMat(ctx, 278, 320, 84, 32, '#991b1b', '#facc15', tSec, hoveredId === 'exitDoor');
+}
+
 // ============================================================================
 // 6. Unified Depth-Sorted Scene Render Entry Point
 // ============================================================================
@@ -3698,6 +4857,12 @@ export function renderBuildingInteriorScene(
       break;
     case 'lighthouse_interior':
       drawLighthouseInteriorScene(ctx, tSec, skyMode, hoveredId);
+      break;
+    case 'fortress_interior':
+      drawFortressInteriorScene(ctx, tSec, skyMode, hoveredId);
+      break;
+    case 'ramen_interior':
+      drawRamenInteriorScene(ctx, tSec, skyMode, hoveredId);
       break;
   }
 

@@ -1297,6 +1297,26 @@ export function PixelStoryLandmarkHub({
                 )}
               </g>
             )}
+            {landmark === 'fortress' && (
+              <g
+                className="cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundEngine.playDoorOpen();
+                  onChangeZone('fortress_interior');
+                }}
+              >
+                <rect x="284" y="172" width="72" height="58" rx="4" fill="transparent" />
+                {showAllTags && (
+                  <>
+                    <rect x="284" y="160" width="72" height="11.5" rx="3" fill="#064e3b" fillOpacity="0.94" stroke="#34d399" strokeWidth="0.8" />
+                    <text x="320" y="167.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#d1fae5" style={{ userSelect: 'none' }}>
+                      🛡️ 进安全屋内部
+                    </text>
+                  </>
+                )}
+              </g>
+            )}
           </svg>
         </div>
       </div>

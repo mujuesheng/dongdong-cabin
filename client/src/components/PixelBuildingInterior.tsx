@@ -645,6 +645,117 @@ export function PixelBuildingInterior({
           }, 360);
         }
       }
+
+      if (curBuilding === 'fortress_interior') {
+        if (spot.id === 'bunkerStove') {
+          const res = claimDailyActivityReward('fortress_soup' as DailyCozyActivityId, 8, 2);
+          setCoins(res.coinsTotal);
+          soundEngine.playHeal();
+          startPlayerAction({
+            kind: 'warm_hands',
+            x: 482,
+            y: 274,
+            facing: 'right',
+            startedAt: now,
+            label: '🔥 铁炉烤手煮热汤',
+            propId: 'bunkerStove',
+          });
+          const pill = res.granted
+            ? `🍲 铜壶热汤暖进心坎！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
+            : '🔥 铸铁炉火噼啪作响，双手暖烘烘～';
+          vfxRef.current.spawnSparkBurst(534, 224, '#fb923c', 14, pill);
+          if (res.granted) {
+            koiRef.current?.burst(534 / INTERIOR_W, 224 / INTERIOR_H, '#fb923c', { count: 16 });
+          }
+          return;
+        }
+        if (spot.id === 'radarMonitor') {
+          soundEngine.playSecretUnlock();
+          startPlayerAction({
+            kind: 'telescope_peek',
+            x: 292,
+            y: 238,
+            facing: 'right',
+            startedAt: now,
+            label: '📡 检查外围警戒雷达',
+            secondaryLabel: onTriggerSpecial ? '🛡️ 进入末世剧情' : undefined,
+            propId: 'radarMonitor',
+          });
+          vfxRef.current.spawnSparkBurst(292, 146, '#34d399', 16, '📡 警戒雷达扫描正常，太阳能蓄电满格！');
+          koiRef.current?.burst(292 / INTERIOR_W, 146 / INTERIOR_H, '#34d399', { count: 16 });
+          return;
+        }
+        if (spot.id === 'bunkerBench') {
+          soundEngine.playClick();
+          startPlayerAction({
+            kind: 'sit',
+            x: 104,
+            y: 278,
+            facing: 'right',
+            startedAt: now,
+            label: '🛋️ 坐毛毯长凳整理物资清单',
+            propId: 'bunkerBench',
+          });
+          vfxRef.current.spawnFeedbackPill(104, 236, '📋 桃子罐头与净水齐备，安全感满满～', '#a7f3d0');
+          return;
+        }
+      }
+
+      if (curBuilding === 'ramen_interior') {
+        if (spot.id === 'ramenStool') {
+          const res = claimDailyActivityReward('market_ramen' as DailyCozyActivityId, 8, 2);
+          setCoins(res.coinsTotal);
+          soundEngine.playHeal();
+          startPlayerAction({
+            kind: 'sip_tea',
+            x: 152,
+            y: 260,
+            facing: 'right',
+            startedAt: now,
+            label: '🍜 吧台嗦热腾腾豚骨拉面',
+            propId: 'ramenStool',
+            cupColor: '#fef3c7',
+          });
+          const pill = res.granted
+            ? `🍜 豚骨浓汤配溏心蛋太香啦！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
+            : '🍜 热腾腾的豚骨拉面暖胃又治愈～';
+          vfxRef.current.spawnFeedbackPill(152, 218, pill, '#fde68a');
+          if (res.granted) {
+            koiRef.current?.burst(152 / INTERIOR_W, 238 / INTERIOR_H, '#fb923c', { count: 16 });
+          }
+          return;
+        }
+        if (spot.id === 'bobaCounter') {
+          soundEngine.playSecretUnlock();
+          startPlayerAction({
+            kind: 'shake_tree',
+            x: 336,
+            y: 264,
+            facing: 'right',
+            startedAt: now,
+            durationMs: 880,
+            label: '🧋 摇一杯黑糖波霸珍珠奶茶！',
+            propId: 'bobaCounter',
+          });
+          vfxRef.current.spawnSparkBurst(336, 194, '#f59e0b', 16, '🧋 沙沙摇匀！琥珀黑糖波霸奶茶出杯✨');
+          koiRef.current?.burst(336 / INTERIOR_W, 194 / INTERIOR_H, '#fbbf24', { count: 16 });
+          return;
+        }
+        if (spot.id === 'lanternCorner') {
+          soundEngine.playJump();
+          startPlayerAction({
+            kind: 'dance_groove',
+            x: 492,
+            y: 274,
+            facing: 'right',
+            startedAt: now,
+            label: '🎵 听着夜市轻音乐随节拍摇摆',
+            propId: 'lanternCorner',
+          });
+          vfxRef.current.spawnFeedbackPill(492, 224, '🏮 红灯笼轻晃配夜市旋律，心情飞扬～', '#f472b6');
+          return;
+        }
+      }
     },
     [clearPendingDialogTimer, onTriggerSpecial, startPlayerAction]
   );
@@ -660,6 +771,8 @@ export function PixelBuildingInterior({
       onTriggerSpecial('school_story');
     } else if (act.propId === 'velvetSofa') {
       onTriggerSpecial('zhaosheng_story');
+    } else if (act.propId === 'radarMonitor') {
+      onTriggerSpecial('fortress_story');
     }
   }, [onTriggerSpecial]);
 
@@ -980,7 +1093,11 @@ export function PixelBuildingInterior({
   const visibleTags = hotspots.filter((sp) => {
     if (
       playerAction?.propId === sp.id &&
-      (playerAction.kind === 'sit' || playerAction.kind === 'sip_tea')
+      (playerAction.kind === 'sit' ||
+        playerAction.kind === 'sip_tea' ||
+        playerAction.kind === 'warm_hands' ||
+        playerAction.kind === 'telescope_peek' ||
+        playerAction.kind === 'dance_groove')
     ) {
       return false;
     }

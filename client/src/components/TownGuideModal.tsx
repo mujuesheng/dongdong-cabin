@@ -280,6 +280,38 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     accentBg: 'bg-indigo-100/85',
     accentText: 'text-indigo-950',
   },
+  coral_island: {
+    badge: '热带群岛',
+    tagline: '珊瑚珍珠岛 · 荧光蓝海夜潮与热带椰林',
+    highlights: ['🦜 拜访鹦鹉调饮师彩羽、海龟船匠青壳与海豚泡泡', '🥥 彩羽椰汁吧小坐喝冰椰汁、巨型珍珠贝壳祈愿', '⛵ 登上栈桥幽灵帆船开启《星潮幽灵船》航海推理副本'],
+    accentBorder: 'border-teal-600/50',
+    accentBg: 'bg-teal-50/90',
+    accentText: 'text-teal-950',
+  },
+  ghost_ship: {
+    badge: '航海推理',
+    tagline: '《星潮幽灵船 · 珍珠罗盘航海录》5 层古帆船探秘',
+    highlights: ['🏴‍☠️ 自由穿梭 5 层古帆船舱室搜集 6 件星潮航海证物', '🐋 与虎鲸船长墨潮、红狐大副赤帆等 5 位船员互动演绎', '🌅 重聚珍珠星核扬帆起航，赢 +200 🍯'],
+    accentBorder: 'border-cyan-700/50',
+    accentBg: 'bg-cyan-100/85',
+    accentText: 'text-cyan-950',
+  },
+  fortress_interior: {
+    badge: '可进建筑',
+    tagline: '雾岭老宅 · 地下安全屋内部',
+    highlights: ['🐕 拜访德牧安全官「铁盾」查看外围警戒雷达', '🔥 铸铁炉烤手煮热汤（每日领赏金）', '🛡️ 安全屋内可直接开启《末世重生》剧情副本'],
+    accentBorder: 'border-emerald-700/50',
+    accentBg: 'bg-emerald-100/85',
+    accentText: 'text-emerald-950',
+  },
+  ramen_interior: {
+    badge: '可进建筑',
+    tagline: '福瑞夜市 · 狐狸拉面奶茶馆内部',
+    highlights: ['🦊 拜访赤狐拉面老板「阿焰」领每日欢迎礼', '🍜 吧台嗦热腾腾豚骨拉面（每日赏金）+ 现摇波霸奶茶', '🏮 暖红灯笼角落伴随夜市轻音乐随节拍摇摆'],
+    accentBorder: 'border-amber-700/50',
+    accentBg: 'bg-amber-100/85',
+    accentText: 'text-amber-950',
+  },
 };
 
 interface FeatureCardDef {

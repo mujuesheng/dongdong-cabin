@@ -2821,6 +2821,36 @@ export function PixelOutdoorWorld({
                   onChangeZone('midnight_zoo');
                 },
               })}
+              {/* Enterable Ramen & Boba Shop Interior Doorway on left side of Night Market */}
+              <rect
+                x="56"
+                y="186"
+                width="44"
+                height="48"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('marketRamenDoor')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={() => {
+                  clearActiveAction(true);
+                  soundEngine.playDoorOpen();
+                  onChangeZone('ramen_interior');
+                }}
+              />
+              {renderOutdoorTag({
+                id: 'marketRamenDoor',
+                cx: 86,
+                y: 236,
+                text: '🍜 进拉面馆内',
+                fill: '#ffedd5',
+                stroke: '#9a3412',
+                textColor: '#7c2d12',
+                onClick: () => {
+                  clearActiveAction(true);
+                  soundEngine.playDoorOpen();
+                  onChangeZone('ramen_interior');
+                },
+              })}
             </>
           )}
 
