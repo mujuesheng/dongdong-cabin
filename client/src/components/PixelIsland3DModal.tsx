@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Compass, MapPin, RotateCcw, Sparkles, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Compass, MapPin, RotateCcw, Sparkles, X } from 'lucide-react';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import {
@@ -9,6 +9,11 @@ import {
   loadTownSeason,
   type TownSeason,
 } from '../lib/townSeason';
+import {
+  buildOuterArchipelago,
+  getOuterArchipelagoMeta,
+  type OuterArchipelagoLandmarkId,
+} from '../lib/pixelIslandArchipelago3D';
 
 // ---------------------------------------------------------------------------
 // Types & Time-of-Day Lighting Presets
@@ -23,7 +28,7 @@ export interface PixelIsland3DModalProps {
 
 type SkyTimeId = 'day' | 'dusk' | 'night';
 
-type LandmarkZoneId =
+type CoreLandmarkZoneId =
   | 'yard'
   | 'pond'
   | 'farm'
@@ -32,6 +37,22 @@ type LandmarkZoneId =
   | 'market'
   | 'dungeon'
   | 'dorm';
+
+type LandmarkZoneId = CoreLandmarkZoneId | OuterArchipelagoLandmarkId;
+
+type TeleportTabId = 'all' | 'towns' | 'instances' | 'indoor';
+
+interface LandmarkMetaEntry {
+  title: string;
+  emoji: string;
+  subtitle: string;
+  accentHex: number;
+  beaconPos: readonly [number, number, number];
+  ringRadius: number;
+  focusTarget?: readonly [number, number, number];
+  focusDist?: number;
+  purified?: boolean;
+}
 
 interface SkyPreset {
   readonly id: SkyTimeId;
@@ -277,26 +298,16 @@ const FIREWORK_VOLLEY_SPECS: readonly FireworkVolleySpec[] = [
   },
 ];
 
-const LANDMARK_META: Readonly<
-  Record<
-    LandmarkZoneId,
-    {
-      title: string;
-      emoji: string;
-      subtitle: string;
-      accentHex: number;
-      beaconPos: readonly [number, number, number];
-      ringRadius: number;
-    }
-  >
-> = {
+const CORE_LANDMARK_META: Readonly<Record<CoreLandmarkZoneId, LandmarkMetaEntry>> = {
   yard: {
     title: '东东小屋',
     emoji: '🏡',
-    subtitle: '红顶原木小屋 · 庭院、客厅、阁楼与阳光花房',
+    subtitle: '红顶原木小屋 · 庭院、客厅、阁楼、观星展馆与像素游艺厅',
     accentHex: 0xfbbf24,
     beaconPos: [0, 3.05, -1.55],
     ringRadius: 1.55,
+    focusTarget: [0, 0.4, 0],
+    focusDist: 13.5,
   },
   pond: {
     title: '绒溪鱼塘',
@@ -305,46 +316,58 @@ const LANDMARK_META: Readonly<
     accentHex: 0x38bdf8,
     beaconPos: [-2.65, 2.05, 1.25],
     ringRadius: 1.35,
+    focusTarget: [-2.4, 0.3, 1.1],
+    focusDist: 10.5,
   },
   farm: {
     title: '像素农场',
     emoji: '🌾',
-    subtitle: '旋转风车、梯田作物与田园小鸡',
+    subtitle: '旋转风车、红谷仓、梯田作物与田园小鸡',
     accentHex: 0x84cc16,
     beaconPos: [-2.65, 3.25, -1.85],
     ringRadius: 1.38,
+    focusTarget: [-2.5, 0.5, -1.7],
+    focusDist: 10.5,
   },
   station: {
     title: '森林车站',
     emoji: '🚉',
-    subtitle: '环形蒸汽像素小火车与木质站台',
+    subtitle: '空中环岛列车枢纽 · K404 午夜怪谈列车与观光专列站台',
     accentHex: 0x34d399,
     beaconPos: [0, 2.2, 2.95],
     ringRadius: 1.4,
+    focusTarget: [0, 0.4, 2.6],
+    focusDist: 10.5,
   },
   hotspring: {
     title: '樱花温泉',
     emoji: '🌸',
-    subtitle: '樱树环绕的雾气露天汤池',
+    subtitle: '樱树环绕的雾气露天汤池与山顶观星台',
     accentHex: 0xf472b6,
     beaconPos: [2.55, 2.85, -1.85],
     ringRadius: 1.42,
+    focusTarget: [2.4, 0.6, -1.7],
+    focusDist: 10.5,
   },
   market: {
     title: '福瑞夜市',
     emoji: '🏮',
-    subtitle: '红金灯笼街、拉面奶茶摊、扭蛋机与 25 款像素电玩城',
+    subtitle: '红金灯笼街、狐狸拉面奶茶馆、扭蛋机与像素电玩城',
     accentHex: 0xf97316,
     beaconPos: [2.55, 2.45, 1.2],
     ringRadius: 1.38,
+    focusTarget: [2.4, 0.5, 1.1],
+    focusDist: 10.5,
   },
   dungeon: {
     title: '地下地牢入口',
     emoji: '⚔️',
-    subtitle: '崖壁幽蓝水晶秘境拱门 · 肉鸽冒险',
+    subtitle: '崖壁幽蓝水晶秘境拱门 · 5 职业肉鸽地牢与 3-6 荣耀殿堂',
     accentHex: 0x818cf8,
     beaconPos: [-4.15, 1.45, -0.05],
     ringRadius: 1.05,
+    focusTarget: [-3.9, 0.2, 0],
+    focusDist: 10.0,
   },
   dorm: {
     title: '午夜宿舍塔',
@@ -353,35 +376,61 @@ const LANDMARK_META: Readonly<
     accentHex: 0xc084fc,
     beaconPos: [4.1, 2.35, -0.15],
     ringRadius: 1.05,
+    focusTarget: [3.9, 0.5, -0.1],
+    focusDist: 10.0,
   },
 };
+
+function buildAllLandmarkMeta(): Record<LandmarkZoneId, LandmarkMetaEntry> {
+  const outer = getOuterArchipelagoMeta();
+  return {
+    ...CORE_LANDMARK_META,
+    aurora: { ...outer.aurora, focusTarget: outer.aurora.islandPos },
+    seaside: { ...outer.seaside, focusTarget: outer.seaside.islandPos },
+    maple_town: { ...outer.maple_town, focusTarget: outer.maple_town.islandPos },
+    coral_island: { ...outer.coral_island, focusTarget: outer.coral_island.islandPos },
+    zoo_plaza: { ...outer.zoo_plaza, focusTarget: outer.zoo_plaza.islandPos },
+    school: { ...outer.school, focusTarget: outer.school.islandPos },
+    zhaosheng: { ...outer.zhaosheng, focusTarget: outer.zhaosheng.islandPos },
+    fortress: { ...outer.fortress, focusTarget: outer.fortress.islandPos },
+  };
+}
+
+const ARCHIPELAGO_CAMERA_VIEWS: ReadonlyArray<{
+  id: 'all' | 'core' | OuterArchipelagoLandmarkId;
+  label: string;
+  emoji: string;
+  target: readonly [number, number, number];
+  distance: number;
+  pitch?: number;
+}> = [
+  { id: 'all', label: '全群岛', emoji: '🌍', target: [0, 0.2, 0], distance: 25.2, pitch: 0.55 },
+  { id: 'core', label: '东东主岛', emoji: '🏡', target: [0, 0.25, 0], distance: 13.5, pitch: 0.52 },
+  { id: 'aurora', label: '雪松镇', emoji: '❄️', target: [-8.6, 1.35, -5.6], distance: 9.6, pitch: 0.46 },
+  { id: 'seaside', label: '灯塔镇', emoji: '🌊', target: [-8.4, 0.45, 5.2], distance: 9.6, pitch: 0.46 },
+  { id: 'maple_town', label: '赤枫镇', emoji: '🍁', target: [8.6, 1.25, -5.4], distance: 9.6, pitch: 0.46 },
+  { id: 'coral_island', label: '珊瑚岛', emoji: '🏝️', target: [8.6, 0.15, 5.2], distance: 9.6, pitch: 0.46 },
+  { id: 'zoo_plaza', label: '404动物园', emoji: '🦁', target: [10.4, 0.65, -0.15], distance: 9.2, pitch: 0.46 },
+  { id: 'school', label: '学园', emoji: '🏫', target: [-3.7, 1.25, -9.2], distance: 9.0, pitch: 0.48 },
+  { id: 'zhaosheng', label: '昭盛大楼', emoji: '🏢', target: [3.7, 1.85, -9.0], distance: 9.8, pitch: 0.46 },
+  { id: 'fortress', label: '安全堡垒', emoji: '🏰', target: [0.0, 0.1, 9.2], distance: 9.4, pitch: 0.46 },
+];
 
 function mapZoneToLandmark(zone: WorldZone): LandmarkZoneId {
   if (zone === 'living' || zone === 'loft' || zone === 'sunroom' || zone === 'arcade') return 'yard';
   if (zone === 'barn' || zone === 'windmill') return 'farm';
-  if (
-    zone === 'train' ||
-    zone === 'seaside' ||
-    zone === 'seaside_cafe' ||
-    zone === 'lighthouse_interior' ||
-    zone === 'lighthouse_mystery' ||
-    zone === 'school' ||
-    zone === 'school_interior' ||
-    zone === 'zhaosheng' ||
-    zone === 'zhaosheng_interior' ||
-    zone === 'fortress' ||
-    zone === 'aurora' ||
-    zone === 'snowstorm_manor' ||
-    zone === 'maple_town' ||
-    zone === 'maple_parade' ||
-    zone === 'midnight_zoo' ||
-    zone === 'coral_island' ||
-    zone === 'ghost_ship' ||
-    zone === 'fortress_interior'
-  ) {
-    return 'station';
+  if (zone === 'ramen_interior') return 'market';
+  if (zone === 'train') return 'station';
+  if (zone === 'seaside' || zone === 'seaside_cafe' || zone === 'lighthouse_interior' || zone === 'lighthouse_mystery') {
+    return 'seaside';
   }
-  if (zone === 'ramen_interior' || zone === 'zoo_plaza') return 'market';
+  if (zone === 'aurora' || zone === 'snowstorm_manor') return 'aurora';
+  if (zone === 'maple_town' || zone === 'maple_parade') return 'maple_town';
+  if (zone === 'coral_island' || zone === 'ghost_ship') return 'coral_island';
+  if (zone === 'zoo_plaza' || zone === 'midnight_zoo') return 'zoo_plaza';
+  if (zone === 'school' || zone === 'school_interior') return 'school';
+  if (zone === 'zhaosheng' || zone === 'zhaosheng_interior') return 'zhaosheng';
+  if (zone === 'fortress' || zone === 'fortress_interior') return 'fortress';
   return zone;
 }
 
@@ -598,7 +647,10 @@ function buildSakuraTree(
   parent.add(g);
 }
 
-function buildIslandDiorama(scene: THREE.Scene) {
+function buildIslandDiorama(
+  scene: THREE.Scene,
+  landmarkMeta: Record<LandmarkZoneId, LandmarkMetaEntry>
+) {
   const islandRoot = new THREE.Group();
   scene.add(islandRoot);
 
@@ -727,37 +779,15 @@ function buildIslandDiorama(scene: THREE.Scene) {
     addBox(terrainGroup, 0.07, 0.08, 0.07, fx + 0.12, 0.06, fz + 0.09, grassBrightMat, undefined, false);
   });
 
-  // 3 Tiny Satellite Floating Mini-Islets around the island
+  // Outer Floating Archipelago (8 new clickable town/story/mystery islands + sky-railway + orbiting sky-train!)
   const satIslets: { group: THREE.Group; baseY: number; phase: number }[] = [];
-  const satConfigs: [number, number, number, number][] = [
-    [-5.6, -0.5, -2.6, 0.95],
-    [5.5, 0.15, -2.5, 0.85],
-    [5.1, -0.8, 2.9, 0.78],
-  ];
-  satConfigs.forEach(([sx, sy, sz, sc], idx) => {
-    const sg = new THREE.Group();
-    sg.position.set(sx, sy, sz);
-    sg.scale.setScalar(sc);
-    addBox(sg, 1.05, 0.24, 0.95, 0, 0, 0, grassTopMat);
-    addBox(sg, 0.85, 0.38, 0.78, 0, -0.3, 0, dirtMat);
-    addBox(sg, 0.52, 0.42, 0.48, 0, -0.68, 0, rockMat);
-    if (idx === 0) {
-      buildVoxelPine(sg, 0, 0.12, 0, 0.62, trunkMat, pineDarkMat, pineBrightMat);
-    } else if (idx === 1) {
-      const miniCrystalMat = makeMat(0x38bdf8, {
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.85,
-        roughness: 0.2,
-      });
-      registerGlow(miniCrystalMat, 0.45, 1.3, 0.2, 2.4, idx);
-      const mc = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), miniCrystalMat);
-      mc.position.set(0, 0.36, 0);
-      mc.scale.set(0.7, 1.45, 0.7);
-      sg.add(mc);
-    }
-    islandRoot.add(sg);
-    satIslets.push({ group: sg, baseY: sy, phase: idx * 2.1 });
-  });
+  const outerArch = buildOuterArchipelago(islandRoot, getOuterArchipelagoMeta());
+  for (const key of Object.keys(outerArch.handles) as OuterArchipelagoLandmarkId[]) {
+    landmarks[key] = outerArch.handles[key];
+  }
+  for (const ge of outerArch.glowEntries) {
+    glowEntries.push(ge);
+  }
 
   // Floating Crystal Shards Underneath the Island
   const crystalShards: CrystalShard[] = [];
@@ -801,12 +831,12 @@ function buildIslandDiorama(scene: THREE.Scene) {
 
   // Helper to create an interactive landmark group with ground hover ring
   const createLandmark = (
-    zoneId: LandmarkZoneId,
+    zoneId: CoreLandmarkZoneId,
     x: number,
     y: number,
     z: number
   ): THREE.Group => {
-    const meta = LANDMARK_META[zoneId];
+    const meta = landmarkMeta[zoneId];
     const group = new THREE.Group();
     group.position.set(x, y, z);
     islandRoot.add(group);
@@ -1634,27 +1664,27 @@ function buildIslandDiorama(scene: THREE.Scene) {
     baseY: number;
   }
   const clouds: CloudData[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const cg = new THREE.Group();
-    const s = 0.72 + (i % 3) * 0.24;
+    const s = 0.88 + (i % 3) * 0.28;
     addBox(cg, 1.4 * s, 0.36 * s, 0.78 * s, 0, 0, 0, cloudMat, undefined, false);
     addBox(cg, 0.82 * s, 0.32 * s, 0.62 * s, -0.2 * s, 0.26 * s, 0, cloudMat, undefined, false);
     addBox(cg, 0.62 * s, 0.24 * s, 0.56 * s, 0.38 * s, 0.18 * s, 0.08 * s, cloudMat, undefined, false);
-    const radius = 8.4 + (i % 3) * 1.45;
-    const angle = (i / 6) * Math.PI * 2 + 0.3;
-    const baseY = 3.2 + (i % 4) * 0.75;
+    const radius = 14.5 + (i % 3) * 2.4;
+    const angle = (i / 8) * Math.PI * 2 + 0.3;
+    const baseY = 4.6 + (i % 4) * 0.95;
     cg.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius);
     skyPropGroup.add(cg);
-    clouds.push({ group: cg, radius, angle, speed: 0.032 + (i % 3) * 0.01, baseY });
+    clouds.push({ group: cg, radius, angle, speed: 0.024 + (i % 3) * 0.008, baseY });
   }
 
   // 3D Starfield (fades in at Dusk & full brilliance at Night)
-  const starCount = 96;
+  const starCount = 140;
   const starPositions = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const theta = (i * 2.39996) % (Math.PI * 2);
     const phi = 0.25 + ((i * 37) % 100) / 145;
-    const r = 17 + (i % 5) * 1.6;
+    const r = 28 + (i % 5) * 2.8;
     starPositions[i * 3] = Math.cos(theta) * Math.sin(phi) * r;
     starPositions[i * 3 + 1] = Math.cos(phi) * r * 0.8 + 2.5;
     starPositions[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * r;
@@ -2227,7 +2257,7 @@ function buildIslandDiorama(scene: THREE.Scene) {
     });
 
     // Current-location floating golden beacon
-    const bPos = LANDMARK_META[activeLandmarkId].beaconPos;
+    const bPos = landmarkMeta[activeLandmarkId].beaconPos;
     beaconGroup.position.set(
       bPos[0],
       bPos[1] + Math.sin(elapsed * 3.0) * 0.14,
@@ -2259,6 +2289,9 @@ function buildIslandDiorama(scene: THREE.Scene) {
       lm.ringMat.opacity += (ringOpacity - lm.ringMat.opacity) * hoverDamp;
       lm.ringMesh.rotation.z = elapsed * (isHovered ? 1.2 : 0.45);
     }
+
+    // Animate all 8 outer floating archipelago islands + rotating lighthouse beam + ghost ship + blue whale + radar + sky-train!
+    outerArch.animate(elapsed, dt, currentNightFactor);
 
     // Dynamic emissive glow response to Day / Dusk / Night
     for (const g of glowEntries) {
@@ -2595,6 +2628,15 @@ export function PixelIsland3DModal({
   const [hoveredLandmark, setHoveredLandmark] = useState<LandmarkZoneId | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [focusViewId, setFocusViewId] = useState<'all' | 'core' | OuterArchipelagoLandmarkId>('all');
+  const [teleportTab, setTeleportTab] = useState<TeleportTabId>('all');
+  const [teleportBarCollapsed, setTeleportBarCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerHeight <= 480 : false
+  );
+
+  const landmarkMeta = useMemo(() => buildAllLandmarkMeta(), [open]);
+  const landmarkMetaRef = useRef(landmarkMeta);
+  landmarkMetaRef.current = landmarkMeta;
 
   const skyTimeRef = useRef<SkyTimeId>(skyTime);
   const seasonRef = useRef<TownSeason>(season);
@@ -2606,10 +2648,16 @@ export function PixelIsland3DModal({
   const orbitRef = useRef({
     yaw: 0.42,
     pitch: 0.52,
-    distance: 13.8,
+    distance: 23.0,
     targetYaw: 0.42,
     targetPitch: 0.52,
-    targetDistance: 13.8,
+    targetDistance: 23.0,
+    lookX: 0,
+    lookY: 0.35,
+    lookZ: 0,
+    targetLookX: 0,
+    targetLookY: 0.35,
+    targetLookZ: 0,
     dragging: false,
     downX: 0,
     downY: 0,
@@ -2682,9 +2730,13 @@ export function PixelIsland3DModal({
     setSeason(loadTownSeason());
     setHoveredLandmark(null);
     setTooltipPos(null);
+    setFocusViewId('all');
     orbitRef.current.targetYaw = 0.42;
-    orbitRef.current.targetPitch = 0.52;
-    orbitRef.current.targetDistance = 13.8;
+    orbitRef.current.targetPitch = 0.55;
+    orbitRef.current.targetDistance = 25.2;
+    orbitRef.current.targetLookX = 0;
+    orbitRef.current.targetLookY = 0.2;
+    orbitRef.current.targetLookZ = 0;
   }, [open]);
 
   // ESC key closes modal
@@ -2709,8 +2761,8 @@ export function PixelIsland3DModal({
 
     setWebglError(null);
 
-    const width = Math.max(container.clientWidth, 320);
-    const height = Math.max(container.clientHeight, 320);
+    const width = Math.max(container.clientWidth, 300);
+    const height = Math.max(container.clientHeight, 200);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -2726,8 +2778,8 @@ export function PixelIsland3DModal({
 
     const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 90);
-    const lookTarget = new THREE.Vector3(0, 0.25, 0);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 160);
+    const lookTarget = new THREE.Vector3(0, 0.35, 0);
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
@@ -2749,8 +2801,8 @@ export function PixelIsland3DModal({
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(1024, 1024);
     sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 36;
-    const shadowExtent = 7.5;
+    sunLight.shadow.camera.far = 56;
+    const shadowExtent = 16.5;
     sunLight.shadow.camera.left = -shadowExtent;
     sunLight.shadow.camera.right = shadowExtent;
     sunLight.shadow.camera.top = shadowExtent;
@@ -2779,8 +2831,8 @@ export function PixelIsland3DModal({
     dormGlowLight.position.set(4.15, 1.4, -0.15);
     scene.add(dormGlowLight);
 
-    // Build the full Floating Voxel Sky-Island Diorama
-    const diorama = buildIslandDiorama(scene);
+    // Build the full Floating Voxel Archipelago Diorama (Central Dongdong Island + 8 Outer Islands + Sky-Railway)
+    const diorama = buildIslandDiorama(scene, landmarkMetaRef.current);
     diorama.setActiveZone(currentZoneRef.current);
     diorama.setSeason(seasonRef.current);
 
@@ -2859,8 +2911,22 @@ export function PixelIsland3DModal({
     };
 
     let lastHovered: LandmarkZoneId | null = null;
+    const activeTouchPointers = new Map<number, { x: number; y: number }>();
+    let prevPinchDist: number | null = null;
+
+    const getPinchDistance = (): number | null => {
+      if (activeTouchPointers.size < 2) return null;
+      const pts = Array.from(activeTouchPointers.values());
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    };
 
     const onPointerDown = (e: PointerEvent) => {
+      activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouchPointers.size >= 2) {
+        orbitRef.current.dragging = false;
+        prevPinchDist = getPinchDistance();
+        return;
+      }
       const orb = orbitRef.current;
       orb.dragging = true;
       orb.downX = e.clientX;
@@ -2868,10 +2934,29 @@ export function PixelIsland3DModal({
       orb.lastX = e.clientX;
       orb.lastY = e.clientY;
       orb.movedDist = 0;
-      dom.setPointerCapture(e.pointerId);
+      try {
+        dom.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic capture errors
+      }
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (activeTouchPointers.has(e.pointerId)) {
+        activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (activeTouchPointers.size >= 2) {
+        const curDist = getPinchDistance();
+        if (curDist !== null && prevPinchDist !== null) {
+          const delta = (prevPinchDist - curDist) * 0.045;
+          orbitRef.current.targetDistance = Math.max(
+            6.5,
+            Math.min(34.0, orbitRef.current.targetDistance + delta)
+          );
+        }
+        prevPinchDist = curDist;
+        return;
+      }
       const orb = orbitRef.current;
       if (orb.dragging) {
         const dx = e.clientX - orb.lastX;
@@ -2913,6 +2998,10 @@ export function PixelIsland3DModal({
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      activeTouchPointers.delete(e.pointerId);
+      if (activeTouchPointers.size < 2) {
+        prevPinchDist = null;
+      }
       const orb = orbitRef.current;
       const wasClick = orb.dragging && orb.movedDist < 6;
       orb.dragging = false;
@@ -2940,10 +3029,10 @@ export function PixelIsland3DModal({
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const delta = e.deltaY * 0.0065;
+      const delta = e.deltaY * 0.0085;
       orbitRef.current.targetDistance = Math.max(
-        8.2,
-        Math.min(20.5, orbitRef.current.targetDistance + delta)
+        6.5,
+        Math.min(34.0, orbitRef.current.targetDistance + delta)
       );
     };
 
@@ -2990,12 +3079,16 @@ export function PixelIsland3DModal({
       orb.yaw += (orb.targetYaw - orb.yaw) * damp;
       orb.pitch += (orb.targetPitch - orb.pitch) * damp;
       orb.distance += (orb.targetDistance - orb.distance) * damp;
+      orb.lookX += (orb.targetLookX - orb.lookX) * damp;
+      orb.lookY += (orb.targetLookY - orb.lookY) * damp;
+      orb.lookZ += (orb.targetLookZ - orb.lookZ) * damp;
 
+      lookTarget.set(orb.lookX, orb.lookY, orb.lookZ);
       const horiz = Math.cos(orb.pitch) * orb.distance;
       camera.position.set(
-        Math.sin(orb.yaw) * horiz,
+        lookTarget.x + Math.sin(orb.yaw) * horiz,
         lookTarget.y + Math.sin(orb.pitch) * orb.distance,
-        Math.cos(orb.yaw) * horiz
+        lookTarget.z + Math.cos(orb.yaw) * horiz
       );
       camera.lookAt(lookTarget);
 
@@ -3071,10 +3164,40 @@ export function PixelIsland3DModal({
 
   const handleResetView = () => {
     soundEngine.playClick();
+    setFocusViewId('all');
     orbitRef.current.targetYaw = 0.42;
-    orbitRef.current.targetPitch = 0.52;
-    orbitRef.current.targetDistance = 13.8;
+    orbitRef.current.targetPitch = 0.55;
+    orbitRef.current.targetDistance = 25.2;
+    orbitRef.current.targetLookX = 0;
+    orbitRef.current.targetLookY = 0.2;
+    orbitRef.current.targetLookZ = 0;
   };
+
+  const handleFocusIsland = (viewId: 'all' | 'core' | OuterArchipelagoLandmarkId) => {
+    soundEngine.playClick();
+    setFocusViewId(viewId);
+    const v = ARCHIPELAGO_CAMERA_VIEWS.find((item) => item.id === viewId);
+    if (!v) return;
+    orbitRef.current.targetLookX = v.target[0];
+    orbitRef.current.targetLookY = v.target[1];
+    orbitRef.current.targetLookZ = v.target[2];
+    orbitRef.current.targetDistance = v.distance;
+    if (v.pitch !== undefined) {
+      orbitRef.current.targetPitch = v.pitch;
+    }
+    if (viewId !== 'all' && viewId !== 'core') {
+      sceneCtxRef.current?.setHoveredLandmark(viewId);
+    } else {
+      sceneCtxRef.current?.setHoveredLandmark(null);
+    }
+  };
+
+  const filteredZones = useMemo(() => {
+    if (teleportTab === 'all') return WORLD_ZONES;
+    if (teleportTab === 'towns') return WORLD_ZONES.filter((z) => z.group === 'outdoor');
+    if (teleportTab === 'instances') return WORLD_ZONES.filter((z) => z.group === 'underground');
+    return WORLD_ZONES.filter((z) => z.group === 'indoor');
+  }, [teleportTab]);
 
   const handleTeleport = (zone: WorldZone) => {
     soundEngine.playDoorOpen();
@@ -3097,11 +3220,11 @@ export function PixelIsland3DModal({
 
   const activeSky = SKY_PRESETS[skyTime];
   const seasonMeta = getTownSeasonMeta(season);
-  const hoveredMeta = hoveredLandmark ? LANDMARK_META[hoveredLandmark] : null;
+  const hoveredMeta = hoveredLandmark ? landmarkMeta[hoveredLandmark] : null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-3 [@media(max-height:500px)]:p-0"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -3110,21 +3233,21 @@ export function PixelIsland3DModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="3D 东东像素岛微缩沙盘全景"
+      aria-label="3D 东东浮空群岛微缩沙盘全景"
     >
-      <div className="flex h-[min(86vh,730px)] max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border-2 border-emerald-400/40 bg-[#121622] text-stone-100 shadow-[0_24px_64px_rgba(0,0,0,0.78)]">
+      <div className="flex h-[min(90dvh,780px)] max-h-[96dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border-2 border-emerald-400/40 bg-[#121622] text-stone-100 shadow-[0_24px_64px_rgba(0,0,0,0.78)] [@media(max-height:500px)]:h-dvh [@media(max-height:500px)]:max-h-dvh [@media(max-height:500px)]:rounded-none [@media(max-height:500px)]:border-0">
         {/* Top Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#171d2c] px-4 py-2.5 sm:gap-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#171d2c] px-3 py-2 sm:px-4 sm:py-2.5 [@media(max-height:500px)]:py-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/45 bg-emerald-500/20 text-emerald-300">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-emerald-400/45 bg-emerald-500/20 text-emerald-300 sm:h-8 sm:w-8">
               <Compass className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-bold tracking-wide text-emerald-100 sm:text-base">
-                🌍 3D 东东像素岛 · 微缩浮空沙盘全景
+              <h2 className="truncate text-xs font-bold tracking-wide text-emerald-100 sm:text-base">
+                🌍 3D 东东浮空群岛 · 9 岛空中铁路微缩沙盘
               </h2>
-              <p className="truncate text-[11px] text-stone-400">
-                WebGL 实时浮空体素岛 · {WORLD_ZONES.length} 大场景 · 25 款内置游戏 · 拖拽 360° 俯瞰与瞬移
+              <p className="truncate text-[10px] text-stone-400 sm:text-[11px] [@media(max-height:460px)]:hidden">
+                WebGL 实时 9 座浮空岛 + 空中环岛列车 · 16 处可点击 3D 地标 · {WORLD_ZONES.length} 大场景一键瞬移
               </p>
             </div>
           </div>
@@ -3150,7 +3273,7 @@ export function PixelIsland3DModal({
 
         {/* 3D WebGL Floating Sky-Island Stage */}
         <div
-          className="relative min-h-[260px] flex-1 overflow-hidden select-none transition-[background] duration-500 sm:min-h-[320px]"
+          className="relative min-h-0 flex-1 overflow-hidden select-none transition-[background] duration-500"
           style={{ background: activeSky.bgStyle }}
         >
           {/* Three.js Canvas Mount */}
@@ -3277,67 +3400,132 @@ export function PixelIsland3DModal({
             </div>
           )}
 
-          {/* Bottom Overlay Hints */}
-          <div className="pointer-events-none absolute inset-x-3 bottom-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[11px] text-stone-100/95 backdrop-blur-sm">
-              🖱️ 拖拽 360° 环绕 · 滚轮缩放 · 点击 3D 建筑瞬移 · ESC 关闭
+          {/* Bottom Overlay: Quick 3D Camera Focus Strip + Hints */}
+          <div className="pointer-events-none absolute inset-x-2.5 bottom-2 flex flex-col gap-1.5">
+            <div className="no-scrollbar pointer-events-auto flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-center sm:overflow-visible">
+              {ARCHIPELAGO_CAMERA_VIEWS.map((view) => {
+                const active = focusViewId === view.id;
+                return (
+                  <button
+                    key={view.id}
+                    type="button"
+                    onClick={() => handleFocusIsland(view.id)}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur-md transition sm:px-2.5 sm:text-[11px] ${
+                      active
+                        ? 'border-sky-300 bg-sky-500/35 text-white shadow-[0_0_12px_rgba(56,189,248,0.45)]'
+                        : 'border-white/20 bg-black/50 text-stone-200 hover:border-sky-300/60 hover:bg-black/70'
+                    }`}
+                  >
+                    <span>{view.emoji}</span>
+                    <span>{view.label}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="hidden rounded-full border border-amber-300/30 bg-black/45 px-2.5 py-1 text-[11px] text-amber-200 backdrop-blur-sm md:block">
-              ✨ 金色棱晶标示你当前所在位置
+            <div className="hidden flex-wrap items-center justify-between gap-2 sm:flex [@media(max-height:480px)]:hidden">
+              <div className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[11px] text-stone-100/95 backdrop-blur-sm">
+                🖱️ 拖拽 360° 环绕 · 滚轮/双指缩放 · 点击任意 3D 浮空岛瞬移 · ESC 关闭
+              </div>
+              <div className="hidden rounded-full border border-amber-300/30 bg-black/45 px-2.5 py-1 text-[11px] text-amber-200 backdrop-blur-sm md:block">
+                ✨ 金色棱晶标示当前所在岛屿 · 已净化副本散发暖金辉光
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom Quick-Teleport Pill Bar */}
-        <div className="max-h-[30vh] shrink-0 overflow-y-auto border-t border-white/10 bg-[#161b29] px-3.5 py-2.5">
-          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-400">
-            <span className="font-semibold text-stone-300">
-              🧭 快速传送 · 全岛 {WORLD_ZONES.length} 大场景 · 45 项成就探索
-            </span>
-            <span className="hidden sm:inline">
-              悬停按钮可高亮对应 3D 地标 · 点击直达
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {WORLD_ZONES.map((z) => {
-              const isCurrent = z.id === currentZone;
-              const isUnderground = z.group === 'underground';
-              const isIndoor = z.group === 'indoor';
-              const mappedLandmark = mapZoneToLandmark(z.id);
-
-              return (
+        {/* Bottom Quick-Teleport Pill Bar (Categorized & Collapsible on Mobile Landscape!) */}
+        <div className="max-h-[28vh] shrink-0 overflow-y-auto border-t border-white/10 bg-[#161b29] px-3 py-2 sm:px-3.5 sm:py-2.5 [@media(max-height:500px)]:py-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-stone-400">
+            <div className="flex flex-wrap items-center gap-1">
+              {(
+                [
+                  { id: 'all', label: `全部 (${WORLD_ZONES.length})` },
+                  { id: 'towns', label: '🗺️ 城镇群岛' },
+                  { id: 'instances', label: '👻 副本与地牢' },
+                  { id: 'indoor', label: '🏠 室内场景' },
+                ] as const
+              ).map((tab) => (
                 <button
-                  key={z.id}
+                  key={tab.id}
                   type="button"
-                  title={z.desc}
-                  onMouseEnter={() => {
-                    sceneCtxRef.current?.setHoveredLandmark(mappedLandmark);
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setTeleportTab(tab.id);
+                    if (teleportBarCollapsed) setTeleportBarCollapsed(false);
                   }}
-                  onMouseLeave={() => {
-                    sceneCtxRef.current?.setHoveredLandmark(null);
-                  }}
-                  onClick={() => handleTeleport(z.id)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
-                    isCurrent
-                      ? 'border-amber-300 bg-amber-400/25 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.32)]'
-                      : isUnderground
-                        ? 'border-purple-400/30 bg-purple-500/12 text-purple-200 hover:border-purple-300/70 hover:bg-purple-500/25'
-                        : isIndoor
-                          ? 'border-sky-400/25 bg-sky-500/10 text-sky-200 hover:border-sky-300/65 hover:bg-sky-500/22'
-                          : 'border-white/12 bg-white/[0.05] text-stone-200 hover:border-emerald-300/65 hover:bg-emerald-500/20 hover:text-emerald-50'
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
+                    teleportTab === tab.id && !teleportBarCollapsed
+                      ? 'border-emerald-300/80 bg-emerald-500/25 text-emerald-100'
+                      : 'border-white/12 bg-white/[0.04] text-stone-300 hover:border-white/30'
                   }`}
                 >
-                  <span>{z.emoji}</span>
-                  <span>{z.name}</span>
-                  {isCurrent && (
-                    <span className="ml-0.5 rounded-full bg-amber-300/25 px-1.5 text-[10px] font-bold text-amber-200">
-                      当前
-                    </span>
-                  )}
+                  {tab.label}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setTeleportBarCollapsed((v) => !v);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-bold text-stone-200 hover:border-sky-300/60"
+            >
+              {teleportBarCollapsed ? (
+                <>
+                  <ChevronUp className="h-3 w-3" />
+                  <span>展开传送栏</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-3 w-3" />
+                  <span>收起</span>
+                </>
+              )}
+            </button>
           </div>
+          {!teleportBarCollapsed && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {filteredZones.map((z) => {
+                const isCurrent = z.id === currentZone;
+                const isUnderground = z.group === 'underground';
+                const isIndoor = z.group === 'indoor';
+                const mappedLandmark = mapZoneToLandmark(z.id);
+
+                return (
+                  <button
+                    key={z.id}
+                    type="button"
+                    title={z.desc}
+                    onMouseEnter={() => {
+                      sceneCtxRef.current?.setHoveredLandmark(mappedLandmark);
+                    }}
+                    onMouseLeave={() => {
+                      sceneCtxRef.current?.setHoveredLandmark(null);
+                    }}
+                    onClick={() => handleTeleport(z.id)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                      isCurrent
+                        ? 'border-amber-300 bg-amber-400/25 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.32)]'
+                        : isUnderground
+                          ? 'border-purple-400/30 bg-purple-500/12 text-purple-200 hover:border-purple-300/70 hover:bg-purple-500/25'
+                          : isIndoor
+                            ? 'border-sky-400/25 bg-sky-500/10 text-sky-200 hover:border-sky-300/65 hover:bg-sky-500/22'
+                            : 'border-white/12 bg-white/[0.05] text-stone-200 hover:border-emerald-300/65 hover:bg-emerald-500/20 hover:text-emerald-50'
+                    }`}
+                  >
+                    <span>{z.emoji}</span>
+                    <span>{z.name}</span>
+                    {isCurrent && (
+                      <span className="ml-0.5 rounded-full bg-amber-300/25 px-1.5 text-[10px] font-bold text-amber-200">
+                        当前
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>
