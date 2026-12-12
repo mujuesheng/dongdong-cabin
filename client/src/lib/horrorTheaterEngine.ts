@@ -1,0 +1,903 @@
+// ============================================================================
+// 16+ Atmospheric Horror Audio, Taboo Traps & Fatal-Ending Codex Engine
+// Shared across all 6 Horror/Mystery Instances + 3 Story Theater Books
+//
+// Craftsmanship Rules:
+//  - 100% local zero-latency WebAudio procedural horror sound design.
+//  - Strictly ZERO ctx.shadowBlur and ZERO ctx.strokeRect in canvas grading.
+//  - Respects soundEngine mute/SFX volume seamlessly.
+// ============================================================================
+
+import { soundEngine } from './sound';
+
+export type HorrorDeathId =
+  | 'zoo_whale_abyss'
+  | 'zoo_black_cloak'
+  | 'manor_poison_wine'
+  | 'manor_chimney_blade'
+  | 'train_seat44_gaze'
+  | 'train_black_mist'
+  | 'lighthouse_sea_hatch'
+  | 'lighthouse_gear_crush'
+  | 'maple_shadowless_cup'
+  | 'maple_100th_lantern'
+  | 'ship_cursed_chest'
+  | 'ship_abyssal_chains';
+
+export interface HorrorDeathDef {
+  id: HorrorDeathId;
+  instance: 'zoo' | 'manor' | 'train' | 'lighthouse' | 'maple' | 'ship';
+  code: string;
+  title: string;
+  subtitle: string;
+  epitaph: string;
+  hint: string;
+  accentHex: string;
+  bgHex: string;
+  visualKind:
+    | 'whale_maw'
+    | 'cloak_gaze'
+    | 'poison_shatter'
+    | 'chimney_blade'
+    | 'seat44_conductor'
+    | 'mist_hands'
+    | 'sea_hatch_flood'
+    | 'gear_teeth'
+    | 'cracked_fox_mask'
+    | 'white_flame_lantern'
+    | 'cursed_chest_eyes'
+    | 'abyssal_chains';
+}
+
+export const HORROR_DEATH_DEFS: Record<HorrorDeathId, HorrorDeathDef> = {
+  zoo_whale_abyss: {
+    id: 'zoo_whale_abyss',
+    instance: 'zoo',
+    code: 'DEAD END · Z-01',
+    title: '禁忌违反 · 深海巨口',
+    subtitle: '你直视了守则明令禁止的「不存在的鲸鱼馆」玻璃裂隙',
+    epitaph: '三层防弹玻璃在刺耳的声呐尖啸中轰然炸裂，冰冷黑海与无数发光复眼瞬间吞没了整条长廊……',
+    hint: '切勿在未校准声呐频率前强行砸击裂缝玻璃或触碰红色紧急泄压阀。',
+    accentHex: '#38bdf8',
+    bgHex: '#040b16',
+    visualKind: 'whale_maw',
+  },
+  zoo_black_cloak: {
+    id: 'zoo_black_cloak',
+    instance: 'zoo',
+    code: 'DEAD END · Z-02',
+    title: '守则反噬 · 黑衣清道夫',
+    subtitle: '你在未用紫外线验真前强行推开了「黑衣员工禁闭门」',
+    epitaph: '门缝里没有灯光，只有七双无瞳孔的惨白眼睛齐刷刷转向了你，黑斗篷像潮水般合拢……',
+    hint: '必须先利用蓝鲸声呐与紫外线手电揭穿董事会的黑墨伪造守则，再解锁 0404 铁闸。',
+    accentHex: '#ef4444',
+    bgHex: '#0c050a',
+    visualKind: 'cloak_gaze',
+  },
+  manor_poison_wine: {
+    id: 'manor_poison_wine',
+    instance: 'manor',
+    code: 'DEAD END · M-01',
+    title: '密室死局 · 黑莓毒酿',
+    subtitle: '你在未查验杯底残渣前喝下了餐桌上的深紫黑莓酒',
+    epitaph: '苦杏仁味在喉间骤然炸开，视线剧烈倾斜——烛火熄灭前，你听见有人在耳畔轻笑：「多管闲事的侦探……」',
+    hint: '宴会厅酒杯暗藏镇静毒剂，应检查杯口碎屑而非直接饮用！',
+    accentHex: '#be123c',
+    bgHex: '#100409',
+    visualKind: 'poison_shatter',
+  },
+  manor_chimney_blade: {
+    id: 'manor_chimney_blade',
+    instance: 'manor',
+    code: 'DEAD END · M-02',
+    title: '雪夜灭口 · 烟道暗刃',
+    subtitle: '你在孤身探查冰冷壁炉烟道时触发了真凶留下的杀机',
+    epitaph: '暴雪闪电劈亮落地窗的刹那，黑暗烟道中探出一只戴着黑手套的巨掌，寒光一闪，壁炉重归死寂……',
+    hint: '先通过书房铜狮烛台机关滑开书架并截获阁楼电台密电，切勿贸然伸手探入未解除的烟道暗锁！',
+    accentHex: '#f43f5e',
+    bgHex: '#090710',
+    visualKind: 'chimney_blade',
+  },
+  train_seat44_gaze: {
+    id: 'train_seat44_gaze',
+    instance: 'train',
+    code: 'DEAD END · K-01',
+    title: '44号禁忌座 · 扭头直视',
+    subtitle: '你违背了午夜硬座守则，在熄灯瞬间直视了 44 号空座',
+    epitaph: '车厢顶灯爆裂，三道血红应急频闪之间，无脸列车长的身影从 44 号座一寸寸贴近你的鼻尖……',
+    hint: 'K404 列车 44 号座切不可直接坐下或直视！请先用怀表与守则排查线索。',
+    accentHex: '#e11d48',
+    bgHex: '#0b0308',
+    visualKind: 'seat44_conductor',
+  },
+  train_black_mist: {
+    id: 'train_black_mist',
+    instance: 'train',
+    code: 'DEAD END · K-02',
+    title: '雾噬车厢 · 误拉红闸',
+    subtitle: '你在黑雾翻涌时拉下了伪造的猩红紧急制动阀',
+    epitaph: '凄厉汽笛撕裂夜空，所有车窗瞬间被黑雾死死封死，无数苍白手印拍打着玻璃向你涌来……',
+    hint: '辨明真假规则后再操作机车电磁总闸，切勿轻信闪烁红光的伪造拉闸。',
+    accentHex: '#a855f7',
+    bgHex: '#090412',
+    visualKind: 'mist_hands',
+  },
+  lighthouse_sea_hatch: {
+    id: 'lighthouse_sea_hatch',
+    instance: 'lighthouse',
+    code: 'DEAD END · L-01',
+    title: '雾海吞噬 · 迎海铁门',
+    subtitle: '你在灯火熄灭的十七分钟雾潮里拉开了锈蚀的迎海暗门',
+    epitaph: '腥咸刺骨的墨绿浓雾裹挟着巨浪倒灌进值班室，藤壶密布的亡灵海员之手将你拽入漆黑深渊……',
+    hint: '风暴潮正猛，切勿擅自打开没有灯塔光束庇护的迎海泄水铁门！',
+    accentHex: '#10b981',
+    bgHex: '#030d0c',
+    visualKind: 'sea_hatch_flood',
+  },
+  lighthouse_gear_crush: {
+    id: 'lighthouse_gear_crush',
+    instance: 'lighthouse',
+    code: 'DEAD END · L-02',
+    title: '铜齿绞杀 · 强扳卡轮',
+    subtitle: '你在未拉下青铜安全离合闸前徒手去抠卡死的巨型齿轮',
+    epitaph: '四百公斤配重铁链轰然崩断，震耳欲聋的金属嘶鸣中，咬合铜齿瞬间将整座机房拖入无边漆黑……',
+    hint: '先扳下三楼青铜离合闸杆并完成钟摆配重校准，切勿徒手触碰高速咬合的暗齿！',
+    accentHex: '#f59e0b',
+    bgHex: '#0f0804',
+    visualKind: 'gear_teeth',
+  },
+  maple_shadowless_cup: {
+    id: 'maple_shadowless_cup',
+    instance: 'maple',
+    code: 'DEAD END · F-01',
+    title: '百鬼禁忌 · 无影白茶',
+    subtitle: '你端起了枫影茶屋桌上那盏在月下毫无影子的白瓷茶盏',
+    epitaph: '茶水冰凉如雪，九十九盏红灯笼同时熄灭——一张裂开的巨大白狐面具在你眼前骤然合拢……',
+    hint: '没有影子的白瓷茶盏是无影灯魅设下的诱饵，只能观察破绽，绝不可端起饮用！',
+    accentHex: '#f43f5e',
+    bgHex: '#120408',
+    visualKind: 'cracked_fox_mask',
+  },
+  maple_100th_lantern: {
+    id: 'maple_100th_lantern',
+    instance: 'maple',
+    code: 'DEAD END · F-02',
+    title: '回头之忌 · 第一百盏白灯',
+    subtitle: '你在石阶听见身后轻唤时忍不住回头直视了惨白鬼灯',
+    epitaph: '冷白鬼火瞬间缠住你的脚踝，石阶尽头的归途化作无尽血枫迷雾，你成了第一百零一盏提灯人……',
+    hint: '切勿触碰散发惨白幽光的伪灯，需先以青竹笛五音照出真影！',
+    accentHex: '#67e8f9',
+    bgHex: '#050b12',
+    visualKind: 'white_flame_lantern',
+  },
+  ship_cursed_chest: {
+    id: 'ship_cursed_chest',
+    instance: 'ship',
+    code: 'DEAD END · S-01',
+    title: '沉船诅咒 · 血封财箱',
+    subtitle: '你在破除舵楼诅咒前撬开了公会特使留下的血封木箱',
+    epitaph: '箱盖掀开的瞬间涌出腐臭黑潮，幽绿鬼火中两只怨毒瞳孔死死锁定了你的灵魂……',
+    hint: '血封木箱附着沉船骗保者的怨念，切勿在未校准星潮方向舵前直接强撬！',
+    accentHex: '#14b8a6',
+    bgHex: '#030d10',
+    visualKind: 'cursed_chest_eyes',
+  },
+  ship_abyssal_chains: {
+    id: 'ship_abyssal_chains',
+    instance: 'ship',
+    code: 'DEAD END · S-02',
+    title: '海渊锁魂 · 强闯底舱',
+    subtitle: '你在未对齐星盘三环前强行扳开漏水底舱的锈蚀暗阀',
+    epitaph: '锈蚀铁链如毒蛇般从甲板裂缝暴射而出，拖着你坠入永不见天日的珊瑚海沟……',
+    hint: '请先在星图观测舱对齐星盘三环并拉响铜钟暗索，安全开启水密门。',
+    accentHex: '#06b6d4',
+    bgHex: '#030812',
+    visualKind: 'abyssal_chains',
+  },
+};
+
+const DEATH_STORAGE_KEY = 'dongdong_horror_death_codex_v1';
+
+export function loadHorrorDeaths(): HorrorDeathId[] {
+  try {
+    const raw = localStorage.getItem(DEATH_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is HorrorDeathId => typeof id === 'string' && id in HORROR_DEATH_DEFS);
+  } catch {
+    return [];
+  }
+}
+
+export function recordHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[]; isNew: boolean } {
+  const existing = loadHorrorDeaths();
+  const isNew = !existing.includes(id);
+  const next = isNew ? [...existing, id] : existing;
+  try {
+    localStorage.setItem(DEATH_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore quota issues
+  }
+  return { deaths: next, isNew };
+}
+
+// ============================================================================
+// Procedural Zero-Latency 16+ Horror SFX Synthesizer (100% Local WebAudio)
+// ============================================================================
+
+class HorrorAudioEngine {
+  private ctx: AudioContext | null = null;
+
+  private getCtx(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (soundEngine.getSfxVolume() <= 0.001) return null;
+    try {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  private vol(): number {
+    return Math.max(0.15, Math.min(1, soundEngine.getSfxVolume()));
+  }
+
+  /** Crisp tactile stone / brass switch button click (`咔嗒`). */
+  playButtonPress(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.34;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.055);
+    gain.gain.setValueAtTime(v, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
+  /** Crisp parchment / diary / letter page rustle (`沙沙`). */
+  playPaperRustle(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 0.16;
+    const count = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, count, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < count; i++) {
+      const env = Math.sin((i / count) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env * 0.65;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(2800, now);
+    hp.Q.setValueAtTime(1.1, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(this.vol() * 0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(hp);
+    hp.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+  }
+
+  /** Crystalline glass / porcelain / prism clink (`叮——`). */
+  playGlassChime(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.22;
+    for (const [freq, decay] of [
+      [1760, 0.36],
+      [2637, 0.24],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(v, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + decay + 0.02);
+    }
+  }
+
+  /** Resonant brass bell / iron bulkhead / wind-chime metallic clank (`铛！`). */
+  playMetalClank(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.28;
+    for (const [freq, amp, decay] of [
+      [440, 0.7, 0.42],
+      [662, 0.45, 0.34],
+      [1188, 0.25, 0.22],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(v * amp, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + decay + 0.03);
+    }
+  }
+
+  /** Satisfying 3-pin tumbler click + brass bolt snap (`咔-咔-咔哒！`) when unlocking locks/safes. */
+  playLockUnlock(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.34;
+    for (const [offset, freq] of [
+      [0, 920],
+      [0.09, 1080],
+      [0.18, 520],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = offset > 0.15 ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(freq, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + offset + 0.06);
+      gain.gain.setValueAtTime(v * (offset > 0.15 ? 0.85 : 0.42), now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.085);
+    }
+  }
+
+  /** Eerie oak room door creak + latch click (`吱呀——咔`) when passing between horror rooms. */
+  playWoodDoorCreak(): void {
+    this.playCreak();
+    this.playButtonPress();
+  }
+
+  /** Heavy iron lever pull: crisp mechanical ratchet click + weighty metallic clunk (`咔哒——哐！`). */
+  playLeverPull(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.42;
+
+    // 1. Initial brass ratchet release tick
+    const tick = ctx.createOscillator();
+    const tickGain = ctx.createGain();
+    tick.type = 'square';
+    tick.frequency.setValueAtTime(880, now);
+    tick.frequency.exponentialRampToValueAtTime(320, now + 0.04);
+    tickGain.gain.setValueAtTime(v * 0.45, now);
+    tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    tick.connect(tickGain);
+    tickGain.connect(ctx.destination);
+    tick.start(now);
+    tick.stop(now + 0.05);
+
+    // 2. Heavy iron lever throw clunk at +0.14s
+    const clunk = ctx.createOscillator();
+    const clunkGain = ctx.createGain();
+    clunk.type = 'sawtooth';
+    clunk.frequency.setValueAtTime(170, now + 0.14);
+    clunk.frequency.exponentialRampToValueAtTime(52, now + 0.34);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(520, now + 0.14);
+    clunkGain.gain.setValueAtTime(0.001, now + 0.14);
+    clunkGain.gain.linearRampToValueAtTime(v * 0.85, now + 0.155);
+    clunkGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    clunk.connect(lp);
+    lp.connect(clunkGain);
+    clunkGain.connect(ctx.destination);
+    clunk.start(now + 0.14);
+    clunk.stop(now + 0.38);
+  }
+
+  /**
+   * Deep rumbling stone/oak/iron sliding roar (`轰隆隆隆……`) for sliding bookshelves,
+   * opening cellar hatches, rolling 1896 wine casks, and parting watertight bulkhead doors!
+   */
+  playHeavyStoneSlide(durationSec = 1.8): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.44;
+    const dur = Math.max(0.8, Math.min(3.2, durationSec));
+
+    // 1. Filtered rolling noise bed (stone-on-stone grinding rumble)
+    const sampleCount = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < sampleCount; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.04 * white) / 1.04; // warm brown-noise rumble
+      const grit = (i % 19 === 0 ? white * 0.28 : 0);
+      data[i] = Math.max(-1, Math.min(1, last * 4.2 + grit));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(210, now);
+    lp.frequency.linearRampToValueAtTime(145, now + dur);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(v, now + 0.18);
+    gain.gain.setValueAtTime(v * 0.88, now + dur * 0.72);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+
+    // 2. Sub-bass mechanical vibration oscillator (48Hz -> 36Hz)
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(52, now);
+    sub.frequency.linearRampToValueAtTime(38, now + dur);
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(v * 0.55, now + 0.15);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + dur + 0.05);
+
+    // 3. Final heavy mechanical lock thud at end of slide
+    const thudTime = now + dur * 0.86;
+    const thud = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(92, thudTime);
+    thud.frequency.exponentialRampToValueAtTime(32, thudTime + 0.2);
+    thudGain.gain.setValueAtTime(v * 0.8, thudTime);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, thudTime + 0.22);
+    thud.connect(thudGain);
+    thudGain.connect(ctx.destination);
+    thud.start(thudTime);
+    thud.stop(thudTime + 0.24);
+  }
+
+  /** Metallic iron chain & portcullis gate grinding upward (`咔嚓——哗啦啦！`). */
+  playMetalGateLift(durationSec = 1.7): void {
+    this.playHeavyStoneSlide(durationSec);
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.18;
+    // Periodic iron chain link clinks while lifting
+    for (let i = 0; i < 6; i++) {
+      const t0 = now + 0.12 + i * (durationSec * 0.13);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(760 + (i % 2) * 140, t0);
+      osc.frequency.exponentialRampToValueAtTime(310, t0 + 0.06);
+      gain.gain.setValueAtTime(v, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.08);
+    }
+  }
+
+  /** Deep pounding 44Hz cardiac double-thump when nearing a forbidden trap. */
+  playHeartbeat(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.45;
+    for (const [offset, peak] of [
+      [0, v],
+      [0.22, v * 0.72],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(56, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(34, now + offset + 0.16);
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.linearRampToValueAtTime(peak, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.19);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.21);
+    }
+  }
+
+  /** Gritty pitch-bent door / bookshelf / metal hinge groan. */
+  playCreak(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.22;
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc1.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(165, now);
+    osc1.frequency.exponentialRampToValueAtTime(78, now + 0.52);
+    osc2.frequency.setValueAtTime(173, now);
+    osc2.frequency.exponentialRampToValueAtTime(84, now + 0.52);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(420, now);
+    filter.Q.setValueAtTime(4.5, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(v, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.58);
+    osc2.stop(now + 0.58);
+  }
+
+  /** Ominous detuned midnight iron bell toll. */
+  playClockToll(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.28;
+    const partials = [146.8, 293.6, 311.1, 466.2];
+    partials.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(v / (idx + 1.2), now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4 - idx * 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.45);
+    });
+  }
+
+  /** Ghostly bandpass-filtered static radio/whisper burst. */
+  playStaticBurst(durationSec = 0.28): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const sampleCount = Math.max(1024, Math.floor(ctx.sampleRate * durationSec));
+    const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      data[i] = (Math.random() * 2 - 1) * (i % 7 === 0 ? 1 : 0.45);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1600, now);
+    filter.Q.setValueAtTime(2.2, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(this.vol() * 0.26, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+  }
+
+  /** Chilling low warning drone when touching or hovering near a taboo mechanism. */
+  playTabooWarning(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.24;
+    for (const freq of [92, 98.5, 130.8]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.linearRampToValueAtTime(freq * 0.88, now + 0.55);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(340, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(v * 0.45, now + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+      osc.connect(lp);
+      lp.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.6);
+    }
+  }
+
+  /**
+   * 16+ JUMPSCARE STINGER: Sub-bass slam + razor-sharp dissonant tritone/minor-2nd
+   * horror chord screech + crunchy static shatter burst!
+   */
+  playJumpscareStinger(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.48;
+
+    // 1. Sub-bass impact slam
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(110, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+    subGain.gain.setValueAtTime(v * 1.15, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.5);
+
+    // 2. Piercing dissonant horror cluster (minor 2nd + tritone violin shriek)
+    const freqs = [554.37, 587.33, 783.99, 830.61, 1174.66];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const bp = ctx.createBiquadFilter();
+      osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.linearRampToValueAtTime(f * (idx % 2 === 0 ? 1.07 : 0.94), now + 0.72);
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(f * 1.4, now);
+      bp.Q.setValueAtTime(1.8, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(v * 0.24, now + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+      osc.connect(bp);
+      bp.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.88);
+    });
+
+    // 3. Harsh metallic/glass shatter noise burst
+    this.playStaticBurst(0.45);
+  }
+}
+
+export const horrorAudio = new HorrorAudioEngine();
+
+// ============================================================================
+// 16+ Atmospheric Horror Canvas Grading Overlay (ZERO shadowBlur!)
+// ============================================================================
+
+export function renderHorrorAtmosphereOverlay(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  options: {
+    stageW?: number;
+    stageH?: number;
+    /** 0..1 tension level (0.35 baseline eerie, 0.8+ high dread near taboo traps, 0 on dawn) */
+    dreadLevel?: number;
+    /** Accent tint for subtle creeping fog / vignette pulse */
+    tint?: 'crimson' | 'abyss' | 'spectral' | 'frost';
+    /** Occasional eerie voltage/lantern flicker */
+    enableFlicker?: boolean;
+  } = {}
+): void {
+  const w = options.stageW ?? 640;
+  const h = options.stageH ?? 360;
+  const dread = Math.max(0, Math.min(1, options.dreadLevel ?? 0.48));
+  if (dread <= 0.02) return;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. Deep dark perimeter vignette strips (stepped layered alpha, zero shadowBlur)
+  const edgeLayers = [
+    { inset: 0, thickness: 18, alpha: 0.34 * dread },
+    { inset: 18, thickness: 22, alpha: 0.18 * dread },
+    { inset: 40, thickness: 24, alpha: 0.08 * dread },
+  ];
+  for (const layer of edgeLayers) {
+    ctx.fillStyle = `rgba(3, 4, 10, ${layer.alpha.toFixed(3)})`;
+    // Top & bottom
+    ctx.fillRect(layer.inset, layer.inset, w - layer.inset * 2, layer.thickness);
+    ctx.fillRect(layer.inset, h - layer.inset - layer.thickness, w - layer.inset * 2, layer.thickness);
+    // Left & right
+    ctx.fillRect(
+      layer.inset,
+      layer.inset + layer.thickness,
+      layer.thickness,
+      h - (layer.inset + layer.thickness) * 2
+    );
+    ctx.fillRect(
+      w - layer.inset - layer.thickness,
+      layer.inset + layer.thickness,
+      layer.thickness,
+      h - (layer.inset + layer.thickness) * 2
+    );
+  }
+
+  // 2. Subtle creeping low-lying floor mist wisps
+  const tintRgb =
+    options.tint === 'crimson'
+      ? '153, 27, 27'
+      : options.tint === 'abyss'
+        ? '14, 116, 144'
+        : options.tint === 'frost'
+          ? '56, 189, 248'
+          : '109, 40, 217';
+
+  for (let i = 0; i < 5; i++) {
+    const drift = ((timeSec * (11 + i * 3) + i * 140) % (w + 180)) - 90;
+    const bandY = h - 38 - (i % 3) * 14 + Math.sin(timeSec * 0.9 + i) * 3;
+    ctx.fillStyle = `rgba(${tintRgb}, ${(0.075 * dread).toFixed(3)})`;
+    ctx.fillRect(Math.round(drift), Math.round(bandY), 110 + (i % 2) * 35, 10);
+    ctx.fillRect(Math.round(drift + 16), Math.round(bandY - 4), 76, 6);
+  }
+
+  // 3. Occasional chilling voltage / lantern micro-flicker (1 brief eerie dip every ~7-9s)
+  if (options.enableFlicker !== false) {
+    const cycle = timeSec % 8.4;
+    const isFlicker =
+      (cycle > 3.1 && cycle < 3.19) ||
+      (cycle > 3.24 && cycle < 3.31) ||
+      (cycle > 7.62 && cycle < 7.69);
+    if (isFlicker) {
+      ctx.fillStyle = `rgba(4, 2, 10, ${(0.42 * dread).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+      // Faint horizontal static glitch tear
+      const tearY = Math.floor(((timeSec * 317) % (h - 24)) + 12);
+      ctx.fillStyle = `rgba(${tintRgb}, ${(0.24 * dread).toFixed(3)})`;
+      ctx.fillRect(0, tearY, w, 2);
+    }
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// 16+ Gritty Horror Environmental Details (Dried Bloodstains, Scratches,
+// Cobwebs, Shadow Eyes & Warning Cracks — Pure Integer Pixel Art, ZERO Blur!)
+// ============================================================================
+
+export interface HorrorSceneGrimeConfig {
+  /** Logical coordinates for dark dried crimson stains / drips on floor or wall */
+  bloodstains?: Array<{ x: number; y: number; scale?: number; drip?: boolean }>;
+  /** Logical coordinates for eerie claw/fingernail scratch gouges on walls/doors */
+  scratches?: Array<{ x: number; y: number; count?: number; len?: number }>;
+  /** Corner cobwebs in upper room rafters */
+  cobwebs?: Array<{ corner: 'tl' | 'tr'; size?: number }>;
+  /** Optional subtle eerie glowing eyes blinking briefly in a dark corner/window */
+  shadowEyes?: { x: number; y: number; color?: string };
+  /** 0..1 intensity (fades cleanly to 0 during sunrise/purified finale) */
+  intensity?: number;
+}
+
+export function renderHorrorSceneDetails(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  cfg: HorrorSceneGrimeConfig
+): void {
+  const alpha = Math.max(0, Math.min(1, cfg.intensity ?? 0.92));
+  if (alpha <= 0.02) return;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = alpha;
+
+  // 1. Dark dried crimson stains & subtle vertical drips (crisp pixel clusters)
+  if (cfg.bloodstains) {
+    for (const s of cfg.bloodstains) {
+      const sc = s.scale ?? 1;
+      const sx = Math.round(s.x);
+      const sy = Math.round(s.y);
+      ctx.fillStyle = '#450a0a';
+      ctx.fillRect(sx - Math.round(6 * sc), sy - Math.round(2 * sc), Math.round(13 * sc), Math.round(5 * sc));
+      ctx.fillRect(sx - Math.round(4 * sc), sy - Math.round(3 * sc), Math.round(9 * sc), Math.round(7 * sc));
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(sx - Math.round(4 * sc), sy - Math.round(1 * sc), Math.round(8 * sc), Math.round(3 * sc));
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(sx - Math.round(2 * sc), sy - Math.round(1 * sc), Math.round(3 * sc), Math.round(2 * sc));
+      // Scattered micro splatter droplets
+      ctx.fillStyle = '#450a0a';
+      ctx.fillRect(sx + Math.round(8 * sc), sy + Math.round(1 * sc), 2, 2);
+      ctx.fillRect(sx - Math.round(9 * sc), sy - Math.round(1 * sc), 2, 1);
+      ctx.fillRect(sx + Math.round(5 * sc), sy - Math.round(4 * sc), 1, 2);
+      if (s.drip) {
+        ctx.fillStyle = '#450a0a';
+        ctx.fillRect(sx - 2, sy + Math.round(3 * sc), 2, Math.round(11 * sc));
+        ctx.fillRect(sx + 3, sy + Math.round(2 * sc), 1, Math.round(7 * sc));
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(sx - 2, sy + Math.round(12 * sc), 2, 2);
+      }
+    }
+  }
+
+  // 2. Jagged wall/door scratch gouges (desperate claw/fingernail marks)
+  if (cfg.scratches) {
+    for (const g of cfg.scratches) {
+      const count = g.count ?? 4;
+      const len = g.len ?? 16;
+      for (let i = 0; i < count; i++) {
+        const ox = Math.round(g.x + i * 3);
+        const oy = Math.round(g.y + (i % 2) * 2);
+        for (let step = 0; step < len; step += 2) {
+          const drift = Math.floor(step * 0.22);
+          ctx.fillStyle = '#180c0c';
+          ctx.fillRect(ox - drift, oy + step, 1, 2);
+          ctx.fillStyle = '#7f1d1d';
+          ctx.fillRect(ox - drift + 1, oy + step, 1, 2);
+        }
+      }
+    }
+  }
+
+  // 3. Upper corner pixel cobwebs
+  if (cfg.cobwebs) {
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.28)';
+    for (const cw of cfg.cobwebs) {
+      const sz = cw.size ?? 28;
+      const x0 = cw.corner === 'tl' ? 0 : 640 - sz;
+      const dir = cw.corner === 'tl' ? 1 : -1;
+      const anchorX = cw.corner === 'tl' ? 0 : 640;
+      for (let r = 6; r <= sz; r += 6) {
+        for (let a = 0; a <= 6; a++) {
+          const ang = (a / 6) * (Math.PI * 0.5);
+          const px0 = Math.round(anchorX + dir * Math.cos(ang) * r);
+          const py0 = Math.round(Math.sin(ang) * r);
+          ctx.fillRect(px0, py0, 1, 1);
+        }
+      }
+      // Radial silk spokes
+      for (let s = 0; s < sz; s += 2) {
+        ctx.fillRect(Math.round(anchorX + dir * s), Math.round(s * 0.45), 1, 1);
+        ctx.fillRect(Math.round(anchorX + dir * s * 0.45), s, 1, 1);
+      }
+      void x0;
+    }
+  }
+
+  // 4. Eerie briefly-blinking pair of shadow eyes peering out every ~9 seconds!
+  if (cfg.shadowEyes) {
+    const cycle = timeSec % 9.5;
+    if (cycle > 4.2 && cycle < 6.4) {
+      const blinkClosed = cycle > 5.2 && cycle < 5.36;
+      if (!blinkClosed) {
+        const ex = Math.round(cfg.shadowEyes.x);
+        const ey = Math.round(cfg.shadowEyes.y);
+        const col = cfg.shadowEyes.color ?? '#ef4444';
+        ctx.fillStyle = col;
+        ctx.fillRect(ex - 5, ey, 3, 2);
+        ctx.fillRect(ex + 2, ey, 3, 2);
+        ctx.fillStyle = '#fef2f2';
+        ctx.fillRect(ex - 4, ey, 1, 1);
+        ctx.fillRect(ex + 3, ey, 1, 1);
+      }
+    }
+  }
+
+  ctx.restore();
+}

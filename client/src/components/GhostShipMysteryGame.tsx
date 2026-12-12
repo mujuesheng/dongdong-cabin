@@ -22,7 +22,15 @@ import type { CharacterConfig } from '../lib/character';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
-import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
+import {
+  STUDIO_DUNGEON_FALLBACK_TRACKS,
+  STUDIO_WORLD_TRACKS,
+} from '../lib/studioMusicCatalog';
+import {
+  horrorAudio,
+  loadHorrorDeaths,
+  type HorrorDeathId,
+} from '../lib/horrorTheaterEngine';
 import {
   ACT2_CABIN_CLUE_IDS,
   ASTROLABE_ALIGNED_BEATS,
@@ -77,6 +85,7 @@ import {
 } from '../lib/cinematicCamera';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { MysteryMinigameModal, type MysteryMinigameId } from './MysteryInteractiveMinigames';
+import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
 
 export { loadGhostShipSave, isGhostShipCleared };
 
@@ -191,6 +200,37 @@ const DECK_MECHANISM_BOUNDS: Partial<
   },
 };
 
+/** Exact 1:1 logical 640×360 fitted 2D hitboxes for 2 playable 16+ Taboo Jumpscare Death Traps */
+const DECK_TABOO_TRAP_BOUNDS: Partial<
+  Record<
+    GhostShipDeckId,
+    {
+      id: 'trap_ship_cursed_chest' | 'trap_ship_abyssal_chains';
+      deathId: HorrorDeathId;
+      rect: SpriteRect;
+      emoji: string;
+      label: string;
+    }
+  >
+> = {
+  // captain_cabin: dark iron-bound red-lacquered Envoy chest dripping dried crimson wax seals (x≈466, y≈226)
+  captain_cabin: {
+    id: 'trap_ship_cursed_chest',
+    deathId: 'ship_cursed_chest',
+    rect: { x: 441, y: 204, w: 50, h: 49 },
+    emoji: '⚠️',
+    label: '禁忌 · 血封红漆木箱',
+  },
+  // cargo_hold: red-rusted deck bilge wheel valve oozing black seawater on left floor (x≈118, y≈236)
+  cargo_hold: {
+    id: 'trap_ship_abyssal_chains',
+    deathId: 'ship_abyssal_chains',
+    rect: { x: 96, y: 217, w: 44, h: 41 },
+    emoji: '⚠️',
+    label: '禁忌 · 锈蚀漏水暗阀',
+  },
+};
+
 function getHotspotSpriteBox(
   hs: GhostShipHotspotDef,
   actors: readonly LiveShipActorState[]
@@ -232,27 +272,31 @@ function hitTestSpriteBox(
 }
 
 function buildActorsForDeck(deck: GhostShipDeckDef): LiveShipActorState[] {
-  return deck.cast.map((c) => ({
-    id: c.id,
-    name: c.name,
-    title: c.roleTitle,
-    species: c.species,
-    x: c.x,
-    y: c.y,
-    targetX: c.x,
-    facing: c.facing,
-    pose: c.pose ?? 'idle',
-    emote: c.emote ?? 'none',
-    outfitColor: c.outfitColor,
-    visible: !c.hiddenInitially,
-    walking: false,
-    isSpeaking: false,
-    hopOffset: 0,
-    hopTimer: 0,
-    hopDuration: 0.32,
-    vx: 0,
-    squashY: 1,
-  }));
+  return deck.cast.map((c) => {
+    // Keep Red Fox Mate beside the antique chest in captain_cabin so the right-side blood-sealed Envoy chest (x≈466) stays 100% unobstructed
+    const initX = deck.id === 'captain_cabin' && c.id === 'chiwei' ? 408 : c.x;
+    return {
+      id: c.id,
+      name: c.name,
+      title: c.roleTitle,
+      species: c.species,
+      x: initX,
+      y: c.y,
+      targetX: initX,
+      facing: c.facing,
+      pose: c.pose ?? 'idle',
+      emote: c.emote ?? 'none',
+      outfitColor: c.outfitColor,
+      visible: !c.hiddenInitially,
+      walking: false,
+      isSpeaking: false,
+      hopOffset: 0,
+      hopTimer: 0,
+      hopDuration: 0.32,
+      vx: 0,
+      squashY: 1,
+    };
+  });
 }
 
 function createDeckLiveState(
@@ -355,6 +399,10 @@ export function GhostShipMysteryGame({
   // Default FALSE so players genuinely explore the 1280×720 ship artwork without spoiler beacons
   const [showHints, setShowHints] = useState(false);
 
+  // 16+ Taboo Death Traps & Fatal-Ending Codex State
+  const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
+  const [recordedDeaths, setRecordedDeaths] = useState<HorrorDeathId[]>(() => loadHorrorDeaths());
+
   // Pearl Nautical Notebook modal & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'crew'>('clues');
@@ -365,6 +413,8 @@ export function GhostShipMysteryGame({
 
   // Audio state (100% local ./music/ tracks only!)
   const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
+  mutedRef.current = muted;
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & animation refs
@@ -394,7 +444,22 @@ export function GhostShipMysteryGame({
   showHintsRef.current = showHints;
   const vaultHatchRevealPlayedRef = useRef<boolean>(false);
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook || activeMinigame !== null;
+  modalOpenRef.current = showNotebook || activeMinigame !== null || activeDeathId !== null;
+
+  const shipDeathCount = useMemo(
+    () =>
+      (recordedDeaths.includes('ship_cursed_chest') ? 1 : 0) +
+      (recordedDeaths.includes('ship_abyssal_chains') ? 1 : 0),
+    [recordedDeaths]
+  );
+
+  // Keep local death codex count in sync after HorrorDeathSequenceModal records a fatal taboo
+  useEffect(() => {
+    const syncId = window.setTimeout(() => {
+      setRecordedDeaths(loadHorrorDeaths());
+    }, 60);
+    return () => window.clearTimeout(syncId);
+  }, [activeDeathId]);
 
   // Floating speech bubble anchor
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -471,19 +536,21 @@ export function GhostShipMysteryGame({
       if (muted || !cue) return;
       switch (cue) {
         case 'door':
-          soundEngine.playDoorOpen();
+          horrorAudio.playWoodDoorCreak();
           break;
         case 'chime':
-          soundEngine.playLampSwitch(true);
+          horrorAudio.playGlassChime();
           break;
         case 'dawn':
         case 'sparkle':
           soundEngine.playSecretUnlock();
           break;
         case 'paper':
+          horrorAudio.playPaperRustle();
+          break;
         case 'click':
         default:
-          soundEngine.playClick();
+          horrorAudio.playButtonPress();
           break;
       }
     },
@@ -506,18 +573,18 @@ export function GhostShipMysteryGame({
     player.setMuted(muted, 0.15);
     if (phase === 'playing') {
       if (!muted) player.unlock();
-      const useSunriseSeaside = deckId === 'compass_vault' || cutsceneOrigin === 'finale';
+      const useSunriseSeaside = cutsceneOrigin === 'finale';
       player.play(
         useSunriseSeaside
           ? {
               id: 'ghost-ship-pearl-seaside',
               primaryUrl: STUDIO_WORLD_TRACKS.seaside.localPath,
-              fallbackUrl: STUDIO_WORLD_TRACKS.train.localPath,
+              fallbackUrl: STUDIO_DUNGEON_FALLBACK_TRACKS.explore.localPath,
             }
           : {
-              id: 'ghost-ship-moonlit-voyage',
-              primaryUrl: STUDIO_WORLD_TRACKS.train.localPath,
-              fallbackUrl: STUDIO_WORLD_TRACKS.seaside.localPath,
+              id: 'ghost-ship-abyss-deep-haze',
+              primaryUrl: STUDIO_DUNGEON_FALLBACK_TRACKS.explore.localPath,
+              fallbackUrl: STUDIO_WORLD_TRACKS.train.localPath,
             },
         0.55
       );
@@ -568,7 +635,8 @@ export function GhostShipMysteryGame({
           if (act.show) target.visible = true;
           if (act.hide) target.visible = false;
           if (typeof act.moveToX === 'number') {
-            target.targetX = Math.max(66, Math.min(574, act.moveToX));
+            const maxActorX = s.deckId === 'captain_cabin' && act.actorId === 'chiwei' ? 416 : 574;
+            target.targetX = Math.max(66, Math.min(maxActorX, act.moveToX));
           }
           if (act.facing) target.facing = act.facing;
           if (act.pose) target.pose = act.pose;
@@ -640,7 +708,8 @@ export function GhostShipMysteryGame({
     });
 
     if (!muted) {
-      soundEngine.playSecretUnlock();
+      horrorAudio.playLeverPull();
+      horrorAudio.playMetalClank();
     }
     koiRef.current?.burst(312 / SHIP_W, 170 / SHIP_H, '#fbbf24', { count: 28, speed: 145 });
     pushToast('⛵ 主桅扬帆索已拉起！舵销解锁，三桅幽帆满胀转金！', 'unlock', 3400);
@@ -666,7 +735,8 @@ export function GhostShipMysteryGame({
     });
 
     if (!muted) {
-      soundEngine.playLampSwitch(true);
+      horrorAudio.playMetalClank();
+      horrorAudio.playClockToll();
     }
     koiRef.current?.burst(274 / SHIP_W, 180 / SHIP_H, '#fbbf24', { count: 24, speed: 125 });
     pushToast('🔔 铜钟暗索拉响！青铜声浪激起满舱星光共鸣！', 'clue', 3000);
@@ -687,7 +757,8 @@ export function GhostShipMysteryGame({
         accentHex: '#22d3ee',
       });
       if (!muted) {
-        soundEngine.playDoorOpen();
+        horrorAudio.playLockUnlock();
+        horrorAudio.playHeavyStoneSlide(2.2);
       }
       koiRef.current?.burst(522 / SHIP_W, 226 / SHIP_H, '#22d3ee', { count: 30, speed: 140 });
     },
@@ -702,6 +773,7 @@ export function GhostShipMysteryGame({
     ) => {
       const target = GHOST_SHIP_DECKS[nextDeckId];
       if (target.lockedUntilFiveClues && !vaultUnlockedRef.current) {
+        if (!mutedRef.current) horrorAudio.playMetalClank();
         pushToast('🔒 请先完成前四幕推理与双实感机关校准，开启船底水密祭台！', 'info', 3400);
         return;
       }
@@ -743,7 +815,7 @@ export function GhostShipMysteryGame({
       }
 
       if (!opts.silent) {
-        soundEngine.playDoorOpen();
+        if (!mutedRef.current) horrorAudio.playWoodDoorCreak();
         pushToast(`🏴‍☠️ 步入 ${target.fullTitle}`, 'info', 2400);
       }
     },
@@ -879,6 +951,20 @@ export function GhostShipMysteryGame({
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
 
+      // Material-accurate foley SFX upon interacting with nautical artifacts & mechanisms
+      if (!mutedRef.current) {
+        if (hs.id === 'hs_torn_logbook_clue' || hs.id === 'hs_star_chart_pin') {
+          horrorAudio.playPaperRustle();
+        } else if (hs.id === 'hs_coral_bottle_clue' || hs.id === 'hs_pearl_compass_core') {
+          horrorAudio.playGlassChime();
+        } else if (hs.id === 'hs_pearl_ship_bell') {
+          horrorAudio.playMetalClank();
+          horrorAudio.playClockToll();
+        } else if (hs.id === 'hs_wheel_notch_clue') {
+          horrorAudio.playMetalClank();
+        }
+      }
+
       // Special Interactive Minigame ①: Ship Helm Wheel (Act 3)
       if (hs.minigameId === 'ghost_helm_wheel') {
         const cabinProofReady = ACT2_CABIN_CLUE_IDS.every((id) =>
@@ -975,7 +1061,11 @@ export function GhostShipMysteryGame({
           accentHex: '#fbbf24',
         });
 
-        soundEngine.playSecretUnlock();
+        if (!mutedRef.current) {
+          horrorAudio.playLeverPull();
+          horrorAudio.playMetalClank();
+          soundEngine.playSecretUnlock();
+        }
         koiRef.current?.burst(0.45, 0.42, '#fbbf24', { count: 34, speed: 150 });
         pushToast('☸️ 方向舵校准成功！三十年鬼雾暗礁循环已击碎！', 'unlock', 3800);
         launchCutscene('helm_postgame', HELM_STORM_BREAK_BEATS, null);
@@ -1013,7 +1103,10 @@ export function GhostShipMysteryGame({
           });
         }
 
-        soundEngine.playSecretUnlock();
+        if (!mutedRef.current) {
+          horrorAudio.playLockUnlock();
+          soundEngine.playSecretUnlock();
+        }
         koiRef.current?.burst(0.46, 0.42, '#fbbf24', { count: 34, speed: 150 });
         pushToast('⭐ 星盘三环归位天顶！赤尾留下的底舱暗码已破解！', 'unlock', 3800);
         launchCutscene('astrolabe_postgame', ASTROLABE_ALIGNED_BEATS, null);
@@ -1245,8 +1338,9 @@ export function GhostShipMysteryGame({
 
       if (phaseRef.current !== 'playing') return;
 
-      if (e.key === 'Tab' && activeMinigame === null) {
+      if (e.key === 'Tab' && activeMinigame === null && activeDeathId === null) {
         e.preventDefault();
+        if (!mutedRef.current) horrorAudio.playPaperRustle();
         setShowNotebook((v) => !v);
         return;
       }
@@ -1312,6 +1406,7 @@ export function GhostShipMysteryGame({
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [
+    activeDeathId,
     activeMinigame,
     advanceBeat,
     handleExitShip,
@@ -1479,6 +1574,7 @@ export function GhostShipMysteryGame({
           });
 
           const deckMech = DECK_MECHANISM_BOUNDS[s.deckId];
+          const deckTrap = DECK_TABOO_TRAP_BOUNDS[s.deckId];
           const exploreHotspots =
             stageModeRef.current === 'explore' && !s.cinematicCam.active
               ? [
@@ -1527,6 +1623,24 @@ export function GhostShipMysteryGame({
                         },
                       ]
                     : []),
+                  ...(deckTrap
+                    ? [
+                        {
+                          id: deckTrap.id,
+                          kind: 'taboo' as const,
+                          x: deckTrap.rect.x,
+                          y: deckTrap.rect.y,
+                          w: deckTrap.rect.w,
+                          h: deckTrap.rect.h,
+                          emoji: deckTrap.emoji,
+                          label: deckTrap.label,
+                          completed:
+                            deckTrap.deathId === 'ship_cursed_chest'
+                              ? helmCalibratedRef.current
+                              : astrolabeAlignedRef.current,
+                        },
+                      ]
+                    : []),
                 ]
               : [];
 
@@ -1556,6 +1670,9 @@ export function GhostShipMysteryGame({
             sailGoldenUnfurl: s.sailGoldenUnfurl,
             bellPulled: s.bellPulled,
             vaultHatchSlide: s.vaultHatchSlide,
+            logbookSolved: sessionCluesRef.current.includes('torn_logbook_clue'),
+            helmCalibrated: helmCalibratedRef.current,
+            astrolabeAligned: astrolabeAlignedRef.current,
             showHints: showHintsRef.current,
           };
 
@@ -1599,6 +1716,13 @@ export function GhostShipMysteryGame({
       return;
     }
 
+    // 1b. Exact 2D sprite-box hover check on 16+ Taboo Death Trap
+    const deckTrap = DECK_TABOO_TRAP_BOUNDS[s.deckId];
+    if (deckTrap && hitTestSpriteBox(pt, deckTrap.rect, HIT_PAD)) {
+      s.hoveredHotspotId = deckTrap.id;
+      return;
+    }
+
     // 2. Exact 2D sprite-box hover check on clues & live NPCs
     const deck = GHOST_SHIP_DECKS[s.deckId];
     const hit = deck.hotspots.find((h) =>
@@ -1630,6 +1754,7 @@ export function GhostShipMysteryGame({
             : { x: SHIP_W - 44, y: 152, w: 36, h: 116 };
       if (hitTestSpriteBox(pt, hatchBox, 6)) {
         if (ex.requiresVaultUnlock && !vaultUnlockedRef.current) {
+          if (!mutedRef.current) horrorAudio.playMetalClank();
           pushToast('🔒 请先完成前四幕推理并校准方向舵与星盘，开启船底水密祭台！', 'info', 3200);
           return;
         }
@@ -1653,6 +1778,32 @@ export function GhostShipMysteryGame({
         triggerQuarterdeckSailMechanism();
       } else {
         triggerCargoBellMechanism();
+      }
+      return;
+    }
+
+    // 2b. Exact 2D sprite-box hit-test on 16+ Taboo Jumpscare Death Traps!
+    const deckTrap = DECK_TABOO_TRAP_BOUNDS[s.deckId];
+    if (deckTrap && hitTestSpriteBox(pt, deckTrap.rect, HIT_PAD)) {
+      s.walkTargetX = null;
+      s.pendingHotspotId = null;
+      s.pendingExitDeck = null;
+      if (deckTrap.deathId === 'ship_cursed_chest') {
+        if (!helmCalibratedRef.current) {
+          if (!mutedRef.current) horrorAudio.playTabooWarning();
+          setActiveDeathId('ship_cursed_chest');
+        } else {
+          if (!mutedRef.current) horrorAudio.playMetalClank();
+          pushToast('🛡️ 方向舵已破雾归位，特使血封木箱上的沉船怨念已被星潮金光镇压！', 'info', 3200);
+        }
+      } else if (deckTrap.deathId === 'ship_abyssal_chains') {
+        if (!astrolabeAlignedRef.current) {
+          if (!mutedRef.current) horrorAudio.playTabooWarning();
+          setActiveDeathId('ship_abyssal_chains');
+        } else {
+          if (!mutedRef.current) horrorAudio.playMetalClank();
+          pushToast('🛡️ 星盘三环已对齐，底舱暗阀水压已安全泄除，深渊铁链不再蠢动！', 'info', 3200);
+        }
       }
       return;
     }
@@ -2156,8 +2307,15 @@ export function GhostShipMysteryGame({
           })}
         </div>
 
-        {/* Right: 🔍 提示框 Toggle + Pearl Nautical Notebook + Audio Mute + Lobby */}
+        {/* Right: 💀 死局 X/2 Pill + 🔍 提示框 Toggle + Pearl Nautical Notebook + Audio Mute + Lobby */}
         <div className="flex items-center gap-1">
+          <span
+            title="本副本已触发的 16+ 禁忌死局结局收录进度"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/60 bg-rose-950/80 px-2 py-1 font-black text-rose-200"
+          >
+            <span>💀 死局 {shipDeathCount}/2</span>
+          </span>
+
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
@@ -2174,7 +2332,10 @@ export function GhostShipMysteryGame({
 
           <button
             type="button"
-            onClick={() => setShowNotebook(true)}
+            onClick={() => {
+              if (!mutedRef.current) horrorAudio.playPaperRustle();
+              setShowNotebook(true);
+            }}
             className="flex items-center gap-1 rounded-md border border-cyan-400/55 bg-slate-900/90 px-2 py-1 font-bold text-cyan-100 hover:bg-slate-800"
             title="打开珍珠航海手账查看物证与证言 (Tab)"
           >
@@ -2544,6 +2705,15 @@ export function GhostShipMysteryGame({
         gameId={activeMinigame}
         onComplete={handleMinigameComplete}
         onClose={handleMinigameClose}
+      />
+
+      <HorrorDeathSequenceModal
+        deathId={activeDeathId}
+        onRetry={() => {
+          setActiveDeathId(null);
+          setRecordedDeaths(loadHorrorDeaths());
+        }}
+        onExit={handleExitShip}
       />
     </div>
   );

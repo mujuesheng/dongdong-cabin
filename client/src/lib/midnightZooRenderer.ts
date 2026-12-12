@@ -32,6 +32,10 @@ import {
   endCinematicCameraTransform,
   type CinematicCameraState,
 } from './cinematicCamera';
+import {
+  renderHorrorAtmosphereOverlay,
+  renderHorrorSceneDetails,
+} from './horrorTheaterEngine';
 
 export const ZOO_W = 640;
 export const ZOO_H = 360;
@@ -84,6 +88,14 @@ export const ZOO_MECHANISM_RECTS = {
   sonar_breaker: { x: 364, y: 200, w: 32, h: 57 } as ZooRect,
   lion_paw_switch_closed: { x: 252, y: 214, w: 48, h: 44 } as ZooRect,
   lion_paw_switch_open: { x: 252, y: 214, w: 72, h: 44 } as ZooRect,
+} as const;
+
+/** Exact 1:1 logical (640×360) bounding boxes of the 2 playable 16+ Taboo Jumpscare Traps. */
+export const ZOO_TABOO_TRAP_RECTS = {
+  /** Whale Aquarium pulsing crimson emergency pressure valve on left tank mullion (center ~176, 212) */
+  whale_pressure_valve: { x: 162, y: 196, w: 28, h: 32 } as ZooRect,
+  /** Lion Statue Square chained dark-iron forbidden employee door (center ~86, 196) */
+  black_cloak_door: { x: 64, y: 148, w: 44, h: 96 } as ZooRect,
 } as const;
 
 export function getZooActorHitRect(actorX: number, actorY: number): ZooRect {
@@ -143,6 +155,8 @@ export interface ZooRenderState {
   lionPedestalSlide?: number;
   /** 0..1 spiked wrought-iron 0404 archive portcullis gate lift (0..56 logical px) */
   archiveGateLift?: number;
+  /** Whether whale sonar calibration minigame is already completed (neutralizes Taboo Trap ①) */
+  whaleSonarSolved?: boolean;
   /** Toggleable hint brackets & floating clue/mechanism labels (default false for pure exploration) */
   showHints?: boolean;
 }
@@ -1773,13 +1787,13 @@ function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderSt
     }
   }
 
-  // 2h. Specular Glass Sheen Streaks & Riveted Dark-Steel Mullions
+  // 2h. Specular Glass Sheen Streaks, Cracked Glass Fissures & Riveted Dark-Steel Mullions
   ctx.fillStyle = 'rgba(255,255,255,0.06)';
   ctx.fillRect(268, 74, 18, 376);
   ctx.fillRect(294, 74, 6, 376);
   ctx.fillRect(646, 74, 16, 376);
   ctx.fillRect(988, 74, 22, 376);
-  for (const mx of [450, 824]) {
+  for (const mx of [345, 450, 824]) {
     drawBevelPanel(ctx, mx, 74, 14, 376, '#142947', '#040a16', 2);
     for (let ry = 92; ry < 440; ry += 32) {
       rect(ctx, mx + 5, ry, 4, 4, '#475569');
@@ -1787,7 +1801,76 @@ function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderSt
     }
   }
 
+  // Spiderweb glass pressure cracks radiating from the left tank mullion around the emergency valve (HiRes 352, 412)
+  const crackAlpha = state.whaleSonarSolved ? 0.42 : 0.85;
+  ctx.save();
+  ctx.globalAlpha = crackAlpha;
+  drawPixelLine(ctx, 352, 414, 308, 366, '#e0f2fe', 2);
+  drawPixelLine(ctx, 308, 366, 276, 344, '#7dd3fc', 2);
+  drawPixelLine(ctx, 352, 414, 398, 372, '#e0f2fe', 2);
+  drawPixelLine(ctx, 398, 372, 434, 352, '#7dd3fc', 1);
+  drawPixelLine(ctx, 352, 414, 326, 444, '#bae6fd', 2);
+  drawPixelLine(ctx, 352, 414, 386, 438, '#bae6fd', 2);
+  drawPixelLine(ctx, 326, 386, 304, 408, '#93c5fd', 1);
+  drawPixelLine(ctx, 378, 388, 410, 402, '#93c5fd', 1);
+  // Subtle crimson-rust pressure seepage trickling inside the cracked seal
+  if (!state.whaleSonarSolved) {
+    rect(ctx, 349, 418, 3, 28, '#7f1d1d');
+    rect(ctx, 353, 424, 2, 22, '#991b1b');
+  }
   ctx.restore();
+
+  ctx.restore();
+
+  // 2i. TABOO TRAP ①: Pulsing Crimson Emergency Pressure Valve on Left Tank Mullion (Logical x≈176, y≈212 -> HiRes 352, 424)
+  {
+    const vx = 352;
+    const vy = 424;
+    const trapArmed = !state.whaleSonarSolved;
+    const vHover = state.hoveredHotspotId === 'taboo_whale_valve';
+    const alarmPulse = 0.55 + 0.45 * Math.sin(t * 7.2);
+
+    // Armored steel valve pipe housing & yellow-black caution mount plate
+    drawBevelPanel(ctx, vx - 20, vy - 26, 40, 56, '#1e293b', '#050914', 2);
+    for (let st = 0; st < 5; st++) {
+      rect(ctx, vx - 16 + st * 7, vy - 22, 4, 5, st % 2 === 0 ? '#eab308' : '#111827');
+      rect(ctx, vx - 16 + st * 7, vy + 21, 4, 5, st % 2 === 0 ? '#eab308' : '#111827');
+    }
+    // Pulsing crimson dread glow halo when armed
+    if (trapArmed) {
+      drawLayeredPixelGlow(
+        ctx,
+        vx,
+        vy,
+        Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
+        Math.round((vHover ? 44 : 34) * (0.88 + 0.14 * alarmPulse)),
+        239,
+        68,
+        68,
+        (vHover ? 0.46 : 0.3) * alarmPulse,
+        4
+      );
+    }
+    // Heavy crimson iron valve wheel (outer ring + 4 spokes + center hex nut)
+    const rimCol = trapArmed ? (vHover ? '#f87171' : '#dc2626') : '#475569';
+    const innerCol = trapArmed ? '#991b1b' : '#334155';
+    const hiCol = trapArmed ? '#fecaca' : '#94a3b8';
+    drawPixelArc(ctx, vx, vy, 16, 16, 0, Math.PI * 2, '#1f0507', 6, 28);
+    drawPixelArc(ctx, vx, vy, 15, 15, 0, Math.PI * 2, rimCol, 4, 28);
+    drawPixelArc(ctx, vx, vy - 1, 14, 14, Math.PI * 1.1, Math.PI * 1.9, hiCol, 2, 16);
+    drawPixelLine(ctx, vx - 13, vy, vx + 13, vy, innerCol, 4);
+    drawPixelLine(ctx, vx, vy - 13, vx, vy + 13, innerCol, 4);
+    drawPixelLine(ctx, vx - 10, vy - 10, vx + 10, vy + 10, rimCol, 2);
+    drawPixelLine(ctx, vx + 10, vy - 10, vx - 10, vy + 10, rimCol, 2);
+    fillPixelEllipse(ctx, vx, vy, 6, 6, '#1f0507');
+    fillPixelEllipse(ctx, vx, vy, 4, 4, trapArmed ? '#ef4444' : '#64748b');
+    rect(ctx, vx - 1, vy - 1, 2, 2, hiCol);
+    // Tiny blinking red warning LED on top of valve box
+    const ledOn = trapArmed && alarmPulse > 0.52;
+    rect(ctx, vx - 4, vy - 32, 8, 6, '#090d16');
+    rect(ctx, vx - 3, vy - 31, 6, 4, trapArmed ? (ledOn ? '#ef4444' : '#7f1d1d') : '#10b981');
+    if (ledOn) rect(ctx, vx - 1, vy - 30, 2, 2, '#fef2f2');
+  }
 
   // 3. Viewing Hall Foreground: Railing, Brass Plaques, Viewing Bench & Maintenance Console
   rect(ctx, 0, 462, HIRES_W, 54, '#091529');
@@ -1838,6 +1921,30 @@ function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderSt
   for (let cx = 664; cx <= 716; cx += 24) {
     drawBevelPanel(ctx, cx, 476, 10, 20, '#b88d42', '#261705', 2);
   }
+  // Buzzing electric conduit arcs crackling along the armored cable once pulled DOWN!
+  if (breakerP > 0.35) {
+    const arcAlpha = Math.min(1, (breakerP - 0.35) / 0.65);
+    const arcTick = Math.floor(t * 24);
+    for (let seg = 0; seg < 4; seg++) {
+      const ax0 = 652 + seg * 18;
+      const ax1 = ax0 + 18;
+      const j0 = ((arcTick * 7 + seg * 13) % 9) - 4;
+      const j1 = ((arcTick * 11 + (seg + 1) * 17) % 9) - 4;
+      drawPixelLine(
+        ctx,
+        ax0,
+        485 + j0,
+        ax1,
+        485 + j1,
+        seg % 2 === 0 ? `rgba(56, 189, 248, ${(0.9 * arcAlpha).toFixed(2)})` : `rgba(110, 231, 183, ${(0.88 * arcAlpha).toFixed(2)})`,
+        2
+      );
+      if ((arcTick + seg) % 3 === 0) {
+        rect(ctx, ax0 + 8, 481 + j0, 3, 3, '#f0f9ff');
+      }
+    }
+    drawLayeredPixelGlow(ctx, 688, 485, 42, 14, 56, 189, 248, 0.28 * arcAlpha, 3);
+  }
 
   // Interactive 青铜声呐总闸拉杆 (Bronze Sonar Master Breaker Lever — HiRes center 760, 456 / Logical 380, 228)
   const bx = 728;
@@ -1854,60 +1961,75 @@ function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderSt
   ]) {
     rect(ctx, rx, ry, 4, 4, '#d4a654');
   }
-  // Top & Bottom indicator lamps (amber idle -> blazing cyan-gold engaged!)
-  const topLampCol = breakerP < 0.5 ? '#f59e0b' : '#334155';
-  const botLampCol = breakerP > 0.5 ? '#38bdf8' : '#1e293b';
-  drawBevelPanel(ctx, bx + 14, by + 12, 36, 10, '#1e293b', '#090d16', 2);
-  rect(ctx, bx + 18, by + 14, 12, 6, topLampCol);
-  rect(ctx, bx + 34, by + 14, 12, 6, botLampCol);
-  if (breakerP > 0.5) {
-    rect(ctx, bx + 36, by + 15, 8, 4, '#e0f2fe');
-    drawLayeredPixelGlow(ctx, bx + 40, by + 17, 26, 16, 56, 189, 248, 0.36 * breakerP, 3);
-  } else {
-    rect(ctx, bx + 20, by + 15, 8, 4, '#fef08a');
+  // Top Indicator Lamps: Pulsing RED fault lamp when UP (0) -> Glowing CYAN/GREEN live lamp when locked DOWN (1)!
+  const faultPulse = 0.55 + 0.45 * Math.sin(t * 8.0);
+  const isLive = breakerP >= 0.5;
+  drawBevelPanel(ctx, bx + 12, by + 11, 40, 12, '#0f172a', '#060a12', 2);
+  // Left lamp = Red Fault Lamp (pulsing bright red when UP, dark when DOWN)
+  rect(ctx, bx + 16, by + 14, 13, 6, isLive ? '#3f1014' : faultPulse > 0.55 ? '#ef4444' : '#991b1b');
+  if (!isLive) {
+    if (faultPulse > 0.55) {
+      rect(ctx, bx + 18, by + 15, 9, 4, '#fecaca');
+    }
+    drawLayeredPixelGlow(ctx, bx + 22, by + 17, 26, 16, 239, 68, 68, 0.42 * faultPulse, 3);
+  }
+  // Right lamp = Cyan/Emerald Live Lamp (dark when UP, glowing bright cyan/green when locked DOWN)
+  rect(ctx, bx + 35, by + 14, 13, 6, isLive ? '#10b981' : '#132329');
+  if (isLive) {
+    rect(ctx, bx + 37, by + 15, 9, 4, '#a7f3d0');
+    rect(ctx, bx + 39, by + 15, 5, 2, '#ecfeff');
+    drawLayeredPixelGlow(ctx, bx + 41, by + 17, 30, 18, 52, 211, 153, 0.42 * breakerP, 3);
+    drawLayeredPixelGlow(ctx, bx + 41, by + 17, 20, 12, 56, 189, 248, 0.34 * breakerP, 2);
   }
 
-  // Recessed vertical mechanical guide channel
-  drawBevelPanel(ctx, bx + 24, by + 26, 16, 72, '#0b1220', '#03060c', 2);
-  rect(ctx, bx + 29, by + 30, 6, 64, '#040812');
+  // Recessed vertical mechanical guide channel with glowing engaged rails
+  drawBevelPanel(ctx, bx + 24, by + 26, 16, 74, '#0b1220', '#03060c', 2);
+  rect(ctx, bx + 29, by + 30, 6, 66, '#040812');
+  if (breakerP > 0.08) {
+    const trailH = Math.round(breakerP * 58);
+    rect(ctx, bx + 30, by + 32, 4, trailH, 'rgba(56, 189, 248, 0.42)');
+  }
 
-  // Physically pivoting bronze lever arm & chunky T-handle pulling smoothly DOWNWARD (0 -> 1)
+  // Physically pivoting bronze lever arm swinging dramatically from UP (-52°) to locked DOWN (+52°)!
   const pivotX = bx + 32;
-  const pivotY = by + 62;
-  const handleY = Math.round(by + 34 + breakerP * 54);
-  const armThick = 6;
-  drawPixelLine(ctx, pivotX, pivotY, pivotX, handleY, '#b88d42', armThick);
-  drawPixelLine(ctx, pivotX - 1, pivotY, pivotX - 1, handleY, '#fde047', 2);
+  const pivotY = by + 63;
+  const swingRad = (-0.5 + breakerP) * (Math.PI * 0.62); // sweeps from top UP down to locked DOWN
+  const armLen = 30;
+  const handleX = Math.round(pivotX + Math.cos(swingRad) * 8);
+  const handleY = Math.round(pivotY + Math.sin(swingRad) * armLen);
+  drawPixelLine(ctx, pivotX, pivotY, handleX, handleY, '#1c1104', 10);
+  drawPixelLine(ctx, pivotX, pivotY, handleX, handleY, '#b88d42', 6);
+  drawPixelLine(ctx, pivotX - 1, pivotY, handleX - 1, handleY, '#fde047', 2);
   // Central brass fulcrum collar
-  fillPixelEllipse(ctx, pivotX, pivotY, 8, 8, '#1c1104');
-  fillPixelEllipse(ctx, pivotX, pivotY, 6, 6, '#c89b4b');
+  fillPixelEllipse(ctx, pivotX, pivotY, 9, 9, '#1c1104');
+  fillPixelEllipse(ctx, pivotX, pivotY, 7, 7, '#c89b4b');
   rect(ctx, pivotX - 2, pivotY - 2, 4, 4, '#fef08a');
-  // Chunky insulated bronze-and-cyan T-bar handle
+  // Chunky insulated T-bar handle (crimson fault grip UP -> glowing cyan/emerald locked grip DOWN!)
   drawBevelPanel(
     ctx,
-    pivotX - 20,
+    handleX - 21,
     handleY - 6,
-    40,
-    12,
-    breakerP > 0.5 ? '#0284c7' : '#d97706',
+    42,
+    13,
+    isLive ? '#0284c7' : '#b91c1c',
     '#090d16',
     2
   );
-  rect(ctx, pivotX - 16, handleY - 3, 32, 3, breakerP > 0.5 ? '#bae6fd' : '#fef08a');
-  rect(ctx, pivotX - 6, handleY - 5, 12, 10, '#c89b4b');
-  rect(ctx, pivotX - 4, handleY - 3, 8, 6, '#fde047');
+  rect(ctx, handleX - 17, handleY - 3, 34, 3, isLive ? '#a7f3d0' : '#fca5a5');
+  rect(ctx, handleX - 6, handleY - 5, 12, 11, '#c89b4b');
+  rect(ctx, handleX - 4, handleY - 3, 8, 7, '#fde047');
 
-  // Electric cyan-gold crackle sparks while pulling lever or energized
+  // Electric cyan-emerald crackle sparks & buzzing arcs around energized breaker terminals
   if (breakerP > 0.08) {
-    const glowR = breakerP > 0.85 ? 44 : 56;
-    drawLayeredPixelGlow(ctx, pivotX, handleY, glowR, 30, 56, 189, 248, 0.28 * breakerP, 3);
-    if (breakerP < 0.96) {
-      for (let sp = 0; sp < 5; sp++) {
-        const ang = t * 18 + sp * 1.4;
-        const sx = Math.round(pivotX + Math.cos(ang) * (14 + sp * 4));
-        const sy = Math.round(handleY + Math.sin(ang * 1.3) * 14);
-        rect(ctx, sx, sy, 3, 3, sp % 2 === 0 ? '#fef08a' : '#7dd3fc');
-      }
+    const glowR = breakerP > 0.85 ? 48 : 60;
+    drawLayeredPixelGlow(ctx, handleX, handleY, glowR, 32, 56, 189, 248, 0.32 * breakerP, 3);
+    const sparkCount = breakerP < 0.96 ? 6 : 3;
+    for (let sp = 0; sp < sparkCount; sp++) {
+      const ang = t * 18 + sp * 1.4;
+      const rad = breakerP < 0.96 ? 14 + sp * 4 : 18 + (sp % 2) * 8;
+      const sx = Math.round(handleX + Math.cos(ang) * rad);
+      const sy = Math.round(handleY + Math.sin(ang * 1.3) * 14);
+      rect(ctx, sx, sy, 3, 3, sp % 2 === 0 ? '#6ee7b7' : '#e0f2fe');
     }
   }
 
@@ -2077,39 +2199,63 @@ function drawWhiteLionStatueHiRes(
   rect(ctx, sx + dir * 12 - 2, 358, 4, 4, '#475569'); // carved eye
   rect(ctx, sx + dir * 14 - 2, 364, 6, 3, '#64748b'); // stone nose
 
-  // Resting Marble Front Paws (Statue #2's paw physically rotates/shifts as the Stone Paw Switch turns!)
-  const pawShiftX = hasBlueTicket ? Math.round(slide * 5) : 0;
-  const pawShiftY = hasBlueTicket ? Math.round(slide * 3) : 0;
+  // Resting Marble Front Paws (Statue #2's raised marble paw button visibly depresses inward & rotates 90°!)
+  const pawShiftX = hasBlueTicket ? Math.round(slide * 3) : 0;
+  const pawDepressY = hasBlueTicket ? Math.round(slide * 6) : 0;
   if (hasBlueTicket) {
-    // Rotating carved stone rune socket underneath the lion's marble paw switch
-    fillPixelEllipse(
-      ctx,
-      sx + dir * 18,
-      418,
-      14,
-      6,
-      slide > 0.2 ? '#0284c7' : '#475569'
-    );
-    if (slide > 0.2) {
-      drawLayeredPixelGlow(ctx, sx + dir * 18, 418, 22, 12, 56, 189, 248, 0.34 * slide, 3);
+    const pawCx = sx + dir * 16;
+    const pawCy = 415;
+    // Recessed carved stone rune socket & glowing cyan energy groove down to the sliding marble drawer!
+    fillPixelEllipse(ctx, pawCx, 419, 17, 7, '#0f172a');
+    fillPixelEllipse(ctx, pawCx, 418, 15, 6, slide > 0.12 ? '#0284c7' : '#475569');
+    if (slide > 0.12) {
+      // Glowing carved cyan rune channel racing from paw socket down into the drawer seam
+      rect(ctx, pawCx - 1, 422, 3, Math.round(28 * slide), '#38bdf8');
+      rect(ctx, pawCx, 422, 1, Math.round(28 * slide), '#e0f2fe');
+      drawPixelArc(ctx, pawCx, 418, 13, 5, 0, Math.PI * 2, '#7dd3fc', 2, 20);
+      drawLayeredPixelGlow(ctx, pawCx, 418, 28, 15, 56, 189, 248, 0.42 * slide, 3);
     }
+    // Raised shadow gap under the unpressed button (shrinks as button depresses inward!)
+    const liftGap = Math.max(0, 6 - pawDepressY);
+    if (liftGap > 0) {
+      rect(ctx, pawCx - 10, 413, 20, liftGap, '#1e293b');
+    }
+    // Rotating 90° carved marble paw switch cap
+    ctx.save();
+    ctx.translate(Math.round(pawCx + pawShiftX), Math.round(pawCy - liftGap + 1));
+    ctx.rotate(slide * Math.PI * 0.5);
+    drawBevelPanel(
+      ctx,
+      -12,
+      -8,
+      24,
+      16,
+      slide > 0.25 ? '#bae6fd' : '#f8fafc',
+      slide > 0.25 ? '#0284c7' : '#334155',
+      2
+    );
+    // Carved cyan rune groove etched right into the marble paw button face!
+    rect(ctx, -6, -2, 12, 4, slide > 0.15 ? '#38bdf8' : '#94a3b8');
+    rect(ctx, -2, -5, 4, 10, slide > 0.15 ? '#e0f2fe' : '#94a3b8');
+    ctx.restore();
+  } else {
+    drawBevelPanel(
+      ctx,
+      sx + dir * 14 - 10,
+      404,
+      22,
+      14,
+      '#f8fafc',
+      '#334155',
+      2
+    );
   }
-  drawBevelPanel(
-    ctx,
-    sx + dir * 14 - 10 + pawShiftX,
-    404 + pawShiftY,
-    22,
-    14,
-    hasBlueTicket && slide > 0.3 ? '#e0f2fe' : '#f8fafc',
-    hasBlueTicket ? '#0369a1' : '#334155',
-    2
-  );
 
   // Clue #5: Crisp Folded Blue Ticket tucked under the lion's marble paw!
   if (hasBlueTicket) {
     const flutter = Math.sin(time * 4.5) > 0.35 ? 2 : 0;
     const tx = sx + dir * 14 - 4 + pawShiftX;
-    const ty = 408 - flutter + pawShiftY;
+    const ty = 406 - flutter + pawDepressY;
     drawLayeredPixelGlow(ctx, tx + 10, ty + 6, 34, 24, 56, 189, 248, 0.42, 4);
     drawBevelPanel(ctx, tx, ty, 22, 13, '#38bdf8', '#0c4a6e', 2);
     rect(ctx, tx + 4, ty + 4, 12, 2, '#e0f2fe');
@@ -2199,10 +2345,74 @@ function drawLionStatueSquareZone(ctx: CanvasRenderingContext2D, state: ZooRende
   drawWroughtIronLampHiRes(ctx, 388, 282, t, 'warm');
   drawWroughtIronLampHiRes(ctx, 884, 282, t, 'cyan');
 
+  // 5b. TABOO TRAP ②: Chained Dark-Iron Forbidden Employee Door on Left Edge (Logical x≈86, y≈196 -> HiRes 172, 392)
+  {
+    const dx = 128;
+    const dy = 298;
+    const dw = 88;
+    const dh = 194;
+    const trapArmed = !state.staffRoomUnlocked;
+    const dHover = state.hoveredHotspotId === 'taboo_black_cloak_door';
+    const dreadPulse = 0.55 + 0.45 * Math.sin(t * 5.8);
+
+    // Heavy stone-and-iron doorway surround
+    drawBevelPanel(ctx, dx - 6, dy - 6, dw + 12, dh + 6, '#1e2430', '#06080f', 3);
+    drawBevelPanel(ctx, dx, dy, dw, dh, '#161820', '#040509', 3);
+    // Riveted dark-iron slab & slightly ajar pitch-black gap on right edge
+    rect(ctx, dx + 6, dy + 6, dw - 16, dh - 12, '#1f232e');
+    rect(ctx, dx + dw - 10, dy + 6, 6, dh - 12, '#020205');
+    for (let ry = dy + 16; ry < dy + dh - 14; ry += 26) {
+      rect(ctx, dx + 10, ry, 4, 4, '#475569');
+      rect(ctx, dx + dw - 18, ry, 4, 4, '#475569');
+    }
+    // Eerie pale-red eyes occasionally peering out through the narrow door slit when armed!
+    if (trapArmed && (t % 6.5) > 2.2 && (t % 6.5) < 4.6) {
+      rect(ctx, dx + dw - 9, dy + 74, 2, 2, '#f8fafc');
+      rect(ctx, dx + dw - 9, dy + 82, 2, 2, '#ef4444');
+    }
+    // Heavy criss-crossing rusted iron chains & dark padlock
+    drawPixelLine(ctx, dx + 4, dy + 56, dx + dw - 4, dy + 132, '#090d16', 6);
+    drawPixelLine(ctx, dx + 4, dy + 56, dx + dw - 4, dy + 132, '#52525b', 3);
+    drawPixelLine(ctx, dx + dw - 4, dy + 60, dx + 4, dy + 136, '#090d16', 6);
+    drawPixelLine(ctx, dx + dw - 4, dy + 60, dx + 4, dy + 136, '#71717a', 3);
+    // Chain link glints & heavy central padlock
+    drawBevelPanel(ctx, dx + 34, dy + 86, 20, 22, '#3f3f46', '#09090b', 2);
+    rect(ctx, dx + 42, dy + 94, 4, 8, '#09090b');
+
+    // Bold Crimson Warning Sign: "黑衣员工专用 · 严禁推开"
+    const signBg = trapArmed ? (dHover ? '#991b1b' : '#7f1d1d') : '#1e293b';
+    const signBorder = trapArmed ? '#ef4444' : '#475569';
+    drawBevelPanel(ctx, dx - 6, dy + 18, dw + 12, 32, signBg, signBorder, 2);
+    if (trapArmed) {
+      drawLayeredPixelGlow(
+        ctx,
+        dx + dw / 2,
+        dy + 34,
+        Math.round((dHover ? 64 : 50) * (0.9 + 0.12 * dreadPulse)),
+        26,
+        239,
+        68,
+        68,
+        (dHover ? 0.36 : 0.22) * dreadPulse,
+        3
+      );
+    }
+    ctx.save();
+    ctx.font = 'bold 11px "Microsoft YaHei", "PingFang SC", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = trapArmed ? '#fef2f2' : '#94a3b8';
+    ctx.fillText('黑衣员工专用', dx + dw / 2, dy + 28);
+    ctx.font = 'bold 10px "Microsoft YaHei", "PingFang SC", monospace';
+    ctx.fillStyle = trapArmed ? '#fca5a5' : '#64748b';
+    ctx.fillText('严禁推开', dx + dw / 2, dy + 42);
+    ctx.restore();
+  }
+
   // 6. All 4 Sculpted Carved White-Marble Lion Statues! (Statue #2 holds Clue #5 blue ticket + Stone Paw Switch!)
   const lionSlide = clamp01(state.lionPedestalSlide ?? 0);
   const gateLift = clamp01(state.archiveGateLift ?? (state.staffRoomUnlocked ? 1 : 0));
-  drawWhiteLionStatueHiRes(ctx, 248, true, false, t);
+  drawWhiteLionStatueHiRes(ctx, 272, true, false, t);
   drawWhiteLionStatueHiRes(ctx, 548, true, true, t, lionSlide); // Logical x=274 -> aligns 100% with hs_lion_pedestal_note!
   drawWhiteLionStatueHiRes(ctx, 768, false, false, t);
   drawWhiteLionStatueHiRes(ctx, 984, false, false, t);
@@ -2260,8 +2470,8 @@ function drawLionStatueSquareZone(ctx: CanvasRenderingContext2D, state: ZooRende
     );
   }
 
-  // Heavy Spiked Wrought-Iron Portcullis Gate (lifts UPWARD 0 -> 112 HiRes px = 0 -> 56 logical px!)
-  const liftHiRes = Math.round(gateLift * 112);
+  // Heavy Spiked Wrought-Iron Portcullis Gate (grinds all the way UP 0 -> 156 HiRes px!)
+  const liftHiRes = Math.round(gateLift * 156);
   const gateTopY = archY - liftHiRes;
   const gateBotY = archY + archH - 12 - liftHiRes;
 
@@ -2297,29 +2507,59 @@ function drawLionStatueSquareZone(ctx: CanvasRenderingContext2D, state: ZooRende
 
   // Central Bronze 0404 Lock Plate mounted on the portcullis (lifts smoothly with the iron gate!)
   const lockY = gateTopY + 82;
-  if (state.staffRoomUnlocked || gateLift > 0.2) {
-    drawBevelPanel(ctx, 1118, lockY, 52, 28, '#14532d', '#34d399', 2);
-    rect(ctx, 1126, lockY + 6, 36, 16, '#064e3b');
+  const isKeypadUnlocked = state.staffRoomUnlocked || gateLift > 0.15;
+  if (isKeypadUnlocked) {
+    drawBevelPanel(ctx, 1116, lockY, 56, 30, '#065f46', '#10b981', 2);
+    rect(ctx, 1122, lockY + 5, 44, 20, '#064e3b');
+    rect(ctx, 1124, lockY + 7, 5, 5, '#34d399');
+    rect(ctx, 1125, lockY + 8, 3, 3, '#ecfdf5');
     ctx.save();
     ctx.fillStyle = '#6ee7b7';
     ctx.font = 'bold 13px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('0404', 1144, lockY + 14);
+    ctx.fillText('0404', 1147, lockY + 15);
     ctx.restore();
+    drawLayeredPixelGlow(ctx, 1144, lockY + 15, 42, 26, 16, 185, 129, 0.34, 3);
   } else {
-    drawBevelPanel(ctx, 1116, lockY, 56, 30, '#0f172a', '#38bdf8', 2);
+    const redPulse = 0.55 + 0.45 * Math.sin(t * 6.4);
+    drawBevelPanel(ctx, 1116, lockY, 56, 30, '#1c0b12', '#ef4444', 2);
+    rect(ctx, 1122, lockY + 6, 6, 6, redPulse > 0.52 ? '#ef4444' : '#7f1d1d');
+    if (redPulse > 0.52) rect(ctx, 1124, lockY + 8, 2, 2, '#fecaca');
     ctx.save();
-    ctx.fillStyle = '#7dd3fc';
-    ctx.font = 'bold 14px monospace';
+    ctx.fillStyle = '#fca5a5';
+    ctx.font = 'bold 13px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('0404', 1144, lockY + 15);
+    ctx.fillText('0404', 1147, lockY + 15);
     ctx.restore();
-    drawLayeredPixelGlow(ctx, 1144, lockY + 15, 38, 24, 56, 189, 248, 0.22, 3);
+    drawLayeredPixelGlow(ctx, 1144, lockY + 15, 38, 24, 239, 68, 68, 0.32 * redPulse, 3);
   }
 
   ctx.restore();
+
+  // Wall-Mounted Archive 0404 Keypad beside the Archway (RED locked LED -> bright EMERALD GREEN LED!)
+  {
+    const kx = 1076;
+    const ky = 384;
+    const unlockedLed = state.staffRoomUnlocked || gateLift > 0.15;
+    const ledPulse = 0.55 + 0.45 * Math.sin(t * 6.8);
+    drawBevelPanel(ctx, kx, ky, 20, 34, '#1e293b', '#070b14', 2);
+    // Keypad LED status dome
+    rect(ctx, kx + 5, ky + 4, 10, 6, unlockedLed ? '#10b981' : ledPulse > 0.5 ? '#ef4444' : '#7f1d1d');
+    rect(ctx, kx + 7, ky + 5, 6, 3, unlockedLed ? '#d1fae5' : ledPulse > 0.5 ? '#fecaca' : '#991b1b');
+    // 3×3 miniature keypad buttons
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        rect(ctx, kx + 4 + c * 4, ky + 14 + r * 5, 3, 3, unlockedLed ? '#6ee7b7' : '#94a3b8');
+      }
+    }
+    if (unlockedLed) {
+      drawLayeredPixelGlow(ctx, kx + 10, ky + 7, 26, 20, 16, 185, 129, 0.46, 3);
+    } else {
+      drawLayeredPixelGlow(ctx, kx + 10, ky + 7, 22, 16, 239, 68, 68, 0.38 * ledPulse, 3);
+    }
+  }
 
   // Iron-grinding dust puffs along the portcullis tracks while lifting (0.02..0.98)
   if (gateLift > 0.02 && gateLift < 0.98) {
@@ -3010,12 +3250,13 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
     }
   }
 
-  // Interactive Physical Mechanism Hint Brackets (only when 🔍 提示框 is ON!)
+  // Interactive Physical Mechanism & Taboo Trap Hint Brackets (only when 🔍 提示框 is ON!)
   const mechList: {
     id: string;
     rect: ZooRect;
     label: string;
     engaged: boolean;
+    danger?: boolean;
     labelBelow?: boolean;
   }[] = [];
   if (state.zoneId === 'whale_aquarium') {
@@ -3026,6 +3267,15 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       label: engaged ? '✓ 声呐总闸已合' : '⚡ 拉下声呐总闸',
       engaged,
     });
+    if (!state.whaleSonarSolved) {
+      mechList.push({
+        id: 'taboo_whale_valve',
+        rect: ZOO_TABOO_TRAP_RECTS.whale_pressure_valve,
+        label: '☠ 紧急泄压阀(禁忌)',
+        engaged: false,
+        danger: true,
+      });
+    }
   } else if (state.zoneId === 'lion_statue_square') {
     const engaged = (state.lionPedestalSlide ?? 0) > 0.35;
     mechList.push({
@@ -3037,16 +3287,29 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       engaged,
       labelBelow: true,
     });
+    if (!state.staffRoomUnlocked) {
+      mechList.push({
+        id: 'taboo_black_cloak_door',
+        rect: ZOO_TABOO_TRAP_RECTS.black_cloak_door,
+        label: '☠ 黑衣员工铁门(禁忌)',
+        engaged: false,
+        danger: true,
+      });
+    }
   }
 
   for (const mech of mechList) {
     const mHovered = state.hoveredHotspotId === mech.id;
     const mPulse = 0.72 + 0.28 * Math.sin(t * 4.8);
-    ctx.fillStyle = mech.engaged
-      ? 'rgba(52, 211, 153, 0.10)'
-      : mHovered
-        ? 'rgba(56, 189, 248, 0.18)'
-        : 'rgba(56, 189, 248, 0.08)';
+    ctx.fillStyle = mech.danger
+      ? mHovered
+        ? 'rgba(239, 68, 68, 0.22)'
+        : 'rgba(239, 68, 68, 0.09)'
+      : mech.engaged
+        ? 'rgba(52, 211, 153, 0.10)'
+        : mHovered
+          ? 'rgba(56, 189, 248, 0.18)'
+          : 'rgba(56, 189, 248, 0.08)';
     ctx.fillRect(mech.rect.x, mech.rect.y, mech.rect.w, mech.rect.h);
     drawSteppedCornerBrackets(
       ctx,
@@ -3054,17 +3317,21 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       mech.rect.y,
       mech.rect.w,
       mech.rect.h,
-      mech.engaged
-        ? '#6ee7b7'
-        : mHovered
-          ? '#fef08a'
-          : `rgba(125, 211, 252, ${(0.88 * mPulse).toFixed(2)})`,
+      mech.danger
+        ? mHovered
+          ? '#fecaca'
+          : `rgba(239, 68, 68, ${(0.92 * mPulse).toFixed(2)})`
+        : mech.engaged
+          ? '#6ee7b7'
+          : mHovered
+            ? '#fef08a'
+            : `rgba(125, 211, 252, ${(0.88 * mPulse).toFixed(2)})`,
       mHovered ? 7 : 6,
       mHovered ? 3 : 2
     );
     ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
     const tw = Math.ceil(ctx.measureText(mech.label).width);
-    const pw = Math.max(58, Math.min(156, tw + 14));
+    const pw = Math.max(58, Math.min(168, tw + 14));
     const ph = 16;
     const mcx = Math.round(mech.rect.x + mech.rect.w / 2);
     const pillX = Math.max(8, Math.min(ZOO_W - pw - 8, Math.round(mcx - pw / 2)));
@@ -3077,11 +3344,27 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       pillY,
       pw,
       ph,
-      mech.engaged ? 'rgba(8, 32, 26, 0.92)' : 'rgba(8, 22, 44, 0.92)',
-      mech.engaged ? '#34d399' : mHovered ? '#fde047' : '#38bdf8',
-      mech.engaged ? 'rgba(167, 243, 208, 0.6)' : 'rgba(186, 230, 253, 0.65)'
+      mech.danger
+        ? 'rgba(42, 8, 14, 0.94)'
+        : mech.engaged
+          ? 'rgba(8, 32, 26, 0.92)'
+          : 'rgba(8, 22, 44, 0.92)',
+      mech.danger
+        ? mHovered
+          ? '#fca5a5'
+          : '#ef4444'
+        : mech.engaged
+          ? '#34d399'
+          : mHovered
+            ? '#fde047'
+            : '#38bdf8',
+      mech.danger
+        ? 'rgba(254, 202, 202, 0.65)'
+        : mech.engaged
+          ? 'rgba(167, 243, 208, 0.6)'
+          : 'rgba(186, 230, 253, 0.65)'
     );
-    ctx.fillStyle = mech.engaged ? '#a7f3d0' : '#e0f2fe';
+    ctx.fillStyle = mech.danger ? '#fecaca' : mech.engaged ? '#a7f3d0' : '#e0f2fe';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(mech.label, pillX + Math.floor(pw / 2), pillY + 8);
@@ -3204,6 +3487,13 @@ function drawZooAtmosphere(ctx: CanvasRenderingContext2D, state: ZooRenderState)
     ctx.stroke();
   }
 
+  // 16+ Atmospheric Horror Grading Overlay (fades cleanly to 0 during sunrise finale!)
+  renderHorrorAtmosphereOverlay(ctx, state.time, {
+    dreadLevel: (1 - dawn) * 0.62,
+    tint: 'abyss',
+    enableFlicker: true,
+  });
+
   // Golden-Rose Sunrise Opening Rays (Finale!)
   const effectiveDawn = Math.max(dawn, state.stageCue === 'dawn_opening' ? 0.7 : 0);
   if (effectiveDawn > 0.02) {
@@ -3229,6 +3519,100 @@ function drawZooAtmosphere(ctx: CanvasRenderingContext2D, state: ZooRenderState)
       ctx.fillStyle = `rgba(254, 240, 138, ${(effectiveDawn * 0.85 * tw).toFixed(2)})`;
       ctx.fillRect(Math.round(mx), Math.round(my), m % 4 === 0 ? 2 : 1, m % 4 === 0 ? 2 : 1);
     }
+  }
+}
+
+function drawZooHorrorDetails(ctx: CanvasRenderingContext2D, state: ZooRenderState): void {
+  const intensity = clamp01(1 - clamp01(state.dawnProgress));
+  if (intensity <= 0.02) return;
+  const t = state.time;
+
+  switch (state.zoneId) {
+    case 'gate_plaza':
+      renderHorrorSceneDetails(ctx, t, {
+        intensity,
+        bloodstains: [
+          { x: 404, y: 256, scale: 1.15, drip: true },
+          { x: 462, y: 252, scale: 1.0, drip: true },
+        ],
+        scratches: [
+          { x: 468, y: 204, count: 4, len: 18 },
+          { x: 526, y: 198, count: 3, len: 14 },
+        ],
+        shadowEyes: { x: 86, y: 204, color: '#ef4444' },
+      });
+      // Second staggered pair of eerie blinking white eyes peering out of the right dark topiary hedge
+      renderHorrorSceneDetails(ctx, t + 4.3, {
+        intensity,
+        shadowEyes: { x: 416, y: 202, color: '#f8fafc' },
+      });
+      break;
+
+    case 'rabbit_deer_lane':
+      renderHorrorSceneDetails(ctx, t, {
+        intensity,
+        bloodstains: [{ x: 84, y: 246, scale: 1.05, drip: true }],
+        scratches: [
+          { x: 218, y: 170, count: 4, len: 16 },
+          { x: 52, y: 214, count: 3, len: 14 },
+        ],
+        shadowEyes: { x: 576, y: 184, color: '#f8fafc' },
+      });
+      // Staggered red eyes peering from the dark woodland behind the left fence
+      renderHorrorSceneDetails(ctx, t + 4.7, {
+        intensity,
+        shadowEyes: { x: 118, y: 182, color: '#ef4444' },
+      });
+      break;
+
+    case 'whale_aquarium':
+      renderHorrorSceneDetails(ctx, t, {
+        intensity,
+        bloodstains: [
+          { x: 176, y: 234, scale: 1.4, drip: true },
+          { x: 194, y: 248, scale: 1.15, drip: true },
+          { x: 416, y: 236, scale: 1.05, drip: true },
+        ],
+        scratches: [
+          { x: 158, y: 186, count: 4, len: 18 },
+          { x: 418, y: 184, count: 3, len: 16 },
+        ],
+        shadowEyes: { x: 122, y: 148, color: '#ef4444' },
+      });
+      break;
+
+    case 'lion_statue_square':
+      renderHorrorSceneDetails(ctx, t, {
+        intensity,
+        bloodstains: [
+          { x: 542, y: 248, scale: 1.35, drip: true },
+          { x: 598, y: 252, scale: 1.15, drip: true },
+          { x: 88, y: 246, scale: 1.3, drip: true },
+        ],
+        scratches: [
+          { x: 540, y: 176, count: 4, len: 20 },
+          { x: 600, y: 186, count: 3, len: 16 },
+          { x: 112, y: 188, count: 4, len: 18 },
+        ],
+        shadowEyes: { x: 46, y: 174, color: '#ef4444' },
+      });
+      break;
+
+    case 'staff_archive':
+      renderHorrorSceneDetails(ctx, t, {
+        intensity,
+        bloodstains: [{ x: 118, y: 248, scale: 1.15, drip: true }],
+        scratches: [
+          { x: 64, y: 196, count: 4, len: 18 },
+          { x: 464, y: 188, count: 3, len: 16 },
+        ],
+        cobwebs: [
+          { corner: 'tl', size: 36 },
+          { corner: 'tr', size: 38 },
+        ],
+        shadowEyes: { x: 422, y: 108, color: '#f8fafc' },
+      });
+      break;
   }
 }
 
@@ -3274,6 +3658,9 @@ export function renderMidnightZooZone(
       drawStaffArchiveZone(ctx, state);
       break;
   }
+
+  // 1b. Gritty 16+ Environmental Horror Details (crimson seepage, claw gouges, cobwebs, hedge eyes)
+  drawZooHorrorDetails(ctx, state);
 
   // 2. Interconnected Zoo Gates (hidden cleanly during cutscenes)
   drawZoneGates(ctx, state);

@@ -31,6 +31,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: 'gradle'
 
       - name: Install root and client dependencies
         run: |
@@ -50,9 +51,16 @@ jobs:
 
       - name: Compile signed-debug Android APK
         working-directory: client/android
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m'
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          if grep -q '^org\.gradle\.jvmargs=' gradle.properties 2>/dev/null; then
+            sed -i 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m/' gradle.properties
+          else
+            echo 'org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m' >> gradle.properties
+          fi
+          ./gradlew assembleDebug --no-daemon || (echo "Retrying Gradle build after transient network/daemon hiccup..." && sleep 5 && ./gradlew assembleDebug --no-daemon)
 
       - name: Export APK and report exact size
         id: export-apk

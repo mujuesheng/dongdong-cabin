@@ -36,12 +36,27 @@ import {
   type AnomalyTrainSave,
 } from '../lib/anomalyTrainData';
 import {
+  TRAIN_CLUE_RECTS,
   TRAIN_FLOOR_Y,
   TRAIN_H,
+  TRAIN_SPECIAL_RECTS,
   TRAIN_W,
   renderAnomalyTrainCarriage,
+  type TrainRect,
   type TrainRenderState,
 } from '../lib/anomalyTrainRenderer';
+import {
+  approachMechanismProgress,
+  createCinematicCameraState,
+  stepCinematicCamera,
+  triggerCinematicShot,
+  type CinematicCameraState,
+} from '../lib/cinematicCamera';
+import {
+  horrorAudio,
+  loadHorrorDeaths,
+  type HorrorDeathId,
+} from '../lib/horrorTheaterEngine';
 import {
   K404_CARRIAGE_CHAPTERS,
   K404_LOBBY_META,
@@ -51,7 +66,12 @@ import {
   type K404StoryBeat,
 } from '../lib/k404StoryScript';
 import type { StoryRenderActor } from '../lib/storyTheaterTypes';
+import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import {
+  MysteryMinigameModal,
+  type MysteryMinigameId,
+} from './MysteryInteractiveMinigames';
 
 export interface MidnightTrainGameProps {
   character: CharacterConfig;
@@ -82,9 +102,11 @@ interface LiveTrainState {
   walkTargetX: number | null;
   pendingClueId: string | null;
   pendingNextDoor: boolean;
+  pendingSpecialId: 'bulkhead_lever' | null;
   keyLeft: boolean;
   keyRight: boolean;
   hoveredClueId: string | null;
+  hoveredSpecialId: string | null;
   nearbyClueId: string | null;
   faucetRed: boolean;
   sealedBoxes: Record<string, 'yellow' | 'blue'>;
@@ -92,6 +114,11 @@ interface LiveTrainState {
   stageCue: K404StoryBeat['stageCue'];
   endingDawnProgress: number;
   dawnAnimating: boolean;
+  cinematicCam: CinematicCameraState;
+  bulkheadDoorOpen: boolean;
+  bulkheadDoorSlide: number;
+  throttleOpen: boolean;
+  throttlePush: number;
 }
 
 interface ToastMessage {
@@ -102,6 +129,53 @@ interface ToastMessage {
 
 const EXIT_DOOR_X = 594;
 const EXIT_DOOR_Y = 204;
+const HIT_PAD = 7;
+
+const TRAIN_DEATH_IDS: readonly HorrorDeathId[] = [
+  'train_seat44_gaze',
+  'train_black_mist',
+];
+
+function countTrainDeaths(deaths: readonly HorrorDeathId[]): number {
+  return TRAIN_DEATH_IDS.filter((id) => deaths.includes(id)).length;
+}
+
+function hitTestRect(x: number, y: number, r: TrainRect, pad = HIT_PAD): boolean {
+  return x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
+}
+
+function getClueHitRect(clue: K404CluePoint): TrainRect {
+  const exact = TRAIN_CLUE_RECTS[clue.id];
+  if (exact) return exact;
+  return {
+    x: Math.round(clue.x - clue.w / 2),
+    y: Math.round(clue.y - clue.h / 2),
+    w: Math.round(clue.w),
+    h: Math.round(clue.h),
+  };
+}
+
+function getClueMinigameId(
+  carriageIndex: number,
+  clueId: string,
+  solved: readonly MysteryMinigameId[]
+): MysteryMinigameId | null {
+  if (
+    !solved.includes('k404_pocketwatch_rewind') &&
+    ((carriageIndex === 0 && clueId === 'window_frost') ||
+      (carriageIndex === 1 && clueId === 'counter_log'))
+  ) {
+    return 'k404_pocketwatch_rewind';
+  }
+  if (
+    !solved.includes('k404_locomotive_breaker') &&
+    carriageIndex === 5 &&
+    clueId === 'dawn_brake'
+  ) {
+    return 'k404_locomotive_breaker';
+  }
+  return null;
+}
 
 function buildActorsForChapter(chapter: K404CarriageChapter): LiveActorState[] {
   return chapter.cast.map((c) => ({
@@ -139,9 +213,11 @@ function createCarriageLiveState(chapter: K404CarriageChapter): LiveTrainState {
     walkTargetX: null,
     pendingClueId: null,
     pendingNextDoor: false,
+    pendingSpecialId: null,
     keyLeft: false,
     keyRight: false,
     hoveredClueId: null,
+    hoveredSpecialId: null,
     nearbyClueId: null,
     faucetRed: Boolean(chapter.faucetRedInitial),
     sealedBoxes: {},
@@ -149,6 +225,11 @@ function createCarriageLiveState(chapter: K404CarriageChapter): LiveTrainState {
     stageCue: 'none',
     endingDawnProgress: 0,
     dawnAnimating: false,
+    cinematicCam: createCinematicCameraState(),
+    bulkheadDoorOpen: false,
+    bulkheadDoorSlide: 0,
+    throttleOpen: false,
+    throttlePush: 0,
   };
 }
 
@@ -179,11 +260,18 @@ export function MidnightTrainGame({
   const [nearbyClueId, setNearbyClueId] = useState<string | null>(null);
   const [collectedNotes, setCollectedNotes] = useState<string[]>([]);
 
-  // Sub-modals & notifications
+  // Sub-modals, tactile minigames, 16+ death traps & hint toggle
   const [showManual, setShowManual] = useState(false);
   const [manualTab, setManualTab] = useState<'rules' | 'notes'>('rules');
   const [highlightNoteId, setHighlightNoteId] = useState<string | null>(null);
   const [showArchive, setShowArchive] = useState(false);
+  const [showHints, setShowHints] = useState(false);
+  const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
+  const [solvedMinigames, setSolvedMinigames] = useState<MysteryMinigameId[]>([]);
+  const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
+  const [trainDeathCount, setTrainDeathCount] = useState<number>(() =>
+    countTrainDeaths(loadHorrorDeaths())
+  );
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   // Ending celebration state
@@ -198,9 +286,11 @@ export function MidnightTrainGame({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const liveRef = useRef<LiveTrainState>(createCarriageLiveState(getK404Chapter(0)));
+  const pendingMinigameClueRef = useRef<K404CluePoint | null>(null);
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const dawnTimerRef = useRef<number | null>(null);
+  const throttleBeatTimerRef = useRef<number | null>(null);
 
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
@@ -210,8 +300,13 @@ export function MidnightTrainGame({
   doorUnlockedRef.current = doorUnlocked;
   const inspectedCluesRef = useRef<string[]>(inspectedClues);
   inspectedCluesRef.current = inspectedClues;
+  const showHintsRef = useRef<boolean>(showHints);
+  showHintsRef.current = showHints;
+  const solvedMinigamesRef = useRef<MysteryMinigameId[]>(solvedMinigames);
+  solvedMinigamesRef.current = solvedMinigames;
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showManual || showArchive;
+  modalOpenRef.current =
+    showManual || showArchive || activeMinigame !== null || activeDeathId !== null;
 
   // Live speaker anchor snapshot for crisp floating speech bubble positioning
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -254,6 +349,10 @@ export function MidnightTrainGame({
       window.clearTimeout(dawnTimerRef.current);
       dawnTimerRef.current = null;
     }
+    if (throttleBeatTimerRef.current !== null) {
+      window.clearTimeout(throttleBeatTimerRef.current);
+      throttleBeatTimerRef.current = null;
+    }
   }, []);
 
   const pushToast = useCallback(
@@ -276,22 +375,25 @@ export function MidnightTrainGame({
       if (muted || !cue) return;
       switch (cue) {
         case 'paper':
-          soundEngine.playClick();
+          horrorAudio.playPaperRustle();
           break;
         case 'flicker':
+          horrorAudio.playStaticBurst(0.24);
           soundEngine.playLampSwitch(false);
           break;
         case 'knock':
-          soundEngine.playLampSwitch(true);
+          horrorAudio.playMetalClank();
           break;
         case 'unlock':
-          soundEngine.playDoorOpen();
+          horrorAudio.playLockUnlock();
+          horrorAudio.playWoodDoorCreak();
           break;
         case 'dawn':
+          horrorAudio.playClockToll();
           soundEngine.playSecretUnlock();
           break;
         default:
-          soundEngine.playClick();
+          horrorAudio.playButtonPress();
           break;
       }
     },
@@ -332,11 +434,16 @@ export function MidnightTrainGame({
     (targetZone: WorldZone) => {
       clearTimers();
       bgmPlayerRef.current?.stop(0.18);
-      soundEngine.playDoorOpen();
+      if (!muted) horrorAudio.playWoodDoorCreak();
       onExitToWorld(targetZone);
     },
-    [clearTimers, onExitToWorld]
+    [clearTimers, muted, onExitToWorld]
   );
+
+  // Sync death codex pill count whenever a 16+ death sequence opens or closes
+  useEffect(() => {
+    setTrainDeathCount(countTrainDeaths(loadHorrorDeaths()));
+  }, [activeDeathId, phase]);
 
   // ---- Apply Beat Choreography to Live Actors & Player ----
   const applyBeatChoreography = useCallback(
@@ -453,6 +560,10 @@ export function MidnightTrainGame({
         ? TRUTH_NOTES.filter((n) => n.carriageIndex < startIdx).map((n) => n.id)
         : [];
       setCollectedNotes(preNotes);
+      setSolvedMinigames([]);
+      solvedMinigamesRef.current = [];
+      setActiveMinigame(null);
+      setActiveDeathId(null);
       setShowManual(false);
       setShowArchive(false);
       setPhase('playing');
@@ -461,13 +572,123 @@ export function MidnightTrainGame({
     [clearTimers, enterCarriage]
   );
 
+  // ---- Physical Animated Mechanisms & Cinematic Close-Up Camera ----
+  const triggerBulkheadMechanism = useCallback(
+    (autoFromClear = false) => {
+      const s = liveRef.current;
+      if (s.carriageIndex !== 2 && s.carriageIndex !== 3) return;
+      s.walkTargetX = null;
+      s.pendingClueId = null;
+      s.pendingNextDoor = false;
+      s.pendingSpecialId = null;
+      s.playerWalking = false;
+
+      if (!s.bulkheadDoorOpen || autoFromClear) {
+        s.bulkheadDoorOpen = true;
+        if (s.bulkheadDoorSlide > 0.85) s.bulkheadDoorSlide = 0;
+        if (!muted) {
+          horrorAudio.playLeverPull();
+          horrorAudio.playHeavyStoneSlide(1.9);
+        }
+        triggerCinematicShot(s.cinematicCam, {
+          focusX: 590,
+          focusY: 196,
+          zoom: 1.68,
+          durationSec: 2.6,
+          shakeAmp: 3.3,
+          caption: '「咔哒——轰隆隆！铁制车厢拉闸扳下，铆钉重型钢门轰然横移滑开！」',
+          accentHex: '#34d399',
+        });
+        koiRef.current?.burst(590 / TRAIN_W, 196 / TRAIN_H, '#34d399', {
+          count: 24,
+          speed: 125,
+        });
+        if (!autoFromClear) {
+          pushToast(
+            doorUnlockedRef.current
+              ? '⚙️ 铁闸拉杆扳下，重型钢门轰然滑开！点击右侧通道即可进入下一节'
+              : '⚙️ 铁闸拉杆已扳下，重型钢门轰然滑开！（查清本节全部线索后即可通行）',
+            'good',
+            3600
+          );
+        }
+      } else {
+        s.bulkheadDoorOpen = false;
+        if (!muted) horrorAudio.playLeverPull();
+        pushToast('⚙️ 铁制车厢拉闸已复位，重型钢门缓缓合拢。', 'info', 2400);
+      }
+    },
+    [muted, pushToast]
+  );
+
+  const triggerLocomotiveThrottleMechanism = useCallback(() => {
+    const s = liveRef.current;
+    s.throttleOpen = true;
+    s.throttlePush = 0;
+    s.stageCue = 'dawn_burst';
+    s.walkTargetX = null;
+    s.pendingClueId = null;
+    s.pendingNextDoor = false;
+    s.playerWalking = false;
+
+    if (!muted) {
+      horrorAudio.playLeverPull();
+      horrorAudio.playHeavyStoneSlide(2.0);
+    }
+    triggerCinematicShot(s.cinematicCam, {
+      focusX: 486,
+      focusY: 204,
+      zoom: 1.68,
+      durationSec: 2.9,
+      shakeAmp: 3.6,
+      caption: '「哐——黄金推进闸全速推满！翡翠压力表齐亮，破晓金芒划破 404 午夜铁轨！」',
+      accentHex: '#fbbf24',
+    });
+    koiRef.current?.victoryShower(0.76, 0.52, 32);
+    pushToast('🚂 验票穿孔完成！机车黄金推进闸全速推满，翡翠仪表齐亮！', 'good', 3800);
+  }, [muted, pushToast]);
+
+  // ---- 16+ Taboo Jumpscare Death Trap Trigger & Retry ----
+  const triggerTabooTrap = useCallback(
+    (deathId: HorrorDeathId) => {
+      const s = liveRef.current;
+      s.walkTargetX = null;
+      s.pendingClueId = null;
+      s.pendingNextDoor = false;
+      s.pendingSpecialId = null;
+      s.keyLeft = false;
+      s.keyRight = false;
+      s.playerWalking = false;
+      if (!muted) horrorAudio.playTabooWarning();
+      setActiveDeathId(deathId);
+    },
+    [muted]
+  );
+
+  const handleDeathRetry = useCallback(() => {
+    const updatedDeaths = loadHorrorDeaths();
+    setTrainDeathCount(countTrainDeaths(updatedDeaths));
+    setActiveDeathId(null);
+    const s = liveRef.current;
+    s.walkTargetX = null;
+    s.pendingClueId = null;
+    s.pendingNextDoor = false;
+    s.pendingSpecialId = null;
+    s.playerX = Math.max(82, Math.min(520, s.playerX > 360 ? s.playerX - 72 : s.playerX + 64));
+    pushToast('⚠️ 已回溯至触发禁忌之前！请留意守则破绽，切勿直视 44 号座或误拉红闸。', 'anomaly', 3600);
+  }, [pushToast]);
+
   // ---- Complete the Dawn Finale (Carriage 06) ----
   const triggerDawnFinale = useCallback(() => {
     const s = liveRef.current;
     if (s.dawnAnimating) return;
     s.dawnAnimating = true;
+    s.throttleOpen = true;
     s.stageCue = 'dawn_burst';
-    soundEngine.playSecretUnlock();
+    if (!muted) {
+      horrorAudio.playClockToll();
+      soundEngine.playSecretUnlock();
+    }
     koiRef.current?.victoryShower(0.5, 0.45, 36);
 
     const before = loadAnomalyTrainSave();
@@ -492,20 +713,100 @@ export function MidnightTrainGame({
       dawnTimerRef.current = null;
       setPhase('ending');
     }, 1500);
-  }, [onRailwayUnlocked]);
+  }, [muted, onRailwayUnlocked]);
 
-  // ---- Trigger a Clue Inspection Story Sequence ----
+  // ---- Helper: Finalize an inspected clue and check carriage clear ----
+  const finalizeInspectedClue = useCallback(
+    (clueId: string) => {
+      const nextInspected = inspectedCluesRef.current.includes(clueId)
+        ? inspectedCluesRef.current
+        : [...inspectedCluesRef.current, clueId];
+      setInspectedClues(nextInspected);
+      inspectedCluesRef.current = nextInspected;
+      setActiveClueId(null);
+
+      const chapter = getK404Chapter(liveRef.current.carriageIndex);
+      const allReqDone = chapter.clues
+        .filter((c) => c.required)
+        .every((c) => nextInspected.includes(c.id));
+
+      if (allReqDone && !clearCutscenePlayed) {
+        setClearCutscenePlayed(true);
+        if (chapter.clearBeats.length > 0) {
+          setCutsceneOrigin('clear');
+          setActiveBeats(chapter.clearBeats);
+          setBeatIndex(0);
+          setTypedChars(0);
+          setStageMode('cutscene');
+          applyBeatChoreography(chapter.clearBeats[0]);
+          return;
+        }
+        if (chapter.index === K404_CARRIAGE_CHAPTERS.length - 1) {
+          setStageMode('explore');
+          triggerDawnFinale();
+          return;
+        }
+        setDoorUnlocked(true);
+        if (chapter.index === 2 || chapter.index === 3) {
+          triggerBulkheadMechanism(true);
+        } else if (!muted) {
+          horrorAudio.playLockUnlock();
+          horrorAudio.playWoodDoorCreak();
+        }
+        koiRef.current?.burst(0.92, 0.5, '#fbbf24', { count: 22, speed: 130 });
+        pushToast(`✅ 本节线索已查清！${chapter.nextDoorLabel}`, 'good', 3400);
+      }
+      setStageMode('explore');
+    },
+    [
+      applyBeatChoreography,
+      clearCutscenePlayed,
+      muted,
+      pushToast,
+      triggerBulkheadMechanism,
+      triggerDawnFinale,
+    ]
+  );
+
+  // ---- Trigger a Clue Inspection Story Sequence (or Bespoke Minigame!) ----
   const startClueCutscene = useCallback(
-    (clue: K404CluePoint) => {
+    (clue: K404CluePoint, skipPreMinigame = false) => {
       if (stageModeRef.current !== 'explore') return;
       const s = liveRef.current;
       s.walkTargetX = null;
       s.pendingClueId = null;
       s.pendingNextDoor = false;
+      s.pendingSpecialId = null;
       s.playerWalking = false;
       s.playerFacing = clue.x >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
+
+      // Immediate tactile mini-game launch on Carriage 06 final Locomotive Console!
+      if (
+        !skipPreMinigame &&
+        s.carriageIndex === 5 &&
+        clue.id === 'dawn_brake' &&
+        !solvedMinigamesRef.current.includes('k404_locomotive_breaker')
+      ) {
+        if (!muted) horrorAudio.playMetalClank();
+        pendingMinigameClueRef.current = clue;
+        setActiveMinigame('k404_locomotive_breaker');
+        return;
+      }
+
+      // Material foley cues for specific props
+      if (!muted) {
+        if (clue.id === 'window_frost') {
+          horrorAudio.playClockToll();
+        } else if (clue.id === 'seat12_manual' || clue.id === 'seat44_note' || clue.id === 'berth_diary' || clue.id === 'mail_manifest') {
+          horrorAudio.playPaperRustle();
+        } else if (clue.id === 'service_bell' || clue.id === 'conductor_log') {
+          horrorAudio.playMetalClank();
+        } else {
+          horrorAudio.playButtonPress();
+        }
+      }
 
       // Subtle visual state updates tied to specific carriage clues
       if (clue.id === 'red_faucet') {
@@ -547,8 +848,62 @@ export function MidnightTrainGame({
       setStageMode('cutscene');
       applyBeatChoreography(clue.beats[0] ?? null);
     },
-    [applyBeatChoreography, pushToast]
+    [applyBeatChoreography, muted, pushToast]
   );
+
+  // ---- Bespoke Tactile Minigame Completion Handlers ----
+  const handleMinigameComplete = useCallback(
+    (gameId: MysteryMinigameId) => {
+      setActiveMinigame(null);
+      if (!solvedMinigamesRef.current.includes(gameId)) {
+        const nextSolved = [...solvedMinigamesRef.current, gameId];
+        solvedMinigamesRef.current = nextSolved;
+        setSolvedMinigames(nextSolved);
+      }
+
+      const pendingClue = pendingMinigameClueRef.current;
+      pendingMinigameClueRef.current = null;
+
+      if (gameId === 'k404_pocketwatch_rewind') {
+        if (!muted) {
+          horrorAudio.playClockToll();
+          horrorAudio.playLockUnlock();
+        }
+        koiRef.current?.burst(0.54, 0.54, '#fbbf24', { count: 28, speed: 135 });
+        pushToast('🕰️ 怀表倒拨至 23:55！00:04 午夜循环擒纵销已破解！', 'good', 3800);
+        if (pendingClue) {
+          finalizeInspectedClue(pendingClue.id);
+        } else {
+          setStageMode('explore');
+        }
+        return;
+      }
+
+      if (gameId === 'k404_locomotive_breaker') {
+        triggerLocomotiveThrottleMechanism();
+        if (pendingClue) {
+          throttleBeatTimerRef.current = window.setTimeout(() => {
+            throttleBeatTimerRef.current = null;
+            startClueCutscene(pendingClue, true);
+          }, 2150);
+        }
+      }
+    },
+    [
+      finalizeInspectedClue,
+      muted,
+      pushToast,
+      startClueCutscene,
+      triggerLocomotiveThrottleMechanism,
+    ]
+  );
+
+  const handleMinigameClose = useCallback(() => {
+    pendingMinigameClueRef.current = null;
+    setActiveMinigame(null);
+    setStageMode('explore');
+    pushToast('⚙️ 已暂离机关校准，随时可再次点击对应物件继续！', 'info', 2600);
+  }, [pushToast]);
 
   // ---- Advance Current Beat / Finish Cutscene ----
   const fullBeatText = currentBeat?.text ?? '';
@@ -567,7 +922,7 @@ export function MidnightTrainGame({
       return;
     }
 
-    soundEngine.playClick();
+    if (!muted) horrorAudio.playButtonPress();
     if (beatIndex + 1 < activeBeats.length) {
       const nextIdx = beatIndex + 1;
       setBeatIndex(nextIdx);
@@ -580,41 +935,22 @@ export function MidnightTrainGame({
     applyBeatChoreography(null);
 
     if (cutsceneOrigin === 'clue' && activeClueId) {
-      const nextInspected = inspectedCluesRef.current.includes(activeClueId)
-        ? inspectedCluesRef.current
-        : [...inspectedCluesRef.current, activeClueId];
-      setInspectedClues(nextInspected);
-      inspectedCluesRef.current = nextInspected;
-      setActiveClueId(null);
-
-      // Check if all required clues in this carriage are now discovered!
       const chapter = getK404Chapter(liveRef.current.carriageIndex);
-      const allReqDone = chapter.clues
-        .filter((c) => c.required)
-        .every((c) => nextInspected.includes(c.id));
-
-      if (allReqDone && !clearCutscenePlayed) {
-        setClearCutscenePlayed(true);
-        if (chapter.clearBeats.length > 0) {
-          setCutsceneOrigin('clear');
-          setActiveBeats(chapter.clearBeats);
-          setBeatIndex(0);
-          setTypedChars(0);
-          setStageMode('cutscene');
-          applyBeatChoreography(chapter.clearBeats[0]);
-          return;
-        }
-        if (chapter.index === K404_CARRIAGE_CHAPTERS.length - 1) {
-          setStageMode('explore');
-          triggerDawnFinale();
-          return;
-        }
-        setDoorUnlocked(true);
-        soundEngine.playDoorOpen();
-        koiRef.current?.burst(0.92, 0.5, '#fbbf24', { count: 22, speed: 130 });
-        pushToast(`✅ 本节线索已查清！${chapter.nextDoorLabel}`, 'good', 3400);
+      const clueObj = chapter.clues.find((c) => c.id === activeClueId) ?? null;
+      const mgId = getClueMinigameId(
+        chapter.index,
+        activeClueId,
+        solvedMinigamesRef.current
+      );
+      if (mgId === 'k404_pocketwatch_rewind' && clueObj) {
+        pendingMinigameClueRef.current = clueObj;
+        setActiveClueId(null);
+        setStageMode('explore');
+        setActiveMinigame(mgId);
+        return;
       }
-      setStageMode('explore');
+
+      finalizeInspectedClue(activeClueId);
       return;
     }
 
@@ -626,7 +962,12 @@ export function MidnightTrainGame({
         return;
       }
       setDoorUnlocked(true);
-      soundEngine.playDoorOpen();
+      if (chapter.index === 2 || chapter.index === 3) {
+        triggerBulkheadMechanism(true);
+      } else if (!muted) {
+        horrorAudio.playLockUnlock();
+        horrorAudio.playWoodDoorCreak();
+      }
       koiRef.current?.burst(0.92, 0.5, '#fbbf24', { count: 22, speed: 130 });
       pushToast(`✅ ${chapter.nextDoorLabel}已开启！点击右侧车门或下方按钮进入下一节`, 'good', 3800);
       setStageMode('explore');
@@ -640,12 +981,14 @@ export function MidnightTrainGame({
     activeClueId,
     applyBeatChoreography,
     beatIndex,
-    clearCutscenePlayed,
     currentBeat,
     cutsceneOrigin,
+    finalizeInspectedClue,
     fullBeatText.length,
     isTypewriterDone,
+    muted,
     pushToast,
+    triggerBulkheadMechanism,
     triggerDawnFinale,
   ]);
 
@@ -653,12 +996,18 @@ export function MidnightTrainGame({
     if (!doorUnlockedRef.current) return;
     const idx = liveRef.current.carriageIndex;
     if (idx + 1 < K404_CARRIAGE_CHAPTERS.length) {
-      soundEngine.playDoorOpen();
+      if (!muted) {
+        if (idx === 2 || idx === 3) {
+          horrorAudio.playHeavyStoneSlide(1.1);
+        } else {
+          horrorAudio.playWoodDoorCreak();
+        }
+      }
       enterCarriage(idx + 1, true);
     } else {
       triggerDawnFinale();
     }
-  }, [enterCarriage, triggerDawnFinale]);
+  }, [enterCarriage, muted, triggerDawnFinale]);
 
   // ---- Typewriter Effect ----
   useEffect(() => {
@@ -675,6 +1024,11 @@ export function MidnightTrainGame({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
+        if (activeDeathId !== null) return;
+        if (activeMinigame !== null) {
+          handleMinigameClose();
+          return;
+        }
         if (showManual) {
           setShowManual(false);
           return;
@@ -693,8 +1047,12 @@ export function MidnightTrainGame({
       if (phaseRef.current !== 'playing') return;
 
       if (e.key === 'Tab') {
+        if (activeMinigame !== null || activeDeathId !== null) return;
         e.preventDefault();
-        setShowManual((v) => !v);
+        setShowManual((v) => {
+          if (!v && !muted) horrorAudio.playPaperRustle();
+          return !v;
+        });
         return;
       }
 
@@ -715,11 +1073,13 @@ export function MidnightTrainGame({
         s.walkTargetX = null;
         s.pendingClueId = null;
         s.pendingNextDoor = false;
+        s.pendingSpecialId = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
         s.keyRight = true;
         s.walkTargetX = null;
         s.pendingClueId = null;
         s.pendingNextDoor = false;
+        s.pendingSpecialId = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         const chapter = getK404Chapter(s.carriageIndex);
@@ -737,10 +1097,15 @@ export function MidnightTrainGame({
         // Convenience: if player presses E while slightly further, auto-walk to nearest uninspected clue!
         const uninspected = chapter.clues.filter((c) => !inspectedCluesRef.current.includes(c.id));
         if (uninspected.length > 0) {
-          const nearest = uninspected.reduce((best, cur) =>
-            Math.abs(cur.x - s.playerX) < Math.abs(best.x - s.playerX) ? cur : best
-          );
-          s.walkTargetX = Math.max(58, Math.min(578, nearest.x));
+          const nearest = uninspected.reduce((best, cur) => {
+            const bestR = getClueHitRect(best);
+            const curR = getClueHitRect(cur);
+            return Math.abs(curR.x + curR.w / 2 - s.playerX) < Math.abs(bestR.x + bestR.w / 2 - s.playerX)
+              ? cur
+              : best;
+          });
+          const nr = getClueHitRect(nearest);
+          s.walkTargetX = Math.max(58, Math.min(578, nr.x + nr.w / 2));
           s.pendingClueId = nearest.id;
         }
       }
@@ -762,9 +1127,13 @@ export function MidnightTrainGame({
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [
+    activeDeathId,
+    activeMinigame,
     advanceBeat,
     handleExitTrain,
     handleGoNextCarriage,
+    handleMinigameClose,
+    muted,
     returnZone,
     showArchive,
     showManual,
@@ -803,7 +1172,10 @@ export function MidnightTrainGame({
           s.playerWalking = false;
 
           if (stageModeRef.current === 'explore') {
-            if (s.pendingNextDoor && doorUnlockedRef.current) {
+            if (s.pendingSpecialId === 'bulkhead_lever') {
+              s.pendingSpecialId = null;
+              triggerBulkheadMechanism(false);
+            } else if (s.pendingNextDoor && doorUnlockedRef.current) {
               s.pendingNextDoor = false;
               handleGoNextCarriage();
             } else if (s.pendingClueId) {
@@ -858,12 +1230,13 @@ export function MidnightTrainGame({
         }
       }
 
-      // 3. Nearby clue detection in explore mode
+      // 3. Nearby clue detection in explore mode (using exact sprite-fitted rect centers)
       let closestId: string | null = null;
       if (stageModeRef.current === 'explore') {
-        let bestDist = 76;
+        let bestDist = 72;
         for (const c of chapter.clues) {
-          const d = Math.abs(s.playerX - c.x);
+          const cr = getClueHitRect(c);
+          const d = Math.abs(s.playerX - (cr.x + cr.w / 2));
           if (d < bestDist) {
             bestDist = d;
             closestId = c.id;
@@ -875,7 +1248,15 @@ export function MidnightTrainGame({
         setNearbyClueId(closestId);
       }
 
-      // 4. Dawn finale sunlight progression
+      // 4. Physical mechanisms, cinematic close-up camera & dawn finale sunlight progression
+      stepCinematicCamera(s.cinematicCam, dt);
+      s.bulkheadDoorSlide = approachMechanismProgress(
+        s.bulkheadDoorSlide,
+        s.bulkheadDoorOpen,
+        dt,
+        0.56
+      );
+      s.throttlePush = approachMechanismProgress(s.throttlePush, s.throttleOpen, dt, 0.54);
       if (s.dawnAnimating) {
         s.endingDawnProgress = Math.min(1, s.endingDawnProgress + dt * 0.72);
       }
@@ -924,12 +1305,13 @@ export function MidnightTrainGame({
                     const cleanLabel = c.label.startsWith(c.emoji)
                       ? c.label.slice(c.emoji.length).trim()
                       : c.label;
+                    const cr = getClueHitRect(c);
                     return {
                       id: c.id,
-                      x: c.x - c.w / 2,
-                      y: c.y - c.h / 2,
-                      w: c.w,
-                      h: c.h,
+                      x: cr.x,
+                      y: cr.y,
+                      w: cr.w,
+                      h: cr.h,
                       emoji: c.emoji,
                       label: cleanLabel,
                       inspected: inspectedCluesRef.current.includes(c.id),
@@ -946,6 +1328,11 @@ export function MidnightTrainGame({
             playerSpeaking: isPlayerSpeaking,
             playerName: playerDisplayName,
             stageCue: s.stageCue ?? 'none',
+            cinematicCam: s.cinematicCam,
+            bulkheadDoorSlide: s.bulkheadDoorSlide,
+            throttlePush: s.throttlePush,
+            showHints: showHintsRef.current,
+            hoveredSpecialId: s.hoveredSpecialId,
           };
 
           renderAnomalyTrainCarriage(ctx, renderState);
@@ -966,9 +1353,10 @@ export function MidnightTrainGame({
     phase,
     playerDisplayName,
     startClueCutscene,
+    triggerBulkheadMechanism,
   ]);
 
-  // ---- Canvas Pointer Interaction (Click to advance cutscene OR walk/inspect clues) ----
+  // ---- Canvas Pointer Interaction (Exact 2D Sprite-Fitted Hitboxes +7px padding) ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
@@ -983,19 +1371,49 @@ export function MidnightTrainGame({
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (modalOpenRef.current || stageModeRef.current !== 'explore') {
       liveRef.current.hoveredClueId = null;
+      liveRef.current.hoveredSpecialId = null;
       return;
     }
     const pt = getCanvasCoords(e);
     if (!pt) return;
-    const chapter = getK404Chapter(liveRef.current.carriageIndex);
-    const hit = chapter.clues.find(
-      (c) =>
-        pt.x >= c.x - c.w / 2 - 12 &&
-        pt.x <= c.x + c.w / 2 + 12 &&
-        pt.y >= c.y - c.h / 2 - 22 &&
-        pt.y <= c.y + c.h / 2 + 16
-    );
-    liveRef.current.hoveredClueId = hit ? hit.id : null;
+    const s = liveRef.current;
+    const chapter = getK404Chapter(s.carriageIndex);
+
+    // Check 16+ taboo traps, mechanisms & exit door first using exact 2D sprite rects (+7px pad)
+    if (s.carriageIndex === 0 && hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.taboo_seat44)) {
+      s.hoveredSpecialId = 'taboo_seat44';
+      s.hoveredClueId = null;
+      return;
+    }
+    if (
+      (s.carriageIndex === 3 || s.carriageIndex === 4) &&
+      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.taboo_fake_brake)
+    ) {
+      s.hoveredSpecialId = 'taboo_fake_brake';
+      s.hoveredClueId = null;
+      return;
+    }
+    if (
+      (s.carriageIndex === 2 || s.carriageIndex === 3) &&
+      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.bulkhead_lever)
+    ) {
+      s.hoveredSpecialId = 'bulkhead_lever';
+      s.hoveredClueId = null;
+      return;
+    }
+    if (
+      doorUnlockedRef.current &&
+      s.carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1 &&
+      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.exit_door)
+    ) {
+      s.hoveredSpecialId = 'exit_door';
+      s.hoveredClueId = null;
+      return;
+    }
+
+    s.hoveredSpecialId = null;
+    const hit = chapter.clues.find((c) => hitTestRect(pt.x, pt.y, getClueHitRect(c)));
+    s.hoveredClueId = hit ? hit.id : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1011,43 +1429,77 @@ export function MidnightTrainGame({
     const s = liveRef.current;
     const chapter = getK404Chapter(s.carriageIndex);
 
-    // 1. Clicking unlocked right-side exit door?
-    if (doorUnlockedRef.current && pt.x >= EXIT_DOOR_X - 42) {
+    // 1. Taboo Trap ① (Carriage 01 painted Seat 44 -> train_seat44_gaze jumpscare!)
+    if (s.carriageIndex === 0 && hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.taboo_seat44)) {
+      triggerTabooTrap('train_seat44_gaze');
+      return;
+    }
+
+    // 2. Taboo Trap ② (Carriage 04/05 upper-wall crimson fake emergency brake -> train_black_mist jumpscare!)
+    if (
+      (s.carriageIndex === 3 || s.carriageIndex === 4) &&
+      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.taboo_fake_brake)
+    ) {
+      triggerTabooTrap('train_black_mist');
+      return;
+    }
+
+    // 3. Mechanism ① (Carriage 03/04 mounted iron carriage latch lever -> sliding steel bulkhead door!)
+    if (
+      (s.carriageIndex === 2 || s.carriageIndex === 3) &&
+      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.bulkhead_lever)
+    ) {
+      const leverX = TRAIN_SPECIAL_RECTS.bulkhead_lever.x;
+      if (Math.abs(s.playerX - (leverX - 18)) <= 92) {
+        triggerBulkheadMechanism(false);
+      } else {
+        s.walkTargetX = Math.min(566, leverX - 16);
+        s.pendingSpecialId = 'bulkhead_lever';
+        s.pendingClueId = null;
+        s.pendingNextDoor = false;
+      }
+      return;
+    }
+
+    // 4. Clicking unlocked right-side exit door?
+    if (
+      doorUnlockedRef.current &&
+      s.carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1 &&
+      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.exit_door)
+    ) {
       if (Math.abs(s.playerX - (EXIT_DOOR_X - 24)) <= 76) {
         handleGoNextCarriage();
       } else {
         s.walkTargetX = Math.min(578, EXIT_DOOR_X - 22);
         s.pendingNextDoor = true;
         s.pendingClueId = null;
+        s.pendingSpecialId = null;
       }
       return;
     }
 
-    // 2. Clicking a clue hotspot?
-    const hit = chapter.clues.find(
-      (c) =>
-        pt.x >= c.x - c.w / 2 - 14 &&
-        pt.x <= c.x + c.w / 2 + 14 &&
-        pt.y >= c.y - c.h / 2 - 24 &&
-        pt.y <= c.y + c.h / 2 + 18
-    );
+    // 5. Clicking a clue prop (exact 2D sprite-fitted bounding rect +7px padding)?
+    const hit = chapter.clues.find((c) => hitTestRect(pt.x, pt.y, getClueHitRect(c)));
 
     if (hit) {
-      const targetX = Math.max(58, Math.min(578, hit.x));
-      if (Math.abs(s.playerX - targetX) <= 78) {
+      const hr = getClueHitRect(hit);
+      const targetX = Math.max(58, Math.min(578, hr.x + hr.w / 2));
+      if (Math.abs(s.playerX - targetX) <= 84) {
         startClueCutscene(hit);
       } else {
         s.walkTargetX = targetX;
         s.pendingClueId = hit.id;
         s.pendingNextDoor = false;
+        s.pendingSpecialId = null;
       }
       return;
     }
 
-    // 3. Otherwise smoothly walk to clicked floor x-position
+    // 6. Otherwise smoothly walk to clicked floor x-position
     s.walkTargetX = Math.max(56, Math.min(584, pt.x));
     s.pendingClueId = null;
     s.pendingNextDoor = false;
+    s.pendingSpecialId = null;
   };
 
   // ---- Shared Rule & Clue Manual Modal ----
@@ -1579,9 +2031,30 @@ export function MidnightTrainGame({
         </div>
 
         <div className="flex items-center gap-1">
+          <span
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/50 bg-rose-950/75 px-2 py-0.5 text-[10px] font-black text-rose-200"
+            title="K404 午夜列车 16+ 禁忌死局收录数（44号空座 / 猩红伪闸）"
+          >
+            <span>💀 死局 {trainDeathCount}/2</span>
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setShowHints((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
+              showHints
+                ? 'border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 to-amber-950/85 text-amber-200 shadow-sm'
+                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            }`}
+            title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
+          >
+            <span>🔍 提示框</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
+              if (!muted) horrorAudio.playPaperRustle();
               setHighlightNoteId(null);
               setShowManual(true);
             }}
@@ -1674,6 +2147,7 @@ export function MidnightTrainGame({
             onMouseMove={handleCanvasMouseMove}
             onMouseLeave={() => {
               liveRef.current.hoveredClueId = null;
+              liveRef.current.hoveredSpecialId = null;
             }}
             onClick={handleCanvasClick}
             className="pixel-art h-full w-full cursor-pointer"
@@ -1860,7 +2334,8 @@ export function MidnightTrainGame({
                   onClick={() => {
                     const nextClue = currentChapter.clues.find((c) => !inspectedClues.includes(c.id));
                     if (nextClue) {
-                      liveRef.current.walkTargetX = Math.max(58, Math.min(578, nextClue.x));
+                      const nr = getClueHitRect(nextClue);
+                      liveRef.current.walkTargetX = Math.max(58, Math.min(578, nr.x + nr.w / 2));
                       liveRef.current.pendingClueId = nextClue.id;
                     }
                   }}
@@ -1887,6 +2362,21 @@ export function MidnightTrainGame({
 
       {renderManualModal()}
       {renderArchiveModal()}
+
+      <MysteryMinigameModal
+        gameId={activeMinigame}
+        onComplete={handleMinigameComplete}
+        onClose={handleMinigameClose}
+      />
+
+      <HorrorDeathSequenceModal
+        deathId={activeDeathId}
+        onRetry={handleDeathRetry}
+        onExit={() => {
+          setActiveDeathId(null);
+          handleExitTrain(returnZone);
+        }}
+      />
     </div>
   );
 }

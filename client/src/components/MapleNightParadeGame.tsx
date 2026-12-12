@@ -72,6 +72,17 @@ import {
   MysteryMinigameModal,
   type MysteryMinigameId,
 } from './MysteryInteractiveMinigames';
+import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
+import {
+  horrorAudio,
+  loadHorrorDeaths,
+  type HorrorDeathId,
+} from '../lib/horrorTheaterEngine';
+
+const MAPLE_DEATH_IDS: readonly HorrorDeathId[] = [
+  'maple_100th_lantern',
+  'maple_shadowless_cup',
+];
 
 export interface MapleNightParadeGameProps {
   character: CharacterConfig;
@@ -115,6 +126,8 @@ interface LiveMapleState {
   foxStatueTurned: number;
   moonStepsRise: number;
   lanternBloom: number;
+  scrollUnfurled: number;
+  wagasaInspected: number;
 }
 
 interface ToastMessage {
@@ -152,7 +165,9 @@ function createSceneLiveState(
   facing: 'left' | 'right' = 'right',
   mainLanternLit = false,
   altarUnlocked = false,
-  foxStatueActive = false
+  foxStatueActive = false,
+  scrollExamined = false,
+  wagasaExamined = false
 ): LiveMapleState {
   return {
     sceneId: scene.id,
@@ -179,6 +194,8 @@ function createSceneLiveState(
     foxStatueTurned: foxStatueActive ? 1 : 0,
     moonStepsRise: altarUnlocked ? 1 : 0,
     lanternBloom: mainLanternLit ? 1 : 0,
+    scrollUnfurled: scrollExamined ? 1 : 0,
+    wagasaInspected: wagasaExamined ? 1 : 0,
   };
 }
 
@@ -253,6 +270,18 @@ export function MapleNightParadeGame({
   const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
   const minigameIntroSeenRef = useRef<Set<string>>(new Set());
 
+  // 16+ Taboo Jumpscare Death Trap modal & persistent Death Codex counter (💀 死局 X/2)
+  const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
+  const [unlockedDeaths, setUnlockedDeaths] = useState<HorrorDeathId[]>(() => loadHorrorDeaths());
+  const mapleDeathCount = useMemo(
+    () => MAPLE_DEATH_IDS.filter((id) => unlockedDeaths.includes(id)).length,
+    [unlockedDeaths]
+  );
+
+  // Inspected visual transition flags for Teahouse Scroll & Workshop Hero Wagasa
+  const scrollInspectedRef = useRef(loadMapleParadeSave().discoveredRules.includes('lantern_count_rule'));
+  const wagasaInspectedRef = useRef(loadMapleParadeSave().discoveredRules.includes('red_umbrella_rule'));
+
   // Notebook modal & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'chapters' | 'rules' | 'folk'>('chapters');
@@ -283,7 +312,7 @@ export function MapleNightParadeGame({
   const sessionNotesRef = useRef<string[]>(sessionNotes);
   sessionNotesRef.current = sessionNotes;
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook || activeMinigame !== null;
+  modalOpenRef.current = showNotebook || activeMinigame !== null || activeDeathId !== null;
 
   // Floating speech bubble anchor
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -389,17 +418,21 @@ export function MapleNightParadeGame({
       if (muted || !cue) return;
       switch (cue) {
         case 'door':
-          soundEngine.playDoorOpen();
+          horrorAudio.playWoodDoorCreak();
           break;
         case 'chime':
+          horrorAudio.playMetalClank();
+          break;
         case 'flute':
-          soundEngine.playLampSwitch(true);
+          horrorAudio.playGlassChime();
           break;
         case 'parade':
         case 'sparkle':
           soundEngine.playSecretUnlock();
           break;
         case 'paper':
+          horrorAudio.playPaperRustle();
+          break;
         case 'click':
         default:
           soundEngine.playClick();
@@ -409,7 +442,7 @@ export function MapleNightParadeGame({
     [muted]
   );
 
-  // ---- Audio Player Lifecycle (Koto & Bamboo Flute Autumn Theme with Offline Fallback) ----
+  // ---- Audio Player Lifecycle (16+ Haunting Folklore Horror BGM: Ghost Processional) ----
   useEffect(() => {
     bgmPlayerRef.current = new StudioAudioPlayer({ volume: 0.26 });
     return () => {
@@ -425,12 +458,12 @@ export function MapleNightParadeGame({
     player.setMuted(muted, 0.15);
     if (phase === 'playing') {
       if (!muted) player.unlock();
-      const mapleTrack = STUDIO_WORLD_TRACKS.hotspring;
+      const horrorTrack = STUDIO_WORLD_TRACKS.train;
       player.play(
         {
-          id: 'maple-night-parade-koto',
-          primaryUrl: mapleTrack.localPath,
-          fallbackUrl: STUDIO_WORLD_TRACKS.sunroom.localPath,
+          id: 'maple-night-parade-ghost-processional',
+          primaryUrl: horrorTrack.localPath,
+          fallbackUrl: STUDIO_WORLD_TRACKS.hotspring.localPath,
         },
         0.55
       );
@@ -537,13 +570,19 @@ export function MapleNightParadeGame({
       }
 
       const lit = sessionRulesRef.current.includes('heart_lantern_rule');
+      const scrollDone =
+        scrollInspectedRef.current || sessionRulesRef.current.includes('lantern_count_rule');
+      const wagasaDone =
+        wagasaInspectedRef.current || sessionRulesRef.current.includes('red_umbrella_rule');
       liveRef.current = createSceneLiveState(
         target,
         spawnX,
         facing,
         lit,
         altarUnlockedRef.current,
-        foxStatueActiveRef.current
+        foxStatueActiveRef.current,
+        scrollDone,
+        wagasaDone
       );
       setSceneId(nextSceneId);
       setNearbyHotspotId(null);
@@ -553,11 +592,13 @@ export function MapleNightParadeGame({
       applyBeatChoreography(null);
 
       if (!opts.silent) {
-        soundEngine.playDoorOpen();
+        if (!muted) {
+          horrorAudio.playWoodDoorCreak();
+        }
         pushToast(`🏮 步入 ${target.fullTitle}`, 'info', 2400);
       }
     },
-    [applyBeatChoreography, pushToast]
+    [applyBeatChoreography, muted, pushToast]
   );
 
   // ---- Start Story Exploration Run ----
@@ -579,6 +620,10 @@ export function MapleNightParadeGame({
       altarUnlockedRef.current = fluteAlreadyDone;
       setFoxStatueActive(false);
       foxStatueActiveRef.current = false;
+      scrollInspectedRef.current = initialRules.includes('lantern_count_rule');
+      wagasaInspectedRef.current = initialRules.includes('red_umbrella_rule');
+      setActiveDeathId(null);
+      setUnlockedDeaths(loadHorrorDeaths());
       setActiveMinigame(null);
       minigameIntroSeenRef.current.clear();
 
@@ -588,7 +633,9 @@ export function MapleNightParadeGame({
         'right',
         initialRules.includes('heart_lantern_rule'),
         fluteAlreadyDone,
-        false
+        false,
+        scrollInspectedRef.current,
+        wagasaInspectedRef.current
       );
       setSceneId('torii_steps');
       setNearbyHotspotId(null);
@@ -685,8 +732,8 @@ export function MapleNightParadeGame({
     if (nextActive) {
       s.foxStatueTurned = 0;
       if (!muted) {
-        soundEngine.playLampSwitch(true);
-        soundEngine.playSecretUnlock();
+        horrorAudio.playButtonPress();
+        horrorAudio.playMetalClank();
       }
       koiRef.current?.burst(207 / MAPLE_W, 224 / MAPLE_H, '#fbbf24', { count: 24, speed: 120 });
       koiRef.current?.burst(353 / MAPLE_W, 224 / MAPLE_H, '#fde047', { count: 18, speed: 105 });
@@ -702,7 +749,8 @@ export function MapleNightParadeGame({
       pushToast('🔔 石狐铜铃暗钮已转动！双狐金瞳点亮，竹祠浮现金色守社符环', 'unlock', 3200);
     } else {
       if (!muted) {
-        soundEngine.playLampSwitch(false);
+        horrorAudio.playButtonPress();
+        horrorAudio.playMetalClank();
       }
       pushToast('🔔 左石狐铜铃机关已缓缓复位，双狐金瞳敛去余辉', 'info', 2400);
     }
@@ -734,7 +782,10 @@ export function MapleNightParadeGame({
           caption: '「叮铃——竹海月华骤聚，隐匿的黄金石阶逐级破雾升起！」',
           accentHex: '#fbbf24',
         });
-        soundEngine.playSecretUnlock();
+        if (!muted) {
+          horrorAudio.playHeavyStoneSlide(2.0);
+          horrorAudio.playClockToll();
+        }
         koiRef.current?.burst(0.5, 0.44, '#fde047', { count: 26, speed: 125 });
         koiRef.current?.burst(0.84, 0.48, '#fb7185', { count: 22, speed: 115 });
 
@@ -778,7 +829,28 @@ export function MapleNightParadeGame({
         });
       }
     },
-    [altarUnlockPlayed, applyBeatChoreography, pushToast, startMoonlitParadeFinale]
+    [altarUnlockPlayed, applyBeatChoreography, muted, pushToast, startMoonlitParadeFinale]
+  );
+
+  // ---- Trigger 16+ Taboo Jumpscare Death Trap ----
+  const triggerTabooDeath = useCallback(
+    (deathId: HorrorDeathId) => {
+      const s = liveRef.current;
+      s.walkTargetX = null;
+      s.pendingHotspotId = null;
+      s.pendingMechanism = null;
+      s.pendingExitScene = null;
+      s.pendingExitFromSide = null;
+      s.playerWalking = false;
+      s.keyLeft = false;
+      s.keyRight = false;
+      if (!muted) {
+        horrorAudio.playTabooWarning();
+      }
+      setActiveDeathId(deathId);
+      setUnlockedDeaths((prev) => (prev.includes(deathId) ? prev : [...prev, deathId]));
+    },
+    [muted]
   );
 
   const handleMinigameClose = useCallback(() => {
@@ -805,6 +877,26 @@ export function MapleNightParadeGame({
       s.playerFacing = hs.x >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
+
+      // Strict material-accurate Foley SFX & animated inspected visual state transitions!
+      if (!muted) {
+        if (hs.id === 'hs_wind_chime') {
+          horrorAudio.playMetalClank();
+        } else if (hs.id === 'hs_amber_tea') {
+          horrorAudio.playGlassChime();
+        } else if (hs.id === 'hs_lantern_count' || hs.id === 'hs_red_umbrella') {
+          horrorAudio.playPaperRustle();
+        } else if (hs.id === 'hs_flute_guide') {
+          horrorAudio.playGlassChime();
+        } else if (hs.id === 'hs_heart_lantern') {
+          horrorAudio.playClockToll();
+        }
+      }
+      if (hs.id === 'hs_lantern_count') {
+        scrollInspectedRef.current = true;
+      } else if (hs.id === 'hs_red_umbrella') {
+        wagasaInspectedRef.current = true;
+      }
 
       koiRef.current?.burst(
         hs.x / MAPLE_W,
@@ -833,7 +925,7 @@ export function MapleNightParadeGame({
       setStageMode('cutscene');
       applyBeatChoreography(hs.beats[0] ?? null);
     },
-    [applyBeatChoreography]
+    [applyBeatChoreography, muted]
   );
 
   // ---- Advance Dialogue Beat ----
@@ -1165,6 +1257,18 @@ export function MapleNightParadeGame({
         dt,
         0.48
       );
+      s.scrollUnfurled = approachMechanismProgress(
+        s.scrollUnfurled,
+        scrollInspectedRef.current || sessionRulesRef.current.includes('lantern_count_rule'),
+        dt,
+        1.1
+      );
+      s.wagasaInspected = approachMechanismProgress(
+        s.wagasaInspected,
+        wagasaInspectedRef.current || sessionRulesRef.current.includes('red_umbrella_rule'),
+        dt,
+        1.1
+      );
 
       // 5. Render crisp 1280x720 (640x360 @ 2x) Koi-Density autumn folklore canvas
       const canvas = canvasRef.current;
@@ -1211,7 +1315,25 @@ export function MapleNightParadeGame({
                 })
               : [];
 
-          if (stageModeRef.current === 'explore' && s.sceneId === 'bamboo_fox_shrine') {
+          if (stageModeRef.current === 'explore' && s.sceneId === 'torii_steps') {
+            renderHotspots.push({
+              id: 'taboo_100th_lantern',
+              kind: 'taboo',
+              ...MAPLE_MECHANISM_RECTS.taboo100thLantern,
+              emoji: '💀',
+              label: '禁忌 · 第100盏惨白鬼灯',
+              completed: false,
+            });
+          } else if (stageModeRef.current === 'explore' && s.sceneId === 'maple_teahouse') {
+            renderHotspots.push({
+              id: 'taboo_shadowless_cup',
+              kind: 'taboo',
+              ...MAPLE_MECHANISM_RECTS.tabooShadowlessCup,
+              emoji: '💀',
+              label: '禁忌 · 无影白瓷毒茶',
+              completed: false,
+            });
+          } else if (stageModeRef.current === 'explore' && s.sceneId === 'bamboo_fox_shrine') {
             renderHotspots.push({
               id: 'mech_left_fox_switch',
               kind: 'mech',
@@ -1248,6 +1370,8 @@ export function MapleNightParadeGame({
             foxStatueTurned: s.foxStatueTurned,
             moonStepsRise: s.moonStepsRise,
             lanternBloom: s.lanternBloom,
+            scrollUnfurled: s.scrollUnfurled,
+            wagasaInspected: s.wagasaInspected,
             showHints: showHintsRef.current,
           };
 
@@ -1294,6 +1418,20 @@ export function MapleNightParadeGame({
     const s = liveRef.current;
     const sc = MAPLE_SCENES[s.sceneId];
     if (
+      s.sceneId === 'torii_steps' &&
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.taboo100thLantern, 4)
+    ) {
+      s.hoveredHotspotId = 'taboo_100th_lantern';
+      return;
+    }
+    if (
+      s.sceneId === 'maple_teahouse' &&
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.tabooShadowlessCup, 3)
+    ) {
+      s.hoveredHotspotId = 'taboo_shadowless_cup';
+      return;
+    }
+    if (
       s.sceneId === 'bamboo_fox_shrine' &&
       hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.leftFoxSwitch, HITBOX_PAD)
     ) {
@@ -1316,6 +1454,22 @@ export function MapleNightParadeGame({
     if (!pt) return;
     const s = liveRef.current;
     const sc = MAPLE_SCENES[s.sceneId];
+
+    // 0. 16+ Taboo Jumpscare Death Traps (direct reckless interaction triggers instant fatal sequence!)
+    if (
+      s.sceneId === 'torii_steps' &&
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.taboo100thLantern, 4)
+    ) {
+      triggerTabooDeath('maple_100th_lantern');
+      return;
+    }
+    if (
+      s.sceneId === 'maple_teahouse' &&
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.tabooShadowlessCup, 3)
+    ) {
+      triggerTabooDeath('maple_shadowless_cup');
+      return;
+    }
 
     // 1. Exact 2D hitbox: Clicking glowing Moonlit Altar cloud portal in Bamboo Shrine once unlocked?
     if (
@@ -1892,8 +2046,19 @@ export function MapleNightParadeGame({
           })}
         </div>
 
-        {/* Right: Toggleable Hint Boxes + 5-Act Chapter Progress Pill + Audio Mute + Lobby */}
+        {/* Right: Death Codex Pill + Toggleable Hint Boxes + 5-Act Chapter Progress Pill + Audio Mute + Lobby */}
         <div className="flex items-center gap-1">
+          <span
+            title="已触发本副本禁忌死局图鉴（鸟居第100盏惨白鬼灯 / 茶屋无影白瓷毒茶）"
+            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-black ${
+              mapleDeathCount > 0
+                ? 'border-rose-500/75 bg-rose-950/90 text-rose-200'
+                : 'border-rose-900/70 bg-[#1c0a14] text-rose-300/80'
+            }`}
+          >
+            <span>💀 死局 {mapleDeathCount}/2</span>
+          </span>
+
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
@@ -2264,6 +2429,15 @@ export function MapleNightParadeGame({
         gameId={activeMinigame}
         onComplete={handleMinigameComplete}
         onClose={handleMinigameClose}
+      />
+
+      <HorrorDeathSequenceModal
+        deathId={activeDeathId}
+        onRetry={() => {
+          setUnlockedDeaths(loadHorrorDeaths());
+          setActiveDeathId(null);
+        }}
+        onExit={onExit}
       />
     </div>
   );

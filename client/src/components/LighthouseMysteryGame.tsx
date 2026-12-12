@@ -77,6 +77,18 @@ import {
   MysteryMinigameModal,
   type MysteryMinigameId,
 } from './MysteryInteractiveMinigames';
+import {
+  horrorAudio,
+  loadHorrorDeaths,
+  recordHorrorDeath,
+  type HorrorDeathId,
+} from '../lib/horrorTheaterEngine';
+import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
+
+const LIGHTHOUSE_DEATH_IDS: readonly HorrorDeathId[] = [
+  'lighthouse_sea_hatch',
+  'lighthouse_gear_crush',
+];
 
 export { isLighthouseMysteryCleared, loadLighthouseMysterySave };
 
@@ -118,6 +130,7 @@ interface LiveLighthouseState {
   pendingNpcId: string | null;
   pendingStairs: 'up' | 'down' | null;
   pendingLever: 'gear_clutch' | 'fresnel_shutter' | null;
+  pendingTabooTrap: 'lighthouse_sea_hatch' | 'lighthouse_gear_crush' | null;
   keyLeft: boolean;
   keyRight: boolean;
   hoveredHotspotId: string | null;
@@ -178,6 +191,7 @@ function createFloorLiveState(
     pendingNpcId: null,
     pendingStairs: null,
     pendingLever: null,
+    pendingTabooTrap: null,
     keyLeft: false,
     keyRight: false,
     hoveredHotspotId: null,
@@ -231,6 +245,11 @@ export function LighthouseMysteryGame({
   const [showNotebook, setShowNotebook] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
+  const [lighthouseDeathCount, setLighthouseDeathCount] = useState<number>(() => {
+    const all = loadHorrorDeaths();
+    return LIGHTHOUSE_DEATH_IDS.filter((id) => all.includes(id)).length;
+  });
 
   // Ending celebration state
   const [endingCoinsEarned, setEndingCoinsEarned] = useState(0);
@@ -264,8 +283,11 @@ export function LighthouseMysteryGame({
   beaconShutterOpenRef.current = beaconShutterOpen;
   const activeMinigameRef = useRef<MysteryMinigameId | null>(activeMinigame);
   activeMinigameRef.current = activeMinigame;
+  const activeDeathIdRef = useRef<HorrorDeathId | null>(activeDeathId);
+  activeDeathIdRef.current = activeDeathId;
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook || activeMinigame !== null;
+  modalOpenRef.current =
+    showNotebook || activeMinigame !== null || activeDeathId !== null;
   const showHintsRef = useRef(showHints);
   showHintsRef.current = showHints;
   const seenIntrosRef = useRef<LighthouseFloorId[]>(seenFloorIntros);
@@ -335,25 +357,25 @@ export function LighthouseMysteryGame({
       if (muted || !cue) return;
       switch (cue) {
         case 'paper':
-          soundEngine.playClick();
+          horrorAudio.playPaperRustle();
           break;
         case 'kettle':
           soundEngine.playSleepChime();
           break;
         case 'chime':
-          soundEngine.playHeal();
+          horrorAudio.playGlassChime();
           break;
         case 'gear':
-          soundEngine.playLampSwitch(true);
+          horrorAudio.playMetalClank();
           break;
         case 'foghorn':
-          soundEngine.playDoorOpen();
+          horrorAudio.playClockToll();
           break;
         case 'symphony':
           soundEngine.playSecretUnlock();
           break;
         default:
-          soundEngine.playClick();
+          horrorAudio.playButtonPress();
           break;
       }
     },
@@ -376,7 +398,7 @@ export function LighthouseMysteryGame({
     player.setMuted(muted, 0.15);
     if (phase === 'playing') {
       if (!muted) player.unlock();
-      const track = STUDIO_WORLD_TRACKS.sunroom;
+      const track = STUDIO_WORLD_TRACKS.dorm;
       player.play(
         {
           id: 'lighthouse-echo-mystery',
@@ -546,7 +568,7 @@ export function LighthouseMysteryGame({
       }
       const next = getAdjacentFloorId(liveRef.current.floorId, dir);
       if (!next) return;
-      if (!muted) soundEngine.playDoorOpen();
+      if (!muted) horrorAudio.playMetalClank();
       enterFloor(next, dir === 'up' ? 'left' : 'right');
     },
     [enterFloor, muted]
@@ -619,10 +641,24 @@ export function LighthouseMysteryGame({
       s.pendingPrism = false;
       s.pendingNpcId = null;
       s.pendingStairs = null;
+      s.pendingLever = null;
+      s.pendingTabooTrap = null;
       s.playerWalking = false;
       s.playerFacing = clue.x >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
+
+      if (!muted) {
+        if (clue.id === 'bell_log_book' || clue.id === 'mist_tide_1998') {
+          horrorAudio.playPaperRustle();
+        } else if (clue.id === 'sea_glass_bottle') {
+          horrorAudio.playGlassChime();
+        } else if (clue.id === 'harmonic_tuning_fork') {
+          horrorAudio.playClockToll();
+        } else if (clue.id === 'counterweight_pin') {
+          horrorAudio.playMetalClank();
+        }
+      }
 
       koiRef.current?.burst(
         clue.x / LIGHTHOUSE_W,
@@ -654,7 +690,7 @@ export function LighthouseMysteryGame({
       setStageMode('cutscene');
       applyBeatChoreography(clue.beats[0] ?? null);
     },
-    [applyBeatChoreography]
+    [applyBeatChoreography, muted]
   );
 
   const startPrismInteraction = useCallback(() => {
@@ -665,8 +701,11 @@ export function LighthouseMysteryGame({
     s.pendingPrism = false;
     s.pendingNpcId = null;
     s.pendingStairs = null;
+    s.pendingLever = null;
+    s.pendingTabooTrap = null;
     s.playerWalking = false;
     s.playerFacing = PRISM_LENS_HOTSPOT.x >= s.playerX ? 'right' : 'left';
+    if (!muted) horrorAudio.playGlassChime();
 
     const ready = foundCluesRef.current.length >= LIGHTHOUSE_CLUES.length;
     if (!ready) {
@@ -699,7 +738,7 @@ export function LighthouseMysteryGame({
     setTypedChars(0);
     setStageMode('cutscene');
     applyBeatChoreography(LIGHTHOUSE_FINALE_BEATS[0]);
-  }, [applyBeatChoreography]);
+  }, [applyBeatChoreography, muted]);
 
   const startNpcChat = useCallback(
     (actorId: string) => {
@@ -775,12 +814,17 @@ export function LighthouseMysteryGame({
     s.pendingNpcId = null;
     s.pendingStairs = null;
     s.pendingLever = null;
+    s.pendingTabooTrap = null;
     s.playerWalking = false;
     s.playerFacing = 262 >= s.playerX ? 'right' : 'left';
     s.playerHopTimer = 0.24;
     s.playerHopDuration = 0.24;
 
-    if (!muted) soundEngine.playSecretUnlock();
+    if (!muted) {
+      horrorAudio.playLeverPull();
+      horrorAudio.playHeavyStoneSlide(1.9);
+      horrorAudio.playMetalClank();
+    }
     koiRef.current?.burst(0.41, 0.52, '#fbbf24', { count: 28, speed: 140 });
     triggerClockworkClutchCinematic();
     pushToast(
@@ -805,12 +849,16 @@ export function LighthouseMysteryGame({
     s.pendingNpcId = null;
     s.pendingStairs = null;
     s.pendingLever = null;
+    s.pendingTabooTrap = null;
     s.playerWalking = false;
     s.playerFacing = 374 >= s.playerX ? 'right' : 'left';
     s.playerHopTimer = 0.24;
     s.playerHopDuration = 0.24;
 
-    if (!muted) soundEngine.playSecretUnlock();
+    if (!muted) {
+      horrorAudio.playLeverPull();
+      horrorAudio.playGlassChime();
+    }
     koiRef.current?.burst(0.5, 0.42, '#38bdf8', { count: 32, speed: 150 });
     triggerFresnelBeaconCinematic();
     pushToast(
@@ -819,6 +867,64 @@ export function LighthouseMysteryGame({
       3800
     );
   }, [muted, pushToast, triggerFresnelBeaconCinematic]);
+
+  const handleInspectTabooTrap = useCallback(
+    (trapId: 'lighthouse_sea_hatch' | 'lighthouse_gear_crush') => {
+      if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
+      const s = liveRef.current;
+      s.walkTargetX = null;
+      s.pendingClueId = null;
+      s.pendingPrism = false;
+      s.pendingNpcId = null;
+      s.pendingStairs = null;
+      s.pendingLever = null;
+      s.pendingTabooTrap = null;
+      s.keyLeft = false;
+      s.keyRight = false;
+      s.playerWalking = false;
+
+      if (trapId === 'lighthouse_sea_hatch') {
+        s.playerFacing = 126 >= s.playerX ? 'right' : 'left';
+        if (s.symphonyProgress < 0.5) {
+          const { deaths } = recordHorrorDeath('lighthouse_sea_hatch');
+          setLighthouseDeathCount(
+            LIGHTHOUSE_DEATH_IDS.filter((id) => deaths.includes(id)).length
+          );
+          setActiveDeathId('lighthouse_sea_hatch');
+        } else {
+          if (!muted) horrorAudio.playMetalClank();
+          pushToast(
+            '🔦 星光主灯已驱散雾潮，迎海泄水铁门已被死死闩牢，不再渗出黑雾。',
+            'good',
+            3200
+          );
+        }
+        return;
+      }
+
+      if (trapId === 'lighthouse_gear_crush') {
+        s.playerFacing = 356 >= s.playerX ? 'right' : 'left';
+        const counterweightFixed =
+          gearClutchEngagedRef.current ||
+          foundCluesRef.current.includes('counterweight_pin');
+        if (!counterweightFixed) {
+          const { deaths } = recordHorrorDeath('lighthouse_gear_crush');
+          setLighthouseDeathCount(
+            LIGHTHOUSE_DEATH_IDS.filter((id) => deaths.includes(id)).length
+          );
+          setActiveDeathId('lighthouse_gear_crush');
+        } else {
+          if (!muted) horrorAudio.playMetalClank();
+          pushToast(
+            '⚙️ 青铜安全离合闸已锁定，暗齿槽护板闭合，已安全解除绞杀风险。',
+            'good',
+            3200
+          );
+        }
+      }
+    },
+    [muted, pushToast]
+  );
 
   // ---- Interactive Mini-Game Completion & Close Handlers ----
   const handleMinigameComplete = useCallback(
@@ -834,7 +940,12 @@ export function LighthouseMysteryGame({
           setSave(recordLighthouseClueFound('counterweight_pin'));
         }
 
-        if (!muted) soundEngine.playSecretUnlock();
+        if (!muted) {
+          horrorAudio.playLeverPull();
+          horrorAudio.playHeavyStoneSlide(1.9);
+          horrorAudio.playMetalClank();
+          soundEngine.playSecretUnlock();
+        }
         koiRef.current?.burst(0.32, 0.48, '#fbbf24', { count: 30, speed: 145 });
         triggerClockworkClutchCinematic();
         pushToast(
@@ -857,7 +968,11 @@ export function LighthouseMysteryGame({
       if (completedGameId === 'lighthouse_fresnel') {
         setFresnelCompleted(true);
         fresnelCompletedRef.current = true;
-        if (!muted) soundEngine.playSecretUnlock();
+        if (!muted) {
+          horrorAudio.playLeverPull();
+          horrorAudio.playGlassChime();
+          soundEngine.playSecretUnlock();
+        }
         koiRef.current?.burst(0.5, 0.36, '#67e8f9', { count: 36, speed: 155 });
         triggerFresnelBeaconCinematic();
         pushToast(
@@ -1020,6 +1135,7 @@ export function LighthouseMysteryGame({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
+        if (activeDeathIdRef.current) return;
         if (activeMinigameRef.current) {
           handleMinigameClose();
           return;
@@ -1037,8 +1153,8 @@ export function LighthouseMysteryGame({
 
       if (phaseRef.current !== 'playing') return;
 
-      // Never intercept keys while interactive mini-game or notebook modal is open!
-      if (activeMinigameRef.current) return;
+      // Never intercept keys while death modal, interactive mini-game, or notebook is open!
+      if (activeDeathIdRef.current || activeMinigameRef.current) return;
 
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -1067,6 +1183,7 @@ export function LighthouseMysteryGame({
         s.pendingNpcId = null;
         s.pendingStairs = null;
         s.pendingLever = null;
+        s.pendingTabooTrap = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
         s.keyRight = true;
         s.walkTargetX = null;
@@ -1075,6 +1192,7 @@ export function LighthouseMysteryGame({
         s.pendingNpcId = null;
         s.pendingStairs = null;
         s.pendingLever = null;
+        s.pendingTabooTrap = null;
       } else if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
         if (floor.hasStairsUp) {
           e.preventDefault();
@@ -1188,6 +1306,10 @@ export function LighthouseMysteryGame({
               const dir = s.pendingStairs;
               s.pendingStairs = null;
               handleClimbStairs(dir);
+            } else if (s.pendingTabooTrap) {
+              const trap = s.pendingTabooTrap;
+              s.pendingTabooTrap = null;
+              handleInspectTabooTrap(trap);
             } else if (s.pendingLever) {
               const lever = s.pendingLever;
               s.pendingLever = null;
@@ -1340,6 +1462,25 @@ export function LighthouseMysteryGame({
             };
           });
 
+          const isCounterweightFixed =
+            gearClutchEngagedRef.current ||
+            foundCluesRef.current.includes('counterweight_pin');
+
+          if (s.floorId === 'watchroom' && s.symphonyProgress < 0.5) {
+            const hatchBox = LIGHTHOUSE_PROP_HITBOXES.lighthouse_sea_hatch;
+            renderClues.push({
+              id: 'lighthouse_sea_hatch',
+              x: hatchBox.x,
+              y: hatchBox.y,
+              w: hatchBox.w,
+              h: hatchBox.h,
+              emoji: '☠️',
+              label: '迎海泄水铁门',
+              inspected: false,
+              isTabooTrap: true,
+            });
+          }
+
           if (s.floorId === 'clockwork') {
             const clutchBox = LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever;
             renderClues.push({
@@ -1353,6 +1494,20 @@ export function LighthouseMysteryGame({
               inspected: gearClutchEngagedRef.current,
               isMechanismLever: true,
             });
+            if (!isCounterweightFixed) {
+              const crushBox = LIGHTHOUSE_PROP_HITBOXES.lighthouse_gear_crush;
+              renderClues.push({
+                id: 'lighthouse_gear_crush',
+                x: crushBox.x,
+                y: crushBox.y,
+                w: crushBox.w,
+                h: crushBox.h,
+                emoji: '☠️',
+                label: '卡死暗齿槽',
+                inspected: false,
+                isTabooTrap: true,
+              });
+            }
           }
 
           if (s.floorId === 'lantern_deck') {
@@ -1410,7 +1565,7 @@ export function LighthouseMysteryGame({
             hasStairsUp: floor.hasStairsUp,
             stairsDownLabel: downFloor ? getLighthouseFloor(downFloor).shortTag : undefined,
             stairsUpLabel: upFloor ? getLighthouseFloor(upFloor).shortTag : undefined,
-            counterweightFixed: foundCluesRef.current.includes('counterweight_pin'),
+            counterweightFixed: isCounterweightFixed,
             tuningForkFound: foundCluesRef.current.includes('harmonic_tuning_fork'),
             allCluesCollected: allFound,
             symphonyProgress: s.symphonyProgress,
@@ -1433,6 +1588,7 @@ export function LighthouseMysteryGame({
   }, [
     character,
     handleClimbStairs,
+    handleInspectTabooTrap,
     handlePullFresnelShutterLever,
     handlePullGearClutchLever,
     phase,
@@ -1503,6 +1659,20 @@ export function LighthouseMysteryGame({
     }
 
     if (
+      s.floorId === 'watchroom' &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.lighthouse_sea_hatch, LIGHTHOUSE_CLICK_PAD)
+    ) {
+      s.hoveredHotspotId = 'lighthouse_sea_hatch';
+      return;
+    }
+    if (
+      s.floorId === 'clockwork' &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.lighthouse_gear_crush, LIGHTHOUSE_CLICK_PAD)
+    ) {
+      s.hoveredHotspotId = 'lighthouse_gear_crush';
+      return;
+    }
+    if (
       s.floorId === 'clockwork' &&
       hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever, LIGHTHOUSE_CLICK_PAD)
     ) {
@@ -1564,6 +1734,7 @@ export function LighthouseMysteryGame({
         s.pendingPrism = false;
         s.pendingNpcId = null;
         s.pendingLever = null;
+        s.pendingTabooTrap = null;
       }
       return;
     }
@@ -1581,6 +1752,64 @@ export function LighthouseMysteryGame({
         s.pendingClueId = null;
         s.pendingPrism = false;
         s.pendingNpcId = null;
+        s.pendingLever = null;
+        s.pendingTabooTrap = null;
+      }
+      return;
+    }
+
+    // 2b. Clicked 1F Taboo Trap ① (`lighthouse_sea_hatch` — 迎海泄水铁门)
+    if (
+      s.floorId === 'watchroom' &&
+      hitTestLighthouseBox(
+        pt.x,
+        pt.y,
+        LIGHTHOUSE_PROP_HITBOXES.lighthouse_sea_hatch,
+        LIGHTHOUSE_CLICK_PAD
+      )
+    ) {
+      const box = LIGHTHOUSE_PROP_HITBOXES.lighthouse_sea_hatch;
+      const trapCenterX = Math.round(box.x + box.w / 2);
+      if (Math.abs(s.playerX - trapCenterX) <= 88) {
+        handleInspectTabooTrap('lighthouse_sea_hatch');
+      } else {
+        if (!muted && s.symphonyProgress < 0.5) horrorAudio.playHeartbeat();
+        s.walkTargetX = Math.max(76, Math.min(564, trapCenterX));
+        s.pendingTabooTrap = 'lighthouse_sea_hatch';
+        s.pendingClueId = null;
+        s.pendingPrism = false;
+        s.pendingNpcId = null;
+        s.pendingStairs = null;
+        s.pendingLever = null;
+      }
+      return;
+    }
+
+    // 2c. Clicked 3F Taboo Trap ② (`lighthouse_gear_crush` — 高速卡死暗齿槽)
+    if (
+      s.floorId === 'clockwork' &&
+      hitTestLighthouseBox(
+        pt.x,
+        pt.y,
+        LIGHTHOUSE_PROP_HITBOXES.lighthouse_gear_crush,
+        LIGHTHOUSE_CLICK_PAD
+      )
+    ) {
+      const box = LIGHTHOUSE_PROP_HITBOXES.lighthouse_gear_crush;
+      const trapCenterX = Math.round(box.x + box.w / 2);
+      const isClutchSafe =
+        gearClutchEngagedRef.current ||
+        foundCluesRef.current.includes('counterweight_pin');
+      if (Math.abs(s.playerX - trapCenterX) <= 88) {
+        handleInspectTabooTrap('lighthouse_gear_crush');
+      } else {
+        if (!muted && !isClutchSafe) horrorAudio.playHeartbeat();
+        s.walkTargetX = Math.max(76, Math.min(564, trapCenterX));
+        s.pendingTabooTrap = 'lighthouse_gear_crush';
+        s.pendingClueId = null;
+        s.pendingPrism = false;
+        s.pendingNpcId = null;
+        s.pendingStairs = null;
         s.pendingLever = null;
       }
       return;
@@ -1602,6 +1831,7 @@ export function LighthouseMysteryGame({
         s.pendingPrism = false;
         s.pendingNpcId = null;
         s.pendingStairs = null;
+        s.pendingTabooTrap = null;
       }
       return;
     }
@@ -1622,6 +1852,7 @@ export function LighthouseMysteryGame({
         s.pendingPrism = false;
         s.pendingNpcId = null;
         s.pendingStairs = null;
+        s.pendingTabooTrap = null;
       }
       return;
     }
@@ -1640,6 +1871,7 @@ export function LighthouseMysteryGame({
         s.pendingNpcId = null;
         s.pendingStairs = null;
         s.pendingLever = null;
+        s.pendingTabooTrap = null;
       }
       return;
     }
@@ -1672,6 +1904,7 @@ export function LighthouseMysteryGame({
         s.pendingNpcId = null;
         s.pendingStairs = null;
         s.pendingLever = null;
+        s.pendingTabooTrap = null;
       }
       return;
     }
@@ -1701,6 +1934,7 @@ export function LighthouseMysteryGame({
         s.pendingPrism = false;
         s.pendingStairs = null;
         s.pendingLever = null;
+        s.pendingTabooTrap = null;
       }
       return;
     }
@@ -1712,6 +1946,7 @@ export function LighthouseMysteryGame({
     s.pendingNpcId = null;
     s.pendingStairs = null;
     s.pendingLever = null;
+    s.pendingTabooTrap = null;
   };
 
   // ---- 1998 Case Dossier / Notebook Modal ----
@@ -1797,6 +2032,7 @@ export function LighthouseMysteryGame({
                           stageMode === 'explore' &&
                           floorId !== clue.floorId
                         ) {
+                          if (!muted) horrorAudio.playMetalClank();
                           enterFloor(clue.floorId, 'left');
                         }
                       }}
@@ -2138,7 +2374,7 @@ export function LighthouseMysteryGame({
                   }
                   onClick={() => {
                     if (fl.id === floorId) return;
-                    if (!muted) soundEngine.playDoorOpen();
+                    if (!muted) horrorAudio.playMetalClank();
                     enterFloor(
                       fl.id,
                       fl.floorNumber > currentFloor.floorNumber ? 'left' : 'right'
@@ -2168,6 +2404,18 @@ export function LighthouseMysteryGame({
         </div>
 
         <div className="flex items-center gap-1">
+          <span
+            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-black ${
+              lighthouseDeathCount > 0
+                ? 'border-rose-500/65 bg-rose-950/80 text-rose-200'
+                : 'border-slate-700/80 bg-slate-900/90 text-slate-300'
+            }`}
+            title="本副本已触发的 16+ 禁忌死局图鉴进度"
+          >
+            <span>💀</span>
+            <span>死局 {lighthouseDeathCount}/2</span>
+          </span>
+
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
@@ -2251,7 +2499,7 @@ export function LighthouseMysteryGame({
                   }
                   onClick={() => {
                     if (ch.floorId === floorId) return;
-                    if (!muted) soundEngine.playDoorOpen();
+                    if (!muted) horrorAudio.playMetalClank();
                     enterFloor(ch.floorId, 'left');
                   }}
                   className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black transition ${
@@ -2579,7 +2827,7 @@ export function LighthouseMysteryGame({
                   <button
                     type="button"
                     onClick={() => {
-                      if (!muted) soundEngine.playDoorOpen();
+                      if (!muted) horrorAudio.playMetalClank();
                       enterFloor('lantern_deck', 'left');
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-300 to-cyan-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
@@ -2610,7 +2858,7 @@ export function LighthouseMysteryGame({
                           (c) => !foundClues.includes(c.id)
                         );
                         if (nextAny) {
-                          if (!muted) soundEngine.playDoorOpen();
+                          if (!muted) horrorAudio.playMetalClank();
                           enterFloor(nextAny.floorId, 'left');
                         }
                       }
@@ -2632,6 +2880,19 @@ export function LighthouseMysteryGame({
         gameId={activeMinigame}
         onComplete={handleMinigameComplete}
         onClose={handleMinigameClose}
+      />
+
+      {/* 16+ BESPOKE TABOO JUMPSCARE DEATH SEQUENCE MODAL */}
+      <HorrorDeathSequenceModal
+        deathId={activeDeathId}
+        onRetry={() => {
+          setActiveDeathId(null);
+          const all = loadHorrorDeaths();
+          setLighthouseDeathCount(
+            LIGHTHOUSE_DEATH_IDS.filter((id) => all.includes(id)).length
+          );
+        }}
+        onExit={handleExitLighthouse}
       />
     </div>
   );

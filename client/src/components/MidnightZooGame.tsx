@@ -55,6 +55,7 @@ import {
   ZOO_H,
   ZOO_MECHANISM_RECTS,
   ZOO_PROP_RECTS,
+  ZOO_TABOO_TRAP_RECTS,
   ZOO_W,
   getZooActorHitRect,
   renderMidnightZooZone,
@@ -64,6 +65,12 @@ import {
   type ZooRenderHotspot,
   type ZooRenderState,
 } from '../lib/midnightZooRenderer';
+import {
+  horrorAudio,
+  loadHorrorDeaths,
+  type HorrorDeathId,
+} from '../lib/horrorTheaterEngine';
+import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
 import {
   approachMechanismProgress,
   createCinematicCameraState,
@@ -199,6 +206,13 @@ function createZoneLiveState(
 
 const HIT_PAD = 7;
 
+const ZOO_DEATH_IDS: readonly HorrorDeathId[] = ['zoo_whale_abyss', 'zoo_black_cloak'];
+
+function countZooDeaths(): number {
+  const deaths = loadHorrorDeaths();
+  return ZOO_DEATH_IDS.filter((id) => deaths.includes(id)).length;
+}
+
 function hitTestRect(x: number, y: number, r: ZooRect, pad = HIT_PAD): boolean {
   return x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
 }
@@ -272,10 +286,12 @@ export function MidnightZooGame({
   );
   const [showHints, setShowHints] = useState(false);
 
-  // Rule Notebook modal, Interactive Minigame modal & toasts
+  // Rule Notebook modal, Interactive Minigame modal, Taboo Death Sequence & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'rules' | 'staff'>('rules');
   const [activeMinigameId, setActiveMinigameId] = useState<MysteryMinigameId | null>(null);
+  const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
+  const [zooDeathCount, setZooDeathCount] = useState<number>(() => countZooDeaths());
   const pendingMinigameHotspotRef = useRef<ZooHotspotDef | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -304,7 +320,15 @@ export function MidnightZooGame({
   const sessionTestimoniesRef = useRef<string[]>(sessionTestimonies);
   sessionTestimoniesRef.current = sessionTestimonies;
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook || activeMinigameId !== null;
+  modalOpenRef.current = showNotebook || activeMinigameId !== null || activeDeathId !== null;
+
+  // Keep 💀 死局 X/2 HUD counter synced whenever a fatal taboo death triggers or closes
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setZooDeathCount(countZooDeaths());
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [activeDeathId]);
 
   // Floating speech bubble anchor
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -372,26 +396,28 @@ export function MidnightZooGame({
       if (muted || !cue) return;
       switch (cue) {
         case 'door':
-          soundEngine.playDoorOpen();
+          horrorAudio.playWoodDoorCreak();
           break;
         case 'chime':
-          soundEngine.playLampSwitch(true);
+          horrorAudio.playGlassChime();
           break;
         case 'dawn':
         case 'sparkle':
           soundEngine.playSecretUnlock();
           break;
         case 'paper':
+          horrorAudio.playPaperRustle();
+          break;
         case 'click':
         default:
-          soundEngine.playClick();
+          horrorAudio.playButtonPress();
           break;
       }
     },
     [muted]
   );
 
-  // ---- Audio Player Lifecycle (Moonlight Hall with local offline fallback) ----
+  // ---- Audio Player Lifecycle (16+ Horror BGM: Ghost Processional) ----
   useEffect(() => {
     bgmPlayerRef.current = new StudioAudioPlayer({ volume: 0.25 });
     return () => {
@@ -500,6 +526,7 @@ export function MidnightZooGame({
     ) => {
       const target = ZOO_ZONES[nextZoneId];
       if (target.lockedUntilFiveClues && !staffRoomUnlockedRef.current) {
+        if (!muted) horrorAudio.playMetalClank();
         pushToast(
           '🔒 档案室青铜锁尚未破除！请前往「四区 · 白狮石雕广场」完成紫外线验真并拨开 0404 锁！',
           'info',
@@ -532,11 +559,17 @@ export function MidnightZooGame({
       applyBeatChoreography(null);
 
       if (!opts.silent) {
-        soundEngine.playDoorOpen();
+        if (!muted) {
+          if (nextZoneId === 'staff_archive' || nextZoneId === 'rabbit_deer_lane') {
+            horrorAudio.playWoodDoorCreak();
+          } else {
+            horrorAudio.playMetalClank();
+          }
+        }
         pushToast(`🌙 步入 ${target.fullTitle}`, 'info', 2400);
       }
     },
-    [applyBeatChoreography, pushToast]
+    [applyBeatChoreography, muted, pushToast]
   );
 
   // ---- Start Story Exploration Run ----
@@ -564,6 +597,7 @@ export function MidnightZooGame({
       setLionPedestalOpenUI(initialLionOpen);
       lionPedestalOpenRef.current = initialLionOpen;
       setActiveMinigameId(null);
+      setActiveDeathId(null);
       pendingMinigameHotspotRef.current = null;
 
       liveRef.current = createZoneLiveState(
@@ -667,6 +701,23 @@ export function MidnightZooGame({
         s.projectorLit = true;
       }
 
+      // Material-accurate foley SFX when inspecting props
+      if (!muted) {
+        if (
+          hs.id === 'hs_visitor_rules_board' ||
+          hs.id === 'hs_altered_zoo_map' ||
+          hs.id === 'hs_aquarium_log' ||
+          hs.id === 'hs_lion_pedestal_note'
+        ) {
+          horrorAudio.playPaperRustle();
+        } else if (
+          hs.id === 'hs_pinecone_badge' ||
+          hs.id === 'hs_midnight_projector_reel'
+        ) {
+          horrorAudio.playGlassChime();
+        }
+      }
+
       koiRef.current?.burst(
         hs.x / ZOO_W,
         Math.max(0.2, hs.y / ZOO_H),
@@ -700,7 +751,7 @@ export function MidnightZooGame({
       setStageMode('cutscene');
       applyBeatChoreography(hs.beats[0] ?? null);
     },
-    [applyBeatChoreography]
+    [applyBeatChoreography, muted]
   );
 
   // ---- Interactive Physical Environmental Mechanisms (Cinematic Close-Ups!) ----
@@ -729,13 +780,16 @@ export function MidnightZooGame({
           caption: '「嗡——声呐总闸合拢，蓝鲸馆全息黑匣子影像在深海玻璃幕墙轰然展开！」',
           accentHex: '#38bdf8',
         });
-        if (!muted) soundEngine.playSecretUnlock();
+        if (!muted) {
+          horrorAudio.playLeverPull();
+          horrorAudio.playStaticBurst(0.32);
+        }
         koiRef.current?.burst(0.58, 0.56, '#38bdf8', { count: 24, speed: 130 });
         if (!forcePull) {
           pushToast('⚡ 青铜声呐总闸合拢！星光蓝鲸全息数据幕墙轰然展开！', 'clue', 3600);
         }
       } else {
-        if (!muted) soundEngine.playLampSwitch(false);
+        if (!muted) horrorAudio.playLeverPull();
         pushToast('⚙️ 青铜声呐总闸已复位，随时可再次拉下展开全息穹壁！', 'info', 2600);
       }
     },
@@ -767,11 +821,17 @@ export function MidnightZooGame({
           caption: '「咔嗒——白狮石爪暗钮旋动，大理石底座暗屉滑出，老园长紫光铁证泛起幽蓝微光！」',
           accentHex: '#38bdf8',
         });
-        if (!muted) soundEngine.playDoorOpen();
+        if (!muted) {
+          horrorAudio.playButtonPress();
+          horrorAudio.playHeavyStoneSlide(1.6);
+        }
         koiRef.current?.burst(0.45, 0.62, '#38bdf8', { count: 22, speed: 120 });
         pushToast('🐾 白狮石爪暗钮已旋动！大理石底座隐藏暗屉滑开，紫光铁证幽蓝显影！', 'clue', 3600);
       } else {
-        if (!muted) soundEngine.playClick();
+        if (!muted) {
+          horrorAudio.playButtonPress();
+          horrorAudio.playHeavyStoneSlide(1.0);
+        }
         pushToast('🦁 白狮石座暗屉已合拢，随时可再次转动石爪暗钮开启！', 'info', 2600);
       }
     },
@@ -807,6 +867,10 @@ export function MidnightZooGame({
         s.sonarBreakerPulled = 0;
         sonarBreakerOpenRef.current = true;
         setSonarBreakerOpenUI(true);
+        if (!muted) {
+          horrorAudio.playLeverPull();
+          horrorAudio.playStaticBurst(0.32);
+        }
         triggerCinematicShot(s.cinematicCam, {
           focusX: 320,
           focusY: 168,
@@ -826,6 +890,10 @@ export function MidnightZooGame({
         lionPedestalOpenRef.current = true;
         setLionPedestalOpenUI(true);
         s.archiveGateLift = 0;
+        if (!muted) {
+          horrorAudio.playLockUnlock();
+          horrorAudio.playMetalGateLift(2.1);
+        }
         triggerCinematicShot(s.cinematicCam, {
           focusX: 548,
           focusY: 208,
@@ -852,7 +920,7 @@ export function MidnightZooGame({
         setStageMode('explore');
       }
     },
-    [applyBeatChoreography, pushToast]
+    [applyBeatChoreography, muted, pushToast]
   );
 
   const handleMinigameClose = useCallback(() => {
@@ -954,6 +1022,10 @@ export function MidnightZooGame({
         staffRoomUnlockedRef.current = true;
         if (liveRef.current.zoneId === 'lion_statue_square') {
           liveRef.current.archiveGateLift = 0;
+          if (!muted) {
+            horrorAudio.playLockUnlock();
+            horrorAudio.playMetalGateLift(2.1);
+          }
           triggerCinematicShot(liveRef.current.cinematicCam, {
             focusX: 548,
             focusY: 208,
@@ -1013,6 +1085,7 @@ export function MidnightZooGame({
     finalizeVictoryEnding,
     fullBeatText.length,
     isTypewriterDone,
+    muted,
     pushToast,
     staffUnlockPlayed,
     startSunriseFinale,
@@ -1032,6 +1105,7 @@ export function MidnightZooGame({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
+      if (activeDeathId !== null) return;
       if (e.key === 'Escape') {
         if (activeMinigameId !== null) {
           handleMinigameClose();
@@ -1118,6 +1192,7 @@ export function MidnightZooGame({
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [
+    activeDeathId,
     activeMinigameId,
     advanceBeat,
     handleExitZoo,
@@ -1327,6 +1402,7 @@ export function MidnightZooGame({
             sonarBreakerPulled: s.sonarBreakerPulled,
             lionPedestalSlide: s.lionPedestalSlide,
             archiveGateLift: s.archiveGateLift,
+            whaleSonarSolved: sessionCluesRef.current.includes('aquarium_log'),
             showHints: showHintsRef.current,
           };
 
@@ -1364,12 +1440,22 @@ export function MidnightZooGame({
     const s = liveRef.current;
     const zone = ZOO_ZONES[s.zoneId];
 
-    // Exact 2D sprite-fitted hover test for physical mechanisms (+7px comfy padding)
-    if (s.zoneId === 'whale_aquarium' && hitTestRect(pt.x, pt.y, ZOO_MECHANISM_RECTS.sonar_breaker)) {
-      s.hoveredHotspotId = 'mech_sonar_breaker';
-      return;
+    // Exact 2D sprite-fitted hover test for physical mechanisms & 16+ Taboo Traps (+7px comfy padding)
+    if (s.zoneId === 'whale_aquarium') {
+      if (hitTestRect(pt.x, pt.y, ZOO_TABOO_TRAP_RECTS.whale_pressure_valve)) {
+        s.hoveredHotspotId = 'taboo_whale_valve';
+        return;
+      }
+      if (hitTestRect(pt.x, pt.y, ZOO_MECHANISM_RECTS.sonar_breaker)) {
+        s.hoveredHotspotId = 'mech_sonar_breaker';
+        return;
+      }
     }
     if (s.zoneId === 'lion_statue_square') {
+      if (hitTestRect(pt.x, pt.y, ZOO_TABOO_TRAP_RECTS.black_cloak_door)) {
+        s.hoveredHotspotId = 'taboo_black_cloak_door';
+        return;
+      }
       const pawRect =
         s.lionPedestalSlide > 0.35
           ? ZOO_MECHANISM_RECTS.lion_paw_switch_open
@@ -1413,6 +1499,7 @@ export function MidnightZooGame({
         hitTestRect(pt.x, pt.y, { x: 548, y: 152, w: 48, h: 104 });
       if (hitTestRect(pt.x, pt.y, gateRect) || hitArchway) {
         if (ex.requiresStaffUnlock && !staffRoomUnlockedRef.current) {
+          if (!muted) horrorAudio.playMetalClank();
           pushToast(
             '🔒 档案室青铜锁尚未破除！请查验四区白狮底座守则并拨开 0404 密码锁！',
             'info',
@@ -1431,6 +1518,40 @@ export function MidnightZooGame({
         }
         return;
       }
+    }
+
+    // 1.25 Clicking 16+ Taboo Jumpscare Death Traps (exact fitted 2D hitboxes)
+    if (
+      s.zoneId === 'whale_aquarium' &&
+      hitTestRect(pt.x, pt.y, ZOO_TABOO_TRAP_RECTS.whale_pressure_valve)
+    ) {
+      s.walkTargetX = null;
+      s.pendingHotspotId = null;
+      s.pendingExitZone = null;
+      if (!sessionCluesRef.current.includes('aquarium_log')) {
+        if (!muted) horrorAudio.playTabooWarning();
+        setActiveDeathId('zoo_whale_abyss');
+      } else {
+        if (!muted) horrorAudio.playMetalClank();
+        pushToast('🛡️ 蓝鲸声呐已校准稳压，紧急泄压阀处于安全锁止状态！', 'info', 2800);
+      }
+      return;
+    }
+    if (
+      s.zoneId === 'lion_statue_square' &&
+      hitTestRect(pt.x, pt.y, ZOO_TABOO_TRAP_RECTS.black_cloak_door)
+    ) {
+      s.walkTargetX = null;
+      s.pendingHotspotId = null;
+      s.pendingExitZone = null;
+      if (!staffRoomUnlockedRef.current && !sessionCluesRef.current.includes('lion_pedestal_note')) {
+        if (!muted) horrorAudio.playTabooWarning();
+        setActiveDeathId('zoo_black_cloak');
+      } else {
+        if (!muted) horrorAudio.playMetalClank();
+        pushToast('🛡️ 紫外验真已拆穿伪守则，禁闭铁门后的诡影早已消散！', 'info', 2800);
+      }
+      return;
     }
 
     // 1.5 Clicking physical interactive mechanisms (exact 1:1 painted 2D bounding box + 7px pad)
@@ -1945,8 +2066,16 @@ export function MidnightZooGame({
           })}
         </div>
 
-        {/* Right: 🔍 提示框 Toggle + Compact Dossier Modal + Audio Mute + Lobby */}
+        {/* Right: 💀 死局 X/2 Pill + 🔍 提示框 Toggle + Compact Dossier Modal + Audio Mute + Lobby */}
         <div className="flex items-center gap-1">
+          <div
+            className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/75 px-2 py-1 font-black text-rose-200 shadow-xs"
+            title="已触发的 404 午夜动物园禁忌死局图鉴（共 2 个死局）"
+          >
+            <span>💀</span>
+            <span>死局 {zooDeathCount}/2</span>
+          </div>
+
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
@@ -2332,6 +2461,15 @@ export function MidnightZooGame({
         gameId={activeMinigameId}
         onComplete={handleMinigameComplete}
         onClose={handleMinigameClose}
+      />
+
+      <HorrorDeathSequenceModal
+        deathId={activeDeathId}
+        onRetry={() => {
+          setActiveDeathId(null);
+          setZooDeathCount(countZooDeaths());
+        }}
+        onExit={handleExitZoo}
       />
     </div>
   );

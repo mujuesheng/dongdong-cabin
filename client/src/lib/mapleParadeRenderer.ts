@@ -41,6 +41,11 @@ import {
   endCinematicCameraTransform,
   type CinematicCameraState,
 } from './cinematicCamera';
+import {
+  renderHorrorAtmosphereOverlay,
+  renderHorrorSceneDetails,
+  type HorrorSceneGrimeConfig,
+} from './horrorTheaterEngine';
 
 export const MAPLE_W = 640;
 export const MAPLE_H = 360;
@@ -89,8 +94,9 @@ export interface MapleSpriteRect {
 export const MAPLE_PROP_RECTS: Readonly<Record<string, MapleSpriteRect>> = {
   // Scene 1: Hanging copper wind-chime + tanzaku poem slip (hi-res x:554..614, y:306..410)
   hs_wind_chime: { x: 277, y: 153, w: 30, h: 52 },
-  // Scene 2: Low lacquered chabudai tea table + tetsubin + amber & shadowless cups (hi-res x:344..564, y:378..516)
-  hs_amber_tea: { x: 172, y: 189, w: 110, h: 69 },
+  // Scene 2: Low lacquered chabudai tea table + tetsubin + safe amber hojicha cup (hi-res x:344..492, y:378..516)
+  // Isolated cleanly from Taboo Trap ② shadowless white porcelain cup on right table corner!
+  hs_amber_tea: { x: 172, y: 189, w: 74, h: 69 },
   // Scene 2: Storyteller's lectern + unrolled lantern tally scroll (hi-res x:628..772, y:366..516)
   hs_lantern_count: { x: 314, y: 183, w: 72, h: 75 },
   // Scene 3: Standing hero crimson-gold maple wagasa above workbench (hi-res x:468..636, y:320..436)
@@ -103,6 +109,10 @@ export const MAPLE_PROP_RECTS: Readonly<Record<string, MapleSpriteRect>> = {
 
 /** Exact 1:1 logical 640×360 bounding boxes for interactive environmental mechanisms & portals. */
 export const MAPLE_MECHANISM_RECTS = {
+  // Scene 1: Taboo Trap ① — Eerie pale-cyan 100th shadowless ghost lantern hanging low on far-left Torii post (logical x≈116, y≈204)
+  taboo100thLantern: { x: 102, y: 184, w: 28, h: 42 } as MapleSpriteRect,
+  // Scene 2: Taboo Trap ② — Isolated shadowless white porcelain teacup at right corner of low tea table (logical x≈262, y≈226)
+  tabooShadowlessCup: { x: 250, y: 212, w: 26, h: 28 } as MapleSpriteRect,
   // Scene 4: Left stone fox komainu bronze-bell switch (hi-res cx=414, x:394..434, y:452..518)
   leftFoxSwitch: { x: 197, y: 226, w: 20, h: 33 } as MapleSpriteRect,
   // Scene 4: Rising golden moon-cloud stone steps & portal (hi-res x:988..1176, y:330..518)
@@ -124,7 +134,7 @@ export function getMapleActorSpriteRect(actorX: number, actorY: number): MapleSp
 
 export interface MapleRenderHotspot {
   id: string;
-  kind: 'rule' | 'folk' | 'mech';
+  kind: 'rule' | 'folk' | 'mech' | 'taboo';
   x: number;
   y: number;
   w: number;
@@ -170,6 +180,10 @@ export interface MapleRenderState {
   moonStepsRise?: number;
   /** 0..1 expanding crimson-gold spirit flame aura & sky-lantern surge on moonlit_altar */
   lanternBloom?: number;
+  /** 0..1 animated unfurl & glowing inspection state of the Teahouse lantern tally scroll */
+  scrollUnfurled?: number;
+  /** 0..1 animated flip/reveal into inspected glowing state of the Umbrella Workshop hero wagasa */
+  wagasaInspected?: number;
   /** Toggleable hint overlay (default false): when false, no glowing beacons/brackets over clues & mechanisms */
   showHints?: boolean;
 }
@@ -1030,30 +1044,54 @@ function drawHiResStoneFoxKomainu(
   rect(ctx, pxBase - Math.round(17 * s), y - Math.round(14 * s), Math.round(34 * s), 2, '#7d788f');
   rect(ctx, pxBase - Math.round(16 * s), y - Math.round(4 * s), Math.round(10 * s), 3, '#4d7c3f');
 
-  // Carved bronze rotating groove & glowing rune seam on pedestal
+  // Carved bronze rotating pedestal ring & visibly depressed stone push-button
   if (hasBellSwitch || glow > 0.02) {
+    const ringW = Math.round(34 * s);
+    const ringX = pxBase - Math.floor(ringW / 2);
+    const ringY = y - Math.round(16 * s);
     const seamCol = glow > 0.05 ? '#fbbf24' : '#92400e';
-    rect(ctx, pxBase - Math.round(16 * s), y - Math.round(16 * s), Math.round(32 * s), 2, seamCol);
+    // Rotating bronze collar track around top of pedestal
+    rect(ctx, ringX, ringY - 1, ringW, 4, '#291206');
+    rect(ctx, ringX + 1, ringY, ringW - 2, 2, seamCol);
+    // Moving carved bronze notches showing physical pedestal ring rotation (0 -> 1 + gentle active turn)
+    const rotTravel = glow * 26 + (glow > 0.05 ? Math.sin(t * 2.2) * 3 : 0);
+    for (let k = 0; k < 4; k++) {
+      const notchRel = ((k * 8 + Math.round(rotTravel)) % Math.max(8, ringW - 4));
+      rect(ctx, ringX + 2 + notchRel, ringY - 1, 3, 4, glow > 0.05 ? '#fef08a' : '#d97706');
+    }
     if (glow > 0.05) {
       rect(ctx, pxBase - Math.round(12 * s), y - Math.round(15 * s), Math.round(24 * s), 2, '#fef08a');
       drawPixelGlow(
         ctx,
         pxBase,
         y - Math.round(14 * s),
-        Math.round(32 * s),
-        Math.round(10 * s),
+        Math.round(34 * s),
+        Math.round(12 * s),
         '#fbbf24',
-        0.34 * glow,
+        0.38 * glow,
         3
       );
     }
     if (hasBellSwitch) {
-      // Recessed bronze dial medallion on front of pedestal
-      const dialX = pxBase + Math.round(glow * 4);
-      const dialY = y - Math.round(8 * s);
-      rect(ctx, dialX - 5, dialY - 4, 10, 8, '#291206');
-      rect(ctx, dialX - 4, dialY - 3, 8, 6, glow > 0.05 ? '#f59e0b' : '#b45309');
-      rect(ctx, dialX - 2, dialY - 2, 4, 3, glow > 0.05 ? '#fef08a' : '#fde047');
+      // Recessed stone-button socket + physically depressing stone/bronze push-button on front of plinth
+      const socketX = pxBase - 8;
+      const socketY = y - Math.round(11 * s);
+      rect(ctx, socketX, socketY, 16, 10, '#120b14');
+      rect(ctx, socketX + 1, socketY + 1, 14, 8, '#291206');
+      // Button physically depresses inward & downward as glow transitions 0 -> 1
+      const depressPx = Math.round(glow * 3);
+      const btnH = Math.max(4, 7 - depressPx);
+      const btnY = socketY + 1 + depressPx;
+      if (glow > 0.05) {
+        // Molten-gold rune light seeping from the depressed stone button seam
+        rect(ctx, socketX + 1, socketY + 1, 14, 2, '#fde047');
+      }
+      rect(ctx, socketX + 2, btnY, 12, btnH, glow > 0.05 ? '#f59e0b' : '#94a3b8');
+      rect(ctx, socketX + 3, btnY, 10, Math.max(1, btnH - 2), glow > 0.05 ? '#fef08a' : '#cbd5e1');
+      if (glow <= 0.05) {
+        // Protruding unpressed lower shadow lip
+        rect(ctx, socketX + 2, btnY + btnH, 12, 2, '#0f172a');
+      }
     }
   }
 
@@ -1095,24 +1133,40 @@ function drawHiResStoneFoxKomainu(
 
   // Hanging interactive brass chime bell (石狐铜铃暗钮) on left fox's collar
   if (hasBellSwitch) {
-    const bellSway = Math.round(Math.sin(t * (glow > 0.05 ? 11.5 : 2.6)) * (glow > 0.05 ? 3.5 : 1.0));
-    const bellX = x + dir * Math.round(5 * s) + bellSway;
-    const bellY = bibY + Math.round(10 * s);
+    const swayAmp = 1.2 + glow * 4.8;
+    const bellSway = Math.round(Math.sin(t * (2.6 + glow * 9.8)) * swayAmp);
+    const bellAnchorX = x + dir * Math.round(5 * s);
+    const bellAnchorY = bibY + Math.round(5 * s);
+    const bellX = bellAnchorX + bellSway;
+    const bellY = bibY + Math.round(11 * s) - Math.round(Math.abs(bellSway) * 0.25);
     const bellPulse = 0.65 + 0.35 * Math.sin(t * 4.5);
+    drawPixelLine(ctx, bellAnchorX, bellAnchorY, bellX, bellY - 4, '#f59e0b', 2);
     drawPixelGlow(
       ctx,
       bellX,
       bellY,
-      glow > 0.05 ? 24 : 13,
-      glow > 0.05 ? 24 : 13,
+      glow > 0.05 ? 28 : 13,
+      glow > 0.05 ? 28 : 13,
       '#fbbf24',
-      glow > 0.05 ? 0.45 * glow : 0.22 * bellPulse,
+      glow > 0.05 ? 0.52 * glow : 0.22 * bellPulse,
       3
     );
     fillPixelEllipse(ctx, bellX, bellY, 6, 6, '#3b1506');
     fillPixelEllipse(ctx, bellX, bellY, 4, 4, glow > 0.05 ? '#facc15' : '#d97706');
     rect(ctx, bellX - 2, bellY - 2, 2, 2, '#fef9c3');
     rect(ctx, bellX - 3, bellY + 1, 6, 1, '#451a03');
+    if (glow > 0.05) {
+      const wave = (t * 2.1) % 1;
+      drawPixelEllipseRing(
+        ctx,
+        bellX,
+        bellY,
+        Math.round(8 + wave * 18),
+        Math.round(8 + wave * 18),
+        `rgba(254, 240, 138, ${((1 - wave) * 0.72 * glow).toFixed(2)})`,
+        1
+      );
+    }
   }
 
   // Sculpted Fox Head & Pointed Ears
@@ -1133,24 +1187,39 @@ function drawHiResStoneFoxKomainu(
   fillPixelEllipse(ctx, x + dir * Math.round(9 * s), hy + Math.round(2 * s), Math.round(7 * s), Math.round(4 * s), out);
   fillPixelEllipse(ctx, x + dir * Math.round(9 * s), hy + Math.round(2 * s), Math.round(5 * s), Math.round(3 * s), hi);
 
-  // Carved eye slit (ignites brilliant golden amber when foxStatueTurned > 0!)
+  // Carved eye slit (ignites brilliant molten gold + drifting golden flame wisps when foxStatueTurned > 0!)
   const eyeX = x + dir * Math.round(4 * s);
   const eyeY = hy - 1;
   if (glow > 0.04) {
-    const eyeFl = 0.85 + 0.15 * Math.sin(t * 7.2);
+    const eyeFl = 0.85 + 0.15 * Math.sin(t * 7.8);
     drawPixelGlow(
       ctx,
       eyeX + Math.round(1.5 * s),
       eyeY + 1,
-      Math.round(18 * s * glow * eyeFl),
-      Math.round(14 * s * glow * eyeFl),
-      '#fbbf24',
-      0.56 * glow,
+      Math.round(22 * s * glow * eyeFl),
+      Math.round(16 * s * glow * eyeFl),
+      '#f59e0b',
+      0.64 * glow,
+      4
+    );
+    drawPixelGlow(
+      ctx,
+      eyeX + Math.round(1.5 * s),
+      eyeY + 1,
+      Math.round(11 * s * glow * eyeFl),
+      Math.round(9 * s * glow * eyeFl),
+      '#fef08a',
+      0.55 * glow,
       3
     );
-    rect(ctx, eyeX - 1, eyeY - 1, Math.round(4 * s) + 1, 4, '#f59e0b');
-    rect(ctx, eyeX, eyeY, Math.round(3 * s), 2, '#fef08a');
+    rect(ctx, eyeX - 1, eyeY - 1, Math.round(4 * s) + 2, 4, '#ea580c');
+    rect(ctx, eyeX, eyeY, Math.round(3 * s) + 1, 2, '#fde047');
     px(ctx, eyeX + (dir > 0 ? 1 : 0), eyeY, '#ffffff');
+    // Molten gold spirit flame wisp trailing upward from ignited fox eye
+    const wispLift = Math.round(((t * 14) % 9) * glow);
+    const wispDx = Math.round(Math.sin(t * 9 + cx) * 2);
+    rect(ctx, eyeX + 1 + wispDx, eyeY - 3 - wispLift, 2, 3, '#fbbf24');
+    px(ctx, eyeX + 1 + wispDx, eyeY - 4 - wispLift, '#fef9c3');
   } else {
     rect(ctx, eyeX, eyeY, Math.round(3 * s), 2, sh);
   }
@@ -1683,8 +1752,59 @@ function drawToriiStepsSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleRen
   drawHiResStoneFoxKomainu(ctx, 362, 518, 'right', 1.05);
   drawHiResStoneFoxKomainu(ctx, 822, 518, 'left', 1.05);
 
-  drawHiResStoneToro(ctx, 250, 518, 1.15, t, 19);
+  drawHiResStoneToro(ctx, 148, 518, 1.08, t, 19);
   drawHiResStoneToro(ctx, 972, 518, 1.15, t, 41);
+
+  // TABOO TRAP ① (`maple_100th_lantern`): Eerie flickering pale-cyan 100th shadowless ghost-flame lantern
+  // hanging low on the far-left weathered vermilion Torii side-post (hi-res cx=232, cy=408 -> logical x=116, y=204)!
+  {
+    const gPostX = 204;
+    const gLanternX = 232;
+    const gLanternTopY = 386;
+    const gFlicker =
+      0.62 +
+      0.24 * Math.sin(t * 11.4) +
+      (Math.sin(t * 27.3) > 0.78 ? -0.35 : 0.14);
+    const gSway = Math.round(Math.sin(t * 2.1 + 0.9) * 3);
+    const lx = gLanternX + gSway;
+
+    // Far-left weathered dark-vermilion auxiliary Torii hanger post + crooked iron bracket
+    drawBevelPanel(ctx, gPostX - 8, 342, 16, 176, '#6b141a', '#1b0609', 2);
+    rect(ctx, gPostX - 5, 348, 3, 164, '#991b1b');
+    drawBevelPanel(ctx, gPostX - 11, 338, 22, 9, '#1c1724', '#08060c', 2);
+    // Iron hook arm extending out to hold the forbidden 100th white ghost lantern
+    drawBevelPanel(ctx, gPostX + 6, 356, 32, 6, '#27272a', '#09090b', 1);
+    drawPixelLine(ctx, gLanternX, 362, lx, gLanternTopY, '#0f172a', 2);
+
+    // Cold spectral pale-cyan ghost halo (explicitly NO warm ground shadow beneath!)
+    drawPixelGlow(ctx, lx, gLanternTopY + 20, 56 * Math.max(0.4, gFlicker), 48 * Math.max(0.4, gFlicker), '#06b6d4', 0.36 * Math.max(0.3, gFlicker), 4);
+    drawPixelGlow(ctx, lx, gLanternTopY + 20, 28 * Math.max(0.4, gFlicker), 26 * Math.max(0.4, gFlicker), '#a5f3fc', 0.38 * Math.max(0.3, gFlicker), 3);
+
+    // Black lacquered top/bottom lantern collars
+    drawBevelPanel(ctx, lx - 10, gLanternTopY - 3, 20, 5, '#0f172a', '#020617', 1);
+    drawBevelPanel(ctx, lx - 10, gLanternTopY + 34, 20, 5, '#0f172a', '#020617', 1);
+    // Pale bleached bone-white & cyan ribbed ghost-paper lantern body
+    fillRoundedPixelRect(ctx, lx - 14, gLanternTopY + 1, 28, 34, 6, '#082f49');
+    fillRoundedPixelRect(ctx, lx - 12, gLanternTopY + 3, 24, 30, 5, '#cffafe');
+    fillRoundedPixelRect(ctx, lx - 8, gLanternTopY + 7, 16, 22, 3, '#67e8f9');
+    fillRoundedPixelRect(ctx, lx - 4, gLanternTopY + 11, 8, 13, 2, '#ffffff');
+    // Subtle dark ribs + jagged black taboo fissure across the white paper
+    for (let ry = gLanternTopY + 9; ry < gLanternTopY + 30; ry += 6) {
+      hline(ctx, lx - 11, lx + 11, ry, 'rgba(14, 116, 144, 0.45)');
+    }
+    drawPixelLine(ctx, lx - 3, gLanternTopY + 7, lx + 2, gLanternTopY + 17, '#0f172a', 2);
+    drawPixelLine(ctx, lx + 2, gLanternTopY + 17, lx - 2, gLanternTopY + 27, '#0f172a', 2);
+    // Frayed pale silk tassel & rising spectral cyan wisps
+    rect(ctx, lx - 1, gLanternTopY + 39, 2, 11, '#67e8f9');
+    rect(ctx, lx - 2, gLanternTopY + 41, 4, 2, '#0e7490');
+    for (let w = 0; w < 3; w++) {
+      const wp = (t * 0.9 + w * 0.34) % 1;
+      const wx = lx - 6 + w * 6 + Math.round(Math.sin(t * 5 + w) * 3);
+      const wy = Math.round(gLanternTopY - 4 - wp * 26);
+      ctx.fillStyle = `rgba(165, 243, 252, ${((1 - wp) * 0.78).toFixed(2)})`;
+      ctx.fillRect(wx, wy, 3, 4);
+    }
+  }
 
   // Swaying vermilion chochin lanterns flanking the Torii gate
   drawHiResChochinLantern(ctx, 368, 274, 24, 34, t, { cordLen: 22, swayAmp: 3.4 });
@@ -1953,13 +2073,37 @@ function drawMapleTeahouseSceneHiRes(ctx: CanvasRenderingContext2D, state: Maple
   fillPixelEllipse(ctx, 500, 418, 6, 5, '#22c55e'); // matcha wagashi
   px(ctx, 499, 416, '#bbf7d0');
 
-  // Eerie Shadowless Pale White Cup (NO shadow underneath + cool pale moon shimmer!)
-  drawBevelPanel(ctx, 514, 408, 26, 20, '#f1f5f9', '#64748b', 2);
-  rect(ctx, 518, 410, 18, 5, '#e0f2fe');
-  rect(ctx, 521, 411, 10, 2, '#ffffff');
-  drawPixelGlow(ctx, 527, 416, 28, 22, '#bae6fd', 0.24, 3);
+  // TABOO TRAP ② (`maple_shadowless_cup`): Isolated pale shadowless white porcelain teacup perched ominously
+  // on the far-right corner lip of the low teahouse table (hi-res cx=526, cy=446 -> logical x≈263, y≈223, hitbox x≈262, y≈226)!
+  {
+    const cupX = 513;
+    const cupY = 434;
+    const cupPulse = 0.72 + 0.28 * Math.sin(t * 4.6);
+    // Dark lacquered right-edge corner tray extension isolating the taboo teacup from safe amber tea
+    drawBevelPanel(ctx, 505, 444, 46, 14, '#3b0b12', '#120306', 2);
+    rect(ctx, 508, 446, 40, 3, '#7f1d1d');
+    // Subtle dark crimson wax/tea ring stain on the right table edge (NO normal cast shadow beneath cup!)
+    rect(ctx, cupX - 3, cupY + 17, 32, 4, '#450a0a');
+    rect(ctx, cupX + 22, cupY + 20, 3, 9, '#7f1d1d');
+    // Stark pale white porcelain cup with chilling ghost-cyan glow & hairline crimson crack
+    drawPixelGlow(ctx, cupX + 13, cupY + 8, 30 * cupPulse, 24 * cupPulse, '#a5f3fc', 0.32 * cupPulse, 3);
+    drawBevelPanel(ctx, cupX, cupY, 26, 20, '#f8fafc', '#475569', 2);
+    rect(ctx, cupX + 4, cupY + 2, 18, 5, '#cffafe');
+    rect(ctx, cupX + 7, cupY + 3, 10, 2, '#ffffff');
+    // Jagged dark-crimson porcelain hairline crack down front of teacup
+    drawPixelLine(ctx, cupX + 14, cupY + 4, cupX + 11, cupY + 12, '#991b1b', 2);
+    drawPixelLine(ctx, cupX + 11, cupY + 12, cupX + 16, cupY + 18, '#450a0a', 1);
+    // Unnatural cold ghostly vapor curling eerily off the shadowless tea
+    for (let v = 0; v < 3; v++) {
+      const vp = (t * 0.75 + v * 0.33) % 1;
+      const vx = cupX + 7 + v * 5 + Math.round(Math.sin(t * 4.2 + v * 1.9) * 3);
+      const vy = Math.round(cupY - 2 - vp * 26);
+      ctx.fillStyle = `rgba(186, 230, 253, ${((1 - vp) * 0.62).toFixed(2)})`;
+      ctx.fillRect(vx, vy, 3, 5);
+    }
+  }
 
-  // 6. RULE ③ HERO PROP: Storyteller's Lectern + Ancient Lantern Tally Scroll + Clappers
+  // 6. RULE ③ HERO PROP: Storyteller's Lectern + Animated Unfurling Lantern Tally Scroll + Clappers
   // Matches `hs_lantern_count` centered at logical (348, 196) -> hi-res (696, 392)
   drawBevelPanel(ctx, 642, 410, 116, 106, '#4e2918', '#170b06', 3);
   // Indigo & gold brocade lectern runner drape
@@ -1971,17 +2115,53 @@ function drawMapleTeahouseSceneHiRes(ctx: CanvasRenderingContext2D, state: Maple
   drawBevelPanel(ctx, 628, 396, 144, 18, '#6e3b22', '#170b06', 2);
   rect(ctx, 632, 399, 136, 4, '#9a5a36');
 
-  // Unrolled Yellowed Lantern-Tally Parchment Scroll with Red Lantern Icons!
-  drawBevelPanel(ctx, 642, 368, 96, 30, '#fef3c7', '#78350f', 2);
-  rect(ctx, 636, 366, 8, 34, '#451a03'); // wooden scroll rollers
-  rect(ctx, 736, 366, 8, 34, '#451a03');
-  for (let lx = 652; lx <= 720; lx += 16) {
-    rect(ctx, lx, 376, 8, 12, '#dc2626');
-    rect(ctx, lx + 2, 379, 4, 6, '#fef08a');
-    rect(ctx, lx + 1, 374, 6, 2, '#1e1b26');
-    rect(ctx, lx + 1, 388, 6, 2, '#1e1b26');
+  // Animated Lantern-Tally Parchment Scroll (`scrollUnfurled`: 0 = rolled compact -> 1 = unfurled glowing inspected state!)
+  {
+    const unfurl = clamp01(state.scrollUnfurled ?? 0);
+    const scW = Math.round(62 + unfurl * 42); // 62 -> 104
+    const scH = Math.round(24 + unfurl * 32); // 24 -> 56 (drapes visibly down over lectern lip!)
+    const scX = Math.round(690 - scW / 2);
+    const scY = Math.round(372 - unfurl * 6);
+    if (unfurl > 0.04) {
+      const glowPulse = 0.8 + 0.2 * Math.sin(t * 5.2);
+      drawPixelGlow(ctx, 690, scY + scH * 0.5, 72 * unfurl * glowPulse, 44 * unfurl * glowPulse, '#fbbf24', 0.34 * unfurl, 4);
+      drawPixelGlow(ctx, 690, scY + scH * 0.5, 42 * unfurl, 28 * unfurl, '#fef08a', 0.28 * unfurl, 3);
+    } else {
+      drawPixelGlow(ctx, 690, 383, 40, 20, '#fb923c', 0.16, 2);
+    }
+    drawBevelPanel(ctx, scX, scY, scW, scH, unfurl > 0.2 ? '#fef9c3' : '#f3e2b3', '#78350f', 2);
+    // Left & right sliding lacquered wooden scroll rollers
+    rect(ctx, scX - 6, scY - 2, 7, scH + 4, '#451a03');
+    rect(ctx, scX + scW - 1, scY - 2, 7, scH + 4, '#451a03');
+    rect(ctx, scX - 5, scY, 3, scH, '#b45309');
+    rect(ctx, scX + scW, scY, 3, scH, '#b45309');
+    // Top row of crimson lantern tally icons
+    const iconCount = unfurl > 0.45 ? 5 : 3;
+    const iconStart = scX + 10;
+    const iconStep = Math.max(14, Math.floor((scW - 22) / Math.max(1, iconCount)));
+    for (let i = 0; i < iconCount; i++) {
+      const lx = iconStart + i * iconStep;
+      const is100th = unfurl > 0.5 && i === iconCount - 1;
+      rect(ctx, lx, scY + 7, 8, 11, is100th ? '#06b6d4' : '#dc2626');
+      rect(ctx, lx + 2, scY + 9, 4, 6, is100th ? '#ecfeff' : '#fef08a');
+      rect(ctx, lx + 1, scY + 5, 6, 2, '#1e1b26');
+      rect(ctx, lx + 1, scY + 18, 6, 2, '#1e1b26');
+    }
+    // Revealed lower century-old red-ink tally notes & glowing vermilion seal once unfurled!
+    if (unfurl > 0.35) {
+      const revealAlpha = clamp01((unfurl - 0.35) / 0.65);
+      ctx.save();
+      ctx.globalAlpha = revealAlpha;
+      rect(ctx, scX + 10, scY + 25, scW - 34, 3, '#991b1b');
+      rect(ctx, scX + 10, scY + 32, scW - 44, 3, '#b91c1c');
+      rect(ctx, scX + 10, scY + 39, scW - 28, 3, '#7f1d1d');
+      // Glowing crimson-gold shrine hankou seal stamp
+      rect(ctx, scX + scW - 20, scY + scH - 18, 12, 12, '#dc2626');
+      rect(ctx, scX + scW - 18, scY + scH - 16, 8, 8, '#fef08a');
+      rect(ctx, scX + scW - 16, scY + scH - 14, 4, 4, '#dc2626');
+      ctx.restore();
+    }
   }
-  drawPixelGlow(ctx, 690, 383, 52, 26, '#fb923c', 0.22, 3);
   // Hardwood storyteller clapper (惊堂木)
   drawBevelPanel(ctx, 748, 386, 20, 11, '#92400e', '#260e04', 2);
   rect(ctx, 751, 388, 14, 2, '#f59e0b');
@@ -2163,9 +2343,40 @@ function drawUmbrellaWorkshopSceneHiRes(ctx: CanvasRenderingContext2D, state: Ma
   rect(ctx, 426, 415, 264, 4, '#9a5f3b');
 
   // Standing Hero Crimson-Gold Maple Wagasa displayed prominently above workbench!
-  drawPixelGlow(ctx, 552, 368, 108, 76, '#ef4444', 0.3, 4);
-  drawPixelGlow(ctx, 552, 368, 64, 46, '#fde047', 0.22, 3);
-  drawHiResWagasaSide(ctx, 552, 376, 80, '#dc2626', '#991b1b', '#fde047', Math.sin(t * 2.1) * 2.5);
+  // Visually flips & unfurls from closed side-view into gleaming inspected hollow-core rosette once examined (`wagasaInspected: 0 -> 1`)!
+  {
+    const inspected = clamp01(state.wagasaInspected ?? (state.hasRedUmbrella ? 1 : 0));
+    const liftY = Math.round(inspected * 12);
+    if (inspected < 0.45) {
+      const sway = Math.sin(t * 2.1) * 2.5 + inspected * 12;
+      drawPixelGlow(ctx, 552, 368 - liftY, 108, 76, '#ef4444', 0.3, 4);
+      drawPixelGlow(ctx, 552, 368 - liftY, 64, 46, '#fde047', 0.22, 3);
+      drawHiResWagasaSide(ctx, 552, 376 - liftY, 80, '#dc2626', '#991b1b', '#fde047', sway);
+    } else {
+      const rev = clamp01((inspected - 0.45) / 0.55);
+      const pulse = 0.86 + 0.14 * Math.sin(t * 5.0);
+      const rad = Math.round(52 + rev * 14);
+      const cy = 358 - Math.round(rev * 6);
+      // Warm crimson-gold + eerie revealed pale-cyan hollow core aura
+      drawPixelGlow(ctx, 552, cy, 124 * pulse, 98 * pulse, '#ef4444', 0.34 * pulse, 4);
+      drawPixelGlow(ctx, 552, cy, 84 * pulse, 72 * pulse, '#fde047', 0.28 * pulse, 3);
+      // Flipped-open full 12-spoke crimson-gold rosette wagasa spinning gently!
+      drawHiResWagasaFront(ctx, 552, cy, rad, '#dc2626', '#991b1b', '#fde047', t * 0.65);
+      // Exposed hollow white-flame spirit core inside the umbrella hub!
+      drawPixelGlow(ctx, 552, cy, 34 * pulse, 34 * pulse, '#67e8f9', 0.46 * rev, 3);
+      drawPixelEllipseRing(ctx, 552, cy, 16, 16, '#fef08a', 2);
+      fillPixelEllipse(ctx, 552, cy, 9, 9, '#083344');
+      fillPixelEllipse(ctx, 552, cy, 6, 6, '#67e8f9');
+      fillPixelEllipse(ctx, 552, cy, 3, 3, '#ffffff');
+      // Orbiting golden inspection shimmer motes
+      for (let m = 0; m < 6; m++) {
+        const ang = t * 2.4 + (m * Math.PI) / 3;
+        const mx = Math.round(552 + Math.cos(ang) * (rad + 14));
+        const my = Math.round(cy + Math.sin(ang) * (rad * 0.72));
+        rect(ctx, mx - 2, my - 2, 4, 4, m % 2 === 0 ? '#fef08a' : '#67e8f9');
+      }
+    }
+  }
 
   // Workbench pigment bowls, brushes, bamboo ribs & paste jar
   // Cinnabar red pigment bowl + gold leaf saucer + indigo inkstone
@@ -3115,6 +3326,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: MapleRende
     const pulse = 0.72 + 0.28 * Math.sin(t * 4.4 + rx * 0.05);
     const isFolk = hs.kind === 'folk';
     const isMech = hs.kind === 'mech';
+    const isTaboo = hs.kind === 'taboo';
 
     // Crisp fitted stepped-pixel corner brackets tightly hugging the prop's exact rendered sprite box (pure fillRect)
     const pad = active ? 3 : 1;
@@ -3125,30 +3337,36 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: MapleRende
     const arm = Math.max(5, Math.min(9, Math.floor(Math.min(rw, rh) * 0.35)));
 
     const fillAlpha = hs.completed ? (active ? 0.14 : 0.05) : active ? 0.16 : 0.07;
-    ctx.fillStyle = hs.completed
-      ? `rgba(16, 185, 129, ${fillAlpha.toFixed(2)})`
-      : isMech
-        ? `rgba(251, 191, 36, ${fillAlpha.toFixed(2)})`
-        : isFolk
-          ? `rgba(251, 146, 60, ${fillAlpha.toFixed(2)})`
-          : `rgba(239, 68, 68, ${fillAlpha.toFixed(2)})`;
+    ctx.fillStyle = isTaboo
+      ? `rgba(225, 29, 72, ${(active ? 0.24 : 0.12).toFixed(2)})`
+      : hs.completed
+        ? `rgba(16, 185, 129, ${fillAlpha.toFixed(2)})`
+        : isMech
+          ? `rgba(251, 191, 36, ${fillAlpha.toFixed(2)})`
+          : isFolk
+            ? `rgba(251, 146, 60, ${fillAlpha.toFixed(2)})`
+            : `rgba(239, 68, 68, ${fillAlpha.toFixed(2)})`;
     ctx.fillRect(rx, ry, rw, rh);
 
-    const bracketCol = hs.completed
+    const bracketCol = isTaboo
       ? active
-        ? '#6ee7b7'
-        : 'rgba(52, 211, 153, 0.78)'
-      : isMech
+        ? '#fda4af'
+        : `rgba(244, 63, 94, ${(0.92 * pulse).toFixed(2)})`
+      : hs.completed
         ? active
-          ? '#fef08a'
-          : `rgba(251, 191, 36, ${(0.88 * pulse).toFixed(2)})`
-        : isFolk
+          ? '#6ee7b7'
+          : 'rgba(52, 211, 153, 0.78)'
+        : isMech
           ? active
-            ? '#fed7aa'
-            : `rgba(251, 146, 60, ${(0.82 * pulse).toFixed(2)})`
-          : active
             ? '#fef08a'
-            : `rgba(248, 113, 113, ${(0.88 * pulse).toFixed(2)})`;
+            : `rgba(251, 191, 36, ${(0.88 * pulse).toFixed(2)})`
+          : isFolk
+            ? active
+              ? '#fed7aa'
+              : `rgba(251, 146, 60, ${(0.82 * pulse).toFixed(2)})`
+            : active
+              ? '#fef08a'
+              : `rgba(248, 113, 113, ${(0.88 * pulse).toFixed(2)})`;
 
     // Dark 1px crisp outer shadow behind stepped corners for legibility against bright flames/snow/lanterns
     const drawCorner = (cx0: number, cy0: number, dx: 1 | -1, dy: 1 | -1) => {
@@ -3176,38 +3394,46 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: MapleRende
     const ph = 15;
     const pillX = Math.max(8, Math.min(MAPLE_W - pw - 8, Math.round(cx - pw / 2)));
     const pillY = Math.max(28, y1 - ph - 4);
-    const pillBg = hs.completed
-      ? 'rgba(8, 32, 26, 0.92)'
-      : active
-        ? 'rgba(42, 14, 24, 0.95)'
-        : 'rgba(18, 10, 22, 0.90)';
-    const pillBorder = hs.completed
-      ? '#34d399'
-      : isMech
-        ? '#fbbf24'
-        : isFolk
-          ? active
-            ? '#fdba74'
-            : '#ea580c'
-          : active
-            ? '#fde047'
-            : '#ef4444';
-    const pillTopHi = hs.completed
-      ? 'rgba(167, 243, 208, 0.55)'
-      : isMech
-        ? 'rgba(254, 240, 138, 0.78)'
-        : isFolk
-          ? 'rgba(254, 215, 170, 0.65)'
-          : 'rgba(254, 240, 138, 0.7)';
+    const pillBg = isTaboo
+      ? 'rgba(46, 8, 18, 0.96)'
+      : hs.completed
+        ? 'rgba(8, 32, 26, 0.92)'
+        : active
+          ? 'rgba(42, 14, 24, 0.95)'
+          : 'rgba(18, 10, 22, 0.90)';
+    const pillBorder = isTaboo
+      ? '#f43f5e'
+      : hs.completed
+        ? '#34d399'
+        : isMech
+          ? '#fbbf24'
+          : isFolk
+            ? active
+              ? '#fdba74'
+              : '#ea580c'
+            : active
+              ? '#fde047'
+              : '#ef4444';
+    const pillTopHi = isTaboo
+      ? 'rgba(253, 164, 175, 0.78)'
+      : hs.completed
+        ? 'rgba(167, 243, 208, 0.55)'
+        : isMech
+          ? 'rgba(254, 240, 138, 0.78)'
+          : isFolk
+            ? 'rgba(254, 215, 170, 0.65)'
+            : 'rgba(254, 240, 138, 0.7)';
 
     drawSteppedPill(ctx, pillX, pillY, pw, ph, pillBg, pillBorder, pillTopHi);
-    ctx.fillStyle = hs.completed
-      ? '#a7f3d0'
-      : isMech
-        ? '#fef08a'
-        : isFolk
-          ? '#ffedd5'
-          : '#fef9c3';
+    ctx.fillStyle = isTaboo
+      ? '#fecdd3'
+      : hs.completed
+        ? '#a7f3d0'
+        : isMech
+          ? '#fef08a'
+          : isFolk
+            ? '#ffedd5'
+            : '#fef9c3';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
@@ -3347,12 +3573,93 @@ function drawForegroundSillHiRes(ctx: CanvasRenderingContext2D): void {
 // Main Exported Renderer Entrypoint (640×360 Logical, Native 1280×720 Craft)
 // ============================================================================
 
+function getMapleHorrorSceneGrime(
+  sceneId: MapleSceneId,
+  intensity: number
+): HorrorSceneGrimeConfig {
+  switch (sceneId) {
+    case 'torii_steps':
+      return {
+        intensity,
+        bloodstains: [
+          { x: 266, y: 262, scale: 1.15, drip: true },
+          { x: 326, y: 268, scale: 0.95 },
+          { x: 118, y: 264, scale: 0.92, drip: true },
+        ],
+        scratches: [{ x: 214, y: 196, count: 4, len: 15 }],
+        shadowEyes: { x: 64, y: 174, color: '#ef4444' },
+      };
+    case 'maple_teahouse':
+      return {
+        intensity,
+        bloodstains: [
+          { x: 264, y: 234, scale: 0.9, drip: true },
+          { x: 256, y: 264, scale: 1.12 },
+          { x: 146, y: 274, scale: 0.85 },
+        ],
+        scratches: [{ x: 68, y: 162, count: 4, len: 16 }],
+        cobwebs: [
+          { corner: 'tl', size: 32 },
+          { corner: 'tr', size: 30 },
+        ],
+        shadowEyes: { x: 544, y: 122, color: '#ef4444' },
+      };
+    case 'umbrella_workshop':
+      return {
+        intensity,
+        bloodstains: [
+          { x: 282, y: 266, scale: 1.05, drip: true },
+          { x: 196, y: 272, scale: 0.85 },
+        ],
+        scratches: [
+          { x: 204, y: 52, count: 4, len: 22 },
+          { x: 384, y: 66, count: 5, len: 20 },
+          { x: 472, y: 168, count: 4, len: 18 },
+        ],
+        cobwebs: [
+          { corner: 'tl', size: 34 },
+          { corner: 'tr', size: 34 },
+        ],
+        shadowEyes: { x: 498, y: 118, color: '#ef4444' },
+      };
+    case 'bamboo_fox_shrine':
+      return {
+        intensity,
+        bloodstains: [
+          { x: 206, y: 264, scale: 0.92 },
+          { x: 354, y: 266, scale: 0.85 },
+        ],
+        scratches: [{ x: 218, y: 170, count: 4, len: 16 }],
+        shadowEyes: { x: 96, y: 170, color: '#ef4444' },
+      };
+    case 'moonlit_altar':
+    default:
+      return {
+        intensity,
+        bloodstains: [
+          { x: 278, y: 268, scale: 1.0, drip: true },
+          { x: 364, y: 266, scale: 0.9 },
+        ],
+        scratches: [{ x: 138, y: 168, count: 4, len: 18 }],
+        shadowEyes: { x: 546, y: 186, color: '#ef4444' },
+      };
+  }
+}
+
 export function renderMapleParadeScene(
   ctx: CanvasRenderingContext2D,
   state: MapleRenderState
 ): void {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+
+  const lanternSeaProgress = clamp01(
+    Math.max(
+      state.paradeProgress,
+      state.lanternBloom ?? (state.mainLanternLit ? 1 : 0)
+    )
+  );
+  const horrorFade = 1 - lanternSeaProgress;
 
   const camApplied = beginCinematicCameraTransform(
     ctx,
@@ -3384,6 +3691,13 @@ export function renderMapleParadeScene(
   }
   drawScenePortalsHiRes(ctx, state);
   ctx.restore();
+
+  // 1b. 16+ Gritty Folklore Horror Environmental Details (fades cleanly with 1 - lanternSeaProgress)
+  renderHorrorSceneDetails(
+    ctx,
+    state.time,
+    getMapleHorrorSceneGrime(state.sceneId, horrorFade * 0.92)
+  );
 
   // 2. Crisp Logical-Space Portal Pill Labels
   drawScenePortalLabels(ctx, state);
@@ -3519,6 +3833,13 @@ export function renderMapleParadeScene(
   ctx.imageSmoothingEnabled = false;
   drawForegroundSillHiRes(ctx);
   ctx.restore();
+
+  // 7b. 16+ Crimson Folklore Horror Vignette, Floor Mist & Lantern Micro-Flicker Overlay
+  renderHorrorAtmosphereOverlay(ctx, state.time, {
+    dreadLevel: horrorFade * 0.58,
+    tint: 'crimson',
+    enableFlicker: true,
+  });
 
   // 8. Top Unobstructed Emote Bubbles & Compact Non-Overlapping Nameplates
   for (const actor of state.actors) {

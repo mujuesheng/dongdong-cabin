@@ -3232,6 +3232,2120 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
 };
 
 // ============================================================================
+// 11. k404_pocketwatch_rewind — K404 怀表倒拨 00:04→23:55 破循环
+// ============================================================================
+
+const K404_WATCH_PINS = [
+  { id: 0, threshold: 2.5, label: '00:02 · 逆流金销Ⅰ', angleDeg: 12 },
+  { id: 1, threshold: 5.0, label: '23:59 · 零点断环销Ⅱ', angleDeg: 354 },
+  { id: 2, threshold: 9.0, label: '23:55 · 破环主销Ⅲ', angleDeg: 330 },
+];
+
+export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  // 0 = frozen at 00:04, 4 = 00:00, 9 = 23:55 (loop shattered)
+  const [rewindProgress, setRewindProgress] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [staticPhase, setStaticPhase] = useState(0);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const lastAngleRef = useRef<number | null>(null);
+  const progressRef = useRef(0);
+  const lockedPinsRef = useRef(0);
+  const completedRef = useRef(false);
+  const holdTimerRef = useRef<number | null>(null);
+
+  progressRef.current = rewindProgress;
+
+  // Ambient eerie ticking while trapped in the 00:04 midnight loop
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (completedRef.current) return;
+      minigameAudio.playWatchTick(true);
+      setStaticPhase((p) => (p + 1) % 4);
+    }, 1150);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current !== null) {
+        window.clearInterval(holdTimerRef.current);
+      }
+    };
+  }, []);
+
+  const applyRewindDelta = useCallback(
+    (deltaMin: number) => {
+      if (completedRef.current || deltaMin <= 0) return;
+      const prev = progressRef.current;
+      const next = clamp(prev + deltaMin, 0, 9);
+      if (next === prev) return;
+      progressRef.current = next;
+      setRewindProgress(next);
+
+      if (Math.floor(next * 3) !== Math.floor(prev * 3)) {
+        minigameAudio.playRatchet(1.05 - next * 0.03);
+        if (next > 2.2 && next < 7.4) {
+          setStaticPhase((p) => (p + 1) % 4);
+        }
+      }
+
+      const newlyLocked = K404_WATCH_PINS.filter((pin) => next >= pin.threshold).length;
+      if (newlyLocked > lockedPinsRef.current) {
+        lockedPinsRef.current = newlyLocked;
+        if (newlyLocked < 3) {
+          minigameAudio.playSpark();
+          soundEngine.playDoorOpen();
+        } else {
+          completedRef.current = true;
+          if (holdTimerRef.current !== null) {
+            window.clearInterval(holdTimerRef.current);
+            holdTimerRef.current = null;
+          }
+          minigameAudio.playClockChime();
+          soundEngine.playSecretUnlock();
+          window.setTimeout(() => onSuccess(), 450);
+        }
+      }
+    },
+    [onSuccess]
+  );
+
+  const getPointerDeg = (e: React.PointerEvent<SVGSVGElement>): number => {
+    const svg = svgRef.current;
+    if (!svg) return 0;
+    const rect = svg.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height * 0.54;
+    return normalizeDeg((Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (completedRef.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    lastAngleRef.current = getPointerDeg(e);
+    setDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!dragging || lastAngleRef.current === null || completedRef.current) return;
+    const cur = getPointerDeg(e);
+    let d = cur - lastAngleRef.current;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    lastAngleRef.current = cur;
+    // Counterclockwise motion (d < 0) rewinds time
+    if (d < 0) {
+      applyRewindDelta(-d / 14);
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setDragging(false);
+    lastAngleRef.current = null;
+  };
+
+  const startHoldRewind = () => {
+    if (completedRef.current || holdTimerRef.current !== null) return;
+    applyRewindDelta(0.45);
+    holdTimerRef.current = window.setInterval(() => {
+      applyRewindDelta(0.32);
+    }, 75);
+  };
+
+  const stopHoldRewind = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  const minFromMidnight = 4 - rewindProgress; // +4 .. -5
+  const roundedMin = Math.round(minFromMidnight);
+  const displayTime =
+    roundedMin >= 0
+      ? `00:${String(roundedMin).padStart(2, '0')}`
+      : `23:${String(60 + roundedMin).padStart(2, '0')}`;
+  const minuteHandDeg = normalizeDeg(minFromMidnight * 6); // 24° -> 0° -> 330°
+  const hourHandDeg = normalizeDeg((minFromMidnight / 60) * 30); // +2° -> 0° -> 357.5°
+  const lockedCount = K404_WATCH_PINS.filter((p) => rewindProgress >= p.threshold).length;
+  const staticActive = rewindProgress > 1.8 && rewindProgress < 7.8 && !completedRef.current;
+  const isBroken = rewindProgress >= 9;
+
+  return (
+    <div className="flex flex-col items-center gap-3 w-full">
+      {/* 3 Golden Escapement Pin Status Strip */}
+      <div className="flex items-center justify-center flex-wrap gap-1.5 text-[11px]">
+        {K404_WATCH_PINS.map((pin) => {
+          const locked = rewindProgress >= pin.threshold;
+          return (
+            <span
+              key={pin.id}
+              className={`px-2.5 py-1 rounded-full border transition-all ${
+                locked
+                  ? 'bg-amber-500/25 border-amber-300 text-amber-100 font-semibold'
+                  : 'bg-slate-900/70 border-red-500/30 text-red-200/70'
+              }`}
+            >
+              {locked ? '✦ ' : '○ '}
+              {pin.label}
+            </span>
+          );
+        })}
+      </div>
+
+      <div className="text-xs text-red-200/90 text-center">
+        {isBroken
+          ? '三枚黄金擒纵销全部咬合！K404 的 00:04 死循环彻底粉碎！'
+          : staticActive
+          ? '警告：正在逆穿 00:00 午夜裂隙，列车杂音骤起——继续逆时针倒拨！'
+          : '按住黄铜分针 ↺ 逆时针倒拨，将表针从 00:04 退回至 23:55'}
+      </div>
+
+      {/* Antique Brass Railway Pocket Watch SVG */}
+      <svg
+        ref={svgRef}
+        viewBox="0 0 260 276"
+        className="w-[238px] h-[252px] sm:w-[254px] sm:h-[268px] touch-none select-none cursor-grab active:cursor-grabbing"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+      >
+        <defs>
+          <radialGradient id="k404BrassBezel" cx="45%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#fde68a" />
+            <stop offset="45%" stopColor="#b47b2b" />
+            <stop offset="100%" stopColor="#45270b" />
+          </radialGradient>
+          <radialGradient id="k404DialFace" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor={isBroken ? '#fef9e7' : '#e7dcc5'} />
+            <stop offset="76%" stopColor="#cbb894" />
+            <stop offset="100%" stopColor="#7a5c3a" />
+          </radialGradient>
+          <radialGradient id="k404CrimsonStain" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#991b1b" stopOpacity={isBroken ? '0.08' : '0.48'} />
+            <stop offset="70%" stopColor="#7f1d1d" stopOpacity={isBroken ? '0.02' : '0.2'} />
+            <stop offset="100%" stopColor="#7f1d1d" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Pocket Watch Bow & Winder Crown */}
+        <circle cx="130" cy="20" r="14" fill="none" stroke="#d99a2e" strokeWidth="4.5" />
+        <rect x="118" y="30" width="24" height="14" rx="4" fill="#925e1e" stroke="#fde68a" strokeWidth="1.4" />
+        <rect x="123" y="42" width="14" height="10" fill="#784915" />
+
+        {/* Outer Brass Case */}
+        <circle cx="130" cy="150" r="112" fill="url(#k404BrassBezel)" stroke="#fde68a" strokeWidth="2" />
+        <circle cx="130" cy="150" r="102" fill="#23160c" stroke="#925e1e" strokeWidth="2" />
+        <circle cx="130" cy="150" r="95" fill="url(#k404DialFace)" stroke="#5c3d1e" strokeWidth="1.8" />
+
+        {/* Eerie Crimson Blood-Stain around XII - I */}
+        <circle cx="152" cy="82" r="40" fill="url(#k404CrimsonStain)" />
+
+        {/* Minute Track & Sub-Ticks */}
+        {Array.from({ length: 60 }).map((_, i) => {
+          const rad = ((i * 6 - 90) * Math.PI) / 180;
+          const major = i % 5 === 0;
+          const r1 = major ? 85 : 89;
+          const r2 = 93;
+          return (
+            <line
+              key={i}
+              x1={130 + r1 * Math.cos(rad)}
+              y1={150 + r1 * Math.sin(rad)}
+              x2={130 + r2 * Math.cos(rad)}
+              y2={150 + r2 * Math.sin(rad)}
+              stroke={i <= 4 || i >= 55 ? '#991b1b' : '#4a321a'}
+              strokeWidth={major ? 2 : 0.9}
+            />
+          );
+        })}
+
+        {/* Roman Numerals (XII & I red-stained) */}
+        {['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].map((num, i) => {
+          const rad = ((i * 30 - 90) * Math.PI) / 180;
+          const isStained = i === 0 || i === 1 || i === 11;
+          return (
+            <text
+              key={num}
+              x={130 + 72 * Math.cos(rad)}
+              y={154 + 72 * Math.sin(rad)}
+              textAnchor="middle"
+              fill={isStained && !isBroken ? '#991b1b' : '#2b1b0e'}
+              fontSize={i % 3 === 0 ? '13' : '9.5'}
+              fontWeight="bold"
+              fontFamily="serif"
+            >
+              {num}
+            </text>
+          );
+        })}
+
+        {/* Exposed Railway Escapement Gear Cutout */}
+        <circle cx="130" cy="186" r="21" fill="#1c120a" stroke="#b47b2b" strokeWidth="1.5" />
+        <circle
+          cx="130"
+          cy="186"
+          r="14"
+          fill="none"
+          stroke={isBroken ? '#fde047' : '#d97706'}
+          strokeWidth="3.8"
+          strokeDasharray="4 3"
+          transform={`rotate(${-rewindProgress * 28} 130 186)`}
+        />
+        <text x="130" y="132" textAnchor="middle" fill="#5c3d1e" fontSize="8.5" fontWeight="bold" letterSpacing="1.5">
+          K404 RAILWAY
+        </text>
+
+        {/* Counterclockwise Rewind Target Guide Arc (23:55 = 330° to 00:04 = 24°) */}
+        <path
+          d={describeArc(130, 150, 56, 330, 24)}
+          fill="none"
+          stroke={isBroken ? '#34d399' : '#dc2626'}
+          strokeWidth="4.5"
+          strokeDasharray="5 4"
+          opacity="0.65"
+        />
+
+        {/* 3 Golden Escapement Pins along the Rewind Arc */}
+        {K404_WATCH_PINS.map((pin) => {
+          const locked = rewindProgress >= pin.threshold;
+          const rad = ((pin.angleDeg - 90) * Math.PI) / 180;
+          const px = 130 + 56 * Math.cos(rad);
+          const py = 150 + 56 * Math.sin(rad);
+          return (
+            <g key={pin.id}>
+              {locked && <circle cx={px} cy={py} r="10" fill="#fbbf24" opacity="0.32" />}
+              <circle
+                cx={px}
+                cy={py}
+                r={locked ? 6 : 4.8}
+                fill={locked ? '#fde047' : '#3f1d1d'}
+                stroke={locked ? '#ffffff' : '#f59e0b'}
+                strokeWidth="1.8"
+              />
+            </g>
+          );
+        })}
+
+        {/* Hour Hand */}
+        <g transform={`rotate(${hourHandDeg} 130 150)`}>
+          <line x1="130" y1="158" x2="130" y2="104" stroke="#26160a" strokeWidth="5.2" strokeLinecap="round" />
+        </g>
+
+        {/* Draggable Brass Minute Hand */}
+        <g transform={`rotate(${minuteHandDeg} 130 150)`}>
+          <line x1="130" y1="162" x2="130" y2="68" stroke="#92400e" strokeWidth="4.2" strokeLinecap="round" />
+          <line x1="130" y1="156" x2="130" y2="74" stroke="#fbbf24" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="130" cy="76" r="7" fill="#fde047" stroke="#78350f" strokeWidth="2" />
+        </g>
+        <circle cx="130" cy="150" r="6.5" fill="#d97706" stroke="#23160c" strokeWidth="1.6" />
+
+        {/* Eerie Loop Static Glitch Bars near 00:00 */}
+        {staticActive && (
+          <g opacity="0.55">
+            <rect x="44" y={102 + staticPhase * 24} width="172" height="3.5" fill="#ef4444" />
+            <rect x="58" y={182 - staticPhase * 18} width="144" height="2.2" fill="#fca5a5" />
+            <rect x="74" y={128 + staticPhase * 11} width="110" height="2" fill="#fef08a" opacity="0.6" />
+          </g>
+        )}
+      </svg>
+
+      {/* Live Watch Digital Readout + Tactile Hold Button */}
+      <div className="flex items-center justify-center gap-3 flex-wrap">
+        <div
+          className={`px-3.5 py-1.5 rounded-xl border font-mono text-sm font-bold flex items-center gap-1.5 ${
+            isBroken
+              ? 'bg-emerald-950/60 border-emerald-400/60 text-emerald-200'
+              : 'bg-slate-950/80 border-red-500/45 text-red-200'
+          }`}
+        >
+          <Clock className="w-3.5 h-3.5" />
+          {displayTime}
+          <span className="text-[10px] opacity-75 ml-1">({lockedCount}/3 销)</span>
+        </div>
+
+        {!isBroken && (
+          <button
+            type="button"
+            onPointerDown={startHoldRewind}
+            onPointerUp={stopHoldRewind}
+            onPointerLeave={stopHoldRewind}
+            onPointerCancel={stopHoldRewind}
+            className="px-4 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/55 text-amber-100 text-xs font-semibold flex items-center gap-1.5 active:scale-95 select-none touch-none"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            按住逆时针倒拨
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 12. k404_locomotive_breaker — K404 验票穿孔 + 机车黄金推进闸
+// ============================================================================
+
+const K404_TICKET_HOLES = [
+  { id: 0, code: '04', x: 92, y: 122 },
+  { id: 1, code: '23', x: 180, y: 122 },
+  { id: 2, code: '00', x: 268, y: 122 },
+];
+
+export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const [stage, setStage] = useState<1 | 2>(1);
+  // Stage 1: Ticket Puncher
+  const [puncherX, setPuncherX] = useState(136);
+  const [draggingPuncher, setDraggingPuncher] = useState(false);
+  const [punched, setPunched] = useState<boolean[]>([false, false, false]);
+  const [jawClosed, setJawClosed] = useState(false);
+
+  // Stage 2: Locomotive Throttle Lever (0..100)
+  const [throttle, setThrottle] = useState(0);
+  const [draggingThrottle, setDraggingThrottle] = useState(false);
+
+  const ticketSvgRef = useRef<SVGSVGElement | null>(null);
+  const leverSvgRef = useRef<SVGSVGElement | null>(null);
+  const lastNotchRef = useRef(0);
+  const completedRef = useRef(false);
+
+  const alignedIdx = K404_TICKET_HOLES.findIndex(
+    (h, idx) => !punched[idx] && Math.abs(puncherX - h.x) <= 22
+  );
+  const punchedCount = punched.filter(Boolean).length;
+
+  const triggerPunch = useCallback(
+    (forceIdx?: number) => {
+      if (stage !== 1) return;
+      const targetIdx = forceIdx !== undefined ? forceIdx : alignedIdx;
+      setJawClosed(true);
+      window.setTimeout(() => setJawClosed(false), 180);
+
+      if (targetIdx >= 0 && !punched[targetIdx]) {
+        minigameAudio.playPunchSnap();
+        const next = [...punched];
+        next[targetIdx] = true;
+        setPunched(next);
+        setPuncherX(K404_TICKET_HOLES[targetIdx].x);
+        if (next.every(Boolean)) {
+          soundEngine.playDoorOpen();
+          window.setTimeout(() => setStage(2), 540);
+        }
+      } else {
+        minigameAudio.playRatchet(0.7);
+      }
+    },
+    [stage, alignedIdx, punched]
+  );
+
+  const updatePuncherFromEvent = (e: React.PointerEvent<SVGSVGElement>) => {
+    const svg = ticketSvgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const x = clamp(((e.clientX - rect.left) / rect.width) * 360, 56, 304);
+    setPuncherX(x);
+  };
+
+  const applyThrottle = useCallback(
+    (nextVal: number) => {
+      if (completedRef.current) return;
+      const clamped = clamp(nextVal, 0, 100);
+      setThrottle(clamped);
+      const notch = Math.floor(clamped / 10);
+      if (notch !== lastNotchRef.current) {
+        lastNotchRef.current = notch;
+        minigameAudio.playRatchet(0.85 + notch * 0.055);
+      }
+      if (clamped >= 98) {
+        completedRef.current = true;
+        setThrottle(100);
+        minigameAudio.playFoghorn(true);
+        soundEngine.playSecretUnlock();
+        window.setTimeout(() => onSuccess(), 450);
+      }
+    },
+    [onSuccess]
+  );
+
+  const updateThrottleFromEvent = (e: React.PointerEvent<SVGSVGElement>) => {
+    const svg = leverSvgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const svgY = ((e.clientY - rect.top) / rect.height) * 215;
+    // Track bottom y = 178 (0%) -> top y = 36 (100%)
+    const pct = ((178 - svgY) / (178 - 36)) * 100;
+    applyThrottle(pct);
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-3 w-full">
+      {/* 2-Stage Stepper */}
+      <div className="flex items-center gap-2 text-xs">
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            stage === 2
+              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+              : 'bg-amber-500/25 border-amber-300/60 text-amber-100 font-medium'
+          }`}
+        >
+          1. 验票星码穿孔 ({punchedCount}/3)
+        </span>
+        <span className="text-slate-500">→</span>
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            stage === 2
+              ? 'bg-amber-500/25 border-amber-300/60 text-amber-100 font-medium'
+              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+          }`}
+        >
+          2. 黄金推进闸冲破黑雾
+        </span>
+      </div>
+
+      {stage === 1 ? (
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          <div className="text-xs text-amber-200/95 text-center">
+            {punchedCount >= 3
+              ? '星码票证核验完成！正在步入 K404 蒸汽机车驾驶室……'
+              : alignedIdx >= 0
+              ? `已对准星码「${K404_TICKET_HOLES[alignedIdx].code}」，点击下方压合验票钳穿孔！`
+              : '左右拖动黄铜验票钳对准发光星码（04 / 23 / 00），或轻点星码定位'}
+          </div>
+
+          <svg
+            ref={ticketSvgRef}
+            viewBox="0 0 360 194"
+            className="w-full max-w-[400px] rounded-xl border-2 border-amber-500/40 bg-[#17110d] touch-none select-none cursor-ew-resize"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setDraggingPuncher(true);
+              updatePuncherFromEvent(e);
+            }}
+            onPointerMove={(e) => {
+              if (!draggingPuncher) return;
+              updatePuncherFromEvent(e);
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingPuncher(false);
+            }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingPuncher(false);
+            }}
+          >
+            {/* Vintage Hardboard Railway Ticket */}
+            <rect x="24" y="16" width="312" height="126" rx="8" fill="#efe2c4" stroke="#92400e" strokeWidth="2.4" />
+            <rect x="32" y="24" width="296" height="110" rx="4" fill="none" stroke="#991b1b" strokeWidth="1.2" strokeDasharray="4 3" />
+            {/* Ticket Side Notches */}
+            <circle cx="24" cy="79" r="10" fill="#17110d" />
+            <circle cx="336" cy="79" r="10" fill="#17110d" />
+
+            {/* Ticket Header Text */}
+            <rect x="42" y="32" width="276" height="24" rx="3" fill="#7f1d1d" />
+            <text x="180" y="48" textAnchor="middle" fill="#fef3c7" fontSize="11.5" fontWeight="bold" letterSpacing="2">
+              K404 午夜专列 · 特等归途客票
+            </text>
+            <text x="48" y="74" fill="#451a03" fontSize="9.5" fontWeight="bold">
+              发站：黑雾站台 ──▶ 终站：破晓黎明
+            </text>
+            <text x="312" y="74" textAnchor="end" fill="#991b1b" fontSize="9.5" fontFamily="monospace" fontWeight="bold">
+              NO. 042300
+            </text>
+            <line x1="42" y1="86" x2="318" y2="86" stroke="#b45309" strokeWidth="1" strokeDasharray="3 3" />
+            <text x="180" y="100" textAnchor="middle" fill="#78350f" fontSize="8.5">
+              验票星码穿孔区（依次对准 04 · 23 · 00）
+            </text>
+
+            {/* 3 Glowing Star-Code Target Holes */}
+            {K404_TICKET_HOLES.map((hole, idx) => {
+              const isDone = punched[idx];
+              const isAligned = !isDone && Math.abs(puncherX - hole.x) <= 22;
+              return (
+                <g
+                  key={hole.id}
+                  className="cursor-pointer"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setPuncherX(hole.x);
+                    if (!isDone && Math.abs(puncherX - hole.x) <= 24) {
+                      triggerPunch(idx);
+                    }
+                  }}
+                >
+                  {!isDone && (
+                    <circle
+                      cx={hole.x}
+                      cy={hole.y}
+                      r={isAligned ? 20 : 16}
+                      fill={isAligned ? '#fbbf24' : '#f59e0b'}
+                      opacity={isAligned ? 0.34 : 0.16}
+                      className="animate-pulse"
+                    />
+                  )}
+                  <circle
+                    cx={hole.x}
+                    cy={hole.y}
+                    r="13"
+                    fill={isDone ? '#17110d' : isAligned ? '#fef08a' : '#fef3c7'}
+                    stroke={isDone ? '#fbbf24' : isAligned ? '#d97706' : '#991b1b'}
+                    strokeWidth={isAligned ? 2.6 : 1.6}
+                  />
+                  {isDone ? (
+                    <polygon
+                      points={`${hole.x},${hole.y - 8} ${hole.x + 2.4},${hole.y - 2.4} ${hole.x + 8},${hole.y - 2.4} ${hole.x + 3.4},${hole.y + 1.5} ${hole.x + 5},${hole.y + 7.5} ${hole.x},${hole.y + 3.8} ${hole.x - 5},${hole.y + 7.5} ${hole.x - 3.4},${hole.y + 1.5} ${hole.x - 8},${hole.y - 2.4} ${hole.x - 2.4},${hole.y - 2.4}`}
+                      fill="#fde047"
+                    />
+                  ) : (
+                    <text
+                      x={hole.x}
+                      y={hole.y + 4}
+                      textAnchor="middle"
+                      fill="#7f1d1d"
+                      fontSize="11"
+                      fontFamily="monospace"
+                      fontWeight="bold"
+                    >
+                      {hole.code}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Sliding Rail */}
+            <rect x="44" y="164" width="272" height="8" rx="4" fill="#291d14" stroke="#78562b" strokeWidth="1.2" />
+
+            {/* Sliding Brass Ticket Puncher */}
+            <g transform={`translate(${puncherX}, ${jawClosed ? 136 : 148})`}>
+              {/* Sight Line */}
+              <line
+                x1="0"
+                y1="-30"
+                x2="0"
+                y2="-12"
+                stroke={alignedIdx >= 0 ? '#fde047' : '#f59e0b'}
+                strokeWidth="2"
+                strokeDasharray="3 2"
+              />
+              {/* Brass Jaws */}
+              <path
+                d="M -14 8 L -11 -16 L -4 -16 L -4 -6 L 4 -6 L 4 -16 L 11 -16 L 14 8 Z"
+                fill="#b47b2b"
+                stroke="#fde68a"
+                strokeWidth="1.6"
+              />
+              {/* Handle Grip */}
+              <rect x="-20" y="6" width="40" height="24" rx="7" fill="#78350f" stroke="#fbbf24" strokeWidth="2" />
+              <circle cx="0" cy="18" r="5" fill={alignedIdx >= 0 ? '#34d399' : '#fde047'} />
+            </g>
+          </svg>
+
+          <button
+            type="button"
+            onClick={() => triggerPunch()}
+            className={`px-5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 ${
+              alignedIdx >= 0
+                ? 'bg-amber-500/35 border-amber-300 text-amber-50 shadow-lg'
+                : 'bg-slate-900/75 border-amber-500/35 text-amber-200/80 hover:bg-amber-950/50'
+            }`}
+          >
+            {alignedIdx >= 0
+              ? `✦ 压合验票钳 · 穿孔「${K404_TICKET_HOLES[alignedIdx].code}」`
+              : '请先将验票钳拖至星码正下方'}
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          <div className="text-xs text-amber-200 text-center">
+            {throttle >= 100
+              ? '黄金推进闸满载轰鸣！K404 冲破午夜黑雾驶向黎明！'
+              : `按住右侧黄金推进闸向上推满至 100%（当前推力：${Math.round(throttle)}%）`}
+          </div>
+
+          <svg
+            ref={leverSvgRef}
+            viewBox="0 0 360 215"
+            className="w-full max-w-[400px] rounded-xl border-2 border-amber-500/45 bg-[#15110e] touch-none select-none cursor-ns-resize"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setDraggingThrottle(true);
+              updateThrottleFromEvent(e);
+            }}
+            onPointerMove={(e) => {
+              if (!draggingThrottle) return;
+              updateThrottleFromEvent(e);
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingThrottle(false);
+            }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingThrottle(false);
+            }}
+          >
+            <defs>
+              <linearGradient id="k404DawnSky" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor={throttle > 60 ? '#f59e0b' : '#1e1b2e'} />
+                <stop offset="100%" stopColor={throttle > 35 ? '#7c2d12' : '#09090b'} />
+              </linearGradient>
+            </defs>
+
+            {/* Left Cab Windshield: Black Mist -> Golden Dawn */}
+            <rect x="18" y="18" width="188" height="108" rx="10" fill="url(#k404DawnSky)" stroke="#925e1e" strokeWidth="2.5" />
+            {/* Dawn Sunburst Rays */}
+            <circle cx="112" cy="84" r={12 + throttle * 0.32} fill="#fde047" opacity={0.14 + throttle * 0.007} />
+            {/* Railway Tracks Perspectival */}
+            <line x1="92" y1="84" x2="48" y2="124" stroke="#cbd5e1" strokeWidth="2.5" opacity="0.65" />
+            <line x1="132" y1="84" x2="176" y2="124" stroke="#cbd5e1" strokeWidth="2.5" opacity="0.65" />
+            {/* Parting Black Mist Clouds */}
+            <ellipse cx={64 - throttle * 0.45} cy="68" rx="52" ry="34" fill="#09090b" opacity={clamp(0.88 - throttle * 0.0085, 0, 0.9)} />
+            <ellipse cx={160 + throttle * 0.45} cy="64" rx="54" ry="36" fill="#09090b" opacity={clamp(0.88 - throttle * 0.0085, 0, 0.9)} />
+            <text x="112" y="36" textAnchor="middle" fill="#fef3c7" fontSize="10" fontWeight="bold">
+              {throttle >= 95 ? '破晓出雾 · 全速突围！' : '前方黑雾浓度：' + Math.max(0, Math.round(100 - throttle)) + '%'}
+            </text>
+
+            {/* Steam Pressure Brass Gauge */}
+            <g transform="translate(112, 168)">
+              <rect x="-92" y="-30" width="184" height="58" rx="8" fill="#1e1712" stroke="#78562b" strokeWidth="1.8" />
+              <circle cx="-46" cy="0" r="22" fill="#0f0c09" stroke="#d99a2e" strokeWidth="2" />
+              <path d="M -62 8 A 18 18 0 0 1 -30 8" fill="none" stroke="#64748b" strokeWidth="3" />
+              <path d="M -38 -12 A 18 18 0 0 1 -30 8" fill="none" stroke="#fbbf24" strokeWidth="3.5" />
+              <g transform={`rotate(${-60 + throttle * 1.2} -46 4)`}>
+                <line x1="-46" y1="4" x2="-46" y2="-14" stroke="#ef4444" strokeWidth="2.2" />
+                <circle cx="-46" cy="4" r="3" fill="#fde68a" />
+              </g>
+              <text x="26" y="-8" textAnchor="middle" fill="#fde68a" fontSize="9.5" fontWeight="bold">
+                锅炉蒸汽推力
+              </text>
+              <text x="26" y="14" textAnchor="middle" fill={throttle >= 85 ? '#34d399' : '#fbbf24'} fontSize="18" fontFamily="monospace" fontWeight="bold">
+                {Math.round(throttle)}%
+              </text>
+            </g>
+
+            {/* Right Riveted Throttle Quadrant */}
+            <rect x="226" y="18" width="114" height="180" rx="12" fill="#231a13" stroke="#b47b2b" strokeWidth="2.5" />
+            {/* Corner Rivets */}
+            {[
+              [236, 28],
+              [330, 28],
+              [236, 188],
+              [330, 188],
+            ].map(([rx, ry], idx) => (
+              <circle key={idx} cx={rx} cy={ry} r="3" fill="#d99a2e" />
+            ))}
+
+            {/* Track Slot */}
+            <rect x="275" y="34" width="16" height="146" rx="8" fill="#0c0907" stroke="#78562b" strokeWidth="1.5" />
+            {/* Glowing Golden Fill inside Slot */}
+            {(() => {
+              const handleY = 178 - (throttle / 100) * 142;
+              return (
+                <>
+                  <rect
+                    x="278"
+                    y={handleY}
+                    width="10"
+                    height={Math.max(0, 178 - handleY)}
+                    rx="5"
+                    fill="#f59e0b"
+                    opacity="0.8"
+                  />
+                  {/* Scale Labels */}
+                  <text x="252" y="42" textAnchor="middle" fill="#fde047" fontSize="9" fontFamily="monospace" fontWeight="bold">
+                    100%
+                  </text>
+                  <text x="252" y="110" textAnchor="middle" fill="#cbd5e1" fontSize="8.5" fontFamily="monospace">
+                    50%
+                  </text>
+                  <text x="252" y="180" textAnchor="middle" fill="#94a3b8" fontSize="8.5" fontFamily="monospace">
+                    0%
+                  </text>
+
+                  {/* Heavy Brass T-Handle Lever */}
+                  <g transform={`translate(283, ${handleY})`}>
+                    <rect x="-36" y="-11" width="72" height="22" rx="8" fill="#d97706" stroke="#fef08a" strokeWidth="2.4" />
+                    <line x1="-24" y1="-4" x2="24" y2="-4" stroke="#fef3c7" strokeWidth="1.5" opacity="0.7" />
+                    <line x1="-24" y1="4" x2="24" y2="4" stroke="#78350f" strokeWidth="1.5" />
+                    <text x="0" y="3" textAnchor="middle" fill="#231407" fontSize="8.5" fontWeight="bold">
+                      ▲ 推进
+                    </text>
+                  </g>
+                </>
+              );
+            })()}
+          </svg>
+
+          {throttle < 100 && (
+            <button
+              type="button"
+              onClick={() => applyThrottle(throttle + 26)}
+              className="px-4 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-xs font-semibold active:scale-95"
+            >
+              ▲ 推动黄金推进闸 (+25%)
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================================
+// 13. gaokao_omr_decrypt — 高考答题卡紫外线核对 + 抹除换分伪符
+// ============================================================================
+
+const OMR_SMUDGES = [
+  { id: 'math', x: 94, y: 122, label: '数学压轴', detail: '导数大题 · 紫墨篡改' },
+  { id: 'science', x: 256, y: 98, label: '理综大题', detail: '电磁压轴 · 覆写暗痕' },
+  { id: 'chinese', x: 204, y: 174, label: '语文作文', detail: '作文评栏 · 换分暗印' },
+] as const;
+
+export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const [stage, setStage] = useState<1 | 2>(1);
+  // Stage 1: UV Scanner Lens
+  const [lens, setLens] = useState({ x: 74, y: 66 });
+  const [draggingLens, setDraggingLens] = useState(false);
+  const [foundIds, setFoundIds] = useState<string[]>([]);
+
+  // Stage 2: Scrub off the violet swap-pact seal (100 -> 0)
+  const [sealHp, setSealHp] = useState(100);
+  const [scrubbing, setScrubbing] = useState(false);
+  const [sparks, setSparks] = useState<Array<{ id: number; x: number; y: number }>>([]);
+
+  const omrSvgRef = useRef<SVGSVGElement | null>(null);
+  const sealSvgRef = useRef<SVGSVGElement | null>(null);
+  const lastScrubPtRef = useRef<{ x: number; y: number } | null>(null);
+  const sparkIdRef = useRef(0);
+  const foundRef = useRef<string[]>([]);
+  const sealHpRef = useRef(100);
+  const completedRef = useRef(false);
+
+  foundRef.current = foundIds;
+  sealHpRef.current = sealHp;
+
+  const inspectAt = useCallback((x: number, y: number) => {
+    setLens({ x, y });
+    const newlyFound: string[] = [];
+    for (const s of OMR_SMUDGES) {
+      if (!foundRef.current.includes(s.id) && Math.hypot(x - s.x, y - s.y) <= 38) {
+        newlyFound.push(s.id);
+      }
+    }
+    if (newlyFound.length > 0) {
+      const merged = [...foundRef.current, ...newlyFound];
+      foundRef.current = merged;
+      setFoundIds(merged);
+      minigameAudio.playSonarPing(merged.length / 3);
+      if (merged.length >= OMR_SMUDGES.length) {
+        soundEngine.playDoorOpen();
+        window.setTimeout(() => setStage(2), 620);
+      }
+    }
+  }, []);
+
+  const toSvgCoords = (e: React.PointerEvent<SVGSVGElement>, svg: SVGSVGElement | null) => {
+    if (!svg) return { x: 180, y: 115 };
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: clamp(((e.clientX - rect.left) / rect.width) * 360, 14, 346),
+      y: clamp(((e.clientY - rect.top) / rect.height) * 230, 14, 216),
+    };
+  };
+
+  const applyScrubDamage = useCallback(
+    (amount: number, fx?: number, fy?: number) => {
+      if (completedRef.current) return;
+      const next = clamp(sealHpRef.current - amount, 0, 100);
+      sealHpRef.current = next;
+      setSealHp(next);
+
+      if (fx !== undefined && fy !== undefined) {
+        const sid = ++sparkIdRef.current;
+        setSparks((prev) => [...prev.slice(-8), { id: sid, x: fx, y: fy }]);
+      }
+
+      if (Math.floor(next / 12) !== Math.floor((next + amount) / 12)) {
+        minigameAudio.playSpark();
+      }
+
+      if (next <= 0) {
+        completedRef.current = true;
+        minigameAudio.playShatterChime();
+        soundEngine.playSecretUnlock();
+        window.setTimeout(() => onSuccess(), 500);
+      }
+    },
+    [onSuccess]
+  );
+
+  return (
+    <div className="flex flex-col items-center gap-3 w-full">
+      {/* 2-Stage Pills */}
+      <div className="flex items-center gap-2 text-xs">
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            stage === 2
+              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+              : 'bg-violet-500/25 border-violet-300/60 text-violet-100 font-medium'
+          }`}
+        >
+          1. 紫外扫描三处篡改 ({foundIds.length}/3)
+        </span>
+        <span className="text-slate-500">→</span>
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            stage === 2
+              ? 'bg-fuchsia-500/25 border-fuchsia-300/60 text-fuchsia-100 font-medium'
+              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+          }`}
+        >
+          2. 擦拭击碎换分伪符
+        </span>
+      </div>
+
+      {stage === 1 ? (
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          <div className="flex items-center justify-center flex-wrap gap-1.5 text-[11px]">
+            {OMR_SMUDGES.map((s) => {
+              const found = foundIds.includes(s.id);
+              return (
+                <span
+                  key={s.id}
+                  className={`px-2.5 py-0.5 rounded-full border ${
+                    found
+                      ? 'bg-violet-500/30 border-violet-300 text-violet-100 font-semibold'
+                      : 'bg-slate-900/70 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  {found ? '✓ ' : '○ '}
+                  {s.label}
+                </span>
+              );
+            })}
+          </div>
+
+          <div className="text-xs text-violet-200/90 flex items-center gap-1.5 text-center">
+            <Eye className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+            {foundIds.length >= 3
+              ? '三处紫墨篡改全数锁定！中央「换分契印」正在显形……'
+              : '拖动蓝紫紫外扫描镜扫过 723 分原卷，找出三处紫墨篡改痕迹'}
+          </div>
+
+          <svg
+            ref={omrSvgRef}
+            viewBox="0 0 360 230"
+            className="w-full max-w-[404px] rounded-xl border-2 border-violet-400/45 bg-[#12101f] touch-none select-none cursor-crosshair"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setDraggingLens(true);
+              const pt = toSvgCoords(e, omrSvgRef.current);
+              inspectAt(pt.x, pt.y);
+            }}
+            onPointerMove={(e) => {
+              if (!draggingLens) return;
+              const pt = toSvgCoords(e, omrSvgRef.current);
+              inspectAt(pt.x, pt.y);
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingLens(false);
+            }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingLens(false);
+            }}
+          >
+            <defs>
+              <clipPath id="gaokaoUvLensClip">
+                <circle cx={lens.x} cy={lens.y} r="48" />
+              </clipPath>
+              <radialGradient id="gaokaoUvBeam" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.34" />
+                <stop offset="72%" stopColor="#4f46e5" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#312e81" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+
+            {/* Realistic Gaokao OMR Answer Sheet */}
+            <rect x="14" y="12" width="332" height="206" rx="6" fill="#f3ede0" stroke="#94a3b8" strokeWidth="1.5" />
+            <rect x="24" y="20" width="312" height="24" rx="2" fill="#e2e8f0" stroke="#64748b" strokeWidth="0.9" />
+            <text x="180" y="36" textAnchor="middle" fill="#1e293b" fontSize="11" fontWeight="bold" letterSpacing="1.2">
+              全国统一高考标准答题卡 · 723分原卷复核
+            </text>
+
+            {/* Printed Barcode & OMR Bubble Grid */}
+            <g opacity="0.65">
+              {[28, 33, 36, 40, 46, 49, 55, 60, 63, 68].map((bx, i) => (
+                <rect key={bx} x={bx} y="52" width={i % 2 === 0 ? 2.5 : 1.5} height="16" fill="#334155" />
+              ))}
+              {Array.from({ length: 4 }).map((_, row) =>
+                Array.from({ length: 6 }).map((__, col) => (
+                  <rect
+                    key={`${row}-${col}`}
+                    x={30 + col * 14}
+                    y={78 + row * 8}
+                    width="8"
+                    height="4.5"
+                    rx="1"
+                    fill={(row + col) % 3 === 0 ? '#1e293b' : 'none'}
+                    stroke="#64748b"
+                    strokeWidth="0.7"
+                  />
+                ))
+              )}
+            </g>
+
+            {/* 3 Answer Section Boxes */}
+            <rect x="28" y="114" width="134" height="88" rx="4" fill="#faf7f0" stroke="#cbd5e1" strokeWidth="1" />
+            <text x="36" y="128" fill="#475569" fontSize="8.5" fontWeight="bold">
+              二、数学压轴导数题 (14分)
+            </text>
+            <line x1="36" y1="142" x2="152" y2="142" stroke="#cbd5e1" strokeWidth="0.8" />
+            <line x1="36" y1="158" x2="152" y2="158" stroke="#cbd5e1" strokeWidth="0.8" />
+            <line x1="36" y1="174" x2="152" y2="174" stroke="#cbd5e1" strokeWidth="0.8" />
+
+            <rect x="174" y="54" width="154" height="74" rx="4" fill="#faf7f0" stroke="#cbd5e1" strokeWidth="1" />
+            <text x="182" y="68" fill="#475569" fontSize="8.5" fontWeight="bold">
+              三、理综电磁压轴大题 (18分)
+            </text>
+            <line x1="182" y1="84" x2="318" y2="84" stroke="#cbd5e1" strokeWidth="0.8" />
+            <line x1="182" y1="100" x2="318" y2="100" stroke="#cbd5e1" strokeWidth="0.8" />
+
+            <rect x="174" y="138" width="154" height="64" rx="4" fill="#faf7f0" stroke="#cbd5e1" strokeWidth="1" />
+            <text x="182" y="152" fill="#475569" fontSize="8.5" fontWeight="bold">
+              四、语文作文评阅栏 (60分)
+            </text>
+            <line x1="182" y1="168" x2="318" y2="168" stroke="#cbd5e1" strokeWidth="0.8" />
+            <line x1="182" y1="184" x2="318" y2="184" stroke="#cbd5e1" strokeWidth="0.8" />
+
+            {/* Subtle bare-eye smudge hints (barely visible before UV) */}
+            {OMR_SMUDGES.map((s) => {
+              const found = foundIds.includes(s.id);
+              return (
+                <g key={`base-${s.id}`}>
+                  <ellipse
+                    cx={s.x}
+                    cy={s.y}
+                    rx="22"
+                    ry="13"
+                    fill={found ? '#7c3aed' : '#94a3b8'}
+                    opacity={found ? 0.28 : 0.14}
+                  />
+                  {found && (
+                    <>
+                      <circle cx={s.x} cy={s.y} r="17" fill="none" stroke="#7c3aed" strokeWidth="2" strokeDasharray="4 2" />
+                      <text x={s.x} y={s.y + 3} textAnchor="middle" fill="#5b21b6" fontSize="9.5" fontWeight="bold">
+                        ✓ {s.label}
+                      </text>
+                    </>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* UV-Revealed Violet Tampered Ink Layer (only visible inside the UV Lens!) */}
+            <g clipPath="url(#gaokaoUvLensClip)">
+              <rect x="14" y="12" width="332" height="206" fill="#1e1136" opacity="0.72" />
+              {OMR_SMUDGES.map((s) => (
+                <g key={`uv-${s.id}`}>
+                  <ellipse cx={s.x} cy={s.y} rx="28" ry="16" fill="#c084fc" opacity="0.45" />
+                  <ellipse cx={s.x} cy={s.y} rx="18" ry="10" fill="#a855f7" opacity="0.78" />
+                  <text x={s.x} y={s.y - 1} textAnchor="middle" fill="#faf5ff" fontSize="9.5" fontWeight="bold">
+                    {s.label}
+                  </text>
+                  <text x={s.x} y={s.y + 11} textAnchor="middle" fill="#e9d5ff" fontSize="7.5">
+                    {s.detail}
+                  </text>
+                </g>
+              ))}
+            </g>
+
+            {/* UV Scanner Lens Frame */}
+            <circle cx={lens.x} cy={lens.y} r="48" fill="url(#gaokaoUvBeam)" stroke="#a78bfa" strokeWidth="2.8" />
+            <circle cx={lens.x} cy={lens.y} r="42" fill="none" stroke="#c4b5fd" strokeWidth="1" strokeDasharray="5 4" />
+            <line x1={lens.x - 10} y1={lens.y} x2={lens.x + 10} y2={lens.y} stroke="#ddd6fe" strokeWidth="1.2" />
+            <line x1={lens.x} y1={lens.y - 10} x2={lens.x} y2={lens.y + 10} stroke="#ddd6fe" strokeWidth="1.2" />
+          </svg>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          <div className="text-xs text-fuchsia-200 text-center">
+            {sealHp <= 0
+              ? '换分伪符彻底碎裂！723 分原卷实考真相重见天日！'
+              : `在中央发光紫符上快速来回滑动擦拭，将其击碎（伪符残余：${Math.round(sealHp)}%）`}
+          </div>
+
+          <svg
+            ref={sealSvgRef}
+            viewBox="0 0 360 230"
+            className="w-full max-w-[404px] rounded-xl border-2 border-fuchsia-400/50 bg-[#141022] touch-none select-none cursor-grab active:cursor-grabbing"
+            onPointerDown={(e) => {
+              if (completedRef.current) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setScrubbing(true);
+              const pt = toSvgCoords(e, sealSvgRef.current);
+              lastScrubPtRef.current = pt;
+              if (Math.hypot(pt.x - 180, pt.y - 115) <= 95) {
+                applyScrubDamage(5, pt.x, pt.y);
+              }
+            }}
+            onPointerMove={(e) => {
+              if (!scrubbing || completedRef.current) return;
+              const pt = toSvgCoords(e, sealSvgRef.current);
+              const last = lastScrubPtRef.current;
+              if (last) {
+                const stepDist = Math.hypot(pt.x - last.x, pt.y - last.y);
+                if (stepDist >= 10 && Math.hypot(pt.x - 180, pt.y - 115) <= 95) {
+                  lastScrubPtRef.current = pt;
+                  applyScrubDamage(clamp(stepDist * 0.16, 2.2, 6.5), pt.x, pt.y);
+                }
+              }
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setScrubbing(false);
+              lastScrubPtRef.current = null;
+            }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setScrubbing(false);
+              lastScrubPtRef.current = null;
+            }}
+          >
+            {/* Underlying Authentic 723 Answer Sheet */}
+            <rect x="20" y="14" width="320" height="202" rx="8" fill="#f5efe2" stroke="#cbd5e1" strokeWidth="1.8" />
+            <text x="180" y="42" textAnchor="middle" fill="#1e293b" fontSize="12" fontWeight="bold">
+              全国统一高考原卷档案 · 原始实考成绩
+            </text>
+            <text x="180" y="114" textAnchor="middle" fill="#b91c1c" fontSize="42" fontWeight="bold" fontFamily="monospace">
+              723 分
+            </text>
+            <text x="180" y="142" textAnchor="middle" fill="#475569" fontSize="10.5">
+              数学 149 · 语文 138 · 英语 147 · 理综 289
+            </text>
+
+            {/* Verified Stamp once shattered */}
+            {sealHp <= 0 && (
+              <g transform="translate(268, 174) rotate(-14)">
+                <rect x="-46" y="-16" width="92" height="32" rx="4" fill="none" stroke="#dc2626" strokeWidth="2.5" />
+                <text x="0" y="4" textAnchor="middle" fill="#dc2626" fontSize="11" fontWeight="bold">
+                  原卷核验无误
+                </text>
+              </g>
+            )}
+
+            {/* Violet Swap-Pact Seal Overlay */}
+            {sealHp > 0 && (
+              <g opacity={clamp(0.25 + (sealHp / 100) * 0.75, 0.25, 1)}>
+                <circle cx="180" cy="115" r="76" fill="#4c1d95" opacity="0.88" stroke="#e879f9" strokeWidth="3" />
+                <circle cx="180" cy="115" r="62" fill="none" stroke="#c084fc" strokeWidth="1.8" strokeDasharray="8 5" />
+                <polygon
+                  points="180,56 230,144 130,144"
+                  fill="none"
+                  stroke="#f0abfc"
+                  strokeWidth="2"
+                  opacity="0.7"
+                />
+                <polygon
+                  points="180,174 230,86 130,86"
+                  fill="none"
+                  stroke="#f0abfc"
+                  strokeWidth="2"
+                  opacity="0.7"
+                />
+                <text x="180" y="111" textAnchor="middle" fill="#fae8ff" fontSize="16" fontWeight="bold" letterSpacing="3">
+                  换分契印
+                </text>
+                <text x="180" y="131" textAnchor="middle" fill="#e9d5ff" fontSize="9.5">
+                  来回滑动抹除伪符 ({Math.round(sealHp)}%)
+                </text>
+
+                {/* Fracture Cracks Appearing as Integrity Drops */}
+                {sealHp < 78 && (
+                  <path d="M 134 78 L 166 106 L 154 134 L 182 162" fill="none" stroke="#fde047" strokeWidth="2.4" />
+                )}
+                {sealHp < 48 && (
+                  <path d="M 228 84 L 194 114 L 218 144 L 184 176" fill="none" stroke="#fef08a" strokeWidth="2.8" />
+                )}
+                {sealHp < 24 && (
+                  <path d="M 118 118 L 176 112 L 244 122" fill="none" stroke="#ffffff" strokeWidth="3.2" />
+                )}
+              </g>
+            )}
+
+            {/* Golden Eraser Sparks */}
+            {sparks.map((sp) => (
+              <g key={sp.id} transform={`translate(${sp.x}, ${sp.y})`}>
+                <circle cx="0" cy="0" r="6" fill="#fde047" opacity="0.65" />
+                <circle cx="9" cy="-7" r="2.5" fill="#fef08a" />
+                <circle cx="-8" cy="6" r="2.2" fill="#f0abfc" />
+              </g>
+            ))}
+          </svg>
+
+          {/* Integrity Bar + Tap Fallback */}
+          <div className="w-full max-w-[404px] flex items-center gap-3">
+            <div className="flex-1 h-2.5 rounded-full bg-slate-900 border border-fuchsia-500/35 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-amber-300 via-fuchsia-400 to-violet-500 transition-all duration-100"
+                style={{ width: `${100 - sealHp}%` }}
+              />
+            </div>
+            {sealHp > 0 && (
+              <button
+                type="button"
+                onClick={() => applyScrubDamage(22, 180, 115)}
+                className="shrink-0 px-3 py-1 rounded-lg bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-300/50 text-fuchsia-100 text-xs font-medium active:scale-95"
+              >
+                ✦ 抹除伪符
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================================
+// 14. zhenjia_vault_equity — 昭盛 51% 股权保险箱转盘解码 + 直播推闸
+// ============================================================================
+
+const VAULT_TARGETS = [5, 19, 51];
+const VAULT_LABELS = ['创始日 05', '交割号 19', '控股线 51'];
+
+export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const [stage, setStage] = useState<1 | 2>(1);
+  // Stage 1: Heavy Black-Gold Vault Dial (0..59.99)
+  const [dialVal, setDialVal] = useState(32);
+  const [stepIdx, setStepIdx] = useState(0); // 0 -> 05, 1 -> 19, 2 -> 51
+  const [holdProg, setHoldProg] = useState(0); // 0..1
+  const [draggingDial, setDraggingDial] = useState(false);
+
+  // Stage 2: Crimson Broadcast Breaker (0..100)
+  const [breakerPull, setBreakerPull] = useState(0);
+  const [draggingBreaker, setDraggingBreaker] = useState(false);
+
+  const dialSvgRef = useRef<SVGSVGElement | null>(null);
+  const breakerSvgRef = useRef<SVGSVGElement | null>(null);
+  const lastAngleRef = useRef<number | null>(null);
+  const lastIntTickRef = useRef(32);
+  const dialValRef = useRef(32);
+  const stepIdxRef = useRef(0);
+  const lastSparkStepRef = useRef(0);
+  const completedRef = useRef(false);
+
+  dialValRef.current = dialVal;
+  stepIdxRef.current = stepIdx;
+
+  const normalizeDial = (v: number) => ((v % 60) + 60) % 60;
+  const dialDistance = (a: number, b: number) => {
+    const d = Math.abs(normalizeDial(a) - normalizeDial(b));
+    return Math.min(d, 60 - d);
+  };
+
+  // Hold-to-lock tumbler verification loop for Stage 1
+  useEffect(() => {
+    if (stage !== 1) return;
+    let rafId = 0;
+    let last = performance.now();
+    let prog = 0;
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      const idx = stepIdxRef.current;
+      if (idx < VAULT_TARGETS.length) {
+        const target = VAULT_TARGETS[idx];
+        const dist = dialDistance(dialValRef.current, target);
+        if (dist <= 1.25) {
+          prog = Math.min(1, prog + dt / 0.52);
+          setHoldProg(prog);
+          if (prog >= 1) {
+            prog = 0;
+            setHoldProg(0);
+            minigameAudio.playHeavyThunk();
+            soundEngine.playDoorOpen();
+            const nextIdx = idx + 1;
+            stepIdxRef.current = nextIdx;
+            setStepIdx(nextIdx);
+            if (nextIdx >= VAULT_TARGETS.length) {
+              window.setTimeout(() => setStage(2), 540);
+              return;
+            }
+          }
+        } else if (prog > 0) {
+          prog = Math.max(0, prog - dt * 1.8);
+          setHoldProg(prog);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(loop);
+    };
+
+    rafId = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [stage]);
+
+  const spinDialBy = (deltaUnits: number) => {
+    const next = normalizeDial(dialValRef.current + deltaUnits);
+    dialValRef.current = next;
+    setDialVal(next);
+    const intTick = Math.floor(next);
+    if (intTick !== lastIntTickRef.current) {
+      lastIntTickRef.current = intTick;
+      minigameAudio.playRatchet(0.95 + (intTick % 12) * 0.02);
+    }
+  };
+
+  const getDialAngle = (e: React.PointerEvent<SVGSVGElement>) => {
+    const svg = dialSvgRef.current;
+    if (!svg) return 0;
+    const rect = svg.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    return normalizeDeg((Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90);
+  };
+
+  const applyBreakerPull = useCallback(
+    (pct: number) => {
+      if (completedRef.current) return;
+      const clamped = clamp(pct, 0, 100);
+      setBreakerPull(clamped);
+
+      const milestone = clamped >= 95 ? 3 : clamped >= 65 ? 2 : clamped >= 35 ? 1 : 0;
+      if (milestone > lastSparkStepRef.current) {
+        lastSparkStepRef.current = milestone;
+        minigameAudio.playSpark();
+      }
+
+      if (clamped >= 96) {
+        completedRef.current = true;
+        setBreakerPull(100);
+        minigameAudio.playHeavyThunk();
+        soundEngine.playSecretUnlock();
+        window.setTimeout(() => onSuccess(), 480);
+      }
+    },
+    [onSuccess]
+  );
+
+  const updateBreakerFromEvent = (e: React.PointerEvent<SVGSVGElement>) => {
+    const svg = breakerSvgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const svgY = ((e.clientY - rect.top) / rect.height) * 210;
+    // Top y = 44 (0%) -> Bottom y = 166 (100%)
+    const pct = ((svgY - 44) / (166 - 44)) * 100;
+    applyBreakerPull(pct);
+  };
+
+  const currentReading = Math.round(dialVal) % 60;
+  const activeTarget = VAULT_TARGETS[Math.min(stepIdx, VAULT_TARGETS.length - 1)];
+  const isNearTarget = stepIdx < VAULT_TARGETS.length && dialDistance(dialVal, activeTarget) <= 1.25;
+
+  return (
+    <div className="flex flex-col items-center gap-3 w-full">
+      {/* 2-Stage Header */}
+      <div className="flex items-center gap-2 text-xs">
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            stage === 2
+              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+              : 'bg-yellow-500/25 border-yellow-300/60 text-yellow-100 font-medium'
+          }`}
+        >
+          1. 股权保险箱解码 ({stepIdx}/3)
+        </span>
+        <span className="text-slate-500">→</span>
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            stage === 2
+              ? 'bg-red-500/25 border-red-300/60 text-red-100 font-medium'
+              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+          }`}
+        >
+          2. 全城大屏直播推闸
+        </span>
+      </div>
+
+      {stage === 1 ? (
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          {/* 3 Gilded Tumbler Target Boxes */}
+          <div className="flex items-center justify-center gap-2">
+            {VAULT_TARGETS.map((num, idx) => {
+              const done = idx < stepIdx;
+              const active = idx === stepIdx;
+              return (
+                <div
+                  key={num}
+                  className={`px-3 py-1.5 rounded-xl border text-center transition-all ${
+                    done
+                      ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                      : active
+                      ? 'bg-yellow-500/25 border-yellow-300 text-yellow-100 scale-105'
+                      : 'bg-slate-900/75 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  <div className="text-[10px] opacity-80">{VAULT_LABELS[idx]}</div>
+                  <div className="font-mono text-sm font-extrabold">
+                    {done ? `✓ ${String(num).padStart(2, '0')}` : String(num).padStart(2, '0')}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="text-xs text-yellow-200/90 text-center">
+            {stepIdx >= 3
+              ? '三道黑金锁舌弹开！昭盛 51% 控股证据匣已开启！'
+              : isNearTarget
+              ? `已对准刻度 ${String(activeTarget).padStart(2, '0')}，稳住半秒锁舌即开！`
+              : `转动黑金转盘，将刻度「${String(activeTarget).padStart(2, '0')}」对准顶部红色准星`}
+          </div>
+
+          {/* Heavy Black-and-Gold Vault Dial SVG */}
+          <svg
+            ref={dialSvgRef}
+            viewBox="0 0 260 260"
+            className="w-[228px] h-[228px] sm:w-[244px] sm:h-[244px] touch-none select-none cursor-grab active:cursor-grabbing"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              lastAngleRef.current = getDialAngle(e);
+              setDraggingDial(true);
+            }}
+            onPointerMove={(e) => {
+              if (!draggingDial || lastAngleRef.current === null || stepIdx >= 3) return;
+              const cur = getDialAngle(e);
+              let d = cur - lastAngleRef.current;
+              if (d > 180) d -= 360;
+              if (d < -180) d += 360;
+              lastAngleRef.current = cur;
+              // Turning dial clockwise moves lower numbers under the top index
+              spinDialBy(-d / 6);
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingDial(false);
+              lastAngleRef.current = null;
+            }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingDial(false);
+              lastAngleRef.current = null;
+            }}
+          >
+            <defs>
+              <radialGradient id="vaultObsidian" cx="45%" cy="35%" r="65%">
+                <stop offset="0%" stopColor="#292524" />
+                <stop offset="70%" stopColor="#12100f" />
+                <stop offset="100%" stopColor="#090807" />
+              </radialGradient>
+              <linearGradient id="vaultGoldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#fef08a" />
+                <stop offset="50%" stopColor="#ca8a04" />
+                <stop offset="100%" stopColor="#713f12" />
+              </linearGradient>
+            </defs>
+
+            {/* Outer Brushed Gold Housing */}
+            <circle cx="130" cy="130" r="118" fill="#181412" stroke="url(#vaultGoldRim)" strokeWidth="5" />
+            <circle cx="130" cy="130" r="108" fill="none" stroke="#eab308" strokeOpacity="0.35" strokeWidth="1.2" />
+
+            {/* Top Fixed Crimson-Gold Index Pointer */}
+            <polygon points="130,26 122,11 138,11" fill={isNearTarget ? '#34d399' : '#ef4444'} stroke="#fef08a" strokeWidth="1.2" />
+
+            {/* Rotating Heavy Black-Gold Dial */}
+            <g transform={`rotate(${-dialVal * 6} 130 130)`}>
+              <circle cx="130" cy="130" r="98" fill="url(#vaultObsidian)" stroke="#ca8a04" strokeWidth="3" />
+              {/* 60 Precision Notches */}
+              {Array.from({ length: 60 }).map((_, n) => {
+                const rad = ((n * 6 - 90) * Math.PI) / 180;
+                const major = n % 5 === 0;
+                const isTargetTick = n === activeTarget;
+                const r1 = major ? 82 : 89;
+                const r2 = 95;
+                return (
+                  <g key={n}>
+                    <line
+                      x1={130 + r1 * Math.cos(rad)}
+                      y1={130 + r1 * Math.sin(rad)}
+                      x2={130 + r2 * Math.cos(rad)}
+                      y2={130 + r2 * Math.sin(rad)}
+                      stroke={isTargetTick ? '#fde047' : major ? '#eab308' : '#78716c'}
+                      strokeWidth={isTargetTick ? 3 : major ? 2 : 1}
+                    />
+                    {major && (
+                      <text
+                        x={130 + 68 * Math.cos(rad)}
+                        y={134 + 68 * Math.sin(rad)}
+                        textAnchor="middle"
+                        fill={isTargetTick ? '#fef08a' : '#d6d3d1'}
+                        fontSize="9.5"
+                        fontFamily="monospace"
+                        fontWeight="bold"
+                      >
+                        {String(n).padStart(2, '0')}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Knurled Brass Grip Spokes */}
+              {[0, 90, 180, 270].map((deg) => (
+                <rect
+                  key={deg}
+                  x="126"
+                  y="90"
+                  width="8"
+                  height="80"
+                  rx="4"
+                  fill="#a16207"
+                  opacity="0.35"
+                  transform={`rotate(${deg} 130 130)`}
+                />
+              ))}
+            </g>
+
+            {/* Center Brass Hub + Live Reading */}
+            <circle cx="130" cy="130" r="42" fill="#14110f" stroke="url(#vaultGoldRim)" strokeWidth="3.5" />
+            {holdProg > 0 && (
+              <path
+                d={describeArc(130, 130, 47, 0, Math.max(4, holdProg * 359))}
+                fill="none"
+                stroke="#34d399"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+            )}
+            <text x="130" y="122" textAnchor="middle" fill="#a8a29e" fontSize="8" letterSpacing="1">
+              ZHAOSHENG
+            </text>
+            <text
+              x="130"
+              y="143"
+              textAnchor="middle"
+              fill={isNearTarget ? '#34d399' : '#fef08a'}
+              fontSize="20"
+              fontFamily="monospace"
+              fontWeight="bold"
+            >
+              {String(currentReading).padStart(2, '0')}
+            </text>
+          </svg>
+
+          {/* Precision Fine-Step Controls */}
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => spinDialBy(-5)}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-yellow-500/35 text-yellow-200 text-xs font-mono active:scale-95"
+            >
+              ↺ -5
+            </button>
+            <button
+              type="button"
+              onClick={() => spinDialBy(-1)}
+              className="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-yellow-500/45 text-yellow-100 text-xs font-mono active:scale-95"
+            >
+              -1
+            </button>
+            <button
+              type="button"
+              onClick={() => spinDialBy(1)}
+              className="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-yellow-500/45 text-yellow-100 text-xs font-mono active:scale-95"
+            >
+              +1
+            </button>
+            <button
+              type="button"
+              onClick={() => spinDialBy(5)}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-yellow-500/35 text-yellow-200 text-xs font-mono active:scale-95"
+            >
+              +5 ↻
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          <div className="text-xs text-red-200 text-center">
+            {breakerPull >= 100
+              ? '全城大屏同步直播已接通！昭盛 51% 股权铁证响彻全城！'
+              : '握住右侧发光猩红电闸，向下拉满启动「全城大屏同步直播」'}
+          </div>
+
+          <svg
+            ref={breakerSvgRef}
+            viewBox="0 0 360 210"
+            className="w-full max-w-[400px] rounded-xl border-2 border-red-500/45 bg-[#140e0e] touch-none select-none cursor-ns-resize"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setDraggingBreaker(true);
+              updateBreakerFromEvent(e);
+            }}
+            onPointerMove={(e) => {
+              if (!draggingBreaker) return;
+              updateBreakerFromEvent(e);
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingBreaker(false);
+            }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingBreaker(false);
+            }}
+          >
+            {/* Left Panel: 51% Equity Certificate + City Billboard Feeds */}
+            <rect x="16" y="18" width="194" height="82" rx="8" fill="#1e1712" stroke="#eab308" strokeWidth="2" />
+            <text x="113" y="42" textAnchor="middle" fill="#fef08a" fontSize="11" fontWeight="bold">
+              昭盛集团 · 51% 控股股权凭证
+            </text>
+            <text x="113" y="64" textAnchor="middle" fill="#34d399" fontSize="13" fontFamily="monospace" fontWeight="bold">
+              EQUITY LOCKED: 51.0%
+            </text>
+            <text x="113" y="84" textAnchor="middle" fill="#d6d3d1" fontSize="9">
+              原始签名账本 + 董事会加密母盘已就绪
+            </text>
+
+            {/* 3 Citywide Broadcast Feed Monitors */}
+            {[
+              { label: 'CBD 地标巨幕', threshold: 35, x: 16 },
+              { label: '昭盛总部外屏', threshold: 65, x: 83 },
+              { label: '全网财媒直播', threshold: 95, x: 150 },
+            ].map((feed) => {
+              const live = breakerPull >= feed.threshold;
+              return (
+                <g key={feed.label}>
+                  <rect
+                    x={feed.x}
+                    y="114"
+                    width="60"
+                    height="78"
+                    rx="6"
+                    fill={live ? '#450a0a' : '#18181b'}
+                    stroke={live ? '#f87171' : '#52525b'}
+                    strokeWidth="1.8"
+                  />
+                  <circle cx={feed.x + 30} cy="134" r="6" fill={live ? '#ef4444' : '#3f3f46'} />
+                  <text x={feed.x + 30} y="155" textAnchor="middle" fill={live ? '#fecaca' : '#71717a'} fontSize="8.5" fontWeight="bold">
+                    {live ? 'ON AIR' : 'STANDBY'}
+                  </text>
+                  <text x={feed.x + 30} y="176" textAnchor="middle" fill={live ? '#fef08a' : '#a1a1aa'} fontSize="7.8">
+                    {feed.label}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Right Panel: Heavy Crimson Broadcast Breaker Switch */}
+            <rect x="228" y="18" width="116" height="174" rx="10" fill="#1c1112" stroke="#dc2626" strokeWidth="2.2" />
+            <text x="286" y="34" textAnchor="middle" fill="#fca5a5" fontSize="9.5" fontWeight="bold">
+              全城大屏同步直播
+            </text>
+
+            {/* Vertical Breaker Slot */}
+            <rect x="276" y="42" width="20" height="128" rx="8" fill="#090707" stroke="#7f1d1d" strokeWidth="1.6" />
+            {(() => {
+              const handleY = 46 + (breakerPull / 100) * 120;
+              return (
+                <>
+                  <rect
+                    x="280"
+                    y="44"
+                    width="12"
+                    height={Math.max(0, handleY - 44)}
+                    rx="5"
+                    fill="#ef4444"
+                    opacity="0.82"
+                  />
+                  {/* Copper Knife Blade Connectors */}
+                  <line x1="252" y1="164" x2="320" y2="164" stroke={breakerPull >= 96 ? '#fde047' : '#991b1b'} strokeWidth="3" />
+                  {/* Crimson Pull Handle */}
+                  <g transform={`translate(286, ${handleY})`}>
+                    <rect x="-38" y="-12" width="76" height="24" rx="8" fill="#dc2626" stroke="#fecaca" strokeWidth="2.4" />
+                    <text x="0" y="3.5" textAnchor="middle" fill="#fff1f2" fontSize="9" fontWeight="bold">
+                      {breakerPull >= 96 ? '● LIVE' : '▼ 拉下直播'}
+                    </text>
+                  </g>
+                </>
+              );
+            })()}
+          </svg>
+
+          {breakerPull < 100 && (
+            <button
+              type="button"
+              onClick={() => applyBreakerPull(breakerPull + 35)}
+              className="px-4 py-1.5 rounded-xl bg-red-600/35 hover:bg-red-600/45 border border-red-400/60 text-red-100 text-xs font-semibold flex items-center gap-1.5 active:scale-95"
+            >
+              <Power className="w-3.5 h-3.5" />
+              向下拉动全城直播红闸 ({Math.round(breakerPull)}%)
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================================
+// 15. moshi_bunker_seal — 雾岭防爆铁门三栓焊封 + 太阳能电网配平
+// ============================================================================
+
+const BUNKER_BOLTS = [
+  { id: 0, label: '上栓', y: 58 },
+  { id: 1, label: '中栓', y: 115 },
+  { id: 2, label: '下栓', y: 172 },
+];
+
+const SOLAR_CHANNELS = [
+  { id: 0, label: '⚡ 电网', sub: '围墙电弧', init: 28 },
+  { id: 1, label: '🔥 供暖', sub: '地热恒温', init: 95 },
+  { id: 2, label: '💧 净水', sub: '深井过滤', init: 34 },
+];
+
+export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const [stage, setStage] = useState<1 | 2>(1);
+  // Stage 1: 3 Hydraulic Steel Bolts (0..100)
+  const [bolts, setBolts] = useState<number[]>([0, 0, 0]);
+  const [activeBolt, setActiveBolt] = useState<number | null>(null);
+  const [hordeBang, setHordeBang] = useState(false);
+
+  // Stage 2: 3 Solar Power Faders (0..100, safe zone 65..85)
+  const [faders, setFaders] = useState<number[]>(SOLAR_CHANNELS.map((c) => c.init));
+  const [stabilizeProg, setStabilizeProg] = useState(0); // 0..1
+
+  const doorSvgRef = useRef<SVGSVGElement | null>(null);
+  const boltsRef = useRef<number[]>([0, 0, 0]);
+  const fadersRef = useRef<number[]>(SOLAR_CHANNELS.map((c) => c.init));
+  const completedRef = useRef(false);
+
+  boltsRef.current = bolts;
+  fadersRef.current = faders;
+
+  // Periodic atmospheric zombie horde banging on the blast door during Stage 1
+  useEffect(() => {
+    if (stage !== 1) return;
+    const id = window.setInterval(() => {
+      if (boltsRef.current.every((v) => v >= 100)) return;
+      setHordeBang(true);
+      minigameAudio.playHeavyThunk();
+      window.setTimeout(() => setHordeBang(false), 260);
+    }, 2400);
+    return () => window.clearInterval(id);
+  }, [stage]);
+
+  // Stage 2 stabilization check when all 3 faders are in 65%..85%
+  useEffect(() => {
+    if (stage !== 2) return;
+    let rafId = 0;
+    let last = performance.now();
+    let prog = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      if (!completedRef.current) {
+        const allSafe = fadersRef.current.every((v) => v >= 65 && v <= 85);
+        if (allSafe) {
+          prog = Math.min(1, prog + dt / 0.72);
+          setStabilizeProg(prog);
+          if (prog >= 1) {
+            completedRef.current = true;
+            minigameAudio.playSonarPing(1);
+            soundEngine.playSecretUnlock();
+            onSuccess();
+            return;
+          }
+        } else if (prog > 0) {
+          prog = Math.max(0, prog - dt * 1.4);
+          setStabilizeProg(prog);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [stage, onSuccess]);
+
+  const setBoltVal = useCallback((idx: number, rawPct: number) => {
+    const cur = boltsRef.current[idx];
+    if (cur >= 100) return;
+    const nextPct = rawPct >= 88 ? 100 : clamp(rawPct, 0, 100);
+    if (Math.floor(nextPct / 16) !== Math.floor(cur / 16)) {
+      minigameAudio.playRatchet(0.75 + idx * 0.1);
+    }
+    const updated = [...boltsRef.current];
+    updated[idx] = nextPct;
+    boltsRef.current = updated;
+    setBolts(updated);
+
+    if (nextPct >= 100) {
+      minigameAudio.playHeavyThunk();
+      minigameAudio.playSpark();
+      setActiveBolt(null);
+      if (updated.every((v) => v >= 100)) {
+        soundEngine.playDoorOpen();
+        window.setTimeout(() => setStage(2), 560);
+      }
+    }
+  }, []);
+
+  const updateBoltFromPointer = (e: React.PointerEvent<SVGSVGElement>, boltIdx: number) => {
+    const svg = doorSvgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const svgX = ((e.clientX - rect.left) / rect.width) * 360;
+    // Left rest handle x = 136 (0%) -> Right locked x = 258 (100%)
+    const pct = ((svgX - 136) / (258 - 136)) * 100;
+    setBoltVal(boltIdx, pct);
+  };
+
+  const updateFader = (idx: number, val: number) => {
+    const clamped = Math.round(clamp(val, 0, 100));
+    const prev = fadersRef.current[idx];
+    if (clamped === prev) return;
+    const next = [...fadersRef.current];
+    next[idx] = clamped;
+    fadersRef.current = next;
+    setFaders(next);
+    if (Math.floor(clamped / 5) !== Math.floor(prev / 5)) {
+      minigameAudio.playRatchet(0.9 + clamped * 0.004);
+    }
+  };
+
+  const lockedBoltsCount = bolts.filter((v) => v >= 100).length;
+  const safeChannelsCount = faders.filter((v) => v >= 65 && v <= 85).length;
+
+  return (
+    <div className="flex flex-col items-center gap-3 w-full">
+      {/* 2-Stage Stepper */}
+      <div className="flex items-center gap-2 text-xs">
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            stage === 2
+              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+              : 'bg-amber-500/25 border-amber-300/60 text-amber-100 font-medium'
+          }`}
+        >
+          1. 防爆三栓焊封 ({lockedBoltsCount}/3)
+        </span>
+        <span className="text-slate-500">→</span>
+        <span
+          className={`px-2.5 py-1 rounded-full border ${
+            stage === 2
+              ? 'bg-emerald-500/25 border-emerald-300/60 text-emerald-100 font-medium'
+              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+          }`}
+        >
+          2. 太阳能电网配平 ({safeChannelsCount}/3)
+        </span>
+      </div>
+
+      {stage === 1 ? (
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          <div className="text-xs text-emerald-200/95 flex items-center gap-1.5 text-center">
+            <Shield className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+            {lockedBoltsCount >= 3
+              ? '三根重型液压钢栓已全数焊封！正在切换太阳能电网配电台……'
+              : hordeBang
+              ? '砰！！门外丧尸潮正在撞击铁门——快把钢栓拖入右侧绿光装甲槽！'
+              : '按住上/中/下三根液压钢栓，从左向右拖入绿色装甲插槽完成焊封'}
+          </div>
+
+          <svg
+            ref={doorSvgRef}
+            viewBox="0 0 360 228"
+            className={`w-full max-w-[404px] rounded-xl border-2 transition-transform duration-75 bg-[#121614] touch-none select-none cursor-ew-resize ${
+              hordeBang ? 'border-red-400/80 translate-x-[2px]' : 'border-emerald-500/40'
+            }`}
+            onPointerDown={(e) => {
+              const svg = doorSvgRef.current;
+              if (!svg) return;
+              const rect = svg.getBoundingClientRect();
+              const svgY = ((e.clientY - rect.top) / rect.height) * 228;
+              let bestIdx = -1;
+              let bestDist = 42;
+              BUNKER_BOLTS.forEach((b, i) => {
+                if (boltsRef.current[i] >= 100) return;
+                const d = Math.abs(svgY - b.y);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestIdx = i;
+                }
+              });
+              if (bestIdx >= 0) {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setActiveBolt(bestIdx);
+                updateBoltFromPointer(e, bestIdx);
+              }
+            }}
+            onPointerMove={(e) => {
+              if (activeBolt === null) return;
+              updateBoltFromPointer(e, activeBolt);
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setActiveBolt(null);
+            }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setActiveBolt(null);
+            }}
+          >
+            {/* Armored Steel Door Leaf (Left) & Reinforced Frame (Right) */}
+            <rect x="12" y="12" width="222" height="204" rx="6" fill="#1e2523" stroke="#475569" strokeWidth="2.5" />
+            <rect x="242" y="12" width="106" height="204" rx="6" fill="#141a18" stroke="#334155" strokeWidth="2.5" />
+            {/* Blast Door Seam */}
+            <line
+              x1="238"
+              y1="12"
+              x2="238"
+              y2="216"
+              stroke={hordeBang ? '#ef4444' : '#0f172a'}
+              strokeWidth="4"
+            />
+            {/* Hazard Stripes on Left Edge */}
+            <rect x="16" y="18" width="12" height="192" rx="2" fill="#f59e0b" opacity="0.22" />
+            <text x="122" y="28" textAnchor="middle" fill="#94a3b8" fontSize="8.5" fontFamily="monospace" letterSpacing="1.5">
+              WULING BLAST DOOR // MK-IV
+            </text>
+
+            {/* 3 Heavy Hydraulic Locking Bolts */}
+            {BUNKER_BOLTS.map((bolt, idx) => {
+              const pct = bolts[idx];
+              const locked = pct >= 100;
+              const offsetX = (pct / 100) * 116; // slides from left into green socket
+              return (
+                <g key={bolt.id}>
+                  {/* Horizontal Track */}
+                  <rect x="40" y={bolt.y - 16} width="286" height="32" rx="6" fill="#0d1110" stroke="#334155" strokeWidth="1.4" />
+                  {/* Green Armored Target Socket on Right */}
+                  <rect
+                    x="252"
+                    y={bolt.y - 14}
+                    width="70"
+                    height="28"
+                    rx="5"
+                    fill={locked ? '#065f46' : '#064e3b'}
+                    fillOpacity={locked ? 0.85 : 0.4}
+                    stroke={locked ? '#34d399' : '#10b981'}
+                    strokeWidth={locked ? 2.4 : 1.6}
+                    strokeDasharray={locked ? undefined : '4 3'}
+                  />
+                  <text
+                    x="287"
+                    y={bolt.y + 4}
+                    textAnchor="middle"
+                    fill={locked ? '#d1fae5' : '#6ee7b7'}
+                    fontSize="9"
+                    fontWeight="bold"
+                  >
+                    {locked ? '✓ 已焊封' : '绿光装甲槽'}
+                  </text>
+
+                  {/* Sliding Heavy Steel Hydraulic Bolt */}
+                  <g transform={`translate(${offsetX}, 0)`}>
+                    <rect
+                      x="46"
+                      y={bolt.y - 11}
+                      width="156"
+                      height="22"
+                      rx="4"
+                      fill={locked ? '#10b981' : '#64748b'}
+                      stroke={locked ? '#a7f3d0' : '#cbd5e1'}
+                      strokeWidth="1.8"
+                    />
+                    {/* Grip Ridges & Bolt Label */}
+                    <rect x="116" y={bolt.y - 14} width="46" height="28" rx="5" fill={locked ? '#047857' : '#334155'} stroke="#f8fafc" strokeWidth="1.4" />
+                    <text x="139" y={bolt.y + 4} textAnchor="middle" fill="#f8fafc" fontSize="10" fontWeight="bold">
+                      {bolt.label} ▸
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* Accessible Quick-Lock Buttons for Each Bolt */}
+          <div className="flex items-center justify-center gap-2">
+            {BUNKER_BOLTS.map((b, idx) => {
+              const locked = bolts[idx] >= 100;
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  disabled={locked}
+                  onClick={() => setBoltVal(idx, 100)}
+                  className={`px-3 py-1 rounded-lg border text-xs font-medium transition-all ${
+                    locked
+                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 cursor-default'
+                      : 'bg-slate-900/80 hover:bg-emerald-950/60 border-emerald-500/40 text-emerald-100 active:scale-95'
+                  }`}
+                >
+                  {locked ? `✓ ${b.label}` : `推锁${b.label} →`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-3 w-full max-w-md">
+          <div className="text-xs text-emerald-200 flex items-center gap-1.5 text-center">
+            <Sliders className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+            {safeChannelsCount >= 3
+              ? `全系统进入绿区稳态！堡垒锁定中 ${Math.round(stabilizeProg * 100)}%`
+              : '将电网、供暖、净水三路推杆全部配平至安全绿区（65%–85%）'}
+          </div>
+
+          {/* 3 Illuminated Solar Bunker Power Faders */}
+          <div className="w-full grid grid-cols-3 gap-3 rounded-xl bg-[#0e1513] border-2 border-emerald-500/35 p-3.5">
+            {SOLAR_CHANNELS.map((ch, idx) => {
+              const val = faders[idx];
+              const isSafe = val >= 65 && val <= 85;
+              const isOverload = val > 85;
+              return (
+                <div key={ch.id} className="flex flex-col items-center gap-2">
+                  <div className="text-center">
+                    <div className="text-xs font-bold text-emerald-100">{ch.label}</div>
+                    <div className="text-[10px] text-slate-400">{ch.sub}</div>
+                  </div>
+
+                  {/* Interactive Vertical Fader Rail (Pointer-Captured Drag) */}
+                  <div
+                    className="relative w-12 h-36 rounded-xl bg-slate-950 border border-slate-700/90 touch-none select-none cursor-ns-resize overflow-hidden"
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const pct = ((rect.bottom - e.clientY) / rect.height) * 100;
+                      updateFader(idx, pct);
+                    }}
+                    onPointerMove={(e) => {
+                      if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const pct = ((rect.bottom - e.clientY) / rect.height) * 100;
+                      updateFader(idx, pct);
+                    }}
+                    onPointerUp={(e) => {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    }}
+                  >
+                    {/* Safe Emerald Zone Band (65%..85% from bottom) */}
+                    <div
+                      className="absolute inset-x-0 bg-emerald-500/28 border-y border-emerald-300/75"
+                      style={{ bottom: '65%', height: '20%' }}
+                    />
+                    {/* Current Level Bar */}
+                    <div
+                      className={`absolute inset-x-2 bottom-0 rounded-t-md transition-colors ${
+                        isSafe ? 'bg-emerald-400/70' : isOverload ? 'bg-red-500/65' : 'bg-amber-400/65'
+                      }`}
+                      style={{ height: `${val}%` }}
+                    />
+                    {/* Draggable Tactile Fader Cap */}
+                    <div
+                      className={`absolute inset-x-1 h-4 -mb-2 rounded-md border-2 shadow-md ${
+                        isSafe
+                          ? 'bg-emerald-300 border-white'
+                          : isOverload
+                          ? 'bg-red-400 border-red-100'
+                          : 'bg-amber-300 border-amber-100'
+                      }`}
+                      style={{ bottom: `${clamp(val, 6, 94)}%` }}
+                    />
+                  </div>
+
+                  <div
+                    className={`font-mono text-xs font-bold ${
+                      isSafe ? 'text-emerald-300' : isOverload ? 'text-red-300' : 'text-amber-300'
+                    }`}
+                  >
+                    {val}% {isSafe ? '✓' : isOverload ? '过载' : '偏低'}
+                  </div>
+
+                  {/* Fine +/- Tap Buttons */}
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updateFader(idx, val - 8)}
+                      className="w-7 h-6 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold active:scale-95"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateFader(idx, val + 8)}
+                      className="w-7 h-6 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold active:scale-95"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Fortress Lockdown Stability Progress Bar */}
+          <div className="w-full flex items-center gap-2.5 text-[11px] text-emerald-200/85">
+            <Zap className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+            <div className="flex-1 h-2.5 rounded-full bg-slate-900 border border-emerald-500/35 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-75"
+                style={{ width: `${Math.round(stabilizeProg * 100)}%` }}
+              />
+            </div>
+            <span className="font-mono w-10 text-right">{Math.round(stabilizeProg * 100)}%</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================================
 // Unified Modal Shell: MysteryMinigameModal
 // ============================================================================
 
@@ -3303,6 +5417,16 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
         return <ManorRadioTunerGame onSuccess={handleSuccess} />;
       case 'manor_clock_deduction':
         return <ManorClockDeductionGame onSuccess={handleSuccess} />;
+      case 'k404_pocketwatch_rewind':
+        return <K404PocketwatchRewindGame onSuccess={handleSuccess} />;
+      case 'k404_locomotive_breaker':
+        return <K404LocomotiveBreakerGame onSuccess={handleSuccess} />;
+      case 'gaokao_omr_decrypt':
+        return <GaokaoOmrDecryptGame onSuccess={handleSuccess} />;
+      case 'zhenjia_vault_equity':
+        return <ZhenjiaVaultEquityGame onSuccess={handleSuccess} />;
+      case 'moshi_bunker_seal':
+        return <MoshiBunkerSealGame onSuccess={handleSuccess} />;
     }
   };
 

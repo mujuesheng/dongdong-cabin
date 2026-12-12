@@ -31,6 +31,10 @@ import {
   endCinematicCameraTransform,
   type CinematicCameraState,
 } from './cinematicCamera';
+import {
+  renderHorrorAtmosphereOverlay,
+  renderHorrorSceneDetails,
+} from './horrorTheaterEngine';
 
 export const SHIP_W = 640;
 export const SHIP_H = 360;
@@ -60,7 +64,7 @@ export interface GhostShipRenderActor {
 
 export interface GhostShipRenderHotspot {
   id: string;
-  kind: 'clue' | 'crew';
+  kind: 'clue' | 'crew' | 'taboo';
   x: number;
   y: number;
   w: number;
@@ -106,6 +110,12 @@ export interface GhostShipRenderState {
   bellPulled?: number;
   /** 0..1 — cargo_hold twin watertight iron hatch doors physically slide apart (±28 logical / ±56 hi-res px) */
   vaultHatchSlide?: number;
+  /** True once captain_cabin wax-sealed ship logbook is inspected & opened */
+  logbookSolved?: boolean;
+  /** True once quarterdeck helm wheel is calibrated (neutralizes cursed Envoy chest) */
+  helmCalibrated?: boolean;
+  /** True once chart_room brass astrolabe rings are aligned (neutralizes bilge valve & glows golden) */
+  astrolabeAligned?: boolean;
   /** When false (default), hide floating clue/mechanism hint boxes & beacons for pure exploration */
   showHints?: boolean;
 }
@@ -1109,31 +1119,98 @@ function drawQuarterdeck(ctx: CanvasRenderingContext2D, state: GhostShipRenderSt
   drawCoiledRopeHiRes(ctx, 98, 482, 62, 34);
   drawCoiledRopeHiRes(ctx, 334, 488, 52, 28);
 
-  // Interactive Mainmast Halyard Rope & Brass Pulley Cleat (HiRes x = 408, y = 416)
+  // Interactive Mainmast Halyard Rope & Brass Pulley Cleat (HiRes x = 412, y = 386..516)
+  // Unmistakable state transition (sailGoldenUnfurl: 0 -> 1):
+  //  - Rope visibly tightens upward from slack curve into taut golden-sheen line
+  //  - Brass locking lever flips from angled-down (unlocked) to upright-locked
+  //  - Winch indicator lantern ignites from dim warning amber to vivid emerald glow!
   const halyardX = 412;
-  const halyardPullY = Math.round(sailGold * 18);
-  const ropeCol = sailGold > 0.3 ? '#fbbf24' : '#d4a36a';
-  // Taut halyard running from main yardarm down through brass block pulley to deck cleat
-  drawPixelLine(ctx, 412, 234, halyardX, 412 + halyardPullY, '#23150b', 6);
-  drawPixelLine(ctx, 412, 234, halyardX, 412 + halyardPullY, ropeCol, 3);
+  const halyardLiftY = Math.round(sailGold * 22);
+  const ropeSlackBow = (1 - sailGold) * 16;
+  const ropeCol = sailGold > 0.35 ? '#fbbf24' : '#d4a36a';
+  const hitchY = 426 - halyardLiftY;
+
+  // Taut / slack halyard running from main yardarm down through brass block pulley to deck cleat
+  if (ropeSlackBow > 1.5) {
+    drawPixelQuadCurve(ctx, 412, 234, halyardX - ropeSlackBow, 326, halyardX, 392, '#23150b', 6, 12);
+    drawPixelQuadCurve(ctx, 412, 234, halyardX - ropeSlackBow, 326, halyardX, 392, ropeCol, 3, 12);
+  } else {
+    drawPixelLine(ctx, 412, 234, halyardX, 392, '#23150b', 6);
+    drawPixelLine(ctx, 412, 234, halyardX, 392, ropeCol, 3);
+    // Golden tension glints along tightened halyard
+    for (let gy = 264; gy < 382; gy += 36) {
+      drawPixelSparkleHiRes(ctx, halyardX, gy + Math.round(Math.sin(t * 6 + gy) * 2), 3, '#fef08a');
+    }
+  }
+  drawPixelLine(ctx, halyardX, 392, halyardX, hitchY, '#23150b', 6);
+  drawPixelLine(ctx, halyardX, 392, halyardX, hitchY, ropeCol, 3);
+
   // Brass pulley sheave block mounted beside mast
-  drawBevelPanel(ctx, halyardX - 12, 386, 24, 28, '#b88d42', '#1a0f08', 2);
-  fillPixelEllipse(ctx, halyardX, 400, 7, 7, '#78350f');
-  fillPixelEllipse(ctx, halyardX, 400, 3, 3, '#fde047');
-  // Carved oak winch post & glowing brass halyard handle
+  drawBevelPanel(ctx, halyardX - 12, 382, 24, 28, '#b88d42', '#1a0f08', 2);
+  fillPixelEllipse(ctx, halyardX, 396, 7, 7, '#78350f');
+  fillPixelEllipse(ctx, halyardX, 396, 3, 3, sailGold > 0.4 ? '#6ee7b7' : '#fde047');
+
+  // Carved oak winch post & brass cleat housing
   drawBevelPanel(ctx, halyardX - 16, 434, 32, 82, '#4e301c', '#140b06', 2);
   drawBevelPanel(ctx, halyardX - 20, 444, 40, 12, '#b88d42', '#1a0f08', 2);
+
+  // Rising brass pull-ring & taut hitch knot moving UPWARD as rope tightens
   drawPixelEllipseRing(
     ctx,
     halyardX,
-    432 + halyardPullY,
+    hitchY,
     11,
     11,
     3,
-    sailGold > 0.3 ? '#fef08a' : '#fbbf24'
+    sailGold > 0.35 ? '#fef08a' : '#fbbf24'
   );
-  if (sailGold > 0.05) {
-    drawLayeredGlow(ctx, halyardX, 428 + halyardPullY, 34, 30, 251, 191, 36, 0.28 * sailGold, 3);
+  rect(ctx, halyardX - 4, hitchY - 12, 8, 6, ropeCol);
+
+  // Flipped brass locking lever on right side of winch post (downward +0.82 rad -> upright -0.88 rad!)
+  const leverPivotX = halyardX + 14;
+  const leverPivotY = 468;
+  const leverAng = lerpNum(0.82, -0.88, sailGold);
+  const leverTipX = Math.round(leverPivotX + Math.cos(leverAng) * 26);
+  const leverTipY = Math.round(leverPivotY + Math.sin(leverAng) * 26);
+  drawPixelLine(ctx, leverPivotX, leverPivotY, leverTipX, leverTipY, '#140b06', 7);
+  drawPixelLine(
+    ctx,
+    leverPivotX,
+    leverPivotY,
+    leverTipX,
+    leverTipY,
+    sailGold > 0.45 ? '#fbbf24' : '#94a3b8',
+    3
+  );
+  fillPixelEllipse(ctx, leverPivotX, leverPivotY, 6, 6, '#78350f');
+  fillPixelEllipse(ctx, leverTipX, leverTipY, 6, 6, '#140b06');
+  fillPixelEllipse(ctx, leverTipX, leverTipY, 4, 4, sailGold > 0.45 ? '#34d399' : '#dc2626');
+
+  // Winch Status Lantern: dim amber when slack -> radiant EMERALD lantern glow when locked!
+  const emLanternX = halyardX;
+  const emLanternY = 478;
+  drawBevelPanel(ctx, emLanternX - 9, emLanternY - 9, 18, 20, '#334155', '#0f172a', 2);
+  if (sailGold > 0.15) {
+    const emPulse = 0.82 + 0.18 * Math.sin(t * 5.4);
+    rect(ctx, emLanternX - 5, emLanternY - 5, 10, 12, '#10b981');
+    rect(ctx, emLanternX - 3, emLanternY - 3, 6, 8, '#6ee7b7');
+    rect(ctx, emLanternX - 1, emLanternY - 2, 2, 4, '#ffffff');
+    drawLayeredGlow(
+      ctx,
+      emLanternX,
+      emLanternY + 1,
+      44 * sailGold * emPulse,
+      38 * sailGold * emPulse,
+      16,
+      185,
+      129,
+      0.38 * sailGold,
+      4
+    );
+    drawLayeredGlow(ctx, halyardX, hitchY, 30, 26, 52, 211, 153, 0.24 * sailGold, 3);
+  } else {
+    rect(ctx, emLanternX - 5, emLanternY - 5, 10, 12, '#451a03');
+    rect(ctx, emLanternX - 3, emLanternY - 2, 6, 6, '#b45309');
   }
 
   // 10. Ornate Carved Wooden Helm Wheel & Brass Binnacle Compass (Clue #1: wheel_notch_clue, HiRes x = 572, y = 408)
@@ -1408,18 +1485,51 @@ function drawCaptainCabin(ctx: CanvasRenderingContext2D, state: GhostShipRenderS
   rect(ctx, 332, 371, 6, 4, '#34d399');
   px(ctx, 325, 365, '#ffffff');
 
-  // Open Weathered Ship Logbook with Torn Half-Page & Crimson Wax Seal! (x = 408)
-  drawBevelPanel(ctx, 366, 374, 44, 28, '#fef3c7', '#78350f', 2);
-  drawBevelPanel(ctx, 410, 374, 30, 24, '#fde68a', '#78350f', 2);
-  // Jagged torn page corner cutout
-  rect(ctx, 430, 388, 10, 10, '#6e4026');
-  // Ink lines & red wax seal bookmark ribbon
-  for (let ly = 380; ly <= 394; ly += 4) {
-    rect(ctx, 372, ly, 32, 2, '#92400e');
+  // Ship Logbook State Transition:
+  //  - Unsolved: Closed dark crimson leather tome bound with cross-ribbon & blood-red wax seal
+  //  - Solved: Wide-open ivory parchment with torn page, broken seal shards & radiant golden glow!
+  const logOpen = Boolean(state.logbookSolved);
+  if (logOpen) {
+    const gPulse = 0.84 + 0.16 * Math.sin(t * 4.2);
+    drawLayeredGlow(ctx, 404, 384, 78 * gPulse, 46 * gPulse, 251, 191, 36, 0.38, 4);
+    drawBevelPanel(ctx, 362, 372, 46, 30, '#fef3c7', '#78350f', 2);
+    drawBevelPanel(ctx, 408, 372, 34, 26, '#fde68a', '#78350f', 2);
+    // Spine crease & golden margin highlight
+    rect(ctx, 406, 374, 3, 24, '#b45309');
+    // Jagged torn page corner cutout
+    rect(ctx, 432, 388, 10, 10, '#6e4026');
+    // Golden illuminated ink lines across open pages
+    for (let ly = 379; ly <= 393; ly += 4) {
+      rect(ctx, 369, ly, 32, 2, '#92400e');
+    }
+    rect(ctx, 413, 379, 20, 2, '#b45309');
+    rect(ctx, 413, 385, 16, 2, '#d97706');
+    // Broken red wax seal halves resting off to the side
+    fillPixelEllipse(ctx, 356, 398, 4, 4, '#991b1b');
+    fillPixelEllipse(ctx, 444, 398, 3, 3, '#b91c1c');
+    // Rising golden motes above open logbook
+    for (let m = 0; m < 4; m++) {
+      const mx = 376 + m * 18 + Math.round(Math.sin(t * 3 + m) * 3);
+      const my = 366 - Math.round((t * 14 + m * 9) % 18);
+      drawPixelSparkleHiRes(ctx, mx, my, 3, '#fef08a');
+    }
+  } else {
+    // Closed dark crimson-leather wax-sealed ledger
+    drawBevelPanel(ctx, 372, 378, 62, 24, '#5c141d', '#1c0609', 2);
+    rect(ctx, 376, 382, 54, 16, '#7f1d1d');
+    // Brass corner brackets & cross-tied crimson ribbon
+    rect(ctx, 374, 380, 6, 6, '#b88d42');
+    rect(ctx, 426, 380, 6, 6, '#b88d42');
+    rect(ctx, 374, 394, 6, 6, '#b88d42');
+    rect(ctx, 426, 394, 6, 6, '#b88d42');
+    rect(ctx, 374, 388, 58, 4, '#991b1b');
+    rect(ctx, 401, 380, 4, 20, '#991b1b');
+    // Prominent intact crimson wax seal right in center
+    fillPixelEllipse(ctx, 403, 390, 8, 8, '#450a0a');
+    fillPixelEllipse(ctx, 403, 390, 6, 6, '#dc2626');
+    fillPixelEllipse(ctx, 401, 388, 2, 2, '#fca5a5');
+    drawLayeredGlow(ctx, 403, 390, 38, 22, 220, 38, 38, 0.2, 3);
   }
-  rect(ctx, 414, 380, 18, 2, '#92400e');
-  fillPixelEllipse(ctx, 408, 398, 6, 6, '#991b1b');
-  fillPixelEllipse(ctx, 407, 397, 3, 3, '#ef4444');
   // Quill feather & brass inkwell
   drawBevelPanel(ctx, 452, 384, 14, 14, '#1e293b', '#090d16', 2);
   rect(ctx, 456, 386, 6, 4, '#b88d42');
@@ -1429,7 +1539,6 @@ function drawCaptainCabin(ctx: CanvasRenderingContext2D, state: GhostShipRenderS
   drawPixelLine(ctx, 480, 392, 514, 384, '#140b06', 9);
   drawPixelLine(ctx, 480, 392, 514, 384, '#d97706', 5);
   drawPixelLine(ctx, 482, 390, 512, 382, '#fef08a', 2);
-  drawLayeredGlow(ctx, 412, 388, 64, 36, 254, 240, 138, 0.25, 3);
 
   // 6. Iron-Bound Antique Sea Chest with Glowing Coral Glass Bottle Message (Clue #3, HiRes x = 688)
   drawBevelPanel(ctx, 622, 428, 134, 88, '#5c341d', '#140b06', 3);
@@ -1457,6 +1566,60 @@ function drawCaptainCabin(ctx: CanvasRenderingContext2D, state: GhostShipRenderS
   // Pink coral cork stopper!
   drawBevelPanel(ctx, 682, 380, 14, 12, '#fb7185', '#4c0519', 2);
   rect(ctx, 685, 382, 6, 4, '#fda4af');
+
+  // 6b. TABOO TRAP ① (`ship_cursed_chest` — 船长室血封红漆木箱, logical x≈466, y≈226 -> HiRes x=882..982, y=408..506)
+  // Dark iron-bound red-lacquered Envoy sea chest dripping dried crimson wax seals!
+  const chestX = 882;
+  const chestY = 414;
+  const chestW = 100;
+  const chestH = 92;
+  const chestCursed = !state.helmCalibrated && clamp01(state.dawnProgress) < 0.7;
+  const chestPulse = 0.65 + 0.35 * Math.sin(t * 3.6);
+  if (chestCursed) {
+    drawLayeredGlow(ctx, chestX + 50, chestY + 46, 64 * chestPulse, 48 * chestPulse, 153, 27, 27, 0.24, 3);
+    drawLayeredGlow(ctx, chestX + 50, chestY + 32, 34 * chestPulse, 20 * chestPulse, 20, 184, 166, 0.16, 3);
+  }
+  // Heavy iron-bound crimson-lacquer chest body & arched lid
+  drawBevelPanel(ctx, chestX + 4, chestY + 24, chestW - 8, chestH - 24, '#4c0d16', '#140507', 3);
+  drawBevelPanel(ctx, chestX, chestY, chestW, 28, '#6b121f', '#140507', 3);
+  rect(ctx, chestX + 6, chestY + 6, chestW - 12, 5, '#991b1b');
+  // Dark eerie shadow crack beneath lid with spectral teal glints when still cursed!
+  rect(ctx, chestX + 6, chestY + 26, chestW - 12, 6, '#05060a');
+  if (chestCursed && Math.sin(t * 2.1) > -0.35) {
+    rect(ctx, chestX + 34, chestY + 28, 6, 3, '#2dd4bf');
+    rect(ctx, chestX + 60, chestY + 28, 6, 3, '#2dd4bf');
+    px(ctx, chestX + 36, chestY + 29, '#f0fdfa');
+    px(ctx, chestX + 62, chestY + 29, '#f0fdfa');
+  }
+  // Heavy riveted black-iron reinforcing straps & corner brackets
+  for (const sx of [chestX + 14, chestX + chestW - 24]) {
+    drawBevelPanel(ctx, sx, chestY + 2, 10, chestH - 4, '#27303f', '#090d14', 2);
+    rect(ctx, sx + 3, chestY + 12, 4, 4, '#64748b');
+    rect(ctx, sx + 3, chestY + 46, 4, 4, '#64748b');
+    rect(ctx, sx + 3, chestY + 74, 4, 4, '#64748b');
+  }
+  // Heavy rusted iron padlock hasp in center
+  drawBevelPanel(ctx, chestX + 40, chestY + 20, 20, 26, '#334155', '#090d14', 2);
+  rect(ctx, chestX + 48, chestY + 30, 4, 9, '#090d14');
+  // Dripping dried crimson wax seals across lid seam & front face!
+  const waxSeals: readonly [number, number, number][] = [
+    [chestX + 50, chestY + 44, 24],
+    [chestX + 30, chestY + 30, 16],
+    [chestX + 72, chestY + 32, 18],
+  ];
+  for (const [wx, wy, dripLen] of waxSeals) {
+    fillPixelEllipse(ctx, wx, wy, 7, 7, '#450a0a');
+    fillPixelEllipse(ctx, wx, wy, 5, 5, '#b91c1c');
+    rect(ctx, wx - 2, wy - 2, 2, 2, '#f87171');
+    // Dried crimson wax drip trail running downward
+    rect(ctx, wx - 2, wy + 5, 4, dripLen, '#450a0a');
+    rect(ctx, wx - 1, wy + 5, 2, Math.max(4, dripLen - 3), '#991b1b');
+    rect(ctx, wx - 2, wy + 5 + dripLen, 4, 3, '#7f1d1d');
+  }
+  // Subtle golden protective ward cross if helm is calibrated (curse neutralized)
+  if (state.helmCalibrated) {
+    drawPixelSparkleHiRes(ctx, chestX + 50, chestY + 34, 8, '#fde047');
+  }
 
   // 7. Polished Mahogany Floor + Ornate Crimson-Gold Turkish Deck Rug (y = 516..636)
   drawOakDeckPlanksHiRes(ctx, 0, 516, HIRES_W, 120, '#442a1b', 88, 24, 23);
@@ -1646,51 +1809,91 @@ function drawChartRoom(ctx: CanvasRenderingContext2D, state: GhostShipRenderStat
     px(ctx, jarX + 4, jarY + 16 - Math.round(Math.cos(t * 4 + side) * 2), '#ffffff');
   }
 
-  // 4. Giant Polished Brass Armillary Astrolabe Spinning Slowly! (Centerpiece x = 576, y = 248)
+  // 4. Giant Polished Brass Armillary Astrolabe (Unaligned Cool Cyan Wobble -> Aligned Radiant Golden Glow!)
   const astroX = 576;
   const astroY = 246;
-  const spinSpeed = state.stageCue === 'astrolabe_spin' ? 2.6 : 0.65;
+  const astroSolved = Boolean(state.astrolabeAligned);
+  const spinSpeed = state.stageCue === 'astrolabe_spin' ? 2.6 : astroSolved ? 1.15 : 0.48;
   const rot = t * spinSpeed;
 
   // Suspension brass column from dome apex
   drawBevelPanel(ctx, astroX - 6, 0, 12, 154, '#b88d42', '#1a0f08', 2);
   rect(ctx, astroX - 2, 0, 3, 152, '#fef08a');
-  drawLayeredGlow(ctx, astroX, astroY, 134, 112, 56, 189, 248, 0.26, 4);
+  drawLayeredGlow(
+    ctx,
+    astroX,
+    astroY,
+    astroSolved ? 156 : 122,
+    astroSolved ? 132 : 102,
+    astroSolved ? 251 : 56,
+    astroSolved ? 191 : 189,
+    astroSolved ? 36 : 248,
+    astroSolved ? 0.38 : 0.2,
+    4
+  );
+
+  // Golden zenith alignment beam shining down onto the star chart & silver pin once aligned!
+  if (astroSolved) {
+    const beamPulse = 0.85 + 0.15 * Math.sin(t * 4.4);
+    drawLightCone(ctx, astroX, astroY + 12, 28, 124, 154, 253, 224, 71, 0.24 * beamPulse, 0);
+  }
 
   // Outer graduated brass zodiac ring (double-beveled pixel ring!)
   drawPixelEllipseRing(ctx, astroX, astroY, 92, 92, 10, '#1a0f08');
-  drawPixelEllipseRing(ctx, astroX, astroY, 90, 90, 7, '#b45309');
-  drawPixelEllipseRing(ctx, astroX, astroY, 88, 88, 3, '#fde047');
+  drawPixelEllipseRing(ctx, astroX, astroY, 90, 90, 7, astroSolved ? '#d97706' : '#78350f');
+  drawPixelEllipseRing(ctx, astroX, astroY, 88, 88, 3, astroSolved ? '#fef08a' : '#b45309');
   // 12 zodiac tick studs around outer ring
   for (let z = 0; z < 12; z++) {
     const za = (z * Math.PI) / 6;
     const zx = Math.round(astroX + Math.cos(za) * 87);
     const zy = Math.round(astroY + Math.sin(za) * 87);
-    rect(ctx, zx - 2, zy - 2, 4, 4, '#fef9c3');
+    rect(ctx, zx - 2, zy - 2, 4, 4, astroSolved ? '#ffffff' : '#fde68a');
   }
 
-  // Animated spinning golden inner orbital ring #1 (horizontal-elliptic)
-  const r1y = Math.max(16, Math.round(Math.abs(Math.sin(rot)) * 74));
-  drawPixelEllipseRing(ctx, astroX, astroY, 82, r1y, 5, '#fbbf24');
-  drawPixelEllipseRing(ctx, astroX, astroY, 80, Math.max(12, r1y - 2), 2, '#fef9c3');
+  // Inner orbital rings: discordant wobble when unaligned -> harmonious radiant gold zenith alignment when solved!
+  const r1y = astroSolved
+    ? 68
+    : Math.max(16, Math.round(Math.abs(Math.sin(rot * 1.1 + 0.4)) * 74));
+  drawPixelEllipseRing(ctx, astroX, astroY, 82, r1y, 5, astroSolved ? '#fde047' : '#b45309');
+  drawPixelEllipseRing(ctx, astroX, astroY, 80, Math.max(12, r1y - 2), 2, astroSolved ? '#ffffff' : '#fbbf24');
 
-  // Animated spinning cyan star-track orbital ring #2 (vertical-elliptic)
-  const r2x = Math.max(16, Math.round(Math.abs(Math.cos(rot * 0.82)) * 78));
-  drawPixelEllipseRing(ctx, astroX, astroY, r2x, 78, 4, '#22d3ee');
-  drawPixelEllipseRing(ctx, astroX, astroY, Math.max(12, r2x - 2), 76, 2, '#cffafe');
+  const r2x = astroSolved
+    ? 68
+    : Math.max(16, Math.round(Math.abs(Math.cos(rot * 0.72 - 0.6)) * 78));
+  drawPixelEllipseRing(ctx, astroX, astroY, r2x, 78, 4, astroSolved ? '#fbbf24' : '#38bdf8');
+  drawPixelEllipseRing(ctx, astroX, astroY, Math.max(12, r2x - 2), 76, 2, astroSolved ? '#fef9c3' : '#bae6fd');
 
-  // Rotating brass equatorial axis rod & orbiting tiny golden planets
-  const axX = Math.round(Math.cos(rot * 0.5) * 64);
-  const axY = Math.round(Math.sin(rot * 0.5) * 64);
-  drawPixelLine(ctx, astroX - axX, astroY - axY, astroX + axX, astroY + axY, '#d97706', 3);
+  // Rotating brass equatorial axis rod & orbiting tiny planets (locks upright vertical zenith when aligned!)
+  const axisAng = astroSolved ? Math.PI * 0.5 : rot * 0.55 + Math.sin(t * 2.1) * 0.25;
+  const axX = Math.round(Math.cos(axisAng) * 66);
+  const axY = Math.round(Math.sin(axisAng) * 66);
+  drawPixelLine(ctx, astroX - axX, astroY - axY, astroX + axX, astroY + axY, astroSolved ? '#fef08a' : '#d97706', 3);
   fillPixelEllipse(ctx, astroX + axX, astroY + axY, 6, 6, '#fde047');
-  fillPixelEllipse(ctx, astroX - axX, astroY - axY, 5, 5, '#67e8f9');
+  fillPixelEllipse(ctx, astroX - axX, astroY - axY, 5, 5, astroSolved ? '#fef9c3' : '#67e8f9');
 
-  // Radiant silver-cyan star core at astrolabe center
-  fillPixelEllipse(ctx, astroX, astroY, 16, 16, '#0284c7');
-  fillPixelEllipse(ctx, astroX, astroY, 12, 12, '#bae6fd');
+  // Star core at astrolabe center (cool unaligned blue -> dazzling radiant sun-gold when solved!)
+  fillPixelEllipse(ctx, astroX, astroY, 16, 16, astroSolved ? '#d97706' : '#0284c7');
+  fillPixelEllipse(ctx, astroX, astroY, 12, 12, astroSolved ? '#fde047' : '#bae6fd');
   fillPixelEllipse(ctx, astroX - 2, astroY - 2, 6, 6, '#ffffff');
-  drawPixelSparkleHiRes(ctx, astroX, astroY, 20, 'rgba(224, 242, 254, 0.72)');
+  drawPixelSparkleHiRes(
+    ctx,
+    astroX,
+    astroY,
+    astroSolved ? 28 : 18,
+    astroSolved ? '#fef9c3' : 'rgba(224, 242, 254, 0.72)'
+  );
+  if (astroSolved) {
+    const hRing = (t * 0.9) % 1;
+    drawPixelEllipseRing(
+      ctx,
+      astroX,
+      astroY,
+      Math.round(32 + hRing * 62),
+      Math.round(32 + hRing * 62),
+      2,
+      `rgba(254, 240, 138, ${((1 - hRing) * 0.75).toFixed(2)})`
+    );
+  }
 
   // 5. Wide Mahogany Drafting Table with Star Charts, Sextant, Compass Rose & Silver Pin (Clue #4, HiRes x = 576)
   // Carved trestle legs & lower chart-scroll shelf
@@ -1719,13 +1922,33 @@ function drawChartRoom(ctx: CanvasRenderingContext2D, state: GhostShipRenderStat
   drawPixelLine(ctx, 646, 382, 634, 398, '#fbbf24', 3);
   drawPixelQuadCurve(ctx, 632, 398, 650, 404, 670, 398, '#fde047', 3, 8);
 
-  // Glowing Misplaced Southern Cross Silver Star Pin! (x = 576)
+  // Glowing Southern Cross Silver Star Pin (shifts from unaligned cyan to aligned radiant gold!)
   const pinPulse = 0.7 + 0.3 * Math.sin(t * 5.2);
-  drawLayeredGlow(ctx, 576, 386, 44 * pinPulse, 30 * pinPulse, 125, 211, 252, 0.44 * pinPulse, 4);
+  drawLayeredGlow(
+    ctx,
+    576,
+    386,
+    (astroSolved ? 56 : 44) * pinPulse,
+    (astroSolved ? 38 : 30) * pinPulse,
+    astroSolved ? 253 : 125,
+    astroSolved ? 224 : 211,
+    astroSolved ? 71 : 252,
+    (astroSolved ? 0.54 : 0.44) * pinPulse,
+    4
+  );
   rect(ctx, 573, 368, 6, 24, '#e2e8f0');
   rect(ctx, 575, 368, 2, 24, '#ffffff');
-  drawBevelPanel(ctx, 566, 360, 20, 14, '#22d3ee', '#083344', 2);
-  drawPixelSparkleHiRes(ctx, 576, 367, 7, '#ffffff');
+  drawBevelPanel(
+    ctx,
+    566,
+    360,
+    20,
+    14,
+    astroSolved ? '#fbbf24' : '#22d3ee',
+    astroSolved ? '#78350f' : '#083344',
+    2
+  );
+  drawPixelSparkleHiRes(ctx, 576, 367, astroSolved ? 11 : 7, astroSolved ? '#fef9c3' : '#ffffff');
 
   // Flanking Cyan Star-Light Ship Lanterns
   drawBrassShipLanternHiRes(ctx, 326, 294, t, 'cyan', 26, Math.sin(t * 1.8) * 3);
@@ -1843,17 +2066,17 @@ function drawCargoHold(ctx: CanvasRenderingContext2D, state: GhostShipRenderStat
       ctx,
       bx,
       by,
-      40 * pulse,
-      30 * pulse,
-      isViolet ? 167 : 34,
-      isViolet ? 139 : 211,
-      isViolet ? 250 : 238,
-      0.30 * Math.min(1.4, pulse),
+      (40 + bellPull * 28) * pulse,
+      (30 + bellPull * 22) * pulse,
+      bellPull > 0.1 ? 34 : isViolet ? 167 : 34,
+      bellPull > 0.1 ? 211 : isViolet ? 139 : 211,
+      bellPull > 0.1 ? 238 : isViolet ? 250 : 238,
+      0.32 * Math.min(1.8, pulse),
       3
     );
     // Sculpted crystalline barnacle cones & glowing sea crystal shards
-    const mainCol = isViolet ? '#7c3aed' : '#0891b2';
-    const hiCol = isViolet ? '#ddd6fe' : '#a5f3fc';
+    const mainCol = bellPull > 0.15 ? '#06b6d4' : isViolet ? '#7c3aed' : '#0891b2';
+    const hiCol = bellPull > 0.15 ? '#cffafe' : isViolet ? '#ddd6fe' : '#a5f3fc';
     const darkCol = isViolet ? '#2e1065' : '#083344';
     fillPixelPolygon(
       ctx,
@@ -1884,9 +2107,19 @@ function drawCargoHold(ctx: CanvasRenderingContext2D, state: GhostShipRenderStat
         [bx + 14, by - 4],
         [bx + 22, by + 12],
       ],
-      isViolet ? '#a78bfa' : '#22d3ee'
+      bellPull > 0.15 ? '#67e8f9' : isViolet ? '#a78bfa' : '#22d3ee'
     );
     px(ctx, bx + 14, by - 2, '#ffffff');
+    // Cyan acoustic resonance flare sparks erupting from every barnacle when bronze bell rings!
+    if (bellPull > 0.08) {
+      drawPixelSparkleHiRes(
+        ctx,
+        bx + Math.round(Math.sin(t * 9 + i) * 6),
+        by - 10 - Math.round(bellPull * 8),
+        Math.round(5 + bellPull * 6),
+        '#67e8f9'
+      );
+    }
   }
 
   // 4. Suspended Pearl-Crested Bronze Ship's Bell on Oak Gantry (Clue #5: pearl_ship_bell, HiRes x = 548)
@@ -1899,7 +2132,7 @@ function drawCargoHold(ctx: CanvasRenderingContext2D, state: GhostShipRenderStat
 
   const baseBellSwing =
     state.stageCue === 'barnacle_chime' ? Math.sin(t * 14) * 10 : Math.sin(t * 1.8) * 2.4;
-  const pullBellSwing = bellPull > 0.01 ? Math.sin(t * 15.5) * 26 * bellPull : 0;
+  const pullBellSwing = bellPull > 0.01 ? Math.sin(t * 16.0) * 30 * bellPull : 0;
   const bellSwing = baseBellSwing + pullBellSwing;
   const bellX = Math.round(548 + bellSwing);
   const bellY = 356;
@@ -1989,27 +2222,32 @@ function drawCargoHold(ctx: CanvasRenderingContext2D, state: GhostShipRenderStat
     8
   );
 
-  // Interactive 铜钟暗索拉绳 (Brass Pulley on Left Gantry Post + Glowing Pull-Cord Ring at HiRes x = 446, y = 418)
-  const cordPullOffset = Math.round(bellPull * 18);
-  drawPixelLine(ctx, clapperX, bellY + 22, 492, 356, '#c29b62', 3);
-  drawPixelLine(ctx, 492, 356, 446, 366, '#c29b62', 3);
+  // Interactive 铜钟暗索拉绳 (Brass Pulley on Left Gantry Post + Visibly Dropping Brass Pull-Ring at HiRes x = 446)
+  const cordPullOffset = Math.round(bellPull * 30);
+  // Subtle vertical brass guide rail showing unmistakable downward pull travel
+  rect(ctx, 443, 368, 6, 86, '#1c120a');
+  rect(ctx, 445, 370, 2, 82, '#78501e');
+  rect(ctx, 439, 416, 14, 3, '#b88d42'); // rest position notch
+  drawPixelLine(ctx, clapperX, bellY + 22, 492, 356, bellPull > 0.1 ? '#fde047' : '#c29b62', 3);
+  drawPixelLine(ctx, 492, 356, 446, 366, bellPull > 0.1 ? '#fde047' : '#c29b62', 3);
   drawPixelLine(ctx, 446, 366, 446, 412 + cordPullOffset, '#23150b', 5);
-  drawPixelLine(ctx, 446, 366, 446, 412 + cordPullOffset, bellPull > 0.1 ? '#fde047' : '#d4a36a', 3);
+  drawPixelLine(ctx, 446, 366, 446, 412 + cordPullOffset, bellPull > 0.1 ? '#fef08a' : '#d4a36a', 3);
   // Brass pulley eyelet on left gantry beam
   fillPixelEllipse(ctx, 492, 356, 6, 6, '#1a0f08');
   fillPixelEllipse(ctx, 492, 356, 4, 4, '#fbbf24');
-  // Glowing brass pull-ring handle
+  // Glowing brass pull-ring handle visibly dropping downward on pull!
   drawPixelEllipseRing(
     ctx,
     446,
     420 + cordPullOffset,
-    10,
-    10,
+    11,
+    11,
     3,
     bellPull > 0.1 ? '#fef08a' : '#fbbf24'
   );
   if (bellPull > 0.05) {
-    drawLayeredGlow(ctx, 446, 420 + cordPullOffset, 28, 28, 253, 224, 71, 0.34 * bellPull, 3);
+    drawLayeredGlow(ctx, 446, 420 + cordPullOffset, 34, 34, 253, 224, 71, 0.42 * bellPull, 3);
+    drawPixelSparkleHiRes(ctx, 446, 420 + cordPullOffset, 7, '#67e8f9');
   }
 
   // 5. Far-Right Twin Sliding Riveted Watertight Underwater Pearl Vault Hatch Doors!
@@ -2199,6 +2437,62 @@ function drawCargoHold(ctx: CanvasRenderingContext2D, state: GhostShipRenderStat
   drawDeckPuddle(376, 568, 52, 11, 'rgba(253, 224, 128, 0.32)');
   drawDeckPuddle(858, 582, 58, 12, 'rgba(103, 232, 249, 0.34)');
   drawDeckPuddle(632, 554, 34, 8, 'rgba(196, 181, 253, 0.24)');
+
+  // 7b. TABOO TRAP ② (`ship_abyssal_chains` — 底舱锈蚀漏水暗阀, logical x≈118, y≈236 -> HiRes cx=236, cy=472)
+  // Red-rusted deck bilge wheel valve oozing black seawater on the left floor of cargo_hold!
+  const valveCx = 236;
+  const valveCy = 468;
+  const valveDanger = !state.astrolabeAligned && clamp01(state.dawnProgress) < 0.7;
+  const vPulse = 0.65 + 0.35 * Math.sin(t * 4.2);
+
+  // Oozing black seawater puddle spreading out over the oak hold planks!
+  fillPixelEllipse(ctx, valveCx, 514, 58, 16, 'rgba(2, 6, 16, 0.88)');
+  fillPixelEllipse(ctx, valveCx + 4, 515, 44, 11, 'rgba(8, 38, 56, 0.72)');
+  fillPixelEllipse(ctx, valveCx - 8, 512, 24, 6, 'rgba(14, 116, 144, 0.42)');
+  if (valveDanger) {
+    drawLayeredGlow(ctx, valveCx, valveCy + 10, 48 * vPulse, 40 * vPulse, 185, 28, 28, 0.2, 3);
+    drawLayeredGlow(ctx, valveCx, 506, 44 * vPulse, 18 * vPulse, 6, 182, 212, 0.18, 3);
+  }
+  // Heavy bolted iron floor flange & dark leaking bilge pipe collar
+  drawBevelPanel(ctx, valveCx - 28, 492, 56, 20, '#1e293b', '#070b14', 2);
+  drawBevelPanel(ctx, valveCx - 16, 476, 32, 20, '#334155', '#090d16', 2);
+  rect(ctx, valveCx - 22, 498, 4, 4, '#991b1b');
+  rect(ctx, valveCx + 18, 498, 4, 4, '#991b1b');
+  // Black seawater streams oozing down from collar seam
+  for (let d = -1; d <= 1; d++) {
+    const dripY = 492 + ((Math.round(t * 24) + (d + 2) * 7) % 18);
+    rect(ctx, valveCx + d * 12 - 1, 488, 3, dripY - 488, '#020617');
+    rect(ctx, valveCx + d * 12, dripY, 2, 3, '#0e7490');
+  }
+  // Vertical rusted valve shaft
+  drawBevelPanel(ctx, valveCx - 5, valveCy - 2, 10, 22, '#7f1d1d', '#240707', 2);
+  // Red-rusted iron bilge wheel (4 spokes + riveted rusted outer ring)
+  const wheelWobble = valveDanger ? Math.sin(t * 8.5) * 0.06 : 0;
+  for (let sp = 0; sp < 4; sp++) {
+    const ang = (sp * Math.PI) / 2 + 0.35 + wheelWobble;
+    const x1 = Math.round(valveCx - Math.cos(ang) * 24);
+    const y1 = Math.round(valveCy - Math.sin(ang) * 20);
+    const x2 = Math.round(valveCx + Math.cos(ang) * 24);
+    const y2 = Math.round(valveCy + Math.sin(ang) * 20);
+    drawPixelLine(ctx, x1, y1, x2, y2, '#240707', 7);
+    drawPixelLine(ctx, x1, y1, x2, y2, '#b91c1c', 3);
+  }
+  drawPixelEllipseRing(ctx, valveCx, valveCy, 26, 22, 7, '#240707');
+  drawPixelEllipseRing(ctx, valveCx, valveCy, 25, 21, 4, '#991b1b');
+  drawPixelEllipseRing(ctx, valveCx, valveCy, 24, 20, 2, '#dc2626');
+  // Center rusted nut hub
+  fillPixelEllipse(ctx, valveCx, valveCy, 7, 6, '#450a0a');
+  fillPixelEllipse(ctx, valveCx, valveCy, 4, 4, '#ef4444');
+  // Bubbling abyssal seepage froth around flange
+  if (valveDanger) {
+    for (let b = 0; b < 4; b++) {
+      const bx = valveCx - 24 + b * 16 + Math.round(Math.sin(t * 4 + b) * 3);
+      const by = 512 - Math.round((t * 16 + b * 9) % 16);
+      drawPixelEllipseRing(ctx, bx, by, 3, 3, 1, 'rgba(34, 211, 238, 0.72)');
+    }
+  } else {
+    drawPixelSparkleHiRes(ctx, valveCx, valveCy, 7, '#fde047');
+  }
 
   // 8. Floating Bioluminescent Spore Motes Drifting Gently Through Hold
   for (let sp = 0; sp < 20; sp++) {
@@ -2877,6 +3171,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
     const pulse = 0.65 + 0.35 * Math.sin(t * 4.4 + hs.x * 0.05);
     const bob = Math.round(Math.sin(t * 4.2 + hs.x * 0.07) * 2.0);
     const isCrew = hs.kind === 'crew';
+    const isTaboo = hs.kind === 'taboo';
 
     const x1 = Math.round(hs.x - (active ? 2 : 1));
     const y1 = Math.round(hs.y - (active ? 2 : 1));
@@ -2885,23 +3180,31 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
     const arm = Math.min(active ? 9 : 7, Math.max(4, Math.floor(Math.min(hs.w, hs.h) / 3)));
 
     if (!hs.completed) {
-      ctx.fillStyle = isCrew
+      ctx.fillStyle = isTaboo
         ? active
-          ? 'rgba(34, 211, 238, 0.14)'
-          : 'rgba(34, 211, 238, 0.05)'
-        : active
-          ? 'rgba(251, 191, 36, 0.16)'
-          : 'rgba(251, 191, 36, 0.06)';
+          ? 'rgba(239, 68, 68, 0.20)'
+          : 'rgba(185, 28, 28, 0.08)'
+        : isCrew
+          ? active
+            ? 'rgba(34, 211, 238, 0.14)'
+            : 'rgba(34, 211, 238, 0.05)'
+          : active
+            ? 'rgba(251, 191, 36, 0.16)'
+            : 'rgba(251, 191, 36, 0.06)';
       ctx.fillRect(Math.round(hs.x), Math.round(hs.y), Math.round(hs.w), Math.round(hs.h));
 
       // Crisp stepped pixel corner brackets tightly framing the exact sprite box (ZERO strokeRect!)
-      const cornerCol = isCrew
+      const cornerCol = isTaboo
         ? active
-          ? '#67e8f9'
-          : `rgba(34, 211, 238, ${(0.76 * pulse).toFixed(2)})`
-        : active
-          ? '#fef08a'
-          : `rgba(251, 191, 36, ${(0.78 * pulse).toFixed(2)})`;
+          ? '#fda4af'
+          : `rgba(239, 68, 68, ${(0.82 * pulse).toFixed(2)})`
+        : isCrew
+          ? active
+            ? '#67e8f9'
+            : `rgba(34, 211, 238, ${(0.76 * pulse).toFixed(2)})`
+          : active
+            ? '#fef08a'
+            : `rgba(251, 191, 36, ${(0.78 * pulse).toFixed(2)})`;
       ctx.fillStyle = OUTLINE;
       ctx.fillRect(x1 - 1, y1 - 1, arm + 2, 4);
       ctx.fillRect(x1 - 1, y1 - 1, 4, arm + 2);
@@ -2935,11 +3238,29 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
         pillY,
         pw,
         ph,
-        active ? 'rgba(12, 26, 52, 0.95)' : 'rgba(8, 16, 34, 0.90)',
-        isCrew ? (active ? '#67e8f9' : '#0891b2') : active ? '#fde047' : '#d97706',
-        isCrew ? 'rgba(165, 243, 252, 0.65)' : 'rgba(254, 240, 138, 0.65)'
+        isTaboo
+          ? 'rgba(42, 7, 15, 0.95)'
+          : active
+            ? 'rgba(12, 26, 52, 0.95)'
+            : 'rgba(8, 16, 34, 0.90)',
+        isTaboo
+          ? active
+            ? '#fda4af'
+            : '#ef4444'
+          : isCrew
+            ? active
+              ? '#67e8f9'
+              : '#0891b2'
+            : active
+              ? '#fde047'
+              : '#d97706',
+        isTaboo
+          ? 'rgba(254, 202, 202, 0.65)'
+          : isCrew
+            ? 'rgba(165, 243, 252, 0.65)'
+            : 'rgba(254, 240, 138, 0.65)'
       );
-      ctx.fillStyle = isCrew ? '#ecfeff' : '#fef9c3';
+      ctx.fillStyle = isTaboo ? '#fecdd3' : isCrew ? '#ecfeff' : '#fef9c3';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
@@ -3137,6 +3458,80 @@ function drawForegroundHullRail(ctx: CanvasRenderingContext2D): void {
   endHiRes(ctx);
 }
 
+function drawShipHorrorSceneDetails(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
+  const dawn = clamp01(state.dawnProgress);
+  const fade = 1 - dawn;
+  if (fade <= 0.02) return;
+
+  switch (state.deckId) {
+    case 'quarterdeck':
+      renderHorrorSceneDetails(ctx, state.time, {
+        intensity: fade * 0.92,
+        shadowEyes: { x: 438, y: 185, color: '#2dd4bf' },
+        scratches: [{ x: 528, y: 196, count: 3, len: 14 }],
+        bloodstains: [{ x: 478, y: 274, scale: 0.9 }],
+      });
+      break;
+    case 'captain_cabin':
+      renderHorrorSceneDetails(ctx, state.time, {
+        intensity: fade * 0.94,
+        bloodstains: [
+          { x: 466, y: 260, scale: 1.4, drip: true },
+          { x: 444, y: 266, scale: 0.9 },
+          { x: 488, y: 264, scale: 0.85 },
+        ],
+        scratches: [
+          { x: 168, y: 212, count: 4, len: 18 },
+          { x: 232, y: 216, count: 3, len: 15 },
+        ],
+        cobwebs: [{ corner: 'tl', size: 28 }],
+      });
+      break;
+    case 'chart_room':
+      renderHorrorSceneDetails(ctx, state.time, {
+        intensity: fade * 0.9,
+        cobwebs: [
+          { corner: 'tl', size: 36 },
+          { corner: 'tr', size: 36 },
+        ],
+        scratches: [{ x: 222, y: 216, count: 3, len: 14 }],
+        bloodstains: [{ x: 326, y: 266, scale: 0.85 }],
+      });
+      break;
+    case 'cargo_hold': {
+      const hatchSlide = clamp01(state.vaultHatchSlide ?? (state.vaultUnlocked ? 1 : 0));
+      const scratches =
+        hatchSlide < 0.35
+          ? [
+              { x: 536, y: 178, count: 4, len: 22 },
+              { x: 562, y: 204, count: 4, len: 18 },
+              { x: 514, y: 168, count: 3, len: 16 },
+            ]
+          : [{ x: 514, y: 168, count: 3, len: 16 }];
+      renderHorrorSceneDetails(ctx, state.time, {
+        intensity: fade * 0.95,
+        bloodstains: [
+          { x: 528, y: 266, scale: 1.35, drip: true },
+          { x: 562, y: 274, scale: 1.1 },
+          { x: 118, y: 264, scale: 1.15, drip: true },
+        ],
+        scratches,
+        cobwebs: [
+          { corner: 'tl', size: 38 },
+          { corner: 'tr', size: 38 },
+        ],
+      });
+      break;
+    }
+    case 'compass_vault':
+      renderHorrorSceneDetails(ctx, state.time, {
+        intensity: fade * 0.45,
+        cobwebs: [{ corner: 'tl', size: 24 }],
+      });
+      break;
+  }
+}
+
 // ============================================================================
 // Main Exported Renderer Entrypoint (640×360 Logical, Native 1280×720 Pixel Art)
 // ============================================================================
@@ -3168,6 +3563,9 @@ export function renderGhostShipDeck(
       drawCompassVault(ctx, state);
       break;
   }
+
+  // 1b. 16+ Gritty Horror Environmental Details (fades cleanly with 1 - dawnProgress)
+  drawShipHorrorSceneDetails(ctx, state);
 
   // 2. Interconnected Deck Hatches (hidden cleanly during cutscenes)
   drawDeckHatches(ctx, state);
@@ -3257,6 +3655,14 @@ export function renderGhostShipDeck(
 
   // 7. Foreground Architectural Hull Curb
   drawForegroundHullRail(ctx);
+
+  // 7b. 16+ Abyssal Horror Atmospheric Grading Overlay (fades cleanly to 0 on dawn)
+  const dawn = clamp01(state.dawnProgress);
+  renderHorrorAtmosphereOverlay(ctx, state.time, {
+    dreadLevel: (1 - dawn) * 0.56,
+    tint: 'abyss',
+    enableFlicker: true,
+  });
 
   // 8. Unobstructed Emote Bubbles & Compact Crisp Nameplates
   for (const actor of state.actors) {

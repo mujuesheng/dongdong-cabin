@@ -1,8 +1,8 @@
 // ============================================================================
-// Guardian-Tales-Style Furry Pixel Stage Drama Renderer (Koi-Fish-Density)
+// High-Density Furry Pixel Stage Drama Renderer (Koi-Fish-Density)
 // 640×360 logical resolution rendered at 2× native 1280×720
-// Strictly zero canvas blur filters — crisp #120b1e outlines & layered
-// translucent pixel glows only.
+// Strictly zero canvas blur filters and zero strokeRect — crisp #120b1e
+// outlines & layered translucent pixel glows only.
 // ============================================================================
 
 import type {
@@ -14,6 +14,16 @@ import type {
   StoryStageTheme,
   StoryWalkObjective,
 } from './storyTheaterTypes';
+import {
+  beginCinematicCameraTransform,
+  endCinematicCameraTransform,
+  type CinematicCameraState,
+} from './cinematicCamera';
+import {
+  renderHorrorAtmosphereOverlay,
+  renderHorrorSceneDetails,
+  type HorrorSceneGrimeConfig,
+} from './horrorTheaterEngine';
 import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
 import { drawStageAtmosphereLayer, getStageDepthProps } from './storyTheaterStageProps';
 import { drawGaokaoOrZhenjiaDeathGag } from './storyDeathGagsA';
@@ -29,15 +39,30 @@ const OUTLINE = '#120b1e';
 export interface StoryStageRenderState {
   stage: StoryStageTheme;
   bookId?: StoryBookId;
+  bgmMood?: 'cozy' | 'tense' | 'dramatic' | 'triumph' | 'danger' | 'horror';
   time: number;
   actors: StoryRenderActor[];
   walkObjective?: StoryWalkObjective | null;
   walkTargetPos?: { x: number; y: number } | null;
   walkObjectiveNear?: boolean;
+  /** Default false: hide neon walk/prop hint rings unless toggled on via 🔍 提示框 */
+  showHints?: boolean;
   screenDisplayText?: string;
   activeFx?: 'none' | 'shake' | 'spotlight' | 'pact_glitch' | 'projector_reveal' | 'confetti';
   fxTimer?: number;
   projectorRevealed?: boolean;
+  /** Shared close-up camera zoom, mechanical shake & letterbox director */
+  cinematicCam?: CinematicCameraState;
+  /** 0..1 smooth progress of each book's climax stage mechanism animation */
+  climaxMechanismProgress?: number;
+  /** Optional climax interactive prop location for re-triggerable mini-game */
+  climaxProp?: {
+    x: number;
+    y: number;
+    emoji: string;
+    label: string;
+    solved: boolean;
+  } | null;
   deathGag?: {
     anim: StoryDeathGagAnim;
     deathId?: string;
@@ -71,6 +96,27 @@ function rect(
 ): void {
   ctx.fillStyle = fill;
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+function drawPixelFrame(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  thickness: number,
+  fill: string
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  const t = Math.max(1, Math.round(thickness));
+  ctx.fillStyle = fill;
+  ctx.fillRect(rx, ry, rw, t);
+  ctx.fillRect(rx, ry + rh - t, rw, t);
+  ctx.fillRect(rx, ry + t, t, Math.max(0, rh - t * 2));
+  ctx.fillRect(rx + rw - t, ry + t, t, Math.max(0, rh - t * 2));
 }
 
 function outlinedRect(
@@ -3129,7 +3175,7 @@ function drawActorChibi(
     rect(ctx, 4 + eyeShift, headY + 8, 3, 4, '#ef4444');
     rect(ctx, 5 + eyeShift, headY + 9, 2, 2, '#fbbf24');
   } else {
-    // Expressive Guardian-Tales sparkling chibi eyes
+    // Expressive sparkling chibi eyes
     rect(ctx, -8 + eyeShift, headY + 7, 5, 6, OUTLINE);
     rect(ctx, -7 + eyeShift, headY + 9, 3, 3, pal.eye);
     rect(ctx, -8 + eyeShift, headY + 7, 2, 2, '#ffffff'); // eye shine
@@ -3144,12 +3190,10 @@ function drawActorChibi(
     }
   }
 
-  // Round Spectacles for Owl Teacher
+  // Round Spectacles for Owl Teacher (crisp fillRect frame, zero strokeRect)
   if (pal.accessory === 'glasses') {
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(-10 + eyeShift, headY + 6, 8, 8);
-    ctx.strokeRect(2 + eyeShift, headY + 6, 8, 8);
+    drawPixelFrame(ctx, -10 + eyeShift, headY + 6, 8, 8, 1, '#fbbf24');
+    drawPixelFrame(ctx, 2 + eyeShift, headY + 6, 8, 8, 1, '#fbbf24');
     rect(ctx, -2 + eyeShift, headY + 9, 4, 1, '#fbbf24');
   }
   // Elder Shiba white fluffy eyebrows
@@ -3191,7 +3235,7 @@ function drawActorChibi(
     }
   }
 
-  // ---- Guardian-Tales Animated Emote Bubble ----
+  // ---- Animated Pixel Emote Bubble ----
   if (actor.emote && actor.emote !== 'none') {
     drawEmoteBubble(ctx, 0, headY - 22, actor.emote, time);
   }
@@ -3216,7 +3260,7 @@ function drawActorChibi(
 }
 
 // ============================================================================
-// Authentic Guardian-Tales Animated Emote Bubbles
+// Authentic Animated Pixel Emote Bubbles
 // ============================================================================
 
 function drawEmoteBubble(
@@ -3317,73 +3361,163 @@ function drawEmoteBubble(
 }
 
 // ============================================================================
-// Walk-to-Trigger Golden Ground Beacon & Click Ripple
+// Walk-to-Trigger Fitted Prop Target Brackets (Default-Hidden) & Click Ripple
 // ============================================================================
+
+function drawFittedCornerBrackets(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  halfSize: number,
+  armLen: number,
+  color: string
+): void {
+  const x0 = Math.round(cx - halfSize);
+  const y0 = Math.round(cy - halfSize);
+  const x1 = Math.round(cx + halfSize);
+  const y1 = Math.round(cy + halfSize);
+  const t = 2;
+
+  const drawArm = (x: number, y: number, w: number, h: number) => {
+    rect(ctx, x - 1, y - 1, w + 2, h + 2, OUTLINE);
+    rect(ctx, x, y, w, h, color);
+  };
+
+  // Top-left
+  drawArm(x0, y0, armLen, t);
+  drawArm(x0, y0, t, armLen);
+  // Top-right
+  drawArm(x1 - armLen, y0, armLen, t);
+  drawArm(x1 - t, y0, t, armLen);
+  // Bottom-left
+  drawArm(x0, y1 - t, armLen, t);
+  drawArm(x0, y1 - armLen, t, armLen);
+  // Bottom-right
+  drawArm(x1 - armLen, y1 - t, armLen, t);
+  drawArm(x1 - t, y1 - armLen, t, armLen);
+}
 
 function drawWalkBeacon(
   ctx: CanvasRenderingContext2D,
   obj: StoryWalkObjective,
   time: number,
-  isNear: boolean
+  isNear: boolean,
+  showHints: boolean
 ): void {
   const bx = Math.round(obj.targetX);
   const by = Math.round(obj.targetY);
   const pulse = 0.5 + 0.5 * Math.sin(time * 5.2);
 
-  // Layered ground glow
+  // When hints are hidden (default), render ONLY subtle natural scene storytelling glints — zero neon bullseyes!
+  if (!showHints) {
+    drawLayeredHalo(
+      ctx,
+      bx,
+      by,
+      15 + pulse * 3,
+      5 + pulse * 1.5,
+      isNear ? 110 : 254,
+      isNear ? 231 : 240,
+      isNear ? 183 : 190,
+      isNear ? 0.22 : 0.13,
+      2
+    );
+    // 3 tiny organic rising dust/light glint pixels on the prop
+    for (let i = 0; i < 3; i++) {
+      const ph = (time * 0.85 + i * 0.34) % 1;
+      const gx = Math.round(bx + Math.sin(time * 2.2 + i * 2.1) * 11);
+      const gy = Math.round(by - 6 - ph * 20);
+      const alpha = Math.sin(ph * Math.PI) * (isNear ? 0.72 : 0.45);
+      ctx.fillStyle = isNear
+        ? `rgba(110, 231, 183, ${alpha.toFixed(2)})`
+        : `rgba(254, 243, 199, ${alpha.toFixed(2)})`;
+      ctx.fillRect(gx, gy, 2, 2);
+    }
+    if (isNear) {
+      drawPixelTextOutlined(ctx, '[E]', bx, by - 26 - Math.round(pulse * 2), '#a7f3d0', 8, 'center', OUTLINE);
+    }
+    return;
+  }
+
+  // Hints ON (🔍 提示框): Crisp fitted ±26px glowing target brackets + bobbing pixel arrow + compact tag
   drawLayeredHalo(
     ctx,
     bx,
     by,
-    24 + pulse * 10,
-    10 + pulse * 4,
+    24 + pulse * 6,
+    10 + pulse * 3,
     isNear ? 52 : 251,
     isNear ? 211 : 191,
     isNear ? 153 : 36,
-    0.42,
-    4
+    0.34,
+    3
   );
 
-  // Concentric pixel-crisp ellipse rings
-  ctx.strokeStyle = isNear ? '#34d399' : '#fef08a';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(bx, by, 18 + pulse * 5, 7 + pulse * 2, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  // Exact ±26px fitted interactive prop bracket frame (zero strokeRect!)
+  const bracketHalf = 26 + Math.round(pulse * 2);
+  drawFittedCornerBrackets(ctx, bx, by - 4, bracketHalf, 10, isNear ? '#34d399' : '#fef08a');
 
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.ellipse(bx, by, 10 + (1 - pulse) * 6, 4 + (1 - pulse) * 2, 0, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Floating bobbing golden pixel arrow
-  const arrowY = Math.round(by - 30 - pulse * 7);
-  outlinedRect(ctx, bx - 4, arrowY - 12, 8, 10, isNear ? '#34d399' : '#fbbf24', OUTLINE, '#fef9c3');
-  // Arrow tip
+  // Floating bobbing golden pixel arrow above fitted bracket
+  const arrowY = Math.round(by - 38 - pulse * 5);
+  outlinedRect(ctx, bx - 4, arrowY - 10, 8, 9, isNear ? '#34d399' : '#fbbf24', OUTLINE, '#fef9c3');
   ctx.fillStyle = OUTLINE;
   ctx.beginPath();
-  ctx.moveTo(bx - 10, arrowY - 2);
-  ctx.lineTo(bx + 10, arrowY - 2);
-  ctx.lineTo(bx, arrowY + 9);
+  ctx.moveTo(bx - 9, arrowY - 1);
+  ctx.lineTo(bx + 9, arrowY - 1);
+  ctx.lineTo(bx, arrowY + 8);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = isNear ? '#6ee7b7' : '#fde047';
   ctx.beginPath();
-  ctx.moveTo(bx - 7, arrowY - 1);
-  ctx.lineTo(bx + 7, arrowY - 1);
-  ctx.lineTo(bx, arrowY + 6);
+  ctx.moveTo(bx - 6, arrowY);
+  ctx.lineTo(bx + 6, arrowY);
+  ctx.lineTo(bx, arrowY + 5);
   ctx.closePath();
   ctx.fill();
 
   // Crisp Beacon Tag (auto-clamped inside stage & never duplicates leading emoji)
   const titleText = obj.label.startsWith(obj.emoji) ? obj.label : `${obj.emoji} ${obj.label}`;
-  const subText = isNear ? '✨ 按 [E] 或点击立即触发' : '[E] / 点击前往';
+  const subText = isNear ? '✨ 按 [E] 或点击立即触发' : '[E] / 点击互动';
   const tagX = clamp(bx, 74, STAGE_W - 74);
-  const tagY = Math.max(24, arrowY - 30);
-  outlinedRect(ctx, tagX - 66, tagY - 11, 132, 25, 'rgba(15,10,32,0.9)', isNear ? '#34d399' : '#fbbf24');
-  drawPixelTextOutlined(ctx, titleText, tagX, tagY - 3, '#fef08a', 10, 'center', OUTLINE);
-  drawPixelTextOutlined(ctx, subText, tagX, tagY + 8, isNear ? '#6ee7b7' : '#7dd3fc', 8, 'center', OUTLINE);
+  const tagY = Math.max(24, arrowY - 26);
+  outlinedRect(ctx, tagX - 66, tagY - 11, 132, 24, 'rgba(15,10,32,0.9)', isNear ? '#34d399' : '#fbbf24');
+  drawPixelTextOutlined(ctx, titleText, tagX, tagY - 3, '#fef08a', 9, 'center', OUTLINE);
+  drawPixelTextOutlined(ctx, subText, tagX, tagY + 7, isNear ? '#6ee7b7' : '#7dd3fc', 8, 'center', OUTLINE);
+}
+
+function drawClimaxPropCue(
+  ctx: CanvasRenderingContext2D,
+  prop: NonNullable<StoryStageRenderState['climaxProp']>,
+  time: number,
+  showHints: boolean
+): void {
+  const bx = Math.round(prop.x);
+  const by = Math.round(prop.y);
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4.6);
+
+  if (!showHints) {
+    // Minimal organic glint only
+    const gx = Math.round(bx + Math.sin(time * 2.4) * 8);
+    const gy = Math.round(by - 14 - ((time * 10) % 12));
+    rect(ctx, gx, gy, 2, 2, prop.solved ? 'rgba(52,211,153,0.45)' : 'rgba(251,191,36,0.52)');
+    return;
+  }
+
+  const col = prop.solved ? '#34d399' : '#f472b6';
+  drawFittedCornerBrackets(ctx, bx, by - 4, 26 + Math.round(pulse * 2), 9, col);
+  const tagX = clamp(bx, 70, STAGE_W - 70);
+  const tagY = Math.max(26, by - 44 - Math.round(pulse * 3));
+  outlinedRect(ctx, tagX - 62, tagY - 10, 124, 21, 'rgba(15,10,32,0.88)', col);
+  drawPixelTextOutlined(
+    ctx,
+    `${prop.emoji} ${prop.label}`,
+    tagX,
+    tagY,
+    prop.solved ? '#a7f3d0' : '#fef08a',
+    8,
+    'center',
+    OUTLINE
+  );
 }
 
 function drawWalkTargetRipple(
@@ -3676,10 +3810,8 @@ function drawStageBarrierOverlay(
       rect(ctx, 140 - rattle, 118, 2, 2, '#fb923c');
       rect(ctx, 128, 121, 2, 2, '#ffffff');
     }
-    // Outer steel window casing border
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(50, 30, 336, 118);
+    // Outer steel window casing border (pure fillRect frame, zero strokeRect)
+    drawPixelFrame(ctx, 48, 28, 340, 122, 4, '#334155');
   } else if (stage === 'fortress_rooftop') {
     // Exterior reinforced steel parapet railing & CCTV camera bracket drawn IN FRONT OF exterior zombie hounds!
     const rattle = Math.round(Math.sin(time * 24) * 1.1);
@@ -3733,6 +3865,195 @@ function drawStageBarrierOverlay(
   }
 }
 
+// ============================================================================
+// 16+ Horror Grime & Atmospheric Tension Helpers + Climax Mechanism Animations
+// ============================================================================
+
+function getStoryHorrorGrimeConfig(state: StoryStageRenderState): HorrorSceneGrimeConfig | null {
+  const { stage, bookId, bgmMood } = state;
+  // Never add grime onto bright dawn / sunrise finale stages
+  if (stage === 'spring_dawn' || stage === 'airport_dawn' || stage === 'school_gate') return null;
+
+  const isTenseMood =
+    bgmMood === 'tense' || bgmMood === 'dramatic' || bgmMood === 'danger' || bgmMood === 'horror';
+
+  if (bookId === 'moshi') {
+    if (stage === 'winter_watch') {
+      return {
+        bloodstains: [
+          { x: 96, y: 158, scale: 1.0, drip: true },
+          { x: 162, y: 174, scale: 0.85, drip: false },
+        ],
+        scratches: [
+          { x: 78, y: 92, count: 4, len: 22 },
+          { x: 146, y: 102, count: 3, len: 18 },
+        ],
+        cobwebs: [
+          { corner: 'tl', size: 32 },
+          { corner: 'tr', size: 30 },
+        ],
+        shadowEyes: { x: 64, y: 72, color: '#ef4444' },
+        intensity: 0.88,
+      };
+    }
+    if (stage === 'fortress_rooftop') {
+      return {
+        bloodstains: [
+          { x: 432, y: 204, scale: 0.9, drip: true },
+          { x: 526, y: 206, scale: 0.85, drip: false },
+        ],
+        scratches: [
+          { x: 416, y: 172, count: 4, len: 20 },
+          { x: 504, y: 176, count: 4, len: 18 },
+        ],
+        shadowEyes: { x: 564, y: 158, color: '#ef4444' },
+        intensity: isTenseMood ? 0.85 : 0.6,
+      };
+    }
+    if (stage === 'homestead_yard') {
+      return {
+        bloodstains: [
+          { x: 492, y: 262, scale: 0.95, drip: false },
+          { x: 544, y: 244, scale: 0.75, drip: true },
+        ],
+        scratches: [
+          { x: 472, y: 208, count: 4, len: 22 },
+          { x: 528, y: 214, count: 3, len: 18 },
+        ],
+        cobwebs: [{ corner: 'tl', size: 24 }],
+        shadowEyes: isTenseMood ? { x: 548, y: 220, color: '#ef4444' } : undefined,
+        intensity: isTenseMood ? 0.82 : 0.52,
+      };
+    }
+    if (stage === 'supermarket_rush') {
+      return {
+        bloodstains: [{ x: 122, y: 268, scale: 0.85, drip: false }],
+        scratches: [{ x: 540, y: 156, count: 3, len: 18 }],
+        cobwebs: [{ corner: 'tr', size: 24 }],
+        intensity: 0.65,
+      };
+    }
+    return {
+      cobwebs: [{ corner: 'tl', size: 22 }],
+      shadowEyes: { x: 162, y: 74, color: '#ef4444' },
+      intensity: 0.65,
+    };
+  }
+
+  // Subtle gritty suspense details on dark tense/dramatic stages of 《重启高三》 & 《真假千金》
+  if (!isTenseMood) return null;
+
+  if (stage === 'bedroom_night') {
+    return {
+      cobwebs: [{ corner: 'tl', size: 22 }],
+      scratches: [{ x: 454, y: 126, count: 3, len: 16 }],
+      shadowEyes: bookId === 'gaokao' ? { x: 476, y: 112, color: '#c084fc' } : undefined,
+      intensity: 0.68,
+    };
+  }
+  if (stage === 'computer_midnight' || stage === 'attic_guestroom') {
+    return {
+      cobwebs: [
+        { corner: 'tl', size: 26 },
+        { corner: 'tr', size: 24 },
+      ],
+      scratches: [{ x: 146, y: 142, count: 3, len: 14 }],
+      intensity: 0.62,
+    };
+  }
+  if (stage === 'rainy_street') {
+    return {
+      bloodstains: [{ x: 188, y: 246, scale: 0.75, drip: false }],
+      shadowEyes: { x: 66, y: 176, color: '#f43f5e' },
+      intensity: 0.66,
+    };
+  }
+  return null;
+}
+
+function drawClimaxMechanismEffect(
+  ctx: CanvasRenderingContext2D,
+  state: StoryStageRenderState
+): void {
+  const p = state.climaxMechanismProgress ?? 0;
+  if (p <= 0.01 || !state.bookId) return;
+
+  const { bookId, time } = state;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  if (bookId === 'gaokao') {
+    // Shattering violet swap-pact sigil & golden 723-score authentic verification seal
+    const cx = 320;
+    const cy = 152;
+    const burst = Math.sin(Math.min(1, p) * Math.PI);
+    if (burst > 0.04) {
+      drawLayeredHalo(ctx, cx, cy, 74 * burst, 44 * burst, 192, 132, 252, 0.36 * burst, 4);
+      // Flying shattered violet pact shards
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + p * 0.9;
+        const dist = 16 + p * 82;
+        const sx = Math.round(cx + Math.cos(ang) * dist);
+        const sy = Math.round(cy + Math.sin(ang) * dist * 0.6);
+        ctx.globalAlpha = Math.max(0, 1 - p * 0.95);
+        outlinedRect(ctx, sx - 3, sy - 2, 6, 4, i % 2 === 0 ? '#c084fc' : '#f43f5e', OUTLINE);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (p > 0.45) {
+      const a = clamp((p - 0.45) / 0.4, 0, 1);
+      ctx.globalAlpha = a;
+      outlinedRect(ctx, cx - 92, 26, 184, 22, 'rgba(20,12,38,0.9)', '#34d399', '#a7f3d0');
+      drawPixelTextOutlined(ctx, '✓ 723分原卷验真 · 换分伪符已碎裂', cx, 37, '#fef08a', 9, 'center', OUTLINE);
+      ctx.globalAlpha = 1;
+    }
+  } else if (bookId === 'zhenjiaqianjin') {
+    // Obsidian-gold 51% equity vault popping open + citywide crimson LIVE broadcast beam!
+    const vx = 462;
+    const vy = 178;
+    const slide = clamp(p, 0, 1);
+    const doorOffset = Math.round(slide * 24);
+    outlinedRect(ctx, vx - 34, vy - 26, 68, 48, '#14110f', '#eab308', '#fef08a');
+    // Golden equity glow radiating out from inside the opened vault
+    drawLayeredHalo(ctx, vx, vy - 2, 34 * slide, 26 * slide, 250, 204, 21, 0.35 * slide, 3);
+    // Sliding heavy black-gold vault door leaf
+    outlinedRect(ctx, vx - 30 + doorOffset, vy - 22, 34, 40, '#292524', '#ca8a04', '#fde047');
+    if (slide > 0.35) {
+      const blink = Math.floor(time * 4) % 2 === 0;
+      outlinedRect(ctx, vx - 56, vy - 46, 112, 18, 'rgba(69,10,10,0.92)', '#f87171', '#fecaca');
+      rect(ctx, vx - 49, vy - 40, 5, 5, blink ? '#ef4444' : '#7f1d1d');
+      drawPixelTextOutlined(ctx, 'LIVE · 51% 股权同步直播', vx + 4, vy - 37, '#fef08a', 8, 'center', OUTLINE);
+    }
+  } else if (bookId === 'moshi') {
+    // 3 Heavy steel hydraulic bolts slamming locked + emerald solar power barrier pulse!
+    const bx = 424;
+    const by = 186;
+    const slide = clamp(p, 0, 1);
+    outlinedRect(ctx, bx - 44, by - 36, 88, 66, '#1e293b', '#34d399', '#94a3b8');
+    for (let i = 0; i < 3; i++) {
+      const boltY = by - 26 + i * 20;
+      const boltShift = Math.round(slide * 26);
+      rect(ctx, bx - 38, boltY, 76, 10, '#0f172a');
+      outlinedRect(ctx, bx - 36 + boltShift, boltY + 1, 46, 8, slide > 0.9 ? '#10b981' : '#64748b', OUTLINE, '#d1fae5');
+    }
+    // Weld-arc sparks while slamming shut
+    if (slide > 0.1 && slide < 0.95) {
+      for (let i = 0; i < 8; i++) {
+        const sx = bx + 18 + Math.round(Math.sin(time * 24 + i * 1.9) * 14);
+        const sy = by - 14 + Math.round(Math.cos(time * 28 + i * 2.3) * 22);
+        rect(ctx, sx, sy, 2, 2, i % 2 === 0 ? '#fef08a' : '#34d399');
+      }
+    }
+    if (slide > 0.5) {
+      drawLayeredHalo(ctx, bx, by - 4, 58, 36, 16, 185, 129, 0.24 * slide, 3);
+      outlinedRect(ctx, bx - 64, by - 56, 128, 18, 'rgba(6,78,59,0.92)', '#34d399', '#a7f3d0');
+      drawPixelTextOutlined(ctx, '⚡ 三栓焊封 · 太阳能稳态 75%', bx, by - 47, '#d1fae5', 8, 'center', OUTLINE);
+    }
+  }
+
+  ctx.restore();
+}
+
 export function renderStoryStage(
   ctx: CanvasRenderingContext2D,
   state: StoryStageRenderState
@@ -3742,20 +4063,25 @@ export function renderStoryStage(
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
-  // Camera shake offset for dramatic beats or death gag impact
+  // Cinematic close-up camera zoom & mechanical rumble shake transform
+  const camApplied = beginCinematicCameraTransform(ctx, state.cinematicCam, STAGE_W, STAGE_H);
+
+  // Fallback camera shake offset when cinematic camera is not actively zooming
   let shakeX = 0;
   let shakeY = 0;
-  if (state.activeFx === 'shake' && (state.fxTimer ?? 0) < 0.45) {
-    const mag = (1 - (state.fxTimer ?? 0) / 0.45) * 6;
-    shakeX = Math.round((Math.sin(state.time * 65) + Math.cos(state.time * 41)) * mag * 0.6);
-    shakeY = Math.round(Math.sin(state.time * 53) * mag * 0.5);
-  } else if (state.deathGag && state.deathGag.progress > 0.12 && state.deathGag.progress < 0.72) {
-    const mag = state.deathGag.anim === 'truck' || state.deathGag.anim === 'zap' ? 5 : 2.5;
-    shakeX = Math.round(Math.sin(state.time * 72) * mag);
-    shakeY = Math.round(Math.cos(state.time * 61) * mag * 0.6);
-  }
-  if (shakeX !== 0 || shakeY !== 0) {
-    ctx.translate(shakeX, shakeY);
+  if (!camApplied) {
+    if (state.activeFx === 'shake' && (state.fxTimer ?? 0) < 0.45) {
+      const mag = (1 - (state.fxTimer ?? 0) / 0.45) * 6;
+      shakeX = Math.round((Math.sin(state.time * 65) + Math.cos(state.time * 41)) * mag * 0.6);
+      shakeY = Math.round(Math.sin(state.time * 53) * mag * 0.5);
+    } else if (state.deathGag && state.deathGag.progress > 0.12 && state.deathGag.progress < 0.72) {
+      const mag = state.deathGag.anim === 'truck' || state.deathGag.anim === 'zap' ? 5 : 2.5;
+      shakeX = Math.round(Math.sin(state.time * 72) * mag);
+      shakeY = Math.round(Math.cos(state.time * 61) * mag * 0.6);
+    }
+    if (shakeX !== 0 || shakeY !== 0) {
+      ctx.translate(shakeX, shakeY);
+    }
   }
 
   // 1. Bespoke Koi-Density Backdrop
@@ -3831,6 +4157,12 @@ export function renderStoryStage(
       break;
   }
 
+  // 1.25 Layer 1.25 — 16+ Horror Grime Details (Dried Crimson Stains, Claw Scratches, Cobwebs, Shadow Eyes)
+  const grimeCfg = getStoryHorrorGrimeConfig(state);
+  if (grimeCfg) {
+    renderHorrorSceneDetails(ctx, state.time, grimeCfg);
+  }
+
   // 1.5 Layer 1.5 — Exterior / Behind-Bars Actors + Physical Architectural Barriers IN FRONT of Them!
   const behindActors = state.actors.filter((a) => a.layer === 'behind_bars').sort((a, b) => a.y - b.y);
   if (behindActors.length > 0) {
@@ -3840,9 +4172,12 @@ export function renderStoryStage(
     drawStageBarrierOverlay(ctx, state.stage, state.time, state.bookId);
   }
 
-  // 2. Walk-to-Trigger Ground Beacon & Click Destination Ripple (Floor Layer)
+  // 2. Walk-to-Trigger Fitted Prop Cue (Default-Hidden unless showHints === true) & Click Ripple
+  const hintsVisible = Boolean(state.showHints);
   if (state.walkObjective) {
-    drawWalkBeacon(ctx, state.walkObjective, state.time, Boolean(state.walkObjectiveNear));
+    drawWalkBeacon(ctx, state.walkObjective, state.time, Boolean(state.walkObjectiveNear), hintsVisible);
+  } else if (state.climaxProp) {
+    drawClimaxPropCue(ctx, state.climaxProp, state.time, hintsVisible);
   }
   if (state.walkTargetPos) {
     drawWalkTargetRipple(ctx, state.walkTargetPos, state.time);
@@ -3869,8 +4204,57 @@ export function renderStoryStage(
     item.draw();
   }
 
-  // 4. Layer 4 — Living Stage Atmosphere (Light Shafts, Dust Motes, Petals, Snow, Embers) + Dramatic Stage FX
+  // 3.5 Layer 3.5 — Climax Animated Stage Mechanism Visuals (Vault / Blast Door / Pact Shatter)
+  drawClimaxMechanismEffect(ctx, state);
+
+  // 4. Layer 4 — Living Stage Atmosphere + 16+ Horror Vignette/Flicker Grading + Dramatic Stage FX
   drawStageAtmosphereLayer(ctx, state.stage, state.time, state.bookId);
+
+  const isDawnClear = state.stage === 'spring_dawn' || state.stage === 'airport_dawn';
+  const isHorrorTense =
+    !isDawnClear &&
+    (state.bookId === 'moshi' ||
+      state.bgmMood === 'tense' ||
+      state.bgmMood === 'danger' ||
+      state.bgmMood === 'horror' ||
+      (state.bgmMood === 'dramatic' &&
+        (state.stage === 'bedroom_night' ||
+          state.stage === 'computer_midnight' ||
+          state.stage === 'rainy_street' ||
+          state.stage === 'backstage_mirror' ||
+          state.stage === 'boardroom_glass')));
+
+  if (isHorrorTense) {
+    const isMoshi = state.bookId === 'moshi';
+    const dreadLevel = isMoshi
+      ? state.stage === 'winter_watch' || state.stage === 'fortress_rooftop'
+        ? 0.68
+        : 0.5
+      : state.bgmMood === 'danger' || state.bgmMood === 'horror'
+        ? 0.62
+        : 0.42;
+    const tint =
+      isMoshi && state.stage === 'winter_watch'
+        ? 'frost'
+        : state.bookId === 'gaokao'
+          ? 'spectral'
+          : 'crimson';
+    const enableFlicker =
+      isMoshi ||
+      state.stage === 'bedroom_night' ||
+      state.stage === 'computer_midnight' ||
+      state.stage === 'rainy_street' ||
+      state.bgmMood === 'danger' ||
+      state.bgmMood === 'horror';
+    renderHorrorAtmosphereOverlay(ctx, state.time, {
+      stageW: STAGE_W,
+      stageH: STAGE_H,
+      dreadLevel,
+      tint,
+      enableFlicker,
+    });
+  }
+
   drawStageFx(ctx, state);
 
   // 5. Layer 5 — Crisp Unobstructed Actor Emotes & Nameplates + Death Gag Overlay (Strictly ABOVE Props & Weather!)
@@ -3886,6 +4270,9 @@ export function renderStoryStage(
   ctx.fillStyle = 'rgba(12,6,24,0.18)';
   ctx.fillRect(0, 0, STAGE_W, 6);
   ctx.fillRect(0, STAGE_H - 6, STAGE_W, 6);
+
+  // Restore close-up camera transform & draw cinema letterbox bars + dust motes + caption
+  endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, STAGE_W, STAGE_H);
 
   ctx.restore();
 }

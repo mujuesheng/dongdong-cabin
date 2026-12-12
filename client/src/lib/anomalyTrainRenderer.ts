@@ -17,10 +17,64 @@ import {
 import { getCarriageByIndex } from './anomalyTrainData';
 import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
 import type { StoryRenderActor } from './storyTheaterTypes';
+import {
+  beginCinematicCameraTransform,
+  endCinematicCameraTransform,
+  type CinematicCameraState,
+} from './cinematicCamera';
+import {
+  renderHorrorAtmosphereOverlay,
+  renderHorrorSceneDetails,
+} from './horrorTheaterEngine';
 
 export const TRAIN_W = 640;
 export const TRAIN_H = 360;
 export const TRAIN_FLOOR_Y = 278;
+
+export interface TrainRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Exact 2D sprite-fitted bounding rects for every painted clue prop in Carriages 01..06 */
+export const TRAIN_CLUE_RECTS: Record<string, TrainRect> = {
+  // Carriage 01: Hard Seat
+  seat12_manual: { x: 164, y: 200, w: 42, h: 68 },
+  window_frost: { x: 320, y: 184, w: 48, h: 84 },
+  seat44_note: { x: 408, y: 198, w: 42, h: 70 },
+  // Carriage 02: Dining Car
+  counter_log: { x: 122, y: 108, w: 78, h: 86 },
+  dining_menu: { x: 262, y: 184, w: 88, h: 84 },
+  service_bell: { x: 424, y: 222, w: 42, h: 56 },
+  // Carriage 03: Sleeper Car
+  berth_diary: { x: 108, y: 186, w: 94, h: 76 },
+  curtain_knocks: { x: 424, y: 128, w: 82, h: 138 },
+  // Carriage 04: Washroom Corridor
+  red_faucet: { x: 258, y: 180, w: 70, h: 86 },
+  fog_mirror: { x: 374, y: 108, w: 76, h: 104 },
+  // Carriage 05: Postal Luggage Car
+  mail_manifest: { x: 76, y: 204, w: 62, h: 62 },
+  crate_inspect: { x: 308, y: 202, w: 58, h: 64 },
+  mist_vent: { x: 446, y: 202, w: 58, h: 64 },
+  // Carriage 06: Steam Locomotive Cab
+  conductor_log: { x: 162, y: 134, w: 96, h: 112 },
+  truth_confrontation: { x: 314, y: 196, w: 56, h: 84 },
+  dawn_brake: { x: 454, y: 168, w: 66, h: 98 },
+};
+
+/** Exact 2D sprite-fitted bounding rects for interactive mechanisms, exit doors & 16+ taboo death traps */
+export const TRAIN_SPECIAL_RECTS = {
+  /** Carriage 03/04 mounted iron carriage latch lever beside right steel bulkhead door */
+  bulkhead_lever: { x: 560, y: 146, w: 28, h: 58 } as TrainRect,
+  /** Carriage 01 taboo empty Seat 44 (x≈466, y≈212, red 44 headrest!) */
+  taboo_seat44: { x: 456, y: 164, w: 46, h: 104 } as TrainRect,
+  /** Carriage 04/05 upper-wall glowing crimson fake emergency brake pull-handle (x≈218, y≈154) */
+  taboo_fake_brake: { x: 204, y: 132, w: 30, h: 44 } as TrainRect,
+  /** Right-side forward connecting steel door */
+  exit_door: { x: 594, y: 120, w: 44, h: 154 } as TrainRect,
+} as const;
 
 export interface TrainRenderState {
   carriageIndex: number;
@@ -76,6 +130,16 @@ export interface TrainRenderState {
     | 'mist_drift'
     | 'steam_hiss'
     | 'dawn_burst';
+  /** Cinematic close-up camera transform (zoom + mechanical shake + letterbox) */
+  cinematicCam?: CinematicCameraState;
+  /** 0..1 physical animation of Carriage 03/04 sliding steel bulkhead door & iron lever */
+  bulkheadDoorSlide?: number;
+  /** 0..1 physical animation of Carriage 06 golden locomotive throttle lever (-35° → +40°) */
+  throttlePush?: number;
+  /** Default-hidden floating clue/mechanism hint boxes (false by default for pure exploration) */
+  showHints?: boolean;
+  /** Hovered special mechanism or taboo trap id for crisp visual hover affordance */
+  hoveredSpecialId?: string | null;
 }
 
 // Cached offscreen darkness & flashlight mask canvas (640x360, zero per-frame alloc)
@@ -609,26 +673,121 @@ function drawCarriageShell(ctx: CanvasRenderingContext2D, state: TrainRenderStat
   // --- Right Forward Connecting Steel Door (Carriages 0..4) ---
   if (idx < 5) {
     bevelRect(ctx, 592, 40, 48, 232, '#202933', '#0b0f14');
-    // Steel sliding door frame
-    bevelRect(ctx, 596, 138, 38, 134, '#334150', '#0c1118');
-    rect(ctx, 600, 142, 30, 126, '#27323f');
+
+    const hasBulkheadMech = idx === 2 || idx === 3;
+    const slide = hasBulkheadMech ? clamp01(state.bulkheadDoorSlide ?? 0) : 0;
+
+    // Recessed corridor doorway opening revealed behind sliding steel bulkhead door
+    bevelRect(ctx, 596, 138, 38, 134, '#0c131d', '#05080d');
+    if (slide > 0.02) {
+      const openW = Math.min(34, Math.round(slide * 32));
+      rect(ctx, 598, 141, openW, 128, '#081318');
+      // Warm emerald-amber passage corridor depth glow spilling through opened steel gap
+      ctx.fillStyle = `rgba(16, 185, 129, ${(0.18 * slide).toFixed(3)})`;
+      ctx.fillRect(598, 142, openW, 126);
+      ctx.fillStyle = `rgba(253, 224, 71, ${(0.14 * slide).toFixed(3)})`;
+      ctx.fillRect(598, 144, Math.max(2, Math.round(openW * 0.45)), 122);
+      // Exposed steel slide track grooves
+      rect(ctx, 598, 140, 34, 2, '#475569');
+      rect(ctx, 598, 268, 34, 2, '#475569');
+    }
+
+    // Heavy riveted steel sliding door (shifts sideways cleanly inside frame clip!)
+    const slidePx = Math.round(slide * 30);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(596, 138, 38, 134);
+    ctx.clip();
+    const dx = 596 + slidePx;
+    bevelRect(ctx, dx, 138, 38, 134, '#334150', '#0c1118');
+    rect(ctx, dx + 4, 142, 30, 126, '#27323f');
     // Rivets along door edge
-    drawRivetStrip(ctx, 599, 146, 8, 0, 15, '#94a3b8', '#0f172a');
+    drawRivetStrip(ctx, dx + 3, 146, 8, 0, 15, '#94a3b8', '#0f172a');
     // Circular porthole window
-    bevelRect(ctx, 606, 158, 18, 26, '#0b1220', '#64748b');
-    px(ctx, 609, 162, '#64748b');
+    bevelRect(ctx, dx + 10, 158, 18, 26, '#0b1220', '#64748b');
+    px(ctx, dx + 13, 162, '#64748b');
     // Brass push handle
-    bevelRect(ctx, 600, 204, 7, 22, '#caa04f', '#2e200b');
-    // Status lamp above door (GREEN = unlocked, RED = locked)
+    bevelRect(ctx, dx + 4, 204, 7, 22, '#caa04f', '#2e200b');
+    ctx.restore();
+
+    // Status lamp above door (GREEN = unlocked or bulkhead open, RED = locked)
     bevelRect(ctx, 605, 120, 20, 12, '#1e293b', '#090d14');
-    const lampHex = state.doorUnlocked ? '#22c55e' : '#ef4444';
-    const lampHi = state.doorUnlocked ? '#bbf7d0' : '#fecaca';
+    const lampOpen = state.doorUnlocked || slide > 0.6;
+    const lampHex = lampOpen ? '#22c55e' : '#ef4444';
+    const lampHi = lampOpen ? '#bbf7d0' : '#fecaca';
     rect(ctx, 610, 123, 10, 6, lampHex);
     rect(ctx, 612, 124, 4, 2, lampHi);
-    if (state.doorUnlocked) {
+    if (lampOpen) {
       drawLayeredGlow(ctx, 615, 126, 22, 16, 34, 197, 94, 0.34, 4);
     } else {
       drawLayeredGlow(ctx, 615, 126, 18, 13, 239, 68, 68, 0.30, 3);
+    }
+
+    // --- Mechanism ①: Mounted Iron Carriage Latch Lever (Carriages 03 & 04) ---
+    if (hasBulkheadMech) {
+      const lx = 562;
+      const ly = 148;
+      // Riveted cast-iron housing plate mounted beside right bulkhead door
+      bevelRect(ctx, lx, ly, 24, 52, '#3b4654', '#0e131b');
+      rect(ctx, lx + 3, ly + 4, 18, 44, '#242d38');
+      drawRivetStrip(ctx, lx + 2, ly + 3, 2, 18, 0, '#94a3b8', '#0f172a');
+      drawRivetStrip(ctx, lx + 2, ly + 47, 2, 18, 0, '#94a3b8', '#0f172a');
+      // Dark vertical ratchet throw slot
+      rect(ctx, lx + 9, ly + 10, 6, 32, '#090d14');
+      // Indicator pip on housing top (amber locked -> bright emerald thrown)
+      rect(ctx, lx + 9, ly + 5, 6, 3, slide > 0.5 ? '#34d399' : '#f59e0b');
+      if (slide > 0.5) {
+        drawLayeredGlow(ctx, lx + 12, ly + 6, 11, 8, 52, 211, 153, 0.32, 3);
+      }
+      // Rotating forged iron lever arm (throws visibly UP -> DOWN as slide 0 -> 1!)
+      const pivotX = lx + 12;
+      const pivotY = ly + 26;
+      const leverAngleDeg = lerpNum(-54, 58, slide);
+      ctx.save();
+      ctx.translate(pivotX, pivotY);
+      ctx.rotate((leverAngleDeg * Math.PI) / 180);
+      // Forged iron shaft extending left/outward from housing
+      rect(ctx, -20, -2, 22, 4, '#94a3b8');
+      rect(ctx, -19, -2, 20, 1, '#e2e8f0');
+      // Weighted brass & iron grip knob at tip
+      bevelRect(ctx, -25, -5, 8, 10, slide > 0.5 ? '#10b981' : '#d97706', '#1e1307');
+      rect(ctx, -23, -3, 3, 6, slide > 0.5 ? '#a7f3d0' : '#fef08a');
+      ctx.restore();
+      // Center iron pivot bolt
+      bevelRect(ctx, pivotX - 4, pivotY - 4, 8, 8, '#64748b', '#0f172a');
+      px(ctx, pivotX - 1, pivotY - 1, '#e2e8f0');
+
+      // Subtle hover or showHints highlight on bulkhead lever
+      if (state.hoveredSpecialId === 'bulkhead_lever' || state.showHints) {
+        const isHov = state.hoveredSpecialId === 'bulkhead_lever';
+        const brCol = isHov ? '#6ee7b7' : 'rgba(52, 211, 153, 0.78)';
+        const r = TRAIN_SPECIAL_RECTS.bulkhead_lever;
+        const arm = 6;
+        ctx.fillStyle = brCol;
+        ctx.fillRect(r.x - 1, r.y - 1, arm, 2);
+        ctx.fillRect(r.x - 1, r.y - 1, 2, arm);
+        ctx.fillRect(r.x + r.w + 1 - arm, r.y - 1, arm, 2);
+        ctx.fillRect(r.x + r.w - 1, r.y - 1, 2, arm);
+        ctx.fillRect(r.x - 1, r.y + r.h - 1, arm, 2);
+        ctx.fillRect(r.x - 1, r.y + r.h + 1 - arm, 2, arm);
+        ctx.fillRect(r.x + r.w + 1 - arm, r.y + r.h - 1, arm, 2);
+        ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
+        if (isHov || state.showHints) {
+          const tag = slide > 0.5 ? '✓ 钢门拉闸已开' : '⚙️ 扳下铁闸开门';
+          ctx.save();
+          ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+          const tw = Math.ceil(ctx.measureText(tag).width);
+          const pw = tw + 12;
+          const px0 = Math.min(TRAIN_W - pw - 4, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
+          const py0 = r.y - 20;
+          drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(10, 28, 26, 0.92)', '#34d399', 'rgba(167, 243, 208, 0.6)');
+          ctx.fillStyle = '#a7f3d0';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
+          ctx.restore();
+        }
+      }
     }
   }
 }
@@ -731,23 +890,81 @@ function drawHardSeatCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
   px(ctx, 191, 211, '#78350f');
   px(ctx, 195, 212, '#78350f');
 
-  // Group 2: Seats #23 & #24
+  // Group 2: Seats #23 & #24 + Center Window Tea Table with Stalled 00:04 Brass Pocketwatch!
   drawBench(284, '23', true);
   drawBench(364, '24', false);
   bevelRect(ctx, 326, 214, 38, 6, '#7c4d2b', '#26150a');
   rect(ctx, 343, 220, 4, 48, '#334155');
+  rect(ctx, 335, 265, 20, 3, '#1e293b');
+  // Antique brass K404 Pocketwatch frozen at 00:04 (triggers k404_pocketwatch_rewind!)
+  bevelRect(ctx, 338, 202, 14, 12, '#d4a64a', '#451a03');
+  rect(ctx, 340, 204, 10, 8, '#fefce8');
+  rect(ctx, 344, 205, 1, 4, '#dc2626'); // frozen minute hand
+  rect(ctx, 345, 207, 3, 1, '#0f172a'); // frozen hour hand
+  rect(ctx, 343, 200, 4, 2, '#facc15'); // crown ring
+  // Gleaming gold chain draped off table corner
+  px(ctx, 352, 210, '#eab308');
+  px(ctx, 354, 212, '#facc15');
+  px(ctx, 355, 215, '#ca8a04');
+  const watchGlint = 0.45 + 0.45 * Math.sin(t * 4.2);
+  drawLayeredGlow(ctx, 345, 208, 14, 11, 250, 204, 21, 0.24 * watchGlint, 3);
 
-  // Group 3: Eerie Ghost Seat #44 (extra shadow anomaly!)
+  // Side Tea Table beside Seat #44 (safe clue prop for seat44_note, separated from taboo Seat 44!)
+  bevelRect(ctx, 412, 214, 36, 6, '#7c4d2b', '#26150a');
+  rect(ctx, 428, 220, 4, 48, '#334155');
+  rect(ctx, 420, 265, 20, 3, '#1e293b');
+  bevelRect(ctx, 418, 202, 10, 12, '#e2e8f0', '#1e293b');
+  rect(ctx, 419, 204, 8, 2, '#1d4ed8');
+  // Peeking yellow pencil warning note beneath enamel mug
+  rect(ctx, 429, 210, 14, 4, '#fef08a');
+  px(ctx, 432, 211, '#78350f');
+  px(ctx, 437, 212, '#991b1b');
+
+  // Group 3: Taboo Trap ① — Eerie Ghost Seat #44 (x≈466, y≈212, red 44 headrest!)
   drawBench(458, '44', false, true);
-  const ghostAlpha = 0.24 + state.flickerIntensity * 0.28 + (state.san < 55 ? 0.14 : 0);
+  // Dark dried crimson stain & warning tint across Seat 44 white headrest
+  rect(ctx, 486, 182, 6, 4, '#7f1d1d');
+  rect(ctx, 488, 186, 3, 5, '#450a0a');
+  drawLayeredGlow(ctx, 491, 170, 16, 10, 225, 29, 72, 0.22 + 0.12 * Math.sin(t * 3.4), 3);
+  const ghostAlpha = 0.28 + state.flickerIntensity * 0.28 + (state.san < 55 ? 0.14 : 0);
   const ghostShift = Math.sin(t * 1.4) * 1.5;
-  // Subtle seated extra shadow on seat #44 (no jumpscare — eerie calm silhouette)
+  // Subtle seated extra shadow on seat #44
   ctx.fillStyle = `rgba(10, 14, 22, ${ghostAlpha.toFixed(2)})`;
   ctx.fillRect(Math.round(472 + ghostShift), 184, 12, 14); // head shadow
   ctx.fillRect(Math.round(466 + ghostShift), 199, 22, 34); // torso shadow
   // Double shadow cast onto floor beneath seat #44
   ctx.fillStyle = `rgba(6, 10, 16, ${(ghostAlpha * 1.15).toFixed(2)})`;
   ctx.fillRect(450, 266, 48, 7);
+
+  if (state.hoveredSpecialId === 'taboo_seat44' || state.showHints) {
+    const isHov = state.hoveredSpecialId === 'taboo_seat44';
+    const r = TRAIN_SPECIAL_RECTS.taboo_seat44;
+    const arm = 6;
+    ctx.fillStyle = isHov ? '#fb7185' : 'rgba(225, 29, 72, 0.72)';
+    ctx.fillRect(r.x - 1, r.y - 1, arm, 2);
+    ctx.fillRect(r.x - 1, r.y - 1, 2, arm);
+    ctx.fillRect(r.x + r.w + 1 - arm, r.y - 1, arm, 2);
+    ctx.fillRect(r.x + r.w - 1, r.y - 1, 2, arm);
+    ctx.fillRect(r.x - 1, r.y + r.h - 1, arm, 2);
+    ctx.fillRect(r.x - 1, r.y + r.h + 1 - arm, 2, arm);
+    ctx.fillRect(r.x + r.w + 1 - arm, r.y + r.h - 1, arm, 2);
+    ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
+    if (isHov || state.showHints) {
+      const tag = '⚠️ 44号禁忌空座';
+      ctx.save();
+      ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+      const tw = Math.ceil(ctx.measureText(tag).width);
+      const pw = tw + 12;
+      const px0 = Math.min(TRAIN_W - pw - 6, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
+      const py0 = r.y - 20;
+      drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(38, 6, 16, 0.92)', '#e11d48', 'rgba(253, 164, 175, 0.6)');
+      ctx.fillStyle = '#fecdd3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
+      ctx.restore();
+    }
+  }
 }
 
 function drawDiningCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
@@ -1001,15 +1218,77 @@ function drawSleeperCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderSt
   }
 }
 
+function drawFakeEmergencyBrakeWallUnit(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
+  const t = state.time;
+  const dawn = clamp01(state.endingDawnProgress);
+  if (dawn > 0.85) return;
+
+  // Taboo Trap ②: Glowing crimson fake emergency brake pull-handle on upper wall (x≈218, y≈154)
+  const bx = 205;
+  const by = 134;
+  const pulse = 0.55 + 0.45 * Math.sin(t * 4.8);
+
+  // Dark steel wall box + crimson-black hazard trim
+  bevelRect(ctx, bx, by, 28, 40, '#272026', '#090608');
+  rect(ctx, bx + 2, by + 2, 24, 36, '#140c12');
+  for (let sx = bx + 2; sx < bx + 24; sx += 6) {
+    rect(ctx, sx, by + 2, 3, 3, '#991b1b');
+    rect(ctx, sx, by + 35, 3, 3, '#991b1b');
+  }
+  // Pulsing crimson alarm indicator LED
+  rect(ctx, bx + 11, by + 7, 6, 4, pulse > 0.6 ? '#ef4444' : '#7f1d1d');
+  rect(ctx, bx + 13, by + 8, 2, 2, '#fecaca');
+  drawLayeredGlow(ctx, bx + 14, by + 16, 20, 18, 225, 29, 72, 0.26 * pulse, 4);
+
+  // Vertical recessed pull slot & glowing crimson T-handle
+  rect(ctx, bx + 12, by + 13, 4, 18, '#050307');
+  rect(ctx, bx + 13, by + 14, 2, 10, '#cbd5e1');
+  bevelRect(ctx, bx + 6, by + 21, 16, 7, '#dc2626', '#450a0a');
+  rect(ctx, bx + 8, by + 22, 12, 2, '#fca5a5');
+
+  if (state.hoveredSpecialId === 'taboo_fake_brake' || state.showHints) {
+    const isHov = state.hoveredSpecialId === 'taboo_fake_brake';
+    const r = TRAIN_SPECIAL_RECTS.taboo_fake_brake;
+    const arm = 6;
+    ctx.fillStyle = isHov ? '#fb7185' : 'rgba(239, 68, 68, 0.78)';
+    ctx.fillRect(r.x - 1, r.y - 1, arm, 2);
+    ctx.fillRect(r.x - 1, r.y - 1, 2, arm);
+    ctx.fillRect(r.x + r.w + 1 - arm, r.y - 1, arm, 2);
+    ctx.fillRect(r.x + r.w - 1, r.y - 1, 2, arm);
+    ctx.fillRect(r.x - 1, r.y + r.h - 1, arm, 2);
+    ctx.fillRect(r.x - 1, r.y + r.h + 1 - arm, 2, arm);
+    ctx.fillRect(r.x + r.w + 1 - arm, r.y + r.h - 1, arm, 2);
+    ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
+    if (isHov || state.showHints) {
+      const tag = '⚠️ 猩红紧急拉闸';
+      ctx.save();
+      ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+      const tw = Math.ceil(ctx.measureText(tag).width);
+      const pw = tw + 12;
+      const px0 = Math.min(TRAIN_W - pw - 6, Math.max(8, Math.round(r.x + r.w / 2 - pw / 2)));
+      const py0 = r.y - 20;
+      drawSteppedPill(ctx, px0, py0, pw, 15, 'rgba(38, 6, 16, 0.92)', '#ef4444', 'rgba(254, 202, 202, 0.65)');
+      ctx.fillStyle = '#fecaca';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, px0 + Math.floor(pw / 2), py0 + 8);
+      ctx.restore();
+    }
+  }
+}
+
 function drawWashroomCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
   const t = state.time;
   const dawn = clamp01(state.endingDawnProgress);
 
-  // Frosted Window with scratched warning (x = 96..218)
-  drawExteriorWindow(ctx, 96, 86, 122, 86, t, dawn, {
+  // Frosted Window with scratched warning (x = 96..200)
+  drawExteriorWindow(ctx, 96, 86, 104, 86, t, dawn, {
     frameColor: '#3f5750',
     frostAmount: 0.92,
   });
+
+  // Taboo Trap ②: Fake crimson emergency brake pull-handle mounted on upper wall (x≈218, y≈154)
+  drawFakeEmergencyBrakeWallUnit(ctx, state);
 
   // Overhead caged damp corridor lamp
   bevelRect(ctx, 304, 34, 34, 9, '#475569', '#0f172a');
@@ -1140,6 +1419,9 @@ function drawLuggageCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderSt
       rect(ctx, bx, 76, 2, 46, '#1c221e');
     }
   }
+
+  // Taboo Trap ②: Glowing crimson fake emergency brake pull-handle on upper wall (x≈218, y≈154)
+  drawFakeEmergencyBrakeWallUnit(ctx, state);
 
   // Overhead caged industrial bulbs (dim)
   for (const bx of [174, 424]) {
@@ -1402,6 +1684,9 @@ function drawLocomotiveCarriage(ctx: CanvasRenderingContext2D, state: TrainRende
   }
 
   // --- Main Brass Throttle & Emergency Brake Console (x = 374..600) ---
+  const throttle = clamp01(state.throttlePush ?? (dawn > 0.1 ? 1 : 0));
+  const emeraldLit = throttle > 0.35 || dawn > 0.15;
+
   bevelRect(ctx, 374, 198, 222, 74, '#2d3540', '#0e1218');
   bevelRect(ctx, 378, 194, 214, 12, '#475569', '#0f172a'); // slanted control deck
   drawRivetStrip(ctx, 386, 204, 11, 19, 0, '#94a3b8', '#0f172a');
@@ -1412,29 +1697,93 @@ function drawLocomotiveCarriage(ctx: CanvasRenderingContext2D, state: TrainRende
   const glint = 0.35 + 0.45 * Math.sin(t * 3.8);
   drawLayeredGlow(ctx, 404, 200, 14, 10, 250, 204, 21, 0.28 * glint, 3);
 
-  // UNMISTAKABLE BLUE EMERGENCY BRAKE LEVER (x = 474)
-  bevelRect(ctx, 456, 208, 36, 46, '#1e293b', '#090d14');
-  rect(ctx, 471, 214, 6, 34, '#0b0f17'); // lever slot
-  // Lever shaft & gleaming sapphire grip
-  const bluePull = dawn > 0.1 ? 14 : 0;
-  rect(ctx, 472, 182 + bluePull, 4, 38, '#cbd5e1');
-  bevelRect(ctx, 462, 174 + bluePull, 24, 12, '#2563eb', '#0b1e4d');
-  rect(ctx, 465, 176 + bluePull, 18, 3, '#93c5fd');
-  drawLayeredGlow(ctx, 474, 180 + bluePull, 20, 16, 59, 130, 246, 0.32, 3);
-  ctx.fillStyle = '#93c5fd';
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText('蓝闸', 464, 265);
+  // 3 Emerald Steam-Pressure / Rail-Lock Indicator Gauges (light up brilliantly when throttlePush → 1!)
+  for (let g = 0; g < 3; g++) {
+    const gx = 392 + g * 18;
+    const gy = 218;
+    bevelRect(ctx, gx, gy, 14, 14, '#1e293b', '#090d14');
+    rect(ctx, gx + 2, gy + 2, 10, 10, emeraldLit ? '#065f46' : '#111827');
+    const lampCol = emeraldLit ? '#34d399' : '#475569';
+    rect(ctx, gx + 4, gy + 4, 6, 6, lampCol);
+    if (emeraldLit) {
+      rect(ctx, gx + 5, gy + 5, 2, 2, '#ecfdf5');
+      drawLayeredGlow(ctx, gx + 7, gy + 7, 14, 14, 16, 185, 129, 0.36 * Math.max(throttle, dawn), 3);
+    }
+  }
+  // Emerald pressure bar strip below gauges
+  rect(ctx, 392, 238, 50, 6, '#0b1018');
+  const barFill = Math.round(50 * Math.max(0.18, throttle));
+  rect(ctx, 392, 239, barFill, 4, emeraldLit ? '#10b981' : '#38bdf8');
+  if (emeraldLit) {
+    rect(ctx, 392, 239, barFill, 1, '#a7f3d0');
+  }
 
-  // UNMISTAKABLE RED EMERGENCY BRAKE LEVER (x = 546)
-  bevelRect(ctx, 528, 208, 36, 46, '#1e293b', '#090d14');
-  rect(ctx, 543, 214, 6, 34, '#0b0f17');
-  rect(ctx, 544, 182, 4, 38, '#cbd5e1');
-  bevelRect(ctx, 534, 174, 24, 12, '#dc2626', '#450a0a');
-  rect(ctx, 537, 176, 18, 3, '#fca5a5');
-  drawLayeredGlow(ctx, 546, 180, 20, 16, 239, 68, 68, 0.32, 3);
+  // --- Mechanism ②: Riveted Golden Locomotive Throttle Lever (-35° → +40°) & Blue Dawn Quadrant ---
+  bevelRect(ctx, 456, 208, 60, 46, '#1e293b', '#090d14');
+  // Brass notched throttle quadrant arc
+  bevelRect(ctx, 464, 214, 44, 26, '#78561e', '#1c1205');
+  rect(ctx, 468, 218, 36, 18, '#0b0f17');
+  for (let n = 0; n < 5; n++) {
+    rect(ctx, 471 + n * 7, 216, 2, 3, '#fde68a');
+  }
+
+  // Heavy riveted brass throttle lever pivoted at (486, 232) rotating -35° -> +40°!
+  const pivotX = 486;
+  const pivotY = 232;
+  const throttleAngleDeg = lerpNum(-35, 40, throttle);
+  ctx.save();
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate((throttleAngleDeg * Math.PI) / 180);
+  // Heavy riveted golden brass shaft
+  rect(ctx, -3, -46, 6, 46, '#b45309');
+  rect(ctx, -2, -45, 3, 44, '#fbbf24');
+  px(ctx, 0, -14, '#fef3c7');
+  px(ctx, 0, -26, '#fef3c7');
+  // Wide gleaming brass & sapphire T-handle grip
+  bevelRect(ctx, -14, -56, 28, 12, emeraldLit ? '#f59e0b' : '#2563eb', '#1e1307');
+  rect(ctx, -11, -54, 22, 3, emeraldLit ? '#fef08a' : '#93c5fd');
+  rect(ctx, -3, -53, 6, 6, emeraldLit ? '#34d399' : '#60a5fa');
+  ctx.restore();
+  // Heavy brass pivot hub
+  bevelRect(ctx, pivotX - 6, pivotY - 5, 12, 10, '#d97706', '#2e1a05');
+  rect(ctx, pivotX - 2, pivotY - 2, 4, 4, '#fef08a');
+
+  // Radiant glow around throttle handle & golden dawn rail burst through windshield!
+  const handleRad = ((throttleAngleDeg - 90) * Math.PI) / 180;
+  const tipX = pivotX + Math.cos(handleRad) * 50;
+  const tipY = pivotY + Math.sin(handleRad) * 50;
+  if (emeraldLit) {
+    drawLayeredGlow(ctx, tipX, tipY, 26, 22, 251, 191, 36, 0.42 * throttle, 4);
+    drawLayeredGlow(ctx, 540, 120, 74, 52, 253, 224, 130, 0.34 * throttle, 4);
+    // Golden dawn rail burst rays shooting across windshield
+    for (let r = 0; r < 3; r++) {
+      const rx = 468 + r * 48;
+      ctx.fillStyle = `rgba(254, 240, 138, ${(0.22 * throttle).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(rx, 60);
+      ctx.lineTo(rx + 26, 60);
+      ctx.lineTo(rx - 14, 174);
+      ctx.lineTo(rx - 34, 174);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else {
+    drawLayeredGlow(ctx, tipX, tipY, 20, 16, 59, 130, 246, 0.30, 3);
+  }
+  ctx.fillStyle = emeraldLit ? '#fde68a' : '#93c5fd';
+  ctx.font = 'bold 8px monospace';
+  ctx.fillText(emeraldLit ? '黄金推进' : '蓝闸推进', 466, 265);
+
+  // UNMISTAKABLE RED EMERGENCY BRAKE LEVER (x = 548)
+  bevelRect(ctx, 530, 208, 36, 46, '#1e293b', '#090d14');
+  rect(ctx, 545, 214, 6, 34, '#0b0f17');
+  rect(ctx, 546, 182, 4, 38, '#cbd5e1');
+  bevelRect(ctx, 536, 174, 24, 12, '#dc2626', '#450a0a');
+  rect(ctx, 539, 176, 18, 3, '#fca5a5');
+  drawLayeredGlow(ctx, 548, 180, 20, 16, 239, 68, 68, 0.32, 3);
   ctx.fillStyle = '#fca5a5';
   ctx.font = 'bold 8px monospace';
-  ctx.fillText('红闸', 536, 265);
+  ctx.fillText('红闸', 538, 265);
 }
 
 // ============================================================================
@@ -1508,12 +1857,34 @@ function drawSteppedPill(
 
 function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
   const t = state.time;
+  const showHints = Boolean(state.showHints);
 
   if (state.storyClues && state.storyClues.length > 0) {
     ctx.save();
     for (const clue of state.storyClues) {
       const isHovered = state.hoveredHotspotId === clue.id;
       const isNearby = state.nearbyHotspotId === clue.id;
+      // Default-hidden hint boxes: hide floating beacons/labels unless showHints is ON!
+      // When showHints is OFF, only show a minimal crisp 4-corner hover micro-bracket on direct mouseover.
+      if (!showHints) {
+        if (!isHovered) continue;
+        const x1 = clue.x - 1;
+        const y1 = clue.y - 1;
+        const x2 = clue.x + clue.w + 1;
+        const y2 = clue.y + clue.h + 1;
+        const arm = 5;
+        ctx.fillStyle = clue.inspected ? 'rgba(52, 211, 153, 0.85)' : 'rgba(253, 224, 71, 0.88)';
+        ctx.fillRect(x1, y1, arm, 1);
+        ctx.fillRect(x1, y1, 1, arm);
+        ctx.fillRect(x2 - arm, y1, arm, 1);
+        ctx.fillRect(x2 - 1, y1, 1, arm);
+        ctx.fillRect(x1, y2 - 1, arm, 1);
+        ctx.fillRect(x1, y2 - arm, 1, arm);
+        ctx.fillRect(x2 - arm, y2 - 1, arm, 1);
+        ctx.fillRect(x2 - 1, y2 - arm, 1, arm);
+        continue;
+      }
+
       const active = isHovered || isNearby;
       const cx = Math.round(clue.x + clue.w / 2);
 
@@ -1527,7 +1898,7 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
           : `rgba(251, 191, 36, ${(0.06 * pulse).toFixed(3)})`;
         ctx.fillRect(clue.x, clue.y, clue.w, clue.h);
 
-        // Crisp corner highlight frame brackets
+        // Crisp corner highlight frame brackets (pure integer fillRect edges)
         const x1 = clue.x - 2;
         const y1 = clue.y - 2;
         const x2 = clue.x + clue.w + 2;
@@ -1540,9 +1911,11 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
           : `rgba(245, 158, 11, ${(0.58 * pulse).toFixed(2)})`;
 
         if (active) {
-          ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x1 + 0.5, y1 + 0.5, x2 - x1 - 1, y2 - y1 - 1);
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
+          ctx.fillRect(x1, y1, x2 - x1, 1);
+          ctx.fillRect(x1, y2 - 1, x2 - x1, 1);
+          ctx.fillRect(x1, y1 + 1, 1, y2 - y1 - 2);
+          ctx.fillRect(x2 - 1, y1 + 1, 1, y2 - y1 - 2);
         }
 
         ctx.fillStyle = bracketCol;
@@ -1691,8 +2064,8 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
     ctx.restore();
   }
 
-  // Unlocked Right-Side Exit Door Beacon when carriage chapter is complete
-  if (state.nextDoorBeacon) {
+  // Unlocked Right-Side Exit Door Beacon when carriage chapter is complete (shown when showHints or hovered)
+  if (state.nextDoorBeacon && (showHints || state.hoveredSpecialId === 'exit_door')) {
     const b = state.nextDoorBeacon;
     const pulse = 0.68 + 0.32 * Math.sin(t * 4.6);
     const slide = Math.round(Math.sin(t * 5.4) * 3);
@@ -2237,6 +2610,115 @@ function drawForegroundFrame(ctx: CanvasRenderingContext2D) {
   drawRivetStrip(ctx, 18, 326, 22, 29, 0, '#475569', '#05070a');
 }
 
+function drawTrainHorrorGrime(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
+  const dawn = clamp01(state.endingDawnProgress);
+  const grimeIntensity = (1 - dawn) * 0.92;
+  if (grimeIntensity <= 0.03) return;
+
+  switch (state.carriageIndex) {
+    case 0:
+      // 01号硬座：44号禁忌座旁暗红手印/血渍、钢门隔板爪痕、角落蛛网、窗外夜暗红眼
+      renderHorrorSceneDetails(ctx, state.time, {
+        bloodstains: [
+          { x: 492, y: 196, scale: 1.05, drip: true },
+          { x: 468, y: 266, scale: 0.95 },
+        ],
+        scratches: [
+          { x: 576, y: 150, count: 4, len: 20 },
+          { x: 454, y: 186, count: 3, len: 14 },
+        ],
+        cobwebs: [
+          { corner: 'tl', size: 28 },
+          { corner: 'tr', size: 26 },
+        ],
+        shadowEyes: { x: 492, y: 112, color: '#ef4444' },
+        intensity: grimeIntensity,
+      });
+      break;
+    case 1:
+      // 02号餐车：餐车地毯血渍、隔板爪痕、角落蛛网、窗外红眼
+      renderHorrorSceneDetails(ctx, state.time, {
+        bloodstains: [{ x: 448, y: 268, scale: 0.95 }],
+        scratches: [{ x: 54, y: 148, count: 4, len: 18 }],
+        cobwebs: [
+          { corner: 'tl', size: 24 },
+          { corner: 'tr', size: 24 },
+        ],
+        shadowEyes: { x: 496, y: 112, color: '#ef4444' },
+        intensity: grimeIntensity * 0.85,
+      });
+      break;
+    case 2:
+      // 03号软卧：磨砂门旁血渍、右隔板门爪痕、角落蛛网、夜窗红眼
+      renderHorrorSceneDetails(ctx, state.time, {
+        bloodstains: [
+          { x: 506, y: 232, scale: 1.0, drip: true },
+          { x: 542, y: 264, scale: 0.85 },
+        ],
+        scratches: [
+          { x: 546, y: 152, count: 4, len: 22 },
+          { x: 416, y: 158, count: 3, len: 16 },
+        ],
+        cobwebs: [
+          { corner: 'tl', size: 30 },
+          { corner: 'tr', size: 28 },
+        ],
+        shadowEyes: { x: 126, y: 114, color: '#ef4444' },
+        intensity: grimeIntensity,
+      });
+      break;
+    case 3:
+      // 04号盥洗室：铜盆下暗红滴渍、铜镜旁爪痕、角落蛛网、霜窗后红眼
+      renderHorrorSceneDetails(ctx, state.time, {
+        bloodstains: [
+          { x: 294, y: 230, scale: 1.1, drip: true },
+          { x: 218, y: 182, scale: 0.85, drip: true },
+        ],
+        scratches: [
+          { x: 454, y: 136, count: 4, len: 20 },
+          { x: 544, y: 162, count: 3, len: 18 },
+        ],
+        cobwebs: [
+          { corner: 'tl', size: 26 },
+          { corner: 'tr', size: 28 },
+        ],
+        shadowEyes: { x: 146, y: 118, color: '#ef4444' },
+        intensity: grimeIntensity,
+      });
+      break;
+    case 4:
+      // 05号行李车：行李门旁血渍手印、伪造红闸下滴渍、隔板与木箱爪痕、铁栅窗红眼
+      renderHorrorSceneDetails(ctx, state.time, {
+        bloodstains: [
+          { x: 576, y: 222, scale: 1.15, drip: true },
+          { x: 218, y: 180, scale: 0.9, drip: true },
+        ],
+        scratches: [
+          { x: 552, y: 144, count: 4, len: 22 },
+          { x: 166, y: 212, count: 3, len: 16 },
+        ],
+        cobwebs: [
+          { corner: 'tl', size: 32 },
+          { corner: 'tr', size: 30 },
+        ],
+        shadowEyes: { x: 322, y: 98, color: '#ef4444' },
+        intensity: grimeIntensity,
+      });
+      break;
+    case 5:
+    default:
+      // 06号驾驶舱：红闸旁暗渍、钢板爪痕、侧舷窗红眼（随破晓完全消散）
+      renderHorrorSceneDetails(ctx, state.time, {
+        bloodstains: [{ x: 556, y: 248, scale: 0.9 }],
+        scratches: [{ x: 122, y: 158, count: 4, len: 18 }],
+        cobwebs: [{ corner: 'tl', size: 24 }],
+        shadowEyes: { x: 106, y: 112, color: '#ef4444' },
+        intensity: grimeIntensity * 0.82,
+      });
+      break;
+  }
+}
+
 // ============================================================================
 // Main Exported Renderer Entrypoint
 // ============================================================================
@@ -2247,6 +2729,8 @@ export function renderAnomalyTrainCarriage(
 ): void {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+
+  const camApplied = beginCinematicCameraTransform(ctx, state.cinematicCam, TRAIN_W, TRAIN_H);
 
   // Subtle periodic clickety-clack train wheel micro-bob (1px rhythmic pulse)
   const dawn = clamp01(state.endingDawnProgress);
@@ -2275,6 +2759,9 @@ export function renderAnomalyTrainCarriage(
       drawLocomotiveCarriage(ctx, state);
       break;
   }
+
+  // 1b. 16+ Horror environmental grime (dried crimson stains, bulkhead scratches, cobwebs, night-window eyes)
+  drawTrainHorrorGrime(ctx, state);
 
   // 2. Floor walk-target beacon ripple (click-to-walk destination)
   if (state.walkTargetX != null && !state.eyesClosed) {
@@ -2401,6 +2888,29 @@ export function renderAnomalyTrainCarriage(
   // 5. Atmospheric Lighting & Cinematic Stage Cues (zero canvas blur)
   drawLightingAndAtmosphere(ctx, state);
 
+  // 5b. 16+ Horror vignette + eerie green-black fluorescent voltage flicker (fades cleanly with 1 - dawn)
+  const horrorFade = 1 - dawn;
+  if (horrorFade > 0.03) {
+    renderHorrorAtmosphereOverlay(ctx, state.time, {
+      stageW: TRAIN_W,
+      stageH: TRAIN_H,
+      dreadLevel: horrorFade * (state.carriageIndex === 0 || state.carriageIndex === 4 ? 0.6 : 0.48),
+      tint:
+        state.carriageIndex === 3
+          ? 'abyss'
+          : state.carriageIndex === 4
+            ? 'spectral'
+            : 'crimson',
+      enableFlicker: dawn < 0.35,
+    });
+    // Brief eerie green-black vintage fluorescent tube voltage dip
+    const fCycle = state.time % 6.8;
+    if ((fCycle > 2.1 && fCycle < 2.2) || (fCycle > 5.75 && fCycle < 5.83)) {
+      ctx.fillStyle = `rgba(6, 22, 16, ${(0.32 * horrorFade).toFixed(3)})`;
+      ctx.fillRect(0, 0, TRAIN_W, TRAIN_H);
+    }
+  }
+
   // Foreground diorama undercarriage framing
   drawForegroundFrame(ctx);
 
@@ -2413,6 +2923,8 @@ export function renderAnomalyTrainCarriage(
       drawPlayerNameplate(ctx, state);
     }
   }
+
+  endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, TRAIN_W, TRAIN_H);
 
   ctx.restore();
 }

@@ -52,6 +52,7 @@ import {
   type SnowstormManorSave,
 } from '../lib/snowstormManorScript';
 import {
+  DINING_POISON_WINE_RECT,
   MANOR_FLOOR_Y,
   MANOR_H,
   MANOR_W,
@@ -64,6 +65,12 @@ import {
   type ManorDoorIndicator,
   type ManorRenderState,
 } from '../lib/snowstormManorRenderer';
+import {
+  horrorAudio,
+  loadHorrorDeaths,
+  type HorrorDeathId,
+} from '../lib/horrorTheaterEngine';
+import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
 import {
   approachMechanismProgress,
   createCinematicCameraState,
@@ -83,6 +90,11 @@ export interface SnowstormManorGameProps {
   onExit: () => void;
   onCleared?: () => void;
 }
+
+const MANOR_DEATH_IDS: readonly HorrorDeathId[] = [
+  'manor_poison_wine',
+  'manor_chimney_blade',
+];
 
 type GamePhase = 'lobby' | 'playing' | 'ending';
 type StageMode = 'cutscene' | 'explore';
@@ -114,7 +126,7 @@ interface LiveManorState {
   pendingHotspotId: string | null;
   pendingExitRoom: ManorRoomId | null;
   pendingExitFromSide: 'left' | 'right' | null;
-  pendingMechanism: 'bookshelf' | 'cask' | null;
+  pendingMechanism: 'bookshelf' | 'cask' | 'poison_wine' | null;
   keyLeft: boolean;
   keyRight: boolean;
   hoveredHotspotId: string | null;
@@ -263,10 +275,23 @@ export function SnowstormManorGame({
     () => loadSnowstormManorSave().discoveredClues.includes('clue_hollow_cask')
   );
 
-  // Case File Notebook modal & toasts
+  // Case File Notebook modal, 16+ Taboo Death Traps & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'testimonies'>('clues');
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
+  const [showWineTrapPrompt, setShowWineTrapPrompt] = useState(false);
+  const [savedManorDeaths, setSavedManorDeaths] = useState<HorrorDeathId[]>(() =>
+    loadHorrorDeaths().filter((id) => MANOR_DEATH_IDS.includes(id))
+  );
+
+  const manorDeathCount = useMemo(() => {
+    const collected = new Set<HorrorDeathId>(savedManorDeaths);
+    if (activeDeathId && MANOR_DEATH_IDS.includes(activeDeathId)) {
+      collected.add(activeDeathId);
+    }
+    return collected.size;
+  }, [activeDeathId, savedManorDeaths]);
 
   // Ending celebration stats
   const [earnedFirstClearCoins, setEarnedFirstClearCoins] = useState(0);
@@ -304,7 +329,8 @@ export function SnowstormManorGame({
   const completedMinigamesRef = useRef<string[]>(completedMinigames);
   completedMinigamesRef.current = completedMinigames;
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook || activeMinigame !== null;
+  modalOpenRef.current =
+    showNotebook || activeMinigame !== null || activeDeathId !== null || showWineTrapPrompt;
 
   // Floating speech bubble anchor
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -381,24 +407,61 @@ export function SnowstormManorGame({
       if (muted || !cue) return;
       switch (cue) {
         case 'door':
-          soundEngine.playDoorOpen();
+          horrorAudio.playWoodDoorCreak();
           break;
         case 'chime':
-          soundEngine.playLampSwitch(true);
+          horrorAudio.playGlassChime();
           break;
         case 'dawn':
         case 'sparkle':
           soundEngine.playSecretUnlock();
           break;
         case 'paper':
+          horrorAudio.playPaperRustle();
+          break;
         case 'click':
         default:
-          soundEngine.playClick();
+          horrorAudio.playButtonPress();
           break;
       }
     },
     [muted]
   );
+
+  const openNotebook = useCallback(() => {
+    if (!muted) horrorAudio.playPaperRustle();
+    setShowNotebook(true);
+  }, [muted]);
+
+  const openPoisonWinePrompt = useCallback(() => {
+    const s = liveRef.current;
+    s.walkTargetX = null;
+    s.pendingHotspotId = null;
+    s.pendingExitRoom = null;
+    s.pendingExitFromSide = null;
+    s.pendingMechanism = null;
+    s.playerWalking = false;
+    s.playerFacing = 'right';
+    if (!muted) {
+      horrorAudio.playGlassChime();
+      horrorAudio.playTabooWarning();
+    }
+    setShowWineTrapPrompt(true);
+  }, [muted]);
+
+  const triggerChimneyBladeTrap = useCallback(() => {
+    const s = liveRef.current;
+    s.walkTargetX = null;
+    s.pendingHotspotId = null;
+    s.pendingExitRoom = null;
+    s.pendingExitFromSide = null;
+    s.pendingMechanism = null;
+    s.playerWalking = false;
+    if (!muted) {
+      horrorAudio.playTabooWarning();
+    }
+    setActiveDeathId('manor_chimney_blade');
+  }, [muted]);
 
   // ---- Audio Player Lifecycle (Local BGM with offline fallback) ----
   useEffect(() => {
@@ -416,12 +479,12 @@ export function SnowstormManorGame({
     player.setMuted(muted, 0.15);
     if (phase === 'playing') {
       if (!muted) player.unlock();
-      const manorTrack = STUDIO_WORLD_TRACKS.train;
+      const manorTrack = STUDIO_WORLD_TRACKS.dorm;
       player.play(
         {
-          id: 'snowstorm-manor-waltz',
+          id: 'snowstorm-manor-horror',
           primaryUrl: manorTrack.localPath,
-          fallbackUrl: STUDIO_WORLD_TRACKS.sunroom.localPath,
+          fallbackUrl: STUDIO_WORLD_TRACKS.train.localPath,
         },
         0.55
       );
@@ -433,9 +496,9 @@ export function SnowstormManorGame({
   const handleExitManor = useCallback(() => {
     clearTimers();
     bgmPlayerRef.current?.stop(0.18);
-    soundEngine.playDoorOpen();
+    if (!muted) horrorAudio.playWoodDoorCreak();
     onExit();
-  }, [clearTimers, onExit]);
+  }, [clearTimers, muted, onExit]);
 
   // ---- Apply Beat Choreography & Compute Speech Bubble Anchor ----
   const applyBeatChoreography = useCallback(
@@ -538,7 +601,10 @@ export function SnowstormManorGame({
     bookshelfPulledRef.current = true;
     setBookshelfPulled(true);
 
-    if (!muted) soundEngine.playDoorOpen();
+    if (!muted) {
+      horrorAudio.playLeverPull();
+      horrorAudio.playHeavyStoneSlide(2.0);
+    }
     koiRef.current?.burst(492 / MANOR_W, 196 / MANOR_H, '#38bdf8', { count: 24, speed: 120 });
     triggerCinematicShot(s.cinematicCam, {
       focusX: 492,
@@ -558,8 +624,8 @@ export function SnowstormManorGame({
     s.cellarHatchOpen = 0;
     cellarHatchOpenRef.current = 0;
     if (!muted) {
-      soundEngine.playDoorOpen();
-      soundEngine.playSecretUnlock();
+      horrorAudio.playLockUnlock();
+      horrorAudio.playHeavyStoneSlide(2.2);
     }
     koiRef.current?.burst(525 / MANOR_W, 256 / MANOR_H, '#34d399', { count: 28, speed: 130 });
     triggerCinematicShot(s.cinematicCam, {
@@ -628,11 +694,11 @@ export function SnowstormManorGame({
       if (nextRoomId === 'hall' && pendingCellarHatchRevealRef.current) {
         triggerCellarHatchReveal();
       } else if (!opts.silent) {
-        soundEngine.playDoorOpen();
+        if (!muted) horrorAudio.playWoodDoorCreak();
         pushToast(`❄️ 进入 ${target.fullTitle}`, 'info', 2200);
       }
     },
-    [applyBeatChoreography, pushToast, triggerCellarHatchReveal]
+    [applyBeatChoreography, muted, pushToast, triggerCellarHatchReveal]
   );
 
   // ---- Start Story Exploration Run ----
@@ -681,6 +747,8 @@ export function SnowstormManorGame({
       setNearbyHotspotId(null);
       setActiveHotspot(null);
       setShowNotebook(false);
+      setShowWineTrapPrompt(false);
+      setActiveDeathId(null);
       setPhase('playing');
 
       if (resetSession || (initialClues.length === 0 && initialMinigames.length === 0)) {
@@ -814,6 +882,22 @@ export function SnowstormManorGame({
         { count: 16, speed: 110 }
       );
 
+      // Material-accurate 16+ foley SFX per physical object inspected
+      if (!muted) {
+        if (hs.id === 'hs_warm_teacup') {
+          horrorAudio.playGlassChime();
+        } else if (hs.id === 'hs_study_draft') {
+          horrorAudio.playGlassChime();
+          horrorAudio.playPaperRustle();
+        } else if (hs.id === 'hs_frozen_clock') {
+          horrorAudio.playClockToll();
+        } else if (hs.id === 'hs_snipped_wire') {
+          horrorAudio.playStaticBurst();
+        } else if (hs.id === 'hs_hearth_flue' || hs.id === 'hs_hollow_cask') {
+          horrorAudio.playPaperRustle();
+        }
+      }
+
       // Act 3 Attic Radio Hotspot -> Mini-game #1 (`manor_radio_tuner`)
       if (hs.minigameId === 'manor_radio_tuner') {
         if (!radioDoneRef.current) {
@@ -840,7 +924,7 @@ export function SnowstormManorGame({
 
       launchCutscene(hs.beats, 'hotspot', hs);
     },
-    [launchCutscene]
+    [launchCutscene, muted]
   );
 
   const triggerCaskMechanism = useCallback(
@@ -864,7 +948,10 @@ export function SnowstormManorGame({
       caskPulledRef.current = true;
       setCaskPulled(true);
 
-      if (!muted) soundEngine.playDoorOpen();
+      if (!muted) {
+        horrorAudio.playLeverPull();
+        horrorAudio.playHeavyStoneSlide(2.0);
+      }
       koiRef.current?.burst(386 / MANOR_W, 214 / MANOR_H, '#fbbf24', { count: 26, speed: 125 });
       triggerCinematicShot(s.cinematicCam, {
         focusX: 486,
@@ -1055,9 +1142,13 @@ export function SnowstormManorGame({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
-      if (activeMinigame !== null) return;
+      if (activeMinigame !== null || activeDeathId !== null) return;
 
       if (e.key === 'Escape') {
+        if (showWineTrapPrompt) {
+          setShowWineTrapPrompt(false);
+          return;
+        }
         if (showNotebook) {
           setShowNotebook(false);
           return;
@@ -1073,7 +1164,10 @@ export function SnowstormManorGame({
 
       if (e.key === 'Tab') {
         e.preventDefault();
-        setShowNotebook((v) => !v);
+        setShowNotebook((v) => {
+          if (!v && !muted) horrorAudio.playPaperRustle();
+          return !v;
+        });
         return;
       }
 
@@ -1139,7 +1233,16 @@ export function SnowstormManorGame({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [activeMinigame, advanceBeat, handleExitManor, showNotebook, startHotspotCutscene]);
+  }, [
+    activeDeathId,
+    activeMinigame,
+    advanceBeat,
+    handleExitManor,
+    muted,
+    showNotebook,
+    showWineTrapPrompt,
+    startHotspotCutscene,
+  ]);
 
   // ---- Main 60 FPS Animation & 2x HiDPI Render Loop ----
   useEffect(() => {
@@ -1179,6 +1282,9 @@ export function SnowstormManorGame({
             } else if (s.pendingMechanism === 'cask') {
               s.pendingMechanism = null;
               triggerCaskMechanism('hotspot');
+            } else if (s.pendingMechanism === 'poison_wine') {
+              s.pendingMechanism = null;
+              openPoisonWinePrompt();
             } else if (s.pendingExitRoom) {
               const nextR = s.pendingExitRoom;
               const fromS = s.pendingExitFromSide;
@@ -1336,6 +1442,8 @@ export function SnowstormManorGame({
             bookshelfSlide: s.bookshelfSlide,
             cellarHatchOpen: s.cellarHatchOpen,
             caskSlide: s.caskSlide,
+            radioFixed: radioDoneRef.current,
+            clockFixed: clockDoneRef.current,
           };
 
           renderSnowstormManorRoom(ctx, renderState);
@@ -1353,6 +1461,7 @@ export function SnowstormManorGame({
     beatIndex,
     character,
     enterRoom,
+    openPoisonWinePrompt,
     phase,
     playerDisplayName,
     startHotspotCutscene,
@@ -1400,6 +1509,16 @@ export function SnowstormManorGame({
       return;
     }
 
+    // Taboo Trap hover checks (Dining un-tested wine chalice / Study un-disarmed chimney opening)
+    if (s.roomId === 'dining' && hitTestManorRect(pt, DINING_POISON_WINE_RECT, 7)) {
+      s.hoveredHotspotId = '__trap_poison_wine__';
+      return;
+    }
+    if (s.roomId === 'study' && !s.bookshelfPulled && hitTestManorRect(pt, STUDY_FIREBOX_RECT, 4)) {
+      s.hoveredHotspotId = '__trap_chimney_blade__';
+      return;
+    }
+
     // Check foreground suspects first, then props using exact 2D sprite-fitted hitboxes (+7px pad)
     const orderedHotspots = [
       ...room.hotspots.filter((h) => h.kind === 'suspect'),
@@ -1414,7 +1533,7 @@ export function SnowstormManorGame({
         s.caskSlide
       );
       if (hitTestManorRect(pt, fitted, 7)) return true;
-      if (s.roomId === 'study' && h.id === 'hs_study_draft') {
+      if (s.roomId === 'study' && s.bookshelfPulled && h.id === 'hs_study_draft') {
         return hitTestManorRect(pt, STUDY_FIREBOX_RECT, 7);
       }
       return false;
@@ -1486,6 +1605,27 @@ export function SnowstormManorGame({
       return;
     }
 
+    // 1D. TABOO TRAP #1: Clicking the gleaming un-tested blackberry wine chalice on right end of Dining table!
+    if (s.roomId === 'dining' && hitTestManorRect(pt, DINING_POISON_WINE_RECT, 7)) {
+      const targetX = Math.round(DINING_POISON_WINE_RECT.x + DINING_POISON_WINE_RECT.w / 2);
+      if (Math.abs(s.playerX - targetX) <= 92) {
+        openPoisonWinePrompt();
+      } else {
+        s.walkTargetX = Math.max(58, Math.min(582, targetX));
+        s.pendingMechanism = 'poison_wine';
+        s.pendingHotspotId = null;
+        s.pendingExitRoom = null;
+        s.pendingExitFromSide = null;
+      }
+      return;
+    }
+
+    // 1E. TABOO TRAP #2: Clicking directly inside the dark un-disarmed Study fireplace chimney BEFORE pulling lion lever!
+    if (s.roomId === 'study' && !s.bookshelfPulled && hitTestManorRect(pt, STUDY_FIREBOX_RECT, 4)) {
+      triggerChimneyBladeTrap();
+      return;
+    }
+
     // 2. Clicking left or right room transition doorway (exact 2D doorway rect + 7px pad)
     for (const ex of room.exits) {
       if (hitTestManorRect(pt, getManorDoorRect(ex.side), 7)) {
@@ -1517,7 +1657,7 @@ export function SnowstormManorGame({
         s.caskSlide
       );
       if (hitTestManorRect(pt, fitted, 7)) return true;
-      if (s.roomId === 'study' && h.id === 'hs_study_draft') {
+      if (s.roomId === 'study' && s.bookshelfPulled && h.id === 'hs_study_draft') {
         return hitTestManorRect(pt, STUDY_FIREBOX_RECT, 7);
       }
       return false;
@@ -1945,13 +2085,24 @@ export function SnowstormManorGame({
 
           <button
             type="button"
-            onClick={() => setShowNotebook(true)}
+            onClick={openNotebook}
             title="查看五幕剧情进度与密室卷宗 (Tab)"
             className="inline-flex min-w-0 shrink items-center gap-1.5 rounded-full border border-amber-400/70 bg-gradient-to-r from-amber-950/90 via-amber-900/70 to-slate-900/90 px-2.5 py-0.5 font-black text-amber-100 shadow-sm hover:brightness-110"
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-300" />
             <span className="truncate">📖 {currentActMeta.badge}</span>
           </button>
+
+          <span
+            title="16+ 禁忌死局收录进度（宴会厅黑莓毒酒杯 / 书房未解除烟道暗刃）"
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black ${
+              manorDeathCount > 0
+                ? 'border-rose-500/75 bg-rose-950/90 text-rose-200'
+                : 'border-rose-900/60 bg-slate-900/90 text-rose-300/80'
+            }`}
+          >
+            <span>💀 死局 {manorDeathCount}/2</span>
+          </span>
         </div>
 
         {/* Center: Quick 6-Room Interconnected Floor Map Strip (Desktop/Tablet) */}
@@ -2016,7 +2167,7 @@ export function SnowstormManorGame({
 
           <button
             type="button"
-            onClick={() => setShowNotebook(true)}
+            onClick={openNotebook}
             className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-amber-200 hover:border-amber-400/60"
             title="查阅雪松古堡密室卷宗 (Tab)"
           >
@@ -2376,6 +2527,66 @@ export function SnowstormManorGame({
       </footer>
 
       {renderNotebookModal()}
+
+      {/* 1-Step High-Risk Taboo Prompt for Dining Hall Poisoned Blackberry Wine Chalice */}
+      {showWineTrapPrompt && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-xs"
+          onClick={() => setShowWineTrapPrompt(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border-2 border-rose-500/80 bg-gradient-to-b from-[#1a060e] via-[#12040a] to-slate-950 p-4 text-rose-50 shadow-[0_0_40px_rgba(225,29,72,0.45)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-rose-500/30 pb-2">
+              <span className="text-sm font-black tracking-wide text-rose-300">
+                🍷 禁忌试探 · 未验毒的黑莓酒杯
+              </span>
+              <span className="rounded bg-rose-950 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+                16+ 高危死局
+              </span>
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-rose-100/90">
+              餐桌右端这只银边高脚杯盛满深紫黑莓酒，杯面泛着诡异的猩红光泽，鼻尖隐约飘来一丝微苦的杏仁气味……
+              你确定要在未查验杯底残渣前，直接举杯尝一口吗？
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowWineTrapPrompt(false);
+                  if (!muted) horrorAudio.playGlassChime();
+                  setActiveDeathId('manor_poison_wine');
+                }}
+                className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-rose-700 to-red-600 px-3 py-2 text-xs font-black text-white shadow-lg hover:brightness-110"
+              >
+                <span>🍷 直接喝一口（触发禁忌）</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowWineTrapPrompt(false);
+                  pushToast('🧠 冷静收手！切勿饮用未验毒的黑莓酒，先查验桌中打翻酒杯的残渣。', 'info', 3400);
+                }}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
+              >
+                <span>✋ 谨慎收手</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <HorrorDeathSequenceModal
+        deathId={activeDeathId}
+        onRetry={() => {
+          setActiveDeathId(null);
+          setSavedManorDeaths(
+            loadHorrorDeaths().filter((id) => MANOR_DEATH_IDS.includes(id))
+          );
+        }}
+        onExit={handleExitManor}
+      />
 
       <MysteryMinigameModal
         gameId={activeMinigame}

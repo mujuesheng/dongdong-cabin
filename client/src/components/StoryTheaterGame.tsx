@@ -24,6 +24,7 @@ import {
   type StoryActDef,
   type StoryActorSpecies,
   type StoryBookDef,
+  type StoryBookId,
   type StoryChoiceOption,
   type StoryDeathGagAnim,
   type StoryDialogueBeat,
@@ -36,10 +37,23 @@ import {
   renderStoryActorPreview,
   renderStoryStage,
 } from '../lib/storyTheaterRenderer';
+import {
+  approachMechanismProgress,
+  createCinematicCameraState,
+  stepCinematicCamera,
+  triggerCinematicShot,
+  type CinematicCameraState,
+  type CinematicShotConfig,
+} from '../lib/cinematicCamera';
+import { horrorAudio } from '../lib/horrorTheaterEngine';
 import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer, type StudioTrackSource } from '../lib/studioAudioPlayer';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import {
+  MysteryMinigameModal,
+  type MysteryMinigameId,
+} from './MysteryInteractiveMinigames';
 
 export interface StoryTheaterGameProps {
   book: StoryBookDef;
@@ -85,27 +99,131 @@ const GAG_EMOJI: Record<StoryDeathGagAnim, string> = {
   freeze: '🧊',
 };
 
+interface ClimaxMinigameSpec {
+  actId: number;
+  gameId: MysteryMinigameId;
+  propX: number;
+  propY: number;
+  propEmoji: string;
+  propLabel: string;
+  shortBtnLabel: string;
+  rewardToast: string;
+  shot: CinematicShotConfig;
+}
+
+const CLIMAX_MINIGAME_MAP: Record<StoryBookId, ClimaxMinigameSpec> = {
+  gaokao: {
+    actId: 9,
+    gameId: 'gaokao_omr_decrypt',
+    propX: 320,
+    propY: 274,
+    propEmoji: '🔦',
+    propLabel: '紫外核对723分原卷',
+    shortBtnLabel: '紫外验卷',
+    rewardToast: '🔦 紫外核对完成 · 换分伪符已碎裂！额外奖励 🍯 +25 蜜罐币！',
+    shot: {
+      focusX: 320,
+      focusY: 162,
+      zoom: 1.64,
+      durationSec: 2.7,
+      shakeAmp: 3.6,
+      caption: '⚡ 紫外核对完成 · 换分伪符轰然碎裂！',
+      accentHex: '#c084fc',
+      rimTint: '#2e1065',
+    },
+  },
+  zhenjiaqianjin: {
+    actId: 7,
+    gameId: 'zhenjia_vault_equity',
+    propX: 462,
+    propY: 288,
+    propEmoji: '🔐',
+    propLabel: '昭盛51%股权密匣',
+    shortBtnLabel: '股权密匣',
+    rewardToast: '🔐 昭盛 51% 股权密匣弹开并同步直播推闸！额外奖励 🍯 +25 蜜罐币！',
+    shot: {
+      focusX: 462,
+      focusY: 184,
+      zoom: 1.62,
+      durationSec: 2.7,
+      shakeAmp: 3.5,
+      caption: '🔐 51% 股权密匣弹开 · 全城大屏直连推闸！',
+      accentHex: '#fbbf24',
+      rimTint: '#451a03',
+    },
+  },
+  moshi: {
+    actId: 7,
+    gameId: 'moshi_bunker_seal',
+    propX: 424,
+    propY: 286,
+    propEmoji: '🛡️',
+    propLabel: '防爆铁门三栓焊封',
+    shortBtnLabel: '防爆焊封',
+    rewardToast: '🛡️ 雾岭防爆铁门三栓焊封＋太阳能电网配平完成！额外奖励 🍯 +25 蜜罐币！',
+    shot: {
+      focusX: 424,
+      focusY: 184,
+      zoom: 1.66,
+      durationSec: 2.8,
+      shakeAmp: 4.0,
+      caption: '🛡️ 防爆铁门三栓液压焊封 · 太阳能电网满载锁定！',
+      accentHex: '#34d399',
+      rimTint: '#064e3b',
+    },
+  },
+};
+
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function playBeatSfx(sfx?: StoryDialogueBeat['sfx']): void {
+function playBeatFoleySfx(beat: StoryDialogueBeat): void {
+  const txt = `${beat.text} ${beat.systemNote ?? ''}`;
+  const hasEnvelopePose = beat.actions?.some((a) => a.pose === 'hold_envelope');
+
+  // Material-accurate contextual foley
+  let playedContextFoley = false;
+  if (
+    hasEnvelopePose ||
+    /信封|合同|账本|密档|日记|考卷|答题卡|病历|截图|通知书|录取|纸|账单/.test(txt)
+  ) {
+    horrorAudio.playPaperRustle();
+    playedContextFoley = true;
+  }
+  if (/玻璃|碎|砸|粉饼|水晶|香槟|镜子|瓷/.test(txt)) {
+    horrorAudio.playGlassChime();
+    playedContextFoley = true;
+  }
+  if (/铁门|钢门|钢闸|保险箱|防爆|焊死|锁死/.test(txt)) {
+    horrorAudio.playLeverPull();
+    horrorAudio.playHeavyStoneSlide(1.3);
+    playedContextFoley = true;
+  } else if (/合闸|电网|开关|遥控器|音控台|总控台|断电/.test(txt)) {
+    horrorAudio.playLeverPull();
+    playedContextFoley = true;
+  }
+
+  const sfx = beat.sfx;
   if (!sfx || sfx === 'none') return;
   switch (sfx) {
     case 'click':
-      soundEngine.playClick();
+      if (!playedContextFoley) horrorAudio.playButtonPress();
       break;
     case 'shock':
+      horrorAudio.playMetalClank();
       soundEngine.playHit();
       break;
     case 'pact':
+      horrorAudio.playStaticBurst(0.32);
+      horrorAudio.playTabooWarning();
       soundEngine.playSlash();
-      soundEngine.playHurt();
       break;
     case 'heal':
       soundEngine.playHeal();
       break;
     case 'triumph':
+      horrorAudio.playLockUnlock();
       soundEngine.playSecretUnlock();
       break;
     case 'cat':
@@ -133,9 +251,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [firstClearBonus, setFirstClearBonus] = useState<boolean>(false);
 
   const [muted, setMuted] = useState<boolean>(false);
+  const [showHints, setShowHints] = useState<boolean>(false);
   const [showDeathGallery, setShowDeathGallery] = useState<boolean>(false);
   const [showActDrawer, setShowActDrawer] = useState<boolean>(false);
   const [dialogueMode, setDialogueMode] = useState<'bubble' | 'footer'>('bubble');
+  const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
+  const [climaxSolvedThisRun, setClimaxSolvedThisRun] = useState<boolean>(false);
+  const [minigameRewardToast, setMinigameRewardToast] = useState<string | null>(null);
   const [speakerAnchor, setSpeakerAnchor] = useState<{
     actorId: string;
     x: number;
@@ -146,6 +268,32 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const audioRef = useRef<StudioAudioPlayer | null>(null);
+  const pendingPostWalkRef = useRef<boolean>(false);
+  const showHintsRef = useRef<boolean>(false);
+  const climaxSolvedRef = useRef<boolean>(false);
+  const rewardToastTimerRef = useRef<number | null>(null);
+
+  showHintsRef.current = showHints;
+  climaxSolvedRef.current = climaxSolvedThisRun;
+
+  const climaxSpec = CLIMAX_MINIGAME_MAP[book.id];
+
+  // Reset per-run mini-game completion state cleanly if book prop switches
+  useEffect(() => {
+    setClimaxSolvedThisRun(false);
+    climaxSolvedRef.current = false;
+    setActiveMinigame(null);
+    setMinigameRewardToast(null);
+    pendingPostWalkRef.current = false;
+  }, [book.id]);
+
+  useEffect(() => {
+    return () => {
+      if (rewardToastTimerRef.current !== null) {
+        window.clearTimeout(rewardToastTimerRef.current);
+      }
+    };
+  }, []);
 
   const allDeaths = useMemo(() => collectAllDeathsFromBook(book), [book]);
   const discoveredDeathIds = save.discoveredDeaths[book.id] ?? [];
@@ -191,6 +339,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     activeFx: NonNullable<StoryDialogueBeat['fx']>;
     fxStartTime: number;
     projectorRevealed: boolean;
+    cinematicCam: CinematicCameraState;
+    climaxMechanismOpen: boolean;
+    climaxMechanismProgress: number;
     deathGag: {
       anim: StoryDeathGagAnim;
       deathId?: string;
@@ -209,6 +360,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     activeFx: 'none',
     fxStartTime: 0,
     projectorRevealed: false,
+    cinematicCam: createCinematicCameraState(),
+    climaxMechanismOpen: false,
+    climaxMechanismProgress: 0,
     deathGag: null,
     elapsed: 0,
     walkTriggered: false,
@@ -274,19 +428,28 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     liveRef.current.activeFx = 'none';
     liveRef.current.fxStartTime = liveRef.current.elapsed;
     liveRef.current.projectorRevealed = false;
+    liveRef.current.cinematicCam.active = false;
+    liveRef.current.cinematicCam.currentZoom = 1;
+    liveRef.current.cinematicCam.letterbox = 0;
+    liveRef.current.climaxMechanismOpen = act.id === climaxSpec.actId && climaxSolvedRef.current;
+    liveRef.current.climaxMechanismProgress = liveRef.current.climaxMechanismOpen ? 1 : 0;
     liveRef.current.deathGag = null;
     liveRef.current.walkTriggered = false;
     liveRef.current.keys = { up: false, down: false, left: false, right: false };
     liveRef.current.lastSpeakerAnchor = null;
     setSpeakerAnchor(null);
     setWalkNear(false);
-  }, []);
+  }, [climaxSpec.actId]);
 
   const startAct = useCallback(
     (idx: number) => {
       const clampedIdx = clamp(idx, 0, Math.max(0, book.acts.length - 1));
       const act = book.acts[clampedIdx];
       if (!act) return;
+
+      horrorAudio.playWoodDoorCreak();
+      pendingPostWalkRef.current = false;
+      setActiveMinigame(null);
 
       const updatedSave = saveStoryCheckpoint(book.id, clampedIdx);
       setSave(updatedSave);
@@ -324,7 +487,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
     setTypedChars(0);
 
-    // Highlight active speaker & snap floating Guardian-Tales speech bubble anchor
+    // Highlight active speaker & snap floating pixel speech bubble anchor
     let speakingActor: LiveActorState | null = null;
     for (const actor of live.actors) {
       const matched = Boolean(
@@ -375,21 +538,71 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       }
     }
 
-    // Apply visual FX
+    // Apply visual FX + cinematic close-up camera shots on high-tension beats
     const fx = currentBeat.fx ?? 'none';
+    const fxKey = String(fx);
     live.activeFx = fx;
     live.fxStartTime = live.elapsed;
+    const focusX = speakingActor ? speakingActor.x : STAGE_W / 2;
+    const focusY = speakingActor ? Math.max(110, speakingActor.y - 36) : 176;
+
     if (fx === 'projector_reveal') {
       live.projectorRevealed = true;
       koiRef.current?.burst(0.5, 0.3, '#38bdf8', { count: 18, speed: 145 });
+      triggerCinematicShot(live.cinematicCam, {
+        focusX: 320,
+        focusY: 132,
+        zoom: 1.58,
+        durationSec: 2.3,
+        shakeAmp: 2.6,
+        caption: '📽️ 全场巨幕实锤公开！',
+        accentHex: '#38bdf8',
+      });
     } else if (fx === 'pact_glitch') {
       koiRef.current?.electricHit(0.75, 0.45, '#c084fc', 10);
+      triggerCinematicShot(live.cinematicCam, {
+        focusX: currentAct?.stage === 'bedroom_night' ? 474 : focusX,
+        focusY: currentAct?.stage === 'bedroom_night' ? 140 : focusY,
+        zoom: 1.64,
+        durationSec: 2.3,
+        shakeAmp: 3.5,
+        caption: '⚡ 暗契异动 · 虚空频闪！',
+        accentHex: '#c084fc',
+      });
+    } else if (fx === 'shake') {
+      triggerCinematicShot(live.cinematicCam, {
+        focusX,
+        focusY,
+        zoom: 1.58,
+        durationSec: 1.9,
+        shakeAmp: 3.6,
+        accentHex: '#f43f5e',
+      });
+    } else if (fx === 'spotlight') {
+      triggerCinematicShot(live.cinematicCam, {
+        focusX,
+        focusY,
+        zoom: 1.55,
+        durationSec: 2.1,
+        shakeAmp: 1.4,
+        accentHex: '#fbbf24',
+      });
+    } else if (fxKey === 'thunder' || fxKey === 'flash') {
+      triggerCinematicShot(live.cinematicCam, {
+        focusX: 320,
+        focusY: 170,
+        zoom: 1.62,
+        durationSec: 2.1,
+        shakeAmp: 3.8,
+        caption: '⛈️ 惊雷撕裂夜空！',
+        accentHex: '#e0f2fe',
+      });
     } else if (fx === 'confetti') {
       koiRef.current?.victoryShower(0.5, 0.4, 24);
     }
 
-    // Play SFX
-    playBeatSfx(currentBeat.sfx);
+    // Play material-accurate foley SFX
+    playBeatFoleySfx(currentBeat);
   }, [currentBeat, phase, currentAct]);
 
   // ---- Typewriter Effect ----
@@ -406,7 +619,18 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     return () => window.clearTimeout(timer);
   }, [currentBeat, phase, typedChars, fullBeatText]);
 
-  // ---- Transition after reaching Walk Objective ----
+  // ---- Transition after reaching Walk Objective (with Climax Tactile Mini-Game Hook!) ----
+  const proceedAfterWalk = useCallback(() => {
+    if (!currentAct) return;
+    if (currentAct.postWalkBeats && currentAct.postWalkBeats.length > 0) {
+      setActStep('post_walk');
+      setBeatIndex(0);
+    } else {
+      setActStep('choice');
+      setBeatIndex(0);
+    }
+  }, [currentAct]);
+
   const completeWalkObjective = useCallback(() => {
     if (!currentAct || actStep !== 'walk' || liveRef.current.walkTriggered) return;
     liveRef.current.walkTriggered = true;
@@ -424,7 +648,21 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       player.squashY = 1.18;
     }
 
-    soundEngine.playDoorOpen();
+    // Material-accurate foley SFX per book/stage mechanism
+    if (book.id === 'moshi') {
+      horrorAudio.playLeverPull();
+      horrorAudio.playHeavyStoneSlide(1.3);
+    } else if (book.id === 'zhenjiaqianjin') {
+      horrorAudio.playLeverPull();
+      horrorAudio.playLockUnlock();
+    } else if (currentAct.stage === 'bedroom_night') {
+      horrorAudio.playWoodDoorCreak();
+    } else if (currentAct.stage === 'exam_hall') {
+      horrorAudio.playPaperRustle();
+    } else {
+      horrorAudio.playMetalClank();
+    }
+
     if (currentAct.walkObjective) {
       koiRef.current?.burst(
         currentAct.walkObjective.targetX / STAGE_W,
@@ -434,18 +672,66 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       );
     }
 
-    if (currentAct.postWalkBeats && currentAct.postWalkBeats.length > 0) {
-      setActStep('post_walk');
-      setBeatIndex(0);
-    } else {
-      setActStep('choice');
-      setBeatIndex(0);
+    // Seamlessly pop open this book's bespoke climax tactile mini-game once per run!
+    if (currentAct.id === climaxSpec.actId && !climaxSolvedRef.current) {
+      pendingPostWalkRef.current = true;
+      setActiveMinigame(climaxSpec.gameId);
+      return;
     }
-  }, [currentAct, actStep]);
+
+    proceedAfterWalk();
+  }, [currentAct, actStep, book.id, climaxSpec, proceedAfterWalk]);
+
+  const handleMinigameComplete = useCallback(
+    (_gameId: MysteryMinigameId) => {
+      setActiveMinigame(null);
+      horrorAudio.playLockUnlock();
+      horrorAudio.playHeavyStoneSlide(1.8);
+
+      // Trigger cinematic close-up zoom, mechanical rumble shake & animated stage mechanism!
+      liveRef.current.climaxMechanismOpen = true;
+      liveRef.current.climaxMechanismProgress = 0;
+      triggerCinematicShot(liveRef.current.cinematicCam, climaxSpec.shot);
+
+      koiRef.current?.burst(
+        climaxSpec.propX / STAGE_W,
+        climaxSpec.propY / STAGE_H,
+        climaxSpec.shot.accentHex ?? '#fbbf24',
+        { count: 26, speed: 155 }
+      );
+
+      if (!climaxSolvedRef.current) {
+        climaxSolvedRef.current = true;
+        setClimaxSolvedThisRun(true);
+        addTownHoneyCoins(25);
+        setMinigameRewardToast(climaxSpec.rewardToast);
+        if (rewardToastTimerRef.current !== null) {
+          window.clearTimeout(rewardToastTimerRef.current);
+        }
+        rewardToastTimerRef.current = window.setTimeout(() => {
+          setMinigameRewardToast(null);
+        }, 4600);
+      }
+
+      if (pendingPostWalkRef.current) {
+        pendingPostWalkRef.current = false;
+        proceedAfterWalk();
+      }
+    },
+    [climaxSpec, proceedAfterWalk]
+  );
+
+  const handleMinigameClose = useCallback(() => {
+    setActiveMinigame(null);
+    if (pendingPostWalkRef.current) {
+      pendingPostWalkRef.current = false;
+      proceedAfterWalk();
+    }
+  }, [proceedAfterWalk]);
 
   // ---- Advance Dialogue Beat ----
   const advanceBeat = useCallback(() => {
-    if (phase !== 'playing' || !currentAct) return;
+    if (phase !== 'playing' || !currentAct || activeMinigame) return;
     if (actStep !== 'intro' && actStep !== 'post_walk' && actStep !== 'success') return;
 
     if (!isTypewriterDone) {
@@ -453,7 +739,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       return;
     }
 
-    soundEngine.playClick();
+    horrorAudio.playPaperRustle();
     if (beatIndex + 1 < activeBeats.length) {
       setBeatIndex((i) => i + 1);
       return;
@@ -486,6 +772,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         if (firstClear && book.clearRewardCoins > 0) {
           addTownHoneyCoins(book.clearRewardCoins);
         }
+        horrorAudio.playLockUnlock();
         soundEngine.playSecretUnlock();
         koiRef.current?.victoryShower(0.5, 0.55, 36);
         setPhase('ending');
@@ -494,6 +781,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   }, [
     phase,
     currentAct,
+    activeMinigame,
     actStep,
     isTypewriterDone,
     fullBeatText.length,
@@ -553,7 +841,24 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           targetY: ty,
         };
 
-        soundEngine.playHurt();
+        // 16+ Horror Jumpscare Stinger + Material-Accurate Foley + Close-Up Impact Shot!
+        horrorAudio.playJumpscareStinger();
+        if (gag === 'freeze') {
+          horrorAudio.playGlassChime();
+        } else if (gag === 'truck' || gag === 'security') {
+          horrorAudio.playMetalClank();
+        } else if (gag === 'zap') {
+          horrorAudio.playStaticBurst(0.35);
+        }
+        triggerCinematicShot(liveRef.current.cinematicCam, {
+          focusX: tx,
+          focusY: Math.max(116, ty - 28),
+          zoom: gag === 'truck' ? 1.26 : 1.58,
+          durationSec: 1.65,
+          shakeAmp: 4.0,
+          accentHex: '#ef4444',
+        });
+
         if (gag === 'zap') {
           koiRef.current?.electricHit(tx / STAGE_W, ty / STAGE_H, '#e879f9', 14);
         } else if (gag === 'truck') {
@@ -587,9 +892,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // ---- Instant Zero-Frustration Rewind to Current Act Choice ----
   const handleRewindChoice = useCallback(() => {
     if (!currentAct) return;
-    soundEngine.playDoorOpen();
+    horrorAudio.playClockToll();
     liveRef.current.deathGag = null;
     liveRef.current.activeFx = 'none';
+    liveRef.current.cinematicCam.active = false;
+    liveRef.current.cinematicCam.currentZoom = 1;
+    liveRef.current.cinematicCam.letterbox = 0;
     for (const actor of liveRef.current.actors) {
       if (actor.pose === 'kneel_defeat' || actor.pose === 'shock_jump') {
         actor.pose = 'idle';
@@ -653,9 +961,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         const clampedY = clamp(ly, bounds.minY, bounds.maxY);
 
         const obj = currentAct.walkObjective;
-        const clickedBeacon =
-          obj ? Math.hypot(lx - obj.targetX, ly - obj.targetY) <= Math.max(obj.radius + 18, 44) : false;
+        // Exact fitted ±26px comfy 2D prop hit box around (targetX, targetY)
+        const clickedBeacon = obj
+          ? (Math.abs(lx - obj.targetX) <= 26 && Math.abs(ly - obj.targetY) <= 26) ||
+            Math.hypot(lx - obj.targetX, ly - obj.targetY) <= obj.radius
+          : false;
 
+        if (clickedBeacon) {
+          horrorAudio.playButtonPress();
+        }
         liveRef.current.walkTarget = {
           x: clickedBeacon && obj ? clamp(obj.targetX, bounds.minX, bounds.maxX) : clampedX,
           y: clickedBeacon && obj ? clamp(obj.targetY, bounds.minY, bounds.maxY) : clampedY,
@@ -678,6 +992,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           targetEl.tagName === 'SELECT' ||
           targetEl.isContentEditable)
       ) {
+        return;
+      }
+
+      if (activeMinigame) {
         return;
       }
 
@@ -751,6 +1069,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [
+    activeMinigame,
     showDeathGallery,
     showActDrawer,
     phase,
@@ -871,7 +1190,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           }
         }
 
-        // 1b. Sync active speaking actor coordinates for Guardian-Tales floating speech bubble (only when moved > 2px)
+        // 1b. Sync active speaking actor coordinates for floating pixel speech bubble (only when moved > 2px)
         if (phase === 'playing' && (actStep === 'intro' || actStep === 'post_walk' || actStep === 'success')) {
           const speaker = live.actors.find((a) => a.isSpeaking);
           const prevAnchor = live.lastSpeakerAnchor;
@@ -1041,6 +1360,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           }
         }
 
+        // 2c. Advance cinematic close-up camera & climax stage mechanism animation smoothly
+        stepCinematicCamera(live.cinematicCam, dt);
+        live.climaxMechanismProgress = approachMechanismProgress(
+          live.climaxMechanismProgress,
+          live.climaxMechanismOpen,
+          dt,
+          0.52
+        );
+
         // 3. Render Koi-Density Pixel Stage!
         const canvas = stageCanvasRef.current;
         const ctx = canvas?.getContext('2d');
@@ -1059,18 +1387,34 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               }
             : null;
 
+          const isClimaxAct = currentAct.id === climaxSpec.actId;
+
           renderStoryStage(ctx, {
             stage: currentAct.stage,
             bookId: book.id,
+            bgmMood: currentAct.bgmMood,
             time: live.elapsed,
             actors: live.actors,
             walkObjective: phase === 'playing' && actStep === 'walk' ? currentAct.walkObjective : null,
             walkTargetPos: phase === 'playing' && actStep === 'walk' ? live.walkTarget : null,
             walkObjectiveNear: prevNear,
+            showHints: showHintsRef.current,
             screenDisplayText: currentAct.screenDisplayText,
             activeFx: live.activeFx,
             fxTimer: live.elapsed - live.fxStartTime,
             projectorRevealed: live.projectorRevealed,
+            cinematicCam: live.cinematicCam,
+            climaxMechanismProgress: isClimaxAct ? live.climaxMechanismProgress : 0,
+            climaxProp:
+              phase === 'playing' && isClimaxAct
+                ? {
+                    x: climaxSpec.propX,
+                    y: climaxSpec.propY,
+                    emoji: climaxSpec.propEmoji,
+                    label: climaxSpec.propLabel,
+                    solved: climaxSolvedRef.current,
+                  }
+                : null,
             deathGag: gagState,
             confettiActive: false,
           });
@@ -1082,7 +1426,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [phase, actStep, currentAct, completeWalkObjective]);
+  }, [phase, actStep, currentAct, completeWalkObjective, book.id, climaxSpec]);
 
   // ---- Lobby Protagonist Animated Preview Loop ----
   useEffect(() => {
@@ -1377,7 +1721,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playDoorOpen();
+                      setClimaxSolvedThisRun(false);
+                      climaxSolvedRef.current = false;
                       startAct(0);
                     }}
                     className="flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-xs font-black text-slate-950 shadow-lg transition hover:brightness-110 active:scale-95 sm:text-sm [@media(max-height:460px)]:min-h-0 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5"
@@ -1575,10 +1920,48 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          {phase === 'playing' && currentAct?.id === climaxSpec.actId && (
+            <button
+              type="button"
+              onClick={() => {
+                horrorAudio.playLeverPull();
+                setActiveMinigame(climaxSpec.gameId);
+              }}
+              className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-extrabold transition sm:text-xs [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] ${
+                climaxSolvedThisRun
+                  ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30'
+                  : 'border-fuchsia-300/75 bg-fuchsia-500/25 text-fuchsia-100 hover:bg-fuchsia-500/35'
+              }`}
+              title={`触发高潮实感机关：${climaxSpec.propLabel}`}
+            >
+              <span>{climaxSpec.propEmoji}</span>
+              <span className="hidden md:inline">
+                {climaxSolvedThisRun ? `${climaxSpec.shortBtnLabel} ✓` : `${climaxSpec.shortBtnLabel} +25🍯`}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
+              horrorAudio.playButtonPress();
+              setShowHints((v) => !v);
+            }}
+            className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition sm:text-xs [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] ${
+              showHints
+                ? 'border-amber-300 bg-amber-400/25 text-amber-100'
+                : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
+            }`}
+            title={showHints ? '隐藏场景互动提示框' : '显示场景互动提示框'}
+          >
+            <span>🔍</span>
+            <span className="hidden sm:inline">提示框</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              horrorAudio.playButtonPress();
               setShowDeathGallery(true);
             }}
             className="flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/15 px-2 py-1 text-[11px] font-bold text-rose-100 hover:bg-rose-500/25 sm:text-xs [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]"
@@ -1823,6 +2206,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 </div>
               </div>
             )}
+
+            {/* +25 🍯 Climax Minigame Reward Toast */}
+            {minigameRewardToast && (
+              <div className="pointer-events-none absolute top-3 left-1/2 z-30 max-w-[92%] -translate-x-1/2">
+                <div className="rounded-xl border-2 border-amber-300/85 bg-[#150d28]/95 px-3.5 py-1.5 text-center text-[11px] font-extrabold text-amber-100 shadow-xl sm:text-xs">
+                  {minigameRewardToast}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1889,13 +2281,27 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         {phase === 'playing' && actStep === 'choice' && currentAct && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 p-2.5 sm:p-4 [@media(max-height:460px)]:p-1.5">
             <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-2xl border-2 border-amber-300/75 bg-[#140c28]/96 p-3 shadow-2xl sm:p-4 [@media(max-height:460px)]:p-2.5">
-              <div className="mb-2.5 flex items-center gap-2 border-b border-amber-400/25 pb-2 [@media(max-height:460px)]:mb-1.5 [@media(max-height:460px)]:pb-1.5">
-                <span className="shrink-0 rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950 sm:text-xs">
-                  抉择时刻
-                </span>
-                <h3 className="text-xs font-extrabold text-amber-100 sm:text-sm [@media(max-height:460px)]:text-xs">
-                  {currentAct.choicePrompt}
-                </h3>
+              <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-amber-400/25 pb-2 [@media(max-height:460px)]:mb-1.5 [@media(max-height:460px)]:pb-1.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950 sm:text-xs">
+                    抉择时刻
+                  </span>
+                  <h3 className="text-xs font-extrabold text-amber-100 sm:text-sm [@media(max-height:460px)]:text-xs">
+                    {currentAct.choicePrompt}
+                  </h3>
+                </div>
+                {currentAct.id === climaxSpec.actId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      horrorAudio.playLeverPull();
+                      setActiveMinigame(climaxSpec.gameId);
+                    }}
+                    className="shrink-0 rounded-lg border border-fuchsia-300/60 bg-fuchsia-500/20 px-2 py-1 text-[10px] font-bold text-fuchsia-100 hover:bg-fuchsia-500/35 sm:text-xs"
+                  >
+                    {climaxSpec.propEmoji} {climaxSolvedThisRun ? '重玩机关' : `${climaxSpec.shortBtnLabel} +25🍯`}
+                  </button>
+                )}
               </div>
 
               <div className="space-y-2 [@media(max-height:460px)]:space-y-1.5">
@@ -2077,6 +2483,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
       {renderDeathGalleryModal()}
       {renderActDrawerModal()}
+
+      {activeMinigame && (
+        <div className="fixed inset-0 z-[80]">
+          <MysteryMinigameModal
+            gameId={activeMinigame}
+            onComplete={handleMinigameComplete}
+            onClose={handleMinigameClose}
+          />
+        </div>
+      )}
     </div>
   );
 };

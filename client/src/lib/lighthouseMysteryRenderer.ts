@@ -25,6 +25,10 @@ import {
   drawMysteryCastSprite,
   type MysteryCastSpriteId,
 } from './mysteryCastSprites';
+import {
+  renderHorrorAtmosphereOverlay,
+  renderHorrorSceneDetails,
+} from './horrorTheaterEngine';
 import type {
   LighthouseActorPose,
   LighthouseEmoteId,
@@ -62,6 +66,8 @@ export const LIGHTHOUSE_PROP_HITBOXES: Readonly<
 > = {
   // 1F watchroom: brass ship bell + open 1998 logbook & watch desk
   bell_log_book: { x: 376, y: 147, w: 84, h: 86 },
+  // 1F watchroom: taboo trap ① — rusted iron sea-flood storm hatch on left granite wall (x≈126, y≈196)
+  lighthouse_sea_hatch: { x: 105, y: 175, w: 42, h: 42 },
   // 2F logroom: oak chart table with rolled charts & open 1998 logbook
   mist_tide_1998: { x: 144, y: 186, w: 120, h: 42 },
   // 2F logroom: tall glass-fronted mahogany sea-glass bottle cabinet
@@ -69,13 +75,15 @@ export const LIGHTHOUSE_PROP_HITBOXES: Readonly<
   // 3F clockwork: suspended bronze counterweight & counterweight pin housing
   counterweight_pin: { x: 151, y: 157, w: 86, h: 71 },
   // 3F clockwork: interactive bronze clutch lever beside counterweight
-  gear_clutch_lever: { x: 243, y: 200, w: 49, h: 57 },
+  gear_clutch_lever: { x: 238, y: 200, w: 56, h: 57 },
+  // 3F clockwork: taboo trap ② — sparking dark-iron exposed gear gap (x≈356, y≈196)
+  lighthouse_gear_crush: { x: 335, y: 177, w: 42, h: 38 },
   // 3F clockwork: harmonic brass tuning fork & carved oak pedestal
   harmonic_tuning_fork: { x: 437, y: 173, w: 36, h: 83 },
   // 4F lantern_deck: giant Fresnel crystal prism lens assembly
   starlight_prism_lens: { x: 280, y: 90, w: 78, h: 167 },
   // 4F lantern_deck: interactive Fresnel brass shutter pull lever
-  fresnel_shutter_lever: { x: 360, y: 199, w: 38, h: 57 },
+  fresnel_shutter_lever: { x: 358, y: 198, w: 46, h: 58 },
 };
 
 export const LIGHTHOUSE_CLICK_PAD = 7;
@@ -127,6 +135,7 @@ export interface LighthouseRenderClue {
   isFinaleTrigger?: boolean;
   finaleReady?: boolean;
   isMechanismLever?: boolean;
+  isTabooTrap?: boolean;
 }
 
 export interface LighthouseRenderState {
@@ -1037,57 +1046,57 @@ function paintWatchroomStatic(ctx: CanvasRenderingContext2D): void {
     pFill(ctx, rx, ry, 3, 2, '#fef08a');
   }
 
-  // 3. Left Cast-Iron Potbelly Stove, Brick Hearth Pad, Firewood Basket & Copper Kettle (x = 152..284)
+  // 3. Left Cast-Iron Potbelly Stove, Brick Hearth Pad, Firewood Basket & Copper Kettle (shifted left to x = 78..210 to give clear wall room for the 1F storm hatch at x≈252)
   // Stone hearth pad on floor
-  drawBevelPanel(ctx, 138, 502, 168, 26, '#3b414c', OUTLINE, 2);
-  for (let hx = 148; hx < 296; hx += 24) {
+  drawBevelPanel(ctx, 64, 502, 152, 26, '#3b414c', OUTLINE, 2);
+  for (let hx = 74; hx < 208; hx += 24) {
     pFill(ctx, hx, 506, 2, 18, '#1e242c');
   }
-  // Stacked firewood logs beside stove (x = 98..150)
-  drawBevelPanel(ctx, 102, 468, 48, 42, '#5c3a21', OUTLINE, 2);
+  // Stacked firewood logs beside stove (x = 46..84)
+  drawBevelPanel(ctx, 46, 468, 38, 42, '#5c3a21', OUTLINE, 2);
   for (const [lx, ly] of [
-    [114, 474],
-    [130, 474],
-    [122, 464],
-    [114, 486],
-    [130, 486],
+    [56, 474],
+    [70, 474],
+    [63, 464],
+    [56, 486],
+    [70, 486],
   ]) {
-    fillPixelEllipse(ctx, lx, ly, 8, 6, '#3d2412');
-    fillPixelEllipse(ctx, lx, ly, 6, 4, '#d6b286');
+    fillPixelEllipse(ctx, lx, ly, 7, 5, '#3d2412');
+    fillPixelEllipse(ctx, lx, ly, 5, 3, '#d6b286');
     pFill(ctx, lx - 1, ly - 1, 2, 2, '#78492a');
   }
   // Cast-iron stovepipe with damper collars up to ceiling
-  drawBevelPanel(ctx, 206, 78, 28, 268, '#262f3b', OUTLINE, 2);
-  pFill(ctx, 212, 80, 6, 264, '#475569');
-  pFill(ctx, 224, 80, 4, 264, '#151b24');
+  drawBevelPanel(ctx, 132, 78, 28, 268, '#262f3b', OUTLINE, 2);
+  pFill(ctx, 138, 80, 6, 264, '#475569');
+  pFill(ctx, 150, 80, 4, 264, '#151b24');
   for (const cy of [146, 226, 304]) {
-    drawBevelPanel(ctx, 202, cy, 36, 10, '#3e4a59', OUTLINE, 2);
+    drawBevelPanel(ctx, 128, cy, 36, 10, '#3e4a59', OUTLINE, 2);
   }
   // Potbelly stove legs, ash tray, ribbed cast-iron belly & top burner plate
-  drawBevelPanel(ctx, 168, 492, 16, 20, '#1c222b', OUTLINE, 2);
-  drawBevelPanel(ctx, 256, 492, 16, 20, '#1c222b', OUTLINE, 2);
-  drawBevelPanel(ctx, 158, 352, 124, 146, '#232a35', OUTLINE, 2);
-  pFill(ctx, 166, 360, 12, 130, '#3a4554'); // metallic left sheen
+  drawBevelPanel(ctx, 94, 492, 16, 20, '#1c222b', OUTLINE, 2);
+  drawBevelPanel(ctx, 182, 492, 16, 20, '#1c222b', OUTLINE, 2);
+  drawBevelPanel(ctx, 84, 352, 124, 146, '#232a35', OUTLINE, 2);
+  pFill(ctx, 92, 360, 12, 130, '#3a4554'); // metallic left sheen
   // Ribbed cast-iron belly bands & brass trim rail
-  drawBevelPanel(ctx, 150, 344, 140, 14, '#394352', OUTLINE, 2);
-  drawBevelPanel(ctx, 152, 390, 136, 10, '#343e4d', OUTLINE, 2);
-  drawBevelPanel(ctx, 152, 478, 136, 14, '#343e4d', OUTLINE, 2);
-  pFill(ctx, 160, 394, 120, 2, '#b88d42');
+  drawBevelPanel(ctx, 76, 344, 140, 14, '#394352', OUTLINE, 2);
+  drawBevelPanel(ctx, 78, 390, 136, 10, '#343e4d', OUTLINE, 2);
+  drawBevelPanel(ctx, 78, 478, 136, 14, '#343e4d', OUTLINE, 2);
+  pFill(ctx, 86, 394, 120, 2, '#b88d42');
   // Recessed firebox frame (flames drawn dynamically!)
-  drawBevelPanel(ctx, 184, 412, 72, 54, '#14171d', OUTLINE, 2);
+  drawBevelPanel(ctx, 110, 412, 72, 54, '#14171d', OUTLINE, 2);
 
   // Polished Copper Tea Kettle resting on stove top
-  drawBevelPanel(ctx, 194, 310, 48, 34, '#c27130', OUTLINE, 2);
-  pFill(ctx, 200, 316, 10, 22, '#f0b265'); // bright copper highlight
-  pFill(ctx, 226, 316, 10, 22, '#8c4819');
-  drawBevelPanel(ctx, 202, 302, 32, 10, '#d9893e', OUTLINE, 2);
-  pFill(ctx, 214, 296, 8, 6, '#3b2416'); // wooden lid knob
+  drawBevelPanel(ctx, 120, 310, 48, 34, '#c27130', OUTLINE, 2);
+  pFill(ctx, 126, 316, 10, 22, '#f0b265'); // bright copper highlight
+  pFill(ctx, 152, 316, 10, 22, '#8c4819');
+  drawBevelPanel(ctx, 128, 302, 32, 10, '#d9893e', OUTLINE, 2);
+  pFill(ctx, 140, 296, 8, 6, '#3b2416'); // wooden lid knob
   // Kettle curved brass handle & pouring spout
-  drawPixelLine(ctx, 202, 308, 202, 292, '#4a3110', 4);
-  drawPixelLine(ctx, 202, 292, 234, 292, '#4a3110', 4);
-  drawPixelLine(ctx, 234, 292, 234, 308, '#4a3110', 4);
-  drawPixelLine(ctx, 240, 328, 256, 312, '#c27130', 6);
-  drawPixelLine(ctx, 241, 326, 255, 312, '#f0b265', 2);
+  drawPixelLine(ctx, 128, 308, 128, 292, '#4a3110', 4);
+  drawPixelLine(ctx, 128, 292, 160, 292, '#4a3110', 4);
+  drawPixelLine(ctx, 160, 292, 160, 308, '#4a3110', 4);
+  drawPixelLine(ctx, 166, 328, 182, 312, '#c27130', 6);
+  drawPixelLine(ctx, 167, 326, 181, 312, '#f0b265', 2);
 
   // 4. Oak Coat Rack, Hanging Yellow Rain Slicker, Sou'wester Hat & Wall Lifebuoy Ring (x = 300..404)
   // Red-and-white maritime lifebuoy ring hung on granite wall at (334, 290)
@@ -1209,34 +1218,127 @@ function drawWatchroomFloorHiRes(
   const hearthPulse = 0.84 + 0.16 * Math.sin(t * 7.8);
   const f1 = Math.round(Math.sin(t * 12) * 3);
   const f2 = Math.round(Math.cos(t * 15) * 3);
-  pFill(ctx, 192, 424, 56, 34, '#7c2d12');
-  pFill(ctx, 196, 430 + f1, 48, 26 - f1, '#ea580c');
-  pFill(ctx, 204, 436 + f2, 32, 18 - f2, '#facc15');
-  pFill(ctx, 212, 442, 16, 10, '#fef9c3');
+  pFill(ctx, 118, 424, 56, 34, '#7c2d12');
+  pFill(ctx, 122, 430 + f1, 48, 26 - f1, '#ea580c');
+  pFill(ctx, 130, 436 + f2, 32, 18 - f2, '#facc15');
+  pFill(ctx, 138, 442, 16, 10, '#fef9c3');
   // Cast-iron firebox grate bars over embers
-  for (let gx = 198; gx <= 240; gx += 12) {
+  for (let gx = 124; gx <= 166; gx += 12) {
     pFill(ctx, gx, 418, 4, 44, '#1c222b');
   }
   // Tiny rising ember sparks
   for (let sp = 0; sp < 4; sp++) {
     const life = (t * 1.1 + sp * 0.25) % 1;
-    const sx = 204 + sp * 10 + Math.round(Math.sin(life * 8 + sp) * 4);
+    const sx = 130 + sp * 10 + Math.round(Math.sin(life * 8 + sp) * 4);
     const sy = Math.round(452 - life * 32);
     ctx.fillStyle = `rgba(254, 240, 138, ${(Math.sin(life * Math.PI) * 0.9).toFixed(2)})`;
     ctx.fillRect(sx, sy, 3, 3);
   }
-  drawLayeredGlow(ctx, 220, 442, 108, 76, 249, 115, 22, 0.34 * hearthPulse, 4);
+  drawLayeredGlow(ctx, 146, 442, 108, 76, 249, 115, 22, 0.34 * hearthPulse, 4);
 
   // 4. Rising Curling Steam Puffs from Copper Tea Kettle Spout
   for (let p = 0; p < 5; p++) {
     const life = (t * 0.65 + p * 0.2) % 1;
-    const sx = Math.round(256 + Math.sin(life * 6 + p * 1.4) * 10);
+    const sx = Math.round(182 + Math.sin(life * 6 + p * 1.4) * 10);
     const sy = Math.round(308 - life * 76);
     const alpha = Math.sin(life * Math.PI) * 0.56;
     ctx.fillStyle = `rgba(241, 245, 249, ${alpha.toFixed(2)})`;
     const sz = Math.round(6 + life * 8);
     ctx.fillRect(sx, sy, sz, Math.max(4, Math.round(sz * 0.7)));
     ctx.fillRect(sx + 4, sy - 4, Math.max(4, sz - 2), Math.max(3, Math.round(sz * 0.6)));
+  }
+
+  // 4b. Taboo Trap ① (`lighthouse_sea_hatch` — 一楼锈蚀迎海泄水铁门) at logical (126, 196) -> hi-res (252, 392)
+  {
+    const hx = 252;
+    const hy = 392;
+    const hr = 36;
+    const hatchArmed = state.symphonyProgress < 0.5;
+    const fogStrength = clamp01(1 - state.symphonyProgress * 1.6);
+
+    // Damp granite shadow ring & iron bulkhead flange
+    fillPixelEllipse(ctx, hx + 2, hy + 4, hr + 9, hr + 9, 'rgba(6, 12, 16, 0.62)');
+    fillPixelEllipse(ctx, hx, hy, hr + 7, hr + 7, OUTLINE);
+    fillPixelEllipse(ctx, hx, hy, hr + 4, hr + 4, '#27313d');
+    drawPixelEllipseRing(ctx, hx, hy, hr + 3, hr + 3, 3, '#475569');
+
+    // Heavy rusted cast-iron circular storm hatch door face
+    fillPixelEllipse(ctx, hx, hy, hr - 2, hr - 2, '#1c2530');
+    fillPixelEllipse(ctx, hx - 2, hy - 2, hr - 5, hr - 5, '#2b3644');
+    // Corroded salt-rust & dark barnacle patches around perimeter
+    pFill(ctx, hx - 22, hy + 10, 14, 10, '#7c2d12');
+    pFill(ctx, hx + 8, hy - 22, 12, 8, '#9a3412');
+    pFill(ctx, hx - 14, hy - 18, 10, 6, '#5c2410');
+    pFill(ctx, hx + 12, hy + 12, 11, 9, '#451a03');
+    // Recessed cross ribs & rusted dog-clamp latches
+    pFill(ctx, hx - hr + 6, hy - 2, (hr - 6) * 2, 4, '#141b24');
+    pFill(ctx, hx - 2, hy - hr + 6, 4, (hr - 6) * 2, '#141b24');
+    drawBevelPanel(ctx, hx - hr - 8, hy - 8, 10, 16, '#5c2d16', OUTLINE, 2);
+    drawBevelPanel(ctx, hx + hr - 2, hy - 7, 10, 14, '#7c2d12', OUTLINE, 2);
+
+    // 8 corroded perimeter iron bolts
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4;
+      const bx = Math.round(hx + Math.cos(ang) * (hr + 1));
+      const by = Math.round(hy + Math.sin(ang) * (hr + 1));
+      pFill(ctx, bx - 2, by - 2, 5, 5, '#0f172a');
+      pFill(ctx, bx - 1, by - 1, 3, 3, i % 3 === 0 ? '#b45309' : '#94a3b8');
+    }
+
+    // Central spoked iron dog-wheel (trembles subtly while abyssal tide pushes outside!)
+    const tremble = hatchArmed && Math.sin(t * 9.5) > 0.72 ? Math.round(Math.sin(t * 42) * 1.5) : 0;
+    const wx = hx + tremble;
+    const wy = hy;
+    drawPixelEllipseRing(ctx, wx, wy, 15, 15, 4, OUTLINE);
+    drawPixelEllipseRing(ctx, wx, wy, 14, 14, 3, '#64748b');
+    drawPixelLine(ctx, wx - 13, wy, wx + 13, wy, '#94a3b8', 3);
+    drawPixelLine(ctx, wx, wy - 13, wx, wy + 13, '#94a3b8', 3);
+    fillPixelEllipse(ctx, wx, wy, 5, 5, '#475569');
+    pFill(ctx, wx - 2, wy - 2, 3, 3, '#cbd5e1');
+
+    // Eerie weeping dark sea-fog & abyssal teal seam glow while lantern is out
+    if (hatchArmed && fogStrength > 0.05) {
+      const seamPulse = 0.55 + 0.45 * Math.sin(t * 3.8);
+      drawPixelEllipseRing(
+        ctx,
+        hx,
+        hy,
+        hr - 1,
+        hr - 1,
+        2,
+        `rgba(16, 185, 129, ${(0.34 * seamPulse * fogStrength).toFixed(2)})`
+      );
+      drawLayeredGlow(
+        ctx,
+        hx,
+        hy + 8,
+        46,
+        36,
+        16,
+        185,
+        129,
+        0.16 * seamPulse * fogStrength,
+        3
+      );
+      // Curling dark sea-fog tendrils weeping out of bottom iron seam
+      for (let f = 0; f < 5; f++) {
+        const life = (t * 0.48 + f * 0.2) % 1;
+        const fx = Math.round(hx - 24 + f * 12 + Math.sin(life * 5 + f) * 7);
+        const fy = Math.round(hy + hr - 2 + life * 44);
+        const fa = Math.sin(life * Math.PI) * 0.46 * fogStrength;
+        ctx.fillStyle =
+          f % 2 === 0
+            ? `rgba(6, 78, 59, ${fa.toFixed(2)})`
+            : `rgba(16, 185, 129, ${(fa * 0.65).toFixed(2)})`;
+        const fw = Math.round(14 + life * 16);
+        ctx.fillRect(fx - Math.floor(fw / 2), fy, fw, 6);
+        ctx.fillRect(fx - Math.floor(fw / 3), fy + 4, Math.floor((fw * 2) / 3), 4);
+      }
+      // Dripping black seawater droplets falling down wall below hatch
+      const dropY = hy + hr + 6 + Math.round(((t * 38) % 68));
+      pFill(ctx, hx - 10, dropY, 3, 6, 'rgba(15, 118, 110, 0.72)');
+      pFill(ctx, hx + 14, hy + hr + 6 + Math.round(((t * 32 + 28) % 68)), 2, 5, 'rgba(15, 23, 42, 0.78)');
+    }
   }
 
   // 5. Watch Desk Brass Oil Lamp Warm Glow
@@ -1607,23 +1709,23 @@ function paintClockworkStatic(ctx: CanvasRenderingContext2D): void {
     pFill(ctx, gx + 4, 214, 6, 3, '#0284c7');
   }
 
-  // 4. Engineer's Tool Workbench with Oil Cans, Wrenches & Spare Gears (x = 620..786)
-  drawBevelPanel(ctx, 632, 444, 16, 68, '#3f2818', OUTLINE, 2);
-  drawBevelPanel(ctx, 758, 444, 16, 68, '#3f2818', OUTLINE, 2);
-  drawBevelPanel(ctx, 632, 488, 142, 10, '#2e1d11', OUTLINE, 2);
-  drawBevelPanel(ctx, 620, 428, 166, 18, '#6b4326', OUTLINE, 2);
-  pFill(ctx, 626, 432, 154, 3, '#9a6840');
-  // Brass long-spout oil can on bench
-  drawBevelPanel(ctx, 642, 404, 24, 24, '#d97706', OUTLINE, 2);
-  pFill(ctx, 646, 408, 6, 14, '#fef08a');
-  drawPixelLine(ctx, 654, 404, 668, 386, '#fbbf24', 3);
-  // Steel spanner wrench & brass caliper lying on bench
-  drawBevelPanel(ctx, 684, 418, 42, 8, '#94a3b8', OUTLINE, 2);
-  drawBevelPanel(ctx, 678, 414, 12, 16, '#64748b', OUTLINE, 2);
-  // Spare copper cog resting upright on right side of bench
-  fillPixelEllipse(ctx, 750, 412, 14, 14, OUTLINE);
-  fillPixelEllipse(ctx, 750, 412, 11, 11, '#b45309');
-  fillPixelEllipse(ctx, 750, 412, 5, 5, '#1e293b');
+  // 4. Engineer's Tool Workbench with Oil Cans, Wrenches & Spare Gears (lowered slightly so x=712, y=392 dark-iron gear gap is unobstructed above)
+  drawBevelPanel(ctx, 632, 460, 16, 52, '#3f2818', OUTLINE, 2);
+  drawBevelPanel(ctx, 758, 460, 16, 52, '#3f2818', OUTLINE, 2);
+  drawBevelPanel(ctx, 632, 494, 142, 10, '#2e1d11', OUTLINE, 2);
+  drawBevelPanel(ctx, 620, 444, 166, 18, '#6b4326', OUTLINE, 2);
+  pFill(ctx, 626, 448, 154, 3, '#9a6840');
+  // Brass long-spout oil can on left corner of bench
+  drawBevelPanel(ctx, 630, 422, 22, 22, '#d97706', OUTLINE, 2);
+  pFill(ctx, 634, 426, 5, 12, '#fef08a');
+  drawPixelLine(ctx, 642, 422, 654, 408, '#fbbf24', 3);
+  // Steel spanner wrench lying flat on bench
+  drawBevelPanel(ctx, 676, 436, 40, 8, '#94a3b8', OUTLINE, 2);
+  drawBevelPanel(ctx, 670, 432, 12, 14, '#64748b', OUTLINE, 2);
+  // Spare copper cog resting upright on right corner of bench
+  fillPixelEllipse(ctx, 762, 430, 12, 12, OUTLINE);
+  fillPixelEllipse(ctx, 762, 430, 9, 9, '#b45309');
+  fillPixelEllipse(ctx, 762, 430, 4, 4, '#1e293b');
 
   // 5. Right Bank of 4 Giant Maritime Foghorn Acoustic Pipes (x = 824..1034)
   const pipes = [
@@ -1795,7 +1897,7 @@ function drawClockworkFloorHiRes(
   fillPixelEllipse(ctx, 332, 98, 6, 6, '#fef08a');
 
   // Counterweight physically hoists UP along its brass chain as gearClutchProgress sweeps 0 -> 1!
-  const hoistLift = Math.round(clutch * 132);
+  const hoistLift = Math.round(clutch * 140);
   const weightSway = Math.round(
     Math.sin(t * (fixed ? 1.45 : 0.72)) * (fixed ? 12 : 7)
   );
@@ -1894,27 +1996,37 @@ function drawClockworkFloorHiRes(
   drawPixelEllipseRing(ctx, leverHubX, leverHubY, 32, 32, 3, '#e2b95b');
   pFill(ctx, 488, 468, 72, 44, '#2b3646');
   drawBevelPanel(ctx, 496, 468, 56, 36, '#334155', OUTLINE, 2);
-  // Indicator jewel on clutch box (amber pulse ready -> glowing emerald locked)
-  const lampHex = fixed ? '#34d399' : Math.sin(t * 5.2) > 0 ? '#fbbf24' : '#d97706';
-  pFill(ctx, 518, 482, 12, 10, OUTLINE);
-  pFill(ctx, 520, 484, 8, 6, lampHex);
-  pFill(ctx, 521, 485, 3, 2, '#ffffff');
+  // Indicator jewel on clutch box: pulsing RED warning jewel (clutch = 0) -> glowing EMERALD locked jewel (clutch = 1)!
+  const lampHex = fixed
+    ? '#34d399'
+    : Math.sin(t * 6.2) > 0
+      ? '#ef4444'
+      : '#b91c1c';
+  pFill(ctx, 517, 481, 14, 12, OUTLINE);
+  pFill(ctx, 519, 483, 10, 8, lampHex);
+  pFill(ctx, 521, 484, 4, 3, fixed ? '#ecfdf5' : '#fecaca');
   drawLayeredGlow(
     ctx,
     524,
     487,
-    22,
-    18,
-    fixed ? 52 : 251,
-    fixed ? 211 : 191,
-    fixed ? 153 : 36,
-    fixed ? 0.34 : 0.24,
+    fixed ? 26 : 22,
+    fixed ? 22 : 18,
+    fixed ? 16 : 239,
+    fixed ? 185 : 68,
+    fixed ? 129 : 68,
+    fixed ? 0.42 : 0.24 + 0.12 * Math.sin(t * 6.2),
     2
   );
 
-  // Physically pivoting Bronze Clutch Lever Arm: throws DOWNWARD from upright (-0.95 rad) to engaged (+1.02 rad)!
-  const leverAng = lerpNum(-0.95, 1.02, clutch);
-  const leverLen = 68;
+  // Locking detent pawl clicks into place when thrown all the way down-right
+  if (clutch > 0.75) {
+    drawBevelPanel(ctx, 542, 476, 14, 8, '#34d399', OUTLINE, 2);
+    pFill(ctx, 545, 478, 8, 2, '#ecfdf5');
+  }
+
+  // Physically pivoting Bronze Clutch Lever Arm: visibly throws ALL THE WAY from UP-LEFT (-0.78 rad) down to locked DOWN-RIGHT (+1.96 rad)!
+  const leverAng = lerpNum(-0.78, 1.96, clutch);
+  const leverLen = 66;
   const gripX = Math.round(leverHubX + Math.sin(leverAng) * leverLen);
   const gripY = Math.round(leverHubY - Math.cos(leverAng) * leverLen);
   drawPixelLine(ctx, leverHubX, leverHubY, gripX, gripY, OUTLINE, 11);
@@ -1922,13 +2034,96 @@ function drawClockworkFloorHiRes(
   drawPixelLine(ctx, leverHubX - 1, leverHubY - 1, gripX - 1, gripY - 1, '#fef08a', 2);
   // Heavy crimson-mahogany & brass lever grip pommel
   fillPixelEllipse(ctx, gripX, gripY, 12, 12, OUTLINE);
-  fillPixelEllipse(ctx, gripX, gripY, 9, 9, '#991b1b');
-  fillPixelEllipse(ctx, gripX - 2, gripY - 2, 5, 5, '#ef4444');
-  pFill(ctx, gripX - 4, gripY - 4, 3, 3, '#fecaca');
+  fillPixelEllipse(ctx, gripX, gripY, 9, 9, fixed ? '#047857' : '#991b1b');
+  fillPixelEllipse(ctx, gripX - 2, gripY - 2, 5, 5, fixed ? '#34d399' : '#ef4444');
+  pFill(ctx, gripX - 4, gripY - 4, 3, 3, fixed ? '#ecfdf5' : '#fecaca');
   // Lever axle boss cap
   fillPixelEllipse(ctx, leverHubX, leverHubY, 11, 11, OUTLINE);
   fillPixelEllipse(ctx, leverHubX, leverHubY, 8, 8, '#d4a64a');
   fillPixelEllipse(ctx, leverHubX - 1, leverHubY - 1, 3, 3, '#fef9c3');
+
+  // 6d. Taboo Trap ② (`lighthouse_gear_crush` — 三楼高速卡死暗齿槽) at logical (356, 196) -> hi-res (712, 392)
+  {
+    const gx = 712;
+    const gy = 392;
+    const trapArmed = !fixed;
+    const jitter = trapArmed ? Math.round(Math.sin(t * 34) * 1.5) : 0;
+
+    // Iron drive linkage casing connecting meshed copper wheel to exposed dark-iron gear slot
+    drawPixelLine(ctx, 618, 360, gx - 34, gy - 6, OUTLINE, 12);
+    drawPixelLine(ctx, 618, 360, gx - 34, gy - 6, '#334155', 8);
+    drawPixelLine(ctx, 618, 358, gx - 34, gy - 8, '#64748b', 2);
+
+    // Heavy dark-iron bolted gear housing box (84×74 hi-res, centered at 712, 392)
+    drawBevelPanel(ctx, gx - 42, gy - 37, 84, 74, '#1b2430', OUTLINE, 2);
+    drawRivetStripHiRes(ctx, gx - 36, gy - 31, 4, 22, 0, '#94a3b8', '#475569', '#090d14');
+    drawRivetStripHiRes(ctx, gx - 36, gy + 29, 4, 22, 0, '#94a3b8', '#475569', '#090d14');
+    // Top hazard caution stripe bar (yellow/black industrial warning)
+    for (let st = 0; st < 7; st++) {
+      pFill(ctx, gx - 36 + st * 10, gy - 25, 6, 6, st % 2 === 0 ? '#d97706' : '#0f172a');
+    }
+
+    // Recessed pitch-black exposed gear slot interior
+    pFill(ctx, gx - 32, gy - 15, 64, 40, '#05080f');
+    drawFramedOutlineRect(ctx, gx - 32, gy - 15, 64, 40, 2, '#0f172a');
+
+    if (trapArmed) {
+      // Exposed counter-grinding razor dark-iron teeth jamming violently under load!
+      const toothShift = Math.round(Math.sin(t * 24) * 3);
+      for (let i = 0; i < 6; i++) {
+        const tx = gx - 28 + i * 10 + jitter;
+        // Upper dark-iron teeth pointing down
+        pFill(ctx, tx, gy - 14, 7, 13 + (i % 2) * 3, '#334155');
+        pFill(ctx, tx + 1, gy - 13, 3, 10, '#94a3b8');
+        // Lower dark-iron teeth pointing up
+        pFill(ctx, tx + 3 - toothShift, gy + 9 - (i % 2) * 3, 7, 14, '#1e293b');
+        pFill(ctx, tx + 4 - toothShift, gy + 11, 3, 10, '#64748b');
+      }
+      // Red-hot jammed friction pinch point & warning ember glow deep in tooth gap
+      const pinchPulse = 0.5 + 0.5 * Math.sin(t * 14);
+      pFill(ctx, gx - 8 + jitter, gy + 1, 16, 6, '#991b1b');
+      pFill(ctx, gx - 4 + jitter, gy + 2, 8, 4, '#fbbf24');
+      pFill(ctx, gx - 2 + jitter, gy + 3, 4, 2, '#ffffff');
+      drawLayeredGlow(
+        ctx,
+        gx + jitter,
+        gy + 4,
+        34,
+        24,
+        245,
+        158,
+        11,
+        0.24 + 0.18 * pinchPulse,
+        3
+      );
+
+      // Sharp violent sparks erupting out of the jammed dark-iron gear gap!
+      for (let sp = 0; sp < 10; sp++) {
+        const life = (t * (2.8 + (sp % 3) * 0.8) + sp * 0.31) % 1;
+        const ang = -Math.PI * 0.9 + hash2d(sp * 23, 67) * Math.PI * 1.8;
+        const dist = 6 + life * 48;
+        const sx = Math.round(gx + Math.cos(ang) * dist);
+        const sy = Math.round(gy + 4 + Math.sin(ang) * dist + life * life * 24);
+        const alpha = (1 - life) * 0.92;
+        if (alpha <= 0.08) continue;
+        ctx.fillStyle =
+          sp % 3 === 0
+            ? `rgba(255, 255, 255, ${alpha.toFixed(2)})`
+            : sp % 2 === 0
+              ? `rgba(251, 191, 36, ${alpha.toFixed(2)})`
+              : `rgba(239, 68, 68, ${alpha.toFixed(2)})`;
+        ctx.fillRect(sx, sy, 3, 3);
+      }
+    } else {
+      // Safe locked iron safety plate slid cleanly shut over gear teeth after Bronze Safety Clutch engaged
+      drawBevelPanel(ctx, gx - 30, gy - 13, 60, 36, '#334155', OUTLINE, 2);
+      pFill(ctx, gx - 24, gy - 3, 48, 3, '#1e293b');
+      pFill(ctx, gx - 24, gy + 6, 48, 3, '#1e293b');
+      // Emerald safe indicator pip
+      pFill(ctx, gx - 5, gy - 6, 10, 10, OUTLINE);
+      pFill(ctx, gx - 3, gy - 4, 6, 6, '#34d399');
+    }
+  }
 
   // 6c. Recessed Iron Grating Below & Gleaming Smuggler's Brass Signet Ring (震落印戒!)
   // Slotted iron floor grating under the gear train (hi-res x=422..516, y=516..546)
@@ -2383,8 +2578,8 @@ function drawLanternDeckFloorHiRes(
   drawBevelPanel(ctx, 520, 388, 240, 8, '#784a18', OUTLINE, 2);
   pFill(ctx, 524, 390, 232, 2, '#fef08a');
 
-  const shutterTravel = Math.round(shutterOpen * 54);
-  const shutterW = Math.round(lerpNum(46, 20, shutterOpen));
+  const shutterTravel = Math.round(shutterOpen * 62);
+  const shutterW = Math.round(lerpNum(58, 18, shutterOpen));
   const leftShutX = 582 - shutterTravel;
   const rightShutX = 698 - shutterW + shutterTravel;
 
@@ -2400,6 +2595,11 @@ function drawLanternDeckFloorHiRes(
     const edgeX = sx === leftShutX ? sx + shutterW - 4 : sx + 2;
     pFill(ctx, edgeX, 228, 3, 160, '#fde047');
   }
+  // Center interlocking brass seam bar when shutters are closed (shutterOpen < 0.08)
+  if (shutterOpen < 0.08) {
+    pFill(ctx, 638, 226, 4, 164, '#21130d');
+    pFill(ctx, 639, 228, 2, 160, '#b88d42');
+  }
 
   // 9c. Interactive Fresnel Optical-Shutter Pull Lever (菲涅耳光闸拉杆) beside Lens Pedestal (hi-res x=748, y=458)
   const fLeverX = 748;
@@ -2414,13 +2614,13 @@ function drawLanternDeckFloorHiRes(
   drawBevelPanel(ctx, 718, 498, 60, 14, '#664319', OUTLINE, 2);
   drawPixelEllipseRing(ctx, fLeverX, fLeverY, 26, 26, 5, '#b88d42');
   drawPixelEllipseRing(ctx, fLeverX, fLeverY, 24, 24, 2, '#fef08a');
-  // Crystal beacon status indicator jewel on lever pedestal
+  // Crystal beacon status indicator jewel on lever pedestal (red-amber closed -> blazing cyan-gold open)
   const beaconJewelCol =
     shutterOpen >= 0.5
       ? '#67e8f9'
-      : Math.sin(t * 4.5) > 0
-        ? '#38bdf8'
-        : '#0284c7';
+      : Math.sin(t * 5.2) > 0
+        ? '#f59e0b'
+        : '#dc2626';
   pFill(ctx, 742, 474, 12, 12, OUTLINE);
   pFill(ctx, 744, 476, 8, 8, beaconJewelCol);
   pFill(ctx, 745, 477, 3, 3, '#ffffff');
@@ -2428,24 +2628,24 @@ function drawLanternDeckFloorHiRes(
     ctx,
     748,
     480,
-    24,
-    20,
-    56,
-    189,
-    248,
-    shutterOpen >= 0.5 ? 0.44 : 0.22,
+    shutterOpen >= 0.5 ? 28 : 22,
+    shutterOpen >= 0.5 ? 24 : 18,
+    shutterOpen >= 0.5 ? 56 : 245,
+    shutterOpen >= 0.5 ? 189 : 158,
+    shutterOpen >= 0.5 ? 248 : 11,
+    shutterOpen >= 0.5 ? 0.48 : 0.24,
     2
   );
-  // Pivoting Brass Fresnel Shutter Lever Arm: pulls UPWARD from lowered (+0.85 rad) to raised (-0.82 rad)!
-  const fAng = lerpNum(0.85, -0.82, shutterOpen);
-  const fGripX = Math.round(fLeverX + Math.sin(fAng) * 58);
-  const fGripY = Math.round(fLeverY - Math.cos(fAng) * 58);
+  // Pivoting Brass Fresnel Shutter Throttle Arm: pulls from UPRIGHT CLOSED (-0.14 rad) to ENGAGED TILTED-FORWARD (+1.15 rad)!
+  const fAng = lerpNum(-0.14, 1.15, shutterOpen);
+  const fGripX = Math.round(fLeverX + Math.sin(fAng) * 60);
+  const fGripY = Math.round(fLeverY - Math.cos(fAng) * 60);
   drawPixelLine(ctx, fLeverX, fLeverY, fGripX, fGripY, OUTLINE, 10);
   drawPixelLine(ctx, fLeverX, fLeverY, fGripX, fGripY, '#d4a64a', 6);
   drawPixelLine(ctx, fLeverX - 1, fLeverY - 1, fGripX - 1, fGripY - 1, '#fef9c3', 2);
   fillPixelEllipse(ctx, fGripX, fGripY, 10, 10, OUTLINE);
-  fillPixelEllipse(ctx, fGripX, fGripY, 8, 8, '#0284c7');
-  fillPixelEllipse(ctx, fGripX - 2, fGripY - 2, 4, 4, '#bae6fd');
+  fillPixelEllipse(ctx, fGripX, fGripY, 8, 8, shutterOpen >= 0.5 ? '#0284c7' : '#b45309');
+  fillPixelEllipse(ctx, fGripX - 2, fGripY - 2, 4, 4, shutterOpen >= 0.5 ? '#bae6fd' : '#fef08a');
   fillPixelEllipse(ctx, fLeverX, fLeverY, 9, 9, OUTLINE);
   fillPixelEllipse(ctx, fLeverX, fLeverY, 6, 6, '#fbbf24');
 
@@ -2823,35 +3023,46 @@ function drawCluesAndStairBeacons(
       const y2 = y1 + rh;
       const arm = Math.min(10, Math.max(6, Math.floor(Math.min(rw, rh) * 0.25)));
 
+      const isTabooTrap = Boolean(clue.isTabooTrap);
       const isCyanHighlight = Boolean(
-        (clue.isFinaleTrigger && clue.finaleReady) || clue.isMechanismLever
+        !isTabooTrap &&
+          ((clue.isFinaleTrigger && clue.finaleReady) || clue.isMechanismLever)
       );
       const isDoneClue = Boolean(
-        clue.inspected && !clue.isFinaleTrigger && !clue.isMechanismLever
+        !isTabooTrap &&
+          clue.inspected &&
+          !clue.isFinaleTrigger &&
+          !clue.isMechanismLever
       );
 
-      const borderCol = isDoneClue
+      const borderCol = isTabooTrap
         ? active
-          ? '#6ee7b7'
-          : '#34d399'
-        : isCyanHighlight
+          ? '#fda4af'
+          : '#ef4444'
+        : isDoneClue
           ? active
-            ? '#a5f3fc'
-            : '#38bdf8'
-          : active
-            ? '#fde047'
-            : '#f59e0b';
+            ? '#6ee7b7'
+            : '#34d399'
+          : isCyanHighlight
+            ? active
+              ? '#a5f3fc'
+              : '#38bdf8'
+            : active
+              ? '#fde047'
+              : '#f59e0b';
 
       // Subtle translucent tint + stepped pixel corner brackets (ZERO strokeRect!)
-      ctx.fillStyle = isDoneClue
-        ? active
-          ? 'rgba(52, 211, 153, 0.14)'
-          : 'rgba(16, 185, 129, 0.07)'
-        : isCyanHighlight
-          ? `rgba(56, 189, 248, ${(0.1 + 0.07 * pulse).toFixed(2)})`
-          : active
-            ? 'rgba(253, 224, 71, 0.15)'
-            : 'rgba(251, 191, 36, 0.08)';
+      ctx.fillStyle = isTabooTrap
+        ? `rgba(220, 38, 38, ${(0.12 + 0.08 * pulse).toFixed(2)})`
+        : isDoneClue
+          ? active
+            ? 'rgba(52, 211, 153, 0.14)'
+            : 'rgba(16, 185, 129, 0.07)'
+          : isCyanHighlight
+            ? `rgba(56, 189, 248, ${(0.1 + 0.07 * pulse).toFixed(2)})`
+            : active
+              ? 'rgba(253, 224, 71, 0.15)'
+              : 'rgba(251, 191, 36, 0.08)';
       ctx.fillRect(x1, y1, rw, rh);
 
       // 4 crisp stepped pixel corner brackets fitted 1:1 to sprite bounds
@@ -2892,27 +3103,33 @@ function drawCluesAndStairBeacons(
         pillY,
         pillW,
         pillH,
-        isDoneClue
-          ? 'rgba(8, 32, 26, 0.92)'
-          : isCyanHighlight
-            ? 'rgba(8, 34, 52, 0.94)'
-            : active
-              ? 'rgba(34, 24, 50, 0.94)'
-              : 'rgba(15, 23, 42, 0.9)',
+        isTabooTrap
+          ? 'rgba(42, 8, 16, 0.94)'
+          : isDoneClue
+            ? 'rgba(8, 32, 26, 0.92)'
+            : isCyanHighlight
+              ? 'rgba(8, 34, 52, 0.94)'
+              : active
+                ? 'rgba(34, 24, 50, 0.94)'
+                : 'rgba(15, 23, 42, 0.9)',
         borderCol,
-        isDoneClue
-          ? 'rgba(167, 243, 208, 0.65)'
-          : isCyanHighlight
-            ? 'rgba(165, 243, 252, 0.8)'
-            : 'rgba(254, 249, 195, 0.7)'
+        isTabooTrap
+          ? 'rgba(254, 202, 202, 0.72)'
+          : isDoneClue
+            ? 'rgba(167, 243, 208, 0.65)'
+            : isCyanHighlight
+              ? 'rgba(165, 243, 252, 0.8)'
+              : 'rgba(254, 249, 195, 0.7)'
       );
-      ctx.fillStyle = isDoneClue
-        ? '#a7f3d0'
-        : isCyanHighlight
-          ? '#ecfeff'
-          : active
-            ? '#fef9c3'
-            : '#fde68a';
+      ctx.fillStyle = isTabooTrap
+        ? '#fecaca'
+        : isDoneClue
+          ? '#a7f3d0'
+          : isCyanHighlight
+            ? '#ecfeff'
+            : active
+              ? '#fef9c3'
+              : '#fde68a';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
@@ -3064,6 +3281,77 @@ function drawForegroundSillHiRes(ctx: CanvasRenderingContext2D): void {
   endHiRes(ctx);
 }
 
+function drawFloorHorrorDetails(
+  ctx: CanvasRenderingContext2D,
+  state: LighthouseRenderState
+): void {
+  const intensity = clamp01(1 - state.symphonyProgress);
+  if (intensity <= 0.02) return;
+
+  switch (state.floorId) {
+    case 'watchroom':
+      renderHorrorSceneDetails(ctx, state.time, {
+        intensity,
+        bloodstains: [
+          { x: 126, y: 266, scale: 1.18 },
+          { x: 138, y: 214, scale: 0.9, drip: true },
+          { x: 254, y: 274, scale: 1.0 },
+        ],
+        scratches: [
+          { x: 109, y: 186, count: 4, len: 18 },
+          { x: 141, y: 192, count: 3, len: 14 },
+        ],
+        shadowEyes: { x: 184, y: 120, color: '#10b981' },
+      });
+      break;
+    case 'logroom':
+      renderHorrorSceneDetails(ctx, state.time, {
+        intensity,
+        bloodstains: [
+          { x: 196, y: 264, scale: 0.95 },
+          { x: 454, y: 262, scale: 0.85 },
+        ],
+        scratches: [
+          { x: 152, y: 208, count: 4, len: 14 },
+          { x: 238, y: 208, count: 4, len: 13 },
+          { x: 266, y: 220, count: 3, len: 16 },
+        ],
+        cobwebs: [
+          { corner: 'tl', size: 32 },
+          { corner: 'tr', size: 30 },
+        ],
+      });
+      break;
+    case 'clockwork':
+      renderHorrorSceneDetails(ctx, state.time, {
+        intensity,
+        bloodstains: [
+          { x: 214, y: 196, scale: 1.2, drip: true },
+          { x: 244, y: 222, scale: 1.0, drip: true },
+          { x: 356, y: 215, scale: 1.15, drip: true },
+          { x: 226, y: 268, scale: 1.28 },
+        ],
+        scratches: [
+          { x: 188, y: 194, count: 4, len: 18 },
+          { x: 334, y: 184, count: 4, len: 16 },
+        ],
+        cobwebs: [
+          { corner: 'tl', size: 34 },
+          { corner: 'tr', size: 34 },
+        ],
+      });
+      break;
+    case 'lantern_deck':
+    default:
+      renderHorrorSceneDetails(ctx, state.time, {
+        intensity: intensity * 0.75,
+        bloodstains: [{ x: 294, y: 266, scale: 0.85 }],
+        scratches: [{ x: 356, y: 168, count: 3, len: 12 }],
+      });
+      break;
+  }
+}
+
 // ============================================================================
 // Main Exported Renderer Entrypoint
 // ============================================================================
@@ -3084,6 +3372,9 @@ export function renderLighthouseFloor(
 
   // 1. Native 1280×720 Koi-Density architectural backdrop & animated maritime details
   drawFloorSceneHiRes(ctx, state);
+
+  // 1b. Gritty 16+ horror environmental grime (dried stains, scratch marks, cobwebs & porthole eyes)
+  drawFloorHorrorDetails(ctx, state);
 
   // 2. Click-to-walk destination ripple
   if (state.walkTargetX !== null && state.showInteractiveMarkers) {
@@ -3163,6 +3454,13 @@ export function renderLighthouseFloor(
   // 5. Atmospheric stage cue overlays + foreground diorama sill
   drawStageCueOverlayHiRes(ctx, state);
   drawForegroundSillHiRes(ctx);
+
+  // 5b. 16+ Abyssal Horror Grading Overlay (fades smoothly to 0 as starlight symphony restores lantern!)
+  renderHorrorAtmosphereOverlay(ctx, state.time, {
+    dreadLevel: (1 - clamp01(state.symphonyProgress)) * 0.56,
+    tint: 'abyss',
+    enableFlicker: true,
+  });
 
   // 6. Crisp unobstructed Actor emotes & non-overlapping Actor + Player nameplates on top
   for (const actor of state.actors) {
