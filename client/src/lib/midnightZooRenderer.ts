@@ -1370,153 +1370,220 @@ function drawSculptedBlueWhaleHiRes(
   time: number,
   cueGlow: number
 ): void {
-  const tailBeat = Math.sin(time * 2.5) * 18;
-  const finBeat = Math.sin(time * 2.5 - 0.8) * 5;
+  const tailBeat = Math.sin(time * 2.4) * 20;
+  const finBeat = Math.sin(time * 2.4 - 0.85) * 6;
+  const bodyLen = 330; // total horizontal span from fluke notch (-185) to rostrum tip (+145)
 
-  // 1. Luminous Holographic Star-Whale Aura
+  // 1. Subtle Underwater Bioluminescent Backlight Halo
   drawLayeredPixelGlow(
     ctx,
-    cx + 12,
+    cx + 16,
     cy,
-    Math.round(236 * Math.min(1.25, cueGlow)),
-    Math.round(96 * Math.min(1.25, cueGlow)),
+    Math.round(210 * Math.min(1.2, cueGlow)),
+    Math.round(82 * Math.min(1.2, cueGlow)),
     56,
     189,
     248,
-    0.28 * Math.min(1.4, cueGlow),
-    5
+    0.22 * Math.min(1.3, cueGlow),
+    4
   );
-  drawLayeredPixelGlow(ctx, cx + 48, cy + 4, 136, 56, 186, 230, 253, 0.2 * cueGlow, 3);
 
-  // 2. Sculpted Tail Stock & Undulating Crescent Tail Fluke
-  const tailBaseX = cx - 122;
-  const flukeX = cx - 208;
+  // 2. Sculpted Sweeping Forked Crescent Fluke Tail (x = cx - 228 .. cx - 165)
+  const peduncleEndX = cx - 178;
   const flukeY = cy + Math.round(tailBeat);
-
-  // Tail peduncle (tapered horizontal pixel slices)
-  for (let i = 0; i < 86; i += 2) {
-    const f = i / 86;
-    const sx = Math.round(tailBaseX - i);
-    const sy = Math.round(cy + tailBeat * f * f);
-    const halfH = Math.max(5, Math.round((1 - f * 0.72) * 28));
-    rect(ctx, sx, sy - halfH - 2, 3, halfH * 2 + 4, '#082348');
-    rect(ctx, sx, sy - halfH, 3, halfH, '#1d6fb8');
-    rect(ctx, sx, sy - halfH, 3, Math.max(2, Math.round(halfH * 0.35)), '#38bdf8');
-    rect(ctx, sx, sy, 3, halfH, '#0e498a');
-  }
-
-  // Sweeping upper & lower crescent tail flukes
-  const drawFlukeWing = (sign: -1 | 1) => {
-    for (let i = 0; i < 48; i += 2) {
-      const f = i / 48;
-      const fx = Math.round(flukeX + 10 - i * 0.72 - Math.sin(f * Math.PI) * 14);
-      const fy = Math.round(flukeY + sign * i * 0.92);
-      const w = Math.max(4, Math.round((1 - f * 0.76) * 26));
-      rect(ctx, fx - w, fy - 2, w + 4, 5, '#082348');
-      rect(ctx, fx - w + 2, fy - 1, w, 3, sign < 0 ? '#38bdf8' : '#1d6fb8');
-      if (f < 0.75) rect(ctx, fx - w + 4, fy - 1, Math.max(2, Math.round(w * 0.45)), 2, '#bae6fd');
+  const drawFlukeBlade = (sign: -1 | 1) => {
+    for (let i = 0; i < 56; i += 2) {
+      const f = i / 56;
+      // Graceful S-curved swept-back cetacean fluke edge
+      const sweepBack = i * 0.85 + Math.sin(f * Math.PI) * 18;
+      const fx = Math.round(peduncleEndX + 12 - sweepBack);
+      const fy = Math.round(flukeY + sign * i * 0.96);
+      const chordW = Math.max(4, Math.round((1 - f * 0.78) * 30 * (0.75 + 0.25 * Math.sin(f * Math.PI))));
+      rect(ctx, fx - chordW - 2, fy - 2, chordW + 6, 5, '#051933');
+      rect(ctx, fx - chordW, fy - 1, chordW + 2, 3, sign < 0 ? '#1b64ab' : '#0f4782');
+      if (f < 0.82) {
+        rect(ctx, fx - chordW + 4, fy - 1, Math.max(2, Math.round(chordW * 0.42)), 2, '#60c5f8');
+      }
+      // White trailing scalloped edge barnacle highlights near fluke tip
+      if (f > 0.65 && i % 6 === 0) {
+        rect(ctx, fx - chordW, fy, 3, 2, '#e0f2fe');
+      }
     }
   };
-  drawFlukeWing(-1);
-  drawFlukeWing(1);
+  drawFlukeBlade(-1);
+  drawFlukeBlade(1);
 
-  // 3. Small Curved Dorsal Fin on back
-  for (let i = 0; i < 18; i += 2) {
-    const f = i / 18;
-    const dw = Math.max(4, Math.round((1 - f) * 24));
-    rect(ctx, Math.round(cx - 78 - i * 0.7), Math.round(cy - 44 - i), dw, 3, '#1d6fb8');
-    rect(ctx, Math.round(cx - 74 - i * 0.7), Math.round(cy - 44 - i), Math.max(2, Math.round(dw * 0.4)), 2, '#7dd3fc');
+  // 3. Far-Side Pectoral Fin (subtle dark silhouette behind belly)
+  for (let i = 0; i < 28; i += 2) {
+    const f = i / 28;
+    const fx = Math.round(cx + 58 - i * 0.85);
+    const fy = Math.round(cy + 26 + i * 0.72 - finBeat * 0.5 * f);
+    const fw = Math.max(4, Math.round((1 - f * 0.6) * 20));
+    rect(ctx, fx, fy, fw, 3, '#072245');
   }
 
-  // 4. Sculpted Main Blue Whale Torso (crisp scanline pixel contour!)
-  // Deep ocean outline + main sapphire body
-  fillPixelEllipse(ctx, cx, cy, 154, 48, '#072245');
-  fillPixelEllipse(ctx, cx + 68, cy + 2, 102, 42, '#072245');
-  // Deep cobalt belly shadow
-  fillPixelEllipse(ctx, cx, cy + 2, 148, 44, '#0c3b75');
-  fillPixelEllipse(ctx, cx + 66, cy + 4, 98, 38, '#0c3b75');
-  // Rich cerulean mid body
-  fillPixelEllipse(ctx, cx + 4, cy - 4, 144, 38, '#1e6ec4');
-  fillPixelEllipse(ctx, cx + 66, cy - 2, 94, 34, '#2482db');
-  // Ice-cyan dorsal moonlit highlight ridge
-  fillPixelEllipse(ctx, cx + 18, cy - 22, 118, 17, '#38bdf8');
-  fillPixelEllipse(ctx, cx + 42, cy - 30, 82, 8, '#bae6fd');
-  fillPixelEllipse(ctx, cx + 66, cy - 33, 44, 4, '#e0f2fe');
+  // 4. TRUE ANATOMICAL COLUMN-SCANLINE SCULPTED BLUE WHALE BODY (ZERO stacked ellipses!)
+  //    Iterates 2px vertical anatomical slices from tail peduncle (u=0) to pointed rostrum snout (u=1)
+  //    with real dorsal arch, blowhole ridge, curved jaw bulge, pleated baleen throat, mottled scars
+  //    and 16-bit checkerboard dithering!
+  const startX = cx - 180;
+  for (let dx = 0; dx <= bodyLen; dx += 2) {
+    const u = dx / bodyLen; // 0 = fluke base, 0.28 = dorsal fin, 0.72 = brow/eye, 1.0 = snout tip
+    const sx = Math.round(startX + dx);
 
-  // 5. Iconic Pale Ice-Blue Ventral Belly & Pleated Throat Grooves!
-  fillPixelEllipse(ctx, cx + 52, cy + 20, 96, 18, '#bae6fd');
-  fillPixelEllipse(ctx, cx + 66, cy + 22, 80, 14, '#e0f2fe');
-  // Crisp horizontal baleen throat pleats
-  for (let p = 0; p < 5; p++) {
-    const py = Math.round(cy + 12 + p * 5);
-    const pw = 128 - p * 14;
-    rect(ctx, Math.round(cx + 22 + p * 4), py, pw, 1, '#38bdf8');
+    // Organic undulation traveling down the rear half of the spine
+    const wave = u < 0.55 ? Math.pow((0.55 - u) / 0.55, 1.8) * tailBeat : 0;
+
+    // Anatomical dorsal profile (sleek slender peduncle -> arched muscular back -> flat sloped rostrum)
+    let topH: number;
+    if (u < 0.35) {
+      topH = 6 + Math.pow(u / 0.35, 1.15) * 34;
+    } else if (u < 0.76) {
+      const mid = (u - 0.35) / 0.41;
+      topH = 40 + Math.sin(mid * Math.PI * 0.85) * 10;
+    } else {
+      const nose = (u - 0.76) / 0.24;
+      topH = Math.max(3, 45 * Math.pow(1 - nose, 0.78));
+    }
+
+    // Small falcate (hooked) dorsal fin rising cleanly around u = 0.25..0.33
+    if (u >= 0.24 && u <= 0.33) {
+      const df = (u - 0.24) / 0.09;
+      const finRise = df < 0.65 ? (df / 0.65) * 18 : Math.max(0, (1 - (df - 0.65) / 0.35) * 18);
+      topH += finRise;
+    }
+
+    // Anatomical ventral profile (narrow tail keel -> deep pleated blue-whale throat pouch -> curved lower jaw!)
+    let botH: number;
+    if (u < 0.38) {
+      botH = 5 + Math.pow(u / 0.38, 1.3) * 24;
+    } else if (u < 0.82) {
+      const belly = (u - 0.38) / 0.44;
+      botH = 29 + Math.sin(belly * Math.PI * 0.92) * 19;
+    } else {
+      const jaw = (u - 0.82) / 0.18;
+      botH = Math.max(2, 34 * Math.pow(1 - jaw, 0.68));
+    }
+
+    const topY = Math.round(cy + wave - topH);
+    const botY = Math.round(cy + wave + botH);
+    const colH = Math.max(4, botY - topY);
+
+    // Crisp dark ocean pixel outline (top & bottom 2px border)
+    rect(ctx, sx, topY - 2, 2, colH + 4, '#051933');
+
+    // Layered multi-tone sapphire skin with authentic 16-bit checkerboard dithering
+    const dither = ((dx >> 1) & 1) === 1;
+    const ridgeH = Math.max(3, Math.round(colH * 0.16));
+    const upperH = Math.max(4, Math.round(colH * 0.36));
+    const midH = Math.max(4, Math.round(colH * 0.26));
+
+    // Top moonlight specular dorsal ridge
+    rect(ctx, sx, topY, 2, ridgeH, dither ? '#7dd3fc' : '#38bdf8');
+    // Mottled steel-cerulean upper flank (classic Balaenoptera musculus pale blotches!)
+    rect(ctx, sx, topY + ridgeH, 2, upperH, '#1a5fa8');
+    if (((dx * 7) % 29) < 8 && u > 0.18 && u < 0.84) {
+      rect(ctx, sx, topY + ridgeH + ((dx * 3) % Math.max(4, upperH - 4)), 2, 4, '#4ea9e3');
+    }
+    // Deep ocean slate lower flank
+    rect(ctx, sx, topY + ridgeH + upperH, 2, midH, dither ? '#10447d' : '#0c3766');
+
+    // Ventral pleated throat pouch (pale ice-white/silver-blue on forward half u = 0.44..0.96!)
+    const bellyTop = topY + ridgeH + upperH + midH;
+    const bellyH = Math.max(2, botY - bellyTop);
+    if (u > 0.44 && u < 0.97) {
+      rect(ctx, sx, bellyTop, 2, bellyH, dither ? '#cbd5e1' : '#e0f2fe');
+      // Crisp horizontal pleated baleen ventral grooves!
+      for (let g = 2; g < bellyH - 2; g += 5) {
+        rect(ctx, sx, bellyTop + g, 2, 1, '#3b82b6');
+      }
+    } else {
+      rect(ctx, sx, bellyTop, 2, bellyH, '#08274d');
+    }
   }
-  // Gentle curved mouthline
-  drawPixelLine(ctx, cx + 158, cy + 6, cx + 96, cy + 16, '#082f49', 2);
-  drawPixelLine(ctx, cx + 156, cy + 5, cx + 98, cy + 14, '#e0f2fe', 1);
 
-  // 6. Long Graceful Sweeping Pectoral Flipper
-  for (let i = 0; i < 44; i += 2) {
-    const f = i / 44;
-    const fx = Math.round(cx + 28 - i * 1.15);
-    const fy = Math.round(cy + 20 + i * 0.95 + finBeat * f);
-    const fw = Math.max(5, Math.round((1 - f * 0.65) * 32));
-    rect(ctx, fx - 2, fy - 1, fw + 4, 4, '#072245');
-    rect(ctx, fx, fy, fw, 3, '#1e6ec4');
-    rect(ctx, fx + 2, fy, Math.max(3, Math.round(fw * 0.45)), 2, '#7dd3fc');
+  // 5. Distinct Curved Whale Mouthline + Baleen Plates + Chin Barnacle Clusters!
+  drawPixelLine(ctx, cx + 146, cy + 4, cx + 82, cy + 16, '#041429', 3);
+  drawPixelLine(ctx, cx + 144, cy + 2, cx + 86, cy + 13, '#bae6fd', 1);
+  // Subtle dark baleen comb ticks along upper lip
+  for (let bx = cx + 92; bx < cx + 140; bx += 6) {
+    rect(ctx, bx, cy + 6 + Math.round((cx + 140 - bx) * 0.16), 1, 4, '#0c2d54');
+  }
+  // White sea-barnacle clusters clinging to lower jaw & brow scars!
+  for (const [bx, by] of [
+    [cx + 128, cy + 14],
+    [cx + 134, cy + 11],
+    [cx + 116, cy + 22],
+    [cx + 104, cy - 28],
+    [cx + 42, cy - 26],
+  ]) {
+    rect(ctx, bx - 1, by - 1, 4, 3, '#94a3b8');
+    rect(ctx, bx, by, 2, 2, '#f8fafc');
   }
 
-  // 7. Calm Luminous Pearl Whale Eye
-  fillPixelEllipse(ctx, cx + 114, cy + 2, 5, 5, '#071b36');
-  rect(ctx, Math.round(cx + 112), Math.round(cy), 4, 4, '#e0f2fe');
-  rect(ctx, Math.round(cx + 113), Math.round(cy), 2, 2, '#ffffff');
+  // 6. Long Graceful Scalloped Pectoral Flipper (with knuckle bumps & barnacles!)
+  for (let i = 0; i < 58; i += 2) {
+    const f = i / 58;
+    const fx = Math.round(cx + 38 - i * 1.18);
+    const fy = Math.round(cy + 16 + i * 0.92 + finBeat * f);
+    const fw = Math.max(5, Math.round((1 - f * 0.68) * 34));
+    const scallop = i % 10 === 0 ? 3 : 0;
+    rect(ctx, fx - 2, fy - 1, fw + 4 + scallop, 4, '#051933');
+    rect(ctx, fx, fy, fw + scallop, 3, '#175da6');
+    rect(ctx, fx + 2, fy, Math.max(3, Math.round(fw * 0.48)), 2, '#7dd3fc');
+    if (scallop > 0) {
+      rect(ctx, fx + fw, fy, 3, 2, '#e0f2fe'); // white barnacle knuckle on leading edge!
+    }
+  }
 
-  // 8. Holographic Starlight Constellation Speckles & Trailing Stardust Wake!
+  // 7. Expressive Soulful Lidded Whale Eye + Dark Cheek Crease
+  const eyeX = Math.round(cx + 88);
+  const eyeY = Math.round(cy + 2);
+  rect(ctx, eyeX - 6, eyeY - 4, 12, 9, '#041429');
+  rect(ctx, eyeX - 4, eyeY - 2, 8, 5, '#0f3666');
+  rect(ctx, eyeX - 2, eyeY - 1, 5, 4, '#38bdf8');
+  rect(ctx, eyeX - 1, eyeY - 1, 3, 3, '#020617');
+  rect(ctx, eyeX, eyeY - 1, 2, 2, '#ffffff');
+  // Subtle eyelid brow highlight
+  rect(ctx, eyeX - 5, eyeY - 5, 10, 1, '#7dd3fc');
+
+  // 8. Rising Blowhole Bubble Stream & Bioluminescent Starlight Constellation Motes!
+  for (let b = 0; b < 8; b++) {
+    const bt = (time * 0.7 + b * 0.14) % 1;
+    const bx = Math.round(cx + 76 - bt * 48 + Math.sin(time * 3 + b) * 5);
+    const by = Math.round(cy - 44 - bt * 58);
+    const br = b % 3 === 0 ? 4 : 2;
+    rect(ctx, bx, by, br, br, `rgba(224, 242, 254, ${((1 - bt) * 0.75).toFixed(2)})`);
+  }
   const stars = [
-    [-92, -14],
+    [-96, -12],
     [-64, -22],
-    [-34, -12],
-    [-8, -24],
-    [22, -16],
-    [48, -22],
-    [76, -12],
-    [102, -18],
-    [126, -10],
-    [-46, 2],
-    [8, -2],
-    [62, -4],
+    [-32, -14],
+    [-2, -26],
+    [28, -16],
+    [56, -24],
+    [82, -16],
+    [108, -18],
   ];
   for (let i = 0; i < stars.length; i++) {
     const [dx, dy] = stars[i];
     const sx = Math.round(cx + dx);
     const sy = Math.round(cy + dy);
     const tw = 0.45 + 0.55 * Math.sin(time * 4.8 + i * 1.3);
-    // Faint constellation connecting line
-    if (i > 0 && i < 8) {
+    if (i > 0) {
       const [px0, py0] = stars[i - 1];
       ctx.save();
-      ctx.globalAlpha = 0.24 * cueGlow;
+      ctx.globalAlpha = 0.22 * cueGlow;
       drawPixelLine(ctx, cx + px0, cy + py0, sx, sy, '#bae6fd', 1);
       ctx.restore();
     }
-    ctx.fillStyle = `rgba(255,255,255,${(tw * 0.95).toFixed(2)})`;
+    ctx.fillStyle = `rgba(255,255,255,${(tw * 0.92).toFixed(2)})`;
     if (i % 3 === 0) {
       ctx.fillRect(sx - 3, sy, 7, 1);
       ctx.fillRect(sx, sy - 3, 1, 7);
     } else {
       ctx.fillRect(sx - 1, sy - 1, 3, 3);
     }
-  }
-
-  // Luminous stardust trail streaming behind the whale
-  for (let d = 0; d < 18; d++) {
-    const dist = 120 + d * 16;
-    const dx = Math.round(cx - dist + Math.sin(time * 3 + d) * 6);
-    const dy = Math.round(cy + Math.sin(time * 2.2 + d * 0.9) * 20);
-    const a = (1 - d / 18) * (0.45 + 0.45 * Math.sin(time * 5 + d));
-    ctx.fillStyle = d % 2 === 0 ? `rgba(186,230,253,${a.toFixed(2)})` : `rgba(254,240,138,${a.toFixed(2)})`;
-    ctx.fillRect(dx, dy, d % 3 === 0 ? 3 : 2, d % 3 === 0 ? 3 : 2);
   }
 }
 
@@ -3167,6 +3234,42 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
   if (!state.showHints || !state.hotspots.length) return;
   const t = state.time;
 
+  // Track placed hint pill boxes so ZERO hotspot/mechanism/taboo pills can ever collide horizontally or vertically
+  const placedPills: { x: number; y: number; w: number; h: number }[] = [];
+  const placeNonOverlappingPill = (
+    rawX: number,
+    rawY: number,
+    pw: number,
+    ph: number,
+    preferBelow = false
+  ): { x: number; y: number } => {
+    const x = Math.max(8, Math.min(ZOO_W - pw - 8, Math.round(rawX)));
+    let y = Math.max(34, Math.min(ZOO_H - 36, Math.round(rawY)));
+    const hasCollision = (cx0: number, cy0: number) =>
+      placedPills.some(
+        (p) =>
+          cx0 < p.x + p.w + 4 &&
+          cx0 + pw + 4 > p.x &&
+          cy0 < p.y + p.h + 4 &&
+          cy0 + ph + 4 > p.y
+      );
+    if (hasCollision(x, y)) {
+      const step = ph + 4;
+      const offsets = preferBelow
+        ? [step, -step, step * 2, -step * 2, -step * 3]
+        : [-step, step, -step * 2, step * 2, -step * 3];
+      for (const dy of offsets) {
+        const candY = Math.max(30, Math.min(ZOO_H - 34, y + dy));
+        if (!hasCollision(x, candY)) {
+          y = candY;
+          break;
+        }
+      }
+    }
+    placedPills.push({ x, y, w: pw, h: ph });
+    return { x, y };
+  };
+
   ctx.save();
   for (const hs of state.hotspots) {
     const isNearby = state.nearbyHotspotId === hs.id;
@@ -3201,8 +3304,13 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       const tw = Math.ceil(ctx.measureText(labelText).width);
       const pw = Math.max(54, Math.min(172, tw + 14));
       const ph = 16;
-      const pillX = Math.max(8, Math.min(ZOO_W - pw - 8, Math.round(cx - pw / 2)));
-      const pillY = Math.max(40, Math.round(hs.y - ph - 6));
+      const { x: pillX, y: pillY } = placeNonOverlappingPill(
+        Math.round(cx - pw / 2),
+        Math.round(hs.y - ph - 6),
+        pw,
+        ph,
+        false
+      );
       drawSteppedPill(
         ctx,
         pillX,
@@ -3233,8 +3341,13 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       const tw = Math.ceil(ctx.measureText(labelText).width);
       const pw = Math.max(54, Math.min(172, tw + 14));
       const ph = 16;
-      const pillX = Math.max(8, Math.min(ZOO_W - pw - 8, Math.round(cx - pw / 2)));
-      const pillY = Math.max(40, Math.round(hs.y - ph - 6));
+      const { x: pillX, y: pillY } = placeNonOverlappingPill(
+        Math.round(cx - pw / 2),
+        Math.round(hs.y - ph - 6),
+        pw,
+        ph,
+        false
+      );
       drawSteppedPill(
         ctx,
         pillX,
@@ -3260,6 +3373,8 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
     engaged: boolean;
     danger?: boolean;
     labelBelow?: boolean;
+    labelOffsetX?: number;
+    labelOffsetY?: number;
   }[] = [];
   if (state.zoneId === 'whale_aquarium') {
     const engaged = (state.sonarBreakerPulled ?? 0) > 0.5;
@@ -3268,6 +3383,9 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       rect: ZOO_MECHANISM_RECTS.sonar_breaker,
       label: engaged ? '✓ 声呐总闸已合' : '⚡ 拉下声呐总闸',
       engaged,
+      // Place cleanly below the bronze breaker box so it NEVER overlaps 💬 询问 · 蔚蓝 or 📡 深海声呐黑匣子!
+      labelBelow: true,
+      labelOffsetX: -4,
     });
     if (!state.whaleSonarSolved) {
       mechList.push({
@@ -3276,6 +3394,9 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
         label: '☠ 紧急泄压阀(禁忌)',
         engaged: false,
         danger: true,
+        // Stagger slightly up-left so it never crowds 📡 深海声呐黑匣子
+        labelOffsetX: -14,
+        labelOffsetY: -22,
       });
     }
   } else if (state.zoneId === 'lion_statue_square') {
@@ -3335,11 +3456,18 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
     const tw = Math.ceil(ctx.measureText(mech.label).width);
     const pw = Math.max(58, Math.min(168, tw + 14));
     const ph = 16;
-    const mcx = Math.round(mech.rect.x + mech.rect.w / 2);
-    const pillX = Math.max(8, Math.min(ZOO_W - pw - 8, Math.round(mcx - pw / 2)));
-    const pillY = mech.labelBelow
-      ? Math.min(ZOO_H - 36, mech.rect.y + mech.rect.h + 5)
-      : Math.max(40, mech.rect.y - ph - 6);
+    const mcx = Math.round(mech.rect.x + mech.rect.w / 2) + (mech.labelOffsetX ?? 0);
+    const baseY =
+      (mech.labelBelow
+        ? Math.min(ZOO_H - 36, mech.rect.y + mech.rect.h + 5)
+        : Math.max(40, mech.rect.y - ph - 6)) + (mech.labelOffsetY ?? 0);
+    const { x: pillX, y: pillY } = placeNonOverlappingPill(
+      Math.round(mcx - pw / 2),
+      baseY,
+      pw,
+      ph,
+      Boolean(mech.labelBelow)
+    );
     drawSteppedPill(
       ctx,
       pillX,

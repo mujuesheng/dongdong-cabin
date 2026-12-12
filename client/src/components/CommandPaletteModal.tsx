@@ -115,6 +115,10 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
     badge: '户外',
     keywords: 'market night gacha ramen milktea arcade 夜市 福瑞 扭蛋 扭蛋机 手办 街机 拉面 奶茶 集市 户外',
   },
+  zoo_plaza: {
+    badge: '户外',
+    keywords: 'zoo 404 gate plaza lion whale 动物园 正门 广场 石狮 蓝鲸 怪谈 户外',
+  },
   living: {
     badge: '室内',
     keywords: 'living room indoor cabin fireplace sofa 客厅 一楼 室内 家具 书架 壁炉 宝箱 装修',

@@ -2956,9 +2956,11 @@ function drawFittedHintBox(
     completed?: boolean;
     tone: 'clue' | 'suspect' | 'mechanism' | 'danger';
     time: number;
+    /** Extra vertical lift (logical px) so suspect pills clear floating NPC emote bubbles cleanly */
+    pillOffsetY?: number;
   }
 ): void {
-  const { active, completed = false, tone, time } = opts;
+  const { active, completed = false, tone, time, pillOffsetY = 0 } = opts;
   const x = Math.round(box.x);
   const y = Math.round(box.y);
   const w = Math.round(box.w);
@@ -2979,7 +2981,7 @@ function drawFittedHintBox(
     ctx.fillRect(x + w - arm, y + h - 2, arm, 2);
     ctx.fillRect(x + w - 2, y + h - arm, 2, arm);
 
-    const badgeY = Math.max(46, y - 6);
+    const badgeY = Math.max(36, y - 6 - pillOffsetY);
     const bx = cx - 6;
     const by = badgeY - 6;
     drawSteppedPill(
@@ -3005,7 +3007,7 @@ function drawFittedHintBox(
       const pw = Math.max(52, Math.min(168, tw + 12));
       const ph = 15;
       const pillX = Math.max(8, Math.min(MANOR_W - pw - 8, Math.round(cx - pw / 2)));
-      const pillY = Math.max(36, by - 18);
+      const pillY = Math.max(18, by - 18);
       drawSteppedPill(
         ctx,
         pillX,
@@ -3092,7 +3094,7 @@ function drawFittedHintBox(
   const pw = Math.max(52, Math.min(168, tw + 12));
   const ph = 15;
   const pillX = Math.max(8, Math.min(MANOR_W - pw - 8, Math.round(cx - pw / 2)));
-  const pillY = Math.max(36, y1 - ph - 4);
+  const pillY = Math.max(18, y1 - ph - 4 - pillOffsetY);
   const borderCol =
     tone === 'danger'
       ? active
@@ -3153,11 +3155,20 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
       caskSlide
     );
     const active = state.nearbyHotspotId === hs.id || state.hoveredHotspotId === hs.id;
+    let pillOffsetY = 0;
+    if (hs.kind === 'suspect') {
+      const actorId = hs.id.startsWith('hs_talk_') ? hs.id.slice('hs_talk_'.length) : '';
+      const actor = state.storyActors.find((a) => a.id === actorId);
+      const hasEmote = Boolean(actor && actor.emote && actor.emote !== 'none');
+      // Emote bubble floats around actor.y - 78 (top edge ~box.y - 19); lift pill cleanly above it
+      pillOffsetY = hasEmote ? 28 : 8;
+    }
     drawFittedHintBox(ctx, fitted, `${hs.emoji} ${hs.label}`, {
       active,
       completed: hs.completed,
       tone: hs.kind === 'suspect' ? 'suspect' : 'clue',
       time: t,
+      pillOffsetY,
     });
   }
 

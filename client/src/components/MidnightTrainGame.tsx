@@ -74,6 +74,11 @@ import {
   type K404CluePoint,
   type K404StoryBeat,
 } from '../lib/k404StoryScript';
+import {
+  renderCanvasWayfinder,
+  type WayfinderDoorTarget,
+  type WayfinderPropTarget,
+} from '../lib/mysteryWayfinder';
 import type { StoryRenderActor } from '../lib/storyTheaterTypes';
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
@@ -142,6 +147,23 @@ const EXIT_DOOR_X = 594;
 const EXIT_DOOR_Y = 204;
 const HIT_PAD = 7;
 
+const CARRIAGE_SHORT_NAMES = [
+  '01硬座',
+  '02餐车',
+  '03软卧',
+  '04盥洗',
+  '05行李',
+  '06车头',
+] as const;
+
+function getCleanClueTitle(clue: K404CluePoint): string {
+  const trimmed = clue.label.trim();
+  if (clue.emoji && trimmed.startsWith(clue.emoji)) {
+    return trimmed.slice(clue.emoji.length).trim();
+  }
+  return trimmed;
+}
+
 const TRAIN_DEATH_IDS: readonly HorrorDeathId[] = [
   'train_seat44_gaze',
   'train_black_mist',
@@ -189,28 +211,32 @@ function getClueMinigameId(
 }
 
 function buildActorsForChapter(chapter: K404CarriageChapter): LiveActorState[] {
-  return chapter.cast.map((c) => ({
-    id: c.id,
-    name: c.name,
-    title: '',
-    species: c.species,
-    x: c.x,
-    y: c.y,
-    targetX: c.x,
-    facing: c.facing,
-    pose: c.pose ?? 'idle',
-    emote: c.emote ?? 'none',
-    outfitColor: c.tintOutfit,
-    visible: !c.hiddenInitially,
-    walking: false,
-    isSpeaking: false,
-    hopOffset: 0,
-    hopTimer: 0,
-    hopDuration: 0.32,
-    vx: 0,
-    vy: 0,
-    squashY: 1,
-  }));
+  return chapter.cast.map((c) => {
+    // Keep Carriage 01 NPC 伯恩 cleanly clear of player spawn at x = 82 (122px gap, zero nameplate overlap)
+    const spawnX = chapter.index === 0 && c.id === 'owl_passenger' ? 204 : c.x;
+    return {
+      id: c.id,
+      name: c.name,
+      title: '',
+      species: c.species,
+      x: spawnX,
+      y: c.y,
+      targetX: spawnX,
+      facing: c.facing,
+      pose: c.pose ?? 'idle',
+      emote: c.emote ?? 'none',
+      outfitColor: c.tintOutfit,
+      visible: !c.hiddenInitially,
+      walking: false,
+      isSpeaking: false,
+      hopOffset: 0,
+      hopTimer: 0,
+      hopDuration: 0.32,
+      vx: 0,
+      vy: 0,
+      squashY: 1,
+    };
+  });
 }
 
 function createCarriageLiveState(
@@ -220,7 +246,7 @@ function createCarriageLiveState(
   return {
     carriageIndex: chapter.index,
     time: 0,
-    playerX: 112,
+    playerX: chapter.index === 0 ? 82 : 84,
     playerFacing: 'right',
     playerWalking: false,
     playerHopTimer: 0,
@@ -275,13 +301,16 @@ export function MidnightTrainGame({
   const [clearCutscenePlayed, setClearCutscenePlayed] = useState(false);
   const [nearbyClueId, setNearbyClueId] = useState<string | null>(null);
   const [collectedNotes, setCollectedNotes] = useState<string[]>([]);
+  const [clearedCarriages, setClearedCarriages] = useState<number[]>([]);
+  const [highestUnlockedCarriage, setHighestUnlockedCarriage] = useState<number>(0);
 
-  // Sub-modals, tactile minigames, 16+ death traps & hint toggle
+  // Sub-modals, tactile minigames, 16+ death traps, wayfinder & hint toggle
   const [showManual, setShowManual] = useState(false);
   const [manualTab, setManualTab] = useState<'rules' | 'notes'>('rules');
   const [highlightNoteId, setHighlightNoteId] = useState<string | null>(null);
   const [showArchive, setShowArchive] = useState(false);
   const [showHints, setShowHints] = useState(false);
+  const [showWayfinder, setShowWayfinder] = useState(true);
   const [otherworldUnlocked, setOtherworldUnlocked] = useState(false);
   const [inOtherworld, setInOtherworld] = useState(false);
   const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
@@ -322,6 +351,16 @@ export function MidnightTrainGame({
   inspectedCluesRef.current = inspectedClues;
   const showHintsRef = useRef<boolean>(showHints);
   showHintsRef.current = showHints;
+  const showWayfinderRef = useRef<boolean>(showWayfinder);
+  showWayfinderRef.current = showWayfinder;
+  const hintPulseUntilRef = useRef<number>(0);
+  const hintClickRef = useRef<{ key: string; tier: number }>({ key: '', tier: 0 });
+  const clearedCarriagesRef = useRef<number[]>(clearedCarriages);
+  clearedCarriagesRef.current = clearedCarriages;
+  const highestUnlockedCarriageRef = useRef<number>(highestUnlockedCarriage);
+  highestUnlockedCarriageRef.current = highestUnlockedCarriage;
+  const visitedCarriagesRef = useRef<Set<number>>(new Set());
+  const inspectedByCarriageRef = useRef<Record<number, string[]>>({});
   const solvedMinigamesRef = useRef<MysteryMinigameId[]>(solvedMinigames);
   solvedMinigamesRef.current = solvedMinigames;
   const modalOpenRef = useRef(false);
@@ -590,32 +629,71 @@ export function MidnightTrainGame({
     [enterTrainOtherworld, exitTrainOtherworld, playCueSfx]
   );
 
+  const markCarriageCleared = useCallback((idx: number) => {
+    if (!clearedCarriagesRef.current.includes(idx)) {
+      const nextCleared = [...clearedCarriagesRef.current, idx];
+      clearedCarriagesRef.current = nextCleared;
+      setClearedCarriages(nextCleared);
+    }
+    const nextUnlocked = Math.min(K404_CARRIAGE_CHAPTERS.length - 1, idx + 1);
+    if (nextUnlocked > highestUnlockedCarriageRef.current) {
+      highestUnlockedCarriageRef.current = nextUnlocked;
+      setHighestUnlockedCarriage(nextUnlocked);
+    }
+    if (nextUnlocked > 0) {
+      setSave(saveTrainCheckpoint(nextUnlocked));
+    }
+  }, []);
+
   // ---- Start a Carriage Chapter ----
   const enterCarriage = useCallback(
-    (nextIndex: number, saveCheckpointFlag = true) => {
+    (
+      nextIndex: number,
+      saveCheckpointFlag = true,
+      opts?: { skipIntroIfVisited?: boolean }
+    ) => {
       clearTimers();
       cancelCinematicShot(liveRef.current.cinematicCam);
+
+      // Preserve inspected clues for the carriage we are leaving
+      const leavingIdx = liveRef.current.carriageIndex;
+      if (inspectedCluesRef.current.length > 0) {
+        inspectedByCarriageRef.current[leavingIdx] = [...inspectedCluesRef.current];
+      }
+
       const clamped = Math.max(0, Math.min(K404_CARRIAGE_CHAPTERS.length - 1, nextIndex));
       const chapter = getK404Chapter(clamped);
       const fresh = createCarriageLiveState(chapter, liveRef.current.otherworld);
       liveRef.current = fresh;
 
+      const restoredInspected = inspectedByCarriageRef.current[clamped] ?? [];
+      const alreadyCleared = clearedCarriagesRef.current.includes(clamped);
+
       setCarriageIndex(clamped);
-      setInspectedClues([]);
-      inspectedCluesRef.current = [];
-      setDoorUnlocked(false);
-      doorUnlockedRef.current = false;
-      setClearCutscenePlayed(false);
-      clearCutscenePlayedRef.current = false;
+      setInspectedClues(restoredInspected);
+      inspectedCluesRef.current = restoredInspected;
+      setDoorUnlocked(alreadyCleared);
+      doorUnlockedRef.current = alreadyCleared;
+      setClearCutscenePlayed(alreadyCleared);
+      clearCutscenePlayedRef.current = alreadyCleared;
       setNearbyClueId(null);
       setActiveClueId(null);
+      hintClickRef.current = { key: '', tier: 0 };
+
+      if (clamped > highestUnlockedCarriageRef.current) {
+        highestUnlockedCarriageRef.current = clamped;
+        setHighestUnlockedCarriage(clamped);
+      }
 
       if (saveCheckpointFlag && clamped > 0) {
         setSave(saveTrainCheckpoint(clamped));
       }
 
-      // Start opening story mini-performance for this carriage
-      if (chapter.introBeats.length > 0) {
+      const alreadyVisited = visitedCarriagesRef.current.has(clamped);
+      visitedCarriagesRef.current.add(clamped);
+
+      // Start opening story mini-performance for first visit; jump straight to explore on revisit
+      if (chapter.introBeats.length > 0 && !(opts?.skipIntroIfVisited && alreadyVisited)) {
         setCutsceneOrigin('intro');
         setActiveBeats(chapter.introBeats);
         setBeatIndex(0);
@@ -647,6 +725,23 @@ export function MidnightTrainGame({
       }
       const updated = incrementTrainRunCount();
       setSave(updated);
+
+      // Seed cleared/visited carriage progress & notes when resuming from a checkpoint
+      const preCleared = Array.from({ length: startIdx }, (_, i) => i);
+      clearedCarriagesRef.current = preCleared;
+      setClearedCarriages(preCleared);
+      highestUnlockedCarriageRef.current = startIdx;
+      setHighestUnlockedCarriage(startIdx);
+      visitedCarriagesRef.current = new Set(preCleared);
+      const preInspected: Record<number, string[]> = {};
+      for (const idx of preCleared) {
+        preInspected[idx] = getK404Chapter(idx)
+          .clues.filter((c) => c.required)
+          .map((c) => c.id);
+      }
+      inspectedByCarriageRef.current = preInspected;
+      hintPulseUntilRef.current = 0;
+      hintClickRef.current = { key: '', tier: 0 };
 
       // Carry forward notes from earlier carriages when resuming from a checkpoint
       const preNotes = fromCheckpoint
@@ -837,6 +932,7 @@ export function MidnightTrainGame({
       setActiveClueId(null);
 
       const chapter = getK404Chapter(liveRef.current.carriageIndex);
+      inspectedByCarriageRef.current[chapter.index] = nextInspected;
       const allReqDone = chapter.clues
         .filter((c) => c.required)
         .every((c) => nextInspected.includes(c.id));
@@ -853,6 +949,7 @@ export function MidnightTrainGame({
           applyBeatChoreography(chapter.clearBeats[0]);
           return;
         }
+        markCarriageCleared(chapter.index);
         if (chapter.index === K404_CARRIAGE_CHAPTERS.length - 1) {
           setStageMode('explore');
           triggerDawnFinale();
@@ -873,6 +970,7 @@ export function MidnightTrainGame({
     },
     [
       applyBeatChoreography,
+      markCarriageCleared,
       muted,
       pushToast,
       triggerBulkheadMechanism,
@@ -1084,6 +1182,7 @@ export function MidnightTrainGame({
 
     if (cutsceneOrigin === 'clear') {
       const chapter = getK404Chapter(liveRef.current.carriageIndex);
+      markCarriageCleared(chapter.index);
       if (chapter.index === K404_CARRIAGE_CHAPTERS.length - 1) {
         setStageMode('explore');
         triggerDawnFinale();
@@ -1117,6 +1216,7 @@ export function MidnightTrainGame({
     finalizeInspectedClue,
     fullBeatText.length,
     isTypewriterDone,
+    markCarriageCleared,
     muted,
     pushToast,
     triggerBulkheadMechanism,
@@ -1124,8 +1224,9 @@ export function MidnightTrainGame({
   ]);
 
   const handleGoNextCarriage = useCallback(() => {
-    if (!doorUnlockedRef.current) return;
     const idx = liveRef.current.carriageIndex;
+    const canAdvance = doorUnlockedRef.current || idx < highestUnlockedCarriageRef.current;
+    if (!canAdvance || liveRef.current.dawnAnimating) return;
     if (idx + 1 < K404_CARRIAGE_CHAPTERS.length) {
       if (!muted) {
         if (idx === 2 || idx === 3) {
@@ -1134,11 +1235,106 @@ export function MidnightTrainGame({
           horrorAudio.playWoodDoorCreak();
         }
       }
-      enterCarriage(idx + 1, true);
-    } else {
+      enterCarriage(idx + 1, true, { skipIntroIfVisited: true });
+    } else if (doorUnlockedRef.current) {
       triggerDawnFinale();
     }
   }, [enterCarriage, muted, triggerDawnFinale]);
+
+  const handleGoPrevCarriage = useCallback(() => {
+    const idx = liveRef.current.carriageIndex;
+    if (idx <= 0 || liveRef.current.dawnAnimating) return;
+    if (!muted) {
+      horrorAudio.playWoodDoorCreak();
+    }
+    enterCarriage(idx - 1, false, { skipIntroIfVisited: true });
+  }, [enterCarriage, muted]);
+
+  const handleJumpToCarriage = useCallback(
+    (targetIdx: number) => {
+      if (modalOpenRef.current || liveRef.current.dawnAnimating) return;
+      const curIdx = liveRef.current.carriageIndex;
+      if (targetIdx === curIdx) return;
+      const isUnlocked =
+        targetIdx <= highestUnlockedCarriageRef.current ||
+        clearedCarriagesRef.current.includes(targetIdx) ||
+        (targetIdx === curIdx + 1 && doorUnlockedRef.current);
+      if (!isUnlocked) {
+        pushToast(
+          `🔒 请先查清当前车厢线索，解锁通道后再前往「${CARRIAGE_SHORT_NAMES[targetIdx]}」`,
+          'info',
+          2800
+        );
+        return;
+      }
+      if (!muted) {
+        horrorAudio.playWoodDoorCreak();
+      }
+      enterCarriage(targetIdx, targetIdx > save.checkpointCarriage, {
+        skipIntroIfVisited: true,
+      });
+    },
+    [enterCarriage, muted, pushToast, save.checkpointCarriage]
+  );
+
+  const handleTriggerHint = useCallback(() => {
+    const nowSec = performance.now() / 1000;
+    hintPulseUntilRef.current = nowSec + 8.5;
+    setShowWayfinder(true);
+    showWayfinderRef.current = true;
+    if (!muted) {
+      horrorAudio.playButtonPress();
+    }
+
+    if (stageModeRef.current === 'cutscene') {
+      pushToast('🎬 剧情演出中：点击画面或按 Space 继续，演出结束即可自由探索', 'info', 3400);
+      return;
+    }
+
+    const s = liveRef.current;
+    const chapter = getK404Chapter(s.carriageIndex);
+    if (doorUnlockedRef.current) {
+      if (s.carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1) {
+        const nextShort = CARRIAGE_SHORT_NAMES[s.carriageIndex + 1];
+        pushToast(
+          `💡 本节线索已查清！往右走过钢门前往【${nextShort}】，或直接点击下方「下一节车厢 →」`,
+          'good',
+          4200
+        );
+      } else {
+        pushToast('💡 真相已全部揭开！点击下方「🌅 步入破晓」迎接结局！', 'good', 4000);
+      }
+      return;
+    }
+
+    const uncollected = chapter.clues.filter(
+      (c) =>
+        !inspectedCluesRef.current.includes(c.id) ||
+        getClueMinigameId(s.carriageIndex, c.id, solvedMinigamesRef.current) !== null
+    );
+    const targetClue = uncollected.find((c) => c.required) ?? uncollected[0] ?? null;
+    if (!targetClue) return;
+
+    const hintKey = `${s.carriageIndex}:${targetClue.id}`;
+    const nextTier =
+      hintClickRef.current.key === hintKey ? Math.min(2, hintClickRef.current.tier + 1) : 1;
+    hintClickRef.current = { key: hintKey, tier: nextTier };
+
+    const cleanTitle = getCleanClueTitle(targetClue);
+    const cr = getClueHitRect(targetClue);
+    const targetX = cr.x + cr.w / 2;
+    const dirText = Math.abs(targetX - s.playerX) < 42 ? '就在附近' : targetX > s.playerX ? '往右' : '往左';
+
+    if (nextTier === 1) {
+      pushToast(`💡 线索提示：${targetClue.shortHint}（已开启金色脉冲指引）`, 'info', 4400);
+    } else {
+      pushToast(
+        `💡 精准指引：${dirText}调查「${cleanTitle}」，点击高亮目标或按 [E] 即可触发！`,
+        'good',
+        4400
+      );
+    }
+  }, [muted, pushToast]);
 
   // ---- Typewriter Effect ----
   useEffect(() => {
@@ -1486,6 +1682,52 @@ export function MidnightTrainGame({
 
           renderAnomalyTrainCarriage(ctx, renderState);
           renderOtherworldOverlay(ctx, 640, 360, s.time, s.otherworld);
+
+          // Shared Canvas Wayfinder & Progressive Hint Beacon (Explore Mode only)
+          if (stageModeRef.current === 'explore' && !s.dawnAnimating) {
+            const strongPulse = tSec < hintPulseUntilRef.current;
+            let doorTarget: WayfinderDoorTarget | null = null;
+            let propTarget: WayfinderPropTarget | null = null;
+
+            if (doorUnlockedRef.current) {
+              if (s.carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1) {
+                const nextShort = CARRIAGE_SHORT_NAMES[s.carriageIndex + 1];
+                doorTarget = {
+                  side: 'right',
+                  targetRoomName: `下一节·${nextShort}`,
+                };
+              }
+            } else {
+              const uncollected = chapter.clues.filter(
+                (c) =>
+                  !inspectedCluesRef.current.includes(c.id) ||
+                  getClueMinigameId(s.carriageIndex, c.id, solvedMinigamesRef.current) !== null
+              );
+              const targetClue =
+                uncollected.find((c) => c.required) ?? uncollected[0] ?? null;
+              if (targetClue) {
+                const cr = getClueHitRect(targetClue);
+                const cleanLabel = getCleanClueTitle(targetClue);
+                const hasMinigame =
+                  getClueMinigameId(s.carriageIndex, targetClue.id, solvedMinigamesRef.current) !==
+                  null;
+                propTarget = {
+                  x: cr.x + cr.w / 2,
+                  y: Math.max(88, cr.y),
+                  label: hasMinigame ? `${cleanLabel}·机关` : cleanLabel,
+                  accentHex: hasMinigame ? '#38bdf8' : '#fbbf24',
+                };
+              }
+            }
+
+            renderCanvasWayfinder(ctx, TRAIN_W, TRAIN_H, tSec, {
+              enabled: showWayfinderRef.current || strongPulse,
+              doorTarget,
+              propTarget,
+              strongPulse,
+            });
+          }
+
           ctx.restore();
         }
       }
@@ -2226,7 +2468,7 @@ export function MidnightTrainGame({
 
         <div className="flex items-center gap-1">
           <span
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/50 bg-rose-950/75 px-2 py-0.5 text-[10px] font-black text-rose-200"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/50 bg-rose-950/75 px-1.5 py-0.5 text-[10px] font-black text-rose-200 sm:px-2"
             title="K404 午夜列车 16+ 禁忌死局收录数（44号空座 / 猩红伪闸）"
           >
             <span>💀 死局 {trainDeathCount}/2</span>
@@ -2234,15 +2476,38 @@ export function MidnightTrainGame({
 
           <button
             type="button"
+            onClick={() => setShowWayfinder((v) => !v)}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-1 font-bold transition sm:px-2 ${
+              showWayfinder
+                ? 'border-amber-400/80 bg-amber-950/85 text-amber-200 shadow-sm'
+                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            }`}
+            title={showWayfinder ? '关闭画面路径指引标志' : '开启画面路径指引标志'}
+          >
+            <span>🧭 指引</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTriggerHint}
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-yellow-400/70 bg-yellow-950/75 px-1.5 py-1 font-bold text-yellow-200 transition hover:bg-yellow-900/80 sm:px-2"
+            title="获取渐进式解谜提示并脉冲高亮下一处目标"
+          >
+            <span>💡 提示</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowHints((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-1 font-bold transition sm:px-2 ${
               showHints
                 ? 'border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 to-amber-950/85 text-amber-200 shadow-sm'
                 : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
             }`}
             title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
           >
-            <span>🔍 提示框</span>
+            <span>🔍</span>
+            <span className="hidden md:inline">提示框</span>
           </button>
 
           {otherworldUnlocked && (
@@ -2329,19 +2594,66 @@ export function MidnightTrainGame({
         </div>
       </header>
 
-      {/* SLIM OBJECTIVE / AMBIENT STRIP ABOVE STAGE (ZERO STAGE OVERLAP!) */}
-      <div className="shrink-0 border-b border-slate-800/75 bg-gradient-to-r from-[#0e1524] via-[#131d30] to-[#0e1524] px-3 py-1 text-center text-[11px] font-bold text-amber-100/90 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
-        {stageMode === 'cutscene' ? (
-          <span>🎬 剧情演出中 · 点击画面或按 Space 继续</span>
-        ) : doorUnlocked ? (
-          <span className="text-emerald-200">
-            ✨ 本节线索已全部查清！走向右侧车门或点击下方按钮「{currentChapter.nextDoorLabel}」
-          </span>
-        ) : (
-          <span>
-            🧭 {currentChapter.ambientHint}（点击车厢内发光线索即可漫步调查）
-          </span>
-        )}
+      {/* SLIM INLINE CARRIAGE QUICK-JUMP STRIP + OBJECTIVE HINT (ZERO STAGE OVERLAP!) */}
+      <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/75 bg-gradient-to-r from-[#0e1524] via-[#131d30] to-[#0e1524] px-2.5 py-1 text-[11px] font-bold text-amber-100/90 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
+        <div
+          className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto"
+          role="navigation"
+          aria-label="车厢快捷切换"
+        >
+          {K404_CARRIAGE_CHAPTERS.map((ch, idx) => {
+            const isCurrent = idx === carriageIndex;
+            const isCleared = clearedCarriages.includes(idx);
+            const maxUnlocked = Math.max(
+              highestUnlockedCarriage,
+              doorUnlocked ? Math.min(K404_CARRIAGE_CHAPTERS.length - 1, carriageIndex + 1) : carriageIndex
+            );
+            const isUnlocked = idx <= maxUnlocked || isCleared;
+            const isTarget = !isCleared && idx === maxUnlocked;
+            const badge = isCleared ? '✓' : isTarget ? '★' : '🔒';
+
+            return (
+              <button
+                key={ch.index}
+                type="button"
+                onClick={() => handleJumpToCarriage(idx)}
+                title={
+                  isUnlocked
+                    ? `${ch.code} · ${ch.name}${isCleared ? '（已通关，点击快捷切换）' : '（当前目标车厢）'}`
+                    : `${ch.code} · ${ch.name}（查清前节线索后解锁）`
+                }
+                className={`inline-flex shrink-0 items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-black transition ${
+                  isCurrent
+                    ? isCleared
+                      ? 'border-emerald-300 bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-300/60'
+                      : 'border-amber-300 bg-amber-500/25 text-amber-100 ring-1 ring-amber-300/70'
+                    : isCleared
+                      ? 'border-emerald-500/50 bg-emerald-950/65 text-emerald-200 hover:bg-emerald-900/80'
+                      : isUnlocked
+                        ? 'border-amber-500/60 bg-amber-950/65 text-amber-200 hover:bg-amber-900/80'
+                        : 'cursor-not-allowed border-slate-800 bg-slate-900/70 text-slate-500'
+                }`}
+              >
+                <span>{badge}</span>
+                <span>{CARRIAGE_SHORT_NAMES[idx]}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="min-w-0 truncate text-right text-[10px] text-amber-100/85 sm:text-[11px]">
+          {stageMode === 'cutscene' ? (
+            <span>🎬 剧情演出中 · 点击画面或按 Space 继续</span>
+          ) : doorUnlocked ? (
+            <span className="text-emerald-200">
+              ✨ 本节已查清！往右过门或点击「下一节车厢 →」
+            </span>
+          ) : (
+            <span>
+              🧭 {currentChapter.ambientHint}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* MAIN 16:9 KOI-DENSITY TRAIN STAGE CONTAINER */}
@@ -2481,7 +2793,7 @@ export function MidnightTrainGame({
           </>
         ) : (
           <>
-            {/* Compact Walk Arrows + Clue Hint */}
+            {/* Compact Walk Arrows + Inline Previous Carriage Quick-Jump */}
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -2517,12 +2829,22 @@ export function MidnightTrainGame({
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
-              <span className="hidden text-[11px] font-semibold text-slate-400 md:inline">
+              {carriageIndex > 0 && (
+                <button
+                  type="button"
+                  onClick={handleGoPrevCarriage}
+                  title={`返回 ${CARRIAGE_SHORT_NAMES[carriageIndex - 1]}`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-400/55 bg-sky-950/75 px-2.5 py-1 text-[11px] font-black text-sky-100 transition hover:bg-sky-900/85"
+                >
+                  <span>← 上一节车厢</span>
+                </button>
+              )}
+              <span className="hidden text-[11px] font-semibold text-slate-400 lg:inline">
                 A/D 或点击车厢漫步 · 点击发光线索调查
               </span>
             </div>
 
-            {/* Contextual Investigate / Next Carriage Action Button */}
+            {/* Contextual Investigate / Next Carriage Action Buttons */}
             <div className="flex shrink-0 items-center gap-1.5">
               {nearbyClue && (
                 <button
@@ -2532,7 +2854,8 @@ export function MidnightTrainGame({
                 >
                   <span>{nearbyClue.emoji}</span>
                   <span>
-                    {inspectedClues.includes(nearbyClue.id) ? '重温' : '调查'}「{nearbyClue.label}」
+                    {inspectedClues.includes(nearbyClue.id) ? '重温' : '调查'}「
+                    {getCleanClueTitle(nearbyClue)}」
                   </span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[E]</span>
                 </button>
@@ -2555,14 +2878,18 @@ export function MidnightTrainGame({
                 </button>
               )}
 
-              {doorUnlocked && (
+              {(doorUnlocked || carriageIndex < highestUnlockedCarriage) && (
                 <button
                   type="button"
                   onClick={handleGoNextCarriage}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300 px-3.5 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                  title={currentChapter.nextDoorLabel}
+                  className="inline-flex items-center gap-1 rounded-lg border-2 border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
                 >
-                  <span>🚪 {currentChapter.nextDoorLabel}</span>
-                  <span>→</span>
+                  {carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1 ? (
+                    <span>下一节车厢 →</span>
+                  ) : (
+                    <span>🌅 步入破晓 →</span>
+                  )}
                 </button>
               )}
             </div>

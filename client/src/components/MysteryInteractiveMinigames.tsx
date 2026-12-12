@@ -41,7 +41,11 @@ export type MysteryMinigameId =
   | 'k404_locomotive_breaker'// K404午夜列车：验票穿孔 + 机车黄金推进闸
   | 'gaokao_omr_decrypt'     // 重启高三：高考答题卡紫外线核对 + 抹除换分伪符
   | 'zhenjia_vault_equity'   // 真假千金：昭盛51%股权保险箱转盘解码 + 直播推闸
-  | 'moshi_bunker_seal';     // 末世重生：雾岭防爆铁门三栓焊封 + 太阳能电网配平
+  | 'moshi_bunker_seal'      // 末世重生：雾岭防爆铁门三栓焊封 + 太阳能电网配平
+  | 'manor_rhyme_cipher'     // 暴风雪山庄：雪山童谣铜牌排序暗锁
+  | 'zoo_mirror_maze'        // 404动物园：检票镜廊紫外折射光路
+  | 'ship_morse_lamp'        // 星潮幽灵船：船首信号灯摩斯电码应答
+  | 'maple_talisman_seal';   // 枫夜百鬼行：鸟居四象咒符顺时针镇印
 
 export interface MysteryMinigameModalProps {
   gameId: MysteryMinigameId | null;
@@ -199,6 +203,42 @@ export const MYSTERY_MINIGAME_META: Record<MysteryMinigameId, MinigameMeta> = {
     accentGlow: 'from-emerald-950/60 via-[#111916] to-[#0b110f]',
     helperTip: '第一阶段把三根重型铁栓从左拖到右侧绿槽；第二阶段把电网/供暖/净水滑块全部调入绿色区。',
   },
+  manor_rhyme_cipher: {
+    title: '雪山童谣 · 铜牌暗锁排序',
+    subtitle: '按《雪山六兽童谣》真实案发顺序，依次点亮四枚雕花黄铜铭牌',
+    chapterTag: '暴风雪山庄',
+    accentBorder: 'border-rose-400/50',
+    accentBadge: 'bg-rose-500/15 text-rose-200 border-rose-400/40',
+    accentGlow: 'from-rose-950/60 via-[#1b1216] to-[#110b0e]',
+    helperTip: '按时间线依次点选：①贪杯毒酿 → ②停摆落地钟 → ③烟道铜丝 → ④寒窖铁锁。',
+  },
+  zoo_mirror_maze: {
+    title: '检票镜廊 · 紫外光路折射',
+    subtitle: '点击旋转三枚黄铜棱镜，将紫外光束经三道折反射射中右侧「密档光眼」',
+    chapterTag: '404动物园',
+    accentBorder: 'border-fuchsia-400/50',
+    accentBadge: 'bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/40',
+    accentGlow: 'from-fuchsia-950/60 via-[#131122] to-[#0b0a15]',
+    helperTip: '点击三面镜子依次调为「↘ 45° / ↙ 135° / ↘ 45°」（镜面法线对齐发光虚线路径）即可接通光路。',
+  },
+  ship_morse_lamp: {
+    title: '船首信号灯 · 冥海摩斯应答',
+    subtitle: '拨动黄铜光闸拍发「短-长-短 / 长-长 / 短-短-短」归航暗号，唤醒百船回应',
+    chapterTag: '星潮幽灵船',
+    accentBorder: 'border-sky-400/50',
+    accentBadge: 'bg-sky-500/15 text-sky-200 border-sky-400/40',
+    accentGlow: 'from-sky-950/65 via-[#0f1726] to-[#090e18]',
+    helperTip: '对照上方发光码元序列，依次点击下方「短闪 ·」或「长闪 —」按钮即可完成三组摩斯应答。',
+  },
+  maple_talisman_seal: {
+    title: '鸟居咒符 · 四象镇魂印',
+    subtitle: '转动四枚神社朱砂符石，令「枫火·秋水·狐风·月土」四印指向中央八卦阵眼',
+    chapterTag: '枫夜百鬼行',
+    accentBorder: 'border-amber-400/55',
+    accentBadge: 'bg-amber-500/15 text-amber-200 border-amber-400/40',
+    accentGlow: 'from-red-950/65 via-[#1c1114] to-[#120b0d]',
+    helperTip: '点击四方咒符石旋转方向，使每块石碑上的金色箭头全部指向中央太极阵眼即可封印。',
+  },
 };
 
 // ============================================================================
@@ -245,6 +285,43 @@ class MinigameAudioSynth {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.045);
+  }
+
+  public playNote(freq: number, duration = 0.16, type: OscillatorType = 'triangle'): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    const v = this.vol(0.08);
+    gain.gain.setValueAtTime(0.0005, now);
+    gain.gain.linearRampToValueAtTime(v, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  public playErrorBuzz(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(155, now);
+    osc.frequency.linearRampToValueAtTime(108, now + 0.18);
+    const v = this.vol(0.075);
+    gain.gain.setValueAtTime(0.0005, now);
+    gain.gain.linearRampToValueAtTime(v, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.2);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.22);
   }
 
   public playFluteNote(freq: number, duration = 0.42): void {
@@ -5346,6 +5423,417 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 };
 
 // ============================================================================
+// 16. manor_rhyme_cipher — 暴风雪山庄：雪山童谣铜牌排序暗锁
+// ============================================================================
+
+const RHYME_PLAQUES = [
+  { id: 'wire', order: 3, icon: '🧵', verse: '「三兽寻丝壁炉暗，铜线牵闩闭寒门」', tag: '书房烟道' },
+  { id: 'wine', order: 1, icon: '🍷', verse: '「一兽贪杯黑莓紫，烛影摇红醉不归」', tag: '烛光宴会' },
+  { id: 'cellar', order: 4, icon: '🗝️', verse: '「四兽坠窖橡木空，雪夜钟鸣无人生」', tag: '寒窖暗道' },
+  { id: 'clock', order: 2, icon: '🕰️', verse: '「二兽听钟廿三七，金簪卡齿止流光」', tag: '二楼钟塔' },
+] as const;
+
+export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [wrongFlash, setWrongFlash] = useState<string | null>(null);
+  const doneRef = useRef(false);
+
+  const handlePick = (plaque: (typeof RHYME_PLAQUES)[number]) => {
+    if (doneRef.current || selected.includes(plaque.id)) return;
+    const expectedOrder = selected.length + 1;
+    if (plaque.order === expectedOrder) {
+      minigameAudio.playNote(440 + expectedOrder * 75, 0.18, 'triangle');
+      const next = [...selected, plaque.id];
+      setSelected(next);
+      if (next.length === RHYME_PLAQUES.length) {
+        doneRef.current = true;
+        soundEngine.playSecretUnlock();
+        onSuccess();
+      }
+    } else {
+      minigameAudio.playErrorBuzz();
+      setWrongFlash(plaque.id);
+      window.setTimeout(() => {
+        setWrongFlash(null);
+        setSelected([]);
+      }, 460);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-2.5">
+      <div className="flex items-center gap-2 text-xs text-rose-200/90">
+        {[1, 2, 3, 4].map((n) => (
+          <span
+            key={n}
+            className={`px-2.5 py-0.5 rounded-full border font-mono ${
+              selected.length >= n
+                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                : 'bg-slate-900/70 border-rose-500/30 text-slate-400'
+            }`}
+          >
+            第 {n} 句
+          </span>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
+        {RHYME_PLAQUES.map((pl) => {
+          const idx = selected.indexOf(pl.id);
+          const isPicked = idx >= 0;
+          const isWrong = wrongFlash === pl.id;
+          return (
+            <button
+              key={pl.id}
+              type="button"
+              onClick={() => handlePick(pl)}
+              className={`text-left rounded-xl border-2 px-3.5 py-2.5 transition-all cursor-pointer ${
+                isWrong
+                  ? 'border-red-500 bg-red-950/80 text-red-100 scale-95'
+                  : isPicked
+                  ? 'border-emerald-400/80 bg-emerald-950/45 text-emerald-100'
+                  : 'border-amber-500/35 bg-slate-950/75 hover:border-amber-300/80 hover:bg-amber-950/30 text-amber-50'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                  <span>{pl.icon}</span>
+                  <span>{pl.tag}</span>
+                </span>
+                {isPicked && (
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-400/25 text-emerald-200 text-[10px] font-black">
+                    ✓ 第 {idx + 1} 序
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-slate-200/95">{pl.verse}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="text-[11px] text-rose-200/80">
+        {wrongFlash ? '✕ 童谣顺序错乱，铜锁弹回！请重新按 一→二→三→四 排布' : '按童谣数字与案发先后顺序依次按下四枚黄铜铭牌'}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 17. zoo_mirror_maze — 404动物园：检票镜廊紫外折射光路
+// ============================================================================
+
+const MIRROR_TARGETS = [1, 3, 1] as const; // 0=0°, 1=45°(\), 2=90°, 3=135°(/)
+
+export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const [angles, setAngles] = useState<[number, number, number]>([0, 2, 0]);
+  const doneRef = useRef(false);
+
+  const m1Ok = angles[0] === MIRROR_TARGETS[0];
+  const m2Ok = m1Ok && angles[1] === MIRROR_TARGETS[1];
+  const m3Ok = m2Ok && angles[2] === MIRROR_TARGETS[2];
+
+  const rotateMirror = (idx: 0 | 1 | 2) => {
+    if (doneRef.current) return;
+    minigameAudio.playRatchet(1.0 + idx * 0.14);
+    setAngles((prev) => {
+      const next: [number, number, number] = [...prev] as [number, number, number];
+      next[idx] = (next[idx] + 1) % 4;
+      if (
+        next[0] === MIRROR_TARGETS[0] &&
+        next[1] === MIRROR_TARGETS[1] &&
+        next[2] === MIRROR_TARGETS[2]
+      ) {
+        doneRef.current = true;
+        soundEngine.playSecretUnlock();
+        window.setTimeout(() => onSuccess(), 380);
+      }
+      return next;
+    });
+  };
+
+  const mirrorPos: Array<{ x: number; y: number; label: string }> = [
+    { x: 110, y: 60, label: '镜 A' },
+    { x: 110, y: 155, label: '镜 B' },
+    { x: 250, y: 155, label: '镜 C' },
+  ];
+
+  return (
+    <div className="flex flex-col items-center gap-2.5">
+      <div className="w-full max-w-md rounded-xl border border-fuchsia-400/35 bg-[#090814] p-2">
+        <svg viewBox="0 0 360 205" className="w-full h-[min(200px,38vh)] min-h-[140px] select-none">
+          {/* Optical guide grid */}
+          <line x1="25" y1="60" x2="110" y2="60" stroke="#3b0764" strokeWidth="2" strokeDasharray="4 4" />
+          <line x1="110" y1="60" x2="110" y2="155" stroke="#3b0764" strokeWidth="2" strokeDasharray="4 4" />
+          <line x1="110" y1="155" x2="250" y2="155" stroke="#3b0764" strokeWidth="2" strokeDasharray="4 4" />
+          <line x1="250" y1="155" x2="250" y2="55" stroke="#3b0764" strokeWidth="2" strokeDasharray="4 4" />
+
+          {/* Live UV Laser Beam */}
+          <line x1="25" y1="60" x2="110" y2="60" stroke="#e879f9" strokeWidth="4" strokeLinecap="round" />
+          {m1Ok && <line x1="110" y1="60" x2="110" y2="155" stroke="#e879f9" strokeWidth="4" strokeLinecap="round" />}
+          {m2Ok && <line x1="110" y1="155" x2="250" y2="155" stroke="#e879f9" strokeWidth="4" strokeLinecap="round" />}
+          {m3Ok && <line x1="250" y1="155" x2="250" y2="55" stroke="#34d399" strokeWidth="5" strokeLinecap="round" />}
+
+          {/* UV Emitter */}
+          <rect x="8" y="48" width="22" height="24" rx="4" fill="#4c1d95" stroke="#c084fc" strokeWidth="2" />
+          <text x="19" y="85" textAnchor="middle" fill="#e9d5ff" fontSize="9">UV光源</text>
+
+          {/* Target Photoreceptor */}
+          <circle cx="250" cy="48" r="15" fill={m3Ok ? '#065f46' : '#1e1b4b'} stroke={m3Ok ? '#34d399' : '#f0abfc'} strokeWidth="2.5" />
+          <text x="250" y="25" textAnchor="middle" fill={m3Ok ? '#6ee7b7' : '#f5d0fe'} fontSize="10" fontWeight="bold">
+            {m3Ok ? '✓ 密档已开' : '密档光眼'}
+          </text>
+
+          {/* Three Clickable Rotating Brass Mirrors */}
+          {mirrorPos.map((mp, idx) => {
+            const deg = angles[idx] * 45;
+            const locked = angles[idx] === MIRROR_TARGETS[idx];
+            return (
+              <g
+                key={mp.label}
+                transform={`translate(${mp.x} ${mp.y})`}
+                onClick={() => rotateMirror(idx as 0 | 1 | 2)}
+                className="cursor-pointer"
+              >
+                <circle
+                  r="22"
+                  fill={locked ? 'rgba(16,185,129,0.16)' : 'rgba(192,132,252,0.12)'}
+                  stroke={locked ? '#34d399' : '#a855f7'}
+                  strokeWidth="1.5"
+                />
+                <g transform={`rotate(${deg})`}>
+                  <rect x="-18" y="-3.5" width="36" height="7" rx="2" fill={locked ? '#6ee7b7' : '#fbbf24'} stroke="#0f172a" strokeWidth="1.5" />
+                </g>
+                <text x="0" y="34" textAnchor="middle" fill="#cbd5e1" fontSize="9">
+                  {mp.label} ({deg}°)
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="flex flex-wrap justify-center gap-2">
+        {(['旋转 镜 A', '旋转 镜 B', '旋转 镜 C'] as const).map((lbl, idx) => (
+          <button
+            key={lbl}
+            type="button"
+            onClick={() => rotateMirror(idx as 0 | 1 | 2)}
+            className="px-3 py-1.5 rounded-lg border border-fuchsia-400/50 bg-fuchsia-950/50 hover:bg-fuchsia-900/60 text-xs font-bold text-fuchsia-100 cursor-pointer"
+          >
+            ↻ {lbl}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 18. ship_morse_lamp — 星潮幽灵船：船首信号灯摩斯电码应答
+// ============================================================================
+
+const MORSE_PATTERN: ReadonlyArray<'.' | '-'> = ['.', '-', '.', '-', '-', '.', '.', '.'];
+
+export const ShipMorseLampGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const [step, setStep] = useState(0);
+  const [lampLit, setLampLit] = useState<'none' | '.' | '-'>('none');
+  const [errorFlash, setErrorFlash] = useState(false);
+  const doneRef = useRef(false);
+
+  const sendSignal = (sig: '.' | '-') => {
+    if (doneRef.current) return;
+    setLampLit(sig);
+    window.setTimeout(() => setLampLit('none'), sig === '.' ? 140 : 280);
+
+    if (MORSE_PATTERN[step] === sig) {
+      minigameAudio.playNote(sig === '.' ? 880 : 620, sig === '.' ? 0.1 : 0.24, 'sine');
+      const next = step + 1;
+      setStep(next);
+      if (next >= MORSE_PATTERN.length) {
+        doneRef.current = true;
+        soundEngine.playSecretUnlock();
+        window.setTimeout(() => onSuccess(), 320);
+      }
+    } else {
+      minigameAudio.playErrorBuzz();
+      setErrorFlash(true);
+      setStep(0);
+      window.setTimeout(() => setErrorFlash(false), 420);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-3">
+      {/* Live Aldis Brass Signal Lamp visual */}
+      <div
+        className={`w-28 h-28 rounded-full border-4 flex flex-col items-center justify-center transition-all duration-100 ${
+          lampLit !== 'none'
+            ? 'border-amber-200 bg-amber-300 text-slate-950 scale-105'
+            : errorFlash
+            ? 'border-rose-500 bg-rose-950 text-rose-200'
+            : 'border-sky-400/50 bg-slate-950 text-sky-200'
+        }`}
+      >
+        <Radio className="w-8 h-8" />
+        <span className="text-[11px] font-black mt-1">
+          {lampLit === '.' ? '短闪 ·' : lampLit === '-' ? '长闪 —' : `进度 ${step}/${MORSE_PATTERN.length}`}
+        </span>
+      </div>
+
+      {/* Target Morse sequence pills */}
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {MORSE_PATTERN.map((sym, idx) => {
+          const done = idx < step;
+          const active = idx === step;
+          return (
+            <span
+              key={idx}
+              className={`px-2.5 py-1 rounded-lg border font-mono text-sm font-black ${
+                done
+                  ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
+                  : active
+                  ? 'border-amber-300 bg-amber-500/25 text-amber-100 animate-pulse'
+                  : 'border-slate-700 bg-slate-900/70 text-slate-400'
+              }`}
+            >
+              {sym === '.' ? '· 短' : '— 长'}
+            </span>
+          );
+        })}
+      </div>
+
+      {/* Tactile Morse Shutter Levers */}
+      <div className="flex items-center justify-center gap-3 w-full max-w-sm">
+        <button
+          type="button"
+          onClick={() => sendSignal('.')}
+          className="flex-1 py-2.5 rounded-xl border-2 border-sky-400/70 bg-sky-950/70 hover:bg-sky-900/80 text-sm font-black text-sky-100 active:scale-95 transition cursor-pointer"
+        >
+          ⚡ 短闪 ( · )
+        </button>
+        <button
+          type="button"
+          onClick={() => sendSignal('-')}
+          className="flex-1 py-2.5 rounded-xl border-2 border-amber-400/75 bg-amber-950/70 hover:bg-amber-900/80 text-sm font-black text-amber-100 active:scale-95 transition cursor-pointer"
+        >
+          🔥 长闪 ( — )
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 19. maple_talisman_seal — 枫夜百鬼行：鸟居四象咒符顺时针镇印
+// ============================================================================
+
+const TALISMAN_STONES = [
+  { name: '北·月土印', emoji: '🌕', targetDir: 2 }, // points South toward center
+  { name: '东·狐风印', emoji: '🦊', targetDir: 3 }, // points West toward center
+  { name: '南·枫火印', emoji: '🍁', targetDir: 0 }, // points North toward center
+  { name: '西·秋水印', emoji: '💧', targetDir: 1 }, // points East toward center
+] as const;
+const DIR_ARROWS = ['▲ 北', '▶ 东', '▼ 南', '◀ 西'] as const;
+
+export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
+  const [dirs, setDirs] = useState<[number, number, number, number]>([0, 1, 2, 3]);
+  const doneRef = useRef(false);
+
+  const rotateStone = (idx: 0 | 1 | 2 | 3) => {
+    if (doneRef.current) return;
+    minigameAudio.playNote(520 + idx * 65, 0.14, 'triangle');
+    setDirs((prev) => {
+      const next = [...prev] as [number, number, number, number];
+      next[idx] = (next[idx] + 1) % 4;
+      const allAligned = TALISMAN_STONES.every((st, i) => next[i] === st.targetDir);
+      if (allAligned) {
+        doneRef.current = true;
+        soundEngine.playSecretUnlock();
+        window.setTimeout(() => onSuccess(), 360);
+      }
+      return next;
+    });
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-2.5">
+      <div className="grid grid-cols-3 gap-2 w-full max-w-xs items-center justify-items-center">
+        <div />
+        {/* North stone (idx 0) */}
+        <button
+          type="button"
+          onClick={() => rotateStone(0)}
+          className={`w-24 py-2 rounded-xl border-2 text-center transition cursor-pointer ${
+            dirs[0] === TALISMAN_STONES[0].targetDir
+              ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
+              : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
+          }`}
+        >
+          <div className="text-base">{TALISMAN_STONES[0].emoji}</div>
+          <div className="text-[10px] font-bold">{TALISMAN_STONES[0].name}</div>
+          <div className="text-xs font-black text-amber-300 mt-0.5">{DIR_ARROWS[dirs[0]]}</div>
+        </button>
+        <div />
+
+        {/* West stone (idx 3) */}
+        <button
+          type="button"
+          onClick={() => rotateStone(3)}
+          className={`w-24 py-2 rounded-xl border-2 text-center transition cursor-pointer ${
+            dirs[3] === TALISMAN_STONES[3].targetDir
+              ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
+              : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
+          }`}
+        >
+          <div className="text-base">{TALISMAN_STONES[3].emoji}</div>
+          <div className="text-[10px] font-bold">{TALISMAN_STONES[3].name}</div>
+          <div className="text-xs font-black text-amber-300 mt-0.5">{DIR_ARROWS[dirs[3]]}</div>
+        </button>
+
+        {/* Center Bagua Eye */}
+        <div className="w-16 h-16 rounded-full border-2 border-amber-400/70 bg-amber-950/50 flex flex-col items-center justify-center text-amber-200">
+          <span className="text-lg">☯</span>
+          <span className="text-[9px] font-bold">阵眼</span>
+        </div>
+
+        {/* East stone (idx 1) */}
+        <button
+          type="button"
+          onClick={() => rotateStone(1)}
+          className={`w-24 py-2 rounded-xl border-2 text-center transition cursor-pointer ${
+            dirs[1] === TALISMAN_STONES[1].targetDir
+              ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
+              : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
+          }`}
+        >
+          <div className="text-base">{TALISMAN_STONES[1].emoji}</div>
+          <div className="text-[10px] font-bold">{TALISMAN_STONES[1].name}</div>
+          <div className="text-xs font-black text-amber-300 mt-0.5">{DIR_ARROWS[dirs[1]]}</div>
+        </button>
+
+        <div />
+        {/* South stone (idx 2) */}
+        <button
+          type="button"
+          onClick={() => rotateStone(2)}
+          className={`w-24 py-2 rounded-xl border-2 text-center transition cursor-pointer ${
+            dirs[2] === TALISMAN_STONES[2].targetDir
+              ? 'border-emerald-400 bg-emerald-950/60 text-emerald-100'
+              : 'border-amber-400/50 bg-red-950/50 hover:border-amber-300 text-amber-100'
+          }`}
+        >
+          <div className="text-base">{TALISMAN_STONES[2].emoji}</div>
+          <div className="text-[10px] font-bold">{TALISMAN_STONES[2].name}</div>
+          <div className="text-xs font-black text-amber-300 mt-0.5">{DIR_ARROWS[dirs[2]]}</div>
+        </button>
+        <div />
+      </div>
+      <p className="text-[11px] text-amber-200/85">点击四方石碑旋转箭头，使北→南、南→北、西→东、东→西全部对准中央阵眼</p>
+    </div>
+  );
+};
+
+// ============================================================================
 // Unified Modal Shell: MysteryMinigameModal
 // ============================================================================
 
@@ -5427,6 +5915,14 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
         return <ZhenjiaVaultEquityGame onSuccess={handleSuccess} />;
       case 'moshi_bunker_seal':
         return <MoshiBunkerSealGame onSuccess={handleSuccess} />;
+      case 'manor_rhyme_cipher':
+        return <ManorRhymeCipherGame onSuccess={handleSuccess} />;
+      case 'zoo_mirror_maze':
+        return <ZooMirrorMazeGame onSuccess={handleSuccess} />;
+      case 'ship_morse_lamp':
+        return <ShipMorseLampGame onSuccess={handleSuccess} />;
+      case 'maple_talisman_seal':
+        return <MapleTalismanSealGame onSuccess={handleSuccess} />;
     }
   };
 

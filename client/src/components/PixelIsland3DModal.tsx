@@ -381,7 +381,7 @@ function mapZoneToLandmark(zone: WorldZone): LandmarkZoneId {
   ) {
     return 'station';
   }
-  if (zone === 'ramen_interior') return 'market';
+  if (zone === 'ramen_interior' || zone === 'zoo_plaza') return 'market';
   return zone;
 }
 

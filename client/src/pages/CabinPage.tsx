@@ -60,6 +60,9 @@ const LighthouseMysteryGame = lazy(() =>
 const PixelMapleTown = lazy(() =>
   import('../components/PixelMapleTown').then((m) => ({ default: m.PixelMapleTown })),
 );
+const PixelZooPlaza = lazy(() =>
+  import('../components/PixelZooPlaza').then((m) => ({ default: m.PixelZooPlaza })),
+);
 const MapleNightParadeGame = lazy(() =>
   import('../components/MapleNightParadeGame').then((m) => ({ default: m.MapleNightParadeGame })),
 );
@@ -236,17 +239,41 @@ export function CabinPage() {
   const previousZoneRef = useRef<WorldZone>('yard');
   const lastZoneRef = useRef<WorldZone>('yard');
   const [skyMode, setSkyMode] = useState<SkyMode>('day');
+  const [sceneFadeOpacity, setSceneFadeOpacity] = useState(0);
+  const sceneFadeTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of sceneFadeTimersRef.current) {
+        window.clearTimeout(id);
+      }
+    };
+  }, []);
 
   const navigateToZone = (next: WorldZone) => {
-    setZone((cur) => {
-      if (cur !== next) {
-        lastZoneRef.current = cur;
-        if (cur !== 'dorm' && cur !== 'dungeon' && cur !== 'train') {
-          previousZoneRef.current = cur;
+    // Smooth cinema fade-to-black -> scene swap -> fade-in transition!
+    for (const id of sceneFadeTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    sceneFadeTimersRef.current = [];
+    setSceneFadeOpacity(1);
+
+    const swapTimer = window.setTimeout(() => {
+      setZone((cur) => {
+        if (cur !== next) {
+          lastZoneRef.current = cur;
+          if (cur !== 'dorm' && cur !== 'dungeon' && cur !== 'train') {
+            previousZoneRef.current = cur;
+          }
         }
-      }
-      return next;
-    });
+        return next;
+      });
+      const revealTimer = window.setTimeout(() => {
+        setSceneFadeOpacity(0);
+      }, 45);
+      sceneFadeTimersRef.current.push(revealTimer);
+    }, 155);
+    sceneFadeTimersRef.current.push(swapTimer);
   };
 
   const [character, setCharacter] = useState<CharacterConfig>(() => loadOrCreateCharacter());
@@ -449,7 +476,7 @@ export function CabinPage() {
       worldBgmEngine.stop(0.35);
     } else if (zone === 'school' || zone === 'school_interior') {
       worldBgmEngine.playZone('yard', skyMode);
-    } else if (zone === 'zhaosheng' || zone === 'zhaosheng_interior' || zone === 'ramen_interior') {
+    } else if (zone === 'zhaosheng' || zone === 'zhaosheng_interior' || zone === 'ramen_interior' || zone === 'zoo_plaza') {
       worldBgmEngine.playZone('market', skyMode);
     } else if (zone === 'fortress' || zone === 'fortress_interior') {
       worldBgmEngine.playZone('station', skyMode);
@@ -622,16 +649,32 @@ export function CabinPage() {
             />
           </Suspense>
         </ErrorBoundary>
+      ) : zone === 'zoo_plaza' ? (
+        <ErrorBoundary
+          label="404 午夜动物园 · 正门广场"
+          resetKey={zone}
+          onReset={() => navigateToZone('market')}
+        >
+          <Suspense fallback={<LazyModalFallback label="步入 404 午夜动物园正门广场..." />}>
+            <PixelZooPlaza
+              character={character}
+              pet={pet}
+              skyMode={skyMode}
+              onChangeZone={navigateToZone}
+              onOpenMap={() => setMapOpen(true)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       ) : zone === 'midnight_zoo' ? (
         <ErrorBoundary
           label="404 午夜动物园 · 守则怪谈漫游"
           resetKey={zone}
-          onReset={() => navigateToZone('market')}
+          onReset={() => navigateToZone('zoo_plaza')}
         >
           <Suspense fallback={<LazyModalFallback label="推开 404 午夜动物园铁门中..." />}>
             <MidnightZooGame
               character={character}
-              onExit={() => navigateToZone('market')}
+              onExit={() => navigateToZone('zoo_plaza')}
               onCleared={() => {
                 handleMarkExplored('midnight_zoo');
                 refreshAchievements();
@@ -1276,6 +1319,13 @@ export function CabinPage() {
           />
         </Suspense>
       )}
+      {/* Smooth Cinema Fade-to-Black Scene Transition Curtain */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 z-[9990] bg-[#05070e] transition-opacity duration-200 ease-out ${
+          sceneFadeOpacity > 0 ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
     </>
   );
 }

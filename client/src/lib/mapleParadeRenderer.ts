@@ -111,6 +111,8 @@ export const MAPLE_PROP_RECTS: Readonly<Record<string, MapleSpriteRect>> = {
 export const MAPLE_MECHANISM_RECTS = {
   // Scene 1: Taboo Trap ① — Eerie pale-cyan 100th shadowless ghost lantern hanging low on far-left Torii post (logical x≈116, y≈204)
   taboo100thLantern: { x: 102, y: 184, w: 28, h: 42 } as MapleSpriteRect,
+  // Scene 1: Bonus Folklore Puzzle — Four-Element Talisman Stone Pedestal (`maple_talisman_seal`, hi-res cx=1068, y=392..516)
+  talismanSealStone: { x: 514, y: 196, w: 40, h: 62 } as MapleSpriteRect,
   // Scene 2: Taboo Trap ② — Isolated shadowless white porcelain teacup at right corner of low tea table (logical x≈262, y≈226)
   tabooShadowlessCup: { x: 250, y: 212, w: 26, h: 28 } as MapleSpriteRect,
   // Scene 4: Left stone fox komainu bronze-bell switch (hi-res cx=414, x:394..434, y:452..518)
@@ -190,6 +192,8 @@ export interface MapleRenderState {
   cluesFound?: number;
   /** 0..1 live Oumagatoki (逢魔里世界) shift level from otherworldShiftEngine */
   otherworldLevel?: number;
+  /** Whether the Scene 1 Four-Element Talisman Seal bonus puzzle (`maple_talisman_seal`) is solved */
+  talismanSealSolved?: boolean;
 }
 
 // ============================================================================
@@ -1758,6 +1762,59 @@ function drawToriiStepsSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleRen
 
   drawHiResStoneToro(ctx, 148, 518, 1.08, t, 19);
   drawHiResStoneToro(ctx, 972, 518, 1.15, t, 41);
+
+  // BONUS FOLKLORE PUZZLE (`maple_talisman_seal`): Carved Four-Element Talisman Stone Pedestal (hi-res cx=1068, y=394..518)
+  {
+    const tx = 1068;
+    const baseY = 518;
+    const solved = Boolean(state.talismanSealSolved);
+    const pulse = 0.72 + 0.28 * Math.sin(t * 3.8);
+
+    // Subtle shrine blessing aura behind the stone seal tablet
+    drawPixelGlow(
+      ctx,
+      tx,
+      baseY - 72,
+      solved ? 54 : 42,
+      solved ? 54 : 42,
+      solved ? '#34d399' : '#f59e0b',
+      (solved ? 0.34 : 0.24) * pulse,
+      4
+    );
+
+    // Mossy stepped stone pedestal base
+    drawBevelPanel(ctx, tx - 34, baseY - 18, 68, 18, '#525266', '#181822', 2);
+    drawBevelPanel(ctx, tx - 26, baseY - 34, 52, 18, '#64647a', '#181822', 2);
+    rect(ctx, tx - 30, baseY - 18, 14, 4, '#3f6d37');
+    rect(ctx, tx - 28, baseY - 19, 8, 2, '#65a34e');
+
+    // Carved upright vermilion-trimmed talisman tablet
+    drawBevelPanel(ctx, tx - 28, baseY - 114, 56, 82, '#3b242c', '#160b14', 2);
+    drawBevelPanel(ctx, tx - 22, baseY - 108, 44, 70, '#543540', '#23121a', 2);
+    // Upturned miniature shrine cap
+    drawBevelPanel(ctx, tx - 34, baseY - 124, 68, 12, '#7f1d1d', '#21070a', 2);
+    rect(ctx, tx - 30, baseY - 122, 60, 3, '#ef4444');
+    rect(ctx, tx - 10, baseY - 129, 20, 6, '#eab308');
+
+    // Central Bagua Seal Eye (gold/emerald when aligned, warm cinnabar when awaiting alignment)
+    const eyeY = baseY - 73;
+    drawPixelEllipseRing(ctx, tx, eyeY, 13, 13, solved ? '#6ee7b7' : '#fde047', 2);
+    fillPixelEllipse(ctx, tx, eyeY, 9, 9, solved ? '#065f46' : '#7f1d1d');
+    fillPixelEllipse(ctx, tx, eyeY, 4, 4, solved ? '#a7f3d0' : '#fef08a');
+
+    // Four cardinal elemental talisman stones (N: Moon-Earth, E: Fox-Wind, S: Maple-Fire, W: Autumn-Water)
+    const stonePts: readonly [number, number, string][] = [
+      [tx, eyeY - 22, solved ? '#a7f3d0' : '#fef08a'],
+      [tx + 17, eyeY, solved ? '#6ee7b7' : '#fb923c'],
+      [tx, eyeY + 22, solved ? '#34d399' : '#f87171'],
+      [tx - 17, eyeY, solved ? '#5eead4' : '#38bdf8'],
+    ];
+    for (const [sx, sy, col] of stonePts) {
+      rect(ctx, sx - 4, sy - 4, 8, 8, '#180c14');
+      rect(ctx, sx - 3, sy - 3, 6, 6, col);
+      px(ctx, sx - 1, sy - 1, '#ffffff');
+    }
+  }
 
   // TABOO TRAP ① (`maple_100th_lantern`): Eerie flickering pale-cyan 100th shadowless ghost-flame lantern
   // hanging low on the far-left weathered vermilion Torii side-post (hi-res cx=232, cy=408 -> logical x=116, y=204)!

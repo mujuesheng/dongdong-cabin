@@ -93,6 +93,12 @@ import {
   MysteryMinigameModal,
   type MysteryMinigameId,
 } from './MysteryInteractiveMinigames';
+import {
+  computeLinearDoorDirection,
+  renderCanvasWayfinder,
+  type WayfinderDoorTarget,
+  type WayfinderPropTarget,
+} from '../lib/mysteryWayfinder';
 
 export interface SnowstormManorGameProps {
   character: CharacterConfig;
@@ -277,6 +283,25 @@ function computeCurrentAct(
   return 1;
 }
 
+/**
+ * Shortest-path doorway direction across the 6 interconnected Snowstorm Manor rooms.
+ * Uses `computeLinearDoorDirection(MANOR_ROOM_ORDER, ...)`; when heading to `'cellar'`
+ * from any room other than `'hall'`, routes toward `'hall'` first (where the cellar hatch sits).
+ */
+function resolveManorDoorSide(
+  currentRoomId: ManorRoomId,
+  targetRoomId: ManorRoomId | null
+): 'left' | 'right' | null {
+  if (!targetRoomId || currentRoomId === targetRoomId) return null;
+  if (targetRoomId === 'cellar') {
+    if (currentRoomId === 'hall') return null;
+    const dir = computeLinearDoorDirection(MANOR_ROOM_ORDER, currentRoomId, 'hall');
+    return dir === 'left' || dir === 'right' ? dir : null;
+  }
+  const dir = computeLinearDoorDirection(MANOR_ROOM_ORDER, currentRoomId, targetRoomId);
+  return dir === 'left' || dir === 'right' ? dir : null;
+}
+
 export function SnowstormManorGame({
   character,
   onExit,
@@ -310,6 +335,8 @@ export function SnowstormManorGame({
   );
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
   const [showHints, setShowHints] = useState(false);
+  const [showWayfinder, setShowWayfinder] = useState(true);
+  const [rhymeCipherSolved, setRhymeCipherSolved] = useState(false);
   const [bookshelfPulled, setBookshelfPulled] = useState(false);
   const [caskPulled, setCaskPulled] = useState(
     () => loadSnowstormManorSave().discoveredClues.includes('clue_hollow_cask')
@@ -350,6 +377,11 @@ export function SnowstormManorGame({
   const caskRevealTimerRef = useRef<number | null>(null);
   const showHintsRef = useRef(showHints);
   showHintsRef.current = showHints;
+  const showWayfinderRef = useRef(showWayfinder);
+  showWayfinderRef.current = showWayfinder;
+  const hintPulseUntilRef = useRef<number>(0);
+  const rhymeCipherSolvedRef = useRef(rhymeCipherSolved);
+  rhymeCipherSolvedRef.current = rhymeCipherSolved;
   const bookshelfPulledRef = useRef(bookshelfPulled);
   bookshelfPulledRef.current = bookshelfPulled;
   const caskPulledRef = useRef(caskPulled);
@@ -797,6 +829,10 @@ export function SnowstormManorGame({
         initialMinigames.includes('manor_clock_deduction') ||
         initialClues.includes('clue_frozen_clock');
       const isCaskOpen = initialClues.includes('clue_hollow_cask');
+      const isRhymeSolved = initialMinigames.includes('manor_rhyme_cipher');
+      rhymeCipherSolvedRef.current = isRhymeSolved;
+      setRhymeCipherSolved(isRhymeSolved);
+      hintPulseUntilRef.current = 0;
       cellarUnlockedRef.current = isCellarOpen;
       pendingCellarHatchRevealRef.current = false;
       cellarHatchOpenRef.current = isCellarOpen ? 1 : 0;
@@ -923,6 +959,27 @@ export function SnowstormManorGame({
         return;
       }
 
+      if (gameId === 'manor_rhyme_cipher') {
+        const firstSolve = !rhymeCipherSolvedRef.current;
+        rhymeCipherSolvedRef.current = true;
+        setRhymeCipherSolved(true);
+        if (firstSolve) {
+          addTownHoneyCoins(30);
+        }
+        if (!muted) {
+          horrorAudio.playLockUnlock();
+        }
+        koiRef.current?.burst(0.5, 0.45, '#fbbf24', { count: 28, speed: 130 });
+        pushToast(
+          firstSolve
+            ? '📜 童谣密匣解锁！+30 🍯 暗格手记：「黑莓毒酿先落杯，23:17金簪伪停钟，烟道铜丝拉内闩，1896空桶藏伯爵！」'
+            : '📜 童谣密匣已重温！暗格手记：「毒酒→停钟→烟道丝→1896空桶，四幕杀局尽在雪山童谣！」',
+          'unlock',
+          5600
+        );
+        return;
+      }
+
       if (gameId === 'manor_clock_deduction') {
         if (!sessionCluesRef.current.includes('clue_frozen_clock')) {
           const nextClues = [...sessionCluesRef.current, 'clue_frozen_clock'];
@@ -942,8 +999,92 @@ export function SnowstormManorGame({
         launchCutscene(CLOCK_CONFRONTATION_BEATS, 'clock_confrontation', null);
       }
     },
-    [launchCutscene, pushToast]
+    [launchCutscene, muted, pushToast]
   );
+
+  // ---- Progressive Puzzle Hint Button Handler (5s Strong Wayfinder Pulse + Contextual Toast) ----
+  const handleRequestPuzzleHint = useCallback(() => {
+    if (phaseRef.current !== 'playing') return;
+    if (!muted) horrorAudio.playButtonPress();
+    hintPulseUntilRef.current = performance.now() + 5000;
+
+    if (stageModeRef.current === 'cutscene') {
+      pushToast('💡 提示：当前正处于剧场演出中，点击画面或按 Space 继续剧情！', 'info', 3400);
+      return;
+    }
+
+    if (sessionCluesRef.current.includes('clue_hollow_cask')) {
+      pushToast('💡 提示：1896 橡木桶已开启！点击右下角「🌅 终局反杀揭秘」按钮揭晓真相！', 'clue', 5000);
+      return;
+    }
+
+    const actNum = computeCurrentAct(sessionCluesRef.current, completedMinigamesRef.current);
+    const actMeta = MANOR_ACTS[actNum];
+    const curRoomId = liveRef.current.roomId;
+    const targetRoom: ManorRoomId | null =
+      actMeta.targetRoom !== 'cellar' || cellarUnlockedRef.current ? actMeta.targetRoom : null;
+
+    if (targetRoom && targetRoom !== curRoomId) {
+      if (targetRoom === 'cellar' && curRoomId === 'hall' && cellarUnlockedRef.current) {
+        pushToast(
+          '💡 提示（第 5/5 幕）：地窖暗门已在「壁炉暖厅」右侧开启！点击闪烁的「地下酒窖暗门」或右下角快捷按钮进入酒窖！',
+          'clue',
+          5200
+        );
+        return;
+      }
+      const side = resolveManorDoorSide(curRoomId, targetRoom);
+      const dirHint =
+        side === 'left' ? '走左侧房门 ←' : side === 'right' ? '走右侧房门 →' : '沿走廊前往';
+      pushToast(
+        `💡 提示（第 ${actNum}/5 幕）：下一关键线索在「${MANOR_ROOMS[targetRoom].fullTitle}」——请${dirHint}，或点击右下角「前往」快捷直达！`,
+        'clue',
+        5200
+      );
+      return;
+    }
+
+    switch (actNum) {
+      case 1:
+        pushToast(
+          '💡 提示（第 1/5 幕）：已在「壁炉暖厅」！点击中央「🔥 壁炉烟道刮痕」（或左往宴会厅查验黑莓酒渍）推进剧情！',
+          'clue',
+          5200
+        );
+        break;
+      case 2:
+        pushToast(
+          bookshelfPulledRef.current
+            ? '💡 提示（第 2/5 幕）：烟道暗刃已解除！点击中央「⌚ 内碎怀表与冷风壁炉」收录关键物证！'
+            : '💡 提示（第 2/5 幕）：点击桌前「⌚ 内碎怀表与冷风壁炉」推进主线；右侧「🕯️ 铜狮烛台」可先解除烟道陷阱！',
+          'clue',
+          5200
+        );
+        break;
+      case 3:
+        pushToast(
+          '💡 提示（第 3/5 幕）：已在「电报观星阁楼」！点击中央「📻 修复短波电台」接通铜线并调频至 104.2 MHz！',
+          'clue',
+          5200
+        );
+        break;
+      case 4:
+        pushToast(
+          '💡 提示（第 4/5 幕）：已在「二楼钟塔回廊」！点击左侧「🕰️ 23:17 落地钟机关」拔出金簪并拼证指认真凶！',
+          'clue',
+          5200
+        );
+        break;
+      case 5:
+      default:
+        pushToast(
+          '💡 提示（第 5/5 幕）：已在「地下橡木酒窖」！点击中央「🛢️ 推开 1896 橡木桶」（或先拉桶侧铜栓）触发终局反杀！',
+          'clue',
+          5200
+        );
+        break;
+    }
+  }, [muted, pushToast]);
 
   // ---- Trigger Hotspot (Clue Inspection, Suspect Interrogation, or Mini-game!) ----
   const startHotspotCutscene = useCallback(
@@ -1581,6 +1722,121 @@ export function SnowstormManorGame({
 
           renderSnowstormManorRoom(ctx, renderState);
           renderHorrorChaseOverlay(ctx, MANOR_W, MANOR_H, tSec, s.chase, s.playerX, 246);
+
+          // 5B. Diegetic 16-bit Canvas Wayfinder (only during explore, outside chases & close-ups)
+          if (stageModeRef.current === 'explore' && !chaseActive && !s.cinematicCam.active) {
+            const actNumLive = computeCurrentAct(
+              sessionCluesRef.current,
+              completedMinigamesRef.current
+            );
+            const actMetaLive = MANOR_ACTS[actNumLive];
+            const caskOpenedLive = sessionCluesRef.current.includes('clue_hollow_cask');
+            const targetRoomLive: ManorRoomId | null = caskOpenedLive
+              ? null
+              : actMetaLive.targetRoom !== 'cellar' || cellarUnlockedRef.current
+                ? actMetaLive.targetRoom
+                : null;
+
+            let doorTarget: WayfinderDoorTarget | null = null;
+            let propTarget: WayfinderPropTarget | null = null;
+
+            if (targetRoomLive && targetRoomLive !== s.roomId) {
+              if (targetRoomLive === 'cellar' && s.roomId === 'hall' && cellarUnlockedRef.current) {
+                const mechs = getManorMechanismRects('hall', { cellarUnlocked: true });
+                if (mechs.cellarHatch) {
+                  propTarget = {
+                    x: Math.round(mechs.cellarHatch.x + mechs.cellarHatch.w / 2),
+                    y: mechs.cellarHatch.y,
+                    label: '地下酒窖暗门',
+                    accentHex: '#34d399',
+                  };
+                }
+              } else {
+                const side = resolveManorDoorSide(s.roomId, targetRoomLive);
+                if (side) {
+                  const immediateExit = room.exits.find((ex) => ex.side === side);
+                  doorTarget = {
+                    side,
+                    targetRoomName: MANOR_ROOMS[targetRoomLive].name,
+                    immediateRoomName: immediateExit?.label,
+                  };
+                }
+              }
+            } else if (!caskOpenedLive) {
+              const nextClueOrMini = room.hotspots.find((h) => {
+                if (h.minigameId && !completedMinigamesRef.current.includes(h.minigameId)) {
+                  return true;
+                }
+                if (h.clueId && !sessionCluesRef.current.includes(h.clueId)) return true;
+                return false;
+              });
+              if (nextClueOrMini) {
+                const fitted = getManorHotspotRect(
+                  nextClueOrMini.id,
+                  nextClueOrMini.kind,
+                  {
+                    x: nextClueOrMini.x - nextClueOrMini.w / 2,
+                    y: nextClueOrMini.y - nextClueOrMini.h / 2,
+                    w: nextClueOrMini.w,
+                    h: nextClueOrMini.h,
+                  },
+                  visibleActors,
+                  s.caskSlide
+                );
+                propTarget = {
+                  x: Math.round(fitted.x + fitted.w / 2),
+                  y: Math.max(78, fitted.y),
+                  label: nextClueOrMini.label,
+                  accentHex: nextClueOrMini.minigameId ? '#38bdf8' : '#fbbf24',
+                };
+              } else if (s.roomId === 'study' && !s.bookshelfPulled) {
+                const mechs = getManorMechanismRects('study', {
+                  cellarUnlocked: cellarUnlockedRef.current,
+                });
+                if (mechs.studyLever) {
+                  propTarget = {
+                    x: Math.round(mechs.studyLever.x + mechs.studyLever.w / 2),
+                    y: mechs.studyLever.y,
+                    label: '铜狮烛台机关',
+                    accentHex: '#38bdf8',
+                  };
+                }
+              } else {
+                const nextSuspect = room.hotspots.find(
+                  (h) => h.testimonyId && !sessionTestimoniesRef.current.includes(h.testimonyId)
+                );
+                if (nextSuspect) {
+                  const fitted = getManorHotspotRect(
+                    nextSuspect.id,
+                    nextSuspect.kind,
+                    {
+                      x: nextSuspect.x - nextSuspect.w / 2,
+                      y: nextSuspect.y - nextSuspect.h / 2,
+                      w: nextSuspect.w,
+                      h: nextSuspect.h,
+                    },
+                    visibleActors,
+                    s.caskSlide
+                  );
+                  propTarget = {
+                    x: Math.round(fitted.x + fitted.w / 2),
+                    y: Math.max(78, fitted.y - 24),
+                    label: nextSuspect.label,
+                    accentHex: '#38bdf8',
+                  };
+                }
+              }
+            }
+
+            const strongPulse = now < hintPulseUntilRef.current;
+            renderCanvasWayfinder(ctx, MANOR_W, MANOR_H, tSec, {
+              enabled: showWayfinderRef.current || strongPulse,
+              doorTarget,
+              propTarget,
+              strongPulse,
+            });
+          }
+
           ctx.restore();
         }
       }
@@ -2319,12 +2575,15 @@ export function SnowstormManorGame({
   const leftExit = currentRoom.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentRoom.exits.find((e) => e.side === 'right') ?? null;
 
-  // Quick-jump destination CTA when exploring a different room than the active act's target
+  // Quick-jump destination CTA & recommended doorway direction when exploring a different room than the active act's target
   const nextActRoomTarget: ManorRoomId | null =
     currentActMeta.targetRoom !== roomId &&
     (currentActMeta.targetRoom !== 'cellar' || cellarUnlocked)
       ? currentActMeta.targetRoom
       : null;
+  const recommendedDoorSide = caskOpened
+    ? null
+    : resolveManorDoorSide(roomId, nextActRoomTarget);
 
   return (
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#060913] text-slate-100">
@@ -2351,7 +2610,7 @@ export function SnowstormManorGame({
             className="inline-flex min-w-0 shrink items-center gap-1.5 rounded-full border border-amber-400/70 bg-gradient-to-r from-amber-950/90 via-amber-900/70 to-slate-900/90 px-2.5 py-0.5 font-black text-amber-100 shadow-sm hover:brightness-110"
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-            <span className="truncate">📖 {currentActMeta.badge}</span>
+            <span className="truncate">{currentActMeta.badge.replace(/^📖\s*/, '')}</span>
           </button>
 
           <span
@@ -2412,6 +2671,28 @@ export function SnowstormManorGame({
           <span className="hidden rounded-md border border-sky-400/40 bg-sky-950/80 px-2 py-0.5 font-bold text-sky-100 md:inline">
             ❄️ {currentRoom.name}
           </span>
+
+          <button
+            type="button"
+            onClick={() => setShowWayfinder((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
+              showWayfinder
+                ? 'border-amber-400/80 bg-amber-950/85 text-amber-200 shadow-sm'
+                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            }`}
+            title={showWayfinder ? '隐藏画面路标与目标指引' : '显示画面路标与目标指引'}
+          >
+            <span>🧭 指引</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRequestPuzzleHint}
+            className="inline-flex items-center gap-1 rounded-md border border-amber-400/70 bg-gradient-to-r from-amber-950/90 to-yellow-950/80 px-2 py-1 font-bold text-amber-200 shadow-sm transition hover:brightness-115"
+            title="获取下一步解谜提示并高亮目标位置 5 秒"
+          >
+            <span>💡 提示</span>
+          </button>
 
           <button
             type="button"
@@ -2692,11 +2973,20 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-bold text-slate-200 hover:border-amber-400/60"
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                    recommendedDoorSide === 'left'
+                      ? 'animate-pulse border-amber-400 bg-amber-950/85 text-amber-100 ring-2 ring-amber-400/75 hover:bg-amber-900/90'
+                      : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60'
+                  }`}
                 >
                   <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
                   <span className="hidden sm:inline">← {leftExit.label}</span>
                   <span className="sm:hidden">←</span>
+                  {recommendedDoorSide === 'left' && (
+                    <span className="rounded bg-amber-400 px-1 py-0.5 text-[9px] font-black text-slate-950">
+                      ★ 推荐路线
+                    </span>
+                  )}
                 </button>
               )}
 
@@ -2704,8 +2994,17 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-bold text-slate-200 hover:border-amber-400/60"
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                    recommendedDoorSide === 'right'
+                      ? 'animate-pulse border-amber-400 bg-amber-950/85 text-amber-100 ring-2 ring-amber-400/75 hover:bg-amber-900/90'
+                      : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60'
+                  }`}
                 >
+                  {recommendedDoorSide === 'right' && (
+                    <span className="rounded bg-amber-400 px-1 py-0.5 text-[9px] font-black text-slate-950">
+                      ★ 推荐路线
+                    </span>
+                  )}
                   <span className="hidden sm:inline">{rightExit.label} →</span>
                   <span className="sm:hidden">→</span>
                   <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
@@ -2713,8 +3012,26 @@ export function SnowstormManorGame({
               )}
             </div>
 
-            {/* Right: Contextual Investigate / Scene Mechanism (when hints ON) / Next Act Room Jump / Finale */}
-            <div className="flex shrink-0 items-center gap-1.5">
+            {/* Right: Contextual Investigate / Bonus Cipher / Scene Mechanism / Next Act Room Jump / Finale */}
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              {(roomId === 'hall' || roomId === 'corridor') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!muted) horrorAudio.playButtonPress();
+                    setActiveMinigame('manor_rhyme_cipher');
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
+                    rhymeCipherSolved
+                      ? 'border-emerald-400/65 bg-emerald-950/75 text-emerald-200 hover:bg-emerald-900/80'
+                      : 'border-rose-400/75 bg-gradient-to-r from-rose-950/90 via-amber-950/85 to-slate-900 text-amber-100 shadow-sm hover:brightness-110'
+                  }`}
+                  title="破解雪山童谣四枚雕花铜牌暗锁（支线密匣 +30 🍯）"
+                >
+                  <span>{rhymeCipherSolved ? '✓ 童谣密匣已解' : '📜 童谣铜牌暗锁'}</span>
+                </button>
+              )}
+
               {showHints && roomId === 'study' && !bookshelfPulled && (
                 <button
                   type="button"
@@ -2755,7 +3072,7 @@ export function SnowstormManorGame({
                 </button>
               )}
 
-              {!nearbyHotspot && nextActRoomTarget && !caskOpened && (
+              {nextActRoomTarget && nextActRoomTarget !== roomId && !caskOpened && (
                 <button
                   type="button"
                   onClick={() => enterRoom(nextActRoomTarget)}

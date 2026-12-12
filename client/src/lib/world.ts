@@ -27,6 +27,7 @@ export type WorldZone =
   | 'snowstorm_manor'
   | 'maple_town'
   | 'maple_parade'
+  | 'zoo_plaza'
   | 'midnight_zoo'
   | 'coral_island'
   | 'ghost_ship'

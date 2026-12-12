@@ -3164,6 +3164,37 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
   if (!state.showHints || !state.hotspots.length) return;
   const t = state.time;
 
+  const placedPills: Array<{ x: number; y: number; w: number; h: number }> = [];
+  const resolveNonOverlappingPillY = (
+    pillX: number,
+    initialY: number,
+    pw: number,
+    ph: number
+  ): number => {
+    let py = Math.max(20, Math.min(SHIP_H - ph - 12, initialY));
+    const overlapsAny = (testY: number) =>
+      placedPills.some(
+        (p) =>
+          pillX < p.x + p.w + 4 &&
+          pillX + pw + 4 > p.x &&
+          testY < p.y + p.h + 3 &&
+          testY + ph + 3 > p.y
+      );
+
+    let tries = 0;
+    while (overlapsAny(py) && tries < 6) {
+      const lifted = py - (ph + 4);
+      if (lifted >= 18) {
+        py = lifted;
+      } else {
+        py = Math.min(SHIP_H - ph - 12, initialY + (tries + 1) * (ph + 4));
+      }
+      tries += 1;
+    }
+    placedPills.push({ x: pillX, y: py, w: pw, h: ph });
+    return py;
+  };
+
   ctx.save();
   for (const hs of state.hotspots) {
     const isNearby = state.nearbyHotspotId === hs.id;
@@ -3181,6 +3212,25 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
     const y2 = Math.round(hs.y + hs.h + (active ? 2 : 1));
     const arm = Math.min(active ? 9 : 7, Math.max(4, Math.floor(Math.min(hs.w, hs.h) / 3)));
 
+    // Stagger Captain's Cabin pills (`追问 · 赤尾` vs `禁忌 · 血封红漆木箱` & `珊瑚瓶`) and clear crew emotes
+    let pillLiftY = 0;
+    let pillShiftX = 0;
+    if (isCrew) {
+      const actorId = hs.id.startsWith('hs_talk_') ? hs.id.slice('hs_talk_'.length) : '';
+      const actor = state.actors.find((a) => a.id === actorId);
+      const hasEmote = Boolean(actor && actor.emote && actor.emote !== 'none');
+      pillLiftY = hasEmote ? 24 : 8;
+      if (state.deckId === 'captain_cabin' && hs.id === 'hs_talk_chiwei') {
+        // Lift Red Fox Mate's pill cleanly above both the coral bottle and the blood-sealed Envoy chest
+        pillLiftY = 38;
+        pillShiftX = -10;
+      }
+    } else if (state.deckId === 'captain_cabin' && hs.id === 'trap_ship_cursed_chest') {
+      // Shift blood-sealed chest pill slightly right and keep lower tier for zero overlap with `追问 · 赤尾`
+      pillLiftY = -2;
+      pillShiftX = 16;
+    }
+
     if (!hs.completed) {
       ctx.fillStyle = isTaboo
         ? active
@@ -3195,7 +3245,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
             : 'rgba(251, 191, 36, 0.06)';
       ctx.fillRect(Math.round(hs.x), Math.round(hs.y), Math.round(hs.w), Math.round(hs.h));
 
-      // Crisp stepped pixel corner brackets tightly framing the exact sprite box (ZERO strokeRect!)
+      // Crisp stepped pixel corner brackets tightly framing the exact sprite box (ZERO hollow strokes)
       const cornerCol = isTaboo
         ? active
           ? '#fda4af'
@@ -3232,8 +3282,20 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
       const tw = Math.ceil(ctx.measureText(labelText).width);
       const pw = Math.max(54, Math.min(182, tw + 14));
       const ph = 16;
-      const pillX = Math.max(8, Math.min(SHIP_W - pw - 8, Math.round(cx - pw / 2)));
-      const pillY = Math.max(24, Math.round(hs.y) - 21 + bob);
+      const pillX = Math.max(8, Math.min(SHIP_W - pw - 8, Math.round(cx + pillShiftX - pw / 2)));
+      const rawPillY = Math.round(hs.y) - 21 - pillLiftY + bob;
+      const pillY = resolveNonOverlappingPillY(pillX, rawPillY, pw, ph);
+
+      // Subtle vertical stem connecting any staggered/lifted pill back to its sprite top
+      if (y1 - (pillY + ph) > 8) {
+        ctx.fillStyle = isTaboo
+          ? 'rgba(239, 68, 68, 0.55)'
+          : isCrew
+            ? 'rgba(34, 211, 238, 0.55)'
+            : 'rgba(251, 191, 36, 0.55)';
+        ctx.fillRect(cx, pillY + ph + 1, 1, Math.max(2, y1 - (pillY + ph) - 3));
+      }
+
       drawSteppedPill(
         ctx,
         pillX,
@@ -3283,8 +3345,13 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
       const tw = Math.ceil(ctx.measureText(labelText).width);
       const pw = Math.max(50, Math.min(176, tw + 12));
       const ph = 15;
-      const pillX = Math.max(8, Math.min(SHIP_W - pw - 8, Math.round(cx - pw / 2)));
-      const pillY = Math.max(24, Math.round(hs.y) - 19);
+      const pillX = Math.max(8, Math.min(SHIP_W - pw - 8, Math.round(cx + pillShiftX - pw / 2)));
+      const rawPillY = Math.round(hs.y) - 19 - pillLiftY;
+      const pillY = resolveNonOverlappingPillY(pillX, rawPillY, pw, ph);
+      if (y1 - (pillY + ph) > 8) {
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.45)';
+        ctx.fillRect(cx, pillY + ph + 1, 1, Math.max(2, y1 - (pillY + ph) - 3));
+      }
       drawSteppedPill(
         ctx,
         pillX,

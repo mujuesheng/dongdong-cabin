@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Compass,
   DoorOpen,
   Flame,
   Lock,
@@ -87,11 +86,113 @@ import {
   loadHorrorDeaths,
   type HorrorDeathId,
 } from '../lib/horrorTheaterEngine';
+import {
+  computeLinearDoorDirection,
+  renderCanvasWayfinder,
+  type WayfinderDoorSide,
+  type WayfinderDoorTarget,
+  type WayfinderPropTarget,
+} from '../lib/mysteryWayfinder';
 
 const MAPLE_DEATH_IDS: readonly HorrorDeathId[] = [
   'maple_100th_lantern',
   'maple_shadowless_cup',
 ];
+
+interface MapleObjectiveMeta {
+  id: string;
+  sceneId: MapleSceneId;
+  hotspotId: string;
+  shortLabel: string;
+  accentHex: string;
+  tier1Hint: string;
+  tier2Hint: string;
+}
+
+function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjectiveMeta | null {
+  if (discoveredRules.includes('heart_lantern_rule')) {
+    return null;
+  }
+  if (discoveredRules.includes('flute_guide_rule')) {
+    return {
+      id: 'heart_lantern_rule',
+      sceneId: 'moonlit_altar',
+      hotspotId: 'hs_heart_lantern',
+      shortLabel: '归途主灯 · 绘符',
+      accentHex: '#f97316',
+      tier1Hint:
+        '🖌️ 线索提示①：血月倒悬山巅，唯有亲执朱砂毛笔沿主灯星点一笔连缀「狐火归途符」，方能重锁九十九盏镇魂锚灯！',
+      tier2Hint:
+        '🖌️ 精准定位②：前往「五境 · 山顶月见祭坛」，点击中央青铜古坛上的「归途主灯 · 朱砂绘符」完成终幕绘符！',
+    };
+  }
+  if (discoveredRules.includes('red_umbrella_rule')) {
+    return {
+      id: 'flute_guide_rule',
+      sceneId: 'bamboo_fox_shrine',
+      hotspotId: 'hs_flute_guide',
+      shortLabel: '狐镜青竹笛',
+      accentHex: '#34d399',
+      tier1Hint:
+        '🪈 线索提示①：秋雾可欺人眼，唯「狐镜五音古调」可震碎假月光、当众照出无影真身并升起通往山顶的云阶！',
+      tier2Hint:
+        '🪈 精准定位②：前往「四境 · 竹林狐面祠」，点击中央青石供案上的「狐镜青竹笛 · 吹奏照影」完成七音吹奏！',
+    };
+  }
+  if (
+    discoveredRules.includes('amber_tea_rule') &&
+    discoveredRules.includes('lantern_count_rule')
+  ) {
+    return {
+      id: 'red_umbrella_rule',
+      sceneId: 'umbrella_workshop',
+      hotspotId: 'hs_red_umbrella',
+      shortLabel: '空心朱红伪伞',
+      accentHex: '#fb7185',
+      tier1Hint:
+        '☂️ 线索提示①：伞坊警铃骤响、空气满是焦竹与柿漆异味——烛光下有一柄朱红油纸伞的伞骨暗藏空心机关！',
+      tier2Hint:
+        '☂️ 精准定位②：前往「三境 · 油纸伞画坊」，点击中央画架上的「空心朱红伪伞」与黑猫伞匠墨爪当面质证！',
+    };
+  }
+  if (discoveredRules.includes('amber_tea_rule')) {
+    return {
+      id: 'lantern_count_rule',
+      sceneId: 'maple_teahouse',
+      hotspotId: 'hs_lantern_count',
+      shortLabel: '百年灯籍签卷',
+      accentHex: '#fbbf24',
+      tier1Hint:
+        '🏮 线索提示①：茶屋说书案旁封存着记载九十九盏红灯真正用途的泛黄古籍，翻阅它可揭晓镇魂锚灯之秘！',
+      tier2Hint:
+        '🏮 精准定位②：在「二境 · 枫影古茶屋」中央说书案点击「百年灯籍签卷」，查清九十九盏锚灯与第一百盏灯的秘密！',
+    };
+  }
+  if (discoveredRules.includes('wind_chime_rule')) {
+    return {
+      id: 'amber_tea_rule',
+      sceneId: 'maple_teahouse',
+      hotspotId: 'hs_amber_tea',
+      shortLabel: '无影白盏茶案',
+      accentHex: '#fbbf24',
+      tier1Hint:
+        '🍵 线索提示①：无影来客曾潜入古茶屋讨茶，细看暖灯下茶案上的瓷盏影子……（切忌误碰右桌角惨白毒茶！）',
+      tier2Hint:
+        '🍵 精准定位②：前往「二境 · 枫影古茶屋」，点击左侧矮茶案上的「无影白盏茶案」（热琥珀焙茶处）试探阿狸！',
+    };
+  }
+  return {
+    id: 'wind_chime_rule',
+    sceneId: 'torii_steps',
+    hotspotId: 'hs_wind_chime',
+    shortLabel: '逆响赤铜风铃',
+    accentHex: '#fbbf24',
+    tier1Hint:
+      '🎐 线索提示①：无风之夜鸟居铜铃竟逆向连响三声，留神鸟居正中垂落的赤铜风铃与朱砂铃签！（别碰左侧惨白鬼灯！）',
+    tier2Hint:
+      '🎐 精准定位②：在「一境 · 朱红鸟居石阶」正中上方点击「逆响赤铜风铃」，查验灯绳上的暗红柿漆痕迹！',
+  };
+}
 
 export interface MapleNightParadeGameProps {
   character: CharacterConfig;
@@ -119,7 +220,7 @@ interface LiveMapleState {
   playerHopDuration: number;
   walkTargetX: number | null;
   pendingHotspotId: string | null;
-  pendingMechanism: 'left_fox_switch' | null;
+  pendingMechanism: 'left_fox_switch' | 'talisman_seal' | null;
   pendingExitScene: MapleSceneId | null;
   pendingExitFromSide: 'left' | 'right' | null;
   keyLeft: boolean;
@@ -281,6 +382,17 @@ export function MapleNightParadeGame({
   otherworldUnlockedRef.current = otherworldUnlocked;
   // Default-hidden hint boxes so players explore the 1280×720 pixel art with their eyes!
   const [showHints, setShowHints] = useState(false);
+  // Wayfinder directional guidance (ON by default) + progressive hint pulse timer
+  const [showWayfinder, setShowWayfinder] = useState(true);
+  const showWayfinderRef = useRef(true);
+  showWayfinderRef.current = showWayfinder;
+  const hintPulseUntilRef = useRef(0);
+  const hintTierMapRef = useRef<Record<string, number>>({});
+  // Bonus folklore puzzle (`maple_talisman_seal` — 鸟居四象镇魂印)
+  const [talismanSealSolved, setTalismanSealSolved] = useState(false);
+  const talismanSealSolvedRef = useRef(false);
+  talismanSealSolvedRef.current = talismanSealSolved;
+  const talismanRewardClaimedRef = useRef(false);
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
 
   // Interactive tactile mini-game modal state (`maple_bamboo_flute` & `maple_lantern_seal`)
@@ -369,6 +481,16 @@ export function MapleNightParadeGame({
 
   const currentChapter = MAPLE_CHAPTERS[currentChapterIndex] ?? MAPLE_CHAPTERS[0];
 
+  const nextObjective = useMemo(
+    () => getNextMapleObjective(sessionRules),
+    [sessionRules]
+  );
+
+  const recommendedDoorSide: WayfinderDoorSide | null = useMemo(() => {
+    if (!showWayfinder || !nextObjective || nextObjective.sceneId === sceneId) return null;
+    return computeLinearDoorDirection(MAPLE_SCENE_ORDER, sceneId, nextObjective.sceneId);
+  }, [nextObjective, sceneId, showWayfinder]);
+
   const goldenObjectiveText = useMemo(() => {
     if (finaleUnlocked) {
       return '🌕 狐火归途符已成！九十九盏镇魂锚灯归位、失落本影归身，共赏「第 5/5 幕 · 影归破晓百灯明」终幕！';
@@ -383,10 +505,18 @@ export function MapleNightParadeGame({
         ? '🪈 破局关键：点击「狐镜青竹笛 · 吹奏照影」，吹奏七音古调震碎假月光、揪出无影真身！'
         : '🪈 循空心伪伞线索前往「四境 · 竹林狐面祠」，借白羽的青竹笛吹奏狐镜五音照影破局！';
     }
-    if (sessionRules.includes('amber_tea_rule')) {
+    if (
+      sessionRules.includes('amber_tea_rule') &&
+      sessionRules.includes('lantern_count_rule')
+    ) {
       return sceneId === 'umbrella_workshop'
         ? '☂️ 急铃响起：查验画架上的「空心朱红伪伞」，与黑猫伞匠墨爪当面质证白焰灵芯线索！'
         : '☂️ 伞坊警铃骤响！向右前往「三境 · 油纸伞画坊」查清柿漆异味与空心伪伞之谜！';
+    }
+    if (sessionRules.includes('amber_tea_rule')) {
+      return sceneId === 'maple_teahouse'
+        ? '🏮 翻阅案旁：查验说书案上的「百年灯籍签卷」，揭晓九十九盏红灯背后的镇魂锚秘密！'
+        : '🏮 返回「二境 · 枫影古茶屋」查验「百年灯籍签卷」，或直赴「三境 · 油纸伞画坊」追查空心伪伞！';
     }
     if (sessionRules.includes('wind_chime_rule')) {
       return sceneId === 'maple_teahouse'
@@ -635,6 +765,13 @@ export function MapleNightParadeGame({
         );
         return;
       }
+      if (
+        nextSceneId === liveRef.current.sceneId &&
+        stageModeRef.current === 'explore' &&
+        !opts.fromSide
+      ) {
+        return;
+      }
 
       cancelCinematicShot(liveRef.current.cinematicCam);
 
@@ -723,6 +860,12 @@ export function MapleNightParadeGame({
       setUnlockedDeaths(loadHorrorDeaths());
       setActiveMinigame(null);
       minigameIntroSeenRef.current.clear();
+      hintPulseUntilRef.current = 0;
+      hintTierMapRef.current = {};
+      if (resetSession) {
+        setTalismanSealSolved(false);
+        talismanSealSolvedRef.current = false;
+      }
 
       liveRef.current = createSceneLiveState(
         MAPLE_SCENES.torii_steps,
@@ -864,10 +1007,77 @@ export function MapleNightParadeGame({
     pushToast('🩸 石狐铜铃震碎现世！逢魔血枫里世界降临，双狐金瞳映出咒符真形！', 'unlock', 3400);
   }, [activateMapleOtherworld, muted, pushToast]);
 
-  // ---- Handle Tactile Mini-Game Completion (`maple_bamboo_flute` & `maple_lantern_seal`) ----
+  // ---- Bonus Folklore Puzzle (`maple_talisman_seal` — 鸟居四象镇魂印) & Progressive Hints ----
+  const handleOpenTalismanSeal = useCallback(() => {
+    const s = liveRef.current;
+    s.walkTargetX = null;
+    s.pendingHotspotId = null;
+    s.pendingMechanism = null;
+    s.pendingExitScene = null;
+    s.pendingExitFromSide = null;
+    if (!muted) {
+      soundEngine.playClick();
+    }
+    cancelCinematicShot(s.cinematicCam);
+    setActiveMinigame('maple_talisman_seal');
+  }, [muted]);
+
+  const handleProgressiveHint = useCallback(() => {
+    if (!muted) {
+      soundEngine.playClick();
+    }
+    const obj = getNextMapleObjective(sessionRulesRef.current);
+    if (!obj) {
+      if (!talismanSealSolvedRef.current) {
+        pushToast(
+          '☯ 主线已破局！还可前往「一境 · 朱红鸟居石阶」点亮额外机关「☯ 鸟居四象镇魂印」领取 +30 🍯 福报！',
+          'info',
+          4200
+        );
+      } else {
+        pushToast(
+          '🌕 五幕奇案与鸟居四象镇魂印皆已圆满破局！点击右下角即可随时重温第 5 幕终章。',
+          'unlock',
+          3600
+        );
+      }
+      return;
+    }
+    const prevTier = hintTierMapRef.current[obj.id] ?? 0;
+    const nextTier = prevTier >= 1 ? 2 : 1;
+    hintTierMapRef.current[obj.id] = nextTier;
+    hintPulseUntilRef.current = performance.now() + 7500;
+    pushToast(nextTier === 1 ? obj.tier1Hint : obj.tier2Hint, 'info', 5200);
+  }, [muted, pushToast]);
+
+  // ---- Handle Tactile Mini-Game Completion (`maple_bamboo_flute`, `maple_lantern_seal`, `maple_talisman_seal`) ----
   const handleMinigameComplete = useCallback(
     (completedGameId: MysteryMinigameId) => {
       setActiveMinigame(null);
+
+      if (completedGameId === 'maple_talisman_seal') {
+        const firstSolve = !talismanSealSolvedRef.current;
+        setTalismanSealSolved(true);
+        talismanSealSolvedRef.current = true;
+        if (firstSolve && !talismanRewardClaimedRef.current) {
+          talismanRewardClaimedRef.current = true;
+          addTownHoneyCoins(30);
+        }
+        if (!muted) {
+          soundEngine.playSecretUnlock();
+        }
+        koiRef.current?.burst(0.83, 0.54, '#fde047', { count: 28, speed: 130 });
+        koiRef.current?.burst(0.83, 0.54, '#ef4444', { count: 22, speed: 115 });
+        pushToast(
+          firstSolve
+            ? '☯ 四象镇魂印归位！枫火·秋水·狐风·月土齐鸣镇守鸟居，赤狐神龛赐福 +30 🍯！'
+            : '☯ 鸟居四象镇魂印再度齐鸣！八卦阵眼清辉流转，护佑赤枫山道平安！',
+          'unlock',
+          4200
+        );
+        setStageMode('explore');
+        return;
+      }
 
       if (completedGameId === 'maple_bamboo_flute') {
         let nextRules = sessionRulesRef.current;
@@ -990,6 +1200,8 @@ export function MapleNightParadeGame({
       pushToast('🪈 随时再次点击「狐镜青竹笛」，继续吹奏五音古调照影破局', 'info', 2800);
     } else if (closingId === 'maple_lantern_seal') {
       pushToast('🖌️ 随时再次点击「归途主灯」，以朱砂毛笔一笔绘成狐火归途符', 'info', 2800);
+    } else if (closingId === 'maple_talisman_seal') {
+      pushToast('☯ 随时点击「☯ 鸟居四象镇魂印」，转动四枚符石令四象归位镇魂（+30 🍯）', 'info', 2800);
     }
   }, [activeMinigame, pushToast]);
 
@@ -1301,6 +1513,9 @@ export function MapleNightParadeGame({
             } else if (s.pendingMechanism === 'left_fox_switch') {
               s.pendingMechanism = null;
               handleToggleFoxStatueMechanism();
+            } else if (s.pendingMechanism === 'talisman_seal') {
+              s.pendingMechanism = null;
+              handleOpenTalismanSeal();
             } else if (s.pendingHotspotId) {
               const targetHs = sc.hotspots.find((h) => h.id === s.pendingHotspotId);
               s.pendingHotspotId = null;
@@ -1421,13 +1636,24 @@ export function MapleNightParadeGame({
             stageModeRef.current === 'cutscene' &&
             Boolean(activeBeats[beatIndex] && activeBeats[beatIndex].speakerId === 'player');
 
+          const activeObj = getNextMapleObjective(sessionRulesRef.current);
+          const strongPulse = now < hintPulseUntilRef.current;
+          const wayfinderActive = showWayfinderRef.current || strongPulse;
+          const objDoorDir =
+            activeObj && activeObj.sceneId !== s.sceneId
+              ? computeLinearDoorDirection(MAPLE_SCENE_ORDER, s.sceneId, activeObj.sceneId)
+              : null;
+
           const doors: MapleDoorIndicator[] = sc.exits.map((ex) => {
             const locked = Boolean(ex.requiresLowerRules && !altarUnlockedRef.current);
             return {
               side: ex.side,
               label: ex.label,
               locked,
-              highlight: ex.targetScene === 'moonlit_altar' && altarUnlockedRef.current,
+              highlight: Boolean(
+                (ex.targetScene === 'moonlit_altar' && altarUnlockedRef.current) ||
+                  (wayfinderActive && objDoorDir === ex.side && !locked)
+              ),
             };
           });
 
@@ -1460,6 +1686,14 @@ export function MapleNightParadeGame({
               emoji: '💀',
               label: '禁忌 · 第100盏惨白鬼灯',
               completed: false,
+            });
+            renderHotspots.push({
+              id: 'mech_talisman_seal',
+              kind: 'mech',
+              ...MAPLE_MECHANISM_RECTS.talismanSealStone,
+              emoji: '☯',
+              label: talismanSealSolvedRef.current ? '四象镇印已成' : '鸟居四象镇魂印',
+              completed: talismanSealSolvedRef.current,
             });
           } else if (stageModeRef.current === 'explore' && s.sceneId === 'maple_teahouse') {
             renderHotspots.push({
@@ -1512,10 +1746,39 @@ export function MapleNightParadeGame({
             showHints: showHintsRef.current,
             cluesFound: sessionRulesRef.current.length,
             otherworldLevel: s.otherworld.level,
+            talismanSealSolved: talismanSealSolvedRef.current,
           };
 
           renderMapleParadeScene(ctx, renderState);
           renderOtherworldOverlay(ctx, MAPLE_W, MAPLE_H, tSec, s.otherworld);
+
+          if (stageModeRef.current === 'explore' && activeObj && wayfinderActive) {
+            let doorTarget: WayfinderDoorTarget | null = null;
+            let propTarget: WayfinderPropTarget | null = null;
+            if (activeObj.sceneId !== s.sceneId && objDoorDir) {
+              doorTarget = {
+                side: objDoorDir,
+                targetRoomName: MAPLE_SCENES[activeObj.sceneId].name,
+              };
+            } else if (activeObj.sceneId === s.sceneId) {
+              const propBox = MAPLE_PROP_RECTS[activeObj.hotspotId];
+              if (propBox) {
+                propTarget = {
+                  x: propBox.x + propBox.w / 2,
+                  y: propBox.y,
+                  label: activeObj.shortLabel,
+                  accentHex: activeObj.accentHex,
+                };
+              }
+            }
+            renderCanvasWayfinder(ctx, MAPLE_W, MAPLE_H, tSec, {
+              enabled: true,
+              doorTarget,
+              propTarget,
+              strongPulse,
+            });
+          }
+
           ctx.restore();
         }
       }
@@ -1530,6 +1793,7 @@ export function MapleNightParadeGame({
     beatIndex,
     character,
     enterScene,
+    handleOpenTalismanSeal,
     handleToggleFoxStatueMechanism,
     phase,
     playerDisplayName,
@@ -1557,6 +1821,7 @@ export function MapleNightParadeGame({
     | { kind: 'taboo'; hoverId: string; deathId: HorrorDeathId; priority: number; dist: number }
     | { kind: 'moon_portal'; hoverId: string; priority: number; dist: number }
     | { kind: 'left_fox_switch'; hoverId: string; priority: number; dist: number }
+    | { kind: 'talisman_seal'; hoverId: string; priority: number; dist: number }
     | { kind: 'exit'; hoverId: string; exit: MapleSceneDef['exits'][number]; priority: number; dist: number }
     | { kind: 'hotspot'; hoverId: string; hotspot: MapleHotspotDef; box: MapleSpriteRect; priority: number; dist: number }
     | null => {
@@ -1564,6 +1829,7 @@ export function MapleNightParadeGame({
       | { kind: 'taboo'; hoverId: string; deathId: HorrorDeathId; priority: number; dist: number }
       | { kind: 'moon_portal'; hoverId: string; priority: number; dist: number }
       | { kind: 'left_fox_switch'; hoverId: string; priority: number; dist: number }
+      | { kind: 'talisman_seal'; hoverId: string; priority: number; dist: number }
       | { kind: 'exit'; hoverId: string; exit: MapleSceneDef['exits'][number]; priority: number; dist: number }
       | { kind: 'hotspot'; hoverId: string; hotspot: MapleHotspotDef; box: MapleSpriteRect; priority: number; dist: number };
 
@@ -1614,6 +1880,19 @@ export function MapleNightParadeGame({
         hoverId: 'mech_left_fox_switch',
         priority: alreadyDone ? 1 : 4, // Unsolved mechanism gets top priority; once locked open, yields to flute minigame!
         dist: distToRectCenter(MAPLE_MECHANISM_RECTS.leftFoxSwitch),
+      });
+    }
+
+    // 2b. Bonus Four-Element Talisman Seal pedestal in torii_steps (`maple_talisman_seal`)
+    if (
+      s.sceneId === 'torii_steps' &&
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.talismanSealStone, HITBOX_PAD)
+    ) {
+      candidates.push({
+        kind: 'talisman_seal',
+        hoverId: 'mech_talisman_seal',
+        priority: talismanSealSolvedRef.current ? 1 : 3,
+        dist: distToRectCenter(MAPLE_MECHANISM_RECTS.talismanSealStone),
       });
     }
 
@@ -1739,6 +2018,21 @@ export function MapleNightParadeGame({
         return;
       }
 
+      if (best.kind === 'talisman_seal') {
+        s.pendingHotspotId = null;
+        s.pendingExitScene = null;
+        const sealCenterX =
+          MAPLE_MECHANISM_RECTS.talismanSealStone.x + MAPLE_MECHANISM_RECTS.talismanSealStone.w / 2;
+        if (Math.abs(s.playerX - sealCenterX) <= 86) {
+          s.pendingMechanism = null;
+          handleOpenTalismanSeal();
+        } else {
+          s.walkTargetX = Math.round(sealCenterX);
+          s.pendingMechanism = 'talisman_seal';
+        }
+        return;
+      }
+
       if (best.kind === 'exit') {
         const ex = best.exit;
         if (ex.requiresLowerRules && !altarUnlockedRef.current) {
@@ -1799,7 +2093,7 @@ export function MapleNightParadeGame({
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-amber-300" />
               <span className="text-sm font-black tracking-wide text-amber-200">
-                📖 赤枫五幕剧情卷宗
+                赤枫五幕剧情卷宗
               </span>
             </div>
             <button
@@ -2075,7 +2369,7 @@ export function MapleNightParadeGame({
               className="flex items-center justify-center gap-2 rounded-xl border border-red-400/50 bg-[#231022] px-3 py-2 text-xs font-bold text-amber-200 hover:bg-[#2d152b]"
             >
               <BookOpen className="h-4 w-4" />
-              <span>📖 五幕剧情卷宗 ({save.discoveredRules.length}/6)</span>
+              <span>五幕剧情卷宗 ({save.discoveredRules.length}/6)</span>
             </button>
           </div>
 
@@ -2238,6 +2532,7 @@ export function MapleNightParadeGame({
             const sc = MAPLE_SCENES[sid];
             const locked = Boolean(sc.lockedUntilLowerRules && !altarUnlocked);
             const active = sid === sceneId;
+            const isNextObjective = Boolean(nextObjective && nextObjective.sceneId === sid && !locked);
             const sceneRules = MAPLE_RULES.filter((r) => r.sceneId === sid);
             const allSceneRulesFound =
               sceneRules.length > 0 && sceneRules.every((r) => sessionRules.includes(r.id));
@@ -2245,33 +2540,48 @@ export function MapleNightParadeGame({
               <button
                 key={sid}
                 type="button"
-                disabled={stageMode === 'cutscene'}
+                disabled={locked}
                 onClick={() => enterScene(sid)}
                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
                   active
                     ? 'border-amber-400 bg-red-600/30 text-amber-100'
                     : locked
                       ? 'border-slate-800 bg-slate-950/60 text-slate-500'
-                      : allSceneRulesFound
-                        ? 'border-emerald-500/45 bg-emerald-950/45 text-emerald-200 hover:bg-emerald-900/60'
-                        : 'border-red-900/80 bg-[#1f0f21] text-rose-100 hover:border-amber-400/60'
-                } disabled:opacity-60`}
-                title={locked ? '在竹林狐面祠吹奏狐镜青竹笛解锁山顶月见祭坛' : `前往 ${sc.fullTitle}`}
+                      : isNextObjective
+                        ? 'border-amber-300/85 bg-amber-500/20 text-amber-100 shadow-xs hover:bg-amber-500/30'
+                        : allSceneRulesFound
+                          ? 'border-emerald-500/45 bg-emerald-950/45 text-emerald-200 hover:bg-emerald-900/60'
+                          : 'border-red-900/80 bg-[#1f0f21] text-rose-100 hover:border-amber-400/60'
+                } disabled:cursor-not-allowed disabled:opacity-60`}
+                title={
+                  locked
+                    ? '在竹林狐面祠吹奏狐镜青竹笛解锁山顶月见祭坛'
+                    : isNextObjective
+                      ? `下一步主线目标：前往 ${sc.fullTitle}`
+                      : `前往 ${sc.fullTitle}`
+                }
               >
                 {locked ? (
                   <Lock className="h-2.5 w-2.5" />
                 ) : allSceneRulesFound ? (
                   <CheckCircle2 className="h-2.5 w-2.5 text-emerald-400" />
                 ) : (
-                  <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isNextObjective ? 'bg-amber-300' : 'bg-red-400'
+                    }`}
+                  />
                 )}
-                <span>{sc.name}</span>
+                <span>
+                  {sc.name}
+                  {isNextObjective ? ' ★' : ''}
+                </span>
               </button>
             );
           })}
         </div>
 
-        {/* Right: Otherworld Toggle (once unlocked) + Death Codex Pill + Toggleable Hint Boxes + 5-Act Chapter Progress Pill + Audio Mute + Lobby */}
+        {/* Right: Otherworld Toggle + Death Codex + Wayfinder + Progressive Hint + Hint Boxes + 5-Act Pill + Audio + Lobby */}
         <div className="flex items-center gap-1">
           {otherworldUnlocked && (
             <button
@@ -2305,6 +2615,28 @@ export function MapleNightParadeGame({
 
           <button
             type="button"
+            onClick={() => setShowWayfinder((v) => !v)}
+            title={showWayfinder ? '隐藏画面路标与方向指引' : '开启画面路标与方向指引'}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
+              showWayfinder
+                ? 'border-amber-300/90 bg-amber-500/25 text-amber-100 shadow-xs'
+                : 'border-slate-700/80 bg-slate-900/75 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            }`}
+          >
+            <span>🧭 指引</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleProgressiveHint}
+            title="获取渐进式解谜提示并高亮目标位置"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-yellow-400/75 bg-yellow-500/20 px-2 py-1 text-[11px] font-bold text-yellow-100 transition hover:bg-yellow-500/35"
+          >
+            <span>💡 提示</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowHints((v) => !v)}
             title={showHints ? '隐藏线索与机关提示框' : '显示线索与机关提示框'}
             className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
@@ -2326,7 +2658,9 @@ export function MapleNightParadeGame({
             title="打开五幕剧情卷宗与物证档案 (Tab)"
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-            <span className="max-w-[168px] truncate sm:max-w-none">{currentChapter.pillLabel}</span>
+            <span className="max-w-[168px] truncate sm:max-w-none">
+              {currentChapter.pillLabel.replace(/^📖\s*/u, '')}
+            </span>
           </button>
 
           <button
@@ -2373,6 +2707,7 @@ export function MapleNightParadeGame({
           const sc = MAPLE_SCENES[sid];
           const locked = Boolean(sc.lockedUntilLowerRules && !altarUnlocked);
           const active = sid === sceneId;
+          const isNextObjective = Boolean(nextObjective && nextObjective.sceneId === sid && !locked);
           const sceneRules = MAPLE_RULES.filter((r) => r.sceneId === sid);
           const allSceneRulesFound =
             sceneRules.length > 0 && sceneRules.every((r) => sessionRules.includes(r.id));
@@ -2380,19 +2715,22 @@ export function MapleNightParadeGame({
             <button
               key={sid}
               type="button"
-              disabled={stageMode === 'cutscene'}
+              disabled={locked}
               onClick={() => enterScene(sid)}
               className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
                 active
                   ? 'border-amber-400 bg-red-600/30 text-amber-100'
                   : locked
                     ? 'border-slate-800 bg-slate-950/60 text-slate-500'
-                    : allSceneRulesFound
-                      ? 'border-emerald-500/45 bg-emerald-950/45 text-emerald-200'
-                      : 'border-red-900/80 bg-[#1f0f21] text-rose-100'
-              }`}
+                    : isNextObjective
+                      ? 'border-amber-300/85 bg-amber-500/20 text-amber-100'
+                      : allSceneRulesFound
+                        ? 'border-emerald-500/45 bg-emerald-950/45 text-emerald-200'
+                        : 'border-red-900/80 bg-[#1f0f21] text-rose-100'
+              } disabled:cursor-not-allowed disabled:opacity-60`}
             >
               {locked ? '🔒' : allSceneRulesFound ? '✓' : '•'} {sc.name}
+              {isNextObjective ? ' ★' : ''}
             </button>
           );
         })}
@@ -2581,10 +2919,16 @@ export function MapleNightParadeGame({
                 <button
                   type="button"
                   onClick={() => enterScene(leftExit.targetScene, { fromSide: 'left' })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-red-900/80 bg-[#1f0f21] px-2 py-1 text-[11px] font-bold text-rose-100 hover:border-amber-400/60"
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                    recommendedDoorSide === 'left'
+                      ? 'border-amber-300 bg-amber-500/25 text-amber-100 ring-1 ring-amber-300/60 hover:bg-amber-500/35'
+                      : 'border-red-900/80 bg-[#1f0f21] text-rose-100 hover:border-amber-400/60'
+                  }`}
                 >
                   <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
-                  <span className="hidden sm:inline">← {leftExit.label}</span>
+                  <span className="hidden sm:inline">
+                    {recommendedDoorSide === 'left' ? '★ ' : ''}← {leftExit.label}
+                  </span>
                   <span className="sm:hidden">←</span>
                 </button>
               )}
@@ -2593,14 +2937,20 @@ export function MapleNightParadeGame({
                 <button
                   type="button"
                   onClick={() => enterScene(rightExit.targetScene, { fromSide: 'right' })}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold ${
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
                     rightExit.requiresLowerRules && !altarUnlocked
                       ? 'border-slate-800 bg-slate-950/70 text-slate-500'
-                      : 'border-red-900/80 bg-[#1f0f21] text-rose-100 hover:border-amber-400/60'
+                      : recommendedDoorSide === 'right'
+                        ? 'border-amber-300 bg-amber-500/25 text-amber-100 ring-1 ring-amber-300/60 hover:bg-amber-500/35'
+                        : 'border-red-900/80 bg-[#1f0f21] text-rose-100 hover:border-amber-400/60'
                   }`}
                 >
                   <span className="hidden sm:inline">
-                    {rightExit.requiresLowerRules && !altarUnlocked ? '🔒 ' : ''}
+                    {rightExit.requiresLowerRules && !altarUnlocked
+                      ? '🔒 '
+                      : recommendedDoorSide === 'right'
+                        ? '★ '
+                        : ''}
                     {rightExit.label} →
                   </span>
                   <span className="sm:hidden">→</span>
@@ -2609,8 +2959,23 @@ export function MapleNightParadeGame({
               )}
             </div>
 
-            {/* Right: Contextual Inspect / Optional Hint-Only Mechanism CTA / Altar / Finale CTA */}
+            {/* Right: Bonus Puzzle / Contextual Inspect / Quick-Jump Wayfinder / Finale CTA */}
             <div className="flex shrink-0 items-center gap-1.5">
+              {sceneId === 'torii_steps' && (
+                <button
+                  type="button"
+                  onClick={handleOpenTalismanSeal}
+                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition ${
+                    talismanSealSolved
+                      ? 'border-emerald-400/75 bg-emerald-950/85 text-emerald-200 hover:bg-emerald-900/90'
+                      : 'border-amber-300 bg-gradient-to-r from-red-500 via-amber-400 to-yellow-300 text-slate-950 hover:brightness-105'
+                  }`}
+                  title="额外民俗机关：转动四枚神社朱砂符石，令枫火·秋水·狐风·月土四印指向阵眼（+30 🍯）"
+                >
+                  <span>{talismanSealSolved ? '✓ 四象镇印已成' : '☯ 鸟居四象镇魂印'}</span>
+                </button>
+              )}
+
               {showHints && sceneId === 'bamboo_fox_shrine' && (
                 <button
                   type="button"
@@ -2642,16 +3007,17 @@ export function MapleNightParadeGame({
                 </button>
               )}
 
-              {!nearbyHotspot && altarUnlocked && sceneId !== 'moonlit_altar' && !finaleUnlocked && (
-                <button
-                  type="button"
-                  onClick={() => enterScene('moonlit_altar')}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-red-500 via-orange-400 to-amber-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
-                >
-                  <Compass className="h-3.5 w-3.5" />
-                  <span>🌕 登顶山顶月见祭坛 →</span>
-                </button>
-              )}
+              {nextObjective &&
+                nextObjective.sceneId !== sceneId &&
+                !(MAPLE_SCENES[nextObjective.sceneId].lockedUntilLowerRules && !altarUnlocked) && (
+                  <button
+                    type="button"
+                    onClick={() => enterScene(nextObjective.sceneId)}
+                    className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-red-500 via-orange-400 to-amber-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                  >
+                    <span>🧭 前往「{MAPLE_SCENES[nextObjective.sceneId].name}」→</span>
+                  </button>
+                )}
 
               {finaleUnlocked && (
                 <button

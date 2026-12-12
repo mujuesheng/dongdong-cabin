@@ -312,6 +312,14 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     accentBg: 'bg-amber-100/85',
     accentText: 'text-amber-950',
   },
+  zoo_plaza: {
+    badge: '地标广场',
+    tagline: '404 午夜动物园 · 宏伟正门广场',
+    highlights: ['🦁 宏伟哥特铁艺大门、双石狮雕像与霓虹招牌', '🐋 远眺右翼幽蓝蓝鲸玻璃穹顶馆与左侧午夜售票亭', '🚪 穿过中央铁门即可踏入《404 午夜动物园》规则怪谈副本'],
+    accentBorder: 'border-sky-700/50',
+    accentBg: 'bg-sky-100/85',
+    accentText: 'text-sky-950',
+  },
 };
 
 interface FeatureCardDef {

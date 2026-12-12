@@ -2080,7 +2080,7 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
 
     // Pulsing warm golden pixel right-arrow pointing into the exit door
     const arrowX = Math.min(606, ax - 4) + slide;
-    const arrowY = ay + 6;
+    const arrowY = ay + 12;
     // Outline
     rect(ctx, arrowX - 11, arrowY - 3, 12, 7, '#120b1e');
     rect(ctx, arrowX, arrowY - 7, 3, 15, '#120b1e');
@@ -2095,15 +2095,16 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
     rect(ctx, arrowX + 5, arrowY - 2, 2, 5, '#fef08a');
     rect(ctx, arrowX + 7, arrowY - 1, 2, 3, '#ffffff');
 
-    // Crisp `🚪 前往下一节` plaque cleanly anchored on the right bulkhead
+    // Crisp `🚪 前往下一节` plaque cleanly anchored below wayfinder signpost band
     const rawLabel = (b.label || '前往下一节').trim();
-    const plaqueText = rawLabel.includes('🚪') ? rawLabel : `🚪 ${rawLabel}`;
+    const plaqueText =
+      rawLabel.startsWith('🚪') || rawLabel.startsWith('🌅') ? rawLabel : `🚪 ${rawLabel}`;
     ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
     const textW = Math.ceil(ctx.measureText(plaqueText).width);
     const pillW = Math.max(78, Math.min(168, textW + 16));
     const pillH = 18;
     const pillX = Math.max(8, Math.min(TRAIN_W - pillW - 6, Math.round(ax - pillW / 2)));
-    const pillY = Math.max(46, Math.min(TRAIN_FLOOR_Y - 44, ay - 26));
+    const pillY = Math.max(186, Math.min(TRAIN_FLOOR_Y - 40, ay - 16));
 
     drawSteppedPill(
       ctx,
@@ -2351,7 +2352,24 @@ function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: TrainRenderSt
   const pillW = Math.max(36, tw + (speaking ? 16 : 12));
   const pillH = 13;
   const pillX = Math.max(6, Math.min(TRAIN_W - pillW - 6, Math.round(cx - pillW / 2)));
-  const pillY = TRAIN_FLOOR_Y + 6;
+  let pillY = TRAIN_FLOOR_Y + 6;
+
+  // Prevent nameplate overlap if player stands beside any visible cast NPC
+  const actors = state.storyActors ?? [];
+  for (const actor of actors) {
+    const atw = Math.ceil(ctx.measureText(actor.name).width);
+    const aW = Math.max(36, atw + (actor.isSpeaking ? 16 : 12));
+    const aX = Math.round(actor.x - aW / 2);
+    const aY = Math.round(actor.y + 6);
+    if (
+      Math.abs(pillY - aY) < pillH + 2 &&
+      pillX - 2 < aX + aW &&
+      pillX + pillW + 2 > aX
+    ) {
+      pillY = TRAIN_FLOOR_Y + 21;
+      break;
+    }
+  }
 
   const borderCol = speaking ? '#fbbf24' : '#38bdf8';
   const topHighlight = speaking ? 'rgba(254, 240, 138, 0.75)' : 'rgba(125, 211, 252, 0.45)';

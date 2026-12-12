@@ -160,6 +160,8 @@ export interface LighthouseRenderState {
   hasStairsUp: boolean;
   stairsDownLabel?: string;
   stairsUpLabel?: string;
+  /** Optional wayfinder highlight for the recommended spiral stair direction ('up' | 'down') */
+  recommendedStairDir?: 'up' | 'down' | null;
   counterweightFixed: boolean;
   tuningForkFound: boolean;
   allCluesCollected: boolean;
@@ -3144,9 +3146,33 @@ function drawCluesAndStairBeacons(
     x: number,
     text: string,
     accentHex: string,
-    hovered: boolean
+    hovered: boolean,
+    recommended: boolean,
+    box: LighthouseSpriteHitbox
   ) => {
-    const bob = Math.round(Math.sin(t * 3.4) * 2);
+    const bob = Math.round(Math.sin(t * (recommended ? 5.2 : 3.4)) * (recommended ? 3 : 2));
+    const pulse = 0.65 + 0.35 * Math.sin(t * 6.0);
+
+    // When wayfinder recommends this spiral staircase, frame the archway with crisp pulsing pixel corners (zero strokeRect / shadowBlur!)
+    if (recommended) {
+      const x1 = Math.round(box.x);
+      const y1 = Math.round(box.y);
+      const x2 = x1 + Math.round(box.w);
+      const y2 = y1 + Math.round(box.h);
+      const arm = 10;
+      ctx.fillStyle = `rgba(251, 191, 36, ${(0.08 + 0.08 * pulse).toFixed(2)})`;
+      ctx.fillRect(x1, y1, Math.round(box.w), Math.round(box.h));
+      ctx.fillStyle = `rgba(253, 224, 71, ${(0.7 + 0.3 * pulse).toFixed(2)})`;
+      ctx.fillRect(x1, y1, arm, 2);
+      ctx.fillRect(x1, y1, 2, arm);
+      ctx.fillRect(x2 - arm, y1, arm, 2);
+      ctx.fillRect(x2 - 2, y1, 2, arm);
+      ctx.fillRect(x1, y2 - 2, arm, 2);
+      ctx.fillRect(x1, y2 - arm, 2, arm);
+      ctx.fillRect(x2 - arm, y2 - 2, arm, 2);
+      ctx.fillRect(x2 - 2, y2 - arm, 2, arm);
+    }
+
     ctx.save();
     ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
     const tw = Math.ceil(ctx.measureText(text).width);
@@ -3163,11 +3189,15 @@ function drawCluesAndStairBeacons(
       py0,
       pw,
       ph,
-      hovered ? 'rgba(14, 34, 54, 0.96)' : 'rgba(15, 23, 42, 0.88)',
-      hovered ? '#fef08a' : accentHex,
-      'rgba(224, 242, 254, 0.6)'
+      recommended
+        ? 'rgba(42, 24, 6, 0.96)'
+        : hovered
+          ? 'rgba(14, 34, 54, 0.96)'
+          : 'rgba(15, 23, 42, 0.88)',
+      recommended || hovered ? '#fde047' : accentHex,
+      recommended ? 'rgba(254, 240, 138, 0.9)' : 'rgba(224, 242, 254, 0.6)'
     );
-    ctx.fillStyle = hovered ? '#fef08a' : '#e0f2fe';
+    ctx.fillStyle = recommended || hovered ? '#fef08a' : '#e0f2fe';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, px0 + Math.floor(pw / 2), py0 + 8.5);
@@ -3179,7 +3209,9 @@ function drawCluesAndStairBeacons(
       STAIRS_DOWN_X,
       `↓ ${state.stairsDownLabel}`,
       '#f59e0b',
-      state.hoveredHotspotId === 'stairs_down'
+      state.hoveredHotspotId === 'stairs_down',
+      state.recommendedStairDir === 'down',
+      LIGHTHOUSE_STAIR_HITBOXES.down
     );
   }
   if (state.hasStairsUp && state.stairsUpLabel) {
@@ -3187,7 +3219,9 @@ function drawCluesAndStairBeacons(
       STAIRS_UP_X,
       `↑ ${state.stairsUpLabel}`,
       '#38bdf8',
-      state.hoveredHotspotId === 'stairs_up'
+      state.hoveredHotspotId === 'stairs_up',
+      state.recommendedStairDir === 'up',
+      LIGHTHOUSE_STAIR_HITBOXES.up
     );
   }
 }

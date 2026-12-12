@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Compass,
   DoorOpen,
   Lock,
   MessageCircle,
@@ -92,6 +91,12 @@ import {
   MysteryMinigameModal,
   type MysteryMinigameId,
 } from './MysteryInteractiveMinigames';
+import {
+  computeLinearDoorDirection,
+  renderCanvasWayfinder,
+  type WayfinderDoorTarget,
+  type WayfinderPropTarget,
+} from '../lib/mysteryWayfinder';
 
 export { loadMidnightZooSave, isMidnightZooCleared };
 
@@ -265,6 +270,120 @@ function getVerdictBadgeStyle(verdict: ZooRuleVerdict): string {
   }
 }
 
+interface ZooWayfinderObjective {
+  key: string;
+  zoneId: ZooZoneId;
+  prop: WayfinderPropTarget;
+  tier1Hint: string;
+  tier2Hint: string;
+}
+
+function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjective | null {
+  if (clues.includes('midnight_projector_reel')) {
+    return null;
+  }
+  if (clues.includes('lion_pedestal_note')) {
+    const r = ZOO_PROP_RECTS.hs_midnight_projector_reel;
+    return {
+      key: 'midnight_projector_reel',
+      zoneId: 'staff_archive',
+      prop: {
+        x: Math.round(r.x + r.w / 2),
+        y: r.y,
+        label: '黄铜天幕放映机',
+        accentHex: '#fbbf24',
+      },
+      tier1Hint:
+        '💡 线索提示：步入「五区 · 园长档案室」，装入黑匣子母带与原始台风总账，即可向滨海夜空公映真相！',
+      tier2Hint:
+        '🎯 精确位置：在「五区 · 园长档案室」中央点击《黄铜天幕放映机》，开启天幕破雾黎明终章！',
+    };
+  }
+  if (clues.includes('aquarium_log')) {
+    const r = ZOO_PROP_RECTS.hs_lion_pedestal_note;
+    return {
+      key: 'lion_pedestal_note',
+      zoneId: 'lion_statue_square',
+      prop: {
+        x: Math.round(r.x + r.w / 2),
+        y: r.y,
+        label: '紫光验真 · 档案铜锁',
+        accentHex: '#a78bfa',
+      },
+      tier1Hint:
+        '💡 线索提示：四区白狮石像底座上的涂黑守则藏有荧光真言，照穿伪令并拨开零点零四分密码锁即可破门！',
+      tier2Hint:
+        '🎯 精确位置：在「四区 · 白狮石雕广场」点击石像底座《紫光验真 · 档案铜锁》，扫出真言并拨动 0-4-0-4！',
+    };
+  }
+  if (clues.includes('altered_zoo_map') && clues.includes('pinecone_badge')) {
+    const r = ZOO_PROP_RECTS.hs_aquarium_log;
+    return {
+      key: 'aquarium_log',
+      zoneId: 'whale_aquarium',
+      prop: {
+        x: Math.round(r.x + r.w / 2),
+        y: r.y,
+        label: '深海声呐黑匣子',
+        accentHex: '#38bdf8',
+      },
+      tier1Hint:
+        '💡 线索提示：带着银松果徽章闯入地图上被抹去的三区，调谐深海声呐频率即可唤醒七年前的蓝鲸黑匣子！',
+      tier2Hint:
+        '🎯 精确位置：在「三区 · 幽蓝鲸鱼水族馆」中央点击《深海声呐黑匣子》，校准全息声呐波形！',
+    };
+  }
+  if (clues.includes('visitor_rules_board')) {
+    if (!clues.includes('altered_zoo_map')) {
+      const r = ZOO_PROP_RECTS.hs_altered_zoo_map;
+      return {
+        key: 'altered_zoo_map',
+        zoneId: 'rabbit_deer_lane',
+        prop: {
+          x: Math.round(r.x + r.w / 2),
+          y: r.y,
+          label: '被涂毁的园区地图',
+          accentHex: '#fbbf24',
+        },
+        tier1Hint:
+          '💡 线索提示：向右前往二区林荫小径，某块三区坐标被黑漆涂抹的木牌地图藏着两派守则暗战的内幕！',
+        tier2Hint:
+          '🎯 精确位置：在「二区 · 兔鹿林荫小径」左侧点击《被涂毁的园区地图》勘察！',
+      };
+    }
+    const r = ZOO_PROP_RECTS.hs_pinecone_badge;
+    return {
+      key: 'pinecone_badge',
+      zoneId: 'rabbit_deer_lane',
+      prop: {
+        x: Math.round(r.x + r.w / 2),
+        y: r.y - 6,
+        label: '银松果权限徽章',
+        accentHex: '#34d399',
+      },
+      tier1Hint:
+        '💡 线索提示：二区林荫道地图木牌后方的三叶草草坡里，藏着一枚被胶带封存的银色信物！',
+      tier2Hint:
+        '🎯 精确位置：在「二区 · 兔鹿林荫小径」中右侧草地点击发光的《银松果权限徽章》拾取！',
+    };
+  }
+  const r = ZOO_PROP_RECTS.hs_visitor_rules_board;
+  return {
+    key: 'visitor_rules_board',
+    zoneId: 'gate_plaza',
+    prop: {
+      x: Math.round(r.x + r.w / 2),
+      y: r.y,
+      label: '矛盾守则告示牌',
+      accentHex: '#fbbf24',
+    },
+    tier1Hint:
+      '💡 线索提示：检票大厅雾气中立着一块被暴力划毁的告示牌，留心黑红印刷字与页边蓝墨批注的矛盾。',
+    tier2Hint:
+      '🎯 精确位置：在「一区 · 午夜检票大厅」中央点击《矛盾守则告示牌》查验！',
+  };
+}
+
 export function MidnightZooGame({
   character,
   onExit,
@@ -299,6 +418,8 @@ export function MidnightZooGame({
   const [otherworldUnlocked, setOtherworldUnlocked] = useState(false);
   const [otherworldActive, setOtherworldActive] = useState(false);
   const [showHints, setShowHints] = useState(false);
+  const [showWayfinder, setShowWayfinder] = useState(true);
+  const [mirrorMazeSolved, setMirrorMazeSolved] = useState(false);
 
   // Rule Notebook modal, Interactive Minigame modal, Taboo Death Sequence & toasts
   const [showNotebook, setShowNotebook] = useState(false);
@@ -370,6 +491,21 @@ export function MidnightZooGame({
   lionPedestalOpenRef.current = lionPedestalOpenUI;
   const showHintsRef = useRef(showHints);
   showHintsRef.current = showHints;
+  const showWayfinderRef = useRef(showWayfinder);
+  showWayfinderRef.current = showWayfinder;
+  const hintPulseUntilRef = useRef<number>(0);
+  const hintProgressRef = useRef<{ key: string; tier: number }>({ key: '', tier: 0 });
+  const mirrorMazeSolvedRef = useRef(mirrorMazeSolved);
+  mirrorMazeSolvedRef.current = mirrorMazeSolved;
+
+  const nextObjective = useMemo(() => computeZooNextObjective(sessionClues), [sessionClues]);
+  const recommendedDoorSide = useMemo(
+    () =>
+      nextObjective
+        ? computeLinearDoorDirection(ZOO_ZONE_ORDER, zoneId, nextObjective.zoneId, false)
+        : null,
+    [nextObjective, zoneId]
+  );
 
   const nearbyHotspot = useMemo(
     () =>
@@ -622,6 +758,12 @@ export function MidnightZooGame({
       setActiveMinigameId(null);
       setActiveDeathId(null);
       pendingMinigameHotspotRef.current = null;
+      hintPulseUntilRef.current = 0;
+      hintProgressRef.current = { key: '', tier: 0 };
+      if (resetSession) {
+        setMirrorMazeSolved(false);
+        mirrorMazeSolvedRef.current = false;
+      }
 
       const nextLive = createZoneLiveState(
         ZOO_ZONES.gate_plaza,
@@ -956,12 +1098,76 @@ export function MidnightZooGame({
     [muted, pushToast, shiftZooOtherworld]
   );
 
-  // ---- Interactive Mini-Game Callbacks (zoo_whale_sonar & zoo_uv_keypad) ----
+  // ---- Progressive 2-Tier Puzzle Hint & Wayfinder Pulse ----
+  const handleRequestHint = useCallback(() => {
+    if (allSixCluesFound) {
+      if (!muted) soundEngine.playClick();
+      pushToast(
+        '🌅 终极铁证已齐备！点击右下角「🌅 天幕破雾黎明终章」即可开启结局！',
+        'unlock',
+        4200
+      );
+      return;
+    }
+    const obj = computeZooNextObjective(sessionCluesRef.current);
+    if (!obj) return;
+
+    const prev = hintProgressRef.current;
+    const nextTier = prev.key === obj.key ? Math.min(2, prev.tier + 1) : 1;
+    hintProgressRef.current = { key: obj.key, tier: nextTier };
+    hintPulseUntilRef.current = performance.now() / 1000 + (nextTier === 1 ? 6.5 : 10);
+
+    if (!showWayfinderRef.current) {
+      setShowWayfinder(true);
+      showWayfinderRef.current = true;
+    }
+    if (!muted) {
+      horrorAudio.playGlassChime();
+    }
+
+    if (zoneId !== obj.zoneId) {
+      const destName = ZOO_ZONES[obj.zoneId].name;
+      pushToast(
+        nextTier === 1
+          ? `💡 目标位于「${destName}」——跟随金色门廊箭头或点底部「🧭 前往」按钮直达！`
+          : `${obj.tier2Hint}（可点底部「🧭 前往「${destName}」→」直达）`,
+        'clue',
+        4600
+      );
+    } else {
+      pushToast(nextTier === 1 ? obj.tier1Hint : obj.tier2Hint, 'clue', 4600);
+    }
+  }, [allSixCluesFound, muted, pushToast, zoneId]);
+
+  // ---- Interactive Mini-Game Callbacks (zoo_whale_sonar, zoo_uv_keypad & zoo_mirror_maze) ----
   const handleMinigameComplete = useCallback(
     (completedGameId: MysteryMinigameId) => {
       const hs = pendingMinigameHotspotRef.current;
       pendingMinigameHotspotRef.current = null;
       setActiveMinigameId(null);
+
+      // Bonus Puzzle: Zone 1 检票镜廊 · 紫外光路折射 (zoo_mirror_maze)
+      if (completedGameId === 'zoo_mirror_maze') {
+        const firstSolve = !mirrorMazeSolvedRef.current;
+        setMirrorMazeSolved(true);
+        mirrorMazeSolvedRef.current = true;
+        if (firstSolve) {
+          addTownHoneyCoins(30);
+        }
+        if (!muted) {
+          soundEngine.playSecretUnlock();
+        }
+        koiRef.current?.burst(0.5, 0.45, '#e879f9', { count: 28, speed: 135 });
+        pushToast(
+          firstSolve
+            ? '🔮 检票镜廊紫外光路贯通！解锁隐藏《老园长密档 · 04号封存备忘》并获赠 +30 🍯！'
+            : '🔮 检票镜廊紫外光路再次贯通！隐藏馆长密档已完整归档于档案袋！',
+          'unlock',
+          4600
+        );
+        setStageMode('explore');
+        return;
+      }
 
       let nextClues = sessionCluesRef.current;
       const clueIdToRecord =
@@ -1574,6 +1780,37 @@ export function MidnightZooGame({
 
           renderMidnightZooZone(ctx, renderState);
           renderOtherworldOverlay(ctx, ZOO_W, ZOO_H, tSec, s.otherworld);
+
+          // Shared Diegetic 16-bit Canvas Wayfinder (Explore Mode only, hidden during active close-up shots)
+          if (stageModeRef.current === 'explore' && !s.cinematicCam.active) {
+            const strongPulse = tSec < hintPulseUntilRef.current;
+            if (showWayfinderRef.current || strongPulse) {
+              const nextObj = computeZooNextObjective(sessionCluesRef.current);
+              if (nextObj) {
+                const doorSide = computeLinearDoorDirection(
+                  ZOO_ZONE_ORDER,
+                  s.zoneId,
+                  nextObj.zoneId,
+                  false
+                );
+                const doorTarget: WayfinderDoorTarget | null = doorSide
+                  ? {
+                      side: doorSide,
+                      targetRoomName: ZOO_ZONES[nextObj.zoneId].name,
+                    }
+                  : null;
+                const propTarget: WayfinderPropTarget | null =
+                  s.zoneId === nextObj.zoneId ? nextObj.prop : null;
+                renderCanvasWayfinder(ctx, ZOO_W, ZOO_H, tSec, {
+                  enabled: true,
+                  doorTarget,
+                  propTarget,
+                  strongPulse,
+                });
+              }
+            }
+          }
+
           ctx.restore();
         }
       }
@@ -1926,8 +2163,9 @@ export function MidnightZooGame({
           </div>
 
           <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
-            {notebookTab === 'rules'
-              ? ZOO_CLUES.map((clue) => {
+            {notebookTab === 'rules' ? (
+              <>
+                {ZOO_CLUES.map((clue) => {
                   const found = sessionClues.includes(clue.id);
                   return (
                     <div
@@ -1974,8 +2212,25 @@ export function MidnightZooGame({
                       )}
                     </div>
                   );
-                })
-              : ZOO_STAFF_RECORDS.map((t) => {
+                })}
+                {mirrorMazeSolved && (
+                  <div className="rounded-lg border border-fuchsia-400/55 bg-fuchsia-950/35 p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-black text-fuchsia-200">
+                        🔮 隐藏馆长密档 · 检票镜廊紫外备忘（04 号封存）
+                      </span>
+                      <span className="rounded border border-emerald-400/50 bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                        ✓ 已获 +30 🍯
+                      </span>
+                    </div>
+                    <p className="mt-1.5 rounded border border-fuchsia-500/35 bg-slate-950/80 px-2 py-1 font-bold text-fuchsia-100">
+                      「检票镜廊三棱镜校准备忘：若 00:04 迷雾再度锁死海岸，唯有紫光折返之眼能照出未被涂改的建园初衷——老园长夜鸮亲笔。」
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : (
+              ZOO_STAFF_RECORDS.map((t) => {
                   const heard = sessionTestimonies.includes(t.id);
                   return (
                     <div
@@ -2006,7 +2261,8 @@ export function MidnightZooGame({
                       )}
                     </div>
                   );
-                })}
+                })
+            )}
           </div>
         </div>
       </div>
@@ -2254,28 +2510,28 @@ export function MidnightZooGame({
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050915] text-slate-100">
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* SLIM TOP THEATER HUD (离开动物园 + 📖 5-Act Chapter Progress Capsule + 5-Zone Navigator + Tools) */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
-        {/* Left: Prominent 离开动物园 + Dramatic 5-Act Chapter Progress Capsule */}
-        <div className="flex min-w-0 items-center gap-1.5">
+      {/* SLIM SINGLE-ROW TOP THEATER HUD (Compact, never wraps into stacked rows at 1280×800) */}
+      <header className="no-scrollbar z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 overflow-x-auto border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1 text-[11px] sm:px-3">
+        {/* Left: Prominent 离开动物园 + Single-Icon 5-Act Chapter Progress Capsule */}
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleExitZoo}
             title="离开 404 午夜动物园并返回"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-400/75 bg-amber-950/85 px-2.5 py-1 font-black text-amber-100 hover:bg-amber-900"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-amber-400/75 bg-amber-950/85 px-2 py-0.5 font-black text-amber-100 hover:bg-amber-900"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>离开动物园</span>
           </button>
 
-          {/* 📖 剧情章节进度胶囊 (5-Act Thriller Progression Pill) */}
+          {/* 剧情章节进度胶囊 (5-Act Thriller Progression Pill — single BookOpen icon, no duplicate 📖) */}
           <div
-            className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-amber-400/65 bg-gradient-to-r from-amber-950/90 via-slate-900/95 to-sky-950/90 px-2.5 py-0.5 shadow-sm"
+            className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-400/65 bg-gradient-to-r from-amber-950/90 via-slate-900/95 to-sky-950/90 px-2.5 py-0.5 shadow-sm"
             title={`当前章节：${activeChapter.badge} — ${activeChapter.title}`}
           >
             <BookOpen className="h-3 w-3 shrink-0 text-amber-300" />
             <span className="truncate font-black tracking-wide text-amber-100">
-              📖 {activeChapter.badge}
+              {activeChapter.badge}
             </span>
             <span className="hidden items-center gap-0.5 sm:inline-flex">
               {ZOO_CHAPTERS.map((ch) => (
@@ -2294,58 +2550,14 @@ export function MidnightZooGame({
           </div>
         </div>
 
-        {/* Center: Quick 5-Zone Moonlight Zoo Navigator Strip (Desktop/Tablet) */}
-        <div className="hidden items-center gap-1 xl:flex">
-          {ZOO_ZONE_ORDER.map((zid) => {
-            const z = ZOO_ZONES[zid];
-            const locked = Boolean(z.lockedUntilFiveClues && !staffRoomUnlocked);
-            const active = zid === zoneId;
-            const isTargetZone = zid === activeChapter.targetZone && !allSixCluesFound;
-            const zoneClues = ZOO_CLUES.filter((c) => c.zoneId === zid);
-            const allZoneCluesFound =
-              zoneClues.length > 0 && zoneClues.every((c) => sessionClues.includes(c.id));
-            return (
-              <button
-                key={zid}
-                type="button"
-                disabled={stageMode === 'cutscene'}
-                onClick={() => enterZone(zid)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
-                  active
-                    ? 'border-sky-300 bg-sky-500/20 text-sky-100'
-                    : locked
-                      ? 'border-slate-800 bg-slate-900/50 text-slate-500'
-                      : isTargetZone
-                        ? 'border-amber-400/75 bg-amber-950/60 text-amber-100 hover:bg-amber-900/70'
-                        : allZoneCluesFound
-                          ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200 hover:bg-emerald-900/60'
-                          : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/50'
-                } disabled:opacity-60`}
-                title={locked ? '完成四区紫外验真与 0404 青铜锁即可解锁园长档案室' : `前往 ${z.fullTitle}`}
-              >
-                {locked ? (
-                  <Lock className="h-2.5 w-2.5" />
-                ) : allZoneCluesFound ? (
-                  <CheckCircle2 className="h-2.5 w-2.5 text-emerald-400" />
-                ) : (
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${isTargetZone ? 'animate-pulse bg-amber-300' : 'bg-sky-400/70'}`}
-                  />
-                )}
-                <span>{z.name}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right: 🩸 里世界/表世界 Toggle + 💀 死局 X/2 Pill + 🔍 提示框 Toggle + Compact Dossier Modal + Audio Mute + Lobby */}
-        <div className="flex items-center gap-1">
+        {/* Right: 🩸 里世界 + 💀 死局 + 🧭 指引 + 💡 提示 + 🔍 提示框 + 档案袋 + Mute + 简介 */}
+        <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
           {otherworldUnlocked && (
             <button
               type="button"
               onClick={handleToggleOtherworldView}
               aria-pressed={otherworldActive}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-black transition ${
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-black transition ${
                 otherworldActive
                   ? 'border-red-400/85 bg-red-950/90 text-red-100 shadow-xs hover:bg-red-900'
                   : 'border-sky-400/70 bg-sky-950/85 text-sky-100 hover:bg-sky-900'
@@ -2361,7 +2573,7 @@ export function MidnightZooGame({
           )}
 
           <div
-            className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/75 px-2 py-1 font-black text-rose-200 shadow-xs"
+            className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/75 px-2 py-0.5 font-black text-rose-200 shadow-xs"
             title="已触发的 404 午夜动物园禁忌死局图鉴（共 2 个死局）"
           >
             <span>💀</span>
@@ -2370,11 +2582,36 @@ export function MidnightZooGame({
 
           <button
             type="button"
+            onClick={() => setShowWayfinder((v) => !v)}
+            aria-pressed={showWayfinder}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold transition ${
+              showWayfinder
+                ? 'border-amber-300/85 bg-amber-400/20 text-amber-100 shadow-xs'
+                : 'border-slate-700 bg-slate-900/90 text-slate-300 hover:border-slate-500 hover:text-slate-100'
+            }`}
+            title={showWayfinder ? '隐藏画面寻路路标与门廊箭头' : '开启画面寻路路标与门廊箭头'}
+          >
+            <span>🧭</span>
+            <span>指引</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRequestHint}
+            className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 font-bold text-amber-100 transition hover:bg-amber-900/80"
+            title="获取渐进式解谜提示并高亮目标位置（连点两次查看精确坐标）"
+          >
+            <span>💡</span>
+            <span>提示</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowHints((v) => !v)}
             aria-pressed={showHints}
-            className={`flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold transition ${
               showHints
-                ? 'border-amber-300/85 bg-amber-400/20 text-amber-100 shadow-sm'
+                ? 'border-sky-300/85 bg-sky-400/20 text-sky-100 shadow-xs'
                 : 'border-slate-700 bg-slate-900/90 text-slate-300 hover:border-slate-500 hover:text-slate-100'
             }`}
             title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
@@ -2386,7 +2623,7 @@ export function MidnightZooGame({
           <button
             type="button"
             onClick={() => setShowNotebook(true)}
-            className="flex items-center gap-1 rounded-md border border-sky-400/50 bg-slate-900/90 px-2 py-1 font-bold text-sky-100 hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded-md border border-sky-400/50 bg-slate-900/90 px-2 py-0.5 font-bold text-sky-100 hover:bg-slate-800"
             title="打开 00:04 调查档案袋 (Tab)"
           >
             <ScrollText className="h-3.5 w-3.5 text-sky-300" />
@@ -2411,15 +2648,67 @@ export function MidnightZooGame({
               pendingMinigameHotspotRef.current = null;
               setPhase('lobby');
             }}
-            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
+            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-bold text-slate-300 hover:bg-slate-800"
           >
             简介
           </button>
         </div>
       </header>
 
+      {/* UNIFIED SLIM 5-ZONE NAVIGATOR STRIP (All 4 outer zones freely clickable; only staff_archive locked; target marked with ★) */}
+      <div className="no-scrollbar flex shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b border-slate-800/75 bg-slate-950/90 px-2.5 py-1 sm:justify-center">
+        {ZOO_ZONE_ORDER.map((zid) => {
+          const z = ZOO_ZONES[zid];
+          const locked = Boolean(z.lockedUntilFiveClues && !staffRoomUnlocked);
+          const active = zid === zoneId;
+          const isTargetZone = Boolean(
+            nextObjective && nextObjective.zoneId === zid && !allSixCluesFound
+          );
+          const zoneClues = ZOO_CLUES.filter((c) => c.zoneId === zid);
+          const allZoneCluesFound =
+            zoneClues.length > 0 && zoneClues.every((c) => sessionClues.includes(c.id));
+          return (
+            <button
+              key={zid}
+              type="button"
+              disabled={stageMode === 'cutscene'}
+              onClick={() => enterZone(zid)}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                active
+                  ? 'border-sky-300 bg-sky-500/25 text-sky-50 shadow-xs'
+                  : locked
+                    ? 'border-slate-800 bg-slate-900/50 text-slate-500'
+                    : isTargetZone
+                      ? 'border-amber-400/80 bg-amber-950/70 text-amber-100 hover:bg-amber-900/80'
+                      : allZoneCluesFound
+                        ? 'border-emerald-500/45 bg-emerald-950/50 text-emerald-200 hover:bg-emerald-900/65'
+                        : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/60'
+              } disabled:opacity-60`}
+              title={
+                locked
+                  ? '完成四区紫外验真与 0404 青铜锁即可解锁园长档案室'
+                  : isTargetZone
+                    ? `★ 当前主线目标园区：前往 ${z.fullTitle}`
+                    : `自由前往 ${z.fullTitle}`
+              }
+            >
+              {locked ? (
+                <Lock className="h-2.5 w-2.5 shrink-0" />
+              ) : isTargetZone ? (
+                <span className="animate-pulse text-[11px] leading-none text-amber-300">★</span>
+              ) : allZoneCluesFound ? (
+                <CheckCircle2 className="h-2.5 w-2.5 shrink-0 text-emerald-400" />
+              ) : (
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400/70" />
+              )}
+              <span>{z.name}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* CRISP GOLDEN NEXT-STEP NARRATIVE CUE STRIP (Zero Stage Overlap) */}
-      <div className="shrink-0 border-b border-amber-500/25 bg-gradient-to-r from-[#0a1222] via-[#1c1a2e] to-[#0a1222] px-3 py-1 text-center text-[11px] font-bold [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
+      <div className="shrink-0 border-b border-amber-500/25 bg-gradient-to-r from-[#0a1222] via-[#1c1a2e] to-[#0a1222] px-3 py-0.5 text-center text-[11px] font-bold [@media(max-height:460px)]:text-[10px]">
         {stageMode === 'cutscene' ? (
           <span className="text-sky-100">
             🎬 {activeChapter.title} · 点击画面或按 Space 继续剧情
@@ -2433,40 +2722,6 @@ export function MidnightZooGame({
             ✦ 剧情指引 · {activeChapter.nextStepCue}
           </span>
         )}
-      </div>
-
-      {/* MOBILE / TABLET COMPACT ZONE SWITCHER STRIP */}
-      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/60 bg-slate-950/90 px-2 py-1 xl:hidden">
-        {ZOO_ZONE_ORDER.map((zid) => {
-          const z = ZOO_ZONES[zid];
-          const locked = Boolean(z.lockedUntilFiveClues && !staffRoomUnlocked);
-          const active = zid === zoneId;
-          const isTargetZone = zid === activeChapter.targetZone && !allSixCluesFound;
-          const zoneClues = ZOO_CLUES.filter((c) => c.zoneId === zid);
-          const allZoneCluesFound =
-            zoneClues.length > 0 && zoneClues.every((c) => sessionClues.includes(c.id));
-          return (
-            <button
-              key={zid}
-              type="button"
-              disabled={stageMode === 'cutscene'}
-              onClick={() => enterZone(zid)}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                active
-                  ? 'border-sky-300 bg-sky-500/20 text-sky-100'
-                  : locked
-                    ? 'border-slate-800 bg-slate-900/50 text-slate-500'
-                    : isTargetZone
-                      ? 'border-amber-400/75 bg-amber-950/60 text-amber-100'
-                      : allZoneCluesFound
-                        ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200'
-                        : 'border-slate-700 bg-slate-900 text-slate-200'
-              }`}
-            >
-              {locked ? '🔒' : allZoneCluesFound ? '✓' : isTargetZone ? '✦' : '•'} {z.name}
-            </button>
-          );
-        })}
       </div>
 
       {/* MAIN 16:9 MOONLIGHT ZOO PIXEL THEATER STAGE */}
@@ -2646,9 +2901,19 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => enterZone(leftExit.targetZone, { fromSide: 'left' })}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-bold text-slate-200 hover:border-sky-400/60"
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                    showWayfinder && recommendedDoorSide === 'left'
+                      ? 'animate-pulse border-2 border-amber-400 bg-amber-950/80 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.45)] hover:bg-amber-900/80'
+                      : 'border border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/60'
+                  }`}
                 >
-                  <DoorOpen className="h-3.5 w-3.5 text-sky-300" />
+                  <DoorOpen
+                    className={`h-3.5 w-3.5 ${
+                      showWayfinder && recommendedDoorSide === 'left'
+                        ? 'text-amber-300'
+                        : 'text-sky-300'
+                    }`}
+                  />
                   <span className="hidden sm:inline">← {leftExit.label}</span>
                   <span className="sm:hidden">←</span>
                 </button>
@@ -2658,10 +2923,12 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => enterZone(rightExit.targetZone, { fromSide: 'right' })}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition ${
                     rightExit.requiresStaffUnlock && !staffRoomUnlocked
-                      ? 'border-slate-800 bg-slate-900/60 text-slate-500'
-                      : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/60'
+                      ? 'border border-slate-800 bg-slate-900/60 text-slate-500'
+                      : showWayfinder && recommendedDoorSide === 'right'
+                        ? 'animate-pulse border-2 border-amber-400 bg-amber-950/80 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.45)] hover:bg-amber-900/80'
+                        : 'border border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/60'
                   }`}
                 >
                   <span className="hidden sm:inline">
@@ -2669,13 +2936,40 @@ export function MidnightZooGame({
                     {rightExit.label} →
                   </span>
                   <span className="sm:hidden">→</span>
-                  <DoorOpen className="h-3.5 w-3.5 text-sky-300" />
+                  <DoorOpen
+                    className={`h-3.5 w-3.5 ${
+                      showWayfinder &&
+                      recommendedDoorSide === 'right' &&
+                      !(rightExit.requiresStaffUnlock && !staffRoomUnlocked)
+                        ? 'text-amber-300'
+                        : 'text-sky-300'
+                    }`}
+                  />
                 </button>
               )}
             </div>
 
-            {/* Right: Contextual Mechanisms (only when 🔍 提示框 ON) / Inspect / Staff Room Unlock / Sunrise Finale CTA */}
+            {/* Right: Zone 1 Mirror Maze Bonus Puzzle + Contextual Mechanisms + Inspect + One-Click Wayfinder Jump + Finale CTA */}
             <div className="flex shrink-0 items-center gap-1.5">
+              {zoneId === 'gate_plaza' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    cancelCinematicShot(liveRef.current.cinematicCam);
+                    pendingMinigameHotspotRef.current = null;
+                    setActiveMinigameId('zoo_mirror_maze');
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition ${
+                    mirrorMazeSolved
+                      ? 'border-emerald-400/65 bg-emerald-950/85 text-emerald-200 hover:bg-emerald-900/80'
+                      : 'border-fuchsia-300/90 bg-gradient-to-r from-fuchsia-500 via-purple-400 to-violet-400 text-slate-950 hover:brightness-110'
+                  }`}
+                  title="彩蛋机关：检票镜廊 · 紫外光路折射（解开奖励 +30 🍯 与隐藏馆长密档）"
+                >
+                  <span>{mirrorMazeSolved ? '✓ 镜廊密档已开' : '🔮 镜廊紫外折射'}</span>
+                </button>
+              )}
+
               {showHints && zoneId === 'whale_aquarium' && (
                 <button
                   type="button"
@@ -2724,16 +3018,19 @@ export function MidnightZooGame({
                 </button>
               )}
 
-              {!nearbyHotspot && staffRoomUnlocked && zoneId !== 'staff_archive' && !allSixCluesFound && (
-                <button
-                  type="button"
-                  onClick={() => enterZone('staff_archive')}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
-                >
-                  <Compass className="h-3.5 w-3.5" />
-                  <span>🔑 进入园长档案室 →</span>
-                </button>
-              )}
+              {nextObjective &&
+                nextObjective.zoneId !== zoneId &&
+                !allSixCluesFound &&
+                !(ZOO_ZONES[nextObjective.zoneId].lockedUntilFiveClues && !staffRoomUnlocked) && (
+                  <button
+                    type="button"
+                    onClick={() => enterZone(nextObjective.zoneId)}
+                    className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-md transition hover:brightness-105"
+                  >
+                    <span>🧭</span>
+                    <span>前往「{ZOO_ZONES[nextObjective.zoneId].name}」→</span>
+                  </button>
+                )}
 
               {allSixCluesFound && (
                 <button

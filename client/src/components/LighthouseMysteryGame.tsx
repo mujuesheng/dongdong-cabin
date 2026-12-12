@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowUp,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
@@ -85,11 +83,122 @@ import {
   type HorrorDeathId,
 } from '../lib/horrorTheaterEngine';
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
+import {
+  computeLinearDoorDirection,
+  renderCanvasWayfinder,
+  type WayfinderDoorTarget,
+  type WayfinderPropTarget,
+} from '../lib/mysteryWayfinder';
 
 const LIGHTHOUSE_DEATH_IDS: readonly HorrorDeathId[] = [
   'lighthouse_sea_hatch',
   'lighthouse_gear_crush',
 ];
+
+const FLOOR_ORDER: readonly LighthouseFloorId[] = [
+  'watchroom',
+  'logroom',
+  'clockwork',
+  'lantern_deck',
+];
+
+const FLOOR_WAYFINDER_NAMES: Readonly<Record<LighthouseFloorId, string>> = {
+  watchroom: '一楼起居室',
+  logroom: '二楼日志室',
+  clockwork: '三楼机械层',
+  lantern_deck: '四楼星穹灯台',
+};
+
+interface LighthouseObjectiveTarget {
+  floorId: LighthouseFloorId;
+  propId: string;
+  propLabel: string;
+  propX: number;
+  propY: number;
+  accentHex: string;
+  tier1Hint: string;
+  tier2Hint: string;
+}
+
+const CLUE_PROGRESSIVE_HINTS: Readonly<
+  Record<string, { shortLabel: string; tier1: string; tier2: string; accentHex: string }>
+> = {
+  bell_log_book: {
+    shortLabel: '焦痕密电与值班簿',
+    tier1: '一楼炉边桌上的 1998 旧值班簿仍停在 11 月 14 日那一页，似乎藏着 23:40 熄灯的真相起点。',
+    tier2: '前往【一楼 · 守夜人起居室】，点击右侧值班桌上的「1998焦痕密电与值班簿」核对线索！',
+    accentHex: '#fbbf24',
+  },
+  mist_tide_1998: {
+    shortLabel: '气压纸带与撕裂日志',
+    tier1: '二楼海图桌上摊着 1998 年台风气压纸带与失窃日志，墨迹似乎在 23:38 戛然而止。',
+    tier2: '前往【二楼 · 航海日志室】，点击左侧橡木海图桌上的「气压纸带与撕裂日志」查验笔迹破绽！',
+    accentHex: '#fbbf24',
+  },
+  sea_glass_bottle: {
+    shortLabel: '油压表与残页暗记',
+    tier1: '煤油尚余九成却黑灯十七分钟——二楼右侧海玻璃瓶柜里的油压校准纸或许藏着主光停转原因。',
+    tier2: '前往【二楼 · 航海日志室】，点击右侧木柜处的「油压表与残页暗记」追查停转机关！',
+    accentHex: '#fbbf24',
+  },
+  counterweight_pin: {
+    shortLabel: '青铜配重机括',
+    tier1: '三楼百年铜齿卡顿异响不断，左侧悬垂的青铜配重机括里似乎卡着二十八年前的硬质异物。',
+    tier2: '前往【三楼 · 铜轮机械层】，点击左侧「卡死的青铜配重机括」拉索稳频，震出齿缝证物！',
+    accentHex: '#f59e0b',
+  },
+  harmonic_tuning_fork: {
+    shortLabel: '共鸣海雾音叉',
+    tier1: '主轴铜齿已恢复稳频，三楼右侧的雾号铜管还差一次精准校音，才能贯通全港归航雾笛。',
+    tier2: '前往【三楼 · 铜轮机械层】，点击右侧橡木座上的「共鸣海雾音叉」重启十里雾笛！',
+    accentHex: '#38bdf8',
+  },
+};
+
+function resolveNextLighthouseObjective(
+  foundClues: readonly string[],
+  fresnelCompleted: boolean
+): LighthouseObjectiveTarget | null {
+  for (const clue of LIGHTHOUSE_CLUES) {
+    if (!foundClues.includes(clue.id)) {
+      const box = LIGHTHOUSE_PROP_HITBOXES[clue.id] ?? {
+        x: clue.x - clue.w / 2,
+        y: clue.y - clue.h / 2,
+        w: clue.w,
+        h: clue.h,
+      };
+      const meta = CLUE_PROGRESSIVE_HINTS[clue.id];
+      return {
+        floorId: clue.floorId,
+        propId: clue.id,
+        propLabel: meta?.shortLabel ?? clue.label,
+        propX: Math.round(box.x + box.w / 2),
+        propY: Math.round(box.y),
+        accentHex: meta?.accentHex ?? '#fbbf24',
+        tier1Hint:
+          meta?.tier1 ?? `前往${clue.floorShortLabel}细查可疑器物，寻找 1998 年海难真相。`,
+        tier2Hint:
+          meta?.tier2 ?? `前往${clue.floorShortLabel}，点击「${clue.label}」推进案情！`,
+      };
+    }
+  }
+
+  if (!fresnelCompleted) {
+    const prismBox = LIGHTHOUSE_PROP_HITBOXES.starlight_prism_lens;
+    return {
+      floorId: 'lantern_deck',
+      propId: PRISM_LENS_HOTSPOT.id,
+      propLabel: '菲涅尔主棱镜',
+      propX: Math.round(prismBox.x + prismBox.w / 2),
+      propY: Math.round(prismBox.y),
+      accentHex: '#38bdf8',
+      tier1Hint: '全部铁证与铜齿共鸣皆已就位，风暴眼正盘踞在顶层玻璃穹顶之外，等待主光破雾！',
+      tier2Hint: '登上【四楼 · 星穹菲涅尔灯台】，点击中央「菲涅尔水晶主棱镜」聚光并拉响归航雾笛！',
+    };
+  }
+
+  return null;
+}
 
 export { isLighthouseMysteryCleared, loadLighthouseMysterySave };
 
@@ -244,9 +353,10 @@ export function LighthouseMysteryGame({
   const [seenFloorIntros, setSeenFloorIntros] = useState<LighthouseFloorId[]>([]);
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
 
-  // Modals & toast
+  // Modals, wayfinder & toast
   const [showNotebook, setShowNotebook] = useState(false);
   const [showHints, setShowHints] = useState(false);
+  const [showWayfinder, setShowWayfinder] = useState(true);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
   const [lighthouseDeathCount, setLighthouseDeathCount] = useState<number>(() => {
@@ -271,6 +381,11 @@ export function LighthouseMysteryGame({
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
+  const hintPulseUntilRef = useRef(0);
+  const hintTierRef = useRef<{ key: string; tier: 0 | 1 | 2 }>({
+    key: '',
+    tier: 0,
+  });
 
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
@@ -293,6 +408,8 @@ export function LighthouseMysteryGame({
     showNotebook || activeMinigame !== null || activeDeathId !== null;
   const showHintsRef = useRef(showHints);
   showHintsRef.current = showHints;
+  const showWayfinderRef = useRef(showWayfinder);
+  showWayfinderRef.current = showWayfinder;
   const seenIntrosRef = useRef<LighthouseFloorId[]>(seenFloorIntros);
   seenIntrosRef.current = seenFloorIntros;
   const activeBeatsRef = useRef<LighthouseStoryBeat[]>(activeBeats);
@@ -329,6 +446,40 @@ export function LighthouseMysteryGame({
     return currentFloorClues.find((c) => c.id === nearbyHotspotId) ?? null;
   }, [currentFloorClues, nearbyHotspotId]);
 
+  const nextObjective = useMemo(
+    () => resolveNextLighthouseObjective(foundClues, fresnelCompleted),
+    [foundClues, fresnelCompleted]
+  );
+
+  const recommendedStairDir = useMemo(() => {
+    if (!nextObjective) return null;
+    const dir = computeLinearDoorDirection(
+      FLOOR_ORDER,
+      floorId,
+      nextObjective.floorId,
+      true
+    );
+    return dir === 'up' || dir === 'down' ? dir : null;
+  }, [floorId, nextObjective]);
+
+  const downFloorId = useMemo(
+    () => getAdjacentFloorId(floorId, 'down'),
+    [floorId]
+  );
+  const upFloorId = useMemo(() => getAdjacentFloorId(floorId, 'up'), [floorId]);
+  const downFloorDef = useMemo(
+    () => (downFloorId ? getLighthouseFloor(downFloorId) : null),
+    [downFloorId]
+  );
+  const upFloorDef = useMemo(
+    () => (upFloorId ? getLighthouseFloor(upFloorId) : null),
+    [upFloorId]
+  );
+  const targetFloorDef = useMemo(
+    () => (nextObjective ? getLighthouseFloor(nextObjective.floorId) : null),
+    [nextObjective]
+  );
+
   const clearTimers = useCallback(() => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
@@ -354,6 +505,43 @@ export function LighthouseMysteryGame({
     },
     []
   );
+
+  // ---- Progressive 2-Tier Puzzle Hint Handler (Tier 1: atmospheric nudge; Tier 2: exact location + pulsing beacon) ----
+  const handleRequestPuzzleHint = useCallback(() => {
+    const obj = resolveNextLighthouseObjective(
+      foundCluesRef.current,
+      fresnelCompletedRef.current
+    );
+    if (!obj) {
+      pushToast(
+        '🌟 全部谜题与菲涅尔三棱镜已完备，准备迎接全港昭雪终幕！',
+        'starlight',
+        3600
+      );
+      return;
+    }
+    const targetKey = `${obj.floorId}:${obj.propId}`;
+    if (hintTierRef.current.key !== targetKey) {
+      hintTierRef.current = { key: targetKey, tier: 0 };
+    }
+    const nextTier: 1 | 2 = hintTierRef.current.tier === 0 ? 1 : 2;
+    hintTierRef.current = { key: targetKey, tier: nextTier };
+
+    if (!muted) {
+      if (nextTier === 1) {
+        soundEngine.playClick();
+      } else {
+        horrorAudio.playGlassChime();
+      }
+    }
+
+    if (nextTier === 1) {
+      pushToast(`💡 线索提示 (1/2)：${obj.tier1Hint}`, 'info', 4600);
+    } else {
+      hintPulseUntilRef.current = performance.now() + 8500;
+      pushToast(`💡 精准指引 (2/2)：${obj.tier2Hint}`, 'starlight', 5200);
+    }
+  }, [muted, pushToast]);
 
   const playCueSfx = useCallback(
     (cue?: LighthouseStoryBeat['sfxCue']) => {
@@ -1636,6 +1824,25 @@ export function LighthouseMysteryGame({
           const downFloor = getAdjacentFloorId(s.floorId, 'down');
           const upFloor = getAdjacentFloorId(s.floorId, 'up');
 
+          const nextObj = resolveNextLighthouseObjective(
+            foundCluesRef.current,
+            fresnelCompletedRef.current
+          );
+          const doorSide = nextObj
+            ? computeLinearDoorDirection(
+                FLOOR_ORDER,
+                s.floorId,
+                nextObj.floorId,
+                true
+              )
+            : null;
+          const strongPulse = now < hintPulseUntilRef.current;
+          const wayfinderActive =
+            isExplore &&
+            !s.symphonyAnimating &&
+            !s.cinematicCam.active &&
+            (showWayfinderRef.current || strongPulse);
+
           const renderState: LighthouseRenderState = {
             floorId: s.floorId,
             time: tSec,
@@ -1658,6 +1865,10 @@ export function LighthouseMysteryGame({
             hasStairsUp: floor.hasStairsUp,
             stairsDownLabel: downFloor ? getLighthouseFloor(downFloor).shortTag : undefined,
             stairsUpLabel: upFloor ? getLighthouseFloor(upFloor).shortTag : undefined,
+            recommendedStairDir:
+              wayfinderActive && (doorSide === 'up' || doorSide === 'down')
+                ? doorSide
+                : null,
             counterweightFixed: isCounterweightFixed,
             tuningForkFound: foundCluesRef.current.includes('harmonic_tuning_fork'),
             allCluesCollected: allFound,
@@ -1670,6 +1881,31 @@ export function LighthouseMysteryGame({
           };
 
           renderLighthouseFloor(ctx, renderState);
+
+          if (wayfinderActive && nextObj) {
+            const doorTarget: WayfinderDoorTarget | null = doorSide
+              ? {
+                  side: doorSide,
+                  targetRoomName: FLOOR_WAYFINDER_NAMES[nextObj.floorId],
+                }
+              : null;
+            const propTarget: WayfinderPropTarget | null =
+              !doorSide && nextObj.floorId === s.floorId
+                ? {
+                    x: nextObj.propX,
+                    y: nextObj.propY,
+                    label: nextObj.propLabel,
+                    accentHex: nextObj.accentHex,
+                  }
+                : null;
+            renderCanvasWayfinder(ctx, LIGHTHOUSE_W, LIGHTHOUSE_H, tSec, {
+              enabled: true,
+              doorTarget,
+              propTarget,
+              strongPulse,
+            });
+          }
+
           ctx.restore();
         }
       }
@@ -2424,11 +2660,11 @@ export function LighthouseMysteryGame({
   const typedText = fullBeatText.slice(0, typedChars);
 
   const bubbleLeftPct = bubbleAnchor
-    ? Math.max(18, Math.min(82, (bubbleAnchor.x / LIGHTHOUSE_W) * 100))
+    ? Math.max(24, Math.min(76, (bubbleAnchor.x / LIGHTHOUSE_W) * 100))
     : 50;
   const bubbleBottomPct = bubbleAnchor
-    ? Math.max(36, Math.min(72, ((LIGHTHOUSE_H - bubbleAnchor.y) / LIGHTHOUSE_H) * 100 + 8))
-    : 64;
+    ? Math.max(36, Math.min(58, ((LIGHTHOUSE_H - bubbleAnchor.y) / LIGHTHOUSE_H) * 100 + 8))
+    : 56;
 
   return (
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050c18] text-slate-100">
@@ -2498,9 +2734,9 @@ export function LighthouseMysteryGame({
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-black ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-black whitespace-nowrap ${
               lighthouseDeathCount > 0
                 ? 'border-rose-500/65 bg-rose-950/80 text-rose-200'
                 : 'border-slate-700/80 bg-slate-900/90 text-slate-300'
@@ -2513,8 +2749,32 @@ export function LighthouseMysteryGame({
 
           <button
             type="button"
+            onClick={() => setShowWayfinder((v) => !v)}
+            className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-bold whitespace-nowrap transition ${
+              showWayfinder
+                ? 'border-amber-300/85 bg-amber-950/90 text-amber-100 shadow-sm'
+                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            }`}
+            title={showWayfinder ? '隐藏画面楼层与目标指引箭头' : '开启画面楼层与目标指引箭头'}
+          >
+            <span>🧭</span>
+            <span>指引</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRequestPuzzleHint}
+            className="flex shrink-0 items-center gap-1 rounded-md border border-yellow-400/65 bg-yellow-950/80 px-2 py-1 font-bold whitespace-nowrap text-yellow-200 transition hover:bg-yellow-900/85"
+            title="获取渐进式解谜提示（首次轻提示，再次点击触发精准位置高亮脉冲）"
+          >
+            <span>💡</span>
+            <span>提示</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowHints((v) => !v)}
-            className={`flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
+            className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-bold whitespace-nowrap transition ${
               showHints
                 ? 'border-cyan-300/85 bg-cyan-950/90 text-cyan-100 shadow-sm'
                 : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
@@ -2528,7 +2788,7 @@ export function LighthouseMysteryGame({
           <button
             type="button"
             onClick={() => setShowNotebook(true)}
-            className={`flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
+            className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-bold whitespace-nowrap transition ${
               allCluesCollected
                 ? 'border-cyan-400/70 bg-cyan-950/80 text-cyan-100 hover:bg-cyan-900'
                 : 'border-amber-500/50 bg-amber-950/70 text-amber-200 hover:bg-amber-900/75'
@@ -2549,7 +2809,7 @@ export function LighthouseMysteryGame({
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
-            className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
+            className="shrink-0 rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
             title={muted ? '开启音乐与音效' : '静音'}
           >
             {muted ? (
@@ -2567,7 +2827,7 @@ export function LighthouseMysteryGame({
               setActiveMinigame(null);
               setPhase('lobby');
             }}
-            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
+            className="shrink-0 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold whitespace-nowrap text-slate-300 hover:bg-slate-800"
           >
             目录
           </button>
@@ -2576,10 +2836,10 @@ export function LighthouseMysteryGame({
 
       {/* 📖 5-ACT CHAPTER PROGRESS BAR + GOLDEN NARRATIVE OBJECTIVE BANNER */}
       <div className="z-10 shrink-0 border-b border-amber-500/30 bg-gradient-to-r from-[#130e08] via-[#1b150c] to-[#0b1626] px-2.5 py-1 [@media(max-height:460px)]:py-0.5">
-        {/* 5-Act Chapter Progress Strip */}
-        <div className="no-scrollbar flex items-center justify-center gap-1 overflow-x-auto pb-1 [@media(max-height:460px)]:hidden">
-          <span className="shrink-0 text-[10px] font-black text-amber-300/90">
-            📖 剧情章节：
+        {/* Compact 5-Act Chapter Progress Strip (100% fits inside 1280×800 with zero right-edge clipping) */}
+        <div className="no-scrollbar flex min-w-0 w-full items-center justify-start gap-1 overflow-x-auto pb-1 md:justify-center [@media(max-height:460px)]:hidden">
+          <span className="shrink-0 text-[10px] font-black text-amber-300/90 whitespace-nowrap">
+            📖 章节：
           </span>
           {LIGHTHOUSE_CHAPTERS.map((ch, idx) => {
             const done = chapterProgress.completedActs.has(ch.act);
@@ -2598,19 +2858,21 @@ export function LighthouseMysteryGame({
                     if (!muted) horrorAudio.playMetalClank();
                     enterFloor(ch.floorId, 'left');
                   }}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black transition ${
+                  className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap transition ${
                     active
                       ? 'border-amber-300/90 bg-gradient-to-r from-amber-500/30 to-yellow-400/25 text-amber-100 shadow-sm'
                       : done
                         ? 'border-emerald-400/50 bg-emerald-950/55 text-emerald-200 hover:bg-emerald-900/60'
                         : 'border-slate-700/70 bg-slate-900/70 text-slate-400 hover:border-slate-600'
                   } disabled:cursor-default`}
-                  title={ch.objective}
+                  title={`${ch.fullLabel} — ${ch.objective}`}
                 >
                   {done && !active && (
-                    <CheckCircle2 className="h-3 w-3 text-emerald-300" />
+                    <CheckCircle2 className="h-2.5 w-2.5 shrink-0 text-emerald-300" />
                   )}
-                  <span>{ch.fullLabel}</span>
+                  <span>
+                    {ch.act}幕·{ch.title}
+                  </span>
                 </button>
                 {idx < LIGHTHOUSE_CHAPTERS.length - 1 && (
                   <span className="shrink-0 text-[10px] text-amber-500/50">→</span>
@@ -2670,7 +2932,7 @@ export function LighthouseMysteryGame({
             </div>
           )}
 
-          {/* COMPACT FLOATING SPEECH BUBBLE (Anchored cleanly above speaking actor) */}
+          {/* COMPACT FLOATING SPEECH BUBBLE (Anchored cleanly above speaking actor; never clips multi-line dialogue) */}
           {stageMode === 'cutscene' && currentBeat && bubbleMode && !activeMinigame && (
             <div
               onClick={advanceBeat}
@@ -2679,28 +2941,28 @@ export function LighthouseMysteryGame({
                 isNarratorBeat || !bubbleAnchor
                   ? {
                       left: '50%',
-                      top: '8%',
+                      top: '6%',
                       transform: 'translateX(-50%)',
-                      width: 'min(388px, 80cqw)',
+                      width: 'min(440px, 82cqw)',
                     }
                   : {
                       left: `${bubbleLeftPct}%`,
                       bottom: `${bubbleBottomPct}%`,
                       transform: 'translateX(-50%)',
-                      maxWidth: 'min(286px, 50cqw)',
-                      minWidth: 'min(154px, 34cqw)',
+                      maxWidth: 'min(356px, 64cqw)',
+                      minWidth: 'min(176px, 38cqw)',
                     }
               }
             >
               <div
-                className={`no-scrollbar max-h-[9.5em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
+                className={`no-scrollbar max-h-[18em] overflow-y-auto rounded-xl border-2 px-3 py-2 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
                   isNarratorBeat
                     ? 'border-amber-400/75 bg-[#0b182c]/95 text-amber-50'
                     : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
                 }`}
-                style={{ fontSize: 'clamp(9px, 1.55cqw, 11.5px)', lineHeight: 1.45 }}
+                style={{ fontSize: 'clamp(10px, 1.55cqw, 12px)', lineHeight: 1.48 }}
               >
-                <div className="mb-0.5 flex items-center justify-between gap-2">
+                <div className="mb-1 flex items-center justify-between gap-2">
                   <span
                     className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
                       isNarratorBeat
@@ -2714,7 +2976,7 @@ export function LighthouseMysteryGame({
                     {isTypewriterDone ? '▼' : '…'}
                   </span>
                 </div>
-                <p className="font-bold break-words">{typedText}</p>
+                <p className="font-bold whitespace-pre-wrap break-words">{typedText}</p>
               </div>
               {!isNarratorBeat && bubbleAnchor && (
                 <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
@@ -2777,8 +3039,8 @@ export function LighthouseMysteryGame({
           </>
         ) : (
           <>
-            {/* Mobile-Friendly Walk & Vertical Stair Controls */}
-            <div className="flex items-center gap-1">
+            {/* Mobile-Friendly Walk & Labeled Vertical Stair Quick-Jump Controls */}
+            <div className="flex min-w-0 items-center gap-1.5">
               <button
                 type="button"
                 aria-label="向左走"
@@ -2792,7 +3054,7 @@ export function LighthouseMysteryGame({
                 onPointerLeave={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-sky-400 active:text-slate-950"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-sky-400 active:text-slate-950"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -2809,42 +3071,67 @@ export function LighthouseMysteryGame({
                 onPointerLeave={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-sky-400 active:text-slate-950"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-sky-400 active:text-slate-950"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
 
-              {currentFloor.hasStairsDown && (
+              {downFloorDef && (
                 <button
                   type="button"
                   onClick={() => handleClimbStairs('down')}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-500/50 bg-slate-900 px-2 text-[11px] font-bold text-amber-200 hover:bg-slate-800"
-                  title="沿旋梯下楼 (S / ↓)"
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap transition ${
+                    showWayfinder && recommendedStairDir === 'down'
+                      ? 'animate-pulse border-2 border-amber-300 bg-amber-950/90 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.45)] hover:bg-amber-900'
+                      : 'border border-amber-500/50 bg-slate-900 text-amber-200 hover:bg-slate-800'
+                  }`}
+                  title={`沿旋梯下至「${downFloorDef.name}」 (S / ↓)`}
                 >
-                  <ArrowDown className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">下楼</span>
+                  <span>↓ 下至「{downFloorDef.name}」</span>
                 </button>
               )}
-              {currentFloor.hasStairsUp && (
+              {upFloorDef && (
                 <button
                   type="button"
                   onClick={() => handleClimbStairs('up')}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-sky-400/55 bg-slate-900 px-2 text-[11px] font-bold text-sky-200 hover:bg-slate-800"
-                  title="沿旋梯上楼 (W / ↑)"
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap transition ${
+                    showWayfinder && recommendedStairDir === 'up'
+                      ? 'animate-pulse border-2 border-amber-300 bg-amber-950/90 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.45)] hover:bg-amber-900'
+                      : 'border border-sky-400/55 bg-slate-900 text-sky-200 hover:bg-slate-800'
+                  }`}
+                  title={`沿旋梯上至「${upFloorDef.name}」 (W / ↑)`}
                 >
-                  <ArrowUp className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">上楼</span>
+                  <span>↑ 上至「{upFloorDef.name}」</span>
                 </button>
               )}
 
-              <span className="ml-1 hidden text-[11px] font-semibold text-slate-400 lg:inline">
-                WASD/方向键或点击画面漫步 · 上下旋梯自由穿梭四层
+              <span className="ml-1 hidden truncate text-[11px] font-semibold text-slate-400 xl:inline">
+                WASD/方向键漫步 · 上下旋梯穿梭四层
               </span>
             </div>
 
-            {/* Contextual Hint / Mechanism / Clue Actions (strictly gated by showHints so hidden switches stay unspoiled!) */}
+            {/* One-Click Objective Floor Jump & Contextual Actions */}
             <div className="flex shrink-0 items-center gap-1.5">
-              {!showHints && (
+              {nextObjective && nextObjective.floorId !== floorId && targetFloorDef && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!muted) horrorAudio.playMetalClank();
+                    enterFloor(
+                      nextObjective.floorId,
+                      targetFloorDef.floorNumber > currentFloor.floorNumber
+                        ? 'left'
+                        : 'right'
+                    );
+                  }}
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-300 px-3 text-[11px] font-black whitespace-nowrap text-slate-950 shadow-[0_0_14px_rgba(251,191,36,0.5)] transition hover:brightness-105"
+                  title={`一键前往目标楼层：${targetFloorDef.code} · ${targetFloorDef.name}`}
+                >
+                  <span>🧭 前往「{targetFloorDef.name}」→</span>
+                </button>
+              )}
+
+              {!showHints && (!nextObjective || nextObjective.floorId === floorId) && (
                 <span className="hidden text-[11px] font-semibold text-slate-400 sm:inline">
                   观察画面并点击器物、拉杆或人物交互
                 </span>
@@ -2918,24 +3205,9 @@ export function LighthouseMysteryGame({
               {showHints &&
                 !nearbyClue &&
                 nearbyHotspotId !== PRISM_LENS_HOTSPOT.id &&
-                allCluesCollected &&
-                floorId !== 'lantern_deck' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!muted) horrorAudio.playMetalClank();
-                      enterFloor('lantern_deck', 'left');
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-300 to-cyan-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
-                  >
-                    <span>🌟 直达四楼 · 聚光鸣笛 →</span>
-                  </button>
-                )}
-
-              {showHints &&
-                !nearbyClue &&
-                nearbyHotspotId !== PRISM_LENS_HOTSPOT.id &&
-                !allCluesCollected && (
+                !allCluesCollected &&
+                nextObjective &&
+                nextObjective.floorId === floorId && (
                   <button
                     type="button"
                     onClick={() => {
@@ -2949,19 +3221,11 @@ export function LighthouseMysteryGame({
                           : nextOnFloor.x;
                         liveRef.current.walkTargetX = Math.max(76, Math.min(564, tx));
                         liveRef.current.pendingClueId = nextOnFloor.id;
-                      } else {
-                        const nextAny = LIGHTHOUSE_CLUES.find(
-                          (c) => !foundClues.includes(c.id)
-                        );
-                        if (nextAny) {
-                          if (!muted) horrorAudio.playMetalClank();
-                          enterFloor(nextAny.floorId, 'left');
-                        }
                       }
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-950/75 px-3 py-1 text-[11px] font-black text-amber-200 hover:bg-amber-900"
                   >
-                    <span>🔍 推进当前章节调查</span>
+                    <span>🔍 推进当前楼层调查</span>
                   </button>
                 )}
             </div>
