@@ -8,6 +8,7 @@ import {
   type HorrorDeathDef,
   type HorrorDeathId,
 } from '../lib/horrorTheaterEngine';
+import { drawKoiHorrorFurryWraith } from '../lib/horrorChaseEngine';
 import type { CharacterConfig } from '../lib/character';
 
 export interface HorrorDeathSequenceModalProps {
@@ -206,21 +207,34 @@ function drawPixelVictimSprite(
 ): void {
   ctx.save();
   if (pose === 'collapsed') {
-    const fy = Math.round(footY - 6);
-    px(ctx, cx - 34, fy - 4, 16, 7, '#1e293b');
-    px(ctx, cx - 38, fy - 8, 12, 6, pal.fur);
-    px(ctx, cx - 40, fy - 7, 5, 4, pal.furLight);
-    px(ctx, cx - 18, fy - 11, 24, 14, '#18181b');
-    px(ctx, cx - 16, fy - 9, 20, 10, pal.coat);
-    px(ctx, cx + 2, fy - 10, 4, 12, pal.scarf);
-    px(ctx, cx + 6, fy - 16, 22, 18, '#18181b');
-    px(ctx, cx + 8, fy - 14, 18, 14, pal.fur);
-    px(ctx, cx + 10, fy - 6, 14, 6, pal.furLight);
-    px(ctx, cx + 22, fy - 18, 6, 6, pal.fur);
-    px(ctx, cx + 24, fy - 10, 6, 5, pal.fur);
-    px(ctx, cx + 13, fy - 11, 2, 2, '#09090b');
-    px(ctx, cx + 17, fy - 11, 2, 2, '#09090b');
-    px(ctx, cx + 15, fy - 9, 2, 2, '#09090b');
+    // Koi-grade fallen Furry protagonist on the floorboards (pointed fox ears, cheek ruffs, fluffy tail!)
+    const fy = Math.round(footY - 5);
+    // Outstretched boots & fluffy white-tipped fox tail
+    px(ctx, cx - 35, fy - 4, 14, 6, '#1e293b');
+    px(ctx, cx - 44, fy - 10, 15, 8, '#18181b');
+    px(ctx, cx - 43, fy - 9, 13, 6, pal.fur);
+    px(ctx, cx - 45, fy - 8, 6, 4, pal.furLight);
+    // Layered coat torso + golden scarf
+    px(ctx, cx - 22, fy - 12, 26, 14, '#18181b');
+    px(ctx, cx - 20, fy - 10, 22, 10, pal.coat);
+    px(ctx, cx - 18, fy - 8, 16, 4, '#991b1b');
+    px(ctx, cx + 1, fy - 11, 4, 12, pal.scarf);
+    // Rounded Furry fox head with cheek tufts, pointed ears & tapered snout (zero square box!)
+    px(ctx, cx + 5, fy - 16, 22, 17, '#18181b');
+    px(ctx, cx + 7, fy - 15, 18, 15, pal.fur);
+    px(ctx, cx + 10, fy - 7, 15, 6, pal.furLight);
+    px(ctx, cx + 23, fy - 6, 4, 4, pal.furLight); // tapered snout tip
+    px(ctx, cx + 26, fy - 5, 2, 2, '#09090b'); // dark nose
+    // Pointed furry ears slumped backward
+    px(ctx, cx + 10, fy - 21, 7, 6, '#18181b');
+    px(ctx, cx + 11, fy - 20, 5, 5, pal.fur);
+    px(ctx, cx + 12, fy - 19, 3, 3, '#fda4af');
+    px(ctx, cx + 19, fy - 20, 7, 6, '#18181b');
+    px(ctx, cx + 20, fy - 19, 5, 5, pal.fur);
+    // Lifeless crossed eyes
+    px(ctx, cx + 13, fy - 12, 2, 2, '#09090b');
+    px(ctx, cx + 17, fy - 12, 2, 2, '#09090b');
+    px(ctx, cx + 15, fy - 10, 2, 2, '#09090b');
     ctx.restore();
     return;
   }
@@ -239,43 +253,56 @@ function drawPixelVictimSprite(
   }
 
   px(ctx, x - 14, y - 4, 28, 6, 'rgba(0, 0, 0, 0.52)');
-  px(ctx, x - 9, y - 16, 7, 15, '#1e293b');
-  px(ctx, x + 2, y - 16, 7, 15, '#1e293b');
-  px(ctx, x - 22, y - 24, 12, 10, pal.fur);
-  px(ctx, x - 24, y - 22, 5, 6, pal.furLight);
-  px(ctx, x - 13, y - 38, 26, 24, '#18181b');
-  px(ctx, x - 11, y - 36, 22, 20, pal.coat);
-  px(ctx, x - 11, y - 36, 22, 4, pal.scarf);
+  px(ctx, x - 8, y - 15, 6, 14, '#1e293b');
+  px(ctx, x + 2, y - 15, 6, 14, '#1e293b');
+  // Fluffy curved Furry tail
+  px(ctx, x - 24, y - 24, 14, 10, '#18181b');
+  px(ctx, x - 23, y - 23, 12, 8, pal.fur);
+  px(ctx, x - 25, y - 22, 6, 5, pal.furLight);
+  // Layered coat + scarf
+  px(ctx, x - 12, y - 37, 24, 23, '#18181b');
+  px(ctx, x - 10, y - 35, 20, 19, pal.coat);
+  px(ctx, x - 10, y - 35, 20, 4, pal.scarf);
   if (pose === 'tremble' || pose === 'dragged') {
-    px(ctx, x - 19, y - 44, 7, 14, pal.coat);
-    px(ctx, x + 12, y - 44, 7, 14, pal.coat);
+    px(ctx, x - 18, y - 43, 6, 13, pal.coat);
+    px(ctx, x + 12, y - 43, 6, 13, pal.coat);
   } else {
-    px(ctx, x - 17, y - 34, 5, 16, pal.coat);
-    px(ctx, x + 12, y - 34, 5, 16, pal.coat);
+    px(ctx, x - 16, y - 33, 5, 15, pal.coat);
+    px(ctx, x + 11, y - 33, 5, 15, pal.coat);
   }
 
+  // Rounded Koi-grade Furry head with pointed pink-inner ears & cheek tufts
   ctx.save();
-  ctx.translate(x, y - 42);
+  ctx.translate(x, y - 41);
   if (pose === 'snapped') {
     ctx.rotate(0.95);
   }
-  px(ctx, -13, -30, 8, 10, '#18181b');
-  px(ctx, -11, -28, 5, 7, pal.fur);
-  px(ctx, 5, -30, 8, 10, '#18181b');
-  px(ctx, 6, -28, 5, 7, pal.fur);
-  px(ctx, -14, -22, 28, 22, '#18181b');
-  px(ctx, -12, -20, 24, 18, pal.fur);
-  px(ctx, -10, -10, 20, 8, pal.furLight);
+  // Pointed fox ears
+  px(ctx, -13, -31, 8, 12, '#18181b');
+  px(ctx, -12, -29, 6, 9, pal.fur);
+  px(ctx, -11, -27, 4, 6, '#fda4af');
+  px(ctx, 5, -31, 8, 12, '#18181b');
+  px(ctx, 6, -29, 6, 9, pal.fur);
+  px(ctx, 7, -27, 4, 6, '#fda4af');
+  // Rounded head + flared cheek ruffs
+  px(ctx, -13, -22, 26, 21, '#18181b');
+  px(ctx, -16, -12, 5, 6, '#18181b');
+  px(ctx, 11, -12, 5, 6, '#18181b');
+  px(ctx, -11, -20, 22, 17, pal.fur);
+  px(ctx, -15, -11, 5, 4, pal.furLight);
+  px(ctx, 10, -11, 5, 4, pal.furLight);
+  px(ctx, -9, -10, 18, 7, pal.furLight);
+  px(ctx, -2, -9, 4, 2, '#09090b'); // dark nose
   if (pose === 'snapped') {
-    px(ctx, -8, -15, 5, 4, '#f8fafc');
-    px(ctx, 3, -15, 5, 4, '#f8fafc');
-    px(ctx, -6, -14, 1, 1, '#991b1b');
-    px(ctx, 5, -14, 1, 1, '#991b1b');
+    px(ctx, -8, -16, 5, 4, '#f8fafc');
+    px(ctx, 3, -16, 5, 4, '#f8fafc');
+    px(ctx, -6, -15, 1, 1, '#991b1b');
+    px(ctx, 5, -15, 1, 1, '#991b1b');
   } else {
-    px(ctx, -8, -16, 5, 5, '#f8fafc');
-    px(ctx, 3, -16, 5, 5, '#f8fafc');
-    px(ctx, -6, -14, 2, 2, '#09090b');
-    px(ctx, 5, -14, 2, 2, '#09090b');
+    px(ctx, -8, -17, 5, 5, '#f8fafc');
+    px(ctx, 3, -17, 5, 5, '#f8fafc');
+    px(ctx, -6, -15, 2, 2, '#09090b');
+    px(ctx, 5, -15, 2, 2, '#09090b');
   }
   ctx.restore();
   ctx.restore();
@@ -311,46 +338,18 @@ function drawPixelStalkerExecutioner(
   ctx: CanvasRenderingContext2D,
   cx: number,
   footY: number,
-  grabProgress: number,
+  _grabProgress: number,
   snapped: boolean,
   t: number
 ): void {
-  const twitch = Math.floor(t * 10) % 2 === 0 ? 1 : -1;
-  const x = Math.round(cx) + twitch;
-  const y = Math.round(footY);
-  px(ctx, x - 26, y - 5, 52, 9, 'rgba(0, 0, 0, 0.72)');
-  px(ctx, x - 22, y - 72, 44, 68, '#0c0509');
-  px(ctx, x - 18, y - 68, 36, 48, '#160910');
-  for (let r = 0; r < 4; r++) {
-    px(ctx, x - 11, y - 56 + r * 7, 22, 2, '#475569');
-  }
-  const hy = y - 104;
-  px(ctx, x - 18, hy - 2, 36, 36, '#050205');
-  px(ctx, x - 16, hy, 32, 32, '#e2e8f0');
-  for (const side of [-1, 1]) {
-    const ex = x + side * 7;
-    const ey = hy + 10;
-    px(ctx, ex - 5, ey - 3, 10, 8, '#020104');
-    px(ctx, ex - 2, ey - 1, 4, 3, '#ef4444');
-    px(ctx, ex, ey, 2, 1, '#ffffff');
-    const drip = 12 + ((Math.floor(t * 18) + (side > 0 ? 5 : 0)) % 12);
-    px(ctx, ex - 1, ey + 5, 3, drip, '#991b1b');
-    px(ctx, ex, ey + 6, 1, drip - 3, '#dc2626');
-  }
-  px(ctx, x - 10, hy + 21, 20, 8, '#020104');
-  for (let tx = -8; tx <= 6; tx += 4) {
-    px(ctx, x + tx, hy + 21, 2, 3, '#f8fafc');
-    px(ctx, x + tx + 1, hy + 26, 2, 3, '#f8fafc');
-  }
-  const reach = easeOutCubic(grabProgress);
-  const armY = y - 56;
-  const twistOffset = snapped ? 10 : 0;
-  px(ctx, x - 24, armY - twistOffset * 0.4, Math.round(14 + reach * 12), 6, '#0c0509');
-  px(ctx, x - 14 + Math.round(reach * 8), armY - 2 - twistOffset * 0.5, 8, 9, '#e2e8f0');
-  px(ctx, x - 8 + Math.round(reach * 8), armY - 2 - twistOffset * 0.5, 4, 8, '#dc2626');
-  px(ctx, x + 10 - Math.round(reach * 6), armY + twistOffset * 0.5, Math.round(14 + reach * 12), 6, '#0c0509');
-  px(ctx, x + 6 - Math.round(reach * 8), armY - 2 + twistOffset * 0.5, 8, 9, '#e2e8f0');
-  px(ctx, x + 4 - Math.round(reach * 8), armY - 2 + twistOffset * 0.5, 4, 8, '#dc2626');
+  // Reuse our Koi-grade Corrupted Horror Furry Stag-Wolf Wraith (ZERO goofy blocks!)
+  drawKoiHorrorFurryWraith(ctx, cx, footY, {
+    kind: 'fireplace_wraith',
+    facing: 1,
+    t,
+    scale: 1.24,
+    mode: snapped ? 'execute_loom' : 'execute_grab',
+  });
 }
 
 function drawPixelClockGear(
@@ -388,7 +387,7 @@ function renderInScenePixelExecution(
 
   const EXEC_T = 0.65;
   const cx = STAGE_W / 2;
-  const floorY = 252;
+  const floorY = 220;
 
   // 1. Sudden dramatic spotlight darkening over the LIVE room
   const darkIn = easeOutCubic(clamp(t / 0.45, 0, 1));
