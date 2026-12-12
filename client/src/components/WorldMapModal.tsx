@@ -1052,7 +1052,8 @@ export function WorldMapModal({
     return (
       <svg
         viewBox="0 0 900 470"
-        className="block h-auto w-[680px] min-w-[680px] select-none sm:w-full sm:min-w-0"
+        preserveAspectRatio="xMidYMid meet"
+        className="block h-auto w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
@@ -1564,7 +1565,8 @@ export function WorldMapModal({
     return (
       <svg
         viewBox="0 0 900 470"
-        className="block h-auto w-[680px] min-w-[680px] select-none sm:w-full sm:min-w-0"
+        preserveAspectRatio="xMidYMid meet"
+        className="block h-auto w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
@@ -1890,7 +1892,8 @@ export function WorldMapModal({
     return (
       <svg
         viewBox="0 0 900 470"
-        className="block h-auto w-[680px] min-w-[680px] select-none sm:w-full sm:min-w-0"
+        preserveAspectRatio="xMidYMid meet"
+        className="block h-auto w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
@@ -2641,7 +2644,8 @@ export function WorldMapModal({
     return (
       <svg
         viewBox="0 0 900 470"
-        className="block h-auto w-[680px] min-w-[680px] select-none sm:w-full sm:min-w-0"
+        preserveAspectRatio="xMidYMid meet"
+        className="block h-auto w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
@@ -3066,7 +3070,8 @@ export function WorldMapModal({
   const renderDongdongInteriorMap = () => (
     <svg
       viewBox="0 0 860 492"
-      className="block h-auto w-[660px] min-w-[660px] select-none sm:w-full sm:min-w-0"
+      preserveAspectRatio="xMidYMid meet"
+      className="block h-auto w-full select-none"
       xmlns="http://www.w3.org/2000/svg"
     >
       <defs>
@@ -3848,17 +3853,23 @@ export function WorldMapModal({
     </svg>
   );
 
+  const mapAspect =
+    mapLevel === 'town_interior' && selectedTown === 'dongdong' ? 860 / 492 : 900 / 470;
+
   return (
     <div
       data-px-theme="atlas"
-      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 sm:p-3.5 [@media(max-height:480px)]:p-1.5"
+      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 sm:p-3 [@media(max-height:500px)]:p-1"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label="东东的小世界探险图集"
     >
       <div
-        className="px-modal max-h-[92dvh] w-full max-w-5xl [@media(max-height:480px)]:max-h-[96dvh]"
+        className="px-modal max-h-[96dvh]"
+        style={{
+          width: `min(96vw, 1120px, calc((94dvh - 116px) * ${mapAspect.toFixed(4)} + 8px))`,
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* ================= TOP GILDED WALNUT ATLAS HEADER ================= */}
@@ -3987,462 +3998,55 @@ export function WorldMapModal({
           </div>
         </div>
 
-        {/* ================= MAIN ILLUSTRATED ATLAS CANVAS ================= */}
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#23170f] p-2 sm:p-3 [@media(max-height:480px)]:p-1.5">
-          {/* Mobile horizontal pan hint */}
-          <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-bold text-amber-200/85 md:hidden">
-            <span>👈 左右滑动浏览图集，点击地标缩放或瞬移 👉</span>
-            <span className="shrink-0">{seasonMeta.emoji} {seasonMeta.shortLabel}季</span>
-          </div>
-
-          <div className="no-scrollbar touch-pan-x-smooth relative overflow-x-auto rounded-xl border-2 border-[#a87236] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] sm:overflow-hidden [@media(max-height:480px)]:mx-auto [@media(max-height:480px)]:max-w-[540px]">
-            {mapLevel === 'country' && renderCountryMap()}
-            {mapLevel === 'city' && renderCityMap()}
-            {mapLevel === 'towns' && renderTownsMap()}
-            {mapLevel === 'town_interior' &&
-              (selectedTown === 'seaside'
-                ? renderSeasideInteriorMap()
-                : renderDongdongInteriorMap())}
-          </div>
-
-          {/* Mobile Quick-Jump Pills tailored to the active level (< 768px) */}
-          <div className="mt-2.5 space-y-2 rounded-xl border border-[#8c5a2b]/60 bg-[#2f1f14]/90 p-2.5 md:hidden">
-            {mapLevel === 'town_interior' && selectedTown === 'dongdong' && (
-              <>
-                <div>
-                  <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
-                    🌿 东东小镇 · 户外 6 大场景一键瞬移
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {OUTDOOR_PINS.map((pin) => {
-                      const active = currentZone === pin.id;
-                      return (
-                        <button
-                          key={pin.id}
-                          type="button"
-                          onClick={() => handleGo(pin.id)}
-                          className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 text-xs font-black transition-all ${
-                            active
-                              ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-sm'
-                              : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
-                          }`}
-                        >
-                          <span>{pin.emoji}</span>
-                          <span className="truncate">{pin.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
-                    🏡 室内四厅 & 地下秘境 / 跨镇专线
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {INDOOR_PINS.map((pin) => {
-                      const active = currentZone === pin.id;
-                      const isArcadePin = pin.id === 'arcade';
-                      return (
-                        <button
-                          key={pin.id}
-                          type="button"
-                          onClick={() => handleGo(pin.id)}
-                          className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 text-xs font-black transition-all ${
-                            active
-                              ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-sm'
-                              : isArcadePin
-                                ? 'border-fuchsia-400/80 bg-[#231042] text-amber-200 active:scale-[0.98]'
-                                : 'border-[#8c5a2b]/70 bg-[#fff7df] text-[#3d2210] active:scale-[0.98]'
-                          }`}
-                        >
-                          <span>{pin.emoji}</span>
-                          <span className="truncate">{pin.label}</span>
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      onClick={() => handleGo('dungeon')}
-                      className={`col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-all ${
-                        isDungeonCurrent
-                          ? 'border-indigo-300 bg-indigo-600 text-white'
-                          : 'border-indigo-500/80 bg-[#18173b] text-indigo-100 active:scale-[0.98]'
-                      }`}
-                    >
-                      <span>🐾</span>
-                      <span>福瑞的地牢冒险 · 24生态肉鸽</span>
-                      {isDungeonCurrent && <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px]">当前</span>}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {mapLevel === 'town_interior' && selectedTown === 'seaside' && (
-              <div>
-                <div className="mb-1.5 text-[11px] font-black text-cyan-200">
-                  🌊 潮汐灯塔海滨镇 · 快捷前往
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleGo('seaside')}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 border-cyan-300 bg-cyan-600 px-3 py-1.5 text-xs font-black text-white"
-                  >
-                    <span>🌊</span>
-                    <span>{playerInSeaside ? '留在海滨镇漫步' : '乘车直达海滨镇'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleGo('station')}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 border-amber-400/80 bg-[#fff7df] px-3 py-1.5 text-xs font-black text-[#3d2210]"
-                  >
-                    <span>🚉</span>
-                    <span>返回森林车站</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {mapLevel === 'towns' && (
-              <div>
-                <div className="mb-1.5 text-[11px] font-black text-amber-200/90">
-                  🏘️ 绒海市辖区 · 快速切换小镇
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => goLevel('town_interior', 'dongdong')}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-emerald-400 bg-[#fff7df] px-2 py-1.5 text-xs font-black text-[#14532d]"
-                  >
-                    <span>🏡</span>
-                    <span>东东小镇</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => goLevel('town_interior', 'seaside')}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-cyan-400 bg-[#0c2d48] px-2 py-1.5 text-xs font-black text-cyan-100"
-                  >
-                    <span>🌊</span>
-                    <span>海滨镇</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleGo('train')}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-rose-400 bg-[#2b101d] px-2 py-1.5 text-xs font-black text-rose-100"
-                  >
-                    <span>🚂</span>
-                    <span>K404 列车</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleGo('school')}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-sky-400 bg-[#0c2348] px-2 py-1.5 text-xs font-black text-sky-100"
-                  >
-                    <span>🏫</span>
-                    <span>绒谷学园</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleGo('zhaosheng')}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-amber-400 bg-[#231442] px-2 py-1.5 text-xs font-black text-amber-100"
-                  >
-                    <span>🏢</span>
-                    <span>昭盛大楼</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleGo('fortress')}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border-2 border-emerald-400 bg-[#0d2b2a] px-2 py-1.5 text-xs font-black text-emerald-100"
-                  >
-                    <span>🏚️</span>
-                    <span>雾岭老宅</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(mapLevel === 'city' || mapLevel === 'country') && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-amber-100">
-                  {mapLevel === 'country' ? '点击星绒海湾省放大查看城市图' : '点击绒海市放大查看下辖小镇'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => goLevel(mapLevel === 'country' ? 'city' : 'towns')}
-                  className="shrink-0 rounded-xl border-2 border-amber-300 bg-amber-400 px-3 py-1.5 text-xs font-black text-amber-950"
-                >
-                  {mapLevel === 'country' ? '进入城市图 →' : '进入小镇群 →'}
-                </button>
-              </div>
-            )}
-          </div>
+        {/* ================= MAIN ILLUSTRATED ATLAS CANVAS (EDGE-TO-EDGE EXACT ASPECT FIT, ZERO GAPS & ZERO SCROLL!) ================= */}
+        <div className="min-h-0 w-full overflow-hidden bg-[#1a1009]">
+          {mapLevel === 'country' && renderCountryMap()}
+          {mapLevel === 'city' && renderCityMap()}
+          {mapLevel === 'towns' && renderTownsMap()}
+          {mapLevel === 'town_interior' &&
+            (selectedTown === 'seaside'
+              ? renderSeasideInteriorMap()
+              : renderDongdongInteriorMap())}
         </div>
 
-        {/* ================= BOTTOM CARTOGRAPHER INFO & QUICK-TELEPORT BAR (2-Tier: Zero Description Squeezing!) ================= */}
-        <div className="flex shrink-0 flex-col gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-2 text-[#3d2210] sm:px-4 sm:py-2.5 [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:py-1.5">
-          {/* Tier 1: Full-Width Readable Location Info + Contextual Primary CTA */}
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#8c5a2b] bg-[#fff9eb] text-lg shadow-xs sm:h-9 sm:w-9 sm:text-xl [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7 [@media(max-height:480px)]:text-base">
-                {activeBottomInfo.emoji}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5 text-xs font-black sm:text-sm [@media(max-height:480px)]:text-xs">
-                  <span className="truncate">{activeBottomInfo.title}</span>
-                  <span
-                    className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black ${
-                      activeBottomInfo.badgeTone === 'current'
-                        ? 'bg-rose-600 text-white'
-                        : activeBottomInfo.badgeTone === 'purified'
-                          ? 'bg-amber-400 text-[#3b200e]'
-                          : activeBottomInfo.badgeTone === 'mystery'
-                            ? 'bg-indigo-700 text-indigo-100'
-                            : activeBottomInfo.badgeTone === 'locked'
-                              ? 'bg-slate-600 text-slate-100'
-                              : 'bg-emerald-700 text-emerald-50'
-                    }`}
-                  >
-                    {activeBottomInfo.badgeTone === 'current' && <MapPin className="h-2.5 w-2.5" />}
-                    {(activeBottomInfo.badgeTone === 'mystery' || activeBottomInfo.badgeTone === 'purified') && (
-                      <Sparkles className="h-2.5 w-2.5" />
-                    )}
-                    {activeBottomInfo.badgeText}
-                  </span>
-                </div>
-                <p className="line-clamp-2 text-[11px] leading-snug font-semibold text-[#754822] [@media(max-height:480px)]:line-clamp-1 [@media(max-height:480px)]:text-[10.5px]">
-                  {activeBottomInfo.desc}
-                </p>
-              </div>
-            </div>
-
-            {activeBottomInfo.actionLabel && activeBottomInfo.onAction && (
-              <button
-                type="button"
-                onClick={activeBottomInfo.onAction}
-                className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1 rounded-xl border-2 border-amber-600 bg-gradient-to-b from-amber-400 to-amber-500 px-3 py-1.5 text-xs font-black whitespace-nowrap text-[#3b200e] shadow-sm transition hover:brightness-105 sm:min-h-0 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[11px]"
-              >
-                {activeBottomInfo.actionLabel}
-              </button>
-            )}
-          </div>
-
-          {/* Tier 2: Crisp Quick-Teleport & 3-Story-Dungeon Shortcut Strip (Fits all 11 pills cleanly even at 844×390) */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-bold text-[#754822] md:flex-wrap md:overflow-visible md:pb-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:overflow-x-auto">
-            {onOpenArcade && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playDoorOpen();
-                  onOpenArcade();
-                }}
-                className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 border-fuchsia-500/80 bg-[#231042] px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-fuchsia-100 shadow-xs transition hover:bg-fuchsia-900 sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px]"
-              >
-                <span>🕹️</span>
-                <span>游艺厅</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => handleGo('dorm')}
-              onMouseEnter={() => setHoveredZone('dorm')}
-              onMouseLeave={() => setHoveredZone(null)}
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                currentZone === 'dorm'
-                  ? 'border-violet-300 bg-violet-700 text-white'
-                  : 'border-violet-500/80 bg-[#1e153a] text-violet-100 hover:bg-violet-900'
+        {/* ================= ULTRA-SLIM SINGLE-LINE LOCATION FOOTER (ZERO CLUTTER PILLS) ================= */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="shrink-0 text-base leading-none">{activeBottomInfo.emoji}</span>
+            <span className="shrink-0 text-xs font-black">{activeBottomInfo.title}</span>
+            <span
+              className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-black ${
+                activeBottomInfo.badgeTone === 'current'
+                  ? 'bg-rose-600 text-white'
+                  : activeBottomInfo.badgeTone === 'purified'
+                    ? 'bg-amber-400 text-[#3b200e]'
+                    : activeBottomInfo.badgeTone === 'mystery'
+                      ? 'bg-indigo-700 text-indigo-100'
+                      : activeBottomInfo.badgeTone === 'locked'
+                        ? 'bg-slate-600 text-slate-100'
+                        : 'bg-emerald-700 text-emerald-50'
               }`}
             >
-              <span>🌙</span>
-              <span>猛鬼宿舍</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleGo('train')}
-              onMouseEnter={() => setHoveredZone('train')}
-              onMouseLeave={() => setHoveredZone(null)}
-              title={
-                railwayPurified
-                  ? '✨ 已净化 · K404星穹专列已净化，随时登车重温或畅游全图！'
-                  : '⚠️ 异象笼罩 · 待净化：登上 K404 午夜怪谈列车，净化后解锁星穹专列！'
-              }
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                currentZone === 'train'
-                  ? 'border-rose-300 bg-rose-700 text-white'
-                  : 'border-rose-500/80 bg-[#2b101d] text-rose-100 hover:bg-rose-900'
-              }`}
-            >
-              <span>🚂</span>
-              <span>K404列车</span>
-              {railwayPurified && <span className="text-[10px] text-amber-300">✓</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleGo('seaside')}
-              onMouseEnter={() => setHoveredZone('seaside')}
-              onMouseLeave={() => setHoveredZone(null)}
-              title={
-                lighthouseCleared
-                  ? '✨ 已净化 · 星光灯塔重燃！直达潮汐灯塔海滨镇漫步海湾！'
-                  : '⚠️ 雾海灯塔异象笼罩 · 待净化：直达潮汐灯塔海滨镇探索雾海灯塔！'
-              }
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                currentZone === 'seaside'
-                  ? 'border-cyan-300 bg-cyan-700 text-white'
-                  : 'border-cyan-400/85 bg-[#0c2d48] text-cyan-100 hover:bg-cyan-900'
-              }`}
-            >
-              <span>🌊</span>
-              <span>潮汐海滨镇</span>
-              {lighthouseCleared && <span className="text-[10px] text-amber-300">✓</span>}
-              {railwayPurified && (
-                <span className="rounded bg-fuchsia-400/25 px-1 py-0.5 text-[9px] text-fuchsia-200 [@media(max-height:480px)]:hidden">
-                  ⚡404
-                </span>
+              {activeBottomInfo.badgeTone === 'current' && <MapPin className="h-2.5 w-2.5" />}
+              {(activeBottomInfo.badgeTone === 'mystery' || activeBottomInfo.badgeTone === 'purified') && (
+                <Sparkles className="h-2.5 w-2.5" />
               )}
-            </button>
-
-            <span className="mx-0.5 h-4 w-px shrink-0 bg-[#b48142]/60 [@media(max-height:480px)]:hidden" aria-hidden="true" />
-
-            {/* All 3 Interactive Story Theater Landmarks */}
-            <button
-              type="button"
-              onClick={() => handleGo('school')}
-              onMouseEnter={() => setHoveredZone('school')}
-              onMouseLeave={() => setHoveredZone(null)}
-              title="前往绒谷第一学园，游玩《重启高三 · 绒毛状元反杀录》剧情演绎副本！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                currentZone === 'school'
-                  ? 'border-sky-300 bg-sky-700 text-white'
-                  : 'border-sky-400/85 bg-[#0f2547] text-sky-100 hover:bg-sky-900'
-              }`}
-            >
-              <span>🏫</span>
-              <span>绒谷学园</span>
-              {gaokaoCleared && <span className="text-[10px] text-emerald-300">✓</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleGo('zhaosheng')}
-              onMouseEnter={() => setHoveredZone('zhaosheng')}
-              onMouseLeave={() => setHoveredZone(null)}
-              title="前往昭盛绒光集团大楼，游玩《真假千金 · 昭盛股权大翻盘》剧情演绎副本！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                currentZone === 'zhaosheng'
-                  ? 'border-amber-300 bg-amber-700 text-white'
-                  : 'border-amber-400/85 bg-[#261645] text-amber-100 hover:bg-[#382166]'
-              }`}
-            >
-              <span>🏢</span>
-              <span>昭盛大楼</span>
-              {zhenjiaCleared && <span className="text-[10px] text-emerald-300">✓</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleGo('fortress')}
-              onMouseEnter={() => setHoveredZone('fortress')}
-              onMouseLeave={() => setHoveredZone(null)}
-              title="前往雾岭三层老宅堡垒，游玩《末世重生 · 雾岭安全屋》剧情演绎副本！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                currentZone === 'fortress'
-                  ? 'border-emerald-300 bg-emerald-700 text-white'
-                  : 'border-emerald-400/85 bg-[#0d2b2a] text-emerald-100 hover:bg-emerald-900'
-              }`}
-            >
-              <span>🏚️</span>
-              <span>雾岭老宅</span>
-              {moshiCleared && <span className="text-[10px] text-amber-300">✓</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleGo('aurora')}
-              onMouseEnter={() => setHoveredZone('aurora')}
-              onMouseLeave={() => setHoveredZone(null)}
-              title={
-                snowstormCleared
-                  ? '✨ 已净化 · 雪松暖庄已净化！前往极光雪松镇赏极光、喝热可可！'
-                  : '⚠️ 异象笼罩 · 待净化：前往极光雪松镇探索《暴风雪山庄》推理副本！'
-              }
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                playerInAurora
-                  ? 'border-sky-200 bg-sky-600 text-white'
-                  : 'border-sky-400/85 bg-[#0c2340] text-sky-100 hover:bg-sky-900'
-              }`}
-            >
-              <span>❄️</span>
-              <span>极光雪镇</span>
-              {snowstormCleared && <span className="text-[10px] text-amber-300">✓</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleGo('maple_town')}
-              onMouseEnter={() => setHoveredZone('maple_town')}
-              onMouseLeave={() => setHoveredZone(null)}
-              title={
-                mapleParadeCleared
-                  ? '✨ 已净化 · 赤枫鸟居已净化！前往赤枫古镇赏红枫拱桥与天灯！'
-                  : '⚠️ 异象笼罩 · 待净化：前往赤枫古镇探索《赤枫百鬼夜行》守则副本！'
-              }
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                playerInMaple
-                  ? 'border-orange-200 bg-orange-600 text-white'
-                  : 'border-orange-400/85 bg-[#3b150c] text-orange-100 hover:bg-orange-900'
-              }`}
-            >
-              <span>🍁</span>
-              <span>赤枫古镇</span>
-              {mapleParadeCleared && <span className="text-[10px] text-amber-300">✓</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleGo('zoo_plaza')}
-              onMouseEnter={() => setHoveredZone('zoo_plaza')}
-              onMouseLeave={() => setHoveredZone(null)}
-              title={
-                midnightZooCleared
-                  ? '✨ 已净化 · 404星海动物园已开放！漫步晴朗焕新的星海动物园正门！'
-                  : '⚠️ 异象笼罩 · 待净化：前往 404 午夜动物园广场，探索守则怪谈漫游！'
-              }
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                playerInZoo
-                  ? 'border-indigo-200 bg-indigo-600 text-white'
-                  : 'border-indigo-400/85 bg-[#151438] text-indigo-100 hover:bg-indigo-900'
-              }`}
-            >
-              <span>🦁</span>
-              <span>404动物园</span>
-              {midnightZooCleared && <span className="text-[10px] text-amber-300">✓</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleGo('coral_island')}
-              onMouseEnter={() => setHoveredZone('coral_island')}
-              onMouseLeave={() => setHoveredZone(null)}
-              title={
-                ghostShipCleared
-                  ? '✨ 已净化 · 星潮黄金帆船已复航！登岛珊瑚珍珠岛赏荧光夜潮！'
-                  : '⚠️ 异象笼罩 · 待净化：登岛珊瑚珍珠岛，探索《星潮幽灵船》怪谈！'
-              }
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
-                playerInCoral
-                  ? 'border-teal-200 bg-teal-600 text-white'
-                  : 'border-teal-400/85 bg-[#082f3a] text-teal-100 hover:bg-teal-900'
-              }`}
-            >
-              <span>🏝️</span>
-              <span>珊瑚珍珠岛</span>
-              {ghostShipCleared && <span className="text-[10px] text-amber-300">✓</span>}
-            </button>
+              {activeBottomInfo.badgeText}
+            </span>
+            <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] sm:inline">
+              {activeBottomInfo.desc}
+            </span>
           </div>
+
+          {activeBottomInfo.actionLabel && activeBottomInfo.onAction && (
+            <button
+              type="button"
+              onClick={activeBottomInfo.onAction}
+              className="px-btn px-btn-accent shrink-0"
+            >
+              {activeBottomInfo.actionLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>

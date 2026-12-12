@@ -16,7 +16,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { CharacterConfig } from '../lib/character';
+import { loadOrCreatePet, type CharacterConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
@@ -81,6 +81,7 @@ import {
 } from '../lib/mysteryWayfinder';
 import type { StoryRenderActor } from '../lib/storyTheaterTypes';
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
+import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import {
   MysteryMinigameModal,
@@ -283,6 +284,7 @@ export function MidnightTrainGame({
   onRailwayUnlocked,
 }: MidnightTrainGameProps) {
   const [phase, setPhase] = useState<GamePhase>('lobby');
+  const [loungeOpen, setLoungeOpen] = useState(false);
   const [save, setSave] = useState<AnomalyTrainSave>(() => loadAnomalyTrainSave());
   const [carriageIndex, setCarriageIndex] = useState(0);
   const [stageMode, setStageMode] = useState<StageMode>('cutscene');
@@ -2211,14 +2213,26 @@ export function MidnightTrainGame({
               </div>
               {save.clearedTrueEnding && (
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)]">
-                  <span>✨ 午夜专列已通关！已解锁【K404 星穹专列皮肤】与【潮汐灯塔海滨镇】</span>
-                  <button
-                    type="button"
-                    onClick={() => handleExitTrain('seaside')}
-                    className="px-btn px-btn-accent"
-                  >
-                    🌊 前往海滨镇 →
-                  </button>
+                  <span>✨ 午夜专列已通关！已解锁【星穹豪华观景车厢】与【海滨镇】</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playSecretUnlock();
+                        setLoungeOpen(true);
+                      }}
+                      className="px-btn px-btn-accent"
+                    >
+                      ✨ 进入观景车厢
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExitTrain('seaside')}
+                      className="px-btn"
+                    >
+                      🌊 去海滨镇 →
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -2300,6 +2314,19 @@ export function MidnightTrainGame({
         </div>
 
         {renderArchiveModal()}
+        {loungeOpen && (
+          <K404LuxuryLoungeModal
+            open={loungeOpen}
+            character={character}
+            pet={loadOrCreatePet()}
+            currentZone="station"
+            onClose={() => setLoungeOpen(false)}
+            onTravelTo={(target) => {
+              setLoungeOpen(false);
+              handleExitTrain(target);
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -2376,13 +2403,25 @@ export function MidnightTrainGame({
                   <span className="px-plate !py-0.5 !text-[10px]">首次通关</span>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => handleExitTrain('seaside')}
-                className="px-btn px-btn-accent mt-2.5 !min-h-[38px] w-full !py-2 !text-sm"
-              >
-                🌊 搭乘 K404 星穹专列前往【潮汐灯塔海滨镇】 →
-              </button>
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSecretUnlock();
+                    setLoungeOpen(true);
+                  }}
+                  className="px-btn px-btn-accent !min-h-[38px] w-full !py-2 !text-sm"
+                >
+                  ✨ 进入星穹豪华观景车厢
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExitTrain('seaside')}
+                  className="px-btn !min-h-[38px] w-full !py-2 !text-sm"
+                >
+                  🌊 搭乘专列去海滨镇 →
+                </button>
+              </div>
             </div>
 
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -2412,6 +2451,19 @@ export function MidnightTrainGame({
             </div>
           </div>
         </div>
+        {loungeOpen && (
+          <K404LuxuryLoungeModal
+            open={loungeOpen}
+            character={character}
+            pet={loadOrCreatePet()}
+            currentZone="station"
+            onClose={() => setLoungeOpen(false)}
+            onTravelTo={(target) => {
+              setLoungeOpen(false);
+              handleExitTrain(target);
+            }}
+          />
+        )}
       </div>
     );
   }
