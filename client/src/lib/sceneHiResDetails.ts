@@ -4053,7 +4053,7 @@ function renderHotspringEcology(
     }
   }
 
-  // Crisp turquoise thermal water highlights & animated tilting bamboo shishi-odoshi (pivot ~ 256, 360 -> basin ~ 294, 420)
+  // Crisp turquoise thermal water highlights (shishi-odoshi bamboo spout is rendered once in newOutdoorScenes.ts)
   for (let i = 0; i < 18; i++) {
     const h1 = hash2d(i, 571);
     const h2 = hash2d(i, 572);
@@ -4061,67 +4061,6 @@ function renderHotspringEcology(
     const wy = 412 + h2 * 134;
     const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2.3 + i * 2.1));
     pRect(ctx, wx, wy, 10 + tw * 10, 1, '#99f6e4', tw * 0.46);
-  }
-  // Animated bamboo shishi-odoshi: smoothly fills, tilts forward sharply to pour a bright surge of splash droplets, then knocks back!
-  {
-    const cyc = (t % 4.0) / 4.0;
-    let tipAngle = -0.14; // resting tilted slightly back while filling
-    let pouring = 0;
-    if (cyc < 0.62) {
-      tipAngle = -0.14 + (cyc / 0.62) * 0.12;
-    } else if (cyc < 0.76) {
-      const p = (cyc - 0.62) / 0.14;
-      tipAngle = -0.02 + Math.sin(p * Math.PI * 0.5) * 0.42;
-      pouring = Math.sin(p * Math.PI);
-    } else if (cyc < 0.88) {
-      const p = (cyc - 0.76) / 0.12;
-      tipAngle = 0.4 * (1 - p) - 0.14 * p;
-      pouring = (1 - p) * 0.55;
-    }
-    ctx.save();
-    ctx.translate(256, 360);
-    ctx.rotate(tipAngle);
-    // Rotating hollow bamboo lever tube with dark node rings & highlight
-    pRect(ctx, -32, -7, 68, 13, '#1a2e05', 0.96);
-    pRect(ctx, -30, -5, 64, 9, '#65a30d', 0.98);
-    pRect(ctx, -29, -4, 62, 3, '#a3e635', 0.96);
-    pRect(ctx, -29, 2, 62, 2, '#3f6212', 0.94);
-    pRect(ctx, -10, -5, 3, 9, '#273d0b', 0.96);
-    pRect(ctx, 14, -5, 3, 9, '#273d0b', 0.96);
-    pRect(ctx, 30, -4, 5, 7, '#0f291e', 0.96);
-    pRect(ctx, 31, -1, 4, 4, pouring > 0.1 ? '#99f6e4' : '#5eead4', 0.96);
-    ctx.restore();
-    // Bamboo pivot twine hub on top
-    pRect(ctx, 252, 356, 8, 8, '#292524', 0.94);
-    pRect(ctx, 254, 358, 4, 4, '#78716c', 0.92);
-
-    // Bright pouring water surge & dramatic splash burst into stone basin when tilting forward!
-    if (pouring > 0.05) {
-      const pourW = Math.round(6 + pouring * 7);
-      pRect(ctx, 289, 370, pourW, 50, '#2dd4bf', 0.78 * pouring);
-      pRect(ctx, 291, 372, Math.max(3, pourW - 3), 48, '#ccfbf1', 0.9 * pouring);
-      // Expanding bright splash ring in the mineral basin
-      drawPixelEllipseRing(ctx, 294, 420, 12 + (1 - pouring) * 26, 4 + (1 - pouring) * 9, '#ffffff', pouring * 0.82);
-      drawPixelEllipseRing(ctx, 294, 420, 8 + pouring * 18, 3 + pouring * 6, '#99f6e4', pouring * 0.7);
-      // 10 energetic pixel splash droplets arcing upward & outward
-      for (let d = 0; d < 10; d++) {
-        const dp = (t * 2.6 + d * 0.1) % 1;
-        const arc = Math.sin(dp * Math.PI);
-        const dir = d % 2 === 0 ? 1 : -1;
-        const spread = 6 + (d % 5) * 7;
-        const dx = 294 + dir * spread * dp;
-        const dy = 419 - arc * (16 + (d % 3) * 10);
-        pRect(ctx, dx, dy, d % 3 === 0 ? 3 : 2, 2, d % 2 === 0 ? '#ffffff' : '#99f6e4', arc * pouring * 0.94);
-      }
-    }
-    // Gentle continuous splash mist droplets
-    for (let s = 0; s < 6; s++) {
-      const p = (t * 0.85 + s * 0.167) % 1;
-      const arc = Math.sin(p * Math.PI);
-      const dx = 294 + (s - 2.5) * (4 + p * 8);
-      const dy = 418 - arc * (12 + (s % 3) * 5);
-      pRect(ctx, dx, dy, s % 2 === 0 ? 2 : 1, 1, '#ccfbf1', arc * 0.72);
-    }
   }
 
   // 2b. Floating warm glowing paper lotus lanterns (水灯) bobbing gently on the onsen surface!

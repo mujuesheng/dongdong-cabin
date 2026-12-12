@@ -488,102 +488,354 @@ function drawGraniteBoulder(
   season: TownSeason = 'spring',
   skyMode: SceneSkyMode = 'day'
 ): void {
-  const cx = Math.round(x + w * 0.5);
-  const cy = Math.round(y + h * 0.5);
-  const rx = Math.max(4, Math.round(w * 0.5));
-  const ry = Math.max(4, Math.round(h * 0.5));
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  const iw = Math.max(12, Math.round(w));
+  const ih = Math.max(10, Math.round(h));
 
-  const out = '#1c1917';
-  const darkSh = shadeHex(base, -0.38);
+  const out = '#181412';
+  const darkSh = shadeHex(base, -0.4);
   const sh = shadeHex(base, -0.2);
-  const hi = shadeHex(base, 0.22);
-  const spec = shadeHex(base, 0.42);
+  const hi = shadeHex(base, 0.24);
+  const spec = shadeHex(base, 0.44);
+  const r = (k: number) => hash2d(seed * 17 + k, 31 + k * 7);
 
-  // Dark crevice outline + main rock mass
-  fillPixelEllipse(ctx, cx, cy, rx + 1, ry + 1, out);
-  fillPixelEllipse(ctx, cx, cy, rx, ry, darkSh);
-  fillPixelEllipse(ctx, cx - 1, cy - 2, rx - 2, ry - 2, sh);
-  fillPixelEllipse(ctx, cx - 2, cy - 3, Math.max(3, rx - 4), Math.max(3, ry - 4), base);
+  // Build an 8-vertex craggy, faceted natural rock polygon (quantized to 2px steps — never a smooth oval)
+  const q = (v: number) => Math.round(v / 2) * 2;
+  const peakShift = (r(1) - 0.5) * 0.22;
+  const verts: ReadonlyArray<readonly [number, number]> = [
+    [q(iw * (0.12 + r(2) * 0.13)), q(ih * (0.12 + r(3) * 0.12))], // top-left shoulder
+    [q(iw * (0.46 + peakShift)), q(ih * (0.03 + r(4) * 0.08))], // weathered crown peak
+    [q(iw * (0.76 + r(5) * 0.12)), q(ih * (0.13 + r(6) * 0.14))], // top-right shoulder
+    [q(iw * (0.94 + r(7) * 0.05)), q(ih * (0.44 + r(8) * 0.18))], // right crag flank
+    [q(iw * (0.86 + r(9) * 0.08)), q(ih * (0.82 + r(10) * 0.1))], // bottom-right foot
+    [q(iw * (0.48 + (r(11) - 0.5) * 0.16)), q(ih * (0.95 + r(12) * 0.04))], // grounded bottom
+    [q(iw * (0.1 + r(13) * 0.1)), q(ih * (0.83 + r(14) * 0.1))], // bottom-left foot
+    [q(iw * (0.02 + r(15) * 0.06)), q(ih * (0.44 + r(16) * 0.18))], // left crag flank
+  ];
 
-  // Sunlit crown bevel
-  fillPixelEllipse(
-    ctx,
-    cx - Math.round(rx * 0.16),
-    cy - Math.round(ry * 0.34),
-    Math.max(3, Math.round(rx * 0.62)),
-    Math.max(2, Math.round(ry * 0.32)),
-    hi
-  );
-  rect(
-    ctx,
-    cx - Math.round(rx * 0.36),
-    cy - Math.round(ry * 0.56),
-    Math.max(4, Math.round(rx * 0.55)),
-    2,
-    spec
-  );
-
-  // Subtle granite crevices & mineral speckles
-  const crackX = cx - Math.round(rx * 0.25) + Math.round(hash2d(seed, 3) * rx * 0.5);
-  const crackY = cy - Math.round(ry * 0.1);
-  rect(ctx, crackX, crackY, Math.max(4, Math.round(rx * 0.35)), 1, darkSh);
-  rect(ctx, crackX + 2, crackY + 1, Math.max(2, Math.round(rx * 0.2)), 1, hi);
-  for (let i = 0; i < 6; i++) {
-    const sx = cx + Math.round((hash2d(seed + i, 11) - 0.5) * rx * 1.3);
-    const sy = cy + Math.round((hash2d(seed + i, 12) - 0.5) * ry * 1.1);
-    px(ctx, sx, sy, i % 2 === 0 ? hi : darkSh);
+  // Scanline-rasterize the faceted polygon into per-row [minX, maxX] bounds
+  const minX = new Int16Array(ih);
+  const maxX = new Int16Array(ih);
+  minX.fill(32767);
+  maxX.fill(-32768);
+  const nVerts = verts.length;
+  for (let row = 0; row < ih; row++) {
+    const py = row + 0.5;
+    let lo = 32767;
+    let hiX = -32768;
+    for (let i = 0; i < nVerts; i++) {
+      const [x1, y1] = verts[i];
+      const [x2, y2] = verts[(i + 1) % nVerts];
+      if ((y1 <= py && y2 > py) || (y2 <= py && y1 > py)) {
+        const t = (py - y1) / (y2 - y1);
+        const ixCross = Math.round(x1 + t * (x2 - x1));
+        if (ixCross < lo) lo = ixCross;
+        if (ixCross > hiX) hiX = ixCross;
+      }
+    }
+    if (hiX >= lo) {
+      // Subtle 1-2px rock-chip indentations along flanks for hand-chiseled pixel silhouette
+      const chipL =
+        row > ih * 0.25 && row < ih * 0.72 && hash2d(seed + Math.floor(row / 3), 61) > 0.78 ? 1 : 0;
+      const chipR =
+        row > ih * 0.25 && row < ih * 0.72 && hash2d(seed + Math.floor(row / 3), 67) > 0.78 ? 1 : 0;
+      minX[row] = Math.max(1, lo + chipL);
+      maxX[row] = Math.min(iw - 2, Math.max(minX[row] + 2, hiX - chipR));
+    }
   }
 
-  // Wet dark mineral sheen at waterline
+  let firstRow = -1;
+  let lastRow = -1;
+  for (let row = 0; row < ih; row++) {
+    if (maxX[row] >= minX[row]) {
+      if (firstRow === -1) firstRow = row;
+      lastRow = row;
+    }
+  }
+  if (firstRow === -1) return;
+
+  // Ground / waterline subtle drop shadow beneath rock base
+  ctx.save();
+  ctx.globalAlpha = wetBottom ? 0.34 : 0.26;
+  ctx.fillStyle = wetBottom ? '#083344' : '#1c1917';
+  const baseL = minX[lastRow];
+  const baseR = maxX[lastRow];
+  ctx.fillRect(ix + baseL - 1, iy + lastRow + 1, baseR - baseL + 3, 2);
+  ctx.fillRect(ix + baseL + 2, iy + lastRow + 3, Math.max(2, baseR - baseL - 3), 1);
+  ctx.restore();
+
+  // Pass 1: Crisp 1px dark crevice pixel outline following exact faceted contour
+  ctx.fillStyle = out;
+  for (let row = firstRow; row <= lastRow; row++) {
+    const l = minX[row];
+    const ri = maxX[row];
+    if (ri < l) continue;
+    ctx.fillRect(ix + l - 1, iy + row, ri - l + 3, 1);
+    if (row === firstRow) {
+      ctx.fillRect(ix + l, iy + row - 1, ri - l + 1, 1);
+    }
+    if (row === lastRow) {
+      ctx.fillRect(ix + l, iy + row + 1, ri - l + 1, 1);
+    }
+  }
+
+  // Facet geometry parameters (unique chiseled planes per seed)
+  const ridgeBaseY = Math.round(ih * (0.26 + r(21) * 0.12));
+  const ridgeSlope = (r(22) - 0.42) * 0.22;
+  const splitBaseX = Math.round(iw * (0.56 + r(23) * 0.16));
+  const splitSlope = (r(24) - 0.35) * 0.38;
+  const underBaseY = Math.round(ih * (0.74 + r(25) * 0.08));
+  const wetRows = wetBottom ? Math.min(6, Math.max(4, Math.round(ih * 0.18))) : 0;
+
+  // Pass 2: 4-Plane Sculpted Pixel Facets (Top sunlit plateau, Front-left lit face, Right shadow plane, Deep undercut)
+  for (let row = firstRow; row <= lastRow; row++) {
+    const l = minX[row];
+    const ri = maxX[row];
+    if (ri < l) continue;
+    const isTopRim = row <= firstRow + 1;
+    const splitX = Math.round(splitBaseX + (row - ridgeBaseY) * splitSlope);
+    const wetStart = lastRow - wetRows;
+
+    for (let col = l; col <= ri; col++) {
+      // Quantize ridge height in 2px chunks for crisp pixel-art facets
+      const stepCol = col & ~1;
+      const ridgeY = Math.round(ridgeBaseY + (stepCol - iw * 0.5) * ridgeSlope);
+      const underY = Math.round(underBaseY + Math.sin(stepCol * 0.22 + seed) * 1.5);
+      const bayer = BAYER4[row & 3][col & 3];
+
+      let colHex: string;
+      if (row >= lastRow - 1 || col >= ri - 1) {
+        colHex = darkSh;
+      } else if (row < ridgeY) {
+        // Weathered sunlit top plateau facet
+        if (isTopRim && col < splitX + 2) {
+          colHex = spec;
+        } else if (col > splitX + 3) {
+          colHex = bayer > 9 ? base : hi;
+        } else {
+          colHex = row === firstRow + 2 && col < iw * 0.6 && bayer < 6 ? spec : hi;
+        }
+      } else if (row === ridgeY && col < splitX + 2) {
+        // Sharp specular chisel ridge separating top plateau from front face
+        colHex = col < splitX - 2 ? spec : hi;
+      } else if (row >= underY) {
+        // Deep lower undercut crevice plane
+        colHex = row === underY && col < splitX && bayer < 7 ? sh : darkSh;
+      } else if (col >= splitX) {
+        // Shaded right-hand angular facet plane
+        if (col === splitX && bayer < 10) {
+          colHex = darkSh;
+        } else {
+          colHex = col > ri - 4 && bayer > 7 ? darkSh : sh;
+        }
+      } else {
+        // Main front-left weathered granite face
+        if (col <= l + 1) {
+          colHex = sh;
+        } else if (row < ridgeY + 3 && bayer < 6) {
+          colHex = hi;
+        } else if (col >= splitX - 2 && bayer > 10) {
+          colHex = sh;
+        } else {
+          colHex = base;
+        }
+      }
+
+      // Darkened wet mineral saturation along the waterline (clipped strictly to rock scanlines)
+      if (wetBottom && row >= wetStart) {
+        const wetDepth = row - wetStart;
+        if (wetDepth >= wetRows - 1) {
+          colHex = '#0f766e';
+        } else if (wetDepth >= wetRows - 3) {
+          colHex = col >= splitX ? '#1c1917' : '#292524';
+        } else if ((row + col) % 2 === 0 || col >= splitX) {
+          colHex = darkSh;
+        }
+      }
+
+      ctx.fillStyle = colHex;
+      ctx.fillRect(ix + col, iy + row, 1, 1);
+    }
+  }
+
+  // Pass 3: Carved Diagonal Hairline Fracture Cracks, Strata Ledges & Mineral Quartz/Mica Flecks
+  const crackStartCol = Math.round(iw * (0.28 + r(30) * 0.34));
+  const crackStartRow = Math.min(lastRow - 4, Math.max(firstRow + 3, ridgeBaseY + 1));
+  const crackLen = Math.max(4, Math.min(12, Math.round(Math.min(iw, ih) * 0.28)));
+  const crackDir = seed % 2 === 0 ? 1 : -1;
+  for (let k = 0; k < crackLen; k++) {
+    const cr = crackStartRow + Math.floor(k * 0.8);
+    const cc = crackStartCol + Math.round(k * 0.65 * crackDir);
+    if (cr > firstRow + 1 && cr < lastRow - (wetBottom ? 4 : 1) && cc > minX[cr] + 1 && cc < maxX[cr] - 2) {
+      px(ctx, ix + cc, iy + cr, out);
+      px(ctx, ix + cc + 1, iy + cr, hi);
+    }
+  }
+  // Secondary shorter horizontal volcanic strata notch on larger boulders
+  if (iw >= 42 && ih >= 28) {
+    const stRow = Math.min(lastRow - (wetBottom ? 6 : 3), Math.round(ih * (0.52 + r(32) * 0.14)));
+    const stStart = Math.max(minX[stRow] + 4, Math.round(iw * (0.18 + r(33) * 0.22)));
+    const stLen = Math.min(14, Math.round(iw * 0.24));
+    for (let k = 0; k < stLen; k++) {
+      const cc = stStart + k;
+      if (cc < maxX[stRow] - 3) {
+        px(ctx, ix + cc, iy + stRow, darkSh);
+        if (k % 2 === 0 && stRow + 1 < lastRow) {
+          px(ctx, ix + cc, iy + stRow + 1, hi);
+        }
+      }
+    }
+  }
+  // Feldspar/mica mineral speckles strictly clipped inside rock interior
+  const speckCount = Math.max(6, Math.min(18, Math.round((iw * ih) / 110)));
+  for (let i = 0; i < speckCount; i++) {
+    const sr = firstRow + 2 + Math.floor(hash2d(seed + i, 41) * Math.max(1, lastRow - firstRow - 4));
+    if (sr < 0 || sr >= ih || maxX[sr] - minX[sr] < 4) continue;
+    const sc = minX[sr] + 2 + Math.floor(hash2d(seed + i, 42) * Math.max(1, maxX[sr] - minX[sr] - 4));
+    if (wetBottom && sr >= lastRow - wetRows) continue;
+    const isLight = i % 3 !== 0;
+    px(ctx, ix + sc, iy + sr, isLight ? (sc < splitBaseX ? spec : hi) : darkSh);
+  }
+
+  // Crisp water-lap turquoise foam glints along wet waterline
   if (wetBottom) {
-    rect(ctx, cx - Math.round(rx * 0.68), cy + ry - 4, Math.round(rx * 1.36), 3, '#1e293b');
-    rect(ctx, cx - Math.round(rx * 0.5), cy + ry - 5, Math.round(rx * 0.9), 1, '#0f766e');
+    const wlRow = Math.max(firstRow + 1, lastRow - 1);
+    const wlL = minX[wlRow];
+    const wlR = maxX[wlRow];
+    if (wlR - wlL > 6) {
+      rect(ctx, ix + wlL + 2, iy + wlRow, Math.max(4, Math.round((wlR - wlL) * 0.36)), 1, '#5eead4');
+      rect(
+        ctx,
+        ix + wlL + Math.round((wlR - wlL) * 0.58),
+        iy + wlRow,
+        Math.max(3, Math.round((wlR - wlL) * 0.26)),
+        1,
+        '#99f6e4'
+      );
+      px(ctx, ix + wlL + 4, iy + wlRow, '#f0fdfa');
+    }
   }
 
-  // Seasonal crown dressing: thick crisp snow caps in Winter, seasonal moss/leaves in Spring/Summer/Autumn
+  // Pass 4: Contour-Hugging Seasonal Crown Dressing (Sculpted Snow Drapes or Creeping Pixel Moss — ZERO Ellipses!)
   if (season === 'winter') {
     const sp = getSnowPalette(skyMode);
-    const sx = cx;
-    const sy = cy - Math.round(ry * 0.44);
-    const srx = Math.max(6, Math.round(rx * 0.84));
-    const sry = Math.max(4, Math.round(ry * 0.48));
-    fillPixelEllipse(ctx, sx, sy + 2, srx + 1, sry + 1, sp.sh);
-    fillPixelEllipse(ctx, sx, sy + 1, srx, sry, sp.mid);
-    fillPixelEllipse(ctx, sx - 1, sy, Math.max(4, srx - 2), Math.max(3, sry - 1), sp.hi);
-    fillPixelEllipse(ctx, sx - 2, sy - 2, Math.max(3, Math.round(srx * 0.66)), Math.max(2, Math.round(sry * 0.54)), sp.top);
-    // Natural overhanging snow tongues
-    rect(ctx, sx - Math.round(srx * 0.55), sy + sry - 1, 5, 3, sp.mid);
-    rect(ctx, sx + Math.round(srx * 0.18), sy + sry - 1, 4, 4, sp.hi);
+    const capMaxRows = Math.max(5, Math.round(ih * 0.42));
+    for (let col = 1; col < iw - 1; col++) {
+      // Find topmost rock pixel in this column
+      let topR = -1;
+      for (let row = firstRow; row <= Math.min(lastRow, firstRow + capMaxRows); row++) {
+        if (col >= minX[row] && col <= maxX[row]) {
+          topR = row;
+          break;
+        }
+      }
+      if (topR === -1 || topR > firstRow + Math.round(ih * 0.24)) continue;
+      // Sculpted wavy snow drape depth with overhanging tongues
+      const wave =
+        Math.sin(col * 0.24 + seed * 1.7) * 2.2 + Math.cos(col * 0.48 + seed) * 1.3;
+      const depth = Math.max(2, Math.round(ih * 0.22 + wave));
+      const endR = Math.min(lastRow - 3, topR + depth);
+      for (let row = Math.max(0, topR - 1); row <= endR; row++) {
+        if (row >= ih) break;
+        if (row >= firstRow && (col < minX[row] || col > maxX[row])) continue;
+        const rel = row - (topR - 1);
+        const snowCol =
+          rel === 0
+            ? sp.top
+            : rel <= 2
+            ? sp.hi
+            : row === endR
+            ? sp.sh
+            : sp.mid;
+        px(ctx, ix + col, iy + row, snowCol);
+      }
+    }
   } else if (mossy) {
-    const mx = cx - Math.round(rx * 0.15);
-    const my = cy - Math.round(ry * 0.56);
-    const mrx = Math.max(5, Math.round(rx * 0.52));
-    const mry = Math.max(3, Math.round(ry * 0.34));
     const mPal =
       season === 'summer'
-        ? { out: '#052e16', dark: '#14532d', mid: '#16a34a', hi: '#4ade80', drop1: '#15803d', drop2: '#22c55e' }
+        ? { out: '#052e16', dark: '#14532d', mid: '#16a34a', hi: '#4ade80' }
         : season === 'autumn'
-        ? { out: '#422006', dark: '#713f12', mid: '#a16207', hi: '#eab308', drop1: '#854d0e', drop2: '#ca8a04' }
-        : { out: '#1a2e05', dark: '#3f6212', mid: '#65a30d', hi: '#a3e635', drop1: '#4d7c0f', drop2: '#65a30d' };
-    fillPixelEllipse(ctx, mx, my + 2, mrx + 1, mry + 1, mPal.out);
-    fillPixelEllipse(ctx, mx, my + 1, mrx, mry, mPal.dark);
-    fillPixelEllipse(ctx, mx - 1, my, Math.max(3, mrx - 2), Math.max(2, mry - 1), mPal.mid);
-    fillPixelEllipse(ctx, mx - 2, my - 1, Math.max(2, Math.round(mrx * 0.55)), Math.max(1, Math.round(mry * 0.5)), mPal.hi);
-    // Tiny hanging moss droplets
-    rect(ctx, mx - Math.round(mrx * 0.5), my + mry, 3, 4, mPal.drop1);
-    rect(ctx, mx + Math.round(mrx * 0.2), my + mry, 2, 3, mPal.drop2);
+        ? { out: '#422006', dark: '#713f12', mid: '#a16207', hi: '#eab308' }
+        : { out: '#1a2e05', dark: '#3f6212', mid: '#65a30d', hi: '#a3e635' };
 
-    // Fallen seasonal accent resting on rock
-    if (season === 'spring' && seed % 2 === 0) {
-      rect(ctx, cx + Math.round(rx * 0.22), cy - Math.round(ry * 0.48), 4, 2, '#f9a8d4');
-      px(ctx, cx + Math.round(rx * 0.22) + 1, cy - Math.round(ry * 0.48), '#fff1f2');
-    } else if (season === 'autumn') {
-      rect(ctx, cx + Math.round(rx * 0.16), cy - Math.round(ry * 0.48), 5, 3, seed % 2 === 0 ? '#dc2626' : '#f97316');
-      px(ctx, cx + Math.round(rx * 0.16) + 2, cy - Math.round(ry * 0.48), '#fde047');
+    // Creeping moss blanket hugging upper contour & spilling organically into cracks
+    const mossStart = Math.round(iw * (0.08 + r(50) * 0.16));
+    const mossEnd = Math.round(iw * (0.58 + r(51) * 0.28));
+    for (let col = mossStart; col <= mossEnd; col++) {
+      let topR = -1;
+      for (let row = firstRow; row <= Math.min(lastRow, firstRow + Math.round(ih * 0.35)); row++) {
+        if (col >= minX[row] && col <= maxX[row]) {
+          topR = row;
+          break;
+        }
+      }
+      if (topR === -1) continue;
+      const edgeTaper =
+        Math.min((col - mossStart) / 6, (mossEnd - col) / 6, 1);
+      const tendril =
+        hash2d(seed + (col >> 1), 55) > 0.78 ? 3 : 0;
+      const depth = Math.max(
+        2,
+        Math.round((ih * 0.17 + Math.sin(col * 0.35 + seed) * 2 + tendril) * edgeTaper)
+      );
+      const endR = Math.min(lastRow - (wetBottom ? 6 : 2), topR + depth);
+      for (let row = topR; row <= endR; row++) {
+        if (col < minX[row] || col > maxX[row]) continue;
+        const rel = row - topR;
+        const mCol =
+          rel === 0
+            ? mPal.hi
+            : row === endR
+            ? mPal.dark
+            : rel <= 2 && (col + row) % 2 === 0
+            ? mPal.hi
+            : mPal.mid;
+        px(ctx, ix + col, iy + row, mCol);
+      }
+      if (endR + 1 < lastRow && col >= minX[endR + 1] && col <= maxX[endR + 1]) {
+        px(ctx, ix + col, iy + endR + 1, mPal.out);
+      }
     }
-  } else if (season === 'autumn' && seed % 3 === 0) {
-    rect(ctx, cx - 2, cy - Math.round(ry * 0.54), 5, 3, '#ef4444');
-    px(ctx, cx, cy - Math.round(ry * 0.54), '#fde047');
+
+    // Dainty seasonal accent resting on rock shoulder (petals / blossom / maple leaf)
+    const accRow = Math.min(lastRow - 4, firstRow + Math.round(ih * 0.24));
+    const accCol = Math.min(maxX[accRow] - 4, Math.max(minX[accRow] + 3, Math.round(iw * (0.56 + r(58) * 0.22))));
+    if (season === 'spring' && seed % 2 === 0) {
+      rect(ctx, ix + accCol, iy + accRow, 4, 2, '#f9a8d4');
+      px(ctx, ix + accCol + 1, iy + accRow, '#fff1f2');
+    } else if (season === 'summer' && seed % 3 === 0) {
+      px(ctx, ix + accCol, iy + accRow, '#fef9c3');
+      px(ctx, ix + accCol + 1, iy + accRow + 1, '#ffffff');
+    } else if (season === 'autumn') {
+      rect(ctx, ix + accCol, iy + accRow, 5, 3, seed % 2 === 0 ? '#dc2626' : '#f97316');
+      px(ctx, ix + accCol + 2, iy + accRow, '#fde047');
+    }
+  } else {
+    // Subtle pale weathered lichen fleck or fallen leaf on non-mossy stones so none look sterile
+    if (iw >= 36 && seed % 2 === 0) {
+      const lr = Math.min(lastRow - (wetBottom ? 6 : 3), firstRow + Math.round(ih * 0.32));
+      const lc = Math.min(maxX[lr] - 5, Math.max(minX[lr] + 4, Math.round(iw * (0.28 + r(59) * 0.36))));
+      const lichenCol = season === 'autumn' ? '#a16207' : '#849678';
+      px(ctx, ix + lc, iy + lr, lichenCol);
+      px(ctx, ix + lc + 1, iy + lr, lichenCol);
+      px(ctx, ix + lc + 2, iy + lr + 1, shadeHex(lichenCol, -0.18));
+    }
+    if (season === 'spring' && seed % 3 === 1) {
+      const pr = firstRow + Math.round(ih * 0.22);
+      const pc = Math.round(iw * 0.44);
+      if (pc > minX[pr] && pc + 3 < maxX[pr]) {
+        rect(ctx, ix + pc, iy + pr, 3, 2, '#fbcfe8');
+        px(ctx, ix + pc + 1, iy + pr, '#fff1f2');
+      }
+    } else if (season === 'autumn' && seed % 3 === 0) {
+      const pr = firstRow + Math.round(ih * 0.22);
+      const pc = Math.round(iw * 0.46);
+      if (pc > minX[pr] && pc + 4 < maxX[pr]) {
+        rect(ctx, ix + pc, iy + pr, 5, 3, '#ef4444');
+        px(ctx, ix + pc + 2, iy + pr, '#fde047');
+      }
+    }
   }
 }
 
@@ -1677,16 +1929,18 @@ export function drawHotSpringScene(
   }
 
   // 5b. Onsen Pool Thermal Mineral Water (x: 196..684, y: 386..574)
-  rect(ctx, 194, 384, 492, 192, '#1c1917');
   rect(ctx, 200, 390, 480, 180, waterPal.deep);
   fillPixelEllipse(ctx, 440, 480, 224, 82, waterPal.mid);
   fillPixelEllipse(ctx, 440, 480, 184, 64, waterPal.inner);
 
-  // Subtle submerged stone edge reflection shadow
+  // Soft submerged stone ledge shadow & northern boulder reflection bands
   ctx.save();
-  ctx.globalAlpha = 0.22;
-  rect(ctx, 202, 392, 476, 14, '#083344');
-  rect(ctx, 202, 392, 18, 176, '#083344');
+  ctx.globalAlpha = 0.28;
+  rect(ctx, 202, 392, 476, 16, '#083344');
+  rect(ctx, 202, 392, 20, 176, '#083344');
+  rect(ctx, 660, 394, 18, 174, '#083344');
+  ctx.globalAlpha = 0.16;
+  rect(ctx, 212, 408, 456, 8, '#0f4c5c');
   ctx.restore();
 
   // Soft warm reflected lantern glow shimmering on water surface
@@ -1777,79 +2031,247 @@ export function drawHotSpringScene(
     }
   }
 
-  // 5c. Sculpted Mossy Granite Boulders framing x: 184..696, y: 372..588
-  const boulders: ReadonlyArray<readonly [number, number, number, number, string, boolean, boolean]> = [
-    // Top rim boulders
-    [184, 372, 62, 36, '#78716c', true, true],
-    [238, 368, 68, 36, '#8a817c', false, true],
-    [298, 372, 64, 34, '#6b6560', true, true],
-    [354, 370, 74, 34, '#78716c', false, true],
-    [420, 372, 68, 34, '#8a817c', true, true],
-    [480, 368, 72, 36, '#6b6560', false, true],
-    [544, 372, 68, 34, '#78716c', true, true],
-    [604, 370, 64, 36, '#8a817c', false, true],
-    [652, 376, 44, 36, '#6b6560', true, true],
-    // Left & right side boulders
-    [184, 404, 44, 48, '#6b6560', true, true],
-    [184, 448, 42, 52, '#78716c', false, true],
-    [184, 496, 44, 48, '#8a817c', true, true],
-    [188, 540, 52, 44, '#6b6560', false, true],
-    [654, 408, 42, 48, '#78716c', false, true],
-    [654, 452, 42, 52, '#6b6560', true, true],
-    [654, 500, 42, 48, '#8a817c', false, true],
-    [646, 544, 48, 40, '#78716c', false, true],
-    // Bottom rim boulders
-    [228, 552, 68, 36, '#8a817c', false, false],
-    [288, 556, 72, 32, '#78716c', true, false],
-    [352, 552, 76, 36, '#6b6560', false, false],
-    [420, 556, 72, 32, '#8a817c', false, false],
-    [484, 552, 72, 36, '#78716c', true, false],
-    [548, 556, 68, 32, '#6b6560', false, false],
-    [604, 552, 56, 36, '#8a817c', false, false],
-  ];
-  for (let i = 0; i < boulders.length; i++) {
-    const [bx, by, bw, bh, col, moss, wet] = boulders[i];
-    drawGraniteBoulder(ctx, bx, by, bw, bh, col, moss, wet, i + 10, season, skyMode);
+  // 5c. Sculpted Multi-Tier Volcanic & Granite Onsen Boulder Ring (cached per skyMode+season for crisp 60fps)
+  const rimOffX = 164;
+  const rimOffY = 316;
+  ctx.save();
+  ctx.translate(rimOffX, rimOffY);
+  drawCachedStaticLayer(ctx, `hs-onsen-rim-v2-${skyMode}-${season}`, 560, 290, (c) => {
+    c.save();
+    c.translate(-rimOffX, -rimOffY);
+
+    // Subtle organic gravel & dark stone-bed mortar tucked directly behind the boulder ring
+    const backingCobbles: ReadonlyArray<readonly [number, number, number, number, string]> = [
+      [178, 396, 26, 22, '#44403c'],
+      [218, 368, 30, 20, '#44403c'],
+      [284, 368, 28, 20, '#57534e'],
+      [342, 366, 28, 20, '#44403c'],
+      [408, 368, 26, 20, '#57534e'],
+      [468, 366, 28, 20, '#44403c'],
+      [530, 368, 28, 20, '#57534e'],
+      [590, 368, 28, 20, '#44403c'],
+      [644, 372, 26, 22, '#57534e'],
+      [666, 438, 22, 24, '#44403c'],
+      [664, 492, 22, 24, '#57534e'],
+      [176, 442, 22, 24, '#44403c'],
+      [178, 490, 22, 24, '#57534e'],
+    ];
+    for (let i = 0; i < backingCobbles.length; i++) {
+      const [cx0, cy0, cw0, ch0, col0] = backingCobbles[i];
+      drawGraniteBoulder(c, cx0, cy0, cw0, ch0, col0, false, false, 300 + i, season, skyMode);
+    }
+
+    // Main staggered rotenburo boulders: varied guardian rocks, flat slabs, craggy shoulders & color variety
+    const boulders: ReadonlyArray<readonly [number, number, number, number, string, boolean, boolean]> = [
+      // Top rim (irregular height/depth rhythm with hero corner boulders)
+      [176, 364, 68, 44, '#57534e', true, true],
+      [234, 368, 56, 36, '#8a817c', false, true],
+      [282, 362, 68, 42, '#6b6560', true, true],
+      [342, 370, 58, 34, '#78716c', false, true],
+      [392, 362, 74, 42, '#64686d', true, true],
+      [458, 368, 60, 36, '#8a817c', false, true],
+      [510, 364, 72, 40, '#57534e', true, true],
+      [574, 370, 58, 36, '#78716c', false, true],
+      [622, 364, 68, 44, '#6b6560', true, true],
+      // Left bank (staggered craggy volcanic wall)
+      [178, 402, 46, 44, '#6b6560', true, true],
+      [182, 438, 42, 48, '#78716c', false, true],
+      [176, 478, 48, 46, '#57534e', true, true],
+      [180, 516, 46, 44, '#8a817c', false, true],
+      [188, 548, 54, 38, '#64686d', true, false],
+      // Right bank (interlocking boulders meeting the cypress bathhouse deck)
+      [652, 400, 46, 44, '#78716c', false, true],
+      [656, 436, 44, 46, '#57534e', true, true],
+      [650, 474, 48, 48, '#8a817c', false, true],
+      [654, 514, 44, 42, '#6b6560', true, true],
+      [642, 546, 52, 38, '#78716c', false, false],
+      // Bottom foreground rim (sculpted flat stepping slabs + shoulder boulders)
+      [230, 550, 62, 38, '#78716c', false, false],
+      [284, 554, 70, 34, '#6b6560', true, false],
+      [346, 548, 64, 38, '#8a817c', false, false],
+      [402, 556, 74, 32, '#64686d', false, false],
+      [468, 550, 66, 38, '#57534e', true, false],
+      [526, 554, 68, 34, '#78716c', false, false],
+      [586, 548, 64, 38, '#8a817c', true, false],
+    ];
+    for (let i = 0; i < boulders.length; i++) {
+      const [bx, by, bw, bh, col, moss, wet] = boulders[i];
+      drawGraniteBoulder(c, bx, by, bw, bh, col, moss, wet, i + 10, season, skyMode);
+    }
+
+    // Half-submerged resting corner ledges & nestled accent river pebbles filling stone seams
+    const accentPebbles: ReadonlyArray<readonly [number, number, number, number, string, boolean, boolean]> = [
+      // Half-submerged inner corner stones jutting gently into the turquoise water
+      [214, 400, 30, 20, '#57534e', true, true],
+      [618, 404, 32, 22, '#64686d', false, true],
+      [226, 536, 28, 18, '#6b6560', false, true],
+      // Nestled seam pebbles along outer foreground & top crevices
+      [222, 568, 22, 15, '#57534e', false, false],
+      [338, 570, 24, 15, '#6b6560', true, false],
+      [460, 572, 22, 14, '#8a817c', false, false],
+      [578, 570, 24, 15, '#57534e', false, false],
+      [172, 542, 22, 16, '#78716c', false, false],
+      [682, 540, 20, 16, '#64686d', false, false],
+      [332, 382, 24, 16, '#8a817c', false, true],
+      [502, 380, 26, 16, '#6b6560', true, true],
+    ];
+    for (let i = 0; i < accentPebbles.length; i++) {
+      const [px0, py0, pw0, ph0, pcol, pmoss, pwet] = accentPebbles[i];
+      drawGraniteBoulder(c, px0, py0, pw0, ph0, pcol, pmoss, pwet, 140 + i, season, skyMode);
+    }
+
+    // Tiny organic garden grass blades / snow tufts tucked at the outer dry foot of bottom boulders
+    if (season !== 'winter') {
+      const tuftCol = season === 'autumn' ? '#a16207' : season === 'summer' ? '#15803d' : '#4d7c0f';
+      const tuftHi = season === 'autumn' ? '#eab308' : season === 'summer' ? '#4ade80' : '#84cc16';
+      for (const [tx, ty] of [
+        [204, 584],
+        [274, 586],
+        [366, 586],
+        [452, 588],
+        [548, 586],
+        [634, 584],
+      ] as const) {
+        rect(c, tx, ty - 4, 2, 5, tuftCol);
+        rect(c, tx + 3, ty - 6, 2, 7, tuftHi);
+        rect(c, tx + 6, ty - 3, 2, 4, tuftCol);
+      }
+    }
+
+    c.restore();
+  });
+  ctx.restore();
+
+  // 5d. Single Handcrafted Animated Bamboo Shishi-Odoshi Water Spout & Sparkling Cascade
+  // (Unified single renderer — zero duplicate bamboo tubes!)
+  drawGraniteBoulder(ctx, 198, 326, 52, 48, '#57534e', true, false, 99, season, skyMode);
+  // Small wet granite knocking anvil stone beneath the bamboo lever's tail
+  drawGraniteBoulder(ctx, 212, 370, 26, 18, '#6b6560', false, true, 102, season, skyMode);
+
+  // Back weathered dark-cedar support post (contrasts crisply against the green bamboo fence)
+  bevelRect(ctx, 245, 344, 10, 48, '#5c3d1e', '#1c1208');
+  rect(ctx, 248, 346, 3, 44, '#8c5e31');
+  rect(ctx, 245, 366, 10, 2, '#291a0c');
+
+  // Smooth 4.0s physics cycle: fills slowly -> tilts forward to pour sparkling cascade -> rocks back & taps anvil stone
+  const shishiT = timeMs * 0.001;
+  const cyc = (shishiT % 4.0) / 4.0;
+  let tipAngle = -0.15;
+  let pouring = 0;
+  if (cyc < 0.62) {
+    tipAngle = -0.15 + (cyc / 0.62) * 0.13;
+  } else if (cyc < 0.76) {
+    const p = (cyc - 0.62) / 0.14;
+    tipAngle = -0.02 + Math.sin(p * Math.PI * 0.5) * 0.4;
+    pouring = Math.sin(p * Math.PI);
+  } else if (cyc < 0.88) {
+    const p = (cyc - 0.76) / 0.12;
+    tipAngle = 0.38 * (1 - p) - 0.15 * p;
+    pouring = (1 - p) * 0.52;
   }
 
-  // 5d. Carved Bamboo Shishi-Odoshi Water Spout & Sparkling Waterfall
-  drawGraniteBoulder(ctx, 200, 330, 46, 44, '#57534e', true, false, 99, season, skyMode);
-  // Twin vertical bamboo support stakes with twine lashings
-  bevelRect(ctx, 236, 346, 10, 46, '#4d7c0f', '#1a2e05');
-  rect(ctx, 239, 348, 3, 42, '#84cc16');
-  bevelRect(ctx, 260, 346, 10, 46, '#4d7c0f', '#1a2e05');
-  rect(ctx, 263, 348, 3, 42, '#84cc16');
-  rect(ctx, 234, 360, 38, 5, '#1c1917'); // horizontal lash twine
+  const pivotX = 256;
+  const pivotY = 360;
+  // Exact world coordinates of the carved open spout tip on the rotating bamboo tube
+  const tipX = Math.round(pivotX + Math.cos(tipAngle) * 33);
+  const tipY = Math.round(pivotY + Math.sin(tipAngle) * 33);
 
-  // Gently rocking hollow bamboo chute
-  const spoutCycle = (timeMs % 3200) / 3200;
-  const tilt = spoutCycle > 0.72 && spoutCycle < 0.88 ? 4 : 0;
-  bevelRect(ctx, 224, 354 + tilt, 68, 14, '#65a30d', '#1a2e05');
-  rect(ctx, 226, 356 + tilt, 64, 4, '#a3e635'); // glossy top ridge
-  rect(ctx, 226, 364 + tilt, 64, 3, '#3f6212'); // shaded underside
-  // Bamboo node rings on chute
-  rect(ctx, 246, 355 + tilt, 3, 12, '#273d0b');
-  rect(ctx, 270, 355 + tilt, 3, 12, '#273d0b');
-  // Hollow carved dark spout opening on right end
-  rect(ctx, 286, 357 + tilt, 6, 9, '#0f291e');
-  rect(ctx, 288, 361 + tilt, 4, 5, '#5eead4');
+  // Rotating seasoned golden-olive hollow bamboo rocker tube (ONLY ONE bamboo spout — pops cleanly off fence!)
+  ctx.save();
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate(tipAngle);
+  // Crisp 2px dark silhouette outline + 3D cylindrical seasoned-bamboo shading
+  rect(ctx, -34, -8, 70, 16, '#141a08');
+  rect(ctx, -32, -6, 66, 12, '#8fa632');
+  rect(ctx, -31, -6, 64, 4, '#c7d95b'); // sunlit golden-bamboo top ridge
+  rect(ctx, -30, -5, 60, 1, '#ecfccb'); // crisp specular gleam
+  rect(ctx, -31, 2, 64, 4, '#4e5f19'); // shaded cylindrical underside
+  // Authentic dark bamboo node rings with pale catch-edge
+  rect(ctx, -13, -6, 3, 12, '#28330b');
+  rect(ctx, -10, -5, 1, 10, '#d9f99d');
+  rect(ctx, 11, -6, 3, 12, '#28330b');
+  rect(ctx, 14, -5, 1, 10, '#d9f99d');
+  // Slanted beveled carved mouth at the pouring tip
+  rect(ctx, 29, -6, 6, 12, '#0c241b');
+  rect(ctx, 30, -4, 4, 9, '#115e59');
+  rect(ctx, 31, 0, 4, 5, pouring > 0.08 ? '#f0fdfa' : '#5eead4');
+  // Weighted closed dark tail plug on left end
+  rect(ctx, -32, -6, 4, 12, '#2e2412');
+  ctx.restore();
 
-  // Animated sparkling mineral waterfall stream + splash foam rings
-  const streamW = tilt > 0 ? 10 : 7;
-  const streamOff = Math.floor(timeMs / 75) % 8;
-  rect(ctx, 290, 363 + tilt, streamW, 56 - tilt, '#2dd4bf');
-  rect(ctx, 292, 364 + tilt, Math.max(3, streamW - 4), 54 - tilt, '#99f6e4');
-  // Falling bright foam streaks
-  for (let sy = 366 + tilt + streamOff; sy < 416; sy += 12) {
-    rect(ctx, 293, sy, 3, 6, '#ffffff');
+  // Front weathered dark-cedar cradle post + dark hemp-twine pivot axle binding
+  bevelRect(ctx, 253, 353, 10, 42, '#6b4723', '#1c1208');
+  rect(ctx, 256, 355, 3, 38, '#a1703d');
+  rect(ctx, 253, 374, 10, 2, '#291a0c');
+  // Dark hemp twine hub & pale wooden pivot dowel
+  rect(ctx, 250, 355, 14, 10, '#1c1917');
+  rect(ctx, 252, 357, 10, 2, '#78716c');
+  rect(ctx, 252, 361, 10, 2, '#57534e');
+  rect(ctx, 255, 358, 4, 4, '#e7e5e4');
+
+  // Mineral waterfall stream flowing seamlessly from the exact spout mouth into the pool (y ~ 419)
+  const basinY = 419;
+  const streamH = Math.max(8, basinY - tipY);
+  const streamOff = Math.floor(timeMs / 70) % 10;
+  // Gentle continuous trickle while filling, bursting into a lush frothy cascade when tilting forward!
+  const streamW = pouring > 0.05 ? Math.round(6 + pouring * 6) : 4;
+  const streamX = tipX - Math.floor(streamW * 0.5) + 2;
+  ctx.save();
+  ctx.globalAlpha = pouring > 0.05 ? 0.92 : 0.65;
+  rect(ctx, streamX, tipY + 1, streamW, streamH, '#2dd4bf');
+  rect(ctx, streamX + 1, tipY + 2, Math.max(2, streamW - 2), Math.max(4, streamH - 2), '#99f6e4');
+  for (let sy = tipY + 3 + streamOff; sy < basinY - 2; sy += 11) {
+    rect(ctx, streamX + 1, sy, Math.max(2, streamW - 3), 5, '#ffffff');
   }
-  // Expanding splash foam ring & airborne droplets at water impact point
-  const spPhase = Math.floor(timeMs / 100) % 4;
-  fillPixelEllipse(ctx, 294, 420, 14 + spPhase * 2, 5 + Math.floor(spPhase * 0.5), '#99f6e4');
-  fillPixelEllipse(ctx, 294, 419, 9 + spPhase, 3, '#ffffff');
-  rect(ctx, 280 - spPhase * 2, 412 - (spPhase % 2) * 3, 3, 3, '#ffffff');
-  rect(ctx, 306 + spPhase * 2, 411 - ((spPhase + 1) % 2) * 3, 3, 3, '#ffffff');
-  px(ctx, 287, 406 - spPhase, '#ccfbf1');
+  ctx.restore();
+
+  // Dynamic splash foam rings & airborne pixel droplets right at water impact point
+  const impactX = streamX + Math.floor(streamW * 0.5);
+  const spPhase = Math.floor(timeMs / 95) % 4;
+  const splashScale = pouring > 0.05 ? 1 + pouring * 0.8 : 0.72;
+  fillPixelEllipse(
+    ctx,
+    impactX,
+    basinY + 1,
+    Math.round((10 + spPhase * 2) * splashScale),
+    Math.round((3.5 + spPhase * 0.5) * splashScale),
+    '#99f6e4'
+  );
+  fillPixelEllipse(
+    ctx,
+    impactX,
+    basinY,
+    Math.round((6 + spPhase) * splashScale),
+    Math.max(2, Math.round(2.5 * splashScale)),
+    '#ffffff'
+  );
+  if (pouring > 0.05) {
+    // 10 energetic pixel splash droplets arcing upward & outward during surge pour
+    for (let d = 0; d < 10; d++) {
+      const dp = (shishiT * 2.6 + d * 0.1) % 1;
+      const arc = Math.sin(dp * Math.PI);
+      const dir = d % 2 === 0 ? 1 : -1;
+      const spread = 6 + (d % 5) * 6;
+      const dx = Math.round(impactX + dir * spread * dp);
+      const dy = Math.round(basinY - arc * (15 + (d % 3) * 9));
+      ctx.save();
+      ctx.globalAlpha = arc * pouring * 0.94;
+      rect(ctx, dx, dy, d % 3 === 0 ? 3 : 2, 2, d % 2 === 0 ? '#ffffff' : '#99f6e4');
+      ctx.restore();
+    }
+  } else {
+    // Subtle mist droplets during gentle trickle
+    for (let s = 0; s < 4; s++) {
+      const p = (shishiT * 0.9 + s * 0.25) % 1;
+      const arc = Math.sin(p * Math.PI);
+      const dx = Math.round(impactX + (s - 1.5) * (4 + p * 6));
+      const dy = Math.round(basinY - arc * (9 + (s % 2) * 4));
+      ctx.save();
+      ctx.globalAlpha = arc * 0.7;
+      rect(ctx, dx, dy, 2, 2, '#ccfbf1');
+      ctx.restore();
+    }
+  }
 
   // 5e. Rising Layered Organic Pixel Steam Plumes (extra-rich billowing steam in Winter Snow Onsen!)
   const steamCount =
