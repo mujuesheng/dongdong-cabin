@@ -1753,13 +1753,9 @@ export function PixelOutdoorWorld({
       onChangeZone('train');
       return;
     }
-    if (cleared && curSkin === 'k404_express') {
-      soundEngine.playSecretUnlock();
-      setStationBoardOpen(true);
-      return;
-    }
-    soundEngine.playDoorOpen();
-    onChangeZone('seaside');
+    // Always open the Forest Station multi-destination departure board so players can pick ANY rail destination!
+    soundEngine.playClick();
+    setStationBoardOpen(true);
   };
 
   const handleSummonTrain = () => {
@@ -1801,18 +1797,18 @@ export function PixelOutdoorWorld({
       setDialogue({
         speaker: '⚡ 森林车站 · K404 星穹幻影专列进站停靠！',
         emoji: '✨',
-        text: '紫金流光划破森林铁道！【K404 星穹幻影专列】正平稳减速停靠在站台右侧——停稳后直接点击车厢即可选择直达潮汐海滨镇或进入豪华观景车厢！',
+        text: '紫金流光划破森林铁道！【K404 星穹幻影专列】正平稳减速停靠在站台右侧——停稳后点击车厢即可自由选择目的地（海滨镇 / 极光雪松镇 / 赤枫古镇 / 珊瑚珍珠岛）或进入豪华观景车厢！',
       });
       return;
     }
     setDialogue({
-      speaker: clueRes.newlyFound ? '东东森林车站 · 发现星穹线索②！' : '东东森林车站 · 观海列车进站停靠',
+      speaker: clueRes.newlyFound ? '东东森林车站 · 发现星穹线索②！' : '东东森林车站 · 联邦快线进站停靠',
       emoji: '🚂',
       text: clueRes.newlyFound
-        ? `叮咚叮咚～ 复古观海列车正减速停靠站台！旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入✨藏宝图！）列车停稳后点击车厢即可直接上车去【🌊 潮汐灯塔海滨镇】！`
+        ? `叮咚叮咚～ 复古观光专列正减速停靠站台！旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入✨藏宝图！）列车停稳后点击车厢即可选择前往海滨镇、极光雪松镇、赤枫古镇或珊瑚珍珠岛！`
         : !cleared
-          ? '叮咚叮咚～ 普通观海列车正减速停靠站台右侧！停稳打开车门后，直接点击停靠的列车即可上车前往【🌊 潮汐灯塔海滨镇】；把时间调成【星夜】再摇铃还能召来 K404 午夜列车哦！'
-          : '叮咚叮咚～ 复古观海列车正平稳停靠站台右侧！点击停靠的列车即可直接登车出发；点击站牌还能随时切换成炫酷【⚡ K404 星穹专列】！',
+          ? '叮咚叮咚～ 联邦观光专列正减速停靠站台右侧！停稳打开车门后，点击停靠的列车或售票窗即可自由选择目的地（海滨镇 / 雪松镇 / 赤枫古镇 / 珊瑚岛）；把时间调成【星夜】再摇铃还能召来 K404 午夜列车！'
+          : '叮咚叮咚～ 联邦观光专列正平稳停靠站台右侧！点击车厢即可自由选择前往任意开放小镇；点击站牌还能随时切换成炫酷【⚡ K404 星穹专列】！',
     });
   };
 
@@ -4035,36 +4031,116 @@ export function PixelOutdoorWorld({
                 </div>
               )}
 
-              <div className="mt-3 space-y-2.5">
-                {/* ALWAYS UNLOCKED: Ride to Seaside Town! */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playDoorOpen();
-                    setStationBoardOpen(false);
-                    onChangeZone('seaside');
-                  }}
-                  className="flex w-full items-start gap-3 rounded-xl border-2 border-cyan-400/80 bg-gradient-to-r from-cyan-950/85 via-sky-950/90 to-indigo-950/85 p-3 text-left transition hover:border-cyan-300 hover:brightness-110"
-                >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-900/40 text-2xl">
-                    🌊
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-black text-cyan-100">
-                        {cleared && activeSkin === 'k404_express'
-                          ? '乘【⚡ K404 星穹专列】前往 · 潮汐灯塔海滨镇'
-                          : '乘【🚂 普通观海列车】前往 · 潮汐灯塔海滨镇'}
-                      </span>
-                      <span className="rounded bg-emerald-500/30 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
-                        随时免费发车
-                      </span>
+              <div className="mt-3 max-h-[54vh] space-y-2.5 overflow-y-auto pr-1">
+                {/* FEDERATION RAIL NETWORK: 4 OPEN DESTINATION TOWNS */}
+                <div className="text-[11px] font-black tracking-wide text-amber-300/90">
+                  🚆 绒星联邦铁路网 · 选择乘车目的地（全线免费发车）
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {/* 1. Seaside Town */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setStationBoardOpen(false);
+                      onChangeZone('seaside');
+                    }}
+                    className="flex items-start gap-2.5 rounded-xl border-2 border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-cyan-300 hover:brightness-110"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-900/40 text-xl">
+                      🌊
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-xs font-black text-cyan-100">潮汐灯塔海滨镇</span>
+                        <span className="rounded bg-cyan-500/25 px-1 py-0.5 text-[9px] font-black text-cyan-200">
+                          海滨干线
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
+                        金色沙滩赶海、栈桥海钓、海獭小馆与《雾海灯塔》副本。
+                      </p>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
-                      自由出行零门槛！金色沙滩赶海拾贝（12种海宝）、栈桥深海垂钓（10种海鱼）、星穹灯塔许愿与海獭阿浪小馆！
-                    </p>
-                  </div>
-                </button>
+                  </button>
+
+                  {/* 2. Aurora Pine Snow Town */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setStationBoardOpen(false);
+                      onChangeZone('aurora');
+                    }}
+                    className="flex items-start gap-2.5 rounded-xl border-2 border-sky-400/80 bg-gradient-to-r from-slate-900/95 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-sky-300 hover:brightness-110"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/40 bg-sky-900/40 text-xl">
+                      ❄️
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-xs font-black text-sky-100">极光雪松镇</span>
+                        <span className="rounded bg-sky-500/25 px-1 py-0.5 text-[9px] font-black text-sky-200">
+                          北境雪线
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
+                        极光飘带、热可可木屋、冰湖滑冰与《暴风雪山庄》推理副本。
+                      </p>
+                    </div>
+                  </button>
+
+                  {/* 3. Maple Autumn Town */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setStationBoardOpen(false);
+                      onChangeZone('maple_town');
+                    }}
+                    className="flex items-start gap-2.5 rounded-xl border-2 border-orange-400/80 bg-gradient-to-r from-amber-950/90 via-orange-950/85 to-rose-950/85 p-2.5 text-left transition hover:border-orange-300 hover:brightness-110"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-orange-400/40 bg-orange-900/40 text-xl">
+                      🍁
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-xs font-black text-orange-100">赤枫古镇</span>
+                        <span className="rounded bg-orange-500/25 px-1 py-0.5 text-[9px] font-black text-orange-200">
+                          赤枫高原线
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
+                        丹枫锦鲤桥、天灯放飞、鲷鱼烧与《赤枫百鬼夜行》副本。
+                      </p>
+                    </div>
+                  </button>
+
+                  {/* 4. Coral Pearl Island */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setStationBoardOpen(false);
+                      onChangeZone('coral_island');
+                    }}
+                    className="flex items-start gap-2.5 rounded-xl border-2 border-teal-400/80 bg-gradient-to-r from-teal-950/90 via-emerald-950/85 to-cyan-950/85 p-2.5 text-left transition hover:border-teal-300 hover:brightness-110"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-teal-400/40 bg-teal-900/40 text-xl">
+                      🏝️
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-xs font-black text-teal-100">珊瑚珍珠岛</span>
+                        <span className="rounded bg-teal-500/25 px-1 py-0.5 text-[9px] font-black text-teal-200">
+                          海铁联运线
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
+                        荧光蓝海环礁、彩羽椰汁吧、潜水拾珠与《星潮幽灵船》副本。
+                      </p>
+                    </div>
+                  </button>
+                </div>
 
                 {/* EXTRA UNLOCKABLE INTERIOR SCENE: K404 Starlight Luxury Lounge */}
                 {cleared && (

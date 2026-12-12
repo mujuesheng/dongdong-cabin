@@ -1,26 +1,31 @@
 /**
- * 《暴风雪山庄 · 雪松古堡密室录》 Koi-Fish-Density 640x360 Pixel Canvas Renderer
- * Strictly zero canvas blur filters — all firelight, blizzard gusts, candle halos,
- * lantern cones, and alpine dawn rays are composed with crisp integer pixel art,
- * stepped bevels, layered translucent polygons, and offscreen light masks.
+ * 《暴风雪山庄 · 雪松古堡密室录》 Native 1280×720 Koi-Density Pixel Canvas Renderer
+ *
+ * Visual Craftsmanship Standard (matching Dongdong Town):
+ *  - True native 1280×720 pixel art rendered via `ctx.scale(0.5, 0.5)` inside the
+ *    2×-scaled 640×360 logical stage (logical coord × 2 = exact native pixel).
+ *  - Unified town-grade 72×96 Furry NPC sprites from `mysteryCastSprites.ts`.
+ *  - Pure integer pixel fills, stepped bevels, multi-tone hue-shifted ramps,
+ *    and layered translucent light polygons for silky 60fps.
  */
 
 import type { CharacterConfig } from './character';
+import { drawWorldCharacter, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import {
-  bevelRect,
-  drawWorldCharacter,
-  hash2d,
-  px,
-  rect,
-  shadeHex,
-} from './pixelRenderer';
-import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
-import type { StoryRenderActor } from './storyTheaterTypes';
+  drawMysteryCastSprite,
+  type MysteryCastSpriteId,
+} from './mysteryCastSprites';
+import type { StoryEmoteId, StoryRenderActor } from './storyTheaterTypes';
 import type { ManorRoomId, ManorStageCue } from './snowstormManorScript';
 
 export const MANOR_W = 640;
 export const MANOR_H = 360;
 export const MANOR_FLOOR_Y = 278;
+
+const HR_W = MANOR_W * 2; // 1280
+const HR_H = MANOR_H * 2; // 720
+const HR_FLOOR_TOP = 516; // logical 258
+const HR_SILL_Y = 636; // logical 318
 
 export interface ManorRenderHotspot {
   id: string;
@@ -63,7 +68,7 @@ export interface ManorRenderState {
   dawnProgress: number; // 0..1
 }
 
-// Cached offscreen darkness mask canvas (640x360, zero per-frame allocation)
+// Cached offscreen darkness mask canvas (640×360 logical, zero per-frame allocation)
 let cachedManorMask: HTMLCanvasElement | null = null;
 function getManorMaskCanvas(): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
@@ -76,7 +81,46 @@ function getManorMaskCanvas(): HTMLCanvasElement | null {
 }
 
 // ============================================================================
-// Crisp Micro-Pixel Primitives (Zero Blur)
+// Unified Town-Grade 72×96 NPC Sprite Mapping
+// ============================================================================
+
+const MANOR_CAST_SPRITE_MAP: Record<string, MysteryCastSpriteId> = {
+  graylord: 'wolf_butler',
+  wolf_butler: 'wolf_butler',
+  baiyu: 'owl_doctor',
+  owl_doctor: 'owl_doctor',
+  mofei: 'cat_heiress',
+  cat_heiress: 'cat_heiress',
+  hupo: 'bear_dealer',
+  bear_dealer: 'bear_dealer',
+  xueyin: 'silverfox_pianist',
+  silverfox_pianist: 'silverfox_pianist',
+  lord_cedar: 'shiba_lord',
+  shiba_lord: 'shiba_lord',
+};
+
+function resolveManorSpriteId(actor: StoryRenderActor): MysteryCastSpriteId {
+  const mapped = MANOR_CAST_SPRITE_MAP[actor.id];
+  if (mapped) return mapped;
+  switch (actor.species) {
+    case 'wolf_officer':
+      return 'wolf_butler';
+    case 'owl_teacher':
+      return 'owl_doctor';
+    case 'black_panther':
+      return 'cat_heiress';
+    case 'golden_lion':
+      return 'bear_dealer';
+    case 'snow_fox':
+      return 'silverfox_pianist';
+    case 'elder_shiba':
+    default:
+      return 'shiba_lord';
+  }
+}
+
+// ============================================================================
+// Math & Color Helpers
 // ============================================================================
 
 function clamp01(v: number): number {
@@ -98,6 +142,94 @@ function lerpRgb(
   )},${Math.round(lerpNum(c1[2], c2[2], k))})`;
 }
 
+// ============================================================================
+// Native 1280×720 Koi-Density Pixel Primitives
+// ============================================================================
+
+function beginHiRes(ctx: CanvasRenderingContext2D): void {
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  ctx.imageSmoothingEnabled = false;
+}
+
+function endHiRes(ctx: CanvasRenderingContext2D): void {
+  ctx.restore();
+}
+
+function hrRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string
+): void {
+  if (w <= 0 || h <= 0) return;
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+function hrPx(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+}
+
+function hrBevel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  base: string,
+  outline = '#160d0a',
+  border = 2
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  if (rw <= 0 || rh <= 0) return;
+  const hi = shadeHex(base, 0.22);
+  const sh = shadeHex(base, -0.25);
+  ctx.fillStyle = outline;
+  ctx.fillRect(rx, ry, rw, rh);
+  if (rw > border * 2 && rh > border * 2) {
+    ctx.fillStyle = base;
+    ctx.fillRect(rx + border, ry + border, rw - border * 2, rh - border * 2);
+    ctx.fillStyle = hi;
+    ctx.fillRect(rx + border, ry + border, rw - border * 2, 2);
+    ctx.fillRect(rx + border, ry + border, 2, rh - border * 2 - 2);
+    ctx.fillStyle = sh;
+    ctx.fillRect(rx + border, ry + rh - border - 2, rw - border * 2, 2);
+    ctx.fillRect(rx + rw - border - 2, ry + border + 2, 2, rh - border * 2 - 2);
+  }
+}
+
+function hrEllipse(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  color: string
+): void {
+  if (rx <= 0 || ry <= 0) return;
+  ctx.fillStyle = color;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const irx = Math.round(rx);
+  const iry = Math.round(ry);
+  const ry2 = iry * iry;
+  for (let dy = -iry; dy <= iry; dy++) {
+    const t = 1 - (dy * dy) / (ry2 + 0.25);
+    if (t <= 0) continue;
+    const span = Math.round(irx * Math.sqrt(t));
+    if (span > 0) {
+      ctx.fillRect(icx - span, icy + dy, span * 2, 1);
+    }
+  }
+}
+
 function drawLayeredGlow(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -109,10 +241,10 @@ function drawLayeredGlow(
   b: number,
   maxAlpha: number,
   steps = 4
-) {
+): void {
   for (let i = steps; i >= 1; i--) {
     const frac = i / steps;
-    const alpha = (maxAlpha / steps) * (1.25 - frac * 0.55);
+    const alpha = (maxAlpha / steps) * (1.28 - frac * 0.56);
     ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
     ctx.beginPath();
     ctx.ellipse(
@@ -140,11 +272,11 @@ function drawLightCone(
   b: number,
   maxAlpha: number,
   slantX = 0
-) {
+): void {
   const layers = [
-    { scale: 1.0, alpha: maxAlpha * 0.24 },
+    { scale: 1.0, alpha: maxAlpha * 0.22 },
     { scale: 0.74, alpha: maxAlpha * 0.34 },
-    { scale: 0.48, alpha: maxAlpha * 0.46 },
+    { scale: 0.46, alpha: maxAlpha * 0.48 },
   ];
   for (const l of layers) {
     const tw = (topW * l.scale) / 2;
@@ -169,7 +301,7 @@ function drawSteppedPill(
   bg: string,
   border: string,
   topHighlight?: string
-) {
+): void {
   const rx = Math.round(x);
   const ry = Math.round(y);
   const rw = Math.round(w);
@@ -185,79 +317,225 @@ function drawSteppedPill(
   }
 }
 
-function drawWoodPlanks(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  base: string,
-  plankH = 12
-) {
-  const hi = shadeHex(base, 0.14);
-  const sh = shadeHex(base, -0.22);
-  const grain = shadeHex(base, -0.1);
-  rect(ctx, x, y, w, h, base);
-  for (let py = y; py < y + h; py += plankH) {
-    rect(ctx, x, py, w, 1, hi);
-    if (py + plankH - 1 < y + h) {
-      rect(ctx, x, py + plankH - 1, w, 1, sh);
-    }
-    const rowIdx = Math.floor(py / plankH);
-    for (let px0 = x + 4; px0 < x + w - 8; px0 += 20) {
-      const hv = hash2d(px0, rowIdx * 19);
-      if (hv > 0.44) {
-        const len = 5 + Math.floor(hv * 11);
-        const oy = 2 + Math.floor((hv * 100) % Math.max(1, plankH - 4));
-        rect(ctx, px0, py + oy, Math.min(len, x + w - px0), 1, grain);
-      }
-    }
-    const jointX = x + ((rowIdx * 83 + 31) % Math.max(16, w - 12));
-    rect(ctx, jointX, py + 1, 1, Math.min(plankH - 2, y + h - py - 1), sh);
-  }
-}
+// ============================================================================
+// Native 1280×720 Architectural Surface Generators
+// ============================================================================
 
-function drawStoneBlocks(
+function hrAshlarWall(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
   base: string,
-  bw = 24,
-  bh = 14
-) {
-  const mortar = shadeHex(base, -0.35);
-  const hi = shadeHex(base, 0.14);
-  const sh = shadeHex(base, -0.16);
-  rect(ctx, x, y, w, h, mortar);
+  bw = 52,
+  bh = 28
+): void {
+  const mortar = shadeHex(base, -0.4);
+  const hi1 = shadeHex(base, 0.16);
+  const hi2 = shadeHex(base, 0.08);
+  const sh1 = shadeHex(base, -0.14);
+  const sh2 = shadeHex(base, -0.25);
+  hrRect(ctx, x, y, w, h, mortar);
+
   let row = 0;
   for (let py = y; py < y + h; py += bh) {
     const offset = (row % 2) * Math.floor(bw / 2);
     for (let px0 = x - offset; px0 < x + w; px0 += bw) {
-      const bx = Math.max(x, px0 + 1);
+      const bx = Math.max(x, px0 + 2);
       const bxEnd = Math.min(x + w, px0 + bw - 1);
-      const byEnd = Math.min(y + h, py + bh - 1);
+      const byEnd = Math.min(y + h, py + bh - 2);
       const rw = bxEnd - bx;
       const rh = byEnd - (py + 1);
-      if (rw <= 1 || rh <= 1) continue;
-      const v = hash2d(px0 + 99, py * 3);
-      const col = v > 0.66 ? hi : v < 0.28 ? sh : base;
-      rect(ctx, bx, py + 1, rw, rh, col);
-      rect(ctx, bx, py + 1, rw, 1, shadeHex(col, 0.12));
-      if (rh > 4 && v > 0.52) {
-        px(ctx, bx + 3, py + 3, shadeHex(col, -0.18));
+      if (rw <= 2 || rh <= 2) continue;
+
+      const v = hash2d(px0 * 3 + 17, py * 5 + 41);
+      const col = v > 0.72 ? hi2 : v < 0.24 ? sh1 : v < 0.12 ? sh2 : base;
+      hrRect(ctx, bx, py + 1, rw, rh, col);
+      // Beveled stone face top/left highlight & bottom/right shadow
+      hrRect(ctx, bx, py + 1, rw, 2, shadeHex(col, 0.16));
+      hrRect(ctx, bx, py + 1, 2, rh - 2, shadeHex(col, 0.09));
+      hrRect(ctx, bx, py + rh - 1, rw, 2, shadeHex(col, -0.22));
+      hrRect(ctx, bx + rw - 2, py + 3, 2, rh - 2, shadeHex(col, -0.18));
+
+      // Micro stone pitting & chiselled texture
+      if (rw > 14 && rh > 10) {
+        const s1 = hash2d(bx + 7, py + 13);
+        const s2 = hash2d(bx + 29, py + 5);
+        if (s1 > 0.45) {
+          hrRect(ctx, bx + 6 + Math.floor(s1 * (rw - 14)), py + 6 + Math.floor(s2 * (rh - 10)), 4, 2, sh2);
+          hrRect(ctx, bx + 6 + Math.floor(s1 * (rw - 14)), py + 8 + Math.floor(s2 * (rh - 10)), 3, 1, hi1);
+        }
+        if (s2 > 0.76) {
+          // Delicate aged masonry hairline crack
+          const cx = bx + Math.floor(rw * 0.55);
+          hrRect(ctx, cx, py + 4, 1, 5, mortar);
+          hrRect(ctx, cx + 1, py + 8, 1, 5, mortar);
+        }
       }
     }
     row += 1;
   }
 }
 
+function hrOakWainscot(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  base: string,
+  panelW = 76
+): void {
+  const rail = shadeHex(base, 0.18);
+  const dark = shadeHex(base, -0.34);
+  const recess = shadeHex(base, -0.16);
+  const grain = shadeHex(base, -0.09);
+
+  hrRect(ctx, x, y, w, h, base);
+  // Top chair rail & gilded brass bead
+  hrRect(ctx, x, y, w, 6, rail);
+  hrRect(ctx, x, y, w, 2, shadeHex(base, 0.34));
+  hrRect(ctx, x, y + 6, w, 3, '#c89b4b');
+  hrRect(ctx, x, y + 9, w, 2, '#6b4416');
+  hrRect(ctx, x, y + 11, w, 2, dark);
+
+  // Recessed carved gothic wainscot panels
+  const panelTop = y + 20;
+  const panelH = Math.max(24, h - 38);
+  for (let px0 = x + 10; px0 < x + w - 24; px0 += panelW) {
+    const pw = Math.min(panelW - 14, x + w - px0 - 10);
+    if (pw < 18) break;
+    // Outer frame bevel
+    hrRect(ctx, px0, panelTop, pw, panelH, dark);
+    hrRect(ctx, px0 + 2, panelTop + 2, pw - 4, panelH - 4, recess);
+    // Inner raised fielded panel
+    if (pw > 26 && panelH > 32) {
+      hrBevel(ctx, px0 + 8, panelTop + 8, pw - 16, panelH - 16, base, dark, 2);
+      // Subtle vertical wood grain
+      for (let gx = px0 + 14; gx < px0 + pw - 14; gx += 10) {
+        const hv = hash2d(gx, panelTop);
+        if (hv > 0.35) {
+          hrRect(ctx, gx, panelTop + 14, 1, Math.floor((panelH - 28) * (0.4 + hv * 0.5)), grain);
+        }
+      }
+      // Corner rosette brass studs
+      hrRect(ctx, px0 + 11, panelTop + 11, 2, 2, '#a87d35');
+      hrRect(ctx, px0 + pw - 13, panelTop + 11, 2, 2, '#a87d35');
+    }
+  }
+
+  // Baseboard plinth
+  hrRect(ctx, x, y + h - 14, w, 3, rail);
+  hrRect(ctx, x, y + h - 11, w, 9, shadeHex(base, -0.22));
+  hrRect(ctx, x, y + h - 2, w, 2, dark);
+}
+
+function hrOakFloor(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  base: string,
+  plankH = 16
+): void {
+  const hi = shadeHex(base, 0.16);
+  const sh = shadeHex(base, -0.28);
+  const grain = shadeHex(base, -0.11);
+  const knot = shadeHex(base, -0.35);
+
+  hrRect(ctx, x, y, w, h, base);
+  let row = 0;
+  for (let py = y; py < y + h; py += plankH) {
+    const rh = Math.min(plankH, y + h - py);
+    const toneShift = (row % 3 === 0 ? 0.05 : row % 3 === 1 ? -0.05 : 0);
+    const rowCol = toneShift === 0 ? base : shadeHex(base, toneShift);
+    hrRect(ctx, x, py, w, rh, rowCol);
+    hrRect(ctx, x, py, w, 2, hi);
+    if (rh > 3) {
+      hrRect(ctx, x, py + rh - 2, w, 2, sh);
+    }
+
+    // Fine wood grain streaks & nails
+    for (let gx = x + 6; gx < x + w - 12; gx += 32) {
+      const hv = hash2d(gx, row * 23 + 7);
+      if (hv > 0.36) {
+        const len = 12 + Math.floor(hv * 26);
+        const oy = 4 + Math.floor((hv * 100) % Math.max(1, rh - 7));
+        hrRect(ctx, gx, py + oy, Math.min(len, x + w - gx), 1, grain);
+      }
+      if (hv > 0.87 && rh >= 12) {
+        hrRect(ctx, gx + 4, py + 6, 4, 2, knot);
+      }
+    }
+
+    // Staggered plank seams with nail dots
+    const seamStride = 156;
+    const seamOff = (row * 67 + 42) % seamStride;
+    for (let sx = x + seamOff; sx < x + w - 8; sx += seamStride) {
+      hrRect(ctx, sx, py + 2, 2, Math.max(1, rh - 4), sh);
+      hrPx(ctx, sx - 3, py + 4, knot);
+      hrPx(ctx, sx + 4, py + 4, knot);
+      if (rh > 10) {
+        hrPx(ctx, sx - 3, py + rh - 5, knot);
+        hrPx(ctx, sx + 4, py + rh - 5, knot);
+      }
+    }
+    row += 1;
+  }
+}
+
+function hrHeirloomCarpet(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  mainCol: string,
+  innerCol: string,
+  goldCol = '#d4a64a'
+): void {
+  const darkEdge = shadeHex(mainCol, -0.45);
+  // Subtle drop shadow onto floor
+  ctx.fillStyle = 'rgba(10, 6, 8, 0.35)';
+  ctx.fillRect(Math.round(x - 4), Math.round(y + h), Math.round(w + 8), 4);
+
+  // Knotted ivory/gold fringes along left & right edges
+  for (let fy = y + 3; fy < y + h - 2; fy += 5) {
+    hrRect(ctx, x - 9, fy, 9, 2, '#e2d5b5');
+    hrRect(ctx, x - 7, fy + 2, 7, 1, '#a8946e');
+    hrRect(ctx, x + w, fy, 9, 2, '#e2d5b5');
+    hrRect(ctx, x + w, fy + 2, 7, 1, '#a8946e');
+  }
+
+  // Carpet body & double gilded border
+  hrRect(ctx, x, y, w, h, darkEdge);
+  hrRect(ctx, x + 2, y + 2, w - 4, h - 4, mainCol);
+  hrRect(ctx, x + 8, y + 6, w - 16, h - 12, goldCol);
+  hrRect(ctx, x + 12, y + 9, w - 24, h - 18, innerCol);
+
+  // Repeating geometric woven diamond medallions
+  const step = 36;
+  const cy = y + Math.floor(h / 2);
+  for (let mx = x + 32; mx < x + w - 28; mx += step) {
+    hrRect(ctx, mx - 8, cy - 1, 16, 2, goldCol);
+    hrRect(ctx, mx - 5, cy - 4, 10, 8, shadeHex(mainCol, 0.14));
+    hrRect(ctx, mx - 3, cy - 2, 6, 4, goldCol);
+    hrRect(ctx, mx - 1, cy - 1, 2, 2, '#fef3c7');
+  }
+  // Inner Greek-key border ticks
+  for (let bx = x + 16; bx < x + w - 16; bx += 12) {
+    hrRect(ctx, bx, y + 12, 6, 2, shadeHex(goldCol, -0.18));
+    hrRect(ctx, bx, y + h - 14, 6, 2, shadeHex(goldCol, -0.18));
+  }
+}
+
 // ============================================================================
-// Alpine Blizzard Gothic Window (Animated Howling Snow -> Golden Sunrise Dawn)
+// Native 1280×720 Gothic Blizzard Window, Velvet Drapes, Sconces, Portraits
 // ============================================================================
 
-function drawGothicBlizzardWindow(
+function hrGothicBlizzardWindow(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -265,810 +543,1731 @@ function drawGothicBlizzardWindow(
   h: number,
   time: number,
   dawn: number,
-  opts: { arched?: boolean; frost?: number; snowSpeed?: number } = {}
-) {
+  opts: {
+    arched?: boolean;
+    frost?: number;
+    snowSpeed?: number;
+    drapes?: boolean;
+    drapeColor?: string;
+    moonlightFloor?: boolean;
+    cobwebs?: boolean;
+  } = {}
+): void {
   const arched = opts.arched ?? true;
-  const frost = opts.frost ?? 0.3;
+  const frost = opts.frost ?? 0.36;
   const snowSpeed = opts.snowSpeed ?? 1;
+  const archH = arched ? Math.min(44, Math.floor(w * 0.28)) : 0;
 
-  // Outer carved stone/oak casing
-  bevelRect(ctx, x - 3, y - 3, w + 6, h + 6, '#3b2b20', '#120b14');
+  // Outer carved stone surround
+  hrBevel(ctx, x - 10, y - (arched ? 10 : 8), w + 20, h + (arched ? 18 : 16), '#3d3947', '#131018', 2);
   if (arched) {
-    rect(ctx, x + 6, y - 6, w - 12, 4, '#3b2b20');
-    rect(ctx, x + 14, y - 8, w - 28, 3, '#4c382a');
+    // Pointed stone arch hood molding
+    for (let dy = 0; dy < 16; dy++) {
+      const inset = Math.round(dy * 2.1);
+      hrRect(ctx, x - 6 + inset, y - 10 - dy, w + 12 - inset * 2, 2, dy % 3 === 0 ? '#555064' : '#443f50');
+    }
+    // Keystone at apex
+    hrBevel(ctx, x + Math.floor(w / 2) - 8, y - 28, 16, 18, '#625c72', '#17131e', 2);
   }
 
+  // Inner oak window casing
+  hrBevel(ctx, x - 4, y - 4, w + 8, h + 8, '#3d281b', '#120a07', 2);
+
+  // Clip to window pane interior (arched or rectangular)
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x, y, w, h);
+  if (arched) {
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + archH);
+    ctx.quadraticCurveTo(x, y, x + w / 2, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + archH);
+    ctx.lineTo(x + w, y + h);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+  ctx.closePath();
   ctx.clip();
 
-  // Banded alpine night sky -> warm golden-rose sunrise sky
-  const bands = 8;
+  // Banded alpine blizzard sky -> golden rose alpine sunrise
+  const bands = 14;
   const bandH = Math.ceil(h / bands);
   for (let i = 0; i < bands; i++) {
     const f = i / (bands - 1);
     const nightCol: [number, number, number] = [
-      lerpNum(9, 26, f),
-      lerpNum(16, 42, f),
-      lerpNum(34, 68, f),
+      lerpNum(8, 28, f),
+      lerpNum(15, 48, f),
+      lerpNum(36, 82, f),
     ];
     const dawnCol: [number, number, number] = [
-      lerpNum(74, 252, f),
-      lerpNum(68, 194, f),
-      lerpNum(122, 126, f),
+      lerpNum(78, 255, f),
+      lerpNum(66, 198, f),
+      lerpNum(132, 134, f),
     ];
     ctx.fillStyle = lerpRgb(nightCol, dawnCol, dawn);
     ctx.fillRect(x, y + i * bandH, w, bandH + 1);
   }
 
-  // Distant snowy alpine peaks
-  const peakColor = lerpRgb([22, 34, 56], [134, 102, 128], dawn);
-  const peakSnow = lerpRgb([148, 178, 212], [255, 232, 198], dawn);
-  ctx.fillStyle = peakColor;
+  // Pale winter moon / rising alpine sun glow
+  const orbX = Math.round(x + w * 0.72);
+  const orbY = Math.round(y + h * (0.26 + dawn * 0.22));
+  if (dawn < 0.6) {
+    drawLayeredGlow(ctx, orbX, orbY, 34, 34, 186, 230, 253, 0.24 * (1 - dawn), 3);
+    hrEllipse(ctx, orbX, orbY, 11, 11, '#e0f2fe');
+    hrEllipse(ctx, orbX - 3, orbY - 2, 6, 6, '#ffffff');
+  } else {
+    drawLayeredGlow(ctx, orbX, orbY, 54, 42, 253, 224, 120, 0.44 * dawn, 4);
+    hrEllipse(ctx, orbX, orbY, 14, 14, '#fef08a');
+  }
+
+  // Distant layered snowy alpine mountain ridges
+  const farPeak = lerpRgb([18, 30, 52], [116, 88, 122], dawn);
+  const nearPeak = lerpRgb([26, 40, 66], [148, 108, 132], dawn);
+  const snowCap = lerpRgb([164, 198, 232], [255, 238, 208], dawn);
+
+  ctx.fillStyle = farPeak;
   ctx.beginPath();
   ctx.moveTo(x, y + h);
-  ctx.lineTo(x + w * 0.25, y + h * 0.48);
-  ctx.lineTo(x + w * 0.55, y + h * 0.72);
-  ctx.lineTo(x + w * 0.82, y + h * 0.42);
-  ctx.lineTo(x + w, y + h * 0.68);
+  ctx.lineTo(x + w * 0.2, y + h * 0.44);
+  ctx.lineTo(x + w * 0.48, y + h * 0.68);
+  ctx.lineTo(x + w * 0.78, y + h * 0.36);
+  ctx.lineTo(x + w, y + h * 0.62);
   ctx.lineTo(x + w, y + h);
   ctx.closePath();
   ctx.fill();
-  // Crisp snow caps
-  ctx.fillStyle = peakSnow;
-  ctx.fillRect(Math.round(x + w * 0.25 - 4), Math.round(y + h * 0.48), 8, 5);
-  ctx.fillRect(Math.round(x + w * 0.82 - 5), Math.round(y + h * 0.42), 10, 6);
 
-  // Swaying snow-dusted cedar pine silhouettes in blizzard wind
-  const windSway = Math.round(Math.sin(time * 3.4) * 2 * (1 - dawn * 0.7));
-  const pineCol = lerpRgb([12, 22, 34], [46, 52, 68], dawn);
-  for (let tx = x + 6; tx < x + w - 4; tx += 16) {
-    const th = 22 + Math.floor(hash2d(tx, y) * 14);
-    rect(ctx, tx + 4, y + h - th, 2, th, pineCol);
-    for (let tier = 0; tier < 4; tier++) {
-      const tw = 4 + tier * 3;
-      const sway = Math.round(windSway * (1 - tier * 0.2));
-      rect(ctx, tx + 5 - Math.floor(tw / 2) + sway, y + h - th + tier * 5, tw, 4, pineCol);
-      rect(ctx, tx + 5 - Math.floor(tw / 2) + sway, y + h - th + tier * 5, tw, 1, peakSnow);
+  // Snow cap ridges
+  ctx.fillStyle = snowCap;
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.2, y + h * 0.44);
+  ctx.lineTo(x + w * 0.26, y + h * 0.52);
+  ctx.lineTo(x + w * 0.21, y + h * 0.5);
+  ctx.lineTo(x + w * 0.14, y + h * 0.53);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.78, y + h * 0.36);
+  ctx.lineTo(x + w * 0.86, y + h * 0.47);
+  ctx.lineTo(x + w * 0.79, y + h * 0.44);
+  ctx.lineTo(x + w * 0.71, y + h * 0.46);
+  ctx.closePath();
+  ctx.fill();
+
+  // Midground dark ridge
+  ctx.fillStyle = nearPeak;
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x + w * 0.34, y + h * 0.64);
+  ctx.lineTo(x + w * 0.66, y + h * 0.76);
+  ctx.lineTo(x + w, y + h * 0.58);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Wind-whipped snow-laden cedar pines
+  const swayAmp = 4 * (1 - dawn * 0.72);
+  const pineDark = lerpRgb([11, 21, 34], [42, 48, 66], dawn);
+  const pineMid = lerpRgb([19, 35, 52], [58, 66, 86], dawn);
+  for (let tx = x + 10; tx < x + w - 8; tx += 26) {
+    const hv = hash2d(tx, y);
+    const th = 42 + Math.floor(hv * 28);
+    const wind = Math.round(Math.sin(time * 3.3 + hv * 5) * swayAmp);
+    hrRect(ctx, tx + 8, y + h - th, 4, th, pineDark);
+    for (let tier = 0; tier < 5; tier++) {
+      const tw = 8 + tier * 6;
+      const tSway = Math.round(wind * (1 - tier * 0.18));
+      const ty = y + h - th + tier * 9;
+      hrRect(ctx, tx + 10 - Math.floor(tw / 2) + tSway, ty, tw, 8, tier % 2 === 0 ? pineDark : pineMid);
+      hrRect(ctx, tx + 10 - Math.floor(tw / 2) + tSway, ty, tw, 2, snowCap);
     }
   }
 
-  // Animated howling diagonal blizzard snow streaks (calming into gentle sparkling flakes at dawn)
-  const flakeCount = dawn > 0.7 ? 10 : 28;
+  // Animated diagonal howling blizzard snow streaks + fine swirling flakes
+  const flakeCount = dawn > 0.72 ? 18 : 54;
   for (let i = 0; i < flakeCount; i++) {
-    const spdX = (dawn > 0.6 ? 18 : 68) * snowSpeed * (0.7 + (i % 3) * 0.25);
-    const spdY = (dawn > 0.6 ? 14 : 46) * snowSpeed * (0.75 + (i % 4) * 0.18);
-    const sx = x + ((((i * 37 - Math.floor(time * spdX)) % (w + 16)) + (w + 16)) % (w + 16)) - 8;
-    const sy = y + ((i * 23 + Math.floor(time * spdY)) % (h + 8)) - 4;
-    const isStreak = dawn < 0.6 && i % 2 === 0;
+    const depth = (i % 3) + 1; // 1..3
+    const spdX = (dawn > 0.65 ? 28 : 118) * snowSpeed * (0.6 + depth * 0.26);
+    const spdY = (dawn > 0.65 ? 22 : 76) * snowSpeed * (0.65 + (i % 4) * 0.18);
+    const sx = x + ((((i * 61 - Math.floor(time * spdX)) % (w + 32)) + (w + 32)) % (w + 32)) - 16;
+    const sy = y + ((i * 39 + Math.floor(time * spdY)) % (h + 16)) - 8;
+    const isStreak = dawn < 0.62 && i % 2 === 0;
     ctx.fillStyle =
-      dawn > 0.55
-        ? 'rgba(255, 244, 214, 0.72)'
-        : i % 3 === 0
-          ? 'rgba(224, 242, 254, 0.85)'
-          : 'rgba(186, 230, 253, 0.58)';
+      dawn > 0.58
+        ? 'rgba(255, 246, 214, 0.78)'
+        : depth === 3
+          ? 'rgba(240, 249, 255, 0.9)'
+          : depth === 2
+            ? 'rgba(186, 230, 253, 0.7)'
+            : 'rgba(147, 197, 253, 0.45)';
     if (isStreak) {
-      ctx.fillRect(Math.round(sx), Math.round(sy), 3, 1);
-      ctx.fillRect(Math.round(sx) - 2, Math.round(sy) + 1, 3, 1);
+      ctx.fillRect(Math.round(sx), Math.round(sy), 6, 2);
+      ctx.fillRect(Math.round(sx) - 4, Math.round(sy) + 2, 5, 2);
     } else {
-      ctx.fillRect(Math.round(sx), Math.round(sy), 2, 2);
+      const sz = depth === 3 ? 3 : 2;
+      ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
     }
   }
 
-  // Frost rim & sill snowdrift
+  // Crystalline frosted pane corners & piled snowdrift along bottom sill
   if (frost > 0) {
-    ctx.fillStyle = `rgba(219, 238, 252, ${(frost * 0.45).toFixed(2)})`;
-    ctx.fillRect(x, y, w, 4);
-    ctx.fillRect(x, y, 4, h);
-    ctx.fillRect(x + w - 4, y, 4, h);
-    // Piled snow along bottom panes
-    ctx.fillStyle = `rgba(241, 245, 249, ${(0.75 - dawn * 0.25).toFixed(2)})`;
-    ctx.fillRect(x, y + h - 5, w, 5);
-    ctx.fillRect(x + 2, y + h - 7, Math.floor(w * 0.4), 2);
-    ctx.fillRect(x + Math.floor(w * 0.6), y + h - 7, Math.floor(w * 0.35), 2);
+    const fa = (frost * 0.48 * (1 - dawn * 0.45)).toFixed(2);
+    ctx.fillStyle = `rgba(219, 238, 254, ${fa})`;
+    ctx.fillRect(x, y, w, 7);
+    ctx.fillRect(x, y, 7, h);
+    ctx.fillRect(x + w - 7, y, 7, h);
+    // Corner frost crystals
+    for (let c = 0; c < 4; c++) {
+      const sz = 16 - c * 3;
+      ctx.fillStyle = `rgba(224, 242, 254, ${(frost * 0.36).toFixed(2)})`;
+      ctx.fillRect(x + 6, y + h - 10 - sz, sz, 2);
+      ctx.fillRect(x + w - 6 - sz, y + h - 10 - sz, sz, 2);
+    }
+    // Snowdrifts banked at bottom pane
+    ctx.fillStyle = `rgba(241, 245, 249, ${(0.84 - dawn * 0.25).toFixed(2)})`;
+    ctx.fillRect(x, y + h - 10, w, 10);
+    ctx.fillRect(x + 4, y + h - 14, Math.floor(w * 0.38), 4);
+    ctx.fillRect(x + Math.floor(w * 0.58), y + h - 15, Math.floor(w * 0.36), 5);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+    ctx.fillRect(x, y + h - 4, w, 4);
   }
 
-  // Leaded Gothic mullions
+  // Leaded Gothic mullions & arch tracery
   const midX = x + Math.floor(w / 2);
-  const midY = y + Math.floor(h * 0.46);
-  rect(ctx, midX - 1, y, 3, h, '#261b15');
-  rect(ctx, x, midY - 1, w, 3, '#261b15');
-  rect(ctx, x, y + Math.floor(h * 0.75), w, 2, '#261b15');
-  // Subtle glass sheen
+  const bar1Y = y + Math.floor(h * 0.42);
+  const bar2Y = y + Math.floor(h * 0.72);
+  hrRect(ctx, midX - 2, y, 5, h, '#241813');
+  hrRect(ctx, midX - 1, y, 1, h, '#4a352a');
+  if (w > 220) {
+    const q1 = x + Math.floor(w * 0.25);
+    const q3 = x + Math.floor(w * 0.75);
+    hrRect(ctx, q1 - 2, y, 4, h, '#241813');
+    hrRect(ctx, q3 - 2, y, 4, h, '#241813');
+  }
+  hrRect(ctx, x, bar1Y - 2, w, 5, '#241813');
+  hrRect(ctx, x, bar1Y - 1, w, 1, '#4a352a');
+  hrRect(ctx, x, bar2Y - 1, w, 4, '#241813');
+
+  // Subtle diagonal glass specular reflection
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-  ctx.fillRect(x + 5, y + 4, 2, h - 10);
+  ctx.fillRect(x + 12, y + 10, 4, h - 24);
+  ctx.fillRect(x + 20, y + 18, 2, h - 40);
+
+  // Optional attic cobwebs in upper corners
+  if (opts.cobwebs) {
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.36)';
+    for (let k = 0; k < 5; k++) {
+      ctx.fillRect(x + 2, y + 4 + k * 7, 26 - k * 4, 1);
+      ctx.fillRect(x + w - 28 + k * 4, y + 4 + k * 7, 26 - k * 4, 1);
+    }
+    for (let d = 0; d < 24; d += 2) {
+      ctx.fillRect(x + 2 + d, y + 2 + d, 2, 1);
+      ctx.fillRect(x + w - 4 - d, y + 2 + d, 2, 1);
+    }
+  }
 
   ctx.restore();
 
-  // Carved window sill
-  bevelRect(ctx, x - 5, y + h + 1, w + 10, 5, '#5c402c', '#18100c');
+  // Carved projecting stone/oak sill
+  hrBevel(ctx, x - 12, y + h + 2, w + 24, 11, '#583d2b', '#170e0a', 2);
+  hrRect(ctx, x - 10, y + h + 4, w + 20, 2, '#825c42');
+
+  // Optional cool blue moonlight bars cast diagonally onto floor!
+  if (opts.moonlightFloor) {
+    const moonR = Math.round(lerpNum(125, 253, dawn));
+    const moonG = Math.round(lerpNum(211, 224, dawn));
+    const moonB = Math.round(lerpNum(252, 148, dawn));
+    const baseA = 0.14 + dawn * 0.08;
+    ctx.fillStyle = `rgba(${moonR},${moonG},${moonB},${baseA.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(x + 8, HR_FLOOR_TOP + 6);
+    ctx.lineTo(x + w - 8, HR_FLOOR_TOP + 6);
+    ctx.lineTo(x + w - 58, HR_SILL_Y - 6);
+    ctx.lineTo(x - 42, HR_SILL_Y - 6);
+    ctx.closePath();
+    ctx.fill();
+    // Mullion shadow split inside the moonlight bar
+    ctx.fillStyle = 'rgba(12, 18, 34, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(midX - 5, HR_FLOOR_TOP + 6);
+    ctx.lineTo(midX + 5, HR_FLOOR_TOP + 6);
+    ctx.lineTo(midX - 45, HR_SILL_Y - 6);
+    ctx.lineTo(midX - 55, HR_SILL_Y - 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Optional pleated crimson velvet drapes with golden tiebacks & tassels!
+  if (opts.drapes) {
+    const dc = opts.drapeColor ?? '#7f1d28';
+    const dcHi = shadeHex(dc, 0.24);
+    const dcSh = shadeHex(dc, -0.34);
+    const dcDark = shadeHex(dc, -0.55);
+    const rodY = y - (arched ? 20 : 12);
+
+    // Brass curtain rod with finial orbs
+    hrRect(ctx, x - 28, rodY, w + 56, 5, '#c89b4b');
+    hrRect(ctx, x - 28, rodY, w + 56, 2, '#fef08a');
+    hrEllipse(ctx, x - 30, rodY + 2, 5, 5, '#eab308');
+    hrEllipse(ctx, x + w + 30, rodY + 2, 5, 5, '#eab308');
+
+    // Left & right draped velvet panels
+    const drawSideDrape = (side: -1 | 1) => {
+      const dx = side === -1 ? x - 24 : x + w - 4;
+      const dw = 28;
+      const dh = h + 28;
+      hrRect(ctx, dx, rodY + 5, dw, dh, dcDark);
+      hrRect(ctx, dx + 2, rodY + 5, dw - 4, dh - 2, dc);
+      // Vertical velvet pleat folds
+      for (let p = 0; p < 3; p++) {
+        const px0 = dx + 4 + p * 8;
+        hrRect(ctx, px0, rodY + 7, 3, dh - 6, dcHi);
+        hrRect(ctx, px0 + 4, rodY + 7, 3, dh - 6, dcSh);
+      }
+      // Gold embroidered bottom hem
+      hrRect(ctx, dx + 2, rodY + dh - 6, dw - 4, 4, '#d4a64a');
+      // Golden tieback cord & tassel at 62% height
+      const tieY = rodY + Math.floor(dh * 0.6);
+      hrRect(ctx, dx - 1, tieY, dw + 2, 5, '#d4a64a');
+      hrRect(ctx, dx, tieY, dw, 2, '#fef08a');
+      const tasselX = side === -1 ? dx + dw - 4 : dx + 1;
+      hrRect(ctx, tasselX, tieY + 5, 4, 14, '#eab308');
+      hrRect(ctx, tasselX - 1, tieY + 14, 6, 8, '#f59e0b');
+      hrRect(ctx, tasselX, tieY + 15, 2, 6, '#fef08a');
+    };
+    drawSideDrape(-1);
+    drawSideDrape(1);
+  }
 }
 
-function drawWallSconce(
+function hrWallSconce(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   time: number,
   flickerScale = 1
-) {
-  const fl = 0.86 + 0.14 * Math.sin(time * 9.5 + x * 0.13) * flickerScale;
-  bevelRect(ctx, x - 3, y, 6, 12, '#a87d35', '#241608');
-  rect(ctx, x - 1, y - 5, 2, 5, '#fef3c7');
-  // Animated candle flame
-  const fy = y - 8 - (Math.sin(time * 14 + x) > 0.3 ? 1 : 0);
-  rect(ctx, x - 2, fy, 4, 4, '#f59e0b');
-  rect(ctx, x - 1, fy, 2, 2, '#fef08a');
-  px(ctx, x, fy, '#ffffff');
-  drawLayeredGlow(ctx, x, y - 6, 24 * fl, 20 * fl, 251, 191, 36, 0.25 * fl, 4);
+): void {
+  const fl = 0.87 + 0.13 * Math.sin(time * 9.5 + x * 0.07) * flickerScale;
+  // Wrought-iron backplate & curved bracket
+  hrBevel(ctx, x - 6, y, 12, 26, '#333947', '#11131a', 2);
+  hrRect(ctx, x - 2, y + 6, 4, 14, '#c89b4b');
+  // Brass candle bobeche (drip dish)
+  hrBevel(ctx, x - 9, y - 3, 18, 6, '#c89b4b', '#2b1b0a', 1);
+  // Wax candle with drip pixel
+  hrRect(ctx, x - 3, y - 16, 6, 13, '#fef3c7');
+  hrRect(ctx, x - 3, y - 16, 2, 13, '#ffffff');
+  hrRect(ctx, x + 2, y - 12, 2, 5, '#fde68a');
+  // Animated multi-tone pixel flame
+  const sway = Math.round(Math.sin(time * 13 + x) * 1.2);
+  const fy = y - 24 - (Math.sin(time * 15 + x) > 0.25 ? 2 : 0);
+  hrRect(ctx, x - 4 + sway, fy + 2, 8, 7, '#ea580c');
+  hrRect(ctx, x - 3 + sway, fy, 6, 7, '#f59e0b');
+  hrRect(ctx, x - 2 + sway, fy + 1, 4, 5, '#fef08a');
+  hrRect(ctx, x - 1 + sway, fy + 2, 2, 3, '#ffffff');
+  drawLayeredGlow(ctx, x, y - 18, 52 * fl, 44 * fl, 251, 191, 36, 0.26 * fl, 4);
 }
 
-function drawDoorways(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
-  const t = state.time;
-  for (const door of state.doors) {
-    const isLeft = door.side === 'left';
-    const dx = isLeft ? 8 : MANOR_W - 44;
-    const dy = 148;
-    const dw = 36;
-    const dh = 122;
+function hrChandelier(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  topY: number,
+  width: number,
+  time: number,
+  ornate = false
+): void {
+  // Suspension chain links
+  for (let cy = topY; cy < topY + 62; cy += 8) {
+    hrRect(ctx, cx - 2, cy, 4, 6, '#64748b');
+    hrRect(ctx, cx - 1, cy + 1, 2, 3, '#cbd5e1');
+  }
+  const ringY = topY + 62;
+  const halfW = Math.floor(width / 2);
+  // Central gilded finial boss
+  hrBevel(ctx, cx - 10, ringY - 8, 20, 26, ornate ? '#d4a64a' : '#475569', '#15100c', 2);
+  hrRect(ctx, cx - 4, ringY + 18, 8, 8, '#c89b4b');
+  // Horizontal iron/brass wheel & scrolled arms
+  hrBevel(ctx, cx - halfW, ringY, width, 10, ornate ? '#b88b3d' : '#3f4b5e', '#11141c', 2);
+  hrRect(ctx, cx - halfW + 4, ringY + 2, width - 8, 2, ornate ? '#fef08a' : '#94a3b8');
 
-    // Architrave gothic oak doorway
-    bevelRect(ctx, dx - 3, dy - 6, dw + 6, dh + 6, '#3c2618', '#110a08');
-    bevelRect(ctx, dx, dy, dw, dh, '#261710', '#0e0806');
-    // Inset wooden panels
-    bevelRect(ctx, dx + 5, dy + 10, dw - 10, 44, '#332016', '#150c08');
-    bevelRect(ctx, dx + 5, dy + 62, dw - 10, 46, '#332016', '#150c08');
-    // Brass doorknob
-    const knobX = isLeft ? dx + dw - 9 : dx + 6;
-    rect(ctx, knobX, dy + 64, 4, 4, '#eab308');
-    px(ctx, knobX + 1, dy + 65, '#fef9c3');
-
-    // Subtle glowing warm transom strip above door
-    const pulse = 0.72 + 0.28 * Math.sin(t * 3.8 + (isLeft ? 0 : 1.7));
-    drawLayeredGlow(
-      ctx,
-      dx + dw / 2,
-      dy + 34,
-      24,
-      40,
-      door.highlight ? 52 : 251,
-      door.highlight ? 211 : 191,
-      door.highlight ? 153 : 80,
-      (door.highlight ? 0.28 : 0.14) * pulse,
-      3
-    );
-
-    // Compact direction plaque above doorway (only in explore mode)
-    if (state.storyClues.length > 0 || state.doors.length > 0) {
-      const arrow = isLeft ? `← ${door.label}` : `${door.label} →`;
-      ctx.save();
-      ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
-      const tw = Math.ceil(ctx.measureText(arrow).width);
-      const pw = Math.max(54, Math.min(118, tw + 12));
-      const ph = 15;
-      const px0 = isLeft ? 8 : MANOR_W - pw - 8;
-      const py0 = dy - 26;
-      drawSteppedPill(
-        ctx,
-        px0,
-        py0,
-        pw,
-        ph,
-        'rgba(18, 14, 28, 0.88)',
-        door.highlight ? '#34d399' : '#c0843d',
-        door.highlight ? 'rgba(167, 243, 208, 0.65)' : 'rgba(253, 224, 71, 0.45)'
-      );
-      ctx.fillStyle = door.highlight ? '#a7f3d0' : '#fef3c7';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(arrow, px0 + Math.floor(pw / 2), py0 + 8);
-      ctx.restore();
+  // Crystal teardrop prisms when ornate
+  if (ornate) {
+    for (let px0 = cx - halfW + 16; px0 <= cx + halfW - 16; px0 += 24) {
+      hrRect(ctx, px0, ringY + 10, 2, 6, '#bae6fd');
+      hrRect(ctx, px0 - 1, ringY + 14, 4, 5, '#e0f2fe');
+      hrPx(ctx, px0, ringY + 15, '#ffffff');
     }
   }
+
+  // Candles & warm layered pixel halos
+  const candleOffsets = ornate
+    ? [-halfW + 8, -Math.floor(halfW * 0.56), -Math.floor(halfW * 0.22), Math.floor(halfW * 0.22), Math.floor(halfW * 0.56), halfW - 8]
+    : [-halfW + 10, -Math.floor(halfW * 0.36), Math.floor(halfW * 0.36), halfW - 10];
+
+  for (const ox of candleOffsets) {
+    const x = cx + ox;
+    hrRect(ctx, x - 5, ringY - 3, 10, 4, '#c89b4b');
+    hrRect(ctx, x - 2, ringY - 17, 4, 14, '#fef3c7');
+    const fy = ringY - 24 - (Math.sin(time * 14 + x * 0.1) > 0.2 ? 2 : 0);
+    hrRect(ctx, x - 3, fy + 1, 6, 6, '#f59e0b');
+    hrRect(ctx, x - 2, fy, 4, 4, '#fef08a');
+    hrRect(ctx, x - 1, fy + 1, 2, 2, '#ffffff');
+    drawLayeredGlow(ctx, x, ringY - 20, 42, 34, 253, 210, 88, 0.22, 3);
+  }
+
+  drawLightCone(ctx, cx, ringY + 10, width, width * 2.7, 440, 253, 210, 128, ornate ? 0.16 : 0.13);
+}
+
+function hrCandelabra(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  time: number,
+  metal: 'silver' | 'brass' = 'silver'
+): void {
+  const mBase = metal === 'silver' ? '#cbd5e1' : '#d4a64a';
+  const mHi = metal === 'silver' ? '#f8fafc' : '#fef08a';
+  const mSh = metal === 'silver' ? '#64748b' : '#78480e';
+
+  // Sculpted base & stem
+  hrBevel(ctx, cx - 12, baseY - 6, 24, 6, mBase, '#1e1b24', 1);
+  hrRect(ctx, cx - 3, baseY - 46, 6, 40, mBase);
+  hrRect(ctx, cx - 2, baseY - 46, 2, 40, mHi);
+  hrRect(ctx, cx + 2, baseY - 46, 1, 40, mSh);
+  // Curved side arms
+  hrRect(ctx, cx - 22, baseY - 32, 44, 4, mBase);
+  hrRect(ctx, cx - 22, baseY - 32, 44, 1, mHi);
+  hrRect(ctx, cx - 22, baseY - 42, 4, 12, mBase);
+  hrRect(ctx, cx + 18, baseY - 42, 4, 12, mBase);
+
+  for (const [ox, oy] of [
+    [-20, -44],
+    [0, -48],
+    [20, -44],
+  ] as const) {
+    const x = cx + ox;
+    const y = baseY + oy;
+    hrRect(ctx, x - 5, y, 10, 3, mBase);
+    hrRect(ctx, x - 2, y - 16, 4, 16, '#fffbeb');
+    hrRect(ctx, x - 2, y - 16, 1, 16, '#ffffff');
+    const fy = y - 23 - (Math.sin(time * 13 + x) > 0.25 ? 2 : 0);
+    hrRect(ctx, x - 3, fy + 1, 6, 6, '#f59e0b');
+    hrRect(ctx, x - 2, fy, 4, 4, '#fef08a');
+    hrRect(ctx, x - 1, fy + 1, 2, 2, '#ffffff');
+    drawLayeredGlow(ctx, x, y - 19, 36, 30, 251, 191, 36, 0.22, 3);
+  }
+}
+
+function hrOilPortrait(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  furCol: string,
+  coatCol: string,
+  earKind: 'wolf' | 'shiba' | 'owl'
+): void {
+  // Ornate carved gilt frame
+  hrBevel(ctx, x, y, w, h, '#c89b4b', '#261708', 2);
+  hrRect(ctx, x + 4, y + 4, w - 8, h - 8, '#78480e');
+  hrRect(ctx, x + 7, y + 7, w - 14, h - 14, '#1a1826');
+  // Subtle dark canvas vignette
+  hrRect(ctx, x + 10, y + 10, w - 20, h - 20, '#232033');
+  // Corner gold rosettes
+  hrRect(ctx, x + 2, y + 2, 4, 4, '#fef08a');
+  hrRect(ctx, x + w - 6, y + 2, 4, 4, '#fef08a');
+  hrRect(ctx, x + 2, y + h - 6, 4, 4, '#fef08a');
+  hrRect(ctx, x + w - 6, y + h - 6, 4, 4, '#fef08a');
+
+  const cx = x + Math.floor(w / 2);
+  const headY = y + Math.floor(h * 0.38);
+  // Aristocratic velvet shoulders & crisp ivory cravat
+  hrRect(ctx, cx - 18, headY + 14, 36, h - (headY + 14 - y) - 8, coatCol);
+  hrRect(ctx, cx - 16, headY + 14, 32, 4, shadeHex(coatCol, 0.22));
+  hrRect(ctx, cx - 5, headY + 14, 10, 14, '#fef3c7');
+  hrRect(ctx, cx - 2, headY + 20, 4, 4, '#eab308'); // cravat brooch
+  // Furry ancestor head & ears
+  hrEllipse(ctx, cx, headY, 12, 12, furCol);
+  hrEllipse(ctx, cx, headY + 3, 7, 5, shadeHex(furCol, 0.25));
+  if (earKind === 'wolf' || earKind === 'shiba') {
+    hrRect(ctx, cx - 11, headY - 17, 6, 9, furCol);
+    hrRect(ctx, cx + 5, headY - 17, 6, 9, furCol);
+    hrRect(ctx, cx - 9, headY - 15, 3, 5, '#fca5a5');
+    hrRect(ctx, cx + 6, headY - 15, 3, 5, '#fca5a5');
+  } else {
+    hrRect(ctx, cx - 12, headY - 13, 5, 5, shadeHex(furCol, -0.15));
+    hrRect(ctx, cx + 7, headY - 13, 5, 5, shadeHex(furCol, -0.15));
+  }
+  // Dignified pixel eyes
+  hrRect(ctx, cx - 5, headY - 2, 3, 3, '#0f172a');
+  hrRect(ctx, cx + 2, headY - 2, 3, 3, '#0f172a');
+  hrPx(ctx, cx - 4, headY - 2, '#ffffff');
+  hrPx(ctx, cx + 3, headY - 2, '#ffffff');
 }
 
 // ============================================================================
-// Room 1: hall (一楼 · 壁炉暖厅)
+// Room 1: hall (一楼 · 壁炉暖厅) — Native 1280×720
 // ============================================================================
 
-function drawHallRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
+function drawHallRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
 
-  // Vaulted dark timber ceiling + stone-and-walnut gothic walls
-  rect(ctx, 0, 0, MANOR_W, 44, '#1b1414');
-  for (let bx = 24; bx < MANOR_W; bx += 84) {
-    bevelRect(ctx, bx, 0, 12, 44, '#362319', '#120b09');
+  beginHiRes(ctx);
+
+  // 1. Vaulted dark oak coffered castle ceiling
+  hrRect(ctx, 0, 0, HR_W, 88, '#1a1212');
+  hrRect(ctx, 0, 74, HR_W, 14, '#2b1b14');
+  hrRect(ctx, 0, 84, HR_W, 4, '#c89b4b');
+  for (let bx = 46; bx < HR_W; bx += 168) {
+    hrBevel(ctx, bx, 0, 26, 86, '#3b2418', '#110a08', 2);
+    // Carved corbel bracket
+    hrBevel(ctx, bx - 4, 72, 34, 16, '#4c3020', '#140b07', 2);
   }
-  drawStoneBlocks(ctx, 0, 44, MANOR_W, 136, '#393846', 28, 16);
-  drawWoodPlanks(ctx, 0, 180, MANOR_W, 78, '#4a2b1d', 13);
-  rect(ctx, 0, 178, MANOR_W, 3, '#b88b3d');
 
-  // Towering Gothic Blizzard Windows flanking the fireplace
-  drawGothicBlizzardWindow(ctx, 74, 56, 86, 112, t, dawn);
-  drawGothicBlizzardWindow(ctx, 480, 56, 86, 112, t, dawn);
+  // 2. Beveled Ashlar Stone Upper Wall + Carved Oak Wainscoting
+  hrAshlarWall(ctx, 0, 88, HR_W, 270, '#3a3949', 54, 28);
+  hrOakWainscot(ctx, 0, 358, HR_W, 158, '#4a2b1c', 78);
 
-  // Sweeping Grand Staircase Silhouette on Left-Back
-  bevelRect(ctx, 174, 96, 66, 162, '#3d2417', '#150c08');
-  for (let step = 0; step < 9; step++) {
-    const sy = 112 + step * 16;
-    rect(ctx, 176, sy, 62, 6, '#5c3622');
-    rect(ctx, 188, sy, 38, 6, '#7f1d1d'); // crimson carpet runner
-    rect(ctx, 188, sy + 5, 38, 1, '#d4a64a'); // brass stair rod
+  // 3. Two Towering Gothic Arched Blizzard Windows with Crimson Velvet Drapes
+  hrGothicBlizzardWindow(ctx, 148, 112, 172, 224, t, dawn, {
+    arched: true,
+    frost: 0.36,
+    drapes: true,
+    drapeColor: '#7f1d28',
+  });
+  hrGothicBlizzardWindow(ctx, 960, 112, 172, 224, t, dawn, {
+    arched: true,
+    frost: 0.36,
+    drapes: true,
+    drapeColor: '#7f1d28',
+  });
+
+  // 4. Sweeping Grand Manor Staircase on Left-Back (x = 348..482)
+  hrBevel(ctx, 348, 192, 134, 324, '#3a2216', '#140b07', 2);
+  for (let step = 0; step < 10; step++) {
+    const sy = 216 + step * 30;
+    hrBevel(ctx, 354, sy, 122, 14, '#5e3722', '#1a0e08', 1);
+    // Crimson stair carpet runner + brass stair rod
+    hrRect(ctx, 376, sy + 1, 78, 12, '#881b28');
+    hrRect(ctx, 380, sy + 1, 4, 12, '#d4a64a');
+    hrRect(ctx, 446, sy + 1, 4, 12, '#d4a64a');
+    hrRect(ctx, 372, sy + 12, 86, 3, '#c89b4b');
+    hrRect(ctx, 372, sy + 12, 86, 1, '#fef08a');
   }
-  // Balustrade rail
-  rect(ctx, 174, 92, 68, 5, '#784828');
-
-  // Antique Framed Portraits on the Wainscot
-  const drawPortrait = (px0: number, py0: number, furCol: string) => {
-    bevelRect(ctx, px0, py0, 32, 40, '#a87e34', '#26180a');
-    rect(ctx, px0 + 3, py0 + 3, 26, 34, '#1d1c28');
-    // Dignified furry ancestor silhouette
-    rect(ctx, px0 + 11, py0 + 11, 10, 10, furCol);
-    rect(ctx, px0 + 11, py0 + 8, 3, 3, furCol);
-    rect(ctx, px0 + 18, py0 + 8, 3, 3, furCol);
-    rect(ctx, px0 + 8, py0 + 22, 16, 14, '#3b1d24');
-    rect(ctx, px0 + 14, py0 + 22, 4, 6, '#fef3c7');
-  };
-  drawPortrait(404, 84, '#cbd5e1');
-  drawPortrait(442, 92, '#d97706');
-
-  // Roaring Grand Stone Hearth (Center x = 258..366)
-  drawStoneBlocks(ctx, 256, 52, 110, 206, '#4b4c5c', 22, 14);
-  // Carved cedar mantelpiece
-  bevelRect(ctx, 246, 166, 130, 11, '#5e3721', '#1a0e08');
-  rect(ctx, 250, 168, 122, 2, '#9a623c');
-  // Brass manor crest & candle clocks on mantle
-  bevelRect(ctx, 299, 132, 24, 28, '#b88d42', '#261808');
-  rect(ctx, 303, 136, 16, 20, '#1e293b');
-  rect(ctx, 309, 140, 4, 10, '#38bdf8'); // pine crest emblem
-  rect(ctx, 306, 144, 10, 4, '#38bdf8');
-  drawWallSconce(ctx, 264, 154, t);
-  drawWallSconce(ctx, 358, 154, t);
-
-  // Hearth firebox opening
-  bevelRect(ctx, 274, 186, 74, 72, '#161114', '#090709');
-  // Glowing oak logs & coal bed
-  rect(ctx, 282, 244, 58, 10, '#3d1c14');
-  rect(ctx, 288, 240, 46, 6, '#7c2d12');
-  rect(ctx, 294, 244, 34, 4, '#f97316');
-  // Animated multi-layered flame tongues!
-  for (let f = 0; f < 5; f++) {
-    const fx = 290 + f * 10;
-    const fh = 16 + Math.round(Math.sin(t * 11 + f * 1.9) * 5 + Math.cos(t * 7 + f) * 3);
-    const sway = Math.round(Math.sin(t * 9 + f * 2.3) * 2);
-    rect(ctx, fx + sway - 3, 244 - fh, 8, fh, '#ea580c');
-    rect(ctx, fx + sway - 2, 244 - Math.floor(fh * 0.78), 6, Math.floor(fh * 0.78), '#f59e0b');
-    rect(ctx, fx + sway - 1, 244 - Math.floor(fh * 0.45), 3, Math.floor(fh * 0.45), '#fef08a');
+  // Turned walnut balustrade & brass orb newel post
+  hrBevel(ctx, 344, 184, 142, 12, '#6b3e24', '#160b06', 2);
+  for (let bx = 358; bx <= 470; bx += 18) {
+    hrRect(ctx, bx, 196, 6, 20, '#4f2d1b');
+    hrRect(ctx, bx + 1, 198, 2, 16, '#7a492d');
   }
-  // Rising pixel embers
-  for (let e = 0; e < 7; e++) {
-    const life = (t * 0.85 + e * 0.17) % 1;
-    const ex = 288 + ((e * 19) % 44) + Math.round(Math.sin(life * 8 + e) * 4);
-    const ey = Math.round(236 - life * 48);
-    ctx.fillStyle = life < 0.5 ? '#fef08a' : '#fb923c';
-    ctx.fillRect(ex, ey, 2, 2);
+  hrEllipse(ctx, 350, 176, 8, 8, '#eab308');
+  hrEllipse(ctx, 348, 174, 3, 3, '#fef9c3');
+
+  // 5. Gilded Ancestral Oil Portraits on Right-Back (x = 792..940)
+  hrOilPortrait(ctx, 796, 166, 66, 82, '#cbd5e1', '#3b1520', 'wolf');
+  hrOilPortrait(ctx, 874, 180, 62, 76, '#d97706', '#1e293b', 'shiba');
+
+  // 6. Towering Carved Granite Fireplace (Center x = 510..734, under hs_hearth_flue)
+  hrAshlarWall(ctx, 512, 102, 220, 414, '#4e4f61', 44, 26);
+  // Decorative granite corbel pillars flanking the firebox
+  hrBevel(ctx, 510, 340, 34, 176, '#5c5d70', '#181720', 2);
+  hrBevel(ctx, 700, 340, 34, 176, '#5c5d70', '#181720', 2);
+  // Carved cedar mantelpiece with stepped molding
+  hrBevel(ctx, 490, 330, 264, 22, '#5c3520', '#180d07', 2);
+  hrRect(ctx, 496, 334, 252, 4, '#9a623c');
+  hrRect(ctx, 496, 346, 252, 3, '#2d170d');
+
+  // Manor Pine Coat of Arms above Mantel
+  hrBevel(ctx, 594, 218, 56, 66, '#c89b4b', '#261708', 2);
+  hrRect(ctx, 602, 226, 40, 50, '#182438');
+  // Cedar tree emblem in silver-blue
+  hrRect(ctx, 620, 234, 4, 34, '#38bdf8');
+  hrRect(ctx, 614, 240, 16, 5, '#7dd3fc');
+  hrRect(ctx, 610, 248, 24, 6, '#38bdf8');
+  hrRect(ctx, 608, 257, 28, 6, '#0284c7');
+
+  // Ornate Brass Mantel Clock & Flanking Candlesticks on Mantelpiece
+  hrBevel(ctx, 606, 298, 32, 32, '#784421', '#1a0e07', 2);
+  hrEllipse(ctx, 622, 314, 10, 10, '#fefce8');
+  hrRect(ctx, 621, 307, 2, 7, '#0f172a');
+  hrRect(ctx, 622, 313, 6, 2, '#991b1b');
+  hrWallSconce(ctx, 528, 302, t);
+  hrWallSconce(ctx, 716, 302, t);
+
+  // Firebox interior + stone hearth apron
+  hrBevel(ctx, 546, 368, 152, 148, '#171216', '#09070a', 3);
+  // Subtle firebrick interior pattern
+  for (let by = 376; by < 504; by += 16) {
+    for (let bx = 554 + ((by / 16) % 2) * 12; bx < 688; bx += 24) {
+      hrRect(ctx, bx, by, 20, 12, '#24171a');
+    }
   }
-  // Warm hearth firelight glow onto floor
+  // Raised granite hearth fender slab
+  hrBevel(ctx, 514, 504, 216, 14, '#5a5c6e', '#1a1922', 2);
+
+  // Wrought-iron fire-dogs (andirons) & oak log stack
+  hrRect(ctx, 566, 474, 8, 30, '#334155');
+  hrEllipse(ctx, 570, 472, 6, 6, '#c89b4b');
+  hrRect(ctx, 670, 474, 8, 30, '#334155');
+  hrEllipse(ctx, 674, 472, 6, 6, '#c89b4b');
+  hrRect(ctx, 568, 488, 108, 16, '#3d1c14');
+  hrRect(ctx, 578, 480, 88, 12, '#692412');
+  hrRect(ctx, 588, 488, 68, 7, '#ea580c');
+  hrRect(ctx, 600, 490, 44, 4, '#fbbf24');
+
+  // Roaring Multi-Tone 7-Tongue Pixel Hearth Flames!
+  for (let f = 0; f < 7; f++) {
+    const fx = 576 + f * 15;
+    const fh = 26 + Math.round(Math.sin(t * 10.8 + f * 1.7) * 11 + Math.cos(t * 7.2 + f * 1.1) * 6);
+    const sway = Math.round(Math.sin(t * 8.8 + f * 2.1) * 4);
+    hrRect(ctx, fx + sway - 6, 486 - fh, 14, fh, '#dc2626');
+    hrRect(ctx, fx + sway - 5, 486 - Math.floor(fh * 0.86), 12, Math.floor(fh * 0.86), '#ea580c');
+    hrRect(ctx, fx + sway - 3, 486 - Math.floor(fh * 0.65), 8, Math.floor(fh * 0.65), '#f59e0b');
+    hrRect(ctx, fx + sway - 2, 486 - Math.floor(fh * 0.4), 5, Math.floor(fh * 0.4), '#fef08a');
+    if (fh > 30) {
+      hrRect(ctx, fx + sway - 1, 486 - Math.floor(fh * 0.2), 2, Math.floor(fh * 0.2), '#ffffff');
+    }
+  }
+  // Rising pixel embers inside chimney
+  for (let e = 0; e < 12; e++) {
+    const life = (t * 0.82 + e * 0.14) % 1;
+    const ex = 574 + ((e * 29) % 94) + Math.round(Math.sin(life * 9 + e) * 7);
+    const ey = Math.round(472 - life * 96);
+    hrRect(ctx, ex, ey, life < 0.4 ? 3 : 2, life < 0.4 ? 3 : 2, life < 0.5 ? '#fef08a' : '#fb923c');
+  }
+  // Warm flickering firelight wash
   const firePulse = 0.88 + 0.12 * Math.sin(t * 8.4);
-  drawLayeredGlow(ctx, 311, 232, 92 * firePulse, 52 * firePulse, 251, 146, 60, 0.28 * firePulse, 4);
+  drawLayeredGlow(ctx, 622, 464, 196 * firePulse, 114 * firePulse, 251, 146, 60, 0.29 * firePulse, 4);
 
-  // Hanging Wrought-Iron Chandelier
-  rect(ctx, 310, 0, 2, 34, '#334155');
-  bevelRect(ctx, 272, 32, 78, 5, '#475569', '#0f172a');
-  for (const cx of [278, 298, 324, 344]) {
-    rect(ctx, cx - 1, 24, 2, 8, '#fef3c7');
-    rect(ctx, cx - 1, 21, 2, 3, '#fbbf24');
-    drawLayeredGlow(ctx, cx, 23, 18, 14, 253, 224, 71, 0.2, 3);
-  }
-  drawLightCone(ctx, 311, 36, 74, 240, 220, 253, 210, 128, 0.14);
+  // 7. Hanging Grand Wrought-Iron Chandelier
+  hrChandelier(ctx, 622, 0, 168, t, false);
 
-  // Polished Walnut Floor & Plush Burgundy Hearth Rug
-  drawWoodPlanks(ctx, 0, 258, MANOR_W, 60, '#3a2216', 10);
-  rect(ctx, 198, 266, 226, 36, '#6e1d26');
-  rect(ctx, 202, 269, 218, 30, '#881f2c');
-  rect(ctx, 206, 272, 210, 2, '#d4a64a');
-  rect(ctx, 206, 294, 210, 2, '#d4a64a');
+  // 8. Polished Oak Floorboards + Woven Burgundy Heirloom Carpet
+  hrOakFloor(ctx, 0, HR_FLOOR_TOP, HR_W, HR_SILL_Y - HR_FLOOR_TOP, '#3d2417', 16);
+  hrHeirloomCarpet(ctx, 396, 534, 452, 74, '#6e1924', '#8b1f2e', '#d4a64a');
 
-  // Secret Cellar Hatch Emblem on Far Right (illuminated emerald-gold when unlocked!)
+  // 9. Secret Cellar Hatch Emblem on Far Right (illuminated emerald-gold when unlocked!)
   if (state.cellarUnlocked) {
     const pulse = 0.72 + 0.28 * Math.sin(t * 4.5);
-    bevelRect(ctx, 522, 184, 52, 74, '#243c32', '#0b1813');
-    rect(ctx, 528, 190, 40, 62, '#152922');
-    // Glowing golden keyhole & downward arrow
-    rect(ctx, 545, 212, 6, 12, '#34d399');
-    rect(ctx, 541, 220, 14, 4, '#6ee7b7');
-    rect(ctx, 544, 224, 8, 3, '#a7f3d0');
-    drawLayeredGlow(ctx, 548, 220, 34 * pulse, 42 * pulse, 52, 211, 153, 0.3 * pulse, 4);
+    hrBevel(ctx, 1044, 368, 104, 148, '#203b31', '#091611', 3);
+    hrRect(ctx, 1056, 380, 80, 124, '#132821');
+    // Glowing emerald keyhole & downward stone-stair chevron
+    hrRect(ctx, 1090, 420, 12, 24, '#34d399');
+    hrRect(ctx, 1082, 438, 28, 8, '#6ee7b7');
+    hrRect(ctx, 1088, 446, 16, 6, '#a7f3d0');
+    drawLayeredGlow(ctx, 1096, 442, 70 * pulse, 84 * pulse, 52, 211, 153, 0.32 * pulse, 4);
   }
+
+  endHiRes(ctx);
 }
 
 // ============================================================================
-// Room 2: corridor (二楼 · 钟塔回廊)
+// Room 2: corridor (二楼 · 钟塔回廊) — Native 1280×720
 // ============================================================================
 
-function drawCorridorRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
+function drawCorridorRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
 
-  // Dark oak ceiling beams
-  rect(ctx, 0, 0, MANOR_W, 42, '#17151f');
-  for (let bx = 36; bx < MANOR_W; bx += 96) {
-    bevelRect(ctx, bx, 0, 10, 42, '#2d2536', '#0d0a12');
+  beginHiRes(ctx);
+
+  // 1. Dramatic Vaulted Stone Gallery Ceiling & Rib Arches
+  hrRect(ctx, 0, 0, HR_W, 84, '#161522');
+  hrAshlarWall(ctx, 0, 84, HR_W, 274, '#252d44', 52, 28);
+  // Carved gothic stone pilasters & vault ribs
+  for (const px0 of [118, 388, 608, 880, 1162]) {
+    hrBevel(ctx, px0 - 14, 0, 28, 84, '#373e57', '#11131e', 2);
+    hrBevel(ctx, px0 - 18, 76, 36, 14, '#47506e', '#11131e', 2);
+    hrBevel(ctx, px0 - 10, 90, 20, 270, '#31384f', '#121521', 2);
   }
+  hrOakWainscot(ctx, 0, 358, HR_W, 158, '#3f261b', 74);
 
-  // Deep slate-blue gallery wallpaper + carved walnut wainscoting
-  rect(ctx, 0, 42, MANOR_W, 138, '#232c42');
-  for (let sx = 14; sx < MANOR_W; sx += 24) {
-    rect(ctx, sx, 42, 4, 138, '#29344e');
-  }
-  drawWoodPlanks(ctx, 0, 180, MANOR_W, 78, '#3f261b', 12);
-  rect(ctx, 0, 178, MANOR_W, 3, '#b88d42');
+  // 2. Three Tall Gothic Arched Blizzard Windows casting cool blue moonlight bars!
+  hrGothicBlizzardWindow(ctx, 168, 114, 188, 222, t, dawn, {
+    arched: true,
+    frost: 0.45,
+    snowSpeed: 1.2,
+    moonlightFloor: false,
+  });
+  hrGothicBlizzardWindow(ctx, 652, 114, 188, 222, t, dawn, {
+    arched: true,
+    frost: 0.54,
+    snowSpeed: 1.35,
+    drapes: true,
+    drapeColor: '#5e1624',
+    moonlightFloor: false,
+  });
+  hrGothicBlizzardWindow(ctx, 952, 114, 188, 222, t, dawn, {
+    arched: true,
+    frost: 0.4,
+    snowSpeed: 1.15,
+    moonlightFloor: false,
+  });
 
-  // Three tall frosty corridor windows with howling alpine snow
-  drawGothicBlizzardWindow(ctx, 84, 58, 94, 110, t, dawn, { frost: 0.45, snowSpeed: 1.2 });
-  drawGothicBlizzardWindow(ctx, 326, 58, 94, 110, t, dawn, { frost: 0.52, snowSpeed: 1.3 });
-  drawGothicBlizzardWindow(ctx, 476, 58, 94, 110, t, dawn, { frost: 0.4, snowSpeed: 1.15 });
-
-  // Velvet curtain drapery beside middle window
-  bevelRect(ctx, 314, 52, 12, 132, '#5c1824', '#1d070b');
-  bevelRect(ctx, 420, 52, 12, 132, '#5c1824', '#1d070b');
+  // 3. Hanging Ancestral Shields & Portrait between Gallery Arches
+  const drawShield = (sx: number, sy: number, colA: string, colB: string) => {
+    // Crossed ceremonial swords behind shield
+    for (let i = -24; i <= 24; i += 2) {
+      hrRect(ctx, sx + i, sy + i, 3, 3, '#94a3b8');
+      hrRect(ctx, sx + i, sy - i, 3, 3, '#94a3b8');
+    }
+    hrBevel(ctx, sx - 18, sy - 20, 36, 32, '#c89b4b', '#1c1208', 2);
+    hrRect(ctx, sx - 14, sy - 16, 14, 12, colA);
+    hrRect(ctx, sx, sy - 16, 14, 12, colB);
+    hrRect(ctx, sx - 14, sy - 4, 14, 12, colB);
+    hrRect(ctx, sx, sy - 4, 14, 12, colA);
+    hrRect(ctx, sx - 12, sy + 12, 24, 8, '#c89b4b');
+    hrRect(ctx, sx - 6, sy + 20, 12, 6, '#a16207');
+  };
+  drawShield(608, 210, '#7f1d1d', '#1e3a5f');
+  drawShield(898, 210, '#14532d', '#78350f');
 
   // Wall brass sconces
-  drawWallSconce(ctx, 198, 128, t);
-  drawWallSconce(ctx, 452, 128, t);
+  hrWallSconce(ctx, 396, 248, t);
+  hrWallSconce(ctx, 904, 248, t);
 
-  // Towering Grandfather Clock Frozen at 23:17 (x = 214..278)
-  bevelRect(ctx, 218, 68, 56, 190, '#4e2c1a', '#170c06');
-  bevelRect(ctx, 212, 60, 68, 12, '#613822', '#170c06');
-  // Finial spires
-  rect(ctx, 243, 46, 6, 14, '#c89b4b');
-  rect(ctx, 245, 42, 2, 4, '#fef08a');
-  // Ivory clock face showing frozen 23:17!
-  bevelRect(ctx, 226, 78, 40, 40, '#f8fafc', '#854d0e');
-  // Hour ticks
+  // 4. Velvet-Draped Console Tables with Silver Candelabras
+  const drawConsoleTable = (tx: number) => {
+    hrBevel(ctx, tx, 424, 84, 92, '#472819', '#140b06', 2);
+    // Velvet table scarf drape
+    hrRect(ctx, tx + 10, 426, 64, 34, '#6b1624');
+    hrRect(ctx, tx + 10, 456, 64, 4, '#d4a64a');
+    hrCandelabra(ctx, tx + 42, 424, t, 'silver');
+  };
+  drawConsoleTable(564);
+  drawConsoleTable(862);
+
+  // 5. Towering Mahogany Grandfather Clock Frozen at 23:17 (x = 424..560, under hs_frozen_clock!)
+  hrBevel(ctx, 434, 134, 114, 382, '#4d2b1a', '#160b06', 3);
+  // Swan-neck pediment crown + gilded finial spires
+  hrBevel(ctx, 422, 118, 138, 24, '#633822', '#160b06', 2);
+  hrRect(ctx, 434, 100, 10, 18, '#c89b4b');
+  hrRect(ctx, 538, 100, 10, 18, '#c89b4b');
+  hrRect(ctx, 485, 86, 12, 32, '#c89b4b');
+  hrRect(ctx, 489, 78, 4, 8, '#fef08a');
+
+  // Ivory Clock Face with Brass Spandrels (Frozen at 23:17!)
+  hrBevel(ctx, 450, 152, 82, 82, '#c89b4b', '#261708', 2);
+  hrEllipse(ctx, 491, 193, 35, 35, '#f8fafc');
+  hrEllipse(ctx, 491, 193, 31, 31, '#fffbeb');
+  // 12 crisp hour markers
   for (let h = 0; h < 12; h++) {
     const ang = (h / 12) * Math.PI * 2;
-    px(ctx, Math.round(246 + Math.cos(ang) * 14), Math.round(98 + Math.sin(ang) * 14), '#1e293b');
+    const tx = Math.round(491 + Math.cos(ang) * 26);
+    const ty = Math.round(193 + Math.sin(ang) * 26);
+    hrRect(ctx, tx - 1, ty - 1, 3, 3, '#1e293b');
   }
-  // Hour hand pointing near 11 (23:17) & Minute hand pointing past 3 (17 min)
+  // Hour hand (~11:17) & Minute hand (17 min)
   ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(246, 98);
-  ctx.lineTo(241, 88); // ~11:15
+  ctx.moveTo(491, 193);
+  ctx.lineTo(481, 173);
   ctx.stroke();
   ctx.strokeStyle = '#991b1b';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(246, 98);
-  ctx.lineTo(259, 101); // 17 min
+  ctx.moveTo(491, 193);
+  ctx.lineTo(517, 199);
   ctx.stroke();
-  px(ctx, 246, 98, '#b45309');
-  // Digital-crisp brass plaque reading "23:17"
-  bevelRect(ctx, 228, 122, 36, 13, '#1e1b24', '#c89b4b');
-  ctx.fillStyle = '#fde68a';
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText('23:17', 233, 131);
-  // Glass pendulum case (motionless brass pendulum + tiny golden hairpin wedge!)
-  bevelRect(ctx, 230, 140, 32, 92, '#18141c', '#7c4d2b');
-  rect(ctx, 245, 144, 2, 58, '#c89b4b');
-  bevelRect(ctx, 238, 200, 16, 16, '#eab308', '#78350f');
-  rect(ctx, 242, 204, 6, 6, '#fef08a');
-  // Stuck brass hairpin wedging the pendulum rod!
-  rect(ctx, 247, 174, 11, 2, '#facc15');
-  px(ctx, 256, 173, '#ffffff');
+  hrEllipse(ctx, 491, 193, 4, 4, '#b45309');
 
-  // Polished corridor floor & Royal Blue-Gold Runner
-  drawWoodPlanks(ctx, 0, 258, MANOR_W, 60, '#332018', 10);
-  rect(ctx, 44, 268, 552, 28, '#1e2c4a');
-  rect(ctx, 44, 270, 552, 2, '#c89b4b');
-  rect(ctx, 44, 292, 552, 2, '#c89b4b');
+  // Crisp brass plaque reading "23:17"
+  hrBevel(ctx, 456, 240, 70, 24, '#1b1824', '#c89b4b', 2);
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 16px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('23:17', 491, 253);
+
+  // Glass Pendulum Case with Visible Interlocking Brass Gears & Stuck Golden Hairpin!
+  hrBevel(ctx, 456, 272, 70, 210, '#16131c', '#7c4d2b', 2);
+  // Visible brass clockwork gears at top of glass case
+  const drawGear = (gx: number, gy: number, r: number, col: string) => {
+    hrEllipse(ctx, gx, gy, r, r, col);
+    hrEllipse(ctx, gx, gy, Math.max(2, r - 4), Math.max(2, r - 4), '#16131c');
+    hrRect(ctx, gx - r - 2, gy - 1, (r + 2) * 2, 2, col);
+    hrRect(ctx, gx - 1, gy - r - 2, 2, (r + 2) * 2, col);
+  };
+  drawGear(478, 294, 11, '#c89b4b');
+  drawGear(502, 304, 9, '#eab308');
+  // Brass pendulum rod & disc (frozen motionless!)
+  hrRect(ctx, 489, 286, 4, 134, '#c89b4b');
+  hrEllipse(ctx, 491, 434, 18, 18, '#b45309');
+  hrEllipse(ctx, 491, 434, 15, 15, '#eab308');
+  hrEllipse(ctx, 487, 430, 6, 6, '#fef08a');
+  // Glinting brass hairpin wedging the pendulum rod!
+  hrRect(ctx, 493, 354, 24, 4, '#facc15');
+  hrRect(ctx, 510, 352, 6, 3, '#ffffff');
+  // Subtle glass reflection diagonal
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.08)';
+  ctx.fillRect(462, 278, 6, 196);
+
+  // 6. Checkered Marble-and-Slate Gallery Floor Tiles (y = 516..636)
+  const tileH = 20;
+  const tileW = 48;
+  for (let row = 0; row < 6; row++) {
+    const ty = HR_FLOOR_TOP + row * tileH;
+    const perspOff = row * 12;
+    for (let tx = -tileW * 2; tx < HR_W + tileW * 2; tx += tileW) {
+      const idx = Math.floor((tx + tileW * 2) / tileW) + row;
+      const isLight = idx % 2 === 0;
+      const drawX = tx - (perspOff % (tileW * 2));
+      const baseTile = isLight ? '#c8d2de' : '#283044';
+      hrRect(ctx, drawX, ty, tileW, tileH, baseTile);
+      hrRect(ctx, drawX, ty, tileW, 2, isLight ? '#e2e8f0' : '#36415c');
+      hrRect(ctx, drawX, ty + tileH - 1, tileW, 1, '#141824');
+      hrRect(ctx, drawX, ty, 1, tileH, '#141824');
+      // Subtle marble vein on light tiles
+      if (isLight && hash2d(tx, row * 13) > 0.5) {
+        hrRect(ctx, drawX + 10, ty + 7, 14, 1, '#94a3b8');
+        hrRect(ctx, drawX + 20, ty + 8, 8, 1, '#94a3b8');
+      }
+    }
+  }
+
+  // Cool Blue Moonlight Bars falling from all 3 arched windows across the checkered floor!
+  for (const wx of [168, 652, 952]) {
+    const moonR = Math.round(lerpNum(125, 253, dawn));
+    const moonG = Math.round(lerpNum(211, 224, dawn));
+    const moonB = Math.round(lerpNum(252, 148, dawn));
+    ctx.fillStyle = `rgba(${moonR},${moonG},${moonB},${(0.16 + dawn * 0.08).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(wx + 10, HR_FLOOR_TOP + 2);
+    ctx.lineTo(wx + 178, HR_FLOOR_TOP + 2);
+    ctx.lineTo(wx + 122, HR_SILL_Y - 2);
+    ctx.lineTo(wx - 46, HR_SILL_Y - 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Royal Navy & Gold Runner Strip along corridor center
+  hrHeirloomCarpet(ctx, 92, 540, 1096, 56, '#1a2744', '#23365e', '#c89b4b');
 
   // Glistening Melting Snow Bootprints leading toward the frosty window latch!
   const prints = [
-    { x: 296, y: 278 },
-    { x: 318, y: 272 },
-    { x: 342, y: 277 },
-    { x: 364, y: 270 },
-    { x: 382, y: 266 },
+    { x: 592, y: 558 },
+    { x: 636, y: 546 },
+    { x: 684, y: 556 },
+    { x: 728, y: 542 },
+    { x: 764, y: 534 },
   ];
   for (const fp of prints) {
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
-    ctx.fillRect(fp.x, fp.y, 10, 5);
-    ctx.fillStyle = 'rgba(240, 249, 255, 0.78)';
-    ctx.fillRect(fp.x + 2, fp.y + 1, 4, 2);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.58)';
+    ctx.fillRect(fp.x, fp.y, 20, 10);
+    ctx.fillRect(fp.x + 16, fp.y + 2, 6, 6);
+    ctx.fillStyle = 'rgba(240, 249, 255, 0.85)';
+    ctx.fillRect(fp.x + 4, fp.y + 2, 8, 4);
   }
+
+  endHiRes(ctx);
 }
 
 // ============================================================================
-// Room 3: study (二楼 · 典藏密室书房)
+// Room 3: study (二楼 · 典藏密室书房) — Native 1280×720
 // ============================================================================
 
-function drawStudyRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
+function drawStudyRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
 
-  rect(ctx, 0, 0, MANOR_W, 42, '#1d1312');
-  drawWoodPlanks(ctx, 0, 42, MANOR_W, 216, '#3d2219', 14);
+  beginHiRes(ctx);
 
-  // Floor-to-ceiling Antique Mahogany Bookshelves (Left & Right)
+  // 1. Coffered Walnut Ceiling & Rich Walnut-Paneled Library Walls
+  hrRect(ctx, 0, 0, HR_W, 84, '#1c1211');
+  hrRect(ctx, 0, 74, HR_W, 10, '#3b2116');
+  hrRect(ctx, 0, 82, HR_W, 3, '#c89b4b');
+  hrOakWainscot(ctx, 0, 84, HR_W, 432, '#3c2117', 96);
+
+  // 2. Floor-to-Ceiling Mahogany Bookshelves Packed with Leather Volumes (Left & Right)
   const drawBookshelf = (bx: number, bw: number) => {
-    bevelRect(ctx, bx, 46, bw, 210, '#4c2818', '#170b06');
-    const bookColors = ['#7f1d1d', '#1e3a5f', '#14532d', '#78350f', '#4c1d95', '#854d0e', '#334155'];
-    for (let sy = 56; sy < 236; sy += 34) {
-      rect(ctx, bx + 4, sy + 24, bw - 8, 5, '#2b150c');
-      let cx = bx + 6;
+    hrBevel(ctx, bx, 90, bw, 426, '#4c2818', '#150a05', 3);
+    // Decorative cornice crown
+    hrBevel(ctx, bx - 6, 84, bw + 12, 16, '#5e331f', '#150a05', 2);
+    hrRect(ctx, bx - 2, 96, bw + 4, 2, '#c89b4b');
+
+    const bookColors = [
+      '#7f1d1d',
+      '#1e3a5f',
+      '#14532d',
+      '#78350f',
+      '#4c1d95',
+      '#92400e',
+      '#334155',
+      '#831843',
+    ];
+    for (let sy = 112; sy < 476; sy += 66) {
+      // Shelf plank
+      hrBevel(ctx, bx + 6, sy + 48, bw - 12, 10, '#361b10', '#120805', 1);
+      // Dark recess behind books
+      hrRect(ctx, bx + 8, sy, bw - 16, 48, '#1a0e09');
+      let cx = bx + 12;
       let idx = 0;
-      while (cx < bx + bw - 12) {
-        const w = 5 + (Math.floor(hash2d(cx, sy) * 5));
-        const h = 16 + (Math.floor(hash2d(sy, cx) * 8));
-        const col = bookColors[(idx + Math.floor(sy / 10)) % bookColors.length];
-        rect(ctx, cx, sy + 24 - h, w, h, col);
-        rect(ctx, cx + 1, sy + 24 - h + 3, w - 2, 1, '#eab308');
-        cx += w + 1;
+      while (cx < bx + bw - 22) {
+        const hv = hash2d(cx, sy * 3);
+        const w = 10 + Math.floor(hv * 10);
+        const h = 30 + Math.floor(hash2d(sy, cx) * 16);
+        const col = bookColors[(idx + Math.floor(sy / 17)) % bookColors.length];
+        hrRect(ctx, cx, sy + 48 - h, w, h, col);
+        hrRect(ctx, cx, sy + 48 - h, 2, h, shadeHex(col, 0.2));
+        hrRect(ctx, cx + w - 2, sy + 48 - h, 2, h, shadeHex(col, -0.3));
+        // Gold embossed spine bands
+        hrRect(ctx, cx + 2, sy + 48 - h + 6, w - 4, 2, '#eab308');
+        if (h > 36) {
+          hrRect(ctx, cx + 2, sy + 48 - 10, w - 4, 2, '#d4a64a');
+        }
+        cx += w + 2;
         idx += 1;
       }
     }
   };
-  drawBookshelf(56, 134);
-  drawBookshelf(454, 130);
+  drawBookshelf(108, 266);
+  drawBookshelf(906, 260);
 
-  // Brass Rolling Library Ladder on left shelf
-  rect(ctx, 56, 52, 134, 2, '#c89b4b');
-  rect(ctx, 152, 52, 3, 204, '#854d0e');
-  rect(ctx, 174, 52, 3, 204, '#854d0e');
-  for (let ly = 72; ly < 248; ly += 20) {
-    rect(ctx, 152, ly, 25, 2, '#a16207');
+  // 3. Rolling Brass Library Ladder on Left Bookshelf
+  hrRect(ctx, 104, 104, 274, 5, '#c89b4b');
+  hrRect(ctx, 104, 104, 274, 2, '#fef08a');
+  hrBevel(ctx, 294, 102, 8, 414, '#a16207', '#261405', 1);
+  hrBevel(ctx, 340, 102, 8, 414, '#a16207', '#261405', 1);
+  for (let ly = 140; ly < 498; ly += 38) {
+    hrBevel(ctx, 298, ly, 46, 6, '#ca8a04', '#261405', 1);
   }
+  // Brass roller hooks at top
+  hrEllipse(ctx, 298, 106, 6, 6, '#eab308');
+  hrEllipse(ctx, 344, 106, 6, 6, '#eab308');
 
-  // Study Window (Upper Center-Left)
-  drawGothicBlizzardWindow(ctx, 204, 54, 72, 86, t, dawn, { arched: false, frost: 0.35 });
-
-  // Warm Study Fireplace with Hidden Rotating Flue Draft (Center-Right x = 310..428)
-  drawStoneBlocks(ctx, 316, 62, 114, 196, '#4c4654', 20, 14);
-  bevelRect(ctx, 308, 166, 130, 10, '#5a321e', '#1a0d07');
-  bevelRect(ctx, 336, 184, 74, 72, '#181216', '#0a0709');
-  // Soft banked embers inside fireplace
-  rect(ctx, 346, 242, 54, 10, '#431407');
-  rect(ctx, 354, 240, 38, 6, '#c2410c');
-  drawLayeredGlow(ctx, 373, 238, 42, 26, 251, 146, 60, 0.22, 3);
-  // Subtle swirling secret-draft breeze ribbons emerging from behind the stone backplate!
-  for (let d = 0; d < 6; d++) {
-    const prog = (t * 0.65 + d * 0.18) % 1;
-    const dx = 372 + Math.sin(prog * 6 + d) * 18;
-    const dy = 232 - prog * 54;
-    ctx.fillStyle = `rgba(186, 230, 253, ${(Math.sin(prog * Math.PI) * 0.55).toFixed(2)})`;
-    ctx.fillRect(Math.round(dx), Math.round(dy), 8, 2);
-    ctx.fillRect(Math.round(dx + 4), Math.round(dy - 2), 5, 1);
-  }
-
-  // Velvet Display Pedestal with Shattered Glass Case (x = 224..288)
-  bevelRect(ctx, 234, 200, 44, 58, '#4a2819', '#140a06');
-  rect(ctx, 238, 204, 36, 8, '#7f1d1d'); // velvet cushion
-  // Empty watch cradle indent
-  rect(ctx, 250, 206, 12, 4, '#450a0a');
-  // Broken jagged glass frame edges
-  ctx.fillStyle = 'rgba(207, 250, 254, 0.45)';
-  ctx.fillRect(236, 174, 2, 26);
-  ctx.fillRect(274, 182, 2, 18);
-  ctx.fillRect(236, 174, 14, 2);
-  // Glittering inward-fallen glass shards on the velvet & desk!
-  for (let s = 0; s < 10; s++) {
-    const sx = 238 + ((s * 11) % 36);
-    const sy = 202 + ((s * 7) % 10);
-    const glint = Math.sin(t * 5 + s * 2.1) > 0.35 ? '#ffffff' : '#bae6fd';
-    px(ctx, sx, sy, glint);
-    px(ctx, sx + 1, sy + 1, '#7dd3fc');
-  }
-
-  // Torn Wax-Sealed Parchment Note peeking beside the fireplace
-  bevelRect(ctx, 294, 238, 22, 12, '#fef3c7', '#78350f');
-  rect(ctx, 298, 242, 10, 1, '#92400e');
-  rect(ctx, 298, 245, 13, 1, '#92400e');
-  rect(ctx, 310, 241, 4, 4, '#dc2626'); // red cedar wax seal!
-
-  // Green Banker's Lamp on side desk
-  bevelRect(ctx, 194, 212, 32, 46, '#522f1c', '#180c06');
-  rect(ctx, 208, 198, 3, 14, '#c89b4b');
-  bevelRect(ctx, 201, 190, 17, 9, '#15803d', '#052e16');
-  drawLayeredGlow(ctx, 210, 202, 34, 26, 74, 222, 128, 0.2, 3);
-
-  // Study Hardwood Floor & Deep Emerald Persian Carpet
-  drawWoodPlanks(ctx, 0, 258, MANOR_W, 60, '#361f15', 10);
-  rect(ctx, 142, 266, 356, 36, '#144236');
-  rect(ctx, 148, 270, 344, 28, '#1b5748');
-  rect(ctx, 152, 272, 336, 2, '#d4a64a');
-  rect(ctx, 152, 294, 336, 2, '#d4a64a');
-}
-
-// ============================================================================
-// Room 4: dining (一楼 · 烛光宴会厅)
-// ============================================================================
-
-function drawDiningRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
-  const t = state.time;
-  const dawn = clamp01(state.dawnProgress);
-
-  // Rich crimson damask wallpaper & dark mahogany dado
-  rect(ctx, 0, 0, MANOR_W, 42, '#1f1016');
-  rect(ctx, 0, 42, MANOR_W, 138, '#4a1420');
-  for (let dx = 12; dx < MANOR_W; dx += 20) {
-    for (let dy = 50; dy < 176; dy += 20) {
-      rect(ctx, dx, dy, 4, 4, '#5e1a28');
-      px(ctx, dx + 1, dy + 1, '#732132');
-    }
-  }
-  drawWoodPlanks(ctx, 0, 180, MANOR_W, 78, '#3b2116', 12);
-  rect(ctx, 0, 178, MANOR_W, 3, '#c89b4b');
-
-  // Tall Gothic Snow Windows
-  drawGothicBlizzardWindow(ctx, 92, 54, 96, 114, t, dawn);
-  drawGothicBlizzardWindow(ctx, 446, 54, 96, 114, t, dawn);
-
-  // Antique Silverware Sideboard Cabinet (Center Back)
-  bevelRect(ctx, 224, 152, 186, 104, '#472517', '#140a06');
-  bevelRect(ctx, 232, 162, 78, 38, '#341a10', '#120805');
-  bevelRect(ctx, 322, 162, 78, 38, '#341a10', '#120805');
-  // Hanging framed painting above sideboard
-  bevelRect(ctx, 274, 72, 86, 62, '#c89b4b', '#2b1b0a');
-  rect(ctx, 280, 78, 74, 50, '#1e293b');
-  rect(ctx, 280, 108, 74, 20, '#334155'); // alpine winter landscape painting
-  rect(ctx, 304, 86, 18, 22, '#e2e8f0');
-  drawWallSconce(ctx, 232, 114, t);
-  drawWallSconce(ctx, 404, 114, t);
-
-  // Long Velvet-Draped Banquet Table (x = 186..456)
-  bevelRect(ctx, 198, 232, 10, 28, '#2b160d', '#0f0704');
-  bevelRect(ctx, 434, 232, 10, 28, '#2b160d', '#0f0704');
-  // Crimson velvet tablecloth + ivory lace runner
-  bevelRect(ctx, 188, 202, 266, 36, '#7f1d1d', '#2b080a');
-  rect(ctx, 194, 204, 254, 10, '#f8fafc');
-  rect(ctx, 194, 214, 254, 2, '#d4a64a');
-
-  // Two Flickering 3-Branch Brass Candlesticks
-  const drawCandelabra = (cx: number) => {
-    rect(ctx, cx - 1, 180, 3, 24, '#c89b4b');
-    rect(ctx, cx - 10, 186, 21, 2, '#c89b4b');
-    rect(ctx, cx - 5, 202, 11, 3, '#a16207');
-    for (const ox of [-9, 0, 9]) {
-      rect(ctx, cx + ox - 1, 174, 2, 12, '#fef3c7');
-      const fy = 170 - (Math.sin(t * 13 + cx + ox) > 0.2 ? 1 : 0);
-      rect(ctx, cx + ox - 1, fy, 3, 4, '#f59e0b');
-      px(ctx, cx + ox, fy, '#fef9c3');
-      drawLayeredGlow(ctx, cx + ox, 172, 18, 15, 251, 191, 36, 0.2, 3);
-    }
-  };
-  drawCandelabra(248);
-  drawCandelabra(392);
-
-  // Still-Warm Silver Teacup with Delicate Rising Steam Curls!
-  bevelRect(ctx, 294, 194, 14, 10, '#e2e8f0', '#475569');
-  rect(ctx, 308, 196, 4, 5, '#cbd5e1');
-  rect(ctx, 292, 204, 18, 2, '#94a3b8');
-  for (let s = 0; s < 3; s++) {
-    const p = (t * 0.75 + s * 0.33) % 1;
-    const sx = 299 + Math.round(Math.sin(p * 6 + s) * 3);
-    const sy = Math.round(192 - p * 22);
-    ctx.fillStyle = `rgba(241, 245, 249, ${(Math.sin(p * Math.PI) * 0.75).toFixed(2)})`;
-    ctx.fillRect(sx, sy, 2, 3);
-  }
-
-  // Spilled Blackberry Wine Goblet + Deep Purple Stain + Guest Seating Card
-  rect(ctx, 336, 204, 24, 6, '#581c87'); // spilled blackberry wine pool
-  rect(ctx, 342, 202, 16, 4, '#7e22ce');
-  bevelRect(ctx, 326, 196, 12, 6, '#cbd5e1', '#475569'); // tipped silver goblet
-  bevelRect(ctx, 364, 196, 14, 8, '#fef3c7', '#78350f'); // gilded guest seating card
-  px(ctx, 369, 200, '#b45309');
-
-  // Parquet floor
-  drawWoodPlanks(ctx, 0, 258, MANOR_W, 60, '#3a2318', 10);
-  rect(ctx, 130, 268, 380, 28, '#5a1622');
-  rect(ctx, 134, 270, 372, 2, '#c89b4b');
-  rect(ctx, 134, 292, 372, 2, '#c89b4b');
-}
-
-// ============================================================================
-// Room 5: attic (三楼 · 电报观星阁楼)
-// ============================================================================
-
-function drawAtticRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
-  const t = state.time;
-  const dawn = clamp01(state.dawnProgress);
-
-  // Dark cedar attic walls + angled timber roof trusses
-  drawWoodPlanks(ctx, 0, 0, MANOR_W, 258, '#2d1e18', 13);
-
-  // Exposed diagonal roof rafters
-  ctx.fillStyle = '#1e1310';
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(130, 0);
-  ctx.lineTo(0, 120);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(MANOR_W, 0);
-  ctx.lineTo(MANOR_W - 130, 0);
-  ctx.lineTo(MANOR_W, 120);
-  ctx.closePath();
-  ctx.fill();
-
-  for (let rx = 74; rx < MANOR_W - 60; rx += 116) {
-    bevelRect(ctx, rx, 0, 12, 258, '#3b251a', '#140c08');
-  }
-  bevelRect(ctx, 0, 28, MANOR_W, 10, '#3b251a', '#140c08');
-
-  // Large Frosted Stargazing Skylight Window (x = 188..450)
-  drawGothicBlizzardWindow(ctx, 194, 46, 252, 92, t, dawn, {
+  // 4. Blizzard-Frosted Mullioned Bay Window (Upper Center-Left)
+  hrGothicBlizzardWindow(ctx, 408, 106, 146, 174, t, dawn, {
     arched: false,
-    frost: 0.42,
-    snowSpeed: 1.4,
+    frost: 0.38,
+    drapes: true,
+    drapeColor: '#144336',
   });
 
-  // Swaying Brass Storm Lantern hanging from ridge beam!
-  const swayAngle = Math.sin(t * 2.4) * 0.14;
-  const lanternX = Math.round(320 + Math.sin(swayAngle) * 58);
-  const lanternY = Math.round(38 + Math.cos(swayAngle) * 58);
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(320, 38);
-  ctx.lineTo(lanternX, lanternY);
-  ctx.stroke();
-  bevelRect(ctx, lanternX - 7, lanternY, 14, 18, '#b88d42', '#1e140a');
-  rect(ctx, lanternX - 4, lanternY + 4, 8, 10, '#fef08a');
-  rect(ctx, lanternX - 2, lanternY + 6, 4, 6, '#ffffff');
-  drawLayeredGlow(ctx, lanternX, lanternY + 9, 44, 38, 251, 191, 36, 0.3, 4);
-  drawLightCone(ctx, lanternX, lanternY + 16, 22, 184, 174, 253, 224, 128, 0.16, Math.sin(swayAngle) * 46);
+  // 5. Warm Study Stone Fireplace with Secret Rotating Flue Draft (Center-Right x = 632..860)
+  hrAshlarWall(ctx, 634, 122, 224, 394, '#4e4858', 40, 26);
+  hrBevel(ctx, 616, 330, 260, 22, '#5c331e', '#180c06', 2);
+  hrRect(ctx, 622, 334, 248, 3, '#9a623c');
+  // Oil landscape above study hearth
+  hrBevel(ctx, 690, 176, 112, 84, '#c89b4b', '#261708', 2);
+  hrRect(ctx, 698, 184, 96, 68, '#1e293b');
+  hrRect(ctx, 698, 222, 96, 30, '#334155');
+  hrEllipse(ctx, 766, 202, 9, 9, '#fef08a');
+  hrWallSconce(ctx, 650, 286, t);
+  hrWallSconce(ctx, 842, 286, t);
 
-  // Brass Stargazing Telescope on Tripod (Left)
-  rect(ctx, 118, 212, 3, 46, '#6b4226');
-  rect(ctx, 128, 212, 3, 46, '#6b4226');
-  rect(ctx, 106, 206, 36, 7, '#c89b4b');
-  rect(ctx, 138, 204, 8, 10, '#92400e');
-
-  // Telegraph Desk with Brass Morse Key & Freshly Snipped Copper Wire! (Center x = 236..332)
-  bevelRect(ctx, 240, 204, 88, 54, '#4e2f1d', '#180e08');
-  bevelRect(ctx, 236, 198, 96, 8, '#663d26', '#180e08');
-  // Brass telegraph unit
-  bevelRect(ctx, 260, 184, 34, 14, '#c89b4b', '#2e1d0a');
-  rect(ctx, 266, 188, 16, 4, '#1e293b');
-  rect(ctx, 286, 186, 5, 5, '#fef08a'); // Morse tapping knob
-  // Snipped copper wire hanging from wall insulator with tiny spark!
-  ctx.strokeStyle = '#d97706';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(294, 190);
-  ctx.lineTo(312, 194);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(324, 186);
-  ctx.lineTo(340, 146);
-  ctx.stroke();
-  // Occasional crisp electric static spark on the snipped ends
-  if (Math.sin(t * 9.2) > 0.72) {
-    rect(ctx, 314, 189, 5, 2, '#7dd3fc');
-    rect(ctx, 316, 187, 2, 6, '#ffffff');
-    drawLayeredGlow(ctx, 316, 190, 12, 10, 56, 189, 248, 0.34, 2);
-  }
-  // Tiny purple blackberry wine droplet stain on desk corner
-  rect(ctx, 304, 200, 6, 3, '#7e22ce');
-
-  // Grand Upright Piano in Right Corner (x = 486..584)
-  bevelRect(ctx, 492, 152, 88, 106, '#1f1722', '#0a070c');
-  bevelRect(ctx, 496, 158, 80, 42, '#2d2133', '#0e0a12');
-  // Ivory & ebony keyboard strip
-  bevelRect(ctx, 490, 204, 92, 14, '#f8fafc', '#18181b');
-  for (let kx = 496; kx < 576; kx += 7) {
-    rect(ctx, kx, 205, 3, 7, '#0f172a');
-  }
-  // Music sheet on stand
-  bevelRect(ctx, 518, 174, 34, 22, '#fef3c7', '#475569');
-  for (let my = 179; my <= 190; my += 4) {
-    rect(ctx, 522, my, 26, 1, '#334155');
+  // Firebox with banked embers & animated curling secret-draft breeze ribbons!
+  hrBevel(ctx, 672, 368, 148, 146, '#171115', '#090608', 3);
+  hrRect(ctx, 692, 484, 108, 20, '#431407');
+  hrRect(ctx, 708, 480, 76, 12, '#c2410c');
+  hrRect(ctx, 722, 484, 48, 6, '#f97316');
+  drawLayeredGlow(ctx, 746, 476, 92, 58, 251, 146, 60, 0.24, 3);
+  // Subtle icy-blue secret-draft air ribbons emerging from behind the stone backplate!
+  for (let d = 0; d < 8; d++) {
+    const prog = (t * 0.65 + d * 0.14) % 1;
+    const dx = 744 + Math.sin(prog * 6.5 + d) * 34;
+    const dy = 464 - prog * 108;
+    ctx.fillStyle = `rgba(186, 230, 253, ${(Math.sin(prog * Math.PI) * 0.6).toFixed(2)})`;
+    ctx.fillRect(Math.round(dx), Math.round(dy), 16, 3);
+    ctx.fillRect(Math.round(dx + 8), Math.round(dy - 3), 10, 2);
   }
 
-  // Attic Plank Floor
-  drawWoodPlanks(ctx, 0, 258, MANOR_W, 60, '#2c1c14', 10);
+  // 6. Green-Felt Mahogany Writing Desk with Glowing Emerald Banker's Lamp, Wax Seal & Ledger (x = 342..458)
+  hrBevel(ctx, 344, 422, 114, 94, '#522e1b', '#170b06', 2);
+  hrRect(ctx, 354, 424, 94, 12, '#14532d'); // emerald baize writing felt
+  hrRect(ctx, 356, 426, 90, 8, '#166534');
+  // Brass-handled desk drawers
+  hrBevel(ctx, 354, 444, 44, 24, '#422314', '#140905', 1);
+  hrBevel(ctx, 404, 444, 44, 24, '#422314', '#140905', 1);
+  hrRect(ctx, 372, 454, 8, 4, '#eab308');
+  hrRect(ctx, 422, 454, 8, 4, '#eab308');
+  // Locked leather ledger + red wax-seal stamp + fountain pen
+  hrBevel(ctx, 356, 412, 34, 12, '#7f1d1d', '#1c0808', 1);
+  hrRect(ctx, 386, 416, 4, 4, '#eab308'); // brass lock clasp
+  hrRect(ctx, 396, 414, 8, 10, '#dc2626'); // red wax seal stamp handle
+  hrRect(ctx, 395, 422, 10, 3, '#c89b4b');
+  hrRect(ctx, 410, 418, 18, 3, '#0f172a'); // fountain pen
+  hrRect(ctx, 426, 418, 4, 2, '#fef08a'); // gold nib
+  // Glowing Emerald Banker's Lamp
+  hrRect(ctx, 422, 392, 6, 30, '#c89b4b');
+  hrBevel(ctx, 414, 418, 22, 6, '#a16207', '#241405', 1);
+  hrBevel(ctx, 408, 376, 34, 18, '#15803d', '#052e16', 2);
+  hrRect(ctx, 412, 380, 26, 5, '#4ade80');
+  drawLayeredGlow(ctx, 425, 404, 72, 54, 74, 222, 128, 0.24, 3);
+
+  // 7. Velvet Display Pedestal with Shattered Glass Case (x = 468..556, under hs_study_draft!)
+  hrBevel(ctx, 468, 398, 88, 118, '#4a2819', '#140a06', 2);
+  hrBevel(ctx, 476, 416, 72, 86, '#3a1f13', '#140a06', 1);
+  hrRect(ctx, 476, 404, 72, 16, '#881b28'); // crimson velvet cushion
+  hrRect(ctx, 498, 408, 28, 8, '#450a0a'); // empty pocket-watch cradle indent
+  // Jagged broken glass display case walls
+  ctx.fillStyle = 'rgba(207, 250, 254, 0.5)';
+  ctx.fillRect(472, 348, 4, 52);
+  ctx.fillRect(548, 364, 4, 36);
+  ctx.fillRect(472, 348, 28, 4);
+  ctx.fillRect(524, 364, 28, 4);
+  // Sparkling inward-fallen glass shards
+  for (let s = 0; s < 16; s++) {
+    const sx = 476 + ((s * 17) % 72);
+    const sy = 402 + ((s * 11) % 20);
+    const glint = Math.sin(t * 5.2 + s * 2.1) > 0.35 ? '#ffffff' : '#bae6fd';
+    hrRect(ctx, sx, sy, 3, 2, glint);
+    hrRect(ctx, sx + 2, sy + 2, 2, 2, '#7dd3fc');
+  }
+
+  // Torn Wax-Sealed Parchment Note peeking beside the fireplace!
+  hrBevel(ctx, 586, 474, 44, 24, '#fef3c7', '#78350f', 2);
+  hrRect(ctx, 594, 482, 22, 2, '#92400e');
+  hrRect(ctx, 594, 488, 26, 2, '#92400e');
+  hrEllipse(ctx, 620, 486, 5, 5, '#dc2626');
+  hrPx(ctx, 619, 484, '#fca5a5');
+
+  // 8. Walnut Parquet Floor + Emerald Persian Library Carpet
+  hrOakFloor(ctx, 0, HR_FLOOR_TOP, HR_W, HR_SILL_Y - HR_FLOOR_TOP, '#382016', 16);
+  hrHeirloomCarpet(ctx, 284, 534, 712, 74, '#113c31', '#185445', '#d4a64a');
+
+  endHiRes(ctx);
 }
 
 // ============================================================================
-// Room 6: cellar (地下 · 橡木酒窖密道)
+// Room 4: dining (一楼 · 烛光宴会厅) — Native 1280×720
 // ============================================================================
 
-function drawCellarRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
+function drawDiningRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
 
-  // Vaulted cellar stonework
-  drawStoneBlocks(ctx, 0, 0, MANOR_W, 258, '#2d313d', 26, 16);
+  beginHiRes(ctx);
 
-  // Vaulted masonry arch ribs
-  for (const ax of [120, 320, 520]) {
-    bevelRect(ctx, ax - 14, 0, 28, 36, '#3e4454', '#161922');
-    bevelRect(ctx, ax - 8, 36, 16, 222, '#353a48', '#141720');
+  // 1. Dark Timber Ceiling Beams + Rich Crimson Damask Wallpaper + Mahogany Wainscot
+  hrRect(ctx, 0, 0, HR_W, 84, '#1e0f15');
+  for (let bx = 52; bx < HR_W; bx += 164) {
+    hrBevel(ctx, bx, 0, 24, 84, '#361d17', '#110809', 2);
+  }
+  hrRect(ctx, 0, 84, HR_W, 274, '#4d1421');
+  // Subtle repeating pixel damask fleur-de-lis pattern
+  for (let dx = 20; dx < HR_W; dx += 36) {
+    for (let dy = 96; dy < 350; dy += 36) {
+      hrRect(ctx, dx + 2, dy, 4, 10, '#5f1929');
+      hrRect(ctx, dx, dy + 3, 8, 4, '#5f1929');
+      hrRect(ctx, dx + 3, dy + 4, 2, 2, '#7a2235');
+    }
+  }
+  hrOakWainscot(ctx, 0, 358, HR_W, 158, '#3b2116', 78);
+
+  // 2. Two Tall Arched Frost Windows with Crimson Velvet Drapes
+  hrGothicBlizzardWindow(ctx, 180, 108, 194, 228, t, dawn, {
+    arched: true,
+    frost: 0.36,
+    drapes: true,
+    drapeColor: '#6b1422',
+  });
+  hrGothicBlizzardWindow(ctx, 892, 108, 194, 228, t, dawn, {
+    arched: true,
+    frost: 0.36,
+    drapes: true,
+    drapeColor: '#6b1422',
+  });
+
+  // 3. Antique Silverware Sideboard Cabinet & Framed Winter Oil Landscape (Center Back)
+  hrBevel(ctx, 446, 304, 376, 212, '#472517', '#140a06', 3);
+  hrBevel(ctx, 462, 322, 160, 78, '#341a10', '#120805', 2);
+  hrBevel(ctx, 646, 322, 160, 78, '#341a10', '#120805', 2);
+  // Gleaming silver pitchers & plates on sideboard top
+  hrBevel(ctx, 480, 278, 22, 26, '#cbd5e1', '#334155', 1);
+  hrRect(ctx, 484, 282, 4, 18, '#ffffff');
+  hrEllipse(ctx, 760, 290, 16, 14, '#e2e8f0');
+  hrEllipse(ctx, 760, 290, 10, 9, '#94a3b8');
+
+  // Grand Alpine Landscape Painting above Sideboard
+  hrBevel(ctx, 544, 140, 180, 126, '#c89b4b', '#2b1b0a', 3);
+  hrRect(ctx, 556, 152, 156, 102, '#1e293b');
+  hrRect(ctx, 556, 212, 156, 42, '#334155');
+  // Snowy mountain silhouette inside painting
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.moveTo(576, 212);
+  ctx.lineTo(626, 168);
+  ctx.lineTo(676, 212);
+  ctx.closePath();
+  ctx.fill();
+  hrWallSconce(ctx, 464, 224, t);
+  hrWallSconce(ctx, 808, 224, t);
+
+  // 4. Carved High-Back Velvet Banquet Chairs behind the Table
+  for (const chx of [444, 548, 654, 760, 840]) {
+    hrBevel(ctx, chx - 20, 344, 40, 62, '#4f2a19', '#160a05', 2);
+    hrRect(ctx, chx - 14, 352, 28, 44, '#7f1d28');
+    hrRect(ctx, chx - 10, 356, 20, 36, '#991b2b');
+    hrRect(ctx, chx - 2, 340, 4, 6, '#c89b4b');
   }
 
-  // High narrow cellar dawn slit window (streams golden morning light in finale!)
-  drawGothicBlizzardWindow(ctx, 502, 54, 72, 42, t, dawn, { arched: false, frost: 0.2 });
+  // 5. Long Crimson-Runner Oak Banquet Table (x = 368..914, under hs_warm_teacup!)
+  hrBevel(ctx, 392, 464, 22, 56, '#2b160d', '#0f0704', 2);
+  hrBevel(ctx, 868, 464, 22, 56, '#2b160d', '#0f0704', 2);
+  hrBevel(ctx, 370, 402, 544, 72, '#7f1d1d', '#2b080a', 3);
+  // Crisp ivory lace tablecloth runner + gold trim
+  hrRect(ctx, 382, 406, 520, 22, '#f8fafc');
+  hrRect(ctx, 382, 428, 520, 4, '#d4a64a');
+  hrRect(ctx, 382, 464, 520, 4, '#c89b4b');
 
-  // Hanging antique brass cellar lanterns
-  drawWallSconce(ctx, 120, 128, t);
-  drawWallSconce(ctx, 520, 128, t);
+  // Porcelain plates & crystal goblets along the banquet table
+  for (const px0 of [432, 536, 792, 854]) {
+    hrEllipse(ctx, px0, 412, 18, 5, '#e2e8f0');
+    hrEllipse(ctx, px0, 412, 12, 3, '#ffffff');
+    // Crystal goblet
+    hrRect(ctx, px0 + 22, 396, 8, 10, '#bae6fd');
+    hrRect(ctx, px0 + 24, 406, 4, 6, '#e0f2fe');
+    hrRect(ctx, px0 + 21, 412, 10, 2, '#cbd5e1');
+  }
 
-  // Helper: Banded Oak Wine Barrel
-  const drawOakBarrel = (bx: number, by: number, bw: number, bh: number, plaque?: string) => {
-    bevelRect(ctx, bx, by, bw, bh, '#6b3e22', '#1d1008');
-    // Vertical oak staves
-    for (let sx = bx + 6; sx < bx + bw - 4; sx += 8) {
-      rect(ctx, sx, by + 2, 1, bh - 4, '#4a2915');
+  // Steaming Silver Soup Tureen (Left-Center)
+  hrBevel(ctx, 480, 388, 38, 20, '#cbd5e1', '#334155', 2);
+  hrEllipse(ctx, 499, 388, 17, 7, '#e2e8f0');
+  hrEllipse(ctx, 499, 380, 4, 4, '#f8fafc');
+  for (let s = 0; s < 3; s++) {
+    const p = (t * 0.65 + s * 0.33) % 1;
+    ctx.fillStyle = `rgba(241, 245, 249, ${(Math.sin(p * Math.PI) * 0.55).toFixed(2)})`;
+    ctx.fillRect(Math.round(496 + Math.sin(p * 5 + s) * 6), Math.round(376 - p * 34), 4, 6);
+  }
+
+  // Twin Gleaming 3-Branch Silver Candelabras
+  hrCandelabra(ctx, 496, 406, t, 'silver');
+  hrCandelabra(ctx, 784, 406, t, 'silver');
+
+  // Still-Warm Silver Teacup with Delicate Rising Chamomile Steam! (x = 588..620)
+  hrBevel(ctx, 588, 388, 28, 20, '#e2e8f0', '#475569', 2);
+  hrRect(ctx, 616, 392, 8, 10, '#cbd5e1');
+  hrRect(ctx, 582, 408, 40, 4, '#94a3b8');
+  for (let s = 0; s < 4; s++) {
+    const p = (t * 0.78 + s * 0.25) % 1;
+    const sx = 598 + Math.round(Math.sin(p * 6.2 + s) * 6);
+    const sy = Math.round(384 - p * 46);
+    ctx.fillStyle = `rgba(241, 245, 249, ${(Math.sin(p * Math.PI) * 0.78).toFixed(2)})`;
+    ctx.fillRect(sx, sy, 4, 6);
+  }
+
+  // Spilled Blackberry Wine Goblet + Deep Purple Stain + Brass Filings Napkin + Seating Card!
+  hrEllipse(ctx, 696, 414, 28, 8, '#581c87');
+  hrEllipse(ctx, 700, 412, 18, 5, '#7e22ce');
+  hrBevel(ctx, 650, 392, 26, 12, '#cbd5e1', '#475569', 2); // tipped silver goblet
+  hrRect(ctx, 692, 410, 3, 2, '#facc15'); // tiny brass scissor filing glint!
+  hrRect(ctx, 706, 414, 2, 2, '#fde047');
+  hrBevel(ctx, 728, 392, 28, 16, '#fef3c7', '#78350f', 2); // gilded seating card
+  hrRect(ctx, 734, 398, 16, 2, '#b45309');
+
+  // 6. Ornate Multi-Tier Brass Chandelier Overhead
+  hrChandelier(ctx, 640, 0, 224, t, true);
+
+  // 7. Parquet Banquet Floor & Wine-Red Runner
+  hrOakFloor(ctx, 0, HR_FLOOR_TOP, HR_W, HR_SILL_Y - HR_FLOOR_TOP, '#3b2418', 16);
+  hrHeirloomCarpet(ctx, 260, 538, 760, 56, '#5c1422', '#7a1c2d', '#c89b4b');
+
+  endHiRes(ctx);
+}
+
+// ============================================================================
+// Room 5: attic (三楼 · 电报观星阁楼) — Native 1280×720
+// ============================================================================
+
+function drawAtticRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
+  const t = state.time;
+  const dawn = clamp01(state.dawnProgress);
+
+  beginHiRes(ctx);
+
+  // 1. Cedar Plank Attic Walls + Sloped Snow-Laden Roof Beams & Trusses
+  hrOakFloor(ctx, 0, 0, HR_W, HR_FLOOR_TOP, '#2d1e18', 24);
+
+  // Sloped attic roof eaves (left & right triangles)
+  ctx.fillStyle = '#1b110e';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(264, 0);
+  ctx.lineTo(0, 244);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(HR_W, 0);
+  ctx.lineTo(HR_W - 264, 0);
+  ctx.lineTo(HR_W, 244);
+  ctx.closePath();
+  ctx.fill();
+  // Heavy diagonal rafter beams outlining the roof slope
+  ctx.strokeStyle = '#3f261b';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(260, 0);
+  ctx.lineTo(0, 240);
+  ctx.moveTo(HR_W - 260, 0);
+  ctx.lineTo(HR_W, 240);
+  ctx.stroke();
+
+  // Vertical timber posts & ridge tie-beam with wooden peg joinery
+  for (let rx = 148; rx < HR_W - 110; rx += 232) {
+    hrBevel(ctx, rx, 0, 24, HR_FLOOR_TOP, '#3c251a', '#140c08', 2);
+    hrRect(ctx, rx + 8, 62, 6, 6, '#1a0f0a'); // wooden peg
+  }
+  hrBevel(ctx, 0, 54, HR_W, 20, '#3e271b', '#140c08', 2);
+
+  // 2. Large Cobwebbed Stargazing Gable Skylight Window (x = 388..892)
+  hrGothicBlizzardWindow(ctx, 388, 92, 504, 184, t, dawn, {
+    arched: false,
+    frost: 0.44,
+    snowSpeed: 1.4,
+    cobwebs: true,
+  });
+
+  // 3. Stacked Vintage Leather Travel Trunks & Scattered Blueprints (Left x = 112..236)
+  hrBevel(ctx, 112, 444, 108, 72, '#5c331e', '#170b06', 2);
+  hrRect(ctx, 114, 464, 104, 6, '#3b1f12');
+  hrRect(ctx, 134, 446, 8, 68, '#784421'); // leather straps
+  hrRect(ctx, 190, 446, 8, 68, '#784421');
+  hrRect(ctx, 114, 446, 8, 8, '#eab308'); // brass corners
+  hrRect(ctx, 210, 446, 8, 8, '#eab308');
+  hrRect(ctx, 160, 462, 12, 10, '#eab308'); // trunk clasp
+  // Smaller vintage valise stacked atop
+  hrBevel(ctx, 126, 396, 80, 48, '#7c2d12', '#170b06', 2);
+  hrRect(ctx, 152, 412, 28, 14, '#fef3c7'); // alpine railway luggage sticker!
+  hrRect(ctx, 156, 416, 20, 4, '#dc2626');
+  // Scattered snowstorm manor blueprints beside trunks
+  hrBevel(ctx, 174, 496, 56, 20, '#1e3a8a', '#0f172a', 1);
+  hrRect(ctx, 180, 502, 44, 2, '#93c5fd');
+  hrRect(ctx, 180, 508, 30, 2, '#bfdbfe');
+
+  // 4. Brass Stargazing Telescope on Mahogany Tripod (Left-Mid x = 236..328)
+  hrRect(ctx, 260, 424, 6, 92, '#6b4226');
+  hrRect(ctx, 284, 424, 6, 92, '#6b4226');
+  hrRect(ctx, 272, 424, 6, 84, '#4d2e1a');
+  hrBevel(ctx, 232, 408, 76, 16, '#c89b4b', '#261708', 2);
+  hrBevel(ctx, 298, 404, 18, 24, '#92400e', '#261708', 2);
+  hrRect(ctx, 236, 412, 60, 3, '#fef08a');
+
+  // 5. Antique Brass & Bakelite Shortwave Telegraph Radio Console (Center x = 472..670, under hs_snipped_wire!)
+  hrBevel(ctx, 478, 408, 178, 108, '#4e2f1d', '#180e08', 2);
+  hrBevel(ctx, 470, 396, 194, 16, '#663d26', '#180e08', 2);
+  // Shortwave radio & telegraph bakelite housing
+  hrBevel(ctx, 504, 348, 96, 48, '#291c18', '#0f0908', 2);
+  // Illuminated round analog frequency dial + needle
+  hrEllipse(ctx, 532, 372, 16, 16, '#fef3c7');
+  hrEllipse(ctx, 532, 372, 13, 13, '#fde68a');
+  hrRect(ctx, 531, 360, 2, 13, '#dc2626'); // dial needle
+  // 3 Glowing Warm-Amber Vacuum Tubes atop radio console!
+  for (let v = 0; v < 3; v++) {
+    const vx = 558 + v * 14;
+    hrBevel(ctx, vx, 356, 10, 22, '#334155', '#0f172a', 1);
+    const glowA = 0.65 + 0.35 * Math.sin(t * 7 + v * 1.9);
+    hrRect(ctx, vx + 3, 362, 4, 10, '#f97316');
+    hrRect(ctx, vx + 4, 364, 2, 6, '#fef08a');
+    drawLayeredGlow(ctx, vx + 5, 366, 14, 14, 251, 146, 60, 0.25 * glowA, 2);
+  }
+  // Brass tuning knobs
+  hrEllipse(ctx, 566, 386, 4, 4, '#c89b4b');
+  hrEllipse(ctx, 582, 386, 4, 4, '#c89b4b');
+  // Brass Morse Telegraph Key right beside radio
+  hrBevel(ctx, 606, 382, 36, 14, '#c89b4b', '#2e1d0a', 2);
+  hrRect(ctx, 628, 376, 10, 8, '#1e293b');
+  hrRect(ctx, 630, 374, 6, 3, '#fef08a');
+
+  // Freshly Snipped Copper Wire + Intermittent Electric Static Spark!
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(600, 380);
+  ctx.lineTo(626, 388);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(648, 372);
+  ctx.lineTo(680, 290);
+  ctx.stroke();
+  // Ceramic wall insulator
+  hrBevel(ctx, 672, 282, 16, 14, '#e2e8f0', '#334155', 1);
+  if (Math.sin(t * 9.2) > 0.68) {
+    hrRect(ctx, 626, 378, 12, 4, '#7dd3fc');
+    hrRect(ctx, 630, 374, 4, 12, '#ffffff');
+    drawLayeredGlow(ctx, 632, 380, 26, 22, 56, 189, 248, 0.38, 3);
+  }
+  // Telltale purple blackberry wine droplet stain on desk corner!
+  hrEllipse(ctx, 616, 402, 7, 4, '#7e22ce');
+  hrPx(ctx, 614, 401, '#d8b4fe');
+
+  // 6. Grand Upright Ebony Piano in Right Corner (x = 980..1170)
+  hrBevel(ctx, 984, 304, 178, 212, '#1f1724', '#09060b', 3);
+  hrBevel(ctx, 994, 316, 158, 84, '#2d2136', '#0d0912', 2);
+  // Ivory & ebony keyboard strip
+  hrBevel(ctx, 978, 408, 190, 28, '#f8fafc', '#18181b', 2);
+  for (let kx = 990; kx < 1154; kx += 14) {
+    hrRect(ctx, kx, 410, 6, 15, '#0f172a');
+    hrRect(ctx, kx + 1, 411, 2, 10, '#334155');
+  }
+  // Brass foot pedals
+  hrRect(ctx, 1060, 502, 6, 10, '#eab308');
+  hrRect(ctx, 1074, 502, 6, 10, '#eab308');
+  // Sheet music on stand
+  hrBevel(ctx, 1036, 348, 68, 44, '#fef3c7', '#475569', 2);
+  for (let my = 358; my <= 380; my += 7) {
+    hrRect(ctx, 1044, my, 52, 2, '#334155');
+  }
+
+  // 7. Swaying Brass Storm Lantern hanging from ridge beam!
+  const swayAngle = Math.sin(t * 2.4) * 0.14;
+  const lanternX = Math.round(640 + Math.sin(swayAngle) * 116);
+  const lanternY = Math.round(74 + Math.cos(swayAngle) * 116);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(640, 74);
+  ctx.lineTo(lanternX, lanternY);
+  ctx.stroke();
+  hrBevel(ctx, lanternX - 14, lanternY, 28, 36, '#b88d42', '#1e140a', 2);
+  hrRect(ctx, lanternX - 8, lanternY + 8, 16, 20, '#fef08a');
+  hrRect(ctx, lanternX - 4, lanternY + 12, 8, 12, '#ffffff');
+  drawLayeredGlow(ctx, lanternX, lanternY + 18, 92, 80, 251, 191, 36, 0.32, 4);
+  drawLightCone(
+    ctx,
+    lanternX,
+    lanternY + 32,
+    46,
+    374,
+    350,
+    253,
+    224,
+    128,
+    0.16,
+    Math.sin(swayAngle) * 92
+  );
+
+  // 8. Aged Attic Plank Floor
+  hrOakFloor(ctx, 0, HR_FLOOR_TOP, HR_W, HR_SILL_Y - HR_FLOOR_TOP, '#2c1c14', 18);
+
+  endHiRes(ctx);
+}
+
+// ============================================================================
+// Room 6: cellar (地下 · 橡木酒窖密道) — Native 1280×720
+// ============================================================================
+
+function drawCellarRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
+  const t = state.time;
+  const dawn = clamp01(state.dawnProgress);
+
+  beginHiRes(ctx);
+
+  // 1. Vaulted Subterranean Cobblestone & Brick Cellar Masonry
+  hrAshlarWall(ctx, 0, 0, HR_W, HR_FLOOR_TOP, '#2d313f', 50, 28);
+  // Subtle aged red-brick recessed arch bays
+  for (const bayX of [136, 496, 864]) {
+    hrAshlarWall(ctx, bayX, 76, 212, 440, '#442828', 32, 16);
+  }
+  // Massive Vaulted Stone Arch Ribs & Keystones
+  for (const ax of [120, 480, 840, 1160]) {
+    hrBevel(ctx, ax - 24, 0, 48, 76, '#434a5e', '#141722', 2);
+    hrBevel(ctx, ax - 16, 76, 32, 440, '#363c4d', '#141722', 2);
+  }
+  // High horizontal arch lintel stone course
+  hrBevel(ctx, 0, 56, HR_W, 24, '#3e4457', '#131620', 2);
+
+  // 2. High Narrow Cellar Dawn Slit Window (Streams golden sunrise light in finale!)
+  hrGothicBlizzardWindow(ctx, 1004, 108, 144, 84, t, dawn, {
+    arched: false,
+    frost: 0.24,
+  });
+
+  // 3. Hanging Cellar Wrought-Iron Lantern Sconces
+  hrWallSconce(ctx, 120, 250, t);
+  hrWallSconce(ctx, 480, 250, t);
+  hrWallSconce(ctx, 840, 250, t);
+  hrWallSconce(ctx, 1160, 250, t);
+
+  // Helper: Iron-Hooped Aged Oak Wine Cask on Timber Cradle
+  const drawOakCask = (
+    bx: number,
+    by: number,
+    bw: number,
+    bh: number,
+    plaque?: string
+  ) => {
+    // Timber cradle chocks underneath
+    hrBevel(ctx, bx + 6, by + bh - 6, 14, 10, '#3b2416', '#140b06', 1);
+    hrBevel(ctx, bx + bw - 20, by + bh - 6, 14, 10, '#3b2416', '#140b06', 1);
+    // Barrel body
+    hrBevel(ctx, bx, by, bw, bh, '#6b3e22', '#1b0f08', 2);
+    // Curved oak staves shading
+    for (let sx = bx + 10; sx < bx + bw - 8; sx += 14) {
+      hrRect(ctx, sx, by + 4, 2, bh - 8, '#4a2915');
+      hrRect(ctx, sx + 2, by + 4, 2, bh - 8, '#7c4a2b');
     }
-    // Iron barrel hoops
-    rect(ctx, bx, by + 7, bw, 4, '#334155');
-    rect(ctx, bx, by + 8, bw, 1, '#94a3b8');
-    rect(ctx, bx, by + bh - 11, bw, 4, '#334155');
-    rect(ctx, bx, by + bh - 10, bw, 1, '#94a3b8');
+    // Riveted iron hoops
+    for (const hy of [by + 14, by + bh - 22]) {
+      hrRect(ctx, bx, hy, bw, 8, '#334155');
+      hrRect(ctx, bx, hy + 1, bw, 2, '#94a3b8');
+      hrRect(ctx, bx, hy + 6, bw, 2, '#0f172a');
+      for (let rx = bx + 10; rx < bx + bw - 8; rx += 20) {
+        hrRect(ctx, rx, hy + 3, 3, 3, '#cbd5e1');
+      }
+    }
+    // Brass spigot tap
+    hrRect(ctx, bx + Math.floor(bw / 2) - 3, by + bh - 34, 6, 10, '#c89b4b');
     if (plaque) {
-      bevelRect(ctx, bx + Math.floor(bw / 2) - 18, by + Math.floor(bh / 2) - 8, 36, 16, '#c89b4b', '#2b1b0a');
+      const pw = 74;
+      const ph = 30;
+      const px0 = bx + Math.floor(bw / 2) - Math.floor(pw / 2);
+      const py0 = by + Math.floor(bh / 2) - Math.floor(ph / 2);
+      hrBevel(ctx, px0, py0, pw, ph, '#c89b4b', '#2b1b0a', 2);
       ctx.fillStyle = '#1c1208';
-      ctx.font = 'bold 8px monospace';
-      ctx.fillText(plaque, bx + Math.floor(bw / 2) - 12, by + Math.floor(bh / 2) + 3);
+      ctx.font = 'bold 16px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(plaque, px0 + Math.floor(pw / 2), py0 + Math.floor(ph / 2) + 1);
     }
   };
 
-  // Left & Right Oak Barrel Racks
-  bevelRect(ctx, 64, 198, 172, 8, '#3b2416', '#140b06');
-  drawOakBarrel(74, 142, 48, 56);
-  drawOakBarrel(130, 142, 48, 56);
-  drawOakBarrel(184, 142, 44, 56);
-  drawOakBarrel(86, 206, 54, 52);
-  drawOakBarrel(152, 206, 54, 52);
+  // Helper: Honeycomb Wine Bottle Rack glinting in lantern light
+  const drawBottleRack = (rx: number, ry: number, cols: number, rows: number) => {
+    const cell = 18;
+    const rw = cols * cell + 8;
+    const rh = rows * cell + 8;
+    hrBevel(ctx, rx, ry, rw, rh, '#3b2416', '#140b06', 2);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = rx + 4 + c * cell;
+        const cy = ry + 4 + r * cell;
+        hrRect(ctx, cx + 1, cy + 1, cell - 2, cell - 2, '#1a110d');
+        const hv = hash2d(cx, cy);
+        if (hv > 0.16) {
+          const glass = hv > 0.55 ? '#15803d' : '#7f1d1d';
+          hrEllipse(ctx, cx + 9, cy + 9, 5, 5, glass);
+          hrRect(ctx, cx + 7, cy + 6, 2, 2, '#fef08a'); // lantern glint!
+        }
+      }
+    }
+  };
 
-  bevelRect(ctx, 434, 198, 152, 8, '#3b2416', '#140b06');
-  drawOakBarrel(444, 144, 48, 54);
-  drawOakBarrel(502, 144, 48, 54);
-  drawOakBarrel(458, 206, 54, 52);
-  drawOakBarrel(520, 206, 54, 52);
+  // 4. Left & Right Oak Cask Racks + Honeycomb Bottle Racks
+  drawBottleRack(144, 152, 6, 4);
+  hrBevel(ctx, 134, 396, 334, 16, '#3b2416', '#140b06', 2);
+  drawOakCask(148, 286, 94, 110);
+  drawOakCask(256, 286, 94, 110);
+  drawOakCask(364, 286, 94, 110);
+  drawOakCask(166, 412, 110, 102);
+  drawOakCask(300, 412, 110, 102);
 
-  // Center Secret Sanctuary Alcove behind the Hollow "1896" Cask! (x = 278..410)
-  bevelRect(ctx, 286, 120, 116, 138, '#291e1a', '#0f0a0a');
-  // Warm hidden golden stone sanctuary interior
-  rect(ctx, 294, 128, 100, 128, '#462c20');
+  drawBottleRack(886, 152, 6, 4);
+  hrBevel(ctx, 870, 396, 276, 16, '#3b2416', '#140b06', 2);
+  drawOakCask(888, 288, 96, 108);
+  drawOakCask(1004, 288, 96, 108);
+  drawOakCask(904, 412, 110, 102);
+  drawOakCask(1036, 412, 110, 102);
+
+  // 5. Heavy Riveted Iron Secret Passage Framing & Hollow "1896" Cask Alcove (x = 568..820)
+  hrBevel(ctx, 568, 236, 240, 280, '#2c3340', '#0e1118', 3);
+  // Rivets around secret iron door architrave
+  for (let ry = 250; ry < 504; ry += 28) {
+    hrRect(ctx, 574, ry, 5, 5, '#64748b');
+    hrRect(ctx, 797, ry, 5, 5, '#64748b');
+  }
+  // Subtle frost-seepage cracks glowing pale icy-blue along outer cellar stonework
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
+  ctx.fillRect(558, 290, 4, 26);
+  ctx.fillRect(562, 312, 6, 4);
+  ctx.fillRect(812, 336, 4, 30);
+  ctx.fillRect(808, 362, 6, 4);
+
+  // Warm Hidden Golden Sanctuary Interior behind the Hollow "1896" Cask!
+  hrRect(ctx, 588, 254, 200, 258, '#462c20');
+  hrAshlarWall(ctx, 588, 254, 200, 258, '#4e3326', 36, 22);
   // Cozy velvet armchair & warm tea lantern inside alcove
-  bevelRect(ctx, 344, 206, 36, 46, '#7f1d1d', '#2b080a');
-  bevelRect(ctx, 314, 224, 24, 30, '#5c3622', '#1c0f08');
-  rect(ctx, 322, 214, 8, 10, '#fef08a'); // warm sanctuary table lamp
-  drawLayeredGlow(ctx, 344, 196, 68, 58, 251, 191, 36, 0.34, 4);
+  hrBevel(ctx, 688, 410, 72, 96, '#7f1d1d', '#2b080a', 2);
+  hrBevel(ctx, 628, 446, 48, 60, '#5c3622', '#1c0f08', 2);
+  hrRect(ctx, 644, 426, 16, 20, '#fef08a');
+  drawLayeredGlow(ctx, 688, 392, 140, 116, 251, 191, 36, 0.36, 4);
 
   // Hollow "1896" Cask Door (slides open once discovered!)
-  const caskX = state.hollowCaskOpened ? 256 : 302;
-  drawOakBarrel(caskX, 158, 84, 98, '1896');
+  const caskX = state.hollowCaskOpened ? 510 : 604;
+  drawOakCask(caskX, 314, 168, 198, '1896');
   if (!state.hollowCaskOpened) {
-    // Golden lantern seam light spilling around the hollow cask edges!
-    const pulse = 0.7 + 0.3 * Math.sin(t * 3.6);
-    rect(ctx, 386, 162, 3, 92, '#fde047');
-    drawLayeredGlow(ctx, 387, 206, 24, 52, 251, 191, 36, 0.3 * pulse, 3);
+    // Golden lantern seam light spilling around the hollow cask edge!
+    const pulse = 0.72 + 0.28 * Math.sin(t * 3.6);
+    hrRect(ctx, 772, 322, 6, 186, '#fde047');
+    drawLayeredGlow(ctx, 775, 412, 48, 106, 251, 191, 36, 0.32 * pulse, 3);
   }
 
   // Floating golden lantern dust motes across the cellar passage
-  for (let m = 0; m < 18; m++) {
-    const mx = 230 + ((m * 29 + Math.floor(t * 7)) % 210);
-    const my = 128 + ((m * 19 + Math.round(Math.sin(t * 1.4 + m) * 14)) % 120);
+  for (let m = 0; m < 24; m++) {
+    const mx = 440 + ((m * 47 + Math.floor(t * 14)) % 440);
+    const my = 248 + ((m * 31 + Math.round(Math.sin(t * 1.4 + m) * 26)) % 240);
     const tw = 0.4 + 0.6 * Math.sin(t * 3.2 + m * 1.7);
-    ctx.fillStyle = `rgba(254, 240, 138, ${(0.72 * tw).toFixed(2)})`;
-    ctx.fillRect(Math.round(mx), Math.round(my), m % 3 === 0 ? 2 : 1, m % 3 === 0 ? 2 : 1);
+    ctx.fillStyle = `rgba(254, 240, 138, ${(0.75 * tw).toFixed(2)})`;
+    const sz = m % 3 === 0 ? 3 : 2;
+    ctx.fillRect(Math.round(mx), Math.round(my), sz, sz);
   }
 
-  // Flagstone Cellar Floor
-  drawStoneBlocks(ctx, 0, 258, MANOR_W, 60, '#2b2e3a', 30, 15);
+  // 6. Damp Flagstone Cellar Floor with Subtle Puddle Reflections
+  hrAshlarWall(ctx, 0, HR_FLOOR_TOP, HR_W, HR_SILL_Y - HR_FLOOR_TOP, '#2c303e', 64, 28);
+  // Subtle damp reflections under lanterns & sanctuary
+  for (const [rx, ry, rw] of [
+    [120, 560, 74],
+    [480, 574, 88],
+    [690, 558, 134],
+    [840, 570, 82],
+    [1156, 562, 70],
+  ] as const) {
+    const shim = 0.75 + 0.25 * Math.sin(t * 2.8 + rx * 0.02);
+    ctx.fillStyle = `rgba(251, 191, 36, ${(0.11 * shim).toFixed(3)})`;
+    ctx.fillRect(rx - Math.floor(rw / 2), ry, rw, 5);
+    ctx.fillRect(rx - Math.floor(rw * 0.35), ry + 7, Math.floor(rw * 0.7), 3);
+  }
+
+  endHiRes(ctx);
 }
 
 // ============================================================================
-// Story Clues, Walk Target Ripple, Player Nameplate, Atmosphere & Stage Cues
+// Interconnected Manor Doorways (Native 1280×720 Architecture + Logical Plaque)
 // ============================================================================
 
-function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number) {
+function drawDoorways(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
+  const t = state.time;
+
+  // Native 1280×720 arched gothic oak doorways
+  beginHiRes(ctx);
+  for (const door of state.doors) {
+    const isLeft = door.side === 'left';
+    const dx = isLeft ? 16 : HR_W - 88;
+    const dy = 296;
+    const dw = 72;
+    const dh = 244;
+
+    // Carved stone & oak gothic architrave
+    hrBevel(ctx, dx - 6, dy - 12, dw + 12, dh + 12, '#3d2618', '#110a08', 3);
+    hrBevel(ctx, dx, dy, dw, dh, '#271710', '#0e0806', 2);
+    // Inset gothic oak door panels
+    hrBevel(ctx, dx + 10, dy + 18, dw - 20, 88, '#362116', '#150c08', 2);
+    hrBevel(ctx, dx + 10, dy + 122, dw - 20, 94, '#362116', '#150c08', 2);
+    // Wrought-iron strap hinges
+    const hingeX = isLeft ? dx + 4 : dx + dw - 22;
+    hrRect(ctx, hingeX, dy + 44, 18, 6, '#1e293b');
+    hrRect(ctx, hingeX, dy + 178, 18, 6, '#1e293b');
+    // Gleaming brass handle & keyhole
+    const knobX = isLeft ? dx + dw - 18 : dx + 10;
+    hrEllipse(ctx, knobX + 4, dy + 126, 5, 5, '#eab308');
+    hrRect(ctx, knobX + 3, dy + 124, 2, 2, '#fef9c3');
+
+    const pulse = 0.72 + 0.28 * Math.sin(t * 3.8 + (isLeft ? 0 : 1.7));
+    drawLayeredGlow(
+      ctx,
+      dx + dw / 2,
+      dy + 68,
+      48,
+      82,
+      door.highlight ? 52 : 251,
+      door.highlight ? 211 : 191,
+      door.highlight ? 153 : 80,
+      (door.highlight ? 0.3 : 0.15) * pulse,
+      3
+    );
+  }
+  endHiRes(ctx);
+
+  // Crisp logical-space direction plaque above doorway
+  for (const door of state.doors) {
+    const isLeft = door.side === 'left';
+    const dy = 148;
+    const arrow = isLeft ? `← ${door.label}` : `${door.label} →`;
+    ctx.save();
+    ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
+    const tw = Math.ceil(ctx.measureText(arrow).width);
+    const pw = Math.max(54, Math.min(118, tw + 12));
+    const ph = 15;
+    const px0 = isLeft ? 8 : MANOR_W - pw - 8;
+    const py0 = dy - 26;
+    drawSteppedPill(
+      ctx,
+      px0,
+      py0,
+      pw,
+      ph,
+      'rgba(18, 14, 28, 0.88)',
+      door.highlight ? '#34d399' : '#c0843d',
+      door.highlight ? 'rgba(167, 243, 208, 0.65)' : 'rgba(253, 224, 71, 0.45)'
+    );
+    ctx.fillStyle = door.highlight ? '#a7f3d0' : '#fef3c7';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(arrow, px0 + Math.floor(pw / 2), py0 + 8);
+    ctx.restore();
+  }
+}
+
+// ============================================================================
+// Crisp Emote Bubbles & Compact Anti-Overlap Nameplates
+// ============================================================================
+
+function drawActorEmoteBubble(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  topY: number,
+  emote: StoryEmoteId,
+  time: number
+): void {
+  if (!emote || emote === 'none') return;
+  const bob = Math.round(Math.sin(time * 5.8 + cx * 0.05) * 1.5);
+  const bx = Math.round(cx);
+  const by = Math.max(24, Math.round(topY + bob));
+
+  // Stepped rounded speech/emote pill
+  drawSteppedPill(ctx, bx - 10, by - 9, 20, 17, '#fffbeb', '#160d1e', '#ffffff');
+  // Pointer tail
+  rect(ctx, bx - 2, by + 8, 4, 2, '#fffbeb');
+  rect(ctx, bx - 1, by + 10, 2, 1, '#160d1e');
+
+  switch (emote) {
+    case 'shock':
+      rect(ctx, bx - 1, by - 6, 3, 6, '#dc2626');
+      rect(ctx, bx - 1, by + 2, 3, 2, '#dc2626');
+      break;
+    case 'sweat':
+      rect(ctx, bx - 1, by - 5, 2, 3, '#38bdf8');
+      rect(ctx, bx - 3, by - 2, 6, 5, '#0284c7');
+      rect(ctx, bx - 2, by - 1, 2, 2, '#e0f2fe');
+      break;
+    case 'anger':
+      rect(ctx, bx - 4, by - 4, 3, 2, '#ef4444');
+      rect(ctx, bx + 1, by - 4, 3, 2, '#ef4444');
+      rect(ctx, bx - 4, by + 1, 3, 2, '#ef4444');
+      rect(ctx, bx + 1, by + 1, 3, 2, '#ef4444');
+      break;
+    case 'idea':
+      rect(ctx, bx - 3, by - 5, 6, 6, '#facc15');
+      rect(ctx, bx - 2, by - 4, 4, 3, '#fef9c3');
+      rect(ctx, bx - 2, by + 1, 4, 3, '#64748b');
+      break;
+    case 'heartbreak':
+      rect(ctx, bx - 5, by - 4, 4, 4, '#ec4899');
+      rect(ctx, bx + 1, by - 4, 4, 4, '#ec4899');
+      rect(ctx, bx - 3, by, 6, 3, '#ec4899');
+      rect(ctx, bx, by - 4, 1, 7, '#1e1b4b');
+      break;
+    case 'sparkle': {
+      const r = Math.floor(time * 6) % 2 === 0 ? 4 : 3;
+      rect(ctx, bx - r, by - 1, r * 2 + 1, 2, '#f59e0b');
+      rect(ctx, bx - 1, by - r, 2, r * 2 + 1, '#f59e0b');
+      rect(ctx, bx - 1, by - 1, 2, 2, '#fef08a');
+      break;
+    }
+    case 'music':
+      rect(ctx, bx - 4, by - 4, 2, 7, '#7c3aed');
+      rect(ctx, bx - 6, by + 1, 4, 3, '#7c3aed');
+      rect(ctx, bx + 2, by - 5, 2, 7, '#ec4899');
+      rect(ctx, bx, by, 4, 3, '#ec4899');
+      rect(ctx, bx - 4, by - 5, 8, 2, '#7c3aed');
+      break;
+    case 'pact':
+      rect(ctx, bx - 3, by - 4, 6, 6, '#e879f9');
+      rect(ctx, bx - 1, by - 2, 2, 2, '#ffffff');
+      break;
+    default:
+      break;
+  }
+}
+
+interface CompactNameTag {
+  id: string;
+  label: string;
+  cx: number;
+  baseY: number;
+  speaking: boolean;
+  isPlayer: boolean;
+}
+
+function drawCompactNameTags(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
+  const tags: CompactNameTag[] = state.storyActors.map((actor) => ({
+    id: actor.id,
+    label: actor.name,
+    cx: Math.round(actor.x),
+    baseY: Math.round(actor.y + 6),
+    speaking: Boolean(actor.isSpeaking),
+    isPlayer: false,
+  }));
+
+  if (state.playerName) {
+    tags.push({
+      id: '__player__',
+      label: state.playerName,
+      cx: Math.round(state.playerX),
+      baseY: MANOR_FLOOR_Y + 6,
+      speaking: state.playerSpeaking,
+      isPlayer: true,
+    });
+  }
+
+  if (tags.length === 0) return;
+
+  ctx.save();
+  ctx.font = '700 8.5px "Microsoft YaHei", "PingFang SC", monospace';
+
+  // Measure and clamp horizontally, then stagger Y if any two pills overlap
+  const placed: Array<{
+    tag: CompactNameTag;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }> = [];
+
+  const sorted = [...tags].sort((a, b) => a.cx - b.cx);
+  for (const tag of sorted) {
+    const tw = Math.ceil(ctx.measureText(tag.label).width);
+    const w = Math.max(32, Math.min(76, tw + (tag.speaking ? 14 : 10)));
+    const h = 12;
+    const x = Math.max(6, Math.min(MANOR_W - w - 6, Math.round(tag.cx - w / 2)));
+    let y = tag.baseY;
+
+    // Anti-overlap check against already placed pills
+    for (const prev of placed) {
+      const horizOverlap = x < prev.x + prev.w + 3 && x + w + 3 > prev.x;
+      const vertOverlap = Math.abs(y - prev.y) < h + 2;
+      if (horizOverlap && vertOverlap) {
+        y = prev.y + h + 3;
+      }
+    }
+    // Keep strictly inside canvas bottom
+    y = Math.min(MANOR_H - h - 4, y);
+    placed.push({ tag, x, y, w, h });
+  }
+
+  for (const item of placed) {
+    const { tag, x, y, w, h } = item;
+    const borderCol = tag.speaking
+      ? '#fbbf24'
+      : tag.isPlayer
+        ? '#38bdf8'
+        : '#64748b';
+    const topHi = tag.speaking
+      ? 'rgba(254, 240, 138, 0.72)'
+      : tag.isPlayer
+        ? 'rgba(125, 211, 252, 0.45)'
+        : 'rgba(148, 163, 184, 0.28)';
+    const bgCol = tag.speaking ? 'rgba(28, 18, 44, 0.92)' : 'rgba(13, 10, 24, 0.84)';
+
+    drawSteppedPill(ctx, x, y, w, h, bgCol, borderCol, topHi);
+    if (tag.speaking) {
+      const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
+      rect(ctx, x + 3, y + 5, 2, 2, pip);
+      rect(ctx, x + w - 5, y + 5, 2, 2, pip);
+    }
+    ctx.fillStyle = tag.speaking ? '#fef08a' : tag.isPlayer ? '#e0f2fe' : '#f1f5f9';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tag.label, x + Math.floor(w / 2), y + 6.5);
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// Story Clues, Walk Target Ripple, Atmosphere & Stage Cues
+// ============================================================================
+
+function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number): void {
   const pulse = (time * 1.8) % 1;
   const rx = Math.round(7 + pulse * 14);
   const ry = Math.round(3 + pulse * 5);
@@ -1083,7 +2282,7 @@ function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, ti
   ctx.restore();
 }
 
-function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
+function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
   if (!state.storyClues.length) return;
   const t = state.time;
 
@@ -1095,11 +2294,9 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
     const cx = Math.round(hs.x + hs.w / 2);
     const pulse = 0.65 + 0.35 * Math.sin(t * 4.4 + hs.x * 0.05);
     const bob = Math.round(Math.sin(t * 4.2 + hs.x * 0.07) * 2.5);
-
     const isSuspect = hs.kind === 'suspect';
 
     if (!hs.completed) {
-      // Soft glowing hotspot outline
       const tint = isSuspect
         ? active
           ? 'rgba(56, 189, 248, 0.16)'
@@ -1110,7 +2307,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
       ctx.fillStyle = tint;
       ctx.fillRect(hs.x, hs.y, hs.w, hs.h);
 
-      // Crisp corner brackets
+      // Crisp corner brackets (integer fillRect only)
       const x1 = hs.x - (active ? 3 : 1);
       const y1 = hs.y - (active ? 3 : 1);
       const x2 = hs.x + hs.w + (active ? 3 : 1);
@@ -1132,7 +2329,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
       ctx.fillRect(x2 - arm, y2 - 2, arm, 2);
       ctx.fillRect(x2 - 2, y2 - arm, 2, arm);
 
-      // Bobbing golden diamond (clue) or sky speech marker (suspect)
+      // Bobbing golden diamond (clue) or sky marker (suspect)
       const beaconY = Math.max(66, Math.round(hs.y - 8)) + bob;
       drawLayeredGlow(
         ctx,
@@ -1154,7 +2351,6 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
       rect(ctx, cx - 4, beaconY, 9, 1, isSuspect ? '#0284c7' : '#f59e0b');
       rect(ctx, cx - 1, beaconY - 2, 2, 2, isSuspect ? '#e0f2fe' : '#fef08a');
 
-      // Label pill cleanly above beacon
       const labelText = `${hs.emoji} ${hs.label}`;
       ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
       const tw = Math.ceil(ctx.measureText(labelText).width);
@@ -1177,7 +2373,6 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
       ctx.textBaseline = 'middle';
       ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
     } else {
-      // Completed clue/testimony: calm emerald checkmark badge
       const badgeY = Math.max(56, Math.round(hs.y - 4));
       drawLayeredGlow(ctx, cx, badgeY, 10, 10, 16, 185, 129, active ? 0.28 : 0.14, 2);
       const bx = cx - 6;
@@ -1226,53 +2421,16 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
   ctx.restore();
 }
 
-function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
-  if (!state.playerName) return;
-  const label = state.playerName;
-  const speaking = state.playerSpeaking;
-  const cx = Math.round(state.playerX);
-
-  ctx.save();
-  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
-  const tw = Math.ceil(ctx.measureText(label).width);
-  const pillW = Math.max(36, tw + (speaking ? 16 : 12));
-  const pillH = 13;
-  const pillX = Math.max(6, Math.min(MANOR_W - pillW - 6, Math.round(cx - pillW / 2)));
-  const pillY = MANOR_FLOOR_Y + 6;
-
-  drawSteppedPill(
-    ctx,
-    pillX,
-    pillY,
-    pillW,
-    pillH,
-    speaking ? 'rgba(28, 18, 44, 0.92)' : 'rgba(15, 10, 28, 0.84)',
-    speaking ? '#fbbf24' : '#38bdf8',
-    speaking ? 'rgba(254, 240, 138, 0.75)' : 'rgba(125, 211, 252, 0.45)'
-  );
-  if (speaking) {
-    const pip = Math.sin(state.time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
-    rect(ctx, pillX + 3, pillY + 6, 2, 2, pip);
-    rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, pip);
-  }
-  ctx.fillStyle = speaking ? '#fef08a' : '#e0f2fe';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, pillX + Math.floor(pillW / 2), pillY + 7);
-  ctx.restore();
-}
-
-function drawManorAtmosphere(ctx: CanvasRenderingContext2D, state: ManorRenderState) {
+function drawManorAtmosphere(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
 
-  // Subtle ambient darkness mask for cozy atmospheric depth (never blindingly dark!)
   let darkAlpha =
     state.roomId === 'cellar'
-      ? 0.28
+      ? 0.26
       : state.roomId === 'attic' || state.roomId === 'corridor'
-        ? 0.2
-        : 0.11;
+        ? 0.19
+        : 0.1;
   if (state.stageCue === 'dawn_burst') {
     darkAlpha *= 0.15;
   }
@@ -1288,30 +2446,28 @@ function drawManorAtmosphere(ctx: CanvasRenderingContext2D, state: ManorRenderSt
       mCtx.fillRect(0, 0, MANOR_W, MANOR_H);
 
       mCtx.globalCompositeOperation = 'destination-out';
-      // Cozy visibility halo around player & speaking cast
       const py = MANOR_FLOOR_Y - 26 - state.playerHopY;
-      drawLayeredGlow(mCtx, state.playerX, py, 86, 74, 0, 0, 0, 0.9, 4);
+      drawLayeredGlow(mCtx, state.playerX, py, 88, 76, 0, 0, 0, 0.9, 4);
       for (const actor of state.storyActors) {
         drawLayeredGlow(
           mCtx,
           actor.x,
           actor.y - 26,
-          actor.isSpeaking ? 68 : 48,
-          actor.isSpeaking ? 58 : 44,
+          actor.isSpeaking ? 70 : 50,
+          actor.isSpeaking ? 60 : 46,
           0,
           0,
           0,
-          actor.isSpeaking ? 0.85 : 0.62,
+          actor.isSpeaking ? 0.86 : 0.64,
           3
         );
       }
-      // Room focal warm cutouts
       if (state.roomId === 'hall') {
-        drawLayeredGlow(mCtx, 311, 224, 110, 74, 0, 0, 0, 0.85, 3);
+        drawLayeredGlow(mCtx, 311, 224, 114, 76, 0, 0, 0, 0.86, 3);
       } else if (state.roomId === 'attic') {
-        drawLayeredGlow(mCtx, 320, 120, 112, 92, 0, 0, 0, 0.82, 3);
+        drawLayeredGlow(mCtx, 320, 120, 114, 94, 0, 0, 0, 0.84, 3);
       } else if (state.roomId === 'cellar') {
-        drawLayeredGlow(mCtx, 344, 198, 96, 82, 0, 0, 0, 0.88, 3);
+        drawLayeredGlow(mCtx, 344, 198, 98, 84, 0, 0, 0, 0.88, 3);
       }
 
       mCtx.globalCompositeOperation = 'source-over';
@@ -1319,10 +2475,11 @@ function drawManorAtmosphere(ctx: CanvasRenderingContext2D, state: ManorRenderSt
     }
   }
 
-  // Stage Cues (zero canvas blur!)
+  // Stage Cues (crisp pixel animation)
   if (state.stageCue === 'snow_gust') {
     for (let i = 0; i < 18; i++) {
-      const gx = (((i * 41 - t * 140) % (MANOR_W + 40)) + (MANOR_W + 40)) % (MANOR_W + 40) - 20;
+      const gx =
+        ((((i * 41 - t * 140) % (MANOR_W + 40)) + (MANOR_W + 40)) % (MANOR_W + 40)) - 20;
       const gy = 52 + ((i * 29 + Math.floor(t * 28)) % 190);
       ctx.fillStyle = 'rgba(224, 242, 254, 0.28)';
       ctx.fillRect(Math.round(gx), gy, 10, 1);
@@ -1362,10 +2519,9 @@ function drawManorAtmosphere(ctx: CanvasRenderingContext2D, state: ManorRenderSt
     ctx.fillStyle = `rgba(255, 212, 134, ${(effectiveDawn * 0.13).toFixed(3)})`;
     ctx.fillRect(0, 0, MANOR_W, MANOR_H);
 
-    // Floating sunrise dust sparkles
     for (let m = 0; m < 22; m++) {
       const mx = ((m * 47 + t * (8 + (m % 3) * 3)) % (MANOR_W - 40)) + 20;
-      const my = (((m * 31 - t * 6) % 230) + 230) % 230 + 50;
+      const my = ((((m * 31 - t * 6) % 230) + 230) % 230) + 50;
       const tw = 0.45 + 0.55 * Math.sin(t * 3.6 + m * 2.2);
       ctx.fillStyle = `rgba(254, 240, 138, ${(effectiveDawn * 0.85 * tw).toFixed(2)})`;
       ctx.fillRect(Math.round(mx), Math.round(my), m % 4 === 0 ? 2 : 1, m % 4 === 0 ? 2 : 1);
@@ -1373,14 +2529,17 @@ function drawManorAtmosphere(ctx: CanvasRenderingContext2D, state: ManorRenderSt
   }
 }
 
-function drawForegroundSill(ctx: CanvasRenderingContext2D) {
-  rect(ctx, 0, 318, MANOR_W, 42, '#0b0a10');
-  rect(ctx, 0, 318, MANOR_W, 3, '#2d211a');
-  rect(ctx, 0, 321, MANOR_W, 1, '#5a3d2a');
+function drawForegroundSill(ctx: CanvasRenderingContext2D): void {
+  beginHiRes(ctx);
+  hrRect(ctx, 0, HR_SILL_Y, HR_W, HR_H - HR_SILL_Y, '#0b0a10');
+  hrRect(ctx, 0, HR_SILL_Y, HR_W, 6, '#2d211a');
+  hrRect(ctx, 0, HR_SILL_Y + 6, HR_W, 2, '#694731');
+  hrRect(ctx, 0, HR_SILL_Y + 8, HR_W, 2, '#17100c');
+  endHiRes(ctx);
 }
 
 // ============================================================================
-// Main Exported Renderer Entrypoint (640x360 Logical, Scaled 2x -> 1280x720)
+// Main Exported Renderer Entrypoint (640×360 Logical, Native 1280×720 Detail)
 // ============================================================================
 
 export function renderSnowstormManorRoom(
@@ -1390,7 +2549,7 @@ export function renderSnowstormManorRoom(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  // 1. Hand-crafted Koi-Density room backdrop
+  // 1. Native 1280×720 Koi-Density room backdrop
   switch (state.roomId) {
     case 'hall':
       drawHallRoom(ctx, state);
@@ -1420,10 +2579,10 @@ export function renderSnowstormManorRoom(
     drawWalkTargetBeacon(ctx, state.walkTargetX, state.time);
   }
 
-  // 4. Clue & Suspect Beacons (automatically empty during cutscenes!)
+  // 4. Clue & Suspect Beacons (automatically empty during cutscenes)
   drawHotspotsAndBeacons(ctx, state);
 
-  // 5. Y-Sorted Cast + Player Layer (Player rendered at 1.52x to match Koi-Density cast height!)
+  // 5. Y-Sorted Unified Town-Grade 72×96 Cast + Player Layer
   const timeMs = Math.max(0, state.time * 1000);
   type DepthEnt =
     | { kind: 'actor'; y: number; order: number; actor: StoryRenderActor }
@@ -1440,7 +2599,28 @@ export function renderSnowstormManorRoom(
 
   for (const ent of entities) {
     if (ent.kind === 'actor') {
-      drawKoiActorBody(ctx, ent.actor, state.time);
+      const actor = ent.actor;
+      const spriteId = resolveManorSpriteId(actor);
+      const suspectHotspotId = `hs_talk_${actor.id}`;
+      const isHighlight =
+        state.hoveredHotspotId === suspectHotspotId ||
+        state.nearbyHotspotId === suspectHotspotId;
+      const poseOffsetY = actor.pose === 'kneel_defeat' ? 4 : 0;
+
+      drawMysteryCastSprite(
+        ctx,
+        spriteId,
+        actor.x,
+        actor.y - actor.hopOffset + poseOffsetY,
+        {
+          facing: actor.facing,
+          scale: 1.5,
+          timeMs,
+          speaking: Boolean(actor.isSpeaking),
+          highlight: isHighlight,
+          bobPhase: ent.order * 1.13,
+        }
+      );
     } else {
       if (state.playerSpeaking) {
         const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
@@ -1489,13 +2669,15 @@ export function renderSnowstormManorRoom(
       );
       ctx.restore();
 
-      // Tiny warm brass detective lantern in darker rooms (attic / corridor / cellar)
+      // Warm brass detective lantern in darker rooms (attic / corridor / cellar)
       if (state.roomId === 'attic' || state.roomId === 'cellar' || state.roomId === 'corridor') {
         const dir = state.facing === 'right' ? 1 : -1;
         const lx = Math.round(state.playerX + dir * Math.round(9 * playerScale));
         const ly = Math.round(MANOR_FLOOR_Y - state.playerHopY - Math.round(22 * playerScale));
-        bevelRect(ctx, lx - 3, ly - 3, 6, 8, '#b88d42', '#1c1208');
-        rect(ctx, lx - 1, ly - 1, 3, 4, '#fef08a');
+        rect(ctx, lx - 3, ly - 3, 6, 8, '#1c1208');
+        rect(ctx, lx - 2, ly - 2, 4, 6, '#b88d42');
+        rect(ctx, lx - 1, ly - 1, 2, 4, '#fef08a');
+        px(ctx, lx, ly, '#ffffff');
         drawLayeredGlow(ctx, lx, ly + 1, 24, 20, 251, 191, 36, 0.24, 3);
       }
     }
@@ -1507,11 +2689,13 @@ export function renderSnowstormManorRoom(
   // 7. Foreground Architectural Sill
   drawForegroundSill(ctx);
 
-  // 8. Top Unobstructed Emote Bubbles & Crisp Nameplates
+  // 8. Top Unobstructed Emote Bubbles & Compact Anti-Overlap Nameplates
   for (const actor of state.storyActors) {
-    drawKoiActorOverlay(ctx, actor, state.time);
+    if (actor.emote && actor.emote !== 'none') {
+      drawActorEmoteBubble(ctx, actor.x, actor.y - actor.hopOffset - 78, actor.emote, state.time);
+    }
   }
-  drawPlayerNameplate(ctx, state);
+  drawCompactNameTags(ctx, state);
 
   ctx.restore();
 }

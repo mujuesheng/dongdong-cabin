@@ -467,20 +467,27 @@ export function WorldMapModal({
   // Always reset to smallest level (current town's interior, or towns map when inside a story landmark/aurora) whenever opened!
   useEffect(() => {
     if (!open) return;
+    const isCountryLevelZone =
+      currentZone === 'maple_town' ||
+      currentZone === 'maple_parade' ||
+      currentZone === 'coral_island' ||
+      currentZone === 'ghost_ship';
     const isTownsLevelZone =
       currentZone === 'school' ||
       currentZone === 'school_interior' ||
       currentZone === 'zhaosheng' ||
       currentZone === 'zhaosheng_interior' ||
       currentZone === 'fortress' ||
+      currentZone === 'fortress_interior' ||
       currentZone === 'aurora' ||
-      currentZone === 'snowstorm_manor';
+      currentZone === 'snowstorm_manor' ||
+      currentZone === 'midnight_zoo';
     const isSeasideZone =
       currentZone === 'seaside' ||
       currentZone === 'seaside_cafe' ||
       currentZone === 'lighthouse_interior' ||
       currentZone === 'lighthouse_mystery';
-    setMapLevel(isTownsLevelZone ? 'towns' : 'town_interior');
+    setMapLevel(isCountryLevelZone ? 'country' : isTownsLevelZone ? 'towns' : 'town_interior');
     setSelectedTown(isSeasideZone ? 'seaside' : 'dongdong');
     setInspectedNode(null);
     setHoveredZone(null);
@@ -1069,11 +1076,76 @@ export function WorldMapModal({
           <circle cx="614" cy="382" r="10" fill="#fb7185" opacity="0.72" />
         </g>
 
-        {/* ================= TRANS-CONTINENTAL SEA & FUTURE RAIL ROUTES ================= */}
+        {/* ================= FEDERATION TRANS-CONTINENTAL RAILWAY NETWORK (ALL 4 PROVINCES CONNECTED!) ================= */}
         <g fill="none" strokeLinecap="round">
-          <path d="M 380 236 Q 290 198 242 152" stroke="#fef08a" strokeWidth="2.4" strokeDasharray="6 6" opacity="0.72" />
-          <path d="M 480 242 Q 584 204 652 154" stroke="#fef08a" strokeWidth="2.4" strokeDasharray="6 6" opacity="0.72" />
-          <path d="M 508 308 Q 582 342 652 346" stroke="#bae6fd" strokeWidth="2.4" strokeDasharray="5 6" opacity="0.78" />
+          {/* 1. 北境极光快线：星绒海湾省 ↔ 极光雪峰省 */}
+          <path id="cmRailAurora" d="M 380 236 Q 290 198 222 134" stroke="#334155" strokeWidth="8.5" opacity="0.9" />
+          <path d="M 380 236 Q 290 198 222 134" stroke="#78350f" strokeWidth="5.5" strokeDasharray="3 5" opacity="0.95" />
+          <path d="M 380 236 Q 290 198 222 134" stroke="#bae6fd" strokeWidth="2.2" />
+
+          {/* 2. 赤枫高原干线：星绒海湾省 ↔ 赤枫高原省 */}
+          <path id="cmRailMaple" d="M 462 246 Q 574 202 666 138" stroke="#451a03" strokeWidth="8.5" opacity="0.9" />
+          <path d="M 462 246 Q 574 202 666 138" stroke="#92400e" strokeWidth="5.5" strokeDasharray="3 5" opacity="0.95" />
+          <path d="M 462 246 Q 574 202 666 138" stroke="#fed7aa" strokeWidth="2.2" />
+
+          {/* 3. 珊瑚跨海铁道桥与渡轮线：星绒海湾省 ↔ 珊瑚群岛省 */}
+          <path id="cmRailCoral" d="M 498 300 Q 584 338 666 334" stroke="#0e7490" strokeWidth="8.5" opacity="0.88" />
+          <path d="M 498 300 Q 584 338 666 334" stroke="#164e63" strokeWidth="5.5" strokeDasharray="3 5" opacity="0.95" />
+          <path d="M 498 300 Q 584 338 666 334" stroke="#67e8f9" strokeWidth="2.2" />
+
+          {/* 4. 环北雪枫观光支线：极光雪峰省 ↔ 赤枫高原省 */}
+          <path d="M 284 108 Q 450 72 612 106" stroke="#334155" strokeWidth="5.5" opacity="0.65" />
+          <path d="M 284 108 Q 450 72 612 106" stroke="#fef3c7" strokeWidth="1.8" strokeDasharray="5 6" opacity="0.8" />
+        </g>
+
+        {/* Live Animated Miniature Trains gliding across the Federation Railway Lines! */}
+        <g pointerEvents="none">
+          {/* Train 1: Aurora Snow Express */}
+          <g>
+            <rect x="-10" y="-3.5" width="20" height="7" rx="2" fill="#0284c7" stroke="#e0f2fe" strokeWidth="1.1" />
+            <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+            <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+            <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#bae6fd" />
+            <animateMotion dur="7.2s" repeatCount="indefinite" rotate="auto">
+              <mpath href="#cmRailAurora" />
+            </animateMotion>
+          </g>
+          {/* Train 2: Maple Highland Express */}
+          <g>
+            <rect x="-10" y="-3.5" width="20" height="7" rx="2" fill="#dc2626" stroke="#fef08a" strokeWidth="1.1" />
+            <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+            <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+            <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#fed7aa" />
+            <animateMotion dur="8.0s" repeatCount="indefinite" rotate="auto">
+              <mpath href="#cmRailMaple" />
+            </animateMotion>
+          </g>
+          {/* Train 3: Coral Sea-Rail Express */}
+          <g>
+            <rect x="-10" y="-3.5" width="20" height="7" rx="2" fill={railwayPurified ? '#6d28d9' : '#0d9488'} stroke="#fde047" strokeWidth="1.1" />
+            <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+            <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+            <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#67e8f9" />
+            <animateMotion dur="7.6s" repeatCount="indefinite" rotate="auto">
+              <mpath href="#cmRailCoral" />
+            </animateMotion>
+          </g>
+        </g>
+
+        {/* Crisp Railway Line Route Badges */}
+        <g pointerEvents="none" fontSize="8.2" fontWeight="900">
+          <g transform="translate(292, 194)">
+            <rect x="-36" y="-8" width="72" height="15" rx="5" fill="#0f172a" stroke="#7dd3fc" strokeWidth="1" opacity="0.92" />
+            <text x="0" y="2.6" textAnchor="middle" fill="#e0f2fe">🚆 极光雪线</text>
+          </g>
+          <g transform="translate(570, 198)">
+            <rect x="-36" y="-8" width="72" height="15" rx="5" fill="#431407" stroke="#fdba74" strokeWidth="1" opacity="0.92" />
+            <text x="0" y="2.6" textAnchor="middle" fill="#ffedd5">🚆 赤枫干线</text>
+          </g>
+          <g transform="translate(580, 336)">
+            <rect x="-40" y="-8" width="80" height="15" rx="5" fill="#083344" stroke="#67e8f9" strokeWidth="1" opacity="0.92" />
+            <text x="0" y="2.6" textAnchor="middle" fill="#cffafe">🚆 珊瑚海铁线</text>
+          </g>
         </g>
 
         {/* Drifting Painted Clouds */}
@@ -1709,16 +1781,66 @@ export function WorldMapModal({
         ))}
 
         {/* ================= RAILWAY TRACKS + LIVE ANIMATED MINIATURE TRAIN ================= */}
-        {/* Active branch lines connecting Dongdong Town to all 3 Story Landmarks! */}
-        <g fill="none" strokeLinecap="round" opacity="0.82">
-          <path d="M 254 204 Q 214 158 176 112" stroke="#475569" strokeWidth="5" />
-          <path d="M 254 204 Q 214 158 176 112" stroke="#e2e8f0" strokeWidth="1.8" strokeDasharray="5 5" />
-          <path d="M 248 242 Q 210 302 180 356" stroke="#92400e" strokeWidth="5" />
-          <path d="M 248 242 Q 210 302 180 356" stroke="#fde68a" strokeWidth="1.8" strokeDasharray="5 5" />
-          <path d="M 294 202 Q 388 128 486 96" stroke="#4c1d95" strokeWidth="5" />
-          <path d="M 294 202 Q 388 128 486 96" stroke="#fbbf24" strokeWidth="1.8" strokeDasharray="5 5" />
-          <path d="M 518 102 Q 608 134 674 188" stroke="#4c1d95" strokeWidth="4.5" opacity="0.78" />
-          <path d="M 518 102 Q 608 134 674 188" stroke="#fde047" strokeWidth="1.6" strokeDasharray="5 5" />
+        {/* Active branch lines connecting Dongdong Town to all 3 Story Landmarks + Northern Snow Express! */}
+        <g fill="none" strokeLinecap="round" opacity="0.9">
+          {/* Dongdong <-> Fortress */}
+          <path d="M 254 204 Q 214 158 176 112" stroke="#475569" strokeWidth="5.5" />
+          <path d="M 254 204 Q 214 158 176 112" stroke="#e2e8f0" strokeWidth="1.8" strokeDasharray="4 5" />
+          {/* Dongdong <-> Aurora Pine Snow Town (Northern Snow Express Railway!) */}
+          <path id="townsAuroraRail" d="M 272 198 Q 308 144 342 94" stroke="#1e3a5f" strokeWidth="7" />
+          <path d="M 272 198 Q 308 144 342 94" stroke="#78350f" strokeWidth="4.4" strokeDasharray="3 5" />
+          <path d="M 272 198 Q 308 144 342 94" stroke="#bae6fd" strokeWidth="2" />
+          {/* Dongdong <-> School */}
+          <path d="M 248 242 Q 210 302 180 356" stroke="#92400e" strokeWidth="5.5" />
+          <path d="M 248 242 Q 210 302 180 356" stroke="#fde68a" strokeWidth="1.8" strokeDasharray="4 5" />
+          {/* Dongdong <-> Zhaosheng Tower */}
+          <path d="M 294 202 Q 388 128 486 96" stroke="#4c1d95" strokeWidth="5.5" />
+          <path d="M 294 202 Q 388 128 486 96" stroke="#fbbf24" strokeWidth="1.8" strokeDasharray="4 5" />
+          {/* Zhaosheng <-> Seaside */}
+          <path d="M 518 102 Q 608 134 674 188" stroke="#4c1d95" strokeWidth="5" opacity="0.82" />
+          <path d="M 518 102 Q 608 134 674 188" stroke="#fde047" strokeWidth="1.6" strokeDasharray="4 5" />
+          {/* Inter-Provincial Trunk Lines exiting East/Northeast toward Maple Town & Coral Island */}
+          <path d="M 508 86 Q 660 54 832 48" stroke="#7c2d12" strokeWidth="6.5" opacity="0.88" />
+          <path d="M 508 86 Q 660 54 832 48" stroke="#fed7aa" strokeWidth="2" strokeDasharray="5 5" />
+          <path d="M 702 222 Q 778 274 836 318" stroke="#0e7490" strokeWidth="6.5" opacity="0.88" />
+          <path d="M 702 222 Q 778 274 836 318" stroke="#67e8f9" strokeWidth="2" strokeDasharray="5 5" />
+        </g>
+
+        {/* Live Animated Snow Express Train on the Dongdong <-> Aurora Snow Line! */}
+        <g pointerEvents="none">
+          <rect x="-9" y="-3.2" width="18" height="6.4" rx="2" fill="#0284c7" stroke="#e0f2fe" strokeWidth="1" />
+          <rect x="-6" y="-1.4" width="3.5" height="2.2" fill="#fef08a" />
+          <rect x="-0.5" y="-1.4" width="3.5" height="2.2" fill="#fef08a" />
+          <rect x="4.5" y="-1.4" width="3" height="2.2" fill="#bae6fd" />
+          <animateMotion dur="6.4s" repeatCount="indefinite" rotate="auto">
+            <mpath href="#townsAuroraRail" />
+          </animateMotion>
+        </g>
+
+        {/* Clickable Inter-Provincial Railway Signposts on Lv.1 Map */}
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="乘赤枫干线前往赤枫古镇"
+          transform="translate(806, 48)"
+          onClick={() => handleGo('maple_town')}
+        >
+          <rect x="-74" y="-13" width="148" height="26" rx="8" fill="#7c2d12" stroke="#fdba74" strokeWidth="1.6" />
+          <text x="0" y="3.5" textAnchor="middle" fontSize="10" fontWeight="900" fill="#ffedd5">
+            🚆 赤枫干线 → 🍁古镇
+          </text>
+        </g>
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="乘珊瑚海铁联运前往珊瑚珍珠岛"
+          transform="translate(806, 326)"
+          onClick={() => handleGo('coral_island')}
+        >
+          <rect x="-74" y="-13" width="148" height="26" rx="8" fill="#0e7490" stroke="#67e8f9" strokeWidth="1.6" />
+          <text x="0" y="3.5" textAnchor="middle" fontSize="10" fontWeight="900" fill="#ecfeff">
+            🚆 海铁联运 → 🏝️珊瑚岛
+          </text>
         </g>
 
         {/* Active Scenic Coastal Main Line: Dongdong -> Seaside */}

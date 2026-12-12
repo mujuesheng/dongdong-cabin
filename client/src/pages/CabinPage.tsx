@@ -234,12 +234,16 @@ export function CabinPage() {
   const { settings } = useApp();
   const [zone, setZone] = useState<WorldZone>('yard');
   const previousZoneRef = useRef<WorldZone>('yard');
+  const lastZoneRef = useRef<WorldZone>('yard');
   const [skyMode, setSkyMode] = useState<SkyMode>('day');
 
   const navigateToZone = (next: WorldZone) => {
     setZone((cur) => {
-      if (cur !== 'dorm' && cur !== 'dungeon' && cur !== 'train' && cur !== next) {
-        previousZoneRef.current = cur;
+      if (cur !== next) {
+        lastZoneRef.current = cur;
+        if (cur !== 'dorm' && cur !== 'dungeon' && cur !== 'train') {
+          previousZoneRef.current = cur;
+        }
       }
       return next;
     });
@@ -774,6 +778,10 @@ export function CabinPage() {
               skyMode={skyMode}
               character={character}
               pet={pet}
+              playArrivalCutscene={
+                lastZoneRef.current === 'station' || lastZoneRef.current === 'train'
+              }
+              spawnFromZone={lastZoneRef.current}
               onCycleSky={handleCycleSky}
               onChangeZone={navigateToZone}
               onOpenMap={() => setMapOpen(true)}

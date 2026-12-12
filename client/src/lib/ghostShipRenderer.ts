@@ -1,23 +1,26 @@
 /**
- * 《星潮幽灵船 · 珍珠罗盘航海录》 Crisp 640x360 Pixel Canvas Renderer
- * Strictly zero canvas blur filters — all cyan starlight sails, swaying brass
- * gimbal lanterns, rotating astrolabes, bioluminescent barnacles, underwater
- * glass-hull coral reefs, and golden sunrise rays are composed with crisp
- * integer pixel art, stepped bevels, layered translucent shapes, and offscreen
- * moonlight masks.
+ * 《星潮幽灵船 · 珍珠罗盘航海录》 Native 1280×720 Koi-Density Pixel Canvas Renderer
+ *
+ * Logical resolution: 640×360 (rendered at 2× native 1280×720 crisp integer pixel art
+ * via `beginHiRes(ctx)` -> `ctx.scale(0.5, 0.5)` matching Dongdong Town).
+ * - Authentic Bayer 4×4 dithered skies & abyssal underwater gradients
+ * - Sculpted 5-tone hue-shifted pixel props, timber planks, brass astrolabes & coral gardens
+ * - Unified town-grade 72×96 Furry NPC sprites via `drawMysteryCastSprite`
+ * - Strictly crisp integer pixel fills (zero blur filters, zero hollow rect strokes)
  */
 
 import type { CharacterConfig } from './character';
 import {
-  bevelRect,
   drawWorldCharacter,
   hash2d,
-  px,
-  rect,
+  hexToRgb,
   shadeHex,
 } from './pixelRenderer';
-import { drawKoiActorOverlay } from './storyTheaterActors';
-import type { StoryActorPose, StoryEmoteId, StoryRenderActor } from './storyTheaterTypes';
+import {
+  drawMysteryCastSprite,
+  type MysteryCastSpriteId,
+} from './mysteryCastSprites';
+import type { StoryActorPose, StoryEmoteId } from './storyTheaterTypes';
 import type {
   GhostShipActorSpecies,
   GhostShipDeckId,
@@ -28,6 +31,8 @@ export const SHIP_W = 640;
 export const SHIP_H = 360;
 export const SHIP_FLOOR_Y = 278;
 
+const HIRES_W = 1280;
+const HIRES_H = 720;
 const OUTLINE = '#0e0c1d';
 
 export interface GhostShipRenderActor {
@@ -90,7 +95,18 @@ export interface GhostShipRenderState {
   dawnProgress: number; // 0..1
 }
 
-// Cached offscreen moonlight mask canvas (640x360, zero per-frame allocation)
+const SPECIES_TO_CAST_SPRITE: Record<GhostShipActorSpecies, MysteryCastSpriteId> = {
+  orca_captain: 'orca_captain',
+  red_fox_mate: 'redfox_mate',
+  snowy_owl_navigator: 'snowowl_nav',
+  brown_bear_bosun: 'bear_bosun',
+  silver_seal_spirit: 'seal_spirit',
+};
+
+// ============================================================================
+// Offscreen Caches (Moonlight Mask + Bayer 4×4 Dither Pattern Tiles)
+// ============================================================================
+
 let cachedShipMask: HTMLCanvasElement | null = null;
 function getShipMaskCanvas(): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
@@ -102,92 +118,321 @@ function getShipMaskCanvas(): HTMLCanvasElement | null {
   return cachedShipMask;
 }
 
+const BAYER4: readonly (readonly number[])[] = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+const bayerPatternCache = new Map<string, CanvasPattern | null>();
+
+function getBayerPattern(
+  ctx: CanvasRenderingContext2D,
+  color: string,
+  level: number // 1..15
+): CanvasPattern | null {
+  if (typeof document === 'undefined') return null;
+  const lv = Math.max(1, Math.min(15, Math.round(level)));
+  const key = `${color}_${lv}`;
+  if (bayerPatternCache.has(key)) return bayerPatternCache.get(key) ?? null;
+
+  // 8×8 native pixel tile (2×2 super-crisp Koi-density dither grain in 1280×720)
+  const tile = document.createElement('canvas');
+  tile.width = 8;
+  tile.height = 8;
+  const tCtx = tile.getContext('2d');
+  if (!tCtx) return null;
+  tCtx.fillStyle = color;
+  for (let by = 0; by < 4; by++) {
+    for (let bx = 0; bx < 4; bx++) {
+      if (BAYER4[by]![bx]! < lv) {
+        tCtx.fillRect(bx * 2, by * 2, 2, 2);
+      }
+    }
+  }
+  const pat = ctx.createPattern(tile, 'repeat');
+  if (bayerPatternCache.size > 240) {
+    bayerPatternCache.clear();
+  }
+  bayerPatternCache.set(key, pat);
+  return pat;
+}
+
 // ============================================================================
-// Crisp Micro-Pixel Primitives (Zero Blur)
+// Native 1280×720 Koi-Density Pixel Primitives & 5-Tone Color Ramps
 // ============================================================================
+
+interface ColorRamp {
+  hi2: string;
+  hi: string;
+  base: string;
+  sh: string;
+  sh2: string;
+}
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
 }
 
 function lerpNum(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function lerpRgb(
-  c1: [number, number, number],
-  c2: [number, number, number],
+function rgbToHex(r: number, g: number, b: number): string {
+  const cl = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return `#${cl(r).toString(16).padStart(2, '0')}${cl(g).toString(16).padStart(2, '0')}${cl(b).toString(16).padStart(2, '0')}`;
+}
+
+function lerpHexRgb(
+  c1: readonly [number, number, number],
+  c2: readonly [number, number, number],
   t: number
 ): string {
   const k = clamp01(t);
-  return `rgb(${Math.round(lerpNum(c1[0], c2[0], k))},${Math.round(
-    lerpNum(c1[1], c2[1], k)
-  )},${Math.round(lerpNum(c1[2], c2[2], k))})`;
+  return rgbToHex(
+    lerpNum(c1[0], c2[0], k),
+    lerpNum(c1[1], c2[1], k),
+    lerpNum(c1[2], c2[2], k)
+  );
 }
 
-function drawLayeredGlow(
+function makeRamp(hex: string): ColorRamp {
+  const [r, g, b] = hexToRgb(hex);
+  const lift = (f: number, warm: number) =>
+    rgbToHex(
+      r + (255 - r) * f + warm,
+      g + (255 - g) * f + warm * 0.4,
+      b + (255 - b) * (f * 0.88)
+    );
+  const drop = (f: number, cool: number) =>
+    rgbToHex(
+      r * (1 - f) - cool * 0.5,
+      g * (1 - f) - cool * 0.2,
+      b * (1 - f) + cool * 0.7
+    );
+  return {
+    hi2: lift(0.42, 6),
+    hi: lift(0.22, 4),
+    base: hex,
+    sh: drop(0.22, 7),
+    sh2: drop(0.42, 11),
+  };
+}
+
+function beginHiRes(ctx: CanvasRenderingContext2D): void {
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  ctx.imageSmoothingEnabled = false;
+}
+
+function endHiRes(ctx: CanvasRenderingContext2D): void {
+  ctx.restore();
+}
+
+function px(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+}
+
+function rect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string
+): void {
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  if (rw <= 0 || rh <= 0) return;
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), rw, rh);
+}
+
+function fillPixelEllipse(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   rx: number,
   ry: number,
-  r: number,
-  g: number,
-  b: number,
-  maxAlpha: number,
-  steps = 4
-) {
-  for (let i = steps; i >= 1; i--) {
-    const frac = i / steps;
-    const alpha = (maxAlpha / steps) * (1.25 - frac * 0.55);
-    ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
-    ctx.beginPath();
-    ctx.ellipse(
-      Math.round(cx),
-      Math.round(cy),
-      Math.max(1, Math.round(rx * frac)),
-      Math.max(1, Math.round(ry * frac)),
-      0,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
+  color: string
+): void {
+  if (rx <= 0 || ry <= 0) return;
+  ctx.fillStyle = color;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const irx = Math.round(rx);
+  const iry = Math.round(ry);
+  const ry2 = iry * iry + 0.35;
+  for (let dy = -iry; dy <= iry; dy++) {
+    const t = 1 - (dy * dy) / ry2;
+    if (t <= 0) continue;
+    const span = Math.round(irx * Math.sqrt(t));
+    if (span > 0) {
+      ctx.fillRect(icx - span, icy + dy, span * 2, 1);
+    }
   }
 }
 
-function drawLightCone(
+function drawPixelEllipseRing(
   ctx: CanvasRenderingContext2D,
-  topX: number,
-  topY: number,
-  topW: number,
-  botW: number,
-  height: number,
-  r: number,
-  g: number,
-  b: number,
-  maxAlpha: number,
-  slantX = 0
-) {
-  const layers = [
-    { scale: 1.0, alpha: maxAlpha * 0.24 },
-    { scale: 0.72, alpha: maxAlpha * 0.34 },
-    { scale: 0.45, alpha: maxAlpha * 0.46 },
-  ];
-  for (const l of layers) {
-    const tw = (topW * l.scale) / 2;
-    const bw = (botW * l.scale) / 2;
-    ctx.fillStyle = `rgba(${r},${g},${b},${l.alpha.toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(Math.round(topX - tw), Math.round(topY));
-    ctx.lineTo(Math.round(topX + tw), Math.round(topY));
-    ctx.lineTo(Math.round(topX + slantX + bw), Math.round(topY + height));
-    ctx.lineTo(Math.round(topX + slantX - bw), Math.round(topY + height));
-    ctx.closePath();
-    ctx.fill();
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  thickness: number,
+  color: string
+): void {
+  if (rx <= 0 || ry <= 0) return;
+  ctx.fillStyle = color;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const irx = Math.round(rx);
+  const iry = Math.round(ry);
+  const innerRx = Math.max(0, irx - thickness);
+  const innerRy = Math.max(0, iry - thickness);
+  for (let dy = -iry; dy <= iry; dy++) {
+    const outerT = 1 - (dy * dy) / (iry * iry + 0.35);
+    if (outerT <= 0) continue;
+    const oSpan = Math.round(irx * Math.sqrt(outerT));
+    if (oSpan <= 0) continue;
+    const innerT = innerRy > 0 ? 1 - (dy * dy) / (innerRy * innerRy + 0.35) : -1;
+    if (innerT <= 0 || innerRx <= 0) {
+      ctx.fillRect(icx - oSpan, icy + dy, oSpan * 2, 1);
+    } else {
+      const iSpan = Math.round(innerRx * Math.sqrt(innerT));
+      const sideW = Math.max(1, oSpan - iSpan);
+      ctx.fillRect(icx - oSpan, icy + dy, sideW, 1);
+      ctx.fillRect(icx + iSpan, icy + dy, sideW, 1);
+    }
+  }
+}
+
+function drawPixelLine(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  color: string,
+  thickness = 2
+): void {
+  let ix0 = Math.round(x0);
+  let iy0 = Math.round(y0);
+  const ix1 = Math.round(x1);
+  const iy1 = Math.round(y1);
+  const dx = Math.abs(ix1 - ix0);
+  const dy = Math.abs(iy1 - iy0);
+  const sx = ix0 < ix1 ? 1 : -1;
+  const sy = iy0 < iy1 ? 1 : -1;
+  let err = dx - dy;
+  const half = Math.floor(thickness / 2);
+  ctx.fillStyle = color;
+  for (let steps = 0; steps < 2400; steps++) {
+    ctx.fillRect(ix0 - half, iy0 - half, thickness, thickness);
+    if (ix0 === ix1 && iy0 === iy1) break;
+    const e2 = err * 2;
+    if (e2 > -dy) {
+      err -= dy;
+      ix0 += sx;
+    }
+    if (e2 < dx) {
+      err += dx;
+      iy0 += sy;
+    }
+  }
+}
+
+function drawPixelQuadCurve(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  cx: number,
+  cy: number,
+  x1: number,
+  y1: number,
+  color: string,
+  thickness = 2,
+  steps = 16
+): void {
+  let px0 = x0;
+  let py0 = y0;
+  for (let i = 1; i <= steps; i++) {
+    const u = i / steps;
+    const inv = 1 - u;
+    const nx = inv * inv * x0 + 2 * inv * u * cx + u * u * x1;
+    const ny = inv * inv * y0 + 2 * inv * u * cy + u * u * y1;
+    drawPixelLine(ctx, px0, py0, nx, ny, color, thickness);
+    px0 = nx;
+    py0 = ny;
+  }
+}
+
+function fillPixelPolygon(
+  ctx: CanvasRenderingContext2D,
+  pts: readonly (readonly [number, number])[],
+  color: string
+): void {
+  if (pts.length < 3) return;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [, y] of pts) {
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const yStart = Math.floor(minY);
+  const yEnd = Math.ceil(maxY);
+  ctx.fillStyle = color;
+  const xs: number[] = [];
+  for (let y = yStart; y <= yEnd; y++) {
+    xs.length = 0;
+    const sy = y + 0.5;
+    for (let i = 0; i < pts.length; i++) {
+      const [x1, y1] = pts[i]!;
+      const [x2, y2] = pts[(i + 1) % pts.length]!;
+      if ((y1 <= sy && y2 > sy) || (y2 <= sy && y1 > sy)) {
+        xs.push(x1 + ((sy - y1) / (y2 - y1)) * (x2 - x1));
+      }
+    }
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      const lx = Math.round(xs[i]!);
+      const rx = Math.round(xs[i + 1]!);
+      if (rx > lx) {
+        ctx.fillRect(lx, y, rx - lx, 1);
+      }
+    }
+  }
+}
+
+function drawBevelPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  base: string,
+  outline = '#150c08',
+  border = 2
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  const hi = shadeHex(base, 0.22);
+  const sh = shadeHex(base, -0.26);
+  ctx.fillStyle = outline;
+  ctx.fillRect(rx, ry, rw, rh);
+  if (rw > border * 2 && rh > border * 2) {
+    ctx.fillStyle = base;
+    ctx.fillRect(rx + border, ry + border, rw - border * 2, rh - border * 2);
+    ctx.fillStyle = hi;
+    ctx.fillRect(rx + border, ry + border, rw - border * 2, 2);
+    ctx.fillRect(rx + border, ry + border, 2, Math.max(1, rh - border * 2 - 2));
+    ctx.fillStyle = sh;
+    ctx.fillRect(rx + border, ry + rh - border - 2, rw - border * 2, 2);
+    ctx.fillRect(rx + rw - border - 2, ry + border + 2, 2, Math.max(1, rh - border * 2 - 2));
   }
 }
 
@@ -200,7 +445,7 @@ function drawSteppedPill(
   bg: string,
   border: string,
   topHighlight?: string
-) {
+): void {
   const rx = Math.round(x);
   const ry = Math.round(y);
   const rw = Math.round(w);
@@ -216,1187 +461,1935 @@ function drawSteppedPill(
   }
 }
 
-function outlinedRect(
+function drawLayeredGlow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  r: number,
+  g: number,
+  b: number,
+  maxAlpha: number,
+  steps = 4
+): void {
+  for (let i = steps; i >= 1; i--) {
+    const frac = i / steps;
+    const alpha = (maxAlpha / steps) * (1.28 - frac * 0.56);
+    fillPixelEllipse(
+      ctx,
+      cx,
+      cy,
+      Math.max(2, Math.round(rx * frac)),
+      Math.max(2, Math.round(ry * frac)),
+      `rgba(${r},${g},${b},${alpha.toFixed(3)})`
+    );
+  }
+}
+
+function drawLightCone(
+  ctx: CanvasRenderingContext2D,
+  topX: number,
+  topY: number,
+  topW: number,
+  botW: number,
+  height: number,
+  r: number,
+  g: number,
+  b: number,
+  maxAlpha: number,
+  slantX = 0
+): void {
+  const layers = [
+    { scale: 1.0, alpha: maxAlpha * 0.24 },
+    { scale: 0.72, alpha: maxAlpha * 0.34 },
+    { scale: 0.44, alpha: maxAlpha * 0.46 },
+  ];
+  for (const l of layers) {
+    const tw = (topW * l.scale) / 2;
+    const bw = (botW * l.scale) / 2;
+    fillPixelPolygon(
+      ctx,
+      [
+        [topX - tw, topY],
+        [topX + tw, topY],
+        [topX + slantX + bw, topY + height],
+        [topX + slantX - bw, topY + height],
+      ],
+      `rgba(${r},${g},${b},${l.alpha.toFixed(3)})`
+    );
+  }
+}
+
+function drawPixelSparkleHiRes(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string
+): void {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  const ir = Math.max(2, Math.round(r));
+  rect(ctx, x - ir, y - 1, ir * 2 + 1, 2, color);
+  rect(ctx, x - 1, y - ir, 2, ir * 2 + 1, color);
+  rect(ctx, x - 1, y - 1, 2, 2, '#ffffff');
+}
+
+/**
+ * Authentic Bayer 4×4 Dithered Vertical Gradient Band (1280×720 Native Pixel Art)
+ */
+function drawBayerGradient(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  fill: string,
-  outline = OUTLINE,
-  highlight?: string
-) {
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  const rw = Math.round(w);
-  const rh = Math.round(h);
-  ctx.fillStyle = outline;
-  ctx.fillRect(rx - 1, ry - 1, rw + 2, rh + 2);
-  ctx.fillStyle = fill;
-  ctx.fillRect(rx, ry, rw, rh);
-  if (highlight && rh >= 3 && rw >= 3) {
-    ctx.fillStyle = highlight;
-    ctx.fillRect(rx, ry, rw, 1);
+  stops: readonly string[]
+): void {
+  if (stops.length === 0) return;
+  if (stops.length === 1) {
+    rect(ctx, x, y, w, h, stops[0]!);
+    return;
+  }
+  const segCount = stops.length - 1;
+  const segH = h / segCount;
+  for (let i = 0; i < segCount; i++) {
+    const y0 = Math.round(y + i * segH);
+    const y1 = Math.round(y + (i + 1) * segH);
+    const sh = Math.max(1, y1 - y0);
+    const cTop = stops[i]!;
+    const cBot = stops[i + 1]!;
+    rect(ctx, x, y0, w, sh, cTop);
+
+    // 3-step Bayer 4×4 dither seam across lower 48% of each band
+    const ditherZone = Math.min(sh, Math.max(8, Math.round(sh * 0.54)));
+    const s1 = Math.max(2, Math.round(ditherZone / 3));
+    const syStart = y1 - ditherZone;
+    const levels = [4, 8, 12];
+    for (let k = 0; k < 3; k++) {
+      const py = syStart + k * s1;
+      const ph = k === 2 ? y1 - py : s1;
+      if (ph <= 0) continue;
+      const pat = getBayerPattern(ctx, cBot, levels[k]!);
+      if (pat) {
+        ctx.fillStyle = pat;
+        ctx.fillRect(Math.round(x), py, Math.round(w), ph);
+      }
+    }
   }
 }
 
-function roundedPixelRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  fill: string,
-  outline = OUTLINE,
-  highlight?: string,
-  shade?: string
-) {
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  const rw = Math.round(w);
-  const rh = Math.round(h);
-  ctx.fillStyle = outline;
-  ctx.fillRect(rx, ry - 1, rw, rh + 2);
-  ctx.fillRect(rx - 1, ry, rw + 2, rh);
-  ctx.fillStyle = fill;
-  ctx.fillRect(rx, ry, rw, rh);
-  if (highlight && rw >= 4 && rh >= 4) {
-    ctx.fillStyle = highlight;
-    ctx.fillRect(rx + 1, ry, rw - 2, 1);
-  }
-  if (shade && rw >= 4 && rh >= 5) {
-    ctx.fillStyle = shade;
-    ctx.fillRect(rx + 1, ry + rh - 2, rw - 2, 2);
-  }
-}
-
-function drawOakDeckPlanks(
+/**
+ * Native 1280×720 Weathered Oak Deck Planks with Caulk Seams, Grain & Brass Nails
+ */
+function drawOakDeckPlanksHiRes(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
   base: string,
-  plankW = 46,
-  plankH = 12
-) {
-  const seam = shadeHex(base, -0.38);
-  const hi = shadeHex(base, 0.14);
-  const sh = shadeHex(base, -0.15);
+  plankW = 96,
+  plankH = 24,
+  seed = 19
+): void {
+  const ramp = makeRamp(base);
+  const seam = '#120b07';
+  const grainDark = shadeHex(base, -0.18);
+  const grainLight = shadeHex(base, 0.14);
   rect(ctx, x, y, w, h, seam);
+
   let row = 0;
   for (let py = y; py < y + h; py += plankH) {
-    const offset = (row % 2) * Math.floor(plankW / 2);
+    const offset = (row % 2) * Math.floor(plankW / 2) + ((row * 17) % 24);
     for (let px0 = x - offset; px0 < x + w; px0 += plankW) {
-      const bx = Math.max(x, px0 + 1);
-      const bxEnd = Math.min(x + w, px0 + plankW - 1);
-      const byEnd = Math.min(y + h, py + plankH - 1);
+      const bx = Math.max(x, px0 + 2);
+      const bxEnd = Math.min(x + w, px0 + plankW - 2);
+      const byEnd = Math.min(y + h, py + plankH - 2);
       const rw = bxEnd - bx;
-      const rh = byEnd - (py + 1);
-      if (rw <= 1 || rh <= 1) continue;
-      const v = hash2d(px0 + 31, py * 7);
-      const col = v > 0.66 ? hi : v < 0.28 ? sh : base;
-      rect(ctx, bx, py + 1, rw, rh, col);
-      rect(ctx, bx, py + 1, rw, 1, shadeHex(col, 0.12));
-      // Brass deck nails
-      if (rw > 10 && rh > 4) {
-        px(ctx, bx + 2, py + 4, seam);
-        px(ctx, bx + rw - 3, py + 4, seam);
+      const rh = byEnd - (py + 2);
+      if (rw <= 2 || rh <= 2) continue;
+
+      const v = hash2d(px0 + seed * 13, py * 7 + row);
+      const col = v > 0.72 ? ramp.hi : v < 0.26 ? ramp.sh : ramp.base;
+      rect(ctx, bx, py + 2, rw, rh, col);
+      // Crisp top sunlit/moonlit bevel & bottom depth lip
+      rect(ctx, bx, py + 2, rw, 2, shadeHex(col, 0.16));
+      rect(ctx, bx, byEnd - 2, rw, 2, shadeHex(col, -0.18));
+
+      // Horizontal wood grain streaks
+      if (rh >= 10) {
+        for (let g = 0; g < 3; g++) {
+          const gx = bx + 6 + Math.floor(hash2d(px0 + g * 29, py + g * 11) * Math.max(4, rw - 24));
+          const gl = 12 + Math.floor(hash2d(px0 + g * 7, py + g * 19) * Math.min(28, Math.max(6, rw - 16)));
+          const gy = py + 5 + g * Math.max(3, Math.floor((rh - 7) / 3));
+          if (gy < byEnd - 2) {
+            rect(ctx, gx, gy, Math.min(gl, bxEnd - 3 - gx), 1, g === 1 ? grainLight : grainDark);
+          }
+        }
+      }
+
+      // Twin brass caulked deck pegs on both butt ends
+      if (rw > 20 && rh > 8) {
+        rect(ctx, bx + 4, py + 6, 3, 3, seam);
+        px(ctx, bx + 5, py + 7, '#a16207');
+        rect(ctx, bx + 4, byEnd - 7, 3, 3, seam);
+        px(ctx, bx + 5, byEnd - 6, '#a16207');
+        rect(ctx, bxEnd - 7, py + 6, 3, 3, seam);
+        px(ctx, bxEnd - 6, py + 7, '#a16207');
+        rect(ctx, bxEnd - 7, byEnd - 7, 3, 3, seam);
+        px(ctx, bxEnd - 6, byEnd - 6, '#a16207');
       }
     }
     row += 1;
   }
 }
 
-function drawStarTideSky(
+function drawBrassShipLanternHiRes(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  time: number,
+  tint: 'warm' | 'cyan' = 'warm',
+  chainLen = 18,
+  sway = 0
+): void {
+  const lx = Math.round(x + sway);
+  const ly = Math.round(y);
+  const fl = 0.88 + 0.12 * Math.sin(time * 5.8 + x * 0.07);
+  const brass = makeRamp('#b88d42');
+
+  // Suspension chain / bracket
+  if (chainLen > 0) {
+    drawPixelLine(ctx, x, ly - chainLen, lx, ly - 4, '#475569', 3);
+    for (let cy = ly - chainLen + 3; cy < ly - 4; cy += 6) {
+      const frac = (cy - (ly - chainLen)) / Math.max(1, chainLen);
+      rect(ctx, Math.round(x + sway * frac) - 2, cy, 4, 2, '#94a3b8');
+    }
+  }
+
+  // Lantern finial cap & dome
+  rect(ctx, lx - 4, ly - 6, 8, 4, '#1a0f08');
+  rect(ctx, lx - 2, ly - 5, 4, 3, brass.hi);
+  drawBevelPanel(ctx, lx - 14, ly - 2, 28, 6, brass.base, '#1a0f08', 2);
+  // Glass cage body
+  drawBevelPanel(ctx, lx - 11, ly + 4, 22, 22, '#2a1a0d', '#120a05', 2);
+  const coreCol = tint === 'cyan' ? '#67e8f9' : '#fef08a';
+  const midCol = tint === 'cyan' ? '#22d3ee' : '#fbbf24';
+  rect(ctx, lx - 8, ly + 7, 16, 16, midCol);
+  rect(ctx, lx - 6, ly + 9, 12, 12, coreCol);
+  rect(ctx, lx - 3, ly + 11, 6, 7, '#ffffff');
+  // Brass cage mullion bars
+  rect(ctx, lx - 1, ly + 6, 2, 18, brass.sh2);
+  rect(ctx, lx - 9, ly + 14, 18, 2, brass.sh2);
+  // Bottom brass base & finial
+  drawBevelPanel(ctx, lx - 13, ly + 26, 26, 6, brass.sh, '#1a0f08', 2);
+  rect(ctx, lx - 4, ly + 32, 8, 4, brass.sh2);
+
+  // Layered crisp glow & downward cone
+  if (tint === 'cyan') {
+    drawLayeredGlow(ctx, lx, ly + 15, 64 * fl, 52 * fl, 34, 211, 238, 0.25 * fl, 4);
+    drawLightCone(ctx, lx, ly + 32, 28, 152, 176, 103, 232, 249, 0.11 * fl, sway * 1.4);
+  } else {
+    drawLayeredGlow(ctx, lx, ly + 15, 68 * fl, 56 * fl, 251, 191, 36, 0.27 * fl, 4);
+    drawLightCone(ctx, lx, ly + 32, 28, 160, 176, 253, 224, 128, 0.13 * fl, sway * 1.4);
+  }
+}
+
+function drawCoiledRopeHiRes(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  const rope = makeRamp('#b58952');
+  const rows = Math.max(3, Math.floor(h / 7));
+  for (let i = 0; i < rows; i++) {
+    const ry = y + h - 7 - i * 6;
+    const inset = i * 3;
+    const rw = Math.max(18, w - inset * 2);
+    const rx = x + inset;
+    rect(ctx, rx - 2, ry - 1, rw + 4, 8, '#23150b');
+    rect(ctx, rx, ry, rw, 6, rope.base);
+    rect(ctx, rx + 2, ry, rw - 4, 2, rope.hi);
+    rect(ctx, rx, ry + 4, rw, 2, rope.sh);
+    // Twisted hemp strand ticks
+    for (let tx = rx + 6; tx < rx + rw - 6; tx += 8) {
+      drawPixelLine(ctx, tx, ry + 1, tx + 3, ry + 5, rope.sh2, 1);
+    }
+  }
+}
+
+// ============================================================================
+// Bayer-Dithered Starry Night Sky + Horizon Aurora & Sea Moon (1280×720)
+// ============================================================================
+
+function drawStarTideSkyHiRes(
   ctx: CanvasRenderingContext2D,
   time: number,
   dawn: number,
   moonX: number,
   moonY: number,
-  skyH = 200
-) {
-  const bands = 10;
-  const bandH = Math.ceil(skyH / bands);
-  for (let i = 0; i < bands; i++) {
-    const f = i / (bands - 1);
-    const nightCol: [number, number, number] = [
-      lerpNum(6, 16, f),
-      lerpNum(16, 36, f),
-      lerpNum(38, 68, f),
-    ];
-    const dawnCol: [number, number, number] = [
-      lerpNum(74, 254, f),
-      lerpNum(92, 198, f),
-      lerpNum(158, 138, f),
-    ];
-    ctx.fillStyle = lerpRgb(nightCol, dawnCol, dawn);
-    ctx.fillRect(0, i * bandH, SHIP_W, bandH + 1);
-  }
+  skyH = 368
+): void {
+  const nightStops: readonly (readonly [number, number, number])[] = [
+    [5, 11, 28],
+    [8, 20, 46],
+    [12, 34, 68],
+    [15, 52, 92],
+    [20, 74, 114],
+  ];
+  const dawnStops: readonly (readonly [number, number, number])[] = [
+    [54, 62, 118],
+    [118, 92, 148],
+    [194, 126, 134],
+    [244, 168, 126],
+    [254, 214, 152],
+  ];
+  const stops = nightStops.map((c, idx) => lerpHexRgb(c, dawnStops[idx]!, dawn));
+  drawBayerGradient(ctx, 0, 0, HIRES_W, skyH, stops);
 
-  // Twinkling nautical stars
-  if (dawn < 0.85) {
-    const starFade = 1 - dawn * 0.9;
-    for (let i = 0; i < 42; i++) {
-      const sx = Math.floor(hash2d(i * 17, 11) * (SHIP_W - 16)) + 8;
-      const sy = Math.floor(hash2d(i * 23, 37) * (skyH - 40)) + 8;
-      const tw = 0.4 + 0.6 * Math.sin(time * (2.1 + (i % 4) * 0.55) + i * 2.1);
-      ctx.fillStyle = `rgba(186, 230, 253, ${(tw * 0.9 * starFade).toFixed(2)})`;
-      ctx.fillRect(sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1);
+  // Glowing Cyan Bioluminescent Horizon Aurora Ribbons!
+  if (dawn < 0.78) {
+    const auroraFade = (1 - dawn * 1.15);
+    for (let band = 0; band < 2; band++) {
+      const baseY = 144 + band * 52;
+      const colMain = band === 0 ? `rgba(34, 211, 238, ${(0.18 * auroraFade).toFixed(3)})` : `rgba(52, 211, 153, ${(0.14 * auroraFade).toFixed(3)})`;
+      const colHi = band === 0 ? `rgba(165, 243, 252, ${(0.24 * auroraFade).toFixed(3)})` : `rgba(167, 243, 208, ${(0.18 * auroraFade).toFixed(3)})`;
+      for (let ax = 0; ax < HIRES_W; ax += 16) {
+        const wave = Math.sin(ax * 0.0085 + time * (0.75 + band * 0.25) + band * 2.1) * 26;
+        const hCol = 28 + Math.round(Math.cos(ax * 0.013 - time * 0.6 + band) * 14);
+        const ay = Math.round(baseY + wave);
+        rect(ctx, ax, ay, 16, hCol, colMain);
+        rect(ctx, ax, ay + hCol - 8, 16, 8, colHi);
+      }
     }
   }
 
-  // Luminous crescent/full sea moon
-  const moonPulse = 0.92 + 0.08 * Math.sin(time * 1.7);
+  // Crisp Nautical Starfield (1px, 2px & sparkling 4-point stars)
+  if (dawn < 0.85) {
+    const starFade = 1 - dawn * 0.92;
+    for (let i = 0; i < 92; i++) {
+      const sx = Math.floor(hash2d(i * 17, 11) * (HIRES_W - 24)) + 12;
+      const sy = Math.floor(hash2d(i * 23, 37) * (skyH - 72)) + 12;
+      const tw = 0.35 + 0.65 * Math.sin(time * (2.0 + (i % 5) * 0.45) + i * 1.9);
+      const a = tw * 0.92 * starFade;
+      if (i % 13 === 0) {
+        drawPixelSparkleHiRes(ctx, sx, sy, 4 + (tw > 0.78 ? 2 : 0), `rgba(186, 230, 253, ${a.toFixed(2)})`);
+      } else {
+        const sz = i % 4 === 0 ? 3 : 2;
+        ctx.fillStyle = i % 7 === 0
+          ? `rgba(254, 240, 138, ${a.toFixed(2)})`
+          : `rgba(186, 230, 253, ${a.toFixed(2)})`;
+        ctx.fillRect(sx, sy, sz, sz);
+      }
+    }
+  }
+
+  // Luminous Sculpted Pixel Sea Moon with Craters & Concentric Halo
+  const moonPulse = 0.94 + 0.06 * Math.sin(time * 1.6);
   drawLayeredGlow(
     ctx,
     moonX,
     moonY,
-    46 * moonPulse,
-    46 * moonPulse,
-    125,
-    211,
-    252,
-    0.26 * (1 - dawn * 0.45),
-    4
+    98 * moonPulse,
+    98 * moonPulse,
+    dawn > 0.45 ? 253 : 125,
+    dawn > 0.45 ? 224 : 211,
+    dawn > 0.45 ? 128 : 252,
+    0.26 * (1 - dawn * 0.35),
+    5
   );
-  ctx.fillStyle = dawn > 0.5 ? '#fef3c7' : '#e0f2fe';
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, 17, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = dawn > 0.5 ? '#fde68a' : '#bae6fd';
-  ctx.fillRect(moonX - 6, moonY - 5, 5, 4);
-  ctx.fillRect(moonX + 3, moonY + 2, 6, 4);
-}
-
-function drawBrassShipLantern(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  time: number,
-  tint: 'warm' | 'cyan' = 'warm'
-) {
-  const fl = 0.88 + 0.12 * Math.sin(time * 5.8 + x * 0.13);
-  rect(ctx, x - 1, y - 8, 2, 8, '#785a2c');
-  bevelRect(ctx, x - 6, y, 12, 14, '#b88d42', '#261808');
-  rect(ctx, x - 4, y + 3, 8, 8, tint === 'cyan' ? '#67e8f9' : '#fef08a');
-  rect(ctx, x - 2, y + 5, 4, 4, '#ffffff');
-  if (tint === 'cyan') {
-    drawLayeredGlow(ctx, x, y + 7, 34 * fl, 28 * fl, 34, 211, 238, 0.25 * fl, 4);
-    drawLightCone(ctx, x, y + 14, 14, 78, 88, 103, 232, 249, 0.11 * fl);
-  } else {
-    drawLayeredGlow(ctx, x, y + 7, 36 * fl, 30 * fl, 251, 191, 36, 0.27 * fl, 4);
-    drawLightCone(ctx, x, y + 14, 14, 82, 88, 253, 224, 128, 0.13 * fl);
-  }
+  fillPixelEllipse(ctx, moonX, moonY, 34, 34, dawn > 0.5 ? '#fef3c7' : '#e0f2fe');
+  fillPixelEllipse(ctx, moonX - 4, moonY - 4, 28, 28, '#ffffff');
+  // Subtle lunar maria craters
+  fillPixelEllipse(ctx, moonX - 10, moonY - 8, 8, 6, dawn > 0.5 ? '#fde68a' : '#bae6fd');
+  fillPixelEllipse(ctx, moonX + 10, moonY + 6, 10, 7, dawn > 0.5 ? '#fde68a' : '#bae6fd');
+  fillPixelEllipse(ctx, moonX + 4, moonY - 12, 5, 4, dawn > 0.5 ? '#fcd34d' : '#7dd3fc');
 }
 
 // ============================================================================
-// 5 Bespoke Biologically Consistent Furry Nautical Crewmates
+// Room 1: quarterdeck (甲板一 · 星潮主甲板 · 舵楼) — 1280×720 Koi-Density
 // ============================================================================
 
-function drawGhostShipActorBody(
-  ctx: CanvasRenderingContext2D,
-  actor: GhostShipRenderActor,
-  time: number
-) {
-  const seed = actor.id.length * 1.9 + actor.name.charCodeAt(0) * 0.04;
-  const dir: -1 | 1 = actor.facing === 'right' ? 1 : -1;
-  const vx = actor.vx ?? 0;
-  const isWalking = actor.walking || Math.abs(vx) > 12;
-  const walkCycle = isWalking ? Math.sin(time * 12 + seed) : 0;
-  const walkBob = isWalking
-    ? Math.abs(Math.sin(time * 12 + seed)) * 3.0
-    : Math.sin(time * 2.6 + seed) * 0.9;
-  const spiritFloat =
-    actor.species === 'silver_seal_spirit' ? Math.sin(time * 2.4 + seed) * 2.4 + 2.5 : 0;
-  const totalLift = actor.hopOffset + walkBob + spiritFloat;
-  const sy = actor.squashY ?? 1;
-  const sx = 1 / Math.sqrt(clamp(sy, 0.8, 1.25));
-  const rx = Math.round(actor.x);
-  const ry = Math.round(actor.y);
-  const headY = -44;
-  const eyeShift = dir * 2;
-  const blink = (time + seed * 1.9) % 4.7 > 4.54;
-  const talkingOpen = Boolean(actor.isSpeaking) && Math.floor(time * 10) % 2 === 0;
+function drawQuarterdeck(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
+  const t = state.time;
+  const dawn = clamp01(state.dawnProgress);
 
-  // 1. Ground contact shadow
-  const liftScale = clamp(1 - Math.max(0, totalLift) * 0.015, 0.68, 1.05);
-  ctx.fillStyle =
-    actor.species === 'silver_seal_spirit'
-      ? 'rgba(56, 189, 248, 0.28)'
-      : 'rgba(6, 10, 24, 0.45)';
-  ctx.beginPath();
-  ctx.ellipse(rx, ry + 2, 15 * liftScale, 4.6 * liftScale, 0, 0, Math.PI * 2);
-  ctx.fill();
+  beginHiRes(ctx);
 
-  // 2. Speaking star-tide aura
-  if (actor.isSpeaking) {
-    const pulse = 0.88 + 0.12 * Math.sin(time * 5.2);
-    drawLayeredGlow(ctx, rx, ry + 2, 23 * pulse, 8 * pulse, 34, 211, 238, 0.36, 3);
-    ctx.strokeStyle = 'rgba(165, 243, 252, 0.8)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(rx, ry + 2, 18 * pulse, 5.6 * pulse, 0, 0, Math.PI * 2);
-    ctx.stroke();
+  // 1. Bayer 4×4 Dithered Starry Ocean Sky + Cyan Aurora + Moon
+  drawStarTideSkyHiRes(ctx, t, dawn, 228, 104, 368);
+
+  // 2. Glowing Horizon Sea & Gently Bobbing Bioluminescent Star-Sea Waves (y = 348..424)
+  drawBayerGradient(ctx, 0, 348, HIRES_W, 92, [
+    lerpHexRgb([10, 38, 72], [44, 96, 134], dawn),
+    lerpHexRgb([8, 26, 56], [26, 68, 108], dawn),
+    lerpHexRgb([5, 16, 38], [18, 46, 82], dawn),
+  ]);
+  // Horizon bioluminescent teal glow line
+  rect(ctx, 0, 348, HIRES_W, 4, dawn > 0.4 ? 'rgba(254, 215, 170, 0.55)' : 'rgba(103, 232, 249, 0.42)');
+  // Moon reflection shimmer column on waves
+  for (let ry = 354; ry < 414; ry += 6) {
+    const spread = 24 + (ry - 354) * 0.9;
+    const wave = Math.sin(t * 2.4 + ry * 0.16) * 8;
+    rect(ctx, Math.round(228 - spread / 2 + wave), ry, Math.round(spread), 3, 'rgba(186, 230, 253, 0.36)');
   }
+  // Bobbing bioluminescent cyan wavelets
+  for (let w = 0; w < 32; w++) {
+    const wx = ((w * 64 + t * (20 + (w % 3) * 8)) % (HIRES_W + 64)) - 32;
+    const wy = 358 + (w % 5) * 12 + Math.round(Math.sin(t * 2.2 + w) * 2);
+    const ww = 28 + (w % 4) * 12;
+    rect(ctx, wx, wy, ww, 3, 'rgba(34, 211, 238, 0.36)');
+    rect(ctx, wx + 4, wy - 2, Math.max(8, ww - 10), 2, 'rgba(207, 250, 254, 0.48)');
+  }
+
+  // 3. Distant Coral Pearl Island Silhouette & Gentle Blinking Lighthouse (Left Horizon)
+  fillPixelEllipse(ctx, 188, 352, 114, 28, '#0b1933');
+  fillPixelEllipse(ctx, 146, 350, 62, 18, '#102446');
+  // Tiny palm tree silhouettes on distant island
+  drawPixelLine(ctx, 134, 338, 128, 318, '#091529', 3);
+  drawPixelLine(ctx, 128, 318, 116, 322, '#0f2744', 2);
+  drawPixelLine(ctx, 128, 318, 140, 320, '#0f2744', 2);
+  // Lighthouse tower
+  drawBevelPanel(ctx, 174, 294, 20, 48, '#e2e8f0', '#0b1324', 2);
+  rect(ctx, 176, 308, 16, 8, '#0284c7');
+  rect(ctx, 176, 324, 16, 8, '#0284c7');
+  drawBevelPanel(ctx, 170, 286, 28, 10, '#0369a1', '#0b1324', 2);
+  const lhPulse = 0.68 + 0.32 * Math.sin(t * 2.8);
+  rect(ctx, 178, 288, 12, 6, '#fef08a');
+  drawLayeredGlow(ctx, 184, 291, 56 * lhPulse, 32 * lhPulse, 254, 240, 138, 0.34 * lhPulse, 4);
+
+  // 4. Ratline Rope Ladders & Standing Rigging Shrouds (Behind Sail & Mast)
+  const mastX = 442;
+  const drawRatlineLadder = (topX: number, topY: number, botL: number, botR: number, botY: number) => {
+    const cols = 4;
+    for (let c = 0; c <= cols; c++) {
+      const f = c / cols;
+      drawPixelLine(ctx, topX + (c - 2) * 3, topY, lerpNum(botL, botR, f), botY, '#334155', 2);
+    }
+    const rungs = 13;
+    for (let r = 1; r < rungs; r++) {
+      const f = r / rungs;
+      const ry = Math.round(lerpNum(topY, botY, f));
+      const lx = lerpNum(topX - 6, botL, f);
+      const rx = lerpNum(topX + 6, botR, f);
+      drawPixelLine(ctx, lx, ry, rx, ry, '#64748b', 2);
+    }
+  };
+  drawRatlineLadder(mastX - 10, 48, 72, 168, 404);
+  drawRatlineLadder(mastX + 10, 48, 738, 834, 404);
+
+  // 5. Towering Timber Mainmast, Crow's Nest & Tapered Yardarms
+  const mastRamp = makeRamp('#52321e');
+  drawBevelPanel(ctx, mastX - 16, 12, 32, 504, mastRamp.base, '#140b06', 3);
+  // Vertical wood grain & iron mast hoops
+  rect(ctx, mastX - 10, 16, 4, 496, mastRamp.hi);
+  rect(ctx, mastX + 6, 16, 4, 496, mastRamp.sh2);
+  for (let hy = 68; hy < 480; hy += 64) {
+    drawBevelPanel(ctx, mastX - 18, hy, 36, 10, '#334155', '#0f172a', 2);
+    px(ctx, mastX - 12, hy + 4, '#94a3b8');
+    px(ctx, mastX + 10, hy + 4, '#94a3b8');
+  }
+  // Crow's nest platform near masthead
+  drawBevelPanel(ctx, mastX - 42, 36, 84, 22, '#4a2e1b', '#140b06', 2);
+  for (let cx = mastX - 36; cx <= mastX + 34; cx += 12) {
+    rect(ctx, cx, 38, 4, 16, '#2b180e');
+  }
+  // Upper & main yardarms with rope parrel lashings
+  drawBevelPanel(ctx, 224, 72, 438, 14, '#3f2515', '#120a05', 2);
+  drawBevelPanel(ctx, 178, 220, 530, 16, '#3f2515', '#120a05', 2);
+  // Rope lashings at yardarm centers
+  for (let k = -12; k <= 12; k += 6) {
+    drawPixelLine(ctx, mastX + k, 70, mastX + k + 4, 88, '#c29b62', 2);
+    drawPixelLine(ctx, mastX + k, 218, mastX + k + 4, 238, '#c29b62', 2);
+  }
+
+  // 6. Billowing Moonlit Translucent Cyan-Canvas Sails (Animated Wind Curve!)
+  const billow = Math.sin(t * 2.0) * 16 + (state.stageCue === 'starlight_sail' ? 12 : 0);
+  drawLayeredGlow(ctx, mastX + 4, 196, 256, 134, 34, 211, 238, 0.22, 4);
+
+  const drawBillowingSail = (
+    topL: number,
+    topR: number,
+    topY: number,
+    botL: number,
+    botR: number,
+    botY: number,
+    bAmp: number
+  ) => {
+    const pts: [number, number][] = [];
+    const steps = 10;
+    // Top edge
+    for (let i = 0; i <= steps; i++) {
+      const f = i / steps;
+      pts.push([lerpNum(topL, topR, f), topY + Math.sin(f * Math.PI) * 14]);
+    }
+    // Right curved billowing edge
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      pts.push([
+        lerpNum(topR, botR, f) + Math.sin(f * Math.PI) * bAmp,
+        lerpNum(topY, botY, f),
+      ]);
+    }
+    // Bottom arched foot of sail
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      pts.push([
+        lerpNum(botR, botL, f) + Math.sin(f * Math.PI) * (bAmp * 0.25),
+        botY + Math.sin(f * Math.PI) * 20,
+      ]);
+    }
+    // Left curved billowing edge
+    for (let i = 1; i < steps; i++) {
+      const f = i / steps;
+      pts.push([
+        lerpNum(botL, topL, f) + Math.sin(f * Math.PI) * bAmp * 0.75,
+        lerpNum(botY, topY, f),
+      ]);
+    }
+
+    const sailFill = dawn > 0.45 ? 'rgba(254, 240, 198, 0.42)' : 'rgba(165, 243, 252, 0.32)';
+    const sailHi = dawn > 0.45 ? 'rgba(255, 251, 235, 0.56)' : 'rgba(224, 242, 254, 0.54)';
+    fillPixelPolygon(ctx, pts, sailFill);
+
+    // Vertical stitched canvas cloth seams following the billow!
+    for (let panel = 1; panel <= 6; panel++) {
+      const u = panel / 7;
+      const sxTop = lerpNum(topL, topR, u);
+      const sxBot = lerpNum(botL, botR, u);
+      const sxMid = (sxTop + sxBot) / 2 + bAmp * 0.85;
+      drawPixelQuadCurve(ctx, sxTop, topY + 6, sxMid, (topY + botY) / 2, sxBot, botY + 12, 'rgba(186, 230, 253, 0.34)', 2, 10);
+    }
+
+    // Crisp luminous sail perimeter rope border
+    for (let i = 0; i < pts.length; i++) {
+      const p1 = pts[i]!;
+      const p2 = pts[(i + 1) % pts.length]!;
+      drawPixelLine(ctx, p1[0], p1[1], p2[0], p2[1], sailHi, 3);
+    }
+  };
+
+  // Main topsail + lower course sail
+  drawBillowingSail(236, 650, 84, 206, 682, 214, billow);
+  drawBillowingSail(198, 690, 232, 168, 720, 326, billow * 1.15);
+
+  // Twinkling woven star-tide constellation sparkles embedded in sails
+  for (let s = 0; s < 18; s++) {
+    const sx = 246 + ((s * 61) % 394) + Math.round(billow * 0.35);
+    const sy = 104 + ((s * 33) % 192);
+    const tw = 0.4 + 0.6 * Math.sin(t * 4.2 + s * 1.3);
+    if (s % 4 === 0) {
+      drawPixelSparkleHiRes(ctx, sx, sy, 4, `rgba(255, 255, 255, ${tw.toFixed(2)})`);
+    } else {
+      ctx.fillStyle = `rgba(224, 242, 254, ${tw.toFixed(2)})`;
+      ctx.fillRect(sx, sy, 3, 3);
+    }
+  }
+
+  // 7. Ornate Carved Quarterdeck Taffrail & Turned Balustrade (y = 394..516)
+  // Lower solid bulwark planking
+  drawBevelPanel(ctx, 0, 488, HIRES_W, 28, '#3b2415', '#120a05', 2);
+  // Turned oak balusters with brass collar rings
+  for (let rx = 28; rx < 1020; rx += 40) {
+    drawBevelPanel(ctx, rx, 412, 14, 78, '#4f311d', '#140b06', 2);
+    rect(ctx, rx + 2, 434, 10, 8, '#6b4226');
+    rect(ctx, rx + 2, 460, 10, 6, '#b88d42');
+    rect(ctx, rx + 4, 414, 2, 72, '#7c4d2d');
+  }
+  // Heavy beveled upper oak taffrail with brass handrail studs
+  drawBevelPanel(ctx, 0, 394, 1032, 20, '#633c22', '#140b06', 3);
+  rect(ctx, 4, 398, 1024, 3, '#8f5a36');
+  for (let bx = 32; bx < 1010; bx += 80) {
+    rect(ctx, bx, 401, 6, 6, '#fbbf24');
+    px(ctx, bx + 1, 402, '#fef9c3');
+  }
+
+  // 8. Stern Cabin Entrance Bulkhead on Far Right (x = 1028..1280)
+  drawBevelPanel(ctx, 1028, 266, 252, 250, '#3e2516', '#120a05', 3);
+  // Decorative carved timber pilasters & brass frieze
+  for (let px0 = 1040; px0 < 1270; px0 += 72) {
+    drawBevelPanel(ctx, px0, 272, 14, 240, '#4f301c', '#140b06', 2);
+  }
+  rect(ctx, 1030, 282, 248, 6, '#b88d42');
+  // Warm leaded stern window glowing amber
+  drawBevelPanel(ctx, 1054, 298, 86, 70, '#784824', '#140b06', 3);
+  rect(ctx, 1060, 304, 74, 58, '#fde047');
+  rect(ctx, 1064, 308, 66, 48, '#fef9c3');
+  rect(ctx, 1094, 304, 6, 58, '#3b2415');
+  rect(ctx, 1060, 330, 74, 6, '#3b2415');
+  drawLayeredGlow(ctx, 1097, 333, 74, 52, 251, 191, 36, 0.25, 4);
+
+  // 9. Coiled Hawser Ropes & Brass Cleats along Quarterdeck
+  drawCoiledRopeHiRes(ctx, 98, 482, 62, 34);
+  drawCoiledRopeHiRes(ctx, 334, 488, 52, 28);
+
+  // 10. Ornate Carved Wooden Helm Wheel & Brass Binnacle Compass (Clue #1: wheel_notch_clue, HiRes x = 572, y = 408)
+  const wheelCx = 572;
+  const wheelCy = 384;
+  // Carved oak binnacle pedestal with brass trim
+  drawBevelPanel(ctx, 526, 412, 92, 104, '#4e301c', '#140b06', 3);
+  drawBevelPanel(ctx, 536, 424, 72, 32, '#0f172a', '#b88d42', 3);
+  // Glowing locked cyan compass dial inside binnacle
+  rect(ctx, 546, 432, 52, 16, '#083344');
+  rect(ctx, 550, 435, 44, 10, '#67e8f9');
+  rect(ctx, 568, 435, 4, 10, '#f43f5e'); // compass needle locked S 24°
+  // Brass pedestal base moldings
+  drawBevelPanel(ctx, 518, 498, 108, 18, '#6b4226', '#140b06', 2);
+  rect(ctx, 532, 466, 80, 4, '#b88d42');
+  rect(ctx, 558, 474, 28, 16, '#2b180e');
+  rect(ctx, 564, 478, 16, 8, '#fbbf24');
+
+  // Glowing starlight aura around the helm wheel
+  drawLayeredGlow(ctx, wheelCx, wheelCy, 76, 76, 56, 189, 248, 0.26, 4);
+
+  // 8 Carved wooden spokes + brass hand-grips (Spoke #2 wrapped in glowing cyan star-silk!)
+  for (let sp = 0; sp < 8; sp++) {
+    const ang = (sp * Math.PI) / 4 + 0.18;
+    const x2 = Math.round(wheelCx + Math.cos(ang) * 62);
+    const y2 = Math.round(wheelCy + Math.sin(ang) * 62);
+    const isNotchSpoke = sp === 2;
+    drawPixelLine(ctx, wheelCx, wheelCy, x2, y2, '#140b06', 9);
+    drawPixelLine(ctx, wheelCx, wheelCy, x2, y2, isNotchSpoke ? '#22d3ee' : '#92400e', 5);
+    drawPixelLine(ctx, wheelCx, wheelCy, x2, y2, isNotchSpoke ? '#cffafe' : '#f59e0b', 2);
+    // Turned wooden grip knob at spoke tip
+    fillPixelEllipse(ctx, x2, y2, 6, 6, '#140b06');
+    fillPixelEllipse(ctx, x2, y2, 4, 4, isNotchSpoke ? '#67e8f9' : '#fbbf24');
+    px(ctx, x2 - 1, y2 - 1, '#ffffff');
+  }
+  // Carved oak & polished brass outer wheel rim
+  drawPixelEllipseRing(ctx, wheelCx, wheelCy, 48, 48, 10, '#140b06');
+  drawPixelEllipseRing(ctx, wheelCx, wheelCy, 46, 46, 7, '#78350f');
+  drawPixelEllipseRing(ctx, wheelCx, wheelCy, 44, 44, 3, '#fbbf24');
+  // Central brass boss hub
+  fillPixelEllipse(ctx, wheelCx, wheelCy, 14, 14, '#140b06');
+  fillPixelEllipse(ctx, wheelCx, wheelCy, 11, 11, '#d97706');
+  fillPixelEllipse(ctx, wheelCx, wheelCy, 7, 7, '#fde047');
+  fillPixelEllipse(ctx, wheelCx - 2, wheelCy - 2, 3, 3, '#ffffff');
+
+  // 11. Port & Starboard Brass Stanchion Deck Lanterns
+  drawBevelPanel(ctx, 188, 356, 8, 44, '#334155', '#0f172a', 2);
+  drawBevelPanel(ctx, 952, 356, 8, 44, '#334155', '#0f172a', 2);
+  drawBrassShipLanternHiRes(ctx, 192, 330, t, 'cyan', 0, 0);
+  drawBrassShipLanternHiRes(ctx, 956, 330, t, 'warm', 0, 0);
+
+  // 12. Richly Planked Weathered Oak Quarterdeck Floor (y = 516..636)
+  drawOakDeckPlanksHiRes(ctx, 0, 516, HIRES_W, 120, '#553826', 100, 24, 11);
+  // Soft cyan moon-glint & lantern reflection strips along deck
+  rect(ctx, 116, 526, 152, 4, 'rgba(103, 232, 249, 0.14)');
+  rect(ctx, 882, 526, 156, 4, 'rgba(253, 224, 128, 0.16)');
+
+  endHiRes(ctx);
+}
+
+// ============================================================================
+// Room 2: captain_cabin (甲板二 · 船长油灯密室) — 1280×720 Koi-Density
+// ============================================================================
+
+function drawCaptainCabin(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
+  const t = state.time;
+
+  beginHiRes(ctx);
+
+  // 1. Coffered Antique Oak Ceiling Beams & Paneled Stern Bulkhead
+  drawBayerGradient(ctx, 0, 0, HIRES_W, 516, ['#190e09', '#2c1910', '#3a2216', '#2b180f']);
+  // Heavy coffered ceiling beam header
+  drawBevelPanel(ctx, 0, 0, HIRES_W, 74, '#24140c', '#0e0704', 3);
+  for (let bx = 48; bx < HIRES_W; bx += 160) {
+    drawBevelPanel(ctx, bx, 0, 34, 86, '#3c2315', '#0e0704', 2);
+    rect(ctx, bx + 6, 76, 22, 6, '#b88d42'); // brass beam cap
+  }
+
+  // Carved recessed oak wainscoting wall panels across bulkhead
+  for (let wx = 20; wx < HIRES_W; wx += 96) {
+    drawBevelPanel(ctx, wx, 84, 88, 256, '#361f14', '#180d08', 2);
+    drawBevelPanel(ctx, wx + 10, 96, 68, 232, '#412618', '#22120b', 2);
+    // Lower wainscoting coffer below brass chair rail
+    drawBevelPanel(ctx, wx + 8, 360, 72, 148, '#301b11', '#160c07', 2);
+  }
+  // Ornate brass wainscoting chair rail (y = 344)
+  drawBevelPanel(ctx, 0, 342, HIRES_W, 12, '#b88d42', '#1a0f08', 2);
+  rect(ctx, 4, 345, HIRES_W - 8, 2, '#fef08a');
+
+  // Left Wall Framed Antique Sea Chart & Brass Ship Barometer (x = 120..290)
+  drawBevelPanel(ctx, 130, 126, 136, 102, '#6b4226', '#140b06', 3);
+  rect(ctx, 138, 134, 120, 86, '#f5e6c8');
+  rect(ctx, 144, 140, 108, 74, '#e7d2a8');
+  // Drawn miniature islands & dashed voyage route on framed map
+  fillPixelEllipse(ctx, 174, 168, 18, 12, '#86a377');
+  fillPixelEllipse(ctx, 224, 188, 16, 10, '#86a377');
+  drawPixelQuadCurve(ctx, 178, 172, 200, 152, 222, 186, '#991b1b', 2, 10);
+  // Brass barometer clock below map
+  fillPixelEllipse(ctx, 198, 280, 26, 26, '#140b06');
+  fillPixelEllipse(ctx, 198, 280, 22, 22, '#b88d42');
+  fillPixelEllipse(ctx, 198, 280, 16, 16, '#fef3c7');
+  drawPixelLine(ctx, 198, 280, 208, 272, '#0f172a', 2);
+
+  // 2. Grand Multi-Pane Leaded Stern Gallery Windows Overlooking Bioluminescent Sea! (x = 328..952, y = 92..288)
+  drawBevelPanel(ctx, 326, 90, 628, 202, '#54321e', '#120a05', 4);
+  drawBevelPanel(ctx, 336, 100, 608, 182, '#3b2415', '#120a05', 3);
 
   ctx.save();
-  ctx.translate(rx, Math.round(ry - totalLift));
-  if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
-
-  const tdir = -dir;
-  const legL = Math.round(walkCycle * 3.5);
-  const legR = -legL;
-  const waveLift = actor.pose === 'wave' ? -10 : 0;
-
-  // ---- SPECIES 1: 虎鲸船长「墨潮」 (Biologically Accurate Black-and-White Orca Captain) ----
-  if (actor.species === 'orca_captain') {
-    const black = '#0f172a';
-    const blackHi = '#334155';
-    const white = '#f8fafc';
-    const coat = actor.outfitColor || '#172554';
-
-    // Hydro-sleek black-and-white orca tail fluke swaying behind!
-    const tw = Math.sin(time * 4.5 + seed) * 2.4;
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 5.4;
-    ctx.beginPath();
-    ctx.moveTo(tdir * 8, -13);
-    ctx.quadraticCurveTo(tdir * 16, -12 + tw * 0.5, tdir * 20, -17 + tw);
-    ctx.stroke();
-    ctx.strokeStyle = black;
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.moveTo(tdir * 8, -13);
-    ctx.quadraticCurveTo(tdir * 16, -12 + tw * 0.5, tdir * 20, -17 + tw);
-    ctx.stroke();
-    outlinedRect(ctx, tdir * 20 - 3, -22 + Math.round(tw), 6, 11, black, OUTLINE, white);
-
-    // Tall sea-captain boots
-    outlinedRect(ctx, -7, -9 + Math.min(0, legL), 5, 9, '#090d16', OUTLINE, '#475569');
-    outlinedRect(ctx, 2, -9 + Math.min(0, legR), 5, 9, '#090d16', OUTLINE, '#475569');
-
-    // Navy double-breasted captain's coat with gold epaulets & brass buttons
-    roundedPixelRect(ctx, -11, -25, 22, 17, coat, OUTLINE, '#2563eb', '#0b1433');
-    rect(ctx, -4, -24, 8, 15, white); // crisp white orca belly / waistcoat front
-    rect(ctx, -11, -25, 5, 3, '#fbbf24'); // left gold epaulet
-    rect(ctx, 6, -25, 5, 3, '#fbbf24'); // right gold epaulet
-    rect(ctx, -6, -19, 2, 2, '#fde047');
-    rect(ctx, 4, -19, 2, 2, '#fde047');
-    rect(ctx, -6, -14, 2, 2, '#fde047');
-    rect(ctx, 4, -14, 2, 2, '#fde047');
-
-    // Coat sleeves & sleek black orca pectoral-flipper hands
-    outlinedRect(ctx, -15, -23 + Math.round(walkCycle * 2.4), 5, 12, coat, OUTLINE, '#3b82f6');
-    rect(ctx, -15, -12 + Math.round(walkCycle * 2.4), 5, 3, black);
-    outlinedRect(ctx, 10, -23 - Math.round(walkCycle * 2.4) + waveLift, 5, 12, coat, OUTLINE, '#3b82f6');
-    rect(ctx, 10, -12 - Math.round(walkCycle * 2.4) + waveLift, 5, 3, black);
-
-    // Subtle glossy black dorsal crest behind the tricorn hat (no mammal ears!)
-    outlinedRect(ctx, tdir * 4 - 2, headY - 12, 5, 9, black, OUTLINE, blackHi);
-
-    // Smooth glossy obsidian-black orca head (rounded whale melon, no ears!)
-    roundedPixelRect(ctx, -13, headY + 1, 26, 21, black, OUTLINE, blackHi, '#020617');
-    // Iconic crisp white orca chin, lower jaw & throat blaze!
-    rect(ctx, -10, headY + 13, 20, 8, white);
-    rect(ctx, -6, headY + 11, 12, 3, white);
-    // Iconic unmistakable white oval post-ocular orca eye patches!
-    rect(ctx, -12 + eyeShift, headY + 5, 6, 4, white);
-    rect(ctx, 6 + eyeShift, headY + 5, 6, 4, white);
-    // Warm steady amber-cyan captain eyes
-    if (blink) {
-      rect(ctx, -8 + eyeShift, headY + 10, 4, 1, white);
-      rect(ctx, 4 + eyeShift, headY + 10, 4, 1, white);
-    } else {
-      rect(ctx, -8 + eyeShift, headY + 8, 4, 4, '#020617');
-      rect(ctx, -7 + eyeShift, headY + 9, 2, 2, '#38bdf8');
-      px(ctx, -7 + eyeShift, headY + 9, '#ffffff');
-      rect(ctx, 4 + eyeShift, headY + 8, 4, 4, '#020617');
-      rect(ctx, 5 + eyeShift, headY + 9, 2, 2, '#38bdf8');
-      px(ctx, 5 + eyeShift, headY + 9, '#ffffff');
-    }
-    // Gentle confident smile on white lower jaw
-    if (talkingOpen) {
-      rect(ctx, -2 + eyeShift, headY + 16, 5, 2, '#e11d48');
-    } else {
-      rect(ctx, -3 + eyeShift, headY + 16, 7, 1, '#334155');
-    }
-
-    // Classic Navy & Gold Tricorn Captain Hat with Star-Pearl Crest!
-    outlinedRect(ctx, -16, headY - 2, 32, 4, '#1e293b', OUTLINE, '#fbbf24');
-    roundedPixelRect(ctx, -12, headY - 9, 24, 8, '#0f172a', OUTLINE, '#334155', '#020617');
-    rect(ctx, -11, headY - 3, 22, 1, '#fbbf24'); // gold braid trim
-    rect(ctx, -2, headY - 7, 4, 4, '#67e8f9'); // star-pearl hat emblem
-    px(ctx, -1, headY - 6, '#ffffff');
+  ctx.beginPath();
+  ctx.rect(342, 106, 596, 170);
+  ctx.clip();
+  // Bayer-dithered night sky & glowing cyan sea outside stern glass!
+  drawBayerGradient(ctx, 342, 106, 596, 114, ['#061028', '#0c224a', '#123a6c', '#185484']);
+  drawBayerGradient(ctx, 342, 220, 596, 56, ['#0e496e', '#082c4e', '#051a34']);
+  // Glowing cyan sea horizon shimmer & bobbing bioluminescent wave crests
+  rect(ctx, 342, 220, 596, 3, 'rgba(103, 232, 249, 0.55)');
+  for (let w = 0; w < 18; w++) {
+    const wx = 348 + ((w * 54 + Math.round(t * 18)) % 580);
+    const wy = 228 + (w % 4) * 11;
+    rect(ctx, wx, wy, 28, 3, 'rgba(34, 211, 238, 0.45)');
   }
-
-  // ---- SPECIES 2: 红狐大副「赤帆」 (Biologically Accurate Red Fox First Mate) ----
-  else if (actor.species === 'red_fox_mate') {
-    const fur = '#ea580c';
-    const furHi = '#fb923c';
-    const furDark = '#9a3412';
-    const cream = '#fff7ed';
-    const vest = actor.outfitColor || '#7f1d1d';
-
-    // Lush bushy russet fox tail with iconic snow-white tip!
-    const tw = Math.sin(time * 5.2 + seed) * 2.5;
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(tdir * 7, -12);
-    ctx.quadraticCurveTo(tdir * 16, -15 + tw * 0.5, tdir * 19, -22 + tw);
-    ctx.stroke();
-    ctx.strokeStyle = fur;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(tdir * 7, -12);
-    ctx.quadraticCurveTo(tdir * 16, -15 + tw * 0.5, tdir * 19, -22 + tw);
-    ctx.stroke();
-    // Snow-white fluffy fox tail tip!
-    outlinedRect(ctx, tdir * 19 - 3, -26 + Math.round(tw), 7, 6, cream, OUTLINE, '#ffffff');
-
-    // Neat deck boots
-    outlinedRect(ctx, -6, -9 + Math.min(0, legL), 4, 9, '#1c1917', OUTLINE);
-    outlinedRect(ctx, 2, -9 + Math.min(0, legR), 4, 9, '#1c1917', OUTLINE);
-
-    // Burgundy-navy first mate waistcoat & cream ruffled nautical cravat
-    roundedPixelRect(ctx, -9, -24, 18, 16, vest, OUTLINE, '#dc2626', '#450a0a');
-    rect(ctx, -3, -23, 6, 9, cream); // ruffled cravat
-    rect(ctx, -9, -13, 18, 2, '#d97706'); // brass sash belt
-    rect(ctx, -2, -13, 4, 3, '#fde047'); // belt buckle
-
-    // Sleeves & dark fox paws
-    outlinedRect(ctx, -13, -22 + Math.round(walkCycle * 2.4), 4, 11, '#1e293b', OUTLINE, '#475569');
-    rect(ctx, -13, -12 + Math.round(walkCycle * 2.4), 4, 3, '#1c1917');
-    outlinedRect(ctx, 9, -22 - Math.round(walkCycle * 2.4) + waveLift, 4, 11, '#1e293b', OUTLINE, '#475569');
-    rect(ctx, 9, -12 - Math.round(walkCycle * 2.4) + waveLift, 4, 3, '#1c1917');
-
-    // Tall pointed black-tipped red fox ears!
-    outlinedRect(ctx, -12, headY - 9, 6, 11, fur, OUTLINE, furHi);
-    rect(ctx, -12, headY - 9, 6, 3, '#1c1917'); // iconic black ear tip!
-    rect(ctx, -10, headY - 5, 3, 5, cream);
-    outlinedRect(ctx, 6, headY - 9, 6, 11, fur, OUTLINE, furHi);
-    rect(ctx, 6, headY - 9, 6, 3, '#1c1917'); // iconic black ear tip!
-    rect(ctx, 7, headY - 5, 3, 5, cream);
-
-    // Sculpted russet fox head + fluffy white cheek ruffs
-    roundedPixelRect(ctx, -12, headY + 1, 24, 20, fur, OUTLINE, furHi, furDark);
-    rect(ctx, -14, headY + 11, 4, 7, cream);
-    rect(ctx, 10, headY + 11, 4, 7, cream);
-    rect(ctx, -10, headY + 12, 20, 9, cream);
-    // Pointed muzzle highlight
-    rect(ctx, -4 + eyeShift, headY + 11, 8, 6, '#ffffff');
-
-    // Sharp emerald-amber fox eyes
-    if (blink) {
-      rect(ctx, -8 + eyeShift, headY + 9, 5, 1, OUTLINE);
-      rect(ctx, 3 + eyeShift, headY + 9, 5, 1, OUTLINE);
-    } else {
-      rect(ctx, -8 + eyeShift, headY + 7, 5, 5, OUTLINE);
-      rect(ctx, -7 + eyeShift, headY + 8, 3, 3, '#10b981');
-      px(ctx, -7 + eyeShift, headY + 8, '#ffffff');
-      rect(ctx, 3 + eyeShift, headY + 7, 5, 5, OUTLINE);
-      rect(ctx, 4 + eyeShift, headY + 8, 3, 3, '#10b981');
-      px(ctx, 4 + eyeShift, headY + 8, '#ffffff');
-    }
-    // Cute black fox nose & lively grin
-    rect(ctx, -2 + eyeShift, headY + 13, 4, 2, '#0f172a');
-    if (talkingOpen) {
-      rect(ctx, -2 + eyeShift, headY + 16, 4, 2, '#f43f5e');
-    } else {
-      rect(ctx, -3 + eyeShift, headY + 16, 6, 1, '#7c2d12');
-    }
-    // Red nautical headscarf bandana across brow
-    rect(ctx, -12, headY + 1, 24, 3, '#991b1b');
-    rect(ctx, -11, headY + 2, 22, 1, '#fbbf24');
+  // Luminous sea moon & stars through stern panes
+  drawLayeredGlow(ctx, 784, 158, 52, 52, 125, 211, 252, 0.28, 4);
+  fillPixelEllipse(ctx, 784, 158, 22, 22, '#e0f2fe');
+  fillPixelEllipse(ctx, 779, 154, 16, 16, '#ffffff');
+  for (let s = 0; s < 26; s++) {
+    const sx = 358 + ((s * 47) % 560);
+    const sy = 114 + ((s * 23) % 92);
+    const tw = 0.45 + 0.55 * Math.sin(t * 3.4 + s);
+    ctx.fillStyle = `rgba(186, 230, 253, ${tw.toFixed(2)})`;
+    ctx.fillRect(sx, sy, s % 4 === 0 ? 3 : 2, s % 4 === 0 ? 3 : 2);
   }
-
-  // ---- SPECIES 3: 雪鸮领航员「星羽」 (Biologically Accurate Snowy Owl Navigator) ----
-  else if (actor.species === 'snowy_owl_navigator') {
-    const plumage = '#f8fafc';
-    const plumageShade = '#cbd5e1';
-    const spot = '#64748b';
-    const cloak = actor.outfitColor || '#1e3a8a';
-
-    // Feathered snowy owl tail behind cloak
-    outlinedRect(ctx, tdir * 7 - 2, -13, 7, 8, plumage, OUTLINE, plumageShade);
-    px(ctx, tdir * 8, -10, spot);
-    px(ctx, tdir * 10, -8, spot);
-
-    // Taloned dark boots
-    outlinedRect(ctx, -6, -9 + Math.min(0, legL), 4, 9, '#1e293b', OUTLINE);
-    outlinedRect(ctx, 2, -9 + Math.min(0, legR), 4, 9, '#1e293b', OUTLINE);
-
-    // Star-embroidered deep-indigo navigator cloak + brass astrolabe clasp
-    roundedPixelRect(ctx, -10, -24, 20, 16, cloak, OUTLINE, '#3b82f6', '#0f172a');
-    rect(ctx, -4, -22, 8, 12, plumage); // snowy feathered chest
-    px(ctx, -2, -18, spot);
-    px(ctx, 2, -15, spot);
-    // Tiny golden stars embroidered on cloak
-    px(ctx, -8, -19, '#fde047');
-    px(ctx, 7, -16, '#fde047');
-    px(ctx, -7, -13, '#7dd3fc');
-    // Brass astrolabe clasp at collar
-    outlinedRect(ctx, -2, -24, 5, 4, '#fbbf24', '#78350f', '#fef08a');
-
-    // Feathered snowy-owl wing sleeves!
-    outlinedRect(ctx, -14, -22 + Math.round(walkCycle * 2), 5, 13, plumage, OUTLINE, '#ffffff');
-    px(ctx, -12, -17 + Math.round(walkCycle * 2), spot);
-    px(ctx, -12, -13 + Math.round(walkCycle * 2), spot);
-    outlinedRect(ctx, 9, -22 - Math.round(walkCycle * 2) + waveLift, 5, 13, plumage, OUTLINE, '#ffffff');
-    px(ctx, 11, -17 - Math.round(walkCycle * 2) + waveLift, spot);
-
-    // Smooth rounded earless Snowy Owl head (authentic snowy owl dome, subtle slate flecking!)
-    roundedPixelRect(ctx, -12, headY + 1, 24, 21, plumage, OUTLINE, '#ffffff', plumageShade);
-    // Subtle slate-grey snowy-owl crown flecks
-    rect(ctx, -8, headY + 3, 2, 1, spot);
-    rect(ctx, -2, headY + 2, 2, 1, spot);
-    rect(ctx, 5, headY + 3, 2, 1, spot);
-    // Facial disc framing
-    rect(ctx, -10, headY + 6, 20, 12, '#ffffff');
-
-    // Bright luminous golden-amber owl eyes (with brass navigator monocle on right eye!)
-    if (blink) {
-      rect(ctx, -9 + eyeShift, headY + 10, 5, 1, OUTLINE);
-      rect(ctx, 3 + eyeShift, headY + 10, 5, 1, OUTLINE);
-    } else {
-      rect(ctx, -9 + eyeShift, headY + 7, 6, 6, OUTLINE);
-      rect(ctx, -8 + eyeShift, headY + 8, 4, 4, '#f59e0b');
-      rect(ctx, -7 + eyeShift, headY + 9, 2, 2, '#0f172a');
-      px(ctx, -8 + eyeShift, headY + 8, '#fef9c3');
-
-      rect(ctx, 3 + eyeShift, headY + 7, 6, 6, '#d97706'); // brass monocle rim
-      rect(ctx, 4 + eyeShift, headY + 8, 4, 4, '#f59e0b');
-      rect(ctx, 5 + eyeShift, headY + 9, 2, 2, '#0f172a');
-      px(ctx, 4 + eyeShift, headY + 8, '#fef9c3');
-    }
-    // Crisp dark curved owl beak (moves slightly when speaking)
-    outlinedRect(ctx, -2 + eyeShift, headY + 12, 4, talkingOpen ? 5 : 4, '#1e293b', OUTLINE, '#475569');
-    if (talkingOpen) {
-      rect(ctx, -1 + eyeShift, headY + 15, 2, 2, '#f59e0b');
-    }
+  // Heavy leaded stern mullions & transoms + subtle glass specular sheen
+  for (const mx of [490, 638, 786]) {
+    drawBevelPanel(ctx, mx - 5, 106, 10, 170, '#3b2415', '#140b06', 2);
   }
-
-  // ---- SPECIES 4: 棕熊水手长「铁锚」 (Biologically Accurate Brown Bear Bosun) ----
-  else if (actor.species === 'brown_bear_bosun') {
-    const fur = '#8b5a2b';
-    const furHi = '#b57b45';
-    const furDark = '#5c3818';
-    const muzzle = '#e2b887';
-    const sweater = actor.outfitColor || '#1e3a5f';
-
-    // Cute short round brown bear tail
-    outlinedRect(ctx, tdir * 10 - 2, -14, 5, 5, fur, OUTLINE, furHi);
-
-    // Sturdy sea-bosun boots
-    outlinedRect(ctx, -8, -9 + Math.min(0, legL), 6, 9, '#29170a', OUTLINE, '#5c3818');
-    outlinedRect(ctx, 2, -9 + Math.min(0, legR), 6, 9, '#29170a', OUTLINE, '#5c3818');
-
-    // Broad cozy torso: navy-and-cream striped sailor sweater + leather harness & brass anchor!
-    roundedPixelRect(ctx, -12, -25, 24, 17, '#f8fafc', OUTLINE, '#ffffff', '#cbd5e1');
-    rect(ctx, -11, -23, 22, 3, sweater);
-    rect(ctx, -11, -17, 22, 3, sweater);
-    rect(ctx, -11, -11, 22, 2, sweater);
-    // Leather diagonal bosun strap & brass anchor emblem
-    rect(ctx, -8, -24, 3, 15, '#5c3818');
-    rect(ctx, 5, -24, 3, 15, '#5c3818');
-    outlinedRect(ctx, -3, -19, 6, 6, '#fbbf24', '#451a03', '#fef08a');
-
-    // Strong furry bear arms
-    outlinedRect(ctx, -16, -23 + Math.round(walkCycle * 2.5), 5, 13, fur, OUTLINE, furHi);
-    outlinedRect(ctx, 11, -23 - Math.round(walkCycle * 2.5) + waveLift, 5, 13, fur, OUTLINE, furHi);
-
-    // Rounded furry brown bear ears!
-    outlinedRect(ctx, -14, headY - 4, 7, 7, fur, OUTLINE, furHi);
-    rect(ctx, -12, headY - 2, 3, 3, muzzle);
-    outlinedRect(ctx, 7, headY - 4, 7, 7, fur, OUTLINE, furHi);
-    rect(ctx, 9, headY - 2, 3, 3, muzzle);
-
-    // Broad warm brown bear head
-    roundedPixelRect(ctx, -13, headY + 1, 26, 21, fur, OUTLINE, furHi, furDark);
-    // Warm tan bear snout & broad dark bear nose
-    roundedPixelRect(ctx, -6 + eyeShift, headY + 10, 12, 9, muzzle, furDark, '#f5d7b0');
-    rect(ctx, -3 + eyeShift, headY + 11, 6, 3, '#1c1917');
-    px(ctx, -2 + eyeShift, headY + 11, '#57534e');
-
-    // Friendly warm dark bear eyes
-    if (blink) {
-      rect(ctx, -8 + eyeShift, headY + 9, 4, 1, OUTLINE);
-      rect(ctx, 4 + eyeShift, headY + 9, 4, 1, OUTLINE);
-    } else {
-      rect(ctx, -8 + eyeShift, headY + 7, 4, 4, '#0f172a');
-      px(ctx, -7 + eyeShift, headY + 8, '#ffffff');
-      rect(ctx, 4 + eyeShift, headY + 7, 4, 4, '#0f172a');
-      px(ctx, 5 + eyeShift, headY + 8, '#ffffff');
-    }
-    // Hearty warm grin
-    if (talkingOpen) {
-      rect(ctx, -2 + eyeShift, headY + 16, 4, 2, '#e11d48');
-    } else {
-      rect(ctx, -3 + eyeShift, headY + 16, 6, 1, '#451a03');
-    }
-    // Cozy knitted navy sailor beanie
-    roundedPixelRect(ctx, -10, headY - 5, 20, 6, '#1e3a5f', OUTLINE, '#38bdf8', '#0f172a');
+  for (const lmx of [416, 564, 712, 860]) {
+    rect(ctx, lmx, 106, 3, 170, '#1f120b');
   }
-
-  // ---- SPECIES 5: 银海豹守护灵「汐月」 (Biologically Accurate Silver Harbor Seal Spirit) ----
-  else if (actor.species === 'silver_seal_spirit') {
-    const coat = '#cbd5e1';
-    const coatHi = '#f1f5f9';
-    const coatShade = '#94a3b8';
-    const spot = '#64748b';
-    const sash = actor.outfitColor || '#38bdf8';
-
-    // Gentle moonlit spirit glow aura behind body
-    drawLayeredGlow(ctx, 0, -24, 24, 28, 125, 211, 252, 0.24, 3);
-
-    // Graceful split hind-flipper seal tail trailing moonlit pearl shimmer!
-    const tw = Math.sin(time * 3.8 + seed) * 2.8;
-    ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(tdir * 6, -10);
-    ctx.quadraticCurveTo(tdir * 14, -8 + tw * 0.5, tdir * 19, -12 + tw);
-    ctx.stroke();
-    ctx.strokeStyle = coat;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(tdir * 6, -10);
-    ctx.quadraticCurveTo(tdir * 14, -8 + tw * 0.5, tdir * 19, -12 + tw);
-    ctx.stroke();
-    // Split twin hind flippers
-    outlinedRect(ctx, tdir * 19 - 2, -17 + Math.round(tw), 5, 5, coat, OUTLINE, coatHi);
-    outlinedRect(ctx, tdir * 19 - 1, -11 + Math.round(tw), 5, 5, coatShade, OUTLINE, coat);
-
-    // Soft floating translucent sea-foam hem & lower seal silhouette
-    roundedPixelRect(ctx, -9, -24, 18, 18, coat, OUTLINE, coatHi, coatShade);
-    // Harbor seal dappled silver spots on torso
-    rect(ctx, -6, -15, 2, 2, spot);
-    rect(ctx, 4, -18, 2, 2, spot);
-    rect(ctx, -3, -11, 2, 2, spot);
-
-    // Flowing translucent sea-foam pearl sash & glowing coral-pearl pendant!
-    rect(ctx, -10, -23, 20, 4, sash);
-    rect(ctx, -9, -22, 18, 1, '#e0f2fe');
-    outlinedRect(ctx, -2, -21, 5, 5, '#fef08a', '#0369a1', '#ffffff');
-
-    // Cute smooth seal fore-flippers
-    outlinedRect(ctx, -13, -21 + Math.round(walkCycle * 2), 4, 10, coat, OUTLINE, coatHi);
-    outlinedRect(ctx, 9, -21 - Math.round(walkCycle * 2) + waveLift, 4, 10, coat, OUTLINE, coatHi);
-
-    // Smooth round earless harbor seal head (authentic phocid seal — no external ears!)
-    roundedPixelRect(ctx, -12, headY + 1, 24, 21, coat, OUTLINE, coatHi, coatShade);
-    // Subtle silver dappled seal spots on brow
-    px(ctx, -8, headY + 4, spot);
-    px(ctx, 7, headY + 5, spot);
-    // Soft pale-white muzzle pads & delicate whiskers
-    rect(ctx, -7 + eyeShift, headY + 12, 14, 7, '#f8fafc');
-    rect(ctx, -12 + eyeShift, headY + 14, 4, 1, '#94a3b8');
-    rect(ctx, -12 + eyeShift, headY + 16, 4, 1, '#94a3b8');
-    rect(ctx, 8 + eyeShift, headY + 14, 4, 1, '#94a3b8');
-    rect(ctx, 8 + eyeShift, headY + 16, 4, 1, '#94a3b8');
-
-    // Big soulful dark-sapphire seal eyes
-    if (blink) {
-      rect(ctx, -8 + eyeShift, headY + 10, 5, 1, OUTLINE);
-      rect(ctx, 3 + eyeShift, headY + 10, 5, 1, OUTLINE);
-    } else {
-      rect(ctx, -8 + eyeShift, headY + 7, 5, 5, '#0f172a');
-      rect(ctx, -7 + eyeShift, headY + 8, 3, 3, '#1d4ed8');
-      rect(ctx, -7 + eyeShift, headY + 8, 2, 1, '#ffffff');
-      rect(ctx, 3 + eyeShift, headY + 7, 5, 5, '#0f172a');
-      rect(ctx, 4 + eyeShift, headY + 8, 3, 3, '#1d4ed8');
-      rect(ctx, 4 + eyeShift, headY + 8, 2, 1, '#ffffff');
-    }
-    // Cute heart-shaped dark seal nose & gentle smile
-    rect(ctx, -2 + eyeShift, headY + 12, 4, 2, '#1e293b');
-    if (talkingOpen) {
-      rect(ctx, -2 + eyeShift, headY + 16, 4, 2, '#fb7185');
-    } else {
-      rect(ctx, -3 + eyeShift, headY + 16, 6, 1, '#475569');
-    }
-
-    // Floating moonlit pearl crown crescent above head
-    const crownBob = Math.round(Math.sin(time * 3.5) * 1.5);
-    rect(ctx, -3, headY - 7 + crownBob, 6, 4, '#e0f2fe');
-    rect(ctx, -2, headY - 6 + crownBob, 4, 2, '#fef08a');
+  drawBevelPanel(ctx, 342, 184, 596, 10, '#3b2415', '#140b06', 2);
+  rect(ctx, 342, 146, 596, 3, '#1f120b');
+  rect(ctx, 342, 232, 596, 3, '#1f120b');
+  // Diagonal glass reflection streaks
+  for (let g = 0; g < 4; g++) {
+    const gx = 370 + g * 148;
+    drawPixelLine(ctx, gx, 114, gx - 22, 168, 'rgba(224, 242, 254, 0.14)', 4);
   }
-
   ctx.restore();
+  // Carved window sill ledge
+  drawBevelPanel(ctx, 318, 286, 644, 14, '#6b4226', '#140b06', 2);
+
+  // 3. Ship-in-a-Bottle Display Shelves & Nautical Library (Right Wall x = 1002..1186)
+  drawBevelPanel(ctx, 1002, 128, 182, 388, '#422515', '#120a05', 3);
+  for (let row = 0; row < 5; row++) {
+    const sy = 194 + row * 68;
+    drawBevelPanel(ctx, 1008, sy, 170, 10, '#5c351e', '#140b06', 2);
+    if (row === 0 || row === 2) {
+      // Detailed Pixel Ship-in-a-Bottle on wooden cradle!
+      const bx = 1044;
+      const by = sy - 38;
+      // Wooden cradle stand
+      rect(ctx, bx + 16, sy - 6, 64, 6, '#2b180e');
+      // Bottle silhouette
+      drawBevelPanel(ctx, bx, by + 6, 86, 28, '#0c4a6e', '#082f49', 2);
+      rect(ctx, bx + 4, by + 10, 78, 20, 'rgba(186, 230, 253, 0.34)');
+      // Bottle neck & cork
+      drawBevelPanel(ctx, bx + 86, by + 13, 18, 14, '#0c4a6e', '#082f49', 2);
+      rect(ctx, bx + 102, by + 15, 8, 10, '#b45309');
+      // Miniature sailing galleon inside bottle!
+      rect(ctx, bx + 20, by + 23, 44, 5, '#78350f');
+      rect(ctx, bx + 32, by + 11, 2, 13, '#fef3c7');
+      rect(ctx, bx + 48, by + 12, 2, 12, '#fef3c7');
+      rect(ctx, bx + 26, by + 13, 12, 8, '#f8fafc');
+      rect(ctx, bx + 42, by + 14, 12, 7, '#e0f2fe');
+      // Glass specular glint
+      rect(ctx, bx + 8, by + 12, 40, 2, '#ffffff');
+    } else {
+      // Leather-bound antique maritime ledgers & brass spyglass
+      const spineColors = ['#7f1d1d', '#1e3a8a', '#065f46', '#92400e', '#312e81', '#581c87'];
+      for (let b = 0; b < 8; b++) {
+        const bx = 1016 + b * 19;
+        const bh = 36 + ((b * 7 + row * 5) % 12);
+        const col = spineColors[(b + row * 2) % spineColors.length]!;
+        drawBevelPanel(ctx, bx, sy - bh, 16, bh, col, '#120a05', 2);
+        rect(ctx, bx + 3, sy - bh + 6, 10, 2, '#fbbf24');
+        rect(ctx, bx + 3, sy - 10, 10, 2, '#fbbf24');
+      }
+    }
+  }
+
+  // 4. Swaying Brass Gimbaled Oil Lamps (Center + Side Sconces!)
+  const swayAmp = state.stageCue === 'lantern_sway' ? 24 : 12;
+  const swayX = Math.sin(t * 2.1) * swayAmp;
+  const lampX = Math.round(640 + swayX);
+  const lampY = 186;
+  // Brass ceiling chain & gimbal rings
+  drawPixelLine(ctx, 640, 74, lampX, lampY, '#926728', 4);
+  drawPixelEllipseRing(ctx, lampX, lampY + 20, 26, 26, 4, '#fbbf24');
+  drawPixelEllipseRing(ctx, lampX, lampY + 20, 22, 12, 3, '#d97706');
+  drawBrassShipLanternHiRes(ctx, 640, lampY + 4, t, 'warm', 0, swayX);
+  // Extra wide warm cabin light cone
+  drawLightCone(ctx, lampX, lampY + 36, 40, 320, 310, 253, 224, 128, 0.14, swayX * 1.6);
+
+  // Flanking cabin wall gimbal oil lamps
+  drawBrassShipLanternHiRes(ctx, 290, 212, t + 1.2, 'warm', 16, swayX * 0.45);
+  drawBrassShipLanternHiRes(ctx, 976, 212, t + 2.4, 'warm', 16, swayX * 0.45);
+
+  // 5. Carved Walnut Captain's Desk with Wax-Sealed Logbook, Brass Telescope & Pearl Globe (Clue #2, HiRes x = 412)
+  drawBevelPanel(ctx, 312, 410, 204, 106, '#4f2d1b', '#140b06', 3);
+  // Left & right carved drawer pedestals + central kneehole recess
+  rect(ctx, 386, 424, 56, 90, '#24130b');
+  for (const dx of [320, 448]) {
+    for (let d = 0; d < 3; d++) {
+      drawBevelPanel(ctx, dx, 424 + d * 28, 60, 24, '#5e3621', '#180d07', 2);
+      rect(ctx, dx + 24, 434 + d * 28, 12, 4, '#fbbf24'); // brass drawer pull
+    }
+  }
+  // Ornate beveled walnut desktop with emerald leather blotter inlay
+  drawBevelPanel(ctx, 300, 396, 228, 18, '#6e4026', '#140b06', 3);
+  rect(ctx, 344, 399, 138, 6, '#065f46');
+
+  // Glowing Pearl Nautical Globe on Desk Left (x = 328)
+  drawLayeredGlow(ctx, 330, 372, 26, 24, 103, 232, 249, 0.24, 3);
+  rect(ctx, 322, 390, 16, 6, '#b88d42');
+  rect(ctx, 328, 382, 4, 8, '#d97706');
+  drawPixelEllipseRing(ctx, 330, 370, 15, 15, 2, '#fbbf24');
+  fillPixelEllipse(ctx, 330, 370, 12, 12, '#0369a1');
+  fillPixelEllipse(ctx, 327, 367, 6, 5, '#67e8f9');
+  rect(ctx, 332, 371, 6, 4, '#34d399');
+  px(ctx, 325, 365, '#ffffff');
+
+  // Open Weathered Ship Logbook with Torn Half-Page & Crimson Wax Seal! (x = 408)
+  drawBevelPanel(ctx, 366, 374, 44, 28, '#fef3c7', '#78350f', 2);
+  drawBevelPanel(ctx, 410, 374, 30, 24, '#fde68a', '#78350f', 2);
+  // Jagged torn page corner cutout
+  rect(ctx, 430, 388, 10, 10, '#6e4026');
+  // Ink lines & red wax seal bookmark ribbon
+  for (let ly = 380; ly <= 394; ly += 4) {
+    rect(ctx, 372, ly, 32, 2, '#92400e');
+  }
+  rect(ctx, 414, 380, 18, 2, '#92400e');
+  fillPixelEllipse(ctx, 408, 398, 6, 6, '#991b1b');
+  fillPixelEllipse(ctx, 407, 397, 3, 3, '#ef4444');
+  // Quill feather & brass inkwell
+  drawBevelPanel(ctx, 452, 384, 14, 14, '#1e293b', '#090d16', 2);
+  rect(ctx, 456, 386, 6, 4, '#b88d42');
+  drawPixelLine(ctx, 459, 386, 470, 358, '#f8fafc', 3);
+  drawPixelLine(ctx, 464, 372, 472, 364, '#e2e8f0', 4);
+  // Brass Spyglass Telescope resting on desk right
+  drawPixelLine(ctx, 480, 392, 514, 384, '#140b06', 9);
+  drawPixelLine(ctx, 480, 392, 514, 384, '#d97706', 5);
+  drawPixelLine(ctx, 482, 390, 512, 382, '#fef08a', 2);
+  drawLayeredGlow(ctx, 412, 388, 64, 36, 254, 240, 138, 0.25, 3);
+
+  // 6. Iron-Bound Antique Sea Chest with Glowing Coral Glass Bottle Message (Clue #3, HiRes x = 688)
+  drawBevelPanel(ctx, 622, 428, 134, 88, '#5c341d', '#140b06', 3);
+  //Slightly open domed chest lid revealing glowing interior
+  drawBevelPanel(ctx, 618, 410, 142, 22, '#784426', '#140b06', 3);
+  rect(ctx, 624, 428, 130, 5, '#083344'); // glowing shadow crack inside chest
+  // Riveted brass chest straps & lockplate
+  for (const sx of [644, 724]) {
+    drawBevelPanel(ctx, sx, 412, 10, 102, '#b88d42', '#1a0f08', 2);
+    rect(ctx, sx + 3, 444, 4, 4, '#fef08a');
+    rect(ctx, sx + 3, 484, 4, 4, '#fef08a');
+  }
+  drawBevelPanel(ctx, 678, 426, 22, 20, '#d97706', '#1a0f08', 2);
+  rect(ctx, 687, 434, 4, 7, '#140b06'); // keyhole
+
+  // Glowing Coral-Stoppered Glass Bottle peeking out!
+  const bGlow = 0.72 + 0.28 * Math.sin(t * 4.5);
+  drawLayeredGlow(ctx, 690, 410, 48 * bGlow, 38 * bGlow, 56, 189, 248, 0.36 * bGlow, 4);
+  drawBevelPanel(ctx, 676, 390, 26, 34, '#38bdf8', '#082f49', 2);
+  rect(ctx, 680, 394, 18, 26, '#7dd3fc');
+  rect(ctx, 682, 400, 12, 16, '#fef3c7'); // rolled thank-you letter inside
+  rect(ctx, 684, 404, 8, 2, '#92400e');
+  rect(ctx, 684, 409, 8, 2, '#92400e');
+  rect(ctx, 682, 395, 4, 18, '#e0f2fe'); // glass specular glint
+  // Pink coral cork stopper!
+  drawBevelPanel(ctx, 682, 380, 14, 12, '#fb7185', '#4c0519', 2);
+  rect(ctx, 685, 382, 6, 4, '#fda4af');
+
+  // 7. Polished Mahogany Floor + Ornate Crimson-Gold Turkish Deck Rug (y = 516..636)
+  drawOakDeckPlanksHiRes(ctx, 0, 516, HIRES_W, 120, '#442a1b', 88, 24, 23);
+  // Crimson-gold Turkish rug with tasseled fringe & stepped geometric border
+  const rugX = 272;
+  const rugY = 530;
+  const rugW = 736;
+  const rugH = 74;
+  // Golden fringe tassels along left & right edges
+  for (let fy = rugY + 4; fy < rugY + rugH - 2; fy += 6) {
+    rect(ctx, rugX - 10, fy, 10, 3, '#fde68a');
+    rect(ctx, rugX + rugW, fy, 10, 3, '#fde68a');
+  }
+  drawBevelPanel(ctx, rugX, rugY, rugW, rugH, '#7f1d1d', '#290707', 3);
+  rect(ctx, rugX + 10, rugY + 8, rugW - 20, rugH - 16, '#991b1b');
+  // Inner gold double border
+  rect(ctx, rugX + 16, rugY + 12, rugW - 32, 4, '#fbbf24');
+  rect(ctx, rugX + 16, rugY + rugH - 16, rugW - 32, 4, '#fbbf24');
+  rect(ctx, rugX + 16, rugY + 12, 4, rugH - 24, '#fbbf24');
+  rect(ctx, rugX + rugW - 20, rugY + 12, 4, rugH - 24, '#fbbf24');
+  // Woven diamond medallions across rug center
+  for (let dx = rugX + 64; dx < rugX + rugW - 56; dx += 88) {
+    fillPixelPolygon(
+      ctx,
+      [
+        [dx, rugY + 22],
+        [dx + 22, rugY + 37],
+        [dx, rugY + 52],
+        [dx - 22, rugY + 37],
+      ],
+      '#b45309'
+    );
+    fillPixelPolygon(
+      ctx,
+      [
+        [dx, rugY + 27],
+        [dx + 14, rugY + 37],
+        [dx, rugY + 47],
+        [dx - 14, rugY + 37],
+      ],
+      '#fde047'
+    );
+    fillPixelPolygon(
+      ctx,
+      [
+        [dx, rugY + 32],
+        [dx + 6, rugY + 37],
+        [dx, rugY + 42],
+        [dx - 6, rugY + 37],
+      ],
+      '#0e7490'
+    );
+  }
+
+  endHiRes(ctx);
+}
+
+// ============================================================================
+// Room 3: chart_room (甲板三 · 星象海图室 / 星图导航观测舱) — 1280×720 Koi-Density
+// ============================================================================
+
+function drawChartRoom(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
+  const t = state.time;
+
+  beginHiRes(ctx);
+
+  // 1. Deep Celestial Dome Star Map Painted Across Upper Bulkhead (y = 0..320)
+  drawBayerGradient(ctx, 0, 0, HIRES_W, 330, ['#050c20', '#0a1838', '#0f2552', '#143366']);
+
+  // Vaulted dome arch painted sky disc
+  fillPixelEllipse(ctx, 640, 296, 650, 272, '#0b1b3e');
+  drawPixelEllipseRing(ctx, 640, 296, 648, 270, 6, '#b88d42');
+  // Golden celestial meridian & latitude arcs painted on the dome
+  for (const [rx, ry] of [
+    [220, 124],
+    [360, 194],
+    [500, 244],
+  ] as const) {
+    drawPixelEllipseRing(ctx, 640, 304, rx, ry, 3, 'rgba(251, 191, 36, 0.28)');
+  }
+  // Vertical dome zodiac longitude ribs
+  for (let ang = -3; ang <= 3; ang++) {
+    drawPixelQuadCurve(
+      ctx,
+      640,
+      26,
+      640 + ang * 116,
+      160,
+      640 + ang * 195,
+      308,
+      'rgba(251, 191, 36, 0.20)',
+      2,
+      14
+    );
+  }
+
+  // Painted Constellation Lines & Sparkling Gold/Cyan Stars
+  const domeStars: readonly (readonly [number, number])[] = [
+    [210, 146], [286, 108], [362, 152], [446, 94], [534, 82],
+    [640, 64], [744, 102], [838, 86], [944, 142], [1048, 114],
+    [624, 182], [672, 154], [492, 166], [790, 178],
+  ];
+  for (let i = 0; i < domeStars.length - 1; i++) {
+    const [x1, y1] = domeStars[i]!;
+    const [x2, y2] = domeStars[i + 1]!;
+    if (Math.abs(x1 - x2) < 220) {
+      drawPixelLine(ctx, x1, y1, x2, y2, 'rgba(125, 211, 252, 0.34)', 2);
+    }
+  }
+  for (let i = 0; i < domeStars.length; i++) {
+    const [sx, sy] = domeStars[i]!;
+    const tw = 0.55 + 0.45 * Math.sin(t * 3.6 + i * 1.4);
+    drawPixelSparkleHiRes(
+      ctx,
+      sx,
+      sy,
+      i % 3 === 0 ? 6 : 4,
+      `rgba(254, 240, 138, ${tw.toFixed(2)})`
+    );
+  }
+
+  // 2. Wood-and-Brass Lower Bulkhead Wall & Hanging Constellation Banners (y = 304..516)
+  drawBevelPanel(ctx, 0, 304, HIRES_W, 212, '#1d263b', '#0a0f1c', 2);
+  for (let px0 = 24; px0 < HIRES_W; px0 += 92) {
+    drawBevelPanel(ctx, px0, 318, 82, 188, '#26324d', '#111827', 2);
+  }
+  // Brass dome cornice rail
+  drawBevelPanel(ctx, 0, 298, HIRES_W, 14, '#b88d42', '#1a0f08', 2);
+  rect(ctx, 4, 301, HIRES_W - 8, 2, '#fef08a');
+
+  // Hanging Deep-Sapphire & Gold Constellation Banners!
+  const drawConstellationBanner = (bx: number, by: number, phase: number) => {
+    const sway = Math.round(Math.sin(t * 1.6 + phase) * 3);
+    // Brass crossbar rod
+    drawBevelPanel(ctx, bx - 30, by, 60, 8, '#b88d42', '#1a0f08', 2);
+    fillPixelEllipse(ctx, bx - 32, by + 4, 5, 5, '#fbbf24');
+    fillPixelEllipse(ctx, bx + 32, by + 4, 5, 5, '#fbbf24');
+    // Swallowtail navy-velvet banner cloth
+    fillPixelPolygon(
+      ctx,
+      [
+        [bx - 24, by + 8],
+        [bx + 24, by + 8],
+        [bx + 24 + sway, by + 114],
+        [bx + sway, by + 96],
+        [bx - 24 + sway, by + 114],
+      ],
+      '#172554'
+    );
+    drawPixelLine(ctx, bx - 22, by + 10, bx - 22 + sway, by + 110, '#fbbf24', 2);
+    drawPixelLine(ctx, bx + 22, by + 10, bx + 22 + sway, by + 110, '#fbbf24', 2);
+    // Embroidered golden crescent moon & star sigil
+    fillPixelEllipse(ctx, bx + Math.round(sway * 0.5), by + 46, 11, 11, '#fde047');
+    fillPixelEllipse(ctx, bx + 5 + Math.round(sway * 0.5), by + 43, 9, 9, '#172554');
+    drawPixelSparkleHiRes(ctx, bx + Math.round(sway * 0.6), by + 74, 5, '#67e8f9');
+  };
+  drawConstellationBanner(340, 310, 0.4);
+  drawConstellationBanner(814, 310, 1.9);
+
+  // 3. Left & Right Mahogany Spyglass, Scroll & Bioluminescent Lantern Jar Cabinets
+  for (const [sx, side] of [
+    [128, 0],
+    [986, 1],
+  ] as const) {
+    drawBevelPanel(ctx, sx, 316, 156, 200, '#3a2215', '#120a05', 3);
+    for (let row = 0; row < 3; row++) {
+      const ry = 368 + row * 56;
+      drawBevelPanel(ctx, sx + 8, ry, 140, 8, '#54321e', '#140b06', 2);
+      // Rolled parchment star charts with ribbon ties
+      drawBevelPanel(ctx, sx + 16, ry - 20, 48, 16, '#fef3c7', '#78350f', 2);
+      rect(ctx, sx + 38, ry - 20, 4, 16, '#991b1b');
+      // Brass spyglass on stand
+      drawPixelLine(ctx, sx + 74, ry - 8, sx + 126, ry - 18, '#b45309', 7);
+      drawPixelLine(ctx, sx + 76, ry - 10, sx + 124, ry - 20, '#fde047', 2);
+    }
+    // Glowing Bioluminescent Specimen Lantern Jar atop each cabinet!
+    const jarX = sx + 78;
+    const jarY = 286;
+    const jPulse = 0.78 + 0.22 * Math.sin(t * 3.8 + side * 2.1);
+    drawLayeredGlow(ctx, jarX, jarY + 14, 44 * jPulse, 36 * jPulse, 34, 211, 238, 0.32 * jPulse, 4);
+    drawBevelPanel(ctx, jarX - 14, jarY, 28, 30, '#0c4a6e', '#082f49', 2);
+    rect(ctx, jarX - 10, jarY + 4, 20, 22, '#22d3ee');
+    rect(ctx, jarX - 6, jarY + 8, 12, 14, '#cffafe');
+    drawBevelPanel(ctx, jarX - 11, jarY - 6, 22, 8, '#b88d42', '#1a0f08', 2);
+    // Floating glowing motes inside jar
+    px(ctx, jarX - 3, jarY + 11 + Math.round(Math.sin(t * 5 + side) * 2), '#ffffff');
+    px(ctx, jarX + 4, jarY + 16 - Math.round(Math.cos(t * 4 + side) * 2), '#ffffff');
+  }
+
+  // 4. Giant Polished Brass Armillary Astrolabe Spinning Slowly! (Centerpiece x = 576, y = 248)
+  const astroX = 576;
+  const astroY = 246;
+  const spinSpeed = state.stageCue === 'astrolabe_spin' ? 2.6 : 0.65;
+  const rot = t * spinSpeed;
+
+  // Suspension brass column from dome apex
+  drawBevelPanel(ctx, astroX - 6, 0, 12, 154, '#b88d42', '#1a0f08', 2);
+  rect(ctx, astroX - 2, 0, 3, 152, '#fef08a');
+  drawLayeredGlow(ctx, astroX, astroY, 134, 112, 56, 189, 248, 0.26, 4);
+
+  // Outer graduated brass zodiac ring (double-beveled pixel ring!)
+  drawPixelEllipseRing(ctx, astroX, astroY, 92, 92, 10, '#1a0f08');
+  drawPixelEllipseRing(ctx, astroX, astroY, 90, 90, 7, '#b45309');
+  drawPixelEllipseRing(ctx, astroX, astroY, 88, 88, 3, '#fde047');
+  // 12 zodiac tick studs around outer ring
+  for (let z = 0; z < 12; z++) {
+    const za = (z * Math.PI) / 6;
+    const zx = Math.round(astroX + Math.cos(za) * 87);
+    const zy = Math.round(astroY + Math.sin(za) * 87);
+    rect(ctx, zx - 2, zy - 2, 4, 4, '#fef9c3');
+  }
+
+  // Animated spinning golden inner orbital ring #1 (horizontal-elliptic)
+  const r1y = Math.max(16, Math.round(Math.abs(Math.sin(rot)) * 74));
+  drawPixelEllipseRing(ctx, astroX, astroY, 82, r1y, 5, '#fbbf24');
+  drawPixelEllipseRing(ctx, astroX, astroY, 80, Math.max(12, r1y - 2), 2, '#fef9c3');
+
+  // Animated spinning cyan star-track orbital ring #2 (vertical-elliptic)
+  const r2x = Math.max(16, Math.round(Math.abs(Math.cos(rot * 0.82)) * 78));
+  drawPixelEllipseRing(ctx, astroX, astroY, r2x, 78, 4, '#22d3ee');
+  drawPixelEllipseRing(ctx, astroX, astroY, Math.max(12, r2x - 2), 76, 2, '#cffafe');
+
+  // Rotating brass equatorial axis rod & orbiting tiny golden planets
+  const axX = Math.round(Math.cos(rot * 0.5) * 64);
+  const axY = Math.round(Math.sin(rot * 0.5) * 64);
+  drawPixelLine(ctx, astroX - axX, astroY - axY, astroX + axX, astroY + axY, '#d97706', 3);
+  fillPixelEllipse(ctx, astroX + axX, astroY + axY, 6, 6, '#fde047');
+  fillPixelEllipse(ctx, astroX - axX, astroY - axY, 5, 5, '#67e8f9');
+
+  // Radiant silver-cyan star core at astrolabe center
+  fillPixelEllipse(ctx, astroX, astroY, 16, 16, '#0284c7');
+  fillPixelEllipse(ctx, astroX, astroY, 12, 12, '#bae6fd');
+  fillPixelEllipse(ctx, astroX - 2, astroY - 2, 6, 6, '#ffffff');
+  drawPixelSparkleHiRes(ctx, astroX, astroY, 20, 'rgba(224, 242, 254, 0.72)');
+
+  // 5. Wide Mahogany Drafting Table with Star Charts, Sextant, Compass Rose & Silver Pin (Clue #4, HiRes x = 576)
+  // Carved trestle legs & lower chart-scroll shelf
+  drawBevelPanel(ctx, 434, 412, 286, 104, '#472918', '#140b06', 3);
+  rect(ctx, 464, 428, 226, 86, '#23130b');
+  // Under-table rolled star-chart tubes
+  for (let c = 0; c < 4; c++) {
+    drawBevelPanel(ctx, 476 + c * 52, 478, 44, 16, '#f5e6c8', '#78350f', 2);
+  }
+  // Wide mahogany drafting tabletop
+  drawBevelPanel(ctx, 418, 396, 318, 20, '#6b3e24', '#140b06', 3);
+  rect(ctx, 424, 400, 306, 3, '#9a5b36');
+  // Brass table corner plates
+  rect(ctx, 418, 396, 14, 10, '#fbbf24');
+  rect(ctx, 722, 396, 14, 10, '#fbbf24');
+
+  // Spread Star Chart Parchment + Drawn Compass Rose + Brass Sextant!
+  drawBevelPanel(ctx, 452, 378, 248, 28, '#0c2748', '#b88d42', 3);
+  // Subtle drawn star grid & golden compass rose on left of chart
+  for (let gx = 468; gx < 690; gx += 28) {
+    rect(ctx, gx, 382, 1, 20, 'rgba(125, 211, 252, 0.28)');
+  }
+  drawPixelSparkleHiRes(ctx, 492, 392, 9, '#fbbf24');
+  // Brass Sextant resting on right side of drafting table
+  drawPixelLine(ctx, 646, 382, 668, 398, '#fbbf24', 3);
+  drawPixelLine(ctx, 646, 382, 634, 398, '#fbbf24', 3);
+  drawPixelQuadCurve(ctx, 632, 398, 650, 404, 670, 398, '#fde047', 3, 8);
+
+  // Glowing Misplaced Southern Cross Silver Star Pin! (x = 576)
+  const pinPulse = 0.7 + 0.3 * Math.sin(t * 5.2);
+  drawLayeredGlow(ctx, 576, 386, 44 * pinPulse, 30 * pinPulse, 125, 211, 252, 0.44 * pinPulse, 4);
+  rect(ctx, 573, 368, 6, 24, '#e2e8f0');
+  rect(ctx, 575, 368, 2, 24, '#ffffff');
+  drawBevelPanel(ctx, 566, 360, 20, 14, '#22d3ee', '#083344', 2);
+  drawPixelSparkleHiRes(ctx, 576, 367, 7, '#ffffff');
+
+  // Flanking Cyan Star-Light Ship Lanterns
+  drawBrassShipLanternHiRes(ctx, 326, 294, t, 'cyan', 26, Math.sin(t * 1.8) * 3);
+  drawBrassShipLanternHiRes(ctx, 830, 294, t + 1.5, 'cyan', 26, Math.sin(t * 1.8 + 1) * 3);
+
+  // 6. Dark Indigo-Stained Oak Observatory Floor with Inlaid Brass Star Border (y = 516..636)
+  drawOakDeckPlanksHiRes(ctx, 0, 516, HIRES_W, 120, '#2a2d44', 88, 24, 37);
+  rect(ctx, 240, 536, 800, 4, 'rgba(251, 191, 36, 0.42)');
+  rect(ctx, 240, 610, 800, 4, 'rgba(251, 191, 36, 0.42)');
+
+  endHiRes(ctx);
+}
+
+// ============================================================================
+// Room 4: cargo_hold (甲板四 · 荧光底舱 / 底层橡木货舱) — 1280×720 Koi-Density
+// ============================================================================
+
+function drawCargoHold(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
+  const t = state.time;
+
+  beginHiRes(ctx);
+
+  // 1. Deep Curved Oak Hull Planking & Heavy Timber Ribs (y = 0..516)
+  drawBayerGradient(ctx, 0, 0, HIRES_W, 516, ['#120b07', '#1e130c', '#291a11', '#1a110b']);
+  // Horizontal interior hull strakes with caulk seams
+  for (let hy = 64; hy < 516; hy += 36) {
+    rect(ctx, 0, hy, HIRES_W, 3, '#0d0704');
+    rect(ctx, 0, hy + 3, HIRES_W, 2, 'rgba(138, 90, 52, 0.16)');
+  }
+  // Curved Ribbed Heavy Oak Hull Frames & Iron-Bolted Stanchions
+  for (let rx = 56; rx < HIRES_W; rx += 152) {
+    // Slightly curved vertical hull rib using stepped bevel blocks
+    drawBevelPanel(ctx, rx, 0, 32, 160, '#3e2516', '#100804', 3);
+    drawBevelPanel(ctx, rx + 4, 160, 30, 200, '#3a2214', '#100804', 3);
+    drawBevelPanel(ctx, rx + 10, 360, 28, 156, '#331e12', '#100804', 3);
+    // Iron bolt strap plates across each rib
+    for (const by of [118, 256, 404]) {
+      drawBevelPanel(ctx, rx + 2, by, 34, 12, '#334155', '#0f172a', 2);
+      rect(ctx, rx + 8, by + 4, 4, 4, '#94a3b8');
+      rect(ctx, rx + 26, by + 4, 4, 4, '#94a3b8');
+    }
+  }
+  // Massive Overhead Deck Beam with Notched Knees
+  drawBevelPanel(ctx, 0, 56, HIRES_W, 28, '#4a2e1b', '#120a05', 3);
+  rect(ctx, 4, 60, HIRES_W - 8, 3, '#73482b');
+
+  // 2. Stacked Oak Spice Barrels, Rope-Bound Expedition Crates & Vintage Sea Chests
+  const drawOakBarrelHiRes = (bx: number, by: number) => {
+    const bRamp = makeRamp('#734527');
+    drawBevelPanel(ctx, bx + 4, by, 56, 76, bRamp.base, '#140b06', 3);
+    // Rounded barrel stave bulge sides
+    rect(ctx, bx, by + 12, 6, 52, bRamp.sh2);
+    rect(ctx, bx + 58, by + 12, 6, 52, bRamp.sh2);
+    // Vertical barrel staves
+    for (let sx = bx + 14; sx < bx + 54; sx += 12) {
+      rect(ctx, sx, by + 4, 2, 68, bRamp.sh);
+    }
+    rect(ctx, bx + 16, by + 4, 4, 68, bRamp.hi);
+    // Heavy riveted dark-iron hoops
+    drawBevelPanel(ctx, bx, by + 12, 64, 9, '#334155', '#0f172a', 2);
+    drawBevelPanel(ctx, bx, by + 54, 64, 9, '#334155', '#0f172a', 2);
+    // Cinnamon-gold spice guild stencil emblem
+    drawBevelPanel(ctx, bx + 20, by + 29, 24, 18, '#b45309', '#2b1406', 2);
+    rect(ctx, bx + 26, by + 35, 12, 6, '#fde047');
+  };
+
+  // Left pyramid of cinnamon-tea spice barrels
+  drawOakBarrelHiRes(154, 440);
+  drawOakBarrelHiRes(224, 440);
+  drawOakBarrelHiRes(188, 366);
+  drawOakBarrelHiRes(296, 440);
+
+  // Rope-Bound Expedition Crate & Coiled Anchor Rope
+  const drawExpeditionCrateHiRes = (cx: number, cy: number, cw: number, ch: number) => {
+    drawBevelPanel(ctx, cx, cy, cw, ch, '#6b4226', '#160c07', 3);
+    drawBevelPanel(ctx, cx + 8, cy + 8, cw - 16, ch - 16, '#57351e', '#1e1109', 2);
+    // Diagonal wooden cross-brace
+    drawPixelLine(ctx, cx + 10, cy + 10, cx + cw - 10, cy + ch - 10, '#7c4d2d', 6);
+    drawPixelLine(ctx, cx + cw - 10, cy + 10, cx + 10, cy + ch - 10, '#7c4d2d', 6);
+    // Rope lashings tied around crate
+    rect(ctx, cx + Math.floor(cw / 2) - 4, cy + 2, 8, ch - 4, '#c29b62');
+    rect(ctx, cx + 2, cy + Math.floor(ch / 2) - 3, cw - 4, 6, '#c29b62');
+    rect(ctx, cx + Math.floor(cw / 2) - 1, cy + 2, 2, ch - 4, '#785024');
+  };
+  drawExpeditionCrateHiRes(378, 442, 74, 74);
+  drawCoiledRopeHiRes(ctx, 388, 412, 54, 30);
+
+  // Right-side vintage expedition crate & sea chest (behind Bosun Bear)
+  drawExpeditionCrateHiRes(914, 446, 68, 70);
+  drawBevelPanel(ctx, 988, 464, 78, 52, '#5c341d', '#140b06', 3);
+  rect(ctx, 1004, 466, 6, 48, '#b88d42');
+  rect(ctx, 1046, 466, 6, 48, '#b88d42');
+
+  // 3. Clusters of Luminous Cyan-Violet Starlight Barnacles & Sea Crystals Clinging to Hull Planks!
+  const barnacleClusters: readonly (readonly [number, number, boolean])[] = [
+    [122, 266, false],
+    [276, 232, true],
+    [430, 300, false],
+    [704, 252, true],
+    [772, 468, false],
+    [926, 288, true],
+    [1024, 246, false],
+    [140, 488, true],
+  ];
+  const chimeBoost = state.stageCue === 'barnacle_chime' ? 1.48 : 1.0;
+  for (let i = 0; i < barnacleClusters.length; i++) {
+    const [bx, by, isViolet] = barnacleClusters[i]!;
+    const pulse = (0.66 + 0.34 * Math.sin(t * 3.4 + i * 1.5)) * chimeBoost;
+    drawLayeredGlow(
+      ctx,
+      bx,
+      by,
+      40 * pulse,
+      30 * pulse,
+      isViolet ? 167 : 34,
+      isViolet ? 139 : 211,
+      isViolet ? 250 : 238,
+      0.30 * Math.min(1.4, pulse),
+      3
+    );
+    // Sculpted crystalline barnacle cones & glowing sea crystal shards
+    const mainCol = isViolet ? '#7c3aed' : '#0891b2';
+    const hiCol = isViolet ? '#ddd6fe' : '#a5f3fc';
+    const darkCol = isViolet ? '#2e1065' : '#083344';
+    fillPixelPolygon(
+      ctx,
+      [
+        [bx - 16, by + 10],
+        [bx - 8, by - 12],
+        [bx + 4, by - 10],
+        [bx + 12, by + 10],
+      ],
+      darkCol
+    );
+    fillPixelPolygon(
+      ctx,
+      [
+        [bx - 12, by + 8],
+        [bx - 6, by - 9],
+        [bx + 2, by - 7],
+        [bx + 8, by + 8],
+      ],
+      mainCol
+    );
+    rect(ctx, bx - 5, by - 7, 5, 5, hiCol);
+    // Secondary crystal spire beside barnacle
+    fillPixelPolygon(
+      ctx,
+      [
+        [bx + 6, by + 12],
+        [bx + 14, by - 4],
+        [bx + 22, by + 12],
+      ],
+      isViolet ? '#a78bfa' : '#22d3ee'
+    );
+    px(ctx, bx + 14, by - 2, '#ffffff');
+  }
+
+  // 4. Suspended Pearl-Crested Bronze Ship's Bell on Oak Gantry (Clue #5: pearl_ship_bell, HiRes x = 548)
+  drawBevelPanel(ctx, 490, 286, 18, 230, '#4a2e1b', '#140b06', 3);
+  drawBevelPanel(ctx, 592, 286, 18, 230, '#4a2e1b', '#140b06', 3);
+  drawBevelPanel(ctx, 480, 274, 140, 22, '#633c22', '#140b06', 3);
+  // Diagonal corner knee braces on gantry
+  drawPixelLine(ctx, 506, 324, 534, 294, '#3b2415', 7);
+  drawPixelLine(ctx, 594, 324, 566, 294, '#3b2415', 7);
+
+  const bellSwing =
+    state.stageCue === 'barnacle_chime' ? Math.sin(t * 14) * 10 : Math.sin(t * 1.8) * 2.4;
+  const bellX = Math.round(548 + bellSwing);
+  const bellY = 356;
+  drawLayeredGlow(ctx, bellX, bellY + 12, 62, 54, 251, 191, 36, 0.30 * chimeBoost, 4);
+  // Brass yoke & mount
+  drawPixelLine(ctx, 548, 296, bellX, bellY - 26, '#b88d42', 6);
+  // Sculpted bronze ship's bell silhouette
+  fillPixelPolygon(
+    ctx,
+    [
+      [bellX - 18, bellY - 24],
+      [bellX + 18, bellY - 24],
+      [bellX + 26, bellY + 10],
+      [bellX + 34, bellY + 20],
+      [bellX - 34, bellY + 20],
+      [bellX - 26, bellY + 10],
+    ],
+    '#241406'
+  );
+  fillPixelPolygon(
+    ctx,
+    [
+      [bellX - 15, bellY - 21],
+      [bellX + 15, bellY - 21],
+      [bellX + 22, bellY + 9],
+      [bellX + 29, bellY + 17],
+      [bellX - 29, bellY + 17],
+      [bellX - 22, bellY + 9],
+    ],
+    '#d97706'
+  );
+  // Golden rim highlights & left specular stripe
+  rect(ctx, bellX - 14, bellY - 18, 6, 32, '#fde047');
+  rect(ctx, bellX - 26, bellY + 12, 52, 4, '#fbbf24');
+  // Embossed Glowing Pearl Crest on Bell Face!
+  fillPixelEllipse(ctx, bellX, bellY - 2, 9, 9, '#0284c7');
+  fillPixelEllipse(ctx, bellX, bellY - 2, 7, 7, '#e0f2fe');
+  fillPixelEllipse(ctx, bellX - 2, bellY - 4, 3, 3, '#ffffff');
+  // Bronze clapper & braided bell pull rope
+  fillPixelEllipse(ctx, bellX, bellY + 24, 6, 6, '#78350f');
+  drawPixelQuadCurve(ctx, bellX, bellY + 28, bellX + bellSwing * 0.5, bellY + 60, bellX - 4, bellY + 92, '#c29b62', 3, 8);
+
+  // 5. Far-Right Watertight Underwater Pearl Vault Hatch Door! (x = 1080..1196)
+  drawBevelPanel(ctx, 1080, 286, 118, 230, '#334155', '#0a101d', 3);
+  drawBevelPanel(ctx, 1092, 302, 94, 210, state.vaultUnlocked ? '#0e3a5c' : '#1e293b', '#050a14', 3);
+  if (state.vaultUnlocked) {
+    const pulse = 0.78 + 0.22 * Math.sin(t * 4.2);
+    drawLayeredGlow(ctx, 1139, 376, 82 * pulse, 92 * pulse, 34, 211, 238, 0.36 * pulse, 4);
+    drawBevelPanel(ctx, 1106, 320, 66, 66, '#0284c7', '#b88d42', 3);
+    fillPixelEllipse(ctx, 1139, 353, 24, 24, '#67e8f9');
+    fillPixelEllipse(ctx, 1135, 349, 10, 10, '#ffffff');
+    // Glowing brass wheel handle unlocked
+    drawPixelEllipseRing(ctx, 1139, 428, 18, 18, 4, '#fde047');
+    fillPixelEllipse(ctx, 1139, 428, 6, 6, '#fef08a');
+  } else {
+    drawPixelEllipseRing(ctx, 1139, 354, 22, 22, 4, '#64748b');
+    drawBevelPanel(ctx, 1110, 384, 58, 32, '#0f172a', '#38bdf8', 2);
+    ctx.fillStyle = '#67e8f9';
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('5/5', 1139, 400);
+  }
+
+  // 6. Swinging Chain Lanterns
+  const chainSway = Math.sin(t * 1.9) * 8;
+  drawBrassShipLanternHiRes(ctx, 376, 152, t, 'warm', 68, chainSway);
+  drawBrassShipLanternHiRes(ctx, 868, 152, t + 1.4, 'cyan', 68, -chainSway * 0.85);
+
+  // 7. Heavy Oak Hold Floor with Subtle Bilge Puddles Reflecting Lantern Glow (y = 516..636)
+  drawOakDeckPlanksHiRes(ctx, 0, 516, HIRES_W, 120, '#3a2416', 104, 24, 41);
+  // Subtle deck puddles reflecting amber & cyan light
+  const drawDeckPuddle = (px0: number, py0: number, rx: number, ry: number, refl: string) => {
+    fillPixelEllipse(ctx, px0, py0, rx, ry, 'rgba(12, 28, 46, 0.56)');
+    fillPixelEllipse(ctx, px0 - 6, py0 - 2, Math.round(rx * 0.55), Math.max(2, Math.round(ry * 0.45)), refl);
+    rect(ctx, px0 - Math.round(rx * 0.4), py0 + 1, Math.round(rx * 0.5), 2, 'rgba(255, 255, 255, 0.22)');
+  };
+  drawDeckPuddle(376, 568, 52, 11, 'rgba(253, 224, 128, 0.32)');
+  drawDeckPuddle(858, 582, 58, 12, 'rgba(103, 232, 249, 0.34)');
+  drawDeckPuddle(632, 554, 34, 8, 'rgba(196, 181, 253, 0.24)');
+
+  // 8. Floating Bioluminescent Spore Motes Drifting Gently Through Hold
+  for (let sp = 0; sp < 20; sp++) {
+    const sx = 90 + ((sp * 67 + Math.round(t * (12 + (sp % 3) * 5))) % 1100);
+    const sy = 140 + ((sp * 43 + Math.round(Math.sin(t * 1.6 + sp) * 26)) % 350);
+    const tw = 0.4 + 0.6 * Math.sin(t * 3.8 + sp * 1.7);
+    ctx.fillStyle = sp % 3 === 0
+      ? `rgba(196, 181, 253, ${(tw * 0.8).toFixed(2)})`
+      : `rgba(103, 232, 249, ${(tw * 0.8).toFixed(2)})`;
+    ctx.fillRect(sx, sy, sp % 4 === 0 ? 4 : 3, sp % 4 === 0 ? 4 : 3);
+  }
+
+  endHiRes(ctx);
+}
+
+// ============================================================================
+// Room 5: compass_vault (甲板五 · 船底珍珠罗盘祭台 — UNDERWATER SHOWPIECE!)
+// ============================================================================
+
+function drawCompassVault(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
+  const t = state.time;
+  const dawn = clamp01(state.dawnProgress);
+
+  beginHiRes(ctx);
+
+  // 1. Vaulted Brass-and-Oak Submarine Hull Surround (y = 0..516)
+  drawBayerGradient(ctx, 0, 0, HIRES_W, 516, ['#071324', '#0c1f3a', '#0a1930']);
+  // Heavy riveted brass-and-oak hull arch header
+  drawBevelPanel(ctx, 0, 0, HIRES_W, 84, '#1b263b', '#080e1a', 3);
+  for (let rx = 52; rx < HIRES_W; rx += 176) {
+    drawBevelPanel(ctx, rx, 0, 26, 84, '#b88d42', '#1a0f08', 3);
+    rect(ctx, rx + 10, 14, 6, 6, '#fef08a');
+    rect(ctx, rx + 10, 56, 6, 6, '#fef08a');
+  }
+
+  // 2. Magical Arched Crystal-Glass Panoramic Observation Hull Beneath the Waterline!
+  // Outer thick oak & riveted brass bezel
+  drawBevelPanel(ctx, 64, 68, 1152, 404, '#54321e', '#080e1a', 4);
+  drawBevelPanel(ctx, 74, 78, 1132, 384, '#b88d42', '#1a0f08', 4);
+
+  // Clip panoramic crystal observation glass (x = 86..1194, y = 90..452)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(86, 90, 1108, 362);
+  ctx.clip();
+
+  // Bayer 4×4 Dithered Abyssal Turquoise Sea -> Radiant Golden-Aqua Dawn Ocean!
+  const waterNight: readonly (readonly [number, number, number])[] = [
+    [14, 96, 148],
+    [10, 74, 124],
+    [8, 52, 98],
+    [6, 36, 74],
+    [5, 22, 52],
+  ];
+  const waterDawn: readonly (readonly [number, number, number])[] = [
+    [88, 198, 206],
+    [52, 168, 188],
+    [32, 134, 166],
+    [22, 96, 138],
+    [16, 64, 108],
+  ];
+  const waterStops = waterNight.map((c, i) => lerpHexRgb(c, waterDawn[i]!, dawn));
+  drawBayerGradient(ctx, 86, 90, 1108, 362, waterStops);
+
+  // Shimmering Underwater Caustic Light Shafts (Strictly Crisp Pixel Cones, Zero Blur!)
+  for (let r = 0; r < 7; r++) {
+    const sway = Math.sin(t * 1.15 + r * 1.25) * 32;
+    const rx = 160 + r * 168 + sway;
+    if (dawn > 0.28) {
+      drawLightCone(ctx, rx, 90, 48, 162, 362, 253, 224, 128, 0.15 + dawn * 0.11, 28);
+    } else {
+      drawLightCone(ctx, rx, 90, 44, 144, 362, 103, 232, 249, 0.14, 24);
+    }
+  }
+
+  // Distant layered abyssal reef silhouettes for lush depth
+  for (let hill = 0; hill < 6; hill++) {
+    const hx = 148 + hill * 204;
+    const hr = 110 + (hill % 3) * 34;
+    fillPixelEllipse(ctx, hx, 466, hr, 68 + (hill % 2) * 22, 'rgba(6, 38, 66, 0.72)');
+  }
+
+  // Drifting Translucent Bioluminescent Jellyfish! (4 graceful jellies)
+  const jellies: readonly [number, number, number, string, string][] = [
+    [234, 174, 0.0, '#f472b6', '#fbcfe8'],
+    [474, 146, 1.7, '#38bdf8', '#e0f2fe'],
+    [864, 164, 3.1, '#c084fc', '#f3e8ff'],
+    [1066, 198, 4.4, '#22d3ee', '#cffafe'],
+  ];
+  for (let j = 0; j < jellies.length; j++) {
+    const [baseX, baseY, ph, col, hi] = jellies[j]!;
+    const jx = Math.round(baseX + Math.sin(t * 0.75 + ph) * 26);
+    const jy = Math.round(baseY + Math.cos(t * 1.35 + ph) * 18);
+    const bellPulse = Math.round(Math.sin(t * 2.8 + ph) * 3);
+    drawLayeredGlow(ctx, jx, jy, 34, 28, j % 2 === 0 ? 244 : 56, j % 2 === 0 ? 114 : 189, j % 2 === 0 ? 182 : 248, 0.24, 3);
+    // Translucent sculpted jellyfish dome
+    fillPixelEllipse(ctx, jx, jy, 20 + bellPulse, 13 - Math.round(bellPulse * 0.4), col);
+    rect(ctx, jx - 20 - bellPulse, jy + 2, (20 + bellPulse) * 2, 12, 'rgba(8, 47, 73, 0.0)');
+    fillPixelEllipse(ctx, jx - 4, jy - 4, 10, 5, hi);
+    rect(ctx, jx - 16 - bellPulse, jy + 3, (16 + bellPulse) * 2, 4, hi);
+    // Undulating trailing tentacles
+    for (let tent = -2; tent <= 2; tent++) {
+      const tx0 = jx + tent * 6;
+      const tLen = 28 + (Math.abs(tent) === 1 ? 10 : 0);
+      const tWave = Math.sin(t * 3.6 + ph + tent * 0.9) * 7;
+      drawPixelQuadCurve(ctx, tx0, jy + 7, tx0 + tWave, jy + 7 + tLen * 0.5, tx0 - tWave * 0.6, jy + 7 + tLen, hi, 2, 8);
+    }
+  }
+
+  // Schools of Luminous Tropical Reef Fish!
+  for (let f = 0; f < 16; f++) {
+    const dir = f % 3 === 0 ? 1 : -1;
+    const spd = 34 + (f % 4) * 14;
+    const span = 1160;
+    const raw = (t * spd + f * 94) % span;
+    const fx = Math.round(dir > 0 ? 64 + raw : 1216 - raw);
+    const fy = Math.round(142 + ((f * 37) % 210) + Math.sin(t * 2.8 + f * 1.1) * 7);
+    const bodyCol = ['#fde047', '#fb7185', '#38bdf8', '#fb923c'][f % 4]!;
+    const stripeCol = f % 2 === 0 ? '#ffffff' : '#fef08a';
+    // Crisp sculpted pixel fish silhouette + flicking tail
+    fillPixelEllipse(ctx, fx, fy, 9, 5, bodyCol);
+    rect(ctx, fx - 2, fy - 4, 3, 8, stripeCol);
+    const tailX = dir > 0 ? fx - 10 : fx + 10;
+    const tailFlick = Math.round(Math.sin(t * 10 + f) * 2);
+    fillPixelPolygon(
+      ctx,
+      [
+        [fx - dir * 6, fy],
+        [tailX - dir * 5, fy - 5 + tailFlick],
+        [tailX - dir * 5, fy + 5 + tailFlick],
+      ],
+      shadeHex(bodyCol, -0.18)
+    );
+    px(ctx, fx + dir * 5, fy - 1, '#0f172a');
+  }
+
+  // Sculpted Glowing Pink / Gold / Aqua Coral Gardens Along Panoramic Reef Floor!
+  const coralPalette = [
+    { base: '#ec4899', hi: '#fbcfe8', tip: '#fef08a' },
+    { base: '#f59e0b', hi: '#fde68a', tip: '#ffffff' },
+    { base: '#fb7185', hi: '#fecdd3', tip: '#fef9c3' },
+    { base: '#22d3ee', hi: '#a5f3fc', tip: '#ffffff' },
+    { base: '#a855f7', hi: '#e9d5ff', tip: '#fef08a' },
+    { base: '#34d399', hi: '#a7f3d0', tip: '#fef9c3' },
+  ];
+
+  // Sandy glowing coral seabed lip
+  rect(ctx, 86, 434, 1108, 18, '#0c3b5c');
+  rect(ctx, 86, 434, 1108, 4, '#22d3ee');
+
+  for (let c = 0; c < 22; c++) {
+    const cx = 114 + c * 50;
+    const ch = 46 + Math.floor(hash2d(c * 13, 7) * 58);
+    const pal = coralPalette[c % coralPalette.length]!;
+    const sway = Math.round(Math.sin(t * 1.9 + c * 0.8) * 3);
+    const kind = c % 3;
+
+    if (kind === 0) {
+      // Branching Staghorn Coral Tree
+      drawPixelLine(ctx, cx, 444, cx + sway, 444 - ch, pal.base, 8);
+      drawPixelLine(ctx, cx, 444 - Math.round(ch * 0.45), cx - 18 + sway, 444 - Math.round(ch * 0.85), pal.base, 6);
+      drawPixelLine(ctx, cx, 444 - Math.round(ch * 0.35), cx + 18 + sway, 444 - Math.round(ch * 0.78), pal.base, 6);
+      // Glowing coral branch tips
+      fillPixelEllipse(ctx, cx + sway, 444 - ch, 6, 5, pal.hi);
+      fillPixelEllipse(ctx, cx - 18 + sway, 444 - Math.round(ch * 0.85), 5, 4, pal.tip);
+      fillPixelEllipse(ctx, cx + 18 + sway, 444 - Math.round(ch * 0.78), 5, 4, pal.tip);
+    } else if (kind === 1) {
+      // Sculpted Glowing Sea-Fan Coral
+      fillPixelEllipse(ctx, cx + sway, 444 - Math.round(ch * 0.6), 22, Math.round(ch * 0.55), pal.base);
+      fillPixelEllipse(ctx, cx + sway, 444 - Math.round(ch * 0.66), 15, Math.round(ch * 0.38), pal.hi);
+      // Organic lacy cutouts
+      rect(ctx, cx - 8 + sway, 444 - Math.round(ch * 0.7), 4, 10, '#083344');
+      rect(ctx, cx + 4 + sway, 444 - Math.round(ch * 0.55), 4, 10, '#083344');
+      rect(ctx, cx - 3 + sway, 444 - ch + 2, 6, 4, pal.tip);
+    } else {
+      // Glowing Organ-Pipe Tube Corals & Sea Anemone Crown
+      for (let pipe = -1; pipe <= 1; pipe++) {
+        const ph = Math.round(ch * (pipe === 0 ? 1 : 0.72));
+        drawBevelPanel(ctx, cx + pipe * 12 - 5 + sway, 446 - ph, 10, ph, pal.base, '#082f49', 2);
+        rect(ctx, cx + pipe * 12 - 3 + sway, 444 - ph, 6, 4, pal.tip);
+      }
+    }
+  }
+
+  // Rising Iridescent Pearl Bubbles Across Observation Hull!
+  for (let b = 0; b < 36; b++) {
+    const bx = 114 + ((b * 69) % 1052) + Math.round(Math.sin(t * 2.1 + b) * 7);
+    const by = 446 - Math.round((t * (30 + (b % 4) * 12) + b * 41) % 356);
+    const br = b % 5 === 0 ? 5 : 3;
+    drawPixelEllipseRing(ctx, bx, by, br, br, 1, 'rgba(224, 242, 254, 0.76)');
+    px(ctx, bx - 1, by - 1, '#ffffff');
+  }
+
+  // Thick Curved Riveted Brass-and-Oak Observation Arch Ribs Inside Glass Frame!
+  for (const ribX of [416, 856]) {
+    drawBevelPanel(ctx, ribX, 86, 20, 368, '#78501e', '#1a0f08', 3);
+    rect(ctx, ribX + 4, 90, 4, 360, '#fbbf24');
+    for (let ry = 112; ry < 440; ry += 44) {
+      rect(ctx, ribX + 7, ry, 6, 6, '#fde047');
+    }
+  }
+  // Curved arched corner spandrels across top of all 3 observation bays!
+  const bayStarts = [86, 436, 876];
+  const bayWidths = [330, 420, 318];
+  for (let b = 0; b < 3; b++) {
+    const bx = bayStarts[b]!;
+    const bw = bayWidths[b]!;
+    // Left & right stepped arch spandrels
+    fillPixelPolygon(
+      ctx,
+      [
+        [bx, 90],
+        [bx + 68, 90],
+        [bx + 32, 104],
+        [bx + 12, 128],
+        [bx, 162],
+      ],
+      '#4a2e1b'
+    );
+    fillPixelPolygon(
+      ctx,
+      [
+        [bx + bw, 90],
+        [bx + bw - 68, 90],
+        [bx + bw - 32, 104],
+        [bx + bw - 12, 128],
+        [bx + bw, 162],
+      ],
+      '#4a2e1b'
+    );
+    drawPixelQuadCurve(ctx, bx, 162, bx + 14, 102, bx + 68, 90, '#fbbf24', 4, 10);
+    drawPixelQuadCurve(ctx, bx + bw, 162, bx + bw - 14, 102, bx + bw - 68, 90, '#fbbf24', 4, 10);
+  }
+  // Subtle diagonal crystal-glass reflection glints
+  for (const gx of [190, 560, 1020]) {
+    drawPixelLine(ctx, gx, 118, gx - 42, 224, 'rgba(224, 242, 254, 0.14)', 6);
+    drawPixelLine(ctx, gx + 18, 124, gx - 16, 206, 'rgba(255, 255, 255, 0.12)', 3);
+  }
+  ctx.restore();
+
+  // Rivet studs along the outer brass observation frame
+  for (let rx = 96; rx < 1190; rx += 56) {
+    rect(ctx, rx, 81, 4, 4, '#fef08a');
+    rect(ctx, rx, 455, 4, 4, '#fef08a');
+  }
+
+  // 3. Inlaid Mosaic Dais & Giant Iridescent Pearl Clam Altar! (Clue #6: pearl_compass_core, HiRes x = 636)
+  const altarX = 636;
+  // Lower inlaid pearl-and-lapis mosaic step plinth
+  drawBevelPanel(ctx, altarX - 134, 466, 268, 50, '#cbd5e1', '#1e293b', 3);
+  drawBevelPanel(ctx, altarX - 118, 444, 236, 26, '#e2e8f0', '#1e293b', 3);
+  // Lapis-and-gold mosaic tile frieze across altar front
+  for (let mx = altarX - 116; mx < altarX + 108; mx += 24) {
+    drawBevelPanel(ctx, mx, 476, 18, 28, '#0369a1', '#b88d42', 2);
+    rect(ctx, mx + 6, 484, 6, 12, '#67e8f9');
+  }
+  // Brass pedestal collar
+  drawBevelPanel(ctx, altarX - 80, 424, 160, 24, '#b88d42', '#261808', 3);
+  rect(ctx, altarX - 74, 428, 148, 3, '#fef08a');
+
+  // Giant Sculpted Iridescent Fluted Pearl Clam Shell cradling the Pearl Core!
+  // Upper scalloped iridescent shell valve (opened behind the pearl!)
+  fillPixelEllipse(ctx, altarX, 392, 64, 38, '#4c1d95');
+  fillPixelEllipse(ctx, altarX, 392, 60, 34, '#e0e7ff');
+  fillPixelEllipse(ctx, altarX, 394, 52, 26, '#fbcfe8');
+  fillPixelEllipse(ctx, altarX, 398, 40, 18, '#cffafe');
+  // Radiating shell flutes
+  for (let fl = -3; fl <= 3; fl++) {
+    drawPixelLine(ctx, altarX, 418, altarX + fl * 17, 364 + Math.abs(fl) * 5, '#c4b5fd', 2);
+  }
+  // Lower sculpted clam lip resting on brass altar
+  fillPixelEllipse(ctx, altarX, 420, 66, 14, '#312e81');
+  fillPixelEllipse(ctx, altarX, 418, 62, 11, '#f8fafc');
+  rect(ctx, altarX - 50, 416, 100, 4, '#bae6fd');
+
+  // Floating Luminous Pearl Star-Core & Rotating Ornate Brass Compass Rose!
+  const lit =
+    state.compassLit ||
+    state.stageCue === 'compass_reunite' ||
+    state.stageCue === 'dawn_departure';
+  const pearlY = Math.round(358 + Math.sin(t * 3.0) * 6);
+  const glowScale = lit ? 1.55 : 1.05;
+
+  drawLayeredGlow(
+    ctx,
+    altarX,
+    pearlY,
+    72 * glowScale,
+    58 * glowScale,
+    lit ? 253 : 103,
+    lit ? 224 : 232,
+    lit ? 128 : 249,
+    lit ? 0.44 : 0.32,
+    4
+  );
+
+  // Rotating 8-Point Brass & Starlight Compass Rose Halo
+  const ang = t * (lit ? 2.4 : 0.45);
+  drawPixelEllipseRing(ctx, altarX, pearlY, 38, 38, 4, lit ? '#fde047' : '#67e8f9');
+  drawPixelEllipseRing(ctx, altarX, pearlY, 30, 30, 2, lit ? '#fef9c3' : '#bae6fd');
+  for (let p = 0; p < 8; p++) {
+    const a = ang + (p * Math.PI) / 4;
+    const len = p % 2 === 0 ? 52 : 34;
+    drawPixelLine(
+      ctx,
+      altarX,
+      pearlY,
+      Math.round(altarX + Math.cos(a) * len),
+      Math.round(pearlY + Math.sin(a) * len),
+      lit ? '#fde047' : '#67e8f9',
+      p % 2 === 0 ? 4 : 2
+    );
+  }
+
+  // Radiant Giant Iridescent Sea Pearl Core!
+  fillPixelEllipse(ctx, altarX, pearlY, 22, 22, '#0284c7');
+  fillPixelEllipse(ctx, altarX, pearlY, 19, 19, '#e0f2fe');
+  fillPixelEllipse(ctx, altarX - 3, pearlY - 3, 13, 13, '#f8fafc');
+  fillPixelEllipse(ctx, altarX - 6, pearlY - 6, 6, 6, '#ffffff');
+  if (lit) {
+    drawPixelSparkleHiRes(ctx, altarX, pearlY, 26, '#fef9c3');
+    // Upward Starlight Resonance Beam when Pearl Core is Reunited!
+    const pulse = 0.86 + 0.14 * Math.sin(t * 4.5);
+    drawLightCone(ctx, altarX, 86, 92, 340, 340, 254, 240, 138, 0.22 * pulse, 0);
+  }
+
+  // 4. Polished Hull Deck Floor with Glowing Inlaid Mosaic Compass Runner (y = 516..636)
+  drawOakDeckPlanksHiRes(ctx, 0, 516, HIRES_W, 120, '#1f314c', 84, 24, 53);
+  drawBevelPanel(ctx, 264, 530, 752, 74, '#0c2748', '#061426', 3);
+  rect(ctx, 276, 538, 728, 58, '#0369a1');
+  rect(ctx, 284, 544, 712, 4, '#fbbf24');
+  rect(ctx, 284, 586, 712, 4, '#fbbf24');
+  // Inlaid luminous turquoise & gold compass diamonds along floor runner
+  for (let mx = 336; mx < 960; mx += 96) {
+    fillPixelPolygon(
+      ctx,
+      [
+        [mx, 552],
+        [mx + 22, 567],
+        [mx, 582],
+        [mx - 22, 567],
+      ],
+      '#38bdf8'
+    );
+    fillPixelPolygon(
+      ctx,
+      [
+        [mx, 558],
+        [mx + 12, 567],
+        [mx, 576],
+        [mx - 12, 567],
+      ],
+      '#fef08a'
+    );
+  }
+
+  endHiRes(ctx);
+}
+
+// ============================================================================
+// Unified Town-Grade 72×96 NPC Renderer, Crisp Emote Bubbles & Compact Nameplates
+// ============================================================================
+
+function computeActorLift(actor: GhostShipRenderActor, time: number): number {
+  const seed = actor.id.length * 1.9 + actor.name.charCodeAt(0) * 0.04;
+  const vx = actor.vx ?? 0;
+  const isWalking = actor.walking || Math.abs(vx) > 12;
+  const walkBob = isWalking ? Math.abs(Math.sin(time * 12 + seed)) * 2.6 : 0;
+  const spiritFloat =
+    actor.species === 'silver_seal_spirit'
+      ? Math.sin(time * 2.4 + seed) * 2.2 + 2.0
+      : 0;
+  return Math.round(actor.hopOffset + walkBob + spiritFloat);
+}
+
+function drawGhostShipNpc(
+  ctx: CanvasRenderingContext2D,
+  actor: GhostShipRenderActor,
+  state: GhostShipRenderState
+): void {
+  const spriteId = SPECIES_TO_CAST_SPRITE[actor.species];
+  const seed = actor.id.length * 1.9 + actor.name.charCodeAt(0) * 0.04;
+  const lift = computeActorLift(actor, state.time);
+  const hotspotId = `hs_talk_${actor.id}`;
+  const highlight =
+    state.hoveredHotspotId === hotspotId || state.nearbyHotspotId === hotspotId;
+
+  // Ethereal cyan moonlit aura behind Silver Seal Spirit 「汐月」
+  if (actor.species === 'silver_seal_spirit') {
+    const pulse = 0.85 + 0.15 * Math.sin(state.time * 3.2);
+    drawLayeredGlow(
+      ctx,
+      actor.x,
+      actor.y - 32 - lift,
+      26 * pulse,
+      32 * pulse,
+      103,
+      232,
+      249,
+      0.22 * pulse,
+      3
+    );
+  }
+
+  const sy = actor.squashY ?? 1;
+  const sx = sy !== 1 ? 1 / Math.sqrt(Math.max(0.8, Math.min(1.25, sy))) : 1;
+
+  if (sx !== 1 || sy !== 1) {
+    ctx.save();
+    ctx.translate(Math.round(actor.x), Math.round(actor.y - lift));
+    ctx.scale(sx, sy);
+    drawMysteryCastSprite(ctx, spriteId, 0, 0, {
+      timeMs: Math.max(0, state.time * 1000),
+      facing: actor.facing,
+      speaking: Boolean(actor.isSpeaking),
+      highlight,
+      scale: 1.5,
+      bobPhase: seed,
+    });
+    ctx.restore();
+  } else {
+    drawMysteryCastSprite(ctx, spriteId, actor.x, actor.y - lift, {
+      timeMs: Math.max(0, state.time * 1000),
+      facing: actor.facing,
+      speaking: Boolean(actor.isSpeaking),
+      highlight,
+      scale: 1.5,
+      bobPhase: seed,
+    });
+  }
+}
+
+function drawPixelEmoteBubble(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  emote: StoryEmoteId,
+  time: number
+): void {
+  if (!emote || emote === 'none') return;
+  const bob = Math.round(Math.sin(time * 5.2) * 1.6);
+  const bx = Math.round(cx);
+  const by = Math.max(16, Math.round(cy + bob));
+
+  // Crisp stepped pixel speech-bubble cloud
+  drawSteppedPill(ctx, bx - 10, by - 9, 20, 17, '#ffffff', '#1e293b', '#f8fafc');
+  rect(ctx, bx - 2, by + 8, 4, 2, '#1e293b');
+  rect(ctx, bx - 1, by + 8, 2, 1, '#ffffff');
+
+  switch (emote) {
+    case 'sparkle': {
+      const pulse = Math.sin(time * 8) > 0 ? 1 : 0;
+      rect(ctx, bx - 1, by - 5 - pulse, 2, 9 + pulse * 2, '#f59e0b');
+      rect(ctx, bx - 4 - pulse, by - 1, 8 + pulse * 2, 2, '#f59e0b');
+      rect(ctx, bx - 1, by - 2, 2, 3, '#fef08a');
+      px(ctx, bx + 4, by - 5, '#38bdf8');
+      px(ctx, bx - 5, by + 3, '#38bdf8');
+      break;
+    }
+    case 'music': {
+      const m1 = Math.round(Math.sin(time * 7) * 1.5);
+      const m2 = Math.round(Math.cos(time * 7) * 1.5);
+      rect(ctx, bx - 4, by - 4 + m1, 2, 7, '#7c3aed');
+      rect(ctx, bx - 6, by + 1 + m1, 4, 3, '#7c3aed');
+      rect(ctx, bx + 3, by - 5 + m2, 2, 7, '#0284c7');
+      rect(ctx, bx + 1, by + m2, 4, 3, '#0284c7');
+      rect(ctx, bx - 3, by - 4 + m1, 8, 2, '#7c3aed');
+      break;
+    }
+    case 'sweat': {
+      const drop = Math.round((time * 6) % 3);
+      rect(ctx, bx - 1, by - 5 + drop, 2, 2, '#38bdf8');
+      rect(ctx, bx - 2, by - 3 + drop, 4, 4, '#0284c7');
+      px(ctx, bx - 1, by - 2 + drop, '#e0f2fe');
+      break;
+    }
+    case 'heartbreak': {
+      rect(ctx, bx - 4, by - 4, 3, 3, '#f43f5e');
+      rect(ctx, bx + 1, by - 4, 3, 3, '#f43f5e');
+      rect(ctx, bx - 5, by - 2, 4, 3, '#f43f5e');
+      rect(ctx, bx + 1, by - 2, 4, 3, '#f43f5e');
+      rect(ctx, bx - 3, by + 1, 2, 2, '#f43f5e');
+      rect(ctx, bx + 1, by + 1, 2, 2, '#f43f5e');
+      px(ctx, bx, by - 1, '#1e293b');
+      break;
+    }
+    case 'idea': {
+      rect(ctx, bx - 3, by - 6, 6, 6, '#fde047');
+      rect(ctx, bx - 2, by - 5, 4, 4, '#ffffff');
+      rect(ctx, bx - 2, by, 4, 2, '#f59e0b');
+      rect(ctx, bx - 1, by + 2, 2, 2, '#64748b');
+      break;
+    }
+    case 'anger': {
+      rect(ctx, bx - 4, by - 4, 3, 2, '#ef4444');
+      rect(ctx, bx + 1, by - 4, 3, 2, '#ef4444');
+      rect(ctx, bx - 2, by - 2, 4, 4, '#ef4444');
+      rect(ctx, bx - 4, by + 2, 3, 2, '#ef4444');
+      rect(ctx, bx + 1, by + 2, 3, 2, '#ef4444');
+      break;
+    }
+    case 'pact': {
+      const jit = Math.sin(time * 24) > 0 ? 1 : -1;
+      rect(ctx, bx - 1 + jit, by - 6, 3, 3, '#f43f5e');
+      rect(ctx, bx - 3 - jit, by - 3, 6, 3, '#e879f9');
+      rect(ctx, bx - 1 + jit, by, 4, 3, '#c084fc');
+      break;
+    }
+    case 'shock':
+    default: {
+      // Crisp exclamation accent
+      rect(ctx, bx - 1, by - 6, 2, 7, '#e11d48');
+      rect(ctx, bx - 1, by + 3, 2, 2, '#e11d48');
+      break;
+    }
+  }
 }
 
 function drawGhostShipActorOverlay(
   ctx: CanvasRenderingContext2D,
   actor: GhostShipRenderActor,
   time: number
-) {
-  const overlayBridge: StoryRenderActor = {
-    id: actor.id,
-    name: actor.name,
-    title: actor.title,
-    species:
-      actor.species === 'orca_captain' || actor.species === 'red_fox_mate'
-        ? 'angora_bunny' // Tall headroom for tricorn hat / tall fox ears!
-        : actor.species === 'silver_seal_spirit'
-          ? 'peacock_fiance' // Extra headroom for spirit float & pearl crown
-          : 'golden_lion',
-    x: actor.x,
-    y: actor.y,
-    facing: actor.facing,
-    pose: actor.pose,
-    emote: actor.emote,
-    outfitColor: actor.outfitColor,
-    walking: actor.walking,
-    hopOffset: actor.hopOffset,
-    isSpeaking: actor.isSpeaking,
-    vx: actor.vx,
-    squashY: actor.squashY,
-  };
-  drawKoiActorOverlay(ctx, overlayBridge, time);
-}
+): void {
+  const lift = computeActorLift(actor, time);
 
-// ============================================================================
-// Deck 1: quarterdeck (甲板一 · 星潮主甲板 · 舵楼)
-// ============================================================================
-
-function drawQuarterdeck(ctx: CanvasRenderingContext2D, state: GhostShipRenderState) {
-  const t = state.time;
-  const dawn = clamp01(state.dawnProgress);
-
-  drawStarTideSky(ctx, t, dawn, 114, 52, 184);
-
-  // Shimmering Moonlit Sea Horizon & Distant Coral Pearl Island Lighthouse!
-  rect(ctx, 0, 174, SHIP_W, 84, lerpRgb([10, 28, 58], [34, 72, 112], dawn));
-  for (let w = 0; w < 22; w++) {
-    const wx = ((w * 43 + t * 14) % (SHIP_W + 30)) - 15;
-    const wy = 180 + (w % 4) * 10;
-    ctx.fillStyle = 'rgba(125, 211, 252, 0.25)';
-    ctx.fillRect(Math.round(wx), wy, 22, 2);
+  // 1. Crisp Emote Bubble positioned cleanly above the 72×96 sprite's head/hat
+  if (actor.emote && actor.emote !== 'none') {
+    const headClear = actor.species === 'orca_captain' ? 76 : 72;
+    drawPixelEmoteBubble(ctx, actor.x, actor.y - lift - headClear, actor.emote, time);
   }
-  // Distant Coral Pearl Island silhouette & gentle blinking lighthouse on left horizon
-  ctx.fillStyle = '#0f203d';
-  ctx.beginPath();
-  ctx.ellipse(94, 176, 54, 14, 0, Math.PI, Math.PI * 2);
-  ctx.fill();
-  rect(ctx, 88, 150, 8, 22, '#e2e8f0');
-  rect(ctx, 86, 146, 12, 5, '#0284c7');
-  const lhPulse = 0.65 + 0.35 * Math.sin(t * 2.8);
-  drawLayeredGlow(ctx, 92, 148, 26 * lhPulse, 16 * lhPulse, 254, 240, 138, 0.34 * lhPulse, 3);
 
-  // Towering Wooden Mainmast & Billowing Cyan Starlight Sails!
-  bevelRect(ctx, 214, 10, 14, 248, '#4a2e1b', '#170d07');
-  rect(ctx, 116, 38, 216, 6, '#3b2415'); // upper yardarm
-  rect(ctx, 92, 112, 264, 7, '#3b2415'); // main yardarm
-
-  // Billowing translucent cyan starlight main sail (animated wind curve!)
-  const billow = Math.sin(t * 2.0) * 8 + (state.stageCue === 'starlight_sail' ? 6 : 0);
-  drawLayeredGlow(ctx, 224, 96, 128, 66, 34, 211, 238, 0.22, 4);
-  ctx.fillStyle = 'rgba(165, 243, 252, 0.34)';
-  ctx.beginPath();
-  ctx.moveTo(122, 44);
-  ctx.quadraticCurveTo(224 + billow, 62, 326, 44);
-  ctx.quadraticCurveTo(348 + billow, 86, 344, 150);
-  ctx.quadraticCurveTo(224 + billow * 1.2, 166, 104, 150);
-  ctx.quadraticCurveTo(100 + billow, 86, 122, 44);
-  ctx.closePath();
-  ctx.fill();
-  // Crisp starlight sail seams & twinkling woven star motifs
-  ctx.strokeStyle = 'rgba(224, 242, 254, 0.6)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  for (let s = 0; s < 12; s++) {
-    const sx = 132 + ((s * 31) % 184);
-    const sy = 58 + ((s * 17) % 82);
-    const tw = 0.45 + 0.55 * Math.sin(t * 4.2 + s);
-    ctx.fillStyle = `rgba(255, 255, 255, ${tw.toFixed(2)})`;
-    ctx.fillRect(sx, sy, 2, 2);
-  }
-  // Rope rigging lines
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(221, 16);
-  ctx.lineTo(52, 200);
-  ctx.moveTo(221, 16);
-  ctx.lineTo(418, 200);
-  ctx.stroke();
-
-  // Ornate Wooden Quarterdeck Taffrail & Carved Stern Balustrade (y = 196..258)
-  bevelRect(ctx, 0, 198, SHIP_W, 8, '#5c3a21', '#1a0e07');
-  for (let rx = 18; rx < SHIP_W; rx += 22) {
-    bevelRect(ctx, rx, 206, 6, 52, '#4a2e1b', '#170d07');
-  }
-  rect(ctx, 0, 248, SHIP_W, 10, '#3b2415');
-
-  // Star-Tide Ship's Wheel & Binnacle Pedestal (Clue #1: wheel_notch_clue, x = 286)
-  bevelRect(ctx, 266, 208, 40, 50, '#4a2e1b', '#170d07');
-  bevelRect(ctx, 272, 214, 28, 14, '#0f172a', '#b88d42');
-  rect(ctx, 278, 218, 16, 6, '#67e8f9'); // glowing locked compass dial!
-  // Giant Brass Ship's Wheel
-  const wheelCx = 286;
-  const wheelCy = 192;
-  drawLayeredGlow(ctx, wheelCx, wheelCy, 34, 34, 56, 189, 248, 0.25, 3);
-  ctx.strokeStyle = '#d97706';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(wheelCx, wheelCy, 22, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(wheelCx, wheelCy, 22, 0, Math.PI * 2);
-  ctx.stroke();
-  // 8 wheel spokes (with glowing cyan notch at S 24°!)
-  for (let sp = 0; sp < 8; sp++) {
-    const ang = (sp * Math.PI) / 4 + 0.18;
-    const x2 = Math.round(wheelCx + Math.cos(ang) * 29);
-    const y2 = Math.round(wheelCy + Math.sin(ang) * 29);
-    ctx.strokeStyle = sp === 2 ? '#67e8f9' : '#b45309';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(wheelCx, wheelCy);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#fbbf24';
-  ctx.beginPath();
-  ctx.arc(wheelCx, wheelCy, 5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Stern Cabin Entrance Bulkhead on Far Right
-  bevelRect(ctx, 514, 134, 126, 124, '#3b2415', '#120a05');
-  bevelRect(ctx, 526, 148, 42, 34, '#fef08a', '#1e1008'); // warm stern window
-  rect(ctx, 545, 148, 3, 34, '#3b2415');
-  rect(ctx, 526, 164, 42, 3, '#3b2415');
-  drawLayeredGlow(ctx, 547, 165, 36, 26, 251, 191, 36, 0.24, 3);
-
-  // Brass Deck Lanterns & Weathered Oak Quarterdeck Planks
-  drawBrassShipLantern(ctx, 96, 166, t, 'cyan');
-  drawBrassShipLantern(ctx, 478, 166, t, 'warm');
-  drawOakDeckPlanks(ctx, 0, 258, SHIP_W, 60, '#4f3524', 48, 12);
-}
-
-// ============================================================================
-// Deck 2: captain_cabin (甲板二 · 船长油灯密室)
-// ============================================================================
-
-function drawCaptainCabin(ctx: CanvasRenderingContext2D, state: GhostShipRenderState) {
-  const t = state.time;
-
-  // Rich timber-paneled galleon cabin walls & ceiling beams
-  rect(ctx, 0, 0, SHIP_W, 38, '#1a0f0a');
-  rect(ctx, 0, 38, SHIP_W, 220, '#362015');
-  for (let wx = 28; wx < SHIP_W; wx += 48) {
-    rect(ctx, wx, 38, 3, 220, '#24140d');
-  }
-  rect(ctx, 0, 174, SHIP_W, 4, '#b88d42'); // brass wainscoting trim
-
-  // Arched Stern Gallery Windows Looking Out to Moonlit Sea! (x = 170..470)
-  bevelRect(ctx, 166, 48, 308, 92, '#4a2e1b', '#120a05');
+  // 2. Compact Stepped-Pill Nameplate positioned neatly under feet (clamped inside canvas)
+  const label = actor.name;
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(172, 54, 296, 80);
-  ctx.clip();
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = lerpRgb([10, 24, 54], [20, 46, 86], i / 5);
-    ctx.fillRect(172, 54 + i * 14, 296, 15);
+  ctx.font = 'bold 9px "Microsoft YaHei", "PingFang SC", monospace';
+  const tw = Math.ceil(ctx.measureText(label).width);
+  const speaking = Boolean(actor.isSpeaking);
+  const pillW = Math.max(32, tw + (speaking ? 14 : 10));
+  const pillH = 13;
+  const pillX = Math.max(6, Math.min(SHIP_W - pillW - 6, Math.round(actor.x - pillW / 2)));
+  const pillY = Math.round(actor.y + 6);
+
+  drawSteppedPill(
+    ctx,
+    pillX,
+    pillY,
+    pillW,
+    pillH,
+    speaking ? 'rgba(22, 16, 44, 0.94)' : 'rgba(10, 18, 36, 0.86)',
+    speaking ? '#fbbf24' : '#38bdf8',
+    speaking ? 'rgba(254, 240, 138, 0.72)' : 'rgba(186, 230, 253, 0.42)'
+  );
+  if (speaking) {
+    const pip = Math.sin(time * 7.5) > -0.2 ? '#fef08a' : '#f59e0b';
+    rect(ctx, pillX + 3, pillY + 6, 2, 2, pip);
+    rect(ctx, pillX + pillW - 5, pillY + 6, 2, 2, pip);
   }
-  // Twinkling stars & crescent sea moon through stern glass
-  ctx.fillStyle = '#e0f2fe';
-  ctx.beginPath();
-  ctx.arc(392, 82, 12, 0, Math.PI * 2);
-  ctx.fill();
-  for (let s = 0; s < 14; s++) {
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillRect(184 + ((s * 39) % 270), 60 + ((s * 17) % 44), 2, 2);
-  }
-  // Mullion window panes
-  for (const mx of [246, 320, 394]) {
-    rect(ctx, mx, 54, 4, 80, '#2b180e');
-  }
-  rect(ctx, 172, 92, 296, 4, '#2b180e');
+  ctx.fillStyle = speaking ? '#fef08a' : '#f1f5f9';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, pillX + Math.floor(pillW / 2), pillY + 7);
   ctx.restore();
-
-  // Swaying Brass Gimbal Oil Lantern Hanging from Ceiling Beam!
-  const swayAmp = state.stageCue === 'lantern_sway' ? 12 : 6;
-  const swayX = Math.sin(t * 2.1) * swayAmp;
-  const lampX = Math.round(320 + swayX);
-  const lampY = 96;
-  ctx.strokeStyle = '#926728';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(320, 38);
-  ctx.lineTo(lampX, lampY);
-  ctx.stroke();
-  // Gimbal ring & warm lantern glass
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(lampX, lampY + 10, 12, 0, Math.PI * 2);
-  ctx.stroke();
-  bevelRect(ctx, lampX - 6, lampY + 2, 12, 16, '#b88d42', '#261808');
-  rect(ctx, lampX - 4, lampY + 5, 8, 10, '#fef08a');
-  rect(ctx, lampX - 2, lampY + 7, 4, 6, '#ffffff');
-  drawLayeredGlow(ctx, lampX, lampY + 10, 56, 46, 251, 191, 36, 0.3, 4);
-  drawLightCone(ctx, lampX, lampY + 18, 20, 160, 152, 253, 224, 128, 0.14, swayX * 1.6);
-
-  // Captain's Antique Writing Desk with Open Torn Logbook (Clue #2, x = 206)
-  bevelRect(ctx, 158, 204, 98, 54, '#54311e', '#170c06');
-  bevelRect(ctx, 152, 198, 110, 8, '#6e4026', '#170c06');
-  // Open weathered logbook (one page neatly torn!)
-  bevelRect(ctx, 184, 190, 22, 14, '#fef3c7', '#78350f');
-  bevelRect(ctx, 206, 190, 14, 12, '#fde68a', '#78350f');
-  rect(ctx, 188, 194, 14, 2, '#92400e');
-  rect(ctx, 188, 198, 12, 1, '#92400e');
-  // Quill feather & brass inkwell
-  rect(ctx, 232, 192, 6, 7, '#0f172a');
-  rect(ctx, 235, 182, 2, 10, '#f8fafc');
-  drawLayeredGlow(ctx, 206, 196, 30, 18, 254, 240, 138, 0.24, 3);
-
-  // Iron-Bound Antique Sea Chest with Glowing Coral Glass Bottle Message (Clue #3, x = 344)
-  bevelRect(ctx, 312, 214, 66, 44, '#5c341d', '#140b06');
-  bevelRect(ctx, 310, 206, 70, 10, '#784426', '#140b06'); // slightly open lid
-  rect(ctx, 322, 214, 4, 44, '#b88d42');
-  rect(ctx, 364, 214, 4, 44, '#b88d42');
-  // Glowing Coral-Stoppered Glass Bottle peeking out!
-  const bGlow = 0.72 + 0.28 * Math.sin(t * 4.5);
-  drawLayeredGlow(ctx, 345, 206, 22 * bGlow, 18 * bGlow, 56, 189, 248, 0.36 * bGlow, 3);
-  outlinedRect(ctx, 339, 196, 12, 16, '#7dd3fc', '#0c4a6e', '#e0f2fe');
-  rect(ctx, 342, 192, 6, 4, '#fb7185'); // pink coral stopper!
-  rect(ctx, 342, 201, 6, 8, '#fef3c7'); // rolled letter inside!
-
-  // Wall Bookshelf of Sea Charts on Far Right
-  bevelRect(ctx, 502, 74, 84, 182, '#452818', '#140a05');
-  for (let sy = 88; sy < 236; sy += 34) {
-    rect(ctx, 506, sy + 22, 76, 4, '#24140d');
-    for (let bx = 510; bx < 576; bx += 11) {
-      const col = ['#7f1d1d', '#1e3a8a', '#065f46', '#92400e', '#334155'][(bx + sy) % 5];
-      rect(ctx, bx, sy + 5, 8, 17, col);
-    }
-  }
-
-  // Polished Cabin Plank Floor + Crimson-Gold Nautical Carpet
-  drawOakDeckPlanks(ctx, 0, 258, SHIP_W, 60, '#442b1c', 44, 12);
-  rect(ctx, 138, 266, 364, 34, '#7f1d1d');
-  rect(ctx, 144, 270, 352, 26, '#991b1b');
-  rect(ctx, 148, 272, 344, 2, '#fbbf24');
-  rect(ctx, 148, 292, 344, 2, '#fbbf24');
-}
-
-// ============================================================================
-// Deck 3: chart_room (甲板三 · 星图导航观测舱)
-// ============================================================================
-
-function drawChartRoom(ctx: CanvasRenderingContext2D, state: GhostShipRenderState) {
-  const t = state.time;
-
-  // Deep Observatory Dome Ceiling Painted with Glowing Constellations!
-  rect(ctx, 0, 0, SHIP_W, 180, '#09152e');
-  ctx.fillStyle = '#0e1f44';
-  ctx.beginPath();
-  ctx.ellipse(320, 146, 330, 140, 0, Math.PI, Math.PI * 2);
-  ctx.fill();
-
-  // Golden celestial meridian arcs across the dome
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.28)';
-  ctx.lineWidth = 1.5;
-  for (const r of [110, 180, 250]) {
-    ctx.beginPath();
-    ctx.ellipse(320, 152, r, r * 0.56, 0, Math.PI, Math.PI * 2);
-    ctx.stroke();
-  }
-  // Constellation lines & sparkling dome stars
-  const stars: [number, number][] = [
-    [120, 68], [164, 52], [202, 78], [268, 44], [320, 36],
-    [372, 54], [430, 48], [486, 74], [526, 60], [312, 92], [336, 78],
-  ];
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let i = 0; i < stars.length - 1; i++) {
-    ctx.moveTo(stars[i][0], stars[i][1]);
-    ctx.lineTo(stars[i + 1][0], stars[i + 1][1]);
-  }
-  ctx.stroke();
-  for (let i = 0; i < stars.length; i++) {
-    const tw = 0.55 + 0.45 * Math.sin(t * 3.8 + i * 1.4);
-    ctx.fillStyle = `rgba(254, 240, 138, ${tw.toFixed(2)})`;
-    ctx.fillRect(stars[i][0] - 1, stars[i][1] - 1, 3, 3);
-  }
-
-  // Timber Wainscoting Wall & Navigation Instrument Racks (y = 148..258)
-  rect(ctx, 0, 152, SHIP_W, 106, '#1e293b');
-  rect(ctx, 0, 150, SHIP_W, 4, '#b88d42');
-  // Left & Right Brass Spyglass & Rolled Star-Chart Cabinets
-  for (const sx of [68, 496]) {
-    bevelRect(ctx, sx, 158, 76, 100, '#362115', '#0f0a06');
-    for (let row = 0; row < 3; row++) {
-      const ry = 172 + row * 28;
-      rect(ctx, sx + 6, ry + 14, 64, 3, '#1a0f0a');
-      rect(ctx, sx + 10, ry + 4, 24, 9, '#fef3c7'); // rolled scroll
-      rect(ctx, sx + 40, ry + 6, 26, 5, '#d97706'); // brass spyglass tube
-    }
-  }
-
-  // Giant Rotating Brass Astrolabe & Armillary Sphere! (Centerpiece x = 288, y = 128)
-  const astroX = 288;
-  const astroY = 126;
-  const spinSpeed = state.stageCue === 'astrolabe_spin' ? 2.6 : 0.7;
-  const rot = t * spinSpeed;
-  drawLayeredGlow(ctx, astroX, astroY, 64, 54, 56, 189, 248, 0.24, 4);
-  // Outer brass zodiac ring
-  ctx.strokeStyle = '#d97706';
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.arc(astroX, astroY, 44, 0, Math.PI * 2);
-  ctx.stroke();
-  // Animated tilted brass orbital rings
-  ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(astroX, astroY, 42, Math.max(8, Math.abs(Math.sin(rot)) * 34), 0.35, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#67e8f9';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.ellipse(astroX, astroY, Math.max(8, Math.abs(Math.cos(rot * 0.8)) * 38), 38, -0.35, 0, Math.PI * 2);
-  ctx.stroke();
-  // Glowing silver star core inside astrolabe
-  ctx.fillStyle = '#e0f2fe';
-  ctx.beginPath();
-  ctx.arc(astroX, astroY, 7, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Illuminated Star-Chart Table with Misplaced Southern Cross Silver Pin (Clue #4, x = 288)
-  bevelRect(ctx, 218, 206, 140, 52, '#4a2e1b', '#140b06');
-  bevelRect(ctx, 212, 198, 152, 10, '#6b4226', '#140b06');
-  // Spread star chart parchment
-  bevelRect(ctx, 228, 192, 120, 14, '#0f294a', '#b88d42');
-  // Glowing Southern Cross Silver Pin!
-  const pinPulse = 0.7 + 0.3 * Math.sin(t * 5.2);
-  drawLayeredGlow(ctx, 288, 196, 20 * pinPulse, 14 * pinPulse, 125, 211, 252, 0.42 * pinPulse, 3);
-  rect(ctx, 286, 186, 4, 12, '#e2e8f0');
-  rect(ctx, 284, 184, 8, 5, '#67e8f9');
-  px(ctx, 287, 186, '#ffffff');
-
-  drawBrassShipLantern(ctx, 166, 152, t, 'cyan');
-  drawBrassShipLantern(ctx, 412, 152, t, 'cyan');
-
-  // Dark Navy-Oak Observatory Floor
-  drawOakDeckPlanks(ctx, 0, 258, SHIP_W, 60, '#2a2b3f', 44, 12);
-}
-
-// ============================================================================
-// Deck 4: cargo_hold (甲板四 · 底层橡木货舱)
-// ============================================================================
-
-function drawCargoHold(ctx: CanvasRenderingContext2D, state: GhostShipRenderState) {
-  const t = state.time;
-
-  // Curved Heavy Oak Ship Ribs & Deep Cargo Hull
-  rect(ctx, 0, 0, SHIP_W, 258, '#1f140d');
-  for (let rx = 32; rx < SHIP_W; rx += 76) {
-    bevelRect(ctx, rx, 0, 16, 258, '#3d2516', '#120a05');
-  }
-  bevelRect(ctx, 0, 32, SHIP_W, 14, '#4a2e1b', '#120a05'); // overhead deck beam
-
-  // Stacked Aromatic Spice Barrels & Coiled Anchor Ropes (Left & Center-Left)
-  const drawBarrel = (bx: number, by: number) => {
-    bevelRect(ctx, bx, by, 30, 38, '#6e4226', '#1a0e07');
-    rect(ctx, bx + 2, by + 6, 26, 3, '#334155'); // iron hoop
-    rect(ctx, bx + 2, by + 28, 26, 3, '#334155'); // iron hoop
-    rect(ctx, bx + 11, by + 15, 8, 8, '#d97706'); // spice emblem
-  };
-  drawBarrel(84, 220);
-  drawBarrel(118, 220);
-  drawBarrel(101, 184);
-  drawBarrel(158, 220);
-  // Coiled thick hemp rope
-  bevelRect(ctx, 198, 238, 34, 20, '#b48a54', '#3b2415');
-  rect(ctx, 202, 244, 26, 2, '#785024');
-  rect(ctx, 202, 250, 26, 2, '#785024');
-
-  // Glowing Bioluminescent Cyan-Teal Barnacles Clinging to Oak Hull Planks!
-  const barnacles: [number, number][] = [
-    [66, 134], [142, 118], [216, 152], [352, 128], [462, 146], [512, 124], [386, 232],
-  ];
-  const chimeBoost = state.stageCue === 'barnacle_chime' ? 1.45 : 1.0;
-  for (let i = 0; i < barnacles.length; i++) {
-    const [bx, by] = barnacles[i];
-    const pulse = (0.65 + 0.35 * Math.sin(t * 3.4 + i * 1.5)) * chimeBoost;
-    drawLayeredGlow(ctx, bx, by, 18 * pulse, 14 * pulse, 34, 211, 238, 0.28 * Math.min(1.4, pulse), 3);
-    outlinedRect(ctx, bx - 5, by - 4, 10, 7, '#0891b2', '#083344', '#a5f3fc');
-    outlinedRect(ctx, bx + 3, by + 1, 7, 5, '#06b6d4', '#083344', '#cffafe');
-  }
-
-  // Suspended Pearl-Crested Bronze Ship's Bell on Oak Gantry (Clue #5: pearl_ship_bell, x = 274)
-  bevelRect(ctx, 246, 144, 8, 114, '#4a2e1b', '#140b06');
-  bevelRect(ctx, 296, 144, 8, 114, '#4a2e1b', '#140b06');
-  bevelRect(ctx, 242, 138, 66, 10, '#5c3a21', '#140b06');
-  const bellSwing = state.stageCue === 'barnacle_chime' ? Math.sin(t * 14) * 5 : Math.sin(t * 1.8) * 1.2;
-  const bellX = Math.round(274 + bellSwing);
-  const bellY = 178;
-  drawLayeredGlow(ctx, bellX, bellY + 6, 30, 26, 251, 191, 36, 0.28 * chimeBoost, 3);
-  rect(ctx, 273, 148, 3, 16, '#b88d42');
-  // Bell dome & pearl crest
-  roundedPixelRect(ctx, bellX - 11, bellY - 12, 22, 18, '#d97706', '#261808', '#fde047', '#92400e');
-  bevelRect(ctx, bellX - 15, bellY + 4, 30, 6, '#f59e0b', '#261808');
-  rect(ctx, bellX - 3, bellY - 5, 6, 6, '#e0f2fe'); // pearl crest!
-  rect(ctx, bellX - 2, bellY + 10, 4, 5, '#78350f'); // clapper
-
-  // Far-Right Underwater Pearl Compass Vault Hatch Door! (x = 542..598)
-  bevelRect(ctx, 540, 144, 58, 114, '#334155', '#0a101d');
-  bevelRect(ctx, 546, 152, 46, 104, state.vaultUnlocked ? '#0e3a5c' : '#1e293b', '#050a14');
-  if (state.vaultUnlocked) {
-    const pulse = 0.78 + 0.22 * Math.sin(t * 4.2);
-    rect(ctx, 554, 162, 30, 30, '#67e8f9');
-    rect(ctx, 564, 206, 10, 10, '#fef08a');
-    drawLayeredGlow(ctx, 569, 188, 40 * pulse, 46 * pulse, 34, 211, 238, 0.34 * pulse, 4);
-  } else {
-    bevelRect(ctx, 556, 188, 26, 16, '#0f172a', '#38bdf8');
-    ctx.fillStyle = '#67e8f9';
-    ctx.font = 'bold 7px monospace';
-    ctx.fillText('5/5', 562, 198);
-  }
-
-  drawBrassShipLantern(ctx, 188, 72, t, 'warm');
-  drawBrassShipLantern(ctx, 434, 72, t, 'cyan');
-
-  // Heavy Oak Hold Deck Floor
-  drawOakDeckPlanks(ctx, 0, 258, SHIP_W, 60, '#3b2416', 50, 12);
-}
-
-// ============================================================================
-// Deck 5: compass_vault (甲板五 · 船底珍珠罗盘祭台)
-// ============================================================================
-
-function drawCompassVault(ctx: CanvasRenderingContext2D, state: GhostShipRenderState) {
-  const t = state.time;
-  const dawn = clamp01(state.dawnProgress);
-
-  // Curved Brass-Ribbed Vault Ceiling
-  rect(ctx, 0, 0, SHIP_W, 42, '#0c1a30');
-  for (let rx = 28; rx < SHIP_W; rx += 88) {
-    bevelRect(ctx, rx, 0, 12, 42, '#b88d42', '#1e1408');
-  }
-
-  // Panoramic Underwater Curved Glass Hull Revealing Glowing Coral Reefs! (x = 42..598, y = 40..230)
-  bevelRect(ctx, 38, 36, 564, 198, '#b88d42', '#0b1324');
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(44, 42, 552, 186);
-  ctx.clip();
-
-  // Abyssal Moonlit Turquoise Sea -> Radiant Golden-Aqua Dawn Sea!
-  const waterBands = 10;
-  const wbH = Math.ceil(186 / waterBands);
-  for (let i = 0; i < waterBands; i++) {
-    const f = i / (waterBands - 1);
-    const nightCol: [number, number, number] = [lerpNum(12, 6, f), lerpNum(74, 30, f), lerpNum(126, 68, f)];
-    const dawnCol: [number, number, number] = [lerpNum(68, 22, f), lerpNum(172, 108, f), lerpNum(188, 152, f)];
-    ctx.fillStyle = lerpRgb(nightCol, dawnCol, dawn);
-    ctx.fillRect(44, 42 + i * wbH, 552, wbH + 1);
-  }
-
-  // Shimmering Underwater Sun/Moon Caustic Shafts
-  for (let r = 0; r < 6; r++) {
-    const sway = Math.sin(t * 1.2 + r * 1.3) * 16;
-    const rx = 86 + r * 92 + sway;
-    if (dawn > 0.3) {
-      drawLightCone(ctx, rx, 42, 26, 82, 186, 253, 224, 128, 0.16 + dawn * 0.1, 14);
-    } else {
-      drawLightCone(ctx, rx, 42, 24, 74, 186, 103, 232, 249, 0.14, 12);
-    }
-  }
-
-  // Lush Glowing Underwater Coral Reefs along Bottom of Glass Hull!
-  const coralColors = ['#fb7185', '#f472b6', '#38bdf8', '#fbbf24', '#34d399', '#a78bfa'];
-  for (let c = 0; c < 18; c++) {
-    const cx = 58 + c * 31;
-    const ch = 22 + Math.floor(hash2d(c * 11, 5) * 28);
-    const col = coralColors[c % coralColors.length];
-    const sway = Math.round(Math.sin(t * 2.0 + c) * 2);
-    rect(ctx, cx + sway, 228 - ch, 10, ch, col);
-    rect(ctx, cx - 5 + sway, 228 - ch + 8, 6, ch - 8, shadeHex(col, -0.15));
-    rect(ctx, cx + 9 + sway, 228 - ch + 10, 6, ch - 10, shadeHex(col, 0.14));
-    // Glowing coral tips
-    rect(ctx, cx + 2 + sway, 226 - ch, 6, 3, '#fef9c3');
-  }
-
-  // Swimming Reef Fish & Rising Luminous Pearl Bubbles!
-  for (let f = 0; f < 10; f++) {
-    const fx = 580 - (((t * (20 + (f % 3) * 8) + f * 62) % 560));
-    const fy = 74 + (f * 19) % 108 + Math.sin(t * 3 + f) * 3;
-    ctx.fillStyle = f % 2 === 0 ? '#fde047' : '#fb7185';
-    ctx.fillRect(Math.round(fx), Math.round(fy), 6, 3);
-    ctx.fillRect(Math.round(fx) + 6, Math.round(fy) - 1, 2, 5);
-  }
-  for (let b = 0; b < 24; b++) {
-    const bx = 64 + ((b * 37) % 512) + Math.sin(t * 2.1 + b) * 4;
-    const by = 224 - (((t * (16 + (b % 4) * 6) + b * 23) % 184));
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
-    ctx.fillRect(Math.round(bx), Math.round(by), b % 4 === 0 ? 3 : 2, b % 4 === 0 ? 3 : 2);
-  }
-
-  // Curved brass glass-hull divider ribs
-  rect(ctx, 212, 42, 6, 186, '#78501e');
-  rect(ctx, 422, 42, 6, 186, '#78501e');
-  ctx.restore();
-
-  // Grand Center Marble & Brass Pearl Star-Tide Compass Pedestal! (Clue #6: pearl_compass_core, x = 318)
-  bevelRect(ctx, 266, 218, 104, 40, '#e2e8f0', '#1e293b');
-  bevelRect(ctx, 258, 210, 120, 10, '#f8fafc', '#1e293b');
-  bevelRect(ctx, 286, 198, 64, 14, '#b88d42', '#261808');
-
-  // Floating Luminous Pearl Star-Core & Rotating Brass Compass Rose!
-  const lit = state.compassLit || state.stageCue === 'compass_reunite' || state.stageCue === 'dawn_departure';
-  const pearlY = 180 + Math.sin(t * 3.0) * 3;
-  const glowScale = lit ? 1.55 : 1.0;
-  drawLayeredGlow(ctx, 318, pearlY, 34 * glowScale, 28 * glowScale, lit ? 253 : 103, lit ? 224 : 232, lit ? 128 : 249, lit ? 0.42 : 0.3, 4);
-
-  // Rotating Compass Rose Halo behind Pearl
-  const ang = t * (lit ? 2.4 : 0.45);
-  ctx.strokeStyle = lit ? '#fde047' : '#67e8f9';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(318, pearlY, 18, 0, Math.PI * 2);
-  ctx.stroke();
-  for (let p = 0; p < 4; p++) {
-    const a = ang + (p * Math.PI) / 2;
-    ctx.beginPath();
-    ctx.moveTo(318, pearlY);
-    ctx.lineTo(Math.round(318 + Math.cos(a) * 24), Math.round(pearlY + Math.sin(a) * 24));
-    ctx.stroke();
-  }
-  // Radiant Giant Sea Pearl Core!
-  ctx.fillStyle = '#e0f2fe';
-  ctx.beginPath();
-  ctx.arc(318, pearlY, 10, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(315, pearlY - 3, 4, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Upward Starlight Resonance Beam when Pearl Core is Reunited!
-  if (lit) {
-    const pulse = 0.85 + 0.15 * Math.sin(t * 4.5);
-    drawLightCone(ctx, 318, 42, 46, 168, 170, 254, 240, 138, 0.22 * pulse);
-  }
-
-  // Polished Hull Deck Floor with Glowing Inlaid Brass Compass Circle
-  drawOakDeckPlanks(ctx, 0, 258, SHIP_W, 60, '#203049', 42, 12);
-  rect(ctx, 136, 266, 368, 34, '#0f294a');
-  rect(ctx, 142, 270, 356, 26, '#0369a1');
-  rect(ctx, 146, 272, 348, 2, '#fbbf24');
-  rect(ctx, 146, 292, 348, 2, '#fbbf24');
 }
 
 // ============================================================================
 // Cabin Hatches, Hotspots, Walk Ripple, Atmosphere & Dawn Rays
 // ============================================================================
 
-function drawDeckHatches(ctx: CanvasRenderingContext2D, state: GhostShipRenderState) {
+function drawDeckHatches(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
   const t = state.time;
   for (const hatch of state.hatches) {
     const isLeft = hatch.side === 'left';
@@ -1405,16 +2398,31 @@ function drawDeckHatches(ctx: CanvasRenderingContext2D, state: GhostShipRenderSt
     const gw = 36;
     const gh = 116;
 
-    bevelRect(ctx, gx - 2, gy - 4, gw + 4, gh + 4, '#5c3a21', '#140b06');
-    bevelRect(ctx, gx, gy, gw, gh, hatch.locked ? '#1e293b' : '#2a180d', '#09070a');
+    // Crisp HiRes carved hatch frame & riveted porthole
+    beginHiRes(ctx);
+    const hx = gx * 2;
+    const hy = gy * 2;
+    const hw = gw * 2;
+    const hh = gh * 2;
+    drawBevelPanel(ctx, hx - 4, hy - 8, hw + 8, hh + 8, '#5c3a21', '#140b06', 3);
+    drawBevelPanel(ctx, hx, hy, hw, hh, hatch.locked ? '#1e293b' : '#2c190e', '#09070a', 3);
     // Brass cabin porthole inside hatch door
-    ctx.fillStyle = hatch.locked ? '#334155' : hatch.highlight ? '#67e8f9' : '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(gx + gw / 2, gy + 36, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#d97706';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    const pcx = hx + Math.floor(hw / 2);
+    const pcy = hy + 72;
+    fillPixelEllipse(ctx, pcx, pcy, 20, 20, '#1a0f08');
+    fillPixelEllipse(ctx, pcx, pcy, 18, 18, '#d97706');
+    fillPixelEllipse(
+      ctx,
+      pcx,
+      pcy,
+      14,
+      14,
+      hatch.locked ? '#334155' : hatch.highlight ? '#67e8f9' : '#38bdf8'
+    );
+    fillPixelEllipse(ctx, pcx - 4, pcy - 4, 4, 4, '#ffffff');
+    // Brass latch handle
+    drawBevelPanel(ctx, isLeft ? hx + hw - 18 : hx + 8, hy + 132, 10, 22, '#fbbf24', '#1a0f08', 2);
+    endHiRes(ctx);
 
     const pulse = 0.72 + 0.28 * Math.sin(t * 3.8 + (isLeft ? 0 : 1.7));
     drawLayeredGlow(
@@ -1460,22 +2468,24 @@ function drawDeckHatches(ctx: CanvasRenderingContext2D, state: GhostShipRenderSt
   }
 }
 
-function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number) {
+function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, time: number): void {
   const pulse = (time * 1.8) % 1;
   const rx = Math.round(7 + pulse * 14);
   const ry = Math.round(3 + pulse * 5);
   const alpha = (1 - pulse) * 0.72;
-  ctx.save();
-  ctx.strokeStyle = `rgba(103, 232, 249, ${alpha.toFixed(2)})`;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(Math.round(targetX), SHIP_FLOOR_Y + 1, rx, ry, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  drawPixelEllipseRing(
+    ctx,
+    Math.round(targetX),
+    SHIP_FLOOR_Y + 1,
+    rx,
+    ry,
+    1,
+    `rgba(103, 232, 249, ${alpha.toFixed(2)})`
+  );
   rect(ctx, Math.round(targetX) - 2, SHIP_FLOOR_Y, 4, 2, '#e0f2fe');
-  ctx.restore();
 }
 
-function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipRenderState) {
+function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
   if (!state.hotspots.length) return;
   const t = state.time;
 
@@ -1497,12 +2507,12 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
         : active
           ? 'rgba(251, 191, 36, 0.18)'
           : 'rgba(251, 191, 36, 0.07)';
-      ctx.fillRect(hs.x, hs.y, hs.w, hs.h);
+      ctx.fillRect(Math.round(hs.x), Math.round(hs.y), Math.round(hs.w), Math.round(hs.h));
 
-      const x1 = hs.x - (active ? 3 : 1);
-      const y1 = hs.y - (active ? 3 : 1);
-      const x2 = hs.x + hs.w + (active ? 3 : 1);
-      const y2 = hs.y + hs.h + (active ? 3 : 1);
+      const x1 = Math.round(hs.x - (active ? 3 : 1));
+      const y1 = Math.round(hs.y - (active ? 3 : 1));
+      const x2 = Math.round(hs.x + hs.w + (active ? 3 : 1));
+      const y2 = Math.round(hs.y + hs.h + (active ? 3 : 1));
       const arm = active ? 8 : 5;
       ctx.fillStyle = isCrew
         ? active
@@ -1611,7 +2621,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: GhostShipR
   ctx.restore();
 }
 
-function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: GhostShipRenderState) {
+function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
   if (!state.playerName) return;
   const label = state.playerName;
   const speaking = state.playerSpeaking;
@@ -1647,16 +2657,16 @@ function drawPlayerNameplate(ctx: CanvasRenderingContext2D, state: GhostShipRend
   ctx.restore();
 }
 
-function drawShipAtmosphere(ctx: CanvasRenderingContext2D, state: GhostShipRenderState) {
+function drawShipAtmosphere(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
 
   let darkAlpha =
     state.deckId === 'compass_vault'
-      ? 0.1
+      ? 0.08
       : state.deckId === 'cargo_hold'
-        ? 0.24
-        : 0.2;
+        ? 0.22
+        : 0.18;
   if (state.stageCue === 'dawn_departure') darkAlpha *= 0.1;
   darkAlpha *= 1 - dawn * 0.92;
 
@@ -1676,43 +2686,53 @@ function drawShipAtmosphere(ctx: CanvasRenderingContext2D, state: GhostShipRende
         drawLayeredGlow(
           mCtx,
           actor.x,
-          actor.y - 26,
-          actor.isSpeaking ? 74 : 54,
-          actor.isSpeaking ? 62 : 48,
+          actor.y - 30,
+          actor.isSpeaking ? 76 : 56,
+          actor.isSpeaking ? 64 : 50,
           0,
           0,
           0,
-          actor.isSpeaking ? 0.88 : 0.65,
+          actor.isSpeaking ? 0.88 : 0.66,
           3
         );
       }
       if (state.deckId === 'compass_vault') {
-        drawLayeredGlow(mCtx, 318, 154, 240, 108, 0, 0, 0, 0.78, 3);
+        drawLayeredGlow(mCtx, 318, 154, 240, 108, 0, 0, 0, 0.82, 3);
       } else if (state.deckId === 'quarterdeck') {
-        drawLayeredGlow(mCtx, 254, 126, 152, 92, 0, 0, 0, 0.76, 3);
+        drawLayeredGlow(mCtx, 254, 126, 158, 96, 0, 0, 0, 0.78, 3);
       }
       mCtx.globalCompositeOperation = 'source-over';
       ctx.drawImage(maskCanvas, 0, 0);
     }
   }
 
-  // Drifting Cyan Star-Tide Fireflies / Sea Motes
-  for (let m = 0; m < 14; m++) {
-    const mx = ((m * 51 + t * (10 + (m % 3) * 4)) % (SHIP_W - 40)) + 20;
-    const my = 72 + ((m * 29 + Math.sin(t * 1.4 + m) * 20) % 178);
+  // Drifting Cyan Star-Tide Sea Sparkle Motes (HiRes 1280×720)
+  beginHiRes(ctx);
+  for (let m = 0; m < 22; m++) {
+    const mx = ((m * 98 + t * (18 + (m % 3) * 8)) % (HIRES_W - 80)) + 40;
+    const my = 128 + ((m * 56 + Math.sin(t * 1.4 + m) * 38) % 368);
     const tw = 0.4 + 0.6 * Math.sin(t * 4.2 + m * 1.8);
-    ctx.fillStyle = `rgba(165, 243, 252, ${(tw * 0.7).toFixed(2)})`;
-    ctx.fillRect(Math.round(mx), Math.round(my), m % 4 === 0 ? 2 : 1, m % 4 === 0 ? 2 : 1);
+    if (m % 6 === 0) {
+      drawPixelSparkleHiRes(ctx, mx, my, 4, `rgba(165, 243, 252, ${(tw * 0.76).toFixed(2)})`);
+    } else {
+      ctx.fillStyle = `rgba(165, 243, 252, ${(tw * 0.72).toFixed(2)})`;
+      ctx.fillRect(Math.round(mx), Math.round(my), m % 3 === 0 ? 3 : 2, m % 3 === 0 ? 3 : 2);
+    }
   }
 
-  // Stage cues (zero blur!)
+  // Stage Cue Resonance Rings (Crisp Pixel Rings!)
   if (state.stageCue === 'barnacle_chime' || state.stageCue === 'compass_reunite') {
     const ring = (t * 1.4) % 1;
-    ctx.strokeStyle = `rgba(103, 232, 249, ${((1 - ring) * 0.6).toFixed(2)})`;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(318, 184, 24 + ring * 74, 0, Math.PI * 2);
-    ctx.stroke();
+    const rr = Math.round(48 + ring * 150);
+    drawPixelEllipseRing(
+      ctx,
+      636,
+      368,
+      rr,
+      rr,
+      3,
+      `rgba(103, 232, 249, ${((1 - ring) * 0.65).toFixed(2)})`
+    );
   }
 
   // Radiant Golden Sunrise Star-Tide Departure Rays (Finale!)
@@ -1720,37 +2740,45 @@ function drawShipAtmosphere(ctx: CanvasRenderingContext2D, state: GhostShipRende
   if (effectiveDawn > 0.02) {
     for (let ray = 0; ray < 5; ray++) {
       const shimmer = 0.82 + 0.18 * Math.sin(t * 2.2 + ray * 1.3);
-      const rx = 86 + ray * 118;
-      ctx.fillStyle = `rgba(255, 224, 152, ${(effectiveDawn * 0.18 * shimmer).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(rx, 40);
-      ctx.lineTo(rx + 64, 40);
-      ctx.lineTo(rx - 28, 316);
-      ctx.lineTo(rx - 98, 316);
-      ctx.closePath();
-      ctx.fill();
+      const rx = 172 + ray * 236;
+      fillPixelPolygon(
+        ctx,
+        [
+          [rx, 80],
+          [rx + 128, 80],
+          [rx - 56, 632],
+          [rx - 196, 632],
+        ],
+        `rgba(255, 224, 152, ${(effectiveDawn * 0.18 * shimmer).toFixed(3)})`
+      );
     }
-    ctx.fillStyle = `rgba(255, 212, 148, ${(effectiveDawn * 0.12).toFixed(3)})`;
-    ctx.fillRect(0, 0, SHIP_W, SHIP_H);
+    rect(ctx, 0, 0, HIRES_W, HIRES_H, `rgba(255, 212, 148, ${(effectiveDawn * 0.11).toFixed(3)})`);
 
-    for (let m = 0; m < 24; m++) {
-      const mx = ((m * 47 + t * (10 + (m % 3) * 3)) % (SHIP_W - 40)) + 20;
-      const my = (((m * 31 - t * 8) % 230) + 230) % 230 + 46;
+    for (let m = 0; m < 32; m++) {
+      const mx = ((m * 88 + t * (18 + (m % 3) * 6)) % (HIRES_W - 80)) + 40;
+      const my = (((m * 62 - t * 16) % 460) + 460) % 460 + 92;
       const tw = 0.45 + 0.55 * Math.sin(t * 3.8 + m * 2.2);
       ctx.fillStyle = `rgba(254, 240, 138, ${(effectiveDawn * 0.88 * tw).toFixed(2)})`;
-      ctx.fillRect(Math.round(mx), Math.round(my), m % 4 === 0 ? 2 : 1, m % 4 === 0 ? 2 : 1);
+      ctx.fillRect(Math.round(mx), Math.round(my), m % 4 === 0 ? 4 : 2, m % 4 === 0 ? 4 : 2);
     }
   }
+  endHiRes(ctx);
 }
 
-function drawForegroundHullRail(ctx: CanvasRenderingContext2D) {
-  rect(ctx, 0, 318, SHIP_W, 42, '#070b14');
-  rect(ctx, 0, 318, SHIP_W, 3, '#3b2415');
-  rect(ctx, 0, 321, SHIP_W, 1, '#22d3ee');
+function drawForegroundHullRail(ctx: CanvasRenderingContext2D): void {
+  beginHiRes(ctx);
+  rect(ctx, 0, 636, HIRES_W, 84, '#070b14');
+  drawBevelPanel(ctx, 0, 636, HIRES_W, 12, '#3b2415', '#120a05', 2);
+  rect(ctx, 0, 648, HIRES_W, 3, '#22d3ee');
+  // Subtle brass hull rivets along lower curb
+  for (let rx = 32; rx < HIRES_W; rx += 96) {
+    rect(ctx, rx, 640, 4, 4, '#b88d42');
+  }
+  endHiRes(ctx);
 }
 
 // ============================================================================
-// Main Exported Renderer Entrypoint (640x360 Logical, Scaled 2x -> 1280x720)
+// Main Exported Renderer Entrypoint (640×360 Logical, Native 1280×720 Pixel Art)
 // ============================================================================
 
 export function renderGhostShipDeck(
@@ -1760,7 +2788,7 @@ export function renderGhostShipDeck(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  // 1. Hand-crafted moonlit galleon deck / cabin backdrop
+  // 1. Native 1280×720 Koi-Density Galleon Deck / Cabin Backdrop
   switch (state.deckId) {
     case 'quarterdeck':
       drawQuarterdeck(ctx, state);
@@ -1790,7 +2818,7 @@ export function renderGhostShipDeck(
   // 4. Glowing Nautical Clue & Crew Beacons (empty during cutscenes!)
   drawHotspotsAndBeacons(ctx, state);
 
-  // 5. Y-Sorted Crew + Player Layer (Player rendered at 1.52x matching bespoke Furry crew!)
+  // 5. Y-Sorted Unified Town-Grade 72×96 Crew + Player Layer
   const timeMs = Math.max(0, state.time * 1000);
   type DepthEnt =
     | { kind: 'actor'; y: number; order: number; actor: GhostShipRenderActor }
@@ -1807,7 +2835,7 @@ export function renderGhostShipDeck(
 
   for (const ent of entities) {
     if (ent.kind === 'actor') {
-      drawGhostShipActorBody(ctx, ent.actor, state.time);
+      drawGhostShipNpc(ctx, ent.actor, state);
     } else {
       if (state.playerSpeaking) {
         const pulse = 0.88 + 0.12 * Math.sin(state.time * 5.2);
@@ -1823,21 +2851,15 @@ export function renderGhostShipDeck(
           0.36,
           3
         );
-        ctx.save();
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(
+        drawPixelEllipseRing(
+          ctx,
           Math.round(state.playerX),
           SHIP_FLOOR_Y + 1,
           Math.round(17 * pulse),
           Math.round(5.4 * pulse),
-          0,
-          0,
-          Math.PI * 2
+          1,
+          'rgba(254, 240, 138, 0.78)'
         );
-        ctx.stroke();
-        ctx.restore();
       }
 
       const playerScale = 1.52;
@@ -1861,7 +2883,7 @@ export function renderGhostShipDeck(
         const dir = state.facing === 'right' ? 1 : -1;
         const lx = Math.round(state.playerX + dir * Math.round(9 * playerScale));
         const ly = Math.round(SHIP_FLOOR_Y - state.playerHopY - Math.round(22 * playerScale));
-        bevelRect(ctx, lx - 3, ly - 3, 6, 8, '#b88d42', '#261808');
+        drawBevelPanel(ctx, lx - 3, ly - 3, 6, 8, '#b88d42', '#261808', 1);
         rect(ctx, lx - 1, ly - 1, 3, 4, '#a5f3fc');
         drawLayeredGlow(ctx, lx, ly + 1, 24, 20, 34, 211, 238, 0.26, 3);
       }
@@ -1874,7 +2896,7 @@ export function renderGhostShipDeck(
   // 7. Foreground Architectural Hull Curb
   drawForegroundHullRail(ctx);
 
-  // 8. Unobstructed Emote Bubbles & Crisp Nameplates
+  // 8. Unobstructed Emote Bubbles & Compact Crisp Nameplates
   for (const actor of state.actors) {
     drawGhostShipActorOverlay(ctx, actor, state.time);
   }

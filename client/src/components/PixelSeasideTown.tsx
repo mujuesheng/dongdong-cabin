@@ -92,6 +92,10 @@ export interface PixelSeasideTownProps {
   skyMode: SkyMode;
   character: CharacterConfig;
   pet: PetConfig;
+  /** Play the scenic train window arrival cutscene ONLY when arriving by train (from station/train), NOT when stepping out of a local building! */
+  playArrivalCutscene?: boolean;
+  /** Immediate zone the player came from so we spawn right outside the matching door/pier/station. */
+  spawnFromZone?: WorldZone;
   onCycleSky: () => void;
   onChangeZone: (zone: WorldZone) => void;
   onOpenMap: () => void;
@@ -242,6 +246,8 @@ export function PixelSeasideTown({
   skyMode,
   character,
   pet,
+  playArrivalCutscene = false,
+  spawnFromZone,
   onCycleSky,
   onChangeZone,
   onOpenMap,
@@ -275,8 +281,10 @@ export function PixelSeasideTown({
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
 
-  // Scenic train cutscene (2.4s arrival on mount, skippable anytime)
-  const [trainCutscene, setTrainCutscene] = useState<TrainCutsceneMode>('arrival');
+  // Scenic train cutscene ONLY when arriving directly from station/train (never when exiting a seaside building!)
+  const [trainCutscene, setTrainCutscene] = useState<TrainCutsceneMode>(() =>
+    playArrivalCutscene ? 'arrival' : null
+  );
   const [trainProgress, setTrainProgress] = useState(0);
 
   // Beachcombing state
@@ -312,9 +320,29 @@ export function PixelSeasideTown({
     rewarded: boolean;
   } | null>(null);
 
+  // Smart spawn point based on where the player came from (doorstep when exiting café/lighthouse, pier from coral island, station otherwise)
+  const initialSpawn =
+    spawnFromZone === 'seaside_cafe'
+      ? { x: 526, y: 268, facing: 'left' as const }
+      : spawnFromZone === 'lighthouse_interior' || spawnFromZone === 'lighthouse_mystery'
+        ? { x: 570, y: 274, facing: 'left' as const }
+        : spawnFromZone === 'coral_island'
+          ? { x: 408, y: 266, facing: 'right' as const }
+          : { x: 102, y: 282, facing: 'right' as const };
+
   // Mutable animation refs for 60fps canvas loop
-  const avatarRef = useRef({ x: 102, y: 282, facing: 'right' as 'left' | 'right', moving: false });
-  const petRef = useRef({ x: 74, y: 288, facing: 'right' as 'left' | 'right', state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy' });
+  const avatarRef = useRef({
+    x: initialSpawn.x,
+    y: initialSpawn.y,
+    facing: initialSpawn.facing as 'left' | 'right',
+    moving: false,
+  });
+  const petRef = useRef({
+    x: Math.max(36, initialSpawn.x - 24),
+    y: initialSpawn.y + 6,
+    facing: initialSpawn.facing as 'left' | 'right',
+    state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
+  });
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<SeasideHotspotDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
@@ -328,7 +356,7 @@ export function PixelSeasideTown({
   const diggingPoolRef = useRef<number | null>(null);
   const activePanelRef = useRef<ActivePanel>(null);
   const k404LoungeOpenRef = useRef<boolean>(false);
-  const trainCutsceneRef = useRef<TrainCutsceneMode>('arrival');
+  const trainCutsceneRef = useRef<TrainCutsceneMode>(playArrivalCutscene ? 'arrival' : null);
   const skyModeRef = useRef<SkyMode>(skyMode);
   const seasonRef = useRef<TownSeason>(season);
   const characterRef = useRef<CharacterConfig>(character);
@@ -2666,6 +2694,63 @@ export function PixelSeasideTown({
                 >
                   ⚡ 瞬时返回
                 </button>
+              </div>
+
+              {/* Direct Federation Railway Transfers from Seaside Station */}
+              <div className="rounded-xl border border-[#c89454]/60 bg-[#fff9eb] p-2.5">
+                <div className="mb-1.5 text-[10px] font-black text-[#6b3f19]">
+                  🚆 联运直达其他小镇站点（免费换乘）
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setActivePanel(null);
+                      onChangeZone('aurora');
+                    }}
+                    className="rounded-lg border border-sky-400/70 bg-sky-50 px-2.5 py-1.5 text-left text-[11px] font-black text-sky-900 transition hover:bg-sky-100"
+                  >
+                    ❄️ 极光雪松镇
+                    <div className="text-[9px] font-bold text-sky-700/80">北境雪国 · 暴风雪山庄</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setActivePanel(null);
+                      onChangeZone('maple_town');
+                    }}
+                    className="rounded-lg border border-orange-400/70 bg-orange-50 px-2.5 py-1.5 text-left text-[11px] font-black text-orange-950 transition hover:bg-orange-100"
+                  >
+                    🍁 赤枫古镇
+                    <div className="text-[9px] font-bold text-orange-800/80">丹枫红灯 · 百鬼夜行</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setActivePanel(null);
+                      onChangeZone('coral_island');
+                    }}
+                    className="rounded-lg border border-teal-400/70 bg-teal-50 px-2.5 py-1.5 text-left text-[11px] font-black text-teal-950 transition hover:bg-teal-100"
+                  >
+                    🏝️ 珊瑚珍珠岛
+                    <div className="text-[9px] font-bold text-teal-800/80">跨海联运 · 星潮幽灵船</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setActivePanel(null);
+                      onChangeZone('train');
+                    }}
+                    className="rounded-lg border border-rose-400/70 bg-rose-50 px-2.5 py-1.5 text-left text-[11px] font-black text-rose-950 transition hover:bg-rose-100"
+                  >
+                    🚂 K404 午夜列车
+                    <div className="text-[9px] font-bold text-rose-800/80">规则怪谈支线</div>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
