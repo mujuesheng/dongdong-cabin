@@ -2678,6 +2678,7 @@ export function MapleNightParadeGame({
 
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
+        character={character}
         onRetry={() => {
           setUnlockedDeaths(loadHorrorDeaths());
           setActiveDeathId(null);

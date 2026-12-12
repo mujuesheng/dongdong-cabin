@@ -2899,6 +2899,7 @@ export function GhostShipMysteryGame({
 
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
+        character={character}
         onRetry={() => {
           setActiveDeathId(null);
           setRecordedDeaths(loadHorrorDeaths());

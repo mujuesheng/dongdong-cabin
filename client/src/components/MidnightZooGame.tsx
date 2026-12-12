@@ -2760,6 +2760,7 @@ export function MidnightZooGame({
 
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
+        character={character}
         onRetry={() => {
           setActiveDeathId(null);
           setZooDeathCount(countZooDeaths());

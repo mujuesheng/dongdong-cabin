@@ -2981,6 +2981,7 @@ export function LighthouseMysteryGame({
       {/* 16+ BESPOKE TABOO JUMPSCARE DEATH SEQUENCE MODAL */}
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
+        character={character}
         onRetry={() => {
           setActiveDeathId(null);
           const all = loadHorrorDeaths();

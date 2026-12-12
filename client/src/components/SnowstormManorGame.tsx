@@ -1710,10 +1710,10 @@ export function SnowstormManorGame({
     // Classic pixel-horror room stalker: poking the hall fireplace hearth after Act 1 clue awakens the blood-eyed stalker!
     if (
       s.roomId === 'hall' &&
-      sessionCluesRef.current.includes('clue_hearth_ashes') &&
+      sessionCluesRef.current.includes('clue_hearth_flue') &&
       s.chase.phase === 'idle'
     ) {
-      pushCandidate(92, HALL_FIREPLACE_HAUNT_RECT, 6, {
+      pushCandidate(92, HALL_FIREPLACE_HAUNT_RECT, 8, {
         kind: 'haunt_fireplace',
         rect: HALL_FIREPLACE_HAUNT_RECT,
       });
@@ -2355,14 +2355,14 @@ export function SnowstormManorGame({
           </button>
 
           <span
-            title="16+ 禁忌死局收录进度（宴会厅黑莓毒酒杯 / 书房未解除烟道暗刃）"
+            title="16+ 禁忌死局收录进度（宴会厅黑莓毒酒杯 / 书房烟道暗刃 / 壁炉血眼诡异追逐）"
             className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black ${
               manorDeathCount > 0
                 ? 'border-rose-500/75 bg-rose-950/90 text-rose-200'
                 : 'border-rose-900/60 bg-slate-900/90 text-rose-300/80'
             }`}
           >
-            <span>💀 死局 {manorDeathCount}/2</span>
+            <span>💀 死局 {manorDeathCount}/{MANOR_DEATH_IDS.length}</span>
           </span>
         </div>
 
@@ -2840,6 +2840,7 @@ export function SnowstormManorGame({
 
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
+        character={character}
         onRetry={() => {
           const wasChaseDeath = activeDeathId === 'manor_fireplace_stalker';
           resetHorrorChase(liveRef.current.chase, false);

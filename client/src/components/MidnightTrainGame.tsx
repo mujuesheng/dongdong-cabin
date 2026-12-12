@@ -2581,6 +2581,7 @@ export function MidnightTrainGame({
 
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
+        character={character}
         onRetry={handleDeathRetry}
         onExit={() => {
           setActiveDeathId(null);
