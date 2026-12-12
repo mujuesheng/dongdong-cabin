@@ -6745,28 +6745,16 @@ export function HollowDungeonGame({
           const pw0 = 56;
           const ph0 = 48;
 
-          sim.slashEffects.push({
-            x: sim.px,
-            y: sim.py + 2,
-            angle: Math.PI / 2,
-            colorCore: '#ffffff',
-            colorOuter: pogoColor,
-            radius: 38,
-            life: 165,
-            maxLife: 165,
-            style: 'pogo',
-            weaponId: curWeapon.id,
-            weaponName: curWeapon.name,
-          });
+          weaponSfx.playWeaponAttack(curWeapon, 0, { isPogo: true });
           const nowPogoFx = performance.now();
-          if (nowPogoFx - lastSlashAtRef.current >= 55) {
+          if (nowPogoFx - lastSlashAtRef.current >= 45) {
             lastSlashAtRef.current = nowPogoFx;
             pixelFxRef.current.spawn('sword_slash', sim.px, sim.py + 8, {
-              scale: 0.52,
+              scale: 0.54,
               rotateRad: Math.PI * 0.5,
               palette: resolveWeaponPixelFxPalette(curWeapon, pogoColor),
-              speed: 1.45,
-              maxDuration: 0.45,
+              speed: 1.5,
+              maxDuration: 0.42,
               sfx: false,
             });
           }
@@ -6819,7 +6807,8 @@ export function HollowDungeonGame({
           colorOuter: string,
           colorCore: string,
           rainbow = false,
-          extraRange = 0
+          extraRange = 0,
+          isSlamBehavior = false
         ) => {
           const comboStep = sim.meleeComboStep;
           sim.meleeComboStep = ((comboStep + 1) % 3) as 0 | 1 | 2;
@@ -6912,19 +6901,6 @@ export function HollowDungeonGame({
             });
             weaponSfx.playWeaponAttack(curWeapon, comboStep, { isDashSlash: true });
             addShake(sim.cam, 4.0, 125, dCos, dSin);
-            pixelFxRef.current.spawn(
-              resolveMeleePixelFxId(curWeapon, style, comboStep, false, true),
-              lungeStartX + dCos * Math.min(34, dashReach * 0.35),
-              lungeStartY + dSin * Math.min(20, dashReach * 0.25),
-              {
-                scale: Math.min(0.8, 0.58 + (rarityRangeMult - 1) * 0.11),
-                flip: dCos < 0,
-                palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
-                speed: 1.48,
-                maxDuration: 0.48,
-                sfx: false,
-              }
-            );
             spawnText(sim.px, sim.py - 42, '⚡ 冲刺瞬斩!', '#7dd3fc');
             const dashDmg = Math.round(dmg * 1.55 * surgeMult * 10) / 10;
             const dashWidth = 30 + 12 * rarityRangeMult;
@@ -6990,7 +6966,7 @@ export function HollowDungeonGame({
               sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 240);
               sim.swingAnimMs = 260;
               sim.meleeAnimKind = 'overhead';
-              weaponSfx.playWeaponAttack(curWeapon, 2);
+              weaponSfx.playWeaponAttack(curWeapon, 2, { isDiveSlamStart: true });
               spawnRing(sim.px, sim.py - 18, 30, colorOuter, 180);
               spawnText(sim.px, sim.py - 42, '☄️ 破空下砸!', colorCore);
               return;
@@ -7023,34 +6999,19 @@ export function HollowDungeonGame({
               Math.max(76, curWeapon.range * 1.25) * rarityRangeMult * masteryRangeMult
             );
             const upHalfW = Math.round(36 * (0.65 + 0.35 * rarityRangeMult));
-            sim.slashEffects.push({
-              x: sim.px + aimCos * 14,
-              y: sim.py - 22,
-              angle: -Math.PI / 2,
-              colorCore,
-              colorOuter,
-              rainbow,
-              radius: upRange * 0.72,
-              life: 225,
-              maxLife: 225,
-              style: 'uppercut',
-              flipDir: sim.swingDir,
-              weaponId: curWeapon.id,
-              weaponName: curWeapon.name,
-            });
-            soundEngine.playJump();
+            weaponSfx.playWeaponAttack(curWeapon, 2, { isUppercut: true });
             addShake(sim.cam, 2.8, 95, 0, -1);
             pixelFxRef.current.spawn(
               resolveMeleePixelFxId(curWeapon, style, comboStep, false),
               sim.px + aimCos * 12,
               sim.py - 28,
               {
-                scale: Math.min(0.74, 0.55 + (rarityRangeMult - 1) * 0.1),
+                scale: Math.min(0.76, 0.58 + (rarityRangeMult - 1) * 0.1),
                 flip: aimCos < 0,
                 rotateRad: aimCos < 0 ? 0.55 : -0.55,
                 palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
-                speed: 1.45,
-                maxDuration: 0.48,
+                speed: 1.5,
+                maxDuration: 0.46,
                 sfx: false,
               }
             );
@@ -7103,11 +7064,14 @@ export function HollowDungeonGame({
           const isSpinMove = style === 'axe' && comboStep === 1;
           const isSwordThrust = style === 'sword' && comboStep === 2;
           const isSpearThrust = style === 'spear';
-          const isHammerSlam = style === 'hammer' && comboStep === 2;
+          const isHammerSlam = (style === 'hammer' || isSlamBehavior) && comboStep === 2;
           const isScytheFinisher = style === 'scythe' && comboStep === 2;
           const isFanBloom = style === 'fan' && comboStep === 2;
           const isThrustMove = isSwordThrust || isSpearThrust || (style === 'dagger' && comboStep === 2);
           const isFinisher = comboStep === 2;
+
+          // Single-fire rhythmic combo SFX (guaranteed never to double-fire on Dash-Slash / Uppercut / Dive-Slam / Pogo!)
+          weaponSfx.playWeaponAttack(curWeapon, comboStep, { isSlam: isHammerSlam });
 
           // Seamless directional flow across ALL 9 melee movesets!
           if (style === 'sword' || style === 'fan') {
@@ -7207,57 +7171,65 @@ export function HollowDungeonGame({
               10
           ) / 10;
 
-          sim.slashEffects.push({
-            x: sim.px,
-            y: sim.py - 18,
-            angle: slashAngle,
-            colorCore,
-            colorOuter,
-            rainbow,
-            radius: Math.max(36, totalRange * 0.72),
-            life: isSpinMove || isFinisher ? 235 : 185,
-            maxLife: isSpinMove || isFinisher ? 235 : 185,
-            style,
-            comboStep,
-            flipDir: sim.swingDir,
-            weaponId: curWeapon.id,
-            weaponName: curWeapon.name,
-            slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
-          });
-          const nowSlashFx = performance.now();
-          if (nowSlashFx - lastSlashAtRef.current >= 55) {
-            lastSlashAtRef.current = nowSlashFx;
-            const slashFxId = resolveMeleePixelFxId(curWeapon, style, comboStep, isSpinMove);
-            const slashPal = resolveWeaponPixelFxPalette(curWeapon, colorOuter);
-            const facingLeft = Math.cos(slashAngle) < 0;
-            const slashScale = Math.min(
-              0.84,
-              (isFinisher || isSpinMove ? 0.64 : 0.56) + (rarityRangeMult - 1) * 0.12
-            );
-            pixelFxRef.current.spawn(
-              slashFxId,
-              isSpinMove ? sim.px : sim.px + Math.cos(slashAngle) * 18,
-              isSpinMove ? sim.py - 18 : sim.py - 18 + Math.sin(slashAngle) * 10,
-              {
-                scale: slashScale,
-                flip: facingLeft,
-                palette: slashPal,
-                speed: style === 'dagger' || style === 'katana' ? 1.55 : 1.45,
-                maxDuration: 0.48,
-                sfx: false,
-              }
-            );
+          // Unified single-style melee VFX (never double-stack legacy slashEffects + pixelfx on the same swing!):
+          // - Thrusts & Fan-Bloom use bespoke directional thrust/petal `slashEffects` only.
+          // - All arc/cleave/claw/spin/hammer/scythe swings use crisp `patch-gg/pixelfx` only!
+          const useLegacyThrustStyle = isThrustMove || isFanBloom;
+          if (useLegacyThrustStyle) {
+            sim.slashEffects.push({
+              x: sim.px,
+              y: sim.py - 18,
+              angle: slashAngle,
+              colorCore,
+              colorOuter,
+              rainbow,
+              radius: Math.max(36, totalRange * 0.72),
+              life: isFinisher ? 225 : 180,
+              maxLife: isFinisher ? 225 : 180,
+              style,
+              comboStep,
+              flipDir: sim.swingDir,
+              weaponId: curWeapon.id,
+              weaponName: curWeapon.name,
+              slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
+            });
+          } else {
+            const nowSlashFx = performance.now();
+            if (nowSlashFx - lastSlashAtRef.current >= 45) {
+              lastSlashAtRef.current = nowSlashFx;
+              const slashFxId = resolveMeleePixelFxId(curWeapon, style, comboStep, isSpinMove);
+              const slashPal = resolveWeaponPixelFxPalette(curWeapon, colorOuter);
+              const facingLeft = Math.cos(slashAngle) < 0;
+              // Gently tilt the pixel crescent toward vertical aim while keeping upright horizontal feel
+              const aimTilt = Math.max(-0.52, Math.min(0.52, Math.sin(slashAngle) * (facingLeft ? -0.52 : 0.52)));
+              const slashScale = Math.min(
+                0.86,
+                (isFinisher || isSpinMove ? 0.66 : 0.58) + (rarityRangeMult - 1) * 0.12
+              );
+              pixelFxRef.current.spawn(
+                slashFxId,
+                isSpinMove ? sim.px : sim.px + Math.cos(slashAngle) * 18,
+                isSpinMove ? sim.py - 18 : sim.py - 18 + Math.sin(slashAngle) * 10,
+                {
+                  scale: slashScale,
+                  flip: facingLeft,
+                  rotateRad: isSpinMove ? 0 : aimTilt,
+                  palette: slashPal,
+                  speed: style === 'dagger' || style === 'katana' ? 1.55 : 1.48,
+                  maxDuration: 0.45,
+                  sfx: false,
+                }
+              );
+            }
           }
 
           if (isSpinMove) {
-            spawnRing(sim.px, sim.py - 18, totalRange * 0.85, colorOuter, 210);
-            spawnParticles(sim.px, sim.py - 18, colorCore, 10, 3.2, 0.01);
+            spawnParticles(sim.px, sim.py - 18, colorCore, 8, 3.0, 0.01);
             addShake(sim.cam, 2.4, 85);
           } else if (isSwordThrust || (style === 'spear' && comboStep === 2)) {
             const tipX = sim.px + Math.cos(slashAngle) * (totalRange * 0.88);
             const tipY = sim.py - 18 + Math.sin(slashAngle) * (totalRange * 0.88);
-            spawnRing(tipX, tipY, 36, colorCore, 210);
-            spawnParticles(tipX, tipY, '#ffffff', 10, 3.8, 0.02, 'spark', colorOuter);
+            spawnParticles(tipX, tipY, '#ffffff', 9, 3.6, 0.02, 'spark', colorOuter);
             addShake(sim.cam, 2.9, 95, Math.cos(slashAngle), Math.sin(slashAngle));
           } else if (isHammerSlam) {
             const slamX = sim.px + Math.cos(slashAngle) * (totalRange * 0.58);
@@ -7267,16 +7239,13 @@ export function HollowDungeonGame({
               scale: 0.56,
               palette: slamPal ?? 'gold',
               speed: 1.75,
-              maxDuration: 0.45,
+              maxDuration: 0.42,
               sfx: false,
             });
-            spawnRing(slamX, slamY, totalRange * 0.85, colorOuter, 260);
-            spawnRing(slamX, slamY, totalRange * 0.55, '#ffffff', 190);
-            spawnParticles(slamX, slamY - 6, '#94a3b8', 12, 3.8, 0.14, 'shard', colorOuter);
+            spawnParticles(slamX, slamY - 6, '#94a3b8', 10, 3.6, 0.14, 'shard', colorOuter);
             addShake(sim.cam, 4.6, 145, 0, 1);
           } else if (isScytheFinisher) {
-            spawnRing(sim.px, sim.py - 18, totalRange * 0.92, colorOuter, 250);
-            spawnParticles(sim.px, sim.py - 18, colorCore, 12, 3.6, 0.02, 'spark', colorOuter);
+            spawnParticles(sim.px, sim.py - 18, colorCore, 10, 3.4, 0.02, 'spark', colorOuter);
             addShake(sim.cam, 3.4, 115);
           } else if (isFanBloom) {
             const fxX = sim.px + Math.cos(slashAngle) * (totalRange * 0.55);
@@ -7285,9 +7254,8 @@ export function HollowDungeonGame({
           } else if (isFinisher) {
             const fxX = sim.px + Math.cos(slashAngle) * (totalRange * 0.65);
             const fxY = sim.py - 18 + Math.sin(slashAngle) * (totalRange * 0.65);
-            spawnParticles(fxX, fxY, colorCore, 10, 3.2, 0.03);
+            spawnParticles(fxX, fxY, colorCore, 8, 3.0, 0.03);
             if (style === 'greatsword' || style === 'axe') {
-              spawnRing(fxX, fxY, totalRange * 0.72, colorOuter, 230);
               addShake(sim.cam, 3.2, 110, Math.cos(slashAngle), Math.sin(slashAngle));
             }
           }
@@ -7425,7 +7393,6 @@ export function HollowDungeonGame({
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
           sim.swingAnimMs = 160;
           sim.meleeAnimKind = 'thrust';
-          weaponSfx.playWeaponAttack(curWeapon, yoyoStep);
 
           if (isDownPogo) {
             // Trick A: Walk-the-Dog Pogo Snap downward!
@@ -7480,6 +7447,7 @@ export function HollowDungeonGame({
               trail: [{ x: handX, y: handY }],
             });
           } else if (yoyoStep === 0) {
+            weaponSfx.playWeaponAttack(curWeapon, 0);
             // Combo 1: Terraria Sleeper Throw — flies to cursor & grinds continuous multi-hits!
             sim.activeYoyos.push({
               mode: 'sleeper',
@@ -7503,6 +7471,7 @@ export function HollowDungeonGame({
               trail: [{ x: handX, y: handY }],
             });
           } else if (yoyoStep === 1) {
+            weaponSfx.playWeaponAttack(curWeapon, 1);
             // Combo 2: Around The World — blazing 360° tethered orbital sweep!
             const orbR = Math.min(132, Math.max(66, Math.round(baseReach * 0.72)));
             spawnRing(handX, handY, orbR, curWeapon.colorOuter, 210);
@@ -7528,6 +7497,7 @@ export function HollowDungeonGame({
               trail: [{ x: handX, y: handY }],
             });
           } else {
+            weaponSfx.playWeaponAttack(curWeapon, 2);
             // Combo 3: Twin Trapeze ∞ — dual mirrored counterweight yo-yos tracing figure-8!
             spawnText(sim.px, sim.py - 42, '🪀 摇篮双环 ∞!', curWeapon.colorCore);
             for (const dirSign of [-1, 1] as const) {
@@ -7560,7 +7530,6 @@ export function HollowDungeonGame({
             sim.activeYoyos.splice(0, sim.activeYoyos.length - 5);
           }
         } else if (beh === 'meleeSlash' || beh === 'meleeLifesteal') {
-          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow);
           if (curWeapon.explosionRadius && !isDownPogo) {
             explodeAt(
@@ -7573,22 +7542,7 @@ export function HollowDungeonGame({
             );
           }
         } else if (beh === 'meleeFlurry') {
-          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow);
-          // Secondary quick thrust arc (scales with Warrior rarity range!)
-          sim.slashEffects.push({
-            x: sim.px + aimCos * (12 * warriorRarityMult),
-            y: sim.py - 18 + aimSin * (12 * warriorRarityMult),
-            angle: slashAngle + 0.16,
-            colorCore: '#ffffff',
-            colorOuter: curWeapon.colorOuter,
-            radius: Math.max(24, Math.round(curWeapon.range * 0.6 * warriorRarityMult)),
-            life: 130,
-            maxLife: 130,
-            weaponId: curWeapon.id,
-            weaponName: curWeapon.name,
-            slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
-          });
           if (curWeapon.projectileKind) {
             const sp = toFrameSpeed(curWeapon.projectileSpeed, 10.5);
             sim.projectiles.push({
@@ -7616,10 +7570,10 @@ export function HollowDungeonGame({
             });
           }
         } else if (beh === 'meleeSlam') {
-          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep, { isSlam: true });
-          addShake(sim.cam, 3.6, 120, aimCos, aimSin);
-          performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow, 14);
-          if (curWeapon.explosionRadius) {
+          const isThirdSlam = sim.meleeComboStep === 2;
+          addShake(sim.cam, isThirdSlam ? 3.8 : 1.6, isThirdSlam ? 125 : 65, aimCos, aimSin);
+          performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow, 14, true);
+          if (isThirdSlam && curWeapon.explosionRadius) {
             explodeAt(
               handOriginX + aimCos * (26 * warriorRarityMult),
               handOriginY + aimSin * (18 * warriorRarityMult),
@@ -7627,14 +7581,6 @@ export function HollowDungeonGame({
               effDmg * 0.65,
               curWeapon.colorOuter,
               Boolean(curWeapon.burn)
-            );
-          } else {
-            spawnRing(
-              barrelX + aimCos * 14,
-              barrelY + aimSin * 14,
-              Math.round(48 * warriorRarityMult),
-              curWeapon.colorOuter,
-              240
             );
           }
           const slamSp = toFrameSpeed(curWeapon.projectileSpeed, 6.8);
@@ -7662,7 +7608,6 @@ export function HollowDungeonGame({
             });
           }
         } else if (beh === 'meleeWave') {
-          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow);
           const count = curWeapon.projectileCount ?? 1;
           const sp = toFrameSpeed(curWeapon.projectileSpeed, 9.2);
@@ -7695,7 +7640,6 @@ export function HollowDungeonGame({
         } else if (beh === 'meleeBounceCat') {
           const bounceKind = resolveBounceVisualKind(curWeapon);
           if (bounceKind === 'meowCat') soundEngine.playCatMeow();
-          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, Boolean(curWeapon.rainbow));
           spawnRainbowConfetti(barrelX, barrelY, 10, 2.6);
           const count = curWeapon.projectileCount ?? 1;
@@ -7718,7 +7662,6 @@ export function HollowDungeonGame({
             });
           }
         } else if (beh === 'meleeZenith') {
-          weaponSfx.playWeaponAttack(curWeapon, sim.meleeComboStep);
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, Boolean(curWeapon.rainbow));
           const zenithTheme = resolveZenithTheme(curWeapon);
           const cursorDist = sim.mouseActive
@@ -8284,9 +8227,12 @@ export function HollowDungeonGame({
         }
         // ---------- SUMMONER WHIPS (9 TERRARIA-INSPIRED MELEE WHIPS!) ----------
         else if (beh === 'summonWhip') {
+          const whipStep = sim.meleeComboStep;
+          sim.meleeComboStep = ((whipStep + 1) % 3) as 0 | 1 | 2;
+          sim.meleeComboResetMs = 950;
           sim.swingAnimMs = 160;
           sim.swingDir = sim.swingDir === 1 ? -1 : 1;
-          weaponSfx.playWeaponAttack(curWeapon, 0);
+          weaponSfx.playWeaponAttack(curWeapon, whipStep);
 
           const whipRange = curWeapon.range || 135;
           const lashAng = isDownPogo ? Math.PI / 2 : aimAng;
@@ -9165,7 +9111,6 @@ export function HollowDungeonGame({
         const slamRadius = Math.max(92, sim.diveSlamRadius);
 
         spawnPixelfx('landSmoke', sim.px, sim.py, 0, slamCol, slamCore, 1.45, 360);
-        spawnPixelfx('weaponExplosion', sim.px, sim.py - 8, 0, slamCol, slamCore, 1.35, 340);
         const divePal = resolvePixelFxPaletteFromColor(slamCol) ?? 'fire';
         const diveFxId: PixelFxId =
           divePal === 'ice'
@@ -9178,27 +9123,20 @@ export function HollowDungeonGame({
         pixelFxRef.current.spawn(diveFxId, sim.px, sim.py - 8, {
           scale:
             diveFxId === 'small_explosion'
-              ? 0.46
-              : Math.max(0.46, Math.min(0.62, slamRadius / 155)),
+              ? 0.54
+              : Math.max(0.5, Math.min(0.68, slamRadius / 145)),
           palette: divePal,
-          speed: diveFxId === 'small_explosion' ? 2.0 : 1.8,
+          speed: diveFxId === 'small_explosion' ? 1.85 : 1.75,
           maxDuration: diveFxId === 'small_explosion' ? 0.45 : 0.55,
           sfx: false,
         });
-        weaponSfx.playExplosion(true);
+        const diveWeaponId =
+          inventoryRef.current[activeSlotRef.current] ??
+          inventoryRef.current[0] ??
+          getFurryClassDef(classRef.current).starterWeaponId;
+        const diveWeapon = getFurryWeaponDef(diveWeaponId);
+        weaponSfx.playWeaponAttack(diveWeapon, 2, { isDiveSlamLand: true });
         addShake(sim.cam, 6.8, 220, 0, 1);
-        sim.slashEffects.push({
-          x: sim.px,
-          y: sim.py - 14,
-          angle: Math.PI / 2,
-          colorCore: slamCore,
-          colorOuter: slamCol,
-          rainbow: sim.diveSlamRainbow,
-          radius: Math.round(slamRadius * 0.75),
-          life: 270,
-          maxLife: 270,
-          style: 'diveSlam',
-        });
         spawnRing(sim.px, sim.py - 6, slamRadius, slamCol, 280);
         spawnParticles(sim.px, sim.py - 4, slamCol, 18, 4.6, 0.12);
         spawnParticles(sim.px, sim.py - 4, '#ffffff', 10, 3.6, 0.08);
@@ -12556,6 +12494,7 @@ export function HollowDungeonGame({
       <div className="absolute top-1/2 left-1/2 aspect-video w-[min(100vw,calc(100dvh*16/9))] -translate-x-1/2 -translate-y-1/2">
         <canvas
           ref={canvasRef}
+          data-webgl2-scene="action_combat"
           width={VIEW_W}
           height={VIEW_H}
           onMouseMove={(e) => {

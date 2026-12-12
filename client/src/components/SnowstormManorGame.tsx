@@ -2804,6 +2804,7 @@ export function SnowstormManorGame({
         >
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="horror_mystery"
             width={MANOR_W * 2}
             height={MANOR_H * 2}
             onMouseMove={handleCanvasMouseMove}

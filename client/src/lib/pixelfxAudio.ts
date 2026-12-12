@@ -145,7 +145,9 @@ function readUserSfxVolume(): number {
 
 class PixelFxAudioEngine {
   private ctx: AudioContext | null = null;
+  private warmFilter: BiquadFilterNode | null = null;
   private buffers: Map<PixelFxSfxId, AudioBuffer> = new Map();
+  private trimOffsets: Map<PixelFxSfxId, number> = new Map();
   private loading: Set<PixelFxSfxId> = new Set();
   private failed: Set<PixelFxSfxId> = new Set();
   private lastPlayedAt: Map<PixelFxSfxId, number> = new Map();
@@ -160,12 +162,51 @@ class PixelFxAudioEngine {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx({ latencyHint: 'interactive' });
+      } catch {
+        this.ctx = new AudioCtx();
+      }
+      // Warm analog low-pass bus: removes shrill 3kHz-10kHz 8-bit fizz so combat SFX sit warmly below BGM
+      this.warmFilter = this.ctx.createBiquadFilter();
+      this.warmFilter.type = 'lowpass';
+      this.warmFilter.frequency.setValueAtTime(2050, this.ctx.currentTime);
+      this.warmFilter.Q.setValueAtTime(0.65, this.ctx.currentTime);
+      this.warmFilter.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  /** Trim leading windup silence from OGG clips so playback syncs at 0ms exact transient onset. */
+  private computeTrimOffsetSec(buffer: AudioBuffer): number {
+    const chCount = buffer.numberOfChannels;
+    const len = buffer.length;
+    if (chCount === 0 || len === 0 || buffer.sampleRate <= 0) return 0;
+    let peak = 0;
+    for (let c = 0; c < chCount; c++) {
+      const data = buffer.getChannelData(c);
+      for (let i = 0; i < len; i += 2) {
+        const a = Math.abs(data[i]);
+        if (a > peak) peak = a;
+      }
+    }
+    if (peak < 0.01) return 0;
+    const threshold = Math.max(0.014, peak * 0.1);
+    let firstIdx = 0;
+    outer: for (let i = 0; i < len; i++) {
+      for (let c = 0; c < chCount; c++) {
+        if (Math.abs(buffer.getChannelData(c)[i]) >= threshold) {
+          firstIdx = i;
+          break outer;
+        }
+      }
+    }
+    const rawSec = firstIdx / buffer.sampleRate;
+    const maxSafe = Math.max(0, buffer.duration - 0.05);
+    return Math.max(0, Math.min(maxSafe, rawSec - 0.0015));
   }
 
   private getAssetUrl(id: PixelFxSfxId): string {
@@ -189,6 +230,7 @@ class PixelFxAudioEngine {
       })
       .then((decoded) => {
         this.buffers.set(id, decoded);
+        this.trimOffsets.set(id, this.computeTrimOffsetSec(decoded));
       })
       .catch(() => {
         this.failed.add(id);
@@ -251,11 +293,19 @@ class PixelFxAudioEngine {
       }
 
       const gainNode = ctx.createGain();
-      const targetGain = Math.min(0.85, Math.max(0.01, mix.gain * master * volumeMultiplier));
-      gainNode.gain.setValueAtTime(targetGain, ctx.currentTime);
+      // Balanced slightly below BGM so repeated combat effects remain warm, dark & non-fatiguing
+      const targetGain = Math.min(0.36, Math.max(0.008, mix.gain * 0.44 * master * volumeMultiplier));
+      const trimOffset = this.trimOffsets.get(id) ?? 0;
+      const now = ctx.currentTime;
+      if (trimOffset > 0.002) {
+        gainNode.gain.setValueAtTime(0.0008, now);
+        gainNode.gain.linearRampToValueAtTime(targetGain, now + 0.0025);
+      } else {
+        gainNode.gain.setValueAtTime(targetGain, now);
+      }
 
       src.connect(gainNode);
-      gainNode.connect(ctx.destination);
+      gainNode.connect(this.warmFilter ?? ctx.destination);
 
       this.activeVoices++;
       this.lastPlayedAt.set(id, nowMs);
@@ -270,7 +320,7 @@ class PixelFxAudioEngine {
         }
       };
 
-      src.start(0);
+      src.start(now, trimOffset);
       return true;
     } catch {
       return false;

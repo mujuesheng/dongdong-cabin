@@ -1912,6 +1912,7 @@ export function PixelRoomInterior({
         <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-[#593318]/75 md:shadow-[0_0_32px_rgba(0,0,0,0.65)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
         <canvas
           ref={canvasRef}
+          data-webgl2-scene="cozy_indoor"
           width={HIRES_W}
           height={HIRES_H}
           className="pixel-art block h-full w-full"

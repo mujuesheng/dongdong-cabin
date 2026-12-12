@@ -2733,6 +2733,7 @@ export function MidnightZooGame({
         >
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="horror_mystery"
             width={ZOO_W * 2}
             height={ZOO_H * 2}
             onMouseMove={handleCanvasMouseMove}

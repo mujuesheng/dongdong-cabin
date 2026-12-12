@@ -809,6 +809,7 @@ interface ActiveVoice {
 class WeaponSfxEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private warmLowpass: BiquadFilterNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private buffers = new Map<WeaponSfxClipId, AudioBuffer>();
   private trimOffsets = new Map<WeaponSfxClipId, number>();
@@ -834,15 +835,24 @@ class WeaponSfxEngine {
         this.ctx = new AudioCtx();
       }
       this.compressor = this.ctx.createDynamicsCompressor();
-      this.compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
-      this.compressor.knee.setValueAtTime(16, this.ctx.currentTime);
-      this.compressor.ratio.setValueAtTime(5, this.ctx.currentTime);
+      this.compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
+      this.compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+      this.compressor.ratio.setValueAtTime(4.5, this.ctx.currentTime);
       this.compressor.attack.setValueAtTime(0.003, this.ctx.currentTime);
       this.compressor.release.setValueAtTime(0.12, this.ctx.currentTime);
 
+      // Warm dark master low-pass filter: softens harsh 3kHz–10kHz metallic screech so
+      // weapon swings feel weighty, velvety, rhythmic, and sit gently just below BGM!
+      this.warmLowpass = this.ctx.createBiquadFilter();
+      this.warmLowpass.type = 'lowpass';
+      this.warmLowpass.frequency.setValueAtTime(2050, this.ctx.currentTime);
+      this.warmLowpass.Q.setValueAtTime(0.65, this.ctx.currentTime);
+
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(0.92, this.ctx.currentTime);
-      this.masterGain.connect(this.compressor);
+      // Calibrated slightly softer than BGM (~0.42 vs old 0.92) for a cozy, non-fatiguing mix!
+      this.masterGain.gain.setValueAtTime(0.42, this.ctx.currentTime);
+      this.masterGain.connect(this.warmLowpass);
+      this.warmLowpass.connect(this.compressor);
       this.compressor.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
@@ -939,8 +949,8 @@ class WeaponSfxEngine {
     }
     if (peak < 0.01) return 0;
 
-    // Trigger right as the real swing/crack transient begins (>= 18% of peak, min 0.03)
-    const threshold = Math.max(0.03, peak * 0.18);
+    // Trigger right as the real swing/crack transient begins (>= 10% of peak, min 0.015) for 0ms sync
+    const threshold = Math.max(0.015, peak * 0.10);
     let firstIdx = 0;
     outer: for (let i = 0; i < len; i++) {
       for (let c = 0; c < chCount; c++) {
@@ -951,10 +961,10 @@ class WeaponSfxEngine {
       }
     }
 
-    // Step back 2.5ms for a smooth clickless attack ramp; never cut past last 60ms
+    // Step back 1.5ms for a smooth clickless attack ramp; never cut past last 55ms
     const rawSec = firstIdx / buffer.sampleRate;
-    const maxSafeTrim = Math.max(0, buffer.duration - 0.06);
-    return Math.max(0, Math.min(maxSafeTrim, rawSec - 0.0025));
+    const maxSafeTrim = Math.max(0, buffer.duration - 0.055);
+    return Math.max(0, Math.min(maxSafeTrim, rawSec - 0.0015));
   }
 
   private checkThrottle(key: string, minIntervalMs: number): boolean {
@@ -1102,8 +1112,12 @@ class WeaponSfxEngine {
   }
 
   /**
-   * Plays the tailored studio attack sound for any of the 504 weapons, with
-   * optional 3-hit combo inflection and charge/dash/slam accent.
+   * Plays the tailored studio attack sound for any of the 504 weapons, with:
+   *  - Authentic 3-hit rhythmic combo cadence across ALL 9 melee styles (Hammer 呼-呼-砰,
+   *    Sword 刷-嚓-铮刺, Katana 嗖-唰-斩, Dagger 咻-咻-嘶拉, Axe 劈-旋-重劈,
+   *    Greatsword 嗡-扫-落斩, Scythe 勾-割-收割, Spear 点-连-贯冲, Fan 轻拂-旋拂-花绽)
+   *  - Distinct special-move signatures (Dash-Slash, Rising Uppercut, Dive-Slam Start/Land, Down-Pogo)
+   *  - Warm dark low-pass mix calibrated slightly softer than BGM with 0ms transient onset!
    */
   public playWeaponAttack(
     weapon: FurryWeaponDef,
@@ -1112,74 +1126,378 @@ class WeaponSfxEngine {
       chargeRatio?: number;
       isDashSlash?: boolean;
       isSlam?: boolean;
+      isUppercut?: boolean;
+      isDiveSlamStart?: boolean;
+      isDiveSlamLand?: boolean;
+      isPogo?: boolean;
     }
   ): void {
     const profile = resolveWeaponSfxProfile(weapon);
     const charge = Math.max(0, Math.min(1, options?.chargeRatio ?? 0));
+    const step = ((comboStep % 3) + 3) % 3;
+    const meleeStyle = weapon.attackStyle === 'melee' ? resolveMeleeSlashStyle(weapon) : null;
+    const isHeavyWeapon =
+      meleeStyle === 'hammer' ||
+      meleeStyle === 'axe' ||
+      meleeStyle === 'greatsword' ||
+      weapon.behavior === 'meleeSlam';
 
-    // Combo progression: step 0 neutral, step 1 slightly brighter (+5%), step 2 weighty finisher (-6% pitch, +10% gain)
-    let comboRateMult = 1;
-    let comboGainMult = 1;
-    if (comboStep === 1) {
-      comboRateMult = 1.05;
-    } else if (comboStep >= 2) {
-      comboRateMult = 0.94;
-      comboGainMult = 1.1;
-    }
-
-    if (options?.isDashSlash) {
-      comboRateMult *= 1.1;
-      comboGainMult *= 1.12;
-    }
-    if (options?.isSlam) {
-      this.playBufferClip('hammer_smash', {
-        playbackRate: 0.86,
-        gain: 0.66,
+    // ---- SPECIAL MOVE A: RISING DRAGON UPPERCUT (升龙挑空斩) ----
+    if (options?.isUppercut) {
+      this.playBufferClip('throw_whoosh', {
+        playbackRate: isHeavyWeapon ? 0.94 : 1.18,
+        gain: 0.48,
+        pitchJitter: 0.03,
         filterType: 'lowpass',
-        filterFreq: 3400,
-        throttleKey: 'attack:slam',
-        minIntervalMs: 55,
+        filterFreq: isHeavyWeapon ? 1350 : 1850,
+        throttleKey: 'atk:uppercut:air',
+        minIntervalMs: 30,
+      });
+      const upClip: WeaponSfxClipId =
+        meleeStyle === 'hammer'
+          ? 'hammer_smash'
+          : meleeStyle === 'axe' || meleeStyle === 'greatsword'
+          ? 'axe_chop'
+          : meleeStyle === 'scythe' || meleeStyle === 'fan'
+          ? 'magic_arcane'
+          : 'sword_cut';
+      this.playBufferClip(upClip, {
+        playbackRate: meleeStyle === 'hammer' ? 1.06 : 1.16,
+        gain: 0.44,
+        pitchJitter: 0.03,
+        filterType: 'lowpass',
+        filterFreq: 1850,
+        throttleKey: 'atk:uppercut:edge',
+        minIntervalMs: 30,
       });
       return;
     }
 
+    // ---- SPECIAL MOVE B: AIR DIVE-SLAM START & LANDING (破空下砸) ----
+    if (options?.isDiveSlamStart) {
+      this.playBufferClip('throw_whoosh', {
+        playbackRate: 0.66,
+        gain: 0.56,
+        pitchJitter: 0.02,
+        filterType: 'lowpass',
+        filterFreq: 1050,
+        throttleKey: 'atk:diveslam:start',
+        minIntervalMs: 40,
+      });
+      this.playBufferClip('heavy_cleave', {
+        playbackRate: 0.8,
+        gain: 0.34,
+        pitchJitter: 0.03,
+        filterType: 'lowpass',
+        filterFreq: 1150,
+        throttleKey: 'atk:diveslam:edge',
+        minIntervalMs: 40,
+      });
+      return;
+    }
+    if (options?.isDiveSlamLand) {
+      const landClip: WeaponSfxClipId =
+        meleeStyle === 'hammer' || weapon.behavior === 'meleeSlam' ? 'hammer_smash' : 'heavy_cleave';
+      this.playBufferClip(landClip, {
+        playbackRate: 0.78,
+        gain: 0.74,
+        pitchJitter: 0.03,
+        filterType: 'lowpass',
+        filterFreq: 1450,
+        throttleKey: 'atk:diveslam:land',
+        minIntervalMs: 45,
+      });
+      this.playBufferClip('cannon_boom', {
+        playbackRate: 0.88,
+        gain: 0.36,
+        pitchJitter: 0.03,
+        filterType: 'lowpass',
+        filterFreq: 720,
+        throttleKey: 'atk:diveslam:sub',
+        minIntervalMs: 45,
+      });
+      return;
+    }
+
+    // ---- SPECIAL MOVE C: DOWN-POGO BOUNCE CUT (下劈弹跳) ----
+    if (options?.isPogo) {
+      const pogoClip: WeaponSfxClipId =
+        meleeStyle === 'hammer'
+          ? 'pan_clang'
+          : meleeStyle === 'spear' || meleeStyle === 'dagger'
+          ? 'dagger_thrust'
+          : 'sword_light';
+      this.playBufferClip(pogoClip, {
+        playbackRate: meleeStyle === 'hammer' ? 0.94 : 1.2,
+        gain: 0.44,
+        pitchJitter: 0.04,
+        filterType: 'lowpass',
+        filterFreq: 1750,
+        throttleKey: 'atk:pogo',
+        minIntervalMs: 28,
+      });
+      return;
+    }
+
+    // ---- SPECIAL MOVE D: DASH-SLASH (冲刺瞬斩) ----
+    if (options?.isDashSlash) {
+      this.playBufferClip('throw_whoosh', {
+        playbackRate: isHeavyWeapon ? 1.05 : 1.32,
+        gain: 0.46,
+        pitchJitter: 0.03,
+        filterType: 'lowpass',
+        filterFreq: 1750,
+        throttleKey: 'atk:dash:whoosh',
+        minIntervalMs: 28,
+      });
+      const dashClip: WeaponSfxClipId =
+        meleeStyle === 'hammer'
+          ? 'hammer_smash'
+          : meleeStyle === 'axe' || meleeStyle === 'greatsword' || meleeStyle === 'scythe'
+          ? 'heavy_cleave'
+          : 'dagger_thrust';
+      this.playBufferClip(dashClip, {
+        playbackRate: meleeStyle === 'hammer' ? 1.0 : 1.14,
+        gain: 0.54,
+        pitchJitter: 0.03,
+        filterType: 'lowpass',
+        filterFreq: 1900,
+        throttleKey: 'atk:dash:cut',
+        minIntervalMs: 28,
+      });
+      return;
+    }
+
+    // ---- 1. HAMMER / HEAVY SLAM 3-HIT CADENCE: 呼 (0) -> 呼 (1) -> 砰! (2) ----
+    if (meleeStyle === 'hammer' || weapon.behavior === 'meleeSlam') {
+      const isFinalSlam = step === 2 || Boolean(options?.isSlam);
+      if (!isFinalSlam) {
+        const isSecond = step === 1;
+        this.playBufferClip('throw_whoosh', {
+          playbackRate: isSecond ? 0.88 : 0.72,
+          gain: isSecond ? 0.58 : 0.52,
+          pitchJitter: 0.03,
+          filterType: 'lowpass',
+          filterFreq: isSecond ? 1220 : 940,
+          throttleKey: `atk:hammer:s${step}`,
+          minIntervalMs: 24,
+        });
+        this.playBufferClip('heavy_cleave', {
+          playbackRate: isSecond ? 0.86 : 0.74,
+          gain: 0.24,
+          pitchJitter: 0.03,
+          filterType: 'lowpass',
+          filterFreq: 820,
+          throttleKey: `atk:hammer_body:s${step}`,
+          minIntervalMs: 24,
+        });
+        return;
+      }
+
+      // Hit 3 (Heavy Ground Slam "砰!!"): warm deep resonant impact + low sub punch
+      this.playBufferClip('hammer_smash', {
+        playbackRate: 0.84,
+        gain: 0.72,
+        pitchJitter: 0.03,
+        filterType: 'lowpass',
+        filterFreq: 1550,
+        throttleKey: 'atk:hammer:slam',
+        minIntervalMs: 28,
+      });
+      this.playBufferClip('hit_heavy', {
+        playbackRate: 0.76,
+        gain: 0.42,
+        pitchJitter: 0.03,
+        filterType: 'lowpass',
+        filterFreq: 760,
+        throttleKey: 'atk:hammer:slam_sub',
+        minIntervalMs: 28,
+      });
+      return;
+    }
+
+    // ---- 2. ALL OTHER 8 MELEE MOVESETS: BESPOKE 3-HIT RHYTHMIC CADENCE ----
+    if (meleeStyle === 'sword') {
+      // 刷 (light) -> 嚓 (reverse cut) -> 铮刺! (lunge thrust)
+      if (step === 0) {
+        this.playBufferClip('sword_light', { playbackRate: 0.94, gain: 0.52, filterType: 'lowpass', filterFreq: 1900, throttleKey: 'atk:sw:0', minIntervalMs: 24 });
+      } else if (step === 1) {
+        this.playBufferClip('sword_cut', { playbackRate: 1.08, gain: 0.54, filterType: 'lowpass', filterFreq: 2050, throttleKey: 'atk:sw:1', minIntervalMs: 24 });
+      } else {
+        this.playBufferClip('dagger_thrust', { playbackRate: 0.96, gain: 0.56, filterType: 'lowpass', filterFreq: 1950, throttleKey: 'atk:sw:2a', minIntervalMs: 24 });
+        this.playBufferClip('sword_cut', { playbackRate: 0.82, gain: 0.4, filterType: 'lowpass', filterFreq: 1500, throttleKey: 'atk:sw:2b', minIntervalMs: 24 });
+      }
+      if (profile.layerClip) {
+        this.playBufferClip(profile.layerClip, { playbackRate: (profile.layerRate ?? 1) * (step === 1 ? 1.06 : step === 2 ? 0.9 : 1), gain: (profile.layerGain ?? 0.22) * 0.65, filterType: 'lowpass', filterFreq: 1800, throttleKey: `layer:sw:${step}`, minIntervalMs: 28 });
+      }
+      return;
+    }
+
+    if (meleeStyle === 'katana') {
+      // 嗖 (quick draw) -> 唰 (agile return) -> 斩! (crisp iaido cleave)
+      if (step === 0) {
+        this.playBufferClip('sword_light', { playbackRate: 1.12, gain: 0.5, filterType: 'lowpass', filterFreq: 2050, throttleKey: 'atk:kt:0', minIntervalMs: 22 });
+      } else if (step === 1) {
+        this.playBufferClip('sword_cut', { playbackRate: 1.18, gain: 0.54, filterType: 'lowpass', filterFreq: 2150, throttleKey: 'atk:kt:1', minIntervalMs: 22 });
+      } else {
+        this.playBufferClip('heavy_cleave', { playbackRate: 1.06, gain: 0.56, filterType: 'lowpass', filterFreq: 1850, throttleKey: 'atk:kt:2a', minIntervalMs: 24 });
+        this.playBufferClip('sword_cut', { playbackRate: 0.9, gain: 0.42, filterType: 'lowpass', filterFreq: 1700, throttleKey: 'atk:kt:2b', minIntervalMs: 24 });
+      }
+      return;
+    }
+
+    if (meleeStyle === 'dagger') {
+      // 咻 -> 咻 -> 嘶拉! (twin rapid -> X-cross rip)
+      if (step === 0) {
+        this.playBufferClip('dagger_thrust', { playbackRate: 1.14, gain: 0.46, filterType: 'lowpass', filterFreq: 2000, throttleKey: 'atk:dg:0', minIntervalMs: 22 });
+      } else if (step === 1) {
+        this.playBufferClip('dagger_thrust', { playbackRate: 1.26, gain: 0.48, filterType: 'lowpass', filterFreq: 2100, throttleKey: 'atk:dg:1', minIntervalMs: 22 });
+      } else {
+        this.playBufferClip('sword_cut', { playbackRate: 1.12, gain: 0.54, filterType: 'lowpass', filterFreq: 1950, throttleKey: 'atk:dg:2a', minIntervalMs: 24 });
+        this.playBufferClip('dagger_thrust', { playbackRate: 0.92, gain: 0.42, filterType: 'lowpass', filterFreq: 1650, throttleKey: 'atk:dg:2b', minIntervalMs: 24 });
+      }
+      return;
+    }
+
+    if (meleeStyle === 'axe') {
+      // 呼劈 (heavy chop) -> 呼呼旋风 (360° whirlwind spin!) -> 重劈! (crushing overhead cleave)
+      if (step === 0) {
+        this.playBufferClip('axe_chop', { playbackRate: 0.88, gain: 0.56, filterType: 'lowpass', filterFreq: 1550, throttleKey: 'atk:ax:0', minIntervalMs: 24 });
+      } else if (step === 1) {
+        this.playBufferClip('throw_whoosh', { playbackRate: 1.04, gain: 0.58, filterType: 'lowpass', filterFreq: 1450, throttleKey: 'atk:ax:1a', minIntervalMs: 24 });
+        this.playBufferClip('axe_chop', { playbackRate: 1.06, gain: 0.4, filterType: 'lowpass', filterFreq: 1600, throttleKey: 'atk:ax:1b', minIntervalMs: 24 });
+      } else {
+        this.playBufferClip('heavy_cleave', { playbackRate: 0.8, gain: 0.66, filterType: 'lowpass', filterFreq: 1500, throttleKey: 'atk:ax:2a', minIntervalMs: 26 });
+        this.playBufferClip('hit_heavy', { playbackRate: 0.86, gain: 0.36, filterType: 'lowpass', filterFreq: 900, throttleKey: 'atk:ax:2b', minIntervalMs: 26 });
+      }
+      return;
+    }
+
+    if (meleeStyle === 'greatsword') {
+      // 嗡挥 (deep sweeping air) -> 横扫 (broad heavy cut) -> 落斩! (massive overhead slam-cut)
+      if (step === 0) {
+        this.playBufferClip('throw_whoosh', { playbackRate: 0.76, gain: 0.52, filterType: 'lowpass', filterFreq: 1150, throttleKey: 'atk:gs:0a', minIntervalMs: 24 });
+        this.playBufferClip('sword_light', { playbackRate: 0.74, gain: 0.36, filterType: 'lowpass', filterFreq: 1350, throttleKey: 'atk:gs:0b', minIntervalMs: 24 });
+      } else if (step === 1) {
+        this.playBufferClip('heavy_cleave', { playbackRate: 0.94, gain: 0.58, filterType: 'lowpass', filterFreq: 1600, throttleKey: 'atk:gs:1', minIntervalMs: 24 });
+      } else {
+        this.playBufferClip('heavy_cleave', { playbackRate: 0.76, gain: 0.66, filterType: 'lowpass', filterFreq: 1450, throttleKey: 'atk:gs:2a', minIntervalMs: 26 });
+        this.playBufferClip('hammer_smash', { playbackRate: 0.94, gain: 0.38, filterType: 'lowpass', filterFreq: 1150, throttleKey: 'atk:gs:2b', minIntervalMs: 26 });
+      }
+      return;
+    }
+
+    if (meleeStyle === 'scythe') {
+      // 勾拉 (hook pull) -> 横割 (wide reap) -> 收割! (deep dark harvest)
+      if (step === 0) {
+        this.playBufferClip('throw_whoosh', { playbackRate: 0.94, gain: 0.5, filterType: 'lowpass', filterFreq: 1450, throttleKey: 'atk:sc:0a', minIntervalMs: 24 });
+        this.playBufferClip('magic_arcane', { playbackRate: 0.84, gain: 0.28, filterType: 'lowpass', filterFreq: 1400, throttleKey: 'atk:sc:0b', minIntervalMs: 24 });
+      } else if (step === 1) {
+        this.playBufferClip('sword_cut', { playbackRate: 0.88, gain: 0.54, filterType: 'lowpass', filterFreq: 1650, throttleKey: 'atk:sc:1', minIntervalMs: 24 });
+      } else {
+        this.playBufferClip('heavy_cleave', { playbackRate: 0.84, gain: 0.62, filterType: 'lowpass', filterFreq: 1550, throttleKey: 'atk:sc:2a', minIntervalMs: 26 });
+        this.playBufferClip('magic_arcane', { playbackRate: 0.72, gain: 0.36, filterType: 'lowpass', filterFreq: 1200, throttleKey: 'atk:sc:2b', minIntervalMs: 26 });
+      }
+      return;
+    }
+
+    if (meleeStyle === 'spear') {
+      // 点刺 -> 连刺 -> 贯冲! (long piercing lunge)
+      if (step === 0) {
+        this.playBufferClip('dagger_thrust', { playbackRate: 0.92, gain: 0.52, filterType: 'lowpass', filterFreq: 1750, throttleKey: 'atk:sp:0', minIntervalMs: 24 });
+      } else if (step === 1) {
+        this.playBufferClip('dagger_thrust', { playbackRate: 1.06, gain: 0.54, filterType: 'lowpass', filterFreq: 1900, throttleKey: 'atk:sp:1', minIntervalMs: 24 });
+      } else {
+        this.playBufferClip('throw_whoosh', { playbackRate: 1.14, gain: 0.52, filterType: 'lowpass', filterFreq: 1750, throttleKey: 'atk:sp:2a', minIntervalMs: 24 });
+        this.playBufferClip('sword_cut', { playbackRate: 0.94, gain: 0.5, filterType: 'lowpass', filterFreq: 1800, throttleKey: 'atk:sp:2b', minIntervalMs: 24 });
+      }
+      return;
+    }
+
+    if (meleeStyle === 'fan') {
+      // 轻拂 -> 旋拂 -> 花舞绽放!
+      if (step === 0) {
+        this.playBufferClip('throw_whoosh', { playbackRate: 1.24, gain: 0.48, filterType: 'lowpass', filterFreq: 1800, throttleKey: 'atk:fn:0', minIntervalMs: 24 });
+      } else if (step === 1) {
+        this.playBufferClip('throw_whoosh', { playbackRate: 1.38, gain: 0.5, filterType: 'lowpass', filterFreq: 1950, throttleKey: 'atk:fn:1', minIntervalMs: 24 });
+      } else {
+        this.playBufferClip('music_strum', { playbackRate: 1.14, gain: 0.46, filterType: 'lowpass', filterFreq: 2050, throttleKey: 'atk:fn:2a', minIntervalMs: 24 });
+        this.playBufferClip('throw_whoosh', { playbackRate: 1.1, gain: 0.44, filterType: 'lowpass', filterFreq: 1750, throttleKey: 'atk:fn:2b', minIntervalMs: 24 });
+      }
+      return;
+    }
+
+    // Explicit air dive-slam fallback
+    if (options?.isSlam) {
+      this.playBufferClip('hammer_smash', {
+        playbackRate: 0.84,
+        gain: 0.68,
+        filterType: 'lowpass',
+        filterFreq: 1550,
+        throttleKey: 'attack:slam',
+        minIntervalMs: 32,
+      });
+      return;
+    }
+
+    // ---- 3. RANGED, MAGE, WHIP, YO-YO & SUMMON WEAPONS ----
+    let comboRateMult = 0.96;
+    let comboGainMult = 0.92;
+    if (step === 1) {
+      comboRateMult = 1.07;
+      comboGainMult = 0.96;
+    } else if (step === 2) {
+      comboRateMult = 0.88;
+      comboGainMult = 1.1;
+    }
+
+    let stepFilterType = profile.filterType;
+    let stepFilterFreq = profile.filterFreq;
+    if (stepFilterType === 'highpass') {
+      stepFilterType = 'lowpass';
+      stepFilterFreq = 2100;
+    }
+
     const rate = profile.playbackRate * comboRateMult * (1 - charge * 0.08);
-    const gain = profile.gain * comboGainMult * (1 + charge * 0.18);
+    const gain = profile.gain * comboGainMult * (1 + charge * 0.14);
 
     this.playBufferClip(profile.clip, {
       playbackRate: rate,
       gain,
-      pitchJitter: profile.pitchJitter,
-      filterType: profile.filterType,
-      filterFreq: profile.filterFreq,
-      throttleKey: `atk:${profile.clip}`,
-      minIntervalMs: profile.minIntervalMs,
+      pitchJitter: Math.min(0.04, profile.pitchJitter),
+      filterType: stepFilterType,
+      filterFreq: stepFilterFreq,
+      throttleKey: `atk:${profile.clip}:s${step}`,
+      minIntervalMs: Math.min(28, profile.minIntervalMs),
     });
 
     if (profile.layerClip) {
       this.playBufferClip(profile.layerClip, {
         playbackRate: (profile.layerRate ?? 1.0) * comboRateMult,
-        gain: (profile.layerGain ?? 0.25) * (1 + charge * 0.2),
-        pitchJitter: 0.05,
-        throttleKey: `layer:${profile.layerClip}`,
-        minIntervalMs: Math.max(45, profile.minIntervalMs),
+        gain: (profile.layerGain ?? 0.22) * 0.72 * (1 + charge * 0.15),
+        pitchJitter: 0.04,
+        filterType: 'lowpass',
+        filterFreq: 1850,
+        throttleKey: `layer:${profile.layerClip}:s${step}`,
+        minIntervalMs: Math.min(34, profile.minIntervalMs),
       });
     }
 
-    // Full-charge bow/mage release gets a subtle shimmering arcane/whoosh accent
     if (charge >= 0.85) {
       this.playBufferClip(weapon.attackStyle === 'mage' ? 'magic_arcane' : 'throw_whoosh', {
-        playbackRate: weapon.attackStyle === 'mage' ? 1.24 : 0.92,
-        gain: 0.34,
+        playbackRate: weapon.attackStyle === 'mage' ? 1.14 : 0.88,
+        gain: 0.28,
+        filterType: 'lowpass',
+        filterFreq: 1750,
         throttleKey: 'charge_accent',
-        minIntervalMs: 90,
+        minIntervalMs: 65,
       });
     }
   }
 
   /**
-   * Plays a crisp studio impact sound tailored to the active weapon and
-   * whether the hit was a critical strike / heavy blow / kill.
+   * Plays a warm, weapon-family-distinct enemy impact sound (blades slice, hammers thud,
+   * frying pans bonk, whips snap, fire sizzles, ice chimes, lightning crackles, water pops!).
    */
   public playWeaponHit(
     weapon: FurryWeaponDef | null | undefined,
@@ -1187,49 +1505,209 @@ class WeaponSfxEngine {
     options?: { heavy?: boolean; killed?: boolean }
   ): void {
     const profile = weapon ? resolveWeaponSfxProfile(weapon) : null;
+    const key = weapon ? `${weapon.id} ${weapon.name} ${weapon.enName}`.toLowerCase() : '';
+    const elem = weapon ? detectElementFlavor(weapon, key) : null;
+    const meleeStyle = weapon?.attackStyle === 'melee' ? resolveMeleeSlashStyle(weapon) : null;
+    const shape = weapon?.weaponShape;
 
     if (isCrit) {
       this.playBufferClip('hit_crit', {
-        playbackRate: options?.killed ? 1.08 : 1.02,
-        gain: 0.56,
-        pitchJitter: 0.05,
+        playbackRate: options?.killed ? 1.02 : 0.96,
+        gain: 0.42,
+        pitchJitter: 0.04,
+        filterType: 'lowpass',
+        filterFreq: 1900,
         throttleKey: 'hit:crit',
-        minIntervalMs: 48,
+        minIntervalMs: 42,
       });
-      // Add subtle physical body punch under the steel crit ring
-      this.playBufferClip(options?.heavy ? 'hit_heavy' : 'hit_blade', {
-        playbackRate: 0.96,
-        gain: 0.34,
-        pitchJitter: 0.06,
+      // Distinct physical texture underneath the crit accent
+      const bodyClip: WeaponSfxClipId =
+        shape === 'pan'
+          ? 'pan_clang'
+          : options?.heavy || meleeStyle === 'hammer' || meleeStyle === 'axe' || meleeStyle === 'greatsword'
+          ? 'hit_heavy'
+          : 'hit_blade';
+      this.playBufferClip(bodyClip, {
+        playbackRate: bodyClip === 'hit_heavy' ? 0.84 : 0.98,
+        gain: 0.3,
+        pitchJitter: 0.05,
+        filterType: 'lowpass',
+        filterFreq: 1350,
         throttleKey: 'hit:crit_body',
-        minIntervalMs: 48,
+        minIntervalMs: 42,
       });
       return;
     }
 
-    const clipId: WeaponSfxClipId = options?.heavy
-      ? 'hit_heavy'
-      : profile?.hitClip ?? 'hit_blade';
-    const rate = (profile?.hitRate ?? 1.04) * (options?.killed ? 0.92 : 1.0);
-    const gain = (profile?.hitGain ?? 0.52) * (options?.killed ? 1.12 : 1.0);
+    // 1. Frying Pan / Metal Bat comic metallic bonk
+    if (shape === 'pan' || /(pan|wok|pot|平底锅|铁锅|煎锅)/.test(key)) {
+      this.playBufferClip('pan_clang', {
+        playbackRate: options?.killed ? 0.88 : 0.98,
+        gain: 0.42,
+        pitchJitter: 0.05,
+        filterType: 'lowpass',
+        filterFreq: 1750,
+        throttleKey: 'hit:pan',
+        minIntervalMs: 42,
+      });
+      return;
+    }
+
+    // 2. Whip snappy leather impact
+    if (weapon?.behavior === 'summonWhip' || shape === 'whip') {
+      this.playBufferClip('whip_crack', {
+        playbackRate: 1.18,
+        gain: 0.34,
+        pitchJitter: 0.05,
+        filterType: 'lowpass',
+        filterFreq: 1750,
+        throttleKey: 'hit:whip',
+        minIntervalMs: 40,
+      });
+      return;
+    }
+
+    // 3. Elemental flavor impact textures (fire sizzle, ice crystal crack, thunder zap, water pop, music pluck)
+    if (elem === 'ice') {
+      this.playBufferClip('magic_ice', {
+        playbackRate: options?.killed ? 0.96 : 1.14,
+        gain: 0.38,
+        pitchJitter: 0.05,
+        filterType: 'lowpass',
+        filterFreq: 2100,
+        throttleKey: 'hit:ice',
+        minIntervalMs: 40,
+      });
+      return;
+    }
+    if (elem === 'water') {
+      this.playBufferClip('bubble_pop', {
+        playbackRate: options?.killed ? 0.92 : 1.08,
+        gain: 0.4,
+        pitchJitter: 0.06,
+        filterType: 'lowpass',
+        filterFreq: 1850,
+        throttleKey: 'hit:water',
+        minIntervalMs: 38,
+      });
+      return;
+    }
+    if (elem === 'thunder') {
+      this.playBufferClip('magic_thunder', {
+        playbackRate: 1.14,
+        gain: 0.36,
+        pitchJitter: 0.06,
+        filterType: 'lowpass',
+        filterFreq: 1700,
+        throttleKey: 'hit:thunder',
+        minIntervalMs: 42,
+      });
+      return;
+    }
+    if (elem === 'fire') {
+      this.playBufferClip('magic_fire', {
+        playbackRate: 1.12,
+        gain: 0.36,
+        pitchJitter: 0.05,
+        filterType: 'lowpass',
+        filterFreq: 1550,
+        throttleKey: 'hit:fire',
+        minIntervalMs: 42,
+      });
+      this.playBufferClip('hit_heavy', {
+        playbackRate: 1.06,
+        gain: 0.22,
+        pitchJitter: 0.05,
+        filterType: 'lowpass',
+        filterFreq: 1200,
+        throttleKey: 'hit:fire_body',
+        minIntervalMs: 42,
+      });
+      return;
+    }
+    if (elem === 'music') {
+      this.playBufferClip('music_strum', {
+        playbackRate: 1.18,
+        gain: 0.34,
+        pitchJitter: 0.06,
+        filterType: 'lowpass',
+        filterFreq: 2050,
+        throttleKey: 'hit:music',
+        minIntervalMs: 42,
+      });
+      return;
+    }
+
+    // 4. Physical weapon weight differentiation (Hammer/Blunt heavy thud vs Axe chop vs Dagger quick nick vs Sword slice)
+    if (options?.heavy || meleeStyle === 'hammer' || weapon?.behavior === 'meleeSlam' || weapon?.weaponShape === 'yoyo') {
+      this.playBufferClip('hit_heavy', {
+        playbackRate: meleeStyle === 'hammer' ? 0.8 : 0.94,
+        gain: 0.44 * (options?.killed ? 1.08 : 1.0),
+        pitchJitter: 0.05,
+        filterType: 'lowpass',
+        filterFreq: 1180,
+        throttleKey: 'hit:blunt',
+        minIntervalMs: 38,
+      });
+      return;
+    }
+
+    if (meleeStyle === 'axe' || meleeStyle === 'greatsword' || meleeStyle === 'scythe') {
+      this.playBufferClip('hit_heavy', {
+        playbackRate: 0.96,
+        gain: 0.34,
+        pitchJitter: 0.05,
+        filterType: 'lowpass',
+        filterFreq: 1350,
+        throttleKey: 'hit:cleave_a',
+        minIntervalMs: 38,
+      });
+      this.playBufferClip('hit_blade', {
+        playbackRate: 0.84,
+        gain: 0.28,
+        pitchJitter: 0.05,
+        filterType: 'lowpass',
+        filterFreq: 1650,
+        throttleKey: 'hit:cleave_b',
+        minIntervalMs: 38,
+      });
+      return;
+    }
+
+    // 5. Default tailored hit (Daggers brighter/quicker, Bows crisp thwack, Guns punchy impact, Swords balanced slice)
+    const clipId: WeaponSfxClipId = profile?.hitClip ?? 'hit_blade';
+    const baseRate =
+      meleeStyle === 'dagger'
+        ? 1.22
+        : meleeStyle === 'katana'
+        ? 1.12
+        : weapon?.attackStyle === 'ranged'
+        ? 1.16
+        : profile?.hitRate ?? 0.98;
+    const rate = baseRate * (options?.killed ? 0.9 : 1.0);
+    const gain = (profile?.hitGain ?? 0.42) * 0.78 * (options?.killed ? 1.08 : 1.0);
 
     this.playBufferClip(clipId, {
       playbackRate: rate,
       gain,
-      pitchJitter: 0.06,
+      pitchJitter: 0.05,
+      filterType: 'lowpass',
+      filterFreq: weapon?.attackStyle === 'ranged' ? 1550 : 1850,
       throttleKey: `hit:${clipId}`,
-      minIntervalMs: 42,
+      minIntervalMs: 38,
     });
   }
 
-  /** Plays a punchy studio explosion / crater slam sound (for bombs, meteors, dive-slam). */
+  /** Plays a warm, weighty studio explosion / crater slam sound (for bombs, meteors, dive-slam). */
   public playExplosion(heavy = false): void {
     this.playBufferClip(heavy ? 'cannon_boom' : 'hammer_smash', {
-      playbackRate: heavy ? 0.92 : 0.98,
-      gain: heavy ? 0.6 : 0.54,
-      pitchJitter: 0.06,
+      playbackRate: heavy ? 0.86 : 0.92,
+      gain: heavy ? 0.52 : 0.46,
+      pitchJitter: 0.05,
+      filterType: 'lowpass',
+      filterFreq: heavy ? 1300 : 1550,
       throttleKey: 'sfx:explosion',
-      minIntervalMs: 65,
+      minIntervalMs: 60,
     });
   }
 }

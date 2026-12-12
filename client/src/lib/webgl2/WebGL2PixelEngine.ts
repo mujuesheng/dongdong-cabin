@@ -1,0 +1,578 @@
+/**
+ * WebGL2PixelEngine.ts — Native `#version 300 es` Multi-Pass WebGL2 HD-2D Pixel Art GPU Renderer
+ *
+ * Implements a true hardware-accelerated 3-pass WebGL2 pipeline inspired by `xikhar/pixelcore`:
+ *   Pass 1 (Bright-Pass Extract FBO): Extracts luminous emissive pixels (lanterns, fireplaces,
+ *          neon signs, spells, bioluminescence) into a half-res GPU framebuffer.
+ *   Pass 2 (Dual-Pass Separable Kawase GPU Bloom): Ping-pongs bloom FBOs horizontally & vertically
+ *          for wide, velvety, zero-lag hardware halation.
+ *   Pass 3 (Pixelcore Master HD-2D Composite & Present):
+ *          - Crisp `NEAREST`-filtered pixel-art sampling (zero blurry upscaling!)
+ *          - Real-time GPU Sobel 3×3 micro-normal relief lighting (gives bricks, wood planks,
+ *            foliage & sprites tangible HD-2D bevel depth!)
+ *          - Quantized Pixelcore bloom + 4×4 Bayer ordered dithering (eliminates muddy gradients!)
+ *          - Animated GPU water-band ripple & specular shimmer for coastal/river scenes
+ *          - Subtle diagonal volumetric GPU light shafts
+ *          - Cool-shadow / warm-highlight filmic grade + subtle horror edge chromatic aberration
+ */
+
+import type { WebGL2SceneShaderParams } from './webgl2Config';
+
+const FULLSCREEN_VERT = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  // Fullscreen triangle covering clip space [-1, 1] with 3 vertices (no VBO needed!)
+  vec2 pos = vec2((gl_VertexID & 1) * 4 - 1, (gl_VertexID & 2) * 2 - 1);
+  vUv = pos * 0.5 + 0.5;
+  gl_Position = vec4(pos, 0.0, 1.0);
+}
+`;
+
+const BLOOM_EXTRACT_FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uScene;
+uniform float uThreshold;
+in vec2 vUv;
+out vec4 fragColor;
+
+void main() {
+  // Flip Y because Canvas2D row 0 is top while WebGL UV 0 is bottom
+  vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+  vec3 c = texture(uScene, uv).rgb;
+  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float maxCh = max(c.r, max(c.g, c.b));
+  float minCh = min(c.r, min(c.g, c.b));
+  float sat = maxCh - minCh;
+  // Pixelcore emissive isolation:
+  // Only bloom genuinely vivid light sources (lanterns, fire, neon, spells, bioluminescence) —
+  // suppress flat desaturated white/cream walls, clouds, snow & sunlit sand so daytime stays crisp!
+  float chromaGate = smoothstep(0.14, 0.42, sat);
+  float ultraPeak = smoothstep(0.95, 0.995, luma) * 0.45;
+  float emissiveWeight = max(chromaGate, ultraPeak);
+  float energy = luma * 0.58 + maxCh * 0.42;
+  float knee = 0.14;
+  float soft = smoothstep(uThreshold - knee, uThreshold + knee, energy);
+  vec3 emissive = c * soft * emissiveWeight * (0.75 + sat * 0.85);
+  fragColor = vec4(emissive, 1.0);
+}
+`;
+
+const BLOOM_BLUR_FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+in vec2 vUv;
+out vec4 fragColor;
+
+void main() {
+  // 9-tap separable Gaussian/Kawase kernel for wide silky GPU bloom
+  vec3 sum = texture(uTex, vUv).rgb * 0.227027;
+  sum += texture(uTex, vUv + uDir * 1.384615).rgb * 0.316216;
+  sum += texture(uTex, vUv - uDir * 1.384615).rgb * 0.316216;
+  sum += texture(uTex, vUv + uDir * 3.230769).rgb * 0.070270;
+  sum += texture(uTex, vUv - uDir * 3.230769).rgb * 0.070270;
+  fragColor = vec4(sum, 1.0);
+}
+`;
+
+const MASTER_COMPOSITE_FRAG = `#version 300 es
+precision highp float;
+
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform vec2 uSrcSize;
+uniform vec2 uOutSize;
+uniform float uTime;
+
+uniform float uBloomStrength;
+uniform float uBloomSteps;
+uniform float uReliefStrength;
+uniform vec2 uLightDir;
+uniform vec3 uShadowTint;
+uniform vec3 uHighlightTint;
+uniform float uContrast;
+uniform float uSaturation;
+uniform float uVignette;
+uniform float uChromaticAberration;
+uniform vec3 uWaterBand;      // x=minY, y=maxY, z=strength (in top-down UV)
+uniform float uGodRayStrength;
+uniform vec3 uGodRayColor;
+uniform float uBayerDither;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+// 4x4 Ordered Bayer Dither Matrix (Pixelcore exact signature!)
+float bayer4(vec2 px) {
+  int x = int(mod(px.x, 4.0));
+  int y = int(mod(px.y, 4.0));
+  int idx = y * 4 + x;
+  const float m[16] = float[16](
+     0.0,  8.0,  2.0, 10.0,
+    12.0,  4.0, 14.0,  6.0,
+     3.0, 11.0,  1.0,  9.0,
+    15.0,  7.0, 13.0,  5.0
+  );
+  return (m[idx] + 0.5) / 16.0 - 0.5;
+}
+
+float lumaOf(vec3 c) {
+  return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+void main() {
+  // Top-down UV matching Canvas2D coordinate space
+  vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+  vec2 texel = 1.0 / max(uSrcSize, vec2(1.0));
+  // Pixel-grid coordinate on logical source pixel art
+  vec2 gridPx = floor(uv * uSrcSize);
+
+  // 1. Optional GPU Animated Water-Band Pixel Ripple Distortion (coastal/lagoon/river scenes)
+  vec2 sampleUv = uv;
+  float waterSparkle = 0.0;
+  if (uWaterBand.z > 0.001 && uv.y >= uWaterBand.x && uv.y <= uWaterBand.y) {
+    float bandFade = smoothstep(uWaterBand.x, uWaterBand.x + 0.03, uv.y)
+                   * smoothstep(uWaterBand.y, uWaterBand.y - 0.03, uv.y);
+    float rowWave = sin(gridPx.y * 0.38 + uTime * 2.4 + sin(gridPx.x * 0.04) * 2.0);
+    // Quantize ripple shift to whole source pixels so pixel art stays razor-crisp!
+    float pxShift = floor(rowWave * 1.35 * uWaterBand.z * bandFade + 0.5);
+    sampleUv.x = clamp(uv.x + pxShift * texel.x, texel.x, 1.0 - texel.x);
+    float crest = smoothstep(0.76, 0.98, sin(gridPx.x * 0.14 - uTime * 1.9 + gridPx.y * 0.52) * rowWave);
+    waterSparkle = crest * bandFade * uWaterBand.z * 0.11;
+  }
+
+  // 2. Sample Crisp Source Pixel Art (with optional subtle edge chromatic aberration for horror scenes)
+  vec3 baseCol;
+  if (uChromaticAberration > 0.00005) {
+    vec2 centered = uv - 0.5;
+    float edgeFactor = dot(centered, centered) * 2.8;
+    vec2 caOff = centered * uChromaticAberration * edgeFactor;
+    float r = texture(uScene, clamp(sampleUv + caOff, 0.0, 1.0)).r;
+    float g = texture(uScene, sampleUv).g;
+    float b = texture(uScene, clamp(sampleUv - caOff, 0.0, 1.0)).b;
+    baseCol = vec3(r, g, b);
+  } else {
+    baseCol = texture(uScene, sampleUv).rgb;
+  }
+
+  // 3. GPU Sobel 3x3 Micro-Normal Relief Lighting (gives pixel bricks, planks & sprites HD-2D tactile depth!)
+  if (uReliefStrength > 0.001) {
+    float lL = lumaOf(texture(uScene, sampleUv + vec2(-texel.x, 0.0)).rgb);
+    float lR = lumaOf(texture(uScene, sampleUv + vec2( texel.x, 0.0)).rgb);
+    float lU = lumaOf(texture(uScene, sampleUv + vec2(0.0, -texel.y)).rgb);
+    float lD = lumaOf(texture(uScene, sampleUv + vec2(0.0,  texel.y)).rgb);
+    vec2 grad = vec2(lL - lR, lU - lD);
+    // Clamp high-contrast UI/text borders softly so text never halos harshly
+    float gradMag = length(grad);
+    float edgeGuard = 1.0 - smoothstep(0.32, 0.68, gradMag);
+    float ndotl = clamp(dot(grad, uLightDir) * 2.4, -0.45, 0.55) * edgeGuard;
+    baseCol *= (1.0 + ndotl * uReliefStrength);
+  }
+
+  // Add subtle water crest specular glint
+  baseCol += vec3(0.75, 0.94, 1.0) * waterSparkle;
+
+  // 4. Pixelcore Cool-Shadow / Warm-Highlight Color Grade
+  float luma = lumaOf(baseCol);
+  float shadowMask = pow(1.0 - clamp(luma, 0.0, 1.0), 1.6);
+  float hiMask = smoothstep(0.45, 0.95, luma);
+  vec3 graded = baseCol;
+  // Cool indigo/plum shadow lift (prevents muddy grey darks!)
+  graded = mix(graded, graded + uShadowTint * 0.45, shadowMask * 0.55);
+  // Warm highlight kiss
+  graded = mix(graded, graded * uHighlightTint, hiMask * 0.65);
+
+  // Subtle saturation & contrast polish
+  float gLuma = lumaOf(graded);
+  graded = mix(vec3(gLuma), graded, uSaturation);
+  graded = (graded - 0.5) * uContrast + 0.5;
+  graded = clamp(graded, 0.0, 1.0);
+
+  // 5. Pixelcore Quantized GPU Bloom (separable FBO bloom + Bayer stepped levels!)
+  vec3 bloom = texture(uBloom, vUv).rgb;
+  float bDith = bayer4(gridPx);
+  if (uBloomSteps > 1.5) {
+    float bLuma = max(0.0001, lumaOf(bloom));
+    float stepped = floor((bLuma * uBloomSteps) + bDith * 0.65 + 0.5) / uBloomSteps;
+    bloom *= (stepped / bLuma);
+  }
+  // Screen-like gentle additive blend so bloom never blows out highlights to ugly flat white
+  vec3 bloomAdd = bloom * uBloomStrength * (1.0 - graded * 0.42);
+  graded = clamp(graded + bloomAdd, 0.0, 1.0);
+
+  // 6. Subtle Diagonal GPU Volumetric Light Shafts (pixel-dithered, gentle atmospheric sheen)
+  if (uGodRayStrength > 0.001) {
+    float diag = uv.x * 5.2 - uv.y * 2.4;
+    float rayA = 0.5 + 0.5 * sin(diag * 3.14159 + uTime * 0.22);
+    float rayB = 0.5 + 0.5 * sin(diag * 7.4 - uTime * 0.14 + 1.3);
+    float shaft = pow(rayA * 0.65 + rayB * 0.35, 3.2);
+    float topFade = smoothstep(0.95, 0.1, uv.y) * smoothstep(0.0, 0.18, uv.x);
+    float steppedShaft = floor(shaft * topFade * 5.0 + bDith * 0.5 + 0.5) / 5.0;
+    graded = clamp(graded + uGodRayColor * steppedShaft * uGodRayStrength, 0.0, 1.0);
+  }
+
+  // 7. Crisp Stepped Cinema Vignette
+  if (uVignette > 0.001) {
+    vec2 vc = (uv - 0.5) * vec2(1.15, 1.05);
+    float dist = dot(vc, vc);
+    float vig = smoothstep(0.24, 0.86, dist);
+    float steppedVig = floor(vig * 6.0 + bDith * 0.45 + 0.5) / 6.0;
+    graded *= (1.0 - steppedVig * uVignette);
+  }
+
+  // 8. Final subtle 4x4 Bayer micro-dither for crisp 16-bit Pixelcore cohesion
+  if (uBayerDither > 0.0001) {
+    graded = clamp(graded + bDith * uBayerDither, 0.0, 1.0);
+  }
+
+  fragColor = vec4(graded, 1.0);
+}
+`;
+
+function compileShader(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader {
+  const sh = gl.createShader(type);
+  if (!sh) throw new Error('WebGL2: failed to create shader');
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(sh) || 'unknown compile error';
+    gl.deleteShader(sh);
+    throw new Error(`WebGL2 shader compile error: ${log}`);
+  }
+  return sh;
+}
+
+function createProgram(gl: WebGL2RenderingContext, vertSrc: string, fragSrc: string): WebGLProgram {
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vertSrc);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fragSrc);
+  const prog = gl.createProgram();
+  if (!prog) throw new Error('WebGL2: failed to create program');
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(prog) || 'unknown link error';
+    gl.deleteProgram(prog);
+    throw new Error(`WebGL2 program link error: ${log}`);
+  }
+  return prog;
+}
+
+interface BloomTarget {
+  fbo: WebGLFramebuffer;
+  tex: WebGLTexture;
+  w: number;
+  h: number;
+}
+
+function createBloomTarget(gl: WebGL2RenderingContext, w: number, h: number): BloomTarget {
+  const tex = gl.createTexture();
+  const fbo = gl.createFramebuffer();
+  if (!tex || !fbo) throw new Error('WebGL2: failed to create bloom target');
+
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+
+  return { fbo, tex, w, h };
+}
+
+export class WebGL2PixelEngine {
+  private readonly canvas: HTMLCanvasElement;
+  private gl: WebGL2RenderingContext | null = null;
+  private vao: WebGLVertexArrayObject | null = null;
+  private sceneTex: WebGLTexture | null = null;
+  private srcW = 0;
+  private srcH = 0;
+
+  private extractProg: WebGLProgram | null = null;
+  private blurProg: WebGLProgram | null = null;
+  private compositeProg: WebGLProgram | null = null;
+
+  private bloomA: BloomTarget | null = null;
+  private bloomB: BloomTarget | null = null;
+
+  private uExtractScene: WebGLUniformLocation | null = null;
+  private uExtractThreshold: WebGLUniformLocation | null = null;
+
+  private uBlurTex: WebGLUniformLocation | null = null;
+  private uBlurDir: WebGLUniformLocation | null = null;
+
+  private uCompScene: WebGLUniformLocation | null = null;
+  private uCompBloom: WebGLUniformLocation | null = null;
+  private uCompSrcSize: WebGLUniformLocation | null = null;
+  private uCompOutSize: WebGLUniformLocation | null = null;
+  private uCompTime: WebGLUniformLocation | null = null;
+  private uCompBloomStrength: WebGLUniformLocation | null = null;
+  private uCompBloomSteps: WebGLUniformLocation | null = null;
+  private uCompReliefStrength: WebGLUniformLocation | null = null;
+  private uCompLightDir: WebGLUniformLocation | null = null;
+  private uCompShadowTint: WebGLUniformLocation | null = null;
+  private uCompHighlightTint: WebGLUniformLocation | null = null;
+  private uCompContrast: WebGLUniformLocation | null = null;
+  private uCompSaturation: WebGLUniformLocation | null = null;
+  private uCompVignette: WebGLUniformLocation | null = null;
+  private uCompCA: WebGLUniformLocation | null = null;
+  private uCompWaterBand: WebGLUniformLocation | null = null;
+  private uCompGodRayStrength: WebGLUniformLocation | null = null;
+  private uCompGodRayColor: WebGLUniformLocation | null = null;
+  private uCompBayerDither: WebGLUniformLocation | null = null;
+
+  private contextLost = false;
+  private disposed = false;
+  public rendererName = 'WebGL2 GPU';
+
+  constructor(outputCanvas: HTMLCanvasElement) {
+    this.canvas = outputCanvas;
+    this.init();
+    this.canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
+  }
+
+  private handleContextLost = (e: Event) => {
+    e.preventDefault();
+    this.contextLost = true;
+  };
+
+  private handleContextRestored = () => {
+    this.contextLost = false;
+    this.init();
+  };
+
+  public get isReady(): boolean {
+    return Boolean(!this.disposed && !this.contextLost && this.gl && this.compositeProg && this.sceneTex);
+  }
+
+  private init(): void {
+    const gl = this.canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: false,
+      powerPreference: 'high-performance',
+    });
+    if (!gl) {
+      this.gl = null;
+      return;
+    }
+
+    try {
+      this.gl = gl;
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      if (dbg) {
+        const rawName = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+        if (typeof rawName === 'string' && rawName.trim()) {
+          this.rendererName = rawName.trim().slice(0, 48);
+        }
+      }
+
+      this.vao = gl.createVertexArray();
+      this.sceneTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+      // Crisp NEAREST filtering preserves exact 16-bit pixel edges!
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+
+      this.extractProg = createProgram(gl, FULLSCREEN_VERT, BLOOM_EXTRACT_FRAG);
+      this.blurProg = createProgram(gl, FULLSCREEN_VERT, BLOOM_BLUR_FRAG);
+      this.compositeProg = createProgram(gl, FULLSCREEN_VERT, MASTER_COMPOSITE_FRAG);
+
+      this.uExtractScene = gl.getUniformLocation(this.extractProg, 'uScene');
+      this.uExtractThreshold = gl.getUniformLocation(this.extractProg, 'uThreshold');
+
+      this.uBlurTex = gl.getUniformLocation(this.blurProg, 'uTex');
+      this.uBlurDir = gl.getUniformLocation(this.blurProg, 'uDir');
+
+      this.uCompScene = gl.getUniformLocation(this.compositeProg, 'uScene');
+      this.uCompBloom = gl.getUniformLocation(this.compositeProg, 'uBloom');
+      this.uCompSrcSize = gl.getUniformLocation(this.compositeProg, 'uSrcSize');
+      this.uCompOutSize = gl.getUniformLocation(this.compositeProg, 'uOutSize');
+      this.uCompTime = gl.getUniformLocation(this.compositeProg, 'uTime');
+      this.uCompBloomStrength = gl.getUniformLocation(this.compositeProg, 'uBloomStrength');
+      this.uCompBloomSteps = gl.getUniformLocation(this.compositeProg, 'uBloomSteps');
+      this.uCompReliefStrength = gl.getUniformLocation(this.compositeProg, 'uReliefStrength');
+      this.uCompLightDir = gl.getUniformLocation(this.compositeProg, 'uLightDir');
+      this.uCompShadowTint = gl.getUniformLocation(this.compositeProg, 'uShadowTint');
+      this.uCompHighlightTint = gl.getUniformLocation(this.compositeProg, 'uHighlightTint');
+      this.uCompContrast = gl.getUniformLocation(this.compositeProg, 'uContrast');
+      this.uCompSaturation = gl.getUniformLocation(this.compositeProg, 'uSaturation');
+      this.uCompVignette = gl.getUniformLocation(this.compositeProg, 'uVignette');
+      this.uCompCA = gl.getUniformLocation(this.compositeProg, 'uChromaticAberration');
+      this.uCompWaterBand = gl.getUniformLocation(this.compositeProg, 'uWaterBand');
+      this.uCompGodRayStrength = gl.getUniformLocation(this.compositeProg, 'uGodRayStrength');
+      this.uCompGodRayColor = gl.getUniformLocation(this.compositeProg, 'uGodRayColor');
+      this.uCompBayerDither = gl.getUniformLocation(this.compositeProg, 'uBayerDither');
+
+      this.srcW = 0;
+      this.srcH = 0;
+    } catch (err) {
+      console.warn('[WebGL2PixelEngine] init failed, falling back to 2D:', err);
+      this.gl = null;
+    }
+  }
+
+  private ensureBloomTargets(gl: WebGL2RenderingContext, bw: number, bh: number): void {
+    if (this.bloomA && this.bloomA.w === bw && this.bloomA.h === bh) return;
+    if (this.bloomA) {
+      gl.deleteFramebuffer(this.bloomA.fbo);
+      gl.deleteTexture(this.bloomA.tex);
+    }
+    if (this.bloomB) {
+      gl.deleteFramebuffer(this.bloomB.fbo);
+      gl.deleteTexture(this.bloomB.tex);
+    }
+    this.bloomA = createBloomTarget(gl, bw, bh);
+    this.bloomB = createBloomTarget(gl, bw, bh);
+  }
+
+  public renderFromSource(
+    sourceCanvas: HTMLCanvasElement,
+    timeSec: number,
+    params: WebGL2SceneShaderParams
+  ): boolean {
+    if (!this.isReady) return false;
+    const gl = this.gl!;
+    const sw = sourceCanvas.width;
+    const sh = sourceCanvas.height;
+    if (sw < 16 || sh < 16) return false;
+
+    // Resize output WebGL2 canvas cleanly to match DPR-aware display rect (capped to 2× source for ultra speed)
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const targetW = Math.max(sw, Math.min(2560, Math.round((rect.width || sw) * dpr)));
+    const targetH = Math.max(sh, Math.min(1440, Math.round((rect.height || sh) * dpr)));
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
+
+    // Upload Canvas2D pixel buffer to WebGL2 RGBA8 texture
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+    if (this.srcW !== sw || this.srcH !== sh) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
+      this.srcW = sw;
+      this.srcH = sh;
+    } else {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
+    }
+
+    // Quarter-res bloom FBOs (super smooth wide glow at minimal GPU bandwidth!)
+    const bw = Math.max(64, Math.min(480, Math.round(sw * 0.35)));
+    const bh = Math.max(36, Math.min(270, Math.round(sh * 0.35)));
+    this.ensureBloomTargets(gl, bw, bh);
+
+    gl.bindVertexArray(this.vao);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+
+    // ---- PASS 1: Emissive Bright-Pass Extract -> bloomA ----
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA!.fbo);
+    gl.viewport(0, 0, bw, bh);
+    gl.useProgram(this.extractProg);
+    gl.uniform1i(this.uExtractScene, 0);
+    gl.uniform1f(this.uExtractThreshold, params.bloomThreshold);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // ---- PASS 2A: Horizontal Blur (bloomA -> bloomB) ----
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomB!.fbo);
+    gl.useProgram(this.blurProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.bloomA!.tex);
+    gl.uniform1i(this.uBlurTex, 0);
+    gl.uniform2f(this.uBlurDir, 1.35 / bw, 0.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // ---- PASS 2B: Vertical Blur (bloomB -> bloomA) ----
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA!.fbo);
+    gl.bindTexture(gl.TEXTURE_2D, this.bloomB!.tex);
+    gl.uniform2f(this.uBlurDir, 0.0, 1.35 / bh);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // ---- PASS 3: Pixelcore Master HD-2D Composite -> Screen ----
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.useProgram(this.compositeProg);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+    gl.uniform1i(this.uCompScene, 0);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.bloomA!.tex);
+    gl.uniform1i(this.uCompBloom, 1);
+
+    gl.uniform2f(this.uCompSrcSize, sw, sh);
+    gl.uniform2f(this.uCompOutSize, this.canvas.width, this.canvas.height);
+    gl.uniform1f(this.uCompTime, timeSec);
+    gl.uniform1f(this.uCompBloomStrength, params.bloomStrength);
+    gl.uniform1f(this.uCompBloomSteps, params.bloomSteps);
+    gl.uniform1f(this.uCompReliefStrength, params.reliefStrength);
+    gl.uniform2f(this.uCompLightDir, params.lightDir[0], params.lightDir[1]);
+    gl.uniform3f(this.uCompShadowTint, params.shadowTint[0], params.shadowTint[1], params.shadowTint[2]);
+    gl.uniform3f(this.uCompHighlightTint, params.highlightTint[0], params.highlightTint[1], params.highlightTint[2]);
+    gl.uniform1f(this.uCompContrast, params.contrast);
+    gl.uniform1f(this.uCompSaturation, params.saturation);
+    gl.uniform1f(this.uCompVignette, params.vignette);
+    gl.uniform1f(this.uCompCA, params.chromaticAberration);
+    gl.uniform3f(this.uCompWaterBand, params.waterBand[0], params.waterBand[1], params.waterBand[2]);
+    gl.uniform1f(this.uCompGodRayStrength, params.godRayStrength);
+    gl.uniform3f(this.uCompGodRayColor, params.godRayColor[0], params.godRayColor[1], params.godRayColor[2]);
+    gl.uniform1f(this.uCompBayerDither, params.bayerDither);
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    return true;
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+    const gl = this.gl;
+    if (!gl) return;
+    if (this.bloomA) {
+      gl.deleteFramebuffer(this.bloomA.fbo);
+      gl.deleteTexture(this.bloomA.tex);
+      this.bloomA = null;
+    }
+    if (this.bloomB) {
+      gl.deleteFramebuffer(this.bloomB.fbo);
+      gl.deleteTexture(this.bloomB.tex);
+      this.bloomB = null;
+    }
+    if (this.sceneTex) gl.deleteTexture(this.sceneTex);
+    if (this.vao) gl.deleteVertexArray(this.vao);
+    if (this.extractProg) gl.deleteProgram(this.extractProg);
+    if (this.blurProg) gl.deleteProgram(this.blurProg);
+    if (this.compositeProg) gl.deleteProgram(this.compositeProg);
+    this.gl = null;
+  }
+}
+
+export function isWebGL2Supported(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2');
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}

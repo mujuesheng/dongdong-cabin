@@ -297,6 +297,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
     return (
       <canvas
         ref={canvasRef}
+        data-webgl2-ignore="true"
         aria-hidden="true"
         className={`pointer-events-none absolute inset-0 h-full w-full ${zIndexClass} ${className}`}
       />

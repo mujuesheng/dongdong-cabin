@@ -1105,6 +1105,7 @@ export function PixelStoryLandmarkHub({
         >
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="vivid_outdoor"
             width={LANDMARK_W * 2}
             height={LANDMARK_H * 2}
             className="pixel-art block h-full w-full"

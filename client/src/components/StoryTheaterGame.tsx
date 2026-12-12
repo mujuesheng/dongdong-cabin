@@ -1634,6 +1634,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <div className="flex flex-row items-center gap-3 rounded-xl border border-amber-300/30 bg-[#100a20] p-3 md:flex-col md:text-center [@media(max-height:460px)]:gap-2 [@media(max-height:460px)]:p-2">
                 <canvas
                   ref={previewCanvasRef}
+                  data-webgl2-ignore="true"
                   width={240}
                   height={240}
                   className="h-24 w-24 shrink-0 rounded-xl border-2 border-amber-400/50 bg-[#18102b] md:h-36 md:w-36 [@media(max-height:460px)]:h-24 [@media(max-height:460px)]:w-24"
@@ -2018,6 +2019,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             {/* Native 1280×720 2× Pixel Canvas */}
             <canvas
               ref={stageCanvasRef}
+              data-webgl2-scene="theater_stage"
               width={1280}
               height={720}
               onPointerDown={handleStagePointerDown}

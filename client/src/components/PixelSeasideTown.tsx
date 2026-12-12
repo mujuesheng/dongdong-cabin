@@ -1233,6 +1233,7 @@ export function PixelSeasideTown({
         <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-sky-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.7)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="coastal_water"
             width={SEASIDE_W * 2}
             height={SEASIDE_H * 2}
             className="pixel-art block h-full w-full"

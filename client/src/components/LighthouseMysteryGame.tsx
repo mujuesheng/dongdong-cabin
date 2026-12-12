@@ -2907,6 +2907,7 @@ export function LighthouseMysteryGame({
         >
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="horror_mystery"
             width={LIGHTHOUSE_W * 2}
             height={LIGHTHOUSE_H * 2}
             onMouseMove={handleCanvasMouseMove}

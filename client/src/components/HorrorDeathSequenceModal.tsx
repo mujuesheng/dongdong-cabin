@@ -1185,6 +1185,7 @@ export function HorrorDeathSequenceModal({
       >
         <canvas
           ref={canvasRef}
+          data-webgl2-ignore="true"
           width={STAGE_W}
           height={STAGE_H}
           className="block w-full h-full object-cover"

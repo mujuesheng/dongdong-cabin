@@ -4607,6 +4607,7 @@ export function LyingFlatGame({
       <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#070912]">
         <canvas
           ref={canvasRef}
+          data-webgl2-scene="action_combat"
           width={VIEW_W}
           height={VIEW_H}
           onPointerDown={handleCanvasPointerDown}

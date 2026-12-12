@@ -4,6 +4,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { IS_STATIC_MODE } from './lib/api';
 import { Navbar } from './components/Navbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { GlobalWebGL2Runtime } from './components/GlobalWebGL2Runtime';
 import { CabinPage } from './pages/CabinPage';
 
 const HomePage = lazy(() =>
@@ -61,6 +62,7 @@ function AppShell() {
     return (
       <div className="world-viewport h-dvh w-screen overflow-hidden bg-[#1b1512] select-none">
         <CabinPage />
+        <GlobalWebGL2Runtime />
       </div>
     );
   }
@@ -84,6 +86,7 @@ function AppShell() {
         </ErrorBoundary>
       </main>
       <Footer />
+      {location.pathname === '/games' && <GlobalWebGL2Runtime />}
     </div>
   );
 }

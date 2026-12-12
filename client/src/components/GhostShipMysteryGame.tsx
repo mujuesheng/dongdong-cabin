@@ -3055,6 +3055,7 @@ export function GhostShipMysteryGame({
         >
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="horror_mystery"
             width={SHIP_W * 2}
             height={SHIP_H * 2}
             onMouseMove={handleCanvasMouseMove}

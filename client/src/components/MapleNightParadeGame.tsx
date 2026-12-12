@@ -2744,6 +2744,7 @@ export function MapleNightParadeGame({
         >
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="horror_mystery"
             width={MAPLE_W * 2}
             height={MAPLE_H * 2}
             onMouseMove={handleCanvasMouseMove}

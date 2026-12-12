@@ -2664,6 +2664,7 @@ export function MidnightTrainGame({
         >
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="horror_mystery"
             width={TRAIN_W * 2}
             height={TRAIN_H * 2}
             onMouseMove={handleCanvasMouseMove}

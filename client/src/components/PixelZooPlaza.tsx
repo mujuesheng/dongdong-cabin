@@ -1175,6 +1175,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         <div className="relative aspect-[16/9] max-h-full w-full max-w-[1160px] overflow-hidden rounded-xl border border-sky-500/35 bg-black shadow-2xl">
           <canvas
             ref={canvasRef}
+            data-webgl2-scene={zooCleared ? 'vivid_outdoor' : 'horror_mystery'}
             width={W * 2}
             height={H * 2}
             onClick={handleCanvasClick}

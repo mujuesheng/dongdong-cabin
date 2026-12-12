@@ -823,6 +823,7 @@ export function PixelAuroraTown({
         <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-cyan-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.75)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
           <canvas
             ref={canvasRef}
+            data-webgl2-scene="vivid_outdoor"
             width={AURORA_W * 2}
             height={AURORA_H * 2}
             className="pixel-art block h-full w-full"
