@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Keyboard, Mouse, RotateCcw, Sparkles, X } from 'lucide-react';
+import { Keyboard, Mouse, RotateCcw, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import {
   DEFAULT_KEYBINDS,
   DUNGEON_ACTIONS,
@@ -17,12 +17,14 @@ import { soundEngine } from '../lib/sound';
 interface KeybindSettingsModalProps {
   keybinds: KeybindMap;
   onChange: (next: KeybindMap) => void;
+  onOpenTouchLayout?: () => void;
   onClose: () => void;
 }
 
 export function KeybindSettingsModal({
   keybinds,
   onChange,
+  onOpenTouchLayout,
   onClose,
 }: KeybindSettingsModalProps) {
   const [listening, setListening] = useState<{
@@ -189,6 +191,16 @@ export function KeybindSettingsModal({
               <RotateCcw className="h-3.5 w-3.5" />
               恢复默认
             </button>
+            {onOpenTouchLayout && (
+              <button
+                type="button"
+                onClick={onOpenTouchLayout}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/70 bg-cyan-500/18 px-3 py-1.5 text-xs font-black text-cyan-100 transition hover:bg-cyan-500/30"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-cyan-300" />
+                自定义摇杆与触控按键
+              </button>
+            )}
           </div>
           <span className="text-[11px] text-slate-400">
             武器切换：<b className="text-slate-200">1-6</b> 或 <b className="text-slate-200">鼠标滚轮</b>

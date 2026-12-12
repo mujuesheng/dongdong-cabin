@@ -308,38 +308,6 @@ function resolveWeaponPixelFxPalette(
   return resolvePixelFxPaletteFromColor(colorHex ?? weapon?.colorOuter);
 }
 
-function resolveMeleePixelFxId(
-  weapon: FurryWeaponDef,
-  style: MeleeSlashStyle,
-  comboStep: number,
-  isSpinMove: boolean,
-  isDashSlash = false
-): PixelFxId {
-  if (isSpinMove) return 'spin_slash';
-  const tag = `${weapon.id} ${weapon.name} ${weapon.enName}`;
-  if (style === 'scythe' || /scythe|reap|sickle|镰/i.test(tag)) return 'scythe_reap';
-  if (
-    style === 'greatsword' ||
-    style === 'axe' ||
-    style === 'hammer' ||
-    weapon.behavior === 'meleeSlam'
-  ) {
-    return 'heavy_cleave';
-  }
-  if (style === 'dagger' || /claw|paw|fang|talon|scissor|cat|爪|牙|剪/i.test(tag)) {
-    return 'claw_swipe';
-  }
-  if (
-    isDashSlash ||
-    style === 'katana' ||
-    weapon.behavior === 'meleeFlurry' ||
-    (style === 'sword' && comboStep === 1)
-  ) {
-    return 'double_slash';
-  }
-  return 'sword_slash';
-}
-
 interface HollowDungeonGameProps {
   character: CharacterConfig;
   pet: PetConfig;
@@ -1484,6 +1452,7 @@ export function HollowDungeonGame({
 
   const [keybinds, setKeybinds] = useState<KeybindMap>(() => loadKeybinds());
   const [showKeybinds, setShowKeybinds] = useState(false);
+  const [editingTouchLayout, setEditingTouchLayout] = useState(false);
   const [showInstructor, setShowInstructor] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
@@ -1664,6 +1633,8 @@ export function HollowDungeonGame({
   keybindsRef.current = keybinds;
   const showKeybindsRef = useRef(showKeybinds);
   showKeybindsRef.current = showKeybinds;
+  const editingTouchLayoutRef = useRef(editingTouchLayout);
+  editingTouchLayoutRef.current = editingTouchLayout;
   const showInstructorRef = useRef(showInstructor);
   showInstructorRef.current = showInstructor;
   const showAdminRef = useRef(showAdminModal);
@@ -1798,9 +1769,24 @@ export function HollowDungeonGame({
     touchUserOverrodeRef.current = true;
     setTouchControlsEnabled((prev) => {
       const next = !prev;
-      if (!next) clearAllTouchInputs();
+      if (!next) {
+        clearAllTouchInputs();
+        setEditingTouchLayout(false);
+      }
       return next;
     });
+  }, [clearAllTouchInputs]);
+
+  const openTouchLayoutEditor = useCallback(() => {
+    soundEngine.playClick();
+    touchUserOverrodeRef.current = true;
+    setTouchControlsEnabled(true);
+    setMenuOpen(false);
+    setShowKeybinds(false);
+    simRef.current.keys.clear();
+    simRef.current.justPressed.clear();
+    clearAllTouchInputs();
+    setEditingTouchLayout(true);
   }, [clearAllTouchInputs]);
 
   useEffect(() => {
@@ -1864,7 +1850,8 @@ export function HollowDungeonGame({
     endlessGameOver !== null ||
     popup !== null;
 
-  const showTouchGamepad = touchControlsEnabled && !isBlockingModalOpen && !menuOpen;
+  const showTouchGamepad =
+    (touchControlsEnabled && !isBlockingModalOpen && !menuOpen) || editingTouchLayout;
 
   useEffect(() => {
     if (!showTouchGamepad) {
@@ -4562,6 +4549,7 @@ export function HollowDungeonGame({
       }
       if (
         showKeybindsRef.current ||
+        editingTouchLayoutRef.current ||
         showClassSelectRef.current ||
         showInstructorRef.current ||
         showAdminRef.current ||
@@ -4614,6 +4602,7 @@ export function HollowDungeonGame({
     const mouseMove = (e: MouseEvent) => {
       if (
         showKeybindsRef.current ||
+        editingTouchLayoutRef.current ||
         showClassSelectRef.current ||
         mapExpandedRef.current ||
         showInstructorRef.current ||
@@ -6003,6 +5992,7 @@ export function HollowDungeonGame({
       if (
         showClassSelectRef.current ||
         showKeybindsRef.current ||
+        editingTouchLayoutRef.current ||
         mapExpandedRef.current ||
         showInstructorRef.current ||
         showAdminRef.current ||
@@ -6746,18 +6736,24 @@ export function HollowDungeonGame({
           const ph0 = 48;
 
           weaponSfx.playWeaponAttack(curWeapon, 0, { isPogo: true });
-          const nowPogoFx = performance.now();
-          if (nowPogoFx - lastSlashAtRef.current >= 45) {
-            lastSlashAtRef.current = nowPogoFx;
-            pixelFxRef.current.spawn('sword_slash', sim.px, sim.py + 8, {
-              scale: 0.54,
-              rotateRad: Math.PI * 0.5,
-              palette: resolveWeaponPixelFxPalette(curWeapon, pogoColor),
-              speed: 1.5,
-              maxDuration: 0.42,
-              sfx: false,
-            });
-          }
+          const pogoRarityMult =
+            curWeapon.classId === 'warrior' ? getWarriorRarityRangeMult(curWeapon.rarity) : 1;
+          sim.slashEffects.push({
+            x: sim.px,
+            y: sim.py + 8,
+            angle: Math.PI / 2,
+            colorCore: '#ffffff',
+            colorOuter: pogoColor,
+            rainbow: Boolean(curWeapon.rainbow),
+            radius: Math.max(42, Math.round(curWeapon.range * 0.65 * pogoRarityMult)),
+            life: 170,
+            maxLife: 170,
+            style: 'pogo',
+            flipDir: sim.swingDir,
+            weaponId: curWeapon.id,
+            weaponName: curWeapon.name,
+            slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
+          });
 
           let bounced = false;
           for (const sp of room.spikes) {
@@ -7001,20 +6997,22 @@ export function HollowDungeonGame({
             const upHalfW = Math.round(36 * (0.65 + 0.35 * rarityRangeMult));
             weaponSfx.playWeaponAttack(curWeapon, 2, { isUppercut: true });
             addShake(sim.cam, 2.8, 95, 0, -1);
-            pixelFxRef.current.spawn(
-              resolveMeleePixelFxId(curWeapon, style, comboStep, false),
-              sim.px + aimCos * 12,
-              sim.py - 28,
-              {
-                scale: Math.min(0.76, 0.58 + (rarityRangeMult - 1) * 0.1),
-                flip: aimCos < 0,
-                rotateRad: aimCos < 0 ? 0.55 : -0.55,
-                palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
-                speed: 1.5,
-                maxDuration: 0.46,
-                sfx: false,
-              }
-            );
+            sim.slashEffects.push({
+              x: sim.px,
+              y: sim.py - 18,
+              angle: -Math.PI / 2,
+              colorCore,
+              colorOuter,
+              rainbow,
+              radius: Math.max(54, Math.round(upRange * 0.75)),
+              life: 225,
+              maxLife: 225,
+              style: 'uppercut',
+              flipDir: sim.swingDir,
+              weaponId: curWeapon.id,
+              weaponName: curWeapon.name,
+              slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
+            });
             spawnText(sim.px, sim.py - 46, '🌪️ 升龙挑空斩!', colorCore);
             const upDmg = Math.round(dmg * 1.28 * surgeMult * 10) / 10;
             for (const en of sim.enemies) {
@@ -7171,57 +7169,24 @@ export function HollowDungeonGame({
               10
           ) / 10;
 
-          // Unified single-style melee VFX (never double-stack legacy slashEffects + pixelfx on the same swing!):
-          // - Thrusts & Fan-Bloom use bespoke directional thrust/petal `slashEffects` only.
-          // - All arc/cleave/claw/spin/hammer/scythe swings use crisp `patch-gg/pixelfx` only!
-          const useLegacyThrustStyle = isThrustMove || isFanBloom;
-          if (useLegacyThrustStyle) {
-            sim.slashEffects.push({
-              x: sim.px,
-              y: sim.py - 18,
-              angle: slashAngle,
-              colorCore,
-              colorOuter,
-              rainbow,
-              radius: Math.max(36, totalRange * 0.72),
-              life: isFinisher ? 225 : 180,
-              maxLife: isFinisher ? 225 : 180,
-              style,
-              comboStep,
-              flipDir: sim.swingDir,
-              weaponId: curWeapon.id,
-              weaponName: curWeapon.name,
-              slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
-            });
-          } else {
-            const nowSlashFx = performance.now();
-            if (nowSlashFx - lastSlashAtRef.current >= 45) {
-              lastSlashAtRef.current = nowSlashFx;
-              const slashFxId = resolveMeleePixelFxId(curWeapon, style, comboStep, isSpinMove);
-              const slashPal = resolveWeaponPixelFxPalette(curWeapon, colorOuter);
-              const facingLeft = Math.cos(slashAngle) < 0;
-              // Gently tilt the pixel crescent toward vertical aim while keeping upright horizontal feel
-              const aimTilt = Math.max(-0.52, Math.min(0.52, Math.sin(slashAngle) * (facingLeft ? -0.52 : 0.52)));
-              const slashScale = Math.min(
-                0.86,
-                (isFinisher || isSpinMove ? 0.66 : 0.58) + (rarityRangeMult - 1) * 0.12
-              );
-              pixelFxRef.current.spawn(
-                slashFxId,
-                isSpinMove ? sim.px : sim.px + Math.cos(slashAngle) * 18,
-                isSpinMove ? sim.py - 18 : sim.py - 18 + Math.sin(slashAngle) * 10,
-                {
-                  scale: slashScale,
-                  flip: facingLeft,
-                  rotateRad: isSpinMove ? 0 : aimTilt,
-                  palette: slashPal,
-                  speed: style === 'dagger' || style === 'katana' ? 1.55 : 1.48,
-                  maxDuration: 0.45,
-                  sfx: false,
-                }
-              );
-            }
-          }
+          // Unified single-style wide sweeping slash VFX (always preserve our epic rarity-scaled slashEffects, never double-stack small pixelfx arcs!)
+          sim.slashEffects.push({
+            x: sim.px,
+            y: sim.py - 18,
+            angle: slashAngle,
+            colorCore,
+            colorOuter,
+            rainbow,
+            radius: Math.max(36, totalRange * 0.72),
+            life: isFinisher ? 225 : 180,
+            maxLife: isFinisher ? 225 : 180,
+            style,
+            comboStep,
+            flipDir: sim.swingDir,
+            weaponId: curWeapon.id,
+            weaponName: curWeapon.name,
+            slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
+          });
 
           if (isSpinMove) {
             spawnParticles(sim.px, sim.py - 18, colorCore, 8, 3.0, 0.01);
@@ -7234,14 +7199,7 @@ export function HollowDungeonGame({
           } else if (isHammerSlam) {
             const slamX = sim.px + Math.cos(slashAngle) * (totalRange * 0.58);
             const slamY = sim.py - 2;
-            const slamPal = resolveWeaponPixelFxPalette(curWeapon, colorOuter);
-            pixelFxRef.current.spawn('blunt_hit', slamX, slamY - 8, {
-              scale: 0.56,
-              palette: slamPal ?? 'gold',
-              speed: 1.75,
-              maxDuration: 0.42,
-              sfx: false,
-            });
+            spawnRing(slamX, slamY - 4, Math.max(48, totalRange * 0.65), colorOuter, 210);
             spawnParticles(slamX, slamY - 6, '#94a3b8', 10, 3.6, 0.14, 'shard', colorOuter);
             addShake(sim.cam, 4.6, 145, 0, 1);
           } else if (isScytheFinisher) {
@@ -9111,25 +9069,6 @@ export function HollowDungeonGame({
         const slamRadius = Math.max(92, sim.diveSlamRadius);
 
         spawnPixelfx('landSmoke', sim.px, sim.py, 0, slamCol, slamCore, 1.45, 360);
-        const divePal = resolvePixelFxPaletteFromColor(slamCol) ?? 'fire';
-        const diveFxId: PixelFxId =
-          divePal === 'ice'
-            ? 'mana_burst'
-            : divePal === 'electric'
-            ? 'thunderclap'
-            : divePal === 'shadow'
-            ? 'dark_explosion'
-            : 'small_explosion';
-        pixelFxRef.current.spawn(diveFxId, sim.px, sim.py - 8, {
-          scale:
-            diveFxId === 'small_explosion'
-              ? 0.54
-              : Math.max(0.5, Math.min(0.68, slamRadius / 145)),
-          palette: divePal,
-          speed: diveFxId === 'small_explosion' ? 1.85 : 1.75,
-          maxDuration: diveFxId === 'small_explosion' ? 0.45 : 0.55,
-          sfx: false,
-        });
         const diveWeaponId =
           inventoryRef.current[activeSlotRef.current] ??
           inventoryRef.current[0] ??
@@ -9137,6 +9076,18 @@ export function HollowDungeonGame({
         const diveWeapon = getFurryWeaponDef(diveWeaponId);
         weaponSfx.playWeaponAttack(diveWeapon, 2, { isDiveSlamLand: true });
         addShake(sim.cam, 6.8, 220, 0, 1);
+        sim.slashEffects.push({
+          x: sim.px,
+          y: sim.py - 14,
+          angle: Math.PI / 2,
+          colorCore: slamCore,
+          colorOuter: slamCol,
+          rainbow: sim.diveSlamRainbow,
+          radius: Math.round(slamRadius * 0.82),
+          life: 270,
+          maxLife: 270,
+          style: 'diveSlam',
+        });
         spawnRing(sim.px, sim.py - 6, slamRadius, slamCol, 280);
         spawnParticles(sim.px, sim.py - 4, slamCol, 18, 4.6, 0.12);
         spawnParticles(sim.px, sim.py - 4, '#ffffff', 10, 3.6, 0.08);
@@ -12434,6 +12385,7 @@ export function HollowDungeonGame({
       if (
         sim.mouseActive &&
         !showKeybindsRef.current &&
+        !editingTouchLayoutRef.current &&
         !showClassSelectRef.current &&
         !mapExpandedRef.current &&
         !showInstructorRef.current &&
@@ -12474,6 +12426,7 @@ export function HollowDungeonGame({
       onWheel={(e) => {
         if (
           showKeybindsRef.current ||
+          editingTouchLayoutRef.current ||
           showClassSelectRef.current ||
           mapExpandedRef.current ||
           showInstructorRef.current ||
@@ -12498,12 +12451,12 @@ export function HollowDungeonGame({
           width={VIEW_W}
           height={VIEW_H}
           onMouseMove={(e) => {
-            if (!showKeybindsRef.current && !showClassSelectRef.current && !mapExpandedRef.current) {
+            if (!showKeybindsRef.current && !editingTouchLayoutRef.current && !showClassSelectRef.current && !mapExpandedRef.current) {
               updateMouseCoords(e.clientX, e.clientY);
             }
           }}
           onMouseEnter={(e) => {
-            if (!showKeybindsRef.current && !showClassSelectRef.current && !mapExpandedRef.current) {
+            if (!showKeybindsRef.current && !editingTouchLayoutRef.current && !showClassSelectRef.current && !mapExpandedRef.current) {
               updateMouseCoords(e.clientX, e.clientY);
             }
           }}
@@ -12515,6 +12468,7 @@ export function HollowDungeonGame({
               (touchControlsEnabledRef.current &&
                 performance.now() - lastTouchPointerRef.current < 700) ||
               showKeybindsRef.current ||
+              editingTouchLayoutRef.current ||
               showClassSelectRef.current ||
               mapExpandedRef.current ||
               showInstructorRef.current ||
@@ -12538,6 +12492,7 @@ export function HollowDungeonGame({
           }}
           className={`pixel-art block h-full w-full touch-none ${
             showKeybinds ||
+            editingTouchLayout ||
             mapExpanded ||
             showInstructor ||
             showAdminModal ||
@@ -12891,6 +12846,18 @@ export function HollowDungeonGame({
                       }`}
                     >
                       {touchControlsEnabled ? '开启' : '关闭'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={openTouchLayoutEditor}
+                    title="自由拖动并缩放虚拟摇杆、攻击键、跳跃键、冲刺键与技能键的位置和大小"
+                    className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-cyan-400/70 bg-cyan-950/80 px-2.5 py-1.5 text-[11px] font-black text-cyan-100 transition hover:border-cyan-300 hover:bg-cyan-900/80"
+                  >
+                    <span>🎛️ 自定义触控布局</span>
+                    <span className="rounded bg-cyan-400/20 px-1 py-0.5 text-[9px] font-black text-cyan-200">
+                      拖拽
                     </span>
                   </button>
 
@@ -13289,7 +13256,7 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* Pro Multi-Touch Virtual Gamepad (Active Gameplay Only) */}
+      {/* Pro Multi-Touch Virtual Gamepad + Live Drag/Scale Layout Editor */}
       {showTouchGamepad && (
         <DungeonTouchControls
           mode="dungeon"
@@ -13301,6 +13268,8 @@ export function HollowDungeonGame({
           canHeal={hud.soul >= 33 && hud.hp < hud.maxHp}
           canSpell={hud.soul >= 25}
           hasMultipleWeapons={inventory.length > 1}
+          editMode={editingTouchLayout}
+          onCloseEdit={() => setEditingTouchLayout(false)}
         />
       )}
 
@@ -14058,6 +14027,7 @@ export function HollowDungeonGame({
         <KeybindSettingsModal
           keybinds={keybinds}
           onChange={handleKeybindsChange}
+          onOpenTouchLayout={openTouchLayoutEditor}
           onClose={() => setShowKeybinds(false)}
         />
       )}

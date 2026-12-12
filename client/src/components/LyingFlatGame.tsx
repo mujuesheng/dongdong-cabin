@@ -683,6 +683,7 @@ export function LyingFlatGame({
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(
     detectTouchOrCompactViewport
   );
+  const [editingTouchLayout, setEditingTouchLayout] = useState(false);
   const touchUserOverrodeRef = useRef(false);
   const [topMenuOpen, setTopMenuOpen] = useState(false);
   const topMenuRef = useRef<HTMLDivElement | null>(null);
@@ -719,9 +720,20 @@ export function LyingFlatGame({
     touchUserOverrodeRef.current = true;
     setTouchControlsEnabled((prev) => {
       const next = !prev;
-      if (!next) clearTouchMovementKeys();
+      if (!next) {
+        clearTouchMovementKeys();
+        setEditingTouchLayout(false);
+      }
       return next;
     });
+  }, [clearTouchMovementKeys]);
+
+  const openTouchLayoutEditor = useCallback(() => {
+    touchUserOverrodeRef.current = true;
+    setTouchControlsEnabled(true);
+    setTopMenuOpen(false);
+    clearTouchMovementKeys();
+    setEditingTouchLayout(true);
   }, [clearTouchMovementKeys]);
 
   useEffect(() => {
@@ -4278,12 +4290,13 @@ export function LyingFlatGame({
   };
 
   const showDormTouchControls =
-    hud.phase === 'playing' &&
-    !shopOpen &&
-    !codexOpen &&
-    !topMenuOpen &&
-    touchControlsEnabled &&
-    hud.selectedKind !== 'empty';
+    (hud.phase === 'playing' &&
+      !shopOpen &&
+      !codexOpen &&
+      !topMenuOpen &&
+      touchControlsEnabled &&
+      hud.selectedKind !== 'empty') ||
+    editingTouchLayout;
 
   useEffect(() => {
     if (!showDormTouchControls) {
@@ -4533,6 +4546,18 @@ export function LyingFlatGame({
                   }`}
                 >
                   {touchControlsEnabled ? '开启' : '关闭'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={openTouchLayoutEditor}
+                title="自由拖动并缩放虚拟摇杆与快捷键组的位置和大小"
+                className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-cyan-400/70 bg-cyan-950/80 px-2.5 py-1.5 text-[11px] font-black text-cyan-100 transition hover:border-cyan-300 hover:bg-cyan-900/80"
+              >
+                <span>🎛️ 自定义摇杆布局</span>
+                <span className="rounded bg-cyan-400/20 px-1 py-0.5 text-[9px] font-black text-cyan-200">
+                  拖拽
                 </span>
               </button>
 
@@ -5512,13 +5537,15 @@ export function LyingFlatGame({
           </div>
         )}
 
-        {/* Mobile / Touch Virtual Left Thumbstick + Compact Dorm Quick Actions (Positioned cleanly above bottom dock!) */}
+        {/* Mobile / Touch Virtual Left Thumbstick + Compact Dorm Quick Actions + Live Drag/Scale Editor */}
         {showDormTouchControls && (
           <DungeonTouchControls
             mode="dorm"
             onDirectionChange={handleTouchDirectionChange}
             dormActions={dormTouchActions}
             bottomOffsetPx={isHunterMode ? 104 : hud.inBed ? 96 : 86}
+            editMode={editingTouchLayout}
+            onCloseEdit={() => setEditingTouchLayout(false)}
           />
         )}
 
