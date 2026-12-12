@@ -57,6 +57,7 @@ import {
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { isMapleParadeCleared } from '../lib/mapleParadeScript';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 
@@ -122,6 +123,7 @@ export function PixelMapleTown({
 
   // Core UI & HUD state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [mapleParadeCleared, setMapleParadeCleared] = useState<boolean>(() => isMapleParadeCleared());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [showAllTags, setShowAllTags] = useState(true);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -160,12 +162,14 @@ export function PixelMapleTown({
   const skyModeRef = useRef<SkyMode>(skyMode);
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
+  const mapleParadeClearedRef = useRef<boolean>(mapleParadeCleared);
 
   hoveredIdRef.current = hoveredId;
   activePanelRef.current = activePanel;
   skyModeRef.current = skyMode;
   characterRef.current = character;
   petConfigRef.current = pet;
+  mapleParadeClearedRef.current = mapleParadeCleared;
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -245,17 +249,23 @@ export function PixelMapleTown({
   const clearPlayerActionRef = useRef(clearPlayerAction);
   clearPlayerActionRef.current = clearPlayerAction;
 
-  // Subscribe to BGM status & unified Honey Coin updates
+  // Subscribe to BGM status, unified Honey Coin updates & maple_parade purification status
   useEffect(() => {
+    setMapleParadeCleared(isMapleParadeCleared());
     const unsubBgm = worldBgmEngine.subscribe((st) => setBgmStatus(st));
-    const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    const onCoinsChanged = () => {
+      setCoins(getTownHoneyCoins());
+      setMapleParadeCleared(isMapleParadeCleared());
+    };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('focus', onCoinsChanged);
+    window.addEventListener('storage', onCoinsChanged);
     const interval = window.setInterval(onCoinsChanged, 2500);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('focus', onCoinsChanged);
+      window.removeEventListener('storage', onCoinsChanged);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
@@ -680,6 +690,7 @@ export function PixelMapleTown({
             skyMode: skyModeRef.current,
             hoveredId: hoveredIdRef.current,
             emaWishElapsedSec,
+            mapleParadeCleared: mapleParadeClearedRef.current,
           });
 
           // 2. Y-sorted foreground props, exclusive outdoor NPCs, front bridge rail, pet & player!
@@ -862,24 +873,34 @@ export function PixelMapleTown({
             />
 
             {/* 6 Interactive Maple Lantern Town Hotspots */}
-            {MAPLE_HOTSPOTS.map((sp) => (
-              <rect
-                key={sp.id}
-                x={sp.x}
-                y={sp.y}
-                width={sp.w}
-                height={sp.h}
-                rx="4"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHoveredId(sp.id)}
-                onMouseLeave={() => setHoveredId((prev) => (prev === sp.id ? null : prev))}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleHotspotClick(sp);
-                }}
-              />
-            ))}
+            {MAPLE_HOTSPOTS.map((sp) => {
+              const tooltipText =
+                sp.id === 'lanternParadeGate'
+                  ? mapleParadeCleared
+                    ? '✨ 赤枫祈愿鸟居（已净化）'
+                    : '⛩️ 百鬼鸟居（异象封印）'
+                  : `${sp.emoji} ${sp.label}`;
+              return (
+                <rect
+                  key={sp.id}
+                  x={sp.x}
+                  y={sp.y}
+                  width={sp.w}
+                  height={sp.h}
+                  rx="4"
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredId(sp.id)}
+                  onMouseLeave={() => setHoveredId((prev) => (prev === sp.id ? null : prev))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleHotspotClick(sp);
+                  }}
+                >
+                  <title>{tooltipText}</title>
+                </rect>
+              );
+            })}
 
             {/* Dedicated Shrine Maiden Fox 「绯樱」 direct chat hitbox beside the Vermilion Torii */}
             <rect
@@ -905,14 +926,40 @@ export function PixelMapleTown({
               const isNear = nearbyId === sp.id;
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
-              const useDetail = isFocused && !showAllTags;
-              const titleText = useDetail ? `${sp.emoji} ${sp.label}` : `${sp.emoji}${sp.shortLabel}`;
-              const hintText = isNear ? '按 E / 点击互动' : sp.subLabel;
+              const isTorii = sp.id === 'lanternParadeGate';
+              const useDetail = isHover || (isFocused && !showAllTags);
+              const resolvedEmoji = isTorii ? (mapleParadeCleared ? '✨' : '⛩️') : sp.emoji;
+              const resolvedLabel = isTorii
+                ? mapleParadeCleared
+                  ? '赤枫祈愿鸟居（已净化）'
+                  : '百鬼鸟居（异象封印）'
+                : sp.label;
+              const resolvedShortLabel = isTorii
+                ? mapleParadeCleared
+                  ? '赤枫祈愿鸟居（已净化）'
+                  : '百鬼鸟居（异象封印）'
+                : sp.shortLabel;
+              const resolvedSubLabel = isTorii
+                ? mapleParadeCleared
+                  ? '已净化 · 重温《赤枫百鬼夜行》'
+                  : '异象封印 · 进入《赤枫百鬼夜行》'
+                : sp.subLabel;
+              const resolvedAccent = isTorii
+                ? mapleParadeCleared
+                  ? '#fbbf24'
+                  : '#ef4444'
+                : sp.accent;
+              const titleText = useDetail
+                ? `${resolvedEmoji} ${resolvedLabel}`
+                : isTorii
+                  ? `${resolvedEmoji} ${resolvedShortLabel}`
+                  : `${resolvedEmoji}${resolvedShortLabel}`;
+              const hintText = isNear ? '按 E / 点击互动' : resolvedSubLabel;
 
-              const titleFs = useDetail ? 6.2 : 5.4;
-              const hintFs = 4.6;
+              const titleFs = useDetail ? 6.0 : isTorii ? 5.0 : 5.4;
+              const hintFs = 4.5;
               const boxW = Math.min(
-                useDetail ? 112 : 60,
+                useDetail ? 122 : isTorii ? 96 : 60,
                 Math.max(
                   measureCompactTagWidth(titleText, titleFs),
                   useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
@@ -933,6 +980,7 @@ export function PixelMapleTown({
                     handleHotspotClick(sp, true);
                   }}
                 >
+                  <title>{`${resolvedEmoji} ${resolvedLabel}`}</title>
                   <rect
                     x={cx - boxW / 2 + 0.9}
                     y={ty + 1.1}
@@ -948,14 +996,14 @@ export function PixelMapleTown({
                     width={boxW}
                     height={boxH}
                     rx="3"
-                    fill="#2b1014"
+                    fill={isTorii && !mapleParadeCleared ? '#1e0812' : '#2b1014'}
                     fillOpacity={isFocused ? '0.96' : '0.88'}
-                    stroke={isFocused ? sp.accent : '#f59e0b'}
+                    stroke={isFocused ? resolvedAccent : isTorii ? resolvedAccent : '#f59e0b'}
                     strokeWidth={isFocused ? '1.05' : '0.68'}
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}
-                    fill={isFocused ? sp.accent : '#f59e0b'}
+                    fill={isFocused ? resolvedAccent : isTorii ? resolvedAccent : '#f59e0b'}
                   />
                   <text
                     x={cx}
@@ -963,7 +1011,7 @@ export function PixelMapleTown({
                     textAnchor="middle"
                     fontSize={titleFs}
                     fontWeight="800"
-                    fill="#fff7ed"
+                    fill={isTorii && !mapleParadeCleared ? '#fecaca' : '#fff7ed'}
                     style={{ userSelect: 'none' }}
                   >
                     {titleText}
@@ -1328,7 +1376,11 @@ export function PixelMapleTown({
             <div className="flex items-center justify-between border-b border-red-400/35 bg-red-950/70 px-4 py-3">
               <div className="flex items-center gap-2 text-sm font-black text-amber-100">
                 <Sparkles className="h-4 w-4 text-amber-300" />
-                <span>🏮 《赤枫百鬼夜行 · 红灯笼守则录》</span>
+                <span>
+                  {mapleParadeCleared
+                    ? '✨ 赤枫祈愿鸟居（已净化）· 《赤枫百鬼夜行》'
+                    : '⛩️ 百鬼鸟居（异象封印）· 《赤枫百鬼夜行》'}
+                </span>
               </div>
               <button
                 type="button"

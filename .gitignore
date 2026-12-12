@@ -25,5 +25,6 @@ Thumbs.db
 .env
 .env.local
 
-# Heavy gallery demos inside pixelcore skill (keep SKILL.md, references, scripts & WebGL2 engine tracked)
+# Heavy gallery/readme demos inside pixelcore & pixelfx skills (keep SKILL.md, references, src & scripts tracked)
 .agents/skills/pixelcore/assets/gallery/
+.agents/skills/pixelfx/docs/readme/

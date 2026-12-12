@@ -85,6 +85,7 @@ import {
   setEquippedTrainSkin,
   type TrainSkinId,
 } from '../lib/anomalyTrainData';
+import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 
@@ -277,6 +278,7 @@ export function PixelSeasideTown({
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [railwayUnlocked, setRailwayUnlocked] = useState<boolean>(() => isRailwayUnlocked());
+  const [lighthouseCleared, setLighthouseCleared] = useState<boolean>(() => isLighthouseMysteryCleared());
   const [trainSkin, setTrainSkin] = useState<TrainSkinId>(() => getEquippedTrainSkin());
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
@@ -361,6 +363,7 @@ export function PixelSeasideTown({
   const seasonRef = useRef<TownSeason>(season);
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
+  const lighthouseClearedRef = useRef<boolean>(lighthouseCleared);
 
   hoveredIdRef.current = hoveredId;
   diggingPoolRef.current = diggingPool;
@@ -371,6 +374,7 @@ export function PixelSeasideTown({
   seasonRef.current = season;
   characterRef.current = character;
   petConfigRef.current = pet;
+  lighthouseClearedRef.current = lighthouseCleared;
 
   // Refs for fishing RAF loop
   const barCursorRef = useRef(50);
@@ -434,6 +438,11 @@ export function PixelSeasideTown({
   const clearPlayerActionRef = useRef(clearPlayerAction);
   clearPlayerActionRef.current = clearPlayerAction;
 
+  // Refresh lighthouse purification status on mount & whenever returning from lighthouse_mystery
+  useEffect(() => {
+    setLighthouseCleared(isLighthouseMysteryCleared());
+  }, [spawnFromZone]);
+
   // Subscribe to BGM, season & coin sync
   useEffect(() => {
     const unsubBgm = worldBgmEngine.subscribe((st) => setBgmStatus(st));
@@ -441,6 +450,7 @@ export function PixelSeasideTown({
       setCoins(getTownHoneyCoins());
       setRailwayUnlocked(isRailwayUnlocked());
       setTrainSkin(getEquippedTrainSkin());
+      setLighthouseCleared(isLighthouseMysteryCleared());
     };
     const onSeasonChanged = () => setSeason(loadTownSeason());
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
@@ -911,6 +921,7 @@ export function PixelSeasideTown({
             activeEmote: null,
             hoveredId: hoveredIdRef.current,
             diggingPoolIndex: diggingPoolRef.current,
+            lighthouseCleared: lighthouseClearedRef.current,
           });
 
           ctx.save();
@@ -1260,24 +1271,34 @@ export function PixelSeasideTown({
             />
 
             {/* 7 Interactive Seaside Hotspot Hitboxes */}
-            {SEASIDE_HOTSPOTS.map((sp) => (
-              <rect
-                key={sp.id}
-                x={sp.x}
-                y={sp.y}
-                width={sp.w}
-                height={sp.h}
-                rx="4"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHoveredId(sp.id)}
-                onMouseLeave={() => setHoveredId((prev) => (prev === sp.id ? null : prev))}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleHotspotClick(sp);
-                }}
-              />
-            ))}
+            {SEASIDE_HOTSPOTS.map((sp) => {
+              const tooltipText =
+                sp.id === 'lighthouse'
+                  ? lighthouseCleared
+                    ? '✨ 星光灯塔（已净化）'
+                    : '🗼 雾海灯塔（迷雾异象）'
+                  : `${sp.emoji} ${sp.label}`;
+              return (
+                <rect
+                  key={sp.id}
+                  x={sp.x}
+                  y={sp.y}
+                  width={sp.w}
+                  height={sp.h}
+                  rx="4"
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredId(sp.id)}
+                  onMouseLeave={() => setHoveredId((prev) => (prev === sp.id ? null : prev))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleHotspotClick(sp);
+                  }}
+                >
+                  <title>{tooltipText}</title>
+                </rect>
+              );
+            })}
 
             {/* Outdoor boardwalk café chair & barrel table quick-sit hitbox */}
             <rect
@@ -1320,14 +1341,40 @@ export function PixelSeasideTown({
               const isNear = nearbyId === sp.id;
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
-              const useDetail = isFocused && !showAllTags;
-              const titleText = useDetail ? `${sp.emoji} ${sp.label}` : `${sp.emoji}${sp.shortLabel}`;
-              const hintText = isNear ? '按 E / 点击互动' : sp.subLabel;
+              const isLh = sp.id === 'lighthouse';
+              const useDetail = isHover || (isFocused && !showAllTags);
+              const resolvedEmoji = isLh ? (lighthouseCleared ? '✨' : '🗼') : sp.emoji;
+              const resolvedLabel = isLh
+                ? lighthouseCleared
+                  ? '星光灯塔（已净化）'
+                  : '雾海灯塔（迷雾异象）'
+                : sp.label;
+              const resolvedShortLabel = isLh
+                ? lighthouseCleared
+                  ? '星光灯塔（已净化）'
+                  : '雾海灯塔（迷雾异象）'
+                : sp.shortLabel;
+              const resolvedSubLabel = isLh
+                ? lighthouseCleared
+                  ? '已净化 · 每日海风星愿 +15🍯'
+                  : '1998 失落17分钟 · 每日星愿 +15🍯'
+                : sp.subLabel;
+              const resolvedAccent = isLh
+                ? lighthouseCleared
+                  ? '#fde047'
+                  : '#5eead4'
+                : sp.accent;
+              const titleText = useDetail
+                ? `${resolvedEmoji} ${resolvedLabel}`
+                : isLh
+                  ? `${resolvedEmoji} ${resolvedShortLabel}`
+                  : `${resolvedEmoji}${resolvedShortLabel}`;
+              const hintText = isNear ? '按 E / 点击互动' : resolvedSubLabel;
 
-              const titleFs = useDetail ? 6.2 : 5.4;
-              const hintFs = 4.6;
+              const titleFs = useDetail ? 6.0 : isLh ? 5.1 : 5.4;
+              const hintFs = 4.5;
               const boxW = Math.min(
-                useDetail ? 104 : 58,
+                useDetail ? 116 : isLh ? 88 : 58,
                 Math.max(
                   measureCompactTagWidth(titleText, titleFs),
                   useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
@@ -1348,6 +1395,7 @@ export function PixelSeasideTown({
                     handleHotspotClick(sp, true);
                   }}
                 >
+                  <title>{`${resolvedEmoji} ${resolvedLabel}`}</title>
                   <rect
                     x={cx - boxW / 2 + 0.9}
                     y={ty + 1.1}
@@ -1363,14 +1411,14 @@ export function PixelSeasideTown({
                     width={boxW}
                     height={boxH}
                     rx="3"
-                    fill="#0e2238"
-                    fillOpacity={isFocused ? '0.95' : '0.84'}
-                    stroke={isFocused ? sp.accent : '#38bdf8'}
-                    strokeWidth={isFocused ? '1.05' : '0.65'}
+                    fill={isLh && !lighthouseCleared ? '#0b1e28' : '#0e2238'}
+                    fillOpacity={isFocused ? '0.95' : '0.86'}
+                    stroke={isFocused ? resolvedAccent : isLh ? resolvedAccent : '#38bdf8'}
+                    strokeWidth={isFocused ? '1.05' : '0.68'}
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}
-                    fill={isFocused ? sp.accent : '#38bdf8'}
+                    fill={isFocused ? resolvedAccent : isLh ? resolvedAccent : '#38bdf8'}
                   />
                   <text
                     x={cx}
@@ -1378,7 +1426,7 @@ export function PixelSeasideTown({
                     textAnchor="middle"
                     fontSize={titleFs}
                     fontWeight="800"
-                    fill="#fef9c3"
+                    fill={isLh && !lighthouseCleared ? '#ccfbf1' : '#fef9c3'}
                     style={{ userSelect: 'none' }}
                   >
                     {titleText}
@@ -1430,9 +1478,27 @@ export function PixelSeasideTown({
               <rect x="568" y="162" width="28" height="32" rx="3" fill="transparent" />
               {showAllTags && (
                 <>
-                  <rect x="556" y="151" width="56" height="11" rx="3" fill="#1e1b4b" fillOpacity="0.92" stroke="#fde047" strokeWidth="0.75" />
-                  <text x="584" y="158.4" textAnchor="middle" fontSize="5.2" fontWeight="800" fill="#fef08a" style={{ userSelect: 'none' }}>
-                    🗼 进古灯塔
+                  <rect
+                    x="553"
+                    y="151"
+                    width="62"
+                    height="11"
+                    rx="3"
+                    fill={lighthouseCleared ? '#1e1b4b' : '#0b222a'}
+                    fillOpacity="0.92"
+                    stroke={lighthouseCleared ? '#fde047' : '#5eead4'}
+                    strokeWidth="0.75"
+                  />
+                  <text
+                    x="584"
+                    y="158.4"
+                    textAnchor="middle"
+                    fontSize="5.2"
+                    fontWeight="800"
+                    fill={lighthouseCleared ? '#fef08a' : '#ccfbf1'}
+                    style={{ userSelect: 'none' }}
+                  >
+                    {lighthouseCleared ? '✨ 进星光灯塔' : '🗼 进雾海灯塔'}
                   </text>
                 </>
               )}
@@ -2390,11 +2456,15 @@ export function PixelSeasideTown({
           >
             <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
               <div className="flex items-center gap-2">
-                <span className="text-lg">🗼</span>
+                <span className="text-lg">{lighthouseCleared ? '✨' : '🗼'}</span>
                 <div>
-                  <div className="text-sm font-black text-[#3d2210]">潮汐星穹灯塔 · 顶层观景台</div>
+                  <div className="text-sm font-black text-[#3d2210]">
+                    {lighthouseCleared ? '星光灯塔（已净化）· 顶层观景台' : '雾海灯塔（迷雾异象）· 顶层观景台'}
+                  </div>
                   <div className="text-[11px] font-bold text-[#7c4d24]">
-                    旋转菲涅耳光束俯瞰整片海湾 · 每日星愿 +15 🍯
+                    {lighthouseCleared
+                      ? '温暖菲涅耳金光俯瞰晴朗海湾 · 每日星愿 +15 🍯'
+                      : '迷雾笼罩的古老灯塔 · 每日星愿 +15 🍯'}
                   </div>
                 </div>
               </div>

@@ -56,6 +56,7 @@ import { drawPetSpeechBubble } from '../lib/petEmotes';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
 
 export interface PixelAuroraTownProps {
   character: CharacterConfig;
@@ -111,6 +112,7 @@ export function PixelAuroraTown({
 
   // Core UI & HUD state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [manorCleared, setManorCleared] = useState<boolean>(() => isSnowstormManorCleared());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [showAllTags, setShowAllTags] = useState(true);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -145,12 +147,14 @@ export function PixelAuroraTown({
   const skyModeRef = useRef<SkyMode>(skyMode);
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
+  const manorClearedRef = useRef<boolean>(manorCleared);
 
   hoveredIdRef.current = hoveredId;
   activePanelRef.current = activePanel;
   skyModeRef.current = skyMode;
   characterRef.current = character;
   petConfigRef.current = pet;
+  manorClearedRef.current = manorCleared;
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -207,17 +211,30 @@ export function PixelAuroraTown({
   const clearPlayerActionRef = useRef(clearPlayerAction);
   clearPlayerActionRef.current = clearPlayerAction;
 
-  // Subscribe to BGM status & unified Honey Coin updates
+  // Subscribe to BGM status, unified Honey Coin updates & Snowstorm Manor purification state
   useEffect(() => {
     const unsubBgm = worldBgmEngine.subscribe((st) => setBgmStatus(st));
-    const onCoinsChanged = () => setCoins(getTownHoneyCoins());
-    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
-    window.addEventListener('focus', onCoinsChanged);
-    const interval = window.setInterval(onCoinsChanged, 2500);
+    const syncProgress = () => {
+      setCoins(getTownHoneyCoins());
+      setManorCleared(isSnowstormManorCleared());
+    };
+    const onVisibility = () => {
+      if (!document.hidden) syncProgress();
+    };
+    syncProgress();
+    window.addEventListener('dongdong:coins-changed', syncProgress);
+    window.addEventListener('dongdong:snowstorm-manor-changed', syncProgress);
+    window.addEventListener('storage', syncProgress);
+    window.addEventListener('focus', syncProgress);
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(syncProgress, 2000);
     return () => {
       unsubBgm();
-      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
-      window.removeEventListener('focus', onCoinsChanged);
+      window.removeEventListener('dongdong:coins-changed', syncProgress);
+      window.removeEventListener('dongdong:snowstorm-manor-changed', syncProgress);
+      window.removeEventListener('storage', syncProgress);
+      window.removeEventListener('focus', syncProgress);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
@@ -350,9 +367,17 @@ export function PixelAuroraTown({
       }
 
       if (spot.id === 'snowstormManor') {
-        // 🏰 暴风雪山庄古堡大门: sleek non-spoiler entrance card
+        // 🏰 暴风雪山庄古堡大门 / ✨ 雪松暖庄（已净化）
         soundEngine.playClick();
-        vfxRef.current.spawnSparkBurst(568, 224, '#c084fc', 12, '❄️ 雪松古堡大门缓缓浮现…');
+        const clearedNow = isSnowstormManorCleared();
+        setManorCleared(clearedNow);
+        vfxRef.current.spawnSparkBurst(
+          568,
+          224,
+          clearedNow ? '#fde047' : '#c084fc',
+          12,
+          clearedNow ? '✨ 雪松暖庄的壁炉暖灯正迎接你…' : '❄️ 雪松古堡大门缓缓浮现…'
+        );
         setActivePanel('manor_entrance');
       }
     },
@@ -648,6 +673,7 @@ export function PixelAuroraTown({
             skyMode: skyModeRef.current,
             hoveredId: hoveredIdRef.current,
             bellRingElapsedSec,
+            manorCleared: manorClearedRef.current,
           });
 
           // 2. Y-sorted foreground props, exclusive outdoor NPCs, companion pet & interactive player!
@@ -877,13 +903,21 @@ export function PixelAuroraTown({
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
               const useDetail = isFocused && !showAllTags;
-              const titleText = useDetail ? `${sp.emoji} ${sp.label}` : `${sp.emoji}${sp.shortLabel}`;
-              const hintText = isNear ? '按 E / 点击互动' : sp.subLabel;
+              const isPurifiedManor = sp.id === 'snowstormManor' && manorCleared;
+              const tagEmoji = isPurifiedManor ? '✨' : sp.emoji;
+              const tagLabel = isPurifiedManor ? '雪松暖庄（已净化）' : sp.label;
+              const tagShort = isPurifiedManor ? '雪松暖庄（已净化）' : sp.shortLabel;
+              const tagSub = isPurifiedManor ? '重温《雪松古堡密室录》' : sp.subLabel;
+              const tagAccent = isPurifiedManor ? '#fbbf24' : sp.accent;
+
+              const titleText = useDetail ? `${tagEmoji} ${tagLabel}` : `${tagEmoji} ${tagShort}`;
+              const hintText = isNear ? '按 E / 点击互动' : tagSub;
 
               const titleFs = useDetail ? 6.2 : 5.4;
               const hintFs = 4.6;
+              const maxCompactW = isPurifiedManor ? 82 : 60;
               const boxW = Math.min(
-                useDetail ? 108 : 60,
+                useDetail ? 114 : maxCompactW,
                 Math.max(
                   measureCompactTagWidth(titleText, titleFs),
                   useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
@@ -919,14 +953,14 @@ export function PixelAuroraTown({
                     width={boxW}
                     height={boxH}
                     rx="3"
-                    fill="#0b1d36"
-                    fillOpacity={isFocused ? '0.96' : '0.86'}
-                    stroke={isFocused ? sp.accent : '#34d399'}
+                    fill={isPurifiedManor ? '#33200c' : '#0b1d36'}
+                    fillOpacity={isFocused ? '0.96' : '0.88'}
+                    stroke={isFocused ? tagAccent : isPurifiedManor ? '#fbbf24' : '#34d399'}
                     strokeWidth={isFocused ? '1.05' : '0.68'}
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}
-                    fill={isFocused ? sp.accent : '#34d399'}
+                    fill={isFocused ? tagAccent : isPurifiedManor ? '#fbbf24' : '#34d399'}
                   />
                   <text
                     x={cx}
@@ -934,7 +968,7 @@ export function PixelAuroraTown({
                     textAnchor="middle"
                     fontSize={titleFs}
                     fontWeight="800"
-                    fill="#ecfeff"
+                    fill={isPurifiedManor ? '#fef3c7' : '#ecfeff'}
                     style={{ userSelect: 'none' }}
                   >
                     {titleText}
@@ -946,7 +980,7 @@ export function PixelAuroraTown({
                       textAnchor="middle"
                       fontSize={hintFs}
                       fontWeight="700"
-                      fill={isNear ? '#6ee7b7' : '#cbd5e1'}
+                      fill={isNear ? '#6ee7b7' : isPurifiedManor ? '#fde68a' : '#cbd5e1'}
                       style={{ userSelect: 'none' }}
                     >
                       {hintText}
@@ -1286,46 +1320,91 @@ export function PixelAuroraTown({
         </div>
       )}
 
-      {/* ========== MODAL 2: 🏰 暴风雪山庄古堡大门 (NON-SPOILER ENTRANCE CARD) ========== */}
+      {/* ========== MODAL 2: 🏰 暴风雪山庄古堡大门 / ✨ 雪松暖庄（已净化） ========== */}
       {activePanel === 'manor_entrance' && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-xs"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className="w-full max-w-md overflow-hidden rounded-2xl border-2 border-indigo-400/70 bg-gradient-to-b from-[#131d36] via-[#192647] to-[#11192e] text-slate-100 shadow-2xl"
+            className={`w-full max-w-md overflow-hidden rounded-2xl border-2 shadow-2xl ${
+              manorCleared
+                ? 'border-amber-300/80 bg-gradient-to-b from-[#3b2514] via-[#2b1c12] to-[#20140d] text-amber-50'
+                : 'border-indigo-400/70 bg-gradient-to-b from-[#131d36] via-[#192647] to-[#11192e] text-slate-100'
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-indigo-400/35 bg-indigo-950/60 px-4 py-3">
-              <div className="flex items-center gap-2 text-sm font-black text-indigo-100">
-                <Sparkles className="h-4 w-4 text-purple-300" />
-                <span>❄️ 《暴风雪山庄 · 雪松古堡密室录》</span>
+            <div
+              className={`flex items-center justify-between border-b px-4 py-3 ${
+                manorCleared
+                  ? 'border-amber-300/35 bg-amber-950/60'
+                  : 'border-indigo-400/35 bg-indigo-950/60'
+              }`}
+            >
+              <div
+                className={`flex items-center gap-2 text-sm font-black ${
+                  manorCleared ? 'text-amber-100' : 'text-indigo-100'
+                }`}
+              >
+                <Sparkles className={`h-4 w-4 ${manorCleared ? 'text-amber-300' : 'text-purple-300'}`} />
+                <span>
+                  {manorCleared
+                    ? '✨ 雪松暖庄（已净化） · 暴风雪山庄'
+                    : '❄️ 《暴风雪山庄 · 雪松古堡密室录》'}
+                </span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-300/30 bg-indigo-900/50 text-indigo-100 hover:bg-indigo-800/60"
+                className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
+                  manorCleared
+                    ? 'border-amber-300/35 bg-amber-900/50 text-amber-100 hover:bg-amber-800/60'
+                    : 'border-indigo-300/30 bg-indigo-900/50 text-indigo-100 hover:bg-indigo-800/60'
+                }`}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="space-y-3.5 p-4">
-              <div className="rounded-xl border border-purple-400/35 bg-slate-900/65 p-3 text-xs leading-relaxed text-indigo-100/95">
-                大雪封山的极光之夜，雪岭高处的花岗岩古堡灯火摇曳。
-                风雪火把在铁门两侧猎猎作响，受邀而来的访客们正等候着一场沉浸式冬夜推理探险……
+              <div
+                className={`rounded-xl border p-3 text-xs leading-relaxed ${
+                  manorCleared
+                    ? 'border-amber-300/35 bg-amber-950/45 text-amber-100/95'
+                    : 'border-purple-400/35 bg-slate-900/65 text-indigo-100/95'
+                }`}
+              >
+                {manorCleared
+                  ? '笼罩雪松古堡的镜魅阴霾已随黎明彻底散去！温暖的橡木双开门大敞，壁炉炊烟袅袅升起，彩灯与冬青花环点亮了整座阿尔卑斯暖庄——你可以随时推门重温那场精彩的推理传奇！'
+                  : '大雪封山的极光之夜，雪岭高处的花岗岩古堡灯火摇曳。风雪火把在铁门两侧猎猎作响，受邀而来的访客们正等候着一场沉浸式冬夜推理探险……'}
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
-                <div className="rounded-lg border border-sky-400/25 bg-sky-950/45 px-2 py-2 text-sky-200">
-                  ❄️ 孤悬雪岭
-                </div>
-                <div className="rounded-lg border border-purple-400/25 bg-purple-950/45 px-2 py-2 text-purple-200">
-                  🕯️ 现场搜证
-                </div>
-                <div className="rounded-lg border border-amber-400/25 bg-amber-950/45 px-2 py-2 text-amber-200">
-                  🔍 逻辑破局
-                </div>
+                {manorCleared ? (
+                  <>
+                    <div className="rounded-lg border border-amber-300/35 bg-amber-900/40 px-2 py-2 text-amber-200">
+                      🔥 暖炉炊烟
+                    </div>
+                    <div className="rounded-lg border border-emerald-300/30 bg-emerald-950/45 px-2 py-2 text-emerald-200">
+                      🎄 已净化开放
+                    </div>
+                    <div className="rounded-lg border border-yellow-300/35 bg-yellow-900/35 px-2 py-2 text-yellow-200">
+                      🏆 破案名侦探
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-lg border border-sky-400/25 bg-sky-950/45 px-2 py-2 text-sky-200">
+                      ❄️ 孤悬雪岭
+                    </div>
+                    <div className="rounded-lg border border-purple-400/25 bg-purple-950/45 px-2 py-2 text-purple-200">
+                      🕯️ 现场搜证
+                    </div>
+                    <div className="rounded-lg border border-amber-400/25 bg-amber-950/45 px-2 py-2 text-amber-200">
+                      🔍 逻辑破局
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-1">
@@ -1346,9 +1425,13 @@ export function PixelAuroraTown({
                     setActivePanel(null);
                     onOpenSnowstormManor();
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-purple-300/60 bg-gradient-to-r from-indigo-600 to-purple-600 px-4 py-2 text-xs font-black text-white shadow-lg transition hover:brightness-110"
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-black shadow-lg transition hover:brightness-110 ${
+                    manorCleared
+                      ? 'border-amber-200/80 bg-gradient-to-r from-amber-500 to-yellow-400 text-amber-950'
+                      : 'border-purple-300/60 bg-gradient-to-r from-indigo-600 to-purple-600 text-white'
+                  }`}
                 >
-                  <span>🏰 推开古堡大门</span>
+                  <span>{manorCleared ? '✨ 拜访雪松暖庄（重温）' : '🏰 推开古堡大门'}</span>
                 </button>
               </div>
             </div>

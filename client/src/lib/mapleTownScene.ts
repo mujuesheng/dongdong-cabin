@@ -827,35 +827,38 @@ function drawHiResStoneToro(
   scale: number,
   t: number,
   skyMode: SkyMode,
-  seed: number
+  seed: number,
+  cursed = false
 ): void {
   const x = Math.round(cx);
   const y = Math.round(groundY);
   const s = scale;
-  const flicker = 0.88 + 0.12 * Math.sin(t * 4.4 + seed);
-  const stBase = skyMode === 'night' ? '#57535e' : '#857f7a';
+  const flicker = cursed
+    ? 0.62 + 0.38 * Math.sin(t * 9.2 + seed) * Math.cos(t * 3.7 + seed)
+    : 0.88 + 0.12 * Math.sin(t * 4.4 + seed);
+  const stBase = cursed ? '#3f3b47' : skyMode === 'night' ? '#57535e' : '#857f7a';
   const stHi = shadeHex(stBase, 0.26);
   const stSh = shadeHex(stBase, -0.28);
   const out = '#1c1718';
 
-  // Soft ground contact shadow & warm lantern light pool on flagstones
+  // Soft ground contact shadow & lantern light pool on flagstones
   ctx.save();
   ctx.globalAlpha = 0.3;
   fillPixelEllipse(ctx, x + 2, y + 2, Math.round(16 * s), Math.round(4 * s), '#140c10');
   ctx.restore();
 
-  if (skyMode !== 'day') {
+  if (skyMode !== 'day' || cursed) {
     ctx.save();
-    ctx.globalAlpha = (skyMode === 'night' ? 0.18 : 0.11) * flicker;
-    fillPixelEllipse(ctx, x, y + 3, Math.round(32 * s), Math.round(9 * s), '#fde047');
+    ctx.globalAlpha = (cursed ? 0.22 : skyMode === 'night' ? 0.18 : 0.11) * flicker;
+    fillPixelEllipse(ctx, x, y + 3, Math.round(32 * s), Math.round(9 * s), cursed ? '#ef4444' : '#fde047');
     ctx.restore();
   }
 
   // Stepped carved granite base (kiso)
   drawBevelPanel(ctx, x - Math.round(11 * s), y - Math.round(7 * s), Math.round(22 * s), Math.round(8 * s), stBase, out, 2);
   // Moss tuft clinging to base
-  rect(ctx, x - Math.round(9 * s), y - Math.round(2 * s), Math.round(6 * s), 2, '#4d7c3f');
-  rect(ctx, x + Math.round(4 * s), y - Math.round(7 * s), Math.round(5 * s), 2, '#65a34e');
+  rect(ctx, x - Math.round(9 * s), y - Math.round(2 * s), Math.round(6 * s), 2, cursed ? '#1e3a3a' : '#4d7c3f');
+  rect(ctx, x + Math.round(4 * s), y - Math.round(7 * s), Math.round(5 * s), 2, cursed ? '#2d5a58' : '#65a34e');
 
   // Sculpted cylindrical stone pillar (sao)
   const postW = Math.round(10 * s);
@@ -867,13 +870,20 @@ function drawHiResStoneToro(
   const midY = y - Math.round(7 * s) - postH;
   drawBevelPanel(ctx, x - Math.round(11 * s), midY - Math.round(6 * s), Math.round(22 * s), Math.round(7 * s), stBase, out, 2);
 
-  // Firebox chamber (hibukuro) with glowing warm rice-paper lattice!
+  // Firebox chamber (hibukuro) with glowing lattice!
   const boxY = midY - Math.round(6 * s) - Math.round(14 * s);
   const boxH = Math.round(14 * s);
   const boxW = Math.round(16 * s);
   rect(ctx, x - Math.floor(boxW / 2) - 2, boxY, boxW + 4, boxH, out);
-  rect(ctx, x - Math.floor(boxW / 2), boxY + 2, boxW, boxH - 4, '#f59e0b');
-  rect(ctx, x - Math.floor(boxW / 2) + 2, boxY + 3, boxW - 4, boxH - 6, flicker > 0.92 ? '#fffbeb' : '#fef08a');
+  rect(ctx, x - Math.floor(boxW / 2), boxY + 2, boxW, boxH - 4, cursed ? '#991b1b' : '#f59e0b');
+  rect(
+    ctx,
+    x - Math.floor(boxW / 2) + 2,
+    boxY + 3,
+    boxW - 4,
+    boxH - 6,
+    cursed ? (flicker > 0.78 ? '#f87171' : '#dc2626') : flicker > 0.92 ? '#fffbeb' : '#fef08a'
+  );
   // Carved stone side mullions & center lattice bar
   rect(ctx, x - Math.floor(boxW / 2), boxY, 3, boxH, stBase);
   rect(ctx, x + Math.floor(boxW / 2) - 3, boxY, 3, boxH, stSh);
@@ -888,8 +898,8 @@ function drawHiResStoneToro(
     rect(ctx, x - hw, capY + dy, hw * 2, 1, dy < 3 ? stHi : dy > Math.round(6 * s) ? stSh : stBase);
   }
   // Moss & fallen crimson maple leaf perched on lantern roof
-  rect(ctx, x - Math.round(10 * s), capY + Math.round(5 * s), Math.round(5 * s), 2, '#65a34e');
-  if (seed % 2 === 0) {
+  rect(ctx, x - Math.round(10 * s), capY + Math.round(5 * s), Math.round(5 * s), 2, cursed ? '#1e3a3a' : '#65a34e');
+  if (seed % 2 === 0 && !cursed) {
     drawHiResMapleLeaf(ctx, x + Math.round(7 * s), capY + Math.round(5 * s), '#ef4444', '#fca5a5', 1);
   }
   // Hōju finial jewel
@@ -897,14 +907,14 @@ function drawHiResStoneToro(
   rect(ctx, x - 2, capY - 4, 4, 3, stHi);
   px(ctx, x, capY - 6, out);
 
-  // Warm concentric pixel halo
+  // Concentric pixel halo (sinister blood-red flicker when cursed vs warm amber when pure)
   drawPixelGlow(
     ctx,
     x,
     boxY + boxH * 0.5,
-    (skyMode === 'night' ? 46 : skyMode === 'sunset' ? 32 : 20) * s * flicker,
-    '#fbbf24',
-    (skyMode === 'night' ? 0.36 : skyMode === 'sunset' ? 0.24 : 0.14) * flicker,
+    (cursed ? 42 : skyMode === 'night' ? 46 : skyMode === 'sunset' ? 32 : 20) * s * Math.max(0.55, flicker),
+    cursed ? '#ef4444' : '#fbbf24',
+    (cursed ? 0.34 : skyMode === 'night' ? 0.36 : skyMode === 'sunset' ? 0.24 : 0.14) * Math.max(0.5, flicker),
     4
   );
 }
@@ -2372,18 +2382,33 @@ function drawEmaPrayerRack(
   }
 }
 
-/** Landmark 5: Grand Vermilion Torii, Mossy Stone Steps & Stone Lanterns (`lanternParadeGate`) */
+/**
+ * Landmark 5: Grand Torii, Mossy Stone Steps & Stone Lanterns (`lanternParadeGate`)
+ * - Before Clear (!mapleParadeCleared): Darkened weathered crimson-black Torii timber with fluttering
+ *   parchment sealing talismans (`封`), creeping dark indigo-purple spectral mist, 5 eerie bobbing
+ *   pale-blue/emerald foxfire wisps (`鬼火`) & sinister dim blood-red flickering lanterns.
+ * - After Clear (mapleParadeCleared): Gleaming freshly-lacquered vibrant vermilion Torii with shining
+ *   brass-gold caps, clean golden-hemp `shimenawa` + crisp pure-white `shide`, warm joyful golden-amber
+ *   festival lanterns & drifting golden maple motes!
+ */
 function drawLanternParadeToriiGate(
   ctx: CanvasRenderingContext2D,
   t: number,
   skyMode: SkyMode,
-  hovered: boolean
+  hovered: boolean,
+  mapleParadeCleared = false
 ): void {
   const gx = 1144;
   const baseY = 518;
 
   // --- A. Mossy Forested Shrine Hill Slope & Distant Secondary Torii ---
-  const hillCol = skyMode === 'night' ? '#261421' : skyMode === 'sunset' ? '#592d27' : '#633c2e';
+  const hillCol = !mapleParadeCleared
+    ? '#241322'
+    : skyMode === 'night'
+      ? '#261421'
+      : skyMode === 'sunset'
+        ? '#592d27'
+        : '#633c2e';
   const hillTop = shadeHex(hillCol, 0.2);
   for (let py0 = 384; py0 <= baseY; py0 += 2) {
     const frac = (py0 - 384) / (baseY - 384);
@@ -2394,150 +2419,356 @@ function drawLanternParadeToriiGate(
   for (let i = 0; i < 14; i++) {
     const mx = 1044 + Math.floor(hash2d(i, 151) * 210);
     const my = 402 + Math.floor(hash2d(i, 157) * 96);
-    fillPixelEllipse(ctx, mx, my, 10, 4, '#3f632e');
+    fillPixelEllipse(ctx, mx, my, 10, 4, mapleParadeCleared ? '#3f632e' : '#1f362e');
   }
 
-  // Distant smaller red secondary Torii arch further up the mystic path (atmospheric depth!)
-  drawBevelPanel(ctx, gx - 32, 344, 8, 62, '#991b1b', '#2b090b', 1);
-  drawBevelPanel(ctx, gx + 24, 344, 8, 62, '#991b1b', '#2b090b', 1);
-  drawBevelPanel(ctx, gx - 44, 336, 88, 9, '#b91c1c', '#2b090b', 1);
-  drawBevelPanel(ctx, gx - 38, 352, 76, 6, '#991b1b', '#2b090b', 1);
+  // Distant smaller secondary Torii arch further up the mystic path (atmospheric depth!)
+  const secBase = mapleParadeCleared ? '#dc2626' : '#4a1118';
+  const secBeam = mapleParadeCleared ? '#ef4444' : '#58151c';
+  const secOut = mapleParadeCleared ? '#2b090b' : '#140407';
+  drawBevelPanel(ctx, gx - 32, 344, 8, 62, secBase, secOut, 1);
+  drawBevelPanel(ctx, gx + 24, 344, 8, 62, secBase, secOut, 1);
+  drawBevelPanel(ctx, gx - 44, 336, 88, 9, secBeam, secOut, 1);
+  drawBevelPanel(ctx, gx - 38, 352, 76, 6, secBase, secOut, 1);
 
   // --- B. Mossy Carved Granite Stone Steps Ascending Through the Torii ---
   for (let st = 0; st < 8; st++) {
     const sw = 92 - st * 6;
     const sy = baseY - 8 - st * 12;
-    drawBevelPanel(ctx, gx - Math.floor(sw / 2), sy, sw, 12, '#857d78', '#1c1917', 2);
-    rect(ctx, gx - Math.floor(sw / 2) + 3, sy + 2, sw - 6, 3, '#c7bfb9');
+    drawBevelPanel(
+      ctx,
+      gx - Math.floor(sw / 2),
+      sy,
+      sw,
+      12,
+      mapleParadeCleared ? '#857d78' : '#524b56',
+      '#1c1917',
+      2
+    );
+    rect(
+      ctx,
+      gx - Math.floor(sw / 2) + 3,
+      sy + 2,
+      sw - 6,
+      3,
+      mapleParadeCleared ? '#c7bfb9' : '#78707d'
+    );
     // Moss accents clinging to stone stair corners
+    const mossCol = mapleParadeCleared ? '#4d7c3f' : '#1e3a38';
     if (st % 2 === 0) {
-      rect(ctx, gx - Math.floor(sw / 2) + 2, sy + 8, 8, 3, '#4d7c3f');
+      rect(ctx, gx - Math.floor(sw / 2) + 2, sy + 8, 8, 3, mossCol);
     } else {
-      rect(ctx, gx + Math.floor(sw / 2) - 10, sy + 8, 8, 3, '#4d7c3f');
+      rect(ctx, gx + Math.floor(sw / 2) - 10, sy + 8, 8, 3, mossCol);
     }
   }
 
-  // Enigmatic warm golden-amber lantern mist glowing through the shrine archway!
-  drawPixelGlow(
-    ctx,
-    gx,
-    420,
-    skyMode === 'night' ? 76 : 52,
-    '#fb923c',
-    (skyMode === 'night' ? 0.34 : 0.2) + 0.05 * Math.sin(t * 2.8),
-    4
-  );
+  // Archway interior aura (creeping dark indigo-purple mist & blood-crimson haze when cursed vs warm golden radiance when cleared)
+  if (mapleParadeCleared) {
+    drawPixelGlow(
+      ctx,
+      gx,
+      420,
+      skyMode === 'night' ? 86 : 58,
+      '#fbbf24',
+      (skyMode === 'night' ? 0.38 : 0.22) + 0.05 * Math.sin(t * 2.4),
+      4
+    );
+  } else {
+    drawPixelGlow(
+      ctx,
+      gx,
+      430,
+      88,
+      '#312e81',
+      0.42 + 0.08 * Math.sin(t * 1.9),
+      4
+    );
+    drawPixelGlow(
+      ctx,
+      gx,
+      392,
+      54,
+      '#991b1b',
+      0.24 + 0.08 * Math.sin(t * 4.2),
+      3
+    );
+  }
 
-  // --- C. GRAND LAYERED VERMILION MYŌJIN TORII GATE (hx = 1044..1244, hy = 236..518) ---
+  // --- C. GRAND LAYERED MYŌJIN TORII GATE (hx = 1044..1244, hy = 236..518) ---
+  const toriiBase = mapleParadeCleared ? '#dc2626' : '#58151c';
+  const toriiHi = mapleParadeCleared ? '#f97316' : '#7c1d27';
+  const toriiHi2 = mapleParadeCleared ? '#fca5a5' : '#8c2832';
+  const toriiSh = mapleParadeCleared ? '#991b1b' : '#2c0910';
+  const toriiOut = mapleParadeCleared ? '#2b090b' : '#140306';
+
   // Heavy dark-granite Nemaki pillar bases
-  drawBevelPanel(ctx, gx - 72, baseY - 36, 26, 36, '#292524', '#090707', 2);
-  drawBevelPanel(ctx, gx + 46, baseY - 36, 26, 36, '#292524', '#090707', 2);
-  rect(ctx, gx - 68, baseY - 32, 6, 28, '#57534e');
-  rect(ctx, gx + 50, baseY - 32, 6, 28, '#57534e');
+  drawBevelPanel(ctx, gx - 72, baseY - 36, 26, 36, mapleParadeCleared ? '#292524' : '#18151c', '#090707', 2);
+  drawBevelPanel(ctx, gx + 46, baseY - 36, 26, 36, mapleParadeCleared ? '#292524' : '#18151c', '#090707', 2);
+  rect(ctx, gx - 68, baseY - 32, 6, 28, mapleParadeCleared ? '#57534e' : '#322d3a');
+  rect(ctx, gx + 50, baseY - 32, 6, 28, mapleParadeCleared ? '#57534e' : '#322d3a');
+  // Brass-gold Nemaki collar trim when purified!
+  if (mapleParadeCleared) {
+    rect(ctx, gx - 72, baseY - 38, 26, 4, '#d97706');
+    rect(ctx, gx - 70, baseY - 38, 22, 2, '#fef08a');
+    rect(ctx, gx + 46, baseY - 38, 26, 4, '#d97706');
+    rect(ctx, gx + 48, baseY - 38, 22, 2, '#fef08a');
+  }
 
-  // Tall twin beveled vermilion lacquer pillars (hashira)
-  drawBevelPanel(ctx, gx - 68, 268, 19, 218, '#dc2626', '#2b090b', 2);
-  drawBevelPanel(ctx, gx + 49, 268, 19, 218, '#dc2626', '#2b090b', 2);
+  // Tall twin beveled pillars (hashira)
+  drawBevelPanel(ctx, gx - 68, 268, 19, 218, toriiBase, toriiOut, 2);
+  drawBevelPanel(ctx, gx + 49, 268, 19, 218, toriiBase, toriiOut, 2);
   // Cylindrical lacquer highlight streaks down pillars
-  rect(ctx, gx - 63, 272, 4, 210, '#f87171');
-  rect(ctx, gx - 63, 272, 2, 210, '#fca5a5');
-  rect(ctx, gx + 54, 272, 4, 210, '#f87171');
-  rect(ctx, gx + 54, 272, 2, 210, '#fca5a5');
-  // Black lacquered top collar rings (daiwa)
-  drawBevelPanel(ctx, gx - 70, 272, 23, 8, '#1c1917', '#090707', 1);
-  drawBevelPanel(ctx, gx + 47, 272, 23, 8, '#1c1917', '#090707', 1);
+  rect(ctx, gx - 63, 272, 4, 210, toriiHi);
+  rect(ctx, gx - 63, 272, 2, 210, toriiHi2);
+  rect(ctx, gx + 54, 272, 4, 210, toriiHi);
+  rect(ctx, gx + 54, 272, 2, 210, toriiHi2);
+  // Deep weathered dark-crimson cracks & soot streaks on cursed pillars!
+  if (!mapleParadeCleared) {
+    rect(ctx, gx - 54, 274, 4, 208, toriiSh);
+    rect(ctx, gx + 63, 274, 4, 208, toriiSh);
+    rect(ctx, gx - 65, 344, 13, 3, '#2c0910');
+    rect(ctx, gx - 61, 412, 3, 26, '#1c0509');
+    rect(ctx, gx + 55, 360, 3, 28, '#1c0509');
+    rect(ctx, gx + 52, 434, 12, 3, '#2c0910');
+    // Pasted parchment sealing talisman strips slapped directly onto both cursed pillars!
+    for (const [tx, ty] of [
+      [gx - 66, 378],
+      [gx + 52, 388],
+    ] as const) {
+      rect(ctx, tx - 1, ty - 1, 13, 26, '#291508');
+      rect(ctx, tx, ty, 11, 24, '#efe4c6');
+      rect(ctx, tx + 1, ty + 1, 9, 22, '#f8efd8');
+      // Crimson `封` ink brush glyph on pillar talisman
+      rect(ctx, tx + 3, ty + 4, 5, 2, '#b91c1c');
+      rect(ctx, tx + 4, ty + 6, 3, 9, '#dc2626');
+      rect(ctx, tx + 2, ty + 10, 7, 2, '#b91c1c');
+      rect(ctx, tx + 3, ty + 16, 5, 2, '#991b1b');
+      rect(ctx, tx + 4, ty + 19, 3, 2, '#dc2626');
+    }
+  }
+
+  // Pillar top collar rings (daiwa): gleaming brass-gold caps when purified vs tarnished dark iron when cursed
+  if (mapleParadeCleared) {
+    drawBevelPanel(ctx, gx - 70, 272, 23, 8, '#d97706', '#451a03', 1);
+    rect(ctx, gx - 68, 273, 19, 3, '#fef08a');
+    drawBevelPanel(ctx, gx + 47, 272, 23, 8, '#d97706', '#451a03', 1);
+    rect(ctx, gx + 49, 273, 19, 3, '#fef08a');
+  } else {
+    drawBevelPanel(ctx, gx - 70, 272, 23, 8, '#140f17', '#090707', 1);
+    drawBevelPanel(ctx, gx + 47, 272, 23, 8, '#140f17', '#090707', 1);
+  }
 
   // Lower horizontal Nuki tie-beam with protruding end wedges (kusabi)
-  drawBevelPanel(ctx, gx - 88, 294, 176, 15, '#dc2626', '#2b090b', 2);
-  rect(ctx, gx - 84, 296, 168, 3, '#fca5a5');
-  drawBevelPanel(ctx, gx - 92, 297, 8, 9, '#1c1917', '#090707', 1);
-  drawBevelPanel(ctx, gx + 84, 297, 8, 9, '#1c1917', '#090707', 1);
+  drawBevelPanel(ctx, gx - 88, 294, 176, 15, toriiBase, toriiOut, 2);
+  rect(ctx, gx - 84, 296, 168, 3, toriiHi2);
+  if (!mapleParadeCleared) {
+    rect(ctx, gx - 84, 304, 168, 3, toriiSh);
+  }
+  if (mapleParadeCleared) {
+    // Shining brass-gold beam end-caps!
+    drawBevelPanel(ctx, gx - 93, 296, 10, 11, '#d97706', '#451a03', 1);
+    rect(ctx, gx - 91, 297, 6, 3, '#fef08a');
+    drawBevelPanel(ctx, gx + 83, 296, 10, 11, '#d97706', '#451a03', 1);
+    rect(ctx, gx + 85, 297, 6, 3, '#fef08a');
+  } else {
+    drawBevelPanel(ctx, gx - 92, 297, 8, 9, '#1c1518', '#090707', 1);
+    drawBevelPanel(ctx, gx + 84, 297, 8, 9, '#1c1518', '#090707', 1);
+  }
 
-  // Center ornate gold-trimmed Shrine Tablet (Gakuzuka)
+  // Center Shrine Tablet (Gakuzuka)
   drawBevelPanel(ctx, gx - 16, 270, 32, 39, '#1c1917', '#090707', 2);
-  rect(ctx, gx - 13, 273, 26, 33, '#d97706');
-  rect(ctx, gx - 11, 275, 22, 29, '#1f1618');
-  // Golden calligraphy vertical strokes
-  rect(ctx, gx - 3, 279, 6, 4, '#fde047');
-  rect(ctx, gx - 1, 283, 2, 16, '#facc15');
-  rect(ctx, gx - 5, 287, 10, 2, '#fde047');
-  rect(ctx, gx - 4, 293, 8, 2, '#fde047');
-  rect(ctx, gx - 6, 299, 12, 2, '#facc15');
+  rect(ctx, gx - 13, 273, 26, 33, mapleParadeCleared ? '#eab308' : '#4a1118');
+  rect(ctx, gx - 11, 275, 22, 29, mapleParadeCleared ? '#1f1618' : '#14070b');
+  if (mapleParadeCleared) {
+    // Gleaming golden shrine calligraphy strokes
+    rect(ctx, gx - 3, 279, 6, 4, '#fef08a');
+    rect(ctx, gx - 1, 283, 2, 16, '#facc15');
+    rect(ctx, gx - 5, 287, 10, 2, '#fef08a');
+    rect(ctx, gx - 4, 293, 8, 2, '#fef08a');
+    rect(ctx, gx - 6, 299, 12, 2, '#facc15');
+  } else {
+    // Eerie crimson sealed calligraphy strokes
+    rect(ctx, gx - 3, 279, 6, 4, '#f87171');
+    rect(ctx, gx - 1, 283, 2, 16, '#dc2626');
+    rect(ctx, gx - 5, 287, 10, 2, '#ef4444');
+    rect(ctx, gx - 4, 293, 8, 2, '#ef4444');
+    rect(ctx, gx - 6, 299, 12, 2, '#b91c1c');
+  }
 
-  // Sweeping Curved Upturned Upper Kasagi Crossbeam with Dark Tiled Cap!
+  // Sweeping Curved Upturned Upper Kasagi Crossbeam with Cap!
   const kHalfW = 104;
   for (let dx = -kHalfW; dx <= kHalfW; dx += 2) {
     const u = Math.abs(dx) / kHalfW;
-    // Authentic upward Myōjin wing sweep toward tips
     const lift = Math.round(u * u * 18);
     const topY = 258 - lift;
-    // Dark tiled cap (kasagi top)
-    rect(ctx, gx + dx, topY - 2, 2, 12, '#1c1520');
-    rect(ctx, gx + dx, topY, 2, 5, '#3b3042');
-    if (u > 0.78) {
-      rect(ctx, gx + dx, topY, 2, 2, '#6b5b73');
+    // Top cap (kasagi) + shining brass-gold upturned wing caps when purified!
+    if (mapleParadeCleared && u > 0.86) {
+      rect(ctx, gx + dx, topY - 2, 2, 12, '#92400e');
+      rect(ctx, gx + dx, topY, 2, 7, '#facc15');
+      rect(ctx, gx + dx, topY, 2, 3, '#fef9c3');
+    } else {
+      rect(ctx, gx + dx, topY - 2, 2, 12, mapleParadeCleared ? '#1c1520' : '#0d0912');
+      rect(ctx, gx + dx, topY, 2, 5, mapleParadeCleared ? '#3b3042' : '#241a2e');
+      if (u > 0.78) {
+        rect(ctx, gx + dx, topY, 2, 2, mapleParadeCleared ? '#facc15' : '#433552');
+      }
     }
-    // Lower red shimaki beam following exact curve
+    // Lower shimaki beam following exact curve
     const redW = u < 0.94 ? 14 : 10;
-    rect(ctx, gx + dx, topY + 10, 2, redW, '#2b090b');
-    rect(ctx, gx + dx, topY + 11, 2, redW - 3, '#dc2626');
-    rect(ctx, gx + dx, topY + 11, 2, 3, '#f87171');
+    rect(ctx, gx + dx, topY + 10, 2, redW, toriiOut);
+    rect(ctx, gx + dx, topY + 11, 2, redW - 3, toriiBase);
+    rect(ctx, gx + dx, topY + 11, 2, 3, toriiHi);
   }
 
-  // --- D. Braided Golden Shimenawa Sacred Rope + 4 Fluttering White Zigzag Shide ---
+  // --- D. Crossbeam Adornments: Sealing Talismans (`封`) when Cursed vs Golden Shimenawa + White Shide when Cleared ---
   const ropeSpan = 54;
-  for (let dx = -ropeSpan; dx <= ropeSpan; dx += 3) {
-    const u = dx / ropeSpan;
-    const sag = Math.round((1 - u * u) * 18);
-    const thick = Math.max(4, Math.round(9 - Math.abs(u) * 4));
-    const ry = 312 + sag;
-    rect(ctx, gx + dx, ry - 1, 4, thick + 2, '#3b1c08');
-    rect(ctx, gx + dx, ry, 4, thick, '#b45309');
-    // Twisted braided straw highlight weave
-    const twist = (Math.floor((dx + ropeSpan) / 3) % 2) * 2;
-    rect(ctx, gx + dx, ry + twist, 3, 2, '#facc15');
-    px(ctx, gx + dx + 1, ry + twist, '#fef9c3');
+  if (mapleParadeCleared) {
+    // Clean Braided Golden-Hemp Sacred Shimenawa Rope!
+    for (let dx = -ropeSpan; dx <= ropeSpan; dx += 3) {
+      const u = dx / ropeSpan;
+      const sag = Math.round((1 - u * u) * 18);
+      const thick = Math.max(4, Math.round(9 - Math.abs(u) * 4));
+      const ry = 312 + sag;
+      rect(ctx, gx + dx, ry - 1, 4, thick + 2, '#5c2d08');
+      rect(ctx, gx + dx, ry, 4, thick, '#ca8a04');
+      const twist = (Math.floor((dx + ropeSpan) / 3) % 2) * 2;
+      rect(ctx, gx + dx, ry + twist, 3, 2, '#fde047');
+      px(ctx, gx + dx + 1, ry + twist, '#fef9c3');
+    }
+    // 4 Fluttering Crisp Pure-White Zigzag Shide Paper Streamers!
+    for (let s = 0; s < 4; s++) {
+      const sx = gx - 30 + s * 20;
+      const sy = 324 + (s === 1 || s === 2 ? 6 : 0);
+      const sw = Math.round(Math.sin(t * 3.8 + s * 1.1) * 2.5);
+      rect(ctx, sx - 1 + Math.round(sw * 0.3), sy, 7, 7, '#94a3b8');
+      rect(ctx, sx + Math.round(sw * 0.3), sy, 5, 6, '#ffffff');
+      rect(ctx, sx + 2 + Math.round(sw * 0.7), sy + 6, 7, 7, '#94a3b8');
+      rect(ctx, sx + 3 + Math.round(sw * 0.7), sy + 6, 5, 6, '#ffffff');
+      rect(ctx, sx + sw, sy + 12, 7, 7, '#94a3b8');
+      rect(ctx, sx + 1 + sw, sy + 12, 5, 6, '#f8fafc');
+    }
+  } else {
+    // Frayed weathered dark cord strung under cursed crossbeam
+    for (let dx = -ropeSpan; dx <= ropeSpan; dx += 3) {
+      const u = dx / ropeSpan;
+      const sag = Math.round((1 - u * u) * 15);
+      const ry = 310 + sag;
+      rect(ctx, gx + dx, ry, 4, 4, '#241815');
+      rect(ctx, gx + dx, ry + 1, 3, 2, '#4a3730');
+    }
+    // 5 Fluttering Pale Parchment Sealing Talismans (`封`) Hanging Under the Crossbeam!
+    for (let s = 0; s < 5; s++) {
+      const tx = gx - 42 + s * 20;
+      const u = (tx - gx) / ropeSpan;
+      const ty = 313 + Math.round((1 - u * u) * 15);
+      const flutter = Math.round(Math.sin(t * 4.6 + s * 1.25) * 3.2);
+      // Hanging cord knot
+      rect(ctx, tx + 3, ty - 2, 2, 4, '#291508');
+      // Fluttering two-segment parchment paper strip
+      const topX = tx + Math.round(flutter * 0.35);
+      const botX = tx + flutter;
+      rect(ctx, topX - 1, ty + 1, 10, 14, '#362115');
+      rect(ctx, topX, ty + 2, 8, 12, '#efe3c2');
+      rect(ctx, botX - 1, ty + 14, 10, 13, '#362115');
+      rect(ctx, botX, ty + 14, 8, 11, '#e5d3a8');
+      // Crimson `封` talisman seal stamp & brush strokes
+      rect(ctx, topX + 2, ty + 4, 4, 2, '#b91c1c');
+      rect(ctx, topX + 3, ty + 6, 2, 7, '#dc2626');
+      rect(ctx, topX + 1, ty + 9, 6, 2, '#dc2626');
+      rect(ctx, botX + 2, ty + 16, 4, 2, '#b91c1c');
+      rect(ctx, botX + 3, ty + 19, 2, 4, '#991b1b');
+    }
   }
 
-  // 4 Fluttering Crisp White Zigzag Shide Paper Streamers!
-  for (let s = 0; s < 4; s++) {
-    const sx = gx - 30 + s * 20;
-    const sy = 324 + (s === 1 || s === 2 ? 6 : 0);
-    const sw = Math.round(Math.sin(t * 3.8 + s * 1.1) * 2.5);
-    rect(ctx, sx - 1 + Math.round(sw * 0.3), sy, 7, 7, '#64748b');
-    rect(ctx, sx + Math.round(sw * 0.3), sy, 5, 6, '#ffffff');
-    rect(ctx, sx + 2 + Math.round(sw * 0.7), sy + 6, 7, 7, '#64748b');
-    rect(ctx, sx + 3 + Math.round(sw * 0.7), sy + 6, 5, 6, '#f8fafc');
-    rect(ctx, sx + sw, sy + 12, 7, 7, '#64748b');
-    rect(ctx, sx + 1 + sw, sy + 12, 5, 6, '#e2e8f0');
-  }
-
-  // --- E. Twin Carved Stone Tōrō Lanterns & Swaying Crimson Torii Chōchin Lanterns ---
-  drawHiResStoneToro(ctx, gx - 88, baseY - 2, 0.92, t, skyMode, 21);
-  drawHiResStoneToro(ctx, gx + 88, baseY - 2, 0.92, t, skyMode, 37);
+  // --- E. Twin Carved Stone Tōrō Lanterns & Swaying Torii Chōchin Lanterns ---
+  drawHiResStoneToro(ctx, gx - 88, baseY - 2, 0.92, t, skyMode, 21, !mapleParadeCleared);
+  drawHiResStoneToro(ctx, gx + 88, baseY - 2, 0.92, t, skyMode, 37, !mapleParadeCleared);
 
   for (const side of [-1, 1]) {
     const ax = gx + side * 74;
     const sw = Math.round(Math.sin(t * 2.5 + side) * 2.6);
     rect(ctx, ax - 1, 309, 2, 14, '#1f1621');
-    drawHiResChochinLantern(ctx, ax + sw, 323, 15, 20, '#ef4444', '#fef08a', skyMode, '#ef4444', true);
+    if (mapleParadeCleared) {
+      // Warm joyful golden-amber festival lanterns!
+      drawHiResChochinLantern(ctx, ax + sw, 323, 15, 20, '#ea580c', '#fef08a', skyMode, '#fbbf24', true);
+    } else {
+      // Sinister dim blood-red flickering lanterns!
+      const redFlick = Math.sin(t * 10.5 + side * 2.1) > -0.45;
+      drawHiResChochinLantern(
+        ctx,
+        ax + sw,
+        323,
+        15,
+        20,
+        '#7f1d1d',
+        redFlick ? '#ef4444' : '#991b1b',
+        skyMode,
+        '#ef4444',
+        true
+      );
+    }
   }
 
-  // --- F. Mysterious Golden Fireflies Dancing Around the Grand Torii Steps! ---
-  for (let f = 0; f < 11; f++) {
-    const ang = t * (0.75 + (f % 3) * 0.25) + f * 1.1;
-    const fx = Math.round(gx + Math.cos(ang) * (38 + (f % 4) * 18));
-    const fy = Math.round(372 + Math.sin(ang * 1.3 + f) * 56);
-    const pulse = 0.28 + 0.72 * Math.abs(Math.sin(t * 3.8 + f * 2.1));
-    drawPixelGlow(ctx, fx, fy, 10, '#fde047', 0.42 * pulse, 2);
-    ctx.save();
-    ctx.globalAlpha = pulse;
-    rect(ctx, fx - 1, fy - 1, 3, 3, '#fef9c3');
-    ctx.restore();
+  // --- F. Before Clear: Creeping Dark Indigo-Purple Spectral Mist + 5 Eerie Foxfire Wisps (`鬼火`) ---
+  //        After Clear: Drifting Golden Maple Motes & Joyful Golden Sparkles (ZERO mist, ZERO wisps!)
+  if (!mapleParadeCleared) {
+    // Creeping dark indigo-purple spectral mist pooling beneath the torii arch & steps
+    for (let m = 0; m < 10; m++) {
+      const drift = Math.sin(t * (0.65 + (m % 3) * 0.22) + m * 1.35) * 18;
+      const mx = gx - 96 + m * 22 + drift;
+      const my = baseY - 8 - (m % 3) * 11;
+      const rx = 28 + (m % 4) * 10;
+      const ry = 8 + (m % 2) * 4;
+      ctx.save();
+      ctx.globalAlpha = m % 2 === 0 ? 0.36 : 0.28;
+      fillPixelEllipse(ctx, mx, my, rx, ry, m % 3 === 0 ? '#312e81' : m % 3 === 1 ? '#1e1b4b' : '#4c1d95');
+      ctx.restore();
+    }
+
+    // 5 Eerie Bobbing Pale-Blue / Emerald Foxfire Wisps (`鬼火`) hovering around Torii pillars & stone tōrō!
+    const wisps: readonly { ox: number; oy: number; phase: number; emerald: boolean }[] = [
+      { ox: gx - 88, oy: 438, phase: 0.2, emerald: true },
+      { ox: gx - 54, oy: 368, phase: 1.5, emerald: false },
+      { ox: gx + 4, oy: 394, phase: 2.8, emerald: true },
+      { ox: gx + 58, oy: 356, phase: 4.1, emerald: false },
+      { ox: gx + 92, oy: 444, phase: 5.3, emerald: true },
+    ];
+    for (const w of wisps) {
+      const wx = Math.round(w.ox + Math.sin(t * 1.45 + w.phase) * 10);
+      const wy = Math.round(w.oy + Math.cos(t * 2.2 + w.phase) * 9);
+      const pulse = 0.65 + 0.35 * Math.sin(t * 5.2 + w.phase * 2);
+      const outerCol = w.emerald ? '#34d399' : '#38bdf8';
+      const midCol = w.emerald ? '#a7f3d0' : '#bae6fd';
+      drawPixelGlow(ctx, wx, wy, Math.round(20 * pulse), outerCol, 0.42 * pulse, 3);
+      // Tapered floating ghost-flame droplet silhouette (pixel-crisp!)
+      const tipSway = Math.round(Math.sin(t * 7.5 + w.phase) * 1.8);
+      fillPixelEllipse(ctx, wx, wy, 5, 6, outerCol);
+      fillPixelEllipse(ctx, wx, wy, 3, 4, midCol);
+      rect(ctx, wx - 1 + tipSway, wy - 9, 3, 4, outerCol);
+      rect(ctx, wx + tipSway, wy - 12, 2, 3, midCol);
+      rect(ctx, wx - 1, wy - 1, 2, 3, '#ecfeff');
+    }
+  } else {
+    // Drifting golden maple motes & joyful shrine sparkles around the purified Grand Torii!
+    for (let f = 0; f < 12; f++) {
+      const ang = t * (0.75 + (f % 3) * 0.25) + f * 1.05;
+      const fx = Math.round(gx + Math.cos(ang) * (38 + (f % 4) * 18));
+      const fy = Math.round(372 + Math.sin(ang * 1.3 + f) * 56);
+      const pulse = 0.35 + 0.65 * Math.abs(Math.sin(t * 3.8 + f * 2.1));
+      if (f % 3 === 0) {
+        drawHiResMapleLeaf(ctx, fx, fy, '#f59e0b', '#fef08a', 1, Math.sin(t * 3 + f));
+      } else {
+        drawPixelGlow(ctx, fx, fy, 11, '#fde047', 0.44 * pulse, 2);
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        rect(ctx, fx - 1, fy - 1, 3, 3, '#fef9c3');
+        ctx.restore();
+      }
+    }
   }
 
   if (hovered) {
-    drawPixelGlow(ctx, gx, 374, 110, '#ef4444', 0.22, 3);
+    drawPixelGlow(ctx, gx, 374, 112, mapleParadeCleared ? '#fbbf24' : '#ef4444', 0.24, 3);
   }
 }
 
@@ -3517,6 +3748,7 @@ export interface RenderMapleSceneParams {
   skyMode: SkyMode;
   hoveredId: string | null;
   emaWishElapsedSec: number | null;
+  mapleParadeCleared?: boolean;
 }
 
 export function renderMapleTownScene(
@@ -3524,6 +3756,7 @@ export function renderMapleTownScene(
   params: RenderMapleSceneParams
 ): void {
   const { timeMs, skyMode, hoveredId, emaWishElapsedSec } = params;
+  const mapleParadeCleared = Boolean(params.mapleParadeCleared);
   const t = timeMs / 1000;
 
   beginHiRes(ctx);
@@ -3560,7 +3793,7 @@ export function renderMapleTownScene(
   drawTaiyakiMatchaStall(ctx, t, skyMode, hoveredId === 'taiyakiStall');
   drawUmbrellaArtisanStall(ctx, t, skyMode, hoveredId === 'umbrellaStall');
   drawEmaPrayerRack(ctx, t, skyMode, hoveredId === 'emaRack', emaWishElapsedSec);
-  drawLanternParadeToriiGate(ctx, t, skyMode, hoveredId === 'lanternParadeGate');
+  drawLanternParadeToriiGate(ctx, t, skyMode, hoveredId === 'lanternParadeGate', mapleParadeCleared);
 
   // 7. Overhead Swaying Crimson Paper Lantern Garlands
   drawLanternGarlands(ctx, t, skyMode);
@@ -3603,7 +3836,24 @@ export function renderMapleTownScene(
     { x: 62, y: 212, radius: 54, rgb: '255, 184, 96', intensity: 0.24 * poolScale, aspect: 0.74, flicker: 0.04, seed: 505 },
     { x: 400, y: 232, radius: 50, rgb: '255, 174, 88', intensity: 0.25 * poolScale, aspect: 0.76, flicker: 0.05, seed: 506 },
     { x: 476, y: 222, radius: 48, rgb: '255, 198, 108', intensity: 0.24 * poolScale, aspect: 0.76, flicker: 0.04, seed: 507 },
-    { x: 570, y: 196, radius: 68, rgb: '255, 128, 72', intensity: 0.32 * poolScale, aspect: 0.78, flicker: 0.07, seed: 508 },
+    // Grand Torii lantern pool: sinister blood-red flicker when cursed vs warm joyful golden-amber when purified!
+    mapleParadeCleared
+      ? { x: 570, y: 196, radius: 74, rgb: '255, 202, 110', intensity: 0.36 * Math.max(0.35, poolScale), aspect: 0.78, flicker: 0.06, seed: 508 }
+      : { x: 570, y: 196, radius: 68, rgb: '239, 68, 68', intensity: 0.34 * Math.max(0.45, poolScale), aspect: 0.78, flicker: 0.16, seed: 508 },
+    ...(!mapleParadeCleared
+      ? [
+          {
+            x: 572,
+            y: 244,
+            radius: 54,
+            rgb: '72, 224, 186',
+            intensity: 0.16 * Math.max(0.42, poolScale),
+            aspect: 0.42,
+            flicker: 0.14,
+            seed: 520,
+          },
+        ]
+      : []),
     // Carved stone tōrō lanterns along flagstone street (1280x720 ÷ 2)
     { x: 124, y: 258, radius: 38, rgb: '255, 194, 102', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 509 },
     { x: 263, y: 284, radius: 40, rgb: '255, 188, 96', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 510 },

@@ -1,0 +1,383 @@
+/**
+ * pixelfxEngine.ts — High-Performance Procedural Pixel Art VFX Engine
+ * Powered by `patch-gg/pixelfx` (MIT License) with pooled offscreen blitting for
+ * zero-blur, crisp integer-scaled Canvas 2D rendering across Desktop, Mobile & Offline Android APK.
+ */
+
+import {
+  PAL,
+  clearFrame,
+  composite,
+  createFrame,
+  createFx,
+  type PixelFxFrame,
+  type PixelFxInstance,
+  type PixelFxModule,
+} from './pixelfx/core/index.js';
+
+// Melee
+import * as fxSwordSlash from './pixelfx/fx/melee/sword-slash.js';
+import * as fxDoubleSlash from './pixelfx/fx/melee/double-slash.js';
+import * as fxClawSwipe from './pixelfx/fx/melee/claw-swipe.js';
+import * as fxHeavyCleave from './pixelfx/fx/melee/heavy-cleave.js';
+import * as fxScytheReap from './pixelfx/fx/melee/scythe-reap.js';
+import * as fxSpinSlash from './pixelfx/fx/melee/spin-slash.js';
+
+// Impacts
+import * as fxHitSpark from './pixelfx/fx/impacts/hit-spark.js';
+import * as fxCritHit from './pixelfx/fx/impacts/crit-hit.js';
+import * as fxBluntHit from './pixelfx/fx/impacts/blunt-hit.js';
+import * as fxShieldBlock from './pixelfx/fx/impacts/shield-block.js';
+import * as fxParry from './pixelfx/fx/impacts/parry.js';
+
+// Elemental, Fire, Explosions, Ice, Lightning, Arcane
+import * as fxFireRing from './pixelfx/fx/fire/fire-ring.js';
+import * as fxSmallExplosion from './pixelfx/fx/explosions/small-explosion.js';
+import * as fxPlasmaExplosion from './pixelfx/fx/explosions/plasma-explosion.js';
+import * as fxFireworkBurst from './pixelfx/fx/explosions/firework-burst.js';
+import * as fxFrostNova from './pixelfx/fx/ice/frost-nova.js';
+import * as fxZapHit from './pixelfx/fx/lightning/zap-hit.js';
+import * as fxThunderclap from './pixelfx/fx/lightning/thunderclap.js';
+import * as fxManaBurst from './pixelfx/fx/arcane/mana-burst.js';
+
+// Shadow, Sci-Fi, Horror, Spawn
+import * as fxDarkExplosion from './pixelfx/fx/shadow/dark-explosion.js';
+import * as fxGraspingHands from './pixelfx/fx/shadow/grasping-hands.js';
+import * as fxCurse from './pixelfx/fx/shadow/curse.js';
+import * as fxEmpBlast from './pixelfx/fx/scifi/emp-blast.js';
+import * as fxPoof from './pixelfx/fx/spawn/poof.js';
+
+// Holy, Healing, Pickups & Purification
+import * as fxHolyPillar from './pixelfx/fx/holy/holy-pillar.js';
+import * as fxHeal from './pixelfx/fx/holy/heal.js';
+import * as fxHealAoe from './pixelfx/fx/holy/heal-aoe.js';
+import * as fxCollectBurst from './pixelfx/fx/pickups/collect-burst.js';
+
+export type PixelFxId =
+  | 'sword_slash'
+  | 'double_slash'
+  | 'claw_swipe'
+  | 'heavy_cleave'
+  | 'scythe_reap'
+  | 'spin_slash'
+  | 'hit_spark'
+  | 'crit_hit'
+  | 'blunt_hit'
+  | 'shield_block'
+  | 'parry'
+  | 'fire_ring'
+  | 'small_explosion'
+  | 'plasma_explosion'
+  | 'firework_burst'
+  | 'frost_nova'
+  | 'zap_hit'
+  | 'thunderclap'
+  | 'mana_burst'
+  | 'dark_explosion'
+  | 'grasping_hands'
+  | 'curse'
+  | 'emp_blast'
+  | 'poof'
+  | 'holy_pillar'
+  | 'heal'
+  | 'heal_aoe'
+  | 'collect_burst';
+
+export type PixelFxPaletteName =
+  | 'fire'
+  | 'ember'
+  | 'lava'
+  | 'smoke'
+  | 'ice'
+  | 'water'
+  | 'electric'
+  | 'volt'
+  | 'poison'
+  | 'holy'
+  | 'heal'
+  | 'arcane'
+  | 'shadow'
+  | 'blood'
+  | 'gold'
+  | 'leaf'
+  | 'metal'
+  | 'neon'
+  | 'cyber';
+
+const FX_REGISTRY: Record<PixelFxId, PixelFxModule> = {
+  sword_slash: fxSwordSlash as PixelFxModule,
+  double_slash: fxDoubleSlash as PixelFxModule,
+  claw_swipe: fxClawSwipe as PixelFxModule,
+  heavy_cleave: fxHeavyCleave as PixelFxModule,
+  scythe_reap: fxScytheReap as PixelFxModule,
+  spin_slash: fxSpinSlash as PixelFxModule,
+  hit_spark: fxHitSpark as PixelFxModule,
+  crit_hit: fxCritHit as PixelFxModule,
+  blunt_hit: fxBluntHit as PixelFxModule,
+  shield_block: fxShieldBlock as PixelFxModule,
+  parry: fxParry as PixelFxModule,
+  fire_ring: fxFireRing as PixelFxModule,
+  small_explosion: fxSmallExplosion as PixelFxModule,
+  plasma_explosion: fxPlasmaExplosion as PixelFxModule,
+  firework_burst: fxFireworkBurst as PixelFxModule,
+  frost_nova: fxFrostNova as PixelFxModule,
+  zap_hit: fxZapHit as PixelFxModule,
+  thunderclap: fxThunderclap as PixelFxModule,
+  mana_burst: fxManaBurst as PixelFxModule,
+  dark_explosion: fxDarkExplosion as PixelFxModule,
+  grasping_hands: fxGraspingHands as PixelFxModule,
+  curse: fxCurse as PixelFxModule,
+  emp_blast: fxEmpBlast as PixelFxModule,
+  poof: fxPoof as PixelFxModule,
+  holy_pillar: fxHolyPillar as PixelFxModule,
+  heal: fxHeal as PixelFxModule,
+  heal_aoe: fxHealAoe as PixelFxModule,
+  collect_burst: fxCollectBurst as PixelFxModule,
+};
+
+export interface PixelFxSpawnOptions {
+  /** Scale multiplier when blitting to destination canvas (default 1.0) */
+  scale?: number;
+  /** Mirror horizontally (default false) */
+  flip?: boolean;
+  /** Rotation in radians applied when blitting to destination canvas (default 0) */
+  rotateRad?: number;
+  /** Playback speed multiplier (default 1.0) */
+  speed?: number;
+  /** Named built-in color ramp or custom hex color ramp */
+  palette?: PixelFxPaletteName | readonly string[];
+  /** Additive glow intensity multiplier (default 0.95) */
+  light?: number;
+  /** Global draw alpha (default 1.0) */
+  alpha?: number;
+  /** Deterministic PRNG seed */
+  seed?: number;
+  /** Extra options forwarded directly to the pixelfx effect module */
+  extra?: Record<string, unknown>;
+}
+
+interface PooledBuffer {
+  w: number;
+  h: number;
+  frame: PixelFxFrame;
+  imgData: ImageData;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+}
+
+interface ActivePixelFx {
+  id: PixelFxId;
+  instance: PixelFxInstance;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  originX: number;
+  originY: number;
+  scale: number;
+  flip: boolean;
+  rotateRad: number;
+  speed: number;
+  alpha: number;
+  lightK: number;
+  maxAge: number;
+  age: number;
+}
+
+let seedCounter = 1;
+
+/**
+ * Reusable pooled PixelFx manager for any 2D Canvas game or UI overlay.
+ * Renders each active procedural pixel-art VFX into a tight reused offscreen buffer
+ * (`imageSmoothingEnabled = false`) so dozens of effects run smoothly at 60fps.
+ */
+export class PixelFxManager {
+  private active: ActivePixelFx[] = [];
+  private bufferPool: Map<string, PooledBuffer> = new Map();
+  private readonly maxActive: number;
+
+  constructor(maxActive = 12) {
+    this.maxActive = Math.max(4, maxActive);
+  }
+
+  private getBuffer(w: number, h: number): PooledBuffer | null {
+    if (typeof document === 'undefined') return null;
+    const key = `${w}x${h}`;
+    const cached = this.bufferPool.get(key);
+    if (cached) return cached;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+
+    const buf: PooledBuffer = {
+      w,
+      h,
+      frame: createFrame(w, h, 0, 0),
+      imgData: ctx.createImageData(w, h),
+      canvas,
+      ctx,
+    };
+    // Cap pool map to 16 distinct sizes to keep memory tightly bounded
+    if (this.bufferPool.size >= 16) {
+      const oldestKey = this.bufferPool.keys().next().value;
+      if (oldestKey) this.bufferPool.delete(oldestKey);
+    }
+    this.bufferPool.set(key, buf);
+    return buf;
+  }
+
+  /**
+   * Spawn a procedural pixel-art VFX at (x, y).
+   * Coordinates can be world-space (drawn via `render(ctx, camX, camY, zoom)`)
+   * or direct canvas coordinates (drawn via `render(ctx)`).
+   */
+  spawn(id: PixelFxId, x: number, y: number, opts: PixelFxSpawnOptions = {}): void {
+    const mod = FX_REGISTRY[id];
+    if (!mod) return;
+
+    const [rawW, rawH] = mod.meta?.size ?? [128, 128];
+    const [rawOx, rawOy] = mod.meta?.origin ?? [Math.round(rawW * 0.5), Math.round(rawH * 0.5)];
+    // Cap oversized frames softly if ever needed, while keeping original aspect crisp
+    const w = Math.max(32, Math.min(320, Math.round(rawW)));
+    const h = Math.max(32, Math.min(280, Math.round(rawH)));
+    const originX = Math.min(w - 1, Math.max(0, Math.round(rawOx)));
+    const originY = Math.min(h - 1, Math.max(0, Math.round(rawOy)));
+
+    const fxOpts: Record<string, unknown> = {
+      ...(opts.extra ?? {}),
+      x: originX,
+      y: originY,
+      flip: Boolean(opts.flip),
+      light: opts.light ?? 0.95,
+      seed: opts.seed ?? ((seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0) % 99991) + 1,
+    };
+
+    if (opts.palette) {
+      const ramp = typeof opts.palette === 'string' ? PAL[opts.palette] : opts.palette;
+      if (ramp && ramp.length > 0) {
+        fxOpts.palette = [...ramp];
+      }
+    }
+
+    try {
+      const instance = createFx(mod, fxOpts);
+      // Pre-step 1 tiny tick so frame 0 immediately has visible impact punch
+      instance.update(0.016);
+
+      if (this.active.length >= this.maxActive) {
+        this.active.shift();
+      }
+      this.active.push({
+        id,
+        instance,
+        x,
+        y,
+        w,
+        h,
+        originX,
+        originY,
+        scale: opts.scale ?? 1,
+        flip: Boolean(opts.flip),
+        rotateRad: opts.rotateRad ?? 0,
+        speed: Math.max(0.35, opts.speed ?? 1.15),
+        alpha: opts.alpha ?? 1,
+        lightK: opts.light ?? 0.95,
+        maxAge: Math.max(0.45, Math.min(4.2, (mod.meta?.duration ?? 1.4) + 0.15)),
+        age: 0,
+      });
+    } catch {
+      // Fail-safe: never crash game loop if an option mismatch occurs
+    }
+  }
+
+  /** Advance all active effects by `dt` seconds. */
+  update(dt: number): void {
+    if (this.active.length === 0) return;
+    const clampedDt = Math.min(0.05, Math.max(0, dt));
+    for (let i = this.active.length - 1; i >= 0; i--) {
+      const item = this.active[i];
+      const step = clampedDt * item.speed;
+      item.age += step;
+      try {
+        item.instance.update(step);
+      } catch {
+        this.active.splice(i, 1);
+        continue;
+      }
+      if (item.instance.done() || item.age >= item.maxAge) {
+        this.active.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Render all active effects onto `ctx`.
+   * Pass `camX = 0, camY = 0, zoom = 1` for screen/logical-canvas space,
+   * or camera offsets for scrolling world canvases.
+   */
+  render(
+    ctx: CanvasRenderingContext2D,
+    camX = 0,
+    camY = 0,
+    zoom = 1
+  ): void {
+    if (this.active.length === 0) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    for (const item of this.active) {
+      const buf = this.getBuffer(item.w, item.h);
+      if (!buf) continue;
+
+      clearFrame(buf.frame);
+      try {
+        item.instance.draw(buf.frame);
+      } catch {
+        continue;
+      }
+      composite(buf.frame, buf.imgData.data, null, item.lightK);
+      buf.ctx.putImageData(buf.imgData, 0, 0);
+
+      const sx = (item.x - camX) * zoom;
+      const sy = (item.y - camY) * zoom;
+      const effScale = item.scale * zoom;
+      const drawW = item.w * effScale;
+      const drawH = item.h * effScale;
+      const pivotX = item.flip ? item.w - item.originX : item.originX;
+      const pivotY = item.originY;
+
+      ctx.save();
+      if (item.alpha < 0.999) {
+        ctx.globalAlpha = item.alpha;
+      }
+      ctx.translate(Math.round(sx), Math.round(sy));
+      if (item.rotateRad !== 0) {
+        ctx.rotate(item.rotateRad);
+      }
+      ctx.drawImage(
+        buf.canvas,
+        Math.round(-pivotX * effScale),
+        Math.round(-pivotY * effScale),
+        Math.round(drawW),
+        Math.round(drawH)
+      );
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  get count(): number {
+    return this.active.length;
+  }
+
+  clear(): void {
+    this.active = [];
+  }
+}
+
+export { PAL as PIXELFX_PALETTES };

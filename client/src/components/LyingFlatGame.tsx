@@ -77,6 +77,7 @@ import {
 } from '../lib/lyingFlatMap';
 import { drawLyingFlatWorld, screenToWorld } from '../lib/lyingFlatRenderer';
 import type { HoneyPuddle } from '../lib/lyingFlatFurryVfx';
+import { PixelFxManager } from '../lib/pixelfxEngine';
 import { lyingFlatBgm, type LyingFlatBgmStatus } from '../lib/lyingFlatBgm';
 import {
   DungeonTouchControls,
@@ -474,6 +475,7 @@ export function LyingFlatGame({
       hotkeyToastTimerRef.current = null;
     }
     lyingFlatBgm.stop(0.18);
+    pixelFxRef.current.clear();
     onExitToWorld(returnZone);
   };
   const handleExitRef = useRef(handleExitToCabin);
@@ -482,6 +484,131 @@ export function LyingFlatGame({
   const simRef = useRef<SimState>(
     createFreshSimulation(character, shop, 'classic', 'lobby', 'classic_dorm')
   );
+  const pixelFxRef = useRef<PixelFxManager>(new PixelFxManager(12));
+  const fxThrottleRef = useRef({
+    turretHit: 0,
+    frostNova: 0,
+    clawSwipe: 0,
+    shieldBlock: 0,
+    doorRegen: 0,
+    fountainHeal: 0,
+  });
+
+  const resetPixelFx = () => {
+    pixelFxRef.current.clear();
+    fxThrottleRef.current = {
+      turretHit: 0,
+      frostNova: 0,
+      clawSwipe: 0,
+      shieldBlock: 0,
+      doorRegen: 0,
+      fountainHeal: 0,
+    };
+  };
+
+  const spawnTurretImpactFx = (pr: LyingFlatProjectile, hitX: number, hitY: number) => {
+    const nowMs = performance.now();
+    const thr = fxThrottleRef.current;
+    if (nowMs - thr.turretHit < 75) return;
+    thr.turretHit = nowMs;
+
+    const flip = pr.vx < 0;
+    const fx = pixelFxRef.current;
+    switch (pr.style) {
+      case 'lightning':
+      case 'laser':
+      case 'ion':
+        fx.spawn('zap_hit', hitX, hitY, {
+          scale: 0.42,
+          flip,
+          palette: pr.style === 'laser' ? 'neon' : 'electric',
+          speed: 1.35,
+        });
+        break;
+      case 'frost':
+        if (nowMs - thr.frostNova >= 280) {
+          thr.frostNova = nowMs;
+          fx.spawn('frost_nova', hitX, hitY + 12, {
+            scale: 0.4,
+            palette: 'ice',
+            speed: 1.5,
+          });
+        } else {
+          fx.spawn('hit_spark', hitX, hitY + 8, {
+            scale: 0.42,
+            flip,
+            palette: 'ice',
+            speed: 1.3,
+          });
+        }
+        break;
+      case 'hydro':
+        fx.spawn('hit_spark', hitX, hitY + 8, {
+          scale: 0.42,
+          flip,
+          palette: 'water',
+          speed: 1.3,
+        });
+        break;
+      case 'honey':
+        fx.spawn('hit_spark', hitX, hitY + 8, {
+          scale: 0.42,
+          flip,
+          palette: 'gold',
+          speed: 1.25,
+        });
+        break;
+      case 'zenith':
+      case 'starPulse':
+      case 'prism':
+        fx.spawn('plasma_explosion', hitX, hitY, {
+          scale: 0.36,
+          palette: pr.style === 'zenith' ? 'gold' : pr.style === 'prism' ? 'neon' : 'arcane',
+          speed: 1.4,
+        });
+        break;
+      case 'flameCone':
+      case 'talisman':
+        fx.spawn('small_explosion', hitX, hitY + 12, {
+          scale: 0.28,
+          palette: pr.style === 'talisman' ? 'blood' : 'fire',
+          speed: 1.85,
+        });
+        break;
+      case 'sonicRing':
+        fx.spawn('hit_spark', hitX, hitY + 8, {
+          scale: 0.48,
+          flip,
+          palette: 'gold',
+          speed: 1.3,
+        });
+        break;
+      case 'sakuraBlade':
+        fx.spawn('hit_spark', hitX, hitY + 8, {
+          scale: 0.44,
+          flip,
+          palette: 'neon',
+          speed: 1.3,
+        });
+        break;
+      case 'bubble':
+        fx.spawn('hit_spark', hitX, hitY + 8, {
+          scale: 0.4,
+          flip,
+          palette: 'water',
+          speed: 1.25,
+        });
+        break;
+      default:
+        fx.spawn('hit_spark', hitX, hitY + 8, {
+          scale: 0.4,
+          flip,
+          palette: 'ember',
+          speed: 1.25,
+        });
+        break;
+    }
+  };
 
   // Free Camera Drag-to-Pan & Two-Finger Pinch-to-Zoom State
   const [isPanningCanvas, setIsPanningCanvas] = useState(false);
@@ -1048,6 +1175,7 @@ export function LyingFlatGame({
     setSelectedMapId(nextMapId);
     selectedMapIdRef.current = nextMapId;
     if (simRef.current.phase === 'lobby') {
+      resetPixelFx();
       simRef.current = createFreshSimulation(
         character,
         shopRef.current,
@@ -1062,6 +1190,7 @@ export function LyingFlatGame({
   const startGame = (chosenMode: LyingFlatMode) => {
     lyingFlatBgm.unlock();
     lyingFlatBgm.setMood('countdown');
+    resetPixelFx();
     setMode(chosenMode);
     setShopOpen(false);
     setCodexOpen(false);
@@ -1138,6 +1267,11 @@ export function LyingFlatGame({
     room.bedLevel = next.level;
     const pos = tileToWorldCenter(room.bedTx, room.bedTy);
     lyingFlatBgm.playDoorUpgrade();
+    pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
+      scale: 0.52,
+      palette: 'gold',
+      speed: 1.25,
+    });
     spawnParticles(pos.x, pos.y, '#fde047', 12, 75, 'spark');
     spawnPopup(pos.x, pos.y - 16, `🛏️ Lv.${next.level} (+${next.goldPerSec}/s)`, '#fde047', 1.1);
     const costLabel = `-${next.costGold} 🪙${next.costPower > 0 ? ` -${next.costPower} ⚡` : ''}`;
@@ -1184,6 +1318,16 @@ export function LyingFlatGame({
     room.doorHp = room.doorMaxHp; // Authentic mechanic: upgrading door restores 100% HP!
     const pos = tileToWorldCenter(room.doorTx, room.doorTy);
     lyingFlatBgm.playDoorUpgrade();
+    pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
+      scale: 0.54,
+      palette: 'gold',
+      speed: 1.25,
+    });
+    pixelFxRef.current.spawn('heal', pos.x, pos.y + 16, {
+      scale: 0.5,
+      palette: 'heal',
+      speed: 1.3,
+    });
     spawnParticles(pos.x, pos.y, '#38bdf8', 14, 80, 'spark');
     spawnPopup(pos.x, pos.y - 14, `🚪 ${next.name} 满血!`, '#7dd3fc', 1.12);
     const costLabel = `-${next.costGold} 🪙${next.costPower > 0 ? ` -${next.costPower} ⚡` : ''}`;
@@ -1201,6 +1345,11 @@ export function LyingFlatGame({
     room.doorHp = Math.min(room.doorMaxHp, room.doorHp + healAmt);
     const pos = tileToWorldCenter(room.doorTx, room.doorTy);
     lyingFlatBgm.playBuild();
+    pixelFxRef.current.spawn('heal', pos.x, pos.y + 16, {
+      scale: 0.6,
+      palette: 'heal',
+      speed: 1.2,
+    });
     spawnParticles(pos.x, pos.y, '#4ade80', 14, 70, 'circle');
     spawnPopup(pos.x, pos.y - 16, `🔧 紧急抢修 +${healAmt}`, '#86efac', 1.1);
     showHotkeyToast(`🔧 紧急抢修成功！铁门 +${healAmt} HP`, 'success', 1900);
@@ -1323,6 +1472,11 @@ export function LyingFlatGame({
     });
     const pos = tileToWorldCenter(tx, ty);
     lyingFlatBgm.playBuild();
+    pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
+      scale: 0.48,
+      palette: 'gold',
+      speed: 1.3,
+    });
     spawnParticles(pos.x, pos.y, '#a5f3fc', 10, 65, 'square');
     spawnPopup(pos.x, pos.y - 12, `✨ 建造 ${label}`, '#bae6fd', 1.0);
     syncHudNow();
@@ -1374,6 +1528,11 @@ export function LyingFlatGame({
     b.level += 1;
     const pos = tileToWorldCenter(b.tx, b.ty);
     lyingFlatBgm.playDoorUpgrade();
+    pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
+      scale: 0.52,
+      palette: 'gold',
+      speed: 1.25,
+    });
     spawnParticles(pos.x, pos.y, '#fde047', 12, 75, 'spark');
     spawnPopup(pos.x, pos.y - 14, `⬆ ${nextLabel}`, '#fde047', 1.05);
     syncHudNow();
@@ -1462,6 +1621,11 @@ export function LyingFlatGame({
       room.shieldActiveMs = Math.max(room.shieldActiveMs, durMs);
       const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
       lyingFlatBgm.playDoorUpgrade();
+      pixelFxRef.current.spawn('shield_block', dPos.x, dPos.y + 14, {
+        scale: 0.56,
+        palette: 'cyber',
+        speed: 1.15,
+      });
       spawnParticles(dPos.x, dPos.y, '#38bdf8', 18, 95, 'ring');
       spawnParticles(dPos.x, dPos.y, '#fef08a', 12, 80, 'spark');
       spawnPopup(dPos.x, dPos.y - 20, '🛡️ 圣盾护门已触发！', '#67e8f9', 1.2);
@@ -1503,6 +1667,40 @@ export function LyingFlatGame({
     saveLyingFlatSave(nextShop);
     if (won) {
       lyingFlatBgm.playVictory();
+      if (sim.mode === 'hunter') {
+        pixelFxRef.current.spawn('dark_explosion', sim.hunter.x, sim.hunter.y + 16, {
+          scale: 0.42,
+          palette: 'blood',
+          speed: 1.15,
+        });
+        pixelFxRef.current.spawn('firework_burst', sim.hunter.x, sim.hunter.y - 16, {
+          scale: 0.5,
+          palette: 'blood',
+          speed: 1.1,
+        });
+      } else {
+        const pRoom = sim.playerRoomId
+          ? sim.rooms.find((r) => r.id === sim.playerRoomId)
+          : null;
+        const vCenter = pRoom
+          ? tileToWorldCenter(pRoom.bedTx, pRoom.bedTy)
+          : { x: sim.camX, y: sim.camY };
+        pixelFxRef.current.spawn('holy_pillar', vCenter.x, vCenter.y + 16, {
+          scale: 0.58,
+          palette: 'holy',
+          speed: 1.05,
+        });
+        pixelFxRef.current.spawn('firework_burst', vCenter.x - 32, vCenter.y - 18, {
+          scale: 0.48,
+          palette: 'gold',
+          speed: 1.05,
+        });
+        pixelFxRef.current.spawn('firework_burst', vCenter.x + 32, vCenter.y - 14, {
+          scale: 0.48,
+          palette: 'neon',
+          speed: 1.12,
+        });
+      }
       onVictoryRef.current?.();
     } else {
       lyingFlatBgm.playDefeat();
@@ -1525,7 +1723,14 @@ export function LyingFlatGame({
       h.atkIntervalMs = ns.atkIntervalMs;
       h.speed = ns.speed;
       h.xpToNext = ns.xpToNext;
-      if (sim.mode !== 'hunter' && h.level >= 3) h.enragedMs = 5200;
+      if (sim.mode !== 'hunter' && h.level >= 3) {
+        h.enragedMs = 5200;
+        pixelFxRef.current.spawn('curse', h.x, h.y + 16, {
+          scale: 0.52,
+          palette: 'shadow',
+          speed: 1.4,
+        });
+      }
       lyingFlatBgm.playGhostRoar();
       spawnParticles(h.x, h.y, '#f43f5e', 12, 95, 'spark');
       spawnParticles(h.x, h.y, '#fb7185', 4, 30, 'ring');
@@ -1542,6 +1747,11 @@ export function LyingFlatGame({
     const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
     const victim = sim.occupants.find((o) => o.id === targetRoom.ownerId);
     lyingFlatBgm.playAlarm();
+    pixelFxRef.current.spawn('dark_explosion', dPos.x, dPos.y + 16, {
+      scale: 0.34,
+      palette: 'shadow',
+      speed: 1.45,
+    });
     spawnParticles(dPos.x, dPos.y, '#ef4444', 22, 115, 'square');
     spawnParticles(dPos.x, dPos.y, '#f43f5e', 3, 28, 'ring');
 
@@ -1652,6 +1862,16 @@ export function LyingFlatGame({
     }
 
     if (h.hp <= 0) {
+      pixelFxRef.current.spawn('holy_pillar', h.x, h.y + 16, {
+        scale: 0.56,
+        palette: 'holy',
+        speed: 1.1,
+      });
+      pixelFxRef.current.spawn('firework_burst', h.x, h.y - 12, {
+        scale: 0.48,
+        palette: 'gold',
+        speed: 1.1,
+      });
       spawnParticles(h.x, h.y, '#f43f5e', 24, 130, 'spark');
       spawnParticles(h.x, h.y, '#fb7185', 4, 35, 'ring');
       if (sim.mode === 'hunter') {
@@ -1710,6 +1930,16 @@ export function LyingFlatGame({
     sim.roomAttackMs[targetRoom.id] = 2400;
 
     if (targetRoom.shieldActiveMs > 0) {
+      const nowMs = performance.now();
+      if (nowMs - fxThrottleRef.current.shieldBlock >= 160) {
+        fxThrottleRef.current.shieldBlock = nowMs;
+        pixelFxRef.current.spawn('shield_block', dPos.x, dPos.y + 14, {
+          scale: 0.5,
+          flip: h.x < dPos.x,
+          palette: 'ice',
+          speed: 1.25,
+        });
+      }
       spawnParticles(dPos.x, dPos.y, '#22d3ee', 8, 70, 'spark');
       spawnParticles(dPos.x, dPos.y, '#67e8f9', 1, 18, 'ring');
       if (targetRoom.id === sim.playerRoomId || sim.mode === 'hunter') {
@@ -1718,6 +1948,16 @@ export function LyingFlatGame({
     } else {
       targetRoom.doorHp = Math.max(0, targetRoom.doorHp - h.atkDamage);
       tryTriggerFirstShield(targetRoom);
+      const nowMs = performance.now();
+      if (nowMs - fxThrottleRef.current.clawSwipe >= 140) {
+        fxThrottleRef.current.clawSwipe = nowMs;
+        pixelFxRef.current.spawn('claw_swipe', dPos.x, dPos.y + 14, {
+          scale: 0.54,
+          flip: dPos.x < h.x,
+          palette: h.enragedMs > 0 ? 'blood' : 'shadow',
+          speed: 1.25,
+        });
+      }
       spawnParticles(dPos.x, dPos.y, '#fb923c', 7, 75, 'spark');
       spawnParticles(dPos.x, dPos.y, '#f43f5e', 1, 16, 'ring');
 
@@ -1794,6 +2034,16 @@ export function LyingFlatGame({
     sim.shakeMs = 170;
     sim.shakeAmp = 4.5;
     lyingFlatBgm.playGhostRoar();
+    pixelFxRef.current.spawn('dark_explosion', h.x, h.y + 16, {
+      scale: 0.36,
+      palette: 'blood',
+      speed: 1.4,
+    });
+    pixelFxRef.current.spawn('curse', h.x, h.y + 16, {
+      scale: 0.56,
+      palette: 'blood',
+      speed: 1.45,
+    });
     spawnParticles(h.x, h.y, '#fb923c', 18, 115, 'spark');
     spawnParticles(h.x, h.y, '#f43f5e', 4, 32, 'ring');
     spawnPopup(h.x, h.y - 24, '🔥 狂暴利爪！+65%攻速 +30%移速', '#fde047', 1.15);
@@ -1811,6 +2061,11 @@ export function LyingFlatGame({
     sim.shakeMs = 210;
     sim.shakeAmp = 5;
     lyingFlatBgm.playGhostRoar();
+    pixelFxRef.current.spawn('emp_blast', h.x, h.y + 12, {
+      scale: 0.65,
+      palette: 'arcane',
+      speed: 1.35,
+    });
     spawnParticles(h.x, h.y, '#c084fc', 18, 120, 'spark');
     spawnParticles(h.x, h.y, '#a855f7', 5, 42, 'ring');
     spawnPopup(h.x, h.y - 24, '⚡ 震慑咆哮！炮台停火 3.2s', '#e879f9', 1.15);
@@ -1837,6 +2092,16 @@ export function LyingFlatGame({
     sim.shakeMs = 150;
     sim.shakeAmp = 4;
     lyingFlatBgm.playDoorUpgrade();
+    pixelFxRef.current.spawn('dark_explosion', oldX, oldY + 14, {
+      scale: 0.28,
+      palette: 'blood',
+      speed: 1.6,
+    });
+    pixelFxRef.current.spawn('heal', fc.x, fc.y + 16, {
+      scale: 0.64,
+      palette: 'blood',
+      speed: 1.2,
+    });
     spawnParticles(fc.x, fc.y, '#f43f5e', 24, 120, 'spark');
     spawnParticles(fc.x, fc.y, '#fda4af', 5, 38, 'ring');
     spawnPopup(fc.x, fc.y - 24, `🩸 血泉归位 +${healAmt} HP`, '#fda4af', 1.15);
@@ -2455,6 +2720,14 @@ export function LyingFlatGame({
             if (sim.grid[hTile.ty]?.[hTile.tx] === 'fountain' && h.hp < h.maxHp) {
               h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.08 * dtSec);
               if (Math.random() < 0.16) spawnParticles(h.x, h.y, '#ef4444', 2, 42, 'circle');
+              if (now - fxThrottleRef.current.fountainHeal >= 1300) {
+                fxThrottleRef.current.fountainHeal = now;
+                pixelFxRef.current.spawn('heal', h.x, h.y + 16, {
+                  scale: 0.52,
+                  palette: 'blood',
+                  speed: 1.25,
+                });
+              }
             }
 
             // Auto-scratch any adjacent closed occupied door when cooldown is ready!
@@ -2649,11 +2922,20 @@ export function LyingFlatGame({
                 if (occ.aiThinkMs <= 0) {
                   occ.aiThinkMs = 1150;
                   const minionDmg = Math.max(8, Math.round(sim.hunter.atkDamage * 0.35));
+                  const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
                   if (targetRoom.shieldActiveMs <= 0) {
                     targetRoom.doorHp = Math.max(0, targetRoom.doorHp - minionDmg);
                     tryTriggerFirstShield(targetRoom);
                     sim.roomAttackMs[targetRoom.id] = 2200;
-                    const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
+                    if (now - fxThrottleRef.current.clawSwipe >= 200) {
+                      fxThrottleRef.current.clawSwipe = now;
+                      pixelFxRef.current.spawn('claw_swipe', dPos.x, dPos.y + 14, {
+                        scale: 0.42,
+                        flip: dPos.x < occ.x,
+                        palette: 'shadow',
+                        speed: 1.3,
+                      });
+                    }
                     spawnParticles(dPos.x, dPos.y, '#c084fc', 5, 55, 'spark');
                     if (targetRoom.id === sim.playerRoomId) {
                       sim.doorUnderAttackMs = 2400;
@@ -2662,6 +2944,14 @@ export function LyingFlatGame({
                     if (targetRoom.doorHp <= 0) {
                       breachRoom(targetRoom);
                     }
+                  } else if (now - fxThrottleRef.current.shieldBlock >= 200) {
+                    fxThrottleRef.current.shieldBlock = now;
+                    pixelFxRef.current.spawn('shield_block', dPos.x, dPos.y + 14, {
+                      scale: 0.44,
+                      flip: occ.x < dPos.x,
+                      palette: 'ice',
+                      speed: 1.3,
+                    });
                   }
                 }
               }
@@ -2769,6 +3059,19 @@ export function LyingFlatGame({
             const totalHealPct = repairPctPerSec + (room.repairBoostMs > 0 ? 0.045 : 0);
             if (totalHealPct > 0) {
               room.doorHp = Math.min(room.doorMaxHp, room.doorHp + room.doorMaxHp * totalHealPct * dtSec);
+              if (
+                room.id === sim.playerRoomId &&
+                now - fxThrottleRef.current.doorRegen >= 1250
+              ) {
+                fxThrottleRef.current.doorRegen = now;
+                const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
+                pixelFxRef.current.spawn('heal', dPos.x, dPos.y + 16, {
+                  scale: 0.46,
+                  palette: 'heal',
+                  speed: 1.3,
+                  alpha: 0.9,
+                });
+              }
             }
           }
 
@@ -2786,6 +3089,11 @@ export function LyingFlatGame({
             room.shieldActiveMs = SPECIAL_BUILDINGS.shield.shieldDurationMs ?? 3200;
             room.shieldCdMs = SPECIAL_BUILDINGS.shield.cooldownMs ?? 35000;
             const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
+            pixelFxRef.current.spawn('shield_block', dPos.x, dPos.y + 14, {
+              scale: 0.54,
+              palette: 'cyber',
+              speed: 1.15,
+            });
             spawnParticles(dPos.x, dPos.y, '#22d3ee', 16, 85, 'ring');
             if (room.id === sim.playerRoomId) {
               spawnPopup(dPos.x, dPos.y - 18, '🛡️ 能量罩激活！', '#67e8f9', 1.15);
@@ -3058,6 +3366,7 @@ export function LyingFlatGame({
           if (d < 18) {
             pr.lifeMs = 0;
             const srcRoom = sim.rooms.find((r) => r.id === pr.roomId);
+            spawnTurretImpactFx(pr, sim.hunter.x, sim.hunter.y);
             damageHunter(pr.damage, srcRoom, pr.x, pr.y, pr.color, pr.slowMs ?? 0, pr.knockbackPx ?? 0);
             // Bespoke per-projectile Furry impact bursts!
             if (pr.style === 'honey') {
@@ -3132,6 +3441,14 @@ export function LyingFlatGame({
                 // Heal rapidly at Blood Fountain!
                 h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.22 * dtSec);
                 if (Math.random() < 0.25) spawnParticles(h.x, h.y, '#ef4444', 2, 45, 'circle');
+                if (now - fxThrottleRef.current.fountainHeal >= 1300) {
+                  fxThrottleRef.current.fountainHeal = now;
+                  pixelFxRef.current.spawn('heal', h.x, h.y + 16, {
+                    scale: 0.52,
+                    palette: 'blood',
+                    speed: 1.25,
+                  });
+                }
                 if (h.hp >= h.maxHp * 0.92) {
                   h.state = 'patrol';
                 }
@@ -3213,6 +3530,11 @@ export function LyingFlatGame({
                 h.shockCdMs = 19000;
                 h.shockAnimMs = 680;
                 sim.turretStunMs = 2000;
+                pixelFxRef.current.spawn('emp_blast', h.x, h.y + 12, {
+                  scale: 0.62,
+                  palette: 'arcane',
+                  speed: 1.35,
+                });
                 spawnParticles(h.x, h.y, '#c084fc', 18, 105, 'ring');
                 lyingFlatBgm.playGhostRoar();
                 if (targetRoom.id === sim.playerRoomId) {
@@ -3268,6 +3590,8 @@ export function LyingFlatGame({
       }
       sim.honeyPuddles = sim.honeyPuddles.filter((p) => p.lifeMs > 0);
 
+      pixelFxRef.current.update(dtSec);
+
       // ---- 9. Render Canvas ----
       const canvas = canvasRef.current;
       if (canvas) {
@@ -3315,6 +3639,19 @@ export function LyingFlatGame({
             VIEW_H,
             now
           );
+          if (pixelFxRef.current.count > 0) {
+            const fxZoom = Math.max(0.25, sim.zoom);
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(
+              Math.round(VIEW_W / 2 + shakeX),
+              Math.round(VIEW_H / 2 + shakeY)
+            );
+            ctx.scale(fxZoom, fxZoom);
+            ctx.translate(-Math.round(sim.camX), -Math.round(sim.camY));
+            pixelFxRef.current.render(ctx, 0, 0, 1);
+            ctx.restore();
+          }
         }
       }
 
@@ -5384,6 +5721,7 @@ export function LyingFlatGame({
                 <button
                   type="button"
                   onClick={() => {
+                    resetPixelFx();
                     simRef.current = createFreshSimulation(
                       character,
                       shopRef.current,

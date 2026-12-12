@@ -2239,237 +2239,640 @@ function drawPearlClamArchHiRes(
   }
 }
 
-/** Landmark #5: ⛵ 星潮幽灵帆船栈桥 (Barnacle Pier & Detailed Starlight Ghost Clipper!) */
+/**
+ * Landmark #5: ⛵ 星潮幽灵帆船栈桥 (`ghostShipPier`)
+ * - Before Clear (!ghostShipCleared): Charred obsidian-slate phantom clipper with eerie glowing cyan
+ *   hull cracks, ragged torn spectral pale teal-green sails with jagged holes & tattered edges,
+ *   thick ghostly blue-green sea-mist blanketing waterline & pier, and bobbing spectral teal/violet lanterns!
+ * - After Clear (ghostShipCleared): Gleaming varnished mahogany & burnished-gold tall ship with
+ *   intact billowing cream-white sails emblazoned with a golden star-compass crest, warm amber cabin
+ *   portholes, golden brass deck lanterns, colorful festive masthead pennants & sparkling golden-turquoise
+ *   lagoon reflections with ZERO ghost mist!
+ */
 function drawGhostShipPierHiRes(
   ctx: CanvasRenderingContext2D,
   t: number,
   skyMode: SkyMode,
-  hovered: boolean
+  hovered: boolean,
+  ghostShipCleared = false
 ): void {
   const shipBob = Math.round(Math.sin(t * 1.75) * 4.8);
   const sx = 1148;
   const sy = 420 + shipBob;
 
-  // Ethereal cyan sea-mist halo swirling behind the starlight clipper
-  drawPixelGlow(
-    ctx,
-    sx - 12,
-    352,
-    skyMode === 'night' ? 142 : 98,
-    '#22d3ee',
-    (skyMode === 'night' ? 0.36 : 0.22) + 0.06 * Math.sin(t * 2.4),
-    5
-  );
-
-  // Shimmering cyan water reflections below the hull
-  for (let ry = 446; ry < 496; ry += 7) {
-    const wShift = Math.round(Math.sin(t * 2.4 + ry * 0.16) * 8);
-    rect(
+  // Ambient aura behind the vessel (eerie ghostly teal-violet haze vs warm golden coastal sun-glint)
+  if (!ghostShipCleared) {
+    drawPixelGlow(
       ctx,
-      sx - 92 + wShift,
-      ry,
-      160,
-      3,
-      skyMode === 'night' ? 'rgba(34, 211, 238, 0.28)' : 'rgba(56, 189, 248, 0.22)'
+      sx - 12,
+      352,
+      skyMode === 'night' ? 148 : 108,
+      '#2dd4bf',
+      (skyMode === 'night' ? 0.36 : 0.24) + 0.06 * Math.sin(t * 2.4),
+      5
+    );
+    drawPixelGlow(
+      ctx,
+      sx + 58,
+      382,
+      74,
+      '#a78bfa',
+      0.2 + 0.05 * Math.cos(t * 3.1),
+      3
+    );
+  } else {
+    drawPixelGlow(
+      ctx,
+      sx - 8,
+      344,
+      skyMode === 'night' ? 118 : 88,
+      '#fde047',
+      (skyMode === 'night' ? 0.28 : 0.18) + 0.04 * Math.sin(t * 2.0),
+      4
     );
   }
 
-  // === CARVED BOWSPRIT & HANGING GLOWING SPECTRAL BOW LANTERN ===
-  drawPixelLine(ctx, sx - 76, sy - 12, sx - 138, sy - 42, '#0f172a', 7);
-  drawPixelLine(ctx, sx - 76, sy - 13, sx - 136, sy - 43, '#475569', 4);
-  drawPixelLine(ctx, sx - 78, sy - 15, sx - 135, sy - 44, '#94a3b8', 2);
-  // Bowsprit bobstay rigging
-  drawPixelLine(ctx, sx - 130, sy - 39, sx - 74, sy + 8, '#334155', 2);
-  drawPixelLine(ctx, sx - 132, sy - 40, sx - 48, sy - 144, 'rgba(148, 163, 184, 0.55)', 2);
+  // Water reflections below the hull (eerie ghostly cyan vs sparkling golden-turquoise lagoon reflections!)
+  for (let ry = 446; ry < 496; ry += 7) {
+    const wShift = Math.round(Math.sin(t * 2.4 + ry * 0.16) * 8);
+    if (!ghostShipCleared) {
+      rect(
+        ctx,
+        sx - 92 + wShift,
+        ry,
+        160,
+        3,
+        skyMode === 'night' ? 'rgba(56, 232, 210, 0.30)' : 'rgba(45, 212, 191, 0.24)'
+      );
+    } else {
+      const isGoldRow = Math.floor((ry - 446) / 7) % 2 === 0;
+      rect(
+        ctx,
+        sx - 94 + wShift,
+        ry,
+        164,
+        3,
+        isGoldRow ? 'rgba(253, 224, 71, 0.34)' : 'rgba(56, 189, 248, 0.34)'
+      );
+      if (isGoldRow) {
+        rect(ctx, sx - 52 + wShift, ry, 28, 2, 'rgba(255, 251, 235, 0.52)');
+        rect(ctx, sx + 14 + wShift, ry, 22, 2, 'rgba(254, 240, 138, 0.48)');
+      }
+    }
+  }
 
-  // Hanging spectral bow lantern
+  // Back ghostly blue-green sea-mist layer hugging the phantom waterline when CURSED
+  if (!ghostShipCleared) {
+    for (let m = 0; m < 7; m++) {
+      const drift = Math.sin(t * (0.6 + (m % 3) * 0.2) + m * 1.4) * 20;
+      const mx = sx - 110 + m * 36 + drift;
+      const my = 446 + (m % 3) * 8;
+      ctx.save();
+      ctx.globalAlpha = m % 2 === 0 ? 0.34 : 0.26;
+      fillPixelEllipse(ctx, mx, my, 38 + (m % 3) * 12, 11 + (m % 2) * 4, m % 2 === 0 ? '#14b8a6' : '#0f766e');
+      ctx.restore();
+    }
+  }
+
+  // === CARVED BOWSPRIT & HANGING BOW LANTERN ===
+  drawPixelLine(ctx, sx - 76, sy - 12, sx - 138, sy - 42, ghostShipCleared ? '#431407' : '#020617', 7);
+  drawPixelLine(ctx, sx - 76, sy - 13, sx - 136, sy - 43, ghostShipCleared ? '#9a3412' : '#1e293b', 4);
+  drawPixelLine(ctx, sx - 78, sy - 15, sx - 135, sy - 44, ghostShipCleared ? '#fbbf24' : '#475569', 2);
+  // Golden figurehead crest at bow base when PURIFIED!
+  if (ghostShipCleared) {
+    fillPixelEllipse(ctx, sx - 86, sy - 15, 7, 5, '#d97706');
+    fillPixelEllipse(ctx, sx - 87, sy - 16, 4, 3, '#fef08a');
+  }
+  // Bowsprit bobstay rigging
+  drawPixelLine(ctx, sx - 130, sy - 39, sx - 74, sy + 8, ghostShipCleared ? '#92400e' : '#334155', 2);
+  drawPixelLine(
+    ctx,
+    sx - 132,
+    sy - 40,
+    sx - 48,
+    sy - 144,
+    ghostShipCleared ? 'rgba(253, 224, 71, 0.52)' : 'rgba(148, 163, 184, 0.55)',
+    2
+  );
+
+  // Hanging bow lantern (eerie flickering spectral teal vs warm gleaming brass gold)
   const bowSway = Math.round(Math.sin(t * 3.1) * 3);
   const blx = sx - 132 + bowSway;
   const bly = sy - 26;
-  rect(ctx, sx - 132, sy - 40, 2, 14, '#94a3b8');
-  drawPixelGlow(
-    ctx,
-    blx,
-    bly + 8,
-    skyMode === 'night' ? 46 : 28,
-    '#67e8f9',
-    skyMode === 'night' ? 0.52 : 0.32,
-    4
-  );
-  drawBevelPanel(ctx, blx - 6, bly, 12, 16, '#22d3ee', '#0f172a', 2);
-  rect(ctx, blx - 3, bly + 4, 6, 8, '#fef08a');
-  rect(ctx, blx - 1, bly + 6, 2, 4, '#ffffff');
+  rect(ctx, sx - 132, sy - 40, 2, 14, ghostShipCleared ? '#d97706' : '#64748b');
+  if (!ghostShipCleared) {
+    const spectralFlick = 0.65 + 0.35 * Math.sin(t * 9.6);
+    drawPixelGlow(
+      ctx,
+      blx,
+      bly + 8,
+      Math.round((skyMode === 'night' ? 50 : 34) * spectralFlick),
+      '#38e8d2',
+      (skyMode === 'night' ? 0.54 : 0.36) * spectralFlick,
+      4
+    );
+    drawBevelPanel(ctx, blx - 6, bly, 12, 16, '#14b8a6', '#020617', 2);
+    rect(ctx, blx - 3, bly + 4, 6, 8, '#5eead4');
+    rect(ctx, blx - 1, bly + 6, 2, 4, '#ecfeff');
+  } else {
+    drawPixelGlow(
+      ctx,
+      blx,
+      bly + 8,
+      skyMode === 'night' ? 46 : 30,
+      '#fbbf24',
+      skyMode === 'night' ? 0.52 : 0.32,
+      4
+    );
+    drawBevelPanel(ctx, blx - 6, bly, 12, 16, '#d97706', '#431407', 2);
+    rect(ctx, blx - 3, bly + 4, 6, 8, '#fde047');
+    rect(ctx, blx - 1, bly + 6, 2, 4, '#ffffff');
+  }
 
-  // === THREE TALL MASTS, RIGGING RATLINES & BILLOWING STARLIGHT CYAN SAILS ===
+  // === THREE TALL MASTS, RIGGING RATLINES & SAILS ===
   const masts = [
-    { mx: sx - 48, topY: sy - 150, w: 46, h: 98, phase: 0.4 },
-    { mx: sx + 4, topY: sy - 190, w: 62, h: 130, phase: 1.3 },
-    { mx: sx + 56, topY: sy - 154, w: 42, h: 90, phase: 2.2 },
+    { mx: sx - 48, topY: sy - 150, w: 46, h: 98, phase: 0.4, penCol: '#ef4444', penHi: '#fca5a5' },
+    { mx: sx + 4, topY: sy - 190, w: 62, h: 130, phase: 1.3, penCol: '#fbbf24', penHi: '#fef9c3' },
+    { mx: sx + 56, topY: sy - 154, w: 42, h: 90, phase: 2.2, penCol: '#0ea5e9', penHi: '#bae6fd' },
   ];
+
+  // Festive colorful maritime bunting strung between the 3 masts when PURIFIED!
+  if (ghostShipCleared) {
+    const festCols = ['#ef4444', '#fbbf24', '#38bdf8', '#34d399', '#f472b6', '#fffbeb'];
+    const pairs: readonly [number, number, number, number][] = [
+      [sx - 48, sy - 144, sx + 4, sy - 182],
+      [sx + 4, sy - 182, sx + 56, sy - 148],
+    ];
+    for (let pIdx = 0; pIdx < pairs.length; pIdx++) {
+      const [x1, y1, x2, y2] = pairs[pIdx]!;
+      drawPixelLine(ctx, x1, y1, x2, y2, 'rgba(253, 224, 71, 0.65)', 1);
+      for (let f = 1; f <= 5; f++) {
+        const u = f / 6;
+        const fx = Math.round(x1 + (x2 - x1) * u);
+        const fy = Math.round(y1 + (y2 - y1) * u + Math.sin(u * Math.PI) * 8);
+        const fl = Math.round(Math.sin(t * 5.8 + f + pIdx * 2) * 2);
+        fillPixelPolygon(
+          ctx,
+          [
+            [fx - 3, fy],
+            [fx + 4, fy],
+            [fx + fl, fy + 8],
+          ],
+          festCols[(f + pIdx * 3) % festCols.length]!
+        );
+      }
+    }
+  }
 
   for (const m of masts) {
     // Shroud & ratline ladder rigging descending to hull
-    drawPixelLine(ctx, m.mx, m.topY + 26, m.mx - 18, sy - 18, 'rgba(71, 85, 105, 0.7)', 2);
-    drawPixelLine(ctx, m.mx, m.topY + 26, m.mx + 18, sy - 18, 'rgba(71, 85, 105, 0.7)', 2);
+    const rigCol = ghostShipCleared ? 'rgba(146, 64, 14, 0.72)' : 'rgba(51, 65, 85, 0.75)';
+    drawPixelLine(ctx, m.mx, m.topY + 26, m.mx - 18, sy - 18, rigCol, 2);
+    drawPixelLine(ctx, m.mx, m.topY + 26, m.mx + 18, sy - 18, rigCol, 2);
     for (let rly = m.topY + 46; rly < sy - 24; rly += 10) {
       const frac = (rly - (m.topY + 26)) / Math.max(1, sy - 18 - (m.topY + 26));
       const halfSpan = Math.round(frac * 16);
       if (halfSpan > 2) {
-        rect(ctx, m.mx - halfSpan, rly, halfSpan * 2, 1, 'rgba(100, 116, 139, 0.6)');
+        rect(
+          ctx,
+          m.mx - halfSpan,
+          rly,
+          halfSpan * 2,
+          1,
+          ghostShipCleared ? 'rgba(180, 83, 9, 0.58)' : 'rgba(100, 116, 139, 0.58)'
+        );
       }
     }
 
     // Tall tapered timber mast + crow's nest + yardarms
-    drawBevelPanel(ctx, m.mx - 3, m.topY, 7, sy - m.topY - 14, '#334155', '#0f172a', 1);
-    rect(ctx, m.mx - 1, m.topY + 2, 2, sy - m.topY - 18, '#64748b');
+    const mastBase = ghostShipCleared ? '#7c2d12' : '#1e293b';
+    const mastHi = ghostShipCleared ? '#c2410c' : '#475569';
+    const mastOut = ghostShipCleared ? '#431407' : '#020617';
+    drawBevelPanel(ctx, m.mx - 3, m.topY, 7, sy - m.topY - 14, mastBase, mastOut, 1);
+    rect(ctx, m.mx - 1, m.topY + 2, 2, sy - m.topY - 18, mastHi);
     // Crow's nest lookout basket
-    drawBevelPanel(ctx, m.mx - 9, m.topY + 14, 19, 8, '#475569', '#0f172a', 2);
+    drawBevelPanel(ctx, m.mx - 9, m.topY + 14, 19, 8, ghostShipCleared ? '#9a3412' : '#334155', mastOut, 2);
+    if (ghostShipCleared) {
+      rect(ctx, m.mx - 7, m.topY + 15, 15, 2, '#fbbf24');
+    }
     // Upper & lower cross yardarms
-    drawBevelPanel(ctx, m.mx - m.w * 0.56, m.topY + 22, m.w * 1.12, 5, '#475569', '#0f172a', 1);
+    drawBevelPanel(ctx, m.mx - m.w * 0.56, m.topY + 22, m.w * 1.12, 5, ghostShipCleared ? '#9a3412' : '#334155', mastOut, 1);
     drawBevelPanel(
       ctx,
       m.mx - m.w * 0.48,
       m.topY + m.h * 0.56,
       m.w * 0.96,
       5,
-      '#475569',
-      '#0f172a',
+      ghostShipCleared ? '#9a3412' : '#334155',
+      mastOut,
       1
     );
 
-    // Translucent billowing starlight cyan canvas sails (pixel-stepped polygon!)
     const billow = Math.round(9 + Math.sin(t * 2.1 + m.phase) * 5.2);
     const sailTop = m.topY + 26;
     const sailBot = m.topY + m.h;
     const sailMid = Math.round((sailTop + sailBot) / 2);
 
-    const sailBaseCol =
-      skyMode === 'night'
-        ? 'rgba(34, 211, 238, 0.48)'
-        : skyMode === 'sunset'
-          ? 'rgba(103, 232, 249, 0.56)'
-          : 'rgba(165, 243, 252, 0.66)';
-    const sailEdgeCol =
-      skyMode === 'night' ? 'rgba(8, 145, 178, 0.72)' : 'rgba(14, 116, 144, 0.58)';
+    if (!ghostShipCleared) {
+      // === BEFORE CLEAR: Ragged, Torn Spectral Pale Teal-Green Glowing Sails with Jagged Holes & Tattered Edges! ===
+      const sailBaseCol =
+        skyMode === 'night'
+          ? 'rgba(56, 232, 210, 0.48)'
+          : skyMode === 'sunset'
+            ? 'rgba(94, 234, 212, 0.54)'
+            : 'rgba(153, 246, 228, 0.62)';
+      const sailEdgeCol = 'rgba(13, 148, 136, 0.78)';
+      const tat1 = Math.round(Math.sin(t * 4.4 + m.phase) * 4);
+      const tat2 = Math.round(Math.cos(t * 5.1 + m.phase * 1.5) * 4);
+      // Tattered polygon with jagged shredded bottom hem!
+      const raggedPts: [number, number][] = [
+        [m.mx - m.w * 0.48, sailTop],
+        [m.mx + m.w * 0.48, sailTop],
+        [m.mx + m.w * 0.52 - billow, sailMid],
+        [m.mx + m.w * 0.42, sailBot - 8],
+        [m.mx + m.w * 0.32 + tat1, sailBot + 5],
+        [m.mx + m.w * 0.18, sailBot - 16],
+        [m.mx + m.w * 0.04 + tat2, sailBot + 7],
+        [m.mx - m.w * 0.14, sailBot - 14],
+        [m.mx - m.w * 0.28 + tat1, sailBot + 4],
+        [m.mx - m.w * 0.44, sailBot - 10],
+        [m.mx - m.w * 0.52 - billow, sailMid],
+      ];
+      fillPixelPolygon(ctx, raggedPts, sailBaseCol);
+      drawPixelLine(ctx, m.mx - m.w * 0.48, sailTop, m.mx - m.w * 0.52 - billow, sailMid, sailEdgeCol, 2);
+      drawPixelLine(ctx, m.mx + m.w * 0.48, sailTop, m.mx + m.w * 0.52 - billow, sailMid, sailEdgeCol, 2);
 
-    const sailPts: [number, number][] = [
-      [m.mx - m.w * 0.48, sailTop],
-      [m.mx + m.w * 0.48, sailTop],
-      [m.mx + m.w * 0.52 - billow, sailMid],
-      [m.mx + m.w * 0.44, sailBot],
-      [m.mx - m.w * 0.44, sailBot],
-      [m.mx - m.w * 0.52 - billow, sailMid],
-    ];
-    fillPixelPolygon(ctx, sailPts, sailBaseCol);
-    // Crisp billowing sail border & vertical cloth stitch seams
-    drawPixelLine(ctx, m.mx - m.w * 0.48, sailTop, m.mx - m.w * 0.52 - billow, sailMid, sailEdgeCol, 2);
-    drawPixelLine(ctx, m.mx - m.w * 0.52 - billow, sailMid, m.mx - m.w * 0.44, sailBot, sailEdgeCol, 2);
-    drawPixelLine(ctx, m.mx + m.w * 0.48, sailTop, m.mx + m.w * 0.52 - billow, sailMid, sailEdgeCol, 2);
-    drawPixelLine(ctx, m.mx + m.w * 0.52 - billow, sailMid, m.mx + m.w * 0.44, sailBot, sailEdgeCol, 2);
+      // Eerie pale-teal ghostly highlight veins inside torn sail
+      const innerPts: [number, number][] = [
+        [m.mx - m.w * 0.22, sailTop + 8],
+        [m.mx + m.w * 0.2, sailTop + 8],
+        [m.mx + m.w * 0.12 - billow * 0.85, sailMid],
+        [m.mx + m.w * 0.14, sailBot - 22],
+        [m.mx - m.w * 0.18, sailBot - 22],
+        [m.mx - m.w * 0.26 - billow * 0.85, sailMid],
+      ];
+      fillPixelPolygon(ctx, innerPts, 'rgba(204, 251, 241, 0.36)');
 
-    // Bright pearl-cyan glowing sail belly sheen
-    const innerPts: [number, number][] = [
-      [m.mx - m.w * 0.24, sailTop + 8],
-      [m.mx + m.w * 0.22, sailTop + 8],
-      [m.mx + m.w * 0.14 - billow * 0.85, sailMid],
-      [m.mx + m.w * 0.16, sailBot - 10],
-      [m.mx - m.w * 0.2, sailBot - 10],
-      [m.mx - m.w * 0.28 - billow * 0.85, sailMid],
-    ];
-    fillPixelPolygon(ctx, innerPts, 'rgba(236, 254, 255, 0.48)');
+      // Jagged dark tear holes & ripped claw-slits punched through the spectral sail!
+      const holeCol = skyMode === 'night' ? '#071426' : skyMode === 'sunset' ? '#3b2442' : '#164e63';
+      const h1x = Math.round(m.mx - billow * 0.5 - m.w * 0.14);
+      const h1y = sailTop + Math.round(m.h * 0.28);
+      fillPixelPolygon(
+        ctx,
+        [
+          [h1x - 5, h1y - 4],
+          [h1x + 7, h1y - 2],
+          [h1x + 3, h1y + 8],
+          [h1x - 7, h1y + 5],
+        ],
+        holeCol
+      );
+      drawPixelLine(ctx, h1x - 5, h1y - 4, h1x + 7, h1y - 2, '#99f6e4', 1);
 
-    // Compass-star crest glowing on the grand center mainsail!
-    if (m.w >= 58) {
-      drawPixelSparkleHiRes(ctx, m.mx - billow * 0.42, sailMid, 9, '#e0f2fe');
-      drawPixelEllipseRing(ctx, m.mx - billow * 0.42, sailMid, 12, 12, 2, 'rgba(224, 242, 254, 0.65)');
+      const h2x = Math.round(m.mx - billow * 0.4 + m.w * 0.16);
+      const h2y = sailTop + Math.round(m.h * 0.56);
+      fillPixelPolygon(
+        ctx,
+        [
+          [h2x - 6, h2y - 3],
+          [h2x + 5, h2y - 6],
+          [h2x + 8, h2y + 5],
+          [h2x - 4, h2y + 7],
+        ],
+        holeCol
+      );
+      drawPixelLine(ctx, h2x - 6, h2y - 3, h2x + 5, h2y - 6, '#5eead4', 1);
+
+      // Ragged split spectral teal/violet masthead pennant
+      const penWave = Math.round(Math.sin(t * 4.8 + m.phase) * 3.5);
+      rect(ctx, m.mx - 22, m.topY + 2 + Math.round(penWave * 0.5), 20, 4, '#2dd4bf');
+      rect(ctx, m.mx - 31, m.topY + 1 + penWave, 10, 2, '#a78bfa');
+      rect(ctx, m.mx - 29, m.topY + 5 + penWave, 9, 2, '#5eead4');
+    } else {
+      // === AFTER CLEAR: Crisp, Intact, Billowing Cream-White Sails with Golden Star-Compass Crest! ===
+      const sailPts: [number, number][] = [
+        [m.mx - m.w * 0.48, sailTop],
+        [m.mx + m.w * 0.48, sailTop],
+        [m.mx + m.w * 0.52 - billow, sailMid],
+        [m.mx + m.w * 0.44, sailBot],
+        [m.mx - m.w * 0.44, sailBot],
+        [m.mx - m.w * 0.52 - billow, sailMid],
+      ];
+      fillPixelPolygon(ctx, sailPts, '#fef3c7');
+      // Crisp stitched brown/gold sail hems
+      drawPixelLine(ctx, m.mx - m.w * 0.48, sailTop, m.mx - m.w * 0.52 - billow, sailMid, '#92400e', 2);
+      drawPixelLine(ctx, m.mx - m.w * 0.52 - billow, sailMid, m.mx - m.w * 0.44, sailBot, '#92400e', 2);
+      drawPixelLine(ctx, m.mx + m.w * 0.48, sailTop, m.mx + m.w * 0.52 - billow, sailMid, '#92400e', 2);
+      drawPixelLine(ctx, m.mx + m.w * 0.52 - billow, sailMid, m.mx + m.w * 0.44, sailBot, '#92400e', 2);
+      drawPixelLine(ctx, m.mx - m.w * 0.44, sailBot, m.mx + m.w * 0.44, sailBot, '#d97706', 2);
+
+      // Sunlit cream-white billowing sail belly highlight!
+      const innerPts: [number, number][] = [
+        [m.mx - m.w * 0.28, sailTop + 6],
+        [m.mx + m.w * 0.24, sailTop + 6],
+        [m.mx + m.w * 0.16 - billow * 0.85, sailMid],
+        [m.mx + m.w * 0.2, sailBot - 8],
+        [m.mx - m.w * 0.24, sailBot - 8],
+        [m.mx - m.w * 0.32 - billow * 0.85, sailMid],
+      ];
+      fillPixelPolygon(ctx, innerPts, '#fffbeb');
+
+      // Subtle vertical stitched canvas panel seams
+      drawPixelLine(ctx, m.mx - m.w * 0.18, sailTop + 4, m.mx - m.w * 0.18 - billow * 0.4, sailBot - 4, 'rgba(180, 83, 9, 0.20)', 1);
+      drawPixelLine(ctx, m.mx + m.w * 0.18, sailTop + 4, m.mx + m.w * 0.18 - billow * 0.4, sailBot - 4, 'rgba(180, 83, 9, 0.20)', 1);
+
+      // Gleaming Golden Star-Compass Crest emblazoned on the grand center mainsail!
+      if (m.w >= 58) {
+        const ccx = Math.round(m.mx - billow * 0.42);
+        const ccy = sailMid;
+        drawPixelEllipseRing(ctx, ccx, ccy, 15, 15, 2, '#d97706');
+        drawPixelEllipseRing(ctx, ccx, ccy, 12, 12, 1, '#fbbf24');
+        // Diagonal golden compass points
+        drawPixelLine(ctx, ccx - 9, ccy - 9, ccx + 9, ccy + 9, '#d97706', 2);
+        drawPixelLine(ctx, ccx + 9, ccy - 9, ccx - 9, ccy + 9, '#d97706', 2);
+        // Primary cardinal golden star-compass rays
+        rect(ctx, ccx - 14, ccy - 1, 29, 3, '#f59e0b');
+        rect(ctx, ccx - 1, ccy - 14, 3, 29, '#f59e0b');
+        rect(ctx, ccx - 10, ccy - 1, 21, 2, '#fde047');
+        rect(ctx, ccx - 1, ccy - 10, 2, 21, '#fde047');
+        fillPixelEllipse(ctx, ccx, ccy, 4, 4, '#d97706');
+        rect(ctx, ccx - 2, ccy - 2, 4, 4, '#fffbeb');
+      }
+
+      // Cheerful colorful maritime masthead pennant fluttering brightly!
+      const penWave = Math.round(Math.sin(t * 4.4 + m.phase) * 3);
+      fillPixelPolygon(
+        ctx,
+        [
+          [m.mx, m.topY],
+          [m.mx - 28, m.topY + 4 + penWave],
+          [m.mx, m.topY + 9],
+        ],
+        m.penCol
+      );
+      rect(ctx, m.mx - 14, m.topY + 2 + Math.round(penWave * 0.4), 12, 2, m.penHi);
     }
-
-    // Fluttering spectral masthead pennant
-    const penWave = Math.round(Math.sin(t * 4.2 + m.phase) * 3);
-    rect(ctx, m.mx - 24, m.topY + 2 + Math.round(penWave * 0.5), 22, 5, '#22d3ee');
-    rect(ctx, m.mx - 30, m.topY + 4 + penWave, 8, 3, '#a5f3fc');
   }
 
-  // === DETAILED WEATHERED WOODEN SAILING CLIPPER HULL ===
+  // === SAILING SHIP HULL (Charred Obsidian + Glowing Cyan Cracks vs Varnished Mahogany + Burnished Gold) ===
   const hullOutPts: [number, number][] = [
     [sx - 90, sy - 20],
     [sx + 96, sy - 36],
     [sx + 108, sy + 20],
     [sx - 66, sy + 28],
   ];
-  fillPixelPolygon(ctx, hullOutPts, '#0f172a');
+  fillPixelPolygon(ctx, hullOutPts, ghostShipCleared ? '#431407' : '#020617');
   const hullMidPts: [number, number][] = [
     [sx - 84, sy - 16],
     [sx + 92, sy - 30],
     [sx + 102, sy + 16],
     [sx - 62, sy + 24],
   ];
-  fillPixelPolygon(ctx, hullMidPts, '#2b3a4f');
-  // Individual plank seams & weathered hull highlights
-  drawPixelLine(ctx, sx - 80, sy - 10, sx + 94, sy - 20, '#1e293b', 2);
-  drawPixelLine(ctx, sx - 76, sy - 2, sx + 96, sy - 10, '#475569', 2);
-  drawPixelLine(ctx, sx - 72, sy + 6, sx + 98, sy, '#1e293b', 2);
-  drawPixelLine(ctx, sx - 68, sy + 14, sx + 100, sy + 10, '#38bdf8', 2); // spectral barnacle waterline
-  // Brass gunwale trim along top rail
-  drawPixelLine(ctx, sx - 86, sy - 18, sx + 94, sy - 33, '#d97706', 3);
-  drawPixelLine(ctx, sx - 86, sy - 19, sx + 94, sy - 34, '#fde047', 1);
+  fillPixelPolygon(ctx, hullMidPts, ghostShipCleared ? '#7c2d12' : '#1e293b');
 
-  // Glowing cyan portholes along hull side!
-  for (const px0 of [sx - 44, sx - 16, sx + 12, sx + 40]) {
-    fillPixelEllipse(ctx, px0, sy + 1, 6, 6, '#0f172a');
-    fillPixelEllipse(ctx, px0, sy + 1, 4, 4, '#22d3ee');
-    rect(ctx, px0 - 2, sy - 1, 3, 3, '#ecfeff');
+  if (!ghostShipCleared) {
+    // Charred obsidian-slate upper shadow band & plank seams
+    const hullDarkPts: [number, number][] = [
+      [sx - 80, sy - 14],
+      [sx + 90, sy - 27],
+      [sx + 96, sy - 4],
+      [sx - 72, sy + 4],
+    ];
+    fillPixelPolygon(ctx, hullDarkPts, '#0f172a');
+    drawPixelLine(ctx, sx - 80, sy - 10, sx + 94, sy - 20, '#020617', 2);
+    drawPixelLine(ctx, sx - 76, sy - 2, sx + 96, sy - 10, '#334155', 2);
+    drawPixelLine(ctx, sx - 72, sy + 6, sx + 98, sy, '#0f172a', 2);
+    drawPixelLine(ctx, sx - 68, sy + 14, sx + 100, sy + 10, '#2dd4bf', 2); // ghostly teal waterline
+    // Tarnished dark-slate gunwale rail
+    drawPixelLine(ctx, sx - 86, sy - 18, sx + 94, sy - 33, '#334155', 3);
+    drawPixelLine(ctx, sx - 86, sy - 19, sx + 94, sy - 34, '#64748b', 1);
+
+    // EERIE GLOWING CYAN HULL CRACKS fracturing across the charred phantom planking!
+    const crackGlow = 0.72 + 0.28 * Math.sin(t * 3.8);
+    const crackCol = crackGlow > 0.85 ? '#a5f3fc' : '#22d3ee';
+    drawPixelLine(ctx, sx - 60, sy - 6, sx - 48, sy + 6, crackCol, 2);
+    drawPixelLine(ctx, sx - 48, sy + 6, sx - 36, sy + 16, '#38e8d2', 2);
+    drawPixelLine(ctx, sx - 10, sy - 14, sx - 2, sy + 2, crackCol, 2);
+    drawPixelLine(ctx, sx - 2, sy + 2, sx + 10, sy + 12, '#38e8d2', 2);
+    drawPixelLine(ctx, sx + 28, sy - 18, sx + 38, sy - 4, crackCol, 2);
+    drawPixelLine(ctx, sx + 38, sy - 4, sx + 30, sy + 10, '#38e8d2', 2);
+    drawPixelLine(ctx, sx + 66, sy - 12, sx + 78, sy + 6, crackCol, 2);
+
+    // Haunted dim glowing spectral cyan portholes
+    for (const px0 of [sx - 44, sx - 16, sx + 12, sx + 40]) {
+      fillPixelEllipse(ctx, px0, sy + 1, 6, 6, '#020617');
+      fillPixelEllipse(ctx, px0, sy + 1, 4, 4, '#14b8a6');
+      rect(ctx, px0 - 1, sy, 2, 2, '#99f6e4');
+    }
+
+    // Haunted dark stern captain's quarters with eerie teal/violet transom windows
+    drawBevelPanel(ctx, sx + 44, sy - 54, 54, 30, '#0f172a', '#020617', 2);
+    drawBevelPanel(ctx, sx + 40, sy - 58, 62, 6, '#1e293b', '#020617', 2);
+    for (let w = 0; w < 3; w++) {
+      const wx = sx + 50 + w * 16;
+      rect(ctx, wx, sy - 46, 12, 14, '#020617');
+      rect(ctx, wx + 1, sy - 45, 10, 12, w === 1 ? '#a78bfa' : '#38e8d2');
+      rect(ctx, wx + 5, sy - 45, 2, 12, '#0f172a');
+      rect(ctx, wx + 1, sy - 40, 10, 2, '#0f172a');
+    }
+    drawPixelGlow(ctx, sx + 72, sy - 39, 36, '#38e8d2', skyMode === 'night' ? 0.4 : 0.26, 3);
+
+    // Eerie bobbing spectral teal/violet stern lantern!
+    const sternSway = Math.round(Math.sin(t * 3.4 + 1.2) * 3);
+    const slx = sx + 104 + sternSway;
+    const sly = sy - 46;
+    drawPixelLine(ctx, sx + 96, sy - 56, sx + 104, sy - 56, '#334155', 3);
+    rect(ctx, sx + 103, sy - 56, 2, 10, '#64748b');
+    drawPixelGlow(ctx, slx, sly + 8, 34, '#a78bfa', 0.42, 3);
+    drawPixelGlow(ctx, slx, sly + 8, 22, '#38e8d2', 0.48, 2);
+    drawBevelPanel(ctx, slx - 5, sly, 11, 15, '#2dd4bf', '#020617', 2);
+    rect(ctx, slx - 2, sly + 4, 5, 7, '#ddd6fe');
+    rect(ctx, slx - 1, sly + 6, 3, 3, '#ffffff');
+  } else {
+    // Gleaming warm varnished mahogany upper bevel & individual rich timber planks!
+    const hullWarmPts: [number, number][] = [
+      [sx - 82, sy - 14],
+      [sx + 90, sy - 27],
+      [sx + 96, sy - 2],
+      [sx - 72, sy + 6],
+    ];
+    fillPixelPolygon(ctx, hullWarmPts, '#9a3412');
+    drawPixelLine(ctx, sx - 80, sy - 10, sx + 94, sy - 20, '#7c2d12', 2);
+    drawPixelLine(ctx, sx - 76, sy - 2, sx + 96, sy - 10, '#c2410c', 2);
+    drawPixelLine(ctx, sx - 72, sy + 6, sx + 98, sy, '#7c2d12', 2);
+    // Burnished-gold lower hull stripe + turquoise-lit waterline
+    drawPixelLine(ctx, sx - 70, sy + 12, sx + 100, sy + 7, '#fbbf24', 2);
+    drawPixelLine(ctx, sx - 68, sy + 16, sx + 101, sy + 12, '#fde047', 1);
+    // Gleaming burnished-gold gunwale rail trim!
+    drawPixelLine(ctx, sx - 86, sy - 18, sx + 94, sy - 33, '#d97706', 4);
+    drawPixelLine(ctx, sx - 86, sy - 19, sx + 94, sy - 34, '#fbbf24', 2);
+    drawPixelLine(ctx, sx - 86, sy - 20, sx + 94, sy - 35, '#fef08a', 1);
+
+    // Warm inviting amber brass-rimmed cabin portholes!
+    for (const px0 of [sx - 44, sx - 16, sx + 12, sx + 40]) {
+      fillPixelEllipse(ctx, px0, sy + 1, 6, 6, '#92400e');
+      fillPixelEllipse(ctx, px0, sy + 1, 5, 5, '#fbbf24');
+      fillPixelEllipse(ctx, px0, sy + 1, 3, 3, '#fef08a');
+      px(ctx, px0 - 1, sy, '#ffffff');
+    }
+
+    // Ornate varnished mahogany stern captain's quarters with burnished-gold cornice & warm amber windows!
+    drawBevelPanel(ctx, sx + 44, sy - 54, 54, 30, '#7c2d12', '#431407', 2);
+    drawBevelPanel(ctx, sx + 40, sy - 58, 62, 6, '#d97706', '#431407', 2);
+    rect(ctx, sx + 43, sy - 57, 56, 2, '#fef08a');
+    for (let w = 0; w < 3; w++) {
+      const wx = sx + 50 + w * 16;
+      rect(ctx, wx, sy - 46, 12, 14, '#78350f');
+      rect(ctx, wx + 1, sy - 45, 10, 12, '#fde047');
+      rect(ctx, wx + 2, sy - 44, 8, 5, '#fffbeb');
+      rect(ctx, wx + 5, sy - 45, 2, 12, '#92400e');
+      rect(ctx, wx + 1, sy - 40, 10, 2, '#92400e');
+    }
+    drawPixelGlow(ctx, sx + 72, sy - 39, 38, '#fbbf24', skyMode === 'night' ? 0.42 : 0.24, 3);
+
+    // Gleaming golden brass stern deck lantern!
+    const sternSway = Math.round(Math.sin(t * 2.6 + 1.2) * 2);
+    const slx = sx + 104 + sternSway;
+    const sly = sy - 46;
+    drawPixelLine(ctx, sx + 96, sy - 56, sx + 104, sy - 56, '#d97706', 3);
+    rect(ctx, sx + 103, sy - 56, 2, 10, '#fbbf24');
+    drawPixelGlow(ctx, slx, sly + 8, 36, '#fbbf24', skyMode === 'night' ? 0.48 : 0.28, 3);
+    drawBevelPanel(ctx, slx - 5, sly, 11, 15, '#d97706', '#431407', 2);
+    rect(ctx, slx - 2, sly + 4, 5, 7, '#fef08a');
+    rect(ctx, slx - 1, sly + 6, 3, 3, '#ffffff');
   }
 
-  // Ornate raised stern captain's quarters with mullioned glowing transom windows
-  drawBevelPanel(ctx, sx + 44, sy - 54, 54, 30, '#1e293b', '#020617', 2);
-  drawBevelPanel(ctx, sx + 40, sy - 58, 62, 6, '#475569', '#020617', 2);
-  for (let w = 0; w < 3; w++) {
-    const wx = sx + 50 + w * 16;
-    rect(ctx, wx, sy - 46, 12, 14, '#0f172a');
-    rect(ctx, wx + 1, sy - 45, 10, 12, w === 1 ? '#fde047' : '#67e8f9');
-    rect(ctx, wx + 5, sy - 45, 2, 12, '#0f172a');
-    rect(ctx, wx + 1, sy - 40, 10, 2, '#0f172a');
-  }
-  drawPixelGlow(ctx, sx + 72, sy - 39, 32, '#67e8f9', skyMode === 'night' ? 0.36 : 0.2, 3);
-
-  // === WEATHERED BARNACLE-ENCRUSTED CORAL PIER, BOLLARDS & GANGPLANK ===
+  // === CORAL PIER, BOLLARDS & GANGPLANK (Weathered Ghostly Slate vs Warm Golden Cedar) ===
   for (const px0 of [972, 1036, 1100, 1164, 1228]) {
-    drawBevelPanel(ctx, px0, 472, 14, 66, '#475569', '#0f172a', 2);
-    // Green algae & barnacles near water base
+    drawBevelPanel(
+      ctx,
+      px0,
+      472,
+      14,
+      66,
+      ghostShipCleared ? '#784828' : '#334155',
+      ghostShipCleared ? '#23140e' : '#0f172a',
+      2
+    );
+    // Waterline algae & barnacles near water base
     rect(ctx, px0 + 2, 520, 10, 8, '#0f766e');
     rect(ctx, px0 + 3, 522, 3, 2, '#cbd5e1');
     rect(ctx, px0 + 8, 525, 3, 2, '#94a3b8');
-    // Brass-ringed bollard cap
-    drawBevelPanel(ctx, px0 - 2, 466, 18, 8, '#94a3b8', '#0f172a', 2);
-    rect(ctx, px0 + 1, 468, 12, 2, '#fde047');
+    // Bollard cap
+    drawBevelPanel(
+      ctx,
+      px0 - 2,
+      466,
+      18,
+      8,
+      ghostShipCleared ? '#c69363' : '#64748b',
+      ghostShipCleared ? '#23140e' : '#0f172a',
+      2
+    );
+    rect(ctx, px0 + 1, 468, 12, 2, ghostShipCleared ? '#fde047' : '#5eead4');
   }
 
-  // Planked weathered pier deck (x: 960..1262, y: 492..530)
-  drawWoodPlanks(ctx, 960, 492, 302, 36, '#64748b', '#0f172a', true, 16, 89);
-  drawBevelPanel(ctx, 960, 526, 302, 7, '#334155', '#0f172a', 2);
+  // Planked pier deck (x: 960..1262, y: 492..530)
+  drawWoodPlanks(
+    ctx,
+    960,
+    492,
+    302,
+    36,
+    ghostShipCleared ? '#a86a3a' : '#475569',
+    ghostShipCleared ? '#23140e' : '#0f172a',
+    true,
+    16,
+    89
+  );
+  drawBevelPanel(
+    ctx,
+    960,
+    526,
+    302,
+    7,
+    ghostShipCleared ? '#784828' : '#1e293b',
+    ghostShipCleared ? '#23140e' : '#0f172a',
+    2
+  );
 
-  // Sturdy wooden boarding gangplank with cross-cleats leading to the clipper
-  drawWoodPlanks(ctx, 1080, 448, 34, 48, '#854d0e', '#23140e', false, 10, 91);
+  // Sturdy wooden boarding gangplank with cross-cleats leading to the ship
+  drawWoodPlanks(
+    ctx,
+    1080,
+    448,
+    34,
+    48,
+    ghostShipCleared ? '#9a5b2c' : '#52525b',
+    ghostShipCleared ? '#23140e' : '#0f172a',
+    false,
+    10,
+    91
+  );
 
-  // Coiled anchor rope beside brass bollard + mooring line to clipper hull
-  drawPixelQuadCurve(ctx, 1044, 476, 1068, 492, 1088, sy + 12, '#cbd5e1', 3, 14);
-  fillPixelEllipse(ctx, 1014, 502, 11, 6, '#475569');
+  // Coiled anchor rope beside brass bollard + mooring line to ship hull
+  drawPixelQuadCurve(
+    ctx,
+    1044,
+    476,
+    1068,
+    492,
+    1088,
+    sy + 12,
+    ghostShipCleared ? '#e6c590' : '#94a3b8',
+    3,
+    14
+  );
+  fillPixelEllipse(ctx, 1014, 502, 11, 6, ghostShipCleared ? '#784828' : '#334155');
   fillPixelEllipse(ctx, 1014, 500, 9, 4, '#d6b478');
   fillPixelEllipse(ctx, 1014, 500, 4, 2, '#784828');
 
-  // Drifting cyan spectral motes dancing around the ghost clipper!
-  for (let f = 0; f < 11; f++) {
-    const ang = t * (0.8 + (f % 3) * 0.28) + f * 1.2;
-    const fx = sx - 16 + Math.cos(ang) * (48 + (f % 4) * 22);
-    const fy = 352 + Math.sin(ang * 1.25 + f) * 66;
-    const pulse = 0.28 + 0.72 * Math.abs(Math.sin(t * 3.5 + f * 2.1));
-    drawPixelGlow(ctx, fx, fy, 10, '#22d3ee', 0.45 * pulse, 2);
-    rect(ctx, fx - 1, fy - 1, 3, 3, `rgba(236, 254, 255, ${pulse.toFixed(2)})`);
+  // Foreground Atmosphere: Thick Ghostly Blue-Green Sea-Mist Blanketing Pier & Waterline vs Sparkling Golden Motes!
+  if (!ghostShipCleared) {
+    // Thick ghostly blue-green sea-mist rolling across the pier & waterline
+    for (let m = 0; m < 10; m++) {
+      const drift = Math.sin(t * (0.7 + (m % 3) * 0.25) + m * 1.25) * 22;
+      const mx = 966 + m * 32 + drift;
+      const my = 492 + (m % 3) * 14;
+      const rx = 34 + (m % 4) * 12;
+      const ry = 10 + (m % 2) * 5;
+      ctx.save();
+      ctx.globalAlpha = m % 2 === 0 ? 0.34 : 0.26;
+      fillPixelEllipse(
+        ctx,
+        mx,
+        my,
+        rx,
+        ry,
+        m % 3 === 0 ? '#5eead4' : m % 3 === 1 ? '#14b8a6' : '#0d9488'
+      );
+      ctx.restore();
+    }
+    // Eerie spectral teal & violet motes orbiting the phantom clipper
+    for (let f = 0; f < 11; f++) {
+      const ang = t * (0.8 + (f % 3) * 0.28) + f * 1.2;
+      const fx = sx - 16 + Math.cos(ang) * (48 + (f % 4) * 22);
+      const fy = 352 + Math.sin(ang * 1.25 + f) * 66;
+      const pulse = 0.28 + 0.72 * Math.abs(Math.sin(t * 3.5 + f * 2.1));
+      const col = f % 3 === 0 ? '#a78bfa' : '#38e8d2';
+      drawPixelGlow(ctx, fx, fy, 11, col, 0.46 * pulse, 2);
+      rect(ctx, fx - 1, fy - 1, 3, 3, f % 3 === 0 ? '#ede9fe' : '#ccfbf1');
+    }
+  } else {
+    // Cheerful sparkling golden-starlight lagoon glints dancing around the restored tall ship (ZERO ghost mist!)
+    for (let f = 0; f < 9; f++) {
+      const ang = t * (0.65 + (f % 3) * 0.2) + f * 1.3;
+      const fx = sx - 10 + Math.cos(ang) * (54 + (f % 3) * 22);
+      const fy = 346 + Math.sin(ang * 1.15 + f) * 64;
+      const pulse = 0.35 + 0.65 * Math.abs(Math.sin(t * 3.6 + f * 2.0));
+      if (pulse > 0.62) {
+        drawPixelSparkleHiRes(ctx, fx, fy, f % 2 === 0 ? 4.5 : 3.2, f % 3 === 0 ? '#38bdf8' : '#fde047');
+      }
+    }
   }
 
   if (hovered) {
-    drawPixelGlow(ctx, sx - 20, 376, 128, '#22d3ee', 0.26, 3);
+    drawPixelGlow(ctx, sx - 20, 376, 128, ghostShipCleared ? '#fbbf24' : '#38e8d2', 0.26, 3);
   }
 }
 
@@ -3504,6 +3907,7 @@ export interface RenderCoralSceneParams {
   skyMode: SkyMode;
   hoveredId: string | null;
   pearlGlowElapsedSec: number | null;
+  ghostShipCleared?: boolean;
 }
 
 export function renderCoralIslandScene(
@@ -3511,6 +3915,7 @@ export function renderCoralIslandScene(
   params: RenderCoralSceneParams
 ): void {
   const { timeMs, skyMode, hoveredId, pearlGlowElapsedSec } = params;
+  const ghostShipCleared = Boolean(params.ghostShipCleared);
   const t = timeMs / 1000;
 
   ctx.save();
@@ -3557,7 +3962,7 @@ export function renderCoralIslandScene(
   drawCoralSailboatDockHiRes(ctx, t, skyMode, hoveredId === 'coralDock');
   drawCoconutTikiBarHiRes(ctx, t, skyMode, hoveredId === 'coconutBar');
   drawPearlClamArchHiRes(ctx, t, skyMode, hoveredId === 'pearlArch', pearlGlowElapsedSec);
-  drawGhostShipPierHiRes(ctx, t, skyMode, hoveredId === 'ghostShipPier');
+  drawGhostShipPierHiRes(ctx, t, skyMode, hoveredId === 'ghostShipPier', ghostShipCleared);
 
   // 7. Warm Carved Bamboo Tiki Torches lining the beach boardwalk!
   const torchSpots: readonly [number, number][] = [
@@ -3604,7 +4009,13 @@ export function renderCoralIslandScene(
       flicker: 0.04,
       seed: 607,
     },
-    { x: 562, y: 186, radius: 68, rgb: '72, 232, 242', intensity: 0.28 * poolScale, aspect: 0.76, flicker: 0.05, seed: 608 },
+    // Ghost Clipper spectral lanterns (corrupted) vs Restored Golden Tall Ship brass deck lanterns (purified)
+    ghostShipCleared
+      ? { x: 562, y: 186, radius: 74, rgb: '255, 206, 112', intensity: 0.34 * Math.max(0.35, poolScale), aspect: 0.78, flicker: 0.05, seed: 608 }
+      : { x: 562, y: 186, radius: 72, rgb: '56, 232, 210', intensity: 0.34 * Math.max(0.45, poolScale), aspect: 0.76, flicker: 0.15, seed: 608 },
+    ghostShipCleared
+      ? { x: 604, y: 192, radius: 46, rgb: '255, 214, 128', intensity: 0.24 * Math.max(0.35, poolScale), aspect: 0.76, flicker: 0.04, seed: 620 }
+      : { x: 604, y: 194, radius: 46, rgb: '167, 139, 250', intensity: 0.22 * Math.max(0.4, poolScale), aspect: 0.74, flicker: 0.15, seed: 620 },
   ];
 
   if (!isDay) {

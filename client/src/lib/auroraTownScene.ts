@@ -2616,176 +2616,443 @@ function drawHiResBellTower(
   }
 }
 
-/** LANDMARK 4: 暴风雪山庄古堡大门 (Snowstorm Manor Stone Castle) */
+/** LANDMARK 4: 暴风雪山庄古堡大门 (Snowstorm Manor — Corrupted Gothic vs Purified Alpine Villa) */
 function drawHiResSnowstormManor(
   ctx: CanvasRenderingContext2D,
   t: number,
   skyMode: SkyMode,
-  hovered: boolean
+  hovered: boolean,
+  manorCleared = false
 ): void {
   const mx = 1136;
-  const baseY = 516;
 
-  // 1. Snow-Dusted Granite Cliff Pedestal (x: 1014..1280, y: 416..518)
-  const cliffBase = skyMode === 'night' ? '#273854' : '#4a5d78';
-  drawFieldstoneWall(ctx, 1024, 424, 256, 94, cliffBase, '#141e30', 24, 14, 91, true);
-  drawSnowBlanketStrip(ctx, 1020, 418, 260, 10, 92, skyMode);
+  if (!manorCleared) {
+    // ========================================================================
+    // BEFORE CLEAR: 未净化 · 阴暗压抑诡异 (Corrupted Gothic Snowstorm Manor)
+    // ========================================================================
+    // 1. Dark Brooding Basalt-Violet Cliff Pedestal (x: 1024..1280, y: 424..518)
+    drawFieldstoneWall(ctx, 1024, 424, 256, 94, '#1b182e', '#0a0814', 24, 14, 91, false);
+    // Frosted gloomy slate snow crust along cliff ledge
+    rect(ctx, 1020, 418, 260, 10, '#141226');
+    rect(ctx, 1022, 419, 256, 6, '#393654');
+    rect(ctx, 1024, 419, 252, 2, '#64618a');
 
-  const stoneMain = skyMode === 'night' ? '#3d4c69' : '#5b6c87';
-  const stoneDark = skyMode === 'night' ? '#1c2638' : '#2d3a4f';
-  const spireA = skyMode === 'night' ? '#282561' : '#3730a3';
-  const spireB = skyMode === 'night' ? '#1e1b4b' : '#312e81';
+    const stoneMain = '#252338';
+    const stoneDark = '#181629';
+    const spireA = '#1c1a33';
+    const spireB = '#121024';
 
-  // 2. Twin Pointed Dark-Granite Battlement Turrets (left & right)
+    // Helper for jagged dark frost-icicles under eaves
+    const drawDarkIcicles = (xStart: number, xEnd: number, y: number, seed: number) => {
+      for (let ix = xStart; ix <= xEnd; ix += 7) {
+        const n = hash2d(ix, seed);
+        if (n < 0.16) continue;
+        const len = 7 + Math.floor(n * 12);
+        rect(ctx, ix - 2, y, 5, 2, '#312b52');
+        rect(ctx, ix - 1, y, 3, Math.max(3, Math.floor(len * 0.62)), '#4c4472');
+        rect(ctx, ix, y, 2, len, '#7c6ca8');
+        rect(ctx, ix, y + len - 2, 1, 2, '#c4b5fd');
+      }
+    };
+
+    // 2. Twin Brooding Charcoal-Violet Gothic Battlement Turrets
+    for (const tx of [mx - 78, mx + 40]) {
+      drawFieldstoneWall(ctx, tx, 286, 40, 214, stoneMain, '#0b0916', 16, 10, tx, false);
+      for (let qy = 294; qy < 490; qy += 20) {
+        drawBevelPanel(ctx, tx - 2, qy, 8, 10, '#302c48', '#0b0916', 1);
+        drawBevelPanel(ctx, tx + 34, qy + 10, 8, 10, stoneDark, '#0b0916', 1);
+      }
+
+      // Corbeled dark parapet & jagged dark icicles
+      drawBevelPanel(ctx, tx - 6, 276, 52, 12, stoneDark, '#090714', 2);
+      drawDarkIcicles(tx - 4, tx + 42, 288, tx + 31);
+      for (let c = 0; c < 3; c++) {
+        drawBevelPanel(ctx, tx - 5 + c * 18, 264, 14, 14, '#2c2842', '#090714', 2);
+        rect(ctx, tx - 4 + c * 18, 262, 12, 3, '#4f4c70');
+      }
+
+      // Steep dark slate spire + jagged icicle fringe + gothic iron spike finial
+      for (let r = 0; r < 6; r++) {
+        const rw = 48 - r * 7;
+        const rx = Math.round(tx + 20 - rw / 2);
+        const ry = 256 - r * 9;
+        drawShingledRoofRow(ctx, rx, ry, rw, 10, spireA, spireB, '#070612', 10, r);
+        rect(ctx, rx, ry, Math.max(3, Math.round(rw * 0.28)), 2, '#47436b');
+      }
+      rect(ctx, tx + 19, 190, 2, 20, '#64748b');
+      rect(ctx, tx + 15, 197, 10, 2, '#475569');
+      px(ctx, tx + 19, 188, '#c084fc');
+
+      // Shuttered upper turret lancet window with eerie flickering crimson-violet glow
+      const winFlicker = 0.62 + 0.38 * Math.sin(t * 7.8 + tx * 0.3) * Math.cos(t * 3.1 + tx);
+      const eerieCol = winFlicker > 0.72 ? '#e11d48' : '#a855f7';
+      const eerieCore = winFlicker > 0.72 ? '#fda4af' : '#e879f9';
+      fillPixelEllipse(ctx, tx + 20, 326, 8, 8, '#090714');
+      rect(ctx, tx + 12, 326, 16, 28, '#090714');
+      fillPixelEllipse(ctx, tx + 20, 326, 5, 5, eerieCol);
+      rect(ctx, tx + 15, 326, 10, 24, eerieCol);
+      rect(ctx, tx + 17, 328, 6, 18, eerieCore);
+      // Heavy slanted wooden shutters + iron bars across glass
+      rect(ctx, tx + 10, 325, 4, 28, '#141122');
+      rect(ctx, tx + 26, 325, 4, 28, '#141122');
+      for (let sy = 330; sy <= 348; sy += 4) {
+        rect(ctx, tx + 14, sy, 12, 2, '#110e1f');
+      }
+      rect(ctx, tx + 19, 321, 2, 30, '#090714');
+      drawPixelGlow(ctx, tx + 20, 336, 30, eerieCol, 0.34 * winFlicker, 30, 4);
+    }
+
+    // 3. Central Dark Gothic Gatehouse Facade (x: mx-40..mx+44, y: 318..500)
+    drawFieldstoneWall(ctx, mx - 40, 318, 84, 182, stoneMain, '#0b0916', 18, 12, 109, false);
+    drawBevelPanel(ctx, mx - 42, 310, 88, 10, stoneDark, '#080612', 2);
+    drawDarkIcicles(mx - 38, mx + 40, 320, 505);
+    for (let c = 0; c < 4; c++) {
+      drawBevelPanel(ctx, mx - 38 + c * 22, 298, 14, 14, '#2a2640', '#080612', 2);
+      rect(ctx, mx - 37 + c * 22, 296, 12, 3, '#474368');
+    }
+
+    // 4. Pulsing Purple Cursed Attic Orb / Crystal in Gothic Rose Niche!
+    const rcx = mx + 2;
+    const rcy = 362;
+    const orbPulse = 0.72 + 0.28 * Math.sin(t * 3.8);
+    fillPixelEllipse(ctx, rcx, rcy, 23, 23, '#090714');
+    fillPixelEllipse(ctx, rcx, rcy, 19, 19, '#1f1138');
+    fillPixelEllipse(ctx, rcx, rcy, 15, 15, '#4c1d95');
+    // Pulsing cursed violet-crimson crystal facet core
+    fillPixelEllipse(ctx, rcx, rcy, Math.round(11 + orbPulse * 2), Math.round(11 + orbPulse * 2), '#9333ea');
+    fillPixelEllipse(ctx, rcx, rcy, 8, 8, '#c026d3');
+    fillPixelEllipse(ctx, rcx, rcy - 1, 5, 5, orbPulse > 0.88 ? '#fda4af' : '#e879f9');
+    rect(ctx, rcx - 2, rcy - 3, 4, 4, '#fae8ff');
+    // Jagged dark iron lattice cage over the cursed orb
+    rect(ctx, rcx - 1, rcy - 19, 2, 38, '#140c26');
+    rect(ctx, rcx - 19, rcy - 1, 38, 2, '#140c26');
+    drawPixelLine(ctx, rcx - 13, rcy - 13, rcx + 13, rcy + 13, '#140c26', 2);
+    drawPixelLine(ctx, rcx + 13, rcy - 13, rcx - 13, rcy + 13, '#140c26', 2);
+    // Pulsing eerie violet & crimson arcane aura
+    drawPixelGlow(ctx, rcx, rcy, Math.round(48 + orbPulse * 12), '#a855f7', 0.42 * orbPulse, 48, 4);
+    drawPixelGlow(ctx, rcx, rcy, Math.round(28 + orbPulse * 6), '#e11d48', 0.22 * orbPulse, 28, 3);
+
+    // 5. Sinister Dark-Barred Iron Portcullis Gate Closed Tight!
+    fillPixelEllipse(ctx, mx + 2, 444, 34, 34, '#121020');
+    rect(ctx, mx - 32, 444, 68, 56, '#121020');
+    fillPixelEllipse(ctx, mx + 2, 444, 28, 28, '#07050f');
+    rect(ctx, mx - 26, 444, 56, 56, '#07050f');
+    // Faint ominous crimson-violet abyssal seep behind closed bars
+    drawPixelGlow(
+      ctx,
+      mx + 2,
+      468,
+      32,
+      '#9333ea',
+      0.24 + 0.08 * Math.sin(t * 4.5),
+      28,
+      4
+    );
+    drawPixelGlow(
+      ctx,
+      mx + 2,
+      476,
+      20,
+      '#dc2626',
+      0.16 + 0.08 * Math.cos(t * 5.7),
+      18,
+      3
+    );
+    // Heavy closed iron portcullis bars + iron lockplate + sharp bottom spikes
+    for (let gx = mx - 22; gx <= mx + 26; gx += 6) {
+      rect(ctx, gx, 417, 3, 82, '#1e1b2e');
+      rect(ctx, gx, 417, 1, 82, '#474363');
+      rect(ctx, gx + 1, 496, 1, 4, '#64618a');
+    }
+    for (const gy of [436, 456, 474, 490]) {
+      rect(ctx, mx - 26, gy, 56, 3, '#1e1b2e');
+      rect(ctx, mx - 26, gy, 56, 1, '#474363');
+    }
+    // Dark iron seal lock in center of portcullis
+    drawBevelPanel(ctx, mx - 4, 460, 12, 14, '#27233a', '#090714', 2);
+    rect(ctx, mx, 465, 4, 5, '#e11d48');
+
+    // Cold gloomy granite steps
+    drawBevelPanel(ctx, mx - 40, 496, 84, 10, '#37344f', '#0b0916', 2);
+    drawBevelPanel(ctx, mx - 48, 505, 100, 11, '#474363', '#0b0916', 2);
+    rect(ctx, mx - 38, 497, 20, 2, '#7c78a3');
+    rect(ctx, mx + 20, 497, 18, 2, '#7c78a3');
+
+    // 6. Twin Eerie Cursed Violet-Crimson Flame Braziers
+    for (let side = 0; side < 2; side++) {
+      const fx = side === 0 ? mx - 52 : mx + 56;
+      const fy = 456;
+      const fl = Math.sin(t * 15 + side * 2.4);
+      drawBevelPanel(ctx, fx - 5, fy + 26, 10, 28, '#191728', '#070610', 2);
+      drawBevelPanel(ctx, fx - 8, fy + 48, 16, 8, '#252338', '#070610', 2);
+      drawBevelPanel(ctx, fx - 9, fy + 16, 18, 12, '#252338', '#070610', 2);
+      rect(ctx, fx - 6, fy + 14, 12, 4, '#581c87');
+
+      drawPixelGlow(ctx, fx, fy + 4, 44 + fl * 4, '#a855f7', 0.36, 44, 4);
+      drawPixelGlow(ctx, fx, fy + 2, 22 + fl * 3, '#e11d48', 0.24, 22, 3);
+      fillPixelEllipse(ctx, fx, fy + 8, 7, 7, '#6b21a8');
+      fillPixelEllipse(ctx, fx + Math.round(fl * 2), fy + 2, 5, 7, '#c026d3');
+      fillPixelEllipse(ctx, fx + Math.round(fl * 2.5), fy - 1, 3, 5, '#f43f5e');
+      rect(ctx, fx + Math.round(fl * 2) - 1, fy - 5, 2, 4, '#f5d0fe');
+
+      for (let e = 0; e < 4; e++) {
+        const ep = (t * 0.95 + e * 0.25 + side * 0.4) % 1;
+        const ex = Math.round(fx + Math.sin(ep * 9 + e * 2) * 8);
+        const ey = Math.round(fy - 4 - ep * 36);
+        rect(ctx, ex, ey, 2, 2, ep < 0.5 ? '#e879f9' : '#f43f5e');
+      }
+    }
+
+    // 7. Creeping Ominous Dark-Purple Blizzard Mist Wisps rolling across the manor base!
+    for (let m = 0; m < 7; m++) {
+      const p = (t * (0.18 + (m % 3) * 0.06) + m * 0.16) % 1;
+      const wx = Math.round(1012 + p * 244);
+      const wy = Math.round(484 + (m % 3) * 11 + Math.sin(t * 1.4 + m * 2.1) * 4);
+      const env = Math.sin(p * Math.PI);
+      const mw = 34 + (m % 3) * 18;
+      ctx.save();
+      ctx.globalAlpha = 0.44 * env;
+      fillPixelEllipse(ctx, wx, wy, mw, 7 + (m % 2) * 3, m % 2 === 0 ? '#4c1d95' : '#3b0764');
+      fillPixelEllipse(ctx, wx + 6, wy - 2, Math.round(mw * 0.65), 4, '#7e22ce');
+      ctx.restore();
+    }
+    // Sweeping chill blizzard gusts across battlements
+    for (let w = 0; w < 6; w++) {
+      const p = (t * (0.55 + (w % 3) * 0.16) + w * 0.19) % 1;
+      const wx = Math.round(1010 + p * 260);
+      const wy = Math.round(264 + w * 36 + Math.sin(p * Math.PI * 2 + w) * 12);
+      const env = Math.sin(p * Math.PI);
+      rect(ctx, wx, wy, 28 + (w % 3) * 12, 2, `rgba(196, 181, 253, ${(0.44 * env).toFixed(2)})`);
+    }
+
+    // 8. 3 Tiny Dark Crow/Raven Silhouettes circling slowly above the roof turrets!
+    for (let r = 0; r < 3; r++) {
+      const ang = t * (0.58 + r * 0.14) + r * 2.15;
+      const rx = Math.round(mx + Math.cos(ang) * (76 + r * 18));
+      const ry = Math.round(196 + r * 14 + Math.sin(ang) * 18);
+      const flap = Math.sin(t * 9.5 + r * 2.3) > 0 ? -2 : 2;
+      // Crisp tiny pixel raven silhouette (body + flapping wings)
+      rect(ctx, rx - 2, ry, 5, 2, '#090714');
+      rect(ctx, rx - 6, ry + flap, 4, 2, '#141126');
+      rect(ctx, rx + 3, ry + flap, 4, 2, '#141126');
+      px(ctx, rx - 7, ry + flap + (flap < 0 ? -1 : 1), '#090714');
+      px(ctx, rx + 7, ry + flap + (flap < 0 ? -1 : 1), '#090714');
+      px(ctx, rx, ry, '#312e81');
+    }
+
+    if (hovered) {
+      drawPixelGlow(ctx, mx + 2, 380, 114, '#c084fc', 0.26, 128, 3);
+    }
+    return;
+  }
+
+  // ==========================================================================
+  // AFTER CLEAR: 已净化 · 明亮温馨正常 (Purified Warm Alpine Villa!)
+  // ==========================================================================
+  // 1. Warm Sunlit Alpine Cliff Pedestal with Crisp Snow Blanket
+  const cliffBase = skyMode === 'night' ? '#635a50' : '#857868';
+  drawFieldstoneWall(ctx, 1024, 424, 256, 94, cliffBase, '#3d342c', 24, 14, 91, true);
+  drawSnowBlanketStrip(ctx, 1020, 418, 260, 11, 92, skyMode);
+
+  const stoneMain = skyMode === 'night' ? '#c2b097' : '#ddd0bc';
+  const stoneWarm = skyMode === 'night' ? '#a8947b' : '#c2b097';
+  const roofA = '#3b5978';
+  const roofB = '#2f4863';
+  const cedarTrim = '#8f5426';
+  const cedarHi = '#c27a3e';
+
+  // 2. Cozy Stone Chimney on Right Roof with Gently Curling White Woodsmoke Puffs!
+  const chX = mx + 22;
+  drawFieldstoneWall(ctx, chX, 262, 22, 48, stoneWarm, '#5c4b3b', 10, 8, 777, false);
+  drawBevelPanel(ctx, chX - 3, 258, 28, 6, '#e7dcc8', '#4a3b2c', 1);
+  drawSnowBlanketStrip(ctx, chX - 2, 254, 14, 4, 778, skyMode);
+  // Gently curling white woodsmoke puffs rising warmly into the alpine air
+  for (let s = 0; s < 6; s++) {
+    const sp = (t * 0.24 + s / 6) % 1;
+    const sx = Math.round(chX + 12 + Math.sin(sp * 5.2 + s) * 10 + sp * 18);
+    const sy = Math.round(250 - sp * 74);
+    const sr = Math.round(4 + sp * 8);
+    const alpha = Math.sin(sp * Math.PI) * 0.62;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    fillPixelEllipse(ctx, sx, sy, sr, Math.max(3, Math.round(sr * 0.72)), '#fffdf7');
+    fillPixelEllipse(ctx, sx - 1, sy - 1, Math.max(2, sr - 2), Math.max(2, Math.round(sr * 0.48)), '#ffffff');
+    ctx.restore();
+  }
+
+  // 3. Twin Warm Cream-Sandstone & Honey-Cedar Alpine Villa Turrets
   for (const tx of [mx - 78, mx + 40]) {
-    // Individual beveled ashlar granite masonry turret shaft
-    drawFieldstoneWall(ctx, tx, 286, 40, 214, stoneMain, '#111827', 16, 10, tx, true);
-    // Corner quoins for crisp castle stonework
+    drawFieldstoneWall(ctx, tx, 286, 40, 214, stoneMain, '#6b5b49', 16, 10, tx, true);
+    // Warm cream sandstone corner quoins
     for (let qy = 294; qy < 490; qy += 20) {
-      drawBevelPanel(ctx, tx - 2, qy, 8, 10, shadeHex(stoneMain, 0.14), '#111827', 1);
-      drawBevelPanel(ctx, tx + 34, qy + 10, 8, 10, shadeHex(stoneMain, -0.1), '#111827', 1);
+      drawBevelPanel(ctx, tx - 2, qy, 8, 10, '#efe6d5', '#5c4b3b', 1);
+      drawBevelPanel(ctx, tx + 34, qy + 10, 8, 10, stoneWarm, '#5c4b3b', 1);
     }
-
-    // Corbeled battlement parapet & snow-capped crenelations
-    drawBevelPanel(ctx, tx - 6, 276, 52, 12, shadeHex(stoneMain, -0.08), '#111827', 2);
+    // Honey-cedar alpine half-timber cornice bands
+    drawBevelPanel(ctx, tx - 6, 276, 52, 12, cedarTrim, '#3b2110', 2);
+    rect(ctx, tx - 4, 278, 48, 2, cedarHi);
     for (let c = 0; c < 3; c++) {
-      drawBevelPanel(ctx, tx - 5 + c * 18, 264, 14, 14, shadeHex(stoneMain, 0.12), '#111827', 2);
-      drawSnowBlanketStrip(ctx, tx - 5 + c * 18, 260, 14, 5, tx + c * 7, skyMode);
+      drawBevelPanel(ctx, tx - 5 + c * 18, 264, 14, 14, '#e5d9c5', '#5c4b3b', 2);
+      drawSnowBlanketStrip(ctx, tx - 5 + c * 18, 259, 14, 6, tx + c * 7, skyMode);
     }
 
-    // Pointed slate-shingled turret spire + snow drift + gothic iron finial
+    // Warm slate-blue snow-dusted roofs with thick crisp white snow caps!
     for (let r = 0; r < 6; r++) {
       const rw = 48 - r * 7;
       const rx = Math.round(tx + 20 - rw / 2);
       const ry = 256 - r * 9;
-      drawShingledRoofRow(ctx, rx, ry, rw, 10, spireA, spireB, '#0c1024', 10, r);
-      // Left-slope snow cap along spire
-      rect(ctx, rx, ry, Math.max(4, Math.round(rw * 0.48)), 4, '#dbeafe');
-      rect(ctx, rx, ry, Math.max(3, Math.round(rw * 0.32)), 2, '#ffffff');
+      drawShingledRoofRow(ctx, rx, ry, rw, 10, roofA, roofB, '#1d2f42', 10, r);
+      // Thick crisp white alpine snow cap along spire slope
+      rect(ctx, rx, ry, Math.max(5, Math.round(rw * 0.62)), 5, '#dbeafe');
+      rect(ctx, rx, ry, Math.max(4, Math.round(rw * 0.5)), 3, '#ffffff');
     }
-    rect(ctx, tx + 19, 194, 2, 16, '#94a3b8');
-    rect(ctx, tx + 16, 199, 8, 2, '#cbd5e1');
+    // Warm golden brass finial spire
+    rect(ctx, tx + 19, 194, 2, 16, '#d97706');
+    rect(ctx, tx + 16, 199, 8, 2, '#fbbf24');
+    rect(ctx, tx + 18, 192, 4, 4, '#fef08a');
 
-    // Tall glowing gothic lancet window on turret
-    fillPixelEllipse(ctx, tx + 20, 326, 7, 7, '#0f172a');
-    rect(ctx, tx + 13, 326, 14, 26, '#0f172a');
-    fillPixelEllipse(ctx, tx + 20, 326, 5, 5, '#fef08a');
-    rect(ctx, tx + 15, 326, 10, 22, '#fde047');
-    rect(ctx, tx + 19, 322, 2, 26, '#451a03');
-    rect(ctx, tx + 15, 336, 10, 2, '#451a03');
-    drawPixelGlow(ctx, tx + 20, 336, skyMode === 'night' ? 28 : 16, '#fbbf24', skyMode === 'night' ? 0.3 : 0.15, 28, 3);
+    // Bright cozy golden-amber sunlit/hearth-lit windows with warm red curtains!
+    fillPixelEllipse(ctx, tx + 20, 326, 8, 8, '#5c3416');
+    rect(ctx, tx + 12, 326, 16, 28, '#5c3416');
+    fillPixelEllipse(ctx, tx + 20, 326, 6, 6, '#fef9c3');
+    rect(ctx, tx + 14, 326, 12, 24, '#fef08a');
+    rect(ctx, tx + 16, 330, 8, 18, '#fde047');
+    // Warm cozy crimson curtains tucked at sides of window
+    rect(ctx, tx + 14, 326, 3, 18, '#b91c1c');
+    rect(ctx, tx + 23, 326, 3, 18, '#b91c1c');
+    px(ctx, tx + 16, 336, '#fbbf24');
+    px(ctx, tx + 23, 336, '#fbbf24');
+    // Warm cedar window mullions + snow-dusted sill
+    rect(ctx, tx + 19, 321, 2, 29, '#7c431c');
+    rect(ctx, tx + 14, 337, 12, 2, '#7c431c');
+    drawBevelPanel(ctx, tx + 10, 353, 20, 5, '#8f5426', '#3b2110', 1);
+    rect(ctx, tx + 12, 352, 16, 2, '#ffffff');
+    drawPixelGlow(ctx, tx + 20, 336, skyMode === 'night' ? 36 : 22, '#fde047', skyMode === 'night' ? 0.36 : 0.2, 36, 4);
   }
 
-  // 3. Central Ashlar Granite Gatehouse Facade (x: mx-40..mx+44, y: 318..500)
-  drawFieldstoneWall(ctx, mx - 40, 318, 84, 182, stoneMain, '#111827', 18, 12, 109, true);
-  // Central parapet crenelations with snow caps
-  drawBevelPanel(ctx, mx - 42, 310, 88, 10, stoneDark, '#0f172a', 2);
+  // 4. Central Warm Cream-Sandstone & Cedar Alpine Lodge Facade (x: mx-40..mx+44, y: 318..500)
+  drawFieldstoneWall(ctx, mx - 40, 318, 84, 182, stoneMain, '#6b5b49', 18, 12, 109, true);
+  // Honey-cedar timber trim framing the upper gable facade
+  drawBevelPanel(ctx, mx - 42, 310, 88, 10, cedarTrim, '#3b2110', 2);
+  rect(ctx, mx - 40, 312, 84, 2, cedarHi);
   for (let c = 0; c < 4; c++) {
-    drawBevelPanel(ctx, mx - 38 + c * 22, 298, 14, 14, shadeHex(stoneMain, 0.14), '#0f172a', 2);
-    drawSnowBlanketStrip(ctx, mx - 38 + c * 22, 294, 14, 5, 400 + c, skyMode);
+    drawBevelPanel(ctx, mx - 38 + c * 22, 298, 14, 14, '#e5d9c5', '#5c4b3b', 2);
+    drawSnowBlanketStrip(ctx, mx - 38 + c * 22, 293, 14, 6, 400 + c, skyMode);
   }
 
-  // 4. Ornate Glowing Gothic Stained-Glass Rose Window above Archway!
+  // 5. Bright Golden Sunlit Alpine Rose Window (Zero Cursed Orb!)
   const rcx = mx + 2;
-  const rcy = 362;
-  fillPixelEllipse(ctx, rcx, rcy, 22, 22, '#0f172a');
-  fillPixelEllipse(ctx, rcx, rcy, 19, 19, '#3b2466');
-  fillPixelEllipse(ctx, rcx, rcy, 16, 16, '#9333ea');
-  // Stained-glass jewel petals (violet, cyan, rose, gold)
-  fillPixelEllipse(ctx, rcx, rcy - 10, 4, 4, '#67e8f9');
-  fillPixelEllipse(ctx, rcx, rcy + 10, 4, 4, '#67e8f9');
-  fillPixelEllipse(ctx, rcx - 10, rcy, 4, 4, '#f472b6');
-  fillPixelEllipse(ctx, rcx + 10, rcy, 4, 4, '#f472b6');
-  fillPixelEllipse(ctx, rcx, rcy, 8, 8, '#fde047');
-  fillPixelEllipse(ctx, rcx, rcy, 4, 4, '#ffffff');
-  // Lead tracery cross-mullions
-  rect(ctx, rcx - 1, rcy - 18, 2, 36, '#1e1b4b');
-  rect(ctx, rcx - 18, rcy - 1, 36, 2, '#1e1b4b');
-  drawPixelGlow(ctx, rcx, rcy, skyMode === 'night' ? 42 : 24, '#c084fc', skyMode === 'night' ? 0.36 : 0.18, 42, 4);
+  const rcy = 358;
+  fillPixelEllipse(ctx, rcx, rcy, 21, 21, '#5c3416');
+  fillPixelEllipse(ctx, rcx, rcy, 18, 18, '#b46e34');
+  fillPixelEllipse(ctx, rcx, rcy, 15, 15, '#fde047');
+  fillPixelEllipse(ctx, rcx, rcy, 11, 11, '#fef08a');
+  fillPixelEllipse(ctx, rcx, rcy, 6, 6, '#fffbeb');
+  // Warm amber-cedar cross tracery
+  rect(ctx, rcx - 1, rcy - 16, 2, 32, '#7c431c');
+  rect(ctx, rcx - 16, rcy - 1, 32, 2, '#7c431c');
+  drawPixelGlow(ctx, rcx, rcy, skyMode === 'night' ? 46 : 28, '#fde047', skyMode === 'night' ? 0.36 : 0.2, 46, 4);
 
-  // 5. Heavy Arched Stone Portal & Wrought-Iron Portcullis Gate over Snow-Dusted Steps
-  fillPixelEllipse(ctx, mx + 2, 444, 34, 34, '#1e293b');
-  rect(ctx, mx - 32, 444, 68, 56, '#1e293b');
-  // Recessed dark archway interior + enigmatic warm candlelit hall glow!
-  fillPixelEllipse(ctx, mx + 2, 444, 28, 28, '#090d1a');
-  rect(ctx, mx - 26, 444, 56, 56, '#090d1a');
-  drawPixelGlow(
-    ctx,
-    mx + 2,
-    466,
-    36,
-    '#fb923c',
-    0.28 + 0.08 * Math.sin(t * 4.2),
-    30,
-    4
-  );
-  // Wrought-iron portcullis grid bars & bottom spikes
-  for (let gx = mx - 20; gx <= mx + 24; gx += 8) {
-    rect(ctx, gx, 418, 3, 78, '#334155');
-    rect(ctx, gx, 418, 1, 78, '#64748b');
-    rect(ctx, gx + 1, 494, 1, 4, '#94a3b8');
-  }
-  for (const gy of [444, 464, 482]) {
-    rect(ctx, mx - 25, gy, 54, 3, '#334155');
-    rect(ctx, mx - 25, gy, 54, 1, '#64748b');
+  // 6. Festive Warm String Fairy-Lights draped across the eaves & archway!
+  const fairyCols = ['#fef08a', '#fb923c', '#fda4af', '#fde047', '#fffbeb'];
+  for (let i = 0; i <= 14; i++) {
+    const frac = i / 14;
+    const fx = Math.round(mx - 74 + frac * 152);
+    const sag = Math.round(Math.sin(frac * Math.PI) * 14);
+    const fy = 321 + sag;
+    if (i < 14) {
+      const nFrac = (i + 1) / 14;
+      const nfx = Math.round(mx - 74 + nFrac * 152);
+      const nfy = 321 + Math.round(Math.sin(nFrac * Math.PI) * 14);
+      drawPixelLine(ctx, fx, fy, nfx, nfy, '#422006', 1);
+    }
+    const tw = 0.72 + 0.28 * Math.sin(t * 4.5 + i * 1.3);
+    const col = fairyCols[i % fairyCols.length]!;
+    rect(ctx, fx - 2, fy + 1, 4, 4, col);
+    px(ctx, fx - 1, fy + 2, '#ffffff');
+    if (tw > 0.8) {
+      drawPixelGlow(ctx, fx, fy + 2, 10, col, 0.26, 10, 2);
+    }
   }
 
-  // Snow-dusted beveled granite steps descending from the archway
-  drawBevelPanel(ctx, mx - 40, 496, 84, 10, '#7d8a9c', '#1e293b', 2);
-  drawBevelPanel(ctx, mx - 48, 505, 100, 11, '#94a3b8', '#1e293b', 2);
-  rect(ctx, mx - 38, 497, 22, 3, '#ffffff');
-  rect(ctx, mx + 20, 497, 20, 3, '#ffffff');
-  rect(ctx, mx - 46, 506, 26, 3, '#ffffff');
-  rect(ctx, mx + 24, 506, 24, 3, '#ffffff');
+  // 7. Raised/Open Welcoming Warm Oak Double Doors with Golden Porch Light Spill!
+  fillPixelEllipse(ctx, mx + 2, 444, 34, 34, '#8f5426');
+  rect(ctx, mx - 32, 444, 68, 56, '#8f5426');
+  fillPixelEllipse(ctx, mx + 2, 444, 30, 30, '#e8dcc8');
+  rect(ctx, mx - 28, 444, 60, 56, '#e8dcc8');
+  // Radiant cozy hearth-lit foyer interior!
+  fillPixelEllipse(ctx, mx + 2, 444, 25, 25, '#fb923c');
+  rect(ctx, mx - 23, 444, 50, 56, '#f59e0b');
+  fillPixelEllipse(ctx, mx + 2, 446, 19, 19, '#fde047');
+  rect(ctx, mx - 17, 446, 38, 54, '#fef08a');
+  rect(ctx, mx - 10, 452, 24, 48, '#fffbeb');
 
-  // 6. Twin Flickering Wrought-Iron Flame Braziers with Rising Animated Ember Sparks!
+  // Open warm oak double doors swung invitingly to the left & right!
+  drawBevelPanel(ctx, mx - 27, 442, 13, 56, '#854d0e', '#3b2110', 2);
+  rect(ctx, mx - 24, 448, 7, 18, '#a16207');
+  rect(ctx, mx - 24, 470, 7, 22, '#a16207');
+  rect(ctx, mx - 17, 470, 2, 4, '#fde047'); // brass door handle
+  drawBevelPanel(ctx, mx + 18, 442, 13, 56, '#854d0e', '#3b2110', 2);
+  rect(ctx, mx + 21, 448, 7, 18, '#a16207');
+  rect(ctx, mx + 21, 470, 7, 22, '#a16207');
+  rect(ctx, mx + 19, 470, 2, 4, '#fde047'); // brass door handle
+
+  // Festive Evergreen Pine Wreath with Holly Berries & Gold Bow centered above the open archway!
+  const wrX = mx + 2;
+  const wrY = 408;
+  fillPixelEllipse(ctx, wrX, wrY, 12, 12, '#14532d');
+  fillPixelEllipse(ctx, wrX, wrY, 10, 10, '#16a34a');
+  fillPixelEllipse(ctx, wrX - 1, wrY - 1, 8, 8, '#22c55e');
+  fillPixelEllipse(ctx, wrX, wrY, 5, 5, '#e8dcc8');
+  // Red holly berries & festive crimson bow
+  px(ctx, wrX - 7, wrY - 3, '#ef4444');
+  px(ctx, wrX + 7, wrY - 3, '#ef4444');
+  px(ctx, wrX - 5, wrY + 6, '#ef4444');
+  px(ctx, wrX + 5, wrY + 6, '#ef4444');
+  rect(ctx, wrX - 5, wrY - 11, 10, 4, '#dc2626');
+  rect(ctx, wrX - 2, wrY - 10, 4, 3, '#fde047');
+
+  // Golden Porch Light Spill cascading down the clean snow-dusted sandstone steps!
+  drawPixelGlow(ctx, mx + 2, 476, 52, '#fde047', 0.34 + 0.04 * Math.sin(t * 3.4), 38, 4);
+  drawBevelPanel(ctx, mx - 40, 496, 84, 10, '#d6c6ae', '#5c4b3b', 2);
+  drawBevelPanel(ctx, mx - 48, 505, 100, 11, '#e5d9c5', '#5c4b3b', 2);
+  // Warm golden doorway light spill across the steps
+  ctx.save();
+  ctx.globalAlpha = 0.38;
+  rect(ctx, mx - 20, 498, 44, 7, '#fef08a');
+  rect(ctx, mx - 28, 507, 60, 8, '#fde047');
+  ctx.restore();
+  rect(ctx, mx - 38, 497, 16, 3, '#ffffff');
+  rect(ctx, mx + 24, 497, 16, 3, '#ffffff');
+  rect(ctx, mx - 46, 506, 18, 3, '#ffffff');
+  rect(ctx, mx + 30, 506, 18, 3, '#ffffff');
+
+  // 8. Twin Warm Golden Alpine Porch Lantern Pillars (replacing dark iron braziers!)
   for (let side = 0; side < 2; side++) {
     const fx = side === 0 ? mx - 52 : mx + 56;
     const fy = 456;
-    const fl = Math.sin(t * 14 + side * 2.4);
-    // Ornate iron pedestal & brazier bowl
-    drawBevelPanel(ctx, fx - 5, fy + 26, 10, 28, '#1e293b', '#090d16', 2);
-    drawBevelPanel(ctx, fx - 8, fy + 48, 16, 8, '#334155', '#090d16', 2);
-    drawBevelPanel(ctx, fx - 9, fy + 16, 18, 12, '#334155', '#090d16', 2);
-    rect(ctx, fx - 6, fy + 14, 12, 4, '#9a3412'); // glowing coals
-
-    // Warm radial flame light glow
+    const shimmer = 0.9 + 0.1 * Math.sin(t * 4.6 + side * 1.7);
+    drawBevelPanel(ctx, fx - 5, fy + 24, 10, 30, '#7c431c', '#3b2110', 2);
+    drawBevelPanel(ctx, fx - 8, fy + 48, 16, 8, '#c2b097', '#5c4b3b', 2);
+    // Warm golden glass porch lantern housing + snow puff cap
+    drawBevelPanel(ctx, fx - 8, fy + 8, 16, 16, '#fde047', '#5c3416', 2);
+    rect(ctx, fx - 4, fy + 12, 8, 8, '#fffbeb');
+    drawBevelPanel(ctx, fx - 10, fy + 4, 20, 5, '#3b5978', '#1d2f42', 1);
+    fillPixelEllipse(ctx, fx, fy + 3, 8, 3, '#ffffff');
     drawPixelGlow(
       ctx,
       fx,
-      fy + 4,
-      (skyMode === 'night' ? 46 : 28) + fl * 4,
-      '#fb923c',
-      skyMode === 'night' ? 0.44 : 0.26,
+      fy + 14,
+      (skyMode === 'night' ? 46 : 30) * shimmer,
+      '#fde047',
+      (skyMode === 'night' ? 0.42 : 0.24) * shimmer,
       46,
       4
     );
-    // Multi-tone animated pixel fire tongue
-    fillPixelEllipse(ctx, fx, fy + 8, 7, 7, '#ea580c');
-    fillPixelEllipse(ctx, fx + Math.round(fl * 2), fy + 2, 5, 7, '#f59e0b');
-    fillPixelEllipse(ctx, fx + Math.round(fl * 2.5), fy - 1, 3, 5, '#fef08a');
-    rect(ctx, fx + Math.round(fl * 2) - 1, fy - 5, 2, 4, '#ffffff');
-
-    // Rising animated ember sparks!
-    for (let e = 0; e < 4; e++) {
-      const ep = (t * 0.95 + e * 0.25 + side * 0.4) % 1;
-      const ex = Math.round(fx + Math.sin(ep * 9 + e * 2) * 8);
-      const ey = Math.round(fy - 4 - ep * 38);
-      rect(ctx, ex, ey, 2, 2, ep < 0.5 ? '#fef08a' : '#f97316');
-    }
-  }
-
-  // Dramatic sweeping alpine snow wisps across the manor battlements
-  for (let w = 0; w < 6; w++) {
-    const p = (t * (0.48 + (w % 3) * 0.14) + w * 0.19) % 1;
-    const wx = Math.round(1010 + p * 260);
-    const wy = Math.round(268 + w * 36 + Math.sin(p * Math.PI * 2 + w) * 12);
-    const env = Math.sin(p * Math.PI);
-    rect(ctx, wx, wy, 26 + (w % 3) * 12, 2, `rgba(241, 245, 249, ${(0.46 * env).toFixed(2)})`);
   }
 
   if (hovered) {
-    drawPixelGlow(ctx, mx + 2, 380, 114, '#c084fc', 0.24, 128, 3);
+    drawPixelGlow(ctx, mx + 2, 380, 114, '#fde047', 0.24, 128, 3);
   }
 }
 
@@ -3183,13 +3450,14 @@ export interface RenderAuroraSceneParams {
   skyMode: SkyMode;
   hoveredId: string | null;
   bellRingElapsedSec: number | null;
+  manorCleared?: boolean;
 }
 
 export function renderAuroraTownScene(
   ctx: CanvasRenderingContext2D,
   params: RenderAuroraSceneParams
 ): void {
-  const { timeMs, skyMode, hoveredId, bellRingElapsedSec } = params;
+  const { timeMs, skyMode, hoveredId, bellRingElapsedSec, manorCleared = false } = params;
   const t = timeMs / 1000;
 
   beginHiRes(ctx);
@@ -3249,7 +3517,7 @@ export function renderAuroraTownScene(
   drawHiResAuroraStation(ctx, t, skyMode, hoveredId === 'auroraStation');
   drawHiResCocoaChalet(ctx, t, skyMode, hoveredId === 'cocoaStall');
   drawHiResBellTower(ctx, t, skyMode, hoveredId === 'auroraBell', bellRingElapsedSec);
-  drawHiResSnowstormManor(ctx, t, skyMode, hoveredId === 'snowstormManor');
+  drawHiResSnowstormManor(ctx, t, skyMode, hoveredId === 'snowstormManor', manorCleared);
 
   // 8. Ornate Alpine Street Lanterns casting warm light pools onto the cobblestone promenade
   const lampSpots: readonly [number, number][] = [
@@ -3325,8 +3593,16 @@ export function renderAuroraTownScene(
       // Pine Belltower belfry golden lantern & snow plaza pool
       { x: 458, y: 172, radius: 58, rgb: '255, 206, 108', intensity: 0.3 * poolScale, aspect: 0.82, flicker: 0.05, seed: 406 },
       { x: 458, y: 256, radius: 64, rgb: '255, 198, 104', intensity: 0.18 * poolScale, aspect: 0.36, seed: 407 },
-      // Snowstorm Manor archway & Aurora Station warm canopy glow
-      { x: 568, y: 202, radius: 62, rgb: '255, 192, 108', intensity: 0.24 * poolScale, aspect: 0.78, flicker: 0.04, seed: 408 },
+      // Snowstorm Manor light pools (corrupted violet/crimson flicker vs purified warm golden hearth!)
+      ...(manorCleared
+        ? [
+            { x: 568, y: 202, radius: 72, rgb: '255, 204, 112', intensity: (isDay ? 0.16 : 0.34) * Math.max(0.55, poolScale), aspect: 0.82, flicker: 0.06, seed: 408 },
+            { x: 568, y: 252, radius: 74, rgb: '255, 204, 112', intensity: (isDay ? 0.12 : 0.22) * Math.max(0.5, poolScale), aspect: 0.36, flicker: 0.06, seed: 418 },
+          ]
+        : [
+            { x: 568, y: 184, radius: 72, rgb: '168, 85, 247', intensity: isDay ? 0.16 : 0.34, aspect: 0.84, flicker: 0.16, seed: 408 },
+            { x: 568, y: 226, radius: 58, rgb: '220, 68, 92', intensity: isDay ? 0.12 : 0.24, aspect: 0.68, flicker: 0.16, seed: 418 },
+          ]),
       { x: 66, y: 212, radius: 56, rgb: '255, 200, 112', intensity: 0.24 * poolScale, aspect: 0.74, flicker: 0.03, seed: 409 },
       // Four alpine cobblestone promenade street lamps (1280x720 ÷ 2)
       { x: 127, y: 258, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 410 },

@@ -8,6 +8,7 @@ import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
 import { isMapleParadeCleared } from '../lib/mapleParadeScript';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import { isGhostShipCleared } from '../lib/ghostShipScript';
+import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
 import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
   getTownSeasonMeta,
@@ -59,7 +60,7 @@ interface InspectedNode {
   subtitle?: string;
   desc: string;
   badgeText: string;
-  badgeTone: 'open' | 'current' | 'locked' | 'mystery';
+  badgeTone: 'open' | 'current' | 'locked' | 'mystery' | 'purified';
   actionLabel?: string;
   onAction?: () => void;
 }
@@ -526,6 +527,7 @@ export function WorldMapModal({
   const mapleParadeCleared = open ? isMapleParadeCleared() : false;
   const midnightZooCleared = open ? isMidnightZooCleared() : false;
   const ghostShipCleared = open ? isGhostShipCleared() : false;
+  const lighthouseCleared = open ? isLighthouseMysteryCleared() : false;
 
   // ESC key dismissal
   useEffect(() => {
@@ -679,17 +681,139 @@ export function WorldMapModal({
                 badgeTone: zoneMeta.id === currentZone ? 'current' : zoneMeta.group === 'underground' ? 'mystery' : 'open',
               };
 
-  const activeBottomInfo: InspectedNode =
-    mapLevel === 'town_interior' && selectedTown === 'dongdong' && hoveredZone
-      ? {
-          id: zoneMeta.id,
-          emoji: zoneMeta.emoji,
-          title: zoneMeta.name,
-          desc: zoneMeta.desc,
-          badgeText: zoneMeta.id === currentZone ? '当前所在' : zoneMeta.group === 'underground' ? '地下秘境' : '一键瞬移',
-          badgeTone: zoneMeta.id === currentZone ? 'current' : zoneMeta.group === 'underground' ? 'mystery' : 'open',
-        }
-      : inspectedNode ?? defaultLevelInfo;
+  const buildHoveredZoneInfo = (zoneId: WorldZone): InspectedNode => {
+    const meta = WORLD_ZONES.find((z) => z.id === zoneId) ?? WORLD_ZONES[0];
+    if (zoneId === 'train') {
+      return {
+        id: 'train',
+        emoji: railwayPurified ? '✨' : '🚂',
+        title: railwayPurified ? 'K404 星穹专列 · 已净化' : 'K404 午夜迷雾列车',
+        desc: railwayPurified
+          ? 'K404星穹专列已净化！迷雾彻底散去，可随时乘紫金星穹专列畅游全图或重温怪谈车厢！'
+          : '午夜高架铁道正被诡异迷雾笼罩，登车探索 6 节守则车厢，净化异象解锁炫酷 K404 星穹专列！',
+        badgeText: railwayPurified ? '✨ 已净化 · K404星穹专列已净化' : '⚠️ 异象笼罩 · 待净化',
+        badgeTone: playerInTrain ? 'current' : railwayPurified ? 'purified' : 'mystery',
+        actionLabel: '🚂 立即登车',
+        onAction: () => handleGo('train'),
+      };
+    }
+    if (zoneId === 'aurora' || zoneId === 'snowstorm_manor') {
+      return {
+        id: 'aurora',
+        emoji: '❄️',
+        title: snowstormCleared ? '极光雪松镇 · 雪松暖庄已净化' : '极光雪松镇 · 暴风雪山庄',
+        desc: snowstormCleared
+          ? '雪松暖庄已净化！风雪重归温柔，尽情赏极光、喝热可可、漫步星光冰湖与温暖山庄！'
+          : '北方雪松小镇的深山庄园正被暴风雪异象笼罩，喝杯热可可后踏入《暴风雪山庄》查明真相！',
+        badgeText: playerInAurora
+          ? '当前所在 · 极光雪松镇'
+          : snowstormCleared
+            ? '✨ 已净化 · 雪松暖庄已净化'
+            : '⚠️ 异象笼罩 · 待净化',
+        badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
+        actionLabel: '❄️ 前往雪松镇',
+        onAction: () => handleGo('aurora'),
+      };
+    }
+    if (zoneId === 'zoo_plaza' || zoneId === 'midnight_zoo') {
+      return {
+        id: 'zoo_plaza',
+        emoji: midnightZooCleared ? '✨' : '🦁',
+        title: midnightZooCleared ? '404 星海动物园 · 已净化开放' : '404 午夜动物园',
+        desc: midnightZooCleared
+          ? '404星海动物园已开放！守则迷雾彻底退散，暖金石柱、彩旗与星海灯火迎接每一位归来的游人！'
+          : '福瑞夜市东侧铁门深处正被异象笼罩，跨入 404 午夜动物园，在真假守则之间寻找破雾之光！',
+        badgeText: playerInZoo
+          ? '当前所在 · 404动物园'
+          : midnightZooCleared
+            ? '✨ 已净化 · 404星海动物园已开放'
+            : '⚠️ 异象笼罩 · 待净化',
+        badgeTone: playerInZoo ? 'current' : midnightZooCleared ? 'purified' : 'mystery',
+        actionLabel: midnightZooCleared ? '✨ 逛星海动物园' : '🦁 前往动物园正门',
+        onAction: () => handleGo('zoo_plaza'),
+      };
+    }
+    if (zoneId === 'seaside' || zoneId === 'lighthouse_mystery') {
+      return {
+        id: 'seaside',
+        emoji: lighthouseCleared ? '✨' : '🗼',
+        title: lighthouseCleared ? '潮汐灯塔海滨镇 · 星光灯塔重燃' : '潮汐灯塔海滨镇 · 雾海灯塔',
+        desc: lighthouseCleared
+          ? '星光灯塔重燃！海岸迷雾散尽，金色光束照亮蔚蓝海湾，尽情逛赶海滩、深海钓台与海獭小馆！'
+          : '金色赶海滩与海獭小馆照常营业，唯独海岬悬崖上的雾海灯塔仍被异象笼罩，等待旅人重燃星光！',
+        badgeText: playerInSeaside
+          ? lighthouseCleared
+            ? '当前所在 · ✨ 星光灯塔重燃'
+            : '当前所在 · 雾海异象待净化'
+          : lighthouseCleared
+            ? '✨ 已净化 · 星光灯塔重燃'
+            : '⚠️ 雾海异象笼罩 · 待净化',
+        badgeTone: playerInSeaside ? 'current' : lighthouseCleared ? 'purified' : 'mystery',
+        actionLabel: '🌊 前往海滨镇',
+        onAction: () => handleGo('seaside'),
+      };
+    }
+    if (zoneId === 'maple_town' || zoneId === 'maple_parade') {
+      return {
+        id: 'maple_town',
+        emoji: '🍁',
+        title: mapleParadeCleared ? '赤枫古镇 · 赤枫鸟居已净化' : '赤枫古镇 · 百鬼夜行',
+        desc: mapleParadeCleared
+          ? '赤枫鸟居已净化！丹枫山谷灯火安宁，赏锦鲤拱桥、放飞天灯、品尝鲷鱼烧，重温百鬼夜行！'
+          : '层叠丹枫与天灯市集依旧热闹，但红灯笼深处的鸟居古道正被异象笼罩，静待破雾净化！',
+        badgeText: playerInMaple
+          ? '当前所在 · 赤枫古镇'
+          : mapleParadeCleared
+            ? '✨ 已净化 · 赤枫鸟居已净化'
+            : '⚠️ 异象笼罩 · 待净化',
+        badgeTone: playerInMaple ? 'current' : mapleParadeCleared ? 'purified' : 'mystery',
+        actionLabel: '🍁 前往赤枫古镇',
+        onAction: () => handleGo('maple_town'),
+      };
+    }
+    if (zoneId === 'coral_island' || zoneId === 'ghost_ship') {
+      return {
+        id: 'coral_island',
+        emoji: '🏝️',
+        title: ghostShipCleared ? '珊瑚珍珠岛 · 星潮黄金帆船已复航' : '珊瑚珍珠岛 · 星潮幽灵船',
+        desc: ghostShipCleared
+          ? '星潮黄金帆船已复航！翡翠环礁与荧光夜潮恢复晴朗安宁，登岛畅饮冰椰汁、共赏归航金帆！'
+          : '翡翠珊瑚环礁外海的迷雾中正被幽灵船异象笼罩，登岛喝杯冰椰汁并查明《星潮幽灵船》之谜！',
+        badgeText: playerInCoral
+          ? '当前所在 · 珊瑚珍珠岛'
+          : ghostShipCleared
+            ? '✨ 已净化 · 星潮黄金帆船已复航'
+            : '⚠️ 异象笼罩 · 待净化',
+        badgeTone: playerInCoral ? 'current' : ghostShipCleared ? 'purified' : 'mystery',
+        actionLabel: '🏝️ 登岛珊瑚珍珠岛',
+        onAction: () => handleGo('coral_island'),
+      };
+    }
+    if (zoneId === 'market') {
+      return {
+        id: meta.id,
+        emoji: meta.emoji,
+        title: meta.name,
+        desc: midnightZooCleared
+          ? `${meta.desc} 东侧门楼已焕新为【✨ 404星海动物园】暖金彩旗正门！`
+          : `${meta.desc} 东侧暗铁门通往异象笼罩的【🦁 404午夜动物园】……`,
+        badgeText: meta.id === currentZone ? '当前所在' : midnightZooCleared ? '✨ 404星海园已开放' : '点击地标瞬移',
+        badgeTone: meta.id === currentZone ? 'current' : midnightZooCleared ? 'purified' : 'open',
+      };
+    }
+    return {
+      id: meta.id,
+      emoji: meta.emoji,
+      title: meta.name,
+      desc: meta.desc,
+      badgeText: meta.id === currentZone ? '当前所在' : meta.group === 'underground' ? '地下秘境' : '一键瞬移',
+      badgeTone: meta.id === currentZone ? 'current' : meta.group === 'underground' ? 'mystery' : 'open',
+    };
+  };
+
+  const activeBottomInfo: InspectedNode = hoveredZone
+    ? buildHoveredZoneInfo(hoveredZone)
+    : inspectedNode ?? defaultLevelInfo;
 
   /* ==========================================================================
    * LEVEL 0-A: DONGDONG TOWN INTERIOR PINS
@@ -1213,10 +1337,16 @@ export function WorldMapModal({
             setInspectedNode({
               id: 'prov_aurora',
               emoji: '❄️',
-              title: '极光雪峰省 · 极光雪松镇已开放！',
-              desc: '北方雪境童话小镇现已全线通车！赏极光飘带、喝热可可、冰湖听钟，还可踏入经典推理副本《暴风雪山庄》！',
-              badgeText: playerInAurora ? '当前所在 · 极光雪峰省' : '✨ 全新开放 · 可直达',
-              badgeTone: playerInAurora ? 'current' : 'open',
+              title: snowstormCleared ? '极光雪峰省 · 雪松暖庄已净化' : '极光雪峰省 · 暴风雪山庄',
+              desc: snowstormCleared
+                ? '雪松暖庄已净化！风雪重归温柔，在极光雪松镇赏极光飘带、喝热可可、冰湖听钟，尽享冬日暖意！'
+                : '北方雪境童话小镇现已通车，但深山古堡正被暴风雪异象笼罩——踏入《暴风雪山庄》探明真相！',
+              badgeText: playerInAurora
+                ? '当前所在 · 极光雪峰省'
+                : snowstormCleared
+                  ? '✨ 已净化 · 雪松暖庄已净化'
+                  : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
               actionLabel: '❄️ 直达极光雪松镇',
               onAction: () => handleGo('aurora'),
             });
@@ -1225,16 +1355,37 @@ export function WorldMapModal({
         >
           {playerInAurora && <CurrentLocationBeacon x={202} y={114} color="#38bdf8" ringRadius={36} />}
           <CountryAuroraPeaksIcon x={202} y={114} scale={1.1} />
+          <g transform="translate(202, 66)">
+            <rect
+              x="-52"
+              y="-9"
+              width="104"
+              height="16"
+              rx="6"
+              fill={snowstormCleared ? '#b45309' : '#312e81'}
+              stroke={snowstormCleared ? '#fef08a' : '#a5b4fc'}
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
+              {snowstormCleared ? '✨ 雪松暖庄已净化' : '⚠️ 山庄异象 · 待净化'}
+            </text>
+          </g>
           <MapNodePlaque
             x={202}
             y={170}
             title="❄️ 极光雪峰省"
-            sub={playerInAurora ? '📍 当前所在 · 点击返回' : '✨ 已开放 · 极光雪松镇'}
+            sub={
+              playerInAurora
+                ? '📍 当前所在 · 点击返回'
+                : snowstormCleared
+                  ? '✨ 已净化 · 雪松暖庄'
+                  : '⚠️ 异象笼罩 · 暴风雪山庄'
+            }
             isCurrent={playerInAurora}
             isHovered={hoveredNodeId === 'prov_aurora'}
             isOpen
-            accentColor="#0ea5e9"
-            width={158}
+            accentColor={snowstormCleared ? '#f59e0b' : '#0ea5e9'}
+            width={162}
           />
         </g>
 
@@ -1249,10 +1400,16 @@ export function WorldMapModal({
             setInspectedNode({
               id: 'prov_maple',
               emoji: '🍁',
-              title: '赤枫高原省 · 赤枫古镇已开放！',
-              desc: '层叠丹枫山谷、锦鲤拱桥、升空天灯与鲷鱼烧摊位现已通车！还可步入《赤枫百鬼夜行》红灯笼守则怪谈副本！',
-              badgeText: playerInMaple ? '当前所在 · 赤枫古镇' : '✨ 全新开放 · 可直达',
-              badgeTone: playerInMaple ? 'current' : 'open',
+              title: mapleParadeCleared ? '赤枫高原省 · 赤枫鸟居已净化' : '赤枫高原省 · 赤枫古镇',
+              desc: mapleParadeCleared
+                ? '赤枫鸟居已净化！丹枫山谷灯火安宁，锦鲤拱桥、升空天灯与鲷鱼烧摊位迎接每一位安然归来的旅人！'
+                : '层叠丹枫山谷与锦鲤拱桥已通车，但红灯笼古道深处正被百鬼夜行异象笼罩，等待旅人破雾净化！',
+              badgeText: playerInMaple
+                ? '当前所在 · 赤枫古镇'
+                : mapleParadeCleared
+                  ? '✨ 已净化 · 赤枫鸟居已净化'
+                  : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: playerInMaple ? 'current' : mapleParadeCleared ? 'purified' : 'mystery',
               actionLabel: '🍁 直达赤枫古镇',
               onAction: () => handleGo('maple_town'),
             });
@@ -1261,16 +1418,37 @@ export function WorldMapModal({
         >
           {playerInMaple && <CurrentLocationBeacon x={690} y={120} color="#ef4444" ringRadius={36} />}
           <CountryCrimsonHighlandIcon x={690} y={120} scale={1.1} />
+          <g transform="translate(690, 72)">
+            <rect
+              x="-52"
+              y="-9"
+              width="104"
+              height="16"
+              rx="6"
+              fill={mapleParadeCleared ? '#b45309' : '#7f1d1d'}
+              stroke={mapleParadeCleared ? '#fef08a' : '#fca5a5'}
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
+              {mapleParadeCleared ? '✨ 赤枫鸟居已净化' : '⚠️ 百鬼异象 · 待净化'}
+            </text>
+          </g>
           <MapNodePlaque
             x={690}
             y={176}
             title="🍁 赤枫高原省"
-            sub={playerInMaple ? '📍 当前所在 · 点击返回' : '✨ 已开放 · 赤枫古镇'}
+            sub={
+              playerInMaple
+                ? '📍 当前所在 · 点击返回'
+                : mapleParadeCleared
+                  ? '✨ 已净化 · 赤枫鸟居'
+                  : '⚠️ 异象笼罩 · 赤枫古镇'
+            }
             isCurrent={playerInMaple}
             isHovered={hoveredNodeId === 'prov_maple'}
             isOpen
-            accentColor="#ea580c"
-            width={158}
+            accentColor={mapleParadeCleared ? '#f59e0b' : '#ea580c'}
+            width={162}
           />
         </g>
 
@@ -1285,10 +1463,16 @@ export function WorldMapModal({
             setInspectedNode({
               id: 'prov_coral',
               emoji: '🏝️',
-              title: '珊瑚群岛省 · 珊瑚珍珠岛已开放！',
-              desc: '翡翠珊瑚环礁、荧光蓝海夜潮、彩羽椰汁吧与星潮幽灵帆船已正式启航！点击即可登岛探索！',
-              badgeText: playerInCoral ? '当前所在 · 珊瑚珍珠岛' : '✨ 全新开放 · 可直达',
-              badgeTone: playerInCoral ? 'current' : 'open',
+              title: ghostShipCleared ? '珊瑚群岛省 · 星潮黄金帆船已复航' : '珊瑚群岛省 · 珊瑚珍珠岛',
+              desc: ghostShipCleared
+                ? '星潮黄金帆船已复航！翡翠珊瑚环礁与荧光夜潮恢复晴朗安宁，登岛畅饮冰椰汁、共赏黄金帆影！'
+                : '翡翠珊瑚环礁与彩羽椰汁吧已开放，但外海迷雾中正被星潮幽灵船异象笼罩，等待破雾净化！',
+              badgeText: playerInCoral
+                ? '当前所在 · 珊瑚珍珠岛'
+                : ghostShipCleared
+                  ? '✨ 已净化 · 星潮黄金帆船已复航'
+                  : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: playerInCoral ? 'current' : ghostShipCleared ? 'purified' : 'mystery',
               actionLabel: '🏝️ 登岛珊瑚珍珠岛',
               onAction: () => handleGo('coral_island'),
             });
@@ -1297,16 +1481,37 @@ export function WorldMapModal({
         >
           {playerInCoral && <CurrentLocationBeacon x={694} y={326} color="#06b6d4" ringRadius={36} />}
           <CountryCoralIslesIcon x={694} y={326} scale={1.1} />
+          <g transform="translate(694, 278)">
+            <rect
+              x="-56"
+              y="-9"
+              width="112"
+              height="16"
+              rx="6"
+              fill={ghostShipCleared ? '#b45309' : '#0f3d56'}
+              stroke={ghostShipCleared ? '#fef08a' : '#67e8f9'}
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
+              {ghostShipCleared ? '✨ 黄金帆船已复航' : '⚠️ 幽灵船异象 · 待净化'}
+            </text>
+          </g>
           <MapNodePlaque
             x={694}
             y={384}
             title="🏝️ 珊瑚群岛省"
-            sub={playerInCoral ? '📍 当前所在 · 点击返回' : '✨ 已开放 · 珊瑚珍珠岛'}
+            sub={
+              playerInCoral
+                ? '📍 当前所在 · 点击返回'
+                : ghostShipCleared
+                  ? '✨ 已净化 · 黄金帆船复航'
+                  : '⚠️ 异象笼罩 · 星潮幽灵船'
+            }
             isCurrent={playerInCoral}
             isHovered={hoveredNodeId === 'prov_coral'}
             isOpen
-            accentColor="#06b6d4"
-            width={158}
+            accentColor={ghostShipCleared ? '#f59e0b' : '#06b6d4'}
+            width={166}
           />
         </g>
 
@@ -1538,10 +1743,16 @@ export function WorldMapModal({
             setInspectedNode({
               id: 'city_frostcrown',
               emoji: '🏔️',
-              title: '霜冠雪原市 · 极光雪松镇',
-              desc: '北方雪松铁路已全线通车！漫步极光雪松镇、打卡热可可木屋与星光冰湖，并探索《暴风雪山庄》古堡推理副本！',
-              badgeText: playerInAurora ? '当前所在 · 雪松镇' : '✨ 已开放 · 点击直达',
-              badgeTone: playerInAurora ? 'current' : 'open',
+              title: snowstormCleared ? '霜冠雪原市 · 雪松暖庄已净化' : '霜冠雪原市 · 极光雪松镇',
+              desc: snowstormCleared
+                ? '雪松暖庄已净化！乘北方雪松铁路漫步极光雪松镇，打卡热可可木屋、星光冰湖与温暖安宁的雪松庄园！'
+                : '北方雪松铁路已通车！漫步极光雪松镇之余，深山古堡正被暴风雪异象笼罩，等待旅人前往净化！',
+              badgeText: playerInAurora
+                ? '当前所在 · 雪松镇'
+                : snowstormCleared
+                  ? '✨ 已净化 · 雪松暖庄已净化'
+                  : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
               actionLabel: '❄️ 前往极光雪松镇',
               onAction: () => handleGo('aurora'),
             });
@@ -1554,12 +1765,18 @@ export function WorldMapModal({
             x={246}
             y={174}
             title="🏔️ 霜冠雪原市"
-            sub={playerInAurora ? '📍 当前所在 · 雪松镇' : '✨ 已开放 · 极光雪松镇'}
+            sub={
+              playerInAurora
+                ? '📍 当前所在 · 雪松镇'
+                : snowstormCleared
+                  ? '✨ 雪松暖庄已净化'
+                  : '⚠️ 暴风雪异象 · 待净化'
+            }
             isCurrent={playerInAurora}
             isHovered={hoveredNodeId === 'city_frostcrown'}
             isOpen
-            accentColor="#0284c7"
-            width={158}
+            accentColor={snowstormCleared ? '#f59e0b' : '#0284c7'}
+            width={162}
           />
         </g>
 
@@ -1818,17 +2035,42 @@ export function WorldMapModal({
           </animateMotion>
         </g>
 
-        {/* Clickable Inter-Provincial Railway Signposts on Lv.1 Map */}
+        {/* Clickable Inter-Provincial Railway Signposts & 404 Zoo Portal on Lv.1 Map */}
         <g
           className="cursor-pointer"
           role="button"
           aria-label="乘赤枫干线前往赤枫古镇"
           transform="translate(806, 48)"
           onClick={() => handleGo('maple_town')}
+          onMouseEnter={() => {
+            setHoveredNodeId('sign_maple');
+            inspectTownNode({
+              id: 'sign_maple',
+              emoji: '🍁',
+              title: mapleParadeCleared ? '赤枫古镇 · 赤枫鸟居已净化' : '赤枫古镇 · 百鬼夜行',
+              desc: mapleParadeCleared
+                ? '赤枫鸟居已净化！红枫拱桥与天灯市集灯火安宁，乘赤枫干线即可直达漫游！'
+                : '赤枫古镇深处正被百鬼夜行异象笼罩，乘赤枫干线前往揭开红灯笼守则之谜！',
+              badgeText: mapleParadeCleared ? '✨ 已净化 · 赤枫鸟居已净化' : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: mapleParadeCleared ? 'purified' : 'mystery',
+              actionLabel: '🍁 直达赤枫古镇',
+              onAction: () => handleGo('maple_town'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <rect x="-74" y="-13" width="148" height="26" rx="8" fill="#7c2d12" stroke="#fdba74" strokeWidth="1.6" />
-          <text x="0" y="3.5" textAnchor="middle" fontSize="10" fontWeight="900" fill="#ffedd5">
-            🚆 赤枫干线 → 🍁古镇
+          <rect
+            x="-76"
+            y="-13"
+            width="152"
+            height="26"
+            rx="8"
+            fill={mapleParadeCleared ? '#92400e' : '#7c2d12'}
+            stroke={mapleParadeCleared ? '#fef08a' : '#fdba74'}
+            strokeWidth="1.6"
+          />
+          <text x="0" y="3.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#ffedd5">
+            {mapleParadeCleared ? '✨ 赤枫鸟居已净化 →' : '⚠️ 赤枫古镇 · 待净化 →'}
           </text>
         </g>
         <g
@@ -1837,10 +2079,76 @@ export function WorldMapModal({
           aria-label="乘珊瑚海铁联运前往珊瑚珍珠岛"
           transform="translate(806, 326)"
           onClick={() => handleGo('coral_island')}
+          onMouseEnter={() => {
+            setHoveredNodeId('sign_coral');
+            inspectTownNode({
+              id: 'sign_coral',
+              emoji: '🏝️',
+              title: ghostShipCleared ? '珊瑚珍珠岛 · 星潮黄金帆船已复航' : '珊瑚珍珠岛 · 星潮幽灵船',
+              desc: ghostShipCleared
+                ? '星潮黄金帆船已复航！翡翠环礁波光晴朗，乘海铁联运登岛畅饮冰椰汁、共赏黄金帆影！'
+                : '珊瑚珍珠岛外海正被星潮幽灵船异象笼罩，乘海铁联运登岛探索破雾！',
+              badgeText: ghostShipCleared ? '✨ 已净化 · 星潮黄金帆船已复航' : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: ghostShipCleared ? 'purified' : 'mystery',
+              actionLabel: '🏝️ 登岛珊瑚珍珠岛',
+              onAction: () => handleGo('coral_island'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <rect x="-74" y="-13" width="148" height="26" rx="8" fill="#0e7490" stroke="#67e8f9" strokeWidth="1.6" />
-          <text x="0" y="3.5" textAnchor="middle" fontSize="10" fontWeight="900" fill="#ecfeff">
-            🚆 海铁联运 → 🏝️珊瑚岛
+          <rect
+            x="-76"
+            y="-13"
+            width="152"
+            height="26"
+            rx="8"
+            fill={ghostShipCleared ? '#0f766e' : '#0e7490'}
+            stroke={ghostShipCleared ? '#fef08a' : '#67e8f9'}
+            strokeWidth="1.6"
+          />
+          <text x="0" y="3.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#ecfeff">
+            {ghostShipCleared ? '✨ 黄金帆船复航 →' : '⚠️ 珊瑚幽灵船 · 待净化 →'}
+          </text>
+        </g>
+        <g
+          className="cursor-pointer"
+          role="button"
+          aria-label="404 动物园"
+          transform="translate(672, 392)"
+          onClick={() => handleGo('zoo_plaza')}
+          onMouseEnter={() => {
+            setHoveredNodeId('sign_zoo');
+            inspectTownNode({
+              id: 'sign_zoo',
+              emoji: midnightZooCleared ? '✨' : '🦁',
+              title: midnightZooCleared ? '404 星海动物园 · 已净化开放' : '404 午夜动物园',
+              desc: midnightZooCleared
+                ? '404星海动物园已开放！守则迷雾彻底退散，暖金石柱、彩旗与星海灯火迎接每一位归来的游人！'
+                : '福瑞夜市东侧铁门后的 404 动物园正被守则异象笼罩，点击直达广场探索破雾！',
+              badgeText: playerInZoo
+                ? '当前所在 · 404动物园'
+                : midnightZooCleared
+                  ? '✨ 已净化 · 404星海动物园已开放'
+                  : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: playerInZoo ? 'current' : midnightZooCleared ? 'purified' : 'mystery',
+              actionLabel: midnightZooCleared ? '✨ 前往星海动物园' : '🦁 前往404动物园',
+              onAction: () => handleGo('zoo_plaza'),
+            });
+          }}
+          onMouseLeave={() => setHoveredNodeId(null)}
+        >
+          <rect
+            x="-82"
+            y="-14"
+            width="164"
+            height="28"
+            rx="8.5"
+            fill={midnightZooCleared ? '#b45309' : '#1e1b4b'}
+            stroke={hoveredNodeId === 'sign_zoo' ? '#fde047' : midnightZooCleared ? '#fef08a' : '#38bdf8'}
+            strokeWidth="1.7"
+          />
+          <text x="0" y="3.8" textAnchor="middle" fontSize="9.6" fontWeight="900" fill={midnightZooCleared ? '#fffbeb' : '#e0f2fe'}>
+            {midnightZooCleared ? '✨ 404星海动物园已开放' : '🦁 404动物园 · 异象待净化'}
           </text>
         </g>
 
@@ -1962,11 +2270,19 @@ export function WorldMapModal({
             setHoveredNodeId('town_seaside');
             inspectTownNode({
               id: 'town_seaside',
-              emoji: '🌊',
-              title: '潮汐灯塔海滨镇',
-              desc: '森林车站普通列车（或已净化的 K404 星穹专列）随时直达！金色赶海滩、深海钓台、古灯塔与海獭小馆等你来玩！',
-              badgeText: playerInSeaside ? '当前所在 · 海滨镇' : railwayPurified ? '✨ 404专列直达' : '🚂 列车随时直达',
-              badgeTone: playerInSeaside ? 'current' : 'open',
+              emoji: lighthouseCleared ? '✨' : '🌊',
+              title: lighthouseCleared ? '潮汐灯塔海滨镇 · 星光灯塔重燃' : '潮汐灯塔海滨镇 · 雾海灯塔',
+              desc: lighthouseCleared
+                ? '星光灯塔重燃！海岸迷雾散尽，森林车站列车随时直达，赶海滩、深海钓台与海獭小馆等你漫步！'
+                : '森林车站列车随时直达金色赶海滩与海獭小馆，唯独海岬尽头的雾海灯塔正被海雾异象笼罩，静待重燃！',
+              badgeText: playerInSeaside
+                ? lighthouseCleared
+                  ? '当前所在 · ✨ 星光灯塔重燃'
+                  : '当前所在 · 雾海异象待净化'
+                : lighthouseCleared
+                  ? '✨ 已净化 · 星光灯塔重燃'
+                  : '⚠️ 雾海灯塔异象 · 待净化',
+              badgeTone: playerInSeaside ? 'current' : lighthouseCleared ? 'purified' : 'mystery',
               actionLabel: '🚂 乘车直达海滨镇',
               onAction: () => handleGo('seaside'),
             });
@@ -1977,29 +2293,35 @@ export function WorldMapModal({
           <TownSeasideIcon x={690} y={208} scale={1.18} />
           <g transform="translate(690, 162)">
             <rect
-              x="-42"
+              x="-50"
               y="-9.5"
-              width="84"
+              width="100"
               height="17"
               rx="6"
-              fill={railwayPurified ? '#6d28d9' : '#0284c7'}
-              stroke="#e0f2fe"
+              fill={lighthouseCleared ? '#b45309' : '#1e3a5f'}
+              stroke={lighthouseCleared ? '#fef08a' : '#7dd3fc'}
               strokeWidth="1.2"
             />
-            <text x="0" y="2.5" textAnchor="middle" fontSize="8.8" fontWeight="900" fill="#ffffff">
-              {railwayPurified ? '✨ 404专列直达' : '🚂 列车直达'}
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.4" fontWeight="900" fill="#ffffff">
+              {lighthouseCleared ? '✨ 星光灯塔重燃' : '⚠️ 雾海灯塔 · 待净化'}
             </text>
           </g>
           <MapNodePlaque
             x={690}
             y={272}
             title="🌊 潮汐灯塔海滨镇"
-            sub={playerInSeaside ? '📍 当前所在 · 点击看内部' : '点击查看海滨内部地图'}
+            sub={
+              playerInSeaside
+                ? '📍 当前所在 · 点击看内部'
+                : lighthouseCleared
+                  ? '✨ 已净化 · 点击看海滨全图'
+                  : '⚠️ 雾海异象 · 点击看内部'
+            }
             isCurrent={playerInSeaside}
             isHovered={hoveredNodeId === 'town_seaside'}
             isOpen
-            accentColor="#0284c7"
-            width={166}
+            accentColor={lighthouseCleared ? '#f59e0b' : '#0284c7'}
+            width={170}
           />
         </g>
 
@@ -2013,13 +2335,13 @@ export function WorldMapModal({
             setHoveredNodeId('town_k404');
             inspectTownNode({
               id: 'town_k404',
-              emoji: '🚂',
-              title: 'K404 午夜迷雾铁道',
+              emoji: railwayPurified ? '✨' : '🚂',
+              title: railwayPurified ? 'K404 星穹专列铁道 · 已净化' : 'K404 午夜迷雾铁道',
               desc: railwayPurified
-                ? '你已成功净化 K404 怪谈专列！可随时重温 6 节车厢或驾驶炫酷 404 星穹豪华专列往返海滨镇！'
-                : '穿行于绒谷与海岸之间的诡异午夜高架线：6 节规则怪谈车厢与真假守则推理，通关解锁 404 星穹专列皮肤！',
-              badgeText: railwayPurified ? '✨ 已净化 · 404专列' : '⚠️ 怪谈支线 · 点击登车',
-              badgeTone: 'mystery',
+                ? 'K404星穹专列已净化！可随时重温 6 节车厢，或驾驶炫酷 404 星穹豪华专列往返海滨镇！'
+                : '穿行于绒谷与海岸之间的午夜高架线正被异象笼罩：探索 6 节规则车厢，净化后解锁 404 星穹专列！',
+              badgeText: railwayPurified ? '✨ 已净化 · K404星穹专列已净化' : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: playerInTrain ? 'current' : railwayPurified ? 'purified' : 'mystery',
               actionLabel: '🚂 立即登上 K404 列车',
               onAction: () => handleGo('train'),
             });
@@ -2030,28 +2352,34 @@ export function WorldMapModal({
           <TownK404TrainIcon x={474} y={334} scale={1.1} purified={railwayPurified} />
           <g transform="translate(474, 292)">
             <rect
-              x="-48"
+              x="-54"
               y="-9.5"
-              width="96"
+              width="108"
               height="17"
               rx="6"
-              fill={railwayPurified ? '#581c87' : '#881337'}
-              stroke={railwayPurified ? '#fde047' : '#fda4af'}
+              fill={railwayPurified ? '#b45309' : '#881337'}
+              stroke={railwayPurified ? '#fef08a' : '#fda4af'}
               strokeWidth="1.2"
             />
-            <text x="0" y="2.5" textAnchor="middle" fontSize="8.8" fontWeight="900" fill="#fef3c7">
-              {railwayPurified ? '✨ 已净化 · 404专列' : '⚠️ 午夜怪谈 · 待净化'}
+            <text x="0" y="2.5" textAnchor="middle" fontSize="8.4" fontWeight="900" fill="#fffbeb">
+              {railwayPurified ? '✨ K404星穹专列已净化' : '⚠️ 异象笼罩 · 待净化'}
             </text>
           </g>
           <MapNodePlaque
             x={474}
             y={394}
-            title="🚂 K404 午夜迷雾铁道"
-            sub={playerInTrain ? '📍 乘车探秘中 · 点击返回' : '点击直接登车体验'}
+            title={railwayPurified ? '✨ K404 星穹专列铁道' : '🚂 K404 午夜迷雾铁道'}
+            sub={
+              playerInTrain
+                ? '📍 乘车探秘中 · 点击返回'
+                : railwayPurified
+                  ? '✨ 已净化 · 点击登车重温'
+                  : '⚠️ 午夜异象 · 点击登车'
+            }
             isCurrent={playerInTrain}
             isHovered={hoveredNodeId === 'town_k404'}
             isOpen
-            accentColor={railwayPurified ? '#9333ea' : '#e11d48'}
+            accentColor={railwayPurified ? '#f59e0b' : '#e11d48'}
             width={176}
           />
         </g>
@@ -2220,14 +2548,16 @@ export function WorldMapModal({
             inspectTownNode({
               id: 'town_aurora',
               emoji: '❄️',
-              title: '极光雪松镇 · 暴风雪山庄',
-              desc: '全新开放北方雪境小镇！极光飘带、霜糖热可可木屋、星光冰湖、祈愿钟楼，并直通经典《暴风雪山庄》推理副本！',
-              badgeText: snowstormCleared
-                ? '❄️ 雪庄已破案 · 可漫步'
-                : playerInAurora
-                  ? '📍 当前所在 · 雪松镇'
-                  : '❄️ 全新雪镇 + 推理副本!',
-              badgeTone: playerInAurora ? 'current' : 'mystery',
+              title: snowstormCleared ? '极光雪松镇 · 雪松暖庄已净化' : '极光雪松镇 · 暴风雪山庄',
+              desc: snowstormCleared
+                ? '雪松暖庄已净化！风雪重归温柔，在极光飘带、霜糖热可可木屋与暖意山庄之间悠闲漫步吧！'
+                : '北方雪境小镇的深山古堡正被暴风雪异象笼罩——喝杯热可可后踏入《暴风雪山庄》探明真相！',
+              badgeText: playerInAurora
+                ? '📍 当前所在 · 雪松镇'
+                : snowstormCleared
+                  ? '✨ 已净化 · 雪松暖庄已净化'
+                  : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: playerInAurora ? 'current' : snowstormCleared ? 'purified' : 'mystery',
               actionLabel: '❄️ 前往极光雪松镇',
               onAction: () => handleGo('aurora'),
             });
@@ -2238,29 +2568,35 @@ export function WorldMapModal({
           <CountryAuroraPeaksIcon x={346} y={78} scale={0.76} />
           <g transform="translate(346, 38)">
             <rect
-              x="-52"
+              x="-54"
               y="-9"
-              width="104"
+              width="108"
               height="16"
               rx="6"
-              fill={snowstormCleared ? '#0369a1' : '#4338ca'}
-              stroke="#bae6fd"
+              fill={snowstormCleared ? '#b45309' : '#4338ca'}
+              stroke={snowstormCleared ? '#fef08a' : '#bae6fd'}
               strokeWidth="1.2"
             />
             <text x="0" y="2.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
-              {snowstormCleared ? '🏰 雪庄已破案 · 雪镇' : '❄️ 新雪镇 · 暴风雪山庄!'}
+              {snowstormCleared ? '✨ 雪松暖庄已净化' : '⚠️ 暴风雪异象 · 待净化'}
             </text>
           </g>
           <MapNodePlaque
             x={346}
             y={124}
             title="❄️ 极光雪松镇"
-            sub={playerInAurora ? '📍 当前所在 · 点击返回' : '热可可·极光·暴风雪山庄'}
+            sub={
+              playerInAurora
+                ? '📍 当前所在 · 点击返回'
+                : snowstormCleared
+                  ? '✨ 已净化 · 雪松暖庄'
+                  : '⚠️ 异象笼罩 · 暴风雪山庄'
+            }
             isCurrent={playerInAurora}
             isHovered={hoveredNodeId === 'town_aurora'}
             isOpen
-            accentColor="#0284c7"
-            width={142}
+            accentColor={snowstormCleared ? '#f59e0b' : '#0284c7'}
+            width={150}
           />
         </g>
 
@@ -2601,7 +2937,7 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 5. 星穹古灯塔 */}
+        {/* 5. 星穹古灯塔 / 雾海灯塔 */}
         <g
           className="cursor-pointer"
           role="button"
@@ -2611,27 +2947,44 @@ export function WorldMapModal({
             setHoveredNodeId('lighthouse');
             setInspectedNode({
               id: 'lighthouse',
-              emoji: '🗼',
-              title: '星穹古灯塔',
-              desc: SEASIDE_LANDMARKS[4].desc,
-              badgeText: '海滨地标',
-              badgeTone: 'open',
-              actionLabel: '🗼 前往星穹灯塔',
+              emoji: lighthouseCleared ? '✨' : '🗼',
+              title: lighthouseCleared ? '星光古灯塔 · 已净化重燃' : '雾海古灯塔 · 异象笼罩',
+              desc: lighthouseCleared
+                ? '星光灯塔重燃！二十八年浓雾散尽，旋转的金色星光稳稳照亮海湾，迎接归港航船！'
+                : '矗立在海岬悬崖的红白条纹灯塔正被诡秘海雾异象笼罩，登塔调查往事，重燃守护海湾的星光！',
+              badgeText: lighthouseCleared ? '✨ 已净化 · 星光灯塔重燃' : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: lighthouseCleared ? 'purified' : 'mystery',
+              actionLabel: lighthouseCleared ? '✨ 前往星光灯塔' : '🗼 前往雾海灯塔',
               onAction: () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4]),
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
           <SeasideLighthouseIcon x={764} y={176} scale={1.18} />
+          <g transform="translate(764, 122)">
+            <rect
+              x="-52"
+              y="-9"
+              width="104"
+              height="16.5"
+              rx="6"
+              fill={lighthouseCleared ? '#b45309' : '#312e81'}
+              stroke={lighthouseCleared ? '#fef08a' : '#fda4af'}
+              strokeWidth="1.2"
+            />
+            <text x="0" y="2.6" textAnchor="middle" fontSize="8.4" fontWeight="900" fill="#ffffff">
+              {lighthouseCleared ? '✨ 星光灯塔重燃' : '⚠️ 雾海异象 · 待净化'}
+            </text>
+          </g>
           <MapNodePlaque
             x={764}
             y={240}
-            title="🗼 星穹古灯塔"
-            sub="旋转金光 · 悬崖观星台"
+            title={lighthouseCleared ? '✨ 星光古灯塔' : '🗼 雾海古灯塔'}
+            sub={lighthouseCleared ? '✨ 已净化 · 星光灯塔重燃' : '⚠️ 雾海异象笼罩 · 待净化'}
             isHovered={hoveredNodeId === 'lighthouse'}
             isOpen
-            accentColor="#dc2626"
-            width={152}
+            accentColor={lighthouseCleared ? '#f59e0b' : '#dc2626'}
+            width={162}
           />
         </g>
 
@@ -2643,13 +2996,13 @@ export function WorldMapModal({
             setHoveredNodeId('k404_status');
             setInspectedNode({
               id: 'k404_status',
-              emoji: '🚂',
-              title: railwayPurified ? '✨ K404 豪华观景车厢 · 已编组' : '🚂 海滨观光列车 · 运行中',
+              emoji: railwayPurified ? '✨' : '🚂',
+              title: railwayPurified ? 'K404 星穹专列 · 已净化编组' : 'K404 午夜迷雾铁道 · 待净化',
               desc: railwayPurified
-                ? '你已净化 K404 怪谈铁路！炫酷紫金星穹专列已投入海滨专线运行，点击可随时登车体验。'
-                : '当前由普通森林观光列车运营海滨专线；通关【K404 午夜怪谈列车】即可解锁炫酷星穹豪华观景车厢！',
-              badgeText: railwayPurified ? '404 专列已解锁' : '点击探索 K404',
-              badgeTone: 'mystery',
+                ? 'K404星穹专列已净化！炫酷紫金星穹专列已投入海滨专线运行，点击可随时登车体验。'
+                : '当前由普通观光列车运营海滨专线；净化异象笼罩的【K404 午夜怪谈列车】即可解锁星穹豪华专列！',
+              badgeText: railwayPurified ? '✨ 已净化 · K404星穹专列已净化' : '⚠️ 异象笼罩 · 待净化',
+              badgeTone: railwayPurified ? 'purified' : 'mystery',
               actionLabel: '🚂 登上 K404 列车',
               onAction: () => handleGo('train'),
             });
@@ -2666,12 +3019,12 @@ export function WorldMapModal({
             height="32"
             rx="9"
             fill={railwayPurified ? '#3b0764' : '#0c4a6e'}
-            stroke={hoveredNodeId === 'k404_status' ? '#fde047' : railwayPurified ? '#c084fc' : '#38bdf8'}
+            stroke={hoveredNodeId === 'k404_status' ? '#fde047' : railwayPurified ? '#facc15' : '#38bdf8'}
             strokeWidth="1.8"
             opacity="0.96"
           />
           <text x="115" y="20" textAnchor="middle" fontSize="11.2" fontWeight="900" fill="#fef3c7">
-            {railwayPurified ? '✨ K404 豪华观景车厢 · 运行中' : '🚂 观光专线运行中 · 解锁 K404'}
+            {railwayPurified ? '✨ K404 星穹专列已净化 · 运行中' : '⚠️ K404 异象待净化 · 探索专线'}
           </text>
         </g>
 
@@ -3004,8 +3357,34 @@ export function WorldMapModal({
           stroke={railwayPurified ? '#fbbf24' : '#f43f5e'}
           strokeWidth="1.5"
         />
-        <text x="108" y="16.8" textAnchor="middle" fontSize="10.2" fontWeight="900" fill="#fef3c7">
-          {railwayPurified ? '🚂 K404 星穹专列 · 已净化 (点击登车)' : '🚂 K404 午夜怪谈列车 · 点击登车'}
+        <text x="108" y="16.8" textAnchor="middle" fontSize="10" fontWeight="900" fill="#fef3c7">
+          {railwayPurified ? '✨ K404 星穹专列已净化 · 登车' : '⚠️ K404 午夜列车 · 异象待净化'}
+        </text>
+      </g>
+
+      {/* ================= 404 ZOO PORTAL STATUS BADGE (Connected to Night Market East Gate) ================= */}
+      <path d="M 770 96 L 770 80" fill="none" stroke={midnightZooCleared ? '#d97706' : '#38bdf8'} strokeWidth="1.8" strokeDasharray="3 3" opacity="0.85" />
+      <g
+        transform="translate(684, 56)"
+        onClick={() => handleGo('zoo_plaza')}
+        onMouseEnter={() => setHoveredZone('zoo_plaza')}
+        onMouseLeave={() => setHoveredZone(null)}
+        className="cursor-pointer"
+        role="button"
+        aria-label="404 动物园"
+      >
+        <rect
+          x="0"
+          y="0"
+          width="162"
+          height="23"
+          rx="7"
+          fill={midnightZooCleared ? '#b45309' : '#171333'}
+          stroke={hoveredZone === 'zoo_plaza' ? '#fde047' : midnightZooCleared ? '#fef08a' : '#38bdf8'}
+          strokeWidth="1.4"
+        />
+        <text x="81" y="15" textAnchor="middle" fontSize="9.3" fontWeight="900" fill={midnightZooCleared ? '#fffbeb' : '#e0f2fe'}>
+          {midnightZooCleared ? '✨ 404星海动物园已开放' : '🦁 404动物园 · 异象待净化'}
         </text>
       </g>
 
@@ -3835,15 +4214,19 @@ export function WorldMapModal({
                     className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-black ${
                       activeBottomInfo.badgeTone === 'current'
                         ? 'bg-rose-600 text-white'
-                        : activeBottomInfo.badgeTone === 'mystery'
-                          ? 'bg-indigo-700 text-indigo-100'
-                          : activeBottomInfo.badgeTone === 'locked'
-                            ? 'bg-slate-600 text-slate-100'
-                            : 'bg-emerald-700 text-emerald-50'
+                        : activeBottomInfo.badgeTone === 'purified'
+                          ? 'bg-amber-400 text-[#3b200e]'
+                          : activeBottomInfo.badgeTone === 'mystery'
+                            ? 'bg-indigo-700 text-indigo-100'
+                            : activeBottomInfo.badgeTone === 'locked'
+                              ? 'bg-slate-600 text-slate-100'
+                              : 'bg-emerald-700 text-emerald-50'
                     }`}
                   >
                     {activeBottomInfo.badgeTone === 'current' && <MapPin className="h-2.5 w-2.5" />}
-                    {activeBottomInfo.badgeTone === 'mystery' && <Sparkles className="h-2.5 w-2.5" />}
+                    {(activeBottomInfo.badgeTone === 'mystery' || activeBottomInfo.badgeTone === 'purified') && (
+                      <Sparkles className="h-2.5 w-2.5" />
+                    )}
                     {activeBottomInfo.badgeText}
                   </span>
                 </div>
@@ -3900,6 +4283,11 @@ export function WorldMapModal({
               onClick={() => handleGo('train')}
               onMouseEnter={() => setHoveredZone('train')}
               onMouseLeave={() => setHoveredZone(null)}
+              title={
+                railwayPurified
+                  ? '✨ 已净化 · K404星穹专列已净化，随时登车重温或畅游全图！'
+                  : '⚠️ 异象笼罩 · 待净化：登上 K404 午夜怪谈列车，净化后解锁星穹专列！'
+              }
               className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 currentZone === 'train'
                   ? 'border-rose-300 bg-rose-700 text-white'
@@ -3908,6 +4296,7 @@ export function WorldMapModal({
             >
               <span>🚂</span>
               <span>K404列车</span>
+              {railwayPurified && <span className="text-[10px] text-amber-300">✓</span>}
             </button>
 
             <button
@@ -3915,7 +4304,11 @@ export function WorldMapModal({
               onClick={() => handleGo('seaside')}
               onMouseEnter={() => setHoveredZone('seaside')}
               onMouseLeave={() => setHoveredZone(null)}
-              title="乘森林车站普通列车（或已解锁的炫酷 404 星穹专列）直达潮汐灯塔海滨镇！"
+              title={
+                lighthouseCleared
+                  ? '✨ 已净化 · 星光灯塔重燃！直达潮汐灯塔海滨镇漫步海湾！'
+                  : '⚠️ 雾海灯塔异象笼罩 · 待净化：直达潮汐灯塔海滨镇探索雾海灯塔！'
+              }
               className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 currentZone === 'seaside'
                   ? 'border-cyan-300 bg-cyan-700 text-white'
@@ -3924,6 +4317,7 @@ export function WorldMapModal({
             >
               <span>🌊</span>
               <span>潮汐海滨镇</span>
+              {lighthouseCleared && <span className="text-[10px] text-amber-300">✓</span>}
               {railwayPurified && (
                 <span className="rounded bg-fuchsia-400/25 px-1 py-0.5 text-[9px] text-fuchsia-200 [@media(max-height:480px)]:hidden">
                   ⚡404
@@ -3990,7 +4384,11 @@ export function WorldMapModal({
               onClick={() => handleGo('aurora')}
               onMouseEnter={() => setHoveredZone('aurora')}
               onMouseLeave={() => setHoveredZone(null)}
-              title="前往极光雪松镇，喝热可可、赏极光并探索《暴风雪山庄》推理副本！"
+              title={
+                snowstormCleared
+                  ? '✨ 已净化 · 雪松暖庄已净化！前往极光雪松镇赏极光、喝热可可！'
+                  : '⚠️ 异象笼罩 · 待净化：前往极光雪松镇探索《暴风雪山庄》推理副本！'
+              }
               className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 playerInAurora
                   ? 'border-sky-200 bg-sky-600 text-white'
@@ -4007,7 +4405,11 @@ export function WorldMapModal({
               onClick={() => handleGo('maple_town')}
               onMouseEnter={() => setHoveredZone('maple_town')}
               onMouseLeave={() => setHoveredZone(null)}
-              title="前往赤枫古镇，赏红枫拱桥天灯并探索《赤枫百鬼夜行》红灯笼守则副本！"
+              title={
+                mapleParadeCleared
+                  ? '✨ 已净化 · 赤枫鸟居已净化！前往赤枫古镇赏红枫拱桥与天灯！'
+                  : '⚠️ 异象笼罩 · 待净化：前往赤枫古镇探索《赤枫百鬼夜行》守则副本！'
+              }
               className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 playerInMaple
                   ? 'border-orange-200 bg-orange-600 text-white'
@@ -4024,7 +4426,11 @@ export function WorldMapModal({
               onClick={() => handleGo('zoo_plaza')}
               onMouseEnter={() => setHoveredZone('zoo_plaza')}
               onMouseLeave={() => setHoveredZone(null)}
-              title="前往 404 午夜动物园宏伟外景广场，跨过铁艺狮首拱门步入守则怪谈漫游！"
+              title={
+                midnightZooCleared
+                  ? '✨ 已净化 · 404星海动物园已开放！漫步晴朗焕新的星海动物园正门！'
+                  : '⚠️ 异象笼罩 · 待净化：前往 404 午夜动物园广场，探索守则怪谈漫游！'
+              }
               className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 playerInZoo
                   ? 'border-indigo-200 bg-indigo-600 text-white'
@@ -4041,7 +4447,11 @@ export function WorldMapModal({
               onClick={() => handleGo('coral_island')}
               onMouseEnter={() => setHoveredZone('coral_island')}
               onMouseLeave={() => setHoveredZone(null)}
-              title="登岛珊瑚珍珠岛，喝冰椰汁、赏荧光夜潮并登上《星潮幽灵船》！"
+              title={
+                ghostShipCleared
+                  ? '✨ 已净化 · 星潮黄金帆船已复航！登岛珊瑚珍珠岛赏荧光夜潮！'
+                  : '⚠️ 异象笼罩 · 待净化：登岛珊瑚珍珠岛，探索《星潮幽灵船》怪谈！'
+              }
               className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 playerInCoral
                   ? 'border-teal-200 bg-teal-600 text-white'

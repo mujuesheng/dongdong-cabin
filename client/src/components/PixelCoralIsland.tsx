@@ -55,6 +55,7 @@ import {
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 
@@ -120,6 +121,7 @@ export function PixelCoralIsland({
 
   // Core UI & HUD state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [ghostShipCleared, setGhostShipCleared] = useState<boolean>(() => isGhostShipCleared());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [showAllTags, setShowAllTags] = useState(true);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -158,12 +160,14 @@ export function PixelCoralIsland({
   const skyModeRef = useRef<SkyMode>(skyMode);
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
+  const ghostShipClearedRef = useRef<boolean>(ghostShipCleared);
 
   hoveredIdRef.current = hoveredId;
   activePanelRef.current = activePanel;
   skyModeRef.current = skyMode;
   characterRef.current = character;
   petConfigRef.current = pet;
+  ghostShipClearedRef.current = ghostShipCleared;
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -245,17 +249,23 @@ export function PixelCoralIsland({
   const clearPlayerActionRef = useRef(clearPlayerAction);
   clearPlayerActionRef.current = clearPlayerAction;
 
-  // Subscribe to BGM status & unified Honey Coin updates
+  // Subscribe to BGM status, unified Honey Coin updates & ghost_ship purification status
   useEffect(() => {
+    setGhostShipCleared(isGhostShipCleared());
     const unsubBgm = worldBgmEngine.subscribe((st) => setBgmStatus(st));
-    const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    const onCoinsChanged = () => {
+      setCoins(getTownHoneyCoins());
+      setGhostShipCleared(isGhostShipCleared());
+    };
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('focus', onCoinsChanged);
+    window.addEventListener('storage', onCoinsChanged);
     const interval = window.setInterval(onCoinsChanged, 2500);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('focus', onCoinsChanged);
+      window.removeEventListener('storage', onCoinsChanged);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
@@ -687,6 +697,7 @@ export function PixelCoralIsland({
             skyMode: skyModeRef.current,
             hoveredId: hoveredIdRef.current,
             pearlGlowElapsedSec,
+            ghostShipCleared: ghostShipClearedRef.current,
           });
 
           // 2. Y-sorted foreground props, Sea-Turtle Shipwright 「青壳」, pet & player!
@@ -859,24 +870,34 @@ export function PixelCoralIsland({
             />
 
             {/* 5 Interactive Coral Pearl Island Hotspots */}
-            {CORAL_HOTSPOTS.map((sp) => (
-              <rect
-                key={sp.id}
-                x={sp.x}
-                y={sp.y}
-                width={sp.w}
-                height={sp.h}
-                rx="4"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHoveredId(sp.id)}
-                onMouseLeave={() => setHoveredId((prev) => (prev === sp.id ? null : prev))}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleHotspotClick(sp);
-                }}
-              />
-            ))}
+            {CORAL_HOTSPOTS.map((sp) => {
+              const tooltipText =
+                sp.id === 'ghostShipPier'
+                  ? ghostShipCleared
+                    ? '✨ 星潮黄金帆船（已净化）'
+                    : '⛵ 星潮幽灵船（迷雾幽影）'
+                  : `${sp.emoji} ${sp.label}`;
+              return (
+                <rect
+                  key={sp.id}
+                  x={sp.x}
+                  y={sp.y}
+                  width={sp.w}
+                  height={sp.h}
+                  rx="4"
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredId(sp.id)}
+                  onMouseLeave={() => setHoveredId((prev) => (prev === sp.id ? null : prev))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleHotspotClick(sp);
+                  }}
+                >
+                  <title>{tooltipText}</title>
+                </rect>
+              );
+            })}
 
             {/* Dedicated Sea-Turtle Shipwright 「青壳」 direct chat hitbox beside Clipper Pier */}
             <rect
@@ -917,14 +938,40 @@ export function PixelCoralIsland({
               const isNear = nearbyId === sp.id;
               const isHover = hoveredId === sp.id;
               const isFocused = isHover || (!hoveredId && isNear);
-              const useDetail = isFocused && !showAllTags;
-              const titleText = useDetail ? `${sp.emoji} ${sp.label}` : `${sp.emoji}${sp.shortLabel}`;
-              const hintText = isNear ? '按 E / 点击互动' : sp.subLabel;
+              const isShip = sp.id === 'ghostShipPier';
+              const useDetail = isHover || (isFocused && !showAllTags);
+              const resolvedEmoji = isShip ? (ghostShipCleared ? '✨' : '⛵') : sp.emoji;
+              const resolvedLabel = isShip
+                ? ghostShipCleared
+                  ? '星潮黄金帆船（已净化）'
+                  : '星潮幽灵船（迷雾幽影）'
+                : sp.label;
+              const resolvedShortLabel = isShip
+                ? ghostShipCleared
+                  ? '星潮黄金帆船（已净化）'
+                  : '星潮幽灵船（迷雾幽影）'
+                : sp.shortLabel;
+              const resolvedSubLabel = isShip
+                ? ghostShipCleared
+                  ? '已净化 · 重温《星潮幽灵船》'
+                  : '迷雾幽影 · 登船《星潮幽灵船》'
+                : sp.subLabel;
+              const resolvedAccent = isShip
+                ? ghostShipCleared
+                  ? '#fbbf24'
+                  : '#38e8d2'
+                : sp.accent;
+              const titleText = useDetail
+                ? `${resolvedEmoji} ${resolvedLabel}`
+                : isShip
+                  ? `${resolvedEmoji} ${resolvedShortLabel}`
+                  : `${resolvedEmoji}${resolvedShortLabel}`;
+              const hintText = isNear ? '按 E / 点击互动' : resolvedSubLabel;
 
-              const titleFs = useDetail ? 6.2 : 5.4;
-              const hintFs = 4.6;
+              const titleFs = useDetail ? 6.0 : isShip ? 5.0 : 5.4;
+              const hintFs = 4.5;
               const boxW = Math.min(
-                useDetail ? 114 : 64,
+                useDetail ? 122 : isShip ? 96 : 64,
                 Math.max(
                   measureCompactTagWidth(titleText, titleFs),
                   useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
@@ -945,6 +992,7 @@ export function PixelCoralIsland({
                     handleHotspotClick(sp, true);
                   }}
                 >
+                  <title>{`${resolvedEmoji} ${resolvedLabel}`}</title>
                   <rect
                     x={cx - boxW / 2 + 0.9}
                     y={ty + 1.1}
@@ -960,14 +1008,14 @@ export function PixelCoralIsland({
                     width={boxW}
                     height={boxH}
                     rx="3"
-                    fill="#0b283b"
+                    fill={isShip && ghostShipCleared ? '#2d180a' : '#0b283b'}
                     fillOpacity={isFocused ? '0.96' : '0.88'}
-                    stroke={isFocused ? sp.accent : '#38bdf8'}
+                    stroke={isFocused ? resolvedAccent : isShip ? resolvedAccent : '#38bdf8'}
                     strokeWidth={isFocused ? '1.05' : '0.68'}
                   />
                   <polygon
                     points={`${cx - 2.3},${ty + boxH} ${cx + 2.3},${ty + boxH} ${cx},${ty + boxH + 2.7}`}
-                    fill={isFocused ? sp.accent : '#38bdf8'}
+                    fill={isFocused ? resolvedAccent : isShip ? resolvedAccent : '#38bdf8'}
                   />
                   <text
                     x={cx}
@@ -975,7 +1023,7 @@ export function PixelCoralIsland({
                     textAnchor="middle"
                     fontSize={titleFs}
                     fontWeight="800"
-                    fill="#f0fdfa"
+                    fill={isShip && ghostShipCleared ? '#fef3c7' : '#f0fdfa'}
                     style={{ userSelect: 'none' }}
                   >
                     {titleText}
@@ -1340,7 +1388,11 @@ export function PixelCoralIsland({
             <div className="flex items-center justify-between border-b border-cyan-400/35 bg-cyan-950/75 px-4 py-3">
               <div className="flex items-center gap-2 text-sm font-black text-cyan-100">
                 <Sparkles className="h-4 w-4 text-cyan-300" />
-                <span>🏴‍☠️ 《星潮幽灵船 · 珍珠罗盘航海录》</span>
+                <span>
+                  {ghostShipCleared
+                    ? '✨ 星潮黄金帆船（已净化）· 《星潮幽灵船》'
+                    : '⛵ 星潮幽灵船（迷雾幽影）· 《星潮幽灵船》'}
+                </span>
               </div>
               <button
                 type="button"

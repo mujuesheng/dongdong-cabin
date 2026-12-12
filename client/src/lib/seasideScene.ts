@@ -834,6 +834,27 @@ export interface SeasideRenderState {
   activeEmote?: ActivePlayerEmote | null;
   hoveredId?: string | null;
   diggingPoolIndex?: number | null;
+  lighthouseCleared?: boolean;
+}
+
+/**
+ * Computes the lighthouse beacon luminance factor.
+ * - Cleared: steady brilliant golden Fresnel beam (1.0).
+ * - Unclear (1998 Lost-17-Minutes Ghost-Fog Curse): unstable stuttering pale-teal flicker
+ *   that periodically blacks out briefly!
+ */
+function getLighthouseBeaconFactor(t: number, lighthouseCleared: boolean): number {
+  if (lighthouseCleared) return 1.0;
+  const cycle = t % 5.4;
+  // Brief total blackouts evoking the "1998 失落17分钟" lighthouse curse
+  if ((cycle > 3.65 && cycle < 4.28) || (cycle > 4.44 && cycle < 4.58)) {
+    return 0.05;
+  }
+  const jitter =
+    0.58 +
+    0.26 * Math.sin(t * 11.4) * Math.cos(t * 4.7) +
+    0.16 * Math.sin(t * 23.1);
+  return Math.max(0.18, Math.min(1.0, jitter));
 }
 
 function getSkyPalette(skyMode: SkyMode, season: TownSeason) {
@@ -1915,14 +1936,15 @@ function drawLighthouseAndCafe(
   skyMode: SkyMode,
   season: TownSeason,
   pal: ReturnType<typeof getSkyPalette>,
-  hoveredId?: string | null
+  hoveredId?: string | null,
+  lighthouseCleared = false
 ) {
   const hoverLighthouse = hoveredId === 'lighthouse';
   const hoverCafe = hoveredId === 'cafe';
 
   // === GRASSY COASTAL CLIFF HEADLAND (x: 478..640, y: 176..268) ===
-  // Rocky cliff face
-  ctx.fillStyle = '#57534e';
+  // Rocky cliff face (damp storm-slate under ghost-fog curse vs warm sunlit coastal stone when cleared)
+  ctx.fillStyle = lighthouseCleared ? '#57534e' : '#334155';
   ctx.beginPath();
   ctx.moveTo(476, 266);
   ctx.lineTo(486, 210);
@@ -1934,14 +1956,14 @@ function drawLighthouseAndCafe(
   ctx.fill();
 
   // Chiseled cliff facets
-  fillR(ctx, 494, 212, 34, 16, '#78716c');
-  fillR(ctx, 540, 198, 42, 22, '#6b6560');
-  fillR(ctx, 588, 196, 48, 28, '#524d49');
-  fillR(ctx, 548, 200, 32, 3, '#a8a29e');
-  fillR(ctx, 594, 204, 26, 3, '#78716c');
+  fillR(ctx, 494, 212, 34, 16, lighthouseCleared ? '#78716c' : '#475569');
+  fillR(ctx, 540, 198, 42, 22, lighthouseCleared ? '#6b6560' : '#334155');
+  fillR(ctx, 588, 196, 48, 28, lighthouseCleared ? '#524d49' : '#1e293b');
+  fillR(ctx, 548, 200, 32, 3, lighthouseCleared ? '#a8a29e' : '#64748b');
+  fillR(ctx, 594, 204, 26, 3, lighthouseCleared ? '#78716c' : '#475569');
 
-  // Lush cliff top turf (season-adapted)
-  ctx.fillStyle = pal.cliffGrass;
+  // Cliff top turf (somber sea-moss slate around haunted lighthouse vs lush sunlit turf when cleared)
+  ctx.fillStyle = lighthouseCleared ? pal.cliffGrass : '#1e3a3a';
   ctx.beginPath();
   ctx.moveTo(484, 212);
   ctx.quadraticCurveTo(532, 188, 578, 184);
@@ -1951,87 +1973,158 @@ function drawLighthouseAndCafe(
   ctx.lineTo(484, 220);
   ctx.closePath();
   ctx.fill();
-  // Highlight grass fringe & crisp coastal headland wildflowers/tufts
-  fillR(ctx, 530, 189, 108, 3, pal.cliffGrassHi);
-  const cliffAccent =
-    season === 'winter' ? '#ffffff' : season === 'autumn' ? '#fbbf24' : season === 'spring' ? '#fbcfe8' : '#fef08a';
-  for (let i = 0; i < 8; i++) {
-    const gx = 536 + i * 13;
-    const gy = 191 + (i % 3) * 3;
-    fillR(ctx, gx, gy, 2, 2, pal.cliffGrassHi);
-    if (i % 2 === 0) {
-      fillR(ctx, gx + 1, gy - 1, 1.5, 1.5, cliffAccent);
+  // Highlight grass fringe & coastal headland wildflowers/tufts
+  fillR(ctx, 530, 189, 108, 3, lighthouseCleared ? pal.cliffGrassHi : '#2d5a58');
+  if (lighthouseCleared) {
+    const cliffAccent =
+      season === 'winter' ? '#ffffff' : season === 'autumn' ? '#fbbf24' : season === 'spring' ? '#fbcfe8' : '#fef08a';
+    for (let i = 0; i < 8; i++) {
+      const gx = 536 + i * 13;
+      const gy = 191 + (i % 3) * 3;
+      fillR(ctx, gx, gy, 2, 2, pal.cliffGrassHi);
+      if (i % 2 === 0) {
+        fillR(ctx, gx + 1, gy - 1, 1.5, 1.5, cliffAccent);
+      }
     }
   }
 
-  // === TALL RED-AND-WHITE STRIPED BRICK LIGHTHOUSE (cx: 582, y: 42..196) ===
+  // === LIGHTHOUSE TOWER (cx: 582, y: 42..196) ===
+  // Before Clear: Storm-stained weathered slate masonry, ghost-fog bank & stuttering cyan-green cursed beacon
+  // After Clear: Gleaming white & coral-red striped lighthouse, clear air, warm golden Fresnel beacon & pennants
   const lx = 582;
+  const beaconFactor = getLighthouseBeaconFactor(t, lighthouseCleared);
+
+  // Back swirling cold pale-teal ghost-fog layer behind tower base when cursed!
+  if (!lighthouseCleared) {
+    for (let f = 0; f < 6; f++) {
+      const drift = Math.sin(t * (0.55 + f * 0.14) + f * 1.3) * 14;
+      const fx = 538 + f * 18 + drift;
+      const fy = 186 + (f % 3) * 5;
+      const rx = 24 + (f % 3) * 9;
+      const ry = 7 + (f % 2) * 3;
+      ctx.fillStyle = f % 2 === 0 ? 'rgba(94, 214, 204, 0.24)' : 'rgba(148, 226, 220, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   // 1. ROTATING LAYERED TRANSLUCENT PIXEL LIGHT BEAM
   const beamSweep = Math.sin(t * 0.78);
   const beamAngle = Math.PI + beamSweep * 0.56; // sweeps gracefully left across ocean & sky
-  const beamLen = skyMode === 'night' ? 420 : skyMode === 'sunset' ? 320 : 190;
-  const baseAlpha = skyMode === 'night' ? 0.24 : skyMode === 'sunset' ? 0.16 : 0.08;
+  const beamLen = lighthouseCleared
+    ? skyMode === 'night'
+      ? 425
+      : skyMode === 'sunset'
+        ? 330
+        : 205
+    : skyMode === 'night'
+      ? 380
+      : skyMode === 'sunset'
+        ? 295
+        : 215;
+  const baseAlpha =
+    (lighthouseCleared
+      ? skyMode === 'night'
+        ? 0.26
+        : skyMode === 'sunset'
+          ? 0.18
+          : 0.095
+      : skyMode === 'night'
+        ? 0.24
+        : skyMode === 'sunset'
+          ? 0.18
+          : 0.13) * beaconFactor;
   const originX = lx;
   const originY = 72;
 
   ctx.save();
-  // 3 nested translucent light wedges for crisp layered luminance
-  for (let layer = 0; layer < 3; layer++) {
-    const spread = 0.19 - layer * 0.052;
-    const len = beamLen * (1 - layer * 0.12);
-    const alpha = baseAlpha * (0.55 + layer * 0.45);
-    ctx.fillStyle =
-      layer === 2
-        ? `rgba(255, 253, 224, ${alpha.toFixed(3)})`
-        : `rgba(254, 240, 138, ${alpha.toFixed(3)})`;
+  if (baseAlpha > 0.012) {
+    // 3 nested translucent light wedges for crisp layered luminance
+    for (let layer = 0; layer < 3; layer++) {
+      const spread = 0.19 - layer * 0.052;
+      const len = beamLen * (1 - layer * 0.12);
+      const alpha = baseAlpha * (0.55 + layer * 0.45);
+      if (lighthouseCleared) {
+        ctx.fillStyle =
+          layer === 2
+            ? `rgba(255, 253, 224, ${alpha.toFixed(3)})`
+            : `rgba(255, 228, 132, ${alpha.toFixed(3)})`;
+      } else {
+        ctx.fillStyle =
+          layer === 2
+            ? `rgba(204, 251, 241, ${alpha.toFixed(3)})`
+            : `rgba(110, 210, 200, ${alpha.toFixed(3)})`;
+      }
+      ctx.beginPath();
+      ctx.moveTo(originX, originY);
+      ctx.lineTo(originX + Math.cos(beamAngle - spread) * len, originY + Math.sin(beamAngle - spread) * len);
+      ctx.lineTo(originX + Math.cos(beamAngle + spread) * len, originY + Math.sin(beamAngle + spread) * len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Subtle opposite counter-beam on right side
+    const revAngle = beamAngle + Math.PI;
+    ctx.fillStyle = lighthouseCleared
+      ? `rgba(255, 228, 132, ${(baseAlpha * 0.48).toFixed(3)})`
+      : `rgba(110, 210, 200, ${(baseAlpha * 0.44).toFixed(3)})`;
     ctx.beginPath();
     ctx.moveTo(originX, originY);
-    ctx.lineTo(originX + Math.cos(beamAngle - spread) * len, originY + Math.sin(beamAngle - spread) * len);
-    ctx.lineTo(originX + Math.cos(beamAngle + spread) * len, originY + Math.sin(beamAngle + spread) * len);
+    ctx.lineTo(originX + Math.cos(revAngle - 0.11) * 110, originY + Math.sin(revAngle - 0.11) * 110);
+    ctx.lineTo(originX + Math.cos(revAngle + 0.11) * 110, originY + Math.sin(revAngle + 0.11) * 110);
     ctx.closePath();
     ctx.fill();
-  }
-  // Subtle opposite counter-beam on right side
-  const revAngle = beamAngle + Math.PI;
-  ctx.fillStyle = `rgba(254, 240, 138, ${(baseAlpha * 0.48).toFixed(3)})`;
-  ctx.beginPath();
-  ctx.moveTo(originX, originY);
-  ctx.lineTo(originX + Math.cos(revAngle - 0.11) * 110, originY + Math.sin(revAngle - 0.11) * 110);
-  ctx.lineTo(originX + Math.cos(revAngle + 0.11) * 110, originY + Math.sin(revAngle + 0.11) * 110);
-  ctx.closePath();
-  ctx.fill();
 
-  // Golden lighthouse beacon dust motes & sea-mist sparkles drifting inside the beam at sunset/night!
-  if (skyMode !== 'day') {
-    const moteCount = skyMode === 'night' ? 20 : 14;
-    for (let m = 0; m < moteCount; m++) {
-      const distFrac = 0.08 + ((hash2d(m, 331) + t * (0.04 + (m % 3) * 0.015)) % 0.8);
-      const dist = distFrac * beamLen * 0.88;
-      const angOff = (hash2d(m, 337) - 0.5) * 0.28 + Math.sin(t * 1.4 + m * 1.9) * 0.025;
-      const mx = originX + Math.cos(beamAngle + angOff) * dist;
-      const my = originY + Math.sin(beamAngle + angOff) * dist;
-      if (mx < 0 || mx > SEASIDE_W || my < 0 || my > 240) continue;
-      const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(t * 3.8 + m * 2.4));
-      const fade = (1 - distFrac * 0.65) * (skyMode === 'night' ? 0.88 : 0.68) * twinkle;
-      const col = m % 3 === 0 ? `rgba(255, 253, 224, ${fade.toFixed(2)})` : `rgba(254, 240, 138, ${fade.toFixed(2)})`;
-      fillR(ctx, mx, my, m % 4 === 0 ? 2 : 1.5, m % 4 === 0 ? 2 : 1.5, col);
-      if (m % 5 === 0 && twinkle > 0.78) {
-        fillR(ctx, mx - 1.5, my, 4.5, 0.8, col);
-        fillR(ctx, mx + 0.3, my - 1.5, 0.8, 4.5, col);
+    // Beam dust motes (warm golden sparkles when purified vs eerie pale-teal mist specks when cursed)
+    if (skyMode !== 'day' || !lighthouseCleared) {
+      const moteCount = skyMode === 'night' ? 20 : 14;
+      for (let m = 0; m < moteCount; m++) {
+        const distFrac = 0.08 + ((hash2d(m, 331) + t * (0.04 + (m % 3) * 0.015)) % 0.8);
+        const dist = distFrac * beamLen * 0.88;
+        const angOff = (hash2d(m, 337) - 0.5) * 0.28 + Math.sin(t * 1.4 + m * 1.9) * 0.025;
+        const mx = originX + Math.cos(beamAngle + angOff) * dist;
+        const my = originY + Math.sin(beamAngle + angOff) * dist;
+        if (mx < 0 || mx > SEASIDE_W || my < 0 || my > 240) continue;
+        const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(t * 3.8 + m * 2.4));
+        const fade = (1 - distFrac * 0.65) * (skyMode === 'night' ? 0.88 : 0.68) * twinkle * beaconFactor;
+        const col = lighthouseCleared
+          ? m % 3 === 0
+            ? `rgba(255, 253, 224, ${fade.toFixed(2)})`
+            : `rgba(254, 240, 138, ${fade.toFixed(2)})`
+          : m % 3 === 0
+            ? `rgba(204, 251, 241, ${fade.toFixed(2)})`
+            : `rgba(110, 210, 200, ${fade.toFixed(2)})`;
+        fillR(ctx, mx, my, m % 4 === 0 ? 2 : 1.5, m % 4 === 0 ? 2 : 1.5, col);
+        if (m % 5 === 0 && twinkle > 0.78) {
+          fillR(ctx, mx - 1.5, my, 4.5, 0.8, col);
+          fillR(ctx, mx + 0.3, my - 1.5, 0.8, 4.5, col);
+        }
       }
     }
   }
   ctx.restore();
 
   // 2. Lighthouse stone plinth
-  drawBevelPanel(ctx, lx - 24, 184, 48, 16, '#94a3b8', '#cbd5e1', '#475569', '#1e293b');
-  for (let sx = lx - 21; sx < lx + 20; sx += 10) {
-    fillR(ctx, sx, 187, 8, 5, '#cbd5e1');
-    fillR(ctx, sx + 2, 193, 8, 5, '#64748b');
+  if (lighthouseCleared) {
+    drawBevelPanel(ctx, lx - 24, 184, 48, 16, '#94a3b8', '#e2e8f0', '#475569', '#1e293b');
+    for (let sx = lx - 21; sx < lx + 20; sx += 10) {
+      fillR(ctx, sx, 187, 8, 5, '#e2e8f0');
+      fillR(ctx, sx + 2, 193, 8, 5, '#64748b');
+    }
+  } else {
+    drawBevelPanel(ctx, lx - 24, 184, 48, 16, '#1e293b', '#475569', '#0f172a', '#090d16');
+    for (let sx = lx - 21; sx < lx + 20; sx += 10) {
+      fillR(ctx, sx, 187, 8, 5, '#334155');
+      fillR(ctx, sx + 2, 193, 8, 5, '#1e293b');
+      // Dark damp moss & sea-salt algae clinging to cursed foundation stones
+      if ((sx - lx) % 20 !== 0) {
+        fillR(ctx, sx + 1, 196, 6, 2.5, '#115e59');
+        fillR(ctx, sx + 2, 191, 4, 1.5, '#134e4a');
+      }
+    }
   }
 
-  // 3. Tapered red-and-white striped brick tower (y: 88..185)
+  // 3. Tapered masonry tower (y: 88..185)
   const stripeBands = [
     { y: 88, h: 16, red: true },
     { y: 104, h: 16, red: false },
@@ -2042,7 +2135,7 @@ function drawLighthouseAndCafe(
   ];
 
   // Outer silhouette outline
-  ctx.fillStyle = '#241414';
+  ctx.fillStyle = lighthouseCleared ? '#241414' : '#090e18';
   ctx.beginPath();
   ctx.moveTo(lx - 13, 87);
   ctx.lineTo(lx + 13, 87);
@@ -2057,8 +2150,35 @@ function drawLighthouseAndCafe(
     const hw0 = 11.5 + t0 * 8;
     const hw1 = 11.5 + t1 * 8;
 
-    // Base fill
-    ctx.fillStyle = b.red ? '#dc2626' : '#f8fafc';
+    // Base fill: classic white & coral-red when purified vs storm-stained dark slate-grey when cursed!
+    const bandBase = lighthouseCleared
+      ? b.red
+        ? '#ef4444'
+        : '#f8fafc'
+      : b.red
+        ? '#1e293b'
+        : '#334155';
+    const bandHi = lighthouseCleared
+      ? b.red
+        ? '#fca5a5'
+        : '#ffffff'
+      : b.red
+        ? '#334155'
+        : '#475569';
+    const bandSh = lighthouseCleared
+      ? b.red
+        ? '#b91c1c'
+        : '#cbd5e1'
+      : b.red
+        ? '#0f172a'
+        : '#1e293b';
+    const mortar = lighthouseCleared
+      ? b.red
+        ? '#991b1b'
+        : '#94a3b8'
+      : '#0f172a';
+
+    ctx.fillStyle = bandBase;
     ctx.beginPath();
     ctx.moveTo(lx - hw0, b.y);
     ctx.lineTo(lx + hw0, b.y);
@@ -2067,8 +2187,8 @@ function drawLighthouseAndCafe(
     ctx.closePath();
     ctx.fill();
 
-    // Left sunlit bevel highlight strip
-    ctx.fillStyle = b.red ? '#f87171' : '#ffffff';
+    // Left bevel highlight strip
+    ctx.fillStyle = bandHi;
     ctx.beginPath();
     ctx.moveTo(lx - hw0, b.y);
     ctx.lineTo(lx - hw0 + 4.5, b.y);
@@ -2078,7 +2198,7 @@ function drawLighthouseAndCafe(
     ctx.fill();
 
     // Right cylindrical shadow strip
-    ctx.fillStyle = b.red ? '#991b1b' : '#cbd5e1';
+    ctx.fillStyle = bandSh;
     ctx.beginPath();
     ctx.moveTo(lx + hw0 - 5, b.y);
     ctx.lineTo(lx + hw0, b.y);
@@ -2088,7 +2208,6 @@ function drawLighthouseAndCafe(
     ctx.fill();
 
     // Crisp micro-pixel mortar brick seams!
-    const mortar = b.red ? '#7f1d1d' : '#94a3b8';
     for (let my = b.y + 4; my < b.y + b.h; my += 5) {
       const mhw = 11 + ((my - 88) / 97) * 7.5;
       fillR(ctx, lx - mhw + 1, my, mhw * 2 - 2, 0.8, mortar);
@@ -2098,101 +2217,297 @@ function drawLighthouseAndCafe(
     }
   }
 
-  // Spiral staircase slit windows & inviting ENTERABLE arched oak lighthouse doorway!
+  // Dark mossy sea-salt streaks & storm weathering cracks down cursed tower masonry
+  if (!lighthouseCleared) {
+    // Vertical damp moss streaks clinging beneath gallery & lower wall
+    fillR(ctx, lx - 10, 90, 2.5, 22, '#134e4a');
+    fillR(ctx, lx - 9, 108, 1.5, 16, '#115e59');
+    fillR(ctx, lx + 7, 94, 2.5, 28, '#134e4a');
+    fillR(ctx, lx + 8, 118, 2, 22, '#0f2f2f');
+    fillR(ctx, lx - 14, 148, 3, 30, '#134e4a');
+    fillR(ctx, lx + 11, 142, 3, 36, '#115e59');
+    // Pale sea-salt crust streaks & weathered cracks
+    fillR(ctx, lx - 6, 122, 1.2, 18, '#64748b');
+    fillR(ctx, lx + 4, 134, 1.2, 14, '#090d16');
+    fillR(ctx, lx + 5, 146, 1.2, 10, '#090d16');
+    fillR(ctx, lx - 12, 166, 4, 1.5, '#64748b');
+    fillR(ctx, lx + 9, 174, 5, 1.5, '#475569');
+  }
+
+  // Spiral staircase / watchroom slit windows & ENTERABLE arched lighthouse doorway!
   for (const wy of [108, 130, 152]) {
-    drawBevelPanel(ctx, lx - 2.5, wy, 5, 8, skyMode === 'night' ? '#fef08a' : '#38bdf8', '#ffffff', '#0284c7', '#1e293b');
+    if (lighthouseCleared) {
+      // Warm golden glowing watchroom windows!
+      drawBevelPanel(ctx, lx - 3, wy, 6, 8.5, '#fde047', '#fffbeb', '#d97706', '#451a03');
+      fillR(ctx, lx - 1.5, wy + 1.5, 3, 5, '#fef9c3');
+      fillR(ctx, lx - 0.5, wy + 1, 1, 6.5, '#92400e');
+      if (skyMode !== 'day') {
+        drawLayeredHalo(ctx, lx, wy + 4, 11, '255, 228, 132', skyMode === 'night' ? 0.34 : 0.22, 2);
+      }
+    } else {
+      // Dark shuttered lower windows nailed shut against the 1998 fog!
+      drawBevelPanel(ctx, lx - 3, wy, 6, 8.5, '#0f172a', '#334155', '#020617', '#090d16');
+      fillR(ctx, lx - 2, wy + 2, 4, 1.2, '#1e293b');
+      fillR(ctx, lx - 2, wy + 5, 4, 1.2, '#1e293b');
+      fillR(ctx, lx - 0.5, wy + 1, 1, 6.5, '#334155');
+    }
   }
   {
     const doorPulse = 0.78 + 0.22 * Math.sin(t * 3.6);
-    // Warm inviting stone arch surround & pulsing welcome glow around the lighthouse door
-    drawLayeredHalo(
-      ctx,
-      lx,
-      176,
-      hoverLighthouse ? 22 : 16,
-      '254, 240, 138',
-      (hoverLighthouse ? 0.42 : skyMode === 'night' ? 0.34 : 0.22) * doorPulse,
-      3
-    );
-    // Curved stone arch molding
-    ctx.fillStyle = hoverLighthouse ? '#fef08a' : '#e2e8f0';
-    ctx.beginPath();
-    ctx.arc(lx, 172, 8.5, Math.PI, 0);
-    ctx.lineTo(lx + 8.5, 185);
-    ctx.lineTo(lx - 8.5, 185);
-    ctx.closePath();
-    ctx.fill();
-    // Recessed oak arched door + glowing warm amber transom & porthole
-    drawBevelPanel(ctx, lx - 6.5, 168, 13, 17, '#78350f', '#d97706', '#451a03', '#1c0f08');
-    // Glowing arched fanlight glass at top of door
-    fillR(ctx, lx - 4.5, 169.5, 9, 4, '#fde047');
-    fillR(ctx, lx - 3, 170.5, 6, 2, '#fffbeb');
-    // Warm lit porthole + gleaming brass doorknob
-    fillR(ctx, lx - 2, 175.5, 4, 4, '#fef08a');
-    fillR(ctx, lx - 1, 176.5, 2, 2, '#ffffff');
-    fillR(ctx, lx + 3.5, 178, 1.8, 1.8, '#fbbf24');
-    // Inviting warm light spill across the lighthouse stone threshold step
-    ctx.fillStyle = `rgba(254, 240, 138, ${(0.24 * doorPulse).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.moveTo(lx - 6, 185);
-    ctx.lineTo(lx + 6, 185);
-    ctx.lineTo(lx + 11, 193);
-    ctx.lineTo(lx - 11, 193);
-    ctx.closePath();
-    ctx.fill();
-    // Crisp tiny pulsing brass lantern + floating golden enter-arrow cue above lighthouse arch
-    fillR(ctx, lx - 10, 170, 2.5, 3.5, '#fde047');
-    fillR(ctx, lx + 7.5, 170, 2.5, 3.5, '#fde047');
-    const arrowY = 160 + Math.sin(t * 4.4) * 1.4;
-    fillR(ctx, lx - 3, arrowY, 6, 1.2, '#fef08a');
-    fillR(ctx, lx - 2, arrowY + 1.2, 4, 1.2, '#fde047');
-    fillR(ctx, lx - 1, arrowY + 2.4, 2, 1.2, '#f59e0b');
+    if (lighthouseCleared) {
+      // Warm inviting stone arch surround & pulsing welcome glow around the purified lighthouse door
+      drawLayeredHalo(
+        ctx,
+        lx,
+        176,
+        hoverLighthouse ? 22 : 16,
+        '255, 228, 132',
+        (hoverLighthouse ? 0.44 : skyMode === 'night' ? 0.36 : 0.24) * doorPulse,
+        3
+      );
+      ctx.fillStyle = hoverLighthouse ? '#fef08a' : '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(lx, 172, 8.5, Math.PI, 0);
+      ctx.lineTo(lx + 8.5, 185);
+      ctx.lineTo(lx - 8.5, 185);
+      ctx.closePath();
+      ctx.fill();
+      drawBevelPanel(ctx, lx - 6.5, 168, 13, 17, '#78350f', '#d97706', '#451a03', '#1c0f08');
+      fillR(ctx, lx - 4.5, 169.5, 9, 4, '#fde047');
+      fillR(ctx, lx - 3, 170.5, 6, 2, '#fffbeb');
+      fillR(ctx, lx - 2, 175.5, 4, 4, '#fef08a');
+      fillR(ctx, lx - 1, 176.5, 2, 2, '#ffffff');
+      fillR(ctx, lx + 3.5, 178, 1.8, 1.8, '#fbbf24');
+      ctx.fillStyle = `rgba(255, 228, 132, ${(0.26 * doorPulse).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(lx - 6, 185);
+      ctx.lineTo(lx + 6, 185);
+      ctx.lineTo(lx + 11, 193);
+      ctx.lineTo(lx - 11, 193);
+      ctx.closePath();
+      ctx.fill();
+      fillR(ctx, lx - 10, 170, 2.5, 3.5, '#fde047');
+      fillR(ctx, lx + 7.5, 170, 2.5, 3.5, '#fde047');
+      const arrowY = 160 + Math.sin(t * 4.4) * 1.4;
+      fillR(ctx, lx - 3, arrowY, 6, 1.2, '#fef08a');
+      fillR(ctx, lx - 2, arrowY + 1.2, 4, 1.2, '#fde047');
+      fillR(ctx, lx - 1, arrowY + 2.4, 2, 1.2, '#f59e0b');
+    } else {
+      // Storm-stained gloomy haunted lighthouse doorway with dim flickering pale-teal lantern aura
+      drawLayeredHalo(
+        ctx,
+        lx,
+        176,
+        hoverLighthouse ? 22 : 15,
+        '110, 210, 200',
+        (hoverLighthouse ? 0.36 : 0.22) * beaconFactor,
+        3
+      );
+      ctx.fillStyle = hoverLighthouse ? '#99f6e4' : '#475569';
+      ctx.beginPath();
+      ctx.arc(lx, 172, 8.5, Math.PI, 0);
+      ctx.lineTo(lx + 8.5, 185);
+      ctx.lineTo(lx - 8.5, 185);
+      ctx.closePath();
+      ctx.fill();
+      drawBevelPanel(ctx, lx - 6.5, 168, 13, 17, '#1c1917', '#44403c', '#0c0a09', '#090d16');
+      // Dim cold cyan slit in weathered transom + rusted iron bands
+      fillR(ctx, lx - 4.5, 169.5, 9, 3.5, beaconFactor > 0.25 ? '#2dd4bf' : '#0f172a');
+      fillR(ctx, lx - 5, 175.5, 10, 1.5, '#334155');
+      fillR(ctx, lx - 5, 180.5, 10, 1.5, '#334155');
+      fillR(ctx, lx + 3.5, 178, 1.8, 1.8, '#64748b');
+      // Cold eerie cyan threshold haze
+      ctx.fillStyle = `rgba(110, 210, 200, ${(0.18 * beaconFactor).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(lx - 6, 185);
+      ctx.lineTo(lx + 6, 185);
+      ctx.lineTo(lx + 11, 193);
+      ctx.lineTo(lx - 11, 193);
+      ctx.closePath();
+      ctx.fill();
+      fillR(ctx, lx - 10, 170, 2.5, 3.5, beaconFactor > 0.25 ? '#5eead4' : '#1e293b');
+      fillR(ctx, lx + 7.5, 170, 2.5, 3.5, beaconFactor > 0.25 ? '#5eead4' : '#1e293b');
+      const arrowY = 160 + Math.sin(t * 4.4) * 1.4;
+      fillR(ctx, lx - 3, arrowY, 6, 1.2, '#99f6e4');
+      fillR(ctx, lx - 2, arrowY + 1.2, 4, 1.2, '#5eead4');
+      fillR(ctx, lx - 1, arrowY + 2.4, 2, 1.2, '#14b8a6');
+    }
   }
 
   // 4. Iron Gallery Balcony & Railings (y: 81..89)
-  drawBevelPanel(ctx, lx - 17, 84, 34, 5, '#334155', '#64748b', '#0f172a', '#090d16');
+  drawBevelPanel(
+    ctx,
+    lx - 17,
+    84,
+    34,
+    5,
+    lighthouseCleared ? '#334155' : '#1e293b',
+    lighthouseCleared ? '#94a3b8' : '#334155',
+    '#0f172a',
+    '#090d16'
+  );
   for (let rx = lx - 15; rx <= lx + 15; rx += 4) {
-    fillR(ctx, rx, 79, 1.2, 6, '#1e293b');
+    fillR(ctx, rx, 79, 1.2, 6, lighthouseCleared ? '#1e293b' : '#0f172a');
   }
-  fillR(ctx, lx - 16, 79, 32, 1.5, '#475569');
+  fillR(ctx, lx - 16, 79, 32, 1.5, lighthouseCleared ? '#64748b' : '#334155');
 
-  // 5. Faceted Glass Lantern Room & Glowing Fresnel Core (y: 63..81)
-  drawBevelPanel(ctx, lx - 11, 63, 22, 18, '#fef9c3', '#ffffff', '#facc15', '#1e293b');
-  // Bright Fresnel pulsing core
-  const pulse = 0.82 + 0.18 * Math.sin(t * 4.5);
-  drawLayeredHalo(ctx, lx, 72, skyMode === 'night' ? 24 : 15, '254, 240, 138', 0.46 * pulse, 4);
-  fillR(ctx, lx - 4, 67, 8, 10, '#ffffff');
-  fillR(ctx, lx - 2.5, 68.5, 5, 7, '#fef08a');
-  // Dark iron mullion bars
-  fillR(ctx, lx - 5, 63, 1.2, 18, '#334155');
-  fillR(ctx, lx + 4, 63, 1.2, 18, '#334155');
-  fillR(ctx, lx - 10, 72, 20, 1, '#475569');
+  // Cheerful colorful maritime signal pennants fluttering from top gallery railing when PURIFIED!
+  if (lighthouseCleared) {
+    const pennantCols = ['#ef4444', '#fbbf24', '#38bdf8', '#34d399', '#f472b6', '#ffffff'];
+    // Diagonal festive halyards from spire down to both gallery corners
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(lx, 49);
+    ctx.lineTo(lx - 16, 79);
+    ctx.moveTo(lx, 49);
+    ctx.lineTo(lx + 16, 79);
+    ctx.stroke();
+    // Pennants fluttering along both diagonal halyards
+    for (let i = 0; i < 4; i++) {
+      const f = (i + 1) / 5;
+      const flutter = Math.sin(t * 6.5 + i * 1.4) * 1.6;
+      const lxP = lx - f * 16;
+      const lyP = 49 + f * 30;
+      ctx.fillStyle = pennantCols[i % pennantCols.length];
+      ctx.beginPath();
+      ctx.moveTo(lxP, lyP);
+      ctx.lineTo(lxP - 5, lyP + 1.5 + flutter);
+      ctx.lineTo(lxP - 1, lyP + 3.5);
+      ctx.closePath();
+      ctx.fill();
 
-  // 6. Crimson Dome Roof & Lightning Spire (y: 44..64)
-  ctx.fillStyle = '#241212';
+      const rxP = lx + f * 16;
+      ctx.fillStyle = pennantCols[(i + 3) % pennantCols.length];
+      ctx.beginPath();
+      ctx.moveTo(rxP, lyP);
+      ctx.lineTo(rxP + 5, lyP + 1.5 - flutter);
+      ctx.lineTo(rxP + 1, lyP + 3.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Row of cheerful mini maritime signal flags fluttering along the gallery rail
+    for (let i = 0; i < 6; i++) {
+      const fx = lx - 14 + i * 5.2;
+      const fl = Math.sin(t * 7.2 + i * 1.1) * 1.4;
+      ctx.fillStyle = pennantCols[i % pennantCols.length];
+      ctx.beginPath();
+      ctx.moveTo(fx, 80);
+      ctx.lineTo(fx + 4.2, 80);
+      ctx.lineTo(fx + 2 + fl, 84.8);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // 5. Faceted Glass Lantern Room & Fresnel Core (y: 63..81)
+  if (lighthouseCleared) {
+    drawBevelPanel(ctx, lx - 11, 63, 22, 18, '#fef9c3', '#ffffff', '#facc15', '#1e293b');
+    const pulse = 0.88 + 0.12 * Math.sin(t * 3.8);
+    drawLayeredHalo(ctx, lx, 72, skyMode === 'night' ? 28 : 18, '255, 228, 132', 0.52 * pulse, 4);
+    fillR(ctx, lx - 4, 67, 8, 10, '#ffffff');
+    fillR(ctx, lx - 2.5, 68.5, 5, 7, '#fef08a');
+    fillR(ctx, lx - 5, 63, 1.2, 18, '#334155');
+    fillR(ctx, lx + 4, 63, 1.2, 18, '#334155');
+    fillR(ctx, lx - 10, 72, 20, 1, '#475569');
+  } else {
+    const lit = beaconFactor > 0.16;
+    drawBevelPanel(
+      ctx,
+      lx - 11,
+      63,
+      22,
+      18,
+      lit ? '#5eead4' : '#0f172a',
+      lit ? '#ccfbf1' : '#1e293b',
+      lit ? '#0f766e' : '#020617',
+      '#090d16'
+    );
+    if (lit) {
+      drawLayeredHalo(
+        ctx,
+        lx,
+        72,
+        skyMode === 'night' ? 24 : 17,
+        '110, 210, 200',
+        0.48 * beaconFactor,
+        4
+      );
+      fillR(ctx, lx - 3.5, 67.5, 7, 9, '#ccfbf1');
+      fillR(ctx, lx - 2, 69, 4, 6, '#5eead4');
+    } else {
+      // Momentary haunted blackout (1998 Lost 17 Minutes!)
+      fillR(ctx, lx - 3, 68, 6, 8, '#134e4a');
+    }
+    fillR(ctx, lx - 5, 63, 1.2, 18, '#1e293b');
+    fillR(ctx, lx + 4, 63, 1.2, 18, '#1e293b');
+    fillR(ctx, lx - 10, 72, 20, 1, '#334155');
+  }
+
+  // 6. Dome Roof & Lightning Spire (y: 44..64)
+  ctx.fillStyle = lighthouseCleared ? '#241212' : '#090d16';
   ctx.beginPath();
   ctx.arc(lx, 63, 13, Math.PI, 0);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#dc2626';
+  ctx.fillStyle = lighthouseCleared ? '#ef4444' : '#1e293b';
   ctx.beginPath();
   ctx.arc(lx, 63, 11.5, Math.PI, 0);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#f87171';
+  ctx.fillStyle = lighthouseCleared ? '#fca5a5' : '#335c5c';
   ctx.beginPath();
   ctx.arc(lx - 3, 61, 5.5, Math.PI, Math.PI * 1.55);
   ctx.closePath();
   ctx.fill();
-  // Gold weathervane & spire
-  fillR(ctx, lx - 1, 45, 2, 8, '#f59e0b');
-  fillR(ctx, lx - 2, 50, 4, 2.5, '#fef08a');
-  fillR(ctx, lx - 0.5, 42, 1, 4, '#ffffff');
+  // Weathervane & spire
+  fillR(ctx, lx - 1, 45, 2, 8, lighthouseCleared ? '#f59e0b' : '#475569');
+  fillR(ctx, lx - 2, 50, 4, 2.5, lighthouseCleared ? '#fef08a' : '#64748b');
+  fillR(ctx, lx - 0.5, 42, 1, 4, lighthouseCleared ? '#ffffff' : '#94a3b8');
+
+  // Foreground Ghost-Fog Bank & Eerie Drifting Gallery Wisps when CURSED (!lighthouseCleared)!
+  if (!lighthouseCleared) {
+    // Swirling cold pale-teal ghost-fog bank shrouding cliff rocks & lighthouse base
+    for (let f = 0; f < 8; f++) {
+      const drift = Math.sin(t * (0.65 + (f % 3) * 0.22) + f * 1.45) * 16;
+      const fx = 532 + f * 15 + drift;
+      const fy = 188 + (f % 3) * 6;
+      const rx = 20 + (f % 4) * 7;
+      const ry = 5.5 + (f % 2) * 2.5;
+      ctx.fillStyle =
+        f % 3 === 0
+          ? 'rgba(153, 246, 228, 0.24)'
+          : f % 3 === 1
+            ? 'rgba(94, 214, 204, 0.28)'
+            : 'rgba(51, 85, 96, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Eerie ghost-mist wisps curling around the lantern gallery
+    for (let w = 0; w < 5; w++) {
+      const ang = t * (0.9 + (w % 2) * 0.35) + w * 1.3;
+      const wx = lx + Math.cos(ang) * (17 + (w % 3) * 6);
+      const wy = 76 + Math.sin(ang * 1.35 + w) * 14;
+      const wa = 0.22 + 0.26 * Math.abs(Math.sin(t * 2.4 + w * 1.7));
+      ctx.fillStyle = `rgba(153, 246, 228, ${wa.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(wx, wy, 7 + (w % 2) * 3, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      fillR(ctx, wx - 1, wy - 0.5, 2, 1.5, `rgba(204, 251, 241, ${(wa * 1.4).toFixed(2)})`);
+    }
+  }
 
   if (hoverLighthouse) {
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(lx - 24, 42, 48, 158);
+    drawLayeredHalo(
+      ctx,
+      lx,
+      118,
+      46,
+      lighthouseCleared ? '255, 228, 132' : '110, 210, 200',
+      0.22,
+      3
+    );
   }
 
   // === ☕ 浪花海鲜小馆 (SEA-BREEZE CAFÉ) & SEA-OTTER CHEF 阿浪 (x: 482..552, y: 198..264) ===
@@ -3066,8 +3381,10 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   // 2. Multi-Layer Ocean, Specular Glints & Leaping Fish
   drawOceanAndWaves(ctx, t, state.skyMode, pal);
 
-  // 3. Far-Right Cliff, Tall Striped Lighthouse + Rotating Beam & Sea-Breeze Café (阿浪)
-  drawLighthouseAndCafe(ctx, t, state.skyMode, state.season, pal, state.hoveredId);
+  const lighthouseCleared = Boolean(state.lighthouseCleared);
+
+  // 3. Far-Right Cliff, Lighthouse (Cursed Slate Ghost-Fog vs Purified Red-White) + Rotating Beam & Sea-Breeze Café (阿浪)
+  drawLighthouseAndCafe(ctx, t, state.skyMode, state.season, pal, state.hoveredId, lighthouseCleared);
 
   // 4. Left Coastal Station & Parked Vintage Express Train
   drawCoastalStationAndTrain(ctx, t, state.skyMode, state.season, state.hoveredId);
@@ -3140,46 +3457,71 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   const isSunset = state.skyMode === 'sunset';
   const poolScale = isDay ? 0.26 : isSunset ? 0.74 : 1.0;
   const beaconSwingX = Math.round(-165 + Math.sin(t * 0.78) * 68);
+  const beaconFactor = getLighthouseBeaconFactor(t, lighthouseCleared);
   const oceanSpecRgb = isDay ? '224, 248, 255' : isSunset ? '255, 198, 128' : '164, 222, 255';
+
+  const beaconShaftRgb = lighthouseCleared ? '255, 228, 132' : '110, 210, 200';
+  const seasideShafts: NonNullable<PixelcoreLightingPreset['shafts']> = isDay
+    ? [
+        {
+          x: 432,
+          y: 16,
+          width: 78,
+          slantX: -124,
+          height: 214,
+          rgb: '255, 240, 178',
+          alpha: 0.085,
+          floorLanding: false,
+          motes: 5,
+          seed: 301,
+        },
+        ...(!lighthouseCleared
+          ? [
+              {
+                x: 566,
+                y: 72,
+                width: 26,
+                slantX: beaconSwingX,
+                height: 140,
+                rgb: beaconShaftRgb,
+                alpha: 0.075 * beaconFactor,
+                floorLanding: false,
+                motes: 5,
+                seed: 302,
+              },
+            ]
+          : []),
+      ]
+    : [
+        {
+          x: 566,
+          y: 72,
+          width: 28,
+          slantX: beaconSwingX,
+          height: 146,
+          rgb: beaconShaftRgb,
+          alpha: (isSunset ? 0.12 : 0.16) * beaconFactor,
+          floorLanding: false,
+          motes: 7,
+          seed: 302,
+        },
+      ];
+
   const seasideLighting: PixelcoreLightingPreset = {
     ambientRgb: isSunset ? '42, 18, 48' : '10, 16, 42',
     ambientAlpha: isDay ? 0 : isSunset ? 0.08 : 0.15,
     edgeVignetteAlpha: isDay ? 0 : isSunset ? 0.09 : 0.15,
     gradeRgb: isSunset ? '255, 174, 102' : undefined,
     gradeAlpha: isSunset ? 0.035 : 0,
-    shafts: isDay
-      ? [
-          {
-            x: 432,
-            y: 16,
-            width: 78,
-            slantX: -124,
-            height: 214,
-            rgb: '255, 240, 178',
-            alpha: 0.085,
-            floorLanding: false,
-            motes: 5,
-            seed: 301,
-          },
-        ]
-      : [
-          {
-            x: 566,
-            y: 72,
-            width: 28,
-            slantX: beaconSwingX,
-            height: 146,
-            rgb: isSunset ? '255, 224, 134' : '255, 242, 162',
-            alpha: isSunset ? 0.11 : 0.15,
-            floorLanding: false,
-            motes: 7,
-            seed: 302,
-          },
-        ],
+    shafts: seasideShafts,
     pools: [
-      // Lighthouse Fresnel lantern & arched stone doorway
-      { x: 582, y: 72, radius: 52, rgb: '255, 238, 148', intensity: 0.34 * poolScale, aspect: 0.88, flicker: 0.04, seed: 303 },
-      { x: 582, y: 178, radius: 42, rgb: '255, 212, 114', intensity: 0.24 * poolScale, aspect: 0.78, flicker: 0.04, seed: 304 },
+      // Lighthouse Fresnel lantern & arched stone doorway / ghost-fog base
+      lighthouseCleared
+        ? { x: 582, y: 72, radius: 56, rgb: '255, 228, 132', intensity: 0.38 * Math.max(0.35, poolScale), aspect: 0.88, flicker: 0.03, seed: 303 }
+        : { x: 582, y: 72, radius: 52, rgb: '110, 210, 200', intensity: 0.38 * Math.max(0.55, poolScale) * beaconFactor, aspect: 0.88, flicker: 0.16, seed: 303 },
+      lighthouseCleared
+        ? { x: 582, y: 178, radius: 44, rgb: '255, 218, 122', intensity: 0.28 * poolScale, aspect: 0.78, flicker: 0.03, seed: 304 }
+        : { x: 582, y: 184, radius: 54, rgb: '110, 210, 200', intensity: 0.26 * Math.max(0.45, poolScale), aspect: 0.48, flicker: 0.14, seed: 304 },
       // Otter Café warm counter window, doorway & stone patio floor spill
       { x: 510, y: 236, radius: 54, rgb: '255, 198, 102', intensity: 0.32 * poolScale, aspect: 0.76, flicker: 0.05, seed: 305 },
       { x: 538, y: 242, radius: 44, rgb: '255, 190, 96', intensity: 0.26 * poolScale, aspect: 0.78, flicker: 0.04, seed: 306 },
@@ -3191,7 +3533,15 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     speculars: [
       // Open ocean sun/moon/lighthouse glint bands
       { x: 246, y: 164, width: 108, height: 18, rgb: oceanSpecRgb, alpha: isDay ? 0.18 : 0.22, seed: 310 },
-      { x: 416, y: 184, width: 96, height: 16, rgb: isDay ? oceanSpecRgb : '255, 232, 148', alpha: isDay ? 0.16 : 0.22, seed: 311 },
+      {
+        x: 416,
+        y: 184,
+        width: 96,
+        height: 16,
+        rgb: isDay ? oceanSpecRgb : lighthouseCleared ? '255, 232, 148' : '110, 210, 200',
+        alpha: (isDay ? 0.16 : 0.22) * (lighthouseCleared ? 1 : Math.max(0.35, beaconFactor)),
+        seed: 311,
+      },
       // Three coastal tide pools specular shimmer (synced to SEASIDE_TIDE_POOLS)
       { x: 196, y: 270, width: 34, height: 8, rgb: oceanSpecRgb, alpha: isDay ? 0.16 : 0.22, seed: 312 },
       { x: 254, y: 252, width: 38, height: 8, rgb: oceanSpecRgb, alpha: isDay ? 0.18 : 0.24, seed: 313 },

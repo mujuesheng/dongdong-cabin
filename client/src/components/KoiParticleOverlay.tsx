@@ -10,6 +10,67 @@ import {
   type KoiParticle,
   type KoiParticleKind,
 } from '../lib/koiParticleEngine';
+import {
+  PixelFxManager,
+  type PixelFxId,
+  type PixelFxPaletteName,
+  type PixelFxSpawnOptions,
+} from '../lib/pixelfxEngine';
+
+function pickPixelFxPaletteForColor(color: string): Extract<PixelFxPaletteName, 'holy' | 'gold' | 'fire' | 'ice' | 'arcane'> {
+  const c = (color || '').trim().toLowerCase();
+  let r = -1;
+  let g = -1;
+  let b = -1;
+
+  if (c.startsWith('#')) {
+    const hex = c.slice(1);
+    if (hex.length === 3 || hex.length === 4) {
+      r = parseInt(hex[0] + hex[0], 16);
+      g = parseInt(hex[1] + hex[1], 16);
+      b = parseInt(hex[2] + hex[2], 16);
+    } else if (hex.length >= 6) {
+      r = parseInt(hex.slice(0, 2), 16);
+      g = parseInt(hex.slice(2, 4), 16);
+      b = parseInt(hex.slice(4, 6), 16);
+    }
+  } else {
+    const m = c.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (m) {
+      r = Number(m[1]);
+      g = Number(m[2]);
+      b = Number(m[3]);
+    }
+  }
+
+  if (r < 0 || Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+    return 'gold';
+  }
+
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const d = max - min;
+  const sat = max === 0 ? 0 : d / max;
+
+  if (sat < 0.22) return 'holy';
+
+  let hue = 0;
+  if (d > 0) {
+    if (max === rn) hue = ((gn - bn) / d) % 6;
+    else if (max === gn) hue = (bn - rn) / d + 2;
+    else hue = (rn - gn) / d + 4;
+    hue = ((hue * 60) + 360) % 360;
+  }
+
+  if (hue >= 36 && hue < 68) return 'gold';
+  if (hue >= 68 && hue < 162) return 'holy';
+  if (hue >= 162 && hue < 248) return 'ice';
+  if (hue >= 248 && hue < 332) return 'arcane';
+  return 'fire';
+}
 
 export interface KoiOverlayHandle {
   /** Emit a multi-layered koi-density burst at normalized (0..1, 0..1) or pixel coords */
@@ -34,6 +95,8 @@ export interface KoiOverlayHandle {
     color: string,
     opts?: { count?: number; speed?: number; kind?: KoiParticleKind; withPaw?: boolean }
   ) => void;
+  /** Trigger a procedural pixelfx burst at normalized (0..1, 0..1) coordinates */
+  triggerPixelFx?: (id: PixelFxId, normX: number, normY: number, opts?: PixelFxSpawnOptions) => void;
 }
 
 interface KoiParticleOverlayProps {
@@ -50,8 +113,16 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
   function KoiParticleOverlay({ className = '', zIndexClass = 'z-40' }, ref) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const poolRef = useRef<KoiParticle[]>([]);
+    const fxMgrRef = useRef<PixelFxManager | null>(null);
     const rafRef = useRef<number | null>(null);
     const lastTsRef = useRef<number>(0);
+
+    const getFxMgr = useCallback(() => {
+      if (!fxMgrRef.current) {
+        fxMgrRef.current = new PixelFxManager(8);
+      }
+      return fxMgrRef.current;
+    }, []);
 
     const syncCanvasSize = useCallback(() => {
       const canvas = canvasRef.current;
@@ -71,7 +142,9 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
       (ts: number) => {
         const canvas = canvasRef.current;
         const pool = poolRef.current;
-        if (!canvas || pool.length === 0) {
+        const fxMgr = fxMgrRef.current;
+        const fxActive = fxMgr ? fxMgr.count : 0;
+        if (!canvas || (pool.length === 0 && fxActive === 0)) {
           if (canvas) {
             const ctx = canvas.getContext('2d');
             if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -85,16 +158,26 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
         lastTsRef.current = ts;
 
         const { w, h, dpr = 1 } = syncCanvasSize();
-        updateKoiParticles(pool, dtSec);
+        if (pool.length > 0) {
+          updateKoiParticles(pool, dtSec);
+        }
+        if (fxMgr && fxMgr.count > 0) {
+          fxMgr.update(dtSec);
+        }
 
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           ctx.clearRect(0, 0, w, h);
-          renderKoiParticles(ctx, pool, ts);
+          if (pool.length > 0) {
+            renderKoiParticles(ctx, pool, ts);
+          }
+          if (fxMgr && fxMgr.count > 0) {
+            fxMgr.render(ctx, 0, 0, 1);
+          }
         }
 
-        if (pool.length > 0) {
+        if (pool.length > 0 || (fxMgr && fxMgr.count > 0)) {
           rafRef.current = requestAnimationFrame(tick);
         } else {
           rafRef.current = null;
@@ -105,7 +188,8 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
     );
 
     const wakeLoop = useCallback(() => {
-      if (rafRef.current === null && poolRef.current.length > 0) {
+      const hasWork = poolRef.current.length > 0 || (fxMgrRef.current?.count ?? 0) > 0;
+      if (rafRef.current === null && hasWork) {
         lastTsRef.current = performance.now();
         rafRef.current = requestAnimationFrame(tick);
       }
@@ -127,12 +211,32 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
       () => ({
         burst(nx, ny, color, opts) {
           const { x, y } = resolveCoords(nx, ny, opts?.normalized ?? true);
+          const count = opts?.count ?? 14;
           emitKoiBurst(poolRef.current, x, y, color, {
-            count: opts?.count ?? 14,
+            count,
             speed: opts?.speed ?? 120,
             kind: opts?.kind,
             withPaw: opts?.withPaw,
           });
+          if (opts?.count && opts.count >= 24) {
+            const palette = pickPixelFxPaletteForColor(color);
+            if (opts.count >= 40) {
+              getFxMgr().spawn('firework_burst', x, y, {
+                palette,
+                scale: 0.62,
+                speed: 1.3,
+                alpha: 0.92,
+              });
+            } else {
+              // collect_burst pops 30px above its ground origin; shift y down to center it cleanly
+              getFxMgr().spawn('collect_burst', x, y + 26, {
+                palette,
+                scale: 0.85,
+                speed: 1.25,
+                alpha: 0.94,
+              });
+            }
+          }
           wakeLoop();
         },
         explosion(nx, ny, color = '#f97316', scale = 1, normalized = true) {
@@ -170,8 +274,13 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           });
           wakeLoop();
         },
+        triggerPixelFx(id, normX, normY, opts) {
+          const { x, y } = resolveCoords(normX, normY, true);
+          getFxMgr().spawn(id, x, y, opts);
+          wakeLoop();
+        },
       }),
-      [resolveCoords, syncCanvasSize, wakeLoop]
+      [getFxMgr, resolveCoords, syncCanvasSize, wakeLoop]
     );
 
     useEffect(() => {
@@ -181,6 +290,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           rafRef.current = null;
         }
         poolRef.current.length = 0;
+        fxMgrRef.current?.clear();
       };
     }, []);
 

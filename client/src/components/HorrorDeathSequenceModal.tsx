@@ -9,6 +9,7 @@ import {
   type HorrorDeathId,
 } from '../lib/horrorTheaterEngine';
 import { drawKoiHorrorFurryWraith } from '../lib/horrorChaseEngine';
+import { PixelFxManager } from '../lib/pixelfxEngine';
 import type { CharacterConfig } from '../lib/character';
 
 export interface HorrorDeathSequenceModalProps {
@@ -376,11 +377,341 @@ function drawPixelClockGear(
   ctx.restore();
 }
 
+function triggerDeathBeatFx(
+  fxMgr: PixelFxManager,
+  visualKind: HorrorDeathDef['visualKind'],
+  beat: 'buildup' | 'strike',
+  cx: number,
+  floorY: number
+): void {
+  switch (visualKind) {
+    // Beast / Claw / Neck-snap executions
+    case 'neck_snap_crimson':
+      if (beat === 'buildup') {
+        fxMgr.spawn('grasping_hands', cx, floorY + 4, {
+          palette: 'shadow',
+          scale: 0.85,
+          alpha: 0.72,
+          speed: 1.35,
+        });
+      } else {
+        fxMgr.spawn('claw_swipe', cx - 46, floorY + 2, {
+          palette: 'blood',
+          scale: 1.25,
+          alpha: 0.95,
+          speed: 1.25,
+        });
+        fxMgr.spawn('crit_hit', cx, floorY, {
+          palette: 'blood',
+          scale: 0.9,
+          alpha: 0.95,
+          speed: 1.2,
+        });
+      }
+      break;
+
+    // Abyssal whale maw bite & shattered aquarium glass
+    case 'whale_maw':
+      if (beat === 'buildup') {
+        fxMgr.spawn('frost_nova', cx, floorY + 4, {
+          palette: 'water',
+          scale: 0.8,
+          alpha: 0.8,
+          speed: 1.35,
+        });
+      } else {
+        fxMgr.spawn('claw_swipe', cx - 42, floorY - 4, {
+          palette: 'blood',
+          scale: 1.25,
+          alpha: 0.95,
+          speed: 1.2,
+        });
+        fxMgr.spawn('crit_hit', cx, floorY - 6, {
+          palette: 'ice',
+          scale: 0.9,
+          alpha: 0.95,
+          speed: 1.2,
+        });
+      }
+      break;
+
+    // Shadow / Cloaked cleaners encirclement
+    case 'cloak_gaze':
+      if (beat === 'buildup') {
+        fxMgr.spawn('grasping_hands', cx, floorY + 4, {
+          palette: 'shadow',
+          scale: 1.1,
+          alpha: 0.86,
+          speed: 1.25,
+        });
+      } else {
+        fxMgr.spawn('dark_explosion', cx, floorY, {
+          palette: 'shadow',
+          scale: 0.76,
+          alpha: 0.86,
+          speed: 1.35,
+        });
+        fxMgr.spawn('crit_hit', cx, floorY, {
+          palette: 'blood',
+          scale: 0.85,
+          alpha: 0.92,
+          speed: 1.2,
+        });
+      }
+      break;
+
+    // Poisoned wine curse & shatter
+    case 'poison_shatter':
+      if (beat === 'buildup') {
+        fxMgr.spawn('curse', cx, floorY, {
+          palette: 'poison',
+          scale: 1.05,
+          alpha: 0.86,
+          speed: 1.35,
+        });
+      } else {
+        fxMgr.spawn('dark_explosion', cx + 6, floorY, {
+          palette: 'shadow',
+          scale: 0.68,
+          alpha: 0.84,
+          speed: 1.4,
+        });
+        fxMgr.spawn('hit_spark', cx + 6, floorY - 4, {
+          palette: 'blood',
+          scale: 0.95,
+          alpha: 0.95,
+          speed: 1.2,
+        });
+      }
+      break;
+
+    // Chimney guillotine blade chop
+    case 'chimney_blade':
+      if (beat === 'buildup') {
+        fxMgr.spawn('grasping_hands', cx, floorY + 4, {
+          palette: 'shadow',
+          scale: 0.9,
+          alpha: 0.74,
+          speed: 1.3,
+        });
+      } else {
+        fxMgr.spawn('scythe_reap', cx, floorY, {
+          palette: 'blood',
+          scale: 1.15,
+          alpha: 0.95,
+          speed: 1.35,
+        });
+        fxMgr.spawn('crit_hit', cx, floorY, {
+          palette: 'blood',
+          scale: 0.9,
+          alpha: 0.95,
+          speed: 1.25,
+        });
+      }
+      break;
+
+    // Train seat 44 conductor iron clamp & curse
+    case 'seat44_conductor':
+      if (beat === 'buildup') {
+        fxMgr.spawn('grasping_hands', cx, floorY + 4, {
+          palette: 'shadow',
+          scale: 1.1,
+          alpha: 0.84,
+          speed: 1.25,
+        });
+      } else {
+        fxMgr.spawn('curse', cx, floorY, {
+          palette: 'blood',
+          scale: 1.1,
+          alpha: 0.88,
+          speed: 1.35,
+        });
+        fxMgr.spawn('crit_hit', cx, floorY, {
+          palette: 'blood',
+          scale: 0.9,
+          alpha: 0.94,
+          speed: 1.25,
+        });
+      }
+      break;
+
+    // Train floor vent black mist grasping hands
+    case 'mist_hands':
+      if (beat === 'buildup') {
+        fxMgr.spawn('grasping_hands', cx, floorY + 4, {
+          palette: 'shadow',
+          scale: 1.15,
+          alpha: 0.9,
+          speed: 1.2,
+        });
+      } else {
+        fxMgr.spawn('dark_explosion', cx, floorY, {
+          palette: 'shadow',
+          scale: 0.76,
+          alpha: 0.86,
+          speed: 1.35,
+        });
+      }
+      break;
+
+    // Lighthouse sea hatch abyssal flood
+    case 'sea_hatch_flood':
+      if (beat === 'buildup') {
+        fxMgr.spawn('grasping_hands', cx, floorY + 6, {
+          palette: 'water',
+          scale: 1.05,
+          alpha: 0.84,
+          speed: 1.25,
+        });
+      } else {
+        fxMgr.spawn('frost_nova', cx, floorY + 4, {
+          palette: 'ice',
+          scale: 0.9,
+          alpha: 0.86,
+          speed: 1.3,
+        });
+        fxMgr.spawn('hit_spark', cx, floorY - 6, {
+          palette: 'ice',
+          scale: 1.0,
+          alpha: 0.95,
+          speed: 1.2,
+        });
+      }
+      break;
+
+    // Lighthouse clockwork bronze gears crush
+    case 'gear_teeth':
+      if (beat === 'buildup') {
+        fxMgr.spawn('hit_spark', cx, floorY - 10, {
+          palette: 'gold',
+          scale: 0.9,
+          alpha: 0.92,
+          speed: 1.2,
+        });
+      } else {
+        fxMgr.spawn('scythe_reap', cx, floorY, {
+          palette: 'blood',
+          scale: 1.15,
+          alpha: 0.92,
+          speed: 1.35,
+        });
+        fxMgr.spawn('crit_hit', cx, floorY, {
+          palette: 'blood',
+          scale: 0.92,
+          alpha: 0.95,
+          speed: 1.25,
+        });
+      }
+      break;
+
+    // Maple night cracked fox mask soul curse
+    case 'cracked_fox_mask':
+      if (beat === 'buildup') {
+        fxMgr.spawn('grasping_hands', cx, floorY + 4, {
+          palette: 'shadow',
+          scale: 1.1,
+          alpha: 0.85,
+          speed: 1.25,
+        });
+      } else {
+        fxMgr.spawn('curse', cx, floorY, {
+          palette: 'blood',
+          scale: 1.12,
+          alpha: 0.88,
+          speed: 1.35,
+        });
+        fxMgr.spawn('claw_swipe', cx - 42, floorY, {
+          palette: 'blood',
+          scale: 1.1,
+          alpha: 0.92,
+          speed: 1.25,
+        });
+      }
+      break;
+
+    // Maple night 100th white flame spirit lantern
+    case 'white_flame_lantern':
+      if (beat === 'buildup') {
+        fxMgr.spawn('curse', cx, floorY, {
+          palette: 'ice',
+          scale: 1.05,
+          alpha: 0.86,
+          speed: 1.25,
+        });
+      } else {
+        fxMgr.spawn('frost_nova', cx, floorY + 2, {
+          palette: 'ice',
+          scale: 0.92,
+          alpha: 0.86,
+          speed: 1.35,
+        });
+        fxMgr.spawn('scythe_reap', cx, floorY, {
+          palette: 'ice',
+          scale: 1.15,
+          alpha: 0.92,
+          speed: 1.25,
+        });
+      }
+      break;
+
+    // Ghost ship cursed blood-sealed chest
+    case 'cursed_chest_eyes':
+      if (beat === 'buildup') {
+        fxMgr.spawn('grasping_hands', cx + 8, floorY + 4, {
+          palette: 'shadow',
+          scale: 1.1,
+          alpha: 0.86,
+          speed: 1.25,
+        });
+      } else {
+        fxMgr.spawn('scythe_reap', cx + 10, floorY, {
+          palette: 'ice',
+          scale: 1.15,
+          alpha: 0.92,
+          speed: 1.3,
+        });
+        fxMgr.spawn('dark_explosion', cx + 10, floorY, {
+          palette: 'shadow',
+          scale: 0.72,
+          alpha: 0.84,
+          speed: 1.35,
+        });
+      }
+      break;
+
+    // Ghost ship abyssal anchor chains
+    case 'abyssal_chains':
+      if (beat === 'buildup') {
+        fxMgr.spawn('grasping_hands', cx, floorY + 4, {
+          palette: 'water',
+          scale: 1.1,
+          alpha: 0.84,
+          speed: 1.25,
+        });
+      } else {
+        fxMgr.spawn('scythe_reap', cx, floorY, {
+          palette: 'ice',
+          scale: 1.15,
+          alpha: 0.92,
+          speed: 1.3,
+        });
+        fxMgr.spawn('hit_spark', cx, floorY - 4, {
+          palette: 'ice',
+          scale: 1.05,
+          alpha: 0.95,
+          speed: 1.2,
+        });
+      }
+      break;
+  }
+}
+
 function renderInScenePixelExecution(
   ctx: CanvasRenderingContext2D,
   def: HorrorDeathDef,
   pal: VictimPalette,
-  t: number
+  t: number,
+  fxMgr: PixelFxManager
 ): void {
   // Keep canvas TRANSPARENT so the LIVE room stays visible right behind the execution!
   ctx.clearRect(0, 0, STAGE_W, STAGE_H);
@@ -675,6 +1006,11 @@ function renderInScenePixelExecution(
     }
   }
 
+  // 2. Crisp procedural pixelfx execution bursts layered right over the victim/monster strike
+  if (fxMgr.count > 0) {
+    fxMgr.render(ctx, 0, 0, 1);
+  }
+
   ctx.restore();
 
   // 3. Brief crisp execution impact flash (0.65s..0.77s)
@@ -762,11 +1098,34 @@ export function HorrorDeathSequenceModal({
 
     let rafId = 0;
     const startMs = performance.now();
+    let lastMs = startMs;
     const EXEC_T = 0.65;
+    const BUILDUP_T = 0.14;
+    const STAGE_CX = STAGE_W / 2;
+    const STAGE_FLOOR_Y = 220;
+
+    const fxMgr = new PixelFxManager(8);
+    let buildupFired = false;
+    let strikeFired = false;
 
     const renderFrame = (nowMs: number) => {
       const t = (nowMs - startMs) / 1000;
+      const dt = Math.min(0.05, Math.max(0, (nowMs - lastMs) / 1000));
+      lastMs = nowMs;
       ctx.imageSmoothingEnabled = false;
+
+      if (!buildupFired && t >= BUILDUP_T) {
+        buildupFired = true;
+        triggerDeathBeatFx(fxMgr, def.visualKind, 'buildup', STAGE_CX, STAGE_FLOOR_Y);
+      }
+      if (!strikeFired && t >= EXEC_T) {
+        strikeFired = true;
+        triggerDeathBeatFx(fxMgr, def.visualKind, 'strike', STAGE_CX, STAGE_FLOOR_Y);
+      }
+
+      if (fxMgr.count > 0) {
+        fxMgr.update(dt);
+      }
 
       let shakeAmp = 0;
       if (t >= EXEC_T && t < EXEC_T + 0.42) {
@@ -784,13 +1143,14 @@ export function HorrorDeathSequenceModal({
         }
       }
 
-      renderInScenePixelExecution(ctx, def, victimPal, t);
+      renderInScenePixelExecution(ctx, def, victimPal, t, fxMgr);
       rafId = window.requestAnimationFrame(renderFrame);
     };
 
     rafId = window.requestAnimationFrame(renderFrame);
     return () => {
       window.cancelAnimationFrame(rafId);
+      fxMgr.clear();
     };
   }, [deathId, def, victimPal.coat, victimPal.fur]);
 

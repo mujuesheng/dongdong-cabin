@@ -10,14 +10,24 @@ import {
   type PixelcoreLightingPreset,
 } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
+import { isMidnightZooCleared } from '../lib/midnightZooScript';
 
 const ZOO_OAK_PALETTE: FoliagePalette = {
-  deep: '#0b2220',
-  shadow: '#123933',
-  mid: '#1c5a4d',
-  light: '#2f826c',
-  spec: '#68b99a',
-  outline: '#061314',
+  deep: '#071718',
+  shadow: '#0e2c2a',
+  mid: '#15443e',
+  light: '#236658',
+  spec: '#4a917d',
+  outline: '#040c0f',
+};
+
+const ZOO_PURIFIED_OAK_PALETTE: FoliagePalette = {
+  deep: '#14532d',
+  shadow: '#15803d',
+  mid: '#22c55e',
+  light: '#4ade80',
+  spec: '#bbf7d0',
+  outline: '#0d331d',
 };
 
 export interface PixelZooPlazaProps {
@@ -48,28 +58,111 @@ function drawStoneLionStatue(
   cx: number,
   baseY: number,
   facing: -1 | 1,
-  t: number
+  t: number,
+  zooCleared: boolean
 ): void {
-  // Marble pedestal
-  p(ctx, cx - 18, baseY - 24, 36, 24, '#334155');
-  p(ctx, cx - 16, baseY - 22, 32, 20, '#64748b');
-  p(ctx, cx - 14, baseY - 20, 28, 16, '#94a3b8');
-  p(ctx, cx - 20, baseY - 28, 40, 5, '#cbd5e1');
-  p(ctx, cx - 20, baseY - 4, 40, 4, '#475569');
-  // Carved sitting lion body & mane
-  p(ctx, cx - 13, baseY - 48, 26, 20, '#475569');
-  p(ctx, cx - 11, baseY - 46, 22, 18, '#cbd5e1');
-  // Sculpted layered lion mane
-  p(ctx, cx - 12 + facing * 2, baseY - 62, 24, 18, '#64748b');
-  p(ctx, cx - 10 + facing * 2, baseY - 60, 20, 15, '#e2e8f0');
-  p(ctx, cx - 8 + facing * 3, baseY - 57, 16, 11, '#f1f5f9');
-  // Pointed carved lion ears
-  p(ctx, cx - 9 + facing * 2, baseY - 65, 5, 4, '#cbd5e1');
-  p(ctx, cx + 4 + facing * 2, baseY - 65, 5, 4, '#cbd5e1');
-  // Faint eerie amber-cyan eye glint at night
-  const glint = 0.55 + 0.45 * Math.sin(t * 2.4 + facing);
-  p(ctx, cx - 4 + facing * 3, baseY - 54, 2, 2, `rgba(56, 189, 248, ${glint.toFixed(2)})`);
-  p(ctx, cx + 2 + facing * 3, baseY - 54, 2, 2, `rgba(56, 189, 248, ${glint.toFixed(2)})`);
+  if (!zooCleared) {
+    // Corrupted weathered dark slate pedestal & brooding stone lion
+    p(ctx, cx - 18, baseY - 24, 36, 24, '#1e293b');
+    p(ctx, cx - 16, baseY - 22, 32, 20, '#334155');
+    p(ctx, cx - 14, baseY - 20, 28, 16, '#475569');
+    p(ctx, cx - 20, baseY - 28, 40, 5, '#64748b');
+    p(ctx, cx - 20, baseY - 4, 40, 4, '#1e293b');
+    // Dark weathered moss/crack accents on pedestal
+    p(ctx, cx - 12, baseY - 14, 5, 3, '#1e3a2f');
+    p(ctx, cx + 6, baseY - 18, 4, 2, '#1e293b');
+    // Carved sitting lion body & mane
+    p(ctx, cx - 13, baseY - 48, 26, 20, '#273244');
+    p(ctx, cx - 11, baseY - 46, 22, 18, '#64748b');
+    // Sculpted layered lion mane
+    p(ctx, cx - 12 + facing * 2, baseY - 62, 24, 18, '#334155');
+    p(ctx, cx - 10 + facing * 2, baseY - 60, 20, 15, '#7c8ca3');
+    p(ctx, cx - 8 + facing * 3, baseY - 57, 16, 11, '#94a3b8');
+    // Pointed carved lion ears
+    p(ctx, cx - 9 + facing * 2, baseY - 65, 5, 4, '#64748b');
+    p(ctx, cx + 4 + facing * 2, baseY - 65, 5, 4, '#64748b');
+    // Eerie cold cyan / occasional crimson glowing eyes!
+    const crimsonFlash = Math.sin(t * 2.9 + facing * 1.3) > 0.87;
+    const glint = 0.62 + 0.38 * Math.sin(t * 3.1 + facing);
+    const eyeCol = crimsonFlash
+      ? `rgba(244, 63, 94, ${Math.min(1, glint + 0.12).toFixed(2)})`
+      : `rgba(56, 189, 248, ${glint.toFixed(2)})`;
+    const haloCol = crimsonFlash ? 'rgba(244, 63, 94, 0.28)' : 'rgba(56, 189, 248, 0.24)';
+    p(ctx, cx - 5 + facing * 3, baseY - 55, 4, 4, haloCol);
+    p(ctx, cx + 1 + facing * 3, baseY - 55, 4, 4, haloCol);
+    p(ctx, cx - 4 + facing * 3, baseY - 54, 2, 2, eyeCol);
+    p(ctx, cx + 2 + facing * 3, baseY - 54, 2, 2, eyeCol);
+    return;
+  }
+
+  // Purified polished ivory-marble pedestal with gilded gold trim & friendly carved lion!
+  p(ctx, cx - 18, baseY - 24, 36, 24, '#8c7e6a');
+  p(ctx, cx - 16, baseY - 22, 32, 20, '#d6ccb8');
+  p(ctx, cx - 14, baseY - 20, 28, 16, '#ede6d6');
+  p(ctx, cx - 20, baseY - 28, 40, 5, '#faf6ec');
+  p(ctx, cx - 20, baseY - 24, 40, 2, '#f59e0b'); // gilded gold trim
+  p(ctx, cx - 20, baseY - 4, 40, 4, '#b8a890');
+  // Polished ivory-marble lion body & mane
+  p(ctx, cx - 13, baseY - 48, 26, 20, '#b8a890');
+  p(ctx, cx - 11, baseY - 46, 22, 18, '#ede6d6');
+  p(ctx, cx - 9, baseY - 45, 10, 14, '#faf6ec');
+  // Sculpted layered ivory lion mane
+  p(ctx, cx - 12 + facing * 2, baseY - 62, 24, 18, '#c8bba4');
+  p(ctx, cx - 10 + facing * 2, baseY - 60, 20, 15, '#f5efe2');
+  p(ctx, cx - 8 + facing * 3, baseY - 57, 16, 11, '#fffdf7');
+  // Pointed carved ivory lion ears
+  p(ctx, cx - 9 + facing * 2, baseY - 65, 5, 4, '#ede6d6');
+  p(ctx, cx + 4 + facing * 2, baseY - 65, 5, 4, '#ede6d6');
+  // Normal carved marble eyes & nose (ZERO eerie glow!)
+  p(ctx, cx - 4 + facing * 3, baseY - 54, 2, 2, '#5c5243');
+  p(ctx, cx + 2 + facing * 3, baseY - 54, 2, 2, '#5c5243');
+  p(ctx, cx - 1 + facing * 3, baseY - 51, 2, 2, '#8c7e6a');
+}
+
+function drawPixelFlowerbed(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  t: number,
+  seed: number
+): void {
+  // Warm terracotta border & lush emerald foliage mound
+  p(ctx, x, y + 6, w, 6, '#9a5b32');
+  p(ctx, x + 1, y + 7, w - 2, 3, '#c27a46');
+  p(ctx, x + 2, y + 2, w - 4, 6, '#15803d');
+  p(ctx, x + 4, y, w - 8, 5, '#22c55e');
+  p(ctx, x + 6, y - 1, w - 12, 3, '#4ade80');
+  // Colorful blooming pixel flowers (pink, yellow, sky-blue, coral)
+  const bloomCols = ['#f472b6', '#fde047', '#38bdf8', '#fb7185', '#fef08a'];
+  const count = Math.max(3, Math.floor((w - 8) / 8));
+  for (let i = 0; i < count; i++) {
+    const fx = x + 6 + i * 8 + ((seed + i) % 3);
+    const swayY = Math.sin(t * 2.4 + i + seed) > 0.35 ? -1 : 0;
+    const fy = y + (i % 2 === 0 ? -1 : 2) + swayY;
+    const col = bloomCols[(i + seed) % bloomCols.length]!;
+    p(ctx, fx, fy, 3, 3, col);
+    p(ctx, fx + 1, fy + 1, 1, 1, '#ffffff');
+  }
+}
+
+function drawCreepingVines(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  yStart: number,
+  h: number,
+  seed: number
+): void {
+  for (let dy = 0; dy < h; dy += 6) {
+    const vx = x + Math.round(Math.sin(dy * 0.14 + seed) * 5);
+    const vy = yStart + dy;
+    p(ctx, vx, vy, 2, 7, '#0f1f1a');
+    p(ctx, vx + 1, vy + 1, 1, 5, '#1e3a30');
+    if (dy % 12 === 0) {
+      p(ctx, vx - 3, vy + 2, 3, 2, '#172e26');
+      p(ctx, vx + 2, vy + 4, 3, 2, '#11241d');
+    }
+  }
 }
 
 function drawMonumentalZooPlaza(
@@ -81,220 +174,583 @@ function drawMonumentalZooPlaza(
   walking: boolean,
   character: CharacterConfig,
   pet: PetConfig,
-  hovered: string | null
+  hovered: string | null,
+  zooCleared: boolean
 ): void {
-  const isNight = skyMode === 'night';
-  const isSunset = skyMode === 'sunset';
+  // When uncleared, the 00:04 curse locks the plaza in eternal oppressive midnight indigo!
+  const effectiveSky: SkyMode = zooCleared ? skyMode : 'night';
+  const isNight = effectiveSky === 'night';
+  const isSunset = effectiveSky === 'sunset';
+  const isDay = effectiveSky === 'day';
 
   // 1. Atmospheric Sky Vault
   const sky = ctx.createLinearGradient(0, 0, 0, 220);
-  if (isNight) {
-    sky.addColorStop(0, '#070b1a');
-    sky.addColorStop(0.55, '#111d3a');
-    sky.addColorStop(1, '#1c2b4a');
+  if (!zooCleared) {
+    // Oppressive cursed 00:04 midnight indigo sky
+    sky.addColorStop(0, '#040612');
+    sky.addColorStop(0.55, '#0b1228');
+    sky.addColorStop(1, '#141d38');
+  } else if (isNight) {
+    // Clear warm starlit park evening
+    sky.addColorStop(0, '#0e1b3d');
+    sky.addColorStop(0.55, '#1b3563');
+    sky.addColorStop(1, '#2b4f82');
   } else if (isSunset) {
-    sky.addColorStop(0, '#1e1b4b');
-    sky.addColorStop(0.5, '#7c2d12');
-    sky.addColorStop(1, '#d97706');
+    // Golden peach sunset
+    sky.addColorStop(0, '#3b2d6b');
+    sky.addColorStop(0.48, '#e87954');
+    sky.addColorStop(1, '#fde68a');
   } else {
-    sky.addColorStop(0, '#1e3a5f');
-    sky.addColorStop(0.6, '#38bdf8');
-    sky.addColorStop(1, '#bae6fd');
+    // Bright joyful azure daylight sky
+    sky.addColorStop(0, '#0284c7');
+    sky.addColorStop(0.55, '#38bdf8');
+    sky.addColorStop(1, '#e0f2fe');
   }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, 220);
 
-  // Twinkling stars & crescent moon
-  if (isNight || isSunset) {
-    for (let i = 0; i < 36; i++) {
+  if (!zooCleared) {
+    // Dim cold stars & eerie pale sliver moon
+    for (let i = 0; i < 32; i++) {
       const sx = (i * 73 + 19) % W;
       const sy = 10 + ((i * 37) % 105);
-      const a = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.9 + i));
-      p(ctx, sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1, `rgba(224,242,254,${a.toFixed(2)})`);
+      const a = 0.22 + 0.45 * Math.abs(Math.sin(t * 1.7 + i));
+      p(ctx, sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1, `rgba(186,230,253,${a.toFixed(2)})`);
     }
-    // Crisp pixel moon
-    p(ctx, 540, 26, 20, 20, '#fef9c3');
-    p(ctx, 546, 26, 16, 16, isNight ? '#0a1228' : '#3b1c40');
+    p(ctx, 540, 24, 20, 20, '#cbd5e1');
+    p(ctx, 546, 24, 16, 16, '#070c1e');
+
+    // Dark ominous clouds drifting slowly across the sky & conservatory dome!
+    for (let c = 0; c < 5; c++) {
+      const cx = Math.round(((c * 148 + t * (6 + (c % 2) * 3)) % (W + 140)) - 70);
+      const cy = 28 + (c % 3) * 28;
+      const cw = 66 + (c % 3) * 24;
+      p(ctx, cx, cy, cw, 12, 'rgba(13, 19, 40, 0.82)');
+      p(ctx, cx + 10, cy - 6, cw - 20, 8, 'rgba(20, 28, 56, 0.78)');
+      p(ctx, cx + 6, cy + 8, cw - 12, 4, 'rgba(8, 12, 28, 0.85)');
+    }
+  } else if (isDay) {
+    // Bright warm pixel sun & joyful sunshine glow in upper sky
+    p(ctx, 536, 22, 26, 26, 'rgba(254, 240, 138, 0.32)');
+    p(ctx, 540, 26, 18, 18, '#fde047');
+    p(ctx, 543, 29, 12, 12, '#fef9c3');
+    // Fluffy white pixel clouds drifting cheerfully!
+    for (let c = 0; c < 5; c++) {
+      const cx = Math.round(((c * 145 + t * (8 + (c % 2) * 3)) % (W + 120)) - 60);
+      const cy = 22 + (c % 3) * 24;
+      const cw = 46 + (c % 3) * 16;
+      p(ctx, cx, cy + 4, cw, 10, '#e0f2fe');
+      p(ctx, cx + 4, cy, cw - 8, 10, '#ffffff');
+      p(ctx, cx + 10, cy - 5, cw - 22, 7, '#ffffff');
+    }
+  } else if (isSunset) {
+    // Golden peach horizon sun + glowing sunset clouds
+    p(ctx, 534, 44, 28, 28, 'rgba(253, 224, 71, 0.3)');
+    p(ctx, 539, 49, 18, 18, '#fde047');
+    for (let c = 0; c < 4; c++) {
+      const cx = Math.round(((c * 168 + t * 7) % (W + 120)) - 60);
+      const cy = 26 + (c % 3) * 22;
+      const cw = 52 + (c % 2) * 18;
+      p(ctx, cx, cy + 4, cw, 9, '#fdba74');
+      p(ctx, cx + 6, cy, cw - 12, 8, '#fef3c7');
+    }
+  } else {
+    // Clear warm starlit park evening
+    for (let i = 0; i < 42; i++) {
+      const sx = (i * 73 + 19) % W;
+      const sy = 10 + ((i * 37) % 105);
+      const a = 0.45 + 0.55 * Math.abs(Math.sin(t * 2.1 + i));
+      p(ctx, sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1, `rgba(254,249,195,${a.toFixed(2)})`);
+    }
+    p(ctx, 540, 26, 20, 20, '#fef08a');
+    p(ctx, 546, 26, 16, 16, '#152952');
   }
 
   // 2. Towering Background Glass Whale Conservatory Dome (Right Wing, x=410..625)
-  //    Monumental arched teal-glass botanical & marine pavilion rising behind perimeter walls!
   const domeCx = 524;
   const domeBaseY = 205;
   for (let row = 0; row < 108; row += 2) {
     const frac = row / 108;
     const halfW = Math.round(Math.sqrt(1 - frac * frac) * 102);
     const y = domeBaseY - row;
-    p(ctx, domeCx - halfW - 2, y, halfW * 2 + 4, 2, '#0f2942');
-    p(ctx, domeCx - halfW, y, halfW * 2, 2, row % 12 < 2 ? '#38bdf8' : isNight ? '#0c3b5e' : '#1d6fa5');
+    if (!zooCleared) {
+      p(ctx, domeCx - halfW - 2, y, halfW * 2 + 4, 2, '#081829');
+      p(ctx, domeCx - halfW, y, halfW * 2, 2, row % 14 < 2 ? '#1e4e6e' : '#09243b');
+    } else {
+      // Crystal-clear bright turquoise Whale Conservatory dome!
+      const frameCol = isNight ? '#154d73' : '#0369a1';
+      const glassCol = isDay ? '#22d3ee' : isSunset ? '#38bdf8' : '#0ea5e9';
+      const bandCol = isDay ? '#a5f3fc' : '#7dd3fc';
+      p(ctx, domeCx - halfW - 2, y, halfW * 2 + 4, 2, frameCol);
+      p(ctx, domeCx - halfW, y, halfW * 2, 2, row % 12 < 2 ? bandCol : glassCol);
+    }
   }
   // Vertical arched glass ribs on conservatory dome
   for (const ribDx of [-64, -32, 0, 32, 64]) {
-    p(ctx, domeCx + ribDx, 102, 2, 103, '#7dd3fc');
+    p(ctx, domeCx + ribDx, 102, 2, 103, zooCleared ? '#e0f2fe' : '#386a8a');
   }
-  // Subtle silhouette of the legendary Blue Whale gliding gently behind the conservatory glass!
-  const whaleDrift = Math.round(Math.sin(t * 0.7) * 26);
+
+  // Sunlit turquoise water shimmer & rising bubbles inside purified dome!
+  if (zooCleared) {
+    for (let s = 0; s < 6; s++) {
+      const shX = domeCx - 66 + s * 26 + Math.round(Math.sin(t * 2.2 + s) * 6);
+      const shY = 122 + (s % 3) * 24;
+      p(ctx, shX, shY, 16, 2, 'rgba(255, 255, 255, 0.55)');
+      p(ctx, shX + 4, shY + 3, 10, 1, 'rgba(165, 243, 252, 0.5)');
+    }
+    for (let b = 0; b < 7; b++) {
+      const bp = (t * 0.45 + b * 0.17) % 1;
+      const bx = domeCx - 58 + b * 20 + Math.round(Math.sin(t * 2.6 + b) * 4);
+      const by = Math.round(196 - bp * 76);
+      p(ctx, bx, by, 3, 3, 'rgba(255, 255, 255, 0.65)');
+    }
+  }
+
+  // The Blue Whale gliding inside the Conservatory!
+  const whaleDrift = Math.round(Math.sin(t * (zooCleared ? 0.85 : 0.55)) * 26);
   const wx = domeCx + whaleDrift;
   const wy = 158 + Math.round(Math.cos(t * 1.1) * 5);
-  p(ctx, wx - 28, wy - 7, 56, 14, 'rgba(186, 230, 253, 0.24)');
-  p(ctx, wx - 40, wy - 3, 14, 6, 'rgba(186, 230, 253, 0.22)');
-  p(ctx, wx - 46, wy - 9, 8, 18, 'rgba(186, 230, 253, 0.2)');
-  p(ctx, wx + 18, wy - 2, 3, 3, 'rgba(255, 255, 255, 0.65)');
-
-  // 3. Left Wing: Monumental Gothic Clock/Giraffe Tower & Lush Pixel Trees
-  p(ctx, 32, 76, 84, 150, '#1e293b');
-  p(ctx, 36, 80, 76, 144, '#334155');
-  // Stepped Victorian gable roof
-  for (let r = 0; r < 24; r += 2) {
-    p(ctx, 26 + r, 76 - r, 96 - r * 2, 2, '#0f172a');
-    p(ctx, 30 + r, 76 - r, 88 - r * 2, 2, '#1e3a5f');
+  if (!zooCleared) {
+    // Shadowy eerie spectral whale silhouette
+    p(ctx, wx - 28, wy - 7, 56, 14, 'rgba(125, 211, 252, 0.2)');
+    p(ctx, wx - 40, wy - 3, 14, 6, 'rgba(125, 211, 252, 0.18)');
+    p(ctx, wx - 46, wy - 9, 8, 18, 'rgba(125, 211, 252, 0.16)');
+    p(ctx, wx + 18, wy - 2, 3, 3, 'rgba(56, 189, 248, 0.72)');
+  } else {
+    // Happy bright sunlit blue whale gliding cheerfully with white belly & sparkle!
+    p(ctx, wx - 28, wy - 8, 56, 14, '#0284c7');
+    p(ctx, wx - 26, wy - 6, 52, 9, '#38bdf8');
+    p(ctx, wx - 20, wy + 2, 42, 4, '#e0f2fe'); // bright cream-white belly
+    p(ctx, wx - 40, wy - 3, 14, 6, '#0284c7');
+    p(ctx, wx - 46, wy - 9, 8, 18, '#38bdf8');
+    p(ctx, wx + 18, wy - 3, 3, 3, '#0f172a');
+    p(ctx, wx + 18, wy - 3, 1, 1, '#ffffff'); // joyful eye catchlight
+    p(ctx, wx + 12, wy - 12, 4, 2, '#ffffff'); // playful spout sparkle
   }
-  // Glowing arched sanctuary windows
-  p(ctx, 56, 100, 36, 46, '#0f172a');
-  p(ctx, 59, 103, 30, 40, isNight ? '#fbbf24' : '#fde68a');
-  p(ctx, 73, 103, 2, 40, '#1e293b');
-  p(ctx, 59, 122, 30, 2, '#1e293b');
 
-  // Crisp 16-bit notched pixel trees framing the grand Zoo perimeter (ZERO stacked ovals!)
+  // Dark ominous storm cloud drift hugging the top of the dome when corrupted
+  if (!zooCleared) {
+    const dcX = Math.round(448 + Math.sin(t * 0.28) * 24);
+    p(ctx, dcX, 92, 128, 14, 'rgba(10, 15, 34, 0.72)');
+    p(ctx, dcX + 18, 84, 92, 10, 'rgba(18, 25, 50, 0.65)');
+  }
+
+  // 3. Left Wing: Clock/Giraffe Tower & Lush Pixel Trees
+  if (!zooCleared) {
+    p(ctx, 32, 76, 84, 150, '#141a29');
+    p(ctx, 36, 80, 76, 144, '#242e42');
+    for (let r = 0; r < 24; r += 2) {
+      p(ctx, 26 + r, 76 - r, 96 - r * 2, 2, '#0a0f1c');
+      p(ctx, 30 + r, 76 - r, 88 - r * 2, 2, '#17233b');
+    }
+    p(ctx, 56, 100, 36, 46, '#090d16');
+    const towerFlicker = Math.sin(t * 9.2) > 0.82 ? '#64748b' : '#b45309';
+    p(ctx, 59, 103, 30, 40, towerFlicker);
+    p(ctx, 73, 103, 2, 40, '#141a29');
+    p(ctx, 59, 122, 30, 2, '#141a29');
+  } else {
+    // Restored warm cream-limestone & honey-sandstone pavilion with golden sunlit window!
+    p(ctx, 32, 76, 84, 150, '#6e5c47');
+    p(ctx, 36, 80, 76, 144, '#e2d4bc');
+    p(ctx, 36, 80, 76, 6, '#f59e0b'); // gold cornice trim
+    for (let r = 0; r < 24; r += 2) {
+      p(ctx, 26 + r, 76 - r, 96 - r * 2, 2, '#1e3a5f');
+      p(ctx, 30 + r, 76 - r, 88 - r * 2, 2, '#2563eb');
+    }
+    p(ctx, 56, 100, 36, 46, '#78350f');
+    p(ctx, 59, 103, 30, 40, isNight ? '#fde047' : '#fffbeb');
+    p(ctx, 73, 103, 2, 40, '#92400e');
+    p(ctx, 59, 122, 30, 2, '#92400e');
+  }
+
+  // Crisp 16-bit notched pixel trees framing the grand Zoo perimeter (dark nocturnal vs lush emerald!)
   const sway = Math.sin(t * 1.4) * 1.5;
-  drawCachedFoliageCanopy(ctx, { cx: 28, cy: 174, rx: 32, ry: 28, style: 'oak', palette: ZOO_OAK_PALETTE, seed: 4041, swayX: sway });
-  drawCachedFoliageCanopy(ctx, { cx: 132, cy: 164, rx: 30, ry: 26, style: 'oak', palette: ZOO_OAK_PALETTE, seed: 4042, swayX: -sway });
-  drawCachedFoliageCanopy(ctx, { cx: 612, cy: 168, rx: 34, ry: 28, style: 'oak', palette: ZOO_OAK_PALETTE, seed: 4043, swayX: sway });
+  const oakPalette = zooCleared ? ZOO_PURIFIED_OAK_PALETTE : ZOO_OAK_PALETTE;
+  drawCachedFoliageCanopy(ctx, { cx: 28, cy: 174, rx: 32, ry: 28, style: 'oak', palette: oakPalette, seed: 4041, swayX: sway });
+  drawCachedFoliageCanopy(ctx, { cx: 132, cy: 164, rx: 30, ry: 26, style: 'oak', palette: oakPalette, seed: 4042, swayX: -sway });
+  drawCachedFoliageCanopy(ctx, { cx: 612, cy: 168, rx: 34, ry: 28, style: 'oak', palette: oakPalette, seed: 4043, swayX: sway });
 
   // 4. Perimeter Stone-and-Wrought-Iron Zoo Walls (spanning full 640px width!)
-  p(ctx, 0, 206, W, 38, '#1e293b');
-  for (let x = 0; x < W; x += 24) {
-    p(ctx, x + 1, 208, 22, 15, '#3b4963');
-    p(ctx, x + 2, 225, 20, 17, '#334155');
+  if (!zooCleared) {
+    p(ctx, 0, 206, W, 38, '#141926');
+    for (let x = 0; x < W; x += 24) {
+      p(ctx, x + 1, 208, 22, 15, '#293245');
+      p(ctx, x + 2, 225, 20, 17, '#1f2838');
+    }
+    for (let x = 8; x < W; x += 12) {
+      if (x > 168 && x < 472) continue;
+      p(ctx, x, 178, 2, 28, '#0b0f1a');
+      p(ctx, x - 1, 174, 4, 4, '#475569');
+    }
+    p(ctx, 0, 186, 170, 2, '#0b0f1a');
+    p(ctx, 470, 186, 170, 2, '#0b0f1a');
+  } else {
+    // Warm cream-limestone & honey-sandstone walls with gilded gold coping & ornate railings
+    p(ctx, 0, 206, W, 38, '#7c6a54');
+    p(ctx, 0, 206, W, 3, '#f59e0b');
+    for (let x = 0; x < W; x += 24) {
+      p(ctx, x + 1, 210, 22, 14, '#e2d4bc');
+      p(ctx, x + 2, 226, 20, 16, '#c8b496');
+    }
+    for (let x = 8; x < W; x += 12) {
+      if (x > 168 && x < 472) continue;
+      p(ctx, x, 178, 2, 28, '#1e3a5f');
+      p(ctx, x - 1, 174, 4, 4, '#f59e0b'); // gold spear finials
+    }
+    p(ctx, 0, 186, 170, 2, '#1e3a5f');
+    p(ctx, 470, 186, 170, 2, '#1e3a5f');
   }
-  // Ornate wrought-iron fence spears atop the stone walls
-  for (let x = 8; x < W; x += 12) {
-    if (x > 168 && x < 472) continue;
-    p(ctx, x, 178, 2, 28, '#0f172a');
-    p(ctx, x - 1, 174, 4, 4, '#64748b');
-  }
-  p(ctx, 0, 186, 170, 2, '#0f172a');
-  p(ctx, 470, 186, 170, 2, '#0f172a');
 
   // 5. MONUMENTAL CENTERPIECE: Grand 404 Zoo Archway Gatehouse (x=156..484, y=42..246!)
-  // Left & Right Towering Brick/Limestone Gate Towers
   for (const tx of [162, 428]) {
-    p(ctx, tx, 82, 50, 164, '#1e1b2e');
-    p(ctx, tx + 3, 86, 44, 158, '#475569');
-    // Dressed stone masonry courses
-    for (let by = 92; by < 240; by += 14) {
-      p(ctx, tx + 4, by, 42, 2, '#334155');
-      p(ctx, tx + 6, by + 2, 38, 10, '#64748b');
+    if (!zooCleared) {
+      // Dark weathered charcoal-slate gatehouse towers
+      p(ctx, tx, 82, 50, 164, '#131624');
+      p(ctx, tx + 3, 86, 44, 158, '#293245');
+      for (let by = 92; by < 240; by += 14) {
+        p(ctx, tx + 4, by, 42, 2, '#1a2030');
+        p(ctx, tx + 6, by + 2, 38, 10, '#364156');
+      }
+      for (let r = 0; r < 22; r += 2) {
+        p(ctx, tx - 4 + r, 82 - r, 58 - r * 2, 2, '#090d16');
+        p(ctx, tx - 1 + r, 82 - r, 52 - r * 2, 2, '#162138');
+      }
+      // Dim flickering eerie lantern finial
+      const lf = Math.sin(t * 11 + tx) > 0.78 ? '#64748b' : '#d97706';
+      p(ctx, tx + 21, 52, 8, 10, lf);
+      p(ctx, tx + 23, 54, 4, 6, '#fde68a');
+      // Dead dark creeping vines climbing up the gatehouse pillars!
+      drawCreepingVines(ctx, tx + 10, 108, 128, tx);
+      drawCreepingVines(ctx, tx + 36, 136, 98, tx + 7);
+    } else {
+      // Restored warm cream-limestone & honey-sandstone grand archway towers with gilded gold trim!
+      p(ctx, tx, 82, 50, 164, '#6e5c47');
+      p(ctx, tx + 3, 86, 44, 158, '#c8b496');
+      for (let by = 92; by < 240; by += 14) {
+        p(ctx, tx + 4, by, 42, 2, '#a38e72');
+        p(ctx, tx + 6, by + 2, 38, 10, '#e2d4bc');
+      }
+      // Gilded gold trim bands
+      p(ctx, tx + 1, 84, 48, 3, '#f59e0b');
+      p(ctx, tx + 1, 148, 48, 3, '#f59e0b');
+      p(ctx, tx + 1, 238, 48, 3, '#f59e0b');
+      // Bright azure-tiled turret cap + gleaming gold lantern finial
+      for (let r = 0; r < 22; r += 2) {
+        p(ctx, tx - 4 + r, 82 - r, 58 - r * 2, 2, '#1e3a5f');
+        p(ctx, tx - 1 + r, 82 - r, 52 - r * 2, 2, '#2563eb');
+      }
+      p(ctx, tx + 21, 52, 8, 10, '#f59e0b');
+      p(ctx, tx + 23, 54, 4, 6, '#fef9c3');
     }
-    // Ornate pagoda/Victorian turret cap + glowing brass lantern finial
-    for (let r = 0; r < 22; r += 2) {
-      p(ctx, tx - 4 + r, 82 - r, 58 - r * 2, 2, '#0f172a');
-      p(ctx, tx - 1 + r, 82 - r, 52 - r * 2, 2, '#1e3a5f');
-    }
-    p(ctx, tx + 21, 52, 8, 10, '#fbbf24');
-    p(ctx, tx + 23, 54, 4, 6, '#fef9c3');
   }
 
-  // Grand Sweeping Wrought-Iron & Brass Archway Bridge spanning x=196..444!
-  p(ctx, 194, 70, 252, 42, '#0f172a');
-  p(ctx, 198, 74, 244, 34, '#1e293b');
-  p(ctx, 202, 78, 236, 26, '#0b1120');
-  // Ornate golden trim frame around the marquee
-  p(ctx, 196, 70, 248, 3, '#f59e0b');
-  p(ctx, 196, 109, 248, 3, '#f59e0b');
-  p(ctx, 196, 70, 3, 42, '#f59e0b');
-  p(ctx, 441, 70, 3, 42, '#f59e0b');
+  // Grand Sweeping Archway Marquee Bridge spanning x=194..446!
+  if (!zooCleared) {
+    p(ctx, 194, 70, 252, 42, '#090d1a');
+    p(ctx, 198, 74, 244, 34, '#141c2e');
+    p(ctx, 202, 78, 236, 26, '#070b14');
+    // Weathered rusted bronze trim
+    p(ctx, 196, 70, 248, 3, '#92400e');
+    p(ctx, 196, 109, 248, 3, '#92400e');
+    p(ctx, 196, 70, 3, 42, '#92400e');
+    p(ctx, 441, 70, 3, 42, '#92400e');
 
-  // Flickering Neon-Cyan & Brass Marquee: "404 午夜动物园"
-  const flicker = Math.sin(t * 17) * Math.sin(t * 4.3) > 0.93 ? 0.45 : 1;
-  ctx.save();
-  ctx.globalAlpha = flicker;
-  ctx.font = 'bold 16px "Microsoft YaHei", monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillText('🦁 404 午夜动物园', 320, 89);
-  ctx.font = 'bold 8px monospace';
-  ctx.fillStyle = '#fde68a';
-  ctx.fillText('MIDNIGHT ZOO · GATE 0404', 320, 103);
-  ctx.restore();
+    // Eerie Glitch Flicker & Horizontal Static Jitter on "404 午夜动物园"!
+    const glitchWave = Math.sin(t * 13.7) * Math.sin(t * 3.1);
+    const isGlitching = glitchWave > 0.82;
+    const jitterX = isGlitching ? Math.round(Math.sin(t * 67) * 3) : 0;
+    const flicker = Math.sin(t * 17) * Math.sin(t * 4.3) > 0.9 ? 0.38 : 1;
 
-  // Deep Dark Archway Opening + Ornate Iron Double Gates (glowing when hovered!)
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (isGlitching) {
+      // Chromatic crimson/cyan ghost offset + horizontal static scanlines
+      ctx.globalAlpha = 0.55;
+      ctx.font = 'bold 16px "Microsoft YaHei", monospace';
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillText('🦁 404 午夜动物园', 320 - jitterX - 2, 89);
+      p(ctx, 206, 84 + Math.abs(jitterX), 228, 2, 'rgba(56, 189, 248, 0.38)');
+      p(ctx, 224, 96 - Math.abs(jitterX), 184, 1, 'rgba(244, 63, 94, 0.45)');
+    }
+    ctx.globalAlpha = flicker;
+    ctx.font = 'bold 16px "Microsoft YaHei", monospace';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('🦁 404 午夜动物园', 320 + jitterX, 89);
+    ctx.font = 'bold 8px monospace';
+    ctx.fillStyle = isGlitching ? '#fda4af' : '#fde68a';
+    ctx.fillText('MIDNIGHT ZOO · GATE 0404', 320 - Math.round(jitterX * 0.5), 103);
+    ctx.restore();
+  } else {
+    // Crisp Celebratory Starlight Zoo Marquee with Warm Golden Border & ZERO Glitch!
+    p(ctx, 194, 70, 252, 42, '#78350f');
+    p(ctx, 198, 74, 244, 34, '#1d4ed8');
+    p(ctx, 202, 78, 236, 26, '#1e3a8a');
+    p(ctx, 196, 70, 248, 3, '#f59e0b');
+    p(ctx, 196, 109, 248, 3, '#f59e0b');
+    p(ctx, 196, 70, 3, 42, '#f59e0b');
+    p(ctx, 441, 70, 3, 42, '#f59e0b');
+    // Sparkling corner rivets
+    p(ctx, 200, 74, 3, 3, '#fef08a');
+    p(ctx, 437, 74, 3, 3, '#fef08a');
+    p(ctx, 200, 105, 3, 3, '#fef08a');
+    p(ctx, 437, 105, 3, 3, '#fef08a');
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 16px "Microsoft YaHei", monospace';
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText('🦁 404 星海动物园', 320, 89);
+    ctx.font = 'bold 8px monospace';
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillText('STARLIGHT ZOO · OPEN', 320, 103);
+    ctx.restore();
+  }
+
+  // Archway Opening + Iron Double Gates
   const gateHover = hovered === 'zooGate';
-  p(ctx, 212, 112, 216, 134, '#050814');
-  // Mysterious blue-cyan mist seeping from inside the zoo park!
-  const mistGrad = ctx.createLinearGradient(0, 120, 0, 246);
-  mistGrad.addColorStop(0, gateHover ? 'rgba(56,189,248,0.28)' : 'rgba(14,116,144,0.18)');
-  mistGrad.addColorStop(1, 'rgba(56,189,248,0.04)');
-  ctx.fillStyle = mistGrad;
-  ctx.fillRect(212, 112, 216, 134);
+  if (!zooCleared) {
+    // Deep eerie dark archway interior
+    p(ctx, 212, 112, 216, 134, '#040610');
+    const mistGrad = ctx.createLinearGradient(0, 120, 0, 246);
+    mistGrad.addColorStop(0, gateHover ? 'rgba(56,189,248,0.28)' : 'rgba(14,116,144,0.18)');
+    mistGrad.addColorStop(1, 'rgba(67,56,202,0.14)');
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(212, 112, 216, 134);
 
-  // Open/half-ajar wrought-iron double gates with golden crests
-  for (let gx = 220; gx <= 420; gx += 14) {
-    if (gx > 282 && gx < 358) continue; // inviting central open entry passage!
-    p(ctx, gx, 116, 3, 128, '#1e293b');
-    p(ctx, gx + 1, 116, 1, 128, '#475569');
+    // Rusted iron bars MOSTLY SHUT (only a narrow eerie gap in center!)
+    for (let gx = 218; gx <= 422; gx += 11) {
+      if (gx > 304 && gx < 336) continue;
+      p(ctx, gx, 115, 3, 130, '#1f2330');
+      p(ctx, gx + 1, 115, 1, 130, '#475569');
+      // Rust flecks on bars
+      if (gx % 22 < 11) {
+        p(ctx, gx, 148 + (gx % 18), 3, 4, '#7c2d12');
+        p(ctx, gx + 1, 198 + (gx % 12), 2, 5, '#9a3412');
+      }
+    }
+    p(ctx, 212, 150, 96, 3, '#272c3d');
+    p(ctx, 332, 150, 96, 3, '#272c3d');
+    p(ctx, 212, 214, 96, 3, '#272c3d');
+    p(ctx, 332, 214, 96, 3, '#272c3d');
+    // Dim cold entrance threshold
+    p(ctx, 286, 232, 68, 16, gateHover ? '#38bdf8' : '#16243d');
+    p(ctx, 290, 235, 60, 10, gateHover ? '#7dd3fc' : '#0c4a6e');
+
+    // Creeping ghostly cyan-indigo abyssal mist rolling out beneath the iron archway gate!
+    for (let m = 0; m < 8; m++) {
+      const mp = (t * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
+      const dir = m % 2 === 0 ? 1 : -1;
+      const mx = Math.round(320 + dir * mp * 124 + Math.sin(t * 1.6 + m) * 10);
+      const my = Math.round(234 + (m % 3) * 7 + Math.sin(t * 2 + m) * 2);
+      const env = Math.sin(mp * Math.PI);
+      const mw = 28 + (m % 3) * 14;
+      p(ctx, mx - mw / 2, my, mw, 5, `rgba(34, 211, 238, ${(0.24 * env).toFixed(2)})`);
+      p(ctx, mx - mw / 3, my + 3, (mw * 2) / 3, 4, `rgba(79, 70, 229, ${(0.22 * env).toFixed(2)})`);
+    }
+  } else {
+    // Wide-open welcoming archway revealing bright sunlit lush zoo park vista inside!
+    const parkGrad = ctx.createLinearGradient(0, 112, 0, 244);
+    if (isDay) {
+      parkGrad.addColorStop(0, '#7dd3fc');
+      parkGrad.addColorStop(0.55, '#bae6fd');
+      parkGrad.addColorStop(1, '#86efac');
+    } else if (isSunset) {
+      parkGrad.addColorStop(0, '#fb923c');
+      parkGrad.addColorStop(0.55, '#fde68a');
+      parkGrad.addColorStop(1, '#86efac');
+    } else {
+      parkGrad.addColorStop(0, '#1e3a6e');
+      parkGrad.addColorStop(0.6, '#2b558a');
+      parkGrad.addColorStop(1, '#155e4d');
+    }
+    ctx.fillStyle = parkGrad;
+    ctx.fillRect(212, 112, 216, 134);
+    // Lush park trees & golden sunny gravel path glimpsed through the wide-open gate!
+    p(ctx, 212, 184, 216, 62, isNight ? '#14532d' : '#22c55e');
+    p(ctx, 224, 166, 48, 28, isNight ? '#15803d' : '#4ade80');
+    p(ctx, 368, 168, 48, 26, isNight ? '#15803d' : '#4ade80');
+    // Inviting sunlit park pathway receding inside
+    p(ctx, 294, 184, 52, 62, '#fef3c7');
+    p(ctx, 276, 210, 88, 36, '#fde68a');
+    // Wide-open welcoming wrought-iron gates swung neatly to the far sides!
+    for (const gx of [218, 227, 236, 404, 413, 422]) {
+      p(ctx, gx, 116, 3, 128, '#1e3a5f');
+      p(ctx, gx + 1, 116, 1, 128, '#f59e0b');
+    }
+    p(ctx, 212, 150, 30, 3, '#1e3a5f');
+    p(ctx, 398, 150, 30, 3, '#1e3a5f');
+    p(ctx, 212, 214, 30, 3, '#1e3a5f');
+    p(ctx, 398, 214, 30, 3, '#1e3a5f');
+    // Welcoming golden entrance mat
+    p(ctx, 286, 232, 68, 14, gateHover ? '#fde047' : '#f59e0b');
+    p(ctx, 290, 235, 60, 8, gateHover ? '#fef9c3' : '#fde68a');
+
+    // Colorful Festive Triangular Bunting Pennants strung cheerfully across the archway!
+    const pennantCols = ['#fb7185', '#fbbf24', '#38bdf8', '#34d399'];
+    for (let i = 0; i < 15; i++) {
+      const frac = i / 14;
+      const bx = Math.round(214 + frac * 212);
+      const sag = Math.round(Math.sin(frac * Math.PI) * 18);
+      const swayY = Math.round(Math.sin(t * 3.4 + i * 0.7) * 1.2);
+      const by = 114 + sag + swayY;
+      // Thin string segment
+      p(ctx, bx - 7, by - 1, 15, 1, '#fef3c7');
+      // Crisp 4-row pixel triangular pennant!
+      const col = pennantCols[i % pennantCols.length]!;
+      p(ctx, bx - 4, by, 9, 2, col);
+      p(ctx, bx - 3, by + 2, 7, 2, col);
+      p(ctx, bx - 2, by + 4, 5, 2, col);
+      p(ctx, bx - 1, by + 6, 3, 2, col);
+      p(ctx, bx, by + 8, 1, 1, col);
+    }
   }
-  p(ctx, 212, 152, 74, 3, '#334155');
-  p(ctx, 354, 152, 74, 3, '#334155');
-  p(ctx, 212, 218, 74, 3, '#334155');
-  p(ctx, 354, 218, 74, 3, '#334155');
-  // Glowing golden entrance threshold carpet inside archway
-  p(ctx, 286, 232, 68, 16, gateHover ? '#38bdf8' : '#1e3a5f');
-  p(ctx, 290, 235, 60, 10, gateHover ? '#7dd3fc' : '#0284c7');
 
-  // 6. Left Brick Ticket Pavilion (x=48..146, y=156..246) with warm lit window & bear clerk!
-  p(ctx, 50, 168, 94, 78, '#3f1d20');
-  p(ctx, 54, 172, 86, 72, '#7f1d1d');
-  // Striped awning canopy
-  for (let ax = 46; ax < 148; ax += 12) {
-    p(ctx, ax, 158, 6, 12, '#fef3c7');
-    p(ctx, ax + 6, 158, 6, 12, '#b91c1c');
+  // 6. Left Brick Ticket Pavilion (x=48..146, y=156..246)
+  if (!zooCleared) {
+    // Dim shadowed ticket booth with ominous dark silhouette behind frosted glass & flickering dim lamp!
+    p(ctx, 50, 168, 94, 78, '#1a121b');
+    p(ctx, 54, 172, 86, 72, '#331d25');
+    // Faded dark weathered awning
+    for (let ax = 46; ax < 148; ax += 12) {
+      p(ctx, ax, 158, 6, 12, '#475569');
+      p(ctx, ax + 6, 158, 6, 12, '#3b1520');
+    }
+    // Flickering dim overhead ticket lamp
+    const lampOn = Math.sin(t * 13.3) * Math.cos(t * 5.7) > -0.65;
+    p(ctx, 93, 172, 8, 4, '#1e293b');
+    p(ctx, 94, 176, 6, 3, lampOn ? '#ca8a04' : '#334155');
+    // Frosted dim glass window + ominous dark silhouette inside
+    p(ctx, 68, 180, 58, 36, '#090d16');
+    p(ctx, 71, 183, 52, 30, lampOn ? '#475569' : '#334155');
+    // Ominous dark bear silhouette behind frosted glass
+    p(ctx, 88, 193, 18, 20, '#090d16');
+    p(ctx, 86, 190, 5, 5, '#090d16');
+    p(ctx, 103, 190, 5, 5, '#090d16');
+    // Frosted glass streaks over silhouette
+    p(ctx, 72, 188, 50, 2, 'rgba(148, 163, 184, 0.28)');
+    p(ctx, 72, 198, 50, 2, 'rgba(148, 163, 184, 0.24)');
+    p(ctx, 72, 207, 50, 2, 'rgba(148, 163, 184, 0.22)');
+    p(ctx, 66, 214, 62, 5, '#78350f');
+  } else {
+    // Bright cheerful red-and-cream striped ticket booth with smiling waving furry fox/bear ticket-keeper!
+    p(ctx, 50, 168, 94, 78, '#991b1b');
+    p(ctx, 54, 172, 86, 72, '#fef3c7');
+    // Cheerful red vertical wainscot panels below counter
+    for (let sx = 58; sx < 136; sx += 12) {
+      p(ctx, sx, 220, 6, 22, '#ef4444');
+    }
+    // Crisp bright red-and-cream striped awning canopy!
+    for (let ax = 46; ax < 148; ax += 12) {
+      p(ctx, ax, 158, 6, 12, '#ffffff');
+      p(ctx, ax + 6, 158, 6, 12, '#ef4444');
+    }
+    // Warm illuminated ticket counter window
+    p(ctx, 68, 180, 58, 36, '#92400e');
+    p(ctx, 71, 183, 52, 30, '#fef08a');
+    p(ctx, 74, 186, 46, 24, '#fffbeb');
+    // Cute smiling furry fox/bear ticket-keeper waving inside!
+    const waveY = Math.sin(t * 6.5) > 0 ? -2 : 0;
+    p(ctx, 89, 195, 16, 18, '#ea580c'); // warm cinnamon-fox body & head
+    p(ctx, 88, 190, 5, 6, '#ea580c'); // left ear
+    p(ctx, 101, 190, 5, 6, '#ea580c'); // right ear
+    p(ctx, 89, 191, 3, 4, '#fed7aa'); // inner ear
+    p(ctx, 102, 191, 3, 4, '#fed7aa');
+    p(ctx, 91, 200, 12, 6, '#fff7ed'); // cream furry muzzle & cheeks
+    p(ctx, 93, 198, 2, 2, '#1e293b'); // happy eye
+    p(ctx, 99, 198, 2, 2, '#1e293b');
+    p(ctx, 91, 201, 2, 1, '#fb7185'); // rosy cheek
+    p(ctx, 101, 201, 2, 1, '#fb7185');
+    p(ctx, 96, 201, 2, 2, '#7c2d12'); // cute nose
+    p(ctx, 94, 207, 6, 3, '#dc2626'); // red bow-tie!
+    // Animated waving furry paw!
+    p(ctx, 105, 197 + waveY, 6, 5, '#ea580c');
+    p(ctx, 108, 196 + waveY, 3, 3, '#fff7ed');
+    // Polished golden-amber ticket counter
+    p(ctx, 66, 214, 62, 5, '#f59e0b');
+    p(ctx, 68, 215, 58, 2, '#fef08a');
   }
-  // Lit arched ticket window + nocturnal bear attendant silhouette
-  p(ctx, 68, 180, 58, 36, '#0f172a');
-  p(ctx, 71, 183, 52, 30, '#fef08a');
-  p(ctx, 88, 194, 18, 19, '#78350f'); // bear clerk silhouette
-  p(ctx, 86, 191, 5, 5, '#78350f');
-  p(ctx, 103, 191, 5, 5, '#78350f');
-  p(ctx, 66, 214, 62, 5, '#d97706'); // brass ticket counter
 
-  // 7. Twin Sculpted Marble Stone Lion Statues flanking the grand gate!
-  drawStoneLionStatue(ctx, 186, 250, 1, t);
-  drawStoneLionStatue(ctx, 454, 250, -1, t);
+  // 7. Twin Sculpted Stone Lion Statues (+ Colorful Blooming Pixel Flowerbeds when purified!)
+  drawStoneLionStatue(ctx, 186, 250, 1, t, zooCleared);
+  drawStoneLionStatue(ctx, 454, 250, -1, t, zooCleared);
+  if (zooCleared) {
+    drawPixelFlowerbed(ctx, 140, 239, 32, t, 1);
+    drawPixelFlowerbed(ctx, 206, 239, 30, t, 4);
+    drawPixelFlowerbed(ctx, 404, 239, 30, t, 7);
+    drawPixelFlowerbed(ctx, 470, 239, 32, t, 11);
+  }
 
   // 8. Grand Cobblestone Forecourt Plaza (y=244..360)
-  p(ctx, 0, 244, W, H - 244, '#1e2436');
-  for (let row = 0; row < 10; row++) {
-    const py = 248 + row * 12;
-    for (let col = 0; col < 22; col++) {
-      const pxPos = col * 30 + (row % 2 === 0 ? 0 : 14);
-      p(ctx, pxPos, py, 26, 9, row % 2 === 0 ? '#2b344c' : '#252d42');
-      p(ctx, pxPos + 1, py + 1, 24, 2, '#3a4663');
+  if (!zooCleared) {
+    p(ctx, 0, 244, W, H - 244, '#141928');
+    for (let row = 0; row < 10; row++) {
+      const py = 248 + row * 12;
+      for (let col = 0; col < 22; col++) {
+        const pxPos = col * 30 + (row % 2 === 0 ? 0 : 14);
+        p(ctx, pxPos, py, 26, 9, row % 2 === 0 ? '#20283d' : '#1b2234');
+        p(ctx, pxPos + 1, py + 1, 24, 2, '#2d3752');
+      }
+    }
+    p(ctx, 272, 244, 96, 116, '#232c40');
+    p(ctx, 276, 244, 88, 116, '#334155');
+    for (let sy = 252; sy < 356; sy += 16) {
+      p(ctx, 282, sy, 76, 2, '#475569');
+    }
+  } else {
+    // Warm sunlit sandstone & cream travertine cobblestone plaza!
+    const baseCobble = isNight ? '#3d3a47' : '#a8967c';
+    const tileA = isNight ? '#524d5e' : '#cbbba0';
+    const tileB = isNight ? '#494554' : '#bfa98a';
+    const tileHi = isNight ? '#686278' : '#e2d4bc';
+    p(ctx, 0, 244, W, H - 244, baseCobble);
+    for (let row = 0; row < 10; row++) {
+      const py = 248 + row * 12;
+      for (let col = 0; col < 22; col++) {
+        const pxPos = col * 30 + (row % 2 === 0 ? 0 : 14);
+        p(ctx, pxPos, py, 26, 9, row % 2 === 0 ? tileA : tileB);
+        p(ctx, pxPos + 1, py + 1, 24, 2, tileHi);
+      }
+    }
+    // Bright celebratory golden-trimmed ceremonial walkway
+    p(ctx, 272, 244, 96, 116, '#b48a56');
+    p(ctx, 276, 244, 88, 116, isNight ? '#7a6c5a' : '#ede3cf');
+    for (let sy = 252; sy < 356; sy += 16) {
+      p(ctx, 282, sy, 76, 2, isNight ? '#9c8b74' : '#ffffff');
     }
   }
-  // Central ceremonial walkway leading straight into the 404 Zoo Archway
-  p(ctx, 272, 244, 96, 116, '#334155');
-  p(ctx, 276, 244, 88, 116, '#475569');
-  for (let sy = 252; sy < 356; sy += 16) {
-    p(ctx, 282, sy, 76, 2, '#64748b');
-  }
 
-  // Vintage glowing streetlamps casting warm pools on the forecourt
+  // Vintage streetlamps casting pools on the forecourt
   for (const lx of [128, 512]) {
-    p(ctx, lx - 2, 196, 4, 56, '#0f172a');
-    p(ctx, lx - 6, 190, 12, 10, '#fbbf24');
-    p(ctx, lx - 4, 192, 8, 6, '#fef9c3');
-    p(ctx, lx - 24, 248, 48, 8, 'rgba(254, 240, 138, 0.14)');
+    p(ctx, lx - 2, 196, 4, 56, zooCleared ? '#1e3a5f' : '#0f172a');
+    p(ctx, lx - 6, 190, 12, 10, zooCleared ? '#f59e0b' : '#b45309');
+    p(ctx, lx - 4, 192, 8, 6, zooCleared ? '#fef9c3' : '#fde68a');
+    p(
+      ctx,
+      lx - 24,
+      248,
+      48,
+      8,
+      zooCleared ? 'rgba(254, 240, 138, 0.16)' : 'rgba(254, 240, 138, 0.10)'
+    );
   }
 
   // Notice Board on Right Forecourt (x=538..582, y=218..258)
-  p(ctx, 544, 222, 36, 26, '#78350f');
-  p(ctx, 547, 225, 30, 20, '#fef3c7');
-  p(ctx, 550, 229, 24, 2, '#991b1b');
-  p(ctx, 550, 234, 20, 2, '#1e293b');
-  p(ctx, 550, 239, 22, 2, '#991b1b');
-  p(ctx, 560, 248, 4, 14, '#451a03');
+  p(ctx, 544, 222, 36, 26, zooCleared ? '#92400e' : '#451a03');
+  p(ctx, 547, 225, 30, 20, zooCleared ? '#fffbeb' : '#cbd5e1');
+  if (!zooCleared) {
+    p(ctx, 550, 229, 24, 2, '#991b1b');
+    p(ctx, 550, 234, 20, 2, '#1e293b');
+    p(ctx, 550, 239, 22, 2, '#991b1b');
+  } else {
+    // Cheerful colorful park map icons on clean notice board
+    p(ctx, 550, 228, 8, 6, '#38bdf8');
+    p(ctx, 560, 228, 12, 5, '#4ade80');
+    p(ctx, 550, 237, 22, 2, '#f59e0b');
+    p(ctx, 550, 241, 16, 2, '#1e3a5f');
+  }
+  p(ctx, 560, 248, 4, 14, zooCleared ? '#78350f' : '#271206');
 
   // 9. Player & Pet walking on the grand plaza!
   const walkY = 294;
@@ -310,17 +766,17 @@ function drawMonumentalZooPlaza(
   );
   drawWorldCharacter(ctx, playerX, walkY, character, playerFacing, walking, timeMs);
 
-  // 10. Pixelcore 2D Lighting, Volumetric Shafts, Specular Wet-Stone Bounce & Gothic Iron Framing
-  const zooLighting: PixelcoreLightingPreset = isNight
+  // 10. Pixelcore 2D Lighting — Deep Oppressive Indigo Curse vs Bright Restored Park!
+  const zooLighting: PixelcoreLightingPreset = !zooCleared
     ? {
-        ambientRgb: '10, 14, 34',
-        ambientAlpha: 0.14,
-        edgeVignetteAlpha: 0.18,
-        edgeVignetteRgb: '8, 10, 24',
+        ambientRgb: '8, 12, 34',
+        ambientAlpha: 0.16,
+        edgeVignetteAlpha: 0.22,
+        edgeVignetteRgb: '6, 8, 22',
         crevices: [
-          { y: 244, x0: 0, x1: W, thickness: 4, alpha: 0.42 },
-          { y: 206, x0: 0, x1: 162, thickness: 2, alpha: 0.28 },
-          { y: 206, x0: 478, x1: W, thickness: 2, alpha: 0.28 },
+          { y: 244, x0: 0, x1: W, thickness: 4, alpha: 0.46 },
+          { y: 206, x0: 0, x1: 162, thickness: 2, alpha: 0.32 },
+          { y: 206, x0: 478, x1: W, thickness: 2, alpha: 0.32 },
         ],
         shafts: [
           {
@@ -329,10 +785,10 @@ function drawMonumentalZooPlaza(
             width: 72,
             slantX: -116,
             height: 304,
-            rgb: '176, 218, 255',
-            alpha: 0.11,
+            rgb: '148, 196, 248',
+            alpha: 0.09,
             floorLanding: true,
-            motes: 8,
+            motes: 7,
             seed: 404.1,
           },
           {
@@ -342,117 +798,145 @@ function drawMonumentalZooPlaza(
             slantX: 28,
             height: 162,
             rgb: '56, 232, 255',
-            alpha: gateHover ? 0.11 : 0.065,
+            alpha: gateHover ? 0.13 : 0.08,
             floorLanding: true,
-            motes: 5,
+            motes: 6,
             seed: 404.2,
           },
         ],
         pools: [
-          // Warm golden-amber brass lantern pools flanking iron archway & ticket booth
-          { x: 128, y: 195, radius: 54, rgb: '255, 194, 88', intensity: 0.28, aspect: 0.85, flicker: 0.06, seed: 11 },
-          { x: 128, y: 254, radius: 66, rgb: '255, 186, 82', intensity: 0.22, aspect: 0.34, flicker: 0.06, seed: 12 },
-          { x: 512, y: 195, radius: 54, rgb: '255, 194, 88', intensity: 0.28, aspect: 0.85, flicker: 0.06, seed: 21 },
-          { x: 512, y: 254, radius: 66, rgb: '255, 186, 82', intensity: 0.22, aspect: 0.34, flicker: 0.06, seed: 22 },
-          { x: 187, y: 57, radius: 34, rgb: '255, 204, 102', intensity: 0.24, aspect: 0.9, flicker: 0.05, seed: 31 },
-          { x: 453, y: 57, radius: 34, rgb: '255, 204, 102', intensity: 0.24, aspect: 0.9, flicker: 0.05, seed: 32 },
-          { x: 97, y: 202, radius: 52, rgb: '255, 198, 96', intensity: 0.24, aspect: 0.72, flicker: 0.04, seed: 41 },
-          { x: 97, y: 256, radius: 56, rgb: '255, 188, 86', intensity: 0.16, aspect: 0.32, flicker: 0.04, seed: 42 },
-          // Bioluminescent cyan dome glow over the Whale Conservatory
-          { x: 524, y: 154, radius: 108, rgb: '56, 232, 255', intensity: 0.24, aspect: 0.78, flicker: 0.04, seed: 51 },
-          { x: 320, y: 90, radius: 84, rgb: '56, 232, 255', intensity: 0.14, aspect: 0.42, flicker: 0.05, seed: 52 },
+          { x: 128, y: 195, radius: 52, rgb: '245, 178, 80', intensity: 0.24, aspect: 0.85, flicker: 0.12, seed: 11 },
+          { x: 128, y: 254, radius: 62, rgb: '245, 172, 74', intensity: 0.18, aspect: 0.34, flicker: 0.12, seed: 12 },
+          { x: 512, y: 195, radius: 52, rgb: '245, 178, 80', intensity: 0.24, aspect: 0.85, flicker: 0.12, seed: 21 },
+          { x: 512, y: 254, radius: 62, rgb: '245, 172, 74', intensity: 0.18, aspect: 0.34, flicker: 0.12, seed: 22 },
+          { x: 97, y: 198, radius: 42, rgb: '214, 168, 92', intensity: 0.16, aspect: 0.72, flicker: 0.18, seed: 41 },
+          { x: 524, y: 154, radius: 104, rgb: '56, 189, 248', intensity: 0.2, aspect: 0.78, flicker: 0.06, seed: 51 },
+          { x: 320, y: 90, radius: 84, rgb: '56, 232, 255', intensity: 0.16, aspect: 0.42, flicker: 0.14, seed: 52 },
         ],
         speculars: [
-          { x: 320, y: 266, width: 76, height: 22, rgb: '176, 218, 255', alpha: 0.16, seed: 61 },
+          { x: 320, y: 266, width: 76, height: 22, rgb: '125, 211, 252', alpha: 0.16, seed: 61 },
           { x: 318, y: 304, width: 62, height: 18, rgb: '56, 232, 255', alpha: 0.12, seed: 62 },
-          { x: 128, y: 264, width: 52, height: 14, rgb: '255, 204, 112', alpha: 0.14, seed: 63 },
-          { x: 512, y: 264, width: 52, height: 14, rgb: '255, 204, 112', alpha: 0.14, seed: 64 },
         ],
         framing: 'gothic_iron',
-        framingColor: '#090b16',
+        framingColor: '#070914',
       }
-    : isSunset
+    : isNight
       ? {
-          ambientRgb: '34, 16, 44',
+          ambientRgb: '14, 24, 52',
           ambientAlpha: 0.10,
-          edgeVignetteAlpha: 0.14,
-          edgeVignetteRgb: '20, 10, 28',
-          crevices: [
-            { y: 244, x0: 0, x1: W, thickness: 3, alpha: 0.34 },
-            { y: 206, x0: 0, x1: 162, thickness: 2, alpha: 0.22 },
-            { y: 206, x0: 478, x1: W, thickness: 2, alpha: 0.22 },
-          ],
-          shafts: [
-            {
-              x: 112,
-              y: 0,
-              width: 78,
-              slantX: 114,
-              height: 306,
-              rgb: '255, 186, 108',
-              alpha: 0.11,
-              floorLanding: true,
-              motes: 7,
-              seed: 405.1,
-            },
-            {
-              x: 344,
-              y: 0,
-              width: 68,
-              slantX: 102,
-              height: 298,
-              rgb: '255, 198, 124',
-              alpha: 0.095,
-              floorLanding: true,
-              motes: 6,
-              seed: 405.2,
-            },
-          ],
-          pools: [
-            { x: 128, y: 195, radius: 44, rgb: '255, 192, 92', intensity: 0.22, aspect: 0.85, flicker: 0.05, seed: 11 },
-            { x: 512, y: 195, radius: 44, rgb: '255, 192, 92', intensity: 0.22, aspect: 0.85, flicker: 0.05, seed: 21 },
-            { x: 187, y: 57, radius: 28, rgb: '255, 204, 108', intensity: 0.20, aspect: 0.9, flicker: 0.04, seed: 31 },
-            { x: 453, y: 57, radius: 28, rgb: '255, 204, 108', intensity: 0.20, aspect: 0.9, flicker: 0.04, seed: 32 },
-            { x: 97, y: 202, radius: 44, rgb: '255, 196, 98', intensity: 0.18, aspect: 0.72, seed: 41 },
-            { x: 524, y: 154, radius: 96, rgb: '56, 232, 255', intensity: 0.14, aspect: 0.78, seed: 51 },
-          ],
-          speculars: [
-            { x: 320, y: 274, width: 72, height: 18, rgb: '255, 198, 128', alpha: 0.14, seed: 71 },
-            { x: 132, y: 268, width: 46, height: 12, rgb: '255, 206, 124', alpha: 0.11, seed: 72 },
-          ],
-          framing: 'gothic_iron',
-          framingColor: '#120a1c',
-        }
-      : {
-          ambientAlpha: 0.0,
-          edgeVignetteAlpha: 0.06,
-          edgeVignetteRgb: '12, 16, 30',
+          edgeVignetteAlpha: 0.10,
+          edgeVignetteRgb: '10, 18, 38',
           crevices: [{ y: 244, x0: 0, x1: W, thickness: 3, alpha: 0.26 }],
           shafts: [
             {
-              x: 198,
+              x: 386,
               y: 0,
-              width: 82,
-              slantX: 98,
+              width: 72,
+              slantX: -116,
               height: 304,
-              rgb: '255, 244, 204',
+              rgb: '220, 238, 255',
               alpha: 0.08,
               floorLanding: true,
               motes: 6,
-              seed: 406.1,
+              seed: 404.1,
             },
           ],
           pools: [
-            // Subtle cyan Whale Conservatory glass shimmer in bright daylight
-            { x: 524, y: 152, radius: 92, rgb: '56, 232, 255', intensity: 0.12, aspect: 0.78, seed: 51 },
-            { x: 320, y: 236, radius: 52, rgb: '125, 211, 252', intensity: gateHover ? 0.15 : 0.08, aspect: 0.34, seed: 52 },
+            { x: 128, y: 195, radius: 56, rgb: '255, 208, 108', intensity: 0.28, aspect: 0.85, flicker: 0.04, seed: 11 },
+            { x: 512, y: 195, radius: 56, rgb: '255, 208, 108', intensity: 0.28, aspect: 0.85, flicker: 0.04, seed: 21 },
+            { x: 187, y: 57, radius: 34, rgb: '255, 212, 112', intensity: 0.24, aspect: 0.9, flicker: 0.03, seed: 31 },
+            { x: 453, y: 57, radius: 34, rgb: '255, 212, 112', intensity: 0.24, aspect: 0.9, flicker: 0.03, seed: 32 },
+            { x: 97, y: 202, radius: 58, rgb: '255, 214, 120', intensity: 0.28, aspect: 0.72, flicker: 0.03, seed: 41 },
+            { x: 524, y: 154, radius: 112, rgb: '56, 232, 255', intensity: 0.22, aspect: 0.78, flicker: 0.03, seed: 51 },
           ],
           speculars: [
-            { x: 320, y: 278, width: 64, height: 14, rgb: '224, 242, 254', alpha: 0.10, seed: 81 },
+            { x: 320, y: 266, width: 76, height: 18, rgb: '255, 224, 152', alpha: 0.12, seed: 61 },
           ],
-          framing: 'gothic_iron',
-          framingColor: '#0c1020',
-        };
+          framing: 'none',
+        }
+      : isSunset
+        ? {
+            ambientRgb: '48, 22, 34',
+            ambientAlpha: 0.05,
+            edgeVignetteAlpha: 0.07,
+            edgeVignetteRgb: '32, 14, 24',
+            crevices: [{ y: 244, x0: 0, x1: W, thickness: 2, alpha: 0.22 }],
+            shafts: [
+              {
+                x: 112,
+                y: 0,
+                width: 84,
+                slantX: 114,
+                height: 306,
+                rgb: '255, 206, 134',
+                alpha: 0.12,
+                floorLanding: true,
+                motes: 7,
+                seed: 405.1,
+              },
+              {
+                x: 344,
+                y: 0,
+                width: 72,
+                slantX: 102,
+                height: 298,
+                rgb: '255, 216, 148',
+                alpha: 0.1,
+                floorLanding: true,
+                motes: 6,
+                seed: 405.2,
+              },
+            ],
+            pools: [
+              { x: 128, y: 195, radius: 44, rgb: '255, 204, 108', intensity: 0.2, aspect: 0.85, flicker: 0.03, seed: 11 },
+              { x: 512, y: 195, radius: 44, rgb: '255, 204, 108', intensity: 0.2, aspect: 0.85, flicker: 0.03, seed: 21 },
+              { x: 97, y: 202, radius: 48, rgb: '255, 214, 120', intensity: 0.2, aspect: 0.72, seed: 41 },
+              { x: 524, y: 154, radius: 100, rgb: '56, 232, 255', intensity: 0.14, aspect: 0.78, seed: 51 },
+            ],
+            speculars: [
+              { x: 320, y: 274, width: 72, height: 16, rgb: '255, 218, 152', alpha: 0.14, seed: 71 },
+            ],
+            framing: 'none',
+          }
+        : {
+            ambientAlpha: 0.0,
+            edgeVignetteAlpha: 0.0,
+            crevices: [{ y: 244, x0: 0, x1: W, thickness: 2, alpha: 0.16 }],
+            shafts: [
+              {
+                x: 198,
+                y: 0,
+                width: 92,
+                slantX: 98,
+                height: 304,
+                rgb: '255, 248, 212',
+                alpha: 0.11,
+                floorLanding: true,
+                motes: 7,
+                seed: 406.1,
+              },
+              {
+                x: 420,
+                y: 0,
+                width: 78,
+                slantX: 88,
+                height: 296,
+                rgb: '255, 250, 224',
+                alpha: 0.09,
+                floorLanding: true,
+                motes: 5,
+                seed: 406.2,
+              },
+            ],
+            pools: [
+              { x: 524, y: 152, radius: 102, rgb: '56, 232, 255', intensity: 0.15, aspect: 0.78, seed: 51 },
+              { x: 320, y: 232, radius: 64, rgb: '255, 238, 170', intensity: gateHover ? 0.18 : 0.1, aspect: 0.36, seed: 52 },
+            ],
+            speculars: [
+              { x: 320, y: 278, width: 70, height: 14, rgb: '255, 250, 224', alpha: 0.12, seed: 81 },
+            ],
+            framing: 'none',
+          };
 
   applyPixelcoreSceneLighting(ctx, W, H, t, zooLighting);
 }
@@ -467,6 +951,29 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [zooCleared, setZooCleared] = useState<boolean>(() => isMidnightZooCleared());
+  const zooClearedRef = useRef<boolean>(zooCleared);
+  zooClearedRef.current = zooCleared;
+
+  useEffect(() => {
+    const syncZooCleared = () => setZooCleared(isMidnightZooCleared());
+    const onVisibility = () => {
+      if (!document.hidden) syncZooCleared();
+    };
+    syncZooCleared();
+    window.addEventListener('dongdong:midnight-zoo-changed', syncZooCleared);
+    window.addEventListener('storage', syncZooCleared);
+    window.addEventListener('focus', syncZooCleared);
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(syncZooCleared, 2000);
+    return () => {
+      window.removeEventListener('dongdong:midnight-zoo-changed', syncZooCleared);
+      window.removeEventListener('storage', syncZooCleared);
+      window.removeEventListener('focus', syncZooCleared);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+    };
+  }, []);
   const liveRef = useRef({
     playerX: 118,
     walkTargetX: null as number | null,
@@ -560,7 +1067,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             s.walking,
             character,
             pet,
-            hovered
+            hovered,
+            zooClearedRef.current
           );
           ctx.restore();
         }
@@ -590,13 +1098,21 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     // Left Ticket Booth
     if (x >= 48 && x <= 148 && y >= 158 && y <= 248) {
       soundEngine.playClick();
-      showNotice('🐻 售票熊低声提醒：「午夜过后请务必细读检票厅《游客守则》，别直视三区鲸鱼馆裂缝……」');
+      showNotice(
+        zooClearedRef.current
+          ? '🦊 售票员热情挥手：「欢迎光临 404 星海动物园！今天阳光超好，蓝鲸穹顶馆正在上演水雾彩虹秀哦～✨」'
+          : '🐻 售票熊低声提醒：「午夜过后请务必细读检票厅《游客守则》，别直视三区鲸鱼馆裂缝……」'
+      );
       return;
     }
     // Right Notice Board
     if (x >= 534 && x <= 592 && y >= 214 && y <= 268) {
       soundEngine.playClick();
-      showNotice('📋 告示残页：「本园仅设四个正常展区，若您在玻璃后看见巨大蓝鲸，请立刻低头离开。」');
+      showNotice(
+        zooClearedRef.current
+          ? '📋 园区导览牌：「✨ 404 星海动物园已全面恢复正常开放！所有展区与晴空蓝鲸穹顶馆欢迎镇民随时参观！」'
+          : '📋 告示残页：「本园仅设四个正常展区，若您在玻璃后看见巨大蓝鲸，请立刻低头离开。」'
+      );
       return;
     }
     // Walk anywhere on plaza
@@ -630,8 +1146,14 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             <DoorOpen className="h-3.5 w-3.5" />
             <span>← 返回夜市广场</span>
           </button>
-          <span className="rounded-full border border-sky-400/45 bg-sky-950/75 px-2.5 py-0.5 text-xs font-black text-sky-200">
-            🦁 404 午夜动物园 · 正门广场
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-xs font-black ${
+              zooCleared
+                ? 'border-amber-300/70 bg-amber-950/70 text-amber-100'
+                : 'border-sky-400/45 bg-sky-950/75 text-sky-200'
+            }`}
+          >
+            {zooCleared ? '✨ 404 星海动物园 · 已净化开放' : '🦁 404 午夜动物园 · 正门广场'}
           </span>
         </div>
 
@@ -671,7 +1193,9 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       {/* Footer Quick Actions */}
       <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-sky-500/25 bg-[#0a1022]/95 px-3 py-1.5 text-xs">
         <span className="text-slate-300/90">
-          点击宏伟的「404 午夜动物园」铁艺大门或按 [E] 即可进入副本（左侧可逛售票亭，右侧可看蓝鲸穹顶馆）
+          {zooCleared
+            ? '点击敞开的「404 星海动物园」拱门或按 [E] 即可随时重游园区（左侧可与售票员互动，右侧可赏晴空蓝鲸穹顶馆）'
+            : '点击宏伟的「404 午夜动物园」铁艺大门或按 [E] 即可进入副本（左侧可逛售票亭，右侧可看蓝鲸穹顶馆）'}
         </span>
         <button
           type="button"
@@ -679,10 +1203,14 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             soundEngine.playDoorOpen();
             onChangeZone('midnight_zoo');
           }}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border-2 border-sky-300 bg-gradient-to-r from-sky-400 to-cyan-300 px-3.5 py-1 text-xs font-black text-slate-950 shadow-md hover:brightness-105 cursor-pointer"
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border-2 px-3.5 py-1 text-xs font-black shadow-md hover:brightness-105 cursor-pointer ${
+            zooCleared
+              ? 'border-amber-200 bg-gradient-to-r from-amber-300 via-yellow-300 to-emerald-300 text-slate-950'
+              : 'border-sky-300 bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950'
+          }`}
         >
           <Sparkles className="h-3.5 w-3.5" />
-          <span>🦁 踏入 404 午夜动物园</span>
+          <span>{zooCleared ? '✨ 游览 404 星海动物园' : '🦁 踏入 404 午夜动物园'}</span>
         </button>
       </footer>
     </div>

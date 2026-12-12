@@ -41,6 +41,7 @@ import {
   setEquippedTrainSkin,
   type TrainSkinId,
 } from '../lib/anomalyTrainData';
+import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import { K404LuxuryLoungeModal } from './K404LuxuryLoungeModal';
 import type { SkyMode } from './PixelCabinExterior';
 import { drawWorldPet } from '../lib/pixelRenderer';
@@ -165,7 +166,9 @@ const ZONE_SHORT_NAMES: Record<OutdoorZone, string> = {
 function buildOutdoorPixelcoreLighting(
   zone: OutdoorZone,
   skyMode: SkyMode,
-  trainDocked: boolean
+  trainDocked: boolean,
+  railwayPurified: boolean,
+  zooCleared: boolean
 ): PixelcoreLightingPreset {
   const isDay = skyMode === 'day';
   const isSunset = skyMode === 'sunset';
@@ -258,12 +261,44 @@ function buildOutdoorPixelcoreLighting(
       { x: 386, y: 266, width: 72, height: 14, rgb: isDay ? '255, 244, 196' : '255, 202, 118', alpha: isDay ? 0.14 : 0.22, seed: 225 }
     );
   } else if (zone === 'station') {
+    const eerieNightStation = !railwayPurified && skyMode === 'night';
     pools.push(
-      { x: 232, y: 194, radius: 60, rgb: '255, 196, 100', intensity: 0.3 * poolScale, aspect: 0.78, flicker: 0.04, seed: 231 },
-      { x: 188, y: 236, radius: 52, rgb: '255, 202, 112', intensity: 0.22 * poolScale, aspect: 0.44, seed: 232 },
-      { x: 318, y: 204, radius: 50, rgb: '255, 212, 118', intensity: 0.24 * poolScale, aspect: 0.76, flicker: 0.03, seed: 233 },
+      {
+        x: 232,
+        y: 194,
+        radius: 60,
+        rgb: eerieNightStation ? '164, 214, 152' : '255, 196, 100',
+        intensity: (eerieNightStation ? 0.22 : 0.3) * poolScale,
+        aspect: 0.78,
+        flicker: eerieNightStation ? 0.14 : 0.04,
+        seed: 231,
+      },
+      { x: 188, y: 236, radius: 52, rgb: eerieNightStation ? '148, 196, 178' : '255, 202, 112', intensity: 0.22 * poolScale, aspect: 0.44, seed: 232 },
+      {
+        x: 318,
+        y: 204,
+        radius: 50,
+        rgb: eerieNightStation ? '186, 224, 148' : '255, 212, 118',
+        intensity: (eerieNightStation ? 0.2 : 0.24) * poolScale,
+        aspect: 0.76,
+        flicker: eerieNightStation ? 0.12 : 0.03,
+        seed: 233,
+      },
       { x: 417, y: 212, radius: 46, rgb: '108, 232, 255', intensity: 0.24 * poolScale, aspect: 0.82, seed: 234 }
     );
+    if (eerieNightStation) {
+      pools.push(
+        { x: 100, y: 171, radius: 34, rgb: '244, 63, 94', intensity: 0.28, aspect: 0.9, flicker: 0.12, seed: 236 },
+        { x: 178, y: 159, radius: 34, rgb: '163, 230, 128', intensity: 0.22, aspect: 0.85, flicker: 0.18, seed: 237 },
+        { x: 354, y: 159, radius: 34, rgb: '163, 230, 128', intensity: 0.22, aspect: 0.85, flicker: 0.16, seed: 238 }
+      );
+    } else if (railwayPurified) {
+      pools.push(
+        { x: 100, y: 171, radius: 34, rgb: '74, 222, 128', intensity: 0.24 * poolScale, aspect: 0.9, flicker: 0.02, seed: 236 },
+        { x: 163, y: 214, radius: 44, rgb: '255, 208, 108', intensity: 0.26 * poolScale, aspect: 0.82, flicker: 0.02, seed: 237 },
+        { x: 464, y: 214, radius: 44, rgb: '255, 208, 108', intensity: 0.26 * poolScale, aspect: 0.82, flicker: 0.02, seed: 238 }
+      );
+    }
     if (trainDocked) {
       pools.push({
         x: 528,
@@ -294,7 +329,10 @@ function buildOutdoorPixelcoreLighting(
       { x: 314, y: 176, radius: 68, rgb: '255, 204, 114', intensity: 0.3 * poolScale, aspect: 0.78, flicker: 0.04, seed: 252 },
       { x: 456, y: 182, radius: 58, rgb: '92, 228, 255', intensity: 0.26 * poolScale, aspect: 0.8, flicker: 0.04, seed: 253 },
       { x: 544, y: 182, radius: 58, rgb: '232, 118, 255', intensity: 0.26 * poolScale, aspect: 0.8, flicker: 0.05, seed: 254 },
-      { x: 378, y: 282, radius: 62, rgb: '132, 224, 255', intensity: 0.22 * poolScale, aspect: 0.44, seed: 255 }
+      { x: 378, y: 282, radius: 62, rgb: '132, 224, 255', intensity: 0.22 * poolScale, aspect: 0.44, seed: 255 },
+      zooCleared
+        ? { x: 610, y: 266, radius: 54, rgb: '255, 206, 114', intensity: 0.28 * poolScale, aspect: 0.84, flicker: 0.03, seed: 257 }
+        : { x: 610, y: 266, radius: 48, rgb: '92, 196, 255', intensity: 0.22 * poolScale, aspect: 0.86, flicker: 0.14, seed: 257 }
     );
     speculars.push({
       x: 378,
@@ -318,6 +356,488 @@ function buildOutdoorPixelcoreLighting(
     speculars,
     framing: 'none',
   };
+}
+
+function drawLayeredHalo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  color: string,
+  maxAlpha: number
+): void {
+  const steps = 4;
+  ctx.save();
+  for (let i = steps; i >= 1; i--) {
+    const frac = i / steps;
+    ctx.globalAlpha = maxAlpha * (1.15 - frac) * 0.65;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(2, Math.round(rx * frac)), Math.max(2, Math.round(ry * frac)), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Night Market far-right 404 Zoo Entrance Archway (native 1280×720 pixel art).
+ * Unpurified: dark wrought iron, glitch-flickering cyan-red "404" neon plaque, creeping cyan-violet mist.
+ * Purified: warm cream-limestone & gold-trimmed park gate, steady gold/sky-blue plaque, festive bunting & warm amber lanterns.
+ * Strictly zero ctx.shadowBlur and zero ctx.strokeRect.
+ */
+function drawMarketZooGateArchway(
+  ctx: CanvasRenderingContext2D,
+  zooCleared: boolean,
+  skyMode: SkyMode,
+  timeMs: number,
+  isHovered: boolean
+): void {
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  ctx.imageSmoothingEnabled = false;
+
+  const leftX = 1170;
+  const rightX = 1256;
+  const postW = 14;
+  const baseY = 602;
+  const postTopY = 486;
+  const cx = Math.round((leftX + rightX + postW) / 2); // 1220
+  const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.85 : 0.58;
+
+  // Ground contact shadow
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = '#09090b';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 4, 58, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  if (!zooCleared) {
+    // ================= UNPURIFIED / EERIE 404 IRON ARCHWAY =================
+    // Dim eerie cyan-violet ambient halo behind plaque
+    const glitchWave = Math.sin(timeMs / 95) * Math.sin(timeMs / 243);
+    const glitchActive = glitchWave > 0.72;
+    const glitchShift = glitchActive ? (Math.floor(timeMs / 60) % 2 === 0 ? -3 : 3) : 0;
+    const neonDim = glitchActive ? 0.45 : 0.85 + 0.15 * Math.sin(timeMs / 320);
+
+    drawLayeredHalo(ctx, cx, 474, 56, 30, '#22d3ee', 0.22 * glowMult * neonDim);
+    drawLayeredHalo(ctx, cx + 8, 478, 44, 24, '#a855f7', 0.16 * glowMult * neonDim);
+
+    // Dark charcoal iron archway crossbar & decorative spear rail
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(leftX + 2, 484, rightX - leftX + postW - 4, 12);
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(leftX + 4, 486, rightX - leftX + postW - 8, 8);
+    ctx.fillStyle = '#3f3f46';
+    ctx.fillRect(leftX + 6, 486, rightX - leftX + postW - 12, 2);
+
+    // Subtle arched iron scrollwork above lintel
+    for (let i = 0; i < 9; i++) {
+      const sx = leftX + 12 + i * 10;
+      const archH = Math.round(Math.sin((i / 8) * Math.PI) * 14);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(sx, 484 - archH, 3, archH);
+      ctx.fillStyle = '#52525b';
+      ctx.fillRect(sx + 1, 484 - archH, 1, Math.max(2, archH - 2));
+    }
+
+    // Left & right dark charcoal iron gateposts
+    for (const px0 of [leftX, rightX]) {
+      // Stepped dark stone plinth
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(px0 - 4, baseY - 12, postW + 8, 14);
+      ctx.fillStyle = '#27272a';
+      ctx.fillRect(px0 - 2, baseY - 10, postW + 4, 10);
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(px0 - 1, baseY - 10, postW + 2, 2);
+
+      // Vertical wrought-iron pillar
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(px0, postTopY, postW, baseY - postTopY - 10);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(px0 + 2, postTopY + 2, postW - 4, baseY - postTopY - 14);
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(px0 + 3, postTopY + 4, 3, baseY - postTopY - 18);
+      // Iron rivets & collar bands
+      for (const ry of [postTopY + 22, postTopY + 56, postTopY + 86]) {
+        ctx.fillStyle = '#27272a';
+        ctx.fillRect(px0 - 1, ry, postW + 2, 4);
+        ctx.fillStyle = '#52525b';
+        ctx.fillRect(px0 + 2, ry + 1, 3, 2);
+        ctx.fillRect(px0 + postW - 5, ry + 1, 3, 2);
+      }
+
+      // Eerie flickering cyan-violet iron post lantern atop each gatepost
+      const lanX = px0 + Math.floor(postW / 2);
+      const lanFlicker = Math.sin(timeMs / 170 + px0) > -0.78 ? 1 : 0.35;
+      drawLayeredHalo(ctx, lanX, postTopY - 12, 18, 18, '#38bdf8', 0.24 * glowMult * lanFlicker);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(lanX - 6, postTopY - 18, 12, 16);
+      ctx.fillStyle = lanFlicker > 0.6 ? '#22d3ee' : '#312e81';
+      ctx.fillRect(lanX - 4, postTopY - 15, 8, 10);
+      ctx.fillStyle = lanFlicker > 0.6 ? '#cffafe' : '#6366f1';
+      ctx.fillRect(lanX - 2, postTopY - 13, 4, 6);
+      // Pointed Gothic iron spire finial
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(lanX - 7, postTopY - 21, 14, 3);
+      ctx.fillRect(lanX - 3, postTopY - 26, 6, 5);
+      ctx.fillRect(lanX - 1, postTopY - 31, 2, 5);
+    }
+
+    // Glitch-flickering "404" cyan-red neon plaque
+    const plX = leftX + 4;
+    const plY = 450;
+    const plW = rightX - leftX + postW - 8; // 92
+    const plH = 34;
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(plX - 2, plY - 2, plW + 4, plH + 4);
+    ctx.fillStyle = isHovered ? '#1e1b4b' : '#111827';
+    ctx.fillRect(plX, plY, plW, plH);
+    // Neon split top & bottom border strips (cyan & crimson)
+    ctx.fillStyle = glitchActive ? '#f43f5e' : '#22d3ee';
+    ctx.fillRect(plX + 2, plY + 2, plW - 4, 2);
+    ctx.fillStyle = glitchActive ? '#22d3ee' : '#f43f5e';
+    ctx.fillRect(plX + 2, plY + plH - 4, plW - 4, 2);
+
+    // Chromatic cyan-red glitching "404" text
+    ctx.font = 'bold 18px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.85)';
+    ctx.fillText('404', cx - 2 + glitchShift, plY + 14);
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.9)';
+    ctx.fillText('404', cx + 2 - glitchShift, plY + 14);
+    ctx.fillStyle = glitchActive ? '#fecdd3' : '#ecfeff';
+    ctx.fillText('404', cx + glitchShift, plY + 14);
+
+    // Subtle glitch scanline bar + ominous ZOO sub-label
+    if (glitchActive) {
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.55)';
+      ctx.fillRect(plX + 4, plY + 12, plW - 8, 2);
+    }
+    ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = glitchActive ? '#fda4af' : '#a5b4fc';
+    ctx.fillText('午夜动物园', cx, plY + 27);
+    ctx.textBaseline = 'alphabetic';
+
+    // Creeping ghostly cyan-violet mist wisps drifting at the gate base
+    for (let m = 0; m < 6; m++) {
+      const phase = ((timeMs / 2400 + m * 0.17) % 1);
+      const mx = leftX - 10 + phase * 116;
+      const my = baseY - 2 + Math.sin(timeMs / 620 + m * 1.9) * 5;
+      const rx = 14 + (m % 3) * 6;
+      const ry = 4 + (m % 2) * 2;
+      const alpha = Math.sin(phase * Math.PI) * (skyMode === 'night' ? 0.34 : 0.22);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = m % 2 === 0 ? '#38bdf8' : '#a855f7';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(mx), Math.round(my), rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = alpha * 0.7;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(mx - 3), Math.round(my - 1), Math.round(rx * 0.55), Math.max(2, ry - 2), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    // ================= PURIFIED / RESTORED WARM PARK GATE =================
+    // Warm inviting golden-amber halo around top archway
+    drawLayeredHalo(ctx, cx, 474, 62, 34, '#fde047', 0.22 * glowMult);
+    drawLayeredHalo(ctx, cx, 488, 52, 26, '#fb923c', 0.14 * glowMult);
+
+    // Cream-limestone & gold-trimmed archway lintel beam
+    ctx.fillStyle = '#593318';
+    ctx.fillRect(leftX - 2, 482, rightX - leftX + postW + 4, 15);
+    ctx.fillStyle = '#f5e6c8';
+    ctx.fillRect(leftX, 484, rightX - leftX + postW, 11);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(leftX + 2, 484, rightX - leftX + postW - 4, 3);
+    // Burnished gold trim strip along lintel
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(leftX, 492, rightX - leftX + postW, 3);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(leftX + 4, 492, rightX - leftX + postW - 8, 1);
+
+    // Left & right cream-limestone & gold-trimmed gateposts
+    for (const px0 of [leftX, rightX]) {
+      // Limestone base plinth
+      ctx.fillStyle = '#593318';
+      ctx.fillRect(px0 - 4, baseY - 12, postW + 8, 14);
+      ctx.fillStyle = '#e7d5b5';
+      ctx.fillRect(px0 - 2, baseY - 10, postW + 4, 10);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(px0 - 1, baseY - 10, postW + 2, 2);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(px0 - 2, baseY - 12, postW + 4, 2);
+
+      // Ashlar cream-limestone pillar body
+      ctx.fillStyle = '#593318';
+      ctx.fillRect(px0, postTopY, postW, baseY - postTopY - 10);
+      ctx.fillStyle = '#f5e6c8';
+      ctx.fillRect(px0 + 2, postTopY + 2, postW - 4, baseY - postTopY - 14);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(px0 + 2, postTopY + 2, 3, baseY - postTopY - 14);
+      ctx.fillStyle = '#d6c3a5';
+      ctx.fillRect(px0 + postW - 4, postTopY + 2, 2, baseY - postTopY - 14);
+
+      // Ashlar mortar courses + gold capital trim
+      for (let by = postTopY + 18; by < baseY - 16; by += 18) {
+        ctx.fillStyle = '#c9b28d';
+        ctx.fillRect(px0 + 2, by, postW - 4, 1);
+      }
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(px0 - 2, postTopY + 2, postW + 4, 4);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(px0 - 1, postTopY + 2, postW + 2, 2);
+
+      // Warm steady amber globe lantern atop each limestone gatepost
+      const lanX = px0 + Math.floor(postW / 2);
+      const warmPulse = 0.92 + 0.08 * Math.sin(timeMs / 560 + px0);
+      drawLayeredHalo(ctx, lanX, postTopY - 12, 22, 22, '#fde047', 0.3 * glowMult * warmPulse);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(lanX - 4, postTopY - 4, 8, 4);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(lanX - 6, postTopY - 16, 12, 12);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(lanX - 5, postTopY - 15, 10, 10);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(lanX - 3, postTopY - 13, 6, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(lanX - 2, postTopY - 12, 3, 3);
+      // Gilded dome cap
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(lanX - 7, postTopY - 19, 14, 3);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(lanX - 4, postTopY - 22, 8, 3);
+      ctx.fillRect(lanX - 1, postTopY - 25, 2, 3);
+    }
+
+    // Tiny colorful festive bunting flags strung across the archway top/underside!
+    const buntingCols = ['#ef4444', '#facc15', '#38bdf8', '#f472b6', '#22c55e', '#fb923c'];
+    const spanStart = leftX + postW - 2;
+    const spanEnd = rightX + 2;
+    // Delicate gold cord arc
+    for (let bx = spanStart; bx <= spanEnd; bx += 2) {
+      const u = (bx - spanStart) / Math.max(1, spanEnd - spanStart);
+      const sag = Math.round(Math.sin(u * Math.PI) * 9);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(bx, 496 + sag, 2, 1);
+    }
+    for (let i = 0; i < 6; i++) {
+      const u = (i + 0.5) / 6;
+      const fx = Math.round(spanStart + u * (spanEnd - spanStart));
+      const fy = 497 + Math.round(Math.sin(u * Math.PI) * 9);
+      const sway = Math.round(Math.sin(timeMs / 480 + i * 0.9) * 1.1);
+      const col = buntingCols[i % buntingCols.length];
+      ctx.fillStyle = col;
+      ctx.fillRect(fx - 4 + sway, fy, 8, 3);
+      ctx.fillRect(fx - 3 + sway, fy + 3, 6, 3);
+      ctx.fillRect(fx - 1 + sway, fy + 6, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(fx - 2 + sway, fy + 1, 2, 1);
+    }
+
+    // Steady warm golden-and-sky-blue plaque ("404 · 星海动物园")
+    const plX = leftX + 2;
+    const plY = 448;
+    const plW = rightX - leftX + postW - 4; // 96
+    const plH = 36;
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(plX - 2, plY - 2, plW + 4, plH + 4);
+    ctx.fillStyle = isHovered ? '#facc15' : '#eab308';
+    ctx.fillRect(plX, plY, plW, plH);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(plX + 3, plY + 3, plW - 6, plH - 6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(plX + 4, plY + 4, plW - 8, 5);
+    // Corner golden stars
+    for (const [sx, sy] of [
+      [plX + 6, plY + 6],
+      [plX + plW - 9, plY + 6],
+      [plX + 6, plY + plH - 9],
+      [plX + plW - 9, plY + plH - 9],
+    ]) {
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(sx, sy, 3, 3);
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 14px monospace';
+    ctx.fillStyle = '#78350f';
+    ctx.fillText('404', cx + 1, plY + 13);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText('404', cx, plY + 12);
+    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('星海动物园', cx, plY + 26);
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Forest Station exterior platform purification overlay (native 1280×720 pixel art).
+ * Unpurified night: creeping midnight rail-fog wisps, cold flickering pale-green/amber eaves bulbs, red caution signal lamp.
+ * Purified: warm golden platform lanterns, steady emerald-gold signal lamp, celebratory astral star-pennant garland on roof eaves.
+ * Strictly zero ctx.shadowBlur and zero ctx.strokeRect.
+ */
+function drawStationPurificationOverlay(
+  ctx: CanvasRenderingContext2D,
+  railwayPurified: boolean,
+  skyMode: SkyMode,
+  timeMs: number
+): void {
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  ctx.imageSmoothingEnabled = false;
+
+  if (!railwayPurified && skyMode === 'night') {
+    // 1. Subtle eerie creeping midnight rail-fog wisps drifting along the track bed (y=448..500)
+    for (let i = 0; i < 10; i++) {
+      const speed = 14 + (i % 4) * 5;
+      const fx = ((i * 142 + (timeMs / 1000) * speed) % 1380) - 50;
+      const fy = 456 + (i % 4) * 11 + Math.sin(timeMs / 780 + i * 1.5) * 4;
+      const rx = 38 + (i % 3) * 18;
+      const ry = 7 + (i % 2) * 3;
+      const alpha = 0.14 + 0.08 * Math.sin(timeMs / 900 + i * 1.3);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = i % 3 === 0 ? '#5eead4' : i % 2 === 0 ? '#818cf8' : '#a5b4fc';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(fx), Math.round(fy), rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = alpha * 0.65;
+      ctx.fillStyle = '#e0e7ff';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(fx - 6), Math.round(fy - 1), Math.round(rx * 0.55), Math.max(2, ry - 3), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Red caution signal lamp on semaphore post (cx=199, cy=342)
+    const redPulse = 0.72 + 0.28 * Math.sin(timeMs / 240);
+    drawLayeredHalo(ctx, 199, 342, 26, 26, '#ef4444', 0.42 * redPulse);
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(193, 336, 12, 12);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(195, 338, 8, 8);
+    ctx.fillStyle = redPulse > 0.8 ? '#fecaca' : '#f87171';
+    ctx.fillRect(197, 340, 4, 4);
+
+    // 3. Cold flickering pale-green / dim amber eaves platform bulbs (lx=356, 708)
+    for (let li = 0; li < 2; li++) {
+      const lx = li === 0 ? 356 : 708;
+      const buzz = Math.sin(timeMs / 115 + li * 2.7) * Math.sin(timeMs / 310 + li);
+      const dimmed = buzz > 0.62;
+      const bulbCol = dimmed ? '#854d0e' : li === 0 ? '#a3e635' : '#86efac';
+      const coreCol = dimmed ? '#ca8a04' : '#ecfccb';
+      drawLayeredHalo(ctx, lx, 318, dimmed ? 16 : 32, dimmed ? 16 : 32, bulbCol, dimmed ? 0.14 : 0.28);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(lx - 6, 310, 12, 14);
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(lx - 5, 311, 10, 12);
+      ctx.fillStyle = bulbCol;
+      ctx.fillRect(lx - 3, 313, 6, 8);
+      ctx.fillStyle = coreCol;
+      ctx.fillRect(lx - 1, 315, 2, 4);
+    }
+  } else if (railwayPurified) {
+    const glowMult = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.82 : 0.52;
+
+    // 1. Steady bright emerald-gold signal lamp on semaphore post (cx=199, cy=342)
+    drawLayeredHalo(ctx, 199, 342, 24, 24, '#34d399', 0.34 * glowMult);
+    drawLayeredHalo(ctx, 199, 342, 14, 14, '#fef08a', 0.26 * glowMult);
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(193, 336, 12, 12);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(195, 338, 8, 8);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(197, 340, 4, 4);
+
+    // 2. Celebratory astral star-pennant garland draped neatly along left & right station roof eaves
+    // (Leaves center "东东森林站" signboard 412..652 completely unobstructed!)
+    const spans: ReadonlyArray<readonly [number, number]> = [
+      [314, 410],
+      [654, 750],
+    ];
+    const astralCols = ['#facc15', '#38bdf8', '#a855f7', '#fde047', '#f472b6'];
+    for (let si = 0; si < spans.length; si++) {
+      const [sx0, sx1] = spans[si];
+      for (let gx = sx0; gx <= sx1; gx += 2) {
+        const u = (gx - sx0) / (sx1 - sx0);
+        const sag = Math.round(Math.sin(u * Math.PI) * 10);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(gx, 304 + sag, 2, 2);
+      }
+      for (let p = 0; p < 5; p++) {
+        const u = (p + 0.5) / 5;
+        const px0 = Math.round(sx0 + u * (sx1 - sx0));
+        const py0 = 306 + Math.round(Math.sin(u * Math.PI) * 10);
+        const sway = Math.round(Math.sin(timeMs / 520 + p * 1.1 + si * 2) * 1.2);
+        const col = astralCols[(p + si * 2) % astralCols.length];
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(px0 - 5 + sway, py0, 10, 3);
+        ctx.fillStyle = col;
+        ctx.fillRect(px0 - 4 + sway, py0, 8, 4);
+        ctx.fillRect(px0 - 3 + sway, py0 + 4, 6, 3);
+        ctx.fillRect(px0 - 1 + sway, py0 + 7, 2, 3);
+        // Tiny golden star charm on every second pennant
+        if ((p + si) % 2 === 0) {
+          const twinkle = Math.sin(timeMs / 360 + p * 1.7) > 0;
+          ctx.fillStyle = twinkle ? '#ffffff' : '#fef08a';
+          ctx.fillRect(px0 - 1 + sway, py0 + 2, 2, 2);
+        }
+      }
+    }
+
+    // 3. Crisp warm golden glowing eaves lanterns (enhanced steady warmth)
+    for (let li = 0; li < 2; li++) {
+      const lx = li === 0 ? 356 : 708;
+      drawLayeredHalo(ctx, lx, 318, 34, 34, '#fde047', 0.3 * glowMult);
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(lx - 7, 309, 14, 16);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(lx - 6, 310, 12, 14);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(lx - 4, 312, 8, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(lx - 2, 314, 4, 5);
+    }
+
+    // 4. Twin wrought-iron & golden globe platform edge lanterns (left x=326, right x=928)
+    for (const postX of [326, 928]) {
+      // Base pedestal & lamp post
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(postX - 5, 490, 10, 6);
+      ctx.fillRect(postX - 2, 434, 4, 56);
+      ctx.fillStyle = '#52525b';
+      ctx.fillRect(postX - 1, 436, 1, 52);
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(postX - 4, 432, 8, 3);
+      // Warm golden lantern globe
+      drawLayeredHalo(ctx, postX, 424, 24, 24, '#fde047', 0.32 * glowMult);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(postX - 6, 417, 12, 14);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(postX - 5, 418, 10, 12);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(postX - 3, 420, 6, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(postX - 1, 422, 2, 4);
+      // Finial cap
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(postX - 7, 415, 14, 2);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(postX - 3, 412, 6, 3);
+    }
+  }
+
+  ctx.restore();
 }
 
 export function PixelOutdoorWorld({
@@ -377,6 +897,8 @@ export function PixelOutdoorWorld({
   const [stationBoardOpen, setStationBoardOpen] = useState(false);
   const [trainSkin, setTrainSkin] = useState<TrainSkinId>(() => getEquippedTrainSkin());
   const [k404LoungeOpen, setK404LoungeOpen] = useState(false);
+  const [zooCleared, setZooCleared] = useState<boolean>(() => isMidnightZooCleared());
+  const [railwayPurified, setRailwayPurified] = useState<boolean>(() => isRailwayUnlocked());
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
@@ -403,23 +925,33 @@ export function PixelOutdoorWorld({
     return () => window.cancelAnimationFrame(raf);
   }, [zone]);
 
-  // Keep top-left wallet badge synced in real time across every modal, game & achievement!
+  // Keep top-left wallet badge & purification flags synced in real time across every modal, game & zone transition!
   useEffect(() => {
     setHoneyCoins(getTownHoneyCoins());
+    setZooCleared(isMidnightZooCleared());
+    setRailwayPurified(isRailwayUnlocked());
   }, [unclaimedAchievements, dailyFortuneReady, zone]);
 
   useEffect(() => {
     const syncCoins = () => setHoneyCoins(getTownHoneyCoins());
     const syncSeason = () => setSeason(loadTownSeason());
+    const syncPurification = () => {
+      setZooCleared(isMidnightZooCleared());
+      setRailwayPurified(isRailwayUnlocked());
+    };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('dongdong:season-changed', syncSeason);
     window.addEventListener('storage', syncCoins);
     window.addEventListener('storage', syncSeason);
+    window.addEventListener('storage', syncPurification);
+    window.addEventListener('focus', syncPurification);
     return () => {
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener('dongdong:season-changed', syncSeason);
       window.removeEventListener('storage', syncCoins);
       window.removeEventListener('storage', syncSeason);
+      window.removeEventListener('storage', syncPurification);
+      window.removeEventListener('focus', syncPurification);
     };
   }, []);
 
@@ -503,6 +1035,8 @@ export function PixelOutdoorWorld({
     season,
     hasDialogue: Boolean(dialogue),
     emotePickerOpen,
+    zooCleared,
+    railwayPurified,
   });
   stateRef.current = {
     zone,
@@ -523,6 +1057,8 @@ export function PixelOutdoorWorld({
     season,
     hasDialogue: Boolean(dialogue),
     emotePickerOpen,
+    zooCleared,
+    railwayPurified,
   };
 
   const triggerPlayerEmote = (id: PlayerEmoteId) => {
@@ -945,6 +1481,11 @@ export function PixelOutdoorWorld({
           timeMs,
         });
 
+        // Forest Station before/after purification exterior atmosphere (creeping rail-fog & red signal vs. golden lanterns & astral garland)
+        if (s.zone === 'station') {
+          drawStationPurificationOverlay(ctx, s.railwayPurified, s.skyMode, timeMs);
+        }
+
         // Depth-sort interactive Koi-Density props, character, pet, and wandering Town NPCs by Y
         const act = activeActionRef.current;
         const drawCharX = act ? act.x : s.zone === 'hotspring' && s.soaking ? 220 : av.x;
@@ -1002,6 +1543,17 @@ export function PixelOutdoorWorld({
             y: 296,
             draw: () => drawKoiWishingFountain(ctx, 378, 300, tSec),
           });
+          entities.push({
+            y: 298,
+            draw: () =>
+              drawMarketZooGateArchway(
+                ctx,
+                s.zooCleared,
+                s.skyMode,
+                timeMs,
+                s.hovered === 'marketZoo'
+              ),
+          });
         }
 
         for (const npc of npcsRef.current) {
@@ -1021,7 +1573,13 @@ export function PixelOutdoorWorld({
           640,
           360,
           tSec,
-          buildOutdoorPixelcoreLighting(s.zone, s.skyMode, s.trainDocked)
+          buildOutdoorPixelcoreLighting(
+            s.zone,
+            s.skyMode,
+            s.trainDocked,
+            s.railwayPurified,
+            s.zooCleared
+          )
         );
 
         // Physical interaction VFX (flying wishing coins, surging fountain jets, skipping stones,
@@ -2958,12 +3516,12 @@ export function PixelOutdoorWorld({
                 textColor: '#831843',
                 onClick: handleMarketLanternDance,
               })}
-              {/* Midnight 404 Zoo Grand Plaza Portal Signpost on far-right of Night Market */}
+              {/* Midnight 404 Zoo Grand Plaza Portal Archway on far-right of Night Market */}
               <rect
-                x="574"
-                y="264"
+                x="578"
+                y="222"
                 width="60"
-                height="48"
+                height="86"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('marketZoo')}
@@ -2976,12 +3534,12 @@ export function PixelOutdoorWorld({
               />
               {renderOutdoorTag({
                 id: 'marketZoo',
-                cx: 598,
-                y: 266,
-                text: '🦁 404动物园正门→',
-                fill: '#e0e7ff',
-                stroke: '#3730a3',
-                textColor: '#1e1b4b',
+                cx: 604,
+                y: 208,
+                text: zooCleared ? '✨ 404星海动物园' : '🦁 404午夜动物园',
+                fill: zooCleared ? '#fef3c7' : '#1e1b4b',
+                stroke: zooCleared ? '#d97706' : '#38bdf8',
+                textColor: zooCleared ? '#78350f' : '#e0f2fe',
                 onClick: () => {
                   clearActiveAction(true);
                   soundEngine.playDoorOpen();
