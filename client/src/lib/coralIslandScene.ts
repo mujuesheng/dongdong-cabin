@@ -1,22 +1,33 @@
 /**
  * 🏝️ 《珊瑚珍珠岛》 (Coral Pearl Island)
- * Koi-Density Micro-Pixel Tropical Lagoon Island Renderer, Collision Map,
- * Hotspots, Swaying Coconut Palms, Bioluminescent Tide, Leaping Tropical Fish,
- * Spectral Clipper Pier & 3 Strictly Exclusive Coral Island NPCs.
+ * Native 1280×720 Koi-Density Hand-Crafted Pixel Art Renderer, Collision Map,
+ * Hotspots, Bayer-Dithered Tropical Skies, Layered Coral Reef Lagoon,
+ * Driftwood Beach Boardwalk, Swaying Sculpted Coconut Palms,
+ * Bioluminescent Plankton Tide, Starlight Ghost Clipper Pier &
+ * 3 Exclusive 72×96 Offscreen-Cached Koi-Density Coral Island NPCs.
  *
- * Logical resolution: 640x360 (rendered at 2x native 1280x720 crisp HiDPI pixel art).
- * Pure crisp pixel geometry & layered translucent alpha glows only.
+ * Logical resolution: 640×360 (rendered at 2x native 1280×720 crisp integer pixel art).
+ * Strictly ZERO `ctx.shadowBlur` and ZERO `strokeRect`.
  */
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { ZoneCollisionMap } from './collision';
-import { hash2d } from './pixelRenderer';
+import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
 
 export const CORAL_W = 640;
 export const CORAL_H = 360;
 
+const HIRES_W = 1280;
+const HIRES_H = 720;
+
+const NPC_SPRITE_W = 72;
+const NPC_SPRITE_H = 96;
+const NPC_WORLD_W = 36;
+const NPC_WORLD_H = 48;
+const NPC_OUTLINE = '#21130d';
+
 // ============================================================================
-// 1. Hotspots, Exclusive Tropical NPC Lore & Cozy Island Data (Zero Spoilers)
+// 1. Hotspots, Exclusive Tropical NPC Lore & Cozy Island Data (100% Compatible)
 // ============================================================================
 
 export type CoralHotspotId =
@@ -235,7 +246,8 @@ export const CORAL_NPCS: Readonly<Record<CoralNpcProfile['id'], CoralNpcProfile>
     title: '热带鹦鹉调饮师',
     emoji: '🦜',
     accent: '#f97316',
-    intro: '身披绯红、金黄与蔚蓝华丽羽衣、穿着热带碎花背心的元气金刚鹦鹉，在茅草竹吧台后调制全岛最受欢迎的冰镇椰汁！',
+    intro:
+      '身披绯红、金黄与蔚蓝华丽羽衣、穿着热带碎花背心的元气金刚鹦鹉，在茅草竹吧台后调制全岛最受欢迎的冰镇椰汁！',
     quotes: [
       '嘎哈哈！欢迎光临彩羽椰汁吧！坐上竹高脚凳喝杯冰镇青椰，每天前两杯还送 10 枚蜜罐币哟！',
       '听见摇壶里冰块叮当作响了吗？海风配扶桑花气泡蜜饮，烦心事全都会化成泡泡飞走！',
@@ -248,7 +260,8 @@ export const CORAL_NPCS: Readonly<Record<CoralNpcProfile['id'], CoralNpcProfile>
     title: '海龟老船匠',
     emoji: '🐢',
     accent: '#10b981',
-    intro: '戴着圆框黄铜老花镜、背着翡翠纹龟甲、手握小木槌的儒雅海龟老匠人，守在珊瑚栈桥边细心检修每一块船木。',
+    intro:
+      '戴着圆框黄铜老花镜、背着翡翠纹龟甲、手握小木槌的儒雅海龟老匠人，守在珊瑚栈桥边细心检修每一块船木。',
     quotes: [
       '唔……这块老橡木还结实得很。年轻时我修过七片海的帆船，最让人着迷的还是眼前这艘月下古帆船。',
       '每逢荧光星海涨潮，栈桥边那艘幽灵帆船的青蓝帆影便会轻轻鼓起，仿佛在等待懂得倾听海潮的旅人。',
@@ -261,7 +274,8 @@ export const CORAL_NPCS: Readonly<Record<CoralNpcProfile['id'], CoralNpcProfile>
     title: '珊瑚海豚向导',
     emoji: '🐬',
     accent: '#38bdf8',
-    intro: '通体粉蓝透亮、总爱在翡翠珊瑚泻湖里欢快跃出水面溅起晶莹水花的活泼小海豚，对岛上每一处暗礁与荧光浪都了如指掌！',
+    intro:
+      '通体粉蓝透亮、总爱在翡翠珊瑚泻湖里欢快跃出水面溅起晶莹水花的活泼小海豚，对岛上每一处暗礁与荧光浪都了如指掌！',
     quotes: [
       '咿呀～！水花溅到你脚边啦！你看泻湖底下的小丑鱼和粉红海扇珊瑚，今天都在闪闪发光呢！',
       '悄悄告诉你，切换成「荧光星海」夜色时，整条珊瑚海岸线都会亮起会呼吸的青蓝色荧光海藻哦！',
@@ -285,479 +299,1249 @@ export interface CoralBurstPetal {
 }
 
 // ============================================================================
-// 2. Crisp Micro-Pixel Drawing Helpers (Layered Alpha Only)
+// 2. Native 1280×720 Pixel Art Primitives & Color Ramps (Zero Blur / StrokeRect)
 // ============================================================================
 
-function fillR(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x * 2) / 2, Math.round(y * 2) / 2, Math.round(w * 2) / 2, Math.round(h * 2) / 2);
+const BAYER4: readonly (readonly number[])[] = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+interface ColorRamp {
+  hi2: string;
+  hi: string;
+  base: string;
+  sh: string;
+  sh2: string;
 }
 
-function drawLayeredHalo(
+function rgbToHex(r: number, g: number, b: number): string {
+  const cl = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return `#${cl(r).toString(16).padStart(2, '0')}${cl(g).toString(16).padStart(2, '0')}${cl(b).toString(16).padStart(2, '0')}`;
+}
+
+function makeRamp(hex: string): ColorRamp {
+  const [r, g, b] = hexToRgb(hex);
+  const lift = (f: number, warm: number) =>
+    rgbToHex(
+      r + (255 - r) * f + warm,
+      g + (255 - g) * f + warm * 0.4,
+      b + (255 - b) * (f * 0.88)
+    );
+  const drop = (f: number, cool: number) =>
+    rgbToHex(
+      r * (1 - f) - cool * 0.5,
+      g * (1 - f) - cool * 0.2,
+      b * (1 - f) + cool * 0.7
+    );
+  return {
+    hi2: lift(0.42, 6),
+    hi: lift(0.22, 4),
+    base: hex,
+    sh: drop(0.22, 7),
+    sh2: drop(0.42, 11),
+  };
+}
+
+function beginHiRes(ctx: CanvasRenderingContext2D): void {
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  ctx.imageSmoothingEnabled = false;
+}
+
+function endHiRes(ctx: CanvasRenderingContext2D): void {
+  ctx.restore();
+}
+
+function px(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+}
+
+function rect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string
+): void {
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  if (rw <= 0 || rh <= 0) return;
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), rw, rh);
+}
+
+function hline(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  x2: number,
+  y: number,
+  color: string
+): void {
+  const ix1 = Math.round(Math.min(x1, x2));
+  const ix2 = Math.round(Math.max(x1, x2));
+  ctx.fillStyle = color;
+  ctx.fillRect(ix1, Math.round(y), ix2 - ix1 + 1, 1);
+}
+
+function fillPixelEllipse(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  maxR: number,
-  rgb: string,
-  peakAlpha: number,
-  rings = 4
-) {
-  for (let i = rings; i >= 1; i--) {
-    const frac = i / rings;
-    const r = maxR * frac;
-    const a = peakAlpha * (1 - frac * 0.68) * (1 / rings) * 2.1;
-    ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+  rx: number,
+  ry: number,
+  color: string
+): void {
+  if (rx <= 0 || ry <= 0) return;
+  ctx.fillStyle = color;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const irx = Math.round(rx);
+  const iry = Math.round(ry);
+  const ry2 = iry * iry + 0.3;
+  for (let dy = -iry; dy <= iry; dy++) {
+    const t = 1 - (dy * dy) / ry2;
+    if (t <= 0) continue;
+    const span = Math.round(irx * Math.sqrt(t));
+    if (span > 0) {
+      ctx.fillRect(icx - span, icy + dy, span * 2, 1);
+    }
   }
 }
 
-function drawBevelBox(
+function drawPixelEllipseRing(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  thickness: number,
+  color: string
+): void {
+  if (rx <= 0 || ry <= 0) return;
+  ctx.fillStyle = color;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const irx = Math.round(rx);
+  const iry = Math.round(ry);
+  const innerRx = Math.max(0, irx - thickness);
+  const innerRy = Math.max(0, iry - thickness);
+  for (let dy = -iry; dy <= iry; dy++) {
+    const outerT = 1 - (dy * dy) / (iry * iry + 0.35);
+    if (outerT <= 0) continue;
+    const oSpan = Math.round(irx * Math.sqrt(outerT));
+    if (oSpan <= 0) continue;
+    const innerT = innerRy > 0 ? 1 - (dy * dy) / (innerRy * innerRy + 0.35) : -1;
+    if (innerT <= 0 || innerRx <= 0) {
+      ctx.fillRect(icx - oSpan, icy + dy, oSpan * 2, 1);
+    } else {
+      const iSpan = Math.round(innerRx * Math.sqrt(innerT));
+      const sideW = Math.max(1, oSpan - iSpan);
+      ctx.fillRect(icx - oSpan, icy + dy, sideW, 1);
+      ctx.fillRect(icx + iSpan, icy + dy, sideW, 1);
+    }
+  }
+}
+
+function drawPixelLine(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  color: string,
+  thickness = 2
+): void {
+  let ix0 = Math.round(x0);
+  let iy0 = Math.round(y0);
+  const ix1 = Math.round(x1);
+  const iy1 = Math.round(y1);
+  const dx = Math.abs(ix1 - ix0);
+  const dy = Math.abs(iy1 - iy0);
+  const sx = ix0 < ix1 ? 1 : -1;
+  const sy = iy0 < iy1 ? 1 : -1;
+  let err = dx - dy;
+  const half = Math.floor(thickness / 2);
+  ctx.fillStyle = color;
+  for (let steps = 0; steps < 2400; steps++) {
+    ctx.fillRect(ix0 - half, iy0 - half, thickness, thickness);
+    if (ix0 === ix1 && iy0 === iy1) break;
+    const e2 = err * 2;
+    if (e2 > -dy) {
+      err -= dy;
+      ix0 += sx;
+    }
+    if (e2 < dx) {
+      err += dx;
+      iy0 += sy;
+    }
+  }
+}
+
+function drawPixelQuadCurve(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  cx: number,
+  cy: number,
+  x1: number,
+  y1: number,
+  color: string,
+  thickness = 2,
+  steps = 16
+): void {
+  let px0 = x0;
+  let py0 = y0;
+  for (let i = 1; i <= steps; i++) {
+    const u = i / steps;
+    const inv = 1 - u;
+    const nx = inv * inv * x0 + 2 * inv * u * cx + u * u * x1;
+    const ny = inv * inv * y0 + 2 * inv * u * cy + u * u * y1;
+    drawPixelLine(ctx, px0, py0, nx, ny, color, thickness);
+    px0 = nx;
+    py0 = ny;
+  }
+}
+
+function fillPixelPolygon(
+  ctx: CanvasRenderingContext2D,
+  pts: readonly (readonly [number, number])[],
+  color: string
+): void {
+  if (pts.length < 3) return;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [, y] of pts) {
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const yStart = Math.floor(minY);
+  const yEnd = Math.ceil(maxY);
+  ctx.fillStyle = color;
+  const xs: number[] = [];
+  for (let y = yStart; y <= yEnd; y++) {
+    xs.length = 0;
+    const sy = y + 0.5;
+    for (let i = 0; i < pts.length; i++) {
+      const [x1, y1] = pts[i]!;
+      const [x2, y2] = pts[(i + 1) % pts.length]!;
+      if ((y1 <= sy && y2 > sy) || (y2 <= sy && y1 > sy)) {
+        xs.push(x1 + ((sy - y1) / (y2 - y1)) * (x2 - x1));
+      }
+    }
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      const lx = Math.round(xs[i]!);
+      const rx = Math.round(xs[i + 1]!);
+      if (rx > lx) {
+        ctx.fillRect(lx, y, rx - lx, 1);
+      }
+    }
+  }
+}
+
+function drawBevelPanel(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
   base: string,
-  hi: string,
-  sh: string,
-  outline = '#1c1917'
-) {
-  fillR(ctx, x, y, w, h, outline);
-  if (w > 2 && h > 2) {
-    fillR(ctx, x + 1, y + 1, w - 2, h - 2, base);
-    fillR(ctx, x + 1, y + 1, w - 2, 1.5, hi);
-    fillR(ctx, x + 1, y + 1, 1.5, h - 2, hi);
-    fillR(ctx, x + 1, y + h - 2.5, w - 2, 1.5, sh);
-    fillR(ctx, x + w - 2.5, y + 1, 1.5, h - 2, sh);
+  outline = '#23140e',
+  border = 2
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  const hi = shadeHex(base, 0.24);
+  const sh = shadeHex(base, -0.26);
+  ctx.fillStyle = outline;
+  ctx.fillRect(rx, ry, rw, rh);
+  if (rw > border * 2 && rh > border * 2) {
+    ctx.fillStyle = base;
+    ctx.fillRect(rx + border, ry + border, rw - border * 2, rh - border * 2);
+    ctx.fillStyle = hi;
+    ctx.fillRect(rx + border, ry + border, rw - border * 2, 2);
+    ctx.fillRect(rx + border, ry + border, 2, Math.max(1, rh - border * 2 - 2));
+    ctx.fillStyle = sh;
+    ctx.fillRect(rx + border, ry + rh - border - 2, rw - border * 2, 2);
+    ctx.fillRect(rx + rw - border - 2, ry + border + 2, 2, Math.max(1, rh - border * 2 - 2));
   }
 }
 
-function drawPixelHibiscusPetal(
+function drawPixelGlow(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  size: number,
+  radius: number,
   color: string,
-  hiColor: string,
-  tilt: number
-) {
-  const x = Math.round(cx * 2) / 2;
-  const y = Math.round(cy * 2) / 2;
-  const s = Math.max(1, size);
-  const dx = tilt > 0.25 ? 0.5 : tilt < -0.25 ? -0.5 : 0;
-  fillR(ctx, x - s, y - s * 0.4, s * 2 + 0.5, s * 1.4, color);
-  fillR(ctx, x - s * 0.4 + dx, y - s, s * 1.4, s * 2 + 0.5, color);
-  fillR(ctx, x - s * 0.3, y - s * 0.3, s * 0.9, s * 0.9, hiColor);
+  maxAlpha = 0.26,
+  rings = 4
+): void {
+  ctx.save();
+  for (let i = rings; i >= 1; i--) {
+    const frac = i / rings;
+    ctx.globalAlpha = maxAlpha * (1 - frac * 0.68) * 0.58;
+    fillPixelEllipse(ctx, cx, cy, Math.round(radius * frac), Math.round(radius * frac), color);
+  }
+  ctx.restore();
 }
 
-function drawPixelSparkle(
+function drawWoodPlanks(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  base: string,
+  outline: string,
+  vertical: boolean,
+  plankSize: number,
+  seed: number
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  const seamCol = shadeHex(base, -0.38);
+  const hiCol = shadeHex(base, 0.2);
+  const grainCol = shadeHex(base, -0.15);
+
+  rect(ctx, rx, ry, rw, rh, outline);
+  if (vertical) {
+    for (let px0 = rx + 2; px0 < rx + rw - 2; px0 += plankSize) {
+      const pw = Math.min(plankSize, rx + rw - 2 - px0);
+      if (pw <= 1) break;
+      const idx = Math.floor((px0 - rx) / plankSize);
+      const toneShift = (hash2d(idx, seed) - 0.5) * 0.18;
+      const pCol = shadeHex(base, toneShift);
+      rect(ctx, px0, ry + 2, pw, rh - 4, pCol);
+      rect(ctx, px0, ry + 2, 2, rh - 4, shadeHex(pCol, 0.16));
+      if (pw > 3) {
+        rect(ctx, px0 + pw - 2, ry + 2, 2, rh - 4, seamCol);
+      }
+      for (let g = 0; g < 3; g++) {
+        const gy = ry + 6 + Math.floor(hash2d(idx * 7 + g, seed + 11) * Math.max(4, rh - 18));
+        const gl = 6 + Math.floor(hash2d(idx * 3 + g, seed + 23) * 14);
+        const gx = px0 + 2 + Math.floor(hash2d(idx + g, seed + 37) * Math.max(1, pw - 5));
+        rect(ctx, gx, gy, 1, Math.min(gl, ry + rh - 5 - gy), grainCol);
+      }
+      // Iron nail heads
+      rect(ctx, px0 + Math.floor(pw / 2) - 1, ry + 5, 2, 2, seamCol);
+      rect(ctx, px0 + Math.floor(pw / 2) - 1, ry + rh - 7, 2, 2, seamCol);
+    }
+  } else {
+    for (let py0 = ry + 2; py0 < ry + rh - 2; py0 += plankSize) {
+      const ph = Math.min(plankSize, ry + rh - 2 - py0);
+      if (ph <= 1) break;
+      const idx = Math.floor((py0 - ry) / plankSize);
+      const toneShift = (hash2d(seed, idx) - 0.5) * 0.16;
+      const pCol = shadeHex(base, toneShift);
+      rect(ctx, rx + 2, py0, rw - 4, ph, pCol);
+      rect(ctx, rx + 2, py0, rw - 4, 2, hiCol);
+      if (ph > 3) {
+        rect(ctx, rx + 2, py0 + ph - 2, rw - 4, 2, seamCol);
+      }
+      for (let g = 0; g < 4; g++) {
+        const gx = rx + 8 + Math.floor(hash2d(g * 13 + idx, seed + 17) * Math.max(6, rw - 28));
+        const gl = 10 + Math.floor(hash2d(g * 5 + idx, seed + 41) * 20);
+        const gy = py0 + 2 + Math.floor(hash2d(g + idx, seed + 53) * Math.max(1, ph - 4));
+        rect(ctx, gx, gy, Math.min(gl, rx + rw - 4 - gx), 1, grainCol);
+      }
+    }
+  }
+}
+
+function drawPixelSparkleHiRes(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   r: number,
   color: string
-) {
-  const x = Math.round(cx * 2) / 2;
-  const y = Math.round(cy * 2) / 2;
-  fillR(ctx, x - r, y, r * 2 + 0.8, 0.9, color);
-  fillR(ctx, x, y - r, 0.9, r * 2 + 0.8, color);
-  fillR(ctx, x - 0.3, y - 0.3, 1.4, 1.4, '#ffffff');
+): void {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  const ir = Math.max(2, Math.round(r));
+  rect(ctx, x - ir, y - 1, ir * 2 + 1, 2, color);
+  rect(ctx, x - 1, y - ir, 2, ir * 2 + 1, color);
+  rect(ctx, x - 1, y - 1, 2, 2, '#ffffff');
+}
+
+function drawPixelHibiscusHiRes(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  petalCol: string,
+  hiCol: string,
+  scale = 1
+): void {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  const s = Math.max(1, Math.round(scale));
+  const dark = shadeHex(petalCol, -0.35);
+  // Crisp 5-petal tropical hibiscus blossom
+  rect(ctx, x - 4 * s, y - 2 * s, 9 * s, 4 * s, dark);
+  rect(ctx, x - 2 * s, y - 4 * s, 5 * s, 9 * s, dark);
+  rect(ctx, x - 3 * s, y - 2 * s, 7 * s, 4 * s, petalCol);
+  rect(ctx, x - 2 * s, y - 3 * s, 4 * s, 7 * s, petalCol);
+  rect(ctx, x - 2 * s, y - 2 * s, 2 * s, 2 * s, hiCol);
+  rect(ctx, x + 1 * s, y - 2 * s, 2 * s, 2 * s, hiCol);
+  rect(ctx, x - 1 * s, y - 1 * s, 2 * s, 2 * s, '#fef08a');
+  px(ctx, x, y, '#f59e0b');
+}
+
+function fillSculptedShape(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  yTop: number,
+  yBot: number,
+  halfWidthFn: (t: number) => number,
+  ramp: ColorRamp,
+  options?: { highlightRows?: number; shadowRows?: number; rimLeftHi?: boolean }
+): void {
+  const h = Math.max(1, yBot - yTop);
+  const hiRows = options?.highlightRows ?? 3;
+  const shRows = options?.shadowRows ?? 3;
+  const rimLeftHi = options?.rimLeftHi ?? true;
+
+  for (let y = yTop; y <= yBot; y++) {
+    const t = (y - yTop) / h;
+    const hw = Math.round(halfWidthFn(t));
+    if (hw <= 0) continue;
+    const lx = cx - hw;
+    const rx = cx + hw - 1;
+    hline(ctx, lx, rx, y, ramp.base);
+    if (y - yTop < hiRows && hw >= 3) {
+      const inset = y === yTop ? 1 : 2;
+      hline(ctx, lx + inset, rx - inset - 1, y, y === yTop ? ramp.hi2 : ramp.hi);
+    }
+    if (rimLeftHi && hw >= 4 && t > 0.12 && t < 0.78) {
+      px(ctx, lx + 1, y, ramp.hi);
+    }
+    if (hw >= 4 && t > 0.14) {
+      px(ctx, rx, y, ramp.sh);
+      if (hw >= 7 && t > 0.28) px(ctx, rx - 1, y, ramp.sh);
+    }
+    if (yBot - y < shRows && hw >= 2) {
+      const col = y === yBot ? ramp.sh2 : ramp.sh;
+      hline(ctx, lx + 1, rx - 1, y, col);
+    }
+  }
+}
+
+function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HTMLCanvasElement {
+  const w = src.width;
+  const h = src.height;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const oCtx = out.getContext('2d')!;
+  const sCtx = src.getContext('2d')!;
+  const sData = sCtx.getImageData(0, 0, w, h).data;
+  const [or, og, ob] = hexToRgb(outlineHex);
+  const dImg = oCtx.createImageData(w, h);
+  const dData = dImg.data;
+
+  const isOpaque = (x: number, y: number): boolean => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return false;
+    return (sData[(y * w + x) * 4 + 3] ?? 0) > 128;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (isOpaque(x, y)) {
+        dData[i] = sData[i]!;
+        dData[i + 1] = sData[i + 1]!;
+        dData[i + 2] = sData[i + 2]!;
+        dData[i + 3] = sData[i + 3]!;
+      } else if (
+        isOpaque(x - 1, y) ||
+        isOpaque(x + 1, y) ||
+        isOpaque(x, y - 1) ||
+        isOpaque(x, y + 1)
+      ) {
+        dData[i] = or;
+        dData[i + 1] = og;
+        dData[i + 2] = ob;
+        dData[i + 3] = 255;
+      }
+    }
+  }
+  oCtx.putImageData(dImg, 0, 0);
+  return out;
 }
 
 // ============================================================================
-// 3. Stepped Tropical Skies, Celestial Bodies & Drifting Seagulls
+// 3. Cached 1280×720 Bayer-Dithered Sky, Horizon Volcanic Atolls & Coral Seabed
 // ============================================================================
 
-function drawTropicalSkyAndSeagulls(ctx: CanvasRenderingContext2D, t: number, skyMode: SkyMode) {
-  // 1. Stepped tropical sky bands: day 碧海晴空 / sunset 珊瑚晚霞 / night 荧光星海
-  const bands: readonly { y: number; h: number; color: string }[] =
-    skyMode === 'day'
-      ? [
-          { y: 0, h: 28, color: '#0284c7' },
-          { y: 28, h: 30, color: '#0ea5e9' },
-          { y: 58, h: 32, color: '#38bdf8' },
-          { y: 90, h: 32, color: '#7dd3fc' },
-          { y: 122, h: 36, color: '#cffafe' },
-        ]
-      : skyMode === 'sunset'
-        ? [
-            { y: 0, h: 26, color: '#311042' },
-            { y: 26, h: 28, color: '#701a4e' },
-            { y: 54, h: 30, color: '#be185d' },
-            { y: 84, h: 34, color: '#f97316' },
-            { y: 118, h: 40, color: '#fdba74' },
-          ]
-        : [
-            { y: 0, h: 28, color: '#03071e' },
-            { y: 28, h: 32, color: '#071330' },
-            { y: 60, h: 32, color: '#0b2247' },
-            { y: 92, h: 32, color: '#0e345c' },
-            { y: 124, h: 34, color: '#114b6e' },
-          ];
+const backdropCache = new Map<SkyMode, HTMLCanvasElement>();
 
-  for (const b of bands) {
-    fillR(ctx, 0, b.y, CORAL_W, b.h, b.color);
+function drawBayerDitherBand(
+  ctx: CanvasRenderingContext2D,
+  yStart: number,
+  height: number,
+  colorA: string,
+  colorB: string,
+  pixelStep = 2
+): void {
+  for (let y = 0; y < height; y += pixelStep) {
+    const ratio = y / Math.max(1, height - pixelStep);
+    const by = (y / pixelStep) & 3;
+    for (let x = 0; x < HIRES_W; x += pixelStep) {
+      const bx = (x / pixelStep) & 3;
+      const thresh = BAYER4[by]![bx]! / 16;
+      ctx.fillStyle = ratio > thresh ? colorB : colorA;
+      ctx.fillRect(x, yStart + y, pixelStep, pixelStep);
+    }
+  }
+}
+
+function drawVolcanicIslandSilhouette(
+  ctx: CanvasRenderingContext2D,
+  baseX: number,
+  baseY: number,
+  width: number,
+  peakH: number,
+  skyMode: SkyMode,
+  seed: number,
+  hasTwinPeak: boolean
+): void {
+  const colDeep = skyMode === 'day' ? '#0f766e' : skyMode === 'sunset' ? '#4a1942' : '#081f38';
+  const colMid = skyMode === 'day' ? '#149a89' : skyMode === 'sunset' ? '#6d2552' : '#0d2e4d';
+  const colLit = skyMode === 'day' ? '#34d399' : skyMode === 'sunset' ? '#c2415c' : '#164e63';
+  const sandCol = skyMode === 'day' ? '#fde68a' : skyMode === 'sunset' ? '#fb923c' : '#164e63';
+  const hazeCol =
+    skyMode === 'day'
+      ? 'rgba(207, 250, 254, 0.35)'
+      : skyMode === 'sunset'
+        ? 'rgba(253, 186, 116, 0.32)'
+        : 'rgba(14, 116, 144, 0.22)';
+
+  for (let dx = 0; dx < width; dx += 2) {
+    const u = dx / width;
+    // Main volcanic ridge
+    let h = Math.sin(u * Math.PI) * peakH;
+    // Slight caldera dip near peak or twin volcanic shoulder
+    if (hasTwinPeak) {
+      h =
+        Math.pow(Math.sin(u * Math.PI), 0.85) * peakH * 0.72 +
+        Math.exp(-Math.pow((u - 0.34) * 5.2, 2)) * peakH * 0.56 +
+        Math.exp(-Math.pow((u - 0.68) * 6.0, 2)) * peakH * 0.4;
+    } else {
+      h =
+        Math.pow(Math.sin(u * Math.PI), 0.9) * peakH * 0.75 +
+        Math.exp(-Math.pow((u - 0.45) * 4.5, 2)) * peakH * 0.44;
+    }
+    const ridgeNoise = (hash2d(dx + seed, 17) - 0.5) * 4;
+    const colH = Math.max(0, Math.round(h + ridgeNoise));
+    if (colH <= 1) continue;
+
+    const x = Math.round(baseX + dx);
+    const topY = Math.round(baseY - colH);
+    // Deep emerald/plum mountain body
+    rect(ctx, x, topY, 2, colH, colDeep);
+    // Mid-slope foliage band
+    if (colH > 8) {
+      rect(ctx, x, topY + 2, 2, Math.floor(colH * 0.65), colMid);
+    }
+    // Sunlit left/crest rim
+    if (u < 0.54 && colH > 5) {
+      rect(ctx, x, topY, 2, Math.min(6, Math.floor(colH * 0.32)), colLit);
+    }
+    // Tiny distant tropical tree silhouettes along lower shoulders
+    if ((u > 0.14 && u < 0.28) || (u > 0.72 && u < 0.86)) {
+      if (dx % 12 === 0 && colH > 4) {
+        rect(ctx, x, topY - 4, 2, 4, colDeep);
+        rect(ctx, x - 3, topY - 6, 8, 2, colDeep);
+      }
+    }
   }
 
-  // 2. Twinkling tropical stars & Milky Way pearl shimmer at night / sunset
+  // Sandy coral cove shoreline strip & horizon mist
+  rect(ctx, baseX + Math.round(width * 0.08), baseY - 3, Math.round(width * 0.84), 3, sandCol);
+  rect(ctx, baseX + Math.round(width * 0.04), baseY - 5, Math.round(width * 0.92), 2, hazeCol);
+}
+
+function getStaticCoralBackdrop(skyMode: SkyMode): HTMLCanvasElement {
+  const cached = backdropCache.get(skyMode);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = HIRES_W;
+  canvas.height = HIRES_H;
+  const c = canvas.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+
+  // 1. 6-Band Bayer 4×4 Ordered-Dithered Tropical Sky (y: 0..280)
+  const skyColors: readonly string[] =
+    skyMode === 'day'
+      ? ['#0284c7', '#0ea5e9', '#38bdf8', '#7dd3fc', '#bae6fd', '#e0f7fa']
+      : skyMode === 'sunset'
+        ? ['#240b36', '#5e174b', '#a81d52', '#e04f3e', '#fb923c', '#fde68a']
+        : ['#020617', '#06132d', '#0b2247', '#0f345d', '#11486b', '#155e75'];
+
+  const skyBandH = 48;
+  for (let i = 0; i < skyColors.length - 1; i++) {
+    drawBayerDitherBand(c, i * skyBandH, skyBandH, skyColors[i]!, skyColors[i + 1]!, 2);
+  }
+  rect(c, 0, (skyColors.length - 1) * skyBandH, HIRES_W, 48, skyColors[skyColors.length - 1]!);
+
+  // Subtle night Milky Way pearl nebula dust band
+  if (skyMode === 'night') {
+    for (let i = 0; i < 180; i++) {
+      const u = hash2d(i, 71);
+      const nx = Math.round(140 + u * 1000);
+      const ny = Math.round(170 - u * 135 + (hash2d(i, 73) - 0.5) * 56);
+      const nr = 6 + Math.floor(hash2d(i, 79) * 14);
+      c.save();
+      c.globalAlpha = 0.045;
+      fillPixelEllipse(c, nx, ny, nr, Math.round(nr * 0.55), i % 3 === 0 ? '#67e8f9' : '#c084fc');
+      c.restore();
+    }
+  }
+
+  // 2. Layered Tropical Ocean & Coral Reef Lagoon (y: 274..520) with Bayer dithering!
+  const seaColors: readonly string[] =
+    skyMode === 'day'
+      ? ['#0369a1', '#0284c7', '#06b6d4', '#14b8a6', '#2dd4bf', '#67e8f9']
+      : skyMode === 'sunset'
+        ? ['#3b154c', '#6b1d57', '#9d2b57', '#186b73', '#1d938f', '#5eead4']
+        : ['#041329', '#08203e', '#0a3354', '#0c4a66', '#0e6178', '#117a8c'];
+
+  const seaBands: readonly [number, number, string, string][] = [
+    [274, 34, seaColors[0]!, seaColors[1]!],
+    [308, 42, seaColors[1]!, seaColors[2]!],
+    [350, 48, seaColors[2]!, seaColors[3]!],
+    [398, 52, seaColors[3]!, seaColors[4]!],
+    [450, 58, seaColors[4]!, seaColors[5]!],
+  ];
+  for (const [sy, sh, colA, colB] of seaBands) {
+    drawBayerDitherBand(c, sy, sh, colA, colB, 2);
+  }
+  rect(c, 0, 504, HIRES_W, 40, seaColors[5]!);
+
+  // Subtle emerald reef patches under the translucent turquoise lagoon
+  const reefPatchCol =
+    skyMode === 'day' ? '#0d9488' : skyMode === 'sunset' ? '#0f5c59' : '#083a4f';
+  const reefBrightCol =
+    skyMode === 'day' ? '#2dd4bf' : skyMode === 'sunset' ? '#247f78' : '#0e586e';
+  const reefZones: readonly [number, number, number, number][] = [
+    [230, 442, 72, 22],
+    [495, 424, 88, 26],
+    [710, 434, 82, 24],
+    [915, 426, 76, 22],
+  ];
+  for (const [rx, ry, rrx, rry] of reefZones) {
+    c.save();
+    c.globalAlpha = 0.34;
+    fillPixelEllipse(c, rx, ry, rrx, rry, reefPatchCol);
+    fillPixelEllipse(c, rx - 8, ry - 4, Math.round(rrx * 0.65), Math.round(rry * 0.6), reefBrightCol);
+    c.restore();
+  }
+
+  // 3. Distant Volcanic Emerald Islands along the horizon (y=286)
+  drawVolcanicIslandSilhouette(c, 84, 288, 224, 54, skyMode, 11, false);
+  drawVolcanicIslandSilhouette(c, 818, 288, 256, 66, skyMode, 37, true);
+  // Tiny far distant islet at center-left
+  drawVolcanicIslandSilhouette(c, 424, 286, 88, 18, skyMode, 61, false);
+
+  // Crisp horizon gleam line
+  rect(
+    c,
+    0,
+    286,
+    HIRES_W,
+    2,
+    skyMode === 'day'
+      ? 'rgba(224, 242, 254, 0.55)'
+      : skyMode === 'sunset'
+        ? 'rgba(254, 215, 170, 0.55)'
+        : 'rgba(103, 232, 249, 0.24)'
+  );
+
+  backdropCache.set(skyMode, canvas);
+  return canvas;
+}
+
+// ============================================================================
+// 4. Sculpted Tropical Clouds, Celestial Bodies & Multi-Frame Pixel Seagulls
+// ============================================================================
+
+function drawSculptedTropicalCloud(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scale: number,
+  skyMode: SkyMode
+): void {
+  const cTop = skyMode === 'day' ? '#ffffff' : skyMode === 'sunset' ? '#fef3c7' : '#38bdf8';
+  const cMid = skyMode === 'day' ? '#f0f9ff' : skyMode === 'sunset' ? '#fdba74' : '#1e4b75';
+  const cSh = skyMode === 'day' ? '#bae6fd' : skyMode === 'sunset' ? '#f472b6' : '#0f2c4d';
+  const cDeep = skyMode === 'day' ? '#7dd3fc' : skyMode === 'sunset' ? '#9d174d' : '#091b33';
+  const alpha = skyMode === 'night' ? 0.36 : skyMode === 'sunset' ? 0.88 : 0.94;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const x0 = Math.round(cx);
+  const y0 = Math.round(cy);
+  const s = scale;
+
+  const puffs: readonly [number, number, number, number][] = [
+    [-34, 6, 22, 11],
+    [-16, -2, 28, 16],
+    [8, -6, 30, 18],
+    [30, 2, 24, 13],
+    [46, 8, 16, 9],
+    [-46, 10, 14, 8],
+  ];
+
+  // Underside cool shadow base
+  for (const [ox, oy, rx, ry] of puffs) {
+    fillPixelEllipse(ctx, x0 + ox * s, y0 + (oy + 5) * s, rx * s, ry * 0.72 * s, cDeep);
+  }
+  // Soft mid-shadow belly
+  for (const [ox, oy, rx, ry] of puffs) {
+    fillPixelEllipse(ctx, x0 + ox * s, y0 + (oy + 2) * s, rx * s, ry * 0.86 * s, cSh);
+  }
+  // Fluffy cloud body
+  for (const [ox, oy, rx, ry] of puffs) {
+    fillPixelEllipse(ctx, x0 + ox * s, y0 + oy * s, rx * s, ry * s, cMid);
+  }
+  // Bright sunlit top ridges
+  for (const [ox, oy, rx, ry] of puffs) {
+    fillPixelEllipse(
+      ctx,
+      x0 + (ox - 2) * s,
+      y0 + (oy - 3) * s,
+      rx * 0.72 * s,
+      ry * 0.54 * s,
+      cTop
+    );
+  }
+  ctx.restore();
+}
+
+function drawPixelSeagull(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  frame: number,
+  dir: number,
+  skyMode: SkyMode
+): void {
+  const gx = Math.round(x);
+  const gy = Math.round(y);
+  const body = skyMode === 'day' ? '#ffffff' : skyMode === 'sunset' ? '#fef3c7' : '#bae6fd';
+  const shade = skyMode === 'day' ? '#cbd5e1' : skyMode === 'sunset' ? '#fca5a5' : '#38bdf8';
+  const tip = skyMode === 'day' ? '#334155' : skyMode === 'sunset' ? '#881337' : '#0c4a6e';
+  const beak = '#f97316';
+
+  // Body & head
+  rect(ctx, gx - 4, gy, 8, 3, body);
+  rect(ctx, gx - 3, gy + 2, 6, 1, shade);
+  // Head & tiny orange beak facing flight direction
+  rect(ctx, gx + (dir > 0 ? 3 : -6), gy - 1, 3, 2, body);
+  rect(ctx, gx + (dir > 0 ? 6 : -8), gy, 2, 1, beak);
+  // Tail fan
+  rect(ctx, gx + (dir > 0 ? -7 : 4), gy + 1, 3, 2, shade);
+
+  // 4-frame smooth crisp pixel wing flap poses
+  if (frame === 0) {
+    // High upstroke (graceful V)
+    drawPixelLine(ctx, gx - 2, gy, gx - 9, gy - 7, body, 2);
+    drawPixelLine(ctx, gx + 2, gy, gx + 9, gy - 7, body, 2);
+    rect(ctx, gx - 12, gy - 9, 4, 2, tip);
+    rect(ctx, gx + 9, gy - 9, 4, 2, tip);
+  } else if (frame === 1) {
+    // Broad level glide
+    rect(ctx, gx - 11, gy - 2, 9, 2, body);
+    rect(ctx, gx + 3, gy - 2, 9, 2, body);
+    rect(ctx, gx - 10, gy, 7, 1, shade);
+    rect(ctx, gx + 4, gy, 7, 1, shade);
+    rect(ctx, gx - 14, gy - 1, 4, 2, tip);
+    rect(ctx, gx + 11, gy - 1, 4, 2, tip);
+  } else if (frame === 2) {
+    // Mid downstroke
+    drawPixelLine(ctx, gx - 2, gy, gx - 10, gy + 3, body, 2);
+    drawPixelLine(ctx, gx + 2, gy, gx + 10, gy + 3, body, 2);
+    rect(ctx, gx - 13, gy + 3, 4, 2, tip);
+    rect(ctx, gx + 10, gy + 3, 4, 2, tip);
+  } else {
+    // Deep downstroke
+    drawPixelLine(ctx, gx - 2, gy + 1, gx - 8, gy + 6, shade, 2);
+    drawPixelLine(ctx, gx + 2, gy + 1, gx + 8, gy + 6, shade, 2);
+    rect(ctx, gx - 10, gy + 6, 3, 2, tip);
+    rect(ctx, gx + 8, gy + 6, 3, 2, tip);
+  }
+}
+
+function drawSkyDynamicElements(ctx: CanvasRenderingContext2D, t: number, skyMode: SkyMode): void {
+  // 1. Twinkling pixel stars for night & sunset
   if (skyMode !== 'day') {
-    const starCount = skyMode === 'night' ? 92 : 30;
-    for (let i = 0; i < starCount; i++) {
-      const sx = Math.floor(hash2d(i, 19) * CORAL_W);
-      const sy = Math.floor(hash2d(i, 41) * (skyMode === 'night' ? 128 : 68));
+    const count = skyMode === 'night' ? 110 : 34;
+    for (let i = 0; i < count; i++) {
+      const sx = Math.floor(hash2d(i, 19) * HIRES_W);
+      const sy = Math.floor(hash2d(i, 41) * (skyMode === 'night' ? 256 : 138));
       const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * (1.5 + (i % 4) * 0.55) + i * 2.1));
-      const a = (skyMode === 'night' ? 0.92 : 0.52) * tw;
+      const a = (skyMode === 'night' ? 0.95 : 0.56) * tw;
       const col =
         i % 7 === 0
           ? `rgba(103, 232, 249, ${a.toFixed(2)})`
           : i % 5 === 0
             ? `rgba(254, 240, 138, ${a.toFixed(2)})`
             : `rgba(240, 249, 255, ${a.toFixed(2)})`;
-      const sz = i % 10 === 0 ? 1.8 : 1;
-      fillR(ctx, sx, sy, sz, sz, col);
-      if (i % 14 === 0 && tw > 0.78) {
-        fillR(ctx, sx - 1.5, sy, 4, 0.8, col);
-        fillR(ctx, sx, sy - 1.5, 0.8, 4, col);
+      const sz = i % 9 === 0 ? 3 : 2;
+      rect(ctx, sx, sy, sz, sz, col);
+      if (i % 13 === 0 && tw > 0.72) {
+        rect(ctx, sx - 3, sy, 8, 2, col);
+        rect(ctx, sx, sy - 3, 2, 8, col);
       }
     }
   }
 
-  // 3. Soft drifting tropical trade-wind clouds
-  const cloudMain =
-    skyMode === 'day'
-      ? 'rgba(255, 255, 255, 0.72)'
-      : skyMode === 'sunset'
-        ? 'rgba(254, 215, 170, 0.48)'
-        : 'rgba(56, 189, 248, 0.16)';
-  const cloudShade =
-    skyMode === 'day'
-      ? 'rgba(186, 230, 253, 0.52)'
-      : skyMode === 'sunset'
-        ? 'rgba(244, 114, 182, 0.32)'
-        : 'rgba(14, 116, 144, 0.14)';
-
-  for (let c = 0; c < 6; c++) {
-    const cx = ((hash2d(c, 53) * CORAL_W + t * (4.2 + c * 0.65)) % (CORAL_W + 100)) - 50;
-    const cy = 20 + c * 15;
-    const cw = 36 + (c % 3) * 18;
-    fillR(ctx, cx + 2, cy + 3, cw - 4, 2.5, cloudShade);
-    fillR(ctx, cx, cy, cw, 4.5, cloudMain);
-    fillR(ctx, cx + 6, cy - 3.5, cw - 14, 4, cloudMain);
-    fillR(ctx, cx + 12, cy - 6, Math.max(8, cw - 26), 3, cloudMain);
-  }
-
-  // 4. Celestial body: Radiant Tropical Sun / Coral Sunset / Luminous Pearl Moon
+  // 2. Crisp Pixel Celestial Body (Sun / Coral Sunset / Cratered Pearl Moon)
   if (skyMode === 'day') {
-    drawLayeredHalo(ctx, 312, 46, 44, '254, 240, 138', 0.42, 4);
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(312, 46, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(312, 46, 9, 0, Math.PI * 2);
-    ctx.fill();
+    const sx = 624;
+    const sy = 90;
+    drawPixelGlow(ctx, sx, sy, 92, '#fef08a', 0.44, 5);
+    fillPixelEllipse(ctx, sx, sy, 28, 28, '#fde047');
+    fillPixelEllipse(ctx, sx, sy, 22, 22, '#fef9c3');
+    fillPixelEllipse(ctx, sx - 4, sy - 4, 14, 14, '#ffffff');
+    // Stepped rotating sunbeams
+    for (let r = 0; r < 8; r++) {
+      const ang = (r / 8) * Math.PI * 2 + t * 0.14;
+      const rx0 = sx + Math.cos(ang) * 34;
+      const ry0 = sy + Math.sin(ang) * 34;
+      const rx1 = sx + Math.cos(ang) * 44;
+      const ry1 = sy + Math.sin(ang) * 44;
+      drawPixelLine(ctx, rx0, ry0, rx1, ry1, 'rgba(254, 240, 138, 0.72)', 2);
+    }
   } else if (skyMode === 'sunset') {
-    drawLayeredHalo(ctx, 316, 122, 62, '251, 113, 133', 0.44, 4);
-    drawLayeredHalo(ctx, 316, 122, 38, '253, 186, 116', 0.48, 3);
-    ctx.fillStyle = '#fb923c';
-    ctx.beginPath();
-    ctx.arc(316, 122, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(316, 122, 12, 0, Math.PI * 2);
-    ctx.fill();
+    const sx = 632;
+    const sy = 236;
+    drawPixelGlow(ctx, sx, sy, 132, '#fb7185', 0.44, 5);
+    drawPixelGlow(ctx, sx, sy, 78, '#fdba74', 0.5, 4);
+    fillPixelEllipse(ctx, sx, sy, 36, 36, '#f97316');
+    fillPixelEllipse(ctx, sx, sy - 3, 28, 28, '#fbbf24');
+    fillPixelEllipse(ctx, sx, sy - 7, 19, 18, '#fef08a');
+    // Subtle pixel scanline sunset bands slicing lower disk
+    rect(ctx, sx - 36, sy + 12, 72, 3, '#ea580c');
+    rect(ctx, sx - 32, sy + 20, 64, 4, '#be185d');
   } else {
-    drawLayeredHalo(ctx, 304, 46, 42, '103, 232, 249', 0.34, 4);
-    drawLayeredHalo(ctx, 304, 46, 22, '224, 242, 254', 0.42, 3);
-    ctx.fillStyle = '#f0f9ff';
-    ctx.beginPath();
-    ctx.arc(304, 46, 11.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#bae6fd';
-    ctx.beginPath();
-    ctx.arc(301, 44, 2.5, 0, Math.PI * 2);
-    ctx.arc(308, 49, 1.8, 0, Math.PI * 2);
-    ctx.fill();
+    const mx = 608;
+    const my = 88;
+    drawPixelGlow(ctx, mx, my, 86, '#67e8f9', 0.36, 5);
+    drawPixelGlow(ctx, mx, my, 46, '#e0f2fe', 0.42, 3);
+    fillPixelEllipse(ctx, mx, my, 24, 24, '#bae6fd');
+    fillPixelEllipse(ctx, mx - 2, my - 2, 22, 22, '#f0f9ff');
+    fillPixelEllipse(ctx, mx - 5, my - 5, 14, 14, '#ffffff');
+    // Pixel moon craters
+    fillPixelEllipse(ctx, mx - 7, my - 4, 5, 4, '#bae6fd');
+    fillPixelEllipse(ctx, mx + 7, my + 6, 4, 4, '#93c5fd');
+    fillPixelEllipse(ctx, mx + 4, my - 8, 3, 2, '#cbd5e1');
   }
 
-  // 5. Drifting tropical seagulls flapping smoothly across the sky!
-  const gullCount = skyMode === 'night' ? 3 : 6;
-  const gullColor =
-    skyMode === 'day' ? '#ffffff' : skyMode === 'sunset' ? '#fef3c7' : '#bae6fd';
-  const gullWingTip =
-    skyMode === 'day' ? '#64748b' : skyMode === 'sunset' ? '#9f1239' : '#38bdf8';
+  // 3. Drifting 3-Tone Sculpted Tropical Cumulus Clouds
+  const clouds: readonly [number, number, number, number][] = [
+    [0.06, 62, 1.15, 7.5],
+    [0.29, 98, 0.92, 6.0],
+    [0.54, 52, 1.25, 8.8],
+    [0.77, 110, 0.85, 5.4],
+    [0.92, 74, 1.05, 7.0],
+  ];
+  for (let i = 0; i < clouds.length; i++) {
+    const [uX, cy, sc, spd] = clouds[i]!;
+    const cx = ((uX * HIRES_W + t * spd) % (HIRES_W + 240)) - 120;
+    drawSculptedTropicalCloud(ctx, cx, cy, sc, skyMode);
+  }
 
+  // 4. Gliding Multi-Frame White Pixel Seagulls
+  const gullCount = skyMode === 'night' ? 3 : 6;
   for (let g = 0; g < gullCount; g++) {
     const dir = g % 2 === 0 ? 1 : -1;
-    const speed = 11 + (g % 3) * 4.5;
-    const rawX = hash2d(g, 101) * (CORAL_W + 80) + t * speed * dir;
-    const gx = ((rawX % (CORAL_W + 80)) + (CORAL_W + 80)) % (CORAL_W + 80) - 40;
-    const gy = 30 + (g % 4) * 19 + Math.sin(t * 2.1 + g * 1.8) * 5;
-    const flap = Math.sin(t * 5.8 + g * 2.3);
-    const wingLift = flap * 2.8;
-
-    // Crisp micro-pixel seagull silhouette
-    fillR(ctx, gx - 1, gy, 3, 1.5, gullColor);
-    fillR(ctx, gx - 4.5, gy - 1.5 + wingLift * 0.5, 3.5, 1.4, gullColor);
-    fillR(ctx, gx + 2, gy - 1.5 + wingLift * 0.5, 3.5, 1.4, gullColor);
-    fillR(ctx, gx - 6.5, gy - 2.2 + wingLift, 2.5, 1.2, gullWingTip);
-    fillR(ctx, gx + 5, gy - 2.2 + wingLift, 2.5, 1.2, gullWingTip);
+    const speed = 22 + (g % 3) * 9;
+    const rawX = hash2d(g, 101) * (HIRES_W + 160) + t * speed * dir;
+    const gx = (((rawX % (HIRES_W + 160)) + (HIRES_W + 160)) % (HIRES_W + 160)) - 80;
+    const gy = 56 + (g % 4) * 36 + Math.sin(t * 2.1 + g * 1.8) * 10;
+    const frame = Math.floor(t * 5.6 + g * 1.7) & 3;
+    drawPixelSeagull(ctx, gx, gy, frame, dir, skyMode);
   }
 }
 
 // ============================================================================
-// 4. Turquoise Coral Lagoon, Distant Atolls, Leaping Fish & Bioluminescent Tide
+// 5. Coral Reef Lagoon Details, Leaping Fish, Golden Beach & Driftwood Boardwalk
 // ============================================================================
 
-function drawDistantIsletsAndLagoon(ctx: CanvasRenderingContext2D, t: number, skyMode: SkyMode) {
-  // 1. Open ocean horizon (y: 136..170)
-  const deepSea =
-    skyMode === 'day' ? '#0284c7' : skyMode === 'sunset' ? '#4c1d59' : '#08203e';
-  const midSea =
-    skyMode === 'day' ? '#06b6d4' : skyMode === 'sunset' ? '#9d174d' : '#0c3b5e';
-  const lagoonTurq =
-    skyMode === 'day' ? '#14b8a6' : skyMode === 'sunset' ? '#0f766e' : '#0d4f6b';
-  const shallowAqua =
-    skyMode === 'day' ? '#5eead4' : skyMode === 'sunset' ? '#2dd4bf' : '#0891b2';
-
-  fillR(ctx, 0, 136, CORAL_W, 30, deepSea);
-  fillR(ctx, 0, 158, CORAL_W, 34, midSea);
-  fillR(ctx, 0, 186, CORAL_W, 42, lagoonTurq);
-  fillR(ctx, 0, 220, CORAL_W, 30, shallowAqua);
-
-  // Sun / Moon reflection shimmer column on the tropical sea
-  const reflX = skyMode === 'sunset' ? 316 : skyMode === 'night' ? 304 : 312;
+function drawUnderwaterCoralAndFish(ctx: CanvasRenderingContext2D, t: number, skyMode: SkyMode): void {
+  // 1. Sun / Sunset / Moon shimmering reflection column on the lagoon
+  const reflX = skyMode === 'sunset' ? 632 : skyMode === 'night' ? 608 : 624;
   const reflCol =
     skyMode === 'day'
-      ? 'rgba(255, 255, 255, 0.34)'
+      ? 'rgba(255, 255, 255, 0.36)'
       : skyMode === 'sunset'
-        ? 'rgba(253, 186, 116, 0.44)'
+        ? 'rgba(253, 186, 116, 0.46)'
         : 'rgba(186, 230, 253, 0.34)';
-  for (let ry = 140; ry < 224; ry += 5) {
-    const spread = 14 + (ry - 140) * 0.42;
-    const wave = Math.sin(t * 2.6 + ry * 0.25) * 4;
-    fillR(ctx, reflX - spread / 2 + wave, ry, spread, 2, reflCol);
+  for (let ry = 290; ry < 454; ry += 8) {
+    const spread = 24 + (ry - 290) * 0.48;
+    const wave = Math.sin(t * 2.5 + ry * 0.14) * 8;
+    rect(ctx, reflX - spread / 2 + wave, ry, spread, 3, reflCol);
+    if (ry % 16 === 0) {
+      rect(ctx, reflX - spread * 0.25 - wave * 0.5, ry + 3, spread * 0.5, 2, reflCol);
+    }
   }
 
-  // 2. Distant coral atoll silhouettes on the left & right horizon
-  const isletCol =
-    skyMode === 'day' ? '#0d9488' : skyMode === 'sunset' ? '#4a154b' : '#081b33';
-  const isletSand =
-    skyMode === 'day' ? '#fde68a' : skyMode === 'sunset' ? '#fb923c' : '#164e63';
+  // 2. Visible Underwater Pixel Coral Fans, Staghorn Corals & Submerged Starfish!
+  const coralPink = skyMode === 'night' ? '#9d174d' : '#f472b6';
+  const coralPinkHi = skyMode === 'night' ? '#ec4899' : '#fbcfe8';
+  const coralOrange = skyMode === 'night' ? '#9a3412' : '#fb923c';
+  const coralOrangeHi = skyMode === 'night' ? '#f97316' : '#fed7aa';
+  const coralViolet = skyMode === 'night' ? '#5b21b6' : '#a78bfa';
+  const coralVioletHi = skyMode === 'night' ? '#8b5cf6' : '#ddd6fe';
 
-  // Left distant coral islet (x: 56..158)
-  ctx.fillStyle = isletCol;
-  ctx.beginPath();
-  ctx.moveTo(52, 148);
-  ctx.quadraticCurveTo(96, 124, 156, 148);
-  ctx.closePath();
-  ctx.fill();
-  fillR(ctx, 64, 145, 82, 3, isletSand);
-
-  // Right distant volcanic pearl atoll (x: 420..526)
-  ctx.fillStyle = isletCol;
-  ctx.beginPath();
-  ctx.moveTo(416, 148);
-  ctx.quadraticCurveTo(468, 118, 524, 148);
-  ctx.closePath();
-  ctx.fill();
-  fillR(ctx, 428, 145, 84, 3, isletSand);
-
-  // 3. Underwater coral reef silhouettes peeking through the translucent turquoise lagoon!
-  const coralPink = skyMode === 'night' ? '#831843' : '#f472b6';
-  const coralOrange = skyMode === 'night' ? '#7c2d12' : '#fb923c';
-  const coralViolet = skyMode === 'night' ? '#4c1d95' : '#a78bfa';
-
-  const reefSpots: readonly [number, number, string][] = [
-    [122, 224, coralPink],
-    [258, 212, coralOrange],
-    [288, 228, coralViolet],
-    [352, 218, coralPink],
-    [442, 220, coralOrange],
-    [478, 212, coralViolet],
+  const coralSpots: readonly [number, number, string, string, number][] = [
+    [232, 444, coralPink, coralPinkHi, 0],
+    [486, 422, coralOrange, coralOrangeHi, 1],
+    [548, 452, coralViolet, coralVioletHi, 2],
+    [704, 434, coralPink, coralPinkHi, 0],
+    [884, 438, coralOrange, coralOrangeHi, 1],
+    [946, 418, coralViolet, coralVioletHi, 2],
   ];
-  for (let i = 0; i < reefSpots.length; i++) {
-    const [rx, ry, col] = reefSpots[i];
-    ctx.fillStyle = col;
-    ctx.globalAlpha = skyMode === 'night' ? 0.55 : 0.42;
-    fillR(ctx, rx - 5, ry, 10, 4, col);
-    fillR(ctx, rx - 3, ry - 4, 2.5, 5, col);
-    fillR(ctx, rx + 1, ry - 5, 2.5, 6, col);
-    fillR(ctx, rx + 4, ry - 2.5, 2, 3.5, col);
-    ctx.globalAlpha = 1;
-  }
 
-  // 4. Shimmering animated turquoise lagoon waves!
+  ctx.save();
+  ctx.globalAlpha = skyMode === 'night' ? 0.56 : 0.48;
+  for (let i = 0; i < coralSpots.length; i++) {
+    const [rx, ry, col, hi, kind] = coralSpots[i]!;
+    const sway = Math.round(Math.sin(t * 1.8 + i * 1.4) * 1.5);
+    if (kind === 0) {
+      // Fanning pixel sea-fan coral
+      rect(ctx, rx - 10, ry, 20, 6, col);
+      rect(ctx, rx - 8 + sway, ry - 10, 4, 12, col);
+      rect(ctx, rx - 2 + sway, ry - 14, 4, 16, col);
+      rect(ctx, rx + 4 + sway, ry - 11, 4, 13, col);
+      rect(ctx, rx - 12 + sway, ry - 7, 4, 8, hi);
+      rect(ctx, rx + 9 + sway, ry - 6, 4, 7, hi);
+      rect(ctx, rx - 2 + sway, ry - 15, 4, 3, hi);
+    } else if (kind === 1) {
+      // Branching staghorn coral cluster
+      rect(ctx, rx - 12, ry, 24, 5, col);
+      drawPixelLine(ctx, rx - 4, ry, rx - 11 + sway, ry - 13, col, 3);
+      drawPixelLine(ctx, rx, ry, rx + sway, ry - 16, col, 3);
+      drawPixelLine(ctx, rx + 5, ry, rx + 12 + sway, ry - 11, col, 3);
+      rect(ctx, rx - 12 + sway, ry - 14, 3, 3, hi);
+      rect(ctx, rx - 1 + sway, ry - 17, 3, 3, hi);
+      rect(ctx, rx + 11 + sway, ry - 12, 3, 3, hi);
+    } else {
+      // Underwater sea-anemone & submerged starfish
+      fillPixelEllipse(ctx, rx, ry, 10, 5, col);
+      for (let k = -3; k <= 3; k++) {
+        rect(ctx, rx + k * 3 + sway, ry - 8 + Math.abs(k), 2, 7, hi);
+      }
+      // Tiny submerged golden starfish beside it
+      rect(ctx, rx + 16, ry + 4, 8, 2, '#fbbf24');
+      rect(ctx, rx + 19, ry + 1, 2, 8, '#fbbf24');
+    }
+  }
+  ctx.restore();
+
+  // 3. Shimmering animated pixel wavelets across the lagoon
   const waveHi =
     skyMode === 'day'
-      ? 'rgba(240, 253, 250, 0.55)'
+      ? 'rgba(240, 253, 250, 0.58)'
       : skyMode === 'sunset'
-        ? 'rgba(254, 215, 170, 0.42)'
-        : 'rgba(103, 232, 249, 0.38)';
-  for (let w = 0; w < 28; w++) {
-    const wy = 160 + (w % 7) * 11 + Math.floor(w / 14) * 3;
-    const baseX = hash2d(w, 137) * CORAL_W;
-    const wx = (baseX + Math.sin(t * 1.45 + w * 0.9) * 14 + CORAL_W) % CORAL_W;
-    const ww = 12 + (w % 4) * 5;
-    fillR(ctx, wx, wy, ww, 1.5, waveHi);
+        ? 'rgba(254, 215, 170, 0.46)'
+        : 'rgba(103, 232, 249, 0.42)';
+  const waveSh =
+    skyMode === 'day'
+      ? 'rgba(13, 148, 136, 0.28)'
+      : skyMode === 'sunset'
+        ? 'rgba(88, 28, 135, 0.22)'
+        : 'rgba(8, 47, 73, 0.35)';
+
+  for (let w = 0; w < 38; w++) {
+    const wy = 304 + (w % 9) * 20 + Math.floor(w / 19) * 6;
+    const baseX = hash2d(w, 137) * HIRES_W;
+    const wx = (baseX + Math.sin(t * 1.45 + w * 0.9) * 26 + HIRES_W) % HIRES_W;
+    const ww = 22 + (w % 4) * 10;
+    rect(ctx, wx + 2, wy + 2, ww, 2, waveSh);
+    rect(ctx, wx, wy, ww, 2, waveHi);
+    rect(ctx, wx + 4, wy - 2, Math.max(6, ww - 10), 2, waveHi);
   }
 
-  // 5. Leaping Tropical Fish arcing joyfully out of the turquoise lagoon!
+  // 4. Leaping Tropical Fish (Clownfish & Royal Blue Tangs) with crisp pixel splash rings!
   const fishArcs = [
-    { cx: 266, baseY: 204, period: 4.8, offset: 0.4, body: '#f97316', stripe: '#ffffff', dir: 1 },
-    { cx: 438, baseY: 196, period: 5.6, offset: 2.7, body: '#38bdf8', stripe: '#fde047', dir: -1 },
-    { cx: 118, baseY: 198, period: 6.2, offset: 4.1, body: '#fb7185', stripe: '#fef08a', dir: 1 },
+    { cx: 528, baseY: 408, period: 4.8, offset: 0.4, body: '#f97316', stripe: '#ffffff', fin: '#ea580c', dir: 1 },
+    { cx: 876, baseY: 392, period: 5.6, offset: 2.7, body: '#38bdf8', stripe: '#fde047', fin: '#0284c7', dir: -1 },
+    { cx: 236, baseY: 398, period: 6.2, offset: 4.1, body: '#fb7185', stripe: '#fef08a', fin: '#e11d48', dir: 1 },
   ];
   for (const fish of fishArcs) {
     const cyc = ((t + fish.offset) % fish.period) / fish.period;
     if (cyc < 0.28) {
-      const p = cyc / 0.28; // 0..1 during leap
-      const fx = fish.cx + (p - 0.5) * 28 * fish.dir;
-      const fy = fish.baseY - Math.sin(p * Math.PI) * 18;
-      // Crisp tropical clownfish / tang silhouette
-      fillR(ctx, fx - 3, fy - 1.5, 6, 3, fish.body);
-      fillR(ctx, fx - 0.5, fy - 1.5, 1.8, 3, fish.stripe);
-      fillR(ctx, fx - (fish.dir > 0 ? 5 : -3), fy - 1.2, 2.2, 2.4, fish.body);
-      // Tiny splash ring at takeoff & landing
-      if (p < 0.22 || p > 0.78) {
-        const rx = p < 0.22 ? fish.cx - 14 * fish.dir : fish.cx + 14 * fish.dir;
-        const rAlpha = p < 0.22 ? 1 - p / 0.22 : (p - 0.78) / 0.22;
-        ctx.strokeStyle = `rgba(240, 253, 250, ${(0.7 * (1 - Math.abs(rAlpha - 0.5))).toFixed(2)})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(rx, fish.baseY + 1, 6, 2, 0, 0, Math.PI * 2);
-        ctx.stroke();
+      const p = cyc / 0.28;
+      const fx = Math.round(fish.cx + (p - 0.5) * 58 * fish.dir);
+      const fy = Math.round(fish.baseY - Math.sin(p * Math.PI) * 38);
+      // Crisp pixel outline + tropical clownfish body
+      fillPixelEllipse(ctx, fx, fy, 8, 5, '#21130d');
+      fillPixelEllipse(ctx, fx, fy, 7, 4, fish.body);
+      rect(ctx, fx - 1, fy - 3, 3, 6, fish.stripe);
+      // Tail fin
+      const tx = fish.dir > 0 ? fx - 9 : fx + 6;
+      rect(ctx, tx, fy - 3, 4, 6, fish.fin);
+      px(ctx, fish.dir > 0 ? fx + 3 : fx - 4, fy - 1, '#0f172a');
+      // Splash ripple ring on takeoff / splashdown
+      if (p < 0.24 || p > 0.76) {
+        const rx = p < 0.24 ? fish.cx - 28 * fish.dir : fish.cx + 28 * fish.dir;
+        const sp = p < 0.24 ? p / 0.24 : (p - 0.76) / 0.24;
+        const ringAlpha = (0.78 * (1 - Math.abs(sp - 0.5))).toFixed(2);
+        drawPixelEllipseRing(
+          ctx,
+          rx,
+          fish.baseY + 2,
+          8 + sp * 12,
+          3 + sp * 4,
+          2,
+          `rgba(240, 253, 250, ${ringAlpha})`
+        );
       }
     }
   }
+}
 
-  // 6. EXCLUSIVE NPC #3: 珊瑚海豚向导「泡泡」 (🐬) leaping & splashing in the lagoon!
-  drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
+function shorelineYHiRes(x: number, tideShift: number): number {
+  const u = x / HIRES_W;
+  return (
+    486 +
+    Math.sin(u * Math.PI * 2 + 0.4) * 11 +
+    Math.sin(u * Math.PI * 6 + 1.1) * 4 +
+    tideShift
+  );
+}
 
-  // 7. Curved Cream-Gold Coral Sand Beach & Rolling Foamy Tide Line!
-  const sandMain =
-    skyMode === 'day' ? '#fde68a' : skyMode === 'sunset' ? '#eab38c' : '#4a5568';
-  const sandWarm =
-    skyMode === 'day' ? '#fef3c7' : skyMode === 'sunset' ? '#f5cba7' : '#64748b';
-  const sandWet =
-    skyMode === 'day' ? '#d4a373' : skyMode === 'sunset' ? '#b87654' : '#334155';
-  const sandDeep =
-    skyMode === 'day' ? '#e7c27d' : skyMode === 'sunset' ? '#c98a63' : '#3e4c5e';
+function drawBeachSandAndBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMode: SkyMode): void {
+  const sandWet = skyMode === 'day' ? '#c9935b' : skyMode === 'sunset' ? '#a66444' : '#2c3d52';
+  const sandDamp = skyMode === 'day' ? '#e5b878' : skyMode === 'sunset' ? '#c9845d' : '#3a4c63';
+  const sandMain = skyMode === 'day' ? '#fce09b' : skyMode === 'sunset' ? '#ebb486' : '#4a5c73';
+  const sandBright = skyMode === 'day' ? '#fef3c7' : skyMode === 'sunset' ? '#f7cfa6' : '#5c6f87';
+  const sandDuneSh = skyMode === 'day' ? '#e0b06e' : skyMode === 'sunset' ? '#be7b54' : '#364559';
 
-  // Tide wash undulation
-  const tideShift = Math.sin(t * 1.9) * 3.2;
+  const tideShift = Math.sin(t * 1.9) * 6;
 
-  // Wet sand shoreline curve
-  ctx.fillStyle = sandWet;
-  ctx.beginPath();
-  ctx.moveTo(0, 244 + tideShift * 0.4);
-  ctx.quadraticCurveTo(160, 236 + tideShift * 0.6, 320, 246 + tideShift * 0.5);
-  ctx.quadraticCurveTo(480, 254 + tideShift * 0.4, 640, 242 + tideShift * 0.5);
-  ctx.lineTo(640, CORAL_H);
-  ctx.lineTo(0, CORAL_H);
-  ctx.closePath();
-  ctx.fill();
-
-  // Warm cream-gold dry beach sand
-  ctx.fillStyle = sandMain;
-  ctx.beginPath();
-  ctx.moveTo(0, 254);
-  ctx.quadraticCurveTo(160, 246, 320, 256);
-  ctx.quadraticCurveTo(480, 264, 640, 252);
-  ctx.lineTo(640, CORAL_H);
-  ctx.lineTo(0, CORAL_H);
-  ctx.closePath();
-  ctx.fill();
-
-  // Sunlit bright coral-sand promenade strip
-  fillR(ctx, 0, 266, CORAL_W, 56, sandWarm);
-  fillR(ctx, 0, 322, CORAL_W, 38, sandDeep);
-
-  // Rolling white seafoam lace along the tide curve
-  for (let x = 0; x < CORAL_W; x += 6) {
-    const u = x / CORAL_W;
-    const baseCurve =
-      244 + Math.sin(u * Math.PI * 2 + 0.4) * 5.5 + Math.sin(t * 2.1 + x * 0.05) * 2.4 + tideShift * 0.4;
-    const foamColor =
-      skyMode === 'night'
-        ? 'rgba(103, 232, 249, 0.72)'
-        : skyMode === 'sunset'
-          ? 'rgba(255, 237, 213, 0.82)'
-          : 'rgba(255, 255, 255, 0.86)';
-    fillR(ctx, x, baseCurve, 6.5, 2.2, foamColor);
-    fillR(ctx, x + 1, baseCurve - 2, 4, 1.5, skyMode === 'night' ? 'rgba(34, 211, 238, 0.48)' : 'rgba(207, 250, 254, 0.48)');
+  // 1. Scalloped Wet-Sand Shoreline & Layered Golden Coral Sand Beach (pixel-stepped columns!)
+  for (let x = 0; x < HIRES_W; x += 2) {
+    const sy = Math.round(shorelineYHiRes(x, tideShift * 0.45));
+    const dryY = Math.round(shorelineYHiRes(x, 0) + 18);
+    // Wet sand strip
+    rect(ctx, x, sy, 2, HIRES_H - sy, sandWet);
+    // Damp transition band
+    rect(ctx, x, sy + 10, 2, HIRES_H - (sy + 10), sandDamp);
+    // Main warm cream-gold beach sand
+    rect(ctx, x, dryY, 2, HIRES_H - dryY, sandMain);
   }
 
-  // === ✨ GLOWING CYAN BIOLUMINESCENT SEA-PLANKTON SPARKLES ALONG THE NIGHT TIDE! ===
+  // Sculpted sunlit golden sand dunes & warm promenade mounds
+  const duneMounds: readonly [number, number, number, number, string][] = [
+    [160, 560, 220, 42, sandBright],
+    [540, 576, 260, 48, sandBright],
+    [910, 568, 240, 44, sandBright],
+    [220, 668, 280, 46, sandDuneSh],
+    [680, 676, 310, 50, sandDuneSh],
+    [1120, 664, 240, 48, sandDuneSh],
+  ];
+  for (const [dx, dy, rx, ry, col] of duneMounds) {
+    fillPixelEllipse(ctx, dx, dy, rx, ry, col);
+  }
+  // Sunlit foreground sand crest highlights
+  rect(ctx, 0, 536, HIRES_W, 84, sandBright);
+  // Subtle Bayer-like sand grain & wind ripples across the beach
+  const grainDark = shadeHex(sandMain, -0.14);
+  const grainHi = shadeHex(sandBright, 0.25);
+  for (let g = 0; g < 170; g++) {
+    const gx = Math.floor(hash2d(g, 401) * HIRES_W);
+    const gy = 514 + Math.floor(hash2d(g, 409) * 198);
+    if (g % 3 === 0) {
+      rect(ctx, gx, gy, 10 + (g % 4) * 4, 2, grainDark);
+      rect(ctx, gx + 2, gy - 2, 8 + (g % 3) * 3, 2, grainHi);
+    } else {
+      rect(ctx, gx, gy, 2, 2, g % 2 === 0 ? grainDark : grainHi);
+    }
+  }
+
+  // 2. Rhythmic Curling White Seafoam Lace + Bioluminescent Cyan Night Plankton Tide!
+  const foamMain =
+    skyMode === 'night'
+      ? 'rgba(103, 232, 249, 0.82)'
+      : skyMode === 'sunset'
+        ? 'rgba(255, 237, 213, 0.88)'
+        : 'rgba(255, 255, 255, 0.92)';
+  const foamBack =
+    skyMode === 'night'
+      ? 'rgba(34, 211, 238, 0.5)'
+      : skyMode === 'sunset'
+        ? 'rgba(253, 186, 116, 0.48)'
+        : 'rgba(207, 250, 254, 0.56)';
+
+  for (let x = 0; x < HIRES_W; x += 6) {
+    const waveOffset = Math.sin(t * 2.2 + x * 0.024) * 5;
+    const fy = Math.round(shorelineYHiRes(x, tideShift * 0.55) + waveOffset);
+    // Outer scalloped surf curl
+    rect(ctx, x, fy, 8, 4, foamMain);
+    rect(ctx, x + 2, fy - 4, 6, 3, foamBack);
+    // Secondary trailing lacy tide foam
+    const backY = fy - 12 + Math.round(Math.sin(t * 1.7 + x * 0.04) * 3);
+    if ((x / 6) % 2 === 0) {
+      rect(ctx, x + 1, backY, 6, 2, foamBack);
+    }
+  }
+
+  // Bioluminescent glowing cyan plankton along the scalloped wet-sand shoreline at night & sunset!
   if (skyMode === 'night' || skyMode === 'sunset') {
-    const bioCount = skyMode === 'night' ? 56 : 18;
-    const bioStrength = skyMode === 'night' ? 1.0 : 0.45;
+    const bioCount = skyMode === 'night' ? 76 : 24;
+    const strength = skyMode === 'night' ? 1.0 : 0.46;
     for (let b = 0; b < bioCount; b++) {
-      const bx = hash2d(b, 263) * (CORAL_W - 12) + 6;
-      const u = bx / CORAL_W;
-      const tideY =
-        244 + Math.sin(u * Math.PI * 2 + 0.4) * 5.5 + (hash2d(b, 271) - 0.5) * 14 + tideShift * 0.35;
-      const pulse = 0.22 + 0.78 * Math.abs(Math.sin(t * (2.6 + (b % 5) * 0.5) + b * 1.9));
-      const a = pulse * bioStrength;
+      const bx = Math.round(12 + hash2d(b, 263) * (HIRES_W - 24));
+      const baseY = shorelineYHiRes(bx, tideShift * 0.45);
+      const by = Math.round(baseY + (hash2d(b, 271) - 0.35) * 26);
+      const pulse = 0.25 + 0.75 * Math.abs(Math.sin(t * (2.5 + (b % 5) * 0.45) + b * 1.9));
+      const a = pulse * strength;
       if (b % 3 === 0) {
-        drawLayeredHalo(ctx, bx, tideY, skyMode === 'night' ? 8.5 : 5, '34, 211, 238', 0.42 * a, 3);
+        drawPixelGlow(
+          ctx,
+          bx,
+          by,
+          skyMode === 'night' ? 16 : 9,
+          b % 6 === 0 ? '#67e8f9' : '#22d3ee',
+          0.42 * a,
+          3
+        );
       }
-      fillR(
+      const sz = b % 4 === 0 ? 4 : 3;
+      rect(
         ctx,
-        bx - 0.8,
-        tideY - 0.8,
-        b % 4 === 0 ? 2.2 : 1.5,
-        b % 4 === 0 ? 2.2 : 1.5,
+        bx - 1,
+        by - 1,
+        sz,
+        sz,
         b % 5 === 0
-          ? `rgba(165, 243, 252, ${a.toFixed(2)})`
+          ? `rgba(207, 250, 254, ${a.toFixed(2)})`
           : `rgba(34, 211, 238, ${a.toFixed(2)})`
       );
-      if (skyMode === 'night' && b % 8 === 0 && pulse > 0.75) {
-        drawPixelSparkle(ctx, bx, tideY, 2.2, '#67e8f9');
+      if (skyMode === 'night' && b % 8 === 0 && pulse > 0.72) {
+        drawPixelSparkleHiRes(ctx, bx, by, 4, '#a5f3fc');
       }
     }
   }
 
-  // 8. Weathered Driftwood Sand Boardwalk & Scattered Seashells / Starfish on the Beach
-  const plankBase = skyMode === 'night' ? '#4b5563' : '#c29568';
-  const plankHi = skyMode === 'night' ? '#6b7280' : '#e0b88a';
-  const plankSh = skyMode === 'night' ? '#334155' : '#8c6239';
+  // 3. CONTINUOUS TEXTURED DRIFTWOOD-PLANK BEACH BOARDWALK (x: 216..968, y: 546..604)
+  const bwX = 216;
+  const bwY = 548;
+  const bwW = 752;
+  const bwH = 54;
+  const plankBase = skyMode === 'night' ? '#526075' : '#c69363';
+  const plankOutline = skyMode === 'night' ? '#18212f' : '#3d2210';
+  const railTimber = skyMode === 'night' ? '#435066' : '#9c683c';
 
-  for (let px = 112; px < 476; px += 14) {
-    const jitter = (hash2d(px, 311) - 0.5) * 2.5;
-    fillR(ctx, px, 276 + jitter, 11, 22, plankSh);
-    fillR(ctx, px + 0.5, 276.5 + jitter, 10, 20, plankBase);
-    fillR(ctx, px + 1, 277 + jitter, 9, 2, plankHi);
+  // Soft cast drop shadow beneath boardwalk into golden sand
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  rect(ctx, bwX - 4, bwY + bwH - 2, bwW + 8, 8, '#1e120a');
+  ctx.restore();
+
+  // Horizontal outer timber curbs framing the continuous driftwood walkway
+  drawBevelPanel(ctx, bwX - 2, bwY - 4, bwW + 4, 8, railTimber, plankOutline, 2);
+  drawBevelPanel(ctx, bwX - 2, bwY + bwH - 4, bwW + 4, 8, railTimber, plankOutline, 2);
+
+  // Continuous beveled vertical driftwood planks with woodgrain & nail heads
+  drawWoodPlanks(ctx, bwX, bwY + 2, bwW, bwH - 4, plankBase, plankOutline, true, 16, 47);
+
+  // Organic wind-blown sand drifts hugging corners of the boardwalk for grounded realism
+  for (let sd = 0; sd < 10; sd++) {
+    const sx = bwX + 26 + sd * 74 + Math.round((hash2d(sd, 521) - 0.5) * 18);
+    fillPixelEllipse(ctx, sx, bwY + bwH + 2, 16 + (sd % 3) * 6, 5, sandBright);
+    fillPixelEllipse(ctx, sx + 12, bwY - 2, 12 + (sd % 2) * 5, 4, sandMain);
   }
 
-  // Scattered pastel pink seashells, golden conchs & coral starfish along the beach!
-  const shellPalette = ['#f9a8d4', '#fda4af', '#fef08a', '#bae6fd', '#fdba74'];
-  for (let s = 0; s < 32; s++) {
-    const sx = 24 + Math.floor(hash2d(s, 331) * (CORAL_W - 48));
-    const sy = 258 + Math.floor(hash2d(s, 337) * 90);
-    if (sy > 272 && sy < 304 && sx > 108 && sx < 480) continue; // keep boardwalk clean
-    const col = shellPalette[s % shellPalette.length];
-    if (s % 5 === 0) {
-      // Tiny coral starfish!
-      fillR(ctx, sx - 2, sy, 5, 1.5, '#fb7185');
-      fillR(ctx, sx, sy - 2, 1.5, 5, '#fb7185');
-      fillR(ctx, sx, sy, 1.2, 1.2, '#fef08a');
+  // Rope-Post Railings along the scenic seaside north border of the boardwalk
+  // (Gaps kept clear in front of Tiki Bar x:260..464 and Pearl Arch x:690..844!)
+  const ropeSegments: readonly (readonly number[])[] = [
+    [224, 260],
+    [474, 536, 598, 660],
+    [862, 916, 962],
+  ];
+  const ropeCol = skyMode === 'night' ? '#94a3b8' : '#e6c590';
+  const ropeSh = skyMode === 'night' ? '#475569' : '#9c733d';
+  const postBase = skyMode === 'night' ? '#475569' : '#8c562c';
+
+  for (const seg of ropeSegments) {
+    // Draw sagging catenary hemp ropes first (behind posts)
+    for (let i = 0; i < seg.length - 1; i++) {
+      const x1 = seg[i]!;
+      const x2 = seg[i + 1]!;
+      const midX = (x1 + x2) / 2;
+      drawPixelQuadCurve(ctx, x1, bwY - 17, midX, bwY - 6, x2, bwY - 17, '#23140e', 4, 14);
+      drawPixelQuadCurve(ctx, x1, bwY - 17, midX, bwY - 7, x2, bwY - 17, ropeSh, 2, 14);
+      drawPixelQuadCurve(ctx, x1, bwY - 18, midX, bwY - 8, x2, bwY - 18, ropeCol, 2, 14);
+    }
+    // Weathered wooden bollards with coiled rope collars
+    for (const px0 of seg) {
+      drawBevelPanel(ctx, px0 - 5, bwY - 26, 10, 28, postBase, '#21130d', 2);
+      // Rounded weathered cap
+      rect(ctx, px0 - 6, bwY - 28, 12, 4, '#21130d');
+      rect(ctx, px0 - 4, bwY - 27, 8, 2, shadeHex(postBase, 0.28));
+      // Hemp rope wrap around neck
+      rect(ctx, px0 - 6, bwY - 19, 12, 4, ropeSh);
+      rect(ctx, px0 - 5, bwY - 19, 10, 2, ropeCol);
+    }
+  }
+
+  // 4. Scattered Starfish, Colorful Seashells, Spiral Conchs & Smooth Beach Pebbles!
+  const shellPalette = ['#f9a8d4', '#fda4af', '#fef08a', '#bae6fd', '#fdba74', '#e9d5ff'];
+  for (let s = 0; s < 42; s++) {
+    const sx = 36 + Math.floor(hash2d(s, 331) * (HIRES_W - 72));
+    const sy = 516 + Math.floor(hash2d(s, 337) * 184);
+    // Keep the driftwood boardwalk clean
+    if (sy > 538 && sy < 612 && sx > 208 && sx < 976) continue;
+
+    if (s % 6 === 0) {
+      // Detailed 5-arm pixel coral starfish!
+      const starCol = s % 12 === 0 ? '#fb7185' : '#f97316';
+      const starHi = s % 12 === 0 ? '#fecdd3' : '#fed7aa';
+      const starOut = '#451a03';
+      rect(ctx, sx - 6, sy - 1, 13, 4, starOut);
+      rect(ctx, sx - 2, sy - 6, 5, 13, starOut);
+      rect(ctx, sx - 5, sy, 11, 2, starCol);
+      rect(ctx, sx - 1, sy - 5, 3, 11, starCol);
+      rect(ctx, sx - 4, sy + 3, 3, 3, starCol);
+      rect(ctx, sx + 2, sy + 3, 3, 3, starCol);
+      rect(ctx, sx - 1, sy - 1, 3, 3, starHi);
+      px(ctx, sx, sy, '#fef08a');
+    } else if (s % 5 === 0) {
+      // Smooth speckled tropical beach pebbles
+      fillPixelEllipse(ctx, sx, sy, 5, 3, '#475569');
+      fillPixelEllipse(ctx, sx, sy, 4, 2, '#94a3b8');
+      rect(ctx, sx - 2, sy - 1, 3, 1, '#e2e8f0');
     } else {
-      fillR(ctx, sx, sy, 3, 2, col);
-      fillR(ctx, sx + 0.5, sy - 0.8, 2, 1, '#ffffff');
+      // Scalloped seashell / spiral conch
+      const col = shellPalette[s % shellPalette.length]!;
+      const sh = shadeHex(col, -0.35);
+      rect(ctx, sx - 4, sy - 2, 8, 5, sh);
+      rect(ctx, sx - 3, sy - 1, 6, 3, col);
+      rect(ctx, sx - 2, sy - 2, 4, 2, '#ffffff');
+      px(ctx, sx, sy, sh);
     }
   }
 }
 
 // ============================================================================
-// 5. Swaying Curved Coconut Palm Trees with Hanging Coconuts & Hibiscus Blooms
+// 6. Sculpted Native 1280×720 Coconut Palms (Segmented Bark, Coconuts, Feathery Fronds)
 // ============================================================================
 
-function drawCurvedCoconutPalm(
+function drawCurvedCoconutPalmHiRes(
   ctx: CanvasRenderingContext2D,
   baseX: number,
   baseY: number,
@@ -767,934 +1551,1887 @@ function drawCurvedCoconutPalm(
   t: number,
   seed: number,
   skyMode: SkyMode
-) {
-  const sway = Math.sin(t * 1.65 + seed) * 2.4 * scale;
+): void {
+  const sway = Math.sin(t * 1.65 + seed) * 5.2 * scale;
 
-  // Soft ground shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
-  ctx.beginPath();
-  ctx.ellipse(baseX + lean * 0.25, baseY + 1.5, 14 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Soft cast ground shadow on golden sand
+  ctx.save();
+  ctx.globalAlpha = 0.24;
+  fillPixelEllipse(
+    ctx,
+    baseX + lean * 0.28,
+    baseY + 4,
+    Math.round(32 * scale),
+    Math.round(8 * scale),
+    '#1e120a'
+  );
+  ctx.restore();
 
-  // Segmented curved tropical palm trunk
-  const steps = 11;
+  // Curved segmented coconut palm trunk with individual dark outlines & bark rings!
+  const barkOut = '#23140e';
+  const barkDeep = skyMode === 'night' ? '#36261d' : '#5e351c';
+  const barkMid = skyMode === 'night' ? '#4d372a' : '#8c532b';
+  const barkHi = skyMode === 'night' ? '#694d3c' : '#ba7845';
+  const barkSpec = skyMode === 'night' ? '#826350' : '#dea36c';
+
+  const steps = 15;
   let tipX = baseX;
   let tipY = baseY;
-  const barkDark = skyMode === 'night' ? '#3f2e24' : '#784828';
-  const barkMid = skyMode === 'night' ? '#574032' : '#a16236';
-  const barkHi = skyMode === 'night' ? '#705442' : '#c98753';
 
   for (let i = 0; i < steps; i++) {
     const u = i / (steps - 1);
-    const sx = baseX + Math.pow(u, 1.35) * lean + u * u * sway;
+    const sx = baseX + Math.pow(u, 1.38) * lean + u * u * sway;
     const sy = baseY - u * height;
-    const w = (5.8 - u * 2.4) * scale;
-    const segH = (height / steps) + 1.6;
-    fillR(ctx, sx - w / 2, sy - segH, w, segH, i % 2 === 0 ? barkMid : barkDark);
-    fillR(ctx, sx - w / 2 + 0.8, sy - segH, Math.max(1, w * 0.35), segH, barkHi);
+    const w = (14.5 - u * 6.5) * scale;
+    const segH = height / steps + 3.5;
+
+    // Crisp outer bark silhouette + notched ring bulge
+    const bulge = i % 2 === 0 ? 1.5 : 0;
+    rect(ctx, sx - w / 2 - 2 - bulge, sy - segH, w + 4 + bulge * 2, segH + 1, barkOut);
+    // Deep right-side bark shadow
+    rect(ctx, sx - w / 2, sy - segH, w, segH, barkDeep);
+    // Warm mid bark body
+    rect(ctx, sx - w / 2, sy - segH, w * 0.72, segH - 2, barkMid);
+    // Sunlit left bark bevel
+    rect(ctx, sx - w / 2 + 1, sy - segH, Math.max(2, w * 0.36), segH - 2, barkHi);
+    if (i % 2 === 0) {
+      rect(ctx, sx - w / 2 + 2, sy - segH + 1, Math.max(2, w * 0.22), 2, barkSpec);
+    }
+    // Crisp bark ring crease
+    rect(ctx, sx - w / 2, sy - 2, w, 2, barkOut);
+
     if (i === steps - 1) {
       tipX = sx;
-      tipY = sy - segH + 1;
+      tipY = sy - segH + 3;
     }
   }
 
-  // Cluster of 3 ripe brown/green coconuts tucked right beneath the fronds!
-  const cocoCol = skyMode === 'night' ? '#4d321c' : '#713f12';
-  const cocoHi = skyMode === 'night' ? '#78502e' : '#a16207';
-  const cocoOffsets = [
-    [-3.2, 2.5],
-    [1.8, 3.2],
-    [-0.6, 5.2],
-  ];
-  for (const [ox, oy] of cocoOffsets) {
-    fillR(ctx, tipX + ox * scale, tipY + oy * scale, 3.4 * scale, 3.4 * scale, cocoCol);
-    fillR(ctx, tipX + (ox + 0.6) * scale, tipY + (oy + 0.5) * scale, 1.4 * scale, 1.2 * scale, cocoHi);
-  }
+  // Lush feathery arched multi-tone green palm fronds fanning out in 7 directions!
+  const frondOut = '#082615';
+  const frondDeep = skyMode === 'night' ? '#064e3b' : '#14532d';
+  const frondMid = skyMode === 'night' ? '#047857' : '#16a34a';
+  const frondHi = skyMode === 'night' ? '#10b981' : '#4ade80';
+  const frondSpec = skyMode === 'night' ? '#34d399' : '#bbf7d0';
+  const ribCol = skyMode === 'night' ? '#34d399' : '#86efac';
 
-  // Lush arching tropical palm fronds fanning out in 6 directions!
-  const frondDark = skyMode === 'night' ? '#064e3b' : '#15803d';
-  const frondMid = skyMode === 'night' ? '#047857' : '#22c55e';
-  const frondHi = skyMode === 'night' ? '#10b981' : '#86efac';
-
-  const fronds = [
-    { dx: -24, dy: -6, droop: 14 },
-    { dx: -18, dy: -16, droop: 8 },
-    { dx: -4, dy: -20, droop: 5 },
-    { dx: 12, dy: -17, droop: 8 },
-    { dx: 24, dy: -8, droop: 13 },
-    { dx: 18, dy: 4, droop: 16 },
+  const fronds: readonly { dx: number; dy: number; droop: number }[] = [
+    { dx: -56, dy: -10, droop: 32 },
+    { dx: -44, dy: -34, droop: 18 },
+    { dx: -16, dy: -46, droop: 10 },
+    { dx: 12, dy: -46, droop: 12 },
+    { dx: 42, dy: -34, droop: 20 },
+    { dx: 56, dy: -12, droop: 32 },
+    { dx: 36, dy: 12, droop: 34 },
   ];
 
-  for (let f = 0; f < fronds.length; f++) {
-    const fr = fronds[f];
-    const fSway = Math.sin(t * 2.1 + seed + f * 0.7) * 1.8 * scale;
+  // Back fronds drawn behind coconuts, front fronds in front
+  const drawFrond = (f: number) => {
+    const fr = fronds[f]!;
+    const fSway = Math.sin(t * 2.0 + seed + f * 0.85) * 4.2 * scale;
     const ex = tipX + fr.dx * scale + fSway;
     const ey = tipY + (fr.dy + fr.droop) * scale;
-    const mx = tipX + fr.dx * 0.55 * scale + fSway * 0.5;
-    const my = tipY + fr.dy * 0.85 * scale - 4 * scale;
+    const mx = tipX + fr.dx * 0.56 * scale + fSway * 0.5;
+    const my = tipY + fr.dy * 0.86 * scale - 12 * scale;
 
-    // Draw frond as crisp arched pixel-stepped leaflets
-    const segs = 7;
+    const segs = 11;
     for (let k = 1; k <= segs; k++) {
       const p = k / segs;
       const inv = 1 - p;
       const lx = inv * inv * tipX + 2 * inv * p * mx + p * p * ex;
       const ly = inv * inv * tipY + 2 * inv * p * my + p * p * ey;
-      const leafW = (5.2 - p * 2.6) * scale;
-      const leafH = (4.2 - p * 1.6) * scale;
-      fillR(ctx, lx - leafW / 2, ly - 0.5, leafW, leafH, frondDark);
-      fillR(ctx, lx - leafW / 2, ly - 1.5, leafW * 0.85, leafH * 0.75, frondMid);
-      if (k <= 4) {
-        fillR(ctx, lx - leafW * 0.3, ly - 2, leafW * 0.55, 1.5 * scale, frondHi);
+
+      // Individual feathery hanging leaflets below the frond arch!
+      const leafLen = (14 - Math.abs(p - 0.42) * 16) * scale;
+      const leafW = Math.max(3, (6.5 - p * 3.2) * scale);
+      if (leafLen > 2) {
+        // Dark outline & hanging feathery leaflet blades
+        rect(ctx, lx - leafW / 2 - 1, ly - 2, leafW + 2, leafLen + 3, frondOut);
+        rect(ctx, lx - leafW / 2, ly - 1, leafW, leafLen, frondDeep);
+        rect(ctx, lx - leafW / 2, ly - 2, leafW * 0.78, leafLen * 0.72, frondMid);
+        if (k <= 7) {
+          rect(ctx, lx - leafW * 0.35, ly - 3, leafW * 0.65, Math.max(2, leafLen * 0.34), frondHi);
+        }
+        if (k <= 4) {
+          rect(ctx, lx - leafW * 0.2, ly - 3, Math.max(2, leafW * 0.4), 2, frondSpec);
+        }
       }
+      // Crisp sunlit central frond rib
+      rect(ctx, lx - 1, ly - 2, 3, 2, ribCol);
     }
+  };
+
+  drawFrond(0);
+  drawFrond(1);
+  drawFrond(2);
+  drawFrond(3);
+
+  // Cluster of 4 shaded ripe brown & emerald coconuts nestled beneath the crown!
+  const cocoOut = '#23140e';
+  const cocoDeep = skyMode === 'night' ? '#3b2413' : '#592e10';
+  const cocoMid = skyMode === 'night' ? '#5c3a21' : '#854d0e';
+  const cocoHi = skyMode === 'night' ? '#7c5333' : '#ca8a04';
+  const cocoOffsets: readonly [number, number, boolean][] = [
+    [-7, 4, false],
+    [5, 5, false],
+    [-1, 9, true],
+    [8, 10, true],
+  ];
+  for (const [ox, oy, isGreen] of cocoOffsets) {
+    const cx0 = tipX + ox * scale;
+    const cy0 = tipY + oy * scale;
+    const r = Math.max(3, Math.round(5.2 * scale));
+    fillPixelEllipse(ctx, cx0, cy0, r + 1, r + 1, cocoOut);
+    fillPixelEllipse(ctx, cx0, cy0, r, r, isGreen ? '#15803d' : cocoDeep);
+    fillPixelEllipse(ctx, cx0 - 1, cy0 - 1, r - 1, r - 1, isGreen ? '#22c55e' : cocoMid);
+    rect(ctx, cx0 - 2, cy0 - 2, 2, 2, isGreen ? '#86efac' : cocoHi);
   }
 
-  // Tiny pink tropical hibiscus flowers nestled near the palm base!
-  fillR(ctx, baseX - 7 * scale, baseY - 3, 4, 3, '#16a34a');
-  fillR(ctx, baseX + 4 * scale, baseY - 3, 5, 3, '#15803d');
-  fillR(ctx, baseX - 6 * scale, baseY - 4.5, 2.5, 2.5, '#f472b6');
-  fillR(ctx, baseX + 5.5 * scale, baseY - 4, 2.5, 2.5, '#fb7185');
+  // Front fronds arching forward
+  drawFrond(4);
+  drawFrond(5);
+  drawFrond(6);
+
+  // Lush tropical fern tufts & 5-petal pink/coral hibiscus blossoms at palm base!
+  const fernBase = skyMode === 'night' ? '#065f46' : '#15803d';
+  const fernHi = skyMode === 'night' ? '#10b981' : '#4ade80';
+  fillPixelEllipse(ctx, baseX - 12 * scale, baseY - 2, 9 * scale, 5 * scale, '#082615');
+  fillPixelEllipse(ctx, baseX - 12 * scale, baseY - 3, 7 * scale, 4 * scale, fernBase);
+  rect(ctx, baseX - 16 * scale, baseY - 5, 6 * scale, 2, fernHi);
+  fillPixelEllipse(ctx, baseX + 11 * scale, baseY - 2, 10 * scale, 5 * scale, '#082615');
+  fillPixelEllipse(ctx, baseX + 11 * scale, baseY - 3, 8 * scale, 4 * scale, fernBase);
+  rect(ctx, baseX + 8 * scale, baseY - 5, 6 * scale, 2, fernHi);
+
+  drawPixelHibiscusHiRes(ctx, baseX - 13 * scale, baseY - 6, '#f472b6', '#fbcfe8', 1);
+  drawPixelHibiscusHiRes(ctx, baseX + 13 * scale, baseY - 6, '#fb7185', '#fecdd3', 1);
 }
 
 // ============================================================================
-// 6. Coral Island Landmarks & Interactive Structures
+// 7. Hand-Crafted 1280×720 Landmarks (Sailboat Dock, Tiki Bar, Pearl Shrine, Clipper)
 // ============================================================================
 
-/** Landmark #1: 🚢 珊瑚帆船码头 (Coral Sailboat Dock returning to Seaside Town) */
-function drawCoralSailboatDock(
+/** Landmark #1: 🚢 珊瑚帆船码头 (Coral Sailboat Return Dock & Striped Coastal Sloop) */
+function drawCoralSailboatDockHiRes(
   ctx: CanvasRenderingContext2D,
   t: number,
   skyMode: SkyMode,
   hovered: boolean
-) {
-  const bob = Math.sin(t * 2.2) * 2.1;
+): void {
+  const bob = Math.round(Math.sin(t * 2.2) * 4.2);
+  const bx = 84;
+  const by = 442 + bob;
 
-  // Bobbing white-and-coral coastal sailboat moored at the left pier!
-  const bx = 42;
-  const by = 222 + bob;
-  // Water reflection & gentle ripples under sailboat hull
-  fillR(ctx, bx - 22, 229, 46, 3, 'rgba(255, 255, 255, 0.38)');
-  // Hull
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.moveTo(bx - 24, by - 2);
-  ctx.lineTo(bx + 24, by - 2);
-  ctx.lineTo(bx + 17, by + 9);
-  ctx.lineTo(bx - 18, by + 9);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#fffbeb';
-  ctx.beginPath();
-  ctx.moveTo(bx - 22, by - 1);
-  ctx.lineTo(bx + 22, by - 1);
-  ctx.lineTo(bx + 16, by + 6);
-  ctx.lineTo(bx - 17, by + 6);
-  ctx.closePath();
-  ctx.fill();
-  // Coral stripe along sailboat hull
-  fillR(ctx, bx - 19, by + 2.5, 38, 2.5, '#fb7185');
-  fillR(ctx, bx - 15, by + 5.5, 30, 2, '#0284c7');
+  // Water reflection & rhythmic pixel ripples under coastal sloop
+  const ripW = 54 + Math.round(Math.sin(t * 2.8) * 6);
+  rect(ctx, bx - ripW, 458, ripW * 2, 3, 'rgba(255, 255, 255, 0.42)');
+  rect(ctx, bx - ripW + 14, 464, (ripW - 14) * 2, 2, 'rgba(207, 250, 254, 0.34)');
 
-  // Wooden mast & billowing cream-turquoise triangular sail!
-  fillR(ctx, bx - 1, by - 44, 2.5, 44, '#78350f');
-  const sailBillow = Math.sin(t * 2.4) * 2.2;
-  ctx.fillStyle = '#fffbeb';
-  ctx.beginPath();
-  ctx.moveTo(bx + 1.5, by - 41);
-  ctx.quadraticCurveTo(bx + 20 + sailBillow, by - 24, bx + 20, by - 8);
-  ctx.lineTo(bx + 1.5, by - 8);
-  ctx.closePath();
-  ctx.fill();
-  // Coral & aqua sail stripes
-  fillR(ctx, bx + 2, by - 22, 13, 3, '#fb7185');
-  fillR(ctx, bx + 2, by - 15, 16, 2.5, '#38bdf8');
-  // Jib sail on left
-  ctx.fillStyle = '#fef3c7';
-  ctx.beginPath();
-  ctx.moveTo(bx - 1, by - 36);
-  ctx.lineTo(bx - 16, by - 8);
-  ctx.lineTo(bx - 1, by - 8);
-  ctx.closePath();
-  ctx.fill();
-  // Fluttering coral pennant at masthead
-  fillR(ctx, bx - 8 - sailBillow * 0.4, by - 44, 8, 3, '#f43f5e');
+  // === DETAILED STRIPED-SAIL COASTAL SLOOP ===
+  const sailBillow = Math.round(Math.sin(t * 2.4) * 4.5);
 
-  // Timber dock pilings & weathered cedar deck (x: 16..112, y: 234..260)
-  for (const px of [20, 48, 76, 102]) {
-    drawBevelBox(ctx, px, 232, 6, 32, '#784828', '#b07448', '#4a2a14', '#1c1917');
-    fillR(ctx, px - 0.5, 230, 7, 2.5, '#d6a77a');
-  }
-  drawBevelBox(ctx, 14, 240, 98, 18, '#a16236', '#d69e6a', '#6b3e1f', '#291508');
-  for (let dx = 22; dx < 108; dx += 10) {
-    fillR(ctx, dx, 242, 1, 14, '#5c3419');
-  }
-  // White & red lifebuoy ring hung on dock piling + mooring rope
-  ctx.strokeStyle = '#ef4444';
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.arc(88, 250, 4.5, 0, Math.PI * 2);
-  ctx.stroke();
-  fillR(ctx, 86.5, 245, 3, 1.5, '#ffffff');
-  fillR(ctx, 86.5, 253.5, 3, 1.5, '#ffffff');
+  // Wooden mast, cross-boom & stay rigging lines
+  drawPixelLine(ctx, bx - 1, by - 88, bx - 46, by - 4, '#475569', 2);
+  drawPixelLine(ctx, bx + 2, by - 88, bx + 44, by - 4, '#475569', 2);
+  drawBevelPanel(ctx, bx - 3, by - 92, 6, 92, '#854d0e', '#23140e', 1);
+  drawBevelPanel(ctx, bx + 2, by - 19, 44, 5, '#78350f', '#23140e', 1);
 
-  // Warm brass dock lantern post welcoming arrivals
-  fillR(ctx, 103, 206, 3, 36, '#5c3419');
-  fillR(ctx, 97, 208, 12, 2.5, '#784828');
-  const lSway = Math.sin(t * 2.5) * 1.1;
-  drawBevelBox(ctx, 95.5 + lSway, 211, 6, 8, '#fde047', '#ffffff', '#f59e0b', '#291508');
-  drawLayeredHalo(
+  // Billowing cream-and-coral striped mainsail (pixel-stepped polygon!)
+  const mainSailPts: [number, number][] = [
+    [bx + 3, by - 86],
+    [bx + 26 + sailBillow * 0.6, by - 58],
+    [bx + 44 + sailBillow, by - 20],
+    [bx + 3, by - 20],
+  ];
+  fillPixelPolygon(ctx, mainSailPts, '#334155'); // Crisp outer edge
+  const mainInnerPts: [number, number][] = [
+    [bx + 5, by - 82],
+    [bx + 24 + sailBillow * 0.6, by - 56],
+    [bx + 41 + sailBillow, by - 22],
+    [bx + 5, by - 22],
+  ];
+  fillPixelPolygon(ctx, mainInnerPts, '#fffbeb');
+  // Sail depth folds & signature coral/aqua resort stripes
+  rect(ctx, bx + 5, by - 48, 25 + Math.round(sailBillow * 0.5), 7, '#fb7185');
+  rect(ctx, bx + 5, by - 48, 25 + Math.round(sailBillow * 0.5), 2, '#fda4af');
+  rect(ctx, bx + 5, by - 35, 32 + Math.round(sailBillow * 0.7), 6, '#38bdf8');
+  rect(ctx, bx + 5, by - 35, 32 + Math.round(sailBillow * 0.7), 2, '#bae6fd');
+  // Soft shadow crease near mast
+  rect(ctx, bx + 5, by - 78, 3, 56, 'rgba(148, 163, 184, 0.32)');
+
+  // Jib sail on bow side
+  const jibPts: [number, number][] = [
+    [bx - 3, by - 76],
+    [bx - 36 + sailBillow * 0.4, by - 16],
+    [bx - 3, by - 16],
+  ];
+  fillPixelPolygon(ctx, jibPts, '#334155');
+  fillPixelPolygon(
     ctx,
-    98.5 + lSway,
-    215,
-    skyMode === 'night' ? 22 : 12,
-    '253, 224, 71',
-    skyMode === 'night' ? 0.42 : 0.2,
-    3
+    [
+      [bx - 5, by - 70],
+      [bx - 32 + sailBillow * 0.4, by - 18],
+      [bx - 5, by - 18],
+    ],
+    '#fef3c7'
+  );
+  // Fluttering coral masthead pennant
+  const penY = by - 91;
+  rect(ctx, bx - 18 - Math.round(sailBillow * 0.4), penY, 16, 5, '#e11d48');
+  rect(ctx, bx - 16 - Math.round(sailBillow * 0.4), penY, 12, 2, '#fda4af');
+
+  // Detailed pixel-stepped boat hull with plank seams, mahogany gunwale & brass portholes
+  const hullOut: [number, number][] = [
+    [bx - 50, by - 6],
+    [bx + 50, by - 6],
+    [bx + 36, by + 18],
+    [bx - 38, by + 18],
+  ];
+  fillPixelPolygon(ctx, hullOut, '#1e293b');
+  const hullIn: [number, number][] = [
+    [bx - 46, by - 3],
+    [bx + 46, by - 3],
+    [bx + 33, by + 14],
+    [bx - 35, by + 14],
+  ];
+  fillPixelPolygon(ctx, hullIn, '#fffbeb');
+  // Mahogany gunwale trim
+  rect(ctx, bx - 48, by - 6, 96, 5, '#78350f');
+  rect(ctx, bx - 46, by - 5, 92, 2, '#d97706');
+  // Coral & deep-ocean waterline racing stripes
+  rect(ctx, bx - 40, by + 4, 80, 5, '#fb7185');
+  rect(ctx, bx - 38, by + 4, 76, 2, '#fecdd3');
+  rect(ctx, bx - 36, by + 10, 72, 5, '#0284c7');
+  // Brass cabin portholes
+  for (const px0 of [bx - 22, bx, bx + 22]) {
+    fillPixelEllipse(ctx, px0, by + 1, 4, 4, '#92400e');
+    fillPixelEllipse(ctx, px0, by + 1, 3, 3, '#fde047');
+    px(ctx, px0 - 1, by, '#ffffff');
+  }
+
+  // === BEVELED WOODEN PIER WITH PILINGS, CRATES, LIFEBUOY & HARBOR LANTERN ===
+  // Sturdy cedar pilings with barnacle/waterline stains
+  for (const px0 of [36, 94, 152, 206]) {
+    drawBevelPanel(ctx, px0, 462, 14, 66, '#784828', '#23140e', 2);
+    // Waterline algae & barnacle ring
+    rect(ctx, px0 + 2, 514, 10, 6, '#0f766e');
+    rect(ctx, px0 + 3, 516, 3, 2, '#cbd5e1');
+    rect(ctx, px0 + 8, 518, 3, 2, '#cbd5e1');
+    // Rounded piling top cap
+    drawBevelPanel(ctx, px0 - 2, 456, 18, 8, '#c69363', '#23140e', 2);
+  }
+
+  // Main beveled cedar pier deck (x: 26..226, y: 478..518)
+  drawWoodPlanks(ctx, 26, 478, 200, 38, '#a86a3a', '#23140e', true, 16, 13);
+  // Horizontal pier beam edge
+  drawBevelPanel(ctx, 26, 512, 200, 8, '#784828', '#23140e', 2);
+
+  // Wooden coastal cargo crates stacked on left corner of pier
+  drawBevelPanel(ctx, 38, 454, 24, 24, '#b87a44', '#23140e', 2);
+  drawPixelLine(ctx, 41, 457, 59, 475, '#784828', 2);
+  drawPixelLine(ctx, 59, 457, 41, 475, '#784828', 2);
+  drawBevelPanel(ctx, 44, 438, 18, 17, '#c98e54', '#23140e', 2);
+  rect(ctx, 48, 445, 10, 3, '#784828');
+
+  // Coiled mooring rope & iron cleat tying the sloop to the dock
+  drawPixelQuadCurve(ctx, 132, 450, 154, 470, 160, 464, '#d6b478', 3, 12);
+  fillPixelEllipse(ctx, 160, 486, 8, 4, '#8c6239');
+  fillPixelEllipse(ctx, 160, 485, 6, 3, '#e6c590');
+  fillPixelEllipse(ctx, 160, 485, 2, 1, '#5c3419');
+
+  // Crisp pixel red-and-white striped lifebuoy hung on front piling!
+  const lbX = 176;
+  const lbY = 500;
+  drawPixelEllipseRing(ctx, lbX, lbY, 12, 12, 5, '#23140e');
+  drawPixelEllipseRing(ctx, lbX, lbY, 11, 11, 4, '#ef4444');
+  // 4 crisp white lifebuoy quadrants
+  rect(ctx, lbX - 3, lbY - 11, 6, 4, '#ffffff');
+  rect(ctx, lbX - 3, lbY + 7, 6, 4, '#ffffff');
+  rect(ctx, lbX - 11, lbY - 3, 4, 6, '#ffffff');
+  rect(ctx, lbX + 7, lbY - 3, 4, 6, '#ffffff');
+
+  // Warm brass harbor lantern post welcoming island travelers
+  drawBevelPanel(ctx, 206, 408, 7, 74, '#6b3e1f', '#23140e', 2);
+  drawBevelPanel(ctx, 192, 412, 26, 6, '#854d0e', '#23140e', 2);
+  const lSway = Math.round(Math.sin(t * 2.5) * 2);
+  rect(ctx, 197, 418, 2, 6, '#23140e');
+  drawBevelPanel(ctx, 190 + lSway, 424, 16, 18, '#facc15', '#23140e', 2);
+  rect(ctx, 194 + lSway, 428, 8, 10, '#fef9c3');
+  rect(ctx, 196 + lSway, 430, 4, 6, '#ffffff');
+  // Lantern copper cap
+  rect(ctx, 188 + lSway, 421, 20, 4, '#92400e');
+  drawPixelGlow(
+    ctx,
+    198 + lSway,
+    433,
+    skyMode === 'night' ? 48 : 26,
+    '#fde047',
+    skyMode === 'night' ? 0.44 : 0.22,
+    4
   );
 
   if (hovered) {
-    drawLayeredHalo(ctx, 62, 214, 48, '56, 189, 248', 0.24, 3);
+    drawPixelGlow(ctx, 124, 430, 96, '#38bdf8', 0.24, 3);
   }
 }
 
-/** Landmark #2: 🥥 彩羽椰汁吧 (Thatched Bamboo Tiki Bar + Exclusive Parrot NPC 「彩羽」!) */
-function drawCoconutTikiBar(
+/** Landmark #2: 🥥 彩羽椰汁吧 (Layered Thatched Bamboo Tiki Bar + 72×96 Parrot 「彩羽」!) */
+function drawCoconutTikiBarHiRes(
   ctx: CanvasRenderingContext2D,
   t: number,
   skyMode: SkyMode,
   hovered: boolean
-) {
-  const bx = 132;
-  const by = 180;
+): void {
+  const bx = 262;
+  const by = 358;
 
-  // Bamboo structural posts & warm glowing tiki bar back wall
-  drawBevelBox(ctx, bx + 4, by + 18, 84, 54, '#713f12', '#a16207', '#422006', '#1c1006');
-  // Warm interior bamboo slat wall
-  drawBevelBox(
-    ctx,
-    bx + 10,
-    by + 24,
-    72,
-    28,
-    skyMode === 'night' ? '#fef08a' : '#fde68a',
-    '#fffbeb',
-    '#f59e0b',
-    '#422006'
-  );
-  for (let gx = bx + 18; gx < bx + 80; gx += 8) {
-    fillR(ctx, gx, by + 25, 1, 26, 'rgba(146, 64, 14, 0.24)');
-  }
-  // Tropical drink bottles & colorful shells on back shelf
-  fillR(ctx, bx + 14, by + 31, 64, 2, '#92400e');
-  const bottleCols = ['#38bdf8', '#f472b6', '#4ade80', '#fb923c', '#facc15'];
-  for (let i = 0; i < 5; i++) {
-    fillR(ctx, bx + 16 + i * 12, by + 25, 4, 6, bottleCols[i]);
-    fillR(ctx, bx + 17 + i * 12, by + 23.5, 2, 2, '#fffbeb');
+  // Cast warm sand shadow beneath tiki bar
+  ctx.save();
+  ctx.globalAlpha = 0.26;
+  fillPixelEllipse(ctx, bx + 92, by + 150, 96, 14, '#1e120a');
+  ctx.restore();
+
+  // Outer bamboo frame & cozy sunlit interior wall
+  drawBevelPanel(ctx, bx + 8, by + 34, 168, 112, '#6b3e1f', '#21130d', 2);
+
+  // Warm illuminated interior bamboo slat backdrop
+  const wallCol = skyMode === 'night' ? '#fef08a' : '#fde68a';
+  drawBevelPanel(ctx, bx + 18, by + 44, 148, 60, wallCol, '#422006', 2);
+  for (let gx = bx + 30; gx < bx + 162; gx += 12) {
+    rect(ctx, gx, by + 46, 2, 56, 'rgba(146, 64, 14, 0.22)');
   }
 
-  drawLayeredHalo(
+  // Wooden back bar shelf holding bottles, pineapples & coconuts!
+  drawBevelPanel(ctx, bx + 24, by + 62, 136, 6, '#92400e', '#23140e', 1);
+  const bottleCols = ['#38bdf8', '#f472b6', '#4ade80', '#fb923c', '#facc15', '#a78bfa'];
+  for (let i = 0; i < bottleCols.length; i++) {
+    const btx = bx + 30 + i * 21;
+    // Glass bottle with cork & white highlight
+    rect(ctx, btx, by + 48, 9, 14, '#23140e');
+    rect(ctx, btx + 1, by + 50, 7, 11, bottleCols[i]!);
+    rect(ctx, btx + 2, by + 51, 2, 8, '#ffffff');
+    rect(ctx, btx + 2, by + 45, 5, 4, '#23140e');
+    rect(ctx, btx + 3, by + 46, 3, 2, '#d6a77a');
+  }
+
+  // Warm interior tiki lamp glow
+  drawPixelGlow(
     ctx,
-    bx + 46,
-    by + 40,
-    skyMode === 'night' ? 42 : 22,
-    '251, 191, 36',
+    bx + 92,
+    by + 80,
+    skyMode === 'night' ? 84 : 44,
+    '#fbbf24',
     skyMode === 'night' ? 0.36 : 0.16,
     4
   );
 
-  // === EXCLUSIVE NPC #1: 热带鹦鹉调饮师「彩羽」 (🦜) SHAKING CHILLED COCONUT JUICE! ===
-  drawNPC_ParrotBartender(ctx, bx + 46, by + 51, t);
+  // === EXCLUSIVE NPC #1: 72×96 KOI-DENSITY PARROT BARTENDER 「彩羽」 (🦜) ===
+  // Rendered at exact 1:1 native 1280×720 pixel crispness behind the bamboo bar counter!
+  drawNPC_ParrotBartenderHiRes(ctx, bx + 92, by + 114, t);
 
-  // Woven Bamboo Bar Counter Front + Fresh Coconuts with Striped Straws!
-  drawBevelBox(ctx, bx + 4, by + 50, 84, 22, '#a16207', '#eab308', '#713f12', '#291508');
-  // Crisp vertical bamboo stalks texture across counter front
-  for (let sx = bx + 8; sx < bx + 84; sx += 6) {
-    fillR(ctx, sx, by + 52, 4, 18, '#ca8a04');
-    fillR(ctx, sx + 1, by + 52, 1.5, 18, '#fde047');
-    fillR(ctx, sx, by + 60, 4, 1, '#713f12'); // bamboo node ring
+  // Thick structural corner bamboo wall poles with hemp twine lashings
+  for (const poleX of [bx + 8, bx + 164]) {
+    drawBevelPanel(ctx, poleX, by + 34, 12, 112, '#ca8a04', '#23140e', 2);
+    rect(ctx, poleX + 3, by + 36, 3, 108, '#fde047');
+    for (let ny = by + 50; ny < by + 140; ny += 24) {
+      rect(ctx, poleX, ny, 12, 3, '#713f12');
+      rect(ctx, poleX + 1, ny + 3, 10, 2, '#fef08a');
+    }
+    // Crossed hemp lashings near eaves
+    drawPixelLine(ctx, poleX - 2, by + 40, poleX + 13, by + 50, '#d6b478', 2);
+    drawPixelLine(ctx, poleX + 13, by + 40, poleX - 2, by + 50, '#d6b478', 2);
   }
-  // Bamboo counter top rail
-  drawBevelBox(ctx, bx + 2, by + 47, 88, 5, '#b45309', '#f59e0b', '#78350f', '#291508');
 
-  // Fresh green & brown coconuts with striped umbrellas & pineapple on the counter!
+  // === WOVEN BAMBOO BAR COUNTER FRONT ===
+  drawBevelPanel(ctx, bx + 8, by + 100, 168, 46, '#854d0e', '#23140e', 2);
+  // Individual vertical bamboo culms with node rings & specular highlights
+  for (let sx = bx + 14; sx < bx + 168; sx += 10) {
+    rect(ctx, sx, by + 104, 8, 38, '#a16207');
+    rect(ctx, sx + 1, by + 104, 4, 38, '#eab308');
+    rect(ctx, sx + 2, by + 104, 2, 38, '#fef08a');
+    rect(ctx, sx, by + 122, 8, 2, '#713f12'); // node ring
+    rect(ctx, sx + 8, by + 104, 2, 38, '#422006');
+  }
+  // Horizontal woven hemp twine straps across bamboo counter
+  rect(ctx, bx + 10, by + 112, 164, 4, '#d6b478');
+  rect(ctx, bx + 10, by + 115, 164, 2, '#784828');
+  rect(ctx, bx + 10, by + 132, 164, 4, '#d6b478');
+  rect(ctx, bx + 10, by + 135, 164, 2, '#784828');
+
+  // Polished tropical hardwood bar counter top
+  drawBevelPanel(ctx, bx + 2, by + 94, 180, 10, '#b45309', '#23140e', 2);
+  rect(ctx, bx + 6, by + 96, 172, 2, '#fbbf24');
+
+  // Fresh green & brown coconuts with striped straws, paper umbrella & golden pineapple!
   // Green coconut #1
-  fillR(ctx, bx + 12, by + 41, 7, 7, '#16a34a');
-  fillR(ctx, bx + 13.5, by + 42, 3, 2, '#86efac');
-  fillR(ctx, bx + 16, by + 37, 1.4, 5, '#fb7185'); // pink straw
-  // Ripe coconut #2
-  fillR(ctx, bx + 24, by + 42, 6.5, 6, '#713f12');
-  fillR(ctx, bx + 25, by + 42.5, 2.5, 2, '#a16207');
-  fillR(ctx, bx + 28, by + 38, 1.4, 5, '#38bdf8'); // turquoise straw
-  // Tropical golden pineapple on right of bar
-  fillR(ctx, bx + 68, by + 40, 7, 8, '#eab308');
-  fillR(ctx, bx + 69.5, by + 42, 4, 4, '#ca8a04');
-  fillR(ctx, bx + 69, by + 36, 5, 4, '#22c55e');
+  fillPixelEllipse(ctx, bx + 32, by + 88, 9, 8, '#23140e');
+  fillPixelEllipse(ctx, bx + 32, by + 88, 7, 6, '#15803d');
+  fillPixelEllipse(ctx, bx + 30, by + 86, 4, 3, '#4ade80');
+  drawPixelLine(ctx, bx + 34, by + 84, bx + 39, by + 74, '#fb7185', 2);
+  px(ctx, bx + 36, by + 79, '#ffffff');
+  // Brown coconut #2 with mini cocktail umbrella
+  fillPixelEllipse(ctx, bx + 54, by + 89, 8, 7, '#23140e');
+  fillPixelEllipse(ctx, bx + 54, by + 89, 6, 5, '#713f12');
+  fillPixelEllipse(ctx, bx + 52, by + 87, 3, 2, '#ca8a04');
+  drawPixelLine(ctx, bx + 56, by + 85, bx + 60, by + 75, '#38bdf8', 2);
+  fillPixelPolygon(
+    ctx,
+    [
+      [bx + 54, by + 75],
+      [bx + 67, by + 77],
+      [bx + 61, by + 70],
+    ],
+    '#f472b6'
+  );
+  // Golden tropical pineapple on right of bar
+  fillPixelEllipse(ctx, bx + 144, by + 86, 9, 10, '#23140e');
+  fillPixelEllipse(ctx, bx + 144, by + 86, 7, 8, '#eab308');
+  rect(ctx, bx + 141, by + 83, 2, 2, '#ca8a04');
+  rect(ctx, bx + 145, by + 87, 2, 2, '#ca8a04');
+  rect(ctx, bx + 140, by + 81, 3, 3, '#fef08a');
+  // Spiky green pineapple crown
+  drawPixelLine(ctx, bx + 144, by + 77, bx + 138, by + 69, '#16a34a', 2);
+  drawPixelLine(ctx, bx + 144, by + 77, bx + 144, by + 66, '#22c55e', 2);
+  drawPixelLine(ctx, bx + 144, by + 77, bx + 150, by + 69, '#16a34a', 2);
 
-  // Lush Thatched Palm-Frond Tiki Roof with scalloped straw fringe!
-  ctx.fillStyle = '#713f12';
-  ctx.beginPath();
-  ctx.moveTo(bx - 12, by + 20);
-  ctx.quadraticCurveTo(bx + 18, by + 2, bx + 46, by - 10);
-  ctx.quadraticCurveTo(bx + 74, by + 2, bx + 104, by + 20);
-  ctx.closePath();
-  ctx.fill();
+  // === LAYERED WOVEN GOLDEN PALM-THATCH ROOF WITH OVERHANGING STRAW FRINGE ===
+  // Crossed bamboo apex rafters poking above thatch peak
+  drawPixelLine(ctx, bx + 78, by - 26, bx + 106, by - 4, '#78350f', 4);
+  drawPixelLine(ctx, bx + 106, by - 26, bx + 78, by - 4, '#78350f', 4);
 
-  ctx.fillStyle = '#ca8a04';
-  ctx.beginPath();
-  ctx.moveTo(bx - 8, by + 18);
-  ctx.quadraticCurveTo(bx + 18, by + 4, bx + 46, by - 6);
-  ctx.quadraticCurveTo(bx + 74, by + 4, bx + 100, by + 18);
-  ctx.closePath();
-  ctx.fill();
-
-  // Golden thatch straw streaks & scalloped roof edge
-  for (let tx = bx - 6; tx < bx + 98; tx += 7) {
-    fillR(ctx, tx, by + 15, 5, 5, tx % 14 === 0 ? '#eab308' : '#a16207');
-    fillR(ctx, tx + 1, by + 16, 2, 3, '#fef08a');
-  }
-  // Wooden surfboard-style tiki sign on roof peak decorated with hibiscus!
-  drawBevelBox(ctx, bx + 28, by + 2, 36, 10, '#0f766e', '#2dd4bf', '#115e59', '#134e4a');
-  fillR(ctx, bx + 33, by + 5.5, 26, 3, '#fef08a');
-  fillR(ctx, bx + 25, by + 4, 4, 4, '#f472b6'); // pink hibiscus accent
-  fillR(ctx, bx + 63, by + 4, 4, 4, '#fb923c'); // coral hibiscus accent
-
-  // Hanging colorful tropical lanterns strung under the thatched eaves!
-  const lanternColors: readonly [string, string, string][] = [
-    ['#f43f5e', '#fecdd3', '244, 63, 94'],
-    ['#06b6d4', '#cffafe', '6, 182, 212'],
-    ['#f59e0b', '#fef08a', '245, 158, 11'],
-    ['#ec4899', '#fbcfe8', '236, 72, 153'],
-    ['#10b981', '#a7f3d0', '16, 185, 129'],
+  // 4 layered overlapping golden thatch courses (crisp pixel roof silhouette!)
+  const roofTiers: readonly { y: number; halfW: number; h: number }[] = [
+    { y: by - 16, halfW: 38, h: 14 },
+    { y: by - 4, halfW: 66, h: 16 },
+    { y: by + 10, halfW: 92, h: 16 },
+    { y: by + 24, halfW: 112, h: 18 },
   ];
-  for (let i = 0; i < lanternColors.length; i++) {
-    const [baseC, coreC, rgb] = lanternColors[i];
-    const lx = bx + 4 + i * 21;
-    const sw = Math.sin(t * 2.8 + i * 1.1) * 1.4;
-    fillR(ctx, lx, by + 19, 1, 5, '#291508');
-    drawBevelBox(ctx, lx - 3 + sw, by + 23, 6, 7, baseC, coreC, '#291508', '#1c1006');
-    fillR(ctx, lx - 1.2 + sw, by + 25, 2.5, 3, '#ffffff');
-    drawLayeredHalo(
+  const rCenterX = bx + 92;
+
+  for (let ti = 0; ti < roofTiers.length; ti++) {
+    const tier = roofTiers[ti]!;
+    const lx = rCenterX - tier.halfW;
+    const w = tier.halfW * 2;
+    // Crisp dark eaves shadow lip
+    rect(ctx, lx - 2, tier.y - 2, w + 4, tier.h + 4, '#291508');
+    // Individual vertical golden straw thatch tufts across the course!
+    for (let tx = lx; tx < lx + w; tx += 8) {
+      const tw = Math.min(7, lx + w - tx);
+      const hVal = hash2d(tx, ti * 13 + 7);
+      const base = hVal > 0.65 ? '#eab308' : hVal > 0.3 ? '#ca8a04' : '#a16207';
+      const hi = shadeHex(base, 0.28);
+      const sh = shadeHex(base, -0.32);
+      const overhang = (Math.floor(tx / 8) + ti) % 2 === 0 ? 4 : 1;
+
+      rect(ctx, tx, tier.y, tw, tier.h + overhang, base);
+      rect(ctx, tx + 1, tier.y, Math.max(2, tw - 3), 4, hi);
+      rect(ctx, tx + 2, tier.y + 4, 2, tier.h - 4, '#fef08a');
+      rect(ctx, tx + tw - 1, tier.y, 2, tier.h + overhang, sh);
+      // Scalloped fringe bottom shadow tip
+      rect(ctx, tx, tier.y + tier.h + overhang, tw, 2, '#422006');
+    }
+  }
+
+  // Carved Surfboard-Style Tiki Sign on Roof Front + Hibiscus Accents!
+  drawBevelPanel(ctx, bx + 52, by + 4, 80, 22, '#0f766e', '#134e4a', 2);
+  rect(ctx, bx + 58, by + 10, 68, 10, '#115e59');
+  // Pixel carved emblem lettering & wave motifs
+  rect(ctx, bx + 64, by + 13, 14, 4, '#fef08a');
+  rect(ctx, bx + 84, by + 13, 18, 4, '#fde047');
+  rect(ctx, bx + 108, by + 13, 12, 4, '#fef08a');
+  drawPixelHibiscusHiRes(ctx, bx + 50, by + 14, '#f472b6', '#fbcfe8', 1);
+  drawPixelHibiscusHiRes(ctx, bx + 134, by + 14, '#fb923c', '#fed7aa', 1);
+
+  // Warm Glowing Colorful Tropical Fairy Bulbs strung under the thatched eaves!
+  const fairyBulbs: readonly [string, string][] = [
+    ['#f43f5e', '#fecdd3'],
+    ['#06b6d4', '#cffafe'],
+    ['#f59e0b', '#fef08a'],
+    ['#ec4899', '#fbcfe8'],
+    ['#10b981', '#a7f3d0'],
+    ['#fb923c', '#ffedd5'],
+  ];
+  drawPixelQuadCurve(ctx, bx - 10, by + 42, bx + 92, by + 50, bx + 194, by + 42, '#291508', 2, 18);
+  for (let i = 0; i < fairyBulbs.length; i++) {
+    const [baseC, coreC] = fairyBulbs[i]!;
+    const lx = bx + 6 + i * 34;
+    const sw = Math.round(Math.sin(t * 2.8 + i * 1.1) * 2.5);
+    rect(ctx, lx, by + 43, 2, 7, '#291508');
+    drawBevelPanel(ctx, lx - 5 + sw, by + 49, 12, 13, baseC, '#21130d', 2);
+    rect(ctx, lx - 2 + sw, by + 52, 6, 6, coreC);
+    rect(ctx, lx - 1 + sw, by + 53, 3, 3, '#ffffff');
+    drawPixelGlow(
       ctx,
-      lx + sw,
-      by + 26.5,
-      skyMode === 'night' ? 16 : 9,
-      rgb,
-      skyMode === 'night' ? 0.36 : 0.18,
-      2
+      lx + 1 + sw,
+      by + 55,
+      skyMode === 'night' ? 32 : 18,
+      baseC,
+      skyMode === 'night' ? 0.42 : 0.22,
+      3
     );
   }
 
-  // Side bamboo cocktail table with chilled coconut drink (x: 226, y: 248)
-  drawBevelBox(ctx, 224, 248, 12, 14, '#854d0e', '#ca8a04', '#422006', '#291508');
-  drawBevelBox(ctx, 221, 245, 18, 4, '#a16207', '#eab308', '#713f12', '#291508');
-  fillR(ctx, 226, 239, 5.5, 6, '#16a34a'); // chilled coconut
-  fillR(ctx, 229, 236, 1.2, 4, '#f472b6'); // straw
+  // Side woven bamboo cocktail table with chilled coconut drink (world x: 226, y: 248 → hiRes x: 452, y: 496)
+  drawBevelPanel(ctx, 446, 496, 26, 28, '#854d0e', '#23140e', 2);
+  rect(ctx, 452, 498, 4, 24, '#ca8a04');
+  rect(ctx, 462, 498, 4, 24, '#ca8a04');
+  drawBevelPanel(ctx, 440, 488, 38, 10, '#a16207', '#23140e', 2);
+  rect(ctx, 444, 490, 30, 2, '#fde047');
+  // Chilled coconut on side table
+  fillPixelEllipse(ctx, 459, 482, 7, 6, '#23140e');
+  fillPixelEllipse(ctx, 459, 482, 5, 5, '#16a34a');
+  rect(ctx, 456, 479, 3, 2, '#86efac');
+  drawPixelLine(ctx, 461, 478, 465, 470, '#f472b6', 2);
 
   if (hovered) {
-    drawLayeredHalo(ctx, bx + 46, by + 34, 50, '251, 146, 60', 0.24, 3);
+    drawPixelGlow(ctx, bx + 92, by + 72, 104, '#fb923c', 0.24, 3);
   }
 }
 
-/** Landmark #4: 🦪 巨型珍珠贝壳拱门 (Iridescent Pink-Pearl Giant Clam Shrine Arch) */
-function drawPearlClamArch(
+/** Landmark #4: 🦪 巨型珍珠贝壳拱门 (Sculpted Coral Plinth, Ribbed Rose-Pearl Clam Arch & Floating Starlight Pearl) */
+function drawPearlClamArchHiRes(
   ctx: CanvasRenderingContext2D,
   t: number,
   skyMode: SkyMode,
   hovered: boolean,
   pearlGlowElapsedSec: number | null
-) {
-  const cx = 384;
-  const baseY = 256;
+): void {
+  const cx = 768;
+  const baseY = 512;
   const isBursting =
     pearlGlowElapsedSec !== null && pearlGlowElapsedSec >= 0 && pearlGlowElapsedSec < 2.2;
   const burstBoost = isBursting ? 1 - (pearlGlowElapsedSec ?? 0) / 2.2 : 0;
-
-  // Coral-limestone shrine base steps
-  drawBevelBox(ctx, cx - 34, baseY - 6, 68, 7, '#e2e8f0', '#ffffff', '#94a3b8', '#475569');
-  drawBevelBox(ctx, cx - 28, baseY - 12, 56, 6, '#fbcfe8', '#fff1f2', '#f472b6', '#831843');
-
-  // Iridescent pink-lavender outer clam arch ring!
   const pulse = 0.88 + 0.12 * Math.sin(t * 2.8);
-  drawLayeredHalo(
+
+  // Soft ground shadow under coral plinth
+  ctx.save();
+  ctx.globalAlpha = 0.25;
+  fillPixelEllipse(ctx, cx, baseY + 4, 78, 12, '#1e120a');
+  ctx.restore();
+
+  // Radiant rose-pearl ambient aura
+  drawPixelGlow(
     ctx,
     cx,
-    baseY - 46,
-    (isBursting ? 54 : skyMode === 'night' ? 42 : 28) * pulse,
-    '244, 114, 182',
-    (isBursting ? 0.44 : skyMode === 'night' ? 0.34 : 0.18) + burstBoost * 0.18,
-    4
+    baseY - 92,
+    (isBursting ? 116 : skyMode === 'night' ? 88 : 58) * pulse,
+    '#f472b6',
+    (isBursting ? 0.44 : skyMode === 'night' ? 0.34 : 0.18) + burstBoost * 0.2,
+    5
   );
 
-  // Scalloped giant fluted pearl shell arch ribs (fanning 7 scalloped lobes!)
-  const lobes = 7;
+  // Sculpted coral-reef limestone & rose-marble plinth steps
+  drawBevelPanel(ctx, cx - 70, baseY - 12, 140, 14, '#cbd5e1', '#334155', 2);
+  rect(ctx, cx - 64, baseY - 10, 128, 3, '#ffffff');
+  drawBevelPanel(ctx, cx - 58, baseY - 24, 116, 13, '#fbcfe8', '#500724', 2);
+  rect(ctx, cx - 52, baseY - 22, 104, 3, '#fff1f2');
+
+  // Sculpted Ribbed Rose-Pearl Giant Clam Arch Segments (9 fluted mother-of-pearl lobes!)
+  const lobes = 9;
   for (let i = 0; i < lobes; i++) {
     const ang = Math.PI + (i / (lobes - 1)) * Math.PI;
-    const lx = cx + Math.cos(ang) * 32;
-    const ly = baseY - 42 + Math.sin(ang) * 38;
-    // Outer pink-coral shell rim
-    ctx.fillStyle = '#9d174d';
-    ctx.beginPath();
-    ctx.arc(lx, ly, 12.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = i % 2 === 0 ? '#f9a8d4' : '#fbcfe8';
-    ctx.beginPath();
-    ctx.arc(lx, ly, 10.8, 0, Math.PI * 2);
-    ctx.fill();
-    // Iridescent cyan-lavender mother-of-pearl inner sheen!
-    ctx.fillStyle = i % 2 === 0 ? '#e0f2fe' : '#fef3c7';
-    ctx.beginPath();
-    ctx.arc(lx, ly + 1.5, 6.2, 0, Math.PI * 2);
-    ctx.fill();
+    const lx = Math.round(cx + Math.cos(ang) * 64);
+    const ly = Math.round(baseY - 82 + Math.sin(ang) * 76);
+
+    // Outer crisp dark rose outline
+    fillPixelEllipse(ctx, lx, ly, 22, 22, '#500724');
+    // Deep scalloped clam ridge
+    fillPixelEllipse(ctx, lx, ly, 19, 19, i % 2 === 0 ? '#ec4899' : '#db2777');
+    // Blush rose-pearl shell face
+    fillPixelEllipse(ctx, lx - 1, ly - 1, 16, 16, i % 2 === 0 ? '#f9a8d4' : '#fbcfe8');
+    // Iridescent mother-of-pearl inner nacre shimmer (aqua / gold / lavender)
+    fillPixelEllipse(
+      ctx,
+      lx + 2,
+      ly + 2,
+      10,
+      10,
+      i % 3 === 0 ? '#cffafe' : i % 3 === 1 ? '#fef3c7' : '#f3e8ff'
+    );
+    // Crisp specular ridge highlight
+    rect(ctx, lx - 6, ly - 7, 5, 3, '#ffffff');
+    // Radial clam flute rib lines pointing toward arch center
+    const rx1 = Math.round(cx + Math.cos(ang) * 44);
+    const ry1 = Math.round(baseY - 82 + Math.sin(ang) * 52);
+    drawPixelLine(ctx, lx, ly, rx1, ry1, '#be185d', 2);
   }
 
-  // Carved coral pillars framing the open pearlescent archway
-  drawBevelBox(ctx, cx - 32, baseY - 46, 10, 36, '#f472b6', '#fbcfe8', '#be185d', '#500724');
-  drawBevelBox(ctx, cx + 22, baseY - 46, 10, 36, '#f472b6', '#fbcfe8', '#be185d', '#500724');
-  // Small glowing sea-coral branches sprouting from pillar bases
-  fillR(ctx, cx - 38, baseY - 18, 6, 12, '#fb7185');
-  fillR(ctx, cx - 40, baseY - 22, 3, 6, '#fda4af');
-  fillR(ctx, cx + 32, baseY - 18, 6, 12, '#38bdf8');
-  fillR(ctx, cx + 36, baseY - 22, 3, 6, '#bae6fd');
+  // Carved fluted coral shrine pillars framing the open pearlescent arch
+  for (const px0 of [cx - 66, cx + 44]) {
+    drawBevelPanel(ctx, px0, baseY - 90, 22, 70, '#f472b6', '#500724', 2);
+    // Vertical carved flutes
+    rect(ctx, px0 + 5, baseY - 86, 3, 62, '#fbcfe8');
+    rect(ctx, px0 + 11, baseY - 86, 2, 62, '#be185d');
+    rect(ctx, px0 + 15, baseY - 86, 3, 62, '#fdf2f8');
+    // Carved pillar capital & base ring
+    drawBevelPanel(ctx, px0 - 3, baseY - 94, 28, 8, '#fbcfe8', '#500724', 2);
+    drawBevelPanel(ctx, px0 - 3, baseY - 26, 28, 8, '#fbcfe8', '#500724', 2);
+  }
 
-  // Floating luminous Giant Starlight Pearl hovering inside the clam shrine arch!
-  const pearlY = baseY - 48 + Math.sin(t * 2.4) * 3.2;
-  drawLayeredHalo(
+  // Glowing sea-anemones & branching coral tufts sprouting around plinth!
+  const anSway = Math.round(Math.sin(t * 2.6) * 2);
+  // Left coral & pink anemone
+  drawPixelLine(ctx, cx - 72, baseY - 12, cx - 80 + anSway, baseY - 38, '#fb7185', 4);
+  drawPixelLine(ctx, cx - 76, baseY - 24, cx - 88 + anSway, baseY - 32, '#fda4af', 3);
+  drawPixelLine(ctx, cx - 72, baseY - 22, cx - 64 + anSway, baseY - 34, '#f43f5e', 3);
+  fillPixelEllipse(ctx, cx - 60, baseY - 14, 10, 6, '#ec4899');
+  rect(ctx, cx - 66 + anSway, baseY - 22, 3, 7, '#fbcfe8');
+  rect(ctx, cx - 60 + anSway, baseY - 24, 3, 9, '#fef08a');
+  rect(ctx, cx - 54 + anSway, baseY - 22, 3, 7, '#fbcfe8');
+  // Right turquoise coral & glowing aqua anemone
+  drawPixelLine(ctx, cx + 72, baseY - 12, cx + 80 - anSway, baseY - 38, '#06b6d4', 4);
+  drawPixelLine(ctx, cx + 76, baseY - 24, cx + 88 - anSway, baseY - 32, '#67e8f9', 3);
+  drawPixelLine(ctx, cx + 72, baseY - 22, cx + 64 - anSway, baseY - 34, '#0891b2', 3);
+  fillPixelEllipse(ctx, cx + 60, baseY - 14, 10, 6, '#0ea5e9');
+  rect(ctx, cx + 54 - anSway, baseY - 22, 3, 7, '#a5f3fc');
+  rect(ctx, cx + 60 - anSway, baseY - 24, 3, 9, '#fef08a');
+  rect(ctx, cx + 66 - anSway, baseY - 22, 3, 7, '#a5f3fc');
+
+  // === FLOATING LUMINOUS STARLIGHT PEARL HOVERING AT CENTER ===
+  const pearlY = Math.round(baseY - 96 + Math.sin(t * 2.4) * 6.5);
+  drawPixelGlow(
     ctx,
     cx,
     pearlY,
-    (isBursting ? 28 : 18) * pulse,
-    '254, 240, 138',
-    (isBursting ? 0.56 : 0.36) + burstBoost * 0.2,
+    (isBursting ? 62 : 38) * pulse,
+    '#fef08a',
+    (isBursting ? 0.56 : 0.36) + burstBoost * 0.22,
     4
   );
-  // Pearl outline + iridescent gradient spheres
-  ctx.fillStyle = '#9d174d';
-  ctx.beginPath();
-  ctx.arc(cx, pearlY, 10.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#fdf2f8';
-  ctx.beginPath();
-  ctx.arc(cx, pearlY, 9.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#cffafe';
-  ctx.beginPath();
-  ctx.arc(cx + 1.8, pearlY + 2, 5.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(cx - 3, pearlY - 3, 3.2, 0, Math.PI * 2);
-  ctx.fill();
 
-  // Orbiting golden & cyan pearl dust sparkles around the shrine arch!
-  const dustCount = isBursting ? 12 : 6;
+  // Expanding prism resonance ring when awakened
+  if (isBursting) {
+    const ringR = Math.round(24 + (1 - burstBoost) * 62);
+    drawPixelEllipseRing(
+      ctx,
+      cx,
+      pearlY,
+      ringR,
+      ringR,
+      3,
+      `rgba(254, 240, 138, ${(burstBoost * 0.85).toFixed(2)})`
+    );
+  }
+
+  // 5-tone iridescent pixel pearl sphere
+  fillPixelEllipse(ctx, cx, pearlY, 21, 21, '#831843');
+  fillPixelEllipse(ctx, cx, pearlY, 18, 18, '#f9a8d4');
+  fillPixelEllipse(ctx, cx - 1, pearlY - 1, 16, 16, '#fdf2f8');
+  fillPixelEllipse(ctx, cx + 4, pearlY + 5, 10, 9, '#cffafe'); // aqua bottom reflection
+  fillPixelEllipse(ctx, cx - 5, pearlY - 5, 8, 7, '#ffffff'); // crisp nacre highlight
+  rect(ctx, cx - 9, pearlY - 9, 4, 4, '#ffffff');
+
+  // Orbiting golden & cyan prism sparkles around the starlight pearl!
+  const dustCount = isBursting ? 14 : 7;
   for (let d = 0; d < dustCount; d++) {
     const a = t * (isBursting ? 2.6 : 1.15) + (d / dustCount) * Math.PI * 2;
-    const rad = isBursting ? 20 + burstBoost * 18 : 18 + (d % 2) * 8;
+    const rad = isBursting ? 42 + burstBoost * 34 : 36 + (d % 2) * 16;
     const dx = cx + Math.cos(a) * rad;
     const dy = pearlY + Math.sin(a) * (rad * 0.72);
-    const col = d % 2 === 0 ? '#fde047' : '#67e8f9';
-    drawPixelSparkle(ctx, dx, dy, isBursting ? 2.4 : 1.6, col);
+    const col = d % 3 === 0 ? '#fde047' : d % 3 === 1 ? '#67e8f9' : '#f9a8d4';
+    drawPixelSparkleHiRes(ctx, dx, dy, isBursting ? 5 : 3.5, col);
   }
 
   if (hovered) {
-    drawLayeredHalo(ctx, cx, baseY - 42, 46, '244, 114, 182', 0.26, 3);
+    drawPixelGlow(ctx, cx, baseY - 84, 96, '#f472b6', 0.26, 3);
   }
 }
 
-/** Landmark #5: ⛵ 星潮幽灵帆船栈桥 (Weathered Moonlit Clipper Ship with Spectral Cyan Sails!) */
-function drawGhostShipPier(
+/** Landmark #5: ⛵ 星潮幽灵帆船栈桥 (Barnacle Pier & Detailed Starlight Ghost Clipper!) */
+function drawGhostShipPierHiRes(
   ctx: CanvasRenderingContext2D,
   t: number,
   skyMode: SkyMode,
   hovered: boolean
-) {
-  const shipBob = Math.sin(t * 1.75) * 2.4;
-  const sx = 574;
-  const sy = 210 + shipBob;
+): void {
+  const shipBob = Math.round(Math.sin(t * 1.75) * 4.8);
+  const sx = 1148;
+  const sy = 420 + shipBob;
 
-  // Ethereal cyan sea mist & moonlit aura swirling around the moored spectral clipper!
-  drawLayeredHalo(
+  // Ethereal cyan sea-mist halo swirling behind the starlight clipper
+  drawPixelGlow(
     ctx,
-    sx - 6,
-    178,
-    skyMode === 'night' ? 68 : 48,
-    '34, 211, 238',
-    (skyMode === 'night' ? 0.34 : 0.2) + 0.06 * Math.sin(t * 2.4),
-    4
+    sx - 12,
+    352,
+    skyMode === 'night' ? 142 : 98,
+    '#22d3ee',
+    (skyMode === 'night' ? 0.36 : 0.22) + 0.06 * Math.sin(t * 2.4),
+    5
   );
 
-  // Spectral reflection shimmering across the dark turquoise water beneath the hull
-  for (let ry = 224; ry < 248; ry += 4) {
-    const wShift = Math.sin(t * 2.4 + ry * 0.3) * 4;
-    fillR(
+  // Shimmering cyan water reflections below the hull
+  for (let ry = 446; ry < 496; ry += 7) {
+    const wShift = Math.round(Math.sin(t * 2.4 + ry * 0.16) * 8);
+    rect(
       ctx,
-      sx - 44 + wShift,
+      sx - 92 + wShift,
       ry,
-      78,
-      2,
-      skyMode === 'night' ? 'rgba(34, 211, 238, 0.26)' : 'rgba(56, 189, 248, 0.2)'
+      160,
+      3,
+      skyMode === 'night' ? 'rgba(34, 211, 238, 0.28)' : 'rgba(56, 189, 248, 0.22)'
     );
   }
 
-  // === WEATHERED MOONLIT CLIPPER SHIP HULL ===
-  // Bowsprit jutting forward-left with glowing spectral bow lantern!
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(sx - 38, sy - 6);
-  ctx.lineTo(sx - 68, sy - 20);
-  ctx.stroke();
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(sx - 38, sy - 7);
-  ctx.lineTo(sx - 67, sy - 21);
-  ctx.stroke();
+  // === CARVED BOWSPRIT & HANGING GLOWING SPECTRAL BOW LANTERN ===
+  drawPixelLine(ctx, sx - 76, sy - 12, sx - 138, sy - 42, '#0f172a', 7);
+  drawPixelLine(ctx, sx - 76, sy - 13, sx - 136, sy - 43, '#475569', 4);
+  drawPixelLine(ctx, sx - 78, sy - 15, sx - 135, sy - 44, '#94a3b8', 2);
+  // Bowsprit bobstay rigging
+  drawPixelLine(ctx, sx - 130, sy - 39, sx - 74, sy + 8, '#334155', 2);
+  drawPixelLine(ctx, sx - 132, sy - 40, sx - 48, sy - 144, 'rgba(148, 163, 184, 0.55)', 2);
 
-  // Glowing spectral cyan-gold bow lantern hanging from the bowsprit!
-  const bowSway = Math.sin(t * 3.1) * 1.6;
-  const blx = sx - 65 + bowSway;
-  const bly = sy - 13;
-  fillR(ctx, sx - 65, sy - 19, 1, 6, '#94a3b8');
-  drawLayeredHalo(
+  // Hanging spectral bow lantern
+  const bowSway = Math.round(Math.sin(t * 3.1) * 3);
+  const blx = sx - 132 + bowSway;
+  const bly = sy - 26;
+  rect(ctx, sx - 132, sy - 40, 2, 14, '#94a3b8');
+  drawPixelGlow(
     ctx,
     blx,
-    bly + 3,
-    skyMode === 'night' ? 22 : 14,
-    '103, 232, 249',
+    bly + 8,
+    skyMode === 'night' ? 46 : 28,
+    '#67e8f9',
     skyMode === 'night' ? 0.52 : 0.32,
     4
   );
-  drawBevelBox(ctx, blx - 3, bly, 6, 7.5, '#22d3ee', '#ecfeff', '#0e7490', '#0f172a');
-  fillR(ctx, blx - 1.2, bly + 2, 2.5, 3.5, '#fef08a');
+  drawBevelPanel(ctx, blx - 6, bly, 12, 16, '#22d3ee', '#0f172a', 2);
+  rect(ctx, blx - 3, bly + 4, 6, 8, '#fef08a');
+  rect(ctx, blx - 1, bly + 6, 2, 4, '#ffffff');
 
-  // Weathered dark oak hull with stern cabin & gleaming cyan portholes
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.moveTo(sx - 44, sy - 10);
-  ctx.lineTo(sx + 48, sy - 18);
-  ctx.lineTo(sx + 54, sy + 10);
-  ctx.lineTo(sx - 32, sy + 14);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = '#334155';
-  ctx.beginPath();
-  ctx.moveTo(sx - 41, sy - 8);
-  ctx.lineTo(sx + 46, sy - 15);
-  ctx.lineTo(sx + 50, sy + 7);
-  ctx.lineTo(sx - 30, sy + 11);
-  ctx.closePath();
-  ctx.fill();
-
-  // Weathered wood plank trim & brass filigree strip along hull
-  fillR(ctx, sx - 36, sy - 4, 82, 2.5, '#475569');
-  fillR(ctx, sx - 33, sy + 2, 79, 2, '#94a3b8');
-  // Glowing cyan-gold stern cabin windows & portholes!
-  for (const px of [sx - 20, sx - 6, sx + 8]) {
-    fillR(ctx, px, sy - 1, 4.5, 4.5, '#0f172a');
-    fillR(ctx, px + 0.8, sy - 0.2, 3, 3, '#67e8f9');
-  }
-  // Raised stern captain's cabin with lantern-lit transom windows
-  drawBevelBox(ctx, sx + 22, sy - 26, 26, 14, '#1e293b', '#475569', '#0f172a', '#020617');
-  fillR(ctx, sx + 26, sy - 22, 6, 6, '#67e8f9');
-  fillR(ctx, sx + 36, sy - 22, 6, 6, '#fde047');
-  drawLayeredHalo(ctx, sx + 34, sy - 19, 14, '103, 232, 249', skyMode === 'night' ? 0.34 : 0.18, 3);
-
-  // === THREE TALL MASTS WITH GENTLY BILLOWING SPECTRAL CYAN SAILS! ===
+  // === THREE TALL MASTS, RIGGING RATLINES & BILLOWING STARLIGHT CYAN SAILS ===
   const masts = [
-    { mx: sx - 24, topY: sy - 74, w: 22, h: 48, phase: 0.4 },
-    { mx: sx + 2, topY: sy - 94, w: 30, h: 64, phase: 1.3 },
-    { mx: sx + 28, topY: sy - 76, w: 20, h: 44, phase: 2.2 },
+    { mx: sx - 48, topY: sy - 150, w: 46, h: 98, phase: 0.4 },
+    { mx: sx + 4, topY: sy - 190, w: 62, h: 130, phase: 1.3 },
+    { mx: sx + 56, topY: sy - 154, w: 42, h: 90, phase: 2.2 },
   ];
 
   for (const m of masts) {
-    // Tall timber mast & cross-yardarms
-    fillR(ctx, m.mx - 1.5, m.topY, 3, sy - m.topY - 8, '#1e293b');
-    fillR(ctx, m.mx - 0.5, m.topY, 1.2, sy - m.topY - 8, '#64748b');
-    fillR(ctx, m.mx - m.w * 0.55, m.topY + 10, m.w * 1.1, 2.5, '#334155');
-    fillR(ctx, m.mx - m.w * 0.45, m.topY + m.h * 0.56, m.w * 0.9, 2, '#334155');
-
-    // Gently billowing translucent spectral cyan sails!
-    const billow = 4.5 + Math.sin(t * 2.1 + m.phase) * 2.6;
-    const sailTop = m.topY + 12;
-    const sailBot = m.topY + m.h;
-
-    ctx.fillStyle =
-      skyMode === 'night'
-        ? 'rgba(34, 211, 238, 0.44)'
-        : skyMode === 'sunset'
-          ? 'rgba(103, 232, 249, 0.52)'
-          : 'rgba(165, 243, 252, 0.62)';
-    ctx.beginPath();
-    ctx.moveTo(m.mx - m.w * 0.48, sailTop);
-    ctx.lineTo(m.mx + m.w * 0.48, sailTop);
-    ctx.quadraticCurveTo(m.mx + m.w * 0.52 - billow, (sailTop + sailBot) / 2, m.mx + m.w * 0.44, sailBot);
-    ctx.lineTo(m.mx - m.w * 0.44, sailBot);
-    ctx.quadraticCurveTo(m.mx - m.w * 0.52 - billow, (sailTop + sailBot) / 2, m.mx - m.w * 0.48, sailTop);
-    ctx.closePath();
-    ctx.fill();
-
-    // Inner bright ghostly pearl-cyan sheen across billowing sail belly
-    ctx.fillStyle = 'rgba(236, 254, 255, 0.46)';
-    ctx.beginPath();
-    ctx.moveTo(m.mx - m.w * 0.25, sailTop + 4);
-    ctx.lineTo(m.mx + m.w * 0.22, sailTop + 4);
-    ctx.quadraticCurveTo(m.mx - billow * 0.8, (sailTop + sailBot) / 2, m.mx + m.w * 0.18, sailBot - 6);
-    ctx.lineTo(m.mx - m.w * 0.22, sailBot - 6);
-    ctx.closePath();
-    ctx.fill();
-
-    // Subtle spectral compass-star crest on the grand center mainsail!
-    if (m.w >= 28) {
-      drawPixelSparkle(ctx, m.mx - billow * 0.35, (sailTop + sailBot) / 2, 4.2, '#e0f2fe');
+    // Shroud & ratline ladder rigging descending to hull
+    drawPixelLine(ctx, m.mx, m.topY + 26, m.mx - 18, sy - 18, 'rgba(71, 85, 105, 0.7)', 2);
+    drawPixelLine(ctx, m.mx, m.topY + 26, m.mx + 18, sy - 18, 'rgba(71, 85, 105, 0.7)', 2);
+    for (let rly = m.topY + 46; rly < sy - 24; rly += 10) {
+      const frac = (rly - (m.topY + 26)) / Math.max(1, sy - 18 - (m.topY + 26));
+      const halfSpan = Math.round(frac * 16);
+      if (halfSpan > 2) {
+        rect(ctx, m.mx - halfSpan, rly, halfSpan * 2, 1, 'rgba(100, 116, 139, 0.6)');
+      }
     }
 
-    // Fluttering spectral pennant at mast top
-    const penWave = Math.sin(t * 4.2 + m.phase) * 1.5;
-    fillR(ctx, m.mx - 11, m.topY + 1 + penWave * 0.5, 11, 2.5, '#22d3ee');
-    fillR(ctx, m.mx - 14, m.topY + 2 + penWave, 4, 1.5, '#a5f3fc');
+    // Tall tapered timber mast + crow's nest + yardarms
+    drawBevelPanel(ctx, m.mx - 3, m.topY, 7, sy - m.topY - 14, '#334155', '#0f172a', 1);
+    rect(ctx, m.mx - 1, m.topY + 2, 2, sy - m.topY - 18, '#64748b');
+    // Crow's nest lookout basket
+    drawBevelPanel(ctx, m.mx - 9, m.topY + 14, 19, 8, '#475569', '#0f172a', 2);
+    // Upper & lower cross yardarms
+    drawBevelPanel(ctx, m.mx - m.w * 0.56, m.topY + 22, m.w * 1.12, 5, '#475569', '#0f172a', 1);
+    drawBevelPanel(
+      ctx,
+      m.mx - m.w * 0.48,
+      m.topY + m.h * 0.56,
+      m.w * 0.96,
+      5,
+      '#475569',
+      '#0f172a',
+      1
+    );
+
+    // Translucent billowing starlight cyan canvas sails (pixel-stepped polygon!)
+    const billow = Math.round(9 + Math.sin(t * 2.1 + m.phase) * 5.2);
+    const sailTop = m.topY + 26;
+    const sailBot = m.topY + m.h;
+    const sailMid = Math.round((sailTop + sailBot) / 2);
+
+    const sailBaseCol =
+      skyMode === 'night'
+        ? 'rgba(34, 211, 238, 0.48)'
+        : skyMode === 'sunset'
+          ? 'rgba(103, 232, 249, 0.56)'
+          : 'rgba(165, 243, 252, 0.66)';
+    const sailEdgeCol =
+      skyMode === 'night' ? 'rgba(8, 145, 178, 0.72)' : 'rgba(14, 116, 144, 0.58)';
+
+    const sailPts: [number, number][] = [
+      [m.mx - m.w * 0.48, sailTop],
+      [m.mx + m.w * 0.48, sailTop],
+      [m.mx + m.w * 0.52 - billow, sailMid],
+      [m.mx + m.w * 0.44, sailBot],
+      [m.mx - m.w * 0.44, sailBot],
+      [m.mx - m.w * 0.52 - billow, sailMid],
+    ];
+    fillPixelPolygon(ctx, sailPts, sailBaseCol);
+    // Crisp billowing sail border & vertical cloth stitch seams
+    drawPixelLine(ctx, m.mx - m.w * 0.48, sailTop, m.mx - m.w * 0.52 - billow, sailMid, sailEdgeCol, 2);
+    drawPixelLine(ctx, m.mx - m.w * 0.52 - billow, sailMid, m.mx - m.w * 0.44, sailBot, sailEdgeCol, 2);
+    drawPixelLine(ctx, m.mx + m.w * 0.48, sailTop, m.mx + m.w * 0.52 - billow, sailMid, sailEdgeCol, 2);
+    drawPixelLine(ctx, m.mx + m.w * 0.52 - billow, sailMid, m.mx + m.w * 0.44, sailBot, sailEdgeCol, 2);
+
+    // Bright pearl-cyan glowing sail belly sheen
+    const innerPts: [number, number][] = [
+      [m.mx - m.w * 0.24, sailTop + 8],
+      [m.mx + m.w * 0.22, sailTop + 8],
+      [m.mx + m.w * 0.14 - billow * 0.85, sailMid],
+      [m.mx + m.w * 0.16, sailBot - 10],
+      [m.mx - m.w * 0.2, sailBot - 10],
+      [m.mx - m.w * 0.28 - billow * 0.85, sailMid],
+    ];
+    fillPixelPolygon(ctx, innerPts, 'rgba(236, 254, 255, 0.48)');
+
+    // Compass-star crest glowing on the grand center mainsail!
+    if (m.w >= 58) {
+      drawPixelSparkleHiRes(ctx, m.mx - billow * 0.42, sailMid, 9, '#e0f2fe');
+      drawPixelEllipseRing(ctx, m.mx - billow * 0.42, sailMid, 12, 12, 2, 'rgba(224, 242, 254, 0.65)');
+    }
+
+    // Fluttering spectral masthead pennant
+    const penWave = Math.round(Math.sin(t * 4.2 + m.phase) * 3);
+    rect(ctx, m.mx - 24, m.topY + 2 + Math.round(penWave * 0.5), 22, 5, '#22d3ee');
+    rect(ctx, m.mx - 30, m.topY + 4 + penWave, 8, 3, '#a5f3fc');
   }
 
-  // === RIGHT CORAL CLIPPER PIER BOARDWALK (x: 478..632, y: 244..274) ===
-  for (const px of [486, 518, 550, 582, 614]) {
-    drawBevelBox(ctx, px, 236, 6, 32, '#475569', '#94a3b8', '#1e293b', '#0f172a');
+  // === DETAILED WEATHERED WOODEN SAILING CLIPPER HULL ===
+  const hullOutPts: [number, number][] = [
+    [sx - 90, sy - 20],
+    [sx + 96, sy - 36],
+    [sx + 108, sy + 20],
+    [sx - 66, sy + 28],
+  ];
+  fillPixelPolygon(ctx, hullOutPts, '#0f172a');
+  const hullMidPts: [number, number][] = [
+    [sx - 84, sy - 16],
+    [sx + 92, sy - 30],
+    [sx + 102, sy + 16],
+    [sx - 62, sy + 24],
+  ];
+  fillPixelPolygon(ctx, hullMidPts, '#2b3a4f');
+  // Individual plank seams & weathered hull highlights
+  drawPixelLine(ctx, sx - 80, sy - 10, sx + 94, sy - 20, '#1e293b', 2);
+  drawPixelLine(ctx, sx - 76, sy - 2, sx + 96, sy - 10, '#475569', 2);
+  drawPixelLine(ctx, sx - 72, sy + 6, sx + 98, sy, '#1e293b', 2);
+  drawPixelLine(ctx, sx - 68, sy + 14, sx + 100, sy + 10, '#38bdf8', 2); // spectral barnacle waterline
+  // Brass gunwale trim along top rail
+  drawPixelLine(ctx, sx - 86, sy - 18, sx + 94, sy - 33, '#d97706', 3);
+  drawPixelLine(ctx, sx - 86, sy - 19, sx + 94, sy - 34, '#fde047', 1);
+
+  // Glowing cyan portholes along hull side!
+  for (const px0 of [sx - 44, sx - 16, sx + 12, sx + 40]) {
+    fillPixelEllipse(ctx, px0, sy + 1, 6, 6, '#0f172a');
+    fillPixelEllipse(ctx, px0, sy + 1, 4, 4, '#22d3ee');
+    rect(ctx, px0 - 2, sy - 1, 3, 3, '#ecfeff');
   }
-  drawBevelBox(ctx, 480, 246, 150, 18, '#64748b', '#cbd5e1', '#334155', '#0f172a');
-  for (let dx = 490; dx < 626; dx += 10) {
-    fillR(ctx, dx, 248, 1, 14, '#1e293b');
+
+  // Ornate raised stern captain's quarters with mullioned glowing transom windows
+  drawBevelPanel(ctx, sx + 44, sy - 54, 54, 30, '#1e293b', '#020617', 2);
+  drawBevelPanel(ctx, sx + 40, sy - 58, 62, 6, '#475569', '#020617', 2);
+  for (let w = 0; w < 3; w++) {
+    const wx = sx + 50 + w * 16;
+    rect(ctx, wx, sy - 46, 12, 14, '#0f172a');
+    rect(ctx, wx + 1, sy - 45, 10, 12, w === 1 ? '#fde047' : '#67e8f9');
+    rect(ctx, wx + 5, sy - 45, 2, 12, '#0f172a');
+    rect(ctx, wx + 1, sy - 40, 10, 2, '#0f172a');
   }
-  // Wooden boarding gangplank leading toward the clipper ship
-  drawBevelBox(ctx, 540, 224, 16, 24, '#784828', '#b07448', '#4a2a14', '#1c1917');
-  // Mooring rope connecting pier bollard to ship hull
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(520, 240);
-  ctx.quadraticCurveTo(532, 246, 544, sy + 6);
-  ctx.stroke();
+  drawPixelGlow(ctx, sx + 72, sy - 39, 32, '#67e8f9', skyMode === 'night' ? 0.36 : 0.2, 3);
+
+  // === WEATHERED BARNACLE-ENCRUSTED CORAL PIER, BOLLARDS & GANGPLANK ===
+  for (const px0 of [972, 1036, 1100, 1164, 1228]) {
+    drawBevelPanel(ctx, px0, 472, 14, 66, '#475569', '#0f172a', 2);
+    // Green algae & barnacles near water base
+    rect(ctx, px0 + 2, 520, 10, 8, '#0f766e');
+    rect(ctx, px0 + 3, 522, 3, 2, '#cbd5e1');
+    rect(ctx, px0 + 8, 525, 3, 2, '#94a3b8');
+    // Brass-ringed bollard cap
+    drawBevelPanel(ctx, px0 - 2, 466, 18, 8, '#94a3b8', '#0f172a', 2);
+    rect(ctx, px0 + 1, 468, 12, 2, '#fde047');
+  }
+
+  // Planked weathered pier deck (x: 960..1262, y: 492..530)
+  drawWoodPlanks(ctx, 960, 492, 302, 36, '#64748b', '#0f172a', true, 16, 89);
+  drawBevelPanel(ctx, 960, 526, 302, 7, '#334155', '#0f172a', 2);
+
+  // Sturdy wooden boarding gangplank with cross-cleats leading to the clipper
+  drawWoodPlanks(ctx, 1080, 448, 34, 48, '#854d0e', '#23140e', false, 10, 91);
+
+  // Coiled anchor rope beside brass bollard + mooring line to clipper hull
+  drawPixelQuadCurve(ctx, 1044, 476, 1068, 492, 1088, sy + 12, '#cbd5e1', 3, 14);
+  fillPixelEllipse(ctx, 1014, 502, 11, 6, '#475569');
+  fillPixelEllipse(ctx, 1014, 500, 9, 4, '#d6b478');
+  fillPixelEllipse(ctx, 1014, 500, 4, 2, '#784828');
 
   // Drifting cyan spectral motes dancing around the ghost clipper!
-  for (let f = 0; f < 9; f++) {
+  for (let f = 0; f < 11; f++) {
     const ang = t * (0.8 + (f % 3) * 0.28) + f * 1.2;
-    const fx = sx - 8 + Math.cos(ang) * (24 + (f % 4) * 10);
-    const fy = 176 + Math.sin(ang * 1.25 + f) * 32;
+    const fx = sx - 16 + Math.cos(ang) * (48 + (f % 4) * 22);
+    const fy = 352 + Math.sin(ang * 1.25 + f) * 66;
     const pulse = 0.28 + 0.72 * Math.abs(Math.sin(t * 3.5 + f * 2.1));
-    drawLayeredHalo(ctx, fx, fy, 5, '34, 211, 238', 0.45 * pulse, 2);
-    fillR(ctx, fx - 0.7, fy - 0.7, 1.6, 1.6, `rgba(236, 254, 255, ${pulse.toFixed(2)})`);
+    drawPixelGlow(ctx, fx, fy, 10, '#22d3ee', 0.45 * pulse, 2);
+    rect(ctx, fx - 1, fy - 1, 3, 3, `rgba(236, 254, 255, ${pulse.toFixed(2)})`);
   }
 
   if (hovered) {
-    drawLayeredHalo(ctx, sx - 10, 188, 62, '34, 211, 238', 0.26, 3);
+    drawPixelGlow(ctx, sx - 20, 376, 128, '#22d3ee', 0.26, 3);
   }
 }
 
 // ============================================================================
-// 7. Strictly Exclusive Coral Island NPCs (NEVER in Dongdong, Seaside, Aurora, or Maple!)
-//    1) 热带鹦鹉调饮师「彩羽」 (🦜 Scarlet-gold-blue macaw parrot in tropical floral vest)
-//    2) 海龟老船匠「青壳」 (🐢 Wise emerald sea-turtle artisan with spectacles & wooden mallet)
-//    3) 珊瑚海豚向导「泡泡」 (🐬 Cheerful pastel-blue dolphin leaping & splashing in lagoon)
+// 8. TRUE 72×96 Offscreen-Cached Koi-Density Exclusive Coral Island NPCs
+//    (5-Tone Color Ramps + Sculpted Anatomy + Crisp 1px `#21130d` Pixel Outlines!)
+//    1) 热带鹦鹉调饮师「彩羽」 (🦜 Scarlet-gold-azure macaw in floral vest)
+//    2) 海龟老船匠「青壳」 (🐢 Wise emerald sea-turtle with hex shell, specs & mallet)
+//    3) 珊瑚海豚向导「泡泡」 (🐬 Sleek pastel-azure dolphin leaping & splashing)
 // ============================================================================
 
-/** Exclusive NPC #1: 热带鹦鹉调饮师「彩羽」 (🦜) — behind the Bamboo Tiki Bar */
-function drawNPC_ParrotBartender(ctx: CanvasRenderingContext2D, cx: number, cy: number, t: number) {
-  const bob = Math.sin(t * 3.4) * 0.7;
-  const shake = Math.sin(t * 8.5) * 2.2;
-  const rx = Math.round(cx);
-  const ry = Math.round(cy + bob);
+const coralNpcCache = new Map<string, HTMLCanvasElement>();
 
-  // Tropical floral hibiscus bartender vest (turquoise with bright pink/gold blossoms!)
-  drawBevelBox(ctx, rx - 7, ry - 9, 14, 9, '#0891b2', '#22d3ee', '#155e75', '#0f172a');
-  fillR(ctx, rx - 5, ry - 7.5, 2.5, 2.5, '#f472b6'); // pink floral vest bloom
-  fillR(ctx, rx + 2.5, ry - 5.5, 2.5, 2.5, '#fde047'); // golden floral bloom
-  fillR(ctx, rx - 1, ry - 8.5, 2, 7.5, '#fffbeb'); // crisp shirt placket
-
-  // Vibrant scarlet macaw wings peeking out in gold & cobalt blue!
-  fillR(ctx, rx - 9.5, ry - 8.5, 3, 7, '#f59e0b');
-  fillR(ctx, rx - 9.5, ry - 4.5, 3, 3, '#2563eb');
-  fillR(ctx, rx + 6.5, ry - 8.5, 3, 7, '#f59e0b');
-  fillR(ctx, rx + 6.5, ry - 4.5, 3, 3, '#2563eb');
-
-  // Scarlet Macaw Parrot Head + Vibrant Gold-Blue Crown Tuft!
-  drawBevelBox(ctx, rx - 6.5, ry - 20, 13, 11, '#dc2626', '#f87171', '#991b1b', '#450a0a');
-  // Feather crest tuft on top of head (scarlet + gold + azure!)
-  fillR(ctx, rx - 3.5, ry - 24, 2.5, 4, '#ef4444');
-  fillR(ctx, rx - 0.8, ry - 25.5, 2.5, 5.5, '#facc15');
-  fillR(ctx, rx + 2, ry - 23.5, 2.5, 3.5, '#38bdf8');
-
-  // Iconic white macaw eye patches & bright cheerful eyes
-  fillR(ctx, rx - 5.5, ry - 17, 4.5, 4, '#ffffff');
-  fillR(ctx, rx + 1, ry - 17, 4.5, 4, '#ffffff');
-  fillR(ctx, rx - 3.8, ry - 16, 1.8, 1.8, '#0f172a');
-  fillR(ctx, rx + 2.2, ry - 16, 1.8, 1.8, '#0f172a');
-  fillR(ctx, rx - 3.4, ry - 16, 0.8, 0.8, '#ffffff');
-  fillR(ctx, rx + 2.6, ry - 16, 0.8, 0.8, '#ffffff');
-
-  // Curved golden-ivory macaw beak
-  fillR(ctx, rx - 2, ry - 13.5, 4, 3, '#fef08a');
-  fillR(ctx, rx - 1.5, ry - 11.5, 3, 2, '#f59e0b');
-  fillR(ctx, rx - 0.8, ry - 10, 1.6, 1.2, '#78350f');
-
-  // Wing holding a gleaming silver cocktail shaker shaking chilled coconut juice!
-  const shX = rx + 9.5;
-  const shY = ry - 13 + shake;
-  fillR(ctx, shX - 2, shY, 4.5, 7, '#cbd5e1');
-  fillR(ctx, shX - 1.5, shY - 1.5, 3.5, 2, '#f8fafc');
-  fillR(ctx, shX - 1, shY + 1, 1.5, 5, '#ffffff');
-  // Tiny ice sparkle when shaking!
-  if (Math.abs(shake) > 1.5) {
-    fillR(ctx, shX + 3, shY - 2, 1.5, 1.5, '#a5f3fc');
-  }
+function createRawNpcCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const raw = document.createElement('canvas');
+  raw.width = NPC_SPRITE_W;
+  raw.height = NPC_SPRITE_H;
+  const c = raw.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+  return [raw, c];
 }
 
-/** Exclusive NPC #2: 海龟老船匠「青壳」 (🐢) — wise emerald sea-turtle artisan inspecting pier */
+// ----------------------------------------------------------------------------
+// NPC #1: 热带鹦鹉调饮师「彩羽」 (72×96 Offscreen-Cached Koi-Density Sprite)
+// ----------------------------------------------------------------------------
+type ParrotPose = 'shake0' | 'shake1' | 'shake2' | 'shake3';
+
+function buildParrotBartenderSprite(pose: ParrotPose, blink: boolean): HTMLCanvasElement {
+  const key = `coral_parrot72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = coralNpcCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawNpcCanvas();
+  const cx = 35;
+  const bobY = pose === 'shake1' || pose === 'shake3' ? -1 : 0;
+  const shakeOffset =
+    pose === 'shake0' ? -4 : pose === 'shake1' ? 0 : pose === 'shake2' ? 4 : -1;
+
+  const scarlet = makeRamp('#dc2626');
+  const gold = makeRamp('#f59e0b');
+  const azure = makeRamp('#0284c7');
+  const vest = makeRamp('#0891b2');
+  const linen = makeRamp('#fffbeb');
+  const beak = makeRamp('#facc15');
+  const silver = makeRamp('#cbd5e1');
+
+  // 1. Vibrant Scarlet-Gold-Azure Macaw Tail Feathers peeking behind lower back
+  drawPixelLine(c, cx - 10, 68 + bobY, cx - 22, 86 + bobY, scarlet.sh, 5);
+  drawPixelLine(c, cx - 10, 70 + bobY, cx - 19, 88 + bobY, azure.base, 4);
+  drawPixelLine(c, cx - 12, 68 + bobY, cx - 17, 83 + bobY, gold.hi, 2);
+
+  // 2. Sculpted Parrot Torso in Tropical Floral Bartender Vest!
+  const torsoTop = 48 + bobY;
+  const torsoBot = 76 + bobY;
+  // Crisp white collar & scarlet neck plumage
+  rect(c, cx - 5, torsoTop - 4, 10, 6, scarlet.base);
+  rect(c, cx - 4, torsoTop - 3, 4, 4, scarlet.hi);
+
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop,
+    torsoBot,
+    (t) => 10.5 + Math.sin(t * Math.PI) * 1.6,
+    vest,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Crisp open-collar tropical shirt placket & coconut buttons
+  rect(c, cx - 2, torsoTop + 1, 5, 25, linen.base);
+  rect(c, cx - 2, torsoTop + 1, 1, 25, linen.hi2);
+  rect(c, cx + 2, torsoTop + 1, 1, 25, linen.sh);
+  rect(c, cx, torsoTop + 6, 2, 2, '#92400e');
+  rect(c, cx, torsoTop + 13, 2, 2, '#92400e');
+  rect(c, cx, torsoTop + 20, 2, 2, '#92400e');
+
+  // Vibrant tropical hibiscus floral pattern printed on vest!
+  rect(c, cx - 8, torsoTop + 5, 4, 4, '#f472b6');
+  px(c, cx - 7, torsoTop + 6, '#fef08a');
+  rect(c, cx + 4, torsoTop + 10, 4, 4, '#fde047');
+  px(c, cx + 5, torsoTop + 11, '#fb7185');
+  rect(c, cx - 7, torsoTop + 16, 4, 3, '#4ade80');
+  rect(c, cx + 5, torsoTop + 18, 3, 3, '#f472b6');
+
+  // 3. Layered Scarlet-Gold-Cobalt Macaw Wings!
+  // Left wing tucked energetically at hip
+  fillSculptedShape(c, cx - 12, torsoTop + 3, torsoTop + 13, (t) => 3.5 + t * 1.2, scarlet, {
+    highlightRows: 2,
+    shadowRows: 1,
+  });
+  fillSculptedShape(c, cx - 13, torsoTop + 11, torsoTop + 19, (t) => 4.2 - t * 0.6, gold, {
+    highlightRows: 1,
+    shadowRows: 1,
+  });
+  fillSculptedShape(c, cx - 13, torsoTop + 18, torsoTop + 26, (t) => 3.8 * (1 - t * 0.5), azure, {
+    highlightRows: 1,
+    shadowRows: 2,
+  });
+
+  // Right wing raised & shaking a frosted coconut cocktail shaker!
+  const shX = cx + 17;
+  const shY = torsoTop + 2 + shakeOffset;
+  drawPixelLine(c, cx + 9, torsoTop + 6, shX - 2, shY + 5, scarlet.base, 6);
+  drawPixelLine(c, cx + 9, torsoTop + 4, shX - 3, shY + 3, scarlet.hi, 3);
+  drawPixelLine(c, cx + 11, torsoTop + 8, shX - 1, shY + 7, gold.base, 3);
+  rect(c, shX - 4, shY + 4, 4, 4, azure.base);
+
+  // Frosted chilled coconut cocktail cup / silver shaker with striped straw & frost sparkles!
+  fillPixelEllipse(c, shX + 1, shY + 2, 6, 7, '#592e10');
+  fillPixelEllipse(c, shX + 1, shY + 2, 5, 6, '#15803d'); // fresh green chilled coconut!
+  fillPixelEllipse(c, shX, shY, 3, 4, '#4ade80');
+  // Frosted white sea-salt cream cap + silver shaker lid glint
+  rect(c, shX - 4, shY - 5, 10, 4, silver.hi2);
+  hline(c, shX - 3, shX + 4, shY - 6, '#ffffff');
+  hline(c, shX - 4, shX + 5, shY - 2, silver.sh);
+  // Pink-and-white striped straw sticking out
+  drawPixelLine(c, shX + 2, shY - 6, shX + 6, shY - 13, '#fb7185', 2);
+  px(c, shX + 4, shY - 9, '#ffffff');
+  if (Math.abs(shakeOffset) >= 3) {
+    // Ice mist sparkle dots
+    rect(c, shX + 7, shY - 3, 2, 2, '#a5f3fc');
+    rect(c, shX - 6, shY - 8, 2, 2, '#fef08a');
+  }
+
+  // 4. Vibrant 3-Color Macaw Feather Crest Crown (Scarlet + Gold + Azure!)
+  const headTop = 21 + bobY;
+  const headBot = 46 + bobY;
+  const headCx = cx + 1;
+  drawPixelLine(c, headCx - 5, headTop + 2, headCx - 11, headTop - 9, scarlet.base, 4);
+  drawPixelLine(c, headCx - 5, headTop + 1, headCx - 10, headTop - 9, scarlet.hi2, 2);
+  drawPixelLine(c, headCx - 1, headTop + 1, headCx - 2, headTop - 12, gold.base, 4);
+  drawPixelLine(c, headCx - 1, headTop, headCx - 2, headTop - 12, gold.hi2, 2);
+  drawPixelLine(c, headCx + 4, headTop + 2, headCx + 9, headTop - 8, azure.base, 4);
+  drawPixelLine(c, headCx + 4, headTop + 1, headCx + 8, headTop - 8, azure.hi2, 2);
+
+  // 5. Sculpted Rounded Scarlet Macaw Head (ZERO boxy rectangle!)
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      const dome = Math.sin(t * Math.PI);
+      return 13.5 * (0.56 + dome * 0.48);
+    },
+    scarlet,
+    { highlightRows: 3, shadowRows: 2, rimLeftHi: true }
+  );
+  // Soft cheek feather tufts
+  rect(c, headCx - 15, headTop + 12, 4, 3, scarlet.hi);
+  rect(c, headCx - 14, headTop + 15, 4, 3, scarlet.base);
+  rect(c, headCx + 11, headTop + 13, 4, 3, scarlet.sh);
+
+  // Iconic sculpted snowy-white Macaw facial eye patches with fine red feather ticks!
+  fillPixelEllipse(c, headCx - 6, headTop + 12, 6, 5, '#ffffff');
+  fillPixelEllipse(c, headCx + 6, headTop + 12, 6, 5, '#ffffff');
+  hline(c, headCx - 10, headCx - 4, headTop + 15, '#fecdd3');
+  hline(c, headCx + 4, headCx + 10, headTop + 15, '#fecdd3');
+
+  // Expressive sparkling avian eyes (with natural curved happy blink!)
+  const eyeY = headTop + 9;
+  if (blink) {
+    hline(c, headCx - 8, headCx - 4, eyeY + 3, NPC_OUTLINE);
+    px(c, headCx - 9, eyeY + 4, NPC_OUTLINE);
+    px(c, headCx - 3, eyeY + 4, NPC_OUTLINE);
+    hline(c, headCx + 4, headCx + 8, eyeY + 3, NPC_OUTLINE);
+    px(c, headCx + 3, eyeY + 4, NPC_OUTLINE);
+    px(c, headCx + 9, eyeY + 4, NPC_OUTLINE);
+  } else {
+    // Left eye
+    rect(c, headCx - 8, eyeY, 4, 5, '#1c120c');
+    rect(c, headCx - 7, eyeY + 3, 3, 2, '#f59e0b');
+    rect(c, headCx - 8, eyeY + 1, 2, 2, '#ffffff');
+    px(c, headCx - 5, eyeY + 3, '#fef9c3');
+    // Right eye
+    rect(c, headCx + 4, eyeY, 4, 5, '#1c120c');
+    rect(c, headCx + 4, eyeY + 3, 3, 2, '#f59e0b');
+    rect(c, headCx + 4, eyeY + 1, 2, 2, '#ffffff');
+    px(c, headCx + 7, eyeY + 3, '#fef9c3');
+  }
+  // Rosy coral cheek blush accents
+  rect(c, headCx - 11, eyeY + 6, 3, 2, '#fda4af');
+  rect(c, headCx + 8, eyeY + 6, 3, 2, '#fda4af');
+
+  // Sculpted Curved Hooked Ivory-Gold Macaw Beak!
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop + 14,
+    headTop + 21,
+    (t) => 5.5 * (1 - t * 0.72),
+    beak,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+  // Hooked dark curved beak tip & lower charcoal mandible
+  rect(c, headCx - 2, headTop + 21, 4, 3, '#451a03');
+  rect(c, headCx - 1, headTop + 23, 2, 2, '#1c1917');
+  rect(c, headCx - 3, headTop + 15, 2, 2, '#ffffff'); // glossy beak highlight
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  coralNpcCache.set(key, outlined);
+  return outlined;
+}
+
+function drawNPC_ParrotBartenderHiRes(
+  ctx: CanvasRenderingContext2D,
+  hiX: number,
+  hiY: number,
+  t: number
+): void {
+  const poses: readonly ParrotPose[] = ['shake0', 'shake1', 'shake2', 'shake3'];
+  const pose = poses[Math.floor(t * 7.2) & 3]!;
+  const blink = (t * 1000) % 3900 > 3740;
+  const sprite = buildParrotBartenderSprite(pose, blink);
+
+  // Clip cleanly at the bar counter top so 「彩羽」 stands naturally behind the bar!
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(hiX - 48, hiY - 102, 96, 86);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    sprite,
+    Math.round(hiX - NPC_SPRITE_W / 2),
+    Math.round(hiY - NPC_SPRITE_H + 14),
+    NPC_SPRITE_W,
+    NPC_SPRITE_H
+  );
+  ctx.restore();
+}
+
+// ----------------------------------------------------------------------------
+// NPC #2: 海龟老船匠「青壳」 (72×96 Offscreen-Cached Koi-Density Sprite)
+// ----------------------------------------------------------------------------
+type TurtlePose = 'tap0' | 'tap1' | 'idle0' | 'idle1';
+
+function buildTurtleShipwrightSprite(pose: TurtlePose, blink: boolean): HTMLCanvasElement {
+  const key = `coral_turtle72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = coralNpcCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawNpcCanvas();
+  const cx = 38;
+  const bobY = pose === 'tap1' || pose === 'idle1' ? -1 : 0;
+  const tapLift = pose === 'tap1' ? -6 : pose === 'tap0' ? 1 : -2;
+
+  const skin = makeRamp('#10b981');
+  const shell = makeRamp('#059669');
+  const rim = makeRamp('#d97706');
+  const belly = makeRamp('#fef3c7');
+  const apron = makeRamp('#854d0e');
+  const cap = makeRamp('#1e3a8a');
+  const boot = makeRamp('#5c3419');
+  const wood = makeRamp('#b45309');
+
+  // 1. Iconic Domed Hexagonal-Patterned Emerald Sea-Turtle Shell behind back!
+  const shCx = cx - 11;
+  const shCy = 59 + bobY;
+  fillPixelEllipse(c, shCx, shCy, 17, 20, shell.sh2);
+  fillPixelEllipse(c, shCx - 1, shCy - 1, 15, 18, shell.base);
+  fillPixelEllipse(c, shCx - 3, shCy - 4, 11, 12, shell.hi);
+  // Crisp hexagonal scute plates across the emerald shell dome!
+  const scutes: readonly [number, number, number, number][] = [
+    [-7, -11, 6, 5],
+    [-1, -13, 6, 5],
+    [-10, -4, 6, 6],
+    [-3, -5, 7, 6],
+    [-9, 4, 6, 5],
+    [-2, 3, 6, 5],
+  ];
+  for (const [ox, oy, sw, sh] of scutes) {
+    rect(c, shCx + ox, shCy + oy, sw, sh, shell.sh2);
+    rect(c, shCx + ox + 1, shCy + oy + 1, sw - 2, sh - 2, shell.hi);
+    px(c, shCx + ox + 1, shCy + oy + 1, shell.hi2);
+  }
+  // Golden-amber marginal shell rim border
+  drawPixelQuadCurve(c, shCx - 12, shCy + 15, shCx - 2, shCy + 20, shCx + 6, shCy + 14, rim.base, 3, 10);
+  drawPixelQuadCurve(c, shCx - 12, shCy + 14, shCx - 2, shCy + 18, shCx + 5, shCy + 13, rim.hi2, 1, 10);
+
+  // Cute tiny emerald turtle tail peeking beneath shell
+  fillPixelEllipse(c, shCx - 14, shCy + 14, 4, 3, skin.sh);
+  px(c, shCx - 15, shCy + 13, skin.hi);
+
+  // 2. Sturdy Turtle Legs & Weathered Shipwright Leather Work Boots (ending at y=89)
+  const drawTurtleLeg = (lx: number, isFront: boolean) => {
+    const legTop = 73 + bobY;
+    rect(c, lx, legTop, 7, 8, isFront ? skin.base : skin.sh);
+    rect(c, lx + 1, legTop, 2, 7, isFront ? skin.hi : skin.base);
+    // Leather boat-builder boot with brass cuff
+    const bx = lx - 1;
+    const by = 80;
+    rect(c, bx, by, 9, 9, boot.base);
+    rect(c, bx + 8, by + 4, 3, 5, boot.base);
+    hline(c, bx, bx + 8, by, '#d97706');
+    rect(c, bx + 1, by + 2, 3, 4, boot.hi);
+    rect(c, bx, by + 8, 11, 2, '#2a1206');
+  };
+  drawTurtleLeg(cx - 8, false);
+  drawTurtleLeg(cx + 2, true);
+
+  // 3. Sculpted Plastron Belly & Leather Shipwright Tool Apron
+  const torsoTop = 48 + bobY;
+  const torsoBot = 75 + bobY;
+  // Turtle neck with subtle skin creases
+  rect(c, cx - 4, torsoTop - 5, 8, 7, skin.base);
+  rect(c, cx - 3, torsoTop - 4, 3, 5, skin.hi);
+  hline(c, cx - 3, cx + 3, torsoTop - 2, skin.sh);
+
+  // Cream turtle belly plastron
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop,
+    torsoBot,
+    (t) => 10.2 + Math.sin(t * Math.PI) * 1.6,
+    belly,
+    { highlightRows: 2, shadowRows: 2, rimLeftHi: true }
+  );
+
+  // Heavy leather shipwright apron with straps, brass buckles & tool pocket!
+  rect(c, cx - 6, torsoTop, 2, 8, apron.base);
+  rect(c, cx + 5, torsoTop, 2, 8, apron.base);
+  rect(c, cx - 6, torsoTop + 5, 2, 2, '#facc15');
+  rect(c, cx + 5, torsoTop + 5, 2, 2, '#facc15');
+  fillSculptedShape(
+    c,
+    cx,
+    torsoTop + 6,
+    torsoBot,
+    (t) => 9.5 + t * 1.4,
+    apron,
+    { highlightRows: 1, shadowRows: 2, rimLeftHi: true }
+  );
+  // Leather tool belt & brass buckle
+  rect(c, cx - 10, torsoTop + 14, 20, 3, apron.sh2);
+  rect(c, cx - 2, torsoTop + 14, 5, 3, '#facc15');
+  px(c, cx, torsoTop + 15, '#78350f');
+  // Front tool pocket holding a wooden ruler & brass divider!
+  rect(c, cx - 5, torsoTop + 18, 10, 7, apron.sh);
+  rect(c, cx - 4, torsoTop + 19, 8, 5, apron.base);
+  rect(c, cx - 3, torsoTop + 15, 2, 4, '#fde047'); // ruler peeking out
+  rect(c, cx + 1, torsoTop + 16, 2, 3, '#cbd5e1'); // caliper peeking out
+
+  // 4. Arms: Left hand resting comfortably, Right hand tapping a wooden shipwright mallet!
+  rect(c, cx - 12, torsoTop + 4, 5, 11, skin.sh);
+  rect(c, cx - 11, torsoTop + 4, 2, 9, skin.base);
+  fillPixelEllipse(c, cx - 10, torsoTop + 16, 3, 3, skin.base);
+
+  // Right arm holding detailed wooden shipwright mallet
+  const handX = cx + 14;
+  const handY = torsoTop + 10 + Math.round(tapLift * 0.4);
+  drawPixelLine(c, cx + 8, torsoTop + 6, handX, handY, skin.base, 5);
+  drawPixelLine(c, cx + 8, torsoTop + 5, handX - 1, handY - 1, skin.hi, 2);
+  fillPixelEllipse(c, handX + 1, handY, 3, 3, skin.hi);
+
+  // Wooden shipwright mallet (handle + beveled oak head + brass band!)
+  const mx = handX + 3;
+  const my = handY - 10 + tapLift;
+  drawPixelLine(c, handX + 1, handY + 2, mx, my + 2, wood.base, 3);
+  drawPixelLine(c, handX + 1, handY + 1, mx, my + 2, wood.hi, 1);
+  // Mallet head
+  rect(c, mx - 5, my - 5, 11, 7, wood.sh2);
+  rect(c, mx - 4, my - 4, 9, 5, wood.base);
+  hline(c, mx - 4, mx + 4, my - 4, wood.hi2);
+  rect(c, mx - 1, my - 4, 3, 5, '#facc15'); // brass collar band
+
+  // 5. Wise Sculpted Sea-Turtle Head with Brass Spectacles & Sailor-Shipwright Cap!
+  const headTop = 21 + bobY;
+  const headBot = 44 + bobY;
+  const headCx = cx + 2;
+
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop,
+    headBot,
+    (t) => {
+      if (t < 0.35) return 11.5 * (0.64 + (t / 0.35) * 0.34);
+      if (t < 0.72) return 12.2;
+      const u = (t - 0.72) / 0.28;
+      return 12.2 * (1 - u * 0.38);
+    },
+    skin,
+    { highlightRows: 3, shadowRows: 2, rimLeftHi: true }
+  );
+  // Gentle protruding wise turtle muzzle to the right
+  fillPixelEllipse(c, headCx + 10, headTop + 15, 6, 5, skin.base);
+  rect(c, headCx + 8, headTop + 11, 6, 2, skin.hi);
+  // Gentle wise smile & snowy white elder chin tuft!
+  hline(c, headCx + 5, headCx + 13, headTop + 17, skin.sh2);
+  px(c, headCx + 4, headTop + 16, skin.sh2);
+  fillPixelEllipse(c, headCx + 7, headTop + 21, 5, 3, '#f8fafc');
+  rect(c, headCx + 5, headTop + 20, 5, 2, '#ffffff');
+  // Subtle turtle temple scales
+  rect(c, headCx - 8, headTop + 13, 3, 2, skin.hi);
+  rect(c, headCx - 6, headTop + 17, 2, 2, skin.sh);
+
+  // Gleaming Round Brass Spectacles & Kind Sparkling Eyes!
+  const eyeY = headTop + 8;
+  // Left spectacle frame + lens
+  drawPixelEllipseRing(c, headCx - 2, eyeY + 2, 4, 4, 1, '#f59e0b');
+  fillPixelEllipse(c, headCx - 2, eyeY + 2, 3, 3, '#e0f2fe');
+  // Right spectacle frame + lens
+  drawPixelEllipseRing(c, headCx + 8, eyeY + 2, 4, 4, 1, '#f59e0b');
+  fillPixelEllipse(c, headCx + 8, eyeY + 2, 3, 3, '#e0f2fe');
+  // Brass bridge & temple arm
+  rect(c, headCx + 2, eyeY + 2, 2, 1, '#f59e0b');
+  hline(c, headCx - 10, headCx - 6, eyeY + 2, '#d97706');
+
+  if (blink) {
+    hline(c, headCx - 4, headCx, eyeY + 2, NPC_OUTLINE);
+    hline(c, headCx + 6, headCx + 10, eyeY + 2, NPC_OUTLINE);
+  } else {
+    rect(c, headCx - 3, eyeY + 1, 2, 3, '#1c120c');
+    px(c, headCx - 3, eyeY + 1, '#ffffff');
+    rect(c, headCx + 7, eyeY + 1, 2, 3, '#1c120c');
+    px(c, headCx + 7, eyeY + 1, '#ffffff');
+  }
+  // Rosy friendly cheek dot
+  rect(c, headCx - 6, eyeY + 6, 3, 2, '#fda4af');
+
+  // Jaunty Navy Sailor-Shipwright Flat Cap with Brass Anchor Badge & Glossy Visor!
+  fillSculptedShape(
+    c,
+    headCx,
+    headTop - 7,
+    headTop + 3,
+    (t) => 13.8 * (0.68 + Math.sin(t * Math.PI) * 0.34),
+    cap,
+    { highlightRows: 2, shadowRows: 1, rimLeftHi: true }
+  );
+  // Crisp gold braid hatband & anchor badge
+  hline(c, headCx - 12, headCx + 12, headTop + 2, '#facc15');
+  rect(c, headCx + 1, headTop - 3, 4, 4, '#fde047');
+  px(c, headCx + 2, headTop - 2, '#92400e');
+  // Glossy dark cap visor jutting right
+  rect(c, headCx + 6, headTop + 2, 12, 3, '#0f172a');
+  hline(c, headCx + 8, headCx + 16, headTop + 2, '#475569');
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  coralNpcCache.set(key, outlined);
+  return outlined;
+}
+
+/** Exclusive NPC #2: 海龟老船匠「青壳」 (🐢) — 72×96 Koi-Density sprite rendered at 36×48 world footprint */
 export function drawNPC_TurtleShipwright(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   t: number,
   skyMode: SkyMode
-) {
-  const bob = Math.sin(t * 2.0) * 0.45;
-  const tap = Math.max(0, Math.sin(t * 4.4)) * 2.2;
-  const rx = Math.round(x);
-  const ry = Math.round(y + bob);
+): void {
+  const tapCycle = Math.floor(t * 2.6) % 4;
+  const pose: TurtlePose =
+    tapCycle === 0 ? 'tap0' : tapCycle === 1 ? 'tap1' : tapCycle === 2 ? 'idle0' : 'idle1';
+  const blink = (t * 1000 + 850) % 4100 > 3940;
+  const sprite = buildTurtleShipwrightSprite(pose, blink);
 
-  // Soft sand shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
-  ctx.beginPath();
-  ctx.ellipse(x, y + 1, 11, 3.2, 0, 0, Math.PI * 2);
-  ctx.fill();
+  const drawX = Math.round(x);
+  const drawY = Math.round(y);
 
-  // Sturdy emerald turtle feet / boots
-  fillR(ctx, rx - 5, ry - 3, 4, 3, '#15803d');
-  fillR(ctx, rx + 1.5, ry - 3, 4, 3, '#15803d');
-  fillR(ctx, rx - 5, ry - 1.2, 4, 1.2, '#78350f');
-  fillR(ctx, rx + 1.5, ry - 1.2, 4, 1.2, '#78350f');
+  // Crisp pixel sand contact shadow
+  ctx.fillStyle = 'rgba(20, 12, 8, 0.30)';
+  ctx.fillRect(drawX - 11, drawY - 2, 22, 4);
+  ctx.fillRect(drawX - 9, drawY - 3, 18, 6);
 
-  // Iconic Domed Emerald Hex-Pattern Sea-Turtle Shell behind his back!
-  ctx.fillStyle = '#064e3b';
-  ctx.beginPath();
-  ctx.ellipse(rx - 4, ry - 13, 9, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#059669';
-  ctx.beginPath();
-  ctx.ellipse(rx - 4.5, ry - 13.5, 7.5, 8.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Golden-amber shell rim & hexagonal scute highlights
-  fillR(ctx, rx - 9.5, ry - 17, 4, 3, '#34d399');
-  fillR(ctx, rx - 8.5, ry - 12, 4.5, 3, '#10b981');
-  fillR(ctx, rx - 10, ry - 8, 5, 2, '#d97706');
+  // Draw native 72×96 crisp sprite into exact 36×48 world footprint (1:1 density on 1280×720!)
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    sprite,
+    Math.round(drawX - NPC_WORLD_W / 2),
+    Math.round(drawY - NPC_WORLD_H + 3),
+    NPC_WORLD_W,
+    NPC_WORLD_H
+  );
+  ctx.restore();
 
-  // Weathered canvas shipwright apron & cream sea-belly plastron
-  drawBevelBox(ctx, rx - 5.5, ry - 18, 12, 15, '#fef3c7', '#ffffff', '#d6b478', '#3b2410');
-  drawBevelBox(ctx, rx - 4.5, ry - 15, 10, 11, '#78350f', '#b45309', '#451a03', '#291508');
-  fillR(ctx, rx - 2.5, ry - 10, 6, 4, '#92400e'); // tool pocket
-
-  // Wise Sea-Turtle Head with Brass Spectacles & Captain's Cap!
-  drawBevelBox(ctx, rx - 5, ry - 29, 12.5, 11, '#10b981', '#6ee7b7', '#047857', '#064e3b');
-  // Sailor-shipwright flat cap
-  fillR(ctx, rx - 6, ry - 32, 14, 3.5, '#1e3a8a');
-  fillR(ctx, rx - 4, ry - 33, 10, 2, '#3b82f6');
-  fillR(ctx, rx + 5, ry - 29.5, 4.5, 1.5, '#0f172a'); // cap visor
-  fillR(ctx, rx - 0.5, ry - 32, 3, 1.5, '#fde047'); // tiny brass anchor badge
-
-  // Gleaming round golden spectacles!
-  fillR(ctx, rx - 2.5, ry - 25.5, 4, 3.5, '#f59e0b');
-  fillR(ctx, rx - 1.8, ry - 24.8, 2.5, 2.2, '#e0f2fe');
-  fillR(ctx, rx - 1, ry - 24.2, 1.2, 1.2, '#0f172a');
-  fillR(ctx, rx + 2.5, ry - 25.5, 4, 3.5, '#f59e0b');
-  fillR(ctx, rx + 3.2, ry - 24.8, 2.5, 2.2, '#e0f2fe');
-  fillR(ctx, rx + 4, ry - 24.2, 1.2, 1.2, '#0f172a');
-  fillR(ctx, rx + 1.5, ry - 24, 1, 1, '#f59e0b'); // bridge
-  // Gentle wise smile & tiny white chin tuft
-  fillR(ctx, rx + 0.5, ry - 20.5, 4, 1.2, '#064e3b');
-  fillR(ctx, rx + 1, ry - 19.2, 3.5, 1.5, '#f8fafc');
-
-  // Holding wooden carpenter's mallet tapping gently!
-  fillR(ctx, rx + 6.5, ry - 14 - tap * 0.4, 3.5, 2.5, '#10b981');
-  fillR(ctx, rx + 9.5, ry - 19 - tap, 1.8, 8, '#b45309'); // mallet handle
-  drawBevelBox(ctx, rx + 7.5, ry - 22 - tap, 6, 4, '#d97706', '#fde047', '#78350f', '#291508');
-
+  // Subtle moonlight glint on spectacles at night
   if (skyMode === 'night') {
-    // Subtle cyan reflection on spectacles at night
-    drawLayeredHalo(ctx, rx + 2, ry - 24, 10, '103, 232, 249', 0.16, 2);
+    beginHiRes(ctx);
+    drawPixelGlow(ctx, drawX * 2 + 4, drawY * 2 - 58, 16, '#67e8f9', 0.2, 2);
+    endHiRes(ctx);
   }
 }
 
-/** Exclusive NPC #3: 珊瑚海豚向导「泡泡」 (🐬) — leaping & splashing joyfully in turquoise lagoon */
-function drawNPC_DolphinGuide(
+// ----------------------------------------------------------------------------
+// NPC #3: 珊瑚海豚向导「泡泡」 (72×96 Offscreen-Cached Koi-Density Sprite)
+// ----------------------------------------------------------------------------
+type DolphinPose = 'leap_rise' | 'leap_crest' | 'leap_dive' | 'surface0' | 'surface1';
+
+function buildDolphinGuideSprite(pose: DolphinPose, blink: boolean): HTMLCanvasElement {
+  const key = `coral_dolphin72_${pose}_${blink ? 'b' : 'o'}`;
+  const cached = coralNpcCache.get(key);
+  if (cached) return cached;
+
+  const [raw, c] = createRawNpcCanvas();
+  const azure = makeRamp('#38bdf8');
+  const pastel = makeRamp('#7dd3fc');
+  const belly = makeRamp('#f0f9ff');
+  const finCol = makeRamp('#0ea5e9');
+
+  if (pose === 'surface0' || pose === 'surface1') {
+    // Cheerful 「泡泡」 poking sculpted head & waving flipper above turquoise water!
+    const cx = 36;
+    const bob = pose === 'surface1' ? -2 : 0;
+    const headTop = 36 + bob;
+    const headBot = 66 + bob;
+
+    // Graceful curved dorsal fin peeking behind
+    fillPixelPolygon(
+      c,
+      [
+        [cx - 12, headTop + 14],
+        [cx - 21, headTop - 1],
+        [cx - 8, headTop + 5],
+        [cx - 4, headTop + 18],
+      ],
+      finCol.base
+    );
+    drawPixelLine(c, cx - 18, headTop + 1, cx - 11, headTop + 12, finCol.hi2, 2);
+
+    // Sculpted domed dolphin head & upper torso rising out of lagoon
+    fillSculptedShape(
+      c,
+      cx,
+      headTop,
+      headBot,
+      (t) => 14.5 * (0.48 + Math.sin(t * Math.PI * 0.85) * 0.56),
+      pastel,
+      { highlightRows: 3, shadowRows: 2, rimLeftHi: true }
+    );
+    // Pearl-white throat & belly patch
+    fillSculptedShape(
+      c,
+      cx + 4,
+      headTop + 14,
+      headBot,
+      (t) => 8.5 * (0.6 + t * 0.4),
+      belly,
+      { highlightRows: 1, shadowRows: 2, rimLeftHi: false }
+    );
+
+    // Sculpted adorable bottlenose rostrum (snout) pointing right!
+    fillPixelEllipse(c, cx + 16, headTop + 15, 9, 4, pastel.base);
+    hline(c, cx + 10, cx + 22, headTop + 12, pastel.hi2);
+    fillPixelEllipse(c, cx + 16, headTop + 17, 7, 2, belly.base);
+    // Joyful dolphin smile line
+    hline(c, cx + 10, cx + 20, headTop + 16, '#0369a1');
+    px(c, cx + 9, headTop + 15, '#0369a1');
+
+    // Playful pectoral flipper waving happily
+    const flY = headTop + 21 + (pose === 'surface1' ? -3 : 0);
+    drawPixelLine(c, cx - 6, headTop + 24, cx - 17, flY, finCol.base, 5);
+    drawPixelLine(c, cx - 6, headTop + 23, cx - 16, flY - 1, finCol.hi, 2);
+
+    // Expressive sparkling dolphin eye & coral-pink cheek blush
+    const ey = headTop + 9;
+    if (blink) {
+      hline(c, cx + 4, cx + 8, ey + 2, NPC_OUTLINE);
+      px(c, cx + 3, ey + 3, NPC_OUTLINE);
+      px(c, cx + 9, ey + 3, NPC_OUTLINE);
+    } else {
+      rect(c, cx + 4, ey, 4, 5, '#0f172a');
+      rect(c, cx + 5, ey + 3, 3, 2, '#0284c7');
+      rect(c, cx + 4, ey + 1, 2, 2, '#ffffff');
+      px(c, cx + 7, ey + 4, '#e0f2fe');
+    }
+    rect(c, cx + 2, ey + 6, 4, 2, '#fda4af');
+  } else {
+    // Graceful Mid-Air Arc Leap Poses (leap_rise / leap_crest / leap_dive) — ZERO blurry rotation!
+    const tilt = pose === 'leap_rise' ? -1 : pose === 'leap_dive' ? 1 : 0;
+    const cx = 36;
+    const cy = 48;
+
+    // 1. Sleek curved hydrodynamic dolphin spine (from tail fluke to nose!)
+    const segs = 15;
+    for (let i = 0; i < segs; i++) {
+      const u = i / (segs - 1); // 0 = tail base, 1 = forehead
+      const bx = cx - 22 + u * 40;
+      const arch = -Math.sin(u * Math.PI) * 9;
+      const slope = (u - 0.5) * tilt * 18;
+      const by = cy + arch + slope;
+      const rad = Math.max(3, Math.round(3.5 + Math.sin(Math.pow(u, 0.72) * Math.PI) * 7.8));
+
+      fillPixelEllipse(c, bx, by, rad, Math.max(3, Math.round(rad * 0.84)), azure.sh);
+      fillPixelEllipse(c, bx, by - 1, rad - 1, Math.max(2, Math.round(rad * 0.72)), pastel.base);
+      if (u > 0.2 && u < 0.92) {
+        // Sunlit top dorsal gleam
+        rect(c, bx - 2, by - Math.round(rad * 0.7), 5, 2, pastel.hi2);
+      }
+      if (u > 0.35 && u < 0.95) {
+        // Pearl-white underbelly contour
+        fillPixelEllipse(
+          c,
+          bx + 1,
+          by + Math.round(rad * 0.42),
+          Math.max(2, Math.round(rad * 0.75)),
+          Math.max(2, Math.round(rad * 0.4)),
+          belly.base
+        );
+      }
+    }
+
+    // 2. Sculpted Curved Twin-Lobed Tail Flukes!
+    const tx = cx - 23;
+    const ty = cy - 0.5 * tilt * 18;
+    fillPixelPolygon(
+      c,
+      [
+        [tx + 3, ty],
+        [tx - 9, ty - 11 - tilt * 3],
+        [tx - 3, ty - 2],
+        [tx - 10, ty + 8 - tilt * 2],
+      ],
+      finCol.base
+    );
+    drawPixelLine(c, tx + 1, ty - 1, tx - 7, ty - 9 - tilt * 3, finCol.hi2, 2);
+    drawPixelLine(c, tx + 1, ty + 1, tx - 8, ty + 6 - tilt * 2, finCol.hi, 2);
+
+    // 3. Swept Graceful Curved Dorsal Fin!
+    const dfx = cx - 2;
+    const dfy = cy - 12;
+    fillPixelPolygon(
+      c,
+      [
+        [dfx - 5, dfy + 5],
+        [dfx - 9 - tilt * 3, dfy - 9],
+        [dfx + 5, dfy + 3],
+      ],
+      finCol.base
+    );
+    drawPixelLine(c, dfx - 7 - tilt * 2, dfy - 7, dfx + 2, dfy + 2, finCol.hi2, 2);
+
+    // 4. Swept Pectoral Flipper
+    const pfx = cx + 4;
+    const pfy = cy + 3 + tilt * 3;
+    fillPixelPolygon(
+      c,
+      [
+        [pfx - 2, pfy],
+        [pfx - 8, pfy + 11],
+        [pfx + 5, pfy + 3],
+      ],
+      finCol.base
+    );
+    drawPixelLine(c, pfx - 1, pfy + 1, pfx - 6, pfy + 9, finCol.hi, 2);
+
+    // 5. Sculpted Bottlenose Rostrum (Snout), Sparkling Eye & Rosy Cheek!
+    const nx = cx + 21;
+    const ny = cy + 0.5 * tilt * 18 - 1;
+    fillPixelEllipse(c, nx + 5, ny + tilt * 2, 7, 3, pastel.base);
+    hline(c, nx + 1, nx + 10, ny - 2 + tilt * 2, pastel.hi2);
+    hline(c, nx + 2, nx + 9, ny + 2 + tilt * 2, belly.base);
+    // Joyful smile
+    hline(c, nx - 1, nx + 7, ny + 1 + tilt * 2, '#0369a1');
+
+    // Expressive sparkling eye
+    const ex = cx + 13;
+    const ey = cy + 0.35 * tilt * 18 - 6;
+    if (blink) {
+      hline(c, ex - 1, ex + 3, ey + 2, NPC_OUTLINE);
+    } else {
+      rect(c, ex, ey, 4, 4, '#0f172a');
+      rect(c, ex + 1, ey + 2, 2, 2, '#0284c7');
+      rect(c, ex, ey, 2, 2, '#ffffff');
+    }
+    rect(c, ex - 2, ey + 5, 3, 2, '#fda4af');
+  }
+
+  const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  coralNpcCache.set(key, outlined);
+  return outlined;
+}
+
+/** Exclusive NPC #3: 珊瑚海豚向导「泡泡」 (🐬) — 72×96 Koi-Density sprite leaping & splashing in lagoon */
+export function drawNPC_DolphinGuide(
   ctx: CanvasRenderingContext2D,
   cx: number,
   waterY: number,
   t: number,
   skyMode: SkyMode
-) {
-  // Joyful periodic arc leap out of the turquoise lagoon!
-  const cycle = (t * 0.42) % 1; // ~2.4s loop
+): void {
+  const cycle = (t * 0.42) % 1; // ~2.4s playful arc loop
   const isLeaping = cycle < 0.58;
+  const blink = (t * 1000 + 1600) % 3600 > 3440;
 
   if (isLeaping) {
-    const p = cycle / 0.58; // 0..1 across jump
-    const dx = cx - 18 + p * 36;
-    const dy = waterY - Math.sin(p * Math.PI) * 24;
-    const pitch = (0.5 - p) * 0.9; // tilts upward on rise, downward on dive
+    const p = cycle / 0.58; // 0..1 across graceful arc
+    const dx = cx - 19 + p * 38;
+    const dy = waterY - Math.sin(p * Math.PI) * 26;
+    const pose: DolphinPose = p < 0.34 ? 'leap_rise' : p < 0.66 ? 'leap_crest' : 'leap_dive';
+    const sprite = buildDolphinGuideSprite(pose, blink);
 
+    // Draw razor-sharp 72×96 offscreen sprite at 1:1 native pixel density (36×48 world)
     ctx.save();
-    ctx.translate(dx, dy);
-    ctx.rotate(-pitch);
-
-    // Sleek pastel-blue dolphin body & pearl-white belly!
-    ctx.fillStyle = '#0369a1';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 12, 5.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#7dd3fc';
-    ctx.beginPath();
-    ctx.ellipse(0, -0.4, 10.8, 4.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Soft pearl-white dolphin belly
-    ctx.fillStyle = '#f0f9ff';
-    ctx.beginPath();
-    ctx.ellipse(1, 2.2, 7.5, 2.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Cute rounded snout / rostrum
-    fillR(ctx, 9.5, -1, 5.5, 2.6, '#7dd3fc');
-    fillR(ctx, 10, 0.8, 4.5, 1.2, '#e0f2fe');
-
-    // Graceful curved dorsal fin
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.moveTo(-2, -4.5);
-    ctx.quadraticCurveTo(-4, -10.5, 2, -5.2);
-    ctx.closePath();
-    ctx.fill();
-
-    // Swept pectoral flipper & forked tail flukes!
-    fillR(ctx, 1, 2.5, 4, 2.8, '#38bdf8');
-    fillR(ctx, -14, -3.5, 4.5, 2.5, '#38bdf8');
-    fillR(ctx, -14, 1, 4.5, 2.5, '#38bdf8');
-
-    // Cheerful sparkling dolphin eye & pink cheek blush
-    fillR(ctx, 6.5, -1.6, 1.6, 1.6, '#0f172a');
-    fillR(ctx, 7, -1.6, 0.7, 0.7, '#ffffff');
-    fillR(ctx, 5.2, 0.5, 1.8, 1, '#fda4af');
-
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      sprite,
+      Math.round(dx - NPC_WORLD_W / 2),
+      Math.round(dy - NPC_WORLD_H / 2),
+      NPC_WORLD_W,
+      NPC_WORLD_H
+    );
     ctx.restore();
 
-    // Sparkling water splash droplets & concentric foam rings on takeoff / splashdown!
-    const splashNear = p < 0.22 || p > 0.78;
+    // Crisp 1280×720 pixel concentric foam rings & water-droplet arcs on takeoff / splashdown!
+    const splashNear = p < 0.24 || p > 0.76;
     if (splashNear) {
-      const sx = p < 0.22 ? cx - 18 : cx + 18;
-      const sp = p < 0.22 ? p / 0.22 : (p - 0.78) / 0.22;
-      ctx.strokeStyle =
+      beginHiRes(ctx);
+      const sx = Math.round((p < 0.24 ? cx - 19 : cx + 19) * 2);
+      const sy = Math.round(waterY * 2 + 4);
+      const sp = p < 0.24 ? p / 0.24 : (p - 0.76) / 0.24;
+      const ringCol =
         skyMode === 'night'
-          ? `rgba(103, 232, 249, ${(0.85 * (1 - sp)).toFixed(2)})`
-          : `rgba(255, 255, 255, ${(0.88 * (1 - sp)).toFixed(2)})`;
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.ellipse(sx, waterY + 2, 5 + sp * 14, 2 + sp * 4, 0, 0, Math.PI * 2);
-      ctx.stroke();
+          ? `rgba(103, 232, 249, ${(0.88 * (1 - sp)).toFixed(2)})`
+          : `rgba(255, 255, 255, ${(0.92 * (1 - sp)).toFixed(2)})`;
+      drawPixelEllipseRing(ctx, sx, sy, 10 + sp * 28, 4 + sp * 8, 2, ringCol);
+      drawPixelEllipseRing(ctx, sx, sy, 5 + sp * 16, 2 + sp * 4, 2, ringCol);
 
-      for (let d = 0; d < 5; d++) {
-        const ang = -Math.PI * 0.2 - (d / 4) * Math.PI * 0.6;
-        const dropX = sx + Math.cos(ang) * (4 + sp * 12);
-        const dropY = waterY + Math.sin(ang) * (6 + sp * 10) + sp * sp * 8;
-        fillR(ctx, dropX, dropY, 1.8, 1.8, skyMode === 'night' ? '#67e8f9' : '#ffffff');
+      // Arcing crisp pixel water droplets
+      for (let d = 0; d < 7; d++) {
+        const ang = -Math.PI * 0.16 - (d / 6) * Math.PI * 0.68;
+        const dropX = sx + Math.cos(ang) * (8 + sp * 28);
+        const dropY = sy + Math.sin(ang) * (12 + sp * 24) + sp * sp * 18;
+        rect(
+          ctx,
+          dropX - 1,
+          dropY - 1,
+          d % 2 === 0 ? 4 : 3,
+          d % 2 === 0 ? 4 : 3,
+          skyMode === 'night' ? '#67e8f9' : '#ffffff'
+        );
+        px(ctx, dropX, dropY, '#bae6fd');
       }
+      endHiRes(ctx);
     }
   } else {
-    // Between leaps: 「泡泡」 bobs happily at the surface waving her dorsal fin & blowing bubbles!
-    const bobY = waterY + Math.sin(t * 5) * 1.5;
-    ctx.strokeStyle = 'rgba(240, 253, 250, 0.65)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(cx, waterY + 2, 11, 3.2, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    // Between leaps: 「泡泡」 bobs happily at the surface waving her flipper & blowing bubbles!
+    const surfPhase = (cycle - 0.58) / 0.42;
+    const pose: DolphinPose = Math.floor(t * 4.5) % 2 === 0 ? 'surface0' : 'surface1';
+    const sprite = buildDolphinGuideSprite(pose, blink);
 
-    ctx.fillStyle = '#7dd3fc';
+    // Draw surface ripple ring behind/around dolphin
+    beginHiRes(ctx);
+    const hx = Math.round(cx * 2);
+    const hy = Math.round(waterY * 2 + 4);
+    const rippleCol =
+      skyMode === 'night' ? 'rgba(103, 232, 249, 0.72)' : 'rgba(240, 253, 250, 0.78)';
+    drawPixelEllipseRing(ctx, hx, hy, 24 + Math.sin(t * 4) * 3, 7, 2, rippleCol);
+    endHiRes(ctx);
+
+    // Clip bottom cleanly at the turquoise waterline so she emerges naturally from the sea!
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, bobY, 6.5, Math.PI, 0);
-    ctx.fill();
-    fillR(ctx, cx + 2, bobY - 3.5, 1.5, 1.5, '#0f172a');
-    fillR(ctx, cx + 5.5, bobY - 2, 4, 2, '#bae6fd');
-    // Tiny rising playful bubble above 「泡泡」
-    const bubP = (cycle - 0.58) / 0.42;
-    fillR(ctx, cx + 8, bobY - 5 - bubP * 10, 2.2, 2.2, 'rgba(224, 242, 254, 0.85)');
+    ctx.rect(cx - 24, waterY - 36, 48, 39);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      sprite,
+      Math.round(cx - NPC_WORLD_W / 2),
+      Math.round(waterY - 30),
+      NPC_WORLD_W,
+      NPC_WORLD_H
+    );
+    ctx.restore();
+
+    // Sparkling rising bubbles & water rim splash
+    beginHiRes(ctx);
+    rect(ctx, hx - 16, hy - 1, 32, 3, rippleCol);
+    const b1Y = hy - 18 - surfPhase * 24;
+    const b2Y = hy - 10 - surfPhase * 18;
+    drawPixelEllipseRing(ctx, hx + 20, b1Y, 4, 4, 1, '#e0f2fe');
+    px(ctx, hx + 19, b1Y - 1, '#ffffff');
+    drawPixelEllipseRing(ctx, hx + 26, b2Y, 3, 3, 1, '#bae6fd');
+    endHiRes(ctx);
   }
 }
 
 // ============================================================================
-// 8. Y-Sortable Interactive Props (Bamboo Barstool, Striped Beach Lounge Bench)
+// 9. Y-Sortable Native 1280×720 Props (Bamboo Barstool, Striped Beach Lounge Bench)
 // ============================================================================
 
 /** Cozy woven bamboo barstool beside 「彩羽椰汁吧」 (x=214, y=272) */
-export function drawCoralBambooStool(ctx: CanvasRenderingContext2D, highlighted: boolean) {
-  const x = 214;
-  const y = 272;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
-  ctx.fillRect(x - 7, y + 3, 14, 3);
-  fillR(ctx, x - 5, y, 2, 5.5, '#713f12');
-  fillR(ctx, x + 3, y, 2, 5.5, '#713f12');
-  fillR(ctx, x - 4, y + 2, 8, 1.2, '#ca8a04');
-  fillR(ctx, x - 7, y - 3.5, 14, 4.5, highlighted ? '#fef08a' : '#422006');
-  fillR(ctx, x - 6, y - 2.5, 12, 2.5, '#eab308');
-  fillR(ctx, x - 5, y - 3.5, 10, 2, '#06b6d4'); // turquoise tropical seat cushion!
-  fillR(ctx, x - 4, y - 3.5, 6, 1, '#a5f3fc');
+export function drawCoralBambooStool(ctx: CanvasRenderingContext2D, highlighted: boolean): void {
+  beginHiRes(ctx);
+  const x = 428;
+  const y = 544;
+
+  // Ground shadow
+  ctx.save();
+  ctx.globalAlpha = 0.26;
+  fillPixelEllipse(ctx, x, y + 9, 15, 4, '#1e120a');
+  ctx.restore();
+
+  // Splayed bamboo legs with hemp cross-lashing footrest
+  drawPixelLine(ctx, x - 9, y - 2, x - 12, y + 10, '#23140e', 5);
+  drawPixelLine(ctx, x - 9, y - 2, x - 12, y + 10, '#a16207', 3);
+  drawPixelLine(ctx, x + 9, y - 2, x + 12, y + 10, '#23140e', 5);
+  drawPixelLine(ctx, x + 9, y - 2, x + 12, y + 10, '#a16207', 3);
+  // Bamboo footrest rung & lashings
+  drawBevelPanel(ctx, x - 11, y + 3, 22, 4, '#ca8a04', '#23140e', 1);
+  rect(ctx, x - 11, y + 3, 3, 4, '#d6b478');
+  rect(ctx, x + 8, y + 3, 3, 4, '#d6b478');
+
+  // Woven golden bamboo seat rim
+  drawBevelPanel(
+    ctx,
+    x - 15,
+    y - 8,
+    30,
+    9,
+    '#eab308',
+    highlighted ? '#fef08a' : '#23140e',
+    2
+  );
+  // Plump turquoise tropical seat cushion
+  drawBevelPanel(ctx, x - 12, y - 11, 24, 6, '#06b6d4', '#164e63', 1);
+  rect(ctx, x - 9, y - 10, 14, 2, '#a5f3fc');
+
+  endHiRes(ctx);
 }
+
+/** Alias kept for full compatibility */
+export const drawCoralBarStool = drawCoralBambooStool;
 
 /** Cozy coral-and-cream striped wooden beach lounge bench under palms (x=266, y=314) */
-export function drawCoralBeachBench(ctx: CanvasRenderingContext2D, highlighted: boolean) {
-  const cx = 266;
-  const y = 314;
+export function drawCoralBeachBench(ctx: CanvasRenderingContext2D, highlighted: boolean): void {
+  beginHiRes(ctx);
+  const cx = 532;
+  const y = 628;
 
   // Soft sand shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
-  ctx.fillRect(cx - 22, y + 3, 44, 4);
+  ctx.save();
+  ctx.globalAlpha = 0.26;
+  fillPixelEllipse(ctx, cx, y + 9, 48, 7, '#1e120a');
+  ctx.restore();
 
-  // Driftwood bench legs
-  fillR(ctx, cx - 19, y - 7, 3, 12, '#784828');
-  fillR(ctx, cx + 16, y - 7, 3, 12, '#784828');
+  // Driftwood bench legs & cross brace
+  drawBevelPanel(ctx, cx - 40, y - 16, 8, 25, '#784828', '#23140e', 2);
+  drawBevelPanel(ctx, cx + 32, y - 16, 8, 25, '#784828', '#23140e', 2);
+  drawBevelPanel(ctx, cx - 34, y - 2, 68, 5, '#8c562c', '#23140e', 1);
 
-  // Wooden slatted beach lounge frame
-  drawBevelBox(
+  // Slatted driftwood lounge frame
+  drawBevelPanel(
     ctx,
-    cx - 22,
-    y - 10,
-    44,
-    9,
-    '#b07448',
-    highlighted ? '#fef08a' : '#e0b88a',
-    '#6b3e1f',
-    '#291508'
+    cx - 46,
+    y - 22,
+    92,
+    19,
+    '#b87a44',
+    highlighted ? '#fef08a' : '#23140e',
+    2
   );
-  // Coral & cream striped resort beach towel cushion draped across seat!
+  // Armrest caps
+  drawBevelPanel(ctx, cx - 48, y - 24, 8, 12, '#c69363', '#23140e', 2);
+  drawBevelPanel(ctx, cx + 40, y - 24, 8, 12, '#c69363', '#23140e', 2);
+
+  // Coral-and-cream resort striped quilted beach cushion draped over slats!
   for (let i = 0; i < 6; i++) {
-    const sx = cx - 19 + i * 6.3;
-    fillR(ctx, sx, y - 9, 6.4, 7, i % 2 === 0 ? '#fb7185' : '#fffbeb');
-    fillR(ctx, sx, y - 9, 6.4, 1.8, i % 2 === 0 ? '#fda4af' : '#ffffff');
+    const sx = cx - 39 + i * 13;
+    const isCoral = i % 2 === 0;
+    rect(ctx, sx, y - 20, 13, 15, isCoral ? '#fb7185' : '#fffbeb');
+    rect(ctx, sx, y - 20, 13, 4, isCoral ? '#fda4af' : '#ffffff');
+    rect(ctx, sx, y - 7, 13, 2, isCoral ? '#e11d48' : '#e2e8f0');
+    rect(ctx, sx + 12, y - 20, 1, 15, 'rgba(69, 26, 3, 0.22)');
   }
-  // Cute tropical straw sunhat resting on the left corner of the bench
-  fillR(ctx, cx - 18, y - 11.5, 9, 2.5, '#fde047');
-  fillR(ctx, cx - 16, y - 13.5, 5, 2.5, '#facc15');
-  fillR(ctx, cx - 16, y - 12, 5, 1, '#f43f5e');
+
+  // Woven golden straw sunhat with crimson ribbon & tiny hibiscus resting on left corner!
+  fillPixelEllipse(ctx, cx - 28, y - 22, 13, 4, '#23140e');
+  fillPixelEllipse(ctx, cx - 28, y - 22, 11, 3, '#fde047');
+  fillPixelEllipse(ctx, cx - 28, y - 25, 7, 4, '#23140e');
+  fillPixelEllipse(ctx, cx - 28, y - 25, 6, 3, '#facc15');
+  rect(ctx, cx - 33, y - 24, 10, 2, '#f43f5e');
+  px(ctx, cx - 24, y - 25, '#fbcfe8');
+
+  endHiRes(ctx);
 }
 
 // ============================================================================
-// 9. Foreground Drifting Pink Hibiscus Petals, Tropical Sparkles & Tree Shower
+// 10. Warm Carved Bamboo Tiki Torches Flanking the Boardwalk
 // ============================================================================
+
+function drawTikiTorchHiRes(
+  ctx: CanvasRenderingContext2D,
+  tx: number,
+  ty: number,
+  t: number,
+  index: number,
+  skyMode: SkyMode
+): void {
+  const fl = 0.88 + 0.12 * Math.sin(t * 6.4 + index * 2.1);
+  const flameShift = Math.round(Math.sin(t * 9.5 + index * 1.7) * 1.5);
+
+  // Cast shadow & warm torchlight sand pool
+  ctx.save();
+  ctx.globalAlpha = 0.26;
+  fillPixelEllipse(ctx, tx, ty + 2, 10, 3, '#1e120a');
+  ctx.restore();
+  if (skyMode !== 'day') {
+    ctx.save();
+    ctx.globalAlpha = (skyMode === 'night' ? 0.18 : 0.1) * fl;
+    fillPixelEllipse(ctx, tx, ty + 2, 28, 8, '#fdba74');
+    ctx.restore();
+  }
+
+  // Bamboo torch pole with node rings
+  drawBevelPanel(ctx, tx - 3, ty - 46, 7, 47, '#854d0e', '#23140e', 1);
+  rect(ctx, tx - 1, ty - 44, 2, 43, '#ca8a04');
+  rect(ctx, tx - 3, ty - 30, 7, 2, '#422006');
+  rect(ctx, tx - 3, ty - 16, 7, 2, '#422006');
+
+  // Woven bamboo torch basket cup & hemp lashing
+  drawBevelPanel(ctx, tx - 7, ty - 56, 15, 12, '#a16207', '#23140e', 2);
+  rect(ctx, tx - 5, ty - 54, 11, 2, '#fde047');
+  rect(ctx, tx - 6, ty - 47, 13, 3, '#d6b478');
+
+  // Animated multi-tone pixel flame crown!
+  fillPixelEllipse(ctx, tx + flameShift * 0.5, ty - 60, 6, 7, '#ea580c');
+  fillPixelEllipse(ctx, tx + flameShift, ty - 62, 5, 6, '#f97316');
+  fillPixelEllipse(ctx, tx + flameShift, ty - 61, 3, 4, '#fde047');
+  rect(ctx, tx - 1 + flameShift, ty - 62, 2, 3, '#ffffff');
+  // Rising ember spark
+  const emY = ty - 68 - Math.floor((t * 24 + index * 9) % 14);
+  rect(ctx, tx + flameShift * 2, emY, 2, 2, '#fef08a');
+
+  drawPixelGlow(
+    ctx,
+    tx,
+    ty - 60,
+    (skyMode === 'night' ? 52 : 28) * fl,
+    '#fb923c',
+    (skyMode === 'night' ? 0.42 : 0.22) * fl,
+    4
+  );
+}
+
+// ============================================================================
+// 11. Foreground Drifting Pink Hibiscus Petals, Tropical Sparkles & Tree Shower
+// ============================================================================
+
+function drawPixelHibiscusPetalHiRes(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string,
+  hiColor: string,
+  tilt: number
+): void {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  const s = Math.max(2, Math.round(size * 2));
+  const dx = tilt > 0.25 ? 1 : tilt < -0.25 ? -1 : 0;
+  rect(ctx, x - s, y - Math.floor(s * 0.4), s * 2 + 1, Math.max(2, Math.round(s * 1.4)), color);
+  rect(ctx, x - Math.floor(s * 0.4) + dx, y - s, Math.max(2, Math.round(s * 1.4)), s * 2 + 1, color);
+  rect(ctx, x - Math.floor(s * 0.3), y - Math.floor(s * 0.3), Math.max(1, s), Math.max(1, s), hiColor);
+}
 
 export function renderCoralForegroundParticles(
   ctx: CanvasRenderingContext2D,
   timeMs: number,
   skyMode: SkyMode,
   burstPetals?: readonly CoralBurstPetal[]
-) {
+): void {
   const t = timeMs / 1000;
+  beginHiRes(ctx);
 
   // 1. Ambient drifting pink hibiscus petals & sea-breeze blossoms!
   const petalPairs: readonly [string, string][] = [
@@ -1703,14 +3440,14 @@ export function renderCoralForegroundParticles(
     ['#ec4899', '#f9a8d4'],
     ['#fda4af', '#fff1f2'],
   ];
-  for (let i = 0; i < 20; i++) {
-    const seedX = hash2d(i, 641) * CORAL_W;
-    const speedY = 10 + hash2d(i, 647) * 11;
-    const x = (seedX - t * 14 + Math.sin(t * 2.0 + i * 1.6) * 18 + CORAL_W * 6) % CORAL_W;
-    const y = (hash2d(i, 653) * CORAL_H + t * speedY) % CORAL_H;
+  for (let i = 0; i < 22; i++) {
+    const seedX = hash2d(i, 641) * HIRES_W;
+    const speedY = 20 + hash2d(i, 647) * 22;
+    const x = (seedX - t * 28 + Math.sin(t * 2.0 + i * 1.6) * 34 + HIRES_W * 6) % HIRES_W;
+    const y = (hash2d(i, 653) * HIRES_H + t * speedY) % HIRES_H;
     const tilt = Math.sin(t * 3.5 + i * 2.1);
-    const [col, hi] = petalPairs[i % petalPairs.length];
-    drawPixelHibiscusPetal(ctx, x, y, i % 3 === 0 ? 1.5 : 1.1, col, hi, tilt);
+    const [col, hi] = petalPairs[i % petalPairs.length]!;
+    drawPixelHibiscusPetalHiRes(ctx, x, y, i % 3 === 0 ? 1.6 : 1.15, col, hi, tilt);
   }
 
   // 2. Interactive palm-shake hibiscus petals & golden tropical sparkles!
@@ -1721,39 +3458,41 @@ export function renderCoralForegroundParticles(
       ctx.save();
       ctx.globalAlpha = alpha;
       if (pt.isSparkle) {
-        drawPixelSparkle(ctx, pt.x, pt.y, pt.size + 0.6, pt.color);
+        drawPixelSparkleHiRes(ctx, pt.x * 2, pt.y * 2, (pt.size + 0.6) * 2, pt.color);
       } else {
         const tilt = Math.sin(t * 5.2 + pt.phase);
-        drawPixelHibiscusPetal(ctx, pt.x, pt.y, pt.size, pt.color, pt.hiColor, tilt);
+        drawPixelHibiscusPetalHiRes(ctx, pt.x * 2, pt.y * 2, pt.size, pt.color, pt.hiColor, tilt);
       }
       ctx.restore();
     }
   }
 
   // 3. Floating bioluminescent sea-mist motes & golden island fireflies
-  const moteCount = skyMode === 'night' ? 26 : skyMode === 'sunset' ? 16 : 10;
+  const moteCount = skyMode === 'night' ? 28 : skyMode === 'sunset' ? 18 : 10;
   for (let m = 0; m < moteCount; m++) {
-    const mx = (hash2d(m, 719) * CORAL_W + Math.sin(t * 0.85 + m * 2.1) * 16 + CORAL_W) % CORAL_W;
-    const my = 152 + ((hash2d(m, 727) * 196 - t * 5.6 + 196) % 196);
+    const mx = (hash2d(m, 719) * HIRES_W + Math.sin(t * 0.85 + m * 2.1) * 32 + HIRES_W) % HIRES_W;
+    const my = 304 + ((hash2d(m, 727) * 392 - t * 11.2 + 392) % 392);
     const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 3.6 + m * 2.4));
     const col =
       skyMode === 'night'
         ? m % 2 === 0
-          ? `rgba(34, 211, 238, ${(tw * 0.88).toFixed(2)})`
-          : `rgba(165, 243, 252, ${(tw * 0.82).toFixed(2)})`
+          ? `rgba(34, 211, 238, ${(tw * 0.9).toFixed(2)})`
+          : `rgba(165, 243, 252, ${(tw * 0.85).toFixed(2)})`
         : m % 2 === 0
-          ? `rgba(254, 240, 138, ${(tw * 0.78).toFixed(2)})`
-          : `rgba(251, 113, 133, ${(tw * 0.72).toFixed(2)})`;
-    fillR(ctx, mx, my, 1.6, 1.6, col);
-    if (m % 5 === 0 && tw > 0.76) {
-      fillR(ctx, mx - 1.5, my, 4, 0.8, col);
-      fillR(ctx, mx + 0.3, my - 1.5, 0.8, 4, col);
+          ? `rgba(254, 240, 138, ${(tw * 0.82).toFixed(2)})`
+          : `rgba(251, 113, 133, ${(tw * 0.76).toFixed(2)})`;
+    rect(ctx, mx, my, 3, 3, col);
+    if (m % 5 === 0 && tw > 0.74) {
+      rect(ctx, mx - 3, my + 1, 9, 1, col);
+      rect(ctx, mx + 1, my - 3, 1, 9, col);
     }
   }
+
+  endHiRes(ctx);
 }
 
 // ============================================================================
-// 10. Main Backdrop Scene Renderer (640x360 Logical Canvas)
+// 12. Main Backdrop Scene Renderer (640×360 Logical Canvas -> 1280×720 Native)
 // ============================================================================
 
 export interface RenderCoralSceneParams {
@@ -1773,64 +3512,64 @@ export function renderCoralIslandScene(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  // 1. Dynamic Tropical Sky (碧海晴空 / 珊瑚晚霞 / 荧光星海) & Drifting Seagulls
-  drawTropicalSkyAndSeagulls(ctx, t, skyMode);
+  // --- PHASE 1: Native 1280×720 Sky, Horizon Islands, Lagoon Reefs & Fish ---
+  beginHiRes(ctx);
 
-  // 2. Distant Coral Atolls, Shimmering Turquoise Lagoon, Leaping Fish, Dolphin 「泡泡」 & Bioluminescent Tide
-  drawDistantIsletsAndLagoon(ctx, t, skyMode);
+  // 1. Cached Bayer 4×4 Dithered Tropical Sky, Distant Volcanic Atolls & Layered Coral Sea
+  const backdrop = getStaticCoralBackdrop(skyMode);
+  ctx.drawImage(backdrop, 0, 0, HIRES_W, HIRES_H);
 
-  // 3. Swaying Curved Coconut Palm Trees framing the beach & lagoon!
+  // 2. Twinkling Stars, Celestial Sun/Moon, 3-Tone Sculpted Clouds & Multi-Frame Seagulls
+  drawSkyDynamicElements(ctx, t, skyMode);
+
+  // 3. Underwater Coral Fans, Shimmering Wavelets & Leaping Tropical Fish
+  drawUnderwaterCoralAndFish(ctx, t, skyMode);
+
+  endHiRes(ctx);
+
+  // --- PHASE 2: Exclusive NPC #3: 72×96 Koi-Density Dolphin Guide 「泡泡」 (🐬) ---
+  drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
+
+  // --- PHASE 3: Native 1280×720 Shoreline, Boardwalk, Palms, Landmarks & Torches ---
+  beginHiRes(ctx);
+
+  // 4. Scalloped Wet-Sand Shoreline, Curling Seafoam, Night Bioluminescent Plankton,
+  //    Golden Sand Dunes & Continuous Driftwood-Plank Beach Boardwalk with Rope Railings!
+  drawBeachSandAndBoardwalk(ctx, t, skyMode);
+
+  // 5. Swaying Sculpted Pixel Coconut Palms framing the lagoon & beach!
   const bgPalms: readonly [number, number, number, number, number, number][] = [
-    [118, 254, 72, -16, 0.96, 0.4],
-    [252, 260, 82, 18, 1.08, 1.5],
-    [282, 258, 66, -12, 0.88, 2.7],
-    [438, 256, 76, 15, 0.98, 3.8],
-    [464, 254, 62, -10, 0.84, 5.1],
+    [234, 512, 148, -32, 0.96, 0.4],
+    [504, 522, 168, 36, 1.08, 1.5],
+    [564, 518, 134, -24, 0.88, 2.7],
+    [876, 514, 154, 30, 0.98, 3.8],
+    [928, 510, 126, -20, 0.84, 5.1],
   ];
-  for (const [px, py, h, lean, sc, sd] of bgPalms) {
-    drawCurvedCoconutPalm(ctx, px, py, h, lean, sc, t, sd, skyMode);
+  for (const [px0, py0, h, lean, sc, sd] of bgPalms) {
+    drawCurvedCoconutPalmHiRes(ctx, px0, py0, h, lean, sc, t, sd, skyMode);
   }
 
-  // 4. Five Signature Coral Pearl Island Interactive Landmarks!
-  drawCoralSailboatDock(ctx, t, skyMode, hoveredId === 'coralDock');
-  drawCoconutTikiBar(ctx, t, skyMode, hoveredId === 'coconutBar');
-  drawPearlClamArch(ctx, t, skyMode, hoveredId === 'pearlArch', pearlGlowElapsedSec);
-  drawGhostShipPier(ctx, t, skyMode, hoveredId === 'ghostShipPier');
+  // 6. Four Signature Coral Pearl Island Landmarks (Bench & Barstool are Y-sorted in TSX!)
+  drawCoralSailboatDockHiRes(ctx, t, skyMode, hoveredId === 'coralDock');
+  drawCoconutTikiBarHiRes(ctx, t, skyMode, hoveredId === 'coconutBar');
+  drawPearlClamArchHiRes(ctx, t, skyMode, hoveredId === 'pearlArch', pearlGlowElapsedSec);
+  drawGhostShipPierHiRes(ctx, t, skyMode, hoveredId === 'ghostShipPier');
 
-  // 5. Warm Tropical Bamboo Tiki Torch Posts lining the boardwalk!
+  // 7. Warm Carved Bamboo Tiki Torches lining the beach boardwalk!
   const torchSpots: readonly [number, number][] = [
-    [122, 268],
-    [332, 268],
-    [454, 268],
+    [244, 538],
+    [664, 538],
+    [908, 538],
   ];
   for (let i = 0; i < torchSpots.length; i++) {
-    const [tx, ty] = torchSpots[i];
-    const fl = 0.88 + 0.12 * Math.sin(t * 6.2 + i * 2.1);
-    fillR(ctx, tx - 1, ty - 22, 2.5, 22, '#713f12');
-    fillR(ctx, tx - 2.5, ty - 26, 5.5, 5, '#a16207');
-    // Flickering warm flame crown
-    fillR(ctx, tx - 2, ty - 30, 4.5, 4.5, '#f97316');
-    fillR(ctx, tx - 1.2, ty - 31.5, 2.6, 3.5, '#fef08a');
-    drawLayeredHalo(
-      ctx,
-      tx,
-      ty - 28,
-      (skyMode === 'night' ? 24 : 13) * fl,
-      '251, 146, 60',
-      (skyMode === 'night' ? 0.38 : 0.2) * fl,
-      4
-    );
-    if (skyMode !== 'day') {
-      ctx.fillStyle = `rgba(253, 186, 116, ${((skyMode === 'night' ? 0.14 : 0.08) * fl).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(tx, ty + 1, 13, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const [tx, ty] = torchSpots[i]!;
+    drawTikiTorchHiRes(ctx, tx, ty, t, i, skyMode);
   }
 
-  // 6. Foreground corner curved palm fronds for cozy cinematic framing
-  drawCurvedCoconutPalm(ctx, 10, 354, 62, 18, 0.82, t, 7.2, skyMode);
-  drawCurvedCoconutPalm(ctx, 632, 354, 64, -18, 0.84, t, 8.6, skyMode);
+  // 8. Foreground corner sculpted coconut palms for cozy cinematic framing!
+  drawCurvedCoconutPalmHiRes(ctx, 20, 708, 128, 36, 0.84, t, 7.2, skyMode);
+  drawCurvedCoconutPalmHiRes(ctx, 1264, 708, 132, -36, 0.86, t, 8.6, skyMode);
 
+  endHiRes(ctx);
   ctx.restore();
 }
