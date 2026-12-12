@@ -202,6 +202,8 @@ export interface ManorRenderState {
   radioFixed?: boolean;
   /** True once Corridor 23:17 grandfather clock hairpin has been removed & solved */
   clockFixed?: boolean;
+  /** 0..1 progressive horror escalation (0 = warm, refined & 100% blood-free start; ramps 0 -> 0.25 -> 0.55 -> 0.85 -> 1.0) */
+  horrorIntensity?: number;
 }
 
 // Cached offscreen darkness mask canvas (640×360 logical, zero per-frame allocation)
@@ -3213,13 +3215,15 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
 function drawManorAtmosphere(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
+  const horror = clamp01(state.horrorIntensity ?? 0);
 
+  // Peaceful refined start (horror = 0) stays warm & bright; storm darkness deepens progressively with each nursery-rhyme stage
   let darkAlpha =
     state.roomId === 'cellar'
-      ? 0.26
+      ? 0.14 + horror * 0.22
       : state.roomId === 'attic' || state.roomId === 'corridor'
-        ? 0.19
-        : 0.1;
+        ? 0.08 + horror * 0.2
+        : 0.03 + horror * 0.17;
   if (state.stageCue === 'dawn_burst') {
     darkAlpha *= 0.15;
   }
@@ -3330,58 +3334,75 @@ function drawManorAtmosphere(ctx: CanvasRenderingContext2D, state: ManorRenderSt
 
 function drawManorHorrorDetails(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
   const dawn = clamp01(state.dawnProgress);
-  const intensity = clamp01(1 - dawn);
+  const horror = clamp01(state.horrorIntensity ?? 0);
+  const intensity = clamp01((1 - dawn) * horror);
   if (intensity <= 0.02) return;
+
+  const showHeavyStains = horror >= 0.5;
+  const showScratches = horror >= 0.45;
+  const showShadowEyes = horror >= 0.75;
 
   switch (state.roomId) {
     case 'hall':
       renderHorrorSceneDetails(ctx, state.time, {
-        bloodstains: [
-          { x: 504, y: 266, scale: 1.15, drip: true },
-          { x: 548, y: 274, scale: 0.9 },
-          { x: 288, y: 264, scale: 1.05 },
-          { x: 344, y: 256, scale: 0.85, drip: true },
-        ],
-        scratches: [
-          { x: 498, y: 208, count: 4, len: 18 },
-          { x: 580, y: 218, count: 3, len: 14 },
-        ],
+        bloodstains: showHeavyStains
+          ? [
+              { x: 504, y: 266, scale: 1.15, drip: true },
+              { x: 548, y: 274, scale: 0.9 },
+              { x: 288, y: 264, scale: 1.05 },
+              { x: 344, y: 256, scale: 0.85, drip: true },
+            ]
+          : [{ x: 288, y: 264, scale: 0.85 }],
+        scratches: showScratches
+          ? [
+              { x: 498, y: 208, count: 4, len: 18 },
+              { x: 580, y: 218, count: 3, len: 14 },
+            ]
+          : undefined,
         intensity: intensity * 0.9,
       });
       break;
     case 'dining':
       renderHorrorSceneDetails(ctx, state.time, {
-        bloodstains: [
-          { x: 348, y: 256, scale: 1.25, drip: true },
-          { x: 332, y: 270, scale: 0.9 },
-          { x: 446, y: 260, scale: 0.85 },
-        ],
+        bloodstains: showHeavyStains
+          ? [
+              { x: 348, y: 256, scale: 1.25, drip: true },
+              { x: 332, y: 270, scale: 0.9 },
+              { x: 446, y: 260, scale: 0.85 },
+            ]
+          : [{ x: 348, y: 256, scale: 0.95 }],
         intensity: intensity * 0.88,
       });
       break;
     case 'corridor':
       renderHorrorSceneDetails(ctx, state.time, {
-        scratches: [{ x: 204, y: 168, count: 3, len: 14 }],
-        cobwebs: [{ corner: 'tl', size: 26 }],
+        scratches: showScratches ? [{ x: 204, y: 168, count: 3, len: 14 }] : undefined,
+        cobwebs: showHeavyStains ? [{ corner: 'tl', size: 26 }] : undefined,
         intensity: intensity * 0.82,
       });
       break;
     case 'study':
       renderHorrorSceneDetails(ctx, state.time, {
-        bloodstains: [
-          { x: 326, y: 262, scale: 1.1, drip: true },
-          { x: 392, y: 258, scale: 0.9 },
-        ],
-        scratches: [
-          { x: 46, y: 186, count: 4, len: 20 },
-          { x: 590, y: 192, count: 3, len: 16 },
-        ],
-        cobwebs: [
-          { corner: 'tl', size: 32 },
-          { corner: 'tr', size: 28 },
-        ],
+        bloodstains: showHeavyStains
+          ? [
+              { x: 326, y: 262, scale: 1.1, drip: true },
+              { x: 392, y: 258, scale: 0.9 },
+            ]
+          : [{ x: 326, y: 262, scale: 0.9 }],
+        scratches: showScratches
+          ? [
+              { x: 46, y: 186, count: 4, len: 20 },
+              { x: 590, y: 192, count: 3, len: 16 },
+            ]
+          : undefined,
+        cobwebs: showHeavyStains
+          ? [
+              { corner: 'tl', size: 32 },
+              { corner: 'tr', size: 28 },
+            ]
+          : undefined,
         shadowEyes:
-          (state.bookshelfSlide ?? 0) < 0.5
+          showShadowEyes && (state.bookshelfSlide ?? 0) < 0.5
             ? { x: 373, y: 206, color: '#ef4444' }
             : undefined,
         intensity: intensity * 0.92,
@@ -3390,25 +3411,31 @@ function drawManorHorrorDetails(ctx: CanvasRenderingContext2D, state: ManorRende
     case 'attic':
       renderHorrorSceneDetails(ctx, state.time, {
         bloodstains: [{ x: 310, y: 262, scale: 0.85 }],
-        cobwebs: [
-          { corner: 'tl', size: 38 },
-          { corner: 'tr', size: 38 },
-        ],
-        shadowEyes: { x: 96, y: 74, color: '#ef4444' },
+        cobwebs: showHeavyStains
+          ? [
+              { corner: 'tl', size: 38 },
+              { corner: 'tr', size: 38 },
+            ]
+          : undefined,
+        shadowEyes: showShadowEyes ? { x: 96, y: 74, color: '#ef4444' } : undefined,
         intensity: intensity * 0.94,
       });
       break;
     case 'cellar':
       renderHorrorSceneDetails(ctx, state.time, {
-        bloodstains: [
-          { x: 294, y: 268, scale: 1.15, drip: true },
-          { x: 422, y: 272, scale: 0.9 },
-        ],
-        scratches: [{ x: 274, y: 188, count: 4, len: 18 }],
-        cobwebs: [
-          { corner: 'tl', size: 36 },
-          { corner: 'tr', size: 34 },
-        ],
+        bloodstains: showHeavyStains
+          ? [
+              { x: 294, y: 268, scale: 1.15, drip: true },
+              { x: 422, y: 272, scale: 0.9 },
+            ]
+          : [{ x: 294, y: 268, scale: 0.95 }],
+        scratches: showScratches ? [{ x: 274, y: 188, count: 4, len: 18 }] : undefined,
+        cobwebs: showHeavyStains
+          ? [
+              { corner: 'tl', size: 36 },
+              { corner: 'tr', size: 34 },
+            ]
+          : undefined,
         intensity: intensity * 0.94,
       });
       break;
@@ -3585,13 +3612,18 @@ export function renderSnowstormManorRoom(
   // 6. Atmospheric Lighting, Blizzard Gusts & Dawn Alpenglow
   drawManorAtmosphere(ctx, state);
 
-  // 6B. 16+ Horror Atmospheric Vignette, Crimson Mist & Micro-Flicker (fades cleanly by 1 - dawnProgress)
+  // 6B. Progressive Horror Atmospheric Vignette, Crimson Mist & Micro-Flicker
+  // Strictly 0 at peaceful Act 1 start (horrorIntensity = 0); ramps smoothly 0 -> 1 as nursery-rhyme dread escalates, then clears at dawn
   const dawn = clamp01(state.dawnProgress);
-  renderHorrorAtmosphereOverlay(ctx, state.time, {
-    dreadLevel: (1 - dawn) * 0.58,
-    tint: 'crimson',
-    enableFlicker: true,
-  });
+  const horror = clamp01(state.horrorIntensity ?? 0);
+  const dreadLevel = (1 - dawn) * horror * 0.68;
+  if (dreadLevel > 0.02) {
+    renderHorrorAtmosphereOverlay(ctx, state.time, {
+      dreadLevel,
+      tint: 'crimson',
+      enableFlicker: horror >= 0.5,
+    });
+  }
 
   // 7. Foreground Architectural Sill
   drawForegroundSill(ctx);

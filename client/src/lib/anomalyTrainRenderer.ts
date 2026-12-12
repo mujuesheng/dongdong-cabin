@@ -42,7 +42,7 @@ export interface TrainRect {
 export const TRAIN_CLUE_RECTS: Record<string, TrainRect> = {
   // Carriage 01: Hard Seat
   seat12_manual: { x: 164, y: 200, w: 42, h: 68 },
-  window_frost: { x: 320, y: 184, w: 48, h: 84 },
+  window_frost: { x: 276, y: 72, w: 102, h: 196 },
   seat44_note: { x: 408, y: 198, w: 42, h: 70 },
   // Carriage 02: Dining Car
   counter_log: { x: 122, y: 108, w: 78, h: 86 },
@@ -61,7 +61,7 @@ export const TRAIN_CLUE_RECTS: Record<string, TrainRect> = {
   // Carriage 06: Steam Locomotive Cab
   conductor_log: { x: 162, y: 134, w: 96, h: 112 },
   truth_confrontation: { x: 314, y: 196, w: 56, h: 84 },
-  dawn_brake: { x: 454, y: 168, w: 66, h: 98 },
+  dawn_brake: { x: 444, y: 162, w: 84, h: 108 },
 };
 
 /** Exact 2D sprite-fitted bounding rects for interactive mechanisms, exit doors & 16+ taboo death traps */
@@ -140,6 +140,8 @@ export interface TrainRenderState {
   showHints?: boolean;
   /** Hovered special mechanism or taboo trap id for crisp visual hover affordance */
   hoveredSpecialId?: string | null;
+  /** 0..1 progressive supernatural horror intensity (0 at nostalgic Carriage 01 start -> surges on anomalies / Otherworld shift) */
+  horrorEscalation?: number;
 }
 
 // Cached offscreen darkness & flashlight mask canvas (640x360, zero per-frame alloc)
@@ -2612,8 +2614,11 @@ function drawForegroundFrame(ctx: CanvasRenderingContext2D) {
 
 function drawTrainHorrorGrime(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
   const dawn = clamp01(state.endingDawnProgress);
-  const grimeIntensity = (1 - dawn) * 0.92;
-  if (grimeIntensity <= 0.03) return;
+  const escalation = clamp01(
+    state.horrorEscalation ?? (state.carriageIndex === 0 ? 0 : Math.min(1, state.carriageIndex * 0.25))
+  );
+  const grimeIntensity = (1 - dawn) * 0.92 * escalation;
+  if (grimeIntensity <= 0.02) return;
 
   switch (state.carriageIndex) {
     case 0:
@@ -2888,9 +2893,13 @@ export function renderAnomalyTrainCarriage(
   // 5. Atmospheric Lighting & Cinematic Stage Cues (zero canvas blur)
   drawLightingAndAtmosphere(ctx, state);
 
-  // 5b. 16+ Horror vignette + eerie green-black fluorescent voltage flicker (fades cleanly with 1 - dawn)
-  const horrorFade = 1 - dawn;
-  if (horrorFade > 0.03) {
+  // 5b. Progressive Horror vignette + eerie green-black fluorescent voltage flicker
+  // Strictly 0 at nostalgic Carriage 01 start; escalates on later carriages, anomalies & Otherworld shift, and fades cleanly with dawn!
+  const escalation = clamp01(
+    state.horrorEscalation ?? (state.carriageIndex === 0 ? 0 : Math.min(1, state.carriageIndex * 0.25))
+  );
+  const horrorFade = (1 - dawn) * escalation;
+  if (horrorFade > 0.02) {
     renderHorrorAtmosphereOverlay(ctx, state.time, {
       stageW: TRAIN_W,
       stageH: TRAIN_H,
@@ -2901,7 +2910,7 @@ export function renderAnomalyTrainCarriage(
           : state.carriageIndex === 4
             ? 'spectral'
             : 'crimson',
-      enableFlicker: dawn < 0.35,
+      enableFlicker: dawn < 0.35 && horrorFade > 0.25,
     });
     // Brief eerie green-black vintage fluorescent tube voltage dip
     const fCycle = state.time % 6.8;

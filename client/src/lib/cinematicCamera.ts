@@ -26,6 +26,10 @@ export interface CinematicShotConfig {
   accentHex?: string;
   /** Optional subtle edge-vignette tint (e.g., '#38bdf8' or '#fbbf24') */
   rimTint?: string;
+  /** Optional deduplication key; identical shots ignore re-triggers while active or cooling down */
+  shotKey?: string;
+  /** Force restart even if another shot is active */
+  force?: boolean;
 }
 
 export interface CinematicCameraState {
@@ -34,6 +38,8 @@ export interface CinematicCameraState {
   duration: number;
   focusX: number;
   focusY: number;
+  startZoom: number;
+  startLetterbox: number;
   targetZoom: number;
   shakeAmp: number;
   caption: string;
@@ -50,6 +56,9 @@ export interface CinematicCameraState {
   progress: number;
   /** Seed for deterministic particles */
   seed: number;
+  /** Last shot key & wall-clock timestamp to prevent accidental double-triggers / repeated zooms */
+  lastShotKey: string;
+  lastShotEndedAt: number;
 }
 
 function clamp01(v: number): number {
@@ -68,6 +77,8 @@ export function createCinematicCameraState(): CinematicCameraState {
     duration: 2.5,
     focusX: 320,
     focusY: 180,
+    startZoom: 1,
+    startLetterbox: 0,
     targetZoom: 1.6,
     shakeAmp: 2.8,
     caption: '',
@@ -79,14 +90,49 @@ export function createCinematicCameraState(): CinematicCameraState {
     letterbox: 0,
     progress: 0,
     seed: 1,
+    lastShotKey: '',
+    lastShotEndedAt: 0,
   };
 }
 
-/** Trigger a dramatic close-up camera pan, zoom, and mechanical screen-shake reveal. */
+/** Cleanly cancel any active close-up shot (e.g. when changing rooms or opening a modal/death overlay). */
+export function cancelCinematicShot(cam: CinematicCameraState): void {
+  cam.active = false;
+  cam.elapsed = 0;
+  cam.startZoom = 1;
+  cam.startLetterbox = 0;
+  cam.currentZoom = 1;
+  cam.shakeX = 0;
+  cam.shakeY = 0;
+  cam.letterbox = 0;
+  cam.progress = 0;
+}
+
+/** Trigger a dramatic close-up camera pan, zoom, and mechanical screen-shake reveal (deduplicated against double-clicks & snap resets). */
 export function triggerCinematicShot(
   cam: CinematicCameraState,
   cfg: CinematicShotConfig
 ): void {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const key =
+    cfg.shotKey ?? `${Math.round(cfg.focusX / 24)}_${Math.round(cfg.focusY / 24)}_${cfg.caption ?? ''}`;
+
+  // Prevent repeated/stuttering re-zooms when player clicks the same mechanism twice or rapid-clicks dialogue!
+  if (!cfg.force) {
+    const sameSpot =
+      Math.hypot(cam.focusX - cfg.focusX, cam.focusY - cfg.focusY) < 44 ||
+      (key.length > 0 && key === cam.lastShotKey);
+    if (cam.active && (sameSpot || cam.elapsed < cam.duration * 0.65)) {
+      return;
+    }
+    if (!cam.active && sameSpot && now - cam.lastShotEndedAt < 900) {
+      return;
+    }
+  }
+
+  // Smoothly inherit current zoom/letterbox if already mid-transition (zero jarring snap back to 1.0!)
+  cam.startZoom = cam.active ? cam.currentZoom : 1;
+  cam.startLetterbox = cam.active ? cam.letterbox : 0;
   cam.active = true;
   cam.elapsed = 0;
   cam.duration = Math.max(1.4, cfg.durationSec ?? 2.6);
@@ -97,12 +143,9 @@ export function triggerCinematicShot(
   cam.caption = cfg.caption ?? '';
   cam.accentHex = cfg.accentHex ?? '#fbbf24';
   cam.rimTint = cfg.rimTint ?? '#0f172a';
-  cam.currentZoom = 1;
-  cam.shakeX = 0;
-  cam.shakeY = 0;
-  cam.letterbox = 0;
   cam.progress = 0;
   cam.seed = (cam.seed + 137) % 9999;
+  cam.lastShotKey = key;
 }
 
 /** Advance camera transform & mechanical vibration every animation frame (`dt` in seconds). */
@@ -116,21 +159,26 @@ export function stepCinematicCamera(cam: CinematicCameraState, dt: number): void
     return;
   }
 
-  cam.elapsed += Math.min(0.08, Math.max(0, dt));
+  // Strict dt clamp (<= 45ms) so tab-switches or GC spikes NEVER cut an animation short halfway!
+  cam.elapsed += Math.min(0.045, Math.max(0, dt));
   const u = clamp01(cam.elapsed / cam.duration);
   cam.progress = u;
 
-  // Envelope: 0..0.22 smooth zoom-in, 0.22..0.78 hold close-up on mechanism, 0.78..1.0 smooth zoom-out
-  let zoomEnv = 1;
+  // Envelope: 0..0.22 smooth zoom-in from startZoom, 0.22..0.78 hold close-up, 0.78..1.0 smooth zoom-out to 1.0
   if (u < 0.22) {
-    zoomEnv = easeInOutCubic(u / 0.22);
+    const e = easeInOutCubic(u / 0.22);
+    cam.currentZoom = cam.startZoom + (cam.targetZoom - cam.startZoom) * e;
+    cam.letterbox = cam.startLetterbox + (1 - cam.startLetterbox) * e;
   } else if (u > 0.78) {
-    zoomEnv = 1 - easeInOutCubic((u - 0.78) / 0.22);
+    const e = 1 - easeInOutCubic((u - 0.78) / 0.22);
+    cam.currentZoom = 1 + (cam.targetZoom - 1) * e;
+    cam.letterbox = e;
+  } else {
+    cam.currentZoom = cam.targetZoom;
+    cam.letterbox = 1;
   }
-  cam.currentZoom = 1 + (cam.targetZoom - 1) * zoomEnv;
-  cam.letterbox = zoomEnv;
 
-  // Rumble shake peaks during active mechanism sliding (0.14..0.72), then settles crisply
+  // Rumble shake peaks during active mechanism sliding (0.10..0.78), then settles crisply
   let shakeEnv = 0;
   if (u >= 0.1 && u <= 0.78) {
     const local = (u - 0.1) / 0.68;
@@ -143,11 +191,14 @@ export function stepCinematicCamera(cam: CinematicCameraState, dt: number): void
 
   if (cam.elapsed >= cam.duration) {
     cam.active = false;
+    cam.startZoom = 1;
+    cam.startLetterbox = 0;
     cam.currentZoom = 1;
     cam.shakeX = 0;
     cam.shakeY = 0;
     cam.letterbox = 0;
     cam.progress = 1;
+    cam.lastShotEndedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
   }
 }
 

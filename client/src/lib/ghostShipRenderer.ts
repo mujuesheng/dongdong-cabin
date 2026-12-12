@@ -118,6 +118,8 @@ export interface GhostShipRenderState {
   astrolabeAligned?: boolean;
   /** When false (default), hide floating clue/mechanism hint boxes & beacons for pure exploration */
   showHints?: boolean;
+  /** Progressive maritime horror escalation (0 on Act 1 clean moonlit start -> 0.25 -> 0.55 -> 0.88) */
+  horrorIntensity?: number;
 }
 
 const SPECIES_TO_CAST_SPRITE: Record<GhostShipActorSpecies, MysteryCastSpriteId> = {
@@ -3460,26 +3462,60 @@ function drawForegroundHullRail(ctx: CanvasRenderingContext2D): void {
 
 function drawShipHorrorSceneDetails(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
   const dawn = clamp01(state.dawnProgress);
-  const fade = 1 - dawn;
-  if (fade <= 0.02) return;
+  const horror = clamp01((state.horrorIntensity ?? 0) * (1 - dawn));
+  // Act 1 (horrorIntensity === 0): strictly ZERO initial bloodstains, scratches, or horror grime!
+  if (horror <= 0.02) return;
+
+  const showBlood = horror >= 0.22;
 
   switch (state.deckId) {
     case 'quarterdeck':
+      // Distant Phantom Armada silhouettes & pale ghost-lantern dots creeping along horizon once horror >= 0.45
+      if (horror >= 0.45) {
+        const fleetAlpha = clamp01((horror - 0.4) / 0.45) * 0.72;
+        ctx.save();
+        for (const [fx, fy, scale] of [
+          [74, 146, 0.85],
+          [148, 140, 0.7],
+          [508, 144, 0.8],
+          [572, 148, 0.9],
+        ] as const) {
+          const drift = Math.round(Math.sin(state.time * 0.6 + fx) * 2);
+          const sw = Math.round(28 * scale);
+          const sh = Math.round(7 * scale);
+          ctx.fillStyle = `rgba(9, 14, 28, ${fleetAlpha.toFixed(3)})`;
+          ctx.fillRect(fx + drift, fy, sw, sh);
+          ctx.fillRect(fx + drift + Math.round(sw * 0.45), fy - Math.round(16 * scale), 2, Math.round(16 * scale));
+          ctx.fillStyle = `rgba(30, 58, 95, ${(fleetAlpha * 0.75).toFixed(3)})`;
+          ctx.fillRect(fx + drift + Math.round(sw * 0.22), fy - Math.round(13 * scale), Math.round(sw * 0.55), Math.round(9 * scale));
+          // Pale spectral dead-lantern pinprick on phantom hull
+          const flicker = 0.55 + 0.45 * Math.sin(state.time * 3.1 + fx);
+          ctx.fillStyle = `rgba(103, 232, 249, ${(fleetAlpha * flicker).toFixed(3)})`;
+          ctx.fillRect(fx + drift + Math.round(sw * 0.45), fy + 1, 2, 2);
+        }
+        ctx.restore();
+      }
       renderHorrorSceneDetails(ctx, state.time, {
-        intensity: fade * 0.92,
-        shadowEyes: { x: 438, y: 185, color: '#2dd4bf' },
+        intensity: horror * 0.92,
+        shadowEyes: horror >= 0.45 ? { x: 438, y: 185, color: '#2dd4bf' } : undefined,
         scratches: [{ x: 528, y: 196, count: 3, len: 14 }],
-        bloodstains: [{ x: 478, y: 274, scale: 0.9 }],
+        bloodstains: showBlood && horror >= 0.45 ? [{ x: 478, y: 274, scale: 0.85 }] : undefined,
       });
       break;
     case 'captain_cabin':
       renderHorrorSceneDetails(ctx, state.time, {
-        intensity: fade * 0.94,
-        bloodstains: [
-          { x: 466, y: 260, scale: 1.4, drip: true },
-          { x: 444, y: 266, scale: 0.9 },
-          { x: 488, y: 264, scale: 0.85 },
-        ],
+        intensity: horror * 0.94,
+        bloodstains: showBlood
+          ? [
+              { x: 466, y: 260, scale: 1.25, drip: horror >= 0.45 },
+              ...(horror >= 0.5
+                ? [
+                    { x: 444, y: 266, scale: 0.85 },
+                    { x: 488, y: 264, scale: 0.8 },
+                  ]
+                : []),
+            ]
+          : undefined,
         scratches: [
           { x: 168, y: 212, count: 4, len: 18 },
           { x: 232, y: 216, count: 3, len: 15 },
@@ -3489,13 +3525,13 @@ function drawShipHorrorSceneDetails(ctx: CanvasRenderingContext2D, state: GhostS
       break;
     case 'chart_room':
       renderHorrorSceneDetails(ctx, state.time, {
-        intensity: fade * 0.9,
+        intensity: horror * 0.9,
         cobwebs: [
           { corner: 'tl', size: 36 },
           { corner: 'tr', size: 36 },
         ],
         scratches: [{ x: 222, y: 216, count: 3, len: 14 }],
-        bloodstains: [{ x: 326, y: 266, scale: 0.85 }],
+        bloodstains: showBlood && horror >= 0.45 ? [{ x: 326, y: 266, scale: 0.85 }] : undefined,
       });
       break;
     case 'cargo_hold': {
@@ -3509,12 +3545,14 @@ function drawShipHorrorSceneDetails(ctx: CanvasRenderingContext2D, state: GhostS
             ]
           : [{ x: 514, y: 168, count: 3, len: 16 }];
       renderHorrorSceneDetails(ctx, state.time, {
-        intensity: fade * 0.95,
-        bloodstains: [
-          { x: 528, y: 266, scale: 1.35, drip: true },
-          { x: 562, y: 274, scale: 1.1 },
-          { x: 118, y: 264, scale: 1.15, drip: true },
-        ],
+        intensity: horror * 0.95,
+        bloodstains: showBlood
+          ? [
+              { x: 528, y: 266, scale: 1.35, drip: true },
+              { x: 562, y: 274, scale: 1.1 },
+              { x: 118, y: 264, scale: 1.15, drip: true },
+            ]
+          : undefined,
         scratches,
         cobwebs: [
           { corner: 'tl', size: 38 },
@@ -3525,7 +3563,7 @@ function drawShipHorrorSceneDetails(ctx: CanvasRenderingContext2D, state: GhostS
     }
     case 'compass_vault':
       renderHorrorSceneDetails(ctx, state.time, {
-        intensity: fade * 0.45,
+        intensity: horror * 0.45,
         cobwebs: [{ corner: 'tl', size: 24 }],
       });
       break;
@@ -3656,13 +3694,16 @@ export function renderGhostShipDeck(
   // 7. Foreground Architectural Hull Curb
   drawForegroundHullRail(ctx);
 
-  // 7b. 16+ Abyssal Horror Atmospheric Grading Overlay (fades cleanly to 0 on dawn)
+  // 7b. Progressive Abyssal Maritime Horror Atmospheric Grading Overlay (0 on Act 1 -> ramps to 0.88 -> fades to 0 on dawn)
   const dawn = clamp01(state.dawnProgress);
-  renderHorrorAtmosphereOverlay(ctx, state.time, {
-    dreadLevel: (1 - dawn) * 0.56,
-    tint: 'abyss',
-    enableFlicker: true,
-  });
+  const progressiveHorror = clamp01((state.horrorIntensity ?? 0) * (1 - dawn));
+  if (progressiveHorror > 0.01) {
+    renderHorrorAtmosphereOverlay(ctx, state.time, {
+      dreadLevel: progressiveHorror * 0.68,
+      tint: 'abyss',
+      enableFlicker: progressiveHorror > 0.35,
+    });
+  }
 
   // 8. Unobstructed Emote Bubbles & Compact Crisp Nameplates
   for (const actor of state.actors) {

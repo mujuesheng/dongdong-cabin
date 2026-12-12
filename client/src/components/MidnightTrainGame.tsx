@@ -47,11 +47,20 @@ import {
 } from '../lib/anomalyTrainRenderer';
 import {
   approachMechanismProgress,
+  cancelCinematicShot,
   createCinematicCameraState,
   stepCinematicCamera,
   triggerCinematicShot,
   type CinematicCameraState,
 } from '../lib/cinematicCamera';
+import {
+  createOtherworldState,
+  renderOtherworldOverlay,
+  resetOtherworldState,
+  stepOtherworldState,
+  triggerOtherworldShift,
+  type OtherworldState,
+} from '../lib/otherworldShiftEngine';
 import {
   horrorAudio,
   loadHorrorDeaths,
@@ -94,6 +103,7 @@ interface LiveActorState extends StoryRenderActor {
 
 interface LiveTrainState {
   carriageIndex: number;
+  time: number;
   playerX: number;
   playerFacing: 'left' | 'right';
   playerWalking: boolean;
@@ -115,6 +125,7 @@ interface LiveTrainState {
   endingDawnProgress: number;
   dawnAnimating: boolean;
   cinematicCam: CinematicCameraState;
+  otherworld: OtherworldState;
   bulkheadDoorOpen: boolean;
   bulkheadDoorSlide: number;
   throttleOpen: boolean;
@@ -202,9 +213,13 @@ function buildActorsForChapter(chapter: K404CarriageChapter): LiveActorState[] {
   }));
 }
 
-function createCarriageLiveState(chapter: K404CarriageChapter): LiveTrainState {
+function createCarriageLiveState(
+  chapter: K404CarriageChapter,
+  existingOtherworld?: OtherworldState
+): LiveTrainState {
   return {
     carriageIndex: chapter.index,
+    time: 0,
     playerX: 112,
     playerFacing: 'right',
     playerWalking: false,
@@ -226,6 +241,7 @@ function createCarriageLiveState(chapter: K404CarriageChapter): LiveTrainState {
     endingDawnProgress: 0,
     dawnAnimating: false,
     cinematicCam: createCinematicCameraState(),
+    otherworld: existingOtherworld ?? createOtherworldState('train'),
     bulkheadDoorOpen: false,
     bulkheadDoorSlide: 0,
     throttleOpen: false,
@@ -266,6 +282,8 @@ export function MidnightTrainGame({
   const [highlightNoteId, setHighlightNoteId] = useState<string | null>(null);
   const [showArchive, setShowArchive] = useState(false);
   const [showHints, setShowHints] = useState(false);
+  const [otherworldUnlocked, setOtherworldUnlocked] = useState(false);
+  const [inOtherworld, setInOtherworld] = useState(false);
   const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
   const [solvedMinigames, setSolvedMinigames] = useState<MysteryMinigameId[]>([]);
   const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
@@ -298,6 +316,8 @@ export function MidnightTrainGame({
   stageModeRef.current = stageMode;
   const doorUnlockedRef = useRef(doorUnlocked);
   doorUnlockedRef.current = doorUnlocked;
+  const clearCutscenePlayedRef = useRef(clearCutscenePlayed);
+  clearCutscenePlayedRef.current = clearCutscenePlayed;
   const inspectedCluesRef = useRef<string[]>(inspectedClues);
   inspectedCluesRef.current = inspectedClues;
   const showHintsRef = useRef<boolean>(showHints);
@@ -430,9 +450,63 @@ export function MidnightTrainGame({
     }
   }, [muted, phase]);
 
+  const enterTrainOtherworld = useCallback(
+    (epicenterX = 320, epicenterY = 180, customSub?: string) => {
+      const s = liveRef.current;
+      const shifted = triggerOtherworldShift(s.otherworld, {
+        toOtherworld: true,
+        variant: 'train',
+        epicenterX,
+        epicenterY,
+        bannerTitle: '【里世界降临 · 冥轨404号】',
+        bannerSub:
+          customSub ?? '车窗化作血月深渊，车壁锈蚀渗血，44号座的影子站了起来……',
+        silent: muted,
+      });
+      setOtherworldUnlocked(true);
+      if (shifted || s.otherworld.active) {
+        setInOtherworld(true);
+      }
+    },
+    [muted]
+  );
+
+  const exitTrainOtherworld = useCallback(
+    (epicenterX = 320, epicenterY = 180, customTitle?: string, customSub?: string) => {
+      const s = liveRef.current;
+      triggerOtherworldShift(s.otherworld, {
+        toOtherworld: false,
+        variant: 'train',
+        epicenterX,
+        epicenterY,
+        bannerTitle: customTitle ?? '【表世界回归 · 晨曦破轨】',
+        bannerSub:
+          customSub ?? '玫瑰金晨曦撕裂血月深渊，车壁锈蚀与血痕如潮退散，列车驶出 00:04 循环！',
+        silent: muted,
+      });
+      setInOtherworld(false);
+    },
+    [muted]
+  );
+
+  const handleToggleOtherworld = useCallback(() => {
+    const s = liveRef.current;
+    if (s.otherworld.active) {
+      exitTrainOtherworld(
+        320,
+        180,
+        '【表世界切换 · 现实锚定】',
+        '怀表齿轮暂稳表层时空，车厢血蚀与诡影退入暗面。'
+      );
+    } else {
+      enterTrainOtherworld(320, 180);
+    }
+  }, [enterTrainOtherworld, exitTrainOtherworld]);
+
   const handleExitTrain = useCallback(
     (targetZone: WorldZone) => {
       clearTimers();
+      cancelCinematicShot(liveRef.current.cinematicCam);
       bgmPlayerRef.current?.stop(0.18);
       if (!muted) horrorAudio.playWoodDoorCreak();
       onExitToWorld(targetZone);
@@ -457,6 +531,17 @@ export function MidnightTrainGame({
 
       if (!beat) return;
       playCueSfx(beat.sfxCue);
+
+      if (beat.stageCue === 'dawn_burst' && s.otherworld.active) {
+        exitTrainOtherworld(486, 204);
+      } else if (
+        beat.speakerId === 'owl_passenger' &&
+        s.carriageIndex === 5 &&
+        beat.stageCue !== 'dawn_burst' &&
+        !s.otherworld.active
+      ) {
+        enterTrainOtherworld(248, 220);
+      }
 
       if (beat.actions) {
         for (const act of beat.actions) {
@@ -502,22 +587,26 @@ export function MidnightTrainGame({
         setBubbleAnchor(null);
       }
     },
-    [playCueSfx]
+    [enterTrainOtherworld, exitTrainOtherworld, playCueSfx]
   );
 
   // ---- Start a Carriage Chapter ----
   const enterCarriage = useCallback(
     (nextIndex: number, saveCheckpointFlag = true) => {
       clearTimers();
+      cancelCinematicShot(liveRef.current.cinematicCam);
       const clamped = Math.max(0, Math.min(K404_CARRIAGE_CHAPTERS.length - 1, nextIndex));
       const chapter = getK404Chapter(clamped);
-      const fresh = createCarriageLiveState(chapter);
+      const fresh = createCarriageLiveState(chapter, liveRef.current.otherworld);
       liveRef.current = fresh;
 
       setCarriageIndex(clamped);
       setInspectedClues([]);
+      inspectedCluesRef.current = [];
       setDoorUnlocked(false);
+      doorUnlockedRef.current = false;
       setClearCutscenePlayed(false);
+      clearCutscenePlayedRef.current = false;
       setNearbyClueId(null);
       setActiveClueId(null);
 
@@ -547,6 +636,10 @@ export function MidnightTrainGame({
   const startStoryRun = useCallback(
     (fromCheckpoint: boolean) => {
       clearTimers();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      resetOtherworldState(liveRef.current.otherworld);
+      setOtherworldUnlocked(false);
+      setInOtherworld(false);
       const current = loadAnomalyTrainSave();
       const startIdx = fromCheckpoint ? current.checkpointCarriage : 0;
       if (!fromCheckpoint) {
@@ -583,39 +676,48 @@ export function MidnightTrainGame({
       s.pendingSpecialId = null;
       s.playerWalking = false;
 
-      if (!s.bulkheadDoorOpen || autoFromClear) {
+      // Guard already-activated bulkhead lever/door: never reset progress back to 0 or repeat close-up zoom!
+      if (s.bulkheadDoorOpen || s.bulkheadDoorSlide >= 0.92) {
         s.bulkheadDoorOpen = true;
-        if (s.bulkheadDoorSlide > 0.85) s.bulkheadDoorSlide = 0;
-        if (!muted) {
-          horrorAudio.playLeverPull();
-          horrorAudio.playHeavyStoneSlide(1.9);
-        }
-        triggerCinematicShot(s.cinematicCam, {
-          focusX: 590,
-          focusY: 196,
-          zoom: 1.68,
-          durationSec: 2.6,
-          shakeAmp: 3.3,
-          caption: '「咔哒——轰隆隆！铁制车厢拉闸扳下，铆钉重型钢门轰然横移滑开！」',
-          accentHex: '#34d399',
-        });
-        koiRef.current?.burst(590 / TRAIN_W, 196 / TRAIN_H, '#34d399', {
-          count: 24,
-          speed: 125,
-        });
         if (!autoFromClear) {
           pushToast(
             doorUnlockedRef.current
-              ? '⚙️ 铁闸拉杆扳下，重型钢门轰然滑开！点击右侧通道即可进入下一节'
-              : '⚙️ 铁闸拉杆已扳下，重型钢门轰然滑开！（查清本节全部线索后即可通行）',
-            'good',
-            3600
+              ? '⚙️ 重型钢门已经滑开，点击右侧通道即可前往下一节车厢。'
+              : '⚙️ 铁闸拉杆已锁定开启，钢门保持敞开！（查清本节全部线索后即可通行）',
+            'info',
+            2400
           );
         }
-      } else {
-        s.bulkheadDoorOpen = false;
-        if (!muted) horrorAudio.playLeverPull();
-        pushToast('⚙️ 铁制车厢拉闸已复位，重型钢门缓缓合拢。', 'info', 2400);
+        return;
+      }
+
+      s.bulkheadDoorOpen = true;
+      if (!muted) {
+        horrorAudio.playLeverPull();
+        horrorAudio.playHeavyStoneSlide(1.9);
+      }
+      triggerCinematicShot(s.cinematicCam, {
+        focusX: 590,
+        focusY: 196,
+        zoom: 1.68,
+        durationSec: 2.6,
+        shakeAmp: 3.3,
+        caption: '「咔哒——轰隆隆！铁制车厢拉闸扳下，铆钉重型钢门轰然横移滑开！」',
+        accentHex: '#34d399',
+        shotKey: `k404_bulkhead_${s.carriageIndex}`,
+      });
+      koiRef.current?.burst(590 / TRAIN_W, 196 / TRAIN_H, '#34d399', {
+        count: 24,
+        speed: 125,
+      });
+      if (!autoFromClear) {
+        pushToast(
+          doorUnlockedRef.current
+            ? '⚙️ 铁闸拉杆扳下，重型钢门轰然滑开！点击右侧通道即可进入下一节'
+            : '⚙️ 铁闸拉杆已扳下，重型钢门轰然滑开！（查清本节全部线索后即可通行）',
+          'good',
+          3600
+        );
       }
     },
     [muted, pushToast]
@@ -623,8 +725,12 @@ export function MidnightTrainGame({
 
   const triggerLocomotiveThrottleMechanism = useCallback(() => {
     const s = liveRef.current;
+    // Guard already-pushed locomotive throttle: never reset progress back to 0 or repeat close-up zoom!
+    if (s.throttleOpen || s.throttlePush >= 0.92) {
+      s.throttleOpen = true;
+      return;
+    }
     s.throttleOpen = true;
-    s.throttlePush = 0;
     s.stageCue = 'dawn_burst';
     s.walkTargetX = null;
     s.pendingClueId = null;
@@ -643,15 +749,17 @@ export function MidnightTrainGame({
       shakeAmp: 3.6,
       caption: '「哐——黄金推进闸全速推满！翡翠压力表齐亮，破晓金芒划破 404 午夜铁轨！」',
       accentHex: '#fbbf24',
+      shotKey: 'k404_locomotive_throttle',
     });
     koiRef.current?.victoryShower(0.76, 0.52, 32);
-    pushToast('🚂 验票穿孔完成！机车黄金推进闸全速推满，翡翠仪表齐亮！', 'good', 3800);
+    pushToast('🚂 高压闸合拢完成！机车黄金推进闸全速推满，翡翠仪表齐亮！', 'good', 3800);
   }, [muted, pushToast]);
 
   // ---- 16+ Taboo Jumpscare Death Trap Trigger & Retry ----
   const triggerTabooTrap = useCallback(
     (deathId: HorrorDeathId) => {
       const s = liveRef.current;
+      cancelCinematicShot(s.cinematicCam);
       s.walkTargetX = null;
       s.pendingClueId = null;
       s.pendingNextDoor = false;
@@ -685,6 +793,9 @@ export function MidnightTrainGame({
     s.dawnAnimating = true;
     s.throttleOpen = true;
     s.stageCue = 'dawn_burst';
+    if (s.otherworld.active || s.otherworld.level > 0.01) {
+      exitTrainOtherworld(486, 204);
+    }
     if (!muted) {
       horrorAudio.playClockToll();
       soundEngine.playSecretUnlock();
@@ -713,7 +824,7 @@ export function MidnightTrainGame({
       dawnTimerRef.current = null;
       setPhase('ending');
     }, 1500);
-  }, [muted, onRailwayUnlocked]);
+  }, [exitTrainOtherworld, muted, onRailwayUnlocked]);
 
   // ---- Helper: Finalize an inspected clue and check carriage clear ----
   const finalizeInspectedClue = useCallback(
@@ -730,7 +841,8 @@ export function MidnightTrainGame({
         .filter((c) => c.required)
         .every((c) => nextInspected.includes(c.id));
 
-      if (allReqDone && !clearCutscenePlayed) {
+      if (allReqDone && !clearCutscenePlayedRef.current) {
+        clearCutscenePlayedRef.current = true;
         setClearCutscenePlayed(true);
         if (chapter.clearBeats.length > 0) {
           setCutsceneOrigin('clear');
@@ -746,6 +858,7 @@ export function MidnightTrainGame({
           triggerDawnFinale();
           return;
         }
+        doorUnlockedRef.current = true;
         setDoorUnlocked(true);
         if (chapter.index === 2 || chapter.index === 3) {
           triggerBulkheadMechanism(true);
@@ -760,7 +873,6 @@ export function MidnightTrainGame({
     },
     [
       applyBeatChoreography,
-      clearCutscenePlayed,
       muted,
       pushToast,
       triggerBulkheadMechanism,
@@ -772,6 +884,7 @@ export function MidnightTrainGame({
   const startClueCutscene = useCallback(
     (clue: K404CluePoint, skipPreMinigame = false) => {
       if (stageModeRef.current !== 'explore') return;
+      if (!skipPreMinigame && throttleBeatTimerRef.current !== null) return;
       const s = liveRef.current;
       s.walkTargetX = null;
       s.pendingClueId = null;
@@ -789,10 +902,21 @@ export function MidnightTrainGame({
         clue.id === 'dawn_brake' &&
         !solvedMinigamesRef.current.includes('k404_locomotive_breaker')
       ) {
+        cancelCinematicShot(s.cinematicCam);
         if (!muted) horrorAudio.playMetalClank();
         pendingMinigameClueRef.current = clue;
         setActiveMinigame('k404_locomotive_breaker');
         return;
+      }
+
+      // Climax anomalies erupt into the Otherworld (deduplicated inside triggerOtherworldShift!)
+      if (
+        clue.id === 'seat44_note' ||
+        clue.id === 'fog_mirror' ||
+        clue.id === 'mist_vent' ||
+        clue.id === 'truth_confrontation'
+      ) {
+        enterTrainOtherworld(clue.x, clue.y);
       }
 
       // Material foley cues for specific props
@@ -848,7 +972,7 @@ export function MidnightTrainGame({
       setStageMode('cutscene');
       applyBeatChoreography(clue.beats[0] ?? null);
     },
-    [applyBeatChoreography, muted, pushToast]
+    [applyBeatChoreography, enterTrainOtherworld, muted, pushToast]
   );
 
   // ---- Bespoke Tactile Minigame Completion Handlers ----
@@ -865,12 +989,13 @@ export function MidnightTrainGame({
       pendingMinigameClueRef.current = null;
 
       if (gameId === 'k404_pocketwatch_rewind') {
+        enterTrainOtherworld(pendingClue?.x ?? 320, pendingClue?.y ?? 186);
         if (!muted) {
           horrorAudio.playClockToll();
           horrorAudio.playLockUnlock();
         }
         koiRef.current?.burst(0.54, 0.54, '#fbbf24', { count: 28, speed: 135 });
-        pushToast('🕰️ 怀表倒拨至 23:55！00:04 午夜循环擒纵销已破解！', 'good', 3800);
+        pushToast('🕰️ 怀表倒拨至 23:55！表里裂隙洞开，冥轨 404 里世界降临！', 'anomaly', 3800);
         if (pendingClue) {
           finalizeInspectedClue(pendingClue.id);
         } else {
@@ -880,6 +1005,7 @@ export function MidnightTrainGame({
       }
 
       if (gameId === 'k404_locomotive_breaker') {
+        enterTrainOtherworld(486, 204);
         triggerLocomotiveThrottleMechanism();
         if (pendingClue) {
           throttleBeatTimerRef.current = window.setTimeout(() => {
@@ -890,6 +1016,7 @@ export function MidnightTrainGame({
       }
     },
     [
+      enterTrainOtherworld,
       finalizeInspectedClue,
       muted,
       pushToast,
@@ -943,6 +1070,7 @@ export function MidnightTrainGame({
         solvedMinigamesRef.current
       );
       if (mgId === 'k404_pocketwatch_rewind' && clueObj) {
+        cancelCinematicShot(liveRef.current.cinematicCam);
         pendingMinigameClueRef.current = clueObj;
         setActiveClueId(null);
         setStageMode('explore');
@@ -961,15 +1089,18 @@ export function MidnightTrainGame({
         triggerDawnFinale();
         return;
       }
-      setDoorUnlocked(true);
-      if (chapter.index === 2 || chapter.index === 3) {
-        triggerBulkheadMechanism(true);
-      } else if (!muted) {
-        horrorAudio.playLockUnlock();
-        horrorAudio.playWoodDoorCreak();
+      if (!doorUnlockedRef.current) {
+        doorUnlockedRef.current = true;
+        setDoorUnlocked(true);
+        if (chapter.index === 2 || chapter.index === 3) {
+          triggerBulkheadMechanism(true);
+        } else if (!muted) {
+          horrorAudio.playLockUnlock();
+          horrorAudio.playWoodDoorCreak();
+        }
+        koiRef.current?.burst(0.92, 0.5, '#fbbf24', { count: 22, speed: 130 });
+        pushToast(`✅ ${chapter.nextDoorLabel}已开启！点击右侧车门或下方按钮进入下一节`, 'good', 3800);
       }
-      koiRef.current?.burst(0.92, 0.5, '#fbbf24', { count: 22, speed: 130 });
-      pushToast(`✅ ${chapter.nextDoorLabel}已开启！点击右侧车门或下方按钮进入下一节`, 'good', 3800);
       setStageMode('explore');
       return;
     }
@@ -1151,6 +1282,7 @@ export function MidnightTrainGame({
       lastTime = now;
       const tSec = now / 1000;
       const s = liveRef.current;
+      s.time = tSec;
       const chapter = getK404Chapter(s.carriageIndex);
 
       // 1. Update player movement & hop
@@ -1248,8 +1380,9 @@ export function MidnightTrainGame({
         setNearbyClueId(closestId);
       }
 
-      // 4. Physical mechanisms, cinematic close-up camera & dawn finale sunlight progression
+      // 4. Physical mechanisms, cinematic close-up camera, Otherworld reality shift & dawn finale progression
       stepCinematicCamera(s.cinematicCam, dt);
+      stepOtherworldState(s.otherworld, dt);
       s.bulkheadDoorSlide = approachMechanismProgress(
         s.bulkheadDoorSlide,
         s.bulkheadDoorOpen,
@@ -1333,9 +1466,26 @@ export function MidnightTrainGame({
             throttlePush: s.throttlePush,
             showHints: showHintsRef.current,
             hoveredSpecialId: s.hoveredSpecialId,
+            horrorEscalation:
+              s.carriageIndex === 0
+                ? s.otherworld.level > 0.01 ||
+                  inspectedCluesRef.current.includes('seat44_note') ||
+                  solvedMinigamesRef.current.includes('k404_pocketwatch_rewind')
+                  ? Math.max(s.otherworld.level, 0.72)
+                  : 0
+                : s.carriageIndex === 1
+                  ? Math.max(s.otherworld.level, inspectedCluesRef.current.length > 0 ? 0.35 : 0.16)
+                  : s.carriageIndex === 2
+                    ? Math.max(s.otherworld.level, 0.52)
+                    : s.carriageIndex === 3
+                      ? Math.max(s.otherworld.level, 0.75)
+                      : s.carriageIndex === 4
+                        ? Math.max(s.otherworld.level, 0.9)
+                        : Math.max(s.otherworld.level, 0.85),
           };
 
           renderAnomalyTrainCarriage(ctx, renderState);
+          renderOtherworldOverlay(ctx, 640, 360, s.time, s.otherworld);
           ctx.restore();
         }
       }
@@ -1368,6 +1518,84 @@ export function MidnightTrainGame({
     };
   };
 
+  // ---- Unified Priority-Ranked, Euclidean-Distance Hit Resolver ----
+  // Ensures unsolved mini-game triggers & mechanisms ALWAYS beat already-examined props/exits/traps!
+  const resolveCanvasHit = (
+    pt: { x: number; y: number },
+    s: LiveTrainState,
+    chapter: K404CarriageChapter
+  ):
+    | { kind: 'special'; id: 'taboo_seat44' | 'taboo_fake_brake' | 'bulkhead_lever' | 'exit_door' }
+    | { kind: 'clue'; clue: K404CluePoint }
+    | null => {
+    type HitCandidate = {
+      priority: number;
+      distSq: number;
+      result:
+        | { kind: 'special'; id: 'taboo_seat44' | 'taboo_fake_brake' | 'bulkhead_lever' | 'exit_door' }
+        | { kind: 'clue'; clue: K404CluePoint };
+    };
+    const candidates: HitCandidate[] = [];
+    const pushIfHit = (
+      rect: TrainRect,
+      priority: number,
+      result: HitCandidate['result']
+    ) => {
+      if (!hitTestRect(pt.x, pt.y, rect)) return;
+      const cx = rect.x + rect.w / 2;
+      const cy = rect.y + rect.h / 2;
+      const dx = pt.x - cx;
+      const dy = pt.y - cy;
+      candidates.push({ priority, distSq: dx * dx + dy * dy, result });
+    };
+
+    // 1. Clue props (Tier 4 if active unsolved mini-game trigger, Tier 3 if uninspected, Tier 1 if already inspected)
+    for (const clue of chapter.clues) {
+      const hasUnsolvedMinigame =
+        getClueMinigameId(s.carriageIndex, clue.id, solvedMinigamesRef.current) !== null;
+      const isInspected = inspectedCluesRef.current.includes(clue.id);
+      const priority = hasUnsolvedMinigame ? 4 : isInspected ? 1 : 3;
+      pushIfHit(getClueHitRect(clue), priority, { kind: 'clue', clue });
+    }
+
+    // 2. Physical one-shot bulkhead lever (Tier 4 when unsolved, Tier 1 once locked open)
+    if (s.carriageIndex === 2 || s.carriageIndex === 3) {
+      const alreadyOpen = s.bulkheadDoorOpen || s.bulkheadDoorSlide >= 0.92;
+      pushIfHit(TRAIN_SPECIAL_RECTS.bulkhead_lever, alreadyOpen ? 1 : 4, {
+        kind: 'special',
+        id: 'bulkhead_lever',
+      });
+    }
+
+    // 3. Unlocked right-side exit door (Tier 2 — beats already-opened lever & inspected props!)
+    if (doorUnlockedRef.current && s.carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1) {
+      pushIfHit(TRAIN_SPECIAL_RECTS.exit_door, 2, {
+        kind: 'special',
+        id: 'exit_door',
+      });
+    }
+
+    // 4. 16+ Taboo death traps (Tier 2 — never steals clicks from uninspected adjacent clues or minigames!)
+    if (s.carriageIndex === 0) {
+      pushIfHit(TRAIN_SPECIAL_RECTS.taboo_seat44, 2, {
+        kind: 'special',
+        id: 'taboo_seat44',
+      });
+    }
+    if (s.carriageIndex === 3 || s.carriageIndex === 4) {
+      pushIfHit(TRAIN_SPECIAL_RECTS.taboo_fake_brake, 2, {
+        kind: 'special',
+        id: 'taboo_fake_brake',
+      });
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) =>
+      b.priority !== a.priority ? b.priority - a.priority : a.distSq - b.distSq
+    );
+    return candidates[0].result;
+  };
+
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (modalOpenRef.current || stageModeRef.current !== 'explore') {
       liveRef.current.hoveredClueId = null;
@@ -1378,42 +1606,20 @@ export function MidnightTrainGame({
     if (!pt) return;
     const s = liveRef.current;
     const chapter = getK404Chapter(s.carriageIndex);
+    const resolved = resolveCanvasHit(pt, s, chapter);
 
-    // Check 16+ taboo traps, mechanisms & exit door first using exact 2D sprite rects (+7px pad)
-    if (s.carriageIndex === 0 && hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.taboo_seat44)) {
-      s.hoveredSpecialId = 'taboo_seat44';
+    if (!resolved) {
+      s.hoveredSpecialId = null;
       s.hoveredClueId = null;
       return;
     }
-    if (
-      (s.carriageIndex === 3 || s.carriageIndex === 4) &&
-      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.taboo_fake_brake)
-    ) {
-      s.hoveredSpecialId = 'taboo_fake_brake';
+    if (resolved.kind === 'special') {
+      s.hoveredSpecialId = resolved.id;
       s.hoveredClueId = null;
-      return;
+    } else {
+      s.hoveredSpecialId = null;
+      s.hoveredClueId = resolved.clue.id;
     }
-    if (
-      (s.carriageIndex === 2 || s.carriageIndex === 3) &&
-      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.bulkhead_lever)
-    ) {
-      s.hoveredSpecialId = 'bulkhead_lever';
-      s.hoveredClueId = null;
-      return;
-    }
-    if (
-      doorUnlockedRef.current &&
-      s.carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1 &&
-      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.exit_door)
-    ) {
-      s.hoveredSpecialId = 'exit_door';
-      s.hoveredClueId = null;
-      return;
-    }
-
-    s.hoveredSpecialId = null;
-    const hit = chapter.clues.find((c) => hitTestRect(pt.x, pt.y, getClueHitRect(c)));
-    s.hoveredClueId = hit ? hit.id : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1428,60 +1634,48 @@ export function MidnightTrainGame({
     if (!pt) return;
     const s = liveRef.current;
     const chapter = getK404Chapter(s.carriageIndex);
+    const resolved = resolveCanvasHit(pt, s, chapter);
 
-    // 1. Taboo Trap ① (Carriage 01 painted Seat 44 -> train_seat44_gaze jumpscare!)
-    if (s.carriageIndex === 0 && hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.taboo_seat44)) {
-      triggerTabooTrap('train_seat44_gaze');
-      return;
-    }
-
-    // 2. Taboo Trap ② (Carriage 04/05 upper-wall crimson fake emergency brake -> train_black_mist jumpscare!)
-    if (
-      (s.carriageIndex === 3 || s.carriageIndex === 4) &&
-      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.taboo_fake_brake)
-    ) {
-      triggerTabooTrap('train_black_mist');
-      return;
-    }
-
-    // 3. Mechanism ① (Carriage 03/04 mounted iron carriage latch lever -> sliding steel bulkhead door!)
-    if (
-      (s.carriageIndex === 2 || s.carriageIndex === 3) &&
-      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.bulkhead_lever)
-    ) {
-      const leverX = TRAIN_SPECIAL_RECTS.bulkhead_lever.x;
-      if (Math.abs(s.playerX - (leverX - 18)) <= 92) {
-        triggerBulkheadMechanism(false);
-      } else {
-        s.walkTargetX = Math.min(566, leverX - 16);
-        s.pendingSpecialId = 'bulkhead_lever';
-        s.pendingClueId = null;
-        s.pendingNextDoor = false;
+    if (resolved?.kind === 'special') {
+      if (resolved.id === 'taboo_seat44') {
+        triggerTabooTrap('train_seat44_gaze');
+        return;
       }
-      return;
-    }
-
-    // 4. Clicking unlocked right-side exit door?
-    if (
-      doorUnlockedRef.current &&
-      s.carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1 &&
-      hitTestRect(pt.x, pt.y, TRAIN_SPECIAL_RECTS.exit_door)
-    ) {
-      if (Math.abs(s.playerX - (EXIT_DOOR_X - 24)) <= 76) {
-        handleGoNextCarriage();
-      } else {
-        s.walkTargetX = Math.min(578, EXIT_DOOR_X - 22);
-        s.pendingNextDoor = true;
-        s.pendingClueId = null;
-        s.pendingSpecialId = null;
+      if (resolved.id === 'taboo_fake_brake') {
+        triggerTabooTrap('train_black_mist');
+        return;
       }
-      return;
+      if (resolved.id === 'bulkhead_lever') {
+        if (s.bulkheadDoorOpen || s.bulkheadDoorSlide >= 0.92) {
+          triggerBulkheadMechanism(false);
+          return;
+        }
+        const leverX = TRAIN_SPECIAL_RECTS.bulkhead_lever.x;
+        if (Math.abs(s.playerX - (leverX - 18)) <= 92) {
+          triggerBulkheadMechanism(false);
+        } else {
+          s.walkTargetX = Math.min(566, leverX - 16);
+          s.pendingSpecialId = 'bulkhead_lever';
+          s.pendingClueId = null;
+          s.pendingNextDoor = false;
+        }
+        return;
+      }
+      if (resolved.id === 'exit_door') {
+        if (Math.abs(s.playerX - (EXIT_DOOR_X - 24)) <= 76) {
+          handleGoNextCarriage();
+        } else {
+          s.walkTargetX = Math.min(578, EXIT_DOOR_X - 22);
+          s.pendingNextDoor = true;
+          s.pendingClueId = null;
+          s.pendingSpecialId = null;
+        }
+        return;
+      }
     }
 
-    // 5. Clicking a clue prop (exact 2D sprite-fitted bounding rect +7px padding)?
-    const hit = chapter.clues.find((c) => hitTestRect(pt.x, pt.y, getClueHitRect(c)));
-
-    if (hit) {
+    if (resolved?.kind === 'clue') {
+      const hit = resolved.clue;
       const hr = getClueHitRect(hit);
       const targetX = Math.max(58, Math.min(578, hr.x + hr.w / 2));
       if (Math.abs(s.playerX - targetX) <= 84) {
@@ -1495,7 +1689,7 @@ export function MidnightTrainGame({
       return;
     }
 
-    // 6. Otherwise smoothly walk to clicked floor x-position
+    // Otherwise smoothly walk to clicked floor x-position
     s.walkTargetX = Math.max(56, Math.min(584, pt.x));
     s.pendingClueId = null;
     s.pendingNextDoor = false;
@@ -2051,6 +2245,21 @@ export function MidnightTrainGame({
             <span>🔍 提示框</span>
           </button>
 
+          {otherworldUnlocked && (
+            <button
+              type="button"
+              onClick={handleToggleOtherworld}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-black transition ${
+                inOtherworld
+                  ? 'border-red-500/80 bg-red-950/90 text-red-200 hover:bg-red-900'
+                  : 'border-sky-400/75 bg-sky-950/85 text-sky-200 hover:bg-sky-900'
+              }`}
+              title={inOtherworld ? '当前处于冥轨里世界，点击切换回表世界' : '当前处于表世界，点击切入冥轨里世界'}
+            >
+              <span>{inOtherworld ? '🩸 里世界' : '🌤 表世界'}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
@@ -2100,6 +2309,7 @@ export function MidnightTrainGame({
             type="button"
             onClick={() => {
               clearTimers();
+              cancelCinematicShot(liveRef.current.cinematicCam);
               setPhase('lobby');
             }}
             className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
@@ -2191,7 +2401,7 @@ export function MidnightTrainGame({
               }
             >
               <div
-                className={`no-scrollbar max-h-[8.5em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
+                className={`no-scrollbar max-h-[10em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
                   isNarratorBeat
                     ? 'border-amber-400/70 bg-[#121629]/94 text-amber-100'
                     : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'

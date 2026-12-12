@@ -674,31 +674,31 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
     h: 70,
     emoji: '⚙️',
     label: '卡死的青铜配重机括',
-    notebookTitle: '第三幕反转② · 黑潮帮走私印戒与断翅十七分钟',
+    notebookTitle: '第三幕反转② · 黑潮印戒、断翅与 404° 逆潮盘',
     notebookSummary:
-      '【惊天反转二】亲手拉起配重拉索并三度咬合钟摆铜齿后，一枚被齿轮咬变形的「黑潮走私帮黄铜印戒」从齿缝震落！1998 年走私匪徒潜塔别死配重，白帆孤身击退双匪、左翼被砸断，仍硬生生用单翅手摇 400 公斤铜棱镜十七分钟救下「星潮号」，耗尽力气昏死而蒙冤二十八年！',
+      '【惊天反转二】拉起配重并三度咬合钟摆铜齿后，一枚变形的「黑潮走私帮黄铜印戒」从齿缝震落！1998 年白帆断翅手摇 400 公斤铜镜十七分钟救下「星潮号」却蒙冤二十八年；更骇人的是，铜轴底盘竟露出了不可能存在于罗盘上的「404° 逆潮刻度」，骤然引动窗外墨黑风暴与深海寒雾！',
     notebookQuote:
-      '「机械停了，我就咬牙用一只好翅膀硬摇 400 公斤铜棱镜十七分钟——只要邮船活着，背点骂名又算什么。」',
+      '「机械停了，我一只好翅膀也照样摇它十七分钟——可这主轴底盘上的 404°，到底在给哪片海引航？！」',
     requiresMinigame: 'lighthouse_clockwork',
     // When re-inspecting after completion, replays the bombshell reveal directly!
     beats: [
       {
         speakerId: 'narrator',
         speakerName: '旁白',
-        text: '百年黄铜巨轮如今已恢复 60-BPM 完美节拍，掌心那枚带着齿轮压痕的「黑潮帮走私印戒」仍在幽幽泛着寒光。',
+        text: '百年黄铜巨轮以 60-BPM 沉稳轰鸣，轴心底盘那道幽蓝冷光映出的「404°」刻痕在狂风暗影下格外刺眼。',
         stageCue: 'clockwork_chime',
         sfxCue: 'gear',
       },
       {
         speakerId: 'captain_baifan',
         speakerName: '白帆',
-        text: '二十八年了……若不是你亲手拉起这根配重拉索，这枚足以洗雪清白的走私印戒，恐怕真要在齿缝里锈成灰了。',
-        actions: [{ actorId: 'captain_baifan', pose: 'salute', emote: 'heart' }],
+        text: '走私印戒找回来了，我倒不心慌——就是这 404° 邪门刻度转起来，连楼道里的海水都开始倒着往天花板流了。',
+        actions: [{ actorId: 'captain_baifan', pose: 'salute', emote: 'sweat' }],
       },
       {
         speakerId: 'beluga_bingchuan',
         speakerName: '冰川',
-        text: '黑潮帮印戒、重机油撕裂日志、以及你左翼的陈年折伤——每一环证据都已无懈可击。快校准右侧雾笛音叉，上四楼点亮全港！',
+        text: '黑潮帮印戒、撕裂日志与 404° 逆潮刻盘全部串起来了！快敲响右侧共鸣海雾音叉，再上四楼一探究竟！',
         actions: [{ actorId: 'beluga_bingchuan', emote: 'sparkle' }],
       },
     ],
@@ -734,29 +734,29 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
       {
         speakerId: 'narrator',
         speakerName: '旁白',
-        text: '铛——嗡嗡嗡！清越雄浑的铜管泛音直贯塔顶，窗外翻涌的银白浓雾竟被声浪震开了一道清冽银隙！',
+        text: '铛——嗡嗡嗡！青铜泛音直贯塔顶，可下一秒，雾号铜管里竟反向传回了一阵阴冷沙哑、不属于今夜的沉船汽笛回声！',
         stageCue: 'harmonic_wave',
         sfxCue: 'chime',
       },
       {
         speakerId: 'player',
         speakerName: '我',
-        text: '听！连脚下的铸铁地板都在共振——外海浓雾深处，有船队听见灯塔重新苏醒的声音了！',
-        actions: [{ actorId: 'player', hop: true, emote: 'music' }],
+        text: '等等——窗外海面上根本没看见船影，这声湿漉漉的汽笛回响，怎么像是直接从海底礁谷底下响起来的？！',
+        actions: [{ actorId: 'player', hop: true, emote: 'shock' }],
       },
       {
         speakerId: 'captain_baifan',
         speakerName: '白帆',
-        text: '周年风暴正到最猛的时刻，海湾里的邮船和渔船都在等灯塔引路！快带上音叉，咱们一起登上四楼「星穹菲涅尔灯台」！',
+        text: '好家伙，海里回音比我还准点，这帮老伙计是连着二十八年没交停泊费吗？……别发愣，快跟我上四楼星穹灯台！',
         actions: [
-          { actorId: 'captain_baifan', show: true, moveToX: 288, facing: 'right', pose: 'salute', emote: 'sparkle' },
+          { actorId: 'captain_baifan', show: true, moveToX: 288, facing: 'right', pose: 'salute', emote: 'sweat' },
         ],
         sfxCue: 'chime',
       },
       {
         speakerId: 'beluga_bingchuan',
         speakerName: '冰川',
-        text: '全部物证与机械声光系统均已就位！上四楼校准菲涅尔三棱镜、拉响「短·短·长」归航雾笛，为二十八年前那一夜画上真正的句号！',
+        text: '声波频率竟然和 404° 逆潮盘完全共振！全部物证与机械声光系统已就位，立刻登顶四楼揭开主棱镜的终极秘密！',
         actions: [{ actorId: 'beluga_bingchuan', pose: 'salute', emote: 'sparkle' }],
       },
     ],
@@ -797,21 +797,21 @@ export const CLOCKWORK_POST_MINIGAME_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '咔哒——轰隆隆！！三道铜齿清脆咬合，百年黄铜主轴骤然恢复 60-BPM 飞转，一枚锈迹斑斑的硬物从齿缝中「当啷」弹落！',
+    text: '咔哒——轰隆隆！！三道铜齿咬合的刹那，窗外暴风骤然压黑天际！一枚变形的黄铜印戒「当啷」弹落，冰冷的深海寒雾倒灌进三楼机械层！',
     stageCue: 'clockwork_chime',
     sfxCue: 'symphony',
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '那不是松掉的插销……是一枚刻着「锚蛇徽记」的黄铜走私印戒！戒圈上还留着深深的齿轮咬痕！',
+    text: '这是刻着「锚蛇徽记」的走私印戒——等等，石壁缝怎么在往外渗又黑又腥的海锈水，室温一下子跌到零下了？！',
     actions: [{ actorId: 'player', hop: true, emote: 'shock' }],
     sfxCue: 'chime',
   },
   {
     speakerId: 'beluga_bingchuan',
     speakerName: '冰川',
-    text: '「黑潮走私帮」的头目印戒？！1998 年横行东礁的那伙亡命之徒！它怎么会死死卡在灯塔最核心的配重齿轮里？！',
+    text: '「黑潮走私帮」头目印戒！而且你看刚被震开的黄铜主轴底盘——上面竟隐隐亮起了一圈幽冷诡异的「404°」禁刻方位角！',
     actions: [
       { actorId: 'beluga_bingchuan', moveToX: 282, facing: 'left', emote: 'shock' },
     ],
@@ -819,7 +819,7 @@ export const CLOCKWORK_POST_MINIGAME_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '旋梯口传来急促踉跄的脚步声——听见巨轮轰鸣的老海鸥「白帆」赶上三楼，目光钉死在那枚黄铜印戒上，浑身剧烈一震。',
+    text: '旋梯口传来急促脚步声——白帆拎着铜扳手冲上三楼，一眼钉死那枚印戒，又抬头瞥了眼结霜渗水的铁梁，嘴角狠狠抽了两下。',
     actions: [
       { actorId: 'captain_baifan', show: true, moveToX: 472, facing: 'left', emote: 'shock' },
     ],
@@ -828,7 +828,7 @@ export const CLOCKWORK_POST_MINIGAME_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'captain_baifan',
     speakerName: '白帆',
-    text: '……原来它一直卡在主轴最深处。二十八年了，我每次检修都听见齿缝发涩，却怎么也摸不到它……',
+    text: '……印戒真卡在主轴最深处。二十八年了，我每次检修都听见齿缝发涩，还以为是老齿轮闹风湿呢。',
     actions: [
       { actorId: 'captain_baifan', moveToX: 404, facing: 'left', emote: 'sweat' },
     ],
@@ -836,45 +836,39 @@ export const CLOCKWORK_POST_MINIGAME_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '白帆船长，告诉我真相吧！1998 年 11 月 14 日 23:40，是黑潮帮走私歹徒潜进三楼别死了配重销，对不对？！',
+    text: '白帆船长，告诉我 1998 年 11 月 14 日 23:40 的真相吧！是黑潮帮走私歹徒潜进三楼别死了配重销，对不对？！',
     actions: [{ actorId: 'player', facing: 'right', emote: 'idea' }],
   },
   {
     speakerId: 'captain_baifan',
     speakerName: '白帆',
-    text: '……是两个浑身重机油味的走私打手。他们想趁那场台风偷运私货过东礁，怕塔光暴露驳船、引来缉私艇，便破门砸毁了配重销。',
+    text: '……是两个浑身重机油味的走私打手。他们想趁台风偷运私货过东礁，怕塔光引来缉私艇，便破门砸毁了配重销。',
     actions: [{ actorId: 'captain_baifan', emote: 'none' }],
   },
   {
     speakerId: 'beluga_bingchuan',
     speakerName: '冰川',
-    text: '等等！配重销一断，顶楼 400 公斤的菲涅尔铜棱镜瞬间停转。可海事记录写着，十七分钟后塔光竟奇迹般再次扫向东礁，救了「星潮号」——那是怎么做到的？！',
+    text: '配重一断，顶楼 400 公斤的菲涅尔铜棱镜瞬间停转。可十七分钟后塔光竟奇迹般重新扫向东礁，救了「星潮号」——那是怎么做到的？！',
     actions: [{ actorId: 'beluga_bingchuan', facing: 'right', emote: 'shock' }],
   },
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '老海鸥船长沉默了许久，终于缓缓掀开旧黄雨衣一角——他左翼羽毛下，竟是一道早已畸形愈合的陈年折骨重伤。',
+    text: '老海鸥船长沉默许久，缓缓掀开旧黄雨衣一角——他左翼羽毛下，竟是一道早已畸形愈合的陈年折骨重伤。',
     stageCue: 'warm_hearth',
     sfxCue: 'paper',
   },
   {
     speakerId: 'captain_baifan',
     speakerName: '白帆',
-    text: '我在漆黑里独自拦下两个歹徒，左翼挨了铁撬棍一击，搏斗中扯掉了领头人手指上的印戒……可他们逃走时，齿轮已经卡死了。',
-    actions: [{ actorId: 'captain_baifan', emote: 'sweat' }],
-  },
-  {
-    speakerId: 'captain_baifan',
-    speakerName: '白帆',
-    text: '眼看「星潮号」马上撞礁，我爬上四楼，靠仅剩的一只右翅死死抵住底座，硬生生手摇 400 公斤重的铜棱镜转了整整十七分钟……直到听见邮船转向，才滚下楼梯昏了过去。',
+    text: '我在漆黑里拦下两个歹徒，左翼挨了一记铁撬棍，只扯下领头人的印戒。眼看「星潮号」快撞礁，我便爬上四楼，拿仅剩的右翅硬生生手摇 400 公斤铜镜十七分钟……直到邮船转向，才滚下楼梯昏过去。',
     actions: [{ actorId: 'captain_baifan', pose: 'salute', emote: 'heart' }],
     stageCue: 'warm_hearth',
   },
   {
     speakerId: 'beluga_bingchuan',
     speakerName: '冰川',
-    text: '……你拼着断翅救了一整船人，醒来却因为印戒深陷齿缝、死无对证，被草率的听证会扣上「当班睡着」的骂名？！整整二十八年？！',
+    text: '你拼着断翅救了一百四十八条人命，醒来却因为印戒深陷齿缝、死无对证，被听证会扣上「当班打盹」的污名整整二十八年？！',
     actions: [
       { actorId: 'beluga_bingchuan', hop: true, emote: 'shock' },
       { actorId: 'player', emote: 'shock' },
@@ -883,19 +877,19 @@ export const CLOCKWORK_POST_MINIGAME_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'captain_baifan',
     speakerName: '白帆',
-    text: '呵，老海鸥嘴笨，没物证说什么都像狡辩。只要那一百多位旅客平平安安回家了，守塔人挨点委屈，值当的。',
-    actions: [{ actorId: 'captain_baifan', emote: 'heart' }],
+    text: '呵，骂名算什么，活人平安回家最要紧。——不过话又说回来，这刚转出来的「404°」是什么鬼刻盘？一圈才三百六十度，当年修塔的铁匠拿二锅头当水平仪使的？',
+    actions: [{ actorId: 'captain_baifan', emote: 'sweat' }],
     sfxCue: 'chime',
   },
   {
-    speakerId: 'player',
-    speakerName: '我',
-    text: '不！二十八年的不公，今晚由我们来彻底改写！快去校准右侧的「共鸣海雾音叉」，然后一起登上四楼星穹灯台！',
+    speakerId: 'beluga_bingchuan',
+    speakerName: '冰川',
+    text: '不对！404° 不是刻错了——它是古海图记载的「逆潮盲角」！铜齿一归位，螺旋石阶暗处已经开始浮现湿漉漉的沉海亡影，必须立刻校准右侧音叉、上四楼查明顶镜！',
     actions: [
-      { actorId: 'player', hop: true, emote: 'sparkle' },
-      { actorId: 'beluga_bingchuan', facing: 'right', emote: 'sparkle' },
+      { actorId: 'beluga_bingchuan', facing: 'right', hop: true, emote: 'shock' },
+      { actorId: 'player', emote: 'shock' },
     ],
-    sfxCue: 'chime',
+    sfxCue: 'foghorn',
   },
 ];
 
@@ -1335,12 +1329,12 @@ export function buildIncompletePrismBeats(
   ];
 }
 
-// ACT 4 Pre-Minigame Urgent Storm-Peak Sequence (launches `lighthouse_fresnel`)
+// ACT 4 Pre-Minigame Urgent Storm-Peak & 404° Supernatural Reversed-Beacon Twist (launches `lighthouse_fresnel`)
 export const FRESNEL_PRE_MINIGAME_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '呼啸狂风中，白帆、阿邮与冰川顺着旋梯齐聚四楼玻璃穹顶！浓雾最深处，传来「星潮号」焦急的远海汽笛！',
+    text: '呼啸狂风中，白帆、阿邮与冰川齐聚四楼穹顶！玻璃外原本苍白的海雾竟压成墨蓝诡潮，远海深处传来重重叠叠的远古雾笛！',
     actions: [
       { actorId: 'captain_baifan', show: true, moveToX: 186, facing: 'right', hop: true, emote: 'shock' },
       { actorId: 'otter_ayou', show: true, moveToX: 416, facing: 'left', hop: true, emote: 'shock' },
@@ -1353,30 +1347,56 @@ export const FRESNEL_PRE_MINIGAME_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'beluga_bingchuan',
     speakerName: '冰川',
-    text: '台风眼正掠过东礁！三楼铜齿已满功率运转，但必须立刻手动调节三枚菲涅尔水晶棱镜，把光束精准汇焦在「星潮号」船首！',
-    actions: [{ actorId: 'beluga_bingchuan', pose: 'hold_fork', emote: 'sparkle' }],
+    text: '见鬼——煤油液位正在疯狂暴跌，气压计指针全倒转了！可雷达上「星潮号」还在三海里外，主棱镜却死死锁在 404° 逆向刻度，对着空无一物的黑海狂抽能量！',
+    actions: [{ actorId: 'beluga_bingchuan', pose: 'hold_fork', emote: 'shock' }],
   },
   {
     speakerId: 'captain_baifan',
     speakerName: '白帆',
-    text: '三镜聚光之后，紧接着拉响黄铜雾笛——「短 · 短 · 长」！那是 1998 年我与整片海湾立下的平安归航信号！',
+    text: '我就说灯油怎么烧得跟开挖掘机似的，合着海神天天蹭我家免费引航信号！',
+    actions: [{ actorId: 'captain_baifan', emote: 'sweat' }],
+  },
+  {
+    speakerId: 'narrator',
+    speakerName: '旁白',
+    text: '话音刚落，穹顶外风暴云涡骤然倒卷！！404° 逆光竟像利刃般劈开黑海，一道惨白空间裂隙轰然洞开——十几艘锈蚀半沉的百年幽灵古船正顺着光柱缓缓浮出海面！',
+    stageCue: 'mist_swirl',
+    sfxCue: 'foghorn',
+  },
+  {
+    speakerId: 'otter_ayou',
+    speakerName: '阿邮',
+    text: '呀啊啊——那些船舷上的番号……全是几十年前在东礁失事的沉船！！连螺旋石阶下面都站满了提着旧风灯的半透明水手影子！！',
+    actions: [{ actorId: 'otter_ayou', hop: true, emote: 'shock' }],
+    sfxCue: 'chime',
+  },
+  {
+    speakerId: 'beluga_bingchuan',
+    speakerName: '冰川',
+    text: '原来如此！404° 逆向菲涅尔棱镜根本不是照给阳间看的——它是「逆潮引魂灯」！当年黑潮帮别死主轴，连带把迷航沉海的幽灵船队也困在了 1998 的浓雾裂隙里！',
+    actions: [{ actorId: 'beluga_bingchuan', hop: true, emote: 'shock' }],
+  },
+  {
+    speakerId: 'captain_baifan',
+    speakerName: '白帆',
+    text: '怪不得我手摇了十七分钟铜镜后，这二十八年老听见塔下有人敲门递船票……别抖了！快调节三枚水晶棱镜校准 404° 界隙，拉响「短 · 短 · 长」归航雾笛——活船要救，迷路二十八年的老船员们咱也一并送回正轨！',
     actions: [{ actorId: 'captain_baifan', pose: 'salute', emote: 'sparkle' }],
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '交给我来操作！三棱镜聚光、黄铜雾笛待命——今晚，让星光劈开二十八年浓雾！',
+    text: '交给我！三棱镜聚光、黄铜雾笛待命——今晚不管阳间客轮还是沉海幽灵舰队，统统照亮归航路！',
     actions: [{ actorId: 'player', hop: true, emote: 'sparkle' }],
     sfxCue: 'chime',
   },
 ];
 
-// ACT 5 · 迟来二十八年的全港鸣笛昭雪 (14 Soaring, Tear-Jerking Climax Beats!)
+// ACT 5 · 逆潮幽灵舰队鸣笛致敬 & 迟来二十八年的全港昭雪 (16 High-Energy Supernatural + Dark Humor + Tear-Jerking Climax Beats!)
 export const LIGHTHOUSE_FINALE_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '唰——！！三道菲涅尔水晶光束轰然合拢，化作炽烈磅礴的金色光柱，一举劈开笼罩海岬二十八年的银白浓雾！',
+    text: '唰——！！三道菲涅尔水晶光束轰然合拢，404° 逆光瞬间化作贯穿阴阳两界的星金色巨柱，将笼罩东礁二十八年的墨黑风暴裂隙彻底劈亮！',
     actions: [
       { actorId: 'captain_baifan', show: true, moveToX: 186, facing: 'right', emote: 'sparkle' },
       { actorId: 'otter_ayou', show: true, moveToX: 416, facing: 'left', emote: 'sparkle' },
@@ -1389,35 +1409,49 @@ export const LIGHTHOUSE_FINALE_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '呜——呜——呜————！「短 · 短 · 长」归航雾笛声如惊雷滚过十里海面，金色星尘在玻璃穹顶下漫天飞舞！',
+    text: '呜——呜——呜————！「短 · 短 · 长」归航雾笛震彻云霄，裂隙深处那支庞大的沉海幽灵船队竟集体亮起苍蓝鬼火桅灯，列成两排笔直的仪仗舰阵！',
     stageCue: 'starlight_symphony',
     sfxCue: 'foghorn',
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '快看雾海外面！！「星潮号」精准避开东礁驶进主航道了——而且整个海滨湾的船只都亮起了灯火！',
-    actions: [{ actorId: 'player', hop: true, emote: 'sparkle' }],
+    text: '快看海面！！幽灵船队根本没有撞过来——他们正在用船身替迷雾里的现世邮船「星潮号」挡住暗礁恶浪！！',
+    actions: [{ actorId: 'player', hop: true, emote: 'shock' }],
+    stageCue: 'starlight_symphony',
+  },
+  {
+    speakerId: 'captain_baifan',
+    speakerName: '白帆',
+    text: '咳咳，都排队靠边啊！活船走左道、幽灵船走右道，谁敢在东礁实线加塞，老子拿这把百年大扳手敲他船壳！',
+    actions: [{ actorId: 'captain_baifan', pose: 'wave', hop: true, emote: 'sweat' }],
     stageCue: 'starlight_symphony',
   },
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '呜————！呜————！呜————！刹那间，海滨港内外数十艘邮轮、渔船与巡逻艇同时拉响汽笛，震彻整片夜空！',
+    text: '呜————！呜————！刹那间，海面之上的现世船队与裂隙之中的幽灵古船竟然跨越阴阳同步拉响三声致敬长笛，连穹顶玻璃都震起漫天金尘！',
     stageCue: 'starlight_symphony',
     sfxCue: 'symphony',
   },
   {
+    speakerId: 'beluga_bingchuan',
+    speakerName: '冰川',
+    text: '震撼……沉海幽灵船队的领航幽影船长，刚才竟隔着裂隙托起了一盏冰蓝星火灯，朝白帆船长行了一个完整的百年海礼！',
+    actions: [{ actorId: 'beluga_bingchuan', moveToX: 468, facing: 'left', emote: 'shock' }],
+    stageCue: 'starlight_symphony',
+  },
+  {
     speakerId: 'captain_baifan',
     speakerName: '白帆',
-    text: '这……这全港齐鸣的致敬礼笛，是在回应星光灯塔吗？二十八年了，我以为海湾早就忘了这座老塔……',
+    text: '这……连沉在海底的老伙计们，和全港的活船，都在同时回应星光灯塔吗？二十八年了，我以为海湾早就忘了这座老塔……',
     actions: [{ actorId: 'captain_baifan', moveToX: 212, facing: 'right', emote: 'shock' }],
     stageCue: 'starlight_symphony',
   },
   {
     speakerId: 'otter_ayou',
     speakerName: '阿邮',
-    text: '谁也没有忘记您，白帆前辈！！快看我刚才从港口急件袋里取出的防水邮包——它是 1998 年「星潮号」留给灯塔的封存件！',
+    text: '谁也没有忘记您，白帆前辈！！刚才裂隙潮浪把一只沉在暗礁底的防水邮包托上了窗台——那是 1998 年「星潮号」留给灯塔的封存件！',
     actions: [
       { actorId: 'otter_ayou', moveToX: 394, facing: 'left', pose: 'hold_bottle', hop: true, emote: 'heart' },
     ],
@@ -1427,7 +1461,7 @@ export const LIGHTHOUSE_FINALE_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '阿邮颤抖着启开防水油布封口，数十封盖着「1998 · 星潮号全体旅客」邮戳的泛黄感谢信，如雪片般摊满掌心！',
+    text: '阿邮颤抖着启开防水油布封口，数十封盖着「1998 · 星潮号全体旅客」邮戳的泛黄感谢信，夹着一枚沾满海盐的幽蓝引航铜章落满掌心！',
     stageCue: 'starlight_symphony',
     sfxCue: 'chime',
   },
@@ -1441,7 +1475,7 @@ export const LIGHTHOUSE_FINALE_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'otter_ayou',
     speakerName: '阿邮',
-    text: '还有这封、这一整沓全都是！「我们远远望见穹顶里有道带血的翅膀在徒手推动铜镜——是您用双翼撑住了整片海的光！」',
+    text: '还有这一整沓全都是！「我们远远望见穹顶里有道带血的翅膀在徒手推动铜镜——是您用双翼撑住了整片海的光！」',
     actions: [{ actorId: 'otter_ayou', pose: 'wave', emote: 'heart' }],
     stageCue: 'starlight_symphony',
     sfxCue: 'chime',
@@ -1449,39 +1483,36 @@ export const LIGHTHOUSE_FINALE_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'captain_baifan',
     speakerName: '白帆',
-    text: '……原来那一晚，真的有人看见了。原来他们一直知道，星光灯塔从来没有抛下过任何一艘船……',
+    text: '……原来那一晚，不管是活人还是沉海的旧魂，全都看见了。原来星光灯塔从来没有抛下过任何一艘船……',
     actions: [{ actorId: 'captain_baifan', pose: 'salute', emote: 'sweat' }],
     stageCue: 'starlight_symphony',
   },
   {
     speakerId: 'beluga_bingchuan',
     speakerName: '冰川',
-    text: '白帆船长，请昂首站直！焦痕密电、90% 油压与重机油撕裂日志、以及齿缝里的黑潮帮走私印戒——物证链已铁案如山！',
-    actions: [
-      { actorId: 'beluga_bingchuan', moveToX: 468, facing: 'left', pose: 'hold_fork', emote: 'sparkle' },
-    ],
-    stageCue: 'starlight_symphony',
-    sfxCue: 'chime',
-  },
-  {
-    speakerId: 'beluga_bingchuan',
-    speakerName: '冰川',
-    text: '我以海洋联邦海事与气象调查官的名义起誓：明晨第一道电波，全联邦将刊发正式平反公报，彻查走私余党，为您补授「金翼守夜勋章」！',
+    text: '白帆船长，请昂首站直！焦痕密电、90% 油压撕裂日志、黑潮帮走私印戒与全船感谢信——铁案如山！明晨联邦将正式为您平反并补授「金翼守夜勋章」！',
     actions: [{ actorId: 'beluga_bingchuan', pose: 'salute', hop: true, emote: 'sparkle' }],
     stageCue: 'starlight_symphony',
     sfxCue: 'symphony',
   },
   {
+    speakerId: 'narrator',
+    speakerName: '旁白',
+    text: '最后一记幽远礼笛消散在东海尽头，幽灵舰队顺着 404° 光隙安然驶向归途。深海风暴如退去的暗纱般剥落，第一缕清澈晨曦稳稳照回百年灯塔！',
+    stageCue: 'starlight_symphony',
+    sfxCue: 'chime',
+  },
+  {
     speakerId: 'player',
     speakerName: '我',
-    text: '迟来二十八年的公道，终于在今夜随塔光一起照亮全港。白帆船长，您不是失职的罪人——您是东海最了不起的守夜英雄！',
+    text: '浓雾散尽、晨光重回东礁，二十八年的不公也彻底昭雪了。白帆船长，您不是失职的罪人——您是横跨阴阳两海最了不起的守夜英雄！',
     actions: [{ actorId: 'player', hop: true, emote: 'heart' }],
     stageCue: 'starlight_symphony',
   },
   {
     speakerId: 'captain_baifan',
     speakerName: '白帆',
-    text: '哈哈……好、真好啊！二十八年的心雾终于散尽了！走，下楼喝我煮得最烫的一锅红糖姜茶——敬星光，敬归航，敬永不迟到的真相！',
+    text: '哈哈……好、真好啊！这帮幽灵船队总算结清引航费走了！走，下楼喝我煮得最烫的红糖姜茶——敬星光，敬归航，也敬今晚顺路蹭光的诸位老船长！',
     actions: [
       { actorId: 'captain_baifan', pose: 'wave', hop: true, emote: 'heart' },
       { actorId: 'otter_ayou', pose: 'wave', hop: true, emote: 'sparkle' },
@@ -1493,15 +1524,15 @@ export const LIGHTHOUSE_FINALE_BEATS: LighthouseStoryBeat[] = [
 ];
 
 export const LIGHTHOUSE_ENDING_META: LighthouseEndingMeta = {
-  title: '✨ 终幕 · 迟来二十八年的全港昭雪',
-  subtitle: '金光撕裂 1998 浓雾 · 黑潮帮阴谋伏法 · 老守塔人白帆重获金翼荣耀',
+  title: '✨ 终幕 · 逆潮归航与二十八年昭雪',
+  subtitle: '404° 幽灵舰队鸣笛致敬 · 黑潮帮阴谋伏法 · 老守塔人白帆重获金翼荣耀',
   badge: '金翼守夜昭雪者',
   emoji: '🗼',
   firstClearCoins: LIGHTHOUSE_FIRST_CLEAR_COINS,
   epilogue: [
-    '三枚菲涅尔水晶棱镜汇成的磅礴金光穿透二十八年海雾，与「短 · 短 · 长」归航雾笛汇成响彻东海的礼赞，海滨湾数十艘航船同时鸣笛向星光灯塔致敬。',
-    '1998 年焦痕港务密电、90% 油压与重机油撕裂日志、以及从百年铜齿中震落的黑潮帮走私印戒构成了无懈可击的铁证链。次日清晨，海洋联邦向全港颁布正式平反公报，彻查走私旧案，并追授老海鸥船长白帆最高荣誉「金翼守夜勋章」。',
-    '一楼铸铁铜炉旁，红糖姜茶正冒着滚烫的白汽，阿邮将数十封 1998 年「星潮号」旅客感谢信装裱成册挂在墙上。白帆舒展羽翼，在崭新的值班簿首页写下：「1998 年那一夜的十七分钟从未熄灭——雾散天明，清白归港。」',
+    '三枚菲涅尔水晶棱镜汇成的 404° 星金巨柱劈开二十八年浓雾与沉海裂隙，迷航的百年幽灵舰队与海滨湾数十艘现世航船跨界同步鸣笛，向星光灯塔致以最高海礼，护送「星潮号」安然入港。',
+    '1998 年焦痕港务密电、90% 油压与重机油撕裂日志、以及从百年铜齿中震落的黑潮帮走私印戒构成了无懈可击的铁证链。风暴退散、晨曦回归后，海洋联邦向全港颁布正式平反公报，彻查走私旧案，并追授老海鸥船长白帆「金翼守夜勋章」。',
+    '一楼铸铁铜炉旁，红糖姜茶冒着滚烫白汽，阿邮将 148 名旅客的感谢信与那枚沾着幽蓝海盐的引航铜章装裱上墙。白帆笑着在崭新值班簿首页写下：「1998 年那一夜的十七分钟从未熄灭——雾散天明，阴阳诸船，尽数归港。」',
   ],
 };
 

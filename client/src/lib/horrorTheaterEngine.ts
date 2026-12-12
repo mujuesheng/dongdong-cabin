@@ -22,7 +22,9 @@ export type HorrorDeathId =
   | 'maple_shadowless_cup'
   | 'maple_100th_lantern'
   | 'ship_cursed_chest'
-  | 'ship_abyssal_chains';
+  | 'ship_abyssal_chains'
+  | 'manor_fireplace_stalker'
+  | 'zoo_abyss_stalker';
 
 export interface HorrorDeathDef {
   id: HorrorDeathId;
@@ -46,7 +48,8 @@ export interface HorrorDeathDef {
     | 'cracked_fox_mask'
     | 'white_flame_lantern'
     | 'cursed_chest_eyes'
-    | 'abyssal_chains';
+    | 'abyssal_chains'
+    | 'neck_snap_crimson';
 }
 
 export const HORROR_DEATH_DEFS: Record<HorrorDeathId, HorrorDeathDef> = {
@@ -193,6 +196,30 @@ export const HORROR_DEATH_DEFS: Record<HorrorDeathId, HorrorDeathDef> = {
     accentHex: '#06b6d4',
     bgHex: '#030812',
     visualKind: 'abyssal_chains',
+  },
+  manor_fireplace_stalker: {
+    id: 'manor_fireplace_stalker',
+    instance: 'manor',
+    code: 'DEAD END · M-03',
+    title: '壁炉噬影 · 折颈猩红',
+    subtitle: '从壁炉暗灰中爬出的血眼诡异在暖厅里追上了你',
+    epitaph: '一双冰冷僵硬的苍白利爪死死钳住你的双肩——清脆的「咔嚓」声在死寂暖厅里回荡，视野猛然歪斜，温热的猩红如花瓣般溅满整块红绒地毯……',
+    hint: '触碰壁炉惊醒血眼诡异后切勿原地停留！立刻冲向左右房门离开当前房间即可摆脱追逐并重置诡异。',
+    accentHex: '#dc2626',
+    bgHex: '#100307',
+    visualKind: 'neck_snap_crimson',
+  },
+  zoo_abyss_stalker: {
+    id: 'zoo_abyss_stalker',
+    instance: 'zoo',
+    code: 'DEAD END · Z-03',
+    title: '暗渠血影 · 折颈终局',
+    subtitle: '你没能在血眼暗渠诡异扑上之前逃出水族长廊',
+    epitaph: '身后潮湿腥臭的嘶吼贴上耳膜，惨白长爪扣住脖颈狠狠一拧——视野骤然倾斜翻转，大片猩红顺着碎裂玻璃缓缓淌开……',
+    hint: '惊动暗影追逐者后立刻跑向左右通道出口离开当前园区，甩上铁门即可摆脱追逐！',
+    accentHex: '#e11d48',
+    bgHex: '#0d0308',
+    visualKind: 'neck_snap_crimson',
   },
 };
 
@@ -637,52 +664,194 @@ class HorrorAudioEngine {
   }
 
   /**
-   * 16+ JUMPSCARE STINGER: Sub-bass slam + razor-sharp dissonant tritone/minor-2nd
-   * horror chord screech + crunchy static shatter burst!
+   * Dead-silence psychological horror buildup (0.0s - 0.82s before the strike):
+   * oppressive 38Hz dark-room pressure hum + single slow heartbeat + detuned music-box drop.
+   */
+  playJumpscareBuildup(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.36;
+
+    // 1. Suffocating 38Hz sub-room pressure hum
+    const hum = ctx.createOscillator();
+    const humGain = ctx.createGain();
+    hum.type = 'sine';
+    hum.frequency.setValueAtTime(42, now);
+    hum.frequency.linearRampToValueAtTime(34, now + 0.82);
+    humGain.gain.setValueAtTime(0.001, now);
+    humGain.gain.linearRampToValueAtTime(v * 0.68, now + 0.24);
+    humGain.gain.setValueAtTime(v * 0.72, now + 0.76);
+    humGain.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
+    hum.connect(humGain);
+    humGain.connect(ctx.destination);
+    hum.start(now);
+    hum.stop(now + 0.86);
+
+    // 2. Single eerie slow heartbeat thump at 0.25s
+    const beat = ctx.createOscillator();
+    const beatGain = ctx.createGain();
+    beat.type = 'sine';
+    beat.frequency.setValueAtTime(64, now + 0.22);
+    beat.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+    beatGain.gain.setValueAtTime(0.001, now + 0.22);
+    beatGain.gain.linearRampToValueAtTime(v * 0.9, now + 0.25);
+    beatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+    beat.connect(beatGain);
+    beatGain.connect(ctx.destination);
+    beat.start(now + 0.22);
+    beat.stop(now + 0.48);
+
+    // 3. Creepy detuned music-box note bending flat into dead silence
+    const box = ctx.createOscillator();
+    const boxGain = ctx.createGain();
+    box.type = 'triangle';
+    box.frequency.setValueAtTime(1244.5, now + 0.08); // D#6
+    box.frequency.exponentialRampToValueAtTime(1158, now + 0.68); // eerie downward sag
+    boxGain.gain.setValueAtTime(0.001, now + 0.08);
+    boxGain.gain.linearRampToValueAtTime(v * 0.24, now + 0.11);
+    boxGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    box.connect(boxGain);
+    boxGain.connect(ctx.destination);
+    box.start(now + 0.08);
+    box.stop(now + 0.75);
+  }
+
+  /** Sharp dry bone-snap crack + crimson splatter impact for neck-snap chase death CG. */
+  playBoneSnap(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const v = this.vol() * 0.56;
+
+    // 1. Crisp snapping bone crack (two ultra-short bandpass impulses 48ms apart)
+    for (const [offset, freq] of [
+      [0, 1450],
+      [0.048, 920],
+    ] as const) {
+      const dur = 0.065;
+      const count = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, count, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < count; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / count, 2.4);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(freq, now + offset);
+      bp.Q.setValueAtTime(2.8, now + offset);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(v * 1.15, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(ctx.destination);
+      src.start(now + offset);
+    }
+
+    // 2. Heavy wet splatter + floor collapse thud
+    const thud = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(86, now + 0.08);
+    thud.frequency.exponentialRampToValueAtTime(24, now + 0.42);
+    tg.gain.setValueAtTime(v * 0.9, now + 0.08);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    thud.connect(tg);
+    tg.connect(ctx.destination);
+    thud.start(now + 0.08);
+    thud.stop(now + 0.48);
+  }
+
+  /**
+   * 16+ PSYCHOLOGICAL HORROR JUMPSCARE STRIKE:
+   * Chest-punch 34Hz slam + analog-clipped waveshaped dissonant shriek +
+   * metallic fingernail-scrape harmonic + jagged VHS static rip!
    */
   playJumpscareStinger(): void {
     const ctx = this.getCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const v = this.vol() * 0.48;
+    const v = this.vol() * 0.52;
 
-    // 1. Sub-bass impact slam
+    // Shared soft-clipping distortion curve for terrifying analog VHS shriek bite
+    const shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const x = (i * 2) / 256 - 1;
+      curve[i] = Math.tanh(x * 5.2);
+    }
+    shaper.curve = curve;
+    const masterLim = ctx.createGain();
+    masterLim.gain.setValueAtTime(v * 0.72, now);
+    masterLim.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
+    shaper.connect(masterLim);
+    masterLim.connect(ctx.destination);
+
+    // 1. Violent 34Hz chest-slam impact
     const sub = ctx.createOscillator();
     const subGain = ctx.createGain();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(110, now);
-    sub.frequency.exponentialRampToValueAtTime(28, now + 0.42);
-    subGain.gain.setValueAtTime(v * 1.15, now);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    sub.frequency.setValueAtTime(128, now);
+    sub.frequency.exponentialRampToValueAtTime(24, now + 0.48);
+    subGain.gain.setValueAtTime(v * 1.25, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
     sub.connect(subGain);
     subGain.connect(ctx.destination);
     sub.start(now);
-    sub.stop(now + 0.5);
+    sub.stop(now + 0.58);
 
-    // 2. Piercing dissonant horror cluster (minor 2nd + tritone violin shriek)
-    const freqs = [554.37, 587.33, 783.99, 830.61, 1174.66];
+    // 2. Razor-sharp distorted horror shriek cluster (screaming formant + minor-2nd clash)
+    const freqs = [466.16, 493.88, 698.46, 739.99, 1396.91, 1975.53];
     freqs.forEach((f, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       const bp = ctx.createBiquadFilter();
       osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
-      osc.frequency.setValueAtTime(f, now);
-      osc.frequency.linearRampToValueAtTime(f * (idx % 2 === 0 ? 1.07 : 0.94), now + 0.72);
+      osc.frequency.setValueAtTime(f * (idx > 3 ? 1.12 : 1), now);
+      osc.frequency.exponentialRampToValueAtTime(
+        f * (idx % 2 === 0 ? 0.82 : 1.18),
+        now + 0.92
+      );
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(f * 1.4, now);
-      bp.Q.setValueAtTime(1.8, now);
+      bp.frequency.setValueAtTime(f * 1.35, now);
+      bp.Q.setValueAtTime(2.6, now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(v * 0.24, now + 0.018);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+      gain.gain.linearRampToValueAtTime(0.28, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
       osc.connect(bp);
       bp.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(shaper);
       osc.start(now);
-      osc.stop(now + 0.88);
+      osc.stop(now + 1.0);
     });
 
-    // 3. Harsh metallic/glass shatter noise burst
-    this.playStaticBurst(0.45);
+    // 3. Harsh jagged VHS static tear & glass-slam burst
+    const dur = 0.62;
+    const count = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, count, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < count; i++) {
+      const env = Math.pow(1 - i / count, 1.15);
+      const pulse = (i % 47 < 14) ? 1.0 : 0.35;
+      data[i] = (Math.random() * 2 - 1) * env * pulse;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(2100, now);
+    hp.frequency.linearRampToValueAtTime(880, now + dur);
+    hp.Q.setValueAtTime(1.1, now);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(v * 0.65, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(hp);
+    hp.connect(ng);
+    ng.connect(ctx.destination);
+    noise.start(now);
   }
 }
 

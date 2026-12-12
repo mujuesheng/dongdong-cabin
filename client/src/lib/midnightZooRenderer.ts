@@ -159,6 +159,8 @@ export interface ZooRenderState {
   whaleSonarSolved?: boolean;
   /** Toggleable hint brackets & floating clue/mechanism labels (default false for pure exploration) */
   showHints?: boolean;
+  /** 0..1 progressive horror & blood/decay intensity (0 = clean normal zoo in Act 1, ramps up with clues & explodes to 1 in Otherworld!) */
+  horrorIntensity?: number;
 }
 
 const ZOO_SPECIES_TO_SPRITE: Record<ZooActorSpecies, MysteryCastSpriteId> = {
@@ -1813,8 +1815,8 @@ function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderSt
   drawPixelLine(ctx, 352, 414, 386, 438, '#bae6fd', 2);
   drawPixelLine(ctx, 326, 386, 304, 408, '#93c5fd', 1);
   drawPixelLine(ctx, 378, 388, 410, 402, '#93c5fd', 1);
-  // Subtle crimson-rust pressure seepage trickling inside the cracked seal
-  if (!state.whaleSonarSolved) {
+  // Subtle crimson-rust pressure seepage trickling inside the cracked seal (only after horror ramps up!)
+  if (!state.whaleSonarSolved && (state.horrorIntensity ?? 0) > 0.25) {
     rect(ctx, 349, 418, 3, 28, '#7f1d1d');
     rect(ctx, 353, 424, 2, 22, '#991b1b');
   }
@@ -3415,12 +3417,13 @@ function drawZooAtmosphere(ctx: CanvasRenderingContext2D, state: ZooRenderState)
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
 
+  const horrorAmt = clamp01(state.horrorIntensity ?? 0);
   let darkAlpha =
     state.zoneId === 'staff_archive'
-      ? 0.08
+      ? 0.06 + 0.04 * horrorAmt
       : state.zoneId === 'whale_aquarium'
-        ? 0.14
-        : 0.19;
+        ? 0.09 + 0.08 * horrorAmt
+        : 0.09 + 0.12 * horrorAmt;
   if (state.stageCue === 'dawn_opening') darkAlpha *= 0.12;
   darkAlpha *= 1 - dawn * 0.92;
 
@@ -3487,12 +3490,14 @@ function drawZooAtmosphere(ctx: CanvasRenderingContext2D, state: ZooRenderState)
     ctx.stroke();
   }
 
-  // 16+ Atmospheric Horror Grading Overlay (fades cleanly to 0 during sunrise finale!)
-  renderHorrorAtmosphereOverlay(ctx, state.time, {
-    dreadLevel: (1 - dawn) * 0.62,
-    tint: 'abyss',
-    enableFlicker: true,
-  });
+  // 16+ Atmospheric Horror Grading Overlay (ZERO at peaceful Act 1 start; ramps with clues & explodes in Otherworld; fades to 0 at sunrise!)
+  if (horrorAmt > 0.01) {
+    renderHorrorAtmosphereOverlay(ctx, state.time, {
+      dreadLevel: (1 - dawn) * 0.62 * horrorAmt,
+      tint: 'abyss',
+      enableFlicker: horrorAmt > 0.35,
+    });
+  }
 
   // Golden-Rose Sunrise Opening Rays (Finale!)
   const effectiveDawn = Math.max(dawn, state.stageCue === 'dawn_opening' ? 0.7 : 0);
@@ -3523,7 +3528,8 @@ function drawZooAtmosphere(ctx: CanvasRenderingContext2D, state: ZooRenderState)
 }
 
 function drawZooHorrorDetails(ctx: CanvasRenderingContext2D, state: ZooRenderState): void {
-  const intensity = clamp01(1 - clamp01(state.dawnProgress));
+  const horrorAmt = clamp01(state.horrorIntensity ?? 0);
+  const intensity = clamp01((1 - clamp01(state.dawnProgress)) * horrorAmt);
   if (intensity <= 0.02) return;
   const t = state.time;
 

@@ -73,11 +73,20 @@ import {
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
 import {
   approachMechanismProgress,
+  cancelCinematicShot,
   createCinematicCameraState,
   stepCinematicCamera,
   triggerCinematicShot,
   type CinematicCameraState,
 } from '../lib/cinematicCamera';
+import {
+  createOtherworldState,
+  renderOtherworldOverlay,
+  resetOtherworldState,
+  stepOtherworldState,
+  triggerOtherworldShift,
+  type OtherworldState,
+} from '../lib/otherworldShiftEngine';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import {
   MysteryMinigameModal,
@@ -124,6 +133,7 @@ interface LiveZooState {
   dawnAnimating: boolean;
   projectorLit: boolean;
   cinematicCam: CinematicCameraState;
+  otherworld: OtherworldState;
   sonarBreakerOpen: boolean;
   sonarBreakerPulled: number;
   lionPedestalOpen: boolean;
@@ -170,7 +180,8 @@ function createZoneLiveState(
     sonarBreakerOpen?: boolean;
     lionPedestalOpen?: boolean;
     archiveGateOpen?: boolean;
-  }
+  },
+  existingOtherworld?: OtherworldState
 ): LiveZooState {
   const sonarOpen = Boolean(mechanisms?.sonarBreakerOpen);
   const lionOpen = Boolean(mechanisms?.lionPedestalOpen);
@@ -196,6 +207,7 @@ function createZoneLiveState(
     dawnAnimating: false,
     projectorLit,
     cinematicCam: createCinematicCameraState(),
+    otherworld: existingOtherworld ?? createOtherworldState('zoo'),
     sonarBreakerOpen: sonarOpen,
     sonarBreakerPulled: sonarOpen ? 1 : 0,
     lionPedestalOpen: lionOpen,
@@ -284,6 +296,8 @@ export function MidnightZooGame({
   const [lionPedestalOpenUI, setLionPedestalOpenUI] = useState<boolean>(() =>
     loadMidnightZooSave().discoveredClues.includes('lion_pedestal_note')
   );
+  const [otherworldUnlocked, setOtherworldUnlocked] = useState(false);
+  const [otherworldActive, setOtherworldActive] = useState(false);
   const [showHints, setShowHints] = useState(false);
 
   // Rule Notebook modal, Interactive Minigame modal, Taboo Death Sequence & toasts
@@ -546,11 +560,20 @@ export function MidnightZooGame({
       }
 
       const reelSeen = sessionCluesRef.current.includes('midnight_projector_reel');
-      liveRef.current = createZoneLiveState(target, spawnX, facing, reelSeen, {
-        sonarBreakerOpen: sonarBreakerOpenRef.current,
-        lionPedestalOpen: lionPedestalOpenRef.current,
-        archiveGateOpen: staffRoomUnlockedRef.current,
-      });
+      const preservedOtherworld = liveRef.current.otherworld;
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      liveRef.current = createZoneLiveState(
+        target,
+        spawnX,
+        facing,
+        reelSeen,
+        {
+          sonarBreakerOpen: sonarBreakerOpenRef.current,
+          lionPedestalOpen: lionPedestalOpenRef.current,
+          archiveGateOpen: staffRoomUnlockedRef.current,
+        },
+        preservedOtherworld
+      );
       setZoneId(nextZoneId);
       setNearbyHotspotId(null);
       setActiveHotspot(null);
@@ -600,7 +623,7 @@ export function MidnightZooGame({
       setActiveDeathId(null);
       pendingMinigameHotspotRef.current = null;
 
-      liveRef.current = createZoneLiveState(
+      const nextLive = createZoneLiveState(
         ZOO_ZONES.gate_plaza,
         ZOO_ZONES.gate_plaza.defaultSpawnX,
         'right',
@@ -611,6 +634,12 @@ export function MidnightZooGame({
           archiveGateOpen: outerAlreadyDone,
         }
       );
+      resetOtherworldState(nextLive.otherworld);
+      liveRef.current = nextLive;
+      const hadOtherworldTrigger =
+        !resetSession && (initialSonarOpen || initialLionOpen || outerAlreadyDone);
+      setOtherworldUnlocked(hadOtherworldTrigger);
+      setOtherworldActive(false);
       setZoneId('gate_plaza');
       setNearbyHotspotId(null);
       setActiveHotspot(null);
@@ -635,19 +664,85 @@ export function MidnightZooGame({
     [applyBeatChoreography, clearTimers, pushToast]
   );
 
+  // ----表里世界实时蜕变切换 Helper (Normal World <-> Blood-Algae Abyss Otherworld) ----
+  const shiftZooOtherworld = useCallback(
+    (
+      toOtherworld: boolean,
+      opts?: {
+        epicenterX?: number;
+        epicenterY?: number;
+        bannerTitle?: string;
+        bannerSub?: string;
+      }
+    ) => {
+      const ow = liveRef.current.otherworld;
+      triggerOtherworldShift(ow, {
+        toOtherworld,
+        variant: 'zoo',
+        epicenterX: opts?.epicenterX ?? 320,
+        epicenterY: opts?.epicenterY ?? 180,
+        bannerTitle:
+          opts?.bannerTitle ??
+          (toOtherworld
+            ? '【里世界降临 · 血藻深渊园】'
+            : '【表世界回归 · 晨曦破雾】'),
+        bannerSub:
+          opts?.bannerSub ??
+          (toOtherworld
+            ? '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……'
+            : '天幕金光斩断深渊褶皱，血藻裂纹随朝阳彻底消散！'),
+        silent: muted,
+      });
+      if (toOtherworld) {
+        setOtherworldUnlocked(true);
+      }
+      setOtherworldActive(ow.active);
+    },
+    [muted]
+  );
+
+  const handleToggleOtherworldView = useCallback(() => {
+    const nextToOtherworld = !liveRef.current.otherworld.active;
+    shiftZooOtherworld(nextToOtherworld, {
+      epicenterX: 320,
+      epicenterY: 180,
+      bannerTitle: nextToOtherworld
+        ? '【里世界降临 · 血藻深渊园】'
+        : '【表世界回归 · 滨海月夜园】',
+      bannerSub: nextToOtherworld
+        ? '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……'
+        : '深渊血藻与裂纹暂时退潮，月光重新照亮表层园区。',
+    });
+  }, [shiftZooOtherworld]);
+
   // ---- Launch Sunrise Opening Truth Finale (6/6 Clues Complete!) ----
   const startSunriseFinale = useCallback(() => {
     const s = liveRef.current;
+    const preservedOtherworld = s.otherworld;
+    cancelCinematicShot(s.cinematicCam);
     if (s.zoneId !== 'staff_archive') {
-      liveRef.current = createZoneLiveState(ZOO_ZONES.staff_archive, 286, 'right', true, {
-        sonarBreakerOpen: sonarBreakerOpenRef.current,
-        lionPedestalOpen: lionPedestalOpenRef.current,
-        archiveGateOpen: true,
-      });
+      liveRef.current = createZoneLiveState(
+        ZOO_ZONES.staff_archive,
+        286,
+        'right',
+        true,
+        {
+          sonarBreakerOpen: sonarBreakerOpenRef.current,
+          lionPedestalOpen: lionPedestalOpenRef.current,
+          archiveGateOpen: true,
+        },
+        preservedOtherworld
+      );
       setZoneId('staff_archive');
     } else {
       s.projectorLit = true;
     }
+    shiftZooOtherworld(false, {
+      epicenterX: 320,
+      epicenterY: 180,
+      bannerTitle: '【表世界回归 · 破雾黎明】',
+      bannerSub: '天幕金光斩断深渊褶皱，血藻裂纹随朝阳彻底消散！',
+    });
     liveRef.current.dawnAnimating = true;
     liveRef.current.walkTargetX = null;
     liveRef.current.pendingHotspotId = null;
@@ -661,9 +756,15 @@ export function MidnightZooGame({
     setStageMode('cutscene');
     applyBeatChoreography(SUNRISE_TRUTH_FINALE_BEATS[0]);
     koiRef.current?.burst(0.5, 0.35, '#fbbf24', { count: 26, speed: 130 });
-  }, [applyBeatChoreography]);
+  }, [applyBeatChoreography, shiftZooOtherworld]);
 
   const finalizeVictoryEnding = useCallback(() => {
+    shiftZooOtherworld(false, {
+      epicenterX: 320,
+      epicenterY: 180,
+      bannerTitle: '【表世界回归 · 破雾黎明】',
+      bannerSub: '维度巨鲸退入晨曦海平线，血藻里世界彻底瓦解。',
+    });
     const { save: updated, isFirstClear } = recordMidnightZooClear();
     setSave(updated);
     if (isFirstClear) {
@@ -681,7 +782,7 @@ export function MidnightZooGame({
       finaleTimerRef.current = null;
       setPhase('ending');
     }, 950);
-  }, [onCleared]);
+  }, [onCleared, shiftZooOtherworld]);
 
   // ---- Trigger Hotspot (Rule Clue Inspection or Staff Conversation) ----
   const startHotspotCutscene = useCallback(
@@ -754,88 +855,105 @@ export function MidnightZooGame({
     [applyBeatChoreography, muted]
   );
 
-  // ---- Interactive Physical Environmental Mechanisms (Cinematic Close-Ups!) ----
+  // ---- Interactive Physical Environmental Mechanisms (Strictly One-Shot Locked Open!) ----
   const toggleSonarBreakerMechanism = useCallback(
     (forcePull?: boolean) => {
       const s = liveRef.current;
       if (s.zoneId !== 'whale_aquarium') return;
-      const nextOpen = forcePull ? true : !s.sonarBreakerOpen;
-      s.sonarBreakerOpen = nextOpen;
-      sonarBreakerOpenRef.current = nextOpen;
-      setSonarBreakerOpenUI(nextOpen);
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingExitZone = null;
 
-      if (nextOpen) {
-        if (forcePull || s.sonarBreakerPulled > 0.85) {
-          s.sonarBreakerPulled = 0;
-        }
-        triggerCinematicShot(s.cinematicCam, {
-          focusX: 320,
-          focusY: 168,
-          zoom: 1.56,
-          durationSec: 2.7,
-          shakeAmp: 3.0,
-          caption: '「嗡——声呐总闸合拢，蓝鲸馆全息黑匣子影像在深海玻璃幕墙轰然展开！」',
-          accentHex: '#38bdf8',
-        });
-        if (!muted) {
-          horrorAudio.playLeverPull();
-          horrorAudio.playStaticBurst(0.32);
-        }
-        koiRef.current?.burst(0.58, 0.56, '#38bdf8', { count: 24, speed: 130 });
+      // One-shot mechanism lock: once pulled, it stays permanently engaged — never resets to 0 or re-zooms!
+      if (s.sonarBreakerOpen || sonarBreakerOpenRef.current || s.sonarBreakerPulled >= 0.92) {
+        s.sonarBreakerOpen = true;
+        sonarBreakerOpenRef.current = true;
+        setSonarBreakerOpenUI(true);
         if (!forcePull) {
-          pushToast('⚡ 青铜声呐总闸合拢！星光蓝鲸全息数据幕墙轰然展开！', 'clue', 3600);
+          pushToast('⚡ 青铜声呐总闸已锁死合拢，全息黑匣子穹壁持续展开中！', 'info', 2600);
         }
-      } else {
-        if (!muted) horrorAudio.playLeverPull();
-        pushToast('⚙️ 青铜声呐总闸已复位，随时可再次拉下展开全息穹壁！', 'info', 2600);
+        return;
+      }
+
+      s.sonarBreakerOpen = true;
+      sonarBreakerOpenRef.current = true;
+      setSonarBreakerOpenUI(true);
+
+      triggerCinematicShot(s.cinematicCam, {
+        focusX: 320,
+        focusY: 168,
+        zoom: 1.56,
+        durationSec: 2.7,
+        shakeAmp: 3.0,
+        caption: '「嗡——声呐总闸合拢，蓝鲸馆全息黑匣子影像与深渊鲸影在龟裂幕墙轰然展开！」',
+        accentHex: '#38bdf8',
+        shotKey: 'zoo_sonar_breaker',
+      });
+      shiftZooOtherworld(true, {
+        epicenterX: 380,
+        epicenterY: 228,
+        bannerTitle: '【里世界降临 · 血藻深渊园】',
+        bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
+      });
+      if (!muted) {
+        horrorAudio.playLeverPull();
+        horrorAudio.playStaticBurst(0.32);
+      }
+      koiRef.current?.burst(0.58, 0.56, '#38bdf8', { count: 24, speed: 130 });
+      if (!forcePull) {
+        pushToast('⚡ 青铜声呐总闸已永久合拢！星光蓝鲸全息数据幕墙展开，血藻里世界降临！', 'clue', 3600);
       }
     },
-    [muted, pushToast]
+    [muted, pushToast, shiftZooOtherworld]
   );
 
   const toggleLionPedestalMechanism = useCallback(
     (forceOpen?: boolean) => {
       const s = liveRef.current;
       if (s.zoneId !== 'lion_statue_square') return;
-      const nextOpen = forceOpen ? true : !s.lionPedestalOpen;
-      s.lionPedestalOpen = nextOpen;
-      lionPedestalOpenRef.current = nextOpen;
-      setLionPedestalOpenUI(nextOpen);
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingExitZone = null;
 
-      if (nextOpen) {
-        if (forceOpen || s.lionPedestalSlide > 0.85) {
-          s.lionPedestalSlide = 0;
+      // One-shot mechanism lock: once slid open, it stays permanently open — never resets to 0 or re-zooms!
+      if (s.lionPedestalOpen || lionPedestalOpenRef.current || s.lionPedestalSlide >= 0.92) {
+        s.lionPedestalOpen = true;
+        lionPedestalOpenRef.current = true;
+        setLionPedestalOpenUI(true);
+        if (!forceOpen) {
+          pushToast('🐾 白狮石座暗屉已永久锁开，紫外验真原件与 0404 铭牌清晰显影！', 'info', 2600);
         }
-        triggerCinematicShot(s.cinematicCam, {
-          focusX: 284,
-          focusY: 226,
-          zoom: 1.65,
-          durationSec: 2.6,
-          shakeAmp: 3.1,
-          caption: '「咔嗒——白狮石爪暗钮旋动，大理石底座暗屉滑出，老园长紫光铁证泛起幽蓝微光！」',
-          accentHex: '#38bdf8',
-        });
-        if (!muted) {
-          horrorAudio.playButtonPress();
-          horrorAudio.playHeavyStoneSlide(1.6);
-        }
-        koiRef.current?.burst(0.45, 0.62, '#38bdf8', { count: 22, speed: 120 });
-        pushToast('🐾 白狮石爪暗钮已旋动！大理石底座隐藏暗屉滑开，紫光铁证幽蓝显影！', 'clue', 3600);
-      } else {
-        if (!muted) {
-          horrorAudio.playButtonPress();
-          horrorAudio.playHeavyStoneSlide(1.0);
-        }
-        pushToast('🦁 白狮石座暗屉已合拢，随时可再次转动石爪暗钮开启！', 'info', 2600);
+        return;
       }
+
+      s.lionPedestalOpen = true;
+      lionPedestalOpenRef.current = true;
+      setLionPedestalOpenUI(true);
+
+      triggerCinematicShot(s.cinematicCam, {
+        focusX: 284,
+        focusY: 226,
+        zoom: 1.65,
+        durationSec: 2.6,
+        shakeAmp: 3.1,
+        caption: '「咔嗒——白狮石爪暗钮旋动，大理石底座暗屉滑出，老园长紫光铁证泛起幽蓝微光！」',
+        accentHex: '#38bdf8',
+        shotKey: 'zoo_lion_pedestal',
+      });
+      shiftZooOtherworld(true, {
+        epicenterX: 284,
+        epicenterY: 226,
+        bannerTitle: '【里世界降临 · 血藻深渊园】',
+        bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
+      });
+      if (!muted) {
+        horrorAudio.playButtonPress();
+        horrorAudio.playHeavyStoneSlide(1.6);
+      }
+      koiRef.current?.burst(0.45, 0.62, '#38bdf8', { count: 22, speed: 120 });
+      pushToast('🐾 白狮石爪暗钮已永久锁开！大理石底座暗屉滑出，血藻里世界异象撕裂夜空！', 'clue', 3600);
     },
-    [muted, pushToast]
+    [muted, pushToast, shiftZooOtherworld]
   );
 
   // ---- Interactive Mini-Game Callbacks (zoo_whale_sonar & zoo_uv_keypad) ----
@@ -863,45 +981,64 @@ export function MidnightZooGame({
 
       if (completedGameId === 'zoo_whale_sonar') {
         const s = liveRef.current;
+        const alreadyPulled =
+          s.sonarBreakerOpen || sonarBreakerOpenRef.current || s.sonarBreakerPulled >= 0.92;
         s.sonarBreakerOpen = true;
-        s.sonarBreakerPulled = 0;
         sonarBreakerOpenRef.current = true;
         setSonarBreakerOpenUI(true);
         if (!muted) {
           horrorAudio.playLeverPull();
           horrorAudio.playStaticBurst(0.32);
         }
-        triggerCinematicShot(s.cinematicCam, {
-          focusX: 320,
-          focusY: 168,
-          zoom: 1.56,
-          durationSec: 2.7,
-          shakeAmp: 3.0,
-          caption: '「嗡——声呐总闸合拢，蓝鲸馆全息黑匣子影像在深海玻璃幕墙轰然展开！」',
-          accentHex: '#38bdf8',
+        if (!alreadyPulled) {
+          triggerCinematicShot(s.cinematicCam, {
+            focusX: 320,
+            focusY: 168,
+            zoom: 1.56,
+            durationSec: 2.7,
+            shakeAmp: 3.0,
+            caption: '「嗡——声呐总闸合拢，不存在的深渊鲸影与黑匣子录像在龟裂幕墙轰然展开！」',
+            accentHex: '#38bdf8',
+            shotKey: 'zoo_sonar_breaker',
+          });
+        }
+        shiftZooOtherworld(true, {
+          epicenterX: 320,
+          epicenterY: 168,
+          bannerTitle: '【里世界降临 · 血藻深渊园】',
+          bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
         });
         koiRef.current?.burst(0.5, 0.42, '#38bdf8', { count: 28, speed: 135 });
-        pushToast('🐋 深海声呐共振成功！七年前全息黑匣子已强行解封！', 'clue', 4000);
+        pushToast('🐋 深海声呐共振成功！黑匣子解封，血藻深渊里世界降临！', 'clue', 4000);
       } else if (completedGameId === 'zoo_uv_keypad') {
         const s = liveRef.current;
+        const alreadyLifted = staffRoomUnlockedRef.current || s.archiveGateLift >= 0.92;
         setStaffUnlockPlayed(true);
         staffRoomUnlockedRef.current = true;
         s.lionPedestalOpen = true;
         lionPedestalOpenRef.current = true;
         setLionPedestalOpenUI(true);
-        s.archiveGateLift = 0;
         if (!muted) {
           horrorAudio.playLockUnlock();
           horrorAudio.playMetalGateLift(2.1);
         }
-        triggerCinematicShot(s.cinematicCam, {
-          focusX: 548,
-          focusY: 208,
-          zoom: 1.72,
-          durationSec: 2.9,
-          shakeAmp: 3.7,
-          caption: '「咔嚓——轰隆隆！0404 档案室铁闸门缓缓升起，尘封七年的暖光倾泻而出！」',
-          accentHex: '#fbbf24',
+        if (!alreadyLifted) {
+          triggerCinematicShot(s.cinematicCam, {
+            focusX: 548,
+            focusY: 208,
+            zoom: 1.72,
+            durationSec: 2.9,
+            shakeAmp: 3.7,
+            caption: '「咔嚓——轰隆隆！0404 档案室铁闸门缓缓升起，尘封七年的空间褶皱随之洞开！」',
+            accentHex: '#fbbf24',
+            shotKey: 'zoo_archive_gate_0404',
+          });
+        }
+        shiftZooOtherworld(true, {
+          epicenterX: 548,
+          epicenterY: 208,
+          bannerTitle: '【里世界降临 · 血藻深渊园】',
+          bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
         });
         koiRef.current?.burst(0.84, 0.52, '#fbbf24', { count: 32, speed: 145 });
         pushToast('🔓 紫外验真完成 & 0404 青铜锁开启！「五区 · 园长档案室」已解封！', 'unlock', 4200);
@@ -920,7 +1057,7 @@ export function MidnightZooGame({
         setStageMode('explore');
       }
     },
-    [applyBeatChoreography, muted, pushToast]
+    [applyBeatChoreography, muted, pushToast, shiftZooOtherworld]
   );
 
   const handleMinigameClose = useCallback(() => {
@@ -974,6 +1111,7 @@ export function MidnightZooGame({
         finishedHs.minigameId &&
         (!finishedHs.clueId || !sessionCluesRef.current.includes(finishedHs.clueId))
       ) {
+        cancelCinematicShot(liveRef.current.cinematicCam);
         pendingMinigameHotspotRef.current = finishedHs;
         setActiveMinigameId(finishedHs.minigameId);
         setStageMode('explore');
@@ -1018,22 +1156,31 @@ export function MidnightZooGame({
         nextClues.includes('lion_pedestal_note') ||
         OUTER_ZOO_CLUE_IDS.every((id) => nextClues.includes(id));
       if (allOuterNow && !staffUnlockPlayed) {
+        const alreadyLifted = staffRoomUnlockedRef.current || liveRef.current.archiveGateLift >= 0.92;
         setStaffUnlockPlayed(true);
         staffRoomUnlockedRef.current = true;
         if (liveRef.current.zoneId === 'lion_statue_square') {
-          liveRef.current.archiveGateLift = 0;
           if (!muted) {
             horrorAudio.playLockUnlock();
             horrorAudio.playMetalGateLift(2.1);
           }
-          triggerCinematicShot(liveRef.current.cinematicCam, {
-            focusX: 548,
-            focusY: 208,
-            zoom: 1.72,
-            durationSec: 2.9,
-            shakeAmp: 3.7,
-            caption: '「咔嚓——轰隆隆！0404 档案室铁闸门缓缓升起，尘封七年的暖光倾泻而出！」',
-            accentHex: '#fbbf24',
+          if (!alreadyLifted) {
+            triggerCinematicShot(liveRef.current.cinematicCam, {
+              focusX: 548,
+              focusY: 208,
+              zoom: 1.72,
+              durationSec: 2.9,
+              shakeAmp: 3.7,
+              caption: '「咔嚓——轰隆隆！0404 档案室铁闸门缓缓升起，尘封七年的空间褶皱随之洞开！」',
+              accentHex: '#fbbf24',
+              shotKey: 'zoo_archive_gate_0404',
+            });
+          }
+          shiftZooOtherworld(true, {
+            epicenterX: 548,
+            epicenterY: 208,
+            bannerTitle: '【里世界降临 · 血藻深渊园】',
+            bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
           });
         }
         setCutsceneOrigin('staff_unlock');
@@ -1087,6 +1234,7 @@ export function MidnightZooGame({
     isTypewriterDone,
     muted,
     pushToast,
+    shiftZooOtherworld,
     staffUnlockPlayed,
     startSunriseFinale,
   ]);
@@ -1307,11 +1455,12 @@ export function MidnightZooGame({
         setNearbyHotspotId(closestId);
       }
 
-      // 4. Sunrise finale light progression + Cinematic Camera & Architectural Mechanisms
+      // 4. Sunrise finale light progression + Cinematic Camera, Otherworld Shift & Architectural Mechanisms
       if (s.dawnAnimating) {
         s.dawnProgress = Math.min(1, s.dawnProgress + dt * 0.24);
       }
       stepCinematicCamera(s.cinematicCam, dt);
+      stepOtherworldState(s.otherworld, dt);
       s.sonarBreakerPulled = approachMechanismProgress(
         s.sonarBreakerPulled,
         s.sonarBreakerOpen,
@@ -1377,6 +1526,22 @@ export function MidnightZooGame({
             }
           }
 
+          const cluesFoundCount = sessionCluesRef.current.length;
+          const owLevel = s.otherworld.level;
+          const dawnClear = 1 - Math.max(0, Math.min(1, s.dawnProgress));
+          const clueBaseHorror =
+            cluesFoundCount === 0
+              ? 0
+              : cluesFoundCount === 1
+                ? 0.16
+                : cluesFoundCount === 2
+                  ? 0.28
+                  : cluesFoundCount === 3
+                    ? 0.44
+                    : 0.56;
+          // Peaceful start (0 horror in Act 1 with 0 clues & no Otherworld), creeping with clues, exploding to 1.0 in Otherworld!
+          const horrorIntensity = Math.min(1, Math.max(clueBaseHorror, owLevel)) * dawnClear;
+
           const renderState: ZooRenderState = {
             zoneId: s.zoneId,
             time: tSec,
@@ -1404,9 +1569,11 @@ export function MidnightZooGame({
             archiveGateLift: s.archiveGateLift,
             whaleSonarSolved: sessionCluesRef.current.includes('aquarium_log'),
             showHints: showHintsRef.current,
+            horrorIntensity,
           };
 
           renderMidnightZooZone(ctx, renderState);
+          renderOtherworldOverlay(ctx, ZOO_W, ZOO_H, tSec, s.otherworld);
           ctx.restore();
         }
       }
@@ -1430,6 +1597,175 @@ export function MidnightZooGame({
     };
   };
 
+  // ---- Priority-Ranked Unified Canvas Hit-Testing (Unsolved Mechanisms & Mini-Games ALWAYS Win!) ----
+  const pickCanvasTarget = (pt: { x: number; y: number }, s: LiveZooState, zone: ZooZoneDef) => {
+    type HitCandidate =
+      | {
+          kind: 'hotspot';
+          hoverId: string;
+          priority: number;
+          dist: number;
+          hotspot: ZooHotspotDef;
+          rect: ZooRect;
+        }
+      | {
+          kind: 'mechanism';
+          hoverId: 'mech_sonar_breaker' | 'mech_lion_paw_switch';
+          priority: number;
+          dist: number;
+          mech: 'sonar_breaker' | 'lion_paw_switch';
+        }
+      | {
+          kind: 'taboo';
+          hoverId: 'taboo_whale_valve' | 'taboo_black_cloak_door';
+          priority: number;
+          dist: number;
+          taboo: 'whale_pressure_valve' | 'black_cloak_door';
+        }
+      | {
+          kind: 'exit';
+          hoverId: string;
+          priority: number;
+          dist: number;
+          exit: ZooZoneDef['exits'][number];
+        };
+
+    const clues = sessionCluesRef.current;
+    const testimonies = sessionTestimoniesRef.current;
+    const staffUnlocked = staffRoomUnlockedRef.current;
+    const candidates: HitCandidate[] = [];
+
+    const distToRectCenter = (r: ZooRect) =>
+      Math.hypot(pt.x - (r.x + r.w / 2), pt.y - (r.y + r.h / 2));
+
+    // 1. Hotspots (active mini-game triggers = 400, unsolved clues = 300, unheard NPCs = 200, examined = 100)
+    for (const h of zone.hotspots) {
+      const baseRect = getHotspotRenderedRect(h, s.actors);
+      if (!baseRect) continue;
+      const isUnsolvedMinigame = Boolean(h.minigameId && (!h.clueId || !clues.includes(h.clueId)));
+      // Once lion pedestal drawer is already open, clicking either the upper plaque OR the glowing UV drawer triggers zoo_uv_keypad!
+      const rect: ZooRect =
+        h.id === 'hs_lion_pedestal_note' &&
+        isUnsolvedMinigame &&
+        (s.lionPedestalOpen || s.lionPedestalSlide >= 0.35)
+          ? { x: 252, y: 168, w: 72, h: 90 }
+          : baseRect;
+      const pad = isUnsolvedMinigame || rect.w < 30 || rect.h < 30 ? 12 : HIT_PAD;
+      if (!hitTestRect(pt.x, pt.y, rect, pad)) continue;
+
+      const isUnsolvedClue = Boolean(h.clueId && !clues.includes(h.clueId));
+      const isUnheardStaff = Boolean(h.testimonyId && !testimonies.includes(h.testimonyId));
+      const priority = isUnsolvedMinigame
+        ? 400
+        : isUnsolvedClue
+          ? 300
+          : isUnheardStaff
+            ? 200
+            : 100;
+
+      candidates.push({
+        kind: 'hotspot',
+        hoverId: h.id,
+        priority,
+        dist: distToRectCenter(rect),
+        hotspot: h,
+        rect,
+      });
+    }
+
+    // 2. Physical one-shot mechanisms (unsolved = 400, already locked open = 60 so they never block mini-games/clues!)
+    if (s.zoneId === 'whale_aquarium') {
+      const r = ZOO_MECHANISM_RECTS.sonar_breaker;
+      if (hitTestRect(pt.x, pt.y, r, 10)) {
+        const unsolved = !s.sonarBreakerOpen && s.sonarBreakerPulled < 0.92;
+        candidates.push({
+          kind: 'mechanism',
+          hoverId: 'mech_sonar_breaker',
+          priority: unsolved ? 400 : 60,
+          dist: distToRectCenter(r),
+          mech: 'sonar_breaker',
+        });
+      }
+    }
+    if (s.zoneId === 'lion_statue_square') {
+      const pawRect =
+        s.lionPedestalSlide > 0.35
+          ? ZOO_MECHANISM_RECTS.lion_paw_switch_open
+          : ZOO_MECHANISM_RECTS.lion_paw_switch_closed;
+      if (hitTestRect(pt.x, pt.y, pawRect, 9)) {
+        const unsolved = !s.lionPedestalOpen && s.lionPedestalSlide < 0.92;
+        candidates.push({
+          kind: 'mechanism',
+          hoverId: 'mech_lion_paw_switch',
+          priority: unsolved ? 400 : 60,
+          dist: distToRectCenter(pawRect),
+          mech: 'lion_paw_switch',
+        });
+      }
+    }
+
+    // 3. 16+ Taboo Traps (armed = 250, disarmed = 50)
+    if (s.zoneId === 'whale_aquarium') {
+      const r = ZOO_TABOO_TRAP_RECTS.whale_pressure_valve;
+      if (hitTestRect(pt.x, pt.y, r, 8)) {
+        const armed = !clues.includes('aquarium_log');
+        candidates.push({
+          kind: 'taboo',
+          hoverId: 'taboo_whale_valve',
+          priority: armed ? 250 : 50,
+          dist: distToRectCenter(r),
+          taboo: 'whale_pressure_valve',
+        });
+      }
+    }
+    if (s.zoneId === 'lion_statue_square') {
+      const r = ZOO_TABOO_TRAP_RECTS.black_cloak_door;
+      if (hitTestRect(pt.x, pt.y, r, 7)) {
+        const armed = !staffUnlocked && !clues.includes('lion_pedestal_note');
+        candidates.push({
+          kind: 'taboo',
+          hoverId: 'taboo_black_cloak_door',
+          priority: armed ? 250 : 50,
+          dist: distToRectCenter(r),
+          taboo: 'black_cloak_door',
+        });
+      }
+    }
+
+    // 4. Zone exits & gates (priority = 150)
+    for (const ex of zone.exits) {
+      const gateRect: ZooRect =
+        ex.side === 'left'
+          ? { x: 8, y: 128, w: 36, h: 140 }
+          : { x: ZOO_W - 44, y: 128, w: 36, h: 140 };
+      const archRect: ZooRect | null =
+        s.zoneId === 'lion_statue_square' && ex.side === 'right'
+          ? { x: 548, y: 152, w: 48, h: 104 }
+          : null;
+      const hitGate = hitTestRect(pt.x, pt.y, gateRect);
+      const hitArch = archRect ? hitTestRect(pt.x, pt.y, archRect) : false;
+      if (hitGate || hitArch) {
+        const d =
+          hitGate && hitArch && archRect
+            ? Math.min(distToRectCenter(gateRect), distToRectCenter(archRect))
+            : hitArch && archRect
+              ? distToRectCenter(archRect)
+              : distToRectCenter(gateRect);
+        candidates.push({
+          kind: 'exit',
+          hoverId: `exit_${ex.side}`,
+          priority: 150,
+          dist: d,
+          exit: ex,
+        });
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => (b.priority !== a.priority ? b.priority - a.priority : a.dist - b.dist));
+    return candidates[0];
+  };
+
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (modalOpenRef.current || stageModeRef.current !== 'explore') {
       liveRef.current.hoveredHotspotId = null;
@@ -1439,39 +1775,8 @@ export function MidnightZooGame({
     if (!pt) return;
     const s = liveRef.current;
     const zone = ZOO_ZONES[s.zoneId];
-
-    // Exact 2D sprite-fitted hover test for physical mechanisms & 16+ Taboo Traps (+7px comfy padding)
-    if (s.zoneId === 'whale_aquarium') {
-      if (hitTestRect(pt.x, pt.y, ZOO_TABOO_TRAP_RECTS.whale_pressure_valve)) {
-        s.hoveredHotspotId = 'taboo_whale_valve';
-        return;
-      }
-      if (hitTestRect(pt.x, pt.y, ZOO_MECHANISM_RECTS.sonar_breaker)) {
-        s.hoveredHotspotId = 'mech_sonar_breaker';
-        return;
-      }
-    }
-    if (s.zoneId === 'lion_statue_square') {
-      if (hitTestRect(pt.x, pt.y, ZOO_TABOO_TRAP_RECTS.black_cloak_door)) {
-        s.hoveredHotspotId = 'taboo_black_cloak_door';
-        return;
-      }
-      const pawRect =
-        s.lionPedestalSlide > 0.35
-          ? ZOO_MECHANISM_RECTS.lion_paw_switch_open
-          : ZOO_MECHANISM_RECTS.lion_paw_switch_closed;
-      if (pt.y >= 213 && hitTestRect(pt.x, pt.y, pawRect)) {
-        s.hoveredHotspotId = 'mech_lion_paw_switch';
-        return;
-      }
-    }
-
-    // Exact 2D sprite-fitted hover test for clue props & visible NPCs (+7px comfy padding)
-    const hit = zone.hotspots.find((h) => {
-      const r = getHotspotRenderedRect(h, s.actors);
-      return r ? hitTestRect(pt.x, pt.y, r) : false;
-    });
-    s.hoveredHotspotId = hit ? hit.id : null;
+    const picked = pickCanvasTarget(pt, s, zone);
+    s.hoveredHotspotId = picked && picked.kind !== 'exit' ? picked.hoverId : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1487,17 +1792,45 @@ export function MidnightZooGame({
     const s = liveRef.current;
     const zone = ZOO_ZONES[s.zoneId];
 
-    // 1. Clicking left or right zone transition gate (exact 2D gate portal bounding box + 7px pad)
-    for (const ex of zone.exits) {
-      const gateRect: ZooRect =
-        ex.side === 'left'
-          ? { x: 8, y: 128, w: 36, h: 140 }
-          : { x: ZOO_W - 44, y: 128, w: 36, h: 140 };
-      const hitArchway =
-        s.zoneId === 'lion_statue_square' &&
-        ex.side === 'right' &&
-        hitTestRect(pt.x, pt.y, { x: 548, y: 152, w: 48, h: 104 });
-      if (hitTestRect(pt.x, pt.y, gateRect) || hitArchway) {
+    const picked = pickCanvasTarget(pt, s, zone);
+    if (picked) {
+      if (picked.kind === 'mechanism') {
+        if (picked.mech === 'sonar_breaker') {
+          toggleSonarBreakerMechanism();
+        } else {
+          toggleLionPedestalMechanism();
+        }
+        return;
+      }
+
+      if (picked.kind === 'taboo') {
+        s.walkTargetX = null;
+        s.pendingHotspotId = null;
+        s.pendingExitZone = null;
+        if (picked.taboo === 'whale_pressure_valve') {
+          if (!sessionCluesRef.current.includes('aquarium_log')) {
+            cancelCinematicShot(s.cinematicCam);
+            if (!muted) horrorAudio.playTabooWarning();
+            setActiveDeathId('zoo_whale_abyss');
+          } else {
+            if (!muted) horrorAudio.playMetalClank();
+            pushToast('🛡️ 蓝鲸声呐已校准稳压，紧急泄压阀处于安全锁止状态！', 'info', 2800);
+          }
+        } else {
+          if (!staffRoomUnlockedRef.current && !sessionCluesRef.current.includes('lion_pedestal_note')) {
+            cancelCinematicShot(s.cinematicCam);
+            if (!muted) horrorAudio.playTabooWarning();
+            setActiveDeathId('zoo_black_cloak');
+          } else {
+            if (!muted) horrorAudio.playMetalClank();
+            pushToast('🛡️ 紫外验真已拆穿伪守则，禁闭铁门后的诡影早已消散！', 'info', 2800);
+          }
+        }
+        return;
+      }
+
+      if (picked.kind === 'exit') {
+        const ex = picked.exit;
         if (ex.requiresStaffUnlock && !staffRoomUnlockedRef.current) {
           if (!muted) horrorAudio.playMetalClank();
           pushToast(
@@ -1518,82 +1851,21 @@ export function MidnightZooGame({
         }
         return;
       }
-    }
 
-    // 1.25 Clicking 16+ Taboo Jumpscare Death Traps (exact fitted 2D hitboxes)
-    if (
-      s.zoneId === 'whale_aquarium' &&
-      hitTestRect(pt.x, pt.y, ZOO_TABOO_TRAP_RECTS.whale_pressure_valve)
-    ) {
-      s.walkTargetX = null;
-      s.pendingHotspotId = null;
-      s.pendingExitZone = null;
-      if (!sessionCluesRef.current.includes('aquarium_log')) {
-        if (!muted) horrorAudio.playTabooWarning();
-        setActiveDeathId('zoo_whale_abyss');
-      } else {
-        if (!muted) horrorAudio.playMetalClank();
-        pushToast('🛡️ 蓝鲸声呐已校准稳压，紧急泄压阀处于安全锁止状态！', 'info', 2800);
-      }
-      return;
-    }
-    if (
-      s.zoneId === 'lion_statue_square' &&
-      hitTestRect(pt.x, pt.y, ZOO_TABOO_TRAP_RECTS.black_cloak_door)
-    ) {
-      s.walkTargetX = null;
-      s.pendingHotspotId = null;
-      s.pendingExitZone = null;
-      if (!staffRoomUnlockedRef.current && !sessionCluesRef.current.includes('lion_pedestal_note')) {
-        if (!muted) horrorAudio.playTabooWarning();
-        setActiveDeathId('zoo_black_cloak');
-      } else {
-        if (!muted) horrorAudio.playMetalClank();
-        pushToast('🛡️ 紫外验真已拆穿伪守则，禁闭铁门后的诡影早已消散！', 'info', 2800);
-      }
-      return;
-    }
-
-    // 1.5 Clicking physical interactive mechanisms (exact 1:1 painted 2D bounding box + 7px pad)
-    if (s.zoneId === 'whale_aquarium' && hitTestRect(pt.x, pt.y, ZOO_MECHANISM_RECTS.sonar_breaker)) {
-      toggleSonarBreakerMechanism();
-      return;
-    }
-    if (s.zoneId === 'lion_statue_square') {
-      const pawRect =
-        s.lionPedestalSlide > 0.35
-          ? ZOO_MECHANISM_RECTS.lion_paw_switch_open
-          : ZOO_MECHANISM_RECTS.lion_paw_switch_closed;
-      if (pt.y >= 213 && hitTestRect(pt.x, pt.y, pawRect)) {
-        toggleLionPedestalMechanism();
+      if (picked.kind === 'hotspot') {
+        const targetX = Math.max(66, Math.min(574, Math.round(picked.rect.x + picked.rect.w / 2)));
+        if (Math.abs(s.playerX - targetX) <= 76) {
+          startHotspotCutscene(picked.hotspot);
+        } else {
+          s.walkTargetX = targetX;
+          s.pendingHotspotId = picked.hotspot.id;
+          s.pendingExitZone = null;
+        }
         return;
       }
     }
 
-    // 2. Clicking a rule clue prop or visible NPC (exact 1:1 painted 2D bounding box + 7px pad)
-    let hitHs: ZooHotspotDef | null = null;
-    let hitRect: ZooRect | null = null;
-    for (const h of zone.hotspots) {
-      const r = getHotspotRenderedRect(h, s.actors);
-      if (r && hitTestRect(pt.x, pt.y, r)) {
-        hitHs = h;
-        hitRect = r;
-        break;
-      }
-    }
-    if (hitHs && hitRect) {
-      const targetX = Math.max(66, Math.min(574, Math.round(hitRect.x + hitRect.w / 2)));
-      if (Math.abs(s.playerX - targetX) <= 76) {
-        startHotspotCutscene(hitHs);
-      } else {
-        s.walkTargetX = targetX;
-        s.pendingHotspotId = hitHs.id;
-        s.pendingExitZone = null;
-      }
-      return;
-    }
-
-    // 3. Clicking empty floor/wall simply walks the player there (never triggers clues/switches)
+    // Clicking empty floor/wall simply walks the player there (never triggers clues/switches)
     s.walkTargetX = Math.max(58, Math.min(582, pt.x));
     s.pendingHotspotId = null;
     s.pendingExitZone = null;
@@ -2066,8 +2338,28 @@ export function MidnightZooGame({
           })}
         </div>
 
-        {/* Right: 💀 死局 X/2 Pill + 🔍 提示框 Toggle + Compact Dossier Modal + Audio Mute + Lobby */}
+        {/* Right: 🩸 里世界/表世界 Toggle + 💀 死局 X/2 Pill + 🔍 提示框 Toggle + Compact Dossier Modal + Audio Mute + Lobby */}
         <div className="flex items-center gap-1">
+          {otherworldUnlocked && (
+            <button
+              type="button"
+              onClick={handleToggleOtherworldView}
+              aria-pressed={otherworldActive}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-black transition ${
+                otherworldActive
+                  ? 'border-red-400/85 bg-red-950/90 text-red-100 shadow-xs hover:bg-red-900'
+                  : 'border-sky-400/70 bg-sky-950/85 text-sky-100 hover:bg-sky-900'
+              }`}
+              title={
+                otherworldActive
+                  ? '当前处于血藻深渊里世界，点击切回表世界对比场景'
+                  : '当前处于表世界，点击切入血藻深渊里世界对比场景'
+              }
+            >
+              <span>{otherworldActive ? '🩸 里世界' : '🌤 表世界'}</span>
+            </button>
+          )}
+
           <div
             className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/75 px-2 py-1 font-black text-rose-200 shadow-xs"
             title="已触发的 404 午夜动物园禁忌死局图鉴（共 2 个死局）"
@@ -2114,6 +2406,7 @@ export function MidnightZooGame({
             type="button"
             onClick={() => {
               clearTimers();
+              cancelCinematicShot(liveRef.current.cinematicCam);
               setActiveMinigameId(null);
               pendingMinigameHotspotRef.current = null;
               setPhase('lobby');
@@ -2386,30 +2679,32 @@ export function MidnightZooGame({
               {showHints && zoneId === 'whale_aquarium' && (
                 <button
                   type="button"
-                  onClick={() => toggleSonarBreakerMechanism()}
+                  disabled={sonarBreakerOpenUI}
+                  onClick={() => toggleSonarBreakerMechanism(true)}
                   className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition ${
                     sonarBreakerOpenUI
-                      ? 'border-sky-400/70 bg-sky-950/90 text-sky-100 hover:bg-sky-900'
+                      ? 'cursor-default border-emerald-400/55 bg-emerald-950/80 text-emerald-200 opacity-85'
                       : 'border-cyan-300 bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 hover:brightness-105'
                   }`}
                 >
                   <span>⚡</span>
-                  <span>{sonarBreakerOpenUI ? '复位声呐总闸' : '拉下声呐全息总闸'}</span>
+                  <span>{sonarBreakerOpenUI ? '✓ 声呐总闸已合拢' : '拉下声呐全息总闸'}</span>
                 </button>
               )}
 
               {showHints && zoneId === 'lion_statue_square' && (
                 <button
                   type="button"
-                  onClick={() => toggleLionPedestalMechanism()}
+                  disabled={lionPedestalOpenUI}
+                  onClick={() => toggleLionPedestalMechanism(true)}
                   className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition ${
                     lionPedestalOpenUI
-                      ? 'border-sky-400/70 bg-sky-950/90 text-sky-100 hover:bg-sky-900'
+                      ? 'cursor-default border-emerald-400/55 bg-emerald-950/80 text-emerald-200 opacity-85'
                       : 'border-sky-300 bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 hover:brightness-105'
                   }`}
                 >
                   <span>🐾</span>
-                  <span>{lionPedestalOpenUI ? '合拢白狮暗屉' : '转动白狮石爪暗钮'}</span>
+                  <span>{lionPedestalOpenUI ? '✓ 白狮暗屉已开启' : '转动白狮石爪暗钮'}</span>
                 </button>
               )}
 

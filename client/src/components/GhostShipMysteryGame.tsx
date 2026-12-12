@@ -78,6 +78,7 @@ import {
 } from '../lib/ghostShipRenderer';
 import {
   approachMechanismProgress,
+  cancelCinematicShot,
   createCinematicCameraState,
   stepCinematicCamera,
   triggerCinematicShot,
@@ -135,6 +136,7 @@ interface LiveShipState {
   dawnAnimating: boolean;
   compassLit: boolean;
   cinematicCam: CinematicCameraState;
+  horrorIntensity: number;
   sailGoldenUnfurl: number;
   sailGoldenTarget: boolean;
   bellPulled: number;
@@ -299,6 +301,24 @@ function buildActorsForDeck(deck: GhostShipDeckDef): LiveShipActorState[] {
   });
 }
 
+function resolveShipHorrorTarget(params: {
+  cluesFound: number;
+  helmCalibrated: boolean;
+  astrolabeAligned: boolean;
+  hasBell: boolean;
+  vaultUnlocked: boolean;
+}): number {
+  const { cluesFound, helmCalibrated, astrolabeAligned, hasBell, vaultUnlocked } = params;
+  // Act 1 (cluesFound === 0 & no mechanisms solved): clean moonlit deck with ZERO initial bloodstains!
+  if (cluesFound === 0 && !helmCalibrated && !astrolabeAligned) return 0;
+  // Late Act 4 / Act 5 Climax: astrolabe aligned, watertight bell/door revealed, or vault unlocked
+  if (astrolabeAligned || hasBell || vaultUnlocked) return 0.88;
+  // Act 3 / Early Act 4: helm broken free & phantom armada revealed beyond the mist
+  if (helmCalibrated) return 0.55;
+  // Act 2: subtle maritime dread creeps in as logbook forgery & sea-pact bottle are discovered
+  return 0.25;
+}
+
 function createDeckLiveState(
   deck: GhostShipDeckDef,
   spawnX?: number,
@@ -306,11 +326,14 @@ function createDeckLiveState(
   compassLit = false,
   mechOpts?: {
     sailGoldenOpen?: boolean;
+    bellPulledOpen?: boolean;
     vaultHatchOpen?: boolean;
     vaultHatchAnimateFromZero?: boolean;
+    horrorIntensity?: number;
   }
 ): LiveShipState {
   const sailOpen = Boolean(mechOpts?.sailGoldenOpen);
+  const bellOpen = Boolean(mechOpts?.bellPulledOpen);
   const hatchOpen = Boolean(mechOpts?.vaultHatchOpen);
   return {
     deckId: deck.id,
@@ -333,9 +356,10 @@ function createDeckLiveState(
     dawnAnimating: false,
     compassLit,
     cinematicCam: createCinematicCameraState(),
+    horrorIntensity: mechOpts?.horrorIntensity ?? 0,
     sailGoldenUnfurl: sailOpen ? 1 : 0,
     sailGoldenTarget: sailOpen,
-    bellPulled: 0,
+    bellPulled: bellOpen ? 1 : 0,
     bellRingTimer: 0,
     vaultHatchSlide: hatchOpen && !mechOpts?.vaultHatchAnimateFromZero ? 1 : 0,
     vaultHatchTarget: hatchOpen,
@@ -396,6 +420,9 @@ export function GhostShipMysteryGame({
   const [sailMechanismOpen, setSailMechanismOpen] = useState<boolean>(() =>
     Boolean(loadGhostShipSave().completedMinigames?.includes('ghost_helm_wheel'))
   );
+  const [bellMechanismPulled, setBellMechanismPulled] = useState<boolean>(() =>
+    Boolean(loadGhostShipSave().discoveredClues?.includes('pearl_ship_bell'))
+  );
   // Default FALSE so players genuinely explore the 1280×720 ship artwork without spoiler beacons
   const [showHints, setShowHints] = useState(false);
 
@@ -440,6 +467,8 @@ export function GhostShipMysteryGame({
   astrolabeAlignedRef.current = astrolabeAligned;
   const sailMechanismOpenRef = useRef<boolean>(sailMechanismOpen);
   sailMechanismOpenRef.current = sailMechanismOpen;
+  const bellMechanismPulledRef = useRef<boolean>(bellMechanismPulled);
+  bellMechanismPulledRef.current = bellMechanismPulled;
   const showHintsRef = useRef<boolean>(showHints);
   showHintsRef.current = showHints;
   const vaultHatchRevealPlayedRef = useRef<boolean>(false);
@@ -690,10 +719,17 @@ export function GhostShipMysteryGame({
     s.walkTargetX = null;
     s.pendingHotspotId = null;
     s.pendingExitDeck = null;
-    s.sailGoldenTarget = true;
-    if (s.sailGoldenUnfurl > 0.8) {
-      s.sailGoldenUnfurl = 0.2;
+
+    // Guard: once already raised / unfurled (>= 0.92), NEVER snap progress back to 0 or repeat close-up zoom!
+    if (sailMechanismOpenRef.current || s.sailGoldenTarget || s.sailGoldenUnfurl >= 0.92) {
+      if (!muted) {
+        horrorAudio.playMetalClank();
+      }
+      pushToast('⛵ 主桅金帆已满胀锁定，舵销早已彻底弹开！', 'info', 2600);
+      return;
     }
+
+    s.sailGoldenTarget = true;
     setSailMechanismOpen(true);
     sailMechanismOpenRef.current = true;
 
@@ -703,8 +739,9 @@ export function GhostShipMysteryGame({
       zoom: 1.58,
       durationSec: 2.8,
       shakeAmp: 3.2,
-      caption: '「咔嚓！断舵铁锁崩裂，三桅幽帆轰然满胀转金，劈开三十年鬼雾！」',
+      caption: '「咔嚓！断舵铁锁崩裂，三桅幽帆轰然满胀转金，劈开三十年冥海鬼雾！」',
       accentHex: '#fbbf24',
+      shotKey: 'quarterdeck_sail_halyard',
     });
 
     if (!muted) {
@@ -721,8 +758,20 @@ export function GhostShipMysteryGame({
     s.walkTargetX = null;
     s.pendingHotspotId = null;
     s.pendingExitDeck = null;
+
+    // Strict one-shot latch: once pulled (>= 0.92), NEVER reset progress to 0, NEVER replay pull animation or repeat close-up zoom!
+    if (bellMechanismPulledRef.current || s.bellPulled >= 0.92) {
+      if (!muted) {
+        horrorAudio.playMetalClank();
+      }
+      pushToast('🔔 铜钟暗索已拉紧锁死，水密底舱的青铜共鸣早已开启！', 'info', 2400);
+      return;
+    }
+
+    setBellMechanismPulled(true);
+    bellMechanismPulledRef.current = true;
     s.bellRingTimer = 3.0;
-    s.bellPulled = Math.max(s.bellPulled, 0.35);
+    s.bellPulled = Math.max(s.bellPulled, 0.25);
 
     triggerCinematicShot(s.cinematicCam, {
       focusX: 274,
@@ -730,8 +779,9 @@ export function GhostShipMysteryGame({
       zoom: 1.6,
       durationSec: 2.5,
       shakeAmp: 2.6,
-      caption: '「铛——！水密舱铜钟暗索猛然拽响，青铜金波荡遍荧光底舱！」',
+      caption: '「铛——！水密舱铜钟暗索猛然拽响并彻底锁死，青铜金波荡遍荧光底舱！」',
       accentHex: '#fbbf24',
+      shotKey: 'cargo_bell_cord_pull',
     });
 
     if (!muted) {
@@ -739,12 +789,16 @@ export function GhostShipMysteryGame({
       horrorAudio.playClockToll();
     }
     koiRef.current?.burst(274 / SHIP_W, 180 / SHIP_H, '#fbbf24', { count: 24, speed: 125 });
-    pushToast('🔔 铜钟暗索拉响！青铜声浪激起满舱星光共鸣！', 'clue', 3000);
+    pushToast('🔔 铜钟暗索已拉响锁死！青铜声浪激起满舱星光共鸣！', 'clue', 3000);
   }, [muted, pushToast]);
 
   const triggerVaultHatchRevealShot = useCallback(
     (s: LiveShipState) => {
-      s.vaultHatchSlide = 0;
+      // Guard: once watertight bulkhead door has parted (>= 0.92), NEVER snap back to 0 or repeat zoom!
+      if (vaultHatchRevealPlayedRef.current || s.vaultHatchSlide >= 0.92) {
+        s.vaultHatchTarget = true;
+        return;
+      }
       s.vaultHatchTarget = true;
       vaultHatchRevealPlayedRef.current = true;
       triggerCinematicShot(s.cinematicCam, {
@@ -753,8 +807,9 @@ export function GhostShipMysteryGame({
         zoom: 1.72,
         durationSec: 2.9,
         shakeAmp: 3.8,
-        caption: '「哐当——水密铁舱门缓缓向两侧滑开，海底珍珠祭台的星潮蓝光倾泻而出！」',
+        caption: '「哐当——血盐封印崩裂，水密铁舱门缓缓向两侧滑开，冥海深渊与珍珠祭台蓝光倾泻而出！」',
         accentHex: '#22d3ee',
+        shotKey: 'vault_hatch_reveal',
       });
       if (!muted) {
         horrorAudio.playLockUnlock();
@@ -778,6 +833,10 @@ export function GhostShipMysteryGame({
         return;
       }
 
+      // Cleanly cancel any active close-up camera shot before switching decks!
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      const preservedHorror = liveRef.current.horrorIntensity;
+
       let spawnX = target.defaultSpawnX;
       let facing: 'left' | 'right' = 'right';
       if (opts.fromSide === 'left') {
@@ -800,8 +859,10 @@ export function GhostShipMysteryGame({
 
       liveRef.current = createDeckLiveState(target, spawnX, facing, coreSeen, {
         sailGoldenOpen: sailMechanismOpenRef.current || helmCalibratedRef.current,
+        bellPulledOpen: bellMechanismPulledRef.current,
         vaultHatchOpen: vaultUnlockedRef.current,
         vaultHatchAnimateFromZero: shouldPlayVaultHatchReveal,
+        horrorIntensity: preservedHorror,
       });
       setDeckId(nextDeckId);
       setNearbyHotspotId(null);
@@ -846,9 +907,11 @@ export function GhostShipMysteryGame({
       helmCalibratedRef.current = initialHelm;
       setSailMechanismOpen(initialHelm);
       sailMechanismOpenRef.current = initialHelm;
+      const initialBellPulled = !resetSession && initialClues.includes('pearl_ship_bell');
+      setBellMechanismPulled(initialBellPulled);
+      bellMechanismPulledRef.current = initialBellPulled;
       setAstrolabeAligned(initialAstrolabe);
       astrolabeAlignedRef.current = initialAstrolabe;
-      vaultHatchRevealPlayedRef.current = false;
       setActiveMinigame(null);
       setVisitedCabin(
         !resetSession &&
@@ -861,6 +924,16 @@ export function GhostShipMysteryGame({
         UPPER_DECK_CLUE_IDS.every((id) => initialClues.includes(id));
       setVaultUnlockPlayed(upperAlreadyDone);
       vaultUnlockedRef.current = upperAlreadyDone;
+      vaultHatchRevealPlayedRef.current = upperAlreadyDone;
+
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      const initialHorror = resolveShipHorrorTarget({
+        cluesFound: initialClues.length,
+        helmCalibrated: initialHelm,
+        astrolabeAligned: initialAstrolabe,
+        hasBell: initialClues.includes('pearl_ship_bell'),
+        vaultUnlocked: upperAlreadyDone,
+      });
 
       liveRef.current = createDeckLiveState(
         GHOST_SHIP_DECKS.quarterdeck,
@@ -869,7 +942,9 @@ export function GhostShipMysteryGame({
         initialClues.includes('pearl_compass_core'),
         {
           sailGoldenOpen: initialHelm,
+          bellPulledOpen: initialBellPulled,
           vaultHatchOpen: upperAlreadyDone,
+          horrorIntensity: initialHorror,
         }
       );
       setDeckId('quarterdeck');
@@ -902,8 +977,15 @@ export function GhostShipMysteryGame({
   // ---- Launch Act 5 Sunrise Star-Tide Departure Finale ----
   const startDawnFinale = useCallback(() => {
     const s = liveRef.current;
+    cancelCinematicShot(s.cinematicCam);
+    const preservedHorror = s.horrorIntensity;
     if (s.deckId !== 'compass_vault') {
-      liveRef.current = createDeckLiveState(GHOST_SHIP_DECKS.compass_vault, 286, 'right', true);
+      liveRef.current = createDeckLiveState(GHOST_SHIP_DECKS.compass_vault, 286, 'right', true, {
+        sailGoldenOpen: true,
+        bellPulledOpen: true,
+        vaultHatchOpen: true,
+        horrorIntensity: preservedHorror,
+      });
       setDeckId('compass_vault');
     } else {
       s.compassLit = true;
@@ -1049,16 +1131,19 @@ export function GhostShipMysteryGame({
         }
 
         const s = liveRef.current;
-        s.sailGoldenUnfurl = 0;
-        s.sailGoldenTarget = true;
+        // Guard: NEVER snap sailGoldenUnfurl back to 0 if player already raised the halyard (>= 0.92)!
+        if (s.sailGoldenUnfurl < 0.92) {
+          s.sailGoldenTarget = true;
+        }
         triggerCinematicShot(s.cinematicCam, {
-          focusX: 312,
-          focusY: 170,
+          focusX: 286,
+          focusY: 192,
           zoom: 1.58,
           durationSec: 2.8,
-          shakeAmp: 3.2,
-          caption: '「咔嚓！断舵铁锁崩裂，三桅幽帆轰然满胀转金，劈开三十年鬼雾！」',
-          accentHex: '#fbbf24',
+          shakeAmp: 3.4,
+          caption: '「咔嚓！断舵铁锁崩裂，鬼雾结界骤然撕开——亡潮冥海与幽灵舰队现形！」',
+          accentHex: '#ef4444',
+          shotKey: 'helm_wheel_solved',
         });
 
         if (!mutedRef.current) {
@@ -1067,7 +1152,7 @@ export function GhostShipMysteryGame({
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.45, 0.42, '#fbbf24', { count: 34, speed: 150 });
-        pushToast('☸️ 方向舵校准成功！三十年鬼雾暗礁循环已击碎！', 'unlock', 3800);
+        pushToast('☸️ 星潮舵破雾归位！鬼雾散去，百艘幽灵舰队在暗海中现形！', 'unlock', 3800);
         launchCutscene('helm_postgame', HELM_STORM_BREAK_BEATS, null);
         return;
       }
@@ -1098,8 +1183,9 @@ export function GhostShipMysteryGame({
             zoom: 1.56,
             durationSec: 2.6,
             shakeAmp: 2.8,
-            caption: '「咔嗒！黄铜星盘三环归位天顶，底舱水密铁门暗锁应声弹开！」',
+            caption: '「咔嗒！黄铜星盘三环归位天顶，底舱水密铁门血盐暗锁应声弹开！」',
             accentHex: '#22d3ee',
+            shotKey: 'astrolabe_eclipse_reveal',
           });
         }
 
@@ -1108,7 +1194,7 @@ export function GhostShipMysteryGame({
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.46, 0.42, '#fbbf24', { count: 34, speed: 150 });
-        pushToast('⭐ 星盘三环归位天顶！赤尾留下的底舱暗码已破解！', 'unlock', 3800);
+        pushToast('⭐ 血蚀星盘三环归位天顶！赤尾留下的底舱血盐暗码已破解！', 'unlock', 3800);
         launchCutscene('astrolabe_postgame', ASTROLABE_ALIGNED_BEATS, null);
       }
     },
@@ -1158,6 +1244,7 @@ export function GhostShipMysteryGame({
 
     // Pre-game storm dialogue finished -> launch Mini-Game ① (`ghost_helm_wheel`)
     if (cutsceneOrigin === 'helm_pregame') {
+      cancelCinematicShot(liveRef.current.cinematicCam);
       setActiveHotspot(null);
       setActiveBeats([]);
       setStageMode('explore');
@@ -1167,6 +1254,7 @@ export function GhostShipMysteryGame({
 
     // Pre-game astrolabe dialogue finished -> launch Mini-Game ② (`ghost_astrolabe_dial`)
     if (cutsceneOrigin === 'astrolabe_pregame') {
+      cancelCinematicShot(liveRef.current.cinematicCam);
       setActiveHotspot(null);
       setActiveBeats([]);
       setStageMode('explore');
@@ -1242,7 +1330,7 @@ export function GhostShipMysteryGame({
         ACT2_CABIN_CLUE_IDS.every((id) => nextClues.includes(id))
       ) {
         pushToast(
-          '📖 第 3/5 幕开启！骗保真相已现——返回「甲板一 · 星潮主甲板」手划转动方向舵！',
+          '📖 第 3/5 幕开启！亡潮血契暗谋已现——返回「甲板一 · 星潮主甲板」手划转动方向舵！',
           'unlock',
           4400
         );
@@ -1527,6 +1615,18 @@ export function GhostShipMysteryGame({
       }
 
       stepCinematicCamera(s.cinematicCam, dt);
+      // Smoothly ramp progressive maritime horror escalation (0 on Act 1 -> 0.25 -> 0.55 -> 0.88)
+      const targetHorror = resolveShipHorrorTarget({
+        cluesFound: sessionCluesRef.current.length,
+        helmCalibrated: helmCalibratedRef.current,
+        astrolabeAligned: astrolabeAlignedRef.current,
+        hasBell: sessionCluesRef.current.includes('pearl_ship_bell'),
+        vaultUnlocked: vaultUnlockedRef.current,
+      });
+      s.horrorIntensity += (targetHorror - s.horrorIntensity) * Math.min(1, dt * 2.2);
+      if (Math.abs(targetHorror - s.horrorIntensity) < 0.002) {
+        s.horrorIntensity = targetHorror;
+      }
       s.sailGoldenUnfurl = approachMechanismProgress(
         s.sailGoldenUnfurl,
         s.sailGoldenTarget || sailMechanismOpenRef.current || helmCalibratedRef.current,
@@ -1536,11 +1636,12 @@ export function GhostShipMysteryGame({
       if (s.bellRingTimer > 0) {
         s.bellRingTimer = Math.max(0, s.bellRingTimer - dt);
       }
+      // Strict one-shot latch: once bell cord is pulled, stay permanently pulled (1.0) and never snap back!
       s.bellPulled = approachMechanismProgress(
         s.bellPulled,
-        s.bellRingTimer > 0,
+        bellMechanismPulledRef.current,
         dt,
-        s.bellRingTimer > 0 ? 3.2 : 0.72
+        1.8
       );
       s.vaultHatchSlide = approachMechanismProgress(
         s.vaultHatchSlide,
@@ -1614,12 +1715,14 @@ export function GhostShipMysteryGame({
                           emoji: deckMech.emoji,
                           label:
                             deckMech.id === 'mech_sail_halyard' && sailMechanismOpenRef.current
-                              ? '主桅金帆索'
-                              : deckMech.label,
+                              ? '主桅金帆索（已锁）'
+                              : deckMech.id === 'mech_bell_cord' && bellMechanismPulledRef.current
+                                ? '铜钟暗索（已拉）'
+                                : deckMech.label,
                           completed:
                             deckMech.id === 'mech_sail_halyard'
                               ? sailMechanismOpenRef.current
-                              : false,
+                              : bellMechanismPulledRef.current,
                         },
                       ]
                     : []),
@@ -1674,6 +1777,7 @@ export function GhostShipMysteryGame({
             helmCalibrated: helmCalibratedRef.current,
             astrolabeAligned: astrolabeAlignedRef.current,
             showHints: showHintsRef.current,
+            horrorIntensity: s.horrorIntensity,
           };
 
           renderGhostShipDeck(ctx, renderState);
@@ -1700,6 +1804,105 @@ export function GhostShipMysteryGame({
     };
   };
 
+  // ---- Unified Priority Pointer Hit-Testing (Unsolved Mechanisms & Active Mini-Games ALWAYS Win!) ----
+  type PointerHitCandidate =
+    | { kind: 'mech'; id: 'mech_sail_halyard' | 'mech_bell_cord'; priority: number; dist: number }
+    | { kind: 'trap'; id: string; deathId: HorrorDeathId; priority: number; dist: number }
+    | { kind: 'hotspot'; id: string; hotspot: GhostShipHotspotDef; box: SpriteRect; priority: number; dist: number }
+    | { kind: 'exit'; exit: GhostShipDeckDef['exits'][number]; priority: number; dist: number };
+
+  const resolveDeckPointerTarget = (
+    pt: { x: number; y: number },
+    s: LiveShipState
+  ): PointerHitCandidate | null => {
+    const deck = GHOST_SHIP_DECKS[s.deckId];
+    const candidates: PointerHitCandidate[] = [];
+    const distToBoxCenter = (box: SpriteRect) =>
+      Math.hypot(pt.x - (box.x + box.w / 2), pt.y - (box.y + box.h / 2));
+
+    // 1. Hotspots: Active Mini-Game Triggers (Priority 4) > Unsolved Clues/Crew (Priority 3) > Completed (Priority 1)
+    for (const h of deck.hotspots) {
+      const box = getHotspotSpriteBox(h, s.actors);
+      const isActiveMinigame =
+        (h.minigameId === 'ghost_helm_wheel' && !helmCalibratedRef.current) ||
+        (h.minigameId === 'ghost_astrolabe_dial' && !astrolabeAlignedRef.current);
+      const pad = isActiveMinigame ? HIT_PAD + 4 : HIT_PAD;
+      if (!hitTestSpriteBox(pt, box, pad)) continue;
+
+      const isCompleted =
+        h.minigameId === 'ghost_helm_wheel'
+          ? helmCalibratedRef.current
+          : h.minigameId === 'ghost_astrolabe_dial'
+            ? astrolabeAlignedRef.current
+            : Boolean(
+                (h.clueId && sessionCluesRef.current.includes(h.clueId)) ||
+                  (h.testimonyId && sessionTestimoniesRef.current.includes(h.testimonyId))
+              );
+      const priority = isActiveMinigame ? 4 : isCompleted ? 1 : 3;
+      candidates.push({
+        kind: 'hotspot',
+        id: h.id,
+        hotspot: h,
+        box,
+        priority,
+        dist: distToBoxCenter(box),
+      });
+    }
+
+    // 2. Physical One-Shot Deck Mechanisms: Unsolved (Priority 4) > Already Latched (Priority 1)
+    const deckMech = DECK_MECHANISM_BOUNDS[s.deckId];
+    if (deckMech && hitTestSpriteBox(pt, deckMech.rect, HIT_PAD)) {
+      const mechDone =
+        deckMech.id === 'mech_sail_halyard'
+          ? sailMechanismOpenRef.current || s.sailGoldenTarget || s.sailGoldenUnfurl >= 0.92
+          : bellMechanismPulledRef.current || s.bellPulled >= 0.92;
+      candidates.push({
+        kind: 'mech',
+        id: deckMech.id,
+        priority: mechDone ? 1 : 4,
+        dist: distToBoxCenter(deckMech.rect),
+      });
+    }
+
+    // 3. 16+ Taboo Death Traps: Active (Priority 2) > Neutralized (Priority 1)
+    const deckTrap = DECK_TABOO_TRAP_BOUNDS[s.deckId];
+    if (deckTrap && hitTestSpriteBox(pt, deckTrap.rect, HIT_PAD)) {
+      const neutralized =
+        deckTrap.deathId === 'ship_cursed_chest'
+          ? helmCalibratedRef.current
+          : astrolabeAlignedRef.current;
+      candidates.push({
+        kind: 'trap',
+        id: deckTrap.id,
+        deathId: deckTrap.deathId,
+        priority: neutralized ? 1 : 2,
+        dist: distToBoxCenter(deckTrap.rect),
+      });
+    }
+
+    // 4. Deck Exit Hatches: Unlocked (Priority 2) > Locked (Priority 1)
+    for (const ex of deck.exits) {
+      const hatchBox: SpriteRect =
+        ex.side === 'left'
+          ? { x: 8, y: 152, w: 36, h: 116 }
+          : s.deckId === 'cargo_hold' && ex.targetDeck === 'compass_vault'
+            ? { x: 522, y: 140, w: 110, h: 128 }
+            : { x: SHIP_W - 44, y: 152, w: 36, h: 116 };
+      if (!hitTestSpriteBox(pt, hatchBox, 6)) continue;
+      const locked = Boolean(ex.requiresVaultUnlock && !vaultUnlockedRef.current);
+      candidates.push({
+        kind: 'exit',
+        exit: ex,
+        priority: locked ? 1 : 2,
+        dist: distToBoxCenter(hatchBox),
+      });
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => (b.priority !== a.priority ? b.priority - a.priority : a.dist - b.dist));
+    return candidates[0];
+  };
+
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (modalOpenRef.current || stageModeRef.current !== 'explore') {
       liveRef.current.hoveredHotspotId = null;
@@ -1708,27 +1911,9 @@ export function GhostShipMysteryGame({
     const pt = getCanvasCoords(e);
     if (!pt) return;
     const s = liveRef.current;
-
-    // 1. Exact 2D sprite-box hover check on interactive deck mechanism
-    const deckMech = DECK_MECHANISM_BOUNDS[s.deckId];
-    if (deckMech && hitTestSpriteBox(pt, deckMech.rect, HIT_PAD)) {
-      s.hoveredHotspotId = deckMech.id;
-      return;
-    }
-
-    // 1b. Exact 2D sprite-box hover check on 16+ Taboo Death Trap
-    const deckTrap = DECK_TABOO_TRAP_BOUNDS[s.deckId];
-    if (deckTrap && hitTestSpriteBox(pt, deckTrap.rect, HIT_PAD)) {
-      s.hoveredHotspotId = deckTrap.id;
-      return;
-    }
-
-    // 2. Exact 2D sprite-box hover check on clues & live NPCs
-    const deck = GHOST_SHIP_DECKS[s.deckId];
-    const hit = deck.hotspots.find((h) =>
-      hitTestSpriteBox(pt, getHotspotSpriteBox(h, s.actors), HIT_PAD)
-    );
-    s.hoveredHotspotId = hit ? hit.id : null;
+    const best = resolveDeckPointerTarget(pt, s);
+    s.hoveredHotspotId =
+      best && best.kind !== 'exit' ? best.id : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1742,17 +1927,11 @@ export function GhostShipMysteryGame({
     const pt = getCanvasCoords(e);
     if (!pt) return;
     const s = liveRef.current;
-    const deck = GHOST_SHIP_DECKS[s.deckId];
 
-    // 1. Exact 2D bounding-box check on left/right cabin exit hatches (+6px comfy padding)
-    for (const ex of deck.exits) {
-      const hatchBox: SpriteRect =
-        ex.side === 'left'
-          ? { x: 8, y: 152, w: 36, h: 116 }
-          : s.deckId === 'cargo_hold' && ex.targetDeck === 'compass_vault'
-            ? { x: 522, y: 140, w: 110, h: 128 }
-            : { x: SHIP_W - 44, y: 152, w: 36, h: 116 };
-      if (hitTestSpriteBox(pt, hatchBox, 6)) {
+    const best = resolveDeckPointerTarget(pt, s);
+    if (best) {
+      if (best.kind === 'exit') {
+        const ex = best.exit;
         if (ex.requiresVaultUnlock && !vaultUnlockedRef.current) {
           if (!mutedRef.current) horrorAudio.playMetalClank();
           pushToast('🔒 请先完成前四幕推理并校准方向舵与星盘，开启船底水密祭台！', 'info', 3200);
@@ -1769,63 +1948,56 @@ export function GhostShipMysteryGame({
         }
         return;
       }
-    }
 
-    // 2. Exact 2D sprite-box hit-test on interactive physical deck mechanism (Mainmast Halyard / Cargo Bell Cord)
-    const deckMech = DECK_MECHANISM_BOUNDS[s.deckId];
-    if (deckMech && hitTestSpriteBox(pt, deckMech.rect, HIT_PAD)) {
-      if (deckMech.id === 'mech_sail_halyard') {
-        triggerQuarterdeckSailMechanism();
-      } else {
-        triggerCargoBellMechanism();
-      }
-      return;
-    }
-
-    // 2b. Exact 2D sprite-box hit-test on 16+ Taboo Jumpscare Death Traps!
-    const deckTrap = DECK_TABOO_TRAP_BOUNDS[s.deckId];
-    if (deckTrap && hitTestSpriteBox(pt, deckTrap.rect, HIT_PAD)) {
-      s.walkTargetX = null;
-      s.pendingHotspotId = null;
-      s.pendingExitDeck = null;
-      if (deckTrap.deathId === 'ship_cursed_chest') {
-        if (!helmCalibratedRef.current) {
-          if (!mutedRef.current) horrorAudio.playTabooWarning();
-          setActiveDeathId('ship_cursed_chest');
+      if (best.kind === 'mech') {
+        if (best.id === 'mech_sail_halyard') {
+          triggerQuarterdeckSailMechanism();
         } else {
-          if (!mutedRef.current) horrorAudio.playMetalClank();
-          pushToast('🛡️ 方向舵已破雾归位，特使血封木箱上的沉船怨念已被星潮金光镇压！', 'info', 3200);
+          triggerCargoBellMechanism();
         }
-      } else if (deckTrap.deathId === 'ship_abyssal_chains') {
-        if (!astrolabeAlignedRef.current) {
-          if (!mutedRef.current) horrorAudio.playTabooWarning();
-          setActiveDeathId('ship_abyssal_chains');
-        } else {
-          if (!mutedRef.current) horrorAudio.playMetalClank();
-          pushToast('🛡️ 星盘三环已对齐，底舱暗阀水压已安全泄除，深渊铁链不再蠢动！', 'info', 3200);
-        }
+        return;
       }
-      return;
-    }
 
-    // 3. Exact 2D sprite-box hit-test on nautical clue, apparatus, or crewmate NPC
-    const hit = deck.hotspots.find((h) =>
-      hitTestSpriteBox(pt, getHotspotSpriteBox(h, s.actors), HIT_PAD)
-    );
-    if (hit) {
-      const box = getHotspotSpriteBox(hit, s.actors);
-      const targetX = Math.max(66, Math.min(574, box.x + box.w / 2));
-      if (Math.abs(s.playerX - targetX) <= 76) {
-        startHotspotCutscene(hit);
-      } else {
-        s.walkTargetX = targetX;
-        s.pendingHotspotId = hit.id;
+      if (best.kind === 'trap') {
+        s.walkTargetX = null;
+        s.pendingHotspotId = null;
         s.pendingExitDeck = null;
+        if (best.deathId === 'ship_cursed_chest') {
+          if (!helmCalibratedRef.current) {
+            cancelCinematicShot(s.cinematicCam);
+            if (!mutedRef.current) horrorAudio.playTabooWarning();
+            setActiveDeathId('ship_cursed_chest');
+          } else {
+            if (!mutedRef.current) horrorAudio.playMetalClank();
+            pushToast('🛡️ 方向舵已破雾归位，特使血封木箱上的沉船怨念已被星潮金光镇压！', 'info', 3200);
+          }
+        } else if (best.deathId === 'ship_abyssal_chains') {
+          if (!astrolabeAlignedRef.current) {
+            cancelCinematicShot(s.cinematicCam);
+            if (!mutedRef.current) horrorAudio.playTabooWarning();
+            setActiveDeathId('ship_abyssal_chains');
+          } else {
+            if (!mutedRef.current) horrorAudio.playMetalClank();
+            pushToast('🛡️ 星盘三环已对齐，底舱暗阀水压已安全泄除，深渊铁链不再蠢动！', 'info', 3200);
+          }
+        }
+        return;
       }
-      return;
+
+      if (best.kind === 'hotspot') {
+        const targetX = Math.max(66, Math.min(574, best.box.x + best.box.w / 2));
+        if (Math.abs(s.playerX - targetX) <= 76) {
+          startHotspotCutscene(best.hotspot);
+        } else {
+          s.walkTargetX = targetX;
+          s.pendingHotspotId = best.hotspot.id;
+          s.pendingExitDeck = null;
+        }
+        return;
+      }
     }
 
-    // 4. Empty deck floor/wall -> simply walk player there, never accidentally trigger any switch or clue
+    // Empty deck floor/wall -> simply walk player there, never accidentally trigger any switch or clue
     s.walkTargetX = Math.max(58, Math.min(582, pt.x));
     s.pendingHotspotId = null;
     s.pendingExitDeck = null;
@@ -2631,14 +2803,22 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={triggerQuarterdeckSailMechanism}
-                  title="拉起主桅扬帆索并解锁舵销，触发金帆满胀特写镜头"
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300/80 bg-amber-950/90 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-sm hover:bg-amber-900"
+                  title={
+                    sailMechanismOpen
+                      ? '主桅金帆已满胀锁定'
+                      : '拉起主桅扬帆索并解锁舵销，触发金帆满胀特写镜头'
+                  }
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black shadow-sm ${
+                    sailMechanismOpen
+                      ? 'border-emerald-400/60 bg-emerald-950/80 text-emerald-200'
+                      : 'border-amber-300/80 bg-amber-950/90 text-amber-100 hover:bg-amber-900'
+                  }`}
                 >
                   <span>⛵</span>
                   <span className="hidden sm:inline">
-                    {sailMechanismOpen ? '重扬星潮金帆' : '拉起主桅扬帆索 / 解锁舵销'}
+                    {sailMechanismOpen ? '主桅金帆已满胀' : '拉起主桅扬帆索 / 解锁舵销'}
                   </span>
-                  <span className="sm:hidden">扬帆索</span>
+                  <span className="sm:hidden">{sailMechanismOpen ? '金帆已扬' : '扬帆索'}</span>
                 </button>
               )}
 
@@ -2646,12 +2826,22 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={triggerCargoBellMechanism}
-                  title="拉响水密舱铜钟暗索，近景特写青铜船钟与共鸣金波"
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300/80 bg-amber-950/90 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-sm hover:bg-amber-900"
+                  title={
+                    bellMechanismPulled
+                      ? '水密舱铜钟暗索已拉紧锁死'
+                      : '拉响水密舱铜钟暗索，近景特写青铜船钟与共鸣金波'
+                  }
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black shadow-sm ${
+                    bellMechanismPulled
+                      ? 'border-emerald-400/60 bg-emerald-950/80 text-emerald-200'
+                      : 'border-amber-300/80 bg-amber-950/90 text-amber-100 hover:bg-amber-900'
+                  }`}
                 >
                   <span>🔔</span>
-                  <span className="hidden sm:inline">拉响水密舱铜钟暗索</span>
-                  <span className="sm:hidden">拉铜钟</span>
+                  <span className="hidden sm:inline">
+                    {bellMechanismPulled ? '铜钟暗索已锁死' : '拉响水密舱铜钟暗索'}
+                  </span>
+                  <span className="sm:hidden">{bellMechanismPulled ? '已拉钟' : '拉铜钟'}</span>
                 </button>
               )}
 

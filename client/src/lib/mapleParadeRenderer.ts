@@ -186,6 +186,10 @@ export interface MapleRenderState {
   wagasaInspected?: number;
   /** Toggleable hint overlay (default false): when false, no glowing beacons/brackets over clues & mechanisms */
   showHints?: boolean;
+  /** Number of clues/rules discovered so far (0 at start = peaceful warm autumn lantern festival!) */
+  cluesFound?: number;
+  /** 0..1 live Oumagatoki (逢魔里世界) shift level from otherworldShiftEngine */
+  otherworldLevel?: number;
 }
 
 // ============================================================================
@@ -3660,6 +3664,16 @@ export function renderMapleParadeScene(
     )
   );
   const horrorFade = 1 - lanternSeaProgress;
+  const cluesFound = state.cluesFound ?? 0;
+  const owLevel = clamp01(state.otherworldLevel ?? 0);
+  // Peaceful Autumn Festival Start -> Sudden Oumagatoki Shift:
+  // In Act 1 (cluesFound === 0 and before Otherworld triggers), ZERO bloodstains, grime, or dread vignette!
+  // Only when Otherworld (逢魔时刻) erupts do crimson bloodstains & eerie decay overtake the lantern street!
+  const grimeIntensity = owLevel > 0.01 ? horrorFade * owLevel * 0.92 : 0;
+  const dreadIntensity =
+    cluesFound === 0 && owLevel <= 0.01
+      ? 0
+      : horrorFade * (owLevel > 0.01 ? owLevel * 0.58 : Math.min(0.14, cluesFound * 0.04));
 
   const camApplied = beginCinematicCameraTransform(
     ctx,
@@ -3692,12 +3706,14 @@ export function renderMapleParadeScene(
   drawScenePortalsHiRes(ctx, state);
   ctx.restore();
 
-  // 1b. 16+ Gritty Folklore Horror Environmental Details (fades cleanly with 1 - lanternSeaProgress)
-  renderHorrorSceneDetails(
-    ctx,
-    state.time,
-    getMapleHorrorSceneGrime(state.sceneId, horrorFade * 0.92)
-  );
+  // 1b. Oumagatoki Spirit-Realm Environmental Grime (ZERO in peaceful Act 1 / Normal World; erupts on Otherworld shift!)
+  if (grimeIntensity > 0.004) {
+    renderHorrorSceneDetails(
+      ctx,
+      state.time,
+      getMapleHorrorSceneGrime(state.sceneId, grimeIntensity)
+    );
+  }
 
   // 2. Crisp Logical-Space Portal Pill Labels
   drawScenePortalLabels(ctx, state);
@@ -3834,12 +3850,14 @@ export function renderMapleParadeScene(
   drawForegroundSillHiRes(ctx);
   ctx.restore();
 
-  // 7b. 16+ Crimson Folklore Horror Vignette, Floor Mist & Lantern Micro-Flicker Overlay
-  renderHorrorAtmosphereOverlay(ctx, state.time, {
-    dreadLevel: horrorFade * 0.58,
-    tint: 'crimson',
-    enableFlicker: true,
-  });
+  // 7b. Oumagatoki Crimson Vignette & Floor Mist (ZERO in peaceful Act 1 start; full dread once Otherworld shifts!)
+  if (dreadIntensity > 0.004) {
+    renderHorrorAtmosphereOverlay(ctx, state.time, {
+      dreadLevel: dreadIntensity,
+      tint: 'crimson',
+      enableFlicker: owLevel > 0.15,
+    });
+  }
 
   // 8. Top Unobstructed Emote Bubbles & Compact Non-Overlapping Nameplates
   for (const actor of state.actors) {

@@ -170,6 +170,8 @@ export interface LighthouseRenderState {
   gearClutchProgress?: number;
   /** 0..1: 4F Fresnel shutter lever pull, brass lens shutters open & sweeping beam surge */
   beaconIgniteProgress?: number;
+  /** 0..1: Progressive supernatural escalation (0 = peaceful misty blood-free Act 1, ramps 0 -> 0.25 -> 0.55 -> 0.88) */
+  horrorIntensity?: number;
 }
 
 // ============================================================================
@@ -3285,32 +3287,43 @@ function drawFloorHorrorDetails(
   ctx: CanvasRenderingContext2D,
   state: LighthouseRenderState
 ): void {
-  const intensity = clamp01(1 - state.symphonyProgress);
+  const baseIntensity =
+    state.horrorIntensity !== undefined
+      ? clamp01(state.horrorIntensity)
+      : clamp01(1 - state.symphonyProgress);
+  const intensity = clamp01(baseIntensity * (1 - clamp01(state.symphonyProgress) * 0.92));
   if (intensity <= 0.02) return;
+
+  // Keep early subtle escalation (0..0.38) clean of heavy dripping bloodstains; ramp grime & dread smoothly
+  const allowBlood = intensity >= 0.4;
 
   switch (state.floorId) {
     case 'watchroom':
       renderHorrorSceneDetails(ctx, state.time, {
         intensity,
-        bloodstains: [
-          { x: 126, y: 266, scale: 1.18 },
-          { x: 138, y: 214, scale: 0.9, drip: true },
-          { x: 254, y: 274, scale: 1.0 },
-        ],
+        bloodstains: allowBlood
+          ? [
+              { x: 126, y: 266, scale: 1.05 },
+              { x: 138, y: 214, scale: 0.85, drip: intensity >= 0.55 },
+              { x: 254, y: 274, scale: 0.9 },
+            ]
+          : [],
         scratches: [
           { x: 109, y: 186, count: 4, len: 18 },
           { x: 141, y: 192, count: 3, len: 14 },
         ],
-        shadowEyes: { x: 184, y: 120, color: '#10b981' },
+        shadowEyes: intensity >= 0.45 ? { x: 184, y: 120, color: '#10b981' } : undefined,
       });
       break;
     case 'logroom':
       renderHorrorSceneDetails(ctx, state.time, {
         intensity,
-        bloodstains: [
-          { x: 196, y: 264, scale: 0.95 },
-          { x: 454, y: 262, scale: 0.85 },
-        ],
+        bloodstains: allowBlood
+          ? [
+              { x: 196, y: 264, scale: 0.92 },
+              { x: 454, y: 262, scale: 0.82 },
+            ]
+          : [],
         scratches: [
           { x: 152, y: 208, count: 4, len: 14 },
           { x: 238, y: 208, count: 4, len: 13 },
@@ -3325,12 +3338,14 @@ function drawFloorHorrorDetails(
     case 'clockwork':
       renderHorrorSceneDetails(ctx, state.time, {
         intensity,
-        bloodstains: [
-          { x: 214, y: 196, scale: 1.2, drip: true },
-          { x: 244, y: 222, scale: 1.0, drip: true },
-          { x: 356, y: 215, scale: 1.15, drip: true },
-          { x: 226, y: 268, scale: 1.28 },
-        ],
+        bloodstains: allowBlood
+          ? [
+              { x: 214, y: 196, scale: 1.15, drip: intensity >= 0.55 },
+              { x: 244, y: 222, scale: 0.95, drip: intensity >= 0.55 },
+              { x: 356, y: 215, scale: 1.1, drip: intensity >= 0.55 },
+              { x: 226, y: 268, scale: 1.18 },
+            ]
+          : [],
         scratches: [
           { x: 188, y: 194, count: 4, len: 18 },
           { x: 334, y: 184, count: 4, len: 16 },
@@ -3344,9 +3359,10 @@ function drawFloorHorrorDetails(
     case 'lantern_deck':
     default:
       renderHorrorSceneDetails(ctx, state.time, {
-        intensity: intensity * 0.75,
-        bloodstains: [{ x: 294, y: 266, scale: 0.85 }],
+        intensity: intensity * 0.85,
+        bloodstains: allowBlood ? [{ x: 294, y: 266, scale: 0.85 }] : [],
         scratches: [{ x: 356, y: 168, count: 3, len: 12 }],
+        shadowEyes: intensity >= 0.65 ? { x: 520, y: 88, color: '#38bdf8' } : undefined,
       });
       break;
   }
@@ -3455,12 +3471,46 @@ export function renderLighthouseFloor(
   drawStageCueOverlayHiRes(ctx, state);
   drawForegroundSillHiRes(ctx);
 
-  // 5b. 16+ Abyssal Horror Grading Overlay (fades smoothly to 0 as starlight symphony restores lantern!)
-  renderHorrorAtmosphereOverlay(ctx, state.time, {
-    dreadLevel: (1 - clamp01(state.symphonyProgress)) * 0.56,
-    tint: 'abyss',
-    enableFlicker: true,
-  });
+  // 5b. Progressive Storm Sky Darkening & Supernatural Beacon Escalation (0 = peaceful misty start -> 0.88 peak 404° phantom storm, fades to 0 on dawn!)
+  const baseHorror =
+    state.horrorIntensity !== undefined
+      ? clamp01(state.horrorIntensity)
+      : clamp01(1 - clamp01(state.symphonyProgress));
+  const activeHorror = clamp01(baseHorror * (1 - clamp01(state.symphonyProgress) * 0.92));
+
+  if (activeHorror > 0.02) {
+    // Darkened storm-sky pressure creeping across upper vault (zero shadowBlur!)
+    const stormSky = ctx.createLinearGradient(0, 0, 0, Math.round(LIGHTHOUSE_H * 0.58));
+    stormSky.addColorStop(0, `rgba(6, 10, 26, ${(0.56 * activeHorror).toFixed(3)})`);
+    stormSky.addColorStop(0.55, `rgba(14, 24, 48, ${(0.28 * activeHorror).toFixed(3)})`);
+    stormSky.addColorStop(1, 'rgba(6, 10, 26, 0)');
+    ctx.fillStyle = stormSky;
+    ctx.fillRect(0, 0, LIGHTHOUSE_W, Math.round(LIGHTHOUSE_H * 0.58));
+
+    // At 404° reversed-beacon escalation (>= 0.5), drifting ghostly sea-lantern motes rise through the mist
+    if (activeHorror >= 0.5) {
+      const moteStrength = clamp01((activeHorror - 0.5) / 0.38);
+      for (let i = 0; i < 14; i++) {
+        const mx = Math.round(
+          ((i * 49 + 23 + Math.sin(state.time * 1.1 + i * 1.7) * 18) % (LIGHTHOUSE_W - 24)) + 12
+        );
+        const my = Math.round(
+          LIGHTHOUSE_H - (((state.time * (14 + (i % 4) * 5) + i * 37) % (LIGHTHOUSE_H - 32)) + 16)
+        );
+        ctx.fillStyle =
+          i % 3 === 0
+            ? `rgba(103, 232, 249, ${(0.55 * moteStrength).toFixed(3)})`
+            : `rgba(167, 243, 208, ${(0.38 * moteStrength).toFixed(3)})`;
+        ctx.fillRect(mx, my, i % 4 === 0 ? 3 : 2, i % 4 === 0 ? 3 : 2);
+      }
+    }
+
+    renderHorrorAtmosphereOverlay(ctx, state.time, {
+      dreadLevel: activeHorror * 0.62,
+      tint: 'abyss',
+      enableFlicker: activeHorror >= 0.45,
+    });
+  }
 
   // 6. Crisp unobstructed Actor emotes & non-overlapping Actor + Player nameplates on top
   for (const actor of state.actors) {

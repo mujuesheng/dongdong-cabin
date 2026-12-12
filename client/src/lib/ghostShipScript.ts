@@ -339,12 +339,12 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     deckId: 'quarterdeck',
     deckLabel: '甲板一 · 星潮主甲板 · 舵楼',
     emoji: '☸️',
-    title: '破雾校准的星潮方向舵',
+    title: '破界归位的星潮方向舵',
     tag: 'helm',
-    tagLabel: '⚓ 第三幕 · 破雾铁证',
-    inscription: '「舵柄暗刻：真正的避礁归航角为南偏西 S 24°，绝非航单上的北偏东 N 12°！」',
-    summary: '被鬼雾锁死三十年的黄铜大舵轮在你的手下重新咬合，指针冲破迷障，精准锁定南偏西 S 24° 航向。',
-    voyageNote: '「星潮号」自身认出的归航角正是大副赤尾当年拼死捍卫的方位——他绝不是毁船的叛徒！',
+    tagLabel: '⚓ 第三幕 · 冥海现形',
+    inscription: '「舵柄暗刻：真正的避礁航向为南偏西 S 24°——掰断死舵之刻，鬼雾结界尽裂，亡潮现形！」',
+    summary: '被鬼雾锁死三十年的黄铜大舵轮在你手下挣脱铁锁，撕开鬼雾结界，露出笼罩幽暗冥海的百船幽灵舰队。',
+    voyageNote: '「星潮号」认出的归航角正是大副赤尾拼死捍卫的方位——鬼雾背后绝非普通海难，而是真正的亡潮冥海！',
   },
   {
     id: 'torn_logbook_clue',
@@ -355,9 +355,9 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     title: '撕裂的火漆航海日志',
     tag: 'logbook',
     tagLabel: '📖 第二幕 · 伪造航单',
-    inscription: '「九月廿四夜批注：航线页火漆曾被热刀撬开重封，N 12° 魔鬼暗礁坐标墨迹与船长笔迹不符。」',
-    summary: '书案上摊开的皮面航海日志遭到暴力撕扯，残页边缘留着港口公会专用的双鱼火漆蜡屑与伪造航向。',
-    voyageNote: '无论船长墨潮还是大副赤尾都没有篡改航线——出港前夜，港口文书被人收买动了手脚！',
+    inscription: '「九月廿四夜批注：航线页火漆曾被热刀撬开重封，N 12° 魔鬼暗礁坐标泛着腥冷血盐潮气。」',
+    summary: '书案上摊开的皮面航海日志遭到暴力撕扯，残页边缘留着港口公会双鱼火漆蜡屑与渗血的篡改航向。',
+    voyageNote: '无论船长墨潮还是大副赤尾都没有改航线——出港前夜，港口特使故意将整艘船引向魔鬼暗礁祭坛！',
   },
   {
     id: 'coral_bottle_clue',
@@ -365,12 +365,12 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     deckId: 'captain_cabin',
     deckLabel: '甲板二 · 船长油灯密室',
     emoji: '🔮',
-    title: '焦黑的海难骗保密约',
+    title: '焦黑的亡潮冥海血契',
     tag: 'bottle',
-    tagLabel: '💌 第二幕 · 惊天骗保',
-    inscription: '「密信残片：令星潮号夜撞魔鬼暗礁，三倍海难保险金归公会，珍珠星盘由特使暗中截收。」',
-    summary: '古董海箱暗格里的珊瑚玻璃瓶中，封存着半张烧焦的高额沉船保单副本与港口公会特使的密令。',
-    voyageNote: '反转一：三十年前的海难根本不是叛乱！而是腐败的港口公会特使策划的一场蓄意沉船骗保案！',
+    tagLabel: '💌 第二幕 · 海契献祭',
+    inscription: '「血契残片：明面为三倍沉船保单，底层血盐真文却写着——『献星潮满船生魂予亡潮冥海，换公会商路百年无浪』！」',
+    summary: '古董海箱暗格的珊瑚玻璃瓶里，半张烧焦的沉船保单背面赫然浮现以腥红血盐书写的古老冥海献祭契约。',
+    voyageNote: '反转一：骗保只是掩人耳目的假账！港口特使真正签下的，是把全船海员献祭给亡潮冥海的真实灵异血契！',
   },
   {
     id: 'star_chart_pin',
@@ -378,12 +378,12 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     deckId: 'chart_room',
     deckLabel: '甲板三 · 星图导航观测舱',
     emoji: '⭐',
-    title: '三环归位的南十字星盘',
+    title: '血蚀归位的南十字星盘',
     tag: 'astrolabe',
-    tagLabel: '🔭 第四幕 · 天顶解码',
-    inscription: '「星盘暗码：三道金环齐指正北天顶时，底舱水密暗库的最后一道机械锁将应声开启。」',
-    summary: '观测舱巨型黄铜星盘的外、中、内三道金环重归正北天顶，投射出赤尾临沉前敲击传声管留下的加密星位。',
-    voyageNote: '领航员星羽证实：赤尾将珍珠星盘锁入水密暗库后，刻意用星盘天顶锁死了追兵的退路。',
+    tagLabel: '🔭 第四幕 · 血蚀解码',
+    inscription: '「血蚀星码：三道金环齐指血月天顶时，底舱水密暗库的血盐封印将应声崩解。」',
+    summary: '观测舱巨型黄铜星盘三环归位，穹顶投下赤红血蚀星图，还原了赤尾在灌水底舱中孤身抵挡冥海铁链的时刻。',
+    voyageNote: '领航员星羽证实：特使在底舱点亮了冥海引魂阵，赤尾藏好珍珠星核后，用星盘天顶锁死了深渊通道。',
   },
   {
     id: 'pearl_ship_bell',
@@ -391,12 +391,12 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     deckId: 'cargo_hold',
     deckLabel: '甲板四 · 底层橡木货舱',
     emoji: '🔔',
-    title: '内侧反锁的水密门与铜铃',
+    title: '血盐反锁的水密门与铜铃',
     tag: 'bell',
-    tagLabel: '🔑 第四幕 · 孤身赴死',
-    inscription: '「水密门内壁留有深深的红狐爪痕与自内卡死的铁栓——门是从正在灌水的底舱里面锁上的。」',
-    summary: '水手长铁锚守着刻有珍珠徽记的铜铃与变形的水密铁门，门闩内侧的划痕彻底推翻了「畏罪潜逃」的冤案。',
-    voyageNote: '反转二：赤尾截下偷宝特使后，亲手反锁灌水底舱以浮力拖住沉船，用自己的命换船长乘救生艇脱险！',
+    tagLabel: '🔑 第四幕 · 以魂押契',
+    inscription: '「水密门内壁刻满深深的红狐爪痕与血盐反契——赤尾以己魂独押冥海，挡住百船亡灵铁链！」',
+    summary: '水手长铁锚守着珍珠铜铃与变形的水密铁门，门板内侧血淋淋的爪痕与代签反契彻底粉碎了叛徒冤案。',
+    voyageNote: '反转二：冥海铁链涌入船舱欲吞噬全员神智时，赤尾从内反锁铁门、咬破虎口代全船签下三十年魂契独自镇潮！',
   },
   {
     id: 'pearl_compass_core',
@@ -404,12 +404,12 @@ export const GHOST_SHIP_CLUES: GhostShipClueRecord[] = [
     deckId: 'compass_vault',
     deckLabel: '甲板五 · 船底珍珠罗盘祭台',
     emoji: '🦪',
-    title: '珍珠星核与特使认罪账册',
+    title: '珍珠星核与冥海血契原卷',
     tag: 'pearl_core',
-    tagLabel: '🌅 第五幕 · 沉冤昭雪',
-    inscription: '「沉海铁证：防水铜匣内封存着港口特使的贿赂账册、火漆印戒，以及完好无损的珍珠星核。」',
-    summary: '透明水下祭台中央，银海豹守护灵潮音三十年来守住的不仅是珍珠星核，更有洗清大副冤屈的终极罪证。',
-    voyageNote: '真相大白，三十年的怨恨与诅咒烟消云散。星潮号将在珊瑚晨曦中重振金帆，全员破晓启航！',
+    tagLabel: '🌅 第五幕 · 撕契破晓',
+    inscription: '「司潮铁证：防水铜匣内封存着亡潮血契原卷、特使双鱼印戒，以及令冥海退潮的珍珠星核。」',
+    summary: '透明水下祭台中央，司潮古灵潮音守着珍珠星核与血契原卷——当年背约潜逃的恶徒特使反遭冥海铁链拖入深渊！',
+    voyageNote: '海契作废，百船亡灵舰队鸣灯散去。三十年的怨恨与血潮诅咒灰飞烟灭，星潮号迎着珊瑚朝霞破晓启航！',
   },
 ];
 
@@ -422,7 +422,7 @@ export const GHOST_SHIP_CREW_RECORDS: GhostShipCrewRecord[] = [
     deckLabel: '甲板一 · 星潮主甲板 · 舵楼',
     species: 'orca_captain',
     bio: '头戴三角船长帽、身披海军呢大衣的铁腕虎鲸船长。三十年来死守卡死的黄铜舵轮，眼中燃烧着未熄的怒火与执念。',
-    testimony: '「三十年前舵盘被强行掰偏、船壳撕裂的巨响，我每晚都要重听一遍！没有铁证，休想让我原谅那个叛徒。」',
+    testimony: '「三十年前舵盘被强行掰偏、船壳撕裂的巨响，我每晚都要重听一遍！可若那片血雾里真藏着亡灵舰队……我究竟错怪了谁？」',
   },
   {
     id: 'testimony_chiwei',
@@ -432,7 +432,7 @@ export const GHOST_SHIP_CREW_RECORDS: GhostShipCrewRecord[] = [
     deckLabel: '甲板二 · 船长油灯密室',
     species: 'red_fox_mate',
     bio: '生着白尖赤尾、眼神锐利如刀的红狐大副。常年独自守在摇曳的常平油灯下翻检旧海图，对船长的斥责从不辩白半句。',
-    testimony: '「替自己喊冤是最无聊的蠢事。要是老头子连伪造的火漆都看不穿，那这艘幽灵船活该在雾里飘到天荒地老。」',
+    testimony: '「骗保只是写给活人看的假账。要是老头子连血盐海契和门外的百艘幽灵船都看不穿，那我这三十年白替他顶债了。」',
   },
   {
     id: 'testimony_xingyu',
@@ -442,7 +442,7 @@ export const GHOST_SHIP_CREW_RECORDS: GhostShipCrewRecord[] = [
     deckLabel: '甲板三 · 星图导航观测舱',
     species: 'snowy_owl_navigator',
     bio: '通体雪羽点缀星斑的沉静雪鸮领航员，终日守在巨型黄铜星盘与穹顶星图之间，似乎记着某段不敢轻易吐露的旧夜记录。',
-    testimony: '「撞礁前七分钟，传声管里响起的不是叛乱声，而是赤尾用扳手敲出的天顶加密坐标。我只是……太迟才听懂。」',
+    testimony: '「撞礁前七分钟，血月照进观测舱，传声管里响起的是铁链拖曳声与赤尾敲出的天顶封印码——他一人挡住了整片亡潮！」',
   },
   {
     id: 'testimony_tiemao',
@@ -452,7 +452,7 @@ export const GHOST_SHIP_CREW_RECORDS: GhostShipCrewRecord[] = [
     deckLabel: '甲板四 · 底层橡木货舱',
     species: 'brown_bear_bosun',
     bio: '身着海魂条纹毛衣的厚实棕熊水手长，默默看守着橡木货舱与那扇三十年来再未开启过的底层水密铁门。',
-    testimony: '「赤尾在铁门后面冲我吼的最后一句话是：『别管我，把老头子绑上救生艇！让他恨我一辈子，总比愧疚活下去强！』」',
+    testimony: '「赤尾把冥海魂税砍掉九成、自己关进血水底舱扛铁链，临锁门还冲我吼：『让老头子恨我一辈子，总比跟我一块儿给冥海打工强！』」',
   },
   {
     id: 'testimony_chaoyin',
@@ -462,7 +462,7 @@ export const GHOST_SHIP_CREW_RECORDS: GhostShipCrewRecord[] = [
     deckLabel: '甲板五 · 船底珍珠罗盘祭台',
     species: 'silver_seal_spirit',
     bio: '泛着月光银晕的神秘海豹守护灵，栖息于星潮号水下透明玻璃船底，聆听着深海暗流中沉淀了三十年的回声。',
-    testimony: '「海水不会说谎。从沉船那夜起，我就把那只沾着罪证的防水铜匣和珍珠星核一起藏进了珊瑚祭台，静候真正能拆穿骗局的人。」',
+    testimony: '「冥海有律，背契者必受反噬。那名企图私吞星核的港口特使早被血链拖成了幽灵舰船首像，而血契原卷一直在等真正能撕毁它的人。」',
   },
 ];
 
@@ -502,18 +502,18 @@ export function resolveGhostShipChapter(params: {
     if (deckId !== 'compass_vault') {
       return {
         act: 5,
-        pill: '第 5/5 幕 · 珍珠祭台破晓',
-        title: '水下珍珠祭台与全员破晓启航',
-        hint: '🔑 水密暗库已洞开！立刻步入「甲板五 · 船底珍珠罗盘祭台」，揭晓公会特使沉海认罪账册！',
+        pill: '第 5/5 幕 · 撕契破晓',
+        title: '冥海血契原卷与全员破晓启航',
+        hint: '🔑 血盐水密暗库已洞开！立刻步入「甲板五 · 船底珍珠罗盘祭台」，向司潮古灵揭晓亡潮血契原卷！',
         recommendedDeck: 'compass_vault',
         recommendedCta: '🔑 步入船底珍珠祭台 →',
       };
     }
     return {
       act: 5,
-      pill: '第 5/5 幕 · 珍珠祭台破晓',
-      title: '水下珍珠祭台与全员破晓启航',
-      hint: '🦪 轻触中央祭台的「失落的珍珠星核」，当众揭开特使罪证账册，粉碎三十年幽灵船诅咒！',
+      pill: '第 5/5 幕 · 撕契破晓',
+      title: '冥海血契原卷与全员破晓启航',
+      hint: '🦪 轻触中央祭台的「珍珠星核与冥海血契原卷」，当众撕毁三十年亡潮诅咒！',
     };
   }
 
@@ -523,44 +523,44 @@ export function resolveGhostShipChapter(params: {
       if (deckId === 'quarterdeck' || deckId === 'captain_cabin') {
         return {
           act: 4,
-          pill: '第 4/5 幕 · 对齐星盘洗冤',
-          title: '星盘三环对齐 · 揭开大副的真正牺牲',
-          hint: '⭐ 鬼雾循环已破！前往「甲板三 · 星图观测舱」校准黄铜星盘，并探查「甲板四 · 底层货舱」水密铁门！',
+          pill: '第 4/5 幕 · 血蚀星盘洗冤',
+          title: '星盘三环归位 · 揭开红狐以魂押契真相',
+          hint: '⭐ 鬼雾结界已破，亡灵舰队现形！前往「甲板三 · 星图观测舱」校准黄铜星盘，并探查「甲板四 · 底层货舱」水密铁门！',
           recommendedDeck: 'chart_room',
           recommendedCta: '⭐ 前往星图观测舱 →',
         };
       }
       return {
         act: 4,
-        pill: '第 4/5 幕 · 对齐星盘洗冤',
-        title: '星盘三环对齐 · 揭开大副的真正牺牲',
+        pill: '第 4/5 幕 · 血蚀星盘洗冤',
+        title: '星盘三环归位 · 揭开红狐以魂押契真相',
         hint:
           deckId === 'chart_room'
-            ? '⭐ 点击「黄铜星盘」手转三道金环归位天顶，解锁赤尾留下的底舱水密暗码！'
-            : '🔔 查验货舱「水密隔门与珍珠铜铃」，向水手长铁锚问出沉船最后三分钟的惨烈真相！',
+            ? '⭐ 点击「黄铜星盘」手转三道金环归位血蚀天顶，解锁赤尾留下的底舱血盐暗码！'
+            : '🔔 查验货舱「水密铁门与珍珠铜铃」，向水手长铁锚问出沉船最后三分钟的血契真相！',
       };
     }
     if (!astrolabeAligned) {
       return {
         act: 4,
-        pill: '第 4/5 幕 · 对齐星盘洗冤',
-        title: '星盘三环对齐 · 揭开大副的真正牺牲',
+        pill: '第 4/5 幕 · 血蚀星盘洗冤',
+        title: '星盘三环归位 · 揭开红狐以魂押契真相',
         hint:
           deckId === 'chart_room'
-            ? '⭐ 货舱惨烈真相已大白！立刻点击「黄铜星盘」对齐三道金环，开启船底珍珠祭台！'
-            : '⭐ 赤尾的牺牲真相已揭开！前往「甲板三 · 星图观测舱」手转黄铜星盘对齐天顶，解锁船底暗库！',
+            ? '⭐ 红狐以魂押契的真相已大白！立刻点击「黄铜星盘」对齐三道金环，开启船底珍珠祭台！'
+            : '⭐ 赤尾独镇亡潮的真相已揭开！前往「甲板三 · 星图观测舱」手转黄铜星盘对齐天顶，解锁船底暗库！',
         recommendedDeck: deckId !== 'chart_room' ? 'chart_room' : undefined,
         recommendedCta: deckId !== 'chart_room' ? '⭐ 前往观测舱校准星盘 →' : undefined,
       };
     }
     return {
       act: 4,
-      pill: '第 4/5 幕 · 对齐星盘洗冤',
-      title: '星盘三环对齐 · 揭开大副的真正牺牲',
+      pill: '第 4/5 幕 · 血蚀星盘洗冤',
+      title: '星盘三环归位 · 揭开红狐以魂押契真相',
       hint:
         deckId === 'cargo_hold'
-          ? '🔔 星盘三环已对齐！查验货舱「水密门与珍珠铜铃」，听铁锚揭开赤尾反锁底舱的真相！'
-          : '🔔 星盘暗码已解开！前往「甲板四 · 底层橡木货舱」查验水密隔门与珍珠铜铃，开启船底祭台！',
+          ? '🔔 血蚀星盘三环已对齐！查验货舱「水密门与珍珠铜铃」，听铁锚揭开赤尾反锁底舱的真相！'
+          : '🔔 血盐暗码已解开！前往「甲板四 · 底层橡木货舱」查验水密隔门与珍珠铜铃，开启船底祭台！',
       recommendedDeck: deckId !== 'cargo_hold' ? 'cargo_hold' : undefined,
       recommendedCta: deckId !== 'cargo_hold' ? '🔔 前往底层橡木货舱 →' : undefined,
     };
@@ -570,24 +570,24 @@ export function resolveGhostShipChapter(params: {
   if (act2Done) {
     return {
       act: 3,
-      pill: '第 3/5 幕 · 手划星潮舵轮',
-      title: '强破鬼雾暗礁航线',
+      pill: '第 3/5 幕 · 强扳亡潮舵轮',
+      title: '手划星潮舵 · 撕裂鬼雾结界',
       hint:
         deckId === 'quarterdeck'
-          ? '☸️ 骗保真相已掌握！立刻点击主甲板「锁死的黄铜方向舵」，亲手扳转舵轮强破三十年鬼雾！'
-          : '☸️ 骗保阴谋浮出水面！返回「甲板一 · 星潮主甲板」手划转动黄铜方向舵，证明 S 24° 才是真航线！',
+          ? '☸️ 亡潮血契暗谋已掌握！立刻点击主甲板「锁死的黄铜方向舵」，亲手扳转舵轮撕碎三十年鬼雾！'
+          : '☸️ 血契阴谋浮出水面！返回「甲板一 · 星潮主甲板」手划转动黄铜方向舵，证明 S 24° 才是真航线！',
       recommendedDeck: deckId !== 'quarterdeck' ? 'quarterdeck' : undefined,
       recommendedCta: deckId !== 'quarterdeck' ? '☸️ 返回主甲板转动舵轮 →' : undefined,
     };
   }
 
-  // Act 2: Captain's Cabin Forgery & Insurance Fraud
+  // Act 2: Captain's Cabin Forgery & Sea-Pact
   if (!inIntro && (visitedCabin || hasLogbook || hasBottle)) {
     if (!hasLogbook) {
       return {
         act: 2,
-        pill: '第 2/5 幕 · 骗保疑云',
-        title: '船长室密信与骗保阴谋',
+        pill: '第 2/5 幕 · 密室血蜡',
+        title: '船长室密信与暗礁阴谋',
         hint:
           deckId === 'captain_cabin'
             ? '📜 翻查油灯书案上「撕裂的火漆航海日志」，核对魔鬼暗礁航向的笔迹与蜡封！'
@@ -598,11 +598,11 @@ export function resolveGhostShipChapter(params: {
     }
     return {
       act: 2,
-      pill: '第 2/5 幕 · 骗保疑云',
-      title: '船长室密信与骗保阴谋',
+      pill: '第 2/5 幕 · 密室血蜡',
+      title: '船长室密信与暗礁阴谋',
       hint:
         deckId === 'captain_cabin'
-          ? '🔮 伪造火漆已现！打开古董海箱里的「珊瑚火漆瓶信」，揪出蓄意沉船的真正黑手！'
+          ? '🔮 伪造火漆已现！打开古董海箱里的「珊瑚火漆瓶信」，揪出蓄意沉船背后的真正黑手！'
           : '🔮 返回「甲板二 · 船长油灯密室」开启珊瑚火漆瓶信，查清魔鬼暗礁海难的真正动机！',
       recommendedDeck: deckId !== 'captain_cabin' ? 'captain_cabin' : undefined,
       recommendedCta: deckId !== 'captain_cabin' ? '🔮 返回船长密室查密信 →' : undefined,
@@ -757,7 +757,7 @@ export const HELM_PREGAME_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '墨潮船长，别再被仇恨蒙眼了！船长室里的伪造火漆与焦黑保单都在这儿——N 12° 是港口公会特使为骗取三倍沉船险故意篡改的死路！',
+    text: '墨潮船长，别再被仇恨蒙眼了！伪造火漆与烧焦保单背面还藏着血盐真文——港口特使把全船当成「亡潮活祭」卖给了冥海！',
     actions: [
       { actorId: 'player', moveToX: 256, facing: 'right', hop: true },
       { actorId: 'mochao', moveToX: 388, facing: 'left', pose: 'shock_jump', emote: 'shock', hop: true },
@@ -768,21 +768,21 @@ export const HELM_PREGAME_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'mochao',
     speakerName: '墨潮',
-    text: '什么……双鱼火漆和三倍海难赔付保单？！不可能！可若是如此，那夜拼死想把船掰离暗礁的……难道真的是赤尾？！',
+    text: '什么……三倍保单下面压着「亡潮冥海血契」？！不可能！可若是如此，那夜拼死想把船掰离祭礁的……难道真的是赤尾？！',
     actions: [{ actorId: 'mochao', facing: 'left', pose: 'idle', emote: 'sweat' }],
     sfxCue: 'chime',
   },
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '仿佛感应到谎言被戳穿，甲板四周的幽蓝鬼雾骤然狂啸翻涌，冰封三十年的黄铜方向舵发出一声沉闷的铁锈裂响！',
+    text: '仿佛血契的真名被当众道破，甲板四周的海雾骤然翻涌出刺骨铁腥，冰封三十年的黄铜方向舵发出濒临崩裂的尖啸！',
     stageCue: 'starlight_sail',
     sfxCue: 'door',
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '鬼雾想把我们重新拖回撞礁循环！墨潮船长退后——现在由我亲手握住星潮方向舵，强行校准三道破雾航向角！',
+    text: '整片海域的潮汐在往反方向倒吸！墨潮船长退后——现在由我亲手扳动星潮方向舵，强行撕开这层鬼雾死循环！',
     actions: [
       { actorId: 'player', facing: 'right', hop: true },
       { actorId: 'mochao', moveToX: 448, facing: 'left', emote: 'shock' },
@@ -795,7 +795,7 @@ export const HELM_STORM_BREAK_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '咔嚓——轰鸣声中，缠绕方向舵三十年的冰冷鬼雾寸寸崩裂！整艘「星潮号」龙骨剧烈一震，青蓝残帆骤然鼓满猎猎长风！',
+    text: '咔嚓——！断舵铁锁轰然崩裂，厚重海雾被长风硬生生劈开，锈蚀铁链从桅杆垂落——星海竟在眼前显露出真正的【亡潮冥海】！',
     actions: [
       { actorId: 'player', moveToX: 274, facing: 'right', hop: true },
       { actorId: 'mochao', moveToX: 406, facing: 'left', pose: 'shock_jump', emote: 'shock', hop: true },
@@ -804,39 +804,49 @@ export const HELM_STORM_BREAK_BEATS: GhostShipStoryBeat[] = [
     sfxCue: 'dawn',
   },
   {
-    speakerId: 'mochao',
-    speakerName: '墨潮',
-    text: '舵盘……真的听话了？！罗盘刻度自己跳过了魔鬼暗礁，稳稳咬死在南偏西 S 24°——那是赤尾当年嘶吼着让我转向的方位！',
-    actions: [{ actorId: 'mochao', moveToX: 376, facing: 'left', pose: 'idle', emote: 'sweat' }],
-    stageCue: 'starlight_sail',
-  },
-  {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '刺耳的锁链崩断声惊动了整艘幽灵船，船舱木门接连撞开——大副赤尾、领航员星羽与水手长铁锚齐齐冲上主甲板！',
+    text: '整艘船猛地侧倾半尺，木门接连撞开——大副赤尾、领航员星羽与水手长铁锚顶着猩红海风冲上甲板，身后铁链哗啦作响！',
     actions: [
       { actorId: 'chiwei', show: true, moveToX: 162, facing: 'right', pose: 'idle', emote: 'shock' },
-      { actorId: 'xingyu', show: true, moveToX: 492, facing: 'left', pose: 'idle', emote: 'sparkle' },
+      { actorId: 'xingyu', show: true, moveToX: 492, facing: 'left', pose: 'idle', emote: 'shock' },
       { actorId: 'tiemao', show: true, moveToX: 554, facing: 'left', pose: 'wave', emote: 'sparkle', hop: true },
     ],
     sfxCue: 'door',
   },
   {
-    speakerId: 'xingyu',
-    speakerName: '星羽',
-    text: '鬼雾时间环裂开了！三十年来第一次，魔鬼暗礁的幻象退出了船艏三海里之外——船长，你终于肯看清这组 S 24° 航向了！',
-    actions: [{ actorId: 'xingyu', moveToX: 472, facing: 'left', hop: true, emote: 'sparkle' }],
-  },
-  {
     speakerId: 'tiemao',
     speakerName: '铁锚',
-    text: '好小子！居然真靠双手掰断了死舵的诅咒！墨潮船长，港口特使买通文书骗保的事，这下铁证如山了吧！',
-    actions: [{ actorId: 'tiemao', moveToX: 534, facing: 'left', pose: 'wave', emote: 'anger' }],
+    text: '三百年了，头一回有活人把星潮舵打反还能把冥海暗礁刮出个侧方停车位来——连海底那群泡发了的老海鬼都看懵了！',
+    actions: [{ actorId: 'tiemao', moveToX: 530, facing: 'left', pose: 'wave', emote: 'sparkle', hop: true }],
+    sfxCue: 'click',
+  },
+  {
+    speakerId: 'xingyu',
+    speakerName: '星羽',
+    text: '……铁锚，闭嘴看船舷外！血蚀撕开鬼雾后露出来的根本不是珊瑚岛——是整支飘在冥海里的『无声亡灵舰队』！一百零八艘沉船的死灯全朝咱们亮起来了！',
+    actions: [{ actorId: 'xingyu', moveToX: 468, facing: 'left', pose: 'shock_jump', emote: 'shock', hop: true }],
+    sfxCue: 'chime',
   },
   {
     speakerId: 'mochao',
     speakerName: '墨潮',
-    text: '……赤尾。航线不是你改的，是港口公会的奸贼想借暗礁谋财害命。可你告诉我——为什么撞礁前你还要反锁底层水密门？！',
+    text: '一百零八艘无帆黑船……舷窗里全是列队站立的溺水船员？！老天，那不是海市蜃楼——这是真正的「亡潮冥海」！',
+    actions: [{ actorId: 'mochao', moveToX: 376, facing: 'left', pose: 'idle', emote: 'sweat' }],
+    stageCue: 'starlight_sail',
+  },
+  {
+    speakerId: 'chiwei',
+    speakerName: '赤尾',
+    text: '呵，三十年了，船长你总算发现自己脚底没影子了。公会那份骗保单只是哄活人的假账，真正把咱们钉死在血海里的，是特使签下的『亡潮血契』。',
+    actions: [
+      { actorId: 'chiwei', moveToX: 186, facing: 'right', emote: 'none' },
+    ],
+  },
+  {
+    speakerId: 'mochao',
+    speakerName: '墨潮',
+    text: '……赤尾。你早知道外头围着整支亡灵舰队？可既然如此，那夜撞礁之后你为什么冲进底舱、从里面死死反锁了水密门？！',
     actions: [
       { actorId: 'mochao', facing: 'left', emote: 'heartbreak' },
       { actorId: 'player', facing: 'left' },
@@ -844,24 +854,16 @@ export const HELM_STORM_BREAK_BEATS: GhostShipStoryBeat[] = [
     sfxCue: 'click',
   },
   {
-    speakerId: 'chiwei',
-    speakerName: '赤尾',
-    text: '呵，船长，你的疑心病倒是比这身海雾还顽固。我说过，我不会替自己求情——想查清我那夜在底舱干了什么，自己往下走。',
-    actions: [
-      { actorId: 'chiwei', moveToX: 186, facing: 'right', emote: 'none' },
-    ],
-  },
-  {
     speakerId: 'tiemao',
     speakerName: '铁锚',
-    text: '赤尾你这嘴硬的家伙！都到这时候了还瞒着船长？！旅人，你千万别被大副的冷脸骗了——他那夜做的事，连我这老粗想起来都想落泪！',
-    actions: [{ actorId: 'tiemao', facing: 'left', emote: 'heartbreak', hop: true }],
+    text: '赤尾你这嘴硬的狐狸精！外头百艘亡灵船都贴脸了还帮老头子瞒着？！活人小哥，趁你鞋底还没长出冥海藤壶，赶紧跟我俩往下查，不然下回阴间海事局年审你得领亡灵水手证！',
+    actions: [{ actorId: 'tiemao', facing: 'left', emote: 'anger', hop: true }],
     sfxCue: 'chime',
   },
   {
     speakerId: 'xingyu',
     speakerName: '星羽',
-    text: '舵轮既已解锁，观测舱里的「巨型黄铜星盘」也恢复了联动！旅人，快随我们去「甲板三 · 星图观测舱」与「甲板四 · 底层货舱」吧！',
+    text: '血月照进了星图观测舱，巨型黄铜星盘的「血蚀锁」松动了！快去「甲板三 · 星图观测舱」校准三环，再去「甲板四 · 底层货舱」看清那扇水密门！',
     actions: [
       { actorId: 'xingyu', pose: 'wave', emote: 'sparkle' },
       { actorId: 'player', facing: 'right', hop: true },
@@ -871,7 +873,7 @@ export const HELM_STORM_BREAK_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '水手长和领航员明显知道赤尾隐瞒了三十年的秘密！立刻前往「星图观测舱」校准黄铜星盘，再去「底层橡木货舱」查清那扇水密门！',
+    text: '鬼雾结界彻底撕开了——外面竟真有百艘亡灵舰队虎视眈眈！立刻去「星图观测舱」校准血蚀星盘，再去「底层货舱」揭开赤尾反锁水密门的真相！',
     actions: [
       { actorId: 'chiwei', hide: true },
       { actorId: 'xingyu', hide: true },
@@ -935,7 +937,7 @@ export const ASTROLABE_PREGAME_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'xingyu',
     speakerName: '星羽',
-    text: '听见齿轮清脆的咬合声了吗？主舵解锁后，黄铜星盘的青铜卡榫终于松开了！',
+    text: '听见齿轮清脆的咬合声了吗？鬼雾结界撕开后，星盘的青铜卡榫连同血盐霜一起松开了！',
     actions: [
       { actorId: 'xingyu', moveToX: 412, facing: 'left', emote: 'sparkle', hop: true },
       { actorId: 'player', moveToX: 254, facing: 'right' },
@@ -946,20 +948,20 @@ export const ASTROLABE_PREGAME_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '等等，星盘刻度盘背面刻着一串急促划出的摩斯星码——那是「外、中、内三环归零，珍珠缺口齐指正北天顶」！',
+    text: '等等，星盘刻度背面是用染血的扳手硬刻出的星码——「外、中、内三环归零，珍珠缺口齐指血蚀天顶」！',
     actions: [{ actorId: 'player', hop: true }],
     sfxCue: 'paper',
   },
   {
     speakerId: 'xingyu',
     speakerName: '星羽',
-    text: '那是撞礁当夜，赤尾在灌水的底舱里隔着传声管拼死敲给我的暗码！他把珍珠星盘推进了水密暗库，只把开锁坐标交给了星盘！',
+    text: '那是撞礁当夜，冥海血链爬进底舱时，赤尾隔着传声管拼死敲给我的封印码！他把珍珠星核推进了船底祭台，死活不肯交给亡潮！',
     actions: [{ actorId: 'xingyu', pose: 'shock_jump', emote: 'heartbreak' }],
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '我明白了！现在就亲手转动三道黄铜金环，令三枚珍珠缺口尽数指向正北天顶，彻底解开大副藏在船底的最后秘密！',
+    text: '我明白了！现在就亲手转动三道黄铜金环，令珍珠缺口齐指天顶，彻底解开赤尾压在血蚀星图下的最后秘密！',
     actions: [{ actorId: 'player', facing: 'right', hop: true }],
     sfxCue: 'sparkle',
   },
@@ -969,7 +971,7 @@ export const ASTROLABE_ALIGNED_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '铿——！外、中、内三道黄金星环严丝合缝地指向正北天顶，穹顶南十字星图骤然投下三束璀璨银蓝光柱！',
+    text: '铿——！外、中、内三道黄金星环严丝合缝地咬合天顶，穹顶骤然投下一幅猩红与银蓝交织的【血蚀冥海星图】！',
     actions: [
       { actorId: 'player', hop: true },
       { actorId: 'xingyu', moveToX: 404, facing: 'left', pose: 'wave', emote: 'sparkle', hop: true },
@@ -980,33 +982,33 @@ export const ASTROLABE_ALIGNED_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'xingyu',
     speakerName: '星羽',
-    text: '三环归位了！快看星盘中心弹出的青铜暗片——上面记着撞礁前夜底舱搏斗的精确时刻与水密阀编号！',
-    actions: [{ actorId: 'xingyu', facing: 'left', emote: 'sparkle' }],
+    text: '血蚀星图显影了！快看星盘弹出的青铜刻片——那夜根本不是单纯撞礁，是潜伏在底舱的港口特使亲手点亮了『冥海引魂阵』！',
+    actions: [{ actorId: 'xingyu', facing: 'left', emote: 'shock' }],
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '原来如此……当晚潜伏在货舱里的公会特使趁乱企图盗走「珍珠星盘」，正是赤尾一个人冲进底舱堵住了他！',
+    text: '什么？！特使一边企图盗走「珍珠星核」，一边在船底召唤亡灵舰队的铁链，想把整艘星潮号活祭给亡潮冥海？！',
     actions: [{ actorId: 'player', facing: 'right', hop: true }],
     sfxCue: 'chime',
   },
   {
     speakerId: 'xingyu',
     speakerName: '星羽',
-    text: '赤尾打落了特使的火把，把珍珠星盘锁进水下珍珠暗库——可右舷暗礁撕裂了底舱船壳，海水正疯狂倒灌！',
+    text: '没错！赤尾一个人冲进底舱打翻了引魂灯、夺回珍珠星核锁进祭台——可百艘亡灵船的黑色铁链已经顺着裂缝爬进了货舱！',
     actions: [{ actorId: 'xingyu', facing: 'left', emote: 'heartbreak' }],
   },
   {
     speakerId: 'xingyu',
     speakerName: '星羽',
-    text: '若不封死水密铁门，整艘「星潮号」会在六十秒内倾覆……于是他亲手从里面插死了门栓，把活路留给了主甲板上的船长！',
+    text: '冥海契约一旦发动，除非有一名高位海员自愿顶契封门，否则全船神智都会沦为无魂溺鬼……赤尾他从里面反锁了铁门！',
     actions: [{ actorId: 'xingyu', facing: 'left', pose: 'idle', emote: 'heartbreak' }],
     sfxCue: 'click',
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '他不是逃进底舱的叛徒，而是用自己的命替全船撑住最后三分钟的孤胆英雄！现在，船底水密暗库的星盘锁已经解开！',
+    text: '他不是逃跑的叛徒，而是孤身一人替全船抗住亡潮冥海的镇海者！现在，血蚀星盘已经解锁了底舱的血盐暗码！',
     actions: [{ actorId: 'player', hop: true }],
     sfxCue: 'sparkle',
   },
@@ -1037,7 +1039,7 @@ export const COMPASS_VAULT_UNLOCK_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '星盘天顶共振与珍珠铜铃的清越三响同时回荡在龙骨深处——尘封三十年的底层水密暗门轰然滑开！',
+    text: '血蚀星盘的共鸣与珍珠铜铃三声清响同时震彻龙骨——缠绕水密铁门三十年的血盐铁链寸寸崩断，厚重舱门轰然滑开！',
     actions: [{ actorId: 'player', hop: true }],
     stageCue: 'barnacle_chime',
     sfxCue: 'door',
@@ -1045,7 +1047,7 @@ export const COMPASS_VAULT_UNLOCK_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '骗保密约、破雾舵轮、天顶星盘、内锁水密门……三十年前那夜的每一块拼图都已严丝合缝！',
+    text: '亡潮血契、破界舵轮、血蚀星盘、以魂押契的水密铁门……三十年前那场惊悚海难的真相终于全部拼齐！',
     actions: [{ actorId: 'player', hop: true }],
     stageCue: 'barnacle_chime',
     sfxCue: 'sparkle',
@@ -1053,13 +1055,13 @@ export const COMPASS_VAULT_UNLOCK_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '海蓝色磷光顺着弧形玻璃舷梯涌出，「甲板五 · 船底珍珠罗盘祭台」终于向局外人敞开大门！',
+    text: '幽蓝磷光与深海暗流顺着弧形玻璃舷梯涌出，「甲板五 · 船底珍珠罗盘祭台」终于向闯入亡潮的活人敞开！',
     sfxCue: 'chime',
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '铁锚大哥说银海豹守护灵「潮音」一直在水下祭台守着最后的铁证与珍珠星核——快下去终结这场三十年的冤案！',
+    text: '铁锚说司潮古灵「潮音」一直在水下祭台守着珍珠星核与血契原卷——快下去当众撕毁这份黑心海契！',
     actions: [{ actorId: 'player', hop: true }],
   },
 ];
@@ -1292,7 +1294,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '瓶子里塞着半张从炉火里抢救出来的羊皮纸！抬头赫然印着——「星潮号三倍船价海难全损保险单」！',
+            text: '瓶子里塞着半张焦黑羊皮纸！正面印着「星潮号三倍船价海难保单」——等等，油灯一照，背面竟渗出猩红血盐字迹！',
             actions: [{ actorId: 'player', facing: 'right', hop: true }],
             stageCue: 'lantern_sway',
             sfxCue: 'paper',
@@ -1300,33 +1302,33 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '背面还有港口公会特使的亲笔密令：「趁船长醉酒篡改 N 12° 撞礁，待船沉没后独吞三倍赔付金，并暗中截走珍珠星盘！」',
+            text: '这根本不只是骗保！血盐真文赫然写着——「以星潮号满船生魂献祭亡潮冥海，换港口公会商队百年风平浪静，珍珠星核由特使截收」！',
             actions: [{ actorId: 'player', hop: true }],
             sfxCue: 'chime',
           },
           {
             speakerId: 'chiwei',
             speakerName: '赤尾',
-            text: '惊人的真相，对吧？他们先用迷酒放倒了船长，买通港口文书偷换航线，再派特使乔装随船，打算借魔鬼暗礁演一场天衣无缝的海难骗保！',
+            text: '背后发凉了吧？海难骗保不过是给活人看的假账，港口特使真正签下的，是一份会引来真亡潮的『冥海血契』！',
             actions: [{ actorId: 'chiwei', moveToX: 416, facing: 'left', pose: 'hold_envelope', emote: 'anger' }],
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '原来三十年前根本没有大副叛乱！你拼死把舵掰向 S 24° 是为了救全船，这份烧焦的保单就是你当年从特使手里夺下来的！',
+            text: '原来三十年前根本没有大副哗变！你拼死把舵掰向 S 24° 是为了冲出献祭暗礁，这份血契残卷就是你从特使手里夺下来的！',
             actions: [{ actorId: 'player', facing: 'right', hop: true }],
             sfxCue: 'sparkle',
           },
           {
             speakerId: 'chiwei',
             speakerName: '赤尾',
-            text: '别高兴太早。单凭两张残纸，墨潮那老顽固还是会咬定我伪造证据——除非你能回到主甲板，亲手扳动那柄被鬼雾冻死的黄铜舵轮！',
+            text: '别高兴太早。单凭两张残纸，墨潮那老顽固还是会把一切当成我编的鬼话——除非你回主甲板，亲手扳动那柄被血雾冻死的黄铜舵轮！',
             actions: [{ actorId: 'chiwei', moveToX: 452, facing: 'left', pose: 'idle', emote: 'idea' }],
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '如果「星潮号」的舵轮亲自响应 S 24° 破雾归航，墨潮船长就无话可说！立刻返回「甲板一 · 星潮主甲板」转动方向舵！',
+            text: '只要亲手把星潮舵扳回 S 24°，鬼雾背后藏着什么都会原形毕露！立刻返回「甲板一 · 星潮主甲板」转动方向舵！',
             actions: [{ actorId: 'player', facing: 'left', hop: true }],
             sfxCue: 'sparkle',
           },
@@ -1516,7 +1518,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '天哪……这扇底层水密铁门的门闩居然被一根弯折的铁撬棍从**里面**死死卡住！门板内侧还留着五道深深的爪痕！',
+            text: '天哪……这扇底层水密铁门不仅是从**里面**用铁棍卡死的，门板内侧还刻着五道渗血红狐爪痕与一行『代签血盐反契』！',
             actions: [{ actorId: 'player', facing: 'right', hop: true }],
             stageCue: 'barnacle_chime',
             sfxCue: 'chime',
@@ -1524,33 +1526,33 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
           {
             speakerId: 'tiemao',
             speakerName: '铁锚',
-            text: '……船长骂了三十年，说赤尾是抢了罗盘躲进底舱锁门保命的懦夫。哼，放他娘的狗屁！',
+            text: '……老船长骂了三十年，说赤尾是抢了罗盘躲进底舱锁门保命的叛徒。哼，放他娘的海带屁！',
             actions: [{ actorId: 'tiemao', moveToX: 382, facing: 'left', pose: 'shock_jump', emote: 'anger', hop: true }],
           },
           {
             speakerId: 'tiemao',
             speakerName: '铁锚',
-            text: '撞礁那夜底舱右舷裂开两丈宽的大口子，海水像巨兽一样往里灌！赤尾刚刚制服偷星盘的公会特使，一把将我推出门外——',
+            text: '撞礁那夜底舱裂口里涌进来的不只是海水，是亡灵舰队密密麻麻的索魂黑链！赤尾打跑盗宝特使、把珍珠星核推进祭台后，一把把我踹出了铁门——',
             actions: [{ actorId: 'tiemao', facing: 'left', pose: 'idle', emote: 'heartbreak' }],
             stageCue: 'barnacle_chime',
           },
           {
             speakerId: 'tiemao',
             speakerName: '铁锚',
-            text: '他亲手把珍珠罗盘推入水密暗库，然后**从正在狂灌海水的底舱里面反锁了铁门**！用整间底舱的浮力拖慢沉船，硬是替昏迷的船长撑出了救生艇下水的三分钟！',
+            text: '他咬破自己爪子，在血水灌顶的铁门内侧改写了冥海血契——以大副一人之魂独押亡潮三十年！硬是替船长和咱们保住了神智，没变成外头那种无魂溺鬼！',
             actions: [{ actorId: 'tiemao', facing: 'left', emote: 'heartbreak', hop: true }],
             sfxCue: 'door',
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '他故意把自己关死在灌水的船底，把生机留给了墨潮船长……甚至三十年来都绝口不提，甘愿背着叛徒的污名！',
+            text: '他不仅把自己关死在灌水的底舱，还用自己的魂替全船和整座珊瑚岛挡了三十年亡潮铁链……却甘愿背着叛徒的骂名一言不发！',
             actions: [{ actorId: 'player', hop: true }],
           },
           {
             speakerId: 'tiemao',
             speakerName: '铁锚',
-            text: '铛、铛、铛——！我敲响这口珍珠铜铃！只要星盘三环归位、上层五条铁证齐聚，船底珍珠罗盘祭台的大门就会彻底洞开！',
+            text: '铛、铛、铛——！我敲响这口珍珠铜铃！只要血蚀星盘三环归位、上层五条铁证齐聚，船底珍珠祭台的血盐封印就会彻底崩开！',
             actions: [{ actorId: 'tiemao', pose: 'wave', emote: 'sparkle' }],
             sfxCue: 'sparkle',
           },
@@ -1571,32 +1573,32 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '铁锚大哥，既然你亲眼看见赤尾反锁铁门救了船长，为什么当年没有当场告诉墨潮船长？',
+            text: '铁锚大哥，既然你亲眼看见赤尾咬破手掌改写血契救了全船，为什么三十年来一直瞒着墨潮船长？',
             actions: [{ actorId: 'player', facing: 'right' }],
           },
           {
             speakerId: 'tiemao',
             speakerName: '铁锚',
-            text: '因为赤尾隔着灌满冰水的铁门，红着眼眶逼我发过毒誓！他喊得嗓子都劈了——',
+            text: '我当了半辈子水手长，头一回见大副跟冥海讨价还价还敢砍掉九成魂税的！他隔着灌满血水的铁门，逼我发过毒誓——',
             actions: [{ actorId: 'tiemao', facing: 'left', emote: 'heartbreak' }],
           },
           {
             speakerId: 'tiemao',
             speakerName: '铁锚',
-            text: '「把老头子绑上救生艇！别告诉他我在里面！要是老子没上来，就让他恨我一辈子——恨一个叛徒，总比背着救命恩人的血活下去轻松！」',
+            text: '「把老头子绑稳了！冥海要是来催债，就说大副替全船签了三十年永久分期——让他恨我一辈子，总比背着我的血活在自责里轻松！」',
             actions: [{ actorId: 'tiemao', moveToX: 392, facing: 'left', pose: 'shock_jump', emote: 'heartbreak', hop: true }],
             sfxCue: 'chime',
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '……那是怎样的骄傲与温柔。他宁愿被最好的老伙计咒骂三十年，也不愿船长陷入自责的深渊！',
+            text: '……嘴上说着最桀骜的玩笑，背地里却替最好的老伙计独自扛了三十年亡潮铁链！',
             actions: [{ actorId: 'player', hop: true }],
           },
           {
             speakerId: 'tiemao',
             speakerName: '铁锚',
-            text: '我发誓不向船长开口，可我没发誓不告诉你这外来的小侦探！快去解开水密暗库，把这三十年的死结彻底劈开吧！',
+            text: '我发誓不向船长开口，可我没发誓不告诉你这闯进冥海的活人小侦探！快打开水密祭台，把那份黑心血契连根撕了！',
             actions: [{ actorId: 'tiemao', pose: 'wave', emote: 'sparkle' }],
             sfxCue: 'sparkle',
           },
@@ -1707,7 +1709,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '水密祭台的玻璃罩缓缓升起！里面不仅安放着完好无损的「珍珠星核」，旁边还压着一只刻有双鱼徽记的防水铜匣！',
+            text: '水密祭台的玻璃罩缓缓升起！里面不仅安放着流光溢彩的「珍珠星核」，旁边还压着一只不断渗出冷雾的防水铜匣！',
             actions: [{ actorId: 'player', moveToX: 256, facing: 'right', hop: true }],
             stageCue: 'compass_reunite',
             sfxCue: 'sparkle',
@@ -1715,7 +1717,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
           {
             speakerId: 'chaoyin',
             speakerName: '潮音',
-            text: '那就是当年被海水冲入暗礁沟壑的港口特使认罪账册——里面写满了他贿赂港口文书、伪造 N 12° 航线与骗保牟利的每一笔签名。',
+            text: '我是司掌此海契约的古灵潮音。铜匣里封存的正是那夜的「亡潮血契原卷」——上面不仅有港口特使献祭全船的血押，还记着冥海对他降下的反噬裁决！',
             actions: [{ actorId: 'chaoyin', moveToX: 398, facing: 'left', pose: 'hold_envelope', emote: 'sparkle' }],
             stageCue: 'compass_reunite',
             sfxCue: 'paper',
@@ -1723,21 +1725,21 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '账册最后还夹着那夜从特使衣领上扯下的双鱼火漆印戒，以及赤尾亲手塞进暗库的船副徽章！',
+            text: '反噬裁决？！匣子里居然还有特使那枚裂成两半的双鱼血印戒，以及赤尾沉入暗库前塞进去的红狐大副徽章！',
             actions: [{ actorId: 'player', hop: true }],
             sfxCue: 'chime',
           },
           {
             speakerId: 'chaoyin',
             speakerName: '潮音',
-            text: '三十年深海暗流都没能冲毁这份铁证，只为等今天有人将它捧到所有人面前。听——船长和船员们正顺着玻璃舷梯走下来！',
+            text: '欺诈缔契者，必遭亡潮反噬。三十年期满之夜，所有真相都已齐备——听，船长与船员们正踏过玻璃舷梯走下来！',
             actions: [{ actorId: 'chaoyin', pose: 'wave', emote: 'sparkle', hop: true }],
             sfxCue: 'door',
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '是时候当众宣读沉船真相、彻底洗清赤尾三十年的不白之冤，让「星潮号」迎接真正的破晓了！',
+            text: '是时候当着整片亡潮冥海的面宣读裁决、洗清赤尾三十年的冤屈，让「星潮号」与百船亡灵一齐迎来破晓了！',
             actions: [{ actorId: 'player', hop: true }],
             sfxCue: 'dawn',
           },
@@ -1752,38 +1754,38 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         h: 78,
         emoji: '💬',
         label: '询问 · 潮音',
-        shortHint: '向守在水下玻璃祭台的银海豹守护灵潮音打听沉海账册的来历',
+        shortHint: '向守在水下玻璃祭台的司潮古灵潮音打听亡潮血契原卷的来历',
         testimonyId: 'testimony_chaoyin',
         beats: [
           {
             speakerId: 'chaoyin',
             speakerName: '潮音',
-            text: '欢迎来到船底珍珠祭台，穿过五重谜雾的旅人。隔着这层透明玻璃，你能看见珊瑚礁下沉睡了三十年的回声吗？',
+            text: '欢迎踏入水下珍珠祭台，撕开鬼雾结界的活人旅者。隔着这层玻璃，你能看见珊瑚礁外静静列阵的一百零八艘黑影吗？',
             actions: [{ actorId: 'chaoyin', facing: 'left', emote: 'sparkle' }],
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '潮音守护灵，当年赤尾把珍珠星盘推进暗库之后，那名作恶的港口特使后来怎么样了？',
+            text: '潮音守护灵，当年赤尾把珍珠星核锁进祭台之后，那名签下亡潮血契的港口特使后来怎么样了？',
             actions: [{ actorId: 'player', facing: 'right', hop: true }],
           },
           {
             speakerId: 'chaoyin',
             speakerName: '潮音',
-            text: '他逃命时被暗礁乱流吞没，怀里的防水贿赂账册与双鱼印戒漂进了这间祭台。我用潮汐结界把它们和珍珠星核一同封存至今。',
+            text: '他自以为骗过了活人与冥海，划着救生艇狞笑逃走——却因篡改祭品、违背海律，被亡潮铁链活生生拖入礁沟，化作了幽灵舰队最前方哭嚎的船首像！',
             actions: [{ actorId: 'chaoyin', moveToX: 412, facing: 'left', emote: 'idea' }],
             sfxCue: 'chime',
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '所以这份账册，就是能一锤定音粉碎公会骗保案、还赤尾清白的终极物证！',
+            text: '好个现世报！而这份漂进祭台的血契原卷，正是能让司潮古灵当众宣告血契无效、解放全船的终极铁证！',
             actions: [{ actorId: 'player', hop: true }],
           },
           {
             speakerId: 'chaoyin',
             speakerName: '潮音',
-            text: '正是如此。去轻触祭台中央的「珍珠星核与沉海铁证」吧，让错失了三十年的真相与拥抱，在晨光中重逢。',
+            text: '正是如此。去轻触祭台中央的「珍珠星核与冥海血契原卷」吧，让错失了三十年的真相与和解，撕碎血月迎来破晓。',
             actions: [{ actorId: 'chaoyin', pose: 'wave', emote: 'sparkle' }],
             sfxCue: 'sparkle',
           },
@@ -1810,7 +1812,7 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '珍珠星核亮起温润银辉，铁靴踏过透明玻璃阶梯的回响接连传来——星潮号全员齐聚水下珍珠祭台！',
+    text: '珍珠星核泛起温润银辉，透明玻璃船底之外，一百零八艘幽灵舰队的惨白舷灯悄然围拢——星潮号全员齐聚水下珍珠祭台！',
     actions: [
       { actorId: 'mochao', show: true, moveToX: 138, facing: 'right', pose: 'idle', emote: 'shock' },
       { actorId: 'chiwei', show: true, moveToX: 214, facing: 'right', pose: 'idle', emote: 'none' },
@@ -1825,7 +1827,7 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'chaoyin',
     speakerName: '潮音',
-    text: '诸位请看——这是从魔鬼暗礁海底打捞出的港口公会特使账册！贿赂文书、篡改 N 12° 航单、谋取三倍海难赔付，字字铁证如山！',
+    text: '诸位请看这卷「亡潮血契原卷」——三十年前，港口特使以欺诈签契将你们献祭冥海，却在逃命时遭海律反噬，化作了船外幽灵舰队的哭嚎船首像！',
     actions: [{ actorId: 'chaoyin', moveToX: 376, facing: 'left', pose: 'hold_envelope', emote: 'sparkle', hop: true }],
     stageCue: 'compass_reunite',
     sfxCue: 'paper',
@@ -1833,7 +1835,7 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '不仅如此，墨潮船长！货舱水密门是从里面用铁棍反锁的，门内满是赤尾留下的爪痕——他当年在底舱抓住了盗宝特使，亲手保住了珍珠星盘！',
+    text: '不仅如此，墨潮船长！货舱水密门内侧刻着赤尾咬破爪子签下的血盐反契——他独身扛下亡潮铁链，才把外头百艘亡灵船死死挡在了珊瑚岛外三十年！',
     actions: [
       { actorId: 'player', facing: 'left', hop: true },
       { actorId: 'mochao', pose: 'shock_jump', emote: 'shock', hop: true },
@@ -1843,25 +1845,25 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'tiemao',
     speakerName: '铁锚',
-    text: '老船长，瞒了你三十年我实在憋不住了！赤尾把我推出门外，自己关死在灌水的底舱里，只为拖慢沉船让你坐救生艇活下来！',
+    text: '哈……难怪我泡了三十年海底冷水连个老寒腿都没犯，原来咱们早就是阴间编制、不用交阳间医保的真幽灵船员了——可没赤尾顶契，咱们早成无魂溺鬼啦！',
     actions: [{ actorId: 'tiemao', moveToX: 526, facing: 'left', emote: 'heartbreak', hop: true }],
   },
   {
     speakerId: 'xingyu',
     speakerName: '星羽',
-    text: '沉船前最后一分钟，他一边顶着倒灌的海水、一边敲击传声管把星盘天顶密码传给我，还逼我们发誓绝不告诉你真相……',
+    text: '沉船前最后一刻，血链已经缠上了他的脚踝，他却还在传声管里把血蚀星盘的封印码敲给我，还逼我们发誓绝不告诉你真相……',
     actions: [{ actorId: 'xingyu', moveToX: 464, facing: 'left', emote: 'heartbreak' }],
   },
   {
     speakerId: 'chiwei',
     speakerName: '赤尾',
-    text: '……喂，铁锚、星羽，谁准你们把陈年旧事抖得一干二净的？船都沉了三十年，说这些早就没意思了。',
+    text: '……喂，铁锚、星羽，谁准你们当着司潮古灵的面抖我的黑历史的？反正三十年分期今天也算还清了，省点眼泪吧。',
     actions: [{ actorId: 'chiwei', facing: 'left', emote: 'sweat' }],
   },
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '一向铁骨铮铮的虎鲸船长浑身剧烈一颤。墨潮摘下戴了三十年的三角船长帽，一步步走到红狐大副面前——轰然单膝跪地！',
+    text: '铁骨铮铮的虎鲸船长浑身剧震。墨潮缓缓摘下戴了三十年的三角船长帽，一步步走到红狐大副面前——轰然单膝跪地！',
     actions: [
       { actorId: 'mochao', moveToX: 162, facing: 'right', pose: 'kneel_defeat', emote: 'heartbreak' },
       { actorId: 'chiwei', facing: 'left', pose: 'shock_jump', emote: 'shock', hop: true },
@@ -1871,13 +1873,13 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'mochao',
     speakerName: '墨潮',
-    text: '赤尾……我的老伙计……这三十年，是我瞎了眼，亲手把舍命救我的恩人钉在了耻辱柱上。我欠你一句对不起，更欠你整整三十年的信任！',
+    text: '赤尾……我的老伙计……这三十年，你替我、替全船、替珊瑚岛扛着整片亡潮冥海的铁链，我却瞎了眼骂了你三十年叛徒！我欠你一句对不起！',
     actions: [{ actorId: 'mochao', pose: 'kneel_defeat', emote: 'heartbreak' }],
   },
   {
     speakerId: 'chiwei',
     speakerName: '赤尾',
-    text: '……笨蛋老头子，虎鲸船长给一只红狐狸下跪，传出去整个珊瑚海域都要笑掉大牙。快给我站起来——舵楼的风帆还等着你掌舵呢！',
+    text: '……笨蛋老头子，亡灵船长给红狐狸下跪，外头那一百零八艘幽灵船可都举着单筒望远镜围观呢。快给我站起来——今天拿珍珠星核盖印，当着冥海的面把这份黑心海契撕个粉碎！',
     actions: [
       { actorId: 'chiwei', moveToX: 194, facing: 'left', pose: 'wave', emote: 'sparkle', hop: true },
       { actorId: 'mochao', pose: 'idle', emote: 'sparkle' },
@@ -1885,13 +1887,14 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
     sfxCue: 'chime',
   },
   {
-    speakerId: 'mochao',
-    speakerName: '墨潮',
-    text: '好！这一回，我绝不再松开你的手，也绝不再疑你半分！旅人，请与我们一同将珍珠星核归位，击碎这三十年的幽雾诅咒！',
+    speakerId: 'chaoyin',
+    speakerName: '潮音',
+    text: '以司潮古灵之名裁决——港口特使欺诈缔契无效，大副赤尾三十年守潮功德已满！珍珠星核归位，亡潮血契，就此焚毁！',
     actions: [
       { actorId: 'mochao', moveToX: 176, facing: 'right', pose: 'wave', emote: 'sparkle', hop: true },
       { actorId: 'chiwei', facing: 'right', pose: 'idle', emote: 'sparkle' },
       { actorId: 'player', facing: 'right', hop: true },
+      { actorId: 'chaoyin', pose: 'wave', emote: 'sparkle', hop: true },
     ],
     stageCue: 'dawn_departure',
     sfxCue: 'dawn',
@@ -1899,7 +1902,7 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '珍珠星核嵌入黄铜罗盘的一瞬，万丈珊瑚朝霞刺穿厚重海雾！透明船底下的珊瑚礁绽出璀璨金辉，星潮号幽蓝残帆尽数化作耀眼金帆！',
+    text: '珍珠星核嵌入罗盘的一瞬，暗红血月轰然碎裂！窗外一百零八艘幽灵战舰齐齐熄灭惨白死灯、向星潮号鸣笛致敬后沉入安息，万丈珊瑚朝霞瞬间染金整片碧海！',
     actions: [
       { actorId: 'chaoyin', pose: 'wave', emote: 'sparkle', hop: true },
       { actorId: 'xingyu', pose: 'wave', emote: 'music', hop: true },
@@ -1911,20 +1914,20 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
   {
     speakerId: 'xingyu',
     speakerName: '星羽',
-    text: '南十字星与破晓晨星重合了！前方航线再无魔鬼暗礁与阴谋鬼雾，星潮号真正自由了！',
+    text: '血蚀退散，南十字星与破晓晨星重合了！亡潮冥海不再追索星潮号，前方是万里无雾的真正晴空！',
     actions: [{ actorId: 'xingyu', hop: true, emote: 'music' }],
   },
   {
     speakerId: 'tiemao',
     speakerName: '铁锚',
-    text: '哈哈哈，痛快！等到了新港，老子要拿货舱最好的肉桂暖茶，给船长和大副灌上整整三大桶和解酒！',
+    text: '哈哈哈，痛快！活人小哥，下回要是开船刮花了码头，报我星潮号大名——咱们给你开个百年免贴条的侧方停车证！',
     actions: [{ actorId: 'tiemao', pose: 'wave', emote: 'sparkle', hop: true }],
     sfxCue: 'chime',
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '沉冤昭雪，金帆破晓！一路顺风，墨潮船长、赤尾大副与星潮号的各位——珊瑚珍珠岛的灯塔会永远替你们守望这片碧海晴空！',
+    text: '血契焚毁，金帆破晓！一路顺风，墨潮船长、赤尾大副与星潮号的各位——珊瑚珍珠岛的灯塔会永远替你们守望这片澄澈星海！',
     actions: [
       { actorId: 'player', hop: true },
       { actorId: 'mochao', pose: 'wave', emote: 'sparkle' },
@@ -1944,12 +1947,12 @@ export const DAWN_DEPARTURE_FINALE_BEATS: GhostShipStoryBeat[] = [
 
 export const GHOST_SHIP_ENDING_META = {
   emoji: '🌅',
-  badge: '星潮破雾首席侦探',
-  title: '金帆破晓大结局 · 沉冤昭雪，全员启航！',
-  subtitle: '《星潮幽灵船 · 珍珠罗盘航海录》五幕悬疑终章 · 双机关全破',
+  badge: '冥海撕契首席侦探',
+  title: '金帆破晓大结局 · 血契焚毁，百船安息！',
+  subtitle: '《星潮幽灵船 · 珍珠罗盘航海录》五幕灵异悬疑终章 · 双机关全破',
   epilogue: [
-    '炽烈的珊瑚晨曦撕裂了笼罩魔鬼暗礁三十年的冰冷鬼雾。随着珍珠星核归位与沉海认罪账册公之于众，港口公会特使蓄意篡改 N 12° 航线、策划沉船骗保并企图劫夺星盘的惊天阴谋彻底败露。',
-    '背负三十年「叛徒」骂名的红狐大副赤尾终于沉冤昭雪——原来那夜他孤身搏杀特使、锁存星盘，并从灌水的底舱内部反锁铁门，只为用生命替昏迷的虎鲸船长墨潮争出逃生的时间。当墨潮单膝跪地含泪致歉，赤尾伸手拉起老友的那一刻，锁住整艘船的诅咒彻底灰飞烟灭。',
-    '迎着破晓长风，幽蓝残帆蜕变为耀眼金帆。星潮号鸣响三声清越的珍珠铜铃，载着重归于好的五位传奇海员驶向壮阔晴空，也将这枚见证勇气与真相的珍珠罗盘祝福留在了珊瑚珍珠岛。',
+    '炽烈的珊瑚晨曦击碎了笼罩魔鬼暗礁三十年的血蚀天幕。随着珍珠星核归位与「亡潮血契原卷」公之于众，港口特使借骗保为幌、实则将整艘星潮号活祭给亡潮冥海的诡谲阴谋彻底败露——而那名背约潜逃的恶徒，早在三十年前便遭海律反噬，化作了幽灵舰队最前方哭嚎的船首像。',
+    '背负三十年「叛徒」骂名的红狐大副赤尾终于沉冤昭雪——那夜百艘亡灵舰队的索魂黑链涌入船底时，他孤身击退特使、锁存星核，并在灌水的水密铁门内侧咬破手掌签下血盐反契，以一己之魂替船长、船员与整座珊瑚岛挡住了三十年的亡潮侵蚀。当虎鲸船长墨潮单膝跪地含泪致歉，赤尾笑着拉起老友的那一刻，血契化作星灰散尽。',
+    '船外一百零八艘幽灵沉船齐齐熄灭死灯、鸣笛致敬后归于深海安息。幽蓝残帆蜕变为耀眼金帆，星潮号鸣响三声清越的珍珠铜铃，载着重归于好的五位传奇海员驶向万里晴空。',
   ],
 };

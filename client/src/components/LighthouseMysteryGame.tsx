@@ -67,6 +67,7 @@ import {
 } from '../lib/lighthouseMysteryRenderer';
 import {
   approachMechanismProgress,
+  cancelCinematicShot,
   createCinematicCameraState,
   stepCinematicCamera,
   triggerCinematicShot,
@@ -140,6 +141,7 @@ interface LiveLighthouseState {
   symphonyProgress: number;
   symphonyAnimating: boolean;
   cinematicCam: CinematicCameraState;
+  horrorIntensity: number;
   gearClutchProgress: number;
   beaconIgniteProgress: number;
 }
@@ -201,6 +203,7 @@ function createFloorLiveState(
     symphonyProgress: 0,
     symphonyAnimating: false,
     cinematicCam: createCinematicCameraState(),
+    horrorIntensity: 0,
     gearClutchProgress: 0,
     beaconIgniteProgress: 0,
   };
@@ -490,8 +493,11 @@ export function LighthouseMysteryGame({
       forceIntro = false
     ) => {
       clearTimers();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      const prevHorrorIntensity = liveRef.current.horrorIntensity;
       const floor = getLighthouseFloor(nextFloorId);
       const fresh = createFloorLiveState(floor, spawnSide);
+      fresh.horrorIntensity = prevHorrorIntensity;
 
       const shouldPlayIntro =
         (forceIntro || !seenIntrosRef.current.includes(nextFloorId)) &&
@@ -577,6 +583,8 @@ export function LighthouseMysteryGame({
   const startExploration = useCallback(
     (resetSessionProgress = false) => {
       clearTimers();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      liveRef.current.horrorIntensity = 0;
       setActiveMinigame(null);
       setFresnelCompleted(false);
       fresnelCompletedRef.current = false;
@@ -694,7 +702,13 @@ export function LighthouseMysteryGame({
   );
 
   const startPrismInteraction = useCallback(() => {
-    if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
+    if (
+      stageModeRef.current !== 'explore' ||
+      modalOpenRef.current ||
+      liveRef.current.symphonyAnimating
+    ) {
+      return;
+    }
     const s = liveRef.current;
     s.walkTargetX = null;
     s.pendingClueId = null;
@@ -766,37 +780,57 @@ export function LighthouseMysteryGame({
     [applyBeatChoreography]
   );
 
-  // ---- Cinematic Physical Mechanism Triggers (3F Bronze Clutch & 4F Fresnel Shutter) ----
-  const triggerClockworkClutchCinematic = useCallback(() => {
+  // ---- Cinematic Physical Mechanism Triggers (Strict One-Shot Lock: 3F Bronze Clutch & 4F Fresnel Shutter) ----
+  const triggerClockworkClutchCinematic = useCallback((): boolean => {
+    const s = liveRef.current;
+    if (gearClutchEngagedRef.current || s.gearClutchProgress >= 0.92) {
+      gearClutchEngagedRef.current = true;
+      setGearClutchEngaged(true);
+      s.gearClutchProgress = Math.max(s.gearClutchProgress, 1);
+      return false;
+    }
     gearClutchEngagedRef.current = true;
     setGearClutchEngaged(true);
-    const s = liveRef.current;
     s.gearClutchProgress = 0;
     triggerCinematicShot(s.cinematicCam, {
+      shotKey: 'lighthouse_gear_clutch',
       focusX: 324,
       focusY: 168,
       zoom: 1.68,
       durationSec: 2.8,
       shakeAmp: 3.6,
-      caption: '「铮——轰隆！卡死二十八年的百年铜齿轰然咬合，走私印戒自齿缝震落！」',
+      caption: '「铮——轰隆！百年铜齿轰然咬合，404° 逆潮盘现世，走私印戒自齿缝震落！」',
       accentHex: '#fbbf24',
     });
+    return true;
   }, []);
 
-  const triggerFresnelBeaconCinematic = useCallback(() => {
+  const triggerFresnelBeaconCinematic = useCallback((): boolean => {
+    const s = liveRef.current;
+    if (
+      beaconShutterOpenRef.current ||
+      fresnelCompletedRef.current ||
+      s.beaconIgniteProgress >= 0.92
+    ) {
+      beaconShutterOpenRef.current = true;
+      setBeaconShutterOpen(true);
+      s.beaconIgniteProgress = Math.max(s.beaconIgniteProgress, 1);
+      return false;
+    }
     beaconShutterOpenRef.current = true;
     setBeaconShutterOpen(true);
-    const s = liveRef.current;
     s.beaconIgniteProgress = 0;
     triggerCinematicShot(s.cinematicCam, {
+      shotKey: 'lighthouse_fresnel_shutter',
       focusX: 320,
       focusY: 152,
       zoom: 1.62,
       durationSec: 2.9,
       shakeAmp: 2.8,
-      caption: '「嗡——三道菲涅耳星光棱镜轰然聚束，万丈金光瞬间刺穿二十八年浓雾！」',
+      caption: '「嗡——404° 菲涅耳三棱镜轰然聚束，逆光巨柱瞬间劈开二十八年海雾裂隙！」',
       accentHex: '#38bdf8',
     });
+    return true;
   }, []);
 
   const handlePullGearClutchLever = useCallback(() => {
@@ -817,6 +851,21 @@ export function LighthouseMysteryGame({
     s.pendingTabooTrap = null;
     s.playerWalking = false;
     s.playerFacing = 262 >= s.playerX ? 'right' : 'left';
+
+    if (
+      gearClutchEngagedRef.current ||
+      foundCluesRef.current.includes('counterweight_pin') ||
+      s.gearClutchProgress >= 0.92
+    ) {
+      if (!muted) horrorAudio.playMetalClank();
+      pushToast(
+        '⚙️ 青铜离合闸杆已永久咬合锁死，百年铜齿正以 60-BPM 稳定飞转。',
+        'good',
+        2800
+      );
+      return;
+    }
+
     s.playerHopTimer = 0.24;
     s.playerHopDuration = 0.24;
 
@@ -828,7 +877,7 @@ export function LighthouseMysteryGame({
     koiRef.current?.burst(0.41, 0.52, '#fbbf24', { count: 28, speed: 140 });
     triggerClockworkClutchCinematic();
     pushToast(
-      '⚙️ 已扳下青铜离合闸杆！青铜配重轰然吊起，齿缝间金光迸溅，走私印戒震落铁栅！',
+      '⚙️ 已扳下青铜离合闸杆！百年铜齿咬合，底盘 404° 逆潮刻盘寒光乍现！',
       'starlight',
       3800
     );
@@ -852,6 +901,21 @@ export function LighthouseMysteryGame({
     s.pendingTabooTrap = null;
     s.playerWalking = false;
     s.playerFacing = 374 >= s.playerX ? 'right' : 'left';
+
+    if (
+      beaconShutterOpenRef.current ||
+      fresnelCompletedRef.current ||
+      s.beaconIgniteProgress >= 0.92
+    ) {
+      if (!muted) horrorAudio.playGlassChime();
+      pushToast(
+        '🔦 菲涅尔青铜光闸已永久敞开，404° 逆光主束正持续刺穿海雾！',
+        'good',
+        2800
+      );
+      return;
+    }
+
     s.playerHopTimer = 0.24;
     s.playerHopDuration = 0.24;
 
@@ -862,7 +926,7 @@ export function LighthouseMysteryGame({
     koiRef.current?.burst(0.5, 0.42, '#38bdf8', { count: 32, speed: 150 });
     triggerFresnelBeaconCinematic();
     pushToast(
-      '🌟 已拉起菲涅耳光闸！双叶青铜光闸轰然敞开，万丈星光主束刺穿浓雾！',
+      '🌟 已拉起菲涅耳光闸！双叶青铜光闸轰然敞开，404° 逆光撕开沉海雾隙！',
       'starlight',
       3800
     );
@@ -890,6 +954,7 @@ export function LighthouseMysteryGame({
           setLighthouseDeathCount(
             LIGHTHOUSE_DEATH_IDS.filter((id) => deaths.includes(id)).length
           );
+          cancelCinematicShot(s.cinematicCam);
           setActiveDeathId('lighthouse_sea_hatch');
         } else {
           if (!muted) horrorAudio.playMetalClank();
@@ -912,6 +977,7 @@ export function LighthouseMysteryGame({
           setLighthouseDeathCount(
             LIGHTHOUSE_DEATH_IDS.filter((id) => deaths.includes(id)).length
           );
+          cancelCinematicShot(s.cinematicCam);
           setActiveDeathId('lighthouse_gear_crush');
         } else {
           if (!muted) horrorAudio.playMetalClank();
@@ -949,12 +1015,12 @@ export function LighthouseMysteryGame({
         koiRef.current?.burst(0.32, 0.48, '#fbbf24', { count: 30, speed: 145 });
         triggerClockworkClutchCinematic();
         pushToast(
-          '⚙️ 百年铜齿校准恢复！一枚「黑潮帮黄铜走私印戒」从齿缝震落！',
+          '⚙️ 百年铜齿校准恢复！黑潮印戒震落，404° 逆潮刻盘与深海风暴骤然苏醒！',
           'starlight',
           4200
         );
 
-        // Launch the 14-beat Act 3 bombshell cutscene!
+        // Launch the Act 3 bombshell cutscene!
         setActiveClueId('counterweight_pin');
         setCutsceneOrigin('clockwork_post');
         setActiveBeats(CLOCKWORK_POST_MINIGAME_BEATS);
@@ -976,12 +1042,12 @@ export function LighthouseMysteryGame({
         koiRef.current?.burst(0.5, 0.36, '#67e8f9', { count: 36, speed: 155 });
         triggerFresnelBeaconCinematic();
         pushToast(
-          '🌟 菲涅尔三棱镜聚光成功！「短·短·长」归航雾笛响彻全港！',
+          '🌟 404° 菲涅尔三棱镜聚光成功！阴阳双界「短·短·长」归航雾笛齐鸣！',
           'starlight',
           4500
         );
 
-        // Launch Act 5 soaring vindication finale!
+        // Launch Act 5 soaring supernatural + vindication finale!
         setCutsceneOrigin('finale');
         setActiveBeats(LIGHTHOUSE_FINALE_BEATS);
         setBeatIndex(0);
@@ -1038,6 +1104,7 @@ export function LighthouseMysteryGame({
 
     // Trigger Mini-Game ① (`lighthouse_clockwork`) right after pre-game tension beats
     if (cutsceneOrigin === 'clockwork_pre') {
+      cancelCinematicShot(liveRef.current.cinematicCam);
       setStageMode('explore');
       setActiveMinigame('lighthouse_clockwork');
       return;
@@ -1065,6 +1132,7 @@ export function LighthouseMysteryGame({
 
     // Trigger Mini-Game ② (`lighthouse_fresnel`) right after storm-peak beats
     if (cutsceneOrigin === 'fresnel_pre') {
+      cancelCinematicShot(liveRef.current.cinematicCam);
       setStageMode('explore');
       setActiveMinigame('lighthouse_fresnel');
       return;
@@ -1406,6 +1474,31 @@ export function LighthouseMysteryGame({
         s.symphonyProgress = Math.min(1, s.symphonyProgress + dt * 0.65);
       }
       stepCinematicCamera(s.cinematicCam, dt);
+      // Progressive supernatural beacon escalation: 0 (peaceful misty blood-free Act 1) -> 0.25 -> 0.55 -> 0.88 (404° prism storm)
+      const cluesCount = foundCluesRef.current.length;
+      const clockworkAwakened =
+        gearClutchEngagedRef.current ||
+        foundCluesRef.current.includes('counterweight_pin');
+      const prismAwakened =
+        beaconShutterOpenRef.current ||
+        fresnelCompletedRef.current ||
+        (s.floorId === 'lantern_deck' && cluesCount >= LIGHTHOUSE_CLUES.length);
+      let targetHorror = 0;
+      if (s.symphonyAnimating) {
+        targetHorror = 0;
+      } else if (prismAwakened) {
+        targetHorror = 0.88;
+      } else if (clockworkAwakened || (s.floorId === 'clockwork' && cluesCount >= 3)) {
+        targetHorror = 0.55;
+      } else if (cluesCount >= 1 || s.floorId !== 'watchroom') {
+        targetHorror = cluesCount >= 2 ? 0.35 : 0.25;
+      }
+      const hStep = Math.min(0.05, dt) * 0.55;
+      if (s.horrorIntensity < targetHorror) {
+        s.horrorIntensity = Math.min(targetHorror, s.horrorIntensity + hStep);
+      } else if (s.horrorIntensity > targetHorror) {
+        s.horrorIntensity = Math.max(targetHorror, s.horrorIntensity - hStep);
+      }
       s.gearClutchProgress = approachMechanismProgress(
         s.gearClutchProgress,
         gearClutchEngagedRef.current ||
@@ -1571,6 +1664,7 @@ export function LighthouseMysteryGame({
             symphonyProgress: s.symphonyProgress,
             stageCue: s.stageCue,
             cinematicCam: s.cinematicCam,
+            horrorIntensity: s.horrorIntensity,
             gearClutchProgress: s.gearClutchProgress,
             beaconIgniteProgress: s.beaconIgniteProgress,
           };
@@ -1610,6 +1704,187 @@ export function LighthouseMysteryGame({
     };
   };
 
+  // ---- Priority-Ranked Canvas Hit-Testing (Unsolved Mechanisms & Mini-Games > Clues > Traps > Exits/NPCs > Resolved Props; Ties Broken by Closest Euclidean Center Distance) ----
+  type CanvasHitCandidate =
+    | { kind: 'stairs'; id: 'stairs_down' | 'stairs_up'; dir: 'down' | 'up'; priority: number; distSq: number }
+    | { kind: 'taboo'; id: 'lighthouse_sea_hatch' | 'lighthouse_gear_crush'; centerX: number; priority: number; distSq: number }
+    | { kind: 'lever'; id: 'gear_clutch_lever' | 'fresnel_shutter_lever'; lever: 'gear_clutch' | 'fresnel_shutter'; centerX: number; priority: number; distSq: number }
+    | { kind: 'prism'; id: string; priority: number; distSq: number }
+    | { kind: 'clue'; id: string; clue: LighthouseClueDef; targetX: number; priority: number; distSq: number }
+    | { kind: 'npc'; id: string; actor: LiveActorState; priority: number; distSq: number };
+
+  const pickCanvasTarget = (
+    pt: { x: number; y: number },
+    s: LiveLighthouseState,
+    floor: LighthouseFloorDef,
+    forHoverOnly: boolean
+  ): CanvasHitCandidate | null => {
+    const candidates: CanvasHitCandidate[] = [];
+    const distSqToBox = (box: { x: number; y: number; w: number; h: number }) => {
+      const cx = box.x + box.w * 0.5;
+      const cy = box.y + box.h * 0.5;
+      const dx = pt.x - cx;
+      const dy = pt.y - cy;
+      return dx * dx + dy * dy;
+    };
+
+    const includeHiddenProps = !forHoverOnly || showHintsRef.current;
+
+    // Stairway portals (Priority 2)
+    if (
+      floor.hasStairsDown &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.down, LIGHTHOUSE_CLICK_PAD)
+    ) {
+      candidates.push({
+        kind: 'stairs',
+        id: 'stairs_down',
+        dir: 'down',
+        priority: 2,
+        distSq: distSqToBox(LIGHTHOUSE_STAIR_HITBOXES.down),
+      });
+    }
+    if (
+      floor.hasStairsUp &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.up, LIGHTHOUSE_CLICK_PAD)
+    ) {
+      candidates.push({
+        kind: 'stairs',
+        id: 'stairs_up',
+        dir: 'up',
+        priority: 2,
+        distSq: distSqToBox(LIGHTHOUSE_STAIR_HITBOXES.up),
+      });
+    }
+
+    // Visible NPCs (Priority 2 — yields to unsolved mechanisms, mini-game triggers, clues & active traps!)
+    for (const a of s.actors) {
+      if (!a.visible || !floor.npcChatBeats?.[a.id]) continue;
+      const npcBox = { x: a.x - 18, y: a.y - 58, w: 36, h: 60 };
+      if (hitTestLighthouseBox(pt.x, pt.y, npcBox, LIGHTHOUSE_CLICK_PAD)) {
+        candidates.push({
+          kind: 'npc',
+          id: a.id,
+          actor: a,
+          priority: 2,
+          distSq: distSqToBox(npcBox),
+        });
+      }
+    }
+
+    if (includeHiddenProps) {
+      // 1F Taboo Trap ① (`lighthouse_sea_hatch`)
+      if (
+        s.floorId === 'watchroom' &&
+        hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.lighthouse_sea_hatch, LIGHTHOUSE_CLICK_PAD)
+      ) {
+        const box = LIGHTHOUSE_PROP_HITBOXES.lighthouse_sea_hatch;
+        candidates.push({
+          kind: 'taboo',
+          id: 'lighthouse_sea_hatch',
+          centerX: Math.round(box.x + box.w / 2),
+          priority: s.symphonyProgress < 0.5 ? 3 : 1,
+          distSq: distSqToBox(box),
+        });
+      }
+
+      // 3F Taboo Trap ② (`lighthouse_gear_crush`) & Bronze Clutch Lever
+      if (s.floorId === 'clockwork') {
+        const isClutchFixed =
+          gearClutchEngagedRef.current ||
+          foundCluesRef.current.includes('counterweight_pin') ||
+          s.gearClutchProgress >= 0.92;
+
+        if (
+          hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.lighthouse_gear_crush, LIGHTHOUSE_CLICK_PAD)
+        ) {
+          const box = LIGHTHOUSE_PROP_HITBOXES.lighthouse_gear_crush;
+          candidates.push({
+            kind: 'taboo',
+            id: 'lighthouse_gear_crush',
+            centerX: Math.round(box.x + box.w / 2),
+            priority: !isClutchFixed ? 3 : 1,
+            distSq: distSqToBox(box),
+          });
+        }
+
+        if (
+          hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever, LIGHTHOUSE_CLICK_PAD)
+        ) {
+          const box = LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever;
+          candidates.push({
+            kind: 'lever',
+            id: 'gear_clutch_lever',
+            lever: 'gear_clutch',
+            centerX: Math.round(box.x + box.w / 2),
+            priority: !isClutchFixed ? 5 : 1,
+            distSq: distSqToBox(box),
+          });
+        }
+      }
+
+      // 4F Fresnel Shutter Lever & Giant Fresnel Prism Lens (`lighthouse_fresnel` mini-game trigger!)
+      if (s.floorId === 'lantern_deck') {
+        const isShutterOpen =
+          beaconShutterOpenRef.current ||
+          fresnelCompletedRef.current ||
+          s.beaconIgniteProgress >= 0.92;
+
+        if (
+          hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever, LIGHTHOUSE_CLICK_PAD)
+        ) {
+          const box = LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever;
+          candidates.push({
+            kind: 'lever',
+            id: 'fresnel_shutter_lever',
+            lever: 'fresnel_shutter',
+            centerX: Math.round(box.x + box.w / 2),
+            priority: !isShutterOpen ? 5 : 1,
+            distSq: distSqToBox(box),
+          });
+        }
+
+        if (
+          hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.starlight_prism_lens, LIGHTHOUSE_CLICK_PAD)
+        ) {
+          const box = LIGHTHOUSE_PROP_HITBOXES.starlight_prism_lens;
+          candidates.push({
+            kind: 'prism',
+            id: PRISM_LENS_HOTSPOT.id,
+            priority: !fresnelCompletedRef.current ? 5 : 1,
+            distSq: distSqToBox(box),
+          });
+        }
+      }
+
+      // Clue Props (Mini-game triggers like `counterweight_pin` get Priority 5 while unsolved; regular unfound clues Priority 4; already-examined clues Priority 1)
+      const clues = getLighthouseFloorClues(s.floorId);
+      for (const c of clues) {
+        const box = LIGHTHOUSE_PROP_HITBOXES[c.id] ?? {
+          x: c.x - c.w / 2,
+          y: c.y - c.h / 2,
+          w: c.w,
+          h: c.h,
+        };
+        if (hitTestLighthouseBox(pt.x, pt.y, box, LIGHTHOUSE_CLICK_PAD)) {
+          const alreadyFound = foundCluesRef.current.includes(c.id);
+          const priority = alreadyFound ? 1 : c.requiresMinigame ? 5 : 4;
+          candidates.push({
+            kind: 'clue',
+            id: c.id,
+            clue: c,
+            targetX: Math.max(76, Math.min(564, Math.round(box.x + box.w / 2))),
+            priority,
+            distSq: distSqToBox(box),
+          });
+        }
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.priority - a.priority || a.distSq - b.distSq);
+    return candidates[0];
+  };
+
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (modalOpenRef.current || stageModeRef.current !== 'explore') {
       liveRef.current.hoveredHotspotId = null;
@@ -1619,91 +1894,7 @@ export function LighthouseMysteryGame({
     if (!pt) return;
     const s = liveRef.current;
     const floor = getLighthouseFloor(s.floorId);
-
-    // Stairway portals always show clean doorway hover feedback
-    if (
-      floor.hasStairsDown &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.down, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      s.hoveredHotspotId = 'stairs_down';
-      return;
-    }
-    if (
-      floor.hasStairsUp &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.up, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      s.hoveredHotspotId = 'stairs_up';
-      return;
-    }
-
-    // Visible NPC hover (exact 2D sprite bounds + pad)
-    const hoveredNpc = s.actors.find(
-      (a) =>
-        a.visible &&
-        hitTestLighthouseBox(
-          pt.x,
-          pt.y,
-          { x: a.x - 18, y: a.y - 58, w: 36, h: 60 },
-          LIGHTHOUSE_CLICK_PAD
-        )
-    );
-    if (hoveredNpc) {
-      s.hoveredHotspotId = hoveredNpc.id;
-      return;
-    }
-
-    // When showHints is OFF, never reveal hidden clue/lever hover boxes
-    if (!showHintsRef.current) {
-      s.hoveredHotspotId = null;
-      return;
-    }
-
-    if (
-      s.floorId === 'watchroom' &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.lighthouse_sea_hatch, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      s.hoveredHotspotId = 'lighthouse_sea_hatch';
-      return;
-    }
-    if (
-      s.floorId === 'clockwork' &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.lighthouse_gear_crush, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      s.hoveredHotspotId = 'lighthouse_gear_crush';
-      return;
-    }
-    if (
-      s.floorId === 'clockwork' &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      s.hoveredHotspotId = 'gear_clutch_lever';
-      return;
-    }
-    if (
-      s.floorId === 'lantern_deck' &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      s.hoveredHotspotId = 'fresnel_shutter_lever';
-      return;
-    }
-    if (
-      s.floorId === 'lantern_deck' &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.starlight_prism_lens, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      s.hoveredHotspotId = PRISM_LENS_HOTSPOT.id;
-      return;
-    }
-
-    const clues = getLighthouseFloorClues(s.floorId);
-    const hit = clues.find((c) => {
-      const box = LIGHTHOUSE_PROP_HITBOXES[c.id] ?? {
-        x: c.x - c.w / 2,
-        y: c.y - c.h / 2,
-        w: c.w,
-        h: c.h,
-      };
-      return hitTestLighthouseBox(pt.x, pt.y, box, LIGHTHOUSE_CLICK_PAD);
-    });
+    const hit = pickCanvasTarget(pt, s, floor, true);
     s.hoveredHotspotId = hit ? hit.id : null;
   };
 
@@ -1720,226 +1911,130 @@ export function LighthouseMysteryGame({
     const s = liveRef.current;
     const floor = getLighthouseFloor(s.floorId);
 
-    // 1. Clicked left stairway portal (exact 2D sprite box + 7px pad)
-    if (
-      floor.hasStairsDown &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.down, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      if (s.playerX <= STAIRS_DOWN_X + 64) {
-        handleClimbStairs('down');
-      } else {
-        s.walkTargetX = STAIRS_DOWN_X + 12;
-        s.pendingStairs = 'down';
-        s.pendingClueId = null;
-        s.pendingPrism = false;
-        s.pendingNpcId = null;
-        s.pendingLever = null;
-        s.pendingTabooTrap = null;
+    const best = pickCanvasTarget(pt, s, floor, false);
+    if (best) {
+      if (best.kind === 'stairs') {
+        if (best.dir === 'down') {
+          if (s.playerX <= STAIRS_DOWN_X + 64) {
+            handleClimbStairs('down');
+          } else {
+            s.walkTargetX = STAIRS_DOWN_X + 12;
+            s.pendingStairs = 'down';
+            s.pendingClueId = null;
+            s.pendingPrism = false;
+            s.pendingNpcId = null;
+            s.pendingLever = null;
+            s.pendingTabooTrap = null;
+          }
+        } else {
+          if (s.playerX >= STAIRS_UP_X - 64) {
+            handleClimbStairs('up');
+          } else {
+            s.walkTargetX = STAIRS_UP_X - 12;
+            s.pendingStairs = 'up';
+            s.pendingClueId = null;
+            s.pendingPrism = false;
+            s.pendingNpcId = null;
+            s.pendingLever = null;
+            s.pendingTabooTrap = null;
+          }
+        }
+        return;
       }
-      return;
+
+      if (best.kind === 'taboo') {
+        const isDanger =
+          best.id === 'lighthouse_sea_hatch'
+            ? s.symphonyProgress < 0.5
+            : !(
+                gearClutchEngagedRef.current ||
+                foundCluesRef.current.includes('counterweight_pin')
+              );
+        if (Math.abs(s.playerX - best.centerX) <= 88) {
+          handleInspectTabooTrap(best.id);
+        } else {
+          if (!muted && isDanger) horrorAudio.playHeartbeat();
+          s.walkTargetX = Math.max(76, Math.min(564, best.centerX));
+          s.pendingTabooTrap = best.id;
+          s.pendingClueId = null;
+          s.pendingPrism = false;
+          s.pendingNpcId = null;
+          s.pendingStairs = null;
+          s.pendingLever = null;
+        }
+        return;
+      }
+
+      if (best.kind === 'lever') {
+        if (Math.abs(s.playerX - best.centerX) <= 78) {
+          if (best.lever === 'gear_clutch') {
+            handlePullGearClutchLever();
+          } else {
+            handlePullFresnelShutterLever();
+          }
+        } else {
+          s.walkTargetX = Math.max(76, Math.min(564, best.centerX));
+          s.pendingLever = best.lever;
+          s.pendingClueId = null;
+          s.pendingPrism = false;
+          s.pendingNpcId = null;
+          s.pendingStairs = null;
+          s.pendingTabooTrap = null;
+        }
+        return;
+      }
+
+      if (best.kind === 'prism') {
+        if (Math.abs(s.playerX - PRISM_LENS_HOTSPOT.x) <= 84) {
+          startPrismInteraction();
+        } else {
+          s.walkTargetX = PRISM_LENS_HOTSPOT.x;
+          s.pendingPrism = true;
+          s.pendingClueId = null;
+          s.pendingNpcId = null;
+          s.pendingStairs = null;
+          s.pendingLever = null;
+          s.pendingTabooTrap = null;
+        }
+        return;
+      }
+
+      if (best.kind === 'clue') {
+        if (Math.abs(s.playerX - best.targetX) <= 80) {
+          startClueCutscene(best.clue);
+        } else {
+          s.walkTargetX = best.targetX;
+          s.pendingClueId = best.clue.id;
+          s.pendingPrism = false;
+          s.pendingNpcId = null;
+          s.pendingStairs = null;
+          s.pendingLever = null;
+          s.pendingTabooTrap = null;
+        }
+        return;
+      }
+
+      if (best.kind === 'npc') {
+        const stopX = Math.max(
+          76,
+          Math.min(564, best.actor.x + (s.playerX < best.actor.x ? -44 : 44))
+        );
+        if (Math.abs(s.playerX - best.actor.x) <= 74) {
+          startNpcChat(best.actor.id);
+        } else {
+          s.walkTargetX = stopX;
+          s.pendingNpcId = best.actor.id;
+          s.pendingClueId = null;
+          s.pendingPrism = false;
+          s.pendingStairs = null;
+          s.pendingLever = null;
+          s.pendingTabooTrap = null;
+        }
+        return;
+      }
     }
 
-    // 2. Clicked right stairway portal (exact 2D sprite box + 7px pad)
-    if (
-      floor.hasStairsUp &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.up, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      if (s.playerX >= STAIRS_UP_X - 64) {
-        handleClimbStairs('up');
-      } else {
-        s.walkTargetX = STAIRS_UP_X - 12;
-        s.pendingStairs = 'up';
-        s.pendingClueId = null;
-        s.pendingPrism = false;
-        s.pendingNpcId = null;
-        s.pendingLever = null;
-        s.pendingTabooTrap = null;
-      }
-      return;
-    }
-
-    // 2b. Clicked 1F Taboo Trap ① (`lighthouse_sea_hatch` — 迎海泄水铁门)
-    if (
-      s.floorId === 'watchroom' &&
-      hitTestLighthouseBox(
-        pt.x,
-        pt.y,
-        LIGHTHOUSE_PROP_HITBOXES.lighthouse_sea_hatch,
-        LIGHTHOUSE_CLICK_PAD
-      )
-    ) {
-      const box = LIGHTHOUSE_PROP_HITBOXES.lighthouse_sea_hatch;
-      const trapCenterX = Math.round(box.x + box.w / 2);
-      if (Math.abs(s.playerX - trapCenterX) <= 88) {
-        handleInspectTabooTrap('lighthouse_sea_hatch');
-      } else {
-        if (!muted && s.symphonyProgress < 0.5) horrorAudio.playHeartbeat();
-        s.walkTargetX = Math.max(76, Math.min(564, trapCenterX));
-        s.pendingTabooTrap = 'lighthouse_sea_hatch';
-        s.pendingClueId = null;
-        s.pendingPrism = false;
-        s.pendingNpcId = null;
-        s.pendingStairs = null;
-        s.pendingLever = null;
-      }
-      return;
-    }
-
-    // 2c. Clicked 3F Taboo Trap ② (`lighthouse_gear_crush` — 高速卡死暗齿槽)
-    if (
-      s.floorId === 'clockwork' &&
-      hitTestLighthouseBox(
-        pt.x,
-        pt.y,
-        LIGHTHOUSE_PROP_HITBOXES.lighthouse_gear_crush,
-        LIGHTHOUSE_CLICK_PAD
-      )
-    ) {
-      const box = LIGHTHOUSE_PROP_HITBOXES.lighthouse_gear_crush;
-      const trapCenterX = Math.round(box.x + box.w / 2);
-      const isClutchSafe =
-        gearClutchEngagedRef.current ||
-        foundCluesRef.current.includes('counterweight_pin');
-      if (Math.abs(s.playerX - trapCenterX) <= 88) {
-        handleInspectTabooTrap('lighthouse_gear_crush');
-      } else {
-        if (!muted && !isClutchSafe) horrorAudio.playHeartbeat();
-        s.walkTargetX = Math.max(76, Math.min(564, trapCenterX));
-        s.pendingTabooTrap = 'lighthouse_gear_crush';
-        s.pendingClueId = null;
-        s.pendingPrism = false;
-        s.pendingNpcId = null;
-        s.pendingStairs = null;
-        s.pendingLever = null;
-      }
-      return;
-    }
-
-    // 3a. Clicked 3F Physical Bronze Clutch Lever (exact 2D sprite box + 7px pad)
-    if (
-      s.floorId === 'clockwork' &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      const box = LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever;
-      const leverCenterX = Math.round(box.x + box.w / 2);
-      if (Math.abs(s.playerX - leverCenterX) <= 78) {
-        handlePullGearClutchLever();
-      } else {
-        s.walkTargetX = Math.max(76, Math.min(564, leverCenterX));
-        s.pendingLever = 'gear_clutch';
-        s.pendingClueId = null;
-        s.pendingPrism = false;
-        s.pendingNpcId = null;
-        s.pendingStairs = null;
-        s.pendingTabooTrap = null;
-      }
-      return;
-    }
-
-    // 3b. Clicked 4F Physical Fresnel Shutter Lever (exact 2D sprite box + 7px pad)
-    if (
-      s.floorId === 'lantern_deck' &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      const box = LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever;
-      const leverCenterX = Math.round(box.x + box.w / 2);
-      if (Math.abs(s.playerX - leverCenterX) <= 78) {
-        handlePullFresnelShutterLever();
-      } else {
-        s.walkTargetX = Math.max(76, Math.min(564, leverCenterX));
-        s.pendingLever = 'fresnel_shutter';
-        s.pendingClueId = null;
-        s.pendingPrism = false;
-        s.pendingNpcId = null;
-        s.pendingStairs = null;
-        s.pendingTabooTrap = null;
-      }
-      return;
-    }
-
-    // 3c. Clicked Floor 4 Prism Lens (exact 2D sprite box + 7px pad)
-    if (
-      s.floorId === 'lantern_deck' &&
-      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.starlight_prism_lens, LIGHTHOUSE_CLICK_PAD)
-    ) {
-      if (Math.abs(s.playerX - PRISM_LENS_HOTSPOT.x) <= 84) {
-        startPrismInteraction();
-      } else {
-        s.walkTargetX = PRISM_LENS_HOTSPOT.x;
-        s.pendingPrism = true;
-        s.pendingClueId = null;
-        s.pendingNpcId = null;
-        s.pendingStairs = null;
-        s.pendingLever = null;
-        s.pendingTabooTrap = null;
-      }
-      return;
-    }
-
-    // 4. Clicked Clue Prop (exact 2D sprite box + 7px pad)
-    const clues = getLighthouseFloorClues(s.floorId);
-    const hitClue = clues.find((c) => {
-      const box = LIGHTHOUSE_PROP_HITBOXES[c.id] ?? {
-        x: c.x - c.w / 2,
-        y: c.y - c.h / 2,
-        w: c.w,
-        h: c.h,
-      };
-      return hitTestLighthouseBox(pt.x, pt.y, box, LIGHTHOUSE_CLICK_PAD);
-    });
-    if (hitClue) {
-      const box = LIGHTHOUSE_PROP_HITBOXES[hitClue.id] ?? {
-        x: hitClue.x - hitClue.w / 2,
-        y: hitClue.y - hitClue.h / 2,
-        w: hitClue.w,
-        h: hitClue.h,
-      };
-      const targetX = Math.max(76, Math.min(564, Math.round(box.x + box.w / 2)));
-      if (Math.abs(s.playerX - targetX) <= 80) {
-        startClueCutscene(hitClue);
-      } else {
-        s.walkTargetX = targetX;
-        s.pendingClueId = hitClue.id;
-        s.pendingPrism = false;
-        s.pendingNpcId = null;
-        s.pendingStairs = null;
-        s.pendingLever = null;
-        s.pendingTabooTrap = null;
-      }
-      return;
-    }
-
-    // 5. Clicked a visible NPC to chat (exact 2D sprite box + 7px pad)
-    const hitNpc = s.actors.find(
-      (a) =>
-        a.visible &&
-        hitTestLighthouseBox(
-          pt.x,
-          pt.y,
-          { x: a.x - 18, y: a.y - 58, w: 36, h: 60 },
-          LIGHTHOUSE_CLICK_PAD
-        )
-    );
-    if (hitNpc && floor.npcChatBeats?.[hitNpc.id]) {
-      const stopX = Math.max(
-        76,
-        Math.min(564, hitNpc.x + (s.playerX < hitNpc.x ? -44 : 44))
-      );
-      if (Math.abs(s.playerX - hitNpc.x) <= 74) {
-        startNpcChat(hitNpc.id);
-      } else {
-        s.walkTargetX = stopX;
-        s.pendingNpcId = hitNpc.id;
-        s.pendingClueId = null;
-        s.pendingPrism = false;
-        s.pendingStairs = null;
-        s.pendingLever = null;
-        s.pendingTabooTrap = null;
-      }
-      return;
-    }
-
-    // 6. Clicking empty floor/wall simply walks the player to clicked X — never triggers hidden switches!
+    // Clicking empty floor/wall simply walks the player to clicked X — never triggers hidden switches!
     s.walkTargetX = Math.max(66, Math.min(574, pt.x));
     s.pendingClueId = null;
     s.pendingPrism = false;
@@ -2468,6 +2563,7 @@ export function LighthouseMysteryGame({
             type="button"
             onClick={() => {
               clearTimers();
+              cancelCinematicShot(liveRef.current.cinematicCam);
               setActiveMinigame(null);
               setPhase('lobby');
             }}
@@ -2754,7 +2850,7 @@ export function LighthouseMysteryGame({
                 </span>
               )}
 
-              {showHints && floorId === 'clockwork' && (
+              {showHints && floorId === 'clockwork' && !gearClutchEngaged && (
                 <button
                   type="button"
                   onClick={handlePullGearClutchLever}
@@ -2766,7 +2862,7 @@ export function LighthouseMysteryGame({
                 </button>
               )}
 
-              {showHints && floorId === 'lantern_deck' && (
+              {showHints && floorId === 'lantern_deck' && !beaconShutterOpen && !fresnelCompleted && (
                 <button
                   type="button"
                   onClick={handlePullFresnelShutterLever}

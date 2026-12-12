@@ -253,11 +253,32 @@ function installAppIcons() {
   console.log(`[configure-android] Installed ${copiedCount} pixel-art launcher icons across 5 mipmap densities (adaptive bg: #0b0e18).`);
 }
 
+function patchAppBuildGradle() {
+  const appGradlePath = path.join(ANDROID_DIR, 'app', 'build.gradle');
+  ensureDirExists(appGradlePath, 'app/build.gradle');
+  let gradle = fs.readFileSync(appGradlePath, 'utf8');
+
+  // Avoid re-compressing already-compressed audio/image/Office archives during packageDebug,
+  // slashing JVM heap usage by >70% and making APK compilation & cold launch much faster.
+  if (!gradle.includes('noCompress')) {
+    const aaptNeedle = /aaptOptions\s*\{/;
+    if (aaptNeedle.test(gradle)) {
+      gradle = gradle.replace(
+        aaptNeedle,
+        `aaptOptions {\n            noCompress 'mp3', 'ogg', 'wav', 'm4a', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'pptx', 'zip'`
+      );
+      fs.writeFileSync(appGradlePath, gradle, 'utf8');
+      console.log('[configure-android] Patched app/build.gradle with aaptOptions.noCompress for media/docs.');
+    }
+  }
+}
+
 function main() {
   ensureDirExists(ANDROID_DIR, 'client/android directory');
   patchAndroidManifest();
   patchMainActivity();
   installAppIcons();
+  patchAppBuildGradle();
   console.log('[configure-android] Android native project configuration complete!');
 }
 

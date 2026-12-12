@@ -1352,6 +1352,112 @@ function renderAbyssalChains(
   px(ctx, 0, 0, STAGE_W, dragDepth * 135, 'rgba(2, 6, 18, 0.78)');
 }
 
+// 13. neck_snap_crimson — High-Impact Pixel-Art Neck-Snap & Crimson Splatter CG
+function renderNeckSnapCrimson(
+  ctx: CanvasRenderingContext2D,
+  p: number,
+  idle: number,
+  t: number
+): void {
+  const snapped = p >= 0.36;
+  const snapP = clamp((p - 0.36) / 0.64, 0, 1);
+
+  ctx.save();
+  // Violent permanent head-tilt collapse after the snap moment!
+  if (snapped) {
+    const tilt = easeOutCubic(clamp(snapP * 2.2, 0, 1)) * 0.42;
+    ctx.translate(STAGE_W / 2, STAGE_H / 2);
+    ctx.rotate(tilt);
+    ctx.translate(-STAGE_W / 2, -STAGE_H / 2);
+  }
+
+  // Dark wooden floorboards & crimson-splashed hallway floor backdrop
+  px(ctx, -80, -80, STAGE_W + 160, STAGE_H + 160, '#0a0307');
+  for (let y = 0; y < STAGE_H + 100; y += 22) {
+    px(ctx, -80, y, STAGE_W + 160, 2, '#1f0b12');
+    px(ctx, -80, y + 2, STAGE_W + 160, 18, y % 44 === 0 ? '#14070c' : '#100509');
+  }
+
+  // Expanding dark-crimson pixel blood pool across the wooden floor after snap
+  if (snapped) {
+    const poolRx = 70 + easeOutCubic(snapP) * 235 + Math.sin(idle * 1.4) * 6;
+    const poolRy = 34 + easeOutCubic(snapP) * 118;
+    drawPixDisc(ctx, STAGE_W / 2, STAGE_H * 0.66, poolRx, poolRy, 4, '#5c0614');
+    drawPixDisc(ctx, STAGE_W / 2 + 18, STAGE_H * 0.68, poolRx * 0.72, poolRy * 0.68, 4, '#880d1e');
+    drawPixDisc(ctx, STAGE_W / 2 - 22, STAGE_H * 0.64, poolRx * 0.45, poolRy * 0.44, 3, '#b91c1c');
+
+    // Explosive radial crimson pixel blood droplets spraying outward across the floor & lens!
+    for (let i = 0; i < 48; i++) {
+      const ang = hash01(i * 17.3) * Math.PI * 2;
+      const maxR = 65 + hash01(i * 31.1) * 270;
+      const r = easeOutCubic(snapP) * maxR;
+      const bx = STAGE_W / 2 + Math.cos(ang) * r;
+      const by = STAGE_H * 0.52 + Math.sin(ang) * r * 0.72;
+      const sz = 4 + Math.floor(hash01(i * 7.9) * 10);
+      px(ctx, bx - sz / 2, by - sz / 2, sz, sz, i % 3 === 0 ? '#dc2626' : '#7f1d1d');
+      if (i % 4 === 0) {
+        // Dripping crimson streak
+        px(ctx, bx, by, 3, 14 + Math.round(snapP * 28), '#991b1b');
+      }
+    }
+  }
+
+  // Towering pale blood-eyed Fireplace/Stalker entity looming directly above
+  const loomY = snapped ? 148 : 178 - p * 40;
+  drawPixDisc(ctx, STAGE_W / 2, loomY, 96, 114, 4, '#11060b');
+  drawPixDisc(ctx, STAGE_W / 2, loomY - 8, 72, 86, 4, '#cbd5e1');
+  // Hollow bleeding eye sockets pouring thick pixel blood streams
+  for (const side of [-1, 1]) {
+    const ex = STAGE_W / 2 + side * 34;
+    const ey = loomY - 22;
+    drawPixDisc(ctx, ex, ey, 22, 16, 2, '#020104');
+    drawSteppedGlowEye(ctx, ex, ey, 11, 8, '#ef4444', '220, 38, 38', 1, 'dot', '#ffffff');
+    // Pouring blood tears
+    const tearH = 44 + Math.round((t * 36 + (side > 0 ? 12 : 0)) % 36);
+    px(ctx, ex - 4, ey + 10, 8, tearH, '#991b1b');
+    px(ctx, ex - 2, ey + 12, 4, tearH - 4, '#dc2626');
+  }
+  // Jagged roaring grin
+  drawPixDisc(ctx, STAGE_W / 2, loomY + 34, 44, 20, 3, '#020104');
+  for (let tx = -30; tx <= 30; tx += 10) {
+    px(ctx, STAGE_W / 2 + tx - 2, loomY + 18, 5, 10, '#f8fafc');
+    px(ctx, STAGE_W / 2 + tx, loomY + 42, 5, 10, '#f8fafc');
+  }
+
+  // Pale skeletal claws wrenching inward from left & right (the neck-snap torque!)
+  const grip = easeOutCubic(clamp(p * 2.4, 0, 1));
+  drawPixelHand(
+    ctx,
+    92 + grip * 138,
+    STAGE_H * 0.52 + (snapped ? -22 : 0),
+    2.6,
+    snapped ? 0.92 : 0.36,
+    '#e2e8f0',
+    '#64748b',
+    '#dc2626'
+  );
+  drawPixelHand(
+    ctx,
+    STAGE_W - 92 - grip * 138,
+    STAGE_H * 0.54 + (snapped ? 26 : 0),
+    2.6,
+    snapped ? -0.95 : -0.36,
+    '#e2e8f0',
+    '#64748b',
+    '#dc2626'
+  );
+
+  // Brief stark bone-crack white flash right at the snap frame (p = 0.36..0.44)
+  if (p >= 0.36 && p <= 0.45) {
+    const f = 1 - Math.abs(p - 0.39) / 0.06;
+    if (f > 0.02) {
+      px(ctx, -80, -80, STAGE_W + 160, STAGE_H + 160, `rgba(255, 241, 242, ${(f * 0.85).toFixed(3)})`);
+    }
+  }
+
+  ctx.restore();
+}
+
 function renderBespokeDeathVisual(
   ctx: CanvasRenderingContext2D,
   def: HorrorDeathDef,
@@ -1396,7 +1502,181 @@ function renderBespokeDeathVisual(
     case 'abyssal_chains':
       renderAbyssalChains(ctx, p, idle, t);
       break;
+    case 'neck_snap_crimson':
+      renderNeckSnapCrimson(ctx, p, idle, t);
+      break;
   }
+}
+
+// ============================================================================
+// Psychological Horror Close-Up Layer (Uncanny Hollow Stare, Unhinged Jaw,
+// Glass-Grabbing Pale Hands & High-Contrast VHS Negative Grain — ZERO blur!)
+// ============================================================================
+
+function drawUncannyBuildupStare(
+  ctx: CanvasRenderingContext2D,
+  def: HorrorDeathDef,
+  creep: number,
+  t: number
+): void {
+  // TRANSPARENT start over the live game room: the actual scene you are standing in
+  // goes dead silent, drains of warmth, and darkens around you before the strike!
+  ctx.clearRect(0, 0, STAGE_W, STAGE_H);
+
+  // Progressive cold desaturated gloom creeping over the live room (0.14 -> 0.82)
+  const roomDark = 0.14 + creep * 0.68;
+  px(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(5, 8, 7, ${roomDark.toFixed(3)})`);
+
+  // Faint creeping silhouette of the bespoke entity emerging out of the live room's shadow
+  if (creep > 0.28) {
+    ctx.save();
+    const zoom = 1.0 + creep * 0.18;
+    ctx.translate(STAGE_W / 2, STAGE_H / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-STAGE_W / 2, -STAGE_H / 2);
+    ctx.globalAlpha = clamp((creep - 0.28) * 0.42, 0, 0.3);
+    renderBespokeDeathVisual(ctx, def, 0.12 + creep * 0.14, 0, t);
+    ctx.restore();
+  }
+
+  // Uncanny fourth-wall staring pinprick eyes slowly materializing directly inside the darkened room
+  if (creep > 0.22) {
+    const eyeAlpha = clamp((creep - 0.22) / 0.55, 0, 1);
+    const eyeSep = Math.round(52 + creep * 18);
+    const eyeY = Math.round(STAGE_H * 0.43);
+    const jitterX = creep > 0.72 ? Math.round((hash01(Math.floor(t * 28)) - 0.5) * 4) : 0;
+
+    ctx.save();
+    ctx.globalAlpha = eyeAlpha;
+    for (const side of [-1, 1]) {
+      const ex = STAGE_W / 2 + side * eyeSep + jitterX;
+      // Sunken pitch-black orbital hollow
+      drawPixDisc(ctx, ex, eyeY, 22, 14, 2, '#020203');
+      // Pale bloodshot sclera ring
+      drawPixDisc(ctx, ex, eyeY, 13, 8, 2, '#cbd5e1');
+      // Crimson capillary ticks at eye corners
+      px(ctx, ex - 12, eyeY - 1, 4, 2, '#991b1b');
+      px(ctx, ex + 8, eyeY, 4, 2, '#991b1b');
+      // Tiny pinprick pupil locked directly onto the player
+      px(ctx, ex - 2, eyeY - 2, 4, 4, '#020203');
+      px(ctx, ex, eyeY - 1, 1, 1, '#f8fafc');
+    }
+    ctx.restore();
+  }
+
+  // Dense analog VHS film grain specks over the live room
+  for (let g = 0; g < 68; g++) {
+    const gx = Math.floor(hash01(g * 17.3 + Math.floor(t * 24)) * STAGE_W);
+    const gy = Math.floor(hash01(g * 31.7 + Math.floor(t * 24)) * STAGE_H);
+    const bright = hash01(g * 9.1 + Math.floor(t * 15)) > 0.5;
+    px(ctx, gx, gy, 3, 2, bright ? 'rgba(203, 213, 225, 0.14)' : 'rgba(0, 0, 0, 0.35)');
+  }
+
+  // Eerie whispered fourth-wall warning text at bottom during dead silence
+  if (creep > 0.18) {
+    ctx.save();
+    ctx.font = 'bold 14px "Microsoft YaHei", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const whisper =
+      creep < 0.58
+        ? '……有什么东西，停在了你的身后。'
+        : '……别回头。它已经贴上你的后颈了。';
+    ctx.fillStyle = `rgba(226, 232, 240, ${(0.45 + creep * 0.48).toFixed(3)})`;
+    ctx.fillText(whisper, STAGE_W / 2, STAGE_H - 36);
+    ctx.restore();
+  }
+
+  drawCrtScanlines(ctx, 0.28 * (0.4 + creep * 0.6));
+  drawSteppedVignette(ctx, '0, 0, 0', 0.45 + creep * 0.52);
+}
+
+function drawCloseUpTerrorFaceOverlay(
+  ctx: CanvasRenderingContext2D,
+  def: HorrorDeathDef,
+  lunge: number,
+  t: number,
+  invertPolarity: 'normal' | 'white_neg' | 'black_neg'
+): void {
+  const twitchTick = Math.floor(t * 22);
+  const tx = Math.round((hash01(twitchTick * 13.1) - 0.5) * 14 * lunge);
+  const ty = Math.round((hash01(twitchTick * 29.7) - 0.5) * 10 * lunge);
+  const cx = STAGE_W / 2 + tx;
+  const cy = STAGE_H * 0.45 + ty;
+
+  const skinCol =
+    invertPolarity === 'white_neg'
+      ? '#09090b'
+      : invertPolarity === 'black_neg'
+      ? '#f8fafc'
+      : 'rgba(226, 232, 240, 0.24)';
+  const socketCol = invertPolarity === 'white_neg' ? '#f8fafc' : '#030205';
+  const irisCol = invertPolarity === 'white_neg' ? '#09090b' : '#f8fafc';
+  const bloodCol = invertPolarity === 'white_neg' ? '#18181b' : '#b91c1c';
+
+  // Subtle corpse-pale spectral face contours framing the bespoke entity
+  const faceScale = 0.85 + easeOutCubic(lunge) * 0.52;
+  drawPixDisc(ctx, cx, cy + 8, 128 * faceScale, 152 * faceScale, 6, skinCol);
+
+  // Oversized hollow staring eye sockets locked directly on the player
+  const eyeOffset = Math.round(66 * faceScale);
+  const eyeY = Math.round(cy - 26 * faceScale);
+  for (const side of [-1, 1]) {
+    const ex = cx + side * eyeOffset;
+    drawPixDisc(ctx, ex, eyeY, Math.round(38 * faceScale), Math.round(28 * faceScale), 3, socketCol);
+    // Blood-streaked sclera & pinprick locked pupil
+    drawPixDisc(ctx, ex, eyeY, Math.round(20 * faceScale), Math.round(14 * faceScale), 2, irisCol);
+    // Jagged blood veins radiating from sockets
+    drawPixLine(ctx, ex - 22, eyeY + 14, ex - 30, eyeY + 54, 3, bloodCol);
+    drawPixLine(ctx, ex + 10, eyeY + 18, ex + 16, eyeY + 62, 2, bloodCol);
+    // Unblinking pinprick pupil + crimson rim
+    drawPixDisc(ctx, ex, eyeY, 6, 6, 2, def.accentHex);
+    px(ctx, ex - 3, eyeY - 3, 6, 6, '#020104');
+    px(ctx, ex - 1, eyeY - 1, 2, 2, '#ffffff');
+  }
+
+  // Unhinged screaming shadow maw stretching downward with jagged pixel teeth
+  const jawOpen = Math.round(46 * faceScale * (0.65 + 0.35 * Math.sin(t * 36)));
+  const mouthY = Math.round(cy + 62 * faceScale);
+  drawPixDisc(ctx, cx, mouthY, Math.round(58 * faceScale), jawOpen, 3, socketCol);
+  // Jagged upper & lower pixel teeth
+  for (let i = -4; i <= 4; i++) {
+    const toothX = cx + i * Math.round(11 * faceScale);
+    const toothH = 8 + (Math.abs(i) % 2) * 5;
+    px(ctx, toothX - 3, mouthY - jawOpen + 2, 6, toothH, irisCol);
+    px(ctx, toothX - 3, mouthY + jawOpen - toothH - 2, 6, toothH, irisCol);
+  }
+  // Vertical crimson drips running from the unhinged jaw
+  for (let d = -3; d <= 3; d++) {
+    const dx = cx + d * 16;
+    const dh = 24 + Math.round(((t * 60 + Math.abs(d) * 19) % 44));
+    px(ctx, dx, mouthY + jawOpen - 4, 3, dh, bloodCol);
+  }
+
+  // Pale corpse hands slamming onto the left & right edges of the screen glass!
+  const handGrip = easeOutCubic(clamp(lunge * 1.15, 0, 1));
+  const handFill = invertPolarity === 'white_neg' ? '#09090b' : '#d4d4d8';
+  const handShade = invertPolarity === 'white_neg' ? '#27272a' : '#52525b';
+  drawPixelHand(
+    ctx,
+    -26 + handGrip * 76,
+    STAGE_H * 0.56 + ty * 0.6,
+    2.2,
+    0.42,
+    handFill,
+    handShade,
+    bloodCol
+  );
+  drawPixelHand(
+    ctx,
+    STAGE_W + 26 - handGrip * 76,
+    STAGE_H * 0.54 - ty * 0.6,
+    2.2,
+    -0.42,
+    handFill,
+    handShade,
+    bloodCol
+  );
 }
 
 // ============================================================================
@@ -1418,7 +1698,8 @@ export function HorrorDeathSequenceModal({
 
   const def: HorrorDeathDef | null = deathId ? HORROR_DEATH_DEFS[deathId] : null;
 
-  // Fire jumpscare stinger + record codex entry once per deathId activation
+  // Fire psychological dead-silence buildup at t=0, violent shriek strike at t=820ms,
+  // and reveal tragic dossier card at t=2050ms!
   useEffect(() => {
     if (!deathId) {
       lastRecordedRef.current = null;
@@ -1432,23 +1713,34 @@ export function HorrorDeathSequenceModal({
 
     if (lastRecordedRef.current !== deathId) {
       lastRecordedRef.current = deathId;
-      horrorAudio.playJumpscareStinger();
+      horrorAudio.playJumpscareBuildup();
       const rec = recordHorrorDeath(deathId);
       setCodexCount(rec.deaths.length);
       setIsNewCodex(rec.isNew);
     }
 
     setShowDeathCard(false);
+    const strikeTimer = window.setTimeout(() => {
+      horrorAudio.playJumpscareStinger();
+      if (HORROR_DEATH_DEFS[deathId]?.visualKind === 'neck_snap_crimson') {
+        window.setTimeout(() => horrorAudio.playBoneSnap(), 280);
+      }
+    }, 820);
+
     const revealTimer = window.setTimeout(() => {
       setShowDeathCard(true);
-    }, 1450);
+    }, 2050);
 
     return () => {
+      window.clearTimeout(strikeTimer);
       window.clearTimeout(revealTimer);
     };
   }, [deathId]);
 
-  // 60fps Multi-Phase 2.2s Dramatic Jumpscare Canvas Animation (+ eerie living loop after 2.2s)
+  // 60fps 3-Act Psychological Horror Choreography:
+  //   Phase 1 (0.00s - 0.82s): Dead-silence uncanny creep + fourth-wall staring pinprick eyes
+  //   Phase 2 (0.82s - 1.95s): Sudden negative-invert B&W flash + 2.2x close-up face lunge + glass hands
+  //   Phase 3 (1.95s+):        Frozen monochrome-crimson cursed-photo aftershock with erratic twitches
   useEffect(() => {
     if (!deathId || !def) return;
     const canvas = canvasRef.current;
@@ -1460,26 +1752,28 @@ export function HorrorDeathSequenceModal({
     const startMs = performance.now();
     const [accR, accG, accB] = hexToRgbTuple(def.accentHex);
     const accentRgb = `${accR}, ${accG}, ${accB}`;
+    const STRIKE_T = 0.82;
 
     const renderFrame = (nowMs: number) => {
       const t = (nowMs - startMs) / 1000;
       ctx.imageSmoothingEnabled = false;
 
-      // Violent ±12px screen shake in Phase 1 (0.0-0.45s), secondary impact jolt in Phase 2, settling in Phase 3
+      // Erratic cursed-photograph shake: DEAD STILL in Phase 1, VIOLENT jerky snap in Phase 2,
+      // occasional unsettling single-frame twitch in Phase 3!
       let shakeAmp = 0;
-      if (t < 0.45) {
-        shakeAmp = 12 * (1 - t * 0.45);
-      } else if (t < 1.45) {
-        const lungeBeat = Math.abs(t - 1.12) < 0.16 ? 8 : 3.5 * (1 - (t - 0.45));
-        shakeAmp = Math.max(0, lungeBeat);
-      } else if (t < 2.2) {
-        shakeAmp = 1.5 * (1 - (t - 1.45) / 0.75);
+      if (t >= STRIKE_T && t < 1.95) {
+        const strikeElapsed = t - STRIKE_T;
+        shakeAmp = strikeElapsed < 0.25 ? 18 : 13 * (1 - (strikeElapsed - 0.25) / 0.95);
+      } else if (t >= 1.95) {
+        const twitchPulse = (t * 1.15) % 1;
+        shakeAmp = twitchPulse < 0.07 ? 5.5 : 0;
       }
 
       if (stageWrapRef.current) {
         if (shakeAmp > 0.25) {
-          const sx = Math.round((hash01(nowMs * 0.37) * 2 - 1) * shakeAmp);
-          const sy = Math.round((hash01(nowMs * 0.73 + 19) * 2 - 1) * shakeAmp);
+          const snapTick = Math.floor(nowMs / 38);
+          const sx = Math.round((hash01(snapTick * 0.37) * 2 - 1) * shakeAmp);
+          const sy = Math.round((hash01(snapTick * 0.73 + 19) * 2 - 1) * shakeAmp);
           stageWrapRef.current.style.transform = `translate3d(${sx}px, ${sy}px, 0)`;
         } else {
           stageWrapRef.current.style.transform = 'translate3d(0px, 0px, 0)';
@@ -1487,84 +1781,71 @@ export function HorrorDeathSequenceModal({
       }
 
       // ------------------------------------------------------------------
-      // Phase 1 (0.00s - 0.45s): Sudden Blackout + Crimson/Glitch Strobe
+      // Phase 1 (0.00s - 0.82s): Dead-Silence Uncanny Creep
       // ------------------------------------------------------------------
-      if (t < 0.45) {
-        px(ctx, 0, 0, STAGE_W, STAGE_H, '#020104');
-
-        // Strobe hits + subliminal 1-frame entity teaser
-        if (t >= 0.05 && t < 0.11) {
-          px(ctx, 0, 0, STAGE_W, STAGE_H, '#991b1b');
-          drawGlitchTears(ctx, t, def.accentHex, 1.0);
-        } else if (t >= 0.18 && t < 0.25) {
-          renderBespokeDeathVisual(ctx, def, 0.35, 0, t);
-          px(ctx, 0, 0, STAGE_W, STAGE_H, 'rgba(255, 255, 255, 0.45)');
-          drawGlitchTears(ctx, t, '#ef4444', 0.95);
-        } else if (t >= 0.31 && t < 0.38) {
-          px(ctx, 0, 0, STAGE_W, STAGE_H, '#450a0a');
-          renderBespokeDeathVisual(ctx, def, 0.55, 0, t);
-          px(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(${accentRgb}, 0.38)`);
-          drawGlitchTears(ctx, t, '#f8fafc', 1.0);
-        } else {
-          // Pitch blackout with violent RGB/crimson scanline tears & grain
-          drawGlitchTears(ctx, t, def.accentHex, 0.85);
-          for (let g = 0; g < 36; g++) {
-            const gx = Math.floor(hash01(g * 13 + Math.floor(t * 60)) * STAGE_W);
-            const gy = Math.floor(hash01(g * 29 + Math.floor(t * 60)) * STAGE_H);
-            px(ctx, gx, gy, 10, 3, g % 2 === 0 ? '#ef4444' : '#f8fafc');
-          }
-        }
-
-        drawCrtScanlines(ctx, 0.34);
-        drawSteppedVignette(ctx, '0, 0, 0', 0.85);
+      if (t < STRIKE_T) {
+        const creep = clamp(t / STRIKE_T, 0, 1);
+        drawUncannyBuildupStare(ctx, def, creep, t);
       } else {
         // ------------------------------------------------------------------
-        // Phase 2 (0.45s - 1.45s): Bespoke Entity Lunging Pixel-Art Close-Up
-        // Phase 3 (1.45s - 2.20s+): Peak Aftershock + Eerie Living Horror Backdrop
+        // Phase 2 (0.82s - 1.95s): Sudden Negative-Flash 2.2x Close-Up Lunge
+        // Phase 3 (1.95s+):        Cursed Monochrome-Red Aftershock Freeze
         // ------------------------------------------------------------------
-        const p = clamp((t - 0.45) / 1.0, 0, 1);
-        const idle = Math.max(0, t - 1.45);
+        const st = t - STRIKE_T;
+        const p = clamp(st / 0.88, 0, 1);
+        const idle = Math.max(0, t - 1.95);
 
-        ctx.save();
-        // Subtle canvas-internal micro jitter on peak impact
-        if (t < 1.55) {
-          const jx = Math.round((hash01(nowMs * 0.19) * 2 - 1) * (p > 0.72 ? 5 : 2));
-          const jy = Math.round((hash01(nowMs * 0.41) * 2 - 1) * (p > 0.72 ? 5 : 2));
-          ctx.translate(jx, jy);
+        // Rapid alternating negative-inversion strobe frames on impact (0.82s - 0.98s)
+        let polarity: 'normal' | 'white_neg' | 'black_neg' = 'normal';
+        if (st < 0.16) {
+          const frameIdx = Math.floor(st / 0.032);
+          polarity = frameIdx % 2 === 0 ? 'white_neg' : 'black_neg';
+        } else if (st > 0.42 && st < 0.47) {
+          polarity = 'white_neg';
         }
 
-        renderBespokeDeathVisual(ctx, def, p, idle, t);
+        // Violent zoom-in lunge (1.18x -> 1.55x) on bespoke scene + giant foreground terror face
+        ctx.save();
+        const zoomScale = 1.12 + easeOutCubic(p) * 0.36;
+        const jTick = Math.floor(nowMs / 42);
+        const jx = st < 1.15 ? Math.round((hash01(jTick * 0.19) * 2 - 1) * 7) : 0;
+        const jy = st < 1.15 ? Math.round((hash01(jTick * 0.41) * 2 - 1) * 6) : 0;
+        ctx.translate(STAGE_W / 2 + jx, STAGE_H / 2 + jy);
+        ctx.scale(zoomScale, zoomScale);
+        ctx.translate(-STAGE_W / 2, -STAGE_H / 2);
+
+        renderBespokeDeathVisual(ctx, def, clamp(0.35 + p * 0.65, 0, 1), idle, t);
         ctx.restore();
 
-        // Peak impact crimson-white strobe flash near end of Phase 2 (1.28s - 1.44s)
-        if (t >= 1.28 && t <= 1.44) {
-          const flashAlpha = (1 - Math.abs(t - 1.35) / 0.09) * 0.58;
-          if (flashAlpha > 0.02) {
-            px(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(255, 228, 230, ${flashAlpha.toFixed(3)})`);
-          }
+        // Stark negative polarity flash fill
+        if (polarity === 'white_neg') {
+          px(ctx, 0, 0, STAGE_W, STAGE_H, 'rgba(248, 250, 252, 0.86)');
+        } else if (polarity === 'black_neg') {
+          px(ctx, 0, 0, STAGE_W, STAGE_H, 'rgba(4, 2, 6, 0.78)');
         }
 
-        // Occasional eerie glitch tears during Phase 2 & subtle horror static in Phase 3
-        if (t < 1.55) {
-          drawGlitchTears(ctx, t, def.accentHex, (1 - p) * 0.45 + 0.1);
-        } else if (Math.sin(t * 2.3) > 0.94) {
-          drawGlitchTears(ctx, t, def.accentHex, 0.15);
+        // Full-screen psychological-horror close-up stare, unhinged jaw & glass-grabbing hands
+        drawCloseUpTerrorFaceOverlay(ctx, def, clamp(st / 0.35, 0, 1), t, polarity);
+
+        // Violent horizontal VHS tear slices during strike + periodic corpse-twitch tear in aftermath
+        if (st < 1.1) {
+          drawGlitchTears(ctx, t, polarity === 'white_neg' ? '#09090b' : '#ef4444', (1 - p) * 0.85 + 0.25);
+        } else if ((t * 1.15) % 1 < 0.08) {
+          drawGlitchTears(ctx, t, '#f8fafc', 0.42);
         }
 
-        drawCrtScanlines(ctx, 0.24);
-        drawSteppedVignette(ctx, '4, 2, 8', t >= 1.45 ? 0.92 : 0.68);
-        drawSteppedVignette(ctx, accentRgb, 0.22);
+        drawCrtScanlines(ctx, 0.32);
+        drawSteppedVignette(ctx, '4, 1, 6', t >= 1.95 ? 0.95 : 0.78);
+        drawSteppedVignette(ctx, accentRgb, 0.28);
 
-        // Smooth dark blood-veil settle between 1.45s and 2.20s for Phase 3 card readability
-        if (t >= 1.45) {
-          const veil = easeOutCubic(clamp((t - 1.45) / 0.75, 0, 1)) * 0.46;
-          px(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(4, 2, 8, ${veil.toFixed(3)})`);
+        // Dark blood-veil settle after 1.95s so death dossier stays razor-legible over the haunted stare
+        if (t >= 1.95) {
+          const veil = easeOutCubic(clamp((t - 1.95) / 0.55, 0, 1)) * 0.54;
+          px(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(4, 1, 7, ${veil.toFixed(3)})`);
         }
       }
 
-      // Crisp pixel-art inner warning frame border (using 4 fillRect calls)
-      drawPixBorder(ctx, 0, 0, STAGE_W, STAGE_H, 4, def.accentHex);
-
+      // No artificial popup border — pure full-bleed edge-to-edge in-scene immersion!
       rafId = window.requestAnimationFrame(renderFrame);
     };
 
@@ -1594,139 +1875,105 @@ export function HorrorDeathSequenceModal({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/95 p-3 sm:p-5 select-none overflow-y-auto"
+      className="fixed inset-0 z-[9999] overflow-hidden select-none bg-transparent"
       role="dialog"
       aria-modal="true"
       aria-label={`${def.code} ${def.title}`}
     >
-      {/* Fullscreen crimson dread radial ambience */}
-      <div
-        className="pointer-events-none fixed inset-0 opacity-40"
-        style={{
-          background: `radial-gradient(circle at 50% 42%, ${def.accentHex}33 0%, #050208 68%, #000000 100%)`,
-        }}
-      />
-
-      {/* Main animated stage + tragic death card wrapper */}
+      {/* Edge-to-edge full-viewport direct in-scene horror stage (ZERO modal frame / ZERO popup borders!) */}
       <div
         ref={stageWrapRef}
-        className="relative w-full max-w-[760px] flex flex-col items-center will-change-transform"
+        className="relative w-full h-full will-change-transform"
       >
-        {/* 640x360 Crisp Pixel-Art Jumpscare Canvas Stage */}
+        <canvas
+          ref={canvasRef}
+          width={STAGE_W}
+          height={STAGE_H}
+          className="block w-full h-full object-cover"
+          style={{ imageRendering: 'pixelated' }}
+        />
+
+        {/* Phase 3 (2.05s+): Frameless full-bleed cinematic crimson aftermath overlay */}
         <div
-          className="relative w-full overflow-hidden rounded-xl border-2 bg-black"
-          style={{
-            borderColor: def.accentHex,
-            boxShadow: `0 0 42px ${def.accentHex}44, 0 22px 60px rgba(0, 0, 0, 0.92)`,
-          }}
+          className={`fixed inset-0 flex flex-col justify-between p-4 sm:p-8 transition-opacity duration-700 ${
+            showDeathCard
+              ? 'opacity-100 pointer-events-auto bg-gradient-to-b from-black/55 via-transparent to-black/92'
+              : 'opacity-0 pointer-events-none'
+          }`}
         >
-          <div className="relative w-full aspect-[16/9]">
-            <canvas
-              ref={canvasRef}
-              width={STAGE_W}
-              height={STAGE_H}
-              className="block w-full h-full"
-              style={{ imageRendering: 'pixelated' }}
-            />
-
-            {/* Phase 1-2 brief stark dead-end stamp at bottom corner */}
-            {!showDeathCard && (
-              <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between text-[11px] font-mono tracking-[0.22em] uppercase text-rose-200/90">
-                <span className="px-2 py-0.5 bg-black/75 border border-rose-500/60 rounded">
-                  {def.code}
-                </span>
-                <span className="px-2 py-0.5 bg-rose-950/80 border border-rose-500/70 rounded text-rose-100 animate-pulse">
-                  FATAL TABOO TRIGGERED
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Phase 3 (1.45s+): Tragic 16+ Death Card Overlay */}
-          <div
-            className={`sm:absolute sm:inset-0 flex flex-col justify-between gap-3 p-4 sm:p-6 transition-all duration-500 ${
-              showDeathCard
-                ? 'opacity-100 translate-y-0 pointer-events-auto bg-gradient-to-b from-black/90 via-black/82 to-black/95 sm:from-black/76 sm:via-black/70 sm:to-black/90'
-                : 'hidden sm:flex sm:opacity-0 sm:translate-y-3 pointer-events-none'
-            }`}
-          >
-            {/* Top row: DEAD END code + Codex Unlock Badge */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2 rounded-md border border-rose-500/50 bg-black/80 px-2.5 py-1">
-                <Skull className="w-3.5 h-3.5 text-rose-400" />
-                <span className="font-mono text-xs font-bold tracking-[0.18em] text-rose-200">
-                  {def.code}
-                </span>
-              </div>
-
-              <div className="inline-flex items-center gap-2 rounded-md border border-slate-600/70 bg-slate-950/85 px-2.5 py-1 text-xs font-medium text-slate-100">
-                <span>
-                  💀 死局图鉴已收录 ({codexCount}/{TOTAL_DEATH_CODEX})
-                </span>
-                {isNewCodex && (
-                  <span
-                    className="rounded px-1.5 py-0.5 text-[10px] font-black tracking-wider text-black animate-pulse"
-                    style={{ backgroundColor: def.accentHex }}
-                  >
-                    NEW!
-                  </span>
-                )}
-              </div>
+          {/* Top-left subtle DEAD END stamp + Top-right codex tally (no card box) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2 bg-black/55 px-2.5 py-1 border-l-2 border-rose-500">
+              <Skull className="w-3.5 h-3.5 text-rose-400" />
+              <span className="font-mono text-xs font-bold tracking-[0.22em] text-rose-200">
+                {def.code}
+              </span>
             </div>
 
-            {/* Center tragic dossier: Title, Subtitle, Epitaph */}
-            <div className="my-auto py-1 space-y-2.5 text-center sm:text-left">
+            <div className="inline-flex items-center gap-2 bg-black/55 px-2.5 py-1 text-xs font-medium text-slate-200">
+              <span>
+                💀 死局图鉴 ({codexCount}/{TOTAL_DEATH_CODEX})
+              </span>
+              {isNewCodex && (
+                <span
+                  className="px-1.5 py-0.5 text-[10px] font-black tracking-wider text-black animate-pulse"
+                  style={{ backgroundColor: def.accentHex }}
+                >
+                  NEW
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom cinematic epitaph strip (leaves the haunting full-screen face unobstructed in upper/center screen) */}
+          <div className="mx-auto w-full max-w-3xl space-y-2.5 pb-1 sm:pb-2">
+            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
               <div>
                 <h2
-                  className="text-xl sm:text-3xl font-black tracking-wider text-white"
-                  style={{ textShadow: `0 2px 14px ${def.accentHex}88` }}
+                  className="text-xl sm:text-3xl font-black tracking-[0.12em] text-white"
+                  style={{ textShadow: `0 2px 18px ${def.accentHex}, 0 2px 6px #000` }}
                 >
                   {def.title}
                 </h2>
-                <p className="mt-1 text-xs sm:text-sm font-medium text-rose-200/90">
+                <p className="mt-0.5 text-xs sm:text-sm font-medium text-rose-200/90">
                   {def.subtitle}
                 </p>
               </div>
-
-              <div
-                className="rounded-lg border-l-4 bg-black/75 px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed text-slate-200 italic"
-                style={{ borderLeftColor: def.accentHex }}
-              >
-                “{def.epitaph}”
-              </div>
-
-              {/* Tactical survival hint */}
-              <div className="rounded-lg border border-amber-500/45 bg-amber-950/60 px-3 py-2 text-left text-xs sm:text-[13px] text-amber-100 leading-snug">
-                <strong className="text-amber-300">⚠️ 避死提示：</strong>
-                {def.hint}
+              <div className="flex items-center gap-2 shrink-0">
+                {onExit && (
+                  <button
+                    type="button"
+                    onClick={onExit}
+                    className="inline-flex items-center gap-1.5 border border-slate-500/70 bg-black/75 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>退出副本</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex items-center gap-1.5 border px-4 py-2 text-xs sm:text-sm font-bold text-white transition-transform active:scale-95 hover:brightness-110 cursor-pointer"
+                  style={{
+                    backgroundColor: def.accentHex,
+                    borderColor: '#ffffff66',
+                  }}
+                >
+                  <span>↺ 回到机关前重试</span>
+                </button>
               </div>
             </div>
 
-            {/* Bottom action controls */}
-            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-              {onExit && (
-                <button
-                  type="button"
-                  onClick={onExit}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600/80 bg-slate-900/90 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>退出副本</span>
-                </button>
-              )}
+            <div
+              className="border-l-4 bg-black/68 px-3.5 py-2 text-xs sm:text-sm leading-relaxed text-slate-100 italic"
+              style={{ borderLeftColor: def.accentHex }}
+            >
+              “{def.epitaph}”
+            </div>
 
-              <button
-                type="button"
-                onClick={onRetry}
-                className="inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-xs sm:text-sm font-bold text-white transition-transform active:scale-95 hover:brightness-110 cursor-pointer"
-                style={{
-                  backgroundColor: def.accentHex,
-                  borderColor: '#ffffff55',
-                  boxShadow: `0 0 18px ${def.accentHex}66`,
-                }}
-              >
-                <span>↺ 回到机关前重试</span>
-              </button>
+            <div className="bg-amber-950/65 border-l-2 border-amber-400 px-3 py-1.5 text-xs text-amber-100 leading-snug">
+              <strong className="text-amber-300">⚠️ 避死提示：</strong>
+              {def.hint}
             </div>
           </div>
         </div>

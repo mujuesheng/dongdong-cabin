@@ -39,6 +39,7 @@ import {
 } from '../lib/storyTheaterRenderer';
 import {
   approachMechanismProgress,
+  cancelCinematicShot,
   createCinematicCameraState,
   stepCinematicCamera,
   triggerCinematicShot,
@@ -428,9 +429,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     liveRef.current.activeFx = 'none';
     liveRef.current.fxStartTime = liveRef.current.elapsed;
     liveRef.current.projectorRevealed = false;
-    liveRef.current.cinematicCam.active = false;
-    liveRef.current.cinematicCam.currentZoom = 1;
-    liveRef.current.cinematicCam.letterbox = 0;
+    cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.climaxMechanismOpen = act.id === climaxSpec.actId && climaxSolvedRef.current;
     liveRef.current.climaxMechanismProgress = liveRef.current.climaxMechanismOpen ? 1 : 0;
     liveRef.current.deathGag = null;
@@ -538,13 +537,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       }
     }
 
-    // Apply visual FX + cinematic close-up camera shots on high-tension beats
+    // Apply visual FX — reserve full camera zoom EXCLUSIVELY for major projector/climax reveals
+    // so ordinary dialogue beats NEVER cause repeated zoom-in/zoom-out or bubble overlap!
     const fx = currentBeat.fx ?? 'none';
-    const fxKey = String(fx);
     live.activeFx = fx;
     live.fxStartTime = live.elapsed;
-    const focusX = speakingActor ? speakingActor.x : STAGE_W / 2;
-    const focusY = speakingActor ? Math.max(110, speakingActor.y - 36) : 176;
 
     if (fx === 'projector_reveal') {
       live.projectorRevealed = true;
@@ -552,51 +549,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       triggerCinematicShot(live.cinematicCam, {
         focusX: 320,
         focusY: 132,
-        zoom: 1.58,
+        zoom: 1.54,
         durationSec: 2.3,
-        shakeAmp: 2.6,
+        shakeAmp: 2.4,
         caption: '📽️ 全场巨幕实锤公开！',
         accentHex: '#38bdf8',
+        shotKey: `projector_${currentAct?.id ?? 0}`,
       });
     } else if (fx === 'pact_glitch') {
       koiRef.current?.electricHit(0.75, 0.45, '#c084fc', 10);
-      triggerCinematicShot(live.cinematicCam, {
-        focusX: currentAct?.stage === 'bedroom_night' ? 474 : focusX,
-        focusY: currentAct?.stage === 'bedroom_night' ? 140 : focusY,
-        zoom: 1.64,
-        durationSec: 2.3,
-        shakeAmp: 3.5,
-        caption: '⚡ 暗契异动 · 虚空频闪！',
-        accentHex: '#c084fc',
-      });
-    } else if (fx === 'shake') {
-      triggerCinematicShot(live.cinematicCam, {
-        focusX,
-        focusY,
-        zoom: 1.58,
-        durationSec: 1.9,
-        shakeAmp: 3.6,
-        accentHex: '#f43f5e',
-      });
-    } else if (fx === 'spotlight') {
-      triggerCinematicShot(live.cinematicCam, {
-        focusX,
-        focusY,
-        zoom: 1.55,
-        durationSec: 2.1,
-        shakeAmp: 1.4,
-        accentHex: '#fbbf24',
-      });
-    } else if (fxKey === 'thunder' || fxKey === 'flash') {
-      triggerCinematicShot(live.cinematicCam, {
-        focusX: 320,
-        focusY: 170,
-        zoom: 1.62,
-        durationSec: 2.1,
-        shakeAmp: 3.8,
-        caption: '⛈️ 惊雷撕裂夜空！',
-        accentHex: '#e0f2fe',
-      });
     } else if (fx === 'confetti') {
       koiRef.current?.victoryShower(0.5, 0.4, 24);
     }
@@ -688,10 +649,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       horrorAudio.playLockUnlock();
       horrorAudio.playHeavyStoneSlide(1.8);
 
-      // Trigger cinematic close-up zoom, mechanical rumble shake & animated stage mechanism!
-      liveRef.current.climaxMechanismOpen = true;
-      liveRef.current.climaxMechanismProgress = 0;
-      triggerCinematicShot(liveRef.current.cinematicCam, climaxSpec.shot);
+      // Trigger cinematic close-up zoom, mechanical rumble shake & animated stage mechanism ONLY once (one-shot)!
+      if (!liveRef.current.climaxMechanismOpen) {
+        liveRef.current.climaxMechanismOpen = true;
+        liveRef.current.climaxMechanismProgress = 0;
+        triggerCinematicShot(liveRef.current.cinematicCam, climaxSpec.shot);
+      } else {
+        liveRef.current.climaxMechanismProgress = 1;
+      }
 
       koiRef.current?.burst(
         climaxSpec.propX / STAGE_W,
@@ -895,9 +860,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     horrorAudio.playClockToll();
     liveRef.current.deathGag = null;
     liveRef.current.activeFx = 'none';
-    liveRef.current.cinematicCam.active = false;
-    liveRef.current.cinematicCam.currentZoom = 1;
-    liveRef.current.cinematicCam.letterbox = 0;
+    cancelCinematicShot(liveRef.current.cinematicCam);
     for (const actor of liveRef.current.actors) {
       if (actor.pose === 'kneel_defeat' || actor.pose === 'shock_jump') {
         actor.pose = 'idle';
@@ -2222,12 +2185,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         {phase === 'playing' && actStep === 'walk' && currentAct?.walkObjective && (
           <>
             {/* Compact Mobile/Touch D-Pad (Bottom-Left) */}
-            <div className="safe-pb absolute bottom-2 left-2 z-30 grid grid-cols-3 gap-1 sm:bottom-3 sm:left-3 [@media(max-height:460px)]:bottom-1.5 [@media(max-height:460px)]:left-2">
+            <div className="pointer-events-none safe-pb absolute bottom-2 left-2 z-30 grid grid-cols-3 gap-1 sm:bottom-3 sm:left-3 [@media(max-height:460px)]:bottom-1.5 [@media(max-height:460px)]:left-2">
               <div />
               <button
                 type="button"
                 {...bindHoldKey('up')}
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
+                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
                 aria-label="向上移动"
               >
                 ▲
@@ -2236,7 +2199,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('left')}
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
+                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
                 aria-label="向左移动"
               >
                 ◀
@@ -2244,7 +2207,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('down')}
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
+                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
                 aria-label="向下移动"
               >
                 ▼
@@ -2252,7 +2215,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('right')}
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
+                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
                 aria-label="向右移动"
               >
                 ▶

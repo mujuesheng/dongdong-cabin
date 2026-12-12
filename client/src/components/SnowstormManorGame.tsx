@@ -73,11 +73,20 @@ import {
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
 import {
   approachMechanismProgress,
+  cancelCinematicShot,
   createCinematicCameraState,
   stepCinematicCamera,
   triggerCinematicShot,
   type CinematicCameraState,
 } from '../lib/cinematicCamera';
+import {
+  createHorrorChaseState,
+  renderHorrorChaseOverlay,
+  resetHorrorChase,
+  spawnHorrorChaser,
+  stepHorrorChase,
+  type HorrorChaseState,
+} from '../lib/horrorChaseEngine';
 import type { StoryRenderActor } from '../lib/storyTheaterTypes';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import {
@@ -94,7 +103,11 @@ export interface SnowstormManorGameProps {
 const MANOR_DEATH_IDS: readonly HorrorDeathId[] = [
   'manor_poison_wine',
   'manor_chimney_blade',
+  'manor_fireplace_stalker',
 ];
+
+/** Glowing fireplace hearth mouth in hall — poking it after Act 1 clue awakens the blood-eyed stalker! */
+const HALL_FIREPLACE_HAUNT_RECT = { x: 280, y: 192, w: 80, h: 62 };
 
 type GamePhase = 'lobby' | 'playing' | 'ending';
 type StageMode = 'cutscene' | 'explore';
@@ -137,6 +150,8 @@ interface LiveManorState {
   dawnAnimating: boolean;
   hollowCaskOpened: boolean;
   cinematicCam: CinematicCameraState;
+  chase: HorrorChaseState;
+  horrorIntensity: number;
   bookshelfPulled: boolean;
   bookshelfSlide: number;
   cellarHatchOpen: number;
@@ -184,6 +199,7 @@ function createRoomLiveState(
     bookshelfPulled?: boolean;
     cellarHatchOpen?: number;
     caskPulled?: boolean;
+    horrorIntensity?: number;
   } = {}
 ): LiveManorState {
   const bookshelfPulled = Boolean(mechanisms.bookshelfPulled);
@@ -210,12 +226,36 @@ function createRoomLiveState(
     dawnAnimating: false,
     hollowCaskOpened,
     cinematicCam: createCinematicCameraState(),
+    chase: createHorrorChaseState(),
+    horrorIntensity: mechanisms.horrorIntensity ?? 0,
     bookshelfPulled,
     bookshelfSlide: bookshelfPulled ? 1 : 0,
     cellarHatchOpen: mechanisms.cellarHatchOpen ?? 0,
     caskPulled,
     caskSlide: caskPulled ? 1 : 0,
   };
+}
+
+function computeHorrorIntensity(clues: string[], minigames: string[]): number {
+  if (clues.length === 0 && minigames.length === 0) return 0;
+  if (
+    minigames.includes('manor_clock_deduction') ||
+    clues.includes('clue_frozen_clock') ||
+    clues.length >= 4
+  ) {
+    return 1.0;
+  }
+  if (
+    minigames.includes('manor_radio_tuner') ||
+    clues.includes('clue_snipped_wire') ||
+    clues.length >= 3
+  ) {
+    return 0.85;
+  }
+  if (clues.includes('clue_study_draft') || clues.length >= 2) {
+    return 0.55;
+  }
+  return 0.25;
 }
 
 function computeCurrentAct(
@@ -316,6 +356,7 @@ export function SnowstormManorGame({
   caskPulledRef.current = caskPulled;
   const pendingCellarHatchRevealRef = useRef(false);
   const cellarHatchOpenRef = useRef(0);
+  const cellarHatchRevealedRef = useRef(false);
 
   // Live synced refs for 60fps loop
   const phaseRef = useRef<GamePhase>(phase);
@@ -435,6 +476,7 @@ export function SnowstormManorGame({
 
   const openPoisonWinePrompt = useCallback(() => {
     const s = liveRef.current;
+    cancelCinematicShot(s.cinematicCam);
     s.walkTargetX = null;
     s.pendingHotspotId = null;
     s.pendingExitRoom = null;
@@ -451,6 +493,7 @@ export function SnowstormManorGame({
 
   const triggerChimneyBladeTrap = useCallback(() => {
     const s = liveRef.current;
+    cancelCinematicShot(s.cinematicCam);
     s.walkTargetX = null;
     s.pendingHotspotId = null;
     s.pendingExitRoom = null;
@@ -592,11 +635,15 @@ export function SnowstormManorGame({
     s.pendingMechanism = null;
     s.playerWalking = false;
     s.playerFacing = 'right';
+    if (s.bookshelfPulled || bookshelfPulledRef.current || s.bookshelfSlide >= 0.92) {
+      s.bookshelfPulled = true;
+      bookshelfPulledRef.current = true;
+      if (s.bookshelfSlide >= 0.92) s.bookshelfSlide = 1;
+      pushToast('🕯️ 铜狮烛台机关已扳动，红木书架后的永冬烟道暗格保持敞开。', 'info', 2600);
+      return;
+    }
     s.playerHopTimer = 0.24;
     s.playerHopDuration = 0.24;
-    if (s.bookshelfSlide > 0.92) {
-      s.bookshelfSlide = 0;
-    }
     s.bookshelfPulled = true;
     bookshelfPulledRef.current = true;
     setBookshelfPulled(true);
@@ -612,15 +659,29 @@ export function SnowstormManorGame({
       zoom: 1.68,
       durationSec: 2.8,
       shakeAmp: 3.4,
-      caption: '「咔哒——轰隆隆！整面红木书架缓缓滑开，露出烟道暗格与冷风密道！」',
+      caption: '「咔哒——轰隆隆！整面红木书架缓缓滑开，露出烟道暗格与刺骨冷风密道！」',
       accentHex: '#38bdf8',
+      shotKey: 'manor_bookshelf',
     });
-    pushToast('🕯️ 铜狮烛台机关已扳动！红木书架后露出烟道滑轮与 1896 专利密格！', 'unlock', 3800);
+    pushToast('🕯️ 铜狮烛台机关已扳动！红木书架后露出烟道滑轮与 1896 密格！', 'unlock', 3800);
   }, [muted, pushToast]);
 
   const triggerCellarHatchReveal = useCallback(() => {
     const s = liveRef.current;
     pendingCellarHatchRevealRef.current = false;
+    if (
+      cellarHatchRevealedRef.current ||
+      s.cellarHatchOpen >= 0.92 ||
+      cellarHatchOpenRef.current >= 0.92
+    ) {
+      cellarHatchRevealedRef.current = true;
+      if (s.cellarHatchOpen >= 0.92 || cellarHatchOpenRef.current >= 0.92) {
+        s.cellarHatchOpen = 1;
+        cellarHatchOpenRef.current = 1;
+      }
+      return;
+    }
+    cellarHatchRevealedRef.current = true;
     s.cellarHatchOpen = 0;
     cellarHatchOpenRef.current = 0;
     if (!muted) {
@@ -634,8 +695,9 @@ export function SnowstormManorGame({
       zoom: 1.72,
       durationSec: 2.9,
       shakeAmp: 3.8,
-      caption: '「轰隆隆……壁炉厅地窖铁锁弹开，沉重的暗门缓缓向两侧滑开！」',
+      caption: '「轰隆隆……壁炉厅地窖铁锁自行弹开，沉重暗门缓缓滑开！」',
       accentHex: '#34d399',
+      shotKey: 'manor_cellar_hatch',
     });
   }, [muted]);
 
@@ -654,6 +716,9 @@ export function SnowstormManorGame({
         );
         return;
       }
+
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      const escapedChase = resetHorrorChase(liveRef.current.chase, !opts.silent);
 
       if (caskRevealTimerRef.current !== null) {
         window.clearTimeout(caskRevealTimerRef.current);
@@ -678,11 +743,13 @@ export function SnowstormManorGame({
           : cellarUnlockedRef.current
             ? Math.max(cellarHatchOpenRef.current, pendingCellarHatchRevealRef.current ? 0 : 1)
             : 0;
+      const preservedHorror = liveRef.current.horrorIntensity;
 
       liveRef.current = createRoomLiveState(target, spawnX, facing, caskOpen, {
         bookshelfPulled: bookshelfPulledRef.current,
         cellarHatchOpen: initialHatch,
         caskPulled: caskOpen,
+        horrorIntensity: preservedHorror,
       });
       setRoomId(nextRoomId);
       setNearbyHotspotId(null);
@@ -693,6 +760,12 @@ export function SnowstormManorGame({
 
       if (nextRoomId === 'hall' && pendingCellarHatchRevealRef.current) {
         triggerCellarHatchReveal();
+      } else if (escapedChase) {
+        pushToast(
+          '💨 砰！你猛地甩上橡木房门，门外血眼诡异的嘶吼戛然而止——追逐已摆脱，壁炉诡异已重置！',
+          'unlock',
+          3800
+        );
       } else if (!opts.silent) {
         if (!muted) horrorAudio.playWoodDoorCreak();
         pushToast(`❄️ 进入 ${target.fullTitle}`, 'info', 2200);
@@ -727,10 +800,14 @@ export function SnowstormManorGame({
       cellarUnlockedRef.current = isCellarOpen;
       pendingCellarHatchRevealRef.current = false;
       cellarHatchOpenRef.current = isCellarOpen ? 1 : 0;
+      cellarHatchRevealedRef.current = isCellarOpen;
       bookshelfPulledRef.current = false;
       setBookshelfPulled(false);
       caskPulledRef.current = isCaskOpen;
       setCaskPulled(isCaskOpen);
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      resetHorrorChase(liveRef.current.chase, false);
+      const initialHorror = computeHorrorIntensity(initialClues, initialMinigames);
 
       liveRef.current = createRoomLiveState(
         MANOR_ROOMS.hall,
@@ -741,6 +818,7 @@ export function SnowstormManorGame({
           bookshelfPulled: false,
           cellarHatchOpen: isCellarOpen ? 1 : 0,
           caskPulled: isCaskOpen,
+          horrorIntensity: initialHorror,
         }
       );
       setRoomId('hall');
@@ -767,13 +845,16 @@ export function SnowstormManorGame({
   // ---- Launch Act 5 Ultimate Counter-Trap Finale ----
   const startDawnFinale = useCallback(() => {
     const s = liveRef.current;
+    cancelCinematicShot(s.cinematicCam);
     caskPulledRef.current = true;
     setCaskPulled(true);
     if (s.roomId !== 'cellar') {
+      const preservedHorror = s.horrorIntensity;
       liveRef.current = createRoomLiveState(MANOR_ROOMS.cellar, 296, 'right', true, {
         bookshelfPulled: bookshelfPulledRef.current,
         cellarHatchOpen: 1,
         caskPulled: true,
+        horrorIntensity: preservedHorror,
       });
       setRoomId('cellar');
     } else {
@@ -849,11 +930,15 @@ export function SnowstormManorGame({
           sessionCluesRef.current = nextClues;
           setSave(recordSnowstormManorClue('clue_frozen_clock'));
         }
+        const alreadyOpenedHatch =
+          cellarHatchRevealedRef.current || cellarHatchOpenRef.current >= 0.92;
         cellarUnlockedRef.current = true;
-        pendingCellarHatchRevealRef.current = true;
-        cellarHatchOpenRef.current = 0;
+        if (!alreadyOpenedHatch) {
+          pendingCellarHatchRevealRef.current = true;
+          cellarHatchOpenRef.current = 0;
+        }
         koiRef.current?.burst(0.42, 0.42, '#fbbf24', { count: 30, speed: 135 });
-        pushToast('🕰️ 23:17 时间诡计已撕穿！地下橡木酒窖石闸已开启！', 'unlock', 4200);
+        pushToast('🕰️ 23:17 时间诡计已撕穿！《雪山六兽童谣》应验，地下酒窖石闸轰然开启！', 'unlock', 4200);
         launchCutscene(CLOCK_CONFRONTATION_BEATS, 'clock_confrontation', null);
       }
     },
@@ -938,11 +1023,20 @@ export function SnowstormManorGame({
       s.pendingMechanism = null;
       s.playerWalking = false;
       s.playerFacing = 'right';
+      if (s.caskPulled || caskPulledRef.current || s.caskSlide >= 0.92) {
+        s.caskPulled = true;
+        s.hollowCaskOpened = true;
+        caskPulledRef.current = true;
+        if (s.caskSlide >= 0.92) s.caskSlide = 1;
+        if (afterAction === 'finale') {
+          startDawnFinale();
+        } else {
+          pushToast('🛢️ 1896 橡木桶密室已滑开，伯爵真影正守候在桶室前！', 'info', 2600);
+        }
+        return;
+      }
       s.playerHopTimer = 0.24;
       s.playerHopDuration = 0.24;
-      if (s.caskSlide > 0.92 && afterAction === 'none') {
-        s.caskSlide = 0;
-      }
       s.caskPulled = true;
       s.hollowCaskOpened = true;
       caskPulledRef.current = true;
@@ -959,8 +1053,9 @@ export function SnowstormManorGame({
         zoom: 1.68,
         durationSec: 2.7,
         shakeAmp: 3.2,
-        caption: '「嘎吱——轰隆！百年 1896 橡木酒桶横移滑开，烛火密室赫然现身！」',
+        caption: '「嘎吱——轰隆！1896 橡木酒桶横移滑开，雪松老爷的幽影赫然现身！」',
         accentHex: '#fbbf24',
+        shotKey: 'manor_cask',
       });
 
       if (caskRevealTimerRef.current !== null) {
@@ -989,7 +1084,7 @@ export function SnowstormManorGame({
         }, 2720);
       }
     },
-    [muted, startDawnFinale, startHotspotCutscene]
+    [muted, pushToast, startDawnFinale, startHotspotCutscene]
   );
 
   // ---- Advance Dialogue Beat ----
@@ -1028,6 +1123,8 @@ export function SnowstormManorGame({
     }
 
     if (cutsceneOrigin === 'radio_leadin') {
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      resetHorrorChase(liveRef.current.chase, false);
       setStageMode('explore');
       setActiveHotspot(null);
       setActiveMinigame('manor_radio_tuner');
@@ -1035,6 +1132,8 @@ export function SnowstormManorGame({
     }
 
     if (cutsceneOrigin === 'clock_leadin') {
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      resetHorrorChase(liveRef.current.chase, false);
       setStageMode('explore');
       setActiveHotspot(null);
       setActiveMinigame('manor_clock_deduction');
@@ -1257,7 +1356,11 @@ export function SnowstormManorGame({
       const s = liveRef.current;
       const room = MANOR_ROOMS[s.roomId];
 
-      // 1. Player movement & hop arc
+      // 1. Player movement & hop arc (panic sprint boost when fleeing a chase!)
+      const chaseActive =
+        s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
+      const moveSpeed = chaseActive ? 215 : 176;
+      const walkSpeed = chaseActive ? 225 : 192;
       let moveDir = 0;
       if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
         if (s.keyLeft) moveDir -= 1;
@@ -1265,9 +1368,19 @@ export function SnowstormManorGame({
       }
 
       if (moveDir !== 0) {
-        s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * 176 * dt));
+        s.playerX = Math.max(58, Math.min(582, s.playerX + moveDir * moveSpeed * dt));
         s.playerFacing = moveDir < 0 ? 'left' : 'right';
         s.playerWalking = true;
+        // Auto-escape through left/right doorway if player sprints all the way into the door while chased!
+        if (chaseActive) {
+          for (const ex of room.exits) {
+            const doorX = ex.side === 'left' ? 68 : 572;
+            if (Math.abs(s.playerX - doorX) <= 14) {
+              enterRoom(ex.targetRoom, { fromSide: ex.side });
+              break;
+            }
+          }
+        }
       } else if (s.walkTargetX !== null && !modalOpenRef.current) {
         const diff = s.walkTargetX - s.playerX;
         if (Math.abs(diff) <= 6) {
@@ -1300,7 +1413,7 @@ export function SnowstormManorGame({
             }
           }
         } else {
-          const step = Math.sign(diff) * Math.min(Math.abs(diff), 192 * dt);
+          const step = Math.sign(diff) * Math.min(Math.abs(diff), walkSpeed * dt);
           s.playerX = Math.max(58, Math.min(582, s.playerX + step));
           s.playerFacing = diff < 0 ? 'left' : 'right';
           s.playerWalking = true;
@@ -1359,11 +1472,30 @@ export function SnowstormManorGame({
         setNearbyHotspotId(closestId);
       }
 
-      // 4. Dawn finale sunlight progression + Cinematic Camera & Physical Mechanism Animations
+      // 4. Dawn finale sunlight progression + Smooth Progressive Horror Ramp + Cinematic Camera & Mechanisms
       if (s.dawnAnimating) {
         s.dawnProgress = Math.min(1, s.dawnProgress + dt * 0.22);
       }
+      const targetHorror = computeHorrorIntensity(
+        sessionCluesRef.current,
+        completedMinigamesRef.current
+      );
+      s.horrorIntensity += (targetHorror - s.horrorIntensity) * Math.min(1, dt * 1.6);
+      if (Math.abs(targetHorror - s.horrorIntensity) < 0.002) {
+        s.horrorIntensity = targetHorror;
+      }
       stepCinematicCamera(s.cinematicCam, dt);
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
+        const chaseRes = stepHorrorChase(s.chase, dt, s.playerX, 246, s.roomId);
+        if (chaseRes === 'caught') {
+          cancelCinematicShot(s.cinematicCam);
+          s.walkTargetX = null;
+          s.keyLeft = false;
+          s.keyRight = false;
+          s.playerWalking = false;
+          setActiveDeathId('manor_fireplace_stalker');
+        }
+      }
       s.bookshelfSlide = approachMechanismProgress(s.bookshelfSlide, s.bookshelfPulled, dt, 0.48);
       s.cellarHatchOpen = approachMechanismProgress(
         s.cellarHatchOpen,
@@ -1444,9 +1576,11 @@ export function SnowstormManorGame({
             caskSlide: s.caskSlide,
             radioFixed: radioDoneRef.current,
             clockFixed: clockDoneRef.current,
+            horrorIntensity: s.horrorIntensity,
           };
 
           renderSnowstormManorRoom(ctx, renderState);
+          renderHorrorChaseOverlay(ctx, MANOR_W, MANOR_H, tSec, s.chase, s.playerX, 246);
           ctx.restore();
         }
       }
@@ -1481,6 +1615,159 @@ export function SnowstormManorGame({
     };
   };
 
+  // ---- Unified Priority + Euclidean Distance Canvas Target Resolver ----
+  // Ensures unsolved mechanisms & active mini-game triggers ALWAYS take priority over
+  // already-examined props, NPCs, or exits, breaking ties by closest Euclidean distance!
+  type CanvasHitTarget =
+    | { kind: 'mech_cellar_hatch'; rect: { x: number; y: number; w: number; h: number } }
+    | {
+        kind: 'mech_study_lever';
+        pulled: boolean;
+        rect: { x: number; y: number; w: number; h: number };
+      }
+    | {
+        kind: 'mech_cask_spigot';
+        pulled: boolean;
+        rect: { x: number; y: number; w: number; h: number };
+      }
+    | { kind: 'trap_poison_wine'; rect: { x: number; y: number; w: number; h: number } }
+    | { kind: 'trap_chimney_blade'; rect: { x: number; y: number; w: number; h: number } }
+    | { kind: 'haunt_fireplace'; rect: { x: number; y: number; w: number; h: number } }
+    | {
+        kind: 'exit';
+        exit: ManorRoomDef['exits'][number];
+        rect: { x: number; y: number; w: number; h: number };
+      }
+    | {
+        kind: 'hotspot';
+        hotspot: ManorHotspotDef;
+        rect: { x: number; y: number; w: number; h: number };
+      };
+
+  const resolveCanvasTarget = (pt: { x: number; y: number }): CanvasHitTarget | null => {
+    const s = liveRef.current;
+    const room = MANOR_ROOMS[s.roomId];
+    const visibleActors = s.actors.filter((a) => a.visible);
+    const mechs = getManorMechanismRects(s.roomId, {
+      cellarUnlocked: cellarUnlockedRef.current,
+      caskSlide: s.caskSlide,
+    });
+
+    const candidates: Array<{ priority: number; dist: number; target: CanvasHitTarget }> = [];
+    const pushCandidate = (
+      priority: number,
+      rect: { x: number; y: number; w: number; h: number },
+      pad: number,
+      target: CanvasHitTarget
+    ) => {
+      if (!hitTestManorRect(pt, rect, pad)) return;
+      const cx = rect.x + rect.w / 2;
+      const cy = rect.y + rect.h / 2;
+      candidates.push({
+        priority,
+        dist: Math.hypot(pt.x - cx, pt.y - cy),
+        target,
+      });
+    };
+
+    // 1. One-shot mechanisms (unsolved = Tier 100; already pulled = Tier 30 calm status hint)
+    if (mechs.cellarHatch) {
+      pushCandidate(100, mechs.cellarHatch, 7, {
+        kind: 'mech_cellar_hatch',
+        rect: mechs.cellarHatch,
+      });
+    }
+    if (mechs.studyLever) {
+      const pulled = s.bookshelfPulled || bookshelfPulledRef.current || s.bookshelfSlide >= 0.92;
+      pushCandidate(pulled ? 30 : 100, mechs.studyLever, 7, {
+        kind: 'mech_study_lever',
+        pulled,
+        rect: mechs.studyLever,
+      });
+    }
+    if (mechs.caskSpigot) {
+      const pulled = s.caskPulled || caskPulledRef.current || s.caskSlide >= 0.92;
+      pushCandidate(pulled ? 30 : 100, mechs.caskSpigot, 7, {
+        kind: 'mech_cask_spigot',
+        pulled,
+        rect: mechs.caskSpigot,
+      });
+    }
+
+    // 2. Active taboo traps (Tier 75)
+    if (s.roomId === 'dining') {
+      pushCandidate(75, DINING_POISON_WINE_RECT, 7, {
+        kind: 'trap_poison_wine',
+        rect: DINING_POISON_WINE_RECT,
+      });
+    }
+    if (s.roomId === 'study' && !s.bookshelfPulled) {
+      pushCandidate(75, STUDY_FIREBOX_RECT, 4, {
+        kind: 'trap_chimney_blade',
+        rect: STUDY_FIREBOX_RECT,
+      });
+    }
+    // Classic pixel-horror room stalker: poking the hall fireplace hearth after Act 1 clue awakens the blood-eyed stalker!
+    if (
+      s.roomId === 'hall' &&
+      sessionCluesRef.current.includes('clue_hearth_ashes') &&
+      s.chase.phase === 'idle'
+    ) {
+      pushCandidate(92, HALL_FIREPLACE_HAUNT_RECT, 6, {
+        kind: 'haunt_fireplace',
+        rect: HALL_FIREPLACE_HAUNT_RECT,
+      });
+    }
+
+    // 3. Hotspots: Unsolved mini-game triggers (Tier 100) > unexamined clues (85) > unexamined suspects (80) > examined (40)
+    for (const h of room.hotspots) {
+      const fitted = getManorHotspotRect(
+        h.id,
+        h.kind,
+        { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
+        visibleActors,
+        s.caskSlide
+      );
+      const isActiveMinigame =
+        Boolean(h.minigameId) && !completedMinigamesRef.current.includes(h.minigameId!);
+      const isUnexaminedClue = Boolean(h.clueId) && !sessionCluesRef.current.includes(h.clueId!);
+      const isUnexaminedSuspect =
+        Boolean(h.testimonyId) && !sessionTestimoniesRef.current.includes(h.testimonyId!);
+      const prio = isActiveMinigame
+        ? 100
+        : isUnexaminedClue
+          ? 85
+          : isUnexaminedSuspect
+            ? 80
+            : 40;
+
+      pushCandidate(prio, fitted, 7, { kind: 'hotspot', hotspot: h, rect: fitted });
+      if (s.roomId === 'study' && s.bookshelfPulled && h.id === 'hs_study_draft') {
+        pushCandidate(prio, STUDY_FIREBOX_RECT, 7, {
+          kind: 'hotspot',
+          hotspot: h,
+          rect: STUDY_FIREBOX_RECT,
+        });
+      }
+    }
+
+    // 4. Room doorway exits (Tier 200 during active chase so fleeing is 1-click instant; Tier 60 otherwise)
+    const exitPrio =
+      s.chase.phase === 'emerging' || s.chase.phase === 'chasing' ? 200 : 60;
+    for (const ex of room.exits) {
+      const doorRect = getManorDoorRect(ex.side);
+      pushCandidate(exitPrio, doorRect, s.chase.phase === 'idle' ? 7 : 18, {
+        kind: 'exit',
+        exit: ex,
+        rect: doorRect,
+      });
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => (b.priority !== a.priority ? b.priority - a.priority : a.dist - b.dist));
+    return candidates[0].target;
+  };
+
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const s = liveRef.current;
     if (modalOpenRef.current || stageModeRef.current !== 'explore' || s.cinematicCam.active) {
@@ -1489,56 +1776,34 @@ export function SnowstormManorGame({
     }
     const pt = getCanvasCoords(e);
     if (!pt) return;
-    const room = MANOR_ROOMS[s.roomId];
-    const visibleActors = s.actors.filter((a) => a.visible);
-    const mechs = getManorMechanismRects(s.roomId, {
-      cellarUnlocked: cellarUnlockedRef.current,
-      caskSlide: s.caskSlide,
-    });
-
-    if (mechs.cellarHatch && hitTestManorRect(pt, mechs.cellarHatch, 7)) {
-      s.hoveredHotspotId = '__mech_cellar_hatch__';
+    const target = resolveCanvasTarget(pt);
+    if (!target) {
+      s.hoveredHotspotId = null;
       return;
     }
-    if (mechs.studyLever && hitTestManorRect(pt, mechs.studyLever, 7)) {
-      s.hoveredHotspotId = '__mech_study_lever__';
-      return;
+    switch (target.kind) {
+      case 'mech_cellar_hatch':
+        s.hoveredHotspotId = '__mech_cellar_hatch__';
+        break;
+      case 'mech_study_lever':
+        s.hoveredHotspotId = target.pulled ? null : '__mech_study_lever__';
+        break;
+      case 'mech_cask_spigot':
+        s.hoveredHotspotId = target.pulled ? null : '__mech_cask_spigot__';
+        break;
+      case 'trap_poison_wine':
+        s.hoveredHotspotId = '__trap_poison_wine__';
+        break;
+      case 'trap_chimney_blade':
+        s.hoveredHotspotId = '__trap_chimney_blade__';
+        break;
+      case 'hotspot':
+        s.hoveredHotspotId = target.hotspot.id;
+        break;
+      default:
+        s.hoveredHotspotId = null;
+        break;
     }
-    if (mechs.caskSpigot && !s.caskPulled && hitTestManorRect(pt, mechs.caskSpigot, 7)) {
-      s.hoveredHotspotId = '__mech_cask_spigot__';
-      return;
-    }
-
-    // Taboo Trap hover checks (Dining un-tested wine chalice / Study un-disarmed chimney opening)
-    if (s.roomId === 'dining' && hitTestManorRect(pt, DINING_POISON_WINE_RECT, 7)) {
-      s.hoveredHotspotId = '__trap_poison_wine__';
-      return;
-    }
-    if (s.roomId === 'study' && !s.bookshelfPulled && hitTestManorRect(pt, STUDY_FIREBOX_RECT, 4)) {
-      s.hoveredHotspotId = '__trap_chimney_blade__';
-      return;
-    }
-
-    // Check foreground suspects first, then props using exact 2D sprite-fitted hitboxes (+7px pad)
-    const orderedHotspots = [
-      ...room.hotspots.filter((h) => h.kind === 'suspect'),
-      ...room.hotspots.filter((h) => h.kind !== 'suspect'),
-    ];
-    const hit = orderedHotspots.find((h) => {
-      const fitted = getManorHotspotRect(
-        h.id,
-        h.kind,
-        { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
-        visibleActors,
-        s.caskSlide
-      );
-      if (hitTestManorRect(pt, fitted, 7)) return true;
-      if (s.roomId === 'study' && s.bookshelfPulled && h.id === 'hs_study_draft') {
-        return hitTestManorRect(pt, STUDY_FIREBOX_RECT, 7);
-      }
-      return false;
-    });
-    s.hoveredHotspotId = hit ? hit.id : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1553,136 +1818,132 @@ export function SnowstormManorGame({
     if (!pt) return;
     const s = liveRef.current;
     if (s.cinematicCam.active) return;
-    const room = MANOR_ROOMS[s.roomId];
-    const visibleActors = s.actors.filter((a) => a.visible);
-    const mechs = getManorMechanismRects(s.roomId, {
-      cellarUnlocked: cellarUnlockedRef.current,
-      caskSlide: s.caskSlide,
-    });
 
-    // 1. Clicking secret cellar hatch in Hall once unlocked (exact 2D sprite rect + 7px pad)
-    if (mechs.cellarHatch && hitTestManorRect(pt, mechs.cellarHatch, 7)) {
-      const targetX = Math.round(mechs.cellarHatch.x + mechs.cellarHatch.w / 2);
-      if (Math.abs(s.playerX - targetX) <= 78) {
-        enterRoom('cellar');
-      } else {
-        s.walkTargetX = Math.max(58, Math.min(582, targetX));
-        s.pendingExitRoom = 'cellar';
-        s.pendingExitFromSide = null;
+    const target = resolveCanvasTarget(pt);
+    if (target) {
+      if (target.kind === 'mech_cellar_hatch') {
+        const targetX = Math.round(target.rect.x + target.rect.w / 2);
+        if (Math.abs(s.playerX - targetX) <= 78) {
+          enterRoom('cellar');
+        } else {
+          s.walkTargetX = Math.max(58, Math.min(582, targetX));
+          s.pendingExitRoom = 'cellar';
+          s.pendingExitFromSide = null;
+          s.pendingHotspotId = null;
+          s.pendingMechanism = null;
+        }
+        return;
+      }
+
+      if (target.kind === 'mech_study_lever') {
+        if (target.pulled) {
+          pushToast('🕯️ 铜狮烛台机关已扳动，红木书架暗道正敞开着。', 'info', 2400);
+          return;
+        }
+        const targetX = Math.round(target.rect.x + target.rect.w / 2);
+        if (Math.abs(s.playerX - targetX) <= 84) {
+          triggerBookshelfMechanism();
+        } else {
+          s.walkTargetX = Math.max(58, Math.min(582, targetX));
+          s.pendingMechanism = 'bookshelf';
+          s.pendingHotspotId = null;
+          s.pendingExitRoom = null;
+          s.pendingExitFromSide = null;
+        }
+        return;
+      }
+
+      if (target.kind === 'mech_cask_spigot') {
+        if (target.pulled) {
+          pushToast('🛢️ 1896 橡木桶铜栓已拉开，酒桶密室已敞开。', 'info', 2400);
+          return;
+        }
+        const targetX = Math.round(target.rect.x + target.rect.w / 2);
+        if (Math.abs(s.playerX - targetX) <= 84) {
+          triggerCaskMechanism('hotspot');
+        } else {
+          s.walkTargetX = Math.max(58, Math.min(582, targetX));
+          s.pendingMechanism = 'cask';
+          s.pendingHotspotId = null;
+          s.pendingExitRoom = null;
+          s.pendingExitFromSide = null;
+        }
+        return;
+      }
+
+      if (target.kind === 'trap_poison_wine') {
+        const targetX = Math.round(target.rect.x + target.rect.w / 2);
+        if (Math.abs(s.playerX - targetX) <= 92) {
+          openPoisonWinePrompt();
+        } else {
+          s.walkTargetX = Math.max(58, Math.min(582, targetX));
+          s.pendingMechanism = 'poison_wine';
+          s.pendingHotspotId = null;
+          s.pendingExitRoom = null;
+          s.pendingExitFromSide = null;
+        }
+        return;
+      }
+
+      if (target.kind === 'trap_chimney_blade') {
+        triggerChimneyBladeTrap();
+        return;
+      }
+
+      if (target.kind === 'haunt_fireplace') {
+        // Ensure player isn't standing directly on top of the fireplace spawn point
+        if (Math.abs(s.playerX - 320) < 62) {
+          s.playerX = s.playerX < 320 ? 236 : 404;
+        }
+        s.walkTargetX = null;
         s.pendingHotspotId = null;
+        s.pendingExitRoom = null;
         s.pendingMechanism = null;
+        spawnHorrorChaser(s.chase, {
+          kind: 'fireplace_wraith',
+          roomId: 'hall',
+          originX: 320,
+          originY: 228,
+          playerX: s.playerX,
+          speed: 102,
+          bannerText: '🩸 血眼诡异从壁炉爬出！快逃向左右房门离开当前场景！',
+        });
+        pushToast('🩸 壁炉火焰骤灭！一个眼睛流血的诡异正嘶吼着向你扑来——快逃出房间！', 'info', 3400);
+        return;
       }
-      return;
-    }
 
-    // 1B. Clicking the Brass Lion-Head Candle Sconce Lever in Study (exact 2D sprite rect + 7px pad)
-    if (mechs.studyLever && hitTestManorRect(pt, mechs.studyLever, 7)) {
-      const targetX = Math.round(mechs.studyLever.x + mechs.studyLever.w / 2);
-      if (Math.abs(s.playerX - targetX) <= 84) {
-        triggerBookshelfMechanism();
-      } else {
-        s.walkTargetX = Math.max(58, Math.min(582, targetX));
-        s.pendingMechanism = 'bookshelf';
-        s.pendingHotspotId = null;
-        s.pendingExitRoom = null;
-        s.pendingExitFromSide = null;
-      }
-      return;
-    }
-
-    // 1C. Clicking the 1896 Oak Cask Brass Spigot Lever in Cellar (exact 2D sprite rect + 7px pad)
-    if (mechs.caskSpigot && !s.caskPulled && hitTestManorRect(pt, mechs.caskSpigot, 7)) {
-      const targetX = Math.round(mechs.caskSpigot.x + mechs.caskSpigot.w / 2);
-      if (Math.abs(s.playerX - targetX) <= 84) {
-        triggerCaskMechanism('hotspot');
-      } else {
-        s.walkTargetX = Math.max(58, Math.min(582, targetX));
-        s.pendingMechanism = 'cask';
-        s.pendingHotspotId = null;
-        s.pendingExitRoom = null;
-        s.pendingExitFromSide = null;
-      }
-      return;
-    }
-
-    // 1D. TABOO TRAP #1: Clicking the gleaming un-tested blackberry wine chalice on right end of Dining table!
-    if (s.roomId === 'dining' && hitTestManorRect(pt, DINING_POISON_WINE_RECT, 7)) {
-      const targetX = Math.round(DINING_POISON_WINE_RECT.x + DINING_POISON_WINE_RECT.w / 2);
-      if (Math.abs(s.playerX - targetX) <= 92) {
-        openPoisonWinePrompt();
-      } else {
-        s.walkTargetX = Math.max(58, Math.min(582, targetX));
-        s.pendingMechanism = 'poison_wine';
-        s.pendingHotspotId = null;
-        s.pendingExitRoom = null;
-        s.pendingExitFromSide = null;
-      }
-      return;
-    }
-
-    // 1E. TABOO TRAP #2: Clicking directly inside the dark un-disarmed Study fireplace chimney BEFORE pulling lion lever!
-    if (s.roomId === 'study' && !s.bookshelfPulled && hitTestManorRect(pt, STUDY_FIREBOX_RECT, 4)) {
-      triggerChimneyBladeTrap();
-      return;
-    }
-
-    // 2. Clicking left or right room transition doorway (exact 2D doorway rect + 7px pad)
-    for (const ex of room.exits) {
-      if (hitTestManorRect(pt, getManorDoorRect(ex.side), 7)) {
-        const doorX = ex.side === 'left' ? 68 : 572;
+      if (target.kind === 'exit') {
+        const doorX = target.exit.side === 'left' ? 68 : 572;
         if (Math.abs(s.playerX - doorX) <= 74) {
-          enterRoom(ex.targetRoom, { fromSide: ex.side });
+          enterRoom(target.exit.targetRoom, { fromSide: target.exit.side });
         } else {
           s.walkTargetX = doorX;
-          s.pendingExitRoom = ex.targetRoom;
-          s.pendingExitFromSide = ex.side;
+          s.pendingExitRoom = target.exit.targetRoom;
+          s.pendingExitFromSide = target.exit.side;
           s.pendingHotspotId = null;
+          s.pendingMechanism = null;
+        }
+        return;
+      }
+
+      if (target.kind === 'hotspot') {
+        const targetX = Math.max(
+          66,
+          Math.min(574, Math.round(target.rect.x + target.rect.w / 2))
+        );
+        if (Math.abs(s.playerX - targetX) <= 78) {
+          startHotspotCutscene(target.hotspot);
+        } else {
+          s.walkTargetX = targetX;
+          s.pendingHotspotId = target.hotspot.id;
+          s.pendingExitRoom = null;
           s.pendingMechanism = null;
         }
         return;
       }
     }
 
-    // 3. Clicking a clue or suspect hotspot (exact 2D sprite-fitted rect + 7px pad; suspects prioritized)
-    const orderedHotspots = [
-      ...room.hotspots.filter((h) => h.kind === 'suspect'),
-      ...room.hotspots.filter((h) => h.kind !== 'suspect'),
-    ];
-    const hit = orderedHotspots.find((h) => {
-      const fitted = getManorHotspotRect(
-        h.id,
-        h.kind,
-        { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
-        visibleActors,
-        s.caskSlide
-      );
-      if (hitTestManorRect(pt, fitted, 7)) return true;
-      if (s.roomId === 'study' && s.bookshelfPulled && h.id === 'hs_study_draft') {
-        return hitTestManorRect(pt, STUDY_FIREBOX_RECT, 7);
-      }
-      return false;
-    });
-    if (hit) {
-      const fitted = getManorHotspotRect(
-        hit.id,
-        hit.kind,
-        { x: hit.x - hit.w / 2, y: hit.y - hit.h / 2, w: hit.w, h: hit.h },
-        visibleActors,
-        s.caskSlide
-      );
-      const targetX = Math.max(66, Math.min(574, Math.round(fitted.x + fitted.w / 2)));
-      if (Math.abs(s.playerX - targetX) <= 78) {
-        startHotspotCutscene(hit);
-      } else {
-        s.walkTargetX = targetX;
-        s.pendingHotspotId = hit.id;
-        s.pendingExitRoom = null;
-        s.pendingMechanism = null;
-      }
-      return;
-    }
-
-    // 4. Clicking empty floor/wall simply walks the player there — never triggers a clue or lever!
+    // Clicking empty floor/wall simply walks the player there — never triggers a clue or lever!
     s.walkTargetX = Math.max(58, Math.min(582, pt.x));
     s.pendingHotspotId = null;
     s.pendingExitRoom = null;
@@ -2192,6 +2453,8 @@ export function SnowstormManorGame({
             type="button"
             onClick={() => {
               clearTimers();
+              cancelCinematicShot(liveRef.current.cinematicCam);
+      resetHorrorChase(liveRef.current.chase, false);
               setActiveMinigame(null);
               setPhase('lobby');
             }}
@@ -2452,18 +2715,14 @@ export function SnowstormManorGame({
 
             {/* Right: Contextual Investigate / Scene Mechanism (when hints ON) / Next Act Room Jump / Finale */}
             <div className="flex shrink-0 items-center gap-1.5">
-              {showHints && roomId === 'study' && (
+              {showHints && roomId === 'study' && !bookshelfPulled && (
                 <button
                   type="button"
                   onClick={triggerBookshelfMechanism}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition hover:brightness-105 ${
-                    bookshelfPulled
-                      ? 'border-sky-400/70 bg-sky-950/90 text-sky-100'
-                      : 'border-sky-300 bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 text-slate-950'
-                  }`}
+                  className="inline-flex items-center gap-1 rounded-lg border-2 border-sky-300 bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-md transition hover:brightness-105"
                 >
                   <span>🕯️</span>
-                  <span>{bookshelfPulled ? '重观铜狮书架暗道' : '扳动铜狮烛台机关'}</span>
+                  <span>扳动铜狮烛台机关</span>
                 </button>
               )}
 
@@ -2554,6 +2813,8 @@ export function SnowstormManorGame({
               <button
                 type="button"
                 onClick={() => {
+                  cancelCinematicShot(liveRef.current.cinematicCam);
+      resetHorrorChase(liveRef.current.chase, false);
                   setShowWineTrapPrompt(false);
                   if (!muted) horrorAudio.playGlassChime();
                   setActiveDeathId('manor_poison_wine');
@@ -2580,6 +2841,12 @@ export function SnowstormManorGame({
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
         onRetry={() => {
+          const wasChaseDeath = activeDeathId === 'manor_fireplace_stalker';
+          resetHorrorChase(liveRef.current.chase, false);
+          if (wasChaseDeath) {
+            liveRef.current.playerX = 148;
+            liveRef.current.walkTargetX = null;
+          }
           setActiveDeathId(null);
           setSavedManorDeaths(
             loadHorrorDeaths().filter((id) => MANOR_DEATH_IDS.includes(id))

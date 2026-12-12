@@ -634,9 +634,9 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
   const spokeAngles = [0, 45, 90, 135, 180, 225, 270, 315];
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-2 [@media(min-height:520px)]:gap-3">
       {/* Stage pills */}
-      <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
         {HELM_STAGES.map((st, idx) => {
           const done = idx < stageIdx;
           const active = idx === stageIdx;
@@ -680,12 +680,12 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
         </div>
       </div>
 
-      {/* Interactive 240x240 Ship Helm SVG */}
+      {/* Interactive Responsive Ship Helm SVG (fits above fold even on 390px-tall phone landscape!) */}
       <div className="relative select-none">
         <svg
           ref={svgRef}
           viewBox="0 0 260 260"
-          className="w-[240px] h-[240px] sm:w-[252px] sm:h-[252px] touch-none cursor-grab active:cursor-grabbing"
+          className="w-[min(248px,38vh)] h-[min(248px,38vh)] min-w-[144px] min-h-[144px] touch-none cursor-grab active:cursor-grabbing"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -5432,13 +5432,13 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/82 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/82 backdrop-blur-sm p-2 [@media(min-height:520px)]:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={meta.title}
     >
       <div
-        className={`relative w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl border-2 ${meta.accentBorder} bg-gradient-to-b ${meta.accentGlow} text-slate-100 shadow-2xl`}
+        className={`relative w-full max-w-xl max-h-[95vh] overflow-y-auto rounded-2xl border-2 ${meta.accentBorder} bg-gradient-to-b ${meta.accentGlow} text-slate-100 shadow-2xl`}
       >
         {/* Decorative Brass Corner Rivets */}
         <span className="pointer-events-none absolute top-2.5 left-2.5 w-2 h-2 rounded-full bg-amber-400/50" />
@@ -5447,19 +5447,19 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
         <span className="pointer-events-none absolute bottom-2.5 right-2.5 w-2 h-2 rounded-full bg-amber-400/50" />
 
         {/* Header */}
-        <div className="px-5 pt-4 pb-3 border-b border-amber-500/20 flex items-start justify-between gap-3">
+        <div className="px-4 py-2 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:pt-4 [@media(min-height:520px)]:pb-3 border-b border-amber-500/20 flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${meta.accentBadge}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] [@media(min-height:520px)]:text-[11px] font-medium border ${meta.accentBadge}`}>
                 {meta.chapterTag}
               </span>
-              <span className="text-[11px] text-amber-300/75 flex items-center gap-1">
+              <span className="text-[10px] [@media(min-height:520px)]:text-[11px] text-amber-300/75 flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
                 实感互动机关
               </span>
             </div>
-            <h3 className="text-base sm:text-lg font-bold text-amber-50 mt-1 tracking-wide">{meta.title}</h3>
-            <p className="text-xs text-slate-300/85 mt-0.5 leading-relaxed">{meta.subtitle}</p>
+            <h3 className="text-sm [@media(min-height:520px)]:text-lg font-bold text-amber-50 mt-0.5 [@media(min-height:520px)]:mt-1 tracking-wide">{meta.title}</h3>
+            <p className="text-[11px] [@media(min-height:520px)]:text-xs text-slate-300/85 mt-0.5 leading-snug [@media(min-height:520px)]:leading-relaxed">{meta.subtitle}</p>
           </div>
           <button
             type="button"
@@ -5468,17 +5468,17 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
               onClose();
             }}
             aria-label="关闭机关"
-            className="shrink-0 w-8 h-8 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-amber-500/30 text-amber-200 flex items-center justify-center transition-colors"
+            className="shrink-0 w-7 h-7 [@media(min-height:520px)]:w-8 [@media(min-height:520px)]:h-8 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-amber-500/30 text-amber-200 flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Interactive Stage Body */}
-        <div className="px-4 sm:px-6 py-4">{renderGame()}</div>
+        <div className="px-3 py-2 [@media(min-height:520px)]:px-6 [@media(min-height:520px)]:py-4">{renderGame()}</div>
 
         {/* Footer with gentle tip & delayed accessibility assist */}
-        <div className="px-5 py-2.5 border-t border-amber-500/15 bg-black/25 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="px-4 py-1.5 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:py-2.5 border-t border-amber-500/15 bg-black/25 flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <button
             type="button"
             onClick={() => setShowTip((v) => !v)}

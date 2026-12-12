@@ -51,15 +51,37 @@ jobs:
       - name: Compile signed-debug Android APK
         working-directory: client/android
         env:
-          GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m'
+          GRADLE_OPTS: '-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC'
         run: |
+          set -o pipefail
           chmod +x gradlew
+          df -h
           if grep -q '^org\.gradle\.jvmargs=' gradle.properties 2>/dev/null; then
-            sed -i 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m/' gradle.properties
+            sed -i 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC/' gradle.properties
           else
-            echo 'org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m' >> gradle.properties
+            echo 'org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC' >> gradle.properties
           fi
-          ./gradlew assembleDebug --no-daemon || (echo "Retrying Gradle build after transient network/daemon hiccup..." && sleep 5 && ./gradlew assembleDebug --no-daemon)
+          echo 'org.gradle.workers.max=2' >> gradle.properties
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log || (echo "Retrying Gradle build once..." && sleep 5 && ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log)
+
+      - name: Upload Gradle failure diagnostic log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-failure-log
+          path: /tmp/gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Print Gradle failure tail to Job Summary
+        if: failure()
+        run: |
+          if [ -f /tmp/gradle-build.log ]; then
+            echo "## Gradle Failure Tail" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Export APK and report exact size
         id: export-apk

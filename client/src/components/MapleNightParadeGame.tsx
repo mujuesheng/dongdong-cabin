@@ -62,11 +62,20 @@ import {
 } from '../lib/mapleParadeRenderer';
 import {
   approachMechanismProgress,
+  cancelCinematicShot,
   createCinematicCameraState,
   stepCinematicCamera,
   triggerCinematicShot,
   type CinematicCameraState,
 } from '../lib/cinematicCamera';
+import {
+  createOtherworldState,
+  renderOtherworldOverlay,
+  resetOtherworldState,
+  stepOtherworldState,
+  triggerOtherworldShift,
+  type OtherworldState,
+} from '../lib/otherworldShiftEngine';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import {
   MysteryMinigameModal,
@@ -123,6 +132,7 @@ interface LiveMapleState {
   paradeAnimating: boolean;
   mainLanternLit: boolean;
   cinematicCam: CinematicCameraState;
+  otherworld: OtherworldState;
   foxStatueTurned: number;
   moonStepsRise: number;
   lanternBloom: number;
@@ -167,7 +177,8 @@ function createSceneLiveState(
   altarUnlocked = false,
   foxStatueActive = false,
   scrollExamined = false,
-  wagasaExamined = false
+  wagasaExamined = false,
+  existingOtherworld?: OtherworldState
 ): LiveMapleState {
   return {
     sceneId: scene.id,
@@ -191,6 +202,7 @@ function createSceneLiveState(
     paradeAnimating: false,
     mainLanternLit,
     cinematicCam: createCinematicCameraState(),
+    otherworld: existingOtherworld ?? createOtherworldState('maple'),
     foxStatueTurned: foxStatueActive ? 1 : 0,
     moonStepsRise: altarUnlocked ? 1 : 0,
     lanternBloom: mainLanternLit ? 1 : 0,
@@ -262,6 +274,11 @@ export function MapleNightParadeGame({
   );
   const [altarUnlockPlayed, setAltarUnlockPlayed] = useState(false);
   const [foxStatueActive, setFoxStatueActive] = useState(false);
+  // Real-time Normal <-> Bloody Maple Otherworld toggle state (revealed once triggered)
+  const [otherworldUnlocked, setOtherworldUnlocked] = useState(false);
+  const [inOtherworld, setInOtherworld] = useState(false);
+  const otherworldUnlockedRef = useRef(false);
+  otherworldUnlockedRef.current = otherworldUnlocked;
   // Default-hidden hint boxes so players explore the 1280×720 pixel art with their eyes!
   const [showHints, setShowHints] = useState(false);
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
@@ -354,12 +371,12 @@ export function MapleNightParadeGame({
 
   const goldenObjectiveText = useMemo(() => {
     if (finaleUnlocked) {
-      return '🌕 狐火归途符已成！百灯破界照亮百年回信，共赏「第 5/5 幕 · 百灯破界重逢」终幕！';
+      return '🌕 狐火归途符已成！九十九盏镇魂锚灯归位、失落本影归身，共赏「第 5/5 幕 · 影归破晓百灯明」终幕！';
     }
     if (altarUnlocked) {
       return sceneId === 'moonlit_altar'
-        ? '🖌️ 终幕决胜：点击中央「归途主灯 · 朱砂绘符」，一笔绘成狐火归途符破除子夜结界！'
-        : '🌕 百年真相已破！前往「五境 · 山顶月见祭坛」支援九尾长老九曜，亲笔重绘归途符！';
+        ? '🖌️ 终幕决胜：在逢魔血枫里世界点击「归途主灯 · 朱砂绘符」，一笔重锚九十九灯、召回失落本影！'
+        : '🩸 逢魔血枫里世界已降临！速往「五境 · 山顶月见祭坛」支援九曜长老，亲笔重绘镇魂归途符！';
     }
     if (sessionRules.includes('red_umbrella_rule')) {
       return sceneId === 'bamboo_fox_shrine'
@@ -543,6 +560,66 @@ export function MapleNightParadeGame({
     [playCueSfx]
   );
 
+  const activateMapleOtherworld = useCallback(
+    (epicenterX = 320, epicenterY = 180) => {
+      const s = liveRef.current;
+      const shifted = triggerOtherworldShift(s.otherworld, {
+        toOtherworld: true,
+        variant: 'maple',
+        epicenterX,
+        epicenterY,
+        bannerTitle: '【里世界降临 · 逢魔血枫夜】',
+        bannerSub: '神龛铜铃震碎现世，咒符悬空飘荡，血月映出百鬼真身！',
+        silent: muted,
+      });
+      if (shifted || s.otherworld.active) {
+        setOtherworldUnlocked(true);
+        otherworldUnlockedRef.current = true;
+        setInOtherworld(true);
+      }
+    },
+    [muted]
+  );
+
+  const resolveMapleOtherworldDawn = useCallback(
+    (epicenterX = 320, epicenterY = 162) => {
+      const s = liveRef.current;
+      if (!s.otherworld.active && s.otherworld.targetLevel === 0) return;
+      triggerOtherworldShift(s.otherworld, {
+        toOtherworld: false,
+        variant: 'maple',
+        epicenterX,
+        epicenterY,
+        bannerTitle: '【表世界回归 · 破晓赤枫晴】',
+        bannerSub: '血月裂解消散，九十九盏镇魂锚灯归位，赤枫古镇迎来破晓晨光！',
+        silent: muted,
+      });
+      setInOtherworld(false);
+    },
+    [muted]
+  );
+
+  const handleToggleOtherworldView = useCallback(() => {
+    const s = liveRef.current;
+    const nextToOtherworld = !s.otherworld.active;
+    const shifted = triggerOtherworldShift(s.otherworld, {
+      toOtherworld: nextToOtherworld,
+      variant: 'maple',
+      epicenterX: 320,
+      epicenterY: 180,
+      bannerTitle: nextToOtherworld
+        ? '【里世界降临 · 逢魔血枫夜】'
+        : '【表世界回归 · 现世灯影明】',
+      bannerSub: nextToOtherworld
+        ? '神龛铜铃震碎现世，咒符悬空飘荡，血月映出百鬼真身！'
+        : '血雾与悬空咒符缓缓散去，赤枫山道重归静谧夜色。',
+      silent: muted,
+    });
+    if (shifted) {
+      setInOtherworld(nextToOtherworld);
+    }
+  }, [muted]);
+
   // ---- Scene Transition ----
   const enterScene = useCallback(
     (
@@ -559,6 +636,8 @@ export function MapleNightParadeGame({
         return;
       }
 
+      cancelCinematicShot(liveRef.current.cinematicCam);
+
       let spawnX = target.defaultSpawnX;
       let facing: 'left' | 'right' = 'right';
       if (opts.fromSide === 'left') {
@@ -574,6 +653,7 @@ export function MapleNightParadeGame({
         scrollInspectedRef.current || sessionRulesRef.current.includes('lantern_count_rule');
       const wagasaDone =
         wagasaInspectedRef.current || sessionRulesRef.current.includes('red_umbrella_rule');
+      const preservedOtherworld = liveRef.current.otherworld;
       liveRef.current = createSceneLiveState(
         target,
         spawnX,
@@ -582,7 +662,8 @@ export function MapleNightParadeGame({
         altarUnlockedRef.current,
         foxStatueActiveRef.current,
         scrollDone,
-        wagasaDone
+        wagasaDone,
+        preservedOtherworld
       );
       setSceneId(nextSceneId);
       setNearbyHotspotId(null);
@@ -591,6 +672,16 @@ export function MapleNightParadeGame({
       setActiveBeats([]);
       applyBeatChoreography(null);
 
+      // Ensure resumed runs stepping onto the summit altar before finale still experience the Otherworld shift!
+      if (
+        nextSceneId === 'moonlit_altar' &&
+        altarUnlockedRef.current &&
+        !lit &&
+        !otherworldUnlockedRef.current
+      ) {
+        activateMapleOtherworld(320, 162);
+      }
+
       if (!opts.silent) {
         if (!muted) {
           horrorAudio.playWoodDoorCreak();
@@ -598,13 +689,19 @@ export function MapleNightParadeGame({
         pushToast(`🏮 步入 ${target.fullTitle}`, 'info', 2400);
       }
     },
-    [applyBeatChoreography, muted, pushToast]
+    [activateMapleOtherworld, applyBeatChoreography, muted, pushToast]
   );
 
   // ---- Start Story Exploration Run ----
   const startParadeJourney = useCallback(
     (resetSession: boolean) => {
       clearTimers();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      resetOtherworldState(liveRef.current.otherworld);
+      setOtherworldUnlocked(false);
+      otherworldUnlockedRef.current = false;
+      setInOtherworld(false);
+
       const loaded = loadMapleParadeSave();
       setSave(loaded);
 
@@ -637,6 +734,7 @@ export function MapleNightParadeGame({
         scrollInspectedRef.current,
         wagasaInspectedRef.current
       );
+      resetOtherworldState(liveRef.current.otherworld);
       setSceneId('torii_steps');
       setNearbyHotspotId(null);
       setActiveHotspot(null);
@@ -660,17 +758,22 @@ export function MapleNightParadeGame({
     [applyBeatChoreography, clearTimers, pushToast]
   );
 
-  // ---- Launch Act 5 Grand Moonlit Finale (13-Beat Climax & Century-Old Letter!) ----
+  // ---- Launch Act 5 Grand Moonlit Finale (13-Beat Climax & Shadow Reclaim!) ----
   const startMoonlitParadeFinale = useCallback(() => {
     const s = liveRef.current;
     if (s.sceneId !== 'moonlit_altar') {
+      cancelCinematicShot(s.cinematicCam);
+      const preservedOtherworld = s.otherworld;
       liveRef.current = createSceneLiveState(
         MAPLE_SCENES.moonlit_altar,
         282,
         'right',
         true,
         true,
-        foxStatueActiveRef.current
+        foxStatueActiveRef.current,
+        scrollInspectedRef.current,
+        wagasaInspectedRef.current,
+        preservedOtherworld
       );
       setSceneId('moonlit_altar');
     } else {
@@ -693,6 +796,7 @@ export function MapleNightParadeGame({
   }, [applyBeatChoreography]);
 
   const finalizeVictoryEnding = useCallback(() => {
+    resolveMapleOtherworldDawn(320, 162);
     const { save: updated, isFirstClear } = recordMapleParadeClear();
     setSave(updated);
     if (isFirstClear) {
@@ -710,16 +814,12 @@ export function MapleNightParadeGame({
       finaleTimerRef.current = null;
       setPhase('ending');
     }, 950);
-  }, [onCleared]);
+  }, [onCleared, resolveMapleOtherworldDawn]);
 
   // ---- Interactive Mechanism: Left Stone Fox Bronze-Bell Switch in bamboo_fox_shrine ----
   const handleToggleFoxStatueMechanism = useCallback(() => {
     const s = liveRef.current;
     if (s.sceneId !== 'bamboo_fox_shrine' || stageModeRef.current !== 'explore') return;
-
-    const nextActive = !foxStatueActiveRef.current;
-    setFoxStatueActive(nextActive);
-    foxStatueActiveRef.current = nextActive;
 
     s.walkTargetX = null;
     s.pendingHotspotId = null;
@@ -729,32 +829,40 @@ export function MapleNightParadeGame({
     s.playerHopTimer = 0.24;
     s.playerHopDuration = 0.24;
 
-    if (nextActive) {
-      s.foxStatueTurned = 0;
+    // Guard already-activated bronze bell so re-clicking NEVER resets progress back to 0 or repeats close-up!
+    if (foxStatueActiveRef.current || s.foxStatueTurned >= 0.92) {
       if (!muted) {
-        horrorAudio.playButtonPress();
         horrorAudio.playMetalClank();
       }
-      koiRef.current?.burst(207 / MAPLE_W, 224 / MAPLE_H, '#fbbf24', { count: 24, speed: 120 });
-      koiRef.current?.burst(353 / MAPLE_W, 224 / MAPLE_H, '#fde047', { count: 18, speed: 105 });
-      triggerCinematicShot(s.cinematicCam, {
-        focusX: 256,
-        focusY: 212,
-        zoom: 1.62,
-        durationSec: 2.5,
-        shakeAmp: 2.3,
-        caption: '「喀哒——左石狐铜铃机关应声转动，石狐金瞳骤亮，金色符环凌空环绕！」',
-        accentHex: '#fbbf24',
-      });
-      pushToast('🔔 石狐铜铃暗钮已转动！双狐金瞳点亮，竹祠浮现金色守社符环', 'unlock', 3200);
-    } else {
-      if (!muted) {
-        horrorAudio.playButtonPress();
-        horrorAudio.playMetalClank();
-      }
-      pushToast('🔔 左石狐铜铃机关已缓缓复位，双狐金瞳敛去余辉', 'info', 2400);
+      pushToast(
+        '🔔 左石狐铜铃机关已激活，双狐金瞳与逢魔符环正持续共鸣（可用顶栏按钮切换表里世界）',
+        'info',
+        2800
+      );
+      return;
     }
-  }, [muted, pushToast]);
+
+    setFoxStatueActive(true);
+    foxStatueActiveRef.current = true;
+    if (!muted) {
+      horrorAudio.playButtonPress();
+      horrorAudio.playMetalClank();
+    }
+    koiRef.current?.burst(207 / MAPLE_W, 224 / MAPLE_H, '#fbbf24', { count: 24, speed: 120 });
+    koiRef.current?.burst(353 / MAPLE_W, 224 / MAPLE_H, '#ef4444', { count: 20, speed: 110 });
+    triggerCinematicShot(s.cinematicCam, {
+      focusX: 256,
+      focusY: 212,
+      zoom: 1.62,
+      durationSec: 2.5,
+      shakeAmp: 2.3,
+      caption: '「喀哒——左石狐铜铃震碎现世，血月倒悬，逢魔血枫里世界轰然降临！」',
+      accentHex: '#ef4444',
+      shotKey: 'maple_fox_bell_switch',
+    });
+    activateMapleOtherworld(207, 224);
+    pushToast('🩸 石狐铜铃震碎现世！逢魔血枫里世界降临，双狐金瞳映出咒符真形！', 'unlock', 3400);
+  }, [activateMapleOtherworld, muted, pushToast]);
 
   // ---- Handle Tactile Mini-Game Completion (`maple_bamboo_flute` & `maple_lantern_seal`) ----
   const handleMinigameComplete = useCallback(
@@ -770,18 +878,26 @@ export function MapleNightParadeGame({
           sessionRulesRef.current = nextRules;
           setSave(recordMapleParadeRule('flute_guide_rule'));
         }
-        // Reset & smoothly lift the golden moon-cloud stone steps during the cinematic close-up!
-        liveRef.current.moonStepsRise = 0;
+        // Guard already-raised golden moon-cloud steps so replaying NEVER resets progress to 0 or repeats close-up!
+        const stepsAlreadyRaised =
+          altarUnlockedRef.current || liveRef.current.moonStepsRise >= 0.92;
         altarUnlockedRef.current = true;
-        triggerCinematicShot(liveRef.current.cinematicCam, {
-          focusX: 526,
-          focusY: 204,
-          zoom: 1.68,
-          durationSec: 2.9,
-          shakeAmp: 2.6,
-          caption: '「叮铃——竹海月华骤聚，隐匿的黄金石阶逐级破雾升起！」',
-          accentHex: '#fbbf24',
-        });
+        if (!stepsAlreadyRaised) {
+          liveRef.current.moonStepsRise = 0;
+          triggerCinematicShot(liveRef.current.cinematicCam, {
+            focusX: 526,
+            focusY: 204,
+            zoom: 1.68,
+            durationSec: 2.9,
+            shakeAmp: 2.6,
+            caption: '「叮铃——竹海血月裂空，隐匿的黄金石阶逐级破雾升起！」',
+            accentHex: '#fbbf24',
+            shotKey: 'maple_moon_steps_rise',
+          });
+        }
+        if (!liveRef.current.otherworld.active) {
+          activateMapleOtherworld(526, 204);
+        }
         if (!muted) {
           horrorAudio.playHeavyStoneSlide(2.0);
           horrorAudio.playClockToll();
@@ -813,29 +929,42 @@ export function MapleNightParadeGame({
           sessionRulesRef.current = nextRules;
           setSave(recordMapleParadeRule('heart_lantern_rule'));
         }
+        const bloomAlreadyDone =
+          liveRef.current.mainLanternLit || liveRef.current.lanternBloom >= 0.92;
         liveRef.current.mainLanternLit = true;
-        pushToast('🖌️ 狐火归途符落成！九十九盏真灯齐燃破界！', 'unlock', 3400);
+        pushToast('🖌️ 狐火归途符落成！九十九盏镇魂锚灯齐燃破界！', 'unlock', 3400);
         startMoonlitParadeFinale();
-        // Reset & surge the crimson-gold spirit flame aura + dense sky-lantern stream on close-up!
-        liveRef.current.lanternBloom = 0;
-        triggerCinematicShot(liveRef.current.cinematicCam, {
-          focusX: 320,
-          focusY: 162,
-          zoom: 1.6,
-          durationSec: 2.8,
-          shakeAmp: 3.0,
-          caption: '「轰——朱砂狐火冲天而起，百盏归途天灯自赤枫山巅轰然升空！」',
-          accentHex: '#f97316',
-        });
+        // Guard already-bloomed lantern so replaying NEVER resets progress to 0 or repeats close-up!
+        if (!bloomAlreadyDone) {
+          liveRef.current.lanternBloom = 0;
+          triggerCinematicShot(liveRef.current.cinematicCam, {
+            focusX: 320,
+            focusY: 162,
+            zoom: 1.6,
+            durationSec: 2.8,
+            shakeAmp: 3.0,
+            caption: '「轰——朱砂狐火冲天而起，百盏归途天灯自赤枫山巅轰然升空！」',
+            accentHex: '#f97316',
+            shotKey: 'maple_lantern_bloom',
+          });
+        }
       }
     },
-    [altarUnlockPlayed, applyBeatChoreography, muted, pushToast, startMoonlitParadeFinale]
+    [
+      activateMapleOtherworld,
+      altarUnlockPlayed,
+      applyBeatChoreography,
+      muted,
+      pushToast,
+      startMoonlitParadeFinale,
+    ]
   );
 
   // ---- Trigger 16+ Taboo Jumpscare Death Trap ----
   const triggerTabooDeath = useCallback(
     (deathId: HorrorDeathId) => {
       const s = liveRef.current;
+      cancelCinematicShot(s.cinematicCam);
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingMechanism = null;
@@ -913,6 +1042,7 @@ export function MapleNightParadeGame({
           (hs.ruleId && sessionRulesRef.current.includes(hs.ruleId)))
       ) {
         soundEngine.playClick();
+        cancelCinematicShot(s.cinematicCam);
         setActiveMinigame(hs.minigameId);
         return;
       }
@@ -951,6 +1081,10 @@ export function MapleNightParadeGame({
       setBeatIndex(nextIdx);
       setTypedChars(0);
       applyBeatChoreography(activeBeats[nextIdx]);
+      // Finale dawn resolution: shatter Otherworld back into Normal World right as the blood moon clears!
+      if (cutsceneOrigin === 'finale' && nextIdx === activeBeats.length - 3) {
+        resolveMapleOtherworldDawn(320, 162);
+      }
       return;
     }
 
@@ -971,6 +1105,7 @@ export function MapleNightParadeGame({
       if (finishedHs.minigameId) {
         minigameIntroSeenRef.current.add(finishedHs.id);
         setStageMode('explore');
+        cancelCinematicShot(liveRef.current.cinematicCam);
         setActiveMinigame(finishedHs.minigameId);
         return;
       }
@@ -1020,6 +1155,7 @@ export function MapleNightParadeGame({
     fullBeatText.length,
     isTypewriterDone,
     pushToast,
+    resolveMapleOtherworldDawn,
   ]);
 
   // ---- Typewriter Effect ----
@@ -1239,6 +1375,7 @@ export function MapleNightParadeGame({
         s.paradeProgress = Math.min(1, s.paradeProgress + dt * 0.24);
       }
       stepCinematicCamera(s.cinematicCam, dt);
+      stepOtherworldState(s.otherworld, dt);
       s.foxStatueTurned = approachMechanismProgress(
         s.foxStatueTurned,
         foxStatueActiveRef.current,
@@ -1373,9 +1510,12 @@ export function MapleNightParadeGame({
             scrollUnfurled: s.scrollUnfurled,
             wagasaInspected: s.wagasaInspected,
             showHints: showHintsRef.current,
+            cluesFound: sessionRulesRef.current.length,
+            otherworldLevel: s.otherworld.level,
           };
 
           renderMapleParadeScene(ctx, renderState);
+          renderOtherworldOverlay(ctx, MAPLE_W, MAPLE_H, tSec, s.otherworld);
           ctx.restore();
         }
       }
@@ -1408,6 +1548,135 @@ export function MapleNightParadeGame({
     };
   };
 
+  // ---- Priority-Aware 2D Canvas Hit Resolver (Unsolved Mechanisms & Mini-Games Always Win Overlaps!) ----
+  const resolveCanvasTarget = (
+    pt: { x: number; y: number },
+    s: LiveMapleState,
+    sc: MapleSceneDef
+  ):
+    | { kind: 'taboo'; hoverId: string; deathId: HorrorDeathId; priority: number; dist: number }
+    | { kind: 'moon_portal'; hoverId: string; priority: number; dist: number }
+    | { kind: 'left_fox_switch'; hoverId: string; priority: number; dist: number }
+    | { kind: 'exit'; hoverId: string; exit: MapleSceneDef['exits'][number]; priority: number; dist: number }
+    | { kind: 'hotspot'; hoverId: string; hotspot: MapleHotspotDef; box: MapleSpriteRect; priority: number; dist: number }
+    | null => {
+    type Candidate =
+      | { kind: 'taboo'; hoverId: string; deathId: HorrorDeathId; priority: number; dist: number }
+      | { kind: 'moon_portal'; hoverId: string; priority: number; dist: number }
+      | { kind: 'left_fox_switch'; hoverId: string; priority: number; dist: number }
+      | { kind: 'exit'; hoverId: string; exit: MapleSceneDef['exits'][number]; priority: number; dist: number }
+      | { kind: 'hotspot'; hoverId: string; hotspot: MapleHotspotDef; box: MapleSpriteRect; priority: number; dist: number };
+
+    const candidates: Candidate[] = [];
+    const distToRectCenter = (r: MapleSpriteRect) =>
+      Math.hypot(pt.x - (r.x + r.w / 2), pt.y - (r.y + r.h / 2));
+
+    // 1. Folklore hotspots & active mini-game triggers
+    for (const h of sc.hotspots) {
+      const box = getHotspotSpriteRect(h, s.actors);
+      const isCompleted = Boolean(
+        (h.ruleId && sessionRulesRef.current.includes(h.ruleId)) ||
+          (h.folkNoteId && sessionNotesRef.current.includes(h.folkNoteId))
+      );
+      const pad = h.minigameId ? HITBOX_PAD + 3 : HITBOX_PAD;
+      if (hitTestRect2D(pt, box, pad)) {
+        let priority = 1;
+        if (h.minigameId && !isCompleted) {
+          priority = 4; // Active unsolved mini-game trigger always gets top priority
+        } else if (h.minigameId) {
+          priority = 3; // Replayable mini-game trigger stays easy to click
+        } else if (h.kind === 'rule' && !isCompleted) {
+          priority = 3; // Unsolved clue prop beats examined props/NPCs/exits
+        } else if (!isCompleted) {
+          priority = 2; // Unmet NPC
+        } else {
+          priority = 1; // Already examined prop or spoken NPC
+        }
+        candidates.push({
+          kind: 'hotspot',
+          hoverId: h.id,
+          hotspot: h,
+          box,
+          priority,
+          dist: distToRectCenter(box),
+        });
+      }
+    }
+
+    // 2. Left Stone Fox Bronze-Bell one-shot mechanism in bamboo_fox_shrine
+    if (
+      s.sceneId === 'bamboo_fox_shrine' &&
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.leftFoxSwitch, HITBOX_PAD)
+    ) {
+      const alreadyDone = foxStatueActiveRef.current || s.foxStatueTurned >= 0.92;
+      candidates.push({
+        kind: 'left_fox_switch',
+        hoverId: 'mech_left_fox_switch',
+        priority: alreadyDone ? 1 : 4, // Unsolved mechanism gets top priority; once locked open, yields to flute minigame!
+        dist: distToRectCenter(MAPLE_MECHANISM_RECTS.leftFoxSwitch),
+      });
+    }
+
+    // 3. Unlocked Moonlit Altar cloud portal in bamboo_fox_shrine
+    if (
+      s.sceneId === 'bamboo_fox_shrine' &&
+      altarUnlockedRef.current &&
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.moonStepsPortal, HITBOX_PAD)
+    ) {
+      candidates.push({
+        kind: 'moon_portal',
+        hoverId: 'portal_moon_steps',
+        priority: 2,
+        dist: distToRectCenter(MAPLE_MECHANISM_RECTS.moonStepsPortal),
+      });
+    }
+
+    // 4. 16+ Taboo Jumpscare Death Traps (lower priority than unsolved main clues so adjacent tea table never mis-kills!)
+    if (
+      s.sceneId === 'torii_steps' &&
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.taboo100thLantern, 4)
+    ) {
+      candidates.push({
+        kind: 'taboo',
+        hoverId: 'taboo_100th_lantern',
+        deathId: 'maple_100th_lantern',
+        priority: 2,
+        dist: distToRectCenter(MAPLE_MECHANISM_RECTS.taboo100thLantern),
+      });
+    }
+    if (
+      s.sceneId === 'maple_teahouse' &&
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.tabooShadowlessCup, 3)
+    ) {
+      candidates.push({
+        kind: 'taboo',
+        hoverId: 'taboo_shadowless_cup',
+        deathId: 'maple_shadowless_cup',
+        priority: 2,
+        dist: distToRectCenter(MAPLE_MECHANISM_RECTS.tabooShadowlessCup),
+      });
+    }
+
+    // 5. Left & Right doorway archway portals
+    for (const ex of sc.exits) {
+      const doorRect =
+        ex.side === 'left' ? MAPLE_MECHANISM_RECTS.leftDoor : MAPLE_MECHANISM_RECTS.rightDoor;
+      if (hitTestRect2D(pt, doorRect, HITBOX_PAD)) {
+        candidates.push({
+          kind: 'exit',
+          hoverId: `exit_${ex.side}`,
+          exit: ex,
+          priority: 2,
+          dist: distToRectCenter(doorRect),
+        });
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.priority - a.priority || a.dist - b.dist);
+    return candidates[0];
+  };
+
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (modalOpenRef.current || stageModeRef.current !== 'explore') {
       liveRef.current.hoveredHotspotId = null;
@@ -1417,29 +1686,9 @@ export function MapleNightParadeGame({
     if (!pt) return;
     const s = liveRef.current;
     const sc = MAPLE_SCENES[s.sceneId];
-    if (
-      s.sceneId === 'torii_steps' &&
-      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.taboo100thLantern, 4)
-    ) {
-      s.hoveredHotspotId = 'taboo_100th_lantern';
-      return;
-    }
-    if (
-      s.sceneId === 'maple_teahouse' &&
-      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.tabooShadowlessCup, 3)
-    ) {
-      s.hoveredHotspotId = 'taboo_shadowless_cup';
-      return;
-    }
-    if (
-      s.sceneId === 'bamboo_fox_shrine' &&
-      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.leftFoxSwitch, HITBOX_PAD)
-    ) {
-      s.hoveredHotspotId = 'mech_left_fox_switch';
-      return;
-    }
-    const hit = sc.hotspots.find((h) => hitTestRect2D(pt, getHotspotSpriteRect(h, s.actors), HITBOX_PAD));
-    s.hoveredHotspotId = hit ? hit.id : null;
+    const best = resolveCanvasTarget(pt, s, sc);
+    s.hoveredHotspotId =
+      best && best.kind !== 'exit' && best.kind !== 'moon_portal' ? best.hoverId : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1455,64 +1704,43 @@ export function MapleNightParadeGame({
     const s = liveRef.current;
     const sc = MAPLE_SCENES[s.sceneId];
 
-    // 0. 16+ Taboo Jumpscare Death Traps (direct reckless interaction triggers instant fatal sequence!)
-    if (
-      s.sceneId === 'torii_steps' &&
-      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.taboo100thLantern, 4)
-    ) {
-      triggerTabooDeath('maple_100th_lantern');
-      return;
-    }
-    if (
-      s.sceneId === 'maple_teahouse' &&
-      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.tabooShadowlessCup, 3)
-    ) {
-      triggerTabooDeath('maple_shadowless_cup');
-      return;
-    }
-
-    // 1. Exact 2D hitbox: Clicking glowing Moonlit Altar cloud portal in Bamboo Shrine once unlocked?
-    if (
-      s.sceneId === 'bamboo_fox_shrine' &&
-      altarUnlockedRef.current &&
-      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.moonStepsPortal, HITBOX_PAD)
-    ) {
-      s.pendingMechanism = null;
-      s.pendingHotspotId = null;
-      if (Math.abs(s.playerX - 540) <= 78) {
-        enterScene('moonlit_altar', { fromSide: 'right' });
-      } else {
-        s.walkTargetX = 540;
-        s.pendingExitScene = 'moonlit_altar';
-        s.pendingExitFromSide = 'right';
+    const best = resolveCanvasTarget(pt, s, sc);
+    if (best) {
+      if (best.kind === 'taboo') {
+        triggerTabooDeath(best.deathId);
+        return;
       }
-      return;
-    }
 
-    // 1b. Exact 2D hitbox: Clicking painted Left Stone Fox Bronze-Bell Switch in Bamboo Fox Shrine?
-    if (
-      s.sceneId === 'bamboo_fox_shrine' &&
-      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.leftFoxSwitch, HITBOX_PAD)
-    ) {
-      s.pendingHotspotId = null;
-      s.pendingExitScene = null;
-      const foxCenterX =
-        MAPLE_MECHANISM_RECTS.leftFoxSwitch.x + MAPLE_MECHANISM_RECTS.leftFoxSwitch.w / 2;
-      if (Math.abs(s.playerX - foxCenterX) <= 84) {
+      if (best.kind === 'moon_portal') {
         s.pendingMechanism = null;
-        handleToggleFoxStatueMechanism();
-      } else {
-        s.walkTargetX = Math.round(foxCenterX);
-        s.pendingMechanism = 'left_fox_switch';
+        s.pendingHotspotId = null;
+        if (Math.abs(s.playerX - 540) <= 78) {
+          enterScene('moonlit_altar', { fromSide: 'right' });
+        } else {
+          s.walkTargetX = 540;
+          s.pendingExitScene = 'moonlit_altar';
+          s.pendingExitFromSide = 'right';
+        }
+        return;
       }
-      return;
-    }
 
-    // 2. Exact 2D hitbox: Clicking left or right doorway archway portal?
-    for (const ex of sc.exits) {
-      const doorRect =
-        ex.side === 'left' ? MAPLE_MECHANISM_RECTS.leftDoor : MAPLE_MECHANISM_RECTS.rightDoor;
-      if (hitTestRect2D(pt, doorRect, HITBOX_PAD)) {
+      if (best.kind === 'left_fox_switch') {
+        s.pendingHotspotId = null;
+        s.pendingExitScene = null;
+        const foxCenterX =
+          MAPLE_MECHANISM_RECTS.leftFoxSwitch.x + MAPLE_MECHANISM_RECTS.leftFoxSwitch.w / 2;
+        if (Math.abs(s.playerX - foxCenterX) <= 84) {
+          s.pendingMechanism = null;
+          handleToggleFoxStatueMechanism();
+        } else {
+          s.walkTargetX = Math.round(foxCenterX);
+          s.pendingMechanism = 'left_fox_switch';
+        }
+        return;
+      }
+
+      if (best.kind === 'exit') {
+        const ex = best.exit;
         if (ex.requiresLowerRules && !altarUnlockedRef.current) {
           pushToast(
             '🔒 先在「四境 · 竹林狐面祠」吹奏狐镜青竹笛照破无影真相，即可贯通山顶云阶！',
@@ -1533,25 +1761,22 @@ export function MapleNightParadeGame({
         }
         return;
       }
-    }
 
-    // 3. Exact 2D sprite hitbox: Clicking a folklore prop or NPC sprite?
-    const hit = sc.hotspots.find((h) => hitTestRect2D(pt, getHotspotSpriteRect(h, s.actors), HITBOX_PAD));
-    if (hit) {
-      const box = getHotspotSpriteRect(hit, s.actors);
-      const targetX = Math.max(66, Math.min(574, Math.round(box.x + box.w / 2)));
-      s.pendingMechanism = null;
-      s.pendingExitScene = null;
-      if (Math.abs(s.playerX - targetX) <= 78) {
-        startHotspotCutscene(hit);
-      } else {
-        s.walkTargetX = targetX;
-        s.pendingHotspotId = hit.id;
+      if (best.kind === 'hotspot') {
+        const targetX = Math.max(66, Math.min(574, Math.round(best.box.x + best.box.w / 2)));
+        s.pendingMechanism = null;
+        s.pendingExitScene = null;
+        if (Math.abs(s.playerX - targetX) <= 78) {
+          startHotspotCutscene(best.hotspot);
+        } else {
+          s.walkTargetX = targetX;
+          s.pendingHotspotId = best.hotspot.id;
+        }
+        return;
       }
-      return;
     }
 
-    // 4. Empty floor/wall click: ONLY walk cleanly to clicked x-coordinate (never accidentally trigger clues/switches)
+    // Empty floor/wall click: ONLY walk cleanly to clicked x-coordinate (never accidentally trigger clues/switches)
     s.walkTargetX = Math.max(58, Math.min(582, pt.x));
     s.pendingHotspotId = null;
     s.pendingMechanism = null;
@@ -2046,8 +2271,27 @@ export function MapleNightParadeGame({
           })}
         </div>
 
-        {/* Right: Death Codex Pill + Toggleable Hint Boxes + 5-Act Chapter Progress Pill + Audio Mute + Lobby */}
+        {/* Right: Otherworld Toggle (once unlocked) + Death Codex Pill + Toggleable Hint Boxes + 5-Act Chapter Progress Pill + Audio Mute + Lobby */}
         <div className="flex items-center gap-1">
+          {otherworldUnlocked && (
+            <button
+              type="button"
+              onClick={handleToggleOtherworldView}
+              title={
+                inOtherworld
+                  ? '当前处于逢魔血枫里世界，点击切换回表世界'
+                  : '当前处于表世界，点击切入逢魔血枫里世界'
+              }
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-black transition ${
+                inOtherworld
+                  ? 'border-red-400/90 bg-red-950/95 text-red-200 hover:bg-red-900'
+                  : 'border-sky-400/80 bg-sky-950/85 text-sky-100 hover:bg-sky-900'
+              }`}
+            >
+              <span>{inOtherworld ? '🩸 里世界' : '🌤 表世界'}</span>
+            </button>
+          )}
+
           <span
             title="已触发本副本禁忌死局图鉴（鸟居第100盏惨白鬼灯 / 茶屋无影白瓷毒茶）"
             className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-black ${
@@ -2102,6 +2346,7 @@ export function MapleNightParadeGame({
             type="button"
             onClick={() => {
               clearTimers();
+              cancelCinematicShot(liveRef.current.cinematicCam);
               setPhase('lobby');
             }}
             className="rounded-md border border-red-900/80 bg-[#1f0f21] px-2 py-1 font-bold text-rose-200 hover:bg-[#2b152d]"
@@ -2377,7 +2622,7 @@ export function MapleNightParadeGame({
                   }`}
                 >
                   <Bell className="h-3.5 w-3.5" />
-                  <span>{foxStatueActive ? '石狐铜铃已启 · 复位机关' : '转动左石狐铜铃机关'}</span>
+                  <span>{foxStatueActive ? '石狐铜铃已启 · 逢魔共鸣' : '转动左石狐铜铃机关'}</span>
                 </button>
               )}
 
