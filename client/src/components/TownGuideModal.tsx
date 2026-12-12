@@ -25,8 +25,7 @@ export type TownGuideModalKey =
   | 'musicbox'
   | 'jukebox'
   | 'guestbook'
-  | '3dview'
-  | '3disland';
+  | '3dview';
 
 export interface TownGuideModalProps {
   open: boolean;
@@ -336,20 +335,11 @@ interface FeatureCardDef {
 
 const FEATURE_CARDS: readonly FeatureCardDef[] = [
   {
-    id: '3disland',
-    emoji: '🏝️',
-    title: '3D 奇幻浮空岛',
-    category: '3D 视界',
-    desc: 'Three.js 实时微缩像素浮空岛，自由环绕旋转、昼夜星穹与 🌸☀️🍁❄️ 四季气候切换（含 3D 浮空岛与拍立得印章联动），一览小镇全景风貌。',
-    badgeText: '3D · 四季联动',
-    modal: '3disland',
-  },
-  {
     id: 'seasons',
     emoji: '🌸',
     title: '四季气候切换与联动',
     category: '动态气候',
-    desc: '支持 🌸☀️🍁❄️ 四季气候切换（含 3D 浮空岛与拍立得印章联动），随心漫步春樱、夏萤、秋枫与冬雪像素小镇！',
+    desc: '支持 🌸☀️🍁❄️ 四季气候切换（与拍立得印章、场景植被粒子联动），随心漫步春樱、夏萤、秋枫与冬雪像素小镇！',
     badgeText: '四季联动',
     zone: 'yard',
     actionHint: '户外右下角切换',

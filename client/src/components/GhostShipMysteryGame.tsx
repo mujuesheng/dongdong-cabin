@@ -2434,46 +2434,40 @@ export function GhostShipMysteryGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-cyan-400/60 bg-slate-950 text-cyan-50 shadow-2xl"
+          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-cyan-400/30 bg-slate-900/95 px-3 py-2">
+          <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-cyan-300" />
-              <span className="text-sm font-black tracking-wide text-amber-200">
+              <Compass className="h-4 w-4 text-[var(--px-accent)]" />
+              <span className="text-sm font-black tracking-wide">
                 🧭 珍珠航海手账 · 案情卷宗
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowNotebook(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-950/75 px-2 py-1 text-xs font-black text-cyan-100 hover:bg-cyan-900"
+              aria-label="关闭"
+              className="px-close"
             >
-              <X className="h-3.5 w-3.5" />
-              <span>关闭</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="flex gap-2 border-b border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs">
+          <div className="flex gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
             <button
               type="button"
               onClick={() => setNotebookTab('clues')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                notebookTab === 'clues'
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-              }`}
+              data-active={notebookTab === 'clues'}
+              className={`px-btn ${notebookTab === 'clues' ? 'px-btn-accent' : ''}`}
             >
               📜 沉船物证（{sessionClues.length}/{GHOST_SHIP_CLUES.length}）
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('crew')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                notebookTab === 'crew'
-                  ? 'bg-cyan-400 text-slate-950'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-              }`}
+              data-active={notebookTab === 'crew'}
+              className={`px-btn ${notebookTab === 'crew' ? 'px-btn-accent' : ''}`}
             >
               ⚓ 船员证言（{sessionTestimonies.length}/{GHOST_SHIP_CREW_RECORDS.length}）
             </button>
@@ -2486,14 +2480,10 @@ export function GhostShipMysteryGame({
                   return (
                     <div
                       key={clue.id}
-                      className={`rounded-lg border p-2.5 ${
-                        found
-                          ? 'border-cyan-400/45 bg-slate-900/90'
-                          : 'border-slate-800 bg-slate-900/40 opacity-65'
-                      }`}
+                      className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-black text-amber-200">
+                        <span className="font-black text-[var(--px-badge-fg)]">
                           {found
                             ? `${clue.emoji} 物证 #${clue.index} · ${clue.title}`
                             : `🔒 物证 #${clue.index} · 待勘验`}
@@ -2506,23 +2496,23 @@ export function GhostShipMysteryGame({
                               {clue.tagLabel}
                             </span>
                           )}
-                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                          <span className="px-plate !py-0.5 !text-[10px]">
                             {clue.deckLabel}
                           </span>
                         </div>
                       </div>
                       {found ? (
                         <>
-                          <p className="mt-1.5 rounded border border-slate-700/80 bg-slate-950/75 px-2 py-1 font-bold text-cyan-200">
+                          <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-[var(--px-fg)]">
                             {clue.inscription}
                           </p>
-                          <p className="mt-1 leading-relaxed text-slate-200">{clue.summary}</p>
-                          <p className="mt-1 rounded bg-amber-950/50 px-2 py-1 text-[11px] font-bold text-amber-200">
+                          <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
+                          <p className="mt-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
                             💡 推理结论：{clue.voyageNote}
                           </p>
                         </>
                       ) : (
-                        <p className="mt-1 text-slate-500">
+                        <p className="mt-1 text-[var(--px-muted)]">
                           随主线推进前往「{clue.deckLabel}」勘验或校准机关即可归档此项铁证。
                         </p>
                       )}
@@ -2534,27 +2524,23 @@ export function GhostShipMysteryGame({
                   return (
                     <div
                       key={m.id}
-                      className={`rounded-lg border p-2.5 ${
-                        heard
-                          ? 'border-cyan-400/45 bg-slate-900/90'
-                          : 'border-slate-800 bg-slate-900/45'
-                      }`}
+                      className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-cyan-200">
+                        <span className="font-black text-[var(--px-badge-fg)]">
                           ⚓ {m.name} · {m.role}
                         </span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        <span className="px-plate !py-0.5 !text-[10px]">
                           {m.deckLabel}
                         </span>
                       </div>
-                      <p className="mt-1 text-slate-300">{m.bio}</p>
+                      <p className="mt-1 text-[var(--px-fg)]">{m.bio}</p>
                       {heard ? (
-                        <p className="mt-1.5 rounded bg-cyan-950/55 px-2 py-1 text-[11px] text-cyan-100">
+                        <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
                           💬 关键证言：{m.testimony}
                         </p>
                       ) : (
-                        <p className="mt-1 text-[11px] text-slate-500">
+                        <p className="mt-1 text-[11px] text-[var(--px-muted)]">
                           在「{m.deckLabel}」与这位船员对质交谈即可记录其证言。
                         </p>
                       )}
@@ -2578,123 +2564,128 @@ export function GhostShipMysteryGame({
       savedClueCount < GHOST_SHIP_CLUES.length;
 
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#040a18] via-[#0a1d3a] to-[#040c1a] p-2 text-slate-100">
+      <div
+        data-px-theme="ghostship"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#040a18] via-[#0a1d3a] to-[#040c1a] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-cyan-400/45 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5">
-          {/* Header with Prominent Top-Left 返回珊瑚岛 Button */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+          {/* Header with Prominent Top-Left 返回 Button */}
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitShip}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-400/75 bg-amber-950/85 px-3 py-1.5 text-xs font-black text-amber-100 shadow hover:bg-amber-900"
+                className="px-btn shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>返回珊瑚岛</span>
+                <span>返回</span>
               </button>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-400/50 bg-cyan-950 text-xl">
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg">
                 🏴‍☠️
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="text-base font-black tracking-wide text-amber-100 sm:text-xl">
+                  <h1 className="text-base font-black tracking-wide sm:text-lg">
                     《{GHOST_SHIP_LOBBY_META.title}》
                   </h1>
                   {save.cleared && (
-                    <span className="rounded bg-emerald-900/90 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                    <span className="px-plate !py-0.5 !text-[10px] !text-emerald-300">
                       ✓ 已破晓通关
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400">{GHOST_SHIP_LOBBY_META.subtitle}</p>
+                <p className="text-[11px] text-[var(--px-muted)]">{GHOST_SHIP_LOBBY_META.subtitle}</p>
               </div>
             </div>
           </div>
 
-          {/* Strictly Spoiler-Free High-Seas Suspense Premise */}
-          <div className="mt-3 rounded-xl border border-cyan-400/30 bg-gradient-to-r from-slate-900/95 via-[#0c2344] to-teal-950/45 p-3 text-xs leading-relaxed text-slate-100">
-            <p>{GHOST_SHIP_LOBBY_META.premise}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {GHOST_SHIP_LOBBY_META.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold text-cyan-200"
-                >
-                  ⚓ {tag}
-                </span>
-              ))}
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            {/* Strictly Spoiler-Free High-Seas Suspense Premise */}
+            <div className="px-card p-3 text-xs leading-relaxed">
+              <p>{GHOST_SHIP_LOBBY_META.premise}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {GHOST_SHIP_LOBBY_META.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-plate !py-0.5 !text-[10px]"
+                  >
+                    ⚓ {tag}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
 
-          {/* Spoiler-Free 5 Bespoke Furry Crew Roster */}
-          <div className="mt-3">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
-              <Users className="h-3.5 w-3.5 text-cyan-300" />
-              <span>星潮号涉案船员档案（5 位毛绒海员 · 零剧透档案）</span>
-            </div>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {GHOST_SHIP_CREW_RECORDS.map((member) => (
-                <div
-                  key={member.id}
-                  className="rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-2 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-amber-200">{member.name}</span>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-cyan-200">
-                      {member.role}
-                    </span>
+            {/* Spoiler-Free 5 Bespoke Furry Crew Roster */}
+            <div className="mt-3">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
+                <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
+                <span>星潮号涉案船员档案（5 位毛绒海员 · 零剧透档案）</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {GHOST_SHIP_CREW_RECORDS.map((member) => (
+                  <div
+                    key={member.id}
+                    className="px-card px-2.5 py-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-[var(--px-badge-fg)]">{member.name}</span>
+                      <span className="px-plate !py-0.5 !text-[10px]">
+                        {member.role}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[var(--px-muted)]">{member.bio}</p>
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-slate-400">{member.bio}</p>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
 
-          {/* Action Buttons */}
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startExploration(!hasMidRun)}
-              className="flex items-center justify-center gap-2 rounded-xl border-2 border-cyan-300/85 bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
-            >
-              <Anchor className="h-4 w-4" />
-              <span>
-                {hasMidRun
-                  ? '继续五幕深海调查'
-                  : save.cleared
-                    ? '重温星潮五幕悬疑剧场'
-                    : '踏上幽光舷梯 · 登船查案'}
-              </span>
-            </button>
+            {/* Action Buttons */}
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startExploration(!hasMidRun)}
+                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm"
+              >
+                <Anchor className="h-4 w-4" />
+                <span>
+                  {hasMidRun
+                    ? '继续五幕深海调查'
+                    : save.cleared
+                      ? '重温星潮五幕悬疑剧场'
+                      : '踏上幽光舷梯 · 登船查案'}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setNotebookTab('clues');
-                setShowNotebook(true);
-              }}
-              className="flex items-center justify-center gap-2 rounded-xl border border-cyan-400/45 bg-slate-900/90 px-3 py-2 text-xs font-bold text-cyan-200 hover:bg-slate-800"
-            >
-              <ScrollText className="h-4 w-4" />
-              <span>🧭 查阅珍珠航海手账</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotebookTab('clues');
+                  setShowNotebook(true);
+                }}
+                className="px-btn !min-h-[38px] !py-2 !text-xs"
+              >
+                <ScrollText className="h-4 w-4" />
+                <span>🧭 查阅珍珠航海手账</span>
+              </button>
+            </div>
 
-          {/* 5 Interconnected Galleon Decks Preview Strip */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-            {GHOST_SHIP_DECK_ORDER.map((did) => {
-              const d = GHOST_SHIP_DECKS[did];
-              return (
-                <div
-                  key={did}
-                  className="rounded-lg border border-slate-800 bg-slate-900/75 px-2 py-1.5 text-center"
-                >
-                  <div className="text-[10px] font-bold text-cyan-300">{d.deckTag}</div>
-                  <div className="truncate text-[10px] text-slate-200">{d.name}</div>
-                </div>
-              );
-            })}
+            {/* 5 Interconnected Galleon Decks Preview Strip */}
+            <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+              {GHOST_SHIP_DECK_ORDER.map((did) => {
+                const d = GHOST_SHIP_DECKS[did];
+                return (
+                  <div
+                    key={did}
+                    className="px-card px-2 py-1.5 text-center"
+                  >
+                    <div className="text-[10px] font-bold text-[var(--px-accent)]">{d.deckTag}</div>
+                    <div className="truncate text-[10px] text-[var(--px-fg)]">{d.name}</div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -2709,83 +2700,88 @@ export function GhostShipMysteryGame({
   if (phase === 'ending') {
     const minigamesDoneCount = (helmCalibrated ? 1 : 0) + (astrolabeAligned ? 1 : 0);
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#0d1d3a] via-[#262542] to-[#0a1222] p-2 text-slate-100">
+      <div
+        data-px-theme="ghostship"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#0d1d3a] via-[#262542] to-[#0a1222] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-slate-900 via-[#14223d] to-slate-950 p-4 shadow-2xl sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitShip}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-400/75 bg-amber-950/85 px-3 py-1.5 text-xs font-black text-amber-100 hover:bg-amber-900"
+                className="px-btn shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>返回珊瑚岛</span>
+                <span>返回</span>
               </button>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/60 bg-slate-900 text-2xl">
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
                 {GHOST_SHIP_ENDING_META.emoji}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black text-amber-200 sm:text-xl">
+                  <h2 className="text-base font-black sm:text-lg">
                     {GHOST_SHIP_ENDING_META.title}
                   </h2>
-                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                  <span className="px-plate !py-0.5 !text-[10px]">
                     🏅 {GHOST_SHIP_ENDING_META.badge}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300">{GHOST_SHIP_ENDING_META.subtitle}</p>
+                <p className="text-xs text-[var(--px-muted)]">{GHOST_SHIP_ENDING_META.subtitle}</p>
               </div>
             </div>
           </div>
 
-          <div className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-slate-950/75 p-3 text-xs leading-relaxed text-amber-50 sm:text-sm">
-            {GHOST_SHIP_ENDING_META.epilogue.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
-          </div>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+              {GHOST_SHIP_ENDING_META.epilogue.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">五幕主线 · 双机关</div>
-              <div className="text-sm font-black text-amber-300">
-                5/5 幕 · {minigamesDoneCount}/2 机关
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">五幕主线 · 双机关</div>
+                <div className="text-sm font-black text-[var(--px-badge-fg)]">
+                  5/5 幕 · {minigamesDoneCount}/2 机关
+                </div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">星潮船员证言</div>
+                <div className="text-sm font-black text-[var(--px-accent)]">
+                  {sessionTestimonies.length} / {GHOST_SHIP_CREW_RECORDS.length}
+                </div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">
+                  {earnedFirstClearCoins > 0 ? '首次通关奖励' : '已领取首通奖励'}
+                </div>
+                <div className="text-sm font-black text-amber-300">
+                  {earnedFirstClearCoins > 0 ? `+${earnedFirstClearCoins} 🍯` : '✓ 200 🍯'}
+                </div>
               </div>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">星潮船员证言</div>
-              <div className="text-sm font-black text-cyan-300">
-                {sessionTestimonies.length} / {GHOST_SHIP_CREW_RECORDS.length}
-              </div>
-            </div>
-            <div className="rounded-lg border border-amber-500/45 bg-amber-950/45 p-2 text-center">
-              <div className="text-[10px] text-amber-200">
-                {earnedFirstClearCoins > 0 ? '首次通关奖励' : '已领取首通奖励'}
-              </div>
-              <div className="text-sm font-black text-amber-300">
-                {earnedFirstClearCoins > 0 ? `+${earnedFirstClearCoins} 🍯` : '✓ 200 🍯'}
-              </div>
-            </div>
-          </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startExploration(true)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-cyan-400/55 bg-slate-900 px-3 py-2.5 text-xs font-bold text-cyan-200 hover:bg-slate-800"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              重温星潮五幕航程
-            </button>
-            <button
-              type="button"
-              onClick={handleExitShip}
-              className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-amber-400/80 bg-gradient-to-r from-amber-400 to-yellow-300 px-3 py-2.5 text-xs font-black text-slate-950 hover:brightness-105"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              返回珊瑚珍珠岛
-            </button>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startExploration(true)}
+                className="px-btn !min-h-[36px] !py-2 !text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                重温星潮五幕航程
+              </button>
+              <button
+                type="button"
+                onClick={handleExitShip}
+                className="px-btn px-btn-accent !min-h-[36px] !py-2 !text-xs"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                返回珊瑚珍珠岛
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2826,35 +2822,38 @@ export function GhostShipMysteryGame({
     : '';
 
   return (
-    <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#040914] text-slate-100">
+    <div
+      data-px-theme="ghostship"
+      className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#040914] text-[var(--px-fg)]"
+    >
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
-      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-slate-800/90 bg-slate-950/95 px-2 py-1.5 text-[11px] sm:px-2.5 xl:flex-nowrap max-md:hidden [@media(max-height:540px)]:hidden">
-        {/* Left: Prominent 返回珊瑚岛 + Dynamic 5-Act Chapter Progress Pill */}
+      <header className="px-stage-header relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 text-[11px] sm:px-2.5 xl:flex-nowrap max-md:hidden [@media(max-height:540px)]:hidden">
+        {/* Left: 返回 + Dynamic 5-Act Chapter Progress Plate */}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleExitShip}
             title="离开星潮幽灵船并返回珊瑚珍珠岛"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-400/75 bg-amber-950/85 px-2 py-1 font-black text-amber-100 hover:bg-amber-900"
+            className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>返回珊瑚岛</span>
+            <span>返回</span>
           </button>
 
-          {/* Dynamic 5-Act Story Chapter Progress Capsule (single crisp book icon, zero duplicate emoji) */}
+          {/* Dynamic 5-Act Story Chapter Progress Plate */}
           <span
             title={chapterInfo.title}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/70 bg-gradient-to-r from-amber-950/90 via-amber-900/70 to-cyan-950/85 px-2 py-0.5 font-black text-amber-100 shadow-xs"
+            className="px-plate shrink-0"
           >
-            <BookOpen className="h-3 w-3 shrink-0 text-amber-300" />
+            <BookOpen className="h-3 w-3 shrink-0 text-[var(--px-accent)]" />
             <span>{chapterInfo.pill}</span>
           </span>
         </div>
 
         {/* Center: Compact 5-Deck Galleon Navigator Strip (Desktop >= 1280px) */}
-        <div className="hidden shrink-0 items-center gap-0.5 xl:flex">
+        <div className="hidden shrink-0 items-center gap-1 xl:flex">
           {GHOST_SHIP_DECK_ORDER.map((did) => {
             const d = GHOST_SHIP_DECKS[did];
             const locked = Boolean(d.lockedUntilFiveClues && !vaultUnlocked);
@@ -2872,16 +2871,15 @@ export function GhostShipMysteryGame({
                 type="button"
                 disabled={stageMode === 'cutscene'}
                 onClick={() => enterDeck(did)}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition ${
+                data-active={active}
+                className={`px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] ${
                   active
-                    ? 'border-cyan-300 bg-cyan-500/20 text-cyan-100'
+                    ? 'px-btn-accent'
                     : locked
-                      ? 'border-slate-800 bg-slate-900/50 text-slate-500'
+                      ? 'opacity-50'
                       : isRecommended
-                        ? 'border-amber-300/80 bg-amber-500/20 text-amber-100'
-                        : allDeckDone
-                          ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200 hover:bg-emerald-900/60'
-                          : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-cyan-400/50'
+                        ? 'animate-pulse'
+                        : ''
                 } disabled:opacity-60`}
                 title={
                   locked
@@ -2904,11 +2902,11 @@ export function GhostShipMysteryGame({
           })}
         </div>
 
-        {/* Right: 💀 死局 X/2 + 🧭 指引 + 💡 提示 + 🔍 提示框 + 航海手账 + Mute + 简介 */}
+        {/* Right: 💀 X/2 + 🧭 指引 + 💡 提示 + 🔍 线索 + 手账 + Mute + 简介 */}
         <div className="flex shrink-0 items-center gap-1">
           <span
             title={`本副本已触发的 16+ 禁忌死局结局收录进度（${shipDeathCount}/2）`}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-rose-500/60 bg-rose-950/80 px-1.5 py-1 font-black text-rose-200"
+            className={`px-plate shrink-0 !text-[10px] ${shipDeathCount > 0 ? '!text-rose-300' : 'opacity-80'}`}
           >
             <span>💀 {shipDeathCount}/2</span>
           </span>
@@ -2916,39 +2914,30 @@ export function GhostShipMysteryGame({
           <button
             type="button"
             onClick={() => setShowWayfinder((v) => !v)}
-            className={`inline-flex shrink-0 items-center gap-0.5 rounded-md border px-1.5 py-1 font-bold transition ${
-              showWayfinder
-                ? 'border-amber-300/85 bg-amber-500/25 text-amber-100 hover:bg-amber-500/35'
-                : 'border-slate-700 bg-slate-900/90 text-slate-400 hover:border-cyan-400/50 hover:text-slate-200'
-            }`}
+            data-active={showWayfinder}
+            className={`px-btn shrink-0 ${showWayfinder ? 'px-btn-accent' : ''}`}
             title={showWayfinder ? '隐藏场景方向指引与目标信标' : '开启场景方向指引与目标信标'}
           >
-            <span>🧭</span>
-            <span>指引</span>
+            <span>🧭 指引</span>
           </button>
 
           <button
             type="button"
             onClick={triggerProgressiveHint}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-amber-400/65 bg-amber-950/75 px-1.5 py-1 font-bold text-amber-100 transition hover:bg-amber-900/80"
+            className="px-btn px-btn-accent shrink-0"
             title="获取渐进式解谜提示并脉冲高亮当前目标"
           >
-            <span>💡</span>
-            <span>提示</span>
+            <span>💡 提示</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
-            className={`inline-flex shrink-0 items-center gap-0.5 rounded-md border px-1.5 py-1 font-bold transition ${
-              showHints
-                ? 'border-cyan-300/85 bg-cyan-500/25 text-cyan-100 hover:bg-cyan-500/35'
-                : 'border-slate-700 bg-slate-900/90 text-slate-400 hover:border-cyan-400/50 hover:text-slate-200'
-            }`}
+            data-active={showHints}
+            className="px-btn shrink-0"
             title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
           >
-            <span>🔍</span>
-            <span>提示框</span>
+            <span>🔍 线索</span>
           </button>
 
           <button
@@ -2963,18 +2952,19 @@ export function GhostShipMysteryGame({
               }
               setShowNotebook(true);
             }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-cyan-400/55 bg-slate-900/90 px-1.5 py-1 font-bold text-cyan-100 hover:bg-slate-800"
+            className="px-btn shrink-0"
             title="打开珍珠航海手账查看物证与证言 (Tab)"
           >
-            <Compass className="h-3.5 w-3.5 text-amber-300" />
+            <Compass className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">手账</span>
           </button>
 
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
-            className="shrink-0 rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
+            className="px-btn px-btn-icon shrink-0"
             title={muted ? '开启音乐与音效' : '静音'}
+            aria-label={muted ? '开启声音' : '静音'}
           >
             {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
           </button>
@@ -2988,7 +2978,7 @@ export function GhostShipMysteryGame({
               setActiveMinigame(null);
               setPhase('lobby');
             }}
-            className="shrink-0 rounded-md border border-slate-700 bg-slate-900 px-1.5 py-1 font-bold text-slate-300 hover:bg-slate-800"
+            className="px-btn shrink-0"
           >
             简介
           </button>
@@ -2996,13 +2986,7 @@ export function GhostShipMysteryGame({
       </header>
 
       {/* GOLDEN NEXT-STEP NARRATIVE DIRECTIVE BANNER (Zero Stage Overlap; hidden on mobile/compact fullscreen) */}
-      <div
-        className={`shrink-0 border-b px-3 py-1 text-center text-[11px] font-bold max-md:hidden [@media(max-height:540px)]:hidden ${
-          stageMode === 'cutscene'
-            ? 'border-cyan-500/35 bg-gradient-to-r from-[#071428] via-[#0f294d] to-[#071428] text-cyan-100'
-            : 'border-amber-400/40 bg-gradient-to-r from-[#1a1307] via-[#2b1e0a] to-[#1a1307] text-amber-100'
-        }`}
-      >
+      <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 text-center text-[11px] font-bold text-[var(--px-badge-fg)] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <span>
             🎬 {chapterInfo.pill} · 剧情演绎中（点击画面或按 Space 继续）
@@ -3013,7 +2997,7 @@ export function GhostShipMysteryGame({
       </div>
 
       {/* TABLET COMPACT DECK SWITCHER STRIP (768px..1279px & >540px tall; hidden on mobile/compact fullscreen) */}
-      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/60 bg-slate-950/90 px-2 py-1 xl:hidden max-md:hidden [@media(max-height:540px)]:hidden">
+      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-2 py-1 xl:hidden max-md:hidden [@media(max-height:540px)]:hidden">
         {GHOST_SHIP_DECK_ORDER.map((did) => {
           const d = GHOST_SHIP_DECKS[did];
           const locked = Boolean(d.lockedUntilFiveClues && !vaultUnlocked);
@@ -3031,16 +3015,9 @@ export function GhostShipMysteryGame({
               type="button"
               disabled={stageMode === 'cutscene'}
               onClick={() => enterDeck(did)}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                active
-                  ? 'border-cyan-300 bg-cyan-500/20 text-cyan-100'
-                  : locked
-                    ? 'border-slate-800 bg-slate-900/50 text-slate-500'
-                    : isRecommended
-                      ? 'border-amber-300/80 bg-amber-500/20 text-amber-100'
-                      : allDeckDone
-                        ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200'
-                        : 'border-slate-700 bg-slate-900 text-slate-200'
+              data-active={active}
+              className={`px-btn shrink-0 !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
+                active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
               }`}
             >
               {locked ? '🔒' : allDeckDone ? '✓' : isRecommended ? '★' : '•'} {COMPACT_DECK_LABELS[did]}
@@ -3186,14 +3163,14 @@ export function GhostShipMysteryGame({
           <button
             type="button"
             onClick={handleExitShip}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/75 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:scale-95"
+            className="px-float-pill inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
           >
             <ArrowLeft className="h-3 w-3" />
-            <span>离开</span>
+            <span>返回</span>
           </button>
-          <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full border border-cyan-400/45 bg-slate-950/85 px-2.5 py-1 text-[10px] font-black text-cyan-100 shadow-lg backdrop-blur-xs">
-            <span className="shrink-0 text-amber-300">{chapterInfo.pill}</span>
-            <span className="truncate text-cyan-200/90">· {COMPACT_DECK_LABELS[deckId]}</span>
+          <span className="px-plate min-w-0 truncate !py-1 !text-[10px]">
+            <span className="shrink-0">{chapterInfo.pill}</span>
+            <span className="truncate opacity-85">· {COMPACT_DECK_LABELS[deckId]}</span>
           </span>
         </div>
 
@@ -3201,11 +3178,11 @@ export function GhostShipMysteryGame({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className="fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border border-cyan-300/70 bg-slate-950/90 px-2.5 py-1 text-[11px] font-black text-cyan-100 shadow-lg backdrop-blur-xs active:scale-95"
+          className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
           aria-expanded={mobileMenuOpen}
           aria-label="更多菜单"
         >
-          <span>{mobileMenuOpen ? '✕ 关闭' : '≡ 更多'}</span>
+          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
         </button>
 
         {/* Scrollable Dropdown Menu + Backdrop */}
@@ -3215,16 +3192,16 @@ export function GhostShipMysteryGame({
               className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto rounded-xl border-2 border-cyan-400/55 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto p-2.5 text-xs">
               {/* Current Narrative Cue & Death Codex Status */}
-              <div className="mb-2 rounded-lg border border-amber-400/30 bg-amber-950/35 px-2.5 py-1.5 text-[11px] leading-snug text-amber-100">
+              <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span className="font-black text-amber-300">{chapterInfo.pill}</span>
-                  <span className="rounded bg-rose-950/85 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+                  <span className="font-black text-[var(--px-badge-fg)]">{chapterInfo.pill}</span>
+                  <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
                     💀 死局 {shipDeathCount}/2
                   </span>
                 </div>
-                <p className="text-[10px] text-amber-100/90">
+                <p className="text-[10px] text-[var(--px-fg)]">
                   {stageMode === 'cutscene'
                     ? '🎬 剧情演绎中（点击画面或右下角继续）'
                     : chapterInfo.hint}
@@ -3233,7 +3210,7 @@ export function GhostShipMysteryGame({
 
               {/* 5-Deck Galleon Switcher */}
               <div className="mb-2.5">
-                <div className="mb-1 text-[10px] font-black tracking-wide text-cyan-300/90">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
                   ⚓ 船舱甲板切换
                 </div>
                 <div className="grid grid-cols-2 gap-1">
@@ -3257,16 +3234,9 @@ export function GhostShipMysteryGame({
                           enterDeck(did);
                           setMobileMenuOpen(false);
                         }}
-                        className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition disabled:opacity-50 ${
-                          active
-                            ? 'border-cyan-300 bg-cyan-500/25 text-cyan-100'
-                            : locked
-                              ? 'border-slate-800 bg-slate-900/55 text-slate-500'
-                              : isRecommended
-                                ? 'border-amber-300/80 bg-amber-500/20 text-amber-100'
-                                : allDeckDone
-                                  ? 'border-emerald-500/45 bg-emerald-950/50 text-emerald-200'
-                                  : 'border-slate-700 bg-slate-900 text-slate-200'
+                        data-active={active}
+                        className={`px-btn !justify-start disabled:opacity-50 ${
+                          active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
                         }`}
                       >
                         <span>{locked ? '🔒' : allDeckDone ? '✓' : isRecommended ? '★' : '•'}</span>
@@ -3279,18 +3249,15 @@ export function GhostShipMysteryGame({
 
               {/* Exploration Aids & Display Toggles */}
               <div className="mb-2.5">
-                <div className="mb-1 text-[10px] font-black tracking-wide text-cyan-300/90">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
                   🧭 探索辅助与显示
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showWayfinder
-                        ? 'border-amber-300/80 bg-amber-500/20 text-amber-100'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showWayfinder}
+                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
                     🧭 指引：{showWayfinder ? '开' : '关'}
                   </button>
@@ -3300,32 +3267,29 @@ export function GhostShipMysteryGame({
                       triggerProgressiveHint();
                       setMobileMenuOpen(false);
                     }}
-                    className="rounded-lg border border-amber-400/65 bg-amber-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn px-btn-accent !justify-start"
                   >
                     💡 渐进提示
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showHints
-                        ? 'border-cyan-300/80 bg-cyan-500/20 text-cyan-100'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showHints}
+                    className="px-btn !justify-start"
                   >
-                    🔍 提示框：{showHints ? '开' : '关'}
+                    🔍 线索框：{showHints ? '开' : '关'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-cyan-100"
+                    className="px-btn !justify-start"
                   >
                     💬 {bubbleMode ? '气泡模式' : '字幕模式'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
-                    className="col-span-2 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn col-span-2 !justify-start"
                   >
                     {muted ? '🔇 配乐音效：已静音（点击开启）' : '🔊 配乐音效：开启中（点击静音）'}
                   </button>
@@ -3333,7 +3297,7 @@ export function GhostShipMysteryGame({
               </div>
 
               {/* Notebook, Bonus Mechanisms & Navigation */}
-              <div className="space-y-1.5 border-t border-slate-800 pt-2">
+              <div className="space-y-1.5 border-t-2 border-[var(--px-ink)] pt-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -3347,10 +3311,10 @@ export function GhostShipMysteryGame({
                     setMobileMenuOpen(false);
                     setShowNotebook(true);
                   }}
-                  className="flex w-full items-center justify-between rounded-lg border border-cyan-400/55 bg-cyan-950/60 px-2.5 py-1.5 text-[11px] font-black text-cyan-100"
+                  className="px-btn w-full !justify-between"
                 >
-                  <span>🧭 珍珠航海手账（物证/证言）</span>
-                  <span className="text-[10px] text-amber-300">
+                  <span>🧭 珍珠航海手账</span>
+                  <span className="text-[10px] opacity-85">
                     {sessionClues.length}/{GHOST_SHIP_CLUES.length}
                   </span>
                 </button>
@@ -3372,10 +3336,10 @@ export function GhostShipMysteryGame({
                       modalOpenRef.current = true;
                       setActiveMinigame('ship_morse_lamp');
                     }}
-                    className="flex w-full items-center justify-between rounded-lg border border-sky-400/60 bg-sky-950/75 px-2.5 py-1.5 text-[11px] font-bold text-sky-100"
+                    className={`px-btn w-full !justify-between ${morseLampSolved ? '' : 'px-btn-accent'}`}
                   >
                     <span>{morseLampSolved ? '✓ 冥海信号已应答' : '🔦 船首摩斯信号灯'}</span>
-                    <span className="text-[10px] text-sky-300">+30🍯</span>
+                    <span className="text-[10px]">+30🍯</span>
                   </button>
                 )}
 
@@ -3386,7 +3350,7 @@ export function GhostShipMysteryGame({
                       setMobileMenuOpen(false);
                       triggerQuarterdeckSailMechanism();
                     }}
-                    className="w-full rounded-lg border border-amber-400/60 bg-amber-950/70 px-2.5 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn w-full !justify-start"
                   >
                     ⛵ {sailMechanismOpen ? '主桅金帆已满胀' : '拉起主桅扬帆索 / 解锁舵销'}
                   </button>
@@ -3399,7 +3363,7 @@ export function GhostShipMysteryGame({
                       setMobileMenuOpen(false);
                       triggerCargoBellMechanism();
                     }}
-                    className="w-full rounded-lg border border-amber-400/60 bg-amber-950/70 px-2.5 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn w-full !justify-start"
                   >
                     🔔 {bellMechanismPulled ? '铜钟暗索已锁死' : '拉响水密舱铜钟暗索'}
                   </button>
@@ -3416,7 +3380,7 @@ export function GhostShipMysteryGame({
                       setActiveMinigame(null);
                       setPhase('lobby');
                     }}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-slate-200"
+                    className="px-btn"
                   >
                     📖 副本简介
                   </button>
@@ -3426,7 +3390,7 @@ export function GhostShipMysteryGame({
                       setMobileMenuOpen(false);
                       handleExitShip();
                     }}
-                    className="rounded-lg border border-amber-400/75 bg-amber-950/85 px-2 py-1.5 text-[11px] font-black text-amber-100"
+                    className="px-btn !text-rose-200"
                   >
                     ← 返回珊瑚岛
                   </button>
@@ -3445,7 +3409,7 @@ export function GhostShipMysteryGame({
               e.stopPropagation();
               advanceBeat();
             }}
-            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-cyan-300/85 bg-cyan-400/95 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+            className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1 active:scale-95"
           >
             <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
           </button>
@@ -3469,7 +3433,7 @@ export function GhostShipMysteryGame({
                 onPointerCancel={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-cyan-400/45 bg-slate-950/85 text-slate-100 shadow-md backdrop-blur-xs active:bg-cyan-400 active:text-slate-950"
+                className="px-btn px-btn-icon !h-8 !w-8"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -3489,7 +3453,7 @@ export function GhostShipMysteryGame({
                 onPointerCancel={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-cyan-400/45 bg-slate-950/85 text-slate-100 shadow-md backdrop-blur-xs active:bg-cyan-400 active:text-slate-950"
+                className="px-btn px-btn-icon !h-8 !w-8"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -3497,10 +3461,8 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={() => enterDeck(leftExit.targetDeck, { fromSide: 'left' })}
-                  className={`inline-flex h-8 items-center gap-0.5 rounded-full border px-2 text-[10px] font-black shadow-md backdrop-blur-xs ${
-                    showWayfinder && wayfinderInfo.doorSide === 'left'
-                      ? 'border-amber-300 bg-amber-500/30 text-amber-100'
-                      : 'border-slate-700 bg-slate-950/85 text-slate-200'
+                  className={`px-btn !h-8 !px-2 !text-[10px] ${
+                    showWayfinder && wayfinderInfo.doorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
                   }`}
                 >
                   <span>←</span>
@@ -3511,12 +3473,12 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={() => enterDeck(rightExit.targetDeck, { fromSide: 'right' })}
-                  className={`inline-flex h-8 items-center gap-0.5 rounded-full border px-2 text-[10px] font-black shadow-md backdrop-blur-xs ${
+                  className={`px-btn !h-8 !px-2 !text-[10px] ${
                     rightExit.requiresVaultUnlock && !vaultUnlocked
-                      ? 'border-slate-800 bg-slate-950/75 text-slate-500'
+                      ? 'opacity-50'
                       : showWayfinder && wayfinderInfo.doorSide === 'right'
-                        ? 'border-amber-300 bg-amber-500/30 text-amber-100'
-                        : 'border-slate-700 bg-slate-950/85 text-slate-200'
+                        ? 'px-btn-accent animate-pulse'
+                        : ''
                   }`}
                 >
                   <DoorOpen className="h-3 w-3" />
@@ -3531,11 +3493,7 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
-                  className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95 ${
-                    nearbyHotspot.kind === 'crew'
-                      ? 'border-cyan-200 bg-cyan-300'
-                      : 'border-amber-200 bg-amber-400'
-                  }`}
+                  className="px-btn px-btn-accent active:scale-95"
                 >
                   <span>{nearbyHotspot.emoji}</span>
                   <span className="max-w-[120px] truncate">{nearbyActionLabel}</span>
@@ -3545,7 +3503,7 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={() => enterDeck(crossDeckTargetId)}
-                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300/90 bg-gradient-to-r from-amber-400 to-cyan-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+                  className="px-btn px-btn-accent active:scale-95"
                 >
                   <span>🧭 去「{COMPACT_DECK_LABELS[crossDeckTargetId]}」→</span>
                 </button>
@@ -3554,7 +3512,7 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={startDawnFinale}
-                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+                  className="px-btn px-btn-accent active:scale-95"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>🌅 破晓大结局</span>
@@ -3566,12 +3524,12 @@ export function GhostShipMysteryGame({
       </div>
 
       {/* SLIM BOTTOM ACTION BAR (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
-      <footer className="relative z-30 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
+      <footer className="px-stage-header relative z-30 flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
-            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-cyan-200/90">
-              <span className="truncate">{resolvedSpeakerName || currentDeck.name}</span>
-              <span className="shrink-0 text-slate-400">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold">
+              <span className="truncate text-[var(--px-badge-fg)]">{resolvedSpeakerName || currentDeck.name}</span>
+              <span className="shrink-0 text-[var(--px-muted)]">
                 第 {beatIndex + 1}/{Math.max(1, activeBeats.length)} 句
               </span>
             </div>
@@ -3584,9 +3542,9 @@ export function GhostShipMysteryGame({
                   e.stopPropagation();
                   setBubbleMode((v) => !v);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-cyan-400/60"
+                className="px-btn"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-cyan-300" />
+                <MessageCircle className="h-3.5 w-3.5" />
                 <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
               </button>
               <button
@@ -3597,7 +3555,7 @@ export function GhostShipMysteryGame({
                   e.stopPropagation();
                   advanceBeat();
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-cyan-300/80 bg-cyan-400 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-cyan-300"
+                className="px-btn px-btn-accent"
               >
                 <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
@@ -3621,7 +3579,7 @@ export function GhostShipMysteryGame({
                 onPointerLeave={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-cyan-400 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -3638,7 +3596,7 @@ export function GhostShipMysteryGame({
                 onPointerLeave={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-cyan-400 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -3647,18 +3605,13 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={() => enterDeck(leftExit.targetDeck, { fromSide: 'left' })}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                  className={`px-btn ${
                     showWayfinder && wayfinderInfo.doorSide === 'left'
-                      ? 'border-amber-300/90 bg-amber-500/20 text-amber-100 shadow-sm hover:bg-amber-500/30'
-                      : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-cyan-400/60'
+                      ? 'px-btn-accent animate-pulse'
+                      : ''
                   }`}
                 >
-                  {showWayfinder && wayfinderInfo.doorSide === 'left' && (
-                    <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-300" />
-                  )}
-                  <DoorOpen
-                    className={`h-3.5 w-3.5 ${showWayfinder && wayfinderInfo.doorSide === 'left' ? 'text-amber-300' : 'text-cyan-300'}`}
-                  />
+                  <DoorOpen className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">← {leftExit.label}</span>
                   <span className="sm:hidden">←</span>
                 </button>
@@ -3668,12 +3621,12 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={() => enterDeck(rightExit.targetDeck, { fromSide: 'right' })}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                  className={`px-btn ${
                     rightExit.requiresVaultUnlock && !vaultUnlocked
-                      ? 'border-slate-800 bg-slate-900/60 text-slate-500'
+                      ? 'opacity-50'
                       : showWayfinder && wayfinderInfo.doorSide === 'right'
-                        ? 'border-amber-300/90 bg-amber-500/20 text-amber-100 shadow-sm hover:bg-amber-500/30'
-                        : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-cyan-400/60'
+                        ? 'px-btn-accent animate-pulse'
+                        : ''
                   }`}
                 >
                   <span className="hidden sm:inline">
@@ -3681,14 +3634,7 @@ export function GhostShipMysteryGame({
                     {rightExit.label} →
                   </span>
                   <span className="sm:hidden">→</span>
-                  <DoorOpen
-                    className={`h-3.5 w-3.5 ${showWayfinder && wayfinderInfo.doorSide === 'right' && !(rightExit.requiresVaultUnlock && !vaultUnlocked) ? 'text-amber-300' : 'text-cyan-300'}`}
-                  />
-                  {showWayfinder &&
-                    wayfinderInfo.doorSide === 'right' &&
-                    !(rightExit.requiresVaultUnlock && !vaultUnlocked) && (
-                      <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-300" />
-                    )}
+                  <DoorOpen className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -3712,11 +3658,7 @@ export function GhostShipMysteryGame({
                     setActiveMinigame('ship_morse_lamp');
                   }}
                   title="船首信号灯 · 冥海摩斯应答（额外隐藏机关 · 首破奖励 +30 🍯）"
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black shadow-sm transition ${
-                    morseLampSolved
-                      ? 'border-emerald-400/65 bg-emerald-950/80 text-emerald-200 hover:bg-emerald-900/80'
-                      : 'border-sky-300/85 bg-sky-950/90 text-sky-100 hover:bg-sky-900'
-                  }`}
+                  className={`px-btn ${morseLampSolved ? '' : 'px-btn-accent'}`}
                 >
                   <span>{morseLampSolved ? '✓ 冥海信号已应答' : '🔦 船首摩斯信号灯'}</span>
                 </button>
@@ -3731,11 +3673,7 @@ export function GhostShipMysteryGame({
                       ? '主桅金帆已满胀锁定'
                       : '拉起主桅扬帆索并解锁舵销，触发金帆满胀特写镜头'
                   }
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black shadow-sm ${
-                    sailMechanismOpen
-                      ? 'border-emerald-400/60 bg-emerald-950/80 text-emerald-200'
-                      : 'border-amber-300/80 bg-amber-950/90 text-amber-100 hover:bg-amber-900'
-                  }`}
+                  className={`px-btn ${sailMechanismOpen ? '' : 'px-btn-accent'}`}
                 >
                   <span>⛵</span>
                   <span className="hidden sm:inline">
@@ -3754,11 +3692,7 @@ export function GhostShipMysteryGame({
                       ? '水密舱铜钟暗索已拉紧锁死'
                       : '拉响水密舱铜钟暗索，近景特写青铜船钟与共鸣金波'
                   }
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black shadow-sm ${
-                    bellMechanismPulled
-                      ? 'border-emerald-400/60 bg-emerald-950/80 text-emerald-200'
-                      : 'border-amber-300/80 bg-amber-950/90 text-amber-100 hover:bg-amber-900'
-                  }`}
+                  className={`px-btn ${bellMechanismPulled ? '' : 'px-btn-accent'}`}
                 >
                   <span>🔔</span>
                   <span className="hidden sm:inline">
@@ -3772,11 +3706,7 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-md ${
-                    nearbyHotspot.kind === 'crew'
-                      ? 'border-cyan-300 bg-cyan-300 hover:bg-cyan-200'
-                      : 'border-amber-300 bg-amber-400 hover:bg-amber-300'
-                  }`}
+                  className="px-btn px-btn-accent"
                 >
                   <span>{nearbyHotspot.emoji}</span>
                   <span>{nearbyActionLabel}</span>
@@ -3789,7 +3719,7 @@ export function GhostShipMysteryGame({
                   type="button"
                   onClick={() => enterDeck(crossDeckTargetId)}
                   title={`一键前往 ${GHOST_SHIP_DECKS[crossDeckTargetId].fullTitle}`}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300/90 bg-gradient-to-r from-amber-400 via-yellow-300 to-cyan-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                  className="px-btn px-btn-accent"
                 >
                   <span>🧭 前往「{COMPACT_DECK_LABELS[crossDeckTargetId]}」→</span>
                 </button>
@@ -3799,7 +3729,7 @@ export function GhostShipMysteryGame({
                 <button
                   type="button"
                   onClick={startDawnFinale}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                  className="px-btn px-btn-accent"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>🌅 破晓星潮启航大结局</span>

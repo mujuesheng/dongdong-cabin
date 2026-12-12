@@ -944,6 +944,22 @@ export function addTownHoneyCoins(delta: number): number {
   return nextCoins;
 }
 
+/**
+ * Sets the unified Honey Coin (🍯 蜜罐币) balance directly to an exact non-negative integer.
+ */
+export function setTownHoneyCoins(amount: number): number {
+  const save = loadLyingFlatSave();
+  const nextCoins = Number.isFinite(amount) ? Math.max(0, Math.min(999_999_999, Math.trunc(amount))) : 0;
+  saveLyingFlatSave({
+    ...save,
+    honeyCoins: nextCoins,
+  });
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: nextCoins }));
+  }
+  return nextCoins;
+}
+
 // ---------------------------------------------------------------------------
 // 8. Lookups & Activity Recording Helpers
 // ---------------------------------------------------------------------------

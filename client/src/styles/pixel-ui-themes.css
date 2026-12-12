@@ -1,0 +1,937 @@
+/* ============================================================================
+ * 东东的小屋 · 专属场景像素艺术 UI 体系 (Per-Scene Handcrafted Pixel UI)
+ * Zero generic AI glassmorphism, zero flat SaaS rectangles.
+ * Every map, town, interior, mystery instance & mini-game gets its own
+ * tactile pixel-notched frame, corner rivets, surface grain & bevel buttons.
+ * ============================================================================ */
+
+:root {
+  /* Default Warm Cabin Oak & Parchment tokens */
+  --px-ink: #2a170b;
+  --px-frame: #6b3d1e;
+  --px-frame-hi: #b57742;
+  --px-frame-lo: #3f220f;
+  --px-bg: #f6e6c4;
+  --px-bg-2: #ebd1a1;
+  --px-head-bg: #6e3f1f;
+  --px-head-fg: #fff4d6;
+  --px-fg: #3b210e;
+  --px-muted: #784c28;
+  --px-accent: #e5a93c;
+  --px-accent-fg: #351b09;
+  --px-rivet: #f5cd6e;
+  --px-btn-bg: #f8d47c;
+  --px-btn-bg2: #e7b048;
+  --px-btn-hi: #fff3c4;
+  --px-btn-lo: #b87c24;
+  --px-btn-fg: #381e0c;
+  --px-card-bg: #fff6e0;
+  --px-card-border: #b88246;
+  --px-badge-bg: #462511;
+  --px-badge-fg: #fde5a0;
+  --px-grain: repeating-linear-gradient(
+    0deg,
+    rgba(92, 48, 16, 0.035) 0px,
+    rgba(92, 48, 16, 0.035) 2px,
+    transparent 2px,
+    transparent 6px
+  );
+}
+
+/* ============================================================================
+ * 19 BESPOKE PER-SCENE PIXEL UI THEMES
+ * ============================================================================ */
+
+/* 1. 🏡 东东小屋 · 暖橡木与蜂蜜羊皮纸 */
+[data-px-theme='cabin'] {
+  --px-ink: #2a170b;
+  --px-frame: #6b3d1e;
+  --px-frame-hi: #b87c47;
+  --px-frame-lo: #3e210e;
+  --px-bg: #f6e6c4;
+  --px-bg-2: #e9ce9c;
+  --px-head-bg: #6b3d1e;
+  --px-head-fg: #fff3d1;
+  --px-fg: #3b210e;
+  --px-muted: #754a26;
+  --px-accent: #e7a93b;
+  --px-accent-fg: #351b09;
+  --px-rivet: #f6cf70;
+  --px-btn-bg: #fae094;
+  --px-btn-bg2: #e7b14a;
+  --px-btn-hi: #fff7d6;
+  --px-btn-lo: #b47822;
+  --px-btn-fg: #381e0c;
+  --px-card-bg: #fff6e0;
+  --px-card-border: #ba8447;
+  --px-badge-bg: #462410;
+  --px-badge-fg: #fde59c;
+}
+
+/* 2. 🏮 福瑞夜市 / 森林车站 / 拉面馆 · 朱漆灯笼木牌 */
+[data-px-theme='lantern'] {
+  --px-ink: #24090c;
+  --px-frame: #7a1c20;
+  --px-frame-hi: #c9473d;
+  --px-frame-lo: #450d10;
+  --px-bg: #311216;
+  --px-bg-2: #220b0e;
+  --px-head-bg: #6d181c;
+  --px-head-fg: #ffe9b8;
+  --px-fg: #ffefd4;
+  --px-muted: #d9a78e;
+  --px-accent: #f5b642;
+  --px-accent-fg: #361206;
+  --px-rivet: #f7c95c;
+  --px-btn-bg: #9b2626;
+  --px-btn-bg2: #6f171b;
+  --px-btn-hi: #db5846;
+  --px-btn-lo: #4a0e12;
+  --px-btn-fg: #fff1cc;
+  --px-card-bg: #3e171c;
+  --px-card-border: #a63d33;
+  --px-badge-bg: #4a1013;
+  --px-badge-fg: #ffd97d;
+  --px-grain: repeating-linear-gradient(
+    90deg,
+    rgba(255, 200, 110, 0.04) 0px,
+    rgba(255, 200, 110, 0.04) 2px,
+    transparent 2px,
+    transparent 8px
+  );
+}
+
+/* 3. ❄️ 极光雪松镇 · 冰晶霜木与极光翡翠 */
+[data-px-theme='aurora'] {
+  --px-ink: #071324;
+  --px-frame: #214e73;
+  --px-frame-hi: #7dd3fc;
+  --px-frame-lo: #0d243b;
+  --px-bg: #10253d;
+  --px-bg-2: #0a192b;
+  --px-head-bg: #173a59;
+  --px-head-fg: #e2f7ff;
+  --px-fg: #e6f6ff;
+  --px-muted: #8fc5e3;
+  --px-accent: #34d399;
+  --px-accent-fg: #05261b;
+  --px-rivet: #bae6fd;
+  --px-btn-bg: #1e4b6e;
+  --px-btn-bg2: #12324d;
+  --px-btn-hi: #67c4f0;
+  --px-btn-lo: #0a1e30;
+  --px-btn-fg: #ecfeff;
+  --px-card-bg: #16314f;
+  --px-card-border: #4895bd;
+  --px-badge-bg: #081829;
+  --px-badge-fg: #7ef2cb;
+  --px-grain: repeating-linear-gradient(
+    135deg,
+    rgba(186, 230, 253, 0.05) 0px,
+    rgba(186, 230, 253, 0.05) 2px,
+    transparent 2px,
+    transparent 10px
+  );
+}
+
+/* 4. 🏰 暴风雪山庄 · 寒冬花岗岩银雕古堡框 */
+[data-px-theme='manor'] {
+  --px-ink: #0a0d17;
+  --px-frame: #3a4661;
+  --px-frame-hi: #9eb0cf;
+  --px-frame-lo: #1d2436;
+  --px-bg: #151b2b;
+  --px-bg-2: #0e1320;
+  --px-head-bg: #232c45;
+  --px-head-fg: #e8eefc;
+  --px-fg: #e2e8f6;
+  --px-muted: #98a6c4;
+  --px-accent: #a78bfa;
+  --px-accent-fg: #140b2e;
+  --px-rivet: #cbd5e1;
+  --px-btn-bg: #2a3450;
+  --px-btn-bg2: #1c243a;
+  --px-btn-hi: #6e7fa6;
+  --px-btn-lo: #111626;
+  --px-btn-fg: #eef2ff;
+  --px-card-bg: #1d253b;
+  --px-card-border: #55658a;
+  --px-badge-bg: #0d1220;
+  --px-badge-fg: #d8c9ff;
+  --px-grain: repeating-linear-gradient(
+    0deg,
+    rgba(203, 213, 225, 0.035) 0px,
+    rgba(203, 213, 225, 0.035) 2px,
+    transparent 2px,
+    transparent 8px
+  );
+}
+
+/* 5. ✨ 已净化雪松暖庄 · 暖炉松木金灯框 */
+[data-px-theme='manor-purified'] {
+  --px-ink: #221308;
+  --px-frame: #7c4a21;
+  --px-frame-hi: #e2a957;
+  --px-frame-lo: #47270f;
+  --px-bg: #2e1d11;
+  --px-bg-2: #21140b;
+  --px-head-bg: #5c3416;
+  --px-head-fg: #fff2cc;
+  --px-fg: #fef3d6;
+  --px-muted: #d9b584;
+  --px-accent: #fbbf24;
+  --px-accent-fg: #331906;
+  --px-rivet: #fde08a;
+  --px-btn-bg: #8c5223;
+  --px-btn-bg2: #623715;
+  --px-btn-hi: #d89652;
+  --px-btn-lo: #3d200a;
+  --px-btn-fg: #fff7dc;
+  --px-card-bg: #3b2616;
+  --px-card-border: #b3783b;
+  --px-badge-bg: #1f1208;
+  --px-badge-fg: #fde08a;
+}
+
+/* 6. 🌊 潮汐灯塔海滨镇 · 航海漂流柚木与黄铜铆钉 */
+[data-px-theme='seaside'] {
+  --px-ink: #0a1f30;
+  --px-frame: #1e4b6b;
+  --px-frame-hi: #e0b153;
+  --px-frame-lo: #0e2a40;
+  --px-bg: #e8f4fa;
+  --px-bg-2: #cfe6f2;
+  --px-head-bg: #173e5c;
+  --px-head-fg: #fff4d2;
+  --px-fg: #102a40;
+  --px-muted: #3c6582;
+  --px-accent: #e5a938;
+  --px-accent-fg: #2b1806;
+  --px-rivet: #f5cd6e;
+  --px-btn-bg: #21577d;
+  --px-btn-bg2: #153c59;
+  --px-btn-hi: #59a6d4;
+  --px-btn-lo: #0c2438;
+  --px-btn-fg: #f0f9ff;
+  --px-card-bg: #f6fbfe;
+  --px-card-border: #4e8ab0;
+  --px-badge-bg: #0f2c42;
+  --px-badge-fg: #fde699;
+  --px-grain: repeating-linear-gradient(
+    0deg,
+    rgba(20, 75, 115, 0.04) 0px,
+    rgba(20, 75, 115, 0.04) 2px,
+    transparent 2px,
+    transparent 6px
+  );
+}
+
+/* 7. 🔦 雾海灯塔副本 · 锈铜煤油灯与海图钢板 */
+[data-px-theme='lighthouse'] {
+  --px-ink: #07131a;
+  --px-frame: #274a57;
+  --px-frame-hi: #d99b43;
+  --px-frame-lo: #10252e;
+  --px-bg: #0e2029;
+  --px-bg-2: #08151c;
+  --px-head-bg: #183440;
+  --px-head-fg: #f7e6c4;
+  --px-fg: #e4f3f7;
+  --px-muted: #84b0bd;
+  --px-accent: #f59e0b;
+  --px-accent-fg: #291504;
+  --px-rivet: #e8b45c;
+  --px-btn-bg: #1f4452;
+  --px-btn-bg2: #132d38;
+  --px-btn-hi: #4b8a9c;
+  --px-btn-lo: #0a1b24;
+  --px-btn-fg: #ecfeff;
+  --px-card-bg: #142c38;
+  --px-card-border: #3d7485;
+  --px-badge-bg: #07141b;
+  --px-badge-fg: #fbbf24;
+}
+
+/* 8. 🍁 赤枫古镇 · 和风朱漆金箔绘马框 */
+[data-px-theme='maple'] {
+  --px-ink: #21090c;
+  --px-frame: #8f2222;
+  --px-frame-hi: #f0b354;
+  --px-frame-lo: #4d1012;
+  --px-bg: #2d1215;
+  --px-bg-2: #1f0b0e;
+  --px-head-bg: #7a1c1c;
+  --px-head-fg: #ffefd1;
+  --px-fg: #fff1dc;
+  --px-muted: #dba48c;
+  --px-accent: #f59e0b;
+  --px-accent-fg: #301204;
+  --px-rivet: #fbd06a;
+  --px-btn-bg: #a32c24;
+  --px-btn-bg2: #731b18;
+  --px-btn-hi: #e3654b;
+  --px-btn-lo: #470e0e;
+  --px-btn-fg: #fff4dc;
+  --px-card-bg: #3b181c;
+  --px-card-border: #c24b3a;
+  --px-badge-bg: #3b0d10;
+  --px-badge-fg: #fde08d;
+  --px-grain: repeating-linear-gradient(
+    45deg,
+    rgba(245, 179, 84, 0.04) 0px,
+    rgba(245, 179, 84, 0.04) 2px,
+    transparent 2px,
+    transparent 10px
+  );
+}
+
+/* 9. 🏮 赤枫百鬼夜行副本 · 暗夜朱印符箓漆框 */
+[data-px-theme='parade'] {
+  --px-ink: #170408;
+  --px-frame: #78121b;
+  --px-frame-hi: #ef4444;
+  --px-frame-lo: #3b070c;
+  --px-bg: #1c0910;
+  --px-bg-2: #12050a;
+  --px-head-bg: #520c14;
+  --px-head-fg: #ffe8c8;
+  --px-fg: #ffead6;
+  --px-muted: #c9898f;
+  --px-accent: #f59e0b;
+  --px-accent-fg: #260904;
+  --px-rivet: #fbbf24;
+  --px-btn-bg: #7d1720;
+  --px-btn-bg2: #4f0c14;
+  --px-btn-hi: #d13b40;
+  --px-btn-lo: #30060a;
+  --px-btn-fg: #fff2dc;
+  --px-card-bg: #290e16;
+  --px-card-border: #a32630;
+  --px-badge-bg: #2e080d;
+  --px-badge-fg: #fcd34d;
+}
+
+/* 10. 🏝️ 珊瑚珍珠岛 · 热带竹木与碧海贝壳框 */
+[data-px-theme='coral'] {
+  --px-ink: #07222b;
+  --px-frame: #156673;
+  --px-frame-hi: #5eead4;
+  --px-frame-lo: #0b3c45;
+  --px-bg: #0c2e38;
+  --px-bg-2: #082029;
+  --px-head-bg: #12525e;
+  --px-head-fg: #ecfeff;
+  --px-fg: #e8fdfc;
+  --px-muted: #84d1d6;
+  --px-accent: #fb923c;
+  --px-accent-fg: #2e1104;
+  --px-rivet: #fef08a;
+  --px-btn-bg: #18727d;
+  --px-btn-bg2: #0f4e59;
+  --px-btn-hi: #4fd4d4;
+  --px-btn-lo: #083038;
+  --px-btn-fg: #f0fdfa;
+  --px-card-bg: #123e4a;
+  --px-card-border: #2da6b0;
+  --px-badge-bg: #071f26;
+  --px-badge-fg: #fde08d;
+  --px-grain: repeating-linear-gradient(
+    90deg,
+    rgba(94, 234, 212, 0.04) 0px,
+    rgba(94, 234, 212, 0.04) 2px,
+    transparent 2px,
+    transparent 8px
+  );
+}
+
+/* 11. 🏴‍☠️ 星潮幽灵船副本 · 沉船绿锈铜与航海日志框 */
+[data-px-theme='ghostship'] {
+  --px-ink: #061414;
+  --px-frame: #1c4c47;
+  --px-frame-hi: #5eead4;
+  --px-frame-lo: #0d2b28;
+  --px-bg: #0c1f21;
+  --px-bg-2: #071417;
+  --px-head-bg: #153836;
+  --px-head-fg: #dffcf5;
+  --px-fg: #d9f7f0;
+  --px-muted: #7ab8ad;
+  --px-accent: #eab308;
+  --px-accent-fg: #241803;
+  --px-rivet: #34d399;
+  --px-btn-bg: #1b4d47;
+  --px-btn-bg2: #113330;
+  --px-btn-hi: #3ea89b;
+  --px-btn-lo: #091f1d;
+  --px-btn-fg: #e6fffa;
+  --px-card-bg: #122e30;
+  --px-card-border: #2e786e;
+  --px-badge-bg: #071717;
+  --px-badge-fg: #5eead4;
+}
+
+/* 12. 🦁 404 午夜动物园 · 斑驳铁网与夜视警示牌框 */
+[data-px-theme='zoo'] {
+  --px-ink: #060d14;
+  --px-frame: #274459;
+  --px-frame-hi: #38bdf8;
+  --px-frame-lo: #122230;
+  --px-bg: #0d1824;
+  --px-bg-2: #08101a;
+  --px-head-bg: #172e42;
+  --px-head-fg: #e0f2fe;
+  --px-fg: #e2f1fc;
+  --px-muted: #84a8c4;
+  --px-accent: #facc15;
+  --px-accent-fg: #241a03;
+  --px-rivet: #38bdf8;
+  --px-btn-bg: #1c3a52;
+  --px-btn-bg2: #112638;
+  --px-btn-hi: #4895bd;
+  --px-btn-lo: #0a1724;
+  --px-btn-fg: #e0f2fe;
+  --px-card-bg: #132536;
+  --px-card-border: #36688a;
+  --px-badge-bg: #071019;
+  --px-badge-fg: #facc15;
+  --px-grain: repeating-linear-gradient(
+    -45deg,
+    rgba(56, 189, 248, 0.04) 0px,
+    rgba(56, 189, 248, 0.04) 2px,
+    transparent 2px,
+    transparent 8px
+  );
+}
+
+/* 13. 🚂 K404 午夜怪谈列车 · 绿皮铁路铁皮与黄铜票牌框 */
+[data-px-theme='train'] {
+  --px-ink: #07120e;
+  --px-frame: #1f4f3c;
+  --px-frame-hi: #d4a843;
+  --px-frame-lo: #0e291e;
+  --px-bg: #10211b;
+  --px-bg-2: #091511;
+  --px-head-bg: #183b2e;
+  --px-head-fg: #fef0c7;
+  --px-fg: #e9f5ee;
+  --px-muted: #8cb59f;
+  --px-accent: #eab308;
+  --px-accent-fg: #241804;
+  --px-rivet: #f5cd6e;
+  --px-btn-bg: #1f523e;
+  --px-btn-bg2: #133628;
+  --px-btn-hi: #459472;
+  --px-btn-lo: #0a2117;
+  --px-btn-fg: #fef3c7;
+  --px-card-bg: #163026;
+  --px-card-border: #3a7a5f;
+  --px-badge-bg: #091711;
+  --px-badge-fg: #fde08a;
+}
+
+/* 14. 🏫 绒谷第一学园 & 高考重生 · 黑板粉笔木框 */
+[data-px-theme='school'] {
+  --px-ink: #13211a;
+  --px-frame: #8f5c30;
+  --px-frame-hi: #cfa068;
+  --px-frame-lo: #543216;
+  --px-bg: #1b3b2e;
+  --px-bg-2: #132b21;
+  --px-head-bg: #754822;
+  --px-head-fg: #fff7dc;
+  --px-fg: #f0f7f2;
+  --px-muted: #9ec4b2;
+  --px-accent: #fde047;
+  --px-accent-fg: #291e04;
+  --px-rivet: #f5cd6e;
+  --px-btn-bg: #275744;
+  --px-btn-bg2: #1a3d2f;
+  --px-btn-hi: #4d9678;
+  --px-btn-lo: #0f261d;
+  --px-btn-fg: #f7fdf9;
+  --px-card-bg: #214738;
+  --px-card-border: #9e6b3d;
+  --px-badge-bg: #10261d;
+  --px-badge-fg: #fef08a;
+}
+
+/* 15. 🏢 昭盛集团 & 真假千金 · 黑金大理石高定框 */
+[data-px-theme='zhaosheng'] {
+  --px-ink: #09090d;
+  --px-frame: #9e7a34;
+  --px-frame-hi: #f2d27e;
+  --px-frame-lo: #4d3912;
+  --px-bg: #14141c;
+  --px-bg-2: #0c0c12;
+  --px-head-bg: #1f1c26;
+  --px-head-fg: #f7df99;
+  --px-fg: #f7f1e1;
+  --px-muted: #b8a782;
+  --px-accent: #e8be5b;
+  --px-accent-fg: #1f1404;
+  --px-rivet: #f7df99;
+  --px-btn-bg: #292430;
+  --px-btn-bg2: #1a1721;
+  --px-btn-hi: #c49c48;
+  --px-btn-lo: #0e0c14;
+  --px-btn-fg: #fae4a6;
+  --px-card-bg: #1d1b26;
+  --px-card-border: #a88339;
+  --px-badge-bg: #0c0b10;
+  --px-badge-fg: #f7df99;
+}
+
+/* 16. 🏰 雾岭堡垒 & 末世生存 · 战备钢板铆钉框 */
+[data-px-theme='fortress'] {
+  --px-ink: #0c100d;
+  --px-frame: #465445;
+  --px-frame-hi: #94a88f;
+  --px-frame-lo: #232b23;
+  --px-bg: #1b221c;
+  --px-bg-2: #121713;
+  --px-head-bg: #2c382c;
+  --px-head-fg: #f5e6c4;
+  --px-fg: #e5ede4;
+  --px-muted: #98ab96;
+  --px-accent: #f59e0b;
+  --px-accent-fg: #261404;
+  --px-rivet: #d97706;
+  --px-btn-bg: #364536;
+  --px-btn-bg2: #243024;
+  --px-btn-hi: #6d856b;
+  --px-btn-lo: #161e16;
+  --px-btn-fg: #eef5ed;
+  --px-card-bg: #242e25;
+  --px-card-border: #5c6e5a;
+  --px-badge-bg: #111712;
+  --px-badge-fg: #fbbf24;
+  --px-grain: repeating-linear-gradient(
+    -45deg,
+    rgba(245, 158, 11, 0.045) 0px,
+    rgba(245, 158, 11, 0.045) 3px,
+    transparent 3px,
+    transparent 9px
+  );
+}
+
+/* 17. 🕹️ 像素游艺厅 & 街机大厅 · CRT 霓虹街机框 */
+[data-px-theme='arcade'] {
+  --px-ink: #0a0518;
+  --px-frame: #5b21b6;
+  --px-frame-hi: #e879f9;
+  --px-frame-lo: #2e1065;
+  --px-bg: #140b29;
+  --px-bg-2: #0c061c;
+  --px-head-bg: #2b1254;
+  --px-head-fg: #fdf4ff;
+  --px-fg: #f5ebff;
+  --px-muted: #b89ce0;
+  --px-accent: #22d3ee;
+  --px-accent-fg: #06212b;
+  --px-rivet: #22d3ee;
+  --px-btn-bg: #4c1d95;
+  --px-btn-bg2: #2e1065;
+  --px-btn-hi: #a855f7;
+  --px-btn-lo: #1e0a42;
+  --px-btn-fg: #fef08a;
+  --px-card-bg: #1f113d;
+  --px-card-border: #7e22ce;
+  --px-badge-bg: #0f0721;
+  --px-badge-fg: #67e8f9;
+  --px-grain: repeating-linear-gradient(
+    0deg,
+    rgba(232, 121, 249, 0.045) 0px,
+    rgba(232, 121, 249, 0.045) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+/* 18. 🐾 福瑞地牢冒险 · 玄石锻铁火把框 */
+[data-px-theme='dungeon'] {
+  --px-ink: #09080f;
+  --px-frame: #4c4361;
+  --px-frame-hi: #9486b3;
+  --px-frame-lo: #241f30;
+  --px-bg: #181524;
+  --px-bg-2: #100e18;
+  --px-head-bg: #29233b;
+  --px-head-fg: #fde8b8;
+  --px-fg: #ede9f7;
+  --px-muted: #a096bd;
+  --px-accent: #f59e0b;
+  --px-accent-fg: #261304;
+  --px-rivet: #f59e0b;
+  --px-btn-bg: #38304d;
+  --px-btn-bg2: #231e33;
+  --px-btn-hi: #716394;
+  --px-btn-lo: #141020;
+  --px-btn-fg: #fef3c7;
+  --px-card-bg: #221d33;
+  --px-card-border: #5e527a;
+  --px-badge-bg: #0e0c17;
+  --px-badge-fg: #fbbf24;
+  --px-grain: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.028) 0px,
+    rgba(255, 255, 255, 0.028) 2px,
+    transparent 2px,
+    transparent 10px
+  );
+}
+
+/* 19. 🌙 躺平发育·猛鬼宿舍 · 暗夜铁门警戒框 */
+[data-px-theme='dorm'] {
+  --px-ink: #070612;
+  --px-frame: #43346e;
+  --px-frame-hi: #a78bfa;
+  --px-frame-lo: #1f1738;
+  --px-bg: #121024;
+  --px-bg-2: #0b0917;
+  --px-head-bg: #241c42;
+  --px-head-fg: #ede9fe;
+  --px-fg: #ebe6ff;
+  --px-muted: #9c8fc7;
+  --px-accent: #22c55e;
+  --px-accent-fg: #052611;
+  --px-rivet: #f43f5e;
+  --px-btn-bg: #2f2552;
+  --px-btn-bg2: #1d1636;
+  --px-btn-hi: #6d59ad;
+  --px-btn-lo: #110c24;
+  --px-btn-fg: #f5f3ff;
+  --px-card-bg: #1c1733;
+  --px-card-border: #5a4891;
+  --px-badge-bg: #0b0917;
+  --px-badge-fg: #86efac;
+}
+
+/* 20. 🗺️ 世界地图图集 · 复古胡桃木卷轴航海图框 */
+[data-px-theme='atlas'] {
+  --px-ink: #241308;
+  --px-frame: #5e3519;
+  --px-frame-hi: #d6a251;
+  --px-frame-lo: #361c0b;
+  --px-bg: #f4e2bc;
+  --px-bg-2: #e5cb98;
+  --px-head-bg: #4d2a13;
+  --px-head-fg: #fcecc4;
+  --px-fg: #361d0b;
+  --px-muted: #6e4522;
+  --px-accent: #c98626;
+  --px-accent-fg: #fff9e6;
+  --px-rivet: #f2ca68;
+  --px-btn-bg: #f5d890;
+  --px-btn-bg2: #dfb156;
+  --px-btn-hi: #fff5d6;
+  --px-btn-lo: #a67224;
+  --px-btn-fg: #361c0a;
+  --px-card-bg: #fcf2d8;
+  --px-card-border: #ad793c;
+  --px-badge-bg: #3b1f0d;
+  --px-badge-fg: #f8d984;
+}
+
+/* ============================================================================
+ * HANDCRAFTED PIXEL-NOTCHED SILHOUETTES & TACTILE COMPONENTS
+ * ============================================================================ */
+
+@layer components {
+/* Slim Pixel Floating HUD Plaque (stepped pixel bevel + corner rivets) */
+.px-hud-bar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  background-color: var(--px-bg);
+  background-image: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg-2) 100%);
+  color: var(--px-fg);
+  border: 2px solid var(--px-ink);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px var(--px-frame),
+    inset 0 0 0 3px var(--px-frame-hi),
+    0 3px 0 0 rgba(0, 0, 0, 0.55);
+}
+
+.px-hud-bar::before,
+.px-hud-bar::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: var(--px-rivet);
+  box-shadow: 0 0 0 1px var(--px-ink);
+  pointer-events: none;
+}
+.px-hud-bar::before {
+  top: 2px;
+  left: 2px;
+}
+.px-hud-bar::after {
+  bottom: 2px;
+  right: 2px;
+}
+
+/* Tactile Physical Pixel Button (depresses on click!) */
+.px-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--px-btn-fg);
+  background: linear-gradient(180deg, var(--px-btn-bg) 0%, var(--px-btn-bg2) 100%);
+  border: 2px solid var(--px-ink);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 2px 0 0 var(--px-btn-hi),
+    inset 0 -2px 0 0 var(--px-btn-lo),
+    0 2px 0 0 var(--px-ink);
+  transition: transform 0.06s steps(2), filter 0.1s ease, box-shadow 0.06s steps(2);
+}
+
+.px-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 2px 0 0 var(--px-btn-hi),
+    inset 0 -2px 0 0 var(--px-btn-lo),
+    0 3px 0 0 var(--px-ink);
+}
+
+.px-btn:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 0 0 var(--px-btn-lo),
+    0 1px 0 0 var(--px-ink);
+}
+
+.px-btn[data-active='true'] {
+  outline: 2px solid var(--px-accent);
+  outline-offset: -1px;
+}
+
+.px-btn-accent {
+  background: linear-gradient(180deg, var(--px-accent) 0%, var(--px-frame-hi) 100%);
+  color: var(--px-accent-fg);
+}
+
+/* Square Icon-Only Pixel Button (compact HUD decluttering!) */
+.px-btn-icon {
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+/* Compact Scene Nameplate & Coin Counter */
+.px-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--px-badge-fg);
+  background: var(--px-badge-bg);
+  border: 2px solid var(--px-ink);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Non-Square Pixel-Notched RPG Modal Frame (with 4 Brass/Metal Corner Rivets!) */
+.px-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--px-fg);
+  background-color: var(--px-bg);
+  background-image: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg-2) 100%);
+  border: 3px solid var(--px-ink);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 3px var(--px-frame),
+    inset 0 0 0 5px var(--px-frame-hi),
+    0 10px 0 0 rgba(0, 0, 0, 0.45),
+    0 20px 44px rgba(0, 0, 0, 0.72);
+}
+
+.px-modal::before,
+.px-modal::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  z-index: 30;
+  background-repeat: no-repeat;
+}
+
+/* 4 crisp pixel corner studs inside every modal frame */
+.px-modal::before {
+  background-image:
+    linear-gradient(var(--px-rivet), var(--px-rivet)),
+    linear-gradient(var(--px-rivet), var(--px-rivet)),
+    linear-gradient(var(--px-rivet), var(--px-rivet)),
+    linear-gradient(var(--px-rivet), var(--px-rivet));
+  background-size: 5px 5px;
+  background-position: top left, top right, bottom left, bottom right;
+}
+
+.px-modal-head {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px;
+  background: linear-gradient(180deg, var(--px-head-bg) 0%, var(--px-frame-lo) 100%);
+  color: var(--px-head-fg);
+  border-bottom: 3px solid var(--px-ink);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 0 var(--px-frame-hi);
+}
+
+.px-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  cursor: pointer;
+  color: var(--px-head-fg);
+  background: linear-gradient(180deg, #b83b3b 0%, #7d1f1f 100%);
+  border: 2px solid var(--px-ink);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 196, 196, 0.45),
+    0 2px 0 0 var(--px-ink);
+  transition: transform 0.06s steps(2), filter 0.1s ease;
+}
+
+.px-close:hover {
+  filter: brightness(1.12);
+}
+
+.px-close:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 0 var(--px-ink);
+}
+
+/* Pixel Card inside Modals & Drawers */
+.px-card {
+  background: var(--px-card-bg);
+  color: var(--px-fg);
+  border: 2px solid var(--px-card-border);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+/* Instance / Game Top Header Bar (replaces generic bg-slate-950/95 headers!) */
+.px-stage-header {
+  background-color: var(--px-head-bg);
+  background-image: var(--px-grain), linear-gradient(180deg, var(--px-head-bg) 0%, var(--px-frame-lo) 100%);
+  color: var(--px-head-fg);
+  border-bottom: 3px solid var(--px-ink);
+  box-shadow: inset 0 -2px 0 var(--px-frame-hi), 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Mobile Floating More Drawer & Toggle inside Fullscreen Instances */
+.px-float-pill {
+  background: linear-gradient(180deg, var(--px-head-bg) 0%, var(--px-frame-lo) 100%);
+  color: var(--px-head-fg);
+  border: 2px solid var(--px-ink);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px var(--px-frame-hi),
+    0 2px 0 0 var(--px-ink);
+}
+
+.px-float-drawer {
+  background-color: var(--px-bg);
+  background-image: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg-2) 100%);
+  color: var(--px-fg);
+  border: 3px solid var(--px-ink);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px var(--px-frame),
+    inset 0 0 0 3px var(--px-frame-hi),
+    0 6px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* ============================================================================
+ * AUTOMATIC THEME INHERITANCE FOR LEGACY .stardew-wood / .stardew-btn
+ * Inside any [data-px-theme], even nested panels & popovers instantly adopt
+ * that scene's handcrafted pixel bevels instead of uniform yellow wood!
+ * ============================================================================ */
+[data-px-theme] .stardew-wood {
+  background-color: var(--px-bg);
+  background-image: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg-2) 100%);
+  border: 3px solid var(--px-ink);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 2px var(--px-frame),
+    inset 0 0 0 4px var(--px-frame-hi),
+    0 5px 0 0 rgba(0, 0, 0, 0.45);
+  color: var(--px-fg);
+}
+
+[data-px-theme] .stardew-btn {
+  background: linear-gradient(180deg, var(--px-btn-bg) 0%, var(--px-btn-bg2) 100%);
+  border: 2px solid var(--px-ink);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 2px 0 0 var(--px-btn-hi),
+    inset 0 -2px 0 0 var(--px-btn-lo),
+    0 2px 0 0 var(--px-ink);
+  color: var(--px-btn-fg);
+}
+
+[data-px-theme] .stardew-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 2px 0 0 var(--px-btn-hi),
+    inset 0 -2px 0 0 var(--px-btn-lo),
+    0 3px 0 0 var(--px-ink);
+}
+
+[data-px-theme] .stardew-btn:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 0 0 var(--px-btn-lo),
+    0 1px 0 0 var(--px-ink);
+}
+
+/* Compact phone landscape polish */
+@media (max-height: 460px) {
+  .px-hud-bar {
+    gap: 4px;
+    padding: 3px 5px;
+  }
+  .px-btn {
+    min-height: 26px;
+    padding: 2px 6px;
+    font-size: 10.5px;
+  }
+  .px-btn-icon {
+    min-width: 26px;
+    width: 26px;
+    height: 26px;
+  }
+  .px-modal-head {
+    padding: 6px 10px;
+  }
+}
+}

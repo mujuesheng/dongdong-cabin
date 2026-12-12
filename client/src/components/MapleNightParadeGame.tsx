@@ -2091,57 +2091,48 @@ export function MapleNightParadeGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-red-500/60 bg-[#140b16] text-amber-50 shadow-2xl"
+          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-red-500/30 bg-[#1f1020] px-3 py-2">
+          <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-amber-300" />
-              <span className="text-sm font-black tracking-wide text-amber-200">
+              <BookOpen className="h-4 w-4 text-[var(--px-accent)]" />
+              <span className="text-sm font-black tracking-wide">
                 赤枫五幕剧情卷宗
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowNotebook(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-red-950/80 px-2 py-1 text-xs font-black text-amber-100 hover:bg-red-900"
+              aria-label="关闭"
+              className="px-close"
             >
-              <X className="h-3.5 w-3.5" />
-              <span>关闭</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-1.5 border-b border-red-950/80 bg-[#190d1c] px-3 py-1.5 text-xs">
+          <div className="flex flex-wrap gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
             <button
               type="button"
               onClick={() => setNotebookTab('chapters')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                notebookTab === 'chapters'
-                  ? 'bg-gradient-to-r from-red-500 to-amber-500 text-slate-950'
-                  : 'bg-slate-900/80 text-slate-300 hover:bg-slate-800'
-              }`}
+              data-active={notebookTab === 'chapters'}
+              className={`px-btn ${notebookTab === 'chapters' ? 'px-btn-accent' : ''}`}
             >
               📖 五幕进度（第 {currentChapter.act}/5 幕）
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('rules')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                notebookTab === 'rules'
-                  ? 'bg-red-500 text-amber-50'
-                  : 'bg-slate-900/80 text-slate-300 hover:bg-slate-800'
-              }`}
+              data-active={notebookTab === 'rules'}
+              className={`px-btn ${notebookTab === 'rules' ? 'px-btn-accent' : ''}`}
             >
               🏮 民俗守则与物证（{sessionRules.length}/{MAPLE_RULES.length}）
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('folk')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                notebookTab === 'folk'
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'bg-slate-900/80 text-slate-300 hover:bg-slate-800'
-              }`}
+              data-active={notebookTab === 'folk'}
+              className={`px-btn ${notebookTab === 'folk' ? 'px-btn-accent' : ''}`}
             >
               🦊 引路人证言（{sessionNotes.length}/{MAPLE_FOLK_NOTES.length}）
             </button>
@@ -2156,35 +2147,25 @@ export function MapleNightParadeGame({
                   return (
                     <div
                       key={chap.act}
-                      className={`rounded-lg border p-2.5 ${
-                        active
-                          ? 'border-amber-400/80 bg-gradient-to-r from-[#2b1222] to-[#231222]'
-                          : completed
-                            ? 'border-emerald-500/45 bg-[#1b1420]'
-                            : 'border-slate-800 bg-slate-950/55 opacity-60'
-                      }`}
+                      className={`px-card p-2.5 ${active || completed ? '' : 'opacity-60'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-amber-200">
+                        <span className="font-black text-[var(--px-badge-fg)]">
                           {completed ? '✓ ' : active ? '▶ ' : '🔒 '}
                           {chap.pillLabel}
                         </span>
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                            completed
-                              ? 'bg-emerald-950/80 text-emerald-200'
-                              : active
-                                ? 'bg-amber-500/25 text-amber-200'
-                                : 'bg-slate-900 text-slate-400'
+                          className={`px-plate !py-0.5 !text-[10px] ${
+                            completed ? '!text-emerald-300' : ''
                           }`}
                         >
                           {completed ? '已破局' : active ? '进行中' : '待展开'}
                         </span>
                       </div>
                       {unlocked ? (
-                        <p className="mt-1 leading-relaxed text-amber-50/90">{chap.summary}</p>
+                        <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{chap.summary}</p>
                       ) : (
-                        <p className="mt-1 text-slate-500">推进当前章节调查，即可揭晓后续幕次真相。</p>
+                        <p className="mt-1 text-[var(--px-muted)]">推进当前章节调查，即可揭晓后续幕次真相。</p>
                       )}
                     </div>
                   );
@@ -2195,31 +2176,27 @@ export function MapleNightParadeGame({
                     return (
                       <div
                         key={rule.id}
-                        className={`rounded-lg border p-2.5 ${
-                          found
-                            ? 'border-red-400/55 bg-[#221224]'
-                            : 'border-slate-800 bg-slate-950/50 opacity-65'
-                        }`}
+                        className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="font-black text-amber-200">
+                          <span className="font-black text-[var(--px-badge-fg)]">
                             {found
                               ? `${rule.emoji} ${rule.title}`
                               : `🔒 线索${rule.numeral} · 待查证`}
                           </span>
-                          <span className="rounded bg-red-950/70 px-1.5 py-0.5 text-[10px] text-rose-200">
+                          <span className="px-plate !py-0.5 !text-[10px]">
                             {rule.sceneLabel}
                           </span>
                         </div>
                         {found ? (
                           <>
-                            <p className="mt-1 leading-relaxed text-amber-50/90">{rule.summary}</p>
-                            <p className="mt-1 rounded bg-red-950/55 px-2 py-1 text-[11px] font-bold text-amber-200">
+                            <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{rule.summary}</p>
+                            <p className="mt-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
                               🏮 民俗注记：{rule.folkloreNote}
                             </p>
                           </>
                         ) : (
-                          <p className="mt-1 text-slate-500">
+                          <p className="mt-1 text-[var(--px-muted)]">
                             前往「{rule.sceneLabel}」查验发光物证或完成古器交互即可载入卷宗。
                           </p>
                         )}
@@ -2231,32 +2208,28 @@ export function MapleNightParadeGame({
                     return (
                       <div
                         key={f.id}
-                        className={`rounded-lg border p-2.5 ${
-                          met
-                            ? 'border-amber-400/50 bg-[#221224]'
-                            : 'border-slate-800 bg-slate-950/50'
-                        }`}
+                        className={`px-card p-2.5 ${met ? '' : 'opacity-75'}`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="font-black text-amber-200">
+                          <span className="font-black text-[var(--px-badge-fg)]">
                             🦊 {f.name} · {f.role}
                           </span>
                           <div className="flex items-center gap-1">
-                            <span className="rounded bg-amber-950/80 px-1.5 py-0.5 text-[10px] text-amber-200">
+                            <span className="px-plate !py-0.5 !text-[10px]">
                               {f.speciesLabel}
                             </span>
-                            <span className="rounded bg-red-950/70 px-1.5 py-0.5 text-[10px] text-rose-200">
+                            <span className="px-plate !py-0.5 !text-[10px]">
                               {f.sceneLabel}
                             </span>
                           </div>
                         </div>
-                        <p className="mt-1 text-slate-300">{f.bio}</p>
+                        <p className="mt-1 text-[var(--px-fg)]">{f.bio}</p>
                         {met ? (
-                          <p className="mt-1.5 rounded bg-amber-950/50 px-2 py-1 text-[11px] text-amber-100">
+                          <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
                             💬 关键证言：{f.whisper}
                           </p>
                         ) : (
-                          <p className="mt-1 text-[11px] text-slate-500">
+                          <p className="mt-1 text-[11px] text-[var(--px-muted)]">
                             在「{f.sceneLabel}」与其交谈对质即可记录证言。
                           </p>
                         )}
@@ -2275,123 +2248,128 @@ export function MapleNightParadeGame({
   if (phase === 'lobby') {
     const savedRuleCount = save.discoveredRules.length;
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#130815] via-[#210d1b] to-[#0f0711] p-2 text-amber-50">
+      <div
+        data-px-theme="parade"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#130815] via-[#210d1b] to-[#0f0711] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-red-500/50 bg-[#160b18]/94 p-3.5 shadow-2xl sm:p-5">
-          {/* Header with Prominent Top-Left 返回赤枫古镇 Button */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-950/80 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+          {/* Header with Prominent Top-Left 返回 Button */}
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitParade}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-400/80 bg-red-950/90 px-3 py-1.5 text-xs font-black text-amber-100 shadow hover:bg-red-900"
+                className="px-btn shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>返回赤枫古镇</span>
+                <span>返回</span>
               </button>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-400/55 bg-red-950 text-xl">
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg">
                 🏮
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="text-base font-black tracking-wide text-amber-100 sm:text-xl">
+                  <h1 className="text-base font-black tracking-wide sm:text-lg">
                     《{MAPLE_LOBBY_META.title}》
                   </h1>
                   {save.cleared && (
-                    <span className="rounded bg-emerald-900/90 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                    <span className="px-plate !py-0.5 !text-[10px] !text-emerald-300">
                       ✓ 已护送归途
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-rose-200/75">{MAPLE_LOBBY_META.subtitle}</p>
+                <p className="text-[11px] text-[var(--px-muted)]">{MAPLE_LOBBY_META.subtitle}</p>
               </div>
             </div>
           </div>
 
-          {/* Spoiler-Free Folklore Premise */}
-          <div className="mt-3 rounded-xl border border-red-400/35 bg-gradient-to-r from-[#220e1e] via-[#2c1220] to-amber-950/45 p-3 text-xs leading-relaxed text-amber-50">
-            <p>{MAPLE_LOBBY_META.premise}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {MAPLE_LOBBY_META.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full border border-red-400/40 bg-red-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-200"
-                >
-                  🍁 {tag}
-                </span>
-              ))}
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            {/* Spoiler-Free Folklore Premise */}
+            <div className="px-card p-3 text-xs leading-relaxed">
+              <p>{MAPLE_LOBBY_META.premise}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {MAPLE_LOBBY_META.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-plate !py-0.5 !text-[10px]"
+                  >
+                    🍁 {tag}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
 
-          {/* Spoiler-Free 5-Character Furry Folklore Cast Roster */}
-          <div className="mt-3">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-rose-200/80">
-              <Users className="h-3.5 w-3.5 text-amber-300" />
-              <span>赤枫秋夜五位同行者（5 位毛绒民俗角色 · 零剧透介绍）</span>
-            </div>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {MAPLE_FOLK_NOTES.map((member) => (
-                <div
-                  key={member.id}
-                  className="rounded-lg border border-red-950/90 bg-[#1e0f1f]/90 px-2.5 py-2 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-amber-200">{member.name}</span>
-                    <span className="rounded bg-red-950/90 px-1.5 py-0.5 text-[10px] text-rose-200">
-                      {member.role} · {member.speciesLabel}
-                    </span>
+            {/* Spoiler-Free 5-Character Furry Folklore Cast Roster */}
+            <div className="mt-3">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
+                <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
+                <span>赤枫秋夜五位同行者（5 位毛绒民俗角色 · 零剧透介绍）</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {MAPLE_FOLK_NOTES.map((member) => (
+                  <div
+                    key={member.id}
+                    className="px-card px-2.5 py-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-[var(--px-badge-fg)]">{member.name}</span>
+                      <span className="px-plate !py-0.5 !text-[10px]">
+                        {member.role} · {member.speciesLabel}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[var(--px-muted)]">{member.bio}</p>
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-rose-100/70">{member.bio}</p>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
 
-          {/* Action Buttons */}
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startParadeJourney(savedRuleCount >= MAPLE_RULES.length)}
-              className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-300/85 bg-gradient-to-r from-red-500 via-orange-500 to-amber-400 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
-            >
-              <Flame className="h-4 w-4" />
-              <span>
-                {savedRuleCount > 0 && savedRuleCount < MAPLE_RULES.length
-                  ? `继续五幕奇案调查 (${savedRuleCount}/6)`
-                  : save.cleared
-                    ? '重温赤枫五幕奇案'
-                    : '提红灯笼 · 查清第一百盏灯'}
-              </span>
-            </button>
+            {/* Action Buttons */}
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startParadeJourney(savedRuleCount >= MAPLE_RULES.length)}
+                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm"
+              >
+                <Flame className="h-4 w-4" />
+                <span>
+                  {savedRuleCount > 0 && savedRuleCount < MAPLE_RULES.length
+                    ? `继续五幕奇案调查 (${savedRuleCount}/6)`
+                    : save.cleared
+                      ? '重温赤枫五幕奇案'
+                      : '提红灯笼 · 查清第一百盏灯'}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setNotebookTab('chapters');
-                setShowNotebook(true);
-              }}
-              className="flex items-center justify-center gap-2 rounded-xl border border-red-400/50 bg-[#231022] px-3 py-2 text-xs font-bold text-amber-200 hover:bg-[#2d152b]"
-            >
-              <BookOpen className="h-4 w-4" />
-              <span>五幕剧情卷宗 ({save.discoveredRules.length}/6)</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotebookTab('chapters');
+                  setShowNotebook(true);
+                }}
+                className="px-btn !min-h-[38px] !py-2 !text-xs"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>五幕剧情卷宗 ({save.discoveredRules.length}/6)</span>
+              </button>
+            </div>
 
-          {/* 5 Interconnected Autumn Folklore Scenes Preview Strip */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-            {MAPLE_SCENE_ORDER.map((sid) => {
-              const sc = MAPLE_SCENES[sid];
-              return (
-                <div
-                  key={sid}
-                  className="rounded-lg border border-red-950/90 bg-[#1e0f1f]/85 px-2 py-1.5 text-center"
-                >
-                  <div className="text-[10px] font-bold text-amber-300">{sc.stageTag}</div>
-                  <div className="truncate text-[10px] text-rose-100">{sc.name}</div>
-                </div>
-              );
-            })}
+            {/* 5 Interconnected Autumn Folklore Scenes Preview Strip */}
+            <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+              {MAPLE_SCENE_ORDER.map((sid) => {
+                const sc = MAPLE_SCENES[sid];
+                return (
+                  <div
+                    key={sid}
+                    className="px-card px-2 py-1.5 text-center"
+                  >
+                    <div className="text-[10px] font-bold text-[var(--px-accent)]">{sc.stageTag}</div>
+                    <div className="truncate text-[10px] text-[var(--px-fg)]">{sc.name}</div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -2405,85 +2383,90 @@ export function MapleNightParadeGame({
   // ============================================================================
   if (phase === 'ending') {
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#1e0b1a] via-[#2c121e] to-[#110814] p-2 text-amber-50">
+      <div
+        data-px-theme="parade"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#1e0b1a] via-[#2c121e] to-[#110814] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-400/80 bg-gradient-to-b from-[#241022] via-[#1c0d1c] to-[#120814] p-4 shadow-2xl sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-950/80 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitParade}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-400/80 bg-red-950/90 px-3 py-1.5 text-xs font-black text-amber-100 hover:bg-red-900"
+                className="px-btn shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>返回赤枫古镇</span>
+                <span>返回</span>
               </button>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/65 bg-red-950 text-2xl">
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
                 {MAPLE_ENDING_META.emoji}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black text-amber-200 sm:text-xl">
+                  <h2 className="text-base font-black sm:text-lg">
                     {MAPLE_ENDING_META.title}
                   </h2>
-                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                  <span className="px-plate !py-0.5 !text-[10px]">
                     🏮 {MAPLE_ENDING_META.badge}
                   </span>
                 </div>
-                <p className="text-xs text-rose-200/85">{MAPLE_ENDING_META.subtitle}</p>
+                <p className="text-xs text-[var(--px-muted)]">{MAPLE_ENDING_META.subtitle}</p>
               </div>
             </div>
           </div>
 
-          <div className="mt-3 space-y-2 rounded-xl border border-red-950/80 bg-[#140a16]/85 p-3 text-xs leading-relaxed text-amber-50 sm:text-sm">
-            {MAPLE_ENDING_META.epilogue.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
-          </div>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+              {MAPLE_ENDING_META.epilogue.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-red-950/80 bg-[#1e0f1f]/90 p-2 text-center">
-              <div className="text-[10px] text-rose-200/75">红灯笼守则</div>
-              <div className="text-sm font-black text-amber-300">
-                {sessionRules.length} / {MAPLE_RULES.length}
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">红灯笼守则</div>
+                <div className="text-sm font-black text-[var(--px-badge-fg)]">
+                  {sessionRules.length} / {MAPLE_RULES.length}
+                </div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">秋夜同行者</div>
+                <div className="text-sm font-black text-[var(--px-accent)]">
+                  {sessionNotes.length} / {MAPLE_FOLK_NOTES.length}
+                </div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">
+                  {earnedFirstClearCoins > 0 ? '首次通关奖励' : '已领取首通奖励'}
+                </div>
+                <div className="text-sm font-black text-amber-300">
+                  {earnedFirstClearCoins > 0
+                    ? `+${earnedFirstClearCoins} 🍯`
+                    : `✓ ${MAPLE_LOBBY_META.firstClearReward} 🍯`}
+                </div>
               </div>
             </div>
-            <div className="rounded-lg border border-red-950/80 bg-[#1e0f1f]/90 p-2 text-center">
-              <div className="text-[10px] text-rose-200/75">秋夜同行者</div>
-              <div className="text-sm font-black text-orange-300">
-                {sessionNotes.length} / {MAPLE_FOLK_NOTES.length}
-              </div>
-            </div>
-            <div className="rounded-lg border border-amber-500/50 bg-amber-950/45 p-2 text-center">
-              <div className="text-[10px] text-amber-200">
-                {earnedFirstClearCoins > 0 ? '首次通关奖励' : '已领取首通奖励'}
-              </div>
-              <div className="text-sm font-black text-amber-300">
-                {earnedFirstClearCoins > 0
-                  ? `+${earnedFirstClearCoins} 🍯`
-                  : `✓ ${MAPLE_LOBBY_META.firstClearReward} 🍯`}
-              </div>
-            </div>
-          </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startParadeJourney(true)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/55 bg-[#241022] px-3 py-2.5 text-xs font-bold text-amber-200 hover:bg-[#31162e]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              重温赤枫百灯夜行
-            </button>
-            <button
-              type="button"
-              onClick={handleExitParade}
-              className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-amber-300/85 bg-gradient-to-r from-red-500 via-orange-500 to-amber-400 px-3 py-2.5 text-xs font-black text-slate-950 hover:brightness-105"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              返回赤枫古镇
-            </button>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startParadeJourney(true)}
+                className="px-btn !min-h-[36px] !py-2 !text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                重温赤枫百灯夜行
+              </button>
+              <button
+                type="button"
+                onClick={handleExitParade}
+                className="px-btn px-btn-accent !min-h-[36px] !py-2 !text-xs"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                返回赤枫古镇
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2509,24 +2492,27 @@ export function MapleNightParadeGame({
   const rightExit = currentScene.exits.find((e) => e.side === 'right') ?? null;
 
   return (
-    <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#0e0712] text-amber-50">
+    <div
+      data-px-theme="parade"
+      className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#0e0712] text-[var(--px-fg)]"
+    >
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* SLIM TOP THEATER HUD (Prominent Top-Left 返回赤枫古镇 + Scene Strip + Rule Notebook) */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-red-950/90 bg-[#150a17]/95 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
-        {/* Left: Prominent 返回赤枫古镇 + Current Scene Badge */}
+      {/* SLIM TOP THEATER HUD (返回 + Scene Strip + Rule Notebook) */}
+      <header className="px-stage-header z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
+        {/* Left: 返回 + Current Scene Badge */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleExitParade}
             title="返回赤枫古镇"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-400/80 bg-red-950/90 px-2.5 py-1 font-black text-amber-100 hover:bg-red-900"
+            className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>返回赤枫古镇</span>
+            <span>返回</span>
           </button>
 
-          <span className="shrink-0 rounded-md border border-red-400/50 bg-red-950/85 px-2 py-0.5 font-black text-rose-100">
+          <span className="px-plate shrink-0">
             🏮 {currentScene.fullTitle}
           </span>
         </div>
@@ -2547,17 +2533,16 @@ export function MapleNightParadeGame({
                 type="button"
                 disabled={locked}
                 onClick={() => enterScene(sid)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                data-active={active}
+                className={`px-btn !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
                   active
-                    ? 'border-amber-400 bg-red-600/30 text-amber-100'
+                    ? 'px-btn-accent'
                     : locked
-                      ? 'border-slate-800 bg-slate-950/60 text-slate-500'
+                      ? 'opacity-50'
                       : isNextObjective
-                        ? 'border-amber-300/85 bg-amber-500/20 text-amber-100 shadow-xs hover:bg-amber-500/30'
-                        : allSceneRulesFound
-                          ? 'border-emerald-500/45 bg-emerald-950/45 text-emerald-200 hover:bg-emerald-900/60'
-                          : 'border-red-900/80 bg-[#1f0f21] text-rose-100 hover:border-amber-400/60'
-                } disabled:cursor-not-allowed disabled:opacity-60`}
+                        ? 'animate-pulse'
+                        : ''
+                } disabled:cursor-not-allowed disabled:opacity-55`}
                 title={
                   locked
                     ? '在竹林狐面祠吹奏狐镜青竹笛解锁山顶月见祭坛'
@@ -2597,11 +2582,7 @@ export function MapleNightParadeGame({
                   ? '当前处于逢魔血枫里世界，点击切换回表世界'
                   : '当前处于表世界，点击切入逢魔血枫里世界'
               }
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-black transition ${
-                inOtherworld
-                  ? 'border-red-400/90 bg-red-950/95 text-red-200 hover:bg-red-900'
-                  : 'border-sky-400/80 bg-sky-950/85 text-sky-100 hover:bg-sky-900'
-              }`}
+              className={`px-btn shrink-0 ${inOtherworld ? 'px-btn-accent' : ''}`}
             >
               <span>{inOtherworld ? '🩸 里世界' : '🌤 表世界'}</span>
             </button>
@@ -2609,24 +2590,19 @@ export function MapleNightParadeGame({
 
           <span
             title="已触发本副本禁忌死局图鉴（鸟居第100盏惨白鬼灯 / 茶屋无影白瓷毒茶）"
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-black ${
-              mapleDeathCount > 0
-                ? 'border-rose-500/75 bg-rose-950/90 text-rose-200'
-                : 'border-rose-900/70 bg-[#1c0a14] text-rose-300/80'
+            className={`px-plate shrink-0 !text-[10px] ${
+              mapleDeathCount > 0 ? '!text-rose-300' : 'opacity-80'
             }`}
           >
-            <span>💀 死局 {mapleDeathCount}/2</span>
+            <span>💀 {mapleDeathCount}/2</span>
           </span>
 
           <button
             type="button"
             onClick={() => setShowWayfinder((v) => !v)}
             title={showWayfinder ? '隐藏画面路标与方向指引' : '开启画面路标与方向指引'}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
-              showWayfinder
-                ? 'border-amber-300/90 bg-amber-500/25 text-amber-100 shadow-xs'
-                : 'border-slate-700/80 bg-slate-900/75 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
+            data-active={showWayfinder}
+            className={`px-btn shrink-0 ${showWayfinder ? 'px-btn-accent' : ''}`}
           >
             <span>🧭 指引</span>
           </button>
@@ -2635,7 +2611,7 @@ export function MapleNightParadeGame({
             type="button"
             onClick={handleProgressiveHint}
             title="获取渐进式解谜提示并高亮目标位置"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-yellow-400/75 bg-yellow-500/20 px-2 py-1 text-[11px] font-bold text-yellow-100 transition hover:bg-yellow-500/35"
+            className="px-btn px-btn-accent shrink-0"
           >
             <span>💡 提示</span>
           </button>
@@ -2644,13 +2620,10 @@ export function MapleNightParadeGame({
             type="button"
             onClick={() => setShowHints((v) => !v)}
             title={showHints ? '隐藏线索与机关提示框' : '显示线索与机关提示框'}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold transition ${
-              showHints
-                ? 'border-amber-300 bg-amber-500/25 text-amber-100 shadow-xs'
-                : 'border-slate-700/80 bg-slate-900/75 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
+            data-active={showHints}
+            className="px-btn shrink-0"
           >
-            <span>🔍 提示框</span>
+            <span>🔍 线索</span>
           </button>
 
           <button
@@ -2659,20 +2632,20 @@ export function MapleNightParadeGame({
               setNotebookTab('chapters');
               setShowNotebook(true);
             }}
-            className="flex items-center gap-1.5 rounded-full border border-amber-400/75 bg-gradient-to-r from-red-950/95 via-[#381322] to-amber-950/90 px-2.5 py-1 font-black text-amber-200 shadow-sm hover:brightness-110"
+            className="px-btn shrink-0"
             title="打开五幕剧情卷宗与物证档案 (Tab)"
           >
-            <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-            <span className="max-w-[168px] truncate sm:max-w-none">
-              {currentChapter.pillLabel.replace(/^📖\s*/u, '')}
-            </span>
+            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">手账</span>
+            <span className="text-[10px] opacity-85">{currentChapter.act}/5</span>
           </button>
 
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
-            className="rounded-md border border-red-900/80 bg-[#1f0f21] p-1 text-amber-100 hover:bg-[#2b152d]"
+            className="px-btn px-btn-icon shrink-0"
             title={muted ? '开启音乐与音效' : '静音'}
+            aria-label={muted ? '开启声音' : '静音'}
           >
             {muted ? (
               <VolumeX className="h-3.5 w-3.5 text-rose-300" />
@@ -2688,7 +2661,7 @@ export function MapleNightParadeGame({
               cancelCinematicShot(liveRef.current.cinematicCam);
               setPhase('lobby');
             }}
-            className="rounded-md border border-red-900/80 bg-[#1f0f21] px-2 py-1 font-bold text-rose-200 hover:bg-[#2b152d]"
+            className="px-btn shrink-0"
           >
             简介
           </button>
@@ -2696,9 +2669,9 @@ export function MapleNightParadeGame({
       </header>
 
       {/* GOLDEN NARRATIVE OBJECTIVE BANNER (Zero Stage Overlap) */}
-      <div className="shrink-0 border-b border-amber-500/35 bg-gradient-to-r from-[#1c0a16] via-[#34151c] to-[#1c0a16] px-3 py-1 text-center text-[11px] font-black text-amber-200 max-md:hidden [@media(max-height:540px)]:hidden">
+      <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 text-center text-[11px] font-black text-[var(--px-badge-fg)] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
-          <span className="text-amber-100">
+          <span>
             🎬 {currentChapter.pillLabel} · 剧场演出中（点击画面或按 Space 继续）
           </span>
         ) : (
@@ -2707,7 +2680,7 @@ export function MapleNightParadeGame({
       </div>
 
       {/* MOBILE / TABLET COMPACT SCENE SWITCHER STRIP */}
-      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-red-950/60 bg-[#140916]/92 px-2 py-1 lg:hidden max-md:hidden [@media(max-height:540px)]:hidden">
+      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-2 py-1 lg:hidden max-md:hidden [@media(max-height:540px)]:hidden">
         {MAPLE_SCENE_ORDER.map((sid) => {
           const sc = MAPLE_SCENES[sid];
           const locked = Boolean(sc.lockedUntilLowerRules && !altarUnlocked);
@@ -2722,17 +2695,10 @@ export function MapleNightParadeGame({
               type="button"
               disabled={locked}
               onClick={() => enterScene(sid)}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                active
-                  ? 'border-amber-400 bg-red-600/30 text-amber-100'
-                  : locked
-                    ? 'border-slate-800 bg-slate-950/60 text-slate-500'
-                    : isNextObjective
-                      ? 'border-amber-300/85 bg-amber-500/20 text-amber-100'
-                      : allSceneRulesFound
-                        ? 'border-emerald-500/45 bg-emerald-950/45 text-emerald-200'
-                        : 'border-red-900/80 bg-[#1f0f21] text-rose-100'
-              } disabled:cursor-not-allowed disabled:opacity-60`}
+              data-active={active}
+              className={`px-btn shrink-0 !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
+                active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
+              } disabled:cursor-not-allowed disabled:opacity-55`}
             >
               {locked ? '🔒' : allSceneRulesFound ? '✓' : '•'} {sc.name}
               {isNextObjective ? ' ★' : ''}
@@ -2851,12 +2817,12 @@ export function MapleNightParadeGame({
       </main>
 
       {/* SLIM BOTTOM ACTION BAR (Desktop only; mobile uses fullscreen floating controls) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-red-950/90 bg-[#150a17]/95 px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
+      <footer className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
-            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-amber-200/90">
-              <span className="truncate">{resolvedSpeakerName || currentScene.name}</span>
-              <span className="shrink-0 text-rose-200/65">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold">
+              <span className="truncate text-[var(--px-badge-fg)]">{resolvedSpeakerName || currentScene.name}</span>
+              <span className="shrink-0 text-[var(--px-muted)]">
                 第 {beatIndex + 1}/{Math.max(1, activeBeats.length)} 句
               </span>
             </div>
@@ -2864,15 +2830,15 @@ export function MapleNightParadeGame({
               <button
                 type="button"
                 onClick={() => setBubbleMode((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-lg border border-red-900/80 bg-[#1f0f21] px-2.5 py-1 text-[11px] font-bold text-rose-100 hover:border-amber-400/60"
+                className="px-btn"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-amber-300" />
+                <MessageCircle className="h-3.5 w-3.5" />
                 <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
               </button>
               <button
                 type="button"
                 onClick={advanceBeat}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-300/80 bg-amber-400 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-amber-300"
+                className="px-btn px-btn-accent"
               >
                 <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
@@ -2899,7 +2865,7 @@ export function MapleNightParadeGame({
                 onPointerLeave={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-900/80 bg-[#1f0f21] text-amber-100 active:bg-amber-400 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -2919,7 +2885,7 @@ export function MapleNightParadeGame({
                 onPointerLeave={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-900/80 bg-[#1f0f21] text-amber-100 active:bg-amber-400 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -2928,13 +2894,11 @@ export function MapleNightParadeGame({
                 <button
                   type="button"
                   onClick={() => enterScene(leftExit.targetScene, { fromSide: 'left' })}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
-                    recommendedDoorSide === 'left'
-                      ? 'border-amber-300 bg-amber-500/25 text-amber-100 ring-1 ring-amber-300/60 hover:bg-amber-500/35'
-                      : 'border-red-900/80 bg-[#1f0f21] text-rose-100 hover:border-amber-400/60'
+                  className={`px-btn ${
+                    recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
                   }`}
                 >
-                  <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
+                  <DoorOpen className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">
                     {recommendedDoorSide === 'left' ? '★ ' : ''}← {leftExit.label}
                   </span>
@@ -2946,12 +2910,12 @@ export function MapleNightParadeGame({
                 <button
                   type="button"
                   onClick={() => enterScene(rightExit.targetScene, { fromSide: 'right' })}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                  className={`px-btn ${
                     rightExit.requiresLowerRules && !altarUnlocked
-                      ? 'border-slate-800 bg-slate-950/70 text-slate-500'
+                      ? 'opacity-50'
                       : recommendedDoorSide === 'right'
-                        ? 'border-amber-300 bg-amber-500/25 text-amber-100 ring-1 ring-amber-300/60 hover:bg-amber-500/35'
-                        : 'border-red-900/80 bg-[#1f0f21] text-rose-100 hover:border-amber-400/60'
+                        ? 'px-btn-accent animate-pulse'
+                        : ''
                   }`}
                 >
                   <span className="hidden sm:inline">
@@ -2963,7 +2927,7 @@ export function MapleNightParadeGame({
                     {rightExit.label} →
                   </span>
                   <span className="sm:hidden">→</span>
-                  <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
+                  <DoorOpen className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -2974,11 +2938,7 @@ export function MapleNightParadeGame({
                 <button
                   type="button"
                   onClick={handleOpenTalismanSeal}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition ${
-                    talismanSealSolved
-                      ? 'border-emerald-400/75 bg-emerald-950/85 text-emerald-200 hover:bg-emerald-900/90'
-                      : 'border-amber-300 bg-gradient-to-r from-red-500 via-amber-400 to-yellow-300 text-slate-950 hover:brightness-105'
-                  }`}
+                  className={`px-btn ${talismanSealSolved ? '' : 'px-btn-accent'}`}
                   title="额外民俗机关：转动四枚神社朱砂符石，令枫火·秋水·狐风·月土四印指向阵眼（+30 🍯）"
                 >
                   <span>{talismanSealSolved ? '✓ 四象镇印已成' : '☯ 鸟居四象镇魂印'}</span>
@@ -2989,11 +2949,7 @@ export function MapleNightParadeGame({
                 <button
                   type="button"
                   onClick={handleToggleFoxStatueMechanism}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition ${
-                    foxStatueActive
-                      ? 'border-amber-300 bg-amber-950/90 text-amber-200 hover:bg-amber-900'
-                      : 'border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 hover:brightness-105'
-                  }`}
+                  className={`px-btn ${foxStatueActive ? '' : 'px-btn-accent'}`}
                 >
                   <Bell className="h-3.5 w-3.5" />
                   <span>{foxStatueActive ? '石狐铜铃已启 · 逢魔共鸣' : '转动左石狐铜铃机关'}</span>
@@ -3004,11 +2960,7 @@ export function MapleNightParadeGame({
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md ${
-                    nearbyHotspot.kind === 'folk'
-                      ? 'border-orange-300 bg-orange-300 hover:bg-orange-200'
-                      : 'border-amber-300 bg-amber-400 hover:bg-amber-300'
-                  }`}
+                  className="px-btn px-btn-accent"
                 >
                   <span>{nearbyHotspot.emoji}</span>
                   <span>{nearbyHotspot.label}</span>
@@ -3022,7 +2974,7 @@ export function MapleNightParadeGame({
                   <button
                     type="button"
                     onClick={() => enterScene(nextObjective.sceneId)}
-                    className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-red-500 via-orange-400 to-amber-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                    className="px-btn px-btn-accent"
                   >
                     <span>🧭 前往「{MAPLE_SCENES[nextObjective.sceneId].name}」→</span>
                   </button>
@@ -3032,7 +2984,7 @@ export function MapleNightParadeGame({
                 <button
                   type="button"
                   onClick={startMoonlitParadeFinale}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-red-500 via-amber-400 to-yellow-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                  className="px-btn px-btn-accent"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>🌕 重温第 5 幕 · 百灯破界重逢</span>
@@ -3045,16 +2997,16 @@ export function MapleNightParadeGame({
 
       {/* MOBILE / LANDSCAPE COMPACT FULLSCREEN FLOATING CONTROLS + TOP-RIGHT ≡ 更多 MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
-        {/* Top-Left Minimal Floating Pill: Compact ← 离开 + Chapter/Zone Badge */}
+        {/* Top-Left Minimal Floating Pill: Compact ← 返回 + Chapter/Zone Badge */}
         <div className="fixed top-1.5 left-1.5 z-30 flex items-center gap-1">
           <button
             type="button"
             onClick={handleExitParade}
-            className="inline-flex items-center gap-1 rounded-full border border-amber-400/75 bg-[#1a0a18]/85 px-2 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-sm active:bg-red-900/90"
+            className="px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[11px] font-black"
           >
-            <span>← 离开</span>
+            <span>← 返回</span>
           </button>
-          <span className="max-w-[44vw] truncate rounded-full border border-red-400/55 bg-[#1a0a18]/80 px-2 py-1 text-[10px] font-black text-rose-100 shadow-lg backdrop-blur-sm">
+          <span className="px-plate max-w-[44vw] truncate !py-1 !text-[10px]">
             🏮 {currentScene.name} · 第{currentChapter.act}/5幕
           </span>
         </div>
@@ -3064,11 +3016,7 @@ export function MapleNightParadeGame({
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
-          className={`fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black shadow-lg backdrop-blur-sm transition ${
-            mobileMenuOpen
-              ? 'border-amber-300 bg-amber-400 text-slate-950'
-              : 'border-red-400/65 bg-[#1a0a18]/85 text-amber-100 active:bg-red-950'
-          }`}
+          className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black"
         >
           <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
         </button>
@@ -3080,19 +3028,17 @@ export function MapleNightParadeGame({
               className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto rounded-xl border border-red-400/50 bg-[#170b1a]/96 p-2.5 text-xs text-amber-50 shadow-2xl backdrop-blur-md">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
               {/* Group 1: Narrative Cue + Death Count + Otherworld Toggle */}
-              <div className="space-y-1.5 rounded-lg border border-amber-500/35 bg-[#231022]/85 p-2">
+              <div className="px-card space-y-1.5 p-2">
                 <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="rounded border border-amber-400/55 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                  <span className="px-plate !py-0.5 !text-[10px]">
                     {currentChapter.pillLabel}
                   </span>
                   <div className="flex items-center gap-1">
                     <span
-                      className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[10px] font-black ${
-                        mapleDeathCount > 0
-                          ? 'border-rose-500/75 bg-rose-950/90 text-rose-200'
-                          : 'border-rose-900/70 bg-[#1c0a14] text-rose-300/80'
+                      className={`px-plate !py-0.5 !text-[10px] ${
+                        mapleDeathCount > 0 ? '!text-rose-300' : ''
                       }`}
                     >
                       💀 死局 {mapleDeathCount}/2
@@ -3101,10 +3047,8 @@ export function MapleNightParadeGame({
                       <button
                         type="button"
                         onClick={handleToggleOtherworldView}
-                        className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-black ${
-                          inOtherworld
-                            ? 'border-red-400 bg-red-950 text-red-200'
-                            : 'border-sky-400 bg-sky-950 text-sky-100'
+                        className={`px-btn !min-h-[22px] !px-1.5 !py-0.5 !text-[10px] ${
+                          inOtherworld ? 'px-btn-accent' : ''
                         }`}
                       >
                         {inOtherworld ? '🩸 里世界' : '🌤 表世界'}
@@ -3112,7 +3056,7 @@ export function MapleNightParadeGame({
                     )}
                   </div>
                 </div>
-                <p className="text-[11px] leading-snug font-bold text-amber-100/95">
+                <p className="text-[11px] leading-snug font-bold text-[var(--px-fg)]">
                   {stageMode === 'cutscene'
                     ? '🎬 剧场演出中 · 点击画面或右下角继续剧情'
                     : goldenObjectiveText}
@@ -3121,7 +3065,7 @@ export function MapleNightParadeGame({
 
               {/* Group 2: All 5 Scene/Zone Fast-Travel Buttons */}
               <div>
-                <div className="mb-1 text-[10px] font-black text-rose-200/75">🏮 赤枫五境快速通行</div>
+                <div className="mb-1 text-[10px] font-black text-[var(--px-muted)]">🏮 赤枫五境快速通行</div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {MAPLE_SCENE_ORDER.map((sid) => {
                     const sc = MAPLE_SCENES[sid];
@@ -3143,17 +3087,10 @@ export function MapleNightParadeGame({
                           setMobileMenuOpen(false);
                           enterScene(sid);
                         }}
-                        className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
-                          active
-                            ? 'border-amber-400 bg-red-600/35 text-amber-100'
-                            : locked
-                              ? 'border-slate-800 bg-slate-950/60 text-slate-500'
-                              : isNextObjective
-                                ? 'border-amber-300/85 bg-amber-500/20 text-amber-100'
-                                : allSceneRulesFound
-                                  ? 'border-emerald-500/45 bg-emerald-950/45 text-emerald-200'
-                                  : 'border-red-900/80 bg-[#231024] text-rose-100'
-                        } disabled:opacity-55`}
+                        data-active={active}
+                        className={`px-btn !justify-between ${
+                          active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
+                        } disabled:opacity-50`}
                       >
                         <span className="truncate">
                           {locked ? '🔒 ' : allSceneRulesFound ? '✓ ' : ''}
@@ -3170,18 +3107,15 @@ export function MapleNightParadeGame({
 
               {/* Group 3: Secondary Controls */}
               <div>
-                <div className="mb-1 text-[10px] font-black text-rose-200/75">🧰 探索辅助与设置</div>
+                <div className="mb-1 text-[10px] font-black text-[var(--px-muted)]">🧰 探索辅助与设置</div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showWayfinder
-                        ? 'border-amber-300/85 bg-amber-500/25 text-amber-100'
-                        : 'border-slate-700 bg-slate-900/80 text-slate-300'
-                    }`}
+                    data-active={showWayfinder}
+                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    🧭 寻路指引：{showWayfinder ? '开' : '关'}
+                    🧭 指引：{showWayfinder ? '开' : '关'}
                   </button>
                   <button
                     type="button"
@@ -3189,20 +3123,17 @@ export function MapleNightParadeGame({
                       setMobileMenuOpen(false);
                       handleProgressiveHint();
                     }}
-                    className="rounded-lg border border-yellow-400/70 bg-yellow-500/20 px-2 py-1.5 text-left text-[11px] font-bold text-yellow-100"
+                    className="px-btn px-btn-accent !justify-start"
                   >
                     💡 获取提示
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showHints
-                        ? 'border-amber-300 bg-amber-500/25 text-amber-100'
-                        : 'border-slate-700 bg-slate-900/80 text-slate-300'
-                    }`}
+                    data-active={showHints}
+                    className="px-btn !justify-start"
                   >
-                    🔍 线索提示框：{showHints ? '开' : '关'}
+                    🔍 线索框：{showHints ? '开' : '关'}
                   </button>
                   <button
                     type="button"
@@ -3211,21 +3142,21 @@ export function MapleNightParadeGame({
                       setNotebookTab('chapters');
                       setShowNotebook(true);
                     }}
-                    className="rounded-lg border border-amber-400/65 bg-red-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn !justify-start"
                   >
-                    📓 剧情卷宗 ({sessionRules.length}/{MAPLE_RULES.length})
+                    📓 手账 ({sessionRules.length}/{MAPLE_RULES.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="rounded-lg border border-red-900/80 bg-[#231024] px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                    className="px-btn !justify-start"
                   >
                     💬 {bubbleMode ? '气泡模式' : '字幕模式'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
-                    className="rounded-lg border border-red-900/80 bg-[#231024] px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn !justify-start"
                   >
                     {muted ? '🔇 声音：关' : '🔊 声音：开'}
                   </button>
@@ -3237,7 +3168,7 @@ export function MapleNightParadeGame({
                       cancelCinematicShot(liveRef.current.cinematicCam);
                       setPhase('lobby');
                     }}
-                    className="rounded-lg border border-red-900/80 bg-[#231024] px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                    className="px-btn !justify-start"
                   >
                     📖 副本简介
                   </button>
@@ -3247,7 +3178,7 @@ export function MapleNightParadeGame({
                       setMobileMenuOpen(false);
                       handleExitParade();
                     }}
-                    className="rounded-lg border border-rose-500/65 bg-rose-950/80 px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                    className="px-btn !justify-start !text-rose-200"
                   >
                     🚪 离开副本
                   </button>
@@ -3263,7 +3194,7 @@ export function MapleNightParadeGame({
             <button
               type="button"
               onClick={advanceBeat}
-              className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/90 bg-amber-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg active:brightness-95"
+              className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1.5"
             >
               <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
               <span className="text-[10px] opacity-75">
@@ -3293,7 +3224,7 @@ export function MapleNightParadeGame({
                   onPointerCancel={() => {
                     liveRef.current.keyLeft = false;
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-red-400/50 bg-[#1a0a18]/80 text-amber-100 shadow-lg backdrop-blur-sm active:bg-amber-400 active:text-slate-950"
+                  className="px-btn px-btn-icon !h-8 !w-8"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -3316,7 +3247,7 @@ export function MapleNightParadeGame({
                   onPointerCancel={() => {
                     liveRef.current.keyRight = false;
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-red-400/50 bg-[#1a0a18]/80 text-amber-100 shadow-lg backdrop-blur-sm active:bg-amber-400 active:text-slate-950"
+                  className="px-btn px-btn-icon !h-8 !w-8"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -3324,10 +3255,8 @@ export function MapleNightParadeGame({
                   <button
                     type="button"
                     onClick={() => enterScene(leftExit.targetScene, { fromSide: 'left' })}
-                    className={`inline-flex h-8 items-center rounded-full border px-2 text-[10px] font-black shadow-lg backdrop-blur-sm ${
-                      recommendedDoorSide === 'left'
-                        ? 'animate-pulse border-amber-300 bg-amber-950/90 text-amber-100'
-                        : 'border-red-400/55 bg-[#1a0a18]/80 text-rose-100'
+                    className={`px-btn !h-8 !px-2 !text-[10px] ${
+                      recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
                     }`}
                   >
                     {recommendedDoorSide === 'left' ? '★ ' : ''}←
@@ -3337,12 +3266,12 @@ export function MapleNightParadeGame({
                   <button
                     type="button"
                     onClick={() => enterScene(rightExit.targetScene, { fromSide: 'right' })}
-                    className={`inline-flex h-8 items-center rounded-full border px-2 text-[10px] font-black shadow-lg backdrop-blur-sm ${
+                    className={`px-btn !h-8 !px-2 !text-[10px] ${
                       rightExit.requiresLowerRules && !altarUnlocked
-                        ? 'border-slate-700 bg-slate-950/80 text-slate-400'
+                        ? 'opacity-50'
                         : recommendedDoorSide === 'right'
-                          ? 'animate-pulse border-amber-300 bg-amber-950/90 text-amber-100'
-                          : 'border-red-400/55 bg-[#1a0a18]/80 text-rose-100'
+                          ? 'px-btn-accent animate-pulse'
+                          : ''
                     }`}
                   >
                     {rightExit.requiresLowerRules && !altarUnlocked
@@ -3360,7 +3289,7 @@ export function MapleNightParadeGame({
                   <button
                     type="button"
                     onClick={startMoonlitParadeFinale}
-                    className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-gradient-to-r from-red-500 via-amber-400 to-yellow-300 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                    className="px-btn px-btn-accent"
                   >
                     <span>🌕 重温终幕</span>
                   </button>
@@ -3368,11 +3297,7 @@ export function MapleNightParadeGame({
                   <button
                     type="button"
                     onClick={() => startHotspotCutscene(nearbyHotspot)}
-                    className={`inline-flex max-w-full items-center gap-1 truncate rounded-full border-2 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg ${
-                      nearbyHotspot.kind === 'folk'
-                        ? 'border-orange-300 bg-orange-300'
-                        : 'border-amber-300 bg-amber-400'
-                    }`}
+                    className="px-btn px-btn-accent max-w-full"
                   >
                     <span>{nearbyHotspot.emoji}</span>
                     <span className="truncate">{nearbyHotspot.label}</span>
@@ -3381,7 +3306,7 @@ export function MapleNightParadeGame({
                   <button
                     type="button"
                     onClick={handleOpenTalismanSeal}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-gradient-to-r from-red-500 via-amber-400 to-yellow-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                    className="px-btn px-btn-accent"
                   >
                     <span>☯ 四象镇魂印</span>
                   </button>
@@ -3389,7 +3314,7 @@ export function MapleNightParadeGame({
                   <button
                     type="button"
                     onClick={handleToggleFoxStatueMechanism}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-400 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                    className="px-btn px-btn-accent"
                   >
                     <span>🔔 石狐铜铃</span>
                   </button>
@@ -3399,7 +3324,7 @@ export function MapleNightParadeGame({
                   <button
                     type="button"
                     onClick={() => enterScene(nextObjective.sceneId)}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-gradient-to-r from-red-500 via-orange-400 to-amber-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                    className="px-btn px-btn-accent"
                   >
                     <span>🧭 去{MAPLE_SCENES[nextObjective.sceneId].name} →</span>
                   </button>

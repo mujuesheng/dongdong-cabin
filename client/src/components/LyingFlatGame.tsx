@@ -4359,39 +4359,40 @@ export function LyingFlatGame({
         ];
 
   return (
-    <div className="game-no-select relative flex h-[100dvh] w-screen select-none flex-col overflow-hidden bg-[#0a0c16] text-slate-100">
-      {/* Top Slim HUD Bar (Single-row horizontal scroll on < 768px + collapsed ⚙️ 菜单 on all screens!) */}
+    <div
+      data-px-theme="dorm"
+      className="game-no-select relative flex h-[100dvh] w-screen select-none flex-col overflow-hidden bg-[#0a0914] text-[var(--px-fg)]"
+    >
+      {/* Top Slim Pixel Stage Header Bar */}
       <div
-        className={`flex items-center justify-between gap-2 border-b border-indigo-900/70 bg-slate-950/90 px-2.5 py-1.5 backdrop-blur-xs sm:px-3 ${
+        className={`px-stage-header flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3 ${
           topMenuOpen ? 'z-[75]' : 'z-30'
         }`}
       >
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap md:flex-wrap md:overflow-visible">
           <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-black sm:px-2.5 sm:text-xs ${
-              isHunterMode
-                ? 'border-rose-500/60 bg-rose-950/75 text-rose-100'
-                : 'border-violet-500/50 bg-violet-950/70 text-violet-100'
+            className={`px-plate shrink-0 text-[11px] sm:text-xs ${
+              isHunterMode ? 'border-rose-500 text-rose-200' : 'text-[var(--px-head-fg)]'
             }`}
           >
             <span className="sm:hidden">{isHunterMode ? '👹 猎梦者' : '🌙 猛鬼宿舍'}</span>
             <span className="hidden sm:inline">
-              {isHunterMode ? '👹 猎梦者模式 · 扮演猛鬼' : '🌙 躺平发育 · 福瑞猛鬼宿舍'}
+              {isHunterMode ? '👹 猎梦者模式' : '🌙 躺平发育 · 猛鬼宿舍'}
             </span>
           </span>
-          <span className="hidden shrink-0 items-center gap-1 rounded-md border border-indigo-500/40 bg-indigo-950/55 px-2 py-0.5 text-[10px] font-bold text-indigo-200 md:inline-flex">
+          <span className="px-plate hidden shrink-0 text-[10px] text-violet-200 md:inline-flex">
             {activeMapMeta.emoji} {activeMapMeta.name}
           </span>
           {hud.phase === 'playing' && !isHunterMode && (
             <>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/60 px-1.5 py-0.5 text-[11px] font-black text-amber-200 sm:px-2 sm:text-xs">
+              <span className="px-plate shrink-0 text-[11px] text-amber-200 sm:text-xs">
                 <Coins className="h-3.5 w-3.5 text-amber-300" />
                 {hud.gold}
                 {hud.goldPerSec > 0 && (
                   <span className="text-[10px] font-bold text-amber-300/80">+{hud.goldPerSec}/s</span>
                 )}
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-sky-500/50 bg-sky-950/60 px-1.5 py-0.5 text-[11px] font-black text-sky-200 sm:px-2 sm:text-xs">
+              <span className="px-plate shrink-0 text-[11px] text-sky-200 sm:text-xs">
                 <Zap className="h-3.5 w-3.5 text-sky-300" />
                 {hud.power}
                 {hud.powerPerSec > 0 && (
@@ -4399,7 +4400,7 @@ export function LyingFlatGame({
                 )}
               </span>
               {hud.inBed && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-950/50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200 sm:px-2 sm:text-[11px]">
+                <span className="px-plate shrink-0 text-[10px] text-emerald-200 sm:text-[11px]">
                   <DoorClosed className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   {hud.playerRoomName} · 门 {hud.doorHp}/{hud.doorMaxHp}
                 </span>
@@ -4408,16 +4409,16 @@ export function LyingFlatGame({
           )}
           {hud.phase === 'playing' && isHunterMode && (
             <>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/65 px-2 py-0.5 text-[11px] font-black text-rose-100 sm:text-xs">
+              <span className="px-plate shrink-0 text-[11px] text-rose-200 sm:text-xs">
                 👹 Lv.{hud.hunterLevel}
                 <span className="text-[10px] font-bold text-rose-300/85">
                   XP {hud.hunterXp}/{hud.hunterXpToNext}
                 </span>
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-red-500/55 bg-red-950/65 px-2 py-0.5 text-[11px] font-black text-red-200 sm:text-xs">
+              <span className="px-plate shrink-0 text-[11px] text-red-200 sm:text-xs">
                 ❤️ {hud.hunterHp}/{hud.hunterMaxHp}
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-fuchsia-500/50 bg-fuchsia-950/60 px-2 py-0.5 text-[10px] font-black text-fuchsia-200 sm:text-[11px]">
+              <span className="px-plate shrink-0 text-[10px] text-fuchsia-200 sm:text-[11px]">
                 👻 {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
               </span>
             </>
@@ -4427,40 +4428,40 @@ export function LyingFlatGame({
           {hud.phase === 'playing' && (
             <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-black sm:ml-auto sm:text-xs">
               {hud.countdownSec > 0 ? (
-                <span className="animate-pulse rounded-full border border-rose-400/70 bg-rose-950/80 px-2.5 py-0.5 text-rose-100 sm:px-3">
+                <span className="px-plate animate-pulse border-rose-500 text-rose-200">
                   {isHunterMode
                     ? `⏳ ${hud.countdownSec}s 后开猎`
                     : `⏳ 猛鬼倒计时 ${hud.countdownSec}s`}
                 </span>
               ) : isHunterMode ? (
                 <>
-                  <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 text-amber-100 sm:px-2.5">
+                  <span className="px-plate text-amber-200">
                     🌅 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
                   </span>
-                  <span className="rounded-full border border-rose-500/60 bg-rose-950/75 px-2 py-0.5 text-rose-200 sm:px-2.5">
+                  <span className="px-plate text-rose-200">
                     🎯 剩 {hud.aliveHumans} 间
                   </span>
                   {hud.turretStunSec > 0 && (
-                    <span className="animate-pulse rounded-full border border-purple-400/70 bg-purple-950/80 px-2 py-0.5 text-[10px] text-purple-200">
+                    <span className="px-plate animate-pulse text-[10px] text-purple-200">
                       ⚡ 停塔 {hud.turretStunSec}s
                     </span>
                   )}
                 </>
               ) : (
                 <>
-                  <span className="rounded-full border border-rose-500/60 bg-rose-950/75 px-2 py-0.5 text-rose-200 sm:px-2.5">
+                  <span className="px-plate text-rose-200">
                     👹 Lv.{hud.hunterLevel} · {hud.hunterHp}/{hud.hunterMaxHp}
                   </span>
                   {hud.mode === 'classic' ? (
-                    <span className="rounded-full border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 text-amber-100 sm:px-2.5">
+                    <span className="px-plate text-amber-200">
                       🌅 {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
                     </span>
                   ) : (
-                    <span className="rounded-full border border-fuchsia-400/60 bg-fuchsia-950/70 px-2 py-0.5 text-fuchsia-100 sm:px-2.5">
+                    <span className="px-plate text-fuchsia-200">
                       🔥 第 {hud.wave} 波
                     </span>
                   )}
-                  <span className="hidden rounded-md bg-slate-800/80 px-2 py-0.5 text-[10px] text-slate-300 lg:inline">
+                  <span className="px-plate hidden text-[10px] text-[var(--px-muted)] lg:inline-flex">
                     存活 {hud.aliveHumans} · 伥鬼 {hud.minionsCount}
                   </span>
                 </>
@@ -4469,7 +4470,7 @@ export function LyingFlatGame({
           )}
         </div>
 
-        {/* Right Controls: Slim BGM Toggle + Click-to-Expand ⚙️ 菜单 Popover (All Screen Sizes!) */}
+        {/* Right Controls: Slim BGM Toggle + Click-to-Expand ⚙️ 菜单 Popover */}
         <div ref={topMenuRef} className="relative flex shrink-0 items-center gap-1.5">
           <button
             type="button"
@@ -4478,12 +4479,12 @@ export function LyingFlatGame({
               lyingFlatBgm.toggleMute();
             }}
             title={`当前配乐：${bgmStatus.title}（${bgmStatus.moodLabel}）`}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/85 px-2 py-1 text-[10px] font-bold text-slate-200 hover:border-sky-400"
+            className="px-btn"
           >
             {bgmStatus.muted ? (
               <VolumeX className="h-3.5 w-3.5 text-slate-400" />
             ) : (
-              <Volume2 className="h-3.5 w-3.5 text-sky-300" />
+              <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
             )}
             <span className="hidden lg:inline">{bgmStatus.muted ? '静音' : bgmStatus.moodLabel}</span>
           </button>
@@ -4492,7 +4493,7 @@ export function LyingFlatGame({
             type="button"
             onClick={handleExitToCabin}
             title="返回上一场景"
-            className="inline-flex items-center gap-1 rounded-md border border-amber-400/70 bg-amber-950/80 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-xs transition hover:border-amber-300 hover:bg-amber-900/85 hover:text-white"
+            className="px-btn"
           >
             <Home className="h-3.5 w-3.5 text-amber-300" />
             <span>返回</span>
@@ -4502,13 +4503,10 @@ export function LyingFlatGame({
             type="button"
             aria-expanded={topMenuOpen}
             aria-haspopup="menu"
+            data-active={topMenuOpen ? 'true' : undefined}
             title="展开/收起宿舍菜单（触控、商店、图鉴、重开、世界地图、小屋）"
             onClick={() => setTopMenuOpen((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-black transition ${
-              topMenuOpen
-                ? 'border-sky-300 bg-sky-950/90 text-white shadow-[0_0_14px_rgba(56,189,248,0.35)]'
-                : 'border-slate-600/80 bg-slate-900/90 text-slate-100 hover:border-sky-400 hover:text-white'
-            }`}
+            className={`px-btn ${topMenuOpen ? 'px-btn-accent' : ''}`}
           >
             <span>⚙️</span>
             <span>菜单</span>
@@ -4523,26 +4521,23 @@ export function LyingFlatGame({
               />
               <div
                 role="menu"
-                className="absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1 overflow-y-auto rounded-xl border border-indigo-500/55 bg-slate-950/96 p-2 shadow-[0_14px_40px_rgba(0,0,0,0.82)] backdrop-blur-sm [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100vw-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
+                className="px-float-drawer absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100vw-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
               >
               <button
                 type="button"
+                data-active={touchControlsEnabled ? 'true' : undefined}
                 onClick={() => {
                   toggleTouchControls();
                   setTopMenuOpen(false);
                 }}
-                className={`inline-flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
-                  touchControlsEnabled
-                    ? 'border-sky-400/80 bg-sky-950/85 text-sky-100 hover:border-sky-300'
-                    : 'border-slate-700 bg-slate-900/85 text-slate-300 hover:border-slate-500 hover:text-white'
-                }`}
+                className="px-btn justify-between"
               >
                 <span>🎮 触控</span>
                 <span
-                  className={`rounded px-1.5 py-0.5 text-[9px] font-black ${
+                  className={`rounded-[2px] px-1.5 py-0.5 text-[9px] font-black ${
                     touchControlsEnabled
-                      ? 'bg-sky-400/25 text-sky-200'
-                      : 'bg-slate-800 text-slate-400'
+                      ? 'bg-emerald-400/25 text-emerald-200'
+                      : 'bg-black/35 text-[var(--px-muted)]'
                   }`}
                 >
                   {touchControlsEnabled ? '开启' : '关闭'}
@@ -4553,10 +4548,10 @@ export function LyingFlatGame({
                 type="button"
                 onClick={openTouchLayoutEditor}
                 title="自由拖动并缩放虚拟摇杆与快捷键组的位置和大小"
-                className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-cyan-400/70 bg-cyan-950/80 px-2.5 py-1.5 text-[11px] font-black text-cyan-100 transition hover:border-cyan-300 hover:bg-cyan-900/80"
+                className="px-btn justify-between"
               >
-                <span>🎛️ 自定义摇杆布局</span>
-                <span className="rounded bg-cyan-400/20 px-1 py-0.5 text-[9px] font-black text-cyan-200">
+                <span>🎛️ 摇杆布局</span>
+                <span className="rounded-[2px] bg-black/35 px-1 py-0.5 text-[9px] font-black text-cyan-200">
                   拖拽
                 </span>
               </button>
@@ -4567,7 +4562,7 @@ export function LyingFlatGame({
                   setTopMenuOpen(false);
                   setShopOpen((v) => !v);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/55 bg-amber-950/75 px-2.5 py-1.5 text-[11px] font-black text-amber-100 hover:border-amber-300 hover:bg-amber-900/80"
+                className="px-btn justify-start !text-amber-200"
               >
                 <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
                 蜜罐商店
@@ -4579,13 +4574,13 @@ export function LyingFlatGame({
                   setTopMenuOpen(false);
                   setCodexOpen((v) => !v);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/55 bg-violet-950/75 px-2.5 py-1.5 text-[11px] font-black text-violet-100 hover:border-violet-300 hover:bg-violet-900/80"
+                className="px-btn justify-start"
               >
                 <BookOpen className="h-3.5 w-3.5 text-violet-300" />
                 百科图鉴
               </button>
 
-              <div className="my-0.5 h-px bg-slate-800 [@media(max-height:540px)]:col-span-2" />
+              <div className="my-0.5 h-[2px] bg-[var(--px-ink)] [@media(max-height:540px)]:col-span-2" />
 
               <button
                 type="button"
@@ -4593,7 +4588,7 @@ export function LyingFlatGame({
                   setTopMenuOpen(false);
                   startGame(mode);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-black text-slate-200 hover:border-amber-400"
+                className="px-btn justify-start"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 重开本局
@@ -4605,7 +4600,7 @@ export function LyingFlatGame({
                   setTopMenuOpen(false);
                   onOpenMap();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-black text-slate-200 hover:border-emerald-400"
+                className="px-btn justify-start"
               >
                 <MapIcon className="h-3.5 w-3.5 text-emerald-300" />
                 世界地图
@@ -4617,7 +4612,7 @@ export function LyingFlatGame({
                   setTopMenuOpen(false);
                   handleExitToCabin();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/65 bg-amber-950/75 px-2.5 py-1.5 text-[11px] font-black text-amber-200 hover:bg-amber-900"
+                className="px-btn px-btn-accent justify-start"
               >
                 <Home className="h-3.5 w-3.5" />
                 返回小屋
@@ -4651,10 +4646,10 @@ export function LyingFlatGame({
 
         {/* Live 👁️ Camera Spectate Switcher + Free Zoom / Re-center Dock */}
         {hud.phase === 'playing' && hud.spectateTargets.length > 0 && (
-          <div className="absolute top-2 left-2 z-20 flex max-w-[186px] flex-col gap-1 rounded-xl border border-amber-400/40 bg-slate-950/82 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.68)] backdrop-blur-xs sm:top-2.5 sm:left-2.5 sm:max-w-[252px]">
+          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 left-2 z-20 max-w-[186px] gap-1 p-1.5 sm:top-2.5 sm:left-2.5 sm:max-w-[252px]">
             <div className="flex items-center justify-between gap-2 px-1 text-[9px] font-black text-amber-200">
               <span className="truncate">👁️ 视角 · {hud.activeSpectateLabel}</span>
-              <span className="hidden shrink-0 text-[8px] font-semibold text-slate-400 sm:inline">
+              <span className="hidden shrink-0 text-[8px] font-semibold text-[var(--px-muted)] sm:inline">
                 拖拽/滚轮 · C
               </span>
             </div>
@@ -4682,14 +4677,14 @@ export function LyingFlatGame({
                     disabled={t.status === 'dead'}
                     onClick={() => handleSelectSpectateTarget(t)}
                     title={`${t.emoji} ${t.label}${t.roomName ? ` · ${t.roomName}` : ''}`}
-                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9px] font-black transition ${
+                    className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[9px] font-black transition ${
                       t.status === 'dead'
-                        ? 'cursor-not-allowed border-slate-800 bg-slate-900/50 text-slate-500 line-through'
+                        ? 'cursor-not-allowed border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-slate-500 line-through opacity-60'
                         : isActive
-                          ? 'border-amber-300 bg-amber-500/25 text-amber-100 shadow-[0_0_10px_rgba(251,191,36,0.35)]'
+                          ? 'border-emerald-300 bg-emerald-500/25 text-emerald-100'
                           : t.kind === 'hunter'
-                            ? 'border-rose-500/45 bg-rose-950/65 text-rose-200 hover:border-rose-300'
-                            : 'border-slate-700/80 bg-slate-900/75 text-slate-200 hover:border-sky-400'
+                            ? 'border-rose-500/60 bg-rose-950/75 text-rose-200 hover:border-rose-300'
+                            : 'border-[var(--px-card-border)] bg-[var(--px-badge-bg)] text-[var(--px-fg)] hover:border-violet-300'
                     }`}
                   >
                     <span className={`inline-block h-1.5 w-1.5 rounded-full ${dotColor}`} />
@@ -4700,14 +4695,14 @@ export function LyingFlatGame({
               })}
             </div>
             {/* Compact Free-Zoom (➖ / live % / ➕) & ⌖ 回自己 Controls */}
-            <div className="flex items-center justify-between gap-1 border-t border-slate-700/60 pt-1">
+            <div className="flex items-center justify-between gap-1 border-t border-[var(--px-card-border)]/50 pt-1">
               <div className="inline-flex items-center gap-0.5">
                 <button
                   type="button"
                   onClick={() => handleStepZoom(-0.2)}
                   disabled={hud.zoom <= MIN_CAM_ZOOM + 0.005}
                   title="缩小视角 (- 键 / 鼠标滚轮 / 双指捏合)"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-700/85 bg-slate-900/90 text-[10px] font-black text-slate-200 transition hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:h-5 sm:w-5"
+                  className="px-btn !h-6 !min-h-0 !w-6 !p-0 text-[10px] disabled:cursor-not-allowed disabled:opacity-40 sm:!h-5 sm:!w-5"
                 >
                   ➖
                 </button>
@@ -4715,7 +4710,7 @@ export function LyingFlatGame({
                   type="button"
                   onClick={handleResetZoom}
                   title="点击切换默认缩放 (150%) / 全景 (100%)"
-                  className="inline-flex h-6 min-w-[42px] items-center justify-center rounded-md border border-sky-500/40 bg-sky-950/65 px-1.5 text-[10px] font-black tabular-nums text-sky-100 transition hover:border-sky-300 hover:bg-sky-900/75 sm:h-5 sm:text-[9px]"
+                  className="px-btn !h-6 !min-h-0 min-w-[42px] !px-1.5 text-[10px] tabular-nums sm:!h-5 sm:text-[9px]"
                 >
                   {Math.round(hud.zoom * 100)}%
                 </button>
@@ -4724,7 +4719,7 @@ export function LyingFlatGame({
                   onClick={() => handleStepZoom(0.2)}
                   disabled={hud.zoom >= MAX_CAM_ZOOM - 0.005}
                   title="放大视角 (+ 键 / 鼠标滚轮 / 双指张开)"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-700/85 bg-slate-900/90 text-[10px] font-black text-slate-200 transition hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:h-5 sm:w-5"
+                  className="px-btn !h-6 !min-h-0 !w-6 !p-0 text-[10px] disabled:cursor-not-allowed disabled:opacity-40 sm:!h-5 sm:!w-5"
                 >
                   ➕
                 </button>
@@ -4733,11 +4728,11 @@ export function LyingFlatGame({
                 type="button"
                 onClick={handleCenterOnSelf}
                 title={isHunterMode ? '回到猎梦者视角 (C 键)' : '回到自己视角 (C 键)'}
-                className={`inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md border px-1.5 text-[9px] font-black transition sm:h-5 ${
+                className={`px-btn !h-6 !min-h-0 shrink-0 !px-1.5 text-[9px] sm:!h-5 ${
                   hud.activeSpectateKey === 'free' ||
                   (isHunterMode ? hud.activeSpectateKey !== 'hunter' : hud.activeSpectateKey !== 'self')
-                    ? 'border-emerald-300/85 bg-emerald-900/80 text-emerald-100 shadow-[0_0_10px_rgba(52,211,153,0.35)] hover:bg-emerald-800/85'
-                    : 'border-slate-700/85 bg-slate-900/80 text-slate-300 hover:border-emerald-400 hover:text-emerald-100'
+                    ? 'px-btn-accent'
+                    : ''
                 }`}
               >
                 <span>⌖</span>
@@ -4750,7 +4745,7 @@ export function LyingFlatGame({
         {/* Floating Top Event Banner */}
         {hud.phase === 'playing' && hud.bannerText && (
           <div
-            className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-slate-950/88 px-4 py-1 text-xs font-black shadow-lg backdrop-blur-xs"
+            className="px-hud-bar pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 px-4 py-1 text-xs font-black"
             style={{ color: hud.bannerColor }}
           >
             {hud.bannerText}
@@ -4761,14 +4756,14 @@ export function LyingFlatGame({
         {hud.phase === 'playing' && hotkeyToast && (
           <div
             key={hotkeyToast.seq}
-            className={`pointer-events-none absolute bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-xl border-2 px-4 py-1.5 text-xs font-black tracking-wide shadow-[0_8px_28px_rgba(0,0,0,0.72)] backdrop-blur-xs transition-all duration-150 ${
+            className={`px-hud-bar pointer-events-none absolute bottom-24 left-1/2 z-30 -translate-x-1/2 px-4 py-1.5 text-xs font-black tracking-wide transition-all duration-150 ${
               hotkeyToast.tone === 'success'
-                ? 'border-emerald-300/90 bg-emerald-950/92 text-emerald-100'
+                ? '!text-emerald-200'
                 : hotkeyToast.tone === 'warn'
-                  ? 'border-rose-400/90 bg-rose-950/92 text-rose-100'
+                  ? '!text-rose-200'
                   : hotkeyToast.tone === 'max'
-                    ? 'border-amber-300/90 bg-amber-950/92 text-amber-100'
-                    : 'border-sky-400/85 bg-slate-950/92 text-sky-100'
+                    ? '!text-amber-200'
+                    : '!text-sky-200'
             }`}
           >
             {hotkeyToast.text}
@@ -4777,10 +4772,10 @@ export function LyingFlatGame({
 
         {/* Live 🗺️ Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
         {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
-          <div className="absolute top-2 right-2 z-20 rounded-xl border border-indigo-400/45 bg-slate-950/78 p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.65)] backdrop-blur-xs sm:top-2.5 sm:right-2.5">
-            <div className="mb-1 flex items-center justify-between px-0.5 text-[9px] font-black text-indigo-200">
+          <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5">
+            <div className="mb-1 flex items-center justify-between px-0.5 text-[9px] font-black text-violet-200">
               <span>🗺️ 宿舍雷达</span>
-              <span className="hidden text-[8px] font-semibold text-slate-400 sm:inline">
+              <span className="hidden text-[8px] font-semibold text-[var(--px-muted)] sm:inline">
                 {isHunterMode ? '点击锁定' : '点击切视角'}
               </span>
             </div>
@@ -4947,16 +4942,16 @@ export function LyingFlatGame({
 
         {/* Quick Claim Room Button + Live Flashlight Guide during Countdown if not yet in bed (Defender modes only) */}
         {hud.phase === 'playing' && !isHunterMode && !hud.inBed && (
-          <div className="absolute bottom-2.5 left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 flex-col items-center gap-1 sm:bottom-4 sm:gap-1.5">
-            <div className="pointer-events-none hidden rounded-full border border-amber-300/45 bg-slate-950/88 px-3.5 py-1 text-[11px] font-black text-amber-200 shadow-lg backdrop-blur-xs sm:block">
-              🔦 走廊已熄灯！移动鼠标用手电筒打光寻房 · WASD 走入空床即可关门躺平
+          <div className="absolute bottom-2.5 left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-4">
+            <div className="px-plate pointer-events-none hidden text-[11px] text-amber-200 sm:inline-flex">
+              🔦 走廊已熄灯！手电寻房 · WASD 走入空床关门躺平
             </div>
             <button
               type="button"
               onClick={handleQuickClaimNearestRoom}
-              className="animate-bounce rounded-xl border-2 border-amber-300 bg-amber-500/95 px-4 py-1.5 text-xs font-black text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.45)] hover:bg-amber-400 sm:px-5 sm:py-2 sm:text-sm"
+              className="px-btn px-btn-accent animate-bounce px-4 py-2 text-xs sm:px-5 sm:text-sm"
             >
-              🛏️ 一键冲入最近空宿舍躺平 <span className="hidden sm:inline">(空格/点击宿舍)</span>
+              🛏️ 一键冲入最近空宿舍 <span className="hidden sm:inline">(空格/点击宿舍)</span>
             </button>
           </div>
         )}
@@ -4964,7 +4959,7 @@ export function LyingFlatGame({
         {/* Hunter Mode Crimson Boss Skill Bar */}
         {hud.phase === 'playing' && isHunterMode && (
           <div className="absolute bottom-2.5 left-1/2 z-20 flex w-[96%] max-w-3xl -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-3">
-            <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-rose-500/70 bg-gradient-to-r from-[#1c0914]/95 via-[#260b19]/95 to-[#1c0914]/95 px-2 py-1.5 shadow-[0_0_32px_rgba(225,29,72,0.42)] backdrop-blur-xs sm:px-3 sm:py-2">
+            <div className="px-hud-bar flex w-full flex-wrap items-center justify-between gap-2 px-2 py-1.5 sm:px-3 sm:py-2">
               <div className="grid flex-1 grid-cols-3 gap-1.5 sm:gap-2">
                 {[
                   {
@@ -5134,16 +5129,16 @@ export function LyingFlatGame({
           <div className="absolute right-3 bottom-2.5 left-3 z-20 flex flex-col gap-1.5">
             {/* Tile-Specific Contextual Drawer */}
             {hud.selectedKind === 'empty' && (
-              <div className="rounded-xl border border-indigo-500/50 bg-slate-950/92 p-2 shadow-2xl backdrop-blur-xs">
-                <div className="mb-1.5 flex items-center justify-between text-[11px] font-black text-indigo-200">
-                  <span>🏗️ 选择建筑建造于当前空地（点击即造）</span>
+              <div className="px-modal p-2">
+                <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-black text-[var(--px-head-fg)]">
+                  <span>🏗️ 选择建筑建造于当前空地</span>
                   <button
                     type="button"
                     onClick={() => {
                       simRef.current.selectedTile = null;
                       syncHudNow();
                     }}
-                    className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300 hover:bg-slate-700"
+                    className="px-btn !min-h-[22px] !py-0.5 text-[10px]"
                   >
                     关闭
                   </button>
@@ -5183,16 +5178,16 @@ export function LyingFlatGame({
                         key={kind}
                         type="button"
                         onClick={() => handleBuildOnSelected(kind)}
-                        className={`flex flex-col items-center rounded-lg border px-1.5 py-1 text-center transition ${
+                        className={`px-card flex flex-col items-center px-1.5 py-1.5 text-center transition ${
                           canAfford
-                            ? 'border-sky-400/60 bg-slate-900/90 hover:bg-sky-950/80'
-                            : 'border-slate-700/60 bg-slate-900/50 opacity-55'
+                            ? 'hover:-translate-y-0.5 hover:brightness-115'
+                            : 'opacity-50'
                         }`}
                       >
                         <span className="text-base leading-none">{emoji}</span>
                         <span className="mt-0.5 truncate text-[10px] font-black text-white">{name}</span>
-                        <span className="text-[8px] text-slate-400">{desc}</span>
-                        <span className="mt-0.5 text-[9px] font-bold text-amber-300">
+                        <span className="text-[8px] text-[var(--px-muted)]">{desc}</span>
+                        <span className="mt-0.5 font-mono text-[9px] font-black text-amber-300">
                           {cGold}🪙{cPower > 0 ? ` ${cPower}⚡` : ''}
                         </span>
                       </button>
@@ -5203,7 +5198,7 @@ export function LyingFlatGame({
             )}
 
             {hud.selectedKind === 'building' && hud.selectedBuilding && (
-              <div className="mx-auto flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/55 bg-slate-950/92 px-3 py-2 text-xs shadow-2xl backdrop-blur-xs">
+              <div className="px-hud-bar mx-auto flex-wrap gap-2 px-3 py-2 text-xs">
                 {(() => {
                   const b = hud.selectedBuilding;
                   const title =
@@ -5241,23 +5236,19 @@ export function LyingFlatGame({
                         <button
                           type="button"
                           onClick={handleUpgradeSelectedBuilding}
-                          className={`rounded-lg px-3 py-1 font-black ${
-                            canUp
-                              ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                              : 'bg-slate-800 text-slate-400'
-                          }`}
+                          className={`px-btn ${canUp ? 'px-btn-accent' : 'opacity-65'}`}
                         >
                           ⬆ 升级 {nextCost.label} ({nextCost.gold}🪙{nextCost.power > 0 ? ` + ${nextCost.power}⚡` : ''})
                         </button>
                       ) : (
-                        <span className="rounded bg-amber-900/60 px-2 py-0.5 text-[11px] font-black text-amber-200">
+                        <span className="px-plate text-[11px] text-amber-200">
                           ✨ 已满级
                         </span>
                       )}
                       <button
                         type="button"
                         onClick={handleSellSelectedBuilding}
-                        className="rounded-lg border border-rose-500/50 bg-rose-950/70 px-2.5 py-1 font-bold text-rose-200 hover:bg-rose-900"
+                        className="px-btn !text-rose-200"
                       >
                         拆除回收
                       </button>
@@ -5296,7 +5287,7 @@ export function LyingFlatGame({
               const curDoorSpec = getDoorSpec(hud.doorLevel);
 
               return (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-700/85 bg-slate-950/92 px-2 py-1.5 text-xs shadow-[0_6px_28px_rgba(0,0,0,0.65)] backdrop-blur-xs sm:px-3 sm:py-2">
+                <div className="px-hud-bar flex w-full flex-wrap items-center justify-between gap-2 px-2 py-1.5 text-xs sm:px-3 sm:py-2">
                   <div className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-stretch sm:gap-2">
                     {/* [1] 升级床铺 */}
                     <button
@@ -5308,21 +5299,21 @@ export function LyingFlatGame({
                           ? `快捷键 [1]：升级床铺 Lv.${hud.bedLevel} → Lv.${nextBed.level}（${nextBed.name}），产金提升至 +${nextBed.goldPerSec}/s`
                           : `床铺已满级（Lv.${hud.bedLevel}）`
                       }
-                      className={`flex min-w-0 flex-col justify-between rounded-xl border px-2 py-1 text-left transition sm:min-w-[176px] sm:px-2.5 sm:py-1.5 ${
+                      className={`flex min-w-0 flex-col justify-between rounded-[2px] border-2 px-2 py-1 text-left shadow-[0_2px_0_0_var(--px-ink)] transition active:translate-y-[1px] sm:min-w-[176px] sm:px-2.5 sm:py-1.5 ${
                         !nextBed
-                          ? 'border-amber-500/45 bg-amber-950/45 text-amber-200'
+                          ? 'border-[var(--px-ink)] bg-amber-950/60 text-amber-200'
                           : canUpgradeBed
-                            ? 'border-emerald-300 bg-gradient-to-b from-emerald-500/95 to-emerald-600/95 text-slate-950 shadow-[0_0_20px_rgba(52,211,153,0.58)] hover:from-emerald-400 hover:to-emerald-500'
-                            : 'border-slate-700/85 bg-slate-900/90 text-slate-300 hover:border-slate-600'
+                            ? 'border-[var(--px-ink)] bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_2px_0_0_var(--px-ink)] hover:brightness-108'
+                            : 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-[var(--px-fg)] hover:brightness-110'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-black tracking-tight">🛏️ 升级床铺</span>
                         <span
-                          className={`rounded border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
+                          className={`rounded-[2px] border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
                             canUpgradeBed
                               ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
-                              : 'border-slate-600 bg-slate-950 text-amber-300'
+                              : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-amber-300'
                           }`}
                         >
                           [1]
@@ -5359,16 +5350,16 @@ export function LyingFlatGame({
                           ? `快捷键 [2]：升级房门（当前 ${curDoorSpec.name} Lv.${hud.doorLevel} → Lv.${nextDoor.level} ${nextDoor.name}），升级立刻回满 HP！`
                           : `房门已满级（${curDoorSpec.name} Lv.${hud.doorLevel}）`
                       }
-                      className={`flex min-w-0 flex-col justify-between rounded-xl border px-2 py-1 text-left transition sm:min-w-[202px] sm:px-2.5 sm:py-1.5 ${
+                      className={`flex min-w-0 flex-col justify-between rounded-[2px] border-2 px-2 py-1 text-left shadow-[0_2px_0_0_var(--px-ink)] transition active:translate-y-[1px] sm:min-w-[202px] sm:px-2.5 sm:py-1.5 ${
                         doorLowHp && canUpgradeDoor
-                          ? 'animate-pulse border-amber-200 bg-gradient-to-b from-amber-400/95 to-amber-500/95 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.78)] hover:from-amber-300 hover:to-amber-400'
+                          ? 'animate-pulse border-[var(--px-ink)] bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_2px_0_0_var(--px-ink)] hover:brightness-108'
                           : doorLowHp
-                            ? 'animate-pulse border-amber-400/90 bg-amber-950/80 text-amber-100 shadow-[0_0_18px_rgba(245,158,11,0.48)]'
+                            ? 'animate-pulse border-amber-400 bg-amber-950/90 text-amber-100'
                             : !nextDoor
-                              ? 'border-sky-500/45 bg-sky-950/45 text-sky-200'
+                              ? 'border-[var(--px-ink)] bg-sky-950/60 text-sky-200'
                               : canUpgradeDoor
-                                ? 'border-emerald-300 bg-gradient-to-b from-emerald-500/95 to-teal-600/95 text-slate-950 shadow-[0_0_18px_rgba(52,211,153,0.52)] hover:from-emerald-400 hover:to-teal-500'
-                                : 'border-slate-700/85 bg-slate-900/90 text-slate-300 hover:border-slate-600'
+                                ? 'border-[var(--px-ink)] bg-gradient-to-b from-emerald-400 to-teal-600 text-slate-950 shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_2px_0_0_var(--px-ink)] hover:brightness-108'
+                                : 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-[var(--px-fg)] hover:brightness-110'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -5376,7 +5367,7 @@ export function LyingFlatGame({
                           🚪 升级铁门
                           {doorLowHp && (
                             <span
-                              className={`ml-1 rounded px-1 py-0.2 text-[9px] font-black ${
+                              className={`ml-1 rounded-[2px] px-1 py-0.2 text-[9px] font-black ${
                                 canUpgradeDoor
                                   ? 'bg-slate-950/20 text-slate-950'
                                   : 'bg-amber-400/25 text-amber-200'
@@ -5387,12 +5378,12 @@ export function LyingFlatGame({
                           )}
                         </span>
                         <span
-                          className={`rounded border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
+                          className={`rounded-[2px] border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
                             canUpgradeDoor
                               ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
                               : doorLowHp
                                 ? 'border-amber-300/70 bg-amber-950 text-amber-200'
-                                : 'border-slate-600 bg-slate-950 text-sky-300'
+                                : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-sky-300'
                           }`}
                         >
                           [2]
@@ -5423,9 +5414,9 @@ export function LyingFlatGame({
 
                       {/* Live Door HP Mini Bar + % */}
                       <div className="mt-1 flex items-center gap-1.5">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-950/75">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-[1px] bg-slate-950/80">
                           <div
-                            className={`h-full rounded-full transition-[width] duration-150 ${
+                            className={`h-full transition-[width] duration-150 ${
                               doorHpPct < 30
                                 ? 'bg-rose-500'
                                 : doorLowHp
@@ -5459,25 +5450,25 @@ export function LyingFlatGame({
                           ? `快捷键 [3]：立即抢修房门 +28% HP 并加速修门 4.2s（当前已有 ${hud.repairStationCount} 座维修台自动守护）`
                           : '快捷键 [3]：房门掉血时立即抢修 +28% HP；满血时点击可快速定位空地建造【维修台】(64🪙)！'
                       }
-                      className={`relative flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border px-2 py-1 text-left transition sm:min-w-[162px] sm:px-2.5 sm:py-1.5 ${
+                      className={`relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[2px] border-2 px-2 py-1 text-left shadow-[0_2px_0_0_var(--px-ink)] transition active:translate-y-[1px] sm:min-w-[162px] sm:px-2.5 sm:py-1.5 ${
                         hud.repairBoostMs > 0
-                          ? 'border-emerald-200 bg-emerald-600/95 text-slate-950 shadow-[0_0_18px_rgba(52,211,153,0.65)]'
+                          ? 'border-[var(--px-ink)] bg-emerald-500 text-slate-950'
                           : !repairOnCd && doorDamaged
                             ? doorLowHp
-                              ? 'border-emerald-300 bg-gradient-to-b from-emerald-500/95 to-emerald-600/95 text-slate-950 shadow-[0_0_20px_rgba(52,211,153,0.62)] hover:from-emerald-400 hover:to-emerald-500'
-                              : 'border-emerald-400/80 bg-emerald-950/90 text-emerald-100 shadow-[0_0_12px_rgba(52,211,153,0.3)] hover:bg-emerald-900/90'
+                              ? 'border-[var(--px-ink)] bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 hover:brightness-108'
+                              : 'border-emerald-400 bg-emerald-950/90 text-emerald-100 hover:brightness-110'
                             : !repairOnCd
-                              ? 'border-slate-700/85 bg-slate-900/90 text-slate-200 hover:border-emerald-400/60 hover:bg-slate-800/90'
-                              : 'border-slate-700/80 bg-slate-900/85 text-slate-400'
+                              ? 'border-[var(--px-ink)] bg-[var(--px-card-bg)] text-[var(--px-fg)] hover:brightness-110'
+                              : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-[var(--px-muted)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-black tracking-tight">🔧 紧急维修门</span>
                         <span
-                          className={`rounded border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
+                          className={`rounded-[2px] border px-1.5 py-0.2 text-[10px] font-black leading-tight ${
                             (!repairOnCd && doorLowHp) || hud.repairBoostMs > 0
                               ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
-                              : 'border-slate-600 bg-slate-950 text-emerald-300'
+                              : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-emerald-300'
                           }`}
                         >
                           [3]
@@ -5490,7 +5481,7 @@ export function LyingFlatGame({
                             抢修中 {(hud.repairBoostMs / 1000).toFixed(1)}s
                           </span>
                         ) : repairOnCd ? (
-                          <span className="tabular-nums text-slate-300">
+                          <span className="tabular-nums text-[var(--px-muted)]">
                             冷却 {(hud.emergencyRepairCdMs / 1000).toFixed(1)}s
                           </span>
                         ) : doorDamaged ? (
@@ -5498,18 +5489,18 @@ export function LyingFlatGame({
                         ) : hud.repairStationCount > 0 ? (
                           <span className="text-emerald-300">维修台 ×{hud.repairStationCount}</span>
                         ) : hud.hasEmptyTile ? (
-                          <span className="text-emerald-300">满血 · 点选建维修台</span>
+                          <span className="text-emerald-300">满血 · 建维修台</span>
                         ) : (
-                          <span className="text-slate-400">满血待命</span>
+                          <span className="text-[var(--px-muted)]">满血待命</span>
                         )}
                         {hud.repairStationCount > 0 && (doorDamaged || repairOnCd) && (
                           <span className="text-[9px] opacity-85">台×{hud.repairStationCount}</span>
                         )}
                       </div>
 
-                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-950/80">
+                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[1px] bg-slate-950/80">
                         <div
-                          className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
+                          className={`h-full transition-[width] duration-100 ease-linear ${
                             repairOnCd
                               ? 'bg-gradient-to-r from-emerald-600 to-teal-400'
                               : 'bg-gradient-to-r from-emerald-400 to-lime-300'
@@ -5520,14 +5511,14 @@ export function LyingFlatGame({
                     </button>
                   </div>
 
-                  <div className="hidden text-right text-[10px] font-semibold text-slate-400 xl:block">
+                  <div className="hidden text-right text-[10px] font-semibold text-[var(--px-muted)] xl:block">
                     <div>
                       <b className="text-emerald-300">[1]</b> 升床 ·{' '}
                       <b className="text-amber-300">[2]</b> 升门 ·{' '}
                       <b className="text-teal-300">[3]</b> 修门
                     </div>
                     <div>
-                      点击空地建造 · <b className="text-slate-200">WASD</b> 视角 ·{' '}
+                      点空地建造 · <b className="text-slate-200">WASD</b> 视角 ·{' '}
                       <b className="text-slate-200">C</b> 归位
                     </div>
                   </div>
@@ -5551,159 +5542,165 @@ export function LyingFlatGame({
 
         {/* Lobby Overlay (compact-adaptive on mobile landscape screens!) */}
         {hud.phase === 'lobby' && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/72 p-2.5 backdrop-blur-xs sm:p-4 [@media(max-height:540px)]:items-start [@media(max-height:540px)]:p-2">
-            <div className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-violet-400/70 bg-slate-950/95 p-4 text-center shadow-[0_0_50px_rgba(139,92,246,0.35)] sm:p-5 [@media(max-height:540px)]:p-3">
-              <button
-                type="button"
-                onClick={handleExitToCabin}
-                title="关闭并返回上一场景 (ESC)"
-                className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-lg border border-amber-400/65 bg-amber-950/80 px-2.5 py-1 text-xs font-black text-amber-100 transition hover:border-amber-300 hover:bg-amber-900/90"
-              >
-                <X className="h-3.5 w-3.5" />
-                <span>返回</span>
-              </button>
-              <div className="text-2xl sm:text-3xl [@media(max-height:540px)]:hidden">🌙👻🛏️</div>
-              <h2 className="mt-1 text-xl font-black tracking-wide text-white sm:text-2xl [@media(max-height:540px)]:mt-0 [@media(max-height:540px)]:text-base">
-                🌙 躺平发育 · 福瑞猛鬼宿舍
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300 [@media(max-height:540px)]:hidden">
-                熄灯前冲进宿舍关门躺平，或亲自化身暗影猎梦者猎杀全场！睡觉赚金币升床铺造炮台、
-                铺游戏机发电升钢门，小心失守的舍友会化作伥鬼反扑！
-              </p>
-
-              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black sm:gap-2.5 sm:text-xs [@media(max-height:540px)]:mt-1.5">
-                <span className="rounded-lg border border-amber-500/40 bg-amber-950/50 px-3 py-1 text-amber-200">
-                  🍯 蜜罐币：{shop.honeyCoins}
-                </span>
-                <span className="rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-3 py-1 text-emerald-200">
-                  🏆 胜场：{shop.wins}
-                </span>
-                <span className="rounded-lg border border-fuchsia-500/40 bg-fuchsia-950/50 px-3 py-1 text-fuchsia-200">
-                  🔥 最高波次：{shop.bestWave}
-                </span>
-                <span className={`rounded-lg border px-3 py-1 ${equippedSkinSpec.badgeClass}`}>
-                  {equippedSkinSpec.emoji} 皮肤：{equippedSkinSpec.name}
-                </span>
-              </div>
-
-              {/* 🗺️ Map Selector (3 Selectable Dormitory Blueprints for ALL 3 modes!) */}
-              <div className="mt-4 text-left">
-                <div className="mb-1.5 flex items-center justify-between px-0.5 text-[11px] font-black text-indigo-200">
-                  <span>🗺️ 地图选择（经典 / 无尽 / 猎梦者全模式通用）</span>
-                  <span className="text-[10px] font-semibold text-slate-400">点击即实时预览场景</span>
+          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#070612]/78 p-2.5 backdrop-blur-xs sm:p-4 [@media(max-height:540px)]:items-start [@media(max-height:540px)]:p-2">
+            <div className="px-modal my-auto max-h-[calc(100dvh-1rem)] w-full max-w-3xl">
+              <div className="px-modal-head px-4 py-2.5 sm:px-5">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">🌙</span>
+                  <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+                    躺平发育 · 猛鬼宿舍
+                  </h2>
                 </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  {DORM_MAPS.map((m) => {
-                    const active = selectedMapId === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => handleSelectMap(m.id)}
-                        className={`flex items-start justify-between gap-2 rounded-xl border-2 px-3 py-2.5 text-left transition ${
-                          active
-                            ? 'border-violet-300 bg-violet-950/80 shadow-[0_0_20px_rgba(167,139,250,0.32)]'
-                            : 'border-slate-700/80 bg-slate-900/75 hover:border-violet-400/55 hover:bg-slate-900'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-xs font-black text-white">
-                            <span className="text-base leading-none">{m.emoji}</span>
-                            <span className="truncate">{m.name}</span>
-                          </div>
-                          <div className="mt-1 text-[10px] leading-snug text-slate-300">
-                            {m.subtitle}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 flex-col items-end gap-1">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[9px] font-black ${
-                              active
-                                ? 'bg-violet-400 text-slate-950'
-                                : 'bg-slate-800 text-slate-300'
-                            }`}
-                          >
-                            {active ? '✓ 已选' : m.badge}
-                          </span>
-                          <span className="text-[9px] font-bold text-slate-400">{m.roomCount}间寝室</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <button
-                  type="button"
-                  onClick={() => startGame('classic')}
-                  className="flex flex-col justify-between rounded-xl border-2 border-emerald-300 bg-emerald-500 px-3.5 py-3 text-left text-sm font-black text-slate-950 shadow-lg transition hover:bg-emerald-400"
-                >
-                  <div>🌙 经典防守模式</div>
-                  <div className="mt-1 text-[10px] leading-snug font-bold opacity-85">
-                    坚守 3 分钟到天亮或反杀猎梦者，与 6 位 AI 舍友并肩作战
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startGame('endless')}
-                  className="flex flex-col justify-between rounded-xl border-2 border-fuchsia-400 bg-fuchsia-950/80 px-3.5 py-3 text-left text-sm font-black text-fuchsia-100 shadow-lg transition hover:bg-fuchsia-900"
-                >
-                  <div>🔥 无尽狂潮模式</div>
-                  <div className="mt-1 text-[10px] leading-snug font-bold text-fuchsia-300">
-                    击杀后召唤更强波次猛鬼，极限塔防爽刷蜜罐币
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startGame('hunter')}
-                  className="flex flex-col justify-between rounded-xl border-2 border-rose-400 bg-gradient-to-b from-rose-900/95 to-red-950/95 px-3.5 py-3 text-left text-sm font-black text-rose-50 shadow-[0_0_26px_rgba(244,63,94,0.45)] transition hover:from-rose-800 hover:to-red-900"
-                >
-                  <div>👹 猎梦者模式（扮演猛鬼！）</div>
-                  <div className="mt-1 text-[10px] leading-snug font-bold text-rose-200/90">
-                    亲自操控暗影猎梦者，用 Q 狂暴 / E 震慑停塔 / R 血泉回血，在天亮前攻破全部 7 位 AI 舍友宿舍，把他们全变成伥鬼小弟！
-                  </div>
-                </button>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShopTab('perks');
-                    setShopOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/65 bg-amber-950/70 px-4 py-1.5 text-xs font-black text-amber-200 hover:bg-amber-900/80"
-                >
-                  <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
-                  🍯 蜜罐币永久商店 &amp; 皮肤
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShopTab('skins');
-                    setShopOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-pink-400/60 bg-pink-950/55 px-4 py-1.5 text-xs font-black text-pink-100 hover:bg-pink-900/70"
-                >
-                  🎨 宿舍皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCodexOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-violet-400/65 bg-violet-950/70 px-4 py-1.5 text-xs font-black text-violet-100 hover:bg-violet-900/80"
-                >
-                  <BookOpen className="h-3.5 w-3.5 text-violet-300" />
-                  📖 建筑与猎梦者百科
-                </button>
                 <button
                   type="button"
                   onClick={handleExitToCabin}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-500/75 bg-slate-900/90 px-4 py-1.5 text-xs font-black text-slate-100 hover:border-amber-400 hover:text-amber-200"
+                  title="关闭并返回上一场景 (ESC)"
+                  aria-label="关闭猛鬼宿舍"
+                  className="px-close"
                 >
-                  <Home className="h-3.5 w-3.5 text-amber-300" />
-                  ← 返回上一场景
+                  <X className="h-4 w-4" />
                 </button>
+              </div>
+
+              <div className="overflow-y-auto p-4 text-center sm:p-5 [@media(max-height:540px)]:p-3">
+                <p className="text-xs font-bold text-[var(--px-muted)] [@media(max-height:540px)]:hidden">
+                  熄灯前关门躺平发育炮台，或化身猎梦者破门狩猎！
+                </p>
+
+                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black sm:gap-2 sm:text-xs [@media(max-height:540px)]:mt-1">
+                  <span className="px-plate text-amber-200">
+                    🍯 {shop.honeyCoins}
+                  </span>
+                  <span className="px-plate text-emerald-200">
+                    🏆 胜场 {shop.wins}
+                  </span>
+                  <span className="px-plate text-fuchsia-200">
+                    🔥 最高 {shop.bestWave} 波
+                  </span>
+                  <span className={`px-plate ${equippedSkinSpec.badgeClass}`}>
+                    {equippedSkinSpec.emoji} {equippedSkinSpec.name}
+                  </span>
+                </div>
+
+                {/* 🗺️ Map Selector */}
+                <div className="mt-3.5 text-left">
+                  <div className="mb-1.5 flex items-center justify-between px-0.5 text-[11px] font-black text-violet-200">
+                    <span>🗺️ 选择宿舍地图</span>
+                    <span className="text-[10px] font-semibold text-[var(--px-muted)]">实时预览</span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    {DORM_MAPS.map((m) => {
+                      const active = selectedMapId === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => handleSelectMap(m.id)}
+                          className={`px-card flex items-start justify-between gap-2 px-3 py-2.5 text-left transition ${
+                            active
+                              ? '!border-emerald-400 brightness-115'
+                              : 'opacity-85 hover:opacity-100 hover:brightness-108'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-xs font-black text-white">
+                              <span className="text-base leading-none">{m.emoji}</span>
+                              <span className="truncate">{m.name}</span>
+                            </div>
+                            <div className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
+                              {m.subtitle}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <span
+                              className={`rounded-[2px] border border-[var(--px-ink)] px-1.5 py-0.5 text-[9px] font-black ${
+                                active
+                                  ? 'bg-emerald-400 text-slate-950'
+                                  : 'bg-[var(--px-badge-bg)] text-violet-200'
+                              }`}
+                            >
+                              {active ? '✓ 已选' : m.badge}
+                            </span>
+                            <span className="text-[9px] font-bold text-[var(--px-muted)]">{m.roomCount}间</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => startGame('classic')}
+                    className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                  >
+                    <div className="text-sm font-black text-emerald-200">🌙 经典防守</div>
+                    <div className="mt-1 text-[10px] leading-snug font-bold text-emerald-100/80">
+                      坚守 3 分钟到天亮或反杀猛鬼，与 6 名舍友并肩守夜
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startGame('endless')}
+                    className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                  >
+                    <div className="text-sm font-black text-fuchsia-200">🔥 无尽狂潮</div>
+                    <div className="mt-1 text-[10px] leading-snug font-bold text-fuchsia-100/80">
+                      逐波迎战狂潮猛鬼，极限塔防爽刷蜜罐币
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startGame('hunter')}
+                    className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                  >
+                    <div className="text-sm font-black text-rose-200">👹 猎梦者模式</div>
+                    <div className="mt-1 text-[10px] leading-snug font-bold text-rose-100/80">
+                      扮演猛鬼释放 Q/E/R 技能，天亮前攻破全部 7 间宿舍
+                    </div>
+                  </button>
+                </div>
+
+                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShopTab('perks');
+                      setShopOpen(true);
+                    }}
+                    className="px-btn px-btn-accent"
+                  >
+                    <ShoppingBag className="h-3.5 w-3.5" />
+                    蜜罐商店
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShopTab('skins');
+                      setShopOpen(true);
+                    }}
+                    className="px-btn"
+                  >
+                    🎨 皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCodexOpen(true)}
+                    className="px-btn"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 text-violet-300" />
+                    建筑百科
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExitToCabin}
+                    className="px-btn"
+                  >
+                    <Home className="h-3.5 w-3.5 text-amber-300" />
+                    返回
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -5711,67 +5708,67 @@ export function LyingFlatGame({
 
         {/* Victory / Defeat Overlay */}
         {(hud.phase === 'victory' || hud.phase === 'defeat') && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-2.5 backdrop-blur-xs sm:p-4">
-            <div
-              className={`my-auto max-h-[calc(100dvh-16px)] w-full max-w-md overflow-y-auto rounded-2xl border-2 bg-slate-950/95 p-4 text-center shadow-2xl sm:p-6 ${
-                isHunterMode ? 'border-rose-400/75' : 'border-amber-300/70'
-              }`}
-            >
-              <div className="text-5xl">
-                {isHunterMode
-                  ? hud.phase === 'victory'
-                    ? '👹🏆'
-                    : '🌅💀'
-                  : hud.phase === 'victory'
-                    ? '🌅🏆'
-                    : '👻💔'}
+          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#070612]/78 p-2.5 backdrop-blur-xs sm:p-4">
+            <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-md text-center">
+              <div className="px-modal-head justify-center">
+                <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+                  <Sparkles className="h-4 w-4 text-amber-300" />
+                  {isHunterMode
+                    ? hud.phase === 'victory'
+                      ? '👹 猎梦大捷！'
+                      : '猎梦失败…'
+                    : hud.phase === 'victory'
+                      ? '守夜大捷！'
+                      : '宿舍失守…'}
+                </h3>
               </div>
-              <h3 className="mt-2 flex items-center justify-center gap-1.5 text-xl font-black text-white">
-                <Sparkles className="h-5 w-5 text-amber-300" />
-                {isHunterMode
-                  ? hud.phase === 'victory'
-                    ? '👹 猎梦大捷！'
-                    : '猎梦失败…'
-                  : hud.phase === 'victory'
-                    ? '守夜大捷！'
-                    : '宿舍失守…'}
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-slate-300">{hud.victoryReason}</p>
-              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-950/70 px-4 py-1 text-xs font-black text-amber-200">
-                🍯 本局获得 +{hud.rewardHoney} 蜜罐币（当前 {shop.honeyCoins}）
-              </div>
-              <div className="mt-5 flex justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => startGame(hud.mode)}
-                  className="rounded-xl bg-emerald-500 px-5 py-2 text-xs font-black text-slate-950 hover:bg-emerald-400"
-                >
-                  再来一局
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetPixelFx();
-                    simRef.current = createFreshSimulation(
-                      character,
-                      shopRef.current,
-                      hud.mode,
-                      'lobby',
-                      selectedMapIdRef.current
-                    );
-                    syncHudNow();
-                  }}
-                  className="rounded-xl border border-amber-400/60 bg-amber-950/60 px-4 py-2 text-xs font-black text-amber-200 hover:bg-amber-900"
-                >
-                  回大厅强化
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExitToCabin}
-                  className="rounded-xl border border-slate-600 bg-slate-900 px-4 py-2 text-xs font-black text-slate-200 hover:bg-slate-800"
-                >
-                  回小屋
-                </button>
+              <div className="overflow-y-auto p-5">
+                <div className="text-4xl">
+                  {isHunterMode
+                    ? hud.phase === 'victory'
+                      ? '👹🏆'
+                      : '🌅💀'
+                    : hud.phase === 'victory'
+                      ? '🌅🏆'
+                      : '👻💔'}
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/90">{hud.victoryReason}</p>
+                <div className="px-plate mt-3 text-xs text-amber-200">
+                  🍯 本局 +{hud.rewardHoney} 蜜罐币（当前 {shop.honeyCoins}）
+                </div>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startGame(hud.mode)}
+                    className="px-btn px-btn-accent px-5 py-2 text-xs"
+                  >
+                    再来一局
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetPixelFx();
+                      simRef.current = createFreshSimulation(
+                        character,
+                        shopRef.current,
+                        hud.mode,
+                        'lobby',
+                        selectedMapIdRef.current
+                      );
+                      syncHudNow();
+                    }}
+                    className="px-btn px-4 py-2 text-xs"
+                  >
+                    回大厅强化
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExitToCabin}
+                    className="px-btn px-4 py-2 text-xs"
+                  >
+                    回小屋
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -5784,60 +5781,49 @@ export function LyingFlatGame({
             onClick={() => setShopOpen(false)}
           >
             <div
-              className="flex max-h-[calc(100dvh-16px)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#1a1228] via-[#120d1f] to-[#0a0814] text-slate-100 shadow-[0_0_54px_rgba(251,191,36,0.32)]"
+              className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/35 bg-[#201630]/90 px-4 py-3">
+              <div className="px-modal-head flex-wrap px-4 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl">🍯</span>
-                  <div>
-                    <h3 className="text-base font-black tracking-wide text-amber-100">
-                      蜜罐币永久商店 · 强化与宿舍皮肤
-                    </h3>
-                    <p className="text-[10px] font-semibold text-amber-200/75">
-                      所有永久属性与宿舍/炮台外观皮肤均自动存档，换肤实时生效！
-                    </p>
-                  </div>
+                  <span className="text-lg">🍯</span>
+                  <h3 className="text-base font-black tracking-wide text-[var(--px-head-fg)]">
+                    蜜罐币商店 · 强化与皮肤
+                  </h3>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded-full border border-amber-400/60 bg-amber-950/80 px-3 py-1 text-xs font-black text-amber-200">
-                    🍯 {shop.honeyCoins} 蜜罐币
+                  <span className="px-plate text-xs text-amber-200">
+                    🍯 {shop.honeyCoins}
                   </span>
                   <button
                     type="button"
                     onClick={() => setShopOpen(false)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-950/75 px-2.5 py-1 text-xs font-black text-amber-200 hover:bg-amber-900"
+                    aria-label="关闭商店"
+                    className="px-close"
                   >
-                    <X className="h-3.5 w-3.5" />
-                    关闭
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
               </div>
 
               {/* Modal Tabs */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-amber-900/50 bg-[#140e22]/85 px-4 py-2">
+              <div className="flex flex-wrap items-center gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2">
                 <button
                   type="button"
+                  data-active={shopTab === 'perks' ? 'true' : undefined}
                   onClick={() => setShopTab('perks')}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-black transition ${
-                    shopTab === 'perks'
-                      ? 'bg-amber-400 text-slate-950 shadow-md'
-                      : 'border border-amber-500/35 bg-amber-950/40 text-amber-200 hover:bg-amber-900/55'
-                  }`}
+                  className={`px-btn ${shopTab === 'perks' ? 'px-btn-accent' : ''}`}
                 >
-                  🔧 永久强化属性 ({HONEY_SHOP_UPGRADES.length})
+                  🔧 永久强化 ({HONEY_SHOP_UPGRADES.length})
                 </button>
                 <button
                   type="button"
+                  data-active={shopTab === 'skins' ? 'true' : undefined}
                   onClick={() => setShopTab('skins')}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-black transition ${
-                    shopTab === 'skins'
-                      ? 'bg-pink-400 text-slate-950 shadow-md'
-                      : 'border border-pink-500/35 bg-pink-950/40 text-pink-200 hover:bg-pink-900/55'
-                  }`}
+                  className={`px-btn ${shopTab === 'skins' ? 'px-btn-accent' : ''}`}
                 >
-                  🎨 宿舍与炮台外观皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})
+                  🎨 宿舍皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})
                 </button>
               </div>
 
@@ -5867,10 +5853,8 @@ export function LyingFlatGame({
                       return (
                         <div
                           key={u.key}
-                          className={`flex flex-col justify-between rounded-xl border p-3 transition ${
-                            isNewPerk
-                              ? 'border-sky-400/55 bg-slate-900/90'
-                              : 'border-amber-500/35 bg-slate-900/85'
+                          className={`px-card flex flex-col justify-between p-3 ${
+                            isNewPerk ? '!border-sky-400/70' : ''
                           }`}
                         >
                           <div>
@@ -5879,19 +5863,19 @@ export function LyingFlatGame({
                                 <span className="text-base leading-none">{u.emoji}</span>
                                 <span>{u.name}</span>
                                 {isNewPerk && (
-                                  <span className="rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-black text-sky-200">
-                                    战术新天赋
+                                  <span className="px-plate text-[9px] text-sky-200">
+                                    新天赋
                                   </span>
                                 )}
                               </span>
-                              <span className="rounded-md bg-slate-950/80 px-2 py-0.5 text-[11px] text-amber-300">
+                              <span className="px-plate font-mono text-[10px] text-amber-300">
                                 Lv.{lv}/{u.maxLevel}
                               </span>
                             </div>
-                            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--px-fg)]/85">
                               {u.description}
                             </p>
-                            <div className="mt-2 rounded-lg bg-slate-950/75 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
+                            <div className="mt-2 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1 text-[10px] font-bold text-emerald-300">
                               {curBonusLabel}
                             </div>
                           </div>
@@ -5899,12 +5883,12 @@ export function LyingFlatGame({
                             type="button"
                             onClick={() => handleBuyHoneyUpgrade(u.key)}
                             disabled={!canBuy}
-                            className={`mt-2.5 w-full rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                            className={`px-btn mt-2.5 w-full py-1.5 text-xs ${
                               cost === null
-                                ? 'border border-emerald-500/40 bg-emerald-950/50 text-emerald-200'
+                                ? '!text-emerald-200 opacity-85'
                                 : canBuy
-                                  ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
-                                  : 'border border-slate-700 bg-slate-800/70 text-slate-400 opacity-70'
+                                  ? 'px-btn-accent'
+                                  : 'opacity-55'
                             }`}
                           >
                             {cost !== null ? `花费 ${cost} 🍯 升级至 Lv.${lv + 1}` : '✨ 已满级'}
@@ -5924,66 +5908,62 @@ export function LyingFlatGame({
                       return (
                         <div
                           key={skin.id}
-                          className={`flex flex-col justify-between rounded-xl border-2 p-3.5 transition ${
-                            equipped
-                              ? 'border-amber-300 bg-gradient-to-b from-amber-950/45 to-slate-950/90 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
-                              : owned
-                                ? 'border-violet-400/55 bg-slate-900/85'
-                                : 'border-slate-700/80 bg-slate-900/75'
+                          className={`px-card flex flex-col justify-between p-3.5 ${
+                            equipped ? '!border-emerald-400 brightness-110' : ''
                           }`}
                         >
                           <div>
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/80 text-2xl">
+                                <span className="flex h-10 w-10 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-2xl">
                                   {skin.emoji}
                                 </span>
                                 <div>
                                   <div className="flex items-center gap-1.5 text-sm font-black text-white">
                                     <span>{skin.name}</span>
                                   </div>
-                                  <div className="text-[10px] font-bold text-slate-300">
+                                  <div className="text-[10px] font-bold text-[var(--px-muted)]">
                                     {skin.tagline}
                                   </div>
                                 </div>
                               </div>
                               <span
-                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${
+                                className={`px-plate shrink-0 text-[10px] ${
                                   equipped
-                                    ? 'bg-amber-400 text-slate-950'
+                                    ? 'border-emerald-400 text-emerald-200'
                                     : owned
-                                      ? 'bg-emerald-500/25 text-emerald-200'
-                                      : 'bg-slate-800 text-amber-200'
+                                      ? 'text-violet-200'
+                                      : 'text-amber-200'
                                 }`}
                               >
                                 {equipped ? '✓ 已装备' : owned ? '已拥有' : `${skin.cost} 🍯`}
                               </span>
                             </div>
 
-                            <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
+                            <p className="mt-2 text-[11px] leading-relaxed text-[var(--px-fg)]/85">
                               {skin.description}
                             </p>
 
                             {/* Door / Bed / Turret palette swatches */}
-                            <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-white/10 bg-slate-950/75 px-2.5 py-1.5 text-[10px] font-bold text-slate-300">
-                              <span className="text-slate-400">涂装预览：</span>
+                            <div className="mt-2.5 flex items-center gap-2 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--px-fg)]">
+                              <span className="text-[var(--px-muted)]">涂装：</span>
                               <span className="inline-flex items-center gap-1">
                                 <i
-                                  className="inline-block h-3 w-3 rounded-xs border border-white/40"
+                                  className="inline-block h-3 w-3 rounded-[1px] border border-white/40"
                                   style={{ backgroundColor: skin.previewColors[0] }}
                                 />
                                 房门
                               </span>
                               <span className="inline-flex items-center gap-1">
                                 <i
-                                  className="inline-block h-3 w-3 rounded-xs border border-white/40"
+                                  className="inline-block h-3 w-3 rounded-[1px] border border-white/40"
                                   style={{ backgroundColor: skin.previewColors[1] }}
                                 />
                                 床饰
                               </span>
                               <span className="inline-flex items-center gap-1">
                                 <i
-                                  className="inline-block h-3 w-3 rounded-xs border border-white/40"
+                                  className="inline-block h-3 w-3 rounded-[1px] border border-white/40"
                                   style={{ backgroundColor: skin.previewColors[2] }}
                                 />
                                 炮台
@@ -5995,14 +5975,12 @@ export function LyingFlatGame({
                             type="button"
                             onClick={() => handleBuyOrEquipSkin(skin.id)}
                             disabled={equipped || (!owned && !canBuy)}
-                            className={`mt-3 w-full rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                            className={`px-btn mt-3 w-full py-1.5 text-xs ${
                               equipped
-                                ? 'border border-amber-400/50 bg-amber-950/60 text-amber-200'
-                                : owned
-                                  ? 'bg-violet-500 text-white hover:bg-violet-400'
-                                  : canBuy
-                                    ? 'bg-pink-400 text-slate-950 hover:bg-pink-300'
-                                    : 'border border-slate-700 bg-slate-800/70 text-slate-400 opacity-70'
+                                ? '!text-emerald-200 opacity-85'
+                                : owned || canBuy
+                                  ? 'px-btn-accent'
+                                  : 'opacity-55'
                             }`}
                           >
                             {equipped
@@ -6010,7 +5988,7 @@ export function LyingFlatGame({
                               : owned
                                 ? '🎨 立即装备'
                                 : canBuy
-                                  ? `🍯 花费 ${skin.cost} 蜜罐币购买并装备`
+                                  ? `🍯 花费 ${skin.cost} 购买并装备`
                                   : `蜜罐币不足（需 ${skin.cost} 🍯）`}
                           </button>
                         </div>
@@ -6030,66 +6008,55 @@ export function LyingFlatGame({
             onClick={() => setCodexOpen(false)}
           >
             <div
-              className="flex max-h-[calc(100dvh-16px)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-violet-400/75 bg-gradient-to-b from-[#130d26] via-[#0e0a1d] to-[#0a0817] text-slate-100 shadow-[0_0_54px_rgba(139,92,246,0.42)]"
+              className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-4xl"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/35 bg-[#191133]/90 px-4 py-3">
+              <div className="px-modal-head flex-wrap px-4 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl">📖</span>
-                  <div>
-                    <h3 className="text-base font-black tracking-wide text-violet-100">
-                      宿舍建筑百科与猎梦者图鉴
-                    </h3>
-                    <p className="text-[10px] font-semibold text-violet-300/80">
-                      11 种可建造设施 · 12 阶床铺与房门成长 · 暗影猎梦者全技能与进化档案
-                    </p>
-                  </div>
+                  <span className="text-lg">📖</span>
+                  <h3 className="text-base font-black tracking-wide text-[var(--px-head-fg)]">
+                    宿舍建筑与猎梦者百科
+                  </h3>
+                  <span className="px-plate hidden text-[10px] sm:inline-flex">
+                    11建筑 · 12阶成长 · 猎梦档案
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setCodexOpen(false)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-violet-400/45 bg-violet-950/75 px-2.5 py-1 text-xs font-black text-violet-200 hover:bg-violet-900"
+                  aria-label="关闭百科"
+                  className="px-close"
                 >
-                  <X className="h-3.5 w-3.5" />
-                  关闭
+                  <X className="h-4 w-4" />
                 </button>
               </div>
 
               {/* Modal Tabs */}
-              <div className="flex flex-wrap items-center gap-1.5 border-b border-violet-900/60 bg-[#120d24]/80 px-4 py-2">
+              <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2">
                 <button
                   type="button"
+                  data-active={codexTab === 'buildings' ? 'true' : undefined}
                   onClick={() => setCodexTab('buildings')}
-                  className={`rounded-lg px-3 py-1 text-xs font-black transition ${
-                    codexTab === 'buildings'
-                      ? 'bg-violet-500 text-slate-950 shadow-md'
-                      : 'border border-violet-500/35 bg-violet-950/45 text-violet-200 hover:bg-violet-900/60'
-                  }`}
+                  className={`px-btn ${codexTab === 'buildings' ? 'px-btn-accent' : ''}`}
                 >
-                  🏗️ 11大宿舍建筑
+                  🏗️ 11大建筑
                 </button>
                 <button
                   type="button"
+                  data-active={codexTab === 'progression' ? 'true' : undefined}
                   onClick={() => setCodexTab('progression')}
-                  className={`rounded-lg px-3 py-1 text-xs font-black transition ${
-                    codexTab === 'progression'
-                      ? 'bg-amber-400 text-slate-950 shadow-md'
-                      : 'border border-amber-500/35 bg-amber-950/40 text-amber-200 hover:bg-amber-900/50'
-                  }`}
+                  className={`px-btn ${codexTab === 'progression' ? 'px-btn-accent' : ''}`}
                 >
-                  🛏️ 床铺 &amp; 🚪 房门成长 (Lv.1~12)
+                  🛏️ 床铺 &amp; 🚪 房门 (Lv.1~12)
                 </button>
                 <button
                   type="button"
+                  data-active={codexTab === 'hunter' ? 'true' : undefined}
                   onClick={() => setCodexTab('hunter')}
-                  className={`rounded-lg px-3 py-1 text-xs font-black transition ${
-                    codexTab === 'hunter'
-                      ? 'bg-rose-500 text-white shadow-md'
-                      : 'border border-rose-500/35 bg-rose-950/45 text-rose-200 hover:bg-rose-900/60'
-                  }`}
+                  className={`px-btn ${codexTab === 'hunter' ? 'px-btn-accent' : ''}`}
                 >
-                  👹 猎梦者进化与技能
+                  👹 猎梦者档案
                 </button>
               </div>
 
@@ -6103,23 +6070,20 @@ export function LyingFlatGame({
                         const lv1 = TURRET_LEVELS[0];
                         const lvMax = TURRET_LEVELS[TURRET_LEVELS.length - 1];
                         return (
-                          <div
-                            key={kind}
-                            className="rounded-xl border border-violet-500/40 bg-[#181230]/85 p-3"
-                          >
+                          <div key={kind} className="px-card p-3">
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/45 bg-amber-950/50 text-xl">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl">
                                   {lv1.emoji}
                                 </span>
                                 <div>
                                   <div className="flex items-center gap-1.5 text-sm font-black text-white">
                                     <span>防御炮台</span>
-                                    <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
+                                    <span className="rounded-[2px] bg-rose-500/25 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
                                       输出核心 · Lv.1~{MAX_TURRET_LEVEL}
                                     </span>
                                   </div>
-                                  <div className="text-[10px] font-semibold text-slate-300">
+                                  <div className="text-[10px] font-semibold text-[var(--px-muted)]">
                                     {lv1.name} → {lvMax.emoji} {lvMax.name}
                                   </div>
                                 </div>
@@ -6130,20 +6094,20 @@ export function LyingFlatGame({
                               </div>
                             </div>
                             <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
-                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-amber-200">
+                              <span className="px-plate text-[10px] text-amber-200">
                                 伤害 {lv1.damage} → {lvMax.damage}
                               </span>
-                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-emerald-200">
+                              <span className="px-plate text-[10px] text-emerald-200">
                                 DPS {lv1.dps} → {lvMax.dps}
                               </span>
-                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-sky-200">
+                              <span className="px-plate text-[10px] text-sky-200">
                                 射程 {lv1.rangeTiles} → {lvMax.rangeTiles} 格
                               </span>
-                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-violet-200">
+                              <span className="px-plate text-[10px] text-violet-200">
                                 数量无上限
                               </span>
                             </div>
-                            <p className="mt-2 rounded-lg border border-violet-500/20 bg-violet-950/35 px-2.5 py-1.5 text-[10px] leading-relaxed text-violet-100/90">
+                            <p className="mt-2 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[10px] leading-relaxed text-[var(--px-fg)]/85">
                               💡 {tip}
                             </p>
                           </div>
@@ -6154,23 +6118,20 @@ export function LyingFlatGame({
                         const lv1 = CONSOLE_LEVELS[0];
                         const lvMax = CONSOLE_LEVELS[CONSOLE_LEVELS.length - 1];
                         return (
-                          <div
-                            key={kind}
-                            className="rounded-xl border border-violet-500/40 bg-[#181230]/85 p-3"
-                          >
+                          <div key={kind} className="px-card p-3">
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-400/45 bg-sky-950/50 text-xl">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-xl">
                                   {lv1.emoji}
                                 </span>
                                 <div>
                                   <div className="flex items-center gap-1.5 text-sm font-black text-white">
                                     <span>游戏机（发电机）</span>
-                                    <span className="rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-bold text-sky-200">
+                                    <span className="rounded-[2px] bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-bold text-sky-200">
                                       电力经济 · Lv.1~{MAX_CONSOLE_LEVEL}
                                     </span>
                                   </div>
-                                  <div className="text-[10px] font-semibold text-slate-300">
+                                  <div className="text-[10px] font-semibold text-[var(--px-muted)]">
                                     {lv1.name} → {lvMax.emoji} {lvMax.name}
                                   </div>
                                 </div>
@@ -6181,17 +6142,17 @@ export function LyingFlatGame({
                               </div>
                             </div>
                             <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
-                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-sky-200">
+                              <span className="px-plate text-[10px] text-sky-200">
                                 发电 +{lv1.powerPerSec} → +{lvMax.powerPerSec} ⚡/s
                               </span>
-                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-amber-200">
+                              <span className="px-plate text-[10px] text-amber-200">
                                 最高 {lvMax.costGold}🪙 + {lvMax.costPower}⚡
                               </span>
-                              <span className="rounded bg-slate-900/90 px-2 py-0.5 text-violet-200">
+                              <span className="px-plate text-[10px] text-violet-200">
                                 数量无上限
                               </span>
                             </div>
-                            <p className="mt-2 rounded-lg border border-violet-500/20 bg-violet-950/35 px-2.5 py-1.5 text-[10px] leading-relaxed text-violet-100/90">
+                            <p className="mt-2 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[10px] leading-relaxed text-[var(--px-fg)]/85">
                               💡 {tip}
                             </p>
                           </div>
@@ -6230,16 +6191,13 @@ export function LyingFlatGame({
                       if (sp.cooldownMs) statChips.push(`冷却 ${(sp.cooldownMs / 1000).toFixed(sp.cooldownMs < 2000 ? 2 : 0)}s`);
 
                       return (
-                        <div
-                          key={kind}
-                          className="rounded-xl border border-violet-500/40 bg-[#181230]/85 p-3"
-                        >
+                        <div key={kind} className="px-card p-3">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <span
-                                className="flex h-9 w-9 items-center justify-center rounded-lg border text-xl"
+                                className="flex h-9 w-9 items-center justify-center rounded-[2px] border-2 text-xl"
                                 style={{
-                                  borderColor: `${sp.accentColor}77`,
+                                  borderColor: sp.accentColor,
                                   backgroundColor: `${sp.accentColor}22`,
                                 }}
                               >
@@ -6248,11 +6206,11 @@ export function LyingFlatGame({
                               <div>
                                 <div className="flex items-center gap-1.5 text-sm font-black text-white">
                                   <span>{sp.name}</span>
-                                  <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${catCls}`}>
+                                  <span className={`rounded-[2px] px-1.5 py-0.5 text-[9px] font-bold ${catCls}`}>
                                     {catLabel}
                                   </span>
                                 </div>
-                                <div className="text-[10px] font-semibold text-slate-300">
+                                <div className="text-[10px] font-semibold text-[var(--px-muted)]">
                                   {sp.description}
                                 </div>
                               </div>
@@ -6261,22 +6219,19 @@ export function LyingFlatGame({
                               <div className="text-amber-300">
                                 {sp.costGold}🪙{sp.costPower > 0 ? ` + ${sp.costPower}⚡` : ''}
                               </div>
-                              <div className="text-[9px] text-slate-400">
-                                上限 {sp.maxPerRoom} 座 · 最高 Lv.{sp.maxLevel}
+                              <div className="text-[9px] text-[var(--px-muted)]">
+                                上限 {sp.maxPerRoom} 座 · Lv.{sp.maxLevel}
                               </div>
                             </div>
                           </div>
                           <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
                             {statChips.map((chip) => (
-                              <span
-                                key={chip}
-                                className="rounded bg-slate-900/90 px-2 py-0.5 text-indigo-100"
-                              >
+                              <span key={chip} className="px-plate text-[10px]">
                                 {chip}
                               </span>
                             ))}
                           </div>
-                          <p className="mt-2 rounded-lg border border-violet-500/20 bg-violet-950/35 px-2.5 py-1.5 text-[10px] leading-relaxed text-violet-100/90">
+                          <p className="mt-2 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[10px] leading-relaxed text-[var(--px-fg)]/85">
                             💡 {tip}
                           </p>
                         </div>
@@ -6288,20 +6243,20 @@ export function LyingFlatGame({
                 {codexTab === 'progression' && (
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                     {/* 12 Bed Levels */}
-                    <div className="rounded-xl border border-amber-400/40 bg-[#17112b]/90 p-3">
+                    <div className="px-card p-3">
                       <div className="mb-2 flex items-center justify-between">
                         <h4 className="text-sm font-black text-amber-200">
-                          🛏️ 床铺成长路线（Lv.1 → Lv.{MAX_BED_LEVEL}）
+                          🛏️ 床铺成长（Lv.1 → Lv.{MAX_BED_LEVEL}）
                         </h4>
-                        <span className="rounded bg-amber-950/80 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                          Lv.7+ 需消耗⚡闪电
+                        <span className="px-plate text-[10px] text-amber-300">
+                          Lv.7+ 需⚡
                         </span>
                       </div>
                       <div className="space-y-1">
                         {BED_LEVELS.map((bed) => (
                           <div
                             key={bed.level}
-                            className="flex items-center justify-between rounded-lg border border-slate-800/80 bg-slate-950/70 px-2.5 py-1.5 text-[11px]"
+                            className="flex items-center justify-between rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px]"
                           >
                             <div className="flex items-center gap-2 font-black text-white">
                               <span className="text-base leading-none">{bed.emoji}</span>
@@ -6310,7 +6265,7 @@ export function LyingFlatGame({
                             </div>
                             <div className="flex items-center gap-2.5 font-bold">
                               <span className="text-emerald-300">+{bed.goldPerSec} 🪙/s</span>
-                              <span className="w-28 text-right text-[10px] text-slate-300">
+                              <span className="w-28 text-right text-[10px] text-[var(--px-muted)]">
                                 {bed.level === 1
                                   ? '初始免费'
                                   : `${bed.costGold}🪙${bed.costPower > 0 ? ` + ${bed.costPower}⚡` : ''}`}
@@ -6322,24 +6277,24 @@ export function LyingFlatGame({
                     </div>
 
                     {/* 12 Door Levels */}
-                    <div className="rounded-xl border border-sky-400/40 bg-[#17112b]/90 p-3">
+                    <div className="px-card p-3">
                       <div className="mb-2 flex items-center justify-between">
                         <h4 className="text-sm font-black text-sky-200">
-                          🚪 房门防御路线（Lv.1 → Lv.{MAX_DOOR_LEVEL}）
+                          🚪 房门防御（Lv.1 → Lv.{MAX_DOOR_LEVEL}）
                         </h4>
-                        <span className="rounded bg-sky-950/80 px-2 py-0.5 text-[10px] font-bold text-sky-300">
-                          升级瞬回 100% 满血！
+                        <span className="px-plate text-[10px] text-sky-300">
+                          升级瞬回满血
                         </span>
                       </div>
                       <div className="space-y-1">
                         {DOOR_LEVELS.map((door) => (
                           <div
                             key={door.level}
-                            className="flex items-center justify-between rounded-lg border border-slate-800/80 bg-slate-950/70 px-2.5 py-1.5 text-[11px]"
+                            className="flex items-center justify-between rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px]"
                           >
                             <div className="flex items-center gap-2 font-black text-white">
                               <span
-                                className="inline-block h-3.5 w-3.5 rounded-xs border border-white/40"
+                                className="inline-block h-3.5 w-3.5 rounded-[1px] border border-white/40"
                                 style={{ backgroundColor: door.palette[1] }}
                               />
                               <span className="text-sky-300">Lv.{door.level}</span>
@@ -6347,7 +6302,7 @@ export function LyingFlatGame({
                             </div>
                             <div className="flex items-center gap-2.5 font-bold">
                               <span className="text-rose-300">HP {door.maxHp.toLocaleString()}</span>
-                              <span className="w-28 text-right text-[10px] text-slate-300">
+                              <span className="w-28 text-right text-[10px] text-[var(--px-muted)]">
                                 {door.level === 1
                                   ? '初始免费'
                                   : `${door.costGold}🪙${door.costPower > 0 ? ` + ${door.costPower}⚡` : ''}`}
@@ -6365,27 +6320,24 @@ export function LyingFlatGame({
                     {/* Dream Hunter 4 Signature Skills */}
                     <div>
                       <h4 className="mb-2 text-sm font-black text-rose-200">
-                        👹 暗影猎梦者 · 四大核心技能与机制
+                        👹 暗影猎梦者 · 四大核心技能
                       </h4>
                       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                         {HUNTER_CODEX_SKILLS.map((sk) => (
-                          <div
-                            key={sk.name}
-                            className={`rounded-xl border p-3 ${sk.accent}`}
-                          >
+                          <div key={sk.name} className={`px-card p-3 ${sk.accent}`}>
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5 text-sm font-black">
                                 <span className="text-lg">{sk.emoji}</span>
                                 <span>{sk.name}</span>
                               </div>
-                              <span className="rounded-full bg-slate-950/70 px-2 py-0.5 text-[9px] font-bold">
+                              <span className="px-plate text-[9px]">
                                 {sk.hotkey}
                               </span>
                             </div>
                             <div className="mt-1 text-[10px] font-bold opacity-85">{sk.cd}</div>
                             <p className="mt-1.5 text-[11px] leading-relaxed opacity-95">{sk.desc}</p>
-                            <p className="mt-2 rounded-lg bg-slate-950/60 px-2.5 py-1.5 text-[10px] leading-relaxed text-slate-200">
-                              ⚔️ 战术应对：{sk.tip}
+                            <p className="mt-2 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[10px] leading-relaxed text-[var(--px-fg)]">
+                              ⚔️ 应对：{sk.tip}
                             </p>
                           </div>
                         ))}
@@ -6393,19 +6345,19 @@ export function LyingFlatGame({
                     </div>
 
                     {/* Evolution Table */}
-                    <div className="rounded-xl border border-rose-500/40 bg-[#170e24]/90 p-3">
+                    <div className="px-card p-3">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
                         <h4 className="text-sm font-black text-rose-200">
-                          📈 猎梦者进化成长曲线（挠门与破门积累 XP 自动升级）
+                          📈 猎梦者进化成长曲线
                         </h4>
-                        <span className="text-[10px] font-bold text-rose-300/80">
-                          每升 1 级回满大量生命并解锁更强攻速与威压
+                        <span className="text-[10px] font-bold text-[var(--px-muted)]">
+                          挠门与破门积累 XP 升级回血
                         </span>
                       </div>
                       <div className="overflow-x-auto">
                         <table className="w-full border-collapse text-left text-[11px]">
                           <thead>
-                            <tr className="border-b border-violet-800/70 text-violet-300">
+                            <tr className="border-b-2 border-[var(--px-ink)] text-violet-300">
                               <th className="px-2 py-1.5 font-black">等级</th>
                               <th className="px-2 py-1.5 font-black">最大生命 HP</th>
                               <th className="px-2 py-1.5 font-black">单次挠门伤害</th>
@@ -6420,12 +6372,12 @@ export function LyingFlatGame({
                               return (
                                 <tr
                                   key={lv}
-                                  className="border-b border-slate-800/60 odd:bg-slate-950/40"
+                                  className="border-b border-[var(--px-ink)]/60 odd:bg-[var(--px-badge-bg)]/60"
                                 >
                                   <td className="px-2 py-1.5 font-black text-rose-300">
                                     Lv.{st.level}
                                     {lv === 5 && (
-                                      <span className="ml-1 rounded bg-fuchsia-600/40 px-1 py-0.5 text-[8px] text-fuchsia-200">
+                                      <span className="ml-1 rounded-[2px] bg-fuchsia-600/40 px-1 py-0.5 text-[8px] text-fuchsia-200">
                                         解锁震慑
                                       </span>
                                     )}

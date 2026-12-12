@@ -305,28 +305,24 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   return (
     <>
       <div
-        className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-2 backdrop-blur-xs sm:p-4"
+        data-px-theme="cabin"
+        className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-black/58 p-2 sm:p-4"
         onClick={onClose}
       >
         <div
-          className="stardew-wood flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
+          className="px-modal max-h-[92dvh] w-full max-w-4xl"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-3 sm:px-5 sm:py-3.5">
-            <div className="flex items-center gap-3">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-[#593318]`}>
-                <HeaderIcon className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-black text-[#3d2210] sm:text-lg">
-                  {modalHeader.title}
-                </h2>
-                <p className="text-xs font-semibold text-[#754822]">{modalHeader.subtitle}</p>
-              </div>
+          <div className="px-modal-head flex-wrap">
+            <div className="flex items-center gap-2.5">
+              <HeaderIcon className="h-4 w-4 shrink-0 text-[#f5cd6e]" />
+              <h2 className="text-sm font-black sm:text-base">
+                {modalHeader.title}
+              </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {onOpenPomodoro && active !== 'games' && (
                 <button
                   type="button"
@@ -334,10 +330,10 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                     onClose();
                     onOpenPomodoro();
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-rose-600 bg-gradient-to-b from-rose-500 to-rose-700 px-2.5 py-1.5 text-xs font-black text-white shadow-xs transition hover:brightness-110"
+                  className="px-btn"
                 >
                   <span>🍅</span>
-                  <span>自习番茄钟</span>
+                  <span>番茄钟</span>
                 </button>
               )}
               {onOpenCSQuiz && active !== 'games' && (

@@ -46,7 +46,6 @@ interface WorldMapModalProps {
   currentZone: WorldZone;
   onSelectZone: (zone: WorldZone) => void;
   onOpenArcade?: () => void;
-  onOpen3DIsland?: () => void;
   onClose: () => void;
 }
 
@@ -455,7 +454,6 @@ export function WorldMapModal({
   currentZone,
   onSelectZone,
   onOpenArcade,
-  onOpen3DIsland,
   onClose,
 }: WorldMapModalProps) {
   const [mapLevel, setMapLevel] = useState<MapLevel>('town_interior');
@@ -3852,68 +3850,50 @@ export function WorldMapModal({
 
   return (
     <div
-      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 backdrop-blur-xs sm:p-3.5 [@media(max-height:480px)]:p-1.5"
+      data-px-theme="atlas"
+      className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 sm:p-3.5 [@media(max-height:480px)]:p-1.5"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
-      aria-label="东东的小世界多级探险图集"
+      aria-label="东东的小世界探险图集"
     >
       <div
-        className="stardew-wood flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] [@media(max-height:480px)]:max-h-[96dvh]"
+        className="px-modal max-h-[92dvh] w-full max-w-5xl [@media(max-height:480px)]:max-h-[96dvh]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* ================= TOP GILDED WOODEN HEADER WITH PROMINENT BACK BUTTON ================= */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#a87236] bg-gradient-to-r from-[#f3d499] via-[#fbedc8] to-[#efd092] px-2.5 py-2 sm:px-4 sm:py-2.5 [@media(max-height:480px)]:py-1">
-          {/* Prominent Top-Left Back Button (返回上一级) */}
+        {/* ================= TOP GILDED WALNUT ATLAS HEADER ================= */}
+        <div className="px-modal-head">
+          {/* Top-Left Back Button / Atlas Nameplate */}
           <div className="flex min-w-0 items-center gap-2">
             {mapLevel !== 'country' ? (
               <button
                 type="button"
                 onClick={handleGoUpLevel}
-                className="inline-flex min-h-[38px] max-w-full shrink-0 items-center gap-1.5 rounded-xl border-2 border-[#8c4a16] bg-gradient-to-b from-[#fff7dc] to-[#f4d18e] px-2.5 py-1.5 text-xs font-black text-[#451a03] shadow-sm transition hover:brightness-105 active:scale-[0.98] sm:min-h-0 sm:px-3 [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-1"
+                className="px-btn shrink-0"
                 title="返回上一级地图"
               >
-                <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9a3412]" />
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{backButtonLabel}</span>
               </button>
             ) : (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#b48142] bg-[#f7e7c0] px-2.5 py-1.5 text-xs font-black text-[#7c4a21] [@media(max-height:480px)]:py-1">
+              <span className="px-plate shrink-0">
                 <span>🌍</span>
-                <span className="truncate">国家全图 · 最高级</span>
+                <span className="truncate">绒星联邦全图</span>
               </span>
             )}
 
-            <div className="hidden min-w-0 items-center gap-1.5 text-sm font-black text-[#3b200e] md:flex">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#a87236] bg-[#fff7df]">
-                <Compass className="h-3.5 w-3.5 text-[#9a3412]" />
-              </span>
+            <div className="hidden min-w-0 items-center gap-1.5 text-sm font-black md:flex">
+              <Compass className="h-4 w-4 shrink-0 text-[#f2ca68]" />
               <span className="truncate tracking-wide">{headerTitle}</span>
             </div>
           </div>
 
-          {/* Right Action Controls (3D Island + Close) */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {onOpen3DIsland && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSecretUnlock();
-                  onOpen3DIsland();
-                }}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border-2 border-indigo-400/90 bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 px-2.5 py-1.5 text-[11px] font-black text-white shadow-sm transition hover:brightness-110 sm:min-h-0 sm:gap-1.5 sm:px-3 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-1"
-              >
-                <span>🌍</span>
-                <span className="sm:hidden">3D 岛</span>
-                <span className="hidden sm:inline">3D 浮空岛沙盘</span>
-                <span className="hidden rounded bg-amber-300/95 px-1 py-0.5 text-[9px] font-black text-slate-950 sm:inline">
-                  3D
-                </span>
-              </button>
-            )}
+          {/* Right Action Controls (Close) */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={handleClose}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2]/80 text-[#593318] transition-colors hover:bg-[#593318]/15 sm:h-8 sm:w-8 [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-7"
+              className="px-close"
               aria-label="关闭世界地图"
             >
               <X className="h-4 w-4" />

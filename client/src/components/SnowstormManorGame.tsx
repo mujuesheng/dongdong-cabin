@@ -2227,46 +2227,40 @@ export function SnowstormManorGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-amber-500/60 bg-slate-950 text-amber-50 shadow-2xl"
+          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-amber-500/30 bg-slate-900/95 px-3 py-2">
+          <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-amber-400" />
-              <span className="text-sm font-black tracking-wide text-amber-200">
+              <BookOpen className="h-4 w-4 text-[var(--px-accent)]" />
+              <span className="text-sm font-black tracking-wide">
                 📖 雪松古堡密室卷宗 · {currentActMeta.badge}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowNotebook(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-950/75 px-2 py-1 text-xs font-black text-amber-100 hover:bg-amber-900"
+              aria-label="关闭"
+              className="px-close"
             >
-              <X className="h-3.5 w-3.5" />
-              <span>关闭</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="flex gap-2 border-b border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs">
+          <div className="flex gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
             <button
               type="button"
               onClick={() => setNotebookTab('clues')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                notebookTab === 'clues'
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-              }`}
+              data-active={notebookTab === 'clues'}
+              className={`px-btn ${notebookTab === 'clues' ? 'px-btn-accent' : ''}`}
             >
               🔍 现场物证（{sessionClues.length}/{MANOR_CLUES.length}）
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('testimonies')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                notebookTab === 'testimonies'
-                  ? 'bg-sky-400 text-slate-950'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-              }`}
+              data-active={notebookTab === 'testimonies'}
+              className={`px-btn ${notebookTab === 'testimonies' ? 'px-btn-accent' : ''}`}
             >
               🐾 嫌疑人供词（{sessionTestimonies.length}/{MANOR_TESTIMONIES.length}）
             </button>
@@ -2279,31 +2273,27 @@ export function SnowstormManorGame({
                   return (
                     <div
                       key={clue.id}
-                      className={`rounded-lg border p-2.5 ${
-                        found
-                          ? 'border-amber-400/50 bg-slate-900/90'
-                          : 'border-slate-800 bg-slate-900/40 opacity-65'
-                      }`}
+                      className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-amber-200">
+                        <span className="font-black text-[var(--px-badge-fg)]">
                           {found
                             ? `${clue.emoji} 物证 #${clue.index} · ${clue.title}`
                             : `🔒 物证 #${clue.index} · 待勘查`}
                         </span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        <span className="px-plate !py-0.5 !text-[10px]">
                           {clue.roomLabel}
                         </span>
                       </div>
                       {found ? (
                         <>
-                          <p className="mt-1 leading-relaxed text-slate-200">{clue.summary}</p>
-                          <p className="mt-1 rounded bg-amber-950/50 px-2 py-1 text-[11px] font-bold text-amber-200">
+                          <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
+                          <p className="mt-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
                             💡 推理笔录：{clue.deductionNote}
                           </p>
                         </>
                       ) : (
-                        <p className="mt-1 text-slate-500">
+                        <p className="mt-1 text-[var(--px-muted)]">
                           前往「{clue.roomLabel}」勘查发光物证或机关即可收录入卷。
                         </p>
                       )}
@@ -2315,27 +2305,23 @@ export function SnowstormManorGame({
                   return (
                     <div
                       key={t.id}
-                      className={`rounded-lg border p-2.5 ${
-                        heard
-                          ? 'border-sky-400/45 bg-slate-900/90'
-                          : 'border-slate-800 bg-slate-900/45'
-                      }`}
+                      className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-sky-200">
+                        <span className="font-black text-[var(--px-badge-fg)]">
                           🐾 {t.name} · {t.role}
                         </span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        <span className="px-plate !py-0.5 !text-[10px]">
                           {t.roomLabel}
                         </span>
                       </div>
-                      <p className="mt-1 text-slate-300">{t.bio}</p>
+                      <p className="mt-1 text-[var(--px-fg)]">{t.bio}</p>
                       {heard ? (
-                        <p className="mt-1.5 rounded bg-sky-950/55 px-2 py-1 text-[11px] text-sky-100">
+                        <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
                           💬 供词：{t.testimony}
                         </p>
                       ) : (
-                        <p className="mt-1 text-[11px] text-slate-500">
+                        <p className="mt-1 text-[11px] text-[var(--px-muted)]">
                           在「{t.roomLabel}」与该宾客对质即可记录供词。
                         </p>
                       )}
@@ -2360,123 +2346,128 @@ export function SnowstormManorGame({
       savedClueCount < MANOR_CLUES.length;
 
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#070b18] via-[#10182d] to-[#080d19] p-2 text-slate-100">
+      <div
+        data-px-theme="manor"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#070b18] via-[#10182d] to-[#080d19] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-sky-400/40 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5">
-          {/* Header with Prominent Top-Left 退出山庄 Button */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+          {/* Header with Prominent Top-Left 返回 Button */}
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitManor}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-400/75 bg-amber-950/85 px-3 py-1.5 text-xs font-black text-amber-100 shadow hover:bg-amber-900"
+                className="px-btn shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>退出山庄</span>
+                <span>返回</span>
               </button>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/50 bg-sky-950 text-xl">
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg">
                 ❄️
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="text-base font-black tracking-wide text-amber-100 sm:text-xl">
+                  <h1 className="text-base font-black tracking-wide sm:text-lg">
                     《{MANOR_LOBBY_META.title}》
                   </h1>
                   {save.cleared && (
-                    <span className="rounded bg-emerald-900/90 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                    <span className="px-plate !py-0.5 !text-[10px] text-emerald-300">
                       ✓ 已破案
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400">{MANOR_LOBBY_META.subtitle}</p>
+                <p className="text-[11px] text-[var(--px-muted)]">{MANOR_LOBBY_META.subtitle}</p>
               </div>
             </div>
           </div>
 
-          {/* Spoiler-Free Mystery Hook */}
-          <div className="mt-3 rounded-xl border border-sky-400/30 bg-gradient-to-r from-slate-900/95 via-[#131d36] to-amber-950/45 p-3 text-xs leading-relaxed text-slate-100">
-            <p>{MANOR_LOBBY_META.premise}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {MANOR_LOBBY_META.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200"
-                >
-                  ❄️ {tag}
-                </span>
-              ))}
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            {/* Spoiler-Free Mystery Hook */}
+            <div className="px-card p-3 text-xs leading-relaxed">
+              <p>{MANOR_LOBBY_META.premise}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {MANOR_LOBBY_META.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-plate !py-0.5 !text-[10px]"
+                  >
+                    ❄️ {tag}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
 
-          {/* Spoiler-Free 5-Suspect Cast Roster */}
-          <div className="mt-3">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
-              <Users className="h-3.5 w-3.5 text-sky-300" />
-              <span>暴雪孤堡滞留宾客（5 位关键人物 · 零剧透档案）</span>
-            </div>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {MANOR_TESTIMONIES.map((member) => (
-                <div
-                  key={member.id}
-                  className="rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-2 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-amber-200">{member.name}</span>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-sky-200">
-                      {member.role}
-                    </span>
+            {/* Spoiler-Free 5-Suspect Cast Roster */}
+            <div className="mt-3">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
+                <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
+                <span>暴雪孤堡滞留宾客（5 位关键人物 · 零剧透档案）</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {MANOR_TESTIMONIES.map((member) => (
+                  <div
+                    key={member.id}
+                    className="px-card px-2.5 py-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-[var(--px-badge-fg)]">{member.name}</span>
+                      <span className="px-plate !py-0.5 !text-[10px]">
+                        {member.role}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[var(--px-muted)]">{member.bio}</p>
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-slate-400">{member.bio}</p>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
 
-          {/* Action Buttons */}
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startInvestigation(!hasInProgressRun)}
-              className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-400/85 bg-gradient-to-r from-amber-400 to-yellow-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
-            >
-              <Snowflake className="h-4 w-4" />
-              <span>
-                {hasInProgressRun
-                  ? `继续第 ${savedAct}/5 幕调查`
-                  : save.cleared
-                    ? '重温五幕密室剧场'
-                    : '踏入雪松古堡 · 开启第 1 幕'}
-              </span>
-            </button>
+            {/* Action Buttons */}
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startInvestigation(!hasInProgressRun)}
+                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm"
+              >
+                <Snowflake className="h-4 w-4" />
+                <span>
+                  {hasInProgressRun
+                    ? `继续第 ${savedAct}/5 幕调查`
+                    : save.cleared
+                      ? '重温五幕密室剧场'
+                      : '踏入雪松古堡 · 开启第 1 幕'}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setNotebookTab('clues');
-                setShowNotebook(true);
-              }}
-              className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/45 bg-slate-900/90 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-slate-800"
-            >
-              <BookOpen className="h-4 w-4" />
-              <span>📖 查阅密室卷宗（第 {savedAct}/5 幕）</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotebookTab('clues');
+                  setShowNotebook(true);
+                }}
+                className="px-btn !min-h-[38px] !py-2 !text-xs"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>📖 密室卷宗（第 {savedAct}/5 幕）</span>
+              </button>
+            </div>
 
-          {/* 6 Interconnected Rooms Preview Strip */}
-          <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-            {MANOR_ROOM_ORDER.map((rid) => {
-              const r = MANOR_ROOMS[rid];
-              return (
-                <div
-                  key={rid}
-                  className="rounded-lg border border-slate-800 bg-slate-900/75 px-2 py-1.5 text-center"
-                >
-                  <div className="text-[10px] font-bold text-sky-300">{r.floorTag}</div>
-                  <div className="truncate text-[10px] text-slate-200">{r.name}</div>
-                </div>
-              );
-            })}
+            {/* 6 Interconnected Rooms Preview Strip */}
+            <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+              {MANOR_ROOM_ORDER.map((rid) => {
+                const r = MANOR_ROOMS[rid];
+                return (
+                  <div
+                    key={rid}
+                    className="px-card px-2 py-1.5 text-center"
+                  >
+                    <div className="text-[10px] font-bold text-[var(--px-accent)]">{r.floorTag}</div>
+                    <div className="truncate text-[10px] text-[var(--px-fg)]">{r.name}</div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -2490,79 +2481,84 @@ export function SnowstormManorGame({
   // ============================================================================
   if (phase === 'ending') {
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#171226] via-[#261c2c] to-[#0d101c] p-2 text-slate-100">
+      <div
+        data-px-theme="manor"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#171226] via-[#261c2c] to-[#0d101c] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-slate-900 via-[#1f192b] to-slate-950 p-4 shadow-2xl sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitManor}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-400/75 bg-amber-950/85 px-3 py-1.5 text-xs font-black text-amber-100 hover:bg-amber-900"
+                className="px-btn shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>退出山庄</span>
+                <span>返回</span>
               </button>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/60 bg-slate-900 text-2xl">
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
                 {MANOR_ENDING_META.emoji}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black text-amber-200 sm:text-xl">
+                  <h2 className="text-base font-black sm:text-lg">
                     {MANOR_ENDING_META.title}
                   </h2>
-                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                  <span className="px-plate !py-0.5 !text-[10px]">
                     🏅 {MANOR_ENDING_META.badge}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300">{MANOR_ENDING_META.subtitle}</p>
+                <p className="text-xs text-[var(--px-muted)]">{MANOR_ENDING_META.subtitle}</p>
               </div>
             </div>
           </div>
 
-          <div className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-slate-950/75 p-3 text-xs leading-relaxed text-amber-50 sm:text-sm">
-            {MANOR_ENDING_META.epilogue.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
-          </div>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+              {MANOR_ENDING_META.epilogue.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">破案进度</div>
-              <div className="text-sm font-black text-amber-300">5 / 5 幕通关</div>
-            </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">实感机关</div>
-              <div className="text-sm font-black text-sky-300">2 / 2 破解</div>
-            </div>
-            <div className="rounded-lg border border-amber-500/45 bg-amber-950/45 p-2 text-center">
-              <div className="text-[10px] text-amber-200">
-                {earnedFirstClearCoins > 0 ? '首次结案奖励' : '已领取首通奖励'}
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">破案进度</div>
+                <div className="text-sm font-black text-[var(--px-badge-fg)]">5 / 5 幕通关</div>
               </div>
-              <div className="text-sm font-black text-amber-300">
-                {earnedFirstClearCoins > 0 ? `+${earnedFirstClearCoins} 🍯` : '✓ 200 🍯'}
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">实感机关</div>
+                <div className="text-sm font-black text-[var(--px-accent)]">2 / 2 破解</div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">
+                  {earnedFirstClearCoins > 0 ? '首次结案奖励' : '已领取首通奖励'}
+                </div>
+                <div className="text-sm font-black text-amber-300">
+                  {earnedFirstClearCoins > 0 ? `+${earnedFirstClearCoins} 🍯` : '✓ 200 🍯'}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startInvestigation(true)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/55 bg-slate-900 px-3 py-2.5 text-xs font-bold text-amber-200 hover:bg-slate-800"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              重温五幕密室剧情
-            </button>
-            <button
-              type="button"
-              onClick={handleExitManor}
-              className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-amber-400/80 bg-gradient-to-r from-amber-400 to-yellow-300 px-3 py-2.5 text-xs font-black text-slate-950 hover:brightness-105"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              返回小镇
-            </button>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startInvestigation(true)}
+                className="px-btn !min-h-[36px] !py-2 !text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                重温五幕密室剧情
+              </button>
+              <button
+                type="button"
+                onClick={handleExitManor}
+                className="px-btn px-btn-accent !min-h-[36px] !py-2 !text-xs"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                返回小镇
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2598,42 +2594,43 @@ export function SnowstormManorGame({
     : resolveManorDoorSide(roomId, nextActRoomTarget);
 
   return (
-    <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#060913] text-slate-100">
+    <div
+      data-px-theme="manor"
+      className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#060913] text-[var(--px-fg)]"
+    >
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (Exit + Dramatic 5-Act Chapter Progress Capsule + Floor Strip) */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
-        {/* Left: Prominent 退出山庄 + 5-Act Chapter Progress Capsule */}
+      <header className="px-stage-header z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
+        {/* Left: 返回 + 5-Act Chapter Progress Plate */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleExitManor}
             title="退出暴风雪山庄并返回"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-400/75 bg-amber-950/85 px-2.5 py-1 font-black text-amber-100 hover:bg-amber-900"
+            className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>退出山庄</span>
+            <span>返回</span>
           </button>
 
           <button
             type="button"
             onClick={openNotebook}
             title="查看五幕剧情进度与密室卷宗 (Tab)"
-            className="inline-flex min-w-0 shrink items-center gap-1.5 rounded-full border border-amber-400/70 bg-gradient-to-r from-amber-950/90 via-amber-900/70 to-slate-900/90 px-2.5 py-0.5 font-black text-amber-100 shadow-sm hover:brightness-110"
+            className="px-plate min-w-0 shrink cursor-pointer hover:brightness-110"
           >
-            <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+            <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)]" />
             <span className="truncate">{currentActMeta.badge.replace(/^📖\s*/, '')}</span>
           </button>
 
           <span
             title="16+ 禁忌死局收录进度（宴会厅黑莓毒酒杯 / 书房烟道暗刃 / 壁炉血眼诡异追逐）"
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black ${
-              manorDeathCount > 0
-                ? 'border-rose-500/75 bg-rose-950/90 text-rose-200'
-                : 'border-rose-900/60 bg-slate-900/90 text-rose-300/80'
+            className={`px-plate shrink-0 !text-[10px] ${
+              manorDeathCount > 0 ? '!text-rose-300' : 'opacity-80'
             }`}
           >
-            <span>💀 死局 {manorDeathCount}/{MANOR_DEATH_IDS.length}</span>
+            <span>💀 {manorDeathCount}/{MANOR_DEATH_IDS.length}</span>
           </span>
         </div>
 
@@ -2652,16 +2649,15 @@ export function SnowstormManorGame({
                 type="button"
                 disabled={stageMode === 'cutscene'}
                 onClick={() => enterRoom(rid)}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                data-active={active}
+                className={`px-btn !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
                   active
-                    ? 'border-amber-400 bg-amber-500/20 text-amber-100'
+                    ? 'px-btn-accent'
                     : locked
-                      ? 'border-slate-800 bg-slate-900/50 text-slate-500'
+                      ? 'opacity-50'
                       : isActTarget
-                        ? 'border-amber-400/80 bg-amber-950/70 text-amber-200 animate-pulse'
-                        : clueFound
-                          ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200 hover:bg-emerald-900/60'
-                          : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/50'
+                        ? 'animate-pulse'
+                        : ''
                 } disabled:opacity-60`}
                 title={locked ? '完成第 4 幕 23:17 落地钟拼证后解锁' : `前往 ${r.fullTitle}`}
               >
@@ -2680,18 +2676,15 @@ export function SnowstormManorGame({
 
         {/* Right: Current Room Tag + Compact Case File + Mute + Lobby */}
         <div className="flex shrink-0 items-center gap-1">
-          <span className="hidden rounded-md border border-sky-400/40 bg-sky-950/80 px-2 py-0.5 font-bold text-sky-100 md:inline">
+          <span className="px-plate hidden md:inline-flex">
             ❄️ {currentRoom.name}
           </span>
 
           <button
             type="button"
             onClick={() => setShowWayfinder((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
-              showWayfinder
-                ? 'border-amber-400/80 bg-amber-950/85 text-amber-200 shadow-sm'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
+            data-active={showWayfinder}
+            className={`px-btn ${showWayfinder ? 'px-btn-accent' : ''}`}
             title={showWayfinder ? '隐藏画面路标与目标指引' : '显示画面路标与目标指引'}
           >
             <span>🧭 指引</span>
@@ -2700,7 +2693,7 @@ export function SnowstormManorGame({
           <button
             type="button"
             onClick={handleRequestPuzzleHint}
-            className="inline-flex items-center gap-1 rounded-md border border-amber-400/70 bg-gradient-to-r from-amber-950/90 to-yellow-950/80 px-2 py-1 font-bold text-amber-200 shadow-sm transition hover:brightness-115"
+            className="px-btn px-btn-accent"
             title="获取下一步解谜提示并高亮目标位置 5 秒"
           >
             <span>💡 提示</span>
@@ -2709,31 +2702,29 @@ export function SnowstormManorGame({
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
-              showHints
-                ? 'border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 to-amber-950/85 text-amber-200 shadow-sm'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
+            data-active={showHints}
+            className="px-btn"
             title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
           >
-            <span>🔍 提示框</span>
+            <span>🔍 线索</span>
           </button>
 
           <button
             type="button"
             onClick={openNotebook}
-            className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-amber-200 hover:border-amber-400/60"
+            className="px-btn"
             title="查阅雪松古堡密室卷宗 (Tab)"
           >
-            <ScrollText className="h-3.5 w-3.5 text-amber-300" />
-            <span className="hidden sm:inline">卷宗</span>
+            <ScrollText className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">手账</span>
           </button>
 
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
-            className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
+            className="px-btn px-btn-icon"
             title={muted ? '开启音乐与音效' : '静音'}
+            aria-label={muted ? '开启声音' : '静音'}
           >
             {muted ? (
               <VolumeX className="h-3.5 w-3.5 text-rose-300" />
@@ -2747,11 +2738,11 @@ export function SnowstormManorGame({
             onClick={() => {
               clearTimers();
               cancelCinematicShot(liveRef.current.cinematicCam);
-      resetHorrorChase(liveRef.current.chase, false);
+              resetHorrorChase(liveRef.current.chase, false);
               setActiveMinigame(null);
               setPhase('lobby');
             }}
-            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
+            className="px-btn"
           >
             简介
           </button>
@@ -2759,24 +2750,24 @@ export function SnowstormManorGame({
       </header>
 
       {/* CRISP GOLDEN NEXT-STEP NARRATIVE CUE STRIP */}
-      <div className="shrink-0 border-b border-amber-500/25 bg-gradient-to-r from-[#111424] via-[#1c1a2e] to-[#111424] px-3 py-1 text-center text-[11px] font-bold [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] max-md:hidden [@media(max-height:540px)]:hidden">
+      <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 text-center text-[11px] font-bold [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
-          <span className="text-sky-200">
+          <span className="text-[var(--px-badge-fg)]">
             🎬 {currentActMeta.badge} · 剧场演出中（点击画面或按 Space 继续）
           </span>
         ) : caskOpened ? (
-          <span className="text-amber-200">
+          <span className="text-amber-300">
             🌅 1896 橡木桶暗室已开！点击下方按钮开启「终局反杀揭秘」
           </span>
         ) : (
-          <span className="text-amber-200">
+          <span className="text-[var(--px-fg)]">
             ✦ 下一步线索：{currentActMeta.cue}
           </span>
         )}
       </div>
 
       {/* MOBILE / TABLET COMPACT ROOM SWITCHER STRIP */}
-      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/60 bg-slate-950/90 px-2 py-1 xl:hidden max-md:hidden [@media(max-height:540px)]:hidden">
+      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-2 py-1 xl:hidden max-md:hidden [@media(max-height:540px)]:hidden">
         {MANOR_ROOM_ORDER.map((rid) => {
           const r = MANOR_ROOMS[rid];
           const locked = Boolean(r.lockedUntilUpperClues && !cellarUnlocked);
@@ -2790,16 +2781,9 @@ export function SnowstormManorGame({
               type="button"
               disabled={stageMode === 'cutscene'}
               onClick={() => enterRoom(rid)}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                active
-                  ? 'border-amber-400 bg-amber-500/20 text-amber-100'
-                  : locked
-                    ? 'border-slate-800 bg-slate-900/50 text-slate-500'
-                    : isActTarget
-                      ? 'border-amber-400/80 bg-amber-950/70 text-amber-200'
-                      : clueFound
-                        ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200'
-                        : 'border-slate-700 bg-slate-900 text-slate-200'
+              data-active={active}
+              className={`px-btn shrink-0 !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
+                active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
               }`}
             >
               {locked ? '🔒' : clueFound ? '✓' : isActTarget ? '★' : '•'} {r.name}
@@ -2918,12 +2902,12 @@ export function SnowstormManorGame({
       </main>
 
       {/* SLIM BOTTOM ACTION BAR (Mobile D-Pad + Door Buttons + Contextual Inspect / Act Jump) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
+      <footer className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
-            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-amber-200/90">
-              <span className="truncate">{resolvedSpeakerName || currentRoom.name}</span>
-              <span className="shrink-0 text-slate-400">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold">
+              <span className="truncate text-[var(--px-badge-fg)]">{resolvedSpeakerName || currentRoom.name}</span>
+              <span className="shrink-0 text-[var(--px-muted)]">
                 第 {beatIndex + 1}/{Math.max(1, activeBeats.length)} 句
               </span>
             </div>
@@ -2931,15 +2915,15 @@ export function SnowstormManorGame({
               <button
                 type="button"
                 onClick={() => setBubbleMode((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-amber-400/60"
+                className="px-btn"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-amber-300" />
+                <MessageCircle className="h-3.5 w-3.5" />
                 <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
               </button>
               <button
                 type="button"
                 onClick={advanceBeat}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/80 bg-amber-400 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-amber-300"
+                className="px-btn px-btn-accent"
               >
                 <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
@@ -2963,7 +2947,7 @@ export function SnowstormManorGame({
                 onPointerLeave={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-amber-400 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -2980,7 +2964,7 @@ export function SnowstormManorGame({
                 onPointerLeave={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-amber-400 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -2989,19 +2973,15 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
-                    recommendedDoorSide === 'left'
-                      ? 'animate-pulse border-amber-400 bg-amber-950/85 text-amber-100 ring-2 ring-amber-400/75 hover:bg-amber-900/90'
-                      : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60'
+                  className={`px-btn ${
+                    recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
                   }`}
                 >
-                  <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
+                  <DoorOpen className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">← {leftExit.label}</span>
                   <span className="sm:hidden">←</span>
                   {recommendedDoorSide === 'left' && (
-                    <span className="rounded bg-amber-400 px-1 py-0.5 text-[9px] font-black text-slate-950">
-                      ★ 推荐路线
-                    </span>
+                    <span className="px-plate !py-0 !text-[9px]">★ 推荐</span>
                   )}
                 </button>
               )}
@@ -3010,20 +2990,16 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
-                    recommendedDoorSide === 'right'
-                      ? 'animate-pulse border-amber-400 bg-amber-950/85 text-amber-100 ring-2 ring-amber-400/75 hover:bg-amber-900/90'
-                      : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60'
+                  className={`px-btn ${
+                    recommendedDoorSide === 'right' ? 'px-btn-accent animate-pulse' : ''
                   }`}
                 >
                   {recommendedDoorSide === 'right' && (
-                    <span className="rounded bg-amber-400 px-1 py-0.5 text-[9px] font-black text-slate-950">
-                      ★ 推荐路线
-                    </span>
+                    <span className="px-plate !py-0 !text-[9px]">★ 推荐</span>
                   )}
                   <span className="hidden sm:inline">{rightExit.label} →</span>
                   <span className="sm:hidden">→</span>
-                  <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
+                  <DoorOpen className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -3037,11 +3013,7 @@ export function SnowstormManorGame({
                     if (!muted) horrorAudio.playButtonPress();
                     setActiveMinigame('manor_rhyme_cipher');
                   }}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
-                    rhymeCipherSolved
-                      ? 'border-emerald-400/65 bg-emerald-950/75 text-emerald-200 hover:bg-emerald-900/80'
-                      : 'border-rose-400/75 bg-gradient-to-r from-rose-950/90 via-amber-950/85 to-slate-900 text-amber-100 shadow-sm hover:brightness-110'
-                  }`}
+                  className={`px-btn ${rhymeCipherSolved ? '' : 'px-btn-accent'}`}
                   title="破解雪山童谣四枚雕花铜牌暗锁（支线密匣 +30 🍯）"
                 >
                   <span>{rhymeCipherSolved ? '✓ 童谣密匣已解' : '📜 童谣铜牌暗锁'}</span>
@@ -3052,7 +3024,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={triggerBookshelfMechanism}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-sky-300 bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-md transition hover:brightness-105"
+                  className="px-btn px-btn-accent"
                 >
                   <span>🕯️</span>
                   <span>扳动铜狮烛台机关</span>
@@ -3063,7 +3035,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => triggerCaskMechanism('hotspot')}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-md transition hover:brightness-105"
+                  className="px-btn px-btn-accent"
                 >
                   <span>🛢️</span>
                   <span>扳动 1896 酒桶铜栓</span>
@@ -3074,13 +3046,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md ${
-                    nearbyHotspot.minigameId
-                      ? 'border-amber-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-300 hover:brightness-105'
-                      : nearbyHotspot.kind === 'suspect'
-                        ? 'border-sky-300 bg-sky-300 hover:bg-sky-200'
-                        : 'border-amber-300 bg-amber-400 hover:bg-amber-300'
-                  }`}
+                  className="px-btn px-btn-accent"
                 >
                   <span>{nearbyHotspot.emoji}</span>
                   <span>{nearbyHotspot.label}</span>
@@ -3092,11 +3058,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => enterRoom(nextActRoomTarget)}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105 ${
-                    nextActRoomTarget === 'cellar'
-                      ? 'border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300'
-                      : 'border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300'
-                  }`}
+                  className="px-btn px-btn-accent"
                 >
                   <Compass className="h-3.5 w-3.5" />
                   <span>前往「{MANOR_ROOMS[nextActRoomTarget].name}」→</span>
@@ -3107,7 +3069,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={startDawnFinale}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                  className="px-btn px-btn-accent"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>🌅 终局反杀揭秘</span>
@@ -3120,17 +3082,17 @@ export function SnowstormManorGame({
 
       {/* MOBILE / COMPACT LANDSCAPE FULLSCREEN FLOATING HUD + ≡ 更多 DROPDOWN MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
-        {/* Top-Left minimal floating pill: ← 离开 + current act/room badge */}
+        {/* Top-Left minimal floating pill: ← 返回 + current act/room badge */}
         <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100vw-88px)] items-center gap-1">
           <button
             type="button"
             onClick={handleExitManor}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-400/75 bg-slate-950/85 px-2 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:bg-amber-900"
+            className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
           >
             <ArrowLeft className="h-3 w-3" />
-            <span>离开</span>
+            <span>返回</span>
           </button>
-          <div className="truncate rounded-full border border-amber-400/55 bg-slate-950/85 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs">
+          <div className="px-plate truncate !py-1 !text-[11px]">
             {currentActMeta.badge.replace(/^📖\s*/, '')} · {currentRoom.name}
           </div>
         </div>
@@ -3140,7 +3102,7 @@ export function SnowstormManorGame({
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
-          className="fixed top-1.5 right-1.5 z-[35] inline-flex items-center gap-1 rounded-full border border-amber-400/70 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:bg-amber-900"
+          className="px-float-pill fixed top-1.5 right-1.5 z-[35] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black"
         >
           <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
         </button>
@@ -3152,10 +3114,10 @@ export function SnowstormManorGame({
               className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto rounded-xl border border-amber-400/55 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
               {/* Narrative Cue + Death Count Badge */}
-              <div className="rounded-lg border border-amber-500/35 bg-slate-900/90 p-2">
-                <div className="text-[11px] leading-snug font-bold text-amber-200">
+              <div className="px-card p-2">
+                <div className="text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
                   {stageMode === 'cutscene'
                     ? `🎬 ${currentActMeta.badge} · 剧场演出中（点击画面继续）`
                     : caskOpened
@@ -3163,7 +3125,7 @@ export function SnowstormManorGame({
                       : `✦ 下一步线索：${currentActMeta.cue}`}
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/75 px-2 py-0.5 text-[10px] font-black text-rose-200">
+                  <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
                     💀 死局 {manorDeathCount}/{MANOR_DEATH_IDS.length}
                   </span>
                 </div>
@@ -3171,7 +3133,7 @@ export function SnowstormManorGame({
 
               {/* 6-Room Fast-Travel Grid */}
               <div>
-                <div className="mb-1 text-[10px] font-bold text-slate-400">
+                <div className="mb-1 text-[10px] font-bold text-[var(--px-muted)]">
                   🗺️ 古堡房间快速传送
                 </div>
                 <div className="grid grid-cols-2 gap-1">
@@ -3191,16 +3153,9 @@ export function SnowstormManorGame({
                           enterRoom(rid);
                           setMobileMenuOpen(false);
                         }}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-left text-[11px] font-bold transition ${
-                          active
-                            ? 'border-amber-400 bg-amber-500/20 text-amber-100'
-                            : locked
-                              ? 'border-slate-800 bg-slate-900/50 text-slate-500'
-                              : isActTarget
-                                ? 'border-amber-400/80 bg-amber-950/70 text-amber-200'
-                                : clueFound
-                                  ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200'
-                                  : 'border-slate-700 bg-slate-900 text-slate-200'
+                        data-active={active}
+                        className={`px-btn !justify-start ${
+                          active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
                         } disabled:opacity-55`}
                       >
                         {locked ? (
@@ -3221,20 +3176,17 @@ export function SnowstormManorGame({
 
               {/* Secondary Controls Grid */}
               <div>
-                <div className="mb-1 text-[10px] font-bold text-slate-400">
+                <div className="mb-1 text-[10px] font-bold text-[var(--px-muted)]">
                   ⚙️ 探案工具与设置
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showWayfinder
-                        ? 'border-amber-400/80 bg-amber-950/85 text-amber-200'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showWayfinder}
+                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    🧭 寻路指引：{showWayfinder ? '开' : '关'}
+                    🧭 指引：{showWayfinder ? '开' : '关'}
                   </button>
                   <button
                     type="button"
@@ -3242,20 +3194,17 @@ export function SnowstormManorGame({
                       handleRequestPuzzleHint();
                       setMobileMenuOpen(false);
                     }}
-                    className="rounded-lg border border-amber-400/70 bg-amber-950/80 px-2 py-1.5 text-left text-[11px] font-bold text-amber-200"
+                    className="px-btn px-btn-accent !justify-start"
                   >
                     💡 获取提示
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showHints
-                        ? 'border-cyan-400/80 bg-cyan-950/85 text-amber-200'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showHints}
+                    className="px-btn !justify-start"
                   >
-                    🔍 线索提示框：{showHints ? '开' : '关'}
+                    🔍 线索框：{showHints ? '开' : '关'}
                   </button>
                   <button
                     type="button"
@@ -3263,23 +3212,23 @@ export function SnowstormManorGame({
                       setMobileMenuOpen(false);
                       openNotebook();
                     }}
-                    className="rounded-lg border border-amber-400/55 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-amber-200"
+                    className="px-btn !justify-start"
                   >
-                    📓 密室卷宗（{sessionClues.length}/{MANOR_CLUES.length}）
+                    📓 手账（{sessionClues.length}/{MANOR_CLUES.length}）
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn !justify-start"
                   >
                     💬 {bubbleMode ? '气泡模式' : '字幕模式'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn !justify-start"
                   >
-                    {muted ? '🔇 声音已关' : '🔊 声音已开'}
+                    {muted ? '🔇 声音关' : '🔊 声音开'}
                   </button>
                   <button
                     type="button"
@@ -3291,7 +3240,7 @@ export function SnowstormManorGame({
                       setActiveMinigame(null);
                       setPhase('lobby');
                     }}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn !justify-start"
                   >
                     📖 副本简介
                   </button>
@@ -3301,9 +3250,9 @@ export function SnowstormManorGame({
                       setMobileMenuOpen(false);
                       handleExitManor();
                     }}
-                    className="rounded-lg border border-rose-500/60 bg-rose-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                    className="px-btn !justify-start !text-rose-200"
                   >
-                    🚪 离开副本
+                    🚪 返回小镇
                   </button>
                 </div>
               </div>
@@ -3316,7 +3265,7 @@ export function SnowstormManorGame({
           <button
             type="button"
             onClick={advanceBeat}
-            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/85 bg-amber-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg active:brightness-95"
+            className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1.5"
           >
             <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
           </button>
@@ -3340,7 +3289,7 @@ export function SnowstormManorGame({
                 onPointerCancel={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-600/80 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-xs active:bg-amber-400 active:text-slate-950"
+                className="px-btn px-btn-icon !h-8 !w-8"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -3360,7 +3309,7 @@ export function SnowstormManorGame({
                 onPointerCancel={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-600/80 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-xs active:bg-amber-400 active:text-slate-950"
+                className="px-btn px-btn-icon !h-8 !w-8"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -3369,13 +3318,11 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
-                  className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[11px] font-black shadow-lg backdrop-blur-xs ${
-                    recommendedDoorSide === 'left'
-                      ? 'animate-pulse border-2 border-amber-400 bg-amber-950/90 text-amber-100'
-                      : 'border border-slate-600/80 bg-slate-950/80 text-slate-100'
+                  className={`px-btn !h-8 !px-2 ${
+                    recommendedDoorSide === 'left' ? 'px-btn-accent animate-pulse' : ''
                   }`}
                 >
-                  <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
+                  <DoorOpen className="h-3.5 w-3.5" />
                   <span>←</span>
                 </button>
               )}
@@ -3384,14 +3331,12 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
-                  className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[11px] font-black shadow-lg backdrop-blur-xs ${
-                    recommendedDoorSide === 'right'
-                      ? 'animate-pulse border-2 border-amber-400 bg-amber-950/90 text-amber-100'
-                      : 'border border-slate-600/80 bg-slate-950/80 text-slate-100'
+                  className={`px-btn !h-8 !px-2 ${
+                    recommendedDoorSide === 'right' ? 'px-btn-accent animate-pulse' : ''
                   }`}
                 >
                   <span>→</span>
-                  <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
+                  <DoorOpen className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -3405,11 +3350,7 @@ export function SnowstormManorGame({
                     if (!muted) horrorAudio.playButtonPress();
                     setActiveMinigame('manor_rhyme_cipher');
                   }}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black shadow-lg ${
-                    rhymeCipherSolved
-                      ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-200'
-                      : 'border-rose-400/80 bg-rose-950/90 text-amber-100'
-                  }`}
+                  className={`px-btn ${rhymeCipherSolved ? '' : 'px-btn-accent'}`}
                 >
                   <span>{rhymeCipherSolved ? '✓ 童谣密匣' : '📜 童谣暗锁'}</span>
                 </button>
@@ -3419,7 +3360,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={triggerBookshelfMechanism}
-                  className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-300/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                  className="px-btn px-btn-accent"
                 >
                   <span>🕯️ 烛台机关</span>
                 </button>
@@ -3429,7 +3370,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => triggerCaskMechanism('hotspot')}
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-400/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                  className="px-btn px-btn-accent"
                 >
                   <span>🛢️ 酒桶铜栓</span>
                 </button>
@@ -3439,13 +3380,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
-                  className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg ${
-                    nearbyHotspot.minigameId
-                      ? 'border-amber-200 bg-amber-300'
-                      : nearbyHotspot.kind === 'suspect'
-                        ? 'border-sky-200 bg-sky-300'
-                        : 'border-amber-200 bg-amber-400'
-                  }`}
+                  className="px-btn px-btn-accent"
                 >
                   <span>{nearbyHotspot.emoji}</span>
                   <span className="max-w-[120px] truncate">{nearbyHotspot.label}</span>
@@ -3456,11 +3391,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={() => enterRoom(nextActRoomTarget)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg ${
-                    nextActRoomTarget === 'cellar'
-                      ? 'border-emerald-300 bg-emerald-400/95'
-                      : 'border-amber-300 bg-amber-400/95'
-                  }`}
+                  className="px-btn px-btn-accent"
                 >
                   <Compass className="h-3 w-3" />
                   <span>{MANOR_ROOMS[nextActRoomTarget].name} →</span>
@@ -3471,7 +3402,7 @@ export function SnowstormManorGame({
                 <button
                   type="button"
                   onClick={startDawnFinale}
-                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                  className="px-btn px-btn-accent"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>🌅 终局揭秘</span>
@@ -3491,45 +3422,47 @@ export function SnowstormManorGame({
           onClick={() => setShowWineTrapPrompt(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border-2 border-rose-500/80 bg-gradient-to-b from-[#1a060e] via-[#12040a] to-slate-950 p-4 text-rose-50 shadow-[0_0_40px_rgba(225,29,72,0.45)]"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-rose-500/30 pb-2">
+            <div className="px-modal-head">
               <span className="text-sm font-black tracking-wide text-rose-300">
                 🍷 禁忌试探 · 未验毒的黑莓酒杯
               </span>
-              <span className="rounded bg-rose-950 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+              <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
                 16+ 高危死局
               </span>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-rose-100/90">
-              餐桌右端这只银边高脚杯盛满深紫黑莓酒，杯面泛着诡异的猩红光泽，鼻尖隐约飘来一丝微苦的杏仁气味……
-              你确定要在未查验杯底残渣前，直接举杯尝一口吗？
-            </p>
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => {
-                  cancelCinematicShot(liveRef.current.cinematicCam);
-      resetHorrorChase(liveRef.current.chase, false);
-                  setShowWineTrapPrompt(false);
-                  if (!muted) horrorAudio.playGlassChime();
-                  setActiveDeathId('manor_poison_wine');
-                }}
-                className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-rose-400 bg-gradient-to-r from-rose-700 to-red-600 px-3 py-2 text-xs font-black text-white shadow-lg hover:brightness-110"
-              >
-                <span>🍷 直接喝一口（触发禁忌）</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowWineTrapPrompt(false);
-                  pushToast('🧠 冷静收手！切勿饮用未验毒的黑莓酒，先查验桌中打翻酒杯的残渣。', 'info', 3400);
-                }}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
-              >
-                <span>✋ 谨慎收手</span>
-              </button>
+            <div className="p-4">
+              <p className="px-card p-3 text-xs leading-relaxed">
+                餐桌右端这只银边高脚杯盛满深紫黑莓酒，杯面泛着诡异的猩红光泽，鼻尖隐约飘来一丝微苦的杏仁气味……
+                你确定要在未查验杯底残渣前，直接举杯尝一口吗？
+              </p>
+              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    cancelCinematicShot(liveRef.current.cinematicCam);
+                    resetHorrorChase(liveRef.current.chase, false);
+                    setShowWineTrapPrompt(false);
+                    if (!muted) horrorAudio.playGlassChime();
+                    setActiveDeathId('manor_poison_wine');
+                  }}
+                  className="px-btn px-btn-accent !min-h-[34px]"
+                >
+                  <span>🍷 直接喝一口（触发禁忌）</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowWineTrapPrompt(false);
+                    pushToast('🧠 冷静收手！切勿饮用未验毒的黑莓酒，先查验桌中打翻酒杯的残渣。', 'info', 3400);
+                  }}
+                  className="px-btn !min-h-[34px]"
+                >
+                  <span>✋ 谨慎收手</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

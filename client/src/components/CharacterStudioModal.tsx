@@ -924,59 +924,49 @@ export function CharacterStudioModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-2.5 backdrop-blur-xs sm:p-4"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
       onClick={onClose}
     >
       <div
-        className="stardew-wood flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
+        className="px-modal max-h-[92vh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-xl">
+        {/* Warm Oak Cabin Header */}
+        <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-bg)] text-lg">
               🪞
-            </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-black text-[#3d2210] sm:text-lg">
-                魔法穿衣镜 · 角色与宠物工坊
-              </h2>
-              <p className="truncate text-xs font-semibold text-[#754822]">
-                支持人类与福瑞小动物捏人、上传图片转像素小人、以及自定义你的漫步宠物！
-              </p>
-            </div>
+            </span>
+            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+              魔法穿衣镜
+            </h2>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
+              data-active={tab === 'character' ? 'true' : undefined}
               onClick={() => {
                 soundEngine.playClick();
                 setTab('character');
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition-all ${
-                tab === 'character'
-                  ? 'stardew-btn ring-2 ring-[#593318]'
-                  : 'border border-[#c89454] bg-[#fff8e7] text-[#6b3e1f] hover:bg-[#fcecc9]'
-              }`}
+              className={`px-btn ${tab === 'character' ? 'px-btn-accent' : ''}`}
             >
               <User className="h-3.5 w-3.5" />
-              我的像素小人
+              像素小人
             </button>
             <button
               type="button"
+              data-active={tab === 'pet' ? 'true' : undefined}
               onClick={() => {
                 soundEngine.playClick();
                 setTab('pet');
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition-all ${
-                tab === 'pet'
-                  ? 'stardew-btn ring-2 ring-[#593318]'
-                  : 'border border-[#c89454] bg-[#fff8e7] text-[#6b3e1f] hover:bg-[#fcecc9]'
-              }`}
+              className={`px-btn ${tab === 'pet' ? 'px-btn-accent' : ''}`}
             >
               <PawPrint className="h-3.5 w-3.5" />
-              宠物装扮屋
+              宠物屋
             </button>
             <button
               type="button"
@@ -985,29 +975,26 @@ export function CharacterStudioModal({
                 onClose();
               }}
               aria-label="关闭角色工坊"
-              className="rounded-lg p-1.5 text-[#593318] hover:bg-[#593318]/10"
+              className="px-close"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden bg-[#fbf3df] p-4 text-[#3d2210] sm:p-5">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 text-[var(--px-fg)] sm:p-5">
           {tab === 'character' ? (
             <div className="space-y-4">
-              {/* Sleek One-Click Furry Presets Strip */}
-              <div className="rounded-2xl border-2 border-[#d4a66a] bg-gradient-to-r from-[#fff8e7] via-[#fffaf0] to-[#fef3c7] p-3.5 shadow-xs">
+              {/* One-Click Furry Presets Strip */}
+              <div className="px-card p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-[#593318]">
-                    <span>✨ 一键福瑞造型预设</span>
-                    <span className="rounded-full border border-[#d4a66a] bg-[#fff5d6] px-2 py-0.5 text-[10px] font-bold text-[#854d0e]">
-                      6 套精选造型 · 点击即换装
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
+                    <span>✨ 精选造型预设</span>
+                    <span className="px-plate text-[10px]">
+                      6 套 · 点击换装
                     </span>
                   </div>
-                  <span className="text-[11px] font-semibold text-[#8c5a2b]">
-                    换装后仍可自由微调配色与配饰
-                  </span>
                 </div>
                 <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                   {CHARACTER_PRESETS.map((preset) => {
@@ -1017,29 +1004,29 @@ export function CharacterStudioModal({
                         key={preset.id}
                         type="button"
                         onClick={() => handleApplyPreset(preset)}
-                        className={`group min-w-0 flex flex-col items-start rounded-xl border-2 px-2.5 py-2 text-left transition-all ${
+                        className={`group min-w-0 flex flex-col items-start rounded-[2px] border-2 px-2.5 py-2 text-left transition-all ${
                           active
-                            ? 'border-[#593318] bg-[#fde08d] shadow-[0_2px_0_0_#593318]'
-                            : 'border-[#e5c998] bg-[#fffdf7] hover:-translate-y-0.5 hover:border-[#b8864b] hover:bg-[#fef6dc]'
+                            ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
+                            : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] hover:-translate-y-0.5 hover:border-[var(--px-frame)] hover:bg-[#fef6dc]'
                         }`}
                       >
                         <div className="flex w-full items-center justify-between gap-1">
                           <span className="text-base leading-none">{preset.emoji}</span>
                           <div className="flex items-center gap-0.5">
                             <span
-                              className="h-2.5 w-2.5 rounded-full border border-black/20"
+                              className="h-2.5 w-2.5 rounded-[1px] border border-black/30"
                               style={{ backgroundColor: preset.hairColor }}
                             />
                             <span
-                              className="h-2.5 w-2.5 rounded-full border border-black/20"
+                              className="h-2.5 w-2.5 rounded-[1px] border border-black/30"
                               style={{ backgroundColor: preset.outfitColor }}
                             />
                           </div>
                         </div>
-                        <div className="mt-1.5 w-full truncate text-xs font-black text-[#3d2210]">
+                        <div className="mt-1.5 w-full truncate text-xs font-black text-[var(--px-fg)]">
                           {preset.label}
                         </div>
-                        <div className="mt-0.5 line-clamp-1 text-[10px] font-semibold text-[#754822]">
+                        <div className="mt-0.5 line-clamp-1 text-[10px] font-semibold text-[var(--px-muted)]">
                           {preset.tagline}
                         </div>
                       </button>
@@ -1051,15 +1038,15 @@ export function CharacterStudioModal({
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
                 {/* Left live preview + Blind Box + 256x256 Avatar Exporter + Image Upload */}
                 <div className="min-w-0 space-y-3 lg:col-span-4">
-                  <div className="flex flex-col items-center rounded-2xl border-2 border-[#c89454] bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-4 shadow-inner">
-                    <div className="mb-1.5 max-w-full truncate rounded-md border border-[#593318]/40 bg-[#fffaf0]/90 px-2.5 py-0.5 text-xs font-black text-[#451a03]">
+                  <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-4">
+                    <div className="px-plate mb-1.5 max-w-full truncate text-xs">
                       {character.nickname || '小屋旅人'}
                     </div>
                     <CharacterPreviewCanvas config={character} />
                     {character.mode === 'procedural' && (
                       <div className="mt-1.5 flex w-full flex-col items-center gap-1">
-                        <div className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#c89454] bg-[#fffaf0]/95 px-2.5 py-0.5 text-[10px] font-black text-[#593318] shadow-2xs">
-                          <span className="rounded bg-[#fde08d] px-1.5 py-0.2 text-[9px] text-[#451a03]">
+                        <div className="inline-flex max-w-full items-center gap-1 rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 px-2 py-0.5 text-[10px] font-black text-[#593318]">
+                          <span className="rounded-[2px] bg-[#fde08d] px-1 text-[9px] text-[#451a03]">
                             {activeSpeciesProfile.buildTag}
                           </span>
                           <span className="truncate">{activeSpeciesProfile.traitBadge}</span>
@@ -1073,9 +1060,9 @@ export function CharacterStudioModal({
                       type="text"
                       value={character.nickname}
                       onChange={(e) => onChangeCharacter({ ...character, nickname: e.target.value })}
-                      placeholder="输入你的访客昵称..."
+                      placeholder="输入访客昵称..."
                       maxLength={18}
-                      className="mt-2 w-full rounded-lg border-2 border-[#b8864b] bg-[#fffaf0] px-2.5 py-1.5 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[#593318]"
+                      className="mt-2 w-full rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1.5 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"
                     />
                   </div>
 
@@ -1084,34 +1071,34 @@ export function CharacterStudioModal({
                     <button
                       type="button"
                       onClick={handleBlindBoxRandomize}
-                      className="stardew-btn flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-black transition-transform active:scale-[0.98]"
+                      className="px-btn px-btn-accent flex w-full py-2.5 text-xs"
                     >
                       <Dices className="h-4 w-4 shrink-0" />
                       <span>🎲 随机盲盒造型</span>
                     </button>
                     {lastBlindBoxNote && (
-                      <div className="truncate rounded-lg border border-[#d4a66a] bg-[#fff5d6] px-2.5 py-1 text-center text-[11px] font-bold text-[#6b3e1f]">
+                      <div className="px-card truncate px-2.5 py-1 text-center text-[11px] font-bold text-[var(--px-muted)]">
                         ✨ 刚开出：{lastBlindBoxNote}
                       </div>
                     )}
                   </div>
 
                   {/* Inline 256x256 Crisp Pixel Avatar Exporter Strip */}
-                  <div className="rounded-xl border-2 border-[#c89454] bg-gradient-to-b from-[#fffaf0] to-[#fdf1d4] p-3">
+                  <div className="px-card p-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1 text-xs font-black text-[#593318]">
+                        <div className="flex items-center gap-1 text-xs font-black text-[var(--px-fg)]">
                           <span>🖼️ 像素头像导出</span>
-                          <span className="rounded bg-[#fde08d] px-1.5 py-0.5 text-[10px] font-black text-[#451a03]">
+                          <span className="px-plate text-[10px]">
                             256×256
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[10px] font-semibold text-[#8c5a2b]">
-                          选一张像素背景，一键保存高清头像
+                        <p className="mt-0.5 text-[10px] font-semibold text-[var(--px-muted)]">
+                          挑选背景一键保存 PNG
                         </p>
                       </div>
                       <div
-                        className={`h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 border-[#593318] ${
+                        className={`h-12 w-12 shrink-0 overflow-hidden rounded-[2px] border-2 border-[var(--px-ink)] ${
                           avatarBackdrop === 'transparent'
                             ? 'bg-[repeating-conic-gradient(#e5e7eb_0%_25%,#ffffff_0%_50%)] bg-[length:8px_8px]'
                             : 'bg-[#1e1642]'
@@ -1136,20 +1123,17 @@ export function CharacterStudioModal({
                           <button
                             key={bg.id}
                             type="button"
+                            data-active={active ? 'true' : undefined}
                             onClick={() => {
                               soundEngine.playClick();
                               setAvatarBackdrop(bg.id);
                             }}
-                            className={`flex min-w-0 items-center gap-1 rounded-lg border-2 px-2 py-1.5 text-[11px] font-black transition-all ${
-                              active
-                                ? 'border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-[0_2px_0_0_#593318]'
-                                : 'border-[#e5c998] bg-[#fffdf7] text-[#6b3e1f] hover:border-[#b8864b] hover:bg-[#fef6dc]'
-                            }`}
+                            className={`px-btn justify-start ${active ? 'px-btn-accent' : ''}`}
                           >
                             <span className="shrink-0">{bg.emoji}</span>
                             <span className="truncate">{bg.label}</span>
                             <span
-                              className="ml-auto h-2 w-2 shrink-0 rounded-full border border-black/25"
+                              className="ml-auto h-2 w-2 shrink-0 rounded-[1px] border border-black/30"
                               style={{ backgroundColor: bg.swatch }}
                             />
                           </button>
@@ -1158,7 +1142,7 @@ export function CharacterStudioModal({
                     </div>
 
                     {/* Optional Include Pet Checkbox */}
-                    <label className="mt-2 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#e5c998] bg-[#fffdf7] px-2.5 py-1.5 text-[11px] font-bold text-[#593318] transition-colors hover:bg-[#fef6dc]">
+                    <label className="mt-2 flex cursor-pointer items-center justify-between gap-2 rounded-[2px] border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--px-fg)] transition-colors hover:brightness-105">
                       <span className="flex items-center gap-1.5">
                         <input
                           type="checkbox"
@@ -1169,9 +1153,9 @@ export function CharacterStudioModal({
                           }}
                           className="h-3.5 w-3.5 accent-[#593318]"
                         />
-                        <span>带上小宠物合影</span>
+                        <span>带上宠物合影</span>
                       </span>
-                      <span className="truncate text-[10px] font-semibold text-[#8c5a2b]">
+                      <span className="truncate text-[10px] font-semibold text-[var(--px-muted)]">
                         {activePetMeta?.emoji ?? '🐾'} {pet.name || '小屋宠物'}
                       </span>
                     </label>
@@ -1180,10 +1164,8 @@ export function CharacterStudioModal({
                     <button
                       type="button"
                       onClick={handleExportAvatarPng}
-                      className={`mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border-2 border-[#593318] px-2.5 py-2 text-[11px] font-black transition-all active:scale-[0.98] ${
-                        exportJustDone
-                          ? 'bg-[#86efac] text-[#14532d] shadow-[0_2px_0_0_#14532d]'
-                          : 'bg-[#f5b942] text-[#3d2210] shadow-[0_2px_0_0_#593318] hover:bg-[#f7c861]'
+                      className={`px-btn mt-2.5 flex w-full py-2 text-[11px] ${
+                        exportJustDone ? '!bg-[#86efac] !text-[#14532d]' : 'px-btn-accent'
                       }`}
                     >
                       {exportJustDone ? (
@@ -1194,24 +1176,24 @@ export function CharacterStudioModal({
                       ) : (
                         <>
                           <Download className="h-3.5 w-3.5 shrink-0" />
-                          <span>📥 导出 256×256 像素头像 PNG</span>
+                          <span>导出 256×256 PNG</span>
                         </>
                       )}
                     </button>
                   </div>
 
                   {/* Upload image to pixel avatar */}
-                  <div className="rounded-xl border-2 border-dashed border-[#b8864b] bg-[#fff8e7] p-3">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-[#593318]">
+                  <div className="px-card border-dashed p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                       <Wand2 className="h-4 w-4 shrink-0 text-amber-700" />
-                      <span>上传图片智能生成像素小人</span>
+                      <span>传图转像素小人</span>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed font-medium text-[#754822]">
-                      上传自拍、二次元头像、OC 或福瑞设定图，自动提取配色并生成像素形象！
+                    <p className="mt-1 text-[11px] leading-relaxed font-medium text-[var(--px-muted)]">
+                      上传自拍、OC 或福瑞设定图，自动提取配色生成像素形象。
                     </p>
-                    <label className="stardew-btn mt-2 flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-black">
+                    <label className="px-btn mt-2 flex w-full cursor-pointer py-2 text-xs">
                       <ImageUp className="h-4 w-4 shrink-0" />
-                      <span>{analyzing ? '正在智能解析像素...' : '选择本地图片生成'}</span>
+                      <span>{analyzing ? '正在解析像素...' : '选择本地图片'}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -1224,31 +1206,25 @@ export function CharacterStudioModal({
                       <div className="mt-2 grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
+                          data-active={character.mode === 'imageSprite' ? 'true' : undefined}
                           onClick={() => {
                             soundEngine.playClick();
                             onChangeCharacter({ ...character, mode: 'imageSprite' });
                           }}
-                          className={`rounded-lg px-2 py-1.5 text-[11px] font-black ${
-                            character.mode === 'imageSprite'
-                              ? 'border-2 border-[#593318] bg-[#f3b94c] text-[#3d2210]'
-                              : 'border border-[#c89454] bg-white text-[#6b3e1f]'
-                          }`}
+                          className={`px-btn ${character.mode === 'imageSprite' ? 'px-btn-accent' : ''}`}
                         >
-                          🖼️ 原图像素贴图
+                          🖼️ 原图贴图
                         </button>
                         <button
                           type="button"
+                          data-active={character.mode === 'procedural' ? 'true' : undefined}
                           onClick={() => {
                             soundEngine.playClick();
                             onChangeCharacter({ ...character, mode: 'procedural' });
                           }}
-                          className={`rounded-lg px-2 py-1.5 text-[11px] font-black ${
-                            character.mode === 'procedural'
-                              ? 'border-2 border-[#593318] bg-[#f3b94c] text-[#3d2210]'
-                              : 'border border-[#c89454] bg-white text-[#6b3e1f]'
-                          }`}
+                          className={`px-btn ${character.mode === 'procedural' ? 'px-btn-accent' : ''}`}
                         >
-                          🎨 智能配色捏人
+                          🎨 配色捏人
                         </button>
                       </div>
                     )}
@@ -1256,18 +1232,18 @@ export function CharacterStudioModal({
                 </div>
 
                 {/* Right customization options */}
-                <div className="min-w-0 space-y-4 lg:col-span-8">
+                <div className="min-w-0 space-y-3.5 lg:col-span-8">
                 {/* Species */}
-                <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3.5">
+                <div className="px-card p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="text-xs font-black text-[#593318]">
-                      种族 / 形态（支持人类与 8 大福瑞萌兽）
+                    <div className="text-xs font-black text-[var(--px-fg)]">
+                      种族 / 形态
                     </div>
-                    <span className="rounded-full border border-[#d4a66a] bg-[#fff5d6] px-2 py-0.5 text-[10px] font-bold text-[#854d0e]">
-                      72×96 高清独立体型与脸型
+                    <span className="px-plate text-[10px]">
+                      72×96 独立体型
                     </span>
                   </div>
-                  <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-3 lg:grid-cols-3">
+                  <div className="mt-2 grid grid-cols-3 gap-2">
                     {SPECIES_OPTIONS.map((sp) => {
                       const spProfile = SPECIES_PROFILES[sp.id];
                       const active = character.mode === 'procedural' && character.species === sp.id;
@@ -1279,22 +1255,22 @@ export function CharacterStudioModal({
                             soundEngine.playClick();
                             onChangeCharacter({ ...character, mode: 'procedural', species: sp.id });
                           }}
-                          className={`flex min-w-0 flex-col items-center rounded-xl border-2 px-2 py-2 text-xs font-bold transition-all ${
+                          className={`flex min-w-0 flex-col items-center rounded-[2px] border-2 px-2 py-2 text-xs font-bold transition-all ${
                             active
-                              ? 'border-[#593318] bg-[#fde08d] shadow-[0_2px_0_0_#593318]'
-                              : 'border-[#e5c998] bg-[#fffdf7] hover:border-[#b8864b] hover:bg-[#fef6dc]'
+                              ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
+                              : 'border-[var(--px-card-border)] bg-[var(--px-bg)] hover:border-[var(--px-frame)] hover:bg-[#fef6dc]'
                           }`}
                         >
                           <div className="flex items-center gap-1.5">
                             <span className="text-lg leading-none">{sp.emoji}</span>
-                            <span className="truncate text-[11px] font-black text-[#3d2210]">
+                            <span className="truncate text-[11px] font-black text-[var(--px-fg)]">
                               {sp.label.replace('(福瑞)', '')}
                             </span>
                           </div>
                           <span
-                            className={`mt-1 w-full truncate rounded-md px-1.5 py-0.5 text-center text-[9px] font-bold ${
+                            className={`mt-1 w-full truncate rounded-[2px] px-1.5 py-0.5 text-center text-[9px] font-bold ${
                               active
-                                ? 'bg-[#593318]/12 text-[#3d2210]'
+                                ? 'bg-[#593318]/15 text-[#3d2210]'
                                 : 'bg-[#f7ebd2] text-[#754822]'
                             }`}
                           >
@@ -1308,22 +1284,19 @@ export function CharacterStudioModal({
 
                 {/* Hair style (Human only) */}
                 {character.species === 'human' && character.mode === 'procedural' && (
-                  <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3.5">
-                    <div className="text-xs font-black text-[#593318]">发型款式</div>
-                    <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="px-card p-3.5">
+                    <div className="text-xs font-black text-[var(--px-fg)]">发型款式</div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
                       {HAIR_STYLE_OPTIONS.map((h) => (
                         <button
                           key={h.id}
                           type="button"
+                          data-active={character.hairStyle === h.id ? 'true' : undefined}
                           onClick={() => {
                             soundEngine.playClick();
                             onChangeCharacter({ ...character, hairStyle: h.id });
                           }}
-                          className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
-                            character.hairStyle === h.id
-                              ? 'border-2 border-[#593318] bg-[#fde08d]'
-                              : 'border border-[#d4a66a] bg-white hover:bg-[#fcecc9]'
-                          }`}
+                          className={`px-btn ${character.hairStyle === h.id ? 'px-btn-accent' : ''}`}
                         >
                           {h.label}
                         </button>
@@ -1333,58 +1306,58 @@ export function CharacterStudioModal({
                 )}
 
                 {/* Outfit styles */}
-                <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3.5">
-                  <div className="text-xs font-black text-[#593318]">穿搭服装款式</div>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {OUTFIT_OPTIONS.map((o) => (
-                      <button
-                        key={o.id}
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          onChangeCharacter({ ...character, mode: 'procedural', outfitStyle: o.id });
-                        }}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
-                          character.mode === 'procedural' && character.outfitStyle === o.id
-                            ? 'border-2 border-[#593318] bg-[#fde08d]'
-                            : 'border border-[#d4a66a] bg-white hover:bg-[#fcecc9]'
-                        }`}
-                      >
-                        {o.label}
-                      </button>
-                    ))}
+                <div className="px-card p-3.5">
+                  <div className="text-xs font-black text-[var(--px-fg)]">服装款式</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {OUTFIT_OPTIONS.map((o) => {
+                      const active = character.mode === 'procedural' && character.outfitStyle === o.id;
+                      return (
+                        <button
+                          key={o.id}
+                          type="button"
+                          data-active={active ? 'true' : undefined}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            onChangeCharacter({ ...character, mode: 'procedural', outfitStyle: o.id });
+                          }}
+                          className={`px-btn ${active ? 'px-btn-accent' : ''}`}
+                        >
+                          {o.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {/* Accessories */}
-                <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3.5">
-                  <div className="text-xs font-black text-[#593318]">头饰与配饰</div>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {ACCESSORY_OPTIONS.map((acc) => (
-                      <button
-                        key={acc.id}
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          onChangeCharacter({ ...character, mode: 'procedural', accessory: acc.id });
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
-                          character.mode === 'procedural' && character.accessory === acc.id
-                            ? 'border-2 border-[#593318] bg-[#fde08d]'
-                            : 'border border-[#d4a66a] bg-white hover:bg-[#fcecc9]'
-                        }`}
-                      >
-                        <span>{acc.emoji}</span>
-                        <span>{acc.label}</span>
-                      </button>
-                    ))}
+                <div className="px-card p-3.5">
+                  <div className="text-xs font-black text-[var(--px-fg)]">头饰与配饰</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {ACCESSORY_OPTIONS.map((acc) => {
+                      const active = character.mode === 'procedural' && character.accessory === acc.id;
+                      return (
+                        <button
+                          key={acc.id}
+                          type="button"
+                          data-active={active ? 'true' : undefined}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            onChangeCharacter({ ...character, mode: 'procedural', accessory: acc.id });
+                          }}
+                          className={`px-btn ${active ? 'px-btn-accent' : ''}`}
+                        >
+                          <span>{acc.emoji}</span>
+                          <span>{acc.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {/* Color Palettes */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3">
-                    <div className="text-xs font-black text-[#593318]">
+                  <div className="px-card p-3">
+                    <div className="text-xs font-black text-[var(--px-fg)]">
                       {character.species === 'human' ? '发色' : '主毛色'}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1394,16 +1367,16 @@ export function CharacterStudioModal({
                           type="button"
                           onClick={() => onChangeCharacter({ ...character, mode: 'procedural', hairColor: c })}
                           style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-md border-2 ${
-                            character.hairColor === c ? 'scale-110 border-[#593318] ring-2 ring-amber-400' : 'border-black/20'
+                          className={`h-6 w-6 rounded-[2px] border-2 ${
+                            character.hairColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
                           }`}
                         />
                       ))}
                     </div>
                   </div>
 
-                  <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3">
-                    <div className="text-xs font-black text-[#593318]">
+                  <div className="px-card p-3">
+                    <div className="text-xs font-black text-[var(--px-fg)]">
                       {character.species === 'human' ? '肤色' : '耳内 / 脸颊毛色'}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1413,16 +1386,16 @@ export function CharacterStudioModal({
                           type="button"
                           onClick={() => onChangeCharacter({ ...character, mode: 'procedural', skinColor: c })}
                           style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-md border-2 ${
-                            character.skinColor === c ? 'scale-110 border-[#593318] ring-2 ring-amber-400' : 'border-black/20'
+                          className={`h-6 w-6 rounded-[2px] border-2 ${
+                            character.skinColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
                           }`}
                         />
                       ))}
                     </div>
                   </div>
 
-                  <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3">
-                    <div className="text-xs font-black text-[#593318]">上衣颜色</div>
+                  <div className="px-card p-3">
+                    <div className="text-xs font-black text-[var(--px-fg)]">上衣颜色</div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {CLOTHES_PALETTE.map((c) => (
                         <button
@@ -1430,16 +1403,16 @@ export function CharacterStudioModal({
                           type="button"
                           onClick={() => onChangeCharacter({ ...character, mode: 'procedural', outfitColor: c })}
                           style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-md border-2 ${
-                            character.outfitColor === c ? 'scale-110 border-[#593318] ring-2 ring-amber-400' : 'border-black/20'
+                          className={`h-6 w-6 rounded-[2px] border-2 ${
+                            character.outfitColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
                           }`}
                         />
                       ))}
                     </div>
                   </div>
 
-                  <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3">
-                    <div className="text-xs font-black text-[#593318]">下装颜色</div>
+                  <div className="px-card p-3">
+                    <div className="text-xs font-black text-[var(--px-fg)]">下装颜色</div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {CLOTHES_PALETTE.map((c) => (
                         <button
@@ -1447,8 +1420,8 @@ export function CharacterStudioModal({
                           type="button"
                           onClick={() => onChangeCharacter({ ...character, mode: 'procedural', pantsColor: c })}
                           style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-md border-2 ${
-                            character.pantsColor === c ? 'scale-110 border-[#593318] ring-2 ring-amber-400' : 'border-black/20'
+                          className={`h-6 w-6 rounded-[2px] border-2 ${
+                            character.pantsColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
                           }`}
                         />
                       ))}
@@ -1462,8 +1435,8 @@ export function CharacterStudioModal({
             /* ========== TAB 2: PET STUDIO ========== */
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
               <div className="min-w-0 space-y-3.5 lg:col-span-4">
-                <div className="flex flex-col items-center rounded-2xl border-2 border-[#c89454] bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-4 shadow-inner">
-                  <div className="mb-2 max-w-full truncate rounded-md border border-[#593318]/40 bg-[#fffaf0]/90 px-2.5 py-0.5 text-xs font-black text-[#451a03]">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-4">
+                  <div className="px-plate mb-2 max-w-full truncate text-xs">
                     🐾 {pet.name || '小屋宠物'}
                   </div>
                   <PetPreviewCanvas config={pet} />
@@ -1473,17 +1446,17 @@ export function CharacterStudioModal({
                     onChange={(e) => onChangePet({ ...pet, name: e.target.value })}
                     placeholder="给宠物起个名字..."
                     maxLength={12}
-                    className="mt-2 w-full rounded-lg border-2 border-[#b8864b] bg-[#fffaf0] px-2.5 py-1.5 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[#593318]"
+                    className="mt-2 w-full rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1.5 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"
                   />
                 </div>
-                <p className="rounded-xl border border-[#d4a66a] bg-[#fff8e7] p-3 text-xs leading-relaxed font-semibold text-[#754822]">
-                  💡 宠物会在小屋地板上自由漫步、打盹和摇尾巴！点击宠物还能摸摸它、让它屁颠屁颠跟着你走哦～
+                <p className="px-card p-3 text-xs leading-relaxed font-semibold text-[var(--px-muted)]">
+                  💡 宠物会在小屋自由漫步打盹，点击还能摸摸它并跟随同行～
                 </p>
               </div>
 
-              <div className="min-w-0 space-y-4 lg:col-span-8">
-                <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3.5">
-                  <div className="text-xs font-black text-[#593318]">选择宠物种类（8 款萌宠伙伴）</div>
+              <div className="min-w-0 space-y-3.5 lg:col-span-8">
+                <div className="px-card p-3.5">
+                  <div className="text-xs font-black text-[var(--px-fg)]">选择宠物种类（8 款）</div>
                   <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {PET_SPECIES_OPTIONS.map((sp) => (
                       <button
@@ -1499,10 +1472,10 @@ export function CharacterStudioModal({
                             name: sp.defaultName,
                           });
                         }}
-                        className={`flex flex-col items-center rounded-xl border-2 p-2 text-xs font-bold transition-all ${
+                        className={`flex flex-col items-center rounded-[2px] border-2 p-2 text-xs font-bold transition-all ${
                           pet.species === sp.id
-                            ? 'border-[#593318] bg-[#fde08d] shadow-[0_2px_0_0_#593318]'
-                            : 'border-[#e5c998] bg-[#fffdf7] hover:border-[#b8864b]'
+                            ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
+                            : 'border-[var(--px-card-border)] bg-[var(--px-bg)] hover:border-[var(--px-frame)]'
                         }`}
                       >
                         <span className="text-xl">{sp.emoji}</span>
@@ -1512,22 +1485,19 @@ export function CharacterStudioModal({
                   </div>
                 </div>
 
-                <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3.5">
-                  <div className="text-xs font-black text-[#593318]">给宠物穿衣服 / 戴配饰</div>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                <div className="px-card p-3.5">
+                  <div className="text-xs font-black text-[var(--px-fg)]">宠物装扮</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {PET_OUTFIT_OPTIONS.map((o) => (
                       <button
                         key={o.id}
                         type="button"
+                        data-active={pet.outfit === o.id ? 'true' : undefined}
                         onClick={() => {
                           soundEngine.playClick();
                           onChangePet({ ...pet, outfit: o.id });
                         }}
-                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold ${
-                          pet.outfit === o.id
-                            ? 'border-2 border-[#593318] bg-[#fde08d]'
-                            : 'border border-[#d4a66a] bg-white hover:bg-[#fcecc9]'
-                        }`}
+                        className={`px-btn ${pet.outfit === o.id ? 'px-btn-accent' : ''}`}
                       >
                         <span>{o.emoji}</span>
                         <span>{o.label}</span>
@@ -1537,8 +1507,8 @@ export function CharacterStudioModal({
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3">
-                    <div className="text-xs font-black text-[#593318]">宠物毛色</div>
+                  <div className="px-card p-3">
+                    <div className="text-xs font-black text-[var(--px-fg)]">宠物毛色</div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {HAIR_FUR_PALETTE.map((c) => (
                         <button
@@ -1546,16 +1516,16 @@ export function CharacterStudioModal({
                           type="button"
                           onClick={() => onChangePet({ ...pet, furColor: c })}
                           style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-md border-2 ${
-                            pet.furColor === c ? 'scale-110 border-[#593318] ring-2 ring-amber-400' : 'border-black/20'
+                          className={`h-6 w-6 rounded-[2px] border-2 ${
+                            pet.furColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
                           }`}
                         />
                       ))}
                     </div>
                   </div>
 
-                  <div className="rounded-xl border-2 border-[#d4a66a] bg-[#fffaf0] p-3">
-                    <div className="text-xs font-black text-[#593318]">肚皮 / 爪爪配色</div>
+                  <div className="px-card p-3">
+                    <div className="text-xs font-black text-[var(--px-fg)]">肚皮 / 爪爪配色</div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {SKIN_MUZZLE_PALETTE.map((c) => (
                         <button
@@ -1563,8 +1533,8 @@ export function CharacterStudioModal({
                           type="button"
                           onClick={() => onChangePet({ ...pet, accentColor: c })}
                           style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-md border-2 ${
-                            pet.accentColor === c ? 'scale-110 border-[#593318] ring-2 ring-amber-400' : 'border-black/20'
+                          className={`h-6 w-6 rounded-[2px] border-2 ${
+                            pet.accentColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
                           }`}
                         />
                       ))}
@@ -1577,10 +1547,10 @@ export function CharacterStudioModal({
         </div>
 
         {/* Footer confirm */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#c89454] bg-[#f7e1b5] px-4 py-3 sm:px-5">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6b3e1f]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 sm:px-5">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--px-muted)]">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-            所有形象与宠物装扮会自动保存在你的浏览器中（按 Esc 关闭）
+            形象自动保存 · ESC 关闭
           </span>
           <button
             type="button"
@@ -1588,9 +1558,9 @@ export function CharacterStudioModal({
               soundEngine.playClick();
               onClose();
             }}
-            className="stardew-btn shrink-0 rounded-xl px-5 py-1.5 text-xs font-black"
+            className="px-btn px-btn-accent shrink-0 px-4 py-1.5 text-xs"
           >
-            换装完成，回小屋逛逛！
+            换装完成 · 回小屋
           </button>
         </div>
       </div>

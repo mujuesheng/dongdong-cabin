@@ -175,6 +175,14 @@ const CLIMAX_MINIGAME_MAP: Record<StoryBookId, ClimaxMinigameSpec> = {
   },
 };
 
+function resolveStoryPxTheme(bookId?: string): string {
+  if (!bookId) return 'cabin';
+  if (bookId === 'gaokao') return 'school';
+  if (bookId === 'zhenjiaqianjin' || bookId === 'zhenjia') return 'zhaosheng';
+  if (bookId === 'moshi') return 'fortress';
+  return 'cabin';
+}
+
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
@@ -1437,23 +1445,25 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // Reusable Modals: Death Gallery & Act Select Drawer
   // ============================================================================
 
+  const pxTheme = resolveStoryPxTheme(book?.id);
+
   const renderDeathGalleryModal = () => {
     if (!showDeathGallery) return null;
     const pct = allDeaths.length > 0 ? Math.round((discoveredDeathIds.length / allDeaths.length) * 100) : 0;
 
     return (
       <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 backdrop-blur-xs">
-        <div className="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-rose-400/50 bg-[#150e26] shadow-2xl">
-          <div className="flex items-center justify-between border-b border-rose-500/25 bg-[#1e1336] px-4 py-3">
+        <div className="px-modal max-h-[88dvh] w-full max-w-2xl">
+          <div className="px-modal-head">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/20 text-lg">
+              <span className="px-plate !h-8 !w-8 justify-center !p-0 text-base">
                 💀
               </span>
               <div>
-                <h3 className="text-sm font-bold text-rose-100 sm:text-base">
+                <h3 className="text-sm font-black sm:text-base">
                   《{book.title}》死亡图鉴
                 </h3>
-                <p className="text-[11px] text-rose-200/75">
+                <p className="text-[11px] text-[var(--px-muted)]">
                   已收录 {discoveredDeathIds.length} / {allDeaths.length} 种离谱死法（{pct}%）
                 </p>
               </div>
@@ -1461,7 +1471,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             <button
               type="button"
               onClick={() => setShowDeathGallery(false)}
-              className="rounded-lg border border-white/15 bg-white/5 p-1.5 text-slate-200 hover:bg-white/15"
+              className="px-close"
               aria-label="关闭死亡图鉴"
             >
               <X className="h-4 w-4" />
@@ -1469,9 +1479,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           </div>
 
           <div className="px-4 pt-3">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="h-2.5 w-full overflow-hidden rounded border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-rose-500 via-fuchsia-500 to-amber-400 transition-all"
+                className="h-full bg-[var(--px-accent)] transition-all"
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -1483,30 +1493,26 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               return (
                 <div
                   key={entry.id}
-                  className={`rounded-xl border p-3 transition ${
-                    unlocked
-                      ? 'border-rose-400/40 bg-rose-950/30'
-                      : 'border-slate-700/60 bg-slate-900/50 opacity-75'
-                  }`}
+                  className={`px-card p-3 transition ${unlocked ? '' : 'opacity-70'}`}
                 >
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span className="rounded bg-black/40 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                    <span className="px-plate !py-0.5 !text-[10px]">
                       #{idx + 1} · 第 {entry.actNumber} 幕
                     </span>
                     <span className="text-sm">{unlocked ? GAG_EMOJI[entry.gag] : '🔒'}</span>
                   </div>
                   {unlocked ? (
                     <>
-                      <div className="text-sm font-bold text-rose-100">{entry.title}</div>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-200/90">{entry.desc}</p>
-                      <div className="mt-2 rounded-lg border border-fuchsia-400/30 bg-fuchsia-950/40 px-2.5 py-1.5 text-[11px] text-fuchsia-200">
+                      <div className="text-sm font-black text-[var(--px-badge-fg)]">{entry.title}</div>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--px-fg)]">{entry.desc}</p>
+                      <div className="mt-2 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)]">
                         🤖 {entry.comment}
                       </div>
                     </>
                   ) : (
                     <>
-                      <div className="text-sm font-bold text-slate-400">??? · 未收录死法</div>
-                      <p className="mt-1 text-xs text-slate-400/80">
+                      <div className="text-sm font-bold text-[var(--px-muted)]">??? · 未收录死法</div>
+                      <p className="mt-1 text-xs text-[var(--px-muted)]">
                         提示：在第 {entry.actNumber} 幕的抉择中故意做出“作死/头铁”选项即可收录！
                       </p>
                     </>
@@ -1524,16 +1530,17 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     if (!showActDrawer) return null;
     return (
       <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 backdrop-blur-xs">
-        <div className="flex max-h-[86dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/50 bg-[#150f26] shadow-2xl">
-          <div className="flex items-center justify-between border-b border-amber-500/25 bg-[#1e1538] px-4 py-3">
+        <div className="px-modal max-h-[86dvh] w-full max-w-xl">
+          <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-amber-300" />
-              <h3 className="text-sm font-bold text-amber-100 sm:text-base">选幕跳转 · 章节目录</h3>
+              <BookOpen className="h-4 w-4 text-[var(--px-accent)]" />
+              <h3 className="text-sm font-black sm:text-base">选幕跳转 · 章节目录</h3>
             </div>
             <button
               type="button"
               onClick={() => setShowActDrawer(false)}
-              className="rounded-lg border border-white/15 bg-white/5 p-1.5 text-slate-200 hover:bg-white/15"
+              aria-label="关闭目录"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1550,26 +1557,24 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     soundEngine.playClick();
                     startAct(idx);
                   }}
-                  className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
-                    unlocked
-                      ? 'border-amber-400/35 bg-amber-950/25 hover:border-amber-300 hover:bg-amber-900/40'
-                      : 'cursor-not-allowed border-slate-700/50 bg-slate-900/50 opacity-55'
+                  className={`px-btn w-full !min-h-[38px] !justify-between !px-3 !py-2 text-left ${
+                    unlocked ? '' : 'cursor-not-allowed opacity-55'
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">
+                      <span className="px-plate !py-0.5 !text-[10px]">
                         第 {idx + 1} 幕
                       </span>
-                      <span className="truncate text-xs font-bold text-amber-50 sm:text-sm">
+                      <span className="truncate text-xs font-bold sm:text-sm">
                         {act.chapter} · {act.title}
                       </span>
                     </div>
                   </div>
                   {unlocked ? (
-                    <ChevronRight className="h-4 w-4 shrink-0 text-amber-300" />
+                    <ChevronRight className="h-4 w-4 shrink-0" />
                   ) : (
-                    <Lock className="h-4 w-4 shrink-0 text-slate-500" />
+                    <Lock className="h-4 w-4 shrink-0 opacity-60" />
                   )}
                 </button>
               );
@@ -1586,32 +1591,36 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   if (phase === 'lobby') {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-amber-50 select-none">
+      <div
+        data-px-theme={pxTheme}
+        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-[var(--px-fg)] select-none"
+      >
         {/* Top Bar */}
-        <header className="safe-pl safe-pr flex h-11 shrink-0 items-center justify-between border-b border-amber-400/25 bg-[#150e28] px-3 sm:px-5 [@media(max-height:460px)]:h-9">
+        <header className="px-stage-header safe-pl safe-pr flex h-11 shrink-0 items-center justify-between px-3 sm:px-5 [@media(max-height:460px)]:h-9">
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 text-lg [@media(max-height:460px)]:text-base">{book.emoji}</span>
-            <span className="truncate text-xs font-bold text-amber-200 sm:text-sm">{book.landmarkName}</span>
+            <span className="truncate text-xs font-black sm:text-sm">{book.landmarkName}</span>
             {bookCleared && (
-              <span className="shrink-0 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+              <span className="px-plate shrink-0 !py-0.5 !text-[10px] !text-emerald-300">
                 ✓ 已通关
               </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-amber-100 hover:bg-white/15 [@media(max-height:460px)]:py-0.5"
+              className="px-btn px-btn-icon"
+              title={muted ? '开启配乐' : '静音'}
+              aria-label={muted ? '开启声音' : '静音'}
             >
-              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{muted ? '静音' : '配乐'}</span>
+              {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
             {onOpenMap && (
               <button
                 type="button"
                 onClick={onOpenMap}
-                className="flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-xs font-medium text-sky-100 hover:bg-sky-500/25 [@media(max-height:460px)]:py-0.5"
+                className="px-btn"
               >
                 <MapIcon className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">地图</span>
@@ -1620,118 +1629,119 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             <button
               type="button"
               onClick={onExit}
-              className="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-100 hover:bg-amber-500/25 [@media(max-height:460px)]:py-0.5"
+              className="px-btn"
             >
-              返回地标
+              返回
             </button>
           </div>
         </header>
 
         {/* Main Lobby Body (my-auto avoids top-clipping overflow on short landscape viewports!) */}
         <main className="safe-pb relative flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-5 [@media(max-height:460px)]:p-2">
-          <div className="mx-auto my-auto w-full max-w-4xl rounded-2xl border-2 border-amber-400/40 bg-gradient-to-br from-[#191030] via-[#140d26] to-[#1d112a] p-4 shadow-2xl sm:p-6 [@media(max-height:460px)]:p-3">
-            <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-[200px_1fr] md:gap-6 [@media(max-height:460px)]:gap-3 [@media(max-height:460px)]:md:grid-cols-[156px_1fr]">
-              {/* Live Protagonist Pixel Furry Card */}
-              <div className="flex flex-row items-center gap-3 rounded-xl border border-amber-300/30 bg-[#100a20] p-3 md:flex-col md:text-center [@media(max-height:460px)]:gap-2 [@media(max-height:460px)]:p-2">
-                <canvas
-                  ref={previewCanvasRef}
-                  data-webgl2-ignore="true"
-                  width={240}
-                  height={240}
-                  className="h-24 w-24 shrink-0 rounded-xl border-2 border-amber-400/50 bg-[#18102b] md:h-36 md:w-36 [@media(max-height:460px)]:h-24 [@media(max-height:460px)]:w-24"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-                <div className="min-w-0">
-                  <div className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-                    领衔主演
+          <div className="px-modal mx-auto my-auto w-full max-w-4xl">
+            <div className="p-4 sm:p-6 [@media(max-height:460px)]:p-3">
+              <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-[200px_1fr] md:gap-6 [@media(max-height:460px)]:gap-3 [@media(max-height:460px)]:md:grid-cols-[156px_1fr]">
+                {/* Live Protagonist Pixel Furry Card */}
+                <div className="px-card flex flex-row items-center gap-3 p-3 md:flex-col md:text-center [@media(max-height:460px)]:gap-2 [@media(max-height:460px)]:p-2">
+                  <canvas
+                    ref={previewCanvasRef}
+                    data-webgl2-ignore="true"
+                    width={240}
+                    height={240}
+                    className="h-24 w-24 shrink-0 rounded border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] md:h-36 md:w-36 [@media(max-height:460px)]:h-24 [@media(max-height:460px)]:w-24"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                  <div className="min-w-0">
+                    <div className="px-plate !py-0.5 !text-[10px]">
+                      领衔主演
+                    </div>
+                    <div className="mt-1 text-base font-extrabold text-[var(--px-badge-fg)] [@media(max-height:460px)]:text-sm">
+                      {book.protagonistName}
+                    </div>
+                    <div className="text-xs text-[var(--px-muted)] [@media(max-height:460px)]:text-[11px]">{book.protagonistSpeciesLabel}</div>
                   </div>
-                  <div className="mt-1 text-base font-extrabold text-amber-100 [@media(max-height:460px)]:text-sm">
-                    {book.protagonistName}
-                  </div>
-                  <div className="text-xs text-amber-200/75 [@media(max-height:460px)]:text-[11px]">{book.protagonistSpeciesLabel}</div>
                 </div>
-              </div>
 
-              {/* Book Info & Play Controls */}
-              <div className="flex flex-col gap-3 [@media(max-height:460px)]:gap-2">
-                <div>
-                  <div className="mb-1.5 flex flex-wrap items-center gap-1.5 sm:gap-2 [@media(max-height:460px)]:mb-1">
-                    <span
-                      className="rounded-md px-2 py-0.5 text-[11px] font-extrabold text-slate-950 [@media(max-height:460px)]:text-[10px]"
-                      style={{ backgroundColor: book.accentHex || '#fbbf24' }}
-                    >
-                      {book.emoji} 剧情演绎副本 · 全 {book.acts.length} 幕
-                    </span>
-                    <span className="rounded-md border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-200 [@media(max-height:460px)]:text-[10px]">
-                      首通奖励 🍯 +{book.clearRewardCoins}
-                    </span>
-                    <span className="rounded-md border border-purple-400/30 bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-200 [@media(max-height:460px)]:text-[10px]">
-                      {book.trophyEmoji} {book.trophyTitle}
-                    </span>
+                {/* Book Info & Play Controls */}
+                <div className="flex flex-col gap-3 [@media(max-height:460px)]:gap-2">
+                  <div>
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1.5 sm:gap-2 [@media(max-height:460px)]:mb-1">
+                      <span
+                        className="px-plate !py-0.5 !text-[10px]"
+                      >
+                        {book.emoji} 剧情演绎副本 · 全 {book.acts.length} 幕
+                      </span>
+                      <span className="px-plate !py-0.5 !text-[10px]">
+                        首通奖励 🍯 +{book.clearRewardCoins}
+                      </span>
+                      <span className="px-plate !py-0.5 !text-[10px]">
+                        {book.trophyEmoji} {book.trophyTitle}
+                      </span>
+                    </div>
+                    <h1 className="text-xl font-black tracking-wide text-[var(--px-fg)] sm:text-2xl [@media(max-height:460px)]:text-lg">
+                      《{book.title}》
+                    </h1>
+                    <p className="mt-0.5 text-xs font-medium text-[var(--px-muted)] sm:text-sm [@media(max-height:460px)]:text-xs">
+                      {book.subtitle}
+                    </p>
                   </div>
-                  <h1 className="text-xl font-black tracking-wide text-amber-50 sm:text-2xl [@media(max-height:460px)]:text-lg">
-                    《{book.title}》
-                  </h1>
-                  <p className="mt-0.5 text-xs font-medium text-amber-200/80 sm:text-sm [@media(max-height:460px)]:text-xs">
-                    {book.subtitle}
+
+                  <p className="px-card p-3 text-xs leading-relaxed sm:text-sm [@media(max-height:460px)]:line-clamp-3 [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-xs">
+                    {book.brief}
                   </p>
-                </div>
 
-                <p className="rounded-xl border border-white/10 bg-black/25 p-3 text-xs leading-relaxed text-slate-200 sm:text-sm [@media(max-height:460px)]:line-clamp-3 [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-xs">
-                  {book.brief}
-                </p>
-
-                {/* Action Buttons */}
-                <div className="flex flex-wrap items-center gap-2 pt-1 [@media(max-height:460px)]:pt-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setClimaxSolvedThisRun(false);
-                      climaxSolvedRef.current = false;
-                      startAct(0);
-                    }}
-                    className="flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-xs font-black text-slate-950 shadow-lg transition hover:brightness-110 active:scale-95 sm:text-sm [@media(max-height:460px)]:min-h-0 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5"
-                  >
-                    <Play className="h-4 w-4 fill-current" />
-                    从第 1 幕开演
-                  </button>
-
-                  {checkpointAct > 0 && (
+                  {/* Action Buttons */}
+                  <div className="flex flex-wrap items-center gap-2 pt-1 [@media(max-height:460px)]:pt-0">
                     <button
                       type="button"
                       onClick={() => {
-                        soundEngine.playDoorOpen();
-                        startAct(checkpointAct);
+                        setClimaxSolvedThisRun(false);
+                        climaxSolvedRef.current = false;
+                        startAct(0);
                       }}
-                      className="flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 border-emerald-400/70 bg-emerald-500/20 px-4 py-2 text-xs font-extrabold text-emerald-100 transition hover:bg-emerald-500/30 active:scale-95 sm:text-sm [@media(max-height:460px)]:min-h-0 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5"
+                      className="px-btn px-btn-accent !min-h-[38px] !px-4 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
                     >
-                      🔖 从第 {checkpointAct + 1} 幕继续
+                      <Play className="h-4 w-4 fill-current" />
+                      从第 1 幕开演
                     </button>
-                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setShowActDrawer(true);
-                    }}
-                    className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-100 hover:bg-amber-500/20 sm:text-sm [@media(max-height:460px)]:min-h-0 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5"
-                  >
-                    <BookOpen className="h-4 w-4" />
-                    选幕目录
-                  </button>
+                    {checkpointAct > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playDoorOpen();
+                          startAct(checkpointAct);
+                        }}
+                        className="px-btn !min-h-[38px] !px-4 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
+                      >
+                        🔖 从第 {checkpointAct + 1} 幕继续
+                      </button>
+                    )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setShowDeathGallery(true);
-                    }}
-                    className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-400/45 bg-rose-500/15 px-3.5 py-2 text-xs font-bold text-rose-100 hover:bg-rose-500/25 sm:text-sm [@media(max-height:460px)]:min-h-0 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5"
-                  >
-                    <Skull className="h-4 w-4 text-rose-300" />
-                    死亡图鉴 ({discoveredDeathIds.length}/{allDeaths.length})
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setShowActDrawer(true);
+                      }}
+                      className="px-btn !min-h-[38px] !px-3.5 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
+                    >
+                      <BookOpen className="h-4 w-4" />
+                      选幕目录
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setShowDeathGallery(true);
+                      }}
+                      className="px-btn !min-h-[38px] !px-3.5 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
+                    >
+                      <Skull className="h-4 w-4 text-rose-300" />
+                      死亡图鉴 ({discoveredDeathIds.length}/{allDeaths.length})
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1750,13 +1760,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   if (phase === 'ending') {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-amber-50 select-none">
+      <div
+        data-px-theme={pxTheme}
+        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-[var(--px-fg)] select-none"
+      >
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-30" />
 
-        <header className="safe-pl safe-pr flex h-11 shrink-0 items-center justify-between border-b border-amber-400/30 bg-[#160f2b] px-3 sm:px-5 [@media(max-height:460px)]:h-9">
+        <header className="px-stage-header safe-pl safe-pr flex h-11 shrink-0 items-center justify-between px-3 sm:px-5 [@media(max-height:460px)]:h-9">
           <div className="flex min-w-0 items-center gap-2">
-            <Trophy className="h-4 w-4 shrink-0 text-amber-300" />
-            <span className="truncate text-xs font-bold text-amber-100 sm:text-sm">
+            <Trophy className="h-4 w-4 shrink-0 text-[var(--px-accent)]" />
+            <span className="truncate text-xs font-black sm:text-sm">
               《{book.title}》· 真结局达成
             </span>
           </div>
@@ -1764,82 +1777,88 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-amber-100 hover:bg-white/15 [@media(max-height:460px)]:py-0.5"
+              className="px-btn px-btn-icon"
+              title={muted ? '开启配乐' : '静音'}
+              aria-label={muted ? '开启声音' : '静音'}
             >
-              {muted ? '🔇' : '🎵'}
+              {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
             <button
               type="button"
               onClick={onExit}
-              className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-100 hover:bg-amber-500/25 [@media(max-height:460px)]:py-0.5"
+              className="px-btn"
             >
-              返回地标
+              返回
             </button>
           </div>
         </header>
 
         <main className="safe-pb relative z-10 flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-5 [@media(max-height:460px)]:p-2">
-          <div className="mx-auto my-auto w-full max-w-2xl rounded-2xl border-2 border-amber-400/60 bg-gradient-to-b from-[#21153b] to-[#130c24] p-4 shadow-2xl sm:p-6 [@media(max-height:460px)]:p-3">
-            <div className="text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/60 bg-amber-500/20 px-3.5 py-1 text-xs font-black text-amber-200">
-                <Award className="h-4 w-4" />
-                {book.trophyEmoji} 解锁荣誉匾额：{book.trophyTitle}
+          <div className="px-modal mx-auto my-auto w-full max-w-2xl">
+            <div className="px-modal-head justify-center">
+              <div className="inline-flex items-center gap-2 text-xs font-black">
+                <Award className="h-4 w-4 text-[var(--px-accent)]" />
+                <span>{book.trophyEmoji} 解锁荣誉匾额：{book.trophyTitle}</span>
               </div>
-              <h2 className="mt-2.5 text-xl font-black text-amber-50 sm:text-2xl">
-                {book.endingTitle}
-              </h2>
-              <p className="mt-1 text-xs font-semibold text-amber-200/85 sm:text-sm">
-                {book.endingSubtitle}
-              </p>
-
-              {firstClearBonus && book.clearRewardCoins > 0 && (
-                <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/20 px-3 py-1 text-xs font-extrabold text-emerald-200">
-                  🎉 首通大礼：已发放 🍯 +{book.clearRewardCoins} 蜜罐币！
-                </div>
-              )}
             </div>
+            <div className="p-4 sm:p-6 [@media(max-height:460px)]:p-3">
+              <div className="text-center">
+                <h2 className="text-xl font-black text-[var(--px-badge-fg)] sm:text-2xl">
+                  {book.endingTitle}
+                </h2>
+                <p className="mt-1 text-xs font-semibold text-[var(--px-muted)] sm:text-sm">
+                  {book.endingSubtitle}
+                </p>
 
-            <div className="mt-4 space-y-2.5 rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs leading-relaxed text-slate-100 sm:text-sm">
-              {book.endingParagraphs.map((para, i) => (
-                <p key={i}>{para}</p>
-              ))}
-            </div>
+                {firstClearBonus && book.clearRewardCoins > 0 && (
+                  <div className="px-plate mt-2.5 !py-1 !text-xs !text-emerald-300">
+                    🎉 首通大礼：已发放 🍯 +{book.clearRewardCoins} 蜜罐币！
+                  </div>
+                )}
+              </div>
 
-            <div className="mt-3 rounded-xl border border-fuchsia-400/40 bg-fuchsia-950/40 px-3.5 py-2.5 text-xs text-fuchsia-100">
-              <span className="font-extrabold text-fuchsia-300">🤖 副本系统终幕吐槽：</span>
-              {book.endingSystemRoast}
-            </div>
+              <div className="px-card mt-4 space-y-2.5 p-3.5 text-xs leading-relaxed sm:text-sm">
+                {book.endingParagraphs.map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
+              </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setShowDeathGallery(true);
-                }}
-                className="flex items-center gap-1.5 rounded-xl border border-rose-400/50 bg-rose-500/20 px-4 py-2 text-xs font-bold text-rose-100 hover:bg-rose-500/30 sm:text-sm"
-              >
-                <Skull className="h-4 w-4" />
-                查看死亡图鉴 ({discoveredDeathIds.length}/{allDeaths.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setPhase('lobby');
-                }}
-                className="flex items-center gap-1.5 rounded-xl border border-amber-400/45 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-100 hover:bg-amber-500/25 sm:text-sm"
-              >
-                <RotateCcw className="h-4 w-4" />
-                返回剧场目录
-              </button>
-              <button
-                type="button"
-                onClick={onExit}
-                className="rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2 text-xs font-black text-slate-950 hover:brightness-110 sm:text-sm"
-              >
-                返回小镇地标
-              </button>
+              <div className="px-card mt-3 px-3.5 py-2.5 text-xs">
+                <span className="font-extrabold text-[var(--px-accent)]">🤖 副本系统终幕吐槽：</span>
+                {book.endingSystemRoast}
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setShowDeathGallery(true);
+                  }}
+                  className="px-btn !min-h-[36px] !px-4 !py-2 !text-xs sm:!text-sm"
+                >
+                  <Skull className="h-4 w-4 text-rose-300" />
+                  死亡图鉴 ({discoveredDeathIds.length}/{allDeaths.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setPhase('lobby');
+                  }}
+                  className="px-btn !min-h-[36px] !px-4 !py-2 !text-xs sm:!text-sm"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  剧场目录
+                </button>
+                <button
+                  type="button"
+                  onClick={onExit}
+                  className="px-btn px-btn-accent !min-h-[36px] !px-5 !py-2 !text-xs sm:!text-sm"
+                >
+                  返回地标
+                </button>
+              </div>
             </div>
           </div>
         </main>
@@ -1869,17 +1888,20 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       : '🎬 剧情演出中';
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0a0714] text-amber-50 select-none">
+    <div
+      data-px-theme={pxTheme}
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0a0714] text-[var(--px-fg)] select-none"
+    >
       {/* Top Slim HUD Bar (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
-      <header className="safe-pl safe-pr flex h-10 shrink-0 items-center justify-between gap-2 border-b border-amber-400/25 bg-[#150e28]/95 px-2.5 sm:h-11 sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header className="px-stage-header safe-pl safe-pr flex h-10 shrink-0 items-center justify-between gap-2 px-2.5 sm:h-11 sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <span className="shrink-0 rounded-md border border-amber-400/40 bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-200 sm:px-2 [@media(max-height:460px)]:text-[10px]">
+          <span className="px-plate shrink-0">
             第 {actIndex + 1}/{book.acts.length} 幕
           </span>
-          <span className="truncate text-xs font-bold text-amber-50 sm:text-sm [@media(max-height:460px)]:text-xs">
+          <span className="truncate text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs">
             {currentAct?.title}
           </span>
-          <span className="hidden truncate rounded-full border border-sky-400/35 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200 md:inline-block [@media(max-height:460px)]:text-[10px]">
+          <span className="px-plate hidden truncate !text-[10px] md:inline-flex">
             {statusText}
           </span>
         </div>
@@ -1892,11 +1914,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 horrorAudio.playLeverPull();
                 setActiveMinigame(climaxSpec.gameId);
               }}
-              className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-extrabold transition sm:text-xs [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] ${
-                climaxSolvedThisRun
-                  ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30'
-                  : 'border-fuchsia-300/75 bg-fuchsia-500/25 text-fuchsia-100 hover:bg-fuchsia-500/35'
-              }`}
+              className={`px-btn ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
               title={`触发高潮实感机关：${climaxSpec.propLabel}`}
             >
               <span>{climaxSpec.propEmoji}</span>
@@ -1912,15 +1930,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               horrorAudio.playButtonPress();
               setShowHints((v) => !v);
             }}
-            className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition sm:text-xs [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] ${
-              showHints
-                ? 'border-amber-300 bg-amber-400/25 text-amber-100'
-                : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
-            }`}
+            data-active={showHints}
+            className="px-btn"
             title={showHints ? '隐藏场景互动提示框' : '显示场景互动提示框'}
           >
             <span>🔍</span>
-            <span className="hidden sm:inline">提示框</span>
+            <span className="hidden sm:inline">线索</span>
           </button>
 
           <button
@@ -1929,12 +1944,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               horrorAudio.playButtonPress();
               setShowDeathGallery(true);
             }}
-            className="flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/15 px-2 py-1 text-[11px] font-bold text-rose-100 hover:bg-rose-500/25 sm:text-xs [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]"
+            className="px-btn"
             title="死亡图鉴"
           >
             <span>💀</span>
             <span className="hidden sm:inline">图鉴</span>
-            <span className="text-rose-200">
+            <span className="opacity-85">
               {discoveredDeathIds.length}/{allDeaths.length}
             </span>
           </button>
@@ -1942,20 +1957,21 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
-            className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-xs text-amber-100 hover:bg-white/15 [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5"
+            className="px-btn px-btn-icon"
             title={muted ? '开启音乐' : '静音'}
+            aria-label={muted ? '开启声音' : '静音'}
           >
-            {muted ? '🔇' : '🎵'}
+            {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
           </button>
 
           {onOpenMap && (
             <button
               type="button"
               onClick={onOpenMap}
-              className="flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2 py-1 text-[11px] font-bold text-sky-100 hover:bg-sky-500/25 sm:text-xs [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]"
+              className="px-btn"
               title="小镇地图"
             >
-              <span>🗺️</span>
+              <MapIcon className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">地图</span>
             </button>
           )}
@@ -1966,7 +1982,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               soundEngine.playClick();
               setPhase('lobby');
             }}
-            className="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-500/25 sm:px-2.5 sm:text-xs [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]"
+            className="px-btn"
           >
             目录
           </button>
@@ -1978,7 +1994,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               onExit();
             }}
             title="退出副本并返回当前地标场景"
-            className="inline-flex items-center gap-1 rounded-lg border border-rose-400/55 bg-rose-950/75 px-2 py-1 text-[11px] font-black text-rose-100 hover:bg-rose-900/85 sm:px-2.5 sm:text-xs [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]"
+            className="px-btn"
           >
             <X className="h-3.5 w-3.5" />
             <span>返回</span>
@@ -1988,15 +2004,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
       {/* Slim Dedicated System Roast / Walk Hint Strip ABOVE the 16:9 Stage (Desktop; hidden on mobile/compact fullscreen) */}
       {phase === 'playing' && (currentBeat?.systemNote || (actStep === 'walk' && currentAct?.walkObjective)) && (
-        <div className="shrink-0 border-b border-fuchsia-500/25 bg-gradient-to-r from-[#170c2b] via-[#1f1038] to-[#170c2b] px-3 py-1 sm:py-1.5 max-md:hidden [@media(max-height:540px)]:hidden">
+        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1 sm:py-1.5 max-md:hidden [@media(max-height:540px)]:hidden">
           {currentBeat?.systemNote ? (
-            <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-fuchsia-100 sm:text-xs [@media(max-height:460px)]:text-[10px]">
+            <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-[var(--px-badge-fg)] sm:text-xs [@media(max-height:460px)]:text-[10px]">
               <span className="shrink-0 text-sm [@media(max-height:460px)]:text-xs">🤖</span>
               <span className="line-clamp-2 leading-snug sm:line-clamp-1">{currentBeat.systemNote}</span>
             </div>
           ) : (
-            <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-amber-100 sm:text-xs [@media(max-height:460px)]:text-[10px]">
-              <Compass className="h-3.5 w-3.5 shrink-0 text-amber-300 [@media(max-height:460px)]:h-3 [@media(max-height:460px)]:w-3" />
+            <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-[var(--px-badge-fg)] sm:text-xs [@media(max-height:460px)]:text-[10px]">
+              <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)] [@media(max-height:460px)]:h-3 [@media(max-height:460px)]:w-3" />
               <span className="line-clamp-1 leading-snug">{currentAct?.walkObjective?.hint}</span>
             </div>
           )}
@@ -2214,7 +2230,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('up')}
-                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
+                className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
                 aria-label="向上移动"
               >
                 ▲
@@ -2223,7 +2239,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('left')}
-                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
+                className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
                 aria-label="向左移动"
               >
                 ◀
@@ -2231,7 +2247,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('down')}
-                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
+                className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
                 aria-label="向下移动"
               >
                 ▼
@@ -2239,7 +2255,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 {...bindHoldKey('right')}
-                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-lg border border-amber-300/45 bg-[#140d24]/85 text-sm font-bold text-amber-100 shadow-md active:bg-amber-400/35 sm:h-9 sm:w-9 sm:text-xs [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
+                className="px-btn px-btn-icon pointer-events-auto !h-9 !w-9 [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7"
                 aria-label="向右移动"
               >
                 ▶
@@ -2251,10 +2267,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               <button
                 type="button"
                 onClick={handleWalkInteract}
-                className={`flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 px-3.5 py-2 text-xs font-black shadow-lg transition active:scale-95 sm:min-h-0 sm:text-sm [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-xs ${
-                  walkNear
-                    ? 'border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950'
-                    : 'border-amber-300/80 bg-[#1a1030]/92 text-amber-100 hover:bg-amber-500/25'
+                className={`px-btn !min-h-[38px] !px-3.5 !py-2 !text-xs sm:!min-h-0 sm:!text-sm [@media(max-height:460px)]:!px-2.5 [@media(max-height:460px)]:!py-1.5 [@media(max-height:460px)]:!text-xs ${
+                  walkNear ? 'px-btn-accent' : ''
                 }`}
               >
                 <Sparkles className="h-4 w-4 shrink-0" />
@@ -2266,14 +2280,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
         {/* Dramatic Choice Overlay (uses full <main> viewport so 390x844 portrait & 844x390 landscape both display all options comfortably!) */}
         {phase === 'playing' && actStep === 'choice' && currentAct && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 p-2.5 sm:p-4 [@media(max-height:460px)]:p-1.5">
-            <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-2xl border-2 border-amber-300/75 bg-[#140c28]/96 p-3 shadow-2xl sm:p-4 [@media(max-height:460px)]:p-2.5">
-              <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-amber-400/25 pb-2 [@media(max-height:460px)]:mb-1.5 [@media(max-height:460px)]:pb-1.5">
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-2.5 sm:p-4 [@media(max-height:460px)]:p-1.5">
+            <div className="px-modal max-h-full w-full max-w-xl">
+              <div className="px-modal-head">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="shrink-0 rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950 sm:text-xs">
+                  <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
                     抉择时刻
                   </span>
-                  <h3 className="text-xs font-extrabold text-amber-100 sm:text-sm [@media(max-height:460px)]:text-xs">
+                  <h3 className="text-xs font-black sm:text-sm [@media(max-height:460px)]:text-xs">
                     {currentAct.choicePrompt}
                   </h3>
                 </div>
@@ -2284,28 +2298,28 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       horrorAudio.playLeverPull();
                       setActiveMinigame(climaxSpec.gameId);
                     }}
-                    className="shrink-0 rounded-lg border border-fuchsia-300/60 bg-fuchsia-500/20 px-2 py-1 text-[10px] font-bold text-fuchsia-100 hover:bg-fuchsia-500/35 sm:text-xs"
+                    className={`px-btn shrink-0 ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
                   >
                     {climaxSpec.propEmoji} {climaxSolvedThisRun ? '重玩机关' : `${climaxSpec.shortBtnLabel} +25🍯`}
                   </button>
                 )}
               </div>
 
-              <div className="space-y-2 [@media(max-height:460px)]:space-y-1.5">
+              <div className="flex-1 space-y-2 overflow-y-auto p-3 sm:p-4 [@media(max-height:460px)]:space-y-1.5 [@media(max-height:460px)]:p-2.5">
                 {currentAct.options.map((opt, idx) => (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => handleSelectOption(opt)}
-                    className="group flex min-h-[42px] w-full items-start gap-2.5 rounded-xl border border-amber-300/35 bg-[#20143c]/90 px-3 py-2 text-left transition hover:border-amber-300 hover:bg-amber-500/20 active:scale-[0.99] sm:min-h-0 sm:px-3.5 sm:py-2.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
+                    className="px-card group flex min-h-[42px] w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition hover:brightness-110 active:scale-[0.99] sm:min-h-0 sm:px-3.5 sm:py-2.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
                   >
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-amber-300/60 bg-amber-400/20 text-[11px] font-black text-amber-200 group-hover:bg-amber-300 group-hover:text-slate-950">
+                    <span className="px-plate mt-0.5 flex !h-5 !w-5 shrink-0 items-center justify-center !p-0 !text-[11px]">
                       {idx + 1}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-amber-50 sm:text-sm [@media(max-height:460px)]:text-xs">{opt.text}</div>
+                      <div className="text-xs font-black text-[var(--px-fg)] sm:text-sm [@media(max-height:460px)]:text-xs">{opt.text}</div>
                       {opt.sublabel && (
-                        <div className="mt-0.5 text-[11px] text-amber-200/75 [@media(max-height:460px)]:text-[10px]">{opt.sublabel}</div>
+                        <div className="mt-0.5 text-[11px] text-[var(--px-muted)] [@media(max-height:460px)]:text-[10px]">{opt.sublabel}</div>
                       )}
                     </div>
                   </button>
@@ -2318,8 +2332,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         {/* Death Card Overlay (Reveals smoothly after 1.15s pixel gag, with [R] instant rewind!) */}
         {phase === 'death_gag' && activeDeath && deathCardReady && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 p-2.5 sm:p-4 [@media(max-height:460px)]:p-1.5">
-            <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border-2 border-rose-400/80 bg-[#180c24]/96 p-3.5 shadow-2xl sm:p-5 [@media(max-height:460px)]:p-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="px-modal max-h-full w-full max-w-lg">
+              <div className="px-modal-head flex-wrap">
                 <div className="flex items-center gap-2">
                   <span className="text-xl [@media(max-height:460px)]:text-base">{GAG_EMOJI[activeDeath.gag]}</span>
                   <h3 className="text-base font-black text-rose-200 sm:text-lg [@media(max-height:460px)]:text-sm">
@@ -2327,41 +2341,43 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   </h3>
                 </div>
                 {activeDeath.isNew && (
-                  <span className="rounded-full border border-amber-300/70 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-black text-amber-200">
+                  <span className="px-plate !py-0.5 !text-[10px]">
                     NEW! 已收录至死亡图鉴
                   </span>
                 )}
               </div>
 
-              <p className="mt-2 rounded-xl border border-white/10 bg-black/35 p-2.5 text-xs leading-relaxed text-slate-100 sm:p-3 sm:text-sm [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-xs">
-                {activeDeath.desc}
-              </p>
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 [@media(max-height:460px)]:p-2.5">
+                <p className="px-card p-2.5 text-xs leading-relaxed sm:p-3 sm:text-sm [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-xs">
+                  {activeDeath.desc}
+                </p>
 
-              <div className="mt-2.5 rounded-xl border border-fuchsia-400/45 bg-fuchsia-950/50 px-3 py-2 text-xs text-fuchsia-100 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-[11px]">
-                <span className="font-extrabold text-fuchsia-300">🤖 副本系统毒舌评语：</span>
-                {activeDeath.comment}
-              </div>
+                <div className="px-card mt-2.5 px-3 py-2 text-xs [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-[11px]">
+                  <span className="font-extrabold text-[var(--px-accent)]">🤖 副本系统毒舌评语：</span>
+                  {activeDeath.comment}
+                </div>
 
-              <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2 [@media(max-height:460px)]:mt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setShowDeathGallery(true);
-                  }}
-                  className="min-h-[38px] rounded-xl border border-rose-400/45 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-100 hover:bg-rose-500/25 sm:min-h-0 [@media(max-height:460px)]:min-h-0 [@media(max-height:460px)]:py-1"
-                >
-                  💀 查看图鉴 ({discoveredDeathIds.length}/{allDeaths.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRewindChoice}
-                  className="flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-1.5 text-xs font-black text-slate-950 shadow-lg hover:brightness-110 active:scale-95 sm:min-h-0 sm:text-sm [@media(max-height:460px)]:min-h-0 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>⏪ 时光倒流 · 重选本幕</span>
-                  <span className="hidden text-[10px] font-extrabold opacity-75 sm:inline">[R]</span>
-                </button>
+                <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2 [@media(max-height:460px)]:mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setShowDeathGallery(true);
+                    }}
+                    className="px-btn !min-h-[34px]"
+                  >
+                    💀 查看图鉴 ({discoveredDeathIds.length}/{allDeaths.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRewindChoice}
+                    className="px-btn px-btn-accent !min-h-[34px] !px-4"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>⏪ 时光倒流 · 重选本幕</span>
+                    <span className="hidden text-[10px] font-extrabold opacity-75 sm:inline">[R]</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -2378,15 +2394,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               soundEngine.playClick();
               onExit();
             }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-400/65 bg-[#150e28]/90 px-2.5 py-1 text-[11px] font-black text-rose-100 shadow-lg backdrop-blur-xs active:scale-95"
+            className="px-float-pill inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
           >
             <span>← 返回</span>
           </button>
-          <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full border border-amber-400/50 bg-[#150e28]/88 px-2.5 py-1 text-[10px] font-black text-amber-100 shadow-lg backdrop-blur-xs">
-            <span className="shrink-0 text-amber-300">
+          <span className="px-plate min-w-0 truncate !py-1 !text-[10px]">
+            <span className="shrink-0">
               第{actIndex + 1}/{book.acts.length}幕
             </span>
-            <span className="truncate text-amber-50/90">· {currentAct?.title}</span>
+            <span className="truncate opacity-85">· {currentAct?.title}</span>
           </span>
         </div>
 
@@ -2394,11 +2410,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className="fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border border-amber-300/75 bg-[#150e28]/92 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:scale-95"
+          className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
           aria-expanded={mobileMenuOpen}
           aria-label="更多菜单"
         >
-          <span>{mobileMenuOpen ? '✕ 关闭' : '≡ 更多'}</span>
+          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
         </button>
 
         {/* Scrollable Dropdown Menu + Backdrop */}
@@ -2408,22 +2424,22 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto rounded-xl border-2 border-amber-400/55 bg-[#150e28]/96 p-2.5 text-xs text-amber-50 shadow-2xl">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto p-2.5 text-xs">
               {/* Current Act Status & System Note / Walk Hint */}
-              <div className="mb-2 rounded-lg border border-amber-400/30 bg-amber-950/35 px-2.5 py-1.5 text-[11px] leading-snug text-amber-100">
+              <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span className="font-black text-amber-300">
+                  <span className="font-black text-[var(--px-badge-fg)]">
                     第 {actIndex + 1}/{book.acts.length} 幕 · {currentAct?.title}
                   </span>
-                  <span className="shrink-0 rounded bg-sky-950/85 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                  <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
                     {statusText}
                   </span>
                 </div>
                 {currentBeat?.systemNote && (
-                  <p className="mt-1 text-[10px] text-fuchsia-200">🤖 {currentBeat.systemNote}</p>
+                  <p className="mt-1 text-[10px] text-[var(--px-accent)]">🤖 {currentBeat.systemNote}</p>
                 )}
                 {!currentBeat?.systemNote && actStep === 'walk' && currentAct?.walkObjective?.hint && (
-                  <p className="mt-1 text-[10px] text-amber-100/90">
+                  <p className="mt-1 text-[10px] text-[var(--px-fg)]">
                     🧭 {currentAct.walkObjective.hint}
                   </p>
                 )}
@@ -2432,7 +2448,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               {/* Act Quick-Jump Switcher */}
               <div className="mb-2.5">
                 <div className="mb-1 flex items-center justify-between">
-                  <span className="text-[10px] font-black tracking-wide text-amber-300/90">
+                  <span className="text-[10px] font-black tracking-wide text-[var(--px-muted)]">
                     📖 选幕跳转
                   </span>
                   <button
@@ -2442,7 +2458,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       setMobileMenuOpen(false);
                       setShowActDrawer(true);
                     }}
-                    className="text-[10px] font-bold text-sky-300 underline"
+                    className="text-[10px] font-bold text-[var(--px-accent)] underline"
                   >
                     完整章节目录 →
                   </button>
@@ -2461,12 +2477,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                           setMobileMenuOpen(false);
                           startAct(idx);
                         }}
-                        className={`rounded-lg border px-1.5 py-1 text-center text-[10px] font-black transition ${
-                          active
-                            ? 'border-amber-300 bg-amber-500/30 text-amber-100'
-                            : unlocked
-                              ? 'border-amber-400/35 bg-amber-950/35 text-amber-200'
-                              : 'border-slate-800 bg-slate-900/60 text-slate-500'
+                        data-active={active}
+                        className={`px-btn !min-h-[24px] !px-1.5 !text-[10px] ${
+                          active ? 'px-btn-accent' : unlocked ? '' : 'opacity-50'
                         }`}
                       >
                         {unlocked ? `第 ${idx + 1} 幕` : `🔒 ${idx + 1}`}
@@ -2478,7 +2491,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
               {/* Climax Minigame & Display Toggles */}
               <div className="mb-2.5">
-                <div className="mb-1 text-[10px] font-black tracking-wide text-amber-300/90">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
                   ⚙️ 剧场辅助与显示
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -2490,11 +2503,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         setMobileMenuOpen(false);
                         setActiveMinigame(climaxSpec.gameId);
                       }}
-                      className={`col-span-2 rounded-lg border px-2 py-1.5 text-left text-[11px] font-black ${
-                        climaxSolvedThisRun
-                          ? 'border-emerald-400/60 bg-emerald-950/65 text-emerald-100'
-                          : 'border-fuchsia-300/75 bg-fuchsia-950/70 text-fuchsia-100'
-                      }`}
+                      className={`px-btn col-span-2 !justify-start ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
                     >
                       {climaxSpec.propEmoji}{' '}
                       {climaxSolvedThisRun
@@ -2509,13 +2518,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       horrorAudio.playButtonPress();
                       setShowHints((v) => !v);
                     }}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showHints
-                        ? 'border-amber-300 bg-amber-400/25 text-amber-100'
-                        : 'border-white/15 bg-white/5 text-slate-200'
-                    }`}
+                    data-active={showHints}
+                    className="px-btn !justify-start"
                   >
-                    🔍 提示框：{showHints ? '开' : '关'}
+                    🔍 线索框：{showHints ? '开' : '关'}
                   </button>
 
                   <button
@@ -2524,7 +2530,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       soundEngine.playClick();
                       setDialogueMode((m) => (m === 'bubble' ? 'footer' : 'bubble'));
                     }}
-                    className="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn !justify-start"
                   >
                     {dialogueMode === 'bubble' ? '💬 气泡模式' : '📜 字幕模式'}
                   </button>
@@ -2532,7 +2538,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
-                    className="col-span-2 rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn col-span-2 !justify-start"
                   >
                     {muted ? '🔇 背景配乐：已静音（点击开启）' : '🎵 背景配乐：开启中（点击静音）'}
                   </button>
@@ -2540,7 +2546,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               </div>
 
               {/* Death Gallery, Map, Lobby & Exit */}
-              <div className="space-y-1.5 border-t border-amber-400/20 pt-2">
+              <div className="space-y-1.5 border-t-2 border-[var(--px-ink)] pt-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -2548,10 +2554,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     setMobileMenuOpen(false);
                     setShowDeathGallery(true);
                   }}
-                  className="flex w-full items-center justify-between rounded-lg border border-rose-400/45 bg-rose-950/60 px-2.5 py-1.5 text-[11px] font-black text-rose-100"
+                  className="px-btn w-full !justify-between"
                 >
                   <span>💀 死亡图鉴</span>
-                  <span className="text-[10px] text-rose-200">
+                  <span className="text-[10px] opacity-85">
                     {discoveredDeathIds.length}/{allDeaths.length}
                   </span>
                 </button>
@@ -2564,7 +2570,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         setMobileMenuOpen(false);
                         onOpenMap();
                       }}
-                      className="rounded-lg border border-sky-400/40 bg-sky-950/50 px-2 py-1.5 text-[11px] font-bold text-sky-100"
+                      className="px-btn"
                     >
                       🗺️ 地图
                     </button>
@@ -2576,7 +2582,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       setMobileMenuOpen(false);
                       setPhase('lobby');
                     }}
-                    className="rounded-lg border border-amber-400/40 bg-amber-950/45 px-2 py-1.5 text-[11px] font-bold text-amber-100"
+                    className="px-btn"
                   >
                     📑 目录
                   </button>
@@ -2587,7 +2593,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       setMobileMenuOpen(false);
                       onExit();
                     }}
-                    className="rounded-lg border border-rose-400/60 bg-rose-950/80 px-2 py-1.5 text-[11px] font-black text-rose-100"
+                    className="px-btn !text-rose-200"
                   >
                     ← 退出
                   </button>
@@ -2605,7 +2611,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               e.stopPropagation();
               advanceBeat();
             }}
-            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/85 bg-amber-400/95 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+            className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1 active:scale-95"
           >
             <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
           </button>
@@ -2616,14 +2622,14 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       {phase === 'playing' && currentBeat && dialogueMode === 'bubble' && (
         <section
           onClick={advanceBeat}
-          className="safe-pb safe-pl safe-pr flex h-9 shrink-0 cursor-pointer items-center justify-between gap-2 border-t border-amber-400/35 bg-[#140d26]/95 px-2.5 shadow-lg transition hover:border-amber-300/60 sm:h-10 sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden"
+          className="px-stage-header safe-pb safe-pl safe-pr flex h-9 shrink-0 cursor-pointer items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 sm:h-10 sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden"
         >
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <span className="inline-flex min-w-0 items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-extrabold text-amber-200 [@media(max-height:460px)]:text-[10px]">
+            <span className="px-plate min-w-0">
               <span className="shrink-0">{currentBeat.speakerEmoji}</span>
               <span className="truncate">{currentBeat.speakerName}</span>
             </span>
-            <span className="shrink-0 text-[10px] font-bold text-slate-300 sm:text-xs">
+            <span className="shrink-0 text-[10px] font-bold text-[var(--px-muted)] sm:text-xs">
               第 {beatIndex + 1}/{activeBeats.length} 句
             </span>
           </div>
@@ -2637,7 +2643,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 setDialogueMode('footer');
               }}
               title="切换为经典底栏对话模式"
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[10px] font-bold text-slate-200 hover:bg-white/15 sm:text-[11px] [@media(max-height:460px)]:py-0.5"
+              className="px-btn"
             >
               <span>💬</span>
               <span className="hidden sm:inline">气泡模式</span>
@@ -2650,10 +2656,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 e.stopPropagation();
                 advanceBeat();
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-300/60 bg-amber-400/20 px-2.5 py-1 text-[11px] font-extrabold text-amber-100 hover:bg-amber-400/30 sm:text-xs [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]"
+              className="px-btn px-btn-accent"
             >
               <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
-              <span className="hidden text-[10px] text-amber-200/75 sm:inline">[Space]</span>
+              <span className="hidden text-[10px] opacity-75 sm:inline">[Space]</span>
             </button>
           </div>
         </section>
@@ -2662,16 +2668,16 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       {phase === 'playing' && currentBeat && dialogueMode === 'footer' && (
         <section
           onClick={advanceBeat}
-          className="safe-pb shrink-0 cursor-pointer border-t-2 border-amber-300/65 bg-gradient-to-b from-[#170f2e] to-[#100920] px-3 py-2 shadow-2xl transition hover:border-amber-200 sm:px-5 sm:py-2.5 max-md:hidden [@media(max-height:540px)]:hidden"
+          className="px-stage-header safe-pb shrink-0 cursor-pointer border-t-[3px] border-b-0 border-[var(--px-ink)] px-3 py-2 sm:px-5 sm:py-2.5 max-md:hidden [@media(max-height:540px)]:hidden"
         >
           <div className="mx-auto max-w-4xl">
             <div className="mb-1 flex items-center justify-between gap-2 [@media(max-height:460px)]:mb-0.5">
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/15 px-2.5 py-0.5 text-xs font-extrabold text-amber-200 sm:text-sm [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[11px]">
+              <div className="px-plate">
                 <span>{currentBeat.speakerEmoji}</span>
                 <span>{currentBeat.speakerName}</span>
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="text-[10px] font-bold text-slate-400 sm:text-xs">
+                <span className="text-[10px] font-bold text-[var(--px-muted)] sm:text-xs">
                   第 {beatIndex + 1}/{activeBeats.length} 句
                 </span>
                 <button
@@ -2682,7 +2688,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     setDialogueMode('bubble');
                   }}
                   title="切换为角色悬浮气泡模式"
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-white/15 sm:text-[11px] [@media(max-height:460px)]:py-0"
+                  className="px-btn"
                 >
                   <span>📜</span>
                   <span className="hidden sm:inline">底栏模式</span>
@@ -2694,18 +2700,18 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     e.stopPropagation();
                     advanceBeat();
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300/50 bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-100 hover:bg-amber-400/30 sm:text-xs [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[10px]"
+                  className="px-btn px-btn-accent"
                 >
                   <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
-                  <span className="hidden text-[10px] text-amber-200/75 sm:inline">[Space]</span>
+                  <span className="hidden text-[10px] opacity-75 sm:inline">[Space]</span>
                 </button>
               </div>
             </div>
 
-            <div className="max-h-[6rem] min-h-[2.4rem] overflow-y-auto text-xs leading-relaxed text-amber-50 sm:min-h-[2.8rem] sm:text-sm">
+            <div className="max-h-[6rem] min-h-[2.4rem] overflow-y-auto text-xs leading-relaxed text-[var(--px-head-fg)] sm:min-h-[2.8rem] sm:text-sm">
               {fullBeatText.slice(0, typedChars)}
               {!isTypewriterDone && (
-                <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-amber-300 align-middle" />
+                <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[var(--px-accent)] align-middle" />
               )}
             </div>
           </div>

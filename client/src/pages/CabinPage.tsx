@@ -81,9 +81,6 @@ const FurryArcadeHubModal = lazy(() =>
 const PixelArcadeHall = lazy(() =>
   import('../components/PixelArcadeHall').then((m) => ({ default: m.PixelArcadeHall })),
 );
-const PixelIsland3DModal = lazy(() =>
-  import('../components/PixelIsland3DModal').then((m) => ({ default: m.PixelIsland3DModal })),
-);
 const GachaViewer3DModal = lazy(() =>
   import('../components/GachaViewer3DModal').then((m) => ({ default: m.GachaViewer3DModal })),
 );
@@ -285,7 +282,6 @@ export function CabinPage() {
   const [studioTab, setStudioTab] = useState<'character' | 'pet'>('character');
   const [decoratorOpen, setDecoratorOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
-  const [island3DOpen, setIsland3DOpen] = useState(false);
   const [arcadeOpen, setArcadeOpen] = useState(false);
   const [arcadeInitialGame, setArcadeInitialGame] = useState<string | null>(null);
   const [trophyOpen, setTrophyOpen] = useState(false);
@@ -363,7 +359,6 @@ export function CabinPage() {
       case 'pomodoro': setPomodoroOpen(true); break;
       case 'csquiz': setCsQuizOpen(true); break;
       case '3dview': open3DViewer('avatar'); break;
-      case '3disland': setIsland3DOpen(true); break;
       case 'studio': openStudio('character'); break;
       case 'decorator': setDecoratorOpen(true); break;
       case 'map': setMapOpen(true); break;
@@ -387,7 +382,6 @@ export function CabinPage() {
       case 'jukebox': setJukeboxOpen(true); break;
       case 'guestbook': setGuestbookOpen(true); break;
       case '3dview': open3DViewer('avatar'); break;
-      case '3disland': setIsland3DOpen(true); break;
     }
   };
   const [photoModal, setPhotoModal] = useState<{ open: boolean; dataUrl: string | null; zoneLabel: string }>({
@@ -986,30 +980,8 @@ export function CabinPage() {
           setMapOpen(false);
           openArcadeHub();
         }}
-        onOpen3DIsland={() => {
-          setMapOpen(false);
-          setIsland3DOpen(true);
-        }}
         onClose={() => setMapOpen(false)}
       />
-
-      {island3DOpen && (
-        <ErrorBoundary
-          label="3D 浮空岛"
-          overlay
-          resetKey={island3DOpen}
-          onReset={() => setIsland3DOpen(false)}
-        >
-          <Suspense fallback={<LazyModalFallback label="加载 3D 星穹浮岛中..." />}>
-            <PixelIsland3DModal
-              open={island3DOpen}
-              currentZone={zone}
-              onSelectZone={navigateToZone}
-              onClose={() => setIsland3DOpen(false)}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      )}
 
       {arcadeOpen && (
         <ErrorBoundary

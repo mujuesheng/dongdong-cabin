@@ -12588,6 +12588,7 @@ export function HollowDungeonGame({
 
   return (
     <div
+      data-px-theme="dungeon"
       className="game-no-select relative h-full w-full overflow-hidden bg-[#070a14] select-none"
       onContextMenu={(e) => e.preventDefault()}
       onWheel={(e) => {
@@ -12679,11 +12680,11 @@ export function HollowDungeonGame({
 
       {/* ========== COMPACT TOP-LEFT HUD ========== */}
       {selectedClass && activeClassDef && (
-        <div className="fixed top-2.5 left-2.5 z-20 flex flex-col gap-1 [@media(max-height:480px)]:top-1.5 [@media(max-height:480px)]:left-1.5">
-          <div className="flex items-center gap-2 rounded-xl border border-slate-500/60 bg-slate-950/70 px-2.5 py-1.5 text-slate-100 shadow-lg backdrop-blur-xs">
+        <div className="fixed top-2.5 left-2.5 z-20 flex flex-col items-start gap-1.5 [@media(max-height:480px)]:top-1.5 [@media(max-height:480px)]:left-1.5">
+          <div className="px-hud-bar gap-2 px-2.5 py-1.5">
             <div
               title={`灵魂容器（命中敌人吸收灵魂，按 ${getActionShortLabel(keybinds, 'spell')} 释放灵魂冲击波 / 按 ${getActionShortLabel(keybinds, 'heal')} 回血）`}
-              className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-300 bg-slate-900 shadow-inner"
+              className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] shadow-[inset_0_0_0_1px_var(--px-frame-hi)]"
             >
               <div
                 className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-sky-300 to-white transition-all duration-150"
@@ -12697,41 +12698,41 @@ export function HollowDungeonGame({
             <div>
               <div className="mb-0.5 flex flex-wrap items-center gap-1">
                 {bossRushInfo.active && (
-                  <span className="rounded border border-amber-300/90 bg-gradient-to-r from-amber-600/90 via-rose-600/90 to-red-700/90 px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-50 shadow-[0_0_10px_rgba(251,191,36,0.4)]">
-                    👑 BOSS RUSH · 第 {bossRushInfo.round}/{bossRushInfo.totalRounds} 战
+                  <span className="rounded-[2px] border border-amber-300 bg-gradient-to-r from-amber-700 via-rose-700 to-red-800 px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-50">
+                    👑 BOSS RUSH · {bossRushInfo.round}/{bossRushInfo.totalRounds}
                   </span>
                 )}
                 {endlessTowerInfo.active && (
                   <span
                     title={`${endlessTowerInfo.affixName}：${endlessTowerInfo.affixDesc}（历史最高：第 ${endlessTowerInfo.bestFloor} 层）`}
-                    className="rounded border border-violet-300/90 bg-gradient-to-r from-violet-700/90 via-indigo-700/90 to-purple-700/90 px-1.5 py-0.5 font-mono text-[9px] font-black text-violet-50 shadow-[0_0_10px_rgba(139,92,246,0.45)]"
+                    className="rounded-[2px] border border-violet-300 bg-violet-900/90 px-1.5 py-0.5 font-mono text-[9px] font-black text-violet-50"
                   >
-                    🗼 无尽深渊 · 第 {endlessTowerInfo.floor} 层 · [{endlessTowerInfo.affixName}]
+                    🗼 无尽 F{endlessTowerInfo.floor} · [{endlessTowerInfo.affixName}]
                   </span>
                 )}
                 {trainingMode && (
-                  <span className="rounded border border-emerald-300/90 bg-gradient-to-r from-emerald-600/90 via-teal-600/90 to-cyan-600/90 px-1.5 py-0.5 font-mono text-[9px] font-black text-emerald-50 shadow-[0_0_10px_rgba(16,185,129,0.4)]">
-                    🎯 试炼靶场 · 无限魂
+                  <span className="rounded-[2px] border border-emerald-300 bg-emerald-900/90 px-1.5 py-0.5 font-mono text-[9px] font-black text-emerald-50">
+                    🎯 靶场 · 无限魂
                   </span>
                 )}
-                <span className="rounded border border-sky-400/50 bg-sky-950/80 px-1 py-0.5 font-mono text-[9px] font-black text-sky-200">
+                <span className="rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-200">
                   {floorMap.floorCode} {floorMap.stageName}
                 </span>
                 {floorMap.biome.isSecret && (
-                  <span className="animate-pulse rounded border border-amber-300 bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
+                  <span className="animate-pulse rounded-[2px] border border-amber-300 bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
                     ✨ 隐藏
                   </span>
                 )}
                 <span
                   style={{ borderColor: activeClassDef.badgeColor, color: activeClassDef.badgeColor }}
-                  className="rounded border bg-slate-900/80 px-1 py-0.5 text-[9px] font-black"
+                  className="rounded-[2px] border bg-[var(--px-badge-bg)] px-1 py-0.5 text-[9px] font-black"
                 >
                   {activeClassDef.emoji} {activeClassDef.name}
                 </span>
                 {(selectedClass === 'summoner' || selectedClass === 'student' || trainingMode) && (
                   <span
                     title={`当前召唤栏位 ${hud.summonSlotsUsed}/${hud.maxSummonSlots}（可在特殊房找柯基教官升级上限至 ${MAX_SUMMON_SLOTS}）`}
-                    className="rounded border border-cyan-400/50 bg-cyan-950/75 px-1 py-0.5 font-mono text-[9px] font-black text-cyan-200"
+                    className="rounded-[2px] border border-cyan-400/60 bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[9px] font-black text-cyan-200"
                   >
                     🐾 {hud.summonSlotsUsed}/{hud.maxSummonSlots}
                   </span>
@@ -12740,7 +12741,7 @@ export function HollowDungeonGame({
                   <span
                     title={`已持有 ${ownedRelics.length} 枚遗物羁绊：${ownedRelics.map((id) => getRelicDef(id).name).join('、')}`}
                     onClick={() => setShowCodex(true)}
-                    className="cursor-pointer rounded border border-amber-400/60 bg-amber-950/75 px-1.5 py-0.5 text-[9px] font-black text-amber-200 hover:border-amber-300"
+                    className="cursor-pointer rounded-[2px] border border-amber-400/70 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[9px] font-black text-amber-200 hover:border-amber-300"
                   >
                     ✨ {ownedRelics.slice(0, 5).map((id) => getRelicDef(id).emoji).join('')}
                     {ownedRelics.length > 5 ? `+${ownedRelics.length - 5}` : ''}
@@ -12764,17 +12765,17 @@ export function HollowDungeonGame({
                   ))}
                 </div>
 
-                <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1 py-0.5 font-mono text-[9px] font-black text-amber-200">
+                <span className="rounded-[2px] border border-amber-400/50 bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[9px] font-black text-amber-200">
                   🪙{hud.gold}G
                 </span>
-                <span className="rounded bg-amber-500/15 px-1 py-0.5 text-[9px] font-bold text-amber-200">
+                <span className="rounded-[2px] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[9px] font-bold text-amber-200">
                   📦{hud.totalChests}
                 </span>
-                <span className="rounded bg-yellow-500/15 px-1 py-0.5 text-[9px] font-bold text-yellow-200">
+                <span className="rounded-[2px] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[9px] font-bold text-yellow-200">
                   ★{hud.critPct}%
                 </span>
                 {hud.combo >= 2 && (
-                  <span className="animate-pulse rounded bg-rose-500/30 px-1 py-0.5 text-[9px] font-black text-rose-200">
+                  <span className="animate-pulse rounded-[2px] bg-rose-500/30 px-1 py-0.5 text-[9px] font-black text-rose-200">
                     🔥{hud.combo}连击{activeStyleRank ? ` · ${activeStyleRank.grade}` : ''}
                   </span>
                 )}
@@ -12783,7 +12784,7 @@ export function HollowDungeonGame({
           </div>
 
           {/* Slim 4-Tier Rarity Weapon Hotbar */}
-          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/70 p-1 shadow-md backdrop-blur-xs">
+          <div className="px-hud-bar flex-wrap gap-1 !p-1">
             {inventory.map((wid, idx) => {
               const w = getFurryWeaponDef(wid);
               const rMeta = RARITY_META[w.rarity];
@@ -12813,31 +12814,31 @@ export function HollowDungeonGame({
                       ? { boxShadow: `0 0 8px ${isTrialRelic ? 'rgba(250,204,21,0.85)' : w.glowRgba}` }
                       : undefined
                   }
-                  className={`flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-black transition-all ${
+                  className={`flex items-center gap-0.5 rounded-[2px] border-2 px-1.5 py-0.5 text-[10px] font-black transition-all ${
                     isTrialRelic
                       ? active
-                        ? 'border-amber-300 bg-amber-950/90 text-amber-100 ring-1 ring-amber-300/70'
+                        ? 'border-amber-300 bg-amber-950/90 text-amber-100'
                         : 'border-amber-500/70 bg-amber-950/60 text-amber-200 hover:border-amber-300'
                       : active
                       ? rMeta.borderClass
-                      : 'border-slate-800 bg-slate-900/65 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                      : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-muted)] hover:border-[var(--px-frame-hi)] hover:text-white'
                   }`}
                 >
                   <span className="font-mono text-[9px] opacity-65">{idx + 1}</span>
                   <span>{w.emoji}</span>
                   <span className="hidden lg:inline">{w.name}</span>
                   {isTrialRelic && (
-                    <span className="animate-pulse rounded bg-amber-400/25 px-1 font-mono text-[8px] text-amber-200">
+                    <span className="animate-pulse rounded-[2px] bg-amber-400/25 px-1 font-mono text-[8px] text-amber-200">
                       ⏳本层
                     </span>
                   )}
                   {wRangeMult > 1 && (
-                    <span className="rounded bg-white/15 px-0.5 font-mono text-[8px] text-amber-200">
+                    <span className="rounded-[2px] bg-white/15 px-0.5 font-mono text-[8px] text-amber-200">
                       ×{wRangeMult}
                     </span>
                   )}
                   {active && wQuirk.kind !== 'none' && (
-                    <span className="rounded bg-emerald-500/25 px-1 text-[8px] text-emerald-200">
+                    <span className="rounded-[2px] bg-emerald-500/25 px-1 text-[8px] text-emerald-200">
                       {wQuirk.emoji}{wQuirk.label}
                     </span>
                   )}
@@ -12864,22 +12865,22 @@ export function HollowDungeonGame({
             return (
               <div
                 data-weapon-inspector="true"
-                style={{ borderColor: `${rMeta.hex}aa` }}
-                className="w-[min(276px,calc(100vw-20px))] rounded-xl border bg-slate-950/94 px-2.5 py-2 text-left text-slate-100 shadow-[0_8px_28px_rgba(0,0,0,0.75)] backdrop-blur-md"
+                style={{ borderColor: rMeta.hex }}
+                className="px-card w-[min(276px,calc(100vw-20px))] px-2.5 py-2 text-left shadow-[0_6px_0_rgba(0,0,0,0.55)]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1">
                       <span className="text-sm leading-none">{w.emoji}</span>
-                      <span className="text-xs font-black text-white">{w.name}</span>
+                      <span className="text-xs font-black text-[var(--px-head-fg)]">{w.name}</span>
                       <span
                         style={{ color: rMeta.hex }}
-                        className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-black"
+                        className="rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1 py-0.5 text-[9px] font-black"
                       >
                         {rMeta.label}
                       </span>
                       {lv > 0 && (
-                        <span className="rounded bg-amber-500/25 px-1 py-0.5 font-mono text-[9px] font-black text-amber-200">
+                        <span className="rounded-[2px] bg-amber-500/25 px-1 py-0.5 font-mono text-[9px] font-black text-amber-200">
                           +{lv}
                         </span>
                       )}
@@ -12889,46 +12890,46 @@ export function HollowDungeonGame({
                     type="button"
                     aria-label="关闭武器详情"
                     onClick={() => setInspectedWeaponIdx(null)}
-                    className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+                    className="px-close !h-5 !w-5"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3 w-3" />
                   </button>
                 </div>
 
                 {/* Core Stats Chips */}
                 <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[9.5px] font-black">
-                  <span className="rounded border border-rose-400/40 bg-rose-950/60 px-1.5 py-0.5 text-rose-200">
+                  <span className="rounded-[2px] border border-rose-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-rose-200">
                     ⚔️ 伤害 {effDmgVal}
                   </span>
-                  <span className="rounded border border-sky-400/40 bg-sky-950/60 px-1.5 py-0.5 text-sky-200">
+                  <span className="rounded-[2px] border border-sky-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-sky-200">
                     ⚡ 攻速 {aps}/s
                   </span>
-                  <span className="rounded border border-amber-400/40 bg-amber-950/60 px-1.5 py-0.5 text-amber-200">
+                  <span className="rounded-[2px] border border-amber-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-amber-200">
                     📏 射程 {effRange}
                     {wRangeMult > 1 ? ` (×${wRangeMult})` : ''}
                   </span>
                   {w.burn && (
-                    <span className="rounded border border-orange-400/40 bg-orange-950/60 px-1.5 py-0.5 text-orange-200">
+                    <span className="rounded-[2px] border border-orange-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-orange-200">
                       🔥 灼烧
                     </span>
                   )}
                   {w.lifestealChance && (
-                    <span className="rounded border border-emerald-400/40 bg-emerald-950/60 px-1.5 py-0.5 text-emerald-200">
+                    <span className="rounded-[2px] border border-emerald-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-emerald-200">
                       🩸 吸血
                     </span>
                   )}
                   {(w.pierce ?? 0) > 0 && (
-                    <span className="rounded border border-cyan-400/40 bg-cyan-950/60 px-1.5 py-0.5 text-cyan-200">
+                    <span className="rounded-[2px] border border-cyan-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-cyan-200">
                       ↗ 穿透 {w.pierce}
                     </span>
                   )}
                   {isChainChannel && (
-                    <span className="rounded border border-violet-400/40 bg-violet-950/60 px-1.5 py-0.5 text-violet-200">
+                    <span className="rounded-[2px] border border-violet-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-violet-200">
                       ⚡ 长按连锁放电
                     </span>
                   )}
                   {isChargeable && (
-                    <span className="rounded border border-yellow-400/40 bg-yellow-950/60 px-1.5 py-0.5 text-yellow-200">
+                    <span className="rounded-[2px] border border-yellow-400/45 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-yellow-200">
                       ⚡ 支持蓄力
                     </span>
                   )}
@@ -12936,7 +12937,7 @@ export function HollowDungeonGame({
 
                 {/* Quirk Effect Description */}
                 {wQuirk.kind !== 'none' && (
-                  <div className="mt-1.5 rounded-lg border border-emerald-400/35 bg-emerald-950/45 px-2 py-1 text-[10px] leading-snug text-emerald-100">
+                  <div className="mt-1.5 rounded-[2px] border border-emerald-400/40 bg-emerald-950/55 px-2 py-1 text-[10px] leading-snug text-emerald-100">
                     <span className="font-black text-emerald-300">
                       {wQuirk.emoji} 特性 · {wQuirk.label}：
                     </span>
@@ -12945,7 +12946,7 @@ export function HollowDungeonGame({
                 )}
 
                 {/* Weapon Flavor Description */}
-                <p className="mt-1.5 text-[10px] leading-snug text-slate-300">{w.desc}</p>
+                <p className="mt-1.5 text-[10px] leading-snug text-[var(--px-muted)]">{w.desc}</p>
               </div>
             );
           })()}
@@ -12962,12 +12963,12 @@ export function HollowDungeonGame({
                     ? { borderColor: RARITY_META[lootToast.weapon.rarity].hex }
                     : undefined
                 }
-                className="rounded-xl border border-amber-300/85 bg-slate-950/90 px-2.5 py-1.5 text-left shadow-[0_6px_22px_rgba(0,0,0,0.65)] backdrop-blur-xs"
+                className="px-card px-2.5 py-1.5 text-left shadow-[0_4px_0_rgba(0,0,0,0.55)]"
               >
-                <div className="text-[11px] leading-snug font-black text-amber-100">
+                <div className="text-[11px] leading-snug font-black text-amber-200">
                   {lootToast.title}
                 </div>
-                <div className="mt-0.5 text-[10px] leading-snug text-slate-300">{lootToast.desc}</div>
+                <div className="mt-0.5 text-[10px] leading-snug text-[var(--px-fg)]/85">{lootToast.desc}</div>
               </div>
             </div>
           )}
@@ -12976,27 +12977,27 @@ export function HollowDungeonGame({
 
       {/* ========== TRAINING RANGE LIVE DPS METER & 504-WEAPON SWITCHER ========== */}
       {selectedClass && trainingMode && (
-        <div className="fixed top-2.5 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-xl border border-emerald-400/70 bg-slate-950/85 px-2.5 py-1.5 text-slate-100 shadow-[0_0_24px_rgba(16,185,129,0.28)] backdrop-blur-xs">
-          <div className="flex items-center gap-2 text-[10px]">
-            <div className="flex flex-col items-center rounded-lg border border-emerald-400/40 bg-emerald-950/70 px-2 py-0.5">
+        <div className="px-hud-bar fixed top-2.5 left-1/2 z-20 -translate-x-1/2 flex-wrap justify-center gap-1.5 px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 text-[10px]">
+            <div className="flex flex-col items-center rounded-[2px] border border-emerald-400/50 bg-[var(--px-badge-bg)] px-2 py-0.5">
               <span className="text-[8px] font-bold text-emerald-300/90">实时秒伤 DPS</span>
               <span className="font-mono text-xs font-black text-emerald-200">
                 {dpsStats.dps.toFixed(1)}
               </span>
             </div>
-            <div className="flex flex-col items-center rounded-lg border border-amber-400/40 bg-amber-950/60 px-2 py-0.5">
+            <div className="flex flex-col items-center rounded-[2px] border border-amber-400/50 bg-[var(--px-badge-bg)] px-2 py-0.5">
               <span className="text-[8px] font-bold text-amber-300/90">最高单次暴击</span>
               <span className="font-mono text-xs font-black text-amber-200">
                 {dpsStats.maxHit.toFixed(1)}
               </span>
             </div>
-            <div className="hidden flex-col items-center rounded-lg border border-sky-400/35 bg-sky-950/60 px-2 py-0.5 sm:flex">
+            <div className="hidden flex-col items-center rounded-[2px] border border-sky-400/45 bg-[var(--px-badge-bg)] px-2 py-0.5 sm:flex">
               <span className="text-[8px] font-bold text-sky-300/90">累计伤害</span>
               <span className="font-mono text-xs font-black text-sky-200">
                 {dpsStats.totalDmg.toFixed(1)}
               </span>
             </div>
-            <div className="hidden flex-col items-center rounded-lg border border-rose-400/35 bg-rose-950/60 px-2 py-0.5 md:flex">
+            <div className="hidden flex-col items-center rounded-[2px] border border-rose-400/45 bg-[var(--px-badge-bg)] px-2 py-0.5 md:flex">
               <span className="text-[8px] font-bold text-rose-300/90">连击数</span>
               <span className="font-mono text-xs font-black text-rose-200">
                 {hud.combo} <span className="text-[8px] opacity-70">({dpsStats.hits}次)</span>
@@ -13012,10 +13013,10 @@ export function HollowDungeonGame({
                 resetDpsStats();
               }}
               title="清零实时 DPS、最高暴击、累计伤害与连击数"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-600/80 bg-slate-900/90 px-2 py-1 text-[10px] font-black text-slate-200 transition hover:border-emerald-300 hover:text-white"
+              className="px-btn"
             >
               <RotateCcw className="h-3 w-3 text-emerald-300" />
-              清零统计
+              清零
             </button>
             <button
               type="button"
@@ -13025,10 +13026,10 @@ export function HollowDungeonGame({
                 simRef.current.justPressed.clear();
                 setTrainingPickerOpen((v) => !v);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border-2 border-emerald-300/90 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-2.5 py-1 text-[10px] font-black text-white shadow-[0_0_14px_rgba(16,185,129,0.45)] transition hover:brightness-110"
+              className="px-btn px-btn-accent"
             >
               <span>🗡️</span>
-              <span>自由切换{TOTAL_WEAPON_COUNT}把武器</span>
+              <span>切换{TOTAL_WEAPON_COUNT}把武器</span>
             </button>
           </div>
         </div>
@@ -13058,7 +13059,7 @@ export function HollowDungeonGame({
             />
 
             <div ref={menuContainerRef} className="relative flex flex-col items-end gap-1">
-              <div className="flex items-center gap-1">
+              <div className="px-hud-bar gap-1 !p-1">
                 {isParkourMode && savedFloorCode && (
                   <button
                     type="button"
@@ -13068,7 +13069,7 @@ export function HollowDungeonGame({
                       setMenuOpen(false);
                       returnFromParkour(false);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/80 bg-emerald-950/85 px-2 py-1 text-[10px] font-black text-emerald-100 backdrop-blur-xs hover:border-emerald-300"
+                    className="px-btn !text-emerald-200"
                   >
                     <Undo2 className="h-3 w-3 text-emerald-300" />
                     回 {savedFloorCode}
@@ -13082,9 +13083,9 @@ export function HollowDungeonGame({
                       : '返回上一场景'
                   }
                   onClick={() => handleExitToCabin(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/70 bg-amber-950/80 px-2 py-1 text-[11px] font-black text-amber-100 shadow-md backdrop-blur-xs transition hover:border-amber-300 hover:bg-amber-900/90 hover:text-white"
+                  className="px-btn px-btn-accent"
                 >
-                  <Home className="h-3.5 w-3.5 text-amber-300" />
+                  <Home className="h-3.5 w-3.5" />
                   <span>
                     {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active
                       ? '💾 保存返回'
@@ -13095,16 +13096,13 @@ export function HollowDungeonGame({
                   type="button"
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
+                  data-active={menuOpen ? 'true' : undefined}
                   title="展开/收起地牢菜单（绒锋试炼、世界、图鉴、键位、触控、重开、小屋）"
                   onClick={() => {
                     soundEngine.playClick();
                     setMenuOpen((v) => !v);
                   }}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-black shadow-md backdrop-blur-xs transition ${
-                    menuOpen
-                      ? 'border-sky-300 bg-sky-950/90 text-white shadow-[0_0_16px_rgba(56,189,248,0.35)]'
-                      : 'border-slate-500/75 bg-slate-950/80 text-slate-100 hover:border-sky-400 hover:text-white'
-                  }`}
+                  className="px-btn"
                 >
                   <span>⚙️</span>
                   <span>菜单</span>
@@ -13120,26 +13118,23 @@ export function HollowDungeonGame({
                   />
                   <div
                     role="menu"
-                    className="absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1 overflow-y-auto rounded-xl border border-slate-600/85 bg-slate-950/96 p-2 shadow-[0_14px_40px_rgba(0,0,0,0.82)] backdrop-blur-sm [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(350px,calc(100vw-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5 [@media(max-height:540px)]:p-2"
+                    className="px-float-drawer absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(350px,calc(100vw-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5 [@media(max-height:540px)]:p-2"
                   >
                   <button
                     type="button"
+                    data-active={touchControlsEnabled ? 'true' : undefined}
                     onClick={() => {
                       toggleTouchControls();
                       setMenuOpen(false);
                     }}
-                    className={`inline-flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition ${
-                      touchControlsEnabled
-                        ? 'border-sky-400/80 bg-sky-950/85 text-sky-100 hover:border-sky-300'
-                        : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500 hover:text-white'
-                    }`}
+                    className="px-btn justify-between"
                   >
                     <span>🎮 触控</span>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[9px] font-black ${
+                      className={`rounded-[2px] px-1.5 py-0.5 text-[9px] font-black ${
                         touchControlsEnabled
                           ? 'bg-sky-400/25 text-sky-200'
-                          : 'bg-slate-800 text-slate-400'
+                          : 'bg-black/35 text-[var(--px-muted)]'
                       }`}
                     >
                       {touchControlsEnabled ? '开启' : '关闭'}
@@ -13150,10 +13145,10 @@ export function HollowDungeonGame({
                     type="button"
                     onClick={openTouchLayoutEditor}
                     title="自由拖动并缩放虚拟摇杆、攻击键、跳跃键、冲刺键与技能键的位置和大小"
-                    className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-cyan-400/70 bg-cyan-950/80 px-2.5 py-1.5 text-[11px] font-black text-cyan-100 transition hover:border-cyan-300 hover:bg-cyan-900/80"
+                    className="px-btn justify-between"
                   >
-                    <span>🎛️ 自定义触控布局</span>
-                    <span className="rounded bg-cyan-400/20 px-1 py-0.5 text-[9px] font-black text-cyan-200">
+                    <span>🎛️ 触控布局</span>
+                    <span className="rounded-[2px] bg-black/35 px-1 py-0.5 text-[9px] font-black text-cyan-200">
                       拖拽
                     </span>
                   </button>
@@ -13167,7 +13162,7 @@ export function HollowDungeonGame({
                         setMenuOpen(false);
                         enterParkourMidRun();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-orange-400/75 bg-orange-950/80 px-2.5 py-1.5 text-[11px] font-black text-orange-100 hover:border-amber-300 hover:bg-orange-900/80"
+                      className="px-btn justify-start !text-orange-200"
                     >
                       <Flame className="h-3.5 w-3.5 text-amber-300" />
                       绒锋试炼
@@ -13181,7 +13176,7 @@ export function HollowDungeonGame({
                         setMenuOpen(false);
                         returnFromParkour(false);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/80 bg-emerald-950/85 px-2.5 py-1.5 text-[11px] font-black text-emerald-100 hover:border-emerald-300"
+                      className="px-btn justify-start !text-emerald-200"
                     >
                       <Undo2 className="h-3.5 w-3.5 text-emerald-300" />
                       回 {savedFloorCode}
@@ -13199,7 +13194,7 @@ export function HollowDungeonGame({
                       setShowCodex(true);
                     }}
                     title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-950/75 px-2.5 py-1.5 text-[11px] font-black text-amber-200 hover:border-amber-300 hover:text-white"
+                    className="px-btn justify-start"
                   >
                     <span>📖</span>
                     <span>图鉴</span>
@@ -13217,13 +13212,13 @@ export function HollowDungeonGame({
                         setVictoryCertificate({ current: clearRecords[0], isFresh: false });
                       }}
                       title="查看历次 3-6 星穹荣耀通关证书与携带武器/天赋/用时记录"
-                      className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-yellow-400/70 bg-yellow-950/75 px-2.5 py-1.5 text-[11px] font-black text-yellow-100 hover:border-yellow-300"
+                      className="px-btn justify-between !text-amber-200"
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <Trophy className="h-3.5 w-3.5 text-yellow-300" />
                         通关记录
                       </span>
-                      <span className="rounded bg-yellow-400/20 px-1 py-0.5 font-mono text-[9px] text-yellow-200">
+                      <span className="rounded-[2px] bg-black/35 px-1 py-0.5 font-mono text-[9px] text-yellow-200">
                         {clearRecords.length}次
                       </span>
                     </button>
@@ -13239,7 +13234,7 @@ export function HollowDungeonGame({
                       clearAllTouchInputs();
                       setShowKeybinds(true);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-400/60 bg-fuchsia-950/75 px-2.5 py-1.5 text-[11px] font-black text-fuchsia-100 hover:border-fuchsia-300"
+                    className="px-btn justify-start"
                   >
                     <Keyboard className="h-3.5 w-3.5 text-fuchsia-300" />
                     键位设置
@@ -13251,7 +13246,7 @@ export function HollowDungeonGame({
                       dungeonBgmEngine.unlock();
                       dungeonBgmEngine.toggleMute();
                     }}
-                    className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-slate-600/75 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-black text-slate-200 hover:border-sky-400"
+                    className="px-btn justify-between"
                   >
                     <span className="inline-flex items-center gap-1.5">
                       {bgmStatus.muted ? (
@@ -13261,7 +13256,7 @@ export function HollowDungeonGame({
                       )}
                       配乐
                     </span>
-                    <span className="text-[9px] text-slate-400">
+                    <span className="text-[9px] opacity-80">
                       {bgmStatus.muted ? '静音' : bgmStatus.moodLabel}
                     </span>
                   </button>
@@ -13276,11 +13271,7 @@ export function HollowDungeonGame({
                       clearAllTouchInputs();
                       setShowAdminModal(true);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition-colors ${
-                      adminUnlocked
-                        ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-200 hover:border-emerald-300'
-                        : 'border-slate-700/80 bg-slate-900/80 text-slate-300 hover:border-slate-500 hover:text-white'
-                    }`}
+                    className={`px-btn justify-start ${adminUnlocked ? '!text-emerald-200' : ''}`}
                   >
                     {adminUnlocked ? (
                       <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
@@ -13290,7 +13281,7 @@ export function HollowDungeonGame({
                     {adminUnlocked ? '调试台' : '管理员'}
                   </button>
 
-                  <div className="my-0.5 h-px bg-slate-800 [@media(max-height:540px)]:col-span-2" />
+                  <div className="my-0.5 h-[2px] bg-[var(--px-ink)] [@media(max-height:540px)]:col-span-2" />
 
                   <button
                     type="button"
@@ -13300,7 +13291,7 @@ export function HollowDungeonGame({
                       setMenuOpen(false);
                       onOpenMap();
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-500/75 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-black text-slate-100 hover:border-sky-400"
+                    className="px-btn justify-start"
                   >
                     <MapIcon className="h-3.5 w-3.5 text-sky-300" />
                     世界地图
@@ -13332,9 +13323,9 @@ export function HollowDungeonGame({
                       resetEndlessTower();
                       setSelectedClass(null);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/60 bg-indigo-950/75 px-2.5 py-1.5 text-[11px] font-black text-indigo-100 hover:border-indigo-300"
+                    className="px-btn justify-start"
                   >
-                    <Swords className="h-3.5 w-3.5 text-indigo-300" />
+                    <Swords className="h-3.5 w-3.5 text-amber-300" />
                     {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active
                       ? '💾 保存 / 选职业'
                       : '重开选职业'}
@@ -13346,11 +13337,11 @@ export function HollowDungeonGame({
                       setMenuOpen(false);
                       handleExitToCabin(true);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/70 bg-amber-950/80 px-2.5 py-1.5 text-[11px] font-black text-amber-200 hover:bg-amber-900"
+                    className="px-btn px-btn-accent justify-start"
                   >
                     <Home className="h-3.5 w-3.5" />
                     {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active
-                      ? '💾 保存并返回小屋'
+                      ? '💾 保存返回小屋'
                       : '返回小屋'}
                   </button>
                   </div>
@@ -13449,11 +13440,11 @@ export function HollowDungeonGame({
       {/* Room Area Title Banner (Slim & unobtrusive on mobile landscape) */}
       {banner && selectedClass && (
         <div className="pointer-events-none fixed inset-x-0 top-14 z-20 flex flex-col items-center sm:top-20 [@media(max-height:480px)]:top-9">
-          <div className="rounded-xl border border-slate-400/40 bg-slate-950/78 px-4 py-1 text-center backdrop-blur-xs sm:px-6 sm:py-1.5">
-            <div className="text-sm font-black tracking-[0.16em] text-white sm:text-base">
+          <div className="px-hud-bar !flex-col !gap-0 px-4 py-1 text-center sm:px-6 sm:py-1.5">
+            <div className="text-sm font-black tracking-[0.16em] text-[var(--px-head-fg)] sm:text-base">
               {banner.title}
             </div>
-            <div className="text-[9px] font-semibold tracking-[0.2em] text-sky-300/85">
+            <div className="text-[9px] font-semibold tracking-[0.2em] text-amber-300/90">
               {banner.sub}
             </div>
           </div>
@@ -13531,16 +13522,18 @@ export function HollowDungeonGame({
       {popup && (
         <div
           onClick={() => setPopup(null)}
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
         >
-          <div className="max-w-md cursor-pointer rounded-2xl border-2 border-slate-300 bg-slate-950/95 p-6 text-center text-slate-100 shadow-[0_0_32px_rgba(186,230,253,0.3)]">
+          <div className="px-modal max-w-md cursor-pointer p-6 text-center">
             <div className="text-4xl">{popup.emoji}</div>
-            <h3 className="mt-2 flex items-center justify-center gap-1.5 text-lg font-black text-white">
-              <Sparkles className="h-4 w-4 text-sky-300" />
+            <h3 className="mt-2 flex items-center justify-center gap-1.5 text-lg font-black text-[var(--px-head-fg)]">
+              <Sparkles className="h-4 w-4 text-amber-300" />
               {popup.title}
             </h3>
-            <p className="mt-2 text-xs leading-relaxed text-slate-300">{popup.desc}</p>
-            <div className="mt-4 text-[11px] font-bold text-sky-300">点击继续探险 ▼</div>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">{popup.desc}</p>
+            <div className="mt-4">
+              <span className="px-btn px-btn-accent">点击继续探险 ▼</span>
+            </div>
           </div>
         </div>
       )}
@@ -13582,7 +13575,7 @@ export function HollowDungeonGame({
       {/* Slim Bottom Dynamic Controls Bar (Hidden while touch gamepad is active to keep bottom clear) */}
       {selectedClass && !showTouchGamepad && (
         <div className="fixed right-2.5 bottom-2 left-2.5 z-20 flex flex-wrap items-center justify-between gap-1.5">
-          <div className="rounded-md border border-slate-700/60 bg-slate-950/65 px-2 py-0.5 text-[10px] font-semibold text-slate-300 backdrop-blur-xs">
+          <div className="px-plate text-[10px] font-semibold text-slate-300">
             <b className="text-white">
               {getActionPrimaryLabel(keybinds, 'moveLeft')}/{getActionPrimaryLabel(keybinds, 'moveRight')}
             </b>{' '}
@@ -13591,12 +13584,12 @@ export function HollowDungeonGame({
               {getActionPrimaryLabel(keybinds, 'down')}+{getActionPrimaryLabel(keybinds, 'jump')}下台
             </b>{' '}
             · <b className="text-sky-300">{getActionPrimaryLabel(keybinds, 'attack')}</b> 攻/斩弹 ·{' '}
-            <b className="text-fuchsia-300">{getActionPrimaryLabel(keybinds, 'dash')}</b> 冲刺闪避 ·{' '}
+            <b className="text-fuchsia-300">{getActionPrimaryLabel(keybinds, 'dash')}</b> 冲刺 ·{' '}
             <b className="text-white">{getActionPrimaryLabel(keybinds, 'interact')}</b> 交互 ·{' '}
             <b className="text-white">M</b> 地图
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="px-hud-bar gap-1 !p-1">
             {/* Dynamic 24-Biome × 5-Mood Full-Length (~2 Min) 25-Instrument / Suno Hybrid BGM Pill */}
             <button
               type="button"
@@ -13613,18 +13606,18 @@ export function HollowDungeonGame({
                 dungeonBgmEngine.setVolume(nextVol);
                 if (bgmStatus.muted) dungeonBgmEngine.setMuted(false);
               }}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold backdrop-blur-xs transition-colors ${
+              className={`px-btn !min-h-[24px] !py-0.5 text-[10px] ${
                 bgmStatus.muted
-                  ? 'border-slate-600/60 bg-slate-900/75 text-slate-400 hover:border-slate-400 hover:text-slate-200'
+                  ? 'opacity-70'
                   : bgmStatus.mood === 'boss'
-                  ? 'animate-pulse border-rose-400/80 bg-rose-950/80 text-rose-100'
+                  ? 'animate-pulse !text-rose-200'
                   : bgmStatus.mood === 'combat'
-                  ? 'border-orange-400/70 bg-orange-950/75 text-orange-100'
+                  ? '!text-orange-200'
                   : bgmStatus.mood === 'treasure'
-                  ? 'border-amber-400/75 bg-amber-950/75 text-amber-100'
+                  ? '!text-amber-200'
                   : bgmStatus.mood === 'special'
-                  ? 'border-violet-400/75 bg-violet-950/75 text-violet-100'
-                  : 'border-emerald-400/65 bg-emerald-950/70 text-emerald-100'
+                  ? '!text-violet-200'
+                  : '!text-emerald-200'
               }`}
             >
               {bgmStatus.muted ? (
@@ -13634,11 +13627,11 @@ export function HollowDungeonGame({
               )}
               <span className="max-w-[115px] truncate">{bgmStatus.title}</span>
               {!bgmStatus.muted && (bgmStatus.usingCustomAudio || bgmStatus.instrumentLabel) && (
-                <span className="hidden max-w-[105px] truncate rounded bg-white/10 px-1 text-[8px] text-sky-200/95 sm:inline-block">
+                <span className="hidden max-w-[105px] truncate rounded-[2px] bg-black/30 px-1 text-[8px] text-sky-200 sm:inline-block">
                   {bgmStatus.usingCustomAudio ? '🎧 原声' : bgmStatus.instrumentLabel}
                 </span>
               )}
-              <span className="rounded bg-black/30 px-1 text-[8px] opacity-85">
+              <span className="rounded-[2px] bg-black/35 px-1 text-[8px] opacity-85">
                 {bgmStatus.muted ? '静音' : bgmStatus.moodLabel}
               </span>
             </button>
@@ -13649,7 +13642,7 @@ export function HollowDungeonGame({
                   soundEngine.playClick();
                   startNewRoguelikeRun(selectedClass);
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-sky-400/60 bg-sky-950/75 px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:border-sky-300 hover:text-white"
+                className="px-btn !min-h-[24px] !py-0.5 text-[10px]"
               >
                 <Swords className="h-3 w-3" />
                 回主线
@@ -13661,7 +13654,7 @@ export function HollowDungeonGame({
                   soundEngine.playClick();
                   startParkourChallenge(selectedClass);
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-rose-500/50 bg-rose-950/70 px-2 py-0.5 text-[10px] font-bold text-rose-200 hover:border-rose-400 hover:text-white"
+                className="px-btn !min-h-[24px] !py-0.5 text-[10px] !text-rose-200"
               >
                 <Compass className="h-3 w-3" />
                 绒锋跑酷
@@ -13676,7 +13669,7 @@ export function HollowDungeonGame({
                 setShowCodex(true);
               }}
               title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
-              className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-950/75 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:border-amber-300 hover:text-white"
+              className="px-btn !min-h-[24px] !py-0.5 text-[10px]"
             >
               📖 图鉴
             </button>
@@ -13688,7 +13681,7 @@ export function HollowDungeonGame({
                 simRef.current.justPressed.clear();
                 setShowKeybinds(true);
               }}
-              className="inline-flex items-center gap-1 rounded-md border border-fuchsia-500/50 bg-fuchsia-950/70 px-2 py-0.5 text-[10px] font-bold text-fuchsia-200 hover:border-fuchsia-400 hover:text-white"
+              className="px-btn !min-h-[24px] !py-0.5 text-[10px]"
             >
               <Keyboard className="h-3 w-3" />
               改键
@@ -13701,10 +13694,8 @@ export function HollowDungeonGame({
                 simRef.current.justPressed.clear();
                 setShowAdminModal(true);
               }}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition-colors ${
-                adminUnlocked
-                  ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-200 hover:border-emerald-300'
-                  : 'border-slate-700/70 bg-slate-950/70 text-slate-400 hover:border-slate-500 hover:text-white'
+              className={`px-btn !min-h-[24px] !py-0.5 text-[10px] ${
+                adminUnlocked ? '!text-emerald-200' : ''
               }`}
             >
               {adminUnlocked ? <ShieldCheck className="h-3 w-3 text-emerald-300" /> : <Lock className="h-3 w-3" />}
@@ -13741,35 +13732,32 @@ export function HollowDungeonGame({
       {selectedClass && trainingMode && trainingPickerOpen && (
         <div
           onClick={() => setTrainingPickerOpen(false)}
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/65 p-2.5 backdrop-blur-xs sm:p-3"
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/70 p-2.5 backdrop-blur-xs sm:p-3"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[calc(100dvh-16px)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-emerald-400/80 bg-slate-950/95 text-slate-100 shadow-[0_0_50px_rgba(16,185,129,0.35)]"
+            className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-4xl"
           >
             {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-gradient-to-r from-emerald-950/90 via-teal-950/90 to-slate-900/90 px-4 py-3">
-              <div>
-                <h3 className="flex items-center gap-2 text-base font-black text-emerald-200">
+            <div className="px-modal-head flex-wrap px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="flex items-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                   <span>🗡️</span>
-                  <span>柯基教官武器库 · 自由切换 {TOTAL_WEAPON_COUNT} 把武器</span>
-                  <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-200">
-                    匹配 {filteredTrainingWeapons.length} / {TOTAL_WEAPON_COUNT}
-                  </span>
+                  <span>柯基教官武器库</span>
                 </h3>
-                <p className="mt-0.5 text-[11px] text-slate-300">
-                  点击任意武器立即装备至快捷栏（满6格时自动替换 1 号位）· 无需管理员密码 · 无限灵魂 &amp; {MAX_SUMMON_SLOTS} 召唤栏位！
-                </p>
+                <span className="px-plate font-mono text-[10px]">
+                  {filteredTrainingWeapons.length} / {TOTAL_WEAPON_COUNT} · {MAX_SUMMON_SLOTS}召唤位
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/90 px-2 py-1 text-[11px] font-bold text-slate-200">
+              <div className="flex items-center gap-1.5">
+                <label className="px-plate cursor-pointer gap-1.5 text-[11px]">
                   <input
                     type="checkbox"
                     checked={pickerAutoClose}
                     onChange={(e) => setPickerAutoClose(e.target.checked)}
-                    className="accent-emerald-400"
+                    className="accent-amber-400"
                   />
-                  选完自动关闭
+                  选完关闭
                 </label>
                 <button
                   type="button"
@@ -13779,14 +13767,15 @@ export function HollowDungeonGame({
                     setHud((prev) => ({ ...prev, summonSlotsUsed: 0 }));
                     spawnText(simRef.current.px, simRef.current.py - 42, '🧹 已清空当前召唤物', '#38bdf8');
                   }}
-                  className="rounded-lg border border-cyan-500/60 bg-cyan-950/75 px-2.5 py-1 text-[11px] font-black text-cyan-200 hover:border-cyan-300 hover:text-white"
+                  className="px-btn"
                 >
-                  🧹 清空召唤物
+                  🧹 清空召唤
                 </button>
                 <button
                   type="button"
                   onClick={() => setTrainingPickerOpen(false)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-white"
+                  aria-label="关闭武器库"
+                  className="px-close"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -13794,21 +13783,21 @@ export function HollowDungeonGame({
             </div>
 
             {/* Search & Filters */}
-            <div className="flex flex-col gap-2 border-b border-slate-800/90 bg-slate-900/75 px-4 py-2.5">
+            <div className="flex flex-col gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5">
               <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
                 <input
                   type="text"
                   value={pickerSearch}
                   onChange={(e) => setPickerSearch(e.target.value)}
-                  placeholder="搜索武器中文名、英文名或特性描述（如：苍穹、猫爪、加特林、激光、黑洞、万花筒、折纸…）"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 py-1.5 pr-8 pl-8 text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-400"
+                  placeholder="搜索武器中文名、英文名或特性描述..."
+                  className="w-full rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pr-8 pl-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] outline-none focus:border-[var(--px-accent)]"
                 />
                 {pickerSearch && (
                   <button
                     type="button"
                     onClick={() => setPickerSearch('')}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-white"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -13831,15 +13820,12 @@ export function HollowDungeonGame({
                     <button
                       key={cf.id}
                       type="button"
+                      data-active={pickerClass === cf.id ? 'true' : undefined}
                       onClick={() => {
                         soundEngine.playClick();
                         setPickerClass(cf.id);
                       }}
-                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
-                        pickerClass === cf.id
-                          ? 'border-emerald-300 bg-emerald-600/85 text-white'
-                          : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-white'
-                      }`}
+                      className={`px-btn ${pickerClass === cf.id ? 'px-btn-accent' : ''}`}
                     >
                       {cf.label}
                     </button>
@@ -13860,15 +13846,12 @@ export function HollowDungeonGame({
                     <button
                       key={rf.id}
                       type="button"
+                      data-active={pickerRarity === rf.id ? 'true' : undefined}
                       onClick={() => {
                         soundEngine.playClick();
                         setPickerRarity(rf.id);
                       }}
-                      className={`rounded-lg border px-2 py-1 text-[11px] font-black transition ${
-                        pickerRarity === rf.id
-                          ? 'border-amber-300 bg-amber-600/85 text-white'
-                          : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-white'
-                      }`}
+                      className={`px-btn ${pickerRarity === rf.id ? 'px-btn-accent' : ''}`}
                     >
                       {rf.label}
                     </button>
@@ -13898,45 +13881,44 @@ export function HollowDungeonGame({
                     key={w.id}
                     type="button"
                     onClick={() => equipTrainingWeapon(w)}
-                    className={`flex flex-col rounded-xl border p-2.5 text-left transition hover:-translate-y-0.5 hover:brightness-110 ${
-                      isEquipped
-                        ? 'border-emerald-300 bg-emerald-950/75 ring-1 ring-emerald-300/60'
-                        : `${rm.borderClass} bg-slate-900/80`
+                    style={{ borderColor: isEquipped ? '#34d399' : rm.hex }}
+                    className={`px-card flex flex-col p-2.5 text-left transition hover:-translate-y-0.5 hover:brightness-110 ${
+                      isEquipped ? 'ring-1 ring-emerald-300' : ''
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span className="text-lg">{w.emoji}</span>
-                        <span className="truncate text-xs font-black text-white">{w.name}</span>
+                        <span className="truncate text-xs font-black text-[var(--px-head-fg)]">{w.name}</span>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <span className="text-[10px]">{clsIcon}</span>
-                        <span className={`rounded border px-1.5 py-0.5 text-[9px] font-black ${rm.badgeClass}`}>
+                        <span className={`rounded-[2px] border px-1.5 py-0.5 text-[9px] font-black ${rm.badgeClass}`}>
                           {rm.label}
                         </span>
                       </div>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-slate-300">
+                    <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-[var(--px-fg)]/80">
                       {w.desc}
                     </p>
-                    <div className="mt-auto flex items-center justify-between pt-1.5 font-mono text-[9px] text-slate-400">
+                    <div className="mt-auto flex items-center justify-between pt-1.5 font-mono text-[9px] text-[var(--px-muted)]">
                       <span>
                         伤害 <b className="text-amber-300">{w.damage}</b> · 冷却{' '}
                         <b className="text-sky-300">{w.cooldown}ms</b>
                       </span>
                       {inHotbarIdx !== -1 ? (
-                        <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 font-sans text-[9px] font-black text-emerald-200">
+                        <span className="rounded-[2px] bg-emerald-500/25 px-1.5 py-0.5 font-sans text-[9px] font-black text-emerald-200">
                           {isEquipped ? `✓ 手持(${inHotbarIdx + 1})` : `槽位 ${inHotbarIdx + 1}`}
                         </span>
                       ) : (
-                        <span className="text-emerald-300/90">点击装备 →</span>
+                        <span className="text-amber-300">点击装备 →</span>
                       )}
                     </div>
                   </button>
                 );
               })}
               {filteredTrainingWeapons.length === 0 && (
-                <div className="col-span-full py-12 text-center text-xs text-slate-400">
+                <div className="col-span-full py-12 text-center text-xs text-[var(--px-muted)]">
                   没有找到匹配的武器，试试清空搜索词或切换筛选条件吧！
                 </div>
               )}
@@ -13948,45 +13930,352 @@ export function HollowDungeonGame({
       {/* Endless Abyss Tower Floor Clear Intermission Reward Modal */}
       {selectedClass && endlessTowerInfo.active && endlessIntermission && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
-          <div className="my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-3xl border-2 border-violet-400/85 bg-gradient-to-b from-indigo-950/95 via-slate-950/95 to-purple-950/95 p-4 text-center text-slate-100 shadow-[0_0_55px_rgba(139,92,246,0.42)] sm:p-5">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <span className="rounded-full border border-violet-300/60 bg-violet-500/20 px-3 py-0.5 font-mono text-[11px] font-black text-violet-200">
-                🗼 无尽深渊 · 第 {endlessIntermission.clearedFloor} 层肃清
-              </span>
-              <span className="rounded-full border border-amber-300/70 bg-amber-500/20 px-3 py-0.5 font-mono text-[11px] font-black text-amber-200">
-                🍯 +{endlessIntermission.honeyEarned} 蜜罐币
-                {endlessIntermission.bonusHoney > 0 ? ` (含额外 +${endlessIntermission.bonusHoney})` : ''}
-              </span>
-              <span className="rounded-full border border-emerald-400/60 bg-emerald-500/20 px-3 py-0.5 text-[11px] font-black text-emerald-200">
-                💚 +2♥ &amp; 灵魂已回满
-              </span>
-              <span className="rounded-full border border-fuchsia-300/60 bg-fuchsia-500/20 px-3 py-0.5 font-mono text-[11px] font-black text-fuchsia-200">
-                🏆 最佳纪录：第 {endlessIntermission.bestFloor} 层
-                {endlessIntermission.isNewRecord ? ' · NEW!' : ''}
-              </span>
+          <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+            <div className="px-modal-head flex-wrap px-4 py-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-lg">🗼</span>
+                <h3 className="text-base font-black text-[var(--px-head-fg)]">
+                  无尽深渊 · 第 {endlessIntermission.clearedFloor} 层肃清
+                </h3>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-plate font-mono text-[10px] text-amber-200">
+                  🍯 +{endlessIntermission.honeyEarned}
+                  {endlessIntermission.bonusHoney > 0 ? ` (+${endlessIntermission.bonusHoney})` : ''}
+                </span>
+                <span className="px-plate text-[10px] text-emerald-200">
+                  💚 +2♥ · 满魂
+                </span>
+                <span className="px-plate font-mono text-[10px] text-fuchsia-200">
+                  🏆 最佳 F{endlessIntermission.bestFloor}
+                  {endlessIntermission.isNewRecord ? ' NEW!' : ''}
+                </span>
+              </div>
             </div>
 
-            <h3 className="mt-2.5 text-xl font-black tracking-wide text-white">
-              🗼 整备战利品 · 选择 1 项强化后踏入第 {endlessIntermission.nextFloor} 层
-            </h3>
-            <p className="mt-1 text-xs text-slate-300">
-              {endlessIntermission.claimed
-                ? `✅ 已领取本层奖励：${endlessIntermission.claimedSummary} — 准备好迎战第 ${endlessIntermission.nextFloor} 层吧！`
-                : '任选 1 枚肉鸽遗物羁绊，或直接领取下方高阶职业武器升级（二选一，每层一次）'}
-            </p>
+            <div className="overflow-y-auto p-4 text-center sm:p-5">
+              <p className="text-xs font-bold text-[var(--px-muted)]">
+                {endlessIntermission.claimed
+                  ? `✅ 已领取：${endlessIntermission.claimedSummary} — 准备好迎战第 ${endlessIntermission.nextFloor} 层！`
+                  : `任选 1 枚圣物羁绊，或领取下方高阶武器强化（踏入第 ${endlessIntermission.nextFloor} 层）`}
+              </p>
 
-            {/* 3-Choice Relics */}
-            {endlessIntermission.relicChoices.length > 0 && (
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {endlessIntermission.relicChoices.map((rel) => {
+              {/* 3-Choice Relics */}
+              {endlessIntermission.relicChoices.length > 0 && (
+                <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {endlessIntermission.relicChoices.map((rel) => {
+                    const rm = RELIC_RARITY_META[rel.rarity];
+                    return (
+                      <button
+                        key={rel.id}
+                        type="button"
+                        disabled={endlessIntermission.claimed}
+                        onClick={() => {
+                          if (endlessIntermission.claimed) return;
+                          soundEngine.playSecretUnlock();
+                          markRelicDiscovered(rel.id);
+                          const prevBonuses = computeRelicBonuses(ownedRelicsRef.current);
+                          const nextOwned = [...ownedRelicsRef.current, rel.id];
+                          setOwnedRelics(nextOwned);
+                          ownedRelicsRef.current = nextOwned;
+                          const sim = simRef.current;
+                          const nb = computeRelicBonuses(nextOwned);
+                          const hpDelta = nb.extraMaxHp - prevBonuses.extraMaxHp;
+                          if (hpDelta !== 0) {
+                            sim.maxHp = Math.max(2, Math.min(12, sim.maxHp + hpDelta));
+                            sim.hp = Math.max(1, Math.min(sim.maxHp, sim.hp + Math.max(0, hpDelta)));
+                          }
+                          const summonDelta = nb.extraSummonSlots - prevBonuses.extraSummonSlots;
+                          if (summonDelta > 0) {
+                            sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + summonDelta);
+                          }
+                          spawnText(sim.px, sim.py - 46, `✨ 获得遗物【${rel.emoji} ${rel.name}】!`, rm.hex, true);
+                          const updated: EndlessIntermissionState = {
+                            ...endlessIntermission,
+                            claimed: true,
+                            claimedSummary: `${rel.emoji} ${rel.name}`,
+                          };
+                          endlessIntermissionRef.current = updated;
+                          setEndlessIntermission(updated);
+                        }}
+                        style={{ borderColor: rm.hex }}
+                        className={`px-card flex flex-col items-center p-3.5 text-center transition ${
+                          endlessIntermission.claimed
+                            ? 'cursor-not-allowed opacity-45'
+                            : 'hover:-translate-y-1 hover:brightness-110'
+                        }`}
+                      >
+                        <span className="text-3xl">{rel.emoji}</span>
+                        <span className={`mt-1.5 rounded-[2px] border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                          圣物 · {rm.label}
+                        </span>
+                        <div className="mt-1 text-sm font-black text-[var(--px-head-fg)]">{rel.name}</div>
+                        <div className="mt-0.5 text-[11px] font-bold text-amber-300">{rel.shortStat}</div>
+                        <p className="mt-1 text-[10px] leading-relaxed text-[var(--px-fg)]/80">{rel.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* High-Tier Class Weapon Upgrade Option */}
+              <div className="mt-3">
+                {endlessIntermission.weaponOffer ? (
+                  (() => {
+                    const w = endlessIntermission.weaponOffer;
+                    const rm = RARITY_META[w.rarity];
+                    return (
+                      <button
+                        type="button"
+                        disabled={endlessIntermission.claimed}
+                        onClick={() => {
+                          if (endlessIntermission.claimed) return;
+                          soundEngine.playSecretUnlock();
+                          const sim = simRef.current;
+                          equipOrDropWeapon(w, `无尽深渊 F${endlessIntermission.clearedFloor} 战利品`, sim.px, sim.py);
+                          const updated: EndlessIntermissionState = {
+                            ...endlessIntermission,
+                            claimed: true,
+                            claimedSummary: `${w.emoji} ${w.name} (${rm.label})`,
+                          };
+                          endlessIntermissionRef.current = updated;
+                          setEndlessIntermission(updated);
+                        }}
+                        style={{ borderColor: rm.hex }}
+                        className={`px-card flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                          endlessIntermission.claimed
+                            ? 'cursor-not-allowed opacity-45'
+                            : 'hover:brightness-110'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="text-3xl">{w.emoji}</span>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                                高阶武器 · {rm.label}
+                              </span>
+                              {endlessIntermission.affixId === 'armored' && (
+                                <span className="px-plate text-[10px] text-sky-200">
+                                  🛡️ 铁壁保底史诗+
+                                </span>
+                              )}
+                              <span className="text-sm font-black text-[var(--px-head-fg)]">{w.name}</span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[var(--px-fg)]/80">{w.desc}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 font-mono text-[11px]">
+                          <span className="text-amber-300">伤害 {w.damage}</span>
+                          <span className="px-btn px-btn-accent">领取武器 →</span>
+                        </div>
+                      </button>
+                    );
+                  })()
+                ) : (
+                  <button
+                    type="button"
+                    disabled={endlessIntermission.claimed}
+                    onClick={() => {
+                      if (endlessIntermission.claimed) return;
+                      soundEngine.playSecretUnlock();
+                      const curWid = inventoryRef.current[activeSlotRef.current] ?? inventoryRef.current[0];
+                      const curW = getFurryWeaponDef(curWid);
+                      const nextLv = (upgradesRef.current[curWid] ?? 0) + 1;
+                      const nextUp = { ...upgradesRef.current, [curWid]: nextLv };
+                      setWeaponUpgrades(nextUp);
+                      upgradesRef.current = nextUp;
+                      spawnText(simRef.current.px, simRef.current.py - 44, `🔨 ${curW.name} +${nextLv} 锻造强化!`, '#fde047', true);
+                      const updated: EndlessIntermissionState = {
+                        ...endlessIntermission,
+                        claimed: true,
+                        claimedSummary: `🔨 ${curW.emoji}${curW.name} 锻造 +${nextLv} (+20%伤害)`,
+                      };
+                      endlessIntermissionRef.current = updated;
+                      setEndlessIntermission(updated);
+                    }}
+                    className={`px-card flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                      endlessIntermission.claimed ? 'cursor-not-allowed opacity-45' : 'hover:brightness-110'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-3xl">🔨</span>
+                      <div>
+                        <div className="text-sm font-black text-amber-200">锻造强化当前手持武器 (+20% 伤害)</div>
+                        <p className="text-[11px] text-[var(--px-muted)]">立即提升当前武器锻造等级，火力再攀新高！</p>
+                      </div>
+                    </div>
+                    <span className="px-btn px-btn-accent">立即锻造 →</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Advance to Floor X+1 CTA */}
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSecretUnlock();
+                    advanceEndlessNextFloor(endlessIntermission.nextFloor);
+                  }}
+                  className={`px-btn px-btn-accent px-6 py-2.5 text-sm ${
+                    endlessIntermission.claimed ? 'animate-pulse' : ''
+                  }`}
+                >
+                  <span>⬆️ 踏入第 {endlessIntermission.nextFloor} 层</span>
+                  {endlessIntermission.nextFloor % 3 === 0 && (
+                    <span className="rounded-[2px] bg-rose-700 px-1.5 py-0.5 text-[10px] font-black text-white">
+                      👑 首领层
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Endless Abyss Tower Run Defeat Summary Modal */}
+      {selectedClass && endlessTowerInfo.active && endlessGameOver && (
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+          <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg text-center">
+            <div className="px-modal-head justify-center">
+              <h3 className="text-base font-black text-[var(--px-head-fg)]">
+                🗼 无尽深渊 · 第 {endlessGameOver.reachedFloor} 层止步
+              </h3>
+            </div>
+            <div className="overflow-y-auto p-5">
+              <div className="text-4xl">🗼✨</div>
+              <p className="mt-2.5 text-xs leading-relaxed text-[var(--px-fg)]/90">
+                本次爬塔斩获 <b className="text-amber-300">+{endlessGameOver.totalHoneyEarned} 🍯 蜜罐币</b>，历史最高纪录：
+                <b className="text-violet-300"> 第 {endlessGameOver.bestFloor} 层</b>！
+              </p>
+              {ownedRelics.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                  {ownedRelics.map((rid) => {
+                    const r = getRelicDef(rid);
+                    return (
+                      <span key={rid} className="px-plate text-[11px]">
+                        {r.emoji} {r.name}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSecretUnlock();
+                    startEndlessTower(selectedClass);
+                  }}
+                  className="px-btn px-btn-accent px-5 py-2 text-xs sm:text-sm"
+                >
+                  <span>🗼</span>
+                  <span>重新爬塔 (F1)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    resetEndlessTower();
+                    setSelectedClass(null);
+                  }}
+                  className="px-btn px-5 py-2 text-xs sm:text-sm"
+                >
+                  返回职业选择
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Celebratory Boss Rush 3/3 Clear Banner Modal */}
+      {selectedClass && bossRushInfo.active && bossRushInfo.cleared && (
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+          <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg text-center">
+            <div className="px-modal-head justify-center">
+              <h3 className="text-base font-black text-[var(--px-head-fg)]">
+                👑 Boss 车轮战 3/3 全通！
+              </h3>
+            </div>
+            <div className="overflow-y-auto p-5">
+              <div className="text-4xl">👑🏆🍯</div>
+              <div className="mt-2 font-mono text-sm font-black text-amber-300">
+                共赢取 +{bossRushInfo.totalHoneyEarned || 150} 🍯 蜜罐币！
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">
+                连续击溃三大层随机首领（+25 / +45 / +80 🍯），已自动存入全镇蜜罐币账户！
+              </p>
+              {ownedRelics.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                  {ownedRelics.map((rid) => {
+                    const r = getRelicDef(rid);
+                    return (
+                      <span key={rid} className="px-plate text-[11px]">
+                        {r.emoji} {r.name}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSecretUnlock();
+                    startBossRush(selectedClass);
+                  }}
+                  className="px-btn px-btn-accent px-5 py-2 text-xs sm:text-sm"
+                >
+                  <span>🔥</span>
+                  <span>再战一轮</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+                    bossRushClearedRef.current = false;
+                    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+                    setSelectedClass(null);
+                  }}
+                  className="px-btn px-5 py-2 text-xs sm:text-sm"
+                >
+                  返回职业选择
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3-Choice Roguelike Relic Synergy Draft Modal (Elite & Boss Clear Reward!) */}
+      {relicDraftChoices && relicDraftChoices.length > 0 && (
+        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
+          <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-2xl text-center">
+            <div className="px-modal-head justify-center">
+              <h3 className="text-base font-black text-[var(--px-head-fg)]">
+                {bossRushInfo.active
+                  ? `👑 车轮战 ${bossRushInfo.round}/3 胜利 · 圣物三选一`
+                  : '✨ 战利品祝福 · 圣物三选一'}
+              </h3>
+            </div>
+            <div className="overflow-y-auto p-4 sm:p-5">
+              <p className="text-xs font-bold text-[var(--px-muted)]">
+                {bossRushInfo.active && bossRushInfo.round < 3
+                  ? `选择一枚圣物后进入第 ${bossRushInfo.round + 1}/3 战（已回复 +3♥ 与满魂）`
+                  : '选择一枚圣物永久生效于本局探险'}
+              </p>
+              <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {relicDraftChoices.map((rel) => {
                   const rm = RELIC_RARITY_META[rel.rarity];
                   return (
                     <button
                       key={rel.id}
                       type="button"
-                      disabled={endlessIntermission.claimed}
                       onClick={() => {
-                        if (endlessIntermission.claimed) return;
                         soundEngine.playSecretUnlock();
                         markRelicDiscovered(rel.id);
                         const prevBonuses = computeRelicBonuses(ownedRelicsRef.current);
@@ -14004,324 +14293,28 @@ export function HollowDungeonGame({
                         if (summonDelta > 0) {
                           sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + summonDelta);
                         }
+                        setRelicDraftChoices(null);
                         spawnText(sim.px, sim.py - 46, `✨ 获得遗物【${rel.emoji} ${rel.name}】!`, rm.hex, true);
-                        const updated: EndlessIntermissionState = {
-                          ...endlessIntermission,
-                          claimed: true,
-                          claimedSummary: `${rel.emoji} ${rel.name}`,
-                        };
-                        endlessIntermissionRef.current = updated;
-                        setEndlessIntermission(updated);
+                        if (bossRushRef.current.active && bossRushRef.current.round < 3) {
+                          advanceBossRushNextRound();
+                        } else {
+                          persistRunFnRef.current(false);
+                        }
                       }}
-                      className={`flex flex-col items-center rounded-xl border-2 bg-slate-900/90 p-3.5 text-center transition ${
-                        endlessIntermission.claimed
-                          ? 'cursor-not-allowed opacity-45'
-                          : 'hover:-translate-y-1 hover:bg-slate-800'
-                      } ${rm.borderClass}`}
+                      style={{ borderColor: rm.hex }}
+                      className="px-card flex flex-col items-center p-4 text-center transition hover:-translate-y-1 hover:brightness-110"
                     >
-                      <span className="text-3xl">{rel.emoji}</span>
-                      <span className={`mt-1.5 rounded px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
-                        遗物 · {rm.label}
+                      <span className="text-4xl">{rel.emoji}</span>
+                      <span className={`mt-2 rounded-[2px] border px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
+                        {rm.label}
                       </span>
-                      <div className="mt-1 text-sm font-black text-white">{rel.name}</div>
-                      <div className="mt-0.5 text-[11px] font-bold text-amber-300">{rel.shortStat}</div>
-                      <p className="mt-1 text-[10px] leading-relaxed text-slate-300">{rel.desc}</p>
+                      <div className="mt-1.5 text-sm font-black text-[var(--px-head-fg)]">{rel.name}</div>
+                      <div className="mt-1 text-[11px] font-bold text-amber-300">{rel.shortStat}</div>
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--px-fg)]/80">{rel.desc}</p>
                     </button>
                   );
                 })}
               </div>
-            )}
-
-            {/* High-Tier Class Weapon Upgrade Option */}
-            <div className="mt-3">
-              {endlessIntermission.weaponOffer ? (
-                (() => {
-                  const w = endlessIntermission.weaponOffer;
-                  const rm = RARITY_META[w.rarity];
-                  return (
-                    <button
-                      type="button"
-                      disabled={endlessIntermission.claimed}
-                      onClick={() => {
-                        if (endlessIntermission.claimed) return;
-                        soundEngine.playSecretUnlock();
-                        const sim = simRef.current;
-                        equipOrDropWeapon(w, `无尽深渊 F${endlessIntermission.clearedFloor} 战利品`, sim.px, sim.py);
-                        const updated: EndlessIntermissionState = {
-                          ...endlessIntermission,
-                          claimed: true,
-                          claimedSummary: `${w.emoji} ${w.name} (${rm.label})`,
-                        };
-                        endlessIntermissionRef.current = updated;
-                        setEndlessIntermission(updated);
-                      }}
-                      className={`flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border-2 bg-slate-900/90 px-4 py-3 text-left transition ${
-                        endlessIntermission.claimed
-                          ? 'cursor-not-allowed opacity-45'
-                          : 'hover:bg-slate-800/95 hover:brightness-110'
-                      } ${rm.borderClass}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="text-3xl">{w.emoji}</span>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
-                              高阶武器 · {rm.label}
-                            </span>
-                            {endlessIntermission.affixId === 'armored' && (
-                              <span className="rounded border border-sky-300/70 bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-black text-sky-200">
-                                🛡️ 铁壁精英保底史诗+
-                              </span>
-                            )}
-                            <span className="text-sm font-black text-white">{w.name}</span>
-                          </div>
-                          <p className="mt-0.5 text-[11px] text-slate-300">{w.desc}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-3 font-mono text-[11px]">
-                        <span className="text-amber-300">伤害 {w.damage}</span>
-                        <span className="rounded-lg border border-violet-300/70 bg-violet-600/80 px-2.5 py-1 font-sans text-xs font-black text-white">
-                          领取武器 →
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })()
-              ) : (
-                <button
-                  type="button"
-                  disabled={endlessIntermission.claimed}
-                  onClick={() => {
-                    if (endlessIntermission.claimed) return;
-                    soundEngine.playSecretUnlock();
-                    const curWid = inventoryRef.current[activeSlotRef.current] ?? inventoryRef.current[0];
-                    const curW = getFurryWeaponDef(curWid);
-                    const nextLv = (upgradesRef.current[curWid] ?? 0) + 1;
-                    const nextUp = { ...upgradesRef.current, [curWid]: nextLv };
-                    setWeaponUpgrades(nextUp);
-                    upgradesRef.current = nextUp;
-                    spawnText(simRef.current.px, simRef.current.py - 44, `🔨 ${curW.name} +${nextLv} 锻造强化!`, '#fde047', true);
-                    const updated: EndlessIntermissionState = {
-                      ...endlessIntermission,
-                      claimed: true,
-                      claimedSummary: `🔨 ${curW.emoji}${curW.name} 锻造 +${nextLv} (+20%伤害)`,
-                    };
-                    endlessIntermissionRef.current = updated;
-                    setEndlessIntermission(updated);
-                  }}
-                  className={`flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-amber-300/80 bg-amber-950/60 px-4 py-3 text-left transition ${
-                    endlessIntermission.claimed ? 'cursor-not-allowed opacity-45' : 'hover:brightness-110'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-3xl">🔨</span>
-                    <div>
-                      <div className="text-sm font-black text-amber-200">锻造强化当前手持武器 (+20% 伤害)</div>
-                      <p className="text-[11px] text-amber-100/80">立即提升当前武器锻造等级，火力再攀新高！</p>
-                    </div>
-                  </div>
-                  <span className="rounded-lg border border-amber-300 bg-amber-600/80 px-3 py-1 text-xs font-black text-white">
-                    立即锻造 →
-                  </span>
-                </button>
-              )}
-            </div>
-
-            {/* Advance to Floor X+1 CTA */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSecretUnlock();
-                  advanceEndlessNextFloor(endlessIntermission.nextFloor);
-                }}
-                className={`inline-flex items-center gap-2 rounded-xl border-2 border-violet-300 bg-gradient-to-r from-violet-600 via-indigo-600 to-fuchsia-600 px-6 py-2.5 text-sm font-black text-white shadow-[0_0_24px_rgba(139,92,246,0.5)] transition hover:brightness-110 ${
-                  endlessIntermission.claimed ? 'animate-pulse' : ''
-                }`}
-              >
-                <span>⬆️ 踏入第 {endlessIntermission.nextFloor} 层</span>
-                {endlessIntermission.nextFloor % 3 === 0 && (
-                  <span className="rounded bg-rose-500/85 px-1.5 py-0.5 text-[10px] font-black text-white">
-                    👑 首领层
-                  </span>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Endless Abyss Tower Run Defeat Summary Modal */}
-      {selectedClass && endlessTowerInfo.active && endlessGameOver && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
-          <div className="my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg overflow-y-auto rounded-3xl border-2 border-violet-400/90 bg-gradient-to-b from-slate-950/95 via-indigo-950/95 to-purple-950/95 p-4 text-center text-slate-100 shadow-[0_0_55px_rgba(139,92,246,0.45)] sm:p-6">
-            <div className="text-5xl">🗼✨</div>
-            <h3 className="mt-3 text-xl font-black tracking-wide text-violet-200">
-              无尽深渊止步于第 {endlessGameOver.reachedFloor} 层
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-slate-300">
-              本次爬塔累计斩获 <b className="text-amber-300">+{endlessGameOver.totalHoneyEarned} 🍯 蜜罐币</b>，历史个人最高纪录：
-              <b className="text-violet-200"> 第 {endlessGameOver.bestFloor} 层</b>！
-            </p>
-            {ownedRelics.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                {ownedRelics.map((rid) => {
-                  const r = getRelicDef(rid);
-                  return (
-                    <span
-                      key={rid}
-                      className="rounded-lg border border-violet-400/50 bg-slate-900/80 px-2 py-0.5 text-[11px] font-bold text-violet-200"
-                    >
-                      {r.emoji} {r.name}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSecretUnlock();
-                  startEndlessTower(selectedClass);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-violet-300 bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-700 px-5 py-2.5 text-sm font-black text-white shadow-[0_0_20px_rgba(139,92,246,0.45)] transition hover:brightness-110"
-              >
-                <span>🗼</span>
-                <span>重新爬塔 (第 1 层)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  resetEndlessTower();
-                  setSelectedClass(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-900/90 px-5 py-2.5 text-sm font-black text-slate-200 transition hover:border-slate-300 hover:text-white"
-              >
-                返回职业选择
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Celebratory Boss Rush 3/3 Clear Banner Modal */}
-      {selectedClass && bossRushInfo.active && bossRushInfo.cleared && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/75 p-2.5 backdrop-blur-xs sm:p-4">
-          <div className="my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg overflow-y-auto rounded-3xl border-2 border-amber-300/90 bg-gradient-to-b from-amber-950/95 via-rose-950/95 to-slate-950/95 p-4 text-center text-slate-100 shadow-[0_0_60px_rgba(251,191,36,0.45)] sm:p-6">
-            <div className="text-5xl">👑🏆🍯</div>
-            <h3 className="mt-3 text-xl font-black tracking-wide text-amber-200">
-              👑 Boss 车轮战 3/3 全通！共赢取 +{bossRushInfo.totalHoneyEarned || 150} 🍯 蜜罐币！
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-amber-100/85">
-              你凭借过人操作连续击溃三大层随机首领（+25 / +45 / +80 🍯），已全部自动存入全镇蜜罐币账户！
-            </p>
-            {ownedRelics.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                {ownedRelics.map((rid) => {
-                  const r = getRelicDef(rid);
-                  return (
-                    <span
-                      key={rid}
-                      className="rounded-lg border border-amber-400/50 bg-slate-900/80 px-2 py-0.5 text-[11px] font-bold text-amber-200"
-                    >
-                      {r.emoji} {r.name}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSecretUnlock();
-                  startBossRush(selectedClass);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 via-rose-600 to-red-600 px-5 py-2.5 text-sm font-black text-white shadow-[0_0_20px_rgba(245,158,11,0.45)] transition hover:brightness-110"
-              >
-                <span>🔥</span>
-                <span>再战一轮</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
-                  bossRushClearedRef.current = false;
-                  setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
-                  setSelectedClass(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500 bg-slate-900/90 px-5 py-2.5 text-sm font-black text-slate-200 transition hover:border-slate-300 hover:text-white"
-              >
-                返回职业选择
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 3-Choice Roguelike Relic Synergy Draft Modal (Elite & Boss Clear Reward!) */}
-      {relicDraftChoices && relicDraftChoices.length > 0 && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/70 p-2.5 backdrop-blur-xs sm:p-4">
-          <div className="my-auto max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-400/80 bg-slate-950/95 p-4 text-center shadow-[0_0_50px_rgba(251,191,36,0.35)] sm:p-5">
-            <div className="text-3xl">✨🏺✨</div>
-            <h3 className="mt-1 text-lg font-black text-amber-200">
-              {bossRushInfo.active
-                ? `👑 车轮战第 ${bossRushInfo.round}/3 战胜利 · 战利品三选一`
-                : '战利品祝福 · 三选一肉鸽遗物羁绊'}
-            </h3>
-            <p className="mt-1 text-xs text-slate-300">
-              {bossRushInfo.active && bossRushInfo.round < 3
-                ? `选择一枚遗物后立即进入 🔥 第 ${bossRushInfo.round + 1}/3 战（已回复 +3♥ 且灵魂全满！）`
-                : '选择一枚遗物永久生效于本局探险（可叠加羁绊，点击底部「📖 图鉴」随时查看已持效果）'}
-            </p>
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {relicDraftChoices.map((rel) => {
-                const rm = RELIC_RARITY_META[rel.rarity];
-                return (
-                  <button
-                    key={rel.id}
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playSecretUnlock();
-                      markRelicDiscovered(rel.id);
-                      const prevBonuses = computeRelicBonuses(ownedRelicsRef.current);
-                      const nextOwned = [...ownedRelicsRef.current, rel.id];
-                      setOwnedRelics(nextOwned);
-                      ownedRelicsRef.current = nextOwned;
-                      const sim = simRef.current;
-                      const nb = computeRelicBonuses(nextOwned);
-                      const hpDelta = nb.extraMaxHp - prevBonuses.extraMaxHp;
-                      if (hpDelta !== 0) {
-                        sim.maxHp = Math.max(2, Math.min(12, sim.maxHp + hpDelta));
-                        sim.hp = Math.max(1, Math.min(sim.maxHp, sim.hp + Math.max(0, hpDelta)));
-                      }
-                      const summonDelta = nb.extraSummonSlots - prevBonuses.extraSummonSlots;
-                      if (summonDelta > 0) {
-                        sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + summonDelta);
-                      }
-                      setRelicDraftChoices(null);
-                      spawnText(sim.px, sim.py - 46, `✨ 获得遗物【${rel.emoji} ${rel.name}】!`, rm.hex, true);
-                      if (bossRushRef.current.active && bossRushRef.current.round < 3) {
-                        advanceBossRushNextRound();
-                      } else {
-                        persistRunFnRef.current(false);
-                      }
-                    }}
-                    className={`flex flex-col items-center rounded-xl border-2 bg-slate-900/90 p-4 text-center transition hover:-translate-y-1 hover:bg-slate-800 ${rm.borderClass}`}
-                  >
-                    <span className="text-4xl">{rel.emoji}</span>
-                    <span className={`mt-2 rounded px-2 py-0.5 text-[10px] font-black ${rm.badgeClass}`}>
-                      {rm.label}
-                    </span>
-                    <div className="mt-1.5 text-sm font-black text-white">{rel.name}</div>
-                    <div className="mt-1 text-[11px] font-bold text-amber-300">{rel.shortStat}</div>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">{rel.desc}</p>
-                  </button>
-                );
-              })}
             </div>
           </div>
         </div>

@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Camera,
   Compass,
-  Gamepad2,
   Map as MapIcon,
   Moon,
   Music,
@@ -103,9 +101,11 @@ export function PixelAuroraTown({
   onOpenMap,
   onReturnStation,
   onOpenSnowstormManor,
-  onOpenArcade,
-  onOpenPhoto,
+  onOpenArcade: _onOpenArcade,
+  onOpenPhoto: _onOpenPhoto,
 }: PixelAuroraTownProps) {
+  void _onOpenArcade;
+  void _onOpenPhoto;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -814,7 +814,10 @@ export function PixelAuroraTown({
         : null;
 
   return (
-    <div className="game-no-select relative h-full w-full overflow-hidden bg-[#071124]">
+    <div
+      data-px-theme="aurora"
+      className="game-no-select relative h-full w-full overflow-hidden bg-[#071124]"
+    >
       {/* ========== SHARED 16:9 STAGE (ZERO-CROP ON TABLETS/DESKTOP/LANDSCAPE, PANNABLE ON PORTRAIT PHONES) ========== */}
       <div
         ref={stageScrollRef}
@@ -1000,15 +1003,15 @@ export function PixelAuroraTown({
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
-          <div className="stardew-wood pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 shadow-2xl">
-            <span className="text-xs font-black whitespace-nowrap text-[#3d2210]">
+          <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
+            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {playerAction.label}
             </span>
             {playerAction.secondaryLabel && (
               <button
                 type="button"
                 onClick={handleSecondaryAction}
-                className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+                className="px-btn px-btn-accent"
               >
                 {playerAction.secondaryLabel}
               </button>
@@ -1020,7 +1023,7 @@ export function PixelAuroraTown({
                   soundEngine.playClick();
                   clearPlayerAction();
                 }}
-                className="rounded-lg border border-amber-800/40 bg-[#451a03]/15 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#3d2210] transition hover:bg-[#451a03]/25"
+                className="px-btn"
               >
                 起身
               </button>
@@ -1032,40 +1035,81 @@ export function PixelAuroraTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !playerAction && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2">
-          <div className="stardew-wood rounded-xl px-3.5 py-2 text-center text-xs font-black text-[#3d2210] shadow-xl">
+          <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
             {toastMsg}
           </div>
         </div>
       )}
 
-      {/* ========== MOBILE COMPACT TOP HUD (< 768px) ========== */}
-      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex flex-col gap-1.5 md:hidden">
-        <div className="stardew-wood flex items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onOpenMap();
-              }}
-              className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-            >
-              <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-              <span>世界地图</span>
-            </button>
+      {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
+      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+        <div className="px-hud-bar pointer-events-auto min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenMap();
+            }}
+            title="世界地图"
+            className="px-btn"
+          >
+            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>地图</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playDoorOpen();
-                onReturnStation();
-              }}
-              className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-            >
-              <TrainFront className="h-3.5 w-3.5 shrink-0 text-sky-800" />
-              <span>回东东镇</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playDoorOpen();
+              onReturnStation();
+            }}
+            title="乘车返回东东森林车站"
+            className="px-btn"
+          >
+            <TrainFront className="h-3.5 w-3.5 shrink-0" />
+            <span>返回</span>
+          </button>
+
+          <span className="px-plate min-w-0">
+            <span className="truncate">❄️ 雪松镇</span>
+            <span className="shrink-0 opacity-45">·</span>
+            <span className="shrink-0">🍯 {coins}</span>
+          </span>
+        </div>
+
+        <div className="px-hud-bar pointer-events-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onCycleSky();
+            }}
+            title={`切换天色（当前：${skyLabel}）`}
+            aria-label={`切换天色（当前：${skyLabel}）`}
+            className="px-btn px-btn-icon"
+          >
+            {skyMode === 'day' ? (
+              <Sun className="h-3.5 w-3.5" />
+            ) : skyMode === 'sunset' ? (
+              <Sunset className="h-3.5 w-3.5" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setShowAllTags((v) => !v);
+            }}
+            data-active={showAllTags ? 'true' : undefined}
+            title={showAllTags ? '隐藏场景标签' : '显示场景标签'}
+            aria-label={showAllTags ? '隐藏场景标签' : '显示场景标签'}
+            className="px-btn px-btn-icon"
+          >
+            <Compass className="h-3.5 w-3.5" />
+          </button>
 
           <button
             type="button"
@@ -1073,200 +1117,44 @@ export function PixelAuroraTown({
               worldBgmEngine.unlock();
               worldBgmEngine.toggleMute();
             }}
-            aria-label="切换背景音乐"
-            className="stardew-btn inline-flex min-h-[38px] w-9 shrink-0 items-center justify-center rounded-lg"
+            data-active={musicOn ? 'true' : undefined}
+            title={musicOn ? `静音音乐（${bgmStatus.title}）` : '开启背景音乐'}
+            aria-label={musicOn ? '静音音乐' : '开启背景音乐'}
+            className="px-btn px-btn-icon"
           >
-            {musicOn ? (
-              <Music className="h-3.5 w-3.5 text-emerald-700" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5 opacity-70" />
-            )}
+            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-75" />}
           </button>
         </div>
-
-        <div className="pointer-events-none flex items-center justify-between gap-1 px-0.5">
-          <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-emerald-300/60 bg-[#0b1f38]/92 px-2 py-0.5 text-[11px] font-black text-emerald-200 shadow-sm">
-            <span className="truncate">❄️ 极光雪松镇</span>
-            <span className="shrink-0 opacity-40">|</span>
-            <span className="shrink-0 text-amber-200">🍯 {coins}</span>
-          </div>
-
-          <div className="pointer-events-auto flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onCycleSky();
-              }}
-              className="stardew-btn inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap"
-            >
-              {skyMode === 'day' ? (
-                <Sun className="h-3 w-3 text-amber-600" />
-              ) : skyMode === 'sunset' ? (
-                <Sunset className="h-3 w-3 text-orange-600" />
-              ) : (
-                <Moon className="h-3 w-3 text-indigo-700" />
-              )}
-              <span>{skyLabel}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setShowAllTags((v) => !v);
-              }}
-              className={`stardew-btn inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
-                showAllTags ? 'ring-2 ring-emerald-500' : ''
-              }`}
-            >
-              <Compass className="h-3 w-3" />
-              <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ========== DESKTOP PROMINENT TOP-LEFT CONTROLS (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden flex-wrap items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:left-2 [@media(max-height:460px)]:py-1">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onOpenMap();
-          }}
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
-        >
-          <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-          <span>🗺️ 世界地图</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playDoorOpen();
-            onReturnStation();
-          }}
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
-        >
-          <TrainFront className="h-3.5 w-3.5 shrink-0 text-sky-800" />
-          <span className="hidden lg:inline">🚉 乘车回东东镇</span>
-          <span className="lg:hidden">回东东镇</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setShowAllTags((v) => !v);
-          }}
-          title="显示或隐藏极光雪松镇场景标签"
-          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7 ${
-            showAllTags ? 'ring-2 ring-emerald-600' : ''
-          }`}
-        >
-          <Compass className="h-3.5 w-3.5 shrink-0 text-teal-800" />
-          <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onCycleSky();
-          }}
-          title="切换晴昼 / 极光暮 / 极光夜"
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
-        >
-          {skyMode === 'day' ? (
-            <Sun className="h-3.5 w-3.5 text-amber-600" />
-          ) : skyMode === 'sunset' ? (
-            <Sunset className="h-3.5 w-3.5 text-orange-600" />
-          ) : (
-            <Moon className="h-3.5 w-3.5 text-indigo-800" />
-          )}
-          <span>{skyLabel}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            worldBgmEngine.unlock();
-            worldBgmEngine.toggleMute();
-          }}
-          title={musicOn ? `静音 BGM（当前：${bgmStatus.title}）` : '开启背景音乐'}
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
-        >
-          {musicOn ? (
-            <Music className="h-3.5 w-3.5 text-emerald-700" />
-          ) : (
-            <VolumeX className="h-3.5 w-3.5 opacity-70" />
-          )}
-          <span className="hidden xl:inline">{musicOn ? '音乐开' : '静音'}</span>
-        </button>
-
-        {onOpenArcade && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenArcade();
-            }}
-            className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
-          >
-            <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-fuchsia-800" />
-            <span className="hidden lg:inline">游艺厅</span>
-          </button>
-        )}
-
-        {onOpenPhoto && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenPhoto();
-            }}
-            title="拍一张极光雪松镇留念照"
-            className="stardew-btn inline-flex h-8 w-8 items-center justify-center rounded-lg [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
-          >
-            <Camera className="h-3.5 w-3.5 text-sky-800" />
-          </button>
-        )}
-      </div>
-
-      {/* ========== DESKTOP COMPACT TOP-RIGHT LOCATION & COIN BADGE ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-black text-[#3d2210] md:flex [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:py-1">
-        <span>❄️ 极光雪松镇</span>
-        <span className="opacity-35">|</span>
-        <span className="text-amber-900">🍯 {coins}</span>
       </div>
 
       {/* ========== MODAL 1: ☕ 霜糖热可可木屋 · 雪狐店主「霜糖」 ========== */}
       {activePanel === 'cocoa_menu' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            data-px-theme="aurora"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
                 <span>🦊</span>
-                <span>霜糖热可可木屋 · 雪狐店主「霜糖」</span>
+                <span>霜糖热可可木屋 · 店主「霜糖」</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-3 p-4 text-[#3d2210]">
-              <p className="rounded-xl border border-rose-300/70 bg-rose-50/80 px-3 py-2 text-xs leading-relaxed font-bold text-rose-950">
+            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+              <p className="px-card px-3 py-2 text-xs leading-relaxed font-bold">
                 🦊 霜糖：{AURORA_NPCS.frost_fox.intro}
               </p>
 
@@ -1283,16 +1171,14 @@ export function PixelAuroraTown({
                         vfxRef.current.spawnFeedbackPill(216, 224, `${treat.emoji} ${treat.name}！`, '#fda4af');
                         koiRef.current?.burst(0.5, 0.5, '#fb7185', { count: 16 });
                       }}
-                      className={`flex w-full items-start gap-2.5 rounded-xl border-2 px-3 py-2 text-left transition ${
-                        picked
-                          ? 'border-rose-500 bg-rose-100/80 shadow-sm'
-                          : 'border-[#d6a76c] bg-[#fff8e7] hover:bg-[#ffefc9]'
+                      className={`px-card flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition hover:brightness-110 ${
+                        picked ? 'ring-2 ring-[var(--px-accent)]' : ''
                       }`}
                     >
                       <span className="mt-0.5 text-xl">{treat.emoji}</span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-black text-[#3d2210]">{treat.name}</div>
-                        <div className="mt-0.5 text-[11px] leading-snug font-semibold text-[#6b4226]">
+                        <div className="text-xs font-black text-[var(--px-fg)]">{treat.name}</div>
+                        <div className="mt-0.5 text-[11px] leading-snug font-semibold text-[var(--px-muted)]">
                           {treat.desc}
                         </div>
                       </div>
@@ -1302,7 +1188,7 @@ export function PixelAuroraTown({
               </div>
 
               {selectedCocoa && (
-                <div className="rounded-xl border border-amber-400/70 bg-amber-50/90 px-3 py-2 text-xs leading-relaxed font-bold text-amber-950">
+                <div className="px-card border-[var(--px-accent)] px-3 py-2 text-xs leading-relaxed font-bold text-[var(--px-fg)]">
                   {selectedCocoa.quote}
                 </div>
               )}
@@ -1311,9 +1197,9 @@ export function PixelAuroraTown({
                 <button
                   type="button"
                   onClick={() => setActivePanel(null)}
-                  className="stardew-btn rounded-xl px-4 py-1.5 text-xs font-black"
+                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                 >
-                  继续赏极光喝可可 ✨
+                  继续赏极光 ✨
                 </button>
               </div>
             </div>
@@ -1324,86 +1210,52 @@ export function PixelAuroraTown({
       {/* ========== MODAL 2: 🏰 暴风雪山庄古堡大门 / ✨ 雪松暖庄（已净化） ========== */}
       {activePanel === 'manor_entrance' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className={`w-full max-w-md overflow-hidden rounded-2xl border-2 shadow-2xl ${
-              manorCleared
-                ? 'border-amber-300/80 bg-gradient-to-b from-[#3b2514] via-[#2b1c12] to-[#20140d] text-amber-50'
-                : 'border-indigo-400/70 bg-gradient-to-b from-[#131d36] via-[#192647] to-[#11192e] text-slate-100'
-            }`}
+            data-px-theme={manorCleared ? 'manor-purified' : 'manor'}
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div
-              className={`flex items-center justify-between border-b px-4 py-3 ${
-                manorCleared
-                  ? 'border-amber-300/35 bg-amber-950/60'
-                  : 'border-indigo-400/35 bg-indigo-950/60'
-              }`}
-            >
-              <div
-                className={`flex items-center gap-2 text-sm font-black ${
-                  manorCleared ? 'text-amber-100' : 'text-indigo-100'
-                }`}
-              >
-                <Sparkles className={`h-4 w-4 ${manorCleared ? 'text-amber-300' : 'text-purple-300'}`} />
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
+                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
                 <span>
                   {manorCleared
-                    ? '✨ 雪松暖庄（已净化） · 暴风雪山庄'
-                    : '❄️ 《暴风雪山庄 · 雪松古堡密室录》'}
+                    ? '雪松暖庄（已净化）· 暴风雪山庄'
+                    : '《暴风雪山庄 · 雪松古堡密室录》'}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
-                className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
-                  manorCleared
-                    ? 'border-amber-300/35 bg-amber-900/50 text-amber-100 hover:bg-amber-800/60'
-                    : 'border-indigo-300/30 bg-indigo-900/50 text-indigo-100 hover:bg-indigo-800/60'
-                }`}
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-3.5 p-4">
-              <div
-                className={`rounded-xl border p-3 text-xs leading-relaxed ${
-                  manorCleared
-                    ? 'border-amber-300/35 bg-amber-950/45 text-amber-100/95'
-                    : 'border-purple-400/35 bg-slate-900/65 text-indigo-100/95'
-                }`}
-              >
+            <div className="space-y-3.5 p-4 text-[var(--px-fg)]">
+              <div className="px-card p-3 text-xs leading-relaxed font-semibold">
                 {manorCleared
                   ? '笼罩雪松古堡的镜魅阴霾已随黎明彻底散去！温暖的橡木双开门大敞，壁炉炊烟袅袅升起，彩灯与冬青花环点亮了整座阿尔卑斯暖庄——你可以随时推门重温那场精彩的推理传奇！'
                   : '大雪封山的极光之夜，雪岭高处的花岗岩古堡灯火摇曳。风雪火把在铁门两侧猎猎作响，受邀而来的访客们正等候着一场沉浸式冬夜推理探险……'}
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
+              <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
                 {manorCleared ? (
                   <>
-                    <div className="rounded-lg border border-amber-300/35 bg-amber-900/40 px-2 py-2 text-amber-200">
-                      🔥 暖炉炊烟
-                    </div>
-                    <div className="rounded-lg border border-emerald-300/30 bg-emerald-950/45 px-2 py-2 text-emerald-200">
-                      🎄 已净化开放
-                    </div>
-                    <div className="rounded-lg border border-yellow-300/35 bg-yellow-900/35 px-2 py-2 text-yellow-200">
-                      🏆 破案名侦探
-                    </div>
+                    <div className="px-card px-2 py-2">🔥 暖炉炊烟</div>
+                    <div className="px-card px-2 py-2">🎄 已净化开放</div>
+                    <div className="px-card px-2 py-2">🏆 破案名侦探</div>
                   </>
                 ) : (
                   <>
-                    <div className="rounded-lg border border-sky-400/25 bg-sky-950/45 px-2 py-2 text-sky-200">
-                      ❄️ 孤悬雪岭
-                    </div>
-                    <div className="rounded-lg border border-purple-400/25 bg-purple-950/45 px-2 py-2 text-purple-200">
-                      🕯️ 现场搜证
-                    </div>
-                    <div className="rounded-lg border border-amber-400/25 bg-amber-950/45 px-2 py-2 text-amber-200">
-                      🔍 逻辑破局
-                    </div>
+                    <div className="px-card px-2 py-2">❄️ 孤悬雪岭</div>
+                    <div className="px-card px-2 py-2">🕯️ 现场搜证</div>
+                    <div className="px-card px-2 py-2">🔍 逻辑破局</div>
                   </>
                 )}
               </div>
@@ -1415,7 +1267,7 @@ export function PixelAuroraTown({
                     soundEngine.playClick();
                     setActivePanel(null);
                   }}
-                  className="rounded-xl border border-slate-500/50 bg-slate-800/80 px-3.5 py-2 text-xs font-black text-slate-200 hover:bg-slate-700/80"
+                  className="px-btn px-3.5 py-1.5 text-xs"
                 >
                   先逛雪松镇
                 </button>
@@ -1426,13 +1278,9 @@ export function PixelAuroraTown({
                     setActivePanel(null);
                     onOpenSnowstormManor();
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-black shadow-lg transition hover:brightness-110 ${
-                    manorCleared
-                      ? 'border-amber-200/80 bg-gradient-to-r from-amber-500 to-yellow-400 text-amber-950'
-                      : 'border-purple-300/60 bg-gradient-to-r from-indigo-600 to-purple-600 text-white'
-                  }`}
+                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                 >
-                  <span>{manorCleared ? '✨ 拜访雪松暖庄（重温）' : '🏰 推开古堡大门'}</span>
+                  <span>{manorCleared ? '✨ 拜访暖庄' : '🏰 推开古堡大门'}</span>
                 </button>
               </div>
             </div>
@@ -1443,35 +1291,38 @@ export function PixelAuroraTown({
       {/* ========== MODAL 3: 🚉 极光雪岭车站 RETURN CONFIRMATION ========== */}
       {activePanel === 'station_confirm' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className="stardew-wood w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
                 <span>🚉</span>
                 <span>极光雪岭车站</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs leading-relaxed font-bold text-[#3d2210]">
-              <p>雪国蒸汽专列已在站台鸣笛候发，准备搭乘列车返回温暖的「东东森林车站」吗？</p>
+            <div className="space-y-3 p-4 text-xs leading-relaxed font-bold text-[var(--px-fg)]">
+              <p className="px-card p-3">
+                雪国蒸汽专列已在站台鸣笛候发，准备搭乘列车返回温暖的「东东森林车站」吗？
+              </p>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setActivePanel(null)}
-                  className="rounded-xl border border-amber-800/35 bg-[#451a03]/10 px-3 py-1.5 text-xs font-black text-[#3d2210]"
+                  className="px-btn px-3 py-1.5 text-xs"
                 >
-                  再赏会儿极光
+                  再赏极光
                 </button>
                 <button
                   type="button"
@@ -1480,9 +1331,9 @@ export function PixelAuroraTown({
                     setActivePanel(null);
                     onReturnStation();
                   }}
-                  className="stardew-btn rounded-xl px-4 py-1.5 text-xs font-black"
+                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                 >
-                  🚉 乘车回东东镇
+                  🚉 乘车返回
                 </button>
               </div>
             </div>
@@ -1493,15 +1344,15 @@ export function PixelAuroraTown({
       {/* ========== MODAL 4: EXCLUSIVE ALPINE NPC CHAT (圆滚滚 / 冰岩) ========== */}
       {activeNpcProfile && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className="stardew-wood w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
                 <span>{activeNpcProfile.emoji}</span>
                 <span>
                   {activeNpcProfile.title}「{activeNpcProfile.name}」
@@ -1510,16 +1361,17 @@ export function PixelAuroraTown({
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-[#3d2210]">
-              <p className="text-[11px] leading-relaxed font-semibold text-[#6b4226]">
+            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+              <p className="text-[11px] leading-relaxed font-semibold text-[var(--px-muted)]">
                 {activeNpcProfile.intro}
               </p>
-              <div className="rounded-xl border-2 border-[#d6a76c] bg-[#fff8e7] px-3 py-2.5 text-xs leading-relaxed font-black">
+              <div className="px-card px-3 py-2.5 text-xs leading-relaxed font-black">
                 “{activeNpcProfile.quotes[npcQuoteIdx % activeNpcProfile.quotes.length]}”
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -1529,14 +1381,14 @@ export function PixelAuroraTown({
                     soundEngine.playClick();
                     setNpcQuoteIdx((n) => (n + 1) % activeNpcProfile.quotes.length);
                   }}
-                  className="rounded-xl border border-amber-800/35 bg-[#451a03]/10 px-3 py-1.5 text-xs font-black text-[#3d2210]"
+                  className="px-btn px-3 py-1.5 text-xs"
                 >
                   换句聊聊 💬
                 </button>
                 <button
                   type="button"
                   onClick={() => setActivePanel(null)}
-                  className="stardew-btn rounded-xl px-4 py-1.5 text-xs font-black"
+                  className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                 >
                   挥手告别 ✨
                 </button>

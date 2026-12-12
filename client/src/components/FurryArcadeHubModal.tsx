@@ -496,30 +496,29 @@ export function FurryArcadeHubModal({
     <>
       {!activeMini && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-xs"
+          data-px-theme="arcade"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2.5 backdrop-blur-xs sm:p-4"
           onClick={onClose}
         >
           <div
-            className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-2 border-violet-400/80 bg-[#0d1021] text-slate-100 shadow-[0_0_50px_rgba(139,92,246,0.4)]"
+            className="px-modal max-h-[94dvh] w-full max-w-4xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/40 bg-gradient-to-r from-[#1a103b] via-[#131838] to-[#1e1238] px-4 py-2.5 sm:px-5 sm:py-3.5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
-              <div className="flex items-center gap-2.5">
-                <Gamepad2 className="h-5 w-5 text-fuchsia-300 [@media(max-height:540px)]:h-4 [@media(max-height:540px)]:w-4" />
-                <div>
-                  <h2 className="text-base font-black tracking-wide text-white sm:text-lg [@media(max-height:540px)]:text-sm">
-                    🕹️ 东东福瑞像素游艺厅
-                  </h2>
-                  <p className="text-[11px] font-semibold text-violet-200/80 [@media(max-height:540px)]:hidden">
-                    全站 29 款完整内置游戏（含 K404 午夜规则怪谈列车 / 高考六科零基础学院 / 力扣热题100 / 吉米多维奇 / Three.js 3D）· 共享 🍯
-                  </p>
-                </div>
+            <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+              <div className="flex items-center gap-2">
+                <Gamepad2 className="h-5 w-5 text-cyan-300 [@media(max-height:540px)]:h-4 [@media(max-height:540px)]:w-4" />
+                <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
+                  🕹️ 福瑞像素游艺厅
+                </h2>
+                <span className="px-plate text-[10px] sm:text-[11px]">
+                  {ARCADE_GAMES.length} 款机台
+                </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-lg border border-amber-400/60 bg-amber-950/70 px-3 py-1 text-xs font-black text-amber-200">
-                  🍯 {coins} 蜜罐币
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span className="px-plate text-amber-200">
+                  🍯 {coins}
                 </span>
                 <button
                   type="button"
@@ -529,9 +528,9 @@ export function FurryArcadeHubModal({
                     onLaunchZone('arcade');
                   }}
                   title="传送至可漫游的实体像素游艺厅房间，点击微缩游戏机台游玩"
-                  className="rounded-lg border border-fuchsia-400/70 bg-fuchsia-950/75 px-3 py-1 text-xs font-black text-fuchsia-200 hover:bg-fuchsia-900"
+                  className="px-btn"
                 >
-                  🏛️ 进入实体游艺厅
+                  🏛️ 实体游艺厅
                 </button>
                 {onOpenGameCards && (
                   <button
@@ -541,9 +540,9 @@ export function FurryArcadeHubModal({
                       onClose();
                       onOpenGameCards();
                     }}
-                    className="rounded-lg border border-sky-400/60 bg-sky-950/70 px-3 py-1 text-xs font-black text-sky-200 hover:bg-sky-900"
+                    className="px-btn"
                   >
-                    🎮 东东游戏名片墙
+                    🎮 名片墙
                   </button>
                 )}
                 <button
@@ -552,17 +551,17 @@ export function FurryArcadeHubModal({
                     soundEngine.playClick();
                     onClose();
                   }}
-                  title="关闭游艺厅目录并返回当前场景 (ESC)"
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/65 bg-amber-950/80 px-2.5 py-1 text-xs font-black text-amber-100 hover:border-amber-300 hover:bg-amber-900/90"
+                  title="关闭游艺厅目录 (ESC)"
+                  aria-label="关闭游艺厅"
+                  className="px-close"
                 >
                   <X className="h-4 w-4" />
-                  <span>关闭</span>
                 </button>
               </div>
             </div>
 
             {/* Category Filter Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-violet-500/30 bg-[#12142b] px-4 py-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2">
               {ARCADE_CATEGORIES.map((cat) => {
                 const isActive = activeCat === cat.id;
                 const count =
@@ -573,49 +572,46 @@ export function FurryArcadeHubModal({
                   <button
                     key={cat.id}
                     type="button"
+                    data-active={isActive ? 'true' : undefined}
                     onClick={() => {
                       soundEngine.playClick();
                       setActiveCat(cat.id);
                     }}
-                    className={`shrink-0 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-black transition ${
-                      isActive
-                        ? 'border-amber-300 bg-amber-400/20 text-amber-200 shadow-xs'
-                        : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-violet-400/60 hover:text-white'
-                    }`}
+                    className={`px-btn shrink-0 ${isActive ? 'px-btn-accent' : ''}`}
                   >
                     <span>{cat.emoji}</span>
                     <span>{cat.label}</span>
                     {cat.id !== 'all' && (
-                      <span className="rounded bg-white/10 px-1 text-[10px] text-slate-300">{count}</span>
+                      <span className="rounded-[2px] bg-black/30 px-1 text-[10px] opacity-85">{count}</span>
                     )}
                   </button>
                 );
               })}
             </div>
 
-            {/* 20-Game Arcade Grid */}
+            {/* Arcade Cabinet Grid */}
             <div className="grid grid-cols-1 gap-3 overflow-y-auto p-4 sm:grid-cols-2 lg:grid-cols-3">
               {visibleGames.map((g) => (
                 <button
                   key={g.id}
                   type="button"
                   onClick={() => handleCardClick(g.id)}
-                  className={`group flex flex-col justify-between rounded-xl border-2 bg-gradient-to-br p-4 text-left transition duration-150 hover:-translate-y-0.5 hover:shadow-xl ${g.gradient} ${g.border}`}
+                  className={`px-card group flex flex-col justify-between bg-gradient-to-br p-3.5 text-left transition duration-150 hover:-translate-y-0.5 hover:brightness-110 ${g.gradient} ${g.border}`}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-3xl leading-none">{g.emoji}</span>
-                      <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                      <span className="px-plate text-[10px]">
                         {g.tag}
                       </span>
                     </div>
-                    <h3 className="mt-2.5 text-base font-black text-white group-hover:text-amber-200">
+                    <h3 className="mt-2.5 text-base font-black text-white group-hover:text-cyan-200">
                       {g.title}
                     </h3>
-                    <div className="mt-0.5 text-[10px] font-bold text-sky-300/90">{g.difficulty}</div>
-                    <p className="mt-2 text-xs leading-relaxed text-slate-300">{g.desc}</p>
+                    <div className="mt-0.5 text-[10px] font-bold text-cyan-300/90">{g.difficulty}</div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--px-fg)]/85">{g.desc}</p>
                   </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 text-[11px] font-black text-amber-300">
+                  <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-2 text-[11px] font-black text-amber-300">
                     <span className="inline-flex items-center gap-1">
                       <Sparkles className="h-3 w-3" />
                       立即开玩
@@ -659,8 +655,8 @@ export function FurryArcadeHubModal({
       {activeMini === 'skyrunner3d' && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1022]/85 p-4 backdrop-blur-xs">
-              <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-cyan-300/80 bg-[#12142b] px-7 py-5 text-center shadow-[0_0_40px_rgba(34,211,238,0.25)]">
+            <div data-px-theme="arcade" className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
+              <div className="px-modal items-center gap-3 px-7 py-5 text-center">
                 <div className="flex items-center gap-2 text-2xl animate-pulse">
                   <span>🌌</span>
                   <span>🐾</span>
@@ -669,8 +665,8 @@ export function FurryArcadeHubModal({
                 <div className="text-sm font-black tracking-wide text-cyan-200">
                   加载 3D 星穹滑翔跑酷中...
                 </div>
-                <div className="h-2 w-40 overflow-hidden rounded-full border border-cyan-400/40 bg-slate-900">
-                  <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-fuchsia-400" />
+                <div className="h-2 w-40 overflow-hidden rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
+                  <div className="h-full w-1/2 animate-pulse bg-gradient-to-r from-cyan-400 via-sky-400 to-fuchsia-400" />
                 </div>
               </div>
             </div>
@@ -784,15 +780,15 @@ export function FurryArcadeHubModal({
       {activeMini === 'demidovich' && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b1022]/85 p-4 backdrop-blur-xs">
-              <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-300/80 bg-[#12142b] px-7 py-5 text-center shadow-2xl">
+            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
+              <div className="px-modal items-center gap-3 px-7 py-5 text-center">
                 <div className="flex items-center gap-2 text-2xl animate-pulse">
                   <span>📐</span>
                   <span>∫</span>
                   <span>✨</span>
                 </div>
                 <div className="text-sm font-black tracking-wide text-amber-200">
-                  加载吉米多维奇数学分析 LaTeX 自习室中...
+                  加载吉米多维奇数学分析自习室中...
                 </div>
               </div>
             </div>
@@ -808,8 +804,8 @@ export function FurryArcadeHubModal({
       {activeMini === 'leetcode100' && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b1022]/85 p-4 backdrop-blur-xs">
-              <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-cyan-300/80 bg-[#0d1224] px-7 py-5 text-center shadow-2xl">
+            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
+              <div className="px-modal items-center gap-3 px-7 py-5 text-center">
                 <div className="flex items-center gap-2 text-2xl animate-pulse">
                   <span>💻</span>
                   <span>⚡</span>
@@ -832,15 +828,15 @@ export function FurryArcadeHubModal({
       {activeMini === 'gaokao' && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b1022]/85 p-4 backdrop-blur-xs">
-              <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-emerald-300/80 bg-[#0d1628] px-7 py-5 text-center shadow-2xl">
+            <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0618]/85 p-4 backdrop-blur-xs">
+              <div className="px-modal items-center gap-3 px-7 py-5 text-center">
                 <div className="flex items-center gap-2 text-2xl animate-pulse">
                   <span>🎓</span>
                   <span>📖</span>
                   <span>✨</span>
                 </div>
                 <div className="text-sm font-black tracking-wide text-emerald-200">
-                  加载高考突击·六科零基础趣味通关学院中...
+                  加载高考六科学院中...
                 </div>
               </div>
             </div>

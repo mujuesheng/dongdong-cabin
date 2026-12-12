@@ -648,7 +648,10 @@ export function PixelArcadeHall({
   ];
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#120c1a]">
+    <div
+      data-px-theme="arcade"
+      className="relative h-full w-full overflow-hidden bg-[#120c1a]"
+    >
       {/* Shared 16:9 Stage: panoramic horizontal touch-pan on portrait phones, crisp uncropped 16:9 fit on >= md so all 18 models & labels align 1:1 */}
       <div
         ref={stageScrollRef}
@@ -827,16 +830,16 @@ export function PixelArcadeHall({
           {pickerStation && pickerStation.pickerOptions && (
             <div
               style={getPickerPopoverStyle(pickerStation)}
-              className="absolute z-30 hidden w-[268px] max-w-[90vw] rounded-2xl border-2 border-amber-300/90 bg-[#130e2b]/96 p-3 text-slate-100 shadow-[0_14px_40px_rgba(0,0,0,0.8)] backdrop-blur-sm md:block [@media(max-height:520px)]:hidden"
+              className="px-modal absolute z-30 hidden w-[276px] max-w-[90vw] md:flex [@media(max-height:520px)]:hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mb-2 flex items-center justify-between gap-2 border-b border-violet-400/35 pb-2">
+              <div className="px-modal-head">
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-black text-amber-200">
+                  <div className="truncate text-xs font-black">
                     {pickerStation.emoji} {pickerStation.label}
                   </div>
-                  <div className="text-[10px] font-bold text-violet-200/80">
-                    点击下方任意游戏 · 立即投币开玩
+                  <div className="text-[10px] font-bold opacity-80">
+                    点击任意游戏 · 立即开玩
                   </div>
                 </div>
                 <button
@@ -845,14 +848,14 @@ export function PixelArcadeHall({
                     soundEngine.playClick();
                     setPickerStation(null);
                   }}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-violet-400/40 bg-violet-950/80 text-violet-200 hover:bg-violet-900"
+                  className="px-close"
                   aria-label="关闭游戏选择浮窗"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
 
-              <div className="grid max-h-[240px] grid-cols-1 gap-1.5 overflow-y-auto pr-0.5">
+              <div className="grid max-h-[240px] grid-cols-1 gap-1.5 overflow-y-auto p-2.5">
                 {pickerStation.pickerOptions.map((opt) => (
                   <button
                     key={opt.gameId}
@@ -862,22 +865,22 @@ export function PixelArcadeHall({
                       setPickerStation(null);
                       onLaunchArcadeGame(opt.gameId);
                     }}
-                    className="group flex items-center justify-between gap-2 rounded-xl border border-violet-400/40 bg-[#1d1642]/90 px-2.5 py-2 text-left transition hover:border-amber-300 hover:bg-[#2a205c]"
+                    className="px-card group flex cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:brightness-115"
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-black/35 text-base">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-[var(--px-card-border)] bg-black/35 text-base">
                         {opt.emoji}
                       </span>
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-black text-white group-hover:text-amber-200">
+                        <div className="truncate text-xs font-black text-[var(--px-fg)]">
                           {opt.title}
                         </div>
-                        <div className="truncate text-[10px] font-semibold text-sky-200/80">
+                        <div className="truncate text-[10px] font-semibold text-[var(--px-muted)]">
                           {opt.tag}
                         </div>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-md border border-amber-300/60 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                    <span className="px-plate shrink-0 text-[10px]">
                       开玩 ▶
                     </span>
                   </button>
@@ -891,23 +894,23 @@ export function PixelArcadeHall({
       {/* Centered Touch-Friendly Picker Sheet for Portrait Phones (390x844) & Short Landscape (844x390) — Zero Off-Screen Clipping! */}
       {pickerStation && pickerStation.pickerOptions && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs md:hidden [@media(max-height:520px)]:flex"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-3 md:hidden [@media(max-height:520px)]:flex"
           onClick={() => {
             soundEngine.playClick();
             setPickerStation(null);
           }}
         >
           <div
-            className="flex max-h-[calc(100dvh-24px)] w-full max-w-sm flex-col overflow-hidden rounded-2xl border-2 border-amber-300/90 bg-[#130e2b]/98 p-3 text-slate-100 shadow-[0_14px_40px_rgba(0,0,0,0.85)] [@media(max-height:520px)]:max-w-md"
+            className="px-modal max-h-[calc(100dvh-24px)] w-full max-w-sm [@media(max-height:520px)]:max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-violet-400/35 pb-2">
+            <div className="px-modal-head">
               <div className="min-w-0">
-                <div className="truncate text-xs font-black text-amber-200">
+                <div className="truncate text-xs font-black">
                   {pickerStation.emoji} {pickerStation.label}
                 </div>
-                <div className="text-[10px] font-bold text-violet-200/80">
-                  点击下方任意游戏 · 立即投币开玩
+                <div className="text-[10px] font-bold opacity-80">
+                  点击任意游戏 · 立即开玩
                 </div>
               </div>
               <button
@@ -916,14 +919,14 @@ export function PixelArcadeHall({
                   soundEngine.playClick();
                   setPickerStation(null);
                 }}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet-400/40 bg-violet-950/80 text-violet-200 hover:bg-violet-900"
+                className="px-close"
                 aria-label="关闭游戏选择浮窗"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-y-auto pr-0.5 [@media(max-height:520px)]:grid-cols-2">
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-y-auto p-3 [@media(max-height:520px)]:grid-cols-2">
               {pickerStation.pickerOptions.map((opt) => (
                 <button
                   key={opt.gameId}
@@ -933,22 +936,22 @@ export function PixelArcadeHall({
                     setPickerStation(null);
                     onLaunchArcadeGame(opt.gameId);
                   }}
-                  className="group flex min-h-[46px] items-center justify-between gap-2 rounded-xl border border-violet-400/40 bg-[#1d1642]/90 px-2.5 py-2 text-left transition hover:border-amber-300 hover:bg-[#2a205c] active:scale-[0.99]"
+                  className="px-card group flex min-h-[46px] cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:brightness-115 active:scale-[0.99]"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-black/35 text-base">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-[var(--px-card-border)] bg-black/35 text-base">
                       {opt.emoji}
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-black text-white group-hover:text-amber-200">
+                      <div className="truncate text-xs font-black text-[var(--px-fg)]">
                         {opt.title}
                       </div>
-                      <div className="truncate text-[10px] font-semibold text-sky-200/80">
+                      <div className="truncate text-[10px] font-semibold text-[var(--px-muted)]">
                         {opt.tag}
                       </div>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-md border border-amber-300/60 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                  <span className="px-plate shrink-0 text-[10px]">
                     开玩 ▶
                   </span>
                 </button>
@@ -958,46 +961,78 @@ export function PixelArcadeHall({
         </div>
       )}
 
-      {/* ========== MOBILE COMPACT TOP HUD (< 768px) ========== */}
-      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex flex-col gap-1.5 md:hidden">
-        <div className="stardew-wood flex items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onOpenMap();
-              }}
-              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-            >
-              <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-              <span>地图</span>
-            </button>
+      {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
+      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+        <div className="px-hud-bar pointer-events-auto min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenMap();
+            }}
+            title="世界地图"
+            className="px-btn"
+          >
+            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>地图</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onOpenArcade();
-              }}
-              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-            >
-              <span>🕹️</span>
-              <span>快捷目录</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playDoorOpen();
+              onChangeZone('loft');
+            }}
+            title="返回二楼阁楼"
+            className="px-btn"
+          >
+            <Home className="h-3.5 w-3.5 shrink-0" />
+            <span>回阁楼</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playDoorOpen();
-                onChangeZone('loft');
-              }}
-              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-            >
-              <Home className="h-3.5 w-3.5 shrink-0 text-amber-900" />
-              <span>回阁楼</span>
-            </button>
-          </div>
+          <span
+            title={`当前位置 · 称号：${equippedTitleLabel || '绒谷初访者'}`}
+            className="px-plate min-w-0"
+          >
+            <span className="truncate">🕹️ 游艺厅</span>
+            <span className="shrink-0 opacity-45">·</span>
+            <span className="shrink-0">🍯 {coins}</span>
+          </span>
+        </div>
+
+        <div className="px-hud-bar pointer-events-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setShowAllTags((v) => !v);
+            }}
+            data-active={showAllTags ? 'true' : undefined}
+            title={showAllTags ? '隐藏机台标签' : '显示全部机台标签'}
+            aria-label={showAllTags ? '隐藏机台标签' : '显示全部机台标签'}
+            className="px-btn px-btn-icon"
+          >
+            <Compass className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              worldBgmEngine.unlock();
+              if (onOpenJukebox) {
+                soundEngine.playClick();
+                onOpenJukebox();
+              } else {
+                worldBgmEngine.toggleMute();
+              }
+            }}
+            data-active={musicOn ? 'true' : undefined}
+            title={`黑胶点唱机：${bgmStatus.title}`}
+            aria-label="切换背景音乐或点唱机"
+            className="px-btn px-btn-icon"
+          >
+            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-75" />}
+          </button>
 
           <button
             type="button"
@@ -1005,156 +1040,36 @@ export function PixelArcadeHall({
               soundEngine.playClick();
               setMoreMenuOpen((v) => !v);
             }}
-            aria-label="展开更多功能"
-            className="stardew-btn inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap"
+            data-active={moreMenuOpen ? 'true' : undefined}
+            title={moreMenuOpen ? '收起菜单' : '更多功能'}
+            aria-label={moreMenuOpen ? '收起菜单' : '更多功能'}
+            className="px-btn px-btn-icon"
           >
-            {moreMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            <span>更多</span>
+            {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
           </button>
         </div>
-
-        <div className="pointer-events-none flex items-center justify-between gap-2 px-0.5">
-          <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-amber-400/60 bg-[#1a1333]/92 px-2.5 py-0.5 text-[11px] font-black text-amber-200 shadow-sm">
-            <span className="truncate">🕹️ 像素游艺厅</span>
-            <span className="shrink-0 opacity-40">|</span>
-            <span className="shrink-0">🍯 {coins}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              setShowAllTags((v) => !v);
-            }}
-            className={`stardew-btn pointer-events-auto inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
-              showAllTags ? 'ring-2 ring-amber-600' : ''
-            }`}
-          >
-            <Compass className="h-3 w-3" />
-            <span>{showAllTags ? '隐藏标签' : '机台标签'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ========== DESKTOP COMPACT TOP-LEFT HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:left-2 [@media(max-height:460px)]:py-1">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onOpenMap();
-          }}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
-        >
-          <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-          <span><span className="hidden lg:inline">世界</span>地图</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onOpenArcade();
-          }}
-          title="打开全部27款游艺厅快捷目录面板"
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
-        >
-          <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-fuchsia-800" />
-          <span>快捷目录</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playDoorOpen();
-            onChangeZone('loft');
-          }}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
-        >
-          <Home className="h-3.5 w-3.5 shrink-0 text-amber-900" />
-          <span>回阁楼</span>
-        </button>
-
-        <span
-          title={`当前位置 · 称号：${equippedTitleLabel || '绒谷初访者'}`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-700/40 bg-[#451a03]/10 px-2 py-1 text-xs font-black whitespace-nowrap text-[#3d2210] [@media(max-height:460px)]:py-0.5"
-        >
-          <span className="hidden lg:inline">🕹️ 像素游艺厅</span>
-          <span className="lg:hidden">🕹️ 游艺厅</span>
-          <span className="opacity-35">|</span>
-          <span className="text-amber-900">🍯 {coins}</span>
-        </span>
-      </div>
-
-      {/* ========== DESKTOP COMPACT TOP-RIGHT HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:py-1">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setShowAllTags((v) => !v);
-          }}
-          title="显示或隐藏全部 18 台机台与桌游标签"
-          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7 ${
-            showAllTags ? 'ring-2 ring-amber-600' : ''
-          }`}
-        >
-          <Compass className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-          <span>{showAllTags ? '隐藏标签' : '机台标签'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            worldBgmEngine.unlock();
-            if (onOpenJukebox) {
-              soundEngine.playClick();
-              onOpenJukebox();
-            } else {
-              worldBgmEngine.toggleMute();
-            }
-          }}
-          title={`黑胶点唱机：${bgmStatus.title}`}
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
-        >
-          {musicOn ? (
-            <Music className="h-3.5 w-3.5 text-emerald-700" />
-          ) : (
-            <VolumeX className="h-3.5 w-3.5 opacity-70" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setMoreMenuOpen((v) => !v);
-          }}
-          className="stardew-btn inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:px-2"
-        >
-          {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
-          <span>{moreMenuOpen ? '收起' : '更多'}</span>
-        </button>
       </div>
 
       {/* ========== UNIFIED "更多" DRAWER (Mobile Bottom Sheet + Desktop Popover) ========== */}
       {moreMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:items-start md:justify-end md:bg-black/25 md:pt-16 md:pr-4 md:backdrop-blur-[1px] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
-            className="stardew-wood safe-pb flex max-h-[calc(100dvh-16px)] w-full max-w-sm flex-col overflow-hidden rounded-2xl shadow-2xl [@media(max-height:520px)]:max-w-lg"
+            className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
-                <Sparkles className="h-4 w-4 text-amber-700" />
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
+                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
                 <span>🕹️ 东东像素游艺厅 · 快捷工具</span>
               </div>
               <button
                 type="button"
                 onClick={() => setMoreMenuOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1167,9 +1082,9 @@ export function PixelArcadeHall({
                   soundEngine.playClick();
                   onOpenArcade();
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
-                <span className="text-base">🕹️</span>
+                <Gamepad2 className="h-4 w-4" />
                 <span>28款目录</span>
               </button>
               <button
@@ -1179,7 +1094,7 @@ export function PixelArcadeHall({
                   soundEngine.playClick();
                   setShowAllTags((v) => !v);
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">🏷️</span>
                 <span>{showAllTags ? '隐藏标签' : '全部标签'}</span>
@@ -1192,7 +1107,7 @@ export function PixelArcadeHall({
                     soundEngine.playClick();
                     onOpenStudio('character');
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">✨</span>
                   <span>角色换装</span>
@@ -1206,7 +1121,7 @@ export function PixelArcadeHall({
                     soundEngine.playCatMeow();
                     onOpenPetCare();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">🐾</span>
                   <span>萌宠互动</span>
@@ -1220,7 +1135,7 @@ export function PixelArcadeHall({
                     soundEngine.playClick();
                     onOpenTrophyHall();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">🏆</span>
                   <span>成就殿堂</span>
@@ -1235,7 +1150,7 @@ export function PixelArcadeHall({
                     const snap = canvasRef.current ? canvasRef.current.toDataURL('image/png') : null;
                     onTakePhoto(snap, '🕹️ 东东像素游艺厅');
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">📸</span>
                   <span>拍立得</span>
@@ -1253,7 +1168,7 @@ export function PixelArcadeHall({
                     worldBgmEngine.toggleMute();
                   }
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">{musicOn ? '🎵' : '🔇'}</span>
                 <span>点唱机</span>
@@ -1266,7 +1181,7 @@ export function PixelArcadeHall({
                     soundEngine.playClick();
                     onOpenGuide();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">📖</span>
                   <span>漫游指南</span>
@@ -1279,7 +1194,7 @@ export function PixelArcadeHall({
                   soundEngine.playDoorOpen();
                   onChangeZone('yard');
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">🏡</span>
                 <span>去庭院</span>
@@ -1290,37 +1205,37 @@ export function PixelArcadeHall({
       )}
 
       {/* Desktop Bottom-Left Control Hint */}
-      <div className="pointer-events-none fixed bottom-3 left-4 z-20 hidden rounded-lg border border-amber-400/50 bg-[#140e28]/88 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow-sm xl:block">
-        WASD / 点击散步 · 点击任意街机 / 赛车 / 牌桌 / 刷题台直接开玩 ·{' '}
-        <span className="rounded bg-amber-400/20 px-1 font-mono font-black text-amber-200">E</span> 互动 ·{' '}
-        <span className="rounded bg-amber-400/20 px-1 font-mono font-black text-amber-200">Ctrl+K</span> 传送
+      <div className="px-plate pointer-events-none fixed bottom-3 left-4 z-20 hidden text-[11px] font-bold xl:inline-flex">
+        WASD / 点击散步 · 点击任意街机直接开玩 · [E] 互动 · [Ctrl+K] 传送
       </div>
 
       {/* Desktop Bottom-Right Emotes + 4-Room Switcher */}
       <div className="fixed right-4 bottom-3 z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-2">
         <div className="relative">
           {emotePickerOpen && (
-            <div className="stardew-wood absolute right-0 bottom-full mb-2 flex w-44 flex-col gap-1 rounded-xl p-1.5 shadow-xl">
-              <div className="flex items-center justify-between px-1.5 py-0.5 text-[10px] font-black text-[#6b3e1f]">
-                <span>✨ 角色表情</span>
+            <div className="px-modal absolute right-0 bottom-full mb-2 w-44">
+              <div className="px-modal-head py-1.5 text-[10px]">
+                <span className="font-black">✨ 角色表情</span>
                 <span className="font-mono opacity-75">1-5</span>
               </div>
-              {PLAYER_EMOTES.map((em) => (
-                <button
-                  key={em.id}
-                  type="button"
-                  onClick={() => triggerPlayerEmote(em.id)}
-                  className="flex items-center justify-between rounded-lg border border-transparent px-2 py-1 text-left text-xs font-black text-[#451a03] transition-colors hover:border-[#c89242] hover:bg-[#fff8e1]"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <span>{em.emoji}</span>
-                    <span>{em.label}</span>
-                  </span>
-                  <span className="rounded bg-[#593318]/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-[#6b3e1f]">
-                    {em.key}
-                  </span>
-                </button>
-              ))}
+              <div className="flex flex-col gap-1 p-1.5">
+                {PLAYER_EMOTES.map((em) => (
+                  <button
+                    key={em.id}
+                    type="button"
+                    onClick={() => triggerPlayerEmote(em.id)}
+                    className="px-btn w-full justify-between px-2 py-1"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span>{em.emoji}</span>
+                      <span>{em.label}</span>
+                    </span>
+                    <span className="font-mono text-[10px] opacity-80">
+                      {em.key}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           <button
@@ -1329,16 +1244,15 @@ export function PixelArcadeHall({
               soundEngine.playClick();
               setEmotePickerOpen((v) => !v);
             }}
+            data-active={emotePickerOpen ? 'true' : undefined}
             title="角色像素表情动作（快捷键 1–5）"
-            className={`stardew-btn inline-flex items-center justify-center rounded-xl border-2 border-[#c89242] bg-[#fdf2d0]/95 px-2.5 py-1.5 text-xs font-black text-[#4a260a] shadow-lg hover:bg-[#fff8e1] ${
-              emotePickerOpen ? 'ring-2 ring-amber-500' : ''
-            }`}
+            className="px-btn px-btn-icon"
           >
             <span>😊</span>
           </button>
         </div>
 
-        <div className="stardew-wood flex items-center gap-1 rounded-xl px-2 py-1.5">
+        <div className="px-hud-bar">
           {indoorTabs.map(([id, label]) => (
             <button
               key={id}
@@ -1348,11 +1262,7 @@ export function PixelArcadeHall({
                 soundEngine.playDoorOpen();
                 onChangeZone(id);
               }}
-              className={`rounded-lg px-2 py-1 text-[11px] font-black transition-all ${
-                id === 'arcade'
-                  ? 'border-2 border-[#593318] bg-[#fde08d] text-[#3d2210]'
-                  : 'text-[#6b3e1f] hover:bg-[#fcecc9]'
-              }`}
+              className={id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}
             >
               {label}
             </button>
@@ -1360,12 +1270,9 @@ export function PixelArcadeHall({
         </div>
       </div>
 
-      {/* Mobile Bottom 4-Room Switcher & Touch Hint (< 768px) */}
-      <div className="fixed right-2.5 bottom-[max(0.6rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1.5 md:hidden">
-        <div className="pointer-events-none rounded-full border border-amber-400/50 bg-[#140e28]/90 px-3 py-0.5 text-[10px] font-bold text-amber-100 shadow-xs">
-          点击任意街机模型开玩 · 左右滑动漫步游艺厅
-        </div>
-        <div className="stardew-wood flex w-full max-w-md items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
+      {/* Mobile Bottom 4-Room Switcher (< 768px) */}
+      <div className="fixed right-2.5 bottom-[max(0.6rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1 md:hidden">
+        <div className="px-hud-bar flex w-full max-w-md justify-between gap-1">
           {indoorTabs.map(([id, label]) => (
             <button
               key={id}
@@ -1375,11 +1282,7 @@ export function PixelArcadeHall({
                 soundEngine.playDoorOpen();
                 onChangeZone(id);
               }}
-              className={`min-h-[40px] flex-1 rounded-lg px-1.5 py-1 text-[11px] font-black whitespace-nowrap transition-all ${
-                id === 'arcade'
-                  ? 'border-2 border-[#593318] bg-[#fde08d] text-[#3d2210] shadow-xs'
-                  : 'text-[#6b3e1f] hover:bg-[#fcecc9]'
-              }`}
+              className={`flex-1 ${id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}`}
             >
               {label}
             </button>

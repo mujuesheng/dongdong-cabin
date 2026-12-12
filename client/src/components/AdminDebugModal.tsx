@@ -34,6 +34,7 @@ import {
 } from '../lib/furryWeapons';
 import type { DungeonStage, DungeonSubFloor, EventKind } from '../lib/roguelikeDungeon';
 import { soundEngine } from '../lib/sound';
+import { getTownHoneyCoins, setTownHoneyCoins } from '../lib/townEconomy';
 
 export interface AdminDebugModalProps {
   unlocked: boolean;
@@ -238,6 +239,8 @@ export function AdminDebugModal({
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
+  const [customGoldInput, setCustomGoldInput] = useState('1000');
+  const [townCoinsInput, setTownCoinsInput] = useState(() => String(getTownHoneyCoins()));
 
   // Console state
   const [activeTab, setActiveTab] = useState<DebugTab>('stage');
@@ -400,30 +403,26 @@ export function AdminDebugModal({
   if (!unlocked) {
     return (
       <div
-        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/82 p-3 pt-4 backdrop-blur-sm sm:items-center sm:p-4"
+        data-px-theme="dungeon"
+        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-3 pt-4 sm:items-center sm:p-4"
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
       >
         <div
-          className="my-auto w-full max-w-md overflow-hidden rounded-3xl border-2 border-indigo-400/60 bg-slate-950/95 text-slate-100 shadow-[0_0_50px_rgba(99,102,241,0.3)]"
+          className="px-modal my-auto w-full max-w-md"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-slate-800 bg-gradient-to-r from-indigo-950/90 via-slate-900/95 to-purple-950/85 px-4 py-3 sm:px-5 sm:py-4">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-indigo-400/60 bg-indigo-500/20 text-indigo-200 sm:h-9 sm:w-9">
-                <KeyRound className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-white sm:text-base">🔐 管理员模式验证</h2>
-                <p className="text-[10px] text-slate-400 sm:text-[11px]">解锁地牢开发者控制台与全要素测试</p>
-              </div>
+          <div className="px-modal-head">
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-[#fbbf24]" />
+              <h2 className="text-sm font-black sm:text-base">管理员验证</h2>
             </div>
             <button
               type="button"
               title="关闭 (ESC)"
               onClick={handleClose}
-              className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-300 transition hover:border-slate-500 hover:text-white"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -502,49 +501,50 @@ export function AdminDebugModal({
   // ============================================================================
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/82 p-2.5 backdrop-blur-sm sm:items-center sm:p-4"
+      data-px-theme="dungeon"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-2.5 sm:items-center sm:p-4"
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
     >
       <div
-        className="my-auto flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border-2 border-amber-400/60 bg-slate-950/95 text-slate-100 shadow-[0_0_60px_rgba(250,204,21,0.22)]"
+        className="px-modal my-auto max-h-[92dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Console Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-gradient-to-r from-slate-900 via-indigo-950/80 to-rose-950/60 px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-base font-black tracking-wide text-white sm:text-lg">
-              🛠️ 管理员调试台 (DEV MODE)
+        <div className="px-modal-head flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-black tracking-wide sm:text-base">
+              🛠️ 管理员作弊台
             </h2>
-            <span className="rounded-full border border-sky-400/50 bg-sky-500/15 px-2.5 py-0.5 font-mono text-[11px] font-black text-sky-200">
-              当前 {currentStage}-{currentSubFloor}
+            <span className="px-plate font-mono text-[11px]">
+              {currentStage}-{currentSubFloor}
             </span>
             {toast && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/60 bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-black text-emerald-200">
+              <span className="px-plate text-[11px] text-emerald-300">
                 <Check className="h-3 w-3" />
                 {toast}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
                 soundEngine.playClick();
                 onLockAdmin();
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/70 bg-rose-950/80 px-3 py-1.5 text-xs font-black text-rose-200 transition hover:border-rose-400 hover:bg-rose-900/90 hover:text-white"
+              className="px-btn"
             >
               <Lock className="h-3.5 w-3.5" />
-              🔒 退出管理员
+              <span>锁定</span>
             </button>
             <button
               type="button"
-              title="关闭调试台 (ESC)"
+              title="关闭 (ESC)"
               onClick={handleClose}
-              className="rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-slate-300 transition hover:border-slate-500 hover:text-white"
+              className="px-close"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1092,36 +1092,107 @@ export function AdminDebugModal({
           {/* ================================================================ */}
           {activeTab === 'status' && (
             <div className="space-y-5">
-              {/* Quick Player Buffs */}
-              <div>
-                <div className="mb-2.5 text-xs font-black text-slate-300">快捷属性与资源补给：</div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playSecretUnlock();
-                      onAddGold(200);
-                      showToast('已获得 +200 金币');
-                    }}
-                    className="flex items-center justify-center gap-2.5 rounded-2xl border-2 border-amber-300/85 bg-gradient-to-r from-amber-950/80 to-yellow-900/60 px-5 py-4 text-sm font-black text-amber-100 shadow-[0_0_20px_rgba(250,204,21,0.2)] transition hover:border-amber-200 hover:brightness-110 active:scale-[0.98]"
-                  >
-                    <Coins className="h-5 w-5 text-amber-300" />
-                    <span>🪙 +200 金币</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playHeal();
-                      onFullHealAndMaxSummon();
-                      showToast('已满血满魂 + 解锁 10 召唤栏位');
-                    }}
-                    className="flex items-center justify-center gap-2.5 rounded-2xl border-2 border-emerald-300/85 bg-gradient-to-r from-emerald-950/80 to-teal-900/60 px-5 py-4 text-sm font-black text-emerald-100 shadow-[0_0_20px_rgba(52,211,153,0.2)] transition hover:border-emerald-200 hover:brightness-110 active:scale-[0.98]"
-                  >
-                    <Heart className="h-5 w-5 text-rose-400" />
-                    <span>💖 满血满魂 + 10召唤栏位</span>
-                  </button>
+              {/* Quick Player Buffs + Arbitrary Gold & Town Honey Coin Editors */}
+              <div className="space-y-3">
+                <div className="px-card space-y-2.5 p-3">
+                  <div className="text-xs font-black text-amber-200">🪙 地牢局内金币自由调整：</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      value={customGoldInput}
+                      onChange={(e) => setCustomGoldInput(e.target.value)}
+                      onKeyDown={stopInputKeyLeak}
+                      onKeyUp={stopInputKeyLeak}
+                      className="w-32 select-text border-2 border-[#5e527a] bg-[#0e0c17] px-2.5 py-1.5 font-mono text-xs font-black text-amber-200 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const amt = Math.trunc(Number(customGoldInput) || 0);
+                        soundEngine.playSecretUnlock();
+                        onAddGold(amt);
+                        showToast(`地牢金币 ${amt >= 0 ? '+' : ''}${amt}`);
+                      }}
+                      className="px-btn px-btn-accent"
+                    >
+                      <Coins className="h-3.5 w-3.5" />
+                      <span>增减指定金币</span>
+                    </button>
+                    {[500, 2000, 99999].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playSecretUnlock();
+                          onAddGold(amt);
+                          showToast(`已获得 +${amt} 地牢金币`);
+                        }}
+                        className="px-btn"
+                      >
+                        +{amt}G
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                <div className="px-card space-y-2.5 p-3">
+                  <div className="flex items-center justify-between text-xs font-black text-amber-200">
+                    <span>🍯 全站通用蜜罐币直接设定：</span>
+                    <span className="px-plate">当前 {getTownHoneyCoins().toLocaleString()}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      max={999999999}
+                      value={townCoinsInput}
+                      onChange={(e) => setTownCoinsInput(e.target.value)}
+                      onKeyDown={stopInputKeyLeak}
+                      onKeyUp={stopInputKeyLeak}
+                      className="w-36 select-text border-2 border-[#5e527a] bg-[#0e0c17] px-2.5 py-1.5 font-mono text-xs font-black text-amber-200 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = setTownHoneyCoins(Number(townCoinsInput) || 0);
+                        setTownCoinsInput(String(next));
+                        soundEngine.playSecretUnlock();
+                        showToast(`通用蜜罐币已设为 ${next.toLocaleString()} 🍯`);
+                      }}
+                      className="px-btn px-btn-accent"
+                    >
+                      立即设定蜜罐币
+                    </button>
+                    {[9999, 99999, 999999].map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => {
+                          const next = setTownHoneyCoins(val);
+                          setTownCoinsInput(String(next));
+                          soundEngine.playSecretUnlock();
+                          showToast(`通用蜜罐币已设为 ${next.toLocaleString()} 🍯`);
+                        }}
+                        className="px-btn"
+                      >
+                        设 {val.toLocaleString()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playHeal();
+                    onFullHealAndMaxSummon();
+                    showToast('已满血满魂 + 解锁 10 召唤栏位');
+                  }}
+                  className="px-btn px-btn-accent w-full py-2.5 text-xs"
+                >
+                  <Heart className="h-4 w-4" />
+                  <span>💖 满血满魂 + 10 召唤栏位</span>
+                </button>
               </div>
 
               {/* Event NPC Spawner */}

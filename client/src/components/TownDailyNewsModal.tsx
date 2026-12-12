@@ -664,16 +664,6 @@ const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
     jumpLabel: '去二楼阁楼',
   },
   {
-    id: 'floating_sky_island',
-    emoji: '🏝️',
-    title: '3D 浮空星穹像素岛',
-    tag: 'WebGL 奇观',
-    body: '除了 2D 横版福瑞小镇，打开世界地图或站台导览还能一键升空进入 Three.js 打造的「3D 浮空像素岛」——360° 自由旋转俯瞰木屋、瀑布、风车与漂浮云海！',
-    hint: '小贴士：在快捷命令面板 (Ctrl+K) 中输入「3D」也可秒速开启浮空岛视角。',
-    jumpZone: 'station',
-    jumpLabel: '去森林站台',
-  },
-  {
     id: 'json_save_vault',
     emoji: '💾',
     title: '全站 JSON 存档保险箱',

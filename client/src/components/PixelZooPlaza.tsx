@@ -1131,29 +1131,27 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   };
 
   return (
-    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#060914] text-slate-100 select-none">
-      {/* Compact Top Bar */}
-      <header className="z-20 flex shrink-0 items-center justify-between gap-2 border-b border-sky-500/30 bg-[#0a1022]/95 px-3 py-1.5">
-        <div className="flex items-center gap-2">
+    <div
+      data-px-theme="zoo"
+      className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#060914] text-[var(--px-fg)] select-none"
+    >
+      {/* Bespoke Pixel Stage Header */}
+      <header className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 px-3 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={() => {
               soundEngine.playDoorOpen();
               onChangeZone('market');
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-950/60 px-2.5 py-1 text-xs font-bold text-amber-100 hover:bg-amber-900/70 cursor-pointer"
+            title="返回夜市广场"
+            className="px-btn"
           >
-            <DoorOpen className="h-3.5 w-3.5" />
-            <span>← 返回夜市广场</span>
+            <DoorOpen className="h-3.5 w-3.5 shrink-0" />
+            <span>← 夜市</span>
           </button>
-          <span
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-black ${
-              zooCleared
-                ? 'border-amber-300/70 bg-amber-950/70 text-amber-100'
-                : 'border-sky-400/45 bg-sky-950/75 text-sky-200'
-            }`}
-          >
-            {zooCleared ? '✨ 404 星海动物园 · 已净化开放' : '🦁 404 午夜动物园 · 正门广场'}
+          <span className="px-plate truncate">
+            {zooCleared ? '✨ 404星海园' : '🦁 404动物园'}
           </span>
         </div>
 
@@ -1163,16 +1161,17 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             soundEngine.playClick();
             onOpenMap();
           }}
-          className="inline-flex items-center gap-1 rounded-lg border border-sky-400/50 bg-slate-900/85 px-2.5 py-1 text-xs font-bold text-sky-100 hover:bg-slate-800 cursor-pointer"
+          title="世界地图"
+          className="px-btn"
         >
-          <MapIcon className="h-3.5 w-3.5" />
-          <span>世界地图</span>
+          <MapIcon className="h-3.5 w-3.5 shrink-0" />
+          <span>地图</span>
         </button>
       </header>
 
       {/* Main 1280x720 Canvas Stage */}
       <main className="relative flex min-h-0 flex-1 items-center justify-center p-2">
-        <div className="relative aspect-[16/9] max-h-full w-full max-w-[1160px] overflow-hidden rounded-xl border border-sky-500/35 bg-black shadow-2xl">
+        <div className="relative aspect-[16/9] max-h-full w-full max-w-[1160px] overflow-hidden rounded-[4px] border-2 border-[var(--px-frame)] bg-black shadow-2xl">
           <canvas
             ref={canvasRef}
             data-webgl2-scene={zooCleared ? 'vivid_outdoor' : 'horror_mystery'}
@@ -1184,7 +1183,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             style={{ imageRendering: 'pixelated' }}
           />
           {toast && (
-            <div className="pointer-events-none absolute top-3 left-1/2 z-20 max-w-[90%] -translate-x-1/2 rounded-xl border border-sky-400/60 bg-[#0b1224]/95 px-3.5 py-1.5 text-xs font-bold text-sky-100 shadow-lg">
+            <div className="px-hud-bar pointer-events-none absolute top-3 left-1/2 z-20 max-w-[90%] -translate-x-1/2 px-3.5 py-1.5 text-xs font-bold text-[var(--px-fg)]">
               {toast}
             </div>
           )}
@@ -1192,11 +1191,11 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       </main>
 
       {/* Footer Quick Actions */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-sky-500/25 bg-[#0a1022]/95 px-3 py-1.5 text-xs">
-        <span className="text-slate-300/90">
+      <footer className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 border-t-2 border-b-0 border-[var(--px-ink)] px-3 py-1.5 text-xs">
+        <span className="truncate text-[var(--px-muted)]">
           {zooCleared
-            ? '点击敞开的「404 星海动物园」拱门或按 [E] 即可随时重游园区（左侧可与售票员互动，右侧可赏晴空蓝鲸穹顶馆）'
-            : '点击宏伟的「404 午夜动物园」铁艺大门或按 [E] 即可进入副本（左侧可逛售票亭，右侧可看蓝鲸穹顶馆）'}
+            ? '点击「404 星海动物园」拱门或按 [E] 重游园区'
+            : '点击「404 午夜动物园」铁艺大门或按 [E] 进入副本'}
         </span>
         <button
           type="button"
@@ -1204,14 +1203,10 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             soundEngine.playDoorOpen();
             onChangeZone('midnight_zoo');
           }}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border-2 px-3.5 py-1 text-xs font-black shadow-md hover:brightness-105 cursor-pointer ${
-            zooCleared
-              ? 'border-amber-200 bg-gradient-to-r from-amber-300 via-yellow-300 to-emerald-300 text-slate-950'
-              : 'border-sky-300 bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950'
-          }`}
+          className="px-btn px-btn-accent shrink-0 px-3 py-1"
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>{zooCleared ? '✨ 游览 404 星海动物园' : '🦁 踏入 404 午夜动物园'}</span>
+          <Sparkles className="h-3.5 w-3.5 shrink-0" />
+          <span>{zooCleared ? '游览星海园' : '踏入动物园'}</span>
         </button>
       </footer>
     </div>

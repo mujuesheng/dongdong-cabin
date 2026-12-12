@@ -1092,6 +1092,7 @@ export function PixelStoryLandmarkHub({
 
   return (
     <div
+      data-px-theme={landmark}
       className="game-no-select relative h-full w-full overflow-hidden"
       style={{ backgroundColor: meta.bgHex }}
     >
@@ -1328,15 +1329,15 @@ export function PixelStoryLandmarkHub({
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {!theaterOpen && !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt)) && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
-          <div className="stardew-wood pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 shadow-2xl">
-            <span className="text-xs font-black whitespace-nowrap text-[#3d2210]">
+          <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
+            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {playerAction ? playerAction.label : '⛲ 昭盛星晶喷泉许愿涌动中'}
             </span>
             {playerAction?.secondaryLabel && (
               <button
                 type="button"
                 onClick={handleSecondaryAction}
-                className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+                className="px-btn px-btn-accent"
               >
                 {playerAction.secondaryLabel}
               </button>
@@ -1346,7 +1347,7 @@ export function PixelStoryLandmarkHub({
                 <button
                   type="button"
                   onClick={triggerFountainCoinToss}
-                  className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+                  className="px-btn"
                 >
                   🪙 再抛金币
                 </button>
@@ -1357,7 +1358,7 @@ export function PixelStoryLandmarkHub({
                     setFountainWishPrompt(false);
                     setActiveModal('fountain');
                   }}
-                  className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+                  className="px-btn px-btn-accent"
                 >
                   ✨ 每日打卡 +10🍯
                 </button>
@@ -1370,7 +1371,7 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playClick();
                   clearPlayerAction();
                 }}
-                className="rounded-lg border border-amber-800/40 bg-[#451a03]/15 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#3d2210] transition hover:bg-[#451a03]/25"
+                className="px-btn"
               >
                 起身
               </button>
@@ -1381,55 +1382,106 @@ export function PixelStoryLandmarkHub({
 
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !theaterOpen && !playerAction && !(landmark === 'zhaosheng' && fountainWishPrompt) && (
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2">
-          <div className="stardew-wood rounded-xl px-3.5 py-2 text-center text-xs font-black text-[#3d2210] shadow-xl">
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2">
+          <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
             {toastMsg}
           </div>
         </div>
       )}
 
-      {/* ========== MOBILE COMPACT TOP HUD (< 768px) ========== */}
-      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex flex-col gap-1.5 md:hidden">
-        <div className="stardew-wood flex items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onOpenMap();
-              }}
-              className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-            >
-              <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-              <span>地图</span>
-            </button>
+      {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
+      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+        <div className="px-hud-bar pointer-events-auto min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenMap();
+            }}
+            title="世界地图"
+            className="px-btn"
+          >
+            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>地图</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playDoorOpen();
-                onChangeZone('yard');
-              }}
-              className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-            >
-              <Home className="h-3.5 w-3.5 shrink-0 text-emerald-800" />
-              <span>回小屋</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playDoorOpen();
+              onChangeZone('yard');
+            }}
+            title="返回东东的小屋"
+            className="px-btn"
+          >
+            <Home className="h-3.5 w-3.5 shrink-0" />
+            <span>回小屋</span>
+          </button>
 
-            {onOpenArcade && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onOpenArcade();
-                }}
-                className="stardew-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-              >
-                <span>🕹️</span>
-                <span>游艺厅</span>
-              </button>
+          <span
+            title={`当前位置：${meta.regionName} · 称号：${equippedTitleLabel || '星海旅人'}`}
+            className="px-plate min-w-0"
+          >
+            <span className="truncate">
+              {meta.emoji} {meta.shortName}
+            </span>
+            <span className="shrink-0 opacity-45">·</span>
+            <span className="shrink-0">🍯 {coins}</span>
+          </span>
+        </div>
+
+        <div className="px-hud-bar pointer-events-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onCycleSky();
+            }}
+            title={`切换天色（当前：${skyLabel}）`}
+            aria-label={`切换天色（当前：${skyLabel}）`}
+            className="px-btn px-btn-icon"
+          >
+            {skyMode === 'day' ? (
+              <Sun className="h-3.5 w-3.5" />
+            ) : skyMode === 'sunset' ? (
+              <Sunset className="h-3.5 w-3.5" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" />
             )}
-          </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setShowAllTags((v) => !v);
+            }}
+            data-active={showAllTags ? 'true' : undefined}
+            title={showAllTags ? '隐藏广场标签' : '显示广场标签'}
+            aria-label={showAllTags ? '隐藏广场标签' : '显示广场标签'}
+            className="px-btn px-btn-icon"
+          >
+            <Compass className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              worldBgmEngine.unlock();
+              if (onOpenJukebox) {
+                soundEngine.playClick();
+                onOpenJukebox();
+              } else {
+                worldBgmEngine.toggleMute();
+              }
+            }}
+            data-active={musicOn ? 'true' : undefined}
+            title={`黑胶点唱机：${bgmStatus.title}`}
+            aria-label="切换背景音乐或点唱机"
+            className="px-btn px-btn-icon"
+          >
+            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-75" />}
+          </button>
 
           <button
             type="button"
@@ -1437,197 +1489,44 @@ export function PixelStoryLandmarkHub({
               soundEngine.playClick();
               setMoreMenuOpen((v) => !v);
             }}
-            aria-label="展开更多功能"
-            className="stardew-btn inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap"
+            data-active={moreMenuOpen ? 'true' : undefined}
+            title={moreMenuOpen ? '收起菜单' : '更多工具'}
+            aria-label={moreMenuOpen ? '收起菜单' : '更多工具'}
+            className="px-btn px-btn-icon"
           >
-            {moreMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            <span>更多</span>
+            {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
           </button>
         </div>
-
-        <div className="pointer-events-none flex items-center justify-between gap-1.5 px-0.5">
-          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-amber-300/60 bg-[#14172b]/92 px-2.5 py-0.5 text-[11px] font-black text-amber-200 shadow-sm">
-            <span>
-              {meta.emoji} {meta.shortName}
-            </span>
-            <span className="opacity-40">|</span>
-            <span>🍯 {coins}</span>
-          </div>
-          <div className="pointer-events-auto flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onCycleSky();
-              }}
-              className="stardew-btn inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black"
-            >
-              {skyMode === 'day' ? (
-                <Sun className="h-3 w-3 text-amber-600" />
-              ) : skyMode === 'sunset' ? (
-                <Sunset className="h-3 w-3 text-orange-600" />
-              ) : (
-                <Moon className="h-3 w-3 text-indigo-700" />
-              )}
-              <span>{skyLabel}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setShowAllTags((v) => !v);
-              }}
-              className={`stardew-btn inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black ${
-                showAllTags ? 'ring-2 ring-amber-600' : ''
-              }`}
-            >
-              <Compass className="h-3 w-3" />
-              <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ========== DESKTOP COMPACT TOP-LEFT HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onOpenMap();
-          }}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
-        >
-          <MapIcon className="h-3.5 w-3.5 text-amber-800" />
-          <span>世界地图</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playDoorOpen();
-            onChangeZone('yard');
-          }}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
-        >
-          <Home className="h-3.5 w-3.5 text-emerald-800" />
-          <span>回小屋</span>
-        </button>
-
-        {onOpenArcade && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenArcade();
-            }}
-            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
-          >
-            <Gamepad2 className="h-3.5 w-3.5 text-fuchsia-800" />
-            <span>游艺厅</span>
-          </button>
-        )}
-
-        <span
-          title={`当前位置：${meta.regionName} · 称号：${equippedTitleLabel || '星海旅人'}`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-700/40 bg-[#451a03]/10 px-2 py-1 text-xs font-black whitespace-nowrap text-[#3d2210]"
-        >
-          <span>
-            {meta.emoji} {meta.name}
-          </span>
-          <span className="opacity-35">|</span>
-          <span className="text-amber-900">🍯 {coins}</span>
-        </span>
-      </div>
-
-      {/* ========== DESKTOP COMPACT TOP-RIGHT HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setShowAllTags((v) => !v);
-          }}
-          title="显示或隐藏广场互动标签"
-          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black ${
-            showAllTags ? 'ring-2 ring-amber-600' : ''
-          }`}
-        >
-          <Compass className="h-3.5 w-3.5 text-amber-800" />
-          <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onCycleSky();
-          }}
-          title="切换晴昼 / 落日 / 星夜天色"
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
-        >
-          {skyMode === 'day' ? (
-            <Sun className="h-3.5 w-3.5 text-amber-600" />
-          ) : skyMode === 'sunset' ? (
-            <Sunset className="h-3.5 w-3.5 text-orange-600" />
-          ) : (
-            <Moon className="h-3.5 w-3.5 text-indigo-800" />
-          )}
-          <span>{skyLabel}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            worldBgmEngine.unlock();
-            if (onOpenJukebox) {
-              soundEngine.playClick();
-              onOpenJukebox();
-            } else {
-              worldBgmEngine.toggleMute();
-            }
-          }}
-          title={`黑胶点唱机：${bgmStatus.title}`}
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
-        >
-          {musicOn ? (
-            <Music className="h-3.5 w-3.5 text-emerald-700" />
-          ) : (
-            <VolumeX className="h-3.5 w-3.5 opacity-70" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setMoreMenuOpen((v) => !v);
-          }}
-          className="stardew-btn inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-black"
-        >
-          {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
-          <span>{moreMenuOpen ? '收起' : '更多'}</span>
-        </button>
       </div>
 
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
       {emoteBarOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
           onClick={() => setEmoteBarOpen(false)}
         >
           <div
-            className="stardew-wood rounded-2xl p-3 shadow-2xl"
+            className="px-modal w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-2 text-xs font-black text-[#3d2210]">🎭 角色气泡表情</div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="px-modal-head">
+              <span className="text-xs font-black">🎭 角色气泡表情</span>
+              <button
+                type="button"
+                onClick={() => setEmoteBarOpen(false)}
+                aria-label="关闭"
+                className="px-close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5 p-3">
               {PLAYER_EMOTES.map((em) => (
                 <button
                   key={em.id}
                   type="button"
                   onClick={() => triggerEmote(em.id)}
-                  className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-black"
+                  className="px-btn"
                 >
                   <span>{em.emoji}</span>
                   <span>{em.label}</span>
@@ -1641,16 +1540,16 @@ export function PixelStoryLandmarkHub({
       {/* ========== UNIFIED "更多" COLLAPSED DRAWER ========== */}
       {moreMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:items-start md:justify-end md:bg-black/25 md:pt-16 md:pr-4 md:backdrop-blur-[1px] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
-            className="stardew-wood safe-pb flex max-h-[calc(100dvh-16px)] w-full max-w-sm flex-col overflow-hidden rounded-2xl shadow-2xl [@media(max-height:520px)]:max-w-lg"
+            className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
-                <Sparkles className="h-4 w-4 text-amber-700" />
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
+                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
                 <span>
                   {meta.emoji} {meta.name} · 快捷工具
                 </span>
@@ -1658,7 +1557,8 @@ export function PixelStoryLandmarkHub({
               <button
                 type="button"
                 onClick={() => setMoreMenuOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1672,10 +1572,10 @@ export function PixelStoryLandmarkHub({
                     setMoreMenuOpen(false);
                     activateHotspot(sp);
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">{sp.emoji}</span>
-                  <span className="truncate max-w-full">{sp.shortLabel}</span>
+                  <span className="max-w-full truncate">{sp.shortLabel}</span>
                 </button>
               ))}
 
@@ -1687,7 +1587,7 @@ export function PixelStoryLandmarkHub({
                   setSeason(next);
                   showToast(`已切换广场季节：${getTownSeasonMeta(next).emoji} ${getTownSeasonMeta(next).label}`);
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">{seasonMeta.emoji}</span>
                 <span>季节：{seasonMeta.shortLabel}</span>
@@ -1700,7 +1600,7 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playClick();
                   setEmoteBarOpen(true);
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">🎭</span>
                 <span>快捷表情</span>
@@ -1713,7 +1613,7 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playClick();
                   onOpenStudio('character');
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">✨</span>
                 <span>角色换装</span>
@@ -1726,7 +1626,7 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playCatMeow();
                   onOpenStudio('pet');
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">🐾</span>
                 <span>萌宠装扮</span>
@@ -1739,10 +1639,25 @@ export function PixelStoryLandmarkHub({
                     setMoreMenuOpen(false);
                     handleSnapshot();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
                 >
-                  <Camera className="h-4 w-4 text-sky-700" />
+                  <Camera className="h-4 w-4" />
                   <span>地标留影</span>
+                </button>
+              )}
+
+              {onOpenArcade && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    soundEngine.playClick();
+                    onOpenArcade();
+                  }}
+                  className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
+                >
+                  <Gamepad2 className="h-4 w-4" />
+                  <span>游艺厅</span>
                 </button>
               )}
 
@@ -1754,7 +1669,7 @@ export function PixelStoryLandmarkHub({
                     soundEngine.playClick();
                     onOpenJukebox();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">🎵</span>
                   <span>点唱机</span>
@@ -1775,7 +1690,7 @@ export function PixelStoryLandmarkHub({
                         soundEngine.playDoorOpen();
                         onChangeZone(z as WorldZone);
                       }}
-                      className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                      className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                     >
                       <span className="text-base">{target.emoji}</span>
                       <span>去{target.shortName}</span>
@@ -1794,83 +1709,82 @@ export function PixelStoryLandmarkHub({
       {/* ---------- SCHOOL: 🦊 苏晴 · 《重启高三》入口对话 ---------- */}
       {landmark === 'school' && activeModal === 'story_npc' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal max-h-[90dvh] w-full max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-gradient-to-r from-[#dbeafe] via-[#eff6ff] to-[#fef3c7] px-4 py-3">
+            <div className="px-modal-head">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-sky-500 bg-sky-100 text-2xl shadow-inner">
+                <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame-hi)] bg-black/25 text-xl">
                   🦊
                 </div>
                 <div>
-                  <div className="flex items-center gap-1.5 text-sm font-black text-[#1e3a5f]">
+                  <div className="flex items-center gap-1.5 text-sm font-black">
                     <span>苏晴 · 银耳雪狐</span>
-                    <span className="rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-black text-white">
-                      可游玩 11 幕
-                    </span>
+                    <span className="px-plate text-[10px]">可游玩 11 幕</span>
                   </div>
-                  <div className="text-[11px] font-bold text-slate-600">
-                    📘 《重启高三 · 绒毛状元反杀录》 · 11幕剧情演绎副本
+                  <div className="text-[11px] font-bold opacity-85">
+                    📘 《重启高三 · 绒毛状元反杀录》
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-3 overflow-y-auto p-4 text-xs text-[#3d2210]">
-              <div className="rounded-xl border-2 border-sky-300/80 bg-[#f0f9ff] p-3 leading-relaxed font-bold text-slate-800">
+            <div className="space-y-3 overflow-y-auto p-4 text-xs text-[var(--px-fg)]">
+              <div className="px-card p-3 leading-relaxed font-bold">
                 「你也能看见我身旁这道蓝光书页裂隙吗？离高考只剩最后十四天了……上一世我莫名其妙遭遇的离奇变故，至今仍像迷雾一样笼罩在心头。这一次，要和我一起走进考前之夜、揭开真相吗？」
               </div>
 
-              {/* Biological-Species-Consistent Cast Strip (Zero Spoilers!) */}
               <div>
-                <div className="mb-1.5 text-[11px] font-black text-[#6b3a19]">🎭 主要出场角色（血缘同族设定）</div>
+                <div className="mb-1.5 text-[11px] font-black text-[var(--px-muted)]">
+                  🎭 主要出场角色（血缘同族设定）
+                </div>
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-                  <div className="rounded-xl border border-sky-300/70 bg-white/85 p-2">
-                    <div className="font-black text-sky-900">🦊 苏晴（主角）</div>
-                    <div className="text-[10px] font-bold text-sky-700">银耳雪狐 · 年级第一</div>
-                    <div className="mt-0.5 text-[10px] text-slate-600">冷静细腻的学霸少女，带着前世疑惑重返高三</div>
+                  <div className="px-card p-2">
+                    <div className="font-black text-[var(--px-fg)]">🦊 苏晴（主角）</div>
+                    <div className="text-[10px] font-bold text-[var(--px-accent)]">银耳雪狐 · 年级第一</div>
+                    <div className="mt-0.5 text-[10px] text-[var(--px-muted)]">冷静细腻的学霸少女，带着前世疑惑重返高三</div>
                   </div>
-                  <div className="rounded-xl border border-indigo-300/70 bg-white/85 p-2">
-                    <div className="font-black text-indigo-900">🦊 苏母（亲生母亲）</div>
-                    <div className="text-[10px] font-bold text-indigo-700">银霜狐夫人 · 同为狐族母女</div>
-                    <div className="mt-0.5 text-[10px] text-slate-600">操劳顾家的优雅母亲，似乎对身边人存有偏见</div>
+                  <div className="px-card p-2">
+                    <div className="font-black text-[var(--px-fg)]">🦊 苏母（亲生母亲）</div>
+                    <div className="text-[10px] font-bold text-[var(--px-accent)]">银霜狐夫人 · 同为狐族母女</div>
+                    <div className="mt-0.5 text-[10px] text-[var(--px-muted)]">操劳顾家的优雅母亲，似乎对身边人存有偏见</div>
                   </div>
-                  <div className="rounded-xl border border-rose-300/70 bg-white/85 p-2">
-                    <div className="font-black text-rose-900">🐱 唐心（继妹 · 非亲生）</div>
-                    <div className="text-[10px] font-bold text-rose-700">折耳猫</div>
-                    <div className="mt-0.5 text-[10px] text-slate-600">人前乖巧柔弱的继妹，深夜走廊里却藏着秘密</div>
+                  <div className="px-card p-2">
+                    <div className="font-black text-[var(--px-fg)]">🐱 唐心（继妹 · 非亲生）</div>
+                    <div className="text-[10px] font-bold text-[var(--px-accent)]">折耳猫</div>
+                    <div className="mt-0.5 text-[10px] text-[var(--px-muted)]">人前乖巧柔弱的继妹，深夜走廊里却藏着秘密</div>
                   </div>
                 </div>
               </div>
 
-              {/* Progress Badges */}
-              <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#c89454]/60 bg-[#fff7e2] p-2.5 text-center">
+              <div className="px-card grid grid-cols-3 gap-2 p-2.5 text-center">
                 <div>
-                  <div className="text-[10px] font-bold text-[#7c4d24]">通关状态</div>
-                  <div className={`text-xs font-black ${gaokaoCleared ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  <div className="text-[10px] font-bold text-[var(--px-muted)]">通关状态</div>
+                  <div className="text-xs font-black text-[var(--px-accent)]">
                     {gaokaoCleared ? '🏆 已通关' : '📘 待改写'}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold text-[#7c4d24]">沙雕死法图鉴</div>
-                  <div className="text-xs font-black text-rose-700">
+                  <div className="text-[10px] font-bold text-[var(--px-muted)]">沙雕死法图鉴</div>
+                  <div className="text-xs font-black text-rose-300">
                     💀 {gaokaoDeathsCount} / {gaokaoAllDeaths.length}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold text-[#7c4d24]">最高幕数</div>
-                  <div className="text-xs font-black text-sky-800">
+                  <div className="text-[10px] font-bold text-[var(--px-muted)]">最高幕数</div>
+                  <div className="text-xs font-black text-sky-300">
                     第 {Math.min(GAOKAO_STORY_BOOK.acts.length, gaokaoCheckpoint + 1)} / {GAOKAO_STORY_BOOK.acts.length} 幕
                   </div>
                 </div>
@@ -1879,7 +1793,7 @@ export function PixelStoryLandmarkHub({
               <button
                 type="button"
                 onClick={handleLaunchGaokaoTheater}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-sky-900 bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 px-4 py-3 text-sm font-black text-white shadow-lg transition hover:brightness-110 active:scale-[0.99]"
+                className="px-btn px-btn-accent w-full py-2.5 text-sm"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>
@@ -1896,34 +1810,35 @@ export function PixelStoryLandmarkHub({
       {/* ---------- SCHOOL: 📋 高考倒计时牌 ---------- */}
       {landmark === 'school' && activeModal === 'countdown_board' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#fee2e2] px-4 py-3">
-              <div className="text-sm font-black text-[#7f1d1d]">📋 绒谷第一学园 · 距高考仅剩 30 天</div>
+            <div className="px-modal-head">
+              <div className="text-sm font-black">📋 绒谷第一学园 · 距高考仅剩 30 天</div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-red-300 bg-white text-red-900"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs text-[#3d2210]">
-              <div className="rounded-xl border-2 border-red-800/30 bg-[#1e293b] p-3.5 text-center text-amber-100">
+            <div className="space-y-3 p-4 text-xs text-[var(--px-fg)]">
+              <div className="px-card p-3.5 text-center">
                 <div className="text-[11px] font-bold tracking-widest text-rose-300">COUNTDOWN TO GAOKAO</div>
-                <div className="my-1 font-mono text-3xl font-black text-amber-300">30 DAYS</div>
-                <div className="text-[11px] text-slate-300">「乾坤未定，你我皆是绒毛状元！」</div>
+                <div className="my-1 font-mono text-3xl font-black text-[var(--px-accent)]">30 DAYS</div>
+                <div className="text-[11px] text-[var(--px-muted)]">「乾坤未定，你我皆是绒毛状元！」</div>
               </div>
 
               {checkinBanner && (
-                <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-center">
-                  <div className="font-bold text-amber-950">{checkinBanner.message}</div>
-                  <div className="mt-1 text-[11px] font-black text-emerald-700">
+                <div className="px-card border-[var(--px-accent)] p-3 text-center">
+                  <div className="font-bold text-[var(--px-fg)]">{checkinBanner.message}</div>
+                  <div className="mt-1 text-[11px] font-black text-emerald-300">
                     {checkinBanner.rewarded
                       ? `🎉 每日学园励志打卡成功！获得 +${checkinBanner.coinsEarned} 🍯 蜜罐币！`
                       : '✨ 今日励志打卡奖励已领取，干劲再次充满！'}
@@ -1941,7 +1856,7 @@ export function PixelStoryLandmarkHub({
                     '#fb923c'
                   )
                 }
-                className="stardew-btn flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-black"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
                 <span>🔥 每日励志打卡（每日首签 +8 🍯）</span>
               </button>
@@ -1953,43 +1868,44 @@ export function PixelStoryLandmarkHub({
       {/* ---------- SCHOOL: 🏆 学园光荣榜 ---------- */}
       {landmark === 'school' && activeModal === 'honor_roll' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#fef3c7] px-4 py-3">
-              <div className="flex items-center gap-1.5 text-sm font-black text-[#78350f]">
-                <Trophy className="h-4 w-4 text-amber-600" />
+            <div className="px-modal-head">
+              <div className="flex items-center gap-1.5 text-sm font-black">
+                <Trophy className="h-4 w-4 text-[var(--px-accent)]" />
                 <span>学园光荣榜 · 荣誉展示柜</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-amber-400 bg-white text-amber-900"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs text-[#3d2210]">
+            <div className="space-y-3 p-4 text-xs text-[var(--px-fg)]">
               {gaokaoCleared ? (
-                <div className="rounded-xl border-2 border-amber-500 bg-gradient-to-br from-amber-100 via-yellow-50 to-orange-100 p-4 text-center shadow-inner">
+                <div className="px-card border-[var(--px-accent)] p-4 text-center">
                   <div className="text-3xl">🏅</div>
-                  <div className="mt-1 text-base font-black text-amber-950">《723分反杀状元匾》</div>
-                  <div className="mt-0.5 text-[11px] font-bold text-amber-800">
+                  <div className="mt-1 text-base font-black text-[var(--px-accent)]">《723分反杀状元匾》</div>
+                  <div className="mt-0.5 text-[11px] font-bold text-[var(--px-fg)]">
                     全校总分第一名 · 银耳雪狐「苏晴」 · 已点亮金匾！
                   </div>
-                  <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-amber-900/10 px-3 py-1 text-[11px] font-black text-amber-900">
+                  <div className="px-plate mt-2">
                     <span>💀 沙雕死法图鉴：{gaokaoDeathsCount} / {gaokaoAllDeaths.length}</span>
                   </div>
                 </div>
               ) : (
-                <div className="rounded-xl border-2 border-dashed border-amber-600/50 bg-[#fffbeb] p-4 text-center">
-                  <div className="text-3xl opacity-60">🔒</div>
-                  <div className="mt-1 text-sm font-black text-amber-900">《723分反杀状元匾》待解锁</div>
-                  <div className="mt-1 text-[11px] text-amber-800/85">
+                <div className="px-card p-4 text-center">
+                  <div className="text-3xl opacity-70">🔒</div>
+                  <div className="mt-1 text-sm font-black text-[var(--px-accent)]">《723分反杀状元匾》待解锁</div>
+                  <div className="mt-1 text-[11px] text-[var(--px-muted)]">
                     前往广场右侧与银耳雪狐「苏晴」对话，通关《重启高三》11幕剧情剧场后，这里将高悬你的金字状元匾！
                   </div>
                 </div>
@@ -1998,9 +1914,9 @@ export function PixelStoryLandmarkHub({
               <button
                 type="button"
                 onClick={handleLaunchGaokaoTheater}
-                className="stardew-btn flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-black"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
-                <BookOpen className="h-3.5 w-3.5 text-sky-800" />
+                <BookOpen className="h-3.5 w-3.5" />
                 <span>{gaokaoCleared ? '再次挑战收集全死法图鉴' : '立即开启《重启高三》摘取状元匾！'}</span>
               </button>
             </div>
@@ -2011,24 +1927,25 @@ export function PixelStoryLandmarkHub({
       {/* ---------- SCHOOL: 🚏 校门公交站牌 ---------- */}
       {landmark === 'school' && activeModal === 'back_map' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#e0f2fe] px-4 py-3">
-              <div className="text-sm font-black text-[#0c4a6e]">🚏 校门 404 路公交站牌</div>
+            <div className="px-modal-head">
+              <div className="text-sm font-black">🚏 校门 404 路公交站牌</div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-sky-300 bg-white text-sky-900"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2 p-4 text-xs font-black text-[#3d2210]">
+            <div className="space-y-2 p-4 text-xs font-black text-[var(--px-fg)]">
               <button
                 type="button"
                 onClick={() => {
@@ -2036,10 +1953,10 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playClick();
                   onOpenMap();
                 }}
-                className="stardew-btn flex w-full items-center justify-center gap-2 rounded-xl py-2.5"
+                className="px-btn px-btn-accent w-full py-2.5"
               >
-                <MapIcon className="h-4 w-4 text-amber-800" />
-                <span>🗺️ 打开绒谷大世界地图</span>
+                <MapIcon className="h-4 w-4" />
+                <span>打开绒谷大世界地图</span>
               </button>
               <button
                 type="button"
@@ -2048,10 +1965,10 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playDoorOpen();
                   onChangeZone('yard');
                 }}
-                className="stardew-btn flex w-full items-center justify-center gap-2 rounded-xl py-2.5"
+                className="px-btn w-full py-2.5"
               >
-                <Home className="h-4 w-4 text-emerald-800" />
-                <span>🏡 乘坐班车回东东的小屋</span>
+                <Home className="h-4 w-4" />
+                <span>乘班车回东东的小屋</span>
               </button>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
@@ -2061,9 +1978,9 @@ export function PixelStoryLandmarkHub({
                     soundEngine.playDoorOpen();
                     onChangeZone('zhaosheng' as WorldZone);
                   }}
-                  className="stardew-btn rounded-xl py-2 text-[11px]"
+                  className="px-btn py-2"
                 >
-                  🏢 昭盛集团大楼
+                  🏢 昭盛集团
                 </button>
                 <button
                   type="button"
@@ -2072,9 +1989,9 @@ export function PixelStoryLandmarkHub({
                     soundEngine.playDoorOpen();
                     onChangeZone('fortress' as WorldZone);
                   }}
-                  className="stardew-btn rounded-xl py-2 text-[11px]"
+                  className="px-btn py-2"
                 >
-                  🏚️ 雾岭老宅堡垒
+                  🏚️ 雾岭堡垒
                 </button>
               </div>
             </div>
@@ -2085,78 +2002,77 @@ export function PixelStoryLandmarkHub({
       {/* ---------- ZHAOSHENG: 🐆 沈昭宁 · 《真假千金》剧情副本档案 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'story_npc' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal max-h-[90dvh] w-full max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-gradient-to-r from-[#2e1065] via-[#4c1d95] to-[#78350f] px-4 py-3 text-amber-100">
+            <div className="px-modal-head">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-amber-400 bg-violet-950 text-2xl shadow-inner">
+                <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame-hi)] bg-black/30 text-xl">
                   🐆
                 </div>
                 <div>
-                  <div className="flex items-center gap-1.5 text-sm font-black text-amber-200">
+                  <div className="flex items-center gap-1.5 text-sm font-black">
                     <span>《真假千金 · 昭盛股权大翻盘》</span>
-                    <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-violet-950">
-                      {storySave.clearedBooks.includes('zhenjiaqianjin') ? '👑 已通关' : '✨ 11幕可玩'}
+                    <span className="px-plate text-[10px]">
+                      {storySave.clearedBooks.includes('zhenjiaqianjin') ? '👑 已通关' : '✨ 11幕'}
                     </span>
                   </div>
-                  <div className="text-[11px] font-bold text-violet-200">
-                    👑 11幕剧情演绎副本 · 死亡图鉴 {(storySave.discoveredDeaths.zhenjiaqianjin ?? []).length}/{collectAllDeathsFromBook(ZHENJIA_STORY_BOOK).length} · 首通 +150 🍯
+                  <div className="text-[11px] font-bold opacity-85">
+                    死亡图鉴 {(storySave.discoveredDeaths.zhenjiaqianjin ?? []).length}/{collectAllDeathsFromBook(ZHENJIA_STORY_BOOK).length} · 首通 +150 🍯
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300/40 bg-black/30 text-amber-100"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-3 overflow-y-auto p-4 text-xs text-[#3d2210]">
-              <div className="rounded-xl border-2 border-violet-300 bg-violet-50 p-3 leading-relaxed font-bold text-violet-950">
+            <div className="space-y-3 overflow-y-auto p-4 text-xs text-[var(--px-fg)]">
+              <div className="px-card p-3 leading-relaxed font-bold">
                 「你好，旅人。我是沈昭宁。流落在外二十年后，我终于重新站在这座昭盛大楼与沈宅门前。灯光璀璨的豪门背后究竟藏着什么风波——要随我一起踏入这场迷局吗？」
               </div>
 
-              {/* Biological-Species-Consistent Family Cast Cards (Zero Spoilers!) */}
               <div>
-                <div className="mb-1.5 text-[11px] font-black text-[#581c87]">
+                <div className="mb-1.5 text-[11px] font-black text-[var(--px-muted)]">
                   🎭 核心角色设定（严格血缘同族）
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <div className="rounded-xl border-2 border-violet-300 bg-white p-2.5">
-                    <div className="text-sm font-black text-violet-950">🐆 沈昭宁</div>
-                    <div className="text-[10px] font-black text-violet-700">曜石黑豹 · 归来真千金</div>
-                    <p className="mt-1 text-[10px] leading-snug text-slate-600">
+                  <div className="px-card p-2.5">
+                    <div className="text-sm font-black text-[var(--px-fg)]">🐆 沈昭宁</div>
+                    <div className="text-[10px] font-black text-[var(--px-accent)]">曜石黑豹 · 归来真千金</div>
+                    <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       阔别二十年重返沈家的黑豹少女，沉着寡言，眉眼间藏着不为人知的底气。
                     </p>
                   </div>
-                  <div className="rounded-xl border-2 border-amber-300 bg-white p-2.5">
-                    <div className="text-sm font-black text-amber-950">🐆 沈建国</div>
-                    <div className="text-[10px] font-black text-amber-700">威严云豹/金钱豹 · 亲生父亲</div>
-                    <p className="mt-1 text-[10px] leading-snug text-slate-600">
+                  <div className="px-card p-2.5">
+                    <div className="text-sm font-black text-[var(--px-fg)]">🐆 沈建国</div>
+                    <div className="text-[10px] font-black text-[var(--px-accent)]">威严云豹 · 亲生父亲</div>
+                    <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       同为豹族父女！昭盛集团掌门人，商海沉浮多年，外表严厉而难以捉摸。
                     </p>
                   </div>
-                  <div className="rounded-xl border-2 border-pink-300 bg-white p-2.5">
-                    <div className="text-sm font-black text-rose-950">🐰 沈蔓</div>
-                    <div className="text-[10px] font-black text-rose-700">安哥拉白兔 · 沈家千金（非亲生）</div>
-                    <p className="mt-1 text-[10px] leading-snug text-slate-600">
+                  <div className="px-card p-2.5">
+                    <div className="text-sm font-black text-[var(--px-fg)]">🐰 沈蔓</div>
+                    <div className="text-[10px] font-black text-[var(--px-accent)]">安哥拉白兔 · 沈家千金</div>
+                    <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       在沈家众星捧月长大的柔弱白兔，面对归来的姐姐总带着恰到好处的泪光。
                     </p>
                   </div>
                 </div>
               </div>
 
-              {/* Non-Spoiler Story Hook */}
-              <div className="rounded-xl border border-amber-400/70 bg-[#fffbeb] p-3">
-                <div className="mb-1 text-[11px] font-black text-amber-950">🎬 副本序幕导览</div>
-                <ul className="space-y-1 text-[11px] font-bold text-amber-900">
+              <div className="px-card p-3">
+                <div className="mb-1 text-[11px] font-black text-[var(--px-accent)]">🎬 副本序幕导览</div>
+                <ul className="space-y-1 text-[11px] font-bold text-[var(--px-muted)]">
                   <li>• 步入冷清与华丽交织的沈家豪宅，亲历归家第一夜的暗流涌动；</li>
                   <li>• 在关键时刻自由走位探索并作出抉择，一步步揭开豪门与资本的真相；</li>
                   <li>• 11 幕高能像素小剧场 + 14 种沙雕死法图鉴，通关赢专属荣誉金印与 +150 🍯！</li>
@@ -2170,12 +2086,12 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playDoorOpen();
                   setTheaterOpen(true);
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-violet-700 via-fuchsia-600 to-amber-500 px-4 py-3 text-xs font-black text-white shadow-lg transition hover:brightness-110 active:scale-[0.99]"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>
                   {storySave.clearedBooks.includes('zhenjiaqianjin')
-                    ? '👑 重温《真假千金》11幕剧场 · 收集全死亡图鉴'
+                    ? '👑 重温《真假千金》11幕剧场'
                     : '👑 开启《真假千金》剧情副本'}
                 </span>
               </button>
@@ -2187,31 +2103,32 @@ export function PixelStoryLandmarkHub({
       {/* ---------- ZHAOSHENG: ⛲ 星光许愿喷泉 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'fountain' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#e0f2fe] px-4 py-3">
-              <div className="text-sm font-black text-[#0c4a6e]">⛲ 昭盛星光许愿喷泉</div>
+            <div className="px-modal-head">
+              <div className="text-sm font-black">⛲ 昭盛星光许愿喷泉</div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-sky-300 bg-white text-sky-900"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs text-[#3d2210]">
-              <p className="leading-relaxed font-bold">
+            <div className="space-y-3 p-4 text-xs text-[var(--px-fg)]">
+              <p className="px-card p-3 leading-relaxed font-bold">
                 层叠大理石喷泉在星辉下泛起碎钻般的水弧。据说在绒海金融港抛下一枚好运签，今日眼光都会像黑豹总裁一样精准！
               </p>
               {checkinBanner && (
-                <div className="rounded-xl border-2 border-cyan-400 bg-cyan-50 p-3 text-center">
-                  <div className="font-bold text-cyan-950">{checkinBanner.message}</div>
-                  <div className="mt-1 text-[11px] font-black text-emerald-700">
+                <div className="px-card border-[var(--px-accent)] p-3 text-center">
+                  <div className="font-bold text-[var(--px-fg)]">{checkinBanner.message}</div>
+                  <div className="mt-1 text-[11px] font-black text-emerald-300">
                     {checkinBanner.rewarded
                       ? `🎉 金融港每日打卡成功！获得 +${checkinBanner.coinsEarned} 🍯 蜜罐币！`
                       : '✨ 今日星光打卡奖励已领取，水花依旧为你闪耀！'}
@@ -2230,9 +2147,9 @@ export function PixelStoryLandmarkHub({
                     true
                   );
                 }}
-                className="stardew-btn flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-black"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
-                <span>✨ 金融港每日许愿打卡（每日首签 +10 🍯）</span>
+                <span>✨ 金融港每日许愿打卡（首签 +10 🍯）</span>
               </button>
             </div>
           </div>
@@ -2242,35 +2159,36 @@ export function PixelStoryLandmarkHub({
       {/* ---------- ZHAOSHENG: 🚗 星穹总裁专车 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'luxury_car' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f3e8ff] px-4 py-3">
-              <div className="text-sm font-black text-[#4c1d95]">🚗 星穹紫金总裁专车 · 车牌 Z-404</div>
+            <div className="px-modal-head">
+              <div className="text-sm font-black">🚗 星穹紫金总裁专车 · Z-404</div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-violet-300 bg-white text-violet-900"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs text-[#3d2210]">
-              <div className="rounded-xl border border-violet-300 bg-[#1e1038] p-3 text-amber-100">
-                <div className="flex items-center justify-between font-mono text-[11px] text-amber-300">
+            <div className="space-y-3 p-4 text-xs text-[var(--px-fg)]">
+              <div className="px-card p-3">
+                <div className="flex items-center justify-between font-mono text-[11px] text-[var(--px-accent)]">
                   <span>ZHAOSHENG STARLIGHT V12</span>
                   <span>PLATE: Z-404</span>
                 </div>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-violet-100">
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--px-muted)]">
                   定制曜石紫金双拼漆面、车载全息股权雷达与防偷拍隐私玻璃。后座还放着一份尚未拆封的《昭盛董事局紧急议案》！
                 </p>
               </div>
               {carHornCount > 0 && (
-                <div className="rounded-lg bg-amber-100 px-3 py-2 text-center font-black text-amber-900">
+                <div className="px-card border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)]">
                   🎶 滴嘟——星穹和弦礼宾灯闪烁！（已测试 {carHornCount} 次，保安大叔敬了个礼🫡）
                 </div>
               )}
@@ -2281,7 +2199,7 @@ export function PixelStoryLandmarkHub({
                   setCarHornCount((c) => c + 1);
                   koiRef.current?.burst(0.84, 0.78, '#fbbf24', { count: 20 });
                 }}
-                className="stardew-btn w-full rounded-xl py-2.5 text-xs font-black"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
                 ✨ 轻触车标 · 触发星穹迎宾灯效
               </button>
@@ -2293,43 +2211,44 @@ export function PixelStoryLandmarkHub({
       {/* ---------- ZHAOSHENG: 📊 昭盛大厅股权公示屏 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'tower_lobby' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#0f172a] px-4 py-3 text-sky-200">
+            <div className="px-modal-head">
               <div className="text-sm font-black">📊 昭盛大厅 · 实时股权与商战线索</div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-sky-400/40 bg-slate-800 text-sky-200"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 p-4 text-xs text-[#3d2210]">
-              <div className="rounded-xl bg-[#090d1f] p-3 font-mono text-[11px] text-emerald-300">
-                <div>ZHAOSHENG 昭盛绒光  ▲ 今日领涨绒海金融港</div>
-                <div className="mt-1 text-amber-300">STATUS: 年度股东盛典筹备中 · 敬请期待</div>
+            <div className="space-y-2.5 p-4 text-xs text-[var(--px-fg)]">
+              <div className="px-card font-mono text-[11px] p-3 text-emerald-300">
+                <div>ZHAOSHENG 昭盛绒光 ▲ 今日领涨绒海金融港</div>
+                <div className="mt-1 text-[var(--px-accent)]">STATUS: 年度股东盛典筹备中 · 敬请期待</div>
               </div>
-              <div className="space-y-1.5 rounded-xl border border-amber-300 bg-[#fffbeb] p-3 text-[11px] font-bold">
+              <div className="px-card space-y-1.5 p-3 text-[11px] font-bold">
                 <div className="flex justify-between">
-                  <span>🏢 集团总部</span>
-                  <span className="font-black text-violet-800">绒海市金融港核心区</span>
+                  <span className="text-[var(--px-muted)]">🏢 集团总部</span>
+                  <span className="font-black text-[var(--px-fg)]">绒海市金融港核心区</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>🐆 现任掌门</span>
-                  <span className="font-black text-amber-800">沈建国（云豹董事长）</span>
+                  <span className="text-[var(--px-muted)]">🐆 现任掌门</span>
+                  <span className="font-black text-[var(--px-accent)]">沈建国（云豹董事长）</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>🔒 机密档案室</span>
-                  <span className="font-black text-slate-700">仅限剧情副本内亲自探索</span>
+                  <span className="text-[var(--px-muted)]">🔒 机密档案室</span>
+                  <span className="font-black text-[var(--px-fg)]">仅限剧情副本内亲自探索</span>
                 </div>
               </div>
-              <p className="text-[11px] font-bold text-slate-700">
+              <p className="text-[11px] font-bold text-[var(--px-muted)]">
                 💡 提示：前往广场右侧与黑豹少女「沈昭宁」对话，亲身走进《真假千金》11 幕商战迷局吧！
               </p>
               <button
@@ -2339,9 +2258,9 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playDoorOpen();
                   onChangeZone('zhaosheng_interior');
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-amber-400 bg-gradient-to-r from-indigo-900 via-violet-800 to-indigo-900 px-4 py-2.5 text-xs font-black text-amber-100 shadow-lg transition hover:brightness-110"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
-                <span>🏢 步入昭盛集团·晶辉大堂内部</span>
+                <span>🏢 步入晶辉大堂内部</span>
               </button>
             </div>
           </div>
@@ -2351,71 +2270,70 @@ export function PixelStoryLandmarkHub({
       {/* ---------- FORTRESS: 🐕 林越与爷爷 · 《末世重生》剧情副本档案 ---------- */}
       {landmark === 'fortress' && activeModal === 'story_npc' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal max-h-[90dvh] w-full max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-gradient-to-r from-[#78350f] via-[#92400e] to-[#365314] px-4 py-3 text-amber-100">
+            <div className="px-modal-head">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-amber-300 bg-amber-950 text-2xl shadow-inner">
+                <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame-hi)] bg-black/30 text-xl">
                   🐕
                 </div>
                 <div>
-                  <div className="flex items-center gap-1.5 text-sm font-black text-amber-200">
+                  <div className="flex items-center gap-1.5 text-sm font-black">
                     <span>《末世重生 · 72小时坚果堡垒》</span>
-                    <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-black text-emerald-950">
-                      {storySave.clearedBooks.includes('moshi') ? '🛡️ 已通关' : '✨ 11幕可玩'}
+                    <span className="px-plate text-[10px]">
+                      {storySave.clearedBooks.includes('moshi') ? '🛡️ 已通关' : '✨ 11幕'}
                     </span>
                   </div>
-                  <div className="text-[11px] font-bold text-amber-100/90">
-                    🛡️ 11幕剧情演绎副本 · 死亡图鉴 {(storySave.discoveredDeaths.moshi ?? []).length}/{collectAllDeathsFromBook(MOSHI_STORY_BOOK).length} · 首通 +150 🍯
+                  <div className="text-[11px] font-bold opacity-85">
+                    死亡图鉴 {(storySave.discoveredDeaths.moshi ?? []).length}/{collectAllDeathsFromBook(MOSHI_STORY_BOOK).length} · 首通 +150 🍯
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300/40 bg-black/30 text-amber-100"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-3 overflow-y-auto p-4 text-xs text-[#3d2210]">
-              <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 leading-relaxed font-bold text-amber-950">
+            <div className="space-y-3 overflow-y-auto p-4 text-xs text-[var(--px-fg)]">
+              <div className="px-card p-3 leading-relaxed font-bold">
                 「林越：手机日历跳回了灾变降临前的整整 72 小时……趁现在天色还亮、街道尚且平静，我必须立刻赶回雾岭老宅陪伴爷爷！你愿意陪我一起度过这惊心动魄的三天倒计时吗？」
               </div>
 
-              {/* Biological-Species-Consistent Family Cast Cards (Zero Spoilers!) */}
               <div>
-                <div className="mb-1.5 text-[11px] font-black text-[#78350f]">
+                <div className="mb-1.5 text-[11px] font-black text-[var(--px-muted)]">
                   🎭 核心角色设定（严格血缘同族）
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="rounded-xl border-2 border-amber-400 bg-white p-2.5">
-                    <div className="text-sm font-black text-amber-950">🐕 林越（主角）</div>
-                    <div className="text-[10px] font-black text-amber-700">热血柴犬 · 重返灾前72小时</div>
-                    <p className="mt-1 text-[10px] leading-snug text-slate-600">
+                  <div className="px-card p-2.5">
+                    <div className="text-sm font-black text-[var(--px-fg)]">🐕 林越（主角）</div>
+                    <div className="text-[10px] font-black text-[var(--px-accent)]">热血柴犬 · 重返灾前72小时</div>
+                    <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       带着前世残酷记忆醒来的柴犬青年，行动力拉满，一心只想护住相依为命的爷爷。
                     </p>
                   </div>
-                  <div className="rounded-xl border-2 border-orange-300 bg-white p-2.5">
-                    <div className="text-sm font-black text-orange-950">🐕 林爷爷（亲生祖父）</div>
-                    <div className="text-[10px] font-black text-orange-700">白眉老柴犬 · 同为柴犬爷孙</div>
-                    <p className="mt-1 text-[10px] leading-snug text-slate-600">
+                  <div className="px-card p-2.5">
+                    <div className="text-sm font-black text-[var(--px-fg)]">🐕 林爷爷（亲生祖父）</div>
+                    <div className="text-[10px] font-black text-[var(--px-accent)]">白眉老柴犬 · 同为柴犬爷孙</div>
+                    <p className="mt-1 text-[10px] leading-snug text-[var(--px-muted)]">
                       退伍老工兵，守着雾岭三层老宅半辈子，手艺精湛、硬朗又疼爱孙子。
                     </p>
                   </div>
                 </div>
               </div>
 
-              {/* Non-Spoiler Survival Hook */}
-              <div className="rounded-xl border border-emerald-400/70 bg-emerald-50 p-3">
-                <div className="mb-1 text-[11px] font-black text-emerald-950">📦 副本序幕导览</div>
-                <ul className="space-y-1 text-[11px] font-bold text-emerald-900">
+              <div className="px-card p-3">
+                <div className="mb-1 text-[11px] font-black text-[var(--px-accent)]">📦 副本序幕导览</div>
+                <ul className="space-y-1 text-[11px] font-bold text-[var(--px-muted)]">
                   <li>• 灾前 72 小时争分夺秒：从零规划物资筹备与老宅防线；</li>
                   <li>• 当丧尸灾变与危机接踵而至，每一次取舍都将改写爷孙俩的命运；</li>
                   <li>• 11 幕像素求生演出 + 14 种沙雕死法图鉴，通关赢 🛡️ 曙光钢铁盾 & +150 🍯！</li>
@@ -2429,12 +2347,12 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playDoorOpen();
                   setTheaterOpen(true);
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-600 via-orange-600 to-emerald-600 px-4 py-3 text-xs font-black text-white shadow-lg transition hover:brightness-110 active:scale-[0.99]"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>
                   {storySave.clearedBooks.includes('moshi')
-                    ? '🛡️ 重温《末世重生》11幕剧场 · 收集全死亡图鉴'
+                    ? '🛡️ 重温《末世重生》11幕剧场'
                     : '🛡️ 开启《末世重生》剧情副本'}
                 </span>
               </button>
@@ -2446,31 +2364,32 @@ export function PixelStoryLandmarkHub({
       {/* ---------- FORTRESS: 📦 72小时物资囤积箱 ---------- */}
       {landmark === 'fortress' && activeModal === 'supply_crates' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#fef3c7] px-4 py-3">
-              <div className="text-sm font-black text-[#78350f]">📦 72小时物资囤积箱</div>
+            <div className="px-modal-head">
+              <div className="text-sm font-black">📦 72小时物资囤积箱</div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-amber-400 bg-white text-amber-900"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs text-[#3d2210]">
-              <p className="leading-relaxed font-bold">
+            <div className="space-y-3 p-4 text-xs text-[var(--px-fg)]">
+              <p className="px-card p-3 leading-relaxed font-bold">
                 院子里码得整整齐齐的军绿木箱、成排矿泉水、红十字急救箱和午餐肉罐头山——强迫症看了都极度舒适！
               </p>
               {checkinBanner && (
-                <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-center">
-                  <div className="font-bold text-amber-950">{checkinBanner.message}</div>
-                  <div className="mt-1 text-[11px] font-black text-emerald-700">
+                <div className="px-card border-[var(--px-accent)] p-3 text-center">
+                  <div className="font-bold text-[var(--px-fg)]">{checkinBanner.message}</div>
+                  <div className="mt-1 text-[11px] font-black text-emerald-300">
                     {checkinBanner.rewarded
                       ? `🎉 每日清点物资完成！获得 +${checkinBanner.coinsEarned} 🍯 蜜罐币！`
                       : '✨ 今日清点奖励已领取，所有物资完好无损！'}
@@ -2487,9 +2406,9 @@ export function PixelStoryLandmarkHub({
                     '#f59e0b'
                   )
                 }
-                className="stardew-btn flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-black"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
-                <span>📋 帮林越每日清点物资（每日首签 +10 🍯）</span>
+                <span>📋 帮林越每日清点物资（首签 +10 🍯）</span>
               </button>
             </div>
           </div>
@@ -2499,39 +2418,40 @@ export function PixelStoryLandmarkHub({
       {/* ---------- FORTRESS: 🌱 屋顶太阳能菜园 ---------- */}
       {landmark === 'fortress' && activeModal === 'solar_garden' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#dcfce7] px-4 py-3">
-              <div className="text-sm font-black text-[#14532d]">🌱 屋顶太阳能菜园监控终端</div>
+            <div className="px-modal-head">
+              <div className="text-sm font-black">🌱 屋顶太阳能菜园监控终端</div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-400 bg-white text-emerald-900"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs text-[#3d2210]">
-              <div className="grid grid-cols-2 gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3">
+            <div className="space-y-3 p-4 text-xs text-[var(--px-fg)]">
+              <div className="px-card grid grid-cols-2 gap-2 p-3">
                 <div>
-                  <div className="text-[10px] font-bold text-emerald-700">光伏储能电量</div>
-                  <div className="font-mono text-base font-black text-emerald-950">⚡ {solarPowerPct}%</div>
+                  <div className="text-[10px] font-bold text-[var(--px-muted)]">光伏储能电量</div>
+                  <div className="font-mono text-base font-black text-[var(--px-accent)]">⚡ {solarPowerPct}%</div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold text-emerald-700">温室恒温状态</div>
-                  <div className="text-xs font-black text-emerald-950">{solarTempC}</div>
+                  <div className="text-[10px] font-bold text-[var(--px-muted)]">温室恒温状态</div>
+                  <div className="text-xs font-black text-emerald-300">{solarTempC}</div>
                 </div>
               </div>
-              <div className="rounded-xl border border-[#c89454]/60 bg-[#fff7e2] p-3 text-[11px] font-bold">
+              <div className="px-card p-3 text-[11px] font-bold">
                 🍅 在培作物：雾岭小番茄（即将挂果）、水培奶油白菜（鲜嫩可摘）、清香薄荷草。
               </div>
               {solarChecked && (
-                <div className="rounded-lg bg-emerald-100 px-3 py-2 text-center font-black text-emerald-900">
+                <div className="px-card border-emerald-400 px-3 py-2 text-center font-black text-emerald-300">
                   ☀️ 已帮爷爷拂去光伏板上的灰尘与落叶，发电效率瞬间拉满！
                 </div>
               )}
@@ -2543,7 +2463,7 @@ export function PixelStoryLandmarkHub({
                   vfxRef.current.spawnSparkBurst(232, 222, '#38bdf8', 14, '⚡ 光伏电控箱效率 100%！');
                   koiRef.current?.burst(0.45, 0.25, '#4ade80', { count: 22 });
                 }}
-                className="stardew-btn w-full rounded-xl py-2.5 text-xs font-black"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
                 🧹 清理屋顶光伏板并给小番茄浇水
               </button>
@@ -2555,43 +2475,44 @@ export function PixelStoryLandmarkHub({
       {/* ---------- FORTRESS: 🚪 焊死钢铁大门 ---------- */}
       {landmark === 'fortress' && activeModal === 'gate_barricade' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#e2e8f0] px-4 py-3">
-              <div className="flex items-center gap-1.5 text-sm font-black text-[#0f172a]">
-                <Shield className="h-4 w-4 text-slate-700" />
+            <div className="px-modal-head">
+              <div className="flex items-center gap-1.5 text-sm font-black">
+                <Shield className="h-4 w-4 text-[var(--px-accent)]" />
                 <span>焊死钢铁大门 · 堡垒防御读数</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-400 bg-white text-slate-900"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs text-[#3d2210]">
-              <div className="space-y-1.5 rounded-xl bg-slate-900 p-3 font-mono text-[11px] text-amber-200">
+            <div className="space-y-3 p-4 text-xs text-[var(--px-fg)]">
+              <div className="px-card space-y-1.5 p-3 font-mono text-[11px]">
                 <div className="flex justify-between">
-                  <span>主门防御评级</span>
+                  <span className="text-[var(--px-muted)]">主门防御评级</span>
                   <span className="font-black text-emerald-400">998 / 1000（SSS级）</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>焊接工艺</span>
+                  <span className="text-[var(--px-muted)]">焊接工艺</span>
                   <span className="text-sky-300">老柴爷爷双层工字钢满焊</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>防尸抗冲击</span>
-                  <span className="text-amber-300">尸潮狂撞纹丝不动</span>
+                  <span className="text-[var(--px-muted)]">防尸抗冲击</span>
+                  <span className="text-[var(--px-accent)]">尸潮狂撞纹丝不动</span>
                 </div>
               </div>
               {gateKnockCount > 0 && (
-                <div className="rounded-lg bg-slate-100 px-3 py-2 text-center font-black text-slate-800">
+                <div className="px-card border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)]">
                   🔨 咚！咚！纹丝不动！（已敲击测试 {gateKnockCount} 次，手稍微有点震麻哈哈）
                 </div>
               )}
@@ -2602,7 +2523,7 @@ export function PixelStoryLandmarkHub({
                   setGateKnockCount((c) => c + 1);
                   koiRef.current?.burst(0.1, 0.7, '#facc15', { count: 16 });
                 }}
-                className="stardew-btn w-full rounded-xl py-2.5 text-xs font-black"
+                className="px-btn px-btn-accent w-full py-2.5 text-xs"
               >
                 🔨 敲击测试双层焊死钢板
               </button>

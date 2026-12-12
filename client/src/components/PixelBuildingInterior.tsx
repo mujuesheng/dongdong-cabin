@@ -1086,6 +1086,21 @@ export function PixelBuildingInterior({
   };
 
   const musicOn = !bgmStatus.muted && bgmStatus.playing;
+  const pxTheme =
+    buildingId === 'barn' || buildingId === 'windmill'
+      ? 'cabin'
+      : buildingId === 'ramen_interior'
+        ? 'lantern'
+        : buildingId === 'seaside_cafe'
+          ? 'seaside'
+          : buildingId === 'lighthouse_interior'
+            ? 'lighthouse'
+            : buildingId === 'school_interior'
+              ? 'school'
+              : buildingId === 'zhaosheng_interior'
+                ? 'zhaosheng'
+                : 'fortress';
+  const residentSummary = npcs.map((n) => `${n.emoji}${n.shortName}`).join(' · ');
 
   // Hide prop tag while seated/sipping so floating labels NEVER cover the seated character's face!
   // Also skip static overhead SVG tags for NPCs (they already have a crisp canvas nameplate below
@@ -1111,6 +1126,7 @@ export function PixelBuildingInterior({
 
   return (
     <div
+      data-px-theme={pxTheme}
       className="game-no-select relative h-full w-full overflow-hidden"
       style={{ backgroundColor: meta.bgHex }}
     >
@@ -1261,15 +1277,15 @@ export function PixelBuildingInterior({
       {/* ========== BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {!activeNpcDialog && !logbookModalOpen && playerAction && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
-          <div className="stardew-wood pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 shadow-2xl">
-            <span className="text-xs font-black whitespace-nowrap text-[#3d2210]">
+          <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
+            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {playerAction.label}
             </span>
             {playerAction.secondaryLabel && (
               <button
                 type="button"
                 onClick={handleSecondaryAction}
-                className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+                className="px-btn px-btn-accent"
               >
                 {playerAction.secondaryLabel}
               </button>
@@ -1281,7 +1297,7 @@ export function PixelBuildingInterior({
                   soundEngine.playClick();
                   clearPlayerAction();
                 }}
-                className="rounded-lg border border-amber-800/40 bg-[#451a03]/15 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#3d2210] transition hover:bg-[#451a03]/25"
+                className="px-btn"
               >
                 起身
               </button>
@@ -1292,26 +1308,27 @@ export function PixelBuildingInterior({
 
       {/* ========== WELCOME / FEEDBACK TOAST BANNER ========== */}
       {toastMsg && !playerAction && !activeNpcDialog && !logbookModalOpen && (
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-30 w-[min(92vw,480px)] -translate-x-1/2">
-          <div className="stardew-wood rounded-xl px-3.5 py-2 text-center text-xs font-black text-[#3d2210] shadow-xl">
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,480px)] -translate-x-1/2">
+          <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
             {toastMsg}
           </div>
         </div>
       )}
 
-      {/* ========== MOBILE COMPACT TOP HUD (< 768px) ========== */}
-      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex flex-col gap-1.5 md:hidden">
-        <div className="stardew-wood flex items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
+      {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
+      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+        <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
             onClick={() => {
               soundEngine.playDoorOpen();
               onExit();
             }}
-            className="stardew-btn inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap"
+            title={`走出建筑 · 返回${meta.returnZoneLabel}`}
+            className="px-btn"
           >
-            <DoorOpen className="h-3.5 w-3.5 shrink-0 text-emerald-800" />
-            <span>🚪 走出建筑</span>
+            <DoorOpen className="h-3.5 w-3.5 shrink-0" />
+            <span>出门</span>
           </button>
 
           {onOpenMap && (
@@ -1321,25 +1338,39 @@ export function PixelBuildingInterior({
                 soundEngine.playClick();
                 onOpenMap();
               }}
-              className="stardew-btn inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-black whitespace-nowrap"
+              title="世界地图"
+              className="px-btn"
             >
-              <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+              <MapIcon className="h-3.5 w-3.5 shrink-0" />
               <span>地图</span>
             </button>
           )}
 
+          <span
+            title={residentSummary ? `${meta.name} · 常驻：${residentSummary}` : meta.name}
+            className="px-plate min-w-0"
+          >
+            <span className="truncate">
+              {meta.emoji} {meta.shortName}
+            </span>
+            <span className="shrink-0 opacity-45">·</span>
+            <span className="shrink-0">🍯 {coins}</span>
+          </span>
+        </div>
+
+        <div className="px-hud-bar pointer-events-auto shrink-0">
           <button
             type="button"
             onClick={() => {
               soundEngine.playClick();
               setShowAllTags((v) => !v);
             }}
-            className={`stardew-btn inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-black whitespace-nowrap ${
-              showAllTags ? 'ring-2 ring-amber-600' : ''
-            }`}
+            data-active={showAllTags ? 'true' : undefined}
+            title={showAllTags ? '隐藏室内标签' : '显示室内标签'}
+            aria-label={showAllTags ? '隐藏室内标签' : '显示室内标签'}
+            className="px-btn px-btn-icon"
           >
-            <Compass className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-            <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
+            <Compass className="h-3.5 w-3.5" />
           </button>
 
           <button
@@ -1348,127 +1379,58 @@ export function PixelBuildingInterior({
               soundEngine.playClick();
               setEmoteBarOpen((v) => !v);
             }}
-            aria-label="角色表情"
-            className="stardew-btn inline-flex min-h-[38px] items-center justify-center rounded-lg px-2 text-[11px] font-black"
+            data-active={emoteBarOpen ? 'true' : undefined}
+            title="角色气泡表情"
+            aria-label="角色气泡表情"
+            className="px-btn px-btn-icon"
           >
-            <Smile className="h-4 w-4 text-amber-800" />
+            <Smile className="h-3.5 w-3.5" />
           </button>
-        </div>
 
-        <div className="pointer-events-none flex items-center justify-between px-0.5">
-          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-amber-300/60 bg-[#14172b]/92 px-2.5 py-0.5 text-[11px] font-black text-amber-200 shadow-sm">
-            <span>
-              {meta.emoji} {meta.shortName}
-            </span>
-            <span className="opacity-40">|</span>
-            <span>🍯 {coins}</span>
-          </div>
-          <div className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-slate-500/50 bg-[#14172b]/88 px-2 py-0.5 text-[10px] font-bold text-slate-200">
-            <span>专属常驻：{npcs.map((n) => `${n.emoji}${n.shortName}`).join(' · ')}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* ========== DESKTOP TOP-LEFT HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playDoorOpen();
-            onExit();
-          }}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-black"
-        >
-          <DoorOpen className="h-3.5 w-3.5 text-emerald-800" />
-          <span>🚪 走出建筑 · {meta.returnZoneLabel}</span>
-        </button>
-
-        {onOpenMap && (
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
-              onOpenMap();
+              worldBgmEngine.unlock();
+              worldBgmEngine.toggleMute();
             }}
-            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black"
+            data-active={musicOn ? 'true' : undefined}
+            title={musicOn ? '静音背景音乐' : '开启背景音乐'}
+            aria-label={musicOn ? '静音背景音乐' : '开启背景音乐'}
+            className="px-btn px-btn-icon"
           >
-            <MapIcon className="h-3.5 w-3.5 text-amber-800" />
-            <span>世界地图</span>
+            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-75" />}
           </button>
-        )}
-
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-700/40 bg-[#451a03]/10 px-2 py-1 text-xs font-black whitespace-nowrap text-[#3d2210]">
-          <span>
-            {meta.emoji} {meta.name}
-          </span>
-          <span className="opacity-35">|</span>
-          <span className="text-amber-900">🍯 {coins}</span>
-        </span>
-      </div>
-
-      {/* ========== DESKTOP TOP-RIGHT HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1.5 rounded-xl px-2 py-1.5 md:flex">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setShowAllTags((v) => !v);
-          }}
-          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black ${
-            showAllTags ? 'ring-2 ring-amber-600' : ''
-          }`}
-        >
-          <Compass className="h-3.5 w-3.5 text-amber-800" />
-          <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setEmoteBarOpen((v) => !v);
-          }}
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black"
-        >
-          <Smile className="h-3.5 w-3.5 text-amber-800" />
-          <span>表情</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            worldBgmEngine.unlock();
-            worldBgmEngine.toggleMute();
-          }}
-          title={musicOn ? '静音背景音乐' : '开启背景音乐'}
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg"
-        >
-          {musicOn ? (
-            <Music className="h-3.5 w-3.5 text-emerald-700" />
-          ) : (
-            <VolumeX className="h-3.5 w-3.5 opacity-70" />
-          )}
-        </button>
+        </div>
       </div>
 
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
       {emoteBarOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
           onClick={() => setEmoteBarOpen(false)}
         >
           <div
-            className="stardew-wood rounded-2xl p-3 shadow-2xl"
+            className="px-modal w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-2 text-xs font-black text-[#3d2210]">🎭 角色气泡表情</div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="px-modal-head">
+              <span className="text-xs font-black">🎭 角色气泡表情</span>
+              <button
+                type="button"
+                onClick={() => setEmoteBarOpen(false)}
+                aria-label="关闭"
+                className="px-close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5 p-3">
               {PLAYER_EMOTES.map((em) => (
                 <button
                   key={em.id}
                   type="button"
                   onClick={() => triggerEmote(em.id)}
-                  className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-black"
+                  className="px-btn"
                 >
                   <span>{em.emoji}</span>
                   <span>{em.label}</span>
@@ -1482,21 +1444,21 @@ export function PixelBuildingInterior({
       {/* ========== EXCLUSIVE INTERIOR NPC DIALOGUE MODAL ========== */}
       {activeNpcDialog && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 sm:items-center"
           onClick={() => setActiveNpcDialog(null)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
+            <div className="px-modal-head">
               <div className="flex items-center gap-2">
                 <span className="text-xl">{activeNpcDialog.npc.emoji}</span>
                 <div>
-                  <div className="text-sm font-black text-[#3d2210]">
+                  <div className="text-sm font-black">
                     {activeNpcDialog.npc.name}
                   </div>
-                  <div className="text-[11px] font-bold text-[#7c4d24]">
+                  <div className="text-[11px] font-bold opacity-80">
                     {activeNpcDialog.npc.title}
                   </div>
                 </div>
@@ -1504,23 +1466,24 @@ export function PixelBuildingInterior({
               <button
                 type="button"
                 onClick={() => setActiveNpcDialog(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-3 p-4">
+            <div className="space-y-3 p-4 text-[var(--px-fg)]">
               {activeNpcDialog.dailyGiftEarned > 0 && (
-                <div className="flex items-center gap-1.5 rounded-xl border border-amber-500/60 bg-amber-100 px-3 py-1.5 text-xs font-black text-amber-900">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <div className="px-card flex items-center gap-1.5 border-[var(--px-accent)] px-3 py-1.5 text-xs font-black">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)]" />
                   <span>
                     每日首次问候礼：获赠 +{activeNpcDialog.dailyGiftEarned} 🍯 蜜罐币！
                   </span>
                 </div>
               )}
 
-              <p className="rounded-xl border border-[#d6aa6d]/70 bg-[#fff8e7] p-3 text-sm leading-relaxed font-bold text-[#3d2210]">
+              <p className="px-card p-3 text-sm leading-relaxed font-bold">
                 「{activeNpcDialog.text}」
               </p>
 
@@ -1534,7 +1497,7 @@ export function PixelBuildingInterior({
                       setActiveNpcDialog(null);
                       onTriggerSpecial(specialId);
                     }}
-                    className="stardew-btn inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-black ring-2 ring-amber-500"
+                    className="px-btn px-btn-accent px-3 py-1.5 text-xs"
                   >
                     <span>{activeNpcDialog.npc.specialAction.label}</span>
                   </button>
@@ -1543,7 +1506,7 @@ export function PixelBuildingInterior({
                 <button
                   type="button"
                   onClick={cycleNpcLine}
-                  className="stardew-btn rounded-xl px-3 py-2 text-xs font-black"
+                  className="px-btn px-3 py-1.5 text-xs"
                 >
                   💬 继续聊聊
                 </button>
@@ -1554,7 +1517,7 @@ export function PixelBuildingInterior({
                     soundEngine.playClick();
                     setActiveNpcDialog(null);
                   }}
-                  className="rounded-xl border border-amber-800/40 bg-[#451a03]/12 px-3 py-2 text-xs font-black text-[#3d2210] transition hover:bg-[#451a03]/22"
+                  className="px-btn px-3 py-1.5 text-xs"
                 >
                   再见
                 </button>
@@ -1567,28 +1530,30 @@ export function PixelBuildingInterior({
       {/* ========== LIGHTHOUSE NAUTICAL LOGBOOK MODAL ========== */}
       {logbookModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3"
           onClick={() => setLogbookModalOpen(false)}
         >
           <div
-            className="stardew-wood w-full max-w-md overflow-hidden rounded-2xl shadow-2xl"
+            data-px-theme="lighthouse"
+            className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
                 <span>🧭</span>
                 <span>《雾海守夜人航海志》</span>
               </div>
               <button
                 type="button"
                 onClick={() => setLogbookModalOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4">
-              <p className="rounded-xl border border-[#d6aa6d]/70 bg-[#fff8e7] p-3 text-xs leading-relaxed font-bold text-[#3d2210]">
+            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+              <p className="px-card p-3 text-xs leading-relaxed font-bold">
                 泛黄的航海羊皮纸上密密麻麻记着潮汐时刻与航标倾角，夹页里留着老海鸥船长「白帆」手绘的星穹罗盘——每当浓雾笼罩绒海，古灯塔顶层的菲涅耳透镜便会映出一段来自旧时光的温暖回声……
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1600,9 +1565,9 @@ export function PixelBuildingInterior({
                       setLogbookModalOpen(false);
                       onTriggerSpecial('lighthouse_mystery');
                     }}
-                    className="stardew-btn rounded-xl px-3.5 py-2 text-xs font-black ring-2 ring-amber-500"
+                    className="px-btn px-btn-accent px-3.5 py-1.5 text-xs"
                   >
-                    🗼 探索《雾海灯塔 · 守夜人回声》
+                    🗼 探索《雾海灯塔》
                   </button>
                 )}
                 <button
@@ -1611,7 +1576,7 @@ export function PixelBuildingInterior({
                     soundEngine.playClick();
                     setLogbookModalOpen(false);
                   }}
-                  className="rounded-xl border border-amber-800/40 bg-[#451a03]/12 px-3 py-2 text-xs font-black text-[#3d2210]"
+                  className="px-btn px-3 py-1.5 text-xs"
                 >
                   合上航海志
                 </button>

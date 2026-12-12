@@ -1224,7 +1224,10 @@ export function PixelSeasideTown({
   );
 
   return (
-    <div className="game-no-select relative h-full w-full overflow-hidden bg-[#0c1d30]">
+    <div
+      data-px-theme="seaside"
+      className="game-no-select relative h-full w-full overflow-hidden bg-[#0c1d30]"
+    >
       {/* ========== SHARED 16:9 STAGE (ZERO-CROP ON TABLETS/DESKTOP/LANDSCAPE, PANNABLE ON PORTRAIT PHONES!) ========== */}
       <div
         ref={stageScrollRef}
@@ -1523,9 +1526,9 @@ export function PixelSeasideTown({
               style={{ imageRendering: 'pixelated' }}
             />
             <div className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-1.5 px-2.5 sm:bottom-5 sm:gap-2 sm:px-4">
-              <div className="stardew-wood pointer-events-auto flex max-w-full items-center gap-2 rounded-xl px-2.5 py-1.5 shadow-2xl sm:gap-3 sm:px-4 sm:py-2">
+              <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-2">
                 <span className="shrink-0 text-sm sm:text-base">{trainSkin === 'k404_express' ? '⚡' : '🚂'}</span>
-                <div className="min-w-0 text-[11px] leading-snug font-black text-[#3d2210] sm:text-xs md:text-sm">
+                <div className="min-w-0 text-[11px] leading-snug font-black text-[var(--px-fg)] sm:text-xs md:text-sm">
                   {trainSkin === 'k404_express'
                     ? trainCutscene === 'arrival'
                       ? 'K404 星穹幻影专列巡航中 · 正在穿越星海极光驶向潮汐灯塔海滨镇…'
@@ -1545,7 +1548,7 @@ export function PixelSeasideTown({
                       onChangeZone('station');
                     }
                   }}
-                  className="stardew-btn shrink-0 rounded-lg px-2 py-1 text-[11px] font-black whitespace-nowrap sm:px-2.5 sm:text-xs"
+                  className="px-btn px-btn-accent shrink-0"
                 >
                   {trainCutscene === 'arrival' ? '跳过 ⏭️' : '立即返回 ⏭️'}
                 </button>
@@ -1564,15 +1567,15 @@ export function PixelSeasideTown({
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !trainCutscene && !activePanel && !k404LoungeOpen && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
-          <div className="stardew-wood pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 shadow-2xl">
-            <span className="text-xs font-black whitespace-nowrap text-[#3d2210]">
+          <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
+            <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {playerAction.label}
             </span>
             {playerAction.secondaryLabel && (
               <button
                 type="button"
                 onClick={handleSecondaryAction}
-                className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+                className="px-btn px-btn-accent"
               >
                 {playerAction.secondaryLabel}
               </button>
@@ -1585,7 +1588,7 @@ export function PixelSeasideTown({
                   setFishTab('play');
                   setActivePanel('fishing');
                 }}
-                className="stardew-btn rounded-lg px-2.5 py-1 text-[11px] font-black whitespace-nowrap"
+                className="px-btn px-btn-accent"
               >
                 🎣 深海垂钓
               </button>
@@ -1597,7 +1600,7 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   clearPlayerAction();
                 }}
-                className="rounded-lg border border-amber-800/40 bg-[#451a03]/15 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#3d2210] transition hover:bg-[#451a03]/25"
+                className="px-btn"
               >
                 起身
               </button>
@@ -1609,51 +1612,100 @@ export function PixelSeasideTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !trainCutscene && !playerAction && (
         <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,440px)] -translate-x-1/2">
-          <div className="stardew-wood rounded-xl px-3.5 py-2 text-center text-xs font-black text-[#3d2210] shadow-xl">
+          <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
             {toastMsg}
           </div>
         </div>
       )}
 
-      {/* ========== MOBILE COMPACT TOP HUD (< 768px) ========== */}
-      <div className="fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex flex-col gap-1.5 md:hidden">
-        <div className="stardew-wood flex items-center justify-between gap-1 rounded-xl px-1.5 py-1.5 shadow-lg">
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onOpenMap();
-              }}
-              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-            >
-              <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-              <span>地图</span>
-            </button>
+      {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
+      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+        <div className="px-hud-bar pointer-events-auto min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenMap();
+            }}
+            title="世界地图"
+            className="px-btn"
+          >
+            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>地图</span>
+          </button>
 
-            {onOpenArcade && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onOpenArcade();
-                }}
-                className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-              >
-                <span>🕹️</span>
-                <span>游艺厅</span>
-              </button>
+          <button
+            type="button"
+            onClick={() => handleReturnToStation(true)}
+            title="乘观景专列回森林车站"
+            className="px-btn"
+          >
+            <TrainFront className="h-3.5 w-3.5 shrink-0" />
+            <span>返回</span>
+          </button>
+
+          <span
+            title={`当前位置 · 称号：${equippedTitleLabel || '海滨旅人'}`}
+            className="px-plate min-w-0"
+          >
+            <span className="truncate">🌊 灯塔镇</span>
+            <span className="shrink-0 opacity-45">·</span>
+            <span className="shrink-0">🍯 {coins}</span>
+          </span>
+        </div>
+
+        <div className="px-hud-bar pointer-events-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onCycleSky();
+            }}
+            title={`切换天色（当前：${skyLabel}）`}
+            aria-label={`切换天色（当前：${skyLabel}）`}
+            className="px-btn px-btn-icon"
+          >
+            {skyMode === 'day' ? (
+              <Sun className="h-3.5 w-3.5" />
+            ) : skyMode === 'sunset' ? (
+              <Sunset className="h-3.5 w-3.5" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" />
             )}
+          </button>
 
-            <button
-              type="button"
-              onClick={() => handleReturnToStation(true)}
-              className="stardew-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-black whitespace-nowrap"
-            >
-              <TrainFront className="h-3.5 w-3.5 shrink-0 text-sky-800" />
-              <span>回车站</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setShowAllTags((v) => !v);
+            }}
+            data-active={showAllTags ? 'true' : undefined}
+            title={showAllTags ? '隐藏场景标签' : '显示场景标签'}
+            aria-label={showAllTags ? '隐藏场景标签' : '显示场景标签'}
+            className="px-btn px-btn-icon"
+          >
+            <Compass className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              worldBgmEngine.unlock();
+              if (onOpenJukebox) {
+                soundEngine.playClick();
+                onOpenJukebox();
+              } else {
+                worldBgmEngine.toggleMute();
+              }
+            }}
+            data-active={musicOn ? 'true' : undefined}
+            title={`黑胶点唱机：${bgmStatus.title}`}
+            aria-label="切换背景音乐或点唱机"
+            className="px-btn px-btn-icon"
+          >
+            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-75" />}
+          </button>
 
           <button
             type="button"
@@ -1661,193 +1713,44 @@ export function PixelSeasideTown({
               soundEngine.playClick();
               setMoreMenuOpen((v) => !v);
             }}
-            aria-label="展开更多功能"
-            className="stardew-btn inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap"
+            data-active={moreMenuOpen ? 'true' : undefined}
+            title={moreMenuOpen ? '收起菜单' : '更多工具'}
+            aria-label={moreMenuOpen ? '收起菜单' : '更多工具'}
+            className="px-btn px-btn-icon"
           >
-            {moreMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            <span>更多</span>
+            {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
           </button>
         </div>
-
-        <div className="pointer-events-none flex items-center justify-between gap-1.5 px-0.5">
-          <div className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-sky-300/60 bg-[#0d2238]/92 px-2.5 py-0.5 text-[11px] font-black text-amber-200 shadow-sm">
-            <span className="truncate">🌊 海滨镇</span>
-            <span className="shrink-0 opacity-40">|</span>
-            <span className="shrink-0">🍯 {coins}</span>
-          </div>
-          <div className="pointer-events-auto flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onCycleSky();
-              }}
-              className="stardew-btn inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap"
-            >
-              {skyMode === 'day' ? (
-                <Sun className="h-3 w-3 text-amber-600" />
-              ) : skyMode === 'sunset' ? (
-                <Sunset className="h-3 w-3 text-orange-600" />
-              ) : (
-                <Moon className="h-3 w-3 text-indigo-700" />
-              )}
-              <span>{skyLabel}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setShowAllTags((v) => !v);
-              }}
-              className={`stardew-btn inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
-                showAllTags ? 'ring-2 ring-amber-600' : ''
-              }`}
-            >
-              <Compass className="h-3 w-3" />
-              <span>{showAllTags ? '隐藏标签' : '显示标签'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ========== DESKTOP COMPACT TOP-LEFT HUD (>= 768px — tuned for zero collision on 768x1024 & 844x390!) ========== */}
-      <div className="stardew-wood fixed top-3.5 left-3.5 z-20 hidden items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:left-2 [@media(max-height:460px)]:py-1">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onOpenMap();
-          }}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
-        >
-          <MapIcon className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-          <span><span className="hidden lg:inline">世界</span>地图</span>
-        </button>
-
-        {onOpenArcade && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onOpenArcade();
-            }}
-            className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
-          >
-            <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-fuchsia-800" />
-            <span>游艺厅</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => handleReturnToStation(true)}
-          className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:py-1"
-        >
-          <TrainFront className="h-3.5 w-3.5 shrink-0 text-sky-800" />
-          <span className="hidden lg:inline">回森林车站</span>
-          <span className="lg:hidden">回车站</span>
-        </button>
-
-        <span
-          title={`当前位置 · 称号：${equippedTitleLabel || '海滨旅人'}`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-700/40 bg-[#451a03]/10 px-2 py-1 text-xs font-black whitespace-nowrap text-[#3d2210] [@media(max-height:460px)]:py-0.5"
-        >
-          <span className="hidden lg:inline">🌊 潮汐灯塔镇</span>
-          <span className="lg:hidden">🌊 海滨镇</span>
-          <span className="opacity-35">|</span>
-          <span className="text-amber-900">🍯 {coins}</span>
-        </span>
-      </div>
-
-      {/* ========== DESKTOP COMPACT TOP-RIGHT HUD (>= 768px) ========== */}
-      <div className="stardew-wood fixed top-3.5 right-3.5 z-20 hidden items-center gap-1 rounded-xl px-1.5 py-1.5 md:flex lg:gap-1.5 lg:px-2 [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:py-1">
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setShowAllTags((v) => !v);
-          }}
-          title="显示或隐藏海滨镇互动标签"
-          className={`stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7 ${
-            showAllTags ? 'ring-2 ring-amber-600' : ''
-          }`}
-        >
-          <Compass className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-          <span className="hidden lg:inline">{showAllTags ? '隐藏标签' : '显示标签'}</span>
-          <span className="lg:hidden">{showAllTags ? '隐标' : '标签'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onCycleSky();
-          }}
-          title="切换晴昼 / 落日 / 星夜天色"
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap [@media(max-height:460px)]:h-7"
-        >
-          {skyMode === 'day' ? (
-            <Sun className="h-3.5 w-3.5 text-amber-600" />
-          ) : skyMode === 'sunset' ? (
-            <Sunset className="h-3.5 w-3.5 text-orange-600" />
-          ) : (
-            <Moon className="h-3.5 w-3.5 text-indigo-800" />
-          )}
-          <span>{skyLabel}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            worldBgmEngine.unlock();
-            if (onOpenJukebox) {
-              soundEngine.playClick();
-              onOpenJukebox();
-            } else {
-              worldBgmEngine.toggleMute();
-            }
-          }}
-          title={`黑胶点唱机：${bgmStatus.title}`}
-          className="stardew-btn flex h-8 w-8 items-center justify-center rounded-lg [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7"
-        >
-          {musicOn ? (
-            <Music className="h-3.5 w-3.5 text-emerald-700" />
-          ) : (
-            <VolumeX className="h-3.5 w-3.5 opacity-70" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setMoreMenuOpen((v) => !v);
-          }}
-          className="stardew-btn inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black whitespace-nowrap lg:gap-1.5 lg:px-2.5 [@media(max-height:460px)]:h-7"
-        >
-          {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
-          <span>{moreMenuOpen ? '收起' : '更多'}</span>
-        </button>
       </div>
 
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
       {emoteBarOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
           onClick={() => setEmoteBarOpen(false)}
         >
           <div
-            className="stardew-wood rounded-2xl p-3 shadow-2xl"
+            className="px-modal w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-2 text-xs font-black text-[#3d2210]">🎭 角色气泡表情</div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="px-modal-head">
+              <span className="text-xs font-black">🎭 角色气泡表情</span>
+              <button
+                type="button"
+                onClick={() => setEmoteBarOpen(false)}
+                aria-label="关闭"
+                className="px-close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5 p-3">
               {PLAYER_EMOTES.map((em) => (
                 <button
                   key={em.id}
                   type="button"
                   onClick={() => triggerEmote(em.id)}
-                  className="stardew-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-black"
+                  className="px-btn"
                 >
                   <span>{em.emoji}</span>
                   <span>{em.label}</span>
@@ -1861,22 +1764,23 @@ export function PixelSeasideTown({
       {/* ========== UNIFIED "更多" COLLAPSED DRAWER ========== */}
       {moreMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2.5 backdrop-blur-xs md:items-start md:justify-end md:bg-black/25 md:pt-16 md:pr-4 md:backdrop-blur-[1px] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
-            className="stardew-wood safe-pb flex max-h-[calc(100dvh-16px)] w-full max-w-sm flex-col overflow-hidden rounded-2xl shadow-2xl [@media(max-height:520px)]:max-w-lg"
+            className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
-                <Sparkles className="h-4 w-4 text-sky-700" />
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
+                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
                 <span>🌊 潮汐灯塔海滨镇 · 快捷工具</span>
               </div>
               <button
                 type="button"
                 onClick={() => setMoreMenuOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1889,10 +1793,10 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setActivePanel('beachcomb');
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">🦀</span>
-                <span>赶海寻宝 ({discoveredTreasureCount}/12)</span>
+                <span>赶海 ({discoveredTreasureCount}/12)</span>
               </button>
 
               <button
@@ -1903,10 +1807,10 @@ export function PixelSeasideTown({
                   setFishTab('play');
                   setActivePanel('fishing');
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">🎣</span>
-                <span>栈桥垂钓 ({caughtFishSpeciesCount}/10)</span>
+                <span>垂钓 ({caughtFishSpeciesCount}/10)</span>
               </button>
 
               <button
@@ -1916,7 +1820,7 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setActivePanel('lighthouse');
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">🗼</span>
                 <span>灯塔星愿</span>
@@ -1929,7 +1833,7 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setActivePanel('cafe');
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">☕</span>
                 <span>海獭小馆</span>
@@ -1943,7 +1847,7 @@ export function PixelSeasideTown({
                   setSeason(next);
                   showToast(`已切换海滨季节：${getTownSeasonMeta(next).emoji} ${getTownSeasonMeta(next).label}`);
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">{seasonMeta.emoji}</span>
                 <span>季节：{seasonMeta.shortLabel}</span>
@@ -1956,7 +1860,7 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setEmoteBarOpen(true);
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">🎭</span>
                 <span>快捷表情</span>
@@ -1969,7 +1873,7 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   onOpenStudio('character');
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">✨</span>
                 <span>角色换装</span>
@@ -1982,7 +1886,7 @@ export function PixelSeasideTown({
                   soundEngine.playCatMeow();
                   onOpenStudio('pet');
                 }}
-                className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <span className="text-base">🐾</span>
                 <span>萌宠装扮</span>
@@ -1995,10 +1899,39 @@ export function PixelSeasideTown({
                     setMoreMenuOpen(false);
                     handleSnapshot();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
                 >
-                  <Camera className="h-4 w-4 text-sky-700" />
+                  <Camera className="h-4 w-4" />
                   <span>海滨留影</span>
+                </button>
+              )}
+
+              {railwayUnlocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    handleToggleTrainSkin();
+                  }}
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
+                >
+                  <span className="text-base">{trainSkin === 'k404_express' ? '⚡' : '🚂'}</span>
+                  <span>{trainSkin === 'k404_express' ? '切普通涂装' : '换K404涂装'}</span>
+                </button>
+              )}
+
+              {onOpenArcade && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    soundEngine.playClick();
+                    onOpenArcade();
+                  }}
+                  className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
+                >
+                  <Gamepad2 className="h-4 w-4" />
+                  <span>游艺厅</span>
                 </button>
               )}
 
@@ -2010,7 +1943,7 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     onOpenJukebox();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">🎵</span>
                   <span>点唱机</span>
@@ -2025,7 +1958,7 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     onOpenTrophyHall();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">🏆</span>
                   <span>成就殿堂</span>
@@ -2040,7 +1973,7 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     onOpenGuide();
                   }}
-                  className="stardew-btn flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-black"
+                  className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
                 >
                   <span className="text-base">📖</span>
                   <span>玩法指南</span>
@@ -2056,19 +1989,19 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'beachcomb' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className="stardew-wood game-no-select flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
+            <div className="px-modal-head">
               <div className="flex items-center gap-2">
                 <span className="text-lg">🦀</span>
                 <div>
-                  <div className="text-sm font-black text-[#3d2210]">潮汐赶海滩 · 贝壳寻宝图鉴</div>
-                  <div className="text-[11px] font-bold text-[#7c4d24]">
+                  <div className="text-sm font-black">潮汐赶海滩 · 贝壳寻宝图鉴</div>
+                  <div className="text-[11px] font-bold opacity-85">
                     已收集 {discoveredTreasureCount} / {SEASIDE_TREASURES.length} 种 · 累计赶海 {seasideSave.totalBeachcombs} 次 · 🍯 {coins}
                   </div>
                 </div>
@@ -2079,14 +2012,15 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setActivePanel(null);
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
-              {/* 3 Interactive Shimmering Tide Pools (1-col tappable cards on narrow phones, 3-col on >= sm) */}
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5 text-[var(--px-fg)]">
+              {/* 3 Interactive Shimmering Tide Pools */}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {[
                   { idx: 0, title: '西侧寄居蟹潮池', emoji: '🦀', desc: '礁石微浪 · 沙蟹藏身' },
@@ -2100,20 +2034,18 @@ export function PixelSeasideTown({
                       type="button"
                       disabled={diggingPool !== null}
                       onClick={() => triggerPoolDig(pool.idx)}
-                      className={`rounded-xl border-2 p-2.5 text-left transition ${
-                        isDigging
-                          ? 'border-amber-400 bg-sky-900/90 text-amber-100'
-                          : 'border-sky-700/40 bg-gradient-to-b from-sky-950/90 to-cyan-950/90 text-sky-100 hover:border-amber-300'
+                      className={`px-card cursor-pointer p-2.5 text-left transition hover:brightness-105 ${
+                        isDigging ? 'ring-2 ring-[var(--px-accent)]' : ''
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="text-xl">{pool.emoji}</span>
-                        <span className="shrink-0 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap text-amber-200">
+                        <span className="px-plate shrink-0 text-[10px]">
                           {isDigging ? '翻找中…' : '点击挖掘'}
                         </span>
                       </div>
-                      <div className="mt-1 text-xs font-black text-white">{pool.title}</div>
-                      <div className="text-[10px] font-semibold text-cyan-200/80">{pool.desc}</div>
+                      <div className="mt-1 text-xs font-black text-[var(--px-fg)]">{pool.title}</div>
+                      <div className="text-[10px] font-semibold text-[var(--px-muted)]">{pool.desc}</div>
                     </button>
                   );
                 })}
@@ -2121,16 +2053,16 @@ export function PixelSeasideTown({
 
               {/* Latest Treasure Showcase */}
               {lastTreasure && (
-                <div className="rounded-xl border-2 border-amber-500/70 bg-[#fff8e6] p-3 shadow-inner">
+                <div className="px-card border-[var(--px-accent)] p-3">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-amber-400 bg-sky-950 text-2xl">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame)] bg-[var(--px-head-bg)] text-2xl">
                       {lastTreasure.item.emoji}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-black text-[#3d2210]">{lastTreasure.item.name}</span>
+                        <span className="text-sm font-black text-[var(--px-fg)]">{lastTreasure.item.name}</span>
                         <span
-                          className="rounded-md px-1.5 py-0.5 text-[10px] font-black"
+                          className="rounded px-1.5 py-0.5 text-[10px] font-black"
                           style={{
                             backgroundColor: TOWN_RARITY_META[lastTreasure.item.rarity].bgColor,
                             color: TOWN_RARITY_META[lastTreasure.item.rarity].textColor,
@@ -2139,7 +2071,7 @@ export function PixelSeasideTown({
                           {TOWN_RARITY_META[lastTreasure.item.rarity].label}
                         </span>
                         {lastTreasure.isNew && (
-                          <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-black text-white">
+                          <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-black text-white">
                             NEW 新发现!
                           </span>
                         )}
@@ -2147,7 +2079,7 @@ export function PixelSeasideTown({
                           +{lastTreasure.coinsEarned} 🍯
                         </span>
                       </div>
-                      <p className="mt-1 text-xs font-semibold text-[#5c391a]">{lastTreasure.item.lore}</p>
+                      <p className="mt-1 text-xs font-semibold text-[var(--px-muted)]">{lastTreasure.item.lore}</p>
                     </div>
                   </div>
                 </div>
@@ -2155,7 +2087,7 @@ export function PixelSeasideTown({
 
               {/* 12-Item Shell & Treasure Collection Book */}
               <div>
-                <div className="mb-1.5 text-xs font-black text-[#4a2b13]">
+                <div className="mb-1.5 text-xs font-black text-[var(--px-fg)]">
                   📖 海滨潮汐珍藏册 ({discoveredTreasureCount}/{SEASIDE_TREASURES.length})
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
@@ -2166,11 +2098,7 @@ export function PixelSeasideTown({
                     return (
                       <div
                         key={item.id}
-                        className={`rounded-xl border p-2 ${
-                          owned
-                            ? 'border-[#c89454] bg-[#fff9ec]'
-                            : 'border-[#c89454]/40 bg-[#eed7ad]/55 opacity-75'
-                        }`}
+                        className={`px-card p-2 ${owned ? '' : 'opacity-65'}`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-base">{owned ? item.emoji : '❔'}</span>
@@ -2181,10 +2109,10 @@ export function PixelSeasideTown({
                             {meta.label} · {item.coins}🍯
                           </span>
                         </div>
-                        <div className="mt-1 truncate text-xs font-black text-[#3d2210]">
+                        <div className="mt-1 truncate text-xs font-black text-[var(--px-fg)]">
                           {owned ? item.name : '未发现宝藏'}
                         </div>
-                        <div className="line-clamp-2 text-[10px] font-medium text-[#6e4624]">
+                        <div className="line-clamp-2 text-[10px] font-medium text-[var(--px-muted)]">
                           {owned ? item.lore : '去潮池中多翻找几次就会遇见它～'}
                         </div>
                         {owned && (
@@ -2205,19 +2133,19 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'fishing' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className="stardew-wood game-no-select flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2 border-b-2 border-[#c89454] bg-[#f7e1b5] px-3 py-2.5 sm:px-4">
+            <div className="px-modal-head">
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="shrink-0 text-lg">🎣</span>
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-black text-[#3d2210]">深海灯塔栈桥 · 海钓挑战</div>
-                  <div className="truncate text-[11px] font-bold text-[#7c4d24]">
+                  <div className="truncate text-sm font-black">深海灯塔栈桥 · 海钓挑战</div>
+                  <div className="truncate text-[11px] font-bold opacity-85">
                     图鉴 {caughtFishSpeciesCount}/{SEASIDE_FISH.length} · 渔获 {seasideSave.totalCatches} · 🍯 {coins}
                   </div>
                 </div>
@@ -2229,15 +2157,15 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     setFishTab((t) => (t === 'play' ? 'codex' : 'play'));
                   }}
-                  className="stardew-btn rounded-lg px-2 py-1 text-xs font-black whitespace-nowrap sm:px-2.5"
+                  className="px-btn"
                 >
                   {fishTab === 'play' ? (
                     <>
-                      <span className="hidden sm:inline">📖 鱼类图鉴 ({caughtFishSpeciesCount}/10)</span>
-                      <span className="sm:hidden">📖 图鉴 ({caughtFishSpeciesCount}/10)</span>
+                      <span className="hidden sm:inline">📖 图鉴 ({caughtFishSpeciesCount}/10)</span>
+                      <span className="sm:hidden">📖 {caughtFishSpeciesCount}/10</span>
                     </>
                   ) : (
-                    '🎣 返回垂钓'
+                    '🎣 垂钓'
                   )}
                 </button>
                 <button
@@ -2246,18 +2174,19 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     setActivePanel(null);
                   }}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                  aria-label="关闭"
+                  className="px-close"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+            <div className="min-h-0 flex-1 overflow-y-auto p-3.5 text-[var(--px-fg)]">
               {fishTab === 'play' ? (
                 <div className="space-y-3">
                   {/* Ocean Pier Timing Arena */}
-                  <div className="rounded-2xl border-2 border-sky-700/60 bg-gradient-to-b from-[#0b2a4a] via-[#0e426b] to-[#0a233d] p-4 text-center text-sky-100">
+                  <div className="rounded-[4px] border-2 border-[var(--px-ink)] bg-gradient-to-b from-[#0b2a4a] via-[#0e426b] to-[#0a233d] p-4 text-center text-sky-100">
                     <div className="text-xs font-black text-cyan-200">
                       {fishPhase === 'idle' && '🌊 海面波光粼粼，抛下浮标等待深海大鱼吧！'}
                       {fishPhase === 'waiting' && '⏳ 浮标随浪轻晃……屏住呼吸等待咬钩信号！'}
@@ -2267,18 +2196,16 @@ export function PixelSeasideTown({
                     </div>
 
                     {/* Visual Timing Bar */}
-                    <div className="relative mx-auto mt-4 h-10 w-full max-w-md overflow-hidden rounded-xl border-2 border-sky-300/60 bg-[#07182b]">
-                      {/* Wave tick marks */}
+                    <div className="relative mx-auto mt-4 h-10 w-full max-w-md overflow-hidden rounded-[3px] border-2 border-sky-300/60 bg-[#07182b]">
                       <div className="absolute inset-0 flex justify-between px-3 opacity-25">
                         {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                           <div key={i} className="h-full w-px bg-sky-200" />
                         ))}
                       </div>
 
-                      {/* Golden Sweet-Spot Catch Zone */}
                       {fishPhase === 'bite' && (
                         <div
-                          className="absolute top-1 bottom-1 rounded-lg border-2 border-amber-300 bg-amber-400/35"
+                          className="absolute top-1 bottom-1 rounded-[2px] border-2 border-amber-300 bg-amber-400/35"
                           style={{
                             left: `${sweetZone.start}%`,
                             width: `${sweetZone.width}%`,
@@ -2286,10 +2213,9 @@ export function PixelSeasideTown({
                         />
                       )}
 
-                      {/* Moving Bobber Indicator */}
                       {fishPhase === 'bite' && (
                         <div
-                          className="absolute top-0.5 bottom-0.5 w-3 -translate-x-1/2 rounded-md border border-white bg-rose-500"
+                          className="absolute top-0.5 bottom-0.5 w-3 -translate-x-1/2 rounded-[2px] border border-white bg-rose-500"
                           style={{ left: `${barCursor}%` }}
                         />
                       )}
@@ -2326,7 +2252,7 @@ export function PixelSeasideTown({
                         <button
                           type="button"
                           onClick={handleReelIn}
-                          className="rounded-xl border-2 border-amber-200 bg-gradient-to-b from-amber-400 to-orange-500 px-8 py-2.5 text-sm font-black text-[#2b1204] shadow-lg active:scale-95"
+                          className="px-btn px-btn-accent px-8 py-2.5 text-sm"
                         >
                           ⚡ 立刻拉杆收线！
                         </button>
@@ -2335,7 +2261,7 @@ export function PixelSeasideTown({
                           type="button"
                           disabled={fishPhase === 'waiting'}
                           onClick={handleCastFishingLine}
-                          className="stardew-btn rounded-xl px-7 py-2.5 text-sm font-black disabled:opacity-55"
+                          className="px-btn px-btn-accent px-7 py-2.5 text-sm disabled:opacity-55"
                         >
                           {fishPhase === 'waiting'
                             ? '🌊 等待鱼儿咬钩…'
@@ -2349,14 +2275,14 @@ export function PixelSeasideTown({
 
                   {/* Caught Fish Detail Card */}
                   {lastCatch && (
-                    <div className="rounded-xl border-2 border-amber-500/70 bg-[#fff8e6] p-3">
+                    <div className="px-card border-[var(--px-accent)] p-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-sky-400 bg-sky-950 text-2xl">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame)] bg-[var(--px-head-bg)] text-2xl">
                           {lastCatch.fish.emoji}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-black text-[#3d2210]">{lastCatch.fish.name}</span>
+                            <span className="text-sm font-black text-[var(--px-fg)]">{lastCatch.fish.name}</span>
                             <span
                               className="rounded px-1.5 py-0.5 text-[10px] font-black"
                               style={{
@@ -2366,7 +2292,7 @@ export function PixelSeasideTown({
                             >
                               {TOWN_RARITY_META[lastCatch.fish.rarity].label}
                             </span>
-                            <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-black text-sky-900">
+                            <span className="px-plate text-[10px]">
                               📏 {lastCatch.sizeCm} cm
                             </span>
                             {lastCatch.isNew && (
@@ -2383,7 +2309,7 @@ export function PixelSeasideTown({
                               +{lastCatch.fish.coins} 🍯
                             </span>
                           </div>
-                          <p className="mt-1 text-xs font-semibold text-[#5c391a]">{lastCatch.fish.lore}</p>
+                          <p className="mt-1 text-xs font-semibold text-[var(--px-muted)]">{lastCatch.fish.lore}</p>
                         </div>
                       </div>
                     </div>
@@ -2399,20 +2325,16 @@ export function PixelSeasideTown({
                     return (
                       <div
                         key={fish.id}
-                        className={`rounded-xl border p-2.5 ${
-                          owned
-                            ? 'border-[#c89454] bg-[#fff9ec]'
-                            : 'border-[#c89454]/40 bg-[#eed7ad]/55 opacity-75'
-                        }`}
+                        className={`px-card p-2.5 ${owned ? '' : 'opacity-65'}`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <span className="text-xl">{owned ? fish.emoji : '❔'}</span>
                             <div>
-                              <div className="text-xs font-black text-[#3d2210]">
+                              <div className="text-xs font-black text-[var(--px-fg)]">
                                 {owned ? fish.name : '未知深海鱼种'}
                               </div>
-                              <div className="text-[10px] font-bold text-[#7c4d24]">
+                              <div className="text-[10px] font-bold text-[var(--px-muted)]">
                                 难度 {'★'.repeat(fish.difficulty)} · {fish.coins} 🍯
                               </div>
                             </div>
@@ -2424,7 +2346,7 @@ export function PixelSeasideTown({
                             {meta.label}
                           </span>
                         </div>
-                        <p className="mt-1.5 text-[11px] font-medium text-[#5c391a]">
+                        <p className="mt-1.5 text-[11px] font-medium text-[var(--px-muted)]">
                           {owned ? fish.lore : '在深海栈桥继续抛竿就有机会遇见它！'}
                         </p>
                         {rec && (
@@ -2448,21 +2370,22 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'lighthouse' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className="stardew-wood game-no-select flex max-h-[calc(100dvh-16px)] w-full max-w-lg flex-col overflow-hidden rounded-2xl shadow-2xl"
+            data-px-theme="lighthouse"
+            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
+            <div className="px-modal-head">
               <div className="flex items-center gap-2">
                 <span className="text-lg">{lighthouseCleared ? '✨' : '🗼'}</span>
                 <div>
-                  <div className="text-sm font-black text-[#3d2210]">
+                  <div className="text-sm font-black">
                     {lighthouseCleared ? '星光灯塔（已净化）· 顶层观景台' : '雾海灯塔（迷雾异象）· 顶层观景台'}
                   </div>
-                  <div className="text-[11px] font-bold text-[#7c4d24]">
+                  <div className="text-[11px] font-bold opacity-85">
                     {lighthouseCleared
                       ? '温暖菲涅耳金光俯瞰晴朗海湾 · 每日星愿 +15 🍯'
                       : '迷雾笼罩的古老灯塔 · 每日星愿 +15 🍯'}
@@ -2475,21 +2398,22 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setActivePanel(null);
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5 text-[var(--px-fg)]">
               {/* Atmospheric Panoramic Sky Deck Card */}
               <div
-                className={`rounded-2xl border-2 p-4 text-center ${
+                className={`rounded-[4px] border-2 border-[var(--px-ink)] p-4 text-center ${
                   skyMode === 'night'
-                    ? 'border-indigo-400/70 bg-gradient-to-b from-[#08132e] via-[#132c59] to-[#19406e] text-sky-100'
+                    ? 'bg-gradient-to-b from-[#08132e] via-[#132c59] to-[#19406e] text-sky-100'
                     : skyMode === 'sunset'
-                      ? 'border-amber-300/80 bg-gradient-to-b from-[#4a2b69] via-[#c4566a] to-[#f4a259] text-amber-50'
-                      : 'border-sky-300/80 bg-gradient-to-b from-[#1e78c8] via-[#4cb2e8] to-[#9de0fa] text-slate-900'
+                      ? 'bg-gradient-to-b from-[#4a2b69] via-[#c4566a] to-[#f4a259] text-amber-50'
+                      : 'bg-gradient-to-b from-[#1e78c8] via-[#4cb2e8] to-[#9de0fa] text-slate-900'
                 }`}
               >
                 <div className="text-2xl">
@@ -2517,26 +2441,26 @@ export function PixelSeasideTown({
                       soundEngine.playClick();
                       onCycleSky();
                     }}
-                    className="stardew-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-black"
+                    className="px-btn px-3.5 py-1.5 text-xs"
                   >
                     {skyMode === 'day' ? (
-                      <Sunset className="h-3.5 w-3.5 text-orange-700" />
+                      <Sunset className="h-3.5 w-3.5" />
                     ) : skyMode === 'sunset' ? (
-                      <Moon className="h-3.5 w-3.5 text-indigo-800" />
+                      <Moon className="h-3.5 w-3.5" />
                     ) : (
-                      <Sun className="h-3.5 w-3.5 text-amber-600" />
+                      <Sun className="h-3.5 w-3.5" />
                     )}
-                    <span>切换天色观赏光束（当前：{skyLabel}）</span>
+                    <span>切换天色（{skyLabel}）</span>
                   </button>
                 </div>
               </div>
 
               {/* Daily Sea-Breeze Starry Wish */}
-              <div className="rounded-xl border-2 border-[#c89454] bg-[#fff8e6] p-3.5">
+              <div className="px-card p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-black text-[#3d2210]">✨ 每日海风星愿</div>
-                    <div className="text-[11px] font-bold text-[#7c4d24]">
+                    <div className="text-xs font-black text-[var(--px-fg)]">✨ 每日海风星愿</div>
+                    <div className="text-[11px] font-bold text-[var(--px-muted)]">
                       {wishedToday
                         ? '今日星愿奖励已领取（+15 🍯），仍可随时向海风许愿'
                         : '对着灯塔光束许下今日心愿，领取 +15 🍯 海滨星愿礼！'}
@@ -2545,15 +2469,15 @@ export function PixelSeasideTown({
                   <button
                     type="button"
                     onClick={handleMakeSeasideWish}
-                    className="stardew-btn shrink-0 rounded-xl px-3.5 py-2 text-xs font-black"
+                    className="px-btn px-btn-accent shrink-0 px-3.5 py-2 text-xs"
                   >
                     {wishedToday ? '🌠 再许一愿' : '✨ 许愿 +15🍯'}
                   </button>
                 </div>
 
                 {(wishBanner || seasideSave.lastWishFortune) && (
-                  <div className="mt-2.5 rounded-xl border border-amber-400/70 bg-amber-50/90 p-2.5 text-xs font-bold text-[#4a2b13]">
-                    <div className="mb-1 flex items-center justify-between text-[11px] font-black text-amber-800">
+                  <div className="px-card mt-2.5 border-[var(--px-accent)] p-2.5 text-xs font-bold text-[var(--px-fg)]">
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-black text-[var(--px-accent)]">
                       <span>📜 灯塔海风签诗</span>
                       {wishBanner?.rewarded && <span>🎉 首次许愿 +15 🍯</span>}
                     </div>
@@ -2573,20 +2497,20 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'cafe' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className="stardew-wood game-no-select flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
+            <div className="px-modal-head">
               <div className="flex items-center gap-2">
                 <span className="text-xl">🦦</span>
                 <div>
-                  <div className="text-sm font-black text-[#3d2210]">浪花海鲜小馆 · 海獭店长阿浪</div>
-                  <div className="text-[11px] font-bold text-[#7c4d24]">
-                    今日迎客赠币剩余 {cafeRewardsLeft} / {SEASIDE_CAFE_MAX_REWARDED_PER_DAY} 次（每次 +10 🍯 · 之后仍可免费无限品尝！）
+                  <div className="text-sm font-black">浪花海鲜小馆 · 海獭店长阿浪</div>
+                  <div className="text-[11px] font-bold opacity-85">
+                    今日迎客赠币剩余 {cafeRewardsLeft} / {SEASIDE_CAFE_MAX_REWARDED_PER_DAY} 次（每次 +10 🍯 · 之后免费品尝）
                   </div>
                 </div>
               </div>
@@ -2596,21 +2520,22 @@ export function PixelSeasideTown({
                   soundEngine.playClick();
                   setActivePanel(null);
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5 text-[var(--px-fg)]">
               {/* Sea-Otter Chef 阿浪 Speech Box */}
-              <div className="rounded-xl border-2 border-sky-600/40 bg-[#eef8ff] p-3">
+              <div className="px-card p-3">
                 <div className="flex items-start gap-2.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-sky-400 bg-sky-900 text-2xl">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[3px] border-2 border-[var(--px-frame)] bg-[var(--px-head-bg)] text-2xl">
                     🦦
                   </div>
-                  <div className="text-xs font-bold leading-relaxed text-[#153652]">
-                    <div className="mb-0.5 text-xs font-black text-sky-900">海獭大厨 · 阿浪</div>
+                  <div className="text-xs font-bold leading-relaxed text-[var(--px-fg)]">
+                    <div className="mb-0.5 text-xs font-black text-[var(--px-frame)]">海獭大厨 · 阿浪</div>
                     {selectedDish ? (
                       <>
                         <p>{selectedDish.dish.otterQuote}</p>
@@ -2637,26 +2562,26 @@ export function PixelSeasideTown({
                       key={dish.id}
                       type="button"
                       onClick={() => handleTasteDish(dish)}
-                      className="group flex flex-col justify-between rounded-xl border-2 border-[#c89454] bg-[#fff9ec] p-3 text-left transition hover:border-sky-500 hover:bg-white active:scale-[0.99]"
+                      className="px-card group flex cursor-pointer flex-col justify-between p-3 text-left transition hover:brightness-105 active:scale-[0.99]"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/70 bg-amber-100/80 text-xl">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-[3px] border border-[var(--px-card-border)] bg-[var(--px-bg-2)] text-xl">
                               {dish.emoji}
                             </span>
                             <div>
-                              <div className="text-xs font-black text-[#3d2210] group-hover:text-sky-800">
+                              <div className="text-xs font-black text-[var(--px-fg)]">
                                 {dish.name}
                               </div>
-                              <div className="text-[10px] font-bold text-[#8a5a2b]">{dish.tagline}</div>
+                              <div className="text-[10px] font-bold text-[var(--px-muted)]">{dish.tagline}</div>
                             </div>
                           </div>
-                          <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[10px] font-black text-sky-900">
-                            {cafeRewardsLeft > 0 ? '品尝 +10🍯' : '免费品尝'}
+                          <span className="px-plate text-[10px]">
+                            {cafeRewardsLeft > 0 ? '+10🍯' : '免费'}
                           </span>
                         </div>
-                        <p className="mt-2 text-[11px] font-medium text-[#5c391a]">{dish.tasteNote}</p>
+                        <p className="mt-2 text-[11px] font-medium text-[var(--px-muted)]">{dish.tasteNote}</p>
                       </div>
                       {tasted > 0 && (
                         <div className="mt-1.5 text-[10px] font-black text-amber-800">
@@ -2677,33 +2602,34 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'station_confirm' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2"
           onClick={() => setActivePanel(null)}
         >
           <div
-            className="stardew-wood game-no-select flex max-h-[calc(100dvh-16px)] w-full max-w-md flex-col overflow-hidden rounded-2xl shadow-2xl"
+            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex shrink-0 items-center justify-between border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-sm font-black text-[#3d2210]">
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-sm font-black">
                 <span>🚉</span>
                 <span>东东观海车站 · 专列时刻表</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b98344]/60 bg-[#fff7e2] text-[#593318]"
+                aria-label="关闭"
+                className="px-close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[var(--px-fg)]">
               {/* Current Train Skin Status Banner */}
               <div
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 ${
+                className={`px-card flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${
                   trainSkin === 'k404_express'
-                    ? 'border-amber-400/80 bg-gradient-to-r from-[#1c1138] via-[#2b1754] to-[#190f30] text-amber-100'
-                    : 'border-sky-600/40 bg-[#eef8ff] text-[#153652]'
+                    ? 'border-amber-400 bg-gradient-to-r from-[#1c1138] via-[#2b1754] to-[#190f30] text-amber-100'
+                    : ''
                 }`}
               >
                 <div className="min-w-0">
@@ -2716,18 +2642,14 @@ export function PixelSeasideTown({
                   <button
                     type="button"
                     onClick={handleToggleTrainSkin}
-                    className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-black transition active:scale-95 ${
-                      trainSkin === 'k404_express'
-                        ? 'border-amber-300/70 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30'
-                        : 'border-purple-500/60 bg-purple-900 text-amber-200 hover:bg-purple-800'
-                    }`}
+                    className="px-btn px-btn-accent shrink-0"
                   >
-                    {trainSkin === 'k404_express' ? '🚂 切回普通' : '⚡ 换装 K404 星穹幻影'}
+                    {trainSkin === 'k404_express' ? '🚂 切回普通' : '⚡ 换装 K404'}
                   </button>
                 )}
               </div>
 
-              <p className="text-xs font-bold leading-relaxed text-[#4a2b13]">
+              <p className="text-xs font-bold leading-relaxed text-[var(--px-muted)]">
                 {trainSkin === 'k404_express'
                   ? '净化后的 K404 星穹幻影专列已在站台就绪！黑曜紫金装甲与极光观景车窗随时为你启程～'
                   : '蓝白观海特快专列已在站台就绪！随时可以乘车返回森林车站，也可以随时再坐专列回到「潮汐灯塔海滨镇」继续赶海与海钓～'}
@@ -2742,7 +2664,7 @@ export function PixelSeasideTown({
                     setActivePanel(null);
                     setK404LoungeOpen(true);
                   }}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-amber-300 bg-gradient-to-r from-[#2e1659] via-[#4c1d95] to-[#31155e] px-3.5 py-2.5 text-xs font-black text-amber-200 shadow-lg transition hover:brightness-110 active:scale-[0.99]"
+                  className="px-btn px-btn-accent w-full py-2 text-xs"
                 >
                   <span>✨ 进入【K404 豪华观景车厢】</span>
                 </button>
@@ -2752,24 +2674,24 @@ export function PixelSeasideTown({
                 <button
                   type="button"
                   onClick={() => handleReturnToStation(true)}
-                  className="stardew-btn flex-1 rounded-xl px-3 py-2 text-xs font-black"
+                  className="px-btn px-btn-accent flex-1 py-2 text-xs"
                 >
                   {trainSkin === 'k404_express'
-                    ? '⚡ 乘 K404 专列回森林车站'
-                    : '🚂 乘观景专列回森林车站'}
+                    ? '⚡ 乘 K404 回森林车站'
+                    : '🚂 乘观景专列回站'}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleReturnToStation(false)}
-                  className="stardew-btn rounded-xl px-3 py-2 text-xs font-black"
+                  className="px-btn py-2 text-xs"
                 >
                   ⚡ 瞬时返回
                 </button>
               </div>
 
               {/* Direct Federation Railway Transfers from Seaside Station */}
-              <div className="rounded-xl border border-[#c89454]/60 bg-[#fff9eb] p-2.5">
-                <div className="mb-1.5 text-[10px] font-black text-[#6b3f19]">
+              <div className="px-card p-2.5">
+                <div className="mb-1.5 text-[10px] font-black text-[var(--px-muted)]">
                   🚆 联运直达其他小镇站点（免费换乘）
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -2780,10 +2702,10 @@ export function PixelSeasideTown({
                       setActivePanel(null);
                       onChangeZone('aurora');
                     }}
-                    className="rounded-lg border border-sky-400/70 bg-sky-50 px-2.5 py-1.5 text-left text-[11px] font-black text-sky-900 transition hover:bg-sky-100"
+                    className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
                   >
-                    ❄️ 极光雪松镇
-                    <div className="text-[9px] font-bold text-sky-700/80">北境雪国 · 暴风雪山庄</div>
+                    <span>❄️ 极光雪松镇</span>
+                    <span className="text-[9px] font-bold opacity-80">北境雪国 · 暴风雪山庄</span>
                   </button>
                   <button
                     type="button"
@@ -2792,10 +2714,10 @@ export function PixelSeasideTown({
                       setActivePanel(null);
                       onChangeZone('maple_town');
                     }}
-                    className="rounded-lg border border-orange-400/70 bg-orange-50 px-2.5 py-1.5 text-left text-[11px] font-black text-orange-950 transition hover:bg-orange-100"
+                    className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
                   >
-                    🍁 赤枫古镇
-                    <div className="text-[9px] font-bold text-orange-800/80">丹枫红灯 · 百鬼夜行</div>
+                    <span>🍁 赤枫古镇</span>
+                    <span className="text-[9px] font-bold opacity-80">丹枫红灯 · 百鬼夜行</span>
                   </button>
                   <button
                     type="button"
@@ -2804,10 +2726,10 @@ export function PixelSeasideTown({
                       setActivePanel(null);
                       onChangeZone('coral_island');
                     }}
-                    className="rounded-lg border border-teal-400/70 bg-teal-50 px-2.5 py-1.5 text-left text-[11px] font-black text-teal-950 transition hover:bg-teal-100"
+                    className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
                   >
-                    🏝️ 珊瑚珍珠岛
-                    <div className="text-[9px] font-bold text-teal-800/80">跨海联运 · 星潮幽灵船</div>
+                    <span>🏝️ 珊瑚珍珠岛</span>
+                    <span className="text-[9px] font-bold opacity-80">跨海联运 · 星潮幽灵船</span>
                   </button>
                   <button
                     type="button"
@@ -2816,10 +2738,10 @@ export function PixelSeasideTown({
                       setActivePanel(null);
                       onChangeZone('train');
                     }}
-                    className="rounded-lg border border-rose-400/70 bg-rose-50 px-2.5 py-1.5 text-left text-[11px] font-black text-rose-950 transition hover:bg-rose-100"
+                    className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
                   >
-                    🚂 K404 午夜列车
-                    <div className="text-[9px] font-bold text-rose-800/80">规则怪谈支线</div>
+                    <span>🚂 K404 午夜列车</span>
+                    <span className="text-[9px] font-bold opacity-80">规则怪谈支线</span>
                   </button>
                 </div>
               </div>

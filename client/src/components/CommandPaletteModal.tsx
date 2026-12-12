@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, Search, Sparkles, X, Zap } from 'lucide-react';
+import { CornerDownLeft, Search, X, Zap } from 'lucide-react';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 
@@ -25,7 +25,6 @@ export type CommandActionId =
   | 'pomodoro'
   | 'csquiz'
   | '3dview'
-  | '3disland'
   | 'studio'
   | 'decorator'
   | 'map'
@@ -265,17 +264,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     badge: '25 款',
     keywords:
       'arcade game hub cipher vault pinball bubble blackjack csquiz racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner 电玩 电玩厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 刷题 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌',
-  },
-  {
-    id: 'action:3disland',
-    kind: 'action',
-    actionId: '3disland',
-    emoji: '🏝️',
-    title: '3D 像素浮空岛',
-    subtitle: 'Three.js 全景像素浮空岛微缩世界，联动 🌸☀️🍁❄️ 四季气候切换与昼夜星穹',
-    category: '特色玩法',
-    badge: '3D',
-    keywords: '3d 3disland island voxel threejs season 3D 浮空岛 岛屿 全景 立体 像素岛 微缩 模型 四季 气候',
   },
   {
     id: 'action:3dview',
@@ -849,33 +837,28 @@ export function CommandPaletteModal({
 
   return (
     <div
+      data-px-theme="dungeon"
       role="dialog"
       aria-modal="true"
-      aria-label="东东小镇·星穹快捷传送指令栏"
+      aria-label="快捷传送"
       onClick={() => {
         soundEngine.playClick();
         onClose();
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 px-3 pt-10 backdrop-blur-sm sm:pt-14"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/72 px-3 pt-10 sm:pt-14"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[min(78vh,560px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border-2 border-amber-400/60 bg-[#0f1629]/95 text-slate-100 ring-1 ring-indigo-300/20"
+        className="px-modal max-h-[min(78vh,560px)] w-full max-w-xl"
       >
-        {/* Warm Stardew-meets-Starlight top accent strip */}
-        <div className="h-1 w-full shrink-0 bg-gradient-to-r from-amber-500 via-yellow-300 to-indigo-400" />
-
         {/* Header + Search input */}
-        <div className="shrink-0 border-b border-slate-700/70 bg-slate-900/60 px-3.5 pt-2.5 pb-2.5">
-          <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="px-modal-head flex-col items-stretch gap-2 px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-amber-400/50 bg-amber-400/20 text-amber-300">
-                <Zap className="h-3.5 w-3.5" />
+              <Zap className="h-3.5 w-3.5 text-[#fbbf24]" />
+              <span className="text-xs font-black tracking-wide">
+                快捷传送
               </span>
-              <span className="text-xs font-extrabold tracking-wide text-amber-200">
-                东东小镇 · 星穹快捷传送指令栏
-              </span>
-              <Sparkles className="h-3.5 w-3.5 text-indigo-300/80" />
             </div>
 
             <button

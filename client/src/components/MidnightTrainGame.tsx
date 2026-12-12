@@ -1948,47 +1948,40 @@ export function MidnightTrainGame({
         onClick={() => setShowManual(false)}
       >
         <div
-          className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-amber-500/60 bg-slate-950 text-amber-50 shadow-2xl"
+          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-amber-500/30 bg-slate-900/95 px-3 py-2">
+          <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <ScrollText className="h-4 w-4 text-amber-400" />
-              <span className="text-sm font-black tracking-wide text-amber-200">
+              <ScrollText className="h-4 w-4 text-[var(--px-accent)]" />
+              <span className="text-sm font-black tracking-wide">
                 📜 《K404 列车守则与线索手账》
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowManual(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-950/75 px-2 py-1 text-xs font-black text-amber-100 hover:bg-amber-900"
+              className="px-close"
               aria-label="关闭手账"
             >
-              <X className="h-3.5 w-3.5" />
-              <span>关闭</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="flex gap-2 border-b border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs">
+          <div className="flex gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
             <button
               type="button"
               onClick={() => setManualTab('rules')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                manualTab === 'rules'
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-              }`}
+              data-active={manualTab === 'rules'}
+              className={`px-btn ${manualTab === 'rules' ? 'px-btn-accent' : ''}`}
             >
               官方乘客守则（10条）
             </button>
             <button
               type="button"
               onClick={() => setManualTab('notes')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                manualTab === 'notes'
-                  ? 'bg-amber-500 text-slate-950'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-              }`}
+              data-active={manualTab === 'notes'}
+              className={`px-btn ${manualTab === 'notes' ? 'px-btn-accent' : ''}`}
             >
               铅笔批注线索（已收录 {collectedNotes.length}/{TRUTH_NOTES.length}）
             </button>
@@ -2002,14 +1995,10 @@ export function MidnightTrainGame({
                 return (
                   <div
                     key={rule.no}
-                    className={`rounded-lg border p-2.5 ${
-                      isDebunked
-                        ? 'border-amber-500/60 bg-amber-950/25'
-                        : 'border-slate-800 bg-slate-900/75'
-                    }`}
+                    className="px-card p-2.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span className="font-bold text-amber-300">
+                      <span className="font-bold text-[var(--px-badge-fg)]">
                         第 {rule.no} 条 · {rule.title}
                       </span>
                       {isDebunked && noteId && (
@@ -2019,7 +2008,7 @@ export function MidnightTrainGame({
                             setHighlightNoteId(noteId);
                             setManualTab('notes');
                           }}
-                          className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 underline hover:bg-amber-500/30"
+                          className="px-btn px-btn-accent !min-h-[22px] !px-2 !py-0.5 !text-[10px]"
                         >
                           ✏️ 已找到铅笔批注 · 点击查看真相
                         </button>
@@ -2028,8 +2017,8 @@ export function MidnightTrainGame({
                     <p
                       className={`mt-1 leading-relaxed ${
                         isDebunked
-                          ? 'text-slate-400 line-through decoration-amber-400/80 decoration-2'
-                          : 'text-slate-200'
+                          ? 'text-[var(--px-muted)] line-through decoration-amber-400/80 decoration-2'
+                          : 'text-[var(--px-fg)]'
                       }`}
                     >
                       {rule.text}
@@ -2045,33 +2034,33 @@ export function MidnightTrainGame({
                   return (
                     <div
                       key={note.id}
-                      className={`rounded-lg border p-2.5 transition ${
+                      className={`px-card p-2.5 transition ${
                         isHighlighted
-                          ? 'border-amber-400 bg-amber-900/35'
+                          ? 'ring-2 ring-[var(--px-accent)]'
                           : found
-                            ? 'border-emerald-500/40 bg-slate-900/85'
-                            : 'border-slate-800/80 bg-slate-900/35 opacity-65'
+                            ? ''
+                            : 'opacity-65'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-amber-200">
+                        <span className="font-bold text-[var(--px-badge-fg)]">
                           #{idx + 1} {found ? note.title : `0${note.carriageIndex + 1}号车厢 · 待调查批注`}
                         </span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        <span className="px-plate !py-0.5 !text-[10px]">
                           {found ? note.authorHint : `位于 0${note.carriageIndex + 1}号车厢`}
                         </span>
                       </div>
                       {found ? (
                         <>
-                          <p className="mt-1 leading-relaxed text-emerald-100">{note.text}</p>
+                          <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{note.text}</p>
                           {note.contradictsRuleNo && (
-                            <div className="mt-1 text-[10px] font-bold text-amber-300">
+                            <div className="mt-1 text-[10px] font-bold text-[var(--px-accent)]">
                               ⚡ 戳穿官方守则第 {note.contradictsRuleNo} 条伪造条款
                             </div>
                           )}
                         </>
                       ) : (
-                        <p className="mt-1 text-slate-500">
+                        <p className="mt-1 text-[var(--px-muted)]">
                           在对应车厢漫步并点击发光线索，即可自动收录此条批注。
                         </p>
                       )}
@@ -2101,23 +2090,23 @@ export function MidnightTrainGame({
         onClick={() => setShowArchive(false)}
       >
         <div
-          className="flex max-h-[calc(100dvh-16px)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border-2 border-teal-500/50 bg-slate-950 text-slate-100 shadow-2xl"
+          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-3 py-2">
+          <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-teal-400" />
-              <span className="text-sm font-black text-teal-200">
+              <BookOpen className="h-4 w-4 text-[var(--px-accent)]" />
+              <span className="text-sm font-black">
                 📖 《K404 怪谈异常档案》（已收录 {save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length}）
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowArchive(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-teal-400/50 bg-teal-950/75 px-2 py-1 text-xs font-black text-teal-100 hover:bg-teal-900"
+              aria-label="关闭"
+              className="px-close"
             >
-              <X className="h-3.5 w-3.5" />
-              <span>关闭</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
           <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-3 sm:grid-cols-2">
@@ -2126,30 +2115,26 @@ export function MidnightTrainGame({
               return (
                 <div
                   key={entry.id}
-                  className={`rounded-lg border p-2.5 text-xs ${
-                    found
-                      ? 'border-teal-500/35 bg-slate-900/90'
-                      : 'border-slate-800 bg-slate-900/40 opacity-60'
-                  }`}
+                  className={`px-card p-2.5 text-xs ${found ? '' : 'opacity-60'}`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-bold text-amber-200">
+                    <span className="font-bold text-[var(--px-badge-fg)]">
                       {found ? `${entry.emoji} ${entry.code} · ${entry.title}` : `🔒 ${entry.code} · 未知异常`}
                     </span>
                     <span className={`rounded border px-1.5 py-0.5 text-[10px] ${dangerStyle[entry.danger]}`}>
                       {entry.danger}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[10px] text-slate-400">{entry.carriage}</div>
+                  <div className="mt-0.5 text-[10px] text-[var(--px-muted)]">{entry.carriage}</div>
                   {found ? (
                     <>
-                      <p className="mt-1 text-slate-200">{entry.summary}</p>
-                      <p className="mt-1 rounded bg-slate-950/80 px-2 py-1 text-[11px] text-teal-300">
+                      <p className="mt-1 text-[var(--px-fg)]">{entry.summary}</p>
+                      <p className="mt-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
                         💡 调查记录：{entry.truth}
                       </p>
                     </>
                   ) : (
-                    <p className="mt-1 text-slate-500">在 {entry.carriage} 调查发光线索后即可解锁档案。</p>
+                    <p className="mt-1 text-[var(--px-muted)]">在 {entry.carriage} 调查发光线索后即可解锁档案。</p>
                   )}
                 </div>
               );
@@ -2165,147 +2150,152 @@ export function MidnightTrainGame({
   // ============================================================================
   if (phase === 'lobby') {
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#0d1924] to-slate-950 p-2 text-slate-100">
+      <div
+        data-px-theme="train"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#0d1924] to-slate-950 p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-amber-500/45 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
           {/* Header with unmistakable Return button */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/50 bg-emerald-950 text-2xl">
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
                 🚂
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="text-base font-black tracking-wide text-amber-200 sm:text-xl">
+                  <h1 className="text-base font-black tracking-wide sm:text-lg">
                     《{K404_LOBBY_META.title}》
                   </h1>
-                  <span className="rounded bg-emerald-900/80 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                  <span className="px-plate !py-0.5 !text-[10px]">
                     剧情探索副本
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400">{K404_LOBBY_META.subtitle}</p>
+                <p className="text-[11px] text-[var(--px-muted)]">{K404_LOBBY_META.subtitle}</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={onOpenMap}
-                className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-sky-200 hover:bg-slate-800"
+                className="px-btn"
               >
                 <MapIcon className="h-3.5 w-3.5" />
-                世界地图
+                <span>地图</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleExitTrain(returnZone)}
-                className="flex items-center gap-1 rounded-lg border border-amber-400/65 bg-amber-950/80 px-2.5 py-1.5 text-xs font-black text-amber-100 hover:bg-amber-900/90"
+                className="px-close"
+                aria-label="返回"
               >
-                <X className="h-3.5 w-3.5" />
-                返回
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* Spoiler-free Premise & Tags */}
-          <div className="mt-3 rounded-xl border border-amber-400/35 bg-gradient-to-r from-emerald-950/75 via-slate-900/90 to-sky-950/75 p-3 text-xs leading-relaxed text-amber-50">
-            <p>{K404_LOBBY_META.premise}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {K404_LOBBY_META.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200"
-                >
-                  ✨ {tag}
-                </span>
-              ))}
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            {/* Spoiler-free Premise & Tags */}
+            <div className="px-card p-3 text-xs leading-relaxed">
+              <p>{K404_LOBBY_META.premise}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {K404_LOBBY_META.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-plate !py-0.5 !text-[10px]"
+                  >
+                    ✨ {tag}
+                  </span>
+                ))}
+              </div>
+              {save.clearedTrueEnding && (
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)]">
+                  <span>✨ 午夜专列已通关！已解锁【K404 星穹专列皮肤】与【潮汐灯塔海滨镇】</span>
+                  <button
+                    type="button"
+                    onClick={() => handleExitTrain('seaside')}
+                    className="px-btn px-btn-accent"
+                  >
+                    🌊 前往海滨镇 →
+                  </button>
+                </div>
+              )}
             </div>
-            {save.clearedTrueEnding && (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-400/45 bg-sky-950/65 px-2.5 py-1.5 text-[11px] text-sky-200">
-                <span>✨ 午夜专列已通关！已解锁【K404 星穹专列皮肤】与【潮汐灯塔海滨镇】</span>
+
+            {/* Spoiler-free Cast Preview */}
+            <div className="mt-3">
+              <div className="mb-1.5 text-[11px] font-bold text-[var(--px-muted)]">🐾 本趟列车同行角色</div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                {K404_LOBBY_META.castPreview.map((c) => (
+                  <div
+                    key={c.name}
+                    className="px-card flex items-center justify-between px-2.5 py-1.5 text-xs"
+                  >
+                    <span className="font-black text-[var(--px-badge-fg)]">{c.name}</span>
+                    <span className="text-[10px] text-[var(--px-muted)]">{c.role}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startStoryRun(false)}
+                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm"
+              >
+                <TrainFront className="h-4 w-4" />
+                <span>从 01 号车厢启程</span>
+              </button>
+
+              {save.checkpointCarriage > 0 ? (
                 <button
                   type="button"
-                  onClick={() => handleExitTrain('seaside')}
-                  className="rounded-md bg-sky-400 px-2.5 py-1 font-black text-slate-950 hover:bg-sky-300"
+                  onClick={() => startStoryRun(true)}
+                  className="px-btn !min-h-[38px] !py-2 !text-sm"
                 >
-                  🌊 前往海滨镇 →
+                  <Compass className="h-4 w-4" />
+                  <span>继续第 0{save.checkpointCarriage + 1} 号车厢</span>
                 </button>
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="px-card flex items-center justify-center px-3 py-2 text-center text-[11px] text-[var(--px-muted)]">
+                  ✨ 自由漫步 + 点击发光线索即可触发剧情演出，零难度、不卡关
+                </div>
+              )}
 
-          {/* Spoiler-free Cast Preview */}
-          <div className="mt-3">
-            <div className="mb-1.5 text-[11px] font-bold text-slate-400">🐾 本趟列车同行角色</div>
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-              {K404_LOBBY_META.castPreview.map((c) => (
+              <button
+                type="button"
+                onClick={() => setShowArchive(true)}
+                className="px-btn !min-h-[36px] !py-2 !text-xs"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>怪谈异常档案 ({save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExitTrain(returnZone)}
+                className="px-btn !min-h-[36px] !py-2 !text-xs"
+              >
+                <Home className="h-4 w-4" />
+                ← 返回上一场景
+              </button>
+            </div>
+
+            {/* 6 Carriages Chapter Strip */}
+            <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+              {K404_CARRIAGE_CHAPTERS.map((ch) => (
                 <div
-                  key={c.name}
-                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/75 px-2.5 py-1.5 text-xs"
+                  key={ch.index}
+                  className="px-card px-2 py-1.5 text-center"
                 >
-                  <span className="font-black text-amber-100">{c.name}</span>
-                  <span className="text-[10px] text-slate-400">{c.role}</span>
+                  <div className="text-[10px] font-bold text-[var(--px-accent)]">{ch.code}</div>
+                  <div className="truncate text-[10px] text-[var(--px-fg)]">{ch.name}</div>
                 </div>
               ))}
             </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startStoryRun(false)}
-              className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-400/80 bg-gradient-to-r from-amber-500 to-yellow-400 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
-            >
-              <TrainFront className="h-4 w-4" />
-              <span>从 01 号车厢启程</span>
-            </button>
-
-            {save.checkpointCarriage > 0 ? (
-              <button
-                type="button"
-                onClick={() => startStoryRun(true)}
-                className="flex items-center justify-center gap-2 rounded-xl border-2 border-emerald-400/70 bg-emerald-900/75 px-4 py-2.5 text-sm font-black text-emerald-100 transition hover:bg-emerald-800"
-              >
-                <Compass className="h-4 w-4" />
-                <span>继续第 0{save.checkpointCarriage + 1} 号车厢</span>
-              </button>
-            ) : (
-              <div className="flex items-center justify-center rounded-xl border border-slate-800 bg-slate-900/65 px-3 py-2 text-center text-[11px] text-slate-300">
-                ✨ 自由漫步 + 点击发光线索即可触发剧情演出，零难度、不卡关
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowArchive(true)}
-              className="flex items-center justify-center gap-2 rounded-xl border border-teal-500/45 bg-slate-900/90 px-3 py-2 text-xs font-bold text-teal-200 hover:bg-slate-800"
-            >
-              <BookOpen className="h-4 w-4" />
-              <span>怪谈异常档案 ({save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleExitTrain(returnZone)}
-              className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/85 px-3 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/60 hover:text-amber-100"
-            >
-              <Home className="h-4 w-4 text-amber-300" />
-              ← 返回上一场景
-            </button>
-          </div>
-
-          {/* 6 Carriages Chapter Strip */}
-          <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-            {K404_CARRIAGE_CHAPTERS.map((ch) => (
-              <div
-                key={ch.index}
-                className="rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-center"
-              >
-                <div className="text-[10px] font-bold text-amber-300">{ch.code}</div>
-                <div className="truncate text-[10px] text-slate-300">{ch.name}</div>
-              </div>
-            ))}
           </div>
         </div>
 
@@ -2320,101 +2310,106 @@ export function MidnightTrainGame({
   if (phase === 'ending') {
     const ending = TRAIN_ENDINGS.dawn;
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#1a1a32] to-slate-950 p-2 text-slate-100">
+      <div
+        data-px-theme="train"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#1a1a32] to-slate-950 p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-slate-900 via-[#1b1a2e] to-slate-950 p-4 shadow-2xl sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-400/60 bg-slate-900 text-2xl">
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
                 {ending.emoji}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-black text-amber-200 sm:text-xl">{ending.title}</h2>
-                  <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-black text-slate-950">
+                  <h2 className="text-base font-black sm:text-lg">{ending.title}</h2>
+                  <span className="px-plate !py-0.5 !text-[10px]">
                     🏅 {ending.badge}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300">{ending.subtitle}</p>
+                <p className="text-xs text-[var(--px-muted)]">{ending.subtitle}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => handleExitTrain(returnZone)}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-950/80 px-2.5 py-1 text-xs font-black text-amber-100 hover:bg-amber-900"
+              className="px-close"
+              aria-label="返回"
             >
-              <X className="h-3.5 w-3.5" />
-              <span>返回</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-slate-950/75 p-3 text-xs leading-relaxed text-slate-200 sm:text-sm">
-            {ending.epilogue.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
-          </div>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+              {ending.epilogue.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">收录批注</div>
-              <div className="text-sm font-black text-amber-300">
-                {collectedNotes.length} / {TRUTH_NOTES.length}
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">收录批注</div>
+                <div className="text-sm font-black text-[var(--px-badge-fg)]">
+                  {collectedNotes.length} / {TRUTH_NOTES.length}
+                </div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">怪谈异常档案</div>
+                <div className="text-sm font-black text-[var(--px-accent)]">
+                  {save.discoveredAnomalies.length} / {TRAIN_ANOMALIES.length}
+                </div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">蜜罐币奖励</div>
+                <div className="text-sm font-black text-amber-300">+{endingCoinsEarned} 🍯</div>
               </div>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">怪谈异常档案</div>
-              <div className="text-sm font-black text-teal-300">
-                {save.discoveredAnomalies.length} / {TRAIN_ANOMALIES.length}
+
+            <div className="px-card mt-3 p-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[var(--px-badge-fg)] sm:text-sm">
+                <Sparkles className="h-4 w-4 text-[var(--px-accent)]" />
+                <span>✨ 已永久解锁【K404 炫酷星穹专列皮肤】与【🌊 潮汐灯塔海滨镇】！</span>
+                {endingNewlyUnlocked && (
+                  <span className="px-plate !py-0.5 !text-[10px]">首次通关</span>
+                )}
               </div>
+              <button
+                type="button"
+                onClick={() => handleExitTrain('seaside')}
+                className="px-btn px-btn-accent mt-2.5 !min-h-[38px] w-full !py-2 !text-sm"
+              >
+                🌊 搭乘 K404 星穹专列前往【潮汐灯塔海滨镇】 →
+              </button>
             </div>
-            <div className="rounded-lg border border-amber-500/40 bg-amber-950/40 p-2 text-center">
-              <div className="text-[10px] text-amber-200">蜜罐币奖励</div>
-              <div className="text-sm font-black text-amber-300">+{endingCoinsEarned} 🍯</div>
-            </div>
-          </div>
 
-          <div className="mt-3 rounded-xl border-2 border-sky-400/70 bg-gradient-to-r from-sky-950/90 via-teal-950/80 to-amber-950/70 p-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-black text-sky-200 sm:text-sm">
-              <Sparkles className="h-4 w-4 text-amber-300" />
-              <span>✨ 已永久解锁【K404 炫酷星穹专列皮肤】与【🌊 潮汐灯塔海滨镇】！</span>
-              {endingNewlyUnlocked && (
-                <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] text-slate-950">首次通关</span>
-              )}
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => startStoryRun(false)}
+                className="px-btn !min-h-[34px]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                重温剧情
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExitTrain('station')}
+                className="px-btn !min-h-[34px]"
+              >
+                🚉 返回森林车站
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExitTrain(returnZone)}
+                className="px-btn !min-h-[34px]"
+              >
+                <Home className="h-3.5 w-3.5" />
+                ← 返回上一场景
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => handleExitTrain('seaside')}
-              className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-teal-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
-            >
-              🌊 搭乘 K404 星穹专列前往【潮汐灯塔海滨镇】 →
-            </button>
-          </div>
-
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => startStoryRun(false)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/50 bg-slate-900 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-slate-800"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              重温剧情
-            </button>
-            <button
-              type="button"
-              onClick={() => handleExitTrain('station')}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
-            >
-              🚉 返回森林车站
-            </button>
-            <button
-              type="button"
-              onClick={() => handleExitTrain(returnZone)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-600/50 bg-emerald-950/80 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-900"
-            >
-              <Home className="h-3.5 w-3.5" />
-              ← 返回上一场景
-            </button>
           </div>
         </div>
       </div>
@@ -2438,20 +2433,21 @@ export function MidnightTrainGame({
     : 32;
 
   return (
-    <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#070a14] text-slate-100">
+    <div
+      data-px-theme="train"
+      className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#070a14] text-[var(--px-fg)]"
+    >
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
+      <header className="px-stage-header z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0 rounded-md border border-emerald-500/50 bg-emerald-950/90 px-2 py-0.5 font-black text-emerald-200">
-            {currentChapter.code} · {currentChapter.name}
+          <span className="px-plate shrink-0">
+            🚂 {currentChapter.code} · {currentChapter.name}
           </span>
           <span
-            className={`hidden shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold sm:inline-flex ${
-              doorUnlocked
-                ? 'border-amber-400/60 bg-amber-950/75 text-amber-200'
-                : 'border-slate-700 bg-slate-900 text-slate-200'
+            className={`px-plate hidden shrink-0 !text-[10px] sm:inline-flex ${
+              doorUnlocked ? '!text-emerald-300' : ''
             }`}
           >
             {doorUnlocked ? (
@@ -2461,7 +2457,7 @@ export function MidnightTrainGame({
               </>
             ) : (
               <span>
-                🔍 线索进度 {inspectedRequiredCount}/{requiredClues.length}
+                🔍 线索 {inspectedRequiredCount}/{requiredClues.length}
               </span>
             )}
           </span>
@@ -2469,20 +2465,17 @@ export function MidnightTrainGame({
 
         <div className="flex items-center gap-1">
           <span
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-rose-500/50 bg-rose-950/75 px-1.5 py-0.5 text-[10px] font-black text-rose-200 sm:px-2"
+            className={`px-plate shrink-0 !text-[10px] ${trainDeathCount > 0 ? '!text-rose-300' : 'opacity-80'}`}
             title="K404 午夜列车 16+ 禁忌死局收录数（44号空座 / 猩红伪闸）"
           >
-            <span>💀 死局 {trainDeathCount}/2</span>
+            <span>💀 {trainDeathCount}/2</span>
           </span>
 
           <button
             type="button"
             onClick={() => setShowWayfinder((v) => !v)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-1 font-bold transition sm:px-2 ${
-              showWayfinder
-                ? 'border-amber-400/80 bg-amber-950/85 text-amber-200 shadow-sm'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
+            data-active={showWayfinder}
+            className={`px-btn shrink-0 ${showWayfinder ? 'px-btn-accent' : ''}`}
             title={showWayfinder ? '关闭画面路径指引标志' : '开启画面路径指引标志'}
           >
             <span>🧭 指引</span>
@@ -2491,7 +2484,7 @@ export function MidnightTrainGame({
           <button
             type="button"
             onClick={handleTriggerHint}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-yellow-400/70 bg-yellow-950/75 px-1.5 py-1 font-bold text-yellow-200 transition hover:bg-yellow-900/80 sm:px-2"
+            className="px-btn px-btn-accent shrink-0"
             title="获取渐进式解谜提示并脉冲高亮下一处目标"
           >
             <span>💡 提示</span>
@@ -2500,26 +2493,18 @@ export function MidnightTrainGame({
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-1 font-bold transition sm:px-2 ${
-              showHints
-                ? 'border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 to-amber-950/85 text-amber-200 shadow-sm'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
+            data-active={showHints}
+            className="px-btn shrink-0"
             title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
           >
-            <span>🔍</span>
-            <span className="hidden md:inline">提示框</span>
+            <span>🔍 线索</span>
           </button>
 
           {otherworldUnlocked && (
             <button
               type="button"
               onClick={handleToggleOtherworld}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-black transition ${
-                inOtherworld
-                  ? 'border-red-500/80 bg-red-950/90 text-red-200 hover:bg-red-900'
-                  : 'border-sky-400/75 bg-sky-950/85 text-sky-200 hover:bg-sky-900'
-              }`}
+              className={`px-btn shrink-0 ${inOtherworld ? 'px-btn-accent' : ''}`}
               title={inOtherworld ? '当前处于冥轨里世界，点击切换回表世界' : '当前处于表世界，点击切入冥轨里世界'}
             >
               <span>{inOtherworld ? '🩸 里世界' : '🌤 表世界'}</span>
@@ -2533,12 +2518,12 @@ export function MidnightTrainGame({
               setHighlightNoteId(null);
               setShowManual(true);
             }}
-            className="flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-950/70 px-2 py-1 font-bold text-amber-200 hover:bg-amber-900/75"
+            className="px-btn shrink-0"
             title="规则与线索手账 (Tab)"
           >
             <ScrollText className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">手账</span>
-            <span className="rounded bg-amber-500/20 px-1 text-[10px]">
+            <span className="text-[10px] opacity-85">
               {collectedNotes.length}/{TRUTH_NOTES.length}
             </span>
           </button>
@@ -2546,7 +2531,7 @@ export function MidnightTrainGame({
           <button
             type="button"
             onClick={() => setShowArchive(true)}
-            className="flex items-center gap-1 rounded-md border border-teal-500/40 bg-slate-900 px-2 py-1 font-bold text-teal-200 hover:bg-slate-800"
+            className="px-btn shrink-0"
             title="怪谈异常档案"
           >
             <BookOpen className="h-3.5 w-3.5" />
@@ -2556,8 +2541,9 @@ export function MidnightTrainGame({
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
-            className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
+            className="px-btn px-btn-icon shrink-0"
             title={muted ? '开启音乐与音效' : '静音'}
+            aria-label={muted ? '开启声音' : '静音'}
           >
             {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
           </button>
@@ -2565,8 +2551,9 @@ export function MidnightTrainGame({
           <button
             type="button"
             onClick={onOpenMap}
-            className="rounded-md border border-slate-700 bg-slate-900 p-1 text-sky-200 hover:bg-slate-800"
+            className="px-btn px-btn-icon shrink-0"
             title="世界地图"
+            aria-label="世界地图"
           >
             <MapIcon className="h-3.5 w-3.5" />
           </button>
@@ -2578,7 +2565,7 @@ export function MidnightTrainGame({
               cancelCinematicShot(liveRef.current.cinematicCam);
               setPhase('lobby');
             }}
-            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
+            className="px-btn shrink-0"
           >
             目录
           </button>
@@ -2587,7 +2574,7 @@ export function MidnightTrainGame({
             type="button"
             onClick={() => handleExitTrain(returnZone)}
             title="退出列车并返回上一场景"
-            className="inline-flex items-center gap-1 rounded-md border border-amber-400/65 bg-amber-950/80 px-2 py-1 font-black text-amber-100 hover:bg-amber-900/90"
+            className="px-btn shrink-0"
           >
             <X className="h-3.5 w-3.5" />
             <span>返回</span>
@@ -2596,7 +2583,7 @@ export function MidnightTrainGame({
       </header>
 
       {/* SLIM INLINE CARRIAGE QUICK-JUMP STRIP + OBJECTIVE HINT (Desktop; hidden on mobile/compact fullscreen) */}
-      <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/75 bg-gradient-to-r from-[#0e1524] via-[#131d30] to-[#0e1524] px-2.5 py-1 text-[11px] font-bold text-amber-100/90 max-md:hidden [@media(max-height:540px)]:hidden">
+      <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--px-fg)] max-md:hidden [@media(max-height:540px)]:hidden">
         <div
           className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto"
           role="navigation"
@@ -2618,21 +2605,18 @@ export function MidnightTrainGame({
                 key={ch.index}
                 type="button"
                 onClick={() => handleJumpToCarriage(idx)}
+                data-active={isCurrent}
                 title={
                   isUnlocked
                     ? `${ch.code} · ${ch.name}${isCleared ? '（已通关，点击快捷切换）' : '（当前目标车厢）'}`
                     : `${ch.code} · ${ch.name}（查清前节线索后解锁）`
                 }
-                className={`inline-flex shrink-0 items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-black transition ${
+                className={`px-btn shrink-0 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] ${
                   isCurrent
-                    ? isCleared
-                      ? 'border-emerald-300 bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-300/60'
-                      : 'border-amber-300 bg-amber-500/25 text-amber-100 ring-1 ring-amber-300/70'
-                    : isCleared
-                      ? 'border-emerald-500/50 bg-emerald-950/65 text-emerald-200 hover:bg-emerald-900/80'
-                      : isUnlocked
-                        ? 'border-amber-500/60 bg-amber-950/65 text-amber-200 hover:bg-amber-900/80'
-                        : 'cursor-not-allowed border-slate-800 bg-slate-900/70 text-slate-500'
+                    ? 'px-btn-accent'
+                    : isUnlocked
+                      ? ''
+                      : 'cursor-not-allowed opacity-50'
                 }`}
               >
                 <span>{badge}</span>
@@ -2642,11 +2626,11 @@ export function MidnightTrainGame({
           })}
         </div>
 
-        <div className="min-w-0 truncate text-right text-[10px] text-amber-100/85 sm:text-[11px]">
+        <div className="min-w-0 truncate text-right text-[10px] text-[var(--px-badge-fg)] sm:text-[11px]">
           {stageMode === 'cutscene' ? (
             <span>🎬 剧情演出中 · 点击画面或按 Space 继续</span>
           ) : doorUnlocked ? (
-            <span className="text-emerald-200">
+            <span className="text-emerald-300">
               ✨ 本节已查清！往右过门或点击「下一节车厢 →」
             </span>
           ) : (
@@ -2789,15 +2773,15 @@ export function MidnightTrainGame({
           <button
             type="button"
             onClick={() => handleExitTrain(returnZone)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/75 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:scale-95"
+            className="px-float-pill inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
           >
             <span>← 返回</span>
           </button>
-          <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full border border-emerald-500/50 bg-slate-950/85 px-2.5 py-1 text-[10px] font-black text-emerald-100 shadow-lg backdrop-blur-xs">
+          <span className="px-plate min-w-0 truncate !py-1 !text-[10px]">
             <span className="truncate">
               {currentChapter.code} · {currentChapter.name}
             </span>
-            <span className="shrink-0 text-amber-300">
+            <span className="shrink-0 opacity-85">
               {doorUnlocked ? '✓' : `${inspectedRequiredCount}/${requiredClues.length}`}
             </span>
           </span>
@@ -2807,11 +2791,11 @@ export function MidnightTrainGame({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className="fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border border-amber-300/70 bg-slate-950/90 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:scale-95"
+          className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
           aria-expanded={mobileMenuOpen}
           aria-label="更多菜单"
         >
-          <span>{mobileMenuOpen ? '✕ 关闭' : '≡ 更多'}</span>
+          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
         </button>
 
         {/* Scrollable Dropdown Menu + Backdrop */}
@@ -2821,18 +2805,18 @@ export function MidnightTrainGame({
               className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto rounded-xl border-2 border-amber-400/55 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto p-2.5 text-xs">
               {/* Current Carriage Status & Objective Cue */}
-              <div className="mb-2 rounded-lg border border-amber-400/30 bg-amber-950/35 px-2.5 py-1.5 text-[11px] leading-snug text-amber-100">
+              <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span className="font-black text-amber-300">
+                  <span className="font-black text-[var(--px-badge-fg)]">
                     {currentChapter.code} · {currentChapter.name}
                   </span>
-                  <span className="rounded bg-rose-950/85 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+                  <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
                     💀 死局 {trainDeathCount}/2
                   </span>
                 </div>
-                <p className="text-[10px] text-amber-100/90">
+                <p className="text-[10px] text-[var(--px-fg)]">
                   {stageMode === 'cutscene'
                     ? '🎬 剧情演出中（点击画面或右下角继续）'
                     : doorUnlocked
@@ -2843,7 +2827,7 @@ export function MidnightTrainGame({
 
               {/* 6-Carriage Switcher */}
               <div className="mb-2.5">
-                <div className="mb-1 text-[10px] font-black tracking-wide text-amber-300/90">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
                   🚂 车厢快捷切换
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -2867,16 +2851,13 @@ export function MidnightTrainGame({
                           handleJumpToCarriage(idx);
                           setMobileMenuOpen(false);
                         }}
-                        className={`flex items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1.5 text-[10px] font-black transition ${
+                        data-active={isCurrent}
+                        className={`px-btn !min-h-[26px] !px-1.5 !text-[10px] ${
                           isCurrent
-                            ? isCleared
-                              ? 'border-emerald-300 bg-emerald-500/25 text-emerald-100'
-                              : 'border-amber-300 bg-amber-500/25 text-amber-100'
-                            : isCleared
-                              ? 'border-emerald-500/50 bg-emerald-950/65 text-emerald-200'
-                              : isUnlocked
-                                ? 'border-amber-500/60 bg-amber-950/65 text-amber-200'
-                                : 'border-slate-800 bg-slate-900/70 text-slate-500'
+                            ? 'px-btn-accent'
+                            : isUnlocked
+                              ? ''
+                              : 'opacity-50'
                         }`}
                       >
                         <span>{badge}</span>
@@ -2889,18 +2870,15 @@ export function MidnightTrainGame({
 
               {/* Exploration Aids & Display Toggles */}
               <div className="mb-2.5">
-                <div className="mb-1 text-[10px] font-black tracking-wide text-amber-300/90">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-[var(--px-muted)]">
                   🧭 探索辅助与显示
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showWayfinder
-                        ? 'border-amber-400/80 bg-amber-950/85 text-amber-200'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showWayfinder}
+                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
                     🧭 指引：{showWayfinder ? '开' : '关'}
                   </button>
@@ -2910,25 +2888,22 @@ export function MidnightTrainGame({
                       handleTriggerHint();
                       setMobileMenuOpen(false);
                     }}
-                    className="rounded-lg border border-yellow-400/70 bg-yellow-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-yellow-200"
+                    className="px-btn px-btn-accent !justify-start"
                   >
                     💡 渐进提示
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showHints
-                        ? 'border-cyan-400/80 bg-cyan-950/85 text-amber-200'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showHints}
+                    className="px-btn !justify-start"
                   >
-                    🔍 提示框：{showHints ? '开' : '关'}
+                    🔍 线索框：{showHints ? '开' : '关'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn !justify-start"
                   >
                     💬 {bubbleMode ? '气泡模式' : '字幕模式'}
                   </button>
@@ -2939,11 +2914,7 @@ export function MidnightTrainGame({
                         handleToggleOtherworld();
                         setMobileMenuOpen(false);
                       }}
-                      className={`col-span-2 rounded-lg border px-2 py-1.5 text-left text-[11px] font-black ${
-                        inOtherworld
-                          ? 'border-red-500/80 bg-red-950/90 text-red-200'
-                          : 'border-sky-400/75 bg-sky-950/85 text-sky-200'
-                      }`}
+                      className={`px-btn col-span-2 !justify-start ${inOtherworld ? 'px-btn-accent' : ''}`}
                     >
                       {inOtherworld ? '🩸 当前：冥轨里世界（点此切回表世界）' : '🌤 当前：表世界（点此切入里世界）'}
                     </button>
@@ -2951,7 +2922,7 @@ export function MidnightTrainGame({
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
-                    className="col-span-2 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn col-span-2 !justify-start"
                   >
                     {muted ? '🔇 配乐音效：已静音（点击开启）' : '🔊 配乐音效：开启中（点击静音）'}
                   </button>
@@ -2959,7 +2930,7 @@ export function MidnightTrainGame({
               </div>
 
               {/* Manual, Archive, Map & Exit */}
-              <div className="space-y-1.5 border-t border-slate-800 pt-2">
+              <div className="space-y-1.5 border-t-2 border-[var(--px-ink)] pt-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -2968,10 +2939,10 @@ export function MidnightTrainGame({
                     setMobileMenuOpen(false);
                     setShowManual(true);
                   }}
-                  className="flex w-full items-center justify-between rounded-lg border border-amber-500/55 bg-amber-950/70 px-2.5 py-1.5 text-[11px] font-black text-amber-100"
+                  className="px-btn w-full !justify-between"
                 >
                   <span>📜 守则与线索手账</span>
-                  <span className="text-[10px] text-amber-300">
+                  <span className="text-[10px] opacity-85">
                     {collectedNotes.length}/{TRUTH_NOTES.length}
                   </span>
                 </button>
@@ -2982,10 +2953,10 @@ export function MidnightTrainGame({
                     setMobileMenuOpen(false);
                     setShowArchive(true);
                   }}
-                  className="flex w-full items-center justify-between rounded-lg border border-teal-500/45 bg-teal-950/60 px-2.5 py-1.5 text-[11px] font-bold text-teal-100"
+                  className="px-btn w-full !justify-between"
                 >
                   <span>📖 怪谈异常档案</span>
-                  <span className="text-[10px] text-teal-300">
+                  <span className="text-[10px] opacity-85">
                     {save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length}
                   </span>
                 </button>
@@ -2997,7 +2968,7 @@ export function MidnightTrainGame({
                       setMobileMenuOpen(false);
                       onOpenMap();
                     }}
-                    className="rounded-lg border border-sky-500/45 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-sky-200"
+                    className="px-btn"
                   >
                     🗺️ 地图
                   </button>
@@ -3009,7 +2980,7 @@ export function MidnightTrainGame({
                       cancelCinematicShot(liveRef.current.cinematicCam);
                       setPhase('lobby');
                     }}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-slate-200"
+                    className="px-btn"
                   >
                     📑 目录
                   </button>
@@ -3019,7 +2990,7 @@ export function MidnightTrainGame({
                       setMobileMenuOpen(false);
                       handleExitTrain(returnZone);
                     }}
-                    className="rounded-lg border border-amber-400/75 bg-amber-950/85 px-2 py-1.5 text-[11px] font-black text-amber-100"
+                    className="px-btn !text-rose-200"
                   >
                     ← 退出
                   </button>
@@ -3034,7 +3005,7 @@ export function MidnightTrainGame({
           <button
             type="button"
             onClick={advanceBeat}
-            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/85 bg-amber-500/95 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+            className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1 active:scale-95"
           >
             <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
           </button>
@@ -3058,7 +3029,7 @@ export function MidnightTrainGame({
                 onPointerCancel={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-400/45 bg-slate-950/85 text-slate-100 shadow-md backdrop-blur-xs active:bg-amber-500 active:text-slate-950"
+                className="px-btn px-btn-icon !h-8 !w-8"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -3078,7 +3049,7 @@ export function MidnightTrainGame({
                 onPointerCancel={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-400/45 bg-slate-950/85 text-slate-100 shadow-md backdrop-blur-xs active:bg-amber-500 active:text-slate-950"
+                className="px-btn px-btn-icon !h-8 !w-8"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -3086,7 +3057,7 @@ export function MidnightTrainGame({
                 <button
                   type="button"
                   onClick={handleGoPrevCarriage}
-                  className="inline-flex h-8 items-center rounded-full border border-sky-400/55 bg-slate-950/85 px-2 text-[10px] font-black text-sky-100 shadow-md backdrop-blur-xs active:scale-95"
+                  className="px-btn !h-8 !px-2 !text-[10px] active:scale-95"
                 >
                   ← 上节
                 </button>
@@ -3099,7 +3070,7 @@ export function MidnightTrainGame({
                 <button
                   type="button"
                   onClick={() => startClueCutscene(nearbyClue)}
-                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-amber-400 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+                  className="px-btn px-btn-accent active:scale-95"
                 >
                   <span>{nearbyClue.emoji}</span>
                   <span className="max-w-[116px] truncate">
@@ -3119,7 +3090,7 @@ export function MidnightTrainGame({
                       liveRef.current.pendingClueId = nextClue.id;
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-400/70 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-amber-200 shadow-lg backdrop-blur-xs active:scale-95"
+                  className="px-btn active:scale-95"
                 >
                   <span>🔍 下处线索</span>
                 </button>
@@ -3128,7 +3099,7 @@ export function MidnightTrainGame({
                 <button
                   type="button"
                   onClick={handleGoNextCarriage}
-                  className="inline-flex items-center gap-1 rounded-full border-2 border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+                  className="px-btn px-btn-accent active:scale-95"
                 >
                   <span>
                     {carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1 ? '下一节 →' : '🌅 破晓 →'}
@@ -3141,12 +3112,12 @@ export function MidnightTrainGame({
       </div>
 
       {/* SLIM BOTTOM ACTION BAR (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
+      <footer className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
-            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-amber-200/90">
-              <span className="truncate">{resolvedSpeakerName || currentChapter.name}</span>
-              <span className="shrink-0 text-slate-400">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold">
+              <span className="truncate text-[var(--px-badge-fg)]">{resolvedSpeakerName || currentChapter.name}</span>
+              <span className="shrink-0 text-[var(--px-muted)]">
                 第 {beatIndex + 1}/{Math.max(1, activeBeats.length)} 句
               </span>
             </div>
@@ -3154,15 +3125,15 @@ export function MidnightTrainGame({
               <button
                 type="button"
                 onClick={() => setBubbleMode((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-amber-400/60"
+                className="px-btn"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-amber-300" />
+                <MessageCircle className="h-3.5 w-3.5" />
                 <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
               </button>
               <button
                 type="button"
                 onClick={advanceBeat}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/80 bg-amber-500 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-amber-400"
+                className="px-btn px-btn-accent"
               >
                 <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
@@ -3186,7 +3157,7 @@ export function MidnightTrainGame({
                 onPointerLeave={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-amber-500 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -3203,7 +3174,7 @@ export function MidnightTrainGame({
                 onPointerLeave={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-amber-500 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -3212,12 +3183,12 @@ export function MidnightTrainGame({
                   type="button"
                   onClick={handleGoPrevCarriage}
                   title={`返回 ${CARRIAGE_SHORT_NAMES[carriageIndex - 1]}`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-400/55 bg-sky-950/75 px-2.5 py-1 text-[11px] font-black text-sky-100 transition hover:bg-sky-900/85"
+                  className="px-btn shrink-0"
                 >
                   <span>← 上一节车厢</span>
                 </button>
               )}
-              <span className="hidden text-[11px] font-semibold text-slate-400 lg:inline">
+              <span className="hidden text-[11px] font-semibold text-[var(--px-muted)] lg:inline">
                 A/D 或点击车厢漫步 · 点击发光线索调查
               </span>
             </div>
@@ -3228,7 +3199,7 @@ export function MidnightTrainGame({
                 <button
                   type="button"
                   onClick={() => startClueCutscene(nearbyClue)}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-amber-400 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:bg-amber-300"
+                  className="px-btn px-btn-accent"
                 >
                   <span>{nearbyClue.emoji}</span>
                   <span>
@@ -3250,7 +3221,7 @@ export function MidnightTrainGame({
                       liveRef.current.pendingClueId = nextClue.id;
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-950/75 px-3 py-1 text-[11px] font-black text-amber-200 hover:bg-amber-900"
+                  className="px-btn"
                 >
                   <span>🔍 前往下一处线索</span>
                 </button>
@@ -3261,7 +3232,7 @@ export function MidnightTrainGame({
                   type="button"
                   onClick={handleGoNextCarriage}
                   title={currentChapter.nextDoorLabel}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                  className="px-btn px-btn-accent"
                 >
                   {carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1 ? (
                     <span>下一节车厢 →</span>

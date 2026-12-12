@@ -2295,48 +2295,48 @@ export function LighthouseMysteryGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-amber-400/60 bg-slate-950 text-slate-100 shadow-2xl"
+          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-amber-500/30 bg-slate-900/95 px-3 py-2">
+          <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <ScrollText className="h-4 w-4 text-amber-300" />
-              <span className="text-sm font-black tracking-wide text-amber-200">
-                📖 《1998 星光灯塔海难案卷》· 当前：{chapterProgress.currentChapter.fullLabel}
+              <ScrollText className="h-4 w-4 text-[var(--px-accent)]" />
+              <span className="text-sm font-black tracking-wide">
+                📖 《1998 星光灯塔海难案卷》· {chapterProgress.currentChapter.fullLabel}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowNotebook(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-950/75 px-2 py-1 text-xs font-black text-amber-100 hover:bg-amber-900"
+              aria-label="关闭"
+              className="px-close"
             >
-              <X className="h-3.5 w-3.5" />
-              <span>关闭</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
 
           <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
             {/* 5-Act Summary Strip */}
-            <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-amber-500/25 bg-slate-900/70 p-2 sm:grid-cols-5">
+            <div className="px-card grid grid-cols-1 gap-1.5 p-2 sm:grid-cols-5">
               {LIGHTHOUSE_CHAPTERS.map((ch) => {
                 const done = chapterProgress.completedActs.has(ch.act);
                 const active = chapterProgress.currentAct === ch.act;
                 return (
                   <div
                     key={ch.act}
-                    className={`rounded-md border px-2 py-1 text-center text-[10px] font-bold ${
+                    className={`px-plate !flex-col !items-center !justify-center !py-1 text-center !text-[10px] ${
                       done
-                        ? 'border-emerald-400/50 bg-emerald-950/50 text-emerald-200'
+                        ? '!text-emerald-300'
                         : active
-                          ? 'border-amber-400/80 bg-amber-950/65 text-amber-100'
-                          : 'border-slate-800 bg-slate-950/60 text-slate-400'
+                          ? 'ring-2 ring-[var(--px-accent)]'
+                          : 'opacity-65'
                     }`}
                   >
                     <div>
                       {done ? '✓ ' : ''}
                       {ch.badge}
                     </div>
-                    <div className="truncate">{ch.title}</div>
+                    <div className="max-w-full truncate">{ch.title}</div>
                   </div>
                 );
               })}
@@ -2347,14 +2347,10 @@ export function LighthouseMysteryGame({
               return (
                 <div
                   key={clue.id}
-                  className={`rounded-lg border p-2.5 transition ${
-                    found
-                      ? 'border-emerald-400/45 bg-slate-900/90'
-                      : 'border-slate-800 bg-slate-900/40 opacity-75'
-                  }`}
+                  className={`px-card p-2.5 transition ${found ? '' : 'opacity-70'}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-black text-amber-200">
+                    <span className="font-black text-[var(--px-badge-fg)]">
                       第 {clue.act} 幕 ·{' '}
                       {found
                         ? `${clue.emoji} ${clue.notebookTitle}`
@@ -2373,22 +2369,22 @@ export function LighthouseMysteryGame({
                           enterFloor(clue.floorId, 'left');
                         }
                       }}
-                      className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-slate-700"
+                      className="px-btn !min-h-[22px] !px-2 !py-0.5 !text-[10px]"
                     >
                       {clue.floorShortLabel}
                     </button>
                   </div>
                   {found ? (
                     <>
-                      <p className="mt-1 leading-relaxed text-slate-200">
+                      <p className="mt-1 leading-relaxed text-[var(--px-fg)]">
                         {clue.notebookSummary}
                       </p>
-                      <p className="mt-1.5 rounded bg-slate-950/85 px-2.5 py-1 text-[11px] font-bold text-amber-200/95">
+                      <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
                         {clue.notebookQuote}
                       </p>
                     </>
                   ) : (
-                    <p className="mt-1 text-slate-400">
+                    <p className="mt-1 text-[var(--px-muted)]">
                       前往 {clue.floorShortLabel} 调查「{clue.label}」
                       {clue.requiresMinigame
                         ? '（含实感配重稳频机关）'
@@ -2400,17 +2396,11 @@ export function LighthouseMysteryGame({
               );
             })}
 
-            <div
-              className={`rounded-lg border p-2.5 ${
-                allCluesCollected
-                  ? 'border-cyan-400/60 bg-cyan-950/45 text-cyan-100'
-                  : 'border-slate-800 bg-slate-900/65 text-slate-300'
-              }`}
-            >
-              <div className="font-black text-cyan-200">
+            <div className="px-card p-2.5">
+              <div className="font-black text-[var(--px-accent)]">
                 🌟 第 4/5 幕 · 四楼菲涅尔三棱镜聚光与归航雾笛 → 终幕昭雪
               </div>
-              <p className="mt-1 leading-relaxed">
+              <p className="mt-1 leading-relaxed text-[var(--px-fg)]">
                 {allCluesCollected
                   ? '全部案卷证物与百年铜齿已校准完毕！立刻登上四楼「星穹菲涅尔灯台」，完成三棱镜聚光与「短·短·长」归航雾笛，见证全港鸣笛昭雪！'
                   : '完成前三幕查证与三楼百年铜齿校准后，登上四楼启动菲涅尔主棱镜即可迎来终幕高潮。'}
@@ -2427,35 +2417,38 @@ export function LighthouseMysteryGame({
   // ============================================================================
   if (phase === 'lobby') {
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#06101f] via-[#0b1f36] to-[#06101d] p-2 text-slate-100">
+      <div
+        data-px-theme="lighthouse"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#06101f] via-[#0b1f36] to-[#06101d] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-amber-400/45 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5 [@media(max-height:460px)]:p-2.5">
-          {/* Header with Prominent Top-Left 返回灯塔大厅 Button */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 [@media(max-height:460px)]:pb-1.5">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+          {/* Header with Prominent Top-Left 返回 Button */}
+          <div className="px-modal-head flex-wrap">
             <div className="flex flex-wrap items-center gap-2.5 [@media(max-height:460px)]:gap-2">
               <button
                 type="button"
                 onClick={handleExitLighthouse}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-400/80 bg-amber-950/90 px-3 py-1.5 text-xs font-black text-amber-100 shadow-md transition hover:bg-amber-900 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]"
+                className="px-btn shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>返回灯塔大厅</span>
+                <span>返回</span>
               </button>
               <div className="flex items-center gap-2">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-sky-950 text-xl [@media(max-height:460px)]:h-8 [@media(max-height:460px)]:w-8 [@media(max-height:460px)]:text-base">
+                <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg [@media(max-height:460px)]:!h-7 [@media(max-height:460px)]:!w-7 [@media(max-height:460px)]:text-sm">
                   🗼
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <h1 className="text-base font-black tracking-wide text-amber-200 sm:text-xl [@media(max-height:460px)]:text-sm">
+                    <h1 className="text-base font-black tracking-wide sm:text-lg [@media(max-height:460px)]:text-sm">
                       《{LIGHTHOUSE_LOBBY_META.title}》
                     </h1>
-                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 border border-amber-400/40">
+                    <span className="px-plate !py-0.5 !text-[10px]">
                       五幕悬案剧场
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 [@media(max-height:460px)]:hidden">
+                  <p className="text-[11px] text-[var(--px-muted)] [@media(max-height:460px)]:hidden">
                     {LIGHTHOUSE_LOBBY_META.subtitle}
                   </p>
                 </div>
@@ -2463,103 +2456,105 @@ export function LighthouseMysteryGame({
             </div>
           </div>
 
-          {/* Spoiler-Free 1998 Suspense Hook */}
-          <div className="mt-3 rounded-xl border border-amber-400/35 bg-gradient-to-r from-sky-950/80 via-slate-900/92 to-amber-950/65 p-3 text-xs leading-relaxed text-sky-50 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
-            <p className="[@media(max-height:460px)]:line-clamp-2">{LIGHTHOUSE_LOBBY_META.premise}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
-              {LIGHTHOUSE_LOBBY_META.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200 [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[9.5px]"
-                >
-                  ✨ {tag}
-                </span>
-              ))}
-            </div>
-            {save.cleared && (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/50 bg-amber-950/55 px-2.5 py-1.5 text-[11px] text-amber-200 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[10px]">
-                <span>
-                  🌟 已通关《雾海灯塔 · 守夜人回声》· 勋章【{LIGHTHOUSE_ENDING_META.badge}】已点亮！
-                </span>
-                <span className="text-[10px] text-amber-300">
-                  通关次数：{save.clearCount}
-                </span>
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 [@media(max-height:460px)]:p-2.5">
+            {/* Spoiler-Free 1998 Suspense Hook */}
+            <div className="px-card p-3 text-xs leading-relaxed [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
+              <p className="[@media(max-height:460px)]:line-clamp-2">{LIGHTHOUSE_LOBBY_META.premise}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
+                {LIGHTHOUSE_LOBBY_META.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-plate !py-0.5 !text-[10px]"
+                  >
+                    ✨ {tag}
+                  </span>
+                ))}
               </div>
-            )}
-          </div>
-
-          {/* Spoiler-Free Cast Preview */}
-          <div className="mt-3 [@media(max-height:460px)]:mt-1.5">
-            <div className="mb-1.5 text-[11px] font-bold text-slate-400 [@media(max-height:460px)]:mb-1 [@media(max-height:460px)]:text-[10px]">
-              🐾 1998 悬案人物
+              {save.cleared && (
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-[11px] text-[var(--px-badge-fg)] [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[10px]">
+                  <span>
+                    🌟 已通关《雾海灯塔 · 守夜人回声》· 勋章【{LIGHTHOUSE_ENDING_META.badge}】已点亮！
+                  </span>
+                  <span className="text-[10px] text-[var(--px-accent)]">
+                    通关次数：{save.clearCount}
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 [@media(max-height:460px)]:grid-cols-3 [@media(max-height:460px)]:gap-1.5">
-              {LIGHTHOUSE_LOBBY_META.castPreview.map((c) => (
+
+            {/* Spoiler-Free Cast Preview */}
+            <div className="mt-3 [@media(max-height:460px)]:mt-1.5">
+              <div className="mb-1.5 text-[11px] font-bold text-[var(--px-muted)] [@media(max-height:460px)]:mb-1 [@media(max-height:460px)]:text-[10px]">
+                🐾 1998 悬案人物
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 [@media(max-height:460px)]:grid-cols-3 [@media(max-height:460px)]:gap-1.5">
+                {LIGHTHOUSE_LOBBY_META.castPreview.map((c) => (
+                  <div
+                    key={c.id}
+                    className="px-card p-2.5 text-xs [@media(max-height:460px)]:p-1.5 [@media(max-height:460px)]:text-[10.5px]"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-black text-[var(--px-badge-fg)]">{c.name}</span>
+                      <span className="px-plate !py-0.5 !text-[10px]">
+                        {c.speciesLabel}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-[10px] font-semibold text-[var(--px-accent)] [@media(max-height:460px)]:text-[9px]">
+                      {c.floorLabel}
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[var(--px-muted)] [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:line-clamp-2 [@media(max-height:460px)]:text-[10px] [@media(max-height:460px)]:leading-tight">
+                      {c.bio}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 5-Act Chapter Overview (Spoiler-Free) */}
+            <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:grid-cols-5 [@media(max-height:460px)]:gap-1">
+              {LIGHTHOUSE_CHAPTERS.map((ch) => (
                 <div
-                  key={c.id}
-                  className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5 text-xs [@media(max-height:460px)]:p-1.5 [@media(max-height:460px)]:text-[10.5px]"
+                  key={ch.act}
+                  className="px-card px-2 py-1.5 text-center [@media(max-height:460px)]:px-1 [@media(max-height:460px)]:py-0.5"
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-black text-amber-200">{c.name}</span>
-                    <span className="rounded bg-sky-950/90 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 [@media(max-height:460px)]:px-1 [@media(max-height:460px)]:text-[9px]">
-                      {c.speciesLabel}
-                    </span>
+                  <div className="text-[10px] font-black text-[var(--px-accent)] [@media(max-height:460px)]:text-[9px]">
+                    {ch.badge}
                   </div>
-                  <div className="mt-0.5 text-[10px] font-semibold text-cyan-300/90 [@media(max-height:460px)]:text-[9px]">
-                    {c.floorLabel}
+                  <div className="truncate text-[11px] font-bold text-[var(--px-fg)] [@media(max-height:460px)]:text-[9.5px]">
+                    {ch.title}
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-300 [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:line-clamp-2 [@media(max-height:460px)]:text-[10px] [@media(max-height:460px)]:leading-tight">
-                    {c.bio}
-                  </p>
                 </div>
               ))}
             </div>
-          </div>
 
-          {/* 5-Act Chapter Overview (Spoiler-Free) */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:grid-cols-5 [@media(max-height:460px)]:gap-1">
-            {LIGHTHOUSE_CHAPTERS.map((ch) => (
-              <div
-                key={ch.act}
-                className="rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-center [@media(max-height:460px)]:px-1 [@media(max-height:460px)]:py-0.5"
+            {/* Action Buttons */}
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:460px)]:mt-2 [@media(max-height:460px)]:grid-cols-2 [@media(max-height:460px)]:gap-1.5">
+              <button
+                type="button"
+                onClick={() => startExploration(save.cleared)}
+                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!text-xs"
               >
-                <div className="text-[10px] font-black text-amber-300 [@media(max-height:460px)]:text-[9px]">
-                  {ch.badge}
-                </div>
-                <div className="truncate text-[11px] font-bold text-sky-100 [@media(max-height:460px)]:text-[9.5px]">
-                  {ch.title}
-                </div>
-              </div>
-            ))}
-          </div>
+                <Compass className="h-4 w-4" />
+                <span>
+                  {save.cleared
+                    ? '重温五幕海难悬案 · 步入一楼'
+                    : save.discoveredClues.length > 0
+                      ? `继续调查 · ${chapterProgress.currentChapter.badge}`
+                      : '步入一楼 · 揭开 1998 雾海悬案'}
+                </span>
+              </button>
 
-          {/* Action Buttons */}
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:460px)]:mt-2 [@media(max-height:460px)]:grid-cols-2 [@media(max-height:460px)]:gap-1.5">
-            <button
-              type="button"
-              onClick={() => startExploration(save.cleared)}
-              className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-300/85 bg-gradient-to-r from-amber-400 to-yellow-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-xs"
-            >
-              <Compass className="h-4 w-4" />
-              <span>
-                {save.cleared
-                  ? '重温五幕海难悬案 · 步入一楼'
-                  : save.discoveredClues.length > 0
-                    ? `继续调查 · ${chapterProgress.currentChapter.badge}`
-                    : '步入一楼 · 揭开 1998 雾海悬案'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowNotebook(true)}
-              className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/50 bg-slate-900/90 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-slate-800 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-[11px]"
-            >
-              <BookOpen className="h-4 w-4" />
-              <span>
-                1998 海难案卷手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowNotebook(true)}
+                className="px-btn !min-h-[38px] !py-2 !text-xs [@media(max-height:460px)]:!min-h-[30px]"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>
+                  1998 海难案卷手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -2573,82 +2568,87 @@ export function LighthouseMysteryGame({
   // ============================================================================
   if (phase === 'ending') {
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#061224] via-[#0e2642] to-[#06101e] p-2 text-slate-100">
+      <div
+        data-px-theme="lighthouse"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#061224] via-[#0e2642] to-[#06101e] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-300/75 bg-gradient-to-b from-slate-900 via-[#0f2138] to-slate-950 p-4 shadow-2xl sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+          <div className="px-modal-head flex-wrap">
             <button
               type="button"
               onClick={handleExitLighthouse}
-              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-400/80 bg-amber-950/90 px-3 py-1.5 text-xs font-black text-amber-100 hover:bg-amber-900"
+              className="px-btn shrink-0"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>返回灯塔大厅</span>
+              <span>返回</span>
             </button>
-            <span className="rounded-full bg-gradient-to-r from-amber-400 to-cyan-300 px-3 py-0.5 text-[11px] font-black text-slate-950">
+            <span className="px-plate !py-0.5 !text-[11px]">
               🏅 {LIGHTHOUSE_ENDING_META.badge}
             </span>
           </div>
 
-          <div className="mt-3 flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-300/60 bg-sky-950 text-2xl">
-              {LIGHTHOUSE_ENDING_META.emoji}
-            </div>
-            <div>
-              <h2 className="text-lg font-black text-amber-200 sm:text-xl">
-                {LIGHTHOUSE_ENDING_META.title}
-              </h2>
-              <p className="text-xs text-cyan-200/90">
-                {LIGHTHOUSE_ENDING_META.subtitle}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3 space-y-2 rounded-xl border border-amber-400/30 bg-slate-950/80 p-3 text-xs leading-relaxed text-slate-200 sm:text-sm">
-            {LIGHTHOUSE_ENDING_META.epilogue.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
-          </div>
-
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">五幕主线剧情</div>
-              <div className="text-sm font-black text-emerald-300">
-                5 / 5 幕全通
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <div className="px-plate !h-11 !w-11 shrink-0 justify-center !p-0 text-2xl">
+                {LIGHTHOUSE_ENDING_META.emoji}
+              </div>
+              <div>
+                <h2 className="text-lg font-black text-[var(--px-badge-fg)] sm:text-xl">
+                  {LIGHTHOUSE_ENDING_META.title}
+                </h2>
+                <p className="text-xs text-[var(--px-muted)]">
+                  {LIGHTHOUSE_ENDING_META.subtitle}
+                </p>
               </div>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">实感灯塔机关</div>
-              <div className="text-sm font-black text-sky-300">2 / 2 校准</div>
-            </div>
-            <div className="rounded-lg border border-amber-400/50 bg-amber-950/45 p-2 text-center">
-              <div className="text-[10px] text-amber-200">
-                {endingFirstClear ? '首次通关奖励' : '已领取首通奖励'}
-              </div>
-              <div className="text-sm font-black text-amber-300">
-                {endingCoinsEarned > 0 ? `+${endingCoinsEarned} 🍯` : '✨ 已珍藏'}
-              </div>
-            </div>
-          </div>
 
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startExploration(true)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-cyan-400/55 bg-slate-900 px-3 py-2 text-xs font-bold text-cyan-200 hover:bg-slate-800"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>重温五幕剧情</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleExitLighthouse}
-              className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-amber-300/85 bg-gradient-to-r from-amber-400 to-yellow-300 px-3 py-2 text-xs font-black text-slate-950 shadow-md hover:brightness-105"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>返回灯塔大厅</span>
-            </button>
+            <div className="px-card mt-3 space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+              {LIGHTHOUSE_ENDING_META.epilogue.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">五幕主线剧情</div>
+                <div className="text-sm font-black text-emerald-300">
+                  5 / 5 幕全通
+                </div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">实感灯塔机关</div>
+                <div className="text-sm font-black text-[var(--px-accent)]">2 / 2 校准</div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">
+                  {endingFirstClear ? '首次通关奖励' : '已领取首通奖励'}
+                </div>
+                <div className="text-sm font-black text-amber-300">
+                  {endingCoinsEarned > 0 ? `+${endingCoinsEarned} 🍯` : '✨ 已珍藏'}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startExploration(true)}
+                className="px-btn !min-h-[36px] !py-2 !text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>重温五幕剧情</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExitLighthouse}
+                className="px-btn px-btn-accent !min-h-[36px] !py-2 !text-xs"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>返回灯塔大厅</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2673,27 +2673,30 @@ export function LighthouseMysteryGame({
     : 42;
 
   return (
-    <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050c18] text-slate-100">
+    <div
+      data-px-theme="lighthouse"
+      className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050c18] text-[var(--px-fg)]"
+    >
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* SLIM TOP HUD — Prominent Top-Left 返回灯塔大厅 + 4-Floor Switcher + Case Dossier */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
+      {/* SLIM TOP HUD — 返回 + 4-Floor Switcher + Case Dossier */}
+      <header className="px-stage-header z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleExitLighthouse}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border-2 border-amber-400/80 bg-amber-950/90 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-sm hover:bg-amber-900"
+            className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>返回灯塔大厅</span>
+            <span>返回</span>
           </button>
 
-          <span className="hidden shrink-0 rounded-md border border-sky-500/45 bg-sky-950/85 px-2 py-0.5 font-black text-sky-200 md:inline">
+          <span className="px-plate hidden shrink-0 md:inline-flex">
             🗼 {currentFloor.code} · {currentFloor.name}
           </span>
 
           {/* Free 4-Floor Vertical Switcher Strip */}
-          <div className="flex items-center gap-0.5 rounded-lg border border-slate-800 bg-slate-900/90 p-0.5">
+          <div className="flex items-center gap-1">
             {LIGHTHOUSE_FLOORS.map((fl) => {
               const active = fl.id === floorId;
               const flClues = getLighthouseFloorClues(fl.id);
@@ -2717,12 +2720,9 @@ export function LighthouseMysteryGame({
                       fl.floorNumber > currentFloor.floorNumber ? 'left' : 'right'
                     );
                   }}
-                  className={`relative rounded px-1.5 py-0.5 text-[10px] font-black transition ${
-                    active
-                      ? 'bg-sky-400 text-slate-950'
-                      : isFinaleReadyFloor
-                        ? 'bg-cyan-950/85 text-cyan-200 hover:bg-cyan-900'
-                        : 'text-slate-300 hover:bg-slate-800'
+                  data-active={active}
+                  className={`px-btn !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
+                    active ? 'px-btn-accent' : ''
                   } disabled:opacity-55`}
                   title={`${fl.code} · ${fl.name}`}
                 >
@@ -2742,81 +2742,66 @@ export function LighthouseMysteryGame({
 
         <div className="flex shrink-0 items-center gap-1">
           <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-black whitespace-nowrap ${
-              lighthouseDeathCount > 0
-                ? 'border-rose-500/65 bg-rose-950/80 text-rose-200'
-                : 'border-slate-700/80 bg-slate-900/90 text-slate-300'
+            className={`px-plate shrink-0 !text-[10px] ${
+              lighthouseDeathCount > 0 ? '!text-rose-300' : 'opacity-80'
             }`}
             title="本副本已触发的 16+ 禁忌死局图鉴进度"
           >
-            <span>💀</span>
-            <span>死局 {lighthouseDeathCount}/2</span>
+            <span>💀 {lighthouseDeathCount}/2</span>
           </span>
 
           <button
             type="button"
             onClick={() => setShowWayfinder((v) => !v)}
-            className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-bold whitespace-nowrap transition ${
-              showWayfinder
-                ? 'border-amber-300/85 bg-amber-950/90 text-amber-100 shadow-sm'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
+            data-active={showWayfinder}
+            className={`px-btn ${showWayfinder ? 'px-btn-accent' : ''}`}
             title={showWayfinder ? '隐藏画面楼层与目标指引箭头' : '开启画面楼层与目标指引箭头'}
           >
-            <span>🧭</span>
-            <span>指引</span>
+            <span>🧭 指引</span>
           </button>
 
           <button
             type="button"
             onClick={handleRequestPuzzleHint}
-            className="flex shrink-0 items-center gap-1 rounded-md border border-yellow-400/65 bg-yellow-950/80 px-2 py-1 font-bold whitespace-nowrap text-yellow-200 transition hover:bg-yellow-900/85"
+            className="px-btn px-btn-accent"
             title="获取渐进式解谜提示（首次轻提示，再次点击触发精准位置高亮脉冲）"
           >
-            <span>💡</span>
-            <span>提示</span>
+            <span>💡 提示</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
-            className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-bold whitespace-nowrap transition ${
-              showHints
-                ? 'border-cyan-300/85 bg-cyan-950/90 text-cyan-100 shadow-sm'
-                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-            }`}
+            data-active={showHints}
+            className="px-btn"
             title={showHints ? '隐藏线索与机关提示框' : '显示线索与机关提示框'}
           >
-            <span>🔍</span>
-            <span>提示框</span>
+            <span>🔍 线索</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowNotebook(true)}
-            className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-bold whitespace-nowrap transition ${
-              allCluesCollected
-                ? 'border-cyan-400/70 bg-cyan-950/80 text-cyan-100 hover:bg-cyan-900'
-                : 'border-amber-500/50 bg-amber-950/70 text-amber-200 hover:bg-amber-900/75'
-            }`}
+            className={`px-btn ${allCluesCollected ? 'px-btn-accent' : ''}`}
             title="打开 1998 海难案卷手账 (Tab)"
           >
             {allCluesCollected ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
+              <CheckCircle2 className="h-3.5 w-3.5" />
             ) : (
               <ScrollText className="h-3.5 w-3.5" />
             )}
-            <span className="hidden sm:inline">案卷</span>
-            <span className="rounded bg-black/30 px-1 text-[10px]">
-              {chapterProgress.currentAct}/5 幕
+            <span className="hidden sm:inline">手账</span>
+            <span className="text-[10px] opacity-85">
+              {chapterProgress.currentAct}/5
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
-            className="shrink-0 rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
+            className="px-btn px-btn-icon"
             title={muted ? '开启音乐与音效' : '静音'}
+            aria-label={muted ? '开启声音' : '静音'}
           >
             {muted ? (
               <VolumeX className="h-3.5 w-3.5 text-rose-300" />
@@ -2833,7 +2818,7 @@ export function LighthouseMysteryGame({
               setActiveMinigame(null);
               setPhase('lobby');
             }}
-            className="shrink-0 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold whitespace-nowrap text-slate-300 hover:bg-slate-800"
+            className="px-btn"
           >
             目录
           </button>
@@ -2841,10 +2826,10 @@ export function LighthouseMysteryGame({
       </header>
 
       {/* 📖 5-ACT CHAPTER PROGRESS BAR + GOLDEN NARRATIVE OBJECTIVE BANNER */}
-      <div className="z-10 shrink-0 border-b border-amber-500/30 bg-gradient-to-r from-[#130e08] via-[#1b150c] to-[#0b1626] px-2.5 py-1 max-md:hidden [@media(max-height:540px)]:hidden">
+      <div className="z-10 shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Compact 5-Act Chapter Progress Strip (100% fits inside 1280×800 with zero right-edge clipping) */}
         <div className="no-scrollbar flex min-w-0 w-full items-center justify-start gap-1 overflow-x-auto pb-1 md:justify-center [@media(max-height:460px)]:hidden">
-          <span className="shrink-0 text-[10px] font-black text-amber-300/90 whitespace-nowrap">
+          <span className="shrink-0 text-[10px] font-black text-[var(--px-badge-fg)] whitespace-nowrap">
             📖 章节：
           </span>
           {LIGHTHOUSE_CHAPTERS.map((ch, idx) => {
@@ -2864,12 +2849,9 @@ export function LighthouseMysteryGame({
                     if (!muted) horrorAudio.playMetalClank();
                     enterFloor(ch.floorId, 'left');
                   }}
-                  className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap transition ${
-                    active
-                      ? 'border-amber-300/90 bg-gradient-to-r from-amber-500/30 to-yellow-400/25 text-amber-100 shadow-sm'
-                      : done
-                        ? 'border-emerald-400/50 bg-emerald-950/55 text-emerald-200 hover:bg-emerald-900/60'
-                        : 'border-slate-700/70 bg-slate-900/70 text-slate-400 hover:border-slate-600'
+                  data-active={active}
+                  className={`px-btn !min-h-[22px] !px-1.5 !py-0.5 !text-[10px] ${
+                    active ? 'px-btn-accent' : done ? '' : 'opacity-75'
                   } disabled:cursor-default`}
                   title={`${ch.fullLabel} — ${ch.objective}`}
                 >
@@ -2881,7 +2863,7 @@ export function LighthouseMysteryGame({
                   </span>
                 </button>
                 {idx < LIGHTHOUSE_CHAPTERS.length - 1 && (
-                  <span className="shrink-0 text-[10px] text-amber-500/50">→</span>
+                  <span className="shrink-0 text-[10px] text-[var(--px-muted)]">→</span>
                 )}
               </React.Fragment>
             );
@@ -2890,15 +2872,15 @@ export function LighthouseMysteryGame({
 
         {/* Golden Narrative Objective Banner */}
         <div className="flex items-center justify-center gap-1.5 text-center text-[11px] font-bold [@media(max-height:460px)]:text-[10px]">
-          <span className="shrink-0 rounded border border-amber-400/55 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+          <span className="px-plate shrink-0 !py-0.5 !text-[10px]">
             {chapterProgress.currentChapter.fullLabel}
           </span>
           {stageMode === 'cutscene' ? (
-            <span className="truncate text-amber-100/95">
+            <span className="truncate text-[var(--px-fg)]">
               🎬 剧场演出中 · 点击画面或按 Space 继续剧情
             </span>
           ) : (
-            <span className="truncate text-amber-100">
+            <span className="truncate text-[var(--px-fg)]">
               ✦ {chapterProgress.objectiveText}
             </span>
           )}
@@ -3015,14 +2997,14 @@ export function LighthouseMysteryGame({
       </main>
 
       {/* SLIM BOTTOM ACTION & MOBILE D-PAD BAR (Desktop only; mobile uses fullscreen floating controls) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
+      <footer className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
-            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-amber-200/90">
-              <span className="truncate">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold">
+              <span className="truncate text-[var(--px-badge-fg)]">
                 {resolvedSpeakerName || currentFloor.name}
               </span>
-              <span className="shrink-0 text-slate-400">
+              <span className="shrink-0 text-[var(--px-muted)]">
                 第 {beatIndex + 1}/{Math.max(1, activeBeats.length)} 句
               </span>
             </div>
@@ -3030,15 +3012,15 @@ export function LighthouseMysteryGame({
               <button
                 type="button"
                 onClick={() => setBubbleMode((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-sky-400/60"
+                className="px-btn"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-sky-300" />
+                <MessageCircle className="h-3.5 w-3.5" />
                 <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
               </button>
               <button
                 type="button"
                 onClick={advanceBeat}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/80 bg-amber-400 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-amber-300"
+                className="px-btn px-btn-accent"
               >
                 <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">
@@ -3064,7 +3046,7 @@ export function LighthouseMysteryGame({
                 onPointerLeave={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-sky-400 active:text-slate-950"
+                className="px-btn px-btn-icon shrink-0"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -3081,7 +3063,7 @@ export function LighthouseMysteryGame({
                 onPointerLeave={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-sky-400 active:text-slate-950"
+                className="px-btn px-btn-icon shrink-0"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -3090,10 +3072,10 @@ export function LighthouseMysteryGame({
                 <button
                   type="button"
                   onClick={() => handleClimbStairs('down')}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap transition ${
+                  className={`px-btn shrink-0 ${
                     showWayfinder && recommendedStairDir === 'down'
-                      ? 'animate-pulse border-2 border-amber-300 bg-amber-950/90 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.45)] hover:bg-amber-900'
-                      : 'border border-amber-500/50 bg-slate-900 text-amber-200 hover:bg-slate-800'
+                      ? 'px-btn-accent animate-pulse'
+                      : ''
                   }`}
                   title={`沿旋梯下至「${downFloorDef.name}」 (S / ↓)`}
                 >
@@ -3104,10 +3086,10 @@ export function LighthouseMysteryGame({
                 <button
                   type="button"
                   onClick={() => handleClimbStairs('up')}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-black whitespace-nowrap transition ${
+                  className={`px-btn shrink-0 ${
                     showWayfinder && recommendedStairDir === 'up'
-                      ? 'animate-pulse border-2 border-amber-300 bg-amber-950/90 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.45)] hover:bg-amber-900'
-                      : 'border border-sky-400/55 bg-slate-900 text-sky-200 hover:bg-slate-800'
+                      ? 'px-btn-accent animate-pulse'
+                      : ''
                   }`}
                   title={`沿旋梯上至「${upFloorDef.name}」 (W / ↑)`}
                 >
@@ -3115,7 +3097,7 @@ export function LighthouseMysteryGame({
                 </button>
               )}
 
-              <span className="ml-1 hidden truncate text-[11px] font-semibold text-slate-400 xl:inline">
+              <span className="ml-1 hidden truncate text-[11px] font-semibold text-[var(--px-muted)] xl:inline">
                 WASD/方向键漫步 · 上下旋梯穿梭四层
               </span>
             </div>
@@ -3134,7 +3116,7 @@ export function LighthouseMysteryGame({
                         : 'right'
                     );
                   }}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-300 px-3 text-[11px] font-black whitespace-nowrap text-slate-950 shadow-[0_0_14px_rgba(251,191,36,0.5)] transition hover:brightness-105"
+                  className="px-btn px-btn-accent shrink-0"
                   title={`一键前往目标楼层：${targetFloorDef.code} · ${targetFloorDef.name}`}
                 >
                   <span>🧭 前往「{targetFloorDef.name}」→</span>
@@ -3142,7 +3124,7 @@ export function LighthouseMysteryGame({
               )}
 
               {!showHints && (!nextObjective || nextObjective.floorId === floorId) && (
-                <span className="hidden text-[11px] font-semibold text-slate-400 sm:inline">
+                <span className="hidden text-[11px] font-semibold text-[var(--px-muted)] sm:inline">
                   观察画面并点击器物、拉杆或人物交互
                 </span>
               )}
@@ -3151,11 +3133,10 @@ export function LighthouseMysteryGame({
                 <button
                   type="button"
                   onClick={handlePullGearClutchLever}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-400/85 bg-gradient-to-r from-amber-900/95 to-yellow-800/90 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-md transition hover:brightness-110"
+                  className="px-btn px-btn-accent"
                   title="触发三楼青铜离合闸杆特写：吊起配重、咬合铜齿并震落走私印戒"
                 >
-                  <span>⚙️</span>
-                  <span>扳下青铜离合闸杆</span>
+                  <span>⚙️ 扳下青铜离合闸杆</span>
                 </button>
               )}
 
@@ -3163,11 +3144,10 @@ export function LighthouseMysteryGame({
                 <button
                   type="button"
                   onClick={handlePullFresnelShutterLever}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-sky-300/85 bg-gradient-to-r from-sky-900/95 to-cyan-800/90 px-2.5 py-1 text-[11px] font-black text-cyan-100 shadow-md transition hover:brightness-110"
+                  className="px-btn px-btn-accent"
                   title="触发四楼菲涅耳光闸拉杆特写：开启青铜光闸并引爆星光主束"
                 >
-                  <span>🔦</span>
-                  <span>拉起菲涅耳光闸</span>
+                  <span>🔦 拉起菲涅耳光闸</span>
                 </button>
               )}
 
@@ -3175,11 +3155,7 @@ export function LighthouseMysteryGame({
                 <button
                   type="button"
                   onClick={startPrismInteraction}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-3 py-1 text-[11px] font-black shadow-md ${
-                    allCluesCollected
-                      ? 'border-cyan-200 bg-gradient-to-r from-amber-300 to-cyan-300 text-slate-950 hover:brightness-105'
-                      : 'border-sky-400/70 bg-sky-950/90 text-sky-100 hover:bg-sky-900'
-                  }`}
+                  className={`px-btn ${allCluesCollected ? 'px-btn-accent' : ''}`}
                 >
                   <span>🌟</span>
                   <span>
@@ -3195,7 +3171,7 @@ export function LighthouseMysteryGame({
                 <button
                   type="button"
                   onClick={() => startClueCutscene(nearbyClue)}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-amber-400 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:bg-amber-300"
+                  className="px-btn px-btn-accent"
                 >
                   <span>{nearbyClue.emoji}</span>
                   <span>
@@ -3233,7 +3209,7 @@ export function LighthouseMysteryGame({
                         liveRef.current.pendingClueId = nextOnFloor.id;
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-950/75 px-3 py-1 text-[11px] font-black text-amber-200 hover:bg-amber-900"
+                    className="px-btn"
                   >
                     <span>🔍 推进当前楼层调查</span>
                   </button>
@@ -3245,16 +3221,16 @@ export function LighthouseMysteryGame({
 
       {/* MOBILE / LANDSCAPE COMPACT FULLSCREEN FLOATING CONTROLS + TOP-RIGHT ≡ 更多 MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
-        {/* Top-Left Minimal Floating Pill: Compact ← 离开 + Chapter/Floor Badge */}
+        {/* Top-Left Minimal Floating Pill: Compact ← 返回 + Chapter/Floor Badge */}
         <div className="fixed top-1.5 left-1.5 z-30 flex items-center gap-1">
           <button
             type="button"
             onClick={handleExitLighthouse}
-            className="inline-flex items-center gap-1 rounded-full border border-amber-400/75 bg-slate-950/85 px-2 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-sm active:bg-amber-900/90"
+            className="px-float-pill inline-flex items-center gap-1 px-2 py-1 text-[11px] font-black"
           >
-            <span>← 离开</span>
+            <span>← 返回</span>
           </button>
-          <span className="max-w-[44vw] truncate rounded-full border border-sky-400/50 bg-slate-950/80 px-2 py-1 text-[10px] font-black text-sky-100 shadow-lg backdrop-blur-sm">
+          <span className="px-plate max-w-[44vw] truncate !py-1 !text-[10px]">
             🗼 {currentFloor.floorNumber}F·{currentFloor.name} · {chapterProgress.currentAct}/5幕
           </span>
         </div>
@@ -3264,11 +3240,7 @@ export function LighthouseMysteryGame({
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
-          className={`fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black shadow-lg backdrop-blur-sm transition ${
-            mobileMenuOpen
-              ? 'border-amber-300 bg-amber-400 text-slate-950'
-              : 'border-sky-400/65 bg-slate-950/85 text-sky-100 active:bg-slate-800'
-          }`}
+          className="px-float-pill fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black"
         >
           <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
         </button>
@@ -3280,24 +3252,22 @@ export function LighthouseMysteryGame({
               className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto rounded-xl border border-sky-400/50 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl backdrop-blur-md">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
               {/* Group 1: Narrative Cue & Death Count */}
-              <div className="space-y-1.5 rounded-lg border border-amber-500/30 bg-slate-900/85 p-2">
+              <div className="px-card space-y-1.5 p-2">
                 <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="rounded border border-amber-400/55 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                  <span className="px-plate !py-0.5 !text-[10px]">
                     {chapterProgress.currentChapter.fullLabel}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black ${
-                      lighthouseDeathCount > 0
-                        ? 'border-rose-500/65 bg-rose-950/80 text-rose-200'
-                        : 'border-slate-700 bg-slate-950/80 text-slate-300'
+                    className={`px-plate !py-0.5 !text-[10px] ${
+                      lighthouseDeathCount > 0 ? '!text-rose-300' : ''
                     }`}
                   >
                     💀 死局 {lighthouseDeathCount}/2
                   </span>
                 </div>
-                <p className="text-[11px] leading-snug font-bold text-amber-100/95">
+                <p className="text-[11px] leading-snug font-bold text-[var(--px-fg)]">
                   {stageMode === 'cutscene'
                     ? '🎬 剧场演出中 · 点击画面或右下角继续剧情'
                     : `✦ ${chapterProgress.objectiveText}`}
@@ -3306,7 +3276,7 @@ export function LighthouseMysteryGame({
 
               {/* Group 2: All 4 Lighthouse Floors Fast-Travel */}
               <div>
-                <div className="mb-1 text-[10px] font-black text-slate-400">🗼 楼层快速切换</div>
+                <div className="mb-1 text-[10px] font-black text-[var(--px-muted)]">🗼 楼层快速切换</div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {LIGHTHOUSE_FLOORS.map((fl) => {
                     const active = fl.id === floorId;
@@ -3333,18 +3303,15 @@ export function LighthouseMysteryGame({
                             fl.floorNumber > currentFloor.floorNumber ? 'left' : 'right'
                           );
                         }}
-                        className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-black transition ${
-                          active
-                            ? 'border-sky-300 bg-sky-400 text-slate-950'
-                            : isTargetFloor || isFinaleReadyFloor
-                              ? 'border-amber-300/80 bg-amber-950/65 text-amber-100'
-                              : 'border-slate-700/80 bg-slate-900/90 text-slate-200'
+                        data-active={active}
+                        className={`px-btn !justify-between ${
+                          active ? 'px-btn-accent' : ''
                         } disabled:opacity-50`}
                       >
                         <span className="truncate">
                           {fl.floorNumber}F · {fl.name}
                         </span>
-                        {(hasUnfound || isFinaleReadyFloor) && !active && (
+                        {(hasUnfound || isFinaleReadyFloor || isTargetFloor) && !active && (
                           <span
                             className={`h-2 w-2 shrink-0 rounded-full ${
                               isFinaleReadyFloor ? 'bg-cyan-300' : 'bg-amber-400'
@@ -3359,18 +3326,15 @@ export function LighthouseMysteryGame({
 
               {/* Group 3: Secondary Controls */}
               <div>
-                <div className="mb-1 text-[10px] font-black text-slate-400">🧰 探索辅助与设置</div>
+                <div className="mb-1 text-[10px] font-black text-[var(--px-muted)]">🧰 探索辅助与设置</div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showWayfinder
-                        ? 'border-amber-300/80 bg-amber-950/80 text-amber-100'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showWayfinder}
+                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    🧭 寻路指引：{showWayfinder ? '开' : '关'}
+                    🧭 指引：{showWayfinder ? '开' : '关'}
                   </button>
                   <button
                     type="button"
@@ -3378,20 +3342,17 @@ export function LighthouseMysteryGame({
                       setMobileMenuOpen(false);
                       handleRequestPuzzleHint();
                     }}
-                    className="rounded-lg border border-yellow-400/65 bg-yellow-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-yellow-100"
+                    className="px-btn px-btn-accent !justify-start"
                   >
                     💡 获取提示
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showHints
-                        ? 'border-cyan-300/80 bg-cyan-950/80 text-cyan-100'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showHints}
+                    className="px-btn !justify-start"
                   >
-                    🔍 线索提示框：{showHints ? '开' : '关'}
+                    🔍 线索框：{showHints ? '开' : '关'}
                   </button>
                   <button
                     type="button"
@@ -3399,21 +3360,21 @@ export function LighthouseMysteryGame({
                       setMobileMenuOpen(false);
                       setShowNotebook(true);
                     }}
-                    className="rounded-lg border border-amber-400/60 bg-amber-950/65 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn !justify-start"
                   >
-                    📓 案卷手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})
+                    📓 手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-sky-100"
+                    className="px-btn !justify-start"
                   >
                     💬 {bubbleMode ? '气泡模式' : '字幕模式'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn !justify-start"
                   >
                     {muted ? '🔇 声音：关' : '🔊 声音：开'}
                   </button>
@@ -3426,7 +3387,7 @@ export function LighthouseMysteryGame({
                       setActiveMinigame(null);
                       setPhase('lobby');
                     }}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn !justify-start"
                   >
                     📖 副本简介
                   </button>
@@ -3436,7 +3397,7 @@ export function LighthouseMysteryGame({
                       setMobileMenuOpen(false);
                       handleExitLighthouse();
                     }}
-                    className="rounded-lg border border-rose-500/60 bg-rose-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                    className="px-btn !justify-start !text-rose-200"
                   >
                     🚪 离开副本
                   </button>
@@ -3452,7 +3413,7 @@ export function LighthouseMysteryGame({
             <button
               type="button"
               onClick={advanceBeat}
-              className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/90 bg-amber-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg active:brightness-95"
+              className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1.5"
             >
               <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
               <span className="text-[10px] opacity-75">
@@ -3479,7 +3440,7 @@ export function LighthouseMysteryGame({
                   onPointerCancel={() => {
                     liveRef.current.keyLeft = false;
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-500/70 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-sm active:bg-sky-400 active:text-slate-950"
+                  className="px-btn px-btn-icon !h-8 !w-8"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -3499,7 +3460,7 @@ export function LighthouseMysteryGame({
                   onPointerCancel={() => {
                     liveRef.current.keyRight = false;
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-500/70 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-sm active:bg-sky-400 active:text-slate-950"
+                  className="px-btn px-btn-icon !h-8 !w-8"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -3507,10 +3468,10 @@ export function LighthouseMysteryGame({
                   <button
                     type="button"
                     onClick={() => handleClimbStairs('down')}
-                    className={`inline-flex h-8 items-center rounded-full border px-2 text-[10px] font-black shadow-lg backdrop-blur-sm ${
+                    className={`px-btn !h-8 !px-2 !text-[10px] ${
                       showWayfinder && recommendedStairDir === 'down'
-                        ? 'animate-pulse border-amber-300 bg-amber-950/90 text-amber-100'
-                        : 'border-amber-500/55 bg-slate-950/80 text-amber-200'
+                        ? 'px-btn-accent animate-pulse'
+                        : ''
                     }`}
                   >
                     ↓{downFloorDef.floorNumber}F
@@ -3520,10 +3481,10 @@ export function LighthouseMysteryGame({
                   <button
                     type="button"
                     onClick={() => handleClimbStairs('up')}
-                    className={`inline-flex h-8 items-center rounded-full border px-2 text-[10px] font-black shadow-lg backdrop-blur-sm ${
+                    className={`px-btn !h-8 !px-2 !text-[10px] ${
                       showWayfinder && recommendedStairDir === 'up'
-                        ? 'animate-pulse border-amber-300 bg-amber-950/90 text-amber-100'
-                        : 'border-sky-400/55 bg-slate-950/80 text-sky-200'
+                        ? 'px-btn-accent animate-pulse'
+                        : ''
                     }`}
                   >
                     ↑{upFloorDef.floorNumber}F
@@ -3537,11 +3498,7 @@ export function LighthouseMysteryGame({
                   <button
                     type="button"
                     onClick={startPrismInteraction}
-                    className={`inline-flex items-center gap-1 rounded-full border-2 px-3 py-1.5 text-[11px] font-black shadow-lg ${
-                      allCluesCollected
-                        ? 'border-cyan-200 bg-gradient-to-r from-amber-300 to-cyan-300 text-slate-950'
-                        : 'border-sky-400/80 bg-sky-950/90 text-sky-100'
-                    }`}
+                    className={`px-btn ${allCluesCollected ? 'px-btn-accent' : ''}`}
                   >
                     <span>🌟 {allCluesCollected ? '启动三棱镜' : '查看主棱镜'}</span>
                   </button>
@@ -3549,7 +3506,7 @@ export function LighthouseMysteryGame({
                   <button
                     type="button"
                     onClick={() => startClueCutscene(nearbyClue)}
-                    className="inline-flex max-w-full items-center gap-1 truncate rounded-full border-2 border-amber-300 bg-amber-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                    className="px-btn px-btn-accent max-w-full"
                   >
                     <span>{nearbyClue.emoji}</span>
                     <span className="truncate">{nearbyClue.label}</span>
@@ -3558,7 +3515,7 @@ export function LighthouseMysteryGame({
                   <button
                     type="button"
                     onClick={handlePullGearClutchLever}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 bg-amber-950/90 px-2.5 py-1.5 text-[11px] font-black text-amber-100 shadow-lg"
+                    className="px-btn px-btn-accent"
                   >
                     <span>⚙️ 扳下离合闸杆</span>
                   </button>
@@ -3569,7 +3526,7 @@ export function LighthouseMysteryGame({
                   <button
                     type="button"
                     onClick={handlePullFresnelShutterLever}
-                    className="inline-flex items-center gap-1 rounded-full border border-sky-300/90 bg-sky-950/90 px-2.5 py-1.5 text-[11px] font-black text-cyan-100 shadow-lg"
+                    className="px-btn px-btn-accent"
                   >
                     <span>🔦 拉起光闸</span>
                   </button>
@@ -3585,7 +3542,7 @@ export function LighthouseMysteryGame({
                           : 'right'
                       );
                     }}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                    className="px-btn px-btn-accent"
                   >
                     <span>🧭 去{targetFloorDef.floorNumber}F →</span>
                   </button>

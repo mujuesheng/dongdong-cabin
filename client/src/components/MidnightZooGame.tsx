@@ -2126,46 +2126,40 @@ export function MidnightZooGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-sky-400/60 bg-slate-950 text-sky-50 shadow-2xl"
+          className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-sky-400/30 bg-slate-900/95 px-3 py-2">
+          <div className="px-modal-head">
             <div className="flex items-center gap-2">
-              <ScrollText className="h-4 w-4 text-sky-300" />
-              <span className="text-sm font-black tracking-wide text-amber-200">
+              <ScrollText className="h-4 w-4 text-[var(--px-accent)]" />
+              <span className="text-sm font-black tracking-wide">
                 📁 00:04 迷案调查档案袋
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowNotebook(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-950/75 px-2 py-1 text-xs font-black text-sky-100 hover:bg-sky-900"
+              aria-label="关闭"
+              className="px-close"
             >
-              <X className="h-3.5 w-3.5" />
-              <span>关闭</span>
+              <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="flex gap-2 border-b border-slate-800 bg-slate-900/60 px-3 py-1.5 text-xs">
+          <div className="flex gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-1.5 text-xs">
             <button
               type="button"
               onClick={() => setNotebookTab('rules')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                notebookTab === 'rules'
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-              }`}
+              data-active={notebookTab === 'rules'}
+              className={`px-btn ${notebookTab === 'rules' ? 'px-btn-accent' : ''}`}
             >
               📜 守则铁证档案（{sessionClues.length}/{ZOO_CLUES.length}）
             </button>
             <button
               type="button"
               onClick={() => setNotebookTab('staff')}
-              className={`rounded-md px-3 py-1 font-bold transition ${
-                notebookTab === 'staff'
-                  ? 'bg-sky-400 text-slate-950'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-              }`}
+              data-active={notebookTab === 'staff'}
+              className={`px-btn ${notebookTab === 'staff' ? 'px-btn-accent' : ''}`}
             >
               🐾 园区证人笔录（{sessionTestimonies.length}/{ZOO_STAFF_RECORDS.length}）
             </button>
@@ -2179,14 +2173,10 @@ export function MidnightZooGame({
                   return (
                     <div
                       key={clue.id}
-                      className={`rounded-lg border p-2.5 ${
-                        found
-                          ? 'border-sky-400/45 bg-slate-900/90'
-                          : 'border-slate-800 bg-slate-900/40 opacity-65'
-                      }`}
+                      className={`px-card p-2.5 ${found ? '' : 'opacity-65'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-black text-amber-200">
+                        <span className="font-black text-[var(--px-badge-fg)]">
                           {found
                             ? `${clue.emoji} 守则线索 #${clue.index} · ${clue.title}`
                             : `🔒 守则线索 #${clue.index} · 待探索`}
@@ -2199,23 +2189,23 @@ export function MidnightZooGame({
                               {clue.verdictLabel}
                             </span>
                           )}
-                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                          <span className="px-plate !py-0.5 !text-[10px]">
                             {clue.zoneLabel}
                           </span>
                         </div>
                       </div>
                       {found ? (
                         <>
-                          <p className="mt-1.5 rounded border border-slate-700/80 bg-slate-950/75 px-2 py-1 font-bold text-sky-200">
+                          <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-[var(--px-fg)]">
                             {clue.ruleQuote}
                           </p>
-                          <p className="mt-1 leading-relaxed text-slate-200">{clue.summary}</p>
-                          <p className="mt-1 rounded bg-amber-950/50 px-2 py-1 text-[11px] font-bold text-amber-200">
+                          <p className="mt-1 leading-relaxed text-[var(--px-fg)]">{clue.summary}</p>
+                          <p className="mt-1 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-badge-fg)]">
                             💡 真假辨析：{clue.deductionNote}
                           </p>
                         </>
                       ) : (
-                        <p className="mt-1 text-slate-500">
+                        <p className="mt-1 text-[var(--px-muted)]">
                           前往「{clue.zoneLabel}」点击发光线索即可自动收录并辨别真假守则。
                         </p>
                       )}
@@ -2223,16 +2213,16 @@ export function MidnightZooGame({
                   );
                 })}
                 {mirrorMazeSolved && (
-                  <div className="rounded-lg border border-fuchsia-400/55 bg-fuchsia-950/35 p-2.5">
+                  <div className="px-card p-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <span className="font-black text-fuchsia-200">
                         🔮 隐藏馆长密档 · 检票镜廊紫外备忘（04 号封存）
                       </span>
-                      <span className="rounded border border-emerald-400/50 bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                      <span className="px-plate !py-0.5 !text-[10px] !text-emerald-300">
                         ✓ 已获 +30 🍯
                       </span>
                     </div>
-                    <p className="mt-1.5 rounded border border-fuchsia-500/35 bg-slate-950/80 px-2 py-1 font-bold text-fuchsia-100">
+                    <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 font-bold text-fuchsia-100">
                       「检票镜廊三棱镜校准备忘：若 00:04 迷雾再度锁死海岸，唯有紫光折返之眼能照出未被涂改的建园初衷——老园长夜鸮亲笔。」
                     </p>
                   </div>
@@ -2244,27 +2234,23 @@ export function MidnightZooGame({
                   return (
                     <div
                       key={t.id}
-                      className={`rounded-lg border p-2.5 ${
-                        heard
-                          ? 'border-sky-400/45 bg-slate-900/90'
-                          : 'border-slate-800 bg-slate-900/45'
-                      }`}
+                      className={`px-card p-2.5 ${heard ? '' : 'opacity-75'}`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-black text-sky-200">
+                        <span className="font-black text-[var(--px-badge-fg)]">
                           🐾 {t.name} · {t.role}
                         </span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        <span className="px-plate !py-0.5 !text-[10px]">
                           {t.zoneLabel}
                         </span>
                       </div>
-                      <p className="mt-1 text-slate-300">{t.bio}</p>
+                      <p className="mt-1 text-[var(--px-fg)]">{t.bio}</p>
                       {heard ? (
-                        <p className="mt-1.5 rounded bg-sky-950/55 px-2 py-1 text-[11px] text-sky-100">
+                        <p className="mt-1.5 rounded border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] text-[var(--px-badge-fg)]">
                           💬 午夜证言：{t.testimony}
                         </p>
                       ) : (
-                        <p className="mt-1 text-[11px] text-slate-500">
+                        <p className="mt-1 text-[11px] text-[var(--px-muted)]">
                           在「{t.zoneLabel}」与这位园区职员对话即可记录其手账留言。
                         </p>
                       )}
@@ -2284,123 +2270,128 @@ export function MidnightZooGame({
   if (phase === 'lobby') {
     const savedClueCount = save.discoveredClues.length;
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#060a18] via-[#0d1934] to-[#060c1a] p-2 text-slate-100">
+      <div
+        data-px-theme="zoo"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#060a18] via-[#0d1934] to-[#060c1a] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-sky-400/45 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5">
-          {/* Header with Prominent Top-Left 离开动物园 Button */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+          {/* Header with Prominent Top-Left 返回 Button */}
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitZoo}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-400/75 bg-amber-950/85 px-3 py-1.5 text-xs font-black text-amber-100 shadow hover:bg-amber-900"
+                className="px-btn shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>离开动物园</span>
+                <span>返回</span>
               </button>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/50 bg-sky-950 text-xl">
+              <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0 text-lg">
                 🦁
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="text-base font-black tracking-wide text-amber-100 sm:text-xl">
+                  <h1 className="text-base font-black tracking-wide sm:text-lg">
                     《{ZOO_LOBBY_META.title}》
                   </h1>
                   {save.cleared && (
-                    <span className="rounded bg-emerald-900/90 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                    <span className="px-plate !py-0.5 !text-[10px] !text-emerald-300">
                       ✓ 已解谜通关
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400">{ZOO_LOBBY_META.subtitle}</p>
+                <p className="text-[11px] text-[var(--px-muted)]">{ZOO_LOBBY_META.subtitle}</p>
               </div>
             </div>
           </div>
 
-          {/* Spoiler-Free Mystery Premise */}
-          <div className="mt-3 rounded-xl border border-sky-400/30 bg-gradient-to-r from-slate-900/95 via-[#102042] to-cyan-950/45 p-3 text-xs leading-relaxed text-slate-100">
-            <p>{ZOO_LOBBY_META.premise}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {ZOO_LOBBY_META.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200"
-                >
-                  🌙 {tag}
-                </span>
-              ))}
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            {/* Spoiler-Free Mystery Premise */}
+            <div className="px-card p-3 text-xs leading-relaxed">
+              <p>{ZOO_LOBBY_META.premise}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {ZOO_LOBBY_META.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-plate !py-0.5 !text-[10px]"
+                  >
+                    🌙 {tag}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
 
-          {/* Spoiler-Free 5 Bespoke Furry Zoo Staff Roster */}
-          <div className="mt-3">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
-              <Users className="h-3.5 w-3.5 text-sky-300" />
-              <span>00:04 迷雾值守者（5 位涉案职员 · 零剧透档案）</span>
-            </div>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {ZOO_STAFF_RECORDS.map((member) => (
-                <div
-                  key={member.id}
-                  className="rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-2 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-amber-200">{member.name}</span>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-sky-200">
-                      {member.role}
-                    </span>
+            {/* Spoiler-Free 5 Bespoke Furry Zoo Staff Roster */}
+            <div className="mt-3">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
+                <Users className="h-3.5 w-3.5 text-[var(--px-accent)]" />
+                <span>00:04 迷雾值守者（5 位涉案职员 · 零剧透档案）</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {ZOO_STAFF_RECORDS.map((member) => (
+                  <div
+                    key={member.id}
+                    className="px-card px-2.5 py-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-[var(--px-badge-fg)]">{member.name}</span>
+                      <span className="px-plate !py-0.5 !text-[10px]">
+                        {member.role}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[var(--px-muted)]">{member.bio}</p>
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-slate-400">{member.bio}</p>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
 
-          {/* Action Buttons */}
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startExploration(savedClueCount >= ZOO_CLUES.length)}
-              className="flex items-center justify-center gap-2 rounded-xl border-2 border-sky-300/85 bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
-            >
-              <Moon className="h-4 w-4" />
-              <span>
-                {savedClueCount > 0 && savedClueCount < ZOO_CLUES.length
-                  ? `继续调查 · ${getActiveZooChapter(save.discoveredClues).badge}`
-                  : save.cleared
-                    ? '重温 00:04 五幕真相悬疑'
-                    : '踏入 00:04 迷雾铁门 · 展开调查'}
-              </span>
-            </button>
+            {/* Action Buttons */}
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startExploration(savedClueCount >= ZOO_CLUES.length)}
+                className="px-btn px-btn-accent !min-h-[38px] !py-2 !text-sm"
+              >
+                <Moon className="h-4 w-4" />
+                <span>
+                  {savedClueCount > 0 && savedClueCount < ZOO_CLUES.length
+                    ? `继续调查 · ${getActiveZooChapter(save.discoveredClues).badge}`
+                    : save.cleared
+                      ? '重温 00:04 五幕真相悬疑'
+                      : '踏入 00:04 迷雾铁门 · 展开调查'}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setNotebookTab('rules');
-                setShowNotebook(true);
-              }}
-              className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/45 bg-slate-900/90 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-slate-800"
-            >
-              <ScrollText className="h-4 w-4" />
-              <span>📁 查阅调查档案袋</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotebookTab('rules');
+                  setShowNotebook(true);
+                }}
+                className="px-btn !min-h-[38px] !py-2 !text-xs"
+              >
+                <ScrollText className="h-4 w-4" />
+                <span>📁 查阅调查档案袋</span>
+              </button>
+            </div>
 
-          {/* 5 Interconnected Moonlight Zoo Zones Preview Strip */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-            {ZOO_ZONE_ORDER.map((zid) => {
-              const z = ZOO_ZONES[zid];
-              return (
-                <div
-                  key={zid}
-                  className="rounded-lg border border-slate-800 bg-slate-900/75 px-2 py-1.5 text-center"
-                >
-                  <div className="text-[10px] font-bold text-sky-300">{z.zoneTag}</div>
-                  <div className="truncate text-[10px] text-slate-200">{z.name}</div>
-                </div>
-              );
-            })}
+            {/* 5 Interconnected Moonlight Zoo Zones Preview Strip */}
+            <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+              {ZOO_ZONE_ORDER.map((zid) => {
+                const z = ZOO_ZONES[zid];
+                return (
+                  <div
+                    key={zid}
+                    className="px-card px-2 py-1.5 text-center"
+                  >
+                    <div className="text-[10px] font-bold text-[var(--px-accent)]">{z.zoneTag}</div>
+                    <div className="truncate text-[10px] text-[var(--px-fg)]">{z.name}</div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -2414,83 +2405,88 @@ export function MidnightZooGame({
   // ============================================================================
   if (phase === 'ending') {
     return (
-      <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#161530] via-[#2b2038] to-[#0d1222] p-2 text-slate-100">
+      <div
+        data-px-theme="zoo"
+        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#161530] via-[#2b2038] to-[#0d1222] p-2 text-[var(--px-fg)]"
+      >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-slate-900 via-[#1b1c36] to-slate-950 p-4 shadow-2xl sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-2xl">
+          <div className="px-modal-head flex-wrap">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitZoo}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-400/75 bg-amber-950/85 px-3 py-1.5 text-xs font-black text-amber-100 hover:bg-amber-900"
+                className="px-btn shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>离开动物园</span>
+                <span>返回</span>
               </button>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/60 bg-slate-900 text-2xl">
+              <div className="px-plate !h-10 !w-10 shrink-0 justify-center !p-0 text-xl">
                 {ZOO_ENDING_META.emoji}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black text-amber-200 sm:text-xl">
+                  <h2 className="text-base font-black sm:text-lg">
                     {ZOO_ENDING_META.title}
                   </h2>
-                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                  <span className="px-plate !py-0.5 !text-[10px]">
                     🏅 {ZOO_ENDING_META.badge}
                   </span>
                 </div>
-                <p className="text-xs text-slate-300">{ZOO_ENDING_META.subtitle}</p>
+                <p className="text-xs text-[var(--px-muted)]">{ZOO_ENDING_META.subtitle}</p>
               </div>
             </div>
           </div>
 
-          <div className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-slate-950/75 p-3 text-xs leading-relaxed text-amber-50 sm:text-sm">
-            {ZOO_ENDING_META.epilogue.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
-          </div>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="px-card space-y-2 p-3 text-xs leading-relaxed sm:text-sm">
+              {ZOO_ENDING_META.epilogue.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">真假守则线索</div>
-              <div className="text-sm font-black text-amber-300">
-                {sessionClues.length} / {ZOO_CLUES.length}
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">真假守则线索</div>
+                <div className="text-sm font-black text-[var(--px-badge-fg)]">
+                  {sessionClues.length} / {ZOO_CLUES.length}
+                </div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">园区职员对话</div>
+                <div className="text-sm font-black text-[var(--px-accent)]">
+                  {sessionTestimonies.length} / {ZOO_STAFF_RECORDS.length}
+                </div>
+              </div>
+              <div className="px-card p-2 text-center">
+                <div className="text-[10px] text-[var(--px-muted)]">
+                  {earnedFirstClearCoins > 0 ? '首次通关奖励' : '已领取首通奖励'}
+                </div>
+                <div className="text-sm font-black text-amber-300">
+                  {earnedFirstClearCoins > 0 ? `+${earnedFirstClearCoins} 🍯` : '✓ 200 🍯'}
+                </div>
               </div>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">园区职员对话</div>
-              <div className="text-sm font-black text-sky-300">
-                {sessionTestimonies.length} / {ZOO_STAFF_RECORDS.length}
-              </div>
-            </div>
-            <div className="rounded-lg border border-amber-500/45 bg-amber-950/45 p-2 text-center">
-              <div className="text-[10px] text-amber-200">
-                {earnedFirstClearCoins > 0 ? '首次通关奖励' : '已领取首通奖励'}
-              </div>
-              <div className="text-sm font-black text-amber-300">
-                {earnedFirstClearCoins > 0 ? `+${earnedFirstClearCoins} 🍯` : '✓ 200 🍯'}
-              </div>
-            </div>
-          </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => startExploration(true)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-sky-400/55 bg-slate-900 px-3 py-2.5 text-xs font-bold text-sky-200 hover:bg-slate-800"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              重温 404 午夜动物园
-            </button>
-            <button
-              type="button"
-              onClick={handleExitZoo}
-              className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-amber-400/80 bg-gradient-to-r from-amber-400 to-yellow-300 px-3 py-2.5 text-xs font-black text-slate-950 hover:brightness-105"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              返回小镇
-            </button>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => startExploration(true)}
+                className="px-btn !min-h-[36px] !py-2 !text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                重温 404 午夜动物园
+              </button>
+              <button
+                type="button"
+                onClick={handleExitZoo}
+                className="px-btn px-btn-accent !min-h-[36px] !py-2 !text-xs"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                返回小镇
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2516,31 +2512,33 @@ export function MidnightZooGame({
   const rightExit = currentZone.exits.find((e) => e.side === 'right') ?? null;
 
   return (
-    <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050915] text-slate-100">
+    <div
+      data-px-theme="zoo"
+      className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050915] text-[var(--px-fg)]"
+    >
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM SINGLE-ROW TOP THEATER HUD (Compact, never wraps or clips audio/简介 at 1280×800 or 1024×768) */}
-      <header className="no-scrollbar z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1 overflow-x-auto border-b border-slate-800/90 bg-slate-950/95 px-2 py-1 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden">
-        {/* Left: Prominent 离开动物园 + Single-Icon 5-Act Chapter Progress Capsule */}
-        <div className="flex min-w-0 shrink-0 items-center gap-1">
+      <header className="px-stage-header no-scrollbar z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1 overflow-x-auto px-2 py-1 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden">
+        {/* Left: 返回 + Single-Icon 5-Act Chapter Progress Plate */}
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleExitZoo}
             title="离开 404 午夜动物园并返回"
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-amber-400/75 bg-amber-950/85 px-1.5 py-0.5 font-black text-amber-100 hover:bg-amber-900"
+            className="px-btn shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>离开</span>
-            <span className="hidden md:inline">动物园</span>
+            <span>返回</span>
           </button>
 
-          {/* 剧情章节进度胶囊 (5-Act Thriller Progression Pill — single BookOpen icon, no duplicate 📖) */}
+          {/* 剧情章节进度牌 */}
           <div
-            className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/65 bg-gradient-to-r from-amber-950/90 via-slate-900/95 to-sky-950/90 px-2 py-0.5 shadow-sm"
+            className="px-plate min-w-0"
             title={`当前章节：${activeChapter.badge} — ${activeChapter.title}`}
           >
-            <BookOpen className="h-3 w-3 shrink-0 text-amber-300" />
-            <span className="truncate font-black tracking-wide text-amber-100">
+            <BookOpen className="h-3 w-3 shrink-0 text-[var(--px-accent)]" />
+            <span className="truncate font-black tracking-wide">
               {activeChapter.badge}
             </span>
             <span className="hidden items-center gap-0.5 md:inline-flex">
@@ -2560,91 +2558,78 @@ export function MidnightZooGame({
           </div>
         </div>
 
-        {/* Right: 🩸 里世界 + 💀 死局 + 🧭 指引 + 💡 提示 + 🔍 提示框 + 档案袋 + Mute + 简介 */}
+        {/* Right: 🩸 里世界 + 💀 死局 + 🧭 指引 + 💡 提示 + 🔍 线索 + 手账 + Mute + 简介 */}
         <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
           {otherworldUnlocked && (
             <button
               type="button"
               onClick={handleToggleOtherworldView}
               aria-pressed={otherworldActive}
-              className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-black transition ${
-                otherworldActive
-                  ? 'border-red-400/85 bg-red-950/90 text-red-100 shadow-xs hover:bg-red-900'
-                  : 'border-sky-400/70 bg-sky-950/85 text-sky-100 hover:bg-sky-900'
-              }`}
+              className={`px-btn ${otherworldActive ? 'px-btn-accent' : ''}`}
               title={
                 otherworldActive
                   ? '当前处于血藻深渊里世界，点击切回表世界对比场景'
                   : '当前处于表世界，点击切入血藻深渊里世界对比场景'
               }
             >
-              <span>{otherworldActive ? '🩸里世界' : '🌤表世界'}</span>
+              <span>{otherworldActive ? '🩸 里世界' : '🌤 表世界'}</span>
             </button>
           )}
 
           <div
-            className="inline-flex items-center gap-0.5 rounded-md border border-rose-500/55 bg-rose-950/75 px-1.5 py-0.5 font-black text-rose-200 shadow-xs"
+            className={`px-plate !text-[10px] ${zooDeathCount > 0 ? '!text-rose-300' : 'opacity-80'}`}
             title="已触发的 404 午夜动物园禁忌死局图鉴（共 2 个死局）"
           >
-            <span>💀</span>
-            <span>死局 {zooDeathCount}/2</span>
+            <span>💀 {zooDeathCount}/2</span>
           </div>
 
           <button
             type="button"
             onClick={() => setShowWayfinder((v) => !v)}
             aria-pressed={showWayfinder}
-            className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-bold transition ${
-              showWayfinder
-                ? 'border-amber-300/85 bg-amber-400/20 text-amber-100 shadow-xs'
-                : 'border-slate-700 bg-slate-900/90 text-slate-300 hover:border-slate-500 hover:text-slate-100'
-            }`}
+            data-active={showWayfinder}
+            className={`px-btn ${showWayfinder ? 'px-btn-accent' : ''}`}
             title={showWayfinder ? '隐藏画面寻路路标与门廊箭头' : '开启画面寻路路标与门廊箭头'}
           >
-            <span>🧭</span>
-            <span>指引</span>
+            <span>🧭 指引</span>
           </button>
 
           <button
             type="button"
             onClick={handleRequestHint}
-            className="inline-flex items-center gap-0.5 rounded-md border border-amber-400/60 bg-amber-950/70 px-1.5 py-0.5 font-bold text-amber-100 transition hover:bg-amber-900/80"
+            className="px-btn px-btn-accent"
             title="获取渐进式解谜提示并高亮目标位置（连点两次查看精确坐标）"
           >
-            <span>💡</span>
-            <span>提示</span>
+            <span>💡 提示</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowHints((v) => !v)}
             aria-pressed={showHints}
-            className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-bold transition ${
-              showHints
-                ? 'border-sky-300/85 bg-sky-400/20 text-sky-100 shadow-xs'
-                : 'border-slate-700 bg-slate-900/90 text-slate-300 hover:border-slate-500 hover:text-slate-100'
-            }`}
+            data-active={showHints}
+            className="px-btn"
             title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
           >
-            <span>🔍</span>
-            <span>提示框</span>
+            <span>🔍 线索</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowNotebook(true)}
-            className="inline-flex items-center gap-1 rounded-md border border-sky-400/50 bg-slate-900/90 px-1.5 py-0.5 font-bold text-sky-100 hover:bg-slate-800"
+            className="px-btn"
             title="打开 00:04 调查档案袋 (Tab)"
           >
-            <ScrollText className="h-3.5 w-3.5 text-sky-300" />
-            <span className="hidden sm:inline">档案袋</span>
+            <ScrollText className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">手账</span>
           </button>
 
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
-            className="inline-flex shrink-0 items-center justify-center rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
+            className="px-btn px-btn-icon shrink-0"
             title={muted ? '开启音乐与音效' : '静音'}
+            aria-label={muted ? '开启声音' : '静音'}
           >
             {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
           </button>
@@ -2658,15 +2643,15 @@ export function MidnightZooGame({
               pendingMinigameHotspotRef.current = null;
               setPhase('lobby');
             }}
-            className="shrink-0 rounded-md border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-bold text-slate-300 hover:bg-slate-800"
+            className="px-btn shrink-0"
           >
             简介
           </button>
         </div>
       </header>
 
-      {/* UNIFIED SLIM 5-ZONE NAVIGATOR STRIP (All 4 outer zones freely clickable; only staff_archive locked; target marked with ★) */}
-      <div className="no-scrollbar flex shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b border-slate-800/75 bg-slate-950/90 px-2.5 py-1 sm:justify-center max-md:hidden [@media(max-height:540px)]:hidden">
+      {/* UNIFIED SLIM 5-ZONE NAVIGATOR STRIP */}
+      <div className="no-scrollbar flex shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-2.5 py-1 sm:justify-center max-md:hidden [@media(max-height:540px)]:hidden">
         {ZOO_ZONE_ORDER.map((zid) => {
           const z = ZOO_ZONES[zid];
           const locked = Boolean(z.lockedUntilFiveClues && !staffRoomUnlocked);
@@ -2683,16 +2668,15 @@ export function MidnightZooGame({
               type="button"
               disabled={stageMode === 'cutscene'}
               onClick={() => enterZone(zid)}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+              data-active={active}
+              className={`px-btn shrink-0 !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
                 active
-                  ? 'border-sky-300 bg-sky-500/25 text-sky-50 shadow-xs'
+                  ? 'px-btn-accent'
                   : locked
-                    ? 'border-slate-800 bg-slate-900/50 text-slate-500'
+                    ? 'opacity-50'
                     : isTargetZone
-                      ? 'border-amber-400/80 bg-amber-950/70 text-amber-100 hover:bg-amber-900/80'
-                      : allZoneCluesFound
-                        ? 'border-emerald-500/45 bg-emerald-950/50 text-emerald-200 hover:bg-emerald-900/65'
-                        : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/60'
+                      ? 'animate-pulse'
+                      : ''
               } disabled:opacity-60`}
               title={
                 locked
@@ -2718,17 +2702,17 @@ export function MidnightZooGame({
       </div>
 
       {/* CRISP GOLDEN NEXT-STEP NARRATIVE CUE STRIP (Zero Stage Overlap) */}
-      <div className="shrink-0 border-b border-amber-500/25 bg-gradient-to-r from-[#0a1222] via-[#1c1a2e] to-[#0a1222] px-3 py-0.5 text-center text-[11px] font-bold [@media(max-height:460px)]:text-[10px] max-md:hidden [@media(max-height:540px)]:hidden">
+      <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3 py-0.5 text-center text-[11px] font-bold [@media(max-height:460px)]:text-[10px] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
-          <span className="text-sky-100">
+          <span className="text-[var(--px-fg)]">
             🎬 {activeChapter.title} · 点击画面或按 Space 继续剧情
           </span>
         ) : allSixCluesFound ? (
-          <span className="text-amber-200">
+          <span className="text-[var(--px-badge-fg)]">
             🌅 ✦ 终极铁证已齐备！点击右下角按钮开启「天幕破雾黎明终章」
           </span>
         ) : (
-          <span className="text-amber-200">
+          <span className="text-[var(--px-badge-fg)]">
             ✦ 剧情指引 · {activeChapter.nextStepCue}
           </span>
         )}
@@ -2844,12 +2828,12 @@ export function MidnightZooGame({
       </main>
 
       {/* SLIM BOTTOM ACTION BAR (Mobile D-Pad + Gate Buttons + Contextual Inspect) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
+      <footer className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-b-0 border-[var(--px-ink)] px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
-            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-sky-200/90">
-              <span className="truncate">{resolvedSpeakerName || currentZone.name}</span>
-              <span className="shrink-0 text-slate-400">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold">
+              <span className="truncate text-[var(--px-badge-fg)]">{resolvedSpeakerName || currentZone.name}</span>
+              <span className="shrink-0 text-[var(--px-muted)]">
                 第 {beatIndex + 1}/{Math.max(1, activeBeats.length)} 句
               </span>
             </div>
@@ -2857,15 +2841,15 @@ export function MidnightZooGame({
               <button
                 type="button"
                 onClick={() => setBubbleMode((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-sky-400/60"
+                className="px-btn"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-sky-300" />
+                <MessageCircle className="h-3.5 w-3.5" />
                 <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
               </button>
               <button
                 type="button"
                 onClick={advanceBeat}
-                className="inline-flex items-center gap-1 rounded-lg border border-sky-300/80 bg-sky-400 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-sky-300"
+                className="px-btn px-btn-accent"
               >
                 <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
                 <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Space]</span>
@@ -2889,7 +2873,7 @@ export function MidnightZooGame({
                 onPointerLeave={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-sky-400 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -2906,7 +2890,7 @@ export function MidnightZooGame({
                 onPointerLeave={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 active:bg-sky-400 active:text-slate-950"
+                className="px-btn px-btn-icon"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -2915,19 +2899,13 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => enterZone(leftExit.targetZone, { fromSide: 'left' })}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                  className={`px-btn ${
                     showWayfinder && recommendedDoorSide === 'left'
-                      ? 'animate-pulse border-2 border-amber-400 bg-amber-950/80 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.45)] hover:bg-amber-900/80'
-                      : 'border border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/60'
+                      ? 'px-btn-accent animate-pulse'
+                      : ''
                   }`}
                 >
-                  <DoorOpen
-                    className={`h-3.5 w-3.5 ${
-                      showWayfinder && recommendedDoorSide === 'left'
-                        ? 'text-amber-300'
-                        : 'text-sky-300'
-                    }`}
-                  />
+                  <DoorOpen className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">← {leftExit.label}</span>
                   <span className="sm:hidden">←</span>
                 </button>
@@ -2937,12 +2915,12 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => enterZone(rightExit.targetZone, { fromSide: 'right' })}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                  className={`px-btn ${
                     rightExit.requiresStaffUnlock && !staffRoomUnlocked
-                      ? 'border border-slate-800 bg-slate-900/60 text-slate-500'
+                      ? 'opacity-50'
                       : showWayfinder && recommendedDoorSide === 'right'
-                        ? 'animate-pulse border-2 border-amber-400 bg-amber-950/80 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.45)] hover:bg-amber-900/80'
-                        : 'border border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/60'
+                        ? 'px-btn-accent animate-pulse'
+                        : ''
                   }`}
                 >
                   <span className="hidden sm:inline">
@@ -2950,15 +2928,7 @@ export function MidnightZooGame({
                     {rightExit.label} →
                   </span>
                   <span className="sm:hidden">→</span>
-                  <DoorOpen
-                    className={`h-3.5 w-3.5 ${
-                      showWayfinder &&
-                      recommendedDoorSide === 'right' &&
-                      !(rightExit.requiresStaffUnlock && !staffRoomUnlocked)
-                        ? 'text-amber-300'
-                        : 'text-sky-300'
-                    }`}
-                  />
+                  <DoorOpen className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -2973,11 +2943,7 @@ export function MidnightZooGame({
                     pendingMinigameHotspotRef.current = null;
                     setActiveMinigameId('zoo_mirror_maze');
                   }}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition ${
-                    mirrorMazeSolved
-                      ? 'border-emerald-400/65 bg-emerald-950/85 text-emerald-200 hover:bg-emerald-900/80'
-                      : 'border-fuchsia-300/90 bg-gradient-to-r from-fuchsia-500 via-purple-400 to-violet-400 text-slate-950 hover:brightness-110'
-                  }`}
+                  className={`px-btn ${mirrorMazeSolved ? '' : 'px-btn-accent'}`}
                   title="彩蛋机关：检票镜廊 · 紫外光路折射（解开奖励 +30 🍯 与隐藏馆长密档）"
                 >
                   <span>{mirrorMazeSolved ? '✓ 镜廊密档已开' : '🔮 镜廊紫外折射'}</span>
@@ -2989,11 +2955,7 @@ export function MidnightZooGame({
                   type="button"
                   disabled={sonarBreakerOpenUI}
                   onClick={() => toggleSonarBreakerMechanism(true)}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition ${
-                    sonarBreakerOpenUI
-                      ? 'cursor-default border-emerald-400/55 bg-emerald-950/80 text-emerald-200 opacity-85'
-                      : 'border-cyan-300 bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 hover:brightness-105'
-                  }`}
+                  className={`px-btn ${sonarBreakerOpenUI ? 'opacity-75' : 'px-btn-accent'}`}
                 >
                   <span>⚡</span>
                   <span>{sonarBreakerOpenUI ? '✓ 声呐总闸已合拢' : '拉下声呐全息总闸'}</span>
@@ -3005,11 +2967,7 @@ export function MidnightZooGame({
                   type="button"
                   disabled={lionPedestalOpenUI}
                   onClick={() => toggleLionPedestalMechanism(true)}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition ${
-                    lionPedestalOpenUI
-                      ? 'cursor-default border-emerald-400/55 bg-emerald-950/80 text-emerald-200 opacity-85'
-                      : 'border-sky-300 bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 hover:brightness-105'
-                  }`}
+                  className={`px-btn ${lionPedestalOpenUI ? 'opacity-75' : 'px-btn-accent'}`}
                 >
                   <span>🐾</span>
                   <span>{lionPedestalOpenUI ? '✓ 白狮暗屉已开启' : '转动白狮石爪暗钮'}</span>
@@ -3020,11 +2978,7 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
-                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md ${
-                    nearbyHotspot.kind === 'staff'
-                      ? 'border-sky-300 bg-sky-300 hover:bg-sky-200'
-                      : 'border-amber-300 bg-amber-400 hover:bg-amber-300'
-                  }`}
+                  className="px-btn px-btn-accent"
                 >
                   <span>{nearbyHotspot.emoji}</span>
                   <span>{nearbyHotspot.label}</span>
@@ -3039,7 +2993,7 @@ export function MidnightZooGame({
                   <button
                     type="button"
                     onClick={() => enterZone(nextObjective.zoneId)}
-                    className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-md transition hover:brightness-105"
+                    className="px-btn px-btn-accent"
                   >
                     <span>🧭</span>
                     <span>前往「{ZOO_ZONES[nextObjective.zoneId].name}」→</span>
@@ -3050,7 +3004,7 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={startSunriseFinale}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                  className="px-btn px-btn-accent"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>🌅 天幕破雾黎明终章</span>
@@ -3063,17 +3017,17 @@ export function MidnightZooGame({
 
       {/* MOBILE / COMPACT LANDSCAPE FULLSCREEN FLOATING HUD + ≡ 更多 DROPDOWN MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
-        {/* Top-Left minimal floating pill: ← 离开 + active chapter/zone badge */}
+        {/* Top-Left minimal floating pill: ← 返回 + active chapter/zone badge */}
         <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100vw-88px)] items-center gap-1">
           <button
             type="button"
             onClick={handleExitZoo}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-400/75 bg-slate-950/85 px-2 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:bg-amber-900"
+            className="px-float-pill inline-flex shrink-0 items-center gap-0.5 px-2 py-1 text-[11px] font-black"
           >
             <ArrowLeft className="h-3 w-3" />
-            <span>离开</span>
+            <span>返回</span>
           </button>
-          <div className="truncate rounded-full border border-sky-400/55 bg-slate-950/85 px-2.5 py-1 text-[11px] font-black text-sky-100 shadow-lg backdrop-blur-xs">
+          <div className="px-plate truncate !py-1 !text-[11px]">
             {activeChapter.badge} · {currentZone.name}
           </div>
         </div>
@@ -3083,7 +3037,7 @@ export function MidnightZooGame({
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
-          className="fixed top-1.5 right-1.5 z-[35] inline-flex items-center gap-1 rounded-full border border-sky-400/70 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-sky-100 shadow-lg backdrop-blur-xs active:bg-sky-900"
+          className="px-float-pill fixed top-1.5 right-1.5 z-[35] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black"
         >
           <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
         </button>
@@ -3095,10 +3049,10 @@ export function MidnightZooGame({
               className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto rounded-xl border border-sky-400/55 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
               {/* Narrative Cue + Death Count + Otherworld Toggle */}
-              <div className="rounded-lg border border-amber-500/35 bg-slate-900/90 p-2">
-                <div className="text-[11px] leading-snug font-bold text-amber-200">
+              <div className="px-card p-2">
+                <div className="text-[11px] leading-snug font-bold text-[var(--px-badge-fg)]">
                   {stageMode === 'cutscene'
                     ? `🎬 ${activeChapter.title} · 点击画面继续剧情`
                     : allSixCluesFound
@@ -3106,7 +3060,7 @@ export function MidnightZooGame({
                       : `✦ ${activeChapter.nextStepCue}`}
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/75 px-2 py-0.5 text-[10px] font-black text-rose-200">
+                  <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
                     💀 死局 {zooDeathCount}/2
                   </span>
                   {otherworldUnlocked && (
@@ -3116,10 +3070,8 @@ export function MidnightZooGame({
                         handleToggleOtherworldView();
                         setMobileMenuOpen(false);
                       }}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black ${
-                        otherworldActive
-                          ? 'border-red-400/85 bg-red-950/90 text-red-100'
-                          : 'border-sky-400/70 bg-sky-950/85 text-sky-100'
+                      className={`px-btn !min-h-[22px] !px-2 !py-0.5 !text-[10px] ${
+                        otherworldActive ? 'px-btn-accent' : ''
                       }`}
                     >
                       {otherworldActive ? '🩸 切回表世界' : '🌤 切入里世界'}
@@ -3130,7 +3082,7 @@ export function MidnightZooGame({
 
               {/* Zone Fast-Travel Grid */}
               <div>
-                <div className="mb-1 text-[10px] font-bold text-slate-400">
+                <div className="mb-1 text-[10px] font-bold text-[var(--px-muted)]">
                   🗺️ 园区快速传送
                 </div>
                 <div className="grid grid-cols-2 gap-1">
@@ -3153,16 +3105,9 @@ export function MidnightZooGame({
                           enterZone(zid);
                           setMobileMenuOpen(false);
                         }}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-left text-[11px] font-bold transition ${
-                          active
-                            ? 'border-sky-300 bg-sky-500/25 text-sky-50'
-                            : locked
-                              ? 'border-slate-800 bg-slate-900/50 text-slate-500'
-                              : isTargetZone
-                                ? 'border-amber-400/80 bg-amber-950/70 text-amber-100'
-                                : allZoneCluesFound
-                                  ? 'border-emerald-500/45 bg-emerald-950/50 text-emerald-200'
-                                  : 'border-slate-700 bg-slate-900 text-slate-200'
+                        data-active={active}
+                        className={`px-btn !justify-start ${
+                          active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
                         } disabled:opacity-55`}
                       >
                         {locked ? (
@@ -3183,20 +3128,17 @@ export function MidnightZooGame({
 
               {/* Secondary Controls Grid */}
               <div>
-                <div className="mb-1 text-[10px] font-bold text-slate-400">
+                <div className="mb-1 text-[10px] font-bold text-[var(--px-muted)]">
                   ⚙️ 调查工具与设置
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => setShowWayfinder((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showWayfinder
-                        ? 'border-amber-300/85 bg-amber-400/20 text-amber-100'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showWayfinder}
+                    className={`px-btn !justify-start ${showWayfinder ? 'px-btn-accent' : ''}`}
                   >
-                    🧭 寻路指引：{showWayfinder ? '开' : '关'}
+                    🧭 指引：{showWayfinder ? '开' : '关'}
                   </button>
                   <button
                     type="button"
@@ -3204,20 +3146,17 @@ export function MidnightZooGame({
                       handleRequestHint();
                       setMobileMenuOpen(false);
                     }}
-                    className="rounded-lg border border-amber-400/60 bg-amber-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                    className="px-btn px-btn-accent !justify-start"
                   >
                     💡 获取提示
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowHints((v) => !v)}
-                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
-                      showHints
-                        ? 'border-sky-300/85 bg-sky-400/20 text-sky-100'
-                        : 'border-slate-700 bg-slate-900 text-slate-300'
-                    }`}
+                    data-active={showHints}
+                    className="px-btn !justify-start"
                   >
-                    🔍 线索提示框：{showHints ? '开' : '关'}
+                    🔍 线索框：{showHints ? '开' : '关'}
                   </button>
                   <button
                     type="button"
@@ -3225,23 +3164,23 @@ export function MidnightZooGame({
                       setMobileMenuOpen(false);
                       setShowNotebook(true);
                     }}
-                    className="rounded-lg border border-sky-400/55 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-sky-100"
+                    className="px-btn !justify-start"
                   >
-                    📓 档案袋（{sessionClues.length}/{ZOO_CLUES.length}）
+                    📓 手账（{sessionClues.length}/{ZOO_CLUES.length}）
                   </button>
                   <button
                     type="button"
                     onClick={() => setBubbleMode((v) => !v)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn !justify-start"
                   >
                     💬 {bubbleMode ? '气泡模式' : '字幕模式'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setMuted((m) => !m)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn !justify-start"
                   >
-                    {muted ? '🔇 声音已关' : '🔊 声音已开'}
+                    {muted ? '🔇 声音关' : '🔊 声音开'}
                   </button>
                   <button
                     type="button"
@@ -3253,7 +3192,7 @@ export function MidnightZooGame({
                       pendingMinigameHotspotRef.current = null;
                       setPhase('lobby');
                     }}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                    className="px-btn !justify-start"
                   >
                     📖 副本简介
                   </button>
@@ -3263,7 +3202,7 @@ export function MidnightZooGame({
                       setMobileMenuOpen(false);
                       handleExitZoo();
                     }}
-                    className="rounded-lg border border-rose-500/60 bg-rose-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                    className="px-btn !justify-start !text-rose-200"
                   >
                     🚪 离开副本
                   </button>
@@ -3278,7 +3217,7 @@ export function MidnightZooGame({
           <button
             type="button"
             onClick={advanceBeat}
-            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-sky-300/85 bg-sky-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg active:brightness-95"
+            className="px-btn px-btn-accent fixed right-2 bottom-2 z-30 !px-3 !py-1.5"
           >
             <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
           </button>
@@ -3302,7 +3241,7 @@ export function MidnightZooGame({
                 onPointerCancel={() => {
                   liveRef.current.keyLeft = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-600/80 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-xs active:bg-sky-400 active:text-slate-950"
+                className="px-btn px-btn-icon !h-8 !w-8"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -3322,7 +3261,7 @@ export function MidnightZooGame({
                 onPointerCancel={() => {
                   liveRef.current.keyRight = false;
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-600/80 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-xs active:bg-sky-400 active:text-slate-950"
+                className="px-btn px-btn-icon !h-8 !w-8"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -3331,13 +3270,13 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => enterZone(leftExit.targetZone, { fromSide: 'left' })}
-                  className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+                  className={`px-btn !h-8 !px-2 ${
                     showWayfinder && recommendedDoorSide === 'left'
-                      ? 'animate-pulse border-2 border-amber-400 bg-amber-950/90 text-amber-100'
-                      : 'border border-slate-600/80 bg-slate-950/80 text-slate-100'
+                      ? 'px-btn-accent animate-pulse'
+                      : ''
                   }`}
                 >
-                  <DoorOpen className="h-3.5 w-3.5 text-sky-300" />
+                  <DoorOpen className="h-3.5 w-3.5" />
                   <span>←</span>
                 </button>
               )}
@@ -3346,16 +3285,16 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => enterZone(rightExit.targetZone, { fromSide: 'right' })}
-                  className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+                  className={`px-btn !h-8 !px-2 ${
                     rightExit.requiresStaffUnlock && !staffRoomUnlocked
-                      ? 'border border-slate-700/80 bg-slate-950/75 text-slate-400'
+                      ? 'opacity-50'
                       : showWayfinder && recommendedDoorSide === 'right'
-                        ? 'animate-pulse border-2 border-amber-400 bg-amber-950/90 text-amber-100'
-                        : 'border border-slate-600/80 bg-slate-950/80 text-slate-100'
+                        ? 'px-btn-accent animate-pulse'
+                        : ''
                   }`}
                 >
                   <span>{rightExit.requiresStaffUnlock && !staffRoomUnlocked ? '🔒' : '→'}</span>
-                  <DoorOpen className="h-3.5 w-3.5 text-sky-300" />
+                  <DoorOpen className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -3370,11 +3309,7 @@ export function MidnightZooGame({
                     pendingMinigameHotspotRef.current = null;
                     setActiveMinigameId('zoo_mirror_maze');
                   }}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black shadow-lg ${
-                    mirrorMazeSolved
-                      ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-200'
-                      : 'border-fuchsia-300 bg-fuchsia-400/95 text-slate-950'
-                  }`}
+                  className={`px-btn ${mirrorMazeSolved ? '' : 'px-btn-accent'}`}
                 >
                   <span>{mirrorMazeSolved ? '✓ 镜廊' : '🔮 镜廊折射'}</span>
                 </button>
@@ -3384,7 +3319,7 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => toggleSonarBreakerMechanism(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-cyan-300 bg-cyan-300/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                  className="px-btn px-btn-accent"
                 >
                   <span>⚡ 声呐总闸</span>
                 </button>
@@ -3394,7 +3329,7 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => toggleLionPedestalMechanism(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-300/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                  className="px-btn px-btn-accent"
                 >
                   <span>🐾 石爪暗钮</span>
                 </button>
@@ -3404,11 +3339,7 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
-                  className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg ${
-                    nearbyHotspot.kind === 'staff'
-                      ? 'border-sky-200 bg-sky-300'
-                      : 'border-amber-200 bg-amber-400'
-                  }`}
+                  className="px-btn px-btn-accent"
                 >
                   <span>{nearbyHotspot.emoji}</span>
                   <span className="max-w-[120px] truncate">{nearbyHotspot.label}</span>
@@ -3422,7 +3353,7 @@ export function MidnightZooGame({
                   <button
                     type="button"
                     onClick={() => enterZone(nextObjective.zoneId)}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-400/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                    className="px-btn px-btn-accent"
                   >
                     <span>🧭 {ZOO_ZONES[nextObjective.zoneId].name} →</span>
                   </button>
@@ -3432,7 +3363,7 @@ export function MidnightZooGame({
                 <button
                   type="button"
                   onClick={startSunriseFinale}
-                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                  className="px-btn px-btn-accent"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>🌅 黎明终章</span>

@@ -382,40 +382,37 @@ export const GlobalWebGL2Runtime: React.FC = () => {
   return (
     <div
       ref={widgetRef}
+      data-px-theme="dungeon"
       data-webgl2-control="true"
       className="fixed top-1/2 right-1.5 z-[45] flex -translate-y-1/2 items-center gap-1.5 select-none"
     >
       {panelOpen && (
-        <div className="w-[244px] rounded-xl border-2 border-cyan-400/75 bg-slate-950/95 p-2.5 text-slate-100 shadow-2xl backdrop-blur-xs">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+        <div className="px-modal w-[236px]">
+          <div className="px-modal-head py-1.5 px-2.5">
             <div className="flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-              <span className="text-xs font-black text-cyan-200">WebGL2 GPU 渲染管线</span>
+              <Sparkles className="h-3.5 w-3.5 text-[#fbbf24]" />
+              <span className="text-[11px] font-black">画质管线</span>
             </div>
             <button
               type="button"
               onClick={() => setPanelOpen(false)}
-              className="rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="px-close h-6 w-6"
               title="关闭面板"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3 w-3" />
             </button>
           </div>
-
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-300">
-              实时切换（对比原版 2D）
+          <div className="p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold">
+              WebGL2 渲染
             </span>
             <button
               type="button"
               onClick={() => updatePrefs({ ...prefs, enabled: !prefs.enabled })}
-              className={`whitespace-nowrap rounded-lg border px-2 py-0.5 text-[11px] font-black transition ${
-                prefs.enabled
-                  ? 'border-emerald-400/80 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
-                  : 'border-slate-600 bg-slate-800 text-slate-300 hover:bg-slate-700'
-              }`}
+              className={`px-btn ${prefs.enabled ? 'px-btn-accent' : ''}`}
             >
-              {prefs.enabled ? '⚡ 已开启' : '🎨 原版2D'}
+              {prefs.enabled ? '⚡ 开启' : '2D'}
             </button>
           </div>
 
@@ -426,11 +423,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
                 type="button"
                 disabled={!prefs.enabled}
                 onClick={() => updatePrefs({ ...prefs, mode: m })}
-                className={`whitespace-nowrap rounded-lg border px-1.5 py-1 text-center text-[10px] font-black transition ${
-                  prefs.mode === m && prefs.enabled
-                    ? 'border-cyan-300 bg-cyan-500/25 text-cyan-100'
-                    : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200 disabled:opacity-45'
-                }`}
+                data-active={prefs.mode === m && prefs.enabled}
+                className="px-btn px-1 py-1 text-[10px] disabled:opacity-45"
                 title={MODE_LABELS[m].desc}
               >
                 {MODE_LABELS[m].title}
@@ -438,39 +432,33 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             ))}
           </div>
 
-          <div className="mt-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-1 text-[10px] leading-snug text-slate-400">
+          <div className="px-card mt-2 px-2 py-1 text-[10px] leading-snug opacity-90">
             <div>
-              状态：
-              <span className={prefs.enabled ? 'font-bold text-emerald-300' : 'text-amber-300'}>
-                {prefs.enabled ? `WebGL2 #300es 运行中 (${activeCount} 画布)` : '已暂停 · 原版 Canvas 2D'}
-              </span>
+              {prefs.enabled ? `WebGL2 运行中 (${activeCount})` : '原版 2D 模式'}
             </div>
-            <div className="truncate text-[9.5px] text-slate-500" title={gpuName}>
-              GPU: {gpuName}
+            <div className="truncate text-[9px] opacity-65" title={gpuName}>
+              {gpuName}
             </div>
+          </div>
           </div>
         </div>
       )}
 
-      {/* Ultra-Compact Translucent Right-Edge Micro Pill (Zero Overlap with Top HUD & Bottom Controls!) */}
+      {/* Compact Pixel Bevel Right-Edge Micro Toggle */}
       <button
         type="button"
         onClick={() => setPanelOpen((v) => !v)}
-        aria-label="WebGL2 画质与渲染设置"
+        aria-label="画质与渲染设置"
         title={
           prefs.enabled
-            ? `WebGL2 GPU 渲染中 (${MODE_LABELS[prefs.mode].title}) · 点击打开画质与 2D 对比面板`
-            : '当前为原版 Canvas 2D · 点击开启 WebGL2 GPU 渲染'
+            ? `WebGL2 (${MODE_LABELS[prefs.mode].title})`
+            : '原版 2D（点击切换画质）'
         }
-        className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-lg backdrop-blur-xs transition-all ${
-          panelOpen
-            ? 'scale-105 border-cyan-300 bg-cyan-950/92 text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.45)]'
-            : prefs.enabled
-            ? 'border-cyan-400/50 bg-slate-950/62 text-cyan-300/90 opacity-75 hover:opacity-100 hover:border-cyan-300 hover:text-white'
-            : 'border-slate-500/60 bg-slate-950/62 text-slate-400 opacity-75 hover:opacity-100 hover:text-white'
+        className={`px-btn px-btn-icon transition-opacity ${
+          panelOpen ? 'px-btn-accent opacity-100' : 'opacity-65 hover:opacity-100'
         }`}
       >
-        <Zap className={`h-3.5 w-3.5 ${prefs.enabled ? 'fill-cyan-400/35' : ''}`} />
+        <Zap className={`h-3.5 w-3.5 ${prefs.enabled ? 'fill-amber-300/40' : ''}`} />
       </button>
     </div>
   );

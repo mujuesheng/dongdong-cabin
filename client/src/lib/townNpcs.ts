@@ -3752,8 +3752,8 @@ function getNpcDialoguePool(
           actionKey: 'fireworks',
         },
         {
-          text: '听说坐地图传送就能飞上「3D 浮空像素岛」俯瞰整座小镇！等我画完这张鱼塘水彩，一定要带着画板上去画一张全景大作！',
-          actionLabel: '🗺️ 打开地图·前往浮空岛',
+          text: '听说打开世界地图就能一键穿梭极光雪松镇、潮汐海滨和赤枫古镇！等我画完这张鱼塘水彩，一定要带着画板去写生！',
+          actionLabel: '🗺️ 打开世界地图',
           actionKey: 'map',
         },
         {
@@ -3901,8 +3901,8 @@ function getNpcDialoguePool(
           actionKey: 'dungeon',
         },
         {
-          text: '搓完澡吹着晚风看星星才叫享受！想站得更高眺望全镇风景，打开世界地图还能直达「3D 浮空像素岛」哦！哈哈！',
-          actionLabel: '🗺️ 打开地图·去浮空岛',
+          text: '搓完澡吹着晚风看星星才叫享受！想逛遍全镇其他特色街区，打开世界地图就能随时出发哦！哈哈！',
+          actionLabel: '🗺️ 打开世界地图',
           actionKey: 'map',
         },
       ];
@@ -3929,7 +3929,7 @@ function getNpcDialoguePool(
           actionKey: 'study',
         },
         {
-          text: '若想饱览东东小镇的四季风物，展开全景世界地图即可随时启程——无论是绒溪鱼塘、福瑞夜市还是 3D 浮空岛都近在咫尺。',
+          text: '若想饱览东东小镇的四季风物，展开全景世界地图即可随时启程——无论是绒溪鱼塘、潮汐灯塔还是赤枫古镇都近在咫尺。',
           actionLabel: '🗺️ 打开小镇全景地图',
           actionKey: 'map',
         },
@@ -3957,8 +3957,8 @@ function getNpcDialoguePool(
           actionKey: 'fireworks',
         },
         {
-          text: '想一次逛遍整个像素世界？打开全景地图不仅能穿梭六大主题街区，还能直飞「3D 浮空像素岛」打卡拍照！',
-          actionLabel: '🗺️ 打开世界地图·去浮空岛',
+          text: '想一次逛遍整个像素世界？打开全景地图就能自由穿梭各大主题城镇与神秘副本！',
+          actionLabel: '🗺️ 打开世界地图',
           actionKey: 'map',
         },
       ];

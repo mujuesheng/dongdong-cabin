@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
+  Crown,
   FolderDown,
   Gamepad2,
   Heart,
@@ -18,17 +19,27 @@ import {
   Upload,
 } from 'lucide-react';
 import { api, formatBytes, formatDate, IS_STATIC_MODE, type GuestbookEntry } from '../lib/api';
+import { AdminCheatPanel } from '../components/AdminCheatPanel';
 import { useApp } from '../context/AppContext';
 import type { Category, GameItem, NoteSummary, ResourceItem } from '../types';
 
-type AdminTab = 'notes' | 'resources' | 'games' | 'categories' | 'guestbook' | 'settings';
+type AdminTab = 'cheats' | 'notes' | 'resources' | 'games' | 'categories' | 'guestbook' | 'settings';
 
 export function AdminPage() {
   const { auth, settings, refreshAuth, refreshSettings, notify } = useApp();
   const [password, setPassword] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+  const [staticUnlocked, setStaticUnlocked] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('dongdong_static_admin_ok') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [staticPwd, setStaticPwd] = useState('');
+  const [staticErr, setStaticErr] = useState<string | null>(null);
 
-  const [tab, setTab] = useState<AdminTab>('notes');
+  const [tab, setTab] = useState<AdminTab>('cheats');
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [games, setGames] = useState<GameItem[]>([]);
@@ -267,40 +278,93 @@ export function AdminPage() {
   };
 
   if (IS_STATIC_MODE) {
+    const handleStaticUnlock = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (staticPwd.trim() === 'admin123') {
+        setStaticUnlocked(true);
+        setStaticErr(null);
+        setStaticPwd('');
+        try {
+          sessionStorage.setItem('dongdong_static_admin_ok', '1');
+        } catch {
+          // ignore
+        }
+        notify('管理员作弊台已解锁！');
+      } else {
+        setStaticErr('密码不正确（默认密码：admin123）');
+      }
+    };
+
+    const handleStaticLock = () => {
+      setStaticUnlocked(false);
+      try {
+        sessionStorage.removeItem('dongdong_static_admin_ok');
+      } catch {
+        // ignore
+      }
+      notify('已退出管理员模式', 'info');
+    };
+
+    if (!staticUnlocked) {
+      return (
+        <div data-px-theme="zhaosheng" className="mx-auto flex min-h-[75dvh] max-w-md items-center px-4 py-8">
+          <form onSubmit={handleStaticUnlock} className="px-modal w-full">
+            <div className="px-modal-head">
+              <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
+                <KeyRound className="h-4 w-4 text-[#f7df99]" />
+                <span>屋主后台 · 管理员验证</span>
+              </div>
+              <Link to="/" className="px-btn text-[11px]">
+                回小屋
+              </Link>
+            </div>
+            <div className="space-y-3.5 p-5">
+              <p className="text-xs leading-relaxed opacity-85">
+                输入管理员密码解锁全站数值作弊台（自由调整蜜罐币、宿舍战绩、地牢全武器、收藏图鉴、副本净化与任意存档字段）。
+              </p>
+              <input
+                type="password"
+                value={staticPwd}
+                onChange={(e) => {
+                  setStaticPwd(e.target.value);
+                  if (staticErr) setStaticErr(null);
+                }}
+                placeholder="输入管理员密码（默认 admin123）"
+                className="w-full border-2 border-[#a88339] bg-[#0c0c12] px-3 py-2 text-sm font-bold text-[#f7df99] outline-none focus:border-[#f2d27e]"
+              />
+              {staticErr && (
+                <div className="border border-rose-500/70 bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200">
+                  {staticErr}
+                </div>
+              )}
+              <button type="submit" className="px-btn px-btn-accent w-full py-2.5 text-xs">
+                <Crown className="h-4 w-4" />
+                <span>解锁上帝作弊面板</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      );
+    }
+
     return (
-      <div className="mx-auto flex min-h-[70vh] max-w-xl items-center px-4 py-12">
-        <div className="pixel-panel w-full rounded-2xl bg-white p-7 dark:bg-zinc-900">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-            <span>🚀</span>
-            <span>GitHub Pages 纯静态托管版</span>
+      <div data-px-theme="zhaosheng" className="mx-auto max-w-5xl px-3 py-6 sm:px-6">
+        <div className="px-hud-bar mb-5 w-full flex-wrap justify-between px-3.5 py-2.5">
+          <div className="flex items-center gap-2">
+            <Crown className="h-4 w-4 text-[#f7df99]" />
+            <span className="text-sm font-black">屋主后台 · 上帝作弊台</span>
           </div>
-          <h1 className="mt-3 text-xl font-black text-zinc-900 dark:text-zinc-50">
-            零服务器 · 通过 GitHub 自动发布笔记
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
-            当前站点运行在纯静态模式（无需后端服务器），所有笔记、KaTeX 公式、像素小镇与 25 款小游戏均已静态打包。
-          </p>
-          <div className="mt-4 space-y-2 rounded-xl border border-amber-300/60 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-950 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-100">
-            <div className="font-black">✍️ 如何发布新笔记？</div>
-            <div>1. 在本地仓库的 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">content/notes/</code> 目录新增或编辑 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">.md</code> 文件；</div>
-            <div>2. 或在本地运行 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">npm start</code> 使用后台编辑后，执行 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">npm run export:content</code> 同步；</div>
-            <div>3. 执行 <code className="rounded bg-black/10 px-1 py-0.5 font-mono">git push</code> 推送到 GitHub，GitHub Actions 会自动重新构建并上线！</div>
-          </div>
-          <div className="mt-5 flex flex-wrap gap-2.5">
-            <Link
-              to="/"
-              className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 transition hover:bg-amber-400"
-            >
-              🏡 返回像素小屋
+          <div className="flex items-center gap-2">
+            <Link to="/" className="px-btn px-btn-accent">
+              🏡 返回小屋
             </Link>
-            <Link
-              to="/notes"
-              className="rounded-xl border border-zinc-300 px-4 py-2 text-xs font-bold text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            >
-              📖 浏览全部笔记
-            </Link>
+            <button type="button" onClick={handleStaticLock} className="px-btn">
+              <LogOut className="h-3.5 w-3.5" />
+              <span>锁定</span>
+            </button>
           </div>
         </div>
+        <AdminCheatPanel onNotify={(m) => notify(m)} />
       </div>
     );
   }
@@ -360,11 +424,12 @@ export function AdminPage() {
   }
 
   const tabs: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: 'cheats', label: '👑 作弊面板', icon: Crown },
     { id: 'notes', label: `笔记 (${notes.length})`, icon: BookOpen },
     { id: 'resources', label: `书架资料 (${resources.length})`, icon: FolderDown },
     { id: 'games', label: `游戏机 (${games.length})`, icon: Gamepad2 },
     { id: 'categories', label: `分类 (${categories.length})`, icon: Tag },
-    { id: 'guestbook', label: `📮 访客留言板 (${guestbook.length})`, icon: Mail },
+    { id: 'guestbook', label: `访客留言 (${guestbook.length})`, icon: Mail },
     { id: 'settings', label: '小屋设置', icon: Settings },
   ];
 
@@ -432,6 +497,8 @@ export function AdminPage() {
 
       {/* Tab Content */}
       <div className="mt-6">
+        {tab === 'cheats' && <AdminCheatPanel onNotify={(m) => notify(m)} />}
+
         {tab === 'notes' && (
           <div className="pixel-panel overflow-hidden rounded-2xl bg-white dark:bg-zinc-900">
             {notes.length === 0 ? (

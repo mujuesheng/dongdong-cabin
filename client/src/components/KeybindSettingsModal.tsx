@@ -134,24 +134,18 @@ export function KeybindSettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+      data-px-theme="dungeon"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-3"
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-2 border-slate-500/80 bg-slate-950/95 text-slate-100 shadow-[0_0_40px_rgba(56,189,248,0.22)]">
+      <div className="px-modal max-h-[88vh] w-full max-w-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/50 bg-sky-500/15 text-sky-300">
-              <Keyboard className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-black tracking-wide text-white">
-                自定义地牢键位设置
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                支持绑定任意键盘按键以及鼠标左/中/右键与侧键（更改实时自动保存）
-              </p>
-            </div>
+        <div className="px-modal-head">
+          <div className="flex items-center gap-2">
+            <Keyboard className="h-4 w-4 text-[#fbbf24]" />
+            <h2 className="text-sm font-black tracking-wide sm:text-base">
+              键位设置
+            </h2>
           </div>
 
           <button
@@ -160,7 +154,7 @@ export function KeybindSettingsModal({
               soundEngine.playClick();
               onClose();
             }}
-            className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-300 transition hover:border-slate-500 hover:text-white"
+            className="px-close"
             aria-label="关闭键位设置"
           >
             <X className="h-4 w-4" />

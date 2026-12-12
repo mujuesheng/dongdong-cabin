@@ -257,52 +257,46 @@ export function RoomDecoratorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-2.5 backdrop-blur-xs sm:p-4"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="room-decorator-title"
     >
       <div
-        className="stardew-wood flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl"
+        className="px-modal max-h-[92vh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#c89454] bg-[#f7e1b5] px-4 py-3 sm:px-5 sm:py-3.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#593318] bg-[#fff5d6] text-xl shadow-[0_2px_0_0_#593318]">
-              🛋️
-            </div>
-            <div className="min-w-0">
-              <h2
-                id="room-decorator-title"
-                className="truncate text-base font-black text-[#3d2210] sm:text-lg"
-              >
-                小屋家具装修工坊
-              </h2>
-              <p className="truncate text-xs font-semibold text-[#754822]">
-                6 大主题色板一键换装，或点击随机混搭解锁撞色灵感小屋！
-              </p>
-            </div>
+        <div className="px-modal-head">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="text-lg">🛋️</span>
+            <h2
+              id="room-decorator-title"
+              className="truncate text-sm font-black sm:text-base"
+            >
+              小屋家具工坊
+            </h2>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={applyRandomMix}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#593318] bg-gradient-to-b from-[#ffe599] to-[#f7c552] px-3 py-1.5 text-xs font-black text-[#3d2210] shadow-[0_2px_0_0_#593318] transition-all hover:brightness-105 active:translate-y-0.5 active:shadow-none"
+              className="px-btn"
               title="跨主题智能搭配各部位家具"
             >
-              <Dices className="h-3.5 w-3.5 text-[#754822]" />
-              <span>🎲 随机混搭</span>
+              <Dices className="h-3.5 w-3.5" />
+              <span>随机混搭</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               aria-label="关闭装修工坊"
-              className="cursor-pointer rounded-lg border border-transparent p-1.5 text-[#593318] transition-colors hover:border-[#c89454] hover:bg-[#593318]/10"
+              className="px-close"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
