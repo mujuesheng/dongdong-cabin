@@ -481,6 +481,7 @@ export function WorldMapModal({
       currentZone === 'fortress_interior' ||
       currentZone === 'aurora' ||
       currentZone === 'snowstorm_manor' ||
+      currentZone === 'zoo_plaza' ||
       currentZone === 'midnight_zoo';
     const isSeasideZone =
       currentZone === 'seaside' ||
@@ -555,7 +556,7 @@ export function WorldMapModal({
   const playerInFortress = currentZone === 'fortress' || currentZone === 'fortress_interior';
   const playerInAurora = currentZone === 'aurora' || currentZone === 'snowstorm_manor';
   const playerInMaple = currentZone === 'maple_town' || currentZone === 'maple_parade';
-  const playerInZoo = currentZone === 'midnight_zoo';
+  const playerInZoo = currentZone === 'midnight_zoo' || currentZone === 'zoo_plaza';
   const playerInCoral = currentZone === 'coral_island' || currentZone === 'ghost_ship';
   const playerInDongdong =
     !playerInSeaside &&
@@ -3863,8 +3864,8 @@ export function WorldMapModal({
             )}
           </div>
 
-          {/* Tier 2: Crisp Quick-Teleport & 3-Story-Dungeon Shortcut Strip (Swipeable on narrow/short screens, clean wrap on desktop) */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-bold text-[#754822] md:flex-wrap md:overflow-visible md:pb-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:overflow-x-auto">
+          {/* Tier 2: Crisp Quick-Teleport & 3-Story-Dungeon Shortcut Strip (Fits all 11 pills cleanly even at 844×390) */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-bold text-[#754822] md:flex-wrap md:overflow-visible md:pb-0 [@media(max-height:480px)]:flex-nowrap [@media(max-height:480px)]:gap-1 [@media(max-height:480px)]:overflow-x-auto">
             {onOpenArcade && (
               <button
                 type="button"
@@ -3872,7 +3873,7 @@ export function WorldMapModal({
                   soundEngine.playDoorOpen();
                   onOpenArcade();
                 }}
-                className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 border-fuchsia-500/80 bg-[#231042] px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-fuchsia-100 shadow-xs transition hover:bg-fuchsia-900 sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px]"
+                className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 border-fuchsia-500/80 bg-[#231042] px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-fuchsia-100 shadow-xs transition hover:bg-fuchsia-900 sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px]"
               >
                 <span>🕹️</span>
                 <span>游艺厅</span>
@@ -3884,7 +3885,7 @@ export function WorldMapModal({
               onClick={() => handleGo('dorm')}
               onMouseEnter={() => setHoveredZone('dorm')}
               onMouseLeave={() => setHoveredZone(null)}
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 currentZone === 'dorm'
                   ? 'border-violet-300 bg-violet-700 text-white'
                   : 'border-violet-500/80 bg-[#1e153a] text-violet-100 hover:bg-violet-900'
@@ -3899,7 +3900,7 @@ export function WorldMapModal({
               onClick={() => handleGo('train')}
               onMouseEnter={() => setHoveredZone('train')}
               onMouseLeave={() => setHoveredZone(null)}
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 currentZone === 'train'
                   ? 'border-rose-300 bg-rose-700 text-white'
                   : 'border-rose-500/80 bg-[#2b101d] text-rose-100 hover:bg-rose-900'
@@ -3915,7 +3916,7 @@ export function WorldMapModal({
               onMouseEnter={() => setHoveredZone('seaside')}
               onMouseLeave={() => setHoveredZone(null)}
               title="乘森林车站普通列车（或已解锁的炫酷 404 星穹专列）直达潮汐灯塔海滨镇！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 currentZone === 'seaside'
                   ? 'border-cyan-300 bg-cyan-700 text-white'
                   : 'border-cyan-400/85 bg-[#0c2d48] text-cyan-100 hover:bg-cyan-900'
@@ -3924,13 +3925,13 @@ export function WorldMapModal({
               <span>🌊</span>
               <span>潮汐海滨镇</span>
               {railwayPurified && (
-                <span className="rounded bg-fuchsia-400/25 px-1 py-0.5 text-[9px] text-fuchsia-200">
+                <span className="rounded bg-fuchsia-400/25 px-1 py-0.5 text-[9px] text-fuchsia-200 [@media(max-height:480px)]:hidden">
                   ⚡404
                 </span>
               )}
             </button>
 
-            <span className="mx-0.5 h-4 w-px shrink-0 bg-[#b48142]/60" aria-hidden="true" />
+            <span className="mx-0.5 h-4 w-px shrink-0 bg-[#b48142]/60 [@media(max-height:480px)]:hidden" aria-hidden="true" />
 
             {/* All 3 Interactive Story Theater Landmarks */}
             <button
@@ -3939,7 +3940,7 @@ export function WorldMapModal({
               onMouseEnter={() => setHoveredZone('school')}
               onMouseLeave={() => setHoveredZone(null)}
               title="前往绒谷第一学园，游玩《重启高三 · 绒毛状元反杀录》剧情演绎副本！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 currentZone === 'school'
                   ? 'border-sky-300 bg-sky-700 text-white'
                   : 'border-sky-400/85 bg-[#0f2547] text-sky-100 hover:bg-sky-900'
@@ -3956,7 +3957,7 @@ export function WorldMapModal({
               onMouseEnter={() => setHoveredZone('zhaosheng')}
               onMouseLeave={() => setHoveredZone(null)}
               title="前往昭盛绒光集团大楼，游玩《真假千金 · 昭盛股权大翻盘》剧情演绎副本！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 currentZone === 'zhaosheng'
                   ? 'border-amber-300 bg-amber-700 text-white'
                   : 'border-amber-400/85 bg-[#261645] text-amber-100 hover:bg-[#382166]'
@@ -3973,7 +3974,7 @@ export function WorldMapModal({
               onMouseEnter={() => setHoveredZone('fortress')}
               onMouseLeave={() => setHoveredZone(null)}
               title="前往雾岭三层老宅堡垒，游玩《末世重生 · 雾岭安全屋》剧情演绎副本！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 currentZone === 'fortress'
                   ? 'border-emerald-300 bg-emerald-700 text-white'
                   : 'border-emerald-400/85 bg-[#0d2b2a] text-emerald-100 hover:bg-emerald-900'
@@ -3990,7 +3991,7 @@ export function WorldMapModal({
               onMouseEnter={() => setHoveredZone('aurora')}
               onMouseLeave={() => setHoveredZone(null)}
               title="前往极光雪松镇，喝热可可、赏极光并探索《暴风雪山庄》推理副本！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 playerInAurora
                   ? 'border-sky-200 bg-sky-600 text-white'
                   : 'border-sky-400/85 bg-[#0c2340] text-sky-100 hover:bg-sky-900'
@@ -4007,7 +4008,7 @@ export function WorldMapModal({
               onMouseEnter={() => setHoveredZone('maple_town')}
               onMouseLeave={() => setHoveredZone(null)}
               title="前往赤枫古镇，赏红枫拱桥天灯并探索《赤枫百鬼夜行》红灯笼守则副本！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 playerInMaple
                   ? 'border-orange-200 bg-orange-600 text-white'
                   : 'border-orange-400/85 bg-[#3b150c] text-orange-100 hover:bg-orange-900'
@@ -4020,11 +4021,11 @@ export function WorldMapModal({
 
             <button
               type="button"
-              onClick={() => handleGo('midnight_zoo')}
-              onMouseEnter={() => setHoveredZone('midnight_zoo')}
+              onClick={() => handleGo('zoo_plaza')}
+              onMouseEnter={() => setHoveredZone('zoo_plaza')}
               onMouseLeave={() => setHoveredZone(null)}
-              title="步入《404 午夜动物园 · 守则怪谈漫游》，辨析真假园区守则与鲸鱼水族馆之谜！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              title="前往 404 午夜动物园宏伟外景广场，跨过铁艺狮首拱门步入守则怪谈漫游！"
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 playerInZoo
                   ? 'border-indigo-200 bg-indigo-600 text-white'
                   : 'border-indigo-400/85 bg-[#151438] text-indigo-100 hover:bg-indigo-900'
@@ -4041,7 +4042,7 @@ export function WorldMapModal({
               onMouseEnter={() => setHoveredZone('coral_island')}
               onMouseLeave={() => setHoveredZone(null)}
               title="登岛珊瑚珍珠岛，喝冰椰汁、赏荧光夜潮并登上《星潮幽灵船》！"
-              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[11px] ${
+              className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black whitespace-nowrap shadow-xs transition sm:min-h-0 sm:text-xs [@media(max-height:480px)]:min-h-0 [@media(max-height:480px)]:gap-0.5 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px] ${
                 playerInCoral
                   ? 'border-teal-200 bg-teal-600 text-white'
                   : 'border-teal-400/85 bg-[#082f3a] text-teal-100 hover:bg-teal-900'

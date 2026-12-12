@@ -61,6 +61,10 @@ import {
 import { discoverTreasureClue } from '../lib/townTreasureHunt';
 import { renderOutdoorScene } from '../lib/terrariaScenes';
 import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from '../lib/pixelcoreLighting2D';
+import {
   computeWalkPath,
   findNearestWalkable,
   isPositionWalkable,
@@ -157,6 +161,164 @@ const ZONE_SHORT_NAMES: Record<OutdoorZone, string> = {
   hotspring: '樱花温泉',
   market: '福瑞夜市',
 };
+
+function buildOutdoorPixelcoreLighting(
+  zone: OutdoorZone,
+  skyMode: SkyMode,
+  trainDocked: boolean
+): PixelcoreLightingPreset {
+  const isDay = skyMode === 'day';
+  const isSunset = skyMode === 'sunset';
+  const poolScale = isDay ? 0.22 : isSunset ? 0.72 : 1.0;
+
+  const shafts: NonNullable<PixelcoreLightingPreset['shafts']> = isDay
+    ? [
+        {
+          x: 454,
+          y: 12,
+          width: 78,
+          slantX: -124,
+          height: 238,
+          rgb: '255, 238, 174',
+          alpha: 0.085,
+          floorLanding: false,
+          motes: 5,
+          seed: 101,
+        },
+        {
+          x: 248,
+          y: 18,
+          width: 64,
+          slantX: -102,
+          height: 214,
+          rgb: '255, 240, 184',
+          alpha: 0.065,
+          floorLanding: false,
+          motes: 4,
+          seed: 102,
+        },
+      ]
+    : isSunset
+      ? [
+          {
+            x: 458,
+            y: 34,
+            width: 86,
+            slantX: -146,
+            height: 224,
+            rgb: '255, 182, 108',
+            alpha: 0.11,
+            floorLanding: false,
+            motes: 6,
+            seed: 103,
+          },
+        ]
+      : [
+          {
+            x: 486,
+            y: 22,
+            width: 72,
+            slantX: -116,
+            height: 234,
+            rgb: '148, 206, 255',
+            alpha: 0.11,
+            floorLanding: false,
+            motes: 6,
+            seed: 104,
+          },
+        ];
+
+  const pools: NonNullable<PixelcoreLightingPreset['pools']> = [];
+  const speculars: NonNullable<PixelcoreLightingPreset['speculars']> = [];
+
+  if (zone === 'yard') {
+    pools.push(
+      { x: 266, y: 176, radius: 52, rgb: '255, 198, 102', intensity: 0.28 * poolScale, aspect: 0.8, flicker: 0.04, seed: 201 },
+      { x: 372, y: 176, radius: 52, rgb: '255, 198, 102', intensity: 0.28 * poolScale, aspect: 0.8, flicker: 0.04, seed: 202 },
+      { x: 320, y: 214, radius: 58, rgb: '255, 186, 94', intensity: 0.24 * poolScale, aspect: 0.72, flicker: 0.05, seed: 203 },
+      { x: 320, y: 248, radius: 74, rgb: '255, 194, 106', intensity: 0.18 * poolScale, aspect: 0.34, seed: 204 },
+      { x: 526, y: 238, radius: 46, rgb: '255, 204, 118', intensity: 0.2 * poolScale, aspect: 0.74, flicker: 0.03, seed: 205 }
+    );
+  } else if (zone === 'farm') {
+    pools.push(
+      { x: 112, y: 198, radius: 62, rgb: '255, 188, 96', intensity: 0.28 * poolScale, aspect: 0.78, flicker: 0.05, seed: 211 },
+      { x: 510, y: 188, radius: 64, rgb: '255, 196, 106', intensity: 0.28 * poolScale, aspect: 0.8, flicker: 0.04, seed: 212 },
+      { x: 510, y: 244, radius: 68, rgb: '255, 190, 102', intensity: 0.17 * poolScale, aspect: 0.34, seed: 213 },
+      { x: 128, y: 256, radius: 48, rgb: '255, 206, 120', intensity: 0.18 * poolScale, aspect: 0.42, seed: 214 }
+    );
+  } else if (zone === 'pond') {
+    pools.push(
+      { x: 414, y: 232, radius: 56, rgb: '255, 196, 104', intensity: 0.27 * poolScale, aspect: 0.76, flicker: 0.06, seed: 221 },
+      { x: 470, y: 214, radius: 50, rgb: '255, 190, 96', intensity: 0.24 * poolScale, aspect: 0.78, flicker: 0.05, seed: 222 }
+    );
+    const waterRgb = isDay ? '220, 248, 255' : isSunset ? '255, 192, 134' : '146, 214, 255';
+    speculars.push(
+      { x: 184, y: 232, width: 96, height: 18, rgb: waterRgb, alpha: isDay ? 0.18 : 0.22, seed: 223 },
+      { x: 298, y: 248, width: 112, height: 22, rgb: waterRgb, alpha: isDay ? 0.18 : 0.24, seed: 224 },
+      { x: 386, y: 266, width: 72, height: 14, rgb: isDay ? '255, 244, 196' : '255, 202, 118', alpha: isDay ? 0.14 : 0.22, seed: 225 }
+    );
+  } else if (zone === 'station') {
+    pools.push(
+      { x: 232, y: 194, radius: 60, rgb: '255, 196, 100', intensity: 0.3 * poolScale, aspect: 0.78, flicker: 0.04, seed: 231 },
+      { x: 188, y: 236, radius: 52, rgb: '255, 202, 112', intensity: 0.22 * poolScale, aspect: 0.44, seed: 232 },
+      { x: 318, y: 204, radius: 50, rgb: '255, 212, 118', intensity: 0.24 * poolScale, aspect: 0.76, flicker: 0.03, seed: 233 },
+      { x: 417, y: 212, radius: 46, rgb: '108, 232, 255', intensity: 0.24 * poolScale, aspect: 0.82, seed: 234 }
+    );
+    if (trainDocked) {
+      pools.push({
+        x: 528,
+        y: 204,
+        radius: 76,
+        rgb: '255, 214, 124',
+        intensity: 0.26 * poolScale,
+        aspect: 0.62,
+        flicker: 0.04,
+        seed: 235,
+      });
+    }
+  } else if (zone === 'hotspring') {
+    pools.push(
+      { x: 116, y: 216, radius: 54, rgb: '255, 186, 92', intensity: 0.28 * poolScale, aspect: 0.78, flicker: 0.07, seed: 241 },
+      { x: 332, y: 216, radius: 54, rgb: '255, 186, 92', intensity: 0.28 * poolScale, aspect: 0.78, flicker: 0.07, seed: 242 },
+      { x: 546, y: 266, radius: 66, rgb: '255, 152, 68', intensity: 0.34 * poolScale, aspect: 0.62, flicker: 0.11, seed: 243 },
+      { x: 468, y: 192, radius: 46, rgb: '176, 224, 255', intensity: 0.2 * poolScale, aspect: 0.78, seed: 244 }
+    );
+    const springRgb = isDay ? '220, 248, 255' : isSunset ? '255, 198, 154' : '168, 228, 255';
+    speculars.push(
+      { x: 220, y: 234, width: 136, height: 22, rgb: springRgb, alpha: isDay ? 0.16 : 0.22, seed: 245 },
+      { x: 224, y: 256, width: 98, height: 14, rgb: '255, 206, 134', alpha: isDay ? 0.1 : 0.2, seed: 246 }
+    );
+  } else if (zone === 'market') {
+    pools.push(
+      { x: 130, y: 184, radius: 74, rgb: '255, 186, 90', intensity: 0.32 * poolScale, aspect: 0.76, flicker: 0.05, seed: 251 },
+      { x: 314, y: 176, radius: 68, rgb: '255, 204, 114', intensity: 0.3 * poolScale, aspect: 0.78, flicker: 0.04, seed: 252 },
+      { x: 456, y: 182, radius: 58, rgb: '92, 228, 255', intensity: 0.26 * poolScale, aspect: 0.8, flicker: 0.04, seed: 253 },
+      { x: 544, y: 182, radius: 58, rgb: '232, 118, 255', intensity: 0.26 * poolScale, aspect: 0.8, flicker: 0.05, seed: 254 },
+      { x: 378, y: 282, radius: 62, rgb: '132, 224, 255', intensity: 0.22 * poolScale, aspect: 0.44, seed: 255 }
+    );
+    speculars.push({
+      x: 378,
+      y: 286,
+      width: 54,
+      height: 12,
+      rgb: isDay ? '224, 248, 255' : '152, 232, 255',
+      alpha: isDay ? 0.16 : 0.24,
+      seed: 256,
+    });
+  }
+
+  return {
+    ambientRgb: isSunset ? '44, 18, 50' : '12, 16, 44',
+    ambientAlpha: isDay ? 0 : isSunset ? 0.08 : 0.15,
+    edgeVignetteAlpha: isDay ? 0 : isSunset ? 0.09 : 0.14,
+    gradeRgb: isSunset ? '255, 168, 96' : undefined,
+    gradeAlpha: isSunset ? 0.035 : 0,
+    shafts,
+    pools,
+    speculars,
+    framing: 'none',
+  };
+}
 
 export function PixelOutdoorWorld({
   zone,
@@ -852,6 +1014,15 @@ export function PixelOutdoorWorld({
         for (const ent of entities) {
           ent.draw();
         }
+
+        // Pixelcore 2D time-of-day lighting, sun/moon shafts, practical lantern/window pools & water speculars (640x360 world pass, before floating bubbles/popups)
+        applyPixelcoreSceneLighting(
+          ctx,
+          640,
+          360,
+          tSec,
+          buildOutdoorPixelcoreLighting(s.zone, s.skyMode, s.trainDocked)
+        );
 
         // Physical interaction VFX (flying wishing coins, surging fountain jets, skipping stones,
         // acoustic bell rings, sakura petal showers, hearts, embers, floating pixel feedback pills!)

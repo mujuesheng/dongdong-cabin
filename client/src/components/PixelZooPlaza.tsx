@@ -5,6 +5,10 @@ import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import { drawCachedFoliageCanopy, type FoliagePalette } from '../lib/pixelFoliageEngine';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 
 const ZOO_OAK_PALETTE: FoliagePalette = {
@@ -305,6 +309,152 @@ function drawMonumentalZooPlaza(
     timeMs
   );
   drawWorldCharacter(ctx, playerX, walkY, character, playerFacing, walking, timeMs);
+
+  // 10. Pixelcore 2D Lighting, Volumetric Shafts, Specular Wet-Stone Bounce & Gothic Iron Framing
+  const zooLighting: PixelcoreLightingPreset = isNight
+    ? {
+        ambientRgb: '10, 14, 34',
+        ambientAlpha: 0.14,
+        edgeVignetteAlpha: 0.18,
+        edgeVignetteRgb: '8, 10, 24',
+        crevices: [
+          { y: 244, x0: 0, x1: W, thickness: 4, alpha: 0.42 },
+          { y: 206, x0: 0, x1: 162, thickness: 2, alpha: 0.28 },
+          { y: 206, x0: 478, x1: W, thickness: 2, alpha: 0.28 },
+        ],
+        shafts: [
+          {
+            x: 386,
+            y: 0,
+            width: 72,
+            slantX: -116,
+            height: 304,
+            rgb: '176, 218, 255',
+            alpha: 0.11,
+            floorLanding: true,
+            motes: 8,
+            seed: 404.1,
+          },
+          {
+            x: 242,
+            y: 112,
+            width: 96,
+            slantX: 28,
+            height: 162,
+            rgb: '56, 232, 255',
+            alpha: gateHover ? 0.11 : 0.065,
+            floorLanding: true,
+            motes: 5,
+            seed: 404.2,
+          },
+        ],
+        pools: [
+          // Warm golden-amber brass lantern pools flanking iron archway & ticket booth
+          { x: 128, y: 195, radius: 54, rgb: '255, 194, 88', intensity: 0.28, aspect: 0.85, flicker: 0.06, seed: 11 },
+          { x: 128, y: 254, radius: 66, rgb: '255, 186, 82', intensity: 0.22, aspect: 0.34, flicker: 0.06, seed: 12 },
+          { x: 512, y: 195, radius: 54, rgb: '255, 194, 88', intensity: 0.28, aspect: 0.85, flicker: 0.06, seed: 21 },
+          { x: 512, y: 254, radius: 66, rgb: '255, 186, 82', intensity: 0.22, aspect: 0.34, flicker: 0.06, seed: 22 },
+          { x: 187, y: 57, radius: 34, rgb: '255, 204, 102', intensity: 0.24, aspect: 0.9, flicker: 0.05, seed: 31 },
+          { x: 453, y: 57, radius: 34, rgb: '255, 204, 102', intensity: 0.24, aspect: 0.9, flicker: 0.05, seed: 32 },
+          { x: 97, y: 202, radius: 52, rgb: '255, 198, 96', intensity: 0.24, aspect: 0.72, flicker: 0.04, seed: 41 },
+          { x: 97, y: 256, radius: 56, rgb: '255, 188, 86', intensity: 0.16, aspect: 0.32, flicker: 0.04, seed: 42 },
+          // Bioluminescent cyan dome glow over the Whale Conservatory
+          { x: 524, y: 154, radius: 108, rgb: '56, 232, 255', intensity: 0.24, aspect: 0.78, flicker: 0.04, seed: 51 },
+          { x: 320, y: 90, radius: 84, rgb: '56, 232, 255', intensity: 0.14, aspect: 0.42, flicker: 0.05, seed: 52 },
+        ],
+        speculars: [
+          { x: 320, y: 266, width: 76, height: 22, rgb: '176, 218, 255', alpha: 0.16, seed: 61 },
+          { x: 318, y: 304, width: 62, height: 18, rgb: '56, 232, 255', alpha: 0.12, seed: 62 },
+          { x: 128, y: 264, width: 52, height: 14, rgb: '255, 204, 112', alpha: 0.14, seed: 63 },
+          { x: 512, y: 264, width: 52, height: 14, rgb: '255, 204, 112', alpha: 0.14, seed: 64 },
+        ],
+        framing: 'gothic_iron',
+        framingColor: '#090b16',
+      }
+    : isSunset
+      ? {
+          ambientRgb: '34, 16, 44',
+          ambientAlpha: 0.10,
+          edgeVignetteAlpha: 0.14,
+          edgeVignetteRgb: '20, 10, 28',
+          crevices: [
+            { y: 244, x0: 0, x1: W, thickness: 3, alpha: 0.34 },
+            { y: 206, x0: 0, x1: 162, thickness: 2, alpha: 0.22 },
+            { y: 206, x0: 478, x1: W, thickness: 2, alpha: 0.22 },
+          ],
+          shafts: [
+            {
+              x: 112,
+              y: 0,
+              width: 78,
+              slantX: 114,
+              height: 306,
+              rgb: '255, 186, 108',
+              alpha: 0.11,
+              floorLanding: true,
+              motes: 7,
+              seed: 405.1,
+            },
+            {
+              x: 344,
+              y: 0,
+              width: 68,
+              slantX: 102,
+              height: 298,
+              rgb: '255, 198, 124',
+              alpha: 0.095,
+              floorLanding: true,
+              motes: 6,
+              seed: 405.2,
+            },
+          ],
+          pools: [
+            { x: 128, y: 195, radius: 44, rgb: '255, 192, 92', intensity: 0.22, aspect: 0.85, flicker: 0.05, seed: 11 },
+            { x: 512, y: 195, radius: 44, rgb: '255, 192, 92', intensity: 0.22, aspect: 0.85, flicker: 0.05, seed: 21 },
+            { x: 187, y: 57, radius: 28, rgb: '255, 204, 108', intensity: 0.20, aspect: 0.9, flicker: 0.04, seed: 31 },
+            { x: 453, y: 57, radius: 28, rgb: '255, 204, 108', intensity: 0.20, aspect: 0.9, flicker: 0.04, seed: 32 },
+            { x: 97, y: 202, radius: 44, rgb: '255, 196, 98', intensity: 0.18, aspect: 0.72, seed: 41 },
+            { x: 524, y: 154, radius: 96, rgb: '56, 232, 255', intensity: 0.14, aspect: 0.78, seed: 51 },
+          ],
+          speculars: [
+            { x: 320, y: 274, width: 72, height: 18, rgb: '255, 198, 128', alpha: 0.14, seed: 71 },
+            { x: 132, y: 268, width: 46, height: 12, rgb: '255, 206, 124', alpha: 0.11, seed: 72 },
+          ],
+          framing: 'gothic_iron',
+          framingColor: '#120a1c',
+        }
+      : {
+          ambientAlpha: 0.0,
+          edgeVignetteAlpha: 0.06,
+          edgeVignetteRgb: '12, 16, 30',
+          crevices: [{ y: 244, x0: 0, x1: W, thickness: 3, alpha: 0.26 }],
+          shafts: [
+            {
+              x: 198,
+              y: 0,
+              width: 82,
+              slantX: 98,
+              height: 304,
+              rgb: '255, 244, 204',
+              alpha: 0.08,
+              floorLanding: true,
+              motes: 6,
+              seed: 406.1,
+            },
+          ],
+          pools: [
+            // Subtle cyan Whale Conservatory glass shimmer in bright daylight
+            { x: 524, y: 152, radius: 92, rgb: '56, 232, 255', intensity: 0.12, aspect: 0.78, seed: 51 },
+            { x: 320, y: 236, radius: 52, rgb: '125, 211, 252', intensity: gateHover ? 0.15 : 0.08, aspect: 0.34, seed: 52 },
+          ],
+          speculars: [
+            { x: 320, y: 278, width: 64, height: 14, rgb: '224, 242, 254', alpha: 0.10, seed: 81 },
+          ],
+          framing: 'gothic_iron',
+          framingColor: '#0c1020',
+        };
+
+  applyPixelcoreSceneLighting(ctx, W, H, t, zooLighting);
 }
 
 export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({

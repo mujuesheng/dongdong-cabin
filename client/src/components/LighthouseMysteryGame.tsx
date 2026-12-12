@@ -2424,32 +2424,32 @@ export function LighthouseMysteryGame({
       <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#06101f] via-[#0b1f36] to-[#06101d] p-2 text-slate-100">
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-amber-400/45 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5">
+        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-amber-400/45 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5 [@media(max-height:460px)]:p-2.5">
           {/* Header with Prominent Top-Left 返回灯塔大厅 Button */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 [@media(max-height:460px)]:pb-1.5">
+            <div className="flex flex-wrap items-center gap-2.5 [@media(max-height:460px)]:gap-2">
               <button
                 type="button"
                 onClick={handleExitLighthouse}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-400/80 bg-amber-950/90 px-3 py-1.5 text-xs font-black text-amber-100 shadow-md transition hover:bg-amber-900"
+                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-400/80 bg-amber-950/90 px-3 py-1.5 text-xs font-black text-amber-100 shadow-md transition hover:bg-amber-900 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[11px]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回灯塔大厅</span>
               </button>
               <div className="flex items-center gap-2">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-sky-950 text-xl">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-sky-950 text-xl [@media(max-height:460px)]:h-8 [@media(max-height:460px)]:w-8 [@media(max-height:460px)]:text-base">
                   🗼
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <h1 className="text-base font-black tracking-wide text-amber-200 sm:text-xl">
+                    <h1 className="text-base font-black tracking-wide text-amber-200 sm:text-xl [@media(max-height:460px)]:text-sm">
                       《{LIGHTHOUSE_LOBBY_META.title}》
                     </h1>
                     <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 border border-amber-400/40">
                       五幕悬案剧场
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-400 [@media(max-height:460px)]:hidden">
                     {LIGHTHOUSE_LOBBY_META.subtitle}
                   </p>
                 </div>
@@ -2458,20 +2458,20 @@ export function LighthouseMysteryGame({
           </div>
 
           {/* Spoiler-Free 1998 Suspense Hook */}
-          <div className="mt-3 rounded-xl border border-amber-400/35 bg-gradient-to-r from-sky-950/80 via-slate-900/92 to-amber-950/65 p-3 text-xs leading-relaxed text-sky-50">
-            <p>{LIGHTHOUSE_LOBBY_META.premise}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-3 rounded-xl border border-amber-400/35 bg-gradient-to-r from-sky-950/80 via-slate-900/92 to-amber-950/65 p-3 text-xs leading-relaxed text-sky-50 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:p-2 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
+            <p className="[@media(max-height:460px)]:line-clamp-2">{LIGHTHOUSE_LOBBY_META.premise}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
               {LIGHTHOUSE_LOBBY_META.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200"
+                  className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200 [@media(max-height:460px)]:px-1.5 [@media(max-height:460px)]:py-0 [@media(max-height:460px)]:text-[9.5px]"
                 >
                   ✨ {tag}
                 </span>
               ))}
             </div>
             {save.cleared && (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/50 bg-amber-950/55 px-2.5 py-1.5 text-[11px] text-amber-200">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/50 bg-amber-950/55 px-2.5 py-1.5 text-[11px] text-amber-200 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:py-1 [@media(max-height:460px)]:text-[10px]">
                 <span>
                   🌟 已通关《雾海灯塔 · 守夜人回声》· 勋章【{LIGHTHOUSE_ENDING_META.badge}】已点亮！
                 </span>
@@ -2483,26 +2483,26 @@ export function LighthouseMysteryGame({
           </div>
 
           {/* Spoiler-Free Cast Preview */}
-          <div className="mt-3">
-            <div className="mb-1.5 text-[11px] font-bold text-slate-400">
+          <div className="mt-3 [@media(max-height:460px)]:mt-1.5">
+            <div className="mb-1.5 text-[11px] font-bold text-slate-400 [@media(max-height:460px)]:mb-1 [@media(max-height:460px)]:text-[10px]">
               🐾 1998 悬案人物
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 [@media(max-height:460px)]:grid-cols-3 [@media(max-height:460px)]:gap-1.5">
               {LIGHTHOUSE_LOBBY_META.castPreview.map((c) => (
                 <div
                   key={c.id}
-                  className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5 text-xs"
+                  className="rounded-xl border border-slate-800 bg-slate-900/80 p-2.5 text-xs [@media(max-height:460px)]:p-1.5 [@media(max-height:460px)]:text-[10.5px]"
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-black text-amber-200">{c.name}</span>
-                    <span className="rounded bg-sky-950/90 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                    <span className="rounded bg-sky-950/90 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 [@media(max-height:460px)]:px-1 [@media(max-height:460px)]:text-[9px]">
                       {c.speciesLabel}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[10px] font-semibold text-cyan-300/90">
+                  <div className="mt-0.5 text-[10px] font-semibold text-cyan-300/90 [@media(max-height:460px)]:text-[9px]">
                     {c.floorLabel}
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-300 [@media(max-height:460px)]:mt-0.5 [@media(max-height:460px)]:line-clamp-2 [@media(max-height:460px)]:text-[10px] [@media(max-height:460px)]:leading-tight">
                     {c.bio}
                   </p>
                 </div>
@@ -2511,16 +2511,16 @@ export function LighthouseMysteryGame({
           </div>
 
           {/* 5-Act Chapter Overview (Spoiler-Free) */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:grid-cols-5 [@media(max-height:460px)]:gap-1">
             {LIGHTHOUSE_CHAPTERS.map((ch) => (
               <div
                 key={ch.act}
-                className="rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-center"
+                className="rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-center [@media(max-height:460px)]:px-1 [@media(max-height:460px)]:py-0.5"
               >
-                <div className="text-[10px] font-black text-amber-300">
+                <div className="text-[10px] font-black text-amber-300 [@media(max-height:460px)]:text-[9px]">
                   {ch.badge}
                 </div>
-                <div className="truncate text-[11px] font-bold text-sky-100">
+                <div className="truncate text-[11px] font-bold text-sky-100 [@media(max-height:460px)]:text-[9.5px]">
                   {ch.title}
                 </div>
               </div>
@@ -2528,11 +2528,11 @@ export function LighthouseMysteryGame({
           </div>
 
           {/* Action Buttons */}
-          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:460px)]:mt-2 [@media(max-height:460px)]:grid-cols-2 [@media(max-height:460px)]:gap-1.5">
             <button
               type="button"
               onClick={() => startExploration(save.cleared)}
-              className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-300/85 bg-gradient-to-r from-amber-400 to-yellow-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
+              className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-300/85 bg-gradient-to-r from-amber-400 to-yellow-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-xs"
             >
               <Compass className="h-4 w-4" />
               <span>
@@ -2547,7 +2547,7 @@ export function LighthouseMysteryGame({
             <button
               type="button"
               onClick={() => setShowNotebook(true)}
-              className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/50 bg-slate-900/90 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-slate-800"
+              className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/50 bg-slate-900/90 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-slate-800 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-[11px]"
             >
               <BookOpen className="h-4 w-4" />
               <span>

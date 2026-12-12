@@ -35,6 +35,13 @@ import {
   renderHorrorAtmosphereOverlay,
   renderHorrorSceneDetails,
 } from './horrorTheaterEngine';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+  type PixelcoreLightPool,
+  type PixelcoreSpecularStreak,
+  type PixelcoreVolumetricShaft,
+} from './pixelcoreLighting2D';
 
 export const SHIP_W = 640;
 export const SHIP_H = 360;
@@ -3515,6 +3522,250 @@ function drawShipAtmosphere(ctx: CanvasRenderingContext2D, state: GhostShipRende
   endHiRes(ctx);
 }
 
+function buildGhostShipPixelcorePreset(state: GhostShipRenderState): PixelcoreLightingPreset {
+  const t = state.time;
+  const dawn = clamp01(state.dawnProgress);
+  const nightScale = 1 - dawn * 0.85;
+  const mistRgb = dawn > 0.38 ? '255, 224, 148' : '146, 214, 255';
+  const oilRgb = '255, 192, 102';
+  const wallDeckCrevice = { y: 258, thickness: 3, alpha: 0.36, rgb: '13, 11, 24' };
+
+  switch (state.deckId) {
+    case 'quarterdeck': {
+      const sailGold = clamp01(state.sailGoldenUnfurl ?? 0);
+      const swayL = Math.sin(t * 1.7) * 2.5;
+      const swayR = Math.sin(t * 1.9 + 1.1) * 2.5;
+      const pools: PixelcoreLightPool[] = [
+        // Port cyan stanchion lantern & starboard swaying warm oil lantern
+        { x: 96 + swayL, y: 165, radius: 66, rgb: '118, 224, 255', intensity: 0.2, aspect: 0.82, flicker: 0.08, seed: 1.1 },
+        { x: 478 + swayR, y: 165, radius: 74, rgb: oilRgb, intensity: 0.24, aspect: 0.82, flicker: 0.09, seed: 1.7 },
+        // Warm leaded stern cabin window glowing amber
+        { x: 548, y: 166, radius: 68, rgb: oilRgb, intensity: 0.21, aspect: 0.78, flicker: 0.07, seed: 2.3 },
+        // Helm binnacle & wheel aura (shifts cyan -> golden starlight on unfurl)
+        {
+          x: 286,
+          y: 192,
+          radius: 76 + sailGold * 16,
+          rgb: sailGold > 0.45 ? '255, 212, 108' : '108, 222, 255',
+          intensity: 0.18 + sailGold * 0.08,
+          aspect: 0.78,
+          flicker: 0.06,
+          seed: 2.9,
+        },
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 104, y: 34, width: 68, slantX: 54, height: 246, rgb: mistRgb, alpha: 0.11, floorLanding: true, motes: 7, seed: 1.3 },
+        { x: 298, y: 34, width: 72, slantX: 48, height: 246, rgb: mistRgb, alpha: 0.1, floorLanding: true, motes: 6, seed: 2.1 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 136, y: 276, width: 70, height: 14, rgb: mistRgb, alpha: 0.18, seed: 1.2 },
+        { x: 334, y: 280, width: 74, height: 14, rgb: mistRgb, alpha: 0.17, seed: 1.9 },
+        { x: 478, y: 278, width: 66, height: 14, rgb: oilRgb, alpha: 0.18, seed: 2.4 },
+        { x: 556, y: 282, width: 54, height: 12, rgb: oilRgb, alpha: 0.16, seed: 2.8 },
+      ];
+      return {
+        ambientRgb: '10, 18, 38',
+        ambientAlpha: 0.13 * nightScale,
+        edgeVignetteAlpha: 0.11,
+        pools,
+        shafts,
+        crevices: [wallDeckCrevice],
+        speculars,
+        framing: 'ship_rigging',
+        framingColor: '#0c0d1b',
+      };
+    }
+
+    case 'captain_cabin': {
+      const swayAmp = state.stageCue === 'lantern_sway' ? 12 : 6;
+      const swayX = Math.sin(t * 2.1) * swayAmp;
+      const pools: PixelcoreLightPool[] = [
+        // Center swaying brass gimbaled oil lamp + warm floor wash
+        { x: 320 + swayX, y: 102, radius: 106, rgb: oilRgb, intensity: 0.25, aspect: 0.72, flicker: 0.1, seed: 3.1 },
+        { x: 320 + swayX * 1.4, y: 272, radius: 104, rgb: oilRgb, intensity: 0.14, aspect: 0.28, flicker: 0.08, seed: 3.4 },
+        // Flanking cabin wall gimbal oil lamps
+        { x: 145 + swayX * 0.45, y: 114, radius: 66, rgb: oilRgb, intensity: 0.21, aspect: 0.84, flicker: 0.09, seed: 3.8 },
+        { x: 488 + swayX * 0.45, y: 114, radius: 66, rgb: oilRgb, intensity: 0.21, aspect: 0.84, flicker: 0.09, seed: 4.2 },
+        // Coral message bottle subtle cyan glint
+        { x: 345, y: 205, radius: 46, rgb: '92, 222, 255', intensity: 0.16, aspect: 0.78, flicker: 0.06, seed: 4.6 },
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 214, y: 56, width: 68, slantX: -30, height: 224, rgb: mistRgb, alpha: 0.11, floorLanding: true, motes: 6, seed: 3.2 },
+        { x: 364, y: 56, width: 68, slantX: -24, height: 224, rgb: mistRgb, alpha: 0.11, floorLanding: true, motes: 6, seed: 3.9 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 104, y: 278, width: 58, height: 12, rgb: oilRgb, alpha: 0.16, seed: 3.3 },
+        { x: 222, y: 276, width: 64, height: 12, rgb: mistRgb, alpha: 0.16, seed: 3.7 },
+        { x: 530, y: 278, width: 60, height: 12, rgb: oilRgb, alpha: 0.16, seed: 4.3 },
+      ];
+      return {
+        ambientRgb: '14, 15, 34',
+        ambientAlpha: 0.13 * nightScale,
+        edgeVignetteAlpha: 0.12,
+        pools,
+        shafts,
+        crevices: [
+          wallDeckCrevice,
+          { y: 38, thickness: 2, alpha: 0.24, rgb: '13, 11, 24' },
+        ],
+        speculars,
+        framing: 'ship_rigging',
+        framingColor: '#0c0d1b',
+      };
+    }
+
+    case 'chart_room': {
+      const astroSolved = Boolean(state.astrolabeAligned);
+      const sway = Math.sin(t * 1.8) * 2;
+      const pools: PixelcoreLightPool[] = [
+        // Central brass armillary astrolabe
+        {
+          x: 288,
+          y: 123,
+          radius: astroSolved ? 108 : 92,
+          rgb: astroSolved ? '255, 206, 98' : '110, 218, 255',
+          intensity: astroSolved ? 0.25 : 0.2,
+          aspect: 0.78,
+          flicker: 0.06,
+          seed: 5.1,
+        },
+        // Flanking ship lanterns
+        { x: 163 + sway, y: 158, radius: 62, rgb: '116, 226, 255', intensity: 0.19, aspect: 0.84, flicker: 0.08, seed: 5.5 },
+        { x: 415 - sway, y: 158, radius: 62, rgb: '116, 226, 255', intensity: 0.19, aspect: 0.84, flicker: 0.08, seed: 5.9 },
+        // Specimen cabinet brass-capped lantern jars
+        { x: 103, y: 150, radius: 48, rgb: oilRgb, intensity: 0.15, aspect: 0.84, flicker: 0.08, seed: 6.3 },
+        { x: 532, y: 150, radius: 48, rgb: oilRgb, intensity: 0.15, aspect: 0.84, flicker: 0.08, seed: 6.7 },
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        {
+          x: 226,
+          y: 38,
+          width: 68,
+          slantX: 28,
+          height: 242,
+          rgb: astroSolved ? '255, 218, 128' : mistRgb,
+          alpha: 0.11,
+          floorLanding: true,
+          motes: 7,
+          seed: 5.2,
+        },
+        { x: 356, y: 38, width: 60, slantX: -24, height: 242, rgb: mistRgb, alpha: 0.1, floorLanding: true, motes: 6, seed: 5.8 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 164, y: 278, width: 60, height: 12, rgb: mistRgb, alpha: 0.16, seed: 5.3 },
+        { x: 288, y: 280, width: 78, height: 14, rgb: astroSolved ? '255, 214, 118' : mistRgb, alpha: 0.18, seed: 5.7 },
+        { x: 418, y: 278, width: 60, height: 12, rgb: mistRgb, alpha: 0.16, seed: 6.1 },
+      ];
+      return {
+        ambientRgb: '10, 16, 40',
+        ambientAlpha: 0.14 * nightScale,
+        edgeVignetteAlpha: 0.12,
+        pools,
+        shafts,
+        crevices: [wallDeckCrevice],
+        speculars,
+        framing: 'ship_rigging',
+        framingColor: '#0c0d1b',
+      };
+    }
+
+    case 'cargo_hold': {
+      const bellPull = clamp01(state.bellPulled ?? 0);
+      const hatchSlide = clamp01(state.vaultHatchSlide ?? (state.vaultUnlocked ? 1 : 0));
+      const chainSway = Math.sin(t * 1.9) * 4;
+      const pools: PixelcoreLightPool[] = [
+        // Left swaying warm oil chain lantern & right cyan chain lantern
+        { x: 188 + chainSway, y: 110, radius: 86, rgb: oilRgb, intensity: 0.25, aspect: 0.8, flicker: 0.11, seed: 7.1 },
+        { x: 434 - chainSway * 0.85, y: 110, radius: 78, rgb: '110, 226, 255', intensity: 0.21, aspect: 0.8, flicker: 0.08, seed: 7.5 },
+        // Suspended bronze ship's bell golden glow
+        { x: 274, y: 178, radius: 64 + bellPull * 18, rgb: oilRgb, intensity: 0.16 + bellPull * 0.1, aspect: 0.78, flicker: 0.09, seed: 7.9 },
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 248, y: 30, width: 58, slantX: 34, height: 248, rgb: mistRgb, alpha: 0.11, floorLanding: true, motes: 7, seed: 7.2 },
+      ];
+      if (hatchSlide > 0.04) {
+        shafts.push({
+          x: 526,
+          y: 150,
+          width: Math.max(14, Math.round(48 * hatchSlide)),
+          slantX: -84,
+          height: 128,
+          rgb: '56, 232, 255',
+          alpha: 0.16 * hatchSlide,
+          floorLanding: true,
+          motes: 7,
+          seed: 8.3,
+        });
+      }
+      // Bilge puddle specular water bounce streaks matching drawn puddles on wet hold planks
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 188, y: 278, width: 64, height: 14, rgb: oilRgb, alpha: 0.19, seed: 7.3 },
+        { x: 316, y: 274, width: 56, height: 12, rgb: mistRgb, alpha: 0.17, seed: 7.7 },
+        { x: 429, y: 282, width: 70, height: 14, rgb: '104, 226, 255', alpha: 0.19, seed: 8.1 },
+      ];
+      return {
+        ambientRgb: '10, 14, 32',
+        ambientAlpha: 0.15 * nightScale,
+        edgeVignetteAlpha: 0.13,
+        pools,
+        shafts,
+        crevices: [
+          { y: 258, thickness: 4, alpha: 0.4, rgb: '13, 11, 24' },
+          { y: 42, thickness: 2, alpha: 0.26, rgb: '13, 11, 24' },
+        ],
+        speculars,
+        framing: 'ship_rigging',
+        framingColor: '#0c0d1b',
+      };
+    }
+
+    case 'compass_vault': {
+      const lit =
+        state.compassLit ||
+        state.stageCue === 'compass_reunite' ||
+        state.stageCue === 'dawn_departure';
+      const vaultShaftRgb = dawn > 0.28 ? '255, 224, 142' : mistRgb;
+      const pools: PixelcoreLightPool[] = [
+        // Luminous pearl compass altar core
+        {
+          x: 318,
+          y: 179,
+          radius: lit ? 118 : 102,
+          rgb: lit ? '255, 216, 118' : '108, 230, 255',
+          intensity: lit ? 0.27 : 0.21,
+          aspect: 0.72,
+          flicker: 0.06,
+          seed: 9.1,
+        },
+        // Subtle warm brass hull-arch sconce accents flanking observation window
+        { x: 62, y: 132, radius: 52, rgb: oilRgb, intensity: 0.14, aspect: 0.84, flicker: 0.08, seed: 9.5 },
+        { x: 578, y: 132, radius: 52, rgb: oilRgb, intensity: 0.14, aspect: 0.84, flicker: 0.08, seed: 9.9 },
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 106, y: 46, width: 60, slantX: 24, height: 234, rgb: vaultShaftRgb, alpha: 0.11, floorLanding: true, motes: 7, seed: 9.2 },
+        { x: 286, y: 46, width: 68, slantX: 16, height: 234, rgb: lit ? '255, 226, 138' : vaultShaftRgb, alpha: 0.12, floorLanding: true, motes: 8, seed: 9.6 },
+        { x: 462, y: 46, width: 60, slantX: 20, height: 234, rgb: vaultShaftRgb, alpha: 0.11, floorLanding: true, motes: 7, seed: 10.1 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 132, y: 278, width: 68, height: 14, rgb: vaultShaftRgb, alpha: 0.18, seed: 9.3 },
+        { x: 318, y: 276, width: 84, height: 14, rgb: lit ? '255, 220, 128' : '116, 232, 255', alpha: 0.2, seed: 9.7 },
+        { x: 498, y: 278, width: 68, height: 14, rgb: vaultShaftRgb, alpha: 0.18, seed: 10.2 },
+      ];
+      return {
+        ambientRgb: '8, 18, 40',
+        ambientAlpha: 0.11 * nightScale,
+        edgeVignetteAlpha: 0.1,
+        pools,
+        shafts,
+        crevices: [{ y: 258, thickness: 3, alpha: 0.32, rgb: '13, 11, 24' }],
+        speculars,
+        framing: 'ship_rigging',
+        framingColor: '#0c0d1b',
+      };
+    }
+  }
+}
+
 function drawForegroundHullRail(ctx: CanvasRenderingContext2D): void {
   beginHiRes(ctx);
   rect(ctx, 0, 636, HIRES_W, 84, '#070b14');
@@ -3757,6 +4008,9 @@ export function renderGhostShipDeck(
 
   // 6. Star-Tide Atmosphere & Sunrise Departure Rays
   drawShipAtmosphere(ctx, state);
+
+  // 6B. Pixelcore 2D Scene Lighting, Swaying Oil Lanterns, Moonlit Mist Shafts & Ship Rigging Framing
+  applyPixelcoreSceneLighting(ctx, SHIP_W, SHIP_H, state.time, buildGhostShipPixelcorePreset(state));
 
   // 7. Foreground Architectural Hull Curb
   drawForegroundHullRail(ctx);

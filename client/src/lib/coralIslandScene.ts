@@ -13,6 +13,10 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from './pixelcoreLighting2D';
 
 export const CORAL_W = 640;
 export const CORAL_H = 360;
@@ -3571,5 +3575,121 @@ export function renderCoralIslandScene(
   drawCurvedCoconutPalmHiRes(ctx, 1264, 708, 132, -36, 0.86, t, 8.6, skyMode);
 
   endHiRes(ctx);
+
+  // 9. Pixelcore 2D Tropical Lagoon Lighting (640x360 logical space):
+  //    Sunlit tropical shafts in day / bioluminescent cyan night-tide pools & warm tiki-torch pools at night + lagoon specular bounce
+  const isDay = skyMode === 'day';
+  const isSunset = skyMode === 'sunset';
+  const poolScale = isDay ? 0.24 : isSunset ? 0.74 : 1.0;
+  const pearlBoost = pearlGlowElapsedSec !== null ? 1.35 : 1.0;
+  const lagoonSpecRgb = isDay ? '210, 250, 255' : isSunset ? '255, 192, 138' : '74, 238, 252';
+
+  const coralPools: NonNullable<PixelcoreLightingPreset['pools']> = [
+    // Warm carved bamboo tiki torches lining the boardwalk (1280x720 ÷ 2)
+    { x: 122, y: 256, radius: 52, rgb: '255, 166, 74', intensity: 0.32 * poolScale, aspect: 0.74, flicker: 0.1, seed: 601 },
+    { x: 332, y: 256, radius: 54, rgb: '255, 166, 74', intensity: 0.32 * poolScale, aspect: 0.74, flicker: 0.1, seed: 602 },
+    { x: 454, y: 256, radius: 52, rgb: '255, 166, 74', intensity: 0.32 * poolScale, aspect: 0.74, flicker: 0.1, seed: 603 },
+    // Coconut Tiki Bar warm counter glow & sand patio spill
+    { x: 178, y: 218, radius: 64, rgb: '255, 190, 94', intensity: 0.3 * poolScale, aspect: 0.78, flicker: 0.05, seed: 604 },
+    { x: 178, y: 268, radius: 70, rgb: '255, 196, 108', intensity: 0.18 * poolScale, aspect: 0.34, seed: 605 },
+    // Sailboat dock lantern, Pearl Clam Arch luminescence & Ghost Clipper spectral pier glow
+    { x: 60, y: 214, radius: 52, rgb: '255, 202, 114', intensity: 0.24 * poolScale, aspect: 0.74, flicker: 0.04, seed: 606 },
+    {
+      x: 384,
+      y: 212,
+      radius: 58,
+      rgb: isDay ? '255, 230, 196' : '168, 232, 255',
+      intensity: Math.min(0.42, 0.26 * poolScale * pearlBoost),
+      aspect: 0.78,
+      flicker: 0.04,
+      seed: 607,
+    },
+    { x: 562, y: 186, radius: 68, rgb: '72, 232, 242', intensity: 0.28 * poolScale, aspect: 0.76, flicker: 0.05, seed: 608 },
+  ];
+
+  if (!isDay) {
+    // Bioluminescent cyan night-tide surf pools glowing along the wet coral shoreline!
+    const bioScale = isSunset ? 0.45 : 1.0;
+    coralPools.push(
+      { x: 168, y: 244, radius: 64, rgb: '42, 232, 248', intensity: 0.22 * bioScale, aspect: 0.32, flicker: 0.05, seed: 609 },
+      { x: 286, y: 248, radius: 72, rgb: '56, 240, 252', intensity: 0.24 * bioScale, aspect: 0.32, flicker: 0.05, seed: 610 },
+      { x: 408, y: 244, radius: 68, rgb: '42, 232, 248', intensity: 0.22 * bioScale, aspect: 0.32, flicker: 0.05, seed: 611 },
+      { x: 526, y: 246, radius: 62, rgb: '56, 240, 252', intensity: 0.22 * bioScale, aspect: 0.32, flicker: 0.05, seed: 612 }
+    );
+  }
+
+  const coralLighting: PixelcoreLightingPreset = {
+    ambientRgb: isSunset ? '44, 18, 46' : '8, 18, 42',
+    ambientAlpha: isDay ? 0 : isSunset ? 0.08 : 0.15,
+    edgeVignetteAlpha: isDay ? 0 : isSunset ? 0.09 : 0.14,
+    gradeRgb: isSunset ? '255, 166, 108' : undefined,
+    gradeAlpha: isSunset ? 0.035 : 0,
+    shafts: isDay
+      ? [
+          {
+            x: 196,
+            y: 12,
+            width: 80,
+            slantX: 62,
+            height: 240,
+            rgb: '255, 242, 188',
+            alpha: 0.09,
+            floorLanding: false,
+            motes: 5,
+            seed: 613,
+          },
+          {
+            x: 416,
+            y: 10,
+            width: 74,
+            slantX: 52,
+            height: 232,
+            rgb: '255, 244, 198',
+            alpha: 0.08,
+            floorLanding: false,
+            motes: 5,
+            seed: 614,
+          },
+        ]
+      : isSunset
+        ? [
+            {
+              x: 224,
+              y: 18,
+              width: 86,
+              slantX: 66,
+              height: 236,
+              rgb: '255, 184, 122',
+              alpha: 0.11,
+              floorLanding: false,
+              motes: 6,
+              seed: 615,
+            },
+          ]
+        : [
+            {
+              x: 274,
+              y: 16,
+              width: 78,
+              slantX: 44,
+              height: 234,
+              rgb: '126, 224, 255',
+              alpha: 0.11,
+              floorLanding: false,
+              motes: 7,
+              seed: 616,
+            },
+          ],
+    pools: coralPools,
+    speculars: [
+      // Turquoise / sunset / bioluminescent lagoon water specular bounce streaks
+      { x: 164, y: 196, width: 92, height: 18, rgb: lagoonSpecRgb, alpha: isDay ? 0.18 : 0.24, seed: 617 },
+      { x: 324, y: 208, width: 118, height: 20, rgb: lagoonSpecRgb, alpha: isDay ? 0.2 : 0.26, seed: 618 },
+      { x: 468, y: 196, width: 88, height: 16, rgb: lagoonSpecRgb, alpha: isDay ? 0.17 : 0.24, seed: 619 },
+    ],
+    framing: 'none',
+  };
+  applyPixelcoreSceneLighting(ctx, CORAL_W, CORAL_H, t, coralLighting);
+
   ctx.restore();
 }

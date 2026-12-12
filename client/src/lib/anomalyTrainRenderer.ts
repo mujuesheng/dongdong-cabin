@@ -26,6 +26,10 @@ import {
   renderHorrorAtmosphereOverlay,
   renderHorrorSceneDetails,
 } from './horrorTheaterEngine';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from './pixelcoreLighting2D';
 
 export const TRAIN_W = 640;
 export const TRAIN_H = 360;
@@ -142,6 +146,8 @@ export interface TrainRenderState {
   hoveredSpecialId?: string | null;
   /** 0..1 progressive supernatural horror intensity (0 at nostalgic Carriage 01 start -> surges on anomalies / Otherworld shift) */
   horrorEscalation?: number;
+  /** Optional explicit Otherworld (里世界) active flag */
+  otherworldActive?: boolean;
 }
 
 // Cached offscreen darkness & flashlight mask canvas (640x360, zero per-frame alloc)
@@ -2742,6 +2748,236 @@ function drawTrainHorrorGrime(ctx: CanvasRenderingContext2D, state: TrainRenderS
   }
 }
 
+function buildTrainPixelcorePreset(state: TrainRenderState): PixelcoreLightingPreset {
+  const idx = state.carriageIndex;
+  const dawn = clamp01(state.endingDawnProgress);
+  const escalation = clamp01(
+    state.horrorEscalation ?? (idx === 0 ? 0 : Math.min(1, idx * 0.25))
+  );
+  const otherworld =
+    Boolean(state.otherworldActive) ||
+    (escalation >= 0.55 && dawn < 0.45) ||
+    state.stageCue === 'red_glow';
+
+  const lightsOff = state.blackoutActive || state.stageCue === 'blackout_brief';
+  const dim = lightsOff ? 0.28 : Math.max(0.45, 1 - state.flickerIntensity * 0.45);
+  const elecFlicker = Math.min(0.22, 0.14 + state.flickerIntensity * 0.08);
+
+  // Balanced ambient shade (0.10–0.20) so characters & props remain crisp and readable
+  const ambientRgb =
+    dawn > 0.5
+      ? '36, 26, 22'
+      : otherworld
+        ? '26, 10, 22'
+        : '12, 16, 34';
+  const baseAmbient = otherworld ? 0.18 : 0.13;
+  const ambientAlpha = Math.max(
+    0.1,
+    Math.min(0.2, (baseAmbient + (idx === 2 || idx === 4 ? 0.02 : 0)) * (1 - dawn * 0.3))
+  );
+
+  const fluorRgb = otherworld ? '194, 222, 246' : '214, 240, 255';
+  const brassRgb = otherworld ? '255, 152, 92' : '255, 198, 112';
+  const moonRgb =
+    dawn > 0.45
+      ? '255, 226, 156'
+      : otherworld
+        ? '216, 154, 186'
+        : '196, 224, 255';
+
+  const crevices = [
+    { y: 256, thickness: 4, alpha: 0.36 },
+    { y: 40, thickness: 3, alpha: 0.26 },
+  ];
+
+  switch (idx) {
+    case 0:
+      // Carriage 01: Hard Seat — 3 fluorescent strips + 3 moonlit windows + polished green aisle
+      return {
+        ambientRgb,
+        ambientAlpha,
+        edgeVignetteAlpha: 0.13,
+        edgeVignetteRgb: otherworld ? '18, 6, 16' : '10, 12, 24',
+        crevices,
+        shafts: [
+          { x: 92, y: 80, width: 48, slantX: 46, height: 194, rgb: moonRgb, alpha: 0.09, floorLanding: true, motes: 5, seed: 11 },
+          { x: 268, y: 80, width: 48, slantX: 44, height: 194, rgb: moonRgb, alpha: 0.09, floorLanding: true, motes: 5, seed: 22 },
+          { x: 444, y: 80, width: 48, slantX: 42, height: 194, rgb: moonRgb, alpha: 0.09, floorLanding: true, motes: 5, seed: 33 },
+        ],
+        pools: [
+          { x: 150, y: 42, radius: 66, rgb: fluorRgb, intensity: 0.2 * dim, aspect: 0.62, flicker: elecFlicker, seed: 1.1 },
+          { x: 320, y: 42, radius: 68, rgb: fluorRgb, intensity: 0.21 * dim, aspect: 0.62, flicker: elecFlicker, seed: 2.3 },
+          { x: 490, y: 42, radius: 66, rgb: fluorRgb, intensity: 0.2 * dim, aspect: 0.62, flicker: elecFlicker, seed: 3.5 },
+          { x: 150, y: 274, radius: 84, rgb: fluorRgb, intensity: 0.12 * dim, aspect: 0.3, flicker: elecFlicker, seed: 4.1 },
+          { x: 320, y: 274, radius: 92, rgb: fluorRgb, intensity: 0.13 * dim, aspect: 0.3, flicker: elecFlicker, seed: 5.2 },
+          { x: 490, y: 274, radius: 84, rgb: fluorRgb, intensity: 0.12 * dim, aspect: 0.3, flicker: elecFlicker, seed: 6.4 },
+          // Antique brass pocketwatch glint on center tea table
+          { x: 345, y: 208, radius: 44, rgb: brassRgb, intensity: 0.14, aspect: 0.72, flicker: 0.06, seed: 7.1 },
+        ],
+        speculars: [
+          { x: 156, y: 276, width: 76, height: 14, rgb: fluorRgb, alpha: 0.14 * dim, seed: 1 },
+          { x: 324, y: 280, width: 92, height: 14, rgb: moonRgb, alpha: 0.14, seed: 2 },
+          { x: 494, y: 276, width: 76, height: 14, rgb: fluorRgb, alpha: 0.13 * dim, seed: 3 },
+        ],
+        framing: 'carriage_pillars',
+        framingColor: '#0d0b18',
+      };
+
+    case 1:
+      // Carriage 02: Dining Car — warm brass wall sconces, booth green table lamp & 2 panoramic windows
+      return {
+        ambientRgb,
+        ambientAlpha,
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: otherworld ? '18, 6, 16' : '12, 9, 22',
+        crevices,
+        shafts: [
+          { x: 248, y: 80, width: 56, slantX: 44, height: 194, rgb: moonRgb, alpha: 0.09, floorLanding: true, motes: 5, seed: 41 },
+          { x: 434, y: 80, width: 56, slantX: 40, height: 194, rgb: moonRgb, alpha: 0.09, floorLanding: true, motes: 5, seed: 52 },
+        ],
+        pools: [
+          // Wall brass sconces
+          { x: 96, y: 112, radius: 66, rgb: brassRgb, intensity: 0.23 * dim, aspect: 0.8, flicker: 0.08, seed: 8.1 },
+          { x: 392, y: 112, radius: 66, rgb: brassRgb, intensity: 0.23 * dim, aspect: 0.8, flicker: 0.08, seed: 9.2 },
+          // Green-shaded brass booth table lamp + warm dining aisle pool
+          { x: 280, y: 198, radius: 74, rgb: brassRgb, intensity: 0.24 * dim, aspect: 0.72, flicker: 0.07, seed: 10.4 },
+          { x: 280, y: 274, radius: 96, rgb: brassRgb, intensity: 0.14 * dim, aspect: 0.3, flicker: 0.07, seed: 11.3 },
+          // Overhead subtle dining strip
+          { x: 482, y: 44, radius: 62, rgb: fluorRgb, intensity: 0.14 * dim, aspect: 0.64, flicker: elecFlicker, seed: 12.1 },
+        ],
+        speculars: [
+          { x: 164, y: 276, width: 72, height: 14, rgb: brassRgb, alpha: 0.14 * dim, seed: 4 },
+          { x: 312, y: 280, width: 92, height: 14, rgb: brassRgb, alpha: 0.15 * dim, seed: 5 },
+          { x: 478, y: 276, width: 76, height: 14, rgb: moonRgb, alpha: 0.13, seed: 6 },
+        ],
+        framing: 'carriage_pillars',
+        framingColor: '#0d0b18',
+      };
+
+    case 2:
+      // Carriage 03: Sleeper Car — left moonlit berth window, warm brass reading lamp & frosted door spill
+      return {
+        ambientRgb,
+        ambientAlpha,
+        edgeVignetteAlpha: 0.15,
+        edgeVignetteRgb: otherworld ? '18, 6, 16' : '10, 10, 24',
+        crevices,
+        shafts: [
+          { x: 86, y: 82, width: 52, slantX: 52, height: 192, rgb: moonRgb, alpha: 0.1, floorLanding: true, motes: 5, seed: 61 },
+          { x: 444, y: 142, width: 42, slantX: -28, height: 132, rgb: fluorRgb, alpha: 0.08 * dim, floorLanding: true, motes: 5, seed: 72 },
+        ],
+        pools: [
+          // Dim overhead sleeper corridor strip
+          { x: 218, y: 44, radius: 64, rgb: fluorRgb, intensity: 0.16 * dim, aspect: 0.62, flicker: elecFlicker, seed: 13.1 },
+          // Warm brass berth reading lamp & floor splash
+          { x: 362, y: 196, radius: 74, rgb: brassRgb, intensity: 0.24 * dim, aspect: 0.78, flicker: 0.08, seed: 14.2 },
+          { x: 348, y: 274, radius: 92, rgb: brassRgb, intensity: 0.14 * dim, aspect: 0.3, flicker: 0.08, seed: 15.3 },
+          // Frosted corridor check-in door cool glow
+          { x: 465, y: 172, radius: 58, rgb: fluorRgb, intensity: 0.15 * dim, aspect: 0.85, flicker: elecFlicker, seed: 16.5 },
+        ],
+        speculars: [
+          { x: 152, y: 276, width: 74, height: 14, rgb: moonRgb, alpha: 0.14, seed: 7 },
+          { x: 334, y: 280, width: 84, height: 14, rgb: brassRgb, alpha: 0.14 * dim, seed: 8 },
+          { x: 468, y: 276, width: 70, height: 14, rgb: fluorRgb, alpha: 0.13 * dim, seed: 9 },
+        ],
+        framing: 'carriage_pillars',
+        framingColor: '#0d0b18',
+      };
+
+    case 3:
+      // Carriage 04: Washroom Corridor — frosted window moonlight, caged overhead fluorescent & brass mirror sheen
+      return {
+        ambientRgb,
+        ambientAlpha,
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: otherworld ? '18, 6, 16' : '9, 14, 22',
+        crevices,
+        shafts: [
+          { x: 112, y: 90, width: 46, slantX: 52, height: 184, rgb: moonRgb, alpha: 0.1, floorLanding: true, motes: 5, seed: 81 },
+        ],
+        pools: [
+          // Overhead caged damp fluorescent lamp + tiled aisle landing
+          { x: 321, y: 44, radius: 74, rgb: fluorRgb, intensity: 0.22 * dim, aspect: 0.64, flicker: Math.min(0.22, elecFlicker + 0.02), seed: 17.1 },
+          { x: 321, y: 274, radius: 102, rgb: fluorRgb, intensity: 0.14 * dim, aspect: 0.3, flicker: elecFlicker, seed: 18.2 },
+          // Warm brass mirror frame & basin sconce bounce
+          { x: 412, y: 158, radius: 64, rgb: brassRgb, intensity: 0.16 * dim, aspect: 0.85, flicker: 0.08, seed: 19.4 },
+          { x: 294, y: 212, radius: 52, rgb: state.faucetRed ? '255, 92, 92' : fluorRgb, intensity: 0.13, aspect: 0.72, flicker: 0.08, seed: 20.1 },
+        ],
+        speculars: [
+          { x: 168, y: 276, width: 72, height: 14, rgb: moonRgb, alpha: 0.15, seed: 10 },
+          { x: 312, y: 282, width: 96, height: 14, rgb: fluorRgb, alpha: 0.16 * dim, seed: 11 },
+          { x: 438, y: 276, width: 70, height: 14, rgb: brassRgb, alpha: 0.13 * dim, seed: 12 },
+        ],
+        framing: 'carriage_pillars',
+        framingColor: '#0d0b18',
+      };
+
+    case 4:
+      // Carriage 05: Postal Luggage Car — 3 barred high windows, twin caged industrial sconces & steel floor sheen
+      return {
+        ambientRgb,
+        ambientAlpha,
+        edgeVignetteAlpha: 0.16,
+        edgeVignetteRgb: otherworld ? '18, 6, 16' : '9, 12, 20',
+        crevices,
+        shafts: [
+          { x: 102, y: 76, width: 44, slantX: 48, height: 198, rgb: moonRgb, alpha: 0.09, floorLanding: true, motes: 5, seed: 91 },
+          { x: 284, y: 76, width: 44, slantX: 46, height: 198, rgb: moonRgb, alpha: 0.09, floorLanding: true, motes: 5, seed: 102 },
+          { x: 462, y: 76, width: 44, slantX: 44, height: 198, rgb: moonRgb, alpha: 0.09, floorLanding: true, motes: 5, seed: 113 },
+        ],
+        pools: [
+          // Overhead caged industrial brass-filament bulbs
+          { x: 174, y: 56, radius: 68, rgb: brassRgb, intensity: 0.21 * dim, aspect: 0.72, flicker: elecFlicker, seed: 21.1 },
+          { x: 424, y: 56, radius: 68, rgb: brassRgb, intensity: 0.21 * dim, aspect: 0.72, flicker: elecFlicker, seed: 22.3 },
+          { x: 174, y: 274, radius: 86, rgb: brassRgb, intensity: 0.12 * dim, aspect: 0.3, flicker: elecFlicker, seed: 23.2 },
+          { x: 424, y: 274, radius: 86, rgb: brassRgb, intensity: 0.12 * dim, aspect: 0.3, flicker: elecFlicker, seed: 24.4 },
+          // Cool overhead cargo door indicator spill
+          { x: 564, y: 146, radius: 54, rgb: fluorRgb, intensity: 0.13 * dim, aspect: 0.78, flicker: elecFlicker, seed: 25.1 },
+        ],
+        speculars: [
+          { x: 158, y: 276, width: 74, height: 14, rgb: moonRgb, alpha: 0.14, seed: 13 },
+          { x: 326, y: 280, width: 88, height: 14, rgb: brassRgb, alpha: 0.13 * dim, seed: 14 },
+          { x: 492, y: 276, width: 74, height: 14, rgb: moonRgb, alpha: 0.14, seed: 15 },
+        ],
+        framing: 'carriage_pillars',
+        framingColor: '#0d0b18',
+      };
+
+    case 5:
+    default:
+      // Carriage 06: Steam Locomotive Cab — firebox embers, brass gauge sconce, cab fluorescent & panoramic windshield shaft
+      return {
+        ambientRgb,
+        ambientAlpha,
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: otherworld ? '18, 6, 16' : '10, 12, 22',
+        crevices,
+        shafts: [
+          { x: 80, y: 82, width: 38, slantX: 42, height: 190, rgb: moonRgb, alpha: 0.09, floorLanding: true, motes: 5, seed: 121 },
+          { x: 492, y: 66, width: 64, slantX: -72, height: 208, rgb: moonRgb, alpha: dawn > 0.3 ? 0.13 : 0.1, floorLanding: true, motes: 6, seed: 132 },
+        ],
+        pools: [
+          // Left steam firebox furnace warm embers + hearth floor splash
+          { x: 85, y: 222, radius: 74, rgb: '255, 168, 82', intensity: 0.25, aspect: 0.78, flicker: 0.1, seed: 26.1 },
+          { x: 108, y: 274, radius: 88, rgb: '255, 168, 82', intensity: 0.16, aspect: 0.32, flicker: 0.1, seed: 27.2 },
+          // Brass pressure gauge sconce
+          { x: 210, y: 156, radius: 62, rgb: brassRgb, intensity: 0.19 * dim, aspect: 0.78, flicker: 0.08, seed: 28.4 },
+          // Overhead cab fluorescent strip
+          { x: 332, y: 44, radius: 68, rgb: fluorRgb, intensity: 0.18 * dim, aspect: 0.62, flicker: elecFlicker, seed: 29.5 },
+          // Front locomotive control console glow
+          { x: 486, y: 208, radius: 72, rgb: dawn > 0.4 ? '255, 226, 148' : brassRgb, intensity: 0.18, aspect: 0.72, flicker: 0.07, seed: 30.1 },
+        ],
+        speculars: [
+          { x: 120, y: 276, width: 78, height: 14, rgb: '255, 184, 102', alpha: 0.16, seed: 16 },
+          { x: 306, y: 280, width: 88, height: 14, rgb: fluorRgb, alpha: 0.13 * dim, seed: 17 },
+          { x: 466, y: 276, width: 84, height: 14, rgb: moonRgb, alpha: 0.15, seed: 18 },
+        ],
+        framing: 'carriage_pillars',
+        framingColor: '#0d0b18',
+      };
+  }
+}
+
 // ============================================================================
 // Main Exported Renderer Entrypoint
 // ============================================================================
@@ -2908,7 +3144,18 @@ export function renderAnomalyTrainCarriage(
     drawPatrollingBlackMist(ctx, state.mistX, state.time);
   }
 
-  // 5. Atmospheric Lighting & Cinematic Stage Cues (zero canvas blur)
+  // 5. Pixelcore 2D Scene Lighting (fluorescent strips, brass sconces, moonlit window shafts, baseboard crevice & aisle speculars)
+  if (!state.eyesClosed) {
+    applyPixelcoreSceneLighting(
+      ctx,
+      TRAIN_W,
+      TRAIN_H,
+      state.time,
+      buildTrainPixelcorePreset(state)
+    );
+  }
+
+  // 5a. Atmospheric Lighting & Cinematic Stage Cues (zero canvas blur)
   drawLightingAndAtmosphere(ctx, state);
 
   // 5b. Progressive Horror vignette + eerie green-black fluorescent voltage flicker

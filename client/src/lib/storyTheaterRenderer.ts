@@ -28,6 +28,10 @@ import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
 import { drawStageAtmosphereLayer, getStageDepthProps } from './storyTheaterStageProps';
 import { drawGaokaoOrZhenjiaDeathGag } from './storyDeathGagsA';
 import { drawMoshiDeathGag } from './storyDeathGagsB';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from './pixelcoreLighting2D';
 
 export type { StoryRenderActor };
 
@@ -4054,6 +4058,654 @@ function drawClimaxMechanismEffect(
   ctx.restore();
 }
 
+/**
+ * Build a stage-matched Pixelcore 2D theatrical diorama lighting preset for all 17 stages
+ * across 《重启高三》(`gaokao`), 《真假千金》(`zhenjiaqianjin`), and 《末世重生》(`moshi`).
+ * Applied strictly BEFORE Layer 5 actor overlays/labels so speech bubbles & nameplates stay 100% crisp.
+ */
+function getStoryStagePixelcorePreset(state: StoryStageRenderState): PixelcoreLightingPreset {
+  const { stage, bookId, projectorRevealed, activeFx } = state;
+  const revealed = Boolean(projectorRevealed || activeFx === 'projector_reveal');
+
+  switch (stage) {
+    case 'bedroom_night': {
+      const isGaokaoPact = !bookId || bookId === 'gaokao';
+      return {
+        ambientRgb: '12, 10, 30',
+        ambientAlpha: 0.10,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.36 }],
+        shafts: [
+          {
+            x: 122,
+            y: 34,
+            width: 96,
+            slantX: -48,
+            height: 234,
+            rgb: '156, 206, 255',
+            alpha: 0.10,
+            floorLanding: true,
+            motes: 7,
+            seed: 10.1,
+          },
+        ],
+        pools: [
+          { x: 361, y: 108, radius: 68, rgb: '255, 198, 92', intensity: 0.24, aspect: 0.82, flicker: 0.04, seed: 10.2 },
+          { x: 315, y: 119, radius: 42, rgb: '72, 204, 255', intensity: 0.16, aspect: 0.72, seed: 10.3 },
+          ...(isGaokaoPact
+            ? [
+                {
+                  x: 476,
+                  y: 146,
+                  radius: 62,
+                  rgb: '192, 112, 255',
+                  intensity: 0.26,
+                  aspect: 1.1,
+                  flicker: 0.12,
+                  seed: 10.4,
+                },
+              ]
+            : []),
+        ],
+        speculars: [
+          { x: 144, y: 248, width: 78, height: 16, rgb: '164, 212, 255', alpha: 0.11, seed: 10.5 },
+          { x: 356, y: 234, width: 58, height: 14, rgb: '255, 206, 112', alpha: 0.10, seed: 10.6 },
+        ],
+        framing: 'timber_eaves',
+      };
+    }
+
+    case 'school_gate':
+      return {
+        ambientAlpha: 0.0,
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: '20, 14, 24',
+        crevices: [{ y: 198, thickness: 3, alpha: 0.26 }],
+        shafts: [
+          {
+            x: 166,
+            y: 0,
+            width: 78,
+            slantX: 84,
+            height: 298,
+            rgb: '255, 234, 174',
+            alpha: 0.085,
+            floorLanding: true,
+            motes: 7,
+            seed: 11.1,
+          },
+          {
+            x: 410,
+            y: 0,
+            width: 68,
+            slantX: 74,
+            height: 288,
+            rgb: '255, 224, 156',
+            alpha: 0.075,
+            floorLanding: true,
+            motes: 5,
+            seed: 11.2,
+          },
+        ],
+        pools: [{ x: 320, y: 74, radius: 74, rgb: '255, 228, 142', intensity: 0.12, aspect: 0.42, seed: 11.3 }],
+        framing: 'maple_twigs',
+      };
+
+    case 'exam_hall':
+      return {
+        ambientAlpha: 0.0,
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: '24, 20, 26',
+        crevices: [{ y: 198, thickness: 3, alpha: 0.24 }],
+        shafts: [
+          {
+            x: 20,
+            y: 34,
+            width: 96,
+            slantX: 146,
+            height: 274,
+            rgb: '255, 240, 182',
+            alpha: 0.105,
+            floorLanding: true,
+            motes: 8,
+            seed: 12.1,
+          },
+        ],
+        pools: [{ x: 186, y: 244, radius: 84, rgb: '255, 242, 196', intensity: 0.11, aspect: 0.34, seed: 12.2 }],
+        speculars: [{ x: 224, y: 274, width: 96, height: 16, rgb: '255, 246, 208', alpha: 0.11, seed: 12.3 }],
+        framing: 'none',
+      };
+
+    case 'computer_midnight': {
+      const screenRgb =
+        bookId === 'zhenjiaqianjin'
+          ? '184, 132, 255'
+          : bookId === 'moshi'
+            ? '255, 118, 118'
+            : '72, 206, 255';
+      return {
+        ambientRgb: '8, 12, 30',
+        ambientAlpha: 0.12,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.38 }],
+        shafts: [
+          {
+            x: 34,
+            y: 32,
+            width: 92,
+            slantX: 74,
+            height: 250,
+            rgb: '148, 198, 255',
+            alpha: 0.09,
+            floorLanding: true,
+            motes: 6,
+            seed: 13.1,
+          },
+        ],
+        pools: [
+          { x: 320, y: 94, radius: 112, rgb: screenRgb, intensity: 0.24, aspect: 0.65, flicker: 0.04, seed: 13.2 },
+          { x: 320, y: 236, radius: 108, rgb: screenRgb, intensity: 0.16, aspect: 0.32, flicker: 0.04, seed: 13.3 },
+        ],
+        speculars: [{ x: 320, y: 256, width: 104, height: 18, rgb: screenRgb, alpha: 0.13, seed: 13.4 }],
+        framing: 'none',
+      };
+    }
+
+    case 'rainy_street':
+      return {
+        ambientRgb: '8, 12, 28',
+        ambientAlpha: 0.12,
+        edgeVignetteAlpha: 0.14,
+        crevices: [
+          { y: 198, thickness: 3, alpha: 0.36 },
+          { y: 236, thickness: 2, alpha: 0.30 },
+        ],
+        shafts: [
+          {
+            x: 92,
+            y: 56,
+            width: 34,
+            slantX: 12,
+            height: 196,
+            rgb: '255, 204, 104',
+            alpha: 0.10,
+            floorLanding: true,
+            motes: 5,
+            seed: 14.1,
+          },
+          {
+            x: 316,
+            y: 56,
+            width: 34,
+            slantX: 10,
+            height: 196,
+            rgb: '255, 204, 104',
+            alpha: 0.10,
+            floorLanding: true,
+            motes: 5,
+            seed: 14.2,
+          },
+        ],
+        pools: [
+          { x: 108, y: 56, radius: 44, rgb: '255, 212, 114', intensity: 0.24, aspect: 0.85, flicker: 0.05, seed: 14.3 },
+          { x: 332, y: 56, radius: 44, rgb: '255, 212, 114', intensity: 0.24, aspect: 0.85, flicker: 0.05, seed: 14.4 },
+          { x: 524, y: 152, radius: 74, rgb: '255, 198, 92', intensity: 0.24, aspect: 0.78, flicker: 0.04, seed: 14.5 },
+          { x: 520, y: 264, radius: 82, rgb: '255, 196, 94', intensity: 0.18, aspect: 0.34, seed: 14.6 },
+        ],
+        speculars: [
+          { x: 112, y: 266, width: 64, height: 18, rgb: '255, 212, 116', alpha: 0.16, seed: 14.7 },
+          { x: 334, y: 274, width: 64, height: 18, rgb: '255, 212, 116', alpha: 0.16, seed: 14.8 },
+          { x: 518, y: 292, width: 78, height: 20, rgb: '255, 204, 110', alpha: 0.16, seed: 14.9 },
+        ],
+        framing: 'none',
+      };
+
+    case 'backstage_mirror':
+      return {
+        ambientRgb: '28, 10, 26',
+        ambientAlpha: 0.08,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.34 }],
+        shafts: [
+          {
+            x: 248,
+            y: 0,
+            width: 144,
+            slantX: 8,
+            height: 286,
+            rgb: '255, 224, 158',
+            alpha: 0.085,
+            floorLanding: true,
+            motes: 6,
+            seed: 15.1,
+          },
+        ],
+        pools: [
+          { x: 224, y: 90, radius: 66, rgb: '255, 226, 138', intensity: 0.22, aspect: 0.8, flicker: 0.03, seed: 15.2 },
+          { x: 416, y: 90, radius: 66, rgb: '255, 226, 138', intensity: 0.22, aspect: 0.8, flicker: 0.03, seed: 15.3 },
+          { x: 320, y: 174, radius: 88, rgb: '255, 232, 168', intensity: 0.14, aspect: 0.34, seed: 15.4 },
+        ],
+        framing: 'gothic_iron',
+      };
+
+    case 'banquet_hall':
+      return {
+        ambientRgb: '32, 8, 18',
+        ambientAlpha: 0.08,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.34 }],
+        shafts: [
+          {
+            x: 68,
+            y: 26,
+            width: 52,
+            slantX: 112,
+            height: 264,
+            rgb: '255, 226, 148',
+            alpha: 0.09,
+            floorLanding: true,
+            motes: 6,
+            seed: 16.1,
+          },
+          {
+            x: 520,
+            y: 26,
+            width: 52,
+            slantX: -112,
+            height: 264,
+            rgb: '255, 226, 148',
+            alpha: 0.09,
+            floorLanding: true,
+            motes: 6,
+            seed: 16.2,
+          },
+        ],
+        pools: [
+          { x: 88, y: 36, radius: 64, rgb: '255, 228, 138', intensity: 0.22, aspect: 0.72, seed: 16.3 },
+          { x: 552, y: 36, radius: 64, rgb: '255, 228, 138', intensity: 0.22, aspect: 0.72, seed: 16.4 },
+          {
+            x: 320,
+            y: 90,
+            radius: 116,
+            rgb: revealed ? '86, 208, 255' : '255, 198, 108',
+            intensity: revealed ? 0.24 : 0.16,
+            aspect: 0.56,
+            seed: 16.5,
+          },
+        ],
+        speculars: [{ x: 320, y: 248, width: 124, height: 18, rgb: '255, 224, 142', alpha: 0.12, seed: 16.6 }],
+        framing: 'none',
+      };
+
+    case 'airport_dawn':
+      return {
+        ambientAlpha: 0.0,
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: '24, 14, 34',
+        crevices: [{ y: 198, thickness: 3, alpha: 0.26 }],
+        shafts: [
+          {
+            x: 368,
+            y: 14,
+            width: 116,
+            slantX: -130,
+            height: 294,
+            rgb: '255, 212, 156',
+            alpha: 0.10,
+            floorLanding: true,
+            motes: 8,
+            seed: 17.1,
+          },
+        ],
+        pools: [
+          { x: 456, y: 168, radius: 88, rgb: '255, 228, 156', intensity: 0.20, aspect: 0.7, seed: 17.2 },
+          { x: 420, y: 248, radius: 104, rgb: '255, 192, 128', intensity: 0.14, aspect: 0.32, seed: 17.3 },
+        ],
+        speculars: [{ x: 432, y: 258, width: 112, height: 18, rgb: '255, 216, 156', alpha: 0.14, seed: 17.4 }],
+        framing: 'none',
+      };
+
+    case 'mansion_living':
+      return {
+        ambientRgb: '28, 16, 18',
+        ambientAlpha: 0.05,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.30 }],
+        shafts: [
+          {
+            x: 274,
+            y: 42,
+            width: 92,
+            slantX: 0,
+            height: 244,
+            rgb: '255, 234, 166',
+            alpha: 0.085,
+            floorLanding: true,
+            motes: 6,
+            seed: 18.1,
+          },
+        ],
+        pools: [
+          { x: 320, y: 44, radius: 82, rgb: '255, 232, 148', intensity: 0.22, aspect: 0.62, seed: 18.2 },
+          { x: 535, y: 168, radius: 82, rgb: '255, 156, 72', intensity: 0.28, aspect: 0.72, flicker: 0.10, seed: 18.3 },
+          { x: 528, y: 228, radius: 78, rgb: '255, 174, 88', intensity: 0.18, aspect: 0.34, flicker: 0.09, seed: 18.4 },
+        ],
+        speculars: [
+          { x: 520, y: 244, width: 82, height: 16, rgb: '255, 188, 108', alpha: 0.14, seed: 18.5 },
+          { x: 320, y: 278, width: 96, height: 16, rgb: '255, 234, 168', alpha: 0.11, seed: 18.6 },
+        ],
+        framing: 'none',
+      };
+
+    case 'attic_guestroom':
+      return {
+        ambientRgb: '10, 14, 30',
+        ambientAlpha: 0.13,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.40 }],
+        shafts: [
+          {
+            x: 248,
+            y: 24,
+            width: 102,
+            slantX: -32,
+            height: 274,
+            rgb: '154, 204, 255',
+            alpha: 0.11,
+            floorLanding: true,
+            motes: 9,
+            seed: 19.1,
+          },
+        ],
+        pools: [
+          { x: 448, y: 118, radius: 64, rgb: '255, 198, 92', intensity: 0.26, aspect: 0.78, flicker: 0.14, seed: 19.2 },
+          { x: 502, y: 128, radius: 42, rgb: '86, 206, 255', intensity: 0.20, aspect: 0.65, flicker: 0.05, seed: 19.3 },
+        ],
+        speculars: [{ x: 266, y: 266, width: 88, height: 16, rgb: '176, 218, 255', alpha: 0.12, seed: 19.4 }],
+        framing: 'timber_eaves',
+      };
+
+    case 'boardroom_glass':
+      return {
+        ambientRgb: '12, 14, 34',
+        ambientAlpha: 0.08,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.34 }],
+        shafts: [
+          {
+            x: 24,
+            y: 12,
+            width: 72,
+            slantX: 82,
+            height: 276,
+            rgb: '255, 188, 138',
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 5,
+            seed: 20.1,
+          },
+          {
+            x: 544,
+            y: 12,
+            width: 72,
+            slantX: -82,
+            height: 276,
+            rgb: '172, 204, 255',
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 5,
+            seed: 20.2,
+          },
+        ],
+        pools: [
+          {
+            x: 320,
+            y: 82,
+            radius: 124,
+            rgb: revealed ? '72, 198, 255' : '168, 196, 255',
+            intensity: revealed ? 0.25 : 0.15,
+            aspect: 0.54,
+            seed: 20.3,
+          },
+          { x: 320, y: 196, radius: 112, rgb: '255, 218, 138', intensity: 0.12, aspect: 0.30, seed: 20.4 },
+        ],
+        speculars: [
+          { x: 320, y: 246, width: 132, height: 18, rgb: '125, 211, 252', alpha: 0.13, seed: 20.5 },
+          { x: 146, y: 268, width: 84, height: 16, rgb: '255, 196, 146', alpha: 0.11, seed: 20.6 },
+        ],
+        framing: 'none',
+      };
+
+    case 'crystal_ballroom':
+      return {
+        ambientRgb: '20, 10, 38',
+        ambientAlpha: 0.08,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.34 }],
+        shafts: [
+          {
+            x: 84,
+            y: 26,
+            width: 56,
+            slantX: 118,
+            height: 272,
+            rgb: '255, 232, 162',
+            alpha: 0.095,
+            floorLanding: true,
+            motes: 8,
+            seed: 21.1,
+          },
+          {
+            x: 500,
+            y: 26,
+            width: 56,
+            slantX: -118,
+            height: 272,
+            rgb: '224, 186, 255',
+            alpha: 0.095,
+            floorLanding: true,
+            motes: 8,
+            seed: 21.2,
+          },
+        ],
+        pools: [
+          { x: 92, y: 36, radius: 74, rgb: '255, 236, 156', intensity: 0.24, aspect: 0.68, seed: 21.3 },
+          { x: 548, y: 36, radius: 74, rgb: '255, 236, 156', intensity: 0.24, aspect: 0.68, seed: 21.4 },
+          {
+            x: 320,
+            y: 82,
+            radius: 120,
+            rgb: revealed ? '212, 148, 255' : '255, 224, 142',
+            intensity: revealed ? 0.24 : 0.16,
+            aspect: 0.56,
+            seed: 21.5,
+          },
+          { x: 320, y: 214, radius: 124, rgb: '255, 232, 148', intensity: 0.15, aspect: 0.28, seed: 21.6 },
+        ],
+        speculars: [
+          { x: 320, y: 256, width: 138, height: 20, rgb: '255, 234, 158', alpha: 0.15, seed: 21.7 },
+          { x: 206, y: 288, width: 88, height: 16, rgb: '216, 168, 255', alpha: 0.13, seed: 21.8 },
+          { x: 434, y: 288, width: 88, height: 16, rgb: '216, 168, 255', alpha: 0.13, seed: 21.9 },
+        ],
+        framing: 'none',
+      };
+
+    case 'supermarket_rush':
+      return {
+        ambientAlpha: 0.02,
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: '12, 18, 28',
+        crevices: [{ y: 198, thickness: 3, alpha: 0.28 }],
+        shafts: [
+          {
+            x: 162,
+            y: 14,
+            width: 68,
+            slantX: 0,
+            height: 266,
+            rgb: '214, 240, 255',
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 4,
+            seed: 22.1,
+          },
+          {
+            x: 410,
+            y: 14,
+            width: 68,
+            slantX: 0,
+            height: 266,
+            rgb: '214, 240, 255',
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 4,
+            seed: 22.2,
+          },
+        ],
+        pools: [
+          { x: 320, y: 34, radius: 74, rgb: '255, 82, 82', intensity: 0.24, aspect: 0.45, flicker: 0.10, seed: 22.3 },
+          { x: 110, y: 36, radius: 56, rgb: '74, 222, 128', intensity: 0.16, aspect: 0.42, seed: 22.4 },
+          { x: 530, y: 36, radius: 56, rgb: '56, 189, 248', intensity: 0.16, aspect: 0.42, seed: 22.5 },
+        ],
+        speculars: [
+          { x: 196, y: 264, width: 88, height: 14, rgb: '224, 242, 254', alpha: 0.12, seed: 22.6 },
+          { x: 444, y: 264, width: 88, height: 14, rgb: '224, 242, 254', alpha: 0.12, seed: 22.7 },
+        ],
+        framing: 'none',
+      };
+
+    case 'homestead_yard':
+      return {
+        ambientRgb: '12, 16, 30',
+        ambientAlpha: 0.11,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.36 }],
+        shafts: [
+          {
+            x: 340,
+            y: 0,
+            width: 84,
+            slantX: -66,
+            height: 292,
+            rgb: '176, 208, 244',
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 6,
+            seed: 23.1,
+          },
+        ],
+        pools: [
+          { x: 194, y: 146, radius: 74, rgb: '255, 198, 92', intensity: 0.24, aspect: 0.72, flicker: 0.05, seed: 23.2 },
+          { x: 112, y: 128, radius: 66, rgb: '255, 194, 88', intensity: 0.18, aspect: 0.78, flicker: 0.04, seed: 23.3 },
+          { x: 504, y: 166, radius: 58, rgb: '255, 152, 68', intensity: 0.26, aspect: 0.72, flicker: 0.20, seed: 23.4 },
+        ],
+        speculars: [{ x: 196, y: 234, width: 82, height: 14, rgb: '255, 206, 118', alpha: 0.12, seed: 23.5 }],
+        framing: 'timber_eaves',
+      };
+
+    case 'fortress_rooftop':
+      return {
+        ambientRgb: '10, 18, 34',
+        ambientAlpha: 0.09,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.34 }],
+        shafts: [
+          {
+            x: 112,
+            y: 0,
+            width: 72,
+            slantX: 62,
+            height: 288,
+            rgb: '92, 224, 255',
+            alpha: 0.085,
+            floorLanding: true,
+            motes: 7,
+            seed: 24.1,
+          },
+          {
+            x: 248,
+            y: 0,
+            width: 64,
+            slantX: 48,
+            height: 278,
+            rgb: '88, 232, 178',
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 6,
+            seed: 24.2,
+          },
+        ],
+        pools: [
+          { x: 466, y: 148, radius: 118, rgb: '112, 236, 156', intensity: 0.22, aspect: 0.56, flicker: 0.03, seed: 24.3 },
+          { x: 268, y: 182, radius: 36, rgb: '52, 211, 153', intensity: 0.18, aspect: 0.78, seed: 24.4 },
+        ],
+        speculars: [
+          { x: 184, y: 248, width: 92, height: 16, rgb: '112, 224, 255', alpha: 0.12, seed: 24.5 },
+          { x: 466, y: 234, width: 108, height: 16, rgb: '112, 236, 156', alpha: 0.12, seed: 24.6 },
+        ],
+        framing: 'none',
+      };
+
+    case 'winter_watch':
+      return {
+        ambientRgb: '12, 12, 28',
+        ambientAlpha: 0.11,
+        edgeVignetteAlpha: 0.14,
+        crevices: [{ y: 198, thickness: 3, alpha: 0.38 }],
+        shafts: [
+          {
+            x: 120,
+            y: 32,
+            width: 120,
+            slantX: -54,
+            height: 256,
+            rgb: '132, 174, 255',
+            alpha: 0.085,
+            floorLanding: true,
+            motes: 6,
+            seed: 25.1,
+          },
+        ],
+        pools: [
+          { x: 535, y: 148, radius: 112, rgb: '255, 146, 58', intensity: 0.30, aspect: 0.72, flicker: 0.12, seed: 25.2 },
+          { x: 502, y: 242, radius: 98, rgb: '255, 172, 78', intensity: 0.20, aspect: 0.36, flicker: 0.10, seed: 25.3 },
+          { x: 376, y: 212, radius: 58, rgb: '255, 188, 96', intensity: 0.15, aspect: 0.52, flicker: 0.05, seed: 25.4 },
+          { x: 24, y: 96, radius: 42, rgb: '244, 63, 94', intensity: 0.20, aspect: 0.9, flicker: 0.14, seed: 25.5 },
+        ],
+        speculars: [{ x: 496, y: 256, width: 92, height: 18, rgb: '255, 178, 92', alpha: 0.14, seed: 25.6 }],
+        framing: 'timber_eaves',
+      };
+
+    case 'spring_dawn':
+    default:
+      return {
+        ambientAlpha: 0.0,
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: '20, 22, 32',
+        crevices: [{ y: 198, thickness: 3, alpha: 0.24 }],
+        shafts: [
+          {
+            x: 332,
+            y: 0,
+            width: 112,
+            slantX: -120,
+            height: 306,
+            rgb: '255, 234, 168',
+            alpha: 0.10,
+            floorLanding: true,
+            motes: 9,
+            seed: 26.1,
+          },
+        ],
+        pools: [
+          { x: 378, y: 148, radius: 92, rgb: '255, 236, 158', intensity: 0.18, aspect: 0.72, seed: 26.2 },
+          { x: 280, y: 268, radius: 108, rgb: '255, 240, 176', intensity: 0.12, aspect: 0.34, seed: 26.3 },
+        ],
+        framing: 'foliage_boughs',
+      };
+  }
+}
+
 export function renderStoryStage(
   ctx: CanvasRenderingContext2D,
   state: StoryStageRenderState
@@ -4257,6 +4909,9 @@ export function renderStoryStage(
 
   drawStageFx(ctx, state);
 
+  // 4.5 Layer 4.5 — Pixelcore 2D Theatrical Diorama Lighting Pass (strictly BEFORE Layer 5 actor labels/emotes!)
+  applyPixelcoreSceneLighting(ctx, STAGE_W, STAGE_H, state.time, getStoryStagePixelcorePreset(state));
+
   // 5. Layer 5 — Crisp Unobstructed Actor Emotes & Nameplates + Death Gag Overlay (Strictly ABOVE Props & Weather!)
   const sortedOverlayActors = [...state.actors].sort((a, b) => a.y - b.y);
   for (const actor of sortedOverlayActors) {
@@ -4265,11 +4920,6 @@ export function renderStoryStage(
   if (state.deathGag) {
     drawDeathGag(ctx, state.deathGag, state.time);
   }
-
-  // Subtle theatrical vignette frame edges (layered crisp bars, zero blur)
-  ctx.fillStyle = 'rgba(12,6,24,0.18)';
-  ctx.fillRect(0, 0, STAGE_W, 6);
-  ctx.fillRect(0, STAGE_H - 6, STAGE_W, 6);
 
   // Restore close-up camera transform & draw cinema letterbox bars + dust motes + caption
   endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, STAGE_W, STAGE_H);

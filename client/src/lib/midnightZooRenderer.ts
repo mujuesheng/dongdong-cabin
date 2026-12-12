@@ -36,6 +36,13 @@ import {
   renderHorrorAtmosphereOverlay,
   renderHorrorSceneDetails,
 } from './horrorTheaterEngine';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+  type PixelcoreLightPool,
+  type PixelcoreSpecularStreak,
+  type PixelcoreVolumetricShaft,
+} from './pixelcoreLighting2D';
 
 export const ZOO_W = 640;
 export const ZOO_H = 360;
@@ -161,6 +168,8 @@ export interface ZooRenderState {
   showHints?: boolean;
   /** 0..1 progressive horror & blood/decay intensity (0 = clean normal zoo in Act 1, ramps up with clues & explodes to 1 in Otherworld!) */
   horrorIntensity?: number;
+  /** Optional explicit flag for Otherworld / blood-abyss mode (also inferred automatically when horrorIntensity >= 0.62) */
+  otherworldActive?: boolean;
 }
 
 const ZOO_SPECIES_TO_SPRITE: Record<ZooActorSpecies, MysteryCastSpriteId> = {
@@ -3750,6 +3759,277 @@ function drawZooHorrorDetails(ctx: CanvasRenderingContext2D, state: ZooRenderSta
   }
 }
 
+function buildZooPixelcorePreset(state: ZooRenderState): PixelcoreLightingPreset {
+  const dawn = clamp01(state.dawnProgress);
+  const nightScale = 1 - dawn * 0.85;
+  const horrorAmt = clamp01(state.horrorIntensity ?? 0);
+  const isOtherworld = Boolean(state.otherworldActive) || horrorAmt >= 0.62;
+
+  const ambientRgb = isOtherworld ? '24, 8, 26' : '12, 16, 40';
+  const ambientBase = isOtherworld ? 0.2 : state.zoneId === 'staff_archive' ? 0.12 : 0.14;
+  const edgeVignetteRgb = isOtherworld ? '22, 6, 16' : '10, 9, 22';
+  const edgeVignetteAlpha = isOtherworld ? 0.16 : 0.11;
+  const framingColor = isOtherworld ? '#160814' : '#0d0b18';
+
+  const lampWarmRgb = isOtherworld ? '248, 92, 74' : '255, 188, 96';
+  const lampCoolRgb = isOtherworld ? '236, 72, 114' : '92, 214, 255';
+  const lampFlicker = isOtherworld ? 0.2 : 0.08;
+  const moonShaftRgb = isOtherworld
+    ? '216, 74, 118'
+    : dawn > 0.35
+      ? '255, 222, 148'
+      : '148, 206, 255';
+
+  const crevices = [{ y: 256, thickness: 3, alpha: isOtherworld ? 0.4 : 0.34, rgb: '13, 11, 24' }];
+  const gradeRgb = isOtherworld ? '126, 20, 44' : undefined;
+  const gradeAlpha = isOtherworld ? 0.045 * nightScale : undefined;
+
+  switch (state.zoneId) {
+    case 'gate_plaza': {
+      const pools: PixelcoreLightPool[] = [
+        // Left & right wrought-iron gate lamps
+        { x: 92, y: 141, radius: 74, rgb: lampWarmRgb, intensity: 0.23, aspect: 0.8, flicker: lampFlicker, seed: 1.1 },
+        { x: 578, y: 141, radius: 72, rgb: lampCoolRgb, intensity: 0.21, aspect: 0.8, flicker: lampFlicker, seed: 1.7 },
+        // Visitor rules board overhead brass lantern
+        { x: 276, y: 132, radius: 68, rgb: lampWarmRgb, intensity: 0.2, aspect: 0.72, flicker: lampFlicker, seed: 2.3 },
+        // Ticket booth glowing multi-pane window
+        { x: 505, y: 195, radius: 66, rgb: isOtherworld ? '255, 118, 72' : '255, 196, 106', intensity: 0.22, aspect: 0.76, flicker: lampFlicker, seed: 2.9 },
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 124, y: 36, width: 66, slantX: 36, height: 242, rgb: moonShaftRgb, alpha: 0.09, floorLanding: true, motes: 6, seed: 1.4 },
+        { x: 374, y: 36, width: 72, slantX: 30, height: 242, rgb: moonShaftRgb, alpha: 0.09, floorLanding: true, motes: 6, seed: 2.1 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 92, y: 278, width: 58, height: 12, rgb: lampWarmRgb, alpha: 0.15, seed: 1.2 },
+        { x: 276, y: 276, width: 64, height: 12, rgb: lampWarmRgb, alpha: 0.14, seed: 1.8 },
+        { x: 505, y: 278, width: 62, height: 12, rgb: lampWarmRgb, alpha: 0.15, seed: 2.5 },
+        { x: 578, y: 278, width: 56, height: 12, rgb: lampCoolRgb, alpha: 0.15, seed: 3.1 },
+      ];
+      return {
+        ambientRgb,
+        ambientAlpha: ambientBase * nightScale,
+        edgeVignetteRgb,
+        edgeVignetteAlpha,
+        pools,
+        shafts,
+        crevices,
+        speculars,
+        framing: 'gothic_iron',
+        framingColor,
+        gradeRgb,
+        gradeAlpha,
+      };
+    }
+
+    case 'rabbit_deer_lane': {
+      const pools: PixelcoreLightPool[] = [
+        // Park footpath wrought-iron lamps
+        { x: 120, y: 141, radius: 74, rgb: lampCoolRgb, intensity: 0.21, aspect: 0.82, flicker: lampFlicker, seed: 4.1 },
+        { x: 434, y: 141, radius: 76, rgb: lampWarmRgb, intensity: 0.23, aspect: 0.82, flicker: lampFlicker, seed: 4.5 },
+        // Warm mushroom lanterns tucked along meadow fence
+        { x: 148, y: 206, radius: 44, rgb: lampWarmRgb, intensity: 0.17, aspect: 0.72, flicker: lampFlicker, seed: 4.9 },
+        { x: 318, y: 206, radius: 44, rgb: lampWarmRgb, intensity: 0.17, aspect: 0.72, flicker: lampFlicker, seed: 5.3 },
+        { x: 491, y: 206, radius: 44, rgb: lampWarmRgb, intensity: 0.17, aspect: 0.72, flicker: lampFlicker, seed: 5.7 },
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 162, y: 34, width: 64, slantX: 34, height: 244, rgb: moonShaftRgb, alpha: 0.09, floorLanding: true, motes: 6, seed: 4.2 },
+        { x: 446, y: 34, width: 64, slantX: 26, height: 244, rgb: moonShaftRgb, alpha: 0.09, floorLanding: true, motes: 6, seed: 4.8 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 120, y: 278, width: 58, height: 12, rgb: lampCoolRgb, alpha: 0.15, seed: 4.3 },
+        { x: 344, y: 276, width: 54, height: 12, rgb: isOtherworld ? '248, 92, 74' : '110, 231, 183', alpha: 0.14, seed: 4.7 },
+        { x: 434, y: 278, width: 64, height: 12, rgb: lampWarmRgb, alpha: 0.15, seed: 5.1 },
+      ];
+      return {
+        ambientRgb,
+        ambientAlpha: ambientBase * nightScale,
+        edgeVignetteRgb,
+        edgeVignetteAlpha,
+        pools,
+        shafts,
+        crevices,
+        speculars,
+        framing: 'gothic_iron',
+        framingColor,
+        gradeRgb,
+        gradeAlpha,
+      };
+    }
+
+    case 'whale_aquarium': {
+      const breakerP = clamp01(state.sonarBreakerPulled ?? 0);
+      const aquaRgb = '56, 232, 255';
+      const shaftRgb = isOtherworld ? '104, 212, 255' : aquaRgb;
+      const pools: PixelcoreLightPool[] = [
+        // Panoramic bioluminescent deep-sea glass tank bounce pools
+        { x: 180, y: 138, radius: 108, rgb: aquaRgb, intensity: 0.17 + breakerP * 0.06, aspect: 0.68, flicker: isOtherworld ? 0.14 : 0.04, seed: 6.1 },
+        { x: 320, y: 132, radius: 124, rgb: aquaRgb, intensity: 0.19 + breakerP * 0.07, aspect: 0.64, flicker: isOtherworld ? 0.14 : 0.04, seed: 6.5 },
+        { x: 468, y: 138, radius: 108, rgb: aquaRgb, intensity: 0.17 + breakerP * 0.06, aspect: 0.68, flicker: isOtherworld ? 0.14 : 0.04, seed: 6.9 },
+        // Illuminated aquarium maintenance log console
+        { x: 288, y: 204, radius: 60, rgb: aquaRgb, intensity: 0.21, aspect: 0.72, flicker: 0.06, seed: 7.2 },
+        // Bronze sonar breaker status pool (crimson alert -> cyan-emerald live)
+        {
+          x: 380,
+          y: 226,
+          radius: 46,
+          rgb: breakerP >= 0.5 ? '56, 232, 255' : '248, 86, 76',
+          intensity: 0.18,
+          aspect: 0.78,
+          flicker: breakerP >= 0.5 ? 0.06 : 0.2,
+          seed: 7.6,
+        },
+      ];
+      if (isOtherworld || !state.whaleSonarSolved) {
+        // Eerie crimson emergency pressure valve glow on left tank mullion
+        pools.push({
+          x: 176,
+          y: 212,
+          radius: isOtherworld ? 64 : 44,
+          rgb: '248, 72, 72',
+          intensity: isOtherworld ? 0.24 : 0.15,
+          aspect: 0.82,
+          flicker: 0.22,
+          seed: 7.9,
+        });
+      }
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 106, y: 38, width: 64, slantX: 26, height: 242, rgb: shaftRgb, alpha: 0.13 + breakerP * 0.04, floorLanding: true, motes: 8, seed: 6.2 },
+        { x: 284, y: 38, width: 74, slantX: 20, height: 242, rgb: shaftRgb, alpha: 0.14 + breakerP * 0.05, floorLanding: true, motes: 8, seed: 6.6 },
+        { x: 460, y: 38, width: 64, slantX: 16, height: 242, rgb: shaftRgb, alpha: 0.13 + breakerP * 0.04, floorLanding: true, motes: 8, seed: 7.1 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 118, y: 274, width: 74, height: 16, rgb: aquaRgb, alpha: 0.2 + breakerP * 0.06, seed: 6.3 },
+        { x: 232, y: 280, width: 84, height: 16, rgb: aquaRgb, alpha: 0.21 + breakerP * 0.06, seed: 6.7 },
+        { x: 348, y: 276, width: 88, height: 16, rgb: aquaRgb, alpha: 0.22 + breakerP * 0.06, seed: 7.3 },
+        { x: 462, y: 280, width: 78, height: 16, rgb: aquaRgb, alpha: 0.2 + breakerP * 0.06, seed: 7.7 },
+        { x: 556, y: 274, width: 64, height: 14, rgb: isOtherworld ? '248, 88, 92' : aquaRgb, alpha: 0.18, seed: 8.1 },
+      ];
+      return {
+        ambientRgb,
+        ambientAlpha: ambientBase * nightScale,
+        edgeVignetteRgb,
+        edgeVignetteAlpha,
+        pools,
+        shafts,
+        crevices: [
+          { y: 256, thickness: 3, alpha: 0.36, rgb: '13, 11, 24' },
+          { y: 36, thickness: 2, alpha: 0.24, rgb: '13, 11, 24' },
+        ],
+        speculars,
+        framing: 'gothic_iron',
+        framingColor,
+        gradeRgb,
+        gradeAlpha,
+      };
+    }
+
+    case 'lion_statue_square': {
+      const gateLift = clamp01(state.archiveGateLift ?? (state.staffRoomUnlocked ? 1 : 0));
+      const pools: PixelcoreLightPool[] = [
+        // Flanking wrought-iron plaza lamps
+        { x: 194, y: 141, radius: 74, rgb: lampWarmRgb, intensity: 0.23, aspect: 0.8, flicker: lampFlicker, seed: 9.1 },
+        { x: 442, y: 141, radius: 72, rgb: lampCoolRgb, intensity: 0.21, aspect: 0.8, flicker: lampFlicker, seed: 9.5 },
+        // Moonlit white-lion fountain basin shimmer
+        { x: 320, y: 211, radius: 78, rgb: isOtherworld ? '236, 78, 108' : '118, 214, 255', intensity: 0.19, aspect: 0.52, flicker: isOtherworld ? 0.16 : 0.05, seed: 9.9 },
+      ];
+      if (!state.staffRoomUnlocked || isOtherworld) {
+        pools.push({
+          x: 86,
+          y: 196,
+          radius: 54,
+          rgb: '248, 76, 72',
+          intensity: isOtherworld ? 0.24 : 0.14,
+          aspect: 0.82,
+          flicker: 0.2,
+          seed: 10.3,
+        });
+      }
+      if (gateLift > 0.05) {
+        pools.push({
+          x: 572,
+          y: 210,
+          radius: 76,
+          rgb: '255, 192, 96',
+          intensity: 0.24 * gateLift,
+          aspect: 0.78,
+          flicker: 0.08,
+          seed: 10.7,
+        });
+      }
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 196, y: 36, width: 66, slantX: 28, height: 244, rgb: moonShaftRgb, alpha: 0.09, floorLanding: true, motes: 6, seed: 9.2 },
+        { x: 318, y: 36, width: 72, slantX: 18, height: 244, rgb: moonShaftRgb, alpha: 0.1, floorLanding: true, motes: 6, seed: 9.6 },
+        { x: 442, y: 36, width: 62, slantX: 24, height: 244, rgb: moonShaftRgb, alpha: 0.09, floorLanding: true, motes: 6, seed: 10.1 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 194, y: 278, width: 62, height: 12, rgb: lampWarmRgb, alpha: 0.15, seed: 9.3 },
+        { x: 320, y: 276, width: 74, height: 14, rgb: isOtherworld ? '236, 86, 114' : '124, 218, 255', alpha: 0.17, seed: 9.7 },
+        { x: 442, y: 278, width: 62, height: 12, rgb: lampCoolRgb, alpha: 0.15, seed: 10.2 },
+      ];
+      return {
+        ambientRgb,
+        ambientAlpha: ambientBase * nightScale,
+        edgeVignetteRgb,
+        edgeVignetteAlpha,
+        pools,
+        shafts,
+        crevices,
+        speculars,
+        framing: 'gothic_iron',
+        framingColor,
+        gradeRgb,
+        gradeAlpha,
+      };
+    }
+
+    case 'staff_archive': {
+      const pools: PixelcoreLightPool[] = [
+        // Emerald-glass brass banker's lamp on oak archive desk
+        { x: 275, y: 192, radius: 78, rgb: isOtherworld ? '255, 118, 72' : '255, 194, 98', intensity: 0.24, aspect: 0.74, flicker: isOtherworld ? 0.18 : 0.06, seed: 11.1 },
+        { x: 318, y: 214, radius: 64, rgb: isOtherworld ? '248, 86, 82' : '255, 186, 92', intensity: 0.15, aspect: 0.56, flicker: lampFlicker, seed: 11.5 },
+      ];
+      if (state.projectorLit || state.stageCue === 'projector_beam' || state.stageCue === 'dawn_opening') {
+        pools.push({
+          x: 414,
+          y: 154,
+          radius: 86,
+          rgb: '56, 232, 255',
+          intensity: 0.24,
+          aspect: 0.62,
+          flicker: 0.08,
+          seed: 11.9,
+        });
+      }
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 204, y: 50, width: 84, slantX: 28, height: 228, rgb: moonShaftRgb, alpha: dawn > 0.3 ? 0.14 : 0.1, floorLanding: true, motes: 6, seed: 11.2 },
+        { x: 354, y: 50, width: 84, slantX: 24, height: 228, rgb: moonShaftRgb, alpha: dawn > 0.3 ? 0.14 : 0.1, floorLanding: true, motes: 6, seed: 11.6 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 102, y: 278, width: 54, height: 12, rgb: lampWarmRgb, alpha: 0.13, seed: 11.3 },
+        { x: 275, y: 278, width: 68, height: 12, rgb: lampWarmRgb, alpha: 0.15, seed: 11.7 },
+        { x: 536, y: 278, width: 54, height: 12, rgb: moonShaftRgb, alpha: 0.14, seed: 12.1 },
+      ];
+      return {
+        ambientRgb,
+        ambientAlpha: ambientBase * nightScale,
+        edgeVignetteRgb,
+        edgeVignetteAlpha,
+        pools,
+        shafts,
+        crevices: [
+          { y: 256, thickness: 3, alpha: 0.36, rgb: '13, 11, 24' },
+          { y: 42, thickness: 2, alpha: 0.22, rgb: '13, 11, 24' },
+        ],
+        speculars,
+        framing: 'gothic_iron',
+        framingColor,
+        gradeRgb,
+        gradeAlpha,
+      };
+    }
+  }
+}
+
 function drawForegroundCurb(ctx: CanvasRenderingContext2D): void {
   beginHiRes(ctx);
   rect(ctx, 0, 636, HIRES_W, 84, '#070b14');
@@ -3887,6 +4167,9 @@ export function renderMidnightZooZone(
 
   // 6. Moonlight Atmosphere & Sunrise Finale Rays
   drawZooAtmosphere(ctx, state);
+
+  // 6B. Pixelcore 2D Scene Lighting, Bioluminescent Aquarium Shafts, Crevice Occlusion & Gothic Iron Framing
+  applyPixelcoreSceneLighting(ctx, ZOO_W, ZOO_H, state.time, buildZooPixelcorePreset(state));
 
   // 7. Foreground Architectural Curb
   drawForegroundCurb(ctx);

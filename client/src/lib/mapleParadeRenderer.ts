@@ -46,6 +46,10 @@ import {
   renderHorrorSceneDetails,
   type HorrorSceneGrimeConfig,
 } from './horrorTheaterEngine';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from './pixelcoreLighting2D';
 
 export const MAPLE_W = 640;
 export const MAPLE_H = 360;
@@ -192,6 +196,8 @@ export interface MapleRenderState {
   cluesFound?: number;
   /** 0..1 live Oumagatoki (逢魔里世界) shift level from otherworldShiftEngine */
   otherworldLevel?: number;
+  /** Optional explicit Oumagatoki (里世界) flag synced with otherworldLevel */
+  otherworldActive?: boolean;
   /** Whether the Scene 1 Four-Element Talisman Seal bonus puzzle (`maple_talisman_seal`) is solved */
   talismanSealSolved?: boolean;
 }
@@ -3506,15 +3512,15 @@ function drawMapleAtmosphere(ctx: CanvasRenderingContext2D, state: MapleRenderSt
   const t = state.time;
   const parade = clamp01(state.paradeProgress);
 
-  // Subtle autumn lantern night shading mask (always cozy and legible, zero blur!)
+  // Subtle autumn lantern night shading mask (kept light so Pixelcore 2D lighting carries the mood cleanly)
   let darkAlpha =
     state.sceneId === 'bamboo_fox_shrine'
-      ? 0.22
+      ? 0.12
       : state.sceneId === 'umbrella_workshop'
-        ? 0.14
+        ? 0.08
         : state.sceneId === 'torii_steps'
-          ? 0.16
-          : 0.12;
+          ? 0.09
+          : 0.07;
   if (state.stageCue === 'moon_parade' || state.mainLanternLit) {
     darkAlpha *= 0.24;
   }
@@ -3704,6 +3710,371 @@ function getMapleHorrorSceneGrime(
         scratches: [{ x: 138, y: 168, count: 4, len: 18 }],
         shadowEyes: { x: 546, y: 186, color: '#ef4444' },
       };
+  }
+}
+
+function buildMaplePixelcorePreset(
+  state: MapleRenderState,
+  owLevel: number
+): PixelcoreLightingPreset {
+  const parade = clamp01(state.paradeProgress);
+  const bloom = clamp01(state.lanternBloom ?? (state.mainLanternLit ? 1 : 0));
+  const owBlend = state.otherworldActive ? 1 : clamp01(owLevel);
+  const otherworld = owBlend >= 0.25;
+
+  // Normal: deep plum-indigo twilight (0.14); Otherworld: crimson-violet eclipse (0.20)
+  const ambientRgb = otherworld ? '28, 8, 22' : '18, 12, 34';
+  const baseAmbient = 0.14 + owBlend * 0.06;
+  const ambientAlpha = Math.max(0.1, Math.min(0.2, baseAmbient - parade * 0.035));
+
+  const vermilionRgb = otherworld ? '255, 76, 62' : '255, 118, 68';
+  const amberRgb = otherworld ? '240, 102, 74' : '255, 202, 110';
+  const moonShaftRgb = otherworld ? '224, 148, 178' : '196, 220, 255';
+  const cobbleSpecRgb = otherworld ? '255, 118, 102' : '255, 198, 134';
+  const lanternFlicker = otherworld ? 0.12 : 0.09;
+
+  // Player's hand-held red festival paper lantern follows player cleanly
+  const dir = state.facing === 'right' ? 1 : -1;
+  const playerLanternPool = {
+    x: Math.round(state.playerX + dir * 15),
+    y: Math.round(MAPLE_FLOOR_Y - 34 - state.playerHopY),
+    radius: 54,
+    rgb: vermilionRgb,
+    intensity: 0.16,
+    aspect: 0.8,
+    flicker: lanternFlicker,
+    seed: 99.1,
+  };
+
+  switch (state.sceneId) {
+    case 'torii_steps':
+      return {
+        ambientRgb,
+        ambientAlpha,
+        edgeVignetteAlpha: otherworld ? 0.16 : 0.13,
+        edgeVignetteRgb: otherworld ? '20, 6, 16' : '12, 8, 24',
+        crevices: [{ y: 258, thickness: 4, alpha: 0.34 }],
+        shafts: [
+          // Silver moonlight slicing through autumn maple canopies & monumental Torii gate
+          {
+            x: 110,
+            y: 24,
+            width: 34,
+            slantX: 56,
+            height: 244,
+            rgb: moonShaftRgb,
+            alpha: 0.09,
+            floorLanding: true,
+            motes: 5,
+            seed: 11,
+          },
+          {
+            x: 274,
+            y: 120,
+            width: 46,
+            slantX: 44,
+            height: 152,
+            rgb: moonShaftRgb,
+            alpha: 0.1,
+            floorLanding: true,
+            motes: 6,
+            seed: 22,
+          },
+          {
+            x: 454,
+            y: 28,
+            width: 38,
+            slantX: -48,
+            height: 240,
+            rgb: moonShaftRgb,
+            alpha: 0.09,
+            floorLanding: true,
+            motes: 5,
+            seed: 33,
+          },
+        ],
+        pools: [
+          // Flanking vermilion chochin lanterns on Torii
+          { x: 184, y: 152, radius: 68, rgb: vermilionRgb, intensity: 0.22, aspect: 0.78, flicker: lanternFlicker, seed: 1.2 },
+          { x: 408, y: 152, radius: 68, rgb: vermilionRgb, intensity: 0.22, aspect: 0.78, flicker: lanternFlicker, seed: 2.5 },
+          // Carved stone Toro lantern warm amber pools
+          { x: 74, y: 218, radius: 62, rgb: amberRgb, intensity: 0.2, aspect: 0.76, flicker: lanternFlicker, seed: 3.8 },
+          { x: 486, y: 218, radius: 66, rgb: amberRgb, intensity: 0.2, aspect: 0.76, flicker: lanternFlicker, seed: 4.4 },
+          // Center wind-chime & flagstone bounce
+          { x: 292, y: 174, radius: 58, rgb: amberRgb, intensity: 0.16, aspect: 0.8, flicker: 0.07, seed: 5.1 },
+          { x: 296, y: 274, radius: 110, rgb: vermilionRgb, intensity: 0.14, aspect: 0.3, flicker: 0.07, seed: 6.3 },
+          playerLanternPool,
+        ],
+        speculars: [
+          { x: 146, y: 274, width: 74, height: 14, rgb: cobbleSpecRgb, alpha: 0.15, seed: 1 },
+          { x: 296, y: 280, width: 96, height: 14, rgb: moonShaftRgb, alpha: 0.13, seed: 2 },
+          { x: 462, y: 274, width: 76, height: 14, rgb: cobbleSpecRgb, alpha: 0.15, seed: 3 },
+        ],
+        framing: 'maple_twigs',
+        framingColor: otherworld ? '#160612' : '#0d0b18',
+      };
+
+    case 'maple_teahouse':
+      return {
+        ambientRgb,
+        ambientAlpha: Math.max(0.1, ambientAlpha - 0.01),
+        edgeVignetteAlpha: otherworld ? 0.16 : 0.13,
+        edgeVignetteRgb: otherworld ? '20, 6, 16' : '14, 9, 24',
+        crevices: [
+          { y: 258, thickness: 4, alpha: 0.32 },
+          { y: 46, thickness: 3, alpha: 0.22 },
+        ],
+        shafts: [
+          // Soft backlit shoji window moonlight shafts across tatami mats
+          {
+            x: 96,
+            y: 62,
+            width: 48,
+            slantX: 48,
+            height: 208,
+            rgb: otherworld ? moonShaftRgb : '255, 224, 168',
+            alpha: 0.09,
+            floorLanding: true,
+            motes: 5,
+            seed: 41,
+          },
+          {
+            x: 270,
+            y: 62,
+            width: 48,
+            slantX: 44,
+            height: 208,
+            rgb: otherworld ? moonShaftRgb : '255, 224, 168',
+            alpha: 0.09,
+            floorLanding: true,
+            motes: 5,
+            seed: 52,
+          },
+        ],
+        pools: [
+          // Three swaying red paper chochin lanterns under cedar rafters
+          { x: 153, y: 74, radius: 66, rgb: vermilionRgb, intensity: 0.22, aspect: 0.76, flicker: lanternFlicker, seed: 7.1 },
+          { x: 323, y: 72, radius: 74, rgb: vermilionRgb, intensity: 0.23, aspect: 0.76, flicker: lanternFlicker, seed: 8.3 },
+          { x: 494, y: 74, radius: 66, rgb: vermilionRgb, intensity: 0.21, aspect: 0.76, flicker: lanternFlicker, seed: 9.2 },
+          // Chabudai tea table & lectern scroll warm amber pools
+          { x: 224, y: 214, radius: 78, rgb: amberRgb, intensity: 0.2, aspect: 0.56, flicker: 0.08, seed: 10.1 },
+          { x: 348, y: 204, radius: 72, rgb: amberRgb, intensity: 0.18, aspect: 0.58, flicker: 0.08, seed: 11.4 },
+          playerLanternPool,
+        ],
+        speculars: [
+          { x: 218, y: 274, width: 82, height: 12, rgb: cobbleSpecRgb, alpha: 0.13, seed: 4 },
+          { x: 356, y: 280, width: 88, height: 12, rgb: cobbleSpecRgb, alpha: 0.12, seed: 5 },
+          { x: 488, y: 274, width: 68, height: 12, rgb: cobbleSpecRgb, alpha: 0.12, seed: 6 },
+        ],
+        framing: 'maple_twigs',
+        framingColor: otherworld ? '#160612' : '#0d0b18',
+      };
+
+    case 'umbrella_workshop':
+      return {
+        ambientRgb,
+        ambientAlpha,
+        edgeVignetteAlpha: otherworld ? 0.17 : 0.14,
+        edgeVignetteRgb: otherworld ? '20, 6, 16' : '12, 8, 22',
+        crevices: [
+          { y: 258, thickness: 4, alpha: 0.34 },
+          { y: 42, thickness: 3, alpha: 0.22 },
+        ],
+        shafts: [
+          // Silver moonlight slicing diagonally through right autumn lattice window
+          {
+            x: 446,
+            y: 56,
+            width: 56,
+            slantX: -66,
+            height: 214,
+            rgb: moonShaftRgb,
+            alpha: 0.11,
+            floorLanding: true,
+            motes: 6,
+            seed: 63,
+          },
+          {
+            x: 504,
+            y: 56,
+            width: 34,
+            slantX: -54,
+            height: 214,
+            rgb: moonShaftRgb,
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 4,
+            seed: 74,
+          },
+        ],
+        pools: [
+          // Shelf drying lanterns
+          { x: 122, y: 184, radius: 68, rgb: vermilionRgb, intensity: 0.22, aspect: 0.78, flicker: lanternFlicker, seed: 12.2 },
+          // Center crimson-gold maple wagasa hero workbench pool
+          { x: 276, y: 184, radius: 84, rgb: vermilionRgb, intensity: 0.22, aspect: 0.72, flicker: 0.08, seed: 13.5 },
+          { x: 276, y: 274, radius: 96, rgb: amberRgb, intensity: 0.14, aspect: 0.32, flicker: 0.07, seed: 14.3 },
+          // Hanging craftsman amber lantern
+          { x: 392, y: 154, radius: 70, rgb: amberRgb, intensity: 0.22, aspect: 0.78, flicker: lanternFlicker, seed: 15.1 },
+          playerLanternPool,
+        ],
+        speculars: [
+          { x: 154, y: 276, width: 68, height: 14, rgb: cobbleSpecRgb, alpha: 0.14, seed: 7 },
+          { x: 282, y: 280, width: 84, height: 14, rgb: cobbleSpecRgb, alpha: 0.14, seed: 8 },
+          { x: 422, y: 274, width: 78, height: 14, rgb: moonShaftRgb, alpha: 0.14, seed: 9 },
+        ],
+        framing: 'maple_twigs',
+        framingColor: otherworld ? '#160612' : '#0d0b18',
+      };
+
+    case 'bamboo_fox_shrine':
+      return {
+        ambientRgb,
+        ambientAlpha: Math.min(0.2, ambientAlpha + 0.01),
+        edgeVignetteAlpha: otherworld ? 0.17 : 0.14,
+        edgeVignetteRgb: otherworld ? '20, 6, 16' : '10, 14, 24',
+        crevices: [{ y: 258, thickness: 4, alpha: 0.34 }],
+        shafts: [
+          // Silver moonlight shafts slicing through tall segmented jade bamboo canopy
+          {
+            x: 120,
+            y: 0,
+            width: 38,
+            slantX: 64,
+            height: 270,
+            rgb: moonShaftRgb,
+            alpha: 0.1,
+            floorLanding: true,
+            motes: 6,
+            seed: 81,
+          },
+          {
+            x: 262,
+            y: 0,
+            width: 44,
+            slantX: 60,
+            height: 270,
+            rgb: moonShaftRgb,
+            alpha: 0.11,
+            floorLanding: true,
+            motes: 6,
+            seed: 92,
+          },
+          {
+            x: 424,
+            y: 0,
+            width: 38,
+            slantX: 56,
+            height: 270,
+            rgb: moonShaftRgb,
+            alpha: 0.09,
+            floorLanding: true,
+            motes: 5,
+            seed: 103,
+          },
+        ],
+        pools: [
+          // Fox-shrine eaves swaying chochin lanterns
+          { x: 219, y: 150, radius: 60, rgb: vermilionRgb, intensity: 0.21, aspect: 0.78, flicker: lanternFlicker, seed: 16.2 },
+          { x: 341, y: 150, radius: 60, rgb: vermilionRgb, intensity: 0.21, aspect: 0.78, flicker: lanternFlicker, seed: 17.4 },
+          // Path paper Andon lanterns lining wet mossy cobblestones
+          { x: 98, y: 252, radius: 52, rgb: amberRgb, intensity: 0.18, aspect: 0.44, flicker: lanternFlicker, seed: 18.1 },
+          { x: 178, y: 252, radius: 52, rgb: amberRgb, intensity: 0.18, aspect: 0.44, flicker: lanternFlicker, seed: 19.3 },
+          { x: 387, y: 252, radius: 52, rgb: amberRgb, intensity: 0.18, aspect: 0.44, flicker: lanternFlicker, seed: 20.5 },
+          { x: 481, y: 252, radius: 52, rgb: amberRgb, intensity: 0.18, aspect: 0.44, flicker: lanternFlicker, seed: 21.7 },
+          // Emerald bamboo flute shrine glow
+          {
+            x: 280,
+            y: 208,
+            radius: 62,
+            rgb: otherworld ? vermilionRgb : '116, 238, 196',
+            intensity: 0.16,
+            aspect: 0.7,
+            flicker: 0.07,
+            seed: 22.9,
+          },
+          playerLanternPool,
+        ],
+        speculars: [
+          { x: 148, y: 276, width: 76, height: 14, rgb: moonShaftRgb, alpha: 0.14, seed: 10 },
+          { x: 284, y: 282, width: 88, height: 14, rgb: cobbleSpecRgb, alpha: 0.15, seed: 11 },
+          { x: 446, y: 276, width: 78, height: 14, rgb: moonShaftRgb, alpha: 0.14, seed: 12 },
+        ],
+        framing: 'maple_twigs',
+        framingColor: otherworld ? '#160612' : '#0d0b18',
+      };
+
+    case 'moonlit_altar':
+    default: {
+      const lit = state.mainLanternLit || parade > 0.05 || bloom > 0.05;
+      return {
+        ambientRgb,
+        ambientAlpha: Math.max(0.1, ambientAlpha - bloom * 0.03),
+        edgeVignetteAlpha: otherworld ? 0.16 : 0.13,
+        edgeVignetteRgb: otherworld ? '20, 6, 16' : '12, 8, 24',
+        crevices: [{ y: 258, thickness: 4, alpha: 0.32 }],
+        shafts: [
+          // Twin harvest-moon volumetric shafts framing the mountaintop pavilion
+          {
+            x: 184,
+            y: 34,
+            width: 52,
+            slantX: 46,
+            height: 236,
+            rgb: lit && !otherworld ? '255, 226, 154' : moonShaftRgb,
+            alpha: lit ? 0.12 : 0.09,
+            floorLanding: true,
+            motes: 6,
+            seed: 111,
+          },
+          {
+            x: 404,
+            y: 34,
+            width: 52,
+            slantX: -46,
+            height: 236,
+            rgb: lit && !otherworld ? '255, 226, 154' : moonShaftRgb,
+            alpha: lit ? 0.12 : 0.09,
+            floorLanding: true,
+            motes: 6,
+            seed: 122,
+          },
+        ],
+        pools: [
+          // Giant Main Return Lantern & bronze brazier hearth
+          {
+            x: 320,
+            y: 178,
+            radius: lit ? 116 : 78,
+            rgb: lit && !otherworld ? amberRgb : vermilionRgb,
+            intensity: lit ? 0.28 : 0.18,
+            aspect: 0.8,
+            flicker: lanternFlicker,
+            seed: 23.1,
+          },
+          {
+            x: 320,
+            y: 272,
+            radius: lit ? 132 : 96,
+            rgb: vermilionRgb,
+            intensity: lit ? 0.18 : 0.13,
+            aspect: 0.3,
+            flicker: lanternFlicker,
+            seed: 24.4,
+          },
+          // Arching pavilion lantern garlands
+          { x: 174, y: 84, radius: 64, rgb: vermilionRgb, intensity: 0.2, aspect: 0.74, flicker: lanternFlicker, seed: 25.2 },
+          { x: 466, y: 84, radius: 64, rgb: vermilionRgb, intensity: 0.2, aspect: 0.74, flicker: lanternFlicker, seed: 26.8 },
+          playerLanternPool,
+        ],
+        speculars: [
+          { x: 192, y: 276, width: 76, height: 14, rgb: cobbleSpecRgb, alpha: 0.15, seed: 13 },
+          { x: 320, y: 282, width: 108, height: 16, rgb: lit && !otherworld ? '255, 222, 138' : cobbleSpecRgb, alpha: 0.18, seed: 14 },
+          { x: 448, y: 276, width: 76, height: 14, rgb: cobbleSpecRgb, alpha: 0.15, seed: 15 },
+        ],
+        framing: 'maple_twigs',
+        framingColor: otherworld ? '#160612' : '#0d0b18',
+      };
+    }
   }
 }
 
@@ -3899,6 +4270,15 @@ export function renderMapleParadeScene(
 
   // 6. Autumn Lantern Atmospheric Lighting & Stage Cues
   drawMapleAtmosphere(ctx, state);
+
+  // 6b. Pixelcore 2D Scene Lighting (plum-indigo twilight / crimson-violet eclipse, lantern pools, moonlight shafts & wet cobble sheen)
+  applyPixelcoreSceneLighting(
+    ctx,
+    MAPLE_W,
+    MAPLE_H,
+    state.time,
+    buildMaplePixelcorePreset(state, owLevel)
+  );
 
   // 7. Native 1280×720 Foreground Architectural Sill
   ctx.save();

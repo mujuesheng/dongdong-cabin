@@ -15,6 +15,10 @@ import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
 import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
 import { getEquippedTrainSkin } from './anomalyTrainData';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from './pixelcoreLighting2D';
 
 export const SEASIDE_W = 640;
 export const SEASIDE_H = 360;
@@ -3131,10 +3135,71 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   drawSeagullsAndSeasonParticles(ctx, t, state.skyMode, state.season);
   drawForegroundCoastalProps(ctx, t, state.season);
 
-  // 10. Subtle cohesive sky-mood atmosphere veil
-  if (state.skyMode !== 'day') {
-    fillR(ctx, 0, 0, SEASIDE_W, SEASIDE_H, pal.ambientTint);
-  }
+  // 10. Pixelcore 2D Coastal Lighting: Lighthouse volumetric beacon, Otter Café warm window pools & ocean/tide-pool specular shimmer
+  const isDay = state.skyMode === 'day';
+  const isSunset = state.skyMode === 'sunset';
+  const poolScale = isDay ? 0.26 : isSunset ? 0.74 : 1.0;
+  const beaconSwingX = Math.round(-165 + Math.sin(t * 0.78) * 68);
+  const oceanSpecRgb = isDay ? '224, 248, 255' : isSunset ? '255, 198, 128' : '164, 222, 255';
+  const seasideLighting: PixelcoreLightingPreset = {
+    ambientRgb: isSunset ? '42, 18, 48' : '10, 16, 42',
+    ambientAlpha: isDay ? 0 : isSunset ? 0.08 : 0.15,
+    edgeVignetteAlpha: isDay ? 0 : isSunset ? 0.09 : 0.15,
+    gradeRgb: isSunset ? '255, 174, 102' : undefined,
+    gradeAlpha: isSunset ? 0.035 : 0,
+    shafts: isDay
+      ? [
+          {
+            x: 432,
+            y: 16,
+            width: 78,
+            slantX: -124,
+            height: 214,
+            rgb: '255, 240, 178',
+            alpha: 0.085,
+            floorLanding: false,
+            motes: 5,
+            seed: 301,
+          },
+        ]
+      : [
+          {
+            x: 566,
+            y: 72,
+            width: 28,
+            slantX: beaconSwingX,
+            height: 146,
+            rgb: isSunset ? '255, 224, 134' : '255, 242, 162',
+            alpha: isSunset ? 0.11 : 0.15,
+            floorLanding: false,
+            motes: 7,
+            seed: 302,
+          },
+        ],
+    pools: [
+      // Lighthouse Fresnel lantern & arched stone doorway
+      { x: 582, y: 72, radius: 52, rgb: '255, 238, 148', intensity: 0.34 * poolScale, aspect: 0.88, flicker: 0.04, seed: 303 },
+      { x: 582, y: 178, radius: 42, rgb: '255, 212, 114', intensity: 0.24 * poolScale, aspect: 0.78, flicker: 0.04, seed: 304 },
+      // Otter Café warm counter window, doorway & stone patio floor spill
+      { x: 510, y: 236, radius: 54, rgb: '255, 198, 102', intensity: 0.32 * poolScale, aspect: 0.76, flicker: 0.05, seed: 305 },
+      { x: 538, y: 242, radius: 44, rgb: '255, 190, 96', intensity: 0.26 * poolScale, aspect: 0.78, flicker: 0.04, seed: 306 },
+      { x: 518, y: 268, radius: 66, rgb: '255, 196, 108', intensity: 0.19 * poolScale, aspect: 0.34, seed: 307 },
+      // Deep-sea fishing pier lantern & coastal station canopy glow
+      { x: 448, y: 226, radius: 48, rgb: '255, 206, 112', intensity: 0.26 * poolScale, aspect: 0.76, flicker: 0.06, seed: 308 },
+      { x: 82, y: 192, radius: 60, rgb: '255, 204, 118', intensity: 0.24 * poolScale, aspect: 0.68, flicker: 0.03, seed: 309 },
+    ],
+    speculars: [
+      // Open ocean sun/moon/lighthouse glint bands
+      { x: 246, y: 164, width: 108, height: 18, rgb: oceanSpecRgb, alpha: isDay ? 0.18 : 0.22, seed: 310 },
+      { x: 416, y: 184, width: 96, height: 16, rgb: isDay ? oceanSpecRgb : '255, 232, 148', alpha: isDay ? 0.16 : 0.22, seed: 311 },
+      // Three coastal tide pools specular shimmer (synced to SEASIDE_TIDE_POOLS)
+      { x: 196, y: 270, width: 34, height: 8, rgb: oceanSpecRgb, alpha: isDay ? 0.16 : 0.22, seed: 312 },
+      { x: 254, y: 252, width: 38, height: 8, rgb: oceanSpecRgb, alpha: isDay ? 0.18 : 0.24, seed: 313 },
+      { x: 304, y: 276, width: 32, height: 8, rgb: oceanSpecRgb, alpha: isDay ? 0.16 : 0.22, seed: 314 },
+    ],
+    framing: 'none',
+  };
+  applyPixelcoreSceneLighting(ctx, SEASIDE_W, SEASIDE_H, t, seasideLighting);
 
   ctx.restore();
 }

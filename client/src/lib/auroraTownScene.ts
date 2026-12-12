@@ -11,6 +11,10 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from './pixelcoreLighting2D';
 
 export const AURORA_W = 640;
 export const AURORA_H = 360;
@@ -3261,4 +3265,97 @@ export function renderAuroraTownScene(
   drawHiResSprucePine(ctx, 1262, 688, 0.88, t, 9.3, skyMode);
 
   endHiRes(ctx);
+
+  // 10. Pixelcore 2D Alpine Lighting (640x360 logical space): Emerald-cyan aurora skylight wash,
+  //     cozy Cocoa Chalet & Belltower amber pools, alpine streetlamps & starlight ice-rink specular shimmer
+  const isDay = skyMode === 'day';
+  const isSunset = skyMode === 'sunset';
+  const poolScale = isDay ? 0.26 : isSunset ? 0.76 : 1.0;
+  const auroraLighting: PixelcoreLightingPreset = {
+    ambientRgb: isSunset ? '34, 18, 52' : '10, 18, 42',
+    ambientAlpha: isDay ? 0 : isSunset ? 0.08 : 0.14,
+    edgeVignetteAlpha: isDay ? 0 : isSunset ? 0.09 : 0.14,
+    gradeRgb: isDay ? undefined : isSunset ? '176, 134, 246' : '72, 232, 198',
+    gradeAlpha: isDay ? 0 : isSunset ? 0.03 : 0.04,
+    shafts: isDay
+      ? [
+          {
+            x: 266,
+            y: 16,
+            width: 82,
+            slantX: 38,
+            height: 222,
+            rgb: '220, 246, 255',
+            alpha: 0.085,
+            floorLanding: false,
+            motes: 5,
+            seed: 401,
+          },
+        ]
+      : [
+          {
+            x: 256,
+            y: 14,
+            width: 84,
+            slantX: 32,
+            height: 226,
+            rgb: '86, 246, 204',
+            alpha: isSunset ? 0.1 : 0.14,
+            floorLanding: true,
+            motes: 7,
+            seed: 402,
+          },
+          {
+            x: 374,
+            y: 18,
+            width: 68,
+            slantX: -24,
+            height: 218,
+            rgb: '112, 214, 255',
+            alpha: isSunset ? 0.085 : 0.12,
+            floorLanding: false,
+            motes: 6,
+            seed: 403,
+          },
+        ],
+    pools: [
+      // Cocoa Chalet warm amber windows & snow-patio floor spill
+      { x: 184, y: 222, radius: 64, rgb: '255, 188, 94', intensity: 0.32 * poolScale, aspect: 0.78, flicker: 0.06, seed: 404 },
+      { x: 184, y: 266, radius: 74, rgb: '255, 194, 106', intensity: 0.2 * poolScale, aspect: 0.34, flicker: 0.05, seed: 405 },
+      // Pine Belltower belfry golden lantern & snow plaza pool
+      { x: 458, y: 172, radius: 58, rgb: '255, 206, 108', intensity: 0.3 * poolScale, aspect: 0.82, flicker: 0.05, seed: 406 },
+      { x: 458, y: 256, radius: 64, rgb: '255, 198, 104', intensity: 0.18 * poolScale, aspect: 0.36, seed: 407 },
+      // Snowstorm Manor archway & Aurora Station warm canopy glow
+      { x: 568, y: 202, radius: 62, rgb: '255, 192, 108', intensity: 0.24 * poolScale, aspect: 0.78, flicker: 0.04, seed: 408 },
+      { x: 66, y: 212, radius: 56, rgb: '255, 200, 112', intensity: 0.24 * poolScale, aspect: 0.74, flicker: 0.03, seed: 409 },
+      // Four alpine cobblestone promenade street lamps (1280x720 ÷ 2)
+      { x: 127, y: 258, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 410 },
+      { x: 277, y: 286, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 411 },
+      { x: 417, y: 264, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 412 },
+      { x: 518, y: 268, radius: 36, rgb: '255, 206, 118', intensity: 0.22 * poolScale, aspect: 0.62, flicker: 0.05, seed: 413 },
+    ],
+    speculars: [
+      // Starlight frozen ice-rink specular shimmer reflecting aurora & sky
+      {
+        x: 332,
+        y: 230,
+        width: 96,
+        height: 20,
+        rgb: isDay ? '230, 248, 255' : '118, 248, 224',
+        alpha: isDay ? 0.18 : 0.25,
+        seed: 414,
+      },
+      {
+        x: 338,
+        y: 252,
+        width: 76,
+        height: 14,
+        rgb: isDay ? '255, 250, 224' : '152, 226, 255',
+        alpha: isDay ? 0.15 : 0.22,
+        seed: 415,
+      },
+    ],
+    framing: 'none',
+  };
+  applyPixelcoreSceneLighting(ctx, AURORA_W, AURORA_H, t, auroraLighting);
 }

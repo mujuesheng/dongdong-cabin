@@ -59,6 +59,10 @@ import {
 } from '../lib/townSeason';
 import { renderIndoorScene, WORLD_H, WORLD_W } from '../lib/terrariaScenes';
 import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from '../lib/pixelcoreLighting2D';
+import {
   computeWalkPath,
   INDOOR_COLLISIONS,
   isPositionWalkable,
@@ -220,6 +224,294 @@ const SUNROOM_BOXES: HotspotBox[] = [
   { id: 'archiveWall', label: '🗂️ K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 58, walkX: 446, walkY: 234 },
   { id: 'starTea', label: '🍵 星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 564, walkY: 266 },
 ];
+
+function buildIndoorPixelcoreLighting(
+  room: IndoorRoom | 'arcade',
+  skyMode: SkyMode,
+  lampOn: boolean,
+  fireOn: boolean,
+  resting: boolean
+): PixelcoreLightingPreset {
+  const isDay = skyMode === 'day';
+  const isSunset = skyMode === 'sunset';
+
+  if (room === 'arcade') {
+    return {
+      ambientRgb: '14, 10, 38',
+      ambientAlpha: 0.14,
+      edgeVignetteRgb: '10, 8, 26',
+      edgeVignetteAlpha: 0.16,
+      crevices: [{ y: 197, x0: 0, x1: WORLD_W, thickness: 4, alpha: 0.36 }],
+      pools: [
+        { x: 148, y: 148, radius: 66, rgb: '244, 104, 212', intensity: 0.24, aspect: 0.78, flicker: 0.04, seed: 41 },
+        { x: 284, y: 146, radius: 68, rgb: '86, 232, 255', intensity: 0.24, aspect: 0.78, flicker: 0.03, seed: 42 },
+        { x: 432, y: 148, radius: 66, rgb: '244, 104, 212', intensity: 0.22, aspect: 0.78, flicker: 0.04, seed: 43 },
+        { x: 548, y: 152, radius: 58, rgb: '124, 240, 255', intensity: 0.22, aspect: 0.78, flicker: 0.03, seed: 44 },
+        { x: 216, y: 224, radius: 92, rgb: '236, 114, 218', intensity: 0.15, aspect: 0.32, seed: 45 },
+        { x: 432, y: 224, radius: 92, rgb: '92, 226, 255', intensity: 0.15, aspect: 0.32, seed: 46 },
+      ],
+      speculars: [
+        { x: 154, y: 222, width: 64, height: 14, rgb: '244, 132, 224', alpha: 0.18, seed: 47 },
+        { x: 290, y: 226, width: 72, height: 14, rgb: '116, 238, 255', alpha: 0.18, seed: 48 },
+        { x: 446, y: 224, width: 68, height: 14, rgb: '244, 132, 224', alpha: 0.16, seed: 49 },
+      ],
+      framing: 'none',
+    };
+  }
+
+  if (room === 'sunroom') {
+    const shaftRgb = isDay ? '255, 236, 174' : isSunset ? '255, 184, 122' : '132, 212, 255';
+    const shaftAlpha = isDay ? 0.1 : isSunset ? 0.13 : 0.14;
+    const spotScale = isDay ? 0.36 : isSunset ? 0.78 : 1.0;
+
+    return {
+      ambientRgb: isSunset ? '32, 16, 48' : '10, 14, 38',
+      ambientAlpha: isDay ? 0 : isSunset ? 0.07 : 0.14,
+      edgeVignetteAlpha: isDay ? 0 : isSunset ? 0.09 : 0.14,
+      crevices: [{ y: 198, x0: 0, x1: WORLD_W, thickness: 4, alpha: 0.3 }],
+      shafts: [
+        {
+          x: 112,
+          y: 36,
+          width: 68,
+          slantX: -36,
+          height: 202,
+          rgb: shaftRgb,
+          alpha: shaftAlpha,
+          floorLanding: true,
+          motes: 7,
+          seed: 31,
+        },
+        {
+          x: 314,
+          y: 32,
+          width: 82,
+          slantX: -44,
+          height: 208,
+          rgb: shaftRgb,
+          alpha: shaftAlpha * 1.08,
+          floorLanding: true,
+          motes: 8,
+          seed: 32,
+        },
+      ],
+      pools: [
+        { x: 134, y: 146, radius: 60, rgb: '255, 212, 118', intensity: 0.24 * spotScale, aspect: 0.78, seed: 33 },
+        { x: 242, y: 148, radius: 56, rgb: '98, 228, 255', intensity: 0.24 * spotScale, aspect: 0.78, seed: 34 },
+        {
+          x: 337,
+          y: 176,
+          radius: 74,
+          rgb: '142, 224, 255',
+          intensity: 0.26 * spotScale,
+          aspect: 0.74,
+          flicker: 0.04,
+          seed: 35,
+        },
+        { x: 446, y: 140, radius: 58, rgb: '255, 206, 122', intensity: 0.22 * spotScale, aspect: 0.76, seed: 36 },
+        {
+          x: 556,
+          y: 172,
+          radius: 62,
+          rgb: '255, 196, 108',
+          intensity: 0.25 * spotScale,
+          aspect: 0.76,
+          flicker: 0.06,
+          seed: 37,
+        },
+      ],
+      speculars: [
+        { x: 134, y: 226, width: 64, height: 14, rgb: isDay ? '255, 240, 188' : '255, 214, 134', alpha: isDay ? 0.14 : 0.2, seed: 38 },
+        { x: 242, y: 228, width: 58, height: 14, rgb: '126, 234, 255', alpha: isDay ? 0.12 : 0.2, seed: 39 },
+        { x: 336, y: 242, width: 84, height: 16, rgb: isDay ? '255, 242, 198' : '152, 226, 255', alpha: isDay ? 0.16 : 0.22, seed: 40 },
+        { x: 548, y: 236, width: 56, height: 12, rgb: '255, 212, 132', alpha: isDay ? 0.1 : 0.18, seed: 41 },
+      ],
+      framing: 'none',
+    };
+  }
+
+  if (room === 'loft') {
+    const skyShaftRgb = isDay ? '224, 242, 255' : isSunset ? '255, 190, 136' : '142, 208, 255';
+    const skyShaftAlpha = isDay ? 0.1 : isSunset ? 0.13 : 0.15;
+    const lampScale = isDay ? 0.35 : isSunset ? 0.78 : 1.0;
+
+    return {
+      ambientRgb: isSunset ? '30, 16, 48' : '12, 14, 38',
+      ambientAlpha: isDay ? 0 : isSunset ? 0.08 : 0.14,
+      edgeVignetteAlpha: isDay ? 0 : isSunset ? 0.1 : 0.15,
+      crevices: [{ y: 197, x0: 0, x1: WORLD_W, thickness: 4, alpha: 0.34 }],
+      shafts: [
+        {
+          x: 354,
+          y: 48,
+          width: 76,
+          slantX: -36,
+          height: 188,
+          rgb: skyShaftRgb,
+          alpha: skyShaftAlpha,
+          floorLanding: true,
+          motes: 7,
+          seed: 21,
+        },
+      ],
+      pools: [
+        {
+          x: 176,
+          y: 152,
+          radius: 58,
+          rgb: '104, 226, 255',
+          intensity: 0.22 * lampScale,
+          aspect: 0.82,
+          flicker: 0.03,
+          seed: 22,
+        },
+        { x: 176, y: 208, radius: 64, rgb: '238, 118, 222', intensity: 0.15 * lampScale, aspect: 0.34, seed: 23 },
+        {
+          x: 262,
+          y: 138,
+          radius: 62,
+          rgb: '255, 198, 108',
+          intensity: 0.24 * lampScale,
+          aspect: 0.78,
+          flicker: 0.04,
+          seed: 24,
+        },
+        { x: 262, y: 206, radius: 66, rgb: '255, 196, 112', intensity: 0.14 * lampScale, aspect: 0.34, seed: 25 },
+        { x: 485, y: 138, radius: 54, rgb: '255, 214, 128', intensity: 0.2 * lampScale, aspect: 0.78, seed: 26 },
+        {
+          x: 565,
+          y: 162,
+          radius: 48,
+          rgb: '188, 92, 246',
+          intensity: 0.18 * lampScale,
+          aspect: 0.82,
+          flicker: 0.08,
+          seed: 27,
+        },
+      ],
+      speculars: [
+        { x: 176, y: 224, width: 58, height: 12, rgb: '124, 232, 255', alpha: isDay ? 0.08 : 0.16, seed: 28 },
+        { x: 356, y: 244, width: 76, height: 14, rgb: skyShaftRgb, alpha: isDay ? 0.14 : 0.18, seed: 29 },
+        { x: 485, y: 220, width: 52, height: 12, rgb: '255, 214, 134', alpha: isDay ? 0.08 : 0.15, seed: 30 },
+      ],
+      framing: 'timber_eaves',
+      framingColor: isDay ? '#261816' : '#0d0b18',
+    };
+  }
+
+  // Living Room (default): sunlit/sunset/moonlit window shaft + warm hearth & floor lamp + baseboard crevice + timber eaves
+  const winRgb = isDay ? '255, 232, 162' : isSunset ? '255, 178, 108' : '148, 202, 255';
+  const winAlpha = isDay ? 0.12 : isSunset ? 0.14 : 0.13;
+  const hearthMult = isDay ? 0.32 : isSunset ? 0.74 : 1.0;
+  const lampMult = isDay ? 0.28 : isSunset ? 0.72 : 1.0;
+  const pools: NonNullable<PixelcoreLightingPreset['pools']> = [
+    {
+      x: 212,
+      y: 146,
+      radius: 46,
+      rgb: '168, 224, 255',
+      intensity: isDay ? 0.05 : isSunset ? 0.11 : 0.16,
+      aspect: 0.74,
+      seed: 10,
+    },
+  ];
+  const speculars: NonNullable<PixelcoreLightingPreset['speculars']> = [
+    { x: 256, y: 246, width: 84, height: 16, rgb: winRgb, alpha: isDay ? 0.15 : 0.18, seed: 15 },
+  ];
+
+  if (fireOn) {
+    pools.push(
+      {
+        x: 388,
+        y: 174,
+        radius: 74,
+        rgb: '255, 170, 78',
+        intensity: 0.3 * hearthMult,
+        aspect: 0.74,
+        flicker: 0.08,
+        seed: 11,
+      },
+      {
+        x: 388,
+        y: 212,
+        radius: 86,
+        rgb: '255, 190, 98',
+        intensity: 0.22 * hearthMult,
+        aspect: 0.34,
+        flicker: 0.08,
+        seed: 12,
+      }
+    );
+    speculars.push({
+      x: 388,
+      y: 226,
+      width: 72,
+      height: 14,
+      rgb: '255, 196, 114',
+      alpha: isDay ? 0.08 : 0.18,
+      seed: 16,
+    });
+  }
+
+  if (lampOn && !resting) {
+    pools.push(
+      {
+        x: 534,
+        y: 100,
+        radius: 62,
+        rgb: '255, 190, 98',
+        intensity: 0.26 * lampMult,
+        aspect: 0.84,
+        flicker: 0.03,
+        seed: 13,
+      },
+      {
+        x: 534,
+        y: 208,
+        radius: 70,
+        rgb: '255, 190, 98',
+        intensity: 0.19 * lampMult,
+        aspect: 0.34,
+        flicker: 0.03,
+        seed: 14,
+      }
+    );
+    speculars.push({
+      x: 532,
+      y: 222,
+      width: 54,
+      height: 12,
+      rgb: '255, 206, 130',
+      alpha: isDay ? 0.07 : 0.15,
+      seed: 17,
+    });
+  }
+
+  return {
+    ambientRgb: isSunset ? '34, 18, 46' : '14, 16, 40',
+    ambientAlpha: isDay ? 0 : isSunset ? 0.08 : resting ? 0.16 : 0.13,
+    edgeVignetteAlpha: isDay ? 0 : isSunset ? 0.1 : 0.14,
+    crevices: [{ y: 197, x0: 0, x1: WORLD_W, thickness: 4, alpha: 0.34 }],
+    shafts: [
+      {
+        x: 260,
+        y: 50,
+        width: 76,
+        slantX: -46,
+        height: 186,
+        rgb: winRgb,
+        alpha: winAlpha,
+        floorLanding: true,
+        motes: 7,
+        seed: 9,
+      },
+    ],
+    pools,
+    speculars,
+    framing: 'timber_eaves',
+    framingColor: isDay ? '#261816' : '#0d0b18',
+  };
+}
 
 export function PixelRoomInterior({
   room,
@@ -1413,6 +1705,15 @@ export function PixelRoomInterior({
           );
           drawWorldPet(ctx, pt.x, pt.y, s.pet, pt.facing, pt.state, timeMs);
         }
+
+        // Pixelcore 2D volumetric shafts, practical light pools, crevice occlusion & floor speculars (640x360 world pass, before floating bubbles/UI)
+        applyPixelcoreSceneLighting(
+          ctx,
+          WORLD_W,
+          WORLD_H,
+          timeSec,
+          buildIndoorPixelcoreLighting(s.room, s.skyMode, s.lampOn, s.fireOn, s.resting)
+        );
 
         // Floating red pixel heart when petting + autonomous cute speech/emote bubble!
         const isPettingNow = now < s.petHeartUntil || perfNow < petHeartUntilRef.current;

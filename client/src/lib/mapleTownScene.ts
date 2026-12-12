@@ -16,6 +16,10 @@ import {
   drawDistantNotchedTreeCrown,
   drawGnarledBranch,
 } from './pixelFoliageEngine';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from './pixelcoreLighting2D';
 
 export const MAPLE_W = 640;
 export const MAPLE_H = 360;
@@ -3577,4 +3581,85 @@ export function renderMapleTownScene(
   drawAutumnMapleTreeHiRes(ctx, 1262, 692, 0.86, t, 9.4, skyMode, 'amber');
 
   endHiRes(ctx);
+
+  // 10. Pixelcore 2D Autumn Lantern Lighting (640x360 logical space):
+  //     Warm vermilion bridge-lantern & sky-lantern pools, maple-filtered shafts, river specular bounce & maple_twigs framing
+  const isDay = skyMode === 'day';
+  const isSunset = skyMode === 'sunset';
+  const poolScale = isDay ? 0.26 : isSunset ? 0.78 : 1.0;
+  const shaftRgb = isDay ? '255, 226, 156' : isSunset ? '255, 162, 92' : '168, 206, 255';
+  const streamSpecRgb = isDay ? '255, 232, 168' : isSunset ? '255, 168, 92' : '255, 152, 84';
+  const skyDrift1 = Math.sin(t * 0.55) * 8;
+  const skyDrift2 = Math.cos(t * 0.48 + 1.4) * 10;
+
+  const maplePools: NonNullable<PixelcoreLightingPreset['pools']> = [
+    // Vermilion drum bridge lanterns flanking the koi stream
+    { x: 282, y: 256, radius: 54, rgb: '255, 134, 68', intensity: 0.34 * poolScale, aspect: 0.78, flicker: 0.08, seed: 501 },
+    { x: 352, y: 256, radius: 54, rgb: '255, 134, 68', intensity: 0.34 * poolScale, aspect: 0.78, flicker: 0.08, seed: 502 },
+    // Taiyaki & matcha stall warm counter + patio floor pool
+    { x: 180, y: 222, radius: 62, rgb: '255, 186, 92', intensity: 0.3 * poolScale, aspect: 0.76, flicker: 0.05, seed: 503 },
+    { x: 180, y: 266, radius: 68, rgb: '255, 182, 96', intensity: 0.18 * poolScale, aspect: 0.34, seed: 504 },
+    // Station, umbrella stall, ema rack & grand crimson Torii lantern pools
+    { x: 62, y: 212, radius: 54, rgb: '255, 184, 96', intensity: 0.24 * poolScale, aspect: 0.74, flicker: 0.04, seed: 505 },
+    { x: 400, y: 232, radius: 50, rgb: '255, 174, 88', intensity: 0.25 * poolScale, aspect: 0.76, flicker: 0.05, seed: 506 },
+    { x: 476, y: 222, radius: 48, rgb: '255, 198, 108', intensity: 0.24 * poolScale, aspect: 0.76, flicker: 0.04, seed: 507 },
+    { x: 570, y: 196, radius: 68, rgb: '255, 128, 72', intensity: 0.32 * poolScale, aspect: 0.78, flicker: 0.07, seed: 508 },
+    // Carved stone tōrō lanterns along flagstone street (1280x720 ÷ 2)
+    { x: 124, y: 258, radius: 38, rgb: '255, 194, 102', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 509 },
+    { x: 263, y: 284, radius: 40, rgb: '255, 188, 96', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 510 },
+    { x: 440, y: 260, radius: 38, rgb: '255, 194, 102', intensity: 0.24 * poolScale, aspect: 0.64, flicker: 0.07, seed: 511 },
+  ];
+
+  if (!isDay) {
+    // Rising drifting paper sky-lantern glow pools across twilight/night autumn sky
+    maplePools.push(
+      { x: 144 + skyDrift1, y: 74, radius: 44, rgb: '255, 184, 86', intensity: isSunset ? 0.16 : 0.24, aspect: 0.86, flicker: 0.06, seed: 512 },
+      { x: 324 + skyDrift2, y: 58, radius: 48, rgb: '255, 194, 96', intensity: isSunset ? 0.18 : 0.26, aspect: 0.86, flicker: 0.06, seed: 513 },
+      { x: 492 - skyDrift1, y: 82, radius: 44, rgb: '255, 168, 82', intensity: isSunset ? 0.16 : 0.24, aspect: 0.86, flicker: 0.06, seed: 514 }
+    );
+  }
+
+  const mapleLighting: PixelcoreLightingPreset = {
+    ambientRgb: isSunset ? '44, 16, 36' : '16, 12, 34',
+    ambientAlpha: isDay ? 0 : isSunset ? 0.08 : 0.15,
+    edgeVignetteAlpha: isDay ? 0 : isSunset ? 0.09 : 0.14,
+    gradeRgb: isSunset ? '255, 152, 86' : undefined,
+    gradeAlpha: isSunset ? 0.04 : 0,
+    shafts: [
+      {
+        x: 94,
+        y: 16,
+        width: 68,
+        slantX: 52,
+        height: 254,
+        rgb: shaftRgb,
+        alpha: isDay ? 0.09 : isSunset ? 0.11 : 0.09,
+        floorLanding: true,
+        motes: 6,
+        seed: 515,
+      },
+      {
+        x: 376,
+        y: 14,
+        width: 74,
+        slantX: 46,
+        height: 260,
+        rgb: shaftRgb,
+        alpha: isDay ? 0.095 : isSunset ? 0.12 : 0.095,
+        floorLanding: true,
+        motes: 6,
+        seed: 516,
+      },
+    ],
+    pools: maplePools,
+    speculars: [
+      // Koi stream river specular reflection above & beneath vermilion drum bridge
+      { x: 316, y: 262, width: 46, height: 12, rgb: streamSpecRgb, alpha: isDay ? 0.16 : 0.24, seed: 517 },
+      { x: 316, y: 312, width: 54, height: 18, rgb: streamSpecRgb, alpha: isDay ? 0.18 : 0.26, seed: 518 },
+      { x: 318, y: 338, width: 44, height: 12, rgb: '255, 206, 124', alpha: isDay ? 0.14 : 0.22, seed: 519 },
+    ],
+    framing: 'maple_twigs',
+    framingColor: isDay ? '#361414' : '#140b18',
+  };
+  applyPixelcoreSceneLighting(ctx, MAPLE_W, MAPLE_H, t, mapleLighting);
 }

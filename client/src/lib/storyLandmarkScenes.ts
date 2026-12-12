@@ -22,6 +22,10 @@ import {
 } from './worldInteractions';
 import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from './pixelcoreLighting2D';
 
 export type StoryLandmarkZone = 'school' | 'zhaosheng' | 'fortress';
 
@@ -2018,6 +2022,152 @@ function renderSchoolPlaza(
       fillR(ctx, dx, dy + 1.2, 1, 1, `rgba(180, 83, 9, ${da})`);
     }
   }
+
+  // Pixelcore 2D Campus Lighting, Volumetric Shafts, Crevice Occlusion & Foliage Bough Framing
+  const timeSec = timeMs * 0.001;
+  const schoolLighting: PixelcoreLightingPreset = night
+    ? {
+        ambientRgb: '12, 16, 38',
+        ambientAlpha: 0.14,
+        edgeVignetteAlpha: 0.16,
+        edgeVignetteRgb: '10, 11, 26',
+        crevices: [
+          { y: 232, x0: 0, x1: LANDMARK_W, thickness: 3, alpha: 0.36 },
+          { y: 198, x0: 0, x1: 186, thickness: 2, alpha: 0.24 },
+          { y: 198, x0: 454, x1: LANDMARK_W, thickness: 2, alpha: 0.24 },
+        ],
+        shafts: [
+          {
+            x: 194,
+            y: 0,
+            width: 68,
+            slantX: -86,
+            height: 306,
+            rgb: '166, 208, 255',
+            alpha: 0.095,
+            floorLanding: true,
+            motes: 7,
+            seed: 101.1,
+          },
+          {
+            x: 416,
+            y: 0,
+            width: 58,
+            slantX: -72,
+            height: 294,
+            rgb: '166, 208, 255',
+            alpha: 0.075,
+            floorLanding: true,
+            motes: 5,
+            seed: 101.2,
+          },
+        ],
+        pools: [
+          // Illuminated gilded clocktower & welcoming double-glass teaching hall entrance
+          { x: 320, y: 74, radius: 52, rgb: '255, 218, 122', intensity: 0.28, aspect: 0.95, flicker: 0.03, seed: 1 },
+          { x: 320, y: 206, radius: 74, rgb: '255, 206, 108', intensity: 0.26, aspect: 0.72, flicker: 0.04, seed: 2 },
+          { x: 320, y: 244, radius: 84, rgb: '255, 200, 102', intensity: 0.18, aspect: 0.34, flicker: 0.04, seed: 3 },
+          // Flanking Victorian campus streetlamps & warm cobblestone pools
+          { x: 214, y: 180, radius: 46, rgb: '255, 212, 112', intensity: 0.26, aspect: 0.85, flicker: 0.05, seed: 4 },
+          { x: 214, y: 246, radius: 54, rgb: '255, 198, 96', intensity: 0.17, aspect: 0.34, flicker: 0.05, seed: 5 },
+          { x: 526, y: 180, radius: 46, rgb: '255, 212, 112', intensity: 0.26, aspect: 0.85, flicker: 0.05, seed: 6 },
+          { x: 526, y: 246, radius: 54, rgb: '255, 198, 96', intensity: 0.17, aspect: 0.34, flicker: 0.05, seed: 7 },
+          // Sapphire storybook rift accent beside Su Qing
+          { x: 472, y: 260, radius: 44, rgb: '88, 196, 255', intensity: 0.20, aspect: 0.65, flicker: 0.06, seed: 8 },
+        ],
+        speculars: [
+          { x: 320, y: 256, width: 76, height: 16, rgb: '255, 224, 148', alpha: 0.14, seed: 11 },
+          { x: 214, y: 254, width: 44, height: 12, rgb: '255, 212, 128', alpha: 0.11, seed: 12 },
+          { x: 526, y: 254, width: 44, height: 12, rgb: '255, 212, 128', alpha: 0.11, seed: 13 },
+        ],
+        framing: 'foliage_boughs',
+        framingColor: '#0c1022',
+      }
+    : sunset
+      ? {
+          ambientRgb: '36, 18, 42',
+          ambientAlpha: 0.08,
+          edgeVignetteAlpha: 0.11,
+          edgeVignetteRgb: '24, 12, 30',
+          crevices: [{ y: 232, x0: 0, x1: LANDMARK_W, thickness: 3, alpha: 0.28 }],
+          shafts: [
+            {
+              x: 138,
+              y: 0,
+              width: 72,
+              slantX: -82,
+              height: 312,
+              rgb: '255, 196, 124',
+              alpha: 0.10,
+              floorLanding: true,
+              motes: 7,
+              seed: 102.1,
+            },
+            {
+              x: 382,
+              y: 0,
+              width: 76,
+              slantX: -90,
+              height: 308,
+              rgb: '255, 206, 134',
+              alpha: 0.095,
+              floorLanding: true,
+              motes: 6,
+              seed: 102.2,
+            },
+          ],
+          pools: [
+            { x: 320, y: 74, radius: 42, rgb: '255, 210, 128', intensity: 0.20, aspect: 0.95, seed: 1 },
+            { x: 320, y: 212, radius: 64, rgb: '255, 202, 116', intensity: 0.20, aspect: 0.65, seed: 2 },
+            { x: 214, y: 180, radius: 36, rgb: '255, 212, 118', intensity: 0.18, aspect: 0.85, flicker: 0.04, seed: 4 },
+            { x: 526, y: 180, radius: 36, rgb: '255, 212, 118', intensity: 0.18, aspect: 0.85, flicker: 0.04, seed: 6 },
+          ],
+          speculars: [
+            { x: 320, y: 262, width: 70, height: 14, rgb: '255, 216, 148', alpha: 0.12, seed: 14 },
+          ],
+          framing: 'foliage_boughs',
+          framingColor: '#1b0f1e',
+        }
+      : {
+          ambientAlpha: 0.0,
+          edgeVignetteAlpha: 0.05,
+          edgeVignetteRgb: '18, 16, 28',
+          crevices: [{ y: 232, x0: 0, x1: LANDMARK_W, thickness: 3, alpha: 0.22 }],
+          shafts: [
+            {
+              x: 248,
+              y: 0,
+              width: 82,
+              slantX: -88,
+              height: 312,
+              rgb: '255, 242, 196',
+              alpha: 0.075,
+              floorLanding: true,
+              motes: 7,
+              seed: 103.1,
+            },
+            {
+              x: 472,
+              y: 0,
+              width: 64,
+              slantX: -76,
+              height: 300,
+              rgb: '255, 244, 204',
+              alpha: 0.065,
+              floorLanding: true,
+              motes: 5,
+              seed: 103.2,
+            },
+          ],
+          pools: [
+            { x: 320, y: 74, radius: 34, rgb: '255, 242, 186', intensity: 0.10, aspect: 0.95, seed: 1 },
+            { x: 320, y: 214, radius: 56, rgb: '255, 236, 178', intensity: 0.11, aspect: 0.56, seed: 2 },
+          ],
+          framing: 'foliage_boughs',
+          framingColor: '#131b1a',
+        };
+
+  applyPixelcoreSceneLighting(ctx, LANDMARK_W, LANDMARK_H, timeSec, schoolLighting);
 }
 
 // ============================================================================
@@ -2691,6 +2841,129 @@ function renderZhaoshengPlaza(
   for (const d of drawables) d.draw();
 
   drawSeasonalParticles(ctx, season, skyMode, timeMs);
+
+  // Pixelcore 2D Executive Plaza Lighting: Purple-Gold Marble Speculars, Lobby Pools & Fountain Shimmer
+  const timeSec = timeMs * 0.001;
+  const zhaoshengLighting: PixelcoreLightingPreset = night
+    ? {
+        ambientRgb: '14, 10, 34',
+        ambientAlpha: 0.14,
+        edgeVignetteAlpha: 0.16,
+        edgeVignetteRgb: '10, 8, 24',
+        crevices: [{ y: 238, x0: 0, x1: LANDMARK_W, thickness: 3, alpha: 0.38 }],
+        shafts: [
+          {
+            x: 186,
+            y: 0,
+            width: 70,
+            slantX: -72,
+            height: 312,
+            rgb: '196, 168, 255',
+            alpha: 0.085,
+            floorLanding: true,
+            motes: 7,
+            seed: 201.1,
+          },
+          {
+            x: 382,
+            y: 0,
+            width: 64,
+            slantX: -66,
+            height: 304,
+            rgb: '255, 224, 144',
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 6,
+            seed: 201.2,
+          },
+        ],
+        pools: [
+          // Illuminated revolving glass atrium lobby + corporate crest gold pools
+          { x: 320, y: 206, radius: 82, rgb: '255, 214, 104', intensity: 0.30, aspect: 0.66, flicker: 0.03, seed: 21 },
+          { x: 320, y: 248, radius: 96, rgb: '255, 206, 98', intensity: 0.22, aspect: 0.32, flicker: 0.03, seed: 22 },
+          { x: 320, y: 146, radius: 74, rgb: '255, 198, 86', intensity: 0.18, aspect: 0.36, seed: 23 },
+          // Star-Crystal Fountain turquoise & gold shimmer
+          { x: 272, y: 244, radius: 72, rgb: '103, 232, 249', intensity: 0.26, aspect: 0.52, flicker: 0.05, seed: 24 },
+          { x: 272, y: 218, radius: 34, rgb: '254, 232, 128', intensity: 0.22, aspect: 0.85, flicker: 0.04, seed: 25 },
+          // Ticker billboard cyan glow & violet rift accent & sedan headlights
+          { x: 127, y: 205, radius: 56, rgb: '56, 189, 248', intensity: 0.18, aspect: 0.65, seed: 26 },
+          { x: 468, y: 260, radius: 46, rgb: '192, 132, 252', intensity: 0.20, aspect: 0.65, flicker: 0.05, seed: 27 },
+          { x: 486, y: 294, radius: 44, rgb: '255, 242, 178', intensity: 0.18, aspect: 0.36, seed: 28 },
+        ],
+        speculars: [
+          { x: 320, y: 256, width: 102, height: 18, rgb: '255, 224, 122', alpha: 0.18, seed: 31 },
+          { x: 272, y: 286, width: 88, height: 18, rgb: '103, 232, 249', alpha: 0.16, seed: 32 },
+          { x: 154, y: 272, width: 78, height: 16, rgb: '192, 132, 252', alpha: 0.14, seed: 33 },
+          { x: 454, y: 296, width: 84, height: 18, rgb: '216, 168, 255', alpha: 0.14, seed: 34 },
+          { x: 326, y: 318, width: 112, height: 18, rgb: '255, 218, 134', alpha: 0.13, seed: 35 },
+        ],
+        framing: 'none',
+      }
+    : sunset
+      ? {
+          ambientRgb: '34, 14, 44',
+          ambientAlpha: 0.08,
+          edgeVignetteAlpha: 0.11,
+          edgeVignetteRgb: '20, 10, 30',
+          crevices: [{ y: 238, x0: 0, x1: LANDMARK_W, thickness: 3, alpha: 0.28 }],
+          shafts: [
+            {
+              x: 204,
+              y: 0,
+              width: 78,
+              slantX: -78,
+              height: 312,
+              rgb: '255, 190, 128',
+              alpha: 0.095,
+              floorLanding: true,
+              motes: 7,
+              seed: 202.1,
+            },
+          ],
+          pools: [
+            { x: 320, y: 208, radius: 74, rgb: '255, 212, 114', intensity: 0.22, aspect: 0.64, seed: 21 },
+            { x: 272, y: 244, radius: 64, rgb: '103, 232, 249', intensity: 0.20, aspect: 0.52, seed: 24 },
+            { x: 468, y: 260, radius: 38, rgb: '192, 132, 252', intensity: 0.15, aspect: 0.65, seed: 27 },
+          ],
+          speculars: [
+            { x: 320, y: 260, width: 96, height: 16, rgb: '255, 216, 136', alpha: 0.16, seed: 31 },
+            { x: 272, y: 288, width: 82, height: 16, rgb: '148, 236, 255', alpha: 0.14, seed: 32 },
+            { x: 452, y: 294, width: 78, height: 14, rgb: '216, 168, 255', alpha: 0.12, seed: 34 },
+          ],
+          framing: 'none',
+        }
+      : {
+          ambientAlpha: 0.0,
+          edgeVignetteAlpha: 0.05,
+          edgeVignetteRgb: '14, 16, 34',
+          crevices: [{ y: 238, x0: 0, x1: LANDMARK_W, thickness: 3, alpha: 0.22 }],
+          shafts: [
+            {
+              x: 232,
+              y: 0,
+              width: 82,
+              slantX: -72,
+              height: 308,
+              rgb: '234, 246, 255',
+              alpha: 0.075,
+              floorLanding: true,
+              motes: 6,
+              seed: 203.1,
+            },
+          ],
+          pools: [
+            { x: 320, y: 210, radius: 64, rgb: '255, 228, 148', intensity: 0.13, aspect: 0.58, seed: 21 },
+            { x: 272, y: 244, radius: 58, rgb: '103, 232, 249', intensity: 0.14, aspect: 0.5, seed: 24 },
+          ],
+          speculars: [
+            { x: 320, y: 262, width: 88, height: 14, rgb: '255, 244, 206', alpha: 0.13, seed: 31 },
+            { x: 272, y: 288, width: 76, height: 14, rgb: '165, 243, 252', alpha: 0.13, seed: 32 },
+            { x: 460, y: 296, width: 72, height: 14, rgb: '233, 213, 255', alpha: 0.10, seed: 34 },
+          ],
+          framing: 'none',
+        };
+
+  applyPixelcoreSceneLighting(ctx, LANDMARK_W, LANDMARK_H, timeSec, zhaoshengLighting);
 }
 
 // ============================================================================
@@ -2748,7 +3021,11 @@ function renderFortressPlaza(
   const sunset = skyMode === 'sunset';
   const alpineSnow = season === 'winter' || season === 'spring';
 
-  drawSharedSky(ctx, skyMode, timeMs, 210, 'fortress');
+  drawSharedSky(ctx, skyMode, timeMs, 246, 'fortress');
+
+  // Continuous misty alpine slope bridging mountain horizon (y=204) to courtyard gravel (y=244) — prevents any unpainted gap!
+  fillR(ctx, 0, 204, LANDMARK_W, 42, night ? '#1d2d3d' : sunset ? '#4e425e' : '#5e7a82');
+  fillR(ctx, 0, 218, LANDMARK_W, 28, alpineSnow ? (night ? '#3d5168' : '#b8cadb') : night ? '#26363c' : '#55695b');
 
   // Distant Storm-Cloud Silhouettes with occasional subtle sheet-lightning rim shimmer along the alpine sky!
   {
@@ -3353,6 +3630,128 @@ function renderFortressPlaza(
   for (const d of drawables) d.draw();
 
   drawSeasonalParticles(ctx, season, skyMode, timeMs);
+
+  // Pixelcore 2D Alpine Fortress Lighting: Hearth-Window Pools, Oil-Drum Campfire, Shafts & Timber Eaves
+  const timeSec = timeMs * 0.001;
+  const fortressLighting: PixelcoreLightingPreset = night
+    ? {
+        ambientRgb: '10, 16, 34',
+        ambientAlpha: 0.16,
+        edgeVignetteAlpha: 0.18,
+        edgeVignetteRgb: '8, 12, 24',
+        crevices: [
+          { y: 242, x0: 0, x1: LANDMARK_W, thickness: 3, alpha: 0.40 },
+          { y: 188, x0: hx - 6, x1: hx + hw + 6, thickness: 2, alpha: 0.28 },
+        ],
+        shafts: [
+          {
+            x: 422,
+            y: 0,
+            width: 68,
+            slantX: -94,
+            height: 312,
+            rgb: '176, 218, 255',
+            alpha: 0.095,
+            floorLanding: true,
+            motes: 8,
+            seed: 301.1,
+          },
+          {
+            x: 96,
+            y: 0,
+            width: 56,
+            slantX: -62,
+            height: 298,
+            rgb: '168, 210, 255',
+            alpha: 0.07,
+            floorLanding: true,
+            motes: 5,
+            seed: 301.2,
+          },
+        ],
+        pools: [
+          // Cozy amber hearth-window spill pools onto alpine snow/courtyard
+          { x: hx + 39, y: 214, radius: 46, rgb: '255, 198, 92', intensity: 0.24, aspect: 0.8, flicker: 0.05, seed: 41 },
+          { x: hx + 39, y: 254, radius: 58, rgb: '255, 190, 84', intensity: 0.20, aspect: 0.36, flicker: 0.06, seed: 42 },
+          { x: hx + 171, y: 214, radius: 46, rgb: '255, 198, 92', intensity: 0.24, aspect: 0.8, flicker: 0.05, seed: 43 },
+          { x: hx + 171, y: 254, radius: 58, rgb: '255, 190, 84', intensity: 0.20, aspect: 0.36, flicker: 0.06, seed: 44 },
+          { x: hx + 106, y: 158, radius: 64, rgb: '255, 202, 98', intensity: 0.16, aspect: 0.65, flicker: 0.04, seed: 45 },
+          // Crackling oil-drum campfire warm pool with authentic fire flicker (0.12)
+          { x: 540, y: 274, radius: 74, rgb: '255, 148, 64', intensity: 0.34, aspect: 0.65, flicker: 0.12, seed: 46 },
+          { x: 540, y: 298, radius: 64, rgb: '255, 178, 86', intensity: 0.22, aspect: 0.34, flicker: 0.12, seed: 47 },
+          // Steel barricade gate floodlight pool
+          { x: 44, y: 222, radius: 52, rgb: '255, 224, 134', intensity: 0.20, aspect: 0.75, flicker: 0.03, seed: 48 },
+        ],
+        speculars: [
+          { x: 540, y: 304, width: 64, height: 14, rgb: '255, 174, 92', alpha: 0.16, seed: 51 },
+          { x: hx + 39, y: 266, width: 48, height: 12, rgb: '255, 212, 128', alpha: 0.13, seed: 52 },
+          { x: hx + 171, y: 266, width: 48, height: 12, rgb: '255, 212, 128', alpha: 0.13, seed: 53 },
+        ],
+        framing: 'timber_eaves',
+        framingColor: '#0e0b16',
+      }
+    : sunset
+      ? {
+          ambientRgb: '34, 18, 40',
+          ambientAlpha: 0.09,
+          edgeVignetteAlpha: 0.12,
+          edgeVignetteRgb: '20, 12, 26',
+          crevices: [{ y: 242, x0: 0, x1: LANDMARK_W, thickness: 3, alpha: 0.30 }],
+          shafts: [
+            {
+              x: 394,
+              y: 0,
+              width: 76,
+              slantX: -92,
+              height: 312,
+              rgb: '255, 190, 122',
+              alpha: 0.10,
+              floorLanding: true,
+              motes: 7,
+              seed: 302.1,
+            },
+          ],
+          pools: [
+            { x: hx + 39, y: 252, radius: 52, rgb: '255, 194, 92', intensity: 0.17, aspect: 0.38, flicker: 0.05, seed: 42 },
+            { x: hx + 171, y: 252, radius: 52, rgb: '255, 194, 92', intensity: 0.17, aspect: 0.38, flicker: 0.05, seed: 44 },
+            { x: 540, y: 274, radius: 66, rgb: '255, 148, 64', intensity: 0.28, aspect: 0.65, flicker: 0.12, seed: 46 },
+            { x: 44, y: 222, radius: 42, rgb: '255, 220, 132', intensity: 0.14, aspect: 0.75, seed: 48 },
+          ],
+          speculars: [
+            { x: 540, y: 304, width: 58, height: 12, rgb: '255, 184, 104', alpha: 0.14, seed: 51 },
+          ],
+          framing: 'timber_eaves',
+          framingColor: '#1a1018',
+        }
+      : {
+          ambientAlpha: 0.0,
+          edgeVignetteAlpha: 0.05,
+          edgeVignetteRgb: '14, 18, 28',
+          crevices: [{ y: 242, x0: 0, x1: LANDMARK_W, thickness: 3, alpha: 0.22 }],
+          shafts: [
+            {
+              x: 368,
+              y: 0,
+              width: 82,
+              slantX: -88,
+              height: 310,
+              rgb: '255, 246, 214',
+              alpha: 0.08,
+              floorLanding: true,
+              motes: 7,
+              seed: 303.1,
+            },
+          ],
+          pools: [
+            { x: 540, y: 274, radius: 56, rgb: '255, 156, 72', intensity: 0.18, aspect: 0.65, flicker: 0.12, seed: 46 },
+            { x: hx + 39, y: 214, radius: 34, rgb: '255, 224, 142', intensity: 0.09, aspect: 0.8, seed: 41 },
+            { x: hx + 171, y: 214, radius: 34, rgb: '255, 224, 142', intensity: 0.09, aspect: 0.8, seed: 43 },
+          ],
+          framing: 'timber_eaves',
+          framingColor: '#18141c',
+        };
+
+  applyPixelcoreSceneLighting(ctx, LANDMARK_W, LANDMARK_H, timeSec, fortressLighting);
 }
 
 // ============================================================================
@@ -3386,6 +3785,7 @@ export function renderStoryLandmarkScene(
   params: StoryLandmarkRenderParams
 ): void {
   ctx.save();
+  ctx.clearRect(0, 0, LANDMARK_W, LANDMARK_H);
   ctx.imageSmoothingEnabled = false;
   if (params.landmark === 'school') {
     renderSchoolPlaza(ctx, params);

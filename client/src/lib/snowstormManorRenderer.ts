@@ -26,6 +26,13 @@ import {
   renderHorrorAtmosphereOverlay,
   renderHorrorSceneDetails,
 } from './horrorTheaterEngine';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+  type PixelcoreLightPool,
+  type PixelcoreSpecularStreak,
+  type PixelcoreVolumetricShaft,
+} from './pixelcoreLighting2D';
 
 export const MANOR_W = 640;
 export const MANOR_H = 360;
@@ -3453,6 +3460,273 @@ function drawManorHorrorDetails(ctx: CanvasRenderingContext2D, state: ManorRende
   }
 }
 
+function buildManorPixelcorePreset(state: ManorRenderState): PixelcoreLightingPreset {
+  const t = state.time;
+  const dawn = clamp01(state.dawnProgress);
+  const nightScale = 1 - dawn * 0.85;
+  const shaftRgb = dawn > 0.35 ? '255, 220, 148' : '148, 206, 255';
+  const shaftAlphaBase = dawn > 0.35 ? 0.13 : 0.11;
+
+  const crevices = [
+    { y: 258, thickness: 3, alpha: 0.34, rgb: '13, 11, 24' },
+    { y: 44, thickness: 2, alpha: 0.2, rgb: '13, 11, 24' },
+  ];
+
+  // Player brass detective lantern pool in darker rooms (corridor / attic / cellar)
+  const dir = state.facing === 'right' ? 1 : -1;
+  const playerLanternPool: PixelcoreLightPool = {
+    x: state.playerX + dir * 14,
+    y: MANOR_FLOOR_Y - state.playerHopY - 33,
+    radius: 58,
+    rgb: '255, 186, 94',
+    intensity: 0.16 * (1 - dawn * 0.65),
+    aspect: 0.82,
+    flicker: 0.09,
+    seed: 9.3,
+  };
+
+  switch (state.roomId) {
+    case 'hall': {
+      const hatchOpen = clamp01(state.cellarHatchOpen ?? (state.cellarUnlocked ? 1 : 0));
+      const pools: PixelcoreLightPool[] = [
+        // Roaring granite fireplace hearth glow + warm floor wash
+        { x: 311, y: 230, radius: 110, rgb: '255, 178, 86', intensity: 0.27, aspect: 0.64, flicker: 0.11, seed: 1.1 },
+        { x: 311, y: 274, radius: 122, rgb: '255, 174, 82', intensity: 0.17, aspect: 0.28, flicker: 0.1, seed: 1.7 },
+        // Mantel flanking candle sconces
+        { x: 264, y: 151, radius: 50, rgb: '255, 182, 90', intensity: 0.19, aspect: 0.86, flicker: 0.1, seed: 2.3 },
+        { x: 358, y: 151, radius: 50, rgb: '255, 182, 90', intensity: 0.19, aspect: 0.86, flicker: 0.1, seed: 2.9 },
+        // Grand overhead wrought-iron chandelier
+        { x: 311, y: 84, radius: 98, rgb: '255, 186, 98', intensity: 0.18, aspect: 0.56, flicker: 0.06, seed: 3.5 },
+      ];
+      if (hatchOpen > 0.05) {
+        pools.push({
+          x: 545,
+          y: 232,
+          radius: 58,
+          rgb: '255, 178, 86',
+          intensity: 0.16 * hatchOpen,
+          aspect: 0.78,
+          flicker: 0.08,
+          seed: 4.1,
+        });
+      }
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 76, y: 58, width: 78, slantX: 34, height: 220, rgb: shaftRgb, alpha: shaftAlphaBase, floorLanding: true, motes: 6, seed: 1.2 },
+        { x: 484, y: 58, width: 78, slantX: -32, height: 220, rgb: shaftRgb, alpha: shaftAlphaBase, floorLanding: true, motes: 6, seed: 2.4 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 138, y: 274, width: 58, height: 12, rgb: shaftRgb, alpha: 0.15, seed: 1.1 },
+        { x: 212, y: 280, width: 64, height: 14, rgb: '255, 186, 98', alpha: 0.16, seed: 2.2 },
+        { x: 422, y: 280, width: 64, height: 14, rgb: '255, 186, 98', alpha: 0.16, seed: 3.3 },
+        { x: 492, y: 274, width: 58, height: 12, rgb: shaftRgb, alpha: 0.15, seed: 4.4 },
+      ];
+      return {
+        ambientRgb: '14, 18, 38',
+        ambientAlpha: 0.12 * nightScale,
+        edgeVignetteAlpha: 0.1,
+        pools,
+        shafts,
+        crevices,
+        speculars,
+        framing: 'timber_eaves',
+        framingColor: '#0d0b18',
+      };
+    }
+
+    case 'corridor': {
+      const pools: PixelcoreLightPool[] = [
+        { x: 198, y: 124, radius: 66, rgb: '255, 178, 86', intensity: 0.22, aspect: 0.82, flicker: 0.1, seed: 5.1 },
+        { x: 452, y: 124, radius: 66, rgb: '255, 178, 86', intensity: 0.22, aspect: 0.82, flicker: 0.1, seed: 5.7 },
+        playerLanternPool,
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 88, y: 58, width: 84, slantX: 28, height: 220, rgb: shaftRgb, alpha: shaftAlphaBase + 0.01, floorLanding: true, motes: 6, seed: 5.2 },
+        { x: 330, y: 58, width: 84, slantX: 26, height: 220, rgb: shaftRgb, alpha: shaftAlphaBase + 0.01, floorLanding: true, motes: 6, seed: 5.6 },
+        { x: 478, y: 58, width: 84, slantX: 24, height: 220, rgb: shaftRgb, alpha: shaftAlphaBase, floorLanding: true, motes: 6, seed: 5.9 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 148, y: 276, width: 62, height: 14, rgb: shaftRgb, alpha: 0.17, seed: 5.3 },
+        { x: 392, y: 276, width: 64, height: 14, rgb: shaftRgb, alpha: 0.17, seed: 5.8 },
+        { x: 534, y: 278, width: 58, height: 12, rgb: shaftRgb, alpha: 0.15, seed: 6.1 },
+      ];
+      return {
+        ambientRgb: '12, 16, 38',
+        ambientAlpha: 0.15 * nightScale,
+        edgeVignetteAlpha: 0.12,
+        pools,
+        shafts,
+        crevices: [{ y: 258, thickness: 3, alpha: 0.36, rgb: '13, 11, 24' }],
+        speculars,
+        framing: 'timber_eaves',
+        framingColor: '#0d0b18',
+      };
+    }
+
+    case 'study': {
+      const shelfSlide = clamp01(state.bookshelfSlide ?? 0);
+      const pools: PixelcoreLightPool[] = [
+        // Study stone fireplace + mantel sconces
+        { x: 373, y: 224, radius: 96, rgb: '255, 178, 86', intensity: 0.24, aspect: 0.68, flicker: 0.1, seed: 7.1 },
+        { x: 325, y: 143, radius: 52, rgb: '255, 182, 90', intensity: 0.18, aspect: 0.85, flicker: 0.1, seed: 7.4 },
+        { x: 421, y: 143, radius: 52, rgb: '255, 182, 90', intensity: 0.18, aspect: 0.85, flicker: 0.1, seed: 7.8 },
+        // Brass lion-head candle sconce lever beside right bookshelf
+        { x: 449, y: 158, radius: 44, rgb: '255, 178, 86', intensity: 0.17, aspect: 0.88, flicker: 0.11, seed: 8.2 },
+      ];
+      if (shelfSlide > 0.05) {
+        pools.push({
+          x: 492,
+          y: 196,
+          radius: 76,
+          rgb: '255, 198, 108',
+          intensity: 0.2 * shelfSlide,
+          aspect: 0.76,
+          flicker: 0.08,
+          seed: 8.7,
+        });
+      }
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 206, y: 54, width: 70, slantX: -24, height: 224, rgb: shaftRgb, alpha: shaftAlphaBase, floorLanding: true, motes: 6, seed: 7.5 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 214, y: 276, width: 58, height: 12, rgb: shaftRgb, alpha: 0.15, seed: 7.2 },
+        { x: 373, y: 278, width: 74, height: 14, rgb: '255, 182, 92', alpha: 0.17, seed: 7.9 },
+      ];
+      return {
+        ambientRgb: '14, 16, 36',
+        ambientAlpha: 0.13 * nightScale,
+        edgeVignetteAlpha: 0.11,
+        pools,
+        shafts,
+        crevices,
+        speculars,
+        framing: 'timber_eaves',
+        framingColor: '#0d0b18',
+      };
+    }
+
+    case 'dining': {
+      const pools: PixelcoreLightPool[] = [
+        // Ornate multi-tier brass chandelier overhead
+        { x: 320, y: 76, radius: 118, rgb: '255, 186, 96', intensity: 0.23, aspect: 0.56, flicker: 0.07, seed: 10.1 },
+        // Wall sconces
+        { x: 232, y: 112, radius: 58, rgb: '255, 178, 86', intensity: 0.19, aspect: 0.84, flicker: 0.1, seed: 10.5 },
+        { x: 404, y: 112, radius: 58, rgb: '255, 178, 86', intensity: 0.19, aspect: 0.84, flicker: 0.1, seed: 10.9 },
+        // Warm banquet table candlelight wash
+        { x: 320, y: 204, radius: 98, rgb: '255, 178, 86', intensity: 0.16, aspect: 0.42, flicker: 0.1, seed: 11.3 },
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 92, y: 56, width: 92, slantX: 28, height: 222, rgb: shaftRgb, alpha: shaftAlphaBase, floorLanding: true, motes: 6, seed: 10.2 },
+        { x: 448, y: 56, width: 92, slantX: -28, height: 222, rgb: shaftRgb, alpha: shaftAlphaBase, floorLanding: true, motes: 6, seed: 10.8 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 156, y: 276, width: 62, height: 12, rgb: shaftRgb, alpha: 0.15, seed: 10.3 },
+        { x: 320, y: 280, width: 84, height: 14, rgb: '255, 188, 98', alpha: 0.16, seed: 10.6 },
+        { x: 482, y: 276, width: 62, height: 12, rgb: shaftRgb, alpha: 0.15, seed: 11.1 },
+      ];
+      return {
+        ambientRgb: '14, 16, 36',
+        ambientAlpha: 0.11 * nightScale,
+        edgeVignetteAlpha: 0.1,
+        pools,
+        shafts,
+        crevices,
+        speculars,
+        framing: 'timber_eaves',
+        framingColor: '#0d0b18',
+      };
+    }
+
+    case 'attic': {
+      const swayAngle = Math.sin(t * 2.4) * 0.14;
+      const lanternX = 320 + Math.sin(swayAngle) * 58;
+      const lanternY = 37 + Math.cos(swayAngle) * 58 + 9;
+      const pools: PixelcoreLightPool[] = [
+        // Swaying overhead brass storm lantern
+        { x: lanternX, y: lanternY, radius: 92, rgb: '255, 178, 86', intensity: 0.25, aspect: 0.78, flicker: 0.1, seed: 12.1 },
+        { x: lanternX + Math.sin(swayAngle) * 26, y: 274, radius: 88, rgb: '255, 184, 96', intensity: 0.14, aspect: 0.28, flicker: 0.08, seed: 12.4 },
+        // Shortwave radio console glow (emerald once tuned, intermittent cyan spark when snipped)
+        state.radioFixed
+          ? { x: 278, y: 186, radius: 52, rgb: '52, 211, 153', intensity: 0.2, aspect: 0.74, flicker: 0.06, seed: 12.8 }
+          : { x: 317, y: 190, radius: 38, rgb: '104, 212, 255', intensity: Math.sin(t * 9.2) > 0.45 ? 0.22 : 0.05, aspect: 0.75, flicker: 0.18, seed: 12.9 },
+        playerLanternPool,
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        { x: 206, y: 48, width: 96, slantX: -26, height: 230, rgb: shaftRgb, alpha: shaftAlphaBase + 0.01, floorLanding: true, motes: 7, seed: 12.2 },
+        { x: 336, y: 48, width: 96, slantX: 22, height: 230, rgb: shaftRgb, alpha: shaftAlphaBase + 0.01, floorLanding: true, motes: 7, seed: 12.6 },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 224, y: 278, width: 64, height: 12, rgb: shaftRgb, alpha: 0.15, seed: 12.3 },
+        { x: 320, y: 282, width: 68, height: 12, rgb: '255, 184, 94', alpha: 0.14, seed: 12.5 },
+        { x: 414, y: 278, width: 64, height: 12, rgb: shaftRgb, alpha: 0.15, seed: 12.7 },
+      ];
+      return {
+        ambientRgb: '12, 14, 34',
+        ambientAlpha: 0.16 * nightScale,
+        edgeVignetteAlpha: 0.13,
+        pools,
+        shafts,
+        crevices: [{ y: 258, thickness: 3, alpha: 0.38, rgb: '13, 11, 24' }],
+        speculars,
+        framing: 'timber_eaves',
+        framingColor: '#0d0b18',
+      };
+    }
+
+    case 'cellar': {
+      const caskSlide = clamp01(state.caskSlide ?? (state.hollowCaskOpened ? 1 : 0));
+      const pools: PixelcoreLightPool[] = [
+        // 4 wrought-iron cellar wall sconces on masonry arch piers
+        { x: 60, y: 125, radius: 58, rgb: '255, 174, 82', intensity: 0.21, aspect: 0.84, flicker: 0.11, seed: 14.1 },
+        { x: 240, y: 125, radius: 60, rgb: '255, 174, 82', intensity: 0.21, aspect: 0.84, flicker: 0.11, seed: 14.5 },
+        { x: 420, y: 125, radius: 60, rgb: '255, 174, 82', intensity: 0.21, aspect: 0.84, flicker: 0.11, seed: 14.9 },
+        { x: 580, y: 125, radius: 58, rgb: '255, 174, 82', intensity: 0.21, aspect: 0.84, flicker: 0.11, seed: 15.3 },
+        // Hidden candlelit golden sanctuary behind the 1896 oak cask
+        {
+          x: 334,
+          y: 198,
+          radius: 72 + caskSlide * 38,
+          rgb: '255, 186, 92',
+          intensity: 0.13 + caskSlide * 0.16,
+          aspect: 0.72,
+          flicker: 0.1,
+          seed: 15.8,
+        },
+        playerLanternPool,
+      ];
+      const shafts: PixelcoreVolumetricShaft[] = [
+        {
+          x: 504,
+          y: 56,
+          width: 68,
+          slantX: -48,
+          height: 222,
+          rgb: dawn > 0.25 ? '255, 218, 140' : '148, 206, 255',
+          alpha: dawn > 0.25 ? 0.15 : 0.1,
+          floorLanding: true,
+          motes: 6,
+          seed: 14.4,
+        },
+      ];
+      const speculars: PixelcoreSpecularStreak[] = [
+        { x: 240, y: 280, width: 62, height: 12, rgb: '255, 178, 86', alpha: 0.14, seed: 14.2 },
+        { x: 420, y: 280, width: 62, height: 12, rgb: '255, 178, 86', alpha: 0.14, seed: 14.6 },
+        { x: 492, y: 276, width: 58, height: 12, rgb: shaftRgb, alpha: 0.14, seed: 15.1 },
+      ];
+      return {
+        ambientRgb: '11, 13, 30',
+        ambientAlpha: 0.18 * nightScale,
+        edgeVignetteAlpha: 0.14,
+        pools,
+        shafts,
+        crevices: [{ y: 258, thickness: 4, alpha: 0.4, rgb: '13, 11, 24' }],
+        speculars,
+        framing: 'timber_eaves',
+        framingColor: '#0d0b18',
+      };
+    }
+  }
+}
+
 function drawForegroundSill(ctx: CanvasRenderingContext2D): void {
   beginHiRes(ctx);
   hrRect(ctx, 0, HR_SILL_Y, HR_W, HR_H - HR_SILL_Y, '#0b0a10');
@@ -3635,6 +3909,9 @@ export function renderSnowstormManorRoom(
       enableFlicker: horror >= 0.5,
     });
   }
+
+  // 6C. Pixelcore 2D Scene Lighting, Volumetric Window Shafts, Crevice Occlusion & Timber Framing
+  applyPixelcoreSceneLighting(ctx, MANOR_W, MANOR_H, state.time, buildManorPixelcorePreset(state));
 
   // 7. Foreground Architectural Sill
   drawForegroundSill(ctx);

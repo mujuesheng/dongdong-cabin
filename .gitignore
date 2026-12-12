@@ -24,3 +24,6 @@ Thumbs.db
 *.log
 .env
 .env.local
+
+# Heavy gallery demos inside pixelcore skill (keep SKILL.md, references, scripts & WebGL2 engine tracked)
+.agents/skills/pixelcore/assets/gallery/

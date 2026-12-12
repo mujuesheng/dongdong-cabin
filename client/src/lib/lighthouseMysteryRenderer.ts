@@ -29,6 +29,10 @@ import {
   renderHorrorAtmosphereOverlay,
   renderHorrorSceneDetails,
 } from './horrorTheaterEngine';
+import {
+  applyPixelcoreSceneLighting,
+  type PixelcoreLightingPreset,
+} from './pixelcoreLighting2D';
 import type {
   LighthouseActorPose,
   LighthouseEmoteId,
@@ -3402,6 +3406,290 @@ function drawFloorHorrorDetails(
   }
 }
 
+function buildLighthousePixelcorePreset(
+  state: LighthouseRenderState,
+  activeHorror: number
+): PixelcoreLightingPreset {
+  const t = state.time;
+  const sym = clamp01(state.symphonyProgress);
+  const ignite = clamp01(state.beaconIgniteProgress ?? sym);
+  const brightBoost = Math.max(
+    state.stageCue === 'starlight_symphony' ? Math.max(sym, 0.85) : sym,
+    ignite
+  );
+  // Keep ambient shade balanced (0.10–0.18) so characters & props always read crisply
+  const horrorShift = activeHorror * 0.035;
+
+  switch (state.floorId) {
+    case 'watchroom':
+      return {
+        ambientRgb: '12, 16, 36',
+        ambientAlpha: Math.max(0.1, Math.min(0.18, 0.13 + horrorShift - sym * 0.03)),
+        edgeVignetteAlpha: 0.13,
+        edgeVignetteRgb: '10, 12, 26',
+        crevices: [
+          { y: 256, thickness: 4, alpha: 0.34 },
+          { y: 38, thickness: 3, alpha: 0.24 },
+        ],
+        shafts: [
+          // Left & right brass porthole cold sea-fog shafts
+          {
+            x: 164,
+            y: 102,
+            width: 40,
+            slantX: 36,
+            height: 166,
+            rgb: '142, 208, 245',
+            alpha: 0.11,
+            floorLanding: true,
+            motes: 5,
+            seed: 11,
+          },
+          {
+            x: 436,
+            y: 102,
+            width: 40,
+            slantX: -28,
+            height: 166,
+            rgb: '142, 208, 245',
+            alpha: 0.1,
+            floorLanding: true,
+            motes: 5,
+            seed: 23,
+          },
+        ],
+        pools: [
+          // Potbelly stove hearth embers + warm floor splash
+          { x: 74, y: 221, radius: 74, rgb: '255, 184, 92', intensity: 0.24, aspect: 0.78, flicker: 0.08, seed: 1.4 },
+          { x: 96, y: 268, radius: 88, rgb: '255, 184, 92', intensity: 0.17, aspect: 0.34, flicker: 0.08, seed: 2.1 },
+          // Hanging driftwood ceiling lantern + floor landing pool
+          { x: 287, y: 78, radius: 68, rgb: '255, 184, 92', intensity: 0.2, aspect: 0.74, flicker: 0.08, seed: 3.7 },
+          { x: 287, y: 268, radius: 98, rgb: '255, 184, 92', intensity: 0.16, aspect: 0.32, flicker: 0.08, seed: 4.5 },
+          // Watch desk brass oil lamp
+          { x: 458, y: 191, radius: 64, rgb: '255, 184, 92', intensity: 0.22, aspect: 0.8, flicker: 0.08, seed: 5.9 },
+        ],
+        speculars: [
+          { x: 110, y: 274, width: 72, height: 14, rgb: '255, 196, 118', alpha: 0.16, seed: 1 },
+          { x: 204, y: 278, width: 54, height: 12, rgb: '142, 208, 245', alpha: 0.12, seed: 2 },
+          { x: 294, y: 276, width: 84, height: 14, rgb: '255, 208, 134', alpha: 0.14, seed: 3 },
+          { x: 448, y: 274, width: 68, height: 12, rgb: '255, 196, 118', alpha: 0.14, seed: 4 },
+        ],
+        framing: 'timber_eaves',
+        framingColor: '#0d0b18',
+      };
+
+    case 'logroom':
+      return {
+        ambientRgb: '12, 16, 36',
+        ambientAlpha: Math.max(0.1, Math.min(0.18, 0.14 + horrorShift - sym * 0.03)),
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: '10, 11, 24',
+        crevices: [
+          { y: 256, thickness: 4, alpha: 0.34 },
+          { y: 196, x0: 22, x1: 618, thickness: 2, alpha: 0.18 },
+          { y: 38, thickness: 3, alpha: 0.24 },
+        ],
+        shafts: [
+          // Twin arched sea-view window cold sea-fog shafts
+          {
+            x: 148,
+            y: 76,
+            width: 44,
+            slantX: 40,
+            height: 192,
+            rgb: '142, 208, 245',
+            alpha: 0.11,
+            floorLanding: true,
+            motes: 5,
+            seed: 31,
+          },
+          {
+            x: 492,
+            y: 76,
+            width: 44,
+            slantX: -40,
+            height: 192,
+            rgb: '142, 208, 245',
+            alpha: 0.11,
+            floorLanding: true,
+            motes: 5,
+            seed: 43,
+          },
+        ],
+        pools: [
+          // Twin brass pendant lamps + chart table warm reading pool
+          { x: 210, y: 68, radius: 66, rgb: '255, 184, 92', intensity: 0.2, aspect: 0.72, flicker: 0.08, seed: 6.1 },
+          { x: 434, y: 68, radius: 66, rgb: '255, 184, 92', intensity: 0.2, aspect: 0.72, flicker: 0.08, seed: 7.4 },
+          { x: 204, y: 212, radius: 84, rgb: '255, 184, 92', intensity: 0.18, aspect: 0.56, flicker: 0.08, seed: 8.2 },
+          { x: 320, y: 274, radius: 112, rgb: '255, 184, 92', intensity: 0.14, aspect: 0.3, flicker: 0.06, seed: 9.0 },
+          // Sea-glass mail bottle cabinet aqua luminescence
+          { x: 454, y: 206, radius: 66, rgb: '142, 208, 245', intensity: 0.15, aspect: 0.82, flicker: 0.05, seed: 10.3 },
+        ],
+        speculars: [
+          { x: 186, y: 274, width: 76, height: 14, rgb: '142, 208, 245', alpha: 0.13, seed: 5 },
+          { x: 320, y: 280, width: 92, height: 14, rgb: '255, 202, 122', alpha: 0.14, seed: 6 },
+          { x: 468, y: 274, width: 72, height: 14, rgb: '142, 208, 245', alpha: 0.13, seed: 7 },
+        ],
+        framing: 'timber_eaves',
+        framingColor: '#0d0b18',
+      };
+
+    case 'clockwork':
+      return {
+        ambientRgb: '11, 14, 34',
+        ambientAlpha: Math.max(0.11, Math.min(0.19, 0.15 + horrorShift - sym * 0.03)),
+        edgeVignetteAlpha: 0.15,
+        edgeVignetteRgb: '9, 10, 22',
+        crevices: [
+          { y: 256, thickness: 4, alpha: 0.38 },
+          { y: 40, thickness: 3, alpha: 0.28 },
+        ],
+        shafts: [
+          // Cold maritime draft shaft entering from upper tower hatch
+          {
+            x: 56,
+            y: 40,
+            width: 34,
+            slantX: 52,
+            height: 224,
+            rgb: '142, 208, 245',
+            alpha: 0.09,
+            floorLanding: true,
+            motes: 5,
+            seed: 53,
+          },
+          // Upper bronze gear-well amber shaft
+          {
+            x: 202,
+            y: 44,
+            width: 36,
+            slantX: 24,
+            height: 218,
+            rgb: '255, 198, 110',
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 6,
+            seed: 61,
+          },
+        ],
+        pools: [
+          // Industrial brass cage ceiling lamps + iron walkway pools
+          { x: 200, y: 52, radius: 66, rgb: '255, 184, 92', intensity: 0.22, aspect: 0.72, flicker: 0.08, seed: 11.2 },
+          { x: 440, y: 52, radius: 66, rgb: '255, 184, 92', intensity: 0.22, aspect: 0.72, flicker: 0.08, seed: 12.6 },
+          { x: 216, y: 266, radius: 96, rgb: '255, 184, 92', intensity: 0.16, aspect: 0.32, flicker: 0.08, seed: 13.4 },
+          { x: 454, y: 266, radius: 90, rgb: '255, 184, 92', intensity: 0.15, aspect: 0.32, flicker: 0.08, seed: 14.1 },
+          // Acoustic foghorn & tuning fork harmonic aqua highlight
+          {
+            x: 454,
+            y: 206,
+            radius: 56,
+            rgb: '142, 208, 245',
+            intensity: state.tuningForkFound ? 0.18 : 0.11,
+            aspect: 0.85,
+            flicker: 0.06,
+            seed: 15.8,
+          },
+        ],
+        speculars: [
+          { x: 144, y: 274, width: 62, height: 14, rgb: '142, 208, 245', alpha: 0.12, seed: 8 },
+          { x: 264, y: 280, width: 88, height: 14, rgb: '255, 196, 114', alpha: 0.15, seed: 9 },
+          { x: 452, y: 274, width: 78, height: 14, rgb: '255, 196, 114', alpha: 0.14, seed: 10 },
+        ],
+        framing: 'gothic_iron',
+        framingColor: '#0d0b18',
+      };
+
+    case 'lantern_deck':
+    default: {
+      const sweepShift = Math.round(Math.sin(t * (0.65 + brightBoost * 0.45)) * 136);
+      const beaconAlpha = 0.13 + brightBoost * 0.07;
+      return {
+        ambientRgb: '10, 15, 34',
+        ambientAlpha: Math.max(0.1, Math.min(0.18, 0.15 + horrorShift - brightBoost * 0.05)),
+        edgeVignetteAlpha: 0.14,
+        edgeVignetteRgb: '8, 12, 26',
+        crevices: [
+          { y: 256, thickness: 4, alpha: 0.34 },
+          { y: 24, thickness: 3, alpha: 0.24 },
+        ],
+        shafts: [
+          // Rotating golden Fresnel beacon volumetric shaft sweeping across the gallery floor
+          {
+            x: 298,
+            y: 124,
+            width: 44,
+            slantX: sweepShift,
+            height: 148,
+            rgb: '255, 228, 132',
+            alpha: beaconAlpha,
+            floorLanding: true,
+            motes: 7,
+            seed: 71,
+          },
+          // Cold sea-fog moonlight shaft slicing through upper cupola glass
+          {
+            x: 486,
+            y: 26,
+            width: 44,
+            slantX: -68,
+            height: 242,
+            rgb: '142, 208, 245',
+            alpha: 0.1,
+            floorLanding: true,
+            motes: 5,
+            seed: 83,
+          },
+          {
+            x: 112,
+            y: 26,
+            width: 38,
+            slantX: 54,
+            height: 242,
+            rgb: '142, 208, 245',
+            alpha: 0.08,
+            floorLanding: true,
+            motes: 4,
+            seed: 97,
+          },
+        ],
+        pools: [
+          // Giant Fresnel crystal lens core + golden floor bounce
+          {
+            x: 320,
+            y: 152,
+            radius: Math.round(92 + brightBoost * 28),
+            rgb: '255, 228, 132',
+            intensity: Math.min(0.36, 0.22 + brightBoost * 0.12),
+            aspect: 0.84,
+            flicker: 0.06,
+            seed: 16.5,
+          },
+          {
+            x: 320,
+            y: 268,
+            radius: 118,
+            rgb: '255, 228, 132',
+            intensity: Math.min(0.24, 0.15 + brightBoost * 0.08),
+            aspect: 0.32,
+            flicker: 0.06,
+            seed: 17.3,
+          },
+          // Warm brass gallery walkway lanterns flanking the cupola
+          { x: 112, y: 226, radius: 62, rgb: '255, 184, 92', intensity: 0.18, aspect: 0.72, flicker: 0.08, seed: 18.2 },
+          { x: 528, y: 226, radius: 62, rgb: '255, 184, 92', intensity: 0.18, aspect: 0.72, flicker: 0.08, seed: 19.7 },
+        ],
+        speculars: [
+          { x: 172, y: 274, width: 72, height: 14, rgb: '142, 208, 245', alpha: 0.14, seed: 11 },
+          { x: 320, y: 280, width: 104, height: 16, rgb: '255, 228, 132', alpha: 0.18, seed: 12 },
+          { x: 468, y: 274, width: 72, height: 14, rgb: '142, 208, 245', alpha: 0.14, seed: 13 },
+        ],
+        framing: 'gothic_iron',
+        framingColor: '#0d0b18',
+      };
+    }
+  }
+}
+
 // ============================================================================
 // Main Exported Renderer Entrypoint
 // ============================================================================
@@ -3501,16 +3789,27 @@ export function renderLighthouseFloor(
     }
   }
 
-  // 5. Atmospheric stage cue overlays + foreground diorama sill
+  // 5. Atmospheric stage cue overlays + Pixelcore 2D Scene Lighting + foreground diorama sill
   drawStageCueOverlayHiRes(ctx, state);
-  drawForegroundSillHiRes(ctx);
 
-  // 5b. Progressive Storm Sky Darkening & Supernatural Beacon Escalation (0 = peaceful misty start -> 0.88 peak 404° phantom storm, fades to 0 on dawn!)
+  // Compute progressive storm-horror intensity before lighting & storm overlays
   const baseHorror =
     state.horrorIntensity !== undefined
       ? clamp01(state.horrorIntensity)
       : clamp01(1 - clamp01(state.symphonyProgress));
   const activeHorror = clamp01(baseHorror * (1 - clamp01(state.symphonyProgress) * 0.92));
+
+  applyPixelcoreSceneLighting(
+    ctx,
+    LIGHTHOUSE_W,
+    LIGHTHOUSE_H,
+    state.time,
+    buildLighthousePixelcorePreset(state, activeHorror)
+  );
+
+  drawForegroundSillHiRes(ctx);
+
+  // 5b. Progressive Storm Sky Darkening & Supernatural Beacon Escalation (0 = peaceful misty start -> 0.88 peak 404° phantom storm, fades to 0 on dawn!)
 
   if (activeHorror > 0.02) {
     // Darkened storm-sky pressure creeping across upper vault (zero shadowBlur!)

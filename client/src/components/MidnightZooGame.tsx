@@ -2510,30 +2510,31 @@ export function MidnightZooGame({
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050915] text-slate-100">
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* SLIM SINGLE-ROW TOP THEATER HUD (Compact, never wraps into stacked rows at 1280×800) */}
-      <header className="no-scrollbar z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 overflow-x-auto border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1 text-[11px] sm:px-3">
+      {/* SLIM SINGLE-ROW TOP THEATER HUD (Compact, never wraps or clips audio/简介 at 1280×800 or 1024×768) */}
+      <header className="no-scrollbar z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1 overflow-x-auto border-b border-slate-800/90 bg-slate-950/95 px-2 py-1 text-[11px] sm:px-2.5">
         {/* Left: Prominent 离开动物园 + Single-Icon 5-Act Chapter Progress Capsule */}
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+        <div className="flex min-w-0 shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={handleExitZoo}
             title="离开 404 午夜动物园并返回"
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-amber-400/75 bg-amber-950/85 px-2 py-0.5 font-black text-amber-100 hover:bg-amber-900"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-amber-400/75 bg-amber-950/85 px-1.5 py-0.5 font-black text-amber-100 hover:bg-amber-900"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>离开动物园</span>
+            <span>离开</span>
+            <span className="hidden md:inline">动物园</span>
           </button>
 
           {/* 剧情章节进度胶囊 (5-Act Thriller Progression Pill — single BookOpen icon, no duplicate 📖) */}
           <div
-            className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-400/65 bg-gradient-to-r from-amber-950/90 via-slate-900/95 to-sky-950/90 px-2.5 py-0.5 shadow-sm"
+            className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/65 bg-gradient-to-r from-amber-950/90 via-slate-900/95 to-sky-950/90 px-2 py-0.5 shadow-sm"
             title={`当前章节：${activeChapter.badge} — ${activeChapter.title}`}
           >
             <BookOpen className="h-3 w-3 shrink-0 text-amber-300" />
             <span className="truncate font-black tracking-wide text-amber-100">
               {activeChapter.badge}
             </span>
-            <span className="hidden items-center gap-0.5 sm:inline-flex">
+            <span className="hidden items-center gap-0.5 md:inline-flex">
               {ZOO_CHAPTERS.map((ch) => (
                 <span
                   key={ch.act}
@@ -2557,7 +2558,7 @@ export function MidnightZooGame({
               type="button"
               onClick={handleToggleOtherworldView}
               aria-pressed={otherworldActive}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-black transition ${
+              className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-black transition ${
                 otherworldActive
                   ? 'border-red-400/85 bg-red-950/90 text-red-100 shadow-xs hover:bg-red-900'
                   : 'border-sky-400/70 bg-sky-950/85 text-sky-100 hover:bg-sky-900'
@@ -2568,12 +2569,12 @@ export function MidnightZooGame({
                   : '当前处于表世界，点击切入血藻深渊里世界对比场景'
               }
             >
-              <span>{otherworldActive ? '🩸 里世界' : '🌤 表世界'}</span>
+              <span>{otherworldActive ? '🩸里世界' : '🌤表世界'}</span>
             </button>
           )}
 
           <div
-            className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/75 px-2 py-0.5 font-black text-rose-200 shadow-xs"
+            className="inline-flex items-center gap-0.5 rounded-md border border-rose-500/55 bg-rose-950/75 px-1.5 py-0.5 font-black text-rose-200 shadow-xs"
             title="已触发的 404 午夜动物园禁忌死局图鉴（共 2 个死局）"
           >
             <span>💀</span>
@@ -2584,7 +2585,7 @@ export function MidnightZooGame({
             type="button"
             onClick={() => setShowWayfinder((v) => !v)}
             aria-pressed={showWayfinder}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold transition ${
+            className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-bold transition ${
               showWayfinder
                 ? 'border-amber-300/85 bg-amber-400/20 text-amber-100 shadow-xs'
                 : 'border-slate-700 bg-slate-900/90 text-slate-300 hover:border-slate-500 hover:text-slate-100'
@@ -2598,7 +2599,7 @@ export function MidnightZooGame({
           <button
             type="button"
             onClick={handleRequestHint}
-            className="inline-flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 font-bold text-amber-100 transition hover:bg-amber-900/80"
+            className="inline-flex items-center gap-0.5 rounded-md border border-amber-400/60 bg-amber-950/70 px-1.5 py-0.5 font-bold text-amber-100 transition hover:bg-amber-900/80"
             title="获取渐进式解谜提示并高亮目标位置（连点两次查看精确坐标）"
           >
             <span>💡</span>
@@ -2609,7 +2610,7 @@ export function MidnightZooGame({
             type="button"
             onClick={() => setShowHints((v) => !v)}
             aria-pressed={showHints}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold transition ${
+            className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-bold transition ${
               showHints
                 ? 'border-sky-300/85 bg-sky-400/20 text-sky-100 shadow-xs'
                 : 'border-slate-700 bg-slate-900/90 text-slate-300 hover:border-slate-500 hover:text-slate-100'
@@ -2623,7 +2624,7 @@ export function MidnightZooGame({
           <button
             type="button"
             onClick={() => setShowNotebook(true)}
-            className="inline-flex items-center gap-1 rounded-md border border-sky-400/50 bg-slate-900/90 px-2 py-0.5 font-bold text-sky-100 hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded-md border border-sky-400/50 bg-slate-900/90 px-1.5 py-0.5 font-bold text-sky-100 hover:bg-slate-800"
             title="打开 00:04 调查档案袋 (Tab)"
           >
             <ScrollText className="h-3.5 w-3.5 text-sky-300" />
@@ -2633,7 +2634,7 @@ export function MidnightZooGame({
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
-            className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
+            className="inline-flex shrink-0 items-center justify-center rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
             title={muted ? '开启音乐与音效' : '静音'}
           >
             {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2648,7 +2649,7 @@ export function MidnightZooGame({
               pendingMinigameHotspotRef.current = null;
               setPhase('lobby');
             }}
-            className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-bold text-slate-300 hover:bg-slate-800"
+            className="shrink-0 rounded-md border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-bold text-slate-300 hover:bg-slate-800"
           >
             简介
           </button>
