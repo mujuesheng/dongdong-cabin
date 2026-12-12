@@ -1,17 +1,16 @@
 /**
- * GlobalWebGL2Runtime.tsx — Site-Wide WebGL2 GPU Stage Compositor & Live A/B Control Badge
+ * GlobalWebGL2Runtime.tsx — Site-Wide WebGL2 GPU Stage Compositor & Non-Intrusive Edge Control
  *
  * Automatically upgrades every active 2D pixel-art scene & game canvas across the entire site
- * into a hardware-accelerated `#version 300 es` WebGL2 HD-2D render surface (multi-pass FBO bloom,
- * Sobel micro-normal relief, 4×4 Bayer ordered dithering, water shimmer, cool/warm filmic grading)
- * while preserving 100% of existing mouse/touch hitboxes, SVG overlays, HUDs, modals, and 0-crash fallback.
+ * into a hardware-accelerated `#version 300 es` WebGL2 HD-2D render surface while preserving
+ * 100% of existing mouse/touch hitboxes, SVG overlays, HUDs, modals, and 0-crash fallback.
  *
- * Includes a compact live toggle badge (`⚡ WebGL2` / `🎨 原版 2D`) so players can A/B compare
- * WebGL2 vs Canvas 2D in real time on any scene!
+ * Docked as a tiny translucent `⚡` micro-tab at the mid-right viewport edge (zero overlap with
+ * top HUD bars, minimaps, mystery headers, or bottom virtual gamepads across all viewports!).
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Sparkles, Sliders, X } from 'lucide-react';
+import { Sparkles, X, Zap } from 'lucide-react';
 import {
   WebGL2PixelEngine,
   isWebGL2Supported,
@@ -26,6 +25,17 @@ import {
   type WebGL2UserPrefs,
 } from '../lib/webgl2/webgl2Config';
 
+interface SurfaceGeometryCache {
+  l: number;
+  t: number;
+  w: number;
+  h: number;
+  br: string;
+  z: string;
+  tf: string;
+  tfo: string;
+}
+
 interface AttachedSurface {
   source: HTMLCanvasElement;
   output: HTMLCanvasElement;
@@ -34,6 +44,7 @@ interface AttachedSurface {
   prevOpacity: string;
   prevParentPosition: string | null;
   parentEl: HTMLElement | null;
+  geom: SurfaceGeometryCache;
 }
 
 const VALID_PROFILES = new Set<WebGL2SceneProfileId>([
@@ -49,7 +60,6 @@ function inferSceneProfile(canvas: HTMLCanvasElement): WebGL2SceneProfileId {
   const explicit = canvas.getAttribute('data-webgl2-scene') as WebGL2SceneProfileId | null;
   if (explicit && VALID_PROFILES.has(explicit)) return explicit;
 
-  // Fallback heuristics for any secondary/mini-game canvas that hasn't set data-webgl2-scene explicitly
   const w = canvas.width;
   const h = canvas.height;
   if (w === 1280 && h === 720) return 'vivid_outdoor';
@@ -69,7 +79,6 @@ function isEligibleSceneCanvas(canvas: HTMLCanvasElement): boolean {
 
   const style = window.getComputedStyle(canvas);
   if (style.display === 'none' || style.visibility === 'hidden') return false;
-  // Skip full-screen transparent particle overlays (fixed + pointer-events: none) unless explicitly opted in
   if (
     !canvas.hasAttribute('data-webgl2-scene') &&
     style.position === 'fixed' &&
@@ -78,7 +87,6 @@ function isEligibleSceneCanvas(canvas: HTMLCanvasElement): boolean {
     return false;
   }
 
-  // Safely skip any Three.js / WebGL canvas: per HTML5 spec, getContext('2d') returns null on a WebGL canvas
   try {
     if (!canvas.getContext('2d')) return false;
   } catch {
@@ -88,26 +96,61 @@ function isEligibleSceneCanvas(canvas: HTMLCanvasElement): boolean {
   return true;
 }
 
-function syncOutputGeometry(s: AttachedSurface): void {
-  const { source, output } = s;
-  const cs = window.getComputedStyle(source);
+function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
+  const { source, output, geom } = s;
   const w = source.offsetWidth;
   const h = source.offsetHeight;
   const l = source.offsetLeft;
   const t = source.offsetTop;
 
-  output.style.left = `${l}px`;
-  output.style.top = `${t}px`;
-  output.style.width = `${w}px`;
-  output.style.height = `${h}px`;
-  output.style.borderRadius = cs.borderRadius;
-  output.style.zIndex = cs.zIndex === 'auto' ? '0' : cs.zIndex;
-  output.style.transform = cs.transform === 'none' ? '' : cs.transform;
-  output.style.transformOrigin = cs.transformOrigin;
+  // Fast path: only read computed style & mutate DOM when box geometry actually changed!
+  if (geom.l !== l) {
+    output.style.left = `${l}px`;
+    geom.l = l;
+  }
+  if (geom.t !== t) {
+    output.style.top = `${t}px`;
+    geom.t = t;
+  }
+  if (geom.w !== w) {
+    output.style.width = `${w}px`;
+    geom.w = w;
+  }
+  if (geom.h !== h) {
+    output.style.height = `${h}px`;
+    geom.h = h;
+  }
+
+  // Only re-sync borderRadius/zIndex/transform when needed (initially empty or on resize)
+  if (!geom.z || geom.w !== w || geom.h !== h) {
+    const cs = window.getComputedStyle(source);
+    const br = cs.borderRadius;
+    const z = cs.zIndex === 'auto' ? '0' : cs.zIndex;
+    const tf = cs.transform === 'none' ? '' : cs.transform;
+    const tfo = cs.transformOrigin;
+    if (geom.br !== br) {
+      output.style.borderRadius = br;
+      geom.br = br;
+    }
+    if (geom.z !== z) {
+      output.style.zIndex = z;
+      geom.z = z;
+    }
+    if (geom.tf !== tf) {
+      output.style.transform = tf;
+      geom.tf = tf;
+    }
+    if (geom.tfo !== tfo) {
+      output.style.transformOrigin = tfo;
+      geom.tfo = tfo;
+    }
+  }
+
+  return { w, h };
 }
 
 const MODE_LABELS: Record<WebGL2QualityMode, { title: string; desc: string }> = {
-  hd2d: { title: 'HD-2D 标准', desc: '均衡辉光 + 微浮雕 + 像素拜耳抖动' },
+  hd2d: { title: 'HD-2D', desc: '均衡辉光 + 微浮雕 + 像素拜耳抖动' },
   cinematic: { title: '电影浓郁', desc: '强化暖冷光影、强辉光与体积光束' },
   crisp: { title: '柔和清透', desc: '轻度微浮雕与柔和边缘提亮' },
 };
@@ -118,10 +161,12 @@ export const GlobalWebGL2Runtime: React.FC = () => {
   const [panelOpen, setPanelOpen] = useState(false);
   const [activeCount, setActiveCount] = useState(0);
   const [gpuName, setGpuName] = useState('WebGL2 GPU');
+  const [hiddenByTouchEditor, setHiddenByTouchEditor] = useState(false);
 
   const prefsRef = useRef<WebGL2UserPrefs>(prefs);
   prefsRef.current = prefs;
   const surfacesRef = useRef<Map<HTMLCanvasElement, AttachedSurface>>(new Map());
+  const widgetRef = useRef<HTMLDivElement | null>(null);
 
   const updatePrefs = (next: WebGL2UserPrefs) => {
     setPrefs(next);
@@ -140,6 +185,25 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     window.addEventListener(WEBGL2_PREFS_EVENT, onExternal);
     return () => window.removeEventListener(WEBGL2_PREFS_EVENT, onExternal);
   }, []);
+
+  // Close popover cleanly on outside click or Escape
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (widgetRef.current && !widgetRef.current.contains(e.target as Node)) {
+        setPanelOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPanelOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [panelOpen]);
 
   useEffect(() => {
     if (!supported) return;
@@ -167,7 +231,6 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
     const attachSurface = (source: HTMLCanvasElement) => {
       if (surfaces.has(source)) return;
-      // Keep max 2 concurrent WebGL2 contexts to respect browser GPU limits cleanly
       if (surfaces.size >= 2) {
         const oldest = surfaces.keys().next().value;
         if (oldest) detachSurface(oldest);
@@ -209,6 +272,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         prevOpacity,
         prevParentPosition,
         parentEl,
+        geom: { l: -1, t: -1, w: -1, h: -1, br: '', z: '', tf: '', tfo: '' },
       };
       syncOutputGeometry(surface);
       surfaces.set(source, surface);
@@ -218,12 +282,14 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     };
 
     const scanDom = () => {
+      const editingTouch = Boolean(document.querySelector('[data-touch-edit-mode="true"]'));
+      setHiddenByTouchEditor((prev) => (prev === editingTouch ? prev : editingTouch));
+
       if (!prefsRef.current.enabled) {
         if (surfaces.size > 0) detachAll();
         return;
       }
 
-      // 1. Prune disconnected or hidden surfaces
       for (const [src, s] of Array.from(surfaces.entries())) {
         if (!isEligibleSceneCanvas(src)) {
           detachSurface(src);
@@ -232,7 +298,6 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         }
       }
 
-      // 2. Discover visible eligible scene canvases (prefer explicitly tagged canvases, largest first)
       const allCanvases = Array.from(document.querySelectorAll('canvas'));
       const candidates = allCanvases.filter((c) => isEligibleSceneCanvas(c));
       candidates.sort((a, b) => {
@@ -245,7 +310,6 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       });
 
       const topCandidates = candidates.slice(0, 2);
-      // Detach any surface not in the top 2 active scenes
       for (const src of Array.from(surfaces.keys())) {
         if (!topCandidates.includes(src)) {
           detachSurface(src);
@@ -255,20 +319,36 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         attachSurface(c);
       }
 
-      setActiveCount(surfaces.size);
+      setActiveCount((prev) => (prev === surfaces.size ? prev : surfaces.size));
     };
 
-    const mo = new MutationObserver(() => {
-      scanDom();
+    // Debounced MutationObserver (avoids synchronous 60fps layout scans on every UI tick!)
+    let scanTimeout: number | null = null;
+    const scheduleScan = () => {
+      if (scanTimeout !== null) return;
+      scanTimeout = window.setTimeout(() => {
+        scanTimeout = null;
+        scanDom();
+      }, 80);
+    };
+
+    const mo = new MutationObserver((records) => {
+      for (const rec of records) {
+        const target = rec.target as HTMLElement | null;
+        if (target?.getAttribute?.('data-webgl2-output') === 'true') continue;
+        scheduleScan();
+        return;
+      }
     });
     mo.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-webgl2-scene', 'data-webgl2-ignore', 'style', 'class'],
+      attributeFilter: ['data-webgl2-scene', 'data-webgl2-ignore', 'data-touch-edit-mode'],
     });
 
-    const scanTimer = window.setInterval(scanDom, 450);
+    const scanTimer = window.setInterval(scanDom, 900);
+    window.addEventListener('resize', scheduleScan);
     scanDom();
 
     let rafId = 0;
@@ -278,9 +358,9 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         const mode = prefsRef.current.mode;
         for (const s of surfaces.values()) {
           if (!s.source.isConnected) continue;
-          syncOutputGeometry(s);
+          const { w, h } = syncOutputGeometry(s);
           const params = resolveModeParams(s.profile, mode);
-          s.engine.renderFromSource(s.source, tSec, params);
+          s.engine.renderFromSource(s.source, tSec, params, w, h);
         }
       }
       rafId = window.requestAnimationFrame(renderLoop);
@@ -290,42 +370,23 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     return () => {
       window.cancelAnimationFrame(rafId);
       window.clearInterval(scanTimer);
+      if (scanTimeout !== null) window.clearTimeout(scanTimeout);
+      window.removeEventListener('resize', scheduleScan);
       mo.disconnect();
       detachAll();
     };
   }, [supported]);
 
-  if (!supported) return null;
+  if (!supported || hiddenByTouchEditor) return null;
 
   return (
-    <div className="fixed top-1.5 left-1/2 z-[45] flex -translate-x-1/2 flex-col items-center gap-1.5 select-none [@media(max-height:460px)]:top-0.5">
-      <div className="flex items-center gap-1 rounded-full border border-cyan-400/55 bg-slate-950/78 px-2 py-0.5 text-[10px] font-black text-cyan-100 shadow-lg backdrop-blur-xs">
-        <button
-          type="button"
-          onClick={() => updatePrefs({ ...prefs, enabled: !prefs.enabled })}
-          title={prefs.enabled ? '点击切回原版 Canvas 2D 实时对比' : '点击开启 WebGL2 HD-2D GPU 渲染'}
-          className="inline-flex items-center gap-1 hover:text-white"
-        >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              prefs.enabled ? 'bg-emerald-400' : 'bg-slate-500'
-            }`}
-          />
-          <span>{prefs.enabled ? '⚡ WebGL2' : '🎨 2D原版'}</span>
-        </button>
-        <span className="h-2.5 w-px bg-slate-700" aria-hidden="true" />
-        <button
-          type="button"
-          onClick={() => setPanelOpen((v) => !v)}
-          title="WebGL2 画质与对比设置"
-          className="rounded p-0.5 text-cyan-300 hover:bg-slate-800 hover:text-white"
-        >
-          <Sliders className="h-3 w-3" />
-        </button>
-      </div>
-
+    <div
+      ref={widgetRef}
+      data-webgl2-control="true"
+      className="fixed top-1/2 right-1.5 z-[45] flex -translate-y-1/2 items-center gap-1.5 select-none"
+    >
       {panelOpen && (
-        <div className="w-60 rounded-xl border-2 border-cyan-400/70 bg-slate-950/95 p-2.5 text-slate-100 shadow-2xl backdrop-blur-xs">
+        <div className="w-[244px] rounded-xl border-2 border-cyan-400/75 bg-slate-950/95 p-2.5 text-slate-100 shadow-2xl backdrop-blur-xs">
           <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
             <div className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
@@ -348,7 +409,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             <button
               type="button"
               onClick={() => updatePrefs({ ...prefs, enabled: !prefs.enabled })}
-              className={`rounded-lg border px-2 py-0.5 text-[11px] font-black transition ${
+              className={`whitespace-nowrap rounded-lg border px-2 py-0.5 text-[11px] font-black transition ${
                 prefs.enabled
                   ? 'border-emerald-400/80 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
                   : 'border-slate-600 bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -365,7 +426,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
                 type="button"
                 disabled={!prefs.enabled}
                 onClick={() => updatePrefs({ ...prefs, mode: m })}
-                className={`rounded-lg border px-1.5 py-1 text-center text-[10px] font-black transition ${
+                className={`whitespace-nowrap rounded-lg border px-1.5 py-1 text-center text-[10px] font-black transition ${
                   prefs.mode === m && prefs.enabled
                     ? 'border-cyan-300 bg-cyan-500/25 text-cyan-100'
                     : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200 disabled:opacity-45'
@@ -381,7 +442,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             <div>
               状态：
               <span className={prefs.enabled ? 'font-bold text-emerald-300' : 'text-amber-300'}>
-                {prefs.enabled ? `WebGL2 #300es 运行中 (${activeCount} 画布)` : '已暂停 · 当前为原版 Canvas 2D'}
+                {prefs.enabled ? `WebGL2 #300es 运行中 (${activeCount} 画布)` : '已暂停 · 原版 Canvas 2D'}
               </span>
             </div>
             <div className="truncate text-[9.5px] text-slate-500" title={gpuName}>
@@ -390,6 +451,27 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Ultra-Compact Translucent Right-Edge Micro Pill (Zero Overlap with Top HUD & Bottom Controls!) */}
+      <button
+        type="button"
+        onClick={() => setPanelOpen((v) => !v)}
+        aria-label="WebGL2 画质与渲染设置"
+        title={
+          prefs.enabled
+            ? `WebGL2 GPU 渲染中 (${MODE_LABELS[prefs.mode].title}) · 点击打开画质与 2D 对比面板`
+            : '当前为原版 Canvas 2D · 点击开启 WebGL2 GPU 渲染'
+        }
+        className={`flex h-7 w-7 items-center justify-center rounded-full border shadow-lg backdrop-blur-xs transition-all ${
+          panelOpen
+            ? 'scale-105 border-cyan-300 bg-cyan-950/92 text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.45)]'
+            : prefs.enabled
+            ? 'border-cyan-400/50 bg-slate-950/62 text-cyan-300/90 opacity-75 hover:opacity-100 hover:border-cyan-300 hover:text-white'
+            : 'border-slate-500/60 bg-slate-950/62 text-slate-400 opacity-75 hover:opacity-100 hover:text-white'
+        }`}
+      >
+        <Zap className={`h-3.5 w-3.5 ${prefs.enabled ? 'fill-cyan-400/35' : ''}`} />
+      </button>
     </div>
   );
 };

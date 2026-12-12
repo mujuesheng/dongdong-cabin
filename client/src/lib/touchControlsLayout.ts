@@ -23,6 +23,14 @@ export interface TouchControlSlot {
   y: number;
   /** Uniform scale multiplier (0.65..1.85) */
   scale: number;
+  /** Nearest horizontal screen edge anchor so cross-viewport resizing never squishes button gaps */
+  anchorX?: 'left' | 'right';
+  /** Nearest vertical screen edge anchor */
+  anchorY?: 'top' | 'bottom';
+  /** Distance from anchorX edge in base logical pixels (scaled by viewportMetricScale) */
+  offsetX?: number;
+  /** Distance from anchorY edge in base logical pixels (scaled by viewportMetricScale) */
+  offsetY?: number;
 }
 
 export interface TouchLayoutConfig<TId extends string = string> {
@@ -210,6 +218,67 @@ export function clampControlCenterPx(
   };
 }
 
+export function buildAnchoredSlotFromPx(
+  cx: number,
+  cy: number,
+  scale: number,
+  meta: TouchControlMeta,
+  vw: number,
+  vh: number
+): TouchControlSlot {
+  const safeW = Math.max(320, vw || 1024);
+  const safeH = Math.max(320, vh || 640);
+  const vScale = getViewportMetricScale(safeW, safeH);
+  const cleanScale =
+    Math.round(clampNumber(scale, TOUCH_CONTROL_SCALE_MIN, TOUCH_CONTROL_SCALE_MAX) * 100) / 100;
+  const w = meta.baseWidth * vScale * cleanScale;
+  const h = meta.baseHeight * vScale * cleanScale;
+  const clamped = clampControlCenterPx(cx, cy, w, h, safeW, safeH);
+  const anchorX: 'left' | 'right' = clamped.cx <= safeW * 0.5 ? 'left' : 'right';
+  const anchorY: 'top' | 'bottom' = clamped.cy <= safeH * 0.5 ? 'top' : 'bottom';
+  const rawOffX = anchorX === 'left' ? clamped.cx : safeW - clamped.cx;
+  const rawOffY = anchorY === 'top' ? clamped.cy : safeH - clamped.cy;
+  return {
+    x: Math.round(clamped.x * 10000) / 10000,
+    y: Math.round(clamped.y * 10000) / 10000,
+    scale: cleanScale,
+    anchorX,
+    anchorY,
+    offsetX: Math.round((rawOffX / vScale) * 10) / 10,
+    offsetY: Math.round((rawOffY / vScale) * 10) / 10,
+  };
+}
+
+export function resolveSlotCenterPx(
+  slot: TouchControlSlot,
+  meta: TouchControlMeta,
+  vw: number,
+  vh: number
+): { cx: number; cy: number; x: number; y: number } {
+  const safeW = Math.max(320, vw || 1024);
+  const safeH = Math.max(320, vh || 640);
+  const vScale = getViewportMetricScale(safeW, safeH);
+  const comb = slot.scale * vScale;
+  const effW = meta.baseWidth * comb;
+  const effH = meta.baseHeight * comb;
+
+  let rawCx = slot.x * safeW;
+  let rawCy = slot.y * safeH;
+  if (
+    (slot.anchorX === 'left' || slot.anchorX === 'right') &&
+    (slot.anchorY === 'top' || slot.anchorY === 'bottom') &&
+    typeof slot.offsetX === 'number' &&
+    Number.isFinite(slot.offsetX) &&
+    typeof slot.offsetY === 'number' &&
+    Number.isFinite(slot.offsetY)
+  ) {
+    rawCx = slot.anchorX === 'left' ? slot.offsetX * vScale : safeW - slot.offsetX * vScale;
+    rawCy = slot.anchorY === 'top' ? slot.offsetY * vScale : safeH - slot.offsetY * vScale;
+  }
+
+  return clampControlCenterPx(rawCx, rawCy, effW, effH, safeW, safeH);
+}
+
 function makeSlotFromPx(
   px: number,
   py: number,
@@ -218,15 +287,7 @@ function makeSlotFromPx(
   vw: number,
   vh: number
 ): TouchControlSlot {
-  const vScale = getViewportMetricScale(vw, vh);
-  const w = meta.baseWidth * vScale * scale;
-  const h = meta.baseHeight * vScale * scale;
-  const clamped = clampControlCenterPx(px, py, w, h, vw, vh);
-  return {
-    x: Math.round(clamped.x * 10000) / 10000,
-    y: Math.round(clamped.y * 10000) / 10000,
-    scale: Math.round(clampNumber(scale, TOUCH_CONTROL_SCALE_MIN, TOUCH_CONTROL_SCALE_MAX) * 100) / 100,
-  };
+  return buildAnchoredSlotFromPx(px, py, scale, meta, vw, vh);
 }
 
 export function createDungeonPresetLayout(
@@ -341,7 +402,7 @@ function readRawStored(): StoredTouchLayouts {
 
 function sanitizeSlot(slot: Partial<TouchControlSlot> | undefined, fallback: TouchControlSlot): TouchControlSlot {
   if (!slot || typeof slot !== 'object') return { ...fallback };
-  return {
+  const base: TouchControlSlot = {
     x: clampNumber(typeof slot.x === 'number' ? slot.x : fallback.x, 0.04, 0.96),
     y: clampNumber(typeof slot.y === 'number' ? slot.y : fallback.y, 0.06, 0.94),
     scale: clampNumber(
@@ -350,6 +411,20 @@ function sanitizeSlot(slot: Partial<TouchControlSlot> | undefined, fallback: Tou
       TOUCH_CONTROL_SCALE_MAX
     ),
   };
+  if (
+    (slot.anchorX === 'left' || slot.anchorX === 'right') &&
+    (slot.anchorY === 'top' || slot.anchorY === 'bottom') &&
+    typeof slot.offsetX === 'number' &&
+    Number.isFinite(slot.offsetX) &&
+    typeof slot.offsetY === 'number' &&
+    Number.isFinite(slot.offsetY)
+  ) {
+    base.anchorX = slot.anchorX;
+    base.anchorY = slot.anchorY;
+    base.offsetX = clampNumber(slot.offsetX, 12, 1400);
+    base.offsetY = clampNumber(slot.offsetY, 12, 1200);
+  }
+  return base;
 }
 
 export function loadDungeonTouchLayout(

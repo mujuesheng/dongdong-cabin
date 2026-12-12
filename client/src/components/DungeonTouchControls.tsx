@@ -20,7 +20,7 @@ import {
   TOUCH_CONTROL_SCALE_MAX,
   TOUCH_CONTROL_SCALE_MIN,
   TOUCH_LAYOUT_PRESETS,
-  clampControlCenterPx,
+  buildAnchoredSlotFromPx,
   clampNumber,
   createDormPresetLayout,
   createDungeonPresetLayout,
@@ -28,6 +28,7 @@ import {
   loadDormTouchLayout,
   loadDungeonTouchLayout,
   resetTouchLayoutStorage,
+  resolveSlotCenterPx,
   saveTouchLayout,
   subscribeTouchLayoutChanges,
   type AnyTouchControlId,
@@ -207,7 +208,7 @@ interface DraggableControlWrapperProps {
   editMode: boolean;
   selected: boolean;
   onSelect: (id: AnyTouchControlId) => void;
-  onDragMove: (id: AnyTouchControlId, nextX: number, nextY: number) => void;
+  onDragMove: (id: AnyTouchControlId, nextSlot: TouchControlSlot) => void;
   children: React.ReactNode;
 }
 
@@ -234,16 +235,7 @@ function DraggableControlWrapper({
   } | null>(null);
 
   const combinedScale = slot.scale * viewportScale;
-  const effW = meta.baseWidth * combinedScale;
-  const effH = meta.baseHeight * combinedScale;
-  const clamped = clampControlCenterPx(
-    slot.x * viewport.w,
-    slot.y * viewport.h,
-    effW,
-    effH,
-    viewport.w,
-    viewport.h
-  );
+  const clamped = resolveSlotCenterPx(slot, meta, viewport.w, viewport.h);
 
   const handleEditPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!editMode) return;
@@ -271,15 +263,15 @@ function DraggableControlWrapper({
     e.stopPropagation();
     const dx = e.clientX - dragStateRef.current.startClientX;
     const dy = e.clientY - dragStateRef.current.startClientY;
-    const next = clampControlCenterPx(
+    const nextSlot = buildAnchoredSlotFromPx(
       dragStateRef.current.startCx + dx,
       dragStateRef.current.startCy + dy,
-      effW,
-      effH,
+      slot.scale,
+      meta,
       viewport.w,
       viewport.h
     );
-    onDragMove(id, next.x, next.y);
+    onDragMove(id, nextSlot);
   };
 
   const handleEditPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -567,20 +559,15 @@ export function DungeonTouchControls({
     resetStick();
   };
 
-  const handleDragMove = useCallback((id: AnyTouchControlId, nextX: number, nextY: number) => {
+  const handleDragMove = useCallback((id: AnyTouchControlId, nextSlot: TouchControlSlot) => {
     setDraftLayout((prev) => {
-      const cur = prev.items[id];
-      if (!cur) return prev;
+      if (!prev.items[id]) return prev;
       return {
         ...prev,
         customized: true,
         items: {
           ...prev.items,
-          [id]: {
-            ...cur,
-            x: Math.round(nextX * 10000) / 10000,
-            y: Math.round(nextY * 10000) / 10000,
-          },
+          [id]: nextSlot,
         },
       };
     });
@@ -612,12 +599,12 @@ export function DungeonTouchControls({
       setDraftLayout((prev) => {
         const cur = prev.items[selectedId];
         if (!cur) return prev;
-        const comb = cur.scale * viewportScale;
-        const next = clampControlCenterPx(
-          (cur.x + dxPct) * viewport.w,
-          (cur.y + dyPct) * viewport.h,
-          meta.baseWidth * comb,
-          meta.baseHeight * comb,
+        const resolved = resolveSlotCenterPx(cur, meta, viewport.w, viewport.h);
+        const nextSlot = buildAnchoredSlotFromPx(
+          resolved.cx + dxPct * viewport.w,
+          resolved.cy + dyPct * viewport.h,
+          cur.scale,
+          meta,
           viewport.w,
           viewport.h
         );
@@ -626,16 +613,12 @@ export function DungeonTouchControls({
           customized: true,
           items: {
             ...prev.items,
-            [selectedId]: {
-              ...cur,
-              x: Math.round(next.x * 10000) / 10000,
-              y: Math.round(next.y * 10000) / 10000,
-            },
+            [selectedId]: nextSlot,
           },
         };
       });
     },
-    [mode, selectedId, viewport.w, viewport.h, viewportScale]
+    [mode, selectedId, viewport.w, viewport.h]
   );
 
   const handleApplyPreset = (presetId: TouchLayoutPresetId) => {
@@ -1162,21 +1145,21 @@ export function DungeonTouchControls({
         <div
           data-touch-layout-editor="true"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`pointer-events-auto fixed left-1/2 z-[96] w-[min(600px,calc(100vw-16px))] -translate-x-1/2 rounded-2xl border border-sky-400/65 bg-slate-950/94 p-3 text-slate-100 shadow-[0_14px_45px_rgba(0,0,0,0.85)] backdrop-blur-md ${
-            toolbarAtBottom ? 'bottom-3' : 'top-3'
+          className={`pointer-events-auto fixed left-1/2 z-[96] max-h-[calc(100dvh-14px)] w-[min(600px,calc(100vw-16px))] -translate-x-1/2 overflow-y-auto rounded-2xl border border-sky-400/65 bg-slate-950/94 p-3 text-slate-100 shadow-[0_14px_45px_rgba(0,0,0,0.85)] backdrop-blur-md [@media(max-height:460px)]:p-2 ${
+            toolbarAtBottom ? 'bottom-2' : 'top-2'
           }`}
         >
           {/* Header Row */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2 [@media(max-height:460px)]:pb-1">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-sky-400/50 bg-sky-500/20 text-sky-300">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-sky-400/50 bg-sky-500/20 text-sky-300 [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </div>
               <div>
                 <div className="text-xs font-black tracking-wide text-white sm:text-sm">
                   自定义摇杆与触控按键布局
                 </div>
-                <div className="text-[10px] text-slate-400">
+                <div className="text-[10px] text-slate-400 [@media(max-height:460px)]:hidden">
                   直接拖动画面中任意摇杆/按键调整位置 · 选中后调节缩放大小与透明度
                 </div>
               </div>

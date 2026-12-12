@@ -443,7 +443,9 @@ export class WebGL2PixelEngine {
   public renderFromSource(
     sourceCanvas: HTMLCanvasElement,
     timeSec: number,
-    params: WebGL2SceneShaderParams
+    params: WebGL2SceneShaderParams,
+    displayWidth?: number,
+    displayHeight?: number
   ): boolean {
     if (!this.isReady) return false;
     const gl = this.gl!;
@@ -451,11 +453,12 @@ export class WebGL2PixelEngine {
     const sh = sourceCanvas.height;
     if (sw < 16 || sh < 16) return false;
 
-    // Resize output WebGL2 canvas cleanly to match DPR-aware display rect (capped to 2× source for ultra speed)
-    const rect = this.canvas.getBoundingClientRect();
+    // Resize output WebGL2 canvas cleanly to match DPR-aware display size (avoid per-frame forced layout reflow!)
+    const cssW = displayWidth && displayWidth > 0 ? displayWidth : this.canvas.offsetWidth || sw;
+    const cssH = displayHeight && displayHeight > 0 ? displayHeight : this.canvas.offsetHeight || sh;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const targetW = Math.max(sw, Math.min(2560, Math.round((rect.width || sw) * dpr)));
-    const targetH = Math.max(sh, Math.min(1440, Math.round((rect.height || sh) * dpr)));
+    const targetW = Math.max(sw, Math.min(2560, Math.round(cssW * dpr)));
+    const targetH = Math.max(sh, Math.min(1440, Math.round(cssH * dpr)));
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
@@ -562,6 +565,12 @@ export class WebGL2PixelEngine {
     if (this.extractProg) gl.deleteProgram(this.extractProg);
     if (this.blurProg) gl.deleteProgram(this.blurProg);
     if (this.compositeProg) gl.deleteProgram(this.compositeProg);
+    // Eagerly release GPU WebGL2 context slot so rapid scene switching never hits browser/WebView context limits
+    try {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      // Ignore unsupported extension
+    }
     this.gl = null;
   }
 }
@@ -571,7 +580,13 @@ export function isWebGL2Supported(): boolean {
   try {
     const c = document.createElement('canvas');
     const gl = c.getContext('webgl2');
-    return Boolean(gl);
+    if (!gl) return false;
+    try {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      // Ignore
+    }
+    return true;
   } catch {
     return false;
   }
