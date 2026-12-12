@@ -14,6 +14,7 @@ import {
   type PixelFxInstance,
   type PixelFxModule,
 } from './pixelfx/core/index.js';
+import { pixelfxAudio, type PixelFxSfxId } from './pixelfxAudio';
 
 // Melee
 import * as fxSwordSlash from './pixelfx/fx/melee/sword-slash.js';
@@ -144,6 +145,8 @@ export interface PixelFxSpawnOptions {
   rotateRad?: number;
   /** Playback speed multiplier (default 1.0) */
   speed?: number;
+  /** Optional hard duration cap in seconds before cleanly fading out (prevents lingering screen clutter) */
+  maxDuration?: number;
   /** Named built-in color ramp or custom hex color ramp */
   palette?: PixelFxPaletteName | readonly string[];
   /** Additive glow intensity multiplier (default 0.95) */
@@ -152,6 +155,10 @@ export interface PixelFxSpawnOptions {
   alpha?: number;
   /** Deterministic PRNG seed */
   seed?: number;
+  /** Play matching 8-bit OGG SFX automatically (default true; pass false to mute or a custom PixelFxSfxId) */
+  sfx?: boolean | PixelFxSfxId;
+  /** Optional volume multiplier for the matched 8-bit SFX (default 1.0) */
+  sfxVolume?: number;
   /** Extra options forwarded directly to the pixelfx effect module */
   extra?: Record<string, unknown>;
 }
@@ -180,6 +187,8 @@ interface ActivePixelFx {
   speed: number;
   alpha: number;
   lightK: number;
+  stopAfter: number;
+  stopped: boolean;
   maxAge: number;
   age: number;
 }
@@ -271,6 +280,13 @@ export class PixelFxManager {
       if (this.active.length >= this.maxActive) {
         this.active.shift();
       }
+      if (opts.sfx !== false) {
+        const sfxId: PixelFxSfxId = typeof opts.sfx === 'string' ? opts.sfx : id;
+        pixelfxAudio.play(sfxId, opts.sfxVolume ?? 0.92);
+      }
+      const naturalDur = Math.max(0.45, Math.min(4.2, (mod.meta?.duration ?? 1.4) + 0.15));
+      const stopAfter = opts.maxDuration ? Math.max(0.2, opts.maxDuration) : Infinity;
+      const maxAge = opts.maxDuration ? Math.min(naturalDur, opts.maxDuration + 0.32) : naturalDur;
       this.active.push({
         id,
         instance,
@@ -286,7 +302,9 @@ export class PixelFxManager {
         speed: Math.max(0.35, opts.speed ?? 1.15),
         alpha: opts.alpha ?? 1,
         lightK: opts.light ?? 0.95,
-        maxAge: Math.max(0.45, Math.min(4.2, (mod.meta?.duration ?? 1.4) + 0.15)),
+        stopAfter,
+        stopped: false,
+        maxAge,
         age: 0,
       });
     } catch {
@@ -302,6 +320,14 @@ export class PixelFxManager {
       const item = this.active[i];
       const step = clampedDt * item.speed;
       item.age += step;
+      if (!item.stopped && item.age >= item.stopAfter) {
+        item.stopped = true;
+        try {
+          item.instance.stop();
+        } catch {
+          // ignore
+        }
+      }
       try {
         item.instance.update(step);
       } catch {

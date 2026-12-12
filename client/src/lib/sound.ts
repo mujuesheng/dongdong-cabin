@@ -1,4 +1,5 @@
-// Lightweight 8-bit / cozy chiptune Web Audio synthesizer (no external files required)
+// Lightweight 8-bit / cozy chiptune Web Audio synthesizer + pixelfx 8-bit OGG SFX bridge
+import { pixelfxAudio, type PixelFxSfxId } from './pixelfxAudio';
 
 const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
 const DEFAULT_SFX_VOLUME = 0.8;
@@ -139,7 +140,14 @@ class PixelSoundEngine {
     this.playTone(392.0, 0.45, 'sine', 0.05, 0.4);
   }
 
+  /** Play any curated 8-bit pixelfx OGG sound effect directly with zero latency. */
+  public playPixelSfx(id: PixelFxSfxId, volumeMultiplier = 1): boolean {
+    if (this.sfxVolume <= 0.001) return false;
+    return pixelfxAudio.play(id, volumeMultiplier);
+  }
+
   public playSecretUnlock() {
+    if (pixelfxAudio.play('achievement', 0.9)) return;
     this.playTone(523.25, 0.09, 'square', 0.04, 0);
     this.playTone(659.25, 0.09, 'square', 0.04, 0.08);
     this.playTone(783.99, 0.09, 'square', 0.04, 0.16);
@@ -147,11 +155,13 @@ class PixelSoundEngine {
   }
 
   public playSlash() {
+    if (pixelfxAudio.play('sword_slash', 0.9)) return;
     this.playTone(460, 0.05, 'sawtooth', 0.035, 0);
     this.playTone(260, 0.06, 'triangle', 0.03, 0.025);
   }
 
   public playHit() {
+    if (pixelfxAudio.play('hit_spark', 0.9)) return;
     this.playTone(150, 0.08, 'square', 0.055, 0);
     this.playTone(95, 0.1, 'sawtooth', 0.05, 0.03);
   }
@@ -167,12 +177,14 @@ class PixelSoundEngine {
   }
 
   public playHeal() {
+    if (pixelfxAudio.play('heal', 0.9)) return;
     this.playTone(523.25, 0.16, 'sine', 0.055, 0);
     this.playTone(659.25, 0.18, 'sine', 0.055, 0.1);
     this.playTone(783.99, 0.28, 'sine', 0.06, 0.2);
   }
 
   public playHurt() {
+    if (pixelfxAudio.play('blunt_hit', 0.9)) return;
     this.playTone(180, 0.12, 'sawtooth', 0.065, 0);
     this.playTone(110, 0.18, 'square', 0.055, 0.07);
   }

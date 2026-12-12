@@ -45,7 +45,7 @@ import {
   type TouchDirectionState,
 } from './DungeonTouchControls';
 import { KeybindSettingsModal } from './KeybindSettingsModal';
-import { FurryClassSelectModal } from './FurryClassSelectModal';
+import { FurryClassSelectModal, type SavedRoguelikeRunSummary } from './FurryClassSelectModal';
 import { DungeonMiniMap } from './DungeonMiniMap';
 import {
   INITIAL_RUN_TALENTS,
@@ -547,6 +547,123 @@ const EMPTY_FLOOR_PROGRESS: FloorProgress = {
   cutscenesSeen: [],
   clearedBossRooms: [],
 };
+
+// ============================================================================
+// Active Roguelike Run Persistence (Continue Game / Auto-Save across exits)
+// ============================================================================
+const ACTIVE_ROGUELIKE_RUN_KEY = 'dongdong_hollow_active_run_v1';
+
+interface PersistedMinionSnapshot {
+  weaponId?: string;
+  kind: MinionEntity['kind'];
+  slotCost: number;
+  damage: number;
+  segmentCount?: number;
+  colorA?: string;
+  colorB?: string;
+  burn?: boolean;
+  speciesSkin?: string;
+}
+
+interface PersistedRoguelikeRunV1 {
+  version: 1;
+  savedAt: number;
+  classId: FurryClassId;
+  stage: DungeonStage;
+  subFloor: DungeonSubFloor;
+  floorSeed: number;
+  biomeId: BiomeId;
+  runBiomeIds: Record<DungeonStage, BiomeId>;
+  roomId: string;
+  px: number;
+  py: number;
+  hp: number;
+  maxHp: number;
+  soul: number;
+  gold: number;
+  maxSummonSlots: number;
+  minionTrackRange: number;
+  critChance: number;
+  totalChestsOpened: number;
+  phoenixUsed: boolean;
+  inventory: FurryWeaponId[];
+  activeSlot: number;
+  weaponUpgrades: Record<string, number>;
+  talents: RunTalents;
+  ownedRelics: DungeonRelicId[];
+  trialWeaponIds: FurryWeaponId[];
+  floorProgress: FloorProgress;
+  clearedCombatRooms: string[];
+  killedEnemyIds: string[];
+  enemyRemainingHp: Record<string, number>;
+  brokenDestructibleIds: string[];
+  droppedWeaponsByRoom: Record<string, DroppedWeapon[]>;
+  clearChestsByRoom: Record<string, { chest: DungeonChest; isElite: boolean; opened: boolean }>;
+  pedestalOffersByRoom: Record<string, { weaponIds: FurryWeaponId[]; claimed: boolean }>;
+  checkpointRoom: string;
+  checkpointX: number;
+  checkpointY: number;
+  hasHiredMercenary: boolean;
+  minions: PersistedMinionSnapshot[];
+  summary: SavedRoguelikeRunSummary;
+}
+
+const VALID_WEAPON_ID_SET = new Set<string>(FURRY_WEAPONS.map((w) => w.id));
+const VALID_BIOME_ID_SET = new Set<string>(DUNGEON_BIOMES.map((b) => b.id));
+const VALID_CLASS_ID_SET = new Set<FurryClassId>([
+  'summoner',
+  'ranger',
+  'warrior',
+  'mage',
+  'student',
+]);
+
+function readPersistedRoguelikeRun(): PersistedRoguelikeRunV1 | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_ROGUELIKE_RUN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedRoguelikeRunV1> | null;
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1) return null;
+    if (!parsed.classId || !VALID_CLASS_ID_SET.has(parsed.classId)) return null;
+    if (parsed.stage !== 1 && parsed.stage !== 2 && parsed.stage !== 3) return null;
+    if (
+      parsed.subFloor !== 1 &&
+      parsed.subFloor !== 2 &&
+      parsed.subFloor !== 3 &&
+      parsed.subFloor !== 4 &&
+      parsed.subFloor !== 5
+    ) {
+      return null;
+    }
+    if (typeof parsed.floorSeed !== 'number' || !Number.isFinite(parsed.floorSeed)) return null;
+    if (!parsed.biomeId || !VALID_BIOME_ID_SET.has(parsed.biomeId)) return null;
+    if (!parsed.summary || typeof parsed.summary !== 'object') return null;
+    if (typeof parsed.hp !== 'number' || parsed.hp <= 0) return null;
+    return parsed as PersistedRoguelikeRunV1;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedRoguelikeRun(data: PersistedRoguelikeRunV1): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    window.localStorage.setItem(ACTIVE_ROGUELIKE_RUN_KEY, JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearPersistedRoguelikeRun(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(ACTIVE_ROGUELIKE_RUN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 // ============================================================================
 // Endless Abyss Tower (无尽深渊爬塔) Affixes, State & Persistent Best Floor
@@ -1374,11 +1491,18 @@ export function HollowDungeonGame({
   const [relicDraftChoices, setRelicDraftChoices] = useState<DungeonRelicDef[] | null>(null);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<ActiveBgmStatus>(() => dungeonBgmEngine.getStatus());
+  const [savedRunSummary, setSavedRunSummary] = useState<SavedRoguelikeRunSummary | null>(
+    () => readPersistedRoguelikeRun()?.summary ?? null
+  );
+  const runVictoryClearedRef = useRef(false);
+  const lastAutoSaveToastAtRef = useRef(0);
+  const persistRunFnRef = useRef<(showToast?: boolean) => boolean>(() => false);
   const isExitingRef = useRef(false);
   const rafIdRef = useRef(0);
 
   const handleExitToCabin = (playDoorSfx = false) => {
     if (isExitingRef.current) return;
+    persistRunFnRef.current(false);
     isExitingRef.current = true;
     if (rafIdRef.current) {
       cancelAnimationFrame(rafIdRef.current);
@@ -1432,9 +1556,14 @@ export function HollowDungeonGame({
         weaponSfx.unlock();
       }
     };
+    const handleBeforeUnload = () => {
+      persistRunFnRef.current(false);
+    };
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
     window.addEventListener('keydown', unlockOnce, { passive: true });
+    window.addEventListener('beforeunload', handleBeforeUnload);
     return () => {
+      persistRunFnRef.current(false);
       isExitingRef.current = true;
       if (bannerTimerRef.current !== null) {
         window.clearTimeout(bannerTimerRef.current);
@@ -1447,6 +1576,7 @@ export function HollowDungeonGame({
       unsub();
       window.removeEventListener('pointerdown', unlockOnce);
       window.removeEventListener('keydown', unlockOnce);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
       dungeonBgmEngine.stop(0.18);
     };
   }, []);
@@ -2114,6 +2244,7 @@ export function HollowDungeonGame({
         : rolled.desc,
       rolled
     );
+    persistRunFnRef.current(false);
   };
 
   const handleInstructorUpgrade = (key: TalentKey, cost: number) => {
@@ -2195,6 +2326,7 @@ export function HollowDungeonGame({
       maxSummonSlots: sim.maxSummonSlots,
       critPct: Math.round(sim.critChance * 100),
     }));
+    persistRunFnRef.current(false);
   };
 
   const findSafeRoomPoint = (def: RoguelikeRoomDef, preferX: number, preferY: number) => {
@@ -2430,6 +2562,7 @@ export function HollowDungeonGame({
 
     setRoomId(nextId);
     showBannerMsg(`${map.floorCode} · ${def.name}`, def.subtitle);
+    persistRunFnRef.current(false);
   };
 
   const expireTrialWeapons = (): string[] => {
@@ -2769,7 +2902,475 @@ export function HollowDungeonGame({
     });
   };
 
+  const persistCurrentRoguelikeRun = (showToast = false): boolean => {
+    if (showClassSelectRef.current) return false;
+    if (
+      trainingModeRef.current ||
+      bossRushRef.current.active ||
+      endlessTowerRef.current.active ||
+      runVictoryClearedRef.current
+    ) {
+      return false;
+    }
+
+    const inMidRunParkour = isParkourModeRef.current;
+    const midRunSnap = inMidRunParkour ? savedRunRef.current : null;
+    if (inMidRunParkour && !midRunSnap) return false;
+
+    const sim = simRef.current;
+    const map = midRunSnap ? midRunSnap.floorMap : floorMapRef.current;
+    const prog = midRunSnap ? midRunSnap.floorProgress : floorProgressRef.current;
+    const activeHp = midRunSnap ? midRunSnap.hp : sim.hp;
+    const activeMaxHp = midRunSnap ? midRunSnap.maxHp : sim.maxHp;
+    if (activeHp <= 0) return false;
+
+    const targetRoomId = midRunSnap ? midRunSnap.roomId : sim.roomId || map.startRoomId;
+    const curRoom = map.rooms[targetRoomId] ?? map.rooms[map.startRoomId];
+    const safePt = midRunSnap
+      ? { x: midRunSnap.px, y: midRunSnap.py }
+      : findSafeRoomPoint(curRoom, sim.px, sim.py);
+
+    const enemyHpCopy: Record<string, number> = {
+      ...(midRunSnap ? midRunSnap.enemyRemainingHp : sim.enemyRemainingHp),
+    };
+    const killedIdsSet = new Set<string>(
+      midRunSnap ? midRunSnap.killedEnemyIds : sim.killedEnemyIds
+    );
+    if (!midRunSnap) {
+      for (const en of sim.enemies) {
+        if (en.hp > 0) enemyHpCopy[en.id] = en.hp;
+        else killedIdsSet.add(en.id);
+      }
+    }
+
+    const srcDrops = midRunSnap ? midRunSnap.droppedWeaponsByRoom : sim.droppedWeaponsByRoom;
+    const clonedDrops: Record<string, DroppedWeapon[]> = {};
+    for (const [k, arr] of Object.entries(srcDrops)) {
+      clonedDrops[k] = arr.map((d) => ({ ...d }));
+    }
+
+    const srcChests = midRunSnap ? midRunSnap.clearChestsByRoom : sim.clearChestsByRoom;
+    const clonedChests: Record<string, { chest: DungeonChest; isElite: boolean; opened: boolean }> =
+      {};
+    for (const [k, v] of Object.entries(srcChests)) {
+      clonedChests[k] = { ...v, chest: { ...v.chest } };
+    }
+
+    const srcPeds = midRunSnap ? midRunSnap.pedestalOffersByRoom : sim.pedestalOffersByRoom;
+    const clonedPeds: Record<string, { weaponIds: FurryWeaponId[]; claimed: boolean }> = {};
+    for (const [k, v] of Object.entries(srcPeds)) {
+      clonedPeds[k] = { weaponIds: [...v.weaponIds], claimed: v.claimed };
+    }
+
+    const srcMinions = midRunSnap ? midRunSnap.minions : sim.minions;
+    const minionSnaps: PersistedMinionSnapshot[] = srcMinions.map((m) => ({
+      weaponId: m.weaponId,
+      kind: m.kind,
+      slotCost: m.slotCost,
+      damage: m.damage,
+      segmentCount: m.segmentCount,
+      colorA: m.colorA,
+      colorB: m.colorB,
+      burn: m.burn,
+      speciesSkin: m.speciesSkin,
+    }));
+
+    const clsId = classRef.current;
+    const cls = getFurryClassDef(clsId);
+    const clearedArr = Array.from(
+      midRunSnap ? midRunSnap.clearedCombatRooms : sim.clearedCombatRooms
+    );
+    const nowMs = Date.now();
+    const summary: SavedRoguelikeRunSummary = {
+      savedAt: nowMs,
+      classId: clsId,
+      classLabel: cls.name,
+      classEmoji: cls.emoji,
+      biomeId: map.biome.id,
+      biomeName: map.biome.name,
+      biomeEmoji: map.biome.emoji,
+      stage: map.stage,
+      subFloor: map.subFloor,
+      floorLabel: map.floorCode,
+      hp: Math.max(1, Math.round(activeHp)),
+      maxHp: Math.max(1, Math.round(activeMaxHp)),
+      gold: Math.max(0, Math.round(midRunSnap ? midRunSnap.gold : sim.gold)),
+      weaponCount: inventoryRef.current.length,
+      relicCount: ownedRelicsRef.current.length,
+      clearedRoomsCount: clearedArr.length,
+    };
+
+    const snapshot: PersistedRoguelikeRunV1 = {
+      version: 1,
+      savedAt: nowMs,
+      classId: clsId,
+      stage: map.stage,
+      subFloor: map.subFloor,
+      floorSeed: map.seed,
+      biomeId: map.biome.id,
+      runBiomeIds: {
+        1: runBiomesRef.current[1].id,
+        2: runBiomesRef.current[2].id,
+        3: runBiomesRef.current[3].id,
+      },
+      roomId: curRoom.id,
+      px: safePt.x,
+      py: safePt.y,
+      hp: activeHp,
+      maxHp: activeMaxHp,
+      soul: midRunSnap ? midRunSnap.soul : sim.soul,
+      gold: midRunSnap ? midRunSnap.gold : sim.gold,
+      maxSummonSlots: midRunSnap ? midRunSnap.maxSummonSlots : sim.maxSummonSlots,
+      minionTrackRange: midRunSnap ? midRunSnap.minionTrackRange : sim.minionTrackRange,
+      critChance: midRunSnap ? midRunSnap.critChance : sim.critChance,
+      totalChestsOpened: midRunSnap ? midRunSnap.totalChestsOpened : sim.totalChestsOpened,
+      phoenixUsed: phoenixUsedRef.current,
+      inventory: [...inventoryRef.current],
+      activeSlot: activeSlotRef.current,
+      weaponUpgrades: { ...upgradesRef.current },
+      talents: { ...talentsRef.current },
+      ownedRelics: [...ownedRelicsRef.current],
+      trialWeaponIds: [...trialWeaponIdsRef.current],
+      floorProgress: {
+        visited: [...prog.visited],
+        openedChests: [...prog.openedChests],
+        usedEvents: [...prog.usedEvents],
+        cutscenesSeen: [...prog.cutscenesSeen],
+        clearedBossRooms: [...prog.clearedBossRooms],
+      },
+      clearedCombatRooms: clearedArr,
+      killedEnemyIds: Array.from(killedIdsSet),
+      enemyRemainingHp: enemyHpCopy,
+      brokenDestructibleIds: Array.from(sim.brokenDestructibleIds),
+      droppedWeaponsByRoom: clonedDrops,
+      clearChestsByRoom: clonedChests,
+      pedestalOffersByRoom: clonedPeds,
+      checkpointRoom: midRunSnap ? midRunSnap.checkpointRoom : sim.checkpointRoom,
+      checkpointX: midRunSnap ? midRunSnap.checkpointX : sim.checkpointX,
+      checkpointY: midRunSnap ? midRunSnap.checkpointY : sim.checkpointY,
+      hasHiredMercenary: Boolean(midRunSnap ? midRunSnap.hiredMercenary : sim.hiredMercenary),
+      minions: minionSnaps,
+      summary,
+    };
+
+    const ok = writePersistedRoguelikeRun(snapshot);
+    if (ok) {
+      setSavedRunSummary(summary);
+      if (showToast && !isExitingRef.current) {
+        const nowPerf = performance.now();
+        if (nowPerf - lastAutoSaveToastAtRef.current >= 22000) {
+          lastAutoSaveToastAtRef.current = nowPerf;
+          spawnText(
+            sim.px,
+            sim.py - 56,
+            '💾 地牢进度已自动保存，下次可点「继续游戏」',
+            '#6ee7b7'
+          );
+        }
+      }
+    }
+    return ok;
+  };
+  persistRunFnRef.current = persistCurrentRoguelikeRun;
+
+  const resumeSavedRoguelikeRun = () => {
+    const persisted = readPersistedRoguelikeRun();
+    if (!persisted) {
+      clearPersistedRoguelikeRun();
+      setSavedRunSummary(null);
+      return;
+    }
+
+    const clsId = persisted.classId;
+    const cls = getFurryClassDef(clsId);
+    const fallbackBiomes = rollRunBiomes();
+    const resolveStageBiome = (st: DungeonStage): BiomeDef => {
+      const bid = persisted.runBiomeIds?.[st];
+      return bid && VALID_BIOME_ID_SET.has(bid) ? getBiomeById(bid) : fallbackBiomes[st];
+    };
+    runBiomesRef.current = {
+      1: resolveStageBiome(1),
+      2: resolveStageBiome(2),
+      3: resolveStageBiome(3),
+    };
+    const restoredBiome = VALID_BIOME_ID_SET.has(persisted.biomeId)
+      ? getBiomeById(persisted.biomeId)
+      : runBiomesRef.current[persisted.stage];
+    const restoredMap = generateFloorMap(
+      persisted.stage,
+      persisted.subFloor,
+      persisted.floorSeed,
+      restoredBiome
+    );
+
+    const targetRoom =
+      restoredMap.rooms[persisted.roomId] ?? restoredMap.rooms[restoredMap.startRoomId];
+    const restoredProg: FloorProgress = {
+      visited:
+        Array.isArray(persisted.floorProgress?.visited) &&
+        persisted.floorProgress.visited.length > 0
+          ? [...persisted.floorProgress.visited]
+          : [targetRoom.id],
+      openedChests: Array.isArray(persisted.floorProgress?.openedChests)
+        ? [...persisted.floorProgress.openedChests]
+        : [],
+      usedEvents: Array.isArray(persisted.floorProgress?.usedEvents)
+        ? [...persisted.floorProgress.usedEvents]
+        : [],
+      cutscenesSeen: Array.isArray(persisted.floorProgress?.cutscenesSeen)
+        ? [...persisted.floorProgress.cutscenesSeen]
+        : [],
+      clearedBossRooms: Array.isArray(persisted.floorProgress?.clearedBossRooms)
+        ? [...persisted.floorProgress.clearedBossRooms]
+        : [],
+    };
+    const clearedSet = new Set<string>(
+      Array.isArray(persisted.clearedCombatRooms) ? persisted.clearedCombatRooms : []
+    );
+
+    // Guarantee safe ground spawn: never spawn inside spikes, sawblades, traps, or uncleared enemy packs!
+    const roomIsSafeOrCleared =
+      targetRoom.kind === 'start' ||
+      targetRoom.kind === 'treasure' ||
+      targetRoom.kind === 'event' ||
+      targetRoom.kind === 'portal' ||
+      clearedSet.has(targetRoom.id) ||
+      (targetRoom.kind === 'boss' && restoredProg.clearedBossRooms.includes(targetRoom.id));
+    const isPointSafeOnFloor = (rm: RoguelikeRoomDef, x: number, y: number): boolean => {
+      const onSolid = rm.platforms.some(
+        (p) => !p.bounce && x >= p.x + 14 && x <= p.x + p.w - 14 && Math.abs(p.y - y) <= 16
+      );
+      if (!onSolid) return false;
+      for (const sp of rm.spikes) {
+        if (x + 26 > sp.x && x - 26 < sp.x + sp.w && y + 12 > sp.y - 28 && y - 38 < sp.y + sp.h) {
+          return false;
+        }
+      }
+      for (const saw of rm.sawblades) {
+        const ex = saw.endX ?? saw.x;
+        const ey = saw.endY ?? saw.y;
+        if (
+          x + 30 > Math.min(saw.x, ex) - saw.radius &&
+          x - 30 < Math.max(saw.x, ex) + saw.radius &&
+          y + 12 > Math.min(saw.y, ey) - saw.radius &&
+          y - 38 < Math.max(saw.y, ey) + saw.radius
+        ) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    let spawnPt = getSafeRoomTeleportSpawn(targetRoom);
+    if (roomIsSafeOrCleared && Number.isFinite(persisted.px) && Number.isFinite(persisted.py)) {
+      const cand = findSafeRoomPoint(targetRoom, persisted.px, persisted.py);
+      if (isPointSafeOnFloor(targetRoom, cand.x, cand.y)) {
+        spawnPt = cand;
+      }
+    }
+
+    const validInv = (Array.isArray(persisted.inventory) ? persisted.inventory : []).filter(
+      (id): id is FurryWeaponId => typeof id === 'string' && VALID_WEAPON_ID_SET.has(id)
+    );
+    const restoredInv: FurryWeaponId[] =
+      validInv.length > 0
+        ? validInv
+        : cls.secondaryStarterWeaponId
+        ? [cls.starterWeaponId, cls.secondaryStarterWeaponId]
+        : [cls.starterWeaponId];
+    const restoredSlot = Math.max(
+      0,
+      Math.min(restoredInv.length - 1, Math.floor(persisted.activeSlot || 0))
+    );
+    const restoredTrials = (
+      Array.isArray(persisted.trialWeaponIds) ? persisted.trialWeaponIds : []
+    ).filter((id): id is FurryWeaponId => typeof id === 'string' && VALID_WEAPON_ID_SET.has(id));
+    const restoredRelics: DungeonRelicId[] = Array.isArray(persisted.ownedRelics)
+      ? persisted.ownedRelics.filter((rid) => Boolean(getRelicDef(rid)))
+      : [];
+    const restoredTalents: RunTalents = {
+      ...INITIAL_RUN_TALENTS,
+      ...(persisted.talents ?? {}),
+    };
+    const restoredUpgrades: Record<string, number> = { ...(persisted.weaponUpgrades ?? {}) };
+
+    runVictoryClearedRef.current = false;
+    setIsParkourMode(false);
+    isParkourModeRef.current = false;
+    setTrainingMode(false);
+    trainingModeRef.current = false;
+    setTrainingPickerOpen(false);
+    trainingPickerOpenRef.current = false;
+    dpsTrackerRef.current = { events: [], maxHit: 0, totalDmg: 0, hits: 0 };
+    setDpsStats({ dps: 0, maxHit: 0, totalDmg: 0, hits: 0 });
+    bossRushRef.current = { active: false, round: 0, totalRounds: 3 };
+    bossRushClearedRef.current = false;
+    setBossRushInfo({ active: false, round: 0, totalRounds: 3, cleared: false, totalHoneyEarned: 0 });
+    resetEndlessTower();
+    savedRunRef.current = null;
+    setSavedFloorCode(null);
+    setRelicDraftChoices(null);
+    relicDraftRef.current = null;
+    phoenixUsedRef.current = Boolean(persisted.phoenixUsed);
+
+    setOwnedRelics(restoredRelics);
+    ownedRelicsRef.current = restoredRelics;
+    setTrialWeaponIds(restoredTrials);
+    trialWeaponIdsRef.current = restoredTrials;
+    setSelectedClass(clsId);
+    classRef.current = clsId;
+    showClassSelectRef.current = false;
+    setInventory(restoredInv);
+    inventoryRef.current = restoredInv;
+    setWeaponUpgrades(restoredUpgrades);
+    upgradesRef.current = restoredUpgrades;
+    setTalents(restoredTalents);
+    talentsRef.current = restoredTalents;
+    setActiveSlot(restoredSlot);
+    activeSlotRef.current = restoredSlot;
+    setFloorMap(restoredMap);
+    floorMapRef.current = restoredMap;
+    setFloorProgress(restoredProg);
+    floorProgressRef.current = restoredProg;
+    setShowInstructor(false);
+    setPopup(null);
+    setLootToast(null);
+    setMapExpanded(false);
+
+    const sim = simRef.current;
+    const safeMaxHp = Math.max(2, Math.min(12, Math.round(persisted.maxHp || 6)));
+    const safeHp = Math.max(1, Math.min(safeMaxHp, Math.round(persisted.hp || safeMaxHp)));
+    sim.maxHp = safeMaxHp;
+    sim.hp = safeHp;
+    sim.soul = Math.max(0, Math.min(100, Number(persisted.soul) || 0));
+    sim.gold = Math.max(0, Math.round(Number(persisted.gold) || 0));
+    sim.maxSummonSlots = Math.max(2, Math.min(MAX_SUMMON_SLOTS, persisted.maxSummonSlots || 2));
+    sim.minionTrackRange = Math.max(210, persisted.minionTrackRange || 210);
+    sim.whipSpeedBuffMs = 0;
+    sim.whipCritBonusMs = 0;
+    sim.whipCritBonus = 0;
+    sim.critChance = Math.max(0.05, Math.min(0.85, Number(persisted.critChance) || 0.08));
+    sim.totalChestsOpened = Math.max(0, persisted.totalChestsOpened || 0);
+    sim.comboCount = 0;
+    sim.comboTimerMs = 0;
+    sim.comboRankPopSeq = 0;
+    sim.clearedCombatRooms = clearedSet;
+    sim.killedEnemyIds = new Set(
+      Array.isArray(persisted.killedEnemyIds) ? persisted.killedEnemyIds : []
+    );
+    sim.enemyRemainingHp = { ...(persisted.enemyRemainingHp ?? {}) };
+    sim.brokenDestructibleIds = new Set(
+      Array.isArray(persisted.brokenDestructibleIds) ? persisted.brokenDestructibleIds : []
+    );
+    sim.droppedWeaponsByRoom = {};
+    for (const [rid, list] of Object.entries(persisted.droppedWeaponsByRoom ?? {})) {
+      sim.droppedWeaponsByRoom[rid] = list
+        .filter((d) => VALID_WEAPON_ID_SET.has(d.weaponId))
+        .map((d) => ({ ...d }));
+    }
+    sim.clearChestsByRoom = {};
+    for (const [rid, entry] of Object.entries(persisted.clearChestsByRoom ?? {})) {
+      sim.clearChestsByRoom[rid] = { ...entry, chest: { ...entry.chest } };
+    }
+    sim.pedestalOffersByRoom = {};
+    for (const [rid, entry] of Object.entries(persisted.pedestalOffersByRoom ?? {})) {
+      const validIds = (entry.weaponIds ?? []).filter((id): id is FurryWeaponId =>
+        VALID_WEAPON_ID_SET.has(id)
+      );
+      if (validIds.length > 0) {
+        sim.pedestalOffersByRoom[rid] = { weaponIds: validIds, claimed: Boolean(entry.claimed) };
+      }
+    }
+    const ckRoom = restoredMap.rooms[persisted.checkpointRoom]
+      ? persisted.checkpointRoom
+      : restoredMap.startRoomId;
+    const ckDef = restoredMap.rooms[ckRoom];
+    const ckSafe = getSafeRoomTeleportSpawn(ckDef);
+    sim.checkpointRoom = ckRoom;
+    sim.checkpointX = Number.isFinite(persisted.checkpointX) ? persisted.checkpointX : ckSafe.x;
+    sim.checkpointY = Number.isFinite(persisted.checkpointY) ? persisted.checkpointY : ckSafe.y;
+    sim.hiredMercenary = persisted.hasHiredMercenary
+      ? {
+          x: spawnPt.x - 28,
+          y: spawnPt.y,
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          attackCdMs: 0,
+          swingMs: 0,
+        }
+      : null;
+
+    const nowPerf = performance.now();
+    sim.minions = (Array.isArray(persisted.minions) ? persisted.minions : []).map((ms) => {
+      const mUid = nextEntityUid++;
+      const segCount =
+        ms.kind === 'stardustDragon' ? Math.min(10, Math.max(2, ms.segmentCount ?? ms.slotCost)) : undefined;
+      return {
+        id: `m_${mUid}`,
+        kind: ms.kind,
+        x: spawnPt.x - 20,
+        y: spawnPt.y - 26,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        slotCost: Math.max(1, ms.slotCost || 1),
+        damage: Math.max(1, ms.damage || 2),
+        attackCdMs: 0,
+        state: 'idle',
+        dashTimerMs: 0,
+        segmentCount: segCount,
+        segments: segCount
+          ? Array.from({ length: segCount }, (_, idx) => ({
+              x: spawnPt.x - 20 - idx * 10,
+              y: spawnPt.y - 26,
+            }))
+          : undefined,
+        trail: [],
+        hueOffset: mUid,
+        colorA: ms.colorA,
+        colorB: ms.colorB,
+        burn: ms.burn,
+        speciesSkin: ms.speciesSkin,
+        weaponId: ms.weaponId && VALID_WEAPON_ID_SET.has(ms.weaponId) ? ms.weaponId : undefined,
+        hitUntilMap: ms.kind === 'stardustDragon' ? new Map() : undefined,
+        createdAt: nowPerf,
+      };
+    });
+
+    sim.keys.clear();
+    sim.justPressed.clear();
+    clearAllTouchInputs();
+    sim.arrivalBeamMs = 520;
+    syncUnopenedChestRooms();
+
+    enterRoom(targetRoom.id, spawnPt.x, spawnPt.y, 0, 0, restoredMap, restoredProg);
+    setHud({
+      hp: sim.hp,
+      maxHp: sim.maxHp,
+      soul: Math.round(sim.soul),
+      gold: sim.gold,
+      bossHp: 0,
+      bossMaxHp: 0,
+      bossTitle: '',
+      summonSlotsUsed: sim.minions.reduce((sum, m) => sum + m.slotCost, 0),
+      maxSummonSlots: sim.maxSummonSlots,
+      totalChests: sim.totalChestsOpened,
+      critPct: Math.round(sim.critChance * 100),
+      combo: 0,
+      comboTimerPct: 0,
+      comboPopSeq: 0,
+    });
+    showLootBanner(
+      `▶️ 已继续第 ${restoredMap.floorCode} 层冒险 · ${restoredMap.biome.emoji} ${restoredMap.biome.name}`,
+      `${cls.emoji} ${cls.name} · ❤️ ${sim.hp}/${sim.maxHp} · 💰 ${sim.gold}G · 🗡️ ${restoredInv.length}把武器已完整恢复！`
+    );
+  };
+
   const startNewRoguelikeRun = (clsId: FurryClassId) => {
+    runVictoryClearedRef.current = false;
+    clearPersistedRoguelikeRun();
+    setSavedRunSummary(null);
     const cls = getFurryClassDef(clsId);
     const startMaxHp = 6 + (cls.maxHpBonus ?? 0);
     const starterInv: FurryWeaponId[] = cls.secondaryStarterWeaponId
@@ -2801,6 +3402,7 @@ export function HollowDungeonGame({
     runBiomesRef.current = rollRunBiomes();
     setSelectedClass(clsId);
     classRef.current = clsId;
+    showClassSelectRef.current = false;
     setInventory(starterInv);
     inventoryRef.current = starterInv;
     setWeaponUpgrades({});
@@ -2929,6 +3531,7 @@ export function HollowDungeonGame({
     trialWeaponIdsRef.current = [];
     setSelectedClass(clsId);
     classRef.current = clsId;
+    showClassSelectRef.current = false;
     setInventory(starterInv);
     inventoryRef.current = starterInv;
     setWeaponUpgrades({});
@@ -3115,6 +3718,7 @@ export function HollowDungeonGame({
 
     setSelectedClass(clsId);
     classRef.current = clsId;
+    showClassSelectRef.current = false;
     setInventory(rushInv);
     inventoryRef.current = rushInv;
     setWeaponUpgrades({});
@@ -3455,6 +4059,7 @@ export function HollowDungeonGame({
 
     setSelectedClass(clsId);
     classRef.current = clsId;
+    showClassSelectRef.current = false;
     setInventory(endlessInv);
     inventoryRef.current = endlessInv;
     setWeaponUpgrades({});
@@ -3710,6 +4315,7 @@ export function HollowDungeonGame({
     trialWeaponIdsRef.current = [];
     setSelectedClass(clsId);
     classRef.current = clsId;
+    showClassSelectRef.current = false;
     setInventory(starterInv);
     inventoryRef.current = starterInv;
     setWeaponUpgrades({});
@@ -4443,9 +5049,11 @@ export function HollowDungeonGame({
           if (nowZap - lastZapAtRef.current >= 60) {
             lastZapAtRef.current = nowZap;
             pixelFxRef.current.spawn('zap_hit', tx, ty, {
-              scale: 0.56,
+              scale: 0.52,
               palette: 'electric',
-              speed: 1.25,
+              speed: 1.5,
+              maxDuration: 0.45,
+              sfx: false,
             });
           }
           damageEnemy(nearestOther, chainDmg, '#22d3ee', tx >= hitX ? 1 : -1, false, {
@@ -4495,19 +5103,23 @@ export function HollowDungeonGame({
         if (nowFx - lastPoofAtRef.current >= 60) {
           lastPoofAtRef.current = nowFx;
           pixelFxRef.current.spawn('poof', hitX, hitY, {
-            scale: en.isElite ? 0.68 : 0.56,
+            scale: en.isElite ? 0.64 : 0.54,
             palette: hitPal ?? 'smoke',
-            speed: 1.2,
+            speed: 1.5,
+            maxDuration: 0.55,
+            sfx: false,
           });
         }
       } else if (!quietHit && isCrit && !killed) {
         if (nowFx - lastSparkAtRef.current >= 45) {
           lastSparkAtRef.current = nowFx;
           pixelFxRef.current.spawn('crit_hit', hitX, hitY, {
-            scale: 0.7,
+            scale: 0.66,
             flip: knockDir < 0,
             palette: hitPal ?? 'gold',
-            speed: 1.2,
+            speed: 1.5,
+            maxDuration: 0.45,
+            sfx: false,
           });
         }
       } else if (!quietHit && !killed) {
@@ -4515,10 +5127,12 @@ export function HollowDungeonGame({
         if (nowFx - lastSparkAtRef.current >= (isHeavyKnock ? 55 : 65)) {
           lastSparkAtRef.current = nowFx;
           pixelFxRef.current.spawn(isHeavyKnock ? 'blunt_hit' : 'hit_spark', hitX, hitY, {
-            scale: isHeavyKnock ? 0.58 : 0.58,
+            scale: 0.55,
             flip: knockDir < 0,
             palette: hitPal,
-            speed: 1.25,
+            speed: 1.5,
+            maxDuration: 0.42,
+            sfx: false,
           });
         }
       }
@@ -4716,14 +5330,17 @@ export function HollowDungeonGame({
         soundEngine.playSecretUnlock();
         addShake(sim.cam, 9, 450);
         pixelFxRef.current.spawn('dark_explosion', hitX, hitY, {
-          scale: 0.76,
+          scale: 0.72,
           palette: 'shadow',
-          speed: 1.05,
+          speed: 1.55,
+          maxDuration: 0.75,
         });
         pixelFxRef.current.spawn('firework_burst', hitX, hitY - 12, {
-          scale: 0.74,
+          scale: 0.7,
           palette: 'gold',
-          speed: 1.05,
+          speed: 1.5,
+          maxDuration: 0.85,
+          sfx: false,
         });
         spawnRing(hitX, hitY, 108, '#ffffff', 520);
         spawnRing(hitX, hitY, 76, '#fef08a', 420);
@@ -4877,9 +5494,11 @@ export function HollowDungeonGame({
         addShake(simRef.current.cam, 4.5, 180, sw.side === 'left' ? -1 : 1, 0);
         spawnPixelfx('weaponExplosion', cx, cy, 0, '#fbbf24', '#fef08a', 1.15, 320);
         pixelFxRef.current.spawn('small_explosion', cx, cy, {
-          scale: 0.56,
+          scale: 0.48,
           palette: 'gold',
-          speed: 1.2,
+          speed: 1.85,
+          maxDuration: 0.5,
+          sfx: false,
         });
         spawnText(cx + (sw.side === 'left' ? 36 : -36), cy - 26, '🧱 发现隐藏秘室暗墙!', '#fde047', true);
       }
@@ -4931,20 +5550,23 @@ export function HollowDungeonGame({
       const expPal = resolvePixelFxPaletteFromColor(color) ?? (applyBurn ? 'fire' : undefined);
       const expFxId: PixelFxId =
         expPal === 'ice'
-          ? 'frost_nova'
+          ? 'mana_burst'
           : expPal === 'electric'
           ? 'thunderclap'
           : expPal === 'shadow'
           ? 'dark_explosion'
           : expPal === 'arcane' || expPal === 'neon'
           ? 'plasma_explosion'
-          : applyBurn
-          ? 'fire_ring'
           : 'small_explosion';
       pixelFxRef.current.spawn(expFxId, x, y, {
-        scale: Math.max(0.48, Math.min(0.72, radius / 95)),
-        palette: expPal,
-        speed: 1.2,
+        scale:
+          expFxId === 'small_explosion'
+            ? Math.max(0.42, Math.min(0.56, radius / 115))
+            : Math.max(0.44, Math.min(0.6, radius / 108)),
+        palette: expPal ?? (applyBurn ? 'fire' : undefined),
+        speed: expFxId === 'small_explosion' ? 1.95 : 1.75,
+        maxDuration: expFxId === 'small_explosion' ? 0.45 : 0.55,
+        sfx: false,
       });
       spawnRing(x, y, radius, color, 260);
       spawnRing(x, y, radius * 0.55, '#fef08a', 200);
@@ -5143,6 +5765,7 @@ export function HollowDungeonGame({
       spawnInteractAnim('chest', chest.x, chest.y - 8, chest.tier === 'legendary' ? '#facc15' : '#38bdf8', 960);
 
       grantClassWeapon(chest.tier, `开启「${chest.label}」`, chest.x, chest.y);
+      persistRunFnRef.current(false);
     };
 
     const openRoomClearChest = (roomIdKey: string) => {
@@ -5194,6 +5817,7 @@ export function HollowDungeonGame({
           `可在特殊房「!」寻找柯基教官升级召唤上限、追踪距离与强力天赋${heartMsg}`
         );
       }
+      persistRunFnRef.current(false);
     };
 
     const activateEventShrine = (shrine: NonNullable<RoguelikeRoomDef['eventShrine']>) => {
@@ -5363,6 +5987,7 @@ export function HollowDungeonGame({
           showLootBanner('🎰 幸运盲盒：福瑞金心！', '最大生命值 +1 并回复全部生命！');
         }
       }
+      persistRunFnRef.current(false);
     };
 
     const tick = (now: number) => {
@@ -6140,7 +6765,9 @@ export function HollowDungeonGame({
               scale: 0.52,
               rotateRad: Math.PI * 0.5,
               palette: resolveWeaponPixelFxPalette(curWeapon, pogoColor),
-              speed: 1.3,
+              speed: 1.45,
+              maxDuration: 0.45,
+              sfx: false,
             });
           }
 
@@ -6290,10 +6917,12 @@ export function HollowDungeonGame({
               lungeStartX + dCos * Math.min(34, dashReach * 0.35),
               lungeStartY + dSin * Math.min(20, dashReach * 0.25),
               {
-                scale: Math.min(0.84, 0.62 + (rarityRangeMult - 1) * 0.12),
+                scale: Math.min(0.8, 0.58 + (rarityRangeMult - 1) * 0.11),
                 flip: dCos < 0,
                 palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
-                speed: 1.3,
+                speed: 1.48,
+                maxDuration: 0.48,
+                sfx: false,
               }
             );
             spawnText(sim.px, sim.py - 42, '⚡ 冲刺瞬斩!', '#7dd3fc');
@@ -6416,11 +7045,13 @@ export function HollowDungeonGame({
               sim.px + aimCos * 12,
               sim.py - 28,
               {
-                scale: Math.min(0.78, 0.58 + (rarityRangeMult - 1) * 0.1),
+                scale: Math.min(0.74, 0.55 + (rarityRangeMult - 1) * 0.1),
                 flip: aimCos < 0,
                 rotateRad: aimCos < 0 ? 0.55 : -0.55,
                 palette: resolveWeaponPixelFxPalette(curWeapon, colorOuter),
-                speed: 1.25,
+                speed: 1.45,
+                maxDuration: 0.48,
+                sfx: false,
               }
             );
             spawnText(sim.px, sim.py - 46, '🌪️ 升龙挑空斩!', colorCore);
@@ -6611,7 +7242,9 @@ export function HollowDungeonGame({
                 scale: slashScale,
                 flip: facingLeft,
                 palette: slashPal,
-                speed: style === 'dagger' || style === 'katana' ? 1.35 : 1.2,
+                speed: style === 'dagger' || style === 'katana' ? 1.55 : 1.45,
+                maxDuration: 0.48,
+                sfx: false,
               }
             );
           }
@@ -6630,10 +7263,12 @@ export function HollowDungeonGame({
             const slamX = sim.px + Math.cos(slashAngle) * (totalRange * 0.58);
             const slamY = sim.py - 2;
             const slamPal = resolveWeaponPixelFxPalette(curWeapon, colorOuter);
-            pixelFxRef.current.spawn(slamPal === 'fire' ? 'fire_ring' : 'blunt_hit', slamX, slamY - 8, {
-              scale: 0.64,
+            pixelFxRef.current.spawn('blunt_hit', slamX, slamY - 8, {
+              scale: 0.56,
               palette: slamPal ?? 'gold',
-              speed: 1.2,
+              speed: 1.75,
+              maxDuration: 0.45,
+              sfx: false,
             });
             spawnRing(slamX, slamY, totalRange * 0.85, colorOuter, 260);
             spawnRing(slamX, slamY, totalRange * 0.55, '#ffffff', 190);
@@ -7572,9 +8207,11 @@ export function HollowDungeonGame({
             if (jump === 0 && (mageChargeT >= 0.45 || nowChainZap - lastZapAtRef.current >= 90)) {
               lastZapAtRef.current = nowChainZap;
               pixelFxRef.current.spawn(mageChargeT >= 0.5 ? 'thunderclap' : 'zap_hit', ex, ey, {
-                scale: mageChargeT >= 0.5 ? 0.58 : 0.56,
+                scale: mageChargeT >= 0.5 ? 0.54 : 0.52,
                 palette: 'electric',
-                speed: 1.25,
+                speed: 1.7,
+                maxDuration: 0.55,
+                sfx: false,
               });
             }
             damageEnemy(best, chainDmg * (1 - jump * 0.08), curWeapon.colorOuter, knockDir, false, {
@@ -7622,9 +8259,11 @@ export function HollowDungeonGame({
           });
           const bhSp = toFrameSpeed(curWeapon.projectileSpeed, 4.6) * (1 + mageChargeT * 0.25);
           pixelFxRef.current.spawn('dark_explosion', barrelX, barrelY, {
-            scale: 0.48 + mageChargeT * 0.14,
+            scale: 0.44 + mageChargeT * 0.12,
             palette: resolveWeaponPixelFxPalette(curWeapon, curWeapon.colorOuter) ?? 'shadow',
-            speed: 1.25,
+            speed: 1.75,
+            maxDuration: 0.55,
+            sfx: false,
           });
           sim.blackHoles.push({
             x: barrelX,
@@ -7679,17 +8318,24 @@ export function HollowDungeonGame({
             const whipPal = resolveWeaponPixelFxPalette(curWeapon, curWeapon.colorOuter);
             const whipFxId: PixelFxId =
               wEff === 'frost'
-                ? 'frost_nova'
+                ? 'hit_spark'
                 : wEff === 'firecracker'
-                ? 'fire_ring'
+                ? 'small_explosion'
                 : wEff === 'darkHarvest'
                 ? 'dark_explosion'
                 : 'claw_swipe';
             pixelFxRef.current.spawn(whipFxId, tipX, tipY, {
-              scale: whipFxId === 'claw_swipe' ? 0.54 : 0.48,
+              scale:
+                whipFxId === 'claw_swipe'
+                  ? 0.52
+                  : whipFxId === 'small_explosion'
+                  ? 0.44
+                  : 0.46,
               flip: lashCos < 0,
               palette: whipPal,
-              speed: 1.3,
+              speed: whipFxId === 'small_explosion' ? 2.0 : whipFxId === 'claw_swipe' ? 1.48 : 1.8,
+              maxDuration: whipFxId === 'small_explosion' ? 0.45 : 0.5,
+              sfx: false,
             });
           }
 
@@ -7957,17 +8603,17 @@ export function HollowDungeonGame({
             lastSlashAtRef.current = nowCastFx;
             const castPal = resolveWeaponPixelFxPalette(curWeapon, curWeapon.colorOuter);
             const castFxId: PixelFxId =
-              castPal === 'ice'
-                ? 'frost_nova'
-                : castPal === 'fire'
-                ? 'fire_ring'
+              castPal === 'fire'
+                ? 'hit_spark'
                 : castPal === 'electric'
-                ? 'thunderclap'
+                ? 'zap_hit'
                 : 'mana_burst';
             pixelFxRef.current.spawn(castFxId, sigilX, sigilY, {
-              scale: 0.48 + releaseChargeT * 0.14,
+              scale: 0.44 + releaseChargeT * 0.12,
               palette: castPal ?? 'arcane',
-              speed: 1.25,
+              speed: 1.8,
+              maxDuration: 0.52,
+              sfx: false,
             });
           }
         }
@@ -8106,10 +8752,12 @@ export function HollowDungeonGame({
         addShake(sim.cam, 4.0, 140, -aimCos, -aimSin);
         soundEngine.playDash();
         pixelFxRef.current.spawn('mana_burst', sim.px + aimCos * 16, sim.py - 18 + aimSin * 14, {
-          scale: 0.56,
+          scale: 0.52,
           flip: aimCos < 0,
           palette: 'arcane',
-          speed: 1.25,
+          speed: 1.65,
+          maxDuration: 0.55,
+          sfx: false,
         });
         spawnRing(sim.px + aimCos * 14, sim.py - 18 + aimSin * 14, 32, '#ffffff', 220);
         sim.projectiles.push({
@@ -8170,6 +8818,9 @@ export function HollowDungeonGame({
                 });
               }
             } else if (room.portal.isFinalVictory) {
+              runVictoryClearedRef.current = true;
+              clearPersistedRoguelikeRun();
+              setSavedRunSummary(null);
               soundEngine.playSecretUnlock();
               onBossDefeated();
               setPopup({
@@ -8277,6 +8928,7 @@ export function HollowDungeonGame({
                 `🔄 装备 [${rMeta.label}] ${pickedDef.name}`,
                 rMeta.hex
               );
+              persistRunFnRef.current(false);
               didInteract = true;
             }
           }
@@ -8377,6 +9029,7 @@ export function HollowDungeonGame({
           spawnInteractAnim('benchSit', room.bench.x, room.bench.y - 10, '#fef08a', 1120);
           spawnParticles(room.bench.x - 2, room.bench.y - 18, '#fef08a', 14, 1.8, -0.03, 'star', '#ffffff');
           spawnText(room.bench.x, room.bench.y - 48, '🕯️ 坐上长椅休憩 · 状态回满 & 存档', '#fef08a');
+          persistRunFnRef.current(false);
         }
       }
 
@@ -8514,22 +9167,24 @@ export function HollowDungeonGame({
         spawnPixelfx('landSmoke', sim.px, sim.py, 0, slamCol, slamCore, 1.45, 360);
         spawnPixelfx('weaponExplosion', sim.px, sim.py - 8, 0, slamCol, slamCore, 1.35, 340);
         const divePal = resolvePixelFxPaletteFromColor(slamCol) ?? 'fire';
-        pixelFxRef.current.spawn(
+        const diveFxId: PixelFxId =
           divePal === 'ice'
-            ? 'frost_nova'
+            ? 'mana_burst'
             : divePal === 'electric'
             ? 'thunderclap'
             : divePal === 'shadow'
             ? 'dark_explosion'
-            : 'fire_ring',
-          sim.px,
-          sim.py - 8,
-          {
-            scale: Math.max(0.58, Math.min(0.78, slamRadius / 135)),
-            palette: divePal,
-            speed: 1.15,
-          }
-        );
+            : 'small_explosion';
+        pixelFxRef.current.spawn(diveFxId, sim.px, sim.py - 8, {
+          scale:
+            diveFxId === 'small_explosion'
+              ? 0.46
+              : Math.max(0.46, Math.min(0.62, slamRadius / 155)),
+          palette: divePal,
+          speed: diveFxId === 'small_explosion' ? 2.0 : 1.8,
+          maxDuration: diveFxId === 'small_explosion' ? 0.45 : 0.55,
+          sfx: false,
+        });
         weaponSfx.playExplosion(true);
         addShake(sim.cam, 6.8, 220, 0, 1);
         sim.slashEffects.push({
@@ -9643,10 +10298,11 @@ export function HollowDungeonGame({
           sim.hp = Math.min(sim.maxHp, 2);
           sim.invulnMs = 1800;
           spawnPixelfx('weaponExplosion', sim.px, sim.py - 18, 0, '#f97316', '#fef08a', 1.5, 380);
-          pixelFxRef.current.spawn('fire_ring', sim.px, sim.py - 18, {
-            scale: 0.78,
+          pixelFxRef.current.spawn('small_explosion', sim.px, sim.py - 18, {
+            scale: 0.62,
             palette: 'fire',
-            speed: 1.1,
+            speed: 1.85,
+            maxDuration: 0.55,
           });
           spawnRing(sim.px, sim.py - 18, 92, '#f97316', 320);
           spawnText(sim.px, sim.py - 48, '🔥 炽羽灰烬 · 浴火重生!', '#fde047', true);
@@ -9852,20 +10508,19 @@ export function HollowDungeonGame({
                 const bossPal = resolvePixelFxPaletteFromColor(color) ?? 'shadow';
                 const bossFxId: PixelFxId =
                   bossPal === 'fire'
-                    ? 'fire_ring'
-                    : bossPal === 'ice'
-                    ? 'frost_nova'
+                    ? 'small_explosion'
+                    : bossPal === 'ice' || bossPal === 'arcane'
+                    ? 'mana_burst'
                     : bossPal === 'electric'
                     ? 'thunderclap'
-                    : bossPal === 'arcane'
-                    ? 'mana_burst'
                     : r >= 80
                     ? 'dark_explosion'
                     : 'plasma_explosion';
                 pixelFxRef.current.spawn(bossFxId, x, y, {
-                  scale: r >= 80 ? 0.72 : 0.58,
+                  scale: r >= 80 ? 0.6 : 0.48,
                   palette: bossPal,
-                  speed: 1.15,
+                  speed: bossFxId === 'small_explosion' ? 1.9 : 1.75,
+                  maxDuration: bossFxId === 'small_explosion' ? 0.5 : 0.58,
                 });
               }
             }
@@ -9908,9 +10563,11 @@ export function HollowDungeonGame({
             spawnParticles(bomb.x, bomb.y, '#fb923c', 10, 3.6, 0.08, 'spark', '#ffffff');
             spawnPixelfx('weaponExplosion', bomb.x, bomb.y, 0, '#facc15', '#fef08a', 1.08, 280);
             pixelFxRef.current.spawn('small_explosion', bomb.x, bomb.y, {
-              scale: 0.56,
+              scale: 0.48,
               palette: 'gold',
-              speed: 1.2,
+              speed: 1.85,
+              maxDuration: 0.5,
+              sfx: false,
             });
             for (const en of sim.enemies) {
               if (en.hp <= 0) continue;
@@ -10133,6 +10790,9 @@ export function HollowDungeonGame({
           setEndlessIntermission(intermission);
         } else if (room.kind === 'combat' || room.kind === 'elite') {
           spawnRoomClearChest(room, lastKilledX);
+          persistRunFnRef.current(true);
+        } else {
+          persistRunFnRef.current(false);
         }
       }
 
@@ -10551,7 +11211,7 @@ export function HollowDungeonGame({
           bossHp: boss ? Math.max(0, Math.round(boss.hp * 10) / 10) : 0,
           bossMaxHp: boss ? boss.maxHp : 0,
           bossTitle: boss ? `👑 ${boss.biomeBoss?.name ?? boss.displayName}` : '',
-          summonSlotsUsed: getUsedSummonSlots(sim.minions),
+          summonSlotsUsed: sim.minions.reduce((sum, m) => sum + m.slotCost, 0),
           maxSummonSlots: sim.maxSummonSlots,
           totalChests: sim.totalChestsOpened,
           critPct: Math.min(
@@ -10939,15 +11599,11 @@ export function HollowDungeonGame({
           const fw = Math.round(en.w + 6);
           const fh = Math.round(en.h + 6);
           const shimmer = Math.floor(now / 110) % 2 === 0;
-          ctx.save();
-          ctx.strokeStyle = shimmer ? '#22d3ee' : '#67e8f9';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(fx, fy, fw, fh);
-          ctx.strokeStyle = '#ecfeff';
-          ctx.globalAlpha = 0.65;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(fx - 1, fy - 1, fw + 2, fh + 2);
-          ctx.restore();
+          const borderCol = shimmer ? '#22d3ee' : '#67e8f9';
+          rect(ctx, fx, fy, fw, 2, borderCol);
+          rect(ctx, fx, fy + fh - 2, fw, 2, borderCol);
+          rect(ctx, fx, fy, 2, fh, borderCol);
+          rect(ctx, fx + fw - 2, fy, 2, fh, borderCol);
           rect(ctx, fx - 1, fy - 1, 4, 2, '#ecfeff');
           rect(ctx, fx + fw - 3, fy - 1, 4, 2, '#ecfeff');
           rect(ctx, fx - 1, fy + fh - 1, 4, 2, '#67e8f9');
@@ -12229,12 +12885,20 @@ export function HollowDungeonGame({
                 )}
                 <button
                   type="button"
-                  title="返回上一场景"
+                  title={
+                    !isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active
+                      ? '自动保存当前地牢进度并返回小屋，下次可点击「继续游戏」接着玩'
+                      : '返回上一场景'
+                  }
                   onClick={() => handleExitToCabin(true)}
                   className="inline-flex items-center gap-1 rounded-lg border border-amber-400/70 bg-amber-950/80 px-2 py-1 text-[11px] font-black text-amber-100 shadow-md backdrop-blur-xs transition hover:border-amber-300 hover:bg-amber-900/90 hover:text-white"
                 >
                   <Home className="h-3.5 w-3.5 text-amber-300" />
-                  <span>返回</span>
+                  <span>
+                    {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active
+                      ? '💾 保存返回'
+                      : '返回'}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -12405,6 +13069,7 @@ export function HollowDungeonGame({
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
+                      persistRunFnRef.current(false);
                       setMenuOpen(false);
                       onOpenMap();
                     }}
@@ -12418,6 +13083,7 @@ export function HollowDungeonGame({
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
+                      persistRunFnRef.current(false);
                       setMenuOpen(false);
                       simRef.current.keys.clear();
                       simRef.current.justPressed.clear();
@@ -12442,7 +13108,9 @@ export function HollowDungeonGame({
                     className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/60 bg-indigo-950/75 px-2.5 py-1.5 text-[11px] font-black text-indigo-100 hover:border-indigo-300"
                   >
                     <Swords className="h-3.5 w-3.5 text-indigo-300" />
-                    重开选职业
+                    {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active
+                      ? '💾 保存 / 选职业'
+                      : '重开选职业'}
                   </button>
 
                   <button
@@ -12454,7 +13122,9 @@ export function HollowDungeonGame({
                     className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/70 bg-amber-950/80 px-2.5 py-1.5 text-[11px] font-black text-amber-200 hover:bg-amber-900"
                   >
                     <Home className="h-3.5 w-3.5" />
-                    返回小屋
+                    {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active
+                      ? '💾 保存并返回小屋'
+                      : '返回小屋'}
                   </button>
                   </div>
                 </>
@@ -12834,7 +13504,9 @@ export function HollowDungeonGame({
       {selectedClass === null && (
         <div className="max-md:[&_[role=dialog]]:items-start max-md:[&_[role=dialog]]:overflow-y-auto max-md:[&_[role=dialog]>div]:my-0 max-md:[&_[role=dialog]>div]:max-h-[94dvh] max-md:[&_[role=dialog]>div]:overflow-y-auto max-md:[&_[role=dialog]>div>div]:flex-none max-md:[&_[role=dialog]>div>div]:overflow-visible">
           <FurryClassSelectModal
-            initialClass={classRef.current}
+            initialClass={savedRunSummary?.classId ?? classRef.current}
+            savedRunSummary={savedRunSummary}
+            onContinueRun={resumeSavedRoguelikeRun}
             onStartRun={startNewRoguelikeRun}
             onStartParkour={startParkourChallenge}
             onStartBossRush={startBossRush}
@@ -13414,6 +14086,8 @@ export function HollowDungeonGame({
                       spawnText(sim.px, sim.py - 46, `✨ 获得遗物【${rel.emoji} ${rel.name}】!`, rm.hex, true);
                       if (bossRushRef.current.active && bossRushRef.current.round < 3) {
                         advanceBossRushNextRound();
+                      } else {
+                        persistRunFnRef.current(false);
                       }
                     }}
                     className={`flex flex-col items-center rounded-xl border-2 bg-slate-900/90 p-4 text-center transition hover:-translate-y-1 hover:bg-slate-800 ${rm.borderClass}`}

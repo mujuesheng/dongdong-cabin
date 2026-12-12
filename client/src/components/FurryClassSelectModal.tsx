@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Flame, Home, Shuffle, Sparkles, Swords } from 'lucide-react';
+import { Flame, Home, Play, Shuffle, Sparkles, Swords } from 'lucide-react';
 import {
   FURRY_CLASSES,
   MAX_SUMMON_SLOTS,
@@ -12,8 +12,29 @@ import { TOTAL_BIOME_COUNT } from '../lib/dungeonBiomes';
 import { DUNGEON_RELICS, loadDiscoveredRelics } from '../lib/dungeonRelics';
 import { soundEngine } from '../lib/sound';
 
+export interface SavedRoguelikeRunSummary {
+  savedAt: number;
+  classId: FurryClassId;
+  classLabel: string;
+  classEmoji: string;
+  biomeId: string;
+  biomeName: string;
+  biomeEmoji: string;
+  stage: number;
+  subFloor: number;
+  floorLabel: string;
+  hp: number;
+  maxHp: number;
+  gold: number;
+  weaponCount: number;
+  relicCount: number;
+  clearedRoomsCount: number;
+}
+
 interface FurryClassSelectModalProps {
   initialClass?: FurryClassId;
+  savedRunSummary?: SavedRoguelikeRunSummary | null;
+  onContinueRun?: () => void;
   onStartRun: (classId: FurryClassId) => void;
   onStartParkour: (classId: FurryClassId) => void;
   onStartBossRush?: (classId: FurryClassId) => void;
@@ -87,6 +108,8 @@ function readAbyssCareerStats(): AbyssCareerStats {
 
 export function FurryClassSelectModal({
   initialClass = 'summoner',
+  savedRunSummary = null,
+  onContinueRun,
   onStartRun,
   onStartParkour,
   onStartBossRush,
@@ -175,8 +198,53 @@ export function FurryClassSelectModal({
           </div>
         </div>
 
-        {/* Unified Scrollable Body: 5 Furry Classes Grid + Live Career Record Bar (never crushed on landscape phones!) */}
+        {/* Unified Scrollable Body: Saved Run Continue Card + 5 Furry Classes Grid + Live Career Record Bar */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {savedRunSummary && onContinueRun && (
+            <div className="border-b border-emerald-400/35 bg-gradient-to-r from-emerald-950/90 via-teal-950/80 to-amber-950/70 px-3 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/60 bg-emerald-500/25 px-2 py-0.5 text-[10px] font-black text-emerald-100">
+                      💾 检测到未完成冒险存档
+                    </span>
+                    <span className="text-xs font-black text-amber-200 sm:text-sm">
+                      第 {savedRunSummary.floorLabel} 层 · {savedRunSummary.biomeEmoji} {savedRunSummary.biomeName}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-bold text-slate-200 sm:text-xs [@media(max-height:540px)]:text-[10px]">
+                    <span className="font-black text-white">
+                      {savedRunSummary.classEmoji} {savedRunSummary.classLabel}
+                    </span>
+                    <span className="text-rose-300">
+                      ❤️ {savedRunSummary.hp}/{savedRunSummary.maxHp}
+                    </span>
+                    <span className="text-amber-300">💰 {savedRunSummary.gold}G</span>
+                    <span className="text-sky-300">🗡️ {savedRunSummary.weaponCount}把武器</span>
+                    {savedRunSummary.relicCount > 0 && (
+                      <span className="text-fuchsia-300">💎 {savedRunSummary.relicCount}遗物</span>
+                    )}
+                    <span className="hidden text-[10px] font-normal text-slate-400 sm:inline [@media(max-height:540px)]:hidden">
+                      （开启新游戏将覆盖当前进度）
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSecretUnlock();
+                    onContinueRun();
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-500 via-teal-500 to-amber-500 px-4 py-2 text-xs font-black text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.5)] transition hover:brightness-110 sm:px-5 sm:text-sm [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  <span>继续上次冒险</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3 lg:px-5 lg:py-3.5 [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-2 [@media(max-height:540px)]:p-2.5 md:[@media(max-height:540px)]:grid-cols-3">
           {FURRY_CLASSES.map((cls) => {
             const starter = getFurryWeaponDef(cls.starterWeaponId);
@@ -413,17 +481,33 @@ export function FurryClassSelectModal({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playSecretUnlock();
-              onStartRun(selected);
-            }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-sky-300 bg-gradient-to-r from-sky-500 via-indigo-500 to-fuchsia-500 px-4 py-2 text-xs font-black text-white shadow-[0_0_22px_rgba(56,189,248,0.45)] transition hover:brightness-110 sm:px-5 sm:text-sm [@media(max-height:540px)]:px-3.5 [@media(max-height:540px)]:py-1.5"
-          >
-            <Swords className="h-4 w-4" />
-            <span>进入肉鸽地牢</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {savedRunSummary && onContinueRun && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSecretUnlock();
+                  onContinueRun();
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-500 via-teal-500 to-amber-500 px-3.5 py-2 text-xs font-black text-slate-950 shadow-[0_0_20px_rgba(16,185,129,0.45)] transition hover:brightness-110 sm:px-4 sm:text-sm [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>继续游戏 ({savedRunSummary.floorLabel})</span>
+              </button>
+            )}
+            <button
+              type="button"
+              title={savedRunSummary ? '开启新局将覆盖当前保存进度' : '以当前所选职业开启全新地牢冒险'}
+              onClick={() => {
+                soundEngine.playSecretUnlock();
+                onStartRun(selected);
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-sky-300 bg-gradient-to-r from-sky-500 via-indigo-500 to-fuchsia-500 px-3.5 py-2 text-xs font-black text-white shadow-[0_0_22px_rgba(56,189,248,0.45)] transition hover:brightness-110 sm:px-4 sm:text-sm [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5"
+            >
+              <Swords className="h-4 w-4" />
+              <span>🆕 开始新游戏</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

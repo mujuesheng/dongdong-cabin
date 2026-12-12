@@ -529,9 +529,10 @@ export function LyingFlatGame({
         if (nowMs - thr.frostNova >= 280) {
           thr.frostNova = nowMs;
           fx.spawn('frost_nova', hitX, hitY + 12, {
-            scale: 0.4,
+            scale: 0.34,
             palette: 'ice',
-            speed: 1.5,
+            speed: 1.9,
+            maxDuration: 0.52,
           });
         } else {
           fx.spawn('hit_spark', hitX, hitY + 8, {
@@ -572,7 +573,8 @@ export function LyingFlatGame({
         fx.spawn('small_explosion', hitX, hitY + 12, {
           scale: 0.28,
           palette: pr.style === 'talisman' ? 'blood' : 'fire',
-          speed: 1.85,
+          speed: 2.0,
+          maxDuration: 0.48,
         });
         break;
       case 'sonicRing':
