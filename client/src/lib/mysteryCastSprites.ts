@@ -297,13 +297,46 @@ function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] 
 // SHARED TOWN-GRADE ANATOMY & DETAIL HELPERS
 // =========================================================================
 
+type EyeVariant = 'round' | 'feline' | 'doe' | 'sharp' | 'sleepy' | 'wise';
+
 interface EyeStyle {
   iris: string;
   irisHi: string;
+  irisDeep?: string;
   brow?: string;
   blush?: string;
   sleepy?: boolean;
+  variant?: EyeVariant;
   glasses?: 'gold' | 'silver';
+}
+
+/**
+ * Organic rounded chibi-furry head width profile matching `hiResCharacterSprites.ts`:
+ * softly curved crown, appealing plush cheek fullness around t ≈ 0.62, and gentle rounded chin
+ * (never flat-topped or boxy).
+ */
+function makeChibiHeadProfile(
+  maxHW: number,
+  opts?: {
+    crownRatio?: number;
+    cheekBoost?: number;
+    cheekCenter?: number;
+    chinRatio?: number;
+    domePower?: number;
+  }
+): (t: number) => number {
+  const crown = opts?.crownRatio ?? 0.34;
+  const chin = opts?.chinRatio ?? 0.4;
+  const cheekBoost = opts?.cheekBoost ?? 0.15;
+  const cheekCenter = opts?.cheekCenter ?? 0.62;
+  const domePow = opts?.domePower ?? 0.92;
+  return (t: number) => {
+    const clamped = Math.max(0, Math.min(1, t));
+    const endBlend = crown * (1 - clamped) + chin * clamped;
+    const dome = Math.sin(Math.pow(clamped, domePow) * Math.PI);
+    const cheek = Math.exp(-Math.pow((clamped - cheekCenter) / 0.21, 2)) * cheekBoost;
+    return maxHW * (endBlend + dome * (0.9 - endBlend) + cheek);
+  };
 }
 
 function drawExpressiveEyes(
@@ -313,69 +346,156 @@ function drawExpressiveEyes(
   blink: boolean,
   style: EyeStyle
 ): void {
+  const variant: EyeVariant = style.sleepy ? 'sleepy' : (style.variant ?? 'round');
+  const lashCol = '#1c120e';
+  const pupilCol = '#160f1a';
+  const irisRamp = makeRamp(style.iris);
+  const irisDeep = style.irisDeep ?? irisRamp.sh2;
   const blushCol = style.blush ?? '#fda4af';
-  if (blink) {
-    hline(c, headCx - 5, headCx - 1, eyeY + 2, OUTLINE_HEX);
-    px(c, headCx - 6, eyeY + 3, OUTLINE_HEX);
-    px(c, headCx, eyeY + 3, OUTLINE_HEX);
-    hline(c, headCx + 5, headCx + 8, eyeY + 2, OUTLINE_HEX);
-    px(c, headCx + 4, eyeY + 3, OUTLINE_HEX);
-    px(c, headCx + 9, eyeY + 3, OUTLINE_HEX);
-  } else if (style.sleepy) {
-    // Cozy half-lidded gentle eyes (e.g. sloth clerk)
-    hline(c, headCx - 6, headCx - 1, eyeY + 1, OUTLINE_HEX);
-    rect(c, headCx - 5, eyeY + 2, 4, 3, '#1c120c');
-    rect(c, headCx - 4, eyeY + 3, 2, 2, style.iris);
-    px(c, headCx - 5, eyeY + 2, '#ffffff');
-    hline(c, headCx + 5, headCx + 9, eyeY + 1, OUTLINE_HEX);
-    rect(c, headCx + 5, eyeY + 2, 3, 3, '#1c120c');
-    rect(c, headCx + 6, eyeY + 3, 2, 2, style.iris);
-    px(c, headCx + 5, eyeY + 2, '#ffffff');
-  } else {
-    // Left (near-side) sculpted 4×5 expressive eye
-    rect(c, headCx - 5, eyeY, 4, 5, '#1c120c');
-    hline(c, headCx - 6, headCx - 1, eyeY, '#1c120c');
-    rect(c, headCx - 4, eyeY + 3, 3, 2, style.iris);
-    rect(c, headCx - 3, eyeY + 4, 2, 1, style.irisHi);
-    rect(c, headCx - 5, eyeY + 1, 2, 2, '#ffffff');
-    px(c, headCx - 2, eyeY + 3, '#fef9c3');
+  const blushHi = blushCol === '#fb7185' ? '#fda4af' : '#fecdd3';
 
-    // Right (far-side 3/4 view) sculpted 3×5 expressive eye
-    rect(c, headCx + 5, eyeY, 3, 5, '#1c120c');
-    hline(c, headCx + 5, headCx + 8, eyeY, '#1c120c');
-    rect(c, headCx + 5, eyeY + 3, 3, 2, style.iris);
-    rect(c, headCx + 6, eyeY + 4, 2, 1, style.irisHi);
+  if (blink) {
+    // Gentle smiling-arc closed blink matching protagonist warmth
+    hline(c, headCx - 6, headCx - 2, eyeY + 2, lashCol);
+    px(c, headCx - 7, eyeY + 1, lashCol);
+    px(c, headCx - 1, eyeY + 1, lashCol);
+
+    hline(c, headCx + 5, headCx + 8, eyeY + 2, lashCol);
+    px(c, headCx + 4, eyeY + 1, lashCol);
+    px(c, headCx + 9, eyeY + 1, lashCol);
+  } else if (variant === 'sleepy') {
+    // Cozy half-lidded glossy anime-pixel eyes (e.g. sloth clerk): relaxed heavy upper lid + rich 3-tone iris + crisp catchlights!
+    // Left (near-side) 5×4 glossy half-lidded eye
+    hline(c, headCx - 7, headCx - 1, eyeY, lashCol);
+    px(c, headCx - 7, eyeY + 1, lashCol);
+    rect(c, headCx - 6, eyeY + 1, 5, 4, irisDeep);
+    rect(c, headCx - 6, eyeY + 2, 5, 3, style.iris);
+    rect(c, headCx - 4, eyeY + 1, 2, 2, pupilCol);
+    rect(c, headCx - 5, eyeY + 3, 3, 2, style.irisHi);
+    rect(c, headCx - 6, eyeY + 1, 2, 2, '#ffffff');
+    px(c, headCx - 2, eyeY + 4, '#ffffff');
+
+    // Right (far-side) 4×4 glossy half-lidded eye
+    hline(c, headCx + 4, headCx + 9, eyeY, lashCol);
+    px(c, headCx + 9, eyeY + 1, lashCol);
+    rect(c, headCx + 5, eyeY + 1, 4, 4, irisDeep);
+    rect(c, headCx + 5, eyeY + 2, 4, 3, style.iris);
+    rect(c, headCx + 6, eyeY + 1, 2, 2, pupilCol);
+    rect(c, headCx + 6, eyeY + 3, 2, 2, style.irisHi);
     rect(c, headCx + 5, eyeY + 1, 2, 2, '#ffffff');
+    px(c, headCx + 8, eyeY + 4, '#ffffff');
+  } else if (variant === 'feline') {
+    // Luminous upturned feline anime-pixel eyes with crisp vertical slit pupil & twin catchlights!
+    // Left (near-side) 5×6 feline eye
+    hline(c, headCx - 6, headCx - 2, eyeY - 2, lashCol);
+    px(c, headCx - 7, eyeY - 2, lashCol);
+    px(c, headCx - 7, eyeY - 1, lashCol);
+    rect(c, headCx - 6, eyeY - 1, 5, 6, irisDeep);
+    rect(c, headCx - 6, eyeY, 5, 5, style.iris);
+    rect(c, headCx - 6, eyeY + 3, 5, 2, style.irisHi);
+    rect(c, headCx - 4, eyeY - 1, 1, 5, pupilCol); // Crisp vertical feline slit
+    rect(c, headCx - 6, eyeY - 1, 2, 2, '#ffffff'); // 2×2 upper-left catchlight
+    px(c, headCx - 2, eyeY + 3, '#ffffff'); // Lower-right secondary glint
+
+    // Right (far-side) 4×6 feline eye
+    hline(c, headCx + 5, headCx + 8, eyeY - 2, lashCol);
+    px(c, headCx + 9, eyeY - 2, lashCol);
+    px(c, headCx + 9, eyeY - 1, lashCol);
+    rect(c, headCx + 5, eyeY - 1, 4, 6, irisDeep);
+    rect(c, headCx + 5, eyeY, 4, 5, style.iris);
+    rect(c, headCx + 5, eyeY + 3, 4, 2, style.irisHi);
+    rect(c, headCx + 7, eyeY - 1, 1, 5, pupilCol);
+    rect(c, headCx + 5, eyeY - 1, 2, 2, '#ffffff');
+    px(c, headCx + 8, eyeY + 3, '#ffffff');
+  } else if (variant === 'sharp') {
+    // Focused confident glossy 5×5 / 4×5 anime-pixel eyes (wolf, orca, redfox mate)
+    // Left (near-side)
+    hline(c, headCx - 7, headCx - 2, eyeY - 1, lashCol);
+    px(c, headCx - 7, eyeY, lashCol);
+    rect(c, headCx - 6, eyeY, 5, 5, irisDeep);
+    rect(c, headCx - 6, eyeY, 5, 2, pupilCol);
+    rect(c, headCx - 6, eyeY + 2, 5, 3, style.iris);
+    rect(c, headCx - 4, eyeY + 1, 2, 2, pupilCol);
+    rect(c, headCx - 5, eyeY + 3, 3, 2, style.irisHi);
+    rect(c, headCx - 6, eyeY, 2, 2, '#ffffff');
+    px(c, headCx - 2, eyeY + 3, '#ffffff');
+
+    // Right (far-side)
+    hline(c, headCx + 5, headCx + 9, eyeY - 1, lashCol);
+    px(c, headCx + 9, eyeY, lashCol);
+    rect(c, headCx + 5, eyeY, 4, 5, irisDeep);
+    rect(c, headCx + 5, eyeY, 4, 2, pupilCol);
+    rect(c, headCx + 5, eyeY + 2, 4, 3, style.iris);
+    rect(c, headCx + 6, eyeY + 1, 2, 2, pupilCol);
+    rect(c, headCx + 6, eyeY + 3, 2, 2, style.irisHi);
+    rect(c, headCx + 5, eyeY, 2, 2, '#ffffff');
+    px(c, headCx + 8, eyeY + 3, '#ffffff');
+  } else {
+    // Rich 5×6 (near) & 4×6 (far) glossy anime-pixel eyes matching `hiResCharacterSprites.ts`!
+    // Left (near-side) upper lash arch
+    hline(c, headCx - 6, headCx - 2, eyeY - 2, lashCol);
+    px(c, headCx - 7, eyeY - 1, lashCol);
+    if (variant === 'doe') {
+      px(c, headCx - 7, eyeY - 2, lashCol);
+      px(c, headCx - 7, eyeY, lashCol);
+    }
+    // Deep upper tone -> 3-tone colored iris -> dark pupil core -> luminous lower crescent
+    rect(c, headCx - 6, eyeY - 1, 5, 6, irisDeep);
+    rect(c, headCx - 6, eyeY - 1, 5, 2, pupilCol);
+    rect(c, headCx - 6, eyeY + 2, 5, 3, style.iris);
+    rect(c, headCx - 4, eyeY + 1, 2, 2, pupilCol);
+    rect(c, headCx - 5, eyeY + 3, 3, 2, style.irisHi);
+    // Crisp 2×2 upper-left bright white specular catchlight + subtle lower-right secondary glint
+    rect(c, headCx - 6, eyeY - 1, 2, 2, '#ffffff');
+    px(c, headCx - 2, eyeY + 3, '#ffffff');
+    px(c, headCx - 3, eyeY + 4, '#fef9c3');
+
+    // Right (far-side 3/4 view) upper lash arch
+    hline(c, headCx + 5, headCx + 8, eyeY - 2, lashCol);
+    px(c, headCx + 9, eyeY - 1, lashCol);
+    if (variant === 'doe') {
+      px(c, headCx + 9, eyeY - 2, lashCol);
+      px(c, headCx + 9, eyeY, lashCol);
+    }
+    rect(c, headCx + 5, eyeY - 1, 4, 6, irisDeep);
+    rect(c, headCx + 5, eyeY - 1, 4, 2, pupilCol);
+    rect(c, headCx + 5, eyeY + 2, 4, 3, style.iris);
+    rect(c, headCx + 6, eyeY + 1, 2, 2, pupilCol);
+    rect(c, headCx + 6, eyeY + 3, 2, 2, style.irisHi);
+    rect(c, headCx + 5, eyeY - 1, 2, 2, '#ffffff');
+    px(c, headCx + 8, eyeY + 3, '#ffffff');
   }
 
   if (style.brow) {
-    hline(c, headCx - 5, headCx - 2, eyeY - 2, style.brow);
-    hline(c, headCx + 5, headCx + 7, eyeY - 2, style.brow);
+    const browY = variant === 'sharp' ? eyeY - 3 : eyeY - 4;
+    hline(c, headCx - 6, headCx - 2, browY, style.brow);
+    hline(c, headCx + 5, headCx + 8, browY, style.brow);
   }
 
-  // Soft rosy pixel blush below outer eyes
-  rect(c, headCx - 8, eyeY + 5, 3, 2, blushCol);
-  px(c, headCx - 7, eyeY + 5, '#fecdd3');
-  rect(c, headCx + 7, eyeY + 5, 2, 2, blushCol);
+  // Soft warm rosy pixel cheek blush below outer eyes (matching protagonist!)
+  rect(c, headCx - 9, eyeY + 5, 4, 2, blushCol);
+  rect(c, headCx - 8, eyeY + 5, 2, 1, blushHi);
+  rect(c, headCx + 7, eyeY + 5, 3, 2, blushCol);
+  px(c, headCx + 8, eyeY + 5, blushHi);
 
-  // Optional round spectacles (owl_director, owl_doctor)
+  // Optional round spectacles cleanly framing the larger 5×6 / 4×6 eyes (owl_director, owl_doctor)
   if (style.glasses) {
     const rim = style.glasses === 'gold' ? '#eab308' : '#cbd5e1';
     const rimHi = style.glasses === 'gold' ? '#fef08a' : '#ffffff';
     // Left lens ring
-    hline(c, headCx - 6, headCx - 1, eyeY - 1, rim);
-    hline(c, headCx - 6, headCx - 1, eyeY + 5, rim);
-    rect(c, headCx - 7, eyeY, 1, 5, rim);
-    rect(c, headCx, eyeY, 1, 5, rim);
-    px(c, headCx - 6, eyeY, rimHi);
+    hline(c, headCx - 6, headCx - 2, eyeY - 2, rim);
+    hline(c, headCx - 6, headCx - 2, eyeY + 5, rim);
+    rect(c, headCx - 7, eyeY - 1, 1, 6, rim);
+    rect(c, headCx - 1, eyeY - 1, 1, 6, rim);
+    px(c, headCx - 6, eyeY - 2, rimHi);
     // Bridge
-    hline(c, headCx + 1, headCx + 3, eyeY + 2, rim);
+    hline(c, headCx, headCx + 3, eyeY + 1, rim);
     // Right lens ring
-    hline(c, headCx + 4, headCx + 8, eyeY - 1, rim);
-    hline(c, headCx + 4, headCx + 8, eyeY + 5, rim);
-    rect(c, headCx + 3, eyeY, 1, 5, rim);
-    rect(c, headCx + 9, eyeY, 1, 5, rim);
-    px(c, headCx + 4, eyeY, rimHi);
+    hline(c, headCx + 5, headCx + 8, eyeY - 2, rim);
+    hline(c, headCx + 5, headCx + 8, eyeY + 5, rim);
+    rect(c, headCx + 4, eyeY - 1, 1, 6, rim);
+    rect(c, headCx + 9, eyeY - 1, 1, 6, rim);
+    px(c, headCx + 5, eyeY - 2, rimHi);
   }
 }
 
@@ -493,10 +613,10 @@ function drawFoxHeadAndSnout(
     headTop,
     headBot,
     (t) => {
-      if (t < 0.28) return 13 * (0.58 + (t / 0.28) * 0.3);
-      if (t < 0.62) return 13 * (0.88 + ((t - 0.28) / 0.34) * 0.16);
+      if (t < 0.28) return 13.5 * (0.42 + Math.sin((t / 0.28) * (Math.PI / 2)) * 0.48);
+      if (t < 0.62) return 13.5 * (0.9 + ((t - 0.28) / 0.34) * 0.14);
       const u = (t - 0.62) / 0.38;
-      return 13 * (1.04 * (1 - u * 0.68));
+      return 13.5 * (1.04 * (1 - u * 0.62));
     },
     fur,
     { highlightRows: 3, shadowRows: 2, rimLeftHi: true }
@@ -653,7 +773,7 @@ function buildSlothClerk(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop,
     headBot,
-    (t) => 13.8 * (0.58 + Math.sin(t * Math.PI) * 0.46),
+    makeChibiHeadProfile(14.4, { crownRatio: 0.36, cheekBoost: 0.16, cheekCenter: 0.62, chinRatio: 0.44 }),
     fur,
     { highlightRows: 2, shadowRows: 2 }
   );
@@ -661,28 +781,28 @@ function buildSlothClerk(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   rect(c, headCx - 15, headTop + 12, 3, 5, fur.base);
   rect(c, headCx + 12, headTop + 12, 3, 4, fur.sh);
   // Soft cream heart-shaped sloth face disc
-  fillEllipse(c, headCx + 1, headTop + 14, 10, 9, face.base);
-  fillEllipse(c, headCx + 1, headTop + 10, 8, 5, face.hi2);
-  // Iconic cocoa teardrop sloth eye-mask stripes!
-  fillEllipse(c, headCx - 4, headTop + 12, 4, 5, mask.base);
-  rect(c, headCx - 8, headTop + 14, 3, 3, mask.sh);
-  fillEllipse(c, headCx + 7, headTop + 12, 3, 5, mask.base);
-  rect(c, headCx + 9, headTop + 14, 2, 3, mask.sh);
+  fillEllipse(c, headCx + 1, headTop + 14, 11, 9, face.base);
+  fillEllipse(c, headCx + 1, headTop + 10, 9, 5, face.hi2);
+  // Iconic cocoa teardrop sloth eye-mask stripes framing the glossy sleepy eyes!
+  fillEllipse(c, headCx - 4, headTop + 12, 5, 5, mask.base);
+  rect(c, headCx - 9, headTop + 14, 3, 3, mask.sh);
+  fillEllipse(c, headCx + 7, headTop + 12, 4, 5, mask.base);
+  rect(c, headCx + 9, headTop + 14, 3, 3, mask.sh);
 
   // Cute glossy sloth button nose & gentle cozy smile
-  const snoutY = headTop + 14;
-  fillEllipse(c, headCx + 2, snoutY, 3, 2, '#3b241a');
-  px(c, headCx + 1, snoutY - 1, '#9ca3af');
-  hline(c, headCx - 1, headCx + 5, snoutY + 4, '#5c3a21');
-  px(c, headCx - 2, snoutY + 3, '#5c3a21');
-  px(c, headCx + 6, snoutY + 3, '#5c3a21');
+  const snoutY = headTop + 15;
+  fillEllipse(c, headCx + 1, snoutY, 3, 2, '#3b241a');
+  px(c, headCx, snoutY - 1, '#9ca3af');
+  hline(c, headCx - 2, headCx + 4, snoutY + 4, '#5c3a21');
+  px(c, headCx - 3, snoutY + 3, '#5c3a21');
+  px(c, headCx + 5, snoutY + 3, '#5c3a21');
 
-  // Sleepy warm amber eyes
+  // Cozy glossy half-lidded warm amber eyes
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
-    iris: '#92400e',
-    irisHi: '#f59e0b',
+    iris: '#b45309',
+    irisHi: '#fcd34d',
     sleepy: true,
-    blush: '#fca5a5',
+    blush: '#fda4af',
   });
 
   // 5. Midnight Zoo Ticket Inspector Peaked Cap + Tiny Brass Whistle on Brim!
@@ -769,7 +889,7 @@ function buildSikaDeer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 
   // 5. Branching Sika Antlers & Sideways Leaf-Shaped Deer Ears
   const headTop = 23 + bobY;
-  const headBot = 45 + bobY;
+  const headBot = 46 + bobY;
   const headCx = cx + 1;
 
   // Left & Right delicate branching sika antlers
@@ -789,16 +909,16 @@ function buildSikaDeer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   fillEllipse(c, headCx + 13, headTop + 4, 5, 3, fur.sh);
   hline(c, headCx + 10, headCx + 15, headTop + 5, cream.base);
 
-  // 6. Delicate narrow cervine face + adorable fawn spots!
+  // 6. Delicate warm cervine face + adorable fawn spots!
   fillSculptedShape(
     c,
     headCx,
     headTop,
     headBot,
     (t) => {
-      if (t < 0.32) return 12.2 * (0.62 + (t / 0.32) * 0.36);
-      const u = (t - 0.32) / 0.68;
-      return 12.2 * (0.98 * (1 - u * 0.54));
+      if (t < 0.3) return 12.8 * (0.42 + Math.sin((t / 0.3) * (Math.PI / 2)) * 0.56);
+      const u = (t - 0.3) / 0.7;
+      return 12.8 * (0.98 * (1 - u * 0.48));
     },
     fur,
     { highlightRows: 2, shadowRows: 2 }
@@ -809,17 +929,19 @@ function buildSikaDeer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   rect(c, headCx + 4, headTop + 3, 2, 2, '#fff7ed');
   px(c, headCx - 8, headTop + 13, '#fff7ed');
   // Delicate cream snout + oval dark nose
-  const snoutY = headTop + 13;
-  fillEllipse(c, headCx + 5, snoutY + 2, 6, 4, cream.base);
-  fillEllipse(c, headCx + 5, snoutY, 4, 2, '#ffffff');
-  rect(c, headCx + 7, snoutY - 1, 4, 2, '#2d1a12');
-  px(c, headCx + 8, snoutY - 1, '#78716c');
-  hline(c, headCx + 5, headCx + 9, snoutY + 3, '#5c3317');
+  const snoutY = headTop + 16;
+  fillEllipse(c, headCx + 4, snoutY + 1, 6, 4, cream.base);
+  fillEllipse(c, headCx + 4, snoutY - 1, 4, 2, '#ffffff');
+  rect(c, headCx + 5, snoutY - 1, 4, 2, '#2d1a12');
+  px(c, headCx + 6, snoutY - 1, '#78716c');
+  hline(c, headCx + 4, headCx + 8, snoutY + 3, '#5c3317');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
     iris: '#0284c7',
-    irisHi: '#7dd3fc',
+    irisHi: '#bae6fd',
     brow: fur.sh2,
+    variant: 'doe',
+    blush: '#fda4af',
   });
 
   return applyPixelOutline(raw);
@@ -888,45 +1010,42 @@ function buildDolphinKeeper(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 
   // 6. Smooth hydrodynamic rounded cetacean dolphin head (ZERO MAMMAL EARS!)
   const headTop = 22 + bobY;
-  const headBot = 45 + bobY;
+  const headBot = 46 + bobY;
   const headCx = cx + 1;
   fillSculptedShape(
     c,
     headCx,
     headTop,
     headBot,
-    (t) => {
-      if (t < 0.35) return 12.6 * (0.52 + (t / 0.35) * 0.44);
-      if (t < 0.72) return 12.6 * (0.96 + ((t - 0.35) / 0.37) * 0.08);
-      const u = (t - 0.72) / 0.28;
-      return 12.6 * (1.04 * (1 - u * 0.38));
-    },
+    makeChibiHeadProfile(13.8, { crownRatio: 0.34, cheekBoost: 0.14, cheekCenter: 0.6, chinRatio: 0.42, domePower: 0.88 }),
     skin,
     { highlightRows: 3, shadowRows: 2 }
   );
   // Smooth white dolphin lower jaw & cheek contour
-  fillEllipse(c, headCx + 3, headTop + 18, 9, 5, belly.base);
-  hline(c, headCx - 4, headCx + 9, headTop + 16, '#ffffff');
-  // Iconic sculpted projecting dolphin rostrum / happy curved beak smile!
-  const rosY = headTop + 14;
-  rect(c, headCx + 9, rosY, 9, 3, skin.base);
-  hline(c, headCx + 10, headCx + 16, rosY, skin.hi);
-  rect(c, headCx + 17, rosY + 1, 3, 2, skin.base);
-  rect(c, headCx + 9, rosY + 3, 10, 3, belly.base);
-  hline(c, headCx + 10, headCx + 18, rosY + 3, '#ffffff');
-  // Upward joyful dolphin grin line
-  hline(c, headCx + 9, headCx + 17, rosY + 4, '#1e3a8a');
-  px(c, headCx + 8, rosY + 3, '#1e3a8a');
+  fillEllipse(c, headCx + 2, headTop + 19, 10, 5, belly.base);
+  hline(c, headCx - 5, headCx + 9, headTop + 17, '#ffffff');
 
   // Glossy aquatic highlight on rounded forehead melon
   rect(c, headCx - 3, headTop + 2, 5, 2, skin.hi2);
   px(c, headCx + 2, headTop + 3, '#ffffff');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
-    iris: '#0ea5e9',
+    iris: '#0284c7',
     irisHi: '#bae6fd',
-    blush: '#93c5fd',
+    variant: 'round',
+    blush: '#fda4af',
   });
+
+  // Iconic sculpted projecting dolphin rostrum / happy curved beak smile (drawn cleanly in front!)
+  const rosY = headTop + 15;
+  rect(c, headCx + 10, rosY, 9, 3, skin.base);
+  hline(c, headCx + 11, headCx + 17, rosY, skin.hi);
+  rect(c, headCx + 18, rosY + 1, 3, 2, skin.base);
+  rect(c, headCx + 10, rosY + 3, 10, 3, belly.base);
+  hline(c, headCx + 11, headCx + 19, rosY + 3, '#ffffff');
+  // Upward joyful dolphin grin line
+  hline(c, headCx + 10, headCx + 18, rosY + 4, '#1e3a8a');
+  px(c, headCx + 9, rosY + 3, '#1e3a8a');
 
   return applyPixelOutline(raw);
 }
@@ -1016,23 +1135,25 @@ function buildWhiteLion(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     c,
     headCx,
     headTop + 1,
-    headBot - 1,
-    (t) => 12.2 * (0.64 + Math.sin(t * Math.PI) * 0.36),
+    headBot,
+    makeChibiHeadProfile(13.0, { crownRatio: 0.36, cheekBoost: 0.14, cheekCenter: 0.6, chinRatio: 0.44 }),
     fur,
     { highlightRows: 2, shadowRows: 2 }
   );
-  const snoutY = headTop + 14;
-  fillEllipse(c, headCx + 4, snoutY + 2, 6, 4, '#ffffff');
+  const snoutY = headTop + 16;
+  fillEllipse(c, headCx + 3, snoutY + 1, 6, 4, '#ffffff');
   // Broad feline lion nose
-  rect(c, headCx + 4, snoutY - 1, 5, 3, '#be8c7d');
-  rect(c, headCx + 5, snoutY + 2, 3, 1, '#9f6b5c');
-  px(c, headCx + 5, snoutY - 1, '#fecdd3');
-  hline(c, headCx + 3, headCx + 9, snoutY + 4, '#4a2b1d');
+  rect(c, headCx + 3, snoutY - 1, 5, 3, '#be8c7d');
+  rect(c, headCx + 4, snoutY + 2, 3, 1, '#9f6b5c');
+  px(c, headCx + 4, snoutY - 1, '#fecdd3');
+  hline(c, headCx + 2, headCx + 8, snoutY + 4, '#4a2b1d');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
     iris: '#d97706',
     irisHi: '#fef08a',
     brow: mane.sh2,
+    variant: 'feline',
+    blush: '#fda4af',
   });
 
   return applyPixelOutline(raw);
@@ -1105,7 +1226,7 @@ function buildOwlDirector(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop,
     headBot,
-    (t) => 13.6 * (0.62 + Math.sin(t * Math.PI) * 0.42),
+    makeChibiHeadProfile(14.2, { crownRatio: 0.38, cheekBoost: 0.16, cheekCenter: 0.6, chinRatio: 0.44 }),
     feather,
     { highlightRows: 2, shadowRows: 2 }
   );
@@ -1114,10 +1235,10 @@ function buildOwlDirector(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   px(c, headCx - 16, headTop - 5, feather.hi);
   drawPixelLine(c, headCx + 7, headTop + 2, headCx + 14, headTop - 4, 2, feather.sh);
   px(c, headCx + 15, headTop - 5, feather.base);
-  // Heart-shaped pale owl facial disc
-  fillEllipse(c, headCx - 4, headTop + 12, 6, 7, disc.base);
-  fillEllipse(c, headCx + 6, headTop + 12, 5, 7, disc.base);
-  fillEllipse(c, headCx + 1, headTop + 15, 7, 5, disc.hi2);
+  // Heart-shaped pale owl facial disc framing the glossy eyes & spectacles
+  fillEllipse(c, headCx - 4, headTop + 12, 7, 7, disc.base);
+  fillEllipse(c, headCx + 6, headTop + 12, 6, 7, disc.base);
+  fillEllipse(c, headCx + 1, headTop + 16, 8, 5, disc.hi2);
   // Subtle feather barring on crown
   px(c, headCx - 4, headTop + 3, feather.sh2);
   px(c, headCx + 2, headTop + 3, feather.sh2);
@@ -1127,14 +1248,16 @@ function buildOwlDirector(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
     iris: '#d97706',
     irisHi: '#fef08a',
+    variant: 'wise',
     glasses: 'gold',
+    blush: '#fda4af',
   });
 
   // Sculpted hooked golden-amber owl beak (drawn OVER lower bridge)
   const beakY = headTop + 13;
-  rect(c, headCx + 1, beakY, 4, 3, '#f59e0b');
-  rect(c, headCx + 2, beakY + 3, 2, 2, '#b45309');
-  px(c, headCx + 2, beakY, '#fef08a');
+  rect(c, headCx, beakY, 4, 3, '#f59e0b');
+  rect(c, headCx + 1, beakY + 3, 2, 2, '#b45309');
+  px(c, headCx + 1, beakY, '#fef08a');
 
   // Dapper tiny burgundy director top-hat perched neatly between feathered tufts
   rect(c, headCx - 7, headTop - 7, 14, 6, coat.base);
@@ -1206,36 +1329,38 @@ function buildSeagullCaptain(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     px(c, cx + 21, torsoTop - 12, '#ffffff');
   }
 
-  // 5. Smooth snowy-white feathered seagull head (ZERO MAMMAL EARS!)
+  // 5. Smooth snowy-white rounded feathered seagull head (ZERO MAMMAL EARS!)
   const headTop = 23 + bobY;
-  const headBot = 45 + bobY;
+  const headBot = 46 + bobY;
   const headCx = cx + 1;
   fillSculptedShape(
     c,
     headCx,
     headTop,
     headBot,
-    (t) => 12.6 * (0.56 + Math.sin(t * Math.PI) * 0.44),
+    makeChibiHeadProfile(13.8, { crownRatio: 0.36, cheekBoost: 0.15, cheekCenter: 0.62, chinRatio: 0.42 }),
     white,
     { highlightRows: 2, shadowRows: 2 }
   );
   // Subtle feather cheek tuft
-  rect(c, headCx - 13, headTop + 13, 3, 3, white.sh);
-
-  // Sculpted golden-yellow seagull beak with iconic crimson gonys spot!
-  const beakY = headTop + 13;
-  rect(c, headCx + 8, beakY, 12, 3, '#facc15');
-  hline(c, headCx + 9, headCx + 18, beakY, '#fef08a');
-  rect(c, headCx + 19, beakY + 1, 2, 3, '#eab308'); // Hooked gull beak tip
-  rect(c, headCx + 8, beakY + 3, 11, 2, '#d97706');
-  rect(c, headCx + 15, beakY + 3, 3, 2, '#dc2626'); // Signature red gull beak spot!
-  hline(c, headCx + 8, headCx + 18, beakY + 2, '#92400e');
+  rect(c, headCx - 14, headTop + 13, 3, 3, white.sh);
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
     iris: '#0284c7',
     irisHi: '#bae6fd',
     brow: '#94a3b8',
+    variant: 'round',
+    blush: '#fda4af',
   });
+
+  // Sculpted golden-yellow seagull beak with iconic crimson gonys spot (drawn cleanly in front!)
+  const beakY = headTop + 14;
+  rect(c, headCx + 9, beakY, 12, 3, '#facc15');
+  hline(c, headCx + 10, headCx + 19, beakY, '#fef08a');
+  rect(c, headCx + 20, beakY + 1, 2, 3, '#eab308'); // Hooked gull beak tip
+  rect(c, headCx + 9, beakY + 3, 11, 2, '#d97706');
+  rect(c, headCx + 16, beakY + 3, 3, 2, '#dc2626'); // Signature red gull beak spot!
+  hline(c, headCx + 9, headCx + 19, beakY + 2, '#92400e');
 
   // 6. Navy Captain's Peaked Cap with Gold Anchor Insignia!
   const capY = headTop - 5;
@@ -1324,28 +1449,30 @@ function buildOtterPostman(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop,
     headBot,
-    (t) => 13.6 * (0.58 + Math.sin(t * Math.PI) * 0.45),
+    makeChibiHeadProfile(14.2, { crownRatio: 0.35, cheekBoost: 0.17, cheekCenter: 0.64, chinRatio: 0.44 }),
     fur,
     { highlightRows: 2, shadowRows: 2 }
   );
   // Creamy-tan otter cheek/muzzle pads
-  const snoutY = headTop + 13;
-  fillEllipse(c, headCx + 4, snoutY + 2, 8, 5, muzzle.base);
-  fillEllipse(c, headCx + 4, snoutY, 6, 3, '#ffffff');
+  const snoutY = headTop + 15;
+  fillEllipse(c, headCx + 3, snoutY + 1, 8, 5, muzzle.base);
+  fillEllipse(c, headCx + 3, snoutY - 1, 6, 3, '#ffffff');
   // Broad diamond dark otter nose + cute smile + white whiskers!
-  rect(c, headCx + 6, snoutY - 1, 5, 3, '#1e1b18');
-  rect(c, headCx + 7, snoutY + 2, 3, 1, '#1e1b18');
-  px(c, headCx + 7, snoutY - 1, '#9ca3af');
-  hline(c, headCx + 5, headCx + 10, snoutY + 4, '#5c3a21');
-  drawPixelLine(c, headCx - 3, snoutY + 1, headCx - 9, snoutY, 1, '#ffffff');
-  drawPixelLine(c, headCx - 3, snoutY + 3, headCx - 9, snoutY + 4, 1, '#ffffff');
-  drawPixelLine(c, headCx + 11, snoutY + 1, headCx + 16, snoutY, 1, '#ffffff');
-  drawPixelLine(c, headCx + 11, snoutY + 3, headCx + 16, snoutY + 4, 1, '#ffffff');
+  rect(c, headCx + 4, snoutY - 1, 5, 3, '#1e1b18');
+  rect(c, headCx + 5, snoutY + 2, 3, 1, '#1e1b18');
+  px(c, headCx + 5, snoutY - 1, '#9ca3af');
+  hline(c, headCx + 3, headCx + 8, snoutY + 4, '#5c3a21');
+  drawPixelLine(c, headCx - 4, snoutY + 1, headCx - 10, snoutY, 1, '#ffffff');
+  drawPixelLine(c, headCx - 4, snoutY + 3, headCx - 10, snoutY + 4, 1, '#ffffff');
+  drawPixelLine(c, headCx + 10, snoutY + 1, headCx + 16, snoutY, 1, '#ffffff');
+  drawPixelLine(c, headCx + 10, snoutY + 3, headCx + 16, snoutY + 4, 1, '#ffffff');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
-    iris: '#78350f',
-    irisHi: '#fbbf24',
+    iris: '#92400e',
+    irisHi: '#fcd34d',
     brow: fur.sh2,
+    variant: 'round',
+    blush: '#fda4af',
   });
 
   // 6. Jaunty coastal postman cap!
@@ -1424,20 +1551,14 @@ function buildBelugaOfficer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop,
     headBot,
-    (t) => {
-      // High, plush, rounded beluga melon crown!
-      if (t < 0.36) return 13.8 * (0.64 + Math.sin((t / 0.36) * (Math.PI / 2)) * 0.38);
-      if (t < 0.72) return 13.8 * (1.02 - ((t - 0.36) / 0.36) * 0.08);
-      const u = (t - 0.72) / 0.28;
-      return 13.8 * (0.94 * (1 - u * 0.32));
-    },
+    makeChibiHeadProfile(14.2, { crownRatio: 0.4, cheekBoost: 0.15, cheekCenter: 0.58, chinRatio: 0.42, domePower: 0.8 }),
     pearl,
     { highlightRows: 4, shadowRows: 2 }
   );
   // Extra glossy rounded beluga melon sheen on upper brow
   fillEllipse(c, headCx + 2, headTop + 5, 7, 4, '#ffffff');
   // Gentle upturned short beluga rostrum smile!
-  const rosY = headTop + 16;
+  const rosY = headTop + 17;
   fillEllipse(c, headCx + 11, rosY + 2, 5, 3, pearl.base);
   hline(c, headCx + 10, headCx + 15, rosY, '#ffffff');
   hline(c, headCx + 7, headCx + 15, rosY + 3, '#475569');
@@ -1446,7 +1567,8 @@ function buildBelugaOfficer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   drawExpressiveEyes(c, headCx, headTop + 12, blink, {
     iris: '#0284c7',
     irisHi: '#bae6fd',
-    blush: '#bae6fd',
+    variant: 'round',
+    blush: '#fda4af',
   });
 
   // Tiny tilted weather-officer badge cap perched back on crown
@@ -1538,6 +1660,8 @@ function buildFoxMiko(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     iris: '#d97706',
     irisHi: '#fef08a',
     brow: fur.sh2,
+    variant: 'doe',
+    blush: '#fda4af',
   });
 
   return applyPixelOutline(raw);
@@ -1614,22 +1738,24 @@ function buildTanukiTeller(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop,
     headBot,
-    (t) => 13.8 * (0.58 + Math.sin(t * Math.PI) * 0.45),
+    makeChibiHeadProfile(14.2, { crownRatio: 0.35, cheekBoost: 0.17, cheekCenter: 0.62, chinRatio: 0.44 }),
     fur,
     { highlightRows: 2, shadowRows: 2 }
   );
-  // Iconic dark tanuki eye mask patches!
-  fillEllipse(c, headCx - 4, headTop + 11, 5, 4, mask.base);
-  fillEllipse(c, headCx + 6, headTop + 11, 4, 4, mask.base);
+  // Iconic dark tanuki eye mask patches framing the glossy eyes!
+  fillEllipse(c, headCx - 4, headTop + 11, 6, 4, mask.base);
+  fillEllipse(c, headCx + 6, headTop + 11, 5, 4, mask.base);
   // Cream tanuki muzzle
-  const snoutY = headTop + 14;
-  fillEllipse(c, headCx + 4, snoutY + 2, 7, 4, cream.base);
-  rect(c, headCx + 6, snoutY - 1, 4, 2, '#1c1917');
-  hline(c, headCx + 4, headCx + 10, snoutY + 3, '#5c3317');
+  const snoutY = headTop + 15;
+  fillEllipse(c, headCx + 3, snoutY + 1, 7, 4, cream.base);
+  rect(c, headCx + 4, snoutY - 1, 4, 2, '#1c1917');
+  hline(c, headCx + 3, headCx + 9, snoutY + 3, '#5c3317');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
     iris: '#d97706',
     irisHi: '#fde047',
+    variant: 'round',
+    blush: '#fda4af',
   });
 
   // Signature bright crimson autumn maple leaf perched atop crown!
@@ -1726,12 +1852,12 @@ function buildBlackcatCraft(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   // Crimson artisan forehead tie peeking at crown
   hline(c, headCx - 8, headCx + 8, headTop + 1, '#dc2626');
   // Dainty cat nose, `:3` smile & crisp pale whiskers!
-  const snoutY = headTop + 14;
-  rect(c, headCx + 4, snoutY - 1, 3, 2, '#fda4af');
-  px(c, headCx + 5, snoutY + 1, '#e11d48');
-  px(c, headCx + 3, snoutY + 3, '#cbd5e1');
-  px(c, headCx + 5, snoutY + 2, '#cbd5e1');
-  px(c, headCx + 7, snoutY + 3, '#cbd5e1');
+  const snoutY = headTop + 15;
+  rect(c, headCx + 3, snoutY - 1, 3, 2, '#fda4af');
+  px(c, headCx + 4, snoutY + 1, '#e11d48');
+  px(c, headCx + 2, snoutY + 3, '#cbd5e1');
+  px(c, headCx + 4, snoutY + 2, '#cbd5e1');
+  px(c, headCx + 6, snoutY + 3, '#cbd5e1');
   drawPixelLine(c, headCx - 6, snoutY, headCx - 13, snoutY - 1, 1, '#94a3b8');
   drawPixelLine(c, headCx - 6, snoutY + 2, headCx - 13, snoutY + 3, 1, '#94a3b8');
   drawPixelLine(c, headCx + 10, snoutY, headCx + 16, snoutY - 1, 1, '#94a3b8');
@@ -1740,6 +1866,7 @@ function buildBlackcatCraft(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
     iris: '#f59e0b',
     irisHi: '#fef08a',
+    variant: 'feline',
     blush: '#fb7185',
   });
 
@@ -1801,16 +1928,16 @@ function buildCraneFlutist(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   rect(c, cx - 2, 41 + bobY, 5, 7, white.base);
   rect(c, cx - 2, 42 + bobY, 2, 6, jet.base);
 
-  // 6. Sleek snow-white crane head + iconic RED CROWN + long slender beak (ZERO MAMMAL EARS!)
+  // 6. Sleek snow-white rounded crane head + iconic RED CROWN + long slender beak (ZERO MAMMAL EARS!)
   const headTop = 21 + bobY;
-  const headBot = 42 + bobY;
+  const headBot = 43 + bobY;
   const headCx = cx + 1;
   fillSculptedShape(
     c,
     headCx,
     headTop,
     headBot,
-    (t) => 11.4 * (0.55 + Math.sin(t * Math.PI) * 0.45),
+    makeChibiHeadProfile(12.6, { crownRatio: 0.34, cheekBoost: 0.12, cheekCenter: 0.6, chinRatio: 0.4 }),
     white,
     { highlightRows: 2, shadowRows: 2 }
   );
@@ -1818,21 +1945,22 @@ function buildCraneFlutist(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   fillEllipse(c, headCx, headTop + 1, 6, 3, '#dc2626');
   hline(c, headCx - 4, headCx + 3, headTop, '#f87171');
   // Sleek jet-black cheek-to-neck crane plumage band!
-  rect(c, headCx - 11, headTop + 10, 5, 8, jet.base);
-  rect(c, headCx - 9, headTop + 15, 6, 5, jet.base);
-
-  // Long slender sculpted olive-gold crane beak!
-  const beakY = headTop + 12;
-  rect(c, headCx + 8, beakY, 14, 2, '#eab308');
-  hline(c, headCx + 9, headCx + 20, beakY, '#fef08a');
-  rect(c, headCx + 8, beakY + 2, 12, 2, '#a16207');
-  px(c, headCx + 22, beakY + 1, '#ca8a04');
+  rect(c, headCx - 12, headTop + 10, 5, 8, jet.base);
+  rect(c, headCx - 10, headTop + 15, 6, 5, jet.base);
 
   drawExpressiveEyes(c, headCx, headTop + 8, blink, {
-    iris: '#0f766e',
-    irisHi: '#5eead4',
+    iris: '#0d9488',
+    irisHi: '#99f6e4',
+    variant: 'doe',
     blush: '#fda4af',
   });
+
+  // Long slender sculpted olive-gold crane beak (drawn cleanly in front!)
+  const beakY = headTop + 13;
+  rect(c, headCx + 9, beakY, 14, 2, '#eab308');
+  hline(c, headCx + 10, headCx + 21, beakY, '#fef08a');
+  rect(c, headCx + 9, beakY + 2, 12, 2, '#a16207');
+  px(c, headCx + 23, beakY + 1, '#ca8a04');
 
   return applyPixelOutline(raw);
 }
@@ -1921,6 +2049,8 @@ function buildNinetailsElder(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     iris: '#d97706',
     irisHi: '#fef08a',
     brow: '#cbd5e1',
+    variant: 'doe',
+    blush: '#fda4af',
   });
 
   return applyPixelOutline(raw);
@@ -1996,7 +2126,7 @@ function buildOrcaCaptain(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop,
     headBot,
-    (t) => 13.6 * (0.6 + Math.sin(t * Math.PI) * 0.44),
+    makeChibiHeadProfile(14.2, { crownRatio: 0.38, cheekBoost: 0.15, cheekCenter: 0.58, chinRatio: 0.44 }),
     jet,
     { highlightRows: 2, shadowRows: 2 }
   );
@@ -2009,9 +2139,10 @@ function buildOrcaCaptain(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   hline(c, headCx + 6, headCx + 15, headTop + 17, '#334155'); // Dignified captain grin
 
   drawExpressiveEyes(c, headCx, headTop + 10, blink, {
-    iris: '#38bdf8',
+    iris: '#0ea5e9',
     irisHi: '#e0f2fe',
-    blush: '#64748b',
+    variant: 'sharp',
+    blush: '#fb7185',
   });
 
   // 7. Classic Black-and-Gold Captain's Tricorne Hat!
@@ -2095,6 +2226,8 @@ function buildRedfoxMate(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     iris: '#10b981',
     irisHi: '#a7f3d0',
     brow: fur.sh2,
+    variant: 'sharp',
+    blush: '#fda4af',
   });
 
   return applyPixelOutline(raw);
@@ -2158,14 +2291,14 @@ function buildSnowowlNav(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 
   // 5. Smooth rounded snowy-owl head with charcoal star-barring flecks (ZERO MAMMAL EARS!)
   const headTop = 22 + bobY;
-  const headBot = 45 + bobY;
+  const headBot = 46 + bobY;
   const headCx = cx + 1;
   fillSculptedShape(
     c,
     headCx,
     headTop,
     headBot,
-    (t) => 13.6 * (0.62 + Math.sin(t * Math.PI) * 0.42),
+    makeChibiHeadProfile(14.2, { crownRatio: 0.38, cheekBoost: 0.16, cheekCenter: 0.6, chinRatio: 0.44 }),
     snow,
     { highlightRows: 3, shadowRows: 2 }
   );
@@ -2180,14 +2313,15 @@ function buildSnowowlNav(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
     iris: '#f59e0b',
     irisHi: '#fef08a',
+    variant: 'wise',
     blush: '#fda4af',
   });
 
   // Sculpted dark-slate hooked snowy-owl beak
   const beakY = headTop + 13;
-  rect(c, headCx + 1, beakY, 4, 3, '#334155');
-  rect(c, headCx + 2, beakY + 3, 2, 2, '#0f172a');
-  px(c, headCx + 2, beakY, '#94a3b8');
+  rect(c, headCx, beakY, 4, 3, '#334155');
+  rect(c, headCx + 1, beakY + 3, 2, 2, '#0f172a');
+  px(c, headCx + 1, beakY, '#94a3b8');
 
   return applyPixelOutline(raw);
 }
@@ -2264,23 +2398,25 @@ function buildBearBosun(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop,
     headBot,
-    (t) => 14.4 * (0.58 + Math.sin(t * Math.PI) * 0.44),
+    makeChibiHeadProfile(14.6, { crownRatio: 0.38, cheekBoost: 0.16, cheekCenter: 0.62, chinRatio: 0.46 }),
     fur,
     { highlightRows: 2, shadowRows: 2 }
   );
   // Broad prominent tan oval bear snout + glossy dark-chocolate nose!
-  const snoutY = headTop + 14;
-  fillEllipse(c, headCx + 4, snoutY + 2, 8, 5, snout.base);
-  fillEllipse(c, headCx + 4, snoutY, 6, 3, snout.hi2);
-  fillEllipse(c, headCx + 6, snoutY - 1, 4, 2, '#3b1f14');
-  rect(c, headCx + 5, snoutY - 2, 2, 1, '#92400e');
-  rect(c, headCx + 6, snoutY + 1, 1, 3, '#3b1f14');
-  hline(c, headCx + 3, headCx + 9, snoutY + 4, '#3b1f14');
+  const snoutY = headTop + 16;
+  fillEllipse(c, headCx + 3, snoutY + 1, 8, 5, snout.base);
+  fillEllipse(c, headCx + 3, snoutY - 1, 6, 3, snout.hi2);
+  fillEllipse(c, headCx + 4, snoutY - 1, 4, 2, '#3b1f14');
+  rect(c, headCx + 3, snoutY - 2, 2, 1, '#92400e');
+  rect(c, headCx + 4, snoutY + 1, 1, 3, '#3b1f14');
+  hline(c, headCx + 1, headCx + 7, snoutY + 4, '#3b1f14');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
-    iris: '#78350f',
-    irisHi: '#f59e0b',
+    iris: '#92400e',
+    irisHi: '#fbbf24',
     brow: fur.sh2,
+    variant: 'round',
+    blush: '#fda4af',
   });
 
   // Cozy ribbed navy sailor beanie!
@@ -2357,14 +2493,14 @@ function buildSealSpirit(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 
   // 4. Smooth rounded silvery-pearl seal head (ZERO MAMMAL EARS!) + plump whiskered muzzle!
   const headTop = 22 + bobY;
-  const headBot = 45 + bobY;
+  const headBot = 46 + bobY;
   const headCx = cx + 1;
   fillSculptedShape(
     c,
     headCx,
     headTop,
     headBot,
-    (t) => 13.4 * (0.58 + Math.sin(t * Math.PI) * 0.45),
+    makeChibiHeadProfile(14.0, { crownRatio: 0.34, cheekBoost: 0.17, cheekCenter: 0.64, chinRatio: 0.44 }),
     pearl,
     { highlightRows: 3, shadowRows: 2 }
   );
@@ -2372,24 +2508,25 @@ function buildSealSpirit(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   rect(c, headCx - 1, headTop + 3, 3, 2, '#7dd3fc');
   px(c, headCx, headTop + 2, '#ffffff');
   // Plump adorable twin white seal whisker pads + dark heart nose!
-  const snoutY = headTop + 14;
-  fillEllipse(c, headCx + 2, snoutY + 2, 4, 3, '#ffffff');
-  fillEllipse(c, headCx + 7, snoutY + 2, 4, 3, '#ffffff');
-  rect(c, headCx + 4, snoutY - 1, 3, 2, '#334155');
-  px(c, headCx + 5, snoutY + 1, '#1e293b');
-  px(c, headCx + 3, snoutY + 3, '#64748b');
-  px(c, headCx + 5, snoutY + 2, '#64748b');
-  px(c, headCx + 7, snoutY + 3, '#64748b');
+  const snoutY = headTop + 15;
+  fillEllipse(c, headCx + 1, snoutY + 2, 4, 3, '#ffffff');
+  fillEllipse(c, headCx + 6, snoutY + 2, 4, 3, '#ffffff');
+  rect(c, headCx + 3, snoutY - 1, 3, 2, '#334155');
+  px(c, headCx + 4, snoutY + 1, '#1e293b');
+  px(c, headCx + 2, snoutY + 3, '#64748b');
+  px(c, headCx + 4, snoutY + 2, '#64748b');
+  px(c, headCx + 6, snoutY + 3, '#64748b');
   // Delicate silver seal whiskers!
-  drawPixelLine(c, headCx - 2, snoutY + 1, headCx - 9, snoutY, 1, '#7dd3fc');
-  drawPixelLine(c, headCx - 2, snoutY + 3, headCx - 9, snoutY + 4, 1, '#7dd3fc');
-  drawPixelLine(c, headCx + 10, snoutY + 1, headCx + 16, snoutY, 1, '#7dd3fc');
-  drawPixelLine(c, headCx + 10, snoutY + 3, headCx + 16, snoutY + 4, 1, '#7dd3fc');
+  drawPixelLine(c, headCx - 3, snoutY + 1, headCx - 10, snoutY, 1, '#7dd3fc');
+  drawPixelLine(c, headCx - 3, snoutY + 3, headCx - 10, snoutY + 4, 1, '#7dd3fc');
+  drawPixelLine(c, headCx + 9, snoutY + 1, headCx + 16, snoutY, 1, '#7dd3fc');
+  drawPixelLine(c, headCx + 9, snoutY + 3, headCx + 16, snoutY + 4, 1, '#7dd3fc');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
     iris: '#0284c7',
     irisHi: '#e0f2fe',
-    blush: '#93c5fd',
+    variant: 'doe',
+    blush: '#fda4af',
   });
 
   return applyPixelOutline(raw);
@@ -2464,10 +2601,10 @@ function buildWolfButler(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headTop,
     headBot,
     (t) => {
-      if (t < 0.24) return 13.0 * (0.64 + (t / 0.24) * 0.24);
-      if (t < 0.58) return 13.0 * (0.88 + ((t - 0.24) / 0.34) * 0.14);
+      if (t < 0.24) return 13.4 * (0.46 + Math.sin((t / 0.24) * (Math.PI / 2)) * 0.44);
+      if (t < 0.58) return 13.4 * (0.9 + ((t - 0.24) / 0.34) * 0.12);
       const u = (t - 0.58) / 0.42;
-      return 13.0 * (1.02 - u * 0.54);
+      return 13.4 * (1.02 - u * 0.5);
     },
     fur,
     { highlightRows: 2, shadowRows: 2 }
@@ -2476,7 +2613,7 @@ function buildWolfButler(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   rect(c, headCx - 16, headTop + 11, 5, 5, fur.base);
   rect(c, headCx - 17, headTop + 13, 5, 3, '#ffffff');
   // Broad tapered snowy wolf snout
-  const snoutY = headTop + 13;
+  const snoutY = headTop + 14;
   rect(c, headCx + 6, snoutY, 10, 3, fur.base);
   rect(c, headCx + 5, snoutY + 3, 12, 4, white.base);
   hline(c, headCx + 7, headCx + 15, snoutY + 3, '#ffffff');
@@ -2485,10 +2622,11 @@ function buildWolfButler(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   hline(c, headCx + 8, headCx + 14, snoutY + 6, '#334155');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
-    iris: '#3b82f6',
+    iris: '#2563eb',
     irisHi: '#bfdbfe',
     brow: '#ffffff', // Distinguished silver-white elder brows!
-    blush: '#cbd5e1',
+    variant: 'sharp',
+    blush: '#fda4af',
   });
 
   return applyPixelOutline(raw);
@@ -2549,27 +2687,29 @@ function buildOwlDoctor(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop,
     headBot,
-    (t) => 13.4 * (0.62 + Math.sin(t * Math.PI) * 0.42),
+    makeChibiHeadProfile(14.2, { crownRatio: 0.38, cheekBoost: 0.16, cheekCenter: 0.6, chinRatio: 0.44 }),
     feather,
     { highlightRows: 2, shadowRows: 2 }
   );
-  // Crisp snowy heart-shaped barn-owl facial disc!
-  fillEllipse(c, headCx - 4, headTop + 12, 6, 7, '#ffffff');
-  fillEllipse(c, headCx + 6, headTop + 12, 5, 7, '#ffffff');
-  fillEllipse(c, headCx + 1, headTop + 16, 7, 5, '#ffffff');
+  // Crisp snowy heart-shaped barn-owl facial disc framing the glossy eyes & spectacles!
+  fillEllipse(c, headCx - 4, headTop + 12, 7, 7, '#ffffff');
+  fillEllipse(c, headCx + 6, headTop + 12, 6, 7, '#ffffff');
+  fillEllipse(c, headCx + 1, headTop + 16, 8, 5, '#ffffff');
 
-  // Wise amber eyes + SILVER ROUND DOCTOR SPECTACLES!
+  // Wise calm teal-emerald eyes + SILVER ROUND DOCTOR SPECTACLES!
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
-    iris: '#0f766e',
-    irisHi: '#5eead4',
+    iris: '#0d9488',
+    irisHi: '#99f6e4',
+    variant: 'wise',
     glasses: 'silver',
+    blush: '#fda4af',
   });
 
   // Sculpted warm-amber hooked owl beak
   const beakY = headTop + 13;
-  rect(c, headCx + 1, beakY, 4, 3, '#f59e0b');
-  rect(c, headCx + 2, beakY + 3, 2, 2, '#b45309');
-  px(c, headCx + 2, beakY, '#fef08a');
+  rect(c, headCx, beakY, 4, 3, '#f59e0b');
+  rect(c, headCx + 1, beakY + 3, 2, 2, '#b45309');
+  px(c, headCx + 1, beakY, '#fef08a');
 
   return applyPixelOutline(raw);
 }
@@ -2639,7 +2779,7 @@ function buildCatHeiress(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
 
   // 5. Sleek pointed black cat ears + golden brass hairpin + refined feline face!
   const headTop = 23 + bobY;
-  const headBot = 45 + bobY;
+  const headBot = 46 + bobY;
   const headCx = cx + 1;
   for (let row = 0; row < 12; row++) {
     const w = Math.max(2, Math.round(2 + (row / 11) * 7));
@@ -2656,8 +2796,8 @@ function buildCatHeiress(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headBot,
     (t) => {
       const oval = Math.sin(Math.pow(t, 0.85) * Math.PI);
-      const cheek = Math.exp(-Math.pow((t - 0.6) / 0.22, 2)) * 0.14;
-      return 12.6 * Math.min(1.03, 0.36 + oval * 0.64 + cheek);
+      const cheek = Math.exp(-Math.pow((t - 0.6) / 0.22, 2)) * 0.15;
+      return 13.0 * Math.min(1.04, 0.36 + oval * 0.64 + cheek);
     },
     fur,
     { highlightRows: 2, shadowRows: 2 }
@@ -2667,16 +2807,17 @@ function buildCatHeiress(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   px(c, headCx - 9, headTop + 1, '#fef9c3');
 
   // Dainty rose cat nose + refined whiskers
-  const snoutY = headTop + 14;
-  rect(c, headCx + 4, snoutY - 1, 3, 2, '#fda4af');
-  px(c, headCx + 5, snoutY + 1, '#e11d48');
-  hline(c, headCx + 3, headCx + 7, snoutY + 3, '#94a3b8');
+  const snoutY = headTop + 15;
+  rect(c, headCx + 3, snoutY - 1, 3, 2, '#fda4af');
+  px(c, headCx + 4, snoutY + 1, '#e11d48');
+  hline(c, headCx + 2, headCx + 6, snoutY + 3, '#94a3b8');
   drawPixelLine(c, headCx - 6, snoutY + 1, headCx - 12, snoutY, 1, '#94a3b8');
   drawPixelLine(c, headCx + 10, snoutY + 1, headCx + 15, snoutY, 1, '#94a3b8');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
-    iris: '#f43f5e',
+    iris: '#e11d48',
     irisHi: '#fecdd3',
+    variant: 'feline',
     blush: '#fb7185',
   });
 
@@ -2760,23 +2901,25 @@ function buildBearDealer(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop + 1,
     headBot,
-    (t) => 13.6 * (0.58 + Math.sin(t * Math.PI) * 0.44),
+    makeChibiHeadProfile(14.2, { crownRatio: 0.38, cheekBoost: 0.16, cheekCenter: 0.62, chinRatio: 0.46 }),
     fur,
     { highlightRows: 2, shadowRows: 2 }
   );
   // Broad tan bear snout & glossy chocolate nose
-  const snoutY = headTop + 14;
-  fillEllipse(c, headCx + 4, snoutY + 2, 8, 5, snout.base);
-  fillEllipse(c, headCx + 4, snoutY, 6, 3, '#ffffff');
-  fillEllipse(c, headCx + 6, snoutY - 1, 4, 2, '#3b1f14');
-  px(c, headCx + 5, snoutY - 2, '#92400e');
-  hline(c, headCx + 3, headCx + 10, snoutY + 4, '#3b1f14');
-  px(c, headCx + 10, snoutY + 3, '#3b1f14'); // Sly confident grin!
+  const snoutY = headTop + 16;
+  fillEllipse(c, headCx + 3, snoutY + 1, 8, 5, snout.base);
+  fillEllipse(c, headCx + 3, snoutY - 1, 6, 3, '#ffffff');
+  fillEllipse(c, headCx + 4, snoutY - 1, 4, 2, '#3b1f14');
+  px(c, headCx + 3, snoutY - 2, '#92400e');
+  hline(c, headCx + 1, headCx + 8, snoutY + 4, '#3b1f14');
+  px(c, headCx + 8, snoutY + 3, '#3b1f14'); // Sly confident grin!
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
     iris: '#d97706',
     irisHi: '#fde047',
     brow: fur.sh2,
+    variant: 'round',
+    blush: '#fda4af',
   });
 
   return applyPixelOutline(raw);
@@ -2858,6 +3001,8 @@ function buildSilverfoxPianist(frame: 0 | 1, blink: boolean): HTMLCanvasElement 
     iris: '#2563eb',
     irisHi: '#bfdbfe',
     brow: '#94a3b8',
+    variant: 'doe',
+    blush: '#fda4af',
   });
 
   return applyPixelOutline(raw);
@@ -2945,34 +3090,37 @@ function buildShibaLord(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
     headCx,
     headTop,
     headBot,
-    (t) => 13.8 * (0.58 + Math.sin(t * Math.PI) * 0.45),
+    makeChibiHeadProfile(14.2, { crownRatio: 0.35, cheekBoost: 0.17, cheekCenter: 0.64, chinRatio: 0.44 }),
     fur,
     { highlightRows: 2, shadowRows: 2 }
   );
   // Iconic Shiba cream urajiro lower cheeks & fluffy white eyebrow dots!
   fillEllipse(c, headCx + 2, headTop + 18, 11, 6, cream.base);
-  fillEllipse(c, headCx + 5, headTop + 15, 7, 4, '#ffffff');
-  rect(c, headCx - 5, headTop + 6, 3, 2, '#ffffff'); // Classic Shiba eyebrow dot!
-  rect(c, headCx + 5, headTop + 6, 3, 2, '#ffffff');
+  fillEllipse(c, headCx + 4, headTop + 16, 7, 4, '#ffffff');
+  rect(c, headCx - 5, headTop + 5, 3, 2, '#ffffff'); // Classic Shiba eyebrow dot!
+  rect(c, headCx + 5, headTop + 5, 3, 2, '#ffffff');
   // Glossy black Shiba nose + noble fluffy white elder mustache!
-  const snoutY = headTop + 14;
-  rect(c, headCx + 6, snoutY - 1, 4, 3, '#1c1917');
-  px(c, headCx + 7, snoutY - 1, '#9ca3af');
+  const snoutY = headTop + 15;
+  rect(c, headCx + 4, snoutY - 1, 4, 3, '#1c1917');
+  px(c, headCx + 5, snoutY - 1, '#9ca3af');
   // Distinguished curled white elder mustache!
-  rect(c, headCx + 1, snoutY + 2, 5, 2, '#ffffff');
-  rect(c, headCx + 8, snoutY + 2, 5, 2, '#ffffff');
-  px(c, headCx, snoutY + 1, '#f1f5f9');
-  px(c, headCx + 13, snoutY + 1, '#f1f5f9');
+  rect(c, headCx, snoutY + 2, 5, 2, '#ffffff');
+  rect(c, headCx + 7, snoutY + 2, 5, 2, '#ffffff');
+  px(c, headCx - 1, snoutY + 1, '#f1f5f9');
+  px(c, headCx + 12, snoutY + 1, '#f1f5f9');
 
   drawExpressiveEyes(c, headCx, headTop + 9, blink, {
-    iris: '#78350f',
-    irisHi: '#fbbf24',
+    iris: '#92400e',
+    irisHi: '#fcd34d',
+    variant: 'round',
+    blush: '#fda4af',
   });
-  // Gleaming golden monocle on right eye!
-  hline(c, headCx + 4, headCx + 8, headTop + 8, '#facc15');
-  hline(c, headCx + 4, headCx + 8, headTop + 14, '#facc15');
-  rect(c, headCx + 3, headTop + 9, 1, 5, '#facc15');
-  rect(c, headCx + 9, headTop + 9, 1, 5, '#facc15');
+  // Gleaming golden monocle cleanly framing right eye!
+  hline(c, headCx + 5, headCx + 8, headTop + 7, '#facc15');
+  hline(c, headCx + 5, headCx + 8, headTop + 14, '#facc15');
+  rect(c, headCx + 4, headTop + 8, 1, 6, '#facc15');
+  rect(c, headCx + 9, headTop + 8, 1, 6, '#facc15');
+  px(c, headCx + 5, headTop + 7, '#fef9c3');
   drawPixelLine(c, headCx + 9, headTop + 13, headCx + 11, headTop + 19, 1, '#fde047');
 
   return applyPixelOutline(raw);

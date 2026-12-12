@@ -15,6 +15,11 @@
  */
 
 import type { CharacterConfig } from './character';
+import {
+  beginCinematicCameraTransform,
+  endCinematicCameraTransform,
+  type CinematicCameraState,
+} from './cinematicCamera';
 import { drawWorldCharacter, hash2d, rect, shadeHex } from './pixelRenderer';
 import {
   drawMysteryCastSprite,
@@ -35,6 +40,59 @@ export const LIGHTHOUSE_FLOOR_Y = 278;
 export const STAIRS_DOWN_X = 68;
 export const STAIRS_UP_X = 572;
 export const STAIRS_PORTAL_Y = 204;
+
+export interface LighthouseSpriteHitbox {
+  x: number; // left in logical 640x360 space
+  y: number; // top in logical 640x360 space
+  w: number;
+  h: number;
+}
+
+/** Exact 1:1 logical 640x360 sprite bounding boxes aligned to painted spiral stair archways. */
+export const LIGHTHOUSE_STAIR_HITBOXES: Readonly<
+  Record<'down' | 'up', LighthouseSpriteHitbox>
+> = {
+  down: { x: 28, y: 124, w: 65, h: 140 },
+  up: { x: 547, y: 124, w: 65, h: 140 },
+};
+
+/** Exact 1:1 logical 640x360 sprite bounding boxes aligned to every interactive prop & physical lever. */
+export const LIGHTHOUSE_PROP_HITBOXES: Readonly<
+  Record<string, LighthouseSpriteHitbox>
+> = {
+  // 1F watchroom: brass ship bell + open 1998 logbook & watch desk
+  bell_log_book: { x: 376, y: 147, w: 84, h: 86 },
+  // 2F logroom: oak chart table with rolled charts & open 1998 logbook
+  mist_tide_1998: { x: 144, y: 186, w: 120, h: 42 },
+  // 2F logroom: tall glass-fronted mahogany sea-glass bottle cabinet
+  sea_glass_bottle: { x: 409, y: 140, w: 90, h: 117 },
+  // 3F clockwork: suspended bronze counterweight & counterweight pin housing
+  counterweight_pin: { x: 151, y: 157, w: 86, h: 71 },
+  // 3F clockwork: interactive bronze clutch lever beside counterweight
+  gear_clutch_lever: { x: 243, y: 200, w: 49, h: 57 },
+  // 3F clockwork: harmonic brass tuning fork & carved oak pedestal
+  harmonic_tuning_fork: { x: 437, y: 173, w: 36, h: 83 },
+  // 4F lantern_deck: giant Fresnel crystal prism lens assembly
+  starlight_prism_lens: { x: 280, y: 90, w: 78, h: 167 },
+  // 4F lantern_deck: interactive Fresnel brass shutter pull lever
+  fresnel_shutter_lever: { x: 360, y: 199, w: 38, h: 57 },
+};
+
+export const LIGHTHOUSE_CLICK_PAD = 7;
+
+export function hitTestLighthouseBox(
+  px: number,
+  py: number,
+  box: LighthouseSpriteHitbox,
+  pad = LIGHTHOUSE_CLICK_PAD
+): boolean {
+  return (
+    px >= box.x - pad &&
+    px <= box.x + box.w + pad &&
+    py >= box.y - pad &&
+    py <= box.y + box.h + pad
+  );
+}
 
 const HIRES_W = 1280;
 const HIRES_H = 720;
@@ -68,6 +126,7 @@ export interface LighthouseRenderClue {
   inspected: boolean;
   isFinaleTrigger?: boolean;
   finaleReady?: boolean;
+  isMechanismLever?: boolean;
 }
 
 export interface LighthouseRenderState {
@@ -83,6 +142,8 @@ export interface LighthouseRenderState {
   actors: LighthouseRenderActor[];
   clues: LighthouseRenderClue[];
   showInteractiveMarkers: boolean;
+  /** Default false: when true, draws fitted pixel corner frames & labels on clues/levers */
+  showHints?: boolean;
   hoveredHotspotId: string | null;
   nearbyHotspotId: string | null;
   walkTargetX: number | null;
@@ -95,6 +156,11 @@ export interface LighthouseRenderState {
   allCluesCollected: boolean;
   symphonyProgress: number; // 0..1 during finale crescendo
   stageCue: LighthouseStageCue;
+  cinematicCam?: CinematicCameraState;
+  /** 0..1: 3F bronze clutch lever throw, counterweight hoist, sparks & smuggler ring reveal */
+  gearClutchProgress?: number;
+  /** 0..1: 4F Fresnel shutter lever pull, brass lens shutters open & sweeping beam surge */
+  beaconIgniteProgress?: number;
 }
 
 // ============================================================================
@@ -1598,10 +1664,14 @@ function drawClockworkFloorHiRes(
   state: LighthouseRenderState
 ): void {
   const t = state.time;
-  const fixed = state.counterweightFixed;
+  const clutch = clamp01(
+    state.gearClutchProgress ?? (state.counterweightFixed ? 1 : 0)
+  );
+  const fixed = state.counterweightFixed || clutch >= 0.55;
+  const clutchTransition = Math.sin(clutch * Math.PI); // peaks during active 0->1 engagement
 
   // 1. Industrial Brass Cage Ceiling Lamps & Warm Amber Cones against deep indigo
-  const lampPulse = 0.92 + 0.08 * Math.sin(t * 5.1);
+  const lampPulse = 0.92 + 0.08 * Math.sin(t * 5.1) + clutchTransition * 0.14;
   for (const lx of [400, 880]) {
     drawBevelPanel(ctx, lx - 20, 76, 40, 24, '#475569', OUTLINE, 2);
     pFill(ctx, lx - 12, 96, 24, 12, '#fde68a');
@@ -1617,7 +1687,9 @@ function drawClockworkFloorHiRes(
   // 2. Heavy Hanging Brass Pendulum swinging smoothly behind the clockwork gear train!
   const pendPivotX = 572;
   const pendPivotY = 112;
-  const pendAng = Math.sin(t * (fixed ? 2.1 : 1.35)) * (fixed ? 0.34 : 0.22);
+  const pendSpeed = lerpNum(1.35, 2.25, clutch);
+  const pendAmp = lerpNum(0.22, 0.36, clutch);
+  const pendAng = Math.sin(t * pendSpeed) * pendAmp;
   const pendLen = 310;
   const bobX = Math.round(pendPivotX + Math.sin(pendAng) * pendLen);
   const bobY = Math.round(pendPivotY + Math.cos(pendAng) * pendLen);
@@ -1630,9 +1702,9 @@ function drawClockworkFloorHiRes(
   fillPixelEllipse(ctx, bobX - 6, bobY - 6, 7, 7, '#fef9c3');
 
   // 3. MASSIVE Interlocking Brass & Copper Clockwork Gears rotating in counter-sync!
-  const gearTick = fixed
-    ? t * 0.78
-    : Math.floor(t * 1.6) * 0.34 + Math.sin(t * 10.2) * 0.035;
+  const jammedTick = Math.floor(t * 1.6) * 0.34 + Math.sin(t * 10.2) * 0.035;
+  const smoothTick = t * 0.92 + clutch * 2.4;
+  const gearTick = lerpNum(jammedTick, smoothTick, clamp01(clutch * 1.35));
 
   // Auxiliary lower-left copper escapement gear
   drawHandPixeledGearHiRes(ctx, 326, 336, 42, 10, -gearTick * 1.45, '#b45309', '#fbbf24', 4);
@@ -1643,39 +1715,123 @@ function drawClockworkFloorHiRes(
   // Upper Fresnel-shaft bevel pinion
   drawHandPixeledGearHiRes(ctx, 428, 126, 40, 10, -gearTick * 1.6, '#c89b4b', '#fef08a', 4);
 
+  // Golden sparks flying off interlocking gear teeth as clutch engages & locks!
+  if (clutch > 0.05) {
+    const sparkPower = clutch < 0.96 ? 0.55 + clutchTransition * 0.65 : 0.32;
+    const meshPoints = [
+      { x: 376, y: 306 },
+      { x: 512, y: 302 },
+      { x: 428, y: 174 },
+    ];
+    if (clutchTransition > 0.08) {
+      drawLayeredGlow(ctx, 428, 264, 118 * clutchTransition, 118 * clutchTransition, 251, 191, 36, 0.32 * clutchTransition, 3);
+      const ringR = Math.round(48 + clutch * 136);
+      drawPixelEllipseRing(
+        ctx,
+        428,
+        264,
+        ringR,
+        ringR,
+        3,
+        `rgba(254, 240, 138, ${(0.58 * clutchTransition).toFixed(2)})`
+      );
+    }
+    const sparkCount = clutch < 0.96 ? 24 : 8;
+    for (let sp = 0; sp < sparkCount; sp++) {
+      const mp = meshPoints[sp % meshPoints.length];
+      const life = ((t * (2.6 + (sp % 3) * 0.7) + sp * 0.37) % 1);
+      const ang = -Math.PI * 0.85 + hash2d(sp * 17, 41) * Math.PI * 1.7;
+      const dist = 10 + life * (clutch < 0.96 ? 98 : 42);
+      const sx = Math.round(mp.x + Math.cos(ang) * dist);
+      const sy = Math.round(mp.y + Math.sin(ang) * dist + life * life * 34);
+      const alpha = (1 - life) * sparkPower;
+      if (alpha <= 0.05) continue;
+      ctx.fillStyle =
+        sp % 3 === 0
+          ? `rgba(255, 255, 255, ${alpha.toFixed(2)})`
+          : sp % 2 === 0
+            ? `rgba(254, 240, 138, ${alpha.toFixed(2)})`
+            : `rgba(251, 146, 60, ${alpha.toFixed(2)})`;
+      const sz = sp % 3 === 0 ? 4 : 3;
+      ctx.fillRect(sx, sy, sz, sz);
+      // Crisp 2px trailing ember tail
+      ctx.fillRect(
+        Math.round(sx - Math.cos(ang) * 4),
+        Math.round(sy - Math.sin(ang) * 4),
+        2,
+        2
+      );
+    }
+  }
+
   // 4. Central Vertical Brass Drive Shaft rising up to Floor 4 Fresnel Lens
   drawBevelPanel(ctx, 416, 76, 24, 436, '#a67b34', OUTLINE, 2);
   pFill(ctx, 422, 80, 6, 428, '#fef08a');
   // Animated rotating helical sheen ticks along drive shaft
-  const shaftScroll = Math.floor((t * (fixed ? 48 : 16)) % 36);
+  const shaftScroll = Math.floor((t * lerpNum(16, 56, clutch)) % 36);
   for (let sy = 88 + shaftScroll; sy < 490; sy += 36) {
     pFill(ctx, 420, sy, 16, 3, '#784a18');
     pFill(ctx, 422, sy + 3, 10, 2, '#fef9c3');
   }
 
-  // 5. Counterweight Pulley, Iron Link Chain & Suspended Bronze Counterweight (x = 332)
-  // Upper pulley wheel
-  fillPixelEllipse(ctx, 332, 98, 18, 18, OUTLINE);
-  fillPixelEllipse(ctx, 332, 98, 15, 15, '#92400e');
-  fillPixelEllipse(ctx, 332, 98, 7, 7, '#fde047');
-  const weightY = 344 + Math.round(Math.sin(t * (fixed ? 1.4 : 0.7)) * 22);
-  for (let cy = 110; cy < weightY; cy += 12) {
-    drawBevelPanel(ctx, 327, cy, 10, 9, '#64748b', OUTLINE, 2);
-    pFill(ctx, 330, cy + 2, 3, 4, '#cbd5e1');
+  // 5. Counterweight Pulley, Brass Hoist Chain & Suspended Bronze Counterweight (x = 332)
+  // Upper rotating brass pulley wheel
+  fillPixelEllipse(ctx, 332, 98, 20, 20, OUTLINE);
+  fillPixelEllipse(ctx, 332, 98, 17, 17, '#92400e');
+  drawPixelEllipseRing(ctx, 332, 98, 14, 14, 2, '#f59e0b');
+  const pulleyAng = clutch * 9.5 + t * (fixed ? 1.8 : 0.35);
+  for (let spk = 0; spk < 4; spk++) {
+    const a = pulleyAng + (spk * Math.PI) / 2;
+    drawPixelLine(
+      ctx,
+      332,
+      98,
+      Math.round(332 + Math.cos(a) * 13),
+      Math.round(98 + Math.sin(a) * 13),
+      '#fde047',
+      2
+    );
+  }
+  fillPixelEllipse(ctx, 332, 98, 6, 6, '#fef08a');
+
+  // Counterweight physically hoists UP along its brass chain as gearClutchProgress sweeps 0 -> 1!
+  const hoistLift = Math.round(clutch * 132);
+  const weightSway = Math.round(
+    Math.sin(t * (fixed ? 1.45 : 0.72)) * (fixed ? 12 : 7)
+  );
+  const weightY = 368 - hoistLift + weightSway;
+  for (let cy = 112; cy < weightY; cy += 12) {
+    const isAlt = Math.floor(cy / 12) % 2 === 0;
+    drawBevelPanel(
+      ctx,
+      isAlt ? 327 : 329,
+      cy,
+      isAlt ? 10 : 6,
+      10,
+      clutch > 0.05 ? '#c89b4b' : '#64748b',
+      OUTLINE,
+      2
+    );
+    pFill(ctx, 330, cy + 2, 3, 4, clutch > 0.05 ? '#fef08a' : '#cbd5e1');
   }
   // Heavy banded bronze cylinder weight
   drawBevelPanel(ctx, 304, weightY, 56, 84, '#92400e', OUTLINE, 2);
   pFill(ctx, 310, weightY + 4, 10, 76, '#d97706');
+  pFill(ctx, 314, weightY + 6, 4, 72, '#fde68a');
   drawBevelPanel(ctx, 308, weightY + 12, 48, 10, '#fbbf24', '#451a03', 2);
   drawBevelPanel(ctx, 308, weightY + 54, 48, 10, '#fbbf24', '#451a03', 2);
+  if (clutch > 0.1) {
+    drawLayeredGlow(ctx, 332, weightY + 42, 46, 54, 251, 191, 36, 0.16 * clutch, 3);
+  }
 
   // 6. Bronze Counterweight Pin Housing (Clue #4 at logical x=204 -> 408)
   const pinWobble = fixed ? 0 : Math.round(Math.sin(t * 11.5) * 4);
+  const pinSlide = Math.round(clutch * 10);
   drawBevelPanel(ctx, 384, 394, 88, 44, '#475569', OUTLINE, 2);
   drawRivetStripHiRes(ctx, 392, 400, 4, 22, 0, '#cbd5e1', '#64748b', '#0f172a');
   drawBevelPanel(
     ctx,
-    396 + pinWobble,
+    396 + pinWobble - pinSlide,
     408,
     64,
     20,
@@ -1683,7 +1839,7 @@ function drawClockworkFloorHiRes(
     OUTLINE,
     2
   );
-  pFill(ctx, 404 + pinWobble, 414, 48, 6, fixed ? '#ecfdf5' : '#fef08a');
+  pFill(ctx, 404 + pinWobble - pinSlide, 414, 48, 6, fixed ? '#ecfdf5' : '#fef08a');
   drawLayeredGlow(
     ctx,
     428 + pinWobble,
@@ -1696,6 +1852,131 @@ function drawClockworkFloorHiRes(
     fixed ? 0.24 : 0.28 + 0.1 * Math.sin(t * 6),
     3
   );
+
+  // 6b. Interactive Bronze Clutch Lever (青铜离合闸杆) beside Counterweight & Pin Housing (hi-res x=524, y=468)
+  const leverHubX = 524;
+  const leverHubY = 468;
+  // Horizontal brass linkage rod connecting clutch hub into counterweight pin housing
+  drawPixelLine(
+    ctx,
+    464 - pinSlide,
+    420,
+    leverHubX - 4,
+    leverHubY - 12,
+    OUTLINE,
+    8
+  );
+  drawPixelLine(
+    ctx,
+    464 - pinSlide,
+    420,
+    leverHubX - 4,
+    leverHubY - 12,
+    '#c89b4b',
+    4
+  );
+  drawPixelLine(
+    ctx,
+    464 - pinSlide,
+    419,
+    leverHubX - 4,
+    leverHubY - 13,
+    '#fef08a',
+    1
+  );
+
+  // Cast-iron bolted pedestal & notched bronze quadrant plate
+  drawBevelPanel(ctx, 496, 456, 56, 56, '#2b3646', OUTLINE, 2);
+  drawBevelPanel(ctx, 488, 500, 72, 14, '#1e293b', OUTLINE, 2);
+  drawRivetStripHiRes(ctx, 494, 505, 4, 18, 0, '#94a3b8', '#475569', '#0f172a');
+  // Notched brass quadrant guide arc
+  drawPixelEllipseRing(ctx, leverHubX, leverHubY, 34, 34, 6, '#784a18');
+  drawPixelEllipseRing(ctx, leverHubX, leverHubY, 32, 32, 3, '#e2b95b');
+  pFill(ctx, 488, 468, 72, 44, '#2b3646');
+  drawBevelPanel(ctx, 496, 468, 56, 36, '#334155', OUTLINE, 2);
+  // Indicator jewel on clutch box (amber pulse ready -> glowing emerald locked)
+  const lampHex = fixed ? '#34d399' : Math.sin(t * 5.2) > 0 ? '#fbbf24' : '#d97706';
+  pFill(ctx, 518, 482, 12, 10, OUTLINE);
+  pFill(ctx, 520, 484, 8, 6, lampHex);
+  pFill(ctx, 521, 485, 3, 2, '#ffffff');
+  drawLayeredGlow(
+    ctx,
+    524,
+    487,
+    22,
+    18,
+    fixed ? 52 : 251,
+    fixed ? 211 : 191,
+    fixed ? 153 : 36,
+    fixed ? 0.34 : 0.24,
+    2
+  );
+
+  // Physically pivoting Bronze Clutch Lever Arm: throws DOWNWARD from upright (-0.95 rad) to engaged (+1.02 rad)!
+  const leverAng = lerpNum(-0.95, 1.02, clutch);
+  const leverLen = 68;
+  const gripX = Math.round(leverHubX + Math.sin(leverAng) * leverLen);
+  const gripY = Math.round(leverHubY - Math.cos(leverAng) * leverLen);
+  drawPixelLine(ctx, leverHubX, leverHubY, gripX, gripY, OUTLINE, 11);
+  drawPixelLine(ctx, leverHubX, leverHubY, gripX, gripY, '#b88630', 7);
+  drawPixelLine(ctx, leverHubX - 1, leverHubY - 1, gripX - 1, gripY - 1, '#fef08a', 2);
+  // Heavy crimson-mahogany & brass lever grip pommel
+  fillPixelEllipse(ctx, gripX, gripY, 12, 12, OUTLINE);
+  fillPixelEllipse(ctx, gripX, gripY, 9, 9, '#991b1b');
+  fillPixelEllipse(ctx, gripX - 2, gripY - 2, 5, 5, '#ef4444');
+  pFill(ctx, gripX - 4, gripY - 4, 3, 3, '#fecaca');
+  // Lever axle boss cap
+  fillPixelEllipse(ctx, leverHubX, leverHubY, 11, 11, OUTLINE);
+  fillPixelEllipse(ctx, leverHubX, leverHubY, 8, 8, '#d4a64a');
+  fillPixelEllipse(ctx, leverHubX - 1, leverHubY - 1, 3, 3, '#fef9c3');
+
+  // 6c. Recessed Iron Grating Below & Gleaming Smuggler's Brass Signet Ring (震落印戒!)
+  // Slotted iron floor grating under the gear train (hi-res x=422..516, y=516..546)
+  drawBevelPanel(ctx, 420, 516, 98, 30, '#101824', OUTLINE, 2);
+  for (let gx = 428; gx <= 508; gx += 10) {
+    pFill(ctx, gx, 520, 4, 22, '#283648');
+    pFill(ctx, gx, 520, 1, 22, '#475569');
+  }
+  pFill(ctx, 424, 530, 90, 3, '#1e293b');
+
+  if (clutch > 0.22) {
+    const dropT = clamp01((clutch - 0.22) / 0.56);
+    const bounce = Math.abs(Math.sin(dropT * Math.PI * 2.5)) * (1 - dropT) * 34;
+    const ringX = Math.round(lerpNum(446, 468, dropT));
+    const ringY = Math.round(lerpNum(348, 529, dropT * dropT) - bounce);
+    const glintPulse = 0.55 + 0.45 * Math.sin(t * 7.4);
+
+    // Warm golden halo on grating beneath smuggler's brass ring
+    drawLayeredGlow(
+      ctx,
+      ringX,
+      ringY,
+      26 * (0.7 + 0.3 * glintPulse),
+      16 * (0.7 + 0.3 * glintPulse),
+      253,
+      224,
+      71,
+      0.34 * dropT,
+      3
+    );
+    // Gleaming brass signet ring body + black-tide crimson crest bezel
+    fillPixelEllipse(ctx, ringX, ringY + 2, 11, 6, 'rgba(6, 10, 18, 0.65)');
+    drawPixelEllipseRing(ctx, ringX, ringY, 10, 6, 3, OUTLINE);
+    drawPixelEllipseRing(ctx, ringX, ringY, 9, 5, 2, '#facc15');
+    pFill(ctx, ringX - 6, ringY - 4, 5, 2, '#fef9c3');
+    // Signet crest tablet on top of ring
+    pFill(ctx, ringX - 4, ringY - 7, 8, 5, OUTLINE);
+    pFill(ctx, ringX - 3, ringY - 6, 6, 3, '#b91c1c');
+    pFill(ctx, ringX - 1, ringY - 6, 2, 2, '#fde047');
+
+    // Crisp 4-point white-gold specular glint flashing on the brass ring!
+    if (glintPulse > 0.45) {
+      const spLen = Math.round(4 + glintPulse * 7);
+      pFill(ctx, ringX + 5 - spLen, ringY - 5, spLen * 2 + 1, 2, '#fef9c3');
+      pFill(ctx, ringX + 5, ringY - 5 - spLen, 2, spLen * 2 + 1, '#fef9c3');
+      pFill(ctx, ringX + 4, ringY - 6, 4, 4, '#ffffff');
+    }
+  }
 
   // 7. Animated Pressure Gauge Needles
   for (let idx = 0; idx < 2; idx++) {
@@ -1838,7 +2119,13 @@ function drawLanternDeckFloorHiRes(
 ): void {
   const t = state.time;
   const sym = clamp01(state.symphonyProgress);
-  const brightBoost = state.stageCue === 'starlight_symphony' ? Math.max(sym, 0.85) : sym;
+  const ignite = clamp01(state.beaconIgniteProgress ?? sym);
+  const brightBoost = Math.max(
+    state.stageCue === 'starlight_symphony' ? Math.max(sym, 0.85) : sym,
+    ignite
+  );
+  const shutterOpen = ignite; // 0 = twin brass storm shutters partly closed, 1 = wide open!
+  const igniteSurge = Math.sin(ignite * Math.PI);
 
   // 1. Dynamic Starlight Sky Brightening during Finale Symphony
   if (brightBoost > 0.02) {
@@ -1918,70 +2205,89 @@ function drawLanternDeckFloorHiRes(
   }
   ctx.restore();
 
-  // 6. Drifting Silver Sea Fog Banks (part smoothly during finale)
-  const fogDensity = 1 - brightBoost * 0.68;
+  // 6. Drifting Silver Sea Fog Banks (physically part outward away from the blazing Fresnel beam!)
+  const fogDensity = Math.max(0.14, 1 - brightBoost * 0.8);
+  const mistPart = Math.round(brightBoost * 240);
   for (let f = 0; f < 8; f++) {
-    const fx = ((f * 204 + t * (16 + (f % 3) * 8)) % (HIRES_W + 320)) - 160;
+    const rawFx = ((f * 204 + t * (16 + (f % 3) * 8)) % (HIRES_W + 320)) - 160;
+    const sideDir = f % 2 === 0 ? -1 : 1;
+    const fx = rawFx + sideDir * mistPart;
     const fy = 304 + (f % 3) * 34;
-    drawLayeredGlow(ctx, fx, fy, 156, 30, 186, 230, 253, 0.17 * fogDensity, 3);
+    drawLayeredGlow(ctx, fx, fy, 156, 30, 186, 230, 253, 0.18 * fogDensity, 3);
   }
 
   // 7. Sweeping Volumetric Golden-Cyan Fresnel Starlight Beams (ZERO blur — pure layered polygons!)
-  const beamAngle = Math.sin(t * (0.55 + brightBoost * 0.38)) * 0.26;
-  const beamAlpha = state.allCluesCollected ? 0.24 + brightBoost * 0.28 : 0.15;
+  const beamAngle = Math.sin(t * (0.55 + brightBoost * 0.45)) * (0.24 + ignite * 0.1);
+  const beamAlpha =
+    (state.allCluesCollected ? 0.2 : 0.12) +
+    brightBoost * 0.36 +
+    igniteSurge * 0.14;
+  const beamSpreadScale = 0.72 + shutterOpen * 0.46;
   const lensCx = 640;
   const lensCy = 304;
   ctx.save();
   ctx.translate(lensCx, lensCy);
   for (const side of [-1, 1]) {
     ctx.save();
-    ctx.rotate(side * (0.05 + beamAngle * 0.45));
+    ctx.rotate(side * (0.04 + beamAngle * 0.46));
     // Layer 1: Wide outer cyan starlight atmosphere wing
-    ctx.fillStyle = `rgba(56, 189, 248, ${(beamAlpha * 0.52).toFixed(3)})`;
+    ctx.fillStyle = `rgba(56, 189, 248, ${(beamAlpha * 0.56).toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(0, -32);
-    ctx.lineTo(side * 740, -210);
-    ctx.lineTo(side * 740, 128);
-    ctx.lineTo(0, 32);
+    ctx.moveTo(0, -Math.round(30 * beamSpreadScale));
+    ctx.lineTo(side * 760, -Math.round(216 * beamSpreadScale));
+    ctx.lineTo(side * 760, Math.round(134 * beamSpreadScale));
+    ctx.lineTo(0, Math.round(30 * beamSpreadScale));
     ctx.closePath();
     ctx.fill();
     // Layer 2: Mid warm amber-gold volumetric beam
-    ctx.fillStyle = `rgba(251, 191, 36, ${(beamAlpha * 0.68).toFixed(3)})`;
+    ctx.fillStyle = `rgba(251, 191, 36, ${(beamAlpha * 0.72).toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(0, -18);
-    ctx.lineTo(side * 740, -124);
-    ctx.lineTo(side * 740, 70);
-    ctx.lineTo(0, 18);
+    ctx.moveTo(0, -Math.round(18 * beamSpreadScale));
+    ctx.lineTo(side * 760, -Math.round(126 * beamSpreadScale));
+    ctx.lineTo(side * 760, Math.round(74 * beamSpreadScale));
+    ctx.lineTo(0, Math.round(18 * beamSpreadScale));
     ctx.closePath();
     ctx.fill();
     // Layer 3: Bright golden core ray
-    ctx.fillStyle = `rgba(253, 224, 71, ${(beamAlpha * 0.82).toFixed(3)})`;
+    ctx.fillStyle = `rgba(253, 224, 71, ${(beamAlpha * 0.86).toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(0, -10);
-    ctx.lineTo(side * 740, -64);
-    ctx.lineTo(side * 740, 34);
-    ctx.lineTo(0, 10);
+    ctx.moveTo(0, -Math.round(10 * beamSpreadScale));
+    ctx.lineTo(side * 760, -Math.round(64 * beamSpreadScale));
+    ctx.lineTo(side * 760, Math.round(36 * beamSpreadScale));
+    ctx.lineTo(0, Math.round(10 * beamSpreadScale));
     ctx.closePath();
     ctx.fill();
     // Layer 4: Crisp white-gold inner focal filament
-    ctx.fillStyle = `rgba(254, 249, 195, ${(beamAlpha * 0.78).toFixed(3)})`;
+    ctx.fillStyle = `rgba(254, 249, 195, ${(beamAlpha * 0.85).toFixed(3)})`;
     ctx.beginPath();
     ctx.moveTo(0, -4);
-    ctx.lineTo(side * 740, -22);
-    ctx.lineTo(side * 740, 12);
+    ctx.lineTo(side * 760, -Math.round(24 * beamSpreadScale));
+    ctx.lineTo(side * 760, Math.round(14 * beamSpreadScale));
     ctx.lineTo(0, 4);
     ctx.closePath();
     ctx.fill();
+    // Extra cyan prism focus spear when Fresnel shutters open wide
+    if (shutterOpen > 0.15) {
+      ctx.fillStyle = `rgba(103, 232, 249, ${(0.34 * shutterOpen).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(side * 760, -38);
+      ctx.lineTo(side * 760, 22);
+      ctx.lineTo(0, 6);
+      ctx.closePath();
+      ctx.fill();
+    }
     // Pixel sparkles dancing inside beam rays
-    for (let sp = 0; sp < 7; sp++) {
-      const dist = 90 + ((sp * 86 + t * 55) % 520);
+    const raySparkCount = shutterOpen > 0.25 ? 12 : 7;
+    for (let sp = 0; sp < raySparkCount; sp++) {
+      const dist = 80 + ((sp * 72 + t * (55 + shutterOpen * 45)) % 560);
       const spread = Math.sin(t * 2.8 + sp * 2.3) * (dist * 0.08);
       const a = 0.4 + 0.6 * Math.sin(t * 5 + sp);
       ctx.fillStyle =
         sp % 2 === 0
           ? `rgba(254, 249, 195, ${(a * (0.5 + brightBoost * 0.5)).toFixed(2)})`
           : `rgba(165, 243, 252, ${(a * (0.5 + brightBoost * 0.5)).toFixed(2)})`;
-      ctx.fillRect(Math.round(side * dist), Math.round(spread), 3, 3);
+      ctx.fillRect(Math.round(side * dist), Math.round(spread), sp % 3 === 0 ? 4 : 3, 3);
     }
     ctx.restore();
   }
@@ -2070,6 +2376,79 @@ function drawLanternDeckFloorHiRes(
   drawBevelPanel(ctx, 706 + mirrorShift, 274, 14, 68, '#cfa24e', OUTLINE, 2);
   pFill(ctx, 712 + mirrorShift, 280, 4, 56, '#e0f2fe');
 
+  // 9b. Twin Articulated Brass Lens Shutters (菲涅耳青铜光闸挡板) sliding wide open as beaconIgniteProgress 0 -> 1!
+  // Top & bottom brass shutter slide tracks flanking the lens cage
+  drawBevelPanel(ctx, 520, 220, 240, 8, '#784a18', OUTLINE, 2);
+  pFill(ctx, 524, 222, 232, 2, '#fef08a');
+  drawBevelPanel(ctx, 520, 388, 240, 8, '#784a18', OUTLINE, 2);
+  pFill(ctx, 524, 390, 232, 2, '#fef08a');
+
+  const shutterTravel = Math.round(shutterOpen * 54);
+  const shutterW = Math.round(lerpNum(46, 20, shutterOpen));
+  const leftShutX = 582 - shutterTravel;
+  const rightShutX = 698 - shutterW + shutterTravel;
+
+  for (const sx of [leftShutX, rightShutX]) {
+    drawBevelPanel(ctx, sx, 226, shutterW, 164, '#926424', OUTLINE, 2);
+    // Horizontal brass louver ribs across each storm shutter door
+    for (let ly = 236; ly < 380; ly += 18) {
+      pFill(ctx, sx + 4, ly, Math.max(4, shutterW - 8), 5, '#c89b4b');
+      pFill(ctx, sx + 4, ly, Math.max(4, shutterW - 8), 2, '#fef08a');
+      pFill(ctx, sx + 4, ly + 6, Math.max(4, shutterW - 8), 2, '#451a03');
+    }
+    // Bright brass leading edge trim catching crystal light
+    const edgeX = sx === leftShutX ? sx + shutterW - 4 : sx + 2;
+    pFill(ctx, edgeX, 228, 3, 160, '#fde047');
+  }
+
+  // 9c. Interactive Fresnel Optical-Shutter Pull Lever (菲涅耳光闸拉杆) beside Lens Pedestal (hi-res x=748, y=458)
+  const fLeverX = 748;
+  const fLeverY = 458;
+  // Vertical brass linkage rod rising from shutter lever quadrant up to right shutter track
+  const rodShift = Math.round(shutterOpen * 16);
+  drawPixelLine(ctx, fLeverX - 10, 392, fLeverX - 10, fLeverY - 8 - rodShift, OUTLINE, 8);
+  drawPixelLine(ctx, fLeverX - 10, 392, fLeverX - 10, fLeverY - 8 - rodShift, '#c89b4b', 4);
+  drawPixelLine(ctx, fLeverX - 11, 392, fLeverX - 11, fLeverY - 8 - rodShift, '#fef08a', 1);
+  // Nautical brass throttle housing on pedestal deck
+  drawBevelPanel(ctx, 724, 444, 48, 68, '#1e293b', OUTLINE, 2);
+  drawBevelPanel(ctx, 718, 498, 60, 14, '#664319', OUTLINE, 2);
+  drawPixelEllipseRing(ctx, fLeverX, fLeverY, 26, 26, 5, '#b88d42');
+  drawPixelEllipseRing(ctx, fLeverX, fLeverY, 24, 24, 2, '#fef08a');
+  // Crystal beacon status indicator jewel on lever pedestal
+  const beaconJewelCol =
+    shutterOpen >= 0.5
+      ? '#67e8f9'
+      : Math.sin(t * 4.5) > 0
+        ? '#38bdf8'
+        : '#0284c7';
+  pFill(ctx, 742, 474, 12, 12, OUTLINE);
+  pFill(ctx, 744, 476, 8, 8, beaconJewelCol);
+  pFill(ctx, 745, 477, 3, 3, '#ffffff');
+  drawLayeredGlow(
+    ctx,
+    748,
+    480,
+    24,
+    20,
+    56,
+    189,
+    248,
+    shutterOpen >= 0.5 ? 0.44 : 0.22,
+    2
+  );
+  // Pivoting Brass Fresnel Shutter Lever Arm: pulls UPWARD from lowered (+0.85 rad) to raised (-0.82 rad)!
+  const fAng = lerpNum(0.85, -0.82, shutterOpen);
+  const fGripX = Math.round(fLeverX + Math.sin(fAng) * 58);
+  const fGripY = Math.round(fLeverY - Math.cos(fAng) * 58);
+  drawPixelLine(ctx, fLeverX, fLeverY, fGripX, fGripY, OUTLINE, 10);
+  drawPixelLine(ctx, fLeverX, fLeverY, fGripX, fGripY, '#d4a64a', 6);
+  drawPixelLine(ctx, fLeverX - 1, fLeverY - 1, fGripX - 1, fGripY - 1, '#fef9c3', 2);
+  fillPixelEllipse(ctx, fGripX, fGripY, 10, 10, OUTLINE);
+  fillPixelEllipse(ctx, fGripX, fGripY, 8, 8, '#0284c7');
+  fillPixelEllipse(ctx, fGripX - 2, fGripY - 2, 4, 4, '#bae6fd');
+  fillPixelEllipse(ctx, fLeverX, fLeverY, 9, 9, OUTLINE);
+  fillPixelEllipse(ctx, fLeverX, fLeverY, 6, 6, '#fbbf24');
+
   // Ornate Brass Crown Cap, Ventilator Dome & Spire Finial atop Lens
   drawBevelPanel(ctx, 588, 202, 104, 24, '#b88d42', OUTLINE, 2);
   pFill(ctx, 594, 206, 92, 4, '#fef08a');
@@ -2078,31 +2457,54 @@ function drawLanternDeckFloorHiRes(
   pFill(ctx, 636, 152, 8, 28, '#fef08a');
   fillPixelEllipse(ctx, 640, 150, 7, 7, '#fde047');
 
-  // Radiant Core Layered Glow around Fresnel Prism
+  // Radiant Core Layered Glow around Fresnel Prism (surges dramatically when shutters open!)
+  const glowScale = (prismGlow ? 1.05 : 0.72) + shutterOpen * 0.42 + igniteSurge * 0.25;
   drawLayeredGlow(
     ctx,
     640,
     308,
-    (prismGlow ? 132 : 84) * prismPulse,
-    (prismGlow ? 118 : 76) * prismPulse,
+    132 * glowScale * prismPulse,
+    118 * glowScale * prismPulse,
     253,
     224,
     71,
-    prismGlow ? 0.42 + brightBoost * 0.26 : 0.22,
+    Math.min(0.75, (prismGlow ? 0.36 : 0.18) + brightBoost * 0.34),
     4
   );
   drawLayeredGlow(
     ctx,
     640,
     308,
-    68 * prismPulse,
-    64 * prismPulse,
+    76 * glowScale * prismPulse,
+    72 * glowScale * prismPulse,
     103,
     232,
     249,
-    prismGlow ? 0.34 : 0.16,
+    Math.min(0.65, (prismGlow ? 0.28 : 0.14) + shutterOpen * 0.32),
     3
   );
+  // Crisp radial starlight flare ring erupting as shutters part
+  if (igniteSurge > 0.08) {
+    const burstR = Math.round(44 + shutterOpen * 165);
+    drawPixelEllipseRing(
+      ctx,
+      640,
+      308,
+      burstR,
+      Math.round(burstR * 0.85),
+      3,
+      `rgba(103, 232, 249, ${(0.62 * igniteSurge).toFixed(2)})`
+    );
+    drawPixelEllipseRing(
+      ctx,
+      640,
+      308,
+      Math.round(burstR * 0.68),
+      Math.round(burstR * 0.58),
+      2,
+      `rgba(254, 240, 138, ${(0.58 * igniteSurge).toFixed(2)})`
+    );
+  }
 
   // 10. Left Spiral Stairway Hatch Down to 3F
   drawSpiralStairwayHiRes(ctx, 'left', 'down', t, state.hoveredHotspotId === 'stairs_down');
@@ -2406,35 +2808,53 @@ function drawCluesAndStairBeacons(
   if (!state.showInteractiveMarkers) return;
   const t = state.time;
 
-  // 1. Clue & Prism Lens Hotspots
-  for (const clue of state.clues) {
-    const cx = Math.round(clue.x + clue.w / 2);
-    const active =
-      state.hoveredHotspotId === clue.id || state.nearbyHotspotId === clue.id;
-    const pulse = 0.65 + 0.35 * Math.sin(t * 4.4 + clue.x * 0.04);
-    const bob = Math.round(Math.sin(t * 3.8 + clue.x * 0.03) * 3);
-
-    if (!clue.inspected || clue.isFinaleTrigger) {
-      const isGoldenStar = Boolean(clue.isFinaleTrigger && clue.finaleReady);
-      const borderCol = isGoldenStar
-        ? '#67e8f9'
-        : active
-          ? '#fde047'
-          : '#f59e0b';
+  // 1. Clue, Mechanism Lever & Prism Lens Hint Frames (STRICTLY hidden unless state.showHints === true!)
+  if (state.showHints) {
+    for (const clue of state.clues) {
+      const cx = Math.round(clue.x + clue.w / 2);
+      const active =
+        state.hoveredHotspotId === clue.id || state.nearbyHotspotId === clue.id;
+      const pulse = 0.65 + 0.35 * Math.sin(t * 4.4 + clue.x * 0.04);
       const x1 = Math.round(clue.x);
       const y1 = Math.round(clue.y);
-      const x2 = Math.round(clue.x + clue.w);
-      const y2 = Math.round(clue.y + clue.h);
-      const arm = active ? 8 : 6;
+      const rw = Math.round(clue.w);
+      const rh = Math.round(clue.h);
+      const x2 = x1 + rw;
+      const y2 = y1 + rh;
+      const arm = Math.min(10, Math.max(6, Math.floor(Math.min(rw, rh) * 0.25)));
 
-      ctx.fillStyle = isGoldenStar
-        ? `rgba(103, 232, 249, ${(0.12 + 0.08 * pulse).toFixed(2)})`
-        : active
-          ? 'rgba(253, 224, 71, 0.14)'
-          : 'rgba(251, 191, 36, 0.06)';
-      ctx.fillRect(x1, y1, clue.w, clue.h);
+      const isCyanHighlight = Boolean(
+        (clue.isFinaleTrigger && clue.finaleReady) || clue.isMechanismLever
+      );
+      const isDoneClue = Boolean(
+        clue.inspected && !clue.isFinaleTrigger && !clue.isMechanismLever
+      );
 
-      // 4 crisp corner brackets
+      const borderCol = isDoneClue
+        ? active
+          ? '#6ee7b7'
+          : '#34d399'
+        : isCyanHighlight
+          ? active
+            ? '#a5f3fc'
+            : '#38bdf8'
+          : active
+            ? '#fde047'
+            : '#f59e0b';
+
+      // Subtle translucent tint + stepped pixel corner brackets (ZERO strokeRect!)
+      ctx.fillStyle = isDoneClue
+        ? active
+          ? 'rgba(52, 211, 153, 0.14)'
+          : 'rgba(16, 185, 129, 0.07)'
+        : isCyanHighlight
+          ? `rgba(56, 189, 248, ${(0.1 + 0.07 * pulse).toFixed(2)})`
+          : active
+            ? 'rgba(253, 224, 71, 0.15)'
+            : 'rgba(251, 191, 36, 0.08)';
+      ctx.fillRect(x1, y1, rw, rh);
+
+      // 4 crisp stepped pixel corner brackets fitted 1:1 to sprite bounds
       ctx.fillStyle = borderCol;
       ctx.fillRect(x1, y1, arm, 2);
       ctx.fillRect(x1, y1, 2, arm);
@@ -2444,41 +2864,27 @@ function drawCluesAndStairBeacons(
       ctx.fillRect(x1, y2 - arm, 2, arm);
       ctx.fillRect(x2 - arm, y2 - 2, arm, 2);
       ctx.fillRect(x2 - 2, y2 - arm, 2, arm);
+      // Tiny inner corner step pixels for handcrafted frame crispness
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x1, y1, 2, 2);
+      ctx.fillRect(x2 - 2, y1, 2, 2);
+      ctx.fillRect(x1, y2 - 2, 2, 2);
+      ctx.fillRect(x2 - 2, y2 - 2, 2, 2);
 
-      // Floating diamond beacon
-      const beaconY = Math.max(58, Math.round(clue.y - 8)) + bob;
-      drawLayeredGlow(
-        ctx,
-        cx,
-        beaconY,
-        active || isGoldenStar ? 20 : 13,
-        active || isGoldenStar ? 16 : 10,
-        isGoldenStar ? 103 : 251,
-        isGoldenStar ? 232 : 191,
-        isGoldenStar ? 249 : 36,
-        active || isGoldenStar ? 0.44 : 0.25 * pulse,
-        3
-      );
-      rect(ctx, cx - 1, beaconY - 5, 3, 11, OUTLINE);
-      rect(ctx, cx - 3, beaconY - 3, 7, 7, OUTLINE);
-      rect(ctx, cx - 5, beaconY - 1, 11, 3, OUTLINE);
-      rect(ctx, cx, beaconY - 4, 1, 9, isGoldenStar ? '#38bdf8' : '#f59e0b');
-      rect(ctx, cx - 2, beaconY - 2, 5, 5, isGoldenStar ? '#67e8f9' : '#fbbf24');
-      rect(ctx, cx - 4, beaconY, 9, 1, isGoldenStar ? '#38bdf8' : '#f59e0b');
-      rect(ctx, cx - 1, beaconY - 2, 2, 2, '#ffffff');
-
-      // Label pill cleanly above beacon
-      const labelText = `${clue.emoji} ${clue.label}`;
+      // Clean fitted clue / lever label pill right above bounding box
+      const labelText = isDoneClue
+        ? `✓ ${clue.label}`
+        : `${clue.emoji} ${clue.label}`;
       ctx.save();
       ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
       const textW = Math.ceil(ctx.measureText(labelText).width);
-      const pillW = Math.max(54, Math.min(186, textW + 16));
+      const pillW = Math.max(52, Math.min(186, textW + 14));
       const pillH = 16;
       const pillX = Math.max(
         8,
         Math.min(LIGHTHOUSE_W - pillW - 8, Math.round(cx - pillW / 2))
       );
-      const pillY = Math.max(38, beaconY - 23);
+      const pillY = Math.max(36, y1 - 20);
 
       drawSteppedPill(
         ctx,
@@ -2486,86 +2892,31 @@ function drawCluesAndStairBeacons(
         pillY,
         pillW,
         pillH,
-        isGoldenStar
-          ? 'rgba(8, 34, 52, 0.94)'
-          : active
-            ? 'rgba(34, 24, 50, 0.94)'
-            : 'rgba(15, 23, 42, 0.88)',
+        isDoneClue
+          ? 'rgba(8, 32, 26, 0.92)'
+          : isCyanHighlight
+            ? 'rgba(8, 34, 52, 0.94)'
+            : active
+              ? 'rgba(34, 24, 50, 0.94)'
+              : 'rgba(15, 23, 42, 0.9)',
         borderCol,
-        isGoldenStar
-          ? 'rgba(165, 243, 252, 0.8)'
-          : 'rgba(254, 249, 195, 0.7)'
+        isDoneClue
+          ? 'rgba(167, 243, 208, 0.65)'
+          : isCyanHighlight
+            ? 'rgba(165, 243, 252, 0.8)'
+            : 'rgba(254, 249, 195, 0.7)'
       );
-      ctx.fillStyle = isGoldenStar
-        ? '#ecfeff'
-        : active
-          ? '#fef9c3'
-          : '#fde68a';
+      ctx.fillStyle = isDoneClue
+        ? '#a7f3d0'
+        : isCyanHighlight
+          ? '#ecfeff'
+          : active
+            ? '#fef9c3'
+            : '#fde68a';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
       ctx.restore();
-    } else {
-      // Inspected clue: calm emerald checkmark badge
-      const badgeY = Math.max(54, Math.round(clue.y - 4));
-      drawLayeredGlow(
-        ctx,
-        cx,
-        badgeY,
-        10,
-        10,
-        16,
-        185,
-        129,
-        active ? 0.3 : 0.14,
-        2
-      );
-      const bx = cx - 6;
-      const by = badgeY - 6;
-      drawSteppedPill(
-        ctx,
-        bx,
-        by,
-        13,
-        13,
-        '#065f46',
-        active ? '#6ee7b7' : '#34d399',
-        'rgba(167,243,208,0.55)'
-      );
-      rect(ctx, bx + 3, by + 6, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 4, by + 7, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 6, by + 6, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 7, by + 5, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 8, by + 4, 2, 2, '#a7f3d0');
-
-      if (active) {
-        const labelText = `✓ ${clue.label}`;
-        ctx.save();
-        ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-        const textW = Math.ceil(ctx.measureText(labelText).width);
-        const pillW = Math.max(52, Math.min(168, textW + 14));
-        const pillH = 16;
-        const pillX = Math.max(
-          8,
-          Math.min(LIGHTHOUSE_W - pillW - 8, Math.round(cx - pillW / 2))
-        );
-        const pillY = Math.max(38, by - 20);
-        drawSteppedPill(
-          ctx,
-          pillX,
-          pillY,
-          pillW,
-          pillH,
-          'rgba(8, 32, 26, 0.92)',
-          '#34d399',
-          'rgba(167,243,208,0.55)'
-        );
-        ctx.fillStyle = '#a7f3d0';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
-        ctx.restore();
-      }
     }
   }
 
@@ -2724,6 +3075,13 @@ export function renderLighthouseFloor(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
+  const camApplied = beginCinematicCameraTransform(
+    ctx,
+    state.cinematicCam,
+    LIGHTHOUSE_W,
+    LIGHTHOUSE_H
+  );
+
   // 1. Native 1280×720 Koi-Density architectural backdrop & animated maritime details
   drawFloorSceneHiRes(ctx, state);
 
@@ -2811,6 +3169,14 @@ export function renderLighthouseFloor(
     drawMarineActorEmote(ctx, actor, state.time);
   }
   drawAllNameplatesNonOverlapping(ctx, state);
+
+  endCinematicCameraTransform(
+    ctx,
+    state.cinematicCam,
+    camApplied,
+    LIGHTHOUSE_W,
+    LIGHTHOUSE_H
+  );
 
   ctx.restore();
 }

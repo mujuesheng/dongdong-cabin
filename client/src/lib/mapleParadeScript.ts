@@ -1,12 +1,12 @@
 /**
  * 《赤枫百鬼夜行 · 红灯笼守则录》
- * Pure Story-Driven Furry Autumn Folklore Rule-Mystery Exploration Script & Save Persistence
+ * 5-Act High-IQ Folklore Impostor Mystery & Century-Old Sacrifice Drama
  *
  * Design principles:
- * - Zero SAN meter, zero HP/combat, zero failure or punishing states.
- * - Atmospheric autumn lantern-lit exploration across 5 interconnected folklore scenes.
- * - Spoiler-free lobby premise & cast intros; 6 folklore lantern rules build smoothly toward
- *   the heartwarming Moonlit Hundred-Lantern Parade Finale.
+ * - Zero spoilers in lobby premise & cast intros.
+ * - High-stakes 5-act mystery arc (77+ dramatic beats) across 5 interconnected autumn folklore scenes.
+ * - Integrates 2 tactile interactive mini-games (`maple_bamboo_flute` & `maple_lantern_seal`).
+ * - 100% compatible with `mapleParadeRenderer.ts` and existing save persistence.
  */
 
 import type { StoryActorPose, StoryEmoteId } from './storyTheaterTypes';
@@ -36,6 +36,8 @@ export type MapleStageCue =
 
 export type MapleSfxCue = 'click' | 'paper' | 'chime' | 'door' | 'sparkle' | 'flute' | 'parade';
 
+export type MapleMinigameId = 'maple_bamboo_flute' | 'maple_lantern_seal';
+
 export interface MapleCastDef {
   id: string;
   name: string;
@@ -63,7 +65,7 @@ export interface MapleBeatAction {
 export interface MapleStoryBeat {
   speakerId: string; // 'player' | cast id | 'narrator'
   speakerName: string; // For 'player', UI substitutes character nickname
-  text: string; // Concise 16..50 Chinese chars for crisp floating speech bubbles
+  text: string; // Crisp 18..54 Chinese chars for clean floating speech bubbles
   actions?: MapleBeatAction[];
   stageCue?: MapleStageCue;
   sfxCue?: MapleSfxCue;
@@ -79,10 +81,12 @@ export interface MapleHotspotDef {
   emoji: string;
   label: string;
   shortHint: string;
-  /** Core folklore rule ID (1..6) unlocked upon inspection */
+  /** Core folklore clue/rule ID (1..6) unlocked upon inspection or minigame completion */
   ruleId?: string;
-  /** Character folklore note ID unlocked when speaking to cast member */
+  /** Character folklore dossier ID unlocked when speaking to cast member */
   folkNoteId?: string;
+  /** Optional tactile interactive mini-game launched right after this hotspot's setup beats */
+  minigameId?: MapleMinigameId;
   beats: MapleStoryBeat[];
 }
 
@@ -129,6 +133,14 @@ export interface MapleFolkNoteRecord {
   speciesLabel: string;
   bio: string; // Strictly spoiler-free!
   whisper: string; // Unlocked when speaking to them in their scene
+}
+
+export interface MapleChapterMeta {
+  act: number; // 1..5
+  pillLabel: string;
+  title: string;
+  sceneId: MapleSceneId;
+  summary: string;
 }
 
 export interface MapleParadeSave {
@@ -228,15 +240,57 @@ export function recordMapleParadeClear(): {
 }
 
 // ============================================================================
+// 5-Act Chapter Definitions (Drives Top Chapter Pill & Golden Objective Banner)
+// ============================================================================
+
+export const MAPLE_CHAPTERS: MapleChapterMeta[] = [
+  {
+    act: 1,
+    pillLabel: '第 1/5 幕 · 百盏无影灯',
+    title: '红月鸟居与第一百盏无影灯',
+    sceneId: 'torii_steps',
+    summary: '九十九盏开归途，一百盏封子夜。赤铜风铃无风逆响，查明混入山道的无影异象。',
+  },
+  {
+    act: 2,
+    pillLabel: '第 2/5 幕 · 无影茶盏试探',
+    title: '枫影茶屋的「无影茶盏」交锋',
+    sceneId: 'maple_teahouse',
+    summary: '榻榻米上惊现无影白盏，阿狸与绯樱针锋相对；远处伞坊铜铃骤响，线索直指柿漆。',
+  },
+  {
+    act: 3,
+    pillLabel: '第 3/5 幕 · 青竹笛照影破局',
+    title: '空心伪伞与月下青竹照影笛',
+    sceneId: 'bamboo_fox_shrine',
+    summary: '识破空心红伞藏匿的白焰灵芯，吹响狐镜五音古调震碎假月光，揭晓百年真相！',
+  },
+  {
+    act: 4,
+    pillLabel: '第 4/5 幕 · 朱砂一笔绘归途',
+    title: '红月祭坛重绘狐火归途符',
+    sceneId: 'moonlit_altar',
+    summary: '登顶月见祭坛支援九尾长老九曜，亲执朱砂毛笔一笔绘成归途符，重燃九十九灯。',
+  },
+  {
+    act: 5,
+    pillLabel: '第 5/5 幕 · 百灯破界重逢',
+    title: '百灯破界与跨越百年的回信',
+    sceneId: 'moonlit_altar',
+    summary: '赤金真灯照亮鸟居下尘封百年的小狐灯，读出迟到百秋的回信，迎回赤枫黎明。',
+  },
+];
+
+// ============================================================================
 // Spoiler-Free Lobby Metadata & Folklore Cast Roster
 // ============================================================================
 
 export const MAPLE_LOBBY_META = {
   title: '赤枫百鬼夜行 · 红灯笼守则录',
-  subtitle: '五处秋枫灯景 · 纯剧情民俗怪谈漫步剧场',
+  subtitle: '五幕秋枫民俗悬疑推理剧场 · 无影灯魅与百年赤枫之谜',
   premise:
-    '深秋满月夜，赤枫古镇外的朱红鸟居石阶点亮了绵延百盏红灯笼——山野间的百灯游行如约启幕，却因骤起的秋雾让提灯队伍四散在枫林茶屋、伞坊与竹祠之间。提着一盏暖红纸灯，漫步五处流光溢彩的秋夜古景，收集六条流传百年的「红灯笼守则」，护送走散的秋夜灯队平安登上月见祭坛吧。',
-  tags: ['秋枫民俗规则怪谈', '纯剧情漫步探索', '无惩罚无失败', '首通 +180 🍯'],
+    '百年一遇的赤月满秋夜，九十九盏红灯笼沿赤枫山道次第升起，引渡山野流萤与失散归客。可今夜，赤狐巫女绯樱在朱红鸟居下竟清点出整整一百盏——队伍里悄然混入了「第一百盏无影灯」，而与你并肩同行的五位民俗引路人之中，有人在满月之下根本没有影子……提灯踏入五重秋枫古境，在茶盏、红伞与青竹笛音间辨伪照影，亲手揭开百灯守则背后暗藏的惊天秘密。',
+  tags: ['五幕民俗悬疑推理', '无影伪人心理博弈', '青竹笛 + 朱砂符双交互', '首通 +180 🍯'],
   firstClearReward: 180,
 };
 
@@ -256,9 +310,9 @@ export const MAPLE_RULES: MapleRuleRecord[] = [
     sceneId: 'torii_steps',
     sceneLabel: '一境 · 朱红鸟居石阶',
     emoji: '🎐',
-    title: '守则①：风铃响满三声方可回头',
-    summary: '鸟居横梁上的赤铜枫铃迎风轻响。若闻身后落叶沙沙，须静候三声清铃落定再转身致意。',
-    folkloreNote: '前两声是秋风替山灵拭尘，第三声才是同行伙伴的呼唤；贸然回首易惊散腼腆的枫叶小灵。',
+    title: '守则①：风铃逆响三声，必有无影随行',
+    summary: '无风之夜，鸟居赤铜枫铃竟反方向连响三声——铃绳上残留着冷雾与陈年柿漆炭味。',
+    folkloreNote: '九十九盏开归途，一百盏封子夜。铃音逆转即意味着「无影灯魅」已盗面入队。',
   },
   {
     id: 'amber_tea_rule',
@@ -267,9 +321,9 @@ export const MAPLE_RULES: MapleRuleRecord[] = [
     sceneId: 'maple_teahouse',
     sceneLabel: '二境 · 枫影古茶屋',
     emoji: '🍵',
-    title: '守则②：只饮琥珀焙茶，婉拒无影白盏',
-    summary: '铁壶里翻滚的琥珀焙茶带着烟火暖意；而案边映不出灯影的素白小盏，只需微笑轻辞。',
-    folkloreNote: '琥珀焙茶能祛散山间秋雾寒气；无影白盏原是敬予山岚过客的露水，莫误饮他人茶礼。',
+    title: '守则②：琥珀盏映真影，无影白盏照伪客',
+    summary: '茶屋灯下，热焙茶盏投下分明暗影，身旁的素白瓷盏却在榻榻米上投不出半寸影子。',
+    folkloreNote: '阿狸故意布下「无影白盏」试探来客；方才落座之人袖口沾着湿冷柿漆，绝非寻常山灵。',
   },
   {
     id: 'lantern_count_rule',
@@ -278,9 +332,9 @@ export const MAPLE_RULES: MapleRuleRecord[] = [
     sceneId: 'maple_teahouse',
     sceneLabel: '二境 · 枫影古茶屋',
     emoji: '🏮',
-    title: '守则③：切勿在石阶数尽灯笼总数',
-    summary: '说书案旁的古灯签载明：秋雾映灯成双成百，行路时只看眼前最暖的一盏，莫逐一细数。',
-    folkloreNote: '枫雾折射会让灯火愈数愈多，若执着数清总数，脚步便会在石阶光影里原地打转。',
+    title: '守则③：九十九灯归人路，第一百灯锁秋魂',
+    summary: '说书案旁的百年灯籍记载：一百年前灯会山崩之夜，唯独第一百盏灯从未回到月见祭坛。',
+    folkloreNote: '若任由第一百盏无影灯登上祭坛合拢灯阵，整座赤枫山将被永久锁死在无尽秋夜子时。',
   },
   {
     id: 'red_umbrella_rule',
@@ -289,9 +343,9 @@ export const MAPLE_RULES: MapleRuleRecord[] = [
     sceneId: 'umbrella_workshop',
     sceneLabel: '三境 · 油纸伞画坊',
     emoji: '☂️',
-    title: '守则④：夜行起雾时须撑朱红纸伞同行',
-    summary: '画坊悬满朱红描金油纸伞。薄雾漫过青石板时，共撑一柄朱红纸伞便不会在雾中走散。',
-    folkloreNote: '柿漆红伞在月雾里如一朵流动的赤枫，既为旅人指路，也是夜行队伍彼此辨认的温柔信物。',
+    title: '守则④：空心伪伞藏白焰，真红柿漆破迷雾',
+    summary: '画架上一柄朱红纸伞的中心竹骨被掏空，内壁残留着被盗走的「白焰灵芯」灰烬。',
+    folkloreNote: '这门掏骨收榫的绝技属于百年前失踪的创坊宗师「枫翁」；墨爪赠你真红伞抵御赤雾。',
   },
   {
     id: 'flute_guide_rule',
@@ -300,9 +354,9 @@ export const MAPLE_RULES: MapleRuleRecord[] = [
     sceneId: 'bamboo_fox_shrine',
     sceneLabel: '四境 · 竹林狐面祠',
     emoji: '🪈',
-    title: '守则⑤：听见竹笛长音即随红灯归队',
-    summary: '月下竹林深处常有悠扬横笛穿雾而来；闻长音时稳步跟随身畔暖红灯火，即可重回大队。',
-    folkloreNote: '清越竹笛为山灵引路之音，指引散落各处的提灯小队沿着同一条枫香山径汇合登顶。',
+    title: '守则⑤：狐镜五音破假月，照出百年伞匠魂',
+    summary: '吹奏「宫·商·角·徵·羽」七音古调震碎假月光——五位引路人皆有真影，无影者竟是百年伞匠执念！',
+    folkloreNote: '枫翁在百年山崩中与幼女失散，盗取白焰灵芯锁住子夜，只为不让女儿的魂灯在天亮后消散。',
   },
   {
     id: 'heart_lantern_rule',
@@ -311,9 +365,9 @@ export const MAPLE_RULES: MapleRuleRecord[] = [
     sceneId: 'moonlit_altar',
     sceneLabel: '五境 · 山顶月见祭坛',
     emoji: '🌕',
-    title: '守则⑥：以真心灯火点亮归途主灯',
-    summary: '祭坛青铜灯台迎着金色满月静候点亮；将一路守诺的赤诚暖意注入主灯，百灯夜行便圆满启航。',
-    folkloreNote: '六条守则从未意在恐吓旅人，而是古镇与山野相守百年的秋夜礼约——诚心点灯，满山皆归途。',
+    title: '守则⑥：朱砂一笔绘归途，百灯照亮百年信',
+    summary: '以朱砂毛笔一笔绘成狐火归途符，重燃九十九盏真灯——照出鸟居下女儿尘封百秋的回信。',
+    folkloreNote: '真正的守则从不靠驱逐熄灭执念，而是用满山暖光照亮未完的归途，让等待之人安心迎晓。',
   },
 ];
 
@@ -326,8 +380,8 @@ export const MAPLE_FOLK_NOTES: MapleFolkNoteRecord[] = [
     sceneLabel: '一境 · 朱红鸟居石阶',
     species: 'red_fox_miko',
     speciesLabel: '赤狐',
-    bio: '守候在朱红鸟居石阶的赤狐巫女，蓬松赤红狐尾尖染着雪白，手持铜铃御币迎接秋夜访客。',
-    whisper: '「每逢满月枫红，鸟居风铃总会替远道而来的旅人报信。只要听懂三声清响，就不会迷失在落叶里。」',
+    bio: '镇守朱红鸟居石阶的赤狐巫女，赤红长尾尖染雪白，手持铜铃御币清点每一盏登山红灯。',
+    whisper: '「我亲手数了三遍——今晚整整多出一盏无影灯。别轻信任何人，哪怕他们笑着递给你热茶。」',
   },
   {
     id: 'note_ali',
@@ -337,106 +391,182 @@ export const MAPLE_FOLK_NOTES: MapleFolkNoteRecord[] = [
     sceneLabel: '二境 · 枫影古茶屋',
     species: 'tanuki_teller',
     speciesLabel: '狸猫',
-    bio: '头顶一片红枫叶的狸猫说书人，爱在热气腾腾的铁茶壶边摇着折扇，娓娓道来赤枫古镇的掌故。',
-    whisper: '「茶屋最讲究客随主便：热腾腾的琥珀焙茶管够，古灯数不数得清嘛，笑着放下折扇才最自在！」',
+    bio: '头顶红枫叶、手摇折扇的狸猫说书人，通晓赤枫古镇百年掌故，言辞机锋暗藏玄机。',
+    whisper: '「故事里最难缠的从来不是妖魔，而是不肯翻页的人。茶盏映不出影子的那位，声音像极了叹息。」',
   },
   {
     id: 'note_moying',
     actorId: 'moying',
-    name: '墨影',
-    role: '黑猫灯笼匠',
+    name: '墨爪',
+    role: '黑猫伞匠',
     sceneLabel: '三境 · 油纸伞画坊',
     species: 'black_cat_artisan',
     speciesLabel: '黑猫',
-    bio: '琥珀双眸澄亮的黑猫手艺人，身着炭黑匠人短褂，指尖常沾金粉朱砂，专制油纸伞与红灯笼。',
-    whisper: '「每一柄朱红纸伞的伞骨里都熏过枫香，雨雾再浓，只要举起这抹红光，伙伴一眼就能找到你。」',
+    bio: '琥珀双眸锐利的黑猫手艺人，执掌百年油纸伞画坊，指尖常染金粉与枫香柿漆。',
+    whisper: '「祖师爷留下的最后半截焦竹骨至今还挂在梁上……我绝不容许任何人玷污这门护路的手艺！」',
   },
   {
     id: 'note_qingyu',
     actorId: 'qingyu',
-    name: '清羽',
+    name: '白羽',
     role: '白鹤笛师',
     sceneLabel: '四境 · 竹林狐面祠',
     species: 'white_crane_flutist',
     speciesLabel: '丹顶白鹤',
-    bio: '羽色如雪、额带朱红丹顶的白鹤笛师，身披月青宽袖长衫，常在风吹竹影的狐面祠前吹奏横笛。',
-    whisper: '「我的竹笛从不催促行人，只是替晚归的提灯客留一段长音，让风把大家的脚步轻轻牵到一起。」',
+    bio: '羽色如雪、额带丹顶的白鹤笛师，栖身月下竹林狐面祠，唯凭一管青竹横笛辨真伪、引归途。',
+    whisper: '「眼目可被秋雾所欺，唯五音清响直透人心。若想照破无影伪装，便与我共奏狐镜古调吧。」',
   },
   {
     id: 'note_baili',
     actorId: 'baili',
-    name: '白璃',
+    name: '九曜',
     role: '九尾长老',
     sceneLabel: '五境 · 山顶月见祭坛',
     species: 'nine_tail_elder',
     speciesLabel: '九尾雪狐',
-    bio: '立于满月古坛的九尾雪狐长老，九条素白绯尖长尾如云舒展，温和地守护着赤枫百灯的千年之约。',
-    whisper: '「守则并非冷冰冰的禁令，而是山野与古镇互相体谅的礼节。有你提灯而来，今夜月色分外温柔。」',
+    bio: '坐镇山顶月见祭坛的九尾雪狐长老，九条素白绯尖长尾如星云舒展，独掌百年百灯结界。',
+    whisper: '「百年前那一夜我没能留住山崩，但今夜，我们终于能替那位等了百年的父亲递上迟到的回音。」',
   },
 ];
 
 // ============================================================================
-// Opening Arrival Sequence (Played on Entering Torii Steps)
+// ACT 1 OPENING — 红月鸟居与第一百盏无影灯 (6 Intense Beats)
 // ============================================================================
 
 export const MAPLE_INTRO_BEATS: MapleStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '满月升上赤枫山巅，朱红鸟居石阶次第亮起温暖红灯，秋风卷着红枫轻轻掠过石狐灯台。',
+    text: '百年一遇的赤月升上赤枫山巅，朱红鸟居石阶次第亮起血琥珀般的灯火，枯枫却诡异地逆风倒卷！',
     stageCue: 'maple_flurry',
     sfxCue: 'chime',
   },
   {
     speakerId: 'feiyin',
     speakerName: '绯樱',
-    text: '呀，是提着赤枫古镇红灯笼的旅人！今夜百灯游行刚起雾，伙伴们在沿途走散了不少呢。',
+    text: '站住！提灯的旅人，别再往石阶上迈半步——我刚数完三遍，今夜的红灯笼竟有整整一百盏！',
     actions: [
-      { actorId: 'feiyin', facing: 'left', pose: 'wave', emote: 'sparkle' },
+      { actorId: 'feiyin', moveToX: 374, facing: 'left', pose: 'shock_jump', emote: 'shock', hop: true },
       { actorId: 'player', facing: 'right' },
     ],
-    stageCue: 'chime_rings',
+    stageCue: 'maple_flurry',
+    sfxCue: 'chime',
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '别担心，我也带着红灯笼！只要顺着山道收集齐「红灯笼守则」，就能护送大家去月见祭坛吧？',
-    actions: [{ actorId: 'player', facing: 'right', emote: 'idea', hop: true }],
+    text: '一百盏？传说不是「百鬼夜行」吗，多亮起一盏红灯笼难道不是吉兆？',
+    actions: [{ actorId: 'player', facing: 'right', emote: 'sweat' }],
   },
   {
     speakerId: 'feiyin',
     speakerName: '绯樱',
-    text: '正是如此！沿路五处枫景各藏着古老守则，集齐山下五条后，山顶月见祭坛的石阶便会敞开。',
-    actions: [{ actorId: 'feiyin', pose: 'idle', emote: 'sparkle' }],
-    sfxCue: 'sparkle',
-  },
-];
-
-// ============================================================================
-// Altar Unlock Sequence (Triggered Once All 5 Lower Rules Are Collected!)
-// ============================================================================
-
-export const ALTAR_UNLOCK_BEATS: MapleStoryBeat[] = [
-  {
-    speakerId: 'player',
-    speakerName: '我',
-    text: '风铃三响、琥珀焙茶、莫数灯总数、朱红纸伞、竹笛长音——山下五条红灯笼守则全部集齐了！',
-    actions: [{ actorId: 'player', emote: 'idea', hop: true }],
-    stageCue: 'flute_melody',
-    sfxCue: 'sparkle',
+    text: '大错特错！九十九盏开归途，一百盏封死子夜！一旦百灯合拢，全山都会永堕午夜、再无黎明！',
+    actions: [{ actorId: 'feiyin', facing: 'left', pose: 'idle', emote: 'anger' }],
+    sfxCue: 'paper',
   },
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '竹林深处响起悠远铜铃与清越笛音，薄雾向两侧散开——通往「五境 · 山顶月见祭坛」的石阶大放金光！',
-    stageCue: 'maple_flurry',
-    sfxCue: 'door',
+    text: '话音未落，鸟居横梁上的赤铜枫铃竟在无风之夜骤然逆转，发出一连串渗人清响！',
+    stageCue: 'chime_rings',
+    sfxCue: 'chime',
+  },
+  {
+    speakerId: 'feiyin',
+    speakerName: '绯樱',
+    text: '无风逆响……糟了！「无影灯魅」已盗走某位引路人的面皮混进山道！快查那只风铃，我们逐一揪出伪装者！',
+    actions: [
+      { actorId: 'feiyin', facing: 'left', emote: 'sweat' },
+      { actorId: 'player', facing: 'right', emote: 'idea', hop: true },
+    ],
+    stageCue: 'chime_rings',
+  },
+];
+
+// ============================================================================
+// ACT 3 CLIMAX TWIST — 青竹笛五音破假月 · 百年伞匠枫翁真相 (10 Jaw-Dropping Beats!)
+// Triggered Immediately After Completing Mini-Game ① `maple_bamboo_flute`!
+// ============================================================================
+
+export const ALTAR_UNLOCK_BEATS: MapleStoryBeat[] = [
+  {
+    speakerId: 'narrator',
+    speakerName: '旁白',
+    text: '七音「宫·商·角·徵·羽」穿破赤月浓雾！狐面祠木面齐声共鸣，一道银白月镜轰然照透整片竹林！',
+    actions: [
+      { actorId: 'feiyin', show: true, moveToX: 138, facing: 'right', emote: 'shock', hop: true },
+      { actorId: 'ali', show: true, moveToX: 202, facing: 'right', emote: 'shock' },
+      { actorId: 'moying', show: true, moveToX: 392, facing: 'left', emote: 'shock' },
+      { actorId: 'qingyu', show: true, moveToX: 468, facing: 'left', emote: 'music' },
+      { actorId: 'player', moveToX: 294, facing: 'right', emote: 'idea' },
+    ],
+    stageCue: 'flute_melody',
+    sfxCue: 'flute',
+  },
+  {
+    speakerId: 'feiyin',
+    speakerName: '绯樱',
+    text: '什么？！低头看石板——绯樱、阿狸、墨爪、白羽……我们每一个人在月镜下都有清清楚楚的影子！',
+    actions: [{ actorId: 'feiyin', pose: 'shock_jump', emote: 'shock', hop: true }],
+    stageCue: 'flute_melody',
+  },
+  {
+    speakerId: 'ali',
+    speakerName: '阿狸',
+    text: '折扇都快惊掉了！既然五位引路人全无假冒，那盏紧随我们、无影无踪的「第一百盏灯」究竟是谁？！',
+    actions: [{ actorId: 'ali', emote: 'sweat' }],
   },
   {
     speakerId: 'player',
     speakerName: '我',
-    text: '九尾长老白璃一定在山顶月见祭坛等着我们，沿着竹林右侧石阶登顶，点亮归途主灯吧！',
-    actions: [{ actorId: 'player', emote: 'sparkle' }],
+    text: '别只看地面——抬头看竹林雾心！那柄自己缓缓旋转的空心红伞里，藏着一缕没有影子的白焰！',
+    actions: [{ actorId: 'player', facing: 'right', emote: 'idea', hop: true }],
+    stageCue: 'mist_umbrella',
+    sfxCue: 'chime',
+  },
+  {
+    speakerId: 'narrator',
+    speakerName: '旁白',
+    text: '清越笛音震碎假月幻象！白焰灵芯在空心伞骨中展开，赫然映出一位佝偻却温柔的百岁匠人虚影！',
+    stageCue: 'maple_flurry',
+    sfxCue: 'sparkle',
+  },
+  {
+    speakerId: 'moying',
+    speakerName: '墨爪',
+    text: '这背影……是百年前创坊的油纸伞大宗师「枫翁」！那枚白焰灵芯，竟是他亲手糊了一百年的引路灯！',
+    actions: [{ actorId: 'moying', pose: 'shock_jump', emote: 'heartbreak', hop: true }],
+  },
+  {
+    speakerId: 'qingyu',
+    speakerName: '白羽',
+    text: '百年前的满月灯会突发山崩，枫翁拼死护住整条山道的归人，却唯独弄丢了提着小狐灯的幼女「枫芽」……',
+    actions: [{ actorId: 'qingyu', facing: 'left', emote: 'heartbreak' }],
+    stageCue: 'flute_melody',
+  },
+  {
+    speakerId: 'feiyin',
+    speakerName: '绯樱',
+    text: '原来如此……他盗走第一百盏白焰灵芯并非为了作祟，而是想把赤枫山永冻在秋夜子时，怕天一亮女儿的魂灯就散了！',
+    actions: [{ actorId: 'feiyin', emote: 'heartbreak' }],
+  },
+  {
+    speakerId: 'narrator',
+    speakerName: '旁白',
+    text: '山巅忽传雷鸣般的结界震颤，赤雾翻涌冲向高天！竹林右侧的金色云阶在笛光中轰然贯通「五境 · 山顶月见祭坛」！',
+    stageCue: 'moon_parade',
+    sfxCue: 'door',
+  },
+  {
+    speakerId: 'qingyu',
+    speakerName: '白羽',
+    text: '子夜结界即将崩塌，九尾长老九曜正在山顶苦撑！快携真灯登顶，以朱砂重绘归途符解开枫翁的百年心结！',
+    actions: [
+      { actorId: 'qingyu', pose: 'wave', emote: 'sparkle' },
+      { actorId: 'player', emote: 'sparkle', hop: true },
+    ],
+    sfxCue: 'sparkle',
   },
 ];
 
@@ -445,14 +575,17 @@ export const ALTAR_UNLOCK_BEATS: MapleStoryBeat[] = [
 // ============================================================================
 
 export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
+  // --------------------------------------------------------------------------
+  // SCENE 1 (ACT 1): 红月鸟居与第一百盏无影灯
+  // --------------------------------------------------------------------------
   torii_steps: {
     id: 'torii_steps',
     stageTag: '一境',
     name: '朱红鸟居石阶',
     fullTitle: '一境 · 朱红鸟居石阶',
-    subtitle: '秋夜初更 · 满山赤枫与铜铃鸟居',
+    subtitle: '第 1 幕 · 红月鸟居与第一百盏无影灯',
     ambientHint:
-      '漫天红枫飘过朱红鸟居，石狐灯台暖意融融。先查看鸟居风铃或与赤狐巫女绯樱聊聊吧，向右前往枫影古茶屋。',
+      '赤月当空，百灯异象初现。先查验无风逆响的「鸟居赤铜风铃」或向绯樱追问引路人名单，再向右前往枫影古茶屋。',
     defaultSpawnX: 142,
     cast: [
       {
@@ -464,7 +597,7 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         y: 278,
         facing: 'left',
         pose: 'idle',
-        emote: 'none',
+        emote: 'sweat',
       },
     ],
     hotspots: [
@@ -476,29 +609,42 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         w: 84,
         h: 82,
         emoji: '🎐',
-        label: '鸟居赤铜风铃',
-        shortHint: '仰望朱红鸟居梁下悬垂的赤铜枫叶风铃',
+        label: '逆响赤铜风铃',
+        shortHint: '查验无风逆转的赤铜枫铃与第一百盏灯绳上的奇异痕迹',
         ruleId: 'wind_chime_rule',
         beats: [
           {
             speakerId: 'narrator',
             speakerName: '旁白',
-            text: '叮铃——叮铃——叮铃。赤铜枫叶风铃在晚风中连响三声，落叶旋涡温柔地停在石阶两旁。',
+            text: '叮——叮——叮。赤铜枫铃违反风向倒悬三响，垂落的朱砂铃签渗出森冷寒雾。',
             stageCue: 'chime_rings',
             sfxCue: 'chime',
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '铃签上朱砂写着：「风铃响满三声方可回头」。原来前两声是秋风拂叶，第三声才是招呼！',
+            text: '铃签背面刻着古训：「风铃逆响三声，必有无影随行」。等等——灯绳末端沾着暗红湿泥？',
             actions: [{ actorId: 'player', facing: 'right', emote: 'idea', hop: true }],
             sfxCue: 'paper',
           },
           {
             speakerId: 'feiyin',
             speakerName: '绯樱',
-            text: '真聪明！听完三声再回头微笑，连藏在石狐灯后的小枫灵都会安心给你照路呢。',
-            actions: [{ actorId: 'feiyin', moveToX: 392, facing: 'left', emote: 'sparkle' }],
+            text: '凑近闻闻……这不是山泥，是混着焦竹灰的陈年「枫香柿漆」！刚才有东西借着熟人的样子从鸟居上山了！',
+            actions: [{ actorId: 'feiyin', moveToX: 384, facing: 'left', emote: 'shock' }],
+            stageCue: 'maple_flurry',
+          },
+          {
+            speakerId: 'player',
+            speakerName: '我',
+            text: '九十九盏红灯都好端端挂在石阶两侧，唯独那第一百盏无影灯已经顺着枫道溜进了茶屋方向！',
+            actions: [{ actorId: 'player', facing: 'right', emote: 'idea' }],
+          },
+          {
+            speakerId: 'feiyin',
+            speakerName: '绯樱',
+            text: '我先暗中盯着山道出口，你快去「二境 · 枫影古茶屋」试探狸猫说书人阿狸——记住，留神月下影子！',
+            actions: [{ actorId: 'feiyin', pose: 'wave', emote: 'sparkle' }],
             sfxCue: 'sparkle',
           },
         ],
@@ -511,27 +657,33 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         w: 64,
         h: 74,
         emoji: '🦊',
-        label: '对话 · 绯樱',
-        shortHint: '向赤狐巫女绯樱请教秋夜红灯笼守则的由来',
+        label: '追问 · 绯樱',
+        shortHint: '向赤狐巫女绯樱核实五位引路人身份与百灯禁律',
         folkNoteId: 'note_feiyin',
         beats: [
           {
+            speakerId: 'player',
+            speakerName: '我',
+            text: '绯樱巫女，今夜负责引路的民俗伙伴一共有几位？你怀疑谁被「无影灯魅」顶替了？',
+            actions: [{ actorId: 'player', facing: 'right', emote: 'idea' }],
+          },
+          {
             speakerId: 'feiyin',
             speakerName: '绯樱',
-            text: '每年红枫最盛的满月夜，山野伙伴都会提着红灯笼聚成百灯游行，向古镇道一声秋安。',
-            actions: [{ actorId: 'feiyin', facing: 'left', pose: 'wave', emote: 'sparkle' }],
+            text: '算上我共五人：茶屋的阿狸、伞坊的墨爪、竹林的白羽，以及坐镇山顶祭坛的九尾长老九曜。',
+            actions: [{ actorId: 'feiyin', facing: 'left', emote: 'sweat' }],
+          },
+          {
+            speakerId: 'feiyin',
+            speakerName: '绯樱',
+            text: '赤月之夜唯有活物与正统山灵才会在灯下留影。那东西能仿声仿面，却唯独画不出自己的影子！',
+            actions: [{ actorId: 'feiyin', facing: 'left', emote: 'anger' }],
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '原来「百鬼夜行」并不是可怕的传说，而是一场温柔热闹的秋夜提灯巡游呀！',
-            actions: [{ actorId: 'player', facing: 'right', emote: 'sparkle' }],
-          },
-          {
-            speakerId: 'feiyin',
-            speakerName: '绯樱',
-            text: '嘻嘻，正是如此！前方枫影古茶屋的阿狸掌柜知道两条老守则，快去喝口热茶听他说书吧。',
-            actions: [{ actorId: 'feiyin', pose: 'idle', emote: 'none' }],
+            text: '明白了——看影子、辨气味、查灯籍！我们立刻赶往枫影古茶屋，不让第一百盏灯合拢子夜！',
+            actions: [{ actorId: 'player', hop: true, emote: 'sparkle' }],
             sfxCue: 'click',
           },
         ],
@@ -540,16 +692,31 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
     exits: [{ side: 'right', targetScene: 'maple_teahouse', label: '枫影古茶屋' }],
   },
 
+  // --------------------------------------------------------------------------
+  // SCENE 2 (ACT 2): 枫影茶屋的"无影茶盏"交锋
+  // --------------------------------------------------------------------------
   maple_teahouse: {
     id: 'maple_teahouse',
     stageTag: '二境',
     name: '枫影古茶屋',
     fullTitle: '二境 · 枫影古茶屋',
-    subtitle: '秋夜二更 · 铁壶焙茶与障子枫影',
+    subtitle: '第 2 幕 · 枫影茶屋的「无影茶盏」交锋',
     ambientHint:
-      '暖黄障子门映着摇曳枫影，铁壶茶香扑鼻。茶案与说书灯签似乎各藏一条守则，向左回鸟居，向右去油纸伞画坊。',
+      '暖黄障子门映着晃动枫影，铁壶焙茶正沸。细查「无影茶盏茶案」与「百年灯籍签卷」，听阿狸与绯樱的心理博弈！',
     defaultSpawnX: 108,
     cast: [
+      {
+        id: 'feiyin',
+        name: '绯樱',
+        roleTitle: '赤狐巫女',
+        species: 'red_fox_miko',
+        x: 152,
+        y: 278,
+        facing: 'right',
+        pose: 'idle',
+        emote: 'none',
+        hiddenInitially: true,
+      },
       {
         id: 'ali',
         name: '阿狸',
@@ -571,30 +738,58 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         w: 84,
         h: 72,
         emoji: '🍵',
-        label: '铁壶琥珀焙茶案',
-        shortHint: '查看冒着白汽的铸铁茶壶与一旁无影素白茶盏',
+        label: '无影白盏茶案',
+        shortHint: '查验铸铁茶壶旁的两只瓷盏——其中一只竟然毫无影子！',
         ruleId: 'amber_tea_rule',
         beats: [
           {
+            speakerId: 'ali',
+            speakerName: '阿狸',
+            text: '来客请坐！喝杯热琥珀焙茶，听我讲个奇闻：从前有位伞匠，竟想用一盏灯留住整个永不结束的深秋……',
+            actions: [{ actorId: 'ali', moveToX: 418, facing: 'left', pose: 'wave', emote: 'music' }],
+            stageCue: 'tea_steam',
+          },
+          {
             speakerId: 'player',
             speakerName: '我',
-            text: '铸铁壶里正煮着金红透亮的琥珀焙茶，可旁边那只素白小盏在灯下竟然没有影子！',
-            actions: [{ actorId: 'player', facing: 'right', emote: 'idea' }],
+            text: '等等！阿狸先生，灯火正照在茶案上——琥珀茶盏影子分明，可旁边那只白瓷盏在榻榻米上竟毫无影子！',
+            actions: [{ actorId: 'player', facing: 'right', emote: 'shock', hop: true }],
             stageCue: 'tea_steam',
+            sfxCue: 'chime',
+          },
+          {
+            speakerId: 'feiyin',
+            speakerName: '绯樱',
+            text: '抓个正着！阿狸，好一只无影白盏！快说，刚才从鸟居溜进茶屋的「无影灯魅」，是不是被你放走了？！',
+            actions: [
+              { actorId: 'feiyin', show: true, moveToX: 146, facing: 'right', pose: 'shock_jump', emote: 'anger', hop: true },
+              { actorId: 'ali', facing: 'left', emote: 'sweat' },
+            ],
+            sfxCue: 'door',
+          },
+          {
+            speakerId: 'ali',
+            speakerName: '阿狸',
+            text: '啪！折扇一合，巫女大人别乱咬人——这无影白盏是我故意摆下的「照影局」，专试过路客的真假！',
+            actions: [{ actorId: 'ali', facing: 'left', pose: 'idle', emote: 'idea' }],
             sfxCue: 'paper',
           },
           {
             speakerId: 'ali',
             speakerName: '阿狸',
-            text: '嘿嘿，好眼力！热琥珀焙茶是给旅人驱寒的，那只无影白盏盛的是山露，留给雾灵小客呢！',
-            actions: [{ actorId: 'ali', moveToX: 422, facing: 'left', emote: 'sparkle', hop: true }],
+            text: '半刻前确有熟客讨茶，落座时杯底无影、袖口却滴下浓重柿漆味……我刚要叫破，那人已转身隐进秋雾！',
+            actions: [{ actorId: 'ali', facing: 'left', emote: 'sweat' }],
           },
           {
-            speakerId: 'player',
-            speakerName: '我',
-            text: '记下守则②：「只饮琥珀焙茶，婉拒无影白盏」！既暖了身子，也不失待客礼数。',
-            actions: [{ actorId: 'player', emote: 'sparkle', hop: true }],
-            sfxCue: 'sparkle',
+            speakerId: 'narrator',
+            speakerName: '旁白',
+            text: '骤然间，右侧山道传来一声急促刺耳的铜铃巨响——正是黑猫伞匠「墨爪」油纸伞画坊的警铃！',
+            actions: [
+              { actorId: 'feiyin', facing: 'right', emote: 'shock' },
+              { actorId: 'player', facing: 'right', emote: 'shock', hop: true },
+            ],
+            stageCue: 'chime_rings',
+            sfxCue: 'chime',
           },
         ],
       },
@@ -606,28 +801,34 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         w: 82,
         h: 76,
         emoji: '🏮',
-        label: '说书古灯签卷',
-        shortHint: '翻阅说书案旁记载石阶红灯笼奇事的折卷',
+        label: '百年灯籍签卷',
+        shortHint: '翻阅说书案旁封存百年的赤枫百灯清点旧籍',
         ruleId: 'lantern_count_rule',
         beats: [
           {
             speakerId: 'narrator',
             speakerName: '旁白',
-            text: '展开暖灯映照的旧竹签卷，泛黄宣纸上工整写着：「切勿在石阶数尽灯笼总数」。',
+            text: '摊开泛黄灯籍，朱笔赫然写着：「九十九灯归人路，第一百灯锁秋魂。百年前灯会山崩，缺灯一盏。」',
             stageCue: 'tea_steam',
             sfxCue: 'paper',
           },
           {
+            speakerId: 'player',
+            speakerName: '我',
+            text: '原来百年前那场山崩，队伍唯独少了一盏未归祭坛的灯！今夜多出的第一百盏，难道是百年前的失踪灯？',
+            actions: [{ actorId: 'player', facing: 'right', emote: 'idea', hop: true }],
+          },
+          {
             speakerId: 'ali',
             speakerName: '阿狸',
-            text: '啪的一声惊堂木！秋雾里每一滴露水都能映出一盏红灯，真要挨个数呀，数到天亮也走不出石阶！',
-            actions: [{ actorId: 'ali', facing: 'left', pose: 'wave', emote: 'music' }],
+            text: '嘿，好敏锐的脑子！百年前那盏丢在山崩里的灯，正是由油纸伞画坊的老东家亲手糊制的……',
+            actions: [{ actorId: 'ali', facing: 'left', emote: 'idea' }],
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '原来守则③是提醒大家别迷失在倒影里——只需跟着眼前最亮最暖的灯往前走就好！',
-            actions: [{ actorId: 'player', facing: 'right', emote: 'idea', hop: true }],
+            text: '柿漆气味、伞坊急铃、还有百年前的旧灯籍——所有矛头全都指向右侧的「三境 · 油纸伞画坊」！',
+            actions: [{ actorId: 'player', emote: 'sparkle' }],
             sfxCue: 'sparkle',
           },
         ],
@@ -640,27 +841,33 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         w: 64,
         h: 74,
         emoji: '🦝',
-        label: '对话 · 阿狸',
-        shortHint: '听狸猫说书人阿狸讲赤枫茶屋与油纸伞画坊的趣闻',
+        label: '盘问 · 阿狸',
+        shortHint: '向狸猫说书人阿狸追问刚才那位无影来客的细节',
         folkNoteId: 'note_ali',
         beats: [
           {
-            speakerId: 'ali',
-            speakerName: '阿狸',
-            text: '来来来，喝盏热焙茶歇歇脚！今晚起雾早，不少提灯的小家伙都在我窗影外探头探脑呢。',
-            actions: [{ actorId: 'ali', facing: 'left', pose: 'wave', emote: 'sparkle' }],
-          },
-          {
             speakerId: 'player',
             speakerName: '我',
-            text: '阿狸先生头顶这片枫叶一直在晃呢，前面油纸伞画坊那边雾气浓吗？',
-            actions: [{ actorId: 'player', facing: 'right', emote: 'sparkle' }],
+            text: '阿狸先生，既然你看穿了那位无影来客，为什么刚才不直接拦住他？',
+            actions: [{ actorId: 'player', facing: 'right', emote: 'idea' }],
           },
           {
             speakerId: 'ali',
             speakerName: '阿狸',
-            text: '浓着呢！不过黑猫灯笼匠墨影手艺一绝，去他画坊借一柄朱红油纸伞的诀窍，包管雾里不迷路！',
-            actions: [{ actorId: 'ali', pose: 'idle', emote: 'idea' }],
+            text: '唉……我本想拍案拦人，却听见他对着冷茶轻声哼了半句古镇哄娃儿的摇篮曲，满声都是散不开的悲伤。',
+            actions: [{ actorId: 'ali', facing: 'left', emote: 'heartbreak' }],
+          },
+          {
+            speakerId: 'ali',
+            speakerName: '阿狸',
+            text: '那声音绝不像嗜血妖魔。可无论执念多深，若叫他把第一百盏灯送上山顶，全镇今夜便再也见不到太阳。',
+            actions: [{ actorId: 'ali', facing: 'left', emote: 'sweat' }],
+          },
+          {
+            speakerId: 'ali',
+            speakerName: '阿狸',
+            text: '去油纸伞画坊找墨爪吧！她嘴硬心直，最见不得有人动她的红伞，定能查出那人藏匿灵芯的机关！',
+            actions: [{ actorId: 'ali', pose: 'wave', emote: 'sparkle' }],
             sfxCue: 'click',
           },
         ],
@@ -672,26 +879,41 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
     ],
   },
 
+  // --------------------------------------------------------------------------
+  // SCENE 3 (ACT 3A): 油纸伞工坊的空心伪伞
+  // --------------------------------------------------------------------------
   umbrella_workshop: {
     id: 'umbrella_workshop',
     stageTag: '三境',
     name: '油纸伞画坊',
     fullTitle: '三境 · 油纸伞画坊',
-    subtitle: '秋夜三更 · 悬空朱红纸伞与金墨丹青',
+    subtitle: '第 3 幕（上）· 油纸伞工坊的空心伪伞',
     ambientHint:
-      '满屋悬垂着朱红描金的油纸伞，案上墨香犹存。黑猫灯笼匠墨影正在修描伞面，向右可踏入竹林狐面祠。',
+      '满室悬垂朱红油纸伞，空气弥漫焦竹与柿漆异味。查验画架上那柄透着寒气的「空心伪伞」，与黑猫伞匠墨爪当面质证！',
     defaultSpawnX: 112,
     cast: [
       {
+        id: 'feiyin',
+        name: '绯樱',
+        roleTitle: '赤狐巫女',
+        species: 'red_fox_miko',
+        x: 162,
+        y: 278,
+        facing: 'right',
+        pose: 'idle',
+        emote: 'none',
+        hiddenInitially: true,
+      },
+      {
         id: 'moying',
-        name: '墨影',
-        roleTitle: '黑猫灯笼匠',
+        name: '墨爪',
+        roleTitle: '黑猫伞匠',
         species: 'black_cat_artisan',
         x: 452,
         y: 278,
         facing: 'left',
         pose: 'idle',
-        emote: 'none',
+        emote: 'anger',
       },
     ],
     hotspots: [
@@ -703,29 +925,55 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         w: 90,
         h: 78,
         emoji: '☂️',
-        label: '描金朱红油纸伞',
-        shortHint: '端详画架上刚描完金枫纹样的朱红油纸伞',
+        label: '空心朱红伪伞',
+        shortHint: '拆检画架上伞骨异响的朱红油纸伞，揪出暗藏的灵芯物证！',
         ruleId: 'red_umbrella_rule',
         beats: [
           {
+            speakerId: 'moying',
+            speakerName: '墨爪',
+            text: '哼！全山哪柄夜行红伞不刷枫香柿漆？凭阿狸两句风凉话就闯进我画坊兴师问罪，未免太瞧不起匠人了！',
+            actions: [
+              { actorId: 'moying', moveToX: 404, facing: 'left', emote: 'anger' },
+              { actorId: 'feiyin', show: true, moveToX: 158, facing: 'right', emote: 'sweat' },
+            ],
+            stageCue: 'mist_umbrella',
+          },
+          {
             speakerId: 'player',
             speakerName: '我',
-            text: '好精致的朱红纸伞！伞沿垂着一圈金枫流苏，提灯照上去就像一轮暖融融的小红月。',
-            actions: [{ actorId: 'player', facing: 'right', emote: 'sparkle' }],
+            text: '墨爪师傅先别动怒！你看画架中央这柄红伞——对着烛光一照，它的主伞骨竟然被人从里头整根掏空了！',
+            actions: [{ actorId: 'player', facing: 'right', emote: 'idea', hop: true }],
             stageCue: 'mist_umbrella',
             sfxCue: 'paper',
           },
           {
-            speakerId: 'moying',
-            speakerName: '墨影',
-            text: '这是守则④的要诀：「夜行起雾时须撑朱红纸伞同行」。伞面刷了枫香柿漆，雾再白也遮不住红光。',
-            actions: [{ actorId: 'moying', moveToX: 404, facing: 'left', emote: 'idea' }],
+            speakerId: 'narrator',
+            speakerName: '旁白',
+            text: '指尖轻叩空心竹骨，一撮泛着冷幽幽银光的「白焰灵芯灰」簌簌落下，连周遭烛火都被瞬间压暗！',
+            stageCue: 'chime_rings',
+            sfxCue: 'chime',
           },
           {
-            speakerId: 'player',
-            speakerName: '我',
-            text: '原来撑起朱红纸伞既能挡露水，又能让走散的同伴一眼望见！我把守则④牢牢记进手账啦！',
-            actions: [{ actorId: 'player', hop: true, emote: 'sparkle' }],
+            speakerId: 'moying',
+            speakerName: '墨爪',
+            text: '这……这绝不是我的手法！能把三寸老竹掏成空心暗匣却丝毫不伤伞面，是百年前创坊宗师「枫翁」的独门绝技！',
+            actions: [{ actorId: 'moying', pose: 'shock_jump', emote: 'shock', hop: true }],
+          },
+          {
+            speakerId: 'feiyin',
+            speakerName: '绯樱',
+            text: '难怪鸟居风铃没拦住它！那东西竟借空心伪伞藏匿偷来的「白焰灵芯」，刚刚撞响警铃往竹林逃去了！',
+            actions: [{ actorId: 'feiyin', facing: 'right', emote: 'shock' }],
+          },
+          {
+            speakerId: 'moying',
+            speakerName: '墨爪',
+            text: '拿着这柄我亲手刷过真枫漆的红伞挡住赤雾！速去右侧「竹林狐面祠」找白羽——唯有他的青竹笛能照破伪影！',
+            actions: [
+              { actorId: 'moying', pose: 'wave', emote: 'sparkle' },
+              { actorId: 'player', hop: true, emote: 'sparkle' },
+            ],
             sfxCue: 'sparkle',
           },
         ],
@@ -738,26 +986,32 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         w: 64,
         h: 74,
         emoji: '🐈‍⬛',
-        label: '对话 · 墨影',
-        shortHint: '与黑猫灯笼匠墨影聊聊制伞工艺与竹林传来的笛声',
+        label: '询问 · 墨爪',
+        shortHint: '向黑猫伞匠墨爪打听创坊宗师「枫翁」的百年旧事',
         folkNoteId: 'note_moying',
         beats: [
           {
-            speakerId: 'moying',
-            speakerName: '墨影',
-            text: '别看我总冷着一张黑猫脸，给每盏红灯笼糊纸、画枫纹的时候，心里其实暖得很。',
-            actions: [{ actorId: 'moying', facing: 'left', emote: 'none' }],
-          },
-          {
             speakerId: 'player',
             speakerName: '我',
-            text: '墨影师傅的手艺真厉害！刚刚是不是从右边的竹林里飘来一阵很清澈的笛声？',
-            actions: [{ actorId: 'player', facing: 'right', emote: 'music' }],
+            text: '墨爪师傅，你刚刚提到的创坊宗师「枫翁」，和百年前那场灯会山崩有什么渊源？',
+            actions: [{ actorId: 'player', facing: 'right', emote: 'idea' }],
           },
           {
             speakerId: 'moying',
-            speakerName: '墨影',
-            text: '那是白鹤笛师清羽在竹林狐面祠吹引路曲呢。带上我这柄红伞的祝福，去竹林找他吧！',
+            speakerName: '墨爪',
+            text: '老辈手记里写着，枫翁生平最宠小女儿「枫芽」，每年秋夜都会替她糊一盏只有掌心大的红纸小狐灯。',
+            actions: [{ actorId: 'moying', facing: 'left', emote: 'heartbreak' }],
+          },
+          {
+            speakerId: 'moying',
+            speakerName: '墨爪',
+            text: '百年前山崩那夜，他冲进落石堆救下了十几个旅人，自己却连同最后半截焦竹骨消失在雾里……',
+            actions: [{ actorId: 'moying', facing: 'left', emote: 'sweat' }],
+          },
+          {
+            speakerId: 'moying',
+            speakerName: '墨爪',
+            text: '快去竹林狐面祠吧！真红伞已在你手里，别让那缕白焰灵芯抢先冲上山顶祭坛！',
             actions: [{ actorId: 'moying', pose: 'wave', emote: 'sparkle' }],
             sfxCue: 'click',
           },
@@ -770,22 +1024,61 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
     ],
   },
 
+  // --------------------------------------------------------------------------
+  // SCENE 4 (ACT 3B): 竹林狐面祠 + 小游戏① 青竹笛五音循光吹奏
+  // --------------------------------------------------------------------------
   bamboo_fox_shrine: {
     id: 'bamboo_fox_shrine',
     stageTag: '四境',
     name: '竹林狐面祠',
     fullTitle: '四境 · 竹林狐面祠',
-    subtitle: '秋夜四更 · 月影翠竹与木雕狐面',
+    subtitle: '第 3 幕（下）· 青竹笛照影破伪装',
     ambientHint:
-      '银白月光洒进沙沙作响的翠竹林，木架挂满精致狐面。白鹤笛师清羽正静立吹笛，集齐五条守则即可向右登顶祭坛。',
+      '银白月雾在翠竹间诡异凝滞，木雕狐面齐齐转向山巅。点击「狐镜青竹笛」吹奏五音古调，当众震碎假月光、照出无影真身！',
     defaultSpawnX: 112,
     cast: [
       {
+        id: 'feiyin',
+        name: '绯樱',
+        roleTitle: '赤狐巫女',
+        species: 'red_fox_miko',
+        x: 138,
+        y: 278,
+        facing: 'right',
+        pose: 'idle',
+        emote: 'none',
+        hiddenInitially: true,
+      },
+      {
+        id: 'ali',
+        name: '阿狸',
+        roleTitle: '狸猫说书人',
+        species: 'tanuki_teller',
+        x: 202,
+        y: 278,
+        facing: 'right',
+        pose: 'idle',
+        emote: 'none',
+        hiddenInitially: true,
+      },
+      {
+        id: 'moying',
+        name: '墨爪',
+        roleTitle: '黑猫伞匠',
+        species: 'black_cat_artisan',
+        x: 392,
+        y: 278,
+        facing: 'left',
+        pose: 'idle',
+        emote: 'none',
+        hiddenInitially: true,
+      },
+      {
         id: 'qingyu',
-        name: '清羽',
+        name: '白羽',
         roleTitle: '白鹤笛师',
         species: 'white_crane_flutist',
-        x: 454,
+        x: 468,
         y: 278,
         facing: 'left',
         pose: 'idle',
@@ -801,28 +1094,30 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         w: 88,
         h: 78,
         emoji: '🪈',
-        label: '狐面架与引路竹笛',
-        shortHint: '聆听狐面祠前的清越竹笛长音并细看红穗笛谱',
+        label: '狐镜青竹笛 · 吹奏照影',
+        shortHint: '吹奏「狐镜五音古调」七音旋律，强制无影灯魅现出真影！',
         ruleId: 'flute_guide_rule',
+        minigameId: 'maple_bamboo_flute',
         beats: [
           {
-            speakerId: 'narrator',
-            speakerName: '旁白',
-            text: '一缕清澈悠长的竹笛声穿透竹梢月雾，木架上的笑脸狐面在暖红灯火下轻轻晃动。',
+            speakerId: 'qingyu',
+            speakerName: '白羽',
+            text: '来得正好！那缕盗走的「白焰灵芯」就在这片竹雾之中——寻常灯火已照不穿它的幻月伪装！',
+            actions: [{ actorId: 'qingyu', moveToX: 416, facing: 'left', emote: 'idea' }],
             stageCue: 'flute_melody',
             sfxCue: 'flute',
           },
           {
             speakerId: 'qingyu',
-            speakerName: '清羽',
-            text: '此乃守则⑤：「听见竹笛长音即随红灯归队」。雾中偶有萤火流光，唯竹笛与红灯同往山顶。',
-            actions: [{ actorId: 'qingyu', moveToX: 402, facing: 'left', emote: 'music' }],
+            speakerName: '白羽',
+            text: '唯以这支狐面祠青竹笛，依「宫·商·角·徵·羽」循光吹满七音「狐镜古调」，方能令无影伪装现出真形！',
+            actions: [{ actorId: 'qingyu', pose: 'wave', emote: 'music' }],
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '笛声真的让人心里一下子安静下来！只要跟着这缕长音和暖红灯火，谁都不会掉队！',
-            actions: [{ actorId: 'player', hop: true, emote: 'sparkle' }],
+            text: '把青竹笛交给我！循着金色流萤吹奏七音古调——无论伪装者是谁，今夜就在这片月色下现身吧！',
+            actions: [{ actorId: 'player', facing: 'right', hop: true, emote: 'sparkle' }],
             sfxCue: 'sparkle',
           },
         ],
@@ -830,31 +1125,37 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
       {
         id: 'hs_talk_qingyu',
         kind: 'folk',
-        x: 454,
+        x: 468,
         y: 224,
         w: 64,
         h: 74,
         emoji: '🦢',
-        label: '对话 · 清羽',
-        shortHint: '与丹顶白鹤笛师清羽谈论月夜笛音与山顶祭坛',
+        label: '对话 · 白羽',
+        shortHint: '听丹顶白鹤笛师白羽道破「狐镜五音」与百年竹祠渊源',
         folkNoteId: 'note_qingyu',
         beats: [
           {
             speakerId: 'qingyu',
-            speakerName: '清羽',
-            text: '竹林夜风微凉，能在此处听完一曲《赤枫归灯》，旅人果然有颗沉静温柔的心。',
-            actions: [{ actorId: 'qingyu', facing: 'left', emote: 'sparkle' }],
+            speakerName: '白羽',
+            text: '方才红雾掠过竹梢时，所有木雕狐面皆垂首轻颤——那不是戾气，而是积攒了一百个秋天的哀求。',
+            actions: [{ actorId: 'qingyu', facing: 'left', emote: 'heartbreak' }],
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '清羽前辈的笛声太动听啦！沿着竹林往右走，就能登上山顶月见祭坛见到九尾长老吗？',
+            text: '白羽前辈，你似乎早就听出了雾中人的来历？为何还要借助狐镜古调照破他的真身？',
             actions: [{ actorId: 'player', facing: 'right', emote: 'idea' }],
           },
           {
             speakerId: 'qingyu',
-            speakerName: '清羽',
-            text: '待山下五条红灯笼守则齐备，云阶便会自行亮起。届时我亦会随你吹笛同登月坛。',
+            speakerName: '白羽',
+            text: '若不震碎他编织的假月光，众人只会将他视作灯魅诛杀；唯有现出真影，才能开启云阶登顶解开死结。',
+            actions: [{ actorId: 'qingyu', facing: 'left', emote: 'sparkle' }],
+          },
+          {
+            speakerId: 'qingyu',
+            speakerName: '白羽',
+            text: '请上前执起祠前的青竹笛吧——待七音清响落定，真相与通往山顶祭坛的云阶皆会大白于天下。',
             actions: [{ actorId: 'qingyu', pose: 'wave', emote: 'music' }],
             sfxCue: 'flute',
           },
@@ -872,34 +1173,37 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
     ],
   },
 
+  // --------------------------------------------------------------------------
+  // SCENE 5 (ACT 4 & ACT 5): 红月祭坛重绘归途 + 小游戏② 朱砂毛笔一笔绘归途符
+  // --------------------------------------------------------------------------
   moonlit_altar: {
     id: 'moonlit_altar',
     stageTag: '五境',
     name: '山顶月见祭坛',
     fullTitle: '五境 · 山顶月见祭坛',
-    subtitle: '满月中天 · 金轮古坛与归途主灯',
+    subtitle: '第 4—5 幕 · 朱砂绘归途与百灯破界',
     ambientHint:
-      '硕大的金色满月悬于山巅，九尾长老白璃静候在青铜古灯台旁。与白璃对话或上前点亮「归途主灯」，迎接百灯大游行！',
+      '赤雾翻涌冲击月坛，九尾长老九曜正竭力稳住子夜结界！上前点击「青铜古坛归途主灯」，以朱砂毛笔一笔绘成狐火归途符！',
     lockedUntilLowerRules: true,
     defaultSpawnX: 124,
     cast: [
       {
         id: 'baili',
-        name: '白璃',
+        name: '九曜',
         roleTitle: '九尾长老',
         species: 'nine_tail_elder',
         x: 452,
         y: 278,
         facing: 'left',
         pose: 'idle',
-        emote: 'sparkle',
+        emote: 'sweat',
       },
       {
         id: 'feiyin',
         name: '绯樱',
         roleTitle: '赤狐巫女',
         species: 'red_fox_miko',
-        x: 158,
+        x: 152,
         y: 278,
         facing: 'right',
         pose: 'wave',
@@ -920,10 +1224,10 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
       },
       {
         id: 'moying',
-        name: '墨影',
-        roleTitle: '黑猫灯笼匠',
+        name: '墨爪',
+        roleTitle: '黑猫伞匠',
         species: 'black_cat_artisan',
-        x: 526,
+        x: 508,
         y: 278,
         facing: 'left',
         pose: 'idle',
@@ -932,10 +1236,10 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
       },
       {
         id: 'qingyu',
-        name: '清羽',
+        name: '白羽',
         roleTitle: '白鹤笛师',
         species: 'white_crane_flutist',
-        x: 576,
+        x: 572,
         y: 278,
         facing: 'left',
         pose: 'idle',
@@ -951,32 +1255,32 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         y: 196,
         w: 96,
         h: 82,
-        emoji: '🌕',
-        label: '青铜古坛归途主灯',
-        shortHint: '以手中红灯与一路诚心，点亮山顶祭坛的归途主灯',
+        emoji: '🖌️',
+        label: '归途主灯 · 朱砂绘符',
+        shortHint: '执朱砂毛笔一笔连缀六枚星点，重绘「狐火归途符」点燃九十九真灯！',
         ruleId: 'heart_lantern_rule',
+        minigameId: 'maple_lantern_seal',
         beats: [
           {
-            speakerId: 'player',
-            speakerName: '我',
-            text: '这就是山顶的青铜古灯台！我举起手中的红灯笼，把一路收齐的五条守则心意轻轻递过去……',
-            actions: [{ actorId: 'player', moveToX: 276, facing: 'right', emote: 'sparkle', hop: true }],
-            stageCue: 'moon_parade',
+            speakerId: 'baili',
+            speakerName: '九曜',
+            text: '结界裂纹已逼近主灯！枫翁百年执念化作赤雾，强行驱散只会令他与未了心愿一同湮灭！',
+            actions: [{ actorId: 'baili', moveToX: 416, facing: 'left', emote: 'sweat' }],
+            stageCue: 'maple_flurry',
             sfxCue: 'chime',
           },
           {
-            speakerId: 'narrator',
-            speakerName: '旁白',
-            text: '轰然一声温柔暖响！归途主灯燃起耀眼金红灯火，守则⑥「以真心灯火点亮归途主灯」圆满应验！',
-            stageCue: 'moon_parade',
-            sfxCue: 'sparkle',
+            speakerId: 'baili',
+            speakerName: '九曜',
+            text: '接住这支蘸满狐火朱砂的古笔——在归途主灯灯面上按星点 1→6 一笔绘成「狐火归途符」，以真灯照彻百年旧路！',
+            actions: [{ actorId: 'baili', pose: 'wave', emote: 'sparkle' }],
           },
           {
-            speakerId: 'baili',
-            speakerName: '白璃',
-            text: '善哉，远道而来的提灯旅人。主灯已明，山间走散的红灯队伍全都看见归途之光了！',
-            actions: [{ actorId: 'baili', moveToX: 396, facing: 'left', pose: 'wave', emote: 'sparkle' }],
-            sfxCue: 'parade',
+            speakerId: 'player',
+            speakerName: '我',
+            text: '绝不让这位父亲独自留在冷雾里！我这就落笔绘符，替他把百年前失散的那段路彻底照亮！',
+            actions: [{ actorId: 'player', moveToX: 274, facing: 'right', hop: true, emote: 'sparkle' }],
+            sfxCue: 'sparkle',
           },
         ],
       },
@@ -988,27 +1292,39 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         w: 66,
         h: 76,
         emoji: '🦊',
-        label: '对话 · 白璃',
-        shortHint: '向月见祭坛的九尾长老白璃致意并聆听最终守则',
+        label: '对话 · 九曜',
+        shortHint: '向竭力支撑子夜结界的九尾长老九曜询问破局之法',
         folkNoteId: 'note_baili',
         beats: [
           {
             speakerId: 'baili',
-            speakerName: '白璃',
-            text: '欢迎登上月见祭坛。你一路遵守风铃、焙茶、莫数灯、红伞与竹笛之礼，山野皆感你的善意。',
+            speakerName: '九曜',
+            text: '唔……九尾灵力已快耗尽。赤月倒悬于顶，若子夜结界碎裂，赤枫古镇将被永远困在深秋寒夜。',
+            actions: [{ actorId: 'baili', facing: 'left', emote: 'sweat' }],
+          },
+          {
+            speakerId: 'player',
+            speakerName: '我',
+            text: '九曜长老撑住！我们在竹林照出了真相——第一百盏无影灯，其实是百年前寻女的伞匠枫翁！',
+            actions: [{ actorId: 'player', facing: 'right', emote: 'idea', hop: true }],
+          },
+          {
+            speakerId: 'baili',
+            speakerName: '九曜',
+            text: '原来是你看穿了无影茶盏与空心伪伞……难怪竹林笛音如此澄澈，竟连老夫也险些错怪了那位可怜的父亲。',
+            actions: [{ actorId: 'baili', facing: 'left', emote: 'heartbreak' }],
+          },
+          {
+            speakerId: 'baili',
+            speakerName: '九曜',
+            text: '百年前山崩之夜，我曾见一只小小狐灯平安穿过鸟居。快去中央主灯亲笔绘下「狐火归途符」吧！',
             actions: [{ actorId: 'baili', facing: 'left', emote: 'sparkle' }],
           },
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '白璃长老的九条白尾在月光下好温柔！原来六条红灯笼守则，都是彼此照顾的温暖约定呀。',
-            actions: [{ actorId: 'player', facing: 'right', emote: 'sparkle' }],
-          },
-          {
-            speakerId: 'baili',
-            speakerName: '白璃',
-            text: '正是如此。去点亮中央的青铜归途主灯吧，让今夜的「月见百灯大游行」为赤枫古镇照亮整片秋空！',
-            actions: [{ actorId: 'baili', pose: 'wave', emote: 'sparkle' }],
+            text: '明白了！只要主灯重燃九十九盏真灯，定能把百年前没送到的回信带到枫翁眼前！',
+            actions: [{ actorId: 'player', emote: 'sparkle', hop: true }],
             sfxCue: 'chime',
           },
         ],
@@ -1027,55 +1343,111 @@ export const MAPLE_SCENE_ORDER: MapleSceneId[] = [
 ];
 
 // ============================================================================
-// Heartwarming Moonlit Hundred-Lantern Parade Finale (6/6 Rules Complete!)
+// ACT 5 CLIMAX FINALE — 百灯破界与跨越百年的回信 (13 Tear-Jerking Beats!)
+// Triggered Immediately After Completing Mini-Game ② `maple_lantern_seal`!
 // ============================================================================
 
 export const MOONLIT_PARADE_FINALE_BEATS: MapleStoryBeat[] = [
   {
     speakerId: 'narrator',
     speakerName: '旁白',
-    text: '金色满月倾泻清辉，山道上百盏红灯如星河汇流——绯樱、阿狸、墨影与清羽提灯踏歌齐聚月坛！',
+    text: '朱砂最后一笔稳稳落定！狐火归途符化作赤金龙纹冲霄而起，青铜主灯骤然绽放出宛如破晓朝阳的暖光！',
     actions: [
-      { actorId: 'baili', show: true, moveToX: 392, facing: 'left', emote: 'sparkle' },
-      { actorId: 'feiyin', show: true, moveToX: 152, facing: 'right', emote: 'sparkle', hop: true },
-      { actorId: 'ali', show: true, moveToX: 214, facing: 'right', emote: 'sparkle' },
-      { actorId: 'moying', show: true, moveToX: 506, facing: 'left', emote: 'sparkle' },
-      { actorId: 'qingyu', show: true, moveToX: 568, facing: 'left', emote: 'music' },
-      { actorId: 'player', moveToX: 286, facing: 'right', emote: 'sparkle' },
+      { actorId: 'baili', show: true, moveToX: 404, facing: 'left', emote: 'sparkle' },
+      { actorId: 'player', moveToX: 282, facing: 'right', emote: 'sparkle', hop: true },
     ],
     stageCue: 'moon_parade',
     sfxCue: 'parade',
   },
   {
+    speakerId: 'narrator',
+    speakerName: '旁白',
+    text: '山道九十九盏红灯应声同明！绯樱、阿狸、墨爪与白羽乘着璀璨灯潮齐聚月见祭坛，翻涌的子夜赤雾寸寸消融！',
+    actions: [
+      { actorId: 'feiyin', show: true, moveToX: 148, facing: 'right', emote: 'sparkle', hop: true },
+      { actorId: 'ali', show: true, moveToX: 212, facing: 'right', emote: 'sparkle' },
+      { actorId: 'moying', show: true, moveToX: 498, facing: 'left', emote: 'sparkle' },
+      { actorId: 'qingyu', show: true, moveToX: 566, facing: 'left', emote: 'music' },
+    ],
+    stageCue: 'moon_parade',
+    sfxCue: 'sparkle',
+  },
+  {
+    speakerId: 'baili',
+    speakerName: '九曜',
+    text: '快看！赤金真灯的光柱并未驱散枫翁的百年残影，反而沿着山道一路向下，直照向最底端的朱红鸟居！',
+    actions: [{ actorId: 'baili', pose: 'wave', emote: 'sparkle' }],
+    stageCue: 'moon_parade',
+  },
+  {
     speakerId: 'feiyin',
     speakerName: '绯樱',
-    text: '太好啦！鸟居风铃连响三声之后，走散在枫林里的小灯灵全都乖乖跟着暖光爬上山啦！',
-    actions: [{ actorId: 'feiyin', pose: 'wave', hop: true, emote: 'sparkle' }],
+    text: '啊——鸟居最下级石阶的青苔深处，竟静静悬着一盏饱经百年风雨、却始终未曾熄灭的迷你小狐灯！',
+    actions: [{ actorId: 'feiyin', pose: 'shock_jump', emote: 'shock', hop: true }],
+    sfxCue: 'chime',
+  },
+  {
+    speakerId: 'moying',
+    speakerName: '墨爪',
+    text: '那是枫翁当年亲手糊给幼女「枫芽」的小狐灯！金光照透灯纸——里面竟压着一封尘封百年的稚嫩回信！',
+    actions: [{ actorId: 'moying', facing: 'left', emote: 'heartbreak' }],
+  },
+  {
+    speakerId: 'narrator',
+    speakerName: '旁白',
+    text: '暖光拂过泛黄宣纸，一道跨越百个深秋的清脆童声，伴着满山风铃与竹笛清音轻轻回荡在月坛上空——',
+    stageCue: 'chime_rings',
+    sfxCue: 'chime',
+  },
+  {
+    speakerId: 'narrator',
+    speakerName: '旁白',
+    text: '「爹爹，百年前山崩那夜，白鹤哥哥和赤狐姐姐早早接住了我，我提着您做的小狐灯，早就平安走过归途啦。」',
+    stageCue: 'flute_melody',
+    sfxCue: 'flute',
+  },
+  {
+    speakerId: 'narrator',
+    speakerName: '旁白',
+    text: '「您别再独自守在冷雾里替我留灯啦——快放下第一百盏无影灯，让赤枫山的黎明升起来吧。」',
     stageCue: 'moon_parade',
+    sfxCue: 'chime',
   },
   {
     speakerId: 'ali',
     speakerName: '阿狸',
-    text: '哈哈，我也背了一大壶热腾腾的琥珀焙茶上山！今晚不说怪谈，只赏满月、喝好茶！',
-    actions: [{ actorId: 'ali', pose: 'wave', hop: true, emote: 'sparkle' }],
-  },
-  {
-    speakerId: 'moying',
-    speakerName: '墨影',
-    text: '我新糊的百盏红灯笼与朱红纸伞全派上用场了……哼，算你们今夜没白费我的手艺。',
-    actions: [{ actorId: 'moying', facing: 'left', emote: 'sparkle' }],
+    text: '呼……大伙儿瞧见没？雾心那道百岁伞匠的虚影，朝着小狐灯深深一揖，百年来头一回露出了安详笑颜。',
+    actions: [{ actorId: 'ali', pose: 'wave', emote: 'sparkle' }],
   },
   {
     speakerId: 'qingyu',
-    speakerName: '清羽',
-    text: '竹笛长音既起，红灯百盏齐升。请随这一曲秋夜清音，共赏赤枫山一年一度的百灯长河吧。',
+    speakerName: '白羽',
+    text: '第一百盏白焰灵芯悄然熄灭，化作漫天金红流萤汇入九十九盏归途灯——百年心结已解，子夜之锁彻底破除。',
     actions: [{ actorId: 'qingyu', facing: 'left', pose: 'wave', emote: 'music' }],
+    stageCue: 'flute_melody',
     sfxCue: 'flute',
   },
   {
+    speakerId: 'player',
+    speakerName: '我',
+    text: '原来「第一百盏无影灯」从来不是作祟恶鬼，而是一位父亲在百年寒雾里，迟迟不忍熄灭的爱与牵挂……',
+    actions: [{ actorId: 'player', emote: 'sparkle', hop: true }],
+  },
+  {
+    speakerId: 'feiyin',
+    speakerName: '绯樱',
+    text: '抬头看呀！数百盏天灯正越过赤枫山巅，迎着东方初露的晨霞缓缓升空——赤枫古镇的黎明终于如约而至！',
+    actions: [
+      { actorId: 'feiyin', pose: 'wave', hop: true, emote: 'sparkle' },
+      { actorId: 'moying', emote: 'sparkle' },
+    ],
+    stageCue: 'moon_parade',
+    sfxCue: 'parade',
+  },
+  {
     speakerId: 'baili',
-    speakerName: '白璃',
-    text: '六条守则已成佳话，九尾拂月赠君清安。愿这盏红灯笼的暖光，伴你回到灯火可亲的赤枫古镇！',
+    speakerName: '九曜',
+    text: '百灯破界，百年重逢。愿这封迟到百秋的灯下回信与漫天灯海，护佑你平安归返灯火可亲的赤枫古镇！',
     actions: [
       { actorId: 'baili', pose: 'wave', emote: 'sparkle', hop: true },
       { actorId: 'player', pose: 'wave', emote: 'sparkle', hop: true },
@@ -1095,12 +1467,12 @@ export const MOONLIT_PARADE_FINALE_BEATS: MapleStoryBeat[] = [
 
 export const MAPLE_ENDING_META = {
   emoji: '🌕',
-  badge: '赤枫百灯引路人',
-  title: '月见百灯大游行 · 圆满归途！',
-  subtitle: '六条红灯笼守则齐备 · 百盏天灯映亮满月赤枫山',
+  badge: '百灯破界引路人',
+  title: '百灯破界 · 跨越百年的灯下回信',
+  subtitle: '五幕秋枫奇案圆满终结 · 数百天灯映亮赤枫破晓长空',
   epilogue: [
-    '归途主灯燃起的那一刻，赤枫山谷的秋雾化作漫天金红萤光。数百盏红灯笼自朱红鸟居蜿蜒而上，与夜空中缓缓升起的孔明灯连成一条温暖璀璨的秋夜星河。',
-    '绯樱摇响三声清脆铜铃，阿狸捧出滚烫香醇的琥珀焙茶，墨影为每位旅人撑起描金朱红纸伞，清羽在银白月色下吹起悠扬横笛，九尾长老白璃微笑颔首，为赤枫古镇许下岁岁平安的秋夜祈愿。',
-    '原来流传百年的「赤枫百鬼夜行」，从来不是令人畏惧的传说，而是一场山灵与旅人彼此守诺、以真心灯火相迎的温柔盛典。',
+    '狐火归途符落成的那一刻，九十九盏红灯化作贯通天地的璀璨星河，彻底驱散了笼罩赤枫山百年的子夜赤雾。原本令众人惊疑的「第一百盏无影灯」，竟是百年前山崩中与幼女失散的伞匠宗师枫翁——他用空心红伞藏匿白焰灵芯锁住午夜，只怕天亮之后女儿的魂灯彻底熄灭。',
+    '真灯暖光并未驱逐这位痴守百年的父亲，而是温柔照亮了朱红鸟居最底端那盏百年不灭的小狐灯。女儿枫芽迟到百秋的回信随风铃与笛声响彻山谷：「爹爹，我百年前就平安渡过归途啦，别再守在冷雾里，让黎明升起来吧。」',
+    '枫翁含笑化萤而去，绯樱、阿狸、墨爪、白羽与九尾长老九曜齐聚月坛，目送数百盏天灯飞向东方初晓的霞光。原来「赤枫百鬼夜行」流传百年的真正守则，从来不是恐惧与驱逐，而是以真心灯火照亮每一段未竟的归途。',
   ],
 };

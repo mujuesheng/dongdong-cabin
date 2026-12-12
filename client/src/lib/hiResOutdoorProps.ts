@@ -1,6 +1,13 @@
 import { hash2d, px, rect, shadeHex } from './pixelRenderer';
 import type { TownSeason } from './townSeason';
 import { getEquippedTrainSkin, isRailwayUnlocked } from './anomalyTrainData';
+import {
+  drawCachedFoliageCanopy,
+  drawCachedWinterConifer,
+  drawDistantNotchedTreeCrown,
+  drawGnarledBranch,
+  type FoliageStyle,
+} from './pixelFoliageEngine';
 
 export interface OutdoorHiResPalette {
   s1: string;
@@ -347,36 +354,30 @@ function drawFoliageCluster(
   cLight: string,
   cSpec: string,
   seed: number,
-  outline = '#0d2618'
+  outline = '#21130d',
+  style: FoliageStyle = 'oak',
+  snowDusting = false
 ): void {
-  const icx = Math.round(cx);
-  const icy = Math.round(cy);
-  const irx = Math.round(rx);
-  const iry = Math.round(ry);
-
-  // Outer silhouette outline
-  fillPixelEllipse(ctx, icx, icy + 1, irx + 2, iry + 2, outline);
-  // Deep shaded underbelly
-  fillPixelEllipse(ctx, icx, icy + 1, irx, iry, cDeep);
-  // Shadow core
-  fillPixelEllipse(ctx, icx - 1, icy - 1, Math.round(irx * 0.94), Math.round(iry * 0.88), cShadow);
-  // Mid leaf mass shifted slightly up-left toward sun
-  fillPixelEllipse(ctx, icx - 2, icy - 3, Math.round(irx * 0.84), Math.round(iry * 0.74), cMid);
-  // Sunlit crown mass
-  fillPixelEllipse(ctx, icx - 4, icy - 6, Math.round(irx * 0.62), Math.round(iry * 0.52), cLight);
-
-  // Scalloped individual pixel leaf clumps for Stardew painterly texture
-  const numClumps = Math.max(6, Math.floor((irx * iry) / 95));
-  for (let i = 0; i < numClumps; i++) {
-    const a = hash2d(i + seed, 11) * Math.PI * 2;
-    const dist = Math.sqrt(hash2d(i + seed, 29)) * 0.78;
-    const lx = Math.round(icx + Math.cos(a) * irx * dist);
-    const ly = Math.round(icy + Math.sin(a) * iry * dist);
-    const upBias = (icy - ly) / Math.max(1, iry) + (icx - lx) / Math.max(1, irx) * 0.4;
-    const col = upBias > 0.55 ? cSpec : upBias > 0.12 ? cLight : upBias > -0.35 ? cMid : cDeep;
-    rect(ctx, lx - 2, ly - 1, 5, 3, col);
-    rect(ctx, lx - 1, ly - 2, 3, 5, col);
-  }
+  drawCachedFoliageCanopy(ctx, {
+    cx,
+    cy,
+    rx,
+    ry,
+    style,
+    palette: {
+      deep: cDeep,
+      shadow: cShadow,
+      mid: cMid,
+      light: cLight,
+      spec: cSpec,
+      outline,
+    },
+    seed,
+    showBranches: rx >= 24,
+    skyPeepholes: rx >= 26,
+    edgeLeaves: true,
+    snowDusting,
+  });
 }
 
 function drawTinyFlower(
@@ -590,87 +591,85 @@ function drawSeasonalWoodlandTree(
   ctx.restore();
 
   if (season === 'winter') {
-    // Snow-laden evergreen conifer
-    const trunkH = Math.round(38 * scale);
-    const trunkW = Math.max(6, Math.round(12 * scale));
-    rect(ctx, x - Math.floor(trunkW / 2) - 1, y - trunkH, trunkW + 2, trunkH + 2, '#1e110a');
-    rect(ctx, x - Math.floor(trunkW / 2), y - trunkH, trunkW, trunkH, '#5c361e');
-    const tiers = [
-      { oy: 36, w: 84, h: 28 },
-      { oy: 58, w: 68, h: 26 },
-      { oy: 78, w: 50, h: 24 },
-      { oy: 96, w: 32, h: 22 },
-    ];
-    for (let ti = 0; ti < tiers.length; ti++) {
-      const tw = Math.round(tiers[ti].w * scale);
-      const th = Math.round(tiers[ti].h * scale);
-      const ty = y - Math.round(tiers[ti].oy * scale);
-      const halfBase = Math.round(tw / 2);
-      for (let dy = 0; dy < th; dy++) {
-        const frac = dy / Math.max(1, th - 1);
-        const hs = Math.max(2, Math.round(halfBase * (0.18 + frac * 0.82)));
-        const sy = ty - th + dy;
-        rect(ctx, x + sway - hs - 1, sy, hs * 2 + 2, 1, '#0c1f24');
-        rect(ctx, x + sway - hs, sy, hs * 2, 1, dy > th - 6 ? '#142c33' : '#24484f');
-        if (dy < th * 0.56) {
-          rect(ctx, x + sway - hs + 1, sy, Math.max(2, Math.round(hs * 1.4)), 1, dy < th * 0.34 ? '#ffffff' : '#d8ecfa');
-        }
-      }
-      // Scalloped snow cushions along bough bottom
-      for (let l = -2; l <= 2; l++) {
-        const lx = x + sway + Math.round((l / 2) * (halfBase - 6));
-        fillPixelEllipse(ctx, lx, ty - 1, Math.max(4, Math.round(8 * scale)), Math.max(3, Math.round(4 * scale)), '#dbeafe');
-        fillPixelEllipse(ctx, lx - 1, ty - 2, Math.max(3, Math.round(6 * scale)), Math.max(2, Math.round(3 * scale)), '#ffffff');
-      }
-    }
+    // Cached snow-laden serrated evergreen conifer (ZERO smooth ellipses or flat triangles!)
+    drawCachedWinterConifer(ctx, x, y, scale, seed, sway);
     return;
   }
 
-  // Deciduous woodland tree trunk
+  // Sculpted deciduous woodland tree trunk with forked gnarled upper boughs
   const trunkH = Math.round(52 * scale);
   const trunkW = Math.max(8, Math.round(14 * scale));
-  rect(ctx, x - Math.floor(trunkW / 2) - 2, y - trunkH, trunkW + 4, trunkH + 2, '#1e110a');
-  rect(ctx, x - Math.floor(trunkW / 2), y - trunkH, trunkW, trunkH, '#6b4226');
-  rect(ctx, x - Math.floor(trunkW / 2), y - trunkH, Math.max(2, Math.floor(trunkW * 0.35)), trunkH, '#8f5a38');
+  const trunkTop = y - trunkH;
+  rect(ctx, x - Math.floor(trunkW / 2) - 2, trunkTop, trunkW + 4, trunkH + 2, '#1e110a');
+  rect(ctx, x - Math.floor(trunkW / 2), trunkTop, trunkW, trunkH, '#6b4226');
+  rect(ctx, x - Math.floor(trunkW / 2), trunkTop, Math.max(2, Math.floor(trunkW * 0.35)), trunkH, '#8f5a38');
+  rect(ctx, x + Math.floor(trunkW / 2) - Math.max(2, Math.floor(trunkW * 0.28)), trunkTop, Math.max(2, Math.floor(trunkW * 0.28)), trunkH, '#422514');
+  // Gnarled forked limbs reaching into the leaf canopy
+  const bTh = Math.max(3, Math.round(5 * scale));
+  drawGnarledBranch(ctx, x - Math.round(2 * scale), trunkTop + Math.round(8 * scale), x - Math.round(22 * scale), trunkTop - Math.round(14 * scale), bTh, 2, '#5c361e', '#1e110a', seed * 7, -5);
+  drawGnarledBranch(ctx, x + Math.round(2 * scale), trunkTop + Math.round(6 * scale), x + Math.round(21 * scale), trunkTop - Math.round(12 * scale), bTh, 2, '#5c361e', '#1e110a', seed * 11 + 3, -5);
 
   const palettes: Record<'spring' | 'summer' | 'autumn', [string, string, string, string, string, string]> = {
     spring:
       seed % 2 === 0
-        ? ['#7a2b52', '#b84878', '#ec78a5', '#fbcfe8', '#ffffff', '#4a1732'] // cherry/peach sakura
-        : ['#1e5928', '#338038', '#52ad47', '#86d663', '#c4f299', '#12381a'], // fresh spring green
-    summer: ['#0e3820', '#185732', '#267d44', '#43a858', '#7ed678', '#092415'],
+        ? ['#7a2b52', '#b84878', '#ec78a5', '#fbcfe8', '#ffffff', '#3d1228'] // cherry/peach sakura
+        : ['#1e5928', '#338038', '#52ad47', '#86d663', '#c4f299', '#122e16'], // fresh spring green
+    summer: ['#0e3820', '#185732', '#267d44', '#43a858', '#7ed678', '#0c2113'],
     autumn:
       seed % 3 === 0
-        ? ['#5c1210', '#991b1b', '#dc2626', '#f97316', '#fde047', '#3b0909'] // crimson maple
+        ? ['#5c1210', '#991b1b', '#dc2626', '#f97316', '#fde047', '#2b0807'] // crimson maple
         : seed % 3 === 1
-        ? ['#6b270b', '#b45309', '#ea580c', '#f59e0b', '#fef08a', '#3d1506'] // burnt orange
-        : ['#61410a', '#a16207', '#ca8a04', '#eab308', '#fef08a', '#3b2605'], // golden ginkgo
+        ? ['#6b270b', '#b45309', '#ea580c', '#f59e0b', '#fef08a', '#301005'] // burnt orange maple
+        : ['#61410a', '#a16207', '#ca8a04', '#eab308', '#fef08a', '#301e05'], // golden ginkgo
   };
   const [cDeep, cSh, cMid, cLit, cSpec, cOut] = palettes[season];
+  const style: FoliageStyle =
+    season === 'spring'
+      ? seed % 2 === 0
+        ? 'sakura'
+        : 'oak'
+      : season === 'autumn'
+        ? seed % 3 === 2
+          ? 'ginkgo'
+          : 'maple'
+        : 'oak';
+
   const lobes = [
-    { ox: -26, oy: -60, rx: 24, ry: 20, s: 1 },
-    { ox: 26, oy: -58, rx: 24, ry: 20, s: 2 },
-    { ox: 0, oy: -52, rx: 28, ry: 20, s: 3 },
-    { ox: -18, oy: -82, rx: 24, ry: 20, s: 4 },
-    { ox: 18, oy: -80, rx: 24, ry: 20, s: 5 },
-    { ox: 0, oy: -94, rx: 26, ry: 20, s: 6 },
+    { ox: Math.round(-26 * scale), oy: Math.round(-60 * scale), rx: Math.max(9, Math.round(24 * scale)), ry: Math.max(8, Math.round(20 * scale)), seedOffset: 1 },
+    { ox: Math.round(26 * scale), oy: Math.round(-58 * scale), rx: Math.max(9, Math.round(24 * scale)), ry: Math.max(8, Math.round(20 * scale)), seedOffset: 2 },
+    { ox: 0, oy: Math.round(-52 * scale), rx: Math.max(10, Math.round(28 * scale)), ry: Math.max(8, Math.round(20 * scale)), seedOffset: 3 },
+    { ox: Math.round(-18 * scale), oy: Math.round(-82 * scale), rx: Math.max(9, Math.round(24 * scale)), ry: Math.max(8, Math.round(20 * scale)), seedOffset: 4 },
+    { ox: Math.round(18 * scale), oy: Math.round(-80 * scale), rx: Math.max(9, Math.round(24 * scale)), ry: Math.max(8, Math.round(20 * scale)), seedOffset: 5 },
+    { ox: 0, oy: Math.round(-94 * scale), rx: Math.max(9, Math.round(26 * scale)), ry: Math.max(8, Math.round(20 * scale)), seedOffset: 6 },
   ];
-  for (const lb of lobes) {
-    drawFoliageCluster(
-      ctx,
-      x + Math.round(lb.ox * scale) + sway,
-      y + Math.round(lb.oy * scale),
-      Math.round(lb.rx * scale),
-      Math.round(lb.ry * scale),
-      cDeep,
-      cSh,
-      cMid,
-      cLit,
-      cSpec,
-      seed * 17 + lb.s * 13,
-      cOut
-    );
-  }
+
+  drawCachedFoliageCanopy(ctx, {
+    cx: x,
+    cy: y,
+    rx: Math.round(48 * scale),
+    ry: Math.round(42 * scale),
+    style,
+    palette: {
+      deep: cDeep,
+      shadow: cSh,
+      mid: cMid,
+      light: cLit,
+      spec: cSpec,
+      outline: cOut,
+    },
+    seed: seed * 17,
+    lobes,
+    showBranches: true,
+    branchOrigin: { ox: 0, oy: Math.round(-48 * scale) },
+    barkColor: '#5c361e',
+    skyPeepholes: scale >= 0.72,
+    edgeLeaves: true,
+    swayX: sway,
+    accentDots:
+      season === 'spring' && seed % 2 === 1
+        ? { color: '#f9a8d4', hiColor: '#ffffff', count: 7 }
+        : undefined,
+  });
 }
 
 // ============================================================================
@@ -833,12 +832,10 @@ export function drawHiResOutdoorBackdrop(
       const hiCol = shadeHex(col, 0.28);
       const shCol = shadeHex(col, -0.26);
       if (n > 0.35) {
-        // Rounded deciduous maple/ginkgo crown
+        // Jagged scalloped deciduous maple/ginkgo crown (zero smooth ellipses!)
         const cr = 7 + Math.floor(n * 5);
-        fillPixelEllipse(ctx, tx, topY + cr + 4, cr + 1, cr + 2, shCol);
-        fillPixelEllipse(ctx, tx, topY + cr + 2, cr, cr, col);
-        fillPixelEllipse(ctx, tx - 2, topY + cr - 1, Math.max(3, cr - 3), Math.max(3, cr - 3), hiCol);
-        rect(ctx, tx - 4, topY + cr * 2, 8, Math.max(4, 392 - (topY + cr * 2)), shCol);
+        drawDistantNotchedTreeCrown(ctx, tx, topY, cr, shCol, col, hiCol, tx + Math.floor(n2 * 100));
+        rect(ctx, tx - 4, topY + cr * 2 - 2, 8, Math.max(4, 392 - (topY + cr * 2 - 2)), shCol);
       } else {
         // Tapered autumn larch/pine spire
         for (let dy = 0; dy < treeH + 14; dy += 2) {
@@ -1441,9 +1438,10 @@ function drawHiResAppleTree(
       rect(ctx, cx + curve + dx, y, 2, 1, col);
     }
   }
-  // Forked upper boughs reaching into crown
-  drawPixelLine(ctx, cx - 4, trunkTop + 12, cx - 26, trunkTop - 10, '#422514', 6);
-  drawPixelLine(ctx, cx + 4, trunkTop + 10, cx + 24, trunkTop - 8, '#422514', 6);
+  // Forked gnarled upper boughs reaching into crown
+  drawGnarledBranch(ctx, cx - 4, trunkTop + 14, cx - 32, trunkTop - 16, 7, 2, '#5e3920', '#1e110a', 41, -7);
+  drawGnarledBranch(ctx, cx + 4, trunkTop + 12, cx + 30, trunkTop - 14, 7, 2, '#5e3920', '#1e110a', 47, -6);
+  drawGnarledBranch(ctx, cx, trunkTop + 6, cx - 4, trunkTop - 28, 5, 2, '#5e3920', '#1e110a', 53, -5);
 
   if (season === 'winter') {
     // Winter: Bare sculptural snow-capped branches — NO green/pink/red foliage!
@@ -1523,32 +1521,44 @@ function drawHiResAppleTree(
   }[season];
 
   const lobes = [
-    { ox: -38, oy: -82, rx: 32, ry: 26, s: 1 },
-    { ox: 38, oy: -80, rx: 32, ry: 25, s: 2 },
-    { ox: -44, oy: -102, rx: 28, ry: 24, s: 3 },
-    { ox: 42, oy: -104, rx: 28, ry: 24, s: 4 },
-    { ox: 0, oy: -76, rx: 38, ry: 26, s: 5 },
-    { ox: -22, oy: -120, rx: 32, ry: 26, s: 6 },
-    { ox: 22, oy: -118, rx: 32, ry: 25, s: 7 },
-    { ox: 0, oy: -132, rx: 34, ry: 24, s: 8 },
-    { ox: -6, oy: -100, rx: 34, ry: 25, s: 9 },
+    { ox: -38, oy: -82, rx: 32, ry: 26, seedOffset: 1 },
+    { ox: 38, oy: -80, rx: 32, ry: 25, seedOffset: 2 },
+    { ox: -44, oy: -102, rx: 28, ry: 24, seedOffset: 3 },
+    { ox: 42, oy: -104, rx: 28, ry: 24, seedOffset: 4 },
+    { ox: 0, oy: -76, rx: 38, ry: 26, seedOffset: 5 },
+    { ox: -22, oy: -120, rx: 32, ry: 26, seedOffset: 6 },
+    { ox: 22, oy: -118, rx: 32, ry: 25, seedOffset: 7 },
+    { ox: 0, oy: -132, rx: 34, ry: 24, seedOffset: 8 },
+    { ox: -6, oy: -100, rx: 34, ry: 25, seedOffset: 9 },
   ];
-  for (const lb of lobes) {
-    drawFoliageCluster(
-      ctx,
-      cx + lb.ox + sway,
-      groundY + lb.oy,
-      lb.rx,
-      lb.ry,
-      crownPalette.deep,
-      crownPalette.sh,
-      crownPalette.mid,
-      crownPalette.lit,
-      crownPalette.spec,
-      lb.s * 31,
-      crownPalette.out
-    );
-  }
+  const appleStyle: FoliageStyle = season === 'spring' ? 'sakura' : season === 'autumn' ? 'maple' : 'oak';
+  drawCachedFoliageCanopy(ctx, {
+    cx,
+    cy: groundY,
+    rx: 68,
+    ry: 56,
+    style: appleStyle,
+    palette: {
+      deep: crownPalette.deep,
+      shadow: crownPalette.sh,
+      mid: crownPalette.mid,
+      light: crownPalette.lit,
+      spec: crownPalette.spec,
+      outline: '#21130d',
+    },
+    seed: 109,
+    lobes,
+    showBranches: true,
+    branchOrigin: { ox: 0, oy: -72 },
+    barkColor: '#5e3920',
+    skyPeepholes: true,
+    edgeLeaves: true,
+    swayX: sway,
+    accentDots:
+      season === 'spring'
+        ? { color: '#ffffff', hiColor: '#fef9c3', count: 14 }
+        : undefined,
+  });
 
   if (season === 'spring') {
     // Spring: Tender fresh green sprout leaves peeking through pink-and-white apple blossoms + fallen petals!
@@ -3019,29 +3029,35 @@ function drawHiResWeepingWillow(
   }[season];
 
   const crownLobes = [
-    { x: baseX - 24, y: baseY - 106, rx: 36, ry: 26, s: 11 },
-    { x: baseX + 26, y: baseY - 102, rx: 42, ry: 28, s: 12 },
-    { x: baseX + 60, y: baseY - 92, rx: 32, ry: 24, s: 13 },
-    { x: baseX - 12, y: baseY - 134, rx: 38, ry: 28, s: 14 },
-    { x: baseX + 32, y: baseY - 132, rx: 40, ry: 28, s: 15 },
-    { x: baseX + 12, y: baseY - 150, rx: 36, ry: 24, s: 16 },
+    { ox: -24, oy: -106, rx: 36, ry: 26, seedOffset: 11 },
+    { ox: 26, oy: -102, rx: 42, ry: 28, seedOffset: 12 },
+    { ox: 60, oy: -92, rx: 32, ry: 24, seedOffset: 13 },
+    { ox: -12, oy: -134, rx: 38, ry: 28, seedOffset: 14 },
+    { ox: 32, oy: -132, rx: 40, ry: 28, seedOffset: 15 },
+    { ox: 12, oy: -150, rx: 36, ry: 24, seedOffset: 16 },
   ];
-  for (const lb of crownLobes) {
-    drawFoliageCluster(
-      ctx,
-      lb.x,
-      lb.y,
-      lb.rx,
-      lb.ry,
-      crownPal.deep,
-      crownPal.sh,
-      crownPal.mid,
-      crownPal.lit,
-      crownPal.spec,
-      lb.s * 23,
-      crownPal.out
-    );
-  }
+  drawCachedFoliageCanopy(ctx, {
+    cx: baseX,
+    cy: baseY,
+    rx: 78,
+    ry: 52,
+    style: season === 'autumn' ? 'ginkgo' : 'oak',
+    palette: {
+      deep: crownPal.deep,
+      shadow: crownPal.sh,
+      mid: crownPal.mid,
+      light: crownPal.lit,
+      spec: crownPal.spec,
+      outline: crownPal.out,
+    },
+    seed: 253,
+    lobes: crownLobes,
+    showBranches: true,
+    branchOrigin: { ox: 10, oy: -96 },
+    barkColor: '#5c361e',
+    skyPeepholes: true,
+    edgeLeaves: true,
+  });
 
   // 14 delicate swaying vertical drooping willow leaf fronds
   for (let i = 0; i < 14; i++) {
@@ -3983,7 +3999,9 @@ export function drawHiResStationScene(
       shrubPal.lit,
       shrubPal.spec,
       px0,
-      shrubPal.out
+      shrubPal.out,
+      season === 'autumn' ? 'maple' : 'oak',
+      season === 'winter'
     );
     if (season === 'spring') {
       rect(ctx, px0 - 7, 452, 4, 3, '#f9a8d4');
@@ -3992,9 +4010,6 @@ export function drawHiResStationScene(
     } else if (season === 'summer') {
       px(ctx, px0 - 5, 454, '#f43f5e');
       px(ctx, px0 + 6, 460, '#f43f5e');
-    } else if (season === 'winter') {
-      fillPixelEllipse(ctx, px0, 447, 14, 7, '#dbeafe');
-      fillPixelEllipse(ctx, px0 - 2, 445, 11, 5, '#ffffff');
     }
   }
 

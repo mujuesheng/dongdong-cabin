@@ -1,0 +1,262 @@
+// ============================================================================
+// Cinematic Camera Close-Up Zoom, Screen Shake & Mechanism Director
+// Shared across all 5 Mystery Theater 2D Canvas Renderers (640x360 logical / 1280x720 native)
+//
+// Craftsmanship Rules:
+//  - Strictly ZERO ctx.shadowBlur and ZERO ctx.strokeRect.
+//  - Crisp ease-in-out cubic zoom locked onto exact mechanism coordinates (focusX, focusY).
+//  - Organic damped mechanical rumble shake (window edge tremor) + cinema letterbox bars
+//    + floating dust/spark motes + dramatic caption bar during architectural reveals!
+// ============================================================================
+
+export interface CinematicShotConfig {
+  /** Logical 640x360 focus center X of the mechanism (e.g., cellar hatch, sliding bookshelf) */
+  focusX: number;
+  /** Logical 640x360 focus center Y of the mechanism */
+  focusY: number;
+  /** Target close-up magnification (recommended 1.45 - 1.85) */
+  zoom?: number;
+  /** Total cinematic reveal duration in seconds (recommended 2.2 - 3.2) */
+  durationSec?: number;
+  /** Peak camera tremor amplitude in logical pixels (recommended 2.0 - 4.5) */
+  shakeAmp?: number;
+  /** Dramatic Chinese caption displayed inside bottom letterbox bar */
+  caption?: string;
+  /** Accent hex color for dust/spark motes & caption trim */
+  accentHex?: string;
+  /** Optional subtle edge-vignette tint (e.g., '#38bdf8' or '#fbbf24') */
+  rimTint?: string;
+}
+
+export interface CinematicCameraState {
+  active: boolean;
+  elapsed: number;
+  duration: number;
+  focusX: number;
+  focusY: number;
+  targetZoom: number;
+  shakeAmp: number;
+  caption: string;
+  accentHex: string;
+  rimTint: string;
+  /** Live smoothed zoom factor (1.0 when idle) */
+  currentZoom: number;
+  /** Live smoothed shake offsets in logical pixels */
+  shakeX: number;
+  shakeY: number;
+  /** 0..1 cinema letterbox bar progress */
+  letterbox: number;
+  /** 0..1 normalized progress of the active reveal (handy for syncing dust/flash) */
+  progress: number;
+  /** Seed for deterministic particles */
+  seed: number;
+}
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function easeInOutCubic(t: number): number {
+  const x = clamp01(t);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+export function createCinematicCameraState(): CinematicCameraState {
+  return {
+    active: false,
+    elapsed: 0,
+    duration: 2.5,
+    focusX: 320,
+    focusY: 180,
+    targetZoom: 1.6,
+    shakeAmp: 2.8,
+    caption: '',
+    accentHex: '#fbbf24',
+    rimTint: '#0f172a',
+    currentZoom: 1,
+    shakeX: 0,
+    shakeY: 0,
+    letterbox: 0,
+    progress: 0,
+    seed: 1,
+  };
+}
+
+/** Trigger a dramatic close-up camera pan, zoom, and mechanical screen-shake reveal. */
+export function triggerCinematicShot(
+  cam: CinematicCameraState,
+  cfg: CinematicShotConfig
+): void {
+  cam.active = true;
+  cam.elapsed = 0;
+  cam.duration = Math.max(1.4, cfg.durationSec ?? 2.6);
+  cam.focusX = cfg.focusX;
+  cam.focusY = cfg.focusY;
+  cam.targetZoom = Math.min(2.0, Math.max(1.2, cfg.zoom ?? 1.62));
+  cam.shakeAmp = Math.max(0, cfg.shakeAmp ?? 2.8);
+  cam.caption = cfg.caption ?? '';
+  cam.accentHex = cfg.accentHex ?? '#fbbf24';
+  cam.rimTint = cfg.rimTint ?? '#0f172a';
+  cam.currentZoom = 1;
+  cam.shakeX = 0;
+  cam.shakeY = 0;
+  cam.letterbox = 0;
+  cam.progress = 0;
+  cam.seed = (cam.seed + 137) % 9999;
+}
+
+/** Advance camera transform & mechanical vibration every animation frame (`dt` in seconds). */
+export function stepCinematicCamera(cam: CinematicCameraState, dt: number): void {
+  if (!cam.active) {
+    cam.currentZoom = 1;
+    cam.shakeX = 0;
+    cam.shakeY = 0;
+    cam.letterbox = 0;
+    cam.progress = 0;
+    return;
+  }
+
+  cam.elapsed += Math.min(0.08, Math.max(0, dt));
+  const u = clamp01(cam.elapsed / cam.duration);
+  cam.progress = u;
+
+  // Envelope: 0..0.22 smooth zoom-in, 0.22..0.78 hold close-up on mechanism, 0.78..1.0 smooth zoom-out
+  let zoomEnv = 1;
+  if (u < 0.22) {
+    zoomEnv = easeInOutCubic(u / 0.22);
+  } else if (u > 0.78) {
+    zoomEnv = 1 - easeInOutCubic((u - 0.78) / 0.22);
+  }
+  cam.currentZoom = 1 + (cam.targetZoom - 1) * zoomEnv;
+  cam.letterbox = zoomEnv;
+
+  // Rumble shake peaks during active mechanism sliding (0.14..0.72), then settles crisply
+  let shakeEnv = 0;
+  if (u >= 0.1 && u <= 0.78) {
+    const local = (u - 0.1) / 0.68;
+    shakeEnv = Math.sin(local * Math.PI) * (0.65 + 0.35 * Math.cos(local * Math.PI * 5));
+  }
+  const amp = cam.shakeAmp * shakeEnv;
+  const t = cam.elapsed;
+  cam.shakeX = Math.sin(t * 43.7 + cam.seed) * amp + Math.cos(t * 29.1) * amp * 0.45;
+  cam.shakeY = Math.cos(t * 51.3 + cam.seed * 0.7) * amp * 0.85;
+
+  if (cam.elapsed >= cam.duration) {
+    cam.active = false;
+    cam.currentZoom = 1;
+    cam.shakeX = 0;
+    cam.shakeY = 0;
+    cam.letterbox = 0;
+    cam.progress = 1;
+  }
+}
+
+/**
+ * Apply camera zoom + clamped viewport framing + mechanical shake BEFORE drawing the scene.
+ * Pair with `endCinematicCameraTransform(ctx, cam, stageW, stageH)`.
+ */
+export function beginCinematicCameraTransform(
+  ctx: CanvasRenderingContext2D,
+  cam: CinematicCameraState | undefined,
+  stageW = 640,
+  stageH = 360
+): boolean {
+  if (!cam || !cam.active || cam.currentZoom <= 1.001) return false;
+
+  const z = cam.currentZoom;
+  // Clamp focus center so zoomed canvas never reveals black void outside [0..stageW, 0..stageH]
+  const halfViewW = stageW / (2 * z);
+  const halfViewH = stageH / (2 * z);
+  const clampedX = Math.max(halfViewW, Math.min(stageW - halfViewW, cam.focusX));
+  const clampedY = Math.max(halfViewH, Math.min(stageH - halfViewH, cam.focusY));
+
+  ctx.save();
+  ctx.translate(stageW / 2 + cam.shakeX, stageH / 2 + cam.shakeY);
+  ctx.scale(z, z);
+  ctx.translate(-clampedX, -clampedY);
+  return true;
+}
+
+/**
+ * Restore camera transform AND paint cinematic letterbox bars, trembling edge frame glow,
+ * dust/spark burst motes, and caption subtitle cleanly on top of the 640x360 logical frame.
+ */
+export function endCinematicCameraTransform(
+  ctx: CanvasRenderingContext2D,
+  cam: CinematicCameraState | undefined,
+  wasApplied: boolean,
+  stageW = 640,
+  stageH = 360
+): void {
+  if (wasApplied) {
+    ctx.restore();
+  }
+  if (!cam || !cam.active || cam.letterbox <= 0.01) return;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  const lb = cam.letterbox;
+  const barH = Math.round(22 * lb);
+
+  // Subtle trembling vignette border strips along canvas edges (zero shadowBlur!)
+  const borderAlpha = (0.28 * lb).toFixed(3);
+  ctx.fillStyle = `rgba(6, 10, 20, ${borderAlpha})`;
+  ctx.fillRect(0, barH, 10, stageH - barH * 2);
+  ctx.fillRect(stageW - 10, barH, 10, stageH - barH * 2);
+
+  // Rising mechanical dust / golden spark motes drifting across the zoomed frame
+  const u = cam.progress;
+  if (u > 0.08 && u < 0.92) {
+    const moteAlpha = Math.sin(((u - 0.08) / 0.84) * Math.PI);
+    for (let i = 0; i < 16; i++) {
+      const h1 = Math.abs(Math.sin((i + 1) * 19.37 + cam.seed));
+      const h2 = Math.abs(Math.cos((i + 1) * 31.73 + cam.seed));
+      const mx = Math.round((h1 * 0.82 + 0.09) * stageW + Math.sin(u * 9 + i) * 12);
+      const my = Math.round((h2 * 0.68 + 0.16) * stageH - u * 26);
+      const sz = i % 3 === 0 ? 3 : 2;
+      ctx.globalAlpha = moteAlpha * (i % 2 === 0 ? 0.85 : 0.55);
+      ctx.fillStyle = i % 3 === 0 ? '#fef9c3' : cam.accentHex;
+      ctx.fillRect(mx, my, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Top & bottom cinema letterbox bars
+  ctx.fillStyle = 'rgba(7, 10, 20, 0.94)';
+  ctx.fillRect(0, 0, stageW, barH);
+  ctx.fillRect(0, stageH - barH, stageW, barH);
+
+  // Crisp 1px accent trim lines along the cinema bars
+  ctx.fillStyle = cam.accentHex;
+  ctx.globalAlpha = 0.72 * lb;
+  ctx.fillRect(0, barH - 1, stageW, 1);
+  ctx.fillRect(0, stageH - barH, stageW, 1);
+  ctx.globalAlpha = 1;
+
+  // Dramatic close-up caption centered cleanly inside bottom cinema bar
+  if (cam.caption && lb > 0.35) {
+    ctx.globalAlpha = clamp01((lb - 0.35) / 0.45);
+    ctx.font = 'bold 10px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#090d1a';
+    ctx.fillText(cam.caption, Math.round(stageW / 2) + 1, stageH - Math.round(barH / 2) + 1);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText(cam.caption, Math.round(stageW / 2), stageH - Math.round(barH / 2));
+  }
+
+  ctx.restore();
+}
+
+/** Smoothly advance a 0..1 architectural mechanism progress toward its target (`0` or `1`). */
+export function approachMechanismProgress(
+  current: number,
+  targetOpen: boolean,
+  dt: number,
+  speed = 0.55
+): number {
+  const target = targetOpen ? 1 : 0;
+  if (Math.abs(current - target) < 0.002) return target;
+  const step = Math.min(0.08, Math.max(0, dt)) * speed;
+  return current < target ? Math.min(target, current + step) : Math.max(target, current - step);
+}

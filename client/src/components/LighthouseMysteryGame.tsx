@@ -22,6 +22,10 @@ import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import {
+  CLOCKWORK_POST_MINIGAME_BEATS,
+  CLOCKWORK_PRE_MINIGAME_BEATS,
+  FRESNEL_PRE_MINIGAME_BEATS,
+  LIGHTHOUSE_CHAPTERS,
   LIGHTHOUSE_CLUES,
   LIGHTHOUSE_ENDING_META,
   LIGHTHOUSE_FINALE_BEATS,
@@ -31,6 +35,7 @@ import {
   PRISM_LENS_HOTSPOT,
   buildIncompletePrismBeats,
   getAdjacentFloorId,
+  getLighthouseChapterProgress,
   getLighthouseFloor,
   getLighthouseFloorClues,
   isLighthouseMysteryCleared,
@@ -46,17 +51,32 @@ import {
   type LighthouseStoryBeat,
 } from '../lib/lighthouseStoryScript';
 import {
+  LIGHTHOUSE_CLICK_PAD,
   LIGHTHOUSE_FLOOR_Y,
   LIGHTHOUSE_H,
+  LIGHTHOUSE_PROP_HITBOXES,
+  LIGHTHOUSE_STAIR_HITBOXES,
   LIGHTHOUSE_W,
   STAIRS_DOWN_X,
   STAIRS_UP_X,
+  hitTestLighthouseBox,
   renderLighthouseFloor,
   type LighthouseRenderActor,
   type LighthouseRenderClue,
   type LighthouseRenderState,
 } from '../lib/lighthouseMysteryRenderer';
+import {
+  approachMechanismProgress,
+  createCinematicCameraState,
+  stepCinematicCamera,
+  triggerCinematicShot,
+  type CinematicCameraState,
+} from '../lib/cinematicCamera';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import {
+  MysteryMinigameModal,
+  type MysteryMinigameId,
+} from './MysteryInteractiveMinigames';
 
 export { isLighthouseMysteryCleared, loadLighthouseMysterySave };
 
@@ -68,7 +88,15 @@ export interface LighthouseMysteryGameProps {
 
 type GamePhase = 'lobby' | 'playing' | 'ending';
 type StageMode = 'cutscene' | 'explore';
-type CutsceneOrigin = 'intro' | 'clue' | 'npc' | 'prism_hint' | 'finale';
+type CutsceneOrigin =
+  | 'intro'
+  | 'clue'
+  | 'clockwork_pre'
+  | 'clockwork_post'
+  | 'fresnel_pre'
+  | 'npc'
+  | 'prism_hint'
+  | 'finale';
 
 interface LiveActorState extends LighthouseRenderActor {
   targetX: number;
@@ -89,6 +117,7 @@ interface LiveLighthouseState {
   pendingPrism: boolean;
   pendingNpcId: string | null;
   pendingStairs: 'up' | 'down' | null;
+  pendingLever: 'gear_clutch' | 'fresnel_shutter' | null;
   keyLeft: boolean;
   keyRight: boolean;
   hoveredHotspotId: string | null;
@@ -97,6 +126,9 @@ interface LiveLighthouseState {
   stageCue: LighthouseStageCue;
   symphonyProgress: number;
   symphonyAnimating: boolean;
+  cinematicCam: CinematicCameraState;
+  gearClutchProgress: number;
+  beaconIgniteProgress: number;
 }
 
 interface ToastMessage {
@@ -145,6 +177,7 @@ function createFloorLiveState(
     pendingPrism: false,
     pendingNpcId: null,
     pendingStairs: null,
+    pendingLever: null,
     keyLeft: false,
     keyRight: false,
     hoveredHotspotId: null,
@@ -153,6 +186,9 @@ function createFloorLiveState(
     stageCue: 'none',
     symphonyProgress: 0,
     symphonyAnimating: false,
+    cinematicCam: createCinematicCameraState(),
+    gearClutchProgress: 0,
+    beaconIgniteProgress: 0,
   };
 }
 
@@ -176,15 +212,24 @@ export function LighthouseMysteryGame({
   const [activeClueId, setActiveClueId] = useState<string | null>(null);
   const [typedChars, setTypedChars] = useState(0);
 
-  // Exploration session state (all 5 clues persist across floors & localStorage)
+  // 5-Act progression & 2 interactive mini-games state
   const [foundClues, setFoundClues] = useState<string[]>(() =>
     loadLighthouseMysterySave().discoveredClues
+  );
+  const [fresnelCompleted, setFresnelCompleted] = useState(false);
+  const [gearClutchEngaged, setGearClutchEngaged] = useState<boolean>(() =>
+    loadLighthouseMysterySave().discoveredClues.includes('counterweight_pin')
+  );
+  const [beaconShutterOpen, setBeaconShutterOpen] = useState(false);
+  const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(
+    null
   );
   const [seenFloorIntros, setSeenFloorIntros] = useState<LighthouseFloorId[]>([]);
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
 
   // Modals & toast
   const [showNotebook, setShowNotebook] = useState(false);
+  const [showHints, setShowHints] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   // Ending celebration state
@@ -211,8 +256,18 @@ export function LighthouseMysteryGame({
   stageModeRef.current = stageMode;
   const foundCluesRef = useRef<string[]>(foundClues);
   foundCluesRef.current = foundClues;
+  const fresnelCompletedRef = useRef<boolean>(fresnelCompleted);
+  fresnelCompletedRef.current = fresnelCompleted;
+  const gearClutchEngagedRef = useRef<boolean>(gearClutchEngaged);
+  gearClutchEngagedRef.current = gearClutchEngaged;
+  const beaconShutterOpenRef = useRef<boolean>(beaconShutterOpen);
+  beaconShutterOpenRef.current = beaconShutterOpen;
+  const activeMinigameRef = useRef<MysteryMinigameId | null>(activeMinigame);
+  activeMinigameRef.current = activeMinigame;
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook;
+  modalOpenRef.current = showNotebook || activeMinigame !== null;
+  const showHintsRef = useRef(showHints);
+  showHintsRef.current = showHints;
   const seenIntrosRef = useRef<LighthouseFloorId[]>(seenFloorIntros);
   seenIntrosRef.current = seenFloorIntros;
   const activeBeatsRef = useRef<LighthouseStoryBeat[]>(activeBeats);
@@ -231,6 +286,15 @@ export function LighthouseMysteryGame({
     [floorId]
   );
   const allCluesCollected = foundClues.length >= LIGHTHOUSE_CLUES.length;
+  const chapterProgress = useMemo(
+    () =>
+      getLighthouseChapterProgress(
+        foundClues,
+        fresnelCompleted,
+        phase === 'ending'
+      ),
+    [foundClues, fresnelCompleted, phase]
+  );
   const currentBeat =
     stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
   const playerDisplayName = character.nickname?.trim() || '东东旅人';
@@ -252,7 +316,7 @@ export function LighthouseMysteryGame({
   }, []);
 
   const pushToast = useCallback(
-    (text: string, tone: ToastMessage['tone'] = 'info', durationMs = 3000) => {
+    (text: string, tone: ToastMessage['tone'] = 'info', durationMs = 3200) => {
       toastCounterRef.current += 1;
       const id = toastCounterRef.current;
       setToast({ id, text, tone });
@@ -296,7 +360,7 @@ export function LighthouseMysteryGame({
     [muted]
   );
 
-  // ---- Studio BGM Lifecycle ----
+  // ---- Studio BGM Lifecycle (Local BGM preserved!) ----
   useEffect(() => {
     bgmPlayerRef.current = new StudioAudioPlayer({ volume: 0.28 });
     return () => {
@@ -406,16 +470,46 @@ export function LighthouseMysteryGame({
       clearTimers();
       const floor = getLighthouseFloor(nextFloorId);
       const fresh = createFloorLiveState(floor, spawnSide);
+
+      const shouldPlayIntro =
+        (forceIntro || !seenIntrosRef.current.includes(nextFloorId)) &&
+        floor.introBeats.length > 0;
+
+      // Preserve narrative cast presence when revisiting floors
+      if (nextFloorId === 'watchroom' && !shouldPlayIntro) {
+        const ayou = fresh.actors.find((a) => a.id === 'otter_ayou');
+        if (ayou) {
+          ayou.visible = true;
+          ayou.x = 392;
+          ayou.targetX = 392;
+        }
+      }
+      if (
+        nextFloorId === 'clockwork' &&
+        foundCluesRef.current.includes('counterweight_pin')
+      ) {
+        const baifan = fresh.actors.find((a) => a.id === 'captain_baifan');
+        if (baifan) {
+          baifan.visible = true;
+          baifan.x = 404;
+          baifan.targetX = 404;
+        }
+      }
+
+      fresh.gearClutchProgress =
+        foundCluesRef.current.includes('counterweight_pin') ||
+        gearClutchEngagedRef.current
+          ? 1
+          : 0;
+      fresh.beaconIgniteProgress =
+        fresnelCompletedRef.current || beaconShutterOpenRef.current ? 1 : 0;
+
       liveRef.current = fresh;
 
       setFloorId(nextFloorId);
       setNearbyHotspotId(null);
       setActiveClueId(null);
       setSave(recordLighthouseFloorVisited(nextFloorId));
-
-      const shouldPlayIntro =
-        (forceIntro || !seenIntrosRef.current.includes(nextFloorId)) &&
-        floor.introBeats.length > 0;
 
       if (shouldPlayIntro) {
         const nextSeen = seenIntrosRef.current.includes(nextFloorId)
@@ -443,22 +537,35 @@ export function LighthouseMysteryGame({
 
   const handleClimbStairs = useCallback(
     (dir: 'up' | 'down') => {
-      if (stageModeRef.current !== 'explore' || liveRef.current.symphonyAnimating) return;
+      if (
+        stageModeRef.current !== 'explore' ||
+        modalOpenRef.current ||
+        liveRef.current.symphonyAnimating
+      ) {
+        return;
+      }
       const next = getAdjacentFloorId(liveRef.current.floorId, dir);
       if (!next) return;
       if (!muted) soundEngine.playDoorOpen();
-      // Coming up from below -> arrive near left (down) stairs; going down -> arrive near right (up) stairs
       enterFloor(next, dir === 'up' ? 'left' : 'right');
     },
     [enterFloor, muted]
   );
 
   const startExploration = useCallback(
-    (resetSessionClues = false) => {
+    (resetSessionProgress = false) => {
       clearTimers();
-      if (resetSessionClues) {
+      setActiveMinigame(null);
+      setFresnelCompleted(false);
+      fresnelCompletedRef.current = false;
+      setBeaconShutterOpen(false);
+      beaconShutterOpenRef.current = false;
+
+      if (resetSessionProgress) {
         setFoundClues([]);
         foundCluesRef.current = [];
+        setGearClutchEngaged(false);
+        gearClutchEngagedRef.current = false;
         setSeenFloorIntros([]);
         seenIntrosRef.current = [];
       } else {
@@ -466,6 +573,9 @@ export function LighthouseMysteryGame({
         setSave(currentSave);
         setFoundClues(currentSave.discoveredClues);
         foundCluesRef.current = currentSave.discoveredClues;
+        const hasPin = currentSave.discoveredClues.includes('counterweight_pin');
+        setGearClutchEngaged(hasPin);
+        gearClutchEngagedRef.current = hasPin;
       }
       setShowNotebook(false);
       setPhase('playing');
@@ -474,14 +584,14 @@ export function LighthouseMysteryGame({
     [clearTimers, enterFloor]
   );
 
-  // ---- Complete the Starlight Symphony Finale ----
+  // ---- Complete the Act 5 Vindication Finale ----
   const finalizeStarlightEnding = useCallback(() => {
     const s = liveRef.current;
     if (s.symphonyAnimating) return;
     s.symphonyAnimating = true;
     s.stageCue = 'starlight_symphony';
     if (!muted) soundEngine.playSecretUnlock();
-    koiRef.current?.victoryShower(0.5, 0.42, 40);
+    koiRef.current?.victoryShower(0.5, 0.42, 46);
 
     const { save: nextSave, firstClear } = recordLighthouseMysteryClear();
     setSave(nextSave);
@@ -499,10 +609,10 @@ export function LighthouseMysteryGame({
     }, 1500);
   }, [muted, onCleared]);
 
-  // ---- Clue, NPC & Prism Cutscene Triggers ----
+  // ---- Clue, Mini-Game, NPC & Prism Cutscene Triggers ----
   const startClueCutscene = useCallback(
     (clue: LighthouseClueDef) => {
-      if (stageModeRef.current !== 'explore') return;
+      if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
       const s = liveRef.current;
       s.walkTargetX = null;
       s.pendingClueId = null;
@@ -521,6 +631,21 @@ export function LighthouseMysteryGame({
         { count: 16, speed: 110 }
       );
 
+      // Act 3 Mini-game ①: `lighthouse_clockwork` triggered on 3F counterweight clue!
+      if (
+        clue.requiresMinigame === 'lighthouse_clockwork' &&
+        !foundCluesRef.current.includes(clue.id)
+      ) {
+        setActiveClueId(clue.id);
+        setCutsceneOrigin('clockwork_pre');
+        setActiveBeats(CLOCKWORK_PRE_MINIGAME_BEATS);
+        setBeatIndex(0);
+        setTypedChars(0);
+        setStageMode('cutscene');
+        applyBeatChoreography(CLOCKWORK_PRE_MINIGAME_BEATS[0]);
+        return;
+      }
+
       setActiveClueId(clue.id);
       setCutsceneOrigin('clue');
       setActiveBeats(clue.beats);
@@ -533,7 +658,7 @@ export function LighthouseMysteryGame({
   );
 
   const startPrismInteraction = useCallback(() => {
-    if (stageModeRef.current !== 'explore') return;
+    if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
     const s = liveRef.current;
     s.walkTargetX = null;
     s.pendingClueId = null;
@@ -544,15 +669,7 @@ export function LighthouseMysteryGame({
     s.playerFacing = PRISM_LENS_HOTSPOT.x >= s.playerX ? 'right' : 'left';
 
     const ready = foundCluesRef.current.length >= LIGHTHOUSE_CLUES.length;
-    if (ready) {
-      koiRef.current?.burst(0.5, 0.44, '#67e8f9', { count: 28, speed: 140 });
-      setCutsceneOrigin('finale');
-      setActiveBeats(LIGHTHOUSE_FINALE_BEATS);
-      setBeatIndex(0);
-      setTypedChars(0);
-      setStageMode('cutscene');
-      applyBeatChoreography(LIGHTHOUSE_FINALE_BEATS[0]);
-    } else {
+    if (!ready) {
       const hintBeats = buildIncompletePrismBeats(foundCluesRef.current);
       setCutsceneOrigin('prism_hint');
       setActiveBeats(hintBeats);
@@ -560,12 +677,33 @@ export function LighthouseMysteryGame({
       setTypedChars(0);
       setStageMode('cutscene');
       applyBeatChoreography(hintBeats[0]);
+      return;
     }
+
+    // Act 4 Mini-game ②: `lighthouse_fresnel` triggered before Act 5 Finale!
+    if (!fresnelCompletedRef.current) {
+      koiRef.current?.burst(0.5, 0.44, '#67e8f9', { count: 24, speed: 130 });
+      setCutsceneOrigin('fresnel_pre');
+      setActiveBeats(FRESNEL_PRE_MINIGAME_BEATS);
+      setBeatIndex(0);
+      setTypedChars(0);
+      setStageMode('cutscene');
+      applyBeatChoreography(FRESNEL_PRE_MINIGAME_BEATS[0]);
+      return;
+    }
+
+    koiRef.current?.burst(0.5, 0.44, '#67e8f9', { count: 28, speed: 140 });
+    setCutsceneOrigin('finale');
+    setActiveBeats(LIGHTHOUSE_FINALE_BEATS);
+    setBeatIndex(0);
+    setTypedChars(0);
+    setStageMode('cutscene');
+    applyBeatChoreography(LIGHTHOUSE_FINALE_BEATS[0]);
   }, [applyBeatChoreography]);
 
   const startNpcChat = useCallback(
     (actorId: string) => {
-      if (stageModeRef.current !== 'explore') return;
+      if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
       const floor = getLighthouseFloor(liveRef.current.floorId);
       const chatBeats = floor.npcChatBeats?.[actorId];
       if (!chatBeats || chatBeats.length === 0) return;
@@ -589,12 +727,177 @@ export function LighthouseMysteryGame({
     [applyBeatChoreography]
   );
 
+  // ---- Cinematic Physical Mechanism Triggers (3F Bronze Clutch & 4F Fresnel Shutter) ----
+  const triggerClockworkClutchCinematic = useCallback(() => {
+    gearClutchEngagedRef.current = true;
+    setGearClutchEngaged(true);
+    const s = liveRef.current;
+    s.gearClutchProgress = 0;
+    triggerCinematicShot(s.cinematicCam, {
+      focusX: 324,
+      focusY: 168,
+      zoom: 1.68,
+      durationSec: 2.8,
+      shakeAmp: 3.6,
+      caption: '「铮——轰隆！卡死二十八年的百年铜齿轰然咬合，走私印戒自齿缝震落！」',
+      accentHex: '#fbbf24',
+    });
+  }, []);
+
+  const triggerFresnelBeaconCinematic = useCallback(() => {
+    beaconShutterOpenRef.current = true;
+    setBeaconShutterOpen(true);
+    const s = liveRef.current;
+    s.beaconIgniteProgress = 0;
+    triggerCinematicShot(s.cinematicCam, {
+      focusX: 320,
+      focusY: 152,
+      zoom: 1.62,
+      durationSec: 2.9,
+      shakeAmp: 2.8,
+      caption: '「嗡——三道菲涅耳星光棱镜轰然聚束，万丈金光瞬间刺穿二十八年浓雾！」',
+      accentHex: '#38bdf8',
+    });
+  }, []);
+
+  const handlePullGearClutchLever = useCallback(() => {
+    if (
+      stageModeRef.current !== 'explore' ||
+      modalOpenRef.current ||
+      liveRef.current.floorId !== 'clockwork'
+    ) {
+      return;
+    }
+    const s = liveRef.current;
+    s.walkTargetX = null;
+    s.pendingClueId = null;
+    s.pendingPrism = false;
+    s.pendingNpcId = null;
+    s.pendingStairs = null;
+    s.pendingLever = null;
+    s.playerWalking = false;
+    s.playerFacing = 262 >= s.playerX ? 'right' : 'left';
+    s.playerHopTimer = 0.24;
+    s.playerHopDuration = 0.24;
+
+    if (!muted) soundEngine.playSecretUnlock();
+    koiRef.current?.burst(0.41, 0.52, '#fbbf24', { count: 28, speed: 140 });
+    triggerClockworkClutchCinematic();
+    pushToast(
+      '⚙️ 已扳下青铜离合闸杆！青铜配重轰然吊起，齿缝间金光迸溅，走私印戒震落铁栅！',
+      'starlight',
+      3800
+    );
+  }, [muted, pushToast, triggerClockworkClutchCinematic]);
+
+  const handlePullFresnelShutterLever = useCallback(() => {
+    if (
+      stageModeRef.current !== 'explore' ||
+      modalOpenRef.current ||
+      liveRef.current.floorId !== 'lantern_deck'
+    ) {
+      return;
+    }
+    const s = liveRef.current;
+    s.walkTargetX = null;
+    s.pendingClueId = null;
+    s.pendingPrism = false;
+    s.pendingNpcId = null;
+    s.pendingStairs = null;
+    s.pendingLever = null;
+    s.playerWalking = false;
+    s.playerFacing = 374 >= s.playerX ? 'right' : 'left';
+    s.playerHopTimer = 0.24;
+    s.playerHopDuration = 0.24;
+
+    if (!muted) soundEngine.playSecretUnlock();
+    koiRef.current?.burst(0.5, 0.42, '#38bdf8', { count: 32, speed: 150 });
+    triggerFresnelBeaconCinematic();
+    pushToast(
+      '🌟 已拉起菲涅耳光闸！双叶青铜光闸轰然敞开，万丈星光主束刺穿浓雾！',
+      'starlight',
+      3800
+    );
+  }, [muted, pushToast, triggerFresnelBeaconCinematic]);
+
+  // ---- Interactive Mini-Game Completion & Close Handlers ----
+  const handleMinigameComplete = useCallback(
+    (completedGameId: MysteryMinigameId) => {
+      setActiveMinigame(null);
+
+      if (completedGameId === 'lighthouse_clockwork') {
+        // Fix spinning gears on-canvas immediately (`counterweightFixed = true`)!
+        if (!foundCluesRef.current.includes('counterweight_pin')) {
+          const nextFound = [...foundCluesRef.current, 'counterweight_pin'];
+          foundCluesRef.current = nextFound;
+          setFoundClues(nextFound);
+          setSave(recordLighthouseClueFound('counterweight_pin'));
+        }
+
+        if (!muted) soundEngine.playSecretUnlock();
+        koiRef.current?.burst(0.32, 0.48, '#fbbf24', { count: 30, speed: 145 });
+        triggerClockworkClutchCinematic();
+        pushToast(
+          '⚙️ 百年铜齿校准恢复！一枚「黑潮帮黄铜走私印戒」从齿缝震落！',
+          'starlight',
+          4200
+        );
+
+        // Launch the 14-beat Act 3 bombshell cutscene!
+        setActiveClueId('counterweight_pin');
+        setCutsceneOrigin('clockwork_post');
+        setActiveBeats(CLOCKWORK_POST_MINIGAME_BEATS);
+        setBeatIndex(0);
+        setTypedChars(0);
+        setStageMode('cutscene');
+        applyBeatChoreography(CLOCKWORK_POST_MINIGAME_BEATS[0]);
+        return;
+      }
+
+      if (completedGameId === 'lighthouse_fresnel') {
+        setFresnelCompleted(true);
+        fresnelCompletedRef.current = true;
+        if (!muted) soundEngine.playSecretUnlock();
+        koiRef.current?.burst(0.5, 0.36, '#67e8f9', { count: 36, speed: 155 });
+        triggerFresnelBeaconCinematic();
+        pushToast(
+          '🌟 菲涅尔三棱镜聚光成功！「短·短·长」归航雾笛响彻全港！',
+          'starlight',
+          4500
+        );
+
+        // Launch Act 5 soaring vindication finale!
+        setCutsceneOrigin('finale');
+        setActiveBeats(LIGHTHOUSE_FINALE_BEATS);
+        setBeatIndex(0);
+        setTypedChars(0);
+        setStageMode('cutscene');
+        applyBeatChoreography(LIGHTHOUSE_FINALE_BEATS[0]);
+      }
+    },
+    [
+      applyBeatChoreography,
+      muted,
+      pushToast,
+      triggerClockworkClutchCinematic,
+      triggerFresnelBeaconCinematic,
+    ]
+  );
+
+  const handleMinigameClose = useCallback(() => {
+    setActiveMinigame(null);
+    setStageMode('explore');
+    applyBeatChoreography(null);
+    pushToast('已暂离机关，随时可再次点击校准继续剧情。', 'info', 2600);
+  }, [applyBeatChoreography, pushToast]);
+
   // ---- Advance Current Beat ----
   const fullBeatText = currentBeat?.text ?? '';
   const isTypewriterDone = typedChars >= fullBeatText.length;
 
   const advanceBeat = useCallback(() => {
     if (phaseRef.current !== 'playing' || stageModeRef.current !== 'cutscene') return;
+    if (modalOpenRef.current) return;
     if (!currentBeat) {
       setStageMode('explore');
       applyBeatChoreography(null);
@@ -618,6 +921,40 @@ export function LighthouseMysteryGame({
     // Current cutscene completed
     applyBeatChoreography(null);
 
+    // Trigger Mini-Game ① (`lighthouse_clockwork`) right after pre-game tension beats
+    if (cutsceneOrigin === 'clockwork_pre') {
+      setStageMode('explore');
+      setActiveMinigame('lighthouse_clockwork');
+      return;
+    }
+
+    // After Act 3 bombshell cutscene finishes
+    if (cutsceneOrigin === 'clockwork_post') {
+      setActiveClueId(null);
+      setStageMode('explore');
+      if (foundCluesRef.current.length >= LIGHTHOUSE_CLUES.length) {
+        pushToast(
+          '🌟 全部证物与铜齿校准已完备！速登四楼「星穹菲涅尔灯台」聚光鸣笛！',
+          'starlight',
+          4600
+        );
+      } else {
+        pushToast(
+          '🎵 断翅与走私印戒真相揭晓！快去右侧敲响「共鸣海雾音叉」重启雾笛！',
+          'good',
+          4000
+        );
+      }
+      return;
+    }
+
+    // Trigger Mini-Game ② (`lighthouse_fresnel`) right after storm-peak beats
+    if (cutsceneOrigin === 'fresnel_pre') {
+      setStageMode('explore');
+      setActiveMinigame('lighthouse_fresnel');
+      return;
+    }
+
     if (cutsceneOrigin === 'clue' && activeClueId) {
       const clueDef = LIGHTHOUSE_CLUES.find((c) => c.id === activeClueId);
       const isNewlyFound = !foundCluesRef.current.includes(activeClueId);
@@ -629,16 +966,16 @@ export function LighthouseMysteryGame({
 
         if (nextFound.length >= LIGHTHOUSE_CLUES.length) {
           pushToast(
-            '🌟 全部 5 条线索已集齐！快前往四楼「星穹菲涅尔灯台」点亮主棱镜！',
+            '🌟 第 4/5 幕开启！速登四楼「星穹菲涅尔灯台」启动三棱镜聚光与归航雾笛！',
             'starlight',
-            4500
+            4600
           );
           koiRef.current?.burst(0.5, 0.35, '#67e8f9', { count: 26, speed: 130 });
         } else if (clueDef) {
           pushToast(
-            `📖 已收录线索 (${nextFound.length}/5)：${clueDef.notebookTitle}`,
+            `📖 已收录案卷证物：${clueDef.notebookTitle}`,
             'good',
-            3200
+            3400
           );
         }
       }
@@ -683,6 +1020,10 @@ export function LighthouseMysteryGame({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
+        if (activeMinigameRef.current) {
+          handleMinigameClose();
+          return;
+        }
         if (showNotebook) {
           setShowNotebook(false);
           return;
@@ -695,6 +1036,9 @@ export function LighthouseMysteryGame({
       }
 
       if (phaseRef.current !== 'playing') return;
+
+      // Never intercept keys while interactive mini-game or notebook modal is open!
+      if (activeMinigameRef.current) return;
 
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -722,6 +1066,7 @@ export function LighthouseMysteryGame({
         s.pendingPrism = false;
         s.pendingNpcId = null;
         s.pendingStairs = null;
+        s.pendingLever = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
         s.keyRight = true;
         s.walkTargetX = null;
@@ -729,6 +1074,7 @@ export function LighthouseMysteryGame({
         s.pendingPrism = false;
         s.pendingNpcId = null;
         s.pendingStairs = null;
+        s.pendingLever = null;
       } else if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
         if (floor.hasStairsUp) {
           e.preventDefault();
@@ -795,6 +1141,7 @@ export function LighthouseMysteryGame({
     advanceBeat,
     handleClimbStairs,
     handleExitLighthouse,
+    handleMinigameClose,
     showNotebook,
     startClueCutscene,
     startPrismInteraction,
@@ -841,6 +1188,14 @@ export function LighthouseMysteryGame({
               const dir = s.pendingStairs;
               s.pendingStairs = null;
               handleClimbStairs(dir);
+            } else if (s.pendingLever) {
+              const lever = s.pendingLever;
+              s.pendingLever = null;
+              if (lever === 'gear_clutch') {
+                handlePullGearClutchLever();
+              } else {
+                handlePullFresnelShutterLever();
+              }
             } else if (s.pendingPrism) {
               s.pendingPrism = false;
               startPrismInteraction();
@@ -899,7 +1254,7 @@ export function LighthouseMysteryGame({
 
       // 3. Nearby hotspot detection in explore mode
       let closestId: string | null = null;
-      if (stageModeRef.current === 'explore') {
+      if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
         let bestDist = 76;
         for (const c of clues) {
           const d = Math.abs(s.playerX - c.x);
@@ -920,12 +1275,32 @@ export function LighthouseMysteryGame({
         setNearbyHotspotId(closestId);
       }
 
-      // 4. Symphony Finale Light Beam Crescendo
-      if (s.symphonyAnimating || s.stageCue === 'starlight_symphony') {
+      // 4. Symphony Finale Light Beam Crescendo + Cinematic Close-Up Camera & Mechanisms
+      if (
+        s.symphonyAnimating ||
+        s.stageCue === 'starlight_symphony' ||
+        fresnelCompletedRef.current
+      ) {
         s.symphonyProgress = Math.min(1, s.symphonyProgress + dt * 0.65);
       }
+      stepCinematicCamera(s.cinematicCam, dt);
+      s.gearClutchProgress = approachMechanismProgress(
+        s.gearClutchProgress,
+        gearClutchEngagedRef.current ||
+          foundCluesRef.current.includes('counterweight_pin'),
+        dt,
+        0.56
+      );
+      s.beaconIgniteProgress = approachMechanismProgress(
+        s.beaconIgniteProgress,
+        beaconShutterOpenRef.current ||
+          fresnelCompletedRef.current ||
+          s.symphonyAnimating,
+        dt,
+        0.52
+      );
 
-      // 5. Render crisp 2x DPR 640x360 pixel canvas
+      // 5. Render crisp 2x DPR 640x360 pixel canvas (zero shadowBlur!)
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext('2d');
@@ -942,27 +1317,52 @@ export function LighthouseMysteryGame({
             stageModeRef.current === 'cutscene' &&
             Boolean(curBeat && curBeat.speakerId === 'player');
 
-          const isExplore = stageModeRef.current === 'explore';
+          const isExplore =
+            stageModeRef.current === 'explore' && !modalOpenRef.current;
           const allFound = foundCluesRef.current.length >= LIGHTHOUSE_CLUES.length;
 
-          const renderClues: LighthouseRenderClue[] = clues.map((c) => ({
-            id: c.id,
-            x: c.x - c.w / 2,
-            y: c.y - c.h / 2,
-            w: c.w,
-            h: c.h,
-            emoji: c.emoji,
-            label: c.label,
-            inspected: foundCluesRef.current.includes(c.id),
-          }));
+          const renderClues: LighthouseRenderClue[] = clues.map((c) => {
+            const box = LIGHTHOUSE_PROP_HITBOXES[c.id] ?? {
+              x: c.x - c.w / 2,
+              y: c.y - c.h / 2,
+              w: c.w,
+              h: c.h,
+            };
+            return {
+              id: c.id,
+              x: box.x,
+              y: box.y,
+              w: box.w,
+              h: box.h,
+              emoji: c.emoji,
+              label: c.label,
+              inspected: foundCluesRef.current.includes(c.id),
+            };
+          });
+
+          if (s.floorId === 'clockwork') {
+            const clutchBox = LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever;
+            renderClues.push({
+              id: 'gear_clutch_lever',
+              x: clutchBox.x,
+              y: clutchBox.y,
+              w: clutchBox.w,
+              h: clutchBox.h,
+              emoji: '⚙️',
+              label: '青铜离合闸杆',
+              inspected: gearClutchEngagedRef.current,
+              isMechanismLever: true,
+            });
+          }
 
           if (s.floorId === 'lantern_deck') {
+            const prismBox = LIGHTHOUSE_PROP_HITBOXES.starlight_prism_lens;
             renderClues.push({
               id: PRISM_LENS_HOTSPOT.id,
-              x: PRISM_LENS_HOTSPOT.x - PRISM_LENS_HOTSPOT.w / 2,
-              y: PRISM_LENS_HOTSPOT.y - PRISM_LENS_HOTSPOT.h / 2,
-              w: PRISM_LENS_HOTSPOT.w,
-              h: PRISM_LENS_HOTSPOT.h,
+              x: prismBox.x,
+              y: prismBox.y,
+              w: prismBox.w,
+              h: prismBox.h,
               emoji: PRISM_LENS_HOTSPOT.emoji,
               label: allFound
                 ? PRISM_LENS_HOTSPOT.labelReady
@@ -970,6 +1370,18 @@ export function LighthouseMysteryGame({
               inspected: false,
               isFinaleTrigger: true,
               finaleReady: allFound,
+            });
+            const shutterBox = LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever;
+            renderClues.push({
+              id: 'fresnel_shutter_lever',
+              x: shutterBox.x,
+              y: shutterBox.y,
+              w: shutterBox.w,
+              h: shutterBox.h,
+              emoji: '🔦',
+              label: '菲涅耳光闸拉杆',
+              inspected: beaconShutterOpenRef.current,
+              isMechanismLever: true,
             });
           }
 
@@ -988,8 +1400,9 @@ export function LighthouseMysteryGame({
             character,
             actors: visibleActors,
             clues: renderClues,
-            // Hide clue tags during active cutscenes for cinema-clean floating speech bubbles!
-            showInteractiveMarkers: isExplore && !s.symphonyAnimating,
+            showInteractiveMarkers:
+              isExplore && !s.symphonyAnimating && !s.cinematicCam.active,
+            showHints: showHintsRef.current,
             hoveredHotspotId: s.hoveredHotspotId,
             nearbyHotspotId: s.nearbyHotspotId,
             walkTargetX: isExplore ? s.walkTargetX : null,
@@ -1002,6 +1415,9 @@ export function LighthouseMysteryGame({
             allCluesCollected: allFound,
             symphonyProgress: s.symphonyProgress,
             stageCue: s.stageCue,
+            cinematicCam: s.cinematicCam,
+            gearClutchProgress: s.gearClutchProgress,
+            beaconIgniteProgress: s.beaconIgniteProgress,
           };
 
           renderLighthouseFloor(ctx, renderState);
@@ -1017,6 +1433,8 @@ export function LighthouseMysteryGame({
   }, [
     character,
     handleClimbStairs,
+    handlePullFresnelShutterLever,
+    handlePullGearClutchLever,
     phase,
     playerDisplayName,
     startClueCutscene,
@@ -1046,33 +1464,76 @@ export function LighthouseMysteryGame({
     const s = liveRef.current;
     const floor = getLighthouseFloor(s.floorId);
 
-    if (floor.hasStairsDown && pt.x <= 96 && pt.y >= 96 && pt.y <= 272) {
+    // Stairway portals always show clean doorway hover feedback
+    if (
+      floor.hasStairsDown &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.down, LIGHTHOUSE_CLICK_PAD)
+    ) {
       s.hoveredHotspotId = 'stairs_down';
       return;
     }
-    if (floor.hasStairsUp && pt.x >= 544 && pt.y >= 96 && pt.y <= 272) {
+    if (
+      floor.hasStairsUp &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.up, LIGHTHOUSE_CLICK_PAD)
+    ) {
       s.hoveredHotspotId = 'stairs_up';
+      return;
+    }
+
+    // Visible NPC hover (exact 2D sprite bounds + pad)
+    const hoveredNpc = s.actors.find(
+      (a) =>
+        a.visible &&
+        hitTestLighthouseBox(
+          pt.x,
+          pt.y,
+          { x: a.x - 18, y: a.y - 58, w: 36, h: 60 },
+          LIGHTHOUSE_CLICK_PAD
+        )
+    );
+    if (hoveredNpc) {
+      s.hoveredHotspotId = hoveredNpc.id;
+      return;
+    }
+
+    // When showHints is OFF, never reveal hidden clue/lever hover boxes
+    if (!showHintsRef.current) {
+      s.hoveredHotspotId = null;
+      return;
+    }
+
+    if (
+      s.floorId === 'clockwork' &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever, LIGHTHOUSE_CLICK_PAD)
+    ) {
+      s.hoveredHotspotId = 'gear_clutch_lever';
       return;
     }
     if (
       s.floorId === 'lantern_deck' &&
-      pt.x >= PRISM_LENS_HOTSPOT.x - PRISM_LENS_HOTSPOT.w / 2 - 10 &&
-      pt.x <= PRISM_LENS_HOTSPOT.x + PRISM_LENS_HOTSPOT.w / 2 + 10 &&
-      pt.y >= PRISM_LENS_HOTSPOT.y - PRISM_LENS_HOTSPOT.h / 2 - 20 &&
-      pt.y <= PRISM_LENS_HOTSPOT.y + PRISM_LENS_HOTSPOT.h / 2 + 16
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever, LIGHTHOUSE_CLICK_PAD)
+    ) {
+      s.hoveredHotspotId = 'fresnel_shutter_lever';
+      return;
+    }
+    if (
+      s.floorId === 'lantern_deck' &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.starlight_prism_lens, LIGHTHOUSE_CLICK_PAD)
     ) {
       s.hoveredHotspotId = PRISM_LENS_HOTSPOT.id;
       return;
     }
 
     const clues = getLighthouseFloorClues(s.floorId);
-    const hit = clues.find(
-      (c) =>
-        pt.x >= c.x - c.w / 2 - 12 &&
-        pt.x <= c.x + c.w / 2 + 12 &&
-        pt.y >= c.y - c.h / 2 - 24 &&
-        pt.y <= c.y + c.h / 2 + 16
-    );
+    const hit = clues.find((c) => {
+      const box = LIGHTHOUSE_PROP_HITBOXES[c.id] ?? {
+        x: c.x - c.w / 2,
+        y: c.y - c.h / 2,
+        w: c.w,
+        h: c.h,
+      };
+      return hitTestLighthouseBox(pt.x, pt.y, box, LIGHTHOUSE_CLICK_PAD);
+    });
     s.hoveredHotspotId = hit ? hit.id : null;
   };
 
@@ -1089,8 +1550,11 @@ export function LighthouseMysteryGame({
     const s = liveRef.current;
     const floor = getLighthouseFloor(s.floorId);
 
-    // 1. Clicked left stairway (Down)
-    if (floor.hasStairsDown && pt.x <= 98 && pt.y >= 96 && pt.y <= 276) {
+    // 1. Clicked left stairway portal (exact 2D sprite box + 7px pad)
+    if (
+      floor.hasStairsDown &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.down, LIGHTHOUSE_CLICK_PAD)
+    ) {
       if (s.playerX <= STAIRS_DOWN_X + 64) {
         handleClimbStairs('down');
       } else {
@@ -1099,12 +1563,16 @@ export function LighthouseMysteryGame({
         s.pendingClueId = null;
         s.pendingPrism = false;
         s.pendingNpcId = null;
+        s.pendingLever = null;
       }
       return;
     }
 
-    // 2. Clicked right stairway (Up)
-    if (floor.hasStairsUp && pt.x >= 542 && pt.y >= 96 && pt.y <= 276) {
+    // 2. Clicked right stairway portal (exact 2D sprite box + 7px pad)
+    if (
+      floor.hasStairsUp &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_STAIR_HITBOXES.up, LIGHTHOUSE_CLICK_PAD)
+    ) {
       if (s.playerX >= STAIRS_UP_X - 64) {
         handleClimbStairs('up');
       } else {
@@ -1113,17 +1581,55 @@ export function LighthouseMysteryGame({
         s.pendingClueId = null;
         s.pendingPrism = false;
         s.pendingNpcId = null;
+        s.pendingLever = null;
       }
       return;
     }
 
-    // 3. Clicked Floor 4 Prism Lens
+    // 3a. Clicked 3F Physical Bronze Clutch Lever (exact 2D sprite box + 7px pad)
+    if (
+      s.floorId === 'clockwork' &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever, LIGHTHOUSE_CLICK_PAD)
+    ) {
+      const box = LIGHTHOUSE_PROP_HITBOXES.gear_clutch_lever;
+      const leverCenterX = Math.round(box.x + box.w / 2);
+      if (Math.abs(s.playerX - leverCenterX) <= 78) {
+        handlePullGearClutchLever();
+      } else {
+        s.walkTargetX = Math.max(76, Math.min(564, leverCenterX));
+        s.pendingLever = 'gear_clutch';
+        s.pendingClueId = null;
+        s.pendingPrism = false;
+        s.pendingNpcId = null;
+        s.pendingStairs = null;
+      }
+      return;
+    }
+
+    // 3b. Clicked 4F Physical Fresnel Shutter Lever (exact 2D sprite box + 7px pad)
     if (
       s.floorId === 'lantern_deck' &&
-      pt.x >= PRISM_LENS_HOTSPOT.x - PRISM_LENS_HOTSPOT.w / 2 - 12 &&
-      pt.x <= PRISM_LENS_HOTSPOT.x + PRISM_LENS_HOTSPOT.w / 2 + 12 &&
-      pt.y >= PRISM_LENS_HOTSPOT.y - PRISM_LENS_HOTSPOT.h / 2 - 22 &&
-      pt.y <= PRISM_LENS_HOTSPOT.y + PRISM_LENS_HOTSPOT.h / 2 + 18
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever, LIGHTHOUSE_CLICK_PAD)
+    ) {
+      const box = LIGHTHOUSE_PROP_HITBOXES.fresnel_shutter_lever;
+      const leverCenterX = Math.round(box.x + box.w / 2);
+      if (Math.abs(s.playerX - leverCenterX) <= 78) {
+        handlePullFresnelShutterLever();
+      } else {
+        s.walkTargetX = Math.max(76, Math.min(564, leverCenterX));
+        s.pendingLever = 'fresnel_shutter';
+        s.pendingClueId = null;
+        s.pendingPrism = false;
+        s.pendingNpcId = null;
+        s.pendingStairs = null;
+      }
+      return;
+    }
+
+    // 3c. Clicked Floor 4 Prism Lens (exact 2D sprite box + 7px pad)
+    if (
+      s.floorId === 'lantern_deck' &&
+      hitTestLighthouseBox(pt.x, pt.y, LIGHTHOUSE_PROP_HITBOXES.starlight_prism_lens, LIGHTHOUSE_CLICK_PAD)
     ) {
       if (Math.abs(s.playerX - PRISM_LENS_HOTSPOT.x) <= 84) {
         startPrismInteraction();
@@ -1133,21 +1639,30 @@ export function LighthouseMysteryGame({
         s.pendingClueId = null;
         s.pendingNpcId = null;
         s.pendingStairs = null;
+        s.pendingLever = null;
       }
       return;
     }
 
-    // 4. Clicked Clue Hotspot
+    // 4. Clicked Clue Prop (exact 2D sprite box + 7px pad)
     const clues = getLighthouseFloorClues(s.floorId);
-    const hitClue = clues.find(
-      (c) =>
-        pt.x >= c.x - c.w / 2 - 14 &&
-        pt.x <= c.x + c.w / 2 + 14 &&
-        pt.y >= c.y - c.h / 2 - 24 &&
-        pt.y <= c.y + c.h / 2 + 18
-    );
+    const hitClue = clues.find((c) => {
+      const box = LIGHTHOUSE_PROP_HITBOXES[c.id] ?? {
+        x: c.x - c.w / 2,
+        y: c.y - c.h / 2,
+        w: c.w,
+        h: c.h,
+      };
+      return hitTestLighthouseBox(pt.x, pt.y, box, LIGHTHOUSE_CLICK_PAD);
+    });
     if (hitClue) {
-      const targetX = Math.max(76, Math.min(564, hitClue.x));
+      const box = LIGHTHOUSE_PROP_HITBOXES[hitClue.id] ?? {
+        x: hitClue.x - hitClue.w / 2,
+        y: hitClue.y - hitClue.h / 2,
+        w: hitClue.w,
+        h: hitClue.h,
+      };
+      const targetX = Math.max(76, Math.min(564, Math.round(box.x + box.w / 2)));
       if (Math.abs(s.playerX - targetX) <= 80) {
         startClueCutscene(hitClue);
       } else {
@@ -1156,17 +1671,21 @@ export function LighthouseMysteryGame({
         s.pendingPrism = false;
         s.pendingNpcId = null;
         s.pendingStairs = null;
+        s.pendingLever = null;
       }
       return;
     }
 
-    // 5. Clicked a visible NPC to chat
+    // 5. Clicked a visible NPC to chat (exact 2D sprite box + 7px pad)
     const hitNpc = s.actors.find(
       (a) =>
         a.visible &&
-        Math.abs(pt.x - a.x) <= 24 &&
-        pt.y >= a.y - 62 &&
-        pt.y <= a.y + 12
+        hitTestLighthouseBox(
+          pt.x,
+          pt.y,
+          { x: a.x - 18, y: a.y - 58, w: 36, h: 60 },
+          LIGHTHOUSE_CLICK_PAD
+        )
     );
     if (hitNpc && floor.npcChatBeats?.[hitNpc.id]) {
       const stopX = Math.max(
@@ -1181,19 +1700,21 @@ export function LighthouseMysteryGame({
         s.pendingClueId = null;
         s.pendingPrism = false;
         s.pendingStairs = null;
+        s.pendingLever = null;
       }
       return;
     }
 
-    // 6. Smoothly walk to clicked X position
+    // 6. Clicking empty floor/wall simply walks the player to clicked X — never triggers hidden switches!
     s.walkTargetX = Math.max(66, Math.min(574, pt.x));
     s.pendingClueId = null;
     s.pendingPrism = false;
     s.pendingNpcId = null;
     s.pendingStairs = null;
+    s.pendingLever = null;
   };
 
-  // ---- Clue Notebook Modal ----
+  // ---- 1998 Case Dossier / Notebook Modal ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
     return (
@@ -1202,20 +1723,20 @@ export function LighthouseMysteryGame({
         onClick={() => setShowNotebook(false)}
       >
         <div
-          className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-sky-400/60 bg-slate-950 text-slate-100 shadow-2xl"
+          className="flex max-h-[calc(100dvh-16px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-amber-400/60 bg-slate-950 text-slate-100 shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-sky-500/30 bg-slate-900/95 px-3 py-2">
+          <div className="flex items-center justify-between border-b border-amber-500/30 bg-slate-900/95 px-3 py-2">
             <div className="flex items-center gap-2">
-              <ScrollText className="h-4 w-4 text-sky-300" />
-              <span className="text-sm font-black tracking-wide text-sky-200">
-                📖 《雾海灯塔 · 守夜线索手账》（{foundClues.length}/{LIGHTHOUSE_CLUES.length}）
+              <ScrollText className="h-4 w-4 text-amber-300" />
+              <span className="text-sm font-black tracking-wide text-amber-200">
+                📖 《1998 星光灯塔海难案卷》· 当前：{chapterProgress.currentChapter.fullLabel}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowNotebook(false)}
-              className="inline-flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-950/75 px-2 py-1 text-xs font-black text-sky-100 hover:bg-sky-900"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-950/75 px-2 py-1 text-xs font-black text-amber-100 hover:bg-amber-900"
             >
               <X className="h-3.5 w-3.5" />
               <span>关闭</span>
@@ -1223,6 +1744,32 @@ export function LighthouseMysteryGame({
           </div>
 
           <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+            {/* 5-Act Summary Strip */}
+            <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-amber-500/25 bg-slate-900/70 p-2 sm:grid-cols-5">
+              {LIGHTHOUSE_CHAPTERS.map((ch) => {
+                const done = chapterProgress.completedActs.has(ch.act);
+                const active = chapterProgress.currentAct === ch.act;
+                return (
+                  <div
+                    key={ch.act}
+                    className={`rounded-md border px-2 py-1 text-center text-[10px] font-bold ${
+                      done
+                        ? 'border-emerald-400/50 bg-emerald-950/50 text-emerald-200'
+                        : active
+                          ? 'border-amber-400/80 bg-amber-950/65 text-amber-100'
+                          : 'border-slate-800 bg-slate-950/60 text-slate-400'
+                    }`}
+                  >
+                    <div>
+                      {done ? '✓ ' : ''}
+                      {ch.badge}
+                    </div>
+                    <div className="truncate">{ch.title}</div>
+                  </div>
+                );
+              })}
+            </div>
+
             {LIGHTHOUSE_CLUES.map((clue) => {
               const found = foundClues.includes(clue.id);
               return (
@@ -1236,13 +1783,20 @@ export function LighthouseMysteryGame({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="font-black text-amber-200">
-                      #{clue.index} {found ? `${clue.emoji} ${clue.notebookTitle}` : `🔒 ${clue.floorShortLabel} · 待调查线索`}
+                      第 {clue.act} 幕 ·{' '}
+                      {found
+                        ? `${clue.emoji} ${clue.notebookTitle}`
+                        : `🔒 ${clue.floorShortLabel} · 待查证物`}
                     </span>
                     <button
                       type="button"
                       onClick={() => {
                         setShowNotebook(false);
-                        if (phase === 'playing' && stageMode === 'explore' && floorId !== clue.floorId) {
+                        if (
+                          phase === 'playing' &&
+                          stageMode === 'explore' &&
+                          floorId !== clue.floorId
+                        ) {
                           enterFloor(clue.floorId, 'left');
                         }
                       }}
@@ -1253,14 +1807,20 @@ export function LighthouseMysteryGame({
                   </div>
                   {found ? (
                     <>
-                      <p className="mt-1 leading-relaxed text-slate-200">{clue.notebookSummary}</p>
+                      <p className="mt-1 leading-relaxed text-slate-200">
+                        {clue.notebookSummary}
+                      </p>
                       <p className="mt-1.5 rounded bg-slate-950/85 px-2.5 py-1 text-[11px] font-bold text-amber-200/95">
                         {clue.notebookQuote}
                       </p>
                     </>
                   ) : (
                     <p className="mt-1 text-slate-400">
-                      前往 {clue.floorShortLabel} 漫步并点击发光线索即可自动收录进手账。
+                      前往 {clue.floorShortLabel} 调查「{clue.label}」
+                      {clue.requiresMinigame
+                        ? '（含实感配重稳频机关）'
+                        : ''}
+                      即可收录进 1998 案卷。
                     </p>
                   )}
                 </div>
@@ -1275,12 +1835,12 @@ export function LighthouseMysteryGame({
               }`}
             >
               <div className="font-black text-cyan-200">
-                🌟 终幕线索 · 四楼星穹菲涅尔主棱镜
+                🌟 第 4/5 幕 · 四楼菲涅尔三棱镜聚光与归航雾笛 → 终幕昭雪
               </div>
               <p className="mt-1 leading-relaxed">
                 {allCluesCollected
-                  ? '全部 5 条线索已集齐！立刻登上四楼「星穹菲涅尔灯台」，点亮中央主棱镜即可触发「✨ 雾海回声大合奏结局」！'
-                  : `已收集 ${foundClues.length}/5 条线索。收集满全部 5 条线索后，四楼星穹主棱镜将绽放星光指引雾海回声。`}
+                  ? '全部案卷证物与百年铜齿已校准完毕！立刻登上四楼「星穹菲涅尔灯台」，完成三棱镜聚光与「短·短·长」归航雾笛，见证全港鸣笛昭雪！'
+                  : '完成前三幕查证与三楼百年铜齿校准后，登上四楼启动菲涅尔主棱镜即可迎来终幕高潮。'}
               </p>
             </div>
           </div>
@@ -1290,14 +1850,14 @@ export function LighthouseMysteryGame({
   };
 
   // ============================================================================
-  // RENDER: LOBBY PHASE (Spoiler-Free Pure Story Exploration Lobby)
+  // RENDER: LOBBY PHASE (Strictly Spoiler-Free Suspense Hook!)
   // ============================================================================
   if (phase === 'lobby') {
     return (
       <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#06101f] via-[#0b1f36] to-[#06101d] p-2 text-slate-100">
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-sky-400/45 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5">
+        <div className="max-h-[calc(100dvh-16px)] w-full max-w-3xl overflow-y-auto rounded-2xl border-2 border-amber-400/45 bg-slate-950/92 p-3.5 shadow-2xl sm:p-5">
           {/* Header with Prominent Top-Left 返回灯塔大厅 Button */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -1310,7 +1870,7 @@ export function LighthouseMysteryGame({
                 <span>返回灯塔大厅</span>
               </button>
               <div className="flex items-center gap-2">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/50 bg-sky-950 text-xl">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-sky-950 text-xl">
                   🗼
                 </div>
                 <div>
@@ -1318,8 +1878,8 @@ export function LighthouseMysteryGame({
                     <h1 className="text-base font-black tracking-wide text-amber-200 sm:text-xl">
                       《{LIGHTHOUSE_LOBBY_META.title}》
                     </h1>
-                    <span className="rounded bg-cyan-900/80 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
-                      纯剧情探索副本
+                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 border border-amber-400/40">
+                      五幕悬案剧场
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-400">
@@ -1330,14 +1890,14 @@ export function LighthouseMysteryGame({
             </div>
           </div>
 
-          {/* Spoiler-Free Premise */}
-          <div className="mt-3 rounded-xl border border-sky-400/35 bg-gradient-to-r from-sky-950/75 via-slate-900/90 to-amber-950/60 p-3 text-xs leading-relaxed text-sky-50">
+          {/* Spoiler-Free 1998 Suspense Hook */}
+          <div className="mt-3 rounded-xl border border-amber-400/35 bg-gradient-to-r from-sky-950/80 via-slate-900/92 to-amber-950/65 p-3 text-xs leading-relaxed text-sky-50">
             <p>{LIGHTHOUSE_LOBBY_META.premise}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {LIGHTHOUSE_LOBBY_META.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="rounded-full border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200"
+                  className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200"
                 >
                   ✨ {tag}
                 </span>
@@ -1358,7 +1918,7 @@ export function LighthouseMysteryGame({
           {/* Spoiler-Free Cast Preview */}
           <div className="mt-3">
             <div className="mb-1.5 text-[11px] font-bold text-slate-400">
-              🐾 灯塔守夜伙伴
+              🐾 1998 悬案人物
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {LIGHTHOUSE_LOBBY_META.castPreview.map((c) => (
@@ -1383,16 +1943,18 @@ export function LighthouseMysteryGame({
             </div>
           </div>
 
-          {/* 4 Vertical Floors Preview */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-            {LIGHTHOUSE_FLOORS.map((fl) => (
+          {/* 5-Act Chapter Overview (Spoiler-Free) */}
+          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+            {LIGHTHOUSE_CHAPTERS.map((ch) => (
               <div
-                key={fl.id}
+                key={ch.act}
                 className="rounded-lg border border-slate-800 bg-slate-900/70 px-2 py-1.5 text-center"
               >
-                <div className="text-[10px] font-black text-sky-300">{fl.code}</div>
-                <div className="truncate text-[11px] font-bold text-amber-100">
-                  {fl.name}
+                <div className="text-[10px] font-black text-amber-300">
+                  {ch.badge}
+                </div>
+                <div className="truncate text-[11px] font-bold text-sky-100">
+                  {ch.title}
                 </div>
               </div>
             ))}
@@ -1402,14 +1964,16 @@ export function LighthouseMysteryGame({
           <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => startExploration(false)}
+              onClick={() => startExploration(save.cleared)}
               className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-300/85 bg-gradient-to-r from-amber-400 to-yellow-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
             >
               <Compass className="h-4 w-4" />
               <span>
-                {save.discoveredClues.length > 0 && !save.cleared
-                  ? `继续雾海探索 (${save.discoveredClues.length}/5 线索)`
-                  : '步入一楼 · 开启雾海探秘'}
+                {save.cleared
+                  ? '重温五幕海难悬案 · 步入一楼'
+                  : save.discoveredClues.length > 0
+                    ? `继续调查 · ${chapterProgress.currentChapter.badge}`
+                    : '步入一楼 · 揭开 1998 雾海悬案'}
               </span>
             </button>
 
@@ -1420,7 +1984,7 @@ export function LighthouseMysteryGame({
             >
               <BookOpen className="h-4 w-4" />
               <span>
-                守夜线索手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})
+                1998 海难案卷手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})
               </span>
             </button>
           </div>
@@ -1432,14 +1996,14 @@ export function LighthouseMysteryGame({
   }
 
   // ============================================================================
-  // RENDER: STARLIGHT SYMPHONY FINALE CELEBRATION PHASE
+  // RENDER: ACT 5 VINDICATION FINALE CELEBRATION PHASE
   // ============================================================================
   if (phase === 'ending') {
     return (
       <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#061224] via-[#0e2642] to-[#06101e] p-2 text-slate-100">
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-cyan-300/75 bg-gradient-to-b from-slate-900 via-[#0f2138] to-slate-950 p-4 shadow-2xl sm:p-5">
+        <div className="max-h-[calc(100dvh-16px)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-300/75 bg-gradient-to-b from-slate-900 via-[#0f2138] to-slate-950 p-4 shadow-2xl sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
             <button
               type="button"
@@ -1455,7 +2019,7 @@ export function LighthouseMysteryGame({
           </div>
 
           <div className="mt-3 flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-cyan-300/60 bg-sky-950 text-2xl">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-300/60 bg-sky-950 text-2xl">
               {LIGHTHOUSE_ENDING_META.emoji}
             </div>
             <div>
@@ -1468,7 +2032,7 @@ export function LighthouseMysteryGame({
             </div>
           </div>
 
-          <div className="mt-3 space-y-2 rounded-xl border border-cyan-500/30 bg-slate-950/80 p-3 text-xs leading-relaxed text-slate-200 sm:text-sm">
+          <div className="mt-3 space-y-2 rounded-xl border border-amber-400/30 bg-slate-950/80 p-3 text-xs leading-relaxed text-slate-200 sm:text-sm">
             {LIGHTHOUSE_ENDING_META.epilogue.map((line, i) => (
               <p key={i}>{line}</p>
             ))}
@@ -1476,14 +2040,14 @@ export function LighthouseMysteryGame({
 
           <div className="mt-3 grid grid-cols-3 gap-2">
             <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">线索收录</div>
+              <div className="text-[10px] text-slate-400">五幕主线剧情</div>
               <div className="text-sm font-black text-emerald-300">
-                {LIGHTHOUSE_CLUES.length} / {LIGHTHOUSE_CLUES.length}
+                5 / 5 幕全通
               </div>
             </div>
             <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">灯塔层数</div>
-              <div className="text-sm font-black text-sky-300">4 / 4 层</div>
+              <div className="text-[10px] text-slate-400">实感灯塔机关</div>
+              <div className="text-sm font-black text-sky-300">2 / 2 校准</div>
             </div>
             <div className="rounded-lg border border-amber-400/50 bg-amber-950/45 p-2 text-center">
               <div className="text-[10px] text-amber-200">
@@ -1502,7 +2066,7 @@ export function LighthouseMysteryGame({
               className="flex items-center justify-center gap-1.5 rounded-xl border border-cyan-400/55 bg-slate-900 px-3 py-2 text-xs font-bold text-cyan-200 hover:bg-slate-800"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>重温雾海剧情</span>
+              <span>重温五幕剧情</span>
             </button>
             <button
               type="button"
@@ -1519,7 +2083,7 @@ export function LighthouseMysteryGame({
   }
 
   // ============================================================================
-  // RENDER: PLAYING PHASE (4-Floor Free Exploration + Floating-Bubble Theater)
+  // RENDER: PLAYING PHASE (5-Act Chapter HUD + 4-Floor Stage + 2 Mini-Games)
   // ============================================================================
   const resolvedSpeakerName =
     currentBeat?.speakerId === 'player'
@@ -1539,7 +2103,7 @@ export function LighthouseMysteryGame({
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050c18] text-slate-100">
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* SLIM TOP HUD — Prominent Top-Left 返回灯塔大厅 Button + 4-Floor Switcher */}
+      {/* SLIM TOP HUD — Prominent Top-Left 返回灯塔大厅 + 4-Floor Switcher + Case Dossier */}
       <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
         <div className="flex min-w-0 items-center gap-1.5">
           <button
@@ -1567,7 +2131,11 @@ export function LighthouseMysteryGame({
                 <button
                   key={fl.id}
                   type="button"
-                  disabled={stageMode !== 'explore' || liveRef.current.symphonyAnimating}
+                  disabled={
+                    stageMode !== 'explore' ||
+                    activeMinigame !== null ||
+                    liveRef.current.symphonyAnimating
+                  }
                   onClick={() => {
                     if (fl.id === floorId) return;
                     if (!muted) soundEngine.playDoorOpen();
@@ -1602,22 +2170,36 @@ export function LighthouseMysteryGame({
         <div className="flex items-center gap-1">
           <button
             type="button"
+            onClick={() => setShowHints((v) => !v)}
+            className={`flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
+              showHints
+                ? 'border-cyan-300/85 bg-cyan-950/90 text-cyan-100 shadow-sm'
+                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            }`}
+            title={showHints ? '隐藏线索与机关提示框' : '显示线索与机关提示框'}
+          >
+            <span>🔍</span>
+            <span>提示框</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowNotebook(true)}
             className={`flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
               allCluesCollected
                 ? 'border-cyan-400/70 bg-cyan-950/80 text-cyan-100 hover:bg-cyan-900'
                 : 'border-amber-500/50 bg-amber-950/70 text-amber-200 hover:bg-amber-900/75'
             }`}
-            title="打开守夜线索手账 (Tab)"
+            title="打开 1998 海难案卷手账 (Tab)"
           >
             {allCluesCollected ? (
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
             ) : (
               <ScrollText className="h-3.5 w-3.5" />
             )}
-            <span className="hidden sm:inline">手账</span>
+            <span className="hidden sm:inline">案卷</span>
             <span className="rounded bg-black/30 px-1 text-[10px]">
-              {foundClues.length}/{LIGHTHOUSE_CLUES.length}
+              {chapterProgress.currentAct}/5 幕
             </span>
           </button>
 
@@ -1638,6 +2220,7 @@ export function LighthouseMysteryGame({
             type="button"
             onClick={() => {
               clearTimers();
+              setActiveMinigame(null);
               setPhase('lobby');
             }}
             className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
@@ -1647,23 +2230,73 @@ export function LighthouseMysteryGame({
         </div>
       </header>
 
-      {/* SLIM AMBIENT OBJECTIVE STRIP ABOVE STAGE */}
-      <div className="shrink-0 border-b border-slate-800/75 bg-gradient-to-r from-[#0a1526] via-[#0f2238] to-[#0a1526] px-3 py-1 text-center text-[11px] font-bold text-sky-100/95 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
-        {stageMode === 'cutscene' ? (
-          <span>🎬 剧场演出中 · 点击画面或按 Space 继续</span>
-        ) : allCluesCollected ? (
-          <span className="text-cyan-200">
-            🌟 全部 5 条线索已集齐！前往四楼「星穹菲涅尔灯台」点亮主棱镜，奏响雾海回声大合奏！
+      {/* 📖 5-ACT CHAPTER PROGRESS BAR + GOLDEN NARRATIVE OBJECTIVE BANNER */}
+      <div className="z-10 shrink-0 border-b border-amber-500/30 bg-gradient-to-r from-[#130e08] via-[#1b150c] to-[#0b1626] px-2.5 py-1 [@media(max-height:460px)]:py-0.5">
+        {/* 5-Act Chapter Progress Strip */}
+        <div className="no-scrollbar flex items-center justify-center gap-1 overflow-x-auto pb-1 [@media(max-height:460px)]:hidden">
+          <span className="shrink-0 text-[10px] font-black text-amber-300/90">
+            📖 剧情章节：
           </span>
-        ) : (
-          <span>🧭 {currentFloor.ambientHint}</span>
-        )}
+          {LIGHTHOUSE_CHAPTERS.map((ch, idx) => {
+            const done = chapterProgress.completedActs.has(ch.act);
+            const active = chapterProgress.currentAct === ch.act;
+            return (
+              <React.Fragment key={ch.act}>
+                <button
+                  type="button"
+                  disabled={
+                    stageMode !== 'explore' ||
+                    activeMinigame !== null ||
+                    liveRef.current.symphonyAnimating
+                  }
+                  onClick={() => {
+                    if (ch.floorId === floorId) return;
+                    if (!muted) soundEngine.playDoorOpen();
+                    enterFloor(ch.floorId, 'left');
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black transition ${
+                    active
+                      ? 'border-amber-300/90 bg-gradient-to-r from-amber-500/30 to-yellow-400/25 text-amber-100 shadow-sm'
+                      : done
+                        ? 'border-emerald-400/50 bg-emerald-950/55 text-emerald-200 hover:bg-emerald-900/60'
+                        : 'border-slate-700/70 bg-slate-900/70 text-slate-400 hover:border-slate-600'
+                  } disabled:cursor-default`}
+                  title={ch.objective}
+                >
+                  {done && !active && (
+                    <CheckCircle2 className="h-3 w-3 text-emerald-300" />
+                  )}
+                  <span>{ch.fullLabel}</span>
+                </button>
+                {idx < LIGHTHOUSE_CHAPTERS.length - 1 && (
+                  <span className="shrink-0 text-[10px] text-amber-500/50">→</span>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </div>
+
+        {/* Golden Narrative Objective Banner */}
+        <div className="flex items-center justify-center gap-1.5 text-center text-[11px] font-bold [@media(max-height:460px)]:text-[10px]">
+          <span className="shrink-0 rounded border border-amber-400/55 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+            {chapterProgress.currentChapter.fullLabel}
+          </span>
+          {stageMode === 'cutscene' ? (
+            <span className="truncate text-amber-100/95">
+              🎬 剧场演出中 · 点击画面或按 Space 继续剧情
+            </span>
+          ) : (
+            <span className="truncate text-amber-100">
+              ✦ {chapterProgress.objectiveText}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* MAIN 16:9 KOI-DENSITY LIGHTHOUSE STAGE */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040914] px-2 py-1.5">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040914] px-2 py-1">
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-132px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-sky-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)]"
+          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-164px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-sky-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)]"
           style={{ containerType: 'inline-size' }}
         >
           <canvas
@@ -1683,7 +2316,7 @@ export function LighthouseMysteryGame({
             <div
               className={`pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-full border px-3 py-1 text-[11px] font-black shadow-lg backdrop-blur-xs ${
                 toast.tone === 'starlight'
-                  ? 'border-cyan-300/80 bg-cyan-950/92 text-cyan-100'
+                  ? 'border-amber-300/85 bg-amber-950/92 text-amber-100'
                   : toast.tone === 'good'
                     ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'
                     : 'border-sky-400/60 bg-slate-950/90 text-sky-100'
@@ -1694,7 +2327,7 @@ export function LighthouseMysteryGame({
           )}
 
           {/* COMPACT FLOATING SPEECH BUBBLE (Anchored cleanly above speaking actor) */}
-          {stageMode === 'cutscene' && currentBeat && bubbleMode && (
+          {stageMode === 'cutscene' && currentBeat && bubbleMode && !activeMinigame && (
             <div
               onClick={advanceBeat}
               className="absolute z-20 cursor-pointer transition-all duration-150"
@@ -1704,21 +2337,21 @@ export function LighthouseMysteryGame({
                       left: '50%',
                       top: '8%',
                       transform: 'translateX(-50%)',
-                      width: 'min(368px, 78cqw)',
+                      width: 'min(388px, 80cqw)',
                     }
                   : {
                       left: `${bubbleLeftPct}%`,
                       bottom: `${bubbleBottomPct}%`,
                       transform: 'translateX(-50%)',
-                      maxWidth: 'min(268px, 48cqw)',
-                      minWidth: 'min(148px, 34cqw)',
+                      maxWidth: 'min(286px, 50cqw)',
+                      minWidth: 'min(154px, 34cqw)',
                     }
               }
             >
               <div
-                className={`no-scrollbar max-h-[8.5em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
+                className={`no-scrollbar max-h-[9.5em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
                   isNarratorBeat
-                    ? 'border-cyan-400/70 bg-[#0b182c]/95 text-sky-100'
+                    ? 'border-amber-400/75 bg-[#0b182c]/95 text-amber-50'
                     : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
                 }`}
                 style={{ fontSize: 'clamp(9px, 1.55cqw, 11.5px)', lineHeight: 1.45 }}
@@ -1727,7 +2360,7 @@ export function LighthouseMysteryGame({
                   <span
                     className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
                       isNarratorBeat
-                        ? 'bg-cyan-500/20 text-cyan-200'
+                        ? 'bg-amber-500/20 text-amber-200'
                         : 'bg-[#1e3a5f] text-[#fef08a]'
                     }`}
                   >
@@ -1746,10 +2379,10 @@ export function LighthouseMysteryGame({
           )}
 
           {/* OPTIONAL CLASSIC SUBTITLE BAR */}
-          {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
+          {stageMode === 'cutscene' && currentBeat && !bubbleMode && !activeMinigame && (
             <div
               onClick={advanceBeat}
-              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer rounded-xl border-2 border-sky-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
+              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer rounded-xl border-2 border-amber-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
             >
               <div className="flex items-center justify-between text-xs font-black text-amber-300">
                 <span>{resolvedSpeakerName}</span>
@@ -1861,25 +2494,55 @@ export function LighthouseMysteryGame({
               )}
 
               <span className="ml-1 hidden text-[11px] font-semibold text-slate-400 lg:inline">
-                WASD/方向键或点击画面漫步 · 上下旋梯自由切换四层
+                WASD/方向键或点击画面漫步 · 上下旋梯自由穿梭四层
               </span>
             </div>
 
-            {/* Contextual Investigate / Finale Action Button */}
+            {/* Contextual Hint / Mechanism / Clue Actions (strictly gated by showHints so hidden switches stay unspoiled!) */}
             <div className="flex shrink-0 items-center gap-1.5">
-              {nearbyHotspotId === PRISM_LENS_HOTSPOT.id && (
+              {!showHints && (
+                <span className="hidden text-[11px] font-semibold text-slate-400 sm:inline">
+                  观察画面并点击器物、拉杆或人物交互
+                </span>
+              )}
+
+              {showHints && floorId === 'clockwork' && (
+                <button
+                  type="button"
+                  onClick={handlePullGearClutchLever}
+                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-400/85 bg-gradient-to-r from-amber-900/95 to-yellow-800/90 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-md transition hover:brightness-110"
+                  title="触发三楼青铜离合闸杆特写：吊起配重、咬合铜齿并震落走私印戒"
+                >
+                  <span>⚙️</span>
+                  <span>扳下青铜离合闸杆</span>
+                </button>
+              )}
+
+              {showHints && floorId === 'lantern_deck' && (
+                <button
+                  type="button"
+                  onClick={handlePullFresnelShutterLever}
+                  className="inline-flex items-center gap-1 rounded-lg border-2 border-sky-300/85 bg-gradient-to-r from-sky-900/95 to-cyan-800/90 px-2.5 py-1 text-[11px] font-black text-cyan-100 shadow-md transition hover:brightness-110"
+                  title="触发四楼菲涅耳光闸拉杆特写：开启青铜光闸并引爆星光主束"
+                >
+                  <span>🔦</span>
+                  <span>拉起菲涅耳光闸</span>
+                </button>
+              )}
+
+              {showHints && nearbyHotspotId === PRISM_LENS_HOTSPOT.id && (
                 <button
                   type="button"
                   onClick={startPrismInteraction}
                   className={`inline-flex items-center gap-1 rounded-lg border-2 px-3 py-1 text-[11px] font-black shadow-md ${
                     allCluesCollected
-                      ? 'border-cyan-200 bg-gradient-to-r from-cyan-300 to-amber-300 text-slate-950 hover:brightness-105'
+                      ? 'border-cyan-200 bg-gradient-to-r from-amber-300 to-cyan-300 text-slate-950 hover:brightness-105'
                       : 'border-sky-400/70 bg-sky-950/90 text-sky-100 hover:bg-sky-900'
                   }`}
                 >
                   <span>🌟</span>
                   <span>
-                    {allCluesCollected ? '点亮星穹主棱镜' : '查看星穹主棱镜'}
+                    {allCluesCollected ? '启动三棱镜与雾笛' : '查看菲涅尔主棱镜'}
                   </span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">
                     [E]
@@ -1887,7 +2550,7 @@ export function LighthouseMysteryGame({
                 </button>
               )}
 
-              {nearbyClue && (
+              {showHints && nearbyClue && (
                 <button
                   type="button"
                   onClick={() => startClueCutscene(nearbyClue)}
@@ -1895,7 +2558,12 @@ export function LighthouseMysteryGame({
                 >
                   <span>{nearbyClue.emoji}</span>
                   <span>
-                    {foundClues.includes(nearbyClue.id) ? '重温' : '调查'}「{nearbyClue.label}」
+                    {foundClues.includes(nearbyClue.id)
+                      ? '重温'
+                      : nearbyClue.requiresMinigame
+                        ? '操作机关'
+                        : '查证'}
+                    「{nearbyClue.label}」
                   </span>
                   <span className="hidden font-mono text-[10px] opacity-75 sm:inline">
                     [E]
@@ -1903,7 +2571,8 @@ export function LighthouseMysteryGame({
                 </button>
               )}
 
-              {!nearbyClue &&
+              {showHints &&
+                !nearbyClue &&
                 nearbyHotspotId !== PRISM_LENS_HOTSPOT.id &&
                 allCluesCollected &&
                 floorId !== 'lantern_deck' && (
@@ -1913,13 +2582,14 @@ export function LighthouseMysteryGame({
                       if (!muted) soundEngine.playDoorOpen();
                       enterFloor('lantern_deck', 'left');
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border-2 border-cyan-300 bg-gradient-to-r from-cyan-300 to-amber-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                    className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-300 to-cyan-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
                   >
-                    <span>🌟 直达四楼点亮星穹灯台 →</span>
+                    <span>🌟 直达四楼 · 聚光鸣笛 →</span>
                   </button>
                 )}
 
-              {!nearbyClue &&
+              {showHints &&
+                !nearbyClue &&
                 nearbyHotspotId !== PRISM_LENS_HOTSPOT.id &&
                 !allCluesCollected && (
                   <button
@@ -1929,10 +2599,11 @@ export function LighthouseMysteryGame({
                         (c) => !foundClues.includes(c.id)
                       );
                       if (nextOnFloor) {
-                        liveRef.current.walkTargetX = Math.max(
-                          76,
-                          Math.min(564, nextOnFloor.x)
-                        );
+                        const box = LIGHTHOUSE_PROP_HITBOXES[nextOnFloor.id];
+                        const tx = box
+                          ? Math.round(box.x + box.w / 2)
+                          : nextOnFloor.x;
+                        liveRef.current.walkTargetX = Math.max(76, Math.min(564, tx));
                         liveRef.current.pendingClueId = nextOnFloor.id;
                       } else {
                         const nextAny = LIGHTHOUSE_CLUES.find(
@@ -1946,7 +2617,7 @@ export function LighthouseMysteryGame({
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-950/75 px-3 py-1 text-[11px] font-black text-amber-200 hover:bg-amber-900"
                   >
-                    <span>🔍 前往下一处线索</span>
+                    <span>🔍 推进当前章节调查</span>
                   </button>
                 )}
             </div>
@@ -1955,6 +2626,13 @@ export function LighthouseMysteryGame({
       </footer>
 
       {renderNotebookModal()}
+
+      {/* BESPOKE TACTILE INTERACTIVE MINI-GAMES MODAL (`lighthouse_clockwork` & `lighthouse_fresnel`) */}
+      <MysteryMinigameModal
+        gameId={activeMinigame}
+        onComplete={handleMinigameComplete}
+        onClose={handleMinigameClose}
+      />
     </div>
   );
 }

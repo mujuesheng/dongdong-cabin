@@ -24,12 +24,23 @@ import {
   drawMysteryCastSprite,
   type MysteryCastSpriteId,
 } from './mysteryCastSprites';
+import {
+  drawCachedFoliageCanopy,
+  drawCrispBambooLeafFan,
+  drawGnarledBranch,
+  drawShojiMapleLeafSilhouette,
+} from './pixelFoliageEngine';
 import type { StoryActorPose, StoryEmoteId } from './storyTheaterTypes';
 import type {
   FolkloreSpeciesId,
   MapleSceneId,
   MapleStageCue,
 } from './mapleParadeScript';
+import {
+  beginCinematicCameraTransform,
+  endCinematicCameraTransform,
+  type CinematicCameraState,
+} from './cinematicCamera';
 
 export const MAPLE_W = 640;
 export const MAPLE_H = 360;
@@ -64,9 +75,56 @@ export interface MapleRenderActor {
   squashY?: number;
 }
 
+export interface MapleSpriteRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Exact 1:1 logical 640×360 bounding boxes matching every painted prop in the 1280×720 artwork.
+ * Shared between `🔍 提示框` fitted corner brackets and 2D click hit-testing.
+ */
+export const MAPLE_PROP_RECTS: Readonly<Record<string, MapleSpriteRect>> = {
+  // Scene 1: Hanging copper wind-chime + tanzaku poem slip (hi-res x:554..614, y:306..410)
+  hs_wind_chime: { x: 277, y: 153, w: 30, h: 52 },
+  // Scene 2: Low lacquered chabudai tea table + tetsubin + amber & shadowless cups (hi-res x:344..564, y:378..516)
+  hs_amber_tea: { x: 172, y: 189, w: 110, h: 69 },
+  // Scene 2: Storyteller's lectern + unrolled lantern tally scroll (hi-res x:628..772, y:366..516)
+  hs_lantern_count: { x: 314, y: 183, w: 72, h: 75 },
+  // Scene 3: Standing hero crimson-gold maple wagasa above workbench (hi-res x:468..636, y:320..436)
+  hs_red_umbrella: { x: 234, y: 160, w: 84, h: 58 },
+  // Scene 4: Mossy stone altar bench + glowing emerald bamboo flute (hi-res x:470..650, y:402..516)
+  hs_flute_guide: { x: 235, y: 201, w: 90, h: 57 },
+  // Scene 5: Ancient bronze shrine brazier & giant Main Return Lantern (hi-res x:566..714, y:280..516)
+  hs_heart_lantern: { x: 283, y: 140, w: 74, h: 118 },
+};
+
+/** Exact 1:1 logical 640×360 bounding boxes for interactive environmental mechanisms & portals. */
+export const MAPLE_MECHANISM_RECTS = {
+  // Scene 4: Left stone fox komainu bronze-bell switch (hi-res cx=414, x:394..434, y:452..518)
+  leftFoxSwitch: { x: 197, y: 226, w: 20, h: 33 } as MapleSpriteRect,
+  // Scene 4: Rising golden moon-cloud stone steps & portal (hi-res x:988..1176, y:330..518)
+  moonStepsPortal: { x: 494, y: 165, w: 94, h: 94 } as MapleSpriteRect,
+  // Left & Right carved shrine archway portals (hi-res x:10..94 / 1186..1270, y:274..520)
+  leftDoor: { x: 5, y: 137, w: 42, h: 123 } as MapleSpriteRect,
+  rightDoor: { x: 593, y: 137, w: 42, h: 123 } as MapleSpriteRect,
+} as const;
+
+/** Exact 1:1 logical 640×360 bounding box for a unified 72×96 NPC sprite rendered at scale 1.5. */
+export function getMapleActorSpriteRect(actorX: number, actorY: number): MapleSpriteRect {
+  return {
+    x: Math.round(actorX - 24),
+    y: Math.round(actorY - 74),
+    w: 48,
+    h: 74,
+  };
+}
+
 export interface MapleRenderHotspot {
   id: string;
-  kind: 'rule' | 'folk';
+  kind: 'rule' | 'folk' | 'mech';
   x: number;
   y: number;
   w: number;
@@ -105,6 +163,15 @@ export interface MapleRenderState {
   mainLanternLit: boolean;
   stageCue: MapleStageCue;
   paradeProgress: number; // 0..1
+  cinematicCam?: CinematicCameraState;
+  /** 0..1 interactive stone fox bronze-bell mechanism in bamboo_fox_shrine */
+  foxStatueTurned?: number;
+  /** 0..1 step-by-step rising golden moon-cloud steps in bamboo_fox_shrine */
+  moonStepsRise?: number;
+  /** 0..1 expanding crimson-gold spirit flame aura & sky-lantern surge on moonlit_altar */
+  lanternBloom?: number;
+  /** Toggleable hint overlay (default false): when false, no glowing beacons/brackets over clues & mechanisms */
+  showHints?: boolean;
 }
 
 // ============================================================================
@@ -706,30 +773,30 @@ function drawHiResMapleCanopy(
   cLight: string,
   cSpec: string,
   seed: number,
-  outline = '#24070a'
+  outline = '#24070a',
+  branchOrigin?: { ox: number; oy: number }
 ): void {
-  const icx = Math.round(cx);
-  const icy = Math.round(cy);
-  const irx = Math.round(rx);
-  const iry = Math.round(ry);
-
-  fillPixelEllipse(ctx, icx, icy + 2, irx + 3, iry + 3, outline);
-  fillPixelEllipse(ctx, icx, icy + 2, irx, iry, cDeep);
-  fillPixelEllipse(ctx, icx - 2, icy - 1, Math.round(irx * 0.92), Math.round(iry * 0.86), cShadow);
-  fillPixelEllipse(ctx, icx - 3, icy - 4, Math.round(irx * 0.82), Math.round(iry * 0.72), cMid);
-  fillPixelEllipse(ctx, icx - 5, icy - 8, Math.round(irx * 0.58), Math.round(iry * 0.48), cLight);
-
-  const numClumps = Math.max(10, Math.floor((irx * iry) / 130));
-  for (let i = 0; i < numClumps; i++) {
-    const a = hash2d(i + seed, 11) * Math.PI * 2;
-    const dist = Math.sqrt(hash2d(i + seed, 29)) * 0.82;
-    const lx = Math.round(icx + Math.cos(a) * irx * dist);
-    const ly = Math.round(icy + Math.sin(a) * iry * dist);
-    const upBias = (icy - ly) / Math.max(1, iry) + ((icx - lx) / Math.max(1, irx)) * 0.4;
-    const col = upBias > 0.5 ? cSpec : upBias > 0.1 ? cLight : upBias > -0.35 ? cMid : cDeep;
-    rect(ctx, lx - 3, ly - 1, 7, 3, col);
-    rect(ctx, lx - 1, ly - 3, 3, 7, col);
-  }
+  drawCachedFoliageCanopy(ctx, {
+    cx,
+    cy,
+    rx,
+    ry,
+    style: 'maple',
+    palette: {
+      deep: cDeep,
+      shadow: cShadow,
+      mid: cMid,
+      light: cLight,
+      spec: cSpec,
+      outline,
+    },
+    seed,
+    showBranches: true,
+    branchOrigin,
+    barkColor: '#4a2119',
+    skyPeepholes: rx >= 54,
+    edgeLeaves: true,
+  });
 }
 
 function drawHiResChochinLantern(
@@ -931,21 +998,28 @@ function drawHiResStoneFoxKomainu(
   cx: number,
   groundY: number,
   facing: 'left' | 'right',
-  scale = 1
+  scale = 1,
+  opts?: { glow?: number; time?: number; hasBellSwitch?: boolean }
 ): void {
-  const x = Math.round(cx);
-  const y = Math.round(groundY);
+  const glow = clamp01(opts?.glow ?? 0);
+  const t = opts?.time ?? 0;
+  const hasBellSwitch = Boolean(opts?.hasBellSwitch);
   const dir = facing === 'right' ? 1 : -1;
+  // Subtle physical stone turn shift when the bronze-bell mechanism engages
+  const turnShift = hasBellSwitch ? Math.round(glow * 3 * dir) : 0;
+  const x = Math.round(cx + turnShift);
+  const y = Math.round(groundY);
   const s = scale;
   const st = '#635f73';
   const hi = '#8c879e';
   const sh = '#3e3a4c';
   const out = '#16131f';
 
-  // Mossy stepped stone pedestal
+  // Mossy stepped stone pedestal (stays anchored at cx while fox statue turns atop it)
+  const pxBase = Math.round(cx);
   drawBevelPanel(
     ctx,
-    x - Math.round(20 * s),
+    pxBase - Math.round(20 * s),
     y - Math.round(16 * s),
     Math.round(40 * s),
     Math.round(16 * s),
@@ -953,8 +1027,35 @@ function drawHiResStoneFoxKomainu(
     out,
     2
   );
-  rect(ctx, x - Math.round(17 * s), y - Math.round(14 * s), Math.round(34 * s), 2, '#7d788f');
-  rect(ctx, x - Math.round(16 * s), y - Math.round(4 * s), Math.round(10 * s), 3, '#4d7c3f');
+  rect(ctx, pxBase - Math.round(17 * s), y - Math.round(14 * s), Math.round(34 * s), 2, '#7d788f');
+  rect(ctx, pxBase - Math.round(16 * s), y - Math.round(4 * s), Math.round(10 * s), 3, '#4d7c3f');
+
+  // Carved bronze rotating groove & glowing rune seam on pedestal
+  if (hasBellSwitch || glow > 0.02) {
+    const seamCol = glow > 0.05 ? '#fbbf24' : '#92400e';
+    rect(ctx, pxBase - Math.round(16 * s), y - Math.round(16 * s), Math.round(32 * s), 2, seamCol);
+    if (glow > 0.05) {
+      rect(ctx, pxBase - Math.round(12 * s), y - Math.round(15 * s), Math.round(24 * s), 2, '#fef08a');
+      drawPixelGlow(
+        ctx,
+        pxBase,
+        y - Math.round(14 * s),
+        Math.round(32 * s),
+        Math.round(10 * s),
+        '#fbbf24',
+        0.34 * glow,
+        3
+      );
+    }
+    if (hasBellSwitch) {
+      // Recessed bronze dial medallion on front of pedestal
+      const dialX = pxBase + Math.round(glow * 4);
+      const dialY = y - Math.round(8 * s);
+      rect(ctx, dialX - 5, dialY - 4, 10, 8, '#291206');
+      rect(ctx, dialX - 4, dialY - 3, 8, 6, glow > 0.05 ? '#f59e0b' : '#b45309');
+      rect(ctx, dialX - 2, dialY - 2, 4, 3, glow > 0.05 ? '#fef08a' : '#fde047');
+    }
+  }
 
   const by = y - Math.round(16 * s);
 
@@ -992,6 +1093,28 @@ function drawHiResStoneFoxKomainu(
   }
   rect(ctx, x + dir * Math.round(2 * s) - 2, bibY + Math.round(5 * s), 4, 2, '#fde047'); // gold trim knot
 
+  // Hanging interactive brass chime bell (石狐铜铃暗钮) on left fox's collar
+  if (hasBellSwitch) {
+    const bellSway = Math.round(Math.sin(t * (glow > 0.05 ? 11.5 : 2.6)) * (glow > 0.05 ? 3.5 : 1.0));
+    const bellX = x + dir * Math.round(5 * s) + bellSway;
+    const bellY = bibY + Math.round(10 * s);
+    const bellPulse = 0.65 + 0.35 * Math.sin(t * 4.5);
+    drawPixelGlow(
+      ctx,
+      bellX,
+      bellY,
+      glow > 0.05 ? 24 : 13,
+      glow > 0.05 ? 24 : 13,
+      '#fbbf24',
+      glow > 0.05 ? 0.45 * glow : 0.22 * bellPulse,
+      3
+    );
+    fillPixelEllipse(ctx, bellX, bellY, 6, 6, '#3b1506');
+    fillPixelEllipse(ctx, bellX, bellY, 4, 4, glow > 0.05 ? '#facc15' : '#d97706');
+    rect(ctx, bellX - 2, bellY - 2, 2, 2, '#fef9c3');
+    rect(ctx, bellX - 3, bellY + 1, 6, 1, '#451a03');
+  }
+
   // Sculpted Fox Head & Pointed Ears
   const hy = by - Math.round(37 * s);
   // Tall pointed stone ears
@@ -1009,9 +1132,72 @@ function drawHiResStoneFoxKomainu(
   // Protruding carved muzzle
   fillPixelEllipse(ctx, x + dir * Math.round(9 * s), hy + Math.round(2 * s), Math.round(7 * s), Math.round(4 * s), out);
   fillPixelEllipse(ctx, x + dir * Math.round(9 * s), hy + Math.round(2 * s), Math.round(5 * s), Math.round(3 * s), hi);
-  // Carved eye slit & nose tip
-  rect(ctx, x + dir * Math.round(4 * s), hy - 1, Math.round(3 * s), 2, sh);
+
+  // Carved eye slit (ignites brilliant golden amber when foxStatueTurned > 0!)
+  const eyeX = x + dir * Math.round(4 * s);
+  const eyeY = hy - 1;
+  if (glow > 0.04) {
+    const eyeFl = 0.85 + 0.15 * Math.sin(t * 7.2);
+    drawPixelGlow(
+      ctx,
+      eyeX + Math.round(1.5 * s),
+      eyeY + 1,
+      Math.round(18 * s * glow * eyeFl),
+      Math.round(14 * s * glow * eyeFl),
+      '#fbbf24',
+      0.56 * glow,
+      3
+    );
+    rect(ctx, eyeX - 1, eyeY - 1, Math.round(4 * s) + 1, 4, '#f59e0b');
+    rect(ctx, eyeX, eyeY, Math.round(3 * s), 2, '#fef08a');
+    px(ctx, eyeX + (dir > 0 ? 1 : 0), eyeY, '#ffffff');
+  } else {
+    rect(ctx, eyeX, eyeY, Math.round(3 * s), 2, sh);
+  }
   rect(ctx, x + dir * Math.round(13 * s), hy + 1, 2, 2, out);
+
+  // Floating golden rune rings & chime sparks orbiting the awakened stone fox!
+  if (glow > 0.05) {
+    const haloY = hy - Math.round(20 * s) + Math.round(Math.sin(t * 3.6 + cx * 0.03) * 3);
+    const rxOuter = Math.round((20 + glow * 8) * s);
+    const ryOuter = Math.round((7 + glow * 3) * s);
+    drawPixelEllipseRing(
+      ctx,
+      x,
+      haloY,
+      rxOuter,
+      ryOuter,
+      `rgba(251, 191, 36, ${(0.88 * glow).toFixed(2)})`,
+      2
+    );
+    drawPixelEllipseRing(
+      ctx,
+      x,
+      haloY,
+      Math.round(rxOuter * 0.68),
+      Math.round(ryOuter * 0.65),
+      `rgba(254, 240, 138, ${(0.72 * glow).toFixed(2)})`,
+      1
+    );
+    // 4 orbiting golden rune beads around the floating ring
+    for (let r = 0; r < 4; r++) {
+      const ang = t * 2.8 + (r * Math.PI) / 2 + (dir > 0 ? 0 : 0.8);
+      const bx = Math.round(x + Math.cos(ang) * rxOuter);
+      const by0 = Math.round(haloY + Math.sin(ang) * ryOuter);
+      rect(ctx, bx - 1, by0 - 1, 3, 3, r % 2 === 0 ? '#fef08a' : '#f59e0b');
+    }
+    // Lower pedestal golden chime ripple ring
+    const ripple = (t * 1.35 + (dir > 0 ? 0 : 0.5)) % 1;
+    drawPixelEllipseRing(
+      ctx,
+      pxBase,
+      y - Math.round(14 * s),
+      Math.round((16 + ripple * 26) * s),
+      Math.round((5 + ripple * 9) * s),
+      `rgba(253, 224, 71, ${((1 - ripple) * 0.68 * glow).toFixed(2)})`,
+      1
+    );
+  }
 }
 
 function drawHiResWagasaSide(
@@ -1504,22 +1690,51 @@ function drawToriiStepsSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleRen
   drawHiResChochinLantern(ctx, 368, 274, 24, 34, t, { cordLen: 22, swayAmp: 3.4 });
   drawHiResChochinLantern(ctx, 816, 274, 24, 34, t, { cordLen: 22, swayAmp: 3.4 });
 
-  // 7. Sculpted Autumn Maple Trees Framing Both Sides
-  // Left gnarled maple trunk & overhanging bough
-  drawBevelPanel(ctx, 0, 120, 44, 400, '#361b17', '#140808', 2);
-  drawPixelLine(ctx, 26, 160, 240, 62, '#140808', 22);
-  drawPixelLine(ctx, 26, 160, 240, 62, '#45221c', 16);
-  drawPixelLine(ctx, 26, 156, 236, 58, '#66342b', 5);
-  // Right gnarled maple trunk & overhanging bough
-  drawBevelPanel(ctx, 1236, 110, 44, 410, '#361b17', '#140808', 2);
-  drawPixelLine(ctx, 1254, 152, 1020, 56, '#140808', 22);
-  drawPixelLine(ctx, 1254, 152, 1020, 56, '#45221c', 16);
-  drawPixelLine(ctx, 1254, 148, 1024, 52, '#66342b', 5);
-  // Multi-tone 5-layer crimson/amber overhanging canopies
-  drawHiResMapleCanopy(ctx, 92, 52, 148, 76, '#450a0a', '#991b1b', '#dc2626', '#f97316', '#fde047', 31);
-  drawHiResMapleCanopy(ctx, 234, 40, 104, 58, '#450a0a', '#7f1d1d', '#ef4444', '#fb923c', '#fef08a', 37);
-  drawHiResMapleCanopy(ctx, 1188, 52, 152, 76, '#450a0a', '#991b1b', '#dc2626', '#f97316', '#fde047', 43);
-  drawHiResMapleCanopy(ctx, 1042, 36, 108, 56, '#450a0a', '#7f1d1d', '#ef4444', '#fb923c', '#fef08a', 47);
+  // 7. Sculpted Ancient Autumn Maple Trees Framing Both Sides (Gnarled Bark + Cascading 5-Lobe Leaf Sprays!)
+  // Left gnarled curved maple trunk with grooved bark & mossy roots
+  for (let ty = 104; ty <= 518; ty += 2) {
+    const frac = (ty - 104) / 414;
+    const twist = Math.round(Math.sin(frac * 3.4) * 5);
+    const trunkW = Math.round(34 + frac * 14 + (frac > 0.82 ? (frac - 0.82) * 76 : 0));
+    rect(ctx, 0, ty, trunkW + twist + 2, 2, '#140808');
+    rect(ctx, 0, ty, trunkW + twist, 2, '#3a1c16');
+    rect(ctx, Math.max(2, trunkW + twist - 10), ty, 7, 2, '#5e3024');
+    if (hash2d(ty, 31) > 0.68) {
+      rect(ctx, 8 + (ty % 16), ty, 4, 2, '#240f0c');
+    }
+  }
+  rect(ctx, 18, 496, 18, 6, '#3f6d37');
+  rect(ctx, 22, 494, 10, 3, '#65a34e');
+  // Reaching gnarled left boughs & forked twigs
+  drawGnarledBranch(ctx, 26, 158, 252, 54, 18, 4, '#45221c', '#140808', 31, -14);
+  drawGnarledBranch(ctx, 118, 102, 274, 92, 9, 2, '#45221c', '#140808', 33, -6);
+  drawGnarledBranch(ctx, 32, 114, 186, 26, 12, 3, '#45221c', '#140808', 35, -10);
+
+  // Right gnarled curved maple trunk with grooved bark & mossy roots
+  for (let ty = 98; ty <= 518; ty += 2) {
+    const frac = (ty - 98) / 420;
+    const twist = Math.round(Math.sin(frac * 3.2 + 1.4) * 5);
+    const trunkW = Math.round(34 + frac * 14 + (frac > 0.82 ? (frac - 0.82) * 76 : 0));
+    const rx0 = HIRES_W - trunkW - twist;
+    rect(ctx, rx0 - 2, ty, trunkW + twist + 2, 2, '#140808');
+    rect(ctx, rx0, ty, trunkW + twist, 2, '#3a1c16');
+    rect(ctx, rx0 + 3, ty, 7, 2, '#5e3024');
+    if (hash2d(ty, 43) > 0.68) {
+      rect(ctx, rx0 + 12 + (ty % 14), ty, 4, 2, '#240f0c');
+    }
+  }
+  rect(ctx, HIRES_W - 38, 498, 18, 6, '#3f6d37');
+  rect(ctx, HIRES_W - 34, 496, 10, 3, '#65a34e');
+  // Reaching gnarled right boughs & forked twigs
+  drawGnarledBranch(ctx, 1254, 150, 1010, 50, 18, 4, '#45221c', '#140808', 43, -14);
+  drawGnarledBranch(ctx, 1152, 96, 998, 86, 9, 2, '#45221c', '#140808', 45, -6);
+  drawGnarledBranch(ctx, 1246, 108, 1086, 22, 12, 3, '#45221c', '#140808', 47, -10);
+
+  // Multi-tone 5-layer cascading 5-lobe maple leaf-spray canopies (ZERO smooth ellipses!)
+  drawHiResMapleCanopy(ctx, 94, 56, 146, 74, '#3b0a14', '#881722', '#dc2626', '#f97316', '#fde047', 31, '#21070a', { ox: -70, oy: 48 });
+  drawHiResMapleCanopy(ctx, 242, 46, 104, 54, '#3b0a14', '#7f1d1d', '#ef4444', '#fb923c', '#fef08a', 37, '#21070a', { ox: -54, oy: 26 });
+  drawHiResMapleCanopy(ctx, 1186, 56, 148, 74, '#3b0a14', '#881722', '#dc2626', '#f97316', '#fde047', 43, '#21070a', { ox: 70, oy: 48 });
+  drawHiResMapleCanopy(ctx, 1036, 44, 106, 54, '#3b0a14', '#7f1d1d', '#ef4444', '#fb923c', '#fef08a', 47, '#21070a', { ox: 54, oy: 26 });
 
   // 8. Moss-Edged Flagstone Courtyard & Fallen Maple Leaves
   drawHiResStoneFlagstones(ctx, 0, 516, HIRES_W, 120, '#49465c', '#1c1826', 68, 30, 53, true);
@@ -1586,12 +1801,12 @@ function drawMapleTeahouseSceneHiRes(ctx: CanvasRenderingContext2D, state: Maple
     }
     drawPixelGlow(ctx, sx + sw / 2, sy + paperH / 2, sw * 0.54, paperH * 0.5, '#fb923c', 0.24, 3);
 
-    // Swaying exterior maple branch & layered 5-lobe leaf silhouette behind paper!
+    // Swaying exterior maple branch & crisp layered 5-lobe leaf silhouette behind paper!
     const sway = Math.round(Math.sin(t * 1.85 + seed) * 6);
     ctx.save();
-    ctx.globalAlpha = 0.34;
-    drawPixelLine(ctx, sx + 8, sy + 52, sx + sw - 26, sy + 24 + Math.round(sway * 0.4), '#4c1816', 7);
-    drawPixelLine(ctx, sx + 74, sy + 42, sx + 146 + sway, sy + 92, '#4c1816', 5);
+    ctx.globalAlpha = 0.36;
+    drawPixelLine(ctx, sx + 8, sy + 52, sx + sw - 26, sy + 24 + Math.round(sway * 0.4), '#4c1816', 6);
+    drawPixelLine(ctx, sx + 74, sy + 42, sx + 146 + sway, sy + 92, '#4c1816', 4);
     const leafSpots: readonly [number, number, number][] = [
       [42, 34, 18],
       [96, 26, 22],
@@ -1601,10 +1816,10 @@ function drawMapleTeahouseSceneHiRes(ctx: CanvasRenderingContext2D, state: Maple
       [172, 92, 18],
       [68, 86, 16],
     ];
-    for (const [ox, oy, rad] of leafSpots) {
+    for (let li = 0; li < leafSpots.length; li++) {
+      const [ox, oy, rad] = leafSpots[li]!;
       if (ox + rad < sw - 8) {
-        fillPixelEllipse(ctx, sx + ox + sway, sy + oy, rad, Math.round(rad * 0.65), '#6b1c18');
-        fillPixelEllipse(ctx, sx + ox + sway + 6, sy + oy - 6, Math.round(rad * 0.55), Math.round(rad * 0.45), '#8c2218');
+        drawShojiMapleLeafSilhouette(ctx, sx + ox + sway, sy + oy, rad, '#6b1c18', '#99281d', seed * 17 + li * 7);
       }
     }
     ctx.restore();
@@ -1832,8 +2047,9 @@ function drawUmbrellaWorkshopSceneHiRes(ctx: CanvasRenderingContext2D, state: Ma
   // Glowing autumn moon peeking through window corner
   fillPixelEllipse(ctx, 1072, 148, 18, 18, '#fde047');
   fillPixelEllipse(ctx, 1068, 145, 13, 13, '#fef9c3');
-  // Exterior maple branches framed through lattice window
-  drawHiResMapleCanopy(ctx, 884, 152, 74, 42, '#450a0a', '#7f1d1d', '#dc2626', '#f97316', '#fde047', 71);
+  // Exterior gnarled maple branch & scalloped 5-lobe foliage framed through lattice window
+  drawGnarledBranch(ctx, 824, 174, 944, 134, 9, 3, '#45221c', '#140808', 71, -8);
+  drawHiResMapleCanopy(ctx, 888, 152, 74, 42, '#3b0a14', '#7f1d1d', '#dc2626', '#f97316', '#fde047', 71, '#21070a', { ox: -48, oy: 18 });
   // Rolling autumn night mist outside lattice window
   for (let m = 0; m < 5; m++) {
     const mx = 828 + ((m * 64 + Math.floor(t * 24)) % 240);
@@ -2074,24 +2290,21 @@ function drawBambooFoxShrineSceneHiRes(ctx: CanvasRenderingContext2D, state: Map
       rect(ctx, sx - 2, ny, st.w + 4, 4, st.node);
       rect(ctx, sx, ny + 4, st.w, 2, st.hi);
       if ((ny + st.x) % 3 === 0 && ny < 310) {
-        const lDir = ny % 2 === 0 ? -1 : 1;
+        const lDir: 1 | -1 = ny % 2 === 0 ? -1 : 1;
         const lSway = Math.round(Math.sin(t * 2.8 + ny * 0.05) * 3);
-        drawPixelLine(ctx, sx + (lDir > 0 ? st.w : 0), ny + 2, sx + lDir * 30 + lSway, ny - 10, '#16a34a', 4);
-        drawPixelLine(ctx, sx + (lDir > 0 ? st.w : 0), ny + 5, sx + lDir * 24 + lSway, ny + 14, '#22c55e', 3);
+        drawCrispBambooLeafFan(ctx, sx + (lDir > 0 ? st.w : 0), ny + 2, lDir, lSway, st.x + ny, 0.92);
       }
     }
   }
 
-  // Lush Layered Bamboo Leaf Canopies Framing Top Corners
+  // Lush Layered Tapered Bamboo Leaf Fan Canopies Framing Top Corners
   const drawBambooLeafCluster = (lx: number, ly: number, seed: number) => {
     const sw = Math.round(Math.sin(t * 2.0 + seed) * 4);
-    for (let i = 0; i < 9; i++) {
-      const ox = Math.round((hash2d(i, seed) - 0.5) * 110);
-      const oy = Math.round((hash2d(seed, i) - 0.5) * 56);
-      const dir = i % 2 === 0 ? 1 : -1;
-      const col = i % 3 === 0 ? '#22c55e' : i % 2 === 0 ? '#16a34a' : '#14532d';
-      drawPixelLine(ctx, lx + ox + sw, ly + oy, lx + ox + dir * 32 + sw, ly + oy + 14, col, 4);
-      drawPixelLine(ctx, lx + ox + sw, ly + oy, lx + ox + dir * 24 + sw, ly + oy + 10, '#86efac', 1);
+    for (let i = 0; i < 8; i++) {
+      const ox = Math.round((hash2d(i, seed) - 0.5) * 118);
+      const oy = Math.round((hash2d(seed, i) - 0.5) * 52);
+      const dir: 1 | -1 = i % 2 === 0 ? 1 : -1;
+      drawCrispBambooLeafFan(ctx, lx + ox, ly + oy, dir, sw, seed * 13 + i * 7, 1.05);
     }
   };
   drawBambooLeafCluster(112, 56, 11);
@@ -2151,9 +2364,54 @@ function drawBambooFoxShrineSceneHiRes(ctx: CanvasRenderingContext2D, state: Map
   drawPixelLine(ctx, scx + 53, 420, scx + 53 + tSway, 444, '#dc2626', 4);
   rect(ctx, scx + 51 + tSway, 442, 5, 4, '#fde047');
 
-  // Miniature Carved Fox Shrine Statues with Red Bibs & Offering Bowls flanking altar!
-  drawHiResStoneFoxKomainu(ctx, scx - 146, 518, 'right', 0.85);
-  drawHiResStoneFoxKomainu(ctx, scx + 146, 518, 'left', 0.85);
+  // Interactive Stone Fox Bronze-Bell Mechanism (`foxStatueTurned` 0..1)
+  const foxTurn = clamp01(state.foxStatueTurned ?? 0);
+  if (foxTurn > 0.02) {
+    const runePulse = 0.8 + 0.2 * Math.sin(t * 4.8);
+    // Golden shrine sanctuary resonance halo & concentric rune rings behind altar
+    drawPixelGlow(ctx, scx, 366, 152 * foxTurn * runePulse, 88 * foxTurn, '#fbbf24', 0.28 * foxTurn, 4);
+    drawPixelEllipseRing(
+      ctx,
+      scx,
+      344,
+      Math.round(96 * foxTurn),
+      Math.round(32 * foxTurn),
+      `rgba(251, 191, 36, ${(0.68 * foxTurn).toFixed(2)})`,
+      2
+    );
+    drawPixelEllipseRing(
+      ctx,
+      scx,
+      344,
+      Math.round(122 * foxTurn),
+      Math.round(42 * foxTurn),
+      `rgba(254, 240, 138, ${(0.46 * foxTurn).toFixed(2)})`,
+      1
+    );
+    // Orbiting golden rune glyphs encircling the fox-mask rack
+    for (let g = 0; g < 8; g++) {
+      const a = t * 1.9 + (g * Math.PI) / 4;
+      const gx = Math.round(scx + Math.cos(a) * 116 * foxTurn);
+      const gy = Math.round(344 + Math.sin(a) * 38 * foxTurn);
+      rect(ctx, gx - 2, gy - 2, 4, 4, g % 2 === 0 ? '#fef08a' : '#f59e0b');
+      px(ctx, gx, gy, '#ffffff');
+    }
+    // Illuminated golden rune channel linking left & right stone fox plinths
+    const barW = Math.round(292 * foxTurn);
+    rect(ctx, scx - Math.floor(barW / 2), 512, barW, 3, '#f59e0b');
+    rect(ctx, scx - Math.floor(barW / 2) + 8, 513, Math.max(0, barW - 16), 1, '#fef08a');
+  }
+
+  // Miniature Carved Fox Shrine Statues with Red Bibs, Interactive Left Bronze Bell & Offering Bowls flanking altar!
+  drawHiResStoneFoxKomainu(ctx, scx - 146, 518, 'right', 0.85, {
+    glow: foxTurn,
+    time: t,
+    hasBellSwitch: true,
+  });
+  drawHiResStoneFoxKomainu(ctx, scx + 146, 518, 'left', 0.85, {
+    glow: foxTurn,
+    time: t,
+  });
   // White ceramic offering bowls & stacked mochi beside altar
   drawBevelPanel(ctx, scx - 114, 502, 22, 14, '#f8fafc', '#334155', 1);
   fillPixelEllipse(ctx, scx - 103, 499, 7, 4, '#ffffff');
@@ -2165,13 +2423,128 @@ function drawBambooFoxShrineSceneHiRes(ctx: CanvasRenderingContext2D, state: Map
   drawHiResChochinLantern(ctx, scx - 122, 272, 22, 30, t, { cordLen: 14, swayAmp: 2.5 });
   drawHiResChochinLantern(ctx, scx + 122, 272, 22, 30, t, { cordLen: 14, swayAmp: 2.5 });
 
-  // 4. Right-Side Golden Moon-Cloud Steps Portal (illuminated once 5/5 lower rules unlocked!)
-  if (state.altarUnlocked) {
-    const pulse = 0.76 + 0.24 * Math.sin(t * 4.2);
-    drawBevelPanel(ctx, 1052, 344, 120, 172, '#7f1d1d', '#24070a', 3);
-    rect(ctx, 1066, 358, 92, 154, '#fde047');
-    rect(ctx, 1078, 370, 68, 134, '#fffbeb');
-    drawPixelGlow(ctx, 1112, 434, 96 * pulse, 108 * pulse, '#fbbf24', 0.38 * pulse, 4);
+  // 4. Right-Side Physical Rising Golden Moon-Cloud Stone Steps & Portal (`moonStepsRise` 0..1)
+  const stepsProg = clamp01(state.moonStepsRise ?? (state.altarUnlocked ? 1 : 0));
+  if (stepsProg > 0.005) {
+    const pulse = 0.78 + 0.22 * Math.sin(t * 4.2);
+
+    ctx.save();
+    // Clip cleanly along mossy flagstone horizon so steps & portal physically emerge out of the mist!
+    ctx.beginPath();
+    ctx.rect(956, 232, 316, 288);
+    ctx.clip();
+
+    // Moon-Cloud Archway & Golden Portal rising from bamboo mist (delayed behind lower steps)
+    const archP = clamp01((stepsProg - 0.3) / 0.7);
+    if (archP > 0.01) {
+      const archEase = 1 - Math.pow(1 - archP, 3);
+      const archOffY = Math.round((1 - archEase) * 188);
+      const portalY = 344 + archOffY;
+      drawBevelPanel(ctx, 1052, portalY, 120, 174, '#7f1d1d', '#24070a', 3);
+      // Curved shrine archway lintel cap + golden moon crest
+      drawBevelPanel(ctx, 1038, portalY - 14, 148, 16, '#991b1b', '#24070a', 2);
+      rect(ctx, 1044, portalY - 10, 136, 3, '#fbbf24');
+      fillPixelEllipse(ctx, 1112, portalY - 18, 12, 10, '#24070a');
+      fillPixelEllipse(ctx, 1112, portalY - 18, 9, 8, '#fde047');
+      fillPixelEllipse(ctx, 1110, portalY - 20, 5, 4, '#fffbeb');
+      // Luminous golden moon-cloud gateway interior
+      rect(ctx, 1066, portalY + 14, 92, 156, '#fde047');
+      rect(ctx, 1078, portalY + 26, 68, 136, '#fffbeb');
+      drawPixelGlow(
+        ctx,
+        1112,
+        portalY + 90,
+        96 * pulse * archEase,
+        108 * pulse * archEase,
+        '#fbbf24',
+        0.4 * pulse * archEase,
+        4
+      );
+    }
+
+    // 6 Tiered Moon-Cloud Stone Steps physically rising one-by-one from the bamboo mist!
+    const stepCount = 6;
+    for (let i = 0; i < stepCount; i++) {
+      const localP = clamp01((stepsProg - i * 0.1) / 0.36);
+      if (localP <= 0.01) continue;
+      const eased = 1 - Math.pow(1 - localP, 3);
+      const sx = 988 + i * 14;
+      const targetY = 502 - i * 19;
+      const sw = 122 - i * 6;
+      const sh = 14;
+      const curY = Math.round(targetY + (1 - eased) * 70);
+
+      // Golden spirit lift aura beneath each rising stone step
+      drawPixelGlow(
+        ctx,
+        sx + sw * 0.5,
+        curY + sh,
+        sw * 0.56,
+        14,
+        '#fbbf24',
+        (0.24 + (1 - eased) * 0.28) * pulse,
+        2
+      );
+      // Carved mossy-granite stone step with golden inlaid moon-cloud front edge
+      drawBevelPanel(ctx, sx, curY, sw, sh, '#4d5d63', '#141c24', 2);
+      rect(ctx, sx + 3, curY + 2, sw - 6, 3, '#fde047');
+      rect(ctx, sx + 5, curY + 2, sw - 10, 1, '#fffbeb');
+      rect(ctx, sx + 6, curY + 7, Math.max(8, sw - 12), 2, '#f59e0b');
+
+      // Clinging silver-gold mist puffs drifting beneath ascending steps
+      if (localP < 0.96) {
+        const mistAlpha = (1 - localP) * 0.55;
+        fillPixelEllipse(
+          ctx,
+          sx + Math.round(sw * 0.35),
+          curY + sh + 2,
+          26,
+          7,
+          `rgba(254, 243, 199, ${mistAlpha.toFixed(2)})`
+        );
+        fillPixelEllipse(
+          ctx,
+          sx + Math.round(sw * 0.72),
+          curY + sh + 3,
+          22,
+          6,
+          `rgba(186, 230, 253, ${(mistAlpha * 0.85).toFixed(2)})`
+        );
+      }
+    }
+
+    // Churning golden-silver mist cushion at base of rising stairway
+    const mistBoost = stepsProg < 0.98 ? 0.36 : 0.16;
+    for (let m = 0; m < 5; m++) {
+      const mx = 984 + m * 42 + Math.round(Math.sin(t * 2.4 + m) * 8);
+      fillPixelEllipse(ctx, mx, 514, 38, 10, `rgba(254, 243, 199, ${mistBoost.toFixed(2)})`);
+      fillPixelEllipse(ctx, mx + 10, 506, 24, 7, `rgba(253, 224, 71, ${(mistBoost * 0.7).toFixed(2)})`);
+    }
+
+    // Cascading golden spirit petals & sparkles fluttering off the rising stone steps!
+    const petalCount = stepsProg < 0.98 ? 20 : 12;
+    for (let p = 0; p < petalCount; p++) {
+      const phase = (t * (0.55 + (p % 4) * 0.12) + p * 0.19) % 1;
+      const px0 = 986 + ((p * 37) % 192) + Math.round(Math.sin(t * 3.1 + p) * 14);
+      const py0 = 336 + Math.round(phase * 182);
+      const tilt = Math.sin(t * 4.2 + p);
+      if (p % 3 === 0) {
+        rect(ctx, px0, py0, 3, 3, '#fef08a');
+        px(ctx, px0 + 1, py0 + 1, '#ffffff');
+      } else {
+        drawHiResMapleLeaf(
+          ctx,
+          px0,
+          py0,
+          p % 2 === 0 ? '#fbbf24' : '#f59e0b',
+          '#fef9c3',
+          1,
+          tilt
+        );
+      }
+    }
+
+    ctx.restore();
   }
 
   // 5. Drifting Silver-Jade Mist Bands & Swirling Luminescent Spirit Fireflies
@@ -2218,7 +2591,8 @@ function drawBambooFoxShrineSceneHiRes(ctx: CanvasRenderingContext2D, state: Map
 function drawMoonlitAltarSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleRenderState): void {
   const t = state.time;
   const parade = clamp01(state.paradeProgress);
-  const lit = state.mainLanternLit || parade > 0.05;
+  const bloom = clamp01(state.lanternBloom ?? (state.mainLanternLit ? 1 : 0));
+  const lit = state.mainLanternLit || parade > 0.05 || bloom > 0.05;
 
   // 1. Vast Mountaintop Bayer 4×4 Dithered Sky + HUGE Luminous Golden Harvest Moon!
   drawHiResSkyAndMoon(
@@ -2255,9 +2629,11 @@ function drawMoonlitAltarSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleR
     fillPixelEllipse(ctx, cx + 24, cy - 8, 48, 11, 'rgba(254, 243, 199, 0.11)');
   }
 
-  // Distant crimson autumn maple cliffside canopies
-  drawHiResMapleCanopy(ctx, 112, 396, 152, 68, '#450a0a', '#7f1d1d', '#b91c1c', '#ea580c', '#fbbf24', 81);
-  drawHiResMapleCanopy(ctx, 1168, 396, 152, 68, '#450a0a', '#7f1d1d', '#b91c1c', '#ea580c', '#fbbf24', 97);
+  // Distant crimson autumn maple cliffside canopies with gnarled boughs
+  drawGnarledBranch(ctx, 12, 434, 148, 378, 12, 3, '#45221c', '#140808', 81, -10);
+  drawGnarledBranch(ctx, 1268, 434, 1132, 378, 12, 3, '#45221c', '#140808', 97, -10);
+  drawHiResMapleCanopy(ctx, 112, 392, 152, 68, '#3b0a14', '#7f1d1d', '#b91c1c', '#ea580c', '#fbbf24', 81, '#21070a', { ox: -68, oy: 36 });
+  drawHiResMapleCanopy(ctx, 1168, 392, 152, 68, '#3b0a14', '#7f1d1d', '#b91c1c', '#ea580c', '#fbbf24', 97, '#21070a', { ox: 68, oy: 36 });
 
   // 3. Carved Mountaintop Stone Balustrade Overlooking Valley (y = 414..516)
   drawBevelPanel(ctx, 0, 424, HIRES_W, 18, '#555269', '#1b1829', 2);
@@ -2289,7 +2665,7 @@ function drawMoonlitAltarSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleR
   drawHiResKawaraRoof(ctx, 1001, 28, 102, 72, 118, '#362c42', '#261f30', '#110c17', '#facc15', 149, 18);
 
   // Ceremonial Brass Shrine Bell (Suzu) & Thick Braided Red-White Suzuo Rope!
-  const bellSway = Math.round(Math.sin(t * 2.0) * 3);
+  const bellSway = Math.round(Math.sin(t * (2.0 + bloom * 4.2)) * (3 + bloom * 4));
   drawBevelPanel(ctx, 616, 118, 48, 12, '#78350f', '#240f04', 2);
   fillPixelEllipse(ctx, 640 + bellSway, 144, 22, 18, '#451a03');
   fillPixelEllipse(ctx, 640 + bellSway, 144, 19, 15, '#d97706');
@@ -2316,10 +2692,11 @@ function drawMoonlitAltarSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleR
     });
   }
 
-  // 5. Grand Moonlit Hundred-Lantern Parade Sky Lanterns (rising across the harvest moon sky!)
-  const skyLanternCount = lit ? (parade > 0.1 ? 34 : 18) : 6;
+  // 5. Grand Moonlit Hundred-Lantern Parade Sky Lanterns (surging densely across the harvest moon!)
+  const surgeFactor = Math.max(bloom, parade);
+  const skyLanternCount = lit ? Math.round(16 + surgeFactor * 28) : 6;
   for (let i = 0; i < skyLanternCount; i++) {
-    const spd = 24 + (i % 5) * 11;
+    const spd = 24 + (i % 5) * 11 + bloom * 18;
     const sx =
       64 + ((i * 117 + Math.round(Math.sin(t * 1.35 + i) * 26)) % (HIRES_W - 128));
     const sy =
@@ -2327,11 +2704,39 @@ function drawMoonlitAltarSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleR
     const sz = i % 3 === 0 ? 1.15 : 0.82;
     const lw = Math.round(16 * sz);
     const lh = Math.round(20 * sz);
-    drawPixelGlow(ctx, sx + lw / 2, sy + lh / 2, 26 * sz, 26 * sz, '#fb923c', lit ? 0.28 : 0.16, 2);
+    drawPixelGlow(ctx, sx + lw / 2, sy + lh / 2, 26 * sz, 26 * sz, '#fb923c', lit ? 0.3 : 0.16, 2);
     fillRoundedPixelRect(ctx, sx - 1, sy - 1, lw + 2, lh + 2, 3, '#450a0a');
     fillRoundedPixelRect(ctx, sx, sy, lw, lh, 2, '#dc2626');
     fillRoundedPixelRect(ctx, sx + 3, sy + 4, Math.max(4, lw - 6), Math.max(6, lh - 8), 2, '#fef08a');
     rect(ctx, sx + Math.floor(lw / 2) - 1, sy + lh - 4, 2, 3, '#ffffff');
+  }
+
+  // Dense Surging Central Plume of Glowing Sky-Lanterns launched from the Main Return Lantern across the Harvest Moon!
+  if (bloom > 0.02) {
+    const plumeCount = Math.max(4, Math.round(bloom * 30));
+    for (let i = 0; i < plumeCount; i++) {
+      const cycle = (t * (0.28 + (i % 4) * 0.07) + i / plumeCount) % 1;
+      const spreadX = (hash2d(i * 13, 29) - 0.5) * (96 + cycle * 420);
+      const swayX = Math.sin(t * 2.4 + i * 1.7) * (10 + cycle * 18);
+      const sx = Math.round(640 + spreadX + swayX);
+      const sy = Math.round(402 - cycle * 430);
+      const sz = 0.72 + (1 - cycle * 0.35) * (i % 3 === 0 ? 0.56 : 0.34);
+      const lw = Math.max(8, Math.round(15 * sz));
+      const lh = Math.max(10, Math.round(19 * sz));
+      const fadeAlpha = Math.min(1, cycle * 4.5) * Math.min(1, (1 - cycle) * 4.0) * bloom;
+      if (fadeAlpha <= 0.04) continue;
+
+      ctx.save();
+      ctx.globalAlpha = fadeAlpha;
+      drawPixelGlow(ctx, sx + lw / 2, sy + lh / 2, 28 * sz, 28 * sz, '#f97316', 0.36, 3);
+      fillRoundedPixelRect(ctx, sx - 1, sy - 1, lw + 2, lh + 2, 3, '#450a0a');
+      fillRoundedPixelRect(ctx, sx, sy, lw, lh, 2, i % 3 === 0 ? '#ea580c' : '#dc2626');
+      fillRoundedPixelRect(ctx, sx + 2, sy + 3, Math.max(4, lw - 4), Math.max(5, lh - 7), 2, '#fde047');
+      rect(ctx, sx + Math.floor(lw / 2) - 1, sy + lh - 4, 2, 3, '#ffffff');
+      // Trailing golden flame spark below rising sky-lantern
+      rect(ctx, sx + Math.floor(lw / 2), sy + lh + 3 + (i % 4), 2, 2, '#fef08a');
+      ctx.restore();
+    }
   }
 
   // 6. RULE ⑥ HERO PROP: Ancient Bronze Shrine Brazier & Giant Main Return Lantern (归途主灯, cx = 640)
@@ -2363,8 +2768,64 @@ function drawMoonlitAltarSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleR
     for (let ry = 330; ry <= 386; ry += 18) {
       hline(ctx, 604, 676, ry, 'rgba(153, 27, 27, 0.45)');
     }
-    drawPixelGlow(ctx, 640, 356, 186 * fl, 152 * fl, '#fb923c', 0.38 * fl, 5);
-    drawPixelGlow(ctx, 640, 356, 112 * fl, 96 * fl, '#fef08a', 0.34 * fl, 4);
+    const auraScale = 1 + bloom * 0.42;
+    drawPixelGlow(ctx, 640, 356, 186 * fl * auraScale, 152 * fl * auraScale, '#ef4444', (0.34 + bloom * 0.16) * fl, 5);
+    drawPixelGlow(ctx, 640, 356, 128 * fl * auraScale, 108 * fl * auraScale, '#fb923c', (0.36 + bloom * 0.14) * fl, 4);
+    drawPixelGlow(ctx, 640, 356, 86 * fl * auraScale, 74 * fl * auraScale, '#fef08a', (0.32 + bloom * 0.16) * fl, 3);
+
+    // Expanding Crimson-Gold Spirit Flame Aura & Rising Fox-Fire Pillar (`lanternBloom` 0..1)
+    if (bloom > 0.02) {
+      // 3 expanding concentric spirit-flame aura rings pulsing outward from lantern core
+      for (let r = 0; r < 3; r++) {
+        const wave = (t * 0.85 + r * 0.33) % 1;
+        const rx = Math.round((46 + wave * 188) * bloom);
+        const ry = Math.round((38 + wave * 144) * bloom);
+        const a = (1 - wave) * 0.78 * bloom;
+        drawPixelEllipseRing(
+          ctx,
+          640,
+          352,
+          rx,
+          ry,
+          r % 2 === 0
+            ? `rgba(249, 115, 22, ${a.toFixed(2)})`
+            : `rgba(253, 224, 71, ${a.toFixed(2)})`,
+          r === 0 ? 3 : 2
+        );
+      }
+
+      // Soaring Crimson-Gold Fox-Fire Flame Pillar shooting skyward from the Main Return Lantern finial!
+      const flameH = Math.round(156 * bloom);
+      const flameBaseY = 286;
+      for (let fy = 0; fy < flameH; fy += 4) {
+        const u = fy / Math.max(1, flameH);
+        const taper = Math.pow(1 - u, 0.78);
+        const flutter = Math.round(Math.sin(t * 11.5 - u * 7.5) * (4 + u * 9));
+        const hwOuter = Math.max(3, Math.round(34 * taper));
+        const hwMid = Math.max(2, Math.round(23 * taper));
+        const hwCore = Math.max(1, Math.round(12 * taper));
+        const drawY = flameBaseY - fy;
+        rect(ctx, 640 + flutter - hwOuter, drawY, hwOuter * 2, 5, '#dc2626');
+        rect(ctx, 640 + flutter - hwMid, drawY, hwMid * 2, 5, '#f97316');
+        if (u < 0.78) {
+          rect(ctx, 640 + Math.round(flutter * 0.7) - hwCore, drawY, hwCore * 2, 4, '#fde047');
+        }
+        if (u < 0.45) {
+          rect(ctx, 640 + Math.round(flutter * 0.4) - Math.max(1, Math.floor(hwCore * 0.5)), drawY, Math.max(2, hwCore), 4, '#ffffff');
+        }
+      }
+
+      // Orbiting golden seal sparks & surging ember shower around the ignited brazier
+      for (let e = 0; e < 14; e++) {
+        const ang = t * 2.6 + (e * Math.PI * 2) / 14;
+        const radX = (74 + (e % 3) * 28) * bloom;
+        const radY = (30 + (e % 2) * 18) * bloom;
+        const ex = Math.round(640 + Math.cos(ang) * radX);
+        const ey = Math.round(342 + Math.sin(ang) * radY - ((t * 48 + e * 17) % 120) * bloom);
+        const sz = e % 3 === 0 ? 4 : 3;
+        rect(ctx, ex, ey, sz, sz, e % 2 === 0 ? '#fef08a' : '#f97316');
+      }
+    }
   } else {
     const pulse = 0.65 + 0.35 * Math.sin(t * 3.4);
     rect(ctx, 626, 344, 28, 30, '#7c2d12');
@@ -2637,7 +3098,8 @@ function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, ti
 }
 
 function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: MapleRenderState): void {
-  if (!state.hotspots.length) return;
+  // Default-hidden hint boxes: draw NOTHING over clues/mechanisms unless player toggles `🔍 提示框` ON!
+  if (!state.showHints || !state.hotspots.length) return;
   const t = state.time;
 
   ctx.save();
@@ -2645,129 +3107,110 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: MapleRende
     const isNearby = state.nearbyHotspotId === hs.id;
     const isHovered = state.hoveredHotspotId === hs.id;
     const active = isNearby || isHovered;
-    const cx = Math.round(hs.x + hs.w / 2);
-    const pulse = 0.65 + 0.35 * Math.sin(t * 4.4 + hs.x * 0.05);
-    const bob = Math.round(Math.sin(t * 4.2 + hs.x * 0.07) * 2.5);
+    const rx = Math.round(hs.x);
+    const ry = Math.round(hs.y);
+    const rw = Math.round(hs.w);
+    const rh = Math.round(hs.h);
+    const cx = Math.round(rx + rw / 2);
+    const pulse = 0.72 + 0.28 * Math.sin(t * 4.4 + rx * 0.05);
     const isFolk = hs.kind === 'folk';
+    const isMech = hs.kind === 'mech';
 
-    if (!hs.completed) {
-      ctx.fillStyle = isFolk
-        ? active
-          ? 'rgba(251, 146, 60, 0.16)'
-          : 'rgba(251, 146, 60, 0.06)'
-        : active
-          ? 'rgba(239, 68, 68, 0.18)'
-          : 'rgba(239, 68, 68, 0.07)';
-      ctx.fillRect(hs.x, hs.y, hs.w, hs.h);
+    // Crisp fitted stepped-pixel corner brackets tightly hugging the prop's exact rendered sprite box (pure fillRect)
+    const pad = active ? 3 : 1;
+    const x1 = rx - pad;
+    const y1 = ry - pad;
+    const x2 = rx + rw + pad;
+    const y2 = ry + rh + pad;
+    const arm = Math.max(5, Math.min(9, Math.floor(Math.min(rw, rh) * 0.35)));
 
-      const x1 = hs.x - (active ? 3 : 1);
-      const y1 = hs.y - (active ? 3 : 1);
-      const x2 = hs.x + hs.w + (active ? 3 : 1);
-      const y2 = hs.y + hs.h + (active ? 3 : 1);
-      const arm = active ? 8 : 5;
-      ctx.fillStyle = isFolk
+    const fillAlpha = hs.completed ? (active ? 0.14 : 0.05) : active ? 0.16 : 0.07;
+    ctx.fillStyle = hs.completed
+      ? `rgba(16, 185, 129, ${fillAlpha.toFixed(2)})`
+      : isMech
+        ? `rgba(251, 191, 36, ${fillAlpha.toFixed(2)})`
+        : isFolk
+          ? `rgba(251, 146, 60, ${fillAlpha.toFixed(2)})`
+          : `rgba(239, 68, 68, ${fillAlpha.toFixed(2)})`;
+    ctx.fillRect(rx, ry, rw, rh);
+
+    const bracketCol = hs.completed
+      ? active
+        ? '#6ee7b7'
+        : 'rgba(52, 211, 153, 0.78)'
+      : isMech
         ? active
-          ? '#fed7aa'
-          : `rgba(251, 146, 60, ${(0.7 * pulse).toFixed(2)})`
-        : active
           ? '#fef08a'
-          : `rgba(239, 68, 68, ${(0.78 * pulse).toFixed(2)})`;
-      ctx.fillRect(x1, y1, arm, 2);
-      ctx.fillRect(x1, y1, 2, arm);
-      ctx.fillRect(x2 - arm, y1, arm, 2);
-      ctx.fillRect(x2 - 2, y1, 2, arm);
-      ctx.fillRect(x1, y2 - 2, arm, 2);
-      ctx.fillRect(x1, y2 - arm, 2, arm);
-      ctx.fillRect(x2 - arm, y2 - 2, arm, 2);
-      ctx.fillRect(x2 - 2, y2 - arm, 2, arm);
+          : `rgba(251, 191, 36, ${(0.88 * pulse).toFixed(2)})`
+        : isFolk
+          ? active
+            ? '#fed7aa'
+            : `rgba(251, 146, 60, ${(0.82 * pulse).toFixed(2)})`
+          : active
+            ? '#fef08a'
+            : `rgba(248, 113, 113, ${(0.88 * pulse).toFixed(2)})`;
 
-      const beaconY = Math.max(66, Math.round(hs.y - 8)) + bob;
-      drawPixelGlow(
-        ctx,
-        cx,
-        beaconY,
-        active ? 18 : 13,
-        active ? 14 : 10,
-        isFolk ? '#fb923c' : '#ef4444',
-        active ? 0.44 : 0.26 * pulse,
-        3
-      );
-      // Glowing mini lantern diamond beacon
-      rect(ctx, cx - 1, beaconY - 5, 3, 11, OUTLINE);
-      rect(ctx, cx - 3, beaconY - 3, 7, 7, OUTLINE);
-      rect(ctx, cx - 5, beaconY - 1, 11, 3, OUTLINE);
-      rect(ctx, cx, beaconY - 4, 1, 9, isFolk ? '#ea580c' : '#dc2626');
-      rect(ctx, cx - 2, beaconY - 2, 5, 5, isFolk ? '#fb923c' : '#ef4444');
-      rect(ctx, cx - 4, beaconY, 9, 1, isFolk ? '#ea580c' : '#dc2626');
-      rect(ctx, cx - 1, beaconY - 2, 2, 2, '#fef08a');
+    // Dark 1px crisp outer shadow behind stepped corners for legibility against bright flames/snow/lanterns
+    const drawCorner = (cx0: number, cy0: number, dx: 1 | -1, dy: 1 | -1) => {
+      const hx = dx > 0 ? cx0 : cx0 - arm;
+      const vy = dy > 0 ? cy0 : cy0 - arm;
+      const vx = dx > 0 ? cx0 : cx0 - 2;
+      const hy = dy > 0 ? cy0 : cy0 - 2;
+      ctx.fillStyle = 'rgba(12, 7, 18, 0.85)';
+      ctx.fillRect(hx - 1, hy - 1, arm + 2, 4);
+      ctx.fillRect(vx - 1, vy - 1, 4, arm + 2);
+      ctx.fillStyle = bracketCol;
+      ctx.fillRect(hx, hy, arm, 2);
+      ctx.fillRect(vx, vy, 2, arm);
+    };
+    drawCorner(x1, y1, 1, 1);
+    drawCorner(x2, y1, -1, 1);
+    drawCorner(x1, y2, 1, -1);
+    drawCorner(x2, y2, -1, -1);
 
-      const labelText = `${hs.emoji} ${hs.label}`;
-      ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-      const tw = Math.ceil(ctx.measureText(labelText).width);
-      const pw = Math.max(54, Math.min(176, tw + 14));
-      const ph = 16;
-      const pillX = Math.max(8, Math.min(MAPLE_W - pw - 8, Math.round(cx - pw / 2)));
-      const pillY = Math.max(44, beaconY - 23);
-      drawSteppedPill(
-        ctx,
-        pillX,
-        pillY,
-        pw,
-        ph,
-        active ? 'rgba(42, 14, 24, 0.95)' : 'rgba(20, 10, 22, 0.88)',
-        isFolk ? (active ? '#fdba74' : '#ea580c') : active ? '#fde047' : '#ef4444',
-        isFolk ? 'rgba(254, 215, 170, 0.65)' : 'rgba(254, 240, 138, 0.7)'
-      );
-      ctx.fillStyle = isFolk ? '#ffedd5' : '#fef9c3';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
-    } else {
-      // Completed rule / character encounter: calm jade-gold checkmark badge
-      const badgeY = Math.max(56, Math.round(hs.y - 4));
-      drawPixelGlow(ctx, cx, badgeY, 10, 10, '#10b981', active ? 0.3 : 0.15, 2);
-      const bx = cx - 6;
-      const by = badgeY - 6;
-      drawSteppedPill(
-        ctx,
-        bx,
-        by,
-        13,
-        13,
-        '#065f46',
-        active ? '#6ee7b7' : '#34d399',
-        'rgba(167, 243, 208, 0.55)'
-      );
-      rect(ctx, bx + 3, by + 6, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 4, by + 7, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 6, by + 6, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 7, by + 5, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 8, by + 4, 2, 2, '#a7f3d0');
+    // Compact fitted label pill tightly positioned directly above the sprite's top edge
+    const labelText = hs.completed ? `✓ ${hs.label}` : `${hs.emoji} ${hs.label}`;
+    ctx.font = '700 9.5px "Microsoft YaHei", "PingFang SC", monospace';
+    const tw = Math.ceil(ctx.measureText(labelText).width);
+    const pw = Math.max(48, Math.min(168, tw + 12));
+    const ph = 15;
+    const pillX = Math.max(8, Math.min(MAPLE_W - pw - 8, Math.round(cx - pw / 2)));
+    const pillY = Math.max(28, y1 - ph - 4);
+    const pillBg = hs.completed
+      ? 'rgba(8, 32, 26, 0.92)'
+      : active
+        ? 'rgba(42, 14, 24, 0.95)'
+        : 'rgba(18, 10, 22, 0.90)';
+    const pillBorder = hs.completed
+      ? '#34d399'
+      : isMech
+        ? '#fbbf24'
+        : isFolk
+          ? active
+            ? '#fdba74'
+            : '#ea580c'
+          : active
+            ? '#fde047'
+            : '#ef4444';
+    const pillTopHi = hs.completed
+      ? 'rgba(167, 243, 208, 0.55)'
+      : isMech
+        ? 'rgba(254, 240, 138, 0.78)'
+        : isFolk
+          ? 'rgba(254, 215, 170, 0.65)'
+          : 'rgba(254, 240, 138, 0.7)';
 
-      if (active) {
-        const labelText = `✓ ${hs.label}`;
-        ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-        const tw = Math.ceil(ctx.measureText(labelText).width);
-        const pw = Math.max(54, Math.min(176, tw + 14));
-        const ph = 16;
-        const pillX = Math.max(8, Math.min(MAPLE_W - pw - 8, Math.round(cx - pw / 2)));
-        const pillY = Math.max(44, by - 20);
-        drawSteppedPill(
-          ctx,
-          pillX,
-          pillY,
-          pw,
-          ph,
-          'rgba(8, 32, 26, 0.92)',
-          '#34d399',
-          'rgba(167, 243, 208, 0.55)'
-        );
-        ctx.fillStyle = '#a7f3d0';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
-      }
-    }
+    drawSteppedPill(ctx, pillX, pillY, pw, ph, pillBg, pillBorder, pillTopHi);
+    ctx.fillStyle = hs.completed
+      ? '#a7f3d0'
+      : isMech
+        ? '#fef08a'
+        : isFolk
+          ? '#ffedd5'
+          : '#fef9c3';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
   }
   ctx.restore();
 }
@@ -2911,6 +3354,13 @@ export function renderMapleParadeScene(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
+  const camApplied = beginCinematicCameraTransform(
+    ctx,
+    state.cinematicCam,
+    MAPLE_W,
+    MAPLE_H
+  );
+
   // 1. Native 1280×720 Koi-Density Autumn Folklore Backdrop & Shrine Gateways
   ctx.save();
   ctx.scale(0.5, 0.5);
@@ -2967,7 +3417,8 @@ export function renderMapleParadeScene(
       const spriteId = SPECIES_TO_SPRITE[actor.species];
       const folkHsId = `hs_talk_${actor.id}`;
       const highlight =
-        state.hoveredHotspotId === folkHsId || state.nearbyHotspotId === folkHsId;
+        state.hoveredHotspotId === folkHsId ||
+        Boolean(state.showHints && state.nearbyHotspotId === folkHsId);
 
       drawMysteryCastSprite(
         ctx,
@@ -3077,6 +3528,14 @@ export function renderMapleParadeScene(
     }
   }
   drawCastAndPlayerNameplates(ctx, state);
+
+  endCinematicCameraTransform(
+    ctx,
+    state.cinematicCam,
+    camApplied,
+    MAPLE_W,
+    MAPLE_H
+  );
 
   ctx.restore();
 }

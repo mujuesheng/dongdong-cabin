@@ -15,7 +15,7 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { TownSeason } from './townSeason';
-import { drawWorldPet, hash2d } from './pixelRenderer';
+import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
 import {
   drawInteractiveWorldCharacter,
   type WorldPlayerActionState,
@@ -954,18 +954,117 @@ function drawStorybookRift(
 }
 
 // ============================================================================
-// 3. Koi-Fish-Density Custom Furry NPC Sprites
-//    Species-consistent with biological families:
+// 3. Hi-Res 72×96 Unified Furry NPC Sprites (matching protagonist pixel art)
+//    All 8 outdoor hub NPCs render via `drawWorldCharacter` (`hiResCharacterSprites.ts`)
+//    with bespoke CharacterConfigs + crisp pixel props & floating quest cues.
 //      - 苏晴 = 银耳雪狐 🦊
-//      - 沈昭宁 = 优雅黑豹总裁 🐆
-//      - 林越 = 热血柴犬 🐕  &  爷爷 = 白眉老柴犬 🐕
+//      - 沈昭宁 = 黑豹千金 🐆
+//      - 林越 = 德牧少年 🐺  &  林爷爷 = 银毛老柴 🐻
 // ============================================================================
 
-function drawNpcShadow(ctx: CanvasRenderingContext2D, x: number, y: number, halfW = 10) {
-  ctx.fillStyle = 'rgba(18, 12, 10, 0.34)';
-  ctx.fillRect(Math.round(x - halfW), Math.round(y - 2), halfW * 2, 4);
-  ctx.fillRect(Math.round(x - halfW + 2), Math.round(y - 3), (halfW - 2) * 2, 6);
-}
+const NPC_CONFIG_SUQING: CharacterConfig = {
+  nickname: '苏晴',
+  mode: 'procedural',
+  species: 'fox',
+  hairStyle: 'twintails',
+  hairColor: '#f1f5f9',
+  skinColor: '#e0f2fe',
+  outfitStyle: 'sweater',
+  outfitColor: '#1e3a8a',
+  pantsColor: '#172554',
+  accessory: 'bow',
+};
+
+const NPC_CONFIG_STUDENT_WANDERER: CharacterConfig = {
+  nickname: '校园同学',
+  mode: 'procedural',
+  species: 'cat',
+  hairStyle: 'short',
+  hairColor: '#f59e0b',
+  skinColor: '#fffbeb',
+  outfitStyle: 'sweater',
+  outfitColor: '#1e3a5f',
+  pantsColor: '#334155',
+  accessory: 'none',
+};
+
+const NPC_CONFIG_SCHOOL_BUNNY: CharacterConfig = {
+  nickname: '棉棉',
+  mode: 'procedural',
+  species: 'bunny',
+  hairStyle: 'bob',
+  hairColor: '#fffbeb',
+  skinColor: '#fbcfe8',
+  outfitStyle: 'sweater',
+  outfitColor: '#f9a8d4',
+  pantsColor: '#1e3a5f',
+  accessory: 'bow',
+};
+
+const NPC_CONFIG_SCHOOL_SQUIRREL: CharacterConfig = {
+  nickname: '栗子',
+  mode: 'procedural',
+  species: 'fox',
+  hairStyle: 'short',
+  hairColor: '#c2410c',
+  skinColor: '#ffedd5',
+  outfitStyle: 'hoodie',
+  outfitColor: '#1e3a5f',
+  pantsColor: '#334155',
+  accessory: 'scarf',
+};
+
+const NPC_CONFIG_FERRET_TECHNICIAN: CharacterConfig = {
+  nickname: '阿扳',
+  mode: 'procedural',
+  species: 'wolf',
+  hairStyle: 'short',
+  hairColor: '#f5e6cc',
+  skinColor: '#fffbeb',
+  outfitStyle: 'cyber',
+  outfitColor: '#5c3a21',
+  pantsColor: '#1e293b',
+  accessory: 'goggles',
+};
+
+const NPC_CONFIG_SHEN_ZHAONING: CharacterConfig = {
+  nickname: '沈昭宁',
+  mode: 'procedural',
+  species: 'cat',
+  hairStyle: 'twintails',
+  hairColor: '#1e1b2e',
+  skinColor: '#475569',
+  outfitStyle: 'cloak',
+  outfitColor: '#312e81',
+  pantsColor: '#0f172a',
+  accessory: 'crown',
+};
+
+const NPC_CONFIG_LIN_YUE: CharacterConfig = {
+  nickname: '林越',
+  mode: 'procedural',
+  species: 'wolf',
+  hairStyle: 'short',
+  hairColor: '#92400e',
+  skinColor: '#fde68a',
+  outfitStyle: 'hoodie',
+  outfitColor: '#0f766e',
+  pantsColor: '#1e293b',
+  accessory: 'scarf',
+};
+
+const NPC_CONFIG_GRANDPA_SHIBA: CharacterConfig = {
+  nickname: '林爷爷',
+  mode: 'procedural',
+  species: 'bear',
+  hairStyle: 'short',
+  hairColor: '#d6d3d1',
+  skinColor: '#f5f5f4',
+  outfitStyle: 'sweater',
+  outfitColor: '#78350f',
+  pantsColor: '#292524',
+  accessory: 'glasses',
+};
 
 /** 银耳雪狐「苏晴」— 绒谷第一学园高三学霸主角 */
 function drawNPC_SuQing(
@@ -975,236 +1074,95 @@ function drawNPC_SuQing(
   timeMs: number,
   highlighted: boolean
 ) {
-  const bob = Math.round(Math.sin(timeMs * 0.0038) * 1);
-  const tailSway = Math.sin(timeMs * 0.0042) * 2.5;
   const rx = Math.round(x);
-  const ry = Math.round(y) + bob;
+  const ry = Math.round(y);
+  const floatOff = Math.round(Math.sin(timeMs * 0.0042) * 1);
 
-  drawNpcShadow(ctx, x, y, 10);
-  // Crisp subtle sapphire-tinted ripple shadow under silver-fox 苏晴
+  // Subtle golden + sapphire ground aura & ripple ring beneath 苏晴 (zero blur!)
   const ripPhase = (timeMs * 0.0016) % 1;
-  const ripA = (1 - ripPhase) * (highlighted ? 0.55 : 0.34);
+  const ripA = (1 - ripPhase) * (highlighted ? 0.62 : 0.36);
+  ctx.fillStyle = highlighted ? 'rgba(253, 224, 71, 0.22)' : 'rgba(253, 224, 71, 0.12)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 0.5, 13.5, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(253, 224, 71, ${(highlighted ? 0.85 : 0.45).toFixed(2)})`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 0.5, 12.5, 3.6, 0, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.strokeStyle = `rgba(125, 211, 252, ${ripA.toFixed(2)})`;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.ellipse(x, y + 0.5, 9 + ripPhase * 9, 2.6 + ripPhase * 2.4, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y + 0.5, 10 + ripPhase * 9, 2.8 + ripPhase * 2.4, 0, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
-  ctx.beginPath();
-  ctx.ellipse(x, y, 11.5, 3.4, 0, 0, Math.PI * 2);
-  ctx.fill();
   if (highlighted) {
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.ellipse(x, y, 14, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 0.5, 15.5, 4.8, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Fluffy snow-fox tail swaying behind her
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.ellipse(rx + 11 + tailSway * 0.4, ry - 11, 7.5, 4.5, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e2e8f0';
-  ctx.beginPath();
-  ctx.ellipse(rx + 11 + tailSway * 0.4, ry - 11, 6.2, 3.4, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.ellipse(rx + 14 + tailSway * 0.5, ry - 12.5, 3.2, 2.2, -0.35, 0, Math.PI * 2);
-  ctx.fill();
+  // Unified 72×96 hi-res protagonist-style snow-fox sprite
+  drawWorldCharacter(ctx, x, y, NPC_CONFIG_SUQING, 'left', false, timeMs, false);
 
-  // Legs & white school socks + loafers
-  fillR(ctx, rx - 5, ry - 7, 3, 6, '#f8fafc');
-  fillR(ctx, rx + 2, ry - 7, 3, 6, '#f8fafc');
-  fillR(ctx, rx - 6, ry - 2, 5, 2.5, '#3b2416');
-  fillR(ctx, rx + 1, ry - 2, 5, 2.5, '#3b2416');
+  // Held glowing sapphire notebook / mock exam prop beside her front paw
+  drawBevelPanel(ctx, rx - 14, ry - 21 + floatOff, 7, 8, '#2563eb', '#93c5fd', '#1e3a8a', '#21130d');
+  fillR(ctx, rx - 12, ry - 19 + floatOff, 3, 4, '#fef9c3');
 
-  // Pleated navy academy skirt
-  drawBevelPanel(ctx, rx - 8, ry - 14, 16, 8, '#1e3a5f', '#2b5284', '#132640', '#0f172a');
-  fillR(ctx, rx - 4, ry - 13, 1, 6, '#132640');
-  fillR(ctx, rx, ry - 13, 1, 6, '#132640');
-  fillR(ctx, rx + 4, ry - 13, 1, 6, '#132640');
-
-  // Tailored academy blazer + white collar + crimson ribbon tie
-  drawBevelPanel(ctx, rx - 8, ry - 24, 16, 11, '#1e293b', '#334155', '#0f172a', '#0f172a');
-  fillR(ctx, rx - 3, ry - 23, 6, 4, '#ffffff');
-  fillR(ctx, rx - 1, ry - 21, 2, 4, '#e11d48'); // crimson ribbon
-  fillR(ctx, rx - 2, ry - 22, 4, 2, '#fb7185');
-  // Gold crest pin on blazer
-  fillR(ctx, rx + 3, ry - 21, 2, 2, '#fde047');
-
-  // Held glowing sapphire notebook / mock exam paper
-  drawBevelPanel(ctx, rx - 12, ry - 20, 7, 8, '#2563eb', '#93c5fd', '#1e3a8a', '#0f172a');
-  fillR(ctx, rx - 10, ry - 18, 3, 4, '#fef9c3');
-
-  // Snow-Fox Head (crisp outline + silver-white cheeks)
-  drawBevelPanel(ctx, rx - 9, ry - 38, 18, 15, '#f8fafc', '#ffffff', '#cbd5e1', '#1e293b');
-  // Fluffy cheek tufts
-  fillR(ctx, rx - 10, ry - 29, 2, 4, '#f1f5f9');
-  fillR(ctx, rx + 8, ry - 29, 2, 4, '#f1f5f9');
-  // Tall pointed snow-fox ears with silver tips & rose inner ear
-  // Left ear
-  fillR(ctx, rx - 9, ry - 44, 6, 7, '#1e293b');
-  fillR(ctx, rx - 8, ry - 43, 4, 6, '#f8fafc');
-  fillR(ctx, rx - 8, ry - 44, 4, 2, '#94a3b8'); // silver ear tip!
-  fillR(ctx, rx - 7, ry - 41, 2, 3, '#fda4af');
-  // Right ear
-  fillR(ctx, rx + 3, ry - 44, 6, 7, '#1e293b');
-  fillR(ctx, rx + 4, ry - 43, 4, 6, '#f8fafc');
-  fillR(ctx, rx + 4, ry - 44, 4, 2, '#94a3b8');
-  fillR(ctx, rx + 5, ry - 41, 2, 3, '#fda4af');
-  // Silvery-blue hair bangs
-  fillR(ctx, rx - 7, ry - 37, 14, 3, '#cbd5e1');
-  fillR(ctx, rx - 5, ry - 36, 3, 2, '#e2e8f0');
-  fillR(ctx, rx + 2, ry - 36, 4, 2, '#e2e8f0');
-
-  // Expressive amber-sapphire fox eyes + nose + blush
-  const blink = Math.floor(timeMs / 280) % 19 === 0;
-  if (blink) {
-    fillR(ctx, rx - 6, ry - 31, 4, 1, '#1e293b');
-    fillR(ctx, rx + 2, ry - 31, 4, 1, '#1e293b');
-  } else {
-    fillR(ctx, rx - 6, ry - 33, 3, 4, '#1e293b');
-    fillR(ctx, rx - 5, ry - 32, 2, 2, '#38bdf8');
-    fillR(ctx, rx - 6, ry - 33, 1, 1, '#ffffff');
-    fillR(ctx, rx + 3, ry - 33, 3, 4, '#1e293b');
-    fillR(ctx, rx + 3, ry - 32, 2, 2, '#38bdf8');
-    fillR(ctx, rx + 3, ry - 33, 1, 1, '#ffffff');
-  }
-  fillR(ctx, rx - 1, ry - 29, 2, 1.5, '#334155'); // dainty fox nose
-  fillR(ctx, rx - 7, ry - 28, 2, 1.5, '#fda4af');
-  fillR(ctx, rx + 5, ry - 28, 2, 1.5, '#fda4af');
-
-  // Floating blue quest exclamation/book emblem above head
-  const badgeY = ry - 52 + Math.round(Math.sin(timeMs * 0.005) * 1.5);
+  // Floating blue-and-gold quest exclamation/book cue cleanly above her head
+  const badgeY = ry - 54 + Math.round(Math.sin(timeMs * 0.005) * 1.5);
   drawBevelPanel(ctx, rx - 5, badgeY, 10, 9, '#1d4ed8', '#93c5fd', '#1e3a8a', '#0f172a');
   fillR(ctx, rx - 1, badgeY + 2, 2, 3, '#fef08a');
   fillR(ctx, rx - 1, badgeY + 6, 2, 1.5, '#fef08a');
 }
 
-/** 校园漫步兽人同学 (Chibi Ginger Cat/Shiba Student) */
-function drawNPC_StudentWanderer(ctx: CanvasRenderingContext2D, x: number, y: number, facing: 'left' | 'right', timeMs: number) {
-  const step = Math.floor(timeMs / 180) % 4;
-  const legOff = step === 1 ? 1.5 : step === 3 ? -1.5 : 0;
-  const bob = step % 2 === 1 ? -1 : 0;
+/** 校园漫步兽人同学 (Warm Calico/Orange-Cream Student Cat in Academy Sweater) */
+function drawNPC_StudentWanderer(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  facing: 'left' | 'right',
+  timeMs: number
+) {
   const rx = Math.round(x);
-  const ry = Math.round(y) + bob;
+  const ry = Math.round(y);
+  const stepBob = Math.floor(timeMs / 130) % 2 === 1 ? -1 : 0;
 
-  drawNpcShadow(ctx, x, y, 8);
+  // Leather school backpack tucked neatly behind back before character sprite
+  const bagX = facing === 'right' ? rx - 11 : rx + 6;
+  drawBevelPanel(ctx, bagX, ry - 21 + stepBob, 5, 9, '#92400e', '#d97706', '#451a03', '#21130d');
+  fillR(ctx, bagX + 1, ry - 18 + stepBob, 3, 2, '#fde68a');
 
-  // Legs
-  fillR(ctx, rx - 4, ry - 6 + legOff, 2.5, 6, '#334155');
-  fillR(ctx, rx + 1.5, ry - 6 - legOff, 2.5, 6, '#334155');
-
-  // School backpack on back side
-  const bagX = facing === 'right' ? rx - 10 : rx + 5;
-  drawBevelPanel(ctx, bagX, ry - 18, 5, 9, '#92400e', '#d97706', '#451a03', '#1c1008');
-
-  // Cream-navy academy sweater vest
-  drawBevelPanel(ctx, rx - 6, ry - 19, 12, 13, '#fef3c7', '#ffffff', '#cbd5e1', '#1e293b');
-  fillR(ctx, rx - 5, ry - 18, 10, 6, '#1e3a5f');
-  fillR(ctx, rx - 1, ry - 18, 2, 3, '#f87171');
-
-  // Cute ginger tabby head
-  drawBevelPanel(ctx, rx - 7, ry - 31, 14, 12, '#f59e0b', '#fcd34d', '#b45309', '#291508');
-  fillR(ctx, rx - 5, ry - 25, 10, 5, '#fffbeb'); // cream muzzle
-  // Pointy cat ears
-  fillR(ctx, rx - 7, ry - 35, 4, 4, '#b45309');
-  fillR(ctx, rx - 6, ry - 34, 2, 3, '#fda4af');
-  fillR(ctx, rx + 3, ry - 35, 4, 4, '#b45309');
-  fillR(ctx, rx + 4, ry - 34, 2, 3, '#fda4af');
-  // Eyes
-  const eyeShift = facing === 'right' ? 1 : -1;
-  fillR(ctx, rx - 4 + eyeShift, ry - 27, 2, 2.5, '#1c1917');
-  fillR(ctx, rx + 2 + eyeShift, ry - 27, 2, 2.5, '#1c1917');
+  // Full 4-frame hi-res 72×96 walking animation matching player protagonist
+  drawWorldCharacter(ctx, x, y, NPC_CONFIG_STUDENT_WANDERER, facing, true, timeMs, false);
 }
 
-/** 学园专属背景学生 1：垂耳兔学妹「棉棉」— 公告栏旁聊天 */
+/** 学园专属背景学生 1：雪兔学妹「棉棉」— 公告栏旁聊天 */
 function drawNPC_SchoolBunny(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
-  const nod = Math.sin(timeMs * 0.0046) > 0.35 ? 1 : 0;
   const rx = Math.round(x);
   const ry = Math.round(y);
-  drawNpcShadow(ctx, x, y, 7.5);
-  // White socks & brown loafers
-  fillR(ctx, rx - 3.5, ry - 5, 2.2, 4, '#f8fafc');
-  fillR(ctx, rx + 1.5, ry - 5, 2.2, 4, '#f8fafc');
-  fillR(ctx, rx - 4, ry - 1.5, 3, 1.8, '#451a03');
-  fillR(ctx, rx + 1, ry - 1.5, 3, 1.8, '#451a03');
-  // Pleated navy skirt & cream knit cardigan with pink ribbon
-  drawBevelPanel(ctx, rx - 6, ry - 11, 12, 6.5, '#1e3a5f', '#3b82f6', '#0f172a', '#0f172a');
-  drawBevelPanel(ctx, rx - 5.5, ry - 19, 11, 8.5, '#fef3c7', '#ffffff', '#e2d4b0', '#291508');
-  fillR(ctx, rx - 1.5, ry - 18, 3, 2.5, '#f472b6'); // pink ribbon bow
-  // Held pastel mint notebook
-  drawBevelPanel(ctx, rx + 4, ry - 16, 4.5, 5.5, '#34d399', '#a7f3d0', '#065f46', '#0f172a');
-  // Fluffy cream-white lop-eared bunny head + dangling soft lop ears!
-  drawBevelPanel(ctx, rx - 6.5, ry - 30 + nod, 13, 11, '#fffbeb', '#ffffff', '#e5dcc5', '#291508');
-  // Drooping lop ears on both sides (gently swaying)
-  const earSway = Math.sin(timeMs * 0.0035) * 0.8;
-  drawBevelPanel(ctx, rx - 9 + earSway * 0.4, ry - 27 + nod, 3.5, 9, '#f5ebd6', '#ffffff', '#d6c7a9', '#291508');
-  drawBevelPanel(ctx, rx + 5.5 + earSway * 0.4, ry - 27 + nod, 3.5, 9, '#f5ebd6', '#ffffff', '#d6c7a9', '#291508');
-  fillR(ctx, rx - 8, ry - 24 + nod, 1.5, 4, '#fbcfe8');
-  // Cute dark eyes & rosy cheeks facing right toward friend
-  fillR(ctx, rx - 2.5, ry - 26 + nod, 2, 2.5, '#1c1917');
-  fillR(ctx, rx + 2.5, ry - 26 + nod, 2, 2.5, '#1c1917');
-  fillR(ctx, rx - 2.5, ry - 26 + nod, 0.9, 0.9, '#ffffff');
-  fillR(ctx, rx + 2.5, ry - 26 + nod, 0.9, 0.9, '#ffffff');
-  fillR(ctx, rx + 0.5, ry - 23.5 + nod, 1.5, 1, '#f472b6');
-  fillR(ctx, rx - 4.5, ry - 23 + nod, 1.8, 1.2, '#fda4af');
-  fillR(ctx, rx + 4, ry - 23 + nod, 1.8, 1.2, '#fda4af');
+  const bob = Math.sin(timeMs * 0.0046) > 0.35 ? -1 : 0;
+
+  drawWorldCharacter(ctx, x, y, NPC_CONFIG_SCHOOL_BUNNY, 'right', false, timeMs, false);
+
+  // Held pastel mint study notebook prop
+  drawBevelPanel(ctx, rx + 8, ry - 18 + bob, 5, 6, '#34d399', '#a7f3d0', '#065f46', '#21130d');
+  fillR(ctx, rx + 9.5, ry - 16.5 + bob, 2, 2.5, '#fef9c3');
 }
 
-/** 学园专属背景学生 2：赤松鼠学长「栗子」— 公告栏旁戴眼镜热聊 */
+/** 学园专属背景学生 2：赤松鼠学长「栗子」— 公告栏旁热聊 */
 function drawNPC_SchoolSquirrel(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
-  const talk = Math.sin(timeMs * 0.0052 + 1.8) > 0.25;
-  const tailWag = Math.sin(timeMs * 0.0044) * 1.8;
   const rx = Math.round(x);
   const ry = Math.round(y);
-  drawNpcShadow(ctx, x, y, 8);
-  // Big fluffy curled chestnut squirrel tail on right
-  ctx.fillStyle = '#451a03';
-  ctx.beginPath();
-  ctx.ellipse(rx + 8.5, ry - 12 + tailWag * 0.5, 4.8, 8.2, 0.22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#c2410c';
-  ctx.beginPath();
-  ctx.ellipse(rx + 8.5, ry - 12 + tailWag * 0.5, 3.6, 7, 0.22, 0, Math.PI * 2);
-  ctx.fill();
-  fillR(ctx, rx + 7.5, ry - 17 + tailWag * 0.5, 2.5, 4, '#fed7aa');
-  // Navy trousers & sneakers
-  fillR(ctx, rx - 3.5, ry - 6, 2.5, 5, '#334155');
-  fillR(ctx, rx + 1, ry - 6, 2.5, 5, '#334155');
-  fillR(ctx, rx - 4, ry - 1.5, 3.2, 1.8, '#1e293b');
-  fillR(ctx, rx + 0.8, ry - 1.5, 3.2, 1.8, '#1e293b');
-  // Tailored academy navy blazer + gold tie
-  drawBevelPanel(ctx, rx - 6, ry - 19, 12, 13, '#1e293b', '#475569', '#0f172a', '#090d16');
-  fillR(ctx, rx - 2, ry - 18, 4, 4, '#ffffff');
-  fillR(ctx, rx - 0.8, ry - 16.5, 1.6, 4.5, '#f59e0b');
-  // Gesturing paw when chatting
-  fillR(ctx, rx - 8.5, ry - 15 + (talk ? -1.5 : 0), 3, 2.2, '#ea580c');
-  // Chestnut squirrel head + cream cheeks + tiny round glasses!
-  drawBevelPanel(ctx, rx - 6.5, ry - 30.5, 13, 11.5, '#c2410c', '#fb923c', '#7c2d12', '#291007');
-  fillR(ctx, rx - 5.5, ry - 24, 11, 4.5, '#ffedd5');
-  // Tufted round squirrel ears
-  fillR(ctx, rx - 6.5, ry - 34, 4, 4, '#9a3412');
-  fillR(ctx, rx - 5.5, ry - 33, 2, 2.5, '#fed7aa');
-  fillR(ctx, rx + 2.5, ry - 34, 4, 4, '#9a3412');
-  fillR(ctx, rx + 3.5, ry - 33, 2, 2.5, '#fed7aa');
-  // Round scholar glasses + eyes looking left toward 棉棉
-  fillR(ctx, rx - 5.5, ry - 27.5, 4.2, 3.5, '#0f172a');
-  fillR(ctx, rx - 4.7, ry - 26.8, 2.6, 2.2, '#e0f2fe');
-  fillR(ctx, rx - 4.2, ry - 26.4, 1.3, 1.6, '#0f172a');
-  fillR(ctx, rx + 0.5, ry - 27.5, 4.2, 3.5, '#0f172a');
-  fillR(ctx, rx + 1.3, ry - 26.8, 2.6, 2.2, '#e0f2fe');
-  fillR(ctx, rx + 1.8, ry - 26.4, 1.3, 1.6, '#0f172a');
-  fillR(ctx, rx - 1.3, ry - 26.2, 1.8, 1, '#0f172a');
 
-  // Tiny animated alternating pixel chat-dots speech bubble between the two students!
+  drawWorldCharacter(ctx, x, y, NPC_CONFIG_SCHOOL_SQUIRREL, 'left', false, timeMs, false);
+
+  // Tiny animated alternating pixel chat-dots speech bubble between the two students
   const chatPhase = Math.floor(timeMs / 550) % 4;
   if (chatPhase < 3) {
-    const bx = rx - 14;
-    const by = ry - 39 + Math.round(Math.sin(timeMs * 0.005) * 1);
+    const bx = rx - 17;
+    const by = ry - 48 + Math.round(Math.sin(timeMs * 0.005) * 1);
     drawBevelPanel(ctx, bx, by, 14, 8, '#ffffff', '#ffffff', '#cbd5e1', '#334155');
     for (let d = 0; d < 3; d++) {
       fillR(ctx, bx + 3 + d * 3.5, by + 3.5, 1.8, 1.8, d === chatPhase ? '#38bdf8' : '#94a3b8');
@@ -1212,92 +1170,30 @@ function drawNPC_SchoolSquirrel(ctx: CanvasRenderingContext2D, x: number, y: num
   }
 }
 
-/** 雾岭堡垒专属动画 NPC：物资雪貂技师「阿扳」— 戴护目镜与工具腰带检修太阳能控制台 */
+/** 雾岭堡垒专属动画 NPC：物资雪貂技师「阿扳」— 戴赛博护目镜检修太阳能控制台 */
 function drawNPC_FerretTechnician(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
   const tapCycle = (timeMs * 0.0022) % 3.2;
   const tapping = tapCycle < 0.7;
   const armLift = tapping ? Math.sin((tapCycle / 0.7) * Math.PI * 2) * 3 : Math.sin(timeMs * 0.003) * 0.6;
-  const tailSway = Math.sin(timeMs * 0.0055) * 2.2;
-  const bob = Math.round(Math.sin(timeMs * 0.004) * 0.6);
   const rx = Math.round(x);
-  const ry = Math.round(y) + bob;
+  const ry = Math.round(y);
 
-  drawNpcShadow(ctx, x, y, 9.5);
+  drawWorldCharacter(ctx, x, y, NPC_CONFIG_FERRET_TECHNICIAN, 'left', false, timeMs, false);
 
-  // Sleek long cream-and-espresso ferret tail swaying behind!
-  ctx.strokeStyle = '#3b2416';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(rx + 6, ry - 9);
-  ctx.quadraticCurveTo(rx + 15, ry - 7 + tailSway, rx + 18, ry - 14 + tailSway * 0.7);
-  ctx.stroke();
-  ctx.strokeStyle = '#f5e6cc';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(rx + 6, ry - 9);
-  ctx.quadraticCurveTo(rx + 12, ry - 8 + tailSway * 0.6, rx + 14, ry - 11 + tailSway * 0.5);
-  ctx.stroke();
-
-  // Heavy insulated work boots & charcoal utility overalls
-  fillR(ctx, rx - 4.5, ry - 6, 3.5, 5, '#1e293b');
-  fillR(ctx, rx + 1, ry - 6, 3.5, 5, '#1e293b');
-  fillR(ctx, rx - 5, ry - 2, 4.2, 2.2, '#451a03');
-  fillR(ctx, rx + 0.8, ry - 2, 4.2, 2.2, '#451a03');
-
-  // Cream fur torso under olive-charcoal mechanic overalls + leather tool belt!
-  drawBevelPanel(ctx, rx - 7, ry - 21, 14, 15, '#3f4f3c', '#5c7258', '#253023', '#141a13');
-  fillR(ctx, rx - 3, ry - 20, 6, 6, '#f5e6cc'); // cream fur chest above bib
-  fillR(ctx, rx - 5, ry - 20, 2, 7, '#5c7258'); // overall straps
-  fillR(ctx, rx + 3, ry - 20, 2, 7, '#5c7258');
-  fillR(ctx, rx - 4.5, ry - 15, 1.5, 1.5, '#facc15'); // brass overall buttons
-  fillR(ctx, rx + 3, ry - 15, 1.5, 1.5, '#facc15');
-  // Leather tool belt with pouches & hanging screwdriver
-  fillR(ctx, rx - 7, ry - 11, 14, 3, '#78350f');
-  fillR(ctx, rx - 6, ry - 11.5, 3.5, 4, '#451a03'); // pouch
-  fillR(ctx, rx + 2.5, ry - 11.5, 3.5, 4, '#451a03');
-  fillR(ctx, rx - 1, ry - 11, 2, 2.5, '#fbbf24'); // brass belt buckle
-
-  // Left arm holding gleaming steel wrench inspecting solar power console!
-  const wx = rx - 12;
-  const wy = ry - 18 - armLift;
-  fillR(ctx, rx - 9.5, ry - 17 - armLift * 0.5, 3.5, 3, '#5c3a21'); // dark brown ferret paw
-  fillR(ctx, wx, wy, 2.2, 8, '#cbd5e1'); // steel wrench handle
-  fillR(ctx, wx - 1.5, wy - 2, 5, 3, '#94a3b8'); // wrench jaw
-  fillR(ctx, wx, wy - 2, 2, 1.5, '#0f172a');
+  // Gleaming steel wrench inspecting solar power console + diagnostic sparks
+  const wx = rx - 14;
+  const wy = ry - 20 - Math.round(armLift);
+  fillR(ctx, wx, wy, 2.5, 8, '#cbd5e1');
+  fillR(ctx, wx + 0.5, wy + 1, 1, 6, '#f8fafc');
+  fillR(ctx, wx - 1.5, wy - 2.5, 5.5, 3, '#94a3b8');
+  fillR(ctx, wx, wy - 2.5, 2, 1.5, '#0f172a');
   if (tapping && Math.sin(timeMs * 0.04) > 0.35) {
-    // Crisp amber/cyan diagnostic spark when wrench taps console!
     fillR(ctx, wx - 3, wy - 3, 2, 2, '#fef08a');
     fillR(ctx, wx - 5, wy - 1, 1.5, 1.5, '#38bdf8');
   }
-
-  // Cream-and-brown masked Ferret Head + Brass Utility Goggles on forehead!
-  drawBevelPanel(ctx, rx - 7.5, ry - 33.5, 15, 13, '#f5e6cc', '#fffbeb', '#d6bf9a', '#29180d');
-  // Signature chocolate-brown ferret bandit mask across eyes & dark-tipped round ears!
-  fillR(ctx, rx - 7, ry - 36, 4.5, 4, '#5c3a21');
-  fillR(ctx, rx - 6, ry - 35, 2.5, 2.5, '#f5e6cc');
-  fillR(ctx, rx + 2.5, ry - 36, 4.5, 4, '#5c3a21');
-  fillR(ctx, rx + 3.5, ry - 35, 2.5, 2.5, '#f5e6cc');
-  fillR(ctx, rx - 6.5, ry - 29.5, 13, 4.5, '#6b4226'); // ferret face mask!
-  fillR(ctx, rx - 2.5, ry - 26, 5, 3.5, '#fffbeb'); // bright cream snout
-  fillR(ctx, rx - 1, ry - 25.5, 2, 1.4, '#fda4af'); // cute pink ferret nose
-  // Brass-rimmed utility goggles pushed up on forehead!
-  fillR(ctx, rx - 7.5, ry - 33, 15, 2, '#451a03'); // goggle strap
-  drawBevelPanel(ctx, rx - 6, ry - 35, 5.5, 4.5, '#38bdf8', '#e0f2fe', '#0284c7', '#b45309');
-  drawBevelPanel(ctx, rx + 0.5, ry - 35, 5.5, 4.5, '#38bdf8', '#e0f2fe', '#0284c7', '#b45309');
-  // Bright dark ferret eyes blinking occasionally
-  const blink = Math.floor(timeMs / 260) % 18 === 0;
-  if (blink) {
-    fillR(ctx, rx - 5, ry - 27.5, 3, 1, '#fef3c7');
-    fillR(ctx, rx + 2, ry - 27.5, 3, 1, '#fef3c7');
-  } else {
-    fillR(ctx, rx - 5, ry - 28.5, 2.5, 2.5, '#09090b');
-    fillR(ctx, rx - 5, ry - 28.5, 1, 1, '#ffffff');
-    fillR(ctx, rx + 2.5, ry - 28.5, 2.5, 2.5, '#09090b');
-    fillR(ctx, rx + 2.5, ry - 28.5, 1, 1, '#ffffff');
-  }
 }
 
-/** 优雅黑豹总裁「沈昭宁」— 昭盛绒光集团大楼 */
+/** 优雅黑豹千金「沈昭宁」— 昭盛绒光集团大楼 */
 function drawNPC_ShenZhaoning(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1305,110 +1201,33 @@ function drawNPC_ShenZhaoning(
   timeMs: number,
   highlighted: boolean
 ) {
-  const bob = Math.round(Math.sin(timeMs * 0.0032) * 0.9);
-  const tailWave = Math.sin(timeMs * 0.0036) * 3;
   const rx = Math.round(x);
-  const ry = Math.round(y) + bob;
+  const ry = Math.round(y);
+  const floatOff = Math.round(Math.sin(timeMs * 0.0036) * 1);
 
-  drawNpcShadow(ctx, x, y, 11);
   if (highlighted) {
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.9)';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(192, 132, 252, 0.16)';
     ctx.beginPath();
-    ctx.ellipse(x, y, 15, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 0.5, 15, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.92)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 0.5, 15.5, 4.8, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Sleek S-curved black panther tail
-  ctx.strokeStyle = '#09090b';
-  ctx.lineWidth = 3.6;
-  ctx.beginPath();
-  ctx.moveTo(rx + 6, ry - 11);
-  ctx.quadraticCurveTo(rx + 17, ry - 9 + tailWave, rx + 19, ry - 19 + tailWave * 0.6);
-  ctx.stroke();
-  ctx.strokeStyle = '#312e81';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(rx + 7, ry - 11.5);
-  ctx.quadraticCurveTo(rx + 16, ry - 10 + tailWave, rx + 18, ry - 19 + tailWave * 0.6);
-  ctx.stroke();
+  drawWorldCharacter(ctx, x, y, NPC_CONFIG_SHEN_ZHAONING, 'left', false, timeMs, false);
 
-  // Flowing long midnight-plum wavy hair behind shoulders
-  fillR(ctx, rx - 11, ry - 36, 4, 17, '#0f0a24');
-  fillR(ctx, rx + 7, ry - 36, 4, 19, '#0f0a24');
-  fillR(ctx, rx - 10, ry - 34, 2, 13, '#312e81');
-  fillR(ctx, rx + 8, ry - 34, 2, 14, '#312e81');
+  // Glowing Equity Tablet held beside her left paw
+  drawBevelPanel(ctx, rx - 15, ry - 22 + floatOff, 8, 9, '#0f172a', '#67e8f9', '#020617', '#38bdf8');
+  fillR(ctx, rx - 13.5, ry - 20 + floatOff, 5, 1.5, '#34d399');
+  fillR(ctx, rx - 13.5, ry - 17.5 + floatOff, 4, 1.5, '#fde047');
+  fillR(ctx, rx - 13.5, ry - 15.5 + floatOff, 5, 1.5, '#c084fc');
+  drawLayeredHalo(ctx, rx - 11, ry - 17.5 + floatOff, 8, '56, 189, 248', 0.25, 2);
 
-  // Slender black-stockinged legs & gold-buckled stilettos
-  fillR(ctx, rx - 4.5, ry - 8, 2.5, 7, '#18181b');
-  fillR(ctx, rx + 2, ry - 8, 2.5, 7, '#18181b');
-  fillR(ctx, rx - 5, ry - 2, 4, 2, '#d97706');
-  fillR(ctx, rx + 1.5, ry - 2, 4, 2, '#d97706');
-  fillR(ctx, rx - 4, ry - 2, 2, 1, '#fef08a');
-  fillR(ctx, rx + 2.5, ry - 2, 2, 1, '#fef08a');
-
-  // Fitted Hourglass Obsidian-Plum Evening Trench Dress (cinched waist + flared pleated skirt hem)
-  // Upper tailored bodice (narrower waist)
-  drawBevelPanel(ctx, rx - 7.5, ry - 25, 15, 10, '#1f1636', '#4c3582', '#0e091c', '#090612');
-  // Tasteful V-neck crimson silk blouse + gold double-breasted lapel + subtle bust highlight
-  fillR(ctx, rx - 3, ry - 24, 6, 7, '#9f1239');
-  fillR(ctx, rx - 2, ry - 23, 4, 3, '#e11d48');
-  fillR(ctx, rx - 5, ry - 24, 2, 8, '#f59e0b');
-  fillR(ctx, rx + 3, ry - 24, 2, 8, '#f59e0b');
-  fillR(ctx, rx - 5, ry - 20, 4, 2, '#3b2a66');
-  fillR(ctx, rx + 1, ry - 20, 4, 2, '#3b2a66');
-  // Cinched waist belt with golden clasp
-  fillR(ctx, rx - 6.5, ry - 16, 13, 2, '#090612');
-  fillR(ctx, rx - 2, ry - 16.5, 4, 3, '#fde047');
-  // Flared pleated evening skirt hem
-  drawBevelPanel(ctx, rx - 9.5, ry - 14, 19, 8, '#1f1636', '#3b2a66', '#0e091c', '#090612');
-  fillR(ctx, rx - 8.5, ry - 7.5, 17, 1.5, '#d97706'); // gold hem trim
-  fillR(ctx, rx - 4, ry - 13, 1, 5, '#0e091c');
-  fillR(ctx, rx + 3, ry - 13, 1, 5, '#0e091c');
-
-  // Glowing Equity Tablet held in left paw!
-  drawBevelPanel(ctx, rx - 14, ry - 21, 8, 9, '#0f172a', '#67e8f9', '#020617', '#38bdf8');
-  fillR(ctx, rx - 12.5, ry - 19, 5, 1.5, '#34d399');
-  fillR(ctx, rx - 12.5, ry - 16.5, 4, 1.5, '#fde047');
-  fillR(ctx, rx - 12.5, ry - 14.5, 5, 1.5, '#c084fc');
-  drawLayeredHalo(ctx, rx - 10, ry - 16.5, 8, '56, 189, 248', 0.25, 2);
-
-  // Sleek Black Panther Head (jet black with cool indigo sheen & graceful side-swept bangs)
-  drawBevelPanel(ctx, rx - 8.5, ry - 39, 17, 15, '#18181b', '#3f3f46', '#09090b', '#020617');
-  // Side-swept dark-indigo bangs framing her forehead
-  fillR(ctx, rx - 8, ry - 39, 12, 3, '#1e1b4b');
-  fillR(ctx, rx - 7, ry - 38, 6, 2, '#4338ca');
-  fillR(ctx, rx + 4, ry - 38, 4, 5, '#1e1b4b');
-  // Rounded black panther ears with gold ear-cuff!
-  fillR(ctx, rx - 9, ry - 43, 5, 5, '#09090b');
-  fillR(ctx, rx - 8, ry - 42, 3, 3, '#312e81');
-  fillR(ctx, rx - 9, ry - 41, 1.5, 2, '#fde047'); // gold ear-cuff
-  fillR(ctx, rx + 4, ry - 43, 5, 5, '#09090b');
-  fillR(ctx, rx + 5, ry - 42, 3, 3, '#312e81');
-  // Delicate muzzle + rosy cheek blush + crimson lip dot
-  fillR(ctx, rx - 4, ry - 30, 8, 4, '#27272a');
-  fillR(ctx, rx - 1, ry - 29.5, 2, 1.2, '#52525b');
-  fillR(ctx, rx - 1.5, ry - 27.5, 3, 1.2, '#e11d48'); // subtle crimson lip tint
-  fillR(ctx, rx - 7, ry - 29, 2, 1.5, 'rgba(244,114,182,0.55)');
-  fillR(ctx, rx + 5, ry - 29, 2, 1.5, 'rgba(244,114,182,0.55)');
-  const blink = Math.floor(timeMs / 320) % 21 === 0;
-  if (blink) {
-    fillR(ctx, rx - 6, ry - 33, 4, 1, '#fbbf24');
-    fillR(ctx, rx + 2, ry - 33, 4, 1, '#fbbf24');
-  } else {
-    // Winged feminine upper eyelashes!
-    fillR(ctx, rx - 7.5, ry - 35, 5.5, 1.2, '#020617');
-    fillR(ctx, rx + 2, ry - 35, 5.5, 1.2, '#020617');
-    fillR(ctx, rx - 6, ry - 34, 4, 3, '#f59e0b');
-    fillR(ctx, rx - 4.5, ry - 34, 1.5, 3, '#09090b'); // feline slit pupil
-    fillR(ctx, rx - 6, ry - 34, 1, 1, '#fef9c3');
-    fillR(ctx, rx + 2, ry - 34, 4, 3, '#f59e0b');
-    fillR(ctx, rx + 3, ry - 34, 1.5, 3, '#09090b');
-    fillR(ctx, rx + 2, ry - 34, 1, 1, '#fef9c3');
-  }
-
-  // Floating violet-gold crown badge
-  const badgeY = ry - 52 + Math.round(Math.sin(timeMs * 0.0046) * 1.5);
+  // Floating violet-gold crown quest badge cleanly above her head
+  const badgeY = ry - 54 + Math.round(Math.sin(timeMs * 0.0046) * 1.5);
   drawBevelPanel(ctx, rx - 5, badgeY, 10, 9, '#6b21a8', '#e9d5ff', '#3b0764', '#090612');
   fillR(ctx, rx - 3, badgeY + 5, 6, 2, '#fde047');
   fillR(ctx, rx - 3, badgeY + 3, 1.5, 2, '#fde047');
@@ -1416,7 +1235,7 @@ function drawNPC_ShenZhaoning(
   fillR(ctx, rx + 2, badgeY + 3, 1.5, 2, '#fde047');
 }
 
-/** 热血柴犬「林越」— 雾岭三层老宅堡垒 */
+/** 德牧少年「林越」— 雾岭三层老宅堡垒 */
 function drawNPC_LinYue(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1424,112 +1243,47 @@ function drawNPC_LinYue(
   timeMs: number,
   highlighted: boolean
 ) {
-  const bob = Math.round(Math.sin(timeMs * 0.0052) * 1.1);
-  const tailWag = Math.sin(timeMs * 0.009) * 2.2;
   const rx = Math.round(x);
-  const ry = Math.round(y) + bob;
+  const ry = Math.round(y);
+  const floatOff = Math.round(Math.sin(timeMs * 0.0048) * 0.8);
 
-  drawNpcShadow(ctx, x, y, 10);
   if (highlighted) {
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
     ctx.beginPath();
-    ctx.ellipse(x + 14, y, 28, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 14, y + 0.5, 28, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.92)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(x + 14, y + 0.5, 28.5, 6.2, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Curled fluffy Shiba tail wagging enthusiastically!
-  fillR(ctx, rx - 12 + tailWag * 0.4, ry - 15, 6, 6, '#b45309');
-  fillR(ctx, rx - 11 + tailWag * 0.4, ry - 14, 4, 4, '#f59e0b');
-  fillR(ctx, rx - 10 + tailWag * 0.4, ry - 13, 2, 2, '#fef3c7');
+  drawWorldCharacter(ctx, x, y, NPC_CONFIG_LIN_YUE, 'left', false, timeMs, false);
 
-  // Heavy snow boots & tactical cargo pants
-  fillR(ctx, rx - 5, ry - 7, 4, 6, '#334155');
-  fillR(ctx, rx + 1, ry - 7, 4, 6, '#334155');
-  fillR(ctx, rx - 6, ry - 2.5, 5, 3, '#292524');
-  fillR(ctx, rx + 1, ry - 2.5, 5, 3, '#292524');
+  // Rolled fortress blueprint tucked neatly at his side
+  drawBevelPanel(ctx, rx - 14, ry - 21 + floatOff, 5, 9, '#38bdf8', '#e0f2fe', '#0369a1', '#21130d');
+  fillR(ctx, rx - 13, ry - 18 + floatOff, 3, 1, '#f8fafc');
+  fillR(ctx, rx - 13, ry - 15 + floatOff, 3, 1, '#f8fafc');
 
-  // Olive tactical utility vest over warm amber hoodie
-  drawBevelPanel(ctx, rx - 8, ry - 23, 16, 16, '#4d5e37', '#718554', '#2d381e', '#171c10');
-  fillR(ctx, rx - 3, ry - 22, 6, 14, '#d97706'); // warm hoodie center
-  fillR(ctx, rx - 7, ry - 14, 4, 4, '#364226'); // utility pocket
-  fillR(ctx, rx + 3, ry - 14, 4, 4, '#364226');
-  // Rolled fortress blueprint tucked under arm
-  drawBevelPanel(ctx, rx - 12, ry - 19, 5, 9, '#38bdf8', '#e0f2fe', '#0369a1', '#0f172a');
-
-  // Classic Cinnamon-Tan & Cream Shiba Inu Head
-  drawBevelPanel(ctx, rx - 9, ry - 37, 18, 15, '#d97706', '#fbbf24', '#92400e', '#291508');
-  // Signature Shiba cream cheeks, jaw & eyebrows!
-  fillR(ctx, rx - 8, ry - 28, 16, 5, '#fef3c7');
-  fillR(ctx, rx - 4, ry - 30, 8, 4, '#fffbeb');
-  fillR(ctx, rx - 5, ry - 35, 2, 1.5, '#fffbeb'); // Shiba brow dots
-  fillR(ctx, rx + 3, ry - 35, 2, 1.5, '#fffbeb');
-  // Perky triangular Shiba ears
-  fillR(ctx, rx - 9, ry - 43, 5, 6, '#92400e');
-  fillR(ctx, rx - 8, ry - 42, 3, 5, '#f59e0b');
-  fillR(ctx, rx - 7, ry - 40, 2, 3, '#fde68a');
-  fillR(ctx, rx + 4, ry - 43, 5, 6, '#92400e');
-  fillR(ctx, rx + 5, ry - 42, 3, 5, '#f59e0b');
-  fillR(ctx, rx + 5, ry - 40, 2, 3, '#fde68a');
-
-  // Determined bright eyes & black Shiba nose
-  fillR(ctx, rx - 6, ry - 32, 3, 3, '#1c1917');
-  fillR(ctx, rx - 6, ry - 32, 1, 1, '#ffffff');
-  fillR(ctx, rx + 3, ry - 32, 3, 3, '#1c1917');
-  fillR(ctx, rx + 3, ry - 32, 1, 1, '#ffffff');
-  fillR(ctx, rx - 1.5, ry - 28.5, 3, 2, '#1c1917');
-
-  // Floating amber shield emblem above Lin Yue
-  const badgeY = ry - 51 + Math.round(Math.sin(timeMs * 0.0048) * 1.5);
+  // Floating amber shield quest emblem cleanly above Lin Yue
+  const badgeY = ry - 55 + Math.round(Math.sin(timeMs * 0.0048) * 1.5);
   drawBevelPanel(ctx, rx - 5, badgeY, 10, 9, '#b45309', '#fef08a', '#78350f', '#291508');
   fillR(ctx, rx - 2, badgeY + 2, 4, 4, '#fde047');
   fillR(ctx, rx - 1, badgeY + 6, 2, 1.5, '#fde047');
 }
 
-/** 白眉老柴爷爷 — 同为柴犬爷孙，退伍老工兵 */
+/** 银毛老柴「林爷爷」— 退伍老工兵，堡垒守望者 */
 function drawNPC_GrandpaShiba(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
-  const bob = Math.round(Math.sin(timeMs * 0.0028 + 1.2) * 0.7);
   const rx = Math.round(x);
-  const ry = Math.round(y) + bob;
+  const ry = Math.round(y);
 
-  drawNpcShadow(ctx, x, y, 9);
+  drawWorldCharacter(ctx, x, y, NPC_CONFIG_GRANDPA_SHIBA, 'left', false, timeMs, false);
 
-  // Wooden walking cane on right side
-  fillR(ctx, rx + 9, ry - 18, 2, 18, '#5c341a');
-  fillR(ctx, rx + 8, ry - 19, 4, 2, '#92400e');
-
-  // Warm corduroy trousers & boots
-  fillR(ctx, rx - 4.5, ry - 6, 3.5, 5, '#57534e');
-  fillR(ctx, rx + 1, ry - 6, 3.5, 5, '#57534e');
-  fillR(ctx, rx - 5, ry - 2, 4.5, 2.5, '#292524');
-  fillR(ctx, rx + 1, ry - 2, 4.5, 2.5, '#292524');
-
-  // Knitted burgundy grandpa cardigan over warm scarf
-  drawBevelPanel(ctx, rx - 8, ry - 21, 16, 15, '#7f1d1d', '#b91c1c', '#450a0a', '#240707');
-  fillR(ctx, rx - 2, ry - 20, 4, 13, '#fef3c7'); // undershirt
-  fillR(ctx, rx - 0.5, ry - 18, 1, 2, '#b45309'); // buttons
-  fillR(ctx, rx - 0.5, ry - 14, 1, 2, '#b45309');
-  // Cozy knitted amber scarf
-  fillR(ctx, rx - 7, ry - 22, 14, 3, '#f59e0b');
-  fillR(ctx, rx + 2, ry - 19, 3, 6, '#d97706');
-
-  // Distinguished Silver-Fawn Elder Shiba Inu Head
-  drawBevelPanel(ctx, rx - 8, ry - 34, 16, 13, '#d6a46c', '#eed0a8', '#9a6b3d', '#291508');
-  // White cheeks & elder beard tuft
-  fillR(ctx, rx - 7, ry - 26, 14, 5, '#f8fafc');
-  fillR(ctx, rx - 3, ry - 22, 6, 2.5, '#e2e8f0');
-  // Slightly folded elder Shiba ears
-  fillR(ctx, rx - 8, ry - 39, 5, 5, '#9a6b3d');
-  fillR(ctx, rx - 7, ry - 38, 3, 4, '#e2e8f0');
-  fillR(ctx, rx + 3, ry - 39, 5, 5, '#9a6b3d');
-  fillR(ctx, rx + 4, ry - 38, 3, 4, '#e2e8f0');
-  // Signature fluffy WHITE EYEBROWS!
-  fillR(ctx, rx - 7, ry - 31, 5, 2, '#ffffff');
-  fillR(ctx, rx + 2, ry - 31, 5, 2, '#ffffff');
-  // Warm crinkled smiling eyes & nose
-  fillR(ctx, rx - 5, ry - 28.5, 3, 1.5, '#291508');
-  fillR(ctx, rx + 2, ry - 28.5, 3, 1.5, '#291508');
-  fillR(ctx, rx - 1, ry - 26.5, 2.5, 1.5, '#291508');
+  // Carved wooden walking cane planted beside his right paw
+  fillR(ctx, rx + 12, ry - 19, 2.5, 19, '#5c341a');
+  fillR(ctx, rx + 12, ry - 19, 1, 18, '#92400e');
+  drawBevelPanel(ctx, rx + 10.5, ry - 21, 5.5, 3, '#b45309', '#fde68a', '#451a03', '#21130d');
 }
 
 // ============================================================================

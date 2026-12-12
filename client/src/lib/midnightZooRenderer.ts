@@ -19,8 +19,19 @@ import {
   shadeHex,
 } from './pixelRenderer';
 import { drawMysteryCastSprite, type MysteryCastSpriteId } from './mysteryCastSprites';
+import {
+  drawCachedBotanicalHedge,
+  drawCachedCypressTree,
+  drawCachedFoliageCanopy,
+  drawGnarledBranch,
+} from './pixelFoliageEngine';
 import type { StoryActorPose, StoryEmoteId } from './storyTheaterTypes';
 import type { ZooActorSpecies, ZooStageCue, ZooZoneId } from './midnightZooScript';
+import {
+  beginCinematicCameraTransform,
+  endCinematicCameraTransform,
+  type CinematicCameraState,
+} from './cinematicCamera';
 
 export const ZOO_W = 640;
 export const ZOO_H = 360;
@@ -46,6 +57,42 @@ export interface ZooRenderActor {
   isSpeaking?: boolean;
   vx?: number;
   squashY?: number;
+}
+
+export interface ZooRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Exact 1:1 rendered logical (640×360) bounding boxes of every painted clue prop
+ * and physical mechanism in `midnightZooRenderer.ts`.
+ * Shared by both hint-bracket rendering AND 2D canvas click hit-testing.
+ */
+export const ZOO_PROP_RECTS: Record<string, ZooRect> = {
+  hs_visitor_rules_board: { x: 236, y: 138, w: 80, h: 119 },
+  hs_altered_zoo_map: { x: 172, y: 142, w: 64, h: 115 },
+  hs_pinecone_badge: { x: 334, y: 238, w: 20, h: 16 },
+  hs_aquarium_log: { x: 249, y: 196, w: 78, h: 62 },
+  hs_lion_pedestal_note: { x: 254, y: 168, w: 39, h: 44 },
+  hs_midnight_projector_reel: { x: 311, y: 171, w: 42, h: 36 },
+};
+
+export const ZOO_MECHANISM_RECTS = {
+  sonar_breaker: { x: 364, y: 200, w: 32, h: 57 } as ZooRect,
+  lion_paw_switch_closed: { x: 252, y: 214, w: 48, h: 44 } as ZooRect,
+  lion_paw_switch_open: { x: 252, y: 214, w: 72, h: 44 } as ZooRect,
+} as const;
+
+export function getZooActorHitRect(actorX: number, actorY: number): ZooRect {
+  return {
+    x: Math.round(actorX - 24),
+    y: Math.round(actorY - 76),
+    w: 48,
+    h: 76,
+  };
 }
 
 export interface ZooRenderHotspot {
@@ -88,6 +135,16 @@ export interface ZooRenderState {
   projectorLit: boolean;
   stageCue: ZooStageCue;
   dawnProgress: number; // 0..1
+  /** Optional cinematic close-up zoom, tremor shake & letterbox caption state */
+  cinematicCam?: CinematicCameraState;
+  /** 0..1 interactive Bronze Sonar Master Breaker lever & holographic star-whale curtains */
+  sonarBreakerPulled?: number;
+  /** 0..1 interactive White Lion Statue #2 Stone Paw Switch & sliding marble pedestal drawer */
+  lionPedestalSlide?: number;
+  /** 0..1 spiked wrought-iron 0404 archive portcullis gate lift (0..56 logical px) */
+  archiveGateLift?: number;
+  /** Toggleable hint brackets & floating clue/mechanism labels (default false for pure exploration) */
+  showHints?: boolean;
 }
 
 const ZOO_SPECIES_TO_SPRITE: Record<ZooActorSpecies, MysteryCastSpriteId> = {
@@ -664,25 +721,7 @@ function drawTopiaryHedgeHiRes(
   base: string,
   seed: number
 ): void {
-  const dark = shadeHex(base, -0.34);
-  const mid = base;
-  const hi = shadeHex(base, 0.24);
-  const rim = shadeHex(base, 0.42);
-  rect(ctx, x, y + 10, w, h - 10, dark);
-  for (let cx = x + 14; cx <= x + w - 14; cx += 24) {
-    const r = 16 + Math.floor(hash2d(cx, seed) * 6);
-    fillPixelEllipse(ctx, cx, y + 16, r, r - 2, dark);
-    fillPixelEllipse(ctx, cx, y + 13, r - 2, r - 4, mid);
-    fillPixelEllipse(ctx, cx - 3, y + 8, r - 6, r - 8, hi);
-    fillPixelEllipse(ctx, cx - 5, y + 5, r - 10, 4, rim);
-  }
-  // Scattered specular leaf pixel clusters
-  for (let i = 0; i < Math.floor(w / 14); i++) {
-    const lx = x + 8 + Math.floor(hash2d(i * 11, seed + 5) * Math.max(4, w - 16));
-    const ly = y + 14 + Math.floor(hash2d(i * 19, seed + 9) * Math.max(4, h - 22));
-    rect(ctx, lx, ly, 4, 2, hi);
-    rect(ctx, lx + 2, ly + 2, 4, 2, dark);
-  }
+  drawCachedBotanicalHedge(ctx, x, y, w, h, base, seed);
 }
 
 function drawSculptedTreeHiRes(
@@ -715,46 +754,50 @@ function drawSculptedTreeHiRes(
     rect(ctx, bx, by, 2, 12, barkDark);
     rect(ctx, bx + 2, by + 2, 2, 8, barkHi);
   }
+  // Forked gnarled upper limbs reaching into the scalloped moonlit foliage
+  const bTh = Math.max(3, Math.round(trunkW * 0.32));
+  drawGnarledBranch(ctx, cx - Math.round(trunkW * 0.18), topY + 10, cx - Math.round(canopyR * 0.62), topY - Math.round(canopyR * 0.14), bTh, 2, barkBase, '#120a08', seed + 11, -7);
+  drawGnarledBranch(ctx, cx + Math.round(trunkW * 0.18), topY + 8, cx + Math.round(canopyR * 0.6), topY - Math.round(canopyR * 0.12), bTh, 2, barkBase, '#120a08', seed + 17, -6);
 
-  // Sculpted botanical foliage puffs (5-layer Koi-Density canopy!)
+  // Unified cached offscreen multi-tier scalloped pixel-art botanical canopy (ZERO smooth ovals!)
   const sway = Math.round(Math.sin(time * 1.1 + seed) * 2);
-  const cDark = shadeHex(leafBase, -0.36);
+  const cDeep = shadeHex(leafBase, -0.5);
+  const cDark = shadeHex(leafBase, -0.26);
   const cMid = leafBase;
-  const cHi = shadeHex(leafBase, 0.22);
-  const cRim = shadeHex(leafBase, 0.42);
+  const cHi = shadeHex(leafBase, 0.24);
+  const cRim = shadeHex(leafBase, 0.44);
   const cy = topY + 6;
-  const puffs = [
-    { dx: -canopyR * 0.62, dy: 12, rx: canopyR * 0.6, ry: canopyR * 0.48 },
-    { dx: canopyR * 0.62, dy: 14, rx: canopyR * 0.58, ry: canopyR * 0.46 },
-    { dx: -canopyR * 0.34, dy: -canopyR * 0.24, rx: canopyR * 0.62, ry: canopyR * 0.52 },
-    { dx: canopyR * 0.34, dy: -canopyR * 0.2, rx: canopyR * 0.6, ry: canopyR * 0.5 },
-    { dx: 0, dy: -canopyR * 0.42, rx: canopyR * 0.66, ry: canopyR * 0.54 },
+  const lobes = [
+    { ox: Math.round(-canopyR * 0.62), oy: 12, rx: Math.round(canopyR * 0.6), ry: Math.round(canopyR * 0.48), seedOffset: 1 },
+    { ox: Math.round(canopyR * 0.62), oy: 14, rx: Math.round(canopyR * 0.58), ry: Math.round(canopyR * 0.46), seedOffset: 2 },
+    { ox: Math.round(-canopyR * 0.34), oy: Math.round(-canopyR * 0.24), rx: Math.round(canopyR * 0.62), ry: Math.round(canopyR * 0.52), seedOffset: 3 },
+    { ox: Math.round(canopyR * 0.34), oy: Math.round(-canopyR * 0.2), rx: Math.round(canopyR * 0.6), ry: Math.round(canopyR * 0.5), seedOffset: 4 },
+    { ox: 0, oy: Math.round(-canopyR * 0.42), rx: Math.round(canopyR * 0.66), ry: Math.round(canopyR * 0.54), seedOffset: 5 },
   ];
 
-  // Silhouette + deep shadow base
-  for (const p of puffs) {
-    fillPixelEllipse(ctx, cx + p.dx + sway, cy + p.dy + 4, p.rx + 4, p.ry + 4, '#09141b');
-  }
-  for (const p of puffs) {
-    fillPixelEllipse(ctx, cx + p.dx + sway, cy + p.dy + 2, p.rx, p.ry, cDark);
-  }
-  // Mid foliage puffs
-  for (const p of puffs) {
-    fillPixelEllipse(ctx, cx + p.dx + sway - 2, cy + p.dy - 4, p.rx * 0.84, p.ry * 0.8, cMid);
-  }
-  // Moonlit upper puffs & leaf clusters
-  for (const p of puffs) {
-    fillPixelEllipse(ctx, cx + p.dx + sway - 4, cy + p.dy - p.ry * 0.32, p.rx * 0.58, p.ry * 0.46, cHi);
-    fillPixelEllipse(ctx, cx + p.dx + sway - 6, cy + p.dy - p.ry * 0.52, p.rx * 0.34, p.ry * 0.22, cRim);
-  }
-  // Crisp individual pixel leaf speckles
-  for (let i = 0; i < 18; i++) {
-    const ang = hash2d(i * 17, seed + 19) * Math.PI * 2;
-    const rad = hash2d(i * 29, seed + 31) * canopyR * 0.88;
-    const lx = Math.round(cx + sway + Math.cos(ang) * rad);
-    const ly = Math.round(cy - 10 + Math.sin(ang) * rad * 0.62);
-    rect(ctx, lx, ly, 4, 2, ly < cy - 16 ? cRim : cHi);
-  }
+  drawCachedFoliageCanopy(ctx, {
+    cx,
+    cy,
+    rx: Math.round(canopyR * 1.1),
+    ry: Math.round(canopyR * 0.85),
+    style: 'oak',
+    palette: {
+      deep: cDeep,
+      shadow: cDark,
+      mid: cMid,
+      light: cHi,
+      spec: cRim,
+      outline: '#09141b',
+    },
+    seed,
+    lobes,
+    showBranches: true,
+    branchOrigin: { ox: 0, oy: 18 },
+    barkColor: barkBase,
+    skyPeepholes: true,
+    edgeLeaves: true,
+    swayX: sway,
+  });
 }
 
 function drawWroughtIronLampHiRes(
@@ -1463,6 +1506,7 @@ function drawSculptedBlueWhaleHiRes(
 
 function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderState): void {
   const t = state.time;
+  const breakerP = clamp01(state.sonarBreakerPulled ?? 0);
 
   beginHiRes(ctx);
 
@@ -1544,8 +1588,101 @@ function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderSt
   // 2d. BREATHTAKING SCULPTED PIXEL BLUE WHALE (with holographic star-whale aura!)
   const whaleX = ((t * 42 + 480) % 1480) - 180 + 84;
   const whaleY = 232 + Math.sin(t * 1.25) * 20;
-  const cueGlow = state.stageCue === 'whale_pulse' ? 1.45 : 1.0;
+  const cueGlow = (state.stageCue === 'whale_pulse' ? 1.45 : 1.0) + breakerP * 0.55;
   drawSculptedBlueWhaleHiRes(ctx, whaleX, whaleY, t, cueGlow);
+
+  // 2d-bis. Unfurling Cyan-Gold Holographic Star-Whale Data Curtains & Vertical Sonar Scan Beams!
+  if (breakerP > 0.02) {
+    const curtainH = Math.round(breakerP * 364);
+    const panels: readonly [number, number][] = [
+      [94, 348],
+      [472, 344],
+      [846, 340],
+    ];
+    for (let pi = 0; pi < panels.length; pi++) {
+      const [px0, pw] = panels[pi];
+      // Translucent cyan-gold holographic data curtain drape unfurling top-down
+      ctx.fillStyle = `rgba(14, 116, 174, ${(0.18 * breakerP).toFixed(3)})`;
+      ctx.fillRect(px0, 74, pw, curtainH);
+
+      // Vertical holographic telemetry threads & shimmering gold-cyan data columns
+      for (let gx = px0 + 12; gx < px0 + pw - 8; gx += 22) {
+        const colPulse = 0.45 + 0.55 * Math.sin(t * 4.4 + gx * 0.04 + pi * 1.7);
+        const colH = Math.max(12, Math.round(curtainH * (0.76 + 0.24 * Math.sin(gx * 0.13 + pi))));
+        ctx.fillStyle =
+          (gx / 22) % 3 === 0
+            ? `rgba(253, 224, 71, ${(0.28 * breakerP * colPulse).toFixed(3)})`
+            : `rgba(125, 211, 252, ${(0.34 * breakerP * colPulse).toFixed(3)})`;
+        ctx.fillRect(gx, 74, 2, colH);
+        // Falling holographic glyph packets along each vertical thread
+        const pktY = 78 + Math.round(((t * (48 + (gx % 29)) + gx * 7) % Math.max(24, colH - 12)));
+        if (pktY + 8 < 74 + curtainH) {
+          ctx.fillStyle =
+            (gx + pi) % 2 === 0
+              ? `rgba(254, 240, 138, ${(0.82 * breakerP).toFixed(2)})`
+              : `rgba(224, 242, 254, ${(0.82 * breakerP).toFixed(2)})`;
+          ctx.fillRect(gx - 1, pktY, 4, 6);
+        }
+      }
+
+      // Horizontal holographic sonar waveform ribbon across each glass panel
+      const waveBaseY = 74 + Math.round(curtainH * 0.54);
+      if (curtainH > 54) {
+        for (let wx = px0 + 8; wx < px0 + pw - 8; wx += 6) {
+          const amp = (10 + 14 * Math.sin(t * 2.6 + pi)) * breakerP;
+          const wy = Math.round(waveBaseY + Math.sin(wx * 0.055 - t * 5.2 + pi) * amp);
+          rect(ctx, wx, wy, 4, 2, '#fde047');
+          rect(ctx, wx, wy + 4, 4, 2, 'rgba(56, 189, 248, 0.72)');
+        }
+      }
+
+      // Crisp shimmering gold-cyan lower curtain hem bar as it unfurls
+      const hemY = 74 + curtainH - 4;
+      rect(ctx, px0, hemY, pw, 3, `rgba(125, 211, 252, ${(0.85 * breakerP).toFixed(2)})`);
+      rect(ctx, px0 + 8, hemY + 3, pw - 16, 2, `rgba(253, 224, 71, ${(0.72 * breakerP).toFixed(2)})`);
+    }
+
+    // Sweeping Vertical Sonar Scan Beams traversing the 3-panel deep-ocean glass tank
+    for (let sb = 0; sb < 2; sb++) {
+      const sweepPos = ((t * (0.28 + sb * 0.09) + sb * 0.5) % 1) * 1080 + 96;
+      const sx = Math.round(sweepPos);
+      drawLightCone(ctx, sx, 74, 28, 86, curtainH, 56, 189, 248, 0.24 * breakerP, 0);
+      rect(ctx, sx - 2, 74, 4, curtainH, `rgba(186, 230, 253, ${(0.72 * breakerP).toFixed(2)})`);
+      rect(ctx, sx, 74, 2, curtainH, `rgba(254, 249, 195, ${(0.9 * breakerP).toFixed(2)})`);
+    }
+
+    // Holographic Star-Whale Black-Box Telemetry Rings radiating from the whale
+    const pingPhase = (t * 0.9) % 1;
+    const pingRx = Math.round(34 + pingPhase * 156);
+    const pingRy = Math.round(16 + pingPhase * 74);
+    const pingAlpha = (1 - pingPhase) * 0.75 * breakerP;
+    if (pingAlpha > 0.04) {
+      drawPixelArc(
+        ctx,
+        whaleX + 20,
+        whaleY,
+        pingRx,
+        pingRy,
+        0,
+        Math.PI * 2,
+        `rgba(253, 224, 71, ${pingAlpha.toFixed(2)})`,
+        2,
+        40
+      );
+      drawPixelArc(
+        ctx,
+        whaleX + 20,
+        whaleY,
+        Math.max(8, pingRx - 12),
+        Math.max(6, pingRy - 6),
+        0,
+        Math.PI * 2,
+        `rgba(125, 211, 252, ${(pingAlpha * 0.9).toFixed(2)})`,
+        2,
+        36
+      );
+    }
+  }
 
   // 2e. Sculpted Pixel Coral Reef Ledges & Seafloor Silhouettes (y = 368..450)
   // Back reef ridge
@@ -1693,7 +1830,86 @@ function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderSt
     const bh = 3 + Math.round((0.5 + 0.5 * Math.sin(t * 5 + bar * 0.9)) * 7);
     rect(ctx, 586 + bar * 6, 410 - bh, 4, bh, '#38bdf8');
   }
-  drawLayeredPixelGlow(ctx, 576, 406, 86, 52, 56, 189, 248, 0.3, 4);
+  drawLayeredPixelGlow(ctx, 576, 406, 86, 52, 56, 189, 248, 0.3 + breakerP * 0.16, 4);
+
+  // Armored copper-bronze power conduit linking Console -> Bronze Sonar Master Breaker Lever
+  drawBevelPanel(ctx, 646, 480, 86, 12, '#8c6223', '#1c1104', 2);
+  rect(ctx, 650, 484, 78, 3, breakerP > 0.5 ? '#38bdf8' : '#d4a654');
+  for (let cx = 664; cx <= 716; cx += 24) {
+    drawBevelPanel(ctx, cx, 476, 10, 20, '#b88d42', '#261705', 2);
+  }
+
+  // Interactive 青铜声呐总闸拉杆 (Bronze Sonar Master Breaker Lever — HiRes center 760, 456 / Logical 380, 228)
+  const bx = 728;
+  const by = 400;
+  // Heavy riveted bronze-and-steel switchboard housing
+  drawBevelPanel(ctx, bx, by, 64, 114, '#5a3d1e', '#140c04', 3);
+  drawBevelPanel(ctx, bx + 6, by + 8, 52, 98, '#293548', '#090d16', 2);
+  // Corner brass bolts
+  for (const [rx, ry] of [
+    [bx + 8, by + 10],
+    [bx + 52, by + 10],
+    [bx + 8, by + 100],
+    [bx + 52, by + 100],
+  ]) {
+    rect(ctx, rx, ry, 4, 4, '#d4a654');
+  }
+  // Top & Bottom indicator lamps (amber idle -> blazing cyan-gold engaged!)
+  const topLampCol = breakerP < 0.5 ? '#f59e0b' : '#334155';
+  const botLampCol = breakerP > 0.5 ? '#38bdf8' : '#1e293b';
+  drawBevelPanel(ctx, bx + 14, by + 12, 36, 10, '#1e293b', '#090d16', 2);
+  rect(ctx, bx + 18, by + 14, 12, 6, topLampCol);
+  rect(ctx, bx + 34, by + 14, 12, 6, botLampCol);
+  if (breakerP > 0.5) {
+    rect(ctx, bx + 36, by + 15, 8, 4, '#e0f2fe');
+    drawLayeredPixelGlow(ctx, bx + 40, by + 17, 26, 16, 56, 189, 248, 0.36 * breakerP, 3);
+  } else {
+    rect(ctx, bx + 20, by + 15, 8, 4, '#fef08a');
+  }
+
+  // Recessed vertical mechanical guide channel
+  drawBevelPanel(ctx, bx + 24, by + 26, 16, 72, '#0b1220', '#03060c', 2);
+  rect(ctx, bx + 29, by + 30, 6, 64, '#040812');
+
+  // Physically pivoting bronze lever arm & chunky T-handle pulling smoothly DOWNWARD (0 -> 1)
+  const pivotX = bx + 32;
+  const pivotY = by + 62;
+  const handleY = Math.round(by + 34 + breakerP * 54);
+  const armThick = 6;
+  drawPixelLine(ctx, pivotX, pivotY, pivotX, handleY, '#b88d42', armThick);
+  drawPixelLine(ctx, pivotX - 1, pivotY, pivotX - 1, handleY, '#fde047', 2);
+  // Central brass fulcrum collar
+  fillPixelEllipse(ctx, pivotX, pivotY, 8, 8, '#1c1104');
+  fillPixelEllipse(ctx, pivotX, pivotY, 6, 6, '#c89b4b');
+  rect(ctx, pivotX - 2, pivotY - 2, 4, 4, '#fef08a');
+  // Chunky insulated bronze-and-cyan T-bar handle
+  drawBevelPanel(
+    ctx,
+    pivotX - 20,
+    handleY - 6,
+    40,
+    12,
+    breakerP > 0.5 ? '#0284c7' : '#d97706',
+    '#090d16',
+    2
+  );
+  rect(ctx, pivotX - 16, handleY - 3, 32, 3, breakerP > 0.5 ? '#bae6fd' : '#fef08a');
+  rect(ctx, pivotX - 6, handleY - 5, 12, 10, '#c89b4b');
+  rect(ctx, pivotX - 4, handleY - 3, 8, 6, '#fde047');
+
+  // Electric cyan-gold crackle sparks while pulling lever or energized
+  if (breakerP > 0.08) {
+    const glowR = breakerP > 0.85 ? 44 : 56;
+    drawLayeredPixelGlow(ctx, pivotX, handleY, glowR, 30, 56, 189, 248, 0.28 * breakerP, 3);
+    if (breakerP < 0.96) {
+      for (let sp = 0; sp < 5; sp++) {
+        const ang = t * 18 + sp * 1.4;
+        const sx = Math.round(pivotX + Math.cos(ang) * (14 + sp * 4));
+        const sy = Math.round(handleY + Math.sin(ang * 1.3) * 14);
+        rect(ctx, sx, sy, 3, 3, sp % 2 === 0 ? '#fef08a' : '#7dd3fc');
+      }
+    }
+  }
 
   // 4. Dark Slate-Tiled Gallery Floor with Wet Blue-Teal Reflections & Brass Floor Drains
   drawBevelPanel(ctx, 0, 512, HIRES_W, 10, '#2a4160', '#060c18', 2);
@@ -1702,7 +1918,18 @@ function drawWhaleAquariumZone(ctx: CanvasRenderingContext2D, state: ZooRenderSt
   // Shimmering wet cyan-teal caustic reflections on the slate tiles
   for (let rf = 0; rf < 5; rf++) {
     const rfx = 220 + rf * 210 + Math.round(Math.sin(t * 1.4 + rf) * 24);
-    drawLayeredPixelGlow(ctx, rfx, 562, 108, 20, 56, 189, 248, 0.14, 3);
+    drawLayeredPixelGlow(
+      ctx,
+      rfx,
+      562,
+      108,
+      20,
+      56,
+      189,
+      248,
+      0.14 + breakerP * 0.14,
+      3
+    );
   }
   // Inset Brass Floor Drains
   for (const dx of [224, 640, 1036]) {
@@ -1727,19 +1954,7 @@ function drawCypressTreeHiRes(
   h: number,
   seed: number
 ): void {
-  // Tapered sculpted cypress silhouette
-  for (let dy = 0; dy < h; dy += 3) {
-    const f = dy / h; // 0 = top, 1 = base
-    const halfW = Math.max(3, Math.round(Math.sin(Math.pow(f, 0.65) * Math.PI * 0.86) * (w / 2)));
-    const y = Math.round(baseY - h + dy);
-    rect(ctx, cx - halfW - 2, y, halfW * 2 + 4, 3, '#0a1622');
-    rect(ctx, cx - halfW, y, halfW * 2, 3, '#17383f');
-    rect(ctx, cx - halfW, y, Math.max(2, Math.round(halfW * 0.85)), 3, '#225257');
-    if (hash2d(dy, seed) > 0.62) {
-      rect(ctx, cx - halfW + 2, y, Math.max(2, Math.round(halfW * 0.45)), 2, '#34d399');
-    }
-  }
-  rect(ctx, cx - 5, baseY - 6, 10, 14, '#3d2515');
+  drawCachedCypressTree(ctx, cx, baseY, w, h, seed);
 }
 
 function drawWhiteLionStatueHiRes(
@@ -1747,19 +1962,94 @@ function drawWhiteLionStatueHiRes(
   sx: number,
   facingRight: boolean,
   hasBlueTicket: boolean,
-  time: number
+  time: number,
+  pedestalSlide = 0
 ): void {
   const dir = facingRight ? 1 : -1;
+  const slide = clamp01(pedestalSlide);
 
   // Ornate Beveled Marble Pedestal
   drawBevelPanel(ctx, sx - 44, 428, 88, 88, '#8fa0b5', '#182234', 3);
   drawBevelPanel(ctx, sx - 52, 418, 104, 14, '#cbd5e1', '#182234', 2);
   drawBevelPanel(ctx, sx - 50, 502, 100, 14, '#64748b', '#182234', 2);
-  // Carved recessed brass-studded pedestal plaque
-  drawBevelPanel(ctx, sx - 30, 444, 60, 44, '#64748b', '#334155', 2);
-  rect(ctx, sx - 24, 450, 48, 32, '#94a3b8');
-  rect(ctx, sx - 18, 460, 36, 4, '#cbd5e1');
-  rect(ctx, sx - 12, 468, 24, 3, '#cbd5e1');
+
+  // Hidden Stone Drawer Cavity & Physically Sliding UV Evidence Drawer (on Statue #2!)
+  if (hasBlueTicket && slide > 0.01) {
+    const slidePx = Math.round(slide * 46);
+    // Dark recessed secret stone vault inside pedestal base
+    drawBevelPanel(ctx, sx - 30, 444, 60, 46, '#081326', '#040914', 2);
+    // Cyan UV director evidence aura flooding out of the stone compartment
+    const uvPulse = 0.85 + 0.15 * Math.sin(time * 5.2);
+    drawLayeredPixelGlow(
+      ctx,
+      sx + Math.round(slidePx * 0.6),
+      468,
+      Math.round(48 * slide * uvPulse + 14),
+      Math.round(30 * slide * uvPulse + 10),
+      56,
+      189,
+      248,
+      0.46 * slide,
+      4
+    );
+    drawLayeredPixelGlow(
+      ctx,
+      sx + Math.round(slidePx * 0.4),
+      466,
+      Math.round(30 * slide + 8),
+      Math.round(18 * slide + 6),
+      167,
+      139,
+      250,
+      0.28 * slide,
+      3
+    );
+
+    // Sliding Carved Stone Drawer Body + Tray sliding physically outward
+    const dx = sx - 28 + slidePx;
+    drawBevelPanel(ctx, dx, 452, 56, 36, '#475569', '#0f172a', 2);
+    rect(ctx, dx + 4, 456, 48, 18, '#0c2340');
+    // Glowing Cyan UV Director Evidence Dossier & Fluorescent "0404" Seal inside tray!
+    drawBevelPanel(ctx, dx + 8, 458, 38, 14, '#0369a1', '#38bdf8', 2);
+    rect(ctx, dx + 12, 461, 18, 2, '#e0f2fe');
+    rect(ctx, dx + 12, 465, 24, 2, '#7dd3fc');
+    rect(ctx, dx + 34, 460, 8, 8, '#a78bfa');
+    rect(ctx, dx + 36, 462, 4, 4, '#f0f9ff');
+    // Front marble face & recessed brass ring handle on sliding drawer
+    drawBevelPanel(ctx, dx + 44, 448, 16, 42, '#94a3b8', '#182234', 2);
+    rect(ctx, dx + 50, 464, 5, 10, '#fbbf24');
+
+    // Drifting cyan UV dust motes rising from the open secret stone drawer
+    for (let m = 0; m < 6; m++) {
+      const mp = (time * 0.9 + m * 0.19) % 1;
+      const mx = Math.round(dx + 12 + ((m * 11) % 34) + Math.sin(time * 4 + m) * 4);
+      const my = Math.round(460 - mp * 34);
+      ctx.fillStyle =
+        m % 2 === 0
+          ? `rgba(125, 211, 252, ${((1 - mp) * 0.9 * slide).toFixed(2)})`
+          : `rgba(196, 181, 253, ${((1 - mp) * 0.85 * slide).toFixed(2)})`;
+      ctx.fillRect(mx, my, 3, 3);
+    }
+
+    // Stone-grinding dust puffs while sliding
+    if (slide < 0.96) {
+      for (let g = 0; g < 4; g++) {
+        const gx = Math.round(sx + 28 + Math.sin(time * 24 + g * 2) * 10);
+        const gy = Math.round(492 - Math.abs(Math.cos(time * 18 + g)) * 8);
+        rect(ctx, gx, gy, 4, 3, 'rgba(203, 213, 225, 0.72)');
+      }
+    }
+  } else {
+    // Carved recessed brass-studded pedestal plaque (closed stone face)
+    drawBevelPanel(ctx, sx - 30, 444, 60, 44, '#64748b', '#334155', 2);
+    rect(ctx, sx - 24, 450, 48, 32, '#94a3b8');
+    rect(ctx, sx - 18, 460, 36, 4, '#cbd5e1');
+    rect(ctx, sx - 12, 468, 24, 3, '#cbd5e1');
+    if (hasBlueTicket) {
+      // Subtle cyan hairline seam hinting at hidden drawer behind Statue #2's plaque
+      rect(ctx, sx + 28, 448, 2, 36, 'rgba(56, 189, 248, 0.5)');
+    }
+  }
 
   // Sculpted White-Marble Sitting Lion!
   // Curled marble tail behind haunch
@@ -1787,14 +2077,39 @@ function drawWhiteLionStatueHiRes(
   rect(ctx, sx + dir * 12 - 2, 358, 4, 4, '#475569'); // carved eye
   rect(ctx, sx + dir * 14 - 2, 364, 6, 3, '#64748b'); // stone nose
 
-  // Resting Marble Front Paws
-  drawBevelPanel(ctx, sx + dir * 14 - 10, 404, 22, 14, '#f8fafc', '#334155', 2);
+  // Resting Marble Front Paws (Statue #2's paw physically rotates/shifts as the Stone Paw Switch turns!)
+  const pawShiftX = hasBlueTicket ? Math.round(slide * 5) : 0;
+  const pawShiftY = hasBlueTicket ? Math.round(slide * 3) : 0;
+  if (hasBlueTicket) {
+    // Rotating carved stone rune socket underneath the lion's marble paw switch
+    fillPixelEllipse(
+      ctx,
+      sx + dir * 18,
+      418,
+      14,
+      6,
+      slide > 0.2 ? '#0284c7' : '#475569'
+    );
+    if (slide > 0.2) {
+      drawLayeredPixelGlow(ctx, sx + dir * 18, 418, 22, 12, 56, 189, 248, 0.34 * slide, 3);
+    }
+  }
+  drawBevelPanel(
+    ctx,
+    sx + dir * 14 - 10 + pawShiftX,
+    404 + pawShiftY,
+    22,
+    14,
+    hasBlueTicket && slide > 0.3 ? '#e0f2fe' : '#f8fafc',
+    hasBlueTicket ? '#0369a1' : '#334155',
+    2
+  );
 
   // Clue #5: Crisp Folded Blue Ticket tucked under the lion's marble paw!
   if (hasBlueTicket) {
     const flutter = Math.sin(time * 4.5) > 0.35 ? 2 : 0;
-    const tx = sx + dir * 14 - 4;
-    const ty = 408 - flutter;
+    const tx = sx + dir * 14 - 4 + pawShiftX;
+    const ty = 408 - flutter + pawShiftY;
     drawLayeredPixelGlow(ctx, tx + 10, ty + 6, 34, 24, 56, 189, 248, 0.42, 4);
     drawBevelPanel(ctx, tx, ty, 22, 13, '#38bdf8', '#0c4a6e', 2);
     rect(ctx, tx + 4, ty + 4, 12, 2, '#e0f2fe');
@@ -1884,32 +2199,136 @@ function drawLionStatueSquareZone(ctx: CanvasRenderingContext2D, state: ZooRende
   drawWroughtIronLampHiRes(ctx, 388, 282, t, 'warm');
   drawWroughtIronLampHiRes(ctx, 884, 282, t, 'cyan');
 
-  // 6. All 4 Sculpted Carved White-Marble Lion Statues! (Statue #2 holds Clue #5 blue ticket!)
+  // 6. All 4 Sculpted Carved White-Marble Lion Statues! (Statue #2 holds Clue #5 blue ticket + Stone Paw Switch!)
+  const lionSlide = clamp01(state.lionPedestalSlide ?? 0);
+  const gateLift = clamp01(state.archiveGateLift ?? (state.staffRoomUnlocked ? 1 : 0));
   drawWhiteLionStatueHiRes(ctx, 248, true, false, t);
-  drawWhiteLionStatueHiRes(ctx, 548, true, true, t); // Logical x=274 -> aligns 100% with hs_lion_pedestal_note!
+  drawWhiteLionStatueHiRes(ctx, 548, true, true, t, lionSlide); // Logical x=274 -> aligns 100% with hs_lion_pedestal_note!
   drawWhiteLionStatueHiRes(ctx, 768, false, false, t);
   drawWhiteLionStatueHiRes(ctx, 984, false, false, t);
 
-  // 7. Far-Right Staff Room Archway Door (locked cyan 0404 keypad -> warm golden lantern when unlocked!)
-  drawStoneMasonryHiRes(ctx, 1084, 288, 120, 228, '#3b4a66', 24, 18, 191, false);
-  drawBevelPanel(ctx, 1096, 304, 96, 208, state.staffRoomUnlocked ? '#472a18' : '#182438', '#090d16', 3);
-  if (state.staffRoomUnlocked) {
-    const pulse = 0.8 + 0.2 * Math.sin(t * 4.2);
-    drawBevelPanel(ctx, 1112, 326, 64, 48, '#fef08a', '#3d2412', 3);
-    rect(ctx, 1142, 328, 3, 44, '#3d2412');
-    rect(ctx, 1114, 348, 60, 3, '#3d2412');
-    drawBevelPanel(ctx, 1134, 408, 20, 24, '#34d399', '#064e3b', 2);
-    drawLayeredPixelGlow(ctx, 1144, 376, Math.round(78 * pulse), Math.round(92 * pulse), 251, 191, 36, 0.34 * pulse, 4);
+  // 7. Far-Right 0404 Archive Archway & Heavy Spiked Wrought-Iron Portcullis Gate (grinds UPWARD 0 -> 56 logical px!)
+  drawStoneMasonryHiRes(ctx, 1078, 282, 132, 234, '#3b4a66', 24, 18, 191, false);
+  // Heavy carved stone lintel & keystone cap
+  drawBevelPanel(ctx, 1072, 276, 144, 16, '#64748b', '#0f172a', 2);
+  drawBevelPanel(ctx, 1130, 272, 28, 24, '#94a3b8', '#0f172a', 2);
+
+  // Archway interior recess (clipped to portal x=1096..1192, y=304..512)
+  const archX = 1096;
+  const archY = 304;
+  const archW = 96;
+  const archH = 208;
+  drawBevelPanel(ctx, archX - 4, archY - 4, archW + 8, archH + 4, '#1e293b', '#090d16', 3);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(archX, archY, archW, archH);
+  ctx.clip();
+
+  // Warm illuminated oak archive chamber revealed behind the rising iron portcullis!
+  const warmBg = lerpRgb([14, 22, 38], [98, 56, 24], gateLift);
+  rect(ctx, archX, archY, archW, archH, warmBg);
+  if (gateLift > 0.03) {
+    const pulse = 0.86 + 0.14 * Math.sin(t * 4.2);
+    // Warm timber wainscoting & golden archive bookshelves inside the doorway
+    drawWoodPlanksHiRes(ctx, archX + 6, archY + 12, archW - 12, archH - 12, '#6b3e1f', '#261408', true, 16, 207);
+    // Warm golden hanging archive lantern glowing inside the chamber
+    rect(ctx, 1142, archY + 4, 4, 24, '#29170a');
+    drawBevelPanel(ctx, 1130, archY + 26, 28, 26, '#f59e0b', '#3d2412', 2);
+    rect(ctx, 1135, archY + 31, 18, 16, '#fef08a');
+    rect(ctx, 1139, archY + 34, 10, 10, '#ffffff');
+    // Warm floor light pool inside threshold
+    rect(
+      ctx,
+      archX,
+      archY + archH - 36,
+      archW,
+      36,
+      `rgba(251, 191, 36, ${(0.34 * gateLift * pulse).toFixed(3)})`
+    );
+    drawLayeredPixelGlow(
+      ctx,
+      1144,
+      archY + 112,
+      Math.round(68 * pulse),
+      Math.round(98 * pulse),
+      251,
+      191,
+      36,
+      0.46 * gateLift * pulse,
+      4
+    );
+  }
+
+  // Heavy Spiked Wrought-Iron Portcullis Gate (lifts UPWARD 0 -> 112 HiRes px = 0 -> 56 logical px!)
+  const liftHiRes = Math.round(gateLift * 112);
+  const gateTopY = archY - liftHiRes;
+  const gateBotY = archY + archH - 12 - liftHiRes;
+
+  // Side counterweight hoist chains along left & right stone tracks
+  for (const chainX of [archX + 3, archX + archW - 7]) {
+    for (let cy = archY + (liftHiRes % 12); cy < archY + archH; cy += 12) {
+      rect(ctx, chainX, cy, 4, 8, '#475569');
+      rect(ctx, chainX + 1, cy + 2, 2, 4, '#94a3b8');
+    }
+  }
+
+  // Forged-iron horizontal crossbeams (top, upper-mid, lower-mid, spiked bottom beam)
+  for (const hy of [gateTopY + 8, gateTopY + 62, gateTopY + 118, gateBotY - 8]) {
+    drawBevelPanel(ctx, archX + 2, hy, archW - 4, 10, '#273449', '#070b14', 2);
+    rect(ctx, archX + 4, hy + 2, archW - 8, 2, '#64748b');
+  }
+
+  // 6 Vertical heavy wrought-iron bars with sharp forged downward portcullis spikes!
+  for (let i = 0; i < 6; i++) {
+    const bx = archX + 10 + i * 15;
+    rect(ctx, bx - 1, gateTopY, 8, gateBotY - gateTopY, '#070b14');
+    rect(ctx, bx, gateTopY, 6, gateBotY - gateTopY, '#334155');
+    rect(ctx, bx + 1, gateTopY, 2, gateBotY - gateTopY, '#64748b');
+    // Riveted iron collars at crossbars
+    for (const ry of [gateTopY + 64, gateTopY + 120, gateBotY - 6]) {
+      rect(ctx, bx + 1, ry, 4, 4, '#94a3b8');
+    }
+    // Sharp forged-iron downward spike spearhead at bottom edge of portcullis
+    rect(ctx, bx, gateBotY, 6, 4, '#475569');
+    rect(ctx, bx + 1, gateBotY + 4, 4, 4, '#64748b');
+    rect(ctx, bx + 2, gateBotY + 8, 2, 4, '#cbd5e1');
+  }
+
+  // Central Bronze 0404 Lock Plate mounted on the portcullis (lifts smoothly with the iron gate!)
+  const lockY = gateTopY + 82;
+  if (state.staffRoomUnlocked || gateLift > 0.2) {
+    drawBevelPanel(ctx, 1118, lockY, 52, 28, '#14532d', '#34d399', 2);
+    rect(ctx, 1126, lockY + 6, 36, 16, '#064e3b');
+    ctx.save();
+    ctx.fillStyle = '#6ee7b7';
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('0404', 1144, lockY + 14);
+    ctx.restore();
   } else {
-    drawBevelPanel(ctx, 1116, 382, 56, 30, '#0f172a', '#38bdf8', 2);
+    drawBevelPanel(ctx, 1116, lockY, 56, 30, '#0f172a', '#38bdf8', 2);
     ctx.save();
     ctx.fillStyle = '#7dd3fc';
     ctx.font = 'bold 14px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('0404', 1144, 397);
+    ctx.fillText('0404', 1144, lockY + 15);
     ctx.restore();
-    drawLayeredPixelGlow(ctx, 1144, 396, 38, 24, 56, 189, 248, 0.2, 3);
+    drawLayeredPixelGlow(ctx, 1144, lockY + 15, 38, 24, 56, 189, 248, 0.22, 3);
+  }
+
+  ctx.restore();
+
+  // Iron-grinding dust puffs along the portcullis tracks while lifting (0.02..0.98)
+  if (gateLift > 0.02 && gateLift < 0.98) {
+    for (let d = 0; d < 6; d++) {
+      const side = d % 2 === 0 ? archX + 4 : archX + archW - 8;
+      const dx = Math.round(side + Math.sin(t * 26 + d * 1.9) * 8);
+      const dy = Math.round(archY + archH - 16 - ((t * 60 + d * 28) % 64));
+      rect(ctx, dx, dy, 5, 4, d % 2 === 0 ? 'rgba(254, 240, 138, 0.72)' : 'rgba(203, 213, 225, 0.68)');
+    }
   }
 
   // 8. Grand Circular Beveled Marble-Brick Plaza Floor (y = 512..636)
@@ -1919,6 +2338,50 @@ function drawLionStatueSquareZone(ctx: CanvasRenderingContext2D, state: ZooRende
   drawPixelArc(ctx, 640, 582, 360, 44, 0, Math.PI * 2, '#64748b', 6, 72);
   drawPixelArc(ctx, 640, 582, 354, 41, 0, Math.PI * 2, '#94a3b8', 2, 72);
   drawPixelArc(ctx, 640, 582, 180, 24, 0, Math.PI * 2, '#475569', 4, 48);
+
+  // Warm Golden Archive Lamplight & Drifting Dust flooding across the marble plaza as portcullis lifts!
+  if (gateLift > 0.04) {
+    const lampPulse = 0.88 + 0.12 * Math.sin(t * 3.8);
+    // Angled golden light shafts pouring out of the open archive doorway onto the marble tiles
+    drawLightCone(ctx, 1144, 396, 62, 248, 214, 251, 191, 36, 0.24 * gateLift * lampPulse, -108);
+    drawLayeredPixelGlow(
+      ctx,
+      1068,
+      542,
+      Math.round(142 * gateLift * lampPulse),
+      Math.round(36 * gateLift),
+      253,
+      224,
+      71,
+      0.32 * gateLift * lampPulse,
+      4
+    );
+    drawLayeredPixelGlow(
+      ctx,
+      1144,
+      462,
+      Math.round(88 * lampPulse),
+      Math.round(76 * lampPulse),
+      251,
+      191,
+      36,
+      0.28 * gateLift * lampPulse,
+      4
+    );
+    // Drifting warm golden dust motes floating in the spilled archive lamplight!
+    for (let dm = 0; dm < 16; dm++) {
+      const mp = (t * (0.28 + (dm % 4) * 0.07) + dm * 0.13) % 1;
+      const mx = Math.round(1158 - mp * (110 + (dm % 5) * 38) + Math.sin(t * 2.4 + dm) * 10);
+      const my = Math.round(548 - mp * 116 + Math.cos(t * 1.9 + dm * 1.4) * 8);
+      const ma = Math.sin(mp * Math.PI) * 0.85 * gateLift;
+      ctx.fillStyle =
+        dm % 3 === 0
+          ? `rgba(255, 251, 235, ${ma.toFixed(2)})`
+          : `rgba(253, 224, 71, ${ma.toFixed(2)})`;
+      const sz = dm % 4 === 0 ? 4 : 3;
+      ctx.fillRect(mx, my, sz, sz);
+    }
+  }
 
   // Floating golden stardust motes
   drawFirefliesHiRes(ctx, t, 18, 53, 180, 480, ['#fde047', '#fef9c3', '#bae6fd']);
@@ -2220,7 +2683,8 @@ function drawZooActorSprite(
 
   const staffHsId = `hs_talk_${actor.id}`;
   const highlight =
-    state.hoveredHotspotId === staffHsId || state.nearbyHotspotId === staffHsId;
+    state.hoveredHotspotId === staffHsId ||
+    (Boolean(state.showHints) && state.nearbyHotspotId === staffHsId);
 
   drawMysteryCastSprite(ctx, spriteId, actor.x, drawY, {
     timeMs,
@@ -2422,8 +2886,43 @@ function drawWalkTargetBeacon(ctx: CanvasRenderingContext2D, targetX: number, ti
   ctx.restore();
 }
 
+function drawSteppedCornerBrackets(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  arm = 7,
+  pad = 2
+): void {
+  const x1 = Math.round(x - pad);
+  const y1 = Math.round(y - pad);
+  const x2 = Math.round(x + w + pad);
+  const y2 = Math.round(y + h + pad);
+  const a = Math.min(arm, Math.max(4, Math.floor(Math.min(w, h) * 0.4)));
+  ctx.fillStyle = color;
+  // Top-left stepped pixel corner
+  ctx.fillRect(x1, y1, a, 2);
+  ctx.fillRect(x1, y1, 2, a);
+  ctx.fillRect(x1 + 2, y1 + 2, 1, 1);
+  // Top-right stepped pixel corner
+  ctx.fillRect(x2 - a, y1, a, 2);
+  ctx.fillRect(x2 - 2, y1, 2, a);
+  ctx.fillRect(x2 - 3, y1 + 2, 1, 1);
+  // Bottom-left stepped pixel corner
+  ctx.fillRect(x1, y2 - 2, a, 2);
+  ctx.fillRect(x1, y2 - a, 2, a);
+  ctx.fillRect(x1 + 2, y2 - 3, 1, 1);
+  // Bottom-right stepped pixel corner
+  ctx.fillRect(x2 - a, y2 - 2, a, 2);
+  ctx.fillRect(x2 - 2, y2 - a, 2, a);
+  ctx.fillRect(x2 - 3, y2 - 3, 1, 1);
+}
+
 function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderState): void {
-  if (!state.hotspots.length) return;
+  // Default-hidden hint boxes: pure uncluttered 1280×720 pixel art unless 🔍 提示框 is toggled ON!
+  if (!state.showHints || !state.hotspots.length) return;
   const t = state.time;
 
   ctx.save();
@@ -2432,61 +2931,28 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
     const isHovered = state.hoveredHotspotId === hs.id;
     const active = isNearby || isHovered;
     const cx = Math.round(hs.x + hs.w / 2);
-    const pulse = 0.65 + 0.35 * Math.sin(t * 4.4 + hs.x * 0.05);
-    const bob = Math.round(Math.sin(t * 4.2 + hs.x * 0.07) * 2.5);
+    const pulse = 0.68 + 0.32 * Math.sin(t * 4.4 + hs.x * 0.05);
     const isStaff = hs.kind === 'staff';
 
+    // Subtle interior tint + crisp stepped corner brackets tightly framing exact sprite rect
     if (!hs.completed) {
       ctx.fillStyle = isStaff
         ? active
-          ? 'rgba(56, 189, 248, 0.16)'
-          : 'rgba(56, 189, 248, 0.06)'
+          ? 'rgba(56, 189, 248, 0.14)'
+          : 'rgba(56, 189, 248, 0.05)'
         : active
-          ? 'rgba(251, 191, 36, 0.18)'
-          : 'rgba(251, 191, 36, 0.07)';
-      ctx.fillRect(hs.x, hs.y, hs.w, hs.h);
+          ? 'rgba(251, 191, 36, 0.16)'
+          : 'rgba(251, 191, 36, 0.06)';
+      ctx.fillRect(Math.round(hs.x), Math.round(hs.y), Math.round(hs.w), Math.round(hs.h));
 
-      const x1 = hs.x - (active ? 3 : 1);
-      const y1 = hs.y - (active ? 3 : 1);
-      const x2 = hs.x + hs.w + (active ? 3 : 1);
-      const y2 = hs.y + hs.h + (active ? 3 : 1);
-      const arm = active ? 8 : 5;
-      ctx.fillStyle = isStaff
+      const cornerCol = isStaff
         ? active
-          ? '#7dd3fc'
-          : `rgba(56, 189, 248, ${(0.68 * pulse).toFixed(2)})`
+          ? '#bae6fd'
+          : `rgba(56, 189, 248, ${(0.82 * pulse).toFixed(2)})`
         : active
           ? '#fef08a'
-          : `rgba(245, 158, 11, ${(0.68 * pulse).toFixed(2)})`;
-      ctx.fillRect(x1, y1, arm, 2);
-      ctx.fillRect(x1, y1, 2, arm);
-      ctx.fillRect(x2 - arm, y1, arm, 2);
-      ctx.fillRect(x2 - 2, y1, 2, arm);
-      ctx.fillRect(x1, y2 - 2, arm, 2);
-      ctx.fillRect(x1, y2 - arm, 2, arm);
-      ctx.fillRect(x2 - arm, y2 - 2, arm, 2);
-      ctx.fillRect(x2 - 2, y2 - arm, 2, arm);
-
-      const beaconY = Math.max(66, Math.round(hs.y - 8)) + bob;
-      drawLayeredGlow(
-        ctx,
-        cx,
-        beaconY,
-        active ? 18 : 13,
-        active ? 14 : 10,
-        isStaff ? 56 : 251,
-        isStaff ? 189 : 191,
-        isStaff ? 248 : 36,
-        active ? 0.42 : 0.24 * pulse,
-        3
-      );
-      rect(ctx, cx - 1, beaconY - 5, 3, 11, OUTLINE);
-      rect(ctx, cx - 3, beaconY - 3, 7, 7, OUTLINE);
-      rect(ctx, cx - 5, beaconY - 1, 11, 3, OUTLINE);
-      rect(ctx, cx, beaconY - 4, 1, 9, isStaff ? '#0284c7' : '#f59e0b');
-      rect(ctx, cx - 2, beaconY - 2, 5, 5, isStaff ? '#38bdf8' : '#fbbf24');
-      rect(ctx, cx - 4, beaconY, 9, 1, isStaff ? '#0284c7' : '#f59e0b');
-      rect(ctx, cx - 1, beaconY - 2, 2, 2, isStaff ? '#e0f2fe' : '#fef08a');
+          : `rgba(251, 191, 36, ${(0.85 * pulse).toFixed(2)})`;
+      drawSteppedCornerBrackets(ctx, hs.x, hs.y, hs.w, hs.h, cornerCol, active ? 8 : 6, active ? 3 : 2);
 
       const labelText = `${hs.emoji} ${hs.label}`;
       ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
@@ -2494,7 +2960,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       const pw = Math.max(54, Math.min(172, tw + 14));
       const ph = 16;
       const pillX = Math.max(8, Math.min(ZOO_W - pw - 8, Math.round(cx - pw / 2)));
-      const pillY = Math.max(44, beaconY - 23);
+      const pillY = Math.max(40, Math.round(hs.y - ph - 6));
       drawSteppedPill(
         ctx,
         pillX,
@@ -2510,51 +2976,117 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       ctx.textBaseline = 'middle';
       ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
     } else {
-      const badgeY = Math.max(56, Math.round(hs.y - 4));
-      drawLayeredGlow(ctx, cx, badgeY, 10, 10, 16, 185, 129, active ? 0.28 : 0.14, 2);
-      const bx = cx - 6;
-      const by = badgeY - 6;
+      drawSteppedCornerBrackets(
+        ctx,
+        hs.x,
+        hs.y,
+        hs.w,
+        hs.h,
+        active ? '#6ee7b7' : 'rgba(52, 211, 153, 0.65)',
+        5,
+        2
+      );
+      const labelText = `✓ ${hs.label}`;
+      ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+      const tw = Math.ceil(ctx.measureText(labelText).width);
+      const pw = Math.max(54, Math.min(172, tw + 14));
+      const ph = 16;
+      const pillX = Math.max(8, Math.min(ZOO_W - pw - 8, Math.round(cx - pw / 2)));
+      const pillY = Math.max(40, Math.round(hs.y - ph - 6));
       drawSteppedPill(
         ctx,
-        bx,
-        by,
-        13,
-        13,
-        '#065f46',
-        active ? '#6ee7b7' : '#34d399',
+        pillX,
+        pillY,
+        pw,
+        ph,
+        'rgba(8, 32, 26, 0.90)',
+        '#34d399',
         'rgba(167, 243, 208, 0.55)'
       );
-      rect(ctx, bx + 3, by + 6, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 4, by + 7, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 6, by + 6, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 7, by + 5, 2, 2, '#ecfdf5');
-      rect(ctx, bx + 8, by + 4, 2, 2, '#a7f3d0');
-
-      if (active) {
-        const labelText = `✓ ${hs.label}`;
-        ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
-        const tw = Math.ceil(ctx.measureText(labelText).width);
-        const pw = Math.max(54, Math.min(172, tw + 14));
-        const ph = 16;
-        const pillX = Math.max(8, Math.min(ZOO_W - pw - 8, Math.round(cx - pw / 2)));
-        const pillY = Math.max(44, by - 20);
-        drawSteppedPill(
-          ctx,
-          pillX,
-          pillY,
-          pw,
-          ph,
-          'rgba(8, 32, 26, 0.90)',
-          '#34d399',
-          'rgba(167, 243, 208, 0.55)'
-        );
-        ctx.fillStyle = '#a7f3d0';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
-      }
+      ctx.fillStyle = '#a7f3d0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, pillX + Math.floor(pw / 2), pillY + 8);
     }
   }
+
+  // Interactive Physical Mechanism Hint Brackets (only when 🔍 提示框 is ON!)
+  const mechList: {
+    id: string;
+    rect: ZooRect;
+    label: string;
+    engaged: boolean;
+    labelBelow?: boolean;
+  }[] = [];
+  if (state.zoneId === 'whale_aquarium') {
+    const engaged = (state.sonarBreakerPulled ?? 0) > 0.5;
+    mechList.push({
+      id: 'mech_sonar_breaker',
+      rect: ZOO_MECHANISM_RECTS.sonar_breaker,
+      label: engaged ? '✓ 声呐总闸已合' : '⚡ 拉下声呐总闸',
+      engaged,
+    });
+  } else if (state.zoneId === 'lion_statue_square') {
+    const engaged = (state.lionPedestalSlide ?? 0) > 0.35;
+    mechList.push({
+      id: 'mech_lion_paw_switch',
+      rect: engaged
+        ? ZOO_MECHANISM_RECTS.lion_paw_switch_open
+        : ZOO_MECHANISM_RECTS.lion_paw_switch_closed,
+      label: engaged ? '✓ 石座暗屉已开' : '🐾 转动石爪暗钮',
+      engaged,
+      labelBelow: true,
+    });
+  }
+
+  for (const mech of mechList) {
+    const mHovered = state.hoveredHotspotId === mech.id;
+    const mPulse = 0.72 + 0.28 * Math.sin(t * 4.8);
+    ctx.fillStyle = mech.engaged
+      ? 'rgba(52, 211, 153, 0.10)'
+      : mHovered
+        ? 'rgba(56, 189, 248, 0.18)'
+        : 'rgba(56, 189, 248, 0.08)';
+    ctx.fillRect(mech.rect.x, mech.rect.y, mech.rect.w, mech.rect.h);
+    drawSteppedCornerBrackets(
+      ctx,
+      mech.rect.x,
+      mech.rect.y,
+      mech.rect.w,
+      mech.rect.h,
+      mech.engaged
+        ? '#6ee7b7'
+        : mHovered
+          ? '#fef08a'
+          : `rgba(125, 211, 252, ${(0.88 * mPulse).toFixed(2)})`,
+      mHovered ? 7 : 6,
+      mHovered ? 3 : 2
+    );
+    ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
+    const tw = Math.ceil(ctx.measureText(mech.label).width);
+    const pw = Math.max(58, Math.min(156, tw + 14));
+    const ph = 16;
+    const mcx = Math.round(mech.rect.x + mech.rect.w / 2);
+    const pillX = Math.max(8, Math.min(ZOO_W - pw - 8, Math.round(mcx - pw / 2)));
+    const pillY = mech.labelBelow
+      ? Math.min(ZOO_H - 36, mech.rect.y + mech.rect.h + 5)
+      : Math.max(40, mech.rect.y - ph - 6);
+    drawSteppedPill(
+      ctx,
+      pillX,
+      pillY,
+      pw,
+      ph,
+      mech.engaged ? 'rgba(8, 32, 26, 0.92)' : 'rgba(8, 22, 44, 0.92)',
+      mech.engaged ? '#34d399' : mHovered ? '#fde047' : '#38bdf8',
+      mech.engaged ? 'rgba(167, 243, 208, 0.6)' : 'rgba(186, 230, 253, 0.65)'
+    );
+    ctx.fillStyle = mech.engaged ? '#a7f3d0' : '#e0f2fe';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(mech.label, pillX + Math.floor(pw / 2), pillY + 8);
+  }
+
   ctx.restore();
 }
 
@@ -2639,6 +3171,14 @@ function drawZooAtmosphere(ctx: CanvasRenderingContext2D, state: ZooRenderState)
         drawLayeredGlow(mCtx, 320, 140, 276, 114, 0, 0, 0, 0.8, 3);
       } else if (state.zoneId === 'gate_plaza') {
         drawLayeredGlow(mCtx, 268, 128, 148, 92, 0, 0, 0, 0.8, 3);
+      } else if (state.zoneId === 'lion_statue_square') {
+        if ((state.lionPedestalSlide ?? 0) > 0.05) {
+          drawLayeredGlow(mCtx, 286, 232, 74, 52, 0, 0, 0, 0.85 * clamp01(state.lionPedestalSlide ?? 0), 3);
+        }
+        const lift = clamp01(state.archiveGateLift ?? (state.staffRoomUnlocked ? 1 : 0));
+        if (lift > 0.05) {
+          drawLayeredGlow(mCtx, 558, 224, 134, 96, 0, 0, 0, 0.92 * lift, 4);
+        }
       }
       mCtx.globalCompositeOperation = 'source-over';
       ctx.drawImage(maskCanvas, 0, 0);
@@ -2713,6 +3253,8 @@ export function renderMidnightZooZone(
 ): void {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+
+  const camApplied = beginCinematicCameraTransform(ctx, state.cinematicCam, ZOO_W, ZOO_H);
 
   // 1. Hand-crafted Native 1280×720 Koi-Density Moonlight Zoo Backdrop
   switch (state.zoneId) {
@@ -2831,6 +3373,8 @@ export function renderMidnightZooZone(
   // 8. Unobstructed Emote Bubbles & Crisp Non-Overlapping Nameplates
   drawZooActorOverlays(ctx, state);
   drawPlayerNameplate(ctx, state);
+
+  endCinematicCameraTransform(ctx, state.cinematicCam, camApplied, ZOO_W, ZOO_H);
 
   ctx.restore();
 }

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -23,8 +24,11 @@ import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import {
-  CELLAR_UNLOCK_BEATS,
+  CLOCK_CONFRONTATION_BEATS,
+  CLOCK_LEADIN_BEATS,
+  CLOCK_PRELIM_BEATS,
   DAWN_DEDUCTION_BEATS,
+  MANOR_ACTS,
   MANOR_CLUES,
   MANOR_ENDING_META,
   MANOR_INTRO_BEATS,
@@ -32,10 +36,12 @@ import {
   MANOR_ROOMS,
   MANOR_ROOM_ORDER,
   MANOR_TESTIMONIES,
-  UPPER_CLUE_IDS,
+  RADIO_LEADIN_BEATS,
+  RADIO_TWIST_BEATS,
   loadSnowstormManorSave,
   recordSnowstormManorClear,
   recordSnowstormManorClue,
+  recordSnowstormManorMinigame,
   recordSnowstormManorTestimony,
   type ManorHotspotDef,
   type ManorRoomDef,
@@ -49,12 +55,28 @@ import {
   MANOR_FLOOR_Y,
   MANOR_H,
   MANOR_W,
+  STUDY_FIREBOX_RECT,
+  getManorDoorRect,
+  getManorHotspotRect,
+  getManorMechanismRects,
+  hitTestManorRect,
   renderSnowstormManorRoom,
   type ManorDoorIndicator,
   type ManorRenderState,
 } from '../lib/snowstormManorRenderer';
+import {
+  approachMechanismProgress,
+  createCinematicCameraState,
+  stepCinematicCamera,
+  triggerCinematicShot,
+  type CinematicCameraState,
+} from '../lib/cinematicCamera';
 import type { StoryRenderActor } from '../lib/storyTheaterTypes';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import {
+  MysteryMinigameModal,
+  type MysteryMinigameId,
+} from './MysteryInteractiveMinigames';
 
 export interface SnowstormManorGameProps {
   character: CharacterConfig;
@@ -64,7 +86,15 @@ export interface SnowstormManorGameProps {
 
 type GamePhase = 'lobby' | 'playing' | 'ending';
 type StageMode = 'cutscene' | 'explore';
-type CutsceneOrigin = 'intro' | 'hotspot' | 'cellar_unlock' | 'finale';
+type CutsceneOrigin =
+  | 'intro'
+  | 'hotspot'
+  | 'radio_leadin'
+  | 'radio_twist'
+  | 'clock_prelim'
+  | 'clock_leadin'
+  | 'clock_confrontation'
+  | 'finale';
 
 interface LiveActorState extends StoryRenderActor {
   targetX: number;
@@ -84,6 +114,7 @@ interface LiveManorState {
   pendingHotspotId: string | null;
   pendingExitRoom: ManorRoomId | null;
   pendingExitFromSide: 'left' | 'right' | null;
+  pendingMechanism: 'bookshelf' | 'cask' | null;
   keyLeft: boolean;
   keyRight: boolean;
   hoveredHotspotId: string | null;
@@ -93,6 +124,12 @@ interface LiveManorState {
   dawnProgress: number;
   dawnAnimating: boolean;
   hollowCaskOpened: boolean;
+  cinematicCam: CinematicCameraState;
+  bookshelfPulled: boolean;
+  bookshelfSlide: number;
+  cellarHatchOpen: number;
+  caskPulled: boolean;
+  caskSlide: number;
 }
 
 interface ToastMessage {
@@ -130,8 +167,15 @@ function createRoomLiveState(
   room: ManorRoomDef,
   spawnX?: number,
   facing: 'left' | 'right' = 'right',
-  hollowCaskOpened = false
+  hollowCaskOpened = false,
+  mechanisms: {
+    bookshelfPulled?: boolean;
+    cellarHatchOpen?: number;
+    caskPulled?: boolean;
+  } = {}
 ): LiveManorState {
+  const bookshelfPulled = Boolean(mechanisms.bookshelfPulled);
+  const caskPulled = Boolean(mechanisms.caskPulled || hollowCaskOpened);
   return {
     roomId: room.id,
     playerX: spawnX ?? room.defaultSpawnX,
@@ -143,6 +187,7 @@ function createRoomLiveState(
     pendingHotspotId: null,
     pendingExitRoom: null,
     pendingExitFromSide: null,
+    pendingMechanism: null,
     keyLeft: false,
     keyRight: false,
     hoveredHotspotId: null,
@@ -152,7 +197,32 @@ function createRoomLiveState(
     dawnProgress: 0,
     dawnAnimating: false,
     hollowCaskOpened,
+    cinematicCam: createCinematicCameraState(),
+    bookshelfPulled,
+    bookshelfSlide: bookshelfPulled ? 1 : 0,
+    cellarHatchOpen: mechanisms.cellarHatchOpen ?? 0,
+    caskPulled,
+    caskSlide: caskPulled ? 1 : 0,
   };
+}
+
+function computeCurrentAct(
+  clues: string[],
+  minigames: string[]
+): 1 | 2 | 3 | 4 | 5 {
+  const clockDone =
+    minigames.includes('manor_clock_deduction') ||
+    clues.includes('clue_frozen_clock');
+  if (clockDone) return 5;
+  const radioDone =
+    minigames.includes('manor_radio_tuner') ||
+    clues.includes('clue_snipped_wire');
+  if (radioDone) return 4;
+  if (clues.includes('clue_study_draft')) return 3;
+  if (clues.includes('clue_hearth_flue') || clues.includes('clue_warm_teacup')) {
+    return 2;
+  }
+  return 1;
 }
 
 export function SnowstormManorGame({
@@ -173,15 +243,27 @@ export function SnowstormManorGame({
   const [activeHotspot, setActiveHotspot] = useState<ManorHotspotDef | null>(null);
   const [typedChars, setTypedChars] = useState(0);
 
-  // Session clue & testimony tracking (synced with persistent save)
-  const [sessionClues, setSessionClues] = useState<string[]>(() => loadSnowstormManorSave().discoveredClues);
+  // Interactive mini-game modal state
+  const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
+
+  // Session progress tracking (synced with persistent save)
+  const [sessionClues, setSessionClues] = useState<string[]>(
+    () => loadSnowstormManorSave().discoveredClues
+  );
   const [sessionTestimonies, setSessionTestimonies] = useState<string[]>(
     () => loadSnowstormManorSave().collectedTestimonies
   );
-  const [cellarUnlockPlayed, setCellarUnlockPlayed] = useState(false);
+  const [completedMinigames, setCompletedMinigames] = useState<string[]>(
+    () => loadSnowstormManorSave().completedMinigames
+  );
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
+  const [showHints, setShowHints] = useState(false);
+  const [bookshelfPulled, setBookshelfPulled] = useState(false);
+  const [caskPulled, setCaskPulled] = useState(
+    () => loadSnowstormManorSave().discoveredClues.includes('clue_hollow_cask')
+  );
 
-  // Notebook modal & toasts
+  // Case File Notebook modal & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'testimonies'>('clues');
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -200,6 +282,15 @@ export function SnowstormManorGame({
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
+  const caskRevealTimerRef = useRef<number | null>(null);
+  const showHintsRef = useRef(showHints);
+  showHintsRef.current = showHints;
+  const bookshelfPulledRef = useRef(bookshelfPulled);
+  bookshelfPulledRef.current = bookshelfPulled;
+  const caskPulledRef = useRef(caskPulled);
+  caskPulledRef.current = caskPulled;
+  const pendingCellarHatchRevealRef = useRef(false);
+  const cellarHatchOpenRef = useRef(0);
 
   // Live synced refs for 60fps loop
   const phaseRef = useRef<GamePhase>(phase);
@@ -210,8 +301,10 @@ export function SnowstormManorGame({
   sessionCluesRef.current = sessionClues;
   const sessionTestimoniesRef = useRef<string[]>(sessionTestimonies);
   sessionTestimoniesRef.current = sessionTestimonies;
+  const completedMinigamesRef = useRef<string[]>(completedMinigames);
+  completedMinigamesRef.current = completedMinigames;
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook;
+  modalOpenRef.current = showNotebook || activeMinigame !== null;
 
   // Floating speech bubble anchor
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -220,15 +313,30 @@ export function SnowstormManorGame({
   const currentBeat = stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
   const playerDisplayName = character.nickname?.trim() || '东东侦探';
 
-  const upperCluesFoundCount = useMemo(
-    () => UPPER_CLUE_IDS.filter((id) => sessionClues.includes(id)).length,
-    [sessionClues]
+  const studyDone = sessionClues.includes('clue_study_draft');
+  const radioDone =
+    completedMinigames.includes('manor_radio_tuner') ||
+    sessionClues.includes('clue_snipped_wire');
+  const clockDone =
+    completedMinigames.includes('manor_clock_deduction') ||
+    sessionClues.includes('clue_frozen_clock');
+  const cellarUnlocked = clockDone;
+  const caskOpened = sessionClues.includes('clue_hollow_cask');
+
+  const currentActNum = useMemo(
+    () => computeCurrentAct(sessionClues, completedMinigames),
+    [sessionClues, completedMinigames]
   );
-  const cellarUnlocked = upperCluesFoundCount >= UPPER_CLUE_IDS.length;
-  const allSixCluesFound = MANOR_CLUES.every((c) => sessionClues.includes(c.id));
+  const currentActMeta = MANOR_ACTS[currentActNum];
 
   const cellarUnlockedRef = useRef(cellarUnlocked);
   cellarUnlockedRef.current = cellarUnlocked;
+  const studyDoneRef = useRef(studyDone);
+  studyDoneRef.current = studyDone;
+  const radioDoneRef = useRef(radioDone);
+  radioDoneRef.current = radioDone;
+  const clockDoneRef = useRef(clockDone);
+  clockDoneRef.current = clockDone;
 
   const nearbyHotspot = useMemo(
     () =>
@@ -247,10 +355,14 @@ export function SnowstormManorGame({
       window.clearTimeout(finaleTimerRef.current);
       finaleTimerRef.current = null;
     }
+    if (caskRevealTimerRef.current !== null) {
+      window.clearTimeout(caskRevealTimerRef.current);
+      caskRevealTimerRef.current = null;
+    }
   }, []);
 
   const pushToast = useCallback(
-    (text: string, tone: ToastMessage['tone'] = 'info', durationMs = 3200) => {
+    (text: string, tone: ToastMessage['tone'] = 'info', durationMs = 3400) => {
       toastCounterRef.current += 1;
       const id = toastCounterRef.current;
       setToast({ id, text, tone });
@@ -288,7 +400,7 @@ export function SnowstormManorGame({
     [muted]
   );
 
-  // ---- Audio Player Lifecycle (Snow Waltz with offline fallback) ----
+  // ---- Audio Player Lifecycle (Local BGM with offline fallback) ----
   useEffect(() => {
     bgmPlayerRef.current = new StudioAudioPlayer({ volume: 0.26 });
     return () => {
@@ -389,6 +501,78 @@ export function SnowstormManorGame({
     [playCueSfx]
   );
 
+  const launchCutscene = useCallback(
+    (
+      beats: ManorStoryBeat[],
+      origin: CutsceneOrigin,
+      hotspot: ManorHotspotDef | null = null
+    ) => {
+      setActiveHotspot(hotspot);
+      setCutsceneOrigin(origin);
+      setActiveBeats(beats);
+      setBeatIndex(0);
+      setTypedChars(0);
+      setStageMode('cutscene');
+      applyBeatChoreography(beats[0] ?? null);
+    },
+    [applyBeatChoreography]
+  );
+
+  // ---- Cinematic Physical Mechanism Triggers ----
+  const triggerBookshelfMechanism = useCallback(() => {
+    const s = liveRef.current;
+    if (s.roomId !== 'study') return;
+    s.walkTargetX = null;
+    s.pendingHotspotId = null;
+    s.pendingExitRoom = null;
+    s.pendingExitFromSide = null;
+    s.pendingMechanism = null;
+    s.playerWalking = false;
+    s.playerFacing = 'right';
+    s.playerHopTimer = 0.24;
+    s.playerHopDuration = 0.24;
+    if (s.bookshelfSlide > 0.92) {
+      s.bookshelfSlide = 0;
+    }
+    s.bookshelfPulled = true;
+    bookshelfPulledRef.current = true;
+    setBookshelfPulled(true);
+
+    if (!muted) soundEngine.playDoorOpen();
+    koiRef.current?.burst(492 / MANOR_W, 196 / MANOR_H, '#38bdf8', { count: 24, speed: 120 });
+    triggerCinematicShot(s.cinematicCam, {
+      focusX: 492,
+      focusY: 196,
+      zoom: 1.68,
+      durationSec: 2.8,
+      shakeAmp: 3.4,
+      caption: '「咔哒——轰隆隆！整面红木书架缓缓滑开，露出烟道暗格与冷风密道！」',
+      accentHex: '#38bdf8',
+    });
+    pushToast('🕯️ 铜狮烛台机关已扳动！红木书架后露出烟道滑轮与 1896 专利密格！', 'unlock', 3800);
+  }, [muted, pushToast]);
+
+  const triggerCellarHatchReveal = useCallback(() => {
+    const s = liveRef.current;
+    pendingCellarHatchRevealRef.current = false;
+    s.cellarHatchOpen = 0;
+    cellarHatchOpenRef.current = 0;
+    if (!muted) {
+      soundEngine.playDoorOpen();
+      soundEngine.playSecretUnlock();
+    }
+    koiRef.current?.burst(525 / MANOR_W, 256 / MANOR_H, '#34d399', { count: 28, speed: 130 });
+    triggerCinematicShot(s.cinematicCam, {
+      focusX: 525,
+      focusY: 256,
+      zoom: 1.72,
+      durationSec: 2.9,
+      shakeAmp: 3.8,
+      caption: '「轰隆隆……壁炉厅地窖铁锁弹开，沉重的暗门缓缓向两侧滑开！」',
+      accentHex: '#34d399',
+    });
+  }, [muted]);
+
   // ---- Room Transition ----
   const enterRoom = useCallback(
     (
@@ -397,24 +581,43 @@ export function SnowstormManorGame({
     ) => {
       const target = MANOR_ROOMS[nextRoomId];
       if (target.lockedUntilUpperClues && !cellarUnlockedRef.current) {
-        pushToast('🔒 先在一至三楼集齐 5 条线索，即可打开地下酒窖暗门！', 'info', 3000);
+        pushToast(
+          '🔒 先完成第 3 幕「104.2MHz短波电台」与第 4 幕「23:17落地钟拼证」，即可开启酒窖石闸！',
+          'info',
+          3400
+        );
         return;
+      }
+
+      if (caskRevealTimerRef.current !== null) {
+        window.clearTimeout(caskRevealTimerRef.current);
+        caskRevealTimerRef.current = null;
       }
 
       let spawnX = target.defaultSpawnX;
       let facing: 'left' | 'right' = 'right';
       if (opts.fromSide === 'left') {
-        // Exited previous room on left -> enter new room from right side
         spawnX = 548;
         facing = 'left';
       } else if (opts.fromSide === 'right') {
-        // Exited previous room on right -> enter new room from left side
         spawnX = 92;
         facing = 'right';
       }
 
-      const caskOpen = sessionCluesRef.current.includes('clue_hollow_cask');
-      liveRef.current = createRoomLiveState(target, spawnX, facing, caskOpen);
+      const caskOpen =
+        caskPulledRef.current || sessionCluesRef.current.includes('clue_hollow_cask');
+      const initialHatch =
+        nextRoomId === 'hall' && pendingCellarHatchRevealRef.current
+          ? 0
+          : cellarUnlockedRef.current
+            ? Math.max(cellarHatchOpenRef.current, pendingCellarHatchRevealRef.current ? 0 : 1)
+            : 0;
+
+      liveRef.current = createRoomLiveState(target, spawnX, facing, caskOpen, {
+        bookshelfPulled: bookshelfPulledRef.current,
+        cellarHatchOpen: initialHatch,
+        caskPulled: caskOpen,
+      });
       setRoomId(nextRoomId);
       setNearbyHotspotId(null);
       setActiveHotspot(null);
@@ -422,12 +625,14 @@ export function SnowstormManorGame({
       setActiveBeats([]);
       applyBeatChoreography(null);
 
-      if (!opts.silent) {
+      if (nextRoomId === 'hall' && pendingCellarHatchRevealRef.current) {
+        triggerCellarHatchReveal();
+      } else if (!opts.silent) {
         soundEngine.playDoorOpen();
-        pushToast(`❄️ 进入 ${target.fullTitle}`, 'info', 2400);
+        pushToast(`❄️ 进入 ${target.fullTitle}`, 'info', 2200);
       }
     },
-    [applyBeatChoreography, pushToast]
+    [applyBeatChoreography, pushToast, triggerCellarHatchReveal]
   );
 
   // ---- Start Story Exploration Run ----
@@ -439,19 +644,38 @@ export function SnowstormManorGame({
 
       const initialClues = resetSession ? [] : [...loaded.discoveredClues];
       const initialTestimonies = resetSession ? [] : [...loaded.collectedTestimonies];
+      const initialMinigames = resetSession ? [] : [...loaded.completedMinigames];
+
       setSessionClues(initialClues);
       sessionCluesRef.current = initialClues;
       setSessionTestimonies(initialTestimonies);
       sessionTestimoniesRef.current = initialTestimonies;
+      setCompletedMinigames(initialMinigames);
+      completedMinigamesRef.current = initialMinigames;
+      setActiveMinigame(null);
 
-      const upperAlreadyDone = UPPER_CLUE_IDS.every((id) => initialClues.includes(id));
-      setCellarUnlockPlayed(upperAlreadyDone);
+      const isCellarOpen =
+        initialMinigames.includes('manor_clock_deduction') ||
+        initialClues.includes('clue_frozen_clock');
+      const isCaskOpen = initialClues.includes('clue_hollow_cask');
+      cellarUnlockedRef.current = isCellarOpen;
+      pendingCellarHatchRevealRef.current = false;
+      cellarHatchOpenRef.current = isCellarOpen ? 1 : 0;
+      bookshelfPulledRef.current = false;
+      setBookshelfPulled(false);
+      caskPulledRef.current = isCaskOpen;
+      setCaskPulled(isCaskOpen);
 
       liveRef.current = createRoomLiveState(
         MANOR_ROOMS.hall,
         MANOR_ROOMS.hall.defaultSpawnX,
         'right',
-        initialClues.includes('clue_hollow_cask')
+        isCaskOpen,
+        {
+          bookshelfPulled: false,
+          cellarHatchOpen: isCellarOpen ? 1 : 0,
+          caskPulled: isCaskOpen,
+        }
       );
       setRoomId('hall');
       setNearbyHotspotId(null);
@@ -459,51 +683,54 @@ export function SnowstormManorGame({
       setShowNotebook(false);
       setPhase('playing');
 
-      if (resetSession || initialClues.length === 0) {
-        setCutsceneOrigin('intro');
-        setActiveBeats(MANOR_INTRO_BEATS);
-        setBeatIndex(0);
-        setTypedChars(0);
-        setStageMode('cutscene');
-        applyBeatChoreography(MANOR_INTRO_BEATS[0]);
+      if (resetSession || (initialClues.length === 0 && initialMinigames.length === 0)) {
+        launchCutscene(MANOR_INTRO_BEATS, 'intro', null);
       } else {
         setActiveBeats([]);
         setStageMode('explore');
         applyBeatChoreography(null);
-        pushToast(`🔍 继续雪松古堡勘查（已收集 ${initialClues.length}/6 条线索）`, 'info', 3000);
+        const resumeAct = computeCurrentAct(initialClues, initialMinigames);
+        pushToast(`📖 继续调查：${MANOR_ACTS[resumeAct].badge}`, 'info', 3000);
       }
     },
-    [applyBeatChoreography, clearTimers, pushToast]
+    [applyBeatChoreography, clearTimers, launchCutscene, pushToast]
   );
 
-  // ---- Launch Dawn Deduction Finale (6/6 Clues Complete!) ----
+  // ---- Launch Act 5 Ultimate Counter-Trap Finale ----
   const startDawnFinale = useCallback(() => {
     const s = liveRef.current;
-    // Ensure we are staging the grand reveal in the cellar sanctuary
+    caskPulledRef.current = true;
+    setCaskPulled(true);
     if (s.roomId !== 'cellar') {
-      liveRef.current = createRoomLiveState(MANOR_ROOMS.cellar, 294, 'right', true);
+      liveRef.current = createRoomLiveState(MANOR_ROOMS.cellar, 296, 'right', true, {
+        bookshelfPulled: bookshelfPulledRef.current,
+        cellarHatchOpen: 1,
+        caskPulled: true,
+      });
       setRoomId('cellar');
     } else {
       s.hollowCaskOpened = true;
+      s.caskPulled = true;
+      s.caskSlide = 1;
     }
     liveRef.current.dawnAnimating = true;
     liveRef.current.walkTargetX = null;
     liveRef.current.pendingHotspotId = null;
     liveRef.current.pendingExitRoom = null;
+    liveRef.current.pendingMechanism = null;
 
-    setActiveHotspot(null);
-    setCutsceneOrigin('finale');
-    setActiveBeats(DAWN_DEDUCTION_BEATS);
-    setBeatIndex(0);
-    setTypedChars(0);
-    setStageMode('cutscene');
-    applyBeatChoreography(DAWN_DEDUCTION_BEATS[0]);
-    koiRef.current?.burst(0.5, 0.35, '#fbbf24', { count: 24, speed: 130 });
-  }, [applyBeatChoreography]);
+    launchCutscene(DAWN_DEDUCTION_BEATS, 'finale', null);
+    koiRef.current?.burst(0.5, 0.35, '#fbbf24', { count: 28, speed: 135 });
+  }, [launchCutscene]);
 
   const finalizeVictoryEnding = useCallback(() => {
     const { save: updated, isFirstClear } = recordSnowstormManorClear();
     setSave(updated);
+    setSessionClues(updated.discoveredClues);
+    sessionCluesRef.current = updated.discoveredClues;
+    setCompletedMinigames(updated.completedMinigames);
+    completedMinigamesRef.current = updated.completedMinigames;
+
     if (isFirstClear) {
       addTownHoneyCoins(MANOR_LOBBY_META.firstClearReward);
       setEarnedFirstClearCoins(MANOR_LOBBY_META.firstClearReward);
@@ -513,7 +740,7 @@ export function SnowstormManorGame({
     }
 
     soundEngine.playSecretUnlock();
-    koiRef.current?.victoryShower(0.5, 0.45, 42);
+    koiRef.current?.victoryShower(0.5, 0.45, 44);
 
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;
@@ -521,23 +748,64 @@ export function SnowstormManorGame({
     }, 950);
   }, [onCleared]);
 
-  // ---- Trigger Hotspot (Clue Inspection or Suspect Conversation) ----
+  // ---- Handle Tactile Mini-Game Completion ----
+  const handleMinigameComplete = useCallback(
+    (gameId: MysteryMinigameId) => {
+      setActiveMinigame(null);
+
+      // Persist minigame completion
+      const nextGames = completedMinigamesRef.current.includes(gameId)
+        ? completedMinigamesRef.current
+        : [...completedMinigamesRef.current, gameId];
+      setCompletedMinigames(nextGames);
+      completedMinigamesRef.current = nextGames;
+      setSave(recordSnowstormManorMinigame(gameId));
+
+      if (gameId === 'manor_radio_tuner') {
+        if (!sessionCluesRef.current.includes('clue_snipped_wire')) {
+          const nextClues = [...sessionCluesRef.current, 'clue_snipped_wire'];
+          setSessionClues(nextClues);
+          sessionCluesRef.current = nextClues;
+          setSave(recordSnowstormManorClue('clue_snipped_wire'));
+        }
+        koiRef.current?.burst(0.45, 0.42, '#38bdf8', { count: 26, speed: 125 });
+        pushToast('📻 104.2 MHz 短波密电破译成功！高能反转触发！', 'unlock', 3800);
+        launchCutscene(RADIO_TWIST_BEATS, 'radio_twist', null);
+        return;
+      }
+
+      if (gameId === 'manor_clock_deduction') {
+        if (!sessionCluesRef.current.includes('clue_frozen_clock')) {
+          const nextClues = [...sessionCluesRef.current, 'clue_frozen_clock'];
+          setSessionClues(nextClues);
+          sessionCluesRef.current = nextClues;
+          setSave(recordSnowstormManorClue('clue_frozen_clock'));
+        }
+        cellarUnlockedRef.current = true;
+        pendingCellarHatchRevealRef.current = true;
+        cellarHatchOpenRef.current = 0;
+        koiRef.current?.burst(0.42, 0.42, '#fbbf24', { count: 30, speed: 135 });
+        pushToast('🕰️ 23:17 时间诡计已撕穿！地下橡木酒窖石闸已开启！', 'unlock', 4200);
+        launchCutscene(CLOCK_CONFRONTATION_BEATS, 'clock_confrontation', null);
+      }
+    },
+    [launchCutscene, pushToast]
+  );
+
+  // ---- Trigger Hotspot (Clue Inspection, Suspect Interrogation, or Mini-game!) ----
   const startHotspotCutscene = useCallback(
     (hs: ManorHotspotDef) => {
-      if (stageModeRef.current !== 'explore') return;
+      if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
       const s = liveRef.current;
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingExitRoom = null;
       s.pendingExitFromSide = null;
+      s.pendingMechanism = null;
       s.playerWalking = false;
       s.playerFacing = hs.x >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
-
-      if (hs.clueId === 'clue_hollow_cask') {
-        s.hollowCaskOpened = true;
-      }
 
       koiRef.current?.burst(
         hs.x / MANOR_W,
@@ -546,15 +814,95 @@ export function SnowstormManorGame({
         { count: 16, speed: 110 }
       );
 
-      setActiveHotspot(hs);
-      setCutsceneOrigin('hotspot');
-      setActiveBeats(hs.beats);
-      setBeatIndex(0);
-      setTypedChars(0);
-      setStageMode('cutscene');
-      applyBeatChoreography(hs.beats[0] ?? null);
+      // Act 3 Attic Radio Hotspot -> Mini-game #1 (`manor_radio_tuner`)
+      if (hs.minigameId === 'manor_radio_tuner') {
+        if (!radioDoneRef.current) {
+          launchCutscene(RADIO_LEADIN_BEATS, 'radio_leadin', hs);
+        } else {
+          launchCutscene(RADIO_TWIST_BEATS, 'radio_twist', hs);
+        }
+        return;
+      }
+
+      // Act 4 Corridor 23:17 Grandfather Clock -> Mini-game #2 (`manor_clock_deduction`)
+      if (hs.minigameId === 'manor_clock_deduction') {
+        if (clockDoneRef.current) {
+          launchCutscene(CLOCK_CONFRONTATION_BEATS, 'clock_confrontation', hs);
+          return;
+        }
+        if (!studyDoneRef.current || !radioDoneRef.current) {
+          launchCutscene(CLOCK_PRELIM_BEATS, 'clock_prelim', hs);
+          return;
+        }
+        launchCutscene(CLOCK_LEADIN_BEATS, 'clock_leadin', hs);
+        return;
+      }
+
+      launchCutscene(hs.beats, 'hotspot', hs);
     },
-    [applyBeatChoreography]
+    [launchCutscene]
+  );
+
+  const triggerCaskMechanism = useCallback(
+    (afterAction: 'finale' | 'hotspot' | 'none' = 'none') => {
+      const s = liveRef.current;
+      if (s.roomId !== 'cellar') return;
+      s.walkTargetX = null;
+      s.pendingHotspotId = null;
+      s.pendingExitRoom = null;
+      s.pendingExitFromSide = null;
+      s.pendingMechanism = null;
+      s.playerWalking = false;
+      s.playerFacing = 'right';
+      s.playerHopTimer = 0.24;
+      s.playerHopDuration = 0.24;
+      if (s.caskSlide > 0.92 && afterAction === 'none') {
+        s.caskSlide = 0;
+      }
+      s.caskPulled = true;
+      s.hollowCaskOpened = true;
+      caskPulledRef.current = true;
+      setCaskPulled(true);
+
+      if (!muted) soundEngine.playDoorOpen();
+      koiRef.current?.burst(386 / MANOR_W, 214 / MANOR_H, '#fbbf24', { count: 26, speed: 125 });
+      triggerCinematicShot(s.cinematicCam, {
+        focusX: 486,
+        focusY: 214,
+        zoom: 1.68,
+        durationSec: 2.7,
+        shakeAmp: 3.2,
+        caption: '「嘎吱——轰隆！百年 1896 橡木酒桶横移滑开，烛火密室赫然现身！」',
+        accentHex: '#fbbf24',
+      });
+
+      if (caskRevealTimerRef.current !== null) {
+        window.clearTimeout(caskRevealTimerRef.current);
+        caskRevealTimerRef.current = null;
+      }
+
+      if (afterAction === 'finale') {
+        caskRevealTimerRef.current = window.setTimeout(() => {
+          caskRevealTimerRef.current = null;
+          startDawnFinale();
+        }, 2580);
+      } else if (afterAction === 'hotspot') {
+        caskRevealTimerRef.current = window.setTimeout(() => {
+          caskRevealTimerRef.current = null;
+          if (
+            liveRef.current.roomId === 'cellar' &&
+            stageModeRef.current === 'explore' &&
+            !sessionCluesRef.current.includes('clue_hollow_cask')
+          ) {
+            const caskHs = MANOR_ROOMS.cellar.hotspots.find((h) => h.id === 'hs_hollow_cask');
+            if (caskHs) {
+              startHotspotCutscene(caskHs);
+            }
+          }
+        }, 2720);
+      }
+    },
+    [muted, startDawnFinale, startHotspotCutscene]
   );
 
   // ---- Advance Dialogue Beat ----
@@ -592,6 +940,45 @@ export function SnowstormManorGame({
       return;
     }
 
+    if (cutsceneOrigin === 'radio_leadin') {
+      setStageMode('explore');
+      setActiveHotspot(null);
+      setActiveMinigame('manor_radio_tuner');
+      return;
+    }
+
+    if (cutsceneOrigin === 'clock_leadin') {
+      setStageMode('explore');
+      setActiveHotspot(null);
+      setActiveMinigame('manor_clock_deduction');
+      return;
+    }
+
+    if (cutsceneOrigin === 'radio_twist') {
+      setStageMode('explore');
+      setActiveHotspot(null);
+      pushToast('📖 进入第 4/5 幕！速返「二楼 · 钟塔回廊」拆解 23:17 落地钟！', 'clue', 3800);
+      return;
+    }
+
+    if (cutsceneOrigin === 'clock_confrontation') {
+      setActiveHotspot(null);
+      if (pendingCellarHatchRevealRef.current) {
+        enterRoom('hall', { silent: true });
+        pushToast('🗝️ 壁炉厅地窖暗门已轰然滑开！步入「地下 · 橡木酒窖密道」展开终局反杀！', 'unlock', 4500);
+      } else {
+        setStageMode('explore');
+        pushToast('🗝️ 进入第 5/5 幕！直冲「地下 · 橡木酒窖密道」展开终局反杀！', 'unlock', 4200);
+      }
+      return;
+    }
+
+    if (cutsceneOrigin === 'clock_prelim') {
+      setStageMode('explore');
+      setActiveHotspot(null);
+      return;
+    }
+
     if (cutsceneOrigin === 'hotspot' && activeHotspot) {
       const finishedHs = activeHotspot;
       setActiveHotspot(null);
@@ -604,53 +991,35 @@ export function SnowstormManorGame({
         setSave(recordSnowstormManorClue(finishedHs.clueId));
         const clueMeta = MANOR_CLUES.find((c) => c.id === finishedHs.clueId);
         if (clueMeta) {
-          pushToast(
-            `🔍 已收录线索 #${clueMeta.index}：${clueMeta.title} (${nextClues.length}/6)`,
-            'clue',
-            3400
-          );
+          pushToast(`🔍 案卷收录：${clueMeta.emoji} ${clueMeta.title}`, 'clue', 3200);
         }
       }
 
-      if (finishedHs.testimonyId && !sessionTestimoniesRef.current.includes(finishedHs.testimonyId)) {
+      if (
+        finishedHs.testimonyId &&
+        !sessionTestimoniesRef.current.includes(finishedHs.testimonyId)
+      ) {
         const nextTestimonies = [...sessionTestimoniesRef.current, finishedHs.testimonyId];
         setSessionTestimonies(nextTestimonies);
         sessionTestimoniesRef.current = nextTestimonies;
         setSave(recordSnowstormManorTestimony(finishedHs.testimonyId));
         const tMeta = MANOR_TESTIMONIES.find((t) => t.id === finishedHs.testimonyId);
         if (tMeta) {
-          pushToast(`💬 已记录证言：${tMeta.name}（${tMeta.role}）`, 'info', 2800);
+          pushToast(`💬 已录供词：${tMeta.name}（${tMeta.role}）`, 'info', 2800);
         }
       }
 
-      // Check 1: Did we just collect the 6th clue (all 6/6 gathered)? Launch Dawn Deduction Finale!
-      const allSixNow = MANOR_CLUES.every((c) => nextClues.includes(c.id));
-      if (allSixNow && finishedHs.clueId === 'clue_hollow_cask') {
-        startDawnFinale();
+      // Opening the 1896 hollow oak cask in Cellar rolls the cask open in close-up, then launches the Act 5 Finale!
+      if (finishedHs.clueId === 'clue_hollow_cask') {
+        if (!liveRef.current.caskPulled || liveRef.current.caskSlide < 0.85) {
+          setStageMode('explore');
+          triggerCaskMechanism('finale');
+        } else {
+          startDawnFinale();
+        }
         return;
       }
 
-      // Check 2: Did we just complete all 5 upper-manor clues? Play Cellar Unlock sequence!
-      const allUpperNow = UPPER_CLUE_IDS.every((id) => nextClues.includes(id));
-      if (allUpperNow && !cellarUnlockPlayed) {
-        setCellarUnlockPlayed(true);
-        cellarUnlockedRef.current = true;
-        setCutsceneOrigin('cellar_unlock');
-        setActiveBeats(CELLAR_UNLOCK_BEATS);
-        setBeatIndex(0);
-        setTypedChars(0);
-        setStageMode('cutscene');
-        applyBeatChoreography(CELLAR_UNLOCK_BEATS[0]);
-        koiRef.current?.burst(0.85, 0.52, '#34d399', { count: 24, speed: 120 });
-        return;
-      }
-
-      setStageMode('explore');
-      return;
-    }
-
-    if (cutsceneOrigin === 'cellar_unlock') {
-      pushToast('🗝️ 地下「橡木酒窖密道」已开启！点击顶部房间栏或返回暖厅进入', 'unlock', 4200);
       setStageMode('explore');
       return;
     }
@@ -661,14 +1030,15 @@ export function SnowstormManorGame({
     activeHotspot,
     applyBeatChoreography,
     beatIndex,
-    cellarUnlockPlayed,
     currentBeat,
     cutsceneOrigin,
+    enterRoom,
     finalizeVictoryEnding,
     fullBeatText.length,
     isTypewriterDone,
     pushToast,
     startDawnFinale,
+    triggerCaskMechanism,
   ]);
 
   // ---- Typewriter Effect ----
@@ -677,7 +1047,7 @@ export function SnowstormManorGame({
     if (typedChars >= fullBeatText.length) return;
     const id = window.setTimeout(() => {
       setTypedChars((c) => Math.min(fullBeatText.length, c + 2));
-    }, 24);
+    }, 22);
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
@@ -685,6 +1055,8 @@ export function SnowstormManorGame({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
+      if (activeMinigame !== null) return;
+
       if (e.key === 'Escape') {
         if (showNotebook) {
           setShowNotebook(false);
@@ -721,11 +1093,13 @@ export function SnowstormManorGame({
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
+        s.pendingMechanism = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
         s.keyRight = true;
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
+        s.pendingMechanism = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         const room = MANOR_ROOMS[s.roomId];
@@ -736,7 +1110,6 @@ export function SnowstormManorGame({
             return;
           }
         }
-        // Convenience: walk toward an uncompleted hotspot in current room
         const nextHs = room.hotspots.find((h) =>
           h.clueId
             ? !sessionCluesRef.current.includes(h.clueId)
@@ -766,7 +1139,7 @@ export function SnowstormManorGame({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [advanceBeat, handleExitManor, showNotebook, startHotspotCutscene]);
+  }, [activeMinigame, advanceBeat, handleExitManor, showNotebook, startHotspotCutscene]);
 
   // ---- Main 60 FPS Animation & 2x HiDPI Render Loop ----
   useEffect(() => {
@@ -800,7 +1173,13 @@ export function SnowstormManorGame({
           s.playerWalking = false;
 
           if (stageModeRef.current === 'explore') {
-            if (s.pendingExitRoom) {
+            if (s.pendingMechanism === 'bookshelf') {
+              s.pendingMechanism = null;
+              triggerBookshelfMechanism();
+            } else if (s.pendingMechanism === 'cask') {
+              s.pendingMechanism = null;
+              triggerCaskMechanism('hotspot');
+            } else if (s.pendingExitRoom) {
               const nextR = s.pendingExitRoom;
               const fromS = s.pendingExitFromSide;
               s.pendingExitRoom = null;
@@ -874,10 +1253,27 @@ export function SnowstormManorGame({
         setNearbyHotspotId(closestId);
       }
 
-      // 4. Dawn finale sunlight progression
+      // 4. Dawn finale sunlight progression + Cinematic Camera & Physical Mechanism Animations
       if (s.dawnAnimating) {
         s.dawnProgress = Math.min(1, s.dawnProgress + dt * 0.22);
       }
+      stepCinematicCamera(s.cinematicCam, dt);
+      s.bookshelfSlide = approachMechanismProgress(s.bookshelfSlide, s.bookshelfPulled, dt, 0.48);
+      s.cellarHatchOpen = approachMechanismProgress(
+        s.cellarHatchOpen,
+        cellarUnlockedRef.current && !pendingCellarHatchRevealRef.current,
+        dt,
+        0.48
+      );
+      if (s.roomId === 'hall') {
+        cellarHatchOpenRef.current = s.cellarHatchOpen;
+      }
+      s.caskSlide = approachMechanismProgress(
+        s.caskSlide,
+        s.caskPulled || s.hollowCaskOpened,
+        dt,
+        0.48
+      );
 
       // 5. Render crisp 1280x720 (640x360 @ 2x) Koi-Density manor canvas
       const canvas = canvasRef.current;
@@ -910,7 +1306,6 @@ export function SnowstormManorGame({
             playerSpeaking: isPlayerSpeaking,
             playerName: playerDisplayName,
             storyActors: visibleActors,
-            // Hide clue/suspect beacons during cutscenes so floating speech bubbles stay 100% clean!
             storyClues:
               stageModeRef.current === 'explore'
                 ? room.hotspots.map((h) => ({
@@ -936,6 +1331,11 @@ export function SnowstormManorGame({
             hollowCaskOpened: s.hollowCaskOpened,
             stageCue: s.stageCue,
             dawnProgress: s.dawnProgress,
+            showHints: showHintsRef.current,
+            cinematicCam: s.cinematicCam,
+            bookshelfSlide: s.bookshelfSlide,
+            cellarHatchOpen: s.cellarHatchOpen,
+            caskSlide: s.caskSlide,
           };
 
           renderSnowstormManorRoom(ctx, renderState);
@@ -948,7 +1348,17 @@ export function SnowstormManorGame({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [activeBeats, beatIndex, character, enterRoom, phase, playerDisplayName, startHotspotCutscene]);
+  }, [
+    activeBeats,
+    beatIndex,
+    character,
+    enterRoom,
+    phase,
+    playerDisplayName,
+    startHotspotCutscene,
+    triggerBookshelfMechanism,
+    triggerCaskMechanism,
+  ]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -963,21 +1373,53 @@ export function SnowstormManorGame({
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (modalOpenRef.current || stageModeRef.current !== 'explore') {
-      liveRef.current.hoveredHotspotId = null;
+    const s = liveRef.current;
+    if (modalOpenRef.current || stageModeRef.current !== 'explore' || s.cinematicCam.active) {
+      s.hoveredHotspotId = null;
       return;
     }
     const pt = getCanvasCoords(e);
     if (!pt) return;
-    const room = MANOR_ROOMS[liveRef.current.roomId];
-    const hit = room.hotspots.find(
-      (h) =>
-        pt.x >= h.x - h.w / 2 - 10 &&
-        pt.x <= h.x + h.w / 2 + 10 &&
-        pt.y >= h.y - h.h / 2 - 22 &&
-        pt.y <= h.y + h.h / 2 + 16
-    );
-    liveRef.current.hoveredHotspotId = hit ? hit.id : null;
+    const room = MANOR_ROOMS[s.roomId];
+    const visibleActors = s.actors.filter((a) => a.visible);
+    const mechs = getManorMechanismRects(s.roomId, {
+      cellarUnlocked: cellarUnlockedRef.current,
+      caskSlide: s.caskSlide,
+    });
+
+    if (mechs.cellarHatch && hitTestManorRect(pt, mechs.cellarHatch, 7)) {
+      s.hoveredHotspotId = '__mech_cellar_hatch__';
+      return;
+    }
+    if (mechs.studyLever && hitTestManorRect(pt, mechs.studyLever, 7)) {
+      s.hoveredHotspotId = '__mech_study_lever__';
+      return;
+    }
+    if (mechs.caskSpigot && !s.caskPulled && hitTestManorRect(pt, mechs.caskSpigot, 7)) {
+      s.hoveredHotspotId = '__mech_cask_spigot__';
+      return;
+    }
+
+    // Check foreground suspects first, then props using exact 2D sprite-fitted hitboxes (+7px pad)
+    const orderedHotspots = [
+      ...room.hotspots.filter((h) => h.kind === 'suspect'),
+      ...room.hotspots.filter((h) => h.kind !== 'suspect'),
+    ];
+    const hit = orderedHotspots.find((h) => {
+      const fitted = getManorHotspotRect(
+        h.id,
+        h.kind,
+        { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
+        visibleActors,
+        s.caskSlide
+      );
+      if (hitTestManorRect(pt, fitted, 7)) return true;
+      if (s.roomId === 'study' && h.id === 'hs_study_draft') {
+        return hitTestManorRect(pt, STUDY_FIREBOX_RECT, 7);
+      }
+      return false;
+    });
+    s.hoveredHotspotId = hit ? hit.id : null;
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -991,33 +1433,62 @@ export function SnowstormManorGame({
     const pt = getCanvasCoords(e);
     if (!pt) return;
     const s = liveRef.current;
+    if (s.cinematicCam.active) return;
     const room = MANOR_ROOMS[s.roomId];
+    const visibleActors = s.actors.filter((a) => a.visible);
+    const mechs = getManorMechanismRects(s.roomId, {
+      cellarUnlocked: cellarUnlockedRef.current,
+      caskSlide: s.caskSlide,
+    });
 
-    // 1. Clicking secret cellar hatch in Hall once unlocked?
-    if (
-      s.roomId === 'hall' &&
-      cellarUnlockedRef.current &&
-      pt.x >= 518 &&
-      pt.x <= 578 &&
-      pt.y >= 174 &&
-      pt.y <= 264
-    ) {
-      if (Math.abs(s.playerX - 544) <= 72) {
+    // 1. Clicking secret cellar hatch in Hall once unlocked (exact 2D sprite rect + 7px pad)
+    if (mechs.cellarHatch && hitTestManorRect(pt, mechs.cellarHatch, 7)) {
+      const targetX = Math.round(mechs.cellarHatch.x + mechs.cellarHatch.w / 2);
+      if (Math.abs(s.playerX - targetX) <= 78) {
         enterRoom('cellar');
       } else {
-        s.walkTargetX = 544;
+        s.walkTargetX = Math.max(58, Math.min(582, targetX));
         s.pendingExitRoom = 'cellar';
         s.pendingExitFromSide = null;
         s.pendingHotspotId = null;
+        s.pendingMechanism = null;
       }
       return;
     }
 
-    // 2. Clicking left or right room transition doorway?
+    // 1B. Clicking the Brass Lion-Head Candle Sconce Lever in Study (exact 2D sprite rect + 7px pad)
+    if (mechs.studyLever && hitTestManorRect(pt, mechs.studyLever, 7)) {
+      const targetX = Math.round(mechs.studyLever.x + mechs.studyLever.w / 2);
+      if (Math.abs(s.playerX - targetX) <= 84) {
+        triggerBookshelfMechanism();
+      } else {
+        s.walkTargetX = Math.max(58, Math.min(582, targetX));
+        s.pendingMechanism = 'bookshelf';
+        s.pendingHotspotId = null;
+        s.pendingExitRoom = null;
+        s.pendingExitFromSide = null;
+      }
+      return;
+    }
+
+    // 1C. Clicking the 1896 Oak Cask Brass Spigot Lever in Cellar (exact 2D sprite rect + 7px pad)
+    if (mechs.caskSpigot && !s.caskPulled && hitTestManorRect(pt, mechs.caskSpigot, 7)) {
+      const targetX = Math.round(mechs.caskSpigot.x + mechs.caskSpigot.w / 2);
+      if (Math.abs(s.playerX - targetX) <= 84) {
+        triggerCaskMechanism('hotspot');
+      } else {
+        s.walkTargetX = Math.max(58, Math.min(582, targetX));
+        s.pendingMechanism = 'cask';
+        s.pendingHotspotId = null;
+        s.pendingExitRoom = null;
+        s.pendingExitFromSide = null;
+      }
+      return;
+    }
+
+    // 2. Clicking left or right room transition doorway (exact 2D doorway rect + 7px pad)
     for (const ex of room.exits) {
-      const hitLeft = ex.side === 'left' && pt.x <= 56 && pt.y >= 110 && pt.y <= 284;
-      const hitRight = ex.side === 'right' && pt.x >= MANOR_W - 56 && pt.y >= 110 && pt.y <= 284;
-      if (hitLeft || hitRight) {
+      if (hitTestManorRect(pt, getManorDoorRect(ex.side), 7)) {
         const doorX = ex.side === 'left' ? 68 : 572;
         if (Math.abs(s.playerX - doorX) <= 74) {
           enterRoom(ex.targetRoom, { fromSide: ex.side });
@@ -1026,38 +1497,59 @@ export function SnowstormManorGame({
           s.pendingExitRoom = ex.targetRoom;
           s.pendingExitFromSide = ex.side;
           s.pendingHotspotId = null;
+          s.pendingMechanism = null;
         }
         return;
       }
     }
 
-    // 3. Clicking a clue or suspect hotspot?
-    const hit = room.hotspots.find(
-      (h) =>
-        pt.x >= h.x - h.w / 2 - 12 &&
-        pt.x <= h.x + h.w / 2 + 12 &&
-        pt.y >= h.y - h.h / 2 - 24 &&
-        pt.y <= h.y + h.h / 2 + 18
-    );
+    // 3. Clicking a clue or suspect hotspot (exact 2D sprite-fitted rect + 7px pad; suspects prioritized)
+    const orderedHotspots = [
+      ...room.hotspots.filter((h) => h.kind === 'suspect'),
+      ...room.hotspots.filter((h) => h.kind !== 'suspect'),
+    ];
+    const hit = orderedHotspots.find((h) => {
+      const fitted = getManorHotspotRect(
+        h.id,
+        h.kind,
+        { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
+        visibleActors,
+        s.caskSlide
+      );
+      if (hitTestManorRect(pt, fitted, 7)) return true;
+      if (s.roomId === 'study' && h.id === 'hs_study_draft') {
+        return hitTestManorRect(pt, STUDY_FIREBOX_RECT, 7);
+      }
+      return false;
+    });
     if (hit) {
-      const targetX = Math.max(66, Math.min(574, hit.x));
+      const fitted = getManorHotspotRect(
+        hit.id,
+        hit.kind,
+        { x: hit.x - hit.w / 2, y: hit.y - hit.h / 2, w: hit.w, h: hit.h },
+        visibleActors,
+        s.caskSlide
+      );
+      const targetX = Math.max(66, Math.min(574, Math.round(fitted.x + fitted.w / 2)));
       if (Math.abs(s.playerX - targetX) <= 78) {
         startHotspotCutscene(hit);
       } else {
         s.walkTargetX = targetX;
         s.pendingHotspotId = hit.id;
         s.pendingExitRoom = null;
+        s.pendingMechanism = null;
       }
       return;
     }
 
-    // 4. Otherwise smoothly walk to clicked floor x-coordinate
+    // 4. Clicking empty floor/wall simply walks the player there — never triggers a clue or lever!
     s.walkTargetX = Math.max(58, Math.min(582, pt.x));
     s.pendingHotspotId = null;
     s.pendingExitRoom = null;
+    s.pendingMechanism = null;
   };
 
-  // ---- Shared 🔍 雪庄侦探手账 (Clue Notebook Modal) ----
+  // ---- Shared 📖 雪松古堡案卷与供词弹窗 ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
     return (
@@ -1071,9 +1563,9 @@ export function SnowstormManorGame({
         >
           <div className="flex items-center justify-between border-b border-amber-500/30 bg-slate-900/95 px-3 py-2">
             <div className="flex items-center gap-2">
-              <ScrollText className="h-4 w-4 text-amber-400" />
+              <BookOpen className="h-4 w-4 text-amber-400" />
               <span className="text-sm font-black tracking-wide text-amber-200">
-                🔍 雪庄侦探手账
+                📖 雪松古堡密室卷宗 · {currentActMeta.badge}
               </span>
             </div>
             <button
@@ -1096,7 +1588,7 @@ export function SnowstormManorGame({
                   : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
               }`}
             >
-              🔍 核心物证（{sessionClues.length}/{MANOR_CLUES.length}）
+              🔍 现场物证（{sessionClues.length}/{MANOR_CLUES.length}）
             </button>
             <button
               type="button"
@@ -1107,7 +1599,7 @@ export function SnowstormManorGame({
                   : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
               }`}
             >
-              🐾 宾客证言（{sessionTestimonies.length}/{MANOR_TESTIMONIES.length}）
+              🐾 嫌疑人供词（{sessionTestimonies.length}/{MANOR_TESTIMONIES.length}）
             </button>
           </div>
 
@@ -1126,7 +1618,9 @@ export function SnowstormManorGame({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="font-black text-amber-200">
-                          {found ? `${clue.emoji} 线索 #${clue.index} · ${clue.title}` : `🔒 线索 #${clue.index} · 待勘查`}
+                          {found
+                            ? `${clue.emoji} 物证 #${clue.index} · ${clue.title}`
+                            : `🔒 物证 #${clue.index} · 待勘查`}
                         </span>
                         <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
                           {clue.roomLabel}
@@ -1136,12 +1630,12 @@ export function SnowstormManorGame({
                         <>
                           <p className="mt-1 leading-relaxed text-slate-200">{clue.summary}</p>
                           <p className="mt-1 rounded bg-amber-950/50 px-2 py-1 text-[11px] font-bold text-amber-200">
-                            💡 推理笔记：{clue.deductionNote}
+                            💡 推理笔录：{clue.deductionNote}
                           </p>
                         </>
                       ) : (
                         <p className="mt-1 text-slate-500">
-                          前往「{clue.roomLabel}」点击发光物证即可自动收录进侦探手账。
+                          前往「{clue.roomLabel}」勘查发光物证或机关即可收录入卷。
                         </p>
                       )}
                     </div>
@@ -1169,11 +1663,11 @@ export function SnowstormManorGame({
                       <p className="mt-1 text-slate-300">{t.bio}</p>
                       {heard ? (
                         <p className="mt-1.5 rounded bg-sky-950/55 px-2 py-1 text-[11px] text-sky-100">
-                          💬 证言：{t.testimony}
+                          💬 供词：{t.testimony}
                         </p>
                       ) : (
                         <p className="mt-1 text-[11px] text-slate-500">
-                          在「{t.roomLabel}」点击角色对话即可记录其证言。
+                          在「{t.roomLabel}」与该宾客对质即可记录供词。
                         </p>
                       )}
                     </div>
@@ -1190,6 +1684,12 @@ export function SnowstormManorGame({
   // ============================================================================
   if (phase === 'lobby') {
     const savedClueCount = save.discoveredClues.length;
+    const savedAct = computeCurrentAct(save.discoveredClues, save.completedMinigames);
+    const hasInProgressRun =
+      (savedClueCount > 0 || save.completedMinigames.length > 0) &&
+      !save.cleared &&
+      savedClueCount < MANOR_CLUES.length;
+
     return (
       <div className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#070b18] via-[#10182d] to-[#080d19] p-2 text-slate-100">
         <KoiParticleOverlay ref={koiRef} />
@@ -1216,7 +1716,7 @@ export function SnowstormManorGame({
                   </h1>
                   {save.cleared && (
                     <span className="rounded bg-emerald-900/90 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
-                      ✓ 已结案
+                      ✓ 已破案
                     </span>
                   )}
                 </div>
@@ -1225,7 +1725,7 @@ export function SnowstormManorGame({
             </div>
           </div>
 
-          {/* Spoiler-Free Mystery Premise */}
+          {/* Spoiler-Free Mystery Hook */}
           <div className="mt-3 rounded-xl border border-sky-400/30 bg-gradient-to-r from-slate-900/95 via-[#131d36] to-amber-950/45 p-3 text-xs leading-relaxed text-slate-100">
             <p>{MANOR_LOBBY_META.premise}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1240,11 +1740,11 @@ export function SnowstormManorGame({
             </div>
           </div>
 
-          {/* Spoiler-Free 5-Suspect Furry Cast Roster */}
+          {/* Spoiler-Free 5-Suspect Cast Roster */}
           <div className="mt-3">
             <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
               <Users className="h-3.5 w-3.5 text-sky-300" />
-              <span>古堡冬至夜滞留宾客（5 位毛绒角色 · 零剧透介绍）</span>
+              <span>暴雪孤堡滞留宾客（5 位关键人物 · 零剧透档案）</span>
             </div>
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               {MANOR_TESTIMONIES.map((member) => (
@@ -1268,16 +1768,16 @@ export function SnowstormManorGame({
           <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => startInvestigation(savedClueCount >= MANOR_CLUES.length)}
+              onClick={() => startInvestigation(!hasInProgressRun)}
               className="flex items-center justify-center gap-2 rounded-xl border-2 border-amber-400/85 bg-gradient-to-r from-amber-400 to-yellow-300 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
             >
               <Snowflake className="h-4 w-4" />
               <span>
-                {savedClueCount > 0 && savedClueCount < MANOR_CLUES.length
-                  ? `继续勘查山庄 (${savedClueCount}/6)`
+                {hasInProgressRun
+                  ? `继续第 ${savedAct}/5 幕调查`
                   : save.cleared
-                    ? '重温暴风雪山庄剧情'
-                    : '踏入雪松古堡 · 开启调查'}
+                    ? '重温五幕密室剧场'
+                    : '踏入雪松古堡 · 开启第 1 幕'}
               </span>
             </button>
 
@@ -1289,8 +1789,8 @@ export function SnowstormManorGame({
               }}
               className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/45 bg-slate-900/90 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-slate-800"
             >
-              <ScrollText className="h-4 w-4" />
-              <span>🔍 雪庄侦探手账 ({save.discoveredClues.length}/6)</span>
+              <BookOpen className="h-4 w-4" />
+              <span>📖 查阅密室卷宗（第 {savedAct}/5 幕）</span>
             </button>
           </div>
 
@@ -1317,7 +1817,7 @@ export function SnowstormManorGame({
   }
 
   // ============================================================================
-  // RENDER: DAWN FINALE ENDING PHASE
+  // RENDER: ACT 5 FINALE ENDING PHASE
   // ============================================================================
   if (phase === 'ending') {
     return (
@@ -1360,16 +1860,12 @@ export function SnowstormManorGame({
 
           <div className="mt-3 grid grid-cols-3 gap-2">
             <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">核心物证</div>
-              <div className="text-sm font-black text-amber-300">
-                {sessionClues.length} / {MANOR_CLUES.length}
-              </div>
+              <div className="text-[10px] text-slate-400">破案进度</div>
+              <div className="text-sm font-black text-amber-300">5 / 5 幕通关</div>
             </div>
             <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-center">
-              <div className="text-[10px] text-slate-400">宾客证言</div>
-              <div className="text-sm font-black text-sky-300">
-                {sessionTestimonies.length} / {MANOR_TESTIMONIES.length}
-              </div>
+              <div className="text-[10px] text-slate-400">实感机关</div>
+              <div className="text-sm font-black text-sky-300">2 / 2 破解</div>
             </div>
             <div className="rounded-lg border border-amber-500/45 bg-amber-950/45 p-2 text-center">
               <div className="text-[10px] text-amber-200">
@@ -1388,7 +1884,7 @@ export function SnowstormManorGame({
               className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/55 bg-slate-900 px-3 py-2.5 text-xs font-bold text-amber-200 hover:bg-slate-800"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              重温雪松古堡剧情
+              重温五幕密室剧情
             </button>
             <button
               type="button"
@@ -1405,7 +1901,7 @@ export function SnowstormManorGame({
   }
 
   // ============================================================================
-  // RENDER: PLAYING PHASE (Pure Story-Driven Exploration & Floating Bubbles)
+  // RENDER: PLAYING PHASE (5-Act Thriller Theater & Interactive Mini-Games)
   // ============================================================================
   const resolvedSpeakerName =
     currentBeat?.speakerId === 'player' ? playerDisplayName : (currentBeat?.speakerName ?? '');
@@ -1422,13 +1918,20 @@ export function SnowstormManorGame({
   const leftExit = currentRoom.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentRoom.exits.find((e) => e.side === 'right') ?? null;
 
+  // Quick-jump destination CTA when exploring a different room than the active act's target
+  const nextActRoomTarget: ManorRoomId | null =
+    currentActMeta.targetRoom !== roomId &&
+    (currentActMeta.targetRoom !== 'cellar' || cellarUnlocked)
+      ? currentActMeta.targetRoom
+      : null;
+
   return (
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#060913] text-slate-100">
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* SLIM TOP THEATER HUD (Prominent Top-Left 退出山庄 + Room Navigator + Clue Notebook) */}
+      {/* SLIM TOP THEATER HUD (Exit + Dramatic 5-Act Chapter Progress Capsule + Floor Strip) */}
       <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
-        {/* Left: Prominent 退出山庄 + Current Room Badge */}
+        {/* Left: Prominent 退出山庄 + 5-Act Chapter Progress Capsule */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
@@ -1440,19 +1943,26 @@ export function SnowstormManorGame({
             <span>退出山庄</span>
           </button>
 
-          <span className="shrink-0 rounded-md border border-sky-400/45 bg-sky-950/85 px-2 py-0.5 font-black text-sky-100">
-            ❄️ {currentRoom.fullTitle}
-          </span>
+          <button
+            type="button"
+            onClick={() => setShowNotebook(true)}
+            title="查看五幕剧情进度与密室卷宗 (Tab)"
+            className="inline-flex min-w-0 shrink items-center gap-1.5 rounded-full border border-amber-400/70 bg-gradient-to-r from-amber-950/90 via-amber-900/70 to-slate-900/90 px-2.5 py-0.5 font-black text-amber-100 shadow-sm hover:brightness-110"
+          >
+            <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+            <span className="truncate">📖 {currentActMeta.badge}</span>
+          </button>
         </div>
 
         {/* Center: Quick 6-Room Interconnected Floor Map Strip (Desktop/Tablet) */}
-        <div className="hidden items-center gap-1 lg:flex">
+        <div className="hidden items-center gap-1 xl:flex">
           {MANOR_ROOM_ORDER.map((rid) => {
             const r = MANOR_ROOMS[rid];
             const locked = Boolean(r.lockedUntilUpperClues && !cellarUnlocked);
             const active = rid === roomId;
             const roomClue = MANOR_CLUES.find((c) => c.roomId === rid);
             const clueFound = roomClue ? sessionClues.includes(roomClue.id) : false;
+            const isActTarget = currentActMeta.targetRoom === rid && !active && !locked;
             return (
               <button
                 key={rid}
@@ -1464,11 +1974,13 @@ export function SnowstormManorGame({
                     ? 'border-amber-400 bg-amber-500/20 text-amber-100'
                     : locked
                       ? 'border-slate-800 bg-slate-900/50 text-slate-500'
-                      : clueFound
-                        ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200 hover:bg-emerald-900/60'
-                        : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/50'
+                      : isActTarget
+                        ? 'border-amber-400/80 bg-amber-950/70 text-amber-200 animate-pulse'
+                        : clueFound
+                          ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200 hover:bg-emerald-900/60'
+                          : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-400/50'
                 } disabled:opacity-60`}
-                title={locked ? '集齐 5 条线索解锁酒窖密道' : `前往 ${r.fullTitle}`}
+                title={locked ? '完成第 4 幕 23:17 落地钟拼证后解锁' : `前往 ${r.fullTitle}`}
               >
                 {locked ? (
                   <Lock className="h-2.5 w-2.5" />
@@ -1483,19 +1995,33 @@ export function SnowstormManorGame({
           })}
         </div>
 
-        {/* Right: Clue Notebook + Audio Mute + Lobby */}
-        <div className="flex items-center gap-1">
+        {/* Right: Current Room Tag + Compact Case File + Mute + Lobby */}
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="hidden rounded-md border border-sky-400/40 bg-sky-950/80 px-2 py-0.5 font-bold text-sky-100 md:inline">
+            ❄️ {currentRoom.name}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setShowHints((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-bold transition ${
+              showHints
+                ? 'border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 to-amber-950/85 text-amber-200 shadow-sm'
+                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+            }`}
+            title={showHints ? '隐藏场景线索与机关提示框' : '显示场景线索与机关提示框'}
+          >
+            <span>🔍 提示框</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setShowNotebook(true)}
-            className="flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-950/75 px-2 py-1 font-bold text-amber-200 hover:bg-amber-900/80"
-            title="打开雪庄侦探手账 (Tab)"
+            className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-amber-200 hover:border-amber-400/60"
+            title="查阅雪松古堡密室卷宗 (Tab)"
           >
-            <ScrollText className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">侦探手账</span>
-            <span className="rounded bg-amber-500/25 px-1 text-[10px] font-black">
-              {sessionClues.length}/{MANOR_CLUES.length}
-            </span>
+            <ScrollText className="h-3.5 w-3.5 text-amber-300" />
+            <span className="hidden sm:inline">卷宗</span>
           </button>
 
           <button
@@ -1504,13 +2030,18 @@ export function SnowstormManorGame({
             className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:bg-slate-800"
             title={muted ? '开启音乐与音效' : '静音'}
           >
-            {muted ? <VolumeX className="h-3.5 w-3.5 text-rose-300" /> : <Volume2 className="h-3.5 w-3.5" />}
+            {muted ? (
+              <VolumeX className="h-3.5 w-3.5 text-rose-300" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5" />
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => {
               clearTimers();
+              setActiveMinigame(null);
               setPhase('lobby');
             }}
             className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-bold text-slate-300 hover:bg-slate-800"
@@ -1520,31 +2051,32 @@ export function SnowstormManorGame({
         </div>
       </header>
 
-      {/* SLIM AMBIENT / OBJECTIVE STRIP (Zero Stage Overlap) */}
-      <div className="shrink-0 border-b border-slate-800/75 bg-gradient-to-r from-[#0d1424] via-[#131e36] to-[#0d1424] px-3 py-1 text-center text-[11px] font-bold text-amber-100/90 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
+      {/* CRISP GOLDEN NEXT-STEP NARRATIVE CUE STRIP */}
+      <div className="shrink-0 border-b border-amber-500/25 bg-gradient-to-r from-[#111424] via-[#1c1a2e] to-[#111424] px-3 py-1 text-center text-[11px] font-bold [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
         {stageMode === 'cutscene' ? (
-          <span>🎬 剧场演出中 · 点击画面或按 Space 继续</span>
-        ) : allSixCluesFound ? (
-          <span className="text-amber-200">
-            🌅 六条核心物证已全部集齐！点击下方按钮开启「黎明推理揭秘」
+          <span className="text-sky-200">
+            🎬 {currentActMeta.badge} · 剧场演出中（点击画面或按 Space 继续）
           </span>
-        ) : cellarUnlocked && roomId !== 'cellar' ? (
-          <span className="text-emerald-200">
-            🗝️ 五间厅室物证已齐！前往「地下 · 橡木酒窖密道」寻找最终密室吧！
+        ) : caskOpened ? (
+          <span className="text-amber-200">
+            🌅 1896 橡木桶暗室已开！点击下方按钮开启「终局反杀揭秘」
           </span>
         ) : (
-          <span>🧭 {currentRoom.ambientHint}</span>
+          <span className="text-amber-200">
+            ✦ 下一步线索：{currentActMeta.cue}
+          </span>
         )}
       </div>
 
       {/* MOBILE / TABLET COMPACT ROOM SWITCHER STRIP */}
-      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/60 bg-slate-950/90 px-2 py-1 lg:hidden">
+      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/60 bg-slate-950/90 px-2 py-1 xl:hidden">
         {MANOR_ROOM_ORDER.map((rid) => {
           const r = MANOR_ROOMS[rid];
           const locked = Boolean(r.lockedUntilUpperClues && !cellarUnlocked);
           const active = rid === roomId;
           const roomClue = MANOR_CLUES.find((c) => c.roomId === rid);
           const clueFound = roomClue ? sessionClues.includes(roomClue.id) : false;
+          const isActTarget = currentActMeta.targetRoom === rid && !active && !locked;
           return (
             <button
               key={rid}
@@ -1556,12 +2088,14 @@ export function SnowstormManorGame({
                   ? 'border-amber-400 bg-amber-500/20 text-amber-100'
                   : locked
                     ? 'border-slate-800 bg-slate-900/50 text-slate-500'
-                    : clueFound
-                      ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-200'
+                    : isActTarget
+                      ? 'border-amber-400/80 bg-amber-950/70 text-amber-200'
+                      : clueFound
+                        ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-200'
               }`}
             >
-              {locked ? '🔒' : clueFound ? '✓' : '•'} {r.name}
+              {locked ? '🔒' : clueFound ? '✓' : isActTarget ? '★' : '•'} {r.name}
             </button>
           );
         })}
@@ -1611,14 +2145,14 @@ export function SnowstormManorGame({
                       left: '50%',
                       top: '8%',
                       transform: 'translateX(-50%)',
-                      width: 'min(368px, 78cqw)',
+                      width: 'min(380px, 80cqw)',
                     }
                   : {
                       left: `${bubbleLeftPct}%`,
                       bottom: `${bubbleBottomPct}%`,
                       transform: 'translateX(-50%)',
-                      maxWidth: 'min(272px, 48cqw)',
-                      minWidth: 'min(148px, 34cqw)',
+                      maxWidth: 'min(278px, 48cqw)',
+                      minWidth: 'min(150px, 34cqw)',
                     }
               }
             >
@@ -1672,7 +2206,7 @@ export function SnowstormManorGame({
         </div>
       </main>
 
-      {/* SLIM BOTTOM ACTION BAR (Mobile D-Pad + Door Buttons + Contextual Inspect) */}
+      {/* SLIM BOTTOM ACTION BAR (Mobile D-Pad + Door Buttons + Contextual Inspect / Act Jump) */}
       <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1">
         {stageMode === 'cutscene' ? (
           <>
@@ -1703,7 +2237,7 @@ export function SnowstormManorGame({
           </>
         ) : (
           <>
-            {/* Left: Touch Walk D-Pad + Left Door Transition */}
+            {/* Left: Touch Walk D-Pad + Left/Right Door Transitions */}
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -1765,16 +2299,44 @@ export function SnowstormManorGame({
               )}
             </div>
 
-            {/* Right: Contextual Investigate / Cellar Unlock / Dawn Finale CTA */}
+            {/* Right: Contextual Investigate / Scene Mechanism (when hints ON) / Next Act Room Jump / Finale */}
             <div className="flex shrink-0 items-center gap-1.5">
+              {showHints && roomId === 'study' && (
+                <button
+                  type="button"
+                  onClick={triggerBookshelfMechanism}
+                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-2.5 py-1 text-[11px] font-black shadow-md transition hover:brightness-105 ${
+                    bookshelfPulled
+                      ? 'border-sky-400/70 bg-sky-950/90 text-sky-100'
+                      : 'border-sky-300 bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 text-slate-950'
+                  }`}
+                >
+                  <span>🕯️</span>
+                  <span>{bookshelfPulled ? '重观铜狮书架暗道' : '扳动铜狮烛台机关'}</span>
+                </button>
+              )}
+
+              {showHints && roomId === 'cellar' && !caskPulled && (
+                <button
+                  type="button"
+                  onClick={() => triggerCaskMechanism('hotspot')}
+                  className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-md transition hover:brightness-105"
+                >
+                  <span>🛢️</span>
+                  <span>扳动 1896 酒桶铜栓</span>
+                </button>
+              )}
+
               {nearbyHotspot && (
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
                   className={`inline-flex items-center gap-1 rounded-lg border-2 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md ${
-                    nearbyHotspot.kind === 'suspect'
-                      ? 'border-sky-300 bg-sky-300 hover:bg-sky-200'
-                      : 'border-amber-300 bg-amber-400 hover:bg-amber-300'
+                    nearbyHotspot.minigameId
+                      ? 'border-amber-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-300 hover:brightness-105'
+                      : nearbyHotspot.kind === 'suspect'
+                        ? 'border-sky-300 bg-sky-300 hover:bg-sky-200'
+                        : 'border-amber-300 bg-amber-400 hover:bg-amber-300'
                   }`}
                 >
                   <span>{nearbyHotspot.emoji}</span>
@@ -1783,25 +2345,29 @@ export function SnowstormManorGame({
                 </button>
               )}
 
-              {!nearbyHotspot && cellarUnlocked && roomId !== 'cellar' && !allSixCluesFound && (
+              {!nearbyHotspot && nextActRoomTarget && !caskOpened && (
                 <button
                   type="button"
-                  onClick={() => enterRoom('cellar')}
-                  className="inline-flex items-center gap-1 rounded-lg border-2 border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
+                  onClick={() => enterRoom(nextActRoomTarget)}
+                  className={`inline-flex items-center gap-1 rounded-lg border-2 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105 ${
+                    nextActRoomTarget === 'cellar'
+                      ? 'border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300'
+                      : 'border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300'
+                  }`}
                 >
                   <Compass className="h-3.5 w-3.5" />
-                  <span>🗝️ 进入地下橡木酒窖密道 →</span>
+                  <span>前往「{MANOR_ROOMS[nextActRoomTarget].name}」→</span>
                 </button>
               )}
 
-              {allSixCluesFound && (
+              {caskOpened && (
                 <button
                   type="button"
                   onClick={startDawnFinale}
                   className="inline-flex items-center gap-1 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-md hover:brightness-105"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>🌅 黎明推理揭秘</span>
+                  <span>🌅 终局反杀揭秘</span>
                 </button>
               )}
             </div>
@@ -1810,6 +2376,12 @@ export function SnowstormManorGame({
       </footer>
 
       {renderNotebookModal()}
+
+      <MysteryMinigameModal
+        gameId={activeMinigame}
+        onComplete={handleMinigameComplete}
+        onClose={() => setActiveMinigame(null)}
+      />
     </div>
   );
 }

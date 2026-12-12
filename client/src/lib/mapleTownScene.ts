@@ -11,6 +11,11 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { ZoneCollisionMap } from './collision';
 import { hash2d, hexToRgb, px, rect, shadeHex } from './pixelRenderer';
+import {
+  drawCachedFoliageCanopy,
+  drawDistantNotchedTreeCrown,
+  drawGnarledBranch,
+} from './pixelFoliageEngine';
 
 export const MAPLE_W = 640;
 export const MAPLE_H = 360;
@@ -724,7 +729,7 @@ function drawHiResMapleLeaf(
   px(ctx, x - dx, y + 2 * s, '#451a03'); // tiny dark stem
 }
 
-/** Rich multi-toned painterly foliage cluster (5-tone maple canopy puff with crisp dark outline) */
+/** Rich multi-toned painterly pixel-art 5-lobe maple foliage cluster (cached offscreen, ZERO ovals!) */
 function drawMapleFoliageCluster(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -739,34 +744,25 @@ function drawMapleFoliageCluster(
   seed: number,
   outline = '#2a0808'
 ): void {
-  const icx = Math.round(cx);
-  const icy = Math.round(cy);
-  const irx = Math.round(rx);
-  const iry = Math.round(ry);
-
-  // Outer pixel silhouette outline
-  fillPixelEllipse(ctx, icx, icy + 1, irx + 2, iry + 2, outline);
-  // Deep shaded underbelly
-  fillPixelEllipse(ctx, icx, icy + 1, irx, iry, cDeep);
-  // Shadow core
-  fillPixelEllipse(ctx, icx - 1, icy - 1, Math.round(irx * 0.93), Math.round(iry * 0.87), cShadow);
-  // Mid scarlet-vermilion mass shifted up-left toward light
-  fillPixelEllipse(ctx, icx - 2, icy - 3, Math.round(irx * 0.84), Math.round(iry * 0.74), cMid);
-  // Sunlit/lantern-lit upper crown mass
-  fillPixelEllipse(ctx, icx - 4, icy - 6, Math.round(irx * 0.62), Math.round(iry * 0.52), cLight);
-
-  // Scalloped individual pixel maple leaf clumps for painterly Stardew/Koi texture
-  const numClumps = Math.max(7, Math.floor((irx * iry) / 85));
-  for (let i = 0; i < numClumps; i++) {
-    const a = hash2d(i + seed, 11) * Math.PI * 2;
-    const dist = Math.sqrt(hash2d(i + seed, 29)) * 0.8;
-    const lx = Math.round(icx + Math.cos(a) * irx * dist);
-    const ly = Math.round(icy + Math.sin(a) * iry * dist);
-    const upBias = (icy - ly) / Math.max(1, iry) + ((icx - lx) / Math.max(1, irx)) * 0.4;
-    const col = upBias > 0.52 ? cSpec : upBias > 0.12 ? cLight : upBias > -0.35 ? cMid : cDeep;
-    rect(ctx, lx - 2, ly - 1, 5, 3, col);
-    rect(ctx, lx - 1, ly - 2, 3, 5, col);
-  }
+  drawCachedFoliageCanopy(ctx, {
+    cx,
+    cy,
+    rx,
+    ry,
+    style: 'maple',
+    palette: {
+      deep: cDeep,
+      shadow: cShadow,
+      mid: cMid,
+      light: cLight,
+      spec: cSpec,
+      outline,
+    },
+    seed,
+    showBranches: rx >= 24,
+    skyPeepholes: rx >= 26,
+    edgeLeaves: true,
+  });
 }
 
 /** Traditional glowing crimson Chōchin paper lantern in hi-res 1280×720 space */
@@ -1214,12 +1210,10 @@ function drawAutumnHillsAndTreeline(ctx: CanvasRenderingContext2D, t: number, sk
     const shCol = shadeHex(col, -0.28);
 
     if (n > 0.3) {
-      // Sculpted rounded maple/ginkgo deciduous crown
+      // Sculpted jagged pixel maple/ginkgo deciduous crown (zero smooth ovals!)
       const cr = 8 + Math.floor(n * 6);
-      fillPixelEllipse(ctx, tx, topY + cr + 4, cr + 1, cr + 2, shCol);
-      fillPixelEllipse(ctx, tx, topY + cr + 2, cr, cr, col);
-      fillPixelEllipse(ctx, tx - 2, topY + cr - 1, Math.max(3, cr - 3), Math.max(3, cr - 3), hiCol);
-      rect(ctx, tx - 4, topY + cr * 2, 8, Math.max(4, 372 - (topY + cr * 2)), shCol);
+      drawDistantNotchedTreeCrown(ctx, tx, topY, cr, shCol, col, hiCol, tx + Math.floor(n2 * 100));
+      rect(ctx, tx - 4, topY + cr * 2 - 2, 8, Math.max(4, 372 - (topY + cr * 2 - 2)), shCol);
     } else {
       // Tapered autumn cedar / larch spire
       for (let dy = 0; dy < treeH + 16; dy += 2) {
@@ -1287,9 +1281,11 @@ function drawAutumnMapleTreeHiRes(
       rect(ctx, x + curve + dx, py0, 2, 1, bark);
     }
   }
-  // Forked upper boughs reaching into the organic canopy
-  drawPixelLine(ctx, x - Math.round(3 * s), trunkTop + Math.round(10 * s), x - Math.round(22 * s), trunkTop - Math.round(8 * s), '#33180e', Math.max(3, Math.round(5 * s)));
-  drawPixelLine(ctx, x + Math.round(3 * s), trunkTop + Math.round(8 * s), x + Math.round(21 * s), trunkTop - Math.round(7 * s), '#33180e', Math.max(3, Math.round(5 * s)));
+  // Forked gnarled upper boughs reaching organically into the tiered maple canopy
+  const bTh = Math.max(3, Math.round(6 * s));
+  drawGnarledBranch(ctx, x - Math.round(2 * s), trunkTop + Math.round(12 * s), x - Math.round(26 * s), trunkTop - Math.round(12 * s), bTh, 2, '#4a2614', '#1d0d08', seed * 11, -6);
+  drawGnarledBranch(ctx, x + Math.round(2 * s), trunkTop + Math.round(10 * s), x + Math.round(25 * s), trunkTop - Math.round(10 * s), bTh, 2, '#4a2614', '#1d0d08', seed * 13 + 3, -5);
+  drawGnarledBranch(ctx, x, trunkTop + Math.round(6 * s), x - Math.round(4 * s), trunkTop - Math.round(22 * s), Math.max(2, Math.round(4 * s)), 1, '#4a2614', '#1d0d08', seed * 17 + 5, -4);
   // Moss tuft on trunk root
   rect(ctx, x - Math.round(9 * s), y - Math.round(4 * s), Math.round(6 * s), 3, '#4d7c3f');
   rect(ctx, x - Math.round(8 * s), y - Math.round(5 * s), Math.round(4 * s), 2, '#65a34e');
@@ -1313,32 +1309,39 @@ function drawAutumnMapleTreeHiRes(
     };
   }
 
-  // Multi-puff organic maple canopy lobes (zero flat triangles!)
+  // Unified cached offscreen multi-tier 5-lobe maple canopy (ZERO smooth ovals!)
   const lobes = [
-    { ox: -30, oy: -54, rx: 24, ry: 17, s: 1 },
-    { ox: 30, oy: -56, rx: 25, ry: 18, s: 2 },
-    { ox: -16, oy: -70, rx: 24, ry: 18, s: 3 },
-    { ox: 18, oy: -72, rx: 23, ry: 17, s: 4 },
-    { ox: 0, oy: -58, rx: 28, ry: 18, s: 5 },
-    { ox: 0, oy: -82, rx: 24, ry: 16, s: 6 },
+    { ox: Math.round(-30 * s), oy: Math.round(-54 * s), rx: Math.max(9, Math.round(24 * s)), ry: Math.max(7, Math.round(17 * s)), seedOffset: 1 },
+    { ox: Math.round(30 * s), oy: Math.round(-56 * s), rx: Math.max(9, Math.round(25 * s)), ry: Math.max(7, Math.round(18 * s)), seedOffset: 2 },
+    { ox: Math.round(-16 * s), oy: Math.round(-70 * s), rx: Math.max(9, Math.round(24 * s)), ry: Math.max(7, Math.round(18 * s)), seedOffset: 3 },
+    { ox: Math.round(18 * s), oy: Math.round(-72 * s), rx: Math.max(9, Math.round(23 * s)), ry: Math.max(7, Math.round(17 * s)), seedOffset: 4 },
+    { ox: 0, oy: Math.round(-58 * s), rx: Math.max(10, Math.round(28 * s)), ry: Math.max(7, Math.round(18 * s)), seedOffset: 5 },
+    { ox: 0, oy: Math.round(-82 * s), rx: Math.max(9, Math.round(24 * s)), ry: Math.max(7, Math.round(16 * s)), seedOffset: 6 },
   ];
 
-  for (const lb of lobes) {
-    drawMapleFoliageCluster(
-      ctx,
-      x + Math.round(lb.ox * s) + sway,
-      y + Math.round(lb.oy * s),
-      Math.max(8, Math.round(lb.rx * s)),
-      Math.max(6, Math.round(lb.ry * s)),
-      pal.deep,
-      pal.sh,
-      pal.mid,
-      pal.lit,
-      pal.spec,
-      Math.round(seed * 23) + lb.s * 17,
-      pal.out
-    );
-  }
+  drawCachedFoliageCanopy(ctx, {
+    cx: x,
+    cy: y,
+    rx: Math.round(48 * s),
+    ry: Math.round(34 * s),
+    style: 'maple',
+    palette: {
+      deep: pal.deep,
+      shadow: pal.sh,
+      mid: pal.mid,
+      light: pal.lit,
+      spec: pal.spec,
+      outline: pal.out,
+    },
+    seed: Math.round(seed * 23),
+    lobes,
+    showBranches: true,
+    branchOrigin: { ox: 0, oy: Math.round(-46 * s) },
+    barkColor: '#4a2614',
+    skyPeepholes: s >= 0.72,
+    edgeLeaves: true,
+    swayX: sway,
+  });
 
   // Crisp fallen maple leaf drift gathered at roots
   for (let i = 0; i < 6; i++) {

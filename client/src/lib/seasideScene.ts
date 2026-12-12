@@ -2515,174 +2515,445 @@ function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMod
 }
 
 // ============================================================================
-// 5b. Exclusive Animated Seaside Outdoor NPCs (Zero Cross-Scene NPCs!)
-//     1) 冲浪柴犬「阿浪」 (Surf Shiba with sunglasses, floral shorts & surfboard)
-//     2) 赶海小海豹「贝贝」 (Spotted Baby Seal with straw hat & shell bucket)
+// 5b. Exclusive Animated Seaside Outdoor NPCs (Unified 2× Hi-Res Pixel Style!)
+//     1) 冲浪柴犬「阿浪」 (72×96 drawWorldCharacter Golden Shiba + Hi-Res Pixel Surfboard)
+//     2) 赶海小海豹「贝贝」 (Offscreen-Cached 56×56 2× Sculpted White Harbor Seal Pup)
 // ============================================================================
 
-function drawNPC_SurfShiba(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
-  const bob = Math.sin(t * 3.1) * 0.7;
-  const tailWag = Math.sin(t * 8.2) * 1.8;
-  const rx = Math.round(x);
-  const ry = Math.round(y + bob);
+const NPC_CONFIG_SURF_SHIBA: CharacterConfig = {
+  nickname: '阿浪',
+  mode: 'procedural',
+  species: 'fox',
+  hairStyle: 'short',
+  hairColor: '#f59e0b',
+  skinColor: '#fef3c7',
+  outfitStyle: 'hoodie',
+  outfitColor: '#0ea5e9',
+  pantsColor: '#0369a1',
+  accessory: 'goggles',
+};
 
-  // Soft golden-sand shadow
-  ctx.fillStyle = 'rgba(40, 24, 12, 0.28)';
-  ctx.beginPath();
-  ctx.ellipse(x + 2, y + 1, 14, 3.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+function applyHiResSeasideOutline(src: HTMLCanvasElement, outlineHex = '#21130d'): HTMLCanvasElement {
+  const w = src.width;
+  const h = src.height;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const oCtx = out.getContext('2d')!;
+  const sCtx = src.getContext('2d')!;
+  const sData = sCtx.getImageData(0, 0, w, h).data;
+  const clean = outlineHex.replace('#', '');
+  const n = parseInt(clean, 16);
+  const or = (n >> 16) & 255;
+  const og = (n >> 8) & 255;
+  const ob = n & 255;
 
-  // Upright turquoise-and-coral striped surfboard planted beside 阿浪!
-  const sbx = rx + 11;
-  const sby = Math.round(y);
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.ellipse(sbx, sby - 15, 5.2, 16.5, 0.14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#2dd4bf';
-  ctx.beginPath();
-  ctx.ellipse(sbx, sby - 15, 4.2, 15.2, 0.14, 0, Math.PI * 2);
-  ctx.fill();
-  fillR(ctx, sbx - 2.5, sby - 21, 5.5, 3, '#fb7185'); // coral racing stripe
-  fillR(ctx, sbx - 2.8, sby - 16, 6, 2.5, '#fef08a'); // sunny gold stripe
-  fillR(ctx, sbx - 2.5, sby - 11, 5.5, 3, '#fb7185');
-  fillR(ctx, sbx - 1, sby - 26, 1.5, 8, '#ecfeff'); // glossy wax sheen
+  const dImg = oCtx.createImageData(w, h);
+  const dData = dImg.data;
+  const isOpaque = (px: number, py: number) => {
+    if (px < 0 || py < 0 || px >= w || py >= h) return false;
+    return sData[(py * w + px) * 4 + 3] > 128;
+  };
 
-  // Curled fluffy cinnamon Shiba tail wagging briskly
-  fillR(ctx, rx - 10 + tailWag * 0.4, ry - 12, 5, 5, '#b45309');
-  fillR(ctx, rx - 9 + tailWag * 0.4, ry - 11, 3.5, 3.5, '#f59e0b');
-  fillR(ctx, rx - 8 + tailWag * 0.4, ry - 10, 1.5, 1.5, '#fef3c7');
-
-  // Bare sandy paws & flip-flops
-  fillR(ctx, rx - 4, ry - 4, 2.5, 4, '#f59e0b');
-  fillR(ctx, rx + 1.5, ry - 4, 2.5, 4, '#f59e0b');
-  fillR(ctx, rx - 4.5, ry - 1.5, 3.5, 1.5, '#0ea5e9');
-  fillR(ctx, rx + 1, ry - 1.5, 3.5, 1.5, '#0ea5e9');
-
-  // Vibrant coral-and-turquoise hibiscus floral surf shorts!
-  drawBevelPanel(ctx, rx - 6.5, ry - 11, 13, 7.5, '#fb7185', '#fda4af', '#be123c', '#291508');
-  fillR(ctx, rx - 4.5, ry - 9.5, 2.5, 2.5, '#fef08a'); // hibiscus flower
-  fillR(ctx, rx + 1.5, ry - 8.5, 2.5, 2.5, '#2dd4bf'); // tropical leaf
-  fillR(ctx, rx - 1, ry - 6.5, 2, 2, '#ffffff');
-  fillR(ctx, rx - 0.5, ry - 6.5, 1, 3, '#291508');
-
-  // Relaxed Shiba torso (open breezy sea-teal camp shirt over cream fur chest)
-  drawBevelPanel(ctx, rx - 6.5, ry - 19, 13, 9, '#0284c7', '#38bdf8', '#075985', '#1e293b');
-  fillR(ctx, rx - 2.5, ry - 18, 5, 7, '#fef3c7'); // fluffy cream chest
-  // Arm leaning coolly onto the surfboard!
-  fillR(ctx, rx + 5.5, ry - 17, 5, 2.5, '#f59e0b');
-  fillR(ctx, rx - 8, ry - 16, 2.5, 5, '#d97706');
-
-  // Cool Shiba Inu head with perky ears & reflective pixel sunglasses!
-  drawBevelPanel(ctx, rx - 7.5, ry - 31, 15, 12.5, '#d97706', '#fbbf24', '#92400e', '#291508');
-  fillR(ctx, rx - 6.5, ry - 23.5, 13, 4.5, '#fef3c7'); // cream Shiba cheeks
-  fillR(ctx, rx - 3, ry - 25, 6, 3.5, '#fffbeb');
-  // Perky triangular Shiba ears
-  fillR(ctx, rx - 7.5, ry - 35.5, 4.5, 5, '#92400e');
-  fillR(ctx, rx - 6.5, ry - 34.5, 2.5, 4, '#f59e0b');
-  fillR(ctx, rx + 3, ry - 35.5, 4.5, 5, '#92400e');
-  fillR(ctx, rx + 4, ry - 34.5, 2.5, 4, '#f59e0b');
-  // Cool dark-teal reflective aviator sunglasses with animated specular glint!
-  fillR(ctx, rx - 6.5, ry - 28.5, 13, 1.5, '#0f172a');
-  fillR(ctx, rx - 6, ry - 28, 5, 3.5, '#0f172a');
-  fillR(ctx, rx + 1, ry - 28, 5, 3.5, '#0f172a');
-  fillR(ctx, rx - 5.2, ry - 27.3, 3.5, 2.2, '#0284c7');
-  fillR(ctx, rx + 1.8, ry - 27.3, 3.5, 2.2, '#0284c7');
-  const glintOn = Math.sin(t * 2.8) > 0.35;
-  if (glintOn) {
-    fillR(ctx, rx - 5, ry - 27.3, 1.5, 1.2, '#e0f2fe');
-    fillR(ctx, rx + 2, ry - 27.3, 1.5, 1.2, '#e0f2fe');
+  for (let py = 0; py < h; py++) {
+    for (let px = 0; px < w; px++) {
+      const i = (py * w + px) * 4;
+      if (isOpaque(px, py)) {
+        dData[i] = sData[i];
+        dData[i + 1] = sData[i + 1];
+        dData[i + 2] = sData[i + 2];
+        dData[i + 3] = sData[i + 3];
+      } else if (
+        isOpaque(px - 1, py) ||
+        isOpaque(px + 1, py) ||
+        isOpaque(px, py - 1) ||
+        isOpaque(px, py + 1)
+      ) {
+        dData[i] = or;
+        dData[i + 1] = og;
+        dData[i + 2] = ob;
+        dData[i + 3] = 255;
+      }
+    }
   }
-  // Confident Shiba grin & black button nose
-  fillR(ctx, rx - 1, ry - 23.8, 2, 1.3, '#1c1917');
-  fillR(ctx, rx - 2, ry - 22, 4, 1, '#78350f');
+  oCtx.putImageData(dImg, 0, 0);
+  return out;
+}
+
+let cachedSurfboardSprite: HTMLCanvasElement | null = null;
+
+/** Offscreen-cached 28×76 (2× native) hi-res striped pixel surfboard with 1px #21130d outline */
+function getHiResSurfboardCanvas(): HTMLCanvasElement {
+  if (cachedSurfboardSprite) return cachedSurfboardSprite;
+  const w = 28;
+  const h = 76;
+  const raw = document.createElement('canvas');
+  raw.width = w;
+  raw.height = h;
+  const c = raw.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+
+  const pxRect = (x: number, y: number, rw: number, rh: number, col: string) => {
+    if (rw <= 0 || rh <= 0) return;
+    c.fillStyle = col;
+    c.fillRect(Math.round(x), Math.round(y), Math.round(rw), Math.round(rh));
+  };
+
+  // Slight natural coastal lean (+0.11px per row from top to bottom)
+  for (let sy = 5; sy <= 71; sy++) {
+    const u = (sy - 5) / 66; // 0 = pointed nose, 1 = tail
+    // Classic teardrop surfboard half-width profile
+    let halfW: number;
+    if (u < 0.24) {
+      halfW = Math.max(1, Math.round(Math.pow(u / 0.24, 0.62) * 8.5));
+    } else if (u < 0.72) {
+      const m = (u - 0.24) / 0.48;
+      halfW = Math.round(8.5 + Math.sin(m * Math.PI) * 1.6);
+    } else {
+      const b = (u - 0.72) / 0.28;
+      halfW = Math.max(4, Math.round(8.5 - b * 3.8));
+    }
+    const cx = Math.round(16 - u * 4.5);
+    const x0 = cx - halfW;
+    const span = halfW * 2 + 1;
+
+    // 5-tone turquoise base body shading (left lit rail -> deep right shaded rail)
+    pxRect(x0, sy, span, 1, '#14b8a6');
+    if (span >= 5) {
+      pxRect(x0, sy, 2, 1, '#99f6e4'); // crisp sunlit left rail hi2
+      pxRect(x0 + 2, sy, Math.max(1, Math.floor(span * 0.26)), 1, '#5eead4'); // hi
+      pxRect(x0 + span - 3, sy, 2, 1, '#0f766e'); // sh
+      pxRect(x0 + span - 1, sy, 1, 1, '#115e59'); // sh2
+    }
+
+    // Bold coral & sunny-gold horizontal racing stripes
+    const isCoralBand = (sy >= 24 && sy <= 30) || (sy >= 44 && sy <= 50);
+    const isGoldBand = sy >= 33 && sy <= 41;
+    if (isCoralBand) {
+      pxRect(x0, sy, span, 1, '#fb7185');
+      if (span >= 5) {
+        pxRect(x0, sy, 2, 1, '#fecdd3');
+        pxRect(x0 + 2, sy, 2, 1, '#fda4af');
+        pxRect(x0 + span - 3, sy, 2, 1, '#e11d48');
+        pxRect(x0 + span - 1, sy, 1, 1, '#9f1239');
+      }
+    } else if (isGoldBand) {
+      pxRect(x0, sy, span, 1, '#facc15');
+      if (span >= 5) {
+        pxRect(x0, sy, 2, 1, '#fef9c3');
+        pxRect(x0 + 2, sy, 2, 1, '#fde047');
+        pxRect(x0 + span - 3, sy, 2, 1, '#ca8a04');
+        pxRect(x0 + span - 1, sy, 1, 1, '#a16207');
+      }
+    }
+
+    // Center cedar wood stringer running nose-to-tail
+    if (sy >= 8 && sy <= 69) {
+      pxRect(cx, sy, 1, 1, sy % 3 === 0 ? '#fef3c7' : '#d97706');
+    }
+
+    // Glossy surf-wax highlight streak near upper-left nose
+    if (sy >= 12 && sy <= 22 && halfW >= 4) {
+      pxRect(x0 + 2, sy, 2, 1, '#ecfeff');
+    }
+  }
+
+  // Tiny tropical hibiscus emblem in center gold band
+  pxRect(12, 35, 3, 4, '#fb7185');
+  pxRect(11, 36, 5, 2, '#fb7185');
+  pxRect(13, 36, 1, 2, '#fffbeb');
+
+  // Subtle side surf fin peeking near bottom-right tail
+  pxRect(16, 61, 3, 5, '#0f766e');
+  pxRect(17, 62, 2, 3, '#2dd4bf');
+
+  cachedSurfboardSprite = applyHiResSeasideOutline(raw, '#21130d');
+  return cachedSurfboardSprite;
+}
+
+function drawNPC_SurfShiba(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const timeMs = t * 1000;
+
+  // Soft sand contact shadow under surfboard planted beside 阿浪
+  ctx.fillStyle = 'rgba(40, 24, 12, 0.28)';
+  ctx.fillRect(rx + 8, ry - 1, 12, 3);
+  ctx.fillRect(rx + 10, ry - 2, 8, 5);
+
+  // Unified 72×96 hi-res protagonist-style Golden Shiba surfer
+  drawWorldCharacter(ctx, x, y, NPC_CONFIG_SURF_SHIBA, 'right', false, timeMs, false);
+
+  // Crisp hi-res striped pixel surfboard held/planted beside 阿浪 (28×76 -> 14×38 world units)
+  const board = getHiResSurfboardCanvas();
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(board, rx + 7, ry - 36, 14, 38);
+  ctx.restore();
+
+  // Animated sunny specular glint on surfboard nose
+  if (Math.sin(t * 2.8) > 0.35) {
+    fillR(ctx, rx + 13, ry - 29, 1.5, 1.5, '#ffffff');
+    fillR(ctx, rx + 14.5, ry - 30.5, 1, 1, '#fef9c3');
+  }
+}
+
+const babySealSpriteCache = new Map<string, HTMLCanvasElement>();
+
+/**
+ * Offscreen-cached 56×56 (2× native 1280×720 pixel density) sculpted white harbor seal pup
+ * with 5-tone shading, glossy anime-pixel eyes with white catchlights, rosy cheeks,
+ * woven straw sunhat + coral starfish ornament, and 1px `#21130d` outer outline matching
+ * `hiResCharacterSprites.ts`.
+ */
+function getHiResBabySealCanvas(clapUp: boolean, blink: boolean): HTMLCanvasElement {
+  const key = `${clapUp ? 'u' : 'd'}_${blink ? 'b' : 'o'}`;
+  const existing = babySealSpriteCache.get(key);
+  if (existing) return existing;
+
+  const size = 56;
+  const raw = document.createElement('canvas');
+  raw.width = size;
+  raw.height = size;
+  const c = raw.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+
+  const pxRect = (x: number, y: number, w: number, h: number, col: string) => {
+    if (w <= 0 || h <= 0) return;
+    c.fillStyle = col;
+    c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  };
+
+  // 5-tone white harbor seal fur palette (cool slate-blue shadows, pure snow highlights)
+  const FUR_HI2 = '#ffffff';
+  const FUR_HI = '#f8fafc';
+  const FUR_BASE = '#e2e8f0';
+  const FUR_SH = '#cbd5e1';
+  const FUR_SH2 = '#94a3b8';
+
+  const cx = 29;
+
+  // 1. Plush dual-lobed curled tail flipper on the left (5-tone shaded)
+  for (let dy = -6; dy <= 5; dy++) {
+    const sy = 43 + dy;
+    const t = 1 - (dy * dy) / 36;
+    const span = Math.max(2, Math.round(5.5 * Math.sqrt(Math.max(0, t))));
+    const tx = 13 + Math.round(dy * 0.25);
+    pxRect(tx - span, sy, span * 2, 1, dy < -2 ? FUR_HI : dy < 2 ? FUR_BASE : FUR_SH);
+    if (dy >= 3) pxRect(tx - span + 1, sy, span * 2 - 2, 1, FUR_SH2);
+  }
+  // Upper tail fluke notch & highlight
+  pxRect(6, 36, 6, 4, FUR_BASE);
+  pxRect(7, 36, 4, 2, FUR_HI);
+  pxRect(5, 38, 3, 3, FUR_SH);
+  pxRect(10, 40, 4, 1, FUR_SH2); // flipper crease
+
+  // 2. Sculpted plump pear-shaped harbor seal body (y = 26..50)
+  for (let sy = 26; sy <= 50; sy++) {
+    const u = (sy - 26) / 24;
+    // Narrower shoulders blending into chubby rounded belly
+    const halfW = Math.round(10 + Math.sin(Math.pow(u, 0.78) * Math.PI) * 7.5 + (u > 0.7 ? (1 - u) * 3 : 0));
+    const x0 = cx - halfW;
+    const span = halfW * 2;
+    pxRect(x0, sy, span, 1, FUR_BASE);
+    // Top-left sunlit snow highlight crescent
+    if (u < 0.72) {
+      const hiSpan = Math.max(2, Math.round(span * (0.48 - u * 0.28)));
+      pxRect(x0 + 1, sy, hiSpan, 1, FUR_HI);
+      if (u < 0.42) {
+        pxRect(x0 + 2, sy, Math.max(1, Math.round(hiSpan * 0.55)), 1, FUR_HI2);
+      }
+    }
+    // Bottom-right cool shadow rim
+    const shSpan = Math.max(2, Math.round(span * (0.2 + u * 0.25)));
+    pxRect(x0 + span - shSpan, sy, shSpan, 1, FUR_SH);
+    if (u > 0.74) {
+      pxRect(x0 + 2, sy, span - 4, 1, u > 0.88 ? FUR_SH2 : FUR_SH);
+    } else {
+      pxRect(x0 + span - 2, sy, 2, 1, FUR_SH2);
+    }
+  }
+
+  // Luminous snow-white belly patch
+  for (let dy = -6; dy <= 6; dy++) {
+    const t = 1 - (dy * dy) / 38;
+    const bw = Math.round(9 * Math.sqrt(Math.max(0, t)));
+    if (bw > 0) {
+      pxRect(cx - bw + 1, 40 + dy, bw * 2, 1, dy < 2 ? FUR_HI2 : FUR_HI);
+    }
+  }
+
+  // Cute harbor seal silver-slate pebble spots on flanks & back
+  const spots: ReadonlyArray<[number, number, number, number]> = [
+    [16, 33, 4, 3],
+    [19, 38, 3, 2],
+    [15, 42, 4, 3],
+    [39, 34, 4, 3],
+    [41, 40, 3, 3],
+    [37, 44, 3, 2],
+  ];
+  for (const [sx, sy, sw, sh] of spots) {
+    pxRect(sx, sy, sw, sh, '#94a3b8');
+    pxRect(sx + 1, sy + 1, Math.max(1, sw - 2), Math.max(1, sh - 2), '#64748b');
+    pxRect(sx, sy, 1, 1, '#cbd5e1');
+  }
+
+  // 3. Sculpted chubby baby seal head (y = 13..31) with 5-tone shading
+  for (let sy = 13; sy <= 31; sy++) {
+    const u = (sy - 13) / 18;
+    // Soft pear-oval cheeks widest near lower cheeks (u ~ 0.62)
+    const cheekBoost = Math.exp(-Math.pow((u - 0.64) / 0.28, 2)) * 2.4;
+    const baseArc = Math.sin(Math.pow(u, 0.85) * Math.PI);
+    const halfW = Math.max(4, Math.round(baseArc * 12.2 + cheekBoost));
+    const x0 = cx - halfW;
+    const span = halfW * 2;
+    pxRect(x0, sy, span, 1, FUR_HI);
+    // Warm pure-white brow/crown highlight on top-left
+    if (u < 0.65) {
+      pxRect(x0 + 2, sy, Math.max(2, Math.round(span * 0.45)), 1, FUR_HI2);
+    }
+    // Right cheek & chin gentle 5-tone cool shadow
+    pxRect(x0 + span - 4, sy, 4, 1, FUR_BASE);
+    pxRect(x0 + span - 2, sy, 2, 1, FUR_SH);
+    if (u > 0.82) {
+      pxRect(x0 + 2, sy, span - 4, 1, u > 0.91 ? FUR_SH : FUR_BASE);
+    }
+  }
+  // Tiny subtle head freckle spots near left temple
+  pxRect(18, 17, 2, 2, '#cbd5e1');
+  pxRect(39, 18, 2, 2, '#cbd5e1');
+
+  // 4. Glossy anime-pixel eyes with crisp white catchlights (matching hiResCharacterSprites.ts!)
+  if (blink) {
+    // Happy smiling closed eyes (^ ^)
+    pxRect(20, 21, 5, 1, '#1e293b');
+    pxRect(21, 20, 3, 1, '#1e293b');
+    pxRect(33, 21, 5, 1, '#1e293b');
+    pxRect(34, 20, 3, 1, '#1e293b');
+  } else {
+    for (const ex of [20, 34]) {
+      // Deep glossy iris (4×5px)
+      pxRect(ex, 19, 4, 5, '#0f172a');
+      pxRect(ex + 1, 20, 2, 3, '#1e293b');
+      // Ocean-aqua reflective lower iris crescent
+      pxRect(ex + 1, 23, 2, 1, '#38bdf8');
+      // Crisp 2×2 pure white top-left catchlight + 1×1 bottom-right sparkle
+      pxRect(ex, 19, 2, 2, '#ffffff');
+      pxRect(ex + 3, 22, 1, 1, '#e0f2fe');
+    }
+  }
+
+  // 5. Rosy cheeks, dainty dark button nose, cute `ω` seal smile & pixel whiskers
+  // Rosy cheeks
+  pxRect(17, 24, 4, 2, '#fda4af');
+  pxRect(18, 24, 2, 1, '#fecdd3');
+  pxRect(37, 24, 4, 2, '#fda4af');
+  pxRect(38, 24, 2, 1, '#fecdd3');
+  // Plush white muzzle pads
+  pxRect(25, 25, 4, 3, FUR_HI2);
+  pxRect(29, 25, 4, 3, FUR_HI2);
+  // Glossy dark button nose with 1px shine
+  pxRect(27, 23, 4, 2, '#1e293b');
+  pxRect(28, 25, 2, 1, '#0f172a');
+  pxRect(28, 23, 1, 1, '#f8fafc');
+  // Cute `ω` seal mouth
+  pxRect(26, 27, 2, 1, '#475569');
+  pxRect(28, 26, 2, 1, '#475569');
+  pxRect(30, 27, 2, 1, '#475569');
+  // Delicate pixel whiskers on both cheeks
+  pxRect(13, 23, 3, 1, '#94a3b8');
+  pxRect(14, 25, 3, 1, '#94a3b8');
+  pxRect(42, 23, 3, 1, '#94a3b8');
+  pxRect(41, 25, 3, 1, '#94a3b8');
+
+  // 6. Clapping sculpted front flippers (animated up/down frame!)
+  const fY = clapUp ? 31 : 34;
+  // Left front flipper
+  pxRect(17, fY, 7, 5, FUR_BASE);
+  pxRect(18, fY, 5, 2, FUR_HI);
+  pxRect(17, fY + 3, 6, 2, FUR_SH);
+  pxRect(18, fY + 4, 4, 1, FUR_SH2);
+  // Right front flipper
+  pxRect(34, fY, 7, 5, FUR_BASE);
+  pxRect(35, fY, 5, 2, FUR_HI);
+  pxRect(35, fY + 3, 6, 2, FUR_SH);
+  pxRect(36, fY + 4, 4, 1, FUR_SH2);
+
+  // 7. Tiny woven straw sunhat with coral ribbon & pixel starfish perched atop head (y = 4..15)
+  const STRAW_HI2 = '#fef9c3';
+  const STRAW_HI = '#fde047';
+  const STRAW_BASE = '#eab308';
+  const STRAW_SH = '#ca8a04';
+  const STRAW_SH2 = '#a16207';
+
+  // Hat crown (rounded trapezoidal straw dome)
+  pxRect(22, 5, 14, 2, STRAW_HI);
+  pxRect(23, 4, 12, 1, STRAW_HI2);
+  pxRect(20, 7, 18, 4, STRAW_BASE);
+  pxRect(21, 7, 8, 3, STRAW_HI);
+  pxRect(34, 7, 4, 4, STRAW_SH);
+  // Subtle braided straw pixel weave texture
+  for (let wx = 22; wx <= 34; wx += 3) {
+    pxRect(wx, 8, 1, 1, STRAW_SH2);
+    pxRect(wx + 1, 6, 1, 1, STRAW_HI2);
+  }
+  // Vibrant coral-rose hat ribbon band
+  pxRect(20, 10, 18, 2, '#fb7185');
+  pxRect(21, 10, 8, 1, '#fda4af');
+  pxRect(34, 10, 4, 2, '#e11d48');
+  // Wide sunlit straw brim
+  pxRect(14, 12, 30, 3, STRAW_BASE);
+  pxRect(15, 12, 16, 1, STRAW_HI2);
+  pxRect(15, 13, 18, 1, STRAW_HI);
+  pxRect(33, 13, 10, 2, STRAW_SH);
+  pxRect(16, 14, 26, 1, STRAW_SH2);
+
+  // Cute tiny coral-orange 5-point pixel starfish pinned on the right hat brim!
+  pxRect(36, 7, 2, 2, '#fb923c'); // top arm
+  pxRect(34, 9, 6, 2, '#f97316'); // left-right arms
+  pxRect(36, 9, 2, 2, '#fed7aa'); // bright starfish center
+  pxRect(35, 11, 2, 2, '#ea580c'); // bottom-left leg
+  pxRect(38, 11, 2, 2, '#ea580c'); // bottom-right leg
+  pxRect(36, 9, 1, 1, '#fff7ed'); // specular dot
+
+  const outlined = applyHiResSeasideOutline(raw, '#21130d');
+  babySealSpriteCache.set(key, outlined);
+  return outlined;
 }
 
 function drawNPC_BabySeal(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
-  const clap = Math.sin(t * 5.6);
-  const bob = Math.abs(Math.sin(t * 2.8)) * -1.1;
+  const clapUp = Math.sin(t * 5.6) > 0;
+  const blink = Math.floor(t * 3.2) % 15 === 0;
+  const bob = Math.round(Math.abs(Math.sin(t * 2.8)) * -1);
   const rx = Math.round(x);
-  const ry = Math.round(y + bob);
+  const ry = Math.round(y);
 
-  // Soft sand shadow
-  ctx.fillStyle = 'rgba(40, 24, 12, 0.26)';
-  ctx.beginPath();
-  ctx.ellipse(x, y + 1, 12, 3.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Crisp pixel ground shadow matching drawWorldCharacter style
+  ctx.fillStyle = 'rgba(20, 12, 8, 0.30)';
+  ctx.fillRect(rx - 12, ry - 1, 24, 4);
+  ctx.fillRect(rx - 10, ry - 2, 20, 6);
 
-  // Cute yellow plastic shell bucket brimming with pink shells right beside 贝贝!
-  drawBevelPanel(ctx, rx + 9, Math.round(y) - 8, 8, 8.5, '#facc15', '#fef08a', '#ca8a04', '#422006');
-  fillR(ctx, rx + 10.5, Math.round(y) - 9.5, 2.5, 2, '#f472b6'); // pink conch peeking out
-  fillR(ctx, rx + 13.5, Math.round(y) - 9, 2.5, 2, '#38bdf8'); // sea glass
+  // Cute yellow beach shell bucket brimming with pink conch & sea glass right beside 贝贝
+  drawBevelPanel(ctx, rx + 11, ry - 8, 8, 8.5, '#facc15', '#fef08a', '#ca8a04', '#21130d');
+  fillR(ctx, rx + 12.5, ry - 9.5, 2.5, 2, '#f472b6'); // pink conch peeking out
+  fillR(ctx, rx + 15.5, ry - 9, 2.5, 2, '#38bdf8'); // sea glass
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 0.9;
   ctx.beginPath();
-  ctx.arc(rx + 13, Math.round(y) - 8, 3.5, Math.PI, 0);
+  ctx.arc(rx + 15, ry - 8, 3.5, Math.PI, 0);
   ctx.stroke();
 
-  // Plush curled tail flipper on left
-  fillR(ctx, rx - 11, ry - 5, 5, 4, '#cbd5e1');
-  fillR(ctx, rx - 12, ry - 6.5, 3, 2.5, '#94a3b8');
+  // Offscreen-cached 56×56 2× native hi-res sculpted harbor seal pup (28×28 world units)
+  const sprite = getHiResBabySealCanvas(clapUp, blink);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sprite, rx - 14, ry - 26 + bob, 28, 28);
+  ctx.restore();
 
-  // Plump cream-and-silver spotted baby seal body!
-  ctx.fillStyle = '#334155';
-  ctx.beginPath();
-  ctx.ellipse(rx, ry - 8, 9.5, 8.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#f1f5f9';
-  ctx.beginPath();
-  ctx.ellipse(rx, ry - 8, 8.3, 7.3, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Soft white belly & cute silver-grey seal spots!
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.ellipse(rx + 0.5, ry - 6.5, 5.5, 4.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  fillR(ctx, rx - 6, ry - 10, 2, 2, '#94a3b8');
-  fillR(ctx, rx - 4, ry - 12.5, 1.8, 1.5, '#94a3b8');
-  fillR(ctx, rx + 5, ry - 10, 2, 1.8, '#94a3b8');
-  fillR(ctx, rx - 5.5, ry - 5.5, 2, 1.5, '#cbd5e1');
-
-  // Happily clapping little flippers!
-  const flipOff = clap > 0 ? -1.4 : 0.8;
-  fillR(ctx, rx - 6.5 + flipOff * -0.5, ry - 9.5 + flipOff, 3.5, 2.5, '#cbd5e1');
-  fillR(ctx, rx + 3.5 + flipOff * 0.5, ry - 9.5 + flipOff, 3.5, 2.5, '#cbd5e1');
-
-  // Round adorable baby seal head
-  ctx.fillStyle = '#334155';
-  ctx.beginPath();
-  ctx.ellipse(rx, ry - 17, 7.8, 6.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#f8fafc';
-  ctx.beginPath();
-  ctx.ellipse(rx, ry - 17, 6.8, 5.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Glossy big round eyes, rosy cheeks, whiskers & tiny dark nose
-  const blink = Math.floor(t * 3.2) % 15 === 0;
-  if (blink) {
-    fillR(ctx, rx - 4, ry - 17.5, 2.5, 1, '#1e293b');
-    fillR(ctx, rx + 1.5, ry - 17.5, 2.5, 1, '#1e293b');
-  } else {
-    fillR(ctx, rx - 4, ry - 18.5, 2.5, 2.5, '#0f172a');
-    fillR(ctx, rx - 3.6, ry - 18.5, 1, 1, '#ffffff');
-    fillR(ctx, rx + 1.5, ry - 18.5, 2.5, 2.5, '#0f172a');
-    fillR(ctx, rx + 1.9, ry - 18.5, 1, 1, '#ffffff');
-  }
-  fillR(ctx, rx - 1, ry - 15.8, 2, 1.3, '#1e293b');
-  fillR(ctx, rx - 5.5, ry - 15.5, 1.8, 1.2, '#fda4af');
-  fillR(ctx, rx + 3.8, ry - 15.5, 1.8, 1.2, '#fda4af');
-  fillR(ctx, rx - 6.8, ry - 15.8, 2, 0.7, '#94a3b8');
-  fillR(ctx, rx + 4.8, ry - 15.8, 2, 0.7, '#94a3b8');
-
-  // Cute woven straw sun-hat with coral ribbon perched atop 贝贝's head!
-  fillR(ctx, rx - 9, ry - 22.5, 18, 2.5, '#eab308');
-  fillR(ctx, rx - 8.5, ry - 22.5, 17, 1, '#fef08a');
-  drawBevelPanel(ctx, rx - 5.5, ry - 26.5, 11, 4.5, '#eab308', '#fef08a', '#a16207', '#713f12');
-  fillR(ctx, rx - 5, ry - 23.5, 10, 1.5, '#fb7185'); // coral hat ribbon!
-  // Tiny happy heart/shell sparkle occasionally popping above 贝贝
+  // Tiny happy heart/shell sparkle occasionally popping above 贝贝's hat
   if (Math.sin(t * 2.2) > 0.72) {
-    fillR(ctx, rx + 7, ry - 26, 2, 2, '#f9a8d4');
-    fillR(ctx, rx + 8.5, ry - 27.5, 1.5, 1.5, '#fef08a');
+    fillR(ctx, rx + 8, ry - 27 + bob, 2, 2, '#f9a8d4');
+    fillR(ctx, rx + 9.5, ry - 28.5 + bob, 1.5, 1.5, '#fef08a');
   }
 }
 
