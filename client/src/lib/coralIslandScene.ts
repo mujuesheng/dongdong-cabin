@@ -17,6 +17,7 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+import { drawGraniteBoulder } from './newOutdoorScenes';
 
 export const CORAL_W = 640;
 export const CORAL_H = 360;
@@ -1327,54 +1328,172 @@ function shorelineYHiRes(x: number, tideShift: number): number {
   );
 }
 
+const beachDuneCache = new Map<SkyMode, HTMLCanvasElement>();
+
+function getStaticBeachDunesLayer(skyMode: SkyMode): HTMLCanvasElement {
+  const existing = beachDuneCache.get(skyMode);
+  if (existing) return existing;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = HIRES_W;
+  canvas.height = HIRES_H;
+  const c = canvas.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+
+  const sandMain = skyMode === 'day' ? '#fce09b' : skyMode === 'sunset' ? '#ebb486' : '#4a5c73';
+  const sandBright = skyMode === 'day' ? '#fef3c7' : skyMode === 'sunset' ? '#f7cfa6' : '#5c6f87';
+  const sandDuneSh = skyMode === 'day' ? '#e0b06e' : skyMode === 'sunset' ? '#be7b54' : '#364559';
+  const sandDuneDeep = shadeHex(sandDuneSh, -0.14);
+  const grainDark = shadeHex(sandMain, -0.14);
+  const grainHi = shadeHex(sandBright, 0.24);
+
+  // 1. Organic stepped wavy sand contour fields with 4×4 Bayer-dithered transitions (ZERO straight horizontal cuts!)
+  const step = 2;
+  for (let x = 0; x < HIRES_W; x += step) {
+    const dryY = Math.round(shorelineYHiRes(x, 0) + 18);
+    const u = x / HIRES_W;
+
+    // Gentle rolling sunlit beach berm (upper crest & lower wave trough)
+    const bermTop =
+      522 +
+      Math.sin(u * Math.PI * 3.1 + 0.35) * 10 +
+      Math.sin(u * Math.PI * 7.2 + 1.4) * 4;
+    const bermBot =
+      614 +
+      Math.sin(u * Math.PI * 2.6 + 1.8) * 14 +
+      Math.cos(u * Math.PI * 6.4 + 0.5) * 5;
+    // Rolling foreground dune shadow contour
+    const duneShTop =
+      656 +
+      Math.sin(u * Math.PI * 3.4 - 0.6) * 13 +
+      Math.cos(u * Math.PI * 8.1 + 0.9) * 5;
+    const duneDeepTop = duneShTop + 28 + Math.sin(u * Math.PI * 4.2 + 2.1) * 7;
+
+    const startY = Math.max(480, Math.floor(dryY / step) * step);
+    const bx = (x / step) & 3;
+
+    for (let y = startY; y < HIRES_H; y += step) {
+      const by = (y / step) & 3;
+      const thresh = BAYER4[by]![bx]! / 16;
+
+      let col = sandMain;
+
+      // Upper sunlit sand berm with 14px Bayer-dithered top & 16px Bayer-dithered bottom edges
+      if (y >= bermTop - 12 && y <= bermBot + 14) {
+        const tTop = Math.max(0, Math.min(1, (y - (bermTop - 12)) / 14));
+        const tBot = Math.max(0, Math.min(1, (bermBot + 14 - y) / 16));
+        const brightMix = Math.min(tTop, tBot);
+        if (brightMix > thresh) {
+          col = sandBright;
+        }
+      }
+
+      // Lower foreground shaded sand dunes with 16px Bayer-dithered transition
+      if (y >= duneShTop - 14) {
+        const shMix = Math.max(0, Math.min(1, (y - (duneShTop - 14)) / 16));
+        if (shMix > thresh) {
+          col = sandDuneSh;
+        }
+      }
+      if (y >= duneDeepTop - 10) {
+        const deepMix = Math.max(0, Math.min(1, (y - (duneDeepTop - 10)) / 14));
+        if (deepMix > thresh) {
+          col = sandDuneDeep;
+        }
+      }
+
+      c.fillStyle = col;
+      c.fillRect(x, y, step, step);
+    }
+
+    // Subtle sunlit wind-swept dune crest highlight along the rolling berm ridge
+    const crestY = Math.round((bermTop + 14) / 2) * 2;
+    if ((x & 7) < 6) {
+      rect(c, x, crestY, 2, 2, grainHi);
+    }
+  }
+
+  // 2. Subtle wind-blown sand ripples & sparkling mineral grains
+  for (let g = 0; g < 185; g++) {
+    const gx = Math.floor(hash2d(g, 401) * HIRES_W);
+    const gy = 516 + Math.floor(hash2d(g, 409) * 196);
+    if (g % 3 === 0) {
+      const len = 10 + (g % 4) * 4;
+      rect(c, gx, gy, len, 2, grainDark);
+      rect(c, gx + 2, gy - 2, Math.max(4, len - 3), 2, grainHi);
+    } else {
+      rect(c, gx, gy, 2, 2, g % 2 === 0 ? grainDark : grainHi);
+    }
+  }
+
+  // 3. Delicate tiny seashells & coral shell shards tucked along the wavy sand ridges
+  const tinyShellCols = ['#fbcfe8', '#fef08a', '#bae6fd', '#fed7aa', '#fff1f2'];
+  for (let s = 0; s < 26; s++) {
+    const sx = 24 + Math.floor(hash2d(s, 701) * (HIRES_W - 48));
+    const sy = 514 + Math.floor(hash2d(s, 709) * 192);
+    if (sy > 540 && sy < 610 && sx > 210 && sx < 974) continue;
+    const sc = tinyShellCols[s % tinyShellCols.length]!;
+    const sOut = shadeHex(sc, -0.45);
+    if (s % 2 === 0) {
+      // Miniature ribbed scallop shell
+      rect(c, sx - 3, sy - 1, 7, 4, sOut);
+      rect(c, sx - 2, sy - 1, 5, 3, sc);
+      rect(c, sx - 1, sy - 2, 3, 2, '#ffffff');
+      px(c, sx, sy + 1, sOut);
+    } else {
+      // Miniature spiral pearl turret shell
+      rect(c, sx - 3, sy, 6, 3, sOut);
+      rect(c, sx - 2, sy, 4, 2, sc);
+      px(c, sx + 2, sy + 1, '#ffffff');
+    }
+  }
+
+  // 4. Sculpted Coastal Reef Rocks tucked naturally at the beach edges & lagoon margin!
+  const reefRocks: ReadonlyArray<readonly [number, number, number, number, string, boolean, boolean, number]> = [
+    // Far-left shoreline & foreground edge rocks
+    [4, 512, 46, 30, '#857d75', true, true, 13],
+    [36, 526, 32, 22, '#968c82', false, true, 21],
+    [38, 668, 44, 30, '#78716c', false, false, 33],
+    [76, 682, 34, 24, '#8f867d', false, false, 41],
+    // Scenic mid-lagoon shoreline reef rock outcrop (between Tiki Bar & Pearl Arch, behind boardwalk)
+    [544, 496, 42, 26, '#7a736c', true, true, 53],
+    [578, 504, 32, 20, '#8c8379', true, true, 61],
+    // Far-right shoreline & foreground edge rocks
+    [1220, 528, 48, 30, '#7c756e', true, true, 73],
+    [1178, 666, 48, 32, '#736d68', false, false, 83],
+    [1218, 680, 36, 24, '#8c847b', false, false, 97],
+  ];
+  for (const [rx, ry, rw, rh, rCol, mossy, wet, seed] of reefRocks) {
+    // Soft grounded sand shadow under each reef rock
+    c.save();
+    c.globalAlpha = 0.22;
+    rect(c, rx + 4, ry + rh - 2, rw - 6, 4, '#241810');
+    c.restore();
+    drawGraniteBoulder(c, rx, ry, rw, rh, rCol, mossy, wet, seed, 'summer', skyMode);
+  }
+
+  beachDuneCache.set(skyMode, canvas);
+  return canvas;
+}
+
 function drawBeachSandAndBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMode: SkyMode): void {
   const sandWet = skyMode === 'day' ? '#c9935b' : skyMode === 'sunset' ? '#a66444' : '#2c3d52';
   const sandDamp = skyMode === 'day' ? '#e5b878' : skyMode === 'sunset' ? '#c9845d' : '#3a4c63';
   const sandMain = skyMode === 'day' ? '#fce09b' : skyMode === 'sunset' ? '#ebb486' : '#4a5c73';
   const sandBright = skyMode === 'day' ? '#fef3c7' : skyMode === 'sunset' ? '#f7cfa6' : '#5c6f87';
-  const sandDuneSh = skyMode === 'day' ? '#e0b06e' : skyMode === 'sunset' ? '#be7b54' : '#364559';
 
   const tideShift = Math.sin(t * 1.9) * 6;
 
-  // 1. Scalloped Wet-Sand Shoreline & Layered Golden Coral Sand Beach (pixel-stepped columns!)
+  // 1. Animated Scalloped Wet-Sand & Damp Shoreline Strip (pixel-stepped columns!)
   for (let x = 0; x < HIRES_W; x += 2) {
     const sy = Math.round(shorelineYHiRes(x, tideShift * 0.45));
-    const dryY = Math.round(shorelineYHiRes(x, 0) + 18);
-    // Wet sand strip
-    rect(ctx, x, sy, 2, HIRES_H - sy, sandWet);
-    // Damp transition band
-    rect(ctx, x, sy + 10, 2, HIRES_H - (sy + 10), sandDamp);
-    // Main warm cream-gold beach sand
-    rect(ctx, x, dryY, 2, HIRES_H - dryY, sandMain);
+    const dryY = Math.round(shorelineYHiRes(x, 0) + 22);
+    rect(ctx, x, sy, 2, Math.max(12, dryY - sy), sandWet);
+    rect(ctx, x, sy + 10, 2, Math.max(8, dryY - (sy + 10)), sandDamp);
   }
 
-  // Sculpted sunlit golden sand dunes & warm promenade mounds
-  const duneMounds: readonly [number, number, number, number, string][] = [
-    [160, 560, 220, 42, sandBright],
-    [540, 576, 260, 48, sandBright],
-    [910, 568, 240, 44, sandBright],
-    [220, 668, 280, 46, sandDuneSh],
-    [680, 676, 310, 50, sandDuneSh],
-    [1120, 664, 240, 48, sandDuneSh],
-  ];
-  for (const [dx, dy, rx, ry, col] of duneMounds) {
-    fillPixelEllipse(ctx, dx, dy, rx, ry, col);
-  }
-  // Sunlit foreground sand crest highlights
-  rect(ctx, 0, 536, HIRES_W, 84, sandBright);
-  // Subtle Bayer-like sand grain & wind ripples across the beach
-  const grainDark = shadeHex(sandMain, -0.14);
-  const grainHi = shadeHex(sandBright, 0.25);
-  for (let g = 0; g < 170; g++) {
-    const gx = Math.floor(hash2d(g, 401) * HIRES_W);
-    const gy = 514 + Math.floor(hash2d(g, 409) * 198);
-    if (g % 3 === 0) {
-      rect(ctx, gx, gy, 10 + (g % 4) * 4, 2, grainDark);
-      rect(ctx, gx + 2, gy - 2, 8 + (g % 3) * 3, 2, grainHi);
-    } else {
-      rect(ctx, gx, gy, 2, 2, g % 2 === 0 ? grainDark : grainHi);
-    }
-  }
+  // Blit cached Bayer-dithered stepped sand dunes, wind ripples, tiny shells & coastal reef rocks!
+  ctx.drawImage(getStaticBeachDunesLayer(skyMode), 0, 0, HIRES_W, HIRES_H);
 
   // 2. Rhythmic Curling White Seafoam Lace + Bioluminescent Cyan Night Plankton Tide!
   const foamMain =
@@ -1545,6 +1664,98 @@ function drawBeachSandAndBoardwalk(ctx: CanvasRenderingContext2D, t: number, sky
 // 6. Sculpted Native 1280×720 Coconut Palms (Segmented Bark, Coconuts, Feathery Fronds)
 // ============================================================================
 
+/** Crisp angled, tapering pointed pixel palm leaflet blade (replaces stiff vertical blocks!) */
+function drawAngledPalmLeaflet(
+  ctx: CanvasRenderingContext2D,
+  ox: number,
+  oy: number,
+  dx: number,
+  dy: number,
+  baseWidth: number,
+  outCol: string,
+  fillCol: string,
+  hiCol?: string
+): void {
+  const len = Math.hypot(dx, dy);
+  const steps = Math.max(3, Math.round(len / 2));
+  const droopCurve = Math.max(1.5, len * 0.16);
+
+  // Pass 1: crisp 1px dark silhouette envelope tapering cleanly to a sharp tip
+  for (let s = 0; s <= steps; s++) {
+    const u = s / steps;
+    const x = Math.round(ox + dx * u);
+    const y = Math.round(oy + dy * u + u * u * droopCurve);
+    const w = Math.max(1, Math.round(baseWidth * (1 - u * 0.85)));
+    rect(ctx, x - Math.floor(w / 2) - 1, y - 1, w + 2, 3, outCol);
+  }
+
+  // Pass 2: inner colored blade + sunlit ridge along upper base
+  for (let s = 0; s <= steps; s++) {
+    const u = s / steps;
+    const x = Math.round(ox + dx * u);
+    const y = Math.round(oy + dy * u + u * u * droopCurve);
+    const w = Math.max(1, Math.round(baseWidth * (1 - u * 0.85)));
+    rect(ctx, x - Math.floor(w / 2), y, w, 2, fillCol);
+    if (hiCol && u < 0.55) {
+      rect(ctx, x - Math.floor(w / 2), y, Math.max(1, Math.ceil(w * 0.55)), 1, hiCol);
+    }
+  }
+}
+
+/** Crisp jagged/serrated pixel tropical fern fan at palm roots (ZERO smooth ovals!) */
+function drawJaggedTropicalFern(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  scale: number,
+  skyMode: SkyMode
+): void {
+  const out = '#082615';
+  const deep = skyMode === 'night' ? '#064e3b' : '#14532d';
+  const mid = skyMode === 'night' ? '#059669' : '#16a34a';
+  const hi = skyMode === 'night' ? '#34d399' : '#4ade80';
+
+  const blades: readonly { dx: number; dy: number; arch: number; bright: boolean }[] = [
+    { dx: -24, dy: -6, arch: -5, bright: false },
+    { dx: -18, dy: -16, arch: -6, bright: true },
+    { dx: -9, dy: -20, arch: -4, bright: true },
+    { dx: 8, dy: -20, arch: -4, bright: true },
+    { dx: 18, dy: -15, arch: -6, bright: true },
+    { dx: 25, dy: -5, arch: -5, bright: false },
+  ];
+
+  for (const bl of blades) {
+    const ex = bx + bl.dx * scale;
+    const ey = by + bl.dy * scale;
+    const mx = bx + bl.dx * 0.52 * scale;
+    const my = by + (bl.dy * 0.62 + bl.arch) * scale;
+    const segs = 7;
+
+    for (let k = 1; k <= segs; k++) {
+      const p = k / segs;
+      const inv = 1 - p;
+      const lx = Math.round(inv * inv * bx + 2 * inv * p * mx + p * p * ex);
+      const ly = Math.round(inv * inv * by + 2 * inv * p * my + p * p * ey);
+      // Alternating notched pinnae serrations tapering cleanly to pointed tip
+      const notch = Math.max(1, Math.round((1 - p * 0.78) * 5.2 * scale));
+      const side = bl.dx < 0 ? -1 : 1;
+      const fill = bl.bright ? (p > 0.35 ? mid : deep) : deep;
+
+      // Dark outline + jagged toothed blade cluster
+      rect(ctx, lx - 2, ly - notch - 1, 5, notch + 3, out);
+      rect(ctx, lx - 1, ly - notch, 3, notch + 1, fill);
+      // Outward serrated fern tooth
+      if (k >= 2 && k <= segs - 1) {
+        rect(ctx, lx + side * 2, ly - Math.max(1, notch - 1), 2, 2, out);
+        px(ctx, lx + side * 2, ly - Math.max(1, notch - 1), bl.bright ? hi : mid);
+      }
+      if (bl.bright && p < 0.75) {
+        rect(ctx, lx - 1, ly - notch, 2, 1, hi);
+      }
+    }
+  }
+}
+
 function drawCurvedCoconutPalmHiRes(
   ctx: CanvasRenderingContext2D,
   baseX: number,
@@ -1571,99 +1782,150 @@ function drawCurvedCoconutPalmHiRes(
   );
   ctx.restore();
 
-  // Curved segmented coconut palm trunk with individual dark outlines & bark rings!
+  // 1. Smooth curved, tapered, ringed coconut palm trunk (2px vertical precision — zero blocky stair-steps!)
   const barkOut = '#23140e';
-  const barkDeep = skyMode === 'night' ? '#36261d' : '#5e351c';
+  const barkDeep = skyMode === 'night' ? '#33231b' : '#573119';
   const barkMid = skyMode === 'night' ? '#4d372a' : '#8c532b';
-  const barkHi = skyMode === 'night' ? '#694d3c' : '#ba7845';
-  const barkSpec = skyMode === 'night' ? '#826350' : '#dea36c';
+  const barkHi = skyMode === 'night' ? '#6c4f3d' : '#c07e48';
+  const barkSpec = skyMode === 'night' ? '#876753' : '#e6ae75';
 
-  const steps = 15;
+  const ih = Math.max(24, Math.round(height));
+  const ringPitch = Math.max(7, Math.round(10.5 * scale));
   let tipX = baseX;
-  let tipY = baseY;
+  let tipY = baseY - ih;
 
-  for (let i = 0; i < steps; i++) {
-    const u = i / (steps - 1);
+  for (let py = 0; py <= ih; py += 2) {
+    const u = py / ih;
     const sx = baseX + Math.pow(u, 1.38) * lean + u * u * sway;
-    const sy = baseY - u * height;
-    const w = (14.5 - u * 6.5) * scale;
-    const segH = height / steps + 3.5;
+    const sy = baseY - py;
+    // Gentle root flare at bottom (u < 0.14) tapering smoothly upward to slender crown neck
+    const rootFlare = u < 0.15 ? Math.pow((0.15 - u) / 0.15, 2) * 4.5 * scale : 0;
+    const ringPhase = (py % ringPitch) / ringPitch;
+    // Subtle natural organic ring ridge without blocky overhang
+    const ringRidge = ringPhase < 0.24 ? 0.9 * scale : 0;
+    const w = Math.max(5, Math.round((13.2 - u * 5.8) * scale + rootFlare + ringRidge));
+    const lx = Math.round(sx - w / 2);
 
-    // Crisp outer bark silhouette + notched ring bulge
-    const bulge = i % 2 === 0 ? 1.5 : 0;
-    rect(ctx, sx - w / 2 - 2 - bulge, sy - segH, w + 4 + bulge * 2, segH + 1, barkOut);
-    // Deep right-side bark shadow
-    rect(ctx, sx - w / 2, sy - segH, w, segH, barkDeep);
-    // Warm mid bark body
-    rect(ctx, sx - w / 2, sy - segH, w * 0.72, segH - 2, barkMid);
-    // Sunlit left bark bevel
-    rect(ctx, sx - w / 2 + 1, sy - segH, Math.max(2, w * 0.36), segH - 2, barkHi);
-    if (i % 2 === 0) {
-      rect(ctx, sx - w / 2 + 2, sy - segH + 1, Math.max(2, w * 0.22), 2, barkSpec);
+    // Crisp outer silhouette outline
+    rect(ctx, lx - 2, sy - 2, w + 4, 2, barkOut);
+
+    // Subtle dark palm bark ring crease every ringPitch px
+    const isCrease = ringPhase >= 0.82;
+    const isRingLit = ringPhase < 0.28;
+
+    if (isCrease) {
+      rect(ctx, lx, sy - 2, w, 2, barkOut);
+      rect(ctx, lx + 1, sy - 2, Math.max(2, Math.round(w * 0.45)), 1, barkDeep);
+    } else {
+      // Deep shadow side (right)
+      rect(ctx, lx, sy - 2, w, 2, barkDeep);
+      // Warm midtone bark cylinder
+      const midW = Math.max(2, Math.round(w * 0.72));
+      rect(ctx, lx, sy - 2, midW, 2, barkMid);
+      // Sunlit left bark curve
+      const hiW = Math.max(2, Math.round(w * 0.38));
+      rect(ctx, lx + 1, sy - 2, hiW, 2, barkHi);
+      // Sunlit upper lip on each bark ring
+      if (isRingLit && w >= 6) {
+        rect(ctx, lx + 1, sy - 2, Math.max(2, Math.round(w * 0.24)), 2, barkSpec);
+      }
     }
-    // Crisp bark ring crease
-    rect(ctx, sx - w / 2, sy - 2, w, 2, barkOut);
 
-    if (i === steps - 1) {
+    if (py >= ih - 2) {
       tipX = sx;
-      tipY = sy - segH + 3;
+      tipY = sy - 2;
     }
   }
 
-  // Lush feathery arched multi-tone green palm fronds fanning out in 7 directions!
+  // 2. Graceful arching tapered palm fronds with angled pointed pixel leaflets & swaying tips!
   const frondOut = '#082615';
   const frondDeep = skyMode === 'night' ? '#064e3b' : '#14532d';
-  const frondMid = skyMode === 'night' ? '#047857' : '#16a34a';
+  const frondMid = skyMode === 'night' ? '#059669' : '#16a34a';
   const frondHi = skyMode === 'night' ? '#10b981' : '#4ade80';
-  const frondSpec = skyMode === 'night' ? '#34d399' : '#bbf7d0';
-  const ribCol = skyMode === 'night' ? '#34d399' : '#86efac';
+  const frondSpec = skyMode === 'night' ? '#6ee7b7' : '#d9f99d';
+  const ribCol = skyMode === 'night' ? '#34d399' : '#bef264';
 
-  const fronds: readonly { dx: number; dy: number; droop: number }[] = [
-    { dx: -56, dy: -10, droop: 32 },
-    { dx: -44, dy: -34, droop: 18 },
-    { dx: -16, dy: -46, droop: 10 },
-    { dx: 12, dy: -46, droop: 12 },
-    { dx: 42, dy: -34, droop: 20 },
-    { dx: 56, dy: -12, droop: 32 },
-    { dx: 36, dy: 12, droop: 34 },
+  const fronds: readonly { dx: number; dy: number; droop: number; lift: number; upper: boolean }[] = [
+    { dx: -64, dy: -8, droop: 34, lift: 18, upper: false },
+    { dx: -52, dy: -36, droop: 24, lift: 16, upper: true },
+    { dx: -22, dy: -52, droop: 14, lift: 12, upper: true },
+    { dx: 18, dy: -52, droop: 16, lift: 12, upper: true },
+    { dx: 50, dy: -36, droop: 26, lift: 16, upper: true },
+    { dx: 64, dy: -10, droop: 34, lift: 18, upper: false },
+    { dx: -36, dy: 12, droop: 32, lift: 14, upper: false },
+    { dx: 38, dy: 12, droop: 32, lift: 14, upper: false },
   ];
 
-  // Back fronds drawn behind coconuts, front fronds in front
   const drawFrond = (f: number) => {
     const fr = fronds[f]!;
-    const fSway = Math.sin(t * 2.0 + seed + f * 0.85) * 4.2 * scale;
-    const ex = tipX + fr.dx * scale + fSway;
-    const ey = tipY + (fr.dy + fr.droop) * scale;
-    const mx = tipX + fr.dx * 0.56 * scale + fSway * 0.5;
-    const my = tipY + fr.dy * 0.86 * scale - 12 * scale;
+    const dir = fr.dx >= 0 ? 1 : -1;
+    const tipSway = Math.sin(t * 2.05 + seed + f * 0.92) * 5.2 * scale;
+    const ex = tipX + fr.dx * scale + tipSway;
+    const ey = tipY + (fr.dy + fr.droop) * scale + Math.cos(t * 1.7 + f) * 1.6 * scale;
+    const mx = tipX + fr.dx * 0.54 * scale + tipSway * 0.45;
+    const my = tipY + fr.dy * 0.82 * scale - fr.lift * scale;
 
-    const segs = 11;
-    for (let k = 1; k <= segs; k++) {
+    const segs = 13;
+    const spinePts: Array<{ x: number; y: number; tx: number; ty: number }> = [];
+
+    for (let k = 0; k <= segs; k++) {
       const p = k / segs;
       const inv = 1 - p;
       const lx = inv * inv * tipX + 2 * inv * p * mx + p * p * ex;
       const ly = inv * inv * tipY + 2 * inv * p * my + p * p * ey;
+      // Analytical tangent of quadratic Bézier curve
+      const dtx = 2 * inv * (mx - tipX) + 2 * p * (ex - mx);
+      const dty = 2 * inv * (my - tipY) + 2 * p * (ey - my);
+      const tLen = Math.max(0.001, Math.hypot(dtx, dty));
+      spinePts.push({ x: lx, y: ly, tx: dtx / tLen, ty: dty / tLen });
+    }
 
-      // Individual feathery hanging leaflets below the frond arch!
-      const leafLen = (14 - Math.abs(p - 0.42) * 16) * scale;
-      const leafW = Math.max(3, (6.5 - p * 3.2) * scale);
-      if (leafLen > 2) {
-        // Dark outline & hanging feathery leaflet blades
-        rect(ctx, lx - leafW / 2 - 1, ly - 2, leafW + 2, leafLen + 3, frondOut);
-        rect(ctx, lx - leafW / 2, ly - 1, leafW, leafLen, frondDeep);
-        rect(ctx, lx - leafW / 2, ly - 2, leafW * 0.78, leafLen * 0.72, frondMid);
-        if (k <= 7) {
-          rect(ctx, lx - leafW * 0.35, ly - 3, leafW * 0.65, Math.max(2, leafLen * 0.34), frondHi);
-        }
-        if (k <= 4) {
-          rect(ctx, lx - leafW * 0.2, ly - 3, Math.max(2, leafW * 0.4), 2, frondSpec);
-        }
+    // Draw angled, gracefully drooping pointed leaflets sweeping along the frond arch!
+    for (let k = 1; k <= segs; k++) {
+      const p = k / segs;
+      const pt = spinePts[k]!;
+      // Envelope: longest near middle (p~0.38), gracefully tapering to sharp swaying tip!
+      const envelope = Math.sin(Math.pow(p, 0.78) * Math.PI * 0.96);
+      const leafLen = Math.max(4, (16.5 * envelope + 2.5 * (1 - p)) * scale);
+      const leafW = Math.max(2, (3.6 - p * 1.6) * scale);
+
+      // Lower drooping leaflet angled forward along the frond sweep + gravity
+      const lowDx = (pt.tx * 0.58 + dir * 0.22) * leafLen;
+      const lowDy = Math.max(0.55, pt.ty * 0.48 + 0.78) * leafLen;
+      const lowFill = p < 0.48 ? frondMid : frondDeep;
+      const lowHi = fr.upper && p < 0.62 ? frondHi : undefined;
+      drawAngledPalmLeaflet(ctx, pt.x, pt.y, lowDx, lowDy, leafW, frondOut, lowFill, lowHi);
+
+      // Sunlit upper feather leaflet fanning slightly upward/outward on top of arch
+      if (k >= 2 && k <= segs - 1) {
+        const upLen = leafLen * (fr.upper ? 0.62 : 0.46);
+        const upDx = (pt.tx * 0.72 + dir * 0.14) * upLen;
+        const upDy = (pt.ty * 0.45 - 0.56) * upLen;
+        drawAngledPalmLeaflet(
+          ctx,
+          pt.x,
+          pt.y - 1,
+          upDx,
+          upDy,
+          Math.max(1.5, leafW * 0.8),
+          frondOut,
+          p < 0.55 ? frondHi : frondMid,
+          p < 0.45 ? frondSpec : frondHi
+        );
       }
-      // Crisp sunlit central frond rib
-      rect(ctx, lx - 1, ly - 2, 3, 2, ribCol);
+    }
+
+    // Crisp tapered sunlit central rachis stem running cleanly to the swaying tip!
+    for (let k = 0; k < segs; k++) {
+      const a = spinePts[k]!;
+      const b = spinePts[k + 1]!;
+      const p = k / segs;
+      const thick = p < 0.45 ? 3 : p < 0.8 ? 2 : 1;
+      drawPixelLine(ctx, a.x, a.y, b.x, b.y, p < 0.68 ? ribCol : frondHi, thick);
     }
   };
 
+  // Back fronds drawn behind coconuts
   drawFrond(0);
   drawFrond(1);
   drawFrond(2);
@@ -1690,21 +1952,14 @@ function drawCurvedCoconutPalmHiRes(
     rect(ctx, cx0 - 2, cy0 - 2, 2, 2, isGreen ? '#86efac' : cocoHi);
   }
 
-  // Front fronds arching forward
+  // Front fronds arching gracefully forward
   drawFrond(4);
   drawFrond(5);
   drawFrond(6);
+  drawFrond(7);
 
-  // Lush tropical fern tufts & 5-petal pink/coral hibiscus blossoms at palm base!
-  const fernBase = skyMode === 'night' ? '#065f46' : '#15803d';
-  const fernHi = skyMode === 'night' ? '#10b981' : '#4ade80';
-  fillPixelEllipse(ctx, baseX - 12 * scale, baseY - 2, 9 * scale, 5 * scale, '#082615');
-  fillPixelEllipse(ctx, baseX - 12 * scale, baseY - 3, 7 * scale, 4 * scale, fernBase);
-  rect(ctx, baseX - 16 * scale, baseY - 5, 6 * scale, 2, fernHi);
-  fillPixelEllipse(ctx, baseX + 11 * scale, baseY - 2, 10 * scale, 5 * scale, '#082615');
-  fillPixelEllipse(ctx, baseX + 11 * scale, baseY - 3, 8 * scale, 4 * scale, fernBase);
-  rect(ctx, baseX + 8 * scale, baseY - 5, 6 * scale, 2, fernHi);
-
+  // 3. Crisp jagged pixel tropical fern leaves & hibiscus blossoms at palm base!
+  drawJaggedTropicalFern(ctx, baseX, baseY - 1, scale, skyMode);
   drawPixelHibiscusHiRes(ctx, baseX - 13 * scale, baseY - 6, '#f472b6', '#fbcfe8', 1);
   drawPixelHibiscusHiRes(ctx, baseX + 13 * scale, baseY - 6, '#fb7185', '#fecdd3', 1);
 }
@@ -2090,7 +2345,196 @@ function drawCoconutTikiBarHiRes(
   }
 }
 
-/** Landmark #4: 🦪 巨型珍珠贝壳拱门 (Sculpted Coral Plinth, Ribbed Rose-Pearl Clam Arch & Floating Starlight Pearl) */
+let pearlClamFanCache: HTMLCanvasElement | null = null;
+
+/** Offscreen-cached sculpted fluted iridescent scallop-shell fan arch (2px pixel crispness, ZERO circular blobs!) */
+function getPearlClamFanSprite(): HTMLCanvasElement {
+  if (pearlClamFanCache) return pearlClamFanCache;
+
+  const w = 186;
+  const h = 114;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const c = canvas.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+
+  const ox = Math.floor(w / 2); // 93
+  const oy = h - 12; // 102 (springing line of arch)
+  const lobes = 9;
+  const step = 2;
+
+  const insideMask = (
+    px0: number,
+    py0: number
+  ): { inShell: boolean; normR: number; flutePhase: number; ribIdx: number; angFrac: number } => {
+    const dx = px0 - ox;
+    const dy = py0 - oy;
+    if (dy > 4) return { inShell: false, normR: 0, flutePhase: 0, ribIdx: 0, angFrac: 0 };
+
+    const rxIn = 44;
+    const ryIn = 46;
+    const rInEll = Math.hypot(dx / rxIn, dy / ryIn);
+    if (rInEll < 1.0) return { inShell: false, normR: 0, flutePhase: 0, ribIdx: 0, angFrac: 0 };
+
+    // Angle along upper semicircle: 0 = left springing, 0.5 = crown apex, 1 = right springing
+    const ang = Math.atan2(dy, dx);
+    const angFrac = Math.max(0, Math.min(1, (ang + Math.PI) / Math.PI));
+
+    // 9 fluted scallop lobes fanning symmetrically with an elevated keystone crown
+    const lobeCoord = angFrac * lobes;
+    const ribIdx = Math.min(lobes - 1, Math.floor(lobeCoord));
+    const localU = lobeCoord - ribIdx;
+    const scallopWave = Math.sin(localU * Math.PI);
+    const crownBoost = Math.pow(Math.sin(angFrac * Math.PI), 2) * 8;
+
+    const rxOut = 72 + scallopWave * 10 + crownBoost * 0.4;
+    const ryOut = 72 + scallopWave * 10 + crownBoost;
+    const rOutEll = Math.hypot(dx / rxOut, dy / ryOut);
+
+    if (rOutEll > 1.0) return { inShell: false, normR: 0, flutePhase: 0, ribIdx, angFrac };
+
+    const rActual = Math.hypot(dx, dy);
+    const dirX = dx / Math.max(0.001, rActual);
+    const dirY = dy / Math.max(0.001, rActual);
+    const innerDist = 1 / Math.hypot(dirX / rxIn, dirY / ryIn);
+    const outerDist = 1 / Math.hypot(dirX / rxOut, dirY / ryOut);
+    const normR = Math.max(0, Math.min(1, (rActual - innerDist) / Math.max(1, outerDist - innerDist)));
+
+    return { inShell: true, normR, flutePhase: localU, ribIdx, angFrac };
+  };
+
+  // Pass 1: crisp dark plum-rose pixel outline around entire scalloped shell fan
+  for (let y = 2; y < h - 2; y += step) {
+    for (let x = 2; x < w - 2; x += step) {
+      const m = insideMask(x, y);
+      if (m.inShell) continue;
+      if (
+        insideMask(x - step, y).inShell ||
+        insideMask(x + step, y).inShell ||
+        insideMask(x, y - step).inShell ||
+        insideMask(x, y + step).inShell
+      ) {
+        rect(c, x, y, step, step, '#500724');
+      }
+    }
+  }
+
+  // Pass 2: pearlescent rose → lavender → cream → aqua radial flute shading + concentric growth ridges!
+  for (let y = 2; y < h - 2; y += step) {
+    for (let x = 2; x < w - 2; x += step) {
+      const m = insideMask(x, y);
+      if (!m.inShell) continue;
+
+      const { normR, flutePhase, ribIdx, angFrac } = m;
+      const bx = (x / step) & 3;
+      const by = (y / step) & 3;
+      const bayer = BAYER4[by]![bx]! / 16;
+
+      const ribHeight = Math.sin(flutePhase * Math.PI);
+      const lightShift = Math.sin(Math.max(0, Math.min(1, flutePhase - 0.12)) * Math.PI);
+      const growthBand = Math.sin(normR * Math.PI * 5.0) * 0.08;
+
+      let col: string;
+      if (normR < 0.14) {
+        // Sculpted gilded rose-gold & pearl inner arch molding rim
+        col = normR < 0.06 ? '#be185d' : (x + y) % 8 === 0 ? '#fef9c3' : '#fde68a';
+      } else if (flutePhase < 0.11 || flutePhase > 0.89) {
+        // Deep carved radial flute valley groove
+        col = normR > 0.72 ? '#9d174d' : '#be185d';
+      } else if (normR > 0.87) {
+        // Sunlit fluted scalloped lip edge
+        col = ribHeight > 0.6 ? '#fff1f2' : '#f9a8d4';
+      } else {
+        // Iridescent rose-lavender-cream-aqua pearlescent shading along each fluted rib
+        const lum =
+          lightShift * 0.68 +
+          (1 - normR) * 0.24 +
+          growthBand +
+          (angFrac < 0.55 ? 0.06 : -0.05);
+        const altIridescent = ribIdx % 3;
+        if (lum > 0.82 + bayer * 0.08) {
+          col = '#ffffff';
+        } else if (lum > 0.68 + bayer * 0.1) {
+          col = altIridescent === 0 ? '#fff1f2' : altIridescent === 1 ? '#fef9c3' : '#ecfeff';
+        } else if (lum > 0.54 + bayer * 0.12) {
+          col = altIridescent === 0 ? '#fbcfe8' : altIridescent === 1 ? '#f3e8ff' : '#cffafe';
+        } else if (lum > 0.38 + bayer * 0.12) {
+          col = altIridescent === 1 ? '#e9d5ff' : '#f9a8d4';
+        } else if (lum > 0.24) {
+          col = '#f472b6';
+        } else {
+          col = '#db2777';
+        }
+      }
+
+      rect(c, x, y, step, step, col);
+    }
+  }
+
+  // Pass 3: Delicate embossed pearl bead studs seated along the inner gilded arch rim!
+  for (let b = 0; b <= 8; b++) {
+    const a = Math.PI + (b / 8) * Math.PI;
+    const px0 = Math.round(ox + Math.cos(a) * 47);
+    const py0 = Math.round(oy + Math.sin(a) * 49);
+    rect(c, px0 - 2, py0 - 2, 5, 5, '#831843');
+    rect(c, px0 - 1, py0 - 1, 3, 3, '#fdf2f8');
+    px(c, px0 - 1, py0 - 1, '#ffffff');
+  }
+
+  pearlClamFanCache = canvas;
+  return canvas;
+}
+
+/** Sculpted Golden Sea-Star Crown Crest perched atop the Pearl Clam Arch keystone */
+function drawGoldenSeaStarCrestHiRes(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  const out = '#451a03';
+  const darkGold = '#b45309';
+  const midGold = '#f59e0b';
+  const hiGold = '#fde047';
+  const spec = '#fef9c3';
+
+  // Flanking ornamental pearl beads on either side of the crown base
+  for (const side of [-1, 1]) {
+    rect(ctx, x + side * 14 - 3, y + 4, 6, 6, '#500724');
+    rect(ctx, x + side * 14 - 2, y + 5, 4, 4, '#fbcfe8');
+    px(ctx, x + side * 14 - 1, y + 5, '#ffffff');
+  }
+
+  // 5-pointed sculpted golden sea-star crown silhouette (crisp pixel outline)
+  rect(ctx, x - 3, y - 13, 7, 12, out);
+  rect(ctx, x - 2, y - 16, 5, 4, out);
+  rect(ctx, x - 14, y - 4, 29, 7, out);
+  rect(ctx, x - 11, y - 6, 23, 5, out);
+  rect(ctx, x - 10, y + 2, 8, 9, out);
+  rect(ctx, x + 3, y + 2, 8, 9, out);
+  rect(ctx, x - 6, y + 1, 13, 6, out);
+
+  // Burnished gold body fill
+  rect(ctx, x - 2, y - 12, 5, 11, midGold);
+  rect(ctx, x - 1, y - 14, 3, 4, hiGold);
+  rect(ctx, x - 12, y - 3, 25, 5, midGold);
+  rect(ctx, x - 10, y - 4, 21, 3, hiGold);
+  rect(ctx, x - 8, y + 2, 6, 7, darkGold);
+  rect(ctx, x + 3, y + 2, 6, 7, darkGold);
+  rect(ctx, x - 7, y + 2, 5, 5, midGold);
+  rect(ctx, x + 3, y + 2, 5, 5, midGold);
+  rect(ctx, x - 5, y - 2, 11, 7, midGold);
+  // Sunlit top-left specular bevels on crown arms
+  rect(ctx, x - 1, y - 13, 2, 6, spec);
+  rect(ctx, x - 11, y - 3, 7, 2, spec);
+  rect(ctx, x + 4, y - 3, 6, 2, hiGold);
+
+  // Gleaming turquoise-pearl cabochon gem set in center of sea-star crown
+  rect(ctx, x - 3, y - 2, 7, 7, '#831843');
+  rect(ctx, x - 2, y - 1, 5, 5, '#22d3ee');
+  rect(ctx, x - 2, y - 1, 3, 3, '#a5f3fc');
+  px(ctx, x - 1, y - 1, '#ffffff');
+}
+
+/** Landmark #4: 🦪 巨型珍珠贝壳拱门 (Sculpted Fluted Scallop-Shell Arch, Coral Pillars, Sea-Star Crown & Floating Pearl) */
 function drawPearlClamArchHiRes(
   ctx: CanvasRenderingContext2D,
   t: number,
@@ -2123,52 +2567,50 @@ function drawPearlClamArchHiRes(
   );
 
   // Sculpted coral-reef limestone & rose-marble plinth steps
-  drawBevelPanel(ctx, cx - 70, baseY - 12, 140, 14, '#cbd5e1', '#334155', 2);
-  rect(ctx, cx - 64, baseY - 10, 128, 3, '#ffffff');
-  drawBevelPanel(ctx, cx - 58, baseY - 24, 116, 13, '#fbcfe8', '#500724', 2);
-  rect(ctx, cx - 52, baseY - 22, 104, 3, '#fff1f2');
+  drawBevelPanel(ctx, cx - 72, baseY - 12, 144, 14, '#cbd5e1', '#334155', 2);
+  rect(ctx, cx - 66, baseY - 10, 132, 3, '#ffffff');
+  drawBevelPanel(ctx, cx - 60, baseY - 24, 120, 13, '#fbcfe8', '#500724', 2);
+  rect(ctx, cx - 54, baseY - 22, 108, 3, '#fff1f2');
+  rect(ctx, cx - 22, baseY - 22, 2, 10, '#be185d');
+  rect(ctx, cx + 20, baseY - 22, 2, 10, '#be185d');
 
-  // Sculpted Ribbed Rose-Pearl Giant Clam Arch Segments (9 fluted mother-of-pearl lobes!)
-  const lobes = 9;
-  for (let i = 0; i < lobes; i++) {
-    const ang = Math.PI + (i / (lobes - 1)) * Math.PI;
-    const lx = Math.round(cx + Math.cos(ang) * 64);
-    const ly = Math.round(baseY - 82 + Math.sin(ang) * 76);
+  // Sculpted Fluted Iridescent Scallop-Shell Fan Arch (carved radial ribs, rose-lavender-cream-aqua nacre!)
+  const fanSprite = getPearlClamFanSprite();
+  ctx.drawImage(fanSprite, cx - Math.floor(fanSprite.width / 2), baseY - 190);
 
-    // Outer crisp dark rose outline
-    fillPixelEllipse(ctx, lx, ly, 22, 22, '#500724');
-    // Deep scalloped clam ridge
-    fillPixelEllipse(ctx, lx, ly, 19, 19, i % 2 === 0 ? '#ec4899' : '#db2777');
-    // Blush rose-pearl shell face
-    fillPixelEllipse(ctx, lx - 1, ly - 1, 16, 16, i % 2 === 0 ? '#f9a8d4' : '#fbcfe8');
-    // Iridescent mother-of-pearl inner nacre shimmer (aqua / gold / lavender)
-    fillPixelEllipse(
-      ctx,
-      lx + 2,
-      ly + 2,
-      10,
-      10,
-      i % 3 === 0 ? '#cffafe' : i % 3 === 1 ? '#fef3c7' : '#f3e8ff'
-    );
-    // Crisp specular ridge highlight
-    rect(ctx, lx - 6, ly - 7, 5, 3, '#ffffff');
-    // Radial clam flute rib lines pointing toward arch center
-    const rx1 = Math.round(cx + Math.cos(ang) * 44);
-    const ry1 = Math.round(baseY - 82 + Math.sin(ang) * 52);
-    drawPixelLine(ctx, lx, ly, rx1, ry1, '#be185d', 2);
+  // Sculpted Fluted Coral Shrine Pillars with Molded Pedestals & Flared Volute Capitals
+  for (const side of [-1, 1]) {
+    const px0 = side < 0 ? cx - 66 : cx + 44;
+    // Lower tiered coral pedestal plinth
+    drawBevelPanel(ctx, px0 - 4, baseY - 29, 30, 9, '#f9a8d4', '#500724', 2);
+    rect(ctx, px0 - 2, baseY - 27, 26, 2, '#fff1f2');
+    // Main deeply fluted coral-rose column shaft
+    drawBevelPanel(ctx, px0, baseY - 90, 22, 63, '#f472b6', '#500724', 2);
+    // Crisp 4-flute vertical carved relief (sunlit cream → lavender → shadow rose)
+    rect(ctx, px0 + 3, baseY - 87, 3, 57, '#fff1f2');
+    rect(ctx, px0 + 6, baseY - 87, 2, 57, '#be185d');
+    rect(ctx, px0 + 8, baseY - 87, 4, 57, '#f3e8ff');
+    rect(ctx, px0 + 12, baseY - 87, 2, 57, '#be185d');
+    rect(ctx, px0 + 14, baseY - 87, 4, 57, '#fbcfe8');
+    rect(ctx, px0 + 18, baseY - 87, 2, 57, '#9d174d');
+    // Ornate golden necking collar ring
+    rect(ctx, px0 - 1, baseY - 86, 24, 4, '#500724');
+    rect(ctx, px0, baseY - 85, 22, 2, '#fde047');
+    // Flared sculpted shell-scroll plinth capital supporting the clam arch springing!
+    drawBevelPanel(ctx, px0 - 5, baseY - 97, 32, 10, '#fbcfe8', '#500724', 2);
+    rect(ctx, px0 - 3, baseY - 95, 28, 3, '#ffffff');
+    // Scroll volute accents at capital corners
+    rect(ctx, px0 - 6, baseY - 93, 5, 5, '#500724');
+    rect(ctx, px0 - 5, baseY - 92, 3, 3, '#f3e8ff');
+    rect(ctx, px0 + 23, baseY - 93, 5, 5, '#500724');
+    rect(ctx, px0 + 24, baseY - 92, 3, 3, '#f3e8ff');
+    // Tiny pearl cabochon centered on capital
+    rect(ctx, px0 + 9, baseY - 93, 4, 4, '#cffafe');
+    px(ctx, px0 + 10, baseY - 93, '#ffffff');
   }
 
-  // Carved fluted coral shrine pillars framing the open pearlescent arch
-  for (const px0 of [cx - 66, cx + 44]) {
-    drawBevelPanel(ctx, px0, baseY - 90, 22, 70, '#f472b6', '#500724', 2);
-    // Vertical carved flutes
-    rect(ctx, px0 + 5, baseY - 86, 3, 62, '#fbcfe8');
-    rect(ctx, px0 + 11, baseY - 86, 2, 62, '#be185d');
-    rect(ctx, px0 + 15, baseY - 86, 3, 62, '#fdf2f8');
-    // Carved pillar capital & base ring
-    drawBevelPanel(ctx, px0 - 3, baseY - 94, 28, 8, '#fbcfe8', '#500724', 2);
-    drawBevelPanel(ctx, px0 - 3, baseY - 26, 28, 8, '#fbcfe8', '#500724', 2);
-  }
+  // Golden Sea-Star Crown Crest crowning the apex of the fluted scallop arch!
+  drawGoldenSeaStarCrestHiRes(ctx, cx, baseY - 180);
 
   // Glowing sea-anemones & branching coral tufts sprouting around plinth!
   const anSway = Math.round(Math.sin(t * 2.6) * 2);
@@ -2189,13 +2631,17 @@ function drawPearlClamArchHiRes(
   rect(ctx, cx + 60 - anSway, baseY - 24, 3, 9, '#fef08a');
   rect(ctx, cx + 66 - anSway, baseY - 22, 3, 7, '#a5f3fc');
 
-  // === FLOATING LUMINOUS STARLIGHT PEARL HOVERING AT CENTER ===
-  const pearlY = Math.round(baseY - 96 + Math.sin(t * 2.4) * 6.5);
+  // === SOFTLY GLOWING SUSPENDED CENTRAL STARLIGHT PEARL ===
+  const pearlY = Math.round(baseY - 92 + Math.sin(t * 2.4) * 5.5);
+  // Delicate golden filigree light-thread suspending the pearl from the inner arch keystone
+  for (let ty = baseY - 134; ty < pearlY - 21; ty += 4) {
+    rect(ctx, cx - 1, ty, 2, 2, ty % 8 === 0 ? '#fef9c3' : '#fde047');
+  }
   drawPixelGlow(
     ctx,
     cx,
     pearlY,
-    (isBursting ? 62 : 38) * pulse,
+    (isBursting ? 64 : 42) * pulse,
     '#fef08a',
     (isBursting ? 0.56 : 0.36) + burstBoost * 0.22,
     4
@@ -2215,13 +2661,15 @@ function drawPearlClamArchHiRes(
     );
   }
 
-  // 5-tone iridescent pixel pearl sphere
-  fillPixelEllipse(ctx, cx, pearlY, 21, 21, '#831843');
-  fillPixelEllipse(ctx, cx, pearlY, 18, 18, '#f9a8d4');
-  fillPixelEllipse(ctx, cx - 1, pearlY - 1, 16, 16, '#fdf2f8');
-  fillPixelEllipse(ctx, cx + 4, pearlY + 5, 10, 9, '#cffafe'); // aqua bottom reflection
-  fillPixelEllipse(ctx, cx - 5, pearlY - 5, 8, 7, '#ffffff'); // crisp nacre highlight
-  rect(ctx, cx - 9, pearlY - 9, 4, 4, '#ffffff');
+  // 5-tone iridescent pixel pearl sphere with gilded pearl crown cap
+  rect(ctx, cx - 4, pearlY - 23, 9, 4, '#500724');
+  rect(ctx, cx - 3, pearlY - 22, 7, 2, '#facc15');
+  fillPixelEllipse(ctx, cx, pearlY, 20, 20, '#831843');
+  fillPixelEllipse(ctx, cx, pearlY, 17, 17, '#f9a8d4');
+  fillPixelEllipse(ctx, cx - 1, pearlY - 1, 15, 15, '#fdf2f8');
+  fillPixelEllipse(ctx, cx + 4, pearlY + 5, 9, 8, '#cffafe'); // aqua bottom reflection
+  fillPixelEllipse(ctx, cx - 5, pearlY - 5, 7, 6, '#ffffff'); // crisp nacre highlight
+  rect(ctx, cx - 8, pearlY - 8, 4, 4, '#ffffff');
 
   // Orbiting golden & cyan prism sparkles around the starlight pearl!
   const dustCount = isBursting ? 14 : 7;

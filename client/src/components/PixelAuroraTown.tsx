@@ -486,7 +486,11 @@ export function PixelAuroraTown({
             closest = sp;
           }
         }
-        if (closest) {
+        const rangerDist = Math.hypot(av.x - 482, av.y - 278);
+        if (rangerDist < best) {
+          e.preventDefault();
+          openRangerDialogRef.current();
+        } else if (closest) {
           e.preventDefault();
           activateHotspotRef.current(closest);
         }
@@ -648,6 +652,11 @@ export function PixelAuroraTown({
             best = d;
             near = sp.id;
           }
+        }
+        const rangerDist = Math.hypot(av.x - 482, av.y - 278);
+        if (rangerDist < best) {
+          best = rangerDist;
+          near = 'polarRanger';
         }
         setNearbyId((prev) => (prev === near ? prev : near));
       }
@@ -893,13 +902,15 @@ export function PixelAuroraTown({
               rx="4"
               fill="transparent"
               className="cursor-pointer"
-              onMouseEnter={() => setHoveredId('auroraBell')}
-              onMouseLeave={() => setHoveredId((prev) => (prev === 'auroraBell' ? null : prev))}
+              onMouseEnter={() => setHoveredId('polarRanger')}
+              onMouseLeave={() => setHoveredId((prev) => (prev === 'polarRanger' ? null : prev))}
               onClick={(e) => {
                 e.stopPropagation();
                 handleRangerClick();
               }}
-            />
+            >
+              <title>🐻‍❄️ 巡林熊 · 冰岩（按 E / 点击对话）</title>
+            </rect>
 
             {/* Compact Floating Tags (Hidden automatically while seated/sipping/acting!) */}
             {visibleTags.map((sp) => {
@@ -993,6 +1004,55 @@ export function PixelAuroraTown({
                 </g>
               );
             })}
+
+            {/* Polar Bear Ranger 「冰岩」 floating tag on hover or proximity */}
+            {!playerAction && (hoveredId === 'polarRanger' || nearbyId === 'polarRanger') && (
+              <g
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredId('polarRanger')}
+                onMouseLeave={() => setHoveredId((prev) => (prev === 'polarRanger' ? null : prev))}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleRangerClick();
+                }}
+              >
+                <rect x={490 - 38 + 0.9} y={204 + 1.1} width={76} height={17.5} rx="3" fill="#061020" opacity="0.58" />
+                <rect
+                  x={490 - 38}
+                  y={204}
+                  width={76}
+                  height={17.5}
+                  rx="3"
+                  fill="#0b1d36"
+                  fillOpacity="0.96"
+                  stroke="#fde047"
+                  strokeWidth="1.05"
+                />
+                <polygon points="487.7,221.5 492.3,221.5 490,224.2" fill="#fde047" />
+                <text
+                  x={490}
+                  y={211.6}
+                  textAnchor="middle"
+                  fontSize={6.0}
+                  fontWeight="800"
+                  fill="#fef3c7"
+                  style={{ userSelect: 'none' }}
+                >
+                  🐻‍❄️ 巡林熊 · 冰岩
+                </text>
+                <text
+                  x={490}
+                  y={218.3}
+                  textAnchor="middle"
+                  fontSize={4.6}
+                  fontWeight="700"
+                  fill="#6ee7b7"
+                  style={{ userSelect: 'none' }}
+                >
+                  按 E / 点击对话
+                </text>
+              </g>
+            )}
           </svg>
         </div>
       </div>

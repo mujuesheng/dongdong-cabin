@@ -346,7 +346,7 @@ export function CabinPage() {
       case 'quests': setQuestsOpen(true); break;
       case 'pet': setPetCareOpen(true); handleMarkExplored('pet'); break;
       case 'aquarium': setAquariumOpen(true); break;
-      case 'flower': setZone('sunroom'); setFlowerGardenOpen(true); break;
+      case 'flower': navigateToZone('sunroom'); setFlowerGardenOpen(true); break;
       case 'kitchen': setKitchenOpen(true); break;
       case 'musicbox': setMusicBoxOpen(true); break;
       case 'jukebox': setJukeboxOpen(true); break;
@@ -1025,7 +1025,7 @@ export function CabinPage() {
               setTreasureOpen(false);
               refreshAchievements();
             }}
-            onJumpToZone={(z) => setZone(z)}
+            onJumpToZone={(z) => navigateToZone(z)}
           />
         </Suspense>
       )}
@@ -1087,7 +1087,7 @@ export function CabinPage() {
             }}
             onGoFishing={() => {
               setAquariumOpen(false);
-              setZone('pond');
+              navigateToZone('pond');
             }}
           />
         </Suspense>
@@ -1186,7 +1186,7 @@ export function CabinPage() {
           <TownGuideModal
             open={guideOpen}
             onClose={() => setGuideOpen(false)}
-            onJumpZone={(z) => setZone(z)}
+            onJumpZone={(z) => navigateToZone(z)}
             onOpenModal={handleOpenGuideModal}
           />
         </Suspense>
@@ -1200,16 +1200,16 @@ export function CabinPage() {
               setQuestsOpen(false);
               refreshAchievements();
             }}
-            onJumpZone={(z) => setZone(z)}
+            onJumpZone={(z) => navigateToZone(z)}
             onOpenAction={(action) => {
               setQuestsOpen(false);
               if (action === 'pet') setPetCareOpen(true);
               else if (action === 'kitchen') setKitchenOpen(true);
               else if (action === 'flower') {
-                setZone('sunroom');
+                navigateToZone('sunroom');
                 setFlowerGardenOpen(true);
-              } else if (action === 'gacha') setZone('market');
-              else if (action === 'fishing') setZone('pond');
+              } else if (action === 'gacha') navigateToZone('market');
+              else if (action === 'fishing') navigateToZone('pond');
               else if (action === 'arcade') openArcadeHub();
               else if (action === 'photo') openPhotoStudio(null, '东东小镇');
             }}
@@ -1247,7 +1247,7 @@ export function CabinPage() {
       <CommandPaletteModal
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        onJumpZone={(z) => setZone(z)}
+        onJumpZone={(z) => navigateToZone(z)}
         onExecuteAction={handleExecuteCommand}
       />
 
@@ -1287,7 +1287,7 @@ export function CabinPage() {
             onOpenCSQuiz={() => setCsQuizOpen(true)}
             onOpenPomodoro={() => setPomodoroOpen(true)}
             onOpenTrophyHall={() => setTrophyOpen(true)}
-            onJumpZone={(z) => setZone(z)}
+            onJumpZone={(z) => navigateToZone(z)}
           />
         </Suspense>
       )}

@@ -1154,14 +1154,82 @@ function drawRabbitDeerLaneZone(ctx: CanvasRenderingContext2D, state: ZooRenderS
   // 1. Bayer-dithered indigo night sky
   drawMoonlitSkyHiRes(ctx, t, dawn, 976, 104, 384);
 
-  // 2. Rolling Wooded Hills in 2 depth planes
+  // 2. Organic Asymmetric Wooded Ridges & Silhouetted Pines in 2 Depth Planes
   const hillFar = lerpRgb([11, 28, 44], [38, 66, 74], dawn);
+  const hillFarRim = lerpRgb([22, 50, 72], [58, 96, 98], dawn);
   const hillNear = lerpRgb([15, 42, 48], [46, 84, 68], dawn);
-  for (let x = -40; x < HIRES_W + 80; x += 140) {
-    fillPixelEllipse(ctx, x + 70, 366, 120, 68, hillFar);
+  const hillNearRim = lerpRgb([28, 68, 70], [68, 114, 90], dawn);
+  const pineFar = lerpRgb([9, 23, 38], [30, 54, 62], dawn);
+  const pineNear = lerpRgb([11, 33, 39], [36, 68, 56], dawn);
+
+  // Far asymmetric ridge profile (stepped 4px integer pixel columns)
+  for (let x = 0; x < HIRES_W; x += 4) {
+    const ridgeY =
+      344 -
+      Math.round(
+        Math.sin(x * 0.0044 + 0.4) * 38 +
+          Math.sin(x * 0.0117 + 1.9) * 18 +
+          Math.cos(x * 0.023 + 0.7) * 8
+      );
+    rect(ctx, x, ridgeY, 4, 430 - ridgeY, hillFar);
+    rect(ctx, x, ridgeY, 4, 3, hillFarRim);
   }
-  for (let x = -20; x < HIRES_W + 80; x += 112) {
-    fillPixelEllipse(ctx, x + 50, 392, 94, 54, hillNear);
+  // Distant silhouetted pines along far wooded ridge
+  const farPines: readonly [number, number][] = [
+    [68, 34], [114, 42], [248, 38], [292, 30], [420, 44], [466, 34],
+    [672, 40], [724, 48], [768, 32], [886, 42], [948, 36], [1168, 46], [1222, 34],
+  ];
+  for (const [px0, ph] of farPines) {
+    const baseRidgeY =
+      346 -
+      Math.round(
+        Math.sin(px0 * 0.0044 + 0.4) * 38 +
+          Math.sin(px0 * 0.0117 + 1.9) * 18 +
+          Math.cos(px0 * 0.023 + 0.7) * 8
+      );
+    const tiers = 4;
+    for (let tier = 0; tier < tiers; tier++) {
+      const ty = baseRidgeY - ph + Math.round((tier * ph) / tiers);
+      const tw = 6 + tier * 6;
+      const th = Math.round(ph / tiers) + 4;
+      rect(ctx, px0 - Math.round(tw / 2), ty, tw, th, pineFar);
+    }
+    rect(ctx, px0 - 1, baseRidgeY - ph - 4, 2, 5, hillFarRim);
+  }
+
+  // Near asymmetric wooded ridge profile
+  for (let x = 0; x < HIRES_W; x += 4) {
+    const nearY =
+      374 -
+      Math.round(
+        Math.sin(x * 0.0062 + 2.3) * 26 +
+          Math.cos(x * 0.0155 + 0.5) * 14 +
+          Math.sin(x * 0.031) * 5
+      );
+    rect(ctx, x, nearY, 4, 440 - nearY, hillNear);
+    rect(ctx, x, nearY, 4, 2, hillNearRim);
+  }
+  // Closer silhouetted pines framing the meadow treeline
+  const nearPines: readonly [number, number][] = [
+    [42, 44], [218, 38], [358, 48], [402, 36], [492, 40],
+    [642, 46], [824, 42], [912, 34], [992, 46], [1198, 40],
+  ];
+  for (const [px0, ph] of nearPines) {
+    const baseNearY =
+      376 -
+      Math.round(
+        Math.sin(px0 * 0.0062 + 2.3) * 26 +
+          Math.cos(px0 * 0.0155 + 0.5) * 14 +
+          Math.sin(px0 * 0.031) * 5
+      );
+    for (let tier = 0; tier < 5; tier++) {
+      const ty = baseNearY - ph + Math.round((tier * ph) / 5);
+      const tw = 6 + tier * 7;
+      const th = Math.round(ph / 5) + 4;
+      rect(ctx, px0 - Math.round(tw / 2), ty, tw, th, pineNear);
+      rect(ctx, px0 - Math.round(tw / 2), ty, 2, 3, hillNearRim);
+    }
+    rect(ctx, px0 - 2, baseNearY - 2, 4, 12, '#0a1d24');
   }
 
   // 3. Sculpted Botanical Trees framing the lane
@@ -2342,14 +2410,62 @@ function drawWhiteLionStatueHiRes(
 }
 
 function drawParkBenchHiRes(ctx: CanvasRenderingContext2D, x: number, y: number, w: number): void {
-  // Wrought-iron legs & curved armrests
-  rect(ctx, x + 8, y + 12, 6, 28, '#1e293b');
-  rect(ctx, x + w - 14, y + 12, 6, 28, '#1e293b');
-  drawPixelArc(ctx, x + 8, y + 12, 8, 8, Math.PI * 0.5, Math.PI * 1.6, '#475569', 3, 14);
-  drawPixelArc(ctx, x + w - 8, y + 12, 8, 8, -Math.PI * 0.6, Math.PI * 0.5, '#475569', 3, 14);
-  // Warm oak backrest & seat slats
-  drawWoodPlanksHiRes(ctx, x + 4, y - 4, w - 8, 12, '#7c4d2c', '#1c0e06', false, 6, 161);
-  drawWoodPlanksHiRes(ctx, x, y + 12, w, 12, '#8b5732', '#1c0e06', false, 6, 163);
+  // Grounded pixel contact shadow beneath legs & bench seat
+  fillPixelEllipse(ctx, x + Math.round(w / 2), y + 40, Math.round(w / 2) + 8, 6, 'rgba(6, 10, 20, 0.46)');
+  rect(ctx, x + 4, y + 38, w - 8, 3, 'rgba(6, 10, 20, 0.34)');
+
+  // Cast-iron rear backrest supports & lower crossbar
+  rect(ctx, x + 12, y - 10, 4, 48, '#0f172a');
+  rect(ctx, x + 13, y - 9, 2, 46, '#334155');
+  rect(ctx, x + w - 16, y - 10, 4, 48, '#0f172a');
+  rect(ctx, x + w - 15, y - 9, 2, 46, '#334155');
+  rect(ctx, x + 10, y + 28, w - 20, 3, '#1e293b');
+  rect(ctx, x + 10, y + 28, w - 20, 1, '#475569');
+
+  // Slatted warm oak backrest (3 distinct slats with gaps, highlights & carriage bolts)
+  const slatW = w - 10;
+  const backSlatYs = [y - 10, y - 3, y + 4];
+  for (let i = 0; i < backSlatYs.length; i++) {
+    const sy = backSlatYs[i]!;
+    drawWoodPlanksHiRes(ctx, x + 5, sy, slatW, 5, i === 0 ? '#8b5732' : '#7c4d2c', '#1c0e06', false, 5, 161 + i * 3);
+    rect(ctx, x + 6, sy, slatW - 2, 1, '#b47b4e');
+    // Carriage bolt heads anchored onto iron backrest straps
+    rect(ctx, x + 13, sy + 2, 2, 2, '#cbd5e1');
+    rect(ctx, x + w - 15, sy + 2, 2, 2, '#cbd5e1');
+  }
+
+  // Contoured slatted oak seat (2 slats + beveled front bullnose rail)
+  drawWoodPlanksHiRes(ctx, x + 2, y + 12, w - 4, 6, '#8b5732', '#1c0e06', false, 6, 167);
+  rect(ctx, x + 3, y + 12, w - 6, 1, '#c48a5a');
+  drawWoodPlanksHiRes(ctx, x, y + 19, w, 6, '#7a4b2a', '#1c0e06', false, 6, 171);
+  rect(ctx, x + 2, y + 19, w - 4, 1, '#b0774a');
+  rect(ctx, x + 1, y + 24, w - 2, 2, '#3a1f0f');
+  // Seat carriage bolt heads
+  rect(ctx, x + 11, y + 14, 2, 2, '#e2e8f0');
+  rect(ctx, x + w - 13, y + 14, 2, 2, '#e2e8f0');
+  rect(ctx, x + 10, y + 21, 2, 2, '#cbd5e1');
+  rect(ctx, x + w - 12, y + 21, 2, 2, '#cbd5e1');
+
+  // Sculpted cast-iron front legs, flared feet & curved armrests with scrollwork
+  // Left cast-iron leg & scroll armrest
+  rect(ctx, x + 6, y + 12, 6, 28, '#0f172a');
+  rect(ctx, x + 7, y + 13, 3, 25, '#334155');
+  rect(ctx, x + 4, y + 37, 10, 3, '#1e293b');
+  rect(ctx, x + 5, y + 37, 8, 1, '#64748b');
+  drawPixelArc(ctx, x + 7, y + 10, 9, 9, Math.PI * 0.55, Math.PI * 1.65, '#0f172a', 4, 16);
+  drawPixelArc(ctx, x + 7, y + 10, 8, 8, Math.PI * 0.6, Math.PI * 1.6, '#64748b', 2, 16);
+  rect(ctx, x + 4, y + 2, 8, 3, '#475569');
+  rect(ctx, x + 5, y + 2, 6, 1, '#94a3b8');
+
+  // Right cast-iron leg & scroll armrest
+  rect(ctx, x + w - 12, y + 12, 6, 28, '#0f172a');
+  rect(ctx, x + w - 10, y + 13, 3, 25, '#334155');
+  rect(ctx, x + w - 14, y + 37, 10, 3, '#1e293b');
+  rect(ctx, x + w - 13, y + 37, 8, 1, '#64748b');
+  drawPixelArc(ctx, x + w - 7, y + 10, 9, 9, -Math.PI * 0.65, Math.PI * 0.45, '#0f172a', 4, 16);
+  drawPixelArc(ctx, x + w - 7, y + 10, 8, 8, -Math.PI * 0.6, Math.PI * 0.4, '#64748b', 2, 16);
+  rect(ctx, x + w - 12, y + 2, 8, 3, '#475569');
+  rect(ctx, x + w - 11, y + 2, 6, 1, '#94a3b8');
 }
 
 function drawLionStatueSquareZone(ctx: CanvasRenderingContext2D, state: ZooRenderState): void {
@@ -2609,7 +2725,7 @@ function drawLionStatueSquareZone(ctx: CanvasRenderingContext2D, state: ZooRende
     ctx.font = 'bold 13px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('0404', 1147, lockY + 15);
+    ctx.fillText('----', 1147, lockY + 15);
     ctx.restore();
     drawLayeredPixelGlow(ctx, 1144, lockY + 15, 38, 24, 239, 68, 68, 0.32 * redPulse, 3);
   }

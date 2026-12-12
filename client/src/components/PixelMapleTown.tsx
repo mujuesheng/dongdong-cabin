@@ -380,7 +380,15 @@ export function PixelMapleTown({
       if (spot.id === 'lanternParadeGate') {
         // 🏮 赤枫百鬼夜行鸟居门: sleek non-spoiler entrance card
         soundEngine.playClick();
-        vfxRef.current.spawnSparkBurst(572, 216, '#fb923c', 14, '🏮 朱红鸟居灯火微明…');
+        vfxRef.current.spawnSparkBurst(
+          572,
+          216,
+          mapleParadeClearedRef.current ? '#fde047' : '#fb923c',
+          14,
+          mapleParadeClearedRef.current
+            ? '✨ 赤枫祈愿鸟居暖光轻漾…'
+            : '🏮 朱红鸟居灯火微明…'
+        );
         setActivePanel('parade_entrance');
       }
     },
@@ -481,15 +489,26 @@ export function PixelMapleTown({
       } else if (k === 'e' || k === 'enter') {
         const av = avatarRef.current;
         let closest: MapleHotspotDef | null = null;
+        let closestNpc: 'fox_miko' | null = null;
         let best = 66;
         for (const sp of MAPLE_HOTSPOTS) {
           const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
           if (d < best) {
             best = d;
             closest = sp;
+            closestNpc = null;
           }
         }
-        if (closest) {
+        const dFoxMiko = Math.hypot(av.x - 518, av.y - 282);
+        if (dFoxMiko < best) {
+          best = dFoxMiko;
+          closest = null;
+          closestNpc = 'fox_miko';
+        }
+        if (closestNpc === 'fox_miko') {
+          e.preventDefault();
+          openFoxMikoDialogRef.current();
+        } else if (closest) {
           e.preventDefault();
           activateHotspotRef.current(closest);
         }
@@ -915,15 +934,46 @@ export function PixelMapleTown({
               rx="4"
               fill="transparent"
               className="cursor-pointer"
-              onMouseEnter={() => setHoveredId('lanternParadeGate')}
+              onMouseEnter={() => setHoveredId('fox_miko')}
               onMouseLeave={() =>
-                setHoveredId((prev) => (prev === 'lanternParadeGate' ? null : prev))
+                setHoveredId((prev) => (prev === 'fox_miko' ? null : prev))
               }
               onClick={(e) => {
                 e.stopPropagation();
                 handleFoxMikoClick();
               }}
-            />
+            >
+              <title>🦊 赤狐巫女 · 绯樱</title>
+            </rect>
+
+            {hoveredId === 'fox_miko' && !playerAction && (
+              <g className="pointer-events-none">
+                <rect x="492.9" y="207.1" width="54" height="14.5" rx="3" fill="#18080a" opacity="0.62" />
+                <rect
+                  x="492"
+                  y="206"
+                  width="54"
+                  height="14.5"
+                  rx="3"
+                  fill="#2b1014"
+                  fillOpacity="0.96"
+                  stroke="#fb923c"
+                  strokeWidth="1"
+                />
+                <polygon points="517.7,220.5 522.3,220.5 520,223.2" fill="#fb923c" />
+                <text
+                  x="520"
+                  y="215.2"
+                  textAnchor="middle"
+                  fontSize="5.4"
+                  fontWeight="800"
+                  fill="#fff7ed"
+                  style={{ userSelect: 'none' }}
+                >
+                  🦊 绯樱 · 对话
+                </text>
+              </g>
+            )}
 
             {/* Compact Floating Tags (Hidden automatically while seated/sipping/acting!) */}
             {visibleTags.map((sp) => {
@@ -1282,14 +1332,25 @@ export function PixelMapleTown({
 
             <div className="space-y-3.5 p-4 text-[var(--px-fg)]">
               <div className="px-card p-3 text-xs leading-relaxed font-semibold">
-                暮色漫过赤枫山岭，高耸的朱红古鸟居下悬满摇曳红灯笼，点点暖琥珀萤火在石阶间浮沉。
-                一纸泛黄的红灯笼古镇守则静静候在门前，一场东方志怪沉浸式夜行探秘正悄然启幕……
+                {mapleParadeCleared
+                  ? '异象封印早已散去，澄澈秋霞与暖金百灯洒满赤枫石阶。朱红古鸟居下神乐铃声清越，古镇重归温暖与安宁——随时可再访此间，重温那场奇幻的百灯夜行。'
+                  : '暮色漫过赤枫山岭，高耸的朱红古鸟居下悬满摇曳红灯笼，点点暖琥珀萤火在石阶间浮沉。一纸泛黄的红灯笼古镇守则静静候在门前，一场东方志怪沉浸式夜行探秘正悄然启幕……'}
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
-                <div className="px-card px-2 py-2">🏮 红灯古道</div>
-                <div className="px-card px-2 py-2">📜 守则怪谈</div>
-                <div className="px-card px-2 py-2">🦊 辨明真伪</div>
+                {mapleParadeCleared ? (
+                  <>
+                    <div className="px-card px-2 py-2">✨ 暖灯祈愿</div>
+                    <div className="px-card px-2 py-2">🍁 澄澈古道</div>
+                    <div className="px-card px-2 py-2">🦊 绯樱守望</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="px-card px-2 py-2">🏮 红灯古道</div>
+                    <div className="px-card px-2 py-2">📜 守则怪谈</div>
+                    <div className="px-card px-2 py-2">🦊 辨明真伪</div>
+                  </>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-1">
@@ -1312,7 +1373,7 @@ export function PixelMapleTown({
                   }}
                   className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                 >
-                  <span>🏮 踏入朱红鸟居</span>
+                  <span>{mapleParadeCleared ? '✨ 重温百灯夜行' : '🏮 踏入朱红鸟居'}</span>
                 </button>
               </div>
             </div>

@@ -233,7 +233,7 @@ function resolveGhostShipWayfinder(params: {
     targetDeckId = 'captain_cabin';
     prop = { x: 344, y: 190, label: '珊瑚瓶密约', accentHex: '#fbbf24' };
     hintTier1 = '💡 暗线提示：古董海箱暗格里藏着一只珊瑚软木塞玻璃瓶，里面卷着半张焦黑保单。';
-    hintTier2 = '📍 精准位置：在【甲板二 · 船长油灯密室】中央古董海箱，点击「🔮 珊瑚瓶中的骗保密约」！';
+    hintTier2 = '📍 精准位置：在【甲板二 · 船长油灯密室】中央古董海箱，点击「🔮 古董海箱珊瑚密封瓶」！';
   } else if (!helmCalibrated) {
     objectiveKey = 'act3_helm';
     targetDeckId = 'quarterdeck';
@@ -250,13 +250,13 @@ function resolveGhostShipWayfinder(params: {
     objectiveKey = 'act4_bell';
     targetDeckId = 'cargo_hold';
     prop = { x: 275, y: 137, label: '水密门与铜铃', accentHex: '#22d3ee' };
-    hintTier1 = '💡 暗线提示：底层货舱的水密铁门内侧刻着红狐爪痕，敲响珍珠铜铃可听铁锚揭开最后三分钟。';
+    hintTier1 = '💡 暗线提示：底层货舱的水密铁门内侧留有异常划痕，查验铁门与铜铃可听铁锚讲述最后三分钟。';
     hintTier2 = '📍 精准位置：前往【甲板四 · 底层橡木货舱】中央，点击「🔔 水密铁门与珍珠铜铃」！';
   } else if (!astrolabeAligned) {
     objectiveKey = 'act4_astrolabe';
     targetDeckId = 'chart_room';
     prop = { x: 288, y: 88, label: '黄铜星盘三环', accentHex: '#fbbf24' };
-    hintTier1 = '💡 暗线提示：红狐以魂押契的真相已大白，还差对齐观测舱星盘三环来开启船底暗库。';
+    hintTier1 = '💡 暗线提示：底舱水密门的真相已浮出水面，还差对齐观测舱星盘三环来开启船底暗库。';
     hintTier2 = '📍 精准位置：前往【甲板三 · 星图导航观测舱】中央，点击「⭐ 黄铜星盘三环机关」！';
   } else if (vaultUnlocked && !hasCore) {
     objectiveKey = 'act5_core';
@@ -815,12 +815,12 @@ export function GhostShipMysteryGame({
     } else {
       player.stop(0.3);
     }
-  }, [cutsceneOrigin, deckId, muted, phase]);
+  }, [cutsceneOrigin, muted, phase]);
 
   const handleExitShip = useCallback(() => {
     clearTimers();
     bgmPlayerRef.current?.stop(0.18);
-    soundEngine.playDoorOpen();
+    if (!mutedRef.current) soundEngine.playDoorOpen();
     onExit();
   }, [clearTimers, onExit]);
 
@@ -1270,7 +1270,7 @@ export function GhostShipMysteryGame({
       setEarnedFirstClearCoins(0);
     }
 
-    soundEngine.playSecretUnlock();
+    if (!mutedRef.current) soundEngine.playSecretUnlock();
     koiRef.current?.victoryShower(0.5, 0.45, 48);
 
     finaleTimerRef.current = window.setTimeout(() => {
@@ -1425,16 +1425,8 @@ export function GhostShipMysteryGame({
         if (s.sailGoldenUnfurl < 0.92) {
           s.sailGoldenTarget = true;
         }
-        triggerCinematicShot(s.cinematicCam, {
-          focusX: 286,
-          focusY: 192,
-          zoom: 1.58,
-          durationSec: 2.8,
-          shakeAmp: 3.4,
-          caption: '「咔嚓！断舵铁锁崩裂，鬼雾结界骤然撕开——亡潮冥海与幽灵舰队现形！」',
-          accentHex: '#ef4444',
-          shotKey: 'helm_wheel_solved',
-        });
+        // Avoid zoomed camera shot colliding with the immediate post-minigame cutscene speech bubble
+        cancelCinematicShot(s.cinematicCam);
 
         if (!mutedRef.current) {
           horrorAudio.playLeverPull();
@@ -1465,30 +1457,22 @@ export function GhostShipMysteryGame({
           helmCalibratedRef.current &&
           UPPER_DECK_CLUE_IDS.every((id) => nextClues.includes(id));
         if (allUpperNow && s.deckId === 'cargo_hold') {
-          triggerVaultHatchRevealShot(s);
-        } else {
-          triggerCinematicShot(s.cinematicCam, {
-            focusX: 288,
-            focusY: 138,
-            zoom: 1.56,
-            durationSec: 2.6,
-            shakeAmp: 2.8,
-            caption: '「咔嗒！黄铜星盘三环归位天顶，底舱水密铁门血盐暗锁应声弹开！」',
-            accentHex: '#22d3ee',
-            shotKey: 'astrolabe_eclipse_reveal',
-          });
+          s.vaultHatchTarget = true;
+          vaultHatchRevealPlayedRef.current = true;
         }
+        // Avoid zoomed camera shot colliding with the immediate post-minigame cutscene speech bubble
+        cancelCinematicShot(s.cinematicCam);
 
         if (!mutedRef.current) {
           horrorAudio.playLockUnlock();
           soundEngine.playSecretUnlock();
         }
         koiRef.current?.burst(0.46, 0.42, '#fbbf24', { count: 34, speed: 150 });
-        pushToast('⭐ 血蚀星盘三环归位天顶！赤尾留下的底舱血盐暗码已破解！', 'unlock', 3800);
+        pushToast('⭐ 血蚀星盘三环归位天顶！底舱血盐暗码已破解！', 'unlock', 3800);
         launchCutscene('astrolabe_postgame', ASTROLABE_ALIGNED_BEATS, null);
       }
     },
-    [launchCutscene, pushToast, triggerVaultHatchRevealShot]
+    [launchCutscene, pushToast]
   );
 
   const handleMinigameClose = useCallback(() => {
@@ -1814,12 +1798,19 @@ export function GhostShipMysteryGame({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
+        if (activeDeathId !== null) {
+          return;
+        }
         if (activeMinigame !== null) {
           handleMinigameClose();
           return;
         }
         if (showNotebook) {
           setShowNotebook(false);
+          return;
+        }
+        if (mobileMenuOpen) {
+          setMobileMenuOpen(false);
           return;
         }
         if (phaseRef.current === 'lobby') {
@@ -1905,6 +1896,7 @@ export function GhostShipMysteryGame({
     advanceBeat,
     handleExitShip,
     handleMinigameClose,
+    mobileMenuOpen,
     showNotebook,
     startHotspotCutscene,
   ]);

@@ -1173,7 +1173,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       w: 92,
       h: 40,
       tagX: 320,
-      tagY: 304,
+      tagY: 334,
       walkX: 320,
       walkY: 324,
       accent: '#4ade80',
@@ -2145,9 +2145,12 @@ function drawInteriorNpc(
   const py0 = Math.round(npc.y + 4);
   ctx.fillStyle = 'rgba(15, 14, 28, 0.82)';
   ctx.fillRect(px0, py0, pw, 11);
-  ctx.strokeStyle = hovered ? '#fde047' : npc.accent;
-  ctx.lineWidth = 0.8;
-  ctx.strokeRect(px0 + 0.5, py0 + 0.5, pw - 1, 10);
+  const borderCol = hovered ? '#fde047' : npc.accent;
+  ctx.fillStyle = borderCol;
+  ctx.fillRect(px0, py0, pw, 1);
+  ctx.fillRect(px0, py0 + 10, pw, 1);
+  ctx.fillRect(px0, py0, 1, 11);
+  ctx.fillRect(px0 + pw - 1, py0, 1, 11);
   ctx.fillStyle = '#fef9c3';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, px0 + 4, py0 + 6);
@@ -2178,6 +2181,14 @@ function drawBarnScene(
   }
   rect(ctx, 0, 36, INTERIOR_W, 12, '#3d1b0b');
   rect(ctx, 0, 38, INTERIOR_W, 3, '#7c3e1d');
+  // Architectural depth: ceiling eaves drop shadow, wall-to-floor crevice AO & corner vignette
+  rect(ctx, 0, 48, INTERIOR_W, 4, 'rgba(18, 8, 4, 0.34)');
+  rect(ctx, 0, 52, INTERIOR_W, 3, 'rgba(18, 8, 4, 0.16)');
+  rect(ctx, 0, 0, 14, 220, 'rgba(18, 8, 4, 0.28)');
+  rect(ctx, 14, 0, 10, 220, 'rgba(18, 8, 4, 0.12)');
+  rect(ctx, INTERIOR_W - 14, 0, 14, 220, 'rgba(18, 8, 4, 0.28)');
+  rect(ctx, INTERIOR_W - 24, 0, 10, 220, 'rgba(18, 8, 4, 0.12)');
+  rect(ctx, 0, 215, INTERIOR_W, 5, 'rgba(18, 8, 4, 0.26)');
   // Diagonal barn cross-braces
   ctx.strokeStyle = '#4a220e';
   ctx.lineWidth = 8;
@@ -2792,9 +2803,13 @@ function drawWindmillScene(
   framedRect(ctx, 528, 232, 64, 46, '#78350f');
   rect(ctx, 534, 238, 44, 28, '#1d4ed8'); // cyan blueprint paper!
   rect(ctx, 538, 242, 36, 20, '#2563eb');
+  // Crisp 1px pixel blueprint box & gear sketch (zero strokeRect)
+  rect(ctx, 542, 246, 12, 1, '#bae6fd');
+  rect(ctx, 542, 257, 12, 1, '#bae6fd');
+  rect(ctx, 542, 246, 1, 12, '#bae6fd');
+  rect(ctx, 553, 246, 1, 12, '#bae6fd');
   ctx.strokeStyle = '#bae6fd';
   ctx.lineWidth = 1;
-  ctx.strokeRect(542, 246, 12, 12);
   ctx.beginPath();
   ctx.arc(564, 252, 6, 0, Math.PI * 2);
   ctx.stroke();
@@ -2829,14 +2844,21 @@ function drawSchoolInteriorScene(
 ): void {
   // 1. Cream upper classroom wall + warm honey-oak lower wainscoting + neat wooden baseboard molding!
   rect(ctx, 0, 0, INTERIOR_W, 152, '#fef3c7');
-  // Neat upper wooden ceiling cornice trim
+  // Neat upper wooden ceiling cornice trim + subtle cornice drop shadow & corner AO
   rect(ctx, 0, 0, INTERIOR_W, 7, '#78350f');
   rect(ctx, 0, 7, INTERIOR_W, 2, '#b45309');
+  rect(ctx, 0, 9, INTERIOR_W, 4, 'rgba(42, 24, 12, 0.24)');
+  rect(ctx, 0, 13, INTERIOR_W, 3, 'rgba(42, 24, 12, 0.10)');
+  rect(ctx, 0, 9, 10, 211, 'rgba(42, 24, 12, 0.18)');
+  rect(ctx, 10, 9, 8, 211, 'rgba(42, 24, 12, 0.08)');
+  rect(ctx, INTERIOR_W - 10, 9, 10, 211, 'rgba(42, 24, 12, 0.18)');
+  rect(ctx, INTERIOR_W - 18, 9, 8, 211, 'rgba(42, 24, 12, 0.08)');
   rect(ctx, 0, 152, INTERIOR_W, 68, '#b45309');
   for (let x = 0; x < INTERIOR_W; x += 20) {
     rect(ctx, x, 154, 19, 64, x % 40 === 0 ? '#a16207' : '#92400e');
   }
   rect(ctx, 0, 150, INTERIOR_W, 4, '#78350f');
+  rect(ctx, 0, 154, INTERIOR_W, 3, 'rgba(38, 18, 6, 0.22)');
   // Neat wooden baseboard molding running along the bottom of the wainscoting!
   rect(ctx, 0, 211, 558, 3, '#d97706');
   rect(ctx, 0, 214, 558, 5, '#78350f');
@@ -3453,12 +3475,22 @@ function drawSeasideCafeScene(
   skyMode: SkyMode,
   hoveredId: string | null
 ): void {
-  // 1. Warm sun-bleached driftwood plank walls
+  // 1. Warm sun-bleached driftwood plank walls + ceiling timber cornice drop shadow & corner AO
   rect(ctx, 0, 0, INTERIOR_W, 222, '#7c5534');
   for (let y = 0; y < 222; y += 14) {
     rect(ctx, 0, y, INTERIOR_W, 13, y % 28 === 0 ? '#8a603c' : '#7a5333');
     rect(ctx, 0, y + 13, INTERIOR_W, 1, '#4c321d');
   }
+  // Ceiling timber cornice beam + soft eaves drop shadow & left/right corner AO
+  rect(ctx, 0, 0, INTERIOR_W, 8, '#4c321d');
+  rect(ctx, 0, 6, INTERIOR_W, 2, '#9a6d45');
+  rect(ctx, 0, 8, INTERIOR_W, 4, 'rgba(24, 14, 8, 0.30)');
+  rect(ctx, 0, 12, INTERIOR_W, 3, 'rgba(24, 14, 8, 0.14)');
+  rect(ctx, 0, 8, 12, 214, 'rgba(24, 14, 8, 0.24)');
+  rect(ctx, 12, 8, 8, 214, 'rgba(24, 14, 8, 0.10)');
+  rect(ctx, INTERIOR_W - 12, 8, 12, 214, 'rgba(24, 14, 8, 0.24)');
+  rect(ctx, INTERIOR_W - 20, 8, 8, 214, 'rgba(24, 14, 8, 0.10)');
+  rect(ctx, 0, 217, INTERIOR_W, 5, 'rgba(24, 14, 8, 0.24)');
 
   // 2. Wide Panoramic Arched Sea Window with Rolling Turquoise Waves & Gliding Gulls!
   const wx = 86;
@@ -3777,12 +3809,113 @@ function drawLighthouseInteriorScene(
   ctx.fill();
   drawSoftGlow(ctx, 320, 20, 78, 28, '253,224,71', 0.34, 3);
 
-  // 3. Curved Wooden Spiral Staircase Hugging Left Stone Wall!
-  for (let step = 0; step < 9; step++) {
-    const sx = 42 + Math.round(Math.sin(step * 0.42) * 26);
-    const sy = 56 + step * 18;
-    framedRect(ctx, sx, sy, 58, 10, '#78350f', '#271409');
-    rect(ctx, sx + 52, sy - 14, 3, 16, '#b45309'); // banister rail post
+  // 3. Handcrafted Wooden & Wrought-Iron Spiral Staircase Wrapping Around a Solid Central Newel Column!
+  {
+    const colX = 82;
+    const stairTopY = 34;
+    const stairBotY = 224;
+
+    // Wall-mounted iron gallery landing ring at the top of the spiral stair
+    framedRect(ctx, 38, 34, 92, 8, '#475569', '#0f172a');
+    rect(ctx, 40, 36, 88, 2, '#94a3b8');
+
+    // Back-half spiral oak steps tucked behind the central column (creating true 3D wrap!)
+    const backSteps = [
+      { y: 50, x: 40, w: 42 },
+      { y: 122, x: 40, w: 42 },
+      { y: 194, x: 40, w: 42 },
+    ];
+    for (const bs of backSteps) {
+      rect(ctx, bs.x, bs.y + 9, bs.w, 4, 'rgba(8, 12, 22, 0.38)');
+      framedRect(ctx, bs.x, bs.y, bs.w, 9, '#5c2b0e', '#1c0d06');
+      rect(ctx, bs.x + 1, bs.y + 1, bs.w - 2, 2, '#92400e');
+    }
+
+    // Solid Central Vertical Stone-and-Wrought-Iron Newel Column (y=34..224)
+    rect(ctx, colX + 10, stairTopY, 5, stairBotY - stairTopY, 'rgba(8, 12, 22, 0.36)'); // column cast shadow
+    framedRect(ctx, colX - 7, stairTopY, 15, stairBotY - stairTopY, '#334155', '#0f172a');
+    rect(ctx, colX - 5, stairTopY, 3, stairBotY - stairTopY, '#64748b'); // metallic highlight flute
+    rect(ctx, colX - 4, stairTopY, 1, stairBotY - stairTopY, '#cbd5e1'); // specular rim
+    rect(ctx, colX + 3, stairTopY, 3, stairBotY - stairTopY, '#1e293b'); // dark shadow side
+    // Forged iron collar rings clamping the column at each turn
+    for (let cy = 48; cy < 218; cy += 24) {
+      framedRect(ctx, colX - 9, cy, 19, 4, '#475569', '#0f172a');
+      rect(ctx, colX - 7, cy + 1, 7, 1, '#cbd5e1');
+    }
+    // Stone & iron plinth base anchoring column to watchroom floor
+    framedRect(ctx, colX - 11, stairBotY - 8, 23, 8, '#475569', '#0f172a');
+    rect(ctx, colX - 9, stairBotY - 7, 19, 2, '#94a3b8');
+
+    // Curved Front Oak Spiral Steps (sunlit honey-oak treads, dark recessed risers & wall cast shadows!)
+    interface StairStepNode {
+      x: number;
+      y: number;
+      w: number;
+      railX: number;
+      railY: number;
+    }
+    const frontNodes: StairStepNode[] = [];
+    const totalSteps = 10;
+    for (let i = 0; i < totalSteps; i++) {
+      const sy = 56 + i * 16;
+      const phase = i * 0.62;
+      const swing = Math.sin(phase); // -1 (left) -> +1 (right) wrapping smoothly around column
+      const stepW = Math.round(42 + Math.abs(swing) * 14);
+      const sx =
+        swing >= 0
+          ? Math.round(colX - 4 + swing * 4)
+          : Math.round(colX + 4 - stepW + swing * 4);
+      const railX = swing >= 0 ? sx + stepW - 3 : sx + 3;
+      const railY = sy - 16;
+      frontNodes.push({ x: sx, y: sy, w: stepW, railX, railY });
+
+      // Deep cast shadow directly beneath each cantilevered oak tread
+      rect(ctx, sx + 2, sy + 10, stepW - 2, 5, 'rgba(8, 12, 22, 0.44)');
+      // Wrought-iron diagonal underside support bracket tying step to column
+      rect(ctx, Math.min(colX, sx + Math.floor(stepW / 2)), sy + 9, Math.abs(sx + Math.floor(stepW / 2) - colX) + 4, 2, '#1e293b');
+      // Dark-outlined oak tread + sunlit top surface + dark recessed riser face
+      framedRect(ctx, sx, sy, stepW, 10, '#451a03', '#1a0c04'); // dark riser & outline
+      rect(ctx, sx + 1, sy + 1, stepW - 2, 4, '#b45309'); // warm oak top tread
+      rect(ctx, sx + 1, sy + 1, stepW - 2, 2, '#d97706'); // sunlit upper bevel
+      rect(ctx, sx + 2, sy + 1, Math.max(4, stepW - 8), 1, '#f59e0b'); // crisp tread catchlight
+      rect(ctx, sx + 1, sy + 5, stepW - 2, 4, '#5c280e'); // recessed shadowed riser
+      // Subtle oak plank grain & iron bolt dots
+      rect(ctx, sx + Math.floor(stepW * 0.45), sy + 2, 1, 2, '#78350f');
+      px(ctx, sx + 3, sy + 7, '#94a3b8');
+      px(ctx, sx + stepW - 4, sy + 7, '#94a3b8');
+    }
+
+    // Wrought-Iron Vertical Balusters + Brass Finial Collars rising from every step
+    for (let i = 0; i < frontNodes.length; i++) {
+      const n = frontNodes[i]!;
+      // Baluster outer post + mid-step secondary spindle
+      rect(ctx, n.railX - 1, n.railY, 3, 18, '#0f172a');
+      rect(ctx, n.railX, n.railY + 1, 1, 16, '#64748b');
+      rect(ctx, n.railX - 1, n.railY + 1, 3, 2, '#eab308'); // brass collar
+      const midBalX = Math.round((n.railX + colX) / 2);
+      rect(ctx, midBalX, n.railY + 6, 2, 11, '#1e293b');
+      px(ctx, midBalX, n.railY + 7, '#64748b');
+    }
+
+    // Continuous Curving Brass-and-Oak Handrail linking all balusters smoothly up the spiral!
+    for (let i = 0; i < frontNodes.length - 1; i++) {
+      const a = frontNodes[i]!;
+      const b = frontNodes[i + 1]!;
+      const segs = 12;
+      for (let s = 0; s <= segs; s++) {
+        const u = s / segs;
+        const rx = Math.round(a.railX + (b.railX - a.railX) * u);
+        const ry = Math.round(a.railY + (b.railY - a.railY) * u);
+        rect(ctx, rx - 2, ry - 1, 5, 5, '#1a0c04'); // dark crisp rail outline
+        rect(ctx, rx - 1, ry, 3, 3, '#b45309'); // warm turned oak rail
+        rect(ctx, rx - 1, ry, 2, 1, '#fde047'); // gleaming brass-oak top highlight
+      }
+    }
+    // Polished brass newel ball finial at bottom handrail start
+    const botNode = frontNodes[frontNodes.length - 1]!;
+    fillPixelEllipse(ctx, botNode.railX, botNode.railY, 4, 4, '#78350f');
+    fillPixelEllipse(ctx, botNode.railX, botNode.railY, 3, 3, '#f59e0b');
+    px(ctx, botNode.railX - 1, botNode.railY - 1, '#fef9c3');
   }
 
   // 4. Deep Circular Brass Porthole & Brass Telescope Looking Out at Ocean!
@@ -3805,22 +3938,69 @@ function drawLighthouseInteriorScene(
     const a = (Math.PI * 2 * r) / 8;
     rect(ctx, px0 + Math.cos(a) * 30 - 1, py0 + Math.sin(a) * 30 - 1, 3, 3, '#fde047');
   }
-  // Standing brass telescope on tripod aimed at porthole!
-  ctx.strokeStyle = '#78350f';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(210, 186);
-  ctx.lineTo(196, 224);
-  ctx.moveTo(210, 186);
-  ctx.lineTo(224, 224);
-  ctx.stroke();
-  ctx.strokeStyle = '#f59e0b';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(194, 188);
-  ctx.lineTo(224, 170);
-  ctx.stroke();
-  rect(ctx, 222, 166, 5, 7, '#fde047');
+  // Standing Tapered Multi-Tube Brass Refractor Telescope with Finder Scope & Splayed Wooden Tripod Legs!
+  {
+    // Floor cast shadow under tripod
+    fillPixelEllipse(ctx, 210, 224, 20, 5, 'rgba(10, 12, 20, 0.36)');
+    // Splayed turned mahogany tripod legs (left, center-back, right) with brass ferrules & center spreader
+    const drawTripodLeg = (x0: number, y0: number, x1: number, y1: number, col: string, hi: string) => {
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const lx = Math.round(x0 + (x1 - x0) * u);
+        const ly = Math.round(y0 + (y1 - y0) * u);
+        rect(ctx, lx - 2, ly, 4, 3, '#1e0e06');
+        rect(ctx, lx - 1, ly, 2, 2, col);
+        px(ctx, lx - 1, ly, hi);
+      }
+      // Brass foot cap tip
+      rect(ctx, x1 - 1, y1 - 1, 3, 3, '#eab308');
+    };
+    drawTripodLeg(210, 184, 210, 220, '#5c2c10', '#78350f'); // rear stabilizing leg
+    drawTripodLeg(209, 184, 193, 224, '#78350f', '#b45309'); // left front leg
+    drawTripodLeg(211, 184, 227, 224, '#6b3410', '#a16207'); // right front leg
+    // Brass tripod center spreader & yoke cradle
+    rect(ctx, 198, 206, 24, 2, '#92400e');
+    rect(ctx, 207, 205, 6, 4, '#eab308');
+    framedRect(ctx, 205, 178, 10, 8, '#b45309', '#271409');
+    rect(ctx, 207, 179, 6, 3, '#fde047');
+
+    // Tapered Multi-Tube Brass Refractor Barrel angled smoothly up-right toward the porthole (188,186 -> 230,164)
+    const barrelSegs = 22;
+    for (let i = 0; i <= barrelSegs; i++) {
+      const u = i / barrelSegs; // 0 = eyepiece drawtube (left-low), 1 = objective dew shield (right-high)
+      const bx = Math.round(188 + u * 42);
+      const by = Math.round(186 - u * 22);
+      const thick = u < 0.24 ? 3 : u < 0.78 ? 5 : 7; // 3-stage stepped brass taper!
+      const half = Math.floor(thick / 2);
+      rect(ctx, bx - 1, by - half - 1, 4, thick + 2, '#241206'); // crisp dark outline
+      rect(ctx, bx, by - half, 3, thick, u < 0.24 ? '#b45309' : '#d97706');
+      rect(ctx, bx, by - half, 3, Math.max(1, half), '#f59e0b');
+      px(ctx, bx, by - half, '#fef08a'); // gleaming top specular ridge
+      // Decorative brass flange rings at tube stage junctions
+      if (i === 5 || i === 17) {
+        rect(ctx, bx - 1, by - half - 2, 3, thick + 4, '#451a03');
+        rect(ctx, bx, by - half - 1, 2, thick + 2, '#fde047');
+      }
+    }
+    // Dark rubber eyepiece cup (lower-left) & blue-tinted objective glass lens glint (upper-right)
+    framedRect(ctx, 184, 184, 5, 5, '#1e293b', '#090d16');
+    rect(ctx, 229, 161, 4, 7, '#0f172a');
+    rect(ctx, 230, 162, 2, 5, '#38bdf8');
+    px(ctx, 230, 163, '#ffffff');
+
+    // Miniature Parallel Brass Finder Scope mounted on twin brackets above main tube!
+    rect(ctx, 203, 171, 2, 5, '#78350f');
+    rect(ctx, 217, 164, 2, 5, '#78350f');
+    for (let f = 0; f <= 10; f++) {
+      const u = f / 10;
+      const fx = Math.round(199 + u * 22);
+      const fy = Math.round(172 - u * 11);
+      rect(ctx, fx - 1, fy - 1, 3, 4, '#241206');
+      rect(ctx, fx, fy, 2, 2, '#eab308');
+      px(ctx, fx, fy, '#fef9c3');
+    }
+  }
   if (hoveredId === 'lighthouseTelescope') {
     drawSoftGlow(ctx, 210, 174, 42, 42, '56,189,248', 0.26, 2);
   }
@@ -3845,19 +4025,52 @@ function drawLighthouseInteriorScene(
   drawWallSconce(576, 120, 2.3);
 
   // Framed Vintage Sea-Tide Chart on central stone wall (x=336..412, y=82..136)
+  // Enriched with coastal landmass contours, dotted sea route & pixel compass rose!
   framedRect(ctx, 336, 82, 76, 54, '#78350f', '#0f172a');
+  rect(ctx, 339, 85, 70, 48, '#b45309'); // inner gilded frame fillet
   rect(ctx, 340, 86, 68, 46, '#fef3c7');
-  rect(ctx, 342, 88, 64, 42, '#fde68a');
-  // Sea contour waves & red star-beacon mark inside chart
-  ctx.strokeStyle = '#0369a1';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(346, 116);
-  ctx.quadraticCurveTo(364, 98, 382, 110);
-  ctx.quadraticCurveTo(394, 118, 402, 100);
-  ctx.stroke();
-  rect(ctx, 388, 97, 4, 4, '#dc2626');
-  px(ctx, 389, 98, '#fef08a');
+  rect(ctx, 342, 88, 64, 42, '#f5e4b8');
+  // Faint parchment latitude/longitude graticule lines
+  rect(ctx, 342, 108, 64, 1, 'rgba(146, 64, 14, 0.16)');
+  rect(ctx, 374, 88, 1, 42, 'rgba(146, 64, 14, 0.16)');
+  // Coastal landmass contours (upper-left mainland peninsula & right cove isle) with sepia coast outline
+  rect(ctx, 342, 88, 22, 12, '#856038');
+  rect(ctx, 342, 88, 20, 10, '#c8b282');
+  rect(ctx, 342, 98, 13, 6, '#856038');
+  rect(ctx, 342, 98, 11, 5, '#c8b282');
+  rect(ctx, 345, 91, 9, 4, '#a69666'); // inland ridge contour
+  // Eastern rocky lighthouse headland island
+  rect(ctx, 386, 93, 18, 14, '#856038');
+  rect(ctx, 387, 94, 16, 12, '#c8b282');
+  rect(ctx, 391, 106, 12, 6, '#856038');
+  rect(ctx, 392, 106, 10, 5, '#c8b282');
+  // Subtle sea-depth wave contour ticks
+  rect(ctx, 366, 94, 8, 1, '#0284c7');
+  rect(ctx, 372, 122, 12, 1, '#0284c7');
+  // Dotted nautical sea route curving from western port to eastern lighthouse beacon!
+  const routePts: [number, number][] = [
+    [354, 104],
+    [359, 107],
+    [364, 111],
+    [369, 112],
+    [374, 109],
+    [379, 105],
+    [384, 101],
+    [389, 99],
+  ];
+  for (const [rx, ry] of routePts) {
+    rect(ctx, rx, ry, 2, 2, '#0369a1');
+  }
+  // Red lighthouse star-beacon mark at route destination
+  rect(ctx, 392, 97, 4, 4, '#dc2626');
+  px(ctx, 393, 98, '#fef08a');
+  // Miniature pixel compass rose in lower-left chart corner (cx=352, cy=120)
+  rect(ctx, 348, 119, 9, 3, '#78350f');
+  rect(ctx, 351, 116, 3, 9, '#78350f');
+  rect(ctx, 352, 115, 1, 11, '#b45309'); // N-S pointer
+  rect(ctx, 347, 120, 11, 1, '#b45309'); // E-W pointer
+  px(ctx, 352, 115, '#dc2626'); // North red tip!
+  px(ctx, 352, 120, '#fef08a'); // brass center pin
 
   // Mounted Brass & Mahogany Ship's Helm Wheel on Right Brick Wall (cx=466, cy=114)!
   const hwX = 466;
@@ -3986,10 +4199,64 @@ function drawLighthouseInteriorScene(
     drawSoftGlow(ctx, tx + 47, ty + 24, 54, 28, '251,191,36', 0.28, 2);
   }
 
-  // 7. Cozy Crimson Velvet Keeper's Armchair & Glowing Storm Lantern on Lower-Left!
-  framedRect(ctx, 68, 250, 56, 48, '#991b1b', '#450a0a');
-  framedRect(ctx, 76, 266, 40, 24, '#dc2626', '#7f1d1d');
-  rect(ctx, 78, 268, 36, 3, '#f87171');
+  // 7. Sculpted Tufted Burgundy-Leather Winged Captain's Armchair & Glowing Storm Lantern on Lower-Left!
+  {
+    const cx = 96;
+    // Soft grounded floor cast shadow under winged armchair & side table
+    fillPixelEllipse(ctx, cx, 299, 31, 6, 'rgba(10, 8, 14, 0.42)');
+    // Carved dark mahogany cabriole feet
+    framedRect(ctx, cx - 23, 290, 6, 9, '#5c280e', '#1c0a04');
+    rect(ctx, cx - 22, 291, 2, 7, '#92400e');
+    framedRect(ctx, cx + 17, 290, 6, 9, '#5c280e', '#1c0a04');
+    rect(ctx, cx + 18, 291, 2, 7, '#92400e');
+    // Tall curved winged burgundy-leather backrest with flared upper wing cheeks
+    framedRect(ctx, cx - 22, 240, 44, 34, '#6b121c', '#24060a');
+    rect(ctx, cx - 20, 238, 40, 4, '#24060a'); // arched crown outline
+    rect(ctx, cx - 18, 239, 36, 4, '#881337'); // arched crown leather top
+    rect(ctx, cx - 16, 240, 32, 2, '#be123c'); // warm top highlight
+    // Left & right flared wingback side cheeks
+    framedRect(ctx, cx - 26, 244, 8, 26, '#7f1d1d', '#24060a');
+    rect(ctx, cx - 24, 246, 3, 22, '#b91c1c');
+    framedRect(ctx, cx + 18, 244, 8, 26, '#7f1d1d', '#24060a');
+    rect(ctx, cx + 21, 246, 3, 22, '#520d15');
+    // Inner tufted burgundy leather backrest panel + diamond button dimples!
+    rect(ctx, cx - 17, 243, 34, 26, '#991b1b');
+    rect(ctx, cx - 15, 244, 30, 3, '#dc2626');
+    const tuftButtons: [number, number][] = [
+      [cx - 9, 250],
+      [cx, 250],
+      [cx + 9, 250],
+      [cx - 5, 258],
+      [cx + 5, 258],
+    ];
+    for (const [tx0, ty0] of tuftButtons) {
+      rect(ctx, tx0 - 1, ty0 - 1, 3, 3, '#520d15'); // recessed diamond crease
+      px(ctx, tx0, ty0, '#3b0712'); // leather button
+      px(ctx, tx0 - 1, ty0 - 1, '#dc2626'); // puff highlight
+    }
+    // Plump beveled burgundy leather seat cushion + mahogany lower apron rail
+    framedRect(ctx, cx - 24, 284, 48, 8, '#5c280e', '#1c0a04');
+    rect(ctx, cx - 22, 286, 44, 2, '#92400e');
+    framedRect(ctx, cx - 21, 268, 42, 17, '#991b1b', '#24060a');
+    rect(ctx, cx - 19, 270, 38, 12, '#b91c1c');
+    rect(ctx, cx - 18, 270, 36, 3, '#ef4444'); // warm leather cushion highlight
+    rect(ctx, cx - 19, 280, 38, 2, '#6b121c'); // front piping welt shadow
+    // Rolled padded armrests curving down left & right with gleaming brass nailhead studs!
+    framedRect(ctx, cx - 28, 264, 10, 23, '#7f1d1d', '#24060a');
+    rect(ctx, cx - 26, 265, 6, 4, '#dc2626'); // rolled arm top highlight
+    rect(ctx, cx - 26, 269, 6, 15, '#991b1b');
+    framedRect(ctx, cx + 18, 264, 10, 23, '#7f1d1d', '#24060a');
+    rect(ctx, cx + 20, 265, 6, 4, '#dc2626');
+    rect(ctx, cx + 20, 269, 6, 15, '#881337');
+    // Brass nailhead trim studs along front rolled arm facings & lower apron!
+    for (let s = 0; s < 4; s++) {
+      px(ctx, cx - 26 + s * 2, 267 + (s % 2), '#fde047');
+      px(ctx, cx + 20 + s * 2, 267 + (s % 2), '#fde047');
+    }
+    for (let sx = cx - 20; sx <= cx + 20; sx += 5) {
+      px(ctx, sx, 286, '#fbbf24');
+    }
+  }
   // Side lantern table + glowing storm lantern
   framedRect(ctx, 128, 264, 20, 28, '#78350f');
   drawSoftGlow(ctx, 138, 254, 24, 22, '251,191,36', 0.28, 3);
@@ -4466,14 +4733,19 @@ function drawRamenInteriorScene(
     rect(ctx, x, 128, 13, 94, x % 28 === 0 ? '#854d0e' : '#78350f');
     rect(ctx, x + 13, 128, 1, 94, '#451a03');
   }
-  // Dark mahogany izakaya ceiling & structural crossbeams!
+  // Dark mahogany izakaya ceiling & structural crossbeams + cornice drop shadow & corner AO!
   framedRect(ctx, 0, 0, INTERIOR_W, 26, '#3b180c', '#1c0a04');
   rect(ctx, 0, 22, INTERIOR_W, 3, '#78350f');
+  rect(ctx, 0, 26, INTERIOR_W, 4, 'rgba(24, 10, 4, 0.30)');
+  rect(ctx, 0, 30, INTERIOR_W, 3, 'rgba(24, 10, 4, 0.14)');
+  rect(ctx, 0, 26, 20, 196, 'rgba(24, 10, 4, 0.22)');
+  rect(ctx, INTERIOR_W - 20, 26, 20, 196, 'rgba(24, 10, 4, 0.22)');
   for (const px0 of [12, 160, 456, 612]) {
     framedRect(ctx, px0, 0, 16, 222, '#451a03', '#1c0a04');
     rect(ctx, px0 + 3, 0, 3, 222, '#78350f');
   }
   framedRect(ctx, 0, 124, INTERIOR_W, 8, '#451a03', '#1c0a04');
+  rect(ctx, 0, 132, INTERIOR_W, 4, 'rgba(24, 10, 4, 0.28)');
 
   // 2. Traditional Shoji Lattice Night-Market Window (Upper-Left, Clipped Sky!)
   const wx = 38;

@@ -76,54 +76,32 @@ export function bevelRect(
   }
 }
 
-/**
- * Auto-applies a crisp 1px Terraria-style dark pixel outline around any non-transparent sprite canvas!
- */
-function applyPixelOutline(src: HTMLCanvasElement, outlineHex = '#23140e'): HTMLCanvasElement {
-  const w = src.width;
-  const h = src.height;
-  const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
-  const sData = sCtx.getImageData(0, 0, w, h).data;
-  const [or, og, ob] = hexToRgb(outlineHex);
-  const dImg = oCtx.createImageData(w, h);
-  const dData = dImg.data;
+// 5x5 integer pixel-art 'z' glyph for sleeping pet emote (zero anti-aliased fillText)
+const PIXEL_Z_GLYPH = [
+  '11111',
+  '00010',
+  '00100',
+  '01000',
+  '11111',
+] as const;
 
-  const isOpaque = (x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return false;
-    return sData[(y * w + x) * 4 + 3] > 128;
-  };
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      if (isOpaque(x, y)) {
-        dData[i] = sData[i];
-        dData[i + 1] = sData[i + 1];
-        dData[i + 2] = sData[i + 2];
-        dData[i + 3] = sData[i + 3];
-      } else if (
-        isOpaque(x - 1, y) ||
-        isOpaque(x + 1, y) ||
-        isOpaque(x, y - 1) ||
-        isOpaque(x, y + 1)
-      ) {
-        dData[i] = or;
-        dData[i + 1] = og;
-        dData[i + 2] = ob;
-        dData[i + 3] = 255;
-      }
-    }
-  }
-  oCtx.putImageData(dImg, 0, 0);
-  return out;
+function drawTaperedPixelShadow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  halfW: number,
+  alpha: number
+) {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const midW = Math.max(4, Math.round(halfW));
+  const rimW = Math.max(2, midW - 3);
+  ctx.fillStyle = `rgba(20, 12, 8, ${alpha})`;
+  // Crisp 3-row tapered pixel oval shadow
+  ctx.fillRect(rx - rimW, ry - 2, rimW * 2, 1);
+  ctx.fillRect(rx - midW, ry - 1, midW * 2, 2);
+  ctx.fillRect(rx - rimW, ry + 1, rimW * 2, 1);
 }
-
-// Sprite cache so rendering 60fps has near-zero CPU cost
-const spriteCache = new Map<string, HTMLCanvasElement>();
 
 /**
  * Renders a koi-fish-grade 72x96 hi-res pixel character sprite (2x native 1280x720 pixel density)
@@ -178,9 +156,7 @@ export function drawWorldCharacter(
         : config.species === 'bunny' || config.species === 'deer'
         ? 9
         : 10;
-    ctx.fillStyle = 'rgba(20, 12, 8, 0.32)';
-    ctx.fillRect(Math.round(x - shadowHalfW), Math.round(y - 2), shadowHalfW * 2, 4);
-    ctx.fillRect(Math.round(x - (shadowHalfW - 2)), Math.round(y - 3), (shadowHalfW - 2) * 2, 6);
+    drawTaperedPixelShadow(ctx, x, y, shadowHalfW, 0.32);
   }
 
   // Exact 36x48 world footprint preserves hitboxes, emotes & sleeping alignment at 2x native sharpness
@@ -221,9 +197,7 @@ export function drawWorldPet(
       : config.species === 'panda' || state === 'sleeping'
       ? 12
       : 11;
-  ctx.fillStyle = 'rgba(20, 12, 8, 0.28)';
-  ctx.fillRect(Math.round(x - shadowHalfW), Math.round(y - 2), shadowHalfW * 2, 4);
-  ctx.fillRect(Math.round(x - (shadowHalfW - 2)), Math.round(y - 3), (shadowHalfW - 2) * 2, 6);
+  drawTaperedPixelShadow(ctx, x, y, shadowHalfW, 0.28);
 
   // Exact 34x26 world footprint preserves natural companion scale at 2x native sharpness
   const drawW = 34;
@@ -241,8 +215,18 @@ export function drawWorldPet(
 
   if (state === 'sleeping') {
     const floatY = (timeMs / 45) % 14;
-    ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 9px monospace';
-    ctx.fillText('z', Math.round(x + 4), Math.round(y - 20 - floatY));
+    const gx = Math.round(x + 4);
+    const gy = Math.round(y - 25 - floatY);
+    for (let r = 0; r < PIXEL_Z_GLYPH.length; r++) {
+      const row = PIXEL_Z_GLYPH[r];
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] === '1') {
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(gx + c + 1, gy + r + 1, 1, 1);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(gx + c, gy + r, 1, 1);
+        }
+      }
+    }
   }
 }

@@ -769,7 +769,7 @@ export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, timeMs: 
   }
 
   // -------------------------------------------------------------------------
-  // 1D. Woodgrain Loft Ladder (x=904..1000, y=36..400)
+  // 1D. Woodgrain Loft Ladder + Dark-Oak Ceiling Loft Hatch (x=876..1028, y=0..402)
   // -------------------------------------------------------------------------
   {
     const lx = 904;
@@ -777,42 +777,127 @@ export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, timeMs: 
     const ly = 36;
     const lh = 364;
 
-    // Cast wall drop shadow behind rails
-    pRect(ctx, lx + 5, ly + 4, 16, lh, '#1c0f07', 0.24);
-    pRect(ctx, rx + 5, ly + 4, 16, lh, '#1c0f07', 0.24);
+    // 1. Framed dark-oak ceiling loft hatch / trapdoor bezel at y=0..40
+    const hx = 876;
+    const hw = 152;
+    // Soft cast shadow on wallpaper directly under the ceiling hatch frame
+    pRect(ctx, hx + 2, 40, hw, 7, '#1c0f07', 0.28);
+    pRect(ctx, hx + 6, 47, hw - 8, 4, '#1c0f07', 0.14);
+    // Outer dark-oak ceiling trim casing
+    bevelRect(ctx, hx, 0, hw, 40, '#4a2511', '#1c0f07');
+    drawWoodPanel(ctx, hx + 4, 2, hw - 8, 34, '#5c3118', '#241108', false);
+    // Recessed attic hatch cavity & interior loft timber joists
+    rect(ctx, hx + 14, 4, hw - 28, 24, '#140904');
+    rect(ctx, hx + 16, 6, hw - 32, 20, '#1f0e06');
+    // Subtle warm loft skylight glow peeking down through the hatch seam
+    pRect(ctx, hx + 20, 8, hw - 40, 12, '#f59e0b', 0.12);
+    pRect(ctx, hx + 28, 10, hw - 56, 7, '#fde68a', 0.08);
+    // Interior recessed dark-oak trapdoor slat grooves
+    for (let jx = hx + 32; jx < hx + hw - 24; jx += 22) {
+      rect(ctx, jx, 6, 2, 20, '#2e160a');
+      pRect(ctx, jx + 2, 6, 1, 20, '#6b3c1c', 0.35);
+    }
+    // Beveled lower hatch lip molding (y=28..40)
+    drawWoodPanel(ctx, hx + 2, 28, hw - 4, 12, '#6b3c1c', '#241108', false);
+    rect(ctx, hx + 4, 29, hw - 8, 2, '#b48050');
+    rect(ctx, hx + 4, 37, hw - 8, 2, '#3b1e0a');
+    // Twin forged brass hatch hinges mounted cleanly on the bezel (left & right)
+    for (const hgx of [hx + 16, hx + hw - 34]) {
+      // Hinge drop shadow
+      pRect(ctx, hgx + 1, 27, 18, 13, '#1c0f07', 0.3);
+      // Upper & lower brass hinge leaves
+      bevelRect(ctx, hgx, 24, 18, 14, '#ca8a04', '#451a03');
+      rect(ctx, hgx + 2, 26, 14, 2, '#fef08a');
+      // Cylindrical hinge barrel knuckle along seam (y=30..33)
+      rect(ctx, hgx - 1, 29, 20, 4, '#451a03');
+      rect(ctx, hgx, 30, 18, 2, '#facc15');
+      rect(ctx, hgx + 2, 30, 5, 1, '#fef9c3');
+      rect(ctx, hgx + 11, 30, 5, 1, '#fef9c3');
+      // Brass hinge screws
+      drawBrassRivet(ctx, hgx + 3, 25);
+      drawBrassRivet(ctx, hgx + 12, 25);
+      drawBrassRivet(ctx, hgx + 3, 34);
+      drawBrassRivet(ctx, hgx + 12, 34);
+    }
+    // Center brass hatch pull-ring latch
+    rect(ctx, hx + 70, 31, 12, 7, '#451a03');
+    rect(ctx, hx + 71, 32, 10, 5, '#ca8a04');
+    rect(ctx, hx + 73, 33, 6, 3, '#3b1e0a');
+    px(ctx, hx + 72, 32, '#fef9c3');
 
-    // Rounded shaded oak rungs with cast shadows & dowel pegs
+    // 2. Grounded floor contact shadows directly under both ladder feet (y=400)
+    drawPixelEllipse(ctx, lx + 10, 401, 15, 4, '#1c0f07', 0.34);
+    drawPixelEllipse(ctx, rx + 10, 401, 15, 4, '#1c0f07', 0.34);
+    pRect(ctx, lx + 4, 399, rx - lx + 16, 4, '#1c0f07', 0.16);
+    drawPixelEllipse(ctx, lx + 8, 400, 10, 2, '#0f0703', 0.48);
+    drawPixelEllipse(ctx, rx + 8, 400, 10, 2, '#0f0703', 0.48);
+
+    // 3. Subtle layered wall cast shadow behind rails & ladder span
+    pRect(ctx, lx + 14, ly + 4, rx - lx - 10, lh - 4, '#1c0f07', 0.08);
+    pRect(ctx, lx + 5, ly + 4, 18, lh - 4, '#1c0f07', 0.26);
+    pRect(ctx, rx + 5, ly + 4, 18, lh - 4, '#1c0f07', 0.26);
+    pRect(ctx, lx + 9, ly + 6, 16, lh - 6, '#1c0f07', 0.12);
+    pRect(ctx, rx + 9, ly + 6, 16, lh - 6, '#1c0f07', 0.12);
+
+    // 4. Rounded shaded oak rungs with wall cast shadows & woodgrain streaks
     for (let ry = 84; ry <= 368; ry += 48) {
-      // Wall drop shadow below rung
-      pRect(ctx, lx + 14, ry + 13, rx - lx - 12, 5, '#1c0f07', 0.22);
+      // Soft two-step wall drop shadow below rung
+      pRect(ctx, lx + 15, ry + 13, rx - lx - 10, 6, '#1c0f07', 0.24);
+      pRect(ctx, lx + 17, ry + 19, rx - lx - 14, 3, '#1c0f07', 0.1);
       // Rung body
       rect(ctx, lx + 12, ry, rx - lx - 8, 14, '#2a1508');
       rect(ctx, lx + 13, ry + 1, rx - lx - 10, 12, '#a47148');
       rect(ctx, lx + 13, ry + 1, rx - lx - 10, 3, '#d4a373');
-      rect(ctx, lx + 13, ry + 2, rx - lx - 10, 1, '#e6be94');
+      rect(ctx, lx + 13, ry + 2, rx - lx - 10, 1, '#e8c49a');
       rect(ctx, lx + 13, ry + 10, rx - lx - 10, 3, '#6b4226');
       // Subtle woodgrain streaks along rung
-      pRect(ctx, lx + 24, ry + 6, 22, 1, '#7c4d2b', 0.6);
-      pRect(ctx, lx + 54, ry + 8, 18, 1, '#7c4d2b', 0.6);
+      pRect(ctx, lx + 24, ry + 6, 22, 1, '#7c4d2b', 0.65);
+      pRect(ctx, lx + 54, ry + 8, 18, 1, '#7c4d2b', 0.65);
+      pRect(ctx, lx + 34, ry + 4, 14, 1, '#e6be94', 0.45);
     }
 
-    // Left & right beveled oak side rails
-    drawWoodPanel(ctx, lx, ly, 16, lh, '#754626', '#2a1508', true);
-    drawWoodPanel(ctx, rx, ly, 16, lh, '#754626', '#2a1508', true);
+    // 5. Left & right beveled oak side rails with rich vertical woodgrain
+    for (const railX of [lx, rx]) {
+      drawWoodPanel(ctx, railX, ly, 16, lh, '#754626', '#2a1508', true);
+      // Crisp sunlit left bevel & deep right shadow bevel
+      rect(ctx, railX + 2, ly + 2, 2, lh - 4, '#b07b4f');
+      pRect(ctx, railX + 4, ly + 2, 1, lh - 4, '#d4a373', 0.45);
+      rect(ctx, railX + 12, ly + 2, 2, lh - 4, '#4a2511');
+      // Richer organic vertical woodgrain streaks & subtle knot eyes
+      for (let gy = ly + 18; gy < ly + lh - 18; gy += 34) {
+        const off = Math.floor(hash2d(railX, gy) * 5);
+        pRect(ctx, railX + 5 + off, gy, 1, 20, '#4a2511', 0.55);
+        pRect(ctx, railX + 6 + off, gy + 4, 1, 14, '#c48f5a', 0.4);
+      }
+      // Iron/rubber non-slip ladder foot shoe anchored firmly at y=392..400
+      bevelRect(ctx, railX - 1, ly + lh - 8, 18, 8, '#334155', '#0f172a');
+      rect(ctx, railX + 1, ly + lh - 7, 14, 2, '#64748b');
+      px(ctx, railX + 3, ly + lh - 4, '#cbd5e1');
+      px(ctx, railX + 12, ly + lh - 4, '#cbd5e1');
+    }
 
-    // Top iron loft mounting hooks
+    // 6. Top iron loft mounting brackets hooking solidly into the ceiling hatch lip
     for (const mx of [lx - 1, rx - 1]) {
-      bevelRect(ctx, mx, ly, 18, 10, '#475569', '#0f172a');
-      px(ctx, mx + 4, ly + 4, '#e2e8f0');
-      px(ctx, mx + 13, ly + 4, '#e2e8f0');
+      bevelRect(ctx, mx, ly - 3, 18, 13, '#475569', '#0f172a');
+      rect(ctx, mx + 2, ly - 1, 14, 2, '#94a3b8');
+      drawBrassRivet(ctx, mx + 3, ly + 3);
+      drawBrassRivet(ctx, mx + 12, ly + 3);
     }
 
-    // Wooden dowel pegs on rails aligned with every rung
+    // 7. Recessed mortise-and-tenon joints & twin oak dowel pegs aligned with every rung
     for (let ry = 84; ry <= 368; ry += 48) {
-      for (const px0 of [lx + 5, rx + 5]) {
-        rect(ctx, px0, ry + 4, 6, 6, '#3b1e0a');
-        rect(ctx, px0 + 1, ry + 5, 4, 4, '#c48f5a');
-        px(ctx, px0 + 1, ry + 5, '#edd0ae');
+      for (const railX of [lx, rx]) {
+        // Recessed mortise socket shadow + end-grain tenon block
+        rect(ctx, railX + 3, ry + 2, 10, 10, '#241108');
+        rect(ctx, railX + 4, ry + 3, 8, 8, '#8c5730');
+        rect(ctx, railX + 4, ry + 3, 8, 2, '#b58052');
+        rect(ctx, railX + 4, ry + 9, 8, 2, '#593118');
+        // Raised rounded wooden dowel peg with top-left highlight & bottom micro-shadow
+        pRect(ctx, railX + 6, ry + 6, 5, 5, '#1c0f07', 0.45);
+        rect(ctx, railX + 5, ry + 4, 6, 6, '#3b1e0a');
+        rect(ctx, railX + 6, ry + 5, 4, 4, '#c48f5a');
+        px(ctx, railX + 6, ry + 5, '#f5dec0');
+        px(ctx, railX + 9, ry + 8, '#6b3c1c');
       }
     }
 
@@ -1416,7 +1501,7 @@ export function drawHiResLoftScene(
   ctx.imageSmoothingEnabled = false;
 
   // -------------------------------------------------------------------------
-  // 3A. Dimensional Descending Oak Staircase (x=72..220, y=164..400)
+  // 3A. Dimensional Descending Oak Staircase with Balustrades & Brass Sconce (x=72..220, y=164..402)
   // -------------------------------------------------------------------------
   {
     // Framed wooden plaque "← 返回客厅" (x=72..220, y=164..208)
@@ -1433,40 +1518,149 @@ export function drawHiResLoftScene(
     const sy = 214;
     const sw = 132;
     const sh = 186;
-    pRect(ctx, sx + 4, sy + 4, sw, sh, '#1c0f07', 0.26);
-    bevelRect(ctx, sx, sy, sw, sh, '#6b3c1c', '#2a1508');
-    // Recessed shadowy stairwell interior
-    rect(ctx, sx + 10, sy + 10, sw - 20, sh - 12, '#2a170c');
-    rect(ctx, sx + 10, sy + 10, sw - 20, 48, '#3b2112');
-    rect(ctx, sx + 10, sy + 130, sw - 20, 54, '#1a0d06');
+    const sconcePulse = 0.86 + 0.14 * Math.sin(timeMs / 260);
+    pRect(ctx, sx + 4, sy + 4, sw, sh, '#1c0f07', 0.28);
+    bevelRect(ctx, sx, sy, sw, sh, '#6b3c1c', '#241108');
+    // Outer stairwell frame timber grain trim
+    rect(ctx, sx + 2, sy + 2, sw - 4, 3, '#a47148');
+    rect(ctx, sx + 2, sy + 2, 3, sh - 4, '#9a6338');
+    rect(ctx, sx + sw - 5, sy + 2, 3, sh - 4, '#4a2511');
+
+    // Recessed shadowy stairwell interior (deeper depth gradient top -> bottom)
+    rect(ctx, sx + 10, sy + 10, sw - 20, sh - 12, '#241209');
+    rect(ctx, sx + 10, sy + 10, sw - 20, 44, '#3a1f10');
+    rect(ctx, sx + 10, sy + 126, sw - 20, 58, '#140904');
+
+    // Warm brass wall sconce & stepped ambient light pool inside upper stairwell
+    const scx = sx + Math.floor(sw / 2);
+    const scy = sy + 20;
+    drawPixelEllipse(ctx, scx, scy + 6, 46, 36, '#f59e0b', 0.14 * sconcePulse);
+    drawPixelEllipse(ctx, scx, scy + 4, 28, 22, '#fde047', 0.18 * sconcePulse);
+    drawPixelEllipse(ctx, scx, scy + 2, 14, 11, '#fef9c3', 0.24 * sconcePulse);
+    // Brass sconce wall backplate & curved bracket
+    bevelRect(ctx, scx - 6, scy - 7, 12, 14, '#b45309', '#451a03');
+    rect(ctx, scx - 4, scy - 5, 8, 2, '#fde047');
+    rect(ctx, scx - 2, scy + 1, 4, 6, '#92400e');
+    // Glowing amber glass lantern globe
+    rect(ctx, scx - 5, scy - 3, 10, 9, '#451a03');
+    rect(ctx, scx - 4, scy - 2, 8, 7, '#f59e0b');
+    rect(ctx, scx - 3, scy - 1, 6, 5, '#fef08a');
+    rect(ctx, scx - 1, scy, 2, 3, '#ffffff');
+    // Brass cap & finial
+    rect(ctx, scx - 6, scy - 4, 12, 2, '#ca8a04');
+    rect(ctx, scx - 2, scy - 6, 4, 2, '#facc15');
 
     // Left & right oak stair stringers
     drawWoodPanel(ctx, sx + 10, sy + 10, 12, sh - 12, '#7c4d2b', '#2a1508', true);
     drawWoodPanel(ctx, sx + sw - 22, sy + 10, 12, sh - 12, '#7c4d2b', '#2a1508', true);
 
-    // 6 dimensional shaded oak stair treads descending smoothly
+    // 6 dimensional shaded oak stair treads with deepened tread-vs-riser bevel contrast
     for (let step = 0; step < 6; step++) {
-      const ty = sy + 20 + step * 27;
+      const ty = sy + 32 + step * 25;
       const inset = Math.max(0, 5 - step);
       const tx = sx + 22 + inset;
       const tw = sw - 44 - inset * 2;
-      // Vertical riser shadow
-      rect(ctx, tx, ty + 14, tw, 13, '#4a2610');
-      rect(ctx, tx, ty + 14, tw, 3, '#2a1508');
-      // Tread top with woodgrain & bullnose front highlight
-      rect(ctx, tx - 2, ty, tw + 4, 15, '#2a1508');
-      rect(ctx, tx - 1, ty + 1, tw + 2, 13, '#a47148');
-      rect(ctx, tx - 1, ty + 1, tw + 2, 3, '#d4a373');
-      rect(ctx, tx - 1, ty + 11, tw + 2, 3, '#7c4d2b');
-      // Subtle grain lines across tread
-      pRect(ctx, tx + 10, ty + 6, Math.floor(tw * 0.4), 1, '#7c4d2b', 0.55);
-      pRect(ctx, tx + Math.floor(tw * 0.55), ty + 8, Math.floor(tw * 0.3), 1, '#c48f5a', 0.55);
+      const warmth = Math.max(0, 1 - step * 0.16);
+      // Deep shadowed vertical riser panel with overhanging bullnose shadow
+      rect(ctx, tx, ty + 13, tw, 12, '#32180b');
+      rect(ctx, tx, ty + 13, tw, 4, '#1b0c05');
+      pRect(ctx, tx + 2, ty + 23, tw - 4, 2, '#4a2610', 0.65);
+      // Recessed vertical riser paneling ticks
+      pRect(ctx, tx + Math.floor(tw * 0.33), ty + 17, 1, 6, '#1f0e06', 0.7);
+      pRect(ctx, tx + Math.floor(tw * 0.66), ty + 17, 1, 6, '#1f0e06', 0.7);
+      // Bright honey-oak bullnose tread top with crisp bevel contrast
+      rect(ctx, tx - 2, ty, tw + 4, 14, '#1e0e06');
+      rect(ctx, tx - 1, ty + 1, tw + 2, 12, '#b07645');
+      // Sunlit / sconce-lit bullnose upper bevel & crisp specular lip
+      rect(ctx, tx - 1, ty + 1, tw + 2, 3, '#e2b480');
+      rect(ctx, tx, ty + 1, tw, 1, '#f5d7ae');
+      if (warmth > 0.2) {
+        pRect(ctx, tx + 6, ty + 2, tw - 12, 4, '#fef08a', 0.16 * warmth * sconcePulse);
+      }
+      // Deep lower bullnose front-edge shadow lip
+      rect(ctx, tx - 1, ty + 10, tw + 2, 3, '#6e3f1d');
+      rect(ctx, tx - 1, ty + 12, tw + 2, 1, '#3b1e0a');
+      // Subtle woodgrain streaks across tread
+      pRect(ctx, tx + 10, ty + 6, Math.floor(tw * 0.36), 1, '#7c4d2b', 0.6);
+      pRect(ctx, tx + Math.floor(tw * 0.54), ty + 8, Math.floor(tw * 0.28), 1, '#d4a373', 0.55);
     }
 
-    // Turned wooden newel posts & handrail trim on bottom corners
-    for (const nx of [sx + 6, sx + sw - 18]) {
-      bevelRect(ctx, nx, sy + sh - 52, 12, 52, '#8b522c', '#2a1508');
-      bevelRect(ctx, nx - 2, sy + sh - 58, 16, 8, '#a47148', '#2a1508');
+    // Connected Left & Right Oak Balustrades:
+    // Upper stairwell frame anchors -> diagonal mitered oak handrails -> turned vertical spindles -> bottom newel posts!
+    for (const side of [-1, 1] as const) {
+      const isLeft = side === -1;
+      const topX = isLeft ? sx + 21 : sx + sw - 21;
+      const topY = sy + 42;
+      const newelCenterX = isLeft ? sx + 10 : sx + sw - 10;
+      const newelTopY = sy + sh - 54;
+      const newelBaseY = sy + sh;
+
+      // Grounded floor contact shadow under bottom newel post
+      drawPixelEllipse(ctx, newelCenterX, newelBaseY + 1, 11, 3, '#1c0f07', 0.38);
+
+      // Sloped lower curb / shoe-rail connecting upper stringer smoothly into bottom newel base
+      const curbTopY = topY + 26;
+      const curbBotY = newelBaseY - 12;
+      drawPixelLine(ctx, topX, curbTopY, newelCenterX, curbBotY, '#241108', 6);
+      drawPixelLine(ctx, topX, curbTopY + 1, newelCenterX, curbBotY + 1, '#6b3c1c', 4);
+      drawPixelLine(ctx, topX, curbTopY, newelCenterX, curbBotY, '#a47148', 2);
+
+      // Vertical turned oak spindles running cleanly between handrail & sloped stringer curb
+      const spindleCount = 5;
+      for (let i = 1; i <= spindleCount; i++) {
+        const t = i / (spindleCount + 1);
+        const bx = Math.round(topX + (newelCenterX - topX) * t);
+        const railY = Math.round(topY + (newelTopY - topY) * t);
+        const curbY = Math.round(curbTopY + (curbBotY - curbTopY) * t);
+        const spH = Math.max(8, curbY - railY);
+        const midY = railY + Math.floor(spH * 0.45);
+        // Subtle shadow behind spindle
+        pRect(ctx, bx + (isLeft ? 2 : -3), railY + 2, 2, spH - 2, '#140904', 0.35);
+        // Spindle shaft
+        rect(ctx, bx - 2, railY + 2, 5, spH - 2, '#241108');
+        rect(ctx, bx - 1, railY + 2, 3, spH - 2, '#9a6338');
+        rect(ctx, bx - 1, railY + 2, 1, spH - 2, '#d4a373');
+        // Turned decorative mid-bead collar
+        rect(ctx, bx - 3, midY - 1, 7, 4, '#241108');
+        rect(ctx, bx - 2, midY, 5, 2, '#c48f5a');
+        px(ctx, bx - 1, midY, '#f3d1a5');
+      }
+
+      // Upper stairwell frame anchor rosette & mitered wall-return post
+      const wallAnchorX = isLeft ? sx + 10 : sx + sw - 22;
+      bevelRect(ctx, wallAnchorX, topY - 4, 12, 12, '#8b522c', '#241108');
+      drawBrassRivet(ctx, wallAnchorX + 4, topY + 1);
+
+      // Diagonal mitered oak handrail connecting upper stairwell frame smoothly into bottom newel post
+      drawPixelLine(ctx, topX, topY + 3, newelCenterX, newelTopY + 3, '#1c0f07', 7);
+      drawPixelLine(ctx, topX, topY, newelCenterX, newelTopY, '#241108', 7);
+      drawPixelLine(ctx, topX, topY + 1, newelCenterX, newelTopY + 1, '#9a6238', 5);
+      drawPixelLine(ctx, topX, topY, newelCenterX, newelTopY, '#d8a774', 2);
+      drawPixelLine(ctx, topX, topY, newelCenterX, newelTopY, '#f0cca2', 1);
+
+      // Mitered brass-oak collar where handrail joins the bottom newel post
+      const collarX = isLeft ? newelCenterX + 4 : newelCenterX - 9;
+      rect(ctx, collarX, newelTopY - 1, 5, 8, '#451a03');
+      rect(ctx, collarX + 1, newelTopY, 3, 6, '#ca8a04');
+      px(ctx, collarX + 1, newelTopY + 1, '#fef08a');
+
+      // Turned bottom oak newel post with plinth base, fluted shaft & chamfered cap
+      const nx = newelCenterX - 6;
+      // Plinth foot
+      bevelRect(ctx, nx - 2, newelBaseY - 10, 16, 10, '#5c3118', '#241108');
+      // Main fluted shaft
+      bevelRect(ctx, nx, newelTopY, 12, newelBaseY - newelTopY - 8, '#8b522c', '#241108');
+      rect(ctx, nx + 2, newelTopY + 3, 2, newelBaseY - newelTopY - 14, '#c48f5a');
+      rect(ctx, nx + 8, newelTopY + 3, 2, newelBaseY - newelTopY - 14, '#593118');
+      // Turned decorative neck collar
+      rect(ctx, nx - 1, newelTopY + 6, 14, 4, '#241108');
+      rect(ctx, nx, newelTopY + 7, 12, 2, '#d4a373');
+      // Chamfered pyramidal oak cap + brass finial stud
+      bevelRect(ctx, nx - 2, newelTopY - 7, 16, 8, '#a47148', '#241108');
+      rect(ctx, nx, newelTopY - 6, 12, 2, '#e8c49a');
+      rect(ctx, nx + 3, newelTopY - 10, 6, 4, '#451a03');
+      rect(ctx, nx + 4, newelTopY - 9, 4, 2, '#facc15');
+      px(ctx, nx + 4, newelTopY - 9, '#fef9c3');
     }
   }
 

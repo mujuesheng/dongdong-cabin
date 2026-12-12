@@ -880,21 +880,126 @@ function drawQuarterdeck(ctx: CanvasRenderingContext2D, state: GhostShipRenderSt
     rect(ctx, wx + 4, wy - 2, Math.max(8, ww - 10), 2, 'rgba(207, 250, 254, 0.48)');
   }
 
-  // 3. Distant Coral Pearl Island Silhouette & Gentle Blinking Lighthouse (Left Horizon)
+  // 3. Distant Coral Pearl Island Silhouette, Curved Pixel Palms & Coastal Lighthouse (Left Horizon)
   fillPixelEllipse(ctx, 188, 352, 114, 28, '#0b1933');
   fillPixelEllipse(ctx, 146, 350, 62, 18, '#102446');
-  // Tiny palm tree silhouettes on distant island
-  drawPixelLine(ctx, 134, 338, 128, 318, '#091529', 3);
-  drawPixelLine(ctx, 128, 318, 116, 322, '#0f2744', 2);
-  drawPixelLine(ctx, 128, 318, 140, 320, '#0f2744', 2);
-  // Lighthouse tower
-  drawBevelPanel(ctx, 174, 294, 20, 48, '#e2e8f0', '#0b1324', 2);
-  rect(ctx, 176, 308, 16, 8, '#0284c7');
-  rect(ctx, 176, 324, 16, 8, '#0284c7');
-  drawBevelPanel(ctx, 170, 286, 28, 10, '#0369a1', '#0b1324', 2);
-  const lhPulse = 0.68 + 0.32 * Math.sin(t * 2.8);
-  rect(ctx, 178, 288, 12, 6, '#fef08a');
-  drawLayeredGlow(ctx, 184, 291, 56 * lhPulse, 32 * lhPulse, 254, 240, 138, 0.34 * lhPulse, 4);
+  rect(ctx, 112, 344, 72, 4, '#18335c');
+
+  // Curved pixel palm silhouette with arching fronds on distant island (pure integer pixel art)
+  {
+    // Segmented curving palm trunk (base x=138,y=342 curving gracefully to crown x=126,y=312)
+    const trunkSegs: readonly [number, number, number][] = [
+      [136, 338, 5],
+      [135, 333, 5],
+      [133, 328, 4],
+      [131, 323, 4],
+      [129, 318, 4],
+      [127, 313, 3],
+    ];
+    for (const [tx, ty, tw] of trunkSegs) {
+      rect(ctx, tx, ty, tw, 5, '#091529');
+      rect(ctx, tx, ty, 1, 4, '#1e3a5f');
+    }
+    // Palm crown core & coconuts
+    rect(ctx, 125, 310, 6, 4, '#0c1f38');
+    // 5 arching stepped pixel fronds fanning from crown (128, 311)
+    // Far-left drooping frond
+    rect(ctx, 118, 309, 9, 3, '#0d2340');
+    rect(ctx, 112, 311, 7, 3, '#0d2340');
+    rect(ctx, 108, 314, 5, 3, '#091529');
+    rect(ctx, 115, 309, 8, 1, '#264f78');
+    // Upper-left arching frond
+    rect(ctx, 121, 306, 7, 3, '#102a4a');
+    rect(ctx, 115, 304, 7, 3, '#102a4a');
+    rect(ctx, 111, 306, 5, 2, '#091529');
+    rect(ctx, 117, 304, 7, 1, '#31628f');
+    // Top-right wind-swept frond
+    rect(ctx, 128, 305, 8, 3, '#102a4a');
+    rect(ctx, 134, 303, 7, 3, '#102a4a');
+    rect(ctx, 139, 305, 5, 2, '#091529');
+    rect(ctx, 130, 303, 8, 1, '#31628f');
+    // Mid-right arching frond
+    rect(ctx, 130, 309, 9, 3, '#0d2340');
+    rect(ctx, 137, 311, 7, 3, '#0d2340');
+    rect(ctx, 142, 314, 5, 3, '#091529');
+    rect(ctx, 133, 309, 7, 1, '#264f78');
+    // Lower-right trailing frond
+    rect(ctx, 129, 313, 7, 2, '#091529');
+    rect(ctx, 134, 315, 6, 3, '#091529');
+    rect(ctx, 138, 318, 4, 2, '#071020');
+
+    // Smaller secondary palm leaning right near x=106
+    rect(ctx, 102, 336, 3, 7, '#091529');
+    rect(ctx, 100, 330, 3, 6, '#091529');
+    rect(ctx, 98, 325, 3, 5, '#091529');
+    rect(ctx, 90, 324, 9, 2, '#0d2340');
+    rect(ctx, 88, 326, 4, 2, '#091529');
+    rect(ctx, 99, 323, 8, 2, '#102a4a');
+    rect(ctx, 105, 325, 4, 2, '#091529');
+  }
+
+  // Detailed Tapered Coastal Lighthouse (Red-White Striped Masonry, Gallery Balcony & Warm Glowing Beacon)
+  {
+    const lhx = 184;
+    // Rocky stone foundation plinth
+    rect(ctx, lhx - 16, 338, 32, 7, '#1e293b');
+    rect(ctx, lhx - 14, 336, 28, 3, '#475569');
+    // Tapered masonry tower bands (bottom y=336 tapering up to y=292)
+    const bands: readonly { y: number; h: number; halfW: number; base: string; hi: string; sh: string }[] = [
+      { y: 328, h: 9, halfW: 12, base: '#e2e8f0', hi: '#f8fafc', sh: '#94a3b8' },
+      { y: 319, h: 9, halfW: 11, base: '#b91c1c', hi: '#ef4444', sh: '#7f1d1d' },
+      { y: 310, h: 9, halfW: 10, base: '#e2e8f0', hi: '#f8fafc', sh: '#94a3b8' },
+      { y: 301, h: 9, halfW: 9, base: '#b91c1c', hi: '#ef4444', sh: '#7f1d1d' },
+      { y: 293, h: 8, halfW: 8, base: '#e2e8f0', hi: '#f8fafc', sh: '#94a3b8' },
+    ];
+    for (const b of bands) {
+      // Crisp 1px dark masonry outline
+      rect(ctx, lhx - b.halfW - 1, b.y, b.halfW * 2 + 2, b.h, '#0b1324');
+      // Main striped masonry fill
+      rect(ctx, lhx - b.halfW, b.y, b.halfW * 2, b.h, b.base);
+      // Left moonlit highlight rim & right cylindrical shadow edge
+      rect(ctx, lhx - b.halfW, b.y, 4, b.h, b.hi);
+      rect(ctx, lhx + b.halfW - 4, b.y, 4, b.h, b.sh);
+      // Subtle horizontal mortar seam
+      rect(ctx, lhx - b.halfW, b.y + b.h - 1, b.halfW * 2, 1, 'rgba(15, 23, 42, 0.28)');
+    }
+    // Tiny dark arched lighthouse doorway & slit window
+    rect(ctx, lhx - 2, 330, 4, 6, '#0f172a');
+    rect(ctx, lhx - 1, 313, 3, 4, '#fbbf24');
+
+    // Protruding Dark-Iron Gallery Balcony & Railing Balusters (y = 287..293)
+    rect(ctx, lhx - 14, 291, 28, 3, '#1e293b');
+    rect(ctx, lhx - 13, 291, 26, 1, '#64748b');
+    rect(ctx, lhx - 13, 286, 26, 1, '#475569');
+    for (let bx = lhx - 12; bx <= lhx + 12; bx += 4) {
+      rect(ctx, bx, 287, 1, 4, '#334155');
+    }
+
+    // Glass Lantern Room, Warm Glowing Beacon & Sweeping Beam
+    const lhPulse = 0.7 + 0.3 * Math.sin(t * 2.8);
+    rect(ctx, lhx - 7, 277, 14, 10, '#0f172a');
+    rect(ctx, lhx - 6, 278, 12, 8, '#f59e0b');
+    rect(ctx, lhx - 4, 279, 8, 6, '#fef08a');
+    rect(ctx, lhx - 2, 280, 4, 4, '#ffffff');
+    // Vertical lantern-room window mullions
+    rect(ctx, lhx - 3, 278, 1, 8, '#1e293b');
+    rect(ctx, lhx + 2, 278, 1, 8, '#1e293b');
+    // Domed Crimson-Copper Cupola Roof & Lightning Spire
+    rect(ctx, lhx - 9, 275, 18, 3, '#7f1d1d');
+    rect(ctx, lhx - 7, 272, 14, 3, '#b91c1c');
+    rect(ctx, lhx - 4, 270, 8, 2, '#ef4444');
+    rect(ctx, lhx - 1, 265, 2, 5, '#cbd5e1');
+
+    // Warm golden beacon halo & gentle sweeping coastal light ray
+    drawLayeredGlow(ctx, lhx, 282, 58 * lhPulse, 34 * lhPulse, 254, 240, 138, 0.36 * lhPulse, 4);
+    const sweepLen = Math.round(64 + 28 * lhPulse);
+    for (let s = 0; s < 3; s++) {
+      const sy = 278 - s * 2;
+      const sh = 6 + s * 4;
+      ctx.fillStyle = `rgba(254, 240, 138, ${((0.12 - s * 0.03) * lhPulse).toFixed(3)})`;
+      ctx.fillRect(lhx + 6, sy, sweepLen + s * 14, sh);
+    }
+  }
 
   // 4. Ratline Rope Ladders & Standing Rigging Shrouds (Behind Sail & Mast)
   const mastX = 442;

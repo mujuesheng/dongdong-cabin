@@ -19,6 +19,12 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+import { drawGraniteBoulder } from './newOutdoorScenes';
+import {
+  drawCachedFoliageCanopy,
+  drawGnarledBranch,
+  type FoliagePalette,
+} from './pixelFoliageEngine';
 
 export const SEASIDE_W = 640;
 export const SEASIDE_H = 360;
@@ -809,6 +815,45 @@ function drawBevelPanel(
     fillR(ctx, x + 1, y + 1, 1, h - 2, hi);
     fillR(ctx, x + 1, y + h - 2, w - 2, 1, sh);
     fillR(ctx, x + w - 2, y + 2, 1, h - 3, sh);
+  }
+}
+
+function drawPixelOutlineRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  thick = 1
+) {
+  fillR(ctx, x, y, w, thick, color);
+  fillR(ctx, x, y + h - thick, w, thick, color);
+  fillR(ctx, x, y, thick, h, color);
+  fillR(ctx, x + w - thick, y, thick, h, color);
+}
+
+function drawPixelCatenaryRope(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  sag: number,
+  ropeColor: string,
+  shadowColor: string,
+  hiColor?: string
+) {
+  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.6));
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const rx = x0 + (x1 - x0) * u;
+    const ry = y0 + (y1 - y0) * u + 4 * u * (1 - u) * sag;
+    fillR(ctx, rx, ry + 0.5, 1, 1, shadowColor);
+    fillR(ctx, rx, ry, 1, 1, ropeColor);
+    if (hiColor && i % 3 === 0) {
+      fillR(ctx, rx, ry - 0.5, 0.5, 0.5, hiColor);
+    }
   }
 }
 
@@ -1669,22 +1714,63 @@ function drawCoastalStationAndTrain(
   // Yellow safety tactile edge stripe
   fillR(ctx, 10, 233, 134, 2, '#facc15');
 
-  // Support timber pillars
+  // Support timber pillars with angled roof rafters & diagonal knee-brackets
   for (const px of [20, 68, 116]) {
     drawBevelPanel(ctx, px, 206, 6, 36, '#7c4a26', '#a86b3e', '#522e14', '#26150b');
+    // Diagonal timber knee-brackets bracing each pillar to the canopy header beam
+    for (let s = 0; s < 7; s++) {
+      // Left bracket
+      if (px > 16) {
+        fillR(ctx, px - 1 - s, 215 - s, 2, 2, '#26150b');
+        fillR(ctx, px - 1 - s, 214.5 - s, 1.5, 1.5, '#8c5328');
+        fillR(ctx, px - 1 - s, 214 - s, 1, 0.5, '#b87948');
+      }
+      // Right bracket
+      if (px < 124) {
+        fillR(ctx, px + 5 + s, 215 - s, 2, 2, '#26150b');
+        fillR(ctx, px + 5 + s, 214.5 - s, 1.5, 1.5, '#7c4a26');
+      }
+    }
   }
+  // Longitudinal canopy header beam & angled roof rafter tails
+  drawBevelPanel(ctx, 12, 207, 124, 3.5, '#6b3e1f', '#9c6239', '#45240e', '#24140a');
+  for (let rx = 15; rx <= 131; rx += 12) {
+    fillR(ctx, rx, 209.5, 2.5, 2.5, '#3b200e');
+    fillR(ctx, rx + 0.5, 209.5, 1.5, 1.5, '#8c5328');
+  }
+  // Crisp eaves drop shadow cast across upper timber pillars & platform wall
+  fillR(ctx, 11, 211, 126, 4, 'rgba(12, 24, 42, 0.28)');
+  fillR(ctx, 12, 215, 124, 3, 'rgba(12, 24, 42, 0.14)');
+  fillR(ctx, 10, 232, 134, 4, 'rgba(12, 24, 42, 0.16)');
 
-  // Blue-and-white striped coastal station awning roof
-  drawBevelPanel(ctx, 10, 196, 128, 13, '#0284c7', '#7dd3fc', '#0369a1', '#0c2338');
+  // Blue-and-white striped coastal station awning roof + scalloped valance fringe
+  drawBevelPanel(ctx, 10, 195, 128, 14, '#0284c7', '#7dd3fc', '#0369a1', '#0c2338');
+  // Subtle angled canopy ridge highlight & rafter rib creases
+  fillR(ctx, 12, 196.5, 124, 1.5, '#bae6fd');
   for (let sx = 12; sx < 134; sx += 12) {
     fillR(ctx, sx, 198, 6, 9, '#f8fafc');
-    fillR(ctx, sx, 207, 6, 2, '#cbd5e1');
+    fillR(ctx, sx, 207, 6, 1.5, '#cbd5e1');
+    // Subtle sloped rafter seam lines
+    fillR(ctx, sx - 0.5, 197, 0.5, 10.5, 'rgba(12, 35, 56, 0.3)');
+    fillR(ctx, sx + 5.5, 197, 0.5, 10.5, 'rgba(12, 35, 56, 0.3)');
+    // Crisp pixel-stepped scalloped valance tabs (alternating white & azure)
+    fillR(ctx, sx, 209, 6, 2, '#0c2338');
+    fillR(ctx, sx + 1, 211, 4, 1.5, '#0c2338');
+    fillR(ctx, sx + 0.5, 209, 5, 1.5, '#f8fafc');
+    fillR(ctx, sx + 1.5, 210.5, 3, 1, '#e2e8f0');
+
+    if (sx + 6 < 134) {
+      fillR(ctx, sx + 6, 209, 6, 2, '#0c2338');
+      fillR(ctx, sx + 7, 211, 4, 1.5, '#0c2338');
+      fillR(ctx, sx + 6.5, 209, 5, 1.5, '#0284c7');
+      fillR(ctx, sx + 7.5, 210.5, 3, 1, '#0369a1');
+    }
   }
   // Winter snow frost on station roof
   if (season === 'winter') {
-    fillR(ctx, 11, 195, 126, 3, '#f8fafc');
-    fillR(ctx, 14, 198, 18, 2, '#e0f2fe');
-    fillR(ctx, 64, 198, 24, 2, '#e0f2fe');
+    fillR(ctx, 11, 194, 126, 3, '#f8fafc');
+    fillR(ctx, 14, 197, 18, 2, '#e0f2fe');
+    fillR(ctx, 64, 197, 24, 2, '#e0f2fe');
   }
 
   // Hanging warm brass station lantern
@@ -1723,11 +1809,9 @@ function drawCoastalStationAndTrain(
     fillR(ctx, 79.5 + i * 4, 239.5, 2, 2, flowerColors[i % flowerColors.length]);
   }
 
-  // Hover subtle outline glow around station sign
+  // Hover subtle outline glow around station sign (pure crisp integer pixel border)
   if (isHover) {
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(113, 215, 30, 23);
+    drawPixelOutlineRect(ctx, 113, 215, 30, 23, '#fde047', 1);
   }
 }
 
@@ -1756,12 +1840,37 @@ function drawFishingPierAndBoat(
     fillR(ctx, px + 2, 265, 2.5, 1.5, '#e2e8f0');
   }
 
-  // === WEATHED TIMBER PIER APPROACH RAMP (x: 342..376, y: 248..292) ===
-  drawBevelPanel(ctx, 342, 248, 34, 42, '#9e6b43', '#c78f60', '#6e4526', '#26160c');
-  for (let ry = 252; ry < 288; ry += 5) {
-    fillR(ctx, 344, ry, 30, 1, '#754b2a');
-    fillR(ctx, 346, ry + 2, 1, 1, '#3b2314');
-    fillR(ctx, 370, ry + 2, 1, 1, '#3b2314');
+  // === STEPPED TIMBER PIER APPROACH STAIRS (x: 340..378, y: 248..294) ===
+  // Cast water/sand shadow under approach stairs
+  fillR(ctx, 339, 252, 40, 42, 'rgba(15, 23, 42, 0.22)');
+  // Base stepped stair body
+  fillR(ctx, 342, 249, 34, 45, '#26160c');
+  // 7 crisp stepped wooden treads with sunlit nosing, plank grain & dark recessed risers
+  const stepCount = 7;
+  for (let s = 0; s < stepCount; s++) {
+    const sy = 250 + s * 6;
+    const treadTone = s % 2 === 0 ? '#b0794d' : '#a46e44';
+    // Bright sunlit tread top nosing
+    fillR(ctx, 344, sy, 30, 1.5, '#e0aa77');
+    // Main wooden tread face
+    fillR(ctx, 344, sy + 1.5, 30, 2, treadTone);
+    // Subtle wood plank seam & iron nail heads
+    fillR(ctx, 346, sy + 2, 1, 1, '#3b2314');
+    fillR(ctx, 371, sy + 2, 1, 1, '#3b2314');
+    fillR(ctx, 355 + (s % 2) * 5, sy + 1.5, 1, 2, '#7d4f2c');
+    // Dark vertical stair riser + crisp cast shadow directly below overhanging nosing
+    fillR(ctx, 344, sy + 3.5, 30, 1, '#3b2212');
+    fillR(ctx, 344, sy + 4.5, 30, 1.5, '#59361d');
+  }
+  // Flanking side timber stringers / cheek beams with beveled top caps
+  drawBevelPanel(ctx, 340, 248, 4.5, 46, '#7a4b29', '#b57b4a', '#4a2a14', '#221209');
+  drawBevelPanel(ctx, 373.5, 248, 4.5, 46, '#7a4b29', '#b57b4a', '#4a2a14', '#221209');
+  // Sturdy wooden mooring bollards flanking foot of approach ramp
+  for (const rbx of [339, 373]) {
+    drawBevelPanel(ctx, rbx, 284, 6.5, 11, '#784624', '#a86b3e', '#4d2b14', '#211209');
+    fillR(ctx, rbx + 1, 283, 4.5, 1.5, '#cbd5e1');
+    fillR(ctx, rbx + 0.5, 289, 5.5, 1.5, '#d6b47c'); // hemp rope wrap
+    fillR(ctx, rbx + 0.5, 290.5, 5.5, 1, '#9a7440');
   }
 
   // === MAIN EXTENDED TIMBER PIER DECK (x: 338..468, y: 230..252) ===
@@ -1776,35 +1885,30 @@ function drawFishingPierAndBoat(
     fillR(ctx, x + 3, 247, 1, 1, '#361f11');
   }
 
-  // Pier top safety bollards + coiled hemp mooring rope
+  // Pier top safety bollards + hemp collar wraps + crisp pixel-snapped rope swags
   for (const bx of [344, 384, 424, 460]) {
     drawBevelPanel(ctx, bx, 224, 7, 10, '#784624', '#a86b3e', '#4d2b14', '#211209');
     fillR(ctx, bx + 1, 223, 5, 1.5, '#cbd5e1'); // weathered pale cap
+    fillR(ctx, bx + 0.5, 228, 6, 1.5, '#d6b47c'); // wrapped mooring collar
+    fillR(ctx, bx + 0.5, 229.5, 6, 0.8, '#8c6638');
   }
-  // Rope swags between back bollards
-  ctx.strokeStyle = '#d6b47c';
-  ctx.lineWidth = 1.4;
+  // Crisp pixel-snapped hemp rope swags between back bollards (zero smooth stroke!)
   for (const [x1, x2] of [
-    [350, 384],
-    [390, 424],
-    [430, 460],
+    [351, 383],
+    [391, 423],
+    [431, 459],
   ]) {
-    ctx.beginPath();
-    ctx.moveTo(x1, 228);
-    ctx.quadraticCurveTo((x1 + x2) / 2, 233, x2, 228);
-    ctx.stroke();
+    drawPixelCatenaryRope(ctx, x1, 228.5, x2, 228.5, 4.5, '#d6b47c', '#4a3219', '#f5deb3');
   }
 
-  // Coiled hemp mooring rope beside pier end (x: 444..456, y: 238..247)
-  ctx.strokeStyle = '#b48a52';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.ellipse(450, 243, 6, 3.2, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#e6c68a';
-  ctx.beginPath();
-  ctx.ellipse(450, 242.5, 4, 2, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  // Pixel-stepped coiled hemp mooring rope beside pier end (x: 444..456, y: 239..247)
+  fillR(ctx, 444, 241, 12, 5, '#4a3219');
+  fillR(ctx, 445, 240, 10, 7, '#4a3219');
+  fillR(ctx, 445, 241, 10, 5, '#b48a52');
+  fillR(ctx, 446, 240.5, 8, 5, '#d6b47c');
+  fillR(ctx, 447, 241.5, 6, 3, '#8c6638');
+  fillR(ctx, 448, 242, 4, 2, '#e6c68a');
+  fillR(ctx, 449, 242.5, 2, 1, '#5c3c1e');
 
   // Wooden fish crate & tackle bucket on pier
   drawBevelPanel(ctx, 354, 232, 13, 10, '#925d33', '#c48956', '#613a1c', '#24140a');
@@ -1866,13 +1970,8 @@ function drawFishingPierAndBoat(
   ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
   fillR(ctx, bx + 8, by + 15, 44, 4, ctx.fillStyle);
 
-  // Mooring line from bollard to boat bow
-  ctx.strokeStyle = '#d6b47c';
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(427, 230);
-  ctx.quadraticCurveTo(414, 252, bx + 6, by + 4);
-  ctx.stroke();
+  // Crisp pixel-snapped mooring line from bollard to boat bow
+  drawPixelCatenaryRope(ctx, 427, 230, bx + 6, by + 4, 8, '#d6b47c', '#4a3219', '#f5deb3');
 
   // Boat mast & fluttering crimson pennant
   fillR(ctx, bx + 28, by - 16 + tilt, 2, 20, '#78350f');
@@ -1924,9 +2023,7 @@ function drawFishingPierAndBoat(
   fillR(ctx, bx + 23.5, by + 5.5, 2, 2, '#f8fafc');
 
   if (isHover) {
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(337, 229, 132, 24);
+    drawPixelOutlineRect(ctx, 337, 229, 132, 24, '#fde047', 1);
   }
 }
 
@@ -1942,50 +2039,297 @@ function drawLighthouseAndCafe(
   const hoverLighthouse = hoveredId === 'lighthouse';
   const hoverCafe = hoveredId === 'cafe';
 
-  // === GRASSY COASTAL CLIFF HEADLAND (x: 478..640, y: 176..268) ===
-  // Rocky cliff face (damp storm-slate under ghost-fog curse vs warm sunlit coastal stone when cleared)
-  ctx.fillStyle = lighthouseCleared ? '#57534e' : '#334155';
-  ctx.beginPath();
-  ctx.moveTo(476, 266);
-  ctx.lineTo(486, 210);
-  ctx.lineTo(526, 194);
-  ctx.lineTo(568, 186);
-  ctx.lineTo(640, 184);
-  ctx.lineTo(640, 268);
-  ctx.closePath();
-  ctx.fill();
+  // === STRATIFIED VOLCANIC COASTAL CLIFF HEADLAND, BOULDERS & WIND-SWEPT CYPRESSES (x: 472..640, y: 174..268) ===
+  const rockOutline = lighthouseCleared ? '#231d19' : '#0b1220';
+  const rockDeep = lighthouseCleared ? '#3f3935' : '#1b2638';
+  const rockBase = lighthouseCleared ? '#5b534c' : '#2d3c52';
+  const rockMid = lighthouseCleared ? '#756b62' : '#41546e';
+  const rockHi = lighthouseCleared ? '#9e9286' : '#647994';
+  const rockWet = lighthouseCleared ? '#2a2a2c' : '#101c2a';
 
-  // Chiseled cliff facets
-  fillR(ctx, 494, 212, 34, 16, lighthouseCleared ? '#78716c' : '#475569');
-  fillR(ctx, 540, 198, 42, 22, lighthouseCleared ? '#6b6560' : '#334155');
-  fillR(ctx, 588, 196, 48, 28, lighthouseCleared ? '#524d49' : '#1e293b');
-  fillR(ctx, 548, 200, 32, 3, lighthouseCleared ? '#a8a29e' : '#64748b');
-  fillR(ctx, 594, 204, 26, 3, lighthouseCleared ? '#78716c' : '#475569');
+  // Stratified stepped volcanic cliff face silhouette (pure crisp integer pixel bands!)
+  for (let row = 0; row < 84; row++) {
+    const cy = 184 + row;
+    // Organic stepped crag left-edge profile descending to the surf
+    let leftX: number;
+    if (row < 8) {
+      leftX = 564 - row * 4;
+    } else if (row < 22) {
+      leftX = 532 - Math.floor((row - 8) * 3.1);
+    } else if (row < 48) {
+      leftX = 488 - Math.floor((row - 22) * 0.45);
+    } else {
+      leftX = 476 - Math.floor((row - 48) * 0.14);
+    }
+    const ledgeJog = Math.round(Math.sin(Math.floor(row / 6) * 2.1) * 2);
+    const lx0 = Math.max(470, leftX + ledgeJog);
+    const w0 = 640 - lx0;
 
-  // Cliff top turf (somber sea-moss slate around haunted lighthouse vs lush sunlit turf when cleared)
-  ctx.fillStyle = lighthouseCleared ? pal.cliffGrass : '#1e3a3a';
-  ctx.beginPath();
-  ctx.moveTo(484, 212);
-  ctx.quadraticCurveTo(532, 188, 578, 184);
-  ctx.lineTo(640, 182);
-  ctx.lineTo(640, 200);
-  ctx.lineTo(534, 208);
-  ctx.lineTo(484, 220);
-  ctx.closePath();
-  ctx.fill();
-  // Highlight grass fringe & coastal headland wildflowers/tufts
-  fillR(ctx, 530, 189, 108, 3, lighthouseCleared ? pal.cliffGrassHi : '#2d5a58');
+    // 1px dark outer rock silhouette
+    fillR(ctx, lx0 - 1, cy, w0 + 1, 1, rockOutline);
+    // Horizontal volcanic strata bands alternating deep / base / mid stone
+    const stratum = Math.floor((row + Math.floor(lx0 * 0.08)) / 9);
+    const bandCol = stratum % 3 === 0 ? rockMid : stratum % 3 === 1 ? rockBase : rockDeep;
+    fillR(ctx, lx0, cy, w0, 1, bandCol);
+
+    // Sunlit horizontal volcanic ledge lip every 9px
+    if (row % 9 === 0 && row > 4 && row < 66) {
+      fillR(ctx, lx0 + 2, cy, Math.min(w0 - 4, 86), 1.5, rockHi);
+      fillR(ctx, lx0 + 3, cy + 1.5, Math.min(w0 - 6, 82), 1, rockOutline);
+    }
+    // Left sunlit crag shoulder rim
+    if (row > 2 && row < 68) {
+      fillR(ctx, lx0, cy, 3.5, 1, rockHi);
+      fillR(ctx, lx0 + 3.5, cy, 4, 1, rockMid);
+    }
+  }
+
+  // Sculpted volcanic ledge plateaus & vertical fracture crags across cliff face
+  const strataLedges: readonly [number, number, number, number][] = [
+    [492, 210, 44, 11],
+    [538, 198, 52, 13],
+    [588, 196, 50, 14],
+    [484, 228, 48, 13],
+    [556, 218, 46, 15],
+    [598, 220, 42, 16],
+    [514, 240, 56, 14],
+  ];
+  for (const [rx, ry, rw, rh] of strataLedges) {
+    fillR(ctx, rx, ry, rw, 1.5, rockHi);
+    fillR(ctx, rx, ry + 1.5, rw, rh - 3, rockMid);
+    fillR(ctx, rx + rw - 6, ry + 1.5, 6, rh - 2, rockDeep);
+    fillR(ctx, rx, ry + rh - 1.5, rw, 1.5, rockOutline);
+  }
+  // Jagged vertical volcanic fracture crags (dark shadow fissures + bright split edge)
+  const crags: readonly [number, number, number][] = [
+    [504, 206, 46],
+    [546, 195, 52],
+    [576, 196, 48],
+    [612, 194, 56],
+    [628, 202, 46],
+  ];
+  for (let ci = 0; ci < crags.length; ci++) {
+    const [cx0, cy0, ch] = crags[ci]!;
+    for (let dy = 0; dy < ch; dy += 3) {
+      const zig = Math.round(Math.sin(dy * 0.28 + ci * 1.9) * 1.5);
+      fillR(ctx, cx0 + zig, cy0 + dy, 1.5, 3, rockOutline);
+      fillR(ctx, cx0 + zig + 1.5, cy0 + dy, 1, 3, rockDeep);
+      fillR(ctx, cx0 + zig - 1, cy0 + dy, 1, 2.5, rockHi);
+    }
+  }
+
+  // Dark wet volcanic wave-wash base along cliff foot (y: 252..268) + animated surf spray
+  for (let wy = 252; wy < 268; wy++) {
+    const wetAlpha = Math.min(1, (wy - 250) / 14);
+    fillR(ctx, 472, wy, 168, 1, wy >= 258 ? rockWet : rockDeep);
+    if (wy % 3 === 0) {
+      fillR(ctx, 474, wy, 60, 1, `rgba(15, 118, 110, ${(0.22 * wetAlpha).toFixed(2)})`);
+    }
+  }
+  const washWave = Math.sin(t * 2.8) * 1.2;
+  fillR(ctx, 470, 263 + washWave, 34, 1.5, 'rgba(224, 247, 250, 0.72)');
+  fillR(ctx, 474, 265 + washWave, 24, 1, 'rgba(186, 230, 253, 0.55)');
+  fillR(ctx, 472, 260 - washWave * 0.5, 14, 1, 'rgba(255, 255, 255, 0.52)');
+
+  // Stepped grassy cliff-top turf crown (somber sea-moss slate when cursed vs sunlit lush coastal turf when cleared)
+  const turfBase = lighthouseCleared ? pal.cliffGrass : '#1e3a3a';
+  const turfHi = lighthouseCleared ? pal.cliffGrassHi : '#2d5a58';
+  const turfSh = lighthouseCleared ? '#15803d' : '#13292b';
+  for (let tx = 482; tx < 640; tx += 2) {
+    const f = (tx - 482) / 158;
+    const topY = Math.round(212 - Math.pow(f, 0.58) * 30);
+    const overhang = 5 + Math.round(hash2d(tx, 71) * 4);
+    fillR(ctx, tx, topY, 2, overhang + 2, turfSh);
+    fillR(ctx, tx, topY, 2, Math.max(3, overhang - 1), turfBase);
+    fillR(ctx, tx, topY, 2, 2, turfHi);
+  }
   if (lighthouseCleared) {
     const cliffAccent =
       season === 'winter' ? '#ffffff' : season === 'autumn' ? '#fbbf24' : season === 'spring' ? '#fbcfe8' : '#fef08a';
-    for (let i = 0; i < 8; i++) {
-      const gx = 536 + i * 13;
-      const gy = 191 + (i % 3) * 3;
+    for (let i = 0; i < 10; i++) {
+      const gx = 524 + i * 11;
+      const gy = 188 + (i % 3) * 3;
       fillR(ctx, gx, gy, 2, 2, pal.cliffGrassHi);
       if (i % 2 === 0) {
         fillR(ctx, gx + 1, gy - 1, 1.5, 1.5, cliffAccent);
       }
     }
+  }
+
+  // Nestled sculpted coastal boulders & wind-swept coastal cypresses/shrubs rendered at native 1280×720!
+  {
+    const boulderBase = lighthouseCleared
+      ? skyMode === 'night'
+        ? '#5b5652'
+        : '#7c7267'
+      : '#3b4a60';
+    const cypressPal: FoliagePalette = !lighthouseCleared
+      ? {
+          deep: '#0a1c22',
+          shadow: '#133038',
+          mid: '#1c474c',
+          light: '#296366',
+          spec: '#4a8c8a',
+          outline: '#071217',
+        }
+      : season === 'autumn'
+        ? {
+            deep: '#1a2e22',
+            shadow: '#274730',
+            mid: '#396940',
+            light: '#649452',
+            spec: '#a8bf63',
+            outline: '#0d1912',
+          }
+        : season === 'winter'
+          ? {
+              deep: '#0e242c',
+              shadow: '#183b45',
+              mid: '#23545e',
+              light: '#35737a',
+              spec: '#8ecae6',
+              outline: '#09171c',
+            }
+          : {
+              deep: '#0c2924',
+              shadow: '#144438',
+              mid: '#1f664f',
+              light: '#348c66',
+              spec: '#6ee7b7',
+              outline: '#071815',
+            };
+    const shrubPal: FoliagePalette = !lighthouseCleared
+      ? {
+          deep: '#0d2226',
+          shadow: '#16383d',
+          mid: '#215254',
+          light: '#2f706e',
+          spec: '#5eead4',
+          outline: '#071417',
+        }
+      : {
+          deep: '#123322',
+          shadow: '#1d4f32',
+          mid: '#2d7343',
+          light: '#4aa35a',
+          spec: '#86efac',
+          outline: '#0a1d13',
+        };
+    const shrubFlower =
+      season === 'spring'
+        ? { color: '#f472b6', hiColor: '#fce7f3', count: 6 }
+        : season === 'autumn'
+          ? { color: '#f59e0b', hiColor: '#fef08a', count: 5 }
+          : season === 'winter'
+            ? { color: '#bae6fd', hiColor: '#ffffff', count: 5 }
+            : { color: '#fb7185', hiColor: '#fef08a', count: 6 };
+    const coastalWindSway = Math.sin(t * 1.8) * 1.4;
+
+    ctx.save();
+    ctx.scale(0.5, 0.5);
+
+    // Nestled coastal granite boulders at headland foot, surf edge & cliff shelves (native 1280×720)
+    const cliffBoulders: readonly [number, number, number, number, boolean, number][] = [
+      [468 * 2, 248 * 2, 24 * 2, 18 * 2, true, 11],
+      [482 * 2, 240 * 2, 18 * 2, 14 * 2, true, 23],
+      [498 * 2, 206 * 2, 16 * 2, 11 * 2, false, 37],
+      [546 * 2, 194 * 2, 15 * 2, 11 * 2, false, 49],
+      [608 * 2, 192 * 2, 19 * 2, 13 * 2, false, 61],
+      [622 * 2, 242 * 2, 22 * 2, 16 * 2, true, 73],
+    ];
+    for (const [bx, by, bw, bh, wet, bSeed] of cliffBoulders) {
+      drawGraniteBoulder(ctx, bx, by, bw, bh, boulderBase, lighthouseCleared, wet, bSeed, season, skyMode);
+    }
+
+    // 3 Wind-swept coastal cypress/pine trees perched on the cliff headland framing the lighthouse!
+    // Tree 1 (left of lighthouse, wind-bent gently seaward toward the left)
+    drawGnarledBranch(ctx, 548 * 2, 191 * 2, 541 * 2, 165 * 2, 6, 3, '#5c3a24', '#1f120a', 31, -6);
+    drawGnarledBranch(ctx, 545 * 2, 179 * 2, 534 * 2, 173 * 2, 4, 2, '#5c3a24', '#1f120a', 32, -3);
+    drawCachedFoliageCanopy(ctx, {
+      cx: 539 * 2,
+      cy: 164 * 2,
+      rx: 28,
+      ry: 20,
+      style: 'oak',
+      palette: cypressPal,
+      seed: 311,
+      lobes: [
+        { ox: -14, oy: 4, rx: 18, ry: 12, seedOffset: 1 },
+        { ox: 4, oy: -2, rx: 19, ry: 13, seedOffset: 2 },
+        { ox: -6, oy: -12, rx: 14, ry: 10, seedOffset: 3 },
+      ],
+      showBranches: true,
+      branchOrigin: { ox: 6, oy: 12 },
+      swayX: coastalWindSway,
+      snowDusting: season === 'winter',
+    });
+
+    // Tree 2 (right of lighthouse, tall coastal wind-sculpted pine)
+    drawGnarledBranch(ctx, 614 * 2, 187 * 2, 610 * 2, 152 * 2, 7, 3, '#5c3a24', '#1f120a', 41, -7);
+    drawGnarledBranch(ctx, 612 * 2, 169 * 2, 623 * 2, 161 * 2, 4, 2, '#5c3a24', '#1f120a', 42, -4);
+    drawCachedFoliageCanopy(ctx, {
+      cx: 612 * 2,
+      cy: 150 * 2,
+      rx: 32,
+      ry: 24,
+      style: 'oak',
+      palette: cypressPal,
+      seed: 417,
+      lobes: [
+        { ox: -14, oy: 6, rx: 18, ry: 12, seedOffset: 1 },
+        { ox: 12, oy: 4, rx: 20, ry: 13, seedOffset: 2 },
+        { ox: -2, oy: -8, rx: 20, ry: 13, seedOffset: 3 },
+        { ox: 6, oy: -18, rx: 14, ry: 10, seedOffset: 4 },
+      ],
+      showBranches: true,
+      branchOrigin: { ox: -2, oy: 14 },
+      swayX: coastalWindSway * 1.15,
+      snowDusting: season === 'winter',
+    });
+
+    // Tree 3 (far-right headland cypress tucking into edge of frame)
+    drawGnarledBranch(ctx, 633 * 2, 188 * 2, 630 * 2, 162 * 2, 6, 3, '#5c3a24', '#1f120a', 51, -5);
+    drawCachedFoliageCanopy(ctx, {
+      cx: 630 * 2,
+      cy: 162 * 2,
+      rx: 24,
+      ry: 18,
+      style: 'oak',
+      palette: cypressPal,
+      seed: 523,
+      lobes: [
+        { ox: -10, oy: 4, rx: 15, ry: 11, seedOffset: 1 },
+        { ox: 6, oy: -4, rx: 16, ry: 12, seedOffset: 2 },
+      ],
+      showBranches: false,
+      swayX: coastalWindSway * 0.9,
+      snowDusting: season === 'winter',
+    });
+
+    // Cliffside coastal flowering shrubs nestled along the headland rim
+    const cliffShrubs: readonly [number, number, number, number, number][] = [
+      [505 * 2, 204 * 2, 18, 12, 611],
+      [554 * 2, 192 * 2, 16, 11, 619],
+      [604 * 2, 194 * 2, 19, 12, 627],
+    ];
+    for (const [sx, sy, srx, sry, sSeed] of cliffShrubs) {
+      drawCachedFoliageCanopy(ctx, {
+        cx: sx,
+        cy: sy,
+        rx: srx,
+        ry: sry,
+        style: 'oak',
+        palette: shrubPal,
+        seed: sSeed,
+        showBranches: false,
+        skyPeepholes: false,
+        edgeLeaves: true,
+        accentDots: lighthouseCleared ? shrubFlower : undefined,
+        snowDusting: season === 'winter',
+      });
+    }
+
+    ctx.restore();
   }
 
   // === LIGHTHOUSE TOWER (cx: 582, y: 42..196) ===
@@ -2510,7 +2854,7 @@ function drawLighthouseAndCafe(
     );
   }
 
-  // === ☕ 浪花海鲜小馆 (SEA-BREEZE CAFÉ) & SEA-OTTER CHEF 阿浪 (x: 482..552, y: 198..264) ===
+  // === ☕ 浪花海鲜小馆 (SEA-BREEZE CAFÉ) & SEA-OTTER CHEF 阿浪 (x: 477..555, y: 192..264) ===
   // Whitewashed coastal timber walls
   drawBevelPanel(ctx, 484, 212, 64, 44, '#f8fafc', '#ffffff', '#cbd5e1', '#1e293b');
   // Subtle wood siding lines
@@ -2521,31 +2865,113 @@ function drawLighthouseAndCafe(
   fillR(ctx, 485, 246, 62, 9, '#0284c7');
   fillR(ctx, 485, 246, 62, 1.5, '#38bdf8');
 
-  // Roof eaves & blue-white striped café awning!
-  drawBevelPanel(ctx, 480, 200, 72, 13, '#1e3a5f', '#38bdf8', '#0f172a', '#0c1624');
-  // Striped fabric awning jutting out
-  drawBevelPanel(ctx, 482, 211, 68, 12, '#0ea5e9', '#7dd3fc', '#0369a1', '#0f2942');
-  for (let ax = 484; ax < 546; ax += 10) {
-    fillR(ctx, ax, 212, 5, 10, '#ffffff');
-    fillR(ctx, ax, 222, 5, 2, '#e2e8f0');
-    fillR(ctx, ax + 5, 222, 5, 2, '#0284c7');
+  // 8px cast eaves shadow falling crisply down onto the whitewashed wall & serving window top
+  fillR(ctx, 485, 212, 62, 4, 'rgba(15, 23, 42, 0.28)');
+  fillR(ctx, 485, 216, 62, 4, 'rgba(15, 23, 42, 0.14)');
+
+  // Pitched Coastal Shingled Roof (stepped slate-blue & warm terracotta-accent shingles + white gable trim + overhanging eaves!)
+  const cafeRoofCourses = [
+    { y: 209, x: 477, w: 78 },
+    { y: 206, x: 480, w: 72 },
+    { y: 203, x: 484, w: 64 },
+    { y: 200, x: 488, w: 56 },
+    { y: 197, x: 492, w: 48 },
+    { y: 194, x: 496, w: 40 },
+  ];
+  for (let ci = 0; ci < cafeRoofCourses.length; ci++) {
+    const c = cafeRoofCourses[ci]!;
+    // Dark outline & shingle base row
+    fillR(ctx, c.x - 1, c.y, c.w + 2, 3.5, '#0c1624');
+    const rowBase = ci % 2 === 0 ? '#1e3a5f' : '#264b75';
+    const rowHi = ci % 2 === 0 ? '#3b6ea5' : '#4a83bd';
+    const rowSh = '#132640';
+    fillR(ctx, c.x, c.y + 0.5, c.w, 2.5, rowBase);
+    fillR(ctx, c.x, c.y + 0.5, c.w, 0.8, rowHi);
+    fillR(ctx, c.x, c.y + 2.5, c.w, 0.8, rowSh);
+    // Staggered slate-blue & occasional coastal terracotta shingle tiles
+    const offset = (ci % 2) * 3;
+    for (let sx = c.x + 2 + offset; sx < c.x + c.w - 4; sx += 6) {
+      const isTerra = (sx + ci * 5) % 18 === 0;
+      if (isTerra) {
+        fillR(ctx, sx, c.y + 0.8, 4.5, 1.8, '#c2593f');
+        fillR(ctx, sx, c.y + 0.8, 4.5, 0.6, '#e07a5f');
+      } else {
+        fillR(ctx, sx, c.y + 1, 4.5, 1.5, ci % 2 === 0 ? '#2b5280' : '#1f3e66');
+      }
+      // Crisp dark vertical shingle joint
+      fillR(ctx, sx + 4.5, c.y + 0.5, 0.8, 2.5, '#0c1624');
+    }
+    // Crisp white coastal gable bargeboard trim along left & right roof slopes
+    fillR(ctx, c.x, c.y, 2.5, 3, '#f8fafc');
+    fillR(ctx, c.x + 2, c.y + 0.5, 1, 2.5, '#cbd5e1');
+    fillR(ctx, c.x + c.w - 2.5, c.y, 2.5, 3, '#f8fafc');
+    fillR(ctx, c.x + c.w - 3.5, c.y + 0.5, 1, 2.5, '#94a3b8');
   }
-  if (season === 'winter') {
-    fillR(ctx, 482, 199, 68, 2.5, '#ffffff');
+  // Terracotta-capped roof ridge beam & tiny coastal wooden gable finial
+  drawBevelPanel(ctx, 495, 192, 42, 3.5, '#b84a39', '#e07a5f', '#7c2d20', '#0c1624');
+  fillR(ctx, 515, 189.5, 2, 3, '#f8fafc');
+  fillR(ctx, 514.5, 189, 3, 1.5, '#fde047');
+  // Overhanging white fascia eaves board + dark exposed timber rafter tails underneath
+  fillR(ctx, 476, 211.5, 80, 2, '#f8fafc');
+  fillR(ctx, 476, 213, 80, 1, '#94a3b8');
+  for (let ex = 479; ex <= 551; ex += 8) {
+    fillR(ctx, ex, 213.5, 2, 2, '#3b210e');
   }
 
-  // Warm café serving counter window
+  // Striped fabric awning jutting out below the overhanging eaves + cast shadow on wall
+  fillR(ctx, 483, 223, 66, 4.5, 'rgba(15, 23, 42, 0.24)');
+  fillR(ctx, 484, 227.5, 64, 2.5, 'rgba(15, 23, 42, 0.12)');
+  drawBevelPanel(ctx, 482, 213, 68, 10.5, '#0ea5e9', '#7dd3fc', '#0369a1', '#0f2942');
+  for (let ax = 484; ax < 546; ax += 10) {
+    fillR(ctx, ax, 214, 5, 8.5, '#ffffff');
+    fillR(ctx, ax, 222.5, 5, 2, '#e2e8f0');
+    fillR(ctx, ax + 5, 222.5, 5, 2, '#0284c7');
+  }
+  if (season === 'winter') {
+    fillR(ctx, 494, 191, 44, 2.5, '#ffffff');
+    fillR(ctx, 484, 200, 14, 2, '#e0f2fe');
+    fillR(ctx, 534, 200, 14, 2, '#e0f2fe');
+    fillR(ctx, 478, 210, 76, 2, '#f8fafc');
+  }
+
+  // Warm café serving counter window with mullioned cedar framing & warm interior shelves!
   drawBevelPanel(
     ctx,
-    492,
-    226,
-    36,
-    20,
-    skyMode === 'night' ? '#fef08a' : '#fde68a',
-    '#ffffff',
-    '#f59e0b',
-    '#451a03'
+    491,
+    225,
+    38,
+    21,
+    '#5c3114',
+    '#a16207',
+    '#3b1e0a',
+    '#24140a'
   );
+  // Warm candlelit café interior backdrop (amber depth gradient)
+  fillR(ctx, 493, 227, 34, 17, skyMode === 'night' ? '#b45309' : '#d97706');
+  fillR(ctx, 494, 228, 32, 14, skyMode === 'night' ? '#f59e0b' : '#fbbf24');
+  fillR(ctx, 495, 229, 30, 11, skyMode === 'night' ? '#fef08a' : '#fef3c7');
+  // Warm interior oak shelves stocked with coffee jars, mugs & coastal syrup bottles behind 阿浪!
+  fillR(ctx, 494, 232.5, 32, 1.5, '#78350f');
+  fillR(ctx, 494, 238, 32, 1.5, '#78350f');
+  // Upper shelf jars & tins
+  fillR(ctx, 496, 229.5, 3, 3, '#dc2626'); // red coffee tin
+  fillR(ctx, 496.5, 230, 2, 1, '#fef08a');
+  fillR(ctx, 500, 230, 2.5, 2.5, '#0ea5e9'); // coastal teal jar
+  fillR(ctx, 517, 229, 3, 3.5, '#f59e0b'); // honey jar
+  fillR(ctx, 521, 229.5, 3, 3, '#10b981'); // mint tea tin
+  // Lower shelf ceramic mugs & soda bottles
+  fillR(ctx, 496, 235.5, 2.5, 2.5, '#ffffff');
+  fillR(ctx, 500, 235, 2.5, 3, '#fb7185');
+  fillR(ctx, 519, 234.5, 2, 3.5, '#38bdf8');
+  fillR(ctx, 522, 235.5, 2.5, 2.5, '#fffbeb');
+  // Crisp cedar window mullions (transom bar + flanking side mullions framing Chef 阿浪)
+  fillR(ctx, 493, 231, 34, 0.8, '#5c3114');
+  fillR(ctx, 502.5, 227, 1, 17, '#5c3114');
+  fillR(ctx, 516.5, 227, 1, 17, '#5c3114');
+  // Subtle diagonal glass highlight glint in top corners
+  fillR(ctx, 495, 228, 2, 1, '#ffffff');
+  fillR(ctx, 522, 228, 2, 1, '#ffffff');
+
   // Warm interior glow at dusk/night
   if (skyMode !== 'day') {
     drawLayeredHalo(ctx, 510, 236, 26, '253, 224, 71', skyMode === 'night' ? 0.34 : 0.2, 4);
@@ -2665,18 +3091,13 @@ function drawLighthouseAndCafe(
     }
   }
 
-  // Cozy café string fairy lights from café eave to lighthouse plinth
+  // Cozy café string fairy lights from café eave to lighthouse plinth (crisp pixel-snapped cord!)
   const bulbColors = ['#fde047', '#38bdf8', '#fb7185', '#fef08a', '#34d399'];
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 0.9;
-  ctx.beginPath();
-  ctx.moveTo(548, 206);
-  ctx.quadraticCurveTo(568, 218, 586, 200);
-  ctx.stroke();
+  drawPixelCatenaryRope(ctx, 550, 208, 586, 200, 7, '#334155', '#0f172a');
   for (let b = 0; b < 5; b++) {
     const f = (b + 1) / 6;
-    const bx = 548 + f * 38;
-    const by = 206 + Math.sin(f * Math.PI) * 9 - f * 6;
+    const bx = 550 + f * 36;
+    const by = 208 - f * 8 + 4 * f * (1 - f) * 7;
     const bulbTwinkle = 0.78 + 0.22 * Math.sin(t * 4.4 + b * 1.5);
     fillR(ctx, bx - 1, by, 2.5, 2.5, bulbColors[b]);
     if (skyMode !== 'day') {
@@ -2688,9 +3109,7 @@ function drawLighthouseAndCafe(
   }
 
   if (hoverCafe) {
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(481, 200, 70, 58);
+    drawPixelOutlineRect(ctx, 478, 193, 76, 65, '#fde047', 1);
   }
 }
 
@@ -2774,32 +3193,48 @@ function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMod
     }
   }
 
-  // Fluttering turquoise & coral coastal bunting flags strung cleanly along the café boardwalk & promenade!
+  // Tall overhead wooden festive bunting posts lifting coastal flags well above walkable beach/patio (y≈206..220)!
+  const festivePosts: readonly { x: number; topY: number; baseY: number }[] = [
+    { x: 139, topY: 206, baseY: 294 },
+    { x: 337, topY: 208, baseY: 294 },
+    { x: 477, topY: 206, baseY: 294 },
+    { x: 617, topY: 208, baseY: 294 },
+  ];
+  for (const post of festivePosts) {
+    // Timber pole with beveled grain & top finial cap
+    fillR(ctx, post.x - 1.5, post.topY, 3.5, post.baseY - post.topY, '#26150b');
+    fillR(ctx, post.x - 1, post.topY + 1, 2.5, post.baseY - post.topY - 2, '#7c4a26');
+    fillR(ctx, post.x - 1, post.topY + 1, 1, post.baseY - post.topY - 2, '#a86b3e');
+    // Decorative finial cap & collar at top
+    fillR(ctx, post.x - 2.5, post.topY - 1.5, 5.5, 2.5, '#26150b');
+    fillR(ctx, post.x - 2, post.topY - 1, 4.5, 1.5, '#d97706');
+    fillR(ctx, post.x - 1, post.topY - 2.5, 2.5, 1.5, '#fde047');
+    // Ground iron sleeve base
+    fillR(ctx, post.x - 2.5, post.baseY - 3, 5.5, 3, '#334155');
+  }
+
+  // Overhead fluttering turquoise & coral coastal bunting flags (crisp pixel-snapped cord + pixel pennants!)
   const buntingRuns = [
-    { x0: 479, y0: 268, x1: 617, y1: 268, sag: 6, count: 11, phase: 0.4 },
-    { x0: 139, y0: 268, x1: 337, y1: 268, sag: 8, count: 14, phase: 2.1 },
+    { x0: 478, y0: 209, x1: 617, y1: 211, sag: 7, count: 11, phase: 0.4 },
+    { x0: 140, y0: 209, x1: 337, y1: 211, sag: 9, count: 14, phase: 2.1 },
   ] as const;
   const coastalFlagCols = ['#2dd4bf', '#fb7185', '#fde047', '#38bdf8', '#ffffff', '#f97316'] as const;
   for (let r = 0; r < buntingRuns.length; r++) {
     const br = buntingRuns[r];
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.75)';
-    ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    ctx.moveTo(br.x0, br.y0);
-    ctx.quadraticCurveTo((br.x0 + br.x1) * 0.5, br.y0 + br.sag * 2, br.x1, br.y1);
-    ctx.stroke();
+    drawPixelCatenaryRope(ctx, br.x0, br.y0, br.x1, br.y1, br.sag, '#64748b', '#1e293b');
     for (let i = 0; i < br.count; i++) {
       const u = (i + 0.5) / br.count;
       const fx = br.x0 + (br.x1 - br.x0) * u;
-      const fy = br.y0 + 4 * u * (1 - u) * br.sag;
-      const flutter = Math.sin(t * 5.6 - i * 0.75 + br.phase) * 1.8;
-      ctx.fillStyle = coastalFlagCols[(i + r * 2) % coastalFlagCols.length];
-      ctx.beginPath();
-      ctx.moveTo(fx - 3.5, fy);
-      ctx.lineTo(fx + 3.5, fy);
-      ctx.lineTo(fx + flutter, fy + 6.5);
-      ctx.closePath();
-      ctx.fill();
+      const fy = br.y0 + (br.y1 - br.y0) * u + 4 * u * (1 - u) * br.sag + 0.5;
+      const flutter = Math.round(Math.sin(t * 5.6 - i * 0.75 + br.phase) * 1.4 * 2) / 2;
+      const flagCol = coastalFlagCols[(i + r * 2) % coastalFlagCols.length];
+      // Stepped pixel triangular pennant (top 6px -> mid 4px -> tip 2px) with crisp 1px dark rim
+      fillR(ctx, fx - 3, fy, 6, 2, '#1e293b');
+      fillR(ctx, fx - 2.5, fy, 5, 1.5, flagCol);
+      fillR(ctx, fx - 2 + flutter * 0.4, fy + 1.5, 4, 2, '#1e293b');
+      fillR(ctx, fx - 1.5 + flutter * 0.4, fy + 1.5, 3, 1.5, flagCol);
+      fillR(ctx, fx - 1 + flutter * 0.8, fy + 3, 2, 2, '#1e293b');
+      fillR(ctx, fx - 0.5 + flutter * 0.8, fy + 3, 1, 1.5, flagCol);
     }
   }
 
@@ -3421,7 +3856,7 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
           state.timeMs
         );
         if (state.activeEmote) {
-          drawPlayerEmote(ctx, state.playerX, state.playerY - 46, state.activeEmote, state.timeMs);
+          drawPlayerEmote(ctx, state.playerX, state.playerY, state.activeEmote, state.timeMs);
         }
       },
     },
@@ -3752,16 +4187,10 @@ export function renderScenicTrainWindow(
       fillR(ctx, px, 46 + yB, 3, 214, '#b45309');
       fillR(ctx, px + 0.5, 46 + yB, 1.5, 214, '#fde047');
     }
-    // Triple burnished-gold & astral-violet window bezel
-    ctx.strokeStyle = '#d97706';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(55.5, 37.5 + yB, 529, 235);
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(57.5, 39.5 + yB, 525, 231);
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
-    ctx.lineWidth = 0.8;
-    ctx.strokeRect(53.5, 35.5 + yB, 533, 239);
+    // Triple burnished-gold & astral-violet window bezel (pure crisp pixel rectangles)
+    drawPixelOutlineRect(ctx, 54, 36 + yB, 532, 238, '#d97706', 3);
+    drawPixelOutlineRect(ctx, 57, 39 + yB, 526, 232, '#fef08a', 1);
+    drawPixelOutlineRect(ctx, 53, 35 + yB, 534, 240, 'rgba(192, 132, 252, 0.72)', 1);
 
     // Royal crimson-purple velvet pleated curtains with gold piping & tassels
     const curtainSway = Math.sin(p * Math.PI * 6) * 2.2;
@@ -3822,13 +4251,9 @@ export function renderScenicTrainWindow(
     drawBevelPanel(ctx, 582, 34 + yB, 58, 242, '#5c301b', '#874c2d', '#3a1c0e', '#1c0d06');
     // Lower wainscoting wall & windowsill table
     drawBevelPanel(ctx, 0, 270 + yB, SEASIDE_W, 96, '#522917', '#7c4327', '#2e150b', '#1a0b05');
-    // Brass inner window bezel
-    ctx.strokeStyle = '#d97706';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(56, 38 + yB, 528, 234);
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(57.5, 39.5 + yB, 525, 231);
+    // Brass inner window bezel (pure crisp pixel rectangles)
+    drawPixelOutlineRect(ctx, 55, 37 + yB, 530, 236, '#d97706', 2.5);
+    drawPixelOutlineRect(ctx, 57, 39 + yB, 526, 232, '#fef08a', 1);
 
     // Softly swaying pleated linen curtains on both sides
     const curtainSway = Math.sin(p * Math.PI * 6) * 2.2;

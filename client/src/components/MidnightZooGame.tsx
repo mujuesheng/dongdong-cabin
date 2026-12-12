@@ -311,9 +311,9 @@ function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjectiv
         accentHex: '#a78bfa',
       },
       tier1Hint:
-        '💡 线索提示：四区白狮石像底座上的涂黑守则藏有荧光真言，照穿伪令并拨开零点零四分密码锁即可破门！',
+        '💡 线索提示：四区白狮石像底座上的涂黑守则藏有紫外线暗纹，照穿伪令并拨开青铜密码锁即可破门！',
       tier2Hint:
-        '🎯 精确位置：在「四区 · 白狮石雕广场」点击石像底座《紫光验真 · 档案铜锁》，扫出真言并拨动 0-4-0-4！',
+        '🎯 精确位置：在「四区 · 白狮石雕广场」点击石像底座《紫光验真 · 档案铜锁》，扫出紫外线暗纹密码并拨开密码锁！',
     };
   }
   if (clues.includes('altered_zoo_map') && clues.includes('pinecone_badge')) {
@@ -436,6 +436,8 @@ export function MidnightZooGame({
 
   // Audio state
   const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & animation refs
@@ -451,6 +453,10 @@ export function MidnightZooGame({
   phaseRef.current = phase;
   const stageModeRef = useRef<StageMode>(stageMode);
   stageModeRef.current = stageMode;
+  const activeBeatsRef = useRef<ZooStoryBeat[]>(activeBeats);
+  activeBeatsRef.current = activeBeats;
+  const beatIndexRef = useRef<number>(beatIndex);
+  beatIndexRef.current = beatIndex;
   const sessionCluesRef = useRef<string[]>(sessionClues);
   sessionCluesRef.current = sessionClues;
   const sessionTestimoniesRef = useRef<string[]>(sessionTestimonies);
@@ -602,7 +608,7 @@ export function MidnightZooGame({
   const handleExitZoo = useCallback(() => {
     clearTimers();
     bgmPlayerRef.current?.stop(0.18);
-    soundEngine.playDoorOpen();
+    if (!mutedRef.current) soundEngine.playDoorOpen();
     onExit();
   }, [clearTimers, onExit]);
 
@@ -680,7 +686,7 @@ export function MidnightZooGame({
       if (target.lockedUntilFiveClues && !staffRoomUnlockedRef.current) {
         if (!muted) horrorAudio.playMetalClank();
         pushToast(
-          '🔒 档案室青铜锁尚未破除！请前往「四区 · 白狮石雕广场」完成紫外线验真并拨开 0404 锁！',
+          '🔒 档案室青铜锁尚未破除！请前往「四区 · 白狮石雕广场」完成紫外线验真并拨开密码锁！',
           'info',
           3600
         );
@@ -921,7 +927,7 @@ export function MidnightZooGame({
       setEarnedFirstClearCoins(0);
     }
 
-    soundEngine.playSecretUnlock();
+    if (!mutedRef.current) soundEngine.playSecretUnlock();
     koiRef.current?.victoryShower(0.5, 0.45, 42);
 
     finaleTimerRef.current = window.setTimeout(() => {
@@ -1067,7 +1073,7 @@ export function MidnightZooGame({
         lionPedestalOpenRef.current = true;
         setLionPedestalOpenUI(true);
         if (!forceOpen) {
-          pushToast('🐾 白狮石座暗屉已永久锁开，紫外验真原件与 0404 铭牌清晰显影！', 'info', 2600);
+          pushToast('🐾 白狮石座暗屉已永久锁开，紫外验真原件与荧光暗纹清晰显影！', 'info', 2600);
         }
         return;
       }
@@ -1189,6 +1195,9 @@ export function MidnightZooGame({
         setSave(recordMidnightZooClue(clueIdToRecord));
       }
 
+      const revealBeats = hs?.postMinigameBeats;
+      const hasRevealBeats = Boolean(revealBeats && revealBeats.length > 0);
+
       if (completedGameId === 'zoo_whale_sonar') {
         const s = liveRef.current;
         const alreadyPulled =
@@ -1200,7 +1209,9 @@ export function MidnightZooGame({
           horrorAudio.playLeverPull();
           horrorAudio.playStaticBurst(0.32);
         }
-        if (!alreadyPulled) {
+        if (hasRevealBeats) {
+          cancelCinematicShot(s.cinematicCam);
+        } else if (!alreadyPulled) {
           triggerCinematicShot(s.cinematicCam, {
             focusX: 320,
             focusY: 168,
@@ -1232,7 +1243,9 @@ export function MidnightZooGame({
           horrorAudio.playLockUnlock();
           horrorAudio.playMetalGateLift(2.1);
         }
-        if (!alreadyLifted) {
+        if (hasRevealBeats) {
+          cancelCinematicShot(s.cinematicCam);
+        } else if (!alreadyLifted) {
           triggerCinematicShot(s.cinematicCam, {
             focusX: 548,
             focusY: 208,
@@ -1254,8 +1267,7 @@ export function MidnightZooGame({
         pushToast('🔓 紫外验真完成 & 0404 青铜锁开启！「五区 · 园长档案室」已解封！', 'unlock', 4200);
       }
 
-      const revealBeats = hs?.postMinigameBeats;
-      if (revealBeats && revealBeats.length > 0) {
+      if (hasRevealBeats && revealBeats) {
         setActiveHotspot(null);
         setCutsceneOrigin('minigame_reveal');
         setActiveBeats(revealBeats);
@@ -1294,7 +1306,7 @@ export function MidnightZooGame({
       return;
     }
 
-    soundEngine.playClick();
+    if (!mutedRef.current) soundEngine.playClick();
     if (beatIndex + 1 < activeBeats.length) {
       const nextIdx = beatIndex + 1;
       setBeatIndex(nextIdx);
@@ -1366,7 +1378,6 @@ export function MidnightZooGame({
         nextClues.includes('lion_pedestal_note') ||
         OUTER_ZOO_CLUE_IDS.every((id) => nextClues.includes(id));
       if (allOuterNow && !staffUnlockPlayed) {
-        const alreadyLifted = staffRoomUnlockedRef.current || liveRef.current.archiveGateLift >= 0.92;
         setStaffUnlockPlayed(true);
         staffRoomUnlockedRef.current = true;
         if (liveRef.current.zoneId === 'lion_statue_square') {
@@ -1374,18 +1385,7 @@ export function MidnightZooGame({
             horrorAudio.playLockUnlock();
             horrorAudio.playMetalGateLift(2.1);
           }
-          if (!alreadyLifted) {
-            triggerCinematicShot(liveRef.current.cinematicCam, {
-              focusX: 548,
-              focusY: 208,
-              zoom: 1.72,
-              durationSec: 2.9,
-              shakeAmp: 3.7,
-              caption: '「咔嚓——轰隆隆！0404 档案室铁闸门缓缓升起，尘封七年的空间褶皱随之洞开！」',
-              accentHex: '#fbbf24',
-              shotKey: 'zoo_archive_gate_0404',
-            });
-          }
+          cancelCinematicShot(liveRef.current.cinematicCam);
           shiftZooOtherworld(true, {
             epicenterX: 548,
             epicenterY: 208,
@@ -1705,9 +1705,10 @@ export function MidnightZooGame({
           ctx.imageSmoothingEnabled = false;
 
           const visibleActors: ZooRenderActor[] = s.actors.filter((a) => a.visible);
+          const liveBeat = activeBeatsRef.current[beatIndexRef.current];
           const isPlayerSpeaking =
             stageModeRef.current === 'cutscene' &&
-            Boolean(activeBeats[beatIndex] && activeBeats[beatIndex].speakerId === 'player');
+            Boolean(liveBeat && liveBeat.speakerId === 'player');
 
           const gates: ZooGateIndicator[] = zone.exits.map((ex) => {
             const locked = Boolean(ex.requiresStaffUnlock && !staffRoomUnlockedRef.current);
@@ -1829,7 +1830,7 @@ export function MidnightZooGame({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [activeBeats, beatIndex, character, enterZone, phase, playerDisplayName, startHotspotCutscene]);
+  }, [character, enterZone, phase, playerDisplayName, startHotspotCutscene]);
 
   // ---- Canvas Pointer Controls ----
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2080,7 +2081,7 @@ export function MidnightZooGame({
         if (ex.requiresStaffUnlock && !staffRoomUnlockedRef.current) {
           if (!muted) horrorAudio.playMetalClank();
           pushToast(
-            '🔒 档案室青铜锁尚未破除！请查验四区白狮底座守则并拨开 0404 密码锁！',
+            '🔒 档案室青铜锁尚未破除！请查验四区白狮底座守则并拨开紫外线暗纹密码锁！',
             'info',
             3400
           );
@@ -2680,7 +2681,7 @@ export function MidnightZooGame({
               } disabled:opacity-60`}
               title={
                 locked
-                  ? '完成四区紫外验真与 0404 青铜锁即可解锁园长档案室'
+                  ? '完成四区紫外验真与青铜密码锁即可解锁园长档案室'
                   : isTargetZone
                     ? `★ 当前主线目标园区：前往 ${z.fullTitle}`
                     : `自由前往 ${z.fullTitle}`

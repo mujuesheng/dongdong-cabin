@@ -61,26 +61,96 @@ function drawStoneLionStatue(
   t: number,
   zooCleared: boolean
 ): void {
+  const f = facing;
+  const out = zooCleared ? '#524738' : '#0c111d';
+  const dark = zooCleared ? '#968770' : '#1e293b';
+  const mid = zooCleared ? '#d6ccb8' : '#475569';
+  const light = zooCleared ? '#ede6d6' : '#64748b';
+  const hi = zooCleared ? '#faf6ec' : '#94a3b8';
+
+  // Ground cast shadow under plinth
+  p(ctx, cx - 22, baseY - 2, 44, 4, 'rgba(8, 10, 18, 0.34)');
+
+  // Stepped classical stone plinth with dark pixel outline, cornice & recessed panel
+  p(ctx, cx - 21, baseY - 5, 42, 5, out);
+  p(ctx, cx - 20, baseY - 4, 40, 3, dark);
+  p(ctx, cx - 19, baseY - 25, 38, 21, out);
+  p(ctx, cx - 18, baseY - 24, 36, 19, dark);
+  p(ctx, cx - 16, baseY - 22, 32, 16, mid);
+  p(ctx, cx - 14, baseY - 20, 28, 12, light);
+  p(ctx, cx - 14, baseY - 20, 28, 1, hi);
+  // Top plinth cornice slab
+  p(ctx, cx - 21, baseY - 29, 42, 6, out);
+  p(ctx, cx - 20, baseY - 28, 40, 4, hi);
+  p(ctx, cx - 20, baseY - 25, 40, 1, zooCleared ? '#f59e0b' : dark);
   if (!zooCleared) {
-    // Corrupted weathered dark slate pedestal & brooding stone lion
-    p(ctx, cx - 18, baseY - 24, 36, 24, '#1e293b');
-    p(ctx, cx - 16, baseY - 22, 32, 20, '#334155');
-    p(ctx, cx - 14, baseY - 20, 28, 16, '#475569');
-    p(ctx, cx - 20, baseY - 28, 40, 5, '#64748b');
-    p(ctx, cx - 20, baseY - 4, 40, 4, '#1e293b');
-    // Dark weathered moss/crack accents on pedestal
+    // Weathered moss & stone fissure crack on corrupted plinth
     p(ctx, cx - 12, baseY - 14, 5, 3, '#1e3a2f');
     p(ctx, cx + 6, baseY - 18, 4, 2, '#1e293b');
-    // Carved sitting lion body & mane
-    p(ctx, cx - 13, baseY - 48, 26, 20, '#273244');
-    p(ctx, cx - 11, baseY - 46, 22, 18, '#64748b');
-    // Sculpted layered lion mane
-    p(ctx, cx - 12 + facing * 2, baseY - 62, 24, 18, '#334155');
-    p(ctx, cx - 10 + facing * 2, baseY - 60, 20, 15, '#7c8ca3');
-    p(ctx, cx - 8 + facing * 3, baseY - 57, 16, 11, '#94a3b8');
-    // Pointed carved lion ears
-    p(ctx, cx - 9 + facing * 2, baseY - 65, 5, 4, '#64748b');
-    p(ctx, cx + 4 + facing * 2, baseY - 65, 5, 4, '#64748b');
+    p(ctx, cx + 8, baseY - 16, 1, 5, '#0f172a');
+  } else {
+    // Carved gilded laurel plaque on purified marble plinth
+    p(ctx, cx - 7, baseY - 16, 14, 4, '#d97706');
+    p(ctx, cx - 5, baseY - 15, 10, 2, '#fef08a');
+  }
+
+  // Sculpted seated guardian lion silhouette (facing inward toward the archway!)
+  const backX = cx - f * 8;
+  const frontX = cx + f * 6;
+
+  // Curled stone tail hugging the rear haunch
+  p(ctx, backX - f * 7 - 2, baseY - 36, 5, 7, out);
+  p(ctx, backX - f * 7 - 1, baseY - 35, 3, 5, light);
+  p(ctx, backX - f * 6 - 1, baseY - 37, 3, 2, hi);
+
+  // Seated muscular haunches & arched spine
+  p(ctx, backX - 8, baseY - 45, 16, 17, out);
+  p(ctx, backX - 7, baseY - 44, 14, 15, dark);
+  p(ctx, backX - 6, baseY - 43, 12, 13, mid);
+  p(ctx, backX - 5, baseY - 42, 8, 6, light);
+
+  // Proud upright chest & sturdy vertical forelegs
+  p(ctx, cx - 8, baseY - 50, 16, 22, out);
+  p(ctx, cx - 7, baseY - 49, 14, 20, mid);
+  p(ctx, cx - 5 + f * 2, baseY - 48, 8, 16, light);
+  p(ctx, cx - 3 + f * 3, baseY - 47, 4, 12, hi);
+
+  // Extended sculpted forelegs & carved lion paws resting on the plinth cornice
+  p(ctx, frontX - 4, baseY - 34, 11, 6, out);
+  p(ctx, frontX - 3, baseY - 33, 9, 4, light);
+  p(ctx, frontX + f * 1 - 2, baseY - 33, 6, 2, hi);
+  // Carved toe/claw notches on paws
+  p(ctx, frontX + f * 3, baseY - 31, 1, 2, out);
+  p(ctx, frontX + f * 1, baseY - 31, 1, 2, out);
+
+  // Jagged layered heraldic lion mane crowning shoulders & head
+  const headCx = cx + f * 4;
+  p(ctx, headCx - 12, baseY - 64, 24, 20, out);
+  p(ctx, headCx - 11, baseY - 63, 22, 18, dark);
+  p(ctx, headCx - 10, baseY - 62, 20, 16, mid);
+  // Scalloped mane ruff tufts sticking out left/right/top
+  p(ctx, headCx - 13, baseY - 59, 3, 10, out);
+  p(ctx, headCx - 12, baseY - 58, 2, 8, mid);
+  p(ctx, headCx + 10, baseY - 59, 3, 10, out);
+  p(ctx, headCx + 10, baseY - 58, 2, 8, dark);
+  p(ctx, headCx - 7, baseY - 66, 14, 3, out);
+  p(ctx, headCx - 6, baseY - 65, 12, 2, light);
+
+  // Carved rounded lion ears peeking from top of mane
+  p(ctx, headCx - 9, baseY - 67, 5, 5, out);
+  p(ctx, headCx - 8, baseY - 66, 3, 3, light);
+  p(ctx, headCx + 4, baseY - 67, 5, 5, out);
+  p(ctx, headCx + 5, baseY - 66, 3, 3, light);
+
+  // Sculpted lion face, brow ridge & projecting snout/muzzle
+  p(ctx, headCx - 7 + f * 1, baseY - 60, 14, 12, light);
+  p(ctx, headCx - 6 + f * 2, baseY - 59, 11, 5, hi); // sunlit brow
+  // Projecting muzzle & chin
+  p(ctx, headCx - 4 + f * 3, baseY - 53, 9, 6, out);
+  p(ctx, headCx - 3 + f * 3, baseY - 52, 7, 4, hi);
+  p(ctx, headCx - 1 + f * 4, baseY - 52, 3, 2, dark); // carved nose bridge
+
+  if (!zooCleared) {
     // Eerie cold cyan / occasional crimson glowing eyes!
     const crimsonFlash = Math.sin(t * 2.9 + facing * 1.3) > 0.87;
     const glint = 0.62 + 0.38 * Math.sin(t * 3.1 + facing);
@@ -88,35 +158,15 @@ function drawStoneLionStatue(
       ? `rgba(244, 63, 94, ${Math.min(1, glint + 0.12).toFixed(2)})`
       : `rgba(56, 189, 248, ${glint.toFixed(2)})`;
     const haloCol = crimsonFlash ? 'rgba(244, 63, 94, 0.28)' : 'rgba(56, 189, 248, 0.24)';
-    p(ctx, cx - 5 + facing * 3, baseY - 55, 4, 4, haloCol);
-    p(ctx, cx + 1 + facing * 3, baseY - 55, 4, 4, haloCol);
-    p(ctx, cx - 4 + facing * 3, baseY - 54, 2, 2, eyeCol);
-    p(ctx, cx + 2 + facing * 3, baseY - 54, 2, 2, eyeCol);
-    return;
+    p(ctx, headCx - 5 + f * 2, baseY - 57, 4, 4, haloCol);
+    p(ctx, headCx + 1 + f * 2, baseY - 57, 4, 4, haloCol);
+    p(ctx, headCx - 4 + f * 2, baseY - 56, 2, 2, eyeCol);
+    p(ctx, headCx + 2 + f * 2, baseY - 56, 2, 2, eyeCol);
+  } else {
+    // Serene carved ivory marble eyes (ZERO eerie glow!)
+    p(ctx, headCx - 4 + f * 2, baseY - 56, 2, 2, '#5c5243');
+    p(ctx, headCx + 2 + f * 2, baseY - 56, 2, 2, '#5c5243');
   }
-
-  // Purified polished ivory-marble pedestal with gilded gold trim & friendly carved lion!
-  p(ctx, cx - 18, baseY - 24, 36, 24, '#8c7e6a');
-  p(ctx, cx - 16, baseY - 22, 32, 20, '#d6ccb8');
-  p(ctx, cx - 14, baseY - 20, 28, 16, '#ede6d6');
-  p(ctx, cx - 20, baseY - 28, 40, 5, '#faf6ec');
-  p(ctx, cx - 20, baseY - 24, 40, 2, '#f59e0b'); // gilded gold trim
-  p(ctx, cx - 20, baseY - 4, 40, 4, '#b8a890');
-  // Polished ivory-marble lion body & mane
-  p(ctx, cx - 13, baseY - 48, 26, 20, '#b8a890');
-  p(ctx, cx - 11, baseY - 46, 22, 18, '#ede6d6');
-  p(ctx, cx - 9, baseY - 45, 10, 14, '#faf6ec');
-  // Sculpted layered ivory lion mane
-  p(ctx, cx - 12 + facing * 2, baseY - 62, 24, 18, '#c8bba4');
-  p(ctx, cx - 10 + facing * 2, baseY - 60, 20, 15, '#f5efe2');
-  p(ctx, cx - 8 + facing * 3, baseY - 57, 16, 11, '#fffdf7');
-  // Pointed carved ivory lion ears
-  p(ctx, cx - 9 + facing * 2, baseY - 65, 5, 4, '#ede6d6');
-  p(ctx, cx + 4 + facing * 2, baseY - 65, 5, 4, '#ede6d6');
-  // Normal carved marble eyes & nose (ZERO eerie glow!)
-  p(ctx, cx - 4 + facing * 3, baseY - 54, 2, 2, '#5c5243');
-  p(ctx, cx + 2 + facing * 3, baseY - 54, 2, 2, '#5c5243');
-  p(ctx, cx - 1 + facing * 3, baseY - 51, 2, 2, '#8c7e6a');
 }
 
 function drawPixelFlowerbed(
@@ -269,9 +319,11 @@ function drawMonumentalZooPlaza(
   // 2. Towering Background Glass Whale Conservatory Dome (Right Wing, x=410..625)
   const domeCx = 524;
   const domeBaseY = 205;
-  for (let row = 0; row < 108; row += 2) {
-    const frac = row / 108;
-    const halfW = Math.round(Math.sqrt(1 - frac * frac) * 102);
+  const domeRx = 102;
+  const domeRy = 108;
+  for (let row = 0; row < domeRy; row += 2) {
+    const frac = row / domeRy;
+    const halfW = Math.round(Math.sqrt(Math.max(0, 1 - frac * frac)) * domeRx);
     const y = domeBaseY - row;
     if (!zooCleared) {
       p(ctx, domeCx - halfW - 2, y, halfW * 2 + 4, 2, '#081829');
@@ -285,9 +337,13 @@ function drawMonumentalZooPlaza(
       p(ctx, domeCx - halfW, y, halfW * 2, 2, row % 12 < 2 ? bandCol : glassCol);
     }
   }
-  // Vertical arched glass ribs on conservatory dome
+  // Vertical arched glass ribs clipped strictly inside the dome ellipse curve (zero sky overshoot!)
   for (const ribDx of [-64, -32, 0, 32, 64]) {
-    p(ctx, domeCx + ribDx, 102, 2, 103, zooCleared ? '#e0f2fe' : '#386a8a');
+    const yTop = Math.ceil(domeBaseY - Math.sqrt(Math.max(0, 1 - (ribDx / domeRx) ** 2)) * domeRy) + 2;
+    const ribH = Math.max(0, domeBaseY - yTop);
+    if (ribH > 0) {
+      p(ctx, domeCx + ribDx, yTop, 2, ribH, zooCleared ? '#e0f2fe' : '#386a8a');
+    }
   }
 
   // Sunlit turquoise water shimmer & rising bubbles inside purified dome!
@@ -335,33 +391,102 @@ function drawMonumentalZooPlaza(
     p(ctx, dcX + 18, 84, 92, 10, 'rgba(18, 25, 50, 0.65)');
   }
 
-  // 3. Left Wing: Clock/Giraffe Tower & Lush Pixel Trees
+  // 3. Left Wing: Clock/Giraffe Tower with Staggered Masonry, Pitched Shingle Roof & Eaves Cast Shadow
   if (!zooCleared) {
     p(ctx, 32, 76, 84, 150, '#141a29');
-    p(ctx, 36, 80, 76, 144, '#242e42');
-    for (let r = 0; r < 24; r += 2) {
-      p(ctx, 26 + r, 76 - r, 96 - r * 2, 2, '#0a0f1c');
-      p(ctx, 30 + r, 76 - r, 88 - r * 2, 2, '#17233b');
+    p(ctx, 35, 79, 78, 145, '#242e42');
+    // Staggered weathered slate stone-block masonry courses
+    for (let row = 0; row < 10; row++) {
+      const sy = 84 + row * 13;
+      const off = (row % 2) * 10;
+      p(ctx, 35, sy + 12, 78, 1, '#141a29');
+      for (let bx = 35 + off; bx < 110; bx += 20) {
+        const bw = Math.min(18, 112 - bx);
+        if (bw > 4) {
+          p(ctx, bx, sy, bw, 11, (row + bx) % 3 === 0 ? '#2c374f' : '#242e42');
+          p(ctx, bx, sy, bw, 1, '#3b4a66');
+          p(ctx, bx - 1, sy, 1, 12, '#141a29');
+        }
+      }
     }
+    // Pitched slate shingle roof + eaves shadow
+    for (let r = 0; r < 24; r += 2) {
+      const rw = 96 - r * 2;
+      const rx0 = 26 + r;
+      const ry0 = 76 - r;
+      p(ctx, rx0, ry0, rw, 2, '#0a0f1c');
+      p(ctx, rx0 + 3, ry0, Math.max(2, rw - 6), 2, r % 4 === 0 ? '#1e2c48' : '#17233b');
+      for (let sx = rx0 + 6 + (r % 4); sx < rx0 + rw - 6; sx += 8) {
+        p(ctx, sx, ry0, 3, 1, '#31446b');
+      }
+    }
+    p(ctx, 32, 78, 84, 5, 'rgba(6, 9, 18, 0.48)'); // eaves cast shadow
+    // Recessed arched tower window with stone lintel & sill
+    p(ctx, 53, 96, 42, 4, '#364156');
     p(ctx, 56, 100, 36, 46, '#090d16');
     const towerFlicker = Math.sin(t * 9.2) > 0.82 ? '#64748b' : '#b45309';
     p(ctx, 59, 103, 30, 40, towerFlicker);
     p(ctx, 73, 103, 2, 40, '#141a29');
     p(ctx, 59, 122, 30, 2, '#141a29');
+    p(ctx, 53, 146, 42, 4, '#475569');
   } else {
-    // Restored warm cream-limestone & honey-sandstone pavilion with golden sunlit window!
+    // Restored warm cream-limestone & honey-sandstone pavilion with staggered ashlar masonry & azure tile roof!
     p(ctx, 32, 76, 84, 150, '#6e5c47');
-    p(ctx, 36, 80, 76, 144, '#e2d4bc');
-    p(ctx, 36, 80, 76, 6, '#f59e0b'); // gold cornice trim
-    for (let r = 0; r < 24; r += 2) {
-      p(ctx, 26 + r, 76 - r, 96 - r * 2, 2, '#1e3a5f');
-      p(ctx, 30 + r, 76 - r, 88 - r * 2, 2, '#2563eb');
+    p(ctx, 35, 79, 78, 145, '#d8c8ad');
+    for (let row = 0; row < 10; row++) {
+      const sy = 86 + row * 13;
+      const off = (row % 2) * 10;
+      p(ctx, 35, sy + 12, 78, 1, '#9c886c');
+      for (let bx = 35 + off; bx < 110; bx += 20) {
+        const bw = Math.min(18, 112 - bx);
+        if (bw > 4) {
+          p(ctx, bx, sy, bw, 11, (row + bx) % 3 === 0 ? '#e5d8c2' : '#d8c8ad');
+          p(ctx, bx, sy, bw, 1, '#f3ebd8');
+          p(ctx, bx - 1, sy, 1, 12, '#9c886c');
+        }
+      }
     }
+    p(ctx, 35, 80, 78, 5, '#f59e0b'); // gold cornice trim
+    for (let r = 0; r < 24; r += 2) {
+      const rw = 96 - r * 2;
+      const rx0 = 26 + r;
+      const ry0 = 76 - r;
+      p(ctx, rx0, ry0, rw, 2, '#1e3a5f');
+      p(ctx, rx0 + 3, ry0, Math.max(2, rw - 6), 2, r % 4 === 0 ? '#2563eb' : '#1d4ed8');
+      for (let sx = rx0 + 6 + (r % 4); sx < rx0 + rw - 6; sx += 8) {
+        p(ctx, sx, ry0, 4, 1, '#60a5fa');
+      }
+    }
+    p(ctx, 32, 78, 84, 4, 'rgba(30, 24, 18, 0.28)'); // eaves cast shadow
+    p(ctx, 53, 96, 42, 4, '#f3ebd8');
     p(ctx, 56, 100, 36, 46, '#78350f');
     p(ctx, 59, 103, 30, 40, isNight ? '#fde047' : '#fffbeb');
     p(ctx, 73, 103, 2, 40, '#92400e');
     p(ctx, 59, 122, 30, 2, '#92400e');
+    p(ctx, 53, 146, 42, 4, '#b8a487');
   }
+
+  // Bark trunks with root flare & branches beneath the 3 perimeter oaks!
+  const drawPerimeterTrunk = (tx: number, canopyCy: number) => {
+    const barkOut = zooCleared ? '#231309' : '#080c12';
+    const barkDark = zooCleared ? '#4a2b16' : '#1b212e';
+    const barkMid = zooCleared ? '#6e4223' : '#2a3345';
+    const barkHi = zooCleared ? '#945d36' : '#3d4a63';
+    const topY = canopyCy + 10;
+    const h = Math.max(18, 210 - topY);
+    p(ctx, tx - 5, topY, 10, h, barkOut);
+    p(ctx, tx - 4, topY, 8, h, barkMid);
+    p(ctx, tx - 4, topY, 3, h, barkHi);
+    p(ctx, tx + 2, topY, 2, h, barkDark);
+    // Forked upper branches entering canopy
+    p(ctx, tx - 9, topY + 2, 6, 4, barkOut);
+    p(ctx, tx - 8, topY + 3, 5, 2, barkHi);
+    p(ctx, tx + 3, topY + 4, 6, 4, barkOut);
+    p(ctx, tx + 3, topY + 5, 5, 2, barkDark);
+  };
+  drawPerimeterTrunk(28, 174);
+  drawPerimeterTrunk(132, 164);
+  drawPerimeterTrunk(612, 168);
 
   // Crisp 16-bit notched pixel trees framing the grand Zoo perimeter (dark nocturnal vs lush emerald!)
   const sway = Math.sin(t * 1.4) * 1.5;
@@ -404,17 +529,34 @@ function drawMonumentalZooPlaza(
   // 5. MONUMENTAL CENTERPIECE: Grand 404 Zoo Archway Gatehouse (x=156..484, y=42..246!)
   for (const tx of [162, 428]) {
     if (!zooCleared) {
-      // Dark weathered charcoal-slate gatehouse towers
+      // Dark weathered charcoal-slate gatehouse towers with staggered stone-block masonry & shingled turret cap
       p(ctx, tx, 82, 50, 164, '#131624');
       p(ctx, tx + 3, 86, 44, 158, '#293245');
-      for (let by = 92; by < 240; by += 14) {
-        p(ctx, tx + 4, by, 42, 2, '#1a2030');
-        p(ctx, tx + 6, by + 2, 38, 10, '#364156');
+      for (let row = 0; row < 11; row++) {
+        const by = 88 + row * 14;
+        const off = (row % 2) * 11;
+        p(ctx, tx + 3, by, 44, 2, '#161d2e');
+        for (let bx = tx + 4 + off; bx < tx + 45; bx += 22) {
+          const bw = Math.min(20, tx + 46 - bx);
+          if (bw > 4) {
+            p(ctx, bx, by + 2, bw, 11, (row + bx) % 2 === 0 ? '#364156' : '#2d374b');
+            p(ctx, bx, by + 2, bw, 1, '#475569');
+            p(ctx, bx - 1, by + 2, 1, 12, '#161d2e');
+          }
+        }
       }
+      // Stepped slate shingle turret roof + eaves drop shadow
       for (let r = 0; r < 22; r += 2) {
-        p(ctx, tx - 4 + r, 82 - r, 58 - r * 2, 2, '#090d16');
-        p(ctx, tx - 1 + r, 82 - r, 52 - r * 2, 2, '#162138');
+        const rw = 58 - r * 2;
+        const rx0 = tx - 4 + r;
+        const ry0 = 82 - r;
+        p(ctx, rx0, ry0, rw, 2, '#090d16');
+        p(ctx, rx0 + 3, ry0, Math.max(2, rw - 6), 2, r % 4 === 0 ? '#1d2b47' : '#162138');
+        for (let sx = rx0 + 5 + (r % 4); sx < rx0 + rw - 5; sx += 7) {
+          p(ctx, sx, ry0, 3, 1, '#31446b');
+        }
       }
+      p(ctx, tx + 2, 84, 46, 5, 'rgba(6, 9, 18, 0.5)'); // eaves drop shadow
       // Dim flickering eerie lantern finial
       const lf = Math.sin(t * 11 + tx) > 0.78 ? '#64748b' : '#d97706';
       p(ctx, tx + 21, 52, 8, 10, lf);
@@ -423,22 +565,39 @@ function drawMonumentalZooPlaza(
       drawCreepingVines(ctx, tx + 10, 108, 128, tx);
       drawCreepingVines(ctx, tx + 36, 136, 98, tx + 7);
     } else {
-      // Restored warm cream-limestone & honey-sandstone grand archway towers with gilded gold trim!
+      // Restored warm cream-limestone & honey-sandstone grand archway towers with staggered stone masonry & shingled azure roof!
       p(ctx, tx, 82, 50, 164, '#6e5c47');
       p(ctx, tx + 3, 86, 44, 158, '#c8b496');
-      for (let by = 92; by < 240; by += 14) {
-        p(ctx, tx + 4, by, 42, 2, '#a38e72');
-        p(ctx, tx + 6, by + 2, 38, 10, '#e2d4bc');
+      for (let row = 0; row < 11; row++) {
+        const by = 88 + row * 14;
+        const off = (row % 2) * 11;
+        p(ctx, tx + 3, by, 44, 2, '#9c8669');
+        for (let bx = tx + 4 + off; bx < tx + 45; bx += 22) {
+          const bw = Math.min(20, tx + 46 - bx);
+          if (bw > 4) {
+            p(ctx, bx, by + 2, bw, 11, (row + bx) % 2 === 0 ? '#e2d4bc' : '#d5c4a8');
+            p(ctx, bx, by + 2, bw, 1, '#f5eedf');
+            p(ctx, bx - 1, by + 2, 1, 12, '#9c8669');
+          }
+        }
       }
-      // Gilded gold trim bands
+      // Gilded gold trim bands with subtle drop shadow beneath
       p(ctx, tx + 1, 84, 48, 3, '#f59e0b');
       p(ctx, tx + 1, 148, 48, 3, '#f59e0b');
+      p(ctx, tx + 3, 151, 44, 2, 'rgba(58, 42, 24, 0.25)');
       p(ctx, tx + 1, 238, 48, 3, '#f59e0b');
-      // Bright azure-tiled turret cap + gleaming gold lantern finial
+      // Bright azure-shingled turret cap + eaves drop shadow + gleaming gold lantern finial
       for (let r = 0; r < 22; r += 2) {
-        p(ctx, tx - 4 + r, 82 - r, 58 - r * 2, 2, '#1e3a5f');
-        p(ctx, tx - 1 + r, 82 - r, 52 - r * 2, 2, '#2563eb');
+        const rw = 58 - r * 2;
+        const rx0 = tx - 4 + r;
+        const ry0 = 82 - r;
+        p(ctx, rx0, ry0, rw, 2, '#1e3a5f');
+        p(ctx, rx0 + 3, ry0, Math.max(2, rw - 6), 2, r % 4 === 0 ? '#2563eb' : '#1d4ed8');
+        for (let sx = rx0 + 5 + (r % 4); sx < rx0 + rw - 5; sx += 7) {
+          p(ctx, sx, ry0, 3, 1, '#60a5fa');
+        }
       }
+      p(ctx, tx + 2, 87, 46, 4, 'rgba(30, 22, 14, 0.28)');
       p(ctx, tx + 21, 52, 8, 10, '#f59e0b');
       p(ctx, tx + 23, 54, 4, 6, '#fef9c3');
     }
@@ -567,13 +726,47 @@ function drawMonumentalZooPlaza(
     }
     ctx.fillStyle = parkGrad;
     ctx.fillRect(212, 112, 216, 134);
-    // Lush park trees & golden sunny gravel path glimpsed through the wide-open gate!
-    p(ctx, 212, 184, 216, 62, isNight ? '#14532d' : '#22c55e');
-    p(ctx, 224, 166, 48, 28, isNight ? '#15803d' : '#4ade80');
-    p(ctx, 368, 168, 48, 26, isNight ? '#15803d' : '#4ade80');
-    // Inviting sunlit park pathway receding inside
-    p(ctx, 294, 184, 52, 62, '#fef3c7');
-    p(ctx, 276, 210, 88, 36, '#fde68a');
+    // Lush park trees (cached botanical pixel canopies!) & carved warm garden walkway glimpsed through open gate!
+    p(ctx, 212, 188, 216, 58, isNight ? '#14532d' : '#1e8a48');
+    p(ctx, 212, 188, 216, 4, isNight ? '#166534' : '#4ade80');
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(212, 112, 216, 134);
+    ctx.clip();
+    // Bark trunks for purified park trees inside the archway
+    p(ctx, 245, 174, 7, 22, '#5c341a');
+    p(ctx, 246, 174, 2, 22, '#8c5530');
+    p(ctx, 389, 176, 7, 20, '#5c341a');
+    p(ctx, 390, 176, 2, 20, '#8c5530');
+    drawCachedFoliageCanopy(ctx, {
+      cx: 248,
+      cy: 164,
+      rx: 26,
+      ry: 20,
+      style: 'oak',
+      palette: isNight ? ZOO_OAK_PALETTE : ZOO_PURIFIED_OAK_PALETTE,
+      seed: 4051,
+      swayX: sway * 0.7,
+    });
+    drawCachedFoliageCanopy(ctx, {
+      cx: 392,
+      cy: 166,
+      rx: 25,
+      ry: 19,
+      style: 'oak',
+      palette: isNight ? ZOO_OAK_PALETTE : ZOO_PURIFIED_OAK_PALETTE,
+      seed: 4052,
+      swayX: -sway * 0.7,
+    });
+    ctx.restore();
+    // Inviting carved warm-sandstone park pathway receding inside (crisp contrast, zero white-out!)
+    p(ctx, 294, 188, 52, 58, isNight ? '#6e604c' : '#d6c4a5');
+    p(ctx, 276, 212, 88, 34, isNight ? '#5c5040' : '#c9b38f');
+    p(ctx, 294, 188, 2, 58, '#8c7656');
+    p(ctx, 344, 188, 2, 58, '#8c7656');
+    for (let gy = 196; gy < 240; gy += 10) {
+      p(ctx, 286, gy, 68, 1, isNight ? '#473d31' : '#a6906d');
+    }
     // Wide-open welcoming wrought-iron gates swung neatly to the far sides!
     for (const gx of [218, 227, 236, 404, 413, 422]) {
       p(ctx, gx, 116, 3, 128, '#1e3a5f');
@@ -607,16 +800,29 @@ function drawMonumentalZooPlaza(
     }
   }
 
-  // 6. Left Brick Ticket Pavilion (x=48..146, y=156..246)
+  // 6. Left Brick Ticket Pavilion (x=48..146, y=156..246) with Staggered Masonry, Pitched Shingle Awning & Eaves Shadow
   if (!zooCleared) {
-    // Dim shadowed ticket booth with ominous dark silhouette behind frosted glass & flickering dim lamp!
+    // Dim shadowed ticket booth with staggered weathered brick masonry & ominous dark silhouette behind frosted glass!
     p(ctx, 50, 168, 94, 78, '#1a121b');
-    p(ctx, 54, 172, 86, 72, '#331d25');
-    // Faded dark weathered awning
+    p(ctx, 53, 171, 88, 73, '#331d25');
+    for (let row = 0; row < 9; row++) {
+      const by = 174 + row * 8;
+      const off = (row % 2) * 7;
+      p(ctx, 53, by + 7, 88, 1, '#1f1016');
+      for (let bx = 54 + off; bx < 138; bx += 14) {
+        p(ctx, bx, by, Math.min(12, 140 - bx), 6, (row + bx) % 2 === 0 ? '#3f242e' : '#331d25');
+        p(ctx, bx - 1, by, 1, 7, '#1f1016');
+      }
+    }
+    // Pitched faded weathered awning with stepped shingle slope & eaves cast shadow
+    p(ctx, 48, 154, 98, 5, '#0f172a');
+    p(ctx, 50, 155, 94, 3, '#334155');
     for (let ax = 46; ax < 148; ax += 12) {
       p(ctx, ax, 158, 6, 12, '#475569');
       p(ctx, ax + 6, 158, 6, 12, '#3b1520');
+      p(ctx, ax, 170, 11, 2, '#1e293b');
     }
+    p(ctx, 50, 172, 94, 4, 'rgba(8, 10, 18, 0.45)'); // awning eaves shadow
     // Flickering dim overhead ticket lamp
     const lampOn = Math.sin(t * 13.3) * Math.cos(t * 5.7) > -0.65;
     p(ctx, 93, 172, 8, 4, '#1e293b');
@@ -634,18 +840,33 @@ function drawMonumentalZooPlaza(
     p(ctx, 72, 207, 50, 2, 'rgba(148, 163, 184, 0.22)');
     p(ctx, 66, 214, 62, 5, '#78350f');
   } else {
-    // Bright cheerful red-and-cream striped ticket booth with smiling waving furry fox/bear ticket-keeper!
-    p(ctx, 50, 168, 94, 78, '#991b1b');
-    p(ctx, 54, 172, 86, 72, '#fef3c7');
+    // Bright cheerful red-and-cream striped ticket booth with stone/brick courses, eaves shadow & smiling fox ticket-keeper!
+    p(ctx, 50, 168, 94, 78, '#7f1d1d');
+    p(ctx, 53, 171, 88, 73, '#f5e6c8');
+    // Subtle staggered cream-brick masonry on upper facade
+    for (let row = 0; row < 5; row++) {
+      const by = 175 + row * 8;
+      const off = (row % 2) * 7;
+      p(ctx, 53, by + 7, 88, 1, '#d4bfa0');
+      for (let bx = 54 + off; bx < 138; bx += 14) {
+        p(ctx, bx - 1, by, 1, 7, '#d4bfa0');
+      }
+    }
     // Cheerful red vertical wainscot panels below counter
     for (let sx = 58; sx < 136; sx += 12) {
-      p(ctx, sx, 220, 6, 22, '#ef4444');
+      p(ctx, sx, 220, 6, 22, '#dc2626');
+      p(ctx, sx + 1, 221, 2, 20, '#ef4444');
     }
-    // Crisp bright red-and-cream striped awning canopy!
+    // Pitched tile ridge + crisp bright red-and-cream striped awning canopy + eaves shadow!
+    p(ctx, 48, 154, 98, 5, '#7f1d1d');
+    p(ctx, 50, 155, 94, 3, '#dc2626');
     for (let ax = 46; ax < 148; ax += 12) {
       p(ctx, ax, 158, 6, 12, '#ffffff');
       p(ctx, ax + 6, 158, 6, 12, '#ef4444');
+      p(ctx, ax, 170, 6, 2, '#cbd5e1');
+      p(ctx, ax + 6, 170, 6, 2, '#991b1b');
     }
+    p(ctx, 50, 172, 94, 4, 'rgba(54, 28, 16, 0.28)'); // awning eaves shadow
     // Warm illuminated ticket counter window
     p(ctx, 68, 180, 58, 36, '#92400e');
     p(ctx, 71, 183, 52, 30, '#fef08a');
@@ -713,11 +934,12 @@ function drawMonumentalZooPlaza(
         p(ctx, pxPos + 1, py + 1, 24, 2, tileHi);
       }
     }
-    // Bright celebratory golden-trimmed ceremonial walkway
-    p(ctx, 272, 244, 96, 116, '#b48a56');
-    p(ctx, 276, 244, 88, 116, isNight ? '#7a6c5a' : '#ede3cf');
-    for (let sy = 252; sy < 356; sy += 16) {
-      p(ctx, 282, sy, 76, 2, isNight ? '#9c8b74' : '#ffffff');
+    // Crisp carved sandstone ceremonial steps & walkway (balanced contrast, zero white-out glare!)
+    p(ctx, 272, 244, 96, 116, '#8f6c40');
+    p(ctx, 276, 244, 88, 116, isNight ? '#706352' : '#d2c0a1');
+    for (let sy = 250; sy < 356; sy += 16) {
+      p(ctx, 278, sy, 84, 2, isNight ? '#8c7c66' : '#e6d8be'); // sunlit step tread
+      p(ctx, 278, sy + 12, 84, 2, isNight ? '#52473a' : '#a38d6d'); // recessed step riser
     }
   }
 
@@ -752,9 +974,10 @@ function drawMonumentalZooPlaza(
   }
   p(ctx, 560, 248, 4, 14, zooCleared ? '#78350f' : '#271206');
 
-  // 9. Player & Pet walking on the grand plaza!
+  // 9. Player & Pet walking on the grand plaza (properly Y-ordered: player at walkY, pet in front at walkY+8!)
   const walkY = 294;
   const timeMs = t * 1000;
+  drawWorldCharacter(ctx, playerX, walkY, character, playerFacing, walking, timeMs);
   drawWorldPet(
     ctx,
     playerX + (playerFacing === 'right' ? -30 : 30),
@@ -764,7 +987,6 @@ function drawMonumentalZooPlaza(
     walking ? 'walking' : 'idle',
     timeMs
   );
-  drawWorldCharacter(ctx, playerX, walkY, character, playerFacing, walking, timeMs);
 
   // 10. Pixelcore 2D Lighting — Deep Oppressive Indigo Curse vs Bright Restored Park!
   const zooLighting: PixelcoreLightingPreset = !zooCleared
@@ -901,39 +1123,39 @@ function drawMonumentalZooPlaza(
         : {
             ambientAlpha: 0.0,
             edgeVignetteAlpha: 0.0,
-            crevices: [{ y: 244, x0: 0, x1: W, thickness: 2, alpha: 0.16 }],
+            crevices: [{ y: 244, x0: 0, x1: W, thickness: 2, alpha: 0.18 }],
             shafts: [
               {
-                x: 198,
+                x: 118,
                 y: 0,
-                width: 92,
-                slantX: 98,
-                height: 304,
-                rgb: '255, 248, 212',
-                alpha: 0.11,
+                width: 82,
+                slantX: 84,
+                height: 298,
+                rgb: '255, 244, 200',
+                alpha: 0.055,
                 floorLanding: true,
-                motes: 7,
+                motes: 6,
                 seed: 406.1,
               },
               {
-                x: 420,
+                x: 428,
                 y: 0,
-                width: 78,
-                slantX: 88,
-                height: 296,
-                rgb: '255, 250, 224',
-                alpha: 0.09,
+                width: 72,
+                slantX: 78,
+                height: 292,
+                rgb: '255, 246, 214',
+                alpha: 0.05,
                 floorLanding: true,
                 motes: 5,
                 seed: 406.2,
               },
             ],
             pools: [
-              { x: 524, y: 152, radius: 102, rgb: '56, 232, 255', intensity: 0.15, aspect: 0.78, seed: 51 },
-              { x: 320, y: 232, radius: 64, rgb: '255, 238, 170', intensity: gateHover ? 0.18 : 0.1, aspect: 0.36, seed: 52 },
+              { x: 524, y: 152, radius: 98, rgb: '56, 232, 255', intensity: 0.11, aspect: 0.78, seed: 51 },
+              { x: 320, y: 234, radius: 56, rgb: '245, 216, 148', intensity: gateHover ? 0.09 : 0.04, aspect: 0.34, seed: 52 },
             ],
             speculars: [
-              { x: 320, y: 278, width: 70, height: 14, rgb: '255, 250, 224', alpha: 0.12, seed: 81 },
+              { x: 320, y: 278, width: 64, height: 12, rgb: '245, 224, 176', alpha: 0.05, seed: 81 },
             ],
             framing: 'none',
           };
@@ -950,7 +1172,10 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  const hoveredRef = useRef<string | null>(null);
+  hoveredRef.current = hovered;
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [zooCleared, setZooCleared] = useState<boolean>(() => isMidnightZooCleared());
   const zooClearedRef = useRef<boolean>(zooCleared);
   zooClearedRef.current = zooCleared;
@@ -972,6 +1197,10 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       window.removeEventListener('focus', syncZooCleared);
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(interval);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
     };
   }, []);
   const liveRef = useRef({
@@ -986,7 +1215,13 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
   const showNotice = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3800);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((cur) => (cur === msg ? null : cur));
+      toastTimerRef.current = null;
+    }, 3800);
   };
 
   useEffect(() => {
@@ -994,9 +1229,11 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
         liveRef.current.keyLeft = true;
         liveRef.current.walkTargetX = null;
+        liveRef.current.pendingEnterZoo = false;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
         liveRef.current.keyRight = true;
         liveRef.current.walkTargetX = null;
+        liveRef.current.pendingEnterZoo = false;
       } else if (e.key === 'e' || e.key === 'E' || e.key === 'Enter') {
         if (Math.abs(liveRef.current.playerX - 320) < 95) {
           soundEngine.playDoorOpen();
@@ -1067,7 +1304,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             s.walking,
             character,
             pet,
-            hovered,
+            hoveredRef.current,
             zooClearedRef.current
           );
           ctx.restore();
@@ -1077,7 +1314,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [character, pet, skyMode, hovered, onChangeZone]);
+  }, [character, pet, skyMode, onChangeZone]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -1133,11 +1370,27 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   return (
     <div
       data-px-theme="zoo"
-      className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#060914] text-[var(--px-fg)] select-none"
+      className="px-theme-zoo game-no-select relative h-[100dvh] w-full overflow-hidden bg-[#060914] text-[var(--px-fg)] select-none"
     >
-      {/* Bespoke Pixel Stage Header */}
-      <header className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 px-3 py-1.5">
-        <div className="flex min-w-0 items-center gap-2">
+      {/* Full-Bleed Responsive 16:9 Stage (edge-to-edge on desktop/landscape, pannable on portrait) */}
+      <div className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden">
+        <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
+          <canvas
+            ref={canvasRef}
+            data-webgl2-scene={zooCleared ? 'vivid_outdoor' : 'horror_mystery'}
+            width={W * 2}
+            height={H * 2}
+            onClick={handleCanvasClick}
+            onMouseMove={handleMouseMove}
+            className={`pixel-art block h-full w-full ${hovered ? 'cursor-pointer' : 'cursor-default'}`}
+            style={{ imageRendering: 'pixelated' }}
+          />
+        </div>
+      </div>
+
+      {/* Floating Crisp Pixel-Bevel Top HUD Bar */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-3 pt-[max(0.65rem,env(safe-area-inset-top))]">
+        <div className="px-hud-bar pointer-events-auto flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -1155,60 +1408,52 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            onOpenMap();
-          }}
-          title="世界地图"
-          className="px-btn"
-        >
-          <MapIcon className="h-3.5 w-3.5 shrink-0" />
-          <span>地图</span>
-        </button>
-      </header>
-
-      {/* Main 1280x720 Canvas Stage */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center p-2">
-        <div className="relative aspect-[16/9] max-h-full w-full max-w-[1160px] overflow-hidden rounded-[4px] border-2 border-[var(--px-frame)] bg-black shadow-2xl">
-          <canvas
-            ref={canvasRef}
-            data-webgl2-scene={zooCleared ? 'vivid_outdoor' : 'horror_mystery'}
-            width={W * 2}
-            height={H * 2}
-            onClick={handleCanvasClick}
-            onMouseMove={handleMouseMove}
-            className={`block h-full w-full ${hovered ? 'cursor-pointer' : 'cursor-default'}`}
-            style={{ imageRendering: 'pixelated' }}
-          />
-          {toast && (
-            <div className="px-hud-bar pointer-events-none absolute top-3 left-1/2 z-20 max-w-[90%] -translate-x-1/2 px-3.5 py-1.5 text-xs font-bold text-[var(--px-fg)]">
-              {toast}
-            </div>
-          )}
+        <div className="px-hud-bar pointer-events-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenMap();
+            }}
+            title="世界地图"
+            className="px-btn"
+          >
+            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>地图</span>
+          </button>
         </div>
-      </main>
+      </div>
 
-      {/* Footer Quick Actions */}
-      <footer className="px-stage-header z-20 flex shrink-0 items-center justify-between gap-2 border-t-2 border-b-0 border-[var(--px-ink)] px-3 py-1.5 text-xs">
-        <span className="truncate text-[var(--px-muted)]">
-          {zooCleared
-            ? '点击「404 星海动物园」拱门或按 [E] 重游园区'
-            : '点击「404 午夜动物园」铁艺大门或按 [E] 进入副本'}
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playDoorOpen();
-            onChangeZone('midnight_zoo');
-          }}
-          className="px-btn px-btn-accent shrink-0 px-3 py-1"
-        >
-          <Sparkles className="h-3.5 w-3.5 shrink-0" />
-          <span>{zooCleared ? '游览星海园' : '踏入动物园'}</span>
-        </button>
-      </footer>
+      {/* Floating Notice Toast */}
+      {toast && (
+        <div className="pointer-events-none fixed top-14 left-1/2 z-30 w-[min(92vw,520px)] -translate-x-1/2">
+          <div className="px-hud-bar w-full justify-center px-3.5 py-1.5 text-center text-xs font-bold text-[var(--px-fg)]">
+            {toast}
+          </div>
+        </div>
+      )}
+
+      {/* Floating Bottom Quick-Action Pill */}
+      <div className="pointer-events-none fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+        <div className="px-hud-bar pointer-events-auto flex items-center gap-2 px-3 py-1.5 text-xs">
+          <span className="truncate text-[var(--px-muted)]">
+            {zooCleared
+              ? '点击「404 星海动物园」拱门或按 [E] 重游园区'
+              : '点击「404 午夜动物园」铁艺大门或按 [E] 进入副本'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playDoorOpen();
+              onChangeZone('midnight_zoo');
+            }}
+            className="px-btn px-btn-accent shrink-0 px-3 py-1"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span>{zooCleared ? '游览星海园' : '踏入动物园'}</span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 };

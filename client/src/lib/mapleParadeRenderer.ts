@@ -98,9 +98,9 @@ export interface MapleSpriteRect {
 export const MAPLE_PROP_RECTS: Readonly<Record<string, MapleSpriteRect>> = {
   // Scene 1: Hanging copper wind-chime + tanzaku poem slip (hi-res x:554..614, y:306..410)
   hs_wind_chime: { x: 277, y: 153, w: 30, h: 52 },
-  // Scene 2: Low lacquered chabudai tea table + tetsubin + safe amber hojicha cup (hi-res x:344..492, y:378..516)
-  // Isolated cleanly from Taboo Trap ② shadowless white porcelain cup on right table corner!
-  hs_amber_tea: { x: 172, y: 189, w: 74, h: 69 },
+  // Scene 2: Low lacquered chabudai tea table + tetsubin + safe amber hojicha cup (hi-res x:344..480, y:378..516)
+  // Isolated cleanly (x: 172..240) from Taboo Trap ② shadowless white porcelain cup (x: 254..280)!
+  hs_amber_tea: { x: 172, y: 189, w: 68, h: 69 },
   // Scene 2: Storyteller's lectern + unrolled lantern tally scroll (hi-res x:628..772, y:366..516)
   hs_lantern_count: { x: 314, y: 183, w: 72, h: 75 },
   // Scene 3: Standing hero crimson-gold maple wagasa above workbench (hi-res x:468..636, y:320..436)
@@ -117,8 +117,8 @@ export const MAPLE_MECHANISM_RECTS = {
   taboo100thLantern: { x: 102, y: 184, w: 28, h: 42 } as MapleSpriteRect,
   // Scene 1: Bonus Folklore Puzzle — Four-Element Talisman Stone Pedestal (`maple_talisman_seal`, hi-res cx=1068, y=392..516)
   talismanSealStone: { x: 514, y: 196, w: 40, h: 62 } as MapleSpriteRect,
-  // Scene 2: Taboo Trap ② — Isolated shadowless white porcelain teacup at right corner of low tea table (logical x≈262, y≈226)
-  tabooShadowlessCup: { x: 250, y: 212, w: 26, h: 28 } as MapleSpriteRect,
+  // Scene 2: Taboo Trap ② — Isolated shadowless white porcelain teacup at right corner of low tea table (logical x: 254..280)
+  tabooShadowlessCup: { x: 254, y: 212, w: 26, h: 28 } as MapleSpriteRect,
   // Scene 4: Left stone fox komainu bronze-bell switch (hi-res cx=414, x:394..434, y:452..518)
   leftFoxSwitch: { x: 197, y: 226, w: 20, h: 33 } as MapleSpriteRect,
   // Scene 4: Rising golden moon-cloud stone steps & portal (hi-res x:988..1176, y:330..518)
@@ -1588,13 +1588,64 @@ function drawToriiStepsSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleRen
     rect(ctx, x, ridgeY, 4, 386 - ridgeY, '#22122b');
     rect(ctx, x, ridgeY, 4, 3, '#4c1d3d');
   }
-  // Distant mountaintop pagoda silhouette on left-center peak
-  drawBevelPanel(ctx, 210, 178, 22, 34, '#1b0e24', '#0e0714', 1);
-  rect(ctx, 200, 174, 42, 6, '#1b0e24');
-  rect(ctx, 205, 162, 32, 6, '#1b0e24');
-  rect(ctx, 211, 152, 20, 5, '#1b0e24');
-  rect(ctx, 220, 140, 2, 14, '#4c1d3d');
-  rect(ctx, 219, 184, 4, 6, '#fb923c'); // tiny distant shrine lantern window
+  // Distant 3-tiered mountaintop pagoda silhouette with upturned curved kawara eaves & warm glowing shoji windows
+  {
+    const px = 221;
+    // Stone foundation terrace
+    rect(ctx, px - 22, 206, 44, 10, '#160b1f');
+    rect(ctx, px - 24, 212, 48, 8, '#12081a');
+    rect(ctx, px - 20, 206, 40, 2, '#3b1933');
+
+    // Tier 1 (lowest story) + upturned curved kawara roof
+    rect(ctx, px - 14, 188, 28, 18, '#1b0e26');
+    rect(ctx, px - 14, 188, 2, 18, '#361630');
+    rect(ctx, px + 12, 188, 2, 18, '#0f0717');
+    // Warm shoji windows on Tier 1
+    rect(ctx, px - 9, 193, 5, 7, '#f97316');
+    rect(ctx, px - 8, 194, 3, 5, '#fef08a');
+    rect(ctx, px + 4, 193, 5, 7, '#f97316');
+    rect(ctx, px + 5, 194, 3, 5, '#fef08a');
+    drawPixelGlow(ctx, px, 196, 36, 18, '#fb923c', 0.2, 3);
+    // Tier 1 curved kawara eaves (stepped upward tips)
+    rect(ctx, px - 20, 184, 40, 5, '#190c22');
+    rect(ctx, px - 16, 181, 32, 3, '#261233');
+    rect(ctx, px - 25, 183, 6, 3, '#190c22');
+    rect(ctx, px - 28, 181, 4, 2, '#4c1d3d');
+    rect(ctx, px + 19, 183, 6, 3, '#190c22');
+    rect(ctx, px + 24, 181, 4, 2, '#4c1d3d');
+    rect(ctx, px - 18, 181, 36, 1, '#581c45');
+
+    // Tier 2 (middle story) + upturned curved kawara roof
+    rect(ctx, px - 11, 169, 22, 13, '#1b0e26');
+    rect(ctx, px - 11, 169, 2, 13, '#361630');
+    rect(ctx, px - 3, 173, 6, 6, '#fb923c');
+    rect(ctx, px - 2, 174, 4, 4, '#fde68a');
+    drawPixelGlow(ctx, px, 176, 26, 14, '#fb923c', 0.18, 2);
+    // Tier 2 curved kawara eaves
+    rect(ctx, px - 16, 165, 32, 4, '#190c22');
+    rect(ctx, px - 13, 162, 26, 3, '#261233');
+    rect(ctx, px - 21, 164, 6, 3, '#190c22');
+    rect(ctx, px - 23, 162, 3, 2, '#4c1d3d');
+    rect(ctx, px + 15, 164, 6, 3, '#190c22');
+    rect(ctx, px + 20, 162, 3, 2, '#4c1d3d');
+    rect(ctx, px - 14, 162, 28, 1, '#581c45');
+
+    // Tier 3 (top story) + steeped curved pyramidal roof + sorin spire
+    rect(ctx, px - 8, 152, 16, 11, '#1b0e26');
+    rect(ctx, px - 2, 155, 4, 5, '#fb923c');
+    rect(ctx, px - 1, 156, 2, 3, '#fef08a');
+    rect(ctx, px - 13, 148, 26, 4, '#190c22');
+    rect(ctx, px - 9, 145, 18, 3, '#261233');
+    rect(ctx, px - 5, 142, 10, 3, '#2e163d');
+    rect(ctx, px - 17, 147, 5, 2, '#190c22');
+    rect(ctx, px - 19, 145, 3, 2, '#4c1d3d');
+    rect(ctx, px + 12, 147, 5, 2, '#190c22');
+    rect(ctx, px + 16, 145, 3, 2, '#4c1d3d');
+    // Ringed bronze Sorin finial spire
+    rect(ctx, px - 1, 128, 2, 15, '#581c45');
+    rect(ctx, px - 3, 134, 6, 2, '#702454');
+    rect(ctx, px - 2, 130, 4, 2, '#9d3464');
+  }
 
   // Midground dark maple woodland ridge
   for (let x = 0; x < HIRES_W; x += 4) {
@@ -1618,26 +1669,62 @@ function drawToriiStepsSceneHiRes(ctx: CanvasRenderingContext2D, state: MapleRen
   drawHiResMapleCanopy(ctx, 924, 344, 134, 72, '#450a0a', '#7f1d1d', '#b91c1c', '#ea580c', '#fbbf24', 23);
   drawHiResMapleCanopy(ctx, 1138, 318, 156, 82, '#450a0a', '#7f1d1d', '#dc2626', '#f97316', '#fde047', 29);
 
-  // 3. Weathered Mossy Stone Staircase ascending through the Torii
+  // 3. Weathered Mossy Stone Staircase with Carved Stone Flanking Retaining Walls & Balustrades
   for (let step = 0; step < 10; step++) {
     const sy = 314 + step * 20;
     const sw = 200 + step * 26;
     const sx = Math.round(592 - sw / 2);
     const stepCol = step % 2 === 0 ? '#545166' : '#4a475c';
+
+    // Flanking carved stone retaining walls / stepped cheek balustrades (Left & Right)
+    const wallW = 18 + Math.floor(step * 0.8);
+    const lx = sx - wallW;
+    const rx = sx + sw;
+    // Left stepped retaining wall & beveled capstone rail
+    drawBevelPanel(ctx, lx, sy - 10, wallW + 2, 30, '#3e3b4d', '#14111c', 2);
+    drawBevelPanel(ctx, lx - 2, sy - 14, wallW + 6, 7, '#646078', '#181524', 1);
+    rect(ctx, lx, sy - 13, wallW + 2, 2, '#8b86a3');
+    // Right stepped retaining wall & beveled capstone rail
+    drawBevelPanel(ctx, rx - 2, sy - 10, wallW + 2, 30, '#3e3b4d', '#14111c', 2);
+    drawBevelPanel(ctx, rx - 4, sy - 14, wallW + 6, 7, '#646078', '#181524', 1);
+    rect(ctx, rx - 2, sy - 13, wallW + 2, 2, '#8b86a3');
+
+    // Carved stone balustrade pillar posts every 3rd step
+    if (step === 1 || step === 4 || step === 7) {
+      drawBevelPanel(ctx, lx - 2, sy - 26, 14, 20, '#5a566e', '#161321', 2);
+      rect(ctx, lx, sy - 28, 10, 4, '#7b7791');
+      rect(ctx, lx + 2, sy - 12, 8, 3, '#3f6d37');
+      drawBevelPanel(ctx, rx + wallW - 12, sy - 26, 14, 20, '#5a566e', '#161321', 2);
+      rect(ctx, rx + wallW - 10, sy - 28, 10, 4, '#7b7791');
+      rect(ctx, rx + wallW - 10, sy - 12, 8, 3, '#3f6d37');
+    }
+
+    // Main stone stair tread & riser
     drawBevelPanel(ctx, sx, sy, sw, 20, stepCol, '#1a1724', 2);
-    // Stone top tread highlight & weathered vertical joints
+    // Stone top tread highlight & weathered vertical mortar joints with creeping moss seams
     rect(ctx, sx + 4, sy + 2, sw - 8, 3, '#7b7791');
+    rect(ctx, sx + 2, sy + 17, sw - 4, 2, '#262333');
     for (let j = 1; j <= 3; j++) {
       const jx = sx + Math.round((sw * j) / 4) + ((step * 17) % 14) - 7;
       rect(ctx, jx, sy + 3, 2, 14, '#2f2c3d');
+      // Moss seam bleeding along stone joint cracks
+      if ((step + j) % 2 === 0) {
+        rect(ctx, jx - 1, sy + 12, 5, 4, '#365e30');
+        rect(ctx, jx, sy + 11, 3, 2, '#5c9646');
+      }
     }
-    // Clinging moss tufts along stairway edges
+    // Horizontal moss seam creeping along inner wall-to-step crease
+    rect(ctx, sx + 2, sy + 14, 18, 4, '#365e30');
+    rect(ctx, sx + 5, sy + 13, 9, 2, '#65a34e');
+    rect(ctx, sx + sw - 20, sy + 14, 18, 4, '#365e30');
+    rect(ctx, sx + sw - 16, sy + 13, 9, 2, '#65a34e');
+    // Moss accents clinging to outer retaining wall seams
     if (step % 2 === 0) {
-      rect(ctx, sx + 4, sy + 14, 16, 4, '#3f6d37');
-      rect(ctx, sx + 7, sy + 13, 8, 2, '#65a34e');
+      rect(ctx, lx + 2, sy - 6, 10, 3, '#3f6d37');
+      rect(ctx, lx + 4, sy - 7, 5, 2, '#65a34e');
     } else {
-      rect(ctx, sx + sw - 20, sy + 14, 16, 4, '#3f6d37');
-      rect(ctx, sx + sw - 16, sy + 13, 8, 2, '#65a34e');
+      rect(ctx, rx + 4, sy - 6, 10, 3, '#3f6d37');
+      rect(ctx, rx + 6, sy - 7, 5, 2, '#65a34e');
     }
     // Scattered fallen crimson leaf on steps
     if (step % 3 === 1) {

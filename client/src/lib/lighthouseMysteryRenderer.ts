@@ -953,47 +953,126 @@ function drawSpiralStairwayHiRes(
   const h = botY - topY;
   const cx = x + Math.floor(w / 2);
 
-  // Carved granite archway surround with keystone
-  drawBevelPanel(ctx, x - 6, topY - 8, w + 12, h + 8, '#384454', OUTLINE, 2);
-  drawBevelPanel(ctx, cx - 14, topY - 12, 28, 16, '#526278', OUTLINE, 2);
-  // Deep spiral shaft interior
-  pFill(ctx, x + 6, topY + 6, w - 12, h - 6, '#0a0f18');
-  pFill(ctx, x + 10, topY + 10, w - 20, h - 10, '#0f1726');
-
-  // Curved wall shading inside shaft
-  for (let sy = topY + 14; sy < botY - 8; sy += 22) {
-    pFill(ctx, x + 10, sy, w - 20, 2, '#1a2638');
+  // 1. Heavy carved granite archway surround with alternating ashlar jamb blocks
+  drawBevelPanel(ctx, x - 8, topY - 10, w + 16, h + 10, '#364152', OUTLINE, 2);
+  for (let jy = topY + 26; jy < botY - 8; jy += 34) {
+    const jh = Math.min(30, botY - jy - 2);
+    drawBevelPanel(ctx, x - 8, jy, 14, jh, jy % 68 === 0 ? '#475569' : '#3d4a5c', OUTLINE, 1);
+    drawBevelPanel(ctx, x + w - 6, jy, 14, jh, jy % 68 === 0 ? '#3d4a5c' : '#475569', OUTLINE, 1);
   }
+  // Beveled stone archway voussoirs fanning across the upper arch + central keystone
+  const archSpan = w + 8;
+  const voussoirCount = 7;
+  const vw = Math.floor(archSpan / voussoirCount);
+  for (let i = 0; i < voussoirCount; i++) {
+    const distFromCenter = Math.abs(i - 3);
+    const vx = x - 4 + i * vw;
+    const vy = topY - 12 + distFromCenter * distFromCenter * 3;
+    const vh = 20 + (distFromCenter === 0 ? 4 : 0);
+    const vCol = distFromCenter === 0 ? '#64748b' : i % 2 === 0 ? '#4b596d' : '#3f4d61';
+    drawBevelPanel(ctx, vx, vy, vw - 1, vh, vCol, OUTLINE, 2);
+    pFill(ctx, vx + 3, vy + 3, vw - 7, 2, distFromCenter === 0 ? '#cbd5e1' : '#94a3b8');
+  }
+  // Carved granite keystone crown accent
+  drawBevelPanel(ctx, cx - 14, topY - 16, 28, 22, '#5c6c82', OUTLINE, 2);
+  pFill(ctx, cx - 9, topY - 12, 18, 3, '#cbd5e1');
+  pFill(ctx, cx - 4, topY - 5, 8, 6, '#334155');
 
-  // Cast-iron central newel column
-  const poleX = side === 'left' ? x + 26 : x + w - 36;
-  drawBevelPanel(ctx, poleX, topY + 8, 10, h - 8, '#475569', OUTLINE, 2);
-  pFill(ctx, poleX + 3, topY + 10, 2, h - 12, '#cbd5e1');
+  // 2. Deep curved cylindrical spiral shaft interior
+  pFill(ctx, x + 6, topY + 12, w - 12, h - 12, '#070b12');
+  pFill(ctx, x + 10, topY + 16, w - 20, h - 16, '#0d1524');
+  // Cylindrical wall curvature bands & curved mortar seams
+  pFill(ctx, x + 10, topY + 16, 14, h - 16, '#09101c');
+  pFill(ctx, x + w - 24, topY + 16, 14, h - 16, '#09101c');
+  pFill(ctx, x + 28, topY + 16, w - 56, h - 16, '#131f33');
+  for (let sy = topY + 28; sy < botY - 8; sy += 22) {
+    pFill(ctx, x + 10, sy, w - 20, 2, '#1c2b40');
+    pFill(ctx, x + 10, sy + 2, w - 20, 1, '#090e18');
+  }
+  // Upper arch shadow recess inside shaft
+  pFill(ctx, x + 6, topY + 12, w - 12, 14, 'rgba(4, 7, 13, 0.72)');
 
-  // Stepped cast-iron spiral treads with lattice underside & handrail posts
+  // 3. Solid central stone & wrought-iron spiral newel column
+  const poleW = 20;
+  const poleX = side === 'left' ? x + 20 : x + w - 40;
+  // Column drop shadow on shaft wall
+  pFill(ctx, side === 'left' ? poleX + poleW : poleX - 8, topY + 14, 8, h - 14, 'rgba(3, 6, 11, 0.65)');
+  // Stone-and-iron core shaft
+  drawBevelPanel(ctx, poleX, topY + 12, poleW, h - 12, '#475569', OUTLINE, 2);
+  pFill(ctx, poleX + 3, topY + 14, 5, h - 16, '#64748b');
+  pFill(ctx, poleX + 5, topY + 14, 2, h - 16, '#cbd5e1');
+  pFill(ctx, poleX + poleW - 6, topY + 14, 4, h - 16, '#1e293b');
+  // Forged iron collar rings around the central column
+  for (let cy = topY + 40; cy < botY - 20; cy += 56) {
+    drawBevelPanel(ctx, poleX - 2, cy, poleW + 4, 8, '#334155', OUTLINE, 1);
+    pFill(ctx, poleX + 2, cy + 2, poleW - 4, 2, '#94a3b8');
+  }
+  // Solid chamfered granite base plinth
+  drawBevelPanel(ctx, poleX - 6, botY - 18, poleW + 12, 18, '#526278', OUTLINE, 2);
+  pFill(ctx, poleX - 3, botY - 15, poleW + 6, 2, '#cbd5e1');
+
+  // 4. Stepped cast-iron spiral treads with dark risers, underside shadows & turned balusters
+  const railPts: Array<{ x: number; y: number }> = [];
   for (let s = 0; s < 9; s++) {
-    const sy = topY + 24 + s * 28;
-    const stepW = 54 + Math.round(Math.sin(s * 0.72) * 14);
-    const sx = side === 'left' ? poleX + 8 : poleX - stepW + 2;
-    drawBevelPanel(ctx, sx, sy, stepW, 12, '#3b4a5e', '#090e17', 2);
-    pFill(ctx, sx + 4, sy + 2, stepW - 8, 2, '#94a3b8');
-    // Decorative iron tread lattice cutouts
+    const sy = topY + 34 + s * 27;
+    const curveFactor = Math.sin((s / 8) * Math.PI * 0.92 + 0.15);
+    const stepW = Math.round(46 + curveFactor * 30);
+    const sx = side === 'left' ? poleX + poleW - 2 : poleX - stepW + 2;
+
+    // Deep underside shadow cast beneath each tread onto the step below
+    pFill(ctx, sx + 2, sy + 14, stepW - 2, 10, 'rgba(4, 7, 13, 0.78)');
+    // Dark cast-iron step riser directly below tread lip
+    drawBevelPanel(ctx, sx + 1, sy + 9, stepW - 2, 11, '#1d2838', '#080c14', 1);
+    pFill(ctx, sx + 4, sy + 13, stepW - 8, 2, '#111827');
+    // Top beveled cast-iron tread plate with bright nosing lip
+    drawBevelPanel(ctx, sx, sy, stepW, 11, '#475569', '#090e17', 2);
+    pFill(ctx, sx + 3, sy + 2, stepW - 6, 2, '#cbd5e1');
+    // Decorative perforated iron lattice slots across tread face
     for (let lx = sx + 8; lx < sx + stepW - 10; lx += 12) {
-      pFill(ctx, lx, sy + 6, 4, 3, '#111827');
+      pFill(ctx, lx, sy + 5, 5, 3, '#0f172a');
+      pFill(ctx, lx + 1, sy + 8, 3, 1, '#64748b');
     }
-    // Handrail baluster post
-    const postX = side === 'left' ? sx + stepW - 6 : sx + 4;
-    pFill(ctx, postX, sy - 22, 3, 24, '#64748b');
+
+    // Turned wrought-iron baluster post with brass collar rising from outer tread edge
+    const postX = side === 'left' ? sx + stepW - 7 : sx + 3;
+    const postTopY = sy - 26;
+    pFill(ctx, postX - 1, postTopY, 6, 28, '#0c111d');
+    pFill(ctx, postX, postTopY, 4, 27, '#475569');
+    pFill(ctx, postX + 1, postTopY + 1, 1, 25, '#94a3b8');
+    pFill(ctx, postX - 1, postTopY + 12, 6, 3, '#b88d42');
+    railPts.push({ x: postX + 2, y: postTopY });
   }
 
-  // Hover highlight rim around archway
+  // 5. Continuous curving oak-and-brass handrail connecting all baluster posts (pure integer pixel segments!)
+  for (let i = 0; i < railPts.length - 1; i++) {
+    const p0 = railPts[i];
+    const p1 = railPts[i + 1];
+    const segSteps = Math.max(Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y), 1);
+    for (let k = 0; k <= segSteps; k += 2) {
+      const frac = k / segSteps;
+      const rx = Math.round(p0.x + (p1.x - p0.x) * frac);
+      const ry = Math.round(p0.y + (p1.y - p0.y) * frac);
+      pFill(ctx, rx - 4, ry - 4, 8, 9, '#1a0e07'); // crisp dark outline
+      pFill(ctx, rx - 3, ry - 3, 6, 7, '#7c4d2b'); // warm carved oak core
+      pFill(ctx, rx - 3, ry - 3, 6, 2, '#d4a64a'); // polished brass top trim
+      pFill(ctx, rx - 2, ry - 3, 3, 1, '#fef08a'); // specular highlight
+    }
+  }
+  // Brass handrail finial caps at top and bottom of spiral rail
+  for (const cap of [railPts[0], railPts[railPts.length - 1]]) {
+    if (!cap) continue;
+    drawBevelPanel(ctx, cap.x - 5, cap.y - 6, 10, 10, '#c89b4b', '#1c1008', 1);
+    pFill(ctx, cap.x - 2, cap.y - 4, 3, 3, '#fef08a');
+  }
+
+  // 6. Hover highlight rim around archway
   if (hovered) {
     const rimCol = direction === 'up' ? '#7dd3fc' : '#fde047';
-    drawFramedOutlineRect(ctx, x - 4, topY - 6, w + 8, h + 6, 3, rimCol);
+    drawFramedOutlineRect(ctx, x - 6, topY - 8, w + 12, h + 8, 3, rimCol);
   }
 
-  // Brass maritime bulkhead sconce beside stairwell
-  const lampX = side === 'left' ? x + w - 16 : x + 16;
+  // 7. Brass maritime bulkhead sconce beside stairwell
+  const lampX = side === 'left' ? x + w - 14 : x + 14;
   const lampY = topY + 46;
   drawBevelPanel(ctx, lampX - 7, lampY - 2, 14, 18, '#b88d42', OUTLINE, 2);
   pFill(ctx, lampX - 4, lampY - 12, 8, 12, '#fef08a');
@@ -3016,12 +3095,12 @@ function drawCluesAndStairBeacons(
   if (!state.showInteractiveMarkers) return;
   const t = state.time;
 
-  // 1. Clue, Mechanism Lever & Prism Lens Hint Frames (STRICTLY hidden unless state.showHints === true!)
-  if (state.showHints) {
-    for (const clue of state.clues) {
-      const cx = Math.round(clue.x + clue.w / 2);
-      const active =
-        state.hoveredHotspotId === clue.id || state.nearbyHotspotId === clue.id;
+  // 1. Clue, Mechanism Lever & Prism Lens Frames (always show hovered item cleanly; show all when state.showHints === true)
+  for (const clue of state.clues) {
+    const isHovered = state.hoveredHotspotId === clue.id;
+    if (!state.showHints && !isHovered) continue;
+    const cx = Math.round(clue.x + clue.w / 2);
+    const active = isHovered || state.nearbyHotspotId === clue.id;
       const pulse = 0.65 + 0.35 * Math.sin(t * 4.4 + clue.x * 0.04);
       const x1 = Math.round(clue.x);
       const y1 = Math.round(clue.y);
@@ -3142,7 +3221,6 @@ function drawCluesAndStairBeacons(
       ctx.textBaseline = 'middle';
       ctx.fillText(labelText, pillX + Math.floor(pillW / 2), pillY + 8);
       ctx.restore();
-    }
   }
 
   // 2. Stairway Down / Up Floating Signposts

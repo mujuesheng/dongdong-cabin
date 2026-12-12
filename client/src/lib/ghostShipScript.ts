@@ -517,14 +517,14 @@ export function resolveGhostShipChapter(params: {
     };
   }
 
-  // Act 4: Astrolabe Alignment & First Mate's Sacrifice
+  // Act 4: Astrolabe Alignment & Cargo Hold Investigation
   if (helmCalibrated) {
     if (!astrolabeAligned && !hasBell) {
       if (deckId === 'quarterdeck' || deckId === 'captain_cabin') {
         return {
           act: 4,
-          pill: '第 4/5 幕 · 血蚀星盘洗冤',
-          title: '星盘三环归位 · 揭开红狐以魂押契真相',
+          pill: '第 4/5 幕 · 血蚀星盘与底舱',
+          title: '星盘三环归位 · 探寻底舱水密铁门真相',
           hint: '⭐ 鬼雾结界已破，亡灵舰队现形！前往「甲板三 · 星图观测舱」校准黄铜星盘，并探查「甲板四 · 底层货舱」水密铁门！',
           recommendedDeck: 'chart_room',
           recommendedCta: '⭐ 前往星图观测舱 →',
@@ -532,35 +532,35 @@ export function resolveGhostShipChapter(params: {
       }
       return {
         act: 4,
-        pill: '第 4/5 幕 · 血蚀星盘洗冤',
-        title: '星盘三环归位 · 揭开红狐以魂押契真相',
+        pill: '第 4/5 幕 · 血蚀星盘与底舱',
+        title: '星盘三环归位 · 探寻底舱水密铁门真相',
         hint:
           deckId === 'chart_room'
-            ? '⭐ 点击「黄铜星盘」手转三道金环归位血蚀天顶，解锁赤尾留下的底舱血盐暗码！'
-            : '🔔 查验货舱「水密铁门与珍珠铜铃」，向水手长铁锚问出沉船最后三分钟的血契真相！',
+            ? '⭐ 点击「黄铜星盘」手转三道金环归位血蚀天顶，解锁通往船底暗库的暗码！'
+            : '🔔 查验货舱「水密铁门与铜铃」，向水手长铁锚问出沉船最后三分钟的真相！',
       };
     }
     if (!astrolabeAligned) {
       return {
         act: 4,
-        pill: '第 4/5 幕 · 血蚀星盘洗冤',
-        title: '星盘三环归位 · 揭开红狐以魂押契真相',
+        pill: '第 4/5 幕 · 血蚀星盘与底舱',
+        title: '星盘三环归位 · 探寻底舱水密铁门真相',
         hint:
           deckId === 'chart_room'
-            ? '⭐ 红狐以魂押契的真相已大白！立刻点击「黄铜星盘」对齐三道金环，开启船底珍珠祭台！'
-            : '⭐ 赤尾独镇亡潮的真相已揭开！前往「甲板三 · 星图观测舱」手转黄铜星盘对齐天顶，解锁船底暗库！',
+            ? '⭐ 底舱水密门的真相已浮出水面！立刻点击「黄铜星盘」对齐三道金环，开启船底珍珠祭台！'
+            : '⭐ 底舱水密门的秘密已查明！前往「甲板三 · 星图观测舱」手转黄铜星盘对齐天顶，解锁船底暗库！',
         recommendedDeck: deckId !== 'chart_room' ? 'chart_room' : undefined,
         recommendedCta: deckId !== 'chart_room' ? '⭐ 前往观测舱校准星盘 →' : undefined,
       };
     }
     return {
       act: 4,
-      pill: '第 4/5 幕 · 血蚀星盘洗冤',
-      title: '星盘三环归位 · 揭开红狐以魂押契真相',
+      pill: '第 4/5 幕 · 血蚀星盘与底舱',
+      title: '星盘三环归位 · 探寻底舱水密铁门真相',
       hint:
         deckId === 'cargo_hold'
-          ? '🔔 血蚀星盘三环已对齐！查验货舱「水密门与珍珠铜铃」，听铁锚揭开赤尾反锁底舱的真相！'
-          : '🔔 血盐暗码已解开！前往「甲板四 · 底层橡木货舱」查验水密隔门与珍珠铜铃，开启船底祭台！',
+          ? '🔔 血蚀星盘三环已对齐！查验货舱「水密铁门与铜铃」，听铁锚讲述沉船最后三分钟的真相！'
+          : '🔔 血盐暗码已解开！前往「甲板四 · 底层橡木货舱」查验水密隔门与铜铃，开启船底祭台！',
       recommendedDeck: deckId !== 'cargo_hold' ? 'cargo_hold' : undefined,
       recommendedCta: deckId !== 'cargo_hold' ? '🔔 前往底层橡木货舱 →' : undefined,
     };
@@ -1204,9 +1204,9 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
     deckTag: '甲板二',
     name: '船长油灯密室',
     fullTitle: '甲板二 · 船长油灯密室',
-    subtitle: '摇曳常平油灯 · 撕裂火漆日志与海难骗保密约',
+    subtitle: '摇曳常平油灯 · 撕裂火漆日志与古董海箱',
     ambientHint:
-      '暖金色的黄铜常平油灯在海风中晃动，红狐大副赤尾正冷眼守在书案与古董海箱旁。查验日志与珊瑚瓶信，揭开沉船骗局！',
+      '暖金色的黄铜常平油灯在海风中晃动，红狐大副赤尾正冷眼守在书案与古董海箱旁。查验日志与海箱中的封缄玻璃瓶，追查沉船真相！',
     isDark: true,
     defaultSpawnX: 98,
     cast: [
@@ -1287,7 +1287,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         w: 76,
         h: 64,
         emoji: '🔮',
-        label: '珊瑚瓶中的骗保密约',
+        label: '古董海箱珊瑚密封瓶',
         shortHint: '拔开古董海箱暗格中封着珊瑚软木塞的玻璃瓶，检视烧焦密信',
         clueId: 'coral_bottle_clue',
         beats: [
@@ -1483,9 +1483,9 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
     deckTag: '甲板四',
     name: '底层橡木货舱',
     fullTitle: '甲板四 · 底层橡木货舱',
-    subtitle: '变形水密铁门 · 红狐爪痕与珍珠徽记铜铃',
+    subtitle: '变形水密铁门 · 荧光蓝藤壶与古旧船钟',
     ambientHint:
-      '荧光蓝藤壶映照着变形的底层水密隔舱，棕熊水手长铁锚正守在珍珠徽记铜铃旁。查清铁门内侧的秘密，替大副彻底洗冤！',
+      '荧光蓝藤壶映照着变形的底层水密隔舱，棕熊水手长铁锚正守在残破铜铃旁。查清铁门内侧的异常痕迹，拼出沉船最后三分钟的真相！',
     isDark: true,
     defaultSpawnX: 102,
     cast: [
@@ -1512,7 +1512,7 @@ export const GHOST_SHIP_DECKS: Record<GhostShipDeckId, GhostShipDeckDef> = {
         h: 78,
         emoji: '🔔',
         label: '水密铁门与珍珠铜铃',
-        shortHint: '勘验水密隔门内侧的爪痕与珍珠铜铃，揭开大副孤身赴死的真相',
+        shortHint: '勘验变形的水密隔门与悬挂铜铃，探明沉船最后三分钟究竟发生了什么',
         clueId: 'pearl_ship_bell',
         beats: [
           {

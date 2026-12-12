@@ -130,9 +130,14 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
   return Math.max(38, Math.ceil(units + 10));
 }
 
-/** Crisp zero-blur pixel boardwalk café chair beside Sea-Otter 阿浪's barrel table (x=548, y=264). */
+const SEASIDE_DIRECT_DOORS = [
+  { id: 'door_cafe', zone: 'seaside_cafe' as WorldZone, walkX: 537, walkY: 264 },
+  { id: 'door_lighthouse', zone: 'lighthouse_interior' as WorldZone, walkX: 568, walkY: 264 },
+] as const;
+
+/** Crisp zero-blur pixel boardwalk café chair beside Sea-Otter 阿浪's barrel table (x=556, y=264). */
 function drawBoardwalkCafeChair(ctx: CanvasRenderingContext2D, highlighted: boolean) {
-  const x = 548;
+  const x = 556;
   const y = 264;
   // Subtle patio shadow
   ctx.fillStyle = 'rgba(20, 14, 10, 0.28)';
@@ -329,7 +334,7 @@ export function PixelSeasideTown({
       : spawnFromZone === 'lighthouse_interior' || spawnFromZone === 'lighthouse_mystery'
         ? { x: 570, y: 274, facing: 'left' as const }
         : spawnFromZone === 'coral_island'
-          ? { x: 408, y: 266, facing: 'right' as const }
+          ? { x: 408, y: 244, facing: 'right' as const }
           : { x: 102, y: 282, facing: 'right' as const };
 
   // Mutable animation refs for 60fps canvas loop
@@ -381,6 +386,9 @@ export function PixelSeasideTown({
   const barDirRef = useRef(1);
   const biteTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const poolDigTimerRef = useRef<number | null>(null);
+  const onChangeZoneRef = useRef(onChangeZone);
+  onChangeZoneRef.current = onChangeZone;
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -466,6 +474,7 @@ export function PixelSeasideTown({
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       if (biteTimerRef.current !== null) window.clearTimeout(biteTimerRef.current);
       if (pendingPanelTimerRef.current !== null) window.clearTimeout(pendingPanelTimerRef.current);
+      if (poolDigTimerRef.current !== null) window.clearTimeout(poolDigTimerRef.current);
     };
   }, []);
 
@@ -527,7 +536,11 @@ export function PixelSeasideTown({
       setDiggingPool(poolIndex);
       const pool = SEASIDE_TIDE_POOLS[poolIndex] ?? SEASIDE_TIDE_POOLS[1];
       vfxRef.current.spawnTideSplash(pool.cx, pool.cy, '🦀 浪花溅起！小珊瑚蟹蹦出来啦！');
-      window.setTimeout(() => {
+      if (poolDigTimerRef.current !== null) {
+        window.clearTimeout(poolDigTimerRef.current);
+      }
+      poolDigTimerRef.current = window.setTimeout(() => {
+        poolDigTimerRef.current = null;
         const found = rollSeasideTreasure();
         const { save, isNew } = recordBeachcombFind(found.id);
         setSeasideSave(save);
@@ -618,7 +631,7 @@ export function PixelSeasideTown({
         soundEngine.playHeal();
         startPlayerAction({
           kind: 'sip_tea',
-          x: 548,
+          x: 556,
           y: 266,
           facing: 'right',
           startedAt: now,
@@ -627,7 +640,7 @@ export function PixelSeasideTown({
           secondaryLabel: '🍰 点单对话',
           propId: 'otter_cafe',
         });
-        vfxRef.current.spawnFeedbackPill(548, 224, '☕ 海盐焦糖拿铁配海风，超治愈～', '#fed7aa');
+        vfxRef.current.spawnFeedbackPill(556, 224, '☕ 海盐焦糖拿铁配海风，超治愈～', '#fed7aa');
       }
     },
     [clearPendingPanelTimer, startPlayerAction, triggerPoolDig]
@@ -709,6 +722,15 @@ export function PixelSeasideTown({
         pendingHotspotRef.current = null;
       } else if (k === 'e' || k === 'enter') {
         const av = avatarRef.current;
+        let closestDoor: (typeof SEASIDE_DIRECT_DOORS)[number] | null = null;
+        let bestDoor = 28;
+        for (const door of SEASIDE_DIRECT_DOORS) {
+          const d = Math.hypot(av.x - door.walkX, av.y - door.walkY);
+          if (d < bestDoor) {
+            bestDoor = d;
+            closestDoor = door;
+          }
+        }
         let closest: SeasideHotspotDef | null = null;
         let best = 66;
         for (const sp of SEASIDE_HOTSPOTS) {
@@ -718,7 +740,11 @@ export function PixelSeasideTown({
             closest = sp;
           }
         }
-        if (closest) {
+        if (closestDoor && (!closest || bestDoor <= best)) {
+          e.preventDefault();
+          soundEngine.playDoorOpen();
+          onChangeZoneRef.current(closestDoor.zone);
+        } else if (closest) {
           e.preventDefault();
           activateHotspotRef.current(closest);
         }
@@ -767,8 +793,7 @@ export function PixelSeasideTown({
           playerActionRef.current = backToPierSit;
           setPlayerAction(backToPierSit);
         } else {
-          playerActionRef.current = null;
-          setPlayerAction(null);
+          clearPlayerActionRef.current();
         }
       }
       const activeAction = playerActionRef.current;
@@ -971,7 +996,7 @@ export function PixelSeasideTown({
                 if (activeEmoteRef.current) {
                   const ex = activeAction ? activeAction.x : av.x;
                   const ey = activeAction ? activeAction.y : av.y;
-                  drawPlayerEmote(ctx, ex, ey - 46, activeEmoteRef.current, now);
+                  drawPlayerEmote(ctx, ex, ey, activeEmoteRef.current, now);
                 }
               },
             },
@@ -1218,10 +1243,10 @@ export function PixelSeasideTown({
 
   const skyLabel = skyMode === 'day' ? '晴昼' : skyMode === 'sunset' ? '落日' : '星夜';
 
-  // Determine which floating SVG tags to show (Arcade-Hall compact style)
-  const visibleTags = SEASIDE_HOTSPOTS.filter(
-    (sp) => showAllTags || hoveredId === sp.id || nearbyId === sp.id
-  );
+  // Determine which floating SVG tags to show (hidden while physical playerAction is active!)
+  const visibleTags = playerAction
+    ? []
+    : SEASIDE_HOTSPOTS.filter((sp) => showAllTags || hoveredId === sp.id || nearbyId === sp.id);
 
   return (
     <div
@@ -1304,12 +1329,12 @@ export function PixelSeasideTown({
               );
             })}
 
-            {/* Outdoor boardwalk café chair & barrel table quick-sit hitbox */}
+            {/* Outdoor boardwalk café chair & barrel table quick-sit hitbox (cleanly separated from Café doorway!) */}
             <rect
-              x="538"
-              y="246"
-              width="36"
-              height="30"
+              x="549"
+              y="250"
+              width="30"
+              height="26"
               rx="4"
               fill="transparent"
               className="cursor-pointer"
@@ -1455,17 +1480,39 @@ export function PixelSeasideTown({
             {/* Direct Enterable Doorways for Seaside Café Interior & Ancient Lighthouse Interior */}
             <g
               className="cursor-pointer"
+              onMouseEnter={() => setHoveredId('door_cafe')}
+              onMouseLeave={() => setHoveredId((prev) => (prev === 'door_cafe' ? null : prev))}
               onClick={(e) => {
                 e.stopPropagation();
                 soundEngine.playDoorOpen();
                 onChangeZone('seaside_cafe');
               }}
             >
-              <rect x="526" y="222" width="24" height="36" rx="3" fill="transparent" />
-              {showAllTags && (
+              <rect x="527" y="223" width="20" height="34" rx="3" fill="transparent">
+                <title>☕ 进入浪花海鲜小馆内（可按 E）</title>
+              </rect>
+              {!playerAction && (showAllTags || hoveredId === 'door_cafe') && (
                 <>
-                  <rect x="498" y="213" width="52" height="11" rx="3" fill="#451a03" fillOpacity="0.92" stroke="#f59e0b" strokeWidth="0.75" />
-                  <text x="524" y="220.4" textAnchor="middle" fontSize="5.2" fontWeight="800" fill="#fef3c7" style={{ userSelect: 'none' }}>
+                  <rect
+                    x="511"
+                    y="211"
+                    width="52"
+                    height="11"
+                    rx="3"
+                    fill="#451a03"
+                    fillOpacity="0.92"
+                    stroke={hoveredId === 'door_cafe' ? '#fef08a' : '#f59e0b'}
+                    strokeWidth={hoveredId === 'door_cafe' ? '1.0' : '0.75'}
+                  />
+                  <text
+                    x="537"
+                    y="218.4"
+                    textAnchor="middle"
+                    fontSize="5.2"
+                    fontWeight="800"
+                    fill="#fef3c7"
+                    style={{ userSelect: 'none' }}
+                  >
                     ☕ 进小馆内
                   </text>
                 </>
@@ -1473,14 +1520,18 @@ export function PixelSeasideTown({
             </g>
             <g
               className="cursor-pointer"
+              onMouseEnter={() => setHoveredId('door_lighthouse')}
+              onMouseLeave={() => setHoveredId((prev) => (prev === 'door_lighthouse' ? null : prev))}
               onClick={(e) => {
                 e.stopPropagation();
                 soundEngine.playDoorOpen();
                 onChangeZone('lighthouse_interior');
               }}
             >
-              <rect x="568" y="162" width="28" height="32" rx="3" fill="transparent" />
-              {showAllTags && (
+              <rect x="571" y="163" width="22" height="24" rx="3" fill="transparent">
+                <title>{lighthouseCleared ? '✨ 进入星光灯塔内（可按 E）' : '🗼 进入雾海灯塔内（可按 E）'}</title>
+              </rect>
+              {!playerAction && (showAllTags || hoveredId === 'door_lighthouse') && (
                 <>
                   <rect
                     x="553"
@@ -1490,8 +1541,14 @@ export function PixelSeasideTown({
                     rx="3"
                     fill={lighthouseCleared ? '#1e1b4b' : '#0b222a'}
                     fillOpacity="0.92"
-                    stroke={lighthouseCleared ? '#fde047' : '#5eead4'}
-                    strokeWidth="0.75"
+                    stroke={
+                      hoveredId === 'door_lighthouse'
+                        ? '#ffffff'
+                        : lighthouseCleared
+                          ? '#fde047'
+                          : '#5eead4'
+                    }
+                    strokeWidth={hoveredId === 'door_lighthouse' ? '1.0' : '0.75'}
                   />
                   <text
                     x="584"

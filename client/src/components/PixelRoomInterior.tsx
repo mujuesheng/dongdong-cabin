@@ -1577,54 +1577,54 @@ export function PixelRoomInterior({
 
         // Room-specific interactive pixel details (pure crisp layered pixel rects)
         if (s.room === 'loft') {
-          // Unmistakable pulsing violet/crimson aura around the 404 Spooky Dormitory Door
+          // Hover/proximity-reactive outer rim, floor threshold spill & arcane border runes for the 404 Door
+          // (Base pulsing violet/crimson backdrop aura & rising embers are rendered once inside hiResIndoorProps.ts)
           const dormPulse = 0.55 + 0.45 * Math.sin(timeMs / 380);
           const crimsonPulse = 0.5 + 0.5 * Math.sin(timeMs / 280 + 1.35);
-          const dormBoost = s.hoveredId === 'toDorm' || s.nearbyId === 'toDorm' ? 1.32 : 1.0;
+          const isDormActive = s.hoveredId === 'toDorm' || s.nearbyId === 'toDorm';
+          const dormBoost = isDormActive ? 1.35 : 0.78;
 
           ctx.save();
-          // Layered outer violet & crimson glow rectangles (aligned with shifted 404 door at x=538..592)
-          ctx.globalAlpha = Math.min(0.45, 0.14 * dormPulse * dormBoost);
-          ctx.fillStyle = '#7c3aed';
-          ctx.fillRect(524, 74, 82, 130);
-
-          ctx.globalAlpha = Math.min(0.48, 0.18 * dormPulse * dormBoost);
+          // Eerie violet/crimson light spilling out onto the attic floor threshold (below door leaf, never washes out door art)
+          ctx.globalAlpha = Math.min(0.46, 0.2 * dormPulse * dormBoost);
           ctx.fillStyle = '#a855f7';
-          ctx.fillRect(529, 79, 72, 122);
-
-          ctx.globalAlpha = Math.min(0.42, 0.15 * crimsonPulse * dormBoost);
-          ctx.fillStyle = '#e11d48';
-          ctx.fillRect(533, 84, 64, 114);
-
-          // Eerie violet/crimson light spilling out onto the attic floor threshold
-          ctx.globalAlpha = Math.min(0.55, 0.24 * dormPulse * dormBoost);
-          ctx.fillStyle = '#a855f7';
-          ctx.fillRect(532, 195, 66, 7);
-          ctx.globalAlpha = Math.min(0.6, 0.28 * crimsonPulse * dormBoost);
+          ctx.fillRect(534, 196, 62, 6);
+          ctx.globalAlpha = Math.min(0.5, 0.22 * crimsonPulse * dormBoost);
           ctx.fillStyle = '#f43f5e';
-          ctx.fillRect(540, 197, 50, 4);
+          ctx.fillRect(542, 198, 46, 3);
 
-          // Crisp 1px pulsing neon rim around the obsidian doorframe
-          ctx.globalAlpha = Math.min(0.92, (0.45 + 0.45 * dormPulse) * dormBoost);
+          // Crisp 1px pulsing neon rim strictly around the outer obsidian doorframe (x=537..592, y=91..197)
+          ctx.globalAlpha = Math.min(0.92, (isDormActive ? 0.58 : 0.3) + 0.32 * dormPulse);
           ctx.fillStyle = '#c084fc';
           ctx.fillRect(537, 91, 56, 1);
           ctx.fillRect(537, 91, 1, 106);
           ctx.fillRect(592, 91, 1, 106);
-          // Pulsing crimson corner glyphs & keyhole pulse
-          ctx.globalAlpha = Math.min(0.95, (0.45 + 0.5 * crimsonPulse) * dormBoost);
+
+          // Pulsing crimson corner rune brackets on the outer doorframe corners
+          ctx.globalAlpha = Math.min(0.95, (isDormActive ? 0.62 : 0.36) + 0.34 * crimsonPulse);
           ctx.fillStyle = '#fb7185';
           ctx.fillRect(537, 91, 3, 3);
           ctx.fillRect(590, 91, 3, 3);
-          ctx.fillRect(549, 149, 4, 5);
+          ctx.fillRect(537, 194, 3, 3);
+          ctx.fillRect(590, 194, 3, 3);
 
-          // Rising ghostly violet & crimson pixel embers around the 404 door
-          for (let wi = 0; wi < 5; wi++) {
-            const p = ((timeMs * 0.00032 + wi * 0.21) % 1);
-            const wy = Math.round(196 - p * 116);
-            const wx = Math.round(532 + ((wi * 15) % 62) + Math.sin(timeMs / 340 + wi * 1.9) * 3);
-            ctx.globalAlpha = Math.sin(p * Math.PI) * 0.85;
-            ctx.fillStyle = wi % 2 === 0 ? '#e879f9' : '#fb7185';
-            ctx.fillRect(wx, wy, wi % 3 === 0 ? 3 : 2, 2);
+          // Hover/nearby-reactive floating arcane pixel runes flanking outside the doorframe
+          if (isDormActive) {
+            for (let ri = 0; ri < 4; ri++) {
+              const p = (timeMs * 0.00042 + ri * 0.25) % 1;
+              const ry = Math.round(188 - p * 92);
+              const rx = Math.round(
+                (ri % 2 === 0 ? 531 : 597) + Math.sin(timeMs / 300 + ri * 2.1) * 2
+              );
+              const a = Math.sin(p * Math.PI);
+              ctx.globalAlpha = a * 0.9;
+              ctx.fillStyle = ri % 2 === 0 ? '#e879f9' : '#fb7185';
+              ctx.fillRect(rx - 1, ry, 3, 1);
+              ctx.fillRect(rx, ry - 1, 1, 3);
+              ctx.globalAlpha = a * 0.95;
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(rx, ry, 1, 1);
+            }
           }
           ctx.restore();
         } else if (s.room === 'living' && (s.hoveredId === 'mural' || s.nearbyId === 'mural')) {

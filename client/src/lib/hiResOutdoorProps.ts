@@ -8,6 +8,10 @@ import {
   drawGnarledBranch,
   type FoliageStyle,
 } from './pixelFoliageEngine';
+import { drawGraniteBoulder } from './newOutdoorScenes';
+
+// Offscreen cache for sculpted river-granite pond perimeter ring (0ms per-frame cost)
+const pondRimCache = new Map<string, HTMLCanvasElement>();
 
 export interface OutdoorHiResPalette {
   s1: string;
@@ -877,11 +881,11 @@ export function drawHiResOutdoorBackdrop(
         : baseGreen;
       const hiCol = shadeHex(col, 0.24);
       if (isBlossom) {
-        const cr = 7 + Math.floor(n * 4);
-        fillPixelEllipse(ctx, tx, topY + cr + 4, cr + 1, cr + 1, shadeHex(col, -0.25));
-        fillPixelEllipse(ctx, tx, topY + cr + 2, cr, cr, col);
-        fillPixelEllipse(ctx, tx - 2, topY + cr - 1, Math.max(3, cr - 3), Math.max(3, cr - 3), skyMode === 'night' ? hiCol : '#ffffff');
-        rect(ctx, tx - 4, topY + cr * 2, 8, Math.max(4, 392 - (topY + cr * 2)), '#2b6138');
+        const cr = 8 + Math.floor(n * 4);
+        const shCol = shadeHex(col, -0.26);
+        const litCol = skyMode === 'night' ? hiCol : '#ffffff';
+        rect(ctx, tx - 3, topY + cr + 4, 6, Math.max(4, 392 - (topY + cr + 4)), '#2b6138');
+        drawDistantNotchedTreeCrown(ctx, tx, topY + 2, cr, shCol, col, litCol, tx * 3 + 17);
       } else {
         for (let dy = 0; dy < treeH + 14; dy += 2) {
           const progress = dy / Math.max(1, treeH);
@@ -935,27 +939,23 @@ export function drawHiResOutdoorBackdrop(
     rect(ctx, x, yBand4, 4, 720 - yBand4, gDark);
   }
 
-  // Distant meadow hedgerow tufts along horizon (y = 382..394)
+  // Distant meadow hedgerow tufts along horizon using serrated notched crowns (y = 380..394)
   for (let hx = 14; hx < HIRES_W; hx += 26) {
     const n = hash2d(hx, 303);
-    const hr = 7 + Math.floor(n * 7);
+    const hr = 7 + Math.floor(n * 6);
     if (season === 'winter') {
-      fillPixelEllipse(ctx, hx, 390, hr + 3, Math.round(hr * 0.55), '#364d5e');
-      fillPixelEllipse(ctx, hx - 1, 388, hr, Math.round(hr * 0.48), gMed);
-      fillPixelEllipse(ctx, hx - 2, 386, Math.round(hr * 0.72), Math.round(hr * 0.34), '#ffffff');
+      drawDistantNotchedTreeCrown(ctx, hx, 377, hr, '#364d5e', gMed, '#ffffff', hx + 901);
     } else if (season === 'autumn') {
       const hCol = n > 0.65 ? '#dc2626' : n > 0.32 ? '#ea580c' : '#d97706';
       const hLit = shadeHex(hCol, 0.25);
-      fillPixelEllipse(ctx, hx, 390, hr + 3, Math.round(hr * 0.55), '#5c2410');
-      fillPixelEllipse(ctx, hx - 1, 388, hr, Math.round(hr * 0.45), skyMode === 'night' ? shadeHex(hCol, -0.45) : hCol);
-      fillPixelEllipse(ctx, hx - 2, 387, Math.round(hr * 0.6), Math.round(hr * 0.3), skyMode === 'night' ? shadeHex(hLit, -0.45) : hLit);
+      const midCol = skyMode === 'night' ? shadeHex(hCol, -0.45) : hCol;
+      const litCol = skyMode === 'night' ? shadeHex(hLit, -0.45) : hLit;
+      drawDistantNotchedTreeCrown(ctx, hx, 377, hr, '#5c2410', midCol, litCol, hx + 902);
     } else {
-      fillPixelEllipse(ctx, hx, 390, hr + 3, Math.round(hr * 0.55), hillDeep);
-      fillPixelEllipse(ctx, hx - 1, 388, hr, Math.round(hr * 0.45), gMed);
-      fillPixelEllipse(ctx, hx - 2, 387, Math.round(hr * 0.6), Math.round(hr * 0.3), gLit);
+      drawDistantNotchedTreeCrown(ctx, hx, 377, hr, hillDeep, gMed, gLit, hx + 903);
       if (season === 'spring' && n > 0.35) {
-        rect(ctx, hx - 3, 386, 3, 2, n > 0.68 ? '#fbcfe8' : '#ffffff');
-        px(ctx, hx + 2, 387, '#f9a8d4');
+        rect(ctx, hx - 3, 385, 3, 2, n > 0.68 ? '#fbcfe8' : '#ffffff');
+        px(ctx, hx + 2, 386, '#f9a8d4');
       }
     }
   }
@@ -1258,12 +1258,14 @@ function drawHiResPineTree(
   fillPixelEllipse(ctx, cx + 4, groundY + 4, 58, 13, season === 'winter' ? '#3b5978' : '#0b1f14');
   ctx.restore();
 
-  // Tapered gnarled bark trunk & exposed roots (groundY - 56 .. groundY)
-  const trunkTop = groundY - 60;
-  for (let y = trunkTop; y <= groundY + 2; y++) {
-    const t = (y - trunkTop) / 62;
-    const halfW = Math.round(9 + t * 5 + (t > 0.82 ? (t - 0.82) * 28 : 0));
-    rect(ctx, cx - halfW - 2, y, halfW * 2 + 4, 1, '#1e110a');
+  // Tapered gnarled bark trunk & exposed flared buttress roots (groundY - 66 .. groundY + 3)
+  const trunkTop = groundY - 66;
+  for (let y = trunkTop; y <= groundY + 3; y++) {
+    const t = (y - trunkTop) / 69;
+    const curve = Math.round(Math.sin(t * 2.2) * 1.6);
+    const flare = t > 0.76 ? Math.pow((t - 0.76) / 0.24, 1.8) * 13 : 0;
+    const halfW = Math.round(8.5 + t * 5 + flare);
+    rect(ctx, cx + curve - halfW - 2, y, halfW * 2 + 4, 1, '#1e110a');
     for (let dx = -halfW; dx < halfW; dx += 2) {
       const n = hash2d(cx + dx, y);
       const col =
@@ -1274,83 +1276,185 @@ function drawHiResPineTree(
           : n > 0.65
           ? '#6e4326'
           : '#56331c';
-      rect(ctx, cx + dx, y, 2, 1, col);
+      rect(ctx, cx + curve + dx, y, 2, 1, col);
+    }
+    // Rugged vertical bark fissure grooves
+    if (y % 5 === 0) {
+      rect(ctx, cx + curve - 2, y, 2, 3, '#2b160b');
+      rect(ctx, cx + curve + 4, y + 1, 1, 3, '#2b160b');
     }
   }
-  // Root notches & seasonal bark accent
-  rect(ctx, cx - 18, groundY - 2, 6, 4, '#6e4326');
-  rect(ctx, cx + 13, groundY - 1, 6, 3, '#3d2213');
+  // Grasping flared roots anchoring pine firmly into the meadow
+  drawGnarledBranch(ctx, cx - 8, groundY - 8, cx - 26, groundY + 3, 5, 2, '#56331c', '#1e110a', 71, -2);
+  drawGnarledBranch(ctx, cx + 8, groundY - 7, cx + 25, groundY + 3, 5, 2, '#4a2b17', '#1e110a', 77, -2);
   if (season === 'winter') {
-    fillPixelEllipse(ctx, cx - 14, groundY + 1, 14, 5, '#dbeafe');
-    fillPixelEllipse(ctx, cx - 15, groundY, 11, 3, '#ffffff');
-    fillPixelEllipse(ctx, cx + 14, groundY + 2, 13, 4, '#dbeafe');
-    fillPixelEllipse(ctx, cx + 13, groundY + 1, 10, 3, '#ffffff');
+    rect(ctx, cx - 24, groundY - 1, 18, 4, '#dbeafe');
+    rect(ctx, cx - 22, groundY - 2, 13, 2, '#ffffff');
+    rect(ctx, cx + 7, groundY, 17, 4, '#dbeafe');
+    rect(ctx, cx + 9, groundY - 1, 12, 2, '#ffffff');
   } else {
-    rect(ctx, cx - 9, groundY - 12, 4, 6, season === 'autumn' ? '#92400e' : '#3f7339');
+    rect(ctx, cx - 10, groundY - 14, 4, 7, season === 'autumn' ? '#92400e' : '#3f7339');
+    rect(ctx, cx - 9, groundY - 13, 2, 4, season === 'autumn' ? '#ca8a04' : '#65a34e');
   }
 
-  // 5 overlapping scalloped conifer bough tiers
+  // 5 Ragged, Asymmetrically Drooping Serrated Pixel Needle-Bough Tiers (ZERO smooth ovals or flat triangles!)
   const tiers = [
-    { y: groundY - 54, w: 120, h: 34 },
-    { y: groundY - 78, w: 102, h: 32 },
-    { y: groundY - 102, w: 82, h: 30 },
-    { y: groundY - 124, w: 60, h: 28 },
-    { y: groundY - 144, w: 36, h: 26 },
+    { y: groundY - 52, w: 126, h: 36, leanL: -5, leanR: 3, plumes: 11 },
+    { y: groundY - 78, w: 106, h: 34, leanL: -2, leanR: 5, plumes: 9 },
+    { y: groundY - 103, w: 86, h: 32, leanL: -4, leanR: 2, plumes: 8 },
+    { y: groundY - 126, w: 62, h: 29, leanL: -2, leanR: 4, plumes: 6 },
+    { y: groundY - 147, w: 38, h: 26, leanL: -2, leanR: 1, plumes: 5 },
   ];
 
   const palette = {
-    spring: { out: '#0f2918', deep: '#184a29', sh: '#246b39', mid: '#38914b', lit: '#58b85e', tip: '#9be682' },
-    summer: { out: '#091f14', deep: '#113624', sh: '#1a4f33', mid: '#256b43', lit: '#388f56', tip: '#68bf72' },
-    autumn: { out: '#291c0b', deep: '#453314', sh: '#694d1b', mid: '#8f6921', lit: '#bf8b28', tip: '#eab308' },
-    winter: { out: '#0b1e24', deep: '#132c33', sh: '#1e414a', mid: '#2b5761', lit: '#3e727d', tip: '#74a1ab' },
+    spring: { out: '#0c2214', deep: '#143d22', sh: '#1f5e32', mid: '#328744', lit: '#54b55b', tip: '#9be682' },
+    summer: { out: '#081b11', deep: '#0e301f', sh: '#184a2f', mid: '#246b42', lit: '#399157', tip: '#6ec478' },
+    autumn: { out: '#241608', deep: '#3d2a10', sh: '#614417', mid: '#8a631f', lit: '#bd8928', tip: '#eab308' },
+    winter: { out: '#09191f', deep: '#11272e', sh: '#1b3c45', mid: '#29545e', lit: '#3e727d', tip: '#74a1ab' },
   }[season];
+
+  // Hand-pixeled serrated drooping conifer needle-plume stamp (integer fillRect only!)
+  const drawNeedlePlume = (
+    px0: number,
+    py0: number,
+    pw: number,
+    ph: number,
+    sideBias: number,
+    litCol: string,
+    midCol: string,
+    shCol: string,
+    deepCol: string,
+    outCol: string,
+    seedVal: number
+  ) => {
+    const ix = Math.round(px0);
+    const iy = Math.round(py0);
+    const hw = Math.max(4, Math.round(pw * 0.5));
+    const ih = Math.max(6, Math.round(ph));
+    // Outline pass
+    for (let dy = 0; dy < ih; dy++) {
+      const f = dy / Math.max(1, ih - 1);
+      const jag = (dy % 3 === 0 ? 1 : 0) + (hash2d(seedVal + dy, 3) > 0.65 ? 1 : 0);
+      const span = Math.max(2, Math.round(hw * (0.35 + Math.sin(f * Math.PI * 0.78) * 0.72)) + jag);
+      const shift = Math.round(sideBias * f * 3.5);
+      rect(ctx, ix + shift - span - 1, iy + dy - 1, span * 2 + 2, 2, outCol);
+    }
+    // Layered shaded needle body + serrated drooping needle teeth at bottom
+    for (let dy = 0; dy < ih; dy++) {
+      const f = dy / Math.max(1, ih - 1);
+      const jag = (dy % 3 === 0 ? 1 : 0) + (hash2d(seedVal + dy, 3) > 0.65 ? 1 : 0);
+      const span = Math.max(1, Math.round(hw * (0.35 + Math.sin(f * Math.PI * 0.78) * 0.72)) + jag);
+      const shift = Math.round(sideBias * f * 3.5);
+      const col = dy >= ih - 3 ? deepCol : dy >= ih - 6 ? shCol : midCol;
+      rect(ctx, ix + shift - span, iy + dy, span * 2, 1, col);
+      // Directional sunlit upper-left needle spray highlight
+      if (dy < ih - 4 && sideBias <= 0.45) {
+        const litSpan = Math.max(2, Math.round(span * (sideBias < 0 ? 1.15 : 0.75)));
+        rect(ctx, ix + shift - span, iy + dy, litSpan, 1, dy < 4 ? litCol : midCol);
+      }
+    }
+    // Crisp hanging needle teeth along jagged bottom rim
+    for (let tx = -hw + 1; tx <= hw - 1; tx += 3) {
+      const toothLen = 2 + Math.floor(hash2d(seedVal + tx, 11) * 3);
+      const tipX = ix + Math.round(sideBias * 3) + tx;
+      rect(ctx, tipX, iy + ih - 1, 2, toothLen, outCol);
+      rect(ctx, tipX, iy + ih - 1, 1, Math.max(1, toothLen - 1), deepCol);
+    }
+  };
 
   tiers.forEach((tier, ti) => {
     const sway = Math.round(Math.sin(timeMs / 1250 + ti * 0.45) * (0.4 + ti * 0.35));
     const halfBase = Math.round(tier.w / 2);
 
-    // Draw sloped triangular bough silhouette with scalloped bottom fringe
-    for (let dy = 0; dy < tier.h; dy++) {
-      const frac = dy / Math.max(1, tier.h - 1);
-      const halfSpan = Math.max(2, Math.round(halfBase * (0.2 + frac * 0.8)));
-      const sy = tier.y - tier.h + dy;
-      const sx = cx + sway;
-      rect(ctx, sx - halfSpan - 2, sy, halfSpan * 2 + 4, 1, palette.out);
-      rect(ctx, sx - halfSpan, sy, halfSpan * 2, 1, dy > tier.h - 7 ? palette.deep : palette.sh);
-      const litW = Math.max(2, Math.round(halfSpan * 0.95));
-      rect(ctx, sx - halfSpan, sy, litW, 1, dy < 10 ? palette.lit : palette.mid);
-      if (dy < tier.h - 6) {
-        rect(ctx, sx - halfSpan + 1, sy, Math.max(2, Math.round(litW * 0.42)), 1, palette.tip);
-      }
-      // Heavy crisp snow blanket draped on upper boughs in winter
-      if (season === 'winter' && dy < tier.h * 0.52) {
-        const snowW = Math.max(3, Math.round(halfSpan * 1.75));
-        rect(ctx, sx - halfSpan, sy, snowW, 1, dy < tier.h * 0.3 ? '#ffffff' : '#dbeafe');
+    // 1. Dark inner bough crevice & woody under-shadow between tiers
+    const coreTop = tier.y - tier.h + 4;
+    for (let dy = 0; dy < tier.h - 4; dy += 2) {
+      const frac = dy / Math.max(1, tier.h - 5);
+      const hw = Math.max(3, Math.round(halfBase * (0.24 + frac * 0.72)));
+      const asym = Math.round((tier.leanL + tier.leanR) * 0.5 * frac);
+      rect(ctx, cx + sway + asym - hw - 1, coreTop + dy, hw * 2 + 2, 2, palette.out);
+      rect(ctx, cx + sway + asym - hw, coreTop + dy, hw * 2, 2, palette.deep);
+    }
+
+    // 2. Back row of drooping asymmetric needle-bough plumes (wider & darker at flanks)
+    for (let p = 0; p < tier.plumes; p++) {
+      const u = tier.plumes === 1 ? 0 : (p / (tier.plumes - 1)) * 2 - 1; // -1..1
+      const asymOffset = u < 0 ? tier.leanL * Math.abs(u) : tier.leanR * Math.abs(u);
+      const px0 = cx + sway + u * (halfBase - 6) + asymOffset;
+      // Outer boughs sag lower naturally under foliage/snow weight!
+      const droop = Math.round(Math.pow(Math.abs(u), 1.45) * 9 + (hash2d(ti * 19 + p, 5) - 0.5) * 4);
+      const py0 = tier.y - Math.round(tier.h * 0.48) + droop;
+      const pw = Math.round(16 + (1 - Math.abs(u) * 0.3) * 8);
+      const ph = Math.round(15 + (hash2d(ti * 23 + p, 7) * 5));
+      drawNeedlePlume(
+        px0,
+        py0,
+        pw,
+        ph,
+        u,
+        u > 0.3 ? palette.mid : palette.lit,
+        u > 0.35 ? palette.sh : palette.mid,
+        palette.sh,
+        palette.deep,
+        palette.out,
+        ti * 71 + p * 13
+      );
+    }
+
+    // 3. Upper-mid sunlit staggered bough fans overhanging the dark inner crevices
+    const upperCount = Math.max(3, tier.plumes - 2);
+    for (let p = 0; p < upperCount; p++) {
+      const u = upperCount === 1 ? 0 : (p / (upperCount - 1)) * 2 - 1;
+      const px0 = cx + sway + u * (halfBase * 0.68) + (hash2d(ti * 17 + p, 19) - 0.5) * 4;
+      const droop = Math.round(Math.pow(Math.abs(u), 1.35) * 6);
+      const py0 = tier.y - tier.h + 4 + droop;
+      const pw = Math.round(15 + (1 - Math.abs(u) * 0.25) * 7);
+      const ph = Math.round(14 + (hash2d(ti * 29 + p, 21) * 4));
+      drawNeedlePlume(
+        px0,
+        py0,
+        pw,
+        ph,
+        u * 0.85,
+        u > 0.35 ? palette.lit : palette.tip,
+        u > 0.3 ? palette.mid : palette.lit,
+        palette.mid,
+        palette.sh,
+        palette.out,
+        ti * 97 + p * 17 + 3
+      );
+    }
+
+    // 4. Crisp dark shadowed needle crevice pockets carved into tier interior
+    for (let c = 0; c < Math.max(2, Math.floor(tier.plumes * 0.45)); c++) {
+      const cx0 = Math.round(cx + sway + (hash2d(ti * 37 + c, 41) - 0.45) * (tier.w * 0.58));
+      const cy0 = Math.round(tier.y - tier.h * 0.38 + (hash2d(ti * 37 + c, 42) - 0.5) * 8);
+      rect(ctx, cx0, cy0, 5, 3, palette.out);
+      rect(ctx, cx0 + 1, cy0 + 1, 3, 2, palette.deep);
+    }
+
+    // 5. Winter: Sculpted irregular stepped snow pillows clinging along upper ragged bough ledges
+    if (season === 'winter') {
+      const snowCount = Math.max(3, tier.plumes - 1);
+      for (let s = 0; s < snowCount; s++) {
+        const u = snowCount === 1 ? 0 : (s / (snowCount - 1)) * 2 - 1;
+        const droop = Math.round(Math.pow(Math.abs(u), 1.4) * 7);
+        const sx = Math.round(cx + sway + u * (halfBase * 0.8));
+        const sy = tier.y - Math.round(tier.h * 0.58) + droop;
+        const sw = Math.max(8, Math.round(13 + hash2d(ti * 43 + s, 51) * 6));
+        const sh = Math.max(4, Math.round(6 + hash2d(ti * 43 + s, 52) * 3));
+        rect(ctx, sx - Math.floor(sw / 2) - 1, sy, sw + 2, sh + 1, '#33526e');
+        rect(ctx, sx - Math.floor(sw / 2), sy, sw, sh, '#bfdbfe');
+        rect(ctx, sx - Math.floor(sw / 2), sy, Math.max(4, sw - 2), Math.max(2, sh - 2), '#e0f2fe');
+        rect(ctx, sx - Math.floor(sw / 2) + 1, sy - 1, Math.max(3, sw - 4), 2, '#ffffff');
       }
     }
 
-    // Scalloped drooping needle tufts along bottom edge of tier
-    const lobes = 4 + (4 - ti);
-    for (let l = 0; l < lobes; l++) {
-      const u = lobes === 1 ? 0 : (l / (lobes - 1)) * 2 - 1;
-      const lx = Math.round(cx + sway + u * (halfBase - 7));
-      const ly = tier.y + (l % 2 === 0 ? 1 : -1);
-      fillPixelEllipse(ctx, lx, ly + 1, 9, 6, palette.out);
-      fillPixelEllipse(ctx, lx, ly, 7, 5, u < 0.15 ? palette.mid : palette.deep);
-      fillPixelEllipse(ctx, lx - 1, ly - 1, 5, 3, u < 0.2 ? palette.lit : palette.sh);
-      if (season === 'winter') {
-        fillPixelEllipse(ctx, lx, ly - 2, 7, 4, '#dbeafe');
-        fillPixelEllipse(ctx, lx - 1, ly - 3, 5, 2, '#ffffff');
-      } else if (u < 0.1) {
-        rect(ctx, lx - 3, ly - 2, 4, 2, palette.tip);
-      }
-    }
-
-    // Tiny hanging pinecones on lower 3 tiers
+    // 6. Tiny hanging pinecones tucked under lower 3 tiers
     if (ti < 3) {
       for (const side of [-1, 1]) {
         const px0 = Math.round(cx + sway + side * (halfBase * 0.48));
-        const py0 = tier.y + 3;
+        const py0 = tier.y + 4;
         rect(ctx, px0 - 1, py0 - 1, 6, 8, '#23140e');
         rect(ctx, px0, py0, 4, 6, '#7c4521');
         px(ctx, px0 + 1, py0 + 1, '#b56e3a');
@@ -1360,10 +1464,13 @@ function drawHiResPineTree(
     }
   });
 
-  // Crisp apical leader spire tip
+  // Crisp feathered apical leader spire tip
   const topSway = Math.round(Math.sin(timeMs / 1250 + 2.2) * 1.8);
-  rect(ctx, cx + topSway - 2, groundY - 176, 4, 8, palette.out);
-  rect(ctx, cx + topSway - 1, groundY - 175, 2, 6, season === 'winter' ? '#ffffff' : palette.tip);
+  rect(ctx, cx + topSway - 3, groundY - 178, 6, 10, palette.out);
+  rect(ctx, cx + topSway - 2, groundY - 177, 4, 8, palette.mid);
+  rect(ctx, cx + topSway - 1, groundY - 181, 2, 10, season === 'winter' ? '#ffffff' : palette.tip);
+  px(ctx, cx + topSway - 4, groundY - 172, palette.lit);
+  px(ctx, cx + topSway + 3, groundY - 171, palette.sh);
 
   // Crisp seasonal crown accents on pine boughs (winter snow frost glints / sunlit dew flecks)
   for (let i = 0; i < 6; i++) {
@@ -1780,21 +1887,7 @@ export function drawHiResYardScene(
   if (season === 'winter') {
     drawSnowBlanketStrip(ctx, 728, 157, 72, 7, 731);
   }
-
-  // Layered pixel smoke clouds drifting organically
-  for (let k = 0; k < 6; k++) {
-    const prog = (timeMs / 2800 + k / 6) % 1;
-    const sx = Math.round(764 + prog * 78 + Math.sin(prog * 7 + k) * 9);
-    const sy = Math.round(154 - prog * 112);
-    const rx = Math.round(10 + prog * 19);
-    const ry = Math.round(8 + prog * 13);
-    ctx.save();
-    ctx.globalAlpha = Math.sin(prog * Math.PI) * 0.72;
-    fillPixelEllipse(ctx, sx + 2, sy + 3, rx, ry, '#cbd5e1');
-    fillPixelEllipse(ctx, sx, sy, rx, ry, '#f1f5f9');
-    fillPixelEllipse(ctx, sx - 3, sy - 3, Math.round(rx * 0.65), Math.round(ry * 0.6), '#ffffff');
-    ctx.restore();
-  }
+  // Chimney smoke curls are rendered by sceneHiResDetails.ts (no duplicate ellipse puffs here).
 
   // Timber cabin main body (x=440..840, y=304..492)
   rect(ctx, 438, 302, 404, 190, '#23140e');
@@ -1888,6 +1981,14 @@ export function drawHiResYardScene(
       }
     }
   }
+  // Angled dark-timber gable bargeboards flanking left & right terracotta roof slopes
+  drawPixelLine(ctx, 578, 162, 396, 305, '#1c0f08', 8);
+  drawPixelLine(ctx, 579, 162, 397, 305, '#5e3319', 4);
+  drawPixelLine(ctx, 579, 161, 397, 304, '#8f5830', 1);
+  drawPixelLine(ctx, 702, 162, 884, 305, '#1c0f08', 8);
+  drawPixelLine(ctx, 701, 162, 883, 305, '#5e3319', 4);
+  drawPixelLine(ctx, 701, 161, 883, 304, '#8f5830', 1);
+
   // Curved terracotta ridge cap at peak + gable finial
   drawBevelPanel(ctx, 578, 158, 124, 12, '#c96248', '#23140e', 2);
   rect(ctx, 582, 160, 116, 3, '#eb9275');
@@ -1953,6 +2054,13 @@ export function drawHiResYardScene(
     // Subtle window light glow
     drawPixelGlow(ctx, wx + 44, 384, 56, pal.glow, 0.14);
 
+    // Crisp recessed cast shadow beneath window flowerbox & brackets onto timber wall
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    rect(ctx, wx - 2, 436, 94, 9, '#1a0c06');
+    ctx.globalAlpha = 0.2;
+    rect(ctx, wx + 2, 445, 86, 4, '#1a0c06');
+    ctx.restore();
     // Overflowing wooden window flowerbox (y=416..436)
     drawBevelPanel(ctx, wx - 4, 416, 96, 20, '#855029', '#23140e', 2);
     rect(ctx, wx, 424, 88, 2, '#5e351a');
@@ -2039,9 +2147,41 @@ export function drawHiResYardScene(
   ctx.textBaseline = 'alphabetic';
 
   // Carved Arched-Panel Oak Front Door (x=596..684, y=348..492)
-  // Stone threshold step
-  drawBevelPanel(ctx, 586, 486, 108, 12, '#a8a29e', '#292524', 2);
-  rect(ctx, 590, 488, 100, 3, '#d6d3d1');
+  // 2-Step Timber-and-Fieldstone Front Porch Stoop with Side Stone Cheek Blocks & Woven Welcome Mat
+  ctx.save();
+  ctx.globalAlpha = 0.3;
+  rect(ctx, 570, 502, 140, 6, season === 'winter' ? '#3b5978' : '#0d1a0f');
+  ctx.restore();
+  // Flanking chiseled fieldstone side cheek blocks
+  for (const chx of [572, 694]) {
+    drawBevelPanel(ctx, chx, 480, 14, 24, '#878079', '#292524', 2);
+    rect(ctx, chx + 2, 482, 10, 3, '#c7c1b9');
+    rect(ctx, chx + 2, 492, 10, 2, '#57534e'); // horizontal stone course seam
+    if (season === 'winter') {
+      rect(ctx, chx + 1, 478, 12, 4, '#dbeafe');
+      rect(ctx, chx + 2, 478, 10, 2, '#ffffff');
+    } else {
+      rect(ctx, chx + 2, 498, 5, 3, season === 'autumn' ? '#a16207' : '#4d7c3f');
+    }
+  }
+  // Upper porch stoop step (sunlit cedar-plank & fieldstone threshold, y=482..493)
+  drawBevelPanel(ctx, 586, 482, 108, 11, '#b8824e', '#2b1608', 2);
+  rect(ctx, 588, 484, 104, 3, '#e0b07a');
+  rect(ctx, 588, 491, 104, 3, '#4a2812'); // upper riser shadow
+  // Woven coir welcome mat centered on upper porch threshold
+  rect(ctx, 615, 484, 50, 7, '#451a03');
+  rect(ctx, 617, 485, 46, 5, '#b45309');
+  for (let mx = 619; mx < 661; mx += 4) {
+    rect(ctx, mx, 486, 2, 3, '#d97706');
+    px(ctx, mx, 486, '#fde68a');
+  }
+  // Lower wider timber-and-fieldstone porch step (y=493..504)
+  drawBevelPanel(ctx, 582, 493, 116, 11, '#a8a29e', '#292524', 2);
+  rect(ctx, 584, 495, 112, 3, season === 'winter' ? '#f1f5f9' : '#d6d3d1');
+  rect(ctx, 584, 500, 112, 3, '#57534e'); // recessed stone riser
+  // Subtle mortar joints across lower stone step
+  rect(ctx, 616, 495, 2, 7, '#6c655f');
+  rect(ctx, 662, 495, 2, 7, '#6c655f');
   // Heavy recessed oak doorframe with keystone header
   drawBevelPanel(ctx, 596, 348, 88, 140, '#4a2814', '#1c0f08', 2);
   drawBevelPanel(ctx, 628, 344, 24, 10, '#6e3d1e', '#1c0f08', 2);
@@ -2126,58 +2266,101 @@ export function drawHiResYardScene(
     rect(ctx, mx, my, 2, 2, m === 0 ? '#ffffff' : '#fef08a');
   }
 
-  // 4. Textured Flagstone Stepping-Stone Garden Path (y=496..568)
+  // 4. Chamfered & Cracked Flagstone Stepping-Stone Garden Path with Tucked Seam Pebbles (y=505..568)
   const flagstones = [
-    { x: 598, y: 500, w: 84, h: 18, c: '#c7c2bc' },
-    { x: 586, y: 522, w: 50, h: 18, c: '#bdb7b0' },
-    { x: 642, y: 522, w: 52, h: 18, c: '#cfc9c2' },
-    { x: 576, y: 544, w: 68, h: 20, c: '#c7c2bc' },
-    { x: 650, y: 544, w: 56, h: 20, c: '#b8b2ab' },
+    { x: 598, y: 506, w: 84, h: 16, c: '#c7c2bc' },
+    { x: 586, y: 525, w: 50, h: 17, c: '#bdb7b0' },
+    { x: 642, y: 525, w: 52, h: 17, c: '#cfc9c2' },
+    { x: 576, y: 545, w: 68, h: 19, c: '#c7c2bc' },
+    { x: 650, y: 545, w: 56, h: 19, c: '#b8b2ab' },
   ];
-  for (const st of flagstones) {
-    fillRoundedPixelRect(ctx, st.x, st.y, st.w, st.h, 4, '#44403c');
-    fillRoundedPixelRect(ctx, st.x + 2, st.y + 2, st.w - 4, st.h - 4, 3, season === 'winter' ? '#cbd5e1' : st.c);
-    rect(ctx, st.x + 4, st.y + 2, st.w - 10, 3, season === 'winter' ? '#ffffff' : shadeHex(st.c, 0.2));
-    rect(ctx, st.x + 4, st.y + st.h - 4, st.w - 8, 2, shadeHex(st.c, -0.22));
+  for (let si = 0; si < flagstones.length; si++) {
+    const st = flagstones[si];
+    const bodyCol = season === 'winter' ? '#cbd5e1' : st.c;
+    const hiCol = season === 'winter' ? '#ffffff' : shadeHex(st.c, 0.22);
+    const shCol = shadeHex(bodyCol, -0.24);
+    // Ground contact rim + 2-stage chamfered outline
+    rect(ctx, st.x + 4, st.y + st.h - 1, st.w - 8, 2, '#292524');
+    rect(ctx, st.x + 4, st.y, st.w - 8, st.h, '#44403c');
+    rect(ctx, st.x + 2, st.y + 1, st.w - 4, st.h - 2, '#44403c');
+    rect(ctx, st.x, st.y + 3, st.w, st.h - 6, '#44403c');
+    // Inner chamfered stone slab
+    rect(ctx, st.x + 4, st.y + 1, st.w - 8, st.h - 2, bodyCol);
+    rect(ctx, st.x + 2, st.y + 2, st.w - 4, st.h - 4, bodyCol);
+    rect(ctx, st.x + 1, st.y + 3, st.w - 2, st.h - 6, bodyCol);
+    rect(ctx, st.x + 5, st.y + 2, st.w - 10, 2, hiCol);
+    rect(ctx, st.x + 4, st.y + st.h - 3, st.w - 8, 2, shCol);
+    // Stepped diagonal hairline fracture crack with crisp sunlit edge
+    const cStart = st.x + Math.round(st.w * (0.35 + (si % 3) * 0.14));
+    const cDir = si % 2 === 0 ? 1 : -1;
+    for (let k = 0; k < 5; k++) {
+      const cx0 = cStart + Math.floor(k * 0.65) * cDir;
+      const cy0 = st.y + 4 + k;
+      if (cy0 < st.y + st.h - 3 && cx0 > st.x + 4 && cx0 < st.x + st.w - 5) {
+        px(ctx, cx0, cy0, shCol);
+        px(ctx, cx0 + 1, cy0, hiCol);
+      }
+    }
+    // Tiny tucked seam pebbles nestled in the soil gaps beside each stone
+    rect(ctx, st.x - 5, st.y + st.h - 6, 4, 3, '#44403c');
+    rect(ctx, st.x - 4, st.y + st.h - 5, 2, 1, bodyCol);
+    rect(ctx, st.x + st.w + 2, st.y + 4, 4, 3, '#44403c');
+    rect(ctx, st.x + st.w + 3, st.y + 5, 2, 1, hiCol);
     if (season === 'winter') {
-      rect(ctx, st.x + st.w - 10, st.y + 2, 7, 4, '#ffffff');
+      rect(ctx, st.x + st.w - 11, st.y + 2, 7, 4, '#ffffff');
     } else if (season === 'autumn') {
       drawFallenLeaf(ctx, st.x + st.w - 8, st.y + st.h - 4, '#ea580c', '#fde047', st.x);
     } else {
-      rect(ctx, st.x + st.w - 6, st.y + st.h - 2, 5, 3, '#4d7c3f');
+      rect(ctx, st.x + st.w - 7, st.y + st.h - 2, 5, 3, '#4d7c3f');
     }
   }
 
-  // Seasonal garden bushes flanking the stone path
-  for (const bx of [544, 728]) {
-    if (season === 'winter') {
-      fillPixelEllipse(ctx, bx, 536, 24, 13, '#334d5c');
-      fillPixelEllipse(ctx, bx - 2, 532, 21, 11, '#dbeafe');
-      fillPixelEllipse(ctx, bx - 4, 529, 16, 8, '#ffffff');
-    } else if (season === 'autumn') {
-      fillPixelEllipse(ctx, bx, 536, 24, 13, '#7c2d12');
-      fillPixelEllipse(ctx, bx - 2, 532, 20, 10, '#c2410c');
-      fillPixelEllipse(ctx, bx - 4, 529, 14, 7, '#f59e0b');
+  // Organic notched leafy seasonal garden bushes flanking the stone path (ZERO smooth ovals!)
+  const yardBushPal = {
+    spring: { deep: '#174a24', sh: '#246e34', mid: '#389946', lit: '#64c45c', spec: '#a8eb8c', out: '#0c2914' },
+    summer: { deep: '#0e361e', sh: '#17542e', mid: '#257842', lit: '#3fa85b', spec: '#7ce087', out: '#071f11' },
+    autumn: { deep: '#591a0c', sh: '#8c2d12', mid: '#c2410c', lit: '#f59e0b', spec: '#fde047', out: '#2e0d05' },
+    winter: { deep: '#162d38', sh: '#244654', mid: '#345e6e', lit: '#568394', spec: '#9ec4d4', out: '#0b1a21' },
+  }[season];
+  for (let bi = 0; bi < 2; bi++) {
+    const bx = bi === 0 ? 544 : 728;
+    ctx.save();
+    ctx.globalAlpha = 0.24;
+    fillPixelEllipse(ctx, bx + 1, 544, 24, 6, season === 'winter' ? '#3b5978' : '#0b1f14');
+    ctx.restore();
+    drawFoliageCluster(
+      ctx,
+      bx,
+      531,
+      23,
+      14,
+      yardBushPal.deep,
+      yardBushPal.sh,
+      yardBushPal.mid,
+      yardBushPal.lit,
+      yardBushPal.spec,
+      620 + bi * 23,
+      yardBushPal.out,
+      season === 'autumn' ? 'maple' : 'oak',
+      season === 'winter'
+    );
+    if (season === 'autumn') {
+      // Plump crimson autumn hawthorn berries nestled in notched crimson leaves
       for (let k = -12; k <= 12; k += 8) {
-        rect(ctx, bx + k, 524, 5, 5, '#dc2626');
-        rect(ctx, bx + k + 1, 525, 3, 3, '#fde047');
+        rect(ctx, bx + k - 1, 524 + (k % 3), 5, 5, '#7f1d1d');
+        rect(ctx, bx + k, 525 + (k % 3), 3, 3, '#dc2626');
+        px(ctx, bx + k, 525 + (k % 3), '#fde047');
       }
     } else if (season === 'spring') {
-      fillPixelEllipse(ctx, bx, 536, 24, 13, '#1e5e2e');
-      fillPixelEllipse(ctx, bx - 2, 532, 20, 10, '#368f43');
-      fillPixelEllipse(ctx, bx - 4, 529, 14, 7, '#64c45c');
-      // Spring pink tulips & white blossoms
+      // Spring pink tulips & yellow blossoms peeking from serrated leaves
       for (let k = -12; k <= 12; k += 8) {
         drawTinyFlower(ctx, bx + k, 524, k % 16 === 0 ? '#f472b6' : '#fef08a', '#ffffff', '#22c55e', 0);
       }
-    } else {
-      fillPixelEllipse(ctx, bx, 536, 24, 13, '#144026');
-      fillPixelEllipse(ctx, bx - 2, 532, 20, 10, '#226639');
-      fillPixelEllipse(ctx, bx - 4, 529, 14, 7, '#3c9952');
+    } else if (season === 'summer') {
       // Summer lavender spikes & golden marigolds
       for (let k = -12; k <= 12; k += 8) {
-        rect(ctx, bx + k, 514, 3, 12, '#a855f7');
-        rect(ctx, bx + k, 514, 2, 6, '#e9d5ff');
+        rect(ctx, bx + k, 513, 3, 12, '#a855f7');
+        rect(ctx, bx + k, 513, 2, 6, '#e9d5ff');
         rect(ctx, bx + k + 4, 526, 5, 5, '#f59e0b');
         rect(ctx, bx + k + 5, 527, 3, 3, '#fef08a');
       }
@@ -2471,8 +2654,19 @@ export function drawHiResFarmScene(
       drawSnowBlanketStrip(ctx, rx + 2, gr.y - 1, gr.w - 4, 10, 150 + i * 11);
     }
   });
-  // Crisp white gambrel gable fascia trim & dark ridge cap
+  // Recessed eaves cast shadow band under gambrel roof overhang across barn boards (y=292..306)
+  ctx.save();
+  ctx.globalAlpha = 0.36;
+  rect(ctx, 94, 294, 256, 12, '#1c0505');
+  ctx.restore();
+
+  // Crisp dark-outlined white gambrel gable fascia trim & dark ridge cap
   drawBevelPanel(ctx, 160, 208, 124, 9, '#450a0a', '#1c0505', 2);
+  // Crisp dark outline behind white gambrel fascia lines
+  drawPixelLine(ctx, 84, 296, 118, 248, '#240909', 7);
+  drawPixelLine(ctx, 118, 248, 222, 214, '#240909', 7);
+  drawPixelLine(ctx, 360, 296, 326, 248, '#240909', 7);
+  drawPixelLine(ctx, 326, 248, 222, 214, '#240909', 7);
   drawPixelLine(ctx, 84, 296, 118, 248, '#f8fafc', 4);
   drawPixelLine(ctx, 118, 248, 222, 214, '#f8fafc', 4);
   drawPixelLine(ctx, 360, 296, 326, 248, '#f8fafc', 4);
@@ -2482,7 +2676,8 @@ export function drawHiResFarmScene(
     drawIcicleFringe(ctx, 84, 358, 298, 18, 298);
   }
 
-  // Timber Cupola perched on ridge (x=198..246, y=184..216) + Golden Rooster Weathervane
+  // Timber Cupola perched on ridge (x=198..246, y=184..216) + Weathervane Spire Rod
+  // (Rotating golden rooster is rendered exclusively by sceneHiResDetails.ts so there is no ghost double head!)
   drawBevelPanel(ctx, 202, 192, 40, 24, '#f8fafc', '#2b0d0d', 2);
   for (let ly = 197; ly < 211; ly += 4) {
     rect(ctx, 208, ly, 28, 2, '#475569');
@@ -2492,27 +2687,19 @@ export function drawHiResFarmScene(
   if (season === 'winter') {
     drawSnowBlanketStrip(ctx, 196, 178, 52, 7, 196);
   }
-  // Golden rooster weathervane atop cupola
+  // Vertical brass weathervane spire rod only
   rect(ctx, 221, 162, 2, 18, '#b45309');
-  rect(ctx, 211, 173, 22, 2, '#eab308');
-  rect(ctx, 212, 171, 2, 2, '#fef08a');
-  rect(ctx, 230, 171, 2, 2, '#fef08a');
-  // Tiny sculpted golden rooster silhouette
-  rect(ctx, 216, 164, 10, 5, '#eab308');
-  rect(ctx, 217, 164, 7, 3, '#fde047');
-  rect(ctx, 213, 162, 4, 4, '#facc15'); // head
-  px(ctx, 212, 163, '#fef08a'); // beak
-  px(ctx, 214, 161, '#ef4444'); // comb
-  rect(ctx, 225, 160, 4, 5, '#facc15'); // tail plumes
-  px(ctx, 228, 159, '#fef08a');
 
-  // Arched Wooden Hayloft Window (x=196..248, y=308..352) + overflowing golden straw
+  // Arched Wooden Hayloft Window (x=196..248, y=308..352) + deep vaulted loft interior & overflowing golden straw
   // Hayloft pulley hook above
   rect(ctx, 220, 294, 4, 14, '#27272a');
   rect(ctx, 218, 304, 8, 4, '#52525b');
   fillRoundedPixelRect(ctx, 194, 306, 56, 48, 12, '#f8fafc');
   fillRoundedPixelRect(ctx, 198, 310, 48, 42, 10, '#5c2b12');
-  fillRoundedPixelRect(ctx, 202, 314, 40, 34, 8, '#291206');
+  fillRoundedPixelRect(ctx, 202, 314, 40, 34, 8, '#140804');
+  // Subtle recessed dark-wood loft rafters visible inside deep shadow interior
+  rect(ctx, 204, 316, 36, 10, '#0c0402');
+  rect(ctx, 208, 326, 28, 2, '#241008');
   // Overflowing golden straw mound inside hayloft
   fillPixelEllipse(ctx, 222, 344, 18, 10, '#ca8a04');
   fillPixelEllipse(ctx, 220, 341, 15, 7, '#facc15');
@@ -2642,20 +2829,41 @@ export function drawHiResFarmScene(
     const isStoneBase = y >= 400;
     rect(ctx, 1020 - halfW - 2, y, halfW * 2 + 4, 2, '#23140e');
     if (isStoneBase) {
-      // Cylindrical shaded stone base courses
+      // Staggered chiseled stone masonry courses with cylindrical shading & mortar crevices
       const course = Math.floor((y - 400) / 10);
+      const rowInCourse = (y - 400) % 10;
+      const stag = (course % 2) * 7;
       for (let dx = -halfW; dx < halfW; dx += 14) {
-        const sw = Math.min(13, halfW - dx);
-        const shadeFactor = -0.22 * (dx / halfW) + (hash2d(dx + course * 7, y) - 0.5) * 0.16;
+        const bx = dx + (dx > -halfW ? stag % 14 : 0);
+        const startX = Math.max(-halfW, bx - (bx > dx ? 14 : 0));
+        const sw = Math.min(13, halfW - startX);
+        if (sw <= 0) continue;
+        const shadeFactor = -0.24 * (startX / halfW) + (hash2d(startX + course * 11, course + 5) - 0.5) * 0.2;
         const sCol = shadeHex('#8f8880', shadeFactor);
-        rect(ctx, 1020 + dx, y, sw, 2, (y - 400) % 10 === 0 ? '#292524' : sCol);
+        if (rowInCourse === 0) {
+          rect(ctx, 1020 + startX, y, sw, 2, '#292524');
+        } else {
+          rect(ctx, 1020 + startX, y, sw, 2, sCol);
+          if (rowInCourse === 2 && sw >= 5) {
+            rect(ctx, 1020 + startX + 1, y, sw - 2, 1, shadeHex(sCol, 0.22)); // chiseled top bevel
+          }
+          if (sw >= 6 && startX + sw < halfW) {
+            rect(ctx, 1020 + startX + sw - 1, y, 1, 2, '#292524'); // vertical mortar seam
+          }
+        }
       }
     } else {
-      // Warm weathered plaster/timber tower body with cylindrical left-to-right shading
+      // Warm weathered plaster/timber tower body with cylindrical shading & stone quoins
       for (let dx = -halfW; dx < halfW; dx += 4) {
         const cw = Math.min(4, halfW - dx);
-        const lum = -0.24 * (dx / halfW) + (hash2d(dx, y >> 2) - 0.5) * 0.06;
+        const lum = -0.24 * (dx / halfW) + (hash2d(dx, y >> 2) - 0.5) * 0.08;
         rect(ctx, 1020 + dx, y, cw, 2, shadeHex('#d4a373', lum));
+      }
+      // Subtle weathered plaster masonry patches peeking through stucco
+      if (y % 18 === 6 && hash2d(y, 1020) > 0.45) {
+        const patchX = 1020 + Math.round((hash2d(y, 1021) - 0.5) * halfW * 1.1);
+        rect(ctx, patchX, y, 8, 4, '#a68260');
+        rect(ctx, patchX + 1, y + 1, 6, 2, '#8c694a');
       }
       // Horizontal dark timber strapping rings
       if (y === 296 || y === 348 || y === 396) {
@@ -2664,6 +2872,14 @@ export function drawHiResFarmScene(
       }
     }
   }
+  // Curved conical roof overhang cast shadow across top of cylindrical windmill tower (y=252..265)
+  ctx.save();
+  ctx.globalAlpha = 0.38;
+  for (let dx = -42; dx <= 42; dx += 2) {
+    const arcDrop = Math.round(Math.cos((dx / 42) * (Math.PI * 0.5)) * 7);
+    rect(ctx, 1020 + dx, 252, 2, 7 + arcDrop, '#1a0c06');
+  }
+  ctx.restore();
 
   // Arched Oak Windmill Entry Door (x=998..1042, y=396..478)
   fillRoundedPixelRect(ctx, 996, 396, 48, 82, 18, '#44403c');
@@ -3247,37 +3463,150 @@ export function drawHiResPondScene(
     }
   }
 
-  // Sculpted rounded cobblestones ringing the pond bank (snow-capped in winter!)
-  const drawBankStone = (sx: number, sy: number, rx: number, ry: number, seed: number) => {
-    const n = hash2d(sx, seed);
-    const col = n > 0.65 ? '#9c948b' : n > 0.35 ? '#877f76' : '#a89f93';
-    fillPixelEllipse(ctx, sx, sy + 1, rx + 2, ry + 2, '#292524');
-    fillPixelEllipse(ctx, sx, sy, rx, ry, col);
-    fillPixelEllipse(ctx, sx - 2, sy - 2, Math.max(2, rx - 3), Math.max(2, ry - 3), shadeHex(col, 0.24));
-    if (season === 'winter') {
-      // Crisp snow dome resting atop every perimeter boulder
-      fillPixelEllipse(ctx, sx, sy - Math.max(2, Math.floor(ry * 0.45)), Math.max(4, rx - 1), Math.max(3, Math.floor(ry * 0.55)), '#dbeafe');
-      fillPixelEllipse(ctx, sx - 1, sy - Math.max(3, Math.floor(ry * 0.55)), Math.max(3, rx - 3), Math.max(2, Math.floor(ry * 0.38)), '#ffffff');
-    } else if (season === 'autumn') {
-      if (n > 0.6) {
-        drawFallenLeaf(ctx, sx + 1, sy - 2, n > 0.8 ? '#dc2626' : '#eab308', '#fef08a', sx);
+  // Sculpted mossy river-granite perimeter stone ring (cached on offscreen canvas for zero per-frame lag!)
+  const pondSkyMode: 'day' | 'sunset' | 'night' =
+    pal.ambA >= 0.15 ? 'night' : pal.ambA >= 0.06 ? 'sunset' : 'day';
+  const rimCacheKey = `pond-rim-${pondSkyMode}-${season}`;
+  const paintPondStoneRim = (rc: CanvasRenderingContext2D) => {
+    const stoneHues =
+      season === 'winter'
+        ? ['#8c99a8', '#788696', '#9ba8b8', '#6b798a', '#8591a0']
+        : ['#8c857d', '#78716c', '#9a9186', '#6e6a66', '#a3988c'];
+
+    // North bank staggered mossy river-granite boulders (x=96..956, y=370..404)
+    let bx = 92;
+    let bIdx = 0;
+    while (bx < 944) {
+      const h1 = hash2d(bx, 112);
+      const h2 = hash2d(bx, 113);
+      const bw = 28 + Math.round(h1 * 22);
+      const bh = 20 + Math.round(h2 * 10);
+      const by = 374 + Math.round((hash2d(bx, 114) - 0.5) * 7);
+      const hue = stoneHues[bIdx % stoneHues.length];
+      drawGraniteBoulder(rc, bx, by, bw, bh, hue, h2 > 0.36, true, 300 + bIdx * 7, season, pondSkyMode);
+      // Nestled smaller gap cobble tucked into the joint beside boulder
+      if (bIdx % 2 === 0 && bx + bw < 940) {
+        drawGraniteBoulder(
+          rc,
+          bx + bw - 8,
+          by + bh - 12,
+          16 + Math.round(h1 * 6),
+          12 + Math.round(h2 * 4),
+          stoneHues[(bIdx + 2) % stoneHues.length],
+          false,
+          true,
+          500 + bIdx * 5,
+          season,
+          pondSkyMode
+        );
       }
-    } else if (n > 0.48) {
-      fillPixelEllipse(ctx, sx + 2, sy - ry + 2, Math.max(3, Math.round(rx * 0.55)), 3, '#4d7c3f');
-      rect(ctx, sx, sy - ry + 1, 4, 2, '#65a34e');
+      bx += Math.round(bw * 0.78);
+      bIdx++;
+    }
+
+    // West bank river-granite boulders (x=60..104, y=396..592)
+    let wy = 398;
+    let wIdx = 0;
+    while (wy < 590) {
+      const h1 = hash2d(wy, 121);
+      const h2 = hash2d(wy, 122);
+      const bw = 26 + Math.round(h1 * 14);
+      const bh = 22 + Math.round(h2 * 10);
+      const wx = 66 + Math.round((hash2d(wy, 123) - 0.5) * 8);
+      drawGraniteBoulder(
+        rc,
+        wx,
+        wy,
+        bw,
+        bh,
+        stoneHues[(wIdx + 1) % stoneHues.length],
+        h1 > 0.35,
+        true,
+        600 + wIdx * 9,
+        season,
+        pondSkyMode
+      );
+      wy += Math.round(bh * 0.76);
+      wIdx++;
+    }
+
+    // East bank boulders above & below pier entrance (x=946..988, skipping pier y=482..546)
+    for (const [ey, ew, eh, eseed] of [
+      [396, 30, 24, 701],
+      [416, 32, 26, 709],
+      [438, 28, 24, 717],
+      [458, 30, 24, 725],
+      [544, 30, 24, 733],
+      [564, 32, 24, 741],
+      [584, 28, 24, 749],
+    ] as const) {
+      drawGraniteBoulder(
+        rc,
+        952 + Math.round((hash2d(ey, 129) - 0.5) * 6),
+        ey,
+        ew,
+        eh,
+        stoneHues[eseed % stoneHues.length],
+        eseed % 2 === 1,
+        true,
+        eseed,
+        season,
+        pondSkyMode
+      );
+    }
+
+    // South foreground bank staggered river-granite boulders (x=88..958, y=588..624)
+    let sx = 88;
+    let sIdx = 0;
+    while (sx < 952) {
+      const h1 = hash2d(sx, 135);
+      const h2 = hash2d(sx, 136);
+      const bw = 30 + Math.round(h1 * 22);
+      const bh = 21 + Math.round(h2 * 10);
+      const sy = 594 + Math.round((hash2d(sx, 137) - 0.5) * 6);
+      const hue = stoneHues[(sIdx + 3) % stoneHues.length];
+      drawGraniteBoulder(rc, sx, sy, bw, bh, hue, h1 > 0.42, true, 800 + sIdx * 7, season, pondSkyMode);
+      // Tucked foreground seam cobble
+      if (sIdx % 2 === 1 && sx + bw < 944) {
+        drawGraniteBoulder(
+          rc,
+          sx + bw - 9,
+          sy + 7,
+          17 + Math.round(h2 * 6),
+          13 + Math.round(h1 * 4),
+          stoneHues[(sIdx + 1) % stoneHues.length],
+          false,
+          false,
+          920 + sIdx * 5,
+          season,
+          pondSkyMode
+        );
+      }
+      sx += Math.round(bw * 0.78);
+      sIdx++;
     }
   };
-  for (let x = 116; x <= 944; x += 26) {
-    const jitter = Math.round((hash2d(x, 12) - 0.5) * 6);
-    drawBankStone(x, 390 + jitter, 13 + (x % 5), 8 + (x % 3), 1);
-    drawBankStone(x + 6, 610 - jitter, 14 + (x % 4), 8 + (x % 3), 2);
-  }
-  for (let y = 416; y <= 586; y += 22) {
-    const jitter = Math.round((hash2d(y, 19) - 0.5) * 5);
-    drawBankStone(82 + jitter, y, 11 + (y % 4), 10, 3);
-    if (y < 480 || y > 556) {
-      drawBankStone(972 - jitter, y, 11 + (y % 4), 10, 4);
+
+  if (typeof document !== 'undefined') {
+    let cachedRim = pondRimCache.get(rimCacheKey);
+    if (!cachedRim) {
+      cachedRim = document.createElement('canvas');
+      cachedRim.width = HIRES_W;
+      cachedRim.height = HIRES_H;
+      const rctx = cachedRim.getContext('2d');
+      if (rctx) {
+        rctx.imageSmoothingEnabled = false;
+        paintPondStoneRim(rctx);
+      }
+      if (pondRimCache.size >= 16) {
+        const firstKey = pondRimCache.keys().next().value;
+        if (firstKey !== undefined) pondRimCache.delete(firstKey);
+      }
+      pondRimCache.set(rimCacheKey, cachedRim);
     }
+    ctx.drawImage(cachedRim, 0, 0);
+  } else {
+    paintPondStoneRim(ctx);
   }
 
   // Swaying seasonal reeds & cattails clustered at pond corners
@@ -3366,31 +3695,8 @@ export function drawHiResPondScene(
       drawFallenLeaf(ctx, lx + 12, ly + 5, '#dc2626', '#f87171', 3);
     }
 
-    // Right lily pad & cute blinking emerald pixel frog (x=778..834, y=518..552)
+    // Right lily pad (animated emerald frogs are owned exclusively by sceneHiResDetails.ts)
     drawNotchedLilyPad(ctx, 804, 536, 23, 13, false, season);
-    const fx = 805;
-    const fy = 530;
-    const frogBlink = timeMs % 3600 > 3460;
-    ctx.save();
-    ctx.globalAlpha = 0.25;
-    fillPixelEllipse(ctx, fx, fy + 6, 10, 3, '#052e16');
-    ctx.restore();
-    fillPixelEllipse(ctx, fx - 7, fy + 3, 4, 3, '#14532d');
-    fillPixelEllipse(ctx, fx + 7, fy + 3, 4, 3, '#14532d');
-    fillPixelEllipse(ctx, fx, fy + 1, 8, 6, '#052e16');
-    fillPixelEllipse(ctx, fx, fy + 1, 6, 5, '#22c55e');
-    fillPixelEllipse(ctx, fx - 1, fy + 2, 4, 3, '#86efac');
-    rect(ctx, fx - 6, fy - 6, 5, 5, '#052e16');
-    rect(ctx, fx + 1, fy - 6, 5, 5, '#052e16');
-    if (frogBlink) {
-      rect(ctx, fx - 5, fy - 4, 3, 2, '#22c55e');
-      rect(ctx, fx + 2, fy - 4, 3, 2, '#22c55e');
-    } else {
-      rect(ctx, fx - 5, fy - 5, 3, 3, '#fef08a');
-      rect(ctx, fx + 2, fy - 5, 3, 3, '#fef08a');
-      px(ctx, fx - 4, fy - 4, '#09090b');
-      px(ctx, fx + 3, fy - 4, '#09090b');
-    }
   }
 
   // =========================================================================
@@ -3413,14 +3719,81 @@ export function drawHiResPondScene(
     rect(ctx, pilX - 4 - rPulse, 578, 24 + rPulse * 2, 2, '#bae6fd');
   }
 
-  // Horizontal structural stringer beam under planks
+  // Horizontal structural stringer beam under planks + soaked dark waterline fascia shading
   drawBevelPanel(ctx, 690, 536, 294, 10, '#593318', '#23140e', 2);
+  rect(ctx, 692, 541, 290, 4, '#382012'); // water-soaked lower fascia timber
+  rect(ctx, 692, 544, 290, 2, '#1f362d'); // damp mossy water-lap sheen
+
+  // 3 Weathered Timber Mooring Bollards along back pier edge linked by crisp pixel rope catenaries
+  const bollardXs = [722, 824, 926];
+  // Crisp hanging hemp rope catenaries draping between bollards
+  for (let bi = 0; bi < bollardXs.length - 1; bi++) {
+    const x0 = bollardXs[bi] + 6;
+    const x1 = bollardXs[bi + 1] + 6;
+    const span = x1 - x0;
+    for (let sx = 0; sx <= span; sx += 2) {
+      const u = sx / span;
+      const sag = Math.round(Math.sin(u * Math.PI) * 10);
+      const rx = x0 + sx;
+      const ry = 476 + sag;
+      rect(ctx, rx, ry - 1, 2, 4, '#2b1608'); // dark rope outline
+      rect(ctx, rx, ry, 2, 2, '#c99755'); // twisted hemp rope body
+      if (sx % 4 === 0) px(ctx, rx, ry, '#f3d49c'); // rope strand catchlight
+    }
+  }
+  for (const bx of bollardXs) {
+    // Grounded bollard shadow on back pier curb
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    rect(ctx, bx - 1, 488, 16, 4, '#1a0c06');
+    ctx.restore();
+    // Weathered timber bollard post
+    drawBevelPanel(ctx, bx, 468, 12, 24, '#6e4021', '#23140e', 2);
+    rect(ctx, bx + 2, 470, 3, 20, '#9a6338');
+    // Wrought-iron mooring ring collar & weathered cap
+    rect(ctx, bx - 1, 474, 14, 3, '#27272a');
+    rect(ctx, bx + 1, 474, 5, 1, '#71717a');
+    drawBevelPanel(ctx, bx - 1, 465, 14, 5, '#854e27', '#23140e', 1);
+    if (season === 'winter') {
+      rect(ctx, bx, 463, 12, 3, '#dbeafe');
+      rect(ctx, bx + 2, 462, 8, 2, '#ffffff');
+    }
+  }
 
   // Weathered timber pier deck planks (x=688..984, y=488..540)
   drawWoodPlanks(ctx, 688, 488, 296, 52, '#9a6338', '#23140e', true, 16, 808);
-  // Crisp deck side curb
+  // Crisp deck side curb & soaked dark lower lip
   rect(ctx, 690, 488, 292, 4, '#b87d4b');
   rect(ctx, 690, 534, 292, 4, '#5e351a');
+  rect(ctx, 690, 537, 292, 2, '#2d180c');
+
+  // 2-Plank Beveled Transition Ramp stepping from right end of pier cleanly into the meadow bank (x=982..1012, y=492..540)
+  ctx.save();
+  ctx.globalAlpha = 0.26;
+  rect(ctx, 984, 539, 30, 5, season === 'winter' ? '#3b5978' : '#0b1f14');
+  ctx.restore();
+  // Ramp plank 1 (upper bevel anchored at pier edge)
+  drawBevelPanel(ctx, 982, 492, 15, 48, '#8f5a30', '#23140e', 2);
+  rect(ctx, 984, 494, 4, 44, '#b87d4b');
+  rect(ctx, 985, 498, 2, 2, '#3b1d0c');
+  rect(ctx, 985, 532, 2, 2, '#3b1d0c');
+  // Ramp plank 2 (lower bevel grounded into meadow edge)
+  drawBevelPanel(ctx, 996, 495, 14, 44, '#7c4b27', '#23140e', 2);
+  rect(ctx, 998, 497, 3, 40, '#a66d3c');
+  rect(ctx, 999, 501, 2, 2, '#3b1d0c');
+  rect(ctx, 999, 531, 2, 2, '#3b1d0c');
+  // Side wooden ramp cheek rails & meadow grass / snow edge overlap
+  rect(ctx, 982, 491, 28, 3, '#593318');
+  rect(ctx, 982, 538, 28, 3, '#4a2815');
+  if (season === 'winter') {
+    rect(ctx, 998, 494, 12, 5, '#dbeafe');
+    rect(ctx, 1000, 493, 9, 2, '#ffffff');
+  } else {
+    for (let gy = 496; gy <= 534; gy += 9) {
+      rect(ctx, 1008, gy, 4, 4, season === 'autumn' ? '#a16207' : '#3f7d3a');
+      px(ctx, 1010, gy, season === 'autumn' ? '#eab308' : '#84cc58');
+    }
+  }
   if (season === 'winter') {
     // Snow-dusted wooden pier curbs & hanging icicles beneath stringer beam
     drawSnowBlanketStrip(ctx, 690, 486, 290, 6, 690);
@@ -3969,6 +4342,15 @@ export function drawHiResStationScene(
   // Vertical shaded platform front edge drop-face
   rect(ctx, 286, 538, 684, 12, '#78716c');
   rect(ctx, 286, 538, 684, 2, '#d6d3d1');
+  // Weathered dark-iron rear safety rail framing right open platform edge (x=754..968, y=474..498)
+  rect(ctx, 754, 474, 214, 4, '#18181b');
+  rect(ctx, 755, 475, 212, 1, '#52525b');
+  rect(ctx, 754, 485, 214, 3, '#27272a');
+  for (let rx = 758; rx <= 964; rx += 26) {
+    rect(ctx, rx, 474, 4, 23, '#18181b');
+    rect(ctx, rx + 1, 476, 1, 20, '#52525b');
+  }
+
   // Yellow tactile bumpy safety strip along rail edge (y=500..510)
   rect(ctx, 288, 500, 680, 10, '#eab308');
   rect(ctx, 288, 500, 680, 2, '#fef08a');
@@ -3976,6 +4358,44 @@ export function drawHiResStationScene(
     rect(ctx, bx, 503, 4, 2, '#fef9c3');
     rect(ctx, bx, 507, 4, 2, '#ca8a04');
   }
+
+  // 3-Step Concrete-and-Iron-Railing Platform Access Staircase descending cleanly to the country road (x=942..986, y=538..572)
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  rect(ctx, 940, 569, 50, 6, '#0b1f14');
+  ctx.restore();
+  // Side concrete stair cheek wall (right flank)
+  drawBevelPanel(ctx, 978, 538, 8, 32, '#8c857d', '#3f3c38', 1);
+  rect(ctx, 980, 539, 3, 29, '#b5afa8');
+  // 3 Distinct beveled concrete steps descending downward
+  for (let st = 0; st < 3; st++) {
+    const sy = 539 + st * 10;
+    const sx = 942 + st * 2;
+    const sw = 38 - st * 2;
+    // Sunlit concrete tread
+    drawBevelPanel(ctx, sx, sy, sw, 5, '#c7c1b9', '#3f3c38', 1);
+    rect(ctx, sx + 2, sy + 1, sw - 4, 2, '#e7e5e4');
+    // Dark recessed concrete riser
+    rect(ctx, sx + 1, sy + 5, sw - 2, 6, '#6b655f');
+    rect(ctx, sx + 1, sy + 5, sw - 2, 2, '#44403c'); // tread overhang shadow
+    if (season === 'winter') {
+      rect(ctx, sx + 2, sy, Math.round(sw * 0.45), 2, '#ffffff');
+    }
+  }
+  // Weathered wrought-iron staircase handrail & vertical balusters on left cheek of steps
+  for (const [px0, topY, h] of [
+    [940, 514, 28],
+    [955, 524, 28],
+    [970, 534, 28],
+    [984, 542, 28],
+  ] as const) {
+    rect(ctx, px0, topY, 3, h, '#18181b');
+    rect(ctx, px0 + 1, topY + 1, 1, h - 2, '#52525b');
+  }
+  // Sloped wrought-iron top & mid rails
+  drawPixelLine(ctx, 940, 515, 986, 543, '#18181b', 4);
+  drawPixelLine(ctx, 940, 514, 986, 542, '#71717a', 1);
+  drawPixelLine(ctx, 940, 526, 986, 554, '#27272a', 2);
 
   // Two Potted Seasonal Station Shrubs at platform ends
   const shrubPal = {
@@ -4047,6 +4467,9 @@ export function drawHiResStationScene(
   drawWoodPlanks(ctx, 338, 432, 388, 64, '#8f5a32', '#3b2110', false, 12, 611);
   rect(ctx, 336, 430, 392, 4, '#593318');
   rect(ctx, 336, 430, 392, 1, '#b8824e');
+  // Grounded fieldstone plinth strip along pavilion wall base (y=484..496)
+  drawFieldstoneWall(ctx, 336, 484, 392, 12, '#8c857d', '#292524', 22, 6, 612, false);
+  rect(ctx, 336, 483, 392, 2, '#c7c1b9');
 
   // Heavy structural timber support columns with knee-braces
   for (const colX of [334, 716]) {
@@ -4055,6 +4478,12 @@ export function drawHiResStationScene(
   }
   drawPixelLine(ctx, 350, 324, 374, 302, '#593318', 5);
   drawPixelLine(ctx, 716, 324, 692, 302, '#593318', 5);
+
+  // Crisp 12px eaves cast shadow band beneath cobalt-blue roof overhang across cedar walls & columns (y=302..314)
+  ctx.save();
+  ctx.globalAlpha = 0.36;
+  rect(ctx, 334, 302, 398, 12, '#1a0c06');
+  ctx.restore();
 
   // Layered Cobalt-Blue Tiled Pitched Roof (x=308..756, y=240..304)
   for (let row = 0; row < 6; row++) {
@@ -4078,6 +4507,13 @@ export function drawHiResStationScene(
       drawSnowBlanketStrip(ctx, rx + 2, ry - 1, rw - 4, 9, 532 + row * 19);
     }
   }
+  // Angled blue-roof gable fascia trim flanking both pitched roof slopes
+  drawPixelLine(ctx, 396, 240, 308, 300, '#0f172a', 7);
+  drawPixelLine(ctx, 397, 240, 309, 300, '#3b82f6', 4);
+  drawPixelLine(ctx, 397, 239, 309, 299, '#93c5fd', 1);
+  drawPixelLine(ctx, 668, 240, 756, 300, '#0f172a', 7);
+  drawPixelLine(ctx, 667, 240, 755, 300, '#3b82f6', 4);
+  drawPixelLine(ctx, 667, 239, 755, 299, '#93c5fd', 1);
   // Curved cobalt ridge cap & finials
   drawBevelPanel(ctx, 396, 236, 272, 10, '#1d4ed8', '#0f172a', 2);
   rect(ctx, 400, 238, 264, 2, '#93c5fd');
@@ -4149,13 +4585,11 @@ export function drawHiResStationScene(
   fillPixelEllipse(ctx, 382, 362, 19, 19, '#23140e');
   fillPixelEllipse(ctx, 382, 362, 17, 17, '#ca8a04');
   fillPixelEllipse(ctx, 382, 362, 14, 14, '#fefce8');
-  // 12, 3, 6, 9 ticks + hands
+  // 12, 3, 6, 9 ticks (animated hour & minute hands are rendered exclusively by sceneHiResDetails.ts)
   rect(ctx, 381, 350, 2, 3, '#1e293b');
   rect(ctx, 381, 371, 2, 3, '#1e293b');
   rect(ctx, 370, 361, 3, 2, '#1e293b');
   rect(ctx, 391, 361, 3, 2, '#1e293b');
-  drawPixelLine(ctx, 382, 362, 382, 353, '#0f172a', 2);
-  drawPixelLine(ctx, 382, 362, 389, 365, '#0f172a', 2);
   rect(ctx, 381, 361, 3, 3, '#b91c1c');
 
   // Cozy Arched Wooden Ticket Window + Koi-Density Owl Ticket Agent 阿彻 (x=416..514, y=342..414)
@@ -4297,25 +4731,7 @@ export function drawHiResStationScene(
     rect(ctx, 556, ly, 18, 2, isK404Visual ? '#38bdf8' : '#94a3b8');
   }
 
-  // Slatted Oak & Wrought-Iron Waiting Bench (x=380..524, y=434..480)
-  ctx.save();
-  ctx.globalAlpha = 0.25;
-  rect(ctx, 384, 480, 136, 6, '#1c1917');
-  ctx.restore();
-  // Wrought-iron legs & curved armrests
-  for (const lx of [388, 510]) {
-    rect(ctx, lx, 444, 6, 38, '#18181b');
-    rect(ctx, lx - 4, 458, 14, 4, '#27272a');
-    rect(ctx, lx + 1, 446, 2, 34, '#52525b');
-  }
-  // 3 oak backrest slats & 2 seat slats
-  for (const sy of [436, 446, 456]) {
-    drawBevelPanel(ctx, 380, sy, 144, 8, '#8f5830', '#23140e', 1);
-    rect(ctx, 384, sy + 2, 136, 2, '#b87d4b');
-    px(ctx, 390, sy + 3, '#facc15');
-    px(ctx, 512, sy + 3, '#facc15');
-  }
-  drawBevelPanel(ctx, 378, 466, 148, 9, '#7c4d2b', '#23140e', 2);
+  // (Interactive waiting bench is rendered exclusively by PixelOutdoorWorld.tsx to prevent duplicate bench overlap.)
 
   // Detailed Ornate Brass Railway Station Bell (x=608..664, y=380..444)
   // Dark timber bellhouse frame
@@ -4355,11 +4771,10 @@ export function drawHiResStationScene(
   fillRoundedPixelRect(ctx, 784, 364, 100, 130, 8, '#450a0a');
   fillRoundedPixelRect(ctx, 786, 366, 96, 126, 7, '#e11d48');
   if (season === 'winter') {
-    // Crisp white snow cap atop red vending machine + bellhouse hood + waiting bench!
+    // Crisp white snow cap atop red vending machine + bellhouse hood
     drawSnowBlanketStrip(ctx, 786, 359, 96, 8, 786);
     drawIcicleFringe(ctx, 790, 878, 368, 22, 790);
     drawSnowBlanketStrip(ctx, 604, 370, 64, 6, 604);
-    rect(ctx, 384, 434, 136, 3, '#ffffff');
   }
   // Left specular metallic sheen & right side depth shadow
   rect(ctx, 790, 370, 5, 118, '#fb7185');

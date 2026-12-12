@@ -126,10 +126,9 @@ const POND_DRAGONFLIES = [
   { cx: 562, cy: 536, rx: 64, ry: 16, spd: -1.12, ph: 5.5, body: '#eab308', tail: '#67e8f9', wing: '#fef9c3', skim: true },
 ] as const;
 
-// Pond lily-pad frogs & drifting weeping-willow leaves
+// Pond lily-pad frog (right lily pad, clear of left lotus flower) & drifting weeping-willow leaves
 const POND_LILY_FROGS = [
-  { x: 204, y: 500, facing: 1, phase: 0.4, period: 5.8 },
-  { x: 800, y: 532, facing: -1, phase: 3.1, period: 6.4 },
+  { x: 804, y: 532, facing: -1, phase: 3.1, period: 6.4 },
 ] as const;
 
 const POND_WILLOW_LEAVES = Array.from({ length: 14 }, (_, i) => ({
@@ -237,12 +236,10 @@ const YARD_FIREFLIES = [
   { x: 988, y: 538, rx: 30, ry: 15, spd: 0.74, blink: 2.5, ph: 1.1 },
 ] as const;
 
-// Station lamp cones (cleanly below "东东森林站" signboard y: 276..324), pennants, track steam & woodland shafts
+// Station lamp cones aligned strictly to the 2 real eaves lanterns (356, 318) and (708, 318)
 const STATION_LAMP_DEFS = [
-  { x: 374, y: 326, botY: 546, spread: 86 },
-  { x: 532, y: 326, botY: 546, spread: 92 },
-  { x: 690, y: 326, botY: 546, spread: 86 },
-  { x: 924, y: 370, botY: 546, spread: 74 },
+  { x: 356, y: 318, botY: 546, spread: 86 },
+  { x: 708, y: 318, botY: 546, spread: 86 },
 ] as const;
 
 const STATION_LEAF_PALETTE = ['#f97316', '#eab308', '#ef4444', '#84cc16', '#fb923c'] as const;
@@ -274,7 +271,6 @@ const STATION_DEPARTURE_PENNANTS = [
   { x: 754, y: 294, phase: 1.9 },
   { x: 200, y: 318, phase: 3.1 },
 ] as const;
-const STATION_EAVES_LANTERN_XS = [374, 532, 690] as const;
 
 // Hotspring hanging paper lanterns (exact 2x coords above onsen pool), floating lotus lanterns, swirling sakura & campfire embers
 const ONSEN_LANTERN_POS = [
@@ -351,7 +347,6 @@ const MARKET_DISTANT_NEON_SIGNS = [
   { x: 1258, y: 236, col: '#facc15', ph: 3.4 },
 ] as const;
 const MARKET_GACHA_DOME_XS = [548, 628, 708] as const;
-const MARKET_BUNTING_COLS = ['#f43f5e', '#facc15', '#22d3ee', '#a855f7', '#34d399', '#fb923c'] as const;
 const MARKET_ARCADE_EQ_COLS = ['#22d3ee', '#38bdf8', '#a855f7', '#f43f5e', '#facc15', '#34d399'] as const;
 const MARKET_FOUNTAIN_MIST = Array.from({ length: 22 }, (_, i) => ({
   ox: (hash2d(i, 651) - 0.5) * 96,
@@ -362,12 +357,10 @@ const MARKET_FOUNTAIN_MIST = Array.from({ length: 22 }, (_, i) => ({
   isStar: i % 3 === 0,
 }));
 
+// Decorative farm pennants anchored strictly to real corner timber posts (clear of barn, scarecrow & windmill)
 const FARM_FENCE_PENNANTS = [
-  { x: 394, y: 394, col: '#ef4444', trim: '#fde047', phase: 0.0 },
-  { x: 558, y: 394, col: '#f59e0b', trim: '#fef9c3', phase: 1.1 },
-  { x: 722, y: 394, col: '#dc2626', trim: '#fcd34d', phase: 2.3 },
-  { x: 892, y: 394, col: '#fb923c', trim: '#fef08a', phase: 3.4 },
-  { x: 96, y: 454, col: '#ef4444', trim: '#fde047', phase: 4.5 },
+  { x: 893, y: 396, col: '#fb923c', trim: '#fef08a', phase: 0.4, postH: 0 },
+  { x: 1158, y: 468, col: '#ef4444', trim: '#fde047', phase: 2.3, postH: 28 },
 ] as const;
 
 const FARM_CHICKS = [
@@ -456,7 +449,6 @@ const LOFT_SKY_BEAMS = {
 } as const;
 
 const LOFT_CRT_SCREENS = [
-  { x: 308, y: 222, w: 92, h: 68 },
   { x: 464, y: 212, w: 98, h: 68 },
 ] as const;
 
@@ -518,10 +510,9 @@ const SUNROOM_ROOF_BEAMS = [
 ] as const;
 
 const SUNROOM_TEA_STEAM_SOURCES = [
-  { x: 596, y: 446, height: 64, curls: 3, phase: 0.0, amp: 6.5 }, // Celadon teapot spout
-  { x: 620, y: 438, height: 50, curls: 2, phase: 0.42, amp: 5.0 }, // Celadon teapot lid
-  { x: 560, y: 456, height: 42, curls: 2, phase: 0.21, amp: 4.5 }, // Left porcelain teacup
-  { x: 706, y: 456, height: 42, curls: 2, phase: 0.68, amp: 4.5 }, // Right porcelain teacup
+  { x: 1058, y: 432, height: 56, curls: 3, phase: 0.0, amp: 5.5 }, // Star Tea Desk celadon teapot spout
+  { x: 1084, y: 428, height: 48, curls: 2, phase: 0.38, amp: 4.5 }, // Star Tea Desk teapot lid
+  { x: 1118, y: 444, height: 40, curls: 2, phase: 0.68, amp: 4.0 }, // Star Tea Desk porcelain teacup
 ] as const;
 
 const SUNROOM_POLLEN_COLS = ['#fef08a', '#fef9c3', '#bbf7d0', '#fbcfe8', '#ffffff'] as const;
@@ -2518,68 +2509,6 @@ function renderPondEcology(
   // 1d. Delicate waterfall / brook entry spray mist droplets & foam ripples at upper-left bank
   renderPondWaterfallMist(ctx, skyMode, t);
 
-  // 1e. Animated rotating wooden waterwheel on left/far bank (cx=128, cy=388) with splashing pixel droplets
-  {
-    const wx = 128;
-    const wy = 388;
-    const wheelR = 26;
-    const rot = t * 1.15;
-    const wheelDark = '#3b2110';
-    const wheelMid = '#784624';
-    const wheelHi = '#a86b3e';
-    // Sturdy dark timber A-frame support stanchion behind axle
-    pRect(ctx, wx - 4, wy, 8, 28, '#2b160a', 0.96);
-    pRect(ctx, wx - 2, wy + 2, 4, 24, '#5c341a', 0.96);
-    pRect(ctx, wx - 16, wy + 22, 32, 4, '#3b2110', 0.92);
-    // 8 rotating wooden spokes & paddle buckets turning smoothly in the brook flow
-    for (let s = 0; s < 8; s++) {
-      const ang = rot + (s * Math.PI) / 4;
-      const cosA = Math.cos(ang);
-      const sinA = Math.sin(ang);
-      // Spoke steps from hub to rim
-      for (let d = 5; d <= wheelR; d += 5) {
-        const sx = wx + cosA * d;
-        const sy = wy + sinA * d;
-        pRect(ctx, sx - 1, sy - 1, 3, 3, d > wheelR - 6 ? wheelHi : wheelMid, 0.94);
-      }
-      // Rim arc block & outer paddle blade
-      const rx = wx + cosA * (wheelR - 2);
-      const ry = wy + sinA * (wheelR - 2);
-      pRect(ctx, rx - 3, ry - 3, 6, 6, wheelDark, 0.92);
-      pRect(ctx, rx - 2, ry - 2, 4, 4, wheelMid, 0.95);
-      // Outer scoop paddle
-      const px = wx + cosA * (wheelR + 3);
-      const py = wy + sinA * (wheelR + 3);
-      pRect(ctx, px - 3, py - 2, 6, 4, wheelHi, 0.96);
-      pRect(ctx, px - 2, py - 2, 4, 1, '#d6a36b', 0.9);
-      // Sparkling water droplets dripping from rising paddles (left/top arc)
-      if (sinA < 0.25 && cosA < 0.65) {
-        const dropProg = (t * 2.2 + s * 0.37) % 1;
-        const dx = px + (s % 2 === 0 ? -1 : 1) * dropProg * 4;
-        const dy = py + 3 + dropProg * 22;
-        if (dy < 418) {
-          pRect(ctx, dx, dy, 2, 2, '#e0f2fe', (1 - dropProg) * 0.85);
-        }
-      }
-    }
-    // Iron-bound central wooden hub
-    pRect(ctx, wx - 5, wy - 5, 10, 10, '#1e293b', 0.98);
-    pRect(ctx, wx - 3, wy - 3, 6, 6, '#94a3b8', 0.98);
-    pRect(ctx, wx - 1, wy - 1, 2, 2, '#f8fafc', 0.95);
-    // Frothy splash spray & bright arcing droplets at waterwheel base (y ~ 412)
-    const splashCol = skyMode === 'sunset' ? '#fef3c7' : '#ecfeff';
-    for (let d = 0; d < 8; d++) {
-      const sp = (t * 1.45 + d * 0.125) % 1;
-      const arc = Math.sin(sp * Math.PI);
-      const sx = wx + 8 + (d - 3.5) * (3 + sp * 6);
-      const sy = 414 - arc * (10 + (d % 3) * 5);
-      pRect(ctx, sx, sy, d % 3 === 0 ? 2 : 1, 2, d % 2 === 0 ? '#ffffff' : splashCol, arc * 0.88);
-    }
-    const foamW = 24 + Math.sin(t * 5.2) * 5;
-    pRect(ctx, wx - foamW * 0.5 + 4, 412, foamW, 3, '#bae6fd', 0.58);
-    pRect(ctx, wx - foamW * 0.3 + 4, 411, foamW * 0.6, 2, '#ffffff', 0.72);
-  }
-
   // 2. Concentric expanding water ripple rings + surfacing koi / water strider micro-ecology
   const rippleCol =
     skyMode === 'sunset' ? '#fde68a' : skyMode === 'night' ? '#93c5fd' : '#e0f2fe';
@@ -3006,9 +2935,17 @@ function renderFarmEcology(
     }
   }
 
-  // 8. Fluttering red/amber fabric pennants on farm fence posts
+  // 8. Fluttering red/amber fabric pennants anchored cleanly to structural corner & meadow posts
   for (let i = 0; i < FARM_FENCE_PENNANTS.length; i++) {
     const p = FARM_FENCE_PENNANTS[i];
+    // Draw a sturdy vertical wooden fence post underneath meadow-edge pennants
+    if (p.postH > 0) {
+      pRect(ctx, p.x - 4, p.y + p.postH - 2, 10, 4, 'rgba(15, 23, 12, 0.28)', 1);
+      pRect(ctx, p.x - 3, p.y, 8, p.postH, '#291408', 0.96);
+      pRect(ctx, p.x - 2, p.y + 1, 6, p.postH - 2, '#784624', 0.98);
+      pRect(ctx, p.x - 2, p.y + 1, 2, p.postH - 2, '#a86b3e', 0.95);
+      pRect(ctx, p.x - 3, p.y - 1, 8, 3, '#5c341a', 0.98);
+    }
     // Slender timber pennant stake mounted on fence post
     pRect(ctx, p.x, p.y - 26, 2, 28, '#5c341a', 0.96);
     pRect(ctx, p.x, p.y - 27, 2, 2, '#facc15', 0.96);
@@ -3319,30 +3256,32 @@ function renderYardEcology(
     drawButterfly(ctx, bx2, by2, season === 'summer' ? '#38bdf8' : '#f9a8d4', season === 'summer' ? '#0c4a6e' : '#9d174d', '#ffffff', t * 13 + 2, season === 'summer' ? '#bae6fd' : '#fbcfe8');
   }
 
-  // 7. Swaying sakura glass wind chimes (樱花风铃) hanging cleanly under cabin eaves (x=468 & x=810, y=306)
-  for (let i = 0; i < YARD_WIND_CHIMES.length; i++) {
-    const wc = YARD_WIND_CHIMES[i];
-    const sway = Math.sin(t * 2.15 + wc.phase) * 4.5 + Math.sin(t * 4.3 + wc.phase) * 1.2;
-    const bx = Math.round(wc.x + sway * 0.45);
-    const by = wc.y + 8;
-    // Hanging silk cord from eaves
-    pRect(ctx, wc.x, wc.y, 1, 9, '#fef3c7', 0.9);
-    // Translucent sakura-tinted glass bell dome
-    pRect(ctx, bx - 4, by, 9, 7, '#fbcfe8', 0.78);
-    pRect(ctx, bx - 3, by - 1, 7, 8, '#f9a8d4', 0.72);
-    pRect(ctx, bx - 2, by, 2, 4, '#ffffff', 0.85); // glass highlight
-    pRect(ctx, bx - 4, by + 6, 9, 1, wc.accent, 0.9); // rim
-    // Golden clapper bead & cord
-    pRect(ctx, Math.round(wc.x + sway * 0.75), by + 7, 2, 3, '#facc15', 0.95);
-    // Gently fluttering sakura tanzaku paper strip
-    const tx = Math.round(wc.x + sway);
-    const tx2 = Math.round(wc.x + sway * 1.35);
-    pRect(ctx, tx - 2, by + 11, 5, 9, wc.stripCol, 0.94);
-    pRect(ctx, tx2 - 2, by + 19, 5, 8, wc.stripCol, 0.9);
-    pRect(ctx, tx - 1, by + 13, 3, 2, wc.accent, 0.82); // tiny blossom emblem on strip
-    // Tiny chime sparkle when breeze peaks
-    if (Math.abs(sway) > 4.2) {
-      drawPixelSparkle(ctx, bx + 5, by + 3, 2, '#fef08a', '#ffffff', 0.78);
+  // 7. Swaying sakura glass wind chimes (樱花风铃) hanging cleanly under cabin eaves (skipped in Winter so they never collide with icicles!)
+  if (season !== 'winter') {
+    for (let i = 0; i < YARD_WIND_CHIMES.length; i++) {
+      const wc = YARD_WIND_CHIMES[i];
+      const sway = Math.sin(t * 2.15 + wc.phase) * 4.5 + Math.sin(t * 4.3 + wc.phase) * 1.2;
+      const bx = Math.round(wc.x + sway * 0.45);
+      const by = wc.y + 8;
+      // Hanging silk cord from eaves
+      pRect(ctx, wc.x, wc.y, 1, 9, '#fef3c7', 0.9);
+      // Translucent sakura-tinted glass bell dome
+      pRect(ctx, bx - 4, by, 9, 7, '#fbcfe8', 0.78);
+      pRect(ctx, bx - 3, by - 1, 7, 8, '#f9a8d4', 0.72);
+      pRect(ctx, bx - 2, by, 2, 4, '#ffffff', 0.85); // glass highlight
+      pRect(ctx, bx - 4, by + 6, 9, 1, wc.accent, 0.9); // rim
+      // Golden clapper bead & cord
+      pRect(ctx, Math.round(wc.x + sway * 0.75), by + 7, 2, 3, '#facc15', 0.95);
+      // Gently fluttering sakura tanzaku paper strip
+      const tx = Math.round(wc.x + sway);
+      const tx2 = Math.round(wc.x + sway * 1.35);
+      pRect(ctx, tx - 2, by + 11, 5, 9, wc.stripCol, 0.94);
+      pRect(ctx, tx2 - 2, by + 19, 5, 8, wc.stripCol, 0.9);
+      pRect(ctx, tx - 1, by + 13, 3, 2, wc.accent, 0.82); // tiny blossom emblem on strip
+      // Tiny chime sparkle when breeze peaks
+      if (Math.abs(sway) > 4.2) {
+        drawPixelSparkle(ctx, bx + 5, by + 3, 2, '#fef08a', '#ffffff', 0.78);
+      }
     }
   }
 
@@ -3561,92 +3500,26 @@ function renderStationEcology(
     }
   }
 
-  // Winking red/green alternating semaphore track signal lamp (199, 342 green / 199, 354 red) & dancing rail reflections
-  const sigAspectRed = (t % 9.0) > 6.4; // rhythmic railway signal: steady emerald proceed -> brief ruby caution blink
-  const sigWink = sigAspectRed
-    ? 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(t * 7.2), 2)
-    : 0.48 + 0.52 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.8), 2);
-  const sigBoost = skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.85 : 0.56;
-  const sigY = sigAspectRed ? 354 : 342;
-  // Crisp semaphore lens lamp dot (switches cleanly between emerald green & ruby red!)
-  pRect(ctx, 196, 339, 6, 6, sigAspectRed ? '#14532d' : '#22c55e', 0.92);
-  pRect(ctx, 196, 351, 6, 6, sigAspectRed ? '#ef4444' : '#450a0a', 0.92);
-  pRect(ctx, 198, sigY - 1, 2, 2, sigAspectRed ? '#fecaca' : '#dcfce7', 0.96);
-  drawRadialGlow(
-    ctx,
-    199,
-    sigY,
-    26 + sigWink * 18,
-    sigAspectRed
-      ? `rgba(252, 165, 165, ${(0.36 * sigWink * sigBoost).toFixed(3)})`
-      : `rgba(134, 239, 172, ${(0.34 * sigWink * sigBoost).toFixed(3)})`,
-    sigAspectRed
-      ? `rgba(239, 68, 68, ${(0.15 * sigWink * sigBoost).toFixed(3)})`
-      : `rgba(34, 197, 94, ${(0.14 * sigWink * sigBoost).toFixed(3)})`,
-    sigAspectRed ? 'rgba(239, 68, 68, 0)' : 'rgba(34, 197, 94, 0)'
-  );
-  if (sigWink > 0.7) {
-    drawPixelSparkle(
-      ctx,
-      199,
-      sigY,
-      3.5,
-      sigAspectRed ? '#fca5a5' : '#86efac',
-      '#ffffff',
-      (sigWink - 0.5) * 1.6 * sigBoost
-    );
-  }
-  // Synchronized winking red/green signal reflections glinting across both steel rails (x: 138..272)
-  for (let r = 0; r < 2; r++) {
-    const ry = r === 0 ? 458 : 478;
-    const shift = Math.sin(t * 3.4 + r * 1.7) * 6;
-    const span = 34 + sigWink * 28 - r * 6;
-    pRect(ctx, 199 - span * 0.5 + shift, ry, span, 2, sigAspectRed ? '#ef4444' : '#22c55e', 0.36 * sigWink * sigBoost);
-    pRect(ctx, 199 - span * 0.25 + shift, ry, span * 0.5, 1, sigAspectRed ? '#fecaca' : '#bbf7d0', 0.62 * sigWink * sigBoost);
-    if (sigWink > 0.76) {
-      drawPixelSparkle(ctx, 199 + shift, ry, 2, sigAspectRed ? '#fca5a5' : '#86efac', '#ffffff', (sigWink - 0.7) * 2.4 * sigBoost);
-    }
-  }
-
-  // 1a. Gently swaying antique brass station clock (cx=382, cy=362) & swaying hanging eaves lanterns
+  // 1a. Strictly anchored antique brass station clock hands (cx=382, cy=362, clockSway=0) & departure pennants
   {
-    const clockSway = Math.sin(t * 1.35) * 2.2;
-    const cx = Math.round(382 + clockSway);
+    const cx = 382;
     const cy = 362;
-    // Hanging brass rod + gleaming bezel shimmer
-    pRect(ctx, 381, 332, 2, 12, '#78350f', 0.92);
-    pRect(ctx, cx - 1, cy - 19, 3, 4, '#facc15', 0.95);
-    // Crisp animated hour & minute hands on clock face
+    // Crisp animated integer-pixel hour & minute hands centered strictly on clock face
     const minAng = (t * 0.24) % (Math.PI * 2);
     const hrAng = (t * 0.02 + 0.8) % (Math.PI * 2);
-    ctx.save();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(hrAng) * 8, cy + Math.sin(hrAng) * 8);
-    ctx.stroke();
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(minAng) * 12, cy + Math.sin(minAng) * 12);
-    ctx.stroke();
-    ctx.restore();
+    for (let step = 1; step <= 8; step++) {
+      const hx = Math.round(cx + Math.cos(hrAng) * step);
+      const hy = Math.round(cy + Math.sin(hrAng) * step);
+      pRect(ctx, hx - 1, hy - 1, 2, 2, '#1e293b', 0.96);
+    }
+    for (let step = 1; step <= 11; step++) {
+      const mx = Math.round(cx + Math.cos(minAng) * step);
+      const my = Math.round(cy + Math.sin(minAng) * step);
+      pRect(ctx, mx, my, 1, 1, '#0f172a', 0.96);
+    }
     pRect(ctx, cx - 1, cy - 1, 3, 3, '#b45309', 0.96);
     if (Math.sin(t * 2.6) > 0.5) {
       drawPixelSparkle(ctx, cx - 9, cy - 10, 2.5, '#fef08a', '#ffffff', 0.72);
-    }
-    // Gently swaying hanging platform brass lanterns (visible even in day, glowing warm at dusk/night)
-    for (let li = 0; li < STATION_EAVES_LANTERN_XS.length; li++) {
-      const lx0 = STATION_EAVES_LANTERN_XS[li];
-      const sw = Math.sin(t * 1.65 + li * 1.4) * 2.6;
-      const lx = Math.round(lx0 + sw);
-      const ly = 322;
-      pRect(ctx, lx0, 304, 1, 14, '#334155', 0.85);
-      pRect(ctx, lx - 5, ly - 4, 10, 2, '#92400e', 0.94);
-      pRect(ctx, lx - 4, ly - 2, 8, 8, '#451a03', 0.92);
-      pRect(ctx, lx - 3, ly - 1, 6, 6, skyMode === 'day' ? '#fef9c3' : '#fde047', 0.95);
-      pRect(ctx, lx - 1, ly + 1, 2, 2, '#ffffff', 0.85);
     }
     // Fluttering blue railway departure pennants mounted on eaves corners & signal mast
     for (let pi = 0; pi < STATION_DEPARTURE_PENNANTS.length; pi++) {
@@ -3748,11 +3621,7 @@ function renderStationEcology(
     for (let i = 0; i < STATION_LAMP_DEFS.length; i++) {
       const l = STATION_LAMP_DEFS[i];
       const lampFlick = flick * (0.97 + 0.03 * Math.sin(t * 7.3 + i * 2.1));
-      // Crisp nostalgic glowing pixel lantern housing & bulb
-      pRect(ctx, l.x - 4, l.y - 3, 8, 8, '#451a03', 0.88);
-      pRect(ctx, l.x - 3, l.y - 2, 6, 6, '#fef08a', 0.96);
-      pRect(ctx, l.x - 1, l.y, 2, 2, '#ffffff', 0.85 * lampFlick);
-      // Warm halo around lamp bulb
+      // Warm halo around real eaves lantern bulb
       drawRadialGlow(
         ctx,
         l.x,
@@ -4392,101 +4261,6 @@ function renderMarketEcology(
       `rgba(239, 68, 68, ${(0.12 * nightGlow * flick).toFixed(3)})`,
       'rgba(239, 68, 68, 0)'
     );
-  }
-
-  // 1b. Swaying & gently bobbing red & gold pixel festival lanterns strung on mid-upper catenary wire
-  ctx.save();
-  ctx.strokeStyle = 'rgba(41, 22, 16, 0.72)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let x = 0; x <= HIRES_W; x += 32) {
-    const sag1 = Math.sin((x / (HIRES_W * 0.5)) * Math.PI) * 34;
-    const y = 132 + Math.abs(sag1);
-    if (x === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-  ctx.restore();
-
-  const lanternCount = 9;
-  for (let i = 0; i < lanternCount; i++) {
-    const frac = (i + 0.5) / lanternCount;
-    const anchorX = 64 + frac * (HIRES_W - 128);
-    const anchorY = 132 + Math.abs(Math.sin((anchorX / (HIRES_W * 0.5)) * Math.PI) * 34);
-    const sway = Math.sin(t * 1.9 + i * 0.95) * 4.5;
-    const bob = Math.sin(t * 2.3 + i * 1.15) * 2.0;
-    const lx = Math.round(anchorX + sway);
-    const ly = Math.round(anchorY + 12 + bob);
-    const isGold = i % 3 === 1;
-    const flick = 0.94 + 0.06 * Math.sin(t * 5.2 + i * 2.1);
-
-    // Warm bobbing radial-gradient halo pool cast around & below lantern
-    drawRadialGlow(
-      ctx,
-      lx,
-      ly + 12,
-      (skyMode === 'day' ? 76 : 106) * flick,
-      isGold
-        ? `rgba(254, 240, 138, ${(0.38 * nightGlow * flick).toFixed(3)})`
-        : `rgba(251, 146, 60, ${(0.36 * nightGlow * flick).toFixed(3)})`,
-      isGold
-        ? `rgba(250, 204, 21, ${(0.14 * nightGlow * flick).toFixed(3)})`
-        : `rgba(239, 68, 68, ${(0.12 * nightGlow * flick).toFixed(3)})`,
-      'rgba(239, 68, 68, 0)'
-    );
-
-    // Hanging cord
-    pRect(ctx, anchorX, anchorY, 1, 11 + Math.round(bob), '#29150e', 0.9);
-    // Lantern top & bottom gold caps
-    pRect(ctx, lx - 5, ly - 1, 10, 3, '#f59e0b', 0.96);
-    pRect(ctx, lx - 5, ly + 17, 10, 3, '#f59e0b', 0.96);
-    // Rounded crisp pixel lantern body
-    pRect(ctx, lx - 8, ly + 2, 16, 15, isGold ? '#d97706' : '#b91c1c', 0.96);
-    pRect(ctx, lx - 6, ly + 1, 12, 17, isGold ? '#facc15' : '#ef4444', 0.96);
-    // Glowing inner core
-    pRect(ctx, lx - 4, ly + 4, 8, 11, isGold ? '#fef9c3' : '#fde047', 0.85 * flick);
-    pRect(ctx, lx - 2, ly + 6, 4, 7, '#ffffff', 0.55 * flick);
-    // Dark horizontal ribs
-    pRect(ctx, lx - 7, ly + 6, 14, 1, '#7c2d12', 0.45);
-    pRect(ctx, lx - 7, ly + 12, 14, 1, '#7c2d12', 0.45);
-    // Dangling golden tassel swaying slightly behind
-    const tasselShift = Math.round(sway * 0.45);
-    pRect(ctx, lx + tasselShift, ly + 20, 2, 7, '#facc15', 0.92);
-    pRect(ctx, lx + tasselShift - 1, ly + 26, 4, 2, '#f59e0b', 0.88);
-  }
-
-  // 1c. Colorful rippling festival triangle bunting strung gracefully beneath the lanterns!
-  {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(51, 35, 28, 0.72)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (let x = 24; x <= HIRES_W - 24; x += 28) {
-      const sag = Math.sin(((x - 24) / (HIRES_W - 48)) * Math.PI) * 28;
-      const y = 178 + sag;
-      if (x === 24) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    ctx.restore();
-    const buntingCount = 26;
-    for (let b = 0; b < buntingCount; b++) {
-      const u = (b + 0.5) / buntingCount;
-      const bx = Math.round(24 + u * (HIRES_W - 48));
-      const by = Math.round(178 + Math.sin(u * Math.PI) * 28);
-      const col = MARKET_BUNTING_COLS[b % MARKET_BUNTING_COLS.length];
-      const w1 = Math.sin(t * 5.0 - b * 0.55);
-      const w2 = Math.sin(t * 7.6 - b * 0.9);
-      const s1 = Math.round(w1 * 1.5);
-      const s2 = Math.round(w1 * 2.6 + w2 * 1.0);
-      const s3 = Math.round(w1 * 3.5 + w2 * 1.4);
-      const bA = skyMode === 'night' ? 0.86 : 0.94;
-      pRect(ctx, bx - 6, by + 1, 12, 3, col, bA);
-      pRect(ctx, bx - 4 + s1, by + 4, 8, 3, col, bA);
-      pRect(ctx, bx - 2 + s2, by + 7, 5, 3, col, bA * 0.92);
-      pRect(ctx, bx - 1 + s3, by + 10, 2, 2, col, bA * 0.88);
-      pRect(ctx, bx - 5, by + 1, 7, 1, '#ffffff', bA * 0.35);
-    }
   }
 
   // 2. Rising savory ramen / broth & street-snack steam curls above Stall 1 (extra-rich billowing steam in Winter!)
@@ -5453,7 +5227,7 @@ function renderLoftOverlay(
     `rgba(${rgbGlow}, 0)`
   );
 
-  // Crisp native 1px CRT scanlines over Arcade screen (308..400, 222..290) & TV screen (464..562, 212..280)
+  // Crisp native 1px CRT scanlines over the retro CRT TV screen (464..562, 212..280)
   for (let sIdx = 0; sIdx < LOFT_CRT_SCREENS.length; sIdx++) {
     const sc = LOFT_CRT_SCREENS[sIdx];
     // Horizontal crisp 1px pixel scanline bars
@@ -5464,7 +5238,7 @@ function renderLoftOverlay(
     }
     // Rolling bright RGB phosphor refresh scanline
     const rollY = sc.y + Math.floor(((t * 34 + sIdx * 28) % sc.h));
-    pRect(ctx, sc.x, rollY, sc.w, 2, sIdx === 0 ? '#7dd3fc' : '#f0abfc', 0.28);
+    pRect(ctx, sc.x, rollY, sc.w, 2, '#f0abfc', 0.28);
     pRect(ctx, sc.x, rollY + 2, sc.w, 1, '#ffffff', 0.18);
     // Crisp glass diagonal reflection glint on screen corner
     pRect(ctx, sc.x + 5, sc.y + 4, 14, 2, '#ffffff', 0.26);
@@ -5570,30 +5344,34 @@ function renderSunroomOverlay(
     }
   }
 
-  // 3. Gentle watering-mist shimmer over the lush flower bench (x: 840..1176, y: 210..385)
+  // 3. Delicate floating golden brass-dust & celestial motes orbiting the telescope orrery (cx=668, cy=350)
   drawRadialGlow(
     ctx,
-    1008,
-    305,
-    165,
-    skyMode === 'night' ? 'rgba(186, 230, 253, 0.08)' : 'rgba(240, 253, 250, 0.13)',
-    'rgba(167, 243, 208, 0.05)',
-    'rgba(167, 243, 208, 0)'
+    668,
+    350,
+    112,
+    skyMode === 'night' ? 'rgba(254, 240, 138, 0.14)' : 'rgba(254, 240, 138, 0.11)',
+    'rgba(245, 158, 11, 0.05)',
+    'rgba(245, 158, 11, 0)'
   );
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 22; i++) {
     const h1 = hash2d(i, 831);
     const h2 = hash2d(i, 832);
-    const prog = (t * (0.28 + h1 * 0.22) + h2) % 1;
-    const mx = 846 + h1 * 324 + Math.sin(prog * 6 + i) * 12;
-    const my = 368 - prog * 135;
-    const a = Math.sin(prog * Math.PI) * 0.55;
-    pRect(ctx, mx, my, i % 2 === 0 ? 2 : 1, 1, pal.mist, a);
-    if (i % 5 === 0 && a > 0.36) {
-      drawPixelSparkle(ctx, mx, my, 2, '#a7f3d0', '#ffffff', a);
+    const ang = t * (0.42 + h1 * 0.45) * (i % 2 === 0 ? 1 : -1) + h2 * Math.PI * 2;
+    const radX = 22 + h1 * 64;
+    const radY = 14 + h2 * 44;
+    const mx = 668 + Math.cos(ang) * radX;
+    const my = 350 + Math.sin(ang) * radY + Math.sin(t * 1.4 + i) * 5;
+    const tw = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(t * (2.2 + h1 * 1.8) + i * 1.9));
+    const col = i % 5 === 0 ? '#7dd3fc' : i % 3 === 0 ? '#fef9c3' : '#fde047';
+    const a = tw * 0.72 * pollenVis;
+    pRect(ctx, mx, my, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1, col, a);
+    if (i % 5 === 0 && tw > 0.68) {
+      drawPixelSparkle(ctx, mx, my, 2.2, '#fde047', '#ffffff', a);
     }
   }
 
-  // 4. Rising warm multi-segment tea-steam curls above the celadon teapot & both porcelain teacups
+  // 4. Rising warm multi-segment tea-steam curls above the far-right Star Tea Desk teapot & teacup
   const steamCol = skyMode === 'sunset' ? '#fff7ed' : '#f0fdf4';
   for (let s = 0; s < SUNROOM_TEA_STEAM_SOURCES.length; s++) {
     const src = SUNROOM_TEA_STEAM_SOURCES[s];

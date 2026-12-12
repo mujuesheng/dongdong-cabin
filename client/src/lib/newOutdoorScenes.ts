@@ -11,6 +11,13 @@
 
 import { bevelRect, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import type { TownSeason } from './townSeason';
+import {
+  drawCachedFoliageCanopy,
+  drawDistantNotchedTreeCrown,
+  drawGnarledBranch,
+  type CanopyLobeSpec,
+  type FoliageStyle,
+} from './pixelFoliageEngine';
 
 export const NEW_SCENE_W = 640;
 export const NEW_SCENE_H = 360;
@@ -371,37 +378,100 @@ function drawSummerHydrangeaBush(
   skyMode: SceneSkyMode,
   seed: number
 ): void {
-  const leafDark = skyMode === 'night' ? '#063322' : '#14532d';
-  const leafMid = skyMode === 'night' ? '#0f4c36' : '#15803d';
-  const leafHi = skyMode === 'night' ? '#1c6b4d' : '#22c55e';
+  const leafPal =
+    skyMode === 'night'
+      ? {
+          deep: '#031d13',
+          shadow: '#063322',
+          mid: '#0f4c36',
+          light: '#1c6b4d',
+          spec: '#349970',
+          outline: '#02120b',
+        }
+      : skyMode === 'sunset'
+      ? {
+          deep: '#0b2b18',
+          shadow: '#144a29',
+          mid: '#1f7039',
+          light: '#3da34d',
+          spec: '#84cc58',
+          outline: '#061a0e',
+        }
+      : {
+          deep: '#083018',
+          shadow: '#14532d',
+          mid: '#15803d',
+          light: '#22c55e',
+          spec: '#86efac',
+          outline: '#052010',
+        };
 
-  // Rich emerald foliage base
-  fillPixelEllipse(ctx, cx, cy + 4 * scale, 26 * scale, 13 * scale, '#052e16');
-  fillPixelEllipse(ctx, cx, cy + 2 * scale, 24 * scale, 12 * scale, leafDark);
-  fillPixelEllipse(ctx, cx - 4 * scale, cy, 18 * scale, 10 * scale, leafMid);
-  fillPixelEllipse(ctx, cx + 6 * scale, cy + 1 * scale, 16 * scale, 9 * scale, leafMid);
-  fillPixelEllipse(ctx, cx - 8 * scale, cy - 3 * scale, 10 * scale, 5 * scale, leafHi);
+  // Ground shadow beneath shrub
+  ctx.save();
+  ctx.globalAlpha = 0.24;
+  fillPixelEllipse(ctx, cx + 1, cy + Math.round(9 * scale), Math.round(25 * scale), Math.round(6 * scale), '#051a10');
+  ctx.restore();
 
-  // 4 plump spherical hydrangea blossom heads (sky-blue, periwinkle & lavender)
-  const heads: ReadonlyArray<readonly [number, number, number, string, string, string]> = [
-    [-12, -5, 8, '#38bdf8', '#bae6fd', '#0284c7'],
-    [2, -9, 9, '#818cf8', '#e0e7ff', '#4f46e5'],
-    [14, -4, 7, '#60a5fa', '#dbeafe', '#2563eb'],
-    [-2, 1, 7, '#c084fc', '#f3e8ff', '#7e22ce'],
+  // Crisp serrated botanical pixel leaf foliage framing the hydrangea pom-poms (ZERO smooth ovals!)
+  const lobes: CanopyLobeSpec[] = [
+    { ox: Math.round(-12 * scale), oy: Math.round(3 * scale), rx: Math.max(9, Math.round(14 * scale)), ry: Math.max(7, Math.round(10 * scale)), seedOffset: 1 },
+    { ox: Math.round(12 * scale), oy: Math.round(3 * scale), rx: Math.max(9, Math.round(14 * scale)), ry: Math.max(7, Math.round(10 * scale)), seedOffset: 2 },
+    { ox: 0, oy: Math.round(1 * scale), rx: Math.max(11, Math.round(18 * scale)), ry: Math.max(8, Math.round(12 * scale)), seedOffset: 3 },
+  ];
+  drawCachedFoliageCanopy(ctx, {
+    cx: Math.round(cx),
+    cy: Math.round(cy + 1 * scale),
+    rx: Math.max(18, Math.round(26 * scale)),
+    ry: Math.max(11, Math.round(15 * scale)),
+    style: 'oak',
+    palette: leafPal,
+    seed: 710 + seed * 17,
+    lobes,
+    showBranches: false,
+    skyPeepholes: false,
+    edgeLeaves: true,
+    density: 1.1,
+  });
+
+  // 4 sculpted hydrangea floret pom-poms (crisp notched 4-petal pixel clusters in sky-blue, periwinkle & lavender)
+  const heads: ReadonlyArray<readonly [number, number, number, string, string, string, string]> = [
+    [-12, -5, 8, '#38bdf8', '#bae6fd', '#0284c7', '#0c4a6e'],
+    [2, -9, 9, '#818cf8', '#e0e7ff', '#4f46e5', '#312e81'],
+    [14, -4, 7, '#60a5fa', '#dbeafe', '#2563eb', '#1e3a8a'],
+    [-2, 1, 7, '#c084fc', '#f3e8ff', '#7e22ce', '#4c1d95'],
   ];
   for (let i = 0; i < heads.length; i++) {
-    const [ox, oy, r, main, hi, sh] = heads[i];
+    const [ox, oy, r, main, hi, sh, deep] = heads[i];
     const hx = Math.round(cx + ox * scale);
     const hy = Math.round(cy + oy * scale);
     const hr = Math.max(4, Math.round(r * scale));
-    fillPixelEllipse(ctx, hx, hy + 1, hr, Math.round(hr * 0.85), sh);
-    fillPixelEllipse(ctx, hx, hy, hr - 1, Math.round(hr * 0.78), main);
-    // Crisp 4-petal floret speckles across each hydrangea pom-pom
-    for (let k = 0; k < 5; k++) {
-      const fx = hx + Math.round((hash2d(seed * 19 + i * 7 + k, 1) - 0.5) * hr * 1.3);
-      const fy = hy + Math.round((hash2d(seed * 19 + i * 7 + k, 2) - 0.55) * hr * 1.1);
-      rect(ctx, fx, fy, 3, 2, hi);
-      px(ctx, fx + 1, fy, '#ffffff');
+    // Notched scalloped floret cluster silhouette (deep base + shaded lower petals + sunlit top florets)
+    const florets = 7;
+    for (let k = 0; k < florets; k++) {
+      const ang = (k / florets) * Math.PI * 2 + seed * 0.7 + i;
+      const dist = k === 0 ? 0 : hr * 0.56;
+      const fx = Math.round(hx + Math.cos(ang) * dist);
+      const fy = Math.round(hy + Math.sin(ang) * dist * 0.82);
+      // Dark crevice outline behind each floret
+      rect(ctx, fx - 2, fy - 1, 5, 4, deep);
+      rect(ctx, fx - 1, fy - 2, 3, 6, deep);
+    }
+    for (let k = 0; k < florets; k++) {
+      const ang = (k / florets) * Math.PI * 2 + seed * 0.7 + i;
+      const dist = k === 0 ? 0 : hr * 0.54;
+      const fx = Math.round(hx + Math.cos(ang) * dist);
+      const fy = Math.round(hy + Math.sin(ang) * dist * 0.8);
+      const isUpper = fy <= hy;
+      const petalCol = fy > hy + 1 ? sh : main;
+      // 4-petal cross floret
+      rect(ctx, fx - 2, fy, 5, 2, petalCol);
+      rect(ctx, fx - 1, fy - 1, 3, 4, petalCol);
+      if (isUpper) {
+        rect(ctx, fx - 1, fy - 1, 2, 2, hi);
+        px(ctx, fx, fy - 1, '#ffffff');
+      }
+      // Tiny contrasting stamen eye
+      px(ctx, fx, fy + 1, isUpper ? main : deep);
     }
   }
 }
@@ -475,7 +545,7 @@ function drawChochinLantern(
 // Scene 1: 樱花温泉山谷 (drawHotSpringScene — Native 1280×720)
 // ---------------------------------------------------------------------------
 
-function drawGraniteBoulder(
+export function drawGraniteBoulder(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -932,89 +1002,140 @@ function drawHiResSakuraTree(
     fillPixelEllipse(ctx, x - 9 * scale, groundY - 4, 3 * scale, 2 * scale, season === 'summer' ? '#22c55e' : '#84cc16');
   }
 
-  // WINTER SCULPTED GNARLED BRANCHES + THICK CRISP WHITE SNOW PUFFS (ZERO pink or green leaves!)
+  // WINTER SCULPTED GNARLED FORKED BRANCHES + NATURAL CLINGING SNOW RIDGES (ZERO oval snowballs!)
   if (season === 'winter') {
     const sp = getSnowPalette(skyMode);
-    const winterBoughs: ReadonlyArray<readonly [number, number, number, number, number]> = [
+    const winterBoughs: ReadonlyArray<readonly [number, number, number, number, number, number, number]> = [
+      // [x0, y0, x1, y1, startThick, endThick, archY]
       // Main sweeping primary boughs
-      [-4, 18, -56, -10, 6],
-      [4, 20, 54, -8, 6],
-      [-2, 12, -38, -36, 5],
-      [3, 14, 40, -34, 5],
-      [0, 10, -6, -54, 5],
-      // Secondary forked winter limbs reaching outward
-      [-32, 2, -62, -26, 4],
-      [-26, -10, -54, -42, 3],
-      [30, 4, 62, -22, 4],
-      [26, -8, 52, -40, 3],
-      [-14, -22, -30, -56, 3],
-      [14, -20, 30, -54, 3],
-      [-3, -32, 12, -62, 3],
+      [-4, 20, -58, -12, 8, 3, -9],
+      [4, 22, 56, -10, 8, 3, -8],
+      [-2, 14, -40, -40, 7, 2, -7],
+      [3, 14, 42, -38, 7, 2, -7],
+      [0, 10, -6, -58, 6, 2, -6],
+      // Secondary forked winter limbs & fine outer twigs
+      [-32, 0, -64, -28, 5, 2, -6],
+      [-24, -14, -56, -46, 4, 1, -5],
+      [-42, -2, -66, 2, 3, 1, -3],
+      [30, 2, 64, -24, 5, 2, -6],
+      [26, -12, 54, -44, 4, 1, -5],
+      [42, 0, 64, 4, 3, 1, -3],
+      [-14, -24, -32, -60, 4, 1, -5],
+      [14, -22, 32, -58, 4, 1, -5],
+      [-3, -34, 14, -66, 3, 1, -4],
+      [-18, -42, -4, -68, 2, 1, -3],
     ];
-    for (const [x0, y0, x1, y1, thick] of winterBoughs) {
-      const steps = 18;
-      for (let s = 0; s <= steps; s++) {
-        const u = s / steps;
-        const arch = Math.sin(u * Math.PI) * -5 * scale;
-        const bx = Math.round(x + (x0 + (x1 - x0) * u) * scale + sway * u * 0.5);
-        const by = Math.round(topY + (y0 + (y1 - y0) * u) * scale + arch);
-        const r = Math.max(1, Math.round(thick * (1 - u * 0.55) * scale));
-        rect(ctx, bx - r, by - r, r * 2, r * 2, barkOut);
-        rect(ctx, bx - r + 1, by - r + 1, Math.max(1, r * 2 - 2), Math.max(1, r * 2 - 2), barkMid);
-        if (r >= 2) {
-          rect(ctx, bx - r + 1, by - r + 1, Math.max(1, r - 1), 1, barkHi);
-        }
+
+    // Pass 1: Draw all gnarled forked winter bark limbs
+    for (let bi = 0; bi < winterBoughs.length; bi++) {
+      const [x0, y0, x1, y1, st, et, arch] = winterBoughs[bi];
+      const bx0 = Math.round(x + x0 * scale);
+      const by0 = Math.round(topY + y0 * scale);
+      const bx1 = Math.round(x + x1 * scale + sway * 0.55);
+      const by1 = Math.round(topY + y1 * scale);
+      drawGnarledBranch(
+        ctx,
+        bx0,
+        by0,
+        bx1,
+        by1,
+        Math.max(2, Math.round(st * scale)),
+        Math.max(1, Math.round(et * scale)),
+        barkMid,
+        barkOut,
+        seed * 19 + bi * 7,
+        Math.round(arch * scale)
+      );
+    }
+
+    // Pass 2: Sculpted clinging pixel snow ridges resting along upper faces & crooks of bare boughs
+    for (let bi = 0; bi < winterBoughs.length; bi++) {
+      const [x0, y0, x1, y1, st, et, arch] = winterBoughs[bi];
+      const bx0 = x + x0 * scale;
+      const by0 = topY + y0 * scale;
+      const bx1 = x + x1 * scale + sway * 0.55;
+      const by1 = topY + y1 * scale;
+      const bSeed = seed * 19 + bi * 7;
+      const archScaled = arch * scale;
+      const segs = Math.max(10, Math.round(Math.hypot(bx1 - bx0, by1 - by0) / 3));
+
+      for (let s = 1; s < segs; s++) {
+        const u = s / segs;
+        // Skip small wind-swept gaps for organic broken snow crust
+        if (hash2d(bSeed + s, 71) > 0.88 && s > 2 && s < segs - 2) continue;
+        const knurl = Math.sin(u * Math.PI * 3.2 + bSeed) * (1.8 * (1 - u * 0.4));
+        const bow = Math.sin(u * Math.PI) * archScaled;
+        const px0 = Math.round(bx0 + (bx1 - bx0) * u);
+        const py0 = Math.round(by0 + (by1 - by0) * u + bow + knurl);
+        const branchTh = Math.max(1, Math.round((st + (et - st) * u) * scale));
+        // Thicker pillowed snow crust near forks/mid-boughs, tapering cleanly toward twig tips
+        const forkBoost = u > 0.18 && u < 0.72 ? 2 : 0;
+        const crestH = Math.max(
+          2,
+          Math.round((2.4 + (1 - u * 0.55) * 3.4 + Math.sin(u * Math.PI * 5 + bSeed) * 1.2 + forkBoost) * scale)
+        );
+        const crestW = Math.max(3, Math.round((branchTh + 2.5) * 0.95));
+        const topEdge = py0 - Math.floor(branchTh / 2) - crestH + 1;
+        const leftEdge = px0 - Math.floor(crestW / 2);
+
+        // Crisp dark outline cap + cool shadow lip + mid/hi/top snow layers
+        rect(ctx, leftEdge - 1, topEdge - 1, crestW + 2, 1, sp.out);
+        rect(ctx, leftEdge - 1, topEdge, 1, crestH, sp.out);
+        rect(ctx, leftEdge + crestW, topEdge, 1, crestH, sp.out);
+        rect(ctx, leftEdge, topEdge, crestW, crestH, sp.mid);
+        rect(ctx, leftEdge, topEdge + crestH - 1, crestW, 1, sp.sh);
+        rect(ctx, leftEdge, topEdge, Math.max(2, crestW - 1), Math.max(1, crestH - 2), sp.hi);
+        rect(ctx, leftEdge + 1, topEdge, Math.max(1, crestW - 2), Math.max(1, Math.floor(crestH * 0.45)), sp.top);
+      }
+
+      // Cozy nestled snowdrift cushion in major primary branch forks
+      if (bi < 5) {
+        const fx = Math.round(bx0 + (bx1 - bx0) * 0.34);
+        const fy = Math.round(by0 + (by1 - by0) * 0.34 + archScaled * 0.85) - Math.round(5 * scale);
+        const cw = Math.max(8, Math.round(12 * scale));
+        rect(ctx, fx - Math.floor(cw / 2) - 1, fy - 2, cw + 2, 5, sp.out);
+        rect(ctx, fx - Math.floor(cw / 2), fy - 1, cw, 4, sp.mid);
+        rect(ctx, fx - Math.floor(cw / 2), fy - 1, cw - 1, 2, sp.hi);
+        rect(ctx, fx - Math.floor(cw / 2) + 1, fy - 2, Math.max(4, cw - 3), 2, sp.top);
       }
     }
 
-    // Sculpted layered crisp white snow puffs piled naturally on top of every gnarled bough & fork
-    const snowPuffs: ReadonlyArray<readonly [number, number, number, number]> = [
-      [-52, -16, 20, 10],
-      [-58, -30, 15, 8],
-      [-34, -40, 22, 11],
-      [-48, -46, 15, 8],
-      [-24, -56, 18, 9],
-      [-6, -60, 22, 10],
-      [14, -62, 17, 9],
-      [32, -52, 18, 9],
-      [40, -38, 22, 11],
-      [56, -26, 16, 9],
-      [50, -14, 19, 10],
-      [-18, -14, 18, 9],
-      [18, -12, 18, 9],
-      [0, -28, 22, 10],
-    ];
-    for (const [ox, oy, rx, ry] of snowPuffs) {
-      fillPixelEllipse(ctx, x + ox * scale + sway, topY + (oy + 3) * scale, rx * scale + 1, ry * scale + 1, sp.out);
-      fillPixelEllipse(ctx, x + ox * scale + sway, topY + (oy + 2) * scale, rx * scale, ry * scale, sp.sh);
-      fillPixelEllipse(ctx, x + ox * scale + sway, topY + oy * scale, rx * 0.94 * scale, ry * 0.88 * scale, sp.mid);
-      fillPixelEllipse(ctx, x + (ox - 1) * scale + sway, topY + (oy - 2) * scale, rx * 0.82 * scale, ry * 0.7 * scale, sp.hi);
-      fillPixelEllipse(ctx, x + (ox - 2) * scale + sway, topY + (oy - 4) * scale, rx * 0.58 * scale, ry * 0.44 * scale, sp.top);
+    // Subtle animated frost crystal sparkles along bare sunlit snow ridges
+    for (let gi = 0; gi < 6; gi++) {
+      const gx = Math.round(x + (hash2d(seed * 31 + gi, 81) - 0.5) * 108 * scale + sway * 0.5);
+      const gy = Math.round(topY - (10 + hash2d(seed * 31 + gi, 82) * 52) * scale);
+      if (Math.sin(timeMs / 540 + seed + gi * 2.1) > 0.35) {
+        px(ctx, gx, gy, '#ffffff');
+        px(ctx, gx - 1, gy, sp.ice);
+        px(ctx, gx + 1, gy, sp.ice);
+      }
     }
     return;
   }
 
-  // Spreading forked boughs reaching out into the foliage clouds (spring / summer / autumn)
-  const branches: ReadonlyArray<readonly [number, number, number, number, number]> = [
-    [-4, 18, -36, -6, 6],
-    [4, 22, 38, -2, 6],
-    [-2, 10, -24, -22, 5],
-    [3, 12, 26, -20, 5],
-    [0, 8, 2, -26, 4],
+  // Spreading gnarled forked boughs reaching out into the foliage clouds (spring / summer / autumn)
+  const branches: ReadonlyArray<readonly [number, number, number, number, number, number, number]> = [
+    [-4, 18, -42, -8, 7, 2, -8],
+    [4, 22, 44, -4, 7, 2, -7],
+    [-2, 10, -28, -26, 6, 2, -6],
+    [3, 12, 30, -24, 6, 2, -6],
+    [0, 8, 2, -32, 5, 2, -5],
   ];
-  for (const [x0, y0, x1, y1, thick] of branches) {
-    const steps = 16;
-    for (let s = 0; s <= steps; s++) {
-      const u = s / steps;
-      const bx = Math.round(x + (x0 + (x1 - x0) * u) * scale + sway * u * 0.4);
-      const by = Math.round(topY + (y0 + (y1 - y0) * u) * scale);
-      const r = Math.max(2, Math.round(thick * (1 - u * 0.45) * scale));
-      rect(ctx, bx - r, by - r, r * 2, r * 2, barkOut);
-      rect(ctx, bx - r + 1, by - r + 1, Math.max(1, r * 2 - 2), Math.max(1, r * 2 - 2), barkMid);
-      if (r >= 3) {
-        rect(ctx, bx - r + 1, by - r + 1, Math.max(1, r - 1), 1, barkHi);
-      }
-    }
+  for (let bi = 0; bi < branches.length; bi++) {
+    const [x0, y0, x1, y1, st, et, arch] = branches[bi];
+    drawGnarledBranch(
+      ctx,
+      Math.round(x + x0 * scale),
+      Math.round(topY + y0 * scale),
+      Math.round(x + x1 * scale + sway * 0.4),
+      Math.round(topY + y1 * scale),
+      Math.max(2, Math.round(st * scale)),
+      Math.max(1, Math.round(et * scale)),
+      barkMid,
+      barkOut,
+      seed * 13 + bi * 5,
+      Math.round(arch * scale)
+    );
   }
 
   // 5-Tone Sculpted Organic Foliage Canopy Palette per Season × SkyMode
@@ -1037,101 +1158,65 @@ function drawHiResSakuraTree(
       ? { out: '#4a1230', t1: '#831843', t2: '#be185d', t3: '#f472b6', t4: '#fed7e2', t5: '#fff5f7' }
       : { out: '#521436', t1: '#831843', t2: '#be185d', t3: '#f472b6', t4: '#fbcfe8', t5: '#fff1f2' };
 
-  // 13 overlapping organic cloud clusters forming a lush asymmetrical crown
-  const clusters: ReadonlyArray<readonly [number, number, number, number]> = [
-    [-50, -6, 26, 18],
-    [48, -8, 26, 18],
-    [-34, -26, 30, 22],
-    [34, -24, 30, 22],
-    [-16, -42, 32, 23],
-    [18, -40, 31, 22],
-    [0, -52, 30, 21],
-    [-22, -4, 32, 20],
-    [22, -2, 32, 20],
-    [0, -18, 40, 25],
-    [-58, 6, 18, 13],
-    [56, 4, 18, 13],
-    [0, 6, 28, 14],
+  // Rich asymmetrical botanical leaf-cloud lobes rendered via cached pixelFoliageEngine (ZERO smooth ovals!)
+  const rawLobes: ReadonlyArray<readonly [number, number, number, number]> = [
+    [-52, -4, 28, 20],
+    [50, -6, 28, 20],
+    [-34, -26, 32, 23],
+    [34, -24, 32, 23],
+    [-16, -44, 33, 24],
+    [18, -42, 32, 23],
+    [0, -54, 32, 22],
+    [-22, -4, 33, 21],
+    [22, -2, 33, 21],
+    [0, -18, 40, 26],
   ];
+  const lobes: CanopyLobeSpec[] = rawLobes.map(([ox, oy, rx, ry], idx) => ({
+    ox: Math.round(ox * scale),
+    oy: Math.round(oy * scale),
+    rx: Math.max(12, Math.round(rx * scale)),
+    ry: Math.max(10, Math.round(ry * scale)),
+    seedOffset: idx + 1,
+  }));
 
-  // Pass 1: Crisp silhouette outline
-  for (const [ox, oy, rx, ry] of clusters) {
-    fillPixelEllipse(
-      ctx,
-      x + ox * scale + sway,
-      topY + oy * scale,
-      rx * scale + 2,
-      ry * scale + 2,
-      pal.out
-    );
-  }
-  // Pass 2: Deep shadow undertone (Tone 1)
-  for (const [ox, oy, rx, ry] of clusters) {
-    fillPixelEllipse(
-      ctx,
-      x + ox * scale + sway,
-      topY + (oy + 3) * scale,
-      rx * scale,
-      ry * scale,
-      pal.t1
-    );
-  }
-  // Pass 3: Mid-shadow foliage (Tone 2)
-  for (const [ox, oy, rx, ry] of clusters) {
-    fillPixelEllipse(
-      ctx,
-      x + ox * scale + sway,
-      topY + oy * scale,
-      rx * 0.96 * scale,
-      ry * 0.9 * scale,
-      pal.t2
-    );
-  }
-  // Pass 4: Vibrant seasonal canopy body (Tone 3)
-  for (const [ox, oy, rx, ry] of clusters) {
-    fillPixelEllipse(
-      ctx,
-      x + (ox - 2) * scale + sway,
-      topY + (oy - 4) * scale,
-      rx * 0.86 * scale,
-      ry * 0.76 * scale,
-      pal.t3
-    );
-  }
-  // Pass 5: Sunlit upper foliage puffs (Tone 4)
-  for (let i = 0; i < clusters.length; i++) {
-    const [ox, oy, rx, ry] = clusters[i];
-    if (oy > 2) continue;
-    fillPixelEllipse(
-      ctx,
-      x + (ox - 4) * scale + sway,
-      topY + (oy - 8) * scale,
-      rx * 0.62 * scale,
-      ry * 0.48 * scale,
-      pal.t4
-    );
-  }
-  // Pass 6: Crisp seasonal canopy micro-details
-  for (let i = 0; i < 34; i++) {
-    const idx = i % clusters.length;
-    const [ox, oy, rx, ry] = clusters[idx];
-    const jx = (hash2d(seed * 40 + i, 21) - 0.55) * rx * 1.2;
-    const jy = (hash2d(seed * 40 + i, 22) - 0.68) * ry * 1.1;
-    const bx = Math.round(x + (ox + jx) * scale + sway);
-    const by = Math.round(topY + (oy + jy) * scale);
-    const col = jy < -2 ? pal.t5 : pal.t4;
-    rect(ctx, bx, by, 3, 2, col);
-    px(ctx, bx + 1, by - 1, pal.t5);
-    if (i % 3 === 0) {
-      px(ctx, bx + 1, by + 1, pal.t3);
-    }
-  }
+  const foliageStyle: FoliageStyle =
+    season === 'spring' ? 'sakura' : season === 'autumn' ? 'maple' : 'oak';
+
+  drawCachedFoliageCanopy(ctx, {
+    cx: Math.round(x),
+    cy: Math.round(topY),
+    rx: Math.round(72 * scale),
+    ry: Math.round(52 * scale),
+    style: foliageStyle,
+    palette: {
+      deep: pal.t1,
+      shadow: pal.t2,
+      mid: pal.t3,
+      light: pal.t4,
+      spec: pal.t5,
+      outline: pal.out,
+    },
+    seed: 840 + seed * 29,
+    lobes,
+    showBranches: true,
+    branchOrigin: { ox: 0, oy: Math.round(14 * scale) },
+    barkColor: barkMid,
+    skyPeepholes: true,
+    edgeLeaves: true,
+    swayX: sway,
+    accentDots:
+      season === 'spring'
+        ? { color: pal.t4, hiColor: pal.t5, count: 16 }
+        : season === 'autumn'
+        ? { color: pal.t5, hiColor: '#fef9c3', count: 10 }
+        : undefined,
+  });
 
   // Summer Hazakura signature: tiny glossy ruby-red summer cherries dangling inside the emerald canopy!
   if (season === 'summer') {
     for (let c = 0; c < 11; c++) {
-      const idx = (c * 2) % clusters.length;
-      const [ox, oy, rx, ry] = clusters[idx];
+      const idx = (c * 2) % rawLobes.length;
+      const [ox, oy, rx, ry] = rawLobes[idx];
       const jx = (hash2d(seed * 60 + c, 31) - 0.5) * rx * 1.05;
       const jy = (hash2d(seed * 60 + c, 32) - 0.35) * ry * 0.85;
       const cx0 = Math.round(x + (ox + jx) * scale + sway);
@@ -1607,20 +1692,84 @@ function drawHotSpringTerrainStatic(
   drawDitherBand(ctx, 646, 20, pal.g2, pal.g3);
   rect(ctx, 0, 666, W, 54, pal.g3);
 
-  // Terraced hillside plateau supporting the Observatory Deck on the right (x: 806..1280, y: 356..452)
+  // Terraced hillside plateau supporting the Observatory Deck on the right (x: 806..1280, y: 356..456)
   rect(ctx, 804, 356, 476, 98, pal.g1);
   rect(ctx, 804, 354, 476, 5, season === 'winter' ? sp.top : shadeHex(pal.g1, 0.24));
-  rect(ctx, 804, 444, 476, 12, pal.g3);
-  // Subtle dry-stone retaining edge along the terrace slope
-  for (let sx = 810; sx < W; sx += 26) {
-    const sw = 20 + Math.round(hash2d(sx, 83) * 5);
-    bevelRect(ctx, sx, 442, sw, 11, '#78716c', '#292524');
-    if (season === 'winter') {
-      rect(ctx, sx + 1, 440, sw - 2, 4, sp.hi);
-      rect(ctx, sx + 2, 440, sw - 4, 2, sp.top);
-    } else if (hash2d(sx, 84) > 0.55) {
-      const mCol = season === 'autumn' ? '#ca8a04' : season === 'summer' ? '#16a34a' : '#65a30d';
-      rect(ctx, sx + 3, 441, 9, 3, mCol);
+  // Dark recessed soil-crevice backing behind 2-course staggered dry-stone retaining wall
+  rect(ctx, 804, 436, 476, 22, '#1c1816');
+  // Ground cast shadow along base of retaining wall
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  rect(ctx, 804, 456, 476, 5, '#14110f');
+  ctx.restore();
+
+  // 2-course staggered hand-fitted dry-stone retaining wall (top course y=437..446, bottom course y=447..456)
+  const wallTones =
+    season === 'winter'
+      ? ['#7e8fa3', '#6c7c90', '#8fa0b3', '#617082']
+      : ['#878079', '#78716c', '#948b83', '#6c655f'];
+  for (let course = 0; course < 2; course++) {
+    const cy0 = course === 0 ? 437 : 447;
+    const ch = 9;
+    let sx = course === 0 ? 806 : 816;
+    let idx = 0;
+    while (sx < W) {
+      const h1 = hash2d(sx + course * 31, 83);
+      const sw = 18 + Math.round(h1 * 12);
+      const wClip = Math.min(sw, W - sx);
+      const base = wallTones[(idx + course * 2) % wallTones.length];
+      const hi = shadeHex(base, 0.24);
+      const sh = shadeHex(base, -0.26);
+      const deep = '#231e1c';
+
+      // Chamfered dry-stone block with recessed dark crevices between neighbors
+      rect(ctx, sx + 1, cy0, Math.max(2, wClip - 2), ch, deep);
+      rect(ctx, sx, cy0 + 1, wClip, ch - 2, deep);
+      if (wClip > 4) {
+        rect(ctx, sx + 1, cy0 + 1, wClip - 2, ch - 2, base);
+        rect(ctx, sx + 2, cy0 + 1, Math.max(1, wClip - 4), 2, hi);
+        rect(ctx, sx + 1, cy0 + ch - 2, wClip - 2, 1, sh);
+        rect(ctx, sx + wClip - 2, cy0 + 2, 1, ch - 3, sh);
+        // Subtle chiseled stone fracture line on wider blocks
+        if (wClip >= 22 && h1 > 0.55) {
+          rect(ctx, sx + Math.round(wClip * 0.45), cy0 + 3, 1, 3, deep);
+          px(ctx, sx + Math.round(wClip * 0.45) + 1, cy0 + 3, hi);
+        }
+      }
+
+      // Mossy crevice tufts & overhanging meadow turf blades (or winter snow lips) along top course
+      if (course === 0) {
+        if (season === 'winter') {
+          rect(ctx, sx + 1, cy0 - 2, Math.max(2, wClip - 2), 4, sp.hi);
+          rect(ctx, sx + 2, cy0 - 2, Math.max(2, wClip - 4), 2, sp.top);
+          if (h1 > 0.6) {
+            rect(ctx, sx + 4, cy0 + 2, 3, 2, sp.mid);
+          }
+        } else {
+          // Overhanging grass blades draping over the dry-stone cap
+          const bladeDark = shadeHex(pal.g2, -0.22);
+          const bladeLit = shadeHex(pal.g1, 0.22);
+          for (let bx = sx + 2; bx < sx + wClip - 3; bx += 5) {
+            const bl = 2 + Math.floor(hash2d(bx, 85) * 4);
+            rect(ctx, bx, cy0 - 2, 2, bl + 1, bladeDark);
+            rect(ctx, bx, cy0 - 2, 1, bl, bladeLit);
+          }
+          // Nestled moss pillow tucked into top joint crevice
+          if (hash2d(sx, 84) > 0.52 && wClip > 10) {
+            const mDark = season === 'autumn' ? '#854d0e' : season === 'summer' ? '#15803d' : '#4d7c0f';
+            const mHi = season === 'autumn' ? '#eab308' : season === 'summer' ? '#4ade80' : '#a3e635';
+            rect(ctx, sx + 3, cy0 + 6, 7, 3, mDark);
+            rect(ctx, sx + 4, cy0 + 6, 5, 1, mHi);
+          }
+        }
+      } else if (season !== 'winter' && hash2d(sx, 86) > 0.7) {
+        // Tiny tucked fern/moss sprig at base crevice
+        px(ctx, sx + 2, cy0 + ch - 2, season === 'autumn' ? '#ca8a04' : '#65a30d');
+        px(ctx, sx + 3, cy0 + ch - 1, season === 'autumn' ? '#854d0e' : '#3f6212');
+      }
+
+      sx += sw + 2;
+      idx++;
     }
   }
 
@@ -1699,7 +1848,7 @@ function drawHotSpringTerrainStatic(
     rect(ctx, ex, ey, ew, 2, pCol);
   }
 
-  // Sculpted beveled granite flagstones embedded along the footpath (y: 596..676)
+  // Sculpted chamfered & cracked granite flagstones with tiny tucked seam pebbles (y: 596..676)
   for (let sx = 16; sx < W - 24; sx += 52) {
     const sy = 602 + Math.round((hash2d(sx, 77) - 0.5) * 26);
     const sw = 32 + Math.round(hash2d(sx, 78) * 16);
@@ -1708,22 +1857,65 @@ function drawHotSpringTerrainStatic(
       season === 'winter'
         ? hash2d(sx, 80) > 0.5 ? '#94a3b8' : '#7c8ea3'
         : hash2d(sx, 80) > 0.5 ? '#a8a29e' : '#96908c';
-    rect(ctx, sx + 2, sy, sw - 4, sh, '#3b3532');
-    rect(ctx, sx, sy + 2, sw, sh - 4, '#3b3532');
-    rect(ctx, sx + 2, sy + 1, sw - 4, sh - 2, base);
-    rect(ctx, sx + 1, sy + 2, sw - 2, sh - 4, base);
-    rect(ctx, sx + 4, sy + 2, sw - 8, 3, shadeHex(base, 0.25));
-    rect(ctx, sx + 3, sy + sh - 4, sw - 6, 2, shadeHex(base, -0.25));
-    rect(ctx, sx + Math.round(sw * 0.45), sy + 5, 1, 6, shadeHex(base, -0.22));
+    const hi = shadeHex(base, 0.26);
+    const shCol = shadeHex(base, -0.26);
+    const deep = '#3b3532';
+
+    // Stepped 2-stage chamfered silhouette outline + subtle soil recess shadow
+    rect(ctx, sx + 3, sy + sh - 1, sw - 6, 2, '#2a221d');
+    rect(ctx, sx + 4, sy, sw - 8, sh, deep);
+    rect(ctx, sx + 2, sy + 1, sw - 4, sh - 2, deep);
+    rect(ctx, sx, sy + 3, sw, sh - 6, deep);
+    // Inner chamfered granite slab body
+    rect(ctx, sx + 4, sy + 1, sw - 8, sh - 2, base);
+    rect(ctx, sx + 2, sy + 2, sw - 4, sh - 4, base);
+    rect(ctx, sx + 1, sy + 3, sw - 2, sh - 6, base);
+    // Chiseled sunlit top-left bevel & bottom-right undercut
+    rect(ctx, sx + 5, sy + 2, sw - 10, 2, hi);
+    rect(ctx, sx + 2, sy + 3, 2, sh - 7, hi);
+    rect(ctx, sx + 4, sy + sh - 3, sw - 8, 2, shCol);
+    rect(ctx, sx + sw - 3, sy + 4, 2, sh - 8, shCol);
+
+    // Subtle stepped diagonal hairline fracture crack with lit companion edge
+    const cStart = sx + Math.round(sw * (0.34 + hash2d(sx, 82) * 0.26));
+    const cDir = hash2d(sx, 83) > 0.5 ? 1 : -1;
+    for (let k = 0; k < 6; k++) {
+      const cx0 = cStart + Math.floor(k * 0.6) * cDir;
+      const cy0 = sy + 4 + k;
+      if (cy0 < sy + sh - 3 && cx0 > sx + 3 && cx0 < sx + sw - 4) {
+        px(ctx, cx0, cy0, shCol);
+        px(ctx, cx0 + 1, cy0, hi);
+      }
+    }
+    // Mineral grain flecks
+    px(ctx, sx + 7, sy + 7, hi);
+    px(ctx, sx + sw - 9, sy + sh - 6, shCol);
+
+    // Tiny tucked seam pebbles nestled in the soil crevices beside each flagstone
+    const pebX1 = sx - 5;
+    const pebY1 = sy + sh - 6;
+    if (pebX1 > 2) {
+      rect(ctx, pebX1, pebY1, 5, 4, deep);
+      rect(ctx, pebX1 + 1, pebY1 + 1, 3, 2, shCol);
+      px(ctx, pebX1 + 1, pebY1 + 1, hi);
+    }
+    const pebX2 = sx + sw + 2;
+    const pebY2 = sy + 4;
+    if (pebX2 + 5 < W) {
+      rect(ctx, pebX2, pebY2, 4, 3, deep);
+      rect(ctx, pebX2 + 1, pebY2 + 1, 2, 1, base);
+      px(ctx, pebX2 + 1, pebY2 + 1, hi);
+    }
+
     if (season === 'winter') {
       // Crisp snow patch clinging to top corner of flagstone
-      rect(ctx, sx + 3, sy + 1, Math.round(sw * 0.52), 4, sp.hi);
-      rect(ctx, sx + 5, sy + 1, Math.round(sw * 0.36), 2, sp.top);
+      rect(ctx, sx + 4, sy + 1, Math.round(sw * 0.52), 4, sp.hi);
+      rect(ctx, sx + 6, sy + 1, Math.round(sw * 0.36), 2, sp.top);
     } else if (hash2d(sx, 81) > 0.6) {
       const m1 = season === 'autumn' ? '#a16207' : season === 'summer' ? '#15803d' : '#65a30d';
       const m2 = season === 'autumn' ? '#eab308' : season === 'summer' ? '#4ade80' : '#a3e635';
-      rect(ctx, sx + 3, sy + 1, 7, 3, m1);
-      rect(ctx, sx + 4, sy + 1, 4, 2, m2);
+      rect(ctx, sx + 4, sy + 1, 7, 3, m1);
+      rect(ctx, sx + 5, sy + 1, 4, 2, m2);
     }
   }
 
@@ -2273,22 +2465,7 @@ export function drawHotSpringScene(
     }
   }
 
-  // 5e. Rising Layered Organic Pixel Steam Plumes (extra-rich billowing steam in Winter Snow Onsen!)
-  const steamCount =
-    season === 'winter' ? (soaking ? 14 : 10) : soaking ? 10 : 6;
-  const steamAlphaMul = season === 'winter' ? 1.32 : 1.0;
-  for (let s = 0; s < steamCount; s++) {
-    const prog = ((timeMs / 2700 + s / steamCount) % 1);
-    const sx = 256 + ((s * 77) % 368) + Math.round(Math.sin(prog * 5.2 + s * 1.3) * 14);
-    const sy = 498 - prog * (season === 'winter' ? 182 : 158);
-    const rx = Math.round((season === 'winter' ? 13 : 10) + prog * 20);
-    const ry = Math.round((season === 'winter' ? 9 : 7) + prog * 12);
-    ctx.save();
-    ctx.globalAlpha = Math.min(0.68, Math.sin(prog * Math.PI) * (soaking ? 0.5 : 0.36) * steamAlphaMul);
-    fillPixelEllipse(ctx, sx, sy, rx, ry, '#f0fdfa');
-    fillPixelEllipse(ctx, sx + 4, sy - 4, rx * 0.72, ry * 0.72, '#ffffff');
-    ctx.restore();
-  }
+  // 5e. Onsen steam curls are rendered by sceneHiResDetails.ts (sinuous S-curve pixel steam) to avoid duplicate oval puffs.
 
   // 5f. Hinoki Cypress Wood Bathhouse Deck (hitbox x: 688..800, y: 410..588)
   {
@@ -2313,9 +2490,36 @@ export function drawHotSpringScene(
       rect(ctx, dx + dw - 10, py + 6, 2, 2, '#451a03');
     }
 
-    // Wooden front steps leading down to footpath (y: 566..588)
-    bevelRect(ctx, dx + 10, 566, dw - 20, 11, '#a8703b', '#3b1d0c');
-    bevelRect(ctx, dx + 6, 576, dw - 12, 12, '#8f5b2d', '#23140e');
+    // Handcrafted Hinoki front steps leading down to footpath (y: 564..590)
+    // Ground cast shadow onto footpath
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    rect(ctx, dx + 2, 588, dw - 4, 5, '#1c120b');
+    ctx.restore();
+    // Side cheek stringers flanking both sides of the bathhouse steps
+    bevelRect(ctx, dx + 4, 564, 7, 25, '#593318', '#23140e');
+    rect(ctx, dx + 6, 566, 2, 21, '#854e27');
+    bevelRect(ctx, dx + dw - 11, 564, 7, 25, '#593318', '#23140e');
+    rect(ctx, dx + dw - 9, 566, 2, 21, '#854e27');
+    // Step 1 (upper): bright sunlit honey-cedar tread + dark recessed riser
+    bevelRect(ctx, dx + 10, 565, dw - 20, 6, '#d49a5c', '#2b1608');
+    rect(ctx, dx + 12, 566, dw - 24, 2, '#f0c896');
+    rect(ctx, dx + 11, 571, dw - 22, 6, '#4a2815');
+    rect(ctx, dx + 11, 571, dw - 22, 2, '#2b1608'); // tread overhang shadow
+    // Step 2 (lower): sunlit cedar tread + grounded dark riser + brass nail heads
+    bevelRect(ctx, dx + 8, 576, dw - 16, 6, '#c48a4f', '#2b1608');
+    rect(ctx, dx + 10, 577, dw - 20, 2, '#e8bc86');
+    rect(ctx, dx + 10, 582, dw - 20, 6, '#3d2010');
+    rect(ctx, dx + 10, 582, dw - 20, 2, '#23140e');
+    // Plank seam joints & tiny nail heads
+    for (const sx of [dx + 34, dx + 64]) {
+      rect(ctx, sx, 566, 1, 4, '#7c4d2b');
+      rect(ctx, sx - 2, 577, 1, 4, '#7c4d2b');
+    }
+    rect(ctx, dx + 14, 568, 2, 1, '#451a03');
+    rect(ctx, dx + dw - 16, 568, 2, 1, '#451a03');
+    rect(ctx, dx + 13, 579, 2, 1, '#451a03');
+    rect(ctx, dx + dw - 15, 579, 2, 1, '#451a03');
 
     // Folded White Bath Towel Stack (plump terry cloth + pink sakura stripe)
     bevelRect(ctx, dx + 18, dy + 22, 36, 20, '#e2e8f0', '#475569');
@@ -2396,19 +2600,138 @@ export function drawHotSpringScene(
 
   // 6. Mountain Starlight Observatory Deck & Brass Telescope (hitbox x: 836..1040, y: 284..456)
   {
-    // Support stilts & diagonal X-bracing anchored into terraced hillside
-    for (const sx of [852, 932, 1014]) {
-      bevelRect(ctx, sx, 396, 14, 60, '#593318', '#23140e');
-      rect(ctx, sx + 3, 398, 3, 56, '#7c4d2b');
-    }
-    rect(ctx, 864, 424, 152, 7, '#4a2815');
-    rect(ctx, 864, 425, 152, 2, '#6e3a1e');
+    // Support stilts, stone footing plinths & diagonal timber X-bracing with iron bolt plates
+    const drawTimberDiagBeam = (x0: number, y0: number, x1: number, y1: number, thick: number) => {
+      const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const bx = Math.round(x0 + (x1 - x0) * u);
+        const by = Math.round(y0 + (y1 - y0) * u);
+        rect(ctx, bx - 1, by - 1, thick + 2, thick + 2, '#1c1008');
+      }
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const bx = Math.round(x0 + (x1 - x0) * u);
+        const by = Math.round(y0 + (y1 - y0) * u);
+        rect(ctx, bx, by, thick, thick, '#5c341d');
+        rect(ctx, bx, by, thick, 1, '#8c5328');
+      }
+    };
 
-    // Wooden stairs descending on the left side of the balcony
-    bevelRect(ctx, 814, 398, 28, 13, '#a66d3c', '#2b1608');
-    bevelRect(ctx, 806, 412, 32, 13, '#945d31', '#2b1608');
-    bevelRect(ctx, 798, 426, 36, 14, '#804e27', '#2b1608');
-    bevelRect(ctx, 792, 440, 40, 12, '#6e401e', '#23140e');
+    // Soft under-deck cast shadow on hillside terrace
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    rect(ctx, 844, 448, 194, 10, '#18100c');
+    ctx.restore();
+
+    // Diagonal timber X-bracing between left-mid and mid-right stilts
+    drawTimberDiagBeam(864, 402, 931, 446, 5);
+    drawTimberDiagBeam(931, 402, 864, 446, 5);
+    drawTimberDiagBeam(944, 402, 1013, 446, 5);
+    drawTimberDiagBeam(1013, 402, 944, 446, 5);
+
+    // Mid horizontal tie beam
+    bevelRect(ctx, 862, 422, 156, 7, '#4a2815', '#1c1008');
+    rect(ctx, 864, 423, 152, 2, '#7c4d2b');
+
+    // Iron gusset bolt plates at X-brace center intersections
+    for (const cx0 of [895, 976]) {
+      rect(ctx, cx0, 421, 9, 9, '#18181b');
+      rect(ctx, cx0 + 1, 422, 7, 7, '#3f3f46');
+      px(ctx, cx0 + 2, 423, '#a1a1aa');
+      px(ctx, cx0 + 6, 423, '#a1a1aa');
+      px(ctx, cx0 + 2, 427, '#a1a1aa');
+      px(ctx, cx0 + 6, 427, '#a1a1aa');
+    }
+
+    // 3 Heavy Timber Support Stilts anchored on chiseled stone footing plinths
+    for (const sx of [852, 932, 1014]) {
+      // Stone footing plinth at ground base
+      bevelRect(ctx, sx - 5, 446, 24, 12, '#878079', '#292524');
+      rect(ctx, sx - 3, 448, 20, 3, '#b8b1a9');
+      rect(ctx, sx - 3, 455, 20, 2, '#57534e');
+      // Timber stilt post
+      bevelRect(ctx, sx, 396, 14, 52, '#593318', '#23140e');
+      rect(ctx, sx + 3, 398, 3, 48, '#7c4d2b');
+      // Iron anchor strap & rivets at stilt base & top joist
+      rect(ctx, sx + 1, 441, 12, 5, '#27272a');
+      px(ctx, sx + 3, 443, '#a1a1aa');
+      px(ctx, sx + 10, 443, '#a1a1aa');
+      rect(ctx, sx + 1, 400, 12, 4, '#27272a');
+      px(ctx, sx + 3, 401, '#a1a1aa');
+      px(ctx, sx + 10, 401, '#a1a1aa');
+    }
+
+    // Handcrafted Timber Observatory Staircase descending cleanly on left of deck (x: 780..842, y: 344..458)
+    // Ground cast shadow + flat chiseled stone landing slab at foot of stairs
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    rect(ctx, 774, 452, 74, 8, '#18100c');
+    ctx.restore();
+    bevelRect(ctx, 778, 448, 58, 10, '#9a938b', '#292524');
+    rect(ctx, 781, 449, 52, 3, '#c7c1b9');
+    rect(ctx, 796, 451, 1, 5, '#6c655f'); // subtle flagstone seam
+    rect(ctx, 818, 452, 1, 4, '#6c655f');
+    if (season === 'winter') {
+      rect(ctx, 780, 447, 22, 3, sp.hi);
+      rect(ctx, 782, 446, 16, 2, sp.top);
+    }
+
+    // Rear recessed inner stringer beam supporting stairs
+    drawTimberDiagBeam(836, 384, 786, 434, 6);
+
+    // 5 Handcrafted descending cedar steps (distinct sunlit plank treads + dark recessed risers!)
+    const stairSteps = 5;
+    for (let st = 0; st < stairSteps; st++) {
+      const stepX = 826 - st * 10;
+      const stepY = 390 + st * 11;
+      const stepW = 28;
+      // Dark recessed vertical riser beneath tread
+      rect(ctx, stepX + 2, stepY + 5, stepW - 3, 7, '#3b1d0c');
+      rect(ctx, stepX + 2, stepY + 5, stepW - 3, 2, '#1f0e06'); // crisp tread nosing shadow
+      // Sunlit protruding cedar plank tread with nose overhang
+      bevelRect(ctx, stepX, stepY, stepW, 6, '#bd814a', '#23140e');
+      rect(ctx, stepX + 2, stepY + 1, stepW - 4, 2, '#e3b47f');
+      // Plank seam & brass nails
+      px(ctx, stepX + 4, stepY + 3, '#451a03');
+      px(ctx, stepX + stepW - 5, stepY + 3, '#451a03');
+      if (season === 'winter') {
+        rect(ctx, stepX + 2, stepY - 1, Math.round(stepW * 0.55), 3, sp.hi);
+        rect(ctx, stepX + 3, stepY - 1, Math.round(stepW * 0.36), 1, sp.top);
+      }
+    }
+
+    // Outer angled timber stringer beam framing the steps cleanly
+    drawTimberDiagBeam(840, 396, 788, 448, 7);
+
+    // Sloped stair balusters rising from outer stringer up to the sloped handrail
+    for (let bi = 0; bi < 4; bi++) {
+      const bx = 828 - bi * 11;
+      const topBy = 356 + bi * 12;
+      const botBy = 408 + bi * 10;
+      bevelRect(ctx, bx, topBy, 5, Math.max(12, botBy - topBy), '#6e4324', '#23140e');
+      rect(ctx, bx + 1, topBy + 2, 1, Math.max(8, botBy - topBy - 4), '#a66d3c');
+    }
+
+    // Sloped timber handrail connecting seamlessly to the left deck balustrade top rail (x=838, y=344 -> bottom newel x=786, y=406)
+    drawTimberDiagBeam(838, 344, 786, 406, 6);
+    if (season === 'winter') {
+      for (let s = 0; s <= 12; s++) {
+        const u = s / 12;
+        const sx = Math.round(838 + (786 - 838) * u);
+        const sy = Math.round(344 + (406 - 344) * u) - 2;
+        rect(ctx, sx, sy, 5, 2, sp.top);
+      }
+    }
+
+    // Capped bottom staircase newel post anchored firmly on the stone landing slab
+    bevelRect(ctx, 782, 404, 11, 48, '#6e4324', '#23140e');
+    rect(ctx, 785, 407, 3, 42, '#9a6338');
+    bevelRect(ctx, 779, 399, 17, 6, '#8c5328', '#23140e');
+    rect(ctx, 781, 400, 13, 2, '#d9a773');
+    if (season === 'winter') {
+      rect(ctx, 780, 397, 15, 3, sp.top);
+    }
 
     // Main beveled timber balcony platform (x: 840..1040, y: 378..404)
     bevelRect(ctx, 840, 378, 200, 26, '#b07642', '#2b1608');
@@ -2417,12 +2740,26 @@ export function drawHotSpringScene(
       rect(ctx, dx, 382, 2, 18, '#6e4324');
     }
 
-    // Timber balustrade railing & turned pickets
+    // Timber balustrade railing: top rail, lower rail, turned pickets & capped corner/mid newel posts!
     bevelRect(ctx, 838, 344, 204, 8, '#8c5328', '#23140e');
     rect(ctx, 840, 346, 200, 2, '#c68a52');
-    for (let rx = 844; rx <= 1032; rx += 20) {
-      bevelRect(ctx, rx, 352, 6, 26, '#6e4324', '#23140e');
-      rect(ctx, rx + 2, 354, 1, 22, '#9a6338');
+    // Lower horizontal balustrade rail tying pickets together
+    bevelRect(ctx, 840, 369, 198, 6, '#784624', '#23140e');
+    rect(ctx, 842, 370, 194, 2, '#a66d3c');
+    for (let rx = 852; rx <= 1024; rx += 18) {
+      if (Math.abs(rx - 936) < 8) continue;
+      bevelRect(ctx, rx, 352, 6, 20, '#6e4324', '#23140e');
+      rect(ctx, rx + 2, 354, 1, 16, '#9a6338');
+    }
+    // Capped corner & center newel posts with pyramidal cedar finial caps
+    for (const nx of [836, 934, 1031]) {
+      bevelRect(ctx, nx, 342, 11, 38, '#6e4324', '#23140e');
+      rect(ctx, nx + 3, 344, 3, 34, '#9a6338');
+      bevelRect(ctx, nx - 2, 337, 15, 6, '#8c5328', '#23140e');
+      rect(ctx, nx, 338, 11, 2, '#d9a773');
+      if (season === 'winter') {
+        rect(ctx, nx - 1, 335, 13, 3, sp.top);
+      }
     }
 
     // Star-Chart Chalkboard Easel (x: 860..904, y: 316..382)
@@ -2901,10 +3238,7 @@ function drawHiResFoxChef(
 function drawHiResRamenBowl(
   ctx: CanvasRenderingContext2D,
   x: number,
-  y: number,
-  timeMs: number,
-  phase: number,
-  extraSteam = false
+  y: number
 ): void {
   // Sculpted dark-outlined ceramic ramen bowl (crimson lacquer + gold fret stripe)
   rect(ctx, x + 7, y + 20, 16, 4, '#23140e'); // foot ring
@@ -2949,19 +3283,7 @@ function drawHiResRamenBowl(
     px(ctx, x + 18 + k, y + 11 - Math.floor(k * 0.2), '#78350f');
     px(ctx, x + 18 + k, y + 13 - Math.floor(k * 0.2), '#a16207');
   }
-
-  // Curling animated white pixel steam wisps (extra-rich in Winter!)
-  const wispCount = extraSteam ? 5 : 3;
-  for (let s = 0; s < wispCount; s++) {
-    const prog = ((timeMs / 1500 + phase + s / wispCount) % 1);
-    const sx = x + 6 + (s % 3) * 7 + Math.round(Math.sin(prog * 6 + s) * 3);
-    const sy = Math.round(y + 1 - prog * (extraSteam ? 26 : 18));
-    ctx.save();
-    ctx.globalAlpha = Math.sin(prog * Math.PI) * (extraSteam ? 0.92 : 0.78);
-    rect(ctx, sx, sy, extraSteam ? 4 : 3, extraSteam ? 5 : 4, '#ffffff');
-    rect(ctx, sx + 1, sy - 2, 2, 3, '#f8fafc');
-    ctx.restore();
-  }
+  // Ramen steam curls are rendered by sceneHiResDetails.ts (MARKET_FOOD_STEAM_ORIGINS) for crisp S-curve wisps without duplication.
 }
 
 function drawHiResBobaCup(
@@ -3149,18 +3471,36 @@ function drawNightMarketTerrainStatic(
   for (let i = 0; i < hillTrees.length; i++) {
     const [tx, ty, sc] = hillTrees[i];
     if (season === 'winter') {
-      // Crisp snow-capped conifer pine silhouettes on the winter hillside!
-      const pineH = Math.round(52 * sc);
-      const pineCol = skyMode === 'night' ? '#12263b' : '#26445e';
-      for (let dy = 0; dy < pineH; dy += 2) {
-        const half = Math.max(2, Math.round((dy / pineH) * 20 * sc));
-        rect(ctx, tx - half, ty - pineH + dy, half * 2 + 1, 2, pineCol);
-        if (dy < 10 || dy % 12 === 0) {
-          rect(ctx, tx - Math.max(1, half - 2), ty - pineH + dy, Math.max(2, half * 2 - 3), 3, dy < 10 ? sp.top : sp.hi);
+      // Jagged stepped snow-laden winter conifer tiers (ZERO flat smooth triangles!)
+      const pineH = Math.round(54 * sc);
+      const pineDeep = skyMode === 'night' ? '#0b1829' : '#1b3247';
+      const pineCol = skyMode === 'night' ? '#142c44' : '#2a4d69';
+      const tiers = 4;
+      for (let t = 0; t < tiers; t++) {
+        const tierFrac = t / tiers;
+        const tierTop = Math.round(ty - pineH + tierFrac * (pineH * 0.72));
+        const tierH = Math.round((pineH / tiers) * 1.45);
+        const maxHalf = Math.max(5, Math.round((7 + t * 5.2) * sc));
+        for (let dy = 0; dy < tierH; dy += 2) {
+          const u = dy / Math.max(1, tierH - 1);
+          const jag = ((dy >> 1) + i + t) % 2 === 0 ? 1 : -1;
+          const half = Math.max(2, Math.round(maxHalf * (0.28 + u * 0.76)) + jag);
+          rect(ctx, tx - half, tierTop + dy, half * 2 + 1, 2, dy > tierH - 5 ? pineDeep : pineCol);
+          if (dy < tierH * 0.48) {
+            const snowSpan = Math.max(3, Math.round(half * 1.65));
+            rect(ctx, tx - half + 1, tierTop + dy, snowSpan, 2, dy < 4 ? sp.top : sp.hi);
+          }
+        }
+        // Serrated drooping bough teeth along tier hem
+        for (let bx = -maxHalf + 2; bx <= maxHalf - 2; bx += 5) {
+          const droop = Math.abs(bx) > maxHalf * 0.5 ? 2 : 1;
+          rect(ctx, tx + bx, tierTop + tierH - 1, 3, droop + 1, pineDeep);
         }
       }
+      // Crisp frosty spire tip
+      rect(ctx, tx - 1, ty - pineH - 4, 2, 5, sp.top);
     } else {
-      // Sculpted layered seasonal foliage clouds (spring pink sakura + fresh green / summer deep emerald / autumn crimson-gold maple)
+      // Crisp serrated distant hillside tree crowns via drawDistantNotchedTreeCrown (ZERO smooth ovals!)
       const cPal =
         season === 'spring'
           ? i % 3 === 1
@@ -3182,40 +3522,76 @@ function drawNightMarketTerrainStatic(
           ? ['#61260c', '#9a3412', '#d97706']
           : ['#c2410c', '#f59e0b', '#fde047'];
 
-      fillPixelEllipse(ctx, tx - 14 * sc, ty - 14 * sc, 20 * sc, 15 * sc, cPal[0]);
-      fillPixelEllipse(ctx, tx + 14 * sc, ty - 12 * sc, 20 * sc, 15 * sc, cPal[0]);
-      fillPixelEllipse(ctx, tx, ty - 26 * sc, 24 * sc, 18 * sc, cPal[1]);
-      fillPixelEllipse(ctx, tx - 10 * sc, ty - 18 * sc, 16 * sc, 12 * sc, cPal[1]);
-      fillPixelEllipse(ctx, tx + 10 * sc, ty - 16 * sc, 16 * sc, 12 * sc, cPal[1]);
-      fillPixelEllipse(ctx, tx - 4 * sc, ty - 30 * sc, 15 * sc, 10 * sc, cPal[2]);
-      fillPixelEllipse(ctx, tx + 8 * sc, ty - 22 * sc, 11 * sc, 7 * sc, cPal[2]);
+      // Layered multi-cluster notched hillside crown (left shoulder, right shoulder, elevated peak)
+      const rMain = Math.round(15 * sc);
+      const rSide = Math.round(12 * sc);
+      drawDistantNotchedTreeCrown(ctx, tx - Math.round(14 * sc), ty - Math.round(28 * sc), rSide, cPal[0], cPal[1], cPal[2], 310 + i * 11);
+      drawDistantNotchedTreeCrown(ctx, tx + Math.round(14 * sc), ty - Math.round(26 * sc), rSide, cPal[0], cPal[1], cPal[2], 315 + i * 11);
+      drawDistantNotchedTreeCrown(ctx, tx, ty - Math.round(42 * sc), rMain, cPal[0], cPal[1], cPal[2], 320 + i * 11);
+      drawDistantNotchedTreeCrown(ctx, tx - Math.round(7 * sc), ty - Math.round(35 * sc), Math.round(10 * sc), cPal[0], cPal[1], cPal[2], 325 + i * 11);
+      drawDistantNotchedTreeCrown(ctx, tx + Math.round(8 * sc), ty - Math.round(34 * sc), Math.round(10 * sc), cPal[0], cPal[1], cPal[2], 330 + i * 11);
     }
   }
 
   // 2. Iconic Traditional Multi-Tiered Wooden Pagoda Silhouette (x: 392..502, y: 88..360)
+  const pagodaHi = shadeHex(pal.skyMid, 0.22);
+  const pagodaDeep = shadeHex(pal.skyMid, -0.26);
   rect(ctx, 412, 124, 70, 236, pal.skyMid);
-  rect(ctx, 444, 88, 6, 38, pal.skyMid); // spire finial
-  rect(ctx, 441, 102, 12, 3, '#f59e0b');
+  rect(ctx, 412, 124, 4, 236, pagodaHi); // moonlit left timber pillar rim
+  rect(ctx, 478, 124, 4, 236, pagodaDeep); // shadowed right wall edge
+  // Ornate tiered sorin spire finial
+  rect(ctx, 444, 88, 6, 38, pal.skyMid);
+  rect(ctx, 445, 88, 2, 36, pagodaHi);
+  rect(ctx, 440, 96, 14, 2, '#f59e0b');
+  rect(ctx, 439, 102, 16, 3, '#facc15');
+  rect(ctx, 441, 108, 12, 2, '#f59e0b');
+  // Top pyramidal pagoda roof cap above tier 1
+  rect(ctx, 424, 124, 46, 8, pal.skyMid);
+  rect(ctx, 434, 118, 26, 7, pal.skyMid);
+  rect(ctx, 436, 118, 22, 2, pagodaHi);
+
   for (const [ey, ew] of [
     [146, 114],
     [186, 104],
     [226, 96],
   ]) {
     const ex = Math.round(447 - ew / 2);
+    // Sloped curved upper roof tier + sweeping upturned eaves tips
+    rect(ctx, ex + 10, ey - 6, ew - 20, 7, pal.skyMid);
+    rect(ctx, ex + 12, ey - 6, ew - 24, 2, pagodaHi);
     rect(ctx, ex, ey, ew, 12, pal.skyMid);
-    rect(ctx, ex - 8, ey - 5, 12, 8, pal.skyMid); // upturned eave tip left
-    rect(ctx, ex + ew - 4, ey - 5, 12, 8, pal.skyMid); // upturned eave tip right
-    if (season === 'winter') {
-      rect(ctx, ex - 6, ey - 4, ew + 12, 4, sp.hi);
-      rect(ctx, ex, ey - 5, ew, 3, sp.top);
+    rect(ctx, ex, ey + 10, ew, 3, pagodaDeep); // eaves underside shadow
+    // Upturned sweeping eave wing tips with crisp gilded ridge highlight
+    rect(ctx, ex - 9, ey - 6, 13, 9, pal.skyMid);
+    rect(ctx, ex - 11, ey - 9, 6, 5, pal.skyMid);
+    rect(ctx, ex - 10, ey - 9, 7, 2, pagodaHi);
+    rect(ctx, ex + ew - 4, ey - 6, 13, 9, pal.skyMid);
+    rect(ctx, ex + ew + 5, ey - 9, 6, 5, pal.skyMid);
+    rect(ctx, ex + ew + 3, ey - 9, 7, 2, pagodaHi);
+    // Kawara tile vertical ridge ribs along pagoda eaves
+    for (let rx = ex + 8; rx < ex + ew - 6; rx += 10) {
+      rect(ctx, rx, ey - 4, 2, 14, pagodaDeep);
+      rect(ctx, rx + 2, ey - 3, 1, 12, pagodaHi);
     }
-    // Warm glowing pagoda shoji windows
-    rect(ctx, 434, ey + 16, 26, 14, '#f59e0b');
-    rect(ctx, 437, ey + 18, 20, 10, '#fef08a');
-    rect(ctx, 446, ey + 16, 2, 14, pal.skyMid);
+    // Carved wooden brackets under eaves
+    rect(ctx, 418, ey + 12, 6, 4, pagodaDeep);
+    rect(ctx, 470, ey + 12, 6, 4, pagodaDeep);
+
+    if (season === 'winter') {
+      rect(ctx, ex - 7, ey - 5, ew + 14, 4, sp.hi);
+      rect(ctx, ex + 2, ey - 7, ew - 4, 3, sp.top);
+    }
+    // Warm glowing pagoda shoji windows with crisp kumiko lattice mullions
+    rect(ctx, 430, ey + 15, 34, 17, pagodaDeep);
+    rect(ctx, 432, ey + 16, 30, 15, '#f59e0b');
+    rect(ctx, 434, ey + 18, 26, 11, '#fef08a');
+    // Vertical & horizontal shoji kumiko mullions
+    rect(ctx, 441, ey + 16, 2, 15, pal.skyMid);
+    rect(ctx, 451, ey + 16, 2, 15, pal.skyMid);
+    rect(ctx, 432, ey + 23, 30, 2, pal.skyMid);
   }
 
-  // 3. Mid-Distance Market Town Gables & Subtle Distant Vertical Neon Signs
+  // 3. Mid-Distance Market Town Gables, Sloped Shingle Roofs & Distant Vertical Neon Signs
   const roofs: ReadonlyArray<readonly [number, number, number, number]> = [
     [0, 204, 198, 174],
     [190, 228, 210, 150],
@@ -3223,14 +3599,44 @@ function drawNightMarketTerrainStatic(
     [740, 232, 236, 146],
     [972, 198, 308, 180],
   ];
+  const roofRimHi = shadeHex(pal.skyMid, 0.24);
+  const roofDeep = shadeHex(pal.skyMid, -0.28);
   for (let i = 0; i < roofs.length; i++) {
     const [bx, by, bw, bh] = roofs[i];
     rect(ctx, bx, by, bw, bh, pal.roofNear);
-    rect(ctx, bx - 6, by - 9, bw + 12, 10, pal.skyMid);
-    rect(ctx, bx + 12, by - 18, bw - 24, 10, pal.skyMid);
+    // Subtle eaves cast shadow strip under roof overhang
+    rect(ctx, bx, by + 1, bw, 7, roofDeep);
+    // Multi-tier sloped tiled roof pitch with kawara shingle ribs
+    rect(ctx, bx - 6, by - 9, bw + 12, 11, pal.skyMid);
+    rect(ctx, bx - 6, by - 9, bw + 12, 2, roofRimHi);
+    rect(ctx, bx + 8, by - 19, bw - 16, 11, pal.skyMid);
+    rect(ctx, bx + 10, by - 19, bw - 20, 2, roofRimHi);
+    // Peaked upper gable ridge cap & end finials
+    rect(ctx, bx + 22, by - 25, bw - 44, 7, pal.skyMid);
+    rect(ctx, bx + 24, by - 26, bw - 48, 2, roofRimHi);
+    rect(ctx, bx + 18, by - 28, 6, 5, roofRimHi);
+    rect(ctx, bx + bw - 24, by - 28, 6, 5, roofRimHi);
+    // Individual kawara shingle ridge ribs along sloped eaves
+    for (let sx = bx; sx < bx + bw - 4; sx += 12) {
+      rect(ctx, sx, by - 8, 2, 10, roofDeep);
+      rect(ctx, sx + 2, by - 7, 1, 8, roofRimHi);
+      if (sx > bx + 12 && sx < bx + bw - 16) {
+        rect(ctx, sx + 4, by - 18, 2, 9, roofDeep);
+      }
+    }
+    // Traditional triangular gable dormer accent on wide town roofs
+    if (bw >= 210) {
+      const gx0 = bx + Math.round(bw * 0.42);
+      rect(ctx, gx0 - 14, by - 14, 28, 14, pal.roofNear);
+      rect(ctx, gx0 - 18, by - 17, 36, 4, roofRimHi);
+      rect(ctx, gx0 - 12, by - 22, 24, 5, pal.skyMid);
+      rect(ctx, gx0 - 5, by - 11, 10, 9, '#f59e0b');
+      rect(ctx, gx0 - 3, by - 9, 6, 5, '#fef08a');
+    }
     if (season === 'winter') {
       rect(ctx, bx - 4, by - 10, bw + 8, 4, sp.hi);
-      rect(ctx, bx + 12, by - 20, bw - 24, 5, sp.top);
+      rect(ctx, bx + 10, by - 21, bw - 20, 4, sp.top);
+      rect(ctx, bx + 22, by - 27, bw - 44, 3, sp.top);
     }
     // Warm upstairs glowing town windows
     for (let wx = bx + 26; wx < bx + bw - 34; wx += 48) {
@@ -3238,6 +3644,7 @@ function drawNightMarketTerrainStatic(
         bevelRect(ctx, wx, by + 26, 20, 24, '#f59e0b', '#181425');
         rect(ctx, wx + 3, by + 29, 14, 18, '#fef08a');
         rect(ctx, wx + 9, by + 29, 2, 18, '#78350f');
+        rect(ctx, wx + 3, by + 37, 14, 2, '#78350f');
       }
     }
     // Distant neon vertical sign accents
@@ -3586,6 +3993,14 @@ export function drawNightMarketScene(
     ctx.textBaseline = 'alphabetic';
     ctx.fillText('狐狸拉面 · 奶茶铺', sx + sw / 2, 281);
 
+    // Crisp dark eaves cast shadow band under crimson roof overhang for 3D stall depth
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    rect(ctx, sx + 12, 302, sw - 24, 13, '#1a0a06');
+    ctx.globalAlpha = 0.22;
+    rect(ctx, sx + 24, 315, sw - 48, 6, '#1a0a06');
+    ctx.restore();
+
     // Gently Fluttering Patterned Japanese Noren Curtains (拉面 / 🦊 / 奶茶)
     const norenPanels = [
       { ox: 34, w: 68, bg: '#dc2626', trim: '#facc15', txt: '拉面', col: '#fef9c3', ph: 0 },
@@ -3630,9 +4045,9 @@ export function drawNightMarketScene(
       rect(ctx, sx + 198 + c * 2, 385 + (c % 2), 1, 9, '#fde68a');
     }
 
-    // 2 Museum-Grade Steaming Tonkotsu Ramen Bowls (extra-cozy winter steam!)
-    drawHiResRamenBowl(ctx, sx + 44, 384, timeMs, 0, season === 'winter');
-    drawHiResRamenBowl(ctx, sx + 94, 384, timeMs, 0.55, season === 'winter');
+    // 2 Museum-Grade Tonkotsu Ramen Bowls (animated S-curve steam rendered by sceneHiResDetails.ts)
+    drawHiResRamenBowl(ctx, sx + 44, 384);
+    drawHiResRamenBowl(ctx, sx + 94, 384);
 
     // 2 Museum-Grade Layered Boba Milk Tea Cups
     drawHiResBobaCup(ctx, sx + 240, 386, '#fbcfe8', '#f472b6', '#be185d');
@@ -3869,14 +4284,45 @@ export function drawNightMarketScene(
       rect(ctx, ax + 20, gy0, aw - 40, 1, '#1e293b');
     }
 
-    // Cyberpunk Stepped Canopy Roof + Blazing Cyan & Magenta Neon Edge Strips
+    // Cyberpunk Stepped Canopy Roof with Corrugated Ribbed Metal Panels + Blazing Cyan & Magenta Neon Edge Strips
     bevelRect(ctx, ax - 8, 268, aw + 16, 24, '#312e81', '#09090b');
     bevelRect(ctx, ax + 12, 248, aw - 24, 24, '#1e1b4b', '#09090b');
+    // Corrugated ribbed sheet-metal panel grooves across both stepped canopy tiers
+    for (let rx = ax - 2; rx < ax + aw + 4; rx += 10) {
+      rect(ctx, rx, 271, 2, 17, '#1e1b4b');
+      rect(ctx, rx + 2, 271, 2, 17, '#4338ca');
+    }
+    for (let rx = ax + 18; rx < ax + aw - 18; rx += 10) {
+      rect(ctx, rx, 251, 2, 17, '#0f172a');
+      rect(ctx, rx + 2, 251, 2, 17, '#312e81');
+    }
+    // Crisp canopy eaves cast shadow across upper arcade interior
+    ctx.save();
+    ctx.globalAlpha = 0.44;
+    rect(ctx, ax + 20, 292, aw - 40, 12, '#020617');
+    ctx.restore();
     // Glowing neon cyan lower strip + magenta upper strip
     rect(ctx, ax - 6, 288, aw + 12, 4, '#22d3ee');
     rect(ctx, ax - 4, 289, aw + 8, 2, '#ecfeff');
     rect(ctx, ax + 14, 268, aw - 28, 4, '#f472b6');
     rect(ctx, ax + 16, 269, aw - 32, 2, '#fdf2f8');
+    // Angled heavy steel support struts + bolt plates bracing canopy overhang to side pillars
+    for (let k = 0; k < 16; k++) {
+      const lx = ax + 8 - Math.floor(k * 0.75);
+      const ly = 310 - k;
+      rect(ctx, lx - 1, ly - 1, 5, 4, '#09090b');
+      rect(ctx, lx, ly, 3, 2, '#64748b');
+      px(ctx, lx, ly, '#cbd5e1');
+      const rx = ax + aw - 11 + Math.floor(k * 0.75);
+      rect(ctx, rx - 1, ly - 1, 5, 4, '#09090b');
+      rect(ctx, rx, ly, 3, 2, '#64748b');
+      px(ctx, rx + 2, ly, '#cbd5e1');
+    }
+    // Steel strut gusset bolt plates on pillar cheeks
+    rect(ctx, ax + 8, 308, 6, 8, '#475569');
+    px(ctx, ax + 10, 310, '#e2e8f0');
+    rect(ctx, ax + aw - 14, 308, 6, 8, '#475569');
+    px(ctx, ax + aw - 12, 310, '#e2e8f0');
 
     // Crisp Illuminated Arcade Pavilion Header (`🕹️ 夜市像素电玩亭`)
     bevelRect(ctx, ax + 44, 236, aw - 88, 36, '#09090b', '#22d3ee');
@@ -4083,6 +4529,21 @@ export function drawNightMarketScene(
     rect(ctx, c2x + 51, c2y + 141, 8, 10, '#f59e0b');
     rect(ctx, c2x + 53, c2y + 143, 4, 4, '#fef9c3');
     rect(ctx, c2x + 65, c2y + 141, 8, 10, '#334155');
+
+    // Wet neon counter & plinth sheen reflecting cyan & magenta light across arcade control decks and pavilion floor lip
+    ctx.save();
+    ctx.globalAlpha = 0.42 * glowMult;
+    rect(ctx, c1x + 8, c1y + 109, cw - 16, 2, '#22d3ee');
+    rect(ctx, c1x + 14, c1y + 111, 36, 1, '#ecfeff');
+    rect(ctx, c2x + 8, c2y + 109, cw - 16, 2, '#f472b6');
+    rect(ctx, c2x + 14, c2y + 111, 36, 1, '#fdf2f8');
+    // Glossy wet neon reflection strip along arcade curb plinth
+    ctx.globalAlpha = 0.34 * glowMult;
+    rect(ctx, ax + 14, 469, Math.round(aw * 0.46), 3, '#22d3ee');
+    rect(ctx, ax + 24, 472, Math.round(aw * 0.34), 2, '#67e8f9');
+    rect(ctx, ax + Math.round(aw * 0.5), 469, Math.round(aw * 0.44), 3, '#f472b6');
+    rect(ctx, ax + Math.round(aw * 0.56), 472, Math.round(aw * 0.32), 2, '#f9a8d4');
+    ctx.restore();
 
     // 2 Cushioned Crimson-Top Chrome Bar Stools in front of cabinets
     for (const stX of [c1x + 44, c2x + 44]) {

@@ -151,6 +151,7 @@ interface SimState {
   playerId: string;
   playerRoomId: string | null;
   playerPath: Array<{ tx: number; ty: number }>;
+  minionPaths: Record<string, Array<{ tx: number; ty: number }>>;
   selectedTile: { tx: number; ty: number } | null;
   hoverTile: { tx: number; ty: number } | null;
   camX: number;
@@ -372,6 +373,7 @@ function createFreshSimulation(
     playerId,
     playerRoomId: null,
     playerPath: [],
+    minionPaths: {},
     selectedTile: null,
     hoverTile: null,
     camX: isHunterMode ? fCenter.x : map.playerSpawn.x,
@@ -684,8 +686,12 @@ export function LyingFlatGame({
     detectTouchOrCompactViewport
   );
   const [editingTouchLayout, setEditingTouchLayout] = useState(false);
+  const editingTouchLayoutRef = useRef(editingTouchLayout);
+  editingTouchLayoutRef.current = editingTouchLayout;
   const touchUserOverrodeRef = useRef(false);
   const [topMenuOpen, setTopMenuOpen] = useState(false);
+  const topMenuOpenRef = useRef(topMenuOpen);
+  topMenuOpenRef.current = topMenuOpen;
   const topMenuRef = useRef<HTMLDivElement | null>(null);
   const touchDirKeysRef = useRef<Set<string>>(new Set());
 
@@ -773,14 +779,9 @@ export function LyingFlatGame({
         setTopMenuOpen(false);
       }
     };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setTopMenuOpen(false);
-    };
     window.addEventListener('pointerdown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
     return () => {
       window.removeEventListener('pointerdown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
     };
   }, [topMenuOpen]);
 
@@ -1781,6 +1782,7 @@ export function LyingFlatGame({
       victim.isMinion = true;
       victim.roomId = null;
       victim.targetRoomId = null;
+      delete sim.minionPaths[victim.id];
       const inT = getDoorInsideTile(targetRoom);
       const inPos = tileToWorldCenter(inT.tx, inT.ty);
       victim.x = inPos.x;
@@ -2590,7 +2592,13 @@ export function LyingFlatGame({
       lastTime = now;
       const sim = simRef.current;
 
-      if (sim.phase === 'playing') {
+      const isPausedByModal =
+        shopOpenRef.current ||
+        codexOpenRef.current ||
+        topMenuOpenRef.current ||
+        editingTouchLayoutRef.current;
+
+      if (sim.phase === 'playing' && !isPausedByModal) {
         if (sim.emergencyRepairCdMs > 0) sim.emergencyRepairCdMs = Math.max(0, sim.emergencyRepairCdMs - dtMs);
         if (sim.hunterRageCdMs > 0) sim.hunterRageCdMs = Math.max(0, sim.hunterRageCdMs - dtMs);
         if (sim.hunterRecallCdMs > 0) sim.hunterRecallCdMs = Math.max(0, sim.hunterRecallCdMs - dtMs);
@@ -2924,14 +2932,55 @@ export function LyingFlatGame({
               occ.targetRoomId = targetRoom.id;
               const outTile = getDoorOutsideTile(targetRoom);
               const outPos = tileToWorldCenter(outTile.tx, outTile.ty);
-              const dx = outPos.x - occ.x;
-              const dy = outPos.y - occ.y;
-              const d = Math.hypot(dx, dy);
-              if (d > 14) {
-                occ.x += (dx / d) * 78 * dtSec;
-                occ.y += (dy / d) * 78 * dtSec;
-                occ.facing = dx < 0 ? -1 : 1;
+              const distToDoor = Math.hypot(outPos.x - occ.x, outPos.y - occ.y);
+              if (distToDoor > 16) {
+                let path = sim.minionPaths[occ.id];
+                const lastWp = path && path.length > 0 ? path[path.length - 1] : null;
+                if (
+                  !path ||
+                  path.length === 0 ||
+                  !lastWp ||
+                  lastWp.tx !== outTile.tx ||
+                  lastWp.ty !== outTile.ty
+                ) {
+                  const curT = worldToTile(occ.x, occ.y);
+                  const insideRm = sim.rooms.find((r) => {
+                    if (r.bedTx === curT.tx && r.bedTy === curT.ty) return true;
+                    const inT = getDoorInsideTile(r);
+                    if (inT.tx === curT.tx && inT.ty === curT.ty) return true;
+                    return r.tiles.some((t) => t.tx === curT.tx && t.ty === curT.ty);
+                  });
+                  path = findTilePath(
+                    sim.grid,
+                    curT.tx,
+                    curT.ty,
+                    outTile.tx,
+                    outTile.ty,
+                    insideRm ? { tx: insideRm.doorTx, ty: insideRm.doorTy } : undefined
+                  );
+                  sim.minionPaths[occ.id] = path;
+                }
+                if (path.length > 0) {
+                  const nxt = tileToWorldCenter(path[0].tx, path[0].ty);
+                  const dx = nxt.x - occ.x;
+                  const dy = nxt.y - occ.y;
+                  const d = Math.hypot(dx, dy);
+                  if (d < 8) {
+                    path.shift();
+                  } else {
+                    occ.x += (dx / d) * 78 * dtSec;
+                    occ.y += (dy / d) * 78 * dtSec;
+                    occ.facing = dx < 0 ? -1 : 1;
+                  }
+                } else if (distToDoor <= TILE_SIZE * 1.6) {
+                  const dx = outPos.x - occ.x;
+                  const dy = outPos.y - occ.y;
+                  occ.x += (dx / distToDoor) * 78 * dtSec;
+                  occ.y += (dy / distToDoor) * 78 * dtSec;
+                  occ.facing = dx < 0 ? -1 : 1;
+                }
               } else {
+                sim.minionPaths[occ.id] = [];
                 occ.aiThinkMs -= dtMs;
                 if (occ.aiThinkMs <= 0) {
                   occ.aiThinkMs = 1150;
@@ -3584,27 +3633,29 @@ export function LyingFlatGame({
       }
 
       // ---- 8. Update Particles & Floating Popups ----
-      for (const pt of sim.particles) {
-        pt.lifeMs -= dtMs;
-        pt.x += pt.vx * dtSec;
-        pt.y += pt.vy * dtSec;
-        pt.vy += (pt.gravity ?? 0) * dtSec;
-        pt.alpha = Math.max(0, pt.lifeMs / pt.maxLifeMs);
-      }
-      sim.particles = sim.particles.filter((p) => p.lifeMs > 0);
+      if (!isPausedByModal) {
+        for (const pt of sim.particles) {
+          pt.lifeMs -= dtMs;
+          pt.x += pt.vx * dtSec;
+          pt.y += pt.vy * dtSec;
+          pt.vy += (pt.gravity ?? 0) * dtSec;
+          pt.alpha = Math.max(0, pt.lifeMs / pt.maxLifeMs);
+        }
+        sim.particles = sim.particles.filter((p) => p.lifeMs > 0);
 
-      for (const pop of sim.popups) {
-        pop.lifeMs -= dtMs;
-        pop.y += pop.vy * dtSec;
-      }
-      sim.popups = sim.popups.filter((p) => p.lifeMs > 0);
+        for (const pop of sim.popups) {
+          pop.lifeMs -= dtMs;
+          pop.y += pop.vy * dtSec;
+        }
+        sim.popups = sim.popups.filter((p) => p.lifeMs > 0);
 
-      for (const pd of sim.honeyPuddles) {
-        pd.lifeMs -= dtMs;
-      }
-      sim.honeyPuddles = sim.honeyPuddles.filter((p) => p.lifeMs > 0);
+        for (const pd of sim.honeyPuddles) {
+          pd.lifeMs -= dtMs;
+        }
+        sim.honeyPuddles = sim.honeyPuddles.filter((p) => p.lifeMs > 0);
 
-      pixelFxRef.current.update(dtSec);
+        pixelFxRef.current.update(dtSec);
+      }
 
       // ---- 9. Render Canvas ----
       const canvas = canvasRef.current;
@@ -3698,6 +3749,16 @@ export function LyingFlatGame({
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (editingTouchLayoutRef.current) {
+          e.preventDefault();
+          setEditingTouchLayout(false);
+          return;
+        }
+        if (topMenuOpenRef.current) {
+          e.preventDefault();
+          setTopMenuOpen(false);
+          return;
+        }
         if (codexOpenRef.current) {
           setCodexOpen(false);
           return;
@@ -3717,7 +3778,12 @@ export function LyingFlatGame({
           return;
         }
       }
-      if (shopOpenRef.current || codexOpenRef.current) {
+      if (
+        shopOpenRef.current ||
+        codexOpenRef.current ||
+        topMenuOpenRef.current ||
+        editingTouchLayoutRef.current
+      ) {
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -3735,7 +3801,13 @@ export function LyingFlatGame({
       sim.keys.add(e.code);
 
       // Camera recenter (C) & zoom (+ / - / 0) hotkeys work in ALL playing modes!
-      if (sim.phase === 'playing') {
+      const isPausedByModal =
+        shopOpenRef.current ||
+        codexOpenRef.current ||
+        topMenuOpenRef.current ||
+        editingTouchLayoutRef.current;
+
+      if (sim.phase === 'playing' && !isPausedByModal) {
         if (e.code === 'KeyC' && !e.repeat) {
           e.preventDefault();
           handleCenterOnSelf();
@@ -4375,9 +4447,9 @@ export function LyingFlatGame({
               isHunterMode ? 'border-rose-500 text-rose-200' : 'text-[var(--px-head-fg)]'
             }`}
           >
-            <span className="sm:hidden">{isHunterMode ? '👹 猎梦者' : '🌙 猛鬼宿舍'}</span>
+            <span className="sm:hidden">{isHunterMode ? '👹 猎梦者' : '🌙 灵夜宿舍'}</span>
             <span className="hidden sm:inline">
-              {isHunterMode ? '👹 猎梦者模式' : '🌙 躺平发育 · 猛鬼宿舍'}
+              {isHunterMode ? '👹 猎梦者模式' : '🌙 灵夜宿舍防线'}
             </span>
           </span>
           <span className="px-plate hidden shrink-0 text-[10px] text-violet-200 md:inline-flex">
@@ -5548,14 +5620,14 @@ export function LyingFlatGame({
                 <div className="flex items-center gap-2">
                   <span className="text-lg">🌙</span>
                   <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
-                    躺平发育 · 猛鬼宿舍
+                    灵夜宿舍防线 · 午夜寝室守卫战
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={handleExitToCabin}
                   title="关闭并返回上一场景 (ESC)"
-                  aria-label="关闭猛鬼宿舍"
+                  aria-label="关闭灵夜宿舍防线"
                   className="px-close"
                 >
                   <X className="h-4 w-4" />
@@ -5564,7 +5636,7 @@ export function LyingFlatGame({
 
               <div className="overflow-y-auto p-4 text-center sm:p-5 [@media(max-height:540px)]:p-3">
                 <p className="text-xs font-bold text-[var(--px-muted)] [@media(max-height:540px)]:hidden">
-                  熄灯前关门躺平发育炮台，或化身猎梦者破门狩猎！
+                  熄灯前关门发育防线，抵御午夜猎手入侵，或化身猎梦者破门狩猎！
                 </p>
 
                 <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black sm:gap-2 sm:text-xs [@media(max-height:540px)]:mt-1">

@@ -277,7 +277,7 @@ export const ZOO_CHAPTERS: ZooChapterDef[] = [
     badge: '第 4/5 幕 · 紫外线验真破锁',
     title: '撕破黑墨谎言与白狮觉醒',
     targetZone: 'lion_statue_square',
-    nextStepCue: '前往「四区 · 白狮石雕广场」，用紫外光验真涂黑守则并拨开 0404 青铜密码锁！',
+    nextStepCue: '前往「四区 · 白狮石雕广场」，用紫外光验真涂黑守则并拨开紫外线暗纹密码锁！',
   },
   {
     act: 5,
@@ -1061,9 +1061,9 @@ export const ZOO_ZONES: Record<ZooZoneId, ZooZoneDef> = {
     zoneTag: '四区',
     name: '白狮石雕广场',
     fullTitle: '四区 · 白狮石雕广场',
-    subtitle: '00:30 · 肃杀石雕群、涂黑守则原件与 0404 青铜档案锁',
+    subtitle: '00:30 · 肃杀石雕群、涂黑守则原件与青铜密码锁',
     ambientHint:
-      '前安保队长白鬃死守在五区档案室铁门前。查验《底座涂黑守则与青铜锁》，用紫外光揭穿黑墨伪造并拨开 0404 密码！',
+      '前安保队长白鬃死守在五区档案室铁门前。查验《底座涂黑守则与青铜锁》，用紫外光揭穿黑墨伪造并破译紫外线暗纹密码！',
     isDark: true,
     defaultSpawnX: 102,
     cast: [
@@ -1090,7 +1090,7 @@ export const ZOO_ZONES: Record<ZooZoneId, ZooZoneDef> = {
         h: 74,
         emoji: '🔦',
         label: '紫光验真 · 档案铜锁',
-        shortHint: '用紫外光扫过白狮底座涂黑守则揭示真言，并拨动青铜滚轮至 0404',
+        shortHint: '用紫外光扫过白狮底座涂黑守则揭示真言，并按紫外线暗纹密码拨动青铜滚轮',
         clueId: 'lion_pedestal_note',
         minigameId: 'zoo_uv_keypad',
         beats: [
@@ -1120,7 +1120,7 @@ export const ZOO_ZONES: Record<ZooZoneId, ZooZoneDef> = {
           {
             speakerId: 'player',
             speakerName: '我',
-            text: '你盲从的假守则正在喂大一头真正的维度巨鲸！睁大眼睛看清楚——紫光会灼穿黑墨下的原版真言，然后我要亲手拨开 0404 青铜锁！',
+            text: '你盲从的假守则正在喂大一头真正的维度巨鲸！睁大眼睛看清楚——紫光会灼穿黑墨下的原版真言，然后我要亲手拨开这把青铜密码锁！',
             actions: [{ actorId: 'player', hop: true }],
             sfxCue: 'sparkle',
           },

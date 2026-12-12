@@ -74,8 +74,10 @@ const ARCADE_HALL_COLLISION: ZoneCollisionMap = {
 };
 
 function getDepthLayerForY(y: number): ArcadeDepthLayer {
-  if (y < 480) return 'upper';
-  if (y < 650) return 'mid';
+  // Midpoint cutoffs inside Tier B (blocked y=386..484) and Tier C (blocked y=584..680)
+  // so actors standing/walking in front aisles or side corridors never pop behind desks.
+  if (y < 448) return 'upper';
+  if (y < 632) return 'mid';
   return 'lower';
 }
 
@@ -124,7 +126,7 @@ export function PixelArcadeHall({
     moving: false,
   });
   const targetRef = useRef<{ x: number; y: number } | null>(null);
-  const pendingStationRef = useRef<{ station: ArcadeStationDef; deadlineMs: number } | null>(null);
+  const pendingStationRef = useRef<ArcadeStationDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
 
   const petRef = useRef({
@@ -146,6 +148,9 @@ export function PixelArcadeHall({
     hoveredId,
     nearbyId,
     musicOn,
+    pickerStation,
+    moreMenuOpen,
+    emotePickerOpen,
   });
   stateRef.current = {
     skyMode,
@@ -154,6 +159,9 @@ export function PixelArcadeHall({
     hoveredId,
     nearbyId,
     musicOn,
+    pickerStation,
+    moreMenuOpen,
+    emotePickerOpen,
   };
 
   // Keep BGM status & honey coins synced
@@ -236,7 +244,7 @@ export function PixelArcadeHall({
     if (
       immediate ||
       dist <= 220 ||
-      pendingStationRef.current?.station.id === station.id
+      pendingStationRef.current?.id === station.id
     ) {
       pendingStationRef.current = null;
       targetRef.current = { x: station.walkX, y: station.walkY };
@@ -247,10 +255,7 @@ export function PixelArcadeHall({
     soundEngine.playClick();
     setPickerStation(null);
     targetRef.current = { x: station.walkX, y: station.walkY };
-    pendingStationRef.current = {
-      station,
-      deadlineMs: performance.now() + 420,
-    };
+    pendingStationRef.current = station;
   };
 
   const triggerPlayerEmote = (id: PlayerEmoteId) => {
@@ -272,19 +277,25 @@ export function PixelArcadeHall({
     setEmotePickerOpen(false);
   };
 
-  // Keyboard movement + [E] interact + Escape dismissal
+  const handleStationClickRef = useRef(handleStationClick);
+  handleStationClickRef.current = handleStationClick;
+  const triggerPlayerEmoteRef = useRef(triggerPlayerEmote);
+  triggerPlayerEmoteRef.current = triggerPlayerEmote;
+
+  // Keyboard movement + [E] interact + Escape dismissal (mounted once via refs — zero listener thrashing!)
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
+      const ui = stateRef.current;
       if (e.key === 'Escape') {
-        if (pickerStation) {
+        if (ui.pickerStation) {
           setPickerStation(null);
           return;
         }
-        if (moreMenuOpen) {
+        if (ui.moreMenuOpen) {
           setMoreMenuOpen(false);
           return;
         }
-        if (emotePickerOpen) {
+        if (ui.emotePickerOpen) {
           setEmotePickerOpen(false);
         }
         return;
@@ -302,20 +313,20 @@ export function PixelArcadeHall({
         return;
       }
 
-      if (moreMenuOpen) return;
+      if (ui.moreMenuOpen) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         targetRef.current = null;
         pendingStationRef.current = null;
-        if (pickerStation) setPickerStation(null);
+        if (ui.pickerStation) setPickerStation(null);
         keysRef.current.add(k);
-      } else if ((k === 'e' || k === ' ' || k === 'enter') && nearbyId && !pickerStation) {
+      } else if ((k === 'e' || k === ' ' || k === 'enter') && ui.nearbyId && !ui.pickerStation) {
         e.preventDefault();
-        const st = ARCADE_STATIONS.find((item) => item.id === nearbyId);
-        if (st) handleStationClick(st, true);
-      } else if (!e.repeat && !pickerStation) {
+        const st = ARCADE_STATIONS.find((item) => item.id === ui.nearbyId);
+        if (st) handleStationClickRef.current(st, true);
+      } else if (!e.repeat && !ui.pickerStation) {
         const matched = PLAYER_EMOTES.find((em) => em.key === e.key);
-        if (matched) triggerPlayerEmote(matched.id);
+        if (matched) triggerPlayerEmoteRef.current(matched.id);
       }
     };
     const onUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
@@ -325,34 +336,42 @@ export function PixelArcadeHall({
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
-  });
+  }, []);
 
-  // Main 60fps Arcade Hall Render + RPG Movement + Companion Pet AI Loop
+  // Main 60fps-normalized Arcade Hall Render + RPG Movement + Companion Pet AI Loop
   useEffect(() => {
     let raf = 0;
     let lastNearbyCheck = 0;
+    let lastTimeMs = performance.now();
 
     const loop = (timeMs: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) / 1000));
+      lastTimeMs = timeMs;
+      const frameScale = dt * 60;
+
       const s = stateRef.current;
       const keys = keysRef.current;
       const av = avatarRef.current;
       const pt = petRef.current;
 
-      // 1. Update Player Avatar with smooth sliding collision (native 1280x720)
-      let dx = 0;
-      let dy = 0;
-      const speed = 5.4;
-      if (keys.has('a') || keys.has('arrowleft')) dx -= speed;
-      if (keys.has('d') || keys.has('arrowright')) dx += speed;
-      if (keys.has('w') || keys.has('arrowup')) dy -= speed;
-      if (keys.has('s') || keys.has('arrowdown')) dy += speed;
+      // 1. Update Player Avatar with dt-normalized smooth sliding collision (native 1280x720)
+      let vx = 0;
+      let vy = 0;
+      if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
+      if (keys.has('d') || keys.has('arrowright')) vx += 1;
+      if (keys.has('w') || keys.has('arrowup')) vy -= 1;
+      if (keys.has('s') || keys.has('arrowdown')) vy += 1;
 
-      if (dx !== 0 || dy !== 0) {
+      if (vx !== 0 || vy !== 0) {
+        const len = Math.hypot(vx, vy) || 1;
+        const speed = 5.4 * frameScale;
+        const dx = (vx / len) * speed;
+        const dy = (vy / len) * speed;
         const res = moveWithCollision(av.x, av.y, dx, dy, ARCADE_HALL_COLLISION);
         av.x = res.x;
         av.y = res.y;
-        if (dx < 0) av.facing = 'left';
-        if (dx > 0) av.facing = 'right';
+        if (vx < 0) av.facing = 'left';
+        if (vx > 0) av.facing = 'right';
         av.moving = res.moved;
       } else if (targetRef.current) {
         const tx = targetRef.current.x - av.x;
@@ -362,7 +381,7 @@ export function PixelArcadeHall({
           targetRef.current = null;
           av.moving = false;
         } else {
-          const step = 6.4;
+          const step = Math.min(dist, 6.4 * frameScale);
           const res = moveWithCollision(
             av.x,
             av.y,
@@ -380,17 +399,23 @@ export function PixelArcadeHall({
         av.moving = false;
       }
 
-      // Trigger pending station walk-to-launch once close or after crisp 420ms walk beat
+      // Launch pending station only once the player arrives within reach (cancel if blocked far away)
       if (pendingStationRef.current) {
-        const { station, deadlineMs } = pendingStationRef.current;
+        const station = pendingStationRef.current;
         const dist = Math.hypot(av.x - station.walkX, av.y - station.walkY);
-        if (dist <= 36 || timeMs >= deadlineMs || !targetRef.current) {
+        if (dist <= 56) {
           pendingStationRef.current = null;
+          targetRef.current = null;
           executeStationRef.current(station);
+        } else if (!targetRef.current) {
+          pendingStationRef.current = null;
+          if (dist <= 112) {
+            executeStationRef.current(station);
+          }
         }
       }
 
-      // 2. Companion Pet AI (follows player & explores aisles with collision)
+      // 2. Companion Pet AI (dt-normalized follow & aisle wander with collision)
       const now = Date.now();
       const petCheering = timeMs < petHeartUntilRef.current;
       const distToPlayer = Math.hypot(av.x - pt.x, av.y - pt.y);
@@ -407,11 +432,12 @@ export function PixelArcadeHall({
         const pdy = goalY - pt.y;
         const dist = Math.hypot(pdx, pdy);
         if (dist > 14) {
+          const followStep = Math.min(dist, 3.8 * frameScale);
           const pres = moveWithCollision(
             pt.x,
             pt.y,
-            (pdx / dist) * 3.8,
-            (pdy / dist) * 3.8,
+            (pdx / dist) * followStep,
+            (pdy / dist) * followStep,
             ARCADE_HALL_COLLISION
           );
           pt.x = pres.x;
@@ -443,11 +469,12 @@ export function PixelArcadeHall({
             petPauseUntilRef.current = now + 1400 + Math.random() * 1800;
             pt.state = 'idle';
           } else {
+            const wanderStep = Math.min(dist, 2.2 * frameScale);
             const pres = moveWithCollision(
               pt.x,
               pt.y,
-              (pdx / dist) * 2.2,
-              (pdy / dist) * 2.2,
+              (pdx / dist) * wanderStep,
+              (pdy / dist) * wanderStep,
               ARCADE_HALL_COLLISION
             );
             pt.x = pres.x;

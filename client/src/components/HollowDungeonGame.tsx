@@ -1484,6 +1484,34 @@ export function HollowDungeonGame({
   const [relicDraftChoices, setRelicDraftChoices] = useState<DungeonRelicDef[] | null>(null);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<ActiveBgmStatus>(() => dungeonBgmEngine.getStatus());
+  const preMuteSfxVolumeRef = useRef<number>(
+    soundEngine.getSfxVolume() > 0.001 ? soundEngine.getSfxVolume() : 0.8
+  );
+  const entrySfxVolumeRef = useRef<number | null>(null);
+  const userToggledAudioMuteRef = useRef(false);
+
+  const applyDungeonAudioMute = useCallback((nextMuted: boolean, fromUser = true) => {
+    if (fromUser) {
+      userToggledAudioMuteRef.current = true;
+    }
+    if (nextMuted) {
+      const curVol = soundEngine.getSfxVolume();
+      if (curVol > 0.001) {
+        preMuteSfxVolumeRef.current = curVol;
+      }
+      dungeonBgmEngine.setMuted(true);
+      weaponSfx.setMuted(true);
+      soundEngine.setSfxVolume(0);
+    } else {
+      dungeonBgmEngine.unlock();
+      weaponSfx.unlock();
+      dungeonBgmEngine.setMuted(false);
+      weaponSfx.setMuted(false);
+      const restoreVol =
+        preMuteSfxVolumeRef.current > 0.001 ? preMuteSfxVolumeRef.current : 0.8;
+      soundEngine.setSfxVolume(restoreVol);
+    }
+  }, []);
   const [savedRunSummary, setSavedRunSummary] = useState<SavedRoguelikeRunSummary | null>(
     () => readPersistedRoguelikeRun()?.summary ?? null
   );
@@ -1544,8 +1572,22 @@ export function HollowDungeonGame({
   useEffect(() => {
     // Pause cozy cabin BGM while inside the roguelike dungeon
     isExitingRef.current = false;
+    userToggledAudioMuteRef.current = false;
+    entrySfxVolumeRef.current = null;
     soundEngine.stopBgm();
     weaponSfx.preload();
+    const initialBgmMuted = dungeonBgmEngine.getStatus().muted;
+    if (initialBgmMuted) {
+      const curVol = soundEngine.getSfxVolume();
+      if (curVol > 0.001) {
+        entrySfxVolumeRef.current = curVol;
+        preMuteSfxVolumeRef.current = curVol;
+      }
+      weaponSfx.setMuted(true);
+      soundEngine.setSfxVolume(0);
+    } else {
+      weaponSfx.setMuted(false);
+    }
     const unsub = dungeonBgmEngine.subscribe(setBgmStatus);
     const unlockOnce = () => {
       if (!isExitingRef.current) {
@@ -1575,6 +1617,10 @@ export function HollowDungeonGame({
       window.removeEventListener('keydown', unlockOnce);
       window.removeEventListener('beforeunload', handleBeforeUnload);
       dungeonBgmEngine.stop(0.18);
+      weaponSfx.setMuted(false);
+      if (!userToggledAudioMuteRef.current && entrySfxVolumeRef.current !== null) {
+        soundEngine.setSfxVolume(entrySfxVolumeRef.current);
+      }
     };
   }, []);
   const [mapExpanded, setMapExpanded] = useState(false);
@@ -1604,6 +1650,8 @@ export function HollowDungeonGame({
     desc: string;
   } | null>(null);
   const [popup, setPopup] = useState<{ emoji: string; title: string; desc: string } | null>(null);
+  const popupRef = useRef(popup);
+  popupRef.current = popup;
 
   const floorMapRef = useRef(floorMap);
   floorMapRef.current = floorMap;
@@ -1709,6 +1757,8 @@ export function HollowDungeonGame({
   touchControlsEnabledRef.current = touchControlsEnabled;
   const touchUserOverrodeRef = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpenRef = useRef(menuOpen);
+  menuOpenRef.current = menuOpen;
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const [isNarrowPortrait, setIsNarrowPortrait] = useState<boolean>(
     () =>
@@ -4591,6 +4641,11 @@ export function HollowDungeonGame({
         showClassSelectRef.current ||
         showInstructorRef.current ||
         showAdminRef.current ||
+        relicDraftRef.current !== null ||
+        bossRushClearedRef.current ||
+        victoryCertRef.current !== null ||
+        menuOpenRef.current ||
+        popupRef.current !== null ||
         endlessIntermissionRef.current !== null ||
         endlessGameOverRef.current !== null
       )
@@ -6040,6 +6095,8 @@ export function HollowDungeonGame({
         trainingPickerOpenRef.current ||
         relicDraftRef.current !== null ||
         bossRushClearedRef.current ||
+        menuOpenRef.current ||
+        popupRef.current !== null ||
         endlessIntermissionRef.current !== null ||
         endlessGameOverRef.current !== null
       ) {
@@ -12599,7 +12656,15 @@ export function HollowDungeonGame({
           mapExpandedRef.current ||
           showInstructorRef.current ||
           showAdminRef.current ||
+          showCodexRef.current ||
           trainingPickerOpenRef.current ||
+          relicDraftRef.current !== null ||
+          bossRushClearedRef.current ||
+          victoryCertRef.current !== null ||
+          endlessIntermissionRef.current !== null ||
+          endlessGameOverRef.current !== null ||
+          menuOpenRef.current ||
+          popupRef.current !== null ||
           Math.abs(e.deltaY) < 4
         ) {
           return;
@@ -13243,8 +13308,8 @@ export function HollowDungeonGame({
                   <button
                     type="button"
                     onClick={() => {
-                      dungeonBgmEngine.unlock();
-                      dungeonBgmEngine.toggleMute();
+                      const nextMuted = !dungeonBgmEngine.getStatus().muted;
+                      applyDungeonAudioMute(nextMuted, true);
                     }}
                     className="px-btn justify-between"
                   >
@@ -13254,7 +13319,7 @@ export function HollowDungeonGame({
                       ) : (
                         <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
                       )}
-                      配乐
+                      配乐/音效
                     </span>
                     <span className="text-[9px] opacity-80">
                       {bgmStatus.muted ? '静音' : bgmStatus.moodLabel}
@@ -13595,8 +13660,8 @@ export function HollowDungeonGame({
               type="button"
               title={`当前 BGM：${bgmStatus.title}（${bgmStatus.usingCustomAudio ? '自定义 Suno/ACE-Step 音频' : bgmStatus.instrumentLabel} · ${bgmStatus.moodLabel} · 完整版 ${bgmStatus.durationText} · ${bgmStatus.sectionLabel} · ${bgmStatus.bpm} BPM）· 左键切换静音，右键循环音量（${Math.round(bgmStatus.volume * 100)}%）`}
               onClick={() => {
-                dungeonBgmEngine.unlock();
-                dungeonBgmEngine.toggleMute();
+                const nextMuted = !dungeonBgmEngine.getStatus().muted;
+                applyDungeonAudioMute(nextMuted, true);
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -13604,7 +13669,7 @@ export function HollowDungeonGame({
                 const nextVol =
                   bgmStatus.volume < 0.25 ? 0.34 : bgmStatus.volume < 0.5 ? 0.6 : 0.18;
                 dungeonBgmEngine.setVolume(nextVol);
-                if (bgmStatus.muted) dungeonBgmEngine.setMuted(false);
+                if (bgmStatus.muted) applyDungeonAudioMute(false, true);
               }}
               className={`px-btn !min-h-[24px] !py-0.5 text-[10px] ${
                 bgmStatus.muted

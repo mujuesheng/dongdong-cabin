@@ -286,7 +286,7 @@ export const MANOR_ACTS: Record<1 | 2 | 3 | 4 | 5, ManorActMeta> = {
     badge: '第 2/5 幕 · 怀表与冷风暗道',
     shortTitle: '怀表与冷风暗道',
     targetRoom: 'study',
-    cue: '📜 速往「二楼 · 典藏密室书房」检验内碎怀表、黑莓毒酒与壁炉冷风暗道！',
+    cue: '📜 速往「二楼 · 典藏密室书房」勘查碎裂怀表、酒渍痕迹与壁炉冷风！',
   },
   3: {
     act: 3,
@@ -300,14 +300,14 @@ export const MANOR_ACTS: Record<1 | 2 | 3 | 4 | 5, ManorActMeta> = {
     badge: '第 4/5 幕 · 拨针拼证指认真凶',
     shortTitle: '拨针拼证指认真凶',
     targetRoom: 'corridor',
-    cue: '🕰️ 速返「二楼 · 钟塔回廊」拔出 23:17 落地钟金簪并拼合真相时间线，撕穿密室手法！',
+    cue: '🕰️ 速返「二楼 · 钟塔回廊」彻查停摆在 23:17 的落地钟并拼合真相时间线，揭开密室之谜！',
   },
   5: {
     act: 5,
-    badge: '第 5/5 幕 · 1896酒窖反杀终局',
-    shortTitle: '1896酒窖反杀终局',
+    badge: '第 5/5 幕 · 地下酒窖终局对决',
+    shortTitle: '地下酒窖终局对决',
     targetRoom: 'cellar',
-    cue: '🛢️ 酒窖石闸已轰然开启！直冲「地下 · 橡木酒窖密道」推开 1896 空心橡木桶！',
+    cue: '🗝️ 地下暗门已悄然开启！前往「地下 · 橡木酒窖密道」查明古堡最终真相！',
   },
 };
 
@@ -1002,7 +1002,7 @@ export const MANOR_ROOMS: Record<ManorRoomId, ManorRoomDef> = {
     floorTag: '一楼',
     name: '烛光宴会厅',
     fullTitle: '一楼 · 烛光宴会厅',
-    subtitle: '23:20 · 黑莓毒酒渍与黄铜剪屑',
+    subtitle: '23:20 · 倾倒的黑莓酒与摇曳烛影',
     ambientHint:
       '长桌烛影摇晃，棕熊古董商琥珀正擦拭银器。桌面倾倒的黑莓酒杯与未动银茶杯透着古怪。',
     isDark: false,
@@ -1198,7 +1198,7 @@ export const MANOR_ROOMS: Record<ManorRoomId, ManorRoomDef> = {
         h: 84,
         emoji: '🕰️',
         label: '23:17 落地钟机关',
-        shortHint: '拔出卡死齿轮的鎏金发簪、拨针至 00:00 并拼证指认真凶',
+        shortHint: '查验停摆在 23:17 的落地钟内部机关，拨正时间并拼合真相',
         clueId: 'clue_frozen_clock',
         minigameId: 'manor_clock_deduction',
         beats: CLOCK_LEADIN_BEATS,
@@ -1255,7 +1255,7 @@ export const MANOR_ROOMS: Record<ManorRoomId, ManorRoomDef> = {
     floorTag: '二楼',
     name: '典藏密室书房',
     fullTitle: '二楼 · 典藏密室书房',
-    subtitle: '23:21 · 内碎怀表、毒酒与冷风暗道',
+    subtitle: '23:21 · 反锁书房、碎裂怀表与凛冽寒风',
     ambientHint:
       '书房门闩刚被撞断，黑猫继承人墨菲焦急踱步。查验碎裂怀表与壁炉冷风，向右可登三楼电报阁楼。',
     isDark: false,
@@ -1523,9 +1523,9 @@ export const MANOR_ROOMS: Record<ManorRoomId, ManorRoomDef> = {
     floorTag: '地下',
     name: '橡木酒窖密道',
     fullTitle: '地下 · 橡木酒窖密道',
-    subtitle: '00:15 · 1896 空心橡木桶终局对决',
+    subtitle: '00:15 · 尘封百年橡木酒窖的终极对决',
     ambientHint:
-      '暖灯映照着百年橡木酒桶。琥珀与白羽正逼近中央的「1896」空心橡木桶——快推开暗门展开终局对决！',
+      '幽暗暖灯映照着一排百年橡木酒桶，古堡最深处的秘密正静候揭晓——仔细查验酒窖中央的异响吧！',
     isDark: true,
     lockedUntilUpperClues: true,
     defaultSpawnX: 118,

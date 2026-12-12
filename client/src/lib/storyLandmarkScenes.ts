@@ -15,7 +15,12 @@ import type { CharacterConfig, PetConfig } from './character';
 import type { ZoneCollisionMap } from './collision';
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { TownSeason } from './townSeason';
-import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
+import { drawWorldCharacter, drawWorldPet, hash2d, shadeHex } from './pixelRenderer';
+import {
+  drawCachedFoliageCanopy,
+  type FoliagePalette,
+  type FoliageStyle,
+} from './pixelFoliageEngine';
 import {
   drawInteractiveWorldCharacter,
   type WorldPlayerActionState,
@@ -184,11 +189,11 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       shortLabel: '光荣榜',
       subLabel: '查看通关状态与状元匾',
       x: 244,
-      y: 186,
+      y: 199,
       w: 94,
-      h: 62,
+      h: 49,
       tagX: 291,
-      tagY: 174,
+      tagY: 186,
       walkX: 292,
       walkY: 258,
       accent: '#fde047',
@@ -363,14 +368,14 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       label: '屋顶太阳能菜园',
       shortLabel: '太阳能菜园',
       subLabel: '检查光伏板与水培菜圃',
-      x: 224,
-      y: 122,
-      w: 118,
-      h: 120,
+      x: 184,
+      y: 56,
+      w: 190,
+      h: 62,
       tagX: 282,
-      tagY: 112,
-      walkX: 282,
-      walkY: 264,
+      tagY: 102,
+      walkX: 244,
+      walkY: 262,
       accent: '#4ade80',
     },
     {
@@ -517,10 +522,13 @@ function drawLayeredHalo(
 }
 
 interface SeasonPalette {
+  style: FoliageStyle;
+  foliageDeep: string;
   foliageDark: string;
   foliageMid: string;
   foliageLight: string;
   foliageHighlight: string;
+  foliageOutline: string;
   grassBase: string;
   grassLight: string;
   grassDark: string;
@@ -533,10 +541,13 @@ function getSeasonPalette(season: TownSeason, skyMode: SkyMode): SeasonPalette {
   const sunset = skyMode === 'sunset';
   if (season === 'spring') {
     return {
+      style: 'sakura',
+      foliageDeep: night ? '#461832' : sunset ? '#7d2a49' : '#9d325b',
       foliageDark: night ? '#6b274b' : sunset ? '#b5456c' : '#db5b89',
       foliageMid: night ? '#9d3e6e' : sunset ? '#e8799d' : '#f472b6',
       foliageLight: night ? '#c26996' : '#fbcfe8',
       foliageHighlight: night ? '#e8a8c8' : '#fff1f5',
+      foliageOutline: '#2a0f1f',
       grassBase: night ? '#1c4232' : sunset ? '#4e773e' : '#539447',
       grassLight: night ? '#275742' : sunset ? '#759c4d' : '#74b857',
       grassDark: night ? '#132e23' : '#3a6e34',
@@ -546,10 +557,13 @@ function getSeasonPalette(season: TownSeason, skyMode: SkyMode): SeasonPalette {
   }
   if (season === 'summer') {
     return {
+      style: 'oak',
+      foliageDeep: night ? '#082018' : sunset ? '#113a24' : '#103c23',
       foliageDark: night ? '#103528' : sunset ? '#1e5838' : '#1b5e38',
       foliageMid: night ? '#1a523c' : sunset ? '#2e7d47' : '#2f8a4c',
       foliageLight: night ? '#2a7554' : sunset ? '#6ba353' : '#52b862',
       foliageHighlight: night ? '#489970' : '#a7e887',
+      foliageOutline: '#091a12',
       grassBase: night ? '#153b2c' : sunset ? '#487539' : '#438f44',
       grassLight: night ? '#215440' : sunset ? '#6b9a49' : '#65b856',
       grassDark: night ? '#0e281d' : '#2e6830',
@@ -559,10 +573,13 @@ function getSeasonPalette(season: TownSeason, skyMode: SkyMode): SeasonPalette {
   }
   if (season === 'autumn') {
     return {
+      style: 'maple',
+      foliageDeep: night ? '#3b110d' : '#661111',
       foliageDark: night ? '#5c1d18' : '#991b1b',
       foliageMid: night ? '#8f301e' : '#dc2626',
       foliageLight: night ? '#ba5a25' : '#f97316',
       foliageHighlight: night ? '#d98b32' : '#fbbf24',
+      foliageOutline: '#260b09',
       grassBase: night ? '#3c3420' : sunset ? '#8c6932' : '#947838',
       grassLight: night ? '#54482a' : '#b89444',
       grassDark: night ? '#292214' : '#6e5624',
@@ -572,10 +589,13 @@ function getSeasonPalette(season: TownSeason, skyMode: SkyMode): SeasonPalette {
   }
   // winter
   return {
+    style: 'oak',
+    foliageDeep: night ? '#182636' : '#2c3d4f',
     foliageDark: night ? '#273a4f' : '#475e75',
     foliageMid: night ? '#3f5a75' : '#6f8aa6',
     foliageLight: night ? '#7f9cb8' : '#cbd5e1',
     foliageHighlight: night ? '#cbd5e1' : '#f8fafc',
+    foliageOutline: '#121c29',
     grassBase: night ? '#6f859e' : sunset ? '#c8c0cf' : '#dbe6f2',
     grassLight: night ? '#94acc4' : '#f1f5f9',
     grassDark: night ? '#4f657d' : '#b5c7db',
@@ -746,7 +766,8 @@ function drawSeasonalParticles(
 }
 
 /**
- * Lush layered Koi-density pixel tree (adapts to spring cherry, summer lush, autumn maple, winter snow).
+ * Lush layered 16-bit pixel-art ornamental tree using botanical serrated foliage canopy
+ * + bark-textured gnarled trunk with root flare & dappled ground shadow (ZERO smooth circles!).
  */
 function drawSeasonalTree(
   ctx: CanvasRenderingContext2D,
@@ -757,74 +778,101 @@ function drawSeasonalTree(
   timeMs: number,
   seed: number
 ) {
+  const ix = Math.round(cx);
+  const iy = Math.round(baseY);
   const sway = Math.sin(timeMs * 0.0018 + seed) * 1.4 * scale;
-  const trunkW = Math.max(5, Math.round(7 * scale));
-  const trunkH = Math.round(28 * scale);
+  const trunkW = Math.max(6, Math.round(8 * scale));
+  const trunkH = Math.round(30 * scale);
+  const halfT = Math.floor(trunkW / 2);
 
-  // Ground shadow
-  ctx.fillStyle = 'rgba(18, 12, 10, 0.24)';
-  ctx.fillRect(Math.round(cx - 16 * scale), Math.round(baseY - 3), Math.round(32 * scale), 6);
+  // Dappled stepped pixel-art ground shadow (no smooth ellipses)
+  const shW = Math.round(34 * scale);
+  fillR(ctx, ix - Math.round(shW * 0.42), iy - 4, Math.round(shW * 0.84), 2, 'rgba(14, 10, 12, 0.16)');
+  fillR(ctx, ix - Math.round(shW * 0.52), iy - 2, shW, 4, 'rgba(14, 10, 12, 0.25)');
+  fillR(ctx, ix - Math.round(shW * 0.36), iy + 2, Math.round(shW * 0.72), 2, 'rgba(14, 10, 12, 0.16)');
+  // Sunlit dapple spots through the shadow
+  fillR(ctx, ix - Math.round(9 * scale), iy - 1, 3, 2, 'rgba(255, 245, 220, 0.08)');
+  fillR(ctx, ix + Math.round(6 * scale), iy, 3, 1, 'rgba(255, 245, 220, 0.08)');
 
-  // Bark trunk with wood grain
-  drawBevelPanel(
-    ctx,
-    cx - trunkW / 2,
-    baseY - trunkH,
-    trunkW,
-    trunkH,
-    '#6b4226',
-    '#8c5a37',
-    '#472a16',
-    '#24140a'
-  );
-  // Branches
-  fillR(ctx, cx - trunkW / 2 - 4 * scale, baseY - trunkH + 4, 5 * scale, 3, '#57351e');
-  fillR(ctx, cx + trunkW / 2 - 1, baseY - trunkH + 6, 5 * scale, 3, '#57351e');
+  // Gnarled bark trunk with root flare, dark 1px outline & vertical bark ridges
+  const barkOut = '#1e1008';
+  const barkDark = '#442614';
+  const barkMid = '#6b3f22';
+  const barkHi = '#925b36';
+  const lean = hash2d(seed, 71) > 0.5 ? 1 : -1;
 
-  // Layered canopy clusters (back-to-front for lush volumetric depth)
-  const clusters: [number, number, number][] = [
-    [-13 * scale + sway * 0.5, -trunkH - 4 * scale, 13 * scale],
-    [13 * scale + sway * 0.5, -trunkH - 2 * scale, 12 * scale],
-    [0 + sway, -trunkH - 14 * scale, 16 * scale],
-    [-9 * scale + sway * 0.8, -trunkH - 11 * scale, 12 * scale],
-    [10 * scale + sway * 0.8, -trunkH - 10 * scale, 12 * scale],
-  ];
+  // Flared root base
+  fillR(ctx, ix - halfT - 4, iy - 4, trunkW + 8, 5, barkOut);
+  fillR(ctx, ix - halfT - 3, iy - 3, trunkW + 6, 3, barkMid);
+  fillR(ctx, ix - halfT - 3, iy - 3, Math.max(2, halfT + 1), 2, barkHi);
+  fillR(ctx, ix + 1, iy - 3, halfT + 2, 3, barkDark);
+  // Subtle mossy/grassy tuft tucking roots into ground
+  fillR(ctx, ix - halfT - 4, iy, 3, 1, pal.grassDark);
+  fillR(ctx, ix + halfT + 1, iy, 3, 1, pal.grassDark);
 
-  // Outline silhouette
-  ctx.fillStyle = '#1d1216';
-  for (const [ox, oy, r] of clusters) {
-    ctx.beginPath();
-    ctx.arc(cx + ox, baseY + oy, r + 1.4, 0, Math.PI * 2);
-    ctx.fill();
+  // Segmented slightly gnarled trunk shaft rising upward
+  const segs = 5;
+  for (let s = 0; s < segs; s++) {
+    const frac = s / segs;
+    const segH = Math.ceil(trunkH / segs) + 1;
+    const segY = iy - Math.round((s + 1) * (trunkH / segs)) - 1;
+    const w = Math.max(4, Math.round(trunkW * (1 - frac * 0.22)));
+    const sx = ix - Math.floor(w / 2) + Math.round(Math.sin(frac * 2.4 + seed) * lean * 1.2);
+    fillR(ctx, sx - 1, segY, w + 2, segH, barkOut);
+    fillR(ctx, sx, segY, w, segH, barkMid);
+    // Sunlit left bark facet & dark right shadow facet
+    fillR(ctx, sx, segY, Math.max(1, Math.floor(w * 0.34)), segH, barkHi);
+    fillR(ctx, sx + w - Math.max(1, Math.floor(w * 0.28)), segY, Math.max(1, Math.floor(w * 0.28)), segH, barkDark);
+    // Bark fissure notch
+    if (s % 2 === 1 && w >= 5) {
+      fillR(ctx, sx + Math.floor(w * 0.45), segY + 1, 1, Math.max(2, segH - 2), barkDark);
+    }
   }
-  // Dark base foliage
-  ctx.fillStyle = pal.foliageDark;
-  for (const [ox, oy, r] of clusters) {
-    ctx.beginPath();
-    ctx.arc(cx + ox, baseY + oy, r, 0, Math.PI * 2);
-    ctx.fill();
+
+  // Forked upper boughs reaching into the serrated canopy
+  const forkY = iy - trunkH + 4;
+  for (let b = 0; b < 5; b++) {
+    const bxL = ix - halfT - 1 - Math.round(b * 1.4 * scale);
+    const byL = forkY - Math.round(b * 1.5 * scale);
+    fillR(ctx, bxL - 1, byL - 1, 4, 4, barkOut);
+    fillR(ctx, bxL, byL, 2, 2, b < 3 ? barkHi : barkMid);
+
+    const bxR = ix + halfT - 1 + Math.round(b * 1.4 * scale);
+    const byR = forkY + 2 - Math.round(b * 1.5 * scale);
+    fillR(ctx, bxR - 1, byR - 1, 4, 4, barkOut);
+    fillR(ctx, bxR, byR, 2, 2, barkDark);
   }
-  // Mid foliage shifted slightly up
-  ctx.fillStyle = pal.foliageMid;
-  for (const [ox, oy, r] of clusters) {
-    ctx.beginPath();
-    ctx.arc(cx + ox - 0.5, baseY + oy - 2 * scale, r * 0.84, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Bright sunlit leaf clusters
-  ctx.fillStyle = pal.foliageLight;
-  for (let i = 0; i < clusters.length; i++) {
-    const [ox, oy, r] = clusters[i];
-    ctx.beginPath();
-    ctx.arc(cx + ox - 2 * scale, baseY + oy - 4.2 * scale, r * 0.56, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Micro-pixel highlights / snow dusting
-  for (let i = 0; i < 16; i++) {
-    const px = cx + (hash2d(seed + i, 17) - 0.5) * 34 * scale + sway * 0.7;
-    const py = baseY - trunkH - 4 * scale - hash2d(seed + i, 29) * 20 * scale;
-    fillR(ctx, px, py, 2, 1.5, pal.snowCap ? '#f8fafc' : pal.foliageHighlight);
-  }
+
+  // Serrated pixel-art ornamental foliage canopy via cached botanical engine!
+  const canopyPalette: FoliagePalette = {
+    deep: pal.foliageDeep,
+    shadow: pal.foliageDark,
+    mid: pal.foliageMid,
+    light: pal.foliageLight,
+    spec: pal.foliageHighlight,
+    outline: pal.foliageOutline,
+  };
+  const rx = Math.max(18, Math.round(25 * scale));
+  const ry = Math.max(15, Math.round(20 * scale));
+  drawCachedFoliageCanopy(ctx, {
+    cx: ix,
+    cy: iy - trunkH - Math.round(11 * scale),
+    rx,
+    ry,
+    style: pal.style,
+    palette: canopyPalette,
+    seed: Math.round(seed * 13 + 7),
+    swayX: sway,
+    showBranches: true,
+    barkColor: barkDark,
+    skyPeepholes: true,
+    edgeLeaves: true,
+    snowDusting: pal.snowCap,
+    accentDots:
+      pal.style === 'sakura'
+        ? { color: pal.foliageLight, hiColor: pal.foliageHighlight, count: 14 }
+        : undefined,
+  });
 }
 
 /**
@@ -1327,97 +1375,129 @@ function renderSchoolPlaza(
   const roofCol = night ? '#1d2b40' : sunset ? '#3d3952' : '#2f455c';
   const winGlow = night ? '#fde047' : sunset ? '#fdba74' : '#bae6fd';
 
+  // Helper: staggered red-brick masonry texture on academy walls
+  const drawBrickMasonry = (bx: number, by: number, bw: number, bh: number, seedBase: number) => {
+    const mortar = night ? 'rgba(22, 8, 8, 0.36)' : 'rgba(54, 16, 12, 0.26)';
+    for (let row = 0; row * 6 < bh - 2; row++) {
+      const ry = by + 2 + row * 6;
+      fillR(ctx, bx + 2, ry + 5, bw - 4, 1, mortar);
+      const off = (row % 2) * 6;
+      for (let cx0 = bx + 2 + off; cx0 < bx + bw - 3; cx0 += 12) {
+        const w = Math.min(11, bx + bw - 2 - cx0);
+        const h = hash2d(cx0 + seedBase, row * 17 + seedBase);
+        if (w >= 4) {
+          if (h > 0.72) fillR(ctx, cx0, ry, w - 1, 4, brickLight);
+          else if (h < 0.22) fillR(ctx, cx0, ry, w - 1, 4, brickDark);
+        }
+        fillR(ctx, cx0 - 1, ry, 1, 5, mortar);
+      }
+    }
+  };
+
+  // Helper: crisp stepped pixel slate pitched roof + ridge cap + eaves shadow + winter snow cap
+  const drawSteppedSlateRoof = (
+    centerX: number,
+    baseY: number,
+    halfW: number,
+    roofH: number
+  ) => {
+    const slateMid = roofCol;
+    const slateLight = shadeHex(roofCol, 0.2);
+    const slateDark = shadeHex(roofCol, -0.22);
+    const ridgeCol = night ? '#475569' : '#64748b';
+    const outline = '#141a26';
+    const steps = Math.max(8, Math.floor(roofH / 3));
+    for (let i = 0; i < steps; i++) {
+      const frac = i / steps; // 0 = bottom eave, 1 = peak
+      const y = Math.round(baseY - (i + 1) * (roofH / steps));
+      const nextY = Math.round(baseY - i * (roofH / steps));
+      const h = Math.max(2, nextY - y);
+      const hw = Math.max(2, Math.round(halfW * (1 - frac * 0.94)));
+      const x0 = Math.round(centerX - hw);
+      const w = hw * 2;
+      fillR(ctx, x0 - 1, y - 1, w + 2, h + 1, outline);
+      fillR(ctx, x0, y, w, h, i % 2 === 0 ? slateMid : slateDark);
+      // Staggered slate tile notches & top bevel catchlight
+      const tileOff = (i % 2) * 4;
+      for (let tx = x0 + 2 + tileOff; tx < x0 + w - 2; tx += 8) {
+        fillR(ctx, tx, y, 4, 1, slateLight);
+        fillR(ctx, tx + 4, y + 1, 1, Math.max(1, h - 1), outline);
+      }
+      // Crisp stone/lead gable verge caps along both sloping edges
+      fillR(ctx, x0, y, 3, h, ridgeCol);
+      fillR(ctx, x0 + w - 3, y, 3, h, shadeHex(ridgeCol, -0.2));
+      // Sculpted stepped snow cap along upper slopes in winter
+      if (pal.snowCap && (i >= steps - 3 || i % 2 === 0)) {
+        fillR(ctx, x0 + 2, y, Math.min(w - 4, 8), 2, '#f8fafc');
+        fillR(ctx, x0 + w - Math.min(w - 4, 10), y, Math.min(w - 4, 8), 2, '#e2e8f0');
+        if (i >= steps - 3) {
+          fillR(ctx, x0 + 2, y, w - 4, 2, '#f8fafc');
+        }
+      }
+    }
+    // Horizontal eaves overhang fascia & cast shadow onto wall below
+    fillR(ctx, Math.round(centerX - halfW - 1), baseY - 2, halfW * 2 + 2, 3, outline);
+    fillR(ctx, Math.round(centerX - halfW), baseY - 1, halfW * 2, 2, ridgeCol);
+    fillR(ctx, Math.round(centerX - halfW + 6), baseY + 1, halfW * 2 - 12, 4, 'rgba(18, 12, 16, 0.34)');
+  };
+
+  // Helper: recessed classroom window with stone lintel, sill, muntins & interior curtains
+  const drawAcademyWindow = (wx: number, wy: number) => {
+    // Stone lintel & keystone above window
+    drawBevelPanel(ctx, wx - 2, wy - 4, 26, 4, stoneBase, stoneLight, stoneDark, '#2b2016');
+    fillR(ctx, wx + 9, wy - 5, 4, 5, stoneLight);
+    // Recessed window shadow frame + glass pane
+    drawBevelPanel(ctx, wx, wy, 22, 28, winGlow, '#ffffff', '#64748b', '#241410');
+    fillR(ctx, wx + 1, wy + 1, 20, 2, 'rgba(20, 16, 24, 0.28)'); // top reveal shadow
+    // Soft parted classroom curtains inside window corners
+    const curtCol = night ? '#cbd5e1' : '#fff7ed';
+    const curtSh = night ? '#94a3b8' : '#e2d5c3';
+    fillR(ctx, wx + 1, wy + 2, 4, 18, curtCol);
+    fillR(ctx, wx + 4, wy + 2, 1, 14, curtSh);
+    fillR(ctx, wx + 17, wy + 2, 4, 18, curtCol);
+    fillR(ctx, wx + 16, wy + 2, 1, 14, curtSh);
+    // Crisp window muntin cross
+    fillR(ctx, wx + 10, wy + 1, 2, 26, stoneBase);
+    fillR(ctx, wx + 1, wy + 13, 20, 2, stoneBase);
+    // Projecting cream-stone windowsill + subtle shadow underneath
+    drawBevelPanel(ctx, wx - 2, wy + 27, 26, 4, stoneBase, stoneLight, stoneDark, '#2b2016');
+    fillR(ctx, wx - 1, wy + 31, 24, 2, 'rgba(20, 10, 10, 0.28)');
+    if (night) drawLayeredHalo(ctx, wx + 11, wy + 14, 14, '253, 224, 71', 0.18, 2);
+  };
+
   // Left Classroom Wing
   drawBevelPanel(ctx, 22, 114, 152, 92, brickBase, brickLight, brickDark, '#241010');
-  // Pitched slate roof
-  ctx.fillStyle = roofCol;
-  ctx.beginPath();
-  ctx.moveTo(14, 116);
-  ctx.lineTo(98, 86);
-  ctx.lineTo(182, 116);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#181e2c';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  if (pal.snowCap) {
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.moveTo(18, 115);
-    ctx.lineTo(98, 87);
-    ctx.lineTo(178, 115);
-    ctx.lineTo(170, 115);
-    ctx.lineTo(98, 92);
-    ctx.lineTo(26, 115);
-    ctx.closePath();
-    ctx.fill();
-  }
-  // Stone cornice & arched classroom windows
-  fillR(ctx, 22, 116, 152, 5, stoneBase);
+  drawBrickMasonry(22, 121, 152, 77, 13);
+  drawSteppedSlateRoof(98, 116, 84, 30);
+  // Stone cornice & recessed classroom windows with lintels/sills/curtains
+  drawBevelPanel(ctx, 20, 116, 156, 6, stoneBase, stoneLight, stoneDark, '#2b2016');
+  fillR(ctx, 22, 122, 152, 2, 'rgba(24, 12, 12, 0.26)');
   for (let i = 0; i < 4; i++) {
-    const wx = 34 + i * 33;
-    drawBevelPanel(ctx, wx, 130, 22, 28, winGlow, '#ffffff', '#64748b', '#241410');
-    fillR(ctx, wx + 10, 131, 2, 26, stoneBase);
-    fillR(ctx, wx + 1, 143, 20, 2, stoneBase);
-    if (night) drawLayeredHalo(ctx, wx + 11, 144, 14, '253, 224, 71', 0.18, 2);
+    drawAcademyWindow(34 + i * 33, 132);
   }
 
   // Right Library Wing
   drawBevelPanel(ctx, 466, 114, 152, 92, brickBase, brickLight, brickDark, '#241010');
-  ctx.fillStyle = roofCol;
-  ctx.beginPath();
-  ctx.moveTo(458, 116);
-  ctx.lineTo(542, 86);
-  ctx.lineTo(626, 116);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#181e2c';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  if (pal.snowCap) {
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.moveTo(462, 115);
-    ctx.lineTo(542, 87);
-    ctx.lineTo(622, 115);
-    ctx.lineTo(614, 115);
-    ctx.lineTo(542, 92);
-    ctx.lineTo(470, 115);
-    ctx.closePath();
-    ctx.fill();
-  }
-  fillR(ctx, 466, 116, 152, 5, stoneBase);
+  drawBrickMasonry(466, 121, 152, 77, 47);
+  drawSteppedSlateRoof(542, 116, 84, 30);
+  drawBevelPanel(ctx, 464, 116, 156, 6, stoneBase, stoneLight, stoneDark, '#2b2016');
+  fillR(ctx, 466, 122, 152, 2, 'rgba(24, 12, 12, 0.26)');
   for (let i = 0; i < 4; i++) {
-    const wx = 478 + i * 33;
-    drawBevelPanel(ctx, wx, 130, 22, 28, winGlow, '#ffffff', '#64748b', '#241410');
-    fillR(ctx, wx + 10, 131, 2, 26, stoneBase);
-    fillR(ctx, wx + 1, 143, 20, 2, stoneBase);
-    if (night) drawLayeredHalo(ctx, wx + 11, 144, 14, '253, 224, 71', 0.18, 2);
+    drawAcademyWindow(478 + i * 33, 132);
   }
 
   // === CENTERPIECE: CLASSICAL RED-BRICK & CREAM-STONE ACADEMY ARCHWAY + GILDED CLOCKTOWER ===
-  // Clocktower shaft
+  // Clocktower shaft with full staggered red-brick masonry
   drawBevelPanel(ctx, 272, 34, 96, 98, brickBase, brickLight, brickDark, '#241010');
-  // Subtle brick mortar courses
-  for (let by = 40; by < 126; by += 7) {
-    fillR(ctx, 274, by, 92, 1, 'rgba(30,12,10,0.22)');
-  }
+  drawBrickMasonry(272, 38, 96, 92, 91);
   // Cream stone corner quoins on clocktower
   for (let qy = 38; qy < 124; qy += 10) {
-    fillR(ctx, 273, qy, 7, 5, stoneBase);
-    fillR(ctx, 360, qy, 7, 5, stoneBase);
+    drawBevelPanel(ctx, 272, qy, 8, 6, stoneBase, stoneLight, stoneDark, '#2b2016');
+    drawBevelPanel(ctx, 360, qy, 8, 6, stoneBase, stoneLight, stoneDark, '#2b2016');
   }
-  // Steep gilded spire roof
-  ctx.fillStyle = roofCol;
-  ctx.beginPath();
-  ctx.moveTo(264, 38);
-  ctx.lineTo(320, 6);
-  ctx.lineTo(376, 38);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#181e2c';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  // Steep stepped-slate gilded spire roof + eaves cast shadow
+  drawSteppedSlateRoof(320, 38, 56, 32);
+  fillR(ctx, 274, 38, 92, 3, 'rgba(18, 12, 16, 0.34)');
   // Golden finial spire + animated warm brass glint
   fillR(ctx, 319, 0, 2, 10, '#fbbf24');
   fillR(ctx, 317, 4, 6, 2, '#fef08a');
@@ -1599,11 +1679,15 @@ function renderSchoolPlaza(
     ctx.fill();
   }
 
-  // Low perimeter academy brick wall with wrought-iron railings
+  // Low perimeter academy brick wall with staggered masonry & stone coping
   drawBevelPanel(ctx, 0, 198, 186, 36, brickBase, brickLight, brickDark, '#241010');
+  drawBrickMasonry(0, 201, 186, 31, 61);
   drawBevelPanel(ctx, 454, 198, 186, 36, brickBase, brickLight, brickDark, '#241010');
-  fillR(ctx, 0, 196, 186, 5, stoneBase);
-  fillR(ctx, 454, 196, 186, 5, stoneBase);
+  drawBrickMasonry(454, 201, 186, 31, 79);
+  drawBevelPanel(ctx, 0, 195, 186, 6, stoneBase, stoneLight, stoneDark, '#2b2016');
+  drawBevelPanel(ctx, 454, 195, 186, 6, stoneBase, stoneLight, stoneDark, '#2b2016');
+  fillR(ctx, 0, 201, 186, 2, 'rgba(20, 10, 10, 0.28)');
+  fillR(ctx, 454, 201, 186, 2, 'rgba(20, 10, 10, 0.28)');
 
   // Lush seasonal trees framing both sides of the campus courtyard
   drawSeasonalTree(ctx, 76, 224, 1.05, pal, timeMs, 11);
@@ -1636,10 +1720,35 @@ function renderSchoolPlaza(
       }
     }
   }
-  // Center red-stone academy ceremonial walkway leading out from the gate
-  drawBevelPanel(ctx, 266, 234, 108, 126, night ? '#5e3b45' : '#b8685a', '#d98878', '#7d3f36', '#4a2520');
-  for (let y = 242; y < 358; y += 14) {
-    fillR(ctx, 270, y, 100, 1, 'rgba(35,16,12,0.28)');
+  // Center red-carpet academy ceremonial staircase & walkway with stone side curbs and beveled steps!
+  // Outer stone cheek curbs flanking left & right of main entrance staircase
+  drawBevelPanel(ctx, 258, 232, 10, 128, stoneBase, stoneLight, stoneDark, '#2b2016');
+  drawBevelPanel(ctx, 372, 232, 10, 128, stoneBase, stoneLight, stoneDark, '#2b2016');
+  // Subtle exterior curb drop shadow on plaza cobbles
+  fillR(ctx, 255, 236, 3, 124, 'rgba(20, 14, 16, 0.22)');
+  fillR(ctx, 382, 236, 3, 124, 'rgba(20, 14, 16, 0.22)');
+  // Stone stair base + beveled ceremonial steps leading down from the double doors
+  drawBevelPanel(ctx, 268, 232, 104, 128, night ? '#5e3b45' : '#b8685a', '#d98878', '#7d3f36', '#4a2520');
+  for (let sy = 234; sy < 354; sy += 12) {
+    // Beveled stone tread + darker riser lip on each step
+    fillR(ctx, 269, sy, 102, 2, night ? '#7f5761' : '#e0a294');
+    fillR(ctx, 269, sy + 9, 102, 2, night ? '#3c2128' : '#7a3b32');
+    fillR(ctx, 269, sy + 11, 102, 1, 'rgba(24, 10, 10, 0.34)');
+    // Subtle step joint lines on stone curbs
+    fillR(ctx, 259, sy + 10, 8, 1, stoneDark);
+    fillR(ctx, 373, sy + 10, 8, 1, stoneDark);
+  }
+  // Inset plush crimson ceremonial carpet runner with gilded trim along the center steps
+  const carpetFill = night ? '#7f1d1d' : '#b91c1c';
+  const carpetHi = night ? '#991b1b' : '#dc2626';
+  const carpetGold = night ? '#ca8a04' : '#facc15';
+  fillR(ctx, 286, 233, 68, 127, '#450a0a');
+  fillR(ctx, 287, 233, 66, 127, carpetFill);
+  fillR(ctx, 290, 233, 2, 127, carpetGold);
+  fillR(ctx, 348, 233, 2, 127, carpetGold);
+  for (let sy = 234; sy < 354; sy += 12) {
+    fillR(ctx, 292, sy + 1, 56, 2, carpetHi);
+    fillR(ctx, 287, sy + 10, 66, 2, 'rgba(38, 6, 10, 0.42)');
   }
   // Lower curb grass strip
   fillR(ctx, 0, 348, LANDMARK_W, 12, pal.grassDark);
@@ -2294,33 +2403,64 @@ function renderZhaoshengPlaza(
   ctx.closePath();
   ctx.fill();
 
+  // Horizontal anodized structural spandrel transom bands between skyscraper floors
+  for (let row = 0; row < 8; row++) {
+    const sy = 4 + row * 16;
+    fillR(ctx, towerX + 2, sy, towerW - 4, 3, night ? '#090c1d' : '#131c33');
+    fillR(ctx, towerX + 2, sy, towerW - 4, 1, night ? '#263159' : '#39517a');
+  }
   // Burnished-gold vertical Art-Deco pilasters
   for (const gx of [170, 224, 412, 468]) {
     fillR(ctx, gx, 0, 5, 236, '#b45309');
     fillR(ctx, gx + 1, 0, 2, 236, '#fde047');
   }
-  // Luminous skyscraper floor window bays
+  // Luminous skyscraper floor window bays with crisp mullion frames & recessed office blind depth
   for (let row = 0; row < 8; row++) {
     const wy = 8 + row * 16;
     for (let col = 0; col < 11; col++) {
-      const wx = 182 + col * 25;
-      if (wx >= 220 && wx <= 228) continue;
-      if (wx >= 408 && wx <= 416) continue;
-      const lit = hash2d(col + 3, row + 7) > (night ? 0.25 : 0.48);
+      const wx = 181 + col * 25;
+      if (wx >= 218 && wx <= 228) continue;
+      if (wx >= 406 && wx <= 416) continue;
+      const bayHash = hash2d(col + 3, row + 7);
+      const lit = bayHash > (night ? 0.25 : 0.48);
+      // Outer structural curtain-wall mullion casing (recessed pocket)
+      fillR(ctx, wx - 1, wy - 1, 21, 11, '#060914');
+      fillR(ctx, wx, wy, 19, 9, night ? '#101833' : '#1d2d4d');
+      // Inner glazed pane
+      const glassCol = lit
+        ? night
+          ? '#fde68a'
+          : sunset
+          ? '#fdba74'
+          : '#bae6fd'
+        : night
+        ? '#141e38'
+        : '#1e304f';
+      fillR(ctx, wx + 1, wy + 1, 17, 7, glassCol);
+      // Recessed upper ceiling/venetian blind header shadow + crisp horizontal blind slats
+      const blindDrop = bayHash > 0.7 ? 4 : bayHash > 0.42 ? 3 : 2;
       fillR(
         ctx,
-        wx,
-        wy,
-        18,
-        9,
+        wx + 1,
+        wy + 1,
+        17,
+        blindDrop,
         lit
           ? night
-            ? 'rgba(254, 240, 138, 0.72)'
-            : sunset
-            ? 'rgba(253, 186, 116, 0.62)'
-            : 'rgba(186, 230, 253, 0.56)'
-          : 'rgba(15, 23, 42, 0.72)'
+            ? 'rgba(180, 122, 34, 0.42)'
+            : 'rgba(30, 41, 59, 0.28)'
+          : 'rgba(6, 10, 24, 0.52)'
       );
+      if (blindDrop >= 3) {
+        fillR(ctx, wx + 1, wy + 2, 17, 1, lit ? 'rgba(255, 255, 255, 0.34)' : 'rgba(148, 163, 184, 0.16)');
+      }
+      // Subtle lower office sill specular reflection on lit panes
+      if (lit) {
+        fillR(ctx, wx + 2, wy + 6, 15, 1, night ? '#fffbeb' : '#f0f9ff');
+      }
+      // Crisp central vertical mullion bar splitting the bay into twin panes
+      fillR(ctx, wx + 9, wy, 1, 9, '#0a0f1f');
+      fillR(ctx, wx + 10, wy + 1, 1, 7, night ? 'rgba(148,163,184,0.22)' : 'rgba(226,232,240,0.32)');
     }
   }
   // Dual animated diagonal specular light sweeps shimmering smoothly across the skyscraper's glass curtain wall!
@@ -2536,119 +2676,121 @@ function renderZhaoshengPlaza(
     fillR(ctx, 560, 238, 80, 6, '#f8fafc');
   }
 
-  // === HOTSPOT PROP 2: ⛲ 昭盛星晶喷泉 (Gleaming Koi-Density Star-Crystal Fountain, ZERO blur!) ===
+  // === HOTSPOT PROP 2: ⛲ 昭盛星晶喷泉 (Crisp Pixel-Snapped Crystalline Stonework Fountain, ZERO blur!) ===
   const drawFountain = () => {
     const fHl = hoveredId === 'fountain';
     const fx = 272;
     const fy = 266;
-    const prismBob = Math.sin(timeMs * 0.0042) * 2.2;
-    // Soft marble reflection shadow
-    ctx.fillStyle = 'rgba(12, 16, 36, 0.32)';
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 9, 51, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Outer burnished-gold & obsidian-marble octagonal stepped rim
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 6, 49, 16.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = fHl ? '#fef08a' : '#e2e8f0';
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 4, 47, 14.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Gilded inlay ring around marble lip
-    ctx.strokeStyle = fHl ? '#fef9c3' : '#f59e0b';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 4, 43.5, 13, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    // Sparkling star-crystal turquoise basin water with shimmering depth bands
-    ctx.fillStyle = night ? '#0c4a6e' : '#0284c7';
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 4, 41, 11.4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = night ? '#0284c7' : '#38bdf8';
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 3.5, 34, 8.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#67e8f9';
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 3, 25, 5.8, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const prismBob = Math.round(Math.sin(timeMs * 0.0042) * 2);
+
+    // Helper: crisp integer pixel-snapped octagonal/elliptical disc (zero anti-aliased vector rims!)
+    const drawPixelDisc = (cx0: number, cy0: number, rx: number, ry: number, col: string) => {
+      ctx.fillStyle = col;
+      for (let dy = -ry; dy <= ry; dy++) {
+        const t = dy / Math.max(1, ry);
+        const span = Math.round(rx * Math.sqrt(Math.max(0, 1 - t * t)));
+        if (span > 0) {
+          ctx.fillRect(Math.round(cx0 - span), Math.round(cy0 + dy), span * 2, 1);
+        }
+      }
+    };
+
+    // Pixel-snapped marble base shadow
+    drawPixelDisc(fx, fy + 10, 51, 16, 'rgba(12, 16, 36, 0.30)');
+    // Stepped octagonal-bevel obsidian & marble outer basin curb
+    drawPixelDisc(fx, fy + 7, 49, 16, '#0f172a');
+    drawPixelDisc(fx, fy + 6, 48, 15, '#64748b'); // outer stonework riser wall
+    drawPixelDisc(fx, fy + 4, 47, 14, fHl ? '#fef08a' : '#e2e8f0'); // sunlit marble coping lip
+    drawPixelDisc(fx, fy + 3, 46, 13, fHl ? '#fffbeb' : '#f8fafc');
+    // Pixel-snapped gilded inlay bezel ring & stonework block seams around coping
+    drawPixelDisc(fx, fy + 4, 43, 12, fHl ? '#fef9c3' : '#f59e0b');
+    drawPixelDisc(fx, fy + 4, 41, 11, night ? '#0c4a6e' : '#0284c7');
+    for (let seg = 0; seg < 12; seg++) {
+      const ang = (seg / 12) * Math.PI * 2;
+      const sx = Math.round(fx + Math.cos(ang) * 45);
+      const sy = Math.round(fy + 4 + Math.sin(ang) * 13);
+      fillR(ctx, sx, sy, 2, 2, '#94a3b8');
+    }
+
+    // Layered crystalline turquoise basin water (crisp stepped pixel bands!)
+    drawPixelDisc(fx, fy + 4, 34, 8, night ? '#0284c7' : '#38bdf8');
+    drawPixelDisc(fx, fy + 3, 24, 5, '#67e8f9');
+    drawPixelDisc(fx, fy + 3, 14, 3, '#cffafe');
+
     // Shimmering sunken wishing coins glittering on the pool floor
     for (let c = 0; c < 6; c++) {
       const ca = c * 1.1 + 0.3;
-      const cx0 = fx + Math.cos(ca) * (16 + (c % 2) * 11);
-      const cy0 = fy + 4 + Math.sin(ca) * 5;
+      const cx0 = Math.round(fx + Math.cos(ca) * (16 + (c % 2) * 11));
+      const cy0 = Math.round(fy + 4 + Math.sin(ca) * 5);
       const gl = Math.sin(timeMs * 0.005 + c * 2) > 0.3;
-      fillR(ctx, cx0, cy0, 2, 1.5, gl ? '#fef9c3' : '#f59e0b');
+      fillR(ctx, cx0, cy0, 2, 1, gl ? '#fef9c3' : '#f59e0b');
     }
     // Layered translucent star-crystal glow (zero blur!)
-    drawLayeredHalo(ctx, fx, fy - 4, night ? 40 : 28, '103, 232, 249', night ? 0.3 : 0.16, 4);
+    drawLayeredHalo(ctx, fx, fy - 4, night ? 38 : 26, '103, 232, 249', night ? 0.28 : 0.15, 4);
 
-    // Center tiered marble-and-gold pedestal with crystal water flutes
-    drawBevelPanel(ctx, fx - 10, fy - 18, 20, 22, '#f1f5f9', '#ffffff', '#94a3b8', '#1e293b');
-    fillR(ctx, fx - 9, fy - 18, 18, 2, '#fbbf24');
-    // Lower crystal bowl
-    drawBevelPanel(ctx, fx - 21, fy - 23, 42, 7, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
-    fillR(ctx, fx - 18, fy - 22, 36, 2.5, '#67e8f9');
-    // Upper slender gilded column & bowl
-    drawBevelPanel(ctx, fx - 6, fy - 37, 12, 14, '#f8fafc', '#ffffff', '#94a3b8', '#334155');
-    drawBevelPanel(ctx, fx - 12, fy - 39, 24, 5, '#fef3c7', '#ffffff', '#d97706', '#78350f');
-    fillR(ctx, fx - 10, fy - 38, 20, 2, '#a5f3fc');
+    // Center tiered carved stonework-and-gold pedestal with vertical fluted ribs
+    drawBevelPanel(ctx, fx - 12, fy - 16, 24, 20, '#cbd5e1', '#f8fafc', '#64748b', '#1e293b');
+    fillR(ctx, fx - 6, fy - 14, 2, 15, '#94a3b8');
+    fillR(ctx, fx, fy - 14, 2, 15, '#f8fafc');
+    fillR(ctx, fx + 5, fy - 14, 2, 15, '#94a3b8');
+    fillR(ctx, fx - 11, fy - 16, 22, 2, '#fbbf24');
+    // Lower tiered crystalline stonework bowl + carved underside corbel
+    drawBevelPanel(ctx, fx - 16, fy - 18, 32, 4, '#94a3b8', '#e2e8f0', '#475569', '#1e293b');
+    drawBevelPanel(ctx, fx - 22, fy - 24, 44, 7, '#e2e8f0', '#ffffff', '#94a3b8', '#1e293b');
+    fillR(ctx, fx - 20, fy - 23, 40, 2, '#67e8f9');
+    fillR(ctx, fx - 16, fy - 24, 32, 1, '#cffafe');
+    // Upper slender fluted marble column & gilded upper crystalline chalice
+    drawBevelPanel(ctx, fx - 6, fy - 37, 12, 13, '#f8fafc', '#ffffff', '#94a3b8', '#1e293b');
+    fillR(ctx, fx - 2, fy - 35, 1, 10, '#cbd5e1');
+    fillR(ctx, fx + 2, fy - 35, 1, 10, '#cbd5e1');
+    drawBevelPanel(ctx, fx - 13, fy - 40, 26, 5, '#fef3c7', '#ffffff', '#d97706', '#78350f');
+    fillR(ctx, fx - 11, fy - 39, 22, 2, '#a5f3fc');
 
-    // Floating Faceted Sapphire-Gold Star Crystal Spire above fountain!
-    const cryY = Math.round(fy - 49 + prismBob);
-    drawLayeredHalo(ctx, fx, cryY, 16, '253, 224, 71', 0.34, 3);
-    drawLayeredHalo(ctx, fx, cryY, 12, '103, 232, 249', 0.38, 2);
-    // Faceted crystal diamond
-    ctx.fillStyle = '#0284c7';
-    ctx.beginPath();
-    ctx.moveTo(fx, cryY - 9);
-    ctx.lineTo(fx + 6.5, cryY);
-    ctx.lineTo(fx, cryY + 8);
-    ctx.lineTo(fx - 6.5, cryY);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#67e8f9';
-    ctx.beginPath();
-    ctx.moveTo(fx, cryY - 8);
-    ctx.lineTo(fx - 5, cryY);
-    ctx.lineTo(fx, cryY + 6.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#fef9c3';
-    ctx.beginPath();
-    ctx.moveTo(fx, cryY - 5);
-    ctx.lineTo(fx + 2.5, cryY - 1);
-    ctx.lineTo(fx, cryY + 2);
-    ctx.lineTo(fx - 2.5, cryY - 1);
-    ctx.closePath();
-    ctx.fill();
-    // Gold orbiting crown ring around crystal
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(fx, cryY + 1, 9, 2.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    // Floating Faceted Sapphire-Gold Star Crystal Spire (pure crisp integer pixel diamond!)
+    const cryY = fy - 50 + prismBob;
+    drawLayeredHalo(ctx, fx, cryY, 16, '253, 224, 71', 0.32, 3);
+    drawLayeredHalo(ctx, fx, cryY, 11, '103, 232, 249', 0.36, 2);
+    // Stepped pixel crystal rows (dark outline -> sapphire right facet -> cyan left facet -> golden core)
+    const cryHalfWidths = [1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1];
+    for (let r = 0; r < cryHalfWidths.length; r++) {
+      const hw = cryHalfWidths[r]!;
+      const ry = cryY - 6 + r;
+      fillR(ctx, fx - hw - 1, ry, hw * 2 + 2, 1, '#0c2444');
+      fillR(ctx, fx - hw, ry, hw, 1, r < 6 ? '#67e8f9' : '#38bdf8');
+      fillR(ctx, fx, ry, hw, 1, r < 6 ? '#0284c7' : '#0369a1');
+      if (hw >= 3) {
+        fillR(ctx, fx - Math.max(1, hw - 3), ry, Math.max(1, hw - 2), 1, '#e0f2fe');
+      }
+    }
+    fillR(ctx, fx - 1, cryY - 2, 2, 4, '#fef9c3');
+    // Pixel-snapped gold orbiting crown dots around crystal
+    for (let o = 0; o < 8; o++) {
+      const oa = (o / 8) * Math.PI * 2 + timeMs * 0.0022;
+      const ox = Math.round(fx + Math.cos(oa) * 10);
+      const oy = Math.round(cryY + 1 + Math.sin(oa) * 3);
+      fillR(ctx, ox, oy, 2, 1, Math.sin(oa) > 0 ? '#fef08a' : '#d97706');
+    }
 
-    // Multi-tier sparkling water curtain arcs!
+    // Multi-tier sparkling water curtain arcs (integer pixel droplets!)
     for (let s = 0; s < 14; s++) {
       const side = s < 7 ? -1 : 1;
       const tier = s % 2;
-      const t = ((timeMs * 0.0024 + (s % 7) * 0.14) % 1);
-      const ax = fx + side * ((tier === 0 ? 4 : 11) + t * (tier === 0 ? 31 : 22));
-      const ay = (tier === 0 ? fy - 38 : fy - 22) + t * t * (tier === 0 ? 44 : 28) - (1 - t) * 7;
-      fillR(ctx, ax, ay, 2.5, 2.5, t > 0.72 ? '#ffffff' : tier === 0 ? '#a5f3fc' : '#67e8f9');
+      const t = (timeMs * 0.0024 + (s % 7) * 0.14) % 1;
+      const ax = Math.round(fx + side * ((tier === 0 ? 4 : 11) + t * (tier === 0 ? 31 : 22)));
+      const ay = Math.round((tier === 0 ? fy - 38 : fy - 22) + t * t * (tier === 0 ? 44 : 28) - (1 - t) * 7);
+      fillR(ctx, ax, ay, 2, 2, t > 0.72 ? '#ffffff' : tier === 0 ? '#a5f3fc' : '#67e8f9');
     }
-    // Dual expanding foam splash rings on water surface
+    // Dual expanding pixel-snapped foam splash rings on water surface
     for (let r = 0; r < 2; r++) {
       const rPulse = 10 + ((timeMs * 0.015 + r * 14) % 28);
-      ctx.strokeStyle = `rgba(224, 242, 254, ${(0.65 - (rPulse - 10) / 48).toFixed(2)})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.ellipse(fx, fy + 4, rPulse, rPulse * 0.28, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      const ringA = Math.max(0.08, 0.65 - (rPulse - 10) / 48);
+      const ringCol = `rgba(224, 242, 254, ${ringA.toFixed(2)})`;
+      for (let seg = 0; seg < 16; seg++) {
+        const a = (seg / 16) * Math.PI * 2;
+        const rx = Math.round(fx + Math.cos(a) * rPulse);
+        const ry = Math.round(fy + 4 + Math.sin(a) * rPulse * 0.28);
+        fillR(ctx, rx, ry, 2, 1, ringCol);
+      }
     }
 
     // Animated rising crystal-gold fountain mist puffs & sparkling starlight droplets!
@@ -2970,6 +3112,10 @@ function renderZhaoshengPlaza(
 // 6. Scene 3: 🏚️ 雾岭三层老宅堡垒（雾岭云杉荒原）
 // ============================================================================
 
+/**
+ * Jagged multi-tier pixel-art snow spruce with asymmetric drooping boughs,
+ * dark interior pine crevices & sculpted pixel snow caps (ZERO smooth triangles!).
+ */
 function drawSpruceTree(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -2978,37 +3124,97 @@ function drawSpruceTree(
   snowHeavy: boolean,
   night: boolean
 ) {
-  const dark = night ? '#0e2923' : '#1b4a3c';
-  const mid = night ? '#184237' : '#2a6b54';
-  fillR(ctx, cx - 2.5 * scale, baseY - 10 * scale, 5 * scale, 11 * scale, '#4a2c18');
-  for (let tier = 0; tier < 3; tier++) {
-    const ty = baseY - (10 + tier * 11) * scale;
-    const halfW = (15 - tier * 3.5) * scale;
-    const h = 15 * scale;
-    ctx.fillStyle = dark;
-    ctx.beginPath();
-    ctx.moveTo(cx, ty - h);
-    ctx.lineTo(cx - halfW, ty);
-    ctx.lineTo(cx + halfW, ty);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = mid;
-    ctx.beginPath();
-    ctx.moveTo(cx, ty - h);
-    ctx.lineTo(cx - halfW * 0.65, ty - 2);
-    ctx.lineTo(cx + halfW * 0.4, ty - 2);
-    ctx.closePath();
-    ctx.fill();
+  const ix = Math.round(cx);
+  const iy = Math.round(baseY);
+  const outline = night ? '#061312' : '#0b221c';
+  const deep = night ? '#0a1f1c' : '#11332a';
+  const dark = night ? '#11302a' : '#1b4a3c';
+  const mid = night ? '#1b473d' : '#2a6b54';
+  const hi = night ? '#275f52' : '#3d8b6c';
+  const snowSh = night ? '#829bb5' : '#cbd5e1';
+  const snowMid = night ? '#b4c6d9' : '#e2e8f0';
+  const snowHi = night ? '#dbeafe' : '#ffffff';
+
+  // Ground cast shadow & gnarled spruce trunk
+  const trW = Math.max(4, Math.round(6 * scale));
+  const trH = Math.round(12 * scale);
+  fillR(ctx, ix - Math.round(13 * scale), iy - 2, Math.round(26 * scale), 3, 'rgba(10, 14, 22, 0.28)');
+  fillR(ctx, ix - Math.floor(trW / 2) - 1, iy - trH, trW + 2, trH + 1, '#1e1008');
+  fillR(ctx, ix - Math.floor(trW / 2), iy - trH, trW, trH, '#4a2c18');
+  fillR(ctx, ix - Math.floor(trW / 2), iy - trH, Math.max(1, Math.floor(trW / 3)), trH, '#6e4326');
+
+  // 4 jagged asymmetric tiers from bottom to crown
+  const tiers = [
+    { oy: 10, halfW: 17, h: 14 },
+    { oy: 20, halfW: 14, h: 13 },
+    { oy: 30, halfW: 11, h: 12 },
+    { oy: 39, halfW: 7, h: 11 },
+  ];
+  for (let ti = 0; ti < tiers.length; ti++) {
+    const tier = tiers[ti]!;
+    const ty = Math.round(iy - tier.oy * scale);
+    const tierH = Math.max(7, Math.round(tier.h * scale));
+    const maxHW = Math.max(4, Math.round(tier.halfW * scale));
+    const asymL = Math.round((hash2d(ix + ti * 13, 19) - 0.5) * 3);
+    const asymR = Math.round((hash2d(ix + ti * 17, 29) - 0.5) * 3);
+
+    // Build tier row-by-row with serrated pixel needles & drooping outer boughs
+    for (let row = 0; row < tierH; row += 2) {
+      const f = row / tierH; // 0 = top of tier, 1 = bottom bough edge
+      const y = ty - tierH + row;
+      const hwL = Math.max(1, Math.round((maxHW + asymL) * (0.16 + f * 0.88)));
+      const hwR = Math.max(1, Math.round((maxHW + asymR) * (0.16 + f * 0.88)));
+      const jagL = (row % 4 === 0 ? 1 : 0) + (f > 0.72 ? 2 : 0);
+      const jagR = (row % 4 === 2 ? 1 : 0) + (f > 0.72 ? 2 : 0);
+      const x0 = ix - hwL - jagL;
+      const w = hwL + hwR + jagL + jagR;
+
+      // Crisp 1px dark pine silhouette outline + deep shaded underside
+      fillR(ctx, x0 - 1, y, w + 2, 3, outline);
+      fillR(ctx, x0, y, w, 2, f > 0.76 ? deep : dark);
+
+      // Sunlit left-leaning evergreen bough fronds
+      const litW = Math.max(2, Math.round(w * 0.62));
+      fillR(ctx, x0 + 1, y, litW, 2, mid);
+      if (f > 0.25 && f < 0.82 && litW > 4) {
+        fillR(ctx, x0 + 2, y, Math.max(2, Math.round(litW * 0.45)), 1, hi);
+      }
+
+      // Interior dark pine shadow crevices (breaks up any flat silhouette!)
+      if (f > 0.35 && w >= 10) {
+        const crevX = ix + Math.round((hash2d(ix + ti, row + 7) - 0.35) * (w * 0.38));
+        fillR(ctx, crevX, y + 1, 2, 2, deep);
+      }
+    }
+
+    // Drooping serrated lower pine frond tips hanging off the tier bottom
+    for (let fx = -maxHW + 2; fx <= maxHW - 2; fx += 5) {
+      const droop = Math.abs(fx) > maxHW * 0.55 ? 2 : 1;
+      fillR(ctx, ix + fx - 1, ty, 3, droop + 1, outline);
+      fillR(ctx, ix + fx, ty, 2, droop, fx < 2 ? mid : dark);
+    }
+
+    // Sculpted jagged pixel snow cushions resting along upper boughs
     if (snowHeavy) {
-      ctx.fillStyle = night ? '#cbd5e1' : '#f8fafc';
-      ctx.beginPath();
-      ctx.moveTo(cx, ty - h);
-      ctx.lineTo(cx - halfW * 0.55, ty - h * 0.45);
-      ctx.lineTo(cx + halfW * 0.55, ty - h * 0.45);
-      ctx.closePath();
-      ctx.fill();
+      const snowRows = Math.max(3, Math.round(tierH * 0.46));
+      for (let sr = 0; sr < snowRows; sr += 2) {
+        const sf = sr / tierH;
+        const sy = ty - tierH + sr;
+        const shw = Math.max(1, Math.round(maxHW * (0.14 + sf * 0.76)));
+        fillR(ctx, ix - shw, sy + 1, shw * 2, 2, snowSh);
+        fillR(ctx, ix - shw, sy, shw * 2 - 1, 2, snowMid);
+        fillR(ctx, ix - shw, sy, Math.max(2, Math.round(shw * 1.2)), 1, snowHi);
+      }
+      // Small scalloped snow dollops at drooping bough tips
+      fillR(ctx, ix - maxHW + 1, ty - 3, 4, 2, snowMid);
+      fillR(ctx, ix + maxHW - 5, ty - 3, 4, 2, snowSh);
     }
   }
+
+  // Sharp pixel spruce needle leader spire at peak
+  const peakY = Math.round(iy - 52 * scale);
+  fillR(ctx, ix - 1, peakY, 3, 5, outline);
+  fillR(ctx, ix, peakY - 1, 1, 5, snowHeavy ? snowHi : hi);
 }
 
 function renderFortressPlaza(
@@ -3247,24 +3453,71 @@ function renderFortressPlaza(
     }
   }
 
-  // 3rd Floor Timber Cabin Level (y=86..136)
+  // 3rd Floor Timber Cabin Level (y=86..136) with weathered horizontal log/plank siding & eaves shadow
   drawBevelPanel(ctx, hx, 86, hw, 50, '#7c4a26', '#a86b3d', '#4f2c14', '#241208');
-  for (let ty = 94; ty < 134; ty += 8) {
-    fillR(ctx, hx + 2, ty, hw - 4, 1, 'rgba(30,14,6,0.34)');
-  }
-  // 2nd Floor Reinforced Timber-Steel Level (y=136..188)
-  drawBevelPanel(ctx, hx - 4, 136, hw + 8, 52, '#6b3e20', '#965c33', '#422410', '#1f0f06');
-  // Steel reinforcement I-beam band between floors
-  drawBevelPanel(ctx, hx - 6, 133, hw + 12, 6, '#475569', '#94a3b8', '#1e293b', '#0f172a');
-  // 1st Floor Heavy Fieldstone Bunker Foundation (y=188..244)
-  drawBevelPanel(ctx, hx - 6, 188, hw + 12, 56, '#64748b', '#94a3b8', '#334155', '#1e293b');
-  for (let sy = 194; sy < 242; sy += 10) {
-    fillR(ctx, hx - 4, sy, hw + 8, 1, '#334155');
-    const rowParity = Math.floor((sy - 194) / 10) % 2;
-    for (let sx = hx + rowParity * 12; sx < hx + hw; sx += 24) {
-      fillR(ctx, sx, sy, 1, 10, '#334155');
+  for (let row = 0; row < 6; row++) {
+    const ty = 88 + row * 8;
+    fillR(ctx, hx + 2, ty, hw - 4, 2, row % 2 === 0 ? '#915830' : '#854e28'); // top log highlight
+    fillR(ctx, hx + 2, ty + 6, hw - 4, 1, '#3b1e0d'); // deep horizontal groove
+    fillR(ctx, hx + 2, ty + 7, hw - 4, 1, 'rgba(20, 10, 4, 0.36)');
+    // Staggered vertical plank end joints
+    const off = (row % 2) * 28;
+    for (let jx = hx + 24 + off; jx < hx + hw - 12; jx += 56) {
+      fillR(ctx, jx, ty, 1, 7, '#3b1e0d');
     }
   }
+  // Rooftop eaves overhang cast shadow onto 3rd floor
+  fillR(ctx, hx + 1, 88, hw - 2, 4, 'rgba(15, 10, 12, 0.38)');
+
+  // 2nd Floor Reinforced Timber-Steel Level (y=136..188) with horizontal weathered plank siding & corner timber posts!
+  drawBevelPanel(ctx, hx - 4, 136, hw + 8, 52, '#6b3e20', '#965c33', '#422410', '#1f0f06');
+  for (let row = 0; row < 6; row++) {
+    const ty = 139 + row * 8;
+    fillR(ctx, hx - 2, ty, hw + 4, 2, row % 2 === 0 ? '#84502b' : '#784624');
+    fillR(ctx, hx - 2, ty + 5, hw + 4, 1, '#4c2a13');
+    fillR(ctx, hx - 2, ty + 6, hw + 4, 2, '#2d1609');
+    const off = ((row + 1) % 2) * 22;
+    for (let jx = hx + 18 + off; jx < hx + hw - 8; jx += 48) {
+      fillR(ctx, jx, ty, 1, 6, '#2d1609');
+      fillR(ctx, jx + 2, ty + 2, 1, 1, '#1e293b'); // tiny iron nail stud
+    }
+  }
+  // Vertical weathered corner timber posts on 2nd & 3rd stories
+  drawBevelPanel(ctx, hx - 4, 136, 7, 52, '#4f2c14', '#7c4a26', '#2d1609', '#1a0c04');
+  drawBevelPanel(ctx, hx + hw - 3, 136, 7, 52, '#4f2c14', '#7c4a26', '#2d1609', '#1a0c04');
+  // Steel reinforcement I-beam band between floors + cast shadow below I-beam
+  drawBevelPanel(ctx, hx - 6, 133, hw + 12, 6, '#475569', '#94a3b8', '#1e293b', '#0f172a');
+  for (let rx = hx; rx < hx + hw; rx += 14) {
+    fillR(ctx, rx, 135, 2, 2, '#cbd5e1'); // bolted steel I-beam rivets
+  }
+  fillR(ctx, hx - 3, 139, hw + 6, 4, 'rgba(12, 10, 14, 0.42)');
+
+  // 1st Floor Heavy Fieldstone Bunker Foundation (y=188..244) with staggered beveled fieldstone courses!
+  drawBevelPanel(ctx, hx - 6, 188, hw + 12, 56, '#475569', '#94a3b8', '#334155', '#1e293b');
+  const stonePalette = ['#64748b', '#5b6b80', '#708096', '#526075'];
+  for (let row = 0; row < 5; row++) {
+    const sy = 191 + row * 10;
+    const rowParity = row % 2;
+    let sx = hx - 4 + (rowParity === 0 ? 0 : -10);
+    let colIdx = 0;
+    while (sx < hx + hw + 4) {
+      const bw = 18 + Math.floor(hash2d(colIdx + row * 11, 513) * 9);
+      const xStart = Math.max(hx - 4, sx);
+      const xEnd = Math.min(hx + hw + 4, sx + bw - 1);
+      const clippedW = xEnd - xStart;
+      if (clippedW >= 5) {
+        const baseStone = stonePalette[(row * 3 + colIdx) % stonePalette.length]!;
+        fillR(ctx, xStart, sy, clippedW, 9, '#263142'); // dark mortar surround
+        fillR(ctx, xStart + 1, sy + 1, clippedW - 2, 7, baseStone);
+        fillR(ctx, xStart + 1, sy + 1, clippedW - 2, 1, shadeHex(baseStone, 0.24)); // beveled top highlight
+        fillR(ctx, xStart + 1, sy + 7, clippedW - 2, 1, shadeHex(baseStone, -0.22)); // bottom bevel shadow
+      }
+      sx += bw;
+      colIdx++;
+    }
+  }
+  // Overhang eaves cast shadow from 2nd floor onto 1st-floor stone bunker
+  fillR(ctx, hx - 5, 189, hw + 10, 4, 'rgba(10, 14, 22, 0.44)');
 
   // Welded Iron-Shuttered Warm Glowing Windows across all 3 stories!
   const winGlow = night ? '#fde047' : sunset ? '#fdba74' : '#fef3c7';
@@ -3306,11 +3559,30 @@ function renderFortressPlaza(
   ctx.stroke();
   fillR(ctx, hx + 118, 220, 4, 4, '#fbbf24'); // lock wheel
 
-  // Side inspection ladder up to rooftop solar garden
-  fillR(ctx, hx + 66, 86, 2, 158, '#475569');
-  fillR(ctx, hx + 76, 86, 2, 158, '#475569');
+  // Dark-outlined steel-rung inspection ladder up to rooftop solar garden with wall brackets & wall cast shadow!
+  const ladX = hx + 66;
+  // Wall cast shadow offset slightly right/down
+  fillR(ctx, ladX + 2, 88, 3, 156, 'rgba(10, 12, 18, 0.36)');
+  fillR(ctx, ladX + 12, 88, 3, 156, 'rgba(10, 12, 18, 0.36)');
+  // Wall standoff brackets bolted to each story
+  for (const by of [104, 150, 198, 232]) {
+    fillR(ctx, ladX - 3, by, 18, 4, '#0f172a');
+    fillR(ctx, ladX - 2, by + 1, 16, 2, '#475569');
+    fillR(ctx, ladX - 2, by + 1, 2, 2, '#94a3b8');
+    fillR(ctx, ladX + 12, by + 1, 2, 2, '#94a3b8');
+  }
+  // Rung shadows + dark-outlined beveled steel rungs
   for (let ly = 94; ly < 240; ly += 10) {
-    fillR(ctx, hx + 68, ly, 8, 2, '#94a3b8');
+    fillR(ctx, ladX + 3, ly + 2, 9, 2, 'rgba(10, 12, 18, 0.36)');
+    fillR(ctx, ladX + 2, ly - 1, 8, 4, '#0f172a');
+    fillR(ctx, ladX + 2, ly, 8, 2, '#94a3b8');
+    fillR(ctx, ladX + 2, ly, 8, 1, '#e2e8f0');
+  }
+  // Left & right dark-outlined tubular steel side rails with metallic specular ridge
+  for (const rx of [ladX, ladX + 10]) {
+    fillR(ctx, rx - 1, 84, 4, 160, '#0f172a');
+    fillR(ctx, rx, 85, 2, 158, '#64748b');
+    fillR(ctx, rx, 85, 1, 158, '#cbd5e1');
   }
 
   // ⚡ Wall-mounted Photovoltaic Storage Control Box beside ladder (x=222..242, y=210..236)
@@ -3363,9 +3635,32 @@ function renderFortressPlaza(
     const gy = 246 + Math.floor(hash2d(i, 409) * 108);
     fillR(ctx, gx, gy, 4 + (i % 5), 2, i % 2 === 0 ? groundLight : 'rgba(15, 23, 42, 0.16)');
   }
-  // Wooden boardwalk planks leading to fortress door
-  for (let py = 246; py < 344; py += 9) {
-    drawBevelPanel(ctx, 266, py, 44, 7, '#784826', '#9c6238', '#4a2a14', '#241308');
+  // Reinforced wooden boardwalk leading to fortress blast door: ground shadow, timber stringers, support posts & plank grain!
+  // Ground cast shadow flanking the raised timber boardwalk
+  fillR(ctx, 261, 245, 55, 102, 'rgba(12, 14, 20, 0.28)');
+  // Twin side timber stringer beams running the full boardwalk length
+  drawBevelPanel(ctx, 263, 244, 5, 102, '#4a2a14', '#784826', '#241308', '#140a04');
+  drawBevelPanel(ctx, 308, 244, 5, 102, '#4a2a14', '#784826', '#241308', '#140a04');
+  // Individual weathered deck planks with grain streaks & iron nail dots
+  for (let i = 0; i < 11; i++) {
+    const py = 246 + i * 9;
+    const toneA = i % 2 === 0 ? '#784826' : '#6e4122';
+    const toneHi = i % 2 === 0 ? '#a1683d' : '#945d36';
+    drawBevelPanel(ctx, 266, py, 44, 8, toneA, toneHi, '#4a2a14', '#241308');
+    // Subtle wood grain & split line
+    const gx = 274 + Math.floor(hash2d(i, 611) * 18);
+    fillR(ctx, gx, py + 3, 10, 1, '#543018');
+    fillR(ctx, 270, py + 5, 14, 1, 'rgba(255, 228, 196, 0.14)');
+    // Iron deck nails anchoring plank to stringers
+    fillR(ctx, 269, py + 2, 1, 1, '#1e293b');
+    fillR(ctx, 269, py + 5, 1, 1, '#1e293b');
+    fillR(ctx, 306, py + 2, 1, 1, '#1e293b');
+    fillR(ctx, 306, py + 5, 1, 1, '#1e293b');
+  }
+  // Sturdy square timber support posts along both boardwalk edges
+  for (const postY of [246, 278, 310, 338]) {
+    drawBevelPanel(ctx, 261, postY, 6, 7, '#5c341a', '#8c5530', '#2d1609', '#140a04');
+    drawBevelPanel(ctx, 309, postY, 6, 7, '#5c341a', '#8c5530', '#2d1609', '#140a04');
   }
   // Soft warm amber window light spill onto the front courtyard snow/cobbles at sunset/night!
   if (night || sunset) {

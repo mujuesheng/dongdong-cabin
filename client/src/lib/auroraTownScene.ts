@@ -15,6 +15,7 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+import { drawGraniteBoulder } from './newOutdoorScenes';
 
 export const AURORA_W = 640;
 export const AURORA_H = 360;
@@ -1948,24 +1949,24 @@ function drawBoulderRimmedCrystalLake(
     rect(ctx, sx, sy - 3, 1, 7, col);
   }
 
-  // 6. Sculpted Snow-Capped Mossy Alpine Boulders & Winter Cattail Reeds rimming the shore!
+  // 6. Sculpted Faceted Snow-Capped Alpine Granite Boulders & Winter Cattail Reeds rimming the shore!
   const drawSnowBoulder = (bx: number, by: number, rx: number, ry: number, seed: number) => {
-    const sBase = skyMode === 'night' ? '#475975' : '#6b7d94';
-    const sHi = shadeHex(sBase, 0.24);
-    const sSh = shadeHex(sBase, -0.32);
-    fillPixelEllipse(ctx, bx + 2, by + 3, rx + 2, ry + 1, 'rgba(15, 29, 54, 0.3)');
-    fillPixelEllipse(ctx, bx, by, rx + 2, ry + 2, '#1e293b');
-    fillPixelEllipse(ctx, bx, by, rx, ry, sBase);
-    fillPixelEllipse(ctx, bx + 2, by + 2, Math.max(3, rx - 3), Math.max(2, ry - 2), sSh);
-    fillPixelEllipse(ctx, bx - 2, by - 2, Math.max(3, rx - 3), Math.max(2, ry - 3), sHi);
-    // Frosted mossy lichen patch
-    if (hash2d(bx, seed) > 0.4) {
-      rect(ctx, bx - Math.floor(rx * 0.4), by + 1, Math.max(4, Math.floor(rx * 0.5)), 3, '#3b6e5c');
-      rect(ctx, bx - Math.floor(rx * 0.3), by + 1, Math.max(2, Math.floor(rx * 0.3)), 1, '#5fa388');
-    }
-    // Thick snow cap heaped on boulder crown
-    fillPixelEllipse(ctx, bx - 1, by - Math.floor(ry * 0.55), Math.max(4, rx - 2), Math.max(3, Math.floor(ry * 0.52)), snowMid);
-    fillPixelEllipse(ctx, bx - 2, by - Math.floor(ry * 0.65), Math.max(3, rx - 4), Math.max(2, Math.floor(ry * 0.35)), snowHi);
+    const sBase = skyMode === 'night' ? '#475975' : skyMode === 'sunset' ? '#636d85' : '#6b7d94';
+    const bw = Math.max(16, Math.round(rx * 2.2));
+    const bh = Math.max(14, Math.round(ry * 2.15));
+    drawGraniteBoulder(
+      ctx,
+      Math.round(bx - bw * 0.5),
+      Math.round(by - bh * 0.52),
+      bw,
+      bh,
+      sBase,
+      hash2d(bx, seed) > 0.42,
+      true,
+      seed,
+      'winter',
+      skyMode
+    );
   };
 
   // Back/side boulders along shoreline
@@ -2036,79 +2037,183 @@ function drawHiResSprucePine(
   // Cast snow shadow
   ctx.save();
   ctx.globalAlpha = 0.26;
-  fillPixelEllipse(ctx, x + 3, y + 3, Math.round(30 * scale), Math.round(8 * scale), '#1b3452');
+  fillPixelEllipse(ctx, x + 3, y + 3, Math.round(31 * scale), Math.round(8 * scale), '#1b3452');
   ctx.restore();
 
-  // Gnarled textured bark trunk + snow mounds heaped around exposed roots
-  const trunkH = Math.round(28 * scale);
+  // Gnarled textured bark trunk + stepped irregular snow drifts banked around roots
+  const trunkH = Math.round(30 * scale);
   const trunkW = Math.max(6, Math.round(11 * scale));
   const halfT = Math.floor(trunkW / 2);
   rect(ctx, x - halfT - 2, y - trunkH, trunkW + 4, trunkH + 2, '#1e110a');
   for (let ty = y - trunkH; ty <= y; ty += 2) {
     rect(ctx, x - halfT, ty, trunkW, 2, '#5c361e');
     rect(ctx, x - halfT, ty, Math.max(2, Math.floor(trunkW * 0.36)), 2, '#825030');
-    if (hash2d(ty, seed) > 0.65) {
+    if (hash2d(ty, seed) > 0.62) {
       rect(ctx, x + 1, ty, 2, 2, '#3d2213');
     }
   }
+  const snowSh = skyMode === 'night' ? '#6c8fb8' : skyMode === 'sunset' ? '#b89ab5' : '#9dc2e6';
   const snowMid = skyMode === 'night' ? '#a6c6e6' : skyMode === 'sunset' ? '#eccce0' : '#dbeafe';
   const snowHi = skyMode === 'night' ? '#d4e8fa' : skyMode === 'sunset' ? '#fff2f7' : '#ffffff';
-  fillPixelEllipse(ctx, x - Math.round(8 * scale), y + 1, Math.round(10 * scale), Math.round(4 * scale), snowMid);
-  fillPixelEllipse(ctx, x - Math.round(9 * scale), y, Math.round(7 * scale), Math.round(2.5 * scale), snowHi);
-  fillPixelEllipse(ctx, x + Math.round(8 * scale), y + 2, Math.round(9 * scale), Math.round(3.5 * scale), snowMid);
+
+  // Irregular stepped root snow banks (no uniform ovals)
+  const driftL = Math.round(15 * scale);
+  const driftR = Math.round(14 * scale);
+  rect(ctx, x - driftL, y - 1, driftL + driftR, 4, snowSh);
+  rect(ctx, x - driftL + 2, y - 3, Math.round(13 * scale), 4, snowMid);
+  rect(ctx, x - driftL + 4, y - 4, Math.round(8 * scale), 2, snowHi);
+  rect(ctx, x + 2, y - 2, Math.round(10 * scale), 3, snowMid);
+  rect(ctx, x + 3, y - 3, Math.round(6 * scale), 1, snowHi);
 
   // 4-tone deep alpine spruce palette
-  const out = '#091b21';
+  const out = '#07141a';
+  const pocket = '#0a1e24';
   const deep = skyMode === 'night' ? '#0d262e' : skyMode === 'sunset' ? '#17303b' : '#123836';
   const mid = skyMode === 'night' ? '#163d47' : skyMode === 'sunset' ? '#224854' : '#1d544f';
   const lit = skyMode === 'night' ? '#235963' : skyMode === 'sunset' ? '#316570' : '#2c756c';
 
-  const tiers = [
-    { oy: 22, w: 72, h: 26, swMul: 0.25 },
-    { oy: 42, w: 58, h: 24, swMul: 0.5 },
-    { oy: 60, w: 44, h: 22, swMul: 0.75 },
-    { oy: 76, w: 28, h: 20, swMul: 1.0 },
-  ];
+  // Helper: draw one ragged, drooping asymmetric spruce needle-bough cluster + contoured pixel snow cushion
+  const drawDroopingBoughCluster = (
+    bx: number,
+    by: number,
+    bw: number,
+    bh: number,
+    leanDir: number,
+    isLeftLit: boolean,
+    snowHeavy: boolean,
+    bSeed: number
+  ) => {
+    const ibx = Math.round(bx);
+    const iby = Math.round(by);
+    const w = Math.max(8, Math.round(bw));
+    const h = Math.max(7, Math.round(bh));
+    const hw = Math.floor(w / 2);
 
-  for (let ti = 0; ti < tiers.length; ti++) {
-    const tr = tiers[ti];
-    const tw = Math.round(tr.w * scale);
-    const th = Math.round(tr.h * scale);
-    const ty = y - Math.round(tr.oy * scale);
-    const sx = x + Math.round(sway * tr.swMul);
-    const halfBase = Math.round(tw / 2);
+    // 1. Deep underside overhang shadow pocket & jagged dark outline silhouette
+    for (let dy = 0; dy < h; dy++) {
+      const f = dy / Math.max(1, h - 1);
+      // Drooping flared bough profile with irregular serrated needle teeth along outer edges
+      const flare = Math.pow(f, 0.72);
+      const toothL = Math.round((hash2d(bSeed + dy * 3, 19) - 0.35) * 4 * scale);
+      const toothR = Math.round((hash2d(bSeed + dy * 5, 23) - 0.35) * 4 * scale);
+      const rowLeft = ibx - Math.max(2, Math.round(hw * (0.22 + flare * 0.82))) + toothL + Math.round(leanDir * f * 2);
+      const rowRight = ibx + Math.max(2, Math.round(hw * (0.22 + flare * 0.82))) + toothR + Math.round(leanDir * f * 2);
+      const rowW = Math.max(4, rowRight - rowLeft);
+      const py = iby + dy;
 
-    // Feathery serrated pine bough silhouette
-    for (let dy = 0; dy < th; dy++) {
-      const frac = dy / Math.max(1, th - 1);
-      const feather = Math.sin(dy * 0.9 + ti) * 1.6;
-      const hs = Math.max(2, Math.round(halfBase * (0.14 + frac * 0.86) + feather));
-      const sy = ty - th + dy;
-      rect(ctx, sx - hs - 2, sy, hs * 2 + 4, 1, out);
-      rect(ctx, sx - hs, sy, hs * 2, 1, dy > th - 6 ? deep : mid);
-      // Sunlit left spruce needles
-      rect(ctx, sx - hs + 1, sy, Math.max(2, Math.round(hs * 0.95)), 1, lit);
-      // Snow blanket draped heavily across top & left of every pine tier!
-      if (dy < th * 0.54) {
-        const snowSpan = Math.max(3, Math.round(hs * 1.75));
-        rect(ctx, sx - hs + 1, sy, snowSpan, 1, snowMid);
-        if (dy < th * 0.34) {
-          rect(ctx, sx - hs + 2, sy, Math.max(2, Math.round(hs * 1.35)), 1, snowHi);
-        }
+      // Crisp 1-2px outer silhouette outline
+      rect(ctx, rowLeft - 2, py, rowW + 4, 1, out);
+      if (dy === 0) rect(ctx, rowLeft, py - 1, rowW, 1, out);
+
+      // Base foliage fill: deep shadow underside on lower fringe & right flank, sunlit spruce on left
+      const baseCol = dy >= h - 3 ? pocket : dy >= h - 5 ? deep : mid;
+      rect(ctx, rowLeft, py, rowW, 1, baseCol);
+      if (isLeftLit && dy < h - 2) {
+        const litW = Math.max(2, Math.round(rowW * (0.42 + hash2d(dy, bSeed + 7) * 0.16)));
+        rect(ctx, rowLeft + 1, py, litW, 1, lit);
+      }
+      // Interior deep-spruce needle crevice pocket
+      if (dy > Math.floor(h * 0.42) && dy < h - 2 && rowW > 10) {
+        const pOff = Math.round((hash2d(bSeed + dy, 31) - 0.4) * rowW * 0.35);
+        rect(ctx, ibx + pOff - 2, py, Math.max(3, Math.round(rowW * 0.22)), 1, pocket);
       }
     }
 
-    // Heavy drooping sculpted snow pillows resting along each bough edge!
-    const pillowCount = ti === 3 ? 3 : 5;
-    for (let p = 0; p < pillowCount; p++) {
-      const u = (p / (pillowCount - 1)) * 2 - 1;
-      const px0 = sx + Math.round(u * (halfBase - Math.round(5 * scale)));
-      const py0 = ty - Math.round(2 * scale) + Math.abs(Math.round(u * 2));
-      const prx = Math.max(4, Math.round((8 - ti * 0.9) * scale));
-      const pry = Math.max(3, Math.round((4.5 - ti * 0.4) * scale));
-      fillPixelEllipse(ctx, px0, py0 + 2, prx + 1, pry + 1, deep);
-      fillPixelEllipse(ctx, px0, py0, prx, pry, snowMid);
-      fillPixelEllipse(ctx, px0 - 1, py0 - 1, Math.max(2, prx - 2), Math.max(2, pry - 1), snowHi);
+    // Serrated hanging needle tip spears poking below the bottom fringe of the bough!
+    const spearCount = Math.max(2, Math.floor(w / Math.max(5, Math.round(6.5 * scale))));
+    for (let s = 0; s < spearCount; s++) {
+      const su = spearCount === 1 ? 0 : (s / (spearCount - 1)) * 2 - 1;
+      const sx0 = ibx + Math.round(su * (hw - 2)) + Math.round(leanDir * 2);
+      const drop = Math.max(2, Math.round((2 + hash2d(bSeed + s, 43) * 3.5) * scale));
+      rect(ctx, sx0 - 1, iby + h - 1, 3, drop + 1, out);
+      rect(ctx, sx0, iby + h - 1, 1, drop, s === 0 && isLeftLit ? mid : deep);
+    }
+
+    // 2. Contoured irregular pixel snow cushion draped along upper sloping curve of the bough!
+    if (snowHeavy) {
+      const snowRows = Math.max(3, Math.round(h * (0.46 + hash2d(bSeed, 59) * 0.14)));
+      for (let dy = 0; dy < snowRows; dy++) {
+        const f = dy / Math.max(1, h - 1);
+        const flare = Math.pow(f, 0.72);
+        const droopShift = Math.round(leanDir * f * 2);
+        const sLeft = ibx - Math.max(2, Math.round(hw * (0.2 + flare * 0.78))) + droopShift + 1;
+        // Asymmetric snow coverage: slightly deeper on sunlit windward left, scalloped edge on bottom
+        const rightCut = Math.round(hash2d(bSeed + dy * 7, 61) * 3 * scale);
+        const sRight = ibx + Math.max(2, Math.round(hw * (0.18 + flare * 0.72))) + droopShift - rightCut;
+        const sW = Math.max(3, sRight - sLeft);
+        const py = iby + dy;
+        const isBottomLip = dy >= snowRows - 2;
+        rect(ctx, sLeft, py, sW, 1, isBottomLip ? snowSh : snowMid);
+        if (dy < Math.max(2, snowRows - 2)) {
+          const hiW = Math.max(2, Math.round(sW * (isLeftLit ? 0.72 : 0.48)));
+          rect(ctx, sLeft + 1, py, hiW, 1, snowHi);
+        }
+        // Dark crisp contact shadow right under snow lip
+        if (dy === snowRows - 1 && py + 1 < iby + h) {
+          rect(ctx, sLeft + 1, py + 1, Math.max(2, sW - 2), 1, pocket);
+        }
+      }
+    }
+  };
+
+  // 5 Overlapping Asymmetric Bough Tiers (from widest base up to ragged alpine crown)
+  const tiers = [
+    { oy: 20, span: 68, bh: 21, count: 4, swMul: 0.22 },
+    { oy: 37, span: 58, bh: 20, count: 4, swMul: 0.42 },
+    { oy: 53, span: 46, bh: 18, count: 3, swMul: 0.62 },
+    { oy: 68, span: 34, bh: 16, count: 3, swMul: 0.82 },
+    { oy: 82, span: 20, bh: 15, count: 2, swMul: 1.0 },
+  ];
+
+  const treeLean = (hash2d(seed, 101) - 0.5) * 6 * scale;
+  for (let ti = 0; ti < tiers.length; ti++) {
+    const tr = tiers[ti]!;
+    const tierY = y - Math.round(tr.oy * scale);
+    const halfSpan = Math.round(tr.span * 0.5 * scale);
+    const tierX = x + Math.round(sway * tr.swMul + treeLean * tr.swMul);
+    const boughH = Math.max(8, Math.round(tr.bh * scale));
+
+    // Deep interior dark-spruce core pocket tying bough clusters together cleanly
+    const coreW = Math.max(8, Math.round(halfSpan * 1.35));
+    rect(ctx, tierX - Math.floor(coreW / 2) - 1, tierY - boughH + 3, coreW + 2, boughH - 2, out);
+    rect(ctx, tierX - Math.floor(coreW / 2), tierY - boughH + 4, coreW, boughH - 4, pocket);
+
+    // Individual ragged drooping outer & inner bough clusters (outer first, center front overlapping!)
+    for (let bi = 0; bi < tr.count; bi++) {
+      const u = tr.count === 1 ? 0 : (bi / (tr.count - 1)) * 2 - 1;
+      const bSeed = seed * 37 + ti * 19 + bi * 11;
+      const asymX = Math.round((hash2d(bSeed, 13) - 0.5) * 7 * scale);
+      const asymY = Math.round((hash2d(bSeed, 17) - 0.35) * 4 * scale);
+      const droopY = Math.round(Math.abs(u) * 5 * scale);
+      const bx0 = tierX + Math.round(u * halfSpan * 0.72) + asymX;
+      const by0 = tierY - boughH + droopY + asymY;
+      const bW = Math.round((20 - ti * 1.4 + hash2d(bSeed, 29) * 8) * scale);
+      const bH = Math.round((tr.bh - 2 + hash2d(bSeed, 31) * 4) * scale);
+      drawDroopingBoughCluster(
+        bx0,
+        by0,
+        bW,
+        bH,
+        u < -0.15 ? -1 : u > 0.15 ? 1 : 0,
+        u <= 0.25,
+        true,
+        bSeed
+      );
+    }
+  }
+
+  // Ragged wind-sculpted frosted crown spire at tree apex
+  const topX = x + Math.round(sway * 1.1 + treeLean);
+  const topY = y - Math.round(97 * scale);
+  const spireH = Math.max(10, Math.round(16 * scale));
+  for (let dy = 0; dy < spireH; dy++) {
+    const f = dy / Math.max(1, spireH - 1);
+    const hw = Math.max(1, Math.round((1 + f * 6.5) * scale));
+    const jag = Math.round((hash2d(seed + dy, 83) - 0.5) * 2);
+    rect(ctx, topX - hw - 1 + jag, topY + dy, hw * 2 + 2, 1, out);
+    rect(ctx, topX - hw + jag, topY + dy, hw * 2, 1, dy < spireH * 0.65 ? snowMid : mid);
+    if (dy < spireH * 0.55) {
+      rect(ctx, topX - hw + jag, topY + dy, Math.max(1, hw), 1, snowHi);
     }
   }
 }
@@ -2206,9 +2311,44 @@ function drawHiResAuroraStation(
   // Snow tufts along platform corners
   fillPixelEllipse(ctx, 44, 471, 14, 4, '#ffffff');
   fillPixelEllipse(ctx, 232, 471, 14, 4, '#ffffff');
-  // Timber entrance steps descending to promenade
-  drawBevelPanel(ctx, 124, 496, 56, 10, '#a36b3e', '#23140e', 2);
-  drawBevelPanel(ctx, 118, 504, 68, 10, '#b57b4a', '#23140e', 2);
+  // Carved Stone Cheek Walls + 3-Tier Snow-Dusted Alpine Station Entrance Steps (x: 110..194, y: 486..516)
+  // Soft stair cast shadow onto snow promenade
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  rect(ctx, 108, 514, 90, 5, '#1b3452');
+  ctx.restore();
+  // 3 Graduated stone-rimmed timber treads with bright nosing, cast riser shadows & snow-dusted corners
+  const stSteps: readonly { x: number; y: number; w: number; h: number; base: string; hi: string }[] = [
+    { x: 124, y: 488, w: 56, h: 9, base: '#96613a', hi: '#c98e59' },
+    { x: 120, y: 496, w: 64, h: 10, base: '#a36b3e', hi: '#d69c65' },
+    { x: 116, y: 505, w: 72, h: 10, base: '#b07645', hi: '#e2aa73' },
+  ];
+  for (let si = 0; si < stSteps.length; si++) {
+    const st = stSteps[si]!;
+    drawBevelPanel(ctx, st.x, st.y, st.w, st.h, st.base, '#23140e', 2);
+    // Sunlit tread nosing lip
+    rect(ctx, st.x + 2, st.y + 2, st.w - 4, 2, st.hi);
+    // Deep cast riser shadow directly below the overhanging tread lip
+    rect(ctx, st.x + 2, st.y + 5, st.w - 4, 2, '#3d2211');
+    rect(ctx, st.x + 2, st.y + 7, st.w - 4, 1, '#59331a');
+    // Subtle vertical plank join notches
+    rect(ctx, st.x + Math.floor(st.w * 0.35), st.y + 2, 1, 3, '#6b3e1f');
+    rect(ctx, st.x + Math.floor(st.w * 0.68), st.y + 2, 1, 3, '#6b3e1f');
+    // Crisp snow-dusted outer corners on each tread!
+    rect(ctx, st.x + 2, st.y + 2, 11, 3, '#dbeafe');
+    rect(ctx, st.x + 3, st.y + 2, 8, 2, '#ffffff');
+    rect(ctx, st.x + st.w - 13, st.y + 2, 11, 3, '#dbeafe');
+    rect(ctx, st.x + st.w - 11, st.y + 2, 8, 2, '#ffffff');
+  }
+  // Flanking carved fieldstone cheek walls with beveled capstones & snow caps
+  for (const cx0 of [110, 182]) {
+    drawFieldstoneWall(ctx, cx0, 486, 12, 29, '#7d8a9c', '#1e293b', 10, 9, cx0 + 7, true);
+    drawBevelPanel(ctx, cx0 - 2, 484, 16, 6, '#94a3b8', '#1e293b', 1);
+    drawSnowBlanketStrip(ctx, cx0 - 2, 480, 16, 5, cx0 + 13, skyMode);
+    // Stepped lower cheek nose at promenade edge
+    drawBevelPanel(ctx, cx0 - 1, 505, 14, 10, '#7d8a9c', '#1e293b', 1);
+    rect(ctx, cx0 + 1, 504, 10, 2, '#ffffff');
+  }
 
   // Cozy glowing paned ticket/waiting booth tucked on platform (x: 138..214, y: 392..470)
   drawWoodPlanks(ctx, 136, 392, 80, 78, '#7d4a26', '#23140e', true, 10, 47);
@@ -2630,12 +2770,33 @@ function drawHiResSnowstormManor(
     // ========================================================================
     // BEFORE CLEAR: 未净化 · 阴暗压抑诡异 (Corrupted Gothic Snowstorm Manor)
     // ========================================================================
-    // 1. Dark Brooding Basalt-Violet Cliff Pedestal (x: 1024..1280, y: 424..518)
+    // 1. Dark Brooding Basalt-Violet Cliff Pedestal with Jagged Faceted Cliff Rock Buttresses & Snow Drifts (x: 994..1280, y: 418..520)
     drawFieldstoneWall(ctx, 1024, 424, 256, 94, '#1b182e', '#0a0814', 24, 14, 91, false);
+    // Vertical cliff rock buttress piers & dark basalt fracture crags breaking the rectangular wall
+    for (const bx0 of [1034, 1072, 1196, 1244]) {
+      drawBevelPanel(ctx, bx0, 424, 16, 92, '#24203b', '#0a0814', 2);
+      rect(ctx, bx0 + 2, 428, 3, 84, '#363157');
+      rect(ctx, bx0 + 11, 428, 3, 84, '#110f21');
+    }
     // Frosted gloomy slate snow crust along cliff ledge
     rect(ctx, 1020, 418, 260, 10, '#141226');
     rect(ctx, 1022, 419, 256, 6, '#393654');
     rect(ctx, 1024, 419, 252, 2, '#64618a');
+    // Jagged faceted dark-basalt cliff rock buttress clusters flanking left slope, cliff base & right edge!
+    const darkCliffBoulders: readonly [number, number, number, number, string, number][] = [
+      [992, 474, 46, 44, '#24203b', 801],
+      [1014, 452, 38, 36, '#2b2645', 802],
+      [1028, 488, 38, 30, '#1e1a33', 803],
+      [1058, 494, 34, 24, '#26223d', 804],
+      [1202, 492, 38, 26, '#24203b', 805],
+      [1234, 472, 44, 46, '#1c1830', 806],
+    ];
+    for (const [rx, ry, rw, rh, col, bSeed] of darkCliffBoulders) {
+      drawGraniteBoulder(ctx, rx, ry, rw, rh, col, false, false, bSeed, 'winter', 'night');
+    }
+    // Wind-carved chilled snow drifts banked along cliff foot
+    drawSnowBlanketStrip(ctx, 992, 510, 82, 8, 811, 'night');
+    drawSnowBlanketStrip(ctx, 1200, 510, 78, 8, 812, 'night');
 
     const stoneMain = '#252338';
     const stoneDark = '#181629';
@@ -2772,11 +2933,38 @@ function drawHiResSnowstormManor(
     drawBevelPanel(ctx, mx - 4, 460, 12, 14, '#27233a', '#090714', 2);
     rect(ctx, mx, 465, 4, 5, '#e11d48');
 
-    // Cold gloomy granite steps
-    drawBevelPanel(ctx, mx - 40, 496, 84, 10, '#37344f', '#0b0916', 2);
-    drawBevelPanel(ctx, mx - 48, 505, 100, 11, '#474363', '#0b0916', 2);
-    rect(ctx, mx - 38, 497, 20, 2, '#7c78a3');
-    rect(ctx, mx + 20, 497, 18, 2, '#7c78a3');
+    // Carved Gothic Basalt Cheek Walls + 3-Tier Snow-Dusted Manor Steps with Cast Riser Shadows
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    rect(ctx, mx - 56, 516, 116, 5, '#07050f');
+    ctx.restore();
+    const darkSteps: readonly { x: number; y: number; w: number; h: number; base: string; hi: string }[] = [
+      { x: mx - 36, y: 492, w: 76, h: 9, base: '#302d47', hi: '#565278' },
+      { x: mx - 42, y: 500, w: 88, h: 9, base: '#3a3654', hi: '#645f8a' },
+      { x: mx - 48, y: 508, w: 100, h: 10, base: '#454061', hi: '#746f9c' },
+    ];
+    for (const st of darkSteps) {
+      drawBevelPanel(ctx, st.x, st.y, st.w, st.h, st.base, '#0b0916', 2);
+      rect(ctx, st.x + 2, st.y + 2, st.w - 4, 2, st.hi);
+      // Cast riser shadow below overhanging nosing
+      rect(ctx, st.x + 2, st.y + 5, st.w - 4, 2, '#131124');
+      // Subtle cut-stone block joints
+      rect(ctx, st.x + Math.floor(st.w * 0.3), st.y + 2, 1, st.h - 4, '#1b182e');
+      rect(ctx, st.x + Math.floor(st.w * 0.7), st.y + 2, 1, st.h - 4, '#1b182e');
+      // Frosted snow dusting clinging to outer tread edges
+      rect(ctx, st.x + 2, st.y + 2, 16, 2, '#6c6894');
+      rect(ctx, st.x + 3, st.y + 2, 10, 1, '#a5a1cc');
+      rect(ctx, st.x + st.w - 18, st.y + 2, 16, 2, '#6c6894');
+      rect(ctx, st.x + st.w - 13, st.y + 2, 10, 1, '#a5a1cc');
+    }
+    // Flanking carved gothic stone cheek walls
+    for (const cx0 of [mx - 54, mx + 44]) {
+      drawFieldstoneWall(ctx, cx0, 488, 14, 29, '#2b2740', '#090714', 10, 9, cx0 + 19, false);
+      drawBevelPanel(ctx, cx0 - 2, 485, 18, 6, '#3d3859', '#090714', 1);
+      rect(ctx, cx0, 484, 14, 2, '#7c78a3');
+      drawBevelPanel(ctx, cx0 - 1, 506, 16, 11, '#322e4a', '#090714', 1);
+      rect(ctx, cx0 + 1, 505, 12, 2, '#8b87b5');
+    }
 
     // 6. Twin Eerie Cursed Violet-Crimson Flame Braziers
     for (let side = 0; side < 2; side++) {
@@ -2849,10 +3037,30 @@ function drawHiResSnowstormManor(
   // ==========================================================================
   // AFTER CLEAR: 已净化 · 明亮温馨正常 (Purified Warm Alpine Villa!)
   // ==========================================================================
-  // 1. Warm Sunlit Alpine Cliff Pedestal with Crisp Snow Blanket
+  // 1. Warm Sunlit Alpine Cliff Pedestal with Jagged Faceted Cliff Rock Buttresses & Crisp Snow Drifts
   const cliffBase = skyMode === 'night' ? '#635a50' : '#857868';
   drawFieldstoneWall(ctx, 1024, 424, 256, 94, cliffBase, '#3d342c', 24, 14, 91, true);
+  // Chiseled warm-stone cliff buttress ribs along pedestal face
+  for (const bx0 of [1034, 1072, 1196, 1244]) {
+    drawBevelPanel(ctx, bx0, 424, 16, 92, shadeHex(cliffBase, 0.08), '#3d342c', 2);
+    rect(ctx, bx0 + 2, 428, 3, 84, shadeHex(cliffBase, 0.28));
+    rect(ctx, bx0 + 11, 428, 3, 84, shadeHex(cliffBase, -0.24));
+  }
   drawSnowBlanketStrip(ctx, 1020, 418, 260, 11, 92, skyMode);
+  // Jagged faceted warm-alpine cliff rock buttress boulders flanking the wall + banked snow drifts!
+  const warmCliffBoulders: readonly [number, number, number, number, string, number][] = [
+    [992, 474, 46, 44, cliffBase, 821],
+    [1014, 452, 38, 36, shadeHex(cliffBase, 0.1), 822],
+    [1028, 488, 38, 30, shadeHex(cliffBase, -0.12), 823],
+    [1058, 494, 34, 24, cliffBase, 824],
+    [1202, 492, 38, 26, cliffBase, 825],
+    [1234, 472, 44, 46, shadeHex(cliffBase, -0.14), 826],
+  ];
+  for (const [rx, ry, rw, rh, col, bSeed] of warmCliffBoulders) {
+    drawGraniteBoulder(ctx, rx, ry, rw, rh, col, true, false, bSeed, 'winter', skyMode);
+  }
+  drawSnowBlanketStrip(ctx, 992, 510, 82, 8, 831, skyMode);
+  drawSnowBlanketStrip(ctx, 1200, 510, 78, 8, 832, skyMode);
 
   const stoneMain = skyMode === 'night' ? '#c2b097' : '#ddd0bc';
   const stoneWarm = skyMode === 'night' ? '#a8947b' : '#c2b097';
@@ -3012,20 +3220,44 @@ function drawHiResSnowstormManor(
   rect(ctx, wrX - 5, wrY - 11, 10, 4, '#dc2626');
   rect(ctx, wrX - 2, wrY - 10, 4, 3, '#fde047');
 
-  // Golden Porch Light Spill cascading down the clean snow-dusted sandstone steps!
+  // Golden Porch Light Spill cascading down Carved Sandstone Cheek Walls & 3-Tier Snow-Dusted Manor Steps!
   drawPixelGlow(ctx, mx + 2, 476, 52, '#fde047', 0.34 + 0.04 * Math.sin(t * 3.4), 38, 4);
-  drawBevelPanel(ctx, mx - 40, 496, 84, 10, '#d6c6ae', '#5c4b3b', 2);
-  drawBevelPanel(ctx, mx - 48, 505, 100, 11, '#e5d9c5', '#5c4b3b', 2);
-  // Warm golden doorway light spill across the steps
   ctx.save();
-  ctx.globalAlpha = 0.38;
-  rect(ctx, mx - 20, 498, 44, 7, '#fef08a');
-  rect(ctx, mx - 28, 507, 60, 8, '#fde047');
+  ctx.globalAlpha = 0.26;
+  rect(ctx, mx - 56, 516, 116, 5, '#1b3452');
   ctx.restore();
-  rect(ctx, mx - 38, 497, 16, 3, '#ffffff');
-  rect(ctx, mx + 24, 497, 16, 3, '#ffffff');
-  rect(ctx, mx - 46, 506, 18, 3, '#ffffff');
-  rect(ctx, mx + 30, 506, 18, 3, '#ffffff');
+  const warmSteps: readonly { x: number; y: number; w: number; h: number; base: string; hi: string; spillW: number }[] = [
+    { x: mx - 36, y: 492, w: 76, h: 9, base: '#ccbba2', hi: '#f2e8d8', spillW: 36 },
+    { x: mx - 42, y: 500, w: 88, h: 9, base: '#d9cab4', hi: '#faf3e6', spillW: 48 },
+    { x: mx - 48, y: 508, w: 100, h: 10, base: '#e5d9c5', hi: '#ffffff', spillW: 60 },
+  ];
+  for (const st of warmSteps) {
+    drawBevelPanel(ctx, st.x, st.y, st.w, st.h, st.base, '#5c4b3b', 2);
+    rect(ctx, st.x + 2, st.y + 2, st.w - 4, 2, st.hi);
+    // Crisp cast riser shadow beneath each step nosing
+    rect(ctx, st.x + 2, st.y + 5, st.w - 4, 2, '#7d6b58');
+    // Subtle sandstone masonry seams
+    rect(ctx, st.x + Math.floor(st.w * 0.3), st.y + 2, 1, st.h - 4, '#9c8a75');
+    rect(ctx, st.x + Math.floor(st.w * 0.7), st.y + 2, 1, st.h - 4, '#9c8a75');
+    // Warm golden porch light spill across center of each tread
+    ctx.save();
+    ctx.globalAlpha = 0.38;
+    rect(ctx, Math.round(mx + 2 - st.spillW / 2), st.y + 2, st.spillW, st.h - 4, '#fef08a');
+    ctx.restore();
+    // Crisp snow dusting banked along outer tread corners
+    rect(ctx, st.x + 2, st.y + 2, 15, 3, '#dbeafe');
+    rect(ctx, st.x + 3, st.y + 2, 11, 2, '#ffffff');
+    rect(ctx, st.x + st.w - 17, st.y + 2, 15, 3, '#dbeafe');
+    rect(ctx, st.x + st.w - 14, st.y + 2, 11, 2, '#ffffff');
+  }
+  // Flanking carved sandstone cheek walls with snow-capped molding
+  for (const cx0 of [mx - 54, mx + 44]) {
+    drawFieldstoneWall(ctx, cx0, 488, 14, 29, stoneWarm, '#5c4b3b', 10, 9, cx0 + 23, true);
+    drawBevelPanel(ctx, cx0 - 2, 485, 18, 6, '#e5d9c5', '#5c4b3b', 1);
+    drawSnowBlanketStrip(ctx, cx0 - 2, 480, 18, 5, cx0 + 31, skyMode);
+    drawBevelPanel(ctx, cx0 - 1, 506, 16, 11, '#d6c6ae', '#5c4b3b', 1);
+    rect(ctx, cx0 + 1, 505, 12, 3, '#ffffff');
+  }
 
   // 8. Twin Warm Golden Alpine Porch Lantern Pillars (replacing dark iron braziers!)
   for (let side = 0; side < 2; side++) {

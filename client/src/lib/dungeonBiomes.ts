@@ -1535,6 +1535,610 @@ function drawBinaryGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, bi
 }
 
 // ============================================================================
+// 4B. Pure Integer Pixel Art Helpers for Parallax Backdrops (Zero shadowBlur)
+// ============================================================================
+
+/** Crisp stepped pixel disc rendered via integer horizontal scanlines. */
+function drawPixelDisc(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  col: string,
+  step = 2
+): void {
+  if (r <= 0) return;
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  const s = Math.max(1, Math.round(step));
+  const r2 = r * r;
+  ctx.fillStyle = col;
+  for (let dy = -r; dy < r; dy += s) {
+    const sampleY = dy + s * 0.5;
+    const rem = r2 - sampleY * sampleY;
+    if (rem <= 0) continue;
+    const hw = Math.max(s, Math.round(Math.sqrt(rem) / s) * s);
+    ctx.fillRect(ix - hw, Math.round(iy + dy), hw * 2, s);
+  }
+}
+
+/** Crisp stepped pixel ellipse (optionally clipped to upper dome). */
+function drawPixelEllipse(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  col: string,
+  step = 2,
+  upperHalfOnly = false
+): void {
+  if (rx <= 0 || ry <= 0) return;
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  const s = Math.max(1, Math.round(step));
+  const maxY = upperHalfOnly ? 0 : ry;
+  ctx.fillStyle = col;
+  for (let dy = -ry; dy < maxY; dy += s) {
+    const ny = (dy + s * 0.5) / ry;
+    const rem = 1 - ny * ny;
+    if (rem <= 0) continue;
+    const hw = Math.max(s, Math.round((rx * Math.sqrt(rem)) / s) * s);
+    ctx.fillRect(ix - hw, Math.round(iy + dy), hw * 2, s);
+  }
+}
+
+/** Crisp stepped hollow pixel ring between innerR and outerR. */
+function drawPixelRing(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+  col: string,
+  step = 2
+): void {
+  if (outerR <= 0) return;
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  const s = Math.max(1, Math.round(step));
+  const o2 = outerR * outerR;
+  const i2 = innerR * innerR;
+  ctx.fillStyle = col;
+  for (let dy = -outerR; dy < outerR; dy += s) {
+    const sampleY = dy + s * 0.5;
+    const oRem = o2 - sampleY * sampleY;
+    if (oRem <= 0) continue;
+    const ow = Math.max(s, Math.round(Math.sqrt(oRem) / s) * s);
+    const iRem = i2 - sampleY * sampleY;
+    if (iRem <= 0) {
+      ctx.fillRect(ix - ow, Math.round(iy + dy), ow * 2, s);
+    } else {
+      const iw = Math.round(Math.sqrt(iRem) / s) * s;
+      const segW = Math.max(s, ow - iw);
+      ctx.fillRect(ix - ow, Math.round(iy + dy), segW, s);
+      ctx.fillRect(ix + iw, Math.round(iy + dy), segW, s);
+    }
+  }
+}
+
+/** Luminous stepped pixel moon/sun disc with glowing rim shading & optional craters. */
+function drawPixelCelestialDisc(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  haloCol: string,
+  outerCol: string,
+  coreCol: string,
+  rimCol: string,
+  craterCol?: string
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  // Subtle stepped halo
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  drawPixelDisc(ctx, ix, iy, r + 8, haloCol, 2);
+  ctx.globalAlpha = 0.24;
+  drawPixelDisc(ctx, ix, iy, r + 4, haloCol, 2);
+  ctx.restore();
+
+  // Main disc + shaded inner crescent body
+  drawPixelDisc(ctx, ix, iy, r, outerCol, 2);
+  drawPixelDisc(ctx, ix - Math.round(r * 0.08), iy - Math.round(r * 0.08), Math.round(r * 0.84), coreCol, 2);
+
+  // Upper-left bright crescent highlight clipped cleanly to the disc
+  const r2 = (r - 2) * (r - 2);
+  const innerOffsetX = Math.round(r * 0.28);
+  const innerOffsetY = Math.round(r * 0.22);
+  const ir2 = (r - 3) * (r - 3);
+  ctx.fillStyle = rimCol;
+  for (let dy = -(r - 2); dy < r - 2; dy += 2) {
+    const sy = dy + 1;
+    const oRem = r2 - sy * sy;
+    if (oRem <= 0) continue;
+    const ow = Math.round(Math.sqrt(oRem) / 2) * 2;
+    const leftEdge = -ow;
+    const shiftY = sy - innerOffsetY;
+    const iRem = ir2 - shiftY * shiftY;
+    const cutLeft = iRem > 0 ? Math.round((innerOffsetX - Math.sqrt(iRem)) / 2) * 2 : ow;
+    const w = Math.min(ow * 2, cutLeft - leftEdge);
+    if (w >= 2) {
+      ctx.fillRect(ix + leftEdge, iy + dy, w, 2);
+    }
+  }
+
+  // Optional pixel craters for moons
+  if (craterCol) {
+    drawPixelDisc(ctx, ix + Math.round(r * 0.26), iy - Math.round(r * 0.18), Math.max(3, Math.round(r * 0.17)), craterCol, 2);
+    drawPixelDisc(ctx, ix - Math.round(r * 0.22), iy + Math.round(r * 0.28), Math.max(2, Math.round(r * 0.13)), craterCol, 2);
+    drawPixelDisc(ctx, ix + Math.round(r * 0.12), iy + Math.round(r * 0.34), Math.max(2, Math.round(r * 0.09)), craterCol, 2);
+  }
+}
+
+/** Ragged serrated conifer pine tree with drooping boughs and optional snowcaps. */
+function drawPixelNotchedTree(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  height: number,
+  baseCol: string,
+  hiCol: string,
+  snowCol?: string
+): void {
+  const ix = Math.round(cx);
+  const topY = Math.round(baseY - height);
+  // Tapered trunk
+  rect(ctx, ix - 3, topY + Math.round(height * 0.35), 6, Math.round(height * 0.65) + 42, baseCol);
+  rect(ctx, ix - 5, baseY - 12, 10, 50, baseCol);
+
+  // Sharp pixel needle spire at apex
+  rect(ctx, ix - 1, topY - 4, 2, 6, snowCol ?? hiCol);
+  rect(ctx, ix - 3, topY + 2, 6, 4, baseCol);
+
+  // 6 serrated overlapping conifer bough tiers
+  const tiers = 6;
+  const tierStep = Math.max(10, Math.round((height - 14) / tiers));
+  for (let t = 0; t < tiers; t++) {
+    const ty = topY + 5 + t * tierStep;
+    const maxW = 7 + t * 5;
+    // Stepped sloping bough body
+    for (let row = 0; row < 4; row++) {
+      const rw = Math.round((maxW * (row + 1.5)) / 4.5);
+      const ry = ty + row * 3;
+      rect(ctx, ix - rw, ry, rw * 2, 3, baseCol);
+      // Sunlit upper-left bough highlight
+      if (row <= 1 && rw > 4) {
+        rect(ctx, ix - rw + 2, ry, Math.max(2, rw - 2), 2, hiCol);
+      }
+    }
+    // Serrated overhanging needle tips at bottom edge of bough
+    const tipY = ty + 11;
+    rect(ctx, ix - maxW - 1, tipY, 4, 3, baseCol);
+    rect(ctx, ix - Math.round(maxW * 0.52), tipY + 1, 4, 3, baseCol);
+    rect(ctx, ix - 2, tipY + 1, 4, 3, baseCol);
+    rect(ctx, ix + Math.round(maxW * 0.52) - 4, tipY + 1, 4, 3, baseCol);
+    rect(ctx, ix + maxW - 3, tipY, 4, 3, baseCol);
+
+    // Optional scalloped snowdrifts clinging to upper bough edges
+    if (snowCol) {
+      const sw = Math.max(4, maxW - 2);
+      rect(ctx, ix - Math.round(sw * 0.65), ty, Math.round(sw * 1.3), 2, snowCol);
+      rect(ctx, ix - sw + 1, ty + 2, Math.round(sw * 0.7), 2, snowCol);
+      rect(ctx, ix + 2, ty + 2, Math.round(sw * 0.7), 2, snowCol);
+      rect(ctx, ix - sw - 1, ty + 5, 4, 2, snowCol);
+      rect(ctx, ix + sw - 3, ty + 5, 4, 2, snowCol);
+    }
+  }
+}
+
+/** Layered multi-cluster organic pixel foliage/blossom canopy. */
+function drawPixelCanopy(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scaleX: number,
+  scaleY: number,
+  darkCol: string,
+  midCol: string,
+  hiCol: string
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  // Lower shadow foliage lobes
+  drawPixelEllipse(ctx, ix - Math.round(24 * scaleX), iy + Math.round(8 * scaleY), Math.round(24 * scaleX), Math.round(14 * scaleY), darkCol, 2);
+  drawPixelEllipse(ctx, ix + Math.round(24 * scaleX), iy + Math.round(8 * scaleY), Math.round(24 * scaleX), Math.round(14 * scaleY), darkCol, 2);
+  drawPixelEllipse(ctx, ix, iy + Math.round(10 * scaleY), Math.round(32 * scaleX), Math.round(15 * scaleY), darkCol, 2);
+
+  // Mid rounded foliage cloud clusters
+  drawPixelEllipse(ctx, ix - Math.round(26 * scaleX), iy + Math.round(2 * scaleY), Math.round(22 * scaleX), Math.round(15 * scaleY), midCol, 2);
+  drawPixelEllipse(ctx, ix + Math.round(26 * scaleX), iy + Math.round(2 * scaleY), Math.round(22 * scaleX), Math.round(15 * scaleY), midCol, 2);
+  drawPixelEllipse(ctx, ix - Math.round(10 * scaleX), iy - Math.round(8 * scaleY), Math.round(24 * scaleX), Math.round(16 * scaleY), midCol, 2);
+  drawPixelEllipse(ctx, ix + Math.round(12 * scaleX), iy - Math.round(6 * scaleY), Math.round(22 * scaleX), Math.round(15 * scaleY), midCol, 2);
+
+  // Sunlit crown blossom / leaf tufts
+  drawPixelEllipse(ctx, ix - Math.round(12 * scaleX), iy - Math.round(12 * scaleY), Math.round(16 * scaleX), Math.round(9 * scaleY), hiCol, 2);
+  drawPixelEllipse(ctx, ix + Math.round(10 * scaleX), iy - Math.round(10 * scaleY), Math.round(13 * scaleX), Math.round(8 * scaleY), hiCol, 2);
+  drawPixelEllipse(ctx, ix - Math.round(28 * scaleX), iy - Math.round(2 * scaleY), Math.round(10 * scaleX), Math.round(6 * scaleY), hiCol, 2);
+
+  // Crisp pixel leaf/petal speckles along silhouette edge
+  rect(ctx, ix - Math.round(44 * scaleX), iy + Math.round(6 * scaleY), 4, 2, midCol);
+  rect(ctx, ix + Math.round(40 * scaleX), iy + Math.round(4 * scaleY), 4, 2, midCol);
+  rect(ctx, ix - Math.round(20 * scaleX), iy + Math.round(20 * scaleY), 4, 2, darkCol);
+  rect(ctx, ix + Math.round(16 * scaleX), iy + Math.round(18 * scaleY), 4, 2, darkCol);
+  rect(ctx, ix - Math.round(4 * scaleX), iy - Math.round(20 * scaleY), 4, 2, hiCol);
+}
+
+/** Helper to draw a stepped pixel diagonal branch segment. */
+function drawPixelLimb(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  thickStart: number,
+  thickEnd: number,
+  col: string
+): void {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const steps = Math.max(4, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 3));
+  ctx.fillStyle = col;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const px = Math.round(x0 + dx * t);
+    const py = Math.round(y0 + dy * t);
+    const th = Math.max(2, Math.round(thickStart + (thickEnd - thickStart) * t));
+    ctx.fillRect(px - (th >> 1), py - (th >> 1), th, th);
+  }
+}
+
+/** Crooked forked gnarled dead tree (replaces flat T-cross silhouettes). */
+function drawPixelGnarledTree(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  topY: number,
+  bottomY: number,
+  mainCol: string,
+  hiCol: string,
+  seed: number
+): void {
+  const ix = Math.round(cx);
+  const lean = seed % 2 === 0 ? 1 : -1;
+  const midY = Math.round((topY + bottomY) * 0.52);
+
+  // Flared gnarled roots
+  drawPixelLimb(ctx, ix, bottomY - 26, ix - 20, bottomY + 6, 7, 3, mainCol);
+  drawPixelLimb(ctx, ix, bottomY - 24, ix + 18, bottomY + 6, 7, 3, mainCol);
+  // Crooked tapered trunk
+  drawPixelLimb(ctx, ix, bottomY + 4, ix + lean * 5, midY, 12, 8, mainCol);
+  drawPixelLimb(ctx, ix + lean * 5, midY, ix - lean * 4, topY + 20, 8, 5, mainCol);
+  // Subtle bark rim light
+  drawPixelLimb(ctx, ix - 3, bottomY - 8, ix + lean * 5 - 3, midY + 4, 2, 2, hiCol);
+
+  // Left crooked forked bough + upward hooked twigs
+  const lForkX = ix - 16 - (seed % 3) * 4;
+  const lForkY = topY + 34 + (seed % 2) * 10;
+  drawPixelLimb(ctx, ix + lean * 3, midY - 12, lForkX, lForkY, 6, 3, mainCol);
+  drawPixelLimb(ctx, lForkX, lForkY, lForkX - 14, lForkY - 14, 3, 2, mainCol);
+  drawPixelLimb(ctx, lForkX, lForkY, lForkX - 6, lForkY - 20, 3, 2, mainCol);
+  drawPixelLimb(ctx, lForkX - 8, lForkY + 2, lForkX - 18, lForkY + 6, 2, 2, hiCol);
+
+  // Right crooked forked bough + upward hooked twigs
+  const rForkX = ix + 18 + (seed % 2) * 5;
+  const rForkY = topY + 26 + ((seed + 1) % 3) * 8;
+  drawPixelLimb(ctx, ix - lean * 2, topY + 44, rForkX, rForkY, 5, 3, mainCol);
+  drawPixelLimb(ctx, rForkX, rForkY, rForkX + 14, rForkY - 16, 3, 2, mainCol);
+  drawPixelLimb(ctx, rForkX, rForkY, rForkX + 4, rForkY - 22, 3, 2, mainCol);
+
+  // Crown crooked split
+  drawPixelLimb(ctx, ix - lean * 4, topY + 22, ix - lean * 12, topY + 2, 4, 2, mainCol);
+  drawPixelLimb(ctx, ix - lean * 4, topY + 22, ix + lean * 10, topY + 6, 4, 2, mainCol);
+}
+
+/** Sharp faceted beveled hexagonal crystal spire (upward or downward stalactite). */
+function drawPixelCrystalSpire(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  w: number,
+  h: number,
+  bodyCol: string,
+  lightCol: string,
+  darkCol: string,
+  pointingDown = false
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(baseY);
+  const halfW = Math.max(4, Math.round(w / 2));
+  const tipH = Math.max(10, Math.round(h * 0.34));
+  const shaftH = Math.max(8, h - tipH);
+
+  if (!pointingDown) {
+    const shaftTop = iy - shaftH;
+    // Prism shaft with 3-plane beveled facets (left lit, center body, right dark)
+    rect(ctx, ix - halfW, shaftTop, halfW * 2, shaftH + 8, bodyCol);
+    rect(ctx, ix - halfW, shaftTop, Math.max(3, Math.round(halfW * 0.65)), shaftH + 8, lightCol);
+    rect(ctx, ix + Math.round(halfW * 0.35), shaftTop, Math.max(3, Math.round(halfW * 0.65)), shaftH + 8, darkCol);
+    // Pointed beveled crystal tip
+    for (let dy = 0; dy < tipH; dy += 2) {
+      const t = dy / tipH; // 0 at apex, 1 at shaft shoulder
+      const rw = Math.max(1, Math.round(halfW * t));
+      const py = shaftTop - tipH + dy;
+      rect(ctx, ix - rw, py, rw * 2, 2, bodyCol);
+      if (rw >= 3) {
+        rect(ctx, ix - rw, py, Math.max(2, Math.round(rw * 0.7)), 2, lightCol);
+        rect(ctx, ix + Math.round(rw * 0.35), py, Math.max(2, Math.round(rw * 0.65)), 2, darkCol);
+      }
+    }
+    // Crisp specular ridge glint
+    rect(ctx, ix - 2, shaftTop - Math.round(tipH * 0.6), 2, Math.round(h * 0.55), '#ffffff');
+  } else {
+    const shaftBot = iy + shaftH;
+    // Stalactite shaft hanging from baseY downward
+    rect(ctx, ix - halfW, iy, halfW * 2, shaftH, bodyCol);
+    rect(ctx, ix - halfW, iy, Math.max(3, Math.round(halfW * 0.65)), shaftH, lightCol);
+    rect(ctx, ix + Math.round(halfW * 0.35), iy, Math.max(3, Math.round(halfW * 0.65)), shaftH, darkCol);
+    // Pointed downward crystal apex
+    for (let dy = 0; dy < tipH; dy += 2) {
+      const t = 1 - dy / tipH;
+      const rw = Math.max(1, Math.round(halfW * t));
+      const py = shaftBot + dy;
+      rect(ctx, ix - rw, py, rw * 2, 2, bodyCol);
+      if (rw >= 3) {
+        rect(ctx, ix - rw, py, Math.max(2, Math.round(rw * 0.7)), 2, lightCol);
+        rect(ctx, ix + Math.round(rw * 0.35), py, Math.max(2, Math.round(rw * 0.65)), 2, darkCol);
+      }
+    }
+    rect(ctx, ix - 2, iy + 6, 2, Math.round(h * 0.5), '#ffffff');
+  }
+}
+
+/** Authentic toothed circular pixel gear with spokes & hub cutout (pure integer fillRect, zero rotate blur). */
+function drawPixelGear(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  teeth: number,
+  angle: number,
+  col: string,
+  hiCol: string,
+  holeCol: string,
+  hubCol: string
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  const toothSize = r >= 26 ? 6 : 4;
+  // Crisp toothed outer cogs snapped to 2px grid
+  for (let t = 0; t < teeth; t++) {
+    const a = angle + (t * Math.PI * 2) / teeth;
+    const tx = ix + Math.round((Math.cos(a) * (r + 2)) / 2) * 2;
+    const ty = iy + Math.round((Math.sin(a) * (r + 2)) / 2) * 2;
+    rect(ctx, tx - (toothSize >> 1), ty - (toothSize >> 1), toothSize, toothSize, col);
+    rect(ctx, tx - (toothSize >> 1), ty - (toothSize >> 1), toothSize, 2, hiCol);
+  }
+  // Outer circular gear rim + metallic bevel ring
+  drawPixelDisc(ctx, ix, iy, r, col, 2);
+  drawPixelRing(ctx, ix, iy, r - 2, r - 4, hiCol, 2);
+  // Hollow circular interior cutout
+  const innerR = Math.max(6, r - 8);
+  drawPixelDisc(ctx, ix, iy, innerR, holeCol, 2);
+  // 4 rotating stepped pixel spokes
+  for (let s = 0; s < 4; s++) {
+    const a = angle + (s * Math.PI) / 2;
+    const sx = ix + Math.round(Math.cos(a) * (innerR + 1));
+    const sy = iy + Math.round(Math.sin(a) * (innerR + 1));
+    drawPixelLimb(ctx, ix, iy, sx, sy, 4, 4, col);
+  }
+  // Central brass hub + axle bore
+  drawPixelDisc(ctx, ix, iy, Math.max(5, Math.round(r * 0.28)), hubCol, 2);
+  drawPixelDisc(ctx, ix, iy, 3, holeCol, 2);
+}
+
+/** Authentic toothed circular pixel saw blade with angled teeth & glowing hub cutout. */
+function drawPixelSawBlade(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  teeth: number,
+  angle: number,
+  bladeCol: string,
+  edgeCol: string,
+  hubCol: string,
+  holeCol: string
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  // Directional angled saw teeth around perimeter (pure integer pixel blocks)
+  for (let t = 0; t < teeth; t++) {
+    const a = angle + (t * Math.PI * 2) / teeth;
+    const tipA = a + 0.18;
+    const bx = ix + Math.round(Math.cos(a) * (r - 1));
+    const by = iy + Math.round(Math.sin(a) * (r - 1));
+    const tx = ix + Math.round(Math.cos(tipA) * (r + 6));
+    const ty = iy + Math.round(Math.sin(tipA) * (r + 6));
+    drawPixelLimb(ctx, bx, by, tx, ty, 5, 2, edgeCol);
+  }
+  // Circular steel disc + bright bevel outer rim
+  drawPixelDisc(ctx, ix, iy, r, bladeCol, 2);
+  drawPixelRing(ctx, ix, iy, r, r - 2, edgeCol, 2);
+  // 4 rotating cooling vent cutouts punched into the saw disc
+  for (let v = 0; v < 4; v++) {
+    const a = angle + (v * Math.PI) / 2 + Math.PI / 4;
+    const vx = ix + Math.round(Math.cos(a) * Math.round(r * 0.56));
+    const vy = iy + Math.round(Math.sin(a) * Math.round(r * 0.56));
+    drawPixelDisc(ctx, vx, vy, 3, holeCol, 2);
+  }
+  // Ornate central hub & glowing core cutout
+  drawPixelDisc(ctx, ix, iy, Math.max(6, Math.round(r * 0.38)), hubCol, 2);
+  drawPixelDisc(ctx, ix, iy, Math.max(3, Math.round(r * 0.18)), holeCol, 2);
+}
+
+/** Domed bioluminescent pixel mushroom with curved stalk, underside gills & glowing spots. */
+function drawPixelMushroom(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  capY: number,
+  bottomY: number,
+  capRx: number,
+  capRy: number,
+  stemCol: string,
+  gillCol: string,
+  capCol: string,
+  capHiCol: string,
+  spotCol?: string
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(capY);
+  const stemW = Math.max(8, Math.round(capRx * 0.34));
+  // Tapered stalk with flared base
+  rect(ctx, ix - (stemW >> 1), iy + 2, stemW, Math.max(10, bottomY - iy + 24), stemCol);
+  rect(ctx, ix - (stemW >> 1) - 3, bottomY - 12, stemW + 6, 36, stemCol);
+  rect(ctx, ix - (stemW >> 1) + 2, iy + 6, 3, Math.max(6, bottomY - iy), capHiCol);
+
+  // Underside gill rim
+  drawPixelEllipse(ctx, ix, iy + 3, capRx - 2, Math.max(4, Math.round(capRy * 0.3)), gillCol, 2);
+  // Domed cap upper hemisphere
+  drawPixelEllipse(ctx, ix, iy + 2, capRx, capRy, capCol, 2, true);
+  // Sunlit crown dome highlight
+  drawPixelEllipse(ctx, ix - Math.round(capRx * 0.1), iy - Math.round(capRy * 0.2), Math.round(capRx * 0.72), Math.round(capRy * 0.62), capHiCol, 2, true);
+
+  // Rounded glowing spots on cap
+  if (spotCol) {
+    drawPixelDisc(ctx, ix - Math.round(capRx * 0.44), iy - Math.round(capRy * 0.28), Math.max(3, Math.round(capRx * 0.13)), spotCol, 2);
+    drawPixelDisc(ctx, ix + Math.round(capRx * 0.32), iy - Math.round(capRy * 0.44), Math.max(3, Math.round(capRx * 0.15)), spotCol, 2);
+    drawPixelDisc(ctx, ix - Math.round(capRx * 0.04), iy - Math.round(capRy * 0.64), Math.max(2, Math.round(capRx * 0.1)), spotCol, 2);
+    drawPixelDisc(ctx, ix + Math.round(capRx * 0.56), iy - Math.round(capRy * 0.14), Math.max(2, Math.round(capRx * 0.09)), spotCol, 2);
+  }
+}
+
+/** Pointed Gothic arched stained-glass lancet window with rose tracery. */
+function drawPixelGothicWindow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  topY: number,
+  w: number,
+  h: number,
+  frameCol: string,
+  glassDarkCol: string,
+  glassCol: string,
+  glassHiCol: string,
+  traceryCol: string
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(topY);
+  const halfW = Math.round(w / 2);
+  const archH = Math.round(w * 0.75);
+  const bodyH = Math.max(16, h - archH);
+
+  // Outer stone Gothic pointed arch frame + glass fill via scanlines
+  for (let dy = 0; dy < archH; dy += 2) {
+    const t = dy / archH; // 0 at pointed apex, 1 at springline
+    // Pointed ogive curve: sqrt-accelerated taper
+    const hw = Math.max(2, Math.round(halfW * Math.pow(t, 0.65)));
+    rect(ctx, ix - hw - 3, iy + dy, (hw + 3) * 2, 2, frameCol);
+    if (hw >= 3) {
+      rect(ctx, ix - hw + 1, iy + dy, (hw - 1) * 2, 2, glassDarkCol);
+    }
+    if (hw >= 6) {
+      rect(ctx, ix - hw + 4, iy + dy, (hw - 4) * 2, 2, glassCol);
+    }
+  }
+  // Pointed stone finial tip
+  rect(ctx, ix - 1, iy - 4, 2, 5, frameCol);
+
+  // Rectangular lower lancet body
+  const bodyY = iy + archH;
+  rect(ctx, ix - halfW - 3, bodyY, (halfW + 3) * 2, bodyH + 4, frameCol);
+  rect(ctx, ix - halfW + 1, bodyY, (halfW - 1) * 2, bodyH, glassDarkCol);
+  rect(ctx, ix - halfW + 4, bodyY, (halfW - 4) * 2, bodyH - 2, glassCol);
+
+  // Luminous upper rose medallion + diamond stained-glass panes
+  const roseY = iy + Math.round(archH * 0.62);
+  drawPixelDisc(ctx, ix, roseY, Math.max(4, Math.round(halfW * 0.42)), glassHiCol, 2);
+  drawPixelRing(ctx, ix, roseY, Math.max(5, Math.round(halfW * 0.48)), Math.max(3, Math.round(halfW * 0.3)), traceryCol, 2);
+  // Glowing stained-glass accents in lower lancets
+  rect(ctx, ix - Math.round(halfW * 0.6), bodyY + 8, 4, Math.round(bodyH * 0.45), glassHiCol);
+  rect(ctx, ix + Math.round(halfW * 0.6) - 4, bodyY + 8, 4, Math.round(bodyH * 0.45), glassHiCol);
+
+  // Gothic vertical central mullion & transom bar
+  rect(ctx, ix - 2, iy + Math.round(archH * 0.85), 4, bodyH + Math.round(archH * 0.15) + 2, traceryCol);
+  rect(ctx, ix - halfW, bodyY + Math.round(bodyH * 0.42), halfW * 2, 3, traceryCol);
+  rect(ctx, ix - halfW - 4, bodyY + bodyH + 2, (halfW + 4) * 2, 4, frameCol);
+}
+
+/** Crisp stepped circular ringed planet (back ring -> shaded sphere -> front ring). */
+function drawPixelRingedPlanet(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  darkCol: string,
+  bodyCol: string,
+  hiCol: string,
+  ringBackCol: string,
+  ringFrontCol: string
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  const ringRx = Math.round(r * 1.95);
+  const ringRy = Math.max(5, Math.round(r * 0.36));
+
+  // Back half of tilted ring behind planet
+  for (let x = -ringRx; x <= ringRx; x += 2) {
+    const nx = x / ringRx;
+    const rem = 1 - nx * nx;
+    if (rem <= 0) continue;
+    const yOff = -Math.round(Math.sqrt(rem) * ringRy) + Math.round(x * 0.16);
+    rect(ctx, ix + x, iy + yOff - 1, 2, 3, ringBackCol);
+  }
+
+  // Shaded circular planet disc + atmospheric cloud bands
+  drawPixelDisc(ctx, ix, iy, r, darkCol, 2);
+  drawPixelDisc(ctx, ix - Math.round(r * 0.1), iy - Math.round(r * 0.1), Math.round(r * 0.84), bodyCol, 2);
+  drawPixelEllipse(ctx, ix - Math.round(r * 0.22), iy - Math.round(r * 0.28), Math.round(r * 0.48), Math.round(r * 0.26), hiCol, 2);
+  // Subtle equatorial cloud streak
+  rect(ctx, ix - Math.round(r * 0.65), iy - 4, Math.round(r * 1.1), 2, hiCol);
+
+  // Front half of tilted ring wrapping across planet equator
+  for (let x = -ringRx; x <= ringRx; x += 2) {
+    const nx = x / ringRx;
+    const rem = 1 - nx * nx;
+    if (rem <= 0) continue;
+    const yOff = Math.round(Math.sqrt(rem) * ringRy) + Math.round(x * 0.16);
+    rect(ctx, ix + x, iy + yOff - 1, 2, 4, ringFrontCol);
+    rect(ctx, ix + x, iy + yOff + 2, 2, 2, ringBackCol);
+  }
+}
+
+/** Circular celestial astrolabe ring with 4-point star sparkle core. */
+function drawPixelStarRing(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  ringCol: string,
+  starCol: string
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  drawPixelRing(ctx, ix, iy, r, Math.max(4, r - 3), ringCol, 2);
+  // Cardinal astrolabe nodes
+  rect(ctx, ix - 2, iy - r - 2, 4, 4, starCol);
+  rect(ctx, ix - 2, iy + r - 2, 4, 4, starCol);
+  rect(ctx, ix - r - 2, iy - 2, 4, 4, starCol);
+  rect(ctx, ix + r - 2, iy - 2, 4, 4, starCol);
+  // 4-point pixel diamond star core
+  rect(ctx, ix - 1, iy - 7, 2, 14, starCol);
+  rect(ctx, ix - 7, iy - 1, 14, 2, starCol);
+  rect(ctx, ix - 3, iy - 3, 6, 6, ringCol);
+  rect(ctx, ix - 1, iy - 1, 2, 2, '#ffffff');
+}
+
+// ============================================================================
 // 5. Rich 24-Theme Parallax Backdrop Renderer (640×360)
 // ============================================================================
 export function drawBiomeParallaxBackdrop(
@@ -1556,45 +2160,54 @@ export function drawBiomeParallaxBackdrop(
 
   switch (style) {
     // ------------------------------------------------------------------------
-    // 1. FOREST: Layered pine ridges + mossy ancient arches + giant oaks
+    // 1. FOREST: Layered serrated conifers + mossy stone arches + lush giant oaks
     // ------------------------------------------------------------------------
     case 'forest': {
-      // Far misty pine silhouettes (0.22x)
+      // Far misty serrated conifer ridges (0.22x)
       for (let i = 0; i < 14; i++) {
         const sx = Math.round(wrap(i * 64 - farX, W + 96) - 48);
-        const h = 90 + Math.floor(hash2d(i, 11) * 75);
-        const baseY = H - 30 - farY;
-        rect(ctx, sx - 2, baseY - h, 4, h + 40, pal.farCol);
-        for (let tier = 0; tier < 4; tier++) {
-          const tw = 12 + tier * 9;
-          const ty = baseY - h + tier * 16;
-          rect(ctx, sx - tw, ty, tw * 2, 14, pal.farCol);
-          rect(ctx, sx - tw + 2, ty, tw - 2, 2, pal.farHi);
-        }
+        const h = 92 + Math.floor(hash2d(i, 11) * 74);
+        const baseY = H - 28 - farY;
+        drawPixelNotchedTree(ctx, sx, baseY, h, pal.farCol, pal.farHi);
       }
       drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid ancient oak trunks & ruined mossy stone arches (0.5x)
+      // Mid ancient oak trunks with layered multi-cluster canopies & mossy arches (0.5x)
       for (let i = 0; i < 6; i++) {
         const mx = Math.round(wrap(i * 150 - midX, W + 180) - 90);
-        const archY = 120 + (i % 2) * 28 - midY;
+        const archY = 122 + (i % 2) * 26 - midY;
         if (i % 2 === 0) {
-          // Giant oak trunk & canopy
-          rect(ctx, mx - 14, 40 - midY, 28, H, pal.midCol);
-          rect(ctx, mx - 12, 40 - midY, 4, H, pal.farHi);
-          rect(ctx, mx - 46, 0, 92, 46 - midY * 0.3, pal.midCol);
-          rect(ctx, mx - 32, 46 - midY * 0.3, 64, 14, pal.farHi);
-          // Hanging vines
+          // Ancient oak trunk with flared roots & bark highlight
+          rect(ctx, mx - 13, 46 - midY, 26, H, pal.midCol);
+          rect(ctx, mx - 11, 46 - midY, 4, H, pal.farHi);
+          drawPixelLimb(ctx, mx - 10, H - 52 - midY, mx - 28, H - 14 - midY, 8, 4, pal.midCol);
+          drawPixelLimb(ctx, mx + 10, H - 52 - midY, mx + 26, H - 14 - midY, 8, 4, pal.midCol);
+          // Branch forks leading into lush multi-cluster canopy
+          drawPixelLimb(ctx, mx - 6, 62 - midY, mx - 28, 38 - midY * 0.4, 7, 4, pal.midCol);
+          drawPixelLimb(ctx, mx + 6, 58 - midY, mx + 26, 36 - midY * 0.4, 7, 4, pal.midCol);
+          drawPixelCanopy(ctx, mx, Math.round(32 - midY * 0.35), 1.25, 1.15, pal.farCol, pal.midCol, pal.farHi);
+          // Swaying hanging vines with leaf tufts
           for (let v = 0; v < 3; v++) {
             const sway = Math.round(Math.sin(now * 0.002 + i + v) * 2);
-            rect(ctx, mx - 24 + v * 22 + sway, 46, 2, 36 + v * 12, pal.midAccent);
+            const vx = mx - 26 + v * 24 + sway;
+            const vLen = 34 + v * 12;
+            rect(ctx, vx, 44, 2, vLen, pal.midAccent);
+            rect(ctx, vx - 2, 44 + Math.round(vLen * 0.5), 6, 2, pal.farHi);
+            rect(ctx, vx - 1, 44 + vLen, 4, 4, pal.midAccent);
           }
         } else {
-          // Ruined mossy stone arch
+          // Ruined mossy stone arch with curved keystone opening
           rect(ctx, mx - 34, archY, 12, H - archY, pal.rockDark);
           rect(ctx, mx + 22, archY, 12, H - archY, pal.rockDark);
-          rect(ctx, mx - 38, archY - 12, 76, 14, pal.rock);
-          rect(ctx, mx - 36, archY - 14, 72, 4, pal.rockTop);
-          rect(ctx, mx - 30, archY - 10, 8, 8, pal.midAccent);
+          rect(ctx, mx - 32, archY, 3, H - archY, pal.rock);
+          for (let dy = 0; dy < 16; dy += 2) {
+            const span = Math.round(38 - dy * 0.6);
+            rect(ctx, mx - span, archY - 16 + dy, span * 2, 2, dy < 4 ? pal.rockTop : pal.rock);
+          }
+          // Carved arched inner cutout & draped moss tufts
+          drawPixelEllipse(ctx, mx, archY + 8, 20, 14, pal.skyMid, 2, true);
+          rect(ctx, mx - 30, archY - 12, 10, 6, pal.midAccent);
+          rect(ctx, mx + 14, archY - 14, 12, 5, pal.midAccent);
+          rect(ctx, mx - 28, archY - 6, 4, 8, pal.midAccent);
         }
       }
       break;
@@ -1604,20 +2217,23 @@ export function drawBiomeParallaxBackdrop(
     // 2. TEMPLE: Stepped ziggurats + carved hieroglyph sandstone pillars + sun discs
     // ------------------------------------------------------------------------
     case 'temple': {
-      // Far stepped ziggurat temple silhouettes
+      // Far stepped ziggurat temple silhouettes with recessed sanctuaries
       for (let i = 0; i < 4; i++) {
         const zx = Math.round(wrap(i * 210 - farX, W + 220) - 110);
         for (let step = 0; step < 5; step++) {
-          const sw = 120 - step * 20;
-          rect(ctx, zx - sw / 2, H - 40 - step * 24 - farY, sw, 26, pal.farCol);
-          rect(ctx, zx - sw / 2, H - 40 - step * 24 - farY, sw, 2, pal.farHi);
+          const sw = 122 - step * 20;
+          const sy = H - 40 - step * 24 - farY;
+          rect(ctx, zx - (sw >> 1), sy, sw, 26, pal.farCol);
+          rect(ctx, zx - (sw >> 1), sy, sw, 2, pal.farHi);
+          rect(ctx, zx - 7, sy + 6, 14, 20, pal.skyMid);
         }
       }
       drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid carved sandstone pillars with golden sun-disc reliefs
+      // Mid carved sandstone pillars with circular golden sun-disc reliefs
       for (let i = 0; i < 6; i++) {
         const px = Math.round(wrap(i * 138 - midX, W + 160) - 80);
         rect(ctx, px - 14, 24 - midY, 28, H, pal.midCol);
+        rect(ctx, px - 12, 24 - midY, 3, H, pal.farHi);
         rect(ctx, px - 18, 20 - midY, 36, 12, pal.rock);
         rect(ctx, px - 16, 20 - midY, 32, 3, pal.rockTrim);
         // Hieroglyph bands
@@ -1627,20 +2243,27 @@ export function drawBiomeParallaxBackdrop(
           rect(ctx, px - 6 + (row % 2) * 4, gy + 5, 6, 6, pal.midAccent);
           rect(ctx, px + 2 - (row % 2) * 4, gy + 7, 4, 4, pal.rockTrim);
         }
-        // Golden sun-disc relief between pillars
+        // Circular carved golden sun-disc medallion with 8 radiating rays
         if (i % 2 === 0) {
           const sx = px + 68;
           const sy = 96 - midY;
-          rect(ctx, sx - 16, sy - 16, 32, 32, pal.midCol);
-          rect(ctx, sx - 11, sy - 11, 22, 22, pal.midAccent);
-          rect(ctx, sx - 6, sy - 6, 12, 12, pal.rockTrim);
+          for (let ray = 0; ray < 8; ray++) {
+            const a = (ray * Math.PI) / 4;
+            const rx = sx + Math.round(Math.cos(a) * 20);
+            const ry = sy + Math.round(Math.sin(a) * 20);
+            drawPixelLimb(ctx, sx, sy, rx, ry, 4, 2, pal.rockTrim);
+          }
+          drawPixelDisc(ctx, sx, sy, 16, pal.midCol, 2);
+          drawPixelRing(ctx, sx, sy, 14, 10, pal.midAccent, 2);
+          drawPixelDisc(ctx, sx, sy, 8, pal.rockTrim, 2);
+          drawPixelDisc(ctx, sx - 2, sy - 2, 3, '#fef08a', 2);
         }
       }
       break;
     }
 
     // ------------------------------------------------------------------------
-    // 3. SNOW: Shimmering aurora ribbons + snowy alpine peaks + frosty pines
+    // 3. SNOW: Shimmering aurora ribbons + snowy alpine peaks + serrated frosty pines
     // ------------------------------------------------------------------------
     case 'snow': {
       // Shimmering aurora borealis ribbons in upper sky
@@ -1657,100 +2280,127 @@ export function drawBiomeParallaxBackdrop(
       }
       ctx.restore();
 
-      // Far snowy jagged mountain peaks (0.22x)
+      // Far snowy jagged mountain peaks with crisp sunlit/shadowed ridges (0.22x)
       for (let i = 0; i < 6; i++) {
         const mx = Math.round(wrap(i * 150 - farX, W + 180) - 90);
         const mh = 115 + (i % 3) * 32;
-        for (let step = 0; step < 12; step++) {
-          const sw = 12 + step * 14;
-          const sy = H - mh - farY + step * 11;
-          rect(ctx, mx - sw / 2, sy, sw, 12, step < 3 ? '#dbeafe' : pal.farCol);
+        for (let step = 0; step < 14; step++) {
+          const sw = 8 + step * 13;
+          const sy = H - mh - farY + step * 9;
+          rect(ctx, mx - (sw >> 1), sy, sw, 10, pal.farCol);
+          if (step < 5) {
+            rect(ctx, mx - (sw >> 1), sy, Math.round(sw * 0.58), 10, '#e0f2fe');
+            rect(ctx, mx, sy, Math.round(sw * 0.42), 10, '#bae6fd');
+          } else {
+            rect(ctx, mx - (sw >> 1), sy, Math.round(sw * 0.35), 4, pal.farHi);
+          }
         }
       }
-      // Mid snow-capped pine silhouettes & frozen ice columns (0.5x)
+      // Mid serrated snow-capped conifer silhouettes (0.5x)
       for (let i = 0; i < 10; i++) {
         const tx = Math.round(wrap(i * 88 - midX, W + 110) - 55);
-        const th = 70 + (i % 3) * 26;
-        const baseY = H - 20 - midY;
-        rect(ctx, tx - 3, baseY - th, 6, th + 30, pal.midCol);
-        for (let k = 0; k < 4; k++) {
-          const w = 10 + k * 7;
-          const y = baseY - th + k * 14;
-          rect(ctx, tx - w, y, w * 2, 10, pal.midCol);
-          rect(ctx, tx - w + 2, y, w * 2 - 4, 3, '#e0f2fe');
-        }
+        const th = 76 + (i % 3) * 26;
+        const baseY = H - 18 - midY;
+        drawPixelNotchedTree(ctx, tx, baseY, th, pal.midCol, pal.farHi, '#e0f2fe');
       }
       break;
     }
 
     // ------------------------------------------------------------------------
-    // 4. FUNGAL: Giant bioluminescent spotted mushrooms + glowing mycelium
+    // 4. FUNGAL: Giant domed bioluminescent spotted mushrooms + glowing mycelium
     // ------------------------------------------------------------------------
     case 'fungal': {
-      // Far colossal glowing mushroom silhouettes (0.22x)
+      // Far colossal domed glowing mushroom silhouettes (0.22x)
       for (let i = 0; i < 7; i++) {
         const mx = Math.round(wrap(i * 124 - farX, W + 140) - 70);
-        const h = 110 + (i % 3) * 35;
-        const capW = 54 + (i % 2) * 24;
-        rect(ctx, mx - 8, H - h - farY, 16, h + 40, pal.farCol);
-        rect(ctx, mx - capW / 2, H - h - 22 - farY, capW, 24, pal.farCol);
-        rect(ctx, mx - capW / 2 + 6, H - h - 26 - farY, capW - 12, 6, pal.farHi);
+        const h = 112 + (i % 3) * 34;
+        const capRx = 30 + (i % 2) * 12;
+        const capRy = 18 + (i % 2) * 6;
+        drawPixelMushroom(
+          ctx,
+          mx,
+          H - h - farY,
+          H + 20,
+          capRx,
+          capRy,
+          pal.farCol,
+          pal.skyBot,
+          pal.farCol,
+          pal.farHi
+        );
       }
       drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid luminous spotted mushrooms & hanging spore tendrils (0.5x)
+      // Mid luminous domed spotted mushrooms & hanging spore bulbs (0.5x)
       for (let i = 0; i < 6; i++) {
         const mx = Math.round(wrap(i * 145 - midX, W + 170) - 85);
         const glow = i % 2 === 0 ? pal.sporeA : pal.sporeB;
-        const my = 155 + (i % 3) * 28 - midY;
-        rect(ctx, mx - 7, my, 14, H - my + 20, pal.midCol);
-        rect(ctx, mx - 34, my - 18, 68, 22, pal.midCol);
-        rect(ctx, mx - 28, my - 24, 56, 8, pal.rockTop);
-        // Glowing spots on cap
-        rect(ctx, mx - 18, my - 16, 7, 5, glow);
-        rect(ctx, mx + 6, my - 19, 8, 5, glow);
-        rect(ctx, mx - 3, my - 10, 6, 4, glow);
-        // Hanging ceiling mycelium tendrils
-        const tx = mx + 52;
+        const my = 158 + (i % 3) * 26 - midY;
+        drawPixelMushroom(
+          ctx,
+          mx,
+          my,
+          H + 20,
+          36,
+          24,
+          pal.midCol,
+          pal.farCol,
+          pal.midCol,
+          pal.rockTop,
+          glow
+        );
+        // Hanging ceiling mycelium tendrils with round glowing spore bulb
+        const tx = mx + 54;
         const len = 48 + (i % 3) * 24;
+        const sway = Math.round(Math.sin(now * 0.002 + i) * 2);
         rect(ctx, tx, 0, 2, len, pal.midCol);
-        rect(ctx, tx - 2, len, 6, 6, glow);
+        drawPixelDisc(ctx, tx + 1 + sway, len + 3, 4, glow, 2);
+        rect(ctx, tx + sway, len + 1, 2, 2, '#ffffff');
       }
       break;
     }
 
     // ------------------------------------------------------------------------
-    // 5. SWAMP: Misty cypress trunks + tangled mangrove roots + glowing bog fog
+    // 5. SWAMP: Crooked gnarled cypress trunks + tangled roots + glowing bog fog
     // ------------------------------------------------------------------------
     case 'swamp': {
-      // Far dead cypress trees in swamp haze
+      // Far crooked forked dead cypress trees in swamp haze (0.22x)
       for (let i = 0; i < 9; i++) {
         const tx = Math.round(wrap(i * 96 - farX, W + 120) - 60);
-        rect(ctx, tx - 6, 60 - farY, 12, H, pal.farCol);
-        rect(ctx, tx - 26, 70 + (i % 3) * 18 - farY, 52, 6, pal.farCol);
-        rect(ctx, tx - 22, 76 + (i % 3) * 18 - farY, 3, 28, pal.farHi);
-        rect(ctx, tx + 16, 76 + (i % 3) * 18 - farY, 3, 22, pal.farHi);
+        const topY = 62 + (i % 3) * 18 - farY;
+        drawPixelGnarledTree(ctx, tx, topY, H - 16 - farY, pal.farCol, pal.farHi, i);
+        // Draped moss strands from forked limbs
+        const sway = Math.round(Math.sin(now * 0.0016 + i) * 2);
+        rect(ctx, tx - 18 + sway, topY + 38, 2, 24, pal.farHi);
+        rect(ctx, tx + 16 - sway, topY + 32, 2, 20, pal.farHi);
       }
-      // Mid gnarled willow trunks & hanging moss curtains
+      // Mid gnarled willow trunks, arched mangrove roots & hanging moss curtains
       for (let i = 0; i < 6; i++) {
         const mx = Math.round(wrap(i * 140 - midX, W + 160) - 80);
-        rect(ctx, mx - 12, 0, 24, H, pal.midCol);
-        // Sprawling roots at bottom
-        rect(ctx, mx - 28, H - 54 - midY, 56, 20, pal.midCol);
-        rect(ctx, mx - 36, H - 36 - midY, 72, 24, pal.midCol);
-        // Hanging moss
+        rect(ctx, mx - 11, 0, 22, H, pal.midCol);
+        rect(ctx, mx - 9, 0, 3, H, pal.farHi);
+        // Arched sprawling mangrove roots at bottom
+        drawPixelLimb(ctx, mx - 6, H - 72 - midY, mx - 34, H - 18 - midY, 9, 4, pal.midCol);
+        drawPixelLimb(ctx, mx + 6, H - 68 - midY, mx + 34, H - 18 - midY, 9, 4, pal.midCol);
+        drawPixelLimb(ctx, mx - 4, H - 50 - midY, mx - 20, H - 12 - midY, 6, 3, pal.farCol);
+        drawPixelLimb(ctx, mx + 4, H - 48 - midY, mx + 22, H - 12 - midY, 6, 3, pal.farCol);
+        // Hanging moss curtains
         for (let m = 0; m < 4; m++) {
           const sway = Math.round(Math.sin(now * 0.0018 + i + m) * 2);
-          rect(ctx, mx + 14 + m * 16 + sway, 0, 3, 44 + ((i + m) % 3) * 24, pal.farHi);
+          const mLen = 42 + ((i + m) % 3) * 24;
+          rect(ctx, mx + 14 + m * 16 + sway, 0, 3, mLen, pal.farHi);
+          rect(ctx, mx + 15 + m * 16 + sway, mLen, 2, 8, pal.midAccent);
         }
       }
-      // Low glowing toxic bog mist band + bubbles
+      // Low glowing toxic bog mist band + crisp circular bubbles
       ctx.fillStyle = 'rgba(132, 204, 22, 0.14)';
       ctx.fillRect(0, H - 56, W, 56);
       for (let b = 0; b < 8; b++) {
         const bx = Math.round(wrap(b * 92 - midX * 0.8, W + 40) - 20);
         const phase = (now * 0.0015 + b * 0.7) % 1;
-        const r = Math.round(2 + phase * 5);
-        rect(ctx, bx - r, H - 20 - Math.round(phase * 18), r * 2, r, pal.midAccent);
+        const r = Math.round(2 + phase * 4);
+        const by = H - 20 - Math.round(phase * 18);
+        drawPixelDisc(ctx, bx, by, r, pal.midAccent, 2);
+        rect(ctx, bx - Math.max(1, r - 2), by - Math.max(1, r - 2), 2, 2, '#ecfccb');
       }
       break;
     }
@@ -1794,12 +2444,9 @@ export function drawBiomeParallaxBackdrop(
     // 7. SAKURA: Glowing harvest moon + pagoda + crimson torii gates + blossoms
     // ------------------------------------------------------------------------
     case 'sakura': {
-      // Giant luminous pale moon
+      // Giant luminous pale harvest moon (crisp stepped pixel disc + rim + craters)
       const moonX = Math.round(wrap(460 - farX * 0.25, W + 120) - 60);
-      rect(ctx, moonX - 30, 38, 60, 60, '#fff1f2');
-      rect(ctx, moonX - 36, 46, 72, 44, '#fff1f2');
-      rect(ctx, moonX - 24, 32, 48, 72, '#fff1f2');
-      rect(ctx, moonX - 20, 44, 40, 40, '#ffe4e6');
+      drawPixelCelestialDisc(ctx, moonX, 66, 34, '#fda4af', '#fecdd3', '#fff1f2', '#ffffff', '#fda4af');
 
       // Far tiered pagoda silhouette (0.22x)
       for (let i = 0; i < 3; i++) {
@@ -1807,30 +2454,34 @@ export function drawBiomeParallaxBackdrop(
         for (let t = 0; t < 4; t++) {
           const rw = 74 - t * 12;
           const ry = H - 56 - t * 34 - farY;
-          rect(ctx, px - rw / 2, ry, rw, 8, pal.farCol);
-          rect(ctx, px - rw / 2 - 6, ry - 4, 8, 6, pal.farCol);
-          rect(ctx, px + rw / 2 - 2, ry - 4, 8, 6, pal.farCol);
-          rect(ctx, px - (rw - 18) / 2, ry + 8, rw - 18, 26, pal.farCol);
+          rect(ctx, px - (rw >> 1), ry, rw, 8, pal.farCol);
+          rect(ctx, px - (rw >> 1) - 6, ry - 4, 8, 6, pal.farCol);
+          rect(ctx, px + (rw >> 1) - 2, ry - 4, 8, 6, pal.farCol);
+          rect(ctx, px - ((rw - 18) >> 1), ry + 8, rw - 18, 26, pal.farCol);
           rect(ctx, px - 4, ry + 14, 8, 10, '#fda4af');
         }
+        // Pagoda finial spire
+        rect(ctx, px - 2, H - 56 - 4 * 34 - 16 - farY, 4, 18, pal.farCol);
       }
-      // Mid dark crimson torii gates & blooming cherry-blossom trees (0.5x)
+      // Mid dark crimson torii gates & layered multi-cluster cherry-blossom trees (0.5x)
       for (let i = 0; i < 5; i++) {
         const gx = Math.round(wrap(i * 172 - midX, W + 200) - 100);
         if (i % 2 === 0) {
-          // Torii gate
+          // Torii gate with upturned kasagi eaves
           rect(ctx, gx - 34, 128 - midY, 10, H, '#9f1239');
           rect(ctx, gx + 24, 128 - midY, 10, H, '#9f1239');
           rect(ctx, gx - 48, 120 - midY, 96, 10, '#be123c');
-          rect(ctx, gx - 52, 114 - midY, 104, 6, '#1f1024');
+          rect(ctx, gx - 54, 114 - midY, 108, 6, '#1f1024');
+          rect(ctx, gx - 58, 110 - midY, 10, 6, '#1f1024');
+          rect(ctx, gx + 48, 110 - midY, 10, 6, '#1f1024');
           rect(ctx, gx - 38, 146 - midY, 76, 8, '#9f1239');
           rect(ctx, gx - 5, 130 - midY, 10, 18, '#facc15');
         } else {
-          // Blooming sakura tree canopy
-          rect(ctx, gx - 8, 150 - midY, 16, H, '#2e1a2b');
-          rect(ctx, gx - 48, 86 - midY, 96, 52, '#db2777');
-          rect(ctx, gx - 38, 72 - midY, 76, 40, '#f472b6');
-          rect(ctx, gx - 24, 78 - midY, 48, 20, '#fbcfe8');
+          // Crooked trunk + layered multi-cluster sakura blossom canopy
+          drawPixelLimb(ctx, gx - 2, H - midY, gx + 4, 152 - midY, 14, 9, '#2e1a2b');
+          drawPixelLimb(ctx, gx + 4, 156 - midY, gx - 24, 116 - midY, 7, 4, '#2e1a2b');
+          drawPixelLimb(ctx, gx + 4, 152 - midY, gx + 26, 114 - midY, 7, 4, '#2e1a2b');
+          drawPixelCanopy(ctx, gx, 106 - midY, 1.18, 1.05, '#be185d', '#f472b6', '#fce7f3');
         }
       }
       break;
@@ -1881,58 +2532,73 @@ export function drawBiomeParallaxBackdrop(
     }
 
     // ------------------------------------------------------------------------
-    // 9. CASTLE: Moonlit cathedral spires + gothic lancet windows + crimson banners
+    // 9. CASTLE: Moonlit cathedral spires + Gothic arched stained glass + banners
     // ------------------------------------------------------------------------
     case 'castle': {
-      // Pale castle moon
+      // Crisp stepped pale castle moon with subtle crescent rim & craters
       const mx = Math.round(wrap(510 - farX * 0.2, W + 100) - 50);
-      rect(ctx, mx - 22, 34, 44, 44, '#e2e8f0');
-      rect(ctx, mx - 26, 40, 52, 32, '#e2e8f0');
+      drawPixelCelestialDisc(ctx, mx, 58, 26, '#94a3b8', '#cbd5e1', '#e2e8f0', '#ffffff', '#94a3b8');
 
-      // Far gothic castle spires & crenellations (0.22x)
+      // Far gothic castle spires, pointed turrets & battlements (0.22x)
       for (let i = 0; i < 7; i++) {
         const cx = Math.round(wrap(i * 120 - farX, W + 140) - 70);
         const h = 130 + (i % 3) * 44;
         rect(ctx, cx - 26, H - h - farY, 52, h + 40, pal.farCol);
-        // Battlements
-        for (let b = 0; b < 4; b++) {
-          rect(ctx, cx - 26 + b * 14, H - h - 10 - farY, 8, 10, pal.farCol);
+        if (i % 2 === 0) {
+          // Pointed gothic turret roof
+          for (let s = 0; s < 14; s++) {
+            const tw = 2 + s * 4;
+            rect(ctx, cx - (tw >> 1), H - h - 28 + s * 2 - farY, tw, 2, pal.farCol);
+          }
+        } else {
+          // Battlements
+          for (let b = 0; b < 4; b++) {
+            rect(ctx, cx - 26 + b * 14, H - h - 10 - farY, 8, 10, pal.farCol);
+          }
         }
-        // Lit tower window
-        rect(ctx, cx - 5, H - h + 24 - farY, 10, 20, '#fbbf24');
+        // Lit pointed tower lancet window
+        rect(ctx, cx - 4, H - h + 24 - farY, 8, 18, '#fbbf24');
+        rect(ctx, cx - 2, H - h + 20 - farY, 4, 4, '#fef08a');
       }
-      // Mid stone colonnade + stained-glass windows + crimson banners (0.5x)
+      // Mid stone colonnade + pointed Gothic arched stained-glass windows + banners (0.5x)
       for (let i = 0; i < 6; i++) {
         const px = Math.round(wrap(i * 142 - midX, W + 160) - 80);
         rect(ctx, px - 14, 0, 28, H, pal.midCol);
         rect(ctx, px - 12, 0, 3, H, pal.farHi);
-        // Stained-glass arch window between columns
+        // Pointed Gothic arched stained-glass window between columns
         const wx = px + 70;
-        rect(ctx, wx - 16, 68 - midY, 32, 68, '#1e1b4b');
-        rect(ctx, wx - 12, 58 - midY, 24, 14, '#1e1b4b');
-        rect(ctx, wx - 10, 74 - midY, 20, 54, '#be123c');
-        rect(ctx, wx - 2, 68 - midY, 4, 66, '#0f172a');
-        rect(ctx, wx - 12, 96 - midY, 24, 4, '#0f172a');
-        // Fluttering crimson banner
+        drawPixelGothicWindow(
+          ctx,
+          wx,
+          52 - midY,
+          32,
+          82,
+          '#1e1b4b',
+          '#881337',
+          '#be123c',
+          '#fda4af',
+          '#0f172a'
+        );
+        // Fluttering swallowtail crimson banner
         const sway = Math.round(Math.sin(now * 0.003 + i) * 2);
-        rect(ctx, px - 9, 92 - midY, 18, 46, '#9f1239');
-        rect(ctx, px - 7 + sway, 138 - midY, 14, 12, '#be123c');
+        rect(ctx, px - 9, 92 - midY, 18, 44, '#9f1239');
+        rect(ctx, px - 9 + sway, 136 - midY, 6, 12, '#be123c');
+        rect(ctx, px + 3 + sway, 136 - midY, 6, 12, '#be123c');
         rect(ctx, px - 2, 104 - midY, 4, 20, '#facc15');
       }
       break;
     }
 
     // ------------------------------------------------------------------------
-    // 10. CRYSTAL: Huge faceted amethyst & cyan quartz clusters + prism rays
+    // 10. CRYSTAL: Sharp faceted beveled amethyst & cyan quartz prisms + rays
     // ------------------------------------------------------------------------
     case 'crystal': {
-      // Far massive crystal spires from floor & ceiling (0.22x)
+      // Far massive faceted crystal spires (0.22x)
       for (let i = 0; i < 9; i++) {
         const cx = Math.round(wrap(i * 92 - farX, W + 120) - 60);
-        const h = 95 + (i % 3) * 45;
-        rect(ctx, cx - 14, H - h - farY, 28, h + 30, pal.farCol);
-        rect(ctx, cx - 8, H - h - 18 - farY, 16, 20, pal.farCol);
-        rect(ctx, cx - 10, H - h - 8 - farY, 5, h, pal.farHi);
+        const h = 104 + (i % 3) * 44;
+        const w = 24 + (i % 2) * 8;
+        drawPixelCrystalSpire(ctx, cx, H + 12 - farY, w, h, pal.farCol, pal.farHi, pal.skyBot, false);
       }
       drawLightBeams(ctx, pal.beamRgba, camX, now);
       // Mid glittering faceted amethyst & cyan crystal clusters (0.5x)
@@ -1940,15 +2606,15 @@ export function drawBiomeParallaxBackdrop(
         const cx = Math.round(wrap(i * 124 - midX, W + 150) - 75);
         const colA = i % 2 === 0 ? '#a855f7' : '#ec4899';
         const colHi = i % 2 === 0 ? '#e9d5ff' : '#fbcfe8';
-        // Ceiling crystal stalactite
-        rect(ctx, cx - 12, 0, 24, 42 + (i % 3) * 16, pal.midCol);
-        rect(ctx, cx - 6, 42 + (i % 3) * 16, 12, 18, colA);
-        rect(ctx, cx - 4, 8, 4, 34, colHi);
-        // Floor crystal cluster
-        const fy = H - 86 - (i % 2) * 26 - midY;
-        rect(ctx, cx + 28, fy, 20, 120, colA);
-        rect(ctx, cx + 32, fy - 14, 12, 16, colHi);
-        rect(ctx, cx + 16, fy + 24, 14, 96, '#38bdf8');
+        const colDark = i % 2 === 0 ? '#6b21a8' : '#9d174d';
+        // Ceiling faceted crystal stalactite cluster
+        drawPixelCrystalSpire(ctx, cx, 0, 22, 62 + (i % 3) * 18, colA, colHi, colDark, true);
+        drawPixelCrystalSpire(ctx, cx - 14, 0, 12, 34 + (i % 2) * 14, '#06b6d4', '#cffafe', '#155e75', true);
+        // Floor faceted crystal cluster
+        const baseY = H + 20 - midY;
+        drawPixelCrystalSpire(ctx, cx + 38, baseY, 24, 114 + (i % 2) * 26, colA, colHi, colDark, false);
+        drawPixelCrystalSpire(ctx, cx + 20, baseY, 16, 78 + (i % 3) * 14, '#38bdf8', '#e0f2fe', '#0369a1', false);
+        drawPixelCrystalSpire(ctx, cx + 54, baseY, 14, 62, colA, colHi, colDark, false);
       }
       break;
     }
@@ -2139,29 +2805,30 @@ export function drawBiomeParallaxBackdrop(
     }
 
     // ------------------------------------------------------------------------
-    // 14. PYRAMID: Great pyramids at golden dusk + carved pharaoh columns + sun discs
+    // 14. PYRAMID: Great pyramids at golden dusk + carved pharaoh columns + sun disc
     // ------------------------------------------------------------------------
     case 'pyramid': {
-      // Blazing golden desert sun
+      // Blazing stepped circular golden desert sun with radiant corona
       const sunX = Math.round(wrap(320 - farX * 0.15, W + 120) - 60);
-      rect(ctx, sunX - 28, 36, 56, 56, '#f59e0b');
-      rect(ctx, sunX - 20, 44, 40, 40, '#fef08a');
+      drawPixelCelestialDisc(ctx, sunX, 64, 29, '#f97316', '#f59e0b', '#fde047', '#fef9c3');
 
       // Far colossal Great Pyramid silhouettes (0.22x)
       for (let i = 0; i < 4; i++) {
         const px = Math.round(wrap(i * 220 - farX, W + 240) - 120);
-        const tiers = 14;
+        const tiers = 15;
         for (let t = 0; t < tiers; t++) {
-          const w = 16 + t * 16;
-          rect(ctx, px - w / 2, 110 + t * 14 - farY, w, 15, pal.farCol);
-          rect(ctx, px - w / 2, 110 + t * 14 - farY, w / 2, 3, pal.farHi);
+          const w = 10 + t * 16;
+          const py = 108 + t * 14 - farY;
+          rect(ctx, px - (w >> 1), py, w, 15, pal.farCol);
+          rect(ctx, px - (w >> 1), py, w >> 1, 15, pal.farHi);
         }
       }
       drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid sandstone hieroglyph pillars & golden eye-of-horus reliefs (0.5x)
+      // Mid sandstone hieroglyph pillars & golden sun-eye reliefs (0.5x)
       for (let i = 0; i < 5; i++) {
         const cx = Math.round(wrap(i * 158 - midX, W + 180) - 90);
         rect(ctx, cx - 16, 20 - midY, 32, H, pal.midCol);
+        rect(ctx, cx - 14, 20 - midY, 4, H, pal.farHi);
         rect(ctx, cx - 22, 16 - midY, 44, 14, '#ca8a04');
         rect(ctx, cx - 20, 30 - midY, 40, 4, '#2563eb');
         // Golden hieroglyph carvings
@@ -2176,45 +2843,43 @@ export function drawBiomeParallaxBackdrop(
     }
 
     // ------------------------------------------------------------------------
-    // 15. STEAMPUNK: Brass boilers + rotating interlocking gears + copper steam pipes
+    // 15. STEAMPUNK: Domed brass boilers + authentic toothed pixel gears + steam pipes
     // ------------------------------------------------------------------------
     case 'steampunk': {
-      // Far smokestacks & brass boiler domes (0.22x)
+      // Far smokestacks & rounded brass boiler domes (0.22x)
       for (let i = 0; i < 6; i++) {
         const sx = Math.round(wrap(i * 135 - farX, W + 160) - 80);
-        rect(ctx, sx - 28, 148 - farY, 56, H, pal.farCol);
-        rect(ctx, sx - 20, 134 - farY, 40, 16, pal.farCol);
+        rect(ctx, sx - 28, 152 - farY, 56, H, pal.farCol);
+        drawPixelEllipse(ctx, sx, 152 - farY, 28, 18, pal.farCol, 2, true);
+        rect(ctx, sx - 20, 146 - farY, 8, 4, pal.farHi);
         rect(ctx, sx + 12, 58 - farY, 14, 96, pal.farCol);
-        // Rising steam puff
+        rect(ctx, sx + 10, 56 - farY, 18, 4, pal.farHi);
+        // Rising circular pixel steam puff
         const p = (now * 0.001 + i * 0.4) % 1;
-        ctx.fillStyle = `rgba(226, 232, 240, ${(1 - p) * 0.25})`;
-        ctx.fillRect(sx + 10 + Math.round(p * 18), 44 - Math.round(p * 34) - farY, 16, 12);
+        ctx.save();
+        ctx.globalAlpha = (1 - p) * 0.28;
+        drawPixelDisc(ctx, sx + 18 + Math.round(p * 18), 46 - Math.round(p * 34) - farY, Math.round(6 + p * 6), '#e2e8f0', 2);
+        ctx.restore();
       }
 
-      // Mid rotating interlocking brass gears & riveted copper pipes (0.5x)
+      // Mid interlocking toothed pixel brass gears & riveted copper pipes (0.5x)
       for (let i = 0; i < 6; i++) {
         const gx = Math.round(wrap(i * 140 - midX, W + 180) - 90);
         const gy = 112 + (i % 2) * 76 - midY;
         const r = i % 2 === 0 ? 30 : 22;
-        const angle = (now * 0.0008) * (i % 2 === 0 ? 1 : -1.35) + i;
+        const teeth = i % 2 === 0 ? 10 : 8;
+        const angle = now * 0.0008 * (i % 2 === 0 ? 1 : -1.35) + i;
 
-        // Horizontal copper pipe behind gears
+        // Horizontal riveted copper pipe behind gears
         rect(ctx, gx - 70, gy - 6, 140, 12, '#78350f');
         rect(ctx, gx - 70, gy - 4, 140, 3, '#d97706');
+        rect(ctx, gx - 48, gy - 8, 6, 16, '#92400e');
+        rect(ctx, gx + 42, gy - 8, 6, 16, '#92400e');
 
-        // Rotating pixel gear teeth
-        ctx.save();
-        ctx.translate(gx, gy);
-        ctx.rotate(angle);
+        // Authentic toothed circular pixel gear (zero ctx.rotate smear!)
         const gearCol = i % 2 === 0 ? '#b45309' : '#d97706';
-        for (let t = 0; t < 8; t++) {
-          ctx.rotate(Math.PI / 4);
-          rect(ctx, -4, -r - 6, 8, 8, gearCol);
-        }
-        rect(ctx, -r, -r, r * 2, r * 2, gearCol);
-        rect(ctx, -(r - 6), -(r - 6), (r - 6) * 2, (r - 6) * 2, pal.skyMid);
-        rect(ctx, -6, -6, 12, 12, '#fcd34d');
-        ctx.restore();
+        const gearHi = i % 2 === 0 ? '#f59e0b' : '#fde68a';
+        drawPixelGear(ctx, gx, gy, r, teeth, angle, gearCol, gearHi, pal.skyMid, '#fcd34d');
       }
       break;
     }
@@ -2387,7 +3052,7 @@ export function drawBiomeParallaxBackdrop(
     }
 
     // ------------------------------------------------------------------------
-    // 20. OCEAN: Sunlit water caustics + sunken Atlantis arches + swaying kelp + bubbles
+    // 20. OCEAN: Sunlit water caustics + arched Atlantis ruins + leafy kelp + bubbles
     // ------------------------------------------------------------------------
     case 'ocean': {
       // Shimmering sunlit water caustics near top
@@ -2396,99 +3061,120 @@ export function drawBiomeParallaxBackdrop(
         rect(ctx, cx, 8 + (c % 3) * 8, 36, 4, 'rgba(186, 230, 253, 0.22)');
       }
       drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Far sunken marble Atlantis ruins & coral silhouettes (0.22x)
+      // Far sunken fluted marble Atlantis arches & branching coral silhouettes (0.22x)
       for (let i = 0; i < 6; i++) {
         const ax = Math.round(wrap(i * 138 - farX, W + 160) - 80);
-        rect(ctx, ax - 10, 110 - farY, 20, H, pal.farCol);
-        rect(ctx, ax + 34, 130 - farY, 20, H, pal.farCol);
-        rect(ctx, ax - 16, 102 - farY, 76, 12, pal.farCol);
+        const topY = 104 + (i % 2) * 14 - farY;
+        // Fluted twin columns with Ionic capitals
+        rect(ctx, ax - 10, topY + 10, 18, H, pal.farCol);
+        rect(ctx, ax - 8, topY + 10, 3, H, pal.farHi);
+        rect(ctx, ax + 34, topY + 18, 18, H, pal.farCol);
+        rect(ctx, ax + 36, topY + 18, 3, H, pal.farHi);
+        // Stepped marble pediment & arched bridge
+        rect(ctx, ax - 14, topY + 4, 70, 8, pal.farCol);
+        rect(ctx, ax - 12, topY + 2, 66, 3, pal.farHi);
+        drawPixelEllipse(ctx, ax + 21, topY + 26, 14, 12, pal.skyMid, 2, true);
+        // Branching far coral fan
+        drawPixelLimb(ctx, ax + 68, H - 24 - farY, ax + 60, H - 56 - farY, 5, 2, pal.farHi);
+        drawPixelLimb(ctx, ax + 68, H - 24 - farY, ax + 78, H - 50 - farY, 5, 2, pal.farHi);
       }
-      // Mid swaying kelp silhouettes & coral arches (0.5x)
+      // Mid swaying leafy kelp fronds & rising pixel bubbles (0.5x)
       for (let i = 0; i < 10; i++) {
         const kx = Math.round(wrap(i * 82 - midX, W + 100) - 50);
         const segs = 10 + (i % 4) * 3;
         for (let s = 0; s < segs; s++) {
           const sway = Math.round(Math.sin(now * 0.0022 + i + s * 0.45) * 4);
-          rect(ctx, kx + sway, H - s * 12 - midY * 0.5, 6, 12, s % 2 === 0 ? '#0d9488' : '#115e59');
+          const ky = H - s * 11 - Math.round(midY * 0.5);
+          rect(ctx, kx + sway, ky, 4, 12, '#115e59');
+          // Alternating leafy kelp blades budding from stem
+          const side = s % 2 === 0 ? -1 : 1;
+          rect(ctx, kx + sway + (side < 0 ? -6 : 4), ky + 2, 6, 4, '#0d9488');
+          rect(ctx, kx + sway + (side < 0 ? -8 : 6), ky + 4, 4, 3, '#2dd4bf');
         }
+        // Rising circular bubbles
+        const phase = (now * 0.0005 + i * 0.37) % 1;
+        const bx = kx + 26 + Math.round(Math.sin(now * 0.003 + i) * 5);
+        const by = Math.round(H - phase * (H - 30));
+        drawPixelRing(ctx, bx, by, 4, 2, 'rgba(186, 230, 253, 0.55)', 2);
+        rect(ctx, bx - 2, by - 2, 2, 2, '#e0f2fe');
       }
       break;
     }
 
     // ------------------------------------------------------------------------
-    // 21. ASTRAL: Twinkling constellations + ringed planet + celestial observatory pillars
+    // 21. ASTRAL: Twinkling constellations + ringed pixel planet + circular star rings
     // ------------------------------------------------------------------------
     case 'astral': {
-      // Twinkling starfield & constellations
+      // Twinkling starfield & 4-point celestial sparkles
       for (let s = 0; s < 42; s++) {
         const sx = Math.round(wrap(hash2d(s, 17) * W - farX * 0.3, W));
         const sy = Math.round(hash2d(s, 53) * (H - 60));
-        const tw = Math.sin(now * 0.004 + s * 2.1) > 0.2;
-        rect(ctx, sx, sy, tw ? 2 : 1, tw ? 2 : 1, s % 3 === 0 ? '#fde047' : '#e0e7ff');
+        const tw = Math.sin(now * 0.004 + s * 2.1) > 0.25;
+        const col = s % 3 === 0 ? '#fde047' : '#e0e7ff';
+        if (tw && s % 4 === 0) {
+          rect(ctx, sx - 2, sy, 5, 1, col);
+          rect(ctx, sx, sy - 2, 1, 5, col);
+        } else {
+          rect(ctx, sx, sy, tw ? 2 : 1, tw ? 2 : 1, col);
+        }
       }
-      // Giant celestial ringed planet
+      // Giant crisp circular celestial ringed planet
       const px = Math.round(wrap(460 - farX * 0.2, W + 160) - 80);
-      rect(ctx, px - 28, 48, 56, 56, '#312e81');
-      rect(ctx, px - 22, 42, 44, 68, '#4338ca');
-      rect(ctx, px - 14, 52, 20, 14, '#818cf8');
-      rect(ctx, px - 52, 74, 104, 5, '#facc15');
-      rect(ctx, px - 44, 79, 88, 3, '#a5b4fc');
+      drawPixelRingedPlanet(ctx, px, 76, 30, '#312e81', '#4338ca', '#818cf8', '#a5b4fc', '#facc15');
 
       drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid celestial observatory arches & floating golden star rings (0.5x)
+      // Mid celestial observatory pillars & floating circular golden astrolabe rings (0.5x)
       for (let i = 0; i < 5; i++) {
         const ox = Math.round(wrap(i * 164 - midX, W + 190) - 95);
         rect(ctx, ox - 12, 56 - midY, 24, H, pal.midCol);
-        rect(ctx, ox - 4, 86 - midY, 8, 48, '#6366f1');
-        // Floating star ring
+        rect(ctx, ox - 10, 56 - midY, 3, H, pal.farHi);
+        drawPixelGothicWindow(ctx, ox, 76 - midY, 12, 54, pal.midCol, '#312e81', '#6366f1', '#c7d2fe', pal.midCol);
+        // Floating circular golden astrolabe star ring
         const bob = Math.round(Math.sin(now * 0.002 + i) * 5);
         const rx = ox + 72;
         const ry = 104 + bob - midY;
-        rect(ctx, rx - 16, ry - 16, 32, 3, '#facc15');
-        rect(ctx, rx - 16, ry + 13, 32, 3, '#facc15');
-        rect(ctx, rx - 16, ry - 16, 3, 32, '#facc15');
-        rect(ctx, rx + 13, ry - 16, 3, 32, '#facc15');
-        rect(ctx, rx - 4, ry - 4, 8, 8, '#fde047');
+        drawPixelStarRing(ctx, rx, ry, 16, '#facc15', '#fef08a');
       }
       break;
     }
 
     // ------------------------------------------------------------------------
-    // 22. GRAVEYARD: Blood-tinted moon + dead gnarled trees + tombstones + iron fence
+    // 22. GRAVEYARD: Blood-tinted pixel moon + crooked gnarled trees + tombstones
     // ------------------------------------------------------------------------
     case 'graveyard': {
-      // Giant eerie blood-tinted moon
+      // Giant eerie blood-tinted circular pixel moon with dark craters
       const mx = Math.round(wrap(480 - farX * 0.18, W + 140) - 70);
-      rect(ctx, mx - 34, 34, 68, 68, '#9f1239');
-      rect(ctx, mx - 26, 42, 52, 52, '#e11d48');
-      rect(ctx, mx - 16, 50, 22, 16, '#fb7185');
+      drawPixelCelestialDisc(ctx, mx, 68, 34, '#be123c', '#9f1239', '#e11d48', '#fda4af', '#881337');
 
-      // Far gothic mausoleums & dead trees (0.22x)
+      // Far gothic mausoleums & crooked forked gnarled dead trees (0.22x)
       for (let i = 0; i < 7; i++) {
         const tx = Math.round(wrap(i * 116 - farX, W + 140) - 70);
         if (i % 2 === 0) {
-          rect(ctx, tx - 5, 110 - farY, 10, H, pal.farCol);
-          rect(ctx, tx - 26, 126 - farY, 24, 5, pal.farCol);
-          rect(ctx, tx + 4, 118 - farY, 22, 5, pal.farCol);
+          drawPixelGnarledTree(ctx, tx, 102 - farY, H - 10 - farY, pal.farCol, pal.farHi, i + 3);
         } else {
+          // Pointed gable gothic mausoleum
           rect(ctx, tx - 22, 164 - farY, 44, H, pal.farCol);
-          rect(ctx, tx - 14, 146 - farY, 28, 20, pal.farCol);
-          rect(ctx, tx - 3, 126 - farY, 6, 22, pal.farCol);
-          rect(ctx, tx - 10, 134 - farY, 20, 5, pal.farCol);
+          for (let g = 0; g < 11; g++) {
+            const gw = 4 + g * 4;
+            rect(ctx, tx - (gw >> 1), 142 + g * 2 - farY, gw, 2, pal.farCol);
+          }
+          rect(ctx, tx - 2, 124 - farY, 4, 20, pal.farCol);
+          rect(ctx, tx - 8, 130 - farY, 16, 4, pal.farCol);
         }
       }
-      // Mid wrought-iron fence & tilted pixel tombstones (0.5x)
+      // Mid wrought-iron spear-tipped fence & rounded-arch pixel tombstones (0.5x)
       for (let f = 0; f < 32; f++) {
         const fx = Math.round(wrap(f * 24 - midX, W + 24) - 12);
         rect(ctx, fx, 232 - midY, 3, 96, '#181526');
-        rect(ctx, fx - 1, 228 - midY, 5, 5, '#475569');
+        rect(ctx, fx - 1, 228 - midY, 5, 4, '#475569');
+        rect(ctx, fx, 224 - midY, 3, 4, '#64748b');
       }
       rect(ctx, 0, 246 - midY, W, 4, '#181526');
       for (let i = 0; i < 6; i++) {
         const gx = Math.round(wrap(i * 134 + 32 - midX, W + 150) - 75);
         const gy = 216 + (i % 2) * 14 - midY;
-        bevelRect(ctx, gx - 16, gy, 32, 48, '#475569', '#0f172a');
-        rect(ctx, gx - 12, gy - 6, 24, 8, '#475569');
+        drawPixelEllipse(ctx, gx, gy + 4, 16, 10, '#475569', 2, true);
+        bevelRect(ctx, gx - 16, gy + 2, 32, 46, '#475569', '#0f172a');
         rect(ctx, gx - 2, gy + 8, 4, 18, '#2dd4bf');
         rect(ctx, gx - 8, gy + 13, 16, 4, '#2dd4bf');
       }
@@ -2496,38 +3182,34 @@ export function drawBiomeParallaxBackdrop(
     }
 
     // ------------------------------------------------------------------------
-    // 23. PALACE: Radiant pale cathedral spires + filigree arches + spinning pale saws
+    // 23. PALACE: Radiant pale cathedral spires + filigree arches + toothed pale saws
     // ------------------------------------------------------------------------
     case 'palace': {
-      // Far towering pale-ivory cathedral spires (0.22x)
+      // Far towering pale-ivory cathedral spires with pointed needle finials (0.22x)
       for (let i = 0; i < 7; i++) {
         const sx = Math.round(wrap(i * 114 - farX, W + 130) - 65);
         const h = 150 + (i % 3) * 44;
         rect(ctx, sx - 18, H - h - farY, 36, h + 40, pal.farCol);
-        rect(ctx, sx - 10, H - h - 26 - farY, 20, 28, pal.farCol);
-        rect(ctx, sx - 3, H - h - 48 - farY, 6, 24, '#f8fafc');
-        rect(ctx, sx - 6, H - h + 22 - farY, 12, 40, '#e2e8f0');
+        // Tapered stepped needle spire roof
+        for (let st = 0; st < 16; st++) {
+          const sw = 2 + st * 2;
+          rect(ctx, sx - (sw >> 1), H - h - 46 + st * 3 - farY, sw, 3, st < 5 ? '#f8fafc' : pal.farCol);
+        }
+        // Arched pale cathedral lancet cutout
+        drawPixelGothicWindow(ctx, sx, H - h + 16 - farY, 14, 46, pal.farCol, '#cbd5e1', '#e2e8f0', '#ffffff', pal.farCol);
       }
       drawLightBeams(ctx, pal.beamRgba, camX, now);
-      // Mid white-gold filigree arches & luminous curtains (0.5x)
+      // Mid white-gold filigree columns & authentic toothed circular pale saw blades (0.5x)
       for (let i = 0; i < 5; i++) {
         const px = Math.round(wrap(i * 156 - midX, W + 180) - 90);
         rect(ctx, px - 12, 0, 24, H, '#64748b');
         rect(ctx, px - 8, 0, 16, H, '#cbd5e1');
         rect(ctx, px - 2, 0, 4, H, '#ffffff');
-        // Pale ornate emblem / distant saw silhouette
+        // Authentic toothed circular pixel saw blade with hub cutout (zero ctx.rotate blur!)
         const sx = px + 76;
         const sy = 122 + (i % 2) * 34 - midY;
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(now * 0.002 * (i % 2 === 0 ? 1 : -1));
-        for (let t = 0; t < 6; t++) {
-          ctx.rotate(Math.PI / 3);
-          rect(ctx, -3, -22, 6, 8, '#f8fafc');
-        }
-        rect(ctx, -16, -16, 32, 32, '#e2e8f0');
-        rect(ctx, -8, -8, 16, 16, '#38bdf8');
-        ctx.restore();
+        const sawAngle = now * 0.0022 * (i % 2 === 0 ? 1 : -1) + i * 0.7;
+        drawPixelSawBlade(ctx, sx, sy, 20, 10, sawAngle, '#e2e8f0', '#ffffff', '#38bdf8', pal.skyMid);
       }
       break;
     }

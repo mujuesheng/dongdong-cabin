@@ -106,6 +106,9 @@ export const STUDY_FIREBOX_RECT: ManorHitRect = { x: 334, y: 184, w: 76, h: 74 }
 /** Dining Hall right-end gleaming poisoned blackberry wine chalice (Taboo Trap #1) */
 export const DINING_POISON_WINE_RECT: ManorHitRect = { x: 435, y: 186, w: 22, h: 24 };
 
+/** Hall glowing lower firebox hearth mouth — cleanly below upper mantel flue clue once discovered! */
+export const HALL_FIREPLACE_HAUNT_RECT: ManorHitRect = { x: 280, y: 206, w: 66, h: 48 };
+
 export function getManorHotspotRect(
   hsId: string,
   kind: 'clue' | 'suspect',
@@ -1186,26 +1189,84 @@ function drawHallRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState): v
     drapeColor: '#7f1d28',
   });
 
-  // 4. Sweeping Grand Manor Staircase on Left-Back (x = 348..482)
-  hrBevel(ctx, 348, 192, 134, 324, '#3a2216', '#140b07', 2);
-  for (let step = 0; step < 10; step++) {
-    const sy = 216 + step * 30;
-    hrBevel(ctx, 354, sy, 122, 14, '#5e3722', '#1a0e08', 1);
-    // Crimson stair carpet runner + brass stair rod
-    hrRect(ctx, 376, sy + 1, 78, 12, '#881b28');
-    hrRect(ctx, 380, sy + 1, 4, 12, '#d4a64a');
-    hrRect(ctx, 446, sy + 1, 4, 12, '#d4a64a');
-    hrRect(ctx, 372, sy + 12, 86, 3, '#c89b4b');
-    hrRect(ctx, 372, sy + 12, 86, 1, '#fef08a');
+  // 4. Sweeping Perspective-Tapered Grand Manor Staircase on Left-Back (x = 334..496)
+  // Recessed dark timber stairwell backing
+  hrBevel(ctx, 354, 186, 122, 330, '#2a180f', '#120a06', 2);
+  // Perspective-tapered grand steps widening as they descend toward foreground + crimson runner & brass rods
+  const stairSteps = 10;
+  const leftRailPts: Array<{ x: number; y: number }> = [];
+  const rightRailPts: Array<{ x: number; y: number }> = [];
+  for (let step = 0; step < stairSteps; step++) {
+    const frac = step / (stairSteps - 1);
+    const sy = 212 + step * 30;
+    const stepW = Math.round(112 + frac * 44);
+    const sx = Math.round(415 - stepW / 2);
+    // Underside step cast shadow & dark walnut riser
+    hrRect(ctx, sx + 2, sy + 14, stepW - 4, 16, '#23130b');
+    hrRect(ctx, sx + 2, sy + 14, stepW - 4, 4, 'rgba(8, 4, 3, 0.72)');
+    // Beveled oak tread nosing
+    hrBevel(ctx, sx, sy, stepW, 14, '#633923', '#1a0e08', 1);
+    hrRect(ctx, sx + 3, sy + 2, stepW - 6, 2, '#915838');
+    // Plush crimson stair carpet runner tapering with perspective + gold woven borders
+    const runnerW = Math.round(stepW * 0.62);
+    const rx = Math.round(415 - runnerW / 2);
+    hrRect(ctx, rx, sy + 1, runnerW, 29, '#7a1624');
+    hrRect(ctx, rx, sy + 1, runnerW, 13, '#941c2c');
+    hrRect(ctx, rx + 4, sy + 1, 4, 29, '#d4a64a');
+    hrRect(ctx, rx + runnerW - 8, sy + 1, 4, 29, '#d4a64a');
+    hrRect(ctx, rx + 9, sy + 2, runnerW - 18, 2, '#b92638');
+    // Gleaming cylindrical brass stair rod & end finials nestled in riser crease
+    hrRect(ctx, rx - 6, sy + 13, runnerW + 12, 4, '#241608');
+    hrRect(ctx, rx - 5, sy + 14, runnerW + 10, 2, '#c89b4b');
+    hrRect(ctx, rx - 4, sy + 14, runnerW + 8, 1, '#fef08a');
+    hrRect(ctx, rx - 8, sy + 13, 3, 4, '#eab308');
+    hrRect(ctx, rx + runnerW + 5, sy + 13, 3, 4, '#eab308');
+
+    // Turned vertical mahogany balusters anchored to left & right tread edges
+    const lx = sx + 6;
+    const rxBal = sx + stepW - 10;
+    const railY = sy - 38;
+    for (const bx of [lx, rxBal]) {
+      hrRect(ctx, bx - 1, railY, 7, 40, '#140a06');
+      hrRect(ctx, bx, railY + 1, 5, 38, '#5a331e');
+      hrRect(ctx, bx + 1, railY + 2, 2, 36, '#875133');
+      // Turned baluster bulge mid-collar
+      hrRect(ctx, bx - 1, railY + 16, 7, 6, '#6e3f25');
+      hrRect(ctx, bx, railY + 17, 3, 4, '#a66843');
+    }
+    leftRailPts.push({ x: lx + 2, y: railY });
+    rightRailPts.push({ x: rxBal + 2, y: railY });
   }
-  // Turned walnut balustrade & brass orb newel post
-  hrBevel(ctx, 344, 184, 142, 12, '#6b3e24', '#160b06', 2);
-  for (let bx = 358; bx <= 470; bx += 18) {
-    hrRect(ctx, bx, 196, 6, 20, '#4f2d1b');
-    hrRect(ctx, bx + 1, 198, 2, 16, '#7a492d');
+  // Upper landing gallery rail across top of stairs
+  hrBevel(ctx, 350, 174, 130, 12, '#6b3e24', '#160b06', 2);
+  hrRect(ctx, 354, 176, 122, 3, '#a46741');
+  // Diagonal mitered mahogany banisters sloping cleanly along both tapered stair flanks
+  for (const pts of [leftRailPts, rightRailPts]) {
+    const p0 = pts[0];
+    const p1 = pts[pts.length - 1];
+    const steps = Math.max(Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y), 1);
+    for (let k = 0; k <= steps; k += 2) {
+      const f = k / steps;
+      const mx = Math.round(p0.x + (p1.x - p0.x) * f);
+      const my = Math.round(p0.y + (p1.y - p0.y) * f);
+      hrRect(ctx, mx - 5, my - 5, 10, 11, '#160b06');
+      hrRect(ctx, mx - 4, my - 4, 8, 9, '#6e3e24');
+      hrRect(ctx, mx - 4, my - 4, 8, 3, '#a46741');
+      hrRect(ctx, mx - 3, my - 4, 4, 1, '#d9a473');
+    }
   }
-  hrEllipse(ctx, 350, 176, 8, 8, '#eab308');
-  hrEllipse(ctx, 348, 174, 3, 3, '#fef9c3');
+  // Carved square mahogany newel posts at top & bottom corners with gleaming brass orb finials
+  for (const [nx, ny] of [
+    [352, 170],
+    [470, 170],
+    [336, 446],
+    [486, 446],
+  ]) {
+    hrBevel(ctx, nx - 7, ny, 14, 44, '#5a331e', '#140a06', 2);
+    hrRect(ctx, nx - 4, ny + 4, 4, 36, '#875133');
+    hrEllipse(ctx, nx, ny - 6, 8, 8, '#c89b4b');
+    hrEllipse(ctx, nx - 2, ny - 8, 3, 3, '#fef08a');
+  }
 
   // 5. Gilded Ancestral Oil Portraits on Right-Back (x = 792..940)
   hrOilPortrait(ctx, 796, 166, 66, 82, '#cbd5e1', '#3b1520', 'wolf');
@@ -2092,37 +2153,111 @@ function drawDiningRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState):
   hrEllipse(ctx, 760, 290, 16, 14, '#e2e8f0');
   hrEllipse(ctx, 760, 290, 10, 9, '#94a3b8');
 
-  // Grand Alpine Landscape Painting above Sideboard
-  hrBevel(ctx, 544, 140, 180, 126, '#c89b4b', '#2b1b0a', 3);
-  hrRect(ctx, 556, 152, 156, 102, '#1e293b');
-  hrRect(ctx, 556, 212, 156, 42, '#334155');
-  // Snowy mountain silhouette inside painting
-  ctx.fillStyle = '#e2e8f0';
-  ctx.beginPath();
-  ctx.moveTo(576, 212);
-  ctx.lineTo(626, 168);
-  ctx.lineTo(676, 212);
-  ctx.closePath();
-  ctx.fill();
+  // Grand Alpine Landscape Painting above Sideboard (stepped pixel snowy peaks & pine silhouette!)
+  hrBevel(ctx, 542, 138, 184, 128, '#c89b4b', '#2b1b0a', 3);
+  hrBevel(ctx, 550, 146, 168, 112, '#8c6222', '#1f1307', 2);
+  // Winter twilight sky bands + pale alpine moon & stars
+  hrRect(ctx, 556, 152, 156, 100, '#132036');
+  hrRect(ctx, 556, 176, 156, 34, '#1e3352');
+  hrRect(ctx, 556, 206, 156, 46, '#243b59');
+  hrEllipse(ctx, 686, 170, 8, 8, '#fef9c3');
+  hrPx(ctx, 578, 164, '#e2e8f0');
+  hrPx(ctx, 610, 158, '#bae6fd');
+  hrPx(ctx, 654, 162, '#e2e8f0');
+  // Distant misty alpine ridge (stepped integer pixel slices)
+  const drawSteppedPeak = (
+    peakX: number,
+    peakY: number,
+    baseY: number,
+    halfW: number,
+    litCol: string,
+    shadowCol: string
+  ) => {
+    const height = Math.max(1, baseY - peakY);
+    for (let dy = 0; dy < height; dy += 2) {
+      const frac = dy / height;
+      const span = Math.max(2, Math.round(halfW * frac));
+      const litSpan = Math.max(1, Math.round(span * 0.95));
+      hrRect(ctx, peakX - span, peakY + dy, litSpan, 2, litCol);
+      hrRect(ctx, peakX, peakY + dy, span, 2, shadowCol);
+    }
+  };
+  drawSteppedPeak(592, 184, 224, 36, '#64748b', '#334155');
+  drawSteppedPeak(668, 178, 224, 42, '#94a3b8', '#475569');
+  // Grand central snow-capped Alpine peak with sunlit left face & icy-blue shadowed right face
+  drawSteppedPeak(632, 162, 226, 54, '#f1f5f9', '#94a3b8');
+  drawSteppedPeak(632, 188, 226, 54, '#cbd5e1', '#475569');
+  // Frozen mountain valley lake reflection
+  hrRect(ctx, 556, 224, 156, 28, '#1b2f47');
+  hrRect(ctx, 588, 228, 76, 3, '#94a3b8');
+  hrRect(ctx, 604, 234, 48, 2, '#64748b');
+  // Stepped pixel evergreen pine forest silhouette framing the painting foreground
+  const pineXs = [564, 576, 590, 604, 668, 682, 696, 706];
+  for (let i = 0; i < pineXs.length; i++) {
+    const ptx = pineXs[i];
+    const ph = 18 + (i % 3) * 6;
+    const basePy = 252;
+    for (let tier = 0; tier < 4; tier++) {
+      const tw = 4 + tier * 4;
+      const ty = basePy - ph + tier * Math.floor(ph / 4);
+      hrRect(ctx, ptx - Math.floor(tw / 2), ty, tw, Math.ceil(ph / 4) + 1, '#0c1a1c');
+      hrRect(ctx, ptx - Math.floor(tw / 2), ty, Math.max(2, Math.floor(tw / 2)), 2, '#1e3a3a');
+    }
+  }
   hrWallSconce(ctx, 464, 224, t);
   hrWallSconce(ctx, 808, 224, t);
 
-  // 4. Carved High-Back Velvet Banquet Chairs behind the Table
+  // 4. Sculpted High-Back Carved Mahogany & Velvet Banquet Chairs behind the Table
   for (const chx of [444, 548, 654, 760, 840]) {
-    hrBevel(ctx, chx - 20, 344, 40, 62, '#4f2a19', '#160a05', 2);
-    hrRect(ctx, chx - 14, 352, 28, 44, '#7f1d28');
-    hrRect(ctx, chx - 10, 356, 20, 36, '#991b2b');
-    hrRect(ctx, chx - 2, 340, 4, 6, '#c89b4b');
+    // Turned outer mahogany stiles & carved arch crest rail
+    hrBevel(ctx, chx - 22, 344, 44, 62, '#4a2616', '#140905', 2);
+    hrBevel(ctx, chx - 16, 336, 32, 12, '#5c311d', '#140905', 2);
+    // Gilded carved crest crown & corner finials
+    hrRect(ctx, chx - 6, 332, 12, 6, '#c89b4b');
+    hrRect(ctx, chx - 3, 330, 6, 3, '#fef08a');
+    hrEllipse(ctx, chx - 20, 342, 4, 4, '#c89b4b');
+    hrEllipse(ctx, chx + 20, 342, 4, 4, '#c89b4b');
+    // Tufted crimson velvet backrest medallion + brass nailhead border studs
+    hrBevel(ctx, chx - 14, 350, 28, 48, '#7a1624', '#26080c', 2);
+    hrRect(ctx, chx - 10, 354, 20, 40, '#991b2b');
+    hrRect(ctx, chx - 7, 357, 6, 30, '#b92638'); // velvet sheen
+    hrPx(ctx, chx, 366, '#450a0a'); // deep tuft button
+    hrPx(ctx, chx, 380, '#450a0a');
+    for (let ny = 354; ny <= 392; ny += 10) {
+      hrPx(ctx, chx - 12, ny, '#eab308');
+      hrPx(ctx, chx + 11, ny, '#eab308');
+    }
   }
 
-  // 5. Long Crimson-Runner Oak Banquet Table (x = 368..914, under hs_warm_teacup!)
+  // 5. Long Crimson-Cloth Oak Banquet Table with Draped Brocade Table Runner (x = 368..914, under hs_warm_teacup!)
   hrBevel(ctx, 392, 464, 22, 56, '#2b160d', '#0f0704', 2);
   hrBevel(ctx, 868, 464, 22, 56, '#2b160d', '#0f0704', 2);
   hrBevel(ctx, 370, 402, 544, 72, '#7f1d1d', '#2b080a', 3);
-  // Crisp ivory lace tablecloth runner + gold trim
-  hrRect(ctx, 382, 406, 520, 22, '#f8fafc');
-  hrRect(ctx, 382, 428, 520, 4, '#d4a64a');
-  hrRect(ctx, 382, 464, 520, 4, '#c89b4b');
+  // Subtle pleated crimson tablecloth shadow folds along front skirt
+  for (let fx = 396; fx < 890; fx += 46) {
+    hrRect(ctx, fx, 434, 4, 34, '#5c1115');
+    hrRect(ctx, fx + 4, 434, 3, 34, '#991b2b');
+  }
+  // Crisp ivory tabletop cloth + gold brocade edge trim
+  hrRect(ctx, 380, 406, 524, 22, '#f8fafc');
+  hrRect(ctx, 380, 426, 524, 3, '#e2e8f0');
+  hrRect(ctx, 380, 429, 524, 4, '#d4a64a');
+  hrRect(ctx, 380, 464, 524, 4, '#c89b4b');
+  // Draped central ivory-and-gold damask table runner cascading down front of banquet table
+  hrBevel(ctx, 564, 406, 156, 74, '#f1ece1', '#593b1a', 2);
+  hrRect(ctx, 572, 408, 6, 68, '#d4a64a');
+  hrRect(ctx, 706, 408, 6, 68, '#d4a64a');
+  hrRect(ctx, 568, 428, 148, 3, '#cbd5e1'); // crisp table edge fold crease
+  hrRect(ctx, 568, 431, 148, 4, 'rgba(30, 18, 12, 0.16)'); // soft overhang shadow
+  // Embroidered damask diamond motif & gold fringe tassels along bottom hem
+  for (let dx = 594; dx <= 686; dx += 24) {
+    hrRect(ctx, dx - 3, 448, 6, 6, '#d4a64a');
+    hrRect(ctx, dx - 1, 450, 2, 2, '#991b2b');
+  }
+  for (let tx = 570; tx <= 712; tx += 10) {
+    hrRect(ctx, tx, 478, 4, 8, '#eab308');
+    hrRect(ctx, tx + 1, 480, 2, 5, '#fef08a');
+  }
 
   // Porcelain plates & crystal goblets along the banquet table
   for (const px0 of [432, 536, 792, 854]) {
@@ -2286,13 +2421,52 @@ function drawAtticRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState): 
   hrRect(ctx, 180, 502, 44, 2, '#93c5fd');
   hrRect(ctx, 180, 508, 30, 2, '#bfdbfe');
 
-  // 4. Brass Stargazing Telescope on Mahogany Tripod (Left-Mid x = 236..328)
-  hrRect(ctx, 260, 424, 6, 92, '#6b4226');
-  hrRect(ctx, 284, 424, 6, 92, '#6b4226');
-  hrRect(ctx, 272, 424, 6, 84, '#4d2e1a');
-  hrBevel(ctx, 232, 408, 76, 16, '#c89b4b', '#261708', 2);
-  hrBevel(ctx, 298, 404, 18, 24, '#92400e', '#261708', 2);
-  hrRect(ctx, 236, 412, 60, 3, '#fef08a');
+  // 4. Tapered Brass Stargazing Telescope on Splayed Mahogany Tripod (Left-Mid x = 224..336)
+  // Splayed 3-legged mahogany tripod with brass locking collars & central spreader ring (pure integer pixel legs!)
+  const hubX = 278;
+  const hubY = 434;
+  const drawTripodLeg = (x1: number, y1: number, x2: number, y2: number, baseCol: string, hiCol: string) => {
+    const legSteps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1);
+    for (let k = 0; k <= legSteps; k += 2) {
+      const f = k / legSteps;
+      const lx = Math.round(x1 + (x2 - x1) * f);
+      const ly = Math.round(y1 + (y2 - y1) * f);
+      hrRect(ctx, lx - 4, ly - 1, 8, 4, '#180c07');
+      hrRect(ctx, lx - 3, ly, 6, 3, baseCol);
+      hrRect(ctx, lx - 2, ly, 2, 2, hiCol);
+    }
+    // Pointed brass tripod foot tip
+    hrRect(ctx, x2 - 3, y2 - 4, 6, 5, '#c89b4b');
+    hrRect(ctx, x2 - 1, y2 - 3, 2, 3, '#fef08a');
+  };
+  drawTripodLeg(hubX, hubY + 4, 276, 514, '#452716', '#6b4226'); // rear center leg
+  drawTripodLeg(hubX - 4, hubY + 2, 238, 516, '#5e361f', '#8c5533'); // splayed left leg
+  drawTripodLeg(hubX + 4, hubY + 2, 318, 516, '#5e361f', '#8c5533'); // splayed right leg
+  // Brass tripod spreader bar & central mount crown
+  hrRect(ctx, 256, 476, 44, 4, '#92400e');
+  hrRect(ctx, 258, 477, 40, 2, '#d4a64a');
+  hrBevel(ctx, hubX - 10, hubY - 6, 20, 14, '#b88d42', '#261708', 2);
+  hrRect(ctx, hubX - 3, hubY - 14, 6, 10, '#c89b4b');
+  // Tapered tilted brass refractor optical tube (narrow eyepiece left -> wide objective lens right!)
+  const tubeSteps = 22;
+  for (let i = 0; i <= tubeSteps; i++) {
+    const f = i / tubeSteps;
+    const tx = Math.round(228 + f * 96);
+    const ty = Math.round(426 - f * 30);
+    const rad = Math.round(5 + f * 7);
+    hrRect(ctx, tx - 2, ty - rad - 2, 7, rad * 2 + 4, '#241508');
+    hrRect(ctx, tx - 1, ty - rad, 5, rad * 2, i % 7 === 0 ? '#92400e' : '#c89b4b');
+    hrRect(ctx, tx - 1, ty - rad + 2, 5, Math.max(2, Math.floor(rad * 0.45)), '#fef08a');
+    hrRect(ctx, tx - 1, ty + Math.floor(rad * 0.45), 5, Math.max(2, Math.floor(rad * 0.5)), '#78350f');
+  }
+  // Eyepiece cup (left) & flared objective lens hood with sapphire glass glint (right)
+  hrBevel(ctx, 220, 422, 10, 10, '#334155', '#0f172a', 1);
+  hrBevel(ctx, 320, 382, 14, 28, '#92400e', '#241508', 2);
+  hrRect(ctx, 328, 386, 4, 20, '#38bdf8');
+  hrRect(ctx, 329, 389, 2, 8, '#e0f2fe');
+  // Mini brass finder scope mounted atop main barrel
+  hrRect(ctx, 266, 396, 32, 4, '#b88d42');
+  hrRect(ctx, 268, 397, 28, 1, '#fef08a');
 
   // 5. Antique Brass & Bakelite Shortwave Telegraph Radio Console (Center x = 472..670, under hs_snipped_wire!)
   const radioFixed = Boolean(state.radioFixed);
@@ -2372,14 +2546,32 @@ function drawAtticRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState): 
   hrEllipse(ctx, 616, 402, 7, 4, '#7e22ce');
   hrPx(ctx, 614, 401, '#d8b4fe');
 
-  // 6. Grand Upright Ebony Piano in Right Corner (x = 980..1170)
+  // 6. Grand Upright Ebony Piano in Right Corner (x = 980..1170) with Authentic 2-3 Octave Keys!
   hrBevel(ctx, 984, 304, 178, 212, '#1f1724', '#09060b', 3);
   hrBevel(ctx, 994, 316, 158, 84, '#2d2136', '#0d0912', 2);
-  // Ivory & ebony keyboard strip
+  // Subtle crimson felt strip & fallboard overhang shadow above keyboard
+  hrRect(ctx, 980, 404, 186, 4, '#7f1d1d');
+  // Ivory & ebony keyboard strip with crisp white-key dividers & authentic 2-3 black-key octave grouping
   hrBevel(ctx, 978, 408, 190, 28, '#f8fafc', '#18181b', 2);
-  for (let kx = 990; kx < 1154; kx += 14) {
-    hrRect(ctx, kx, 410, 6, 15, '#0f172a');
-    hrRect(ctx, kx + 1, 411, 2, 10, '#334155');
+  const whiteKeyW = 10;
+  const whiteKeyCount = 18; // ~2.5 octaves (C-D-E-F-G-A-B repeating)
+  const keyStartX = 983;
+  for (let wi = 0; wi < whiteKeyCount; wi++) {
+    const wx = keyStartX + wi * whiteKeyW;
+    hrRect(ctx, wx, 410, whiteKeyW - 1, 24, '#f8fafc');
+    hrRect(ctx, wx, 431, whiteKeyW - 1, 3, '#cbd5e1');
+    if (wi > 0) {
+      hrRect(ctx, wx - 1, 410, 1, 24, '#94a3b8');
+    }
+  }
+  // Authentic 2-3 black key grouping: sharps after C(0), D(1), [skip E(2)], F(3), G(4), A(5), [skip B(6)]
+  const hasBlackKeyAfter = [true, true, false, true, true, true, false];
+  for (let wi = 0; wi < whiteKeyCount - 1; wi++) {
+    if (!hasBlackKeyAfter[wi % 7]) continue;
+    const bx = keyStartX + (wi + 1) * whiteKeyW - 3;
+    hrRect(ctx, bx - 1, 410, 7, 16, '#090d16');
+    hrRect(ctx, bx, 410, 5, 14, '#1e293b');
+    hrRect(ctx, bx + 1, 411, 2, 10, '#475569');
   }
   // Brass foot pedals
   hrRect(ctx, 1060, 502, 6, 10, '#eab308');
@@ -2460,7 +2652,7 @@ function drawCellarRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState):
   hrWallSconce(ctx, 840, 250, t);
   hrWallSconce(ctx, 1160, 250, t);
 
-  // Helper: Iron-Hooped Aged Oak Wine Cask on Timber Cradle
+  // Helper: Sculpted Coopered Iron-Hooped Aged Oak Wine Cask on Notched Timber Cradle
   const drawOakCask = (
     bx: number,
     by: number,
@@ -2469,34 +2661,93 @@ function drawCellarRoom(ctx: CanvasRenderingContext2D, state: ManorRenderState):
     plaque?: string,
     staveShift = 0
   ) => {
-    // Timber cradle chocks underneath
-    hrBevel(ctx, bx + 6, by + bh - 6, 14, 10, '#3b2416', '#140b06', 1);
-    hrBevel(ctx, bx + bw - 20, by + bh - 6, 14, 10, '#3b2416', '#140b06', 1);
-    // Barrel body
-    hrBevel(ctx, bx, by, bw, bh, '#6b3e22', '#1b0f08', 2);
-    // Curved oak staves shading (with optional rolling parallax shift!)
+    // Ground drop shadow under cask & cradle
+    ctx.fillStyle = 'rgba(8, 5, 4, 0.48)';
+    ctx.fillRect(Math.round(bx + 4), Math.round(by + bh + 1), Math.round(bw - 8), 8);
+
+    // Notched heavy timber cradle chocks gripping the curved cask belly
+    hrBevel(ctx, bx + 6, by + bh - 12, 22, 18, '#3b2416', '#140b06', 2);
+    hrBevel(ctx, bx + bw - 28, by + bh - 12, 22, 18, '#3b2416', '#140b06', 2);
+    hrRect(ctx, bx + 10, by + bh - 10, 14, 3, '#5c3721');
+    hrRect(ctx, bx + bw - 24, by + bh - 10, 14, 3, '#5c3721');
+    hrBevel(ctx, bx + 18, by + bh - 4, bw - 36, 8, '#2d1a0f', '#120905', 1); // cradle tie-beam
+
+    // Sculpted curved barrel stave bulge silhouette (coopered cask curves inward at left/right rims!)
+    const sliceW = 4;
     const modShift = ((Math.round(staveShift) % 14) + 14) % 14;
-    for (let sx = bx + 6 + modShift; sx < bx + bw - 8; sx += 14) {
-      hrRect(ctx, sx, by + 4, 2, bh - 8, '#4a2915');
-      hrRect(ctx, sx + 2, by + 4, 2, bh - 8, '#7c4a2b');
-    }
-    // Riveted iron hoops
-    for (const hy of [by + 14, by + bh - 22]) {
-      hrRect(ctx, bx, hy, bw, 8, '#334155');
-      hrRect(ctx, bx, hy + 1, bw, 2, '#94a3b8');
-      hrRect(ctx, bx, hy + 6, bw, 2, '#0f172a');
-      for (let rx = bx + 10; rx < bx + bw - 8; rx += 20) {
-        hrRect(ctx, rx, hy + 3, 3, 3, '#cbd5e1');
+    for (let dx = 0; dx < bw; dx += sliceW) {
+      const segW = Math.min(sliceW, bw - dx);
+      const u = (dx + segW * 0.5) / Math.max(1, bw) * 2 - 1; // -1..+1 across width
+      const bulgeInset = Math.round(u * u * 10);
+      const sy = by + bulgeInset;
+      const sh = Math.max(12, bh - bulgeInset * 2);
+      const isEdge = dx < 4 || dx + segW >= bw - 4;
+
+      // Crisp dark barrel outline top/bottom + vertical side edges
+      hrRect(ctx, bx + dx, sy, segW, sh, '#180d07');
+      if (!isEdge) {
+        // Cylindrical horizontal + vertical lighting along coopered oak staves
+        const warmTone = Math.abs(u) < 0.35 ? '#7c4a2b' : Math.abs(u) < 0.7 ? '#6b3e22' : '#522e18';
+        hrRect(ctx, bx + dx, sy + 2, segW, sh - 4, warmTone);
+        // Upper warm lantern highlight band & lower dark belly curve shading
+        hrRect(ctx, bx + dx, sy + 4, segW, Math.max(4, Math.floor(sh * 0.22)), Math.abs(u) < 0.5 ? '#965d38' : '#7a4829');
+        hrRect(ctx, bx + dx, sy + Math.floor(sh * 0.72), segW, Math.max(4, Math.floor(sh * 0.24)), '#422312');
+        hrRect(ctx, bx + dx, sy + sh - 5, segW, 3, '#2b160b');
+        // Rolling vertical stave seam joints
+        const staveIdx = (dx + modShift) % 14;
+        if (staveIdx < sliceW) {
+          hrRect(ctx, bx + dx, sy + 3, 2, sh - 6, '#331c0f');
+          if (dx + 2 < bw - 4) {
+            hrRect(ctx, bx + dx + 2, sy + 3, 1, sh - 6, '#8f5936');
+          }
+        }
       }
     }
-    // Brass spigot tap
-    hrRect(ctx, bx + Math.floor(bw / 2) - 3, by + bh - 34, 6, 10, '#c89b4b');
+
+    // 4 Forged Iron Barrel Hoops curving cleanly across the barrel bulge with raised steel rivets!
+    const hoopFracs = [0.12, 0.26, 0.74, 0.88];
+    for (const hf of hoopFracs) {
+      const hy = Math.round(by + hf * bh);
+      const isOuter = hf < 0.2 || hf > 0.8;
+      const hoopH = isOuter ? 8 : 7;
+      for (let dx = 2; dx < bw - 2; dx += 4) {
+        const segW = Math.min(4, bw - 2 - dx);
+        const u = (dx + segW * 0.5) / Math.max(1, bw) * 2 - 1;
+        const curveOff = Math.round(u * u * (hf < 0.5 ? 7 : -7));
+        const ry = hy + curveOff - Math.floor(hoopH / 2);
+        hrRect(ctx, bx + dx, ry, segW, hoopH, '#1e293b');
+        hrRect(ctx, bx + dx, ry + 1, segW, 2, Math.abs(u) < 0.45 ? '#94a3b8' : '#64748b');
+        hrRect(ctx, bx + dx, ry + hoopH - 2, segW, 2, '#090d14');
+      }
+      // Raised forged steel rivets along each iron hoop
+      for (let rx = bx + 14; rx < bx + bw - 12; rx += 22) {
+        const u = (rx - bx) / Math.max(1, bw) * 2 - 1;
+        const curveOff = Math.round(u * u * (hf < 0.5 ? 7 : -7));
+        hrRect(ctx, rx, hy + curveOff - 1, 3, 3, '#cbd5e1');
+        hrPx(ctx, rx + 2, hy + curveOff + 1, '#0f172a');
+      }
+    }
+
+    // Sculpted wooden & brass bung spigot tap with T-valve handle & faint wine-stain drip
+    const tapX = bx + Math.floor(bw / 2);
+    const tapY = by + bh - 34;
+    hrEllipse(ctx, tapX, tapY + 4, 8, 8, '#3b2112');
+    hrBevel(ctx, tapX - 5, tapY, 10, 11, '#8c5533', '#1c0f08', 1);
+    hrBevel(ctx, tapX - 3, tapY + 2, 6, 12, '#c89b4b', '#2b1a08', 1);
+    hrRect(ctx, tapX - 7, tapY - 2, 14, 3, '#eab308'); // brass valve cross-bar
+    hrRect(ctx, tapX - 5, tapY - 2, 6, 1, '#fef08a');
+    hrRect(ctx, tapX - 2, tapY + 14, 4, 6, '#581c2c'); // aged dark wine drip stain
+
     if (plaque) {
-      const pw = 74;
+      const pw = 76;
       const ph = 30;
       const px0 = bx + Math.floor(bw / 2) - Math.floor(pw / 2);
-      const py0 = by + Math.floor(bh / 2) - Math.floor(ph / 2);
+      const py0 = by + Math.floor(bh / 2) - Math.floor(ph / 2) - 4;
       hrBevel(ctx, px0, py0, pw, ph, '#c89b4b', '#2b1b0a', 2);
+      hrPx(ctx, px0 + 4, py0 + 4, '#2b1b0a');
+      hrPx(ctx, px0 + pw - 5, py0 + 4, '#2b1b0a');
+      hrPx(ctx, px0 + 4, py0 + ph - 5, '#2b1b0a');
+      hrPx(ctx, px0 + pw - 5, py0 + ph - 5, '#2b1b0a');
       ctx.fillStyle = '#1c1208';
       ctx.font = 'bold 16px monospace';
       ctx.textAlign = 'center';
@@ -3147,21 +3398,29 @@ function drawFittedHintBox(
 }
 
 function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRenderState): void {
-  // Default OFF (`showHints === false`): keep castle rooms pure and unobstructed!
-  if (!state.showHints || !state.storyClues.length) return;
   const t = state.time;
   const caskSlide = clamp01(state.caskSlide ?? (state.hollowCaskOpened ? 1 : 0));
+  const showAll = Boolean(state.showHints && state.storyClues.length);
+  const hoveredId = state.hoveredHotspotId;
+
+  // When showHints is OFF, still draw crisp hover feedback for hovered interactive props/haunts!
+  if (!showAll && !hoveredId) return;
 
   ctx.save();
   for (const hs of state.storyClues) {
-    const fitted = getManorHotspotRect(
-      hs.id,
-      hs.kind,
-      { x: hs.x, y: hs.y, w: hs.w, h: hs.h },
-      state.storyActors,
-      caskSlide
-    );
-    const active = state.nearbyHotspotId === hs.id || state.hoveredHotspotId === hs.id;
+    const isHovered = hoveredId === hs.id;
+    if (!showAll && !isHovered) continue;
+    const fitted =
+      state.roomId === 'hall' && hs.id === 'hs_hearth_flue' && hs.completed
+        ? { x: 255, y: 152, w: 112, h: 46 }
+        : getManorHotspotRect(
+            hs.id,
+            hs.kind,
+            { x: hs.x, y: hs.y, w: hs.w, h: hs.h },
+            state.storyActors,
+            caskSlide
+          );
+    const active = state.nearbyHotspotId === hs.id || isHovered;
     let pillOffsetY = 0;
     if (hs.kind === 'suspect') {
       const actorId = hs.id.startsWith('hs_talk_') ? hs.id.slice('hs_talk_'.length) : '';
@@ -3184,43 +3443,55 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
     cellarUnlocked: state.cellarUnlocked,
     caskSlide,
   });
-  if (mechs.studyLever) {
+  if (mechs.studyLever && (showAll || hoveredId === '__mech_study_lever__')) {
     drawFittedHintBox(ctx, mechs.studyLever, '🕯️ 铜狮烛台机关', {
-      active: state.hoveredHotspotId === '__mech_study_lever__',
+      active: hoveredId === '__mech_study_lever__',
       completed: (state.bookshelfSlide ?? 0) > 0.85,
       tone: 'mechanism',
       time: t,
     });
   }
-  if (mechs.cellarHatch) {
+  if (mechs.cellarHatch && (showAll || hoveredId === '__mech_cellar_hatch__')) {
     drawFittedHintBox(ctx, mechs.cellarHatch, '🗝️ 地下酒窖暗门', {
-      active: state.hoveredHotspotId === '__mech_cellar_hatch__',
+      active: hoveredId === '__mech_cellar_hatch__',
       completed: false,
       tone: 'mechanism',
       time: t,
     });
   }
-  if (mechs.caskSpigot) {
+  if (mechs.caskSpigot && (showAll || hoveredId === '__mech_cask_spigot__')) {
     drawFittedHintBox(ctx, mechs.caskSpigot, '🛢️ 1896 酒桶铜栓', {
-      active: state.hoveredHotspotId === '__mech_cask_spigot__',
+      active: hoveredId === '__mech_cask_spigot__',
       completed: caskSlide > 0.85,
       tone: 'mechanism',
       time: t,
     });
   }
 
-  // Subtle crimson taboo warning boxes when showHints is ON
-  if (state.roomId === 'dining') {
+  // Subtle crimson taboo warning boxes & haunted hall fireplace hover feedback
+  if (state.roomId === 'dining' && (showAll || hoveredId === '__trap_poison_wine__')) {
     drawFittedHintBox(ctx, DINING_POISON_WINE_RECT, '☠️ 未验毒黑莓酒杯', {
-      active: state.hoveredHotspotId === '__trap_poison_wine__',
+      active: hoveredId === '__trap_poison_wine__',
       completed: false,
       tone: 'danger',
       time: t,
     });
   }
-  if (state.roomId === 'study' && (state.bookshelfSlide ?? 0) < 0.5) {
+  if (
+    state.roomId === 'study' &&
+    (state.bookshelfSlide ?? 0) < 0.5 &&
+    (showAll || hoveredId === '__trap_chimney_blade__')
+  ) {
     drawFittedHintBox(ctx, STUDY_FIREBOX_RECT, '⚠️ 未解除烟道暗口', {
-      active: state.hoveredHotspotId === '__trap_chimney_blade__',
+      active: hoveredId === '__trap_chimney_blade__',
+      completed: false,
+      tone: 'danger',
+      time: t,
+    });
+  }
+  if (state.roomId === 'hall' && hoveredId === '__haunt_fireplace__') {
+    drawFittedHintBox(ctx, HALL_FIREPLACE_HAUNT_RECT, '🩸 窥探壁炉暗火', {
+      active: true,
       completed: false,
       tone: 'danger',
       time: t,

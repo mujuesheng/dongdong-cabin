@@ -59,32 +59,100 @@ function drawDitherBand(
   }
 }
 
+function drawSteppedPixelCircle(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string
+) {
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const ir = Math.max(1, Math.round(r));
+  ctx.fillStyle = color;
+  for (let dy = -ir; dy <= ir; dy++) {
+    const span = Math.floor(Math.sqrt(ir * ir - dy * dy));
+    ctx.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
+  }
+}
+
+function drawSteppedCloudPuff(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  color: string,
+  flatBottom = false
+) {
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const irx = Math.max(2, Math.round(rx));
+  const iry = Math.max(2, Math.round(ry));
+  const maxDy = flatBottom ? Math.floor(iry * 0.45) : iry;
+  ctx.fillStyle = color;
+  for (let dy = -iry; dy <= maxDy; dy++) {
+    const ny = dy / iry;
+    const span = Math.floor(irx * Math.sqrt(Math.max(0, 1 - ny * ny)));
+    if (span > 0) {
+      ctx.fillRect(icx - span, icy + dy, span * 2, 1);
+    }
+  }
+}
+
 function drawShadedCloud(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number, alpha: number) {
   ctx.save();
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = alpha;
-  const x0 = cx * 2;
-  const y0 = cy * 2;
+  const x0 = Math.round(cx * 2);
+  const y0 = Math.round(cy * 2);
   const s = scale * 2;
-  const puffs = [
-    [0, 0, 26, 10],
-    [-16, 4, 22, 9],
-    [16, 4, 22, 9],
-    [-6, -6, 20, 10],
-    [8, -4, 18, 9],
-    [-22, 6, 12, 6],
-    [24, 6, 12, 6],
+  // Organic billowy cumulus puffs: [ox, oy, rx, ry]
+  const puffs: readonly (readonly [number, number, number, number])[] = [
+    [-22, 6, 11, 7],
+    [-12, 2, 14, 10],
+    [-2, -4, 15, 12],
+    [10, -2, 14, 11],
+    [22, 4, 12, 8],
+    [30, 7, 8, 5],
   ];
-  for (const [ox, oy, pw, ph] of puffs) {
-    rect(ctx, x0 + ox * s, y0 + oy * s + 4, pw * s, ph * s, '#94a3b8');
+
+  // Flat shaded underside base (cool slate shadow)
+  rect(ctx, x0 - 26 * s, y0 + 7 * s, 58 * s, 4 * s, '#94a3b8');
+  for (const [ox, oy, rx, ry] of puffs) {
+    drawSteppedCloudPuff(ctx, x0 + ox * s, y0 + oy * s + 3 * s, rx * s, ry * s, '#94a3b8', true);
   }
-  for (const [ox, oy, pw, ph] of puffs) {
-    rect(ctx, x0 + ox * s, y0 + oy * s + 2, pw * s, ph * s, '#cbd5e1');
+  // Mid-shadow soft silver transition
+  rect(ctx, x0 - 25 * s, y0 + 5 * s, 56 * s, 4 * s, '#cbd5e1');
+  for (const [ox, oy, rx, ry] of puffs) {
+    drawSteppedCloudPuff(ctx, x0 + ox * s, y0 + oy * s + 1.5 * s, rx * s, ry * s, '#cbd5e1', true);
   }
-  for (const [ox, oy, pw, ph] of puffs) {
-    rect(ctx, x0 + ox * s, y0 + oy * s, pw * s, ph * s, '#f1f5f9');
-    rect(ctx, x0 + ox * s + 4, y0 + oy * s, Math.max(4, pw * s - 8), Math.max(3, 3 * s), '#ffffff');
+  // Main billowy cloud body
+  rect(ctx, x0 - 24 * s, y0 + 3 * s, 54 * s, 4 * s, '#f1f5f9');
+  for (const [ox, oy, rx, ry] of puffs) {
+    drawSteppedCloudPuff(ctx, x0 + ox * s, y0 + oy * s, rx * s, ry * s, '#f1f5f9', true);
+  }
+  // Sunlit cream-white rounded top highlight domes
+  for (const [ox, oy, rx, ry] of puffs) {
+    drawSteppedCloudPuff(
+      ctx,
+      x0 + (ox - 1) * s,
+      y0 + (oy - 2) * s,
+      Math.max(3, rx * s * 0.72),
+      Math.max(2, ry * s * 0.52),
+      '#fffbeb',
+      false
+    );
+    drawSteppedCloudPuff(
+      ctx,
+      x0 + (ox - 1.5) * s,
+      y0 + (oy - 2.6) * s,
+      Math.max(2, rx * s * 0.5),
+      Math.max(2, ry * s * 0.34),
+      '#ffffff',
+      false
+    );
   }
   ctx.restore();
 }
@@ -360,19 +428,43 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     }
   }
 
-  // Sun / Moon
+  // Crisp Stepped Pixel Circle Sun / Moon (with subtle shaded craters on the moon)
   if (s.skyMode === 'night') {
-    rect(ctx, 514, 28, 26, 26, '#fef08a');
-    rect(ctx, 510, 32, 34, 18, '#fef08a');
-    rect(ctx, 518, 24, 18, 34, '#fef08a');
-    rect(ctx, 524, 28, 18, 20, pal.s1);
-    rect(ctx, 528, 24, 16, 28, pal.s1);
+    const mx = 526;
+    const my = 41;
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    drawSteppedPixelCircle(ctx, mx, my, 18, '#fef9c3');
+    ctx.restore();
+    drawSteppedPixelCircle(ctx, mx, my, 15, '#e8d27c');
+    drawSteppedPixelCircle(ctx, mx - 1, my - 1, 14, '#fef08a');
+    // Sunlit top-left crescent gleam
+    drawSteppedPixelCircle(ctx, mx - 4, my - 4, 8, '#fef9c3');
+    drawSteppedPixelCircle(ctx, mx - 2, my - 2, 11, '#fef08a');
+    // Subtle lunar mare & stepped pixel craters with tiny sunlit inner rims
+    drawSteppedPixelCircle(ctx, mx - 5, my - 4, 3, '#dfd07c');
+    px(ctx, mx - 6, my - 5, '#fefce8');
+    drawSteppedPixelCircle(ctx, mx + 4, my - 3, 2, '#d6c16c');
+    px(ctx, mx + 3, my - 4, '#fef9c3');
+    drawSteppedPixelCircle(ctx, mx + 2, my + 5, 3, '#d6c16c');
+    px(ctx, mx + 1, my + 4, '#fef9c3');
+    drawSteppedPixelCircle(ctx, mx - 6, my + 4, 2, '#dfd07c');
+    px(ctx, mx - 7, my + 3, '#fefce8');
+    rect(ctx, mx + 7, my + 2, 2, 2, '#ccb65e');
   } else {
-    const sy = s.skyMode === 'sunset' ? 116 : 26;
-    rect(ctx, 504, sy, 28, 28, '#facc15');
-    rect(ctx, 508, sy - 4, 20, 36, '#fde047');
-    rect(ctx, 500, sy + 4, 36, 20, '#fde047');
-    rect(ctx, 510, sy + 6, 16, 16, '#fef9c3');
+    const sx = 518;
+    const sy = s.skyMode === 'sunset' ? 130 : 40;
+    const r = s.skyMode === 'sunset' ? 17 : 15;
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    drawSteppedPixelCircle(ctx, sx, sy, r + 4, s.skyMode === 'sunset' ? '#fb923c' : '#fef08a');
+    ctx.globalAlpha = 0.28;
+    drawSteppedPixelCircle(ctx, sx, sy, r + 2, s.skyMode === 'sunset' ? '#facc15' : '#fde047');
+    ctx.restore();
+    drawSteppedPixelCircle(ctx, sx, sy, r, s.skyMode === 'sunset' ? '#f97316' : '#facc15');
+    drawSteppedPixelCircle(ctx, sx, sy, r - 2, s.skyMode === 'sunset' ? '#facc15' : '#fde047');
+    drawSteppedPixelCircle(ctx, sx - 2, sy - 2, r - 6, '#fef9c3');
+    drawSteppedPixelCircle(ctx, sx - 3, sy - 3, Math.max(3, r - 10), '#ffffff');
   }
 
   // Drifting Shaded Hi-Res Pixel Clouds
@@ -396,38 +488,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     drawHiResStationScene(ctx, pal, s.trainProgress, s.timeMs, season, s.skyMode, Boolean(s.trainDocked));
   }
 
-  // 4. Season-Aware Weather (Rain / Winter Snowflakes & Summer/Spring Fireflies)
-  if (season === 'winter') {
-    if (s.skyMode === 'night') {
-      for (let i = 0; i < 36; i++) {
-        const sx =
-          (((i * 43 + Math.sin(s.timeMs / 950 + i) * 14 - s.timeMs * 0.018) % WORLD_W) + WORLD_W) %
-          WORLD_W;
-        const sy = (i * 47 + s.timeMs * 0.055) % WORLD_H;
-        const sz = i % 4 === 0 ? 2 : 1;
-        rect(ctx, Math.round(sx), Math.round(sy), sz, sz, i % 3 === 0 ? '#e0f2fe' : '#ffffff');
-      }
-    }
-  } else {
-    if (s.skyMode === 'night') {
-      ctx.fillStyle = 'rgba(147, 197, 253, 0.55)';
-      for (let i = 0; i < 42; i++) {
-        const rx = ((i * 37 - s.timeMs * 0.08) % WORLD_W + WORLD_W) % WORLD_W;
-        const ry = (i * 53 + s.timeMs * 0.28) % WORLD_H;
-        ctx.fillRect(Math.round(rx), Math.round(ry), 1, 9);
-      }
-    }
-    if (s.skyMode !== 'day') {
-      const fireflyCount = season === 'summer' ? 12 : season === 'spring' ? 8 : 5;
-      const fireflyCol = season === 'autumn' ? '#fb923c' : '#fde047';
-      for (let i = 0; i < fireflyCount; i++) {
-        const fx = 60 + i * 52 + Math.sin(s.timeMs / 900 + i) * 18;
-        const fy = 225 + Math.cos(s.timeMs / 1100 + i * 2) * 28;
-        rect(ctx, fx, fy, 3, 3, fireflyCol);
-      }
-    }
-  }
-
+  // 4. Ambient sky tint (seasonal rain, snow & fireflies are rendered by sceneHiResDetails.ts)
   if (pal.ambA > 0) {
     ctx.save();
     ctx.globalAlpha = pal.ambA;

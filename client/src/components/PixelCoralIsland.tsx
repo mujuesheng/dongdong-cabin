@@ -370,7 +370,15 @@ export function PixelCoralIsland({
       if (spot.id === 'ghostShipPier') {
         // ⛵ 星潮幽灵帆船栈桥: sleek non-spoiler entrance card
         soundEngine.playClick();
-        vfxRef.current.spawnSparkBurst(558, 208, '#22d3ee', 16, '⛵ 幽灵帆船青光轻漾…');
+        vfxRef.current.spawnSparkBurst(
+          558,
+          208,
+          ghostShipClearedRef.current ? '#fde047' : '#22d3ee',
+          16,
+          ghostShipClearedRef.current
+            ? '✨ 星潮黄金帆船金光轻漾…'
+            : '⛵ 幽灵帆船青光轻漾…'
+        );
         setActivePanel('ghost_ship_entrance');
       }
     },
@@ -482,15 +490,35 @@ export function PixelCoralIsland({
       } else if (k === 'e' || k === 'enter') {
         const av = avatarRef.current;
         let closest: CoralHotspotDef | null = null;
+        let closestNpc: 'turtle' | 'dolphin' | null = null;
         let best = 66;
         for (const sp of CORAL_HOTSPOTS) {
           const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
           if (d < best) {
             best = d;
             closest = sp;
+            closestNpc = null;
           }
         }
-        if (closest) {
+        const dTurtle = Math.hypot(av.x - 472, av.y - 282);
+        if (dTurtle < best) {
+          best = dTurtle;
+          closest = null;
+          closestNpc = 'turtle';
+        }
+        const dDolphin = Math.hypot(av.x - 318, av.y - 266);
+        if (dDolphin < best) {
+          best = dDolphin;
+          closest = null;
+          closestNpc = 'dolphin';
+        }
+        if (closestNpc === 'turtle') {
+          e.preventDefault();
+          openTurtleDialogRef.current();
+        } else if (closestNpc === 'dolphin') {
+          e.preventDefault();
+          openDolphinDialogRef.current();
+        } else if (closest) {
           e.preventDefault();
           activateHotspotRef.current(closest);
         }
@@ -912,15 +940,46 @@ export function PixelCoralIsland({
               rx="4"
               fill="transparent"
               className="cursor-pointer"
-              onMouseEnter={() => setHoveredId('ghostShipPier')}
+              onMouseEnter={() => setHoveredId('npc_turtle')}
               onMouseLeave={() =>
-                setHoveredId((prev) => (prev === 'ghostShipPier' ? null : prev))
+                setHoveredId((prev) => (prev === 'npc_turtle' ? null : prev))
               }
               onClick={(e) => {
                 e.stopPropagation();
                 handleNpcClick('turtle');
               }}
-            />
+            >
+              <title>🐢 海龟老船匠 · 青壳</title>
+            </rect>
+
+            {hoveredId === 'npc_turtle' && !playerAction && (
+              <g className="pointer-events-none">
+                <rect x="445.9" y="207.1" width="54" height="14.5" rx="3" fill="#041826" opacity="0.62" />
+                <rect
+                  x="445"
+                  y="206"
+                  width="54"
+                  height="14.5"
+                  rx="3"
+                  fill="#0b283b"
+                  fillOpacity="0.96"
+                  stroke="#34d399"
+                  strokeWidth="1"
+                />
+                <polygon points="469.7,220.5 474.3,220.5 472,223.2" fill="#34d399" />
+                <text
+                  x="472"
+                  y="215.2"
+                  textAnchor="middle"
+                  fontSize="5.4"
+                  fontWeight="800"
+                  fill="#f0fdfa"
+                  style={{ userSelect: 'none' }}
+                >
+                  🐢 青壳 · 对话
+                </text>
+              </g>
+            )}
 
             {/* Dedicated Coral Dolphin Guide 「泡泡」 direct splash & chat hitbox in Turquoise Lagoon */}
             <rect
@@ -931,11 +990,46 @@ export function PixelCoralIsland({
               rx="4"
               fill="transparent"
               className="cursor-pointer"
+              onMouseEnter={() => setHoveredId('npc_dolphin')}
+              onMouseLeave={() =>
+                setHoveredId((prev) => (prev === 'npc_dolphin' ? null : prev))
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 handleNpcClick('dolphin');
               }}
-            />
+            >
+              <title>🐬 珊瑚小海豚 · 泡泡</title>
+            </rect>
+
+            {hoveredId === 'npc_dolphin' && !playerAction && (
+              <g className="pointer-events-none">
+                <rect x="291.9" y="171.1" width="54" height="14.5" rx="3" fill="#041826" opacity="0.62" />
+                <rect
+                  x="291"
+                  y="170"
+                  width="54"
+                  height="14.5"
+                  rx="3"
+                  fill="#0b283b"
+                  fillOpacity="0.96"
+                  stroke="#38bdf8"
+                  strokeWidth="1"
+                />
+                <polygon points="315.7,184.5 320.3,184.5 318,187.2" fill="#38bdf8" />
+                <text
+                  x="318"
+                  y="179.2"
+                  textAnchor="middle"
+                  fontSize="5.4"
+                  fontWeight="800"
+                  fill="#f0fdfa"
+                  style={{ userSelect: 'none' }}
+                >
+                  🐬 泡泡 · 互动
+                </text>
+              </g>
+            )}
 
             {/* Compact Floating Tags (Hidden automatically while seated/sipping/acting!) */}
             {visibleTags.map((sp) => {
@@ -1294,14 +1388,25 @@ export function PixelCoralIsland({
 
             <div className="space-y-3.5 p-4 text-[var(--px-fg)]">
               <div className="px-card p-3 text-xs leading-relaxed font-semibold">
-                荧光海潮轻拍着饱经风霜的珊瑚栈桥，月色下的古老幽灵帆船正微微鼓起青蓝色光帆，船首提灯在雾中摇曳。
-                甲板上静静放着一只泛着星辉的珍珠罗盘，一段神秘的海岛航海奇谭即将起航……
+                {ghostShipCleared
+                  ? '海雾与幽影早已消散，晴朗星辉洒满焕然一新的黄金星潮帆船。洁白风帆缀着鎏金星辰罗盘，暖金船灯随澄澈碧潮轻摇——随时可以再次扬帆，重温那段传奇的海岛航海奇谭。'
+                  : '荧光海潮轻拍着饱经风霜的珊瑚栈桥，月色下的古老幽灵帆船正微微鼓起青蓝色光帆，船首提灯在雾中摇曳。甲板上静静放着一只泛着星辉的珍珠罗盘，一段神秘的海岛航海奇谭即将起航……'}
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-black">
-                <div className="px-card px-2 py-2">⛵ 月下古帆</div>
-                <div className="px-card px-2 py-2">🧭 珍珠罗盘</div>
-                <div className="px-card px-2 py-2">🦪 星潮探秘</div>
+                {ghostShipCleared ? (
+                  <>
+                    <div className="px-card px-2 py-2">✨ 黄金星帆</div>
+                    <div className="px-card px-2 py-2">🧭 星辰罗盘</div>
+                    <div className="px-card px-2 py-2">🌊 碧海重游</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="px-card px-2 py-2">⛵ 月下古帆</div>
+                    <div className="px-card px-2 py-2">🧭 珍珠罗盘</div>
+                    <div className="px-card px-2 py-2">🦪 星潮探秘</div>
+                  </>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-1">
@@ -1324,7 +1429,7 @@ export function PixelCoralIsland({
                   }}
                   className="px-btn px-btn-accent px-4 py-1.5 text-xs"
                 >
-                  <span>⛵ 登上幽灵帆船</span>
+                  <span>{ghostShipCleared ? '✨ 重登黄金星潮帆船' : '⛵ 登上幽灵帆船'}</span>
                 </button>
               </div>
             </div>

@@ -210,6 +210,7 @@ export function PixelStoryLandmarkHub({
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
   const gaokaoClearedRef = useRef<boolean>(storySave.clearedBooks.includes('gaokao'));
+  const onChangeZoneRef = useRef(onChangeZone);
   const toastTimerRef = useRef<number | null>(null);
 
   hoveredIdRef.current = hoveredId;
@@ -221,6 +222,7 @@ export function PixelStoryLandmarkHub({
   characterRef.current = character;
   petConfigRef.current = pet;
   gaokaoClearedRef.current = storySave.clearedBooks.includes('gaokao');
+  onChangeZoneRef.current = onChangeZone;
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -737,7 +739,8 @@ export function PixelStoryLandmarkHub({
         pendingHotspotRef.current = null;
       } else if (k === 'e' || k === 'enter') {
         const av = avatarRef.current;
-        const spots = STORY_LANDMARK_HOTSPOTS[landmarkRef.current];
+        const curLandmark = landmarkRef.current;
+        const spots = STORY_LANDMARK_HOTSPOTS[curLandmark];
         let closest: LandmarkHotspotDef | null = null;
         let best = 70;
         for (const sp of spots) {
@@ -747,7 +750,19 @@ export function PixelStoryLandmarkHub({
             closest = sp;
           }
         }
-        if (closest) {
+        // Also support keyboard [E]/[Enter] entry into direct building doorways when standing at the threshold!
+        const doorwayTarget: { x: number; y: number; maxDist: number; zone: WorldZone } =
+          curLandmark === 'school'
+            ? { x: 320, y: 238, maxDist: 44, zone: 'school_interior' }
+            : curLandmark === 'zhaosheng'
+              ? { x: 320, y: 244, maxDist: 56, zone: 'zhaosheng_interior' }
+              : { x: 286, y: 246, maxDist: 48, zone: 'fortress_interior' };
+        const doorDist = Math.hypot(av.x - doorwayTarget.x, av.y - doorwayTarget.y);
+        if (doorDist < doorwayTarget.maxDist && doorDist <= best) {
+          e.preventDefault();
+          soundEngine.playDoorOpen();
+          onChangeZoneRef.current(doorwayTarget.zone);
+        } else if (closest) {
           e.preventDefault();
           activateHotspotRef.current(closest);
         }
@@ -1166,11 +1181,15 @@ export function PixelStoryLandmarkHub({
 
             {/* Compact Arcade-Hall-Style Floating SVG Tags */}
             {visibleTags.map((sp) => {
-              // Hide prop tag while actively sitting/sipping or triggering car lightshow so nothing overlaps!
+              // Hide prop tag while actively interacting with it (sit/sip_tea/warm_hands/bell_ring/luxury_car) so nothing overlaps!
               if (
-                playerAction?.propId === sp.id &&
+                playerAction &&
+                (playerAction.propId === sp.id ||
+                  (playerAction.propId === 'solar_box' && sp.id === 'solar_garden')) &&
                 (playerAction.kind === 'sit' ||
                   playerAction.kind === 'sip_tea' ||
+                  playerAction.kind === 'warm_hands' ||
+                  playerAction.kind === 'bell_ring' ||
                   sp.id === 'luxury_car')
               ) {
                 return null;
@@ -1268,11 +1287,11 @@ export function PixelStoryLandmarkHub({
                   onChangeZone('school_interior');
                 }}
               >
-                <rect x="284" y="166" width="72" height="64" rx="4" fill="transparent" />
+                <rect x="284" y="156" width="72" height="42" rx="4" fill="transparent" />
                 {showAllTags && (
                   <>
-                    <rect x="286" y="154" width="68" height="11.5" rx="3" fill="#1e3a8a" fillOpacity="0.93" stroke="#93c5fd" strokeWidth="0.8" />
-                    <text x="320" y="161.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef9c3" style={{ userSelect: 'none' }}>
+                    <rect x="286" y="150" width="68" height="11.5" rx="3" fill="#1e3a8a" fillOpacity="0.93" stroke="#93c5fd" strokeWidth="0.8" />
+                    <text x="320" y="157.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef9c3" style={{ userSelect: 'none' }}>
                       🚪 进教学楼教室
                     </text>
                   </>
@@ -1288,11 +1307,11 @@ export function PixelStoryLandmarkHub({
                   onChangeZone('zhaosheng_interior');
                 }}
               >
-                <rect x="282" y="162" width="76" height="62" rx="4" fill="transparent" />
+                <rect x="282" y="168" width="76" height="58" rx="4" fill="transparent" />
                 {showAllTags && (
                   <>
-                    <rect x="284" y="150" width="72" height="11.5" rx="3" fill="#312e81" fillOpacity="0.94" stroke="#fbbf24" strokeWidth="0.8" />
-                    <text x="320" y="157.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef08a" style={{ userSelect: 'none' }}>
+                    <rect x="284" y="186" width="72" height="11.5" rx="3" fill="#312e81" fillOpacity="0.94" stroke="#fbbf24" strokeWidth="0.8" />
+                    <text x="320" y="193.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef08a" style={{ userSelect: 'none' }}>
                       🏢 步入晶辉大堂
                     </text>
                   </>
@@ -1308,11 +1327,11 @@ export function PixelStoryLandmarkHub({
                   onChangeZone('fortress_interior');
                 }}
               >
-                <rect x="284" y="172" width="72" height="58" rx="4" fill="transparent" />
+                <rect x="264" y="186" width="52" height="58" rx="4" fill="transparent" />
                 {showAllTags && (
                   <>
-                    <rect x="284" y="160" width="72" height="11.5" rx="3" fill="#064e3b" fillOpacity="0.94" stroke="#34d399" strokeWidth="0.8" />
-                    <text x="320" y="167.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#d1fae5" style={{ userSelect: 'none' }}>
+                    <rect x="256" y="172" width="68" height="11.5" rx="3" fill="#064e3b" fillOpacity="0.94" stroke="#34d399" strokeWidth="0.8" />
+                    <text x="290" y="179.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#d1fae5" style={{ userSelect: 'none' }}>
                       🛡️ 进安全屋内部
                     </text>
                   </>

@@ -163,7 +163,7 @@ function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjecti
       shortLabel: '百年灯籍签卷',
       accentHex: '#fbbf24',
       tier1Hint:
-        '🏮 线索提示①：茶屋说书案旁封存着记载九十九盏红灯真正用途的泛黄古籍，翻阅它可揭晓镇魂锚灯之秘！',
+        '🏮 线索提示①：茶屋说书案旁封存着记载九十九盏红灯真正用途的泛黄古籍，翻阅它可揭晓百灯守则之秘！',
       tier2Hint:
         '🏮 精准定位②：在「二境 · 枫影古茶屋」中央说书案点击「百年灯籍签卷」，查清九十九盏锚灯与第一百盏灯的秘密！',
     };
@@ -422,6 +422,8 @@ export function MapleNightParadeGame({
 
   // Audio state
   const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & animation refs
@@ -437,12 +439,17 @@ export function MapleNightParadeGame({
   phaseRef.current = phase;
   const stageModeRef = useRef<StageMode>(stageMode);
   stageModeRef.current = stageMode;
+  const activeBeatsRef = useRef<MapleStoryBeat[]>(activeBeats);
+  activeBeatsRef.current = activeBeats;
+  const beatIndexRef = useRef<number>(beatIndex);
+  beatIndexRef.current = beatIndex;
   const sessionRulesRef = useRef<string[]>(sessionRules);
   sessionRulesRef.current = sessionRules;
   const sessionNotesRef = useRef<string[]>(sessionNotes);
   sessionNotesRef.current = sessionNotes;
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook || activeMinigame !== null || activeDeathId !== null;
+  modalOpenRef.current =
+    showNotebook || mobileMenuOpen || activeMinigame !== null || activeDeathId !== null;
 
   // Floating speech bubble anchor
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -511,13 +518,13 @@ export function MapleNightParadeGame({
       sessionRules.includes('lantern_count_rule')
     ) {
       return sceneId === 'umbrella_workshop'
-        ? '☂️ 急铃响起：查验画架上的「空心朱红伪伞」，与黑猫伞匠墨爪当面质证白焰灵芯线索！'
-        : '☂️ 伞坊警铃骤响！向右前往「三境 · 油纸伞画坊」查清柿漆异味与空心伪伞之谜！';
+        ? '☂️ 急铃响起：查验画架上那柄透着寒气的反常朱红油纸伞，与黑猫伞匠墨爪当面质证！'
+        : '☂️ 伞坊警铃骤响！向右前往「三境 · 油纸伞画坊」查清焦竹柿漆异味之谜！';
     }
     if (sessionRules.includes('amber_tea_rule')) {
       return sceneId === 'maple_teahouse'
-        ? '🏮 翻阅案旁：查验说书案上的「百年灯籍签卷」，揭晓九十九盏红灯背后的镇魂锚秘密！'
-        : '🏮 返回「二境 · 枫影古茶屋」查验「百年灯籍签卷」，或直赴「三境 · 油纸伞画坊」追查空心伪伞！';
+        ? '🏮 翻阅案旁：查验说书案上的「百年灯籍签卷」，揭晓九十九盏红灯背后的真实用途！'
+        : '🏮 返回「二境 · 枫影古茶屋」查验「百年灯籍签卷」，或直赴「三境 · 油纸伞画坊」追查柿漆异象！';
     }
     if (sessionRules.includes('wind_chime_rule')) {
       return sceneId === 'maple_teahouse'
@@ -623,7 +630,7 @@ export function MapleNightParadeGame({
   const handleExitParade = useCallback(() => {
     clearTimers();
     bgmPlayerRef.current?.stop(0.18);
-    soundEngine.playDoorOpen();
+    if (!mutedRef.current) soundEngine.playDoorOpen();
     onExit();
   }, [clearTimers, onExit]);
 
@@ -951,7 +958,7 @@ export function MapleNightParadeGame({
       setEarnedFirstClearCoins(0);
     }
 
-    soundEngine.playSecretUnlock();
+    if (!mutedRef.current) soundEngine.playSecretUnlock();
     koiRef.current?.victoryShower(0.5, 0.44, 44);
 
     finaleTimerRef.current = window.setTimeout(() => {
@@ -1092,19 +1099,24 @@ export function MapleNightParadeGame({
         // Guard already-raised golden moon-cloud steps so replaying NEVER resets progress to 0 or repeats close-up!
         const stepsAlreadyRaised =
           altarUnlockedRef.current || liveRef.current.moonStepsRise >= 0.92;
+        const willPlayAltarCutscene = !altarUnlockPlayed;
         altarUnlockedRef.current = true;
         if (!stepsAlreadyRaised) {
           liveRef.current.moonStepsRise = 0;
-          triggerCinematicShot(liveRef.current.cinematicCam, {
-            focusX: 526,
-            focusY: 204,
-            zoom: 1.68,
-            durationSec: 2.9,
-            shakeAmp: 2.6,
-            caption: '「叮铃——竹海血月裂空，隐匿的黄金石阶逐级破雾升起！」',
-            accentHex: '#fbbf24',
-            shotKey: 'maple_moon_steps_rise',
-          });
+          if (willPlayAltarCutscene) {
+            cancelCinematicShot(liveRef.current.cinematicCam);
+          } else {
+            triggerCinematicShot(liveRef.current.cinematicCam, {
+              focusX: 526,
+              focusY: 204,
+              zoom: 1.68,
+              durationSec: 2.9,
+              shakeAmp: 2.6,
+              caption: '「叮铃——竹海血月裂空，隐匿的黄金石阶逐级破雾升起！」',
+              accentHex: '#fbbf24',
+              shotKey: 'maple_moon_steps_rise',
+            });
+          }
         }
         if (!liveRef.current.otherworld.active) {
           activateMapleOtherworld(526, 204);
@@ -1143,22 +1155,12 @@ export function MapleNightParadeGame({
         const bloomAlreadyDone =
           liveRef.current.mainLanternLit || liveRef.current.lanternBloom >= 0.92;
         liveRef.current.mainLanternLit = true;
-        pushToast('🖌️ 狐火归途符落成！九十九盏镇魂锚灯齐燃破界！', 'unlock', 3400);
-        startMoonlitParadeFinale();
-        // Guard already-bloomed lantern so replaying NEVER resets progress to 0 or repeats close-up!
         if (!bloomAlreadyDone) {
           liveRef.current.lanternBloom = 0;
-          triggerCinematicShot(liveRef.current.cinematicCam, {
-            focusX: 320,
-            focusY: 162,
-            zoom: 1.6,
-            durationSec: 2.8,
-            shakeAmp: 3.0,
-            caption: '「轰——朱砂狐火冲天而起，百盏归途天灯自赤枫山巅轰然升空！」',
-            accentHex: '#f97316',
-            shotKey: 'maple_lantern_bloom',
-          });
         }
+        cancelCinematicShot(liveRef.current.cinematicCam);
+        pushToast('🖌️ 狐火归途符落成！九十九盏镇魂锚灯齐燃破界！', 'unlock', 3400);
+        startMoonlitParadeFinale();
       }
     },
     [
@@ -1254,7 +1256,7 @@ export function MapleNightParadeGame({
         (minigameIntroSeenRef.current.has(hs.id) ||
           (hs.ruleId && sessionRulesRef.current.includes(hs.ruleId)))
       ) {
-        soundEngine.playClick();
+        if (!mutedRef.current) soundEngine.playClick();
         cancelCinematicShot(s.cinematicCam);
         setActiveMinigame(hs.minigameId);
         return;
@@ -1288,7 +1290,7 @@ export function MapleNightParadeGame({
       return;
     }
 
-    soundEngine.playClick();
+    if (!mutedRef.current) soundEngine.playClick();
     if (beatIndex + 1 < activeBeats.length) {
       const nextIdx = beatIndex + 1;
       setBeatIndex(nextIdx);
@@ -1386,7 +1388,10 @@ export function MapleNightParadeGame({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
-        if (activeMinigame) {
+        if (activeDeathId !== null) {
+          return;
+        }
+        if (activeMinigame !== null) {
           handleMinigameClose();
           return;
         }
@@ -1407,7 +1412,7 @@ export function MapleNightParadeGame({
 
       if (phaseRef.current !== 'playing') return;
 
-      if (e.key === 'Tab') {
+      if (e.key === 'Tab' && activeMinigame === null && activeDeathId === null) {
         e.preventDefault();
         setShowNotebook((v) => !v);
         return;
@@ -1475,7 +1480,16 @@ export function MapleNightParadeGame({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [activeMinigame, advanceBeat, handleExitParade, handleMinigameClose, mobileMenuOpen, showNotebook, startHotspotCutscene]);
+  }, [
+    activeDeathId,
+    activeMinigame,
+    advanceBeat,
+    handleExitParade,
+    handleMinigameClose,
+    mobileMenuOpen,
+    showNotebook,
+    startHotspotCutscene,
+  ]);
 
   // ---- Main 60 FPS Animation & 2x HiDPI Render Loop ----
   useEffect(() => {
@@ -1637,9 +1651,10 @@ export function MapleNightParadeGame({
           ctx.imageSmoothingEnabled = false;
 
           const visibleActors: MapleRenderActor[] = s.actors.filter((a) => a.visible);
+          const liveBeat = activeBeatsRef.current[beatIndexRef.current];
           const isPlayerSpeaking =
             stageModeRef.current === 'cutscene' &&
-            Boolean(activeBeats[beatIndex] && activeBeats[beatIndex].speakerId === 'player');
+            Boolean(liveBeat && liveBeat.speakerId === 'player');
 
           const activeObj = getNextMapleObjective(sessionRulesRef.current);
           const strongPulse = now < hintPulseUntilRef.current;
@@ -1794,8 +1809,6 @@ export function MapleNightParadeGame({
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
   }, [
-    activeBeats,
-    beatIndex,
     character,
     enterScene,
     handleOpenTalismanSeal,
@@ -1849,7 +1862,8 @@ export function MapleNightParadeGame({
         (h.ruleId && sessionRulesRef.current.includes(h.ruleId)) ||
           (h.folkNoteId && sessionNotesRef.current.includes(h.folkNoteId))
       );
-      const pad = h.minigameId ? HITBOX_PAD + 3 : HITBOX_PAD;
+      const pad =
+        h.id === 'hs_amber_tea' ? 2 : h.minigameId ? HITBOX_PAD + 3 : HITBOX_PAD;
       if (hitTestRect2D(pt, box, pad)) {
         let priority = 1;
         if (h.minigameId && !isCompleted) {
@@ -1930,7 +1944,7 @@ export function MapleNightParadeGame({
     }
     if (
       s.sceneId === 'maple_teahouse' &&
-      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.tabooShadowlessCup, 3)
+      hitTestRect2D(pt, MAPLE_MECHANISM_RECTS.tabooShadowlessCup, 1)
     ) {
       candidates.push({
         kind: 'taboo',
@@ -2152,7 +2166,7 @@ export function MapleNightParadeGame({
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="font-black text-[var(--px-badge-fg)]">
                           {completed ? '✓ ' : active ? '▶ ' : '🔒 '}
-                          {chap.pillLabel}
+                          {unlocked ? chap.pillLabel : `第 ${chap.act} 幕 · ？？？`}
                         </span>
                         <span
                           className={`px-plate !py-0.5 !text-[10px] ${
@@ -3350,7 +3364,7 @@ export function MapleNightParadeGame({
           setUnlockedDeaths(loadHorrorDeaths());
           setActiveDeathId(null);
         }}
-        onExit={onExit}
+        onExit={() => handleExitParade()}
       />
     </div>
   );

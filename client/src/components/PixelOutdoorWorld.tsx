@@ -839,6 +839,104 @@ function drawStationPurificationOverlay(
   ctx.restore();
 }
 
+interface SeasonTreeParticle {
+  kind: 'leaf' | 'apple' | 'maple' | 'snow';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  gravity: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  accent: string;
+  phase: number;
+  size: number;
+  bounced?: boolean;
+}
+
+const YARD_TREE_SEASON_META: Record<
+  TownSeason,
+  {
+    tagText: string;
+    fill: string;
+    stroke: string;
+    textColor: string;
+    actionLabel: string;
+    benchLabel: string;
+    benchTagText: string;
+    benchSecondary: string;
+    toastText: string;
+    pillColor: string;
+  }
+> = {
+  spring: {
+    tagText: '🌸 摇树赏花',
+    fill: '#fce7f3',
+    stroke: '#9d174d',
+    textColor: '#831843',
+    actionLabel: '🌸 轻摇樱花树干',
+    benchLabel: '🪑 在樱花树下长椅小憩',
+    benchTagText: '🪑 樱花长椅',
+    benchSecondary: '🌸 摇树赏花',
+    toastText: '🌸 花瓣纷纷扬扬飘落满院～',
+    pillColor: '#fbcfe8',
+  },
+  summer: {
+    tagText: '🍎 摇树摘夏果',
+    fill: '#dcfce7',
+    stroke: '#166534',
+    textColor: '#14532d',
+    actionLabel: '🍎 轻摇夏果绿荫树',
+    benchLabel: '🪑 在绿荫果树下小憩',
+    benchTagText: '🪑 树荫长椅',
+    benchSecondary: '🍎 摇树摘夏果',
+    toastText: '🍎 脆甜红苹果与翠绿树叶簌簌落下！',
+    pillColor: '#bbf7d0',
+  },
+  autumn: {
+    tagText: '🍁 摇树赏红枫',
+    fill: '#ffedd5',
+    stroke: '#9a3412',
+    textColor: '#7c2d12',
+    actionLabel: '🍁 轻摇金秋红枫树',
+    benchLabel: '🪑 在红枫树下长椅小憩',
+    benchTagText: '🪑 红枫长椅',
+    benchSecondary: '🍁 摇树赏红枫',
+    toastText: '🍁 红枫与金叶打着旋儿铺满小院～',
+    pillColor: '#fed7aa',
+  },
+  winter: {
+    tagText: '❄️ 轻摇雪枝',
+    fill: '#e0f2fe',
+    stroke: '#0369a1',
+    textColor: '#0c4a6e',
+    actionLabel: '❄️ 轻摇冬日雾凇雪枝',
+    benchLabel: '🪑 在雪枝树下长椅小憩',
+    benchTagText: '🪑 雪树长椅',
+    benchSecondary: '❄️ 轻摇雪枝',
+    toastText: '❄️ 晶莹雪花与冰晶簌簌漫天飞舞～',
+    pillColor: '#bae6fd',
+  },
+};
+
+function getCelestialHitbox(
+  zone: OutdoorZone,
+  skyMode: SkyMode
+): { x: number; y: number; width: number; height: number } {
+  if (zone === 'hotspring') {
+    if (skyMode === 'night') return { x: 521, y: 10, width: 52, height: 48 };
+    if (skyMode === 'sunset') return { x: 516, y: 84, width: 52, height: 48 };
+    return { x: 516, y: 12, width: 52, height: 48 };
+  }
+  if (zone === 'market') {
+    return { x: 550, y: 6, width: 52, height: 46 };
+  }
+  if (skyMode === 'night') return { x: 500, y: 16, width: 54, height: 50 };
+  if (skyMode === 'sunset') return { x: 492, y: 104, width: 52, height: 52 };
+  return { x: 492, y: 16, width: 52, height: 50 };
+}
+
 export function PixelOutdoorWorld({
   zone,
   siteTitle,
@@ -981,6 +1079,7 @@ export function PixelOutdoorWorld({
     }>
   >([]);
   const farmPopupSeqRef = useRef<number>(1);
+  const treeShakeParticlesRef = useRef<SeasonTreeParticle[]>([]);
 
   const pushFarmEvents = (events: AutoFarmEvent[]) => {
     const now = performance.now();
@@ -1155,6 +1254,7 @@ export function PixelOutdoorWorld({
   useEffect(() => {
     setSoaking(false);
     setMarshmallowState('idle');
+    treeShakeParticlesRef.current = [];
     const autoRes = tickAutoFarm(Date.now());
     setFarmState(autoRes.state);
     setHoneyCoins(autoRes.coinsTotal);
@@ -1519,8 +1619,8 @@ export function PixelOutdoorWorld({
           });
         } else if (s.zone === 'farm') {
           entities.push({
-            y: 260,
-            draw: () => drawKoiWoodBench(ctx, 128, 268, 'park'),
+            y: 244,
+            draw: () => drawKoiWoodBench(ctx, 592, 252, 'park'),
           });
         } else if (s.zone === 'pond') {
           entities.push({
@@ -1529,8 +1629,8 @@ export function PixelOutdoorWorld({
           });
         } else if (s.zone === 'station') {
           entities.push({
-            y: 264,
-            draw: () => drawKoiWoodBench(ctx, 188, 272, 'station'),
+            y: 234,
+            draw: () => drawKoiWoodBench(ctx, 226, 242, 'station'),
           });
         } else if (s.zone === 'hotspring') {
           entities.push({
@@ -1584,6 +1684,75 @@ export function PixelOutdoorWorld({
         // Physical interaction VFX (flying wishing coins, surging fountain jets, skipping stones,
         // acoustic bell rings, sakura petal showers, hearts, embers, floating pixel feedback pills!)
         interactionVfxRef.current.render(ctx, tSec);
+
+        // Season-aware yard tree-shake particles (summer leaves & apples, autumn maple leaves, winter snowflakes)
+        if (treeShakeParticlesRef.current.length > 0) {
+          const dtSec = Math.min(0.05, dtMs / 1000);
+          const nextTreeFx: SeasonTreeParticle[] = [];
+          ctx.save();
+          for (const p of treeShakeParticlesRef.current) {
+            p.life += dtSec;
+            if (p.life >= p.maxLife) continue;
+            p.vy += p.gravity * dtSec;
+            if (p.kind === 'apple') {
+              p.x += p.vx * dtSec;
+              p.y += p.vy * dtSec;
+              if (p.y >= 246 && !p.bounced) {
+                p.y = 246;
+                p.vy = -Math.abs(p.vy) * 0.36;
+                p.vx *= 0.6;
+                p.bounced = true;
+              } else if (p.y >= 246) {
+                p.y = 246;
+                p.vy = 0;
+                p.vx *= 0.85;
+              }
+            } else {
+              const sway = Math.sin(p.life * 4.4 + p.phase) * (p.kind === 'snow' ? 14 : 22);
+              p.x += (p.vx + sway) * dtSec;
+              p.y += p.vy * dtSec;
+            }
+            nextTreeFx.push(p);
+
+            const fade = p.life > p.maxLife * 0.72 ? (p.maxLife - p.life) / (p.maxLife * 0.28) : 1;
+            ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+            const ix = Math.round(p.x);
+            const iy = Math.round(p.y);
+            if (p.kind === 'apple') {
+              ctx.fillStyle = '#7f1d1d';
+              ctx.fillRect(ix - 2, iy - 2, 5, 5);
+              ctx.fillStyle = p.color;
+              ctx.fillRect(ix - 1, iy - 1, 3, 3);
+              ctx.fillStyle = p.accent;
+              ctx.fillRect(ix - 1, iy - 1, 1, 1);
+              ctx.fillStyle = '#22c55e';
+              ctx.fillRect(ix, iy - 3, 2, 1);
+            } else if (p.kind === 'snow') {
+              ctx.fillStyle = p.color;
+              if (p.size >= 2) {
+                ctx.fillRect(ix - 1, iy, 3, 1);
+                ctx.fillRect(ix, iy - 1, 1, 3);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(ix, iy, 1, 1);
+              } else {
+                ctx.fillRect(ix, iy, 2, 2);
+              }
+            } else if (p.kind === 'maple') {
+              ctx.fillStyle = p.color;
+              ctx.fillRect(ix - 1, iy, 3, 2);
+              ctx.fillRect(ix, iy - 1, 2, 3);
+              ctx.fillStyle = p.accent;
+              ctx.fillRect(ix, iy, 1, 1);
+            } else {
+              ctx.fillStyle = p.color;
+              ctx.fillRect(ix, iy, 3, 2);
+              ctx.fillStyle = p.accent;
+              ctx.fillRect(ix, iy, 1, 1);
+            }
+          }
+          ctx.restore();
+          treeShakeParticlesRef.current = nextTreeFx;
+        }
 
         // Autonomous cute companion pet speech/emote bubble (reacts to zone, weather, soaking & petting!)
         const isPettingNow = performance.now() < petHeartUntilRef.current;
@@ -1871,6 +2040,8 @@ export function PixelOutdoorWorld({
   const handleShakeYardTree = () => {
     setDialogue(null);
     walkThenTrigger(516, 246, () => {
+      const curSeason = stateRef.current.season;
+      const meta = YARD_TREE_SEASON_META[curSeason];
       soundEngine.playHeal();
       startPhysicalAction({
         kind: 'shake_tree',
@@ -1879,16 +2050,92 @@ export function PixelOutdoorWorld({
         facing: 'right',
         startedAt: performance.now(),
         durationMs: 950,
-        label: '🌸 轻摇樱花树干',
+        label: meta.actionLabel,
         propId: 'sakuraTree',
       });
-      interactionVfxRef.current.spawnPetalShower(544, 210, 24, '🌸 花瓣纷纷扬扬飘落满院～');
+      if (curSeason === 'spring') {
+        interactionVfxRef.current.spawnPetalShower(544, 210, 24, meta.toastText);
+      } else if (curSeason === 'summer') {
+        const leafCols = ['#22c55e', '#4ade80', '#16a34a', '#86efac'];
+        for (let i = 0; i < 18; i++) {
+          treeShakeParticlesRef.current.push({
+            kind: 'leaf',
+            x: 544 + (Math.random() - 0.5) * 74,
+            y: 176 + (Math.random() - 0.5) * 32,
+            vx: -10 + Math.random() * 24,
+            vy: 14 + Math.random() * 16,
+            gravity: 8,
+            life: 0,
+            maxLife: 1.7 + Math.random() * 0.9,
+            color: leafCols[i % leafCols.length],
+            accent: '#dcfce7',
+            phase: Math.random() * 6.28,
+            size: 2,
+          });
+        }
+        for (let i = 0; i < 6; i++) {
+          treeShakeParticlesRef.current.push({
+            kind: 'apple',
+            x: 522 + i * 9 + (Math.random() - 0.5) * 6,
+            y: 178 + (Math.random() - 0.5) * 20,
+            vx: (Math.random() - 0.5) * 22,
+            vy: -12 - Math.random() * 14,
+            gravity: 135,
+            life: 0,
+            maxLife: 1.9 + Math.random() * 0.6,
+            color: i % 2 === 0 ? '#ef4444' : '#dc2626',
+            accent: '#fecaca',
+            phase: Math.random() * 6.28,
+            size: 3,
+          });
+        }
+        interactionVfxRef.current.spawnFeedbackPill(544, 164, meta.toastText, meta.pillColor);
+      } else if (curSeason === 'autumn') {
+        const mapleCols = ['#dc2626', '#ef4444', '#f97316', '#f59e0b', '#fde047'];
+        for (let i = 0; i < 26; i++) {
+          treeShakeParticlesRef.current.push({
+            kind: 'maple',
+            x: 544 + (Math.random() - 0.5) * 78,
+            y: 174 + (Math.random() - 0.5) * 30,
+            vx: -12 + Math.random() * 28,
+            vy: 13 + Math.random() * 15,
+            gravity: 6,
+            life: 0,
+            maxLife: 1.9 + Math.random() * 1.1,
+            color: mapleCols[i % mapleCols.length],
+            accent: '#fef08a',
+            phase: Math.random() * 6.28,
+            size: 2,
+          });
+        }
+        interactionVfxRef.current.spawnFeedbackPill(544, 164, meta.toastText, meta.pillColor);
+      } else {
+        const snowCols = ['#ffffff', '#e0f2fe', '#bae6fd', '#7dd3fc'];
+        for (let i = 0; i < 26; i++) {
+          treeShakeParticlesRef.current.push({
+            kind: 'snow',
+            x: 544 + (Math.random() - 0.5) * 78,
+            y: 172 + (Math.random() - 0.5) * 32,
+            vx: -8 + Math.random() * 18,
+            vy: 10 + Math.random() * 14,
+            gravity: 4,
+            life: 0,
+            maxLife: 2.0 + Math.random() * 1.1,
+            color: snowCols[i % snowCols.length],
+            accent: '#ffffff',
+            phase: Math.random() * 6.28,
+            size: i % 3 === 0 ? 2 : 1,
+          });
+        }
+        interactionVfxRef.current.spawnFeedbackPill(544, 164, meta.toastText, meta.pillColor);
+      }
     });
   };
 
   const handleSitYardBench = () => {
     setDialogue(null);
     walkThenTrigger(528, 266, () => {
+      const meta = YARD_TREE_SEASON_META[stateRef.current.season];
       soundEngine.playClick();
       startPhysicalAction(
         {
@@ -1897,13 +2144,13 @@ export function PixelOutdoorWorld({
           y: 263,
           facing: 'left',
           startedAt: performance.now(),
-          label: '🪑 在樱花树下长椅小憩',
+          label: meta.benchLabel,
           propId: 'yardBench',
-          secondaryLabel: '🌸 摇樱花树',
+          secondaryLabel: meta.benchSecondary,
         },
         handleShakeYardTree
       );
-      interactionVfxRef.current.spawnFeedbackPill(528, 232, '🪑 微风拂面，好惬意～', '#fbcfe8');
+      interactionVfxRef.current.spawnFeedbackPill(528, 232, '🪑 微风拂面，好惬意～', meta.pillColor);
     });
   };
 
@@ -1996,18 +2243,18 @@ export function PixelOutdoorWorld({
   // ---- ZONE 3: FARM (像素农场) PHYSICAL INTERACTIONS ----
   const handleSitFarmBench = () => {
     setDialogue(null);
-    walkThenTrigger(128, 268, () => {
+    walkThenTrigger(592, 252, () => {
       soundEngine.playClick();
       startPhysicalAction({
         kind: 'sit',
-        x: 128,
-        y: 265,
-        facing: 'right',
+        x: 592,
+        y: 249,
+        facing: 'left',
         startedAt: performance.now(),
         label: '🪑 农场长椅看风车',
         propId: 'farmBench',
       });
-      interactionVfxRef.current.spawnFeedbackPill(128, 234, '🌾 悠闲看着风车缓缓转动～', '#fef08a');
+      interactionVfxRef.current.spawnFeedbackPill(592, 218, '🌾 悠闲看着风车缓缓转动～', '#fef08a');
     });
   };
 
@@ -2280,13 +2527,13 @@ export function PixelOutdoorWorld({
 
   const handleSitStationBench = () => {
     setDialogue(null);
-    walkThenTrigger(188, 272, () => {
+    walkThenTrigger(226, 255, () => {
       soundEngine.playClick();
       startPhysicalAction(
         {
           kind: 'sit',
-          x: 188,
-          y: 269,
+          x: 226,
+          y: 239,
           facing: 'right',
           startedAt: performance.now(),
           label: '🪑 月台候车听风中',
@@ -2295,7 +2542,7 @@ export function PixelOutdoorWorld({
         },
         handleRingStationBell
       );
-      interactionVfxRef.current.spawnFeedbackPill(188, 238, '🚉 悠闲等车听林间清风～', '#bae6fd');
+      interactionVfxRef.current.spawnFeedbackPill(226, 208, '🚉 悠闲等车听林间清风～', '#bae6fd');
     });
   };
 
@@ -2692,6 +2939,9 @@ export function PixelOutdoorWorld({
     );
   };
 
+  const celestialBox = getCelestialHitbox(zone, skyMode);
+  const yardTreeMeta = YARD_TREE_SEASON_META[season];
+
   return (
     <div
       data-px-theme={zone === 'market' || zone === 'station' ? 'lantern' : 'cabin'}
@@ -2740,12 +2990,12 @@ export function PixelOutdoorWorld({
             className="cursor-pointer"
           />
 
-          {/* Sun/Moon weather click */}
+          {/* Sun/Moon weather click (dynamically aligned per zone & skyMode) */}
           <rect
-            x="496"
-            y="18"
-            width="52"
-            height="48"
+            x={celestialBox.x}
+            y={celestialBox.y}
+            width={celestialBox.width}
+            height={celestialBox.height}
             fill="transparent"
             className="cursor-pointer"
             onClick={() => {
@@ -2812,13 +3062,13 @@ export function PixelOutdoorWorld({
                 id: 'sakuraTree',
                 cx: 544,
                 y: 126,
-                text: '🌸 摇树赏花',
-                fill: '#fce7f3',
-                stroke: '#9d174d',
-                textColor: '#831843',
+                text: yardTreeMeta.tagText,
+                fill: yardTreeMeta.fill,
+                stroke: yardTreeMeta.stroke,
+                textColor: yardTreeMeta.textColor,
                 onClick: handleShakeYardTree,
               })}
-              {/* Koi-Density Cherry Wood Bench beneath Sakura Tree (drawn cx=528, groundY=266) */}
+              {/* Koi-Density Cherry Wood Bench beneath Yard Tree (drawn cx=528, groundY=266) */}
               <rect
                 x="500"
                 y="244"
@@ -2834,7 +3084,7 @@ export function PixelOutdoorWorld({
                 id: 'yardBench',
                 cx: 528,
                 y: 234,
-                text: '🪑 樱花长椅',
+                text: yardTreeMeta.benchTagText,
                 fill: '#fef3c7',
                 stroke: '#78350f',
                 textColor: '#451a03',
@@ -2958,10 +3208,10 @@ export function PixelOutdoorWorld({
                   );
                 },
               })}
-              {/* Koi-Density Farm Bench beside Barn (drawn cx=128, groundY=268) */}
+              {/* Koi-Density Farm Bench in Windmill Meadow (drawn cx=592, groundY=252 — clear of barn door, chicks & NPC nameplates) */}
               <rect
-                x="100"
-                y="246"
+                x="564"
+                y="230"
                 width="56"
                 height="28"
                 fill="transparent"
@@ -2972,8 +3222,8 @@ export function PixelOutdoorWorld({
               />
               {renderOutdoorTag({
                 id: 'farmBench',
-                cx: 128,
-                y: 236,
+                cx: 592,
+                y: 219,
                 text: '🪑 观风车长椅',
                 onClick: handleSitFarmBench,
               })}
@@ -3030,7 +3280,7 @@ export function PixelOutdoorWorld({
                 onMouseLeave={() => setHovered(null)}
                 onClick={handleSitPondDock}
               />
-              {/* Fishing Pier Tackle & Casting Zone (keeps 🎣 开始垂钓 100% accessible!) */}
+              {/* Fishing Pier Tackle & Casting Zone (right tackle + left pier deck x=344..386, y=244..272 + upper casting strip) */}
               <rect
                 x="442"
                 y="190"
@@ -3043,10 +3293,21 @@ export function PixelOutdoorWorld({
                 onClick={handleCastFishing}
               />
               <rect
-                x="340"
+                x="344"
+                y="244"
+                width="42"
+                height="28"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('pondFish')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={handleCastFishing}
+              />
+              <rect
+                x="344"
                 y="190"
-                width="102"
-                height="52"
+                width="98"
+                height="54"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('pondFish')}
@@ -3165,10 +3426,10 @@ export function PixelOutdoorWorld({
                 onClick: handleRingStationBell,
               })}
 
-              {/* Koi-Density Station Platform Waiting Bench (drawn cx=188, groundY=272) */}
+              {/* Koi-Density Station Platform Waiting Bench (drawn cx=226, groundY=242 — clear above yellow tactile strip) */}
               <rect
-                x="160"
-                y="250"
+                x="198"
+                y="220"
                 width="56"
                 height="28"
                 fill="transparent"
@@ -3179,8 +3440,8 @@ export function PixelOutdoorWorld({
               />
               {renderOutdoorTag({
                 id: 'stationBench',
-                cx: 188,
-                y: 239,
+                cx: 226,
+                y: 206,
                 text: '🪑 候车长椅',
                 onClick: handleSitStationBench,
               })}

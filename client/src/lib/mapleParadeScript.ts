@@ -261,21 +261,21 @@ export const MAPLE_CHAPTERS: MapleChapterMeta[] = [
   {
     act: 3,
     pillLabel: '第 3/5 幕 · 青竹笛照影破局',
-    title: '空心伪伞与百灯镇魂真相',
+    title: '油纸伞坊异香与竹林照影破局',
     sceneId: 'bamboo_fox_shrine',
-    summary: '识破空心红伞藏匿的白焰魂芯，吹响狐镜五音震碎血月假象——揭晓第一百盏无影灯的惊悚真身！',
+    summary: '循柿漆异味探查油纸伞画坊，深入竹林狐社吹响狐镜五音震碎血月假象——揭晓第一百盏无影灯的惊悚真身！',
   },
   {
     act: 4,
     pillLabel: '第 4/5 幕 · 逢魔血枫绘归途',
-    title: '血月里世界重绘镇魂归途符',
+    title: '血月祭坛重绘归途主灯',
     sceneId: 'moonlit_altar',
-    summary: '踏入逢魔血枫里世界支援九尾长老九曜，亲执朱砂笔重锚九十九盏镇魂灯，收回失落本影！',
+    summary: '踏入逢魔血枫山巅支援九尾长老九曜，亲执朱砂笔重绘归途主灯，收回失落本影！',
   },
   {
     act: 5,
     pillLabel: '第 5/5 幕 · 影归破晓百灯明',
-    title: '镇魂破咒与跨越百年的护命残符',
+    title: '破咒破晓与尘封百年的回音',
     sceneId: 'moonlit_altar',
     summary: '失落本影归位、赤枫古咒彻底瓦解，读出尘封百秋的护命回音，迎回赤枫古镇的破晓晨光。',
   },
@@ -461,7 +461,7 @@ export const MAPLE_INTRO_BEATS: MapleStoryBeat[] = [
   {
     speakerId: 'feiyin',
     speakerName: '绯樱',
-    text: '大错特错！那九十九盏压根不是什么赏秋花灯，而是钉死赤枫古咒的「镇魂锚灯」！多出一盏，逢魔里世界立刻倒灌！',
+    text: '大错特错！百年山规铁律写得明明白白：赤枫夜行只准亮起九十九盏引路红灯，一旦多出一盏无影灯，整座山道都会坠入异变！',
     actions: [{ actorId: 'feiyin', facing: 'left', pose: 'idle', emote: 'anger' }],
     sfxCue: 'paper',
   },
@@ -482,7 +482,7 @@ export const MAPLE_INTRO_BEATS: MapleStoryBeat[] = [
   {
     speakerId: 'feiyin',
     speakerName: '绯樱',
-    text: '无风逆响……糟了！镇魂锚阵已经松动，「第一百盏无影灯」溜进山道了！快查那只风铃，绝不能让里世界撕开天幕！',
+    text: '无风逆响……糟了！山道结界已经松动，「第一百盏无影灯」溜进队伍了！快查那只风铃，绝不能让异象撕开天幕！',
     actions: [
       { actorId: 'feiyin', facing: 'left', emote: 'sweat' },
       { actorId: 'player', facing: 'right', emote: 'idea', hop: true },
@@ -888,16 +888,16 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
   },
 
   // --------------------------------------------------------------------------
-  // SCENE 3 (ACT 3A): 油纸伞工坊的空心伪伞
+  // SCENE 3 (ACT 3A): 油纸伞画坊 · 焦竹柿漆异象
   // --------------------------------------------------------------------------
   umbrella_workshop: {
     id: 'umbrella_workshop',
     stageTag: '三境',
     name: '油纸伞画坊',
     fullTitle: '三境 · 油纸伞画坊',
-    subtitle: '第 3 幕（上）· 油纸伞工坊的空心伪伞',
+    subtitle: '第 3 幕（上）· 焦竹柿漆与油纸伞工坊',
     ambientHint:
-      '满室悬垂朱红油纸伞，空气弥漫焦竹与柿漆异味。查验画架上那柄透着寒气的「空心伪伞」，与黑猫伞匠墨爪当面质证！',
+      '满室悬垂朱红油纸伞，空气弥漫焦竹与柿漆异味。查验画架上那柄透着寒气的反常朱红油纸伞，与黑猫伞匠墨爪当面质证！',
     defaultSpawnX: 112,
     cast: [
       {

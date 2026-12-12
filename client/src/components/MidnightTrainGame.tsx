@@ -330,6 +330,8 @@ export function MidnightTrainGame({
 
   // Audio state
   const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Live animation & DOM refs
@@ -364,11 +366,20 @@ export function MidnightTrainGame({
   highestUnlockedCarriageRef.current = highestUnlockedCarriage;
   const visitedCarriagesRef = useRef<Set<number>>(new Set());
   const inspectedByCarriageRef = useRef<Record<number, string[]>>({});
+  const activeBeatsRef = useRef<K404StoryBeat[]>(activeBeats);
+  activeBeatsRef.current = activeBeats;
+  const beatIndexRef = useRef<number>(beatIndex);
+  beatIndexRef.current = beatIndex;
   const solvedMinigamesRef = useRef<MysteryMinigameId[]>(solvedMinigames);
   solvedMinigamesRef.current = solvedMinigames;
   const modalOpenRef = useRef(false);
   modalOpenRef.current =
-    showManual || showArchive || activeMinigame !== null || activeDeathId !== null || mobileMenuOpen;
+    showManual ||
+    showArchive ||
+    loungeOpen ||
+    activeMinigame !== null ||
+    activeDeathId !== null ||
+    mobileMenuOpen;
 
   // Live speaker anchor snapshot for crisp floating speech bubble positioning
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -1356,14 +1367,27 @@ export function MidnightTrainGame({
       if (e.key === 'Escape') {
         if (activeDeathId !== null) return;
         if (activeMinigame !== null) {
+          e.preventDefault();
           handleMinigameClose();
           return;
         }
+        if (loungeOpen) {
+          e.preventDefault();
+          setLoungeOpen(false);
+          return;
+        }
+        if (mobileMenuOpen) {
+          e.preventDefault();
+          setMobileMenuOpen(false);
+          return;
+        }
         if (showManual) {
+          e.preventDefault();
           setShowManual(false);
           return;
         }
         if (showArchive) {
+          e.preventDefault();
           setShowArchive(false);
           return;
         }
@@ -1372,6 +1396,7 @@ export function MidnightTrainGame({
           handleExitTrain(returnZone);
           return;
         }
+        return;
       }
 
       if (phaseRef.current !== 'playing') return;
@@ -1463,6 +1488,8 @@ export function MidnightTrainGame({
     handleExitTrain,
     handleGoNextCarriage,
     handleMinigameClose,
+    loungeOpen,
+    mobileMenuOpen,
     muted,
     returnZone,
     showArchive,
@@ -1603,9 +1630,10 @@ export function MidnightTrainGame({
           ctx.imageSmoothingEnabled = false;
 
           const visibleActors: StoryRenderActor[] = s.actors.filter((a) => a.visible);
+          const curBeat = activeBeatsRef.current[beatIndexRef.current];
           const isPlayerSpeaking =
             stageModeRef.current === 'cutscene' &&
-            Boolean(activeBeats[beatIndex] && activeBeats[beatIndex].speakerId === 'player');
+            Boolean(curBeat && curBeat.speakerId === 'player');
 
           const renderState: TrainRenderState = {
             carriageIndex: s.carriageIndex,
@@ -1741,8 +1769,6 @@ export function MidnightTrainGame({
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
   }, [
-    activeBeats,
-    beatIndex,
     character,
     handleGoNextCarriage,
     phase,
@@ -1784,9 +1810,10 @@ export function MidnightTrainGame({
     const pushIfHit = (
       rect: TrainRect,
       priority: number,
-      result: HitCandidate['result']
+      result: HitCandidate['result'],
+      pad = HIT_PAD
     ) => {
-      if (!hitTestRect(pt.x, pt.y, rect)) return;
+      if (!hitTestRect(pt.x, pt.y, rect, pad)) return;
       const cx = rect.x + rect.w / 2;
       const cy = rect.y + rect.h / 2;
       const dx = pt.x - cx;
@@ -1800,7 +1827,8 @@ export function MidnightTrainGame({
         getClueMinigameId(s.carriageIndex, clue.id, solvedMinigamesRef.current) !== null;
       const isInspected = inspectedCluesRef.current.includes(clue.id);
       const priority = hasUnsolvedMinigame ? 4 : isInspected ? 1 : 3;
-      pushIfHit(getClueHitRect(clue), priority, { kind: 'clue', clue });
+      const cluePad = clue.id === 'seat44_note' ? 4 : HIT_PAD;
+      pushIfHit(getClueHitRect(clue), priority, { kind: 'clue', clue }, cluePad);
     }
 
     // 2. Physical one-shot bulkhead lever (Tier 4 when unsolved, Tier 1 once locked open)
@@ -1820,12 +1848,17 @@ export function MidnightTrainGame({
       });
     }
 
-    // 4. 16+ Taboo death traps (Tier 2 — never steals clicks from uninspected adjacent clues or minigames!)
+    // 4. 16+ Taboo death traps (tight padding so adjacent clues like seat44_note NEVER overlap instant-kill!)
     if (s.carriageIndex === 0) {
-      pushIfHit(TRAIN_SPECIAL_RECTS.taboo_seat44, 2, {
-        kind: 'special',
-        id: 'taboo_seat44',
-      });
+      pushIfHit(
+        TRAIN_SPECIAL_RECTS.taboo_seat44,
+        2,
+        {
+          kind: 'special',
+          id: 'taboo_seat44',
+        },
+        2
+      );
     }
     if (s.carriageIndex === 3 || s.carriageIndex === 4) {
       pushIfHit(TRAIN_SPECIAL_RECTS.taboo_fake_brake, 2, {
@@ -2218,7 +2251,7 @@ export function MidnightTrainGame({
                     <button
                       type="button"
                       onClick={() => {
-                        soundEngine.playSecretUnlock();
+                        if (!mutedRef.current) soundEngine.playSecretUnlock();
                         setLoungeOpen(true);
                       }}
                       className="px-btn px-btn-accent"
@@ -2407,7 +2440,7 @@ export function MidnightTrainGame({
                 <button
                   type="button"
                   onClick={() => {
-                    soundEngine.playSecretUnlock();
+                    if (!mutedRef.current) soundEngine.playSecretUnlock();
                     setLoungeOpen(true);
                   }}
                   className="px-btn px-btn-accent !min-h-[38px] w-full !py-2 !text-sm"

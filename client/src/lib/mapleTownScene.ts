@@ -20,6 +20,7 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+import { drawGraniteBoulder } from './newOutdoorScenes';
 
 export const MAPLE_W = 640;
 export const MAPLE_H = 360;
@@ -168,8 +169,8 @@ export const MAPLE_COLLISION: ZoneCollisionMap = {
     { x: 512, y: 256, w: 16, h: 12 },
   ],
   walkableOverrides: [
-    // Arched Vermilion Wooden Drum Bridge over the Koi Stream!
-    { x: 274, y: 272, w: 86, h: 30 },
+    // Arched Vermilion Wooden Drum Bridge over the Koi Stream (tightened bottom Y=291 to stay strictly on the wooden deck above fascia!)
+    { x: 274, y: 271, w: 86, h: 20 },
     // Left bank stone promenade (Station -> Taiyaki Stall -> Bridge)
     { x: 20, y: 266, w: 256, h: 38 },
     // Right bank stone plaza (Bridge -> Umbrella Stall -> Ema Rack -> Grand Torii)
@@ -1459,6 +1460,93 @@ function drawHiResKoiFish(
   px(ctx, x + dir * 6, y - 1, '#0f172a');
 }
 
+/** Crisp irregular notched pixel-art ground moss cluster (ZERO smooth ovals!) */
+function drawPixelMossTuft(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  darkCol: string,
+  midCol: string,
+  hiCol: string,
+  seed: number
+): void {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  const iw = Math.max(8, Math.round(w));
+  const ih = Math.max(4, Math.round(h));
+  const hw = Math.floor(iw / 2);
+
+  // Stepped jagged dark shadow base
+  rect(ctx, ix - hw + 2, iy, iw - 4, Math.max(2, ih - 1), darkCol);
+  rect(ctx, ix - hw, iy + 1, iw, Math.max(2, ih - 2), darkCol);
+
+  // Organic notched mid-moss lobes
+  const lobes = 3 + (Math.abs(seed) % 3);
+  for (let i = 0; i < lobes; i++) {
+    const frac = lobes > 1 ? i / (lobes - 1) : 0.5;
+    const lx = ix - hw + 2 + Math.round(frac * Math.max(2, iw - 8));
+    const lw = 4 + Math.floor(hash2d(seed + i * 7, 13) * 5);
+    const lh = Math.max(2, ih - 1 - (i % 2));
+    const ly = iy - (i === 1 || i === lobes - 2 ? 2 : 1);
+    rect(ctx, lx, ly, lw, lh, midCol);
+    if (hash2d(seed + i * 11, 29) > 0.35) {
+      rect(ctx, lx + 1, ly, Math.max(2, lw - 2), 1, hiCol);
+    }
+  }
+  // Tiny notched pixel moss crown flecks
+  const peakX = ix - Math.floor(hw * 0.4) + Math.floor(hash2d(seed, 47) * Math.max(2, hw));
+  rect(ctx, peakX, iy - 2, 3, 2, midCol);
+  px(ctx, peakX + 1, iy - 2, hiCol);
+}
+
+/** Swaying autumn shoreline cattail reeds & slender water sedge blades */
+function drawCattailReedCluster(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  stalkCount: number,
+  t: number,
+  seed: number,
+  skyMode: SkyMode
+): void {
+  const stalkDark = skyMode === 'night' ? '#14291d' : '#2d4723';
+  const stalkMid = skyMode === 'night' ? '#1f402b' : '#4a6b31';
+  const stalkHi = skyMode === 'night' ? '#366141' : '#7a9445';
+  const headOut = '#1f0d06';
+  const headBody = skyMode === 'night' ? '#4a2315' : '#6e3219';
+  const headHi = skyMode === 'night' ? '#6e3a25' : '#a1532c';
+
+  for (let i = 0; i < stalkCount; i++) {
+    const ox = Math.round((i - (stalkCount - 1) * 0.5) * 5 + (hash2d(seed + i, 5) - 0.5) * 3);
+    const h = 24 + Math.floor(hash2d(seed + i, 19) * 18);
+    const leanDir = (hash2d(seed + i, 37) - 0.5) * 10;
+    const sway = Math.sin(t * 2.1 + seed * 0.7 + i * 1.1) * 2.6;
+    const hasCattail = i % 2 === 0;
+
+    // Slender curving pixel stalk
+    for (let s = 0; s < h; s += 2) {
+      const u = s / h;
+      const sx = Math.round(bx + ox + u * u * (leanDir + sway));
+      const sy = Math.round(by - s);
+      rect(ctx, sx, sy, 2, 2, u > 0.65 ? stalkHi : u > 0.25 ? stalkMid : stalkDark);
+    }
+
+    // Velvety dark brown cattail cylinder near stalk tip
+    if (hasCattail) {
+      const uHead = 0.76;
+      const hx = Math.round(bx + ox + uHead * uHead * (leanDir + sway));
+      const hy = Math.round(by - h * uHead);
+      rect(ctx, hx - 2, hy - 5, 5, 11, headOut);
+      rect(ctx, hx - 1, hy - 4, 3, 9, headBody);
+      rect(ctx, hx - 1, hy - 4, 1, 7, headHi);
+      // Thin seed spike poking above cattail
+      rect(ctx, hx, hy - 9, 1, 4, stalkHi);
+    }
+  }
+}
+
 function drawTerrainStreamAndBridgeBack(
   ctx: CanvasRenderingContext2D,
   t: number,
@@ -1468,6 +1556,7 @@ function drawTerrainStreamAndBridgeBack(
   const earthTop = skyMode === 'night' ? '#3d2829' : skyMode === 'sunset' ? '#7a4536' : '#966847';
   const earthMid = skyMode === 'night' ? '#2c1d21' : skyMode === 'sunset' ? '#59322b' : '#734f38';
   const earthMoss = skyMode === 'night' ? '#263d28' : skyMode === 'sunset' ? '#4a5c2c' : '#587836';
+  const earthMossDark = shadeHex(earthMoss, -0.32);
   const earthMossHi = shadeHex(earthMoss, 0.24);
 
   rect(ctx, 0, 354, HIRES_W, 174, earthMid);
@@ -1476,14 +1565,13 @@ function drawTerrainStreamAndBridgeBack(
     rect(ctx, x, 354, 6, 38 + wave, earthTop);
   }
 
-  // Soft mossy patches & autumn grass tufts across upper terrace
+  // Crisp notched pixel moss patches & autumn grass tufts across upper terrace (zero flat ovals!)
   for (let i = 0; i < 48; i++) {
     const mx = Math.floor(hash2d(i, 311) * HIRES_W);
     if (mx > 544 && mx < 726) continue;
     const my = 368 + Math.floor(hash2d(i, 317) * 144);
-    const rx = 12 + Math.floor(hash2d(i, 331) * 20);
-    fillPixelEllipse(ctx, mx, my, rx, 5, earthMoss);
-    fillPixelEllipse(ctx, mx - 2, my - 1, Math.max(4, rx - 5), 3, earthMossHi);
+    const mw = 14 + Math.floor(hash2d(i, 331) * 20);
+    drawPixelMossTuft(ctx, mx, my, mw, 5, earthMossDark, earthMoss, earthMossHi, i * 19 + 3);
   }
 
   // Low traditional wooden garden fences framing the courtyard backdrop
@@ -1581,17 +1669,20 @@ function drawTerrainStreamAndBridgeBack(
   drawBankFlagstoneStreet(0, 558, 10);
   drawBankFlagstoneStreet(710, HIRES_W, 90);
 
-  // Foreground mossy verge & lush autumn grass tufts along bottom edge (hy = 672..720)
+  // Foreground notched pixel mossy verge & lush autumn grass blades along bottom edge (hy = 672..720)
+  const vergeMossDark = shadeHex(vergeMoss, -0.34);
   for (let i = 0; i < 65; i++) {
     const gx = Math.floor(hash2d(i, 419) * HIRES_W);
-    if (gx > 548 && gx < 720) continue;
+    if (gx > 544 && gx < 724) continue;
     const gy = 674 + Math.floor(hash2d(i, 421) * 42);
-    const rw = 10 + Math.floor(hash2d(i, 431) * 16);
-    fillPixelEllipse(ctx, gx, gy, rw, 4, vergeMoss);
-    fillPixelEllipse(ctx, gx - 2, gy - 1, Math.max(4, rw - 5), 2, vergeMossHi);
-    // Tiny autumn blades
-    rect(ctx, gx, gy - 5, 2, 5, '#85642c');
-    rect(ctx, gx + 4, gy - 4, 2, 4, '#a67b35');
+    const mw = 12 + Math.floor(hash2d(i, 431) * 18);
+    drawPixelMossTuft(ctx, gx, gy, mw, 5, vergeMossDark, vergeMoss, vergeMossHi, i * 23 + 7);
+    // Tiny autumn sedge blades
+    rect(ctx, gx - 2, gy - 5, 2, 5, '#85642c');
+    rect(ctx, gx + 3, gy - 4, 2, 4, '#a67b35');
+    if (i % 3 === 0) {
+      px(ctx, gx - 2, gy - 6, '#d97706');
+    }
   }
 
   // Lush drifts of fallen red, vermilion & golden maple leaves carpeting the flagstones!
@@ -1627,18 +1718,75 @@ function drawTerrainStreamAndBridgeBack(
   // Carved mossy multi-course stone embankments lining BOTH sides of the stream!
   drawFieldstoneWall(ctx, stX - 18, 356, 20, 364, '#7d7574', '#261f22', 14, 16, 41, true);
   drawFieldstoneWall(ctx, stX + stW - 2, 356, 20, 364, '#7d7574', '#261f22', 14, 16, 83, true);
-  // Wet waterline stone darkening + hanging moss clusters
+  // Wet waterline stone darkening + notched hanging pixel moss drapes (zero smooth ovals!)
+  const bankMossDark = skyMode === 'night' ? '#1c3322' : '#2d4d25';
+  const bankMossMid = skyMode === 'night' ? '#2c4f32' : '#4d7c3f';
+  const bankMossHi = skyMode === 'night' ? '#437348' : '#65a34e';
   for (let wy = 368; wy < 712; wy += 22) {
     rect(ctx, stX, wy, 4, 12, 'rgba(10, 14, 28, 0.35)');
     rect(ctx, stX + stW - 4, wy, 4, 12, 'rgba(10, 14, 28, 0.35)');
     if (hash2d(wy, 71) > 0.45) {
-      fillPixelEllipse(ctx, stX - 3, wy + 5, 5, 3, '#4d7c3f');
-      rect(ctx, stX - 5, wy + 4, 4, 2, '#65a34e');
+      drawPixelMossTuft(ctx, stX - 2, wy + 5, 10, 4, bankMossDark, bankMossMid, bankMossHi, wy + 13);
     }
     if (hash2d(wy, 97) > 0.45) {
-      fillPixelEllipse(ctx, stX + stW + 3, wy + 7, 5, 3, '#4d7c3f');
-      rect(ctx, stX + stW + 1, wy + 6, 4, 2, '#65a34e');
+      drawPixelMossTuft(ctx, stX + stW + 2, wy + 7, 10, 4, bankMossDark, bankMossMid, bankMossHi, wy + 29);
     }
+  }
+
+  // Naturalize the vertical canal walls with sculpted mossy river boulders along upper & lower banks!
+  const riverBoulders: ReadonlyArray<readonly [number, number, number, number, string, boolean, number]> = [
+    // Upper left bank (hy = 360..516, above bridge abutment)
+    [stX - 22, 366, 38, 28, '#6e6866', true, 11],
+    [stX - 16, 404, 30, 24, '#7d7671', true, 17],
+    [stX - 24, 444, 40, 30, '#635d5c', true, 23],
+    [stX - 18, 488, 34, 26, '#756f6c', true, 31],
+    // Upper right bank (hy = 362..516)
+    [stX + stW - 14, 374, 36, 26, '#6b6563', true, 43],
+    [stX + stW - 18, 418, 38, 28, '#7a736e', true, 53],
+    [stX + stW - 12, 462, 32, 24, '#615c5a', true, 61],
+    [stX + stW - 16, 496, 34, 24, '#736d6a', true, 71],
+    // Lower left bank (hy = 610..714, below bridge)
+    [stX - 20, 614, 38, 28, '#6c6664', true, 83],
+    [stX - 14, 652, 30, 24, '#7c7570', true, 97],
+    [stX - 24, 684, 42, 30, '#5f5958', true, 107],
+    // Lower right bank (hy = 612..714, below bridge)
+    [stX + stW - 16, 618, 36, 26, '#706a67', true, 113],
+    [stX + stW - 20, 656, 40, 28, '#645e5c', true, 127],
+    [stX + stW - 14, 690, 36, 26, '#78716c', true, 139],
+  ];
+  for (const [bx, by, bw, bh, bCol, mossy, bSeed] of riverBoulders) {
+    // Soft water contact ripple halo beneath submerged boulder foot
+    rect(ctx, bx + 4, by + bh - 2, bw - 8, 2, 'rgba(207, 250, 254, 0.24)');
+    drawGraniteBoulder(ctx, bx, by, bw, bh, bCol, mossy, true, bSeed, 'autumn', skyMode);
+  }
+
+  // Delicate swaying shoreline cattail reeds tucked behind river boulders!
+  drawCattailReedCluster(ctx, stX - 12, 404, 4, t, 201, skyMode);
+  drawCattailReedCluster(ctx, stX - 14, 488, 3, t, 211, skyMode);
+  drawCattailReedCluster(ctx, stX + stW + 10, 418, 4, t, 223, skyMode);
+  drawCattailReedCluster(ctx, stX + stW + 12, 494, 3, t, 233, skyMode);
+  drawCattailReedCluster(ctx, stX - 10, 652, 4, t, 241, skyMode);
+  drawCattailReedCluster(ctx, stX + stW + 10, 654, 4, t, 251, skyMode);
+  drawCattailReedCluster(ctx, stX + stW + 8, 706, 3, t, 263, skyMode);
+
+  // Additional floating autumn maple leaves swirling gently in bankside eddies!
+  for (let e = 0; e < 7; e++) {
+    const isLeft = e % 2 === 0;
+    const baseEx = isLeft ? stX + 18 + (e % 3) * 6 : stX + stW - 22 - (e % 3) * 6;
+    const baseEy = e < 4 ? 386 + e * 32 : 626 + (e - 4) * 28;
+    const ex = Math.round(baseEx + Math.sin(t * 1.3 + e * 1.9) * 5);
+    const ey = Math.round(baseEy + Math.cos(t * 0.9 + e * 2.3) * 4);
+    // Tiny water ripple around floating leaf
+    rect(ctx, ex - 5, ey + 2, 11, 1, 'rgba(254, 243, 199, 0.24)');
+    drawHiResMapleLeaf(
+      ctx,
+      ex,
+      ey,
+      e % 3 === 0 ? '#dc2626' : e % 3 === 1 ? '#ea580c' : '#f59e0b',
+      e % 3 === 0 ? '#fca5a5' : '#fef08a',
+      1,
+      e % 2 === 0 ? 1 : -1
+    );
   }
 
   // Shimmering autumn maple, lantern & sky reflection ripples flowing down the stream!
@@ -1924,9 +2072,54 @@ function drawMapleStation(
   // --- C. Cedar Timber Platform Deck & Fieldstone Foundation (hx: 30..236, hy: 470..520) ---
   drawFieldstoneWall(ctx, 32, 492, 200, 22, '#7d7574', '#241d1f', 18, 12, 19, true);
   drawWoodPlanks(ctx, 30, 470, 204, 24, '#87512b', '#241209', false, 6, 33);
-  // Cedar steps descending onto the mossy flagstone promenade
-  drawBevelPanel(ctx, 122, 494, 54, 12, '#965c32', '#241209', 2);
-  drawBevelPanel(ctx, 118, 504, 62, 12, '#a86b3e', '#241209', 2);
+  // Cedar steps with wooden cheek stringers, overhanging sunlit treads & deep shadow risers
+  const stepOut = '#241209';
+  // Soft ground shadow cast onto flagstones beneath bottom step
+  ctx.save();
+  ctx.globalAlpha = 0.34;
+  rect(ctx, 114, 517, 74, 5, '#140a05');
+  ctx.restore();
+
+  // Three stepped cedar stair treads & deeply recessed dark risers
+  const stationSteps: readonly [number, number, number, string][] = [
+    [124, 486, 52, '#8f572e'],
+    [122, 496, 56, '#9c6135'],
+    [120, 506, 60, '#ab6d3f'],
+  ];
+  for (let si = 0; si < stationSteps.length; si++) {
+    const [sx, sy, sw, treadCol] = stationSteps[si]!;
+    const treadHi = shadeHex(treadCol, 0.24);
+    const treadLip = shadeHex(treadCol, -0.18);
+    const riserCol = shadeHex(treadCol, -0.44);
+    const riserDeep = shadeHex(treadCol, -0.58);
+    // Crisp dark outline housing tread + riser
+    rect(ctx, sx - 1, sy, sw + 2, 11, stepOut);
+    // Sunlit top cedar tread plank (4px) + woodgrain & nail studs
+    rect(ctx, sx, sy + 1, sw, 4, treadCol);
+    rect(ctx, sx + 1, sy + 1, sw - 2, 1, treadHi);
+    rect(ctx, sx, sy + 4, sw, 1, treadLip);
+    rect(ctx, sx + 10 + si * 4, sy + 2, 14, 1, treadLip);
+    px(ctx, sx + 4, sy + 2, stepOut);
+    px(ctx, sx + sw - 5, sy + 2, stepOut);
+    // Deep shadow riser beneath overhanging tread nosing (5px)
+    rect(ctx, sx + 1, sy + 5, sw - 2, 5, riserCol);
+    rect(ctx, sx + 1, sy + 5, sw - 2, 2, riserDeep);
+  }
+
+  // Flanking carved cedar wooden cheek stringers & iron corner brackets
+  for (const side of [-1, 1]) {
+    for (let si = 0; si < 3; si++) {
+      const sy = 484 + si * 10;
+      const sx = side < 0 ? 116 - si * 2 : 176 + si * 2;
+      drawBevelPanel(ctx, sx, sy, 8, 12, '#693a1d', stepOut, 1);
+      rect(ctx, sx + 1, sy + 1, 6, 2, '#9c5f35');
+      // Small wrought-iron fastener stud on outer cheek stringer
+      px(ctx, sx + 3, sy + 6, '#1f1714');
+      px(ctx, sx + 4, sy + 6, '#94a3b8');
+    }
+  }
+  // Stray fallen maple leaf resting on the bottom cedar step
+  drawHiResMapleLeaf(ctx, 134, 508, '#ea580c', '#fed7aa', 1, 1);
 
   // --- D. Traditional Timber Shelter Frame, Curved Kawara Roof & Hanging Lantern ---
   // Back timber lattice windbreak screen
@@ -2415,11 +2608,14 @@ function drawLanternParadeToriiGate(
     const leftX = Math.round(1054 - frac * 24);
     rect(ctx, leftX, py0, HIRES_W - leftX, 2, py0 < 406 ? hillTop : hillCol);
   }
-  // Mossy tufts on hill slope
+  // Notched pixel mossy tufts on hill slope (zero flat ovals)
+  const hillMossMid = mapleParadeCleared ? '#3f632e' : '#1f362e';
+  const hillMossDark = shadeHex(hillMossMid, -0.32);
+  const hillMossHi = shadeHex(hillMossMid, 0.28);
   for (let i = 0; i < 14; i++) {
     const mx = 1044 + Math.floor(hash2d(i, 151) * 210);
     const my = 402 + Math.floor(hash2d(i, 157) * 96);
-    fillPixelEllipse(ctx, mx, my, 10, 4, mapleParadeCleared ? '#3f632e' : '#1f362e');
+    drawPixelMossTuft(ctx, mx, my, 14, 5, hillMossDark, hillMossMid, hillMossHi, i * 17 + 5);
   }
 
   // Distant smaller secondary Torii arch further up the mystic path (atmospheric depth!)
@@ -2431,34 +2627,126 @@ function drawLanternParadeToriiGate(
   drawBevelPanel(ctx, gx - 44, 336, 88, 9, secBeam, secOut, 1);
   drawBevelPanel(ctx, gx - 38, 352, 76, 6, secBase, secOut, 1);
 
-  // --- B. Mossy Carved Granite Stone Steps Ascending Through the Torii ---
-  for (let st = 0; st < 8; st++) {
+  // --- B. Authentic Carved Granite Shrine Staircase (Cheek Walls, Plinths, Mortar Joints & Moss) ---
+  const stoneOut = '#1c1917';
+  const treadBase = mapleParadeCleared ? '#9a918a' : '#635b69';
+  const treadHi = mapleParadeCleared ? '#d6cfc7' : '#8e8696';
+  const treadMid = mapleParadeCleared ? '#877f78' : '#544d59';
+  const riserCol = mapleParadeCleared ? '#5c544f' : '#37323d';
+  const riserDeep = mapleParadeCleared ? '#3d3733' : '#242029';
+  const cheekCap = mapleParadeCleared ? '#aba29b' : '#716878';
+  const cheekSide = mapleParadeCleared ? '#6b635d' : '#423c47';
+  const stairMossMid = mapleParadeCleared ? '#4d7c3f' : '#1e3a38';
+  const stairMossDark = shadeHex(stairMossMid, -0.34);
+  const stairMossHi = shadeHex(stairMossMid, 0.28);
+
+  // Draw from top step (st = 7) down to bottom step (st = 0) so cheek walls & treads layer naturally!
+  for (let st = 7; st >= 0; st--) {
     const sw = 92 - st * 6;
     const sy = baseY - 8 - st * 12;
-    drawBevelPanel(
-      ctx,
-      gx - Math.floor(sw / 2),
-      sy,
-      sw,
-      12,
-      mapleParadeCleared ? '#857d78' : '#524b56',
-      '#1c1917',
-      2
-    );
-    rect(
-      ctx,
-      gx - Math.floor(sw / 2) + 3,
-      sy + 2,
-      sw - 6,
-      3,
-      mapleParadeCleared ? '#c7bfb9' : '#78707d'
-    );
-    // Moss accents clinging to stone stair corners
-    const mossCol = mapleParadeCleared ? '#4d7c3f' : '#1e3a38';
+    const lx = gx - Math.floor(sw / 2);
+    const rx = lx + sw;
+    const cheekW = 10;
+
+    // Subtle hillside shadow cast beside cheek walls
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    rect(ctx, lx - cheekW - 3, sy + 2, 4, 12, '#120d0c');
+    rect(ctx, rx + cheekW - 1, sy + 2, 4, 12, '#120d0c');
+    ctx.restore();
+
+    // Flanking carved stone cheek walls / curbs (left & right stepped wing blocks)
+    for (const side of [-1, 1]) {
+      const cx0 = side < 0 ? lx - cheekW : rx;
+      // Outer curb block with mortar seam & sunlit capstone bevel
+      rect(ctx, cx0 - 1, sy - 3, cheekW + 2, 16, stoneOut);
+      rect(ctx, cx0, sy - 2, cheekW, 4, cheekCap);
+      rect(ctx, cx0 + 1, sy - 2, cheekW - 2, 1, treadHi);
+      rect(ctx, cx0, sy + 2, cheekW, 10, cheekSide);
+      // Inner cheek shadow facing the stair treads
+      rect(ctx, side < 0 ? cx0 + cheekW - 2 : cx0, sy + 2, 2, 10, riserDeep);
+      // Horizontal stone course mortar notch on cheek wall
+      rect(ctx, cx0, sy + 7, cheekW, 1, riserDeep);
+    }
+
+    // Main granite step block: sunlit flat tread (5px) + overhanging nosing shadow + deep vertical riser (7px)
+    rect(ctx, lx - 1, sy, sw + 2, 13, stoneOut);
+    // Sunlit top tread surface
+    rect(ctx, lx, sy + 1, sw, 4, treadBase);
+    rect(ctx, lx + 1, sy + 1, sw - 2, 2, treadHi);
+    rect(ctx, lx, sy + 4, sw, 1, treadMid);
+    // Deep vertical shadowed riser with crisp overhanging nosing cast shadow!
+    rect(ctx, lx, sy + 5, sw, 7, riserCol);
+    rect(ctx, lx, sy + 5, sw, 2, riserDeep);
+    // Slight weathered bottom bevel on riser
+    rect(ctx, lx + 1, sy + 11, sw - 2, 1, shadeHex(riserCol, -0.18));
+
+    // Staggered carved stone block vertical mortar joints across both tread and riser
+    const jointCount = sw >= 74 ? 3 : 2;
+    for (let j = 1; j <= jointCount; j++) {
+      const jitter = Math.round((hash2d(st * 13 + j, 77) - 0.5) * 6);
+      const jx = lx + Math.round((sw * j) / (jointCount + 1)) + jitter;
+      if (jx > lx + 4 && jx < rx - 4) {
+        rect(ctx, jx, sy + 1, 1, 4, riserCol);
+        rect(ctx, jx + 1, sy + 1, 1, 3, treadHi);
+        rect(ctx, jx, sy + 5, 2, 7, riserDeep);
+      }
+    }
+
+    // Subtle chiseled granite grain flecks on tread
     if (st % 2 === 0) {
-      rect(ctx, gx - Math.floor(sw / 2) + 2, sy + 8, 8, 3, mossCol);
+      rect(ctx, lx + 8, sy + 2, 6, 1, treadMid);
+      rect(ctx, rx - 16, sy + 3, 5, 1, riserCol);
+    }
+
+    // Creeping notched pixel moss clusters tucked into stair cheek crevices & riser corners
+    if (st % 2 === 0) {
+      drawPixelMossTuft(ctx, lx + 6, sy + 9, 10, 4, stairMossDark, stairMossMid, stairMossHi, st * 11 + 3);
+      rect(ctx, lx - 5, sy - 2, 5, 2, stairMossMid);
+      px(ctx, lx - 4, sy - 2, stairMossHi);
     } else {
-      rect(ctx, gx + Math.floor(sw / 2) - 10, sy + 8, 8, 3, mossCol);
+      drawPixelMossTuft(ctx, rx - 6, sy + 9, 10, 4, stairMossDark, stairMossMid, stairMossHi, st * 11 + 9);
+      rect(ctx, rx + 2, sy - 2, 5, 2, stairMossMid);
+      px(ctx, rx + 3, sy - 2, stairMossHi);
+    }
+
+    // Fallen crimson & amber maple leaves resting naturally in stair corners!
+    if (st === 1 || st === 3 || st === 6) {
+      const leafX = st === 3 ? rx - 14 : lx + 14 + st * 2;
+      drawHiResMapleLeaf(
+        ctx,
+        leafX,
+        sy + 2,
+        mapleParadeCleared ? (st === 3 ? '#f59e0b' : '#dc2626') : '#991b1b',
+        mapleParadeCleared ? (st === 3 ? '#fef08a' : '#fca5a5') : '#f87171',
+        1,
+        st % 2 === 0 ? 1 : -1
+      );
+    }
+  }
+
+  // Sculpted Granite Guardian Plinth Blocks anchoring the left & right foot of the shrine staircase!
+  for (const side of [-1, 1]) {
+    const px0 = side < 0 ? gx - 62 : gx + 46;
+    const py0 = baseY - 14;
+    // Plinth drop shadow on flagstones
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    rect(ctx, px0 - 2, py0 + 18, 20, 4, '#120d0c');
+    ctx.restore();
+    // Molded pedestal base
+    drawBevelPanel(ctx, px0 - 2, py0 + 12, 20, 7, cheekSide, stoneOut, 1);
+    // Main carved granite plinth body with recessed decorative frame
+    drawBevelPanel(ctx, px0, py0, 16, 14, treadBase, stoneOut, 2);
+    rect(ctx, px0 + 3, py0 + 4, 10, 6, riserCol);
+    rect(ctx, px0 + 4, py0 + 5, 8, 4, cheekSide);
+    // Overhanging beveled plinth capstone
+    drawBevelPanel(ctx, px0 - 2, py0 - 4, 20, 5, cheekCap, stoneOut, 1);
+    rect(ctx, px0, py0 - 3, 16, 2, treadHi);
+    // Tiny moss tuft & fallen maple leaf hugging the plinth foot
+    drawPixelMossTuft(ctx, px0 + (side < 0 ? 3 : 13), py0 + 17, 10, 4, stairMossDark, stairMossMid, stairMossHi, side < 0 ? 301 : 307);
+    if (side > 0) {
+      drawHiResMapleLeaf(ctx, px0 + 6, py0 - 3, '#ea580c', '#fed7aa', 1, 0);
     }
   }
 

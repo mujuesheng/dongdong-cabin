@@ -53,6 +53,7 @@ import {
 } from '../lib/snowstormManorScript';
 import {
   DINING_POISON_WINE_RECT,
+  HALL_FIREPLACE_HAUNT_RECT,
   MANOR_FLOOR_Y,
   MANOR_H,
   MANOR_W,
@@ -112,8 +113,8 @@ const MANOR_DEATH_IDS: readonly HorrorDeathId[] = [
   'manor_fireplace_stalker',
 ];
 
-/** Glowing fireplace hearth mouth in hall — poking it after Act 1 clue awakens the blood-eyed stalker! */
-const HALL_FIREPLACE_HAUNT_RECT = { x: 280, y: 192, w: 80, h: 62 };
+/** Upper mantel & flue rect used for re-reading `hs_hearth_flue` once discovered, cleanly separated from `HALL_FIREPLACE_HAUNT_RECT` below! */
+const HALL_HEARTH_FLUE_DISCOVERED_RECT = { x: 255, y: 152, w: 112, h: 46 };
 
 type GamePhase = 'lobby' | 'playing' | 'ending';
 type StageMode = 'cutscene' | 'explore';
@@ -366,6 +367,8 @@ export function SnowstormManorGame({
 
   // Audio state
   const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & animation refs
@@ -396,6 +399,10 @@ export function SnowstormManorGame({
   phaseRef.current = phase;
   const stageModeRef = useRef<StageMode>(stageMode);
   stageModeRef.current = stageMode;
+  const activeBeatsRef = useRef<ManorStoryBeat[]>(activeBeats);
+  activeBeatsRef.current = activeBeats;
+  const beatIndexRef = useRef<number>(beatIndex);
+  beatIndexRef.current = beatIndex;
   const sessionCluesRef = useRef<string[]>(sessionClues);
   sessionCluesRef.current = sessionClues;
   const sessionTestimoniesRef = useRef<string[]>(sessionTestimonies);
@@ -931,7 +938,7 @@ export function SnowstormManorGame({
       setEarnedFirstClearCoins(0);
     }
 
-    soundEngine.playSecretUnlock();
+    if (!mutedRef.current) soundEngine.playSecretUnlock();
     koiRef.current?.victoryShower(0.5, 0.45, 44);
 
     finaleTimerRef.current = window.setTimeout(() => {
@@ -979,8 +986,8 @@ export function SnowstormManorGame({
         koiRef.current?.burst(0.5, 0.45, '#fbbf24', { count: 28, speed: 130 });
         pushToast(
           firstSolve
-            ? '📜 童谣密匣解锁！+30 🍯 暗格手记：「黑莓毒酿先落杯，23:17金簪伪停钟，烟道铜丝拉内闩，1896空桶藏伯爵！」'
-            : '📜 童谣密匣已重温！暗格手记：「毒酒→停钟→烟道丝→1896空桶，四幕杀局尽在雪山童谣！」',
+            ? '📜 童谣密匣解锁！+30 🍯 泛黄手记：「暴雪封桥夜未央，六兽听钟各怀霜；杯残余温莫轻信，风自孤炉暗处藏。」'
+            : '📜 童谣密匣已重温！泛黄手记：「雪夜童谣似在警示庄园各处的反常迹象——留心宴席余温、停摆钟声与冷风来处。」',
           'unlock',
           5600
         );
@@ -1252,7 +1259,7 @@ export function SnowstormManorGame({
       return;
     }
 
-    soundEngine.playClick();
+    if (!mutedRef.current) soundEngine.playClick();
     if (beatIndex + 1 < activeBeats.length) {
       const nextIdx = beatIndex + 1;
       setBeatIndex(nextIdx);
@@ -1676,9 +1683,10 @@ export function SnowstormManorGame({
           ctx.imageSmoothingEnabled = false;
 
           const visibleActors: StoryRenderActor[] = s.actors.filter((a) => a.visible);
+          const curBeat = activeBeatsRef.current[beatIndexRef.current];
           const isPlayerSpeaking =
             stageModeRef.current === 'cutscene' &&
-            Boolean(activeBeats[beatIndex] && activeBeats[beatIndex].speakerId === 'player');
+            Boolean(curBeat && curBeat.speakerId === 'player');
 
           const doors: ManorDoorIndicator[] = room.exits.map((ex) => ({
             side: ex.side,
@@ -1859,8 +1867,6 @@ export function SnowstormManorGame({
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
   }, [
-    activeBeats,
-    beatIndex,
     character,
     enterRoom,
     openPoisonWinePrompt,
@@ -1975,13 +1981,10 @@ export function SnowstormManorGame({
         rect: STUDY_FIREBOX_RECT,
       });
     }
-    // Classic pixel-horror room stalker: poking the hall fireplace hearth after Act 1 clue awakens the blood-eyed stalker!
-    if (
-      s.roomId === 'hall' &&
-      sessionCluesRef.current.includes('clue_hearth_flue') &&
-      s.chase.phase === 'idle'
-    ) {
-      pushCandidate(92, HALL_FIREPLACE_HAUNT_RECT, 8, {
+    // Classic pixel-horror room stalker: poking the glowing lower firebox mouth after Act 1 clue awakens the blood-eyed stalker!
+    const hearthClueFound = sessionCluesRef.current.includes('clue_hearth_flue');
+    if (s.roomId === 'hall' && hearthClueFound && s.chase.phase === 'idle') {
+      pushCandidate(92, HALL_FIREPLACE_HAUNT_RECT, 3, {
         kind: 'haunt_fireplace',
         rect: HALL_FIREPLACE_HAUNT_RECT,
       });
@@ -1989,13 +1992,16 @@ export function SnowstormManorGame({
 
     // 3. Hotspots: Unsolved mini-game triggers (Tier 100) > unexamined clues (85) > unexamined suspects (80) > examined (40)
     for (const h of room.hotspots) {
-      const fitted = getManorHotspotRect(
-        h.id,
-        h.kind,
-        { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
-        visibleActors,
-        s.caskSlide
-      );
+      const fitted =
+        s.roomId === 'hall' && h.id === 'hs_hearth_flue' && hearthClueFound
+          ? HALL_HEARTH_FLUE_DISCOVERED_RECT
+          : getManorHotspotRect(
+              h.id,
+              h.kind,
+              { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
+              visibleActors,
+              s.caskSlide
+            );
       const isActiveMinigame =
         Boolean(h.minigameId) && !completedMinigamesRef.current.includes(h.minigameId!);
       const isUnexaminedClue = Boolean(h.clueId) && !sessionCluesRef.current.includes(h.clueId!);
@@ -2008,8 +2014,10 @@ export function SnowstormManorGame({
           : isUnexaminedSuspect
             ? 80
             : 40;
+      const hsPad =
+        s.roomId === 'hall' && h.id === 'hs_hearth_flue' && hearthClueFound ? 3 : 7;
 
-      pushCandidate(prio, fitted, 7, { kind: 'hotspot', hotspot: h, rect: fitted });
+      pushCandidate(prio, fitted, hsPad, { kind: 'hotspot', hotspot: h, rect: fitted });
       if (s.roomId === 'study' && s.bookshelfPulled && h.id === 'hs_study_draft') {
         pushCandidate(prio, STUDY_FIREBOX_RECT, 7, {
           kind: 'hotspot',
@@ -2064,6 +2072,9 @@ export function SnowstormManorGame({
         break;
       case 'trap_chimney_blade':
         s.hoveredHotspotId = '__trap_chimney_blade__';
+        break;
+      case 'haunt_fireplace':
+        s.hoveredHotspotId = '__haunt_fireplace__';
         break;
       case 'hotspot':
         s.hoveredHotspotId = target.hotspot.id;

@@ -819,8 +819,10 @@ class WeaponSfxEngine {
   private activeVoices: ActiveVoice[] = [];
   private noiseBuffer: AudioBuffer | null = null;
   private preloaded = false;
+  private muted = false;
 
   private readonly MAX_VOICES = 14;
+  private readonly BASE_MASTER_GAIN = 0.42;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -850,7 +852,10 @@ class WeaponSfxEngine {
 
       this.masterGain = this.ctx.createGain();
       // Calibrated slightly softer than BGM (~0.42 vs old 0.92) for a cozy, non-fatiguing mix!
-      this.masterGain.gain.setValueAtTime(0.42, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(
+        this.muted ? 0 : this.BASE_MASTER_GAIN,
+        this.ctx.currentTime
+      );
       this.masterGain.connect(this.warmLowpass);
       this.warmLowpass.connect(this.compressor);
       this.compressor.connect(this.ctx.destination);
@@ -861,7 +866,37 @@ class WeaponSfxEngine {
     return this.ctx;
   }
 
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  public setMuted(muted: boolean): void {
+    this.muted = Boolean(muted);
+    if (this.ctx && this.masterGain) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.BASE_MASTER_GAIN,
+        now,
+        0.015
+      );
+      if (this.muted && this.activeVoices.length > 0) {
+        const voices = this.activeVoices.splice(0, this.activeVoices.length);
+        for (const v of voices) {
+          try {
+            v.gain.gain.cancelScheduledValues(now);
+            v.gain.gain.setTargetAtTime(0.0001, now, 0.008);
+            v.source.stop(now + 0.025);
+          } catch {
+            // Already stopped
+          }
+        }
+      }
+    }
+  }
+
   private getVolumeScale(): number {
+    if (this.muted) return 0;
     const vol = soundEngine.getSfxVolume();
     if (!Number.isFinite(vol) || vol <= 0.001) return 0;
     return Math.min(1, Math.max(0, vol));

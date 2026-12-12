@@ -47,7 +47,7 @@ export const TRAIN_CLUE_RECTS: Record<string, TrainRect> = {
   // Carriage 01: Hard Seat
   seat12_manual: { x: 164, y: 200, w: 42, h: 68 },
   window_frost: { x: 276, y: 72, w: 102, h: 196 },
-  seat44_note: { x: 408, y: 198, w: 42, h: 70 },
+  seat44_note: { x: 406, y: 198, w: 40, h: 70 },
   // Carriage 02: Dining Car
   counter_log: { x: 122, y: 108, w: 78, h: 86 },
   dining_menu: { x: 262, y: 184, w: 88, h: 84 },
@@ -72,8 +72,8 @@ export const TRAIN_CLUE_RECTS: Record<string, TrainRect> = {
 export const TRAIN_SPECIAL_RECTS = {
   /** Carriage 03/04 mounted iron carriage latch lever beside right steel bulkhead door */
   bulkhead_lever: { x: 560, y: 146, w: 28, h: 58 } as TrainRect,
-  /** Carriage 01 taboo empty Seat 44 (x≈466, y≈212, red 44 headrest!) */
-  taboo_seat44: { x: 456, y: 164, w: 46, h: 104 } as TrainRect,
+  /** Carriage 01 taboo empty Seat 44 (x≈466, y≈212, red 44 headrest — separated cleanly from seat44_note!) */
+  taboo_seat44: { x: 462, y: 164, w: 40, h: 104 } as TrainRect,
   /** Carriage 04/05 upper-wall glowing crimson fake emergency brake pull-handle (x≈218, y≈154) */
   taboo_fake_brake: { x: 204, y: 132, w: 30, h: 44 } as TrainRect,
   /** Right-side forward connecting steel door */
@@ -848,7 +848,7 @@ function drawHardSeatCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
     rect(ctx, endX - 2, endY + 2, 4, 5, '#0f172a');
   }
 
-  // Helper for green vinyl bench seat with white scalloped lace headrest
+  // Helper for green vinyl bench seat with white scalloped lace headrest, upholstered armrest & recessed wainscoting
   const drawBench = (
     bx: number,
     seatNum: string,
@@ -856,10 +856,25 @@ function drawHardSeatCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
     isAnomaly44 = false
   ) => {
     const vinyl = isAnomaly44 ? '#1b4032' : '#255c44';
+    const vinylHi = isAnomaly44 ? '#2b5947' : '#357a5c';
+    const vinylShadow = isAnomaly44 ? '#102920' : '#143828';
     const backX = facingRight ? bx : bx + 26;
     const seatX = facingRight ? bx + 6 : bx + 2;
-    // High seat back
+
+    // Recessed mahogany bench wainscoting panel behind & below seat back
+    bevelRect(ctx, bx + 1, 206, 36, 58, '#4a2b1a', '#1b0f08');
+    rect(ctx, bx + 4, 210, 30, 20, '#361e12');
+    rect(ctx, bx + 5, 211, 28, 1, '#6b4226');
+    rect(ctx, bx + 5, 229, 28, 1, '#24120a');
+    rect(ctx, bx + 3, 244, 32, 18, '#2f190e');
+    rect(ctx, bx + 5, 246, 28, 1, '#5c3621');
+
+    // High tufted vinyl seat back
     bevelRect(ctx, backX, 178, 12, 66, vinyl, '#0d1f17');
+    rect(ctx, backX + 2, 198, 8, 2, vinylShadow); // horizontal stitch crease
+    rect(ctx, backX + 2, 214, 8, 2, vinylShadow);
+    rect(ctx, backX + (facingRight ? 9 : 2), 197, 1, 42, vinylHi);
+
     // Scalloped white antimacassar lace headrest cover!
     rect(ctx, backX + 1, 179, 10, 16, '#ebe7db');
     for (let ly = 180; ly < 194; ly += 3) {
@@ -869,12 +884,25 @@ function drawHardSeatCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
     for (let lx = backX + 1; lx < backX + 11; lx += 2) {
       px(ctx, lx, 195, '#ebe7db');
     }
-    // Seat cushion
-    bevelRect(ctx, seatX, 232, 30, 12, vinyl, '#0d1f17');
-    // Wooden armrest & legs
-    rect(ctx, bx + 4, 244, 4, 24, '#3b2416');
-    rect(ctx, bx + 28, 244, 4, 24, '#3b2416');
-    rect(ctx, bx + 6, 224, 24, 3, '#6b4226');
+
+    // Thick upholstered seat cushion with stitch tufts & underside cast shadow
+    rect(ctx, seatX + 1, 244, 28, 4, 'rgba(8, 6, 6, 0.55)');
+    bevelRect(ctx, seatX, 231, 30, 13, vinyl, '#0d1f17');
+    rect(ctx, seatX + 2, 233, 26, 2, vinylHi);
+    rect(ctx, seatX + 10, 236, 2, 2, vinylShadow);
+    rect(ctx, seatX + 20, 236, 2, 2, vinylShadow);
+
+    // Turned mahogany legs + forged iron side bracket + upholstered vinyl-and-walnut armrest
+    bevelRect(ctx, bx + 4, 244, 5, 24, '#3b2416', '#160c07');
+    bevelRect(ctx, bx + 29, 244, 5, 24, '#3b2416', '#160c07');
+    rect(ctx, bx + 5, 224, 3, 20, '#334155'); // iron armrest post
+    rect(ctx, bx + 28, 224, 3, 20, '#334155');
+    bevelRect(ctx, bx + 4, 219, 29, 6, '#6b4226', '#24140a'); // sculpted walnut armrest rail
+    rect(ctx, bx + 7, 220, 22, 3, vinyl); // padded vinyl bolster inset
+    rect(ctx, bx + 8, 220, 20, 1, vinylHi);
+    px(ctx, bx + 6, 222, '#d4a64a'); // brass armrest stud
+    px(ctx, bx + 30, 222, '#d4a64a');
+
     // Brass seat tag plaque above seat
     bevelRect(ctx, backX - 2, 164, 18, 11, isAnomaly44 ? '#7f1d1d' : '#a87e34', '#1c1208');
     ctx.fillStyle = isAnomaly44 ? '#fecaca' : '#fef3c7';
@@ -1056,76 +1084,82 @@ function drawDiningCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderSta
     ctx.fillRect(sx, Math.round(sy), 2, 2);
   }
 
-  // --- Owl Dining Steward & Brass Serving Cart ---
-  const stX = Math.round(state.stewardX ?? 454);
-  const fake = state.stewardIsFake;
-  const baseY = TRAIN_FLOOR_Y;
+  // --- Dining Service Pedestal (Unified Cast mode) OR Legacy Owl Steward & Cart (when state.stewardX !== null) ---
+  if (state.stewardX !== null) {
+    const stX = Math.round(state.stewardX);
+    const fake = state.stewardIsFake;
+    const baseY = TRAIN_FLOOR_Y;
 
-  // Ground shadow cue! Real steward has crisp shadow; Fake steward has NO shadow!
-  if (!fake) {
-    ctx.fillStyle = 'rgba(12, 8, 8, 0.42)';
-    ctx.fillRect(stX - 30, baseY - 3, 62, 6);
-    ctx.fillRect(stX - 24, baseY - 5, 50, 10);
-  }
+    // Ground shadow cue! Real steward has crisp shadow; Fake steward has NO shadow!
+    if (!fake) {
+      ctx.fillStyle = 'rgba(12, 8, 8, 0.42)';
+      ctx.fillRect(stX - 30, baseY - 3, 62, 6);
+      ctx.fillRect(stX - 24, baseY - 5, 50, 10);
+    }
 
-  // Brass serving cart (left side of steward)
-  const cartX = stX - 28;
-  bevelRect(ctx, cartX, baseY - 40, 34, 5, '#d4a64a', '#2b1c08'); // top tray
-  bevelRect(ctx, cartX + 2, baseY - 22, 30, 4, '#b88d42', '#2b1c08'); // lower tray
-  rect(ctx, cartX + 3, baseY - 36, 3, 28, '#9a7234');
-  rect(ctx, cartX + 28, baseY - 36, 3, 28, '#9a7234');
-  // Cart wheels
-  bevelRect(ctx, cartX + 2, baseY - 9, 8, 8, '#475569', '#0f172a');
-  bevelRect(ctx, cartX + 24, baseY - 9, 8, 8, '#475569', '#0f172a');
-  // Covered silver/copper cloche dish
-  bevelRect(ctx, cartX + 6, baseY - 50, 22, 10, fake ? '#b8735b' : '#cbd5e1', '#1e293b');
-  rect(ctx, cartX + 15, baseY - 53, 4, 3, '#eab308');
-  if (fake) {
-    // Subtle crimson wisp leaking under fake cloche
-    const wy = baseY - 52 - ((t * 10) % 10);
-    ctx.fillStyle = 'rgba(220, 38, 38, 0.42)';
-    ctx.fillRect(cartX + 10, Math.round(wy), 3, 2);
-    ctx.fillRect(cartX + 20, Math.round(wy - 3), 2, 2);
-  }
+    // Brass serving cart (left side of steward)
+    const cartX = stX - 28;
+    bevelRect(ctx, cartX, baseY - 40, 34, 5, '#d4a64a', '#2b1c08'); // top tray
+    bevelRect(ctx, cartX + 2, baseY - 22, 30, 4, '#b88d42', '#2b1c08'); // lower tray
+    rect(ctx, cartX + 3, baseY - 36, 3, 28, '#9a7234');
+    rect(ctx, cartX + 28, baseY - 36, 3, 28, '#9a7234');
+    // Cart wheels
+    bevelRect(ctx, cartX + 2, baseY - 9, 8, 8, '#475569', '#0f172a');
+    bevelRect(ctx, cartX + 24, baseY - 9, 8, 8, '#475569', '#0f172a');
+    // Covered silver/copper cloche dish
+    bevelRect(ctx, cartX + 6, baseY - 50, 22, 10, fake ? '#b8735b' : '#cbd5e1', '#1e293b');
+    rect(ctx, cartX + 15, baseY - 53, 4, 3, '#eab308');
+    if (fake) {
+      // Subtle crimson wisp leaking under fake cloche
+      const wy = baseY - 52 - ((t * 10) % 10);
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.42)';
+      ctx.fillRect(cartX + 10, Math.round(wy), 3, 2);
+      ctx.fillRect(cartX + 20, Math.round(wy - 3), 2, 2);
+    }
 
-  // Owl Steward Sprite (koi-fish pixel character)
-  const ox = stX + 16;
-  const oy = baseY;
-  const swayY = Math.round(Math.sin(t * 2.2) * 1);
-  // Legs & boots
-  rect(ctx, ox - 5, oy - 12, 4, 12, '#1e293b');
-  rect(ctx, ox + 2, oy - 12, 4, 12, '#1e293b');
-  // Navy waistcoat torso
-  bevelRect(ctx, ox - 10, oy - 38 + swayY, 21, 27, '#1e3a5f', '#0b1424');
-  // White shirt V & bow tie
-  rect(ctx, ox - 3, oy - 37 + swayY, 7, 10, '#f1f5f9');
-  rect(ctx, ox - 4, oy - 36 + swayY, 9, 3, '#991b1b');
-  // Wing-arm resting on cart handle
-  bevelRect(ctx, ox - 14, oy - 34 + swayY, 6, 14, '#5c4636', '#1e1510');
-  // CRUCIAL RULE CUE: Gold Badge vs Crimson Badge on lapel!
-  const badgeHex = fake ? '#dc2626' : '#facc15';
-  rect(ctx, ox + 3, oy - 32 + swayY, 5, 5, badgeHex);
-  px(ctx, ox + 4, oy - 31 + swayY, fake ? '#fca5a5' : '#fef9c3');
-  if (fake) {
-    drawLayeredGlow(ctx, ox + 5, oy - 30 + swayY, 9, 9, 220, 38, 38, 0.25, 2);
+    // Legacy Owl Steward Sprite
+    const ox = stX + 16;
+    const oy = baseY;
+    const swayY = Math.round(Math.sin(t * 2.2) * 1);
+    rect(ctx, ox - 5, oy - 12, 4, 12, '#1e293b');
+    rect(ctx, ox + 2, oy - 12, 4, 12, '#1e293b');
+    bevelRect(ctx, ox - 10, oy - 38 + swayY, 21, 27, '#1e3a5f', '#0b1424');
+    rect(ctx, ox - 3, oy - 37 + swayY, 7, 10, '#f1f5f9');
+    rect(ctx, ox - 4, oy - 36 + swayY, 9, 3, '#991b1b');
+    bevelRect(ctx, ox - 14, oy - 34 + swayY, 6, 14, '#5c4636', '#1e1510');
+    const badgeHex = fake ? '#dc2626' : '#facc15';
+    rect(ctx, ox + 3, oy - 32 + swayY, 5, 5, badgeHex);
+    px(ctx, ox + 4, oy - 31 + swayY, fake ? '#fca5a5' : '#fef9c3');
+    if (fake) {
+      drawLayeredGlow(ctx, ox + 5, oy - 30 + swayY, 9, 9, 220, 38, 38, 0.25, 2);
+    } else {
+      drawLayeredGlow(ctx, ox + 5, oy - 30 + swayY, 9, 9, 250, 204, 21, 0.25, 2);
+    }
+    bevelRect(ctx, ox - 10, oy - 58 + swayY, 21, 20, '#7c5d44', '#261a11');
+    rect(ctx, ox - 11, oy - 62 + swayY, 5, 6, '#5c4330');
+    rect(ctx, ox + 7, oy - 62 + swayY, 5, 6, '#5c4330');
+    rect(ctx, ox - 8, oy - 54 + swayY, 17, 11, '#d6c3a5');
+    rect(ctx, ox - 6, oy - 52 + swayY, 4, 4, fake ? '#ef4444' : '#f59e0b');
+    rect(ctx, ox + 3, oy - 52 + swayY, 4, 4, fake ? '#ef4444' : '#f59e0b');
+    px(ctx, ox - 5, oy - 51 + swayY, '#0f172a');
+    px(ctx, ox + 4, oy - 51 + swayY, '#0f172a');
+    rect(ctx, ox - 1, oy - 48 + swayY, 3, 3, '#d97706');
+    bevelRect(ctx, ox - 7, oy - 64 + swayY, 15, 6, '#1e3a5f', '#0b1424');
+    rect(ctx, ox - 5, oy - 60 + swayY, 11, 1, '#eab308');
   } else {
-    drawLayeredGlow(ctx, ox + 5, oy - 30 + swayY, 9, 9, 250, 204, 21, 0.25, 2);
+    // Sleek brass-trimmed service bell stand for `service_bell` (no legacy boxy steward overlapping unified cast!)
+    const bellStandX = 426;
+    const baseY = TRAIN_FLOOR_Y;
+    bevelRect(ctx, bellStandX, baseY - 38, 34, 5, '#6b3e24', '#1d1008');
+    bevelRect(ctx, bellStandX + 3, baseY - 33, 28, 31, '#4a2917', '#1a0e07');
+    rect(ctx, bellStandX + 6, baseY - 28, 22, 18, '#341c10');
+    rect(ctx, bellStandX + 7, baseY - 27, 20, 1, '#8c5634');
+    // Gleaming brass service counter bell atop stand
+    bevelRect(ctx, bellStandX + 10, baseY - 45, 14, 7, '#d4a64a', '#2b1c08');
+    rect(ctx, bellStandX + 13, baseY - 47, 8, 2, '#facc15');
+    rect(ctx, bellStandX + 16, baseY - 49, 2, 2, '#fef08a');
+    px(ctx, bellStandX + 13, baseY - 43, '#fef9c3');
   }
-  // Feathered Owl Head + Ear Tufts
-  bevelRect(ctx, ox - 10, oy - 58 + swayY, 21, 20, '#7c5d44', '#261a11');
-  rect(ctx, ox - 11, oy - 62 + swayY, 5, 6, '#5c4330'); // left tuft
-  rect(ctx, ox + 7, oy - 62 + swayY, 5, 6, '#5c4330'); // right tuft
-  // Facial disc & luminous owl eyes
-  rect(ctx, ox - 8, oy - 54 + swayY, 17, 11, '#d6c3a5');
-  rect(ctx, ox - 6, oy - 52 + swayY, 4, 4, fake ? '#ef4444' : '#f59e0b');
-  rect(ctx, ox + 3, oy - 52 + swayY, 4, 4, fake ? '#ef4444' : '#f59e0b');
-  px(ctx, ox - 5, oy - 51 + swayY, '#0f172a');
-  px(ctx, ox + 4, oy - 51 + swayY, '#0f172a');
-  // Little beak
-  rect(ctx, ox - 1, oy - 48 + swayY, 3, 3, '#d97706');
-  // Tiny pillbox steward cap
-  bevelRect(ctx, ox - 7, oy - 64 + swayY, 15, 6, '#1e3a5f', '#0b1424');
-  rect(ctx, ox - 5, oy - 60 + swayY, 11, 1, '#eab308');
 }
 
 function drawSleeperCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderState) {
@@ -1135,26 +1169,47 @@ function drawSleeperCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderSt
   // One moonlit berth window on the left
   drawExteriorWindow(ctx, 64, 78, 128, 86, t, dawn, { brassTrim: true, showGhostSign: false });
 
-  // --- Left Lower Bunk with carved frame & fading ticket (x = 64..206) ---
+  // --- Left Lower Bunk with carved frame, folded wool blanket & fading ticket (x = 64..206) ---
   bevelRect(ctx, 64, 178, 142, 86, '#4b2d1f', '#1c0f09');
-  // Mattress & neatly folded teal blanket
+  // Recessed timber headboard paneling
+  rect(ctx, 70, 184, 130, 28, '#382015');
+  rect(ctx, 72, 185, 126, 1, '#633c29');
+  // Mattress sheet & plump striped railway pillow
   bevelRect(ctx, 70, 224, 130, 18, '#e2e8f0', '#334155');
-  bevelRect(ctx, 112, 222, 88, 22, '#2d535c', '#13262b');
-  bevelRect(ctx, 74, 214, 28, 12, '#f8fafc', '#475569'); // pillow
+  bevelRect(ctx, 74, 212, 30, 14, '#f8fafc', '#475569');
+  rect(ctx, 78, 216, 22, 2, '#cbd5e1');
+  rect(ctx, 78, 220, 22, 1, '#94a3b8');
+  // Neatly folded railway wool blanket with turned-back cream cuff & woven heather stripes
+  bevelRect(ctx, 110, 218, 90, 26, '#2d535c', '#13262b');
+  bevelRect(ctx, 110, 218, 14, 26, '#e5dfd2', '#334155'); // turned-back top sheet cuff
+  rect(ctx, 124, 220, 2, 22, '#13262b'); // crisp fold shadow
+  for (let wy = 224; wy <= 238; wy += 5) {
+    rect(ctx, 128, wy, 68, 2, wy === 229 ? '#b88d42' : '#3d6f7a'); // woven gold & teal wool stripes
+  }
+  rect(ctx, 128, 232, 68, 1, '#1e3c44'); // blanket crease
   // Carved wood marks + tucked ticket clue
-  rect(ctx, 134, 190, 22, 10, '#361f15');
+  rect(ctx, 134, 190, 22, 10, '#2e1910');
   rect(ctx, 137, 193, 15, 1, '#d6b88e');
   rect(ctx, 139, 196, 11, 1, '#d6b88e');
-  rect(ctx, 162, 218, 9, 6, '#fde68a'); // fading ticket
+  rect(ctx, 162, 216, 9, 6, '#fde68a'); // fading ticket
 
-  // --- Center Double Bunk Shelter with Striped Cotton Curtains (x = 248..388) ---
+  // --- Center Double Bunk Shelter with Folded Wool Blankets & Striped Cotton Curtains (x = 248..388) ---
   bevelRect(ctx, 248, 72, 140, 194, '#44281b', '#170d08');
-  // Upper bunk platform
+  // Upper bunk platform + folded wool blanket & pillow
   bevelRect(ctx, 254, 154, 128, 10, '#5a3625', '#1d100a');
-  bevelRect(ctx, 260, 140, 116, 14, '#2a4d57', '#13262b');
-  // Lower bunk mattress
+  bevelRect(ctx, 260, 138, 116, 16, '#2a4d57', '#13262b');
+  bevelRect(ctx, 264, 132, 24, 10, '#f1f5f9', '#475569'); // upper pillow
+  bevelRect(ctx, 296, 136, 76, 18, '#365e69', '#13262b'); // folded upper wool blanket
+  rect(ctx, 296, 136, 10, 18, '#e5dfd2'); // turned cuff
+  rect(ctx, 308, 142, 60, 2, '#c89b4b'); // wool stripe
+  rect(ctx, 308, 147, 60, 2, '#214049');
+  // Lower bunk mattress + folded burgundy-teal wool blanket & pillow
   bevelRect(ctx, 256, 232, 124, 22, '#334e59', '#142329');
-  bevelRect(ctx, 262, 222, 26, 12, '#e2e8f0', '#475569');
+  bevelRect(ctx, 262, 220, 26, 13, '#e2e8f0', '#475569');
+  bevelRect(ctx, 294, 228, 82, 24, '#274652', '#102026');
+  rect(ctx, 294, 228, 11, 24, '#e5dfd2');
+  rect(ctx, 307, 235, 65, 2, '#b88d42');
+  rect(ctx, 307, 241, 65, 2, '#3c6775');
 
   // Bedside warm reading lamp inside berth
   bevelRect(ctx, 356, 186, 12, 10, '#b88d42', '#261808');
@@ -1163,12 +1218,30 @@ function drawSleeperCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderSt
     drawLightCone(ctx, 362, 198, 10, 52, 46, 251, 191, 36, 0.24);
   }
 
-  // Steel bunk climbing ladder (right side of bunk)
-  rect(ctx, 372, 124, 3, 142, '#94a3b8');
-  rect(ctx, 384, 124, 3, 142, '#94a3b8');
-  for (let ly = 140; ly < 258; ly += 20) {
-    rect(ctx, 372, ly, 15, 3, '#cbd5e1');
-    rect(ctx, 374, ly + 1, 11, 1, '#475569');
+  // Proper Forged Iron Bunk Climbing Ladder (top hooks, flanged mounts, shaded rails & knurled rungs)
+  // Cast ladder shadow on bunk frame
+  ctx.fillStyle = 'rgba(10, 8, 12, 0.42)';
+  ctx.fillRect(373, 126, 18, 140);
+  // Curved top anchor hooks gripping upper bunk rail
+  bevelRect(ctx, 368, 118, 8, 9, '#64748b', '#0f172a');
+  bevelRect(ctx, 381, 118, 8, 9, '#64748b', '#0f172a');
+  rect(ctx, 370, 120, 4, 2, '#e2e8f0');
+  rect(ctx, 383, 120, 4, 2, '#e2e8f0');
+  // Twin forged iron side rails with specular metallic edge
+  bevelRect(ctx, 370, 124, 5, 142, '#475569', '#0f172a');
+  bevelRect(ctx, 383, 124, 5, 142, '#475569', '#0f172a');
+  rect(ctx, 371, 126, 1, 138, '#cbd5e1');
+  rect(ctx, 384, 126, 1, 138, '#cbd5e1');
+  // Rubberized floor feet
+  rect(ctx, 369, 263, 7, 3, '#1e293b');
+  rect(ctx, 382, 263, 7, 3, '#1e293b');
+  // Flat-bar knurled steel rungs with mounting bolts & underside shadow
+  for (let ly = 138; ly < 258; ly += 18) {
+    rect(ctx, 374, ly + 4, 10, 2, 'rgba(8, 10, 16, 0.5)');
+    bevelRect(ctx, 371, ly, 16, 4, '#94a3b8', '#0f172a');
+    rect(ctx, 373, ly + 1, 12, 1, '#e2e8f0');
+    px(ctx, 372, ly + 1, '#334155');
+    px(ctx, 385, ly + 1, '#334155');
   }
 
   // Curtain rod
@@ -1483,19 +1556,52 @@ function drawLuggageCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderSt
     const cw = 54;
     const ch = 62;
     bevelRect(ctx, cx, cy, cw, ch, '#7d5634', '#24160b');
-    // Horizontal pine slats
-    for (let sy = cy + 12; sy < cy + ch - 8; sy += 13) {
-      rect(ctx, cx + 3, sy, cw - 6, 2, '#3a2413');
+    // Recessed horizontal pine slats
+    for (let sy = cy + 12; sy < cy + ch - 8; sy += 11) {
+      rect(ctx, cx + 4, sy, cw - 8, 2, '#3a2413');
+      rect(ctx, cx + 4, sy + 2, cw - 8, 1, '#946a42');
     }
-    // Perimeter frame & nails
+    // Integer-stepped diagonal wooden cross-bracing battens (pure pixel steps, zero blur!)
+    const braceSteps = 14;
+    for (let bi = 0; bi <= braceSteps; bi++) {
+      const frac = bi / braceSteps;
+      const bx1 = Math.round(cx + 7 + frac * (cw - 18));
+      const by1 = Math.round(cy + 10 + frac * (ch - 24));
+      rect(ctx, bx1 - 1, by1 - 1, 6, 5, '#2b180b');
+      rect(ctx, bx1, by1, 4, 3, '#9a6e43');
+      px(ctx, bx1, by1, '#b88a5a');
+
+      const bx2 = Math.round(cx + cw - 11 - frac * (cw - 18));
+      rect(ctx, bx2 - 1, by1 - 1, 6, 5, '#2b180b');
+      rect(ctx, bx2, by1, 4, 3, '#8f653e');
+    }
+    // Heavy outer timber perimeter frame & forged iron corner brackets + nails
     bevelRect(ctx, cx + 2, cy + 2, cw - 4, 7, '#8f653e', '#2e1b0d');
     bevelRect(ctx, cx + 2, cy + ch - 9, cw - 4, 7, '#8f653e', '#2e1b0d');
-    px(ctx, cx + 5, cy + 5, '#cbd5e1');
-    px(ctx, cx + cw - 6, cy + 5, '#cbd5e1');
-    // Stencil letter
-    ctx.fillStyle = '#29170b';
-    ctx.font = 'bold 9px monospace';
-    ctx.fillText(c.tag, cx + 7, cy + 24);
+    bevelRect(ctx, cx + 2, cy + 9, 6, ch - 18, '#875e39', '#2e1b0d');
+    bevelRect(ctx, cx + cw - 8, cy + 9, 6, ch - 18, '#875e39', '#2e1b0d');
+    for (const [nx, ny] of [
+      [cx + 4, cy + 4],
+      [cx + cw - 6, cy + 4],
+      [cx + 4, cy + ch - 6],
+      [cx + cw - 6, cy + ch - 6],
+    ]) {
+      rect(ctx, nx, ny, 3, 3, '#475569');
+      px(ctx, nx, ny, '#cbd5e1');
+    }
+    // Heavy riveted dark leather cargo straps & brass buckles wrapping crate
+    rect(ctx, cx + 11, cy + 2, 4, ch - 4, '#3b1e10');
+    rect(ctx, cx + 12, cy + 2, 1, ch - 4, '#6b3b22');
+    rect(ctx, cx + cw - 15, cy + 2, 4, ch - 4, '#3b1e10');
+    rect(ctx, cx + cw - 14, cy + 2, 1, ch - 4, '#6b3b22');
+    bevelRect(ctx, cx + 10, cy + 25, 6, 6, '#d4a64a', '#2b1a08');
+    bevelRect(ctx, cx + cw - 16, cy + 25, 6, 6, '#d4a64a', '#2b1a08');
+    // Stenciled parchment shipping label plaque with red rail stripe & bold freight code
+    bevelRect(ctx, cx + 16, cy + 12, 22, 15, '#e8dec3', '#3b2b18');
+    rect(ctx, cx + 17, cy + 13, 20, 3, '#991b1b');
+    ctx.fillStyle = '#1c1008';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText(`K-${c.tag}`, cx + 18, cy + 24);
 
     // Living crate eyes ONLY visible inside the player's flashlight beam!
     const crateCenterX = cx + cw / 2;
@@ -1658,8 +1764,13 @@ function drawLocomotiveCarriage(ctx: CanvasRenderingContext2D, state: TrainRende
   rect(ctx, 190, 208, 28, 2, '#2563eb'); // blue brake hint stroke
   rect(ctx, 190, 215, 22, 2, '#d97706'); // brass whistle hint stroke
 
-  // --- Shadowy Impostor Conductor Silhouette (fades as dawn breaks!) ---
-  if (dawn < 0.75) {
+  // --- Shadowy Impostor Conductor Silhouette (only in legacy mode when unified cast does not render conductor!) ---
+  const hasUnifiedConductor = Boolean(
+    state.storyActors?.some(
+      (a) => a.id === 'fake_conductor' || a.id === 'real_conductor'
+    )
+  );
+  if (dawn < 0.75 && !hasUnifiedConductor) {
     const impA = 1 - dawn / 0.75;
     const ix = 320;
     const iy = TRAIN_FLOOR_Y;

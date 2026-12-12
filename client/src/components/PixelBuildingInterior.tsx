@@ -869,11 +869,10 @@ export function PixelBuildingInterior({
       const av = avatarRef.current;
       const pt = petRef.current;
 
-      // Expire timed physical actions
+      // Expire timed physical actions (via clearPlayerActionRef so avatar always returns to verified walkable ground)
       const curAct = playerActionRef.current;
       if (curAct?.durationMs !== undefined && now - curAct.startedAt >= curAct.durationMs) {
-        playerActionRef.current = null;
-        setPlayerAction(null);
+        clearPlayerActionRef.current();
       }
       const activeAction = playerActionRef.current;
 
@@ -931,12 +930,20 @@ export function PixelBuildingInterior({
             if (dx < -0.5) av.facing = 'left';
             if (dx > 0.5) av.facing = 'right';
             if (!moved.moved) {
-              pathQueueRef.current.shift();
-              if (pathQueueRef.current.length === 0 && pendingHotspotRef.current) {
-                const spot = pendingHotspotRef.current;
-                pendingHotspotRef.current = null;
-                if (Math.hypot(av.x - spot.walkX, av.y - spot.walkY) < 92) {
-                  activateHotspotRef.current(spot);
+              const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
+              const reroute = finalGoal
+                ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, curCol, 8)
+                : [];
+              if (reroute.length > 0 && Math.hypot(reroute[0]!.x - wp.x, reroute[0]!.y - wp.y) > 2) {
+                pathQueueRef.current = reroute;
+              } else {
+                pathQueueRef.current.shift();
+                if (pathQueueRef.current.length === 0 && pendingHotspotRef.current) {
+                  const spot = pendingHotspotRef.current;
+                  pendingHotspotRef.current = null;
+                  if (Math.hypot(av.x - spot.walkX, av.y - spot.walkY) < 92) {
+                    activateHotspotRef.current(spot);
+                  }
                 }
               }
             }
