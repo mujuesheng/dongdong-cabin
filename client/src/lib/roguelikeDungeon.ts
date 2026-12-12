@@ -162,6 +162,8 @@ export interface RoguelikeRoomDef {
   };
   eventShrine?: RoomEventShrine;
   portal?: FloorPortal;
+  /** 3-6 Victory Hall central trophy pedestal */
+  victoryTrophy?: { x: number; y: number; label: string };
   bossVariant?: BossVariant;
   enemies: DungeonEnemySpawn[];
   connections: RoomConnections;
@@ -3909,6 +3911,199 @@ export function drawFloorPortal(
       );
     } else {
       drawInteractPill(ctx, cx, cy - 68, '🔒 击败首领后开启', '#f87171', '#fee2e2', now);
+    }
+  }
+}
+
+/**
+ * Generates the bespoke 3-6 Victory Hall ("星穹荣耀殿堂") — a grand, peaceful marble sanctuary
+ * with red triumph carpet, golden light pillars, and a radiant golden Champion Trophy pedestal
+ * right in the center of the hall!
+ */
+export function generateVictoryHallFloor(biomeOverride?: BiomeDef): FloorMap {
+  const biome = biomeOverride ?? getBiomeById('star_sanctum');
+  const stageBoss = pickBiomeBoss(biome, 36000);
+  const w = 720;
+  const h = 420;
+  const floorY = 356;
+  const centerX = Math.round(w / 2);
+
+  const hallRoom: RoguelikeRoomDef = {
+    id: 'victory_hall_3_6',
+    name: '星穹荣耀殿堂',
+    subtitle: 'HALL OF CHAMPIONS — FLOOR 3-6',
+    kind: 'treasure',
+    theme: 'starSanctum',
+    width: w,
+    height: h,
+    gridX: 0,
+    gridY: 0,
+    platforms: [
+      // Solid grand hall floor
+      { x: 0, y: floorY, w, h: h - floorY },
+      // Left & right solid marble walls + ceiling
+      { x: 0, y: 0, w: 28, h },
+      { x: w - 28, y: 0, w: 28, h },
+      { x: 0, y: 0, w, h: 24 },
+      // Symmetrical ceremonial stepped side balconies (one-way)
+      { x: 76, y: 278, w: 120, h: 14, oneWay: true },
+      { x: w - 196, y: 278, w: 120, h: 14, oneWay: true },
+    ],
+    spikes: [],
+    sawblades: [],
+    traps: [],
+    checkpoints: [],
+    chests: [],
+    victoryTrophy: {
+      x: centerX,
+      y: floorY,
+      label: '🏆 举起星穹冠军奖杯 (通关结算)',
+    },
+    enemies: [],
+    connections: {},
+    exits: {},
+  };
+
+  return {
+    stage: 3,
+    subFloor: 5,
+    floorDepth: 16,
+    stageName: '🏆 星穹荣耀殿堂',
+    floorCode: '3-6',
+    biome,
+    stageBoss,
+    seed: 363636,
+    gridW: 1,
+    gridH: 1,
+    startRoomId: hallRoom.id,
+    bossOrPortalRoomId: hallRoom.id,
+    rooms: { [hallRoom.id]: hallRoom },
+    roomList: [hallRoom],
+  };
+}
+
+/** Crisp pixel-art golden Champion Trophy drawn either on its 3-6 pedestal or held high above the hero! */
+export function drawHeldVictoryTrophy(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  now: number,
+  scale = 1
+): void {
+  const pulse = 0.72 + Math.sin(now * 0.008) * 0.28;
+  ctx.save();
+  ctx.translate(Math.round(cx), Math.round(cy));
+  ctx.scale(scale, scale);
+
+  // Soft radiant golden aura rings (zero ctx.shadowBlur!)
+  const auraGrad = ctx.createRadialGradient(0, -10, 2, 0, -10, 32);
+  auraGrad.addColorStop(0, `rgba(254, 240, 138, ${0.42 * pulse})`);
+  auraGrad.addColorStop(0.55, `rgba(250, 204, 21, ${0.18 * pulse})`);
+  auraGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = auraGrad;
+  ctx.beginPath();
+  ctx.arc(0, -10, 32, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Trophy dark walnut base & brass plaque
+  bevelRect(ctx, -9, -4, 18, 5, '#78350f', '#090d16');
+  rect(ctx, -6, -3, 12, 2, '#facc15');
+  // Tapered stem
+  bevelRect(ctx, -4, -9, 8, 5, '#d97706', '#090d16');
+  rect(ctx, -2, -9, 3, 5, '#fde047');
+  // Curved side handles
+  rect(ctx, -14, -20, 4, 2, '#f59e0b');
+  rect(ctx, -15, -18, 2, 6, '#d97706');
+  rect(ctx, -13, -12, 4, 2, '#f59e0b');
+  rect(ctx, 10, -20, 4, 2, '#f59e0b');
+  rect(ctx, 13, -18, 2, 6, '#d97706');
+  rect(ctx, 9, -12, 4, 2, '#f59e0b');
+  // Main golden chalice cup
+  bevelRect(ctx, -10, -22, 20, 13, '#eab308', '#090d16');
+  rect(ctx, -8, -20, 16, 9, '#facc15');
+  rect(ctx, -7, -19, 4, 7, '#fef9c3');
+  rect(ctx, 4, -19, 2, 7, '#ca8a04');
+  // Top rim
+  bevelRect(ctx, -11, -24, 22, 3, '#fde047', '#090d16');
+  // Center star gem
+  rect(ctx, -2, -17, 4, 4, '#ffffff');
+  rect(ctx, -1, -18, 2, 6, '#fef08a');
+  rect(ctx, -3, -16, 6, 2, '#fef08a');
+
+  // Floating starlight sparkles
+  for (let i = 0; i < 4; i++) {
+    const ang = now * 0.003 + i * (Math.PI / 2);
+    const sx = Math.round(Math.cos(ang) * 16);
+    const sy = Math.round(-13 + Math.sin(ang) * 12);
+    rect(ctx, sx, sy, 2, 2, i % 2 === 0 ? '#ffffff' : '#fef08a');
+  }
+  ctx.restore();
+}
+
+/** Draws the grand 3-6 Victory Hall ceremonial carpet, golden light shaft & central trophy pedestal */
+export function drawVictoryTrophyPedestal(
+  ctx: CanvasRenderingContext2D,
+  trophy: { x: number; y: number; label: string },
+  lifted: boolean,
+  nearPlayer: boolean,
+  interactLabel: string,
+  now: number
+): void {
+  const cx = Math.round(trophy.x);
+  const cy = Math.round(trophy.y);
+
+  // Ceremonial royal red & gold carpet stretching left and right from the center pedestal
+  rect(ctx, cx - 290, cy - 3, 580, 4, '#991b1b');
+  rect(ctx, cx - 290, cy - 4, 580, 1, '#facc15');
+  rect(ctx, cx - 290, cy + 1, 580, 1, '#facc15');
+
+  // Vertical heavenly golden sunbeam illuminating the center pedestal
+  const beamPulse = 0.8 + Math.sin(now * 0.004) * 0.2;
+  const beamGrad = ctx.createLinearGradient(cx, cy - 260, cx, cy);
+  beamGrad.addColorStop(0, `rgba(254, 240, 138, ${0.03 * beamPulse})`);
+  beamGrad.addColorStop(0.65, `rgba(250, 204, 21, ${0.14 * beamPulse})`);
+  beamGrad.addColorStop(1, `rgba(254, 249, 195, ${0.28 * beamPulse})`);
+  ctx.fillStyle = beamGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx - 58, cy - 260);
+  ctx.lineTo(cx + 58, cy - 260);
+  ctx.lineTo(cx + 34, cy);
+  ctx.lineTo(cx - 34, cy);
+  ctx.closePath();
+  ctx.fill();
+
+  // Flanked twin golden triumph braziers
+  for (const dir of [-1, 1]) {
+    const bx = cx + dir * 74;
+    bevelRect(ctx, bx - 7, cy - 22, 14, 22, '#64748b', '#090d16');
+    bevelRect(ctx, bx - 10, cy - 26, 20, 5, '#eab308', '#090d16');
+    const flameH = 9 + Math.round(Math.sin(now * 0.014 + dir) * 2.5);
+    rect(ctx, bx - 5, cy - 26 - flameH, 10, flameH, '#f59e0b');
+    rect(ctx, bx - 3, cy - 26 - Math.max(4, flameH - 3), 6, Math.max(4, flameH - 3), '#fef08a');
+  }
+
+  // Tiered white-marble & gold victory dais
+  bevelRect(ctx, cx - 34, cy - 8, 68, 8, '#cbd5e1', '#090d16');
+  bevelRect(ctx, cx - 24, cy - 16, 48, 8, '#e2e8f0', '#090d16');
+  rect(ctx, cx - 22, cy - 16, 44, 2, '#facc15');
+  bevelRect(ctx, cx - 14, cy - 30, 28, 14, '#f8fafc', '#090d16');
+  rect(ctx, cx - 4, cy - 26, 8, 6, '#facc15');
+  rect(ctx, cx - 2, cy - 24, 4, 2, '#fef9c3');
+
+  // Floating Golden Champion Trophy above pedestal (disappears from pedestal once lifted by player!)
+  if (!lifted) {
+    const bob = Math.sin(now * 0.0055) * 3.5;
+    drawHeldVictoryTrophy(ctx, cx, cy - 32 + bob, now, 1.15);
+    if (nearPlayer) {
+      drawInteractPill(
+        ctx,
+        cx,
+        cy - 76,
+        interactLabel || trophy.label,
+        '#facc15',
+        '#fef9c3',
+        now
+      );
     }
   }
 }

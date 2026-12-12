@@ -353,8 +353,9 @@ export function LighthouseMysteryGame({
   const [seenFloorIntros, setSeenFloorIntros] = useState<LighthouseFloorId[]>([]);
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
 
-  // Modals, wayfinder & toast
+  // Modals, mobile menu, wayfinder & toast
   const [showNotebook, setShowNotebook] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [showWayfinder, setShowWayfinder] = useState(true);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -1400,6 +1401,10 @@ export function LighthouseMysteryGame({
           setShowNotebook(false);
           return;
         }
+        if (mobileMenuOpen) {
+          setMobileMenuOpen(false);
+          return;
+        }
         if (phaseRef.current === 'lobby') {
           e.preventDefault();
           handleExitLighthouse();
@@ -1516,6 +1521,7 @@ export function LighthouseMysteryGame({
     handleClimbStairs,
     handleExitLighthouse,
     handleMinigameClose,
+    mobileMenuOpen,
     showNotebook,
     startClueCutscene,
     startPrismInteraction,
@@ -2663,15 +2669,15 @@ export function LighthouseMysteryGame({
     ? Math.max(24, Math.min(76, (bubbleAnchor.x / LIGHTHOUSE_W) * 100))
     : 50;
   const bubbleBottomPct = bubbleAnchor
-    ? Math.max(36, Math.min(58, ((LIGHTHOUSE_H - bubbleAnchor.y) / LIGHTHOUSE_H) * 100 + 8))
-    : 56;
+    ? Math.min(48, Math.max(18, ((LIGHTHOUSE_H - bubbleAnchor.y) / LIGHTHOUSE_H) * 100 + 2))
+    : 42;
 
   return (
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050c18] text-slate-100">
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP HUD — Prominent Top-Left 返回灯塔大厅 + 4-Floor Switcher + Case Dossier */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
+      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
@@ -2835,7 +2841,7 @@ export function LighthouseMysteryGame({
       </header>
 
       {/* 📖 5-ACT CHAPTER PROGRESS BAR + GOLDEN NARRATIVE OBJECTIVE BANNER */}
-      <div className="z-10 shrink-0 border-b border-amber-500/30 bg-gradient-to-r from-[#130e08] via-[#1b150c] to-[#0b1626] px-2.5 py-1 [@media(max-height:460px)]:py-0.5">
+      <div className="z-10 shrink-0 border-b border-amber-500/30 bg-gradient-to-r from-[#130e08] via-[#1b150c] to-[#0b1626] px-2.5 py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Compact 5-Act Chapter Progress Strip (100% fits inside 1280×800 with zero right-edge clipping) */}
         <div className="no-scrollbar flex min-w-0 w-full items-center justify-start gap-1 overflow-x-auto pb-1 md:justify-center [@media(max-height:460px)]:hidden">
           <span className="shrink-0 text-[10px] font-black text-amber-300/90 whitespace-nowrap">
@@ -2900,9 +2906,12 @@ export function LighthouseMysteryGame({
       </div>
 
       {/* MAIN 16:9 KOI-DENSITY LIGHTHOUSE STAGE */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040914] px-2 py-1">
+      <main
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040914] px-2 py-1 max-md:p-0 [@media(max-height:540px)]:p-0"
+        style={{ containerType: 'size' }}
+      >
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-164px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-sky-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)]"
+          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-164px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-sky-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
           style={{ containerType: 'inline-size' }}
         >
           <canvas
@@ -2921,7 +2930,7 @@ export function LighthouseMysteryGame({
           {/* Stage Toast Pill */}
           {toast && (
             <div
-              className={`pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-full border px-3 py-1 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+              className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[calc(100%-16px)] -translate-x-1/2 rounded-full border px-3 py-1 text-center text-[11px] font-black shadow-lg backdrop-blur-xs max-md:max-w-[60%] [@media(max-height:540px)]:max-w-[60%] ${
                 toast.tone === 'starlight'
                   ? 'border-amber-300/85 bg-amber-950/92 text-amber-100'
                   : toast.tone === 'good'
@@ -2944,24 +2953,24 @@ export function LighthouseMysteryGame({
                       left: '50%',
                       top: '6%',
                       transform: 'translateX(-50%)',
-                      width: 'min(440px, 82cqw)',
+                      width: 'min(420px, 84cqw)',
                     }
                   : {
                       left: `${bubbleLeftPct}%`,
                       bottom: `${bubbleBottomPct}%`,
                       transform: 'translateX(-50%)',
-                      maxWidth: 'min(356px, 64cqw)',
-                      minWidth: 'min(176px, 38cqw)',
+                      maxWidth: 'min(340px, 66cqw)',
+                      minWidth: 'min(164px, 38cqw)',
                     }
               }
             >
               <div
-                className={`no-scrollbar max-h-[18em] overflow-y-auto rounded-xl border-2 px-3 py-2 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
+                className={`no-scrollbar max-h-[64cqh] overflow-y-auto rounded-xl border-2 px-3 py-2 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
                   isNarratorBeat
                     ? 'border-amber-400/75 bg-[#0b182c]/95 text-amber-50'
                     : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
                 }`}
-                style={{ fontSize: 'clamp(10px, 1.55cqw, 12px)', lineHeight: 1.48 }}
+                style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
               >
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <span
@@ -3005,8 +3014,8 @@ export function LighthouseMysteryGame({
         </div>
       </main>
 
-      {/* SLIM BOTTOM ACTION & MOBILE D-PAD BAR */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1">
+      {/* SLIM BOTTOM ACTION & MOBILE D-PAD BAR (Desktop only; mobile uses fullscreen floating controls) */}
+      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
             <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-amber-200/90">
@@ -3233,6 +3242,359 @@ export function LighthouseMysteryGame({
           </>
         )}
       </footer>
+
+      {/* MOBILE / LANDSCAPE COMPACT FULLSCREEN FLOATING CONTROLS + TOP-RIGHT ≡ 更多 MENU */}
+      <div className="hidden max-md:block [@media(max-height:540px)]:block">
+        {/* Top-Left Minimal Floating Pill: Compact ← 离开 + Chapter/Floor Badge */}
+        <div className="fixed top-1.5 left-1.5 z-30 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={handleExitLighthouse}
+            className="inline-flex items-center gap-1 rounded-full border border-amber-400/75 bg-slate-950/85 px-2 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-sm active:bg-amber-900/90"
+          >
+            <span>← 离开</span>
+          </button>
+          <span className="max-w-[44vw] truncate rounded-full border border-sky-400/50 bg-slate-950/80 px-2 py-1 text-[10px] font-black text-sky-100 shadow-lg backdrop-blur-sm">
+            🗼 {currentFloor.floorNumber}F·{currentFloor.name} · {chapterProgress.currentAct}/5幕
+          </span>
+        </div>
+
+        {/* Top-Right Single ≡ 更多 Button */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          aria-expanded={mobileMenuOpen}
+          className={`fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black shadow-lg backdrop-blur-sm transition ${
+            mobileMenuOpen
+              ? 'border-amber-300 bg-amber-400 text-slate-950'
+              : 'border-sky-400/65 bg-slate-950/85 text-sky-100 active:bg-slate-800'
+          }`}
+        >
+          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+        </button>
+
+        {/* Expandable Mobile Menu Backdrop + Scrollable Dropdown */}
+        {mobileMenuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto rounded-xl border border-sky-400/50 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl backdrop-blur-md">
+              {/* Group 1: Narrative Cue & Death Count */}
+              <div className="space-y-1.5 rounded-lg border border-amber-500/30 bg-slate-900/85 p-2">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="rounded border border-amber-400/55 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                    {chapterProgress.currentChapter.fullLabel}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-black ${
+                      lighthouseDeathCount > 0
+                        ? 'border-rose-500/65 bg-rose-950/80 text-rose-200'
+                        : 'border-slate-700 bg-slate-950/80 text-slate-300'
+                    }`}
+                  >
+                    💀 死局 {lighthouseDeathCount}/2
+                  </span>
+                </div>
+                <p className="text-[11px] leading-snug font-bold text-amber-100/95">
+                  {stageMode === 'cutscene'
+                    ? '🎬 剧场演出中 · 点击画面或右下角继续剧情'
+                    : `✦ ${chapterProgress.objectiveText}`}
+                </p>
+              </div>
+
+              {/* Group 2: All 4 Lighthouse Floors Fast-Travel */}
+              <div>
+                <div className="mb-1 text-[10px] font-black text-slate-400">🗼 楼层快速切换</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {LIGHTHOUSE_FLOORS.map((fl) => {
+                    const active = fl.id === floorId;
+                    const flClues = getLighthouseFloorClues(fl.id);
+                    const hasUnfound = flClues.some((c) => !foundClues.includes(c.id));
+                    const isFinaleReadyFloor =
+                      fl.id === 'lantern_deck' && allCluesCollected;
+                    const isTargetFloor = nextObjective?.floorId === fl.id;
+                    return (
+                      <button
+                        key={fl.id}
+                        type="button"
+                        disabled={
+                          stageMode !== 'explore' ||
+                          activeMinigame !== null ||
+                          liveRef.current.symphonyAnimating
+                        }
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          if (fl.id === floorId) return;
+                          if (!muted) horrorAudio.playMetalClank();
+                          enterFloor(
+                            fl.id,
+                            fl.floorNumber > currentFloor.floorNumber ? 'left' : 'right'
+                          );
+                        }}
+                        className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-black transition ${
+                          active
+                            ? 'border-sky-300 bg-sky-400 text-slate-950'
+                            : isTargetFloor || isFinaleReadyFloor
+                              ? 'border-amber-300/80 bg-amber-950/65 text-amber-100'
+                              : 'border-slate-700/80 bg-slate-900/90 text-slate-200'
+                        } disabled:opacity-50`}
+                      >
+                        <span className="truncate">
+                          {fl.floorNumber}F · {fl.name}
+                        </span>
+                        {(hasUnfound || isFinaleReadyFloor) && !active && (
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              isFinaleReadyFloor ? 'bg-cyan-300' : 'bg-amber-400'
+                            }`}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Group 3: Secondary Controls */}
+              <div>
+                <div className="mb-1 text-[10px] font-black text-slate-400">🧰 探索辅助与设置</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowWayfinder((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showWayfinder
+                        ? 'border-amber-300/80 bg-amber-950/80 text-amber-100'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🧭 寻路指引：{showWayfinder ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleRequestPuzzleHint();
+                    }}
+                    className="rounded-lg border border-yellow-400/65 bg-yellow-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-yellow-100"
+                  >
+                    💡 获取提示
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHints((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showHints
+                        ? 'border-cyan-300/80 bg-cyan-950/80 text-cyan-100'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🔍 线索提示框：{showHints ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowNotebook(true);
+                    }}
+                    className="rounded-lg border border-amber-400/60 bg-amber-950/65 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    📓 案卷手账 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBubbleMode((v) => !v)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-sky-100"
+                  >
+                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    {muted ? '🔇 声音：关' : '🔊 声音：开'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      clearTimers();
+                      cancelCinematicShot(liveRef.current.cinematicCam);
+                      setActiveMinigame(null);
+                      setPhase('lobby');
+                    }}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    📖 副本简介
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleExitLighthouse();
+                    }}
+                    className="rounded-lg border border-rose-500/60 bg-rose-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                  >
+                    🚪 离开副本
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Bottom Floating Minimal Controls (Overlaying bottom edge without taking vertical space) */}
+        {!activeMinigame && !showNotebook && !activeDeathId && (
+          stageMode === 'cutscene' ? (
+            <button
+              type="button"
+              onClick={advanceBeat}
+              className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/90 bg-amber-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg active:brightness-95"
+            >
+              <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+              <span className="text-[10px] opacity-75">
+                {beatIndex + 1}/{Math.max(1, activeBeats.length)}
+              </span>
+            </button>
+          ) : (
+            <>
+              {/* Bottom-Left: Walk Arrows + Stair Exits */}
+              <div className="fixed bottom-2 left-2 z-30 flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="向左走"
+                  onPointerDown={() => {
+                    liveRef.current.keyLeft = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-500/70 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-sm active:bg-sky-400 active:text-slate-950"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="向右走"
+                  onPointerDown={() => {
+                    liveRef.current.keyRight = true;
+                    liveRef.current.walkTargetX = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-500/70 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-sm active:bg-sky-400 active:text-slate-950"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                {downFloorDef && (
+                  <button
+                    type="button"
+                    onClick={() => handleClimbStairs('down')}
+                    className={`inline-flex h-8 items-center rounded-full border px-2 text-[10px] font-black shadow-lg backdrop-blur-sm ${
+                      showWayfinder && recommendedStairDir === 'down'
+                        ? 'animate-pulse border-amber-300 bg-amber-950/90 text-amber-100'
+                        : 'border-amber-500/55 bg-slate-950/80 text-amber-200'
+                    }`}
+                  >
+                    ↓{downFloorDef.floorNumber}F
+                  </button>
+                )}
+                {upFloorDef && (
+                  <button
+                    type="button"
+                    onClick={() => handleClimbStairs('up')}
+                    className={`inline-flex h-8 items-center rounded-full border px-2 text-[10px] font-black shadow-lg backdrop-blur-sm ${
+                      showWayfinder && recommendedStairDir === 'up'
+                        ? 'animate-pulse border-amber-300 bg-amber-950/90 text-amber-100'
+                        : 'border-sky-400/55 bg-slate-950/80 text-sky-200'
+                    }`}
+                  >
+                    ↑{upFloorDef.floorNumber}F
+                  </button>
+                )}
+              </div>
+
+              {/* Bottom-Right: Contextual Inspect / Mechanism / Objective Jump */}
+              <div className="fixed right-2 bottom-2 z-30 flex max-w-[54vw] flex-wrap items-center justify-end gap-1">
+                {nearbyHotspotId === PRISM_LENS_HOTSPOT.id ? (
+                  <button
+                    type="button"
+                    onClick={startPrismInteraction}
+                    className={`inline-flex items-center gap-1 rounded-full border-2 px-3 py-1.5 text-[11px] font-black shadow-lg ${
+                      allCluesCollected
+                        ? 'border-cyan-200 bg-gradient-to-r from-amber-300 to-cyan-300 text-slate-950'
+                        : 'border-sky-400/80 bg-sky-950/90 text-sky-100'
+                    }`}
+                  >
+                    <span>🌟 {allCluesCollected ? '启动三棱镜' : '查看主棱镜'}</span>
+                  </button>
+                ) : nearbyClue ? (
+                  <button
+                    type="button"
+                    onClick={() => startClueCutscene(nearbyClue)}
+                    className="inline-flex max-w-full items-center gap-1 truncate rounded-full border-2 border-amber-300 bg-amber-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                  >
+                    <span>{nearbyClue.emoji}</span>
+                    <span className="truncate">{nearbyClue.label}</span>
+                  </button>
+                ) : showHints && floorId === 'clockwork' && !gearClutchEngaged ? (
+                  <button
+                    type="button"
+                    onClick={handlePullGearClutchLever}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 bg-amber-950/90 px-2.5 py-1.5 text-[11px] font-black text-amber-100 shadow-lg"
+                  >
+                    <span>⚙️ 扳下离合闸杆</span>
+                  </button>
+                ) : showHints &&
+                  floorId === 'lantern_deck' &&
+                  !beaconShutterOpen &&
+                  !fresnelCompleted ? (
+                  <button
+                    type="button"
+                    onClick={handlePullFresnelShutterLever}
+                    className="inline-flex items-center gap-1 rounded-full border border-sky-300/90 bg-sky-950/90 px-2.5 py-1.5 text-[11px] font-black text-cyan-100 shadow-lg"
+                  >
+                    <span>🔦 拉起光闸</span>
+                  </button>
+                ) : nextObjective && nextObjective.floorId !== floorId && targetFloorDef ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!muted) horrorAudio.playMetalClank();
+                      enterFloor(
+                        nextObjective.floorId,
+                        targetFloorDef.floorNumber > currentFloor.floorNumber
+                          ? 'left'
+                          : 'right'
+                      );
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                  >
+                    <span>🧭 去{targetFloorDef.floorNumber}F →</span>
+                  </button>
+                ) : null}
+              </div>
+            </>
+          )
+        )}
+      </div>
 
       {renderNotebookModal()}
 

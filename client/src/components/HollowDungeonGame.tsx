@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
   Swords,
+  Trophy,
   Undo2,
   Volume2,
   VolumeX,
@@ -56,6 +57,12 @@ import {
 } from './InstructorUpgradeModal';
 import { AdminDebugModal } from './AdminDebugModal';
 import { DungeonCodexModal } from './DungeonCodexModal';
+import { DungeonVictoryCertificateModal } from './DungeonVictoryCertificateModal';
+import {
+  appendDungeonClearRecord,
+  loadDungeonClearRecords,
+  type DungeonClearRecord,
+} from '../lib/dungeonClearRecords';
 import {
   RELIC_RARITY_META,
   computeRelicBonuses,
@@ -150,11 +157,14 @@ import {
 import {
   drawEventShrine,
   drawFloorPortal,
+  drawHeldVictoryTrophy,
   drawParkourCheckpoint,
   drawTreasureChest,
+  drawVictoryTrophyPedestal,
   drawWeaponPedestal,
   generateFloorMap,
   generateParkourDungeon,
+  generateVictoryHallFloor,
   getSafeRoomTeleportSpawn,
   getSawbladePosition,
   type DungeonChest,
@@ -1329,6 +1339,11 @@ function createInitialSim() {
     comboCount: 0,
     comboTimerMs: 0,
     comboRankPopSeq: 0,
+    runElapsedMs: 0,
+    enemiesDefeated: 0,
+    maxCombo: 0,
+    trophyLifted: false,
+    trophyCelebrateMs: 0,
     cam,
     camRenderX: 0,
     camRenderY: 0,
@@ -1453,6 +1468,15 @@ export function HollowDungeonGame({
   const [keybinds, setKeybinds] = useState<KeybindMap>(() => loadKeybinds());
   const [showKeybinds, setShowKeybinds] = useState(false);
   const [editingTouchLayout, setEditingTouchLayout] = useState(false);
+  const [inspectedWeaponIdx, setInspectedWeaponIdx] = useState<number | null>(null);
+  const [clearRecords, setClearRecords] = useState<DungeonClearRecord[]>(() =>
+    loadDungeonClearRecords()
+  );
+  const [victoryCertificate, setVictoryCertificate] = useState<{
+    current: DungeonClearRecord;
+    isFresh: boolean;
+  } | null>(null);
+  const victoryCertTimerRef = useRef<number | null>(null);
   const [showInstructor, setShowInstructor] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
@@ -1469,7 +1493,7 @@ export function HollowDungeonGame({
   const isExitingRef = useRef(false);
   const rafIdRef = useRef(0);
 
-  const handleExitToCabin = (playDoorSfx = false) => {
+  const handleExitToCabin = (playDoorSfx = false, overrideZone?: WorldZone) => {
     if (isExitingRef.current) return;
     persistRunFnRef.current(false);
     isExitingRef.current = true;
@@ -1485,9 +1509,13 @@ export function HollowDungeonGame({
       window.clearTimeout(lootTimerRef.current);
       lootTimerRef.current = null;
     }
+    if (victoryCertTimerRef.current !== null) {
+      window.clearTimeout(victoryCertTimerRef.current);
+      victoryCertTimerRef.current = null;
+    }
     dungeonBgmEngine.stop(0.18);
     if (playDoorSfx) soundEngine.playDoorOpen();
-    onExitToWorld(returnZone);
+    onExitToWorld(overrideZone ?? returnZone);
   };
 
   // Dynamic 24-Biome × 5-Mood BGM Resolver & Lifecycle Manager
@@ -1635,6 +1663,8 @@ export function HollowDungeonGame({
   showKeybindsRef.current = showKeybinds;
   const editingTouchLayoutRef = useRef(editingTouchLayout);
   editingTouchLayoutRef.current = editingTouchLayout;
+  const victoryCertRef = useRef(victoryCertificate);
+  victoryCertRef.current = victoryCertificate;
   const showInstructorRef = useRef(showInstructor);
   showInstructorRef.current = showInstructor;
   const showAdminRef = useRef(showAdminModal);
@@ -1842,6 +1872,7 @@ export function HollowDungeonGame({
     showInstructor ||
     showAdminModal ||
     showCodex ||
+    victoryCertificate !== null ||
     mapExpanded ||
     trainingPickerOpen ||
     (relicDraftChoices !== null && relicDraftChoices.length > 0) ||
@@ -3408,6 +3439,13 @@ export function HollowDungeonGame({
     sim.hp = startMaxHp;
     sim.soul = 60;
     sim.gold = 0;
+    sim.runElapsedMs = 0;
+    sim.enemiesDefeated = 0;
+    sim.maxCombo = 0;
+    sim.trophyLifted = false;
+    sim.trophyCelebrateMs = 0;
+    setInspectedWeaponIdx(null);
+    setVictoryCertificate(null);
     sim.maxSummonSlots = 2;
     sim.minionTrackRange = 210;
     sim.whipSpeedBuffMs = 0;
@@ -5289,6 +5327,7 @@ export function HollowDungeonGame({
           }
         }
         sim.killedEnemyIds.add(en.id);
+        sim.enemiesDefeated += 1;
         delete sim.enemyRemainingHp[en.id];
         const map = floorMapRef.current;
         const depthBonus = Math.floor(map.floorDepth * 0.6);
@@ -5993,6 +6032,7 @@ export function HollowDungeonGame({
         showClassSelectRef.current ||
         showKeybindsRef.current ||
         editingTouchLayoutRef.current ||
+        victoryCertRef.current !== null ||
         mapExpandedRef.current ||
         showInstructorRef.current ||
         showAdminRef.current ||
@@ -6011,6 +6051,25 @@ export function HollowDungeonGame({
       if (trainingModeRef.current) {
         sim.soul = 100;
         sim.hp = sim.maxHp;
+      }
+
+      // Accumulate exact active play duration & max combo for 3-6 Victory Hall Certificate
+      if (!sim.trophyLifted && !trainingModeRef.current && !isParkourModeRef.current) {
+        sim.runElapsedMs += dt;
+      }
+      if (sim.comboCount > sim.maxCombo) {
+        sim.maxCombo = sim.comboCount;
+      }
+      if (sim.trophyCelebrateMs > 0) {
+        sim.trophyCelebrateMs = Math.max(0, sim.trophyCelebrateMs - dt);
+        if (Math.random() < 0.35) {
+          spawnRainbowConfetti(
+            sim.px + (Math.random() - 0.5) * 140,
+            sim.py - 55 - Math.random() * 55,
+            5,
+            3.2
+          );
+        }
       }
 
       if (sim.hitstopMs > 0) {
@@ -8722,15 +8781,40 @@ export function HollowDungeonGame({
                 });
               }
             } else if (room.portal.isFinalVictory) {
-              runVictoryClearedRef.current = true;
-              clearPersistedRoguelikeRun();
-              setSavedRunSummary(null);
-              soundEngine.playSecretUnlock();
-              onBossDefeated();
-              setPopup({
-                emoji: '🏆',
-                title: '全三阶段通关！《福瑞的地牢冒险》大胜利！',
-                desc: `你从 1-1 一路杀穿至 3-5，共开启 ${sim.totalChestsOpened} 个宝箱，用本职业福瑞神器征服了整座随机深渊！点击下方按钮继续游览或换个新职业再开一局吧！`,
+              // Step through 3-5 Boss Portal -> Enter bespoke 3-6 Victory Hall ("星穹荣耀殿堂")!
+              const nextHall = generateVictoryHallFloor(getBiomeById('star_sanctum'));
+              triggerFloorTransition({
+                headline: '🏆 荣耀降临 · 步入星穹殿堂 🏆',
+                fromCode: map.floorCode,
+                toCode: '3-6',
+                toTitle: '🏆 星穹荣耀殿堂',
+                toSubtitle: 'HALL OF CHAMPIONS',
+                accentHex: '#facc15',
+                originScreenX: Math.max(40, Math.min(VIEW_W - 40, room.portal.x - sim.camRenderX)),
+                originScreenY: Math.max(40, Math.min(VIEW_H - 40, room.portal.y - 30 - sim.camRenderY)),
+                onSwap: () => {
+                  const hallRoom = nextHall.rooms[nextHall.startRoomId];
+                  const freshProg: FloorProgress = {
+                    visited: [hallRoom.id],
+                    openedChests: [],
+                    usedEvents: [],
+                    cutscenesSeen: [],
+                    clearedBossRooms: [],
+                  };
+                  setFloorMap(nextHall);
+                  floorMapRef.current = nextHall;
+                  setFloorProgress(freshProg);
+                  floorProgressRef.current = freshProg;
+                  sim.trophyLifted = false;
+                  sim.trophyCelebrateMs = 0;
+                  sim.hp = sim.maxHp;
+                  sim.soul = 100;
+                  enterRoom(hallRoom.id, 138, 356);
+                  showLootBanner(
+                    '🏆 欢迎来到 3-6 · 星穹荣耀殿堂！',
+                    '走向殿堂正中央的黄金冠军奖杯，按互动键举起奖杯完成通关仪式！'
+                  );
+                },
               });
             } else {
               const nextSub = map.subFloor < 5 ? ((map.subFloor + 1) as DungeonSubFloor) : 1;
@@ -8760,6 +8844,69 @@ export function HollowDungeonGame({
             spawnText(room.portal.x, room.portal.y - 68, '🔒 请先击败本层首领!', '#f87171');
             didInteract = true;
           }
+        }
+
+        // 1B) 3-6 Victory Hall Central Champion Trophy Ceremony!
+        if (
+          !didInteract &&
+          room.victoryTrophy &&
+          !sim.trophyLifted &&
+          Math.hypot(sim.px - room.victoryTrophy.x, sim.py - room.victoryTrophy.y) < 68
+        ) {
+          didInteract = true;
+          sim.trophyLifted = true;
+          sim.trophyCelebrateMs = 1700;
+          sim.px = room.victoryTrophy.x;
+          sim.vx = 0;
+          sim.vy = 0;
+          runVictoryClearedRef.current = true;
+          clearPersistedRoguelikeRun();
+          setSavedRunSummary(null);
+          soundEngine.playSecretUnlock();
+          onBossDefeated();
+          addShake(sim.cam, 4.5, 180, 0, -1);
+          spawnRing(sim.px, sim.py - 32, 95, '#facc15', 520);
+          spawnRing(sim.px, sim.py - 32, 58, '#fef08a', 380);
+          spawnRainbowConfetti(sim.px, sim.py - 40, 48, 4.6);
+          spawnText(sim.px, sim.py - 72, '🏆 荣耀登顶 · 全三阶段通关！', '#fef08a', true);
+
+          const clsDef = getFurryClassDef(classRef.current);
+          const weaponSnapshots = inventoryRef.current.map((wid) => {
+            const w = getFurryWeaponDef(wid);
+            return {
+              id: w.id,
+              name: w.name,
+              emoji: w.emoji,
+              rarity: w.rarity,
+              upgradeLv: upgradesRef.current[wid] ?? 0,
+            };
+          });
+          const biomeNames = ([1, 2, 3] as const)
+            .map((st) => runBiomesRef.current[st]?.name)
+            .filter((n): n is string => Boolean(n));
+          const savedRecord = appendDungeonClearRecord({
+            classId: classRef.current,
+            className: clsDef.name,
+            classEmoji: clsDef.emoji,
+            elapsedMs: Math.max(1000, sim.runElapsedMs),
+            weapons: weaponSnapshots,
+            talents: { ...talentsRef.current },
+            relicIds: [...ownedRelicsRef.current],
+            roomsCleared: Math.max(15, floorProgressRef.current.visited.length),
+            enemiesDefeated: sim.enemiesDefeated,
+            chestsOpened: sim.totalChestsOpened,
+            goldCollected: sim.gold,
+            maxCombo: Math.max(sim.maxCombo, sim.comboCount),
+            biomes: biomeNames,
+          });
+          setClearRecords(loadDungeonClearRecords());
+          if (victoryCertTimerRef.current !== null) {
+            window.clearTimeout(victoryCertTimerRef.current);
+          }
+          victoryCertTimerRef.current = window.setTimeout(() => {
+            victoryCertTimerRef.current = null;
+            setVictoryCertificate({ current: savedRecord, isFresh: true });
+          }, 1450);
         }
 
         // 2) Dropped Weapons on the Ground (Pick up or Swap with currently held weapon!)
@@ -11336,6 +11483,20 @@ export function HollowDungeonGame({
         );
       }
 
+      // 3-6 Victory Hall Ceremonial Carpet & Central Champion Trophy Pedestal
+      if (room.victoryTrophy) {
+        const nearTrophy =
+          Math.hypot(sim.px - room.victoryTrophy.x, sim.py - room.victoryTrophy.y) < 68;
+        drawVictoryTrophyPedestal(
+          ctx,
+          room.victoryTrophy,
+          sim.trophyLifted,
+          nearTrophy,
+          `[${interactKey}] ${room.victoryTrophy.label}`,
+          now
+        );
+      }
+
       // Soul Knight Pick-1-of-2 Weapon Pedestals
       if (room.weaponPedestals && room.weaponPedestals.length > 0) {
         const pedState = sim.pedestalOffersByRoom[room.id];
@@ -11773,6 +11934,12 @@ export function HollowDungeonGame({
 
         if (isPhasing) {
           ctx.restore();
+        }
+
+        // When celebrating in 3-6 Victory Hall, draw the radiant golden Champion Trophy held high overhead!
+        if (sim.trophyLifted) {
+          const liftBob = Math.sin(now * 0.008) * 2.5;
+          drawHeldVictoryTrophy(ctx, sim.px, sim.py - 46 + liftBob, now, 1.18);
         }
       }
 
@@ -12634,7 +12801,12 @@ export function HollowDungeonGame({
                   title={`[${rMeta.label}] ${w.name}${lv > 0 ? ` +${lv}` : ''}${wRangeMult > 1 ? ` · 攻击范围 ×${wRangeMult}` : ''}${wQuirk.kind !== 'none' ? ` · ${wQuirk.emoji}${wQuirk.label}：${wQuirk.desc}` : ''}${isChainChannel ? ' · ⚡长按持续自动锁敌连锁放电（0.2秒高频判定）' : isChargeable ? ' · ⚡支持长按蓄力（连点普通攻击，长按松开威力/体型/射程大幅提升）' : ''}${isTrialRelic ? ' · ⏳绒锋试炼临时神器（仅本层有效，进入下一层后消散）' : ''}：${w.desc}`}
                   onClick={() => {
                     soundEngine.playClick();
-                    setActiveSlot(idx);
+                    if (idx === activeSlot && inspectedWeaponIdx === idx) {
+                      setInspectedWeaponIdx(null);
+                    } else {
+                      setActiveSlot(idx);
+                      setInspectedWeaponIdx(idx);
+                    }
                   }}
                   style={
                     active
@@ -12674,6 +12846,131 @@ export function HollowDungeonGame({
               );
             })}
           </div>
+
+          {/* Compact Tap-to-Inspect Weapon Stats, Quirk & Lore Card (Touch + Desktop friendly!) */}
+          {inspectedWeaponIdx !== null && inventory[inspectedWeaponIdx] && (() => {
+            const wid = inventory[inspectedWeaponIdx];
+            const w = getFurryWeaponDef(wid);
+            const rMeta = RARITY_META[w.rarity];
+            const lv = weaponUpgrades[wid] ?? 0;
+            const wRangeMult = w.classId === 'warrior' ? getWarriorRarityRangeMult(w.rarity) : 1;
+            const wQuirk = getWeaponQuirk(w);
+            const isChainChannel = w.behavior === 'mageChain';
+            const isChargeable = w.weaponShape === 'bow' || (w.classId === 'mage' && !isChainChannel);
+            const talentMult = 1 + (talents.weaponPower ?? 0) * 0.15;
+            const effDmgVal = Math.round(w.damage * (1 + lv * 0.22) * talentMult * 10) / 10;
+            const aps = (1000 / Math.max(80, w.cooldown)).toFixed(1);
+            const effRange = Math.round(w.range * wRangeMult);
+            return (
+              <div
+                data-weapon-inspector="true"
+                style={{ borderColor: `${rMeta.hex}aa` }}
+                className="w-[min(276px,calc(100vw-20px))] rounded-xl border bg-slate-950/94 px-2.5 py-2 text-left text-slate-100 shadow-[0_8px_28px_rgba(0,0,0,0.75)] backdrop-blur-md"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="text-sm leading-none">{w.emoji}</span>
+                      <span className="text-xs font-black text-white">{w.name}</span>
+                      <span
+                        style={{ color: rMeta.hex }}
+                        className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-black"
+                      >
+                        {rMeta.label}
+                      </span>
+                      {lv > 0 && (
+                        <span className="rounded bg-amber-500/25 px-1 py-0.5 font-mono text-[9px] font-black text-amber-200">
+                          +{lv}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="关闭武器详情"
+                    onClick={() => setInspectedWeaponIdx(null)}
+                    className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {/* Core Stats Chips */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[9.5px] font-black">
+                  <span className="rounded border border-rose-400/40 bg-rose-950/60 px-1.5 py-0.5 text-rose-200">
+                    ⚔️ 伤害 {effDmgVal}
+                  </span>
+                  <span className="rounded border border-sky-400/40 bg-sky-950/60 px-1.5 py-0.5 text-sky-200">
+                    ⚡ 攻速 {aps}/s
+                  </span>
+                  <span className="rounded border border-amber-400/40 bg-amber-950/60 px-1.5 py-0.5 text-amber-200">
+                    📏 射程 {effRange}
+                    {wRangeMult > 1 ? ` (×${wRangeMult})` : ''}
+                  </span>
+                  {w.burn && (
+                    <span className="rounded border border-orange-400/40 bg-orange-950/60 px-1.5 py-0.5 text-orange-200">
+                      🔥 灼烧
+                    </span>
+                  )}
+                  {w.lifestealChance && (
+                    <span className="rounded border border-emerald-400/40 bg-emerald-950/60 px-1.5 py-0.5 text-emerald-200">
+                      🩸 吸血
+                    </span>
+                  )}
+                  {(w.pierce ?? 0) > 0 && (
+                    <span className="rounded border border-cyan-400/40 bg-cyan-950/60 px-1.5 py-0.5 text-cyan-200">
+                      ↗ 穿透 {w.pierce}
+                    </span>
+                  )}
+                  {isChainChannel && (
+                    <span className="rounded border border-violet-400/40 bg-violet-950/60 px-1.5 py-0.5 text-violet-200">
+                      ⚡ 长按连锁放电
+                    </span>
+                  )}
+                  {isChargeable && (
+                    <span className="rounded border border-yellow-400/40 bg-yellow-950/60 px-1.5 py-0.5 text-yellow-200">
+                      ⚡ 支持蓄力
+                    </span>
+                  )}
+                </div>
+
+                {/* Quirk Effect Description */}
+                {wQuirk.kind !== 'none' && (
+                  <div className="mt-1.5 rounded-lg border border-emerald-400/35 bg-emerald-950/45 px-2 py-1 text-[10px] leading-snug text-emerald-100">
+                    <span className="font-black text-emerald-300">
+                      {wQuirk.emoji} 特性 · {wQuirk.label}：
+                    </span>
+                    <span>{wQuirk.desc}</span>
+                  </div>
+                )}
+
+                {/* Weapon Flavor Description */}
+                <p className="mt-1.5 text-[10px] leading-snug text-slate-300">{w.desc}</p>
+              </div>
+            );
+          })()}
+
+          {/* Compact Non-Blocking Loot / Event Toast (Flows cleanly directly below status & weapon bar — mathematically zero overlap!) */}
+          {lootToast && inspectedWeaponIdx === null && (
+            <div
+              data-loot-toast="true"
+              className="pointer-events-none max-w-[min(264px,calc(100vw-20px))] sm:max-w-[304px] [@media(max-height:480px)]:max-w-[236px]"
+            >
+              <div
+                style={
+                  lootToast.weapon
+                    ? { borderColor: RARITY_META[lootToast.weapon.rarity].hex }
+                    : undefined
+                }
+                className="rounded-xl border border-amber-300/85 bg-slate-950/90 px-2.5 py-1.5 text-left shadow-[0_6px_22px_rgba(0,0,0,0.65)] backdrop-blur-xs"
+              >
+                <div className="text-[11px] leading-snug font-black text-amber-100">
+                  {lootToast.title}
+                </div>
+                <div className="mt-0.5 text-[10px] leading-snug text-slate-300">{lootToast.desc}</div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -12908,6 +13205,30 @@ export function HollowDungeonGame({
                     <span>图鉴</span>
                   </button>
 
+                  {clearRecords.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setMenuOpen(false);
+                        simRef.current.keys.clear();
+                        simRef.current.justPressed.clear();
+                        clearAllTouchInputs();
+                        setVictoryCertificate({ current: clearRecords[0], isFresh: false });
+                      }}
+                      title="查看历次 3-6 星穹荣耀通关证书与携带武器/天赋/用时记录"
+                      className="inline-flex items-center justify-between gap-1.5 rounded-lg border border-yellow-400/70 bg-yellow-950/75 px-2.5 py-1.5 text-[11px] font-black text-yellow-100 hover:border-yellow-300"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Trophy className="h-3.5 w-3.5 text-yellow-300" />
+                        通关记录
+                      </span>
+                      <span className="rounded bg-yellow-400/20 px-1 py-0.5 font-mono text-[9px] text-yellow-200">
+                        {clearRecords.length}次
+                      </span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -13125,31 +13446,16 @@ export function HollowDungeonGame({
         />
       )}
 
-      {/* Room Area Title Banner */}
+      {/* Room Area Title Banner (Slim & unobtrusive on mobile landscape) */}
       {banner && selectedClass && (
-        <div className="pointer-events-none fixed inset-x-0 top-24 z-20 flex flex-col items-center">
-          <div className="rounded-xl border border-slate-400/40 bg-slate-950/80 px-6 py-2 text-center backdrop-blur-xs">
-            <div className="text-lg font-black tracking-[0.2em] text-white">{banner.title}</div>
-            <div className="text-[10px] font-semibold tracking-[0.25em] text-sky-300/85">
+        <div className="pointer-events-none fixed inset-x-0 top-14 z-20 flex flex-col items-center sm:top-20 [@media(max-height:480px)]:top-9">
+          <div className="rounded-xl border border-slate-400/40 bg-slate-950/78 px-4 py-1 text-center backdrop-blur-xs sm:px-6 sm:py-1.5">
+            <div className="text-sm font-black tracking-[0.16em] text-white sm:text-base">
+              {banner.title}
+            </div>
+            <div className="text-[9px] font-semibold tracking-[0.2em] text-sky-300/85">
               {banner.sub}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Loot / Event Toast */}
-      {lootToast && selectedClass && (
-        <div className="pointer-events-none fixed inset-x-0 top-40 z-30 flex justify-center px-4">
-          <div
-            style={
-              lootToast.weapon
-                ? { borderColor: RARITY_META[lootToast.weapon.rarity].hex }
-                : undefined
-            }
-            className="max-w-lg rounded-2xl border-2 border-amber-300 bg-slate-950/92 px-5 py-3 text-center shadow-[0_0_28px_rgba(250,204,21,0.35)] backdrop-blur-xs"
-          >
-            <div className="text-sm font-black text-amber-100">{lootToast.title}</div>
-            <div className="mt-1 text-[11px] text-slate-300">{lootToast.desc}</div>
           </div>
         </div>
       )}
@@ -13420,6 +13726,12 @@ export function HollowDungeonGame({
             onStartBossRush={startBossRush}
             onStartTraining={startTrainingRange}
             onStartEndless={startEndlessTower}
+            clearRecordCount={clearRecords.length}
+            onOpenClearRecords={() => {
+              if (clearRecords.length > 0) {
+                setVictoryCertificate({ current: clearRecords[0], isFresh: false });
+              }
+            }}
             onExitToCabin={() => handleExitToCabin(false)}
           />
         </div>
@@ -14013,6 +14325,17 @@ export function HollowDungeonGame({
             </div>
           </div>
         </div>
+      )}
+
+      {/* 3-6 Soul Knight-Style Victory Hall Clear Certificate & Clear History Modal */}
+      {victoryCertificate && (
+        <DungeonVictoryCertificateModal
+          currentRecord={victoryCertificate.current}
+          allRecords={clearRecords}
+          isFreshVictory={victoryCertificate.isFresh}
+          onReturnToCabin={() => handleExitToCabin(true, 'living')}
+          onClose={() => setVictoryCertificate(null)}
+        />
       )}
 
       {/* 504-Weapon / 480-Enemy / 18-Relic Dungeon Encyclopedia Codex */}

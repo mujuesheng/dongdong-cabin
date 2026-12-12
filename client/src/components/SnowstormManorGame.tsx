@@ -342,8 +342,9 @@ export function SnowstormManorGame({
     () => loadSnowstormManorSave().discoveredClues.includes('clue_hollow_cask')
   );
 
-  // Case File Notebook modal, 16+ Taboo Death Traps & toasts
+  // Case File Notebook modal, Mobile Fullscreen Menu, 16+ Taboo Death Traps & toasts
   const [showNotebook, setShowNotebook] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'testimonies'>('clues');
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
@@ -403,7 +404,11 @@ export function SnowstormManorGame({
   completedMinigamesRef.current = completedMinigames;
   const modalOpenRef = useRef(false);
   modalOpenRef.current =
-    showNotebook || activeMinigame !== null || activeDeathId !== null || showWineTrapPrompt;
+    showNotebook ||
+    mobileMenuOpen ||
+    activeMinigame !== null ||
+    activeDeathId !== null ||
+    showWineTrapPrompt;
 
   // Floating speech bubble anchor
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -786,6 +791,7 @@ export function SnowstormManorGame({
       setRoomId(nextRoomId);
       setNearbyHotspotId(null);
       setActiveHotspot(null);
+      setMobileMenuOpen(false);
       setStageMode('explore');
       setActiveBeats([]);
       applyBeatChoreography(null);
@@ -861,6 +867,7 @@ export function SnowstormManorGame({
       setNearbyHotspotId(null);
       setActiveHotspot(null);
       setShowNotebook(false);
+      setMobileMenuOpen(false);
       setShowWineTrapPrompt(false);
       setActiveDeathId(null);
       setPhase('playing');
@@ -1389,6 +1396,10 @@ export function SnowstormManorGame({
           setShowWineTrapPrompt(false);
           return;
         }
+        if (mobileMenuOpen) {
+          setMobileMenuOpen(false);
+          return;
+        }
         if (showNotebook) {
           setShowNotebook(false);
           return;
@@ -1478,6 +1489,7 @@ export function SnowstormManorGame({
     activeMinigame,
     advanceBeat,
     handleExitManor,
+    mobileMenuOpen,
     muted,
     showNotebook,
     showWineTrapPrompt,
@@ -2565,12 +2577,12 @@ export function SnowstormManorGame({
   const isNarratorBeat = currentBeat?.speakerId === 'narrator';
   const typedText = fullBeatText.slice(0, typedChars);
 
-  const bubbleLeftPct = bubbleAnchor
-    ? Math.max(18, Math.min(82, (bubbleAnchor.x / MANOR_W) * 100))
-    : 50;
-  const bubbleBottomPct = bubbleAnchor
-    ? Math.max(36, Math.min(72, ((MANOR_H - bubbleAnchor.y) / MANOR_H) * 100 + 8))
-    : 64;
+  const rawBubbleLeftPct = bubbleAnchor ? (bubbleAnchor.x / MANOR_W) * 100 : 50;
+  const bubbleLeftPct = Math.max(24, Math.min(76, rawBubbleLeftPct));
+  const rawBubbleBottomPct = bubbleAnchor
+    ? ((MANOR_H - bubbleAnchor.y) / MANOR_H) * 100 + 6
+    : 36;
+  const bubbleBottomPct = Math.min(48, Math.max(18, rawBubbleBottomPct));
 
   const leftExit = currentRoom.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentRoom.exits.find((e) => e.side === 'right') ?? null;
@@ -2590,7 +2602,7 @@ export function SnowstormManorGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (Exit + Dramatic 5-Act Chapter Progress Capsule + Floor Strip) */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
+      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Left: Prominent 退出山庄 + 5-Act Chapter Progress Capsule */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
@@ -2747,7 +2759,7 @@ export function SnowstormManorGame({
       </header>
 
       {/* CRISP GOLDEN NEXT-STEP NARRATIVE CUE STRIP */}
-      <div className="shrink-0 border-b border-amber-500/25 bg-gradient-to-r from-[#111424] via-[#1c1a2e] to-[#111424] px-3 py-1 text-center text-[11px] font-bold [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
+      <div className="shrink-0 border-b border-amber-500/25 bg-gradient-to-r from-[#111424] via-[#1c1a2e] to-[#111424] px-3 py-1 text-center text-[11px] font-bold [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <span className="text-sky-200">
             🎬 {currentActMeta.badge} · 剧场演出中（点击画面或按 Space 继续）
@@ -2764,7 +2776,7 @@ export function SnowstormManorGame({
       </div>
 
       {/* MOBILE / TABLET COMPACT ROOM SWITCHER STRIP */}
-      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/60 bg-slate-950/90 px-2 py-1 xl:hidden">
+      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/60 bg-slate-950/90 px-2 py-1 xl:hidden max-md:hidden [@media(max-height:540px)]:hidden">
         {MANOR_ROOM_ORDER.map((rid) => {
           const r = MANOR_ROOMS[rid];
           const locked = Boolean(r.lockedUntilUpperClues && !cellarUnlocked);
@@ -2797,9 +2809,9 @@ export function SnowstormManorGame({
       </div>
 
       {/* MAIN 16:9 KOI-DENSITY SNOWSTORM MANOR STAGE */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0">
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-sky-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)]"
+          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-sky-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
           style={{ containerType: 'inline-size' }}
         >
           <canvas
@@ -2830,80 +2842,83 @@ export function SnowstormManorGame({
             </div>
           )}
 
-          {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (Zero Overlap!) */}
-          {stageMode === 'cutscene' && currentBeat && bubbleMode && (
-            <div
-              onClick={advanceBeat}
-              className="absolute z-20 cursor-pointer transition-all duration-150"
-              style={
-                isNarratorBeat || !bubbleAnchor
-                  ? {
-                      left: '50%',
-                      top: '8%',
-                      transform: 'translateX(-50%)',
-                      width: 'min(380px, 80cqw)',
-                    }
-                  : {
-                      left: `${bubbleLeftPct}%`,
-                      bottom: `${bubbleBottomPct}%`,
-                      transform: 'translateX(-50%)',
-                      maxWidth: 'min(278px, 48cqw)',
-                      minWidth: 'min(150px, 34cqw)',
-                    }
-              }
-            >
+          {/* SPEECH BUBBLE & SUBTITLE OVERLAY (containerType: size enables exact cqw + cqh sizing!) */}
+          <div className="pointer-events-none absolute inset-0 z-20" style={{ containerType: 'size' }}>
+            {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (100% full text visible, never clipped!) */}
+            {stageMode === 'cutscene' && currentBeat && bubbleMode && (
               <div
-                className={`no-scrollbar max-h-[8.5em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
-                  isNarratorBeat
-                    ? 'border-sky-400/70 bg-[#10182d]/95 text-sky-100'
-                    : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
-                }`}
-                style={{ fontSize: 'clamp(9px, 1.55cqw, 11.5px)', lineHeight: 1.45 }}
+                onClick={advanceBeat}
+                className="pointer-events-auto absolute z-20 cursor-pointer transition-all duration-150"
+                style={
+                  isNarratorBeat || !bubbleAnchor
+                    ? {
+                        left: '50%',
+                        top: '8%',
+                        transform: 'translateX(-50%)',
+                        width: 'min(420px, 84cqw)',
+                      }
+                    : {
+                        left: `${bubbleLeftPct}%`,
+                        bottom: `${bubbleBottomPct}%`,
+                        transform: 'translateX(-50%)',
+                        maxWidth: 'min(340px, 66cqw)',
+                        minWidth: 'min(164px, 38cqw)',
+                      }
+                }
               >
-                <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
-                      isNarratorBeat
-                        ? 'bg-sky-500/20 text-sky-200'
-                        : 'bg-[#3d2210] text-[#fef08a]'
-                    }`}
-                  >
-                    {resolvedSpeakerName}
-                  </span>
-                  <span className="text-[0.8em] opacity-65">
-                    {isTypewriterDone ? '▼' : '…'}
+                <div
+                  className={`no-scrollbar max-h-[64cqh] overflow-y-auto rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
+                    isNarratorBeat
+                      ? 'border-sky-400/70 bg-[#10182d]/95 text-sky-100'
+                      : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
+                  }`}
+                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                >
+                  <div className="mb-0.5 flex items-center justify-between gap-2">
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                        isNarratorBeat
+                          ? 'bg-sky-500/20 text-sky-200'
+                          : 'bg-[#3d2210] text-[#fef08a]'
+                      }`}
+                    >
+                      {resolvedSpeakerName}
+                    </span>
+                    <span className="text-[0.8em] opacity-65">
+                      {isTypewriterDone ? '▼' : '…'}
+                    </span>
+                  </div>
+                  <p className="font-bold break-words">{typedText}</p>
+                </div>
+                {!isNarratorBeat && bubbleAnchor && (
+                  <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
+                )}
+              </div>
+            )}
+
+            {/* OPTIONAL CLASSIC SUBTITLE MODE */}
+            {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
+              <div
+                onClick={advanceBeat}
+                className="pointer-events-auto no-scrollbar absolute right-3 bottom-2.5 left-3 z-20 max-h-[54cqh] cursor-pointer overflow-y-auto rounded-xl border-2 border-amber-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
+              >
+                <div className="flex items-center justify-between text-xs font-black text-amber-300">
+                  <span>{resolvedSpeakerName}</span>
+                  <span className="text-[10px] text-slate-400">
+                    {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
                   </span>
                 </div>
-                <p className="font-bold break-words">{typedText}</p>
+                <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
+                  {typedText}
+                </p>
               </div>
-              {!isNarratorBeat && bubbleAnchor && (
-                <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
-              )}
-            </div>
-          )}
-
-          {/* OPTIONAL CLASSIC SUBTITLE MODE */}
-          {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
-            <div
-              onClick={advanceBeat}
-              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer rounded-xl border-2 border-amber-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
-            >
-              <div className="flex items-center justify-between text-xs font-black text-amber-300">
-                <span>{resolvedSpeakerName}</span>
-                <span className="text-[10px] text-slate-400">
-                  {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
-                {typedText}
-              </p>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </main>
 
       {/* SLIM BOTTOM ACTION BAR (Mobile D-Pad + Door Buttons + Contextual Inspect / Act Jump) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1">
+      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
             <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-amber-200/90">
@@ -3102,6 +3117,370 @@ export function SnowstormManorGame({
           </>
         )}
       </footer>
+
+      {/* MOBILE / COMPACT LANDSCAPE FULLSCREEN FLOATING HUD + ≡ 更多 DROPDOWN MENU */}
+      <div className="hidden max-md:block [@media(max-height:540px)]:block">
+        {/* Top-Left minimal floating pill: ← 离开 + current act/room badge */}
+        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100vw-88px)] items-center gap-1">
+          <button
+            type="button"
+            onClick={handleExitManor}
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-400/75 bg-slate-950/85 px-2 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:bg-amber-900"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            <span>离开</span>
+          </button>
+          <div className="truncate rounded-full border border-amber-400/55 bg-slate-950/85 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs">
+            {currentActMeta.badge.replace(/^📖\s*/, '')} · {currentRoom.name}
+          </div>
+        </div>
+
+        {/* Top-Right single ≡ 更多 button */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          aria-expanded={mobileMenuOpen}
+          className="fixed top-1.5 right-1.5 z-[35] inline-flex items-center gap-1 rounded-full border border-amber-400/70 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:bg-amber-900"
+        >
+          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+        </button>
+
+        {/* Expandable Top-Right Secondary Controls & Room Fast-Travel Menu */}
+        {mobileMenuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto rounded-xl border border-amber-400/55 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl">
+              {/* Narrative Cue + Death Count Badge */}
+              <div className="rounded-lg border border-amber-500/35 bg-slate-900/90 p-2">
+                <div className="text-[11px] leading-snug font-bold text-amber-200">
+                  {stageMode === 'cutscene'
+                    ? `🎬 ${currentActMeta.badge} · 剧场演出中（点击画面继续）`
+                    : caskOpened
+                      ? '🌅 1896 橡木桶暗室已开！点击右下角开启「终局反杀揭秘」'
+                      : `✦ 下一步线索：${currentActMeta.cue}`}
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/75 px-2 py-0.5 text-[10px] font-black text-rose-200">
+                    💀 死局 {manorDeathCount}/{MANOR_DEATH_IDS.length}
+                  </span>
+                </div>
+              </div>
+
+              {/* 6-Room Fast-Travel Grid */}
+              <div>
+                <div className="mb-1 text-[10px] font-bold text-slate-400">
+                  🗺️ 古堡房间快速传送
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  {MANOR_ROOM_ORDER.map((rid) => {
+                    const r = MANOR_ROOMS[rid];
+                    const locked = Boolean(r.lockedUntilUpperClues && !cellarUnlocked);
+                    const active = rid === roomId;
+                    const roomClue = MANOR_CLUES.find((c) => c.roomId === rid);
+                    const clueFound = roomClue ? sessionClues.includes(roomClue.id) : false;
+                    const isActTarget = currentActMeta.targetRoom === rid && !active && !locked;
+                    return (
+                      <button
+                        key={rid}
+                        type="button"
+                        disabled={stageMode === 'cutscene'}
+                        onClick={() => {
+                          enterRoom(rid);
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-left text-[11px] font-bold transition ${
+                          active
+                            ? 'border-amber-400 bg-amber-500/20 text-amber-100'
+                            : locked
+                              ? 'border-slate-800 bg-slate-900/50 text-slate-500'
+                              : isActTarget
+                                ? 'border-amber-400/80 bg-amber-950/70 text-amber-200'
+                                : clueFound
+                                  ? 'border-emerald-500/40 bg-emerald-950/45 text-emerald-200'
+                                  : 'border-slate-700 bg-slate-900 text-slate-200'
+                        } disabled:opacity-55`}
+                      >
+                        {locked ? (
+                          <Lock className="h-3 w-3 shrink-0" />
+                        ) : clueFound ? (
+                          <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />
+                        ) : isActTarget ? (
+                          <span className="shrink-0 text-amber-300">★</span>
+                        ) : (
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+                        )}
+                        <span className="truncate">{r.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Secondary Controls Grid */}
+              <div>
+                <div className="mb-1 text-[10px] font-bold text-slate-400">
+                  ⚙️ 探案工具与设置
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowWayfinder((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showWayfinder
+                        ? 'border-amber-400/80 bg-amber-950/85 text-amber-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🧭 寻路指引：{showWayfinder ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleRequestPuzzleHint();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="rounded-lg border border-amber-400/70 bg-amber-950/80 px-2 py-1.5 text-left text-[11px] font-bold text-amber-200"
+                  >
+                    💡 获取提示
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHints((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showHints
+                        ? 'border-cyan-400/80 bg-cyan-950/85 text-amber-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🔍 线索提示框：{showHints ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openNotebook();
+                    }}
+                    className="rounded-lg border border-amber-400/55 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-amber-200"
+                  >
+                    📓 密室卷宗（{sessionClues.length}/{MANOR_CLUES.length}）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBubbleMode((v) => !v)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    {muted ? '🔇 声音已关' : '🔊 声音已开'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      clearTimers();
+                      cancelCinematicShot(liveRef.current.cinematicCam);
+                      resetHorrorChase(liveRef.current.chase, false);
+                      setActiveMinigame(null);
+                      setPhase('lobby');
+                    }}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    📖 副本简介
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleExitManor();
+                    }}
+                    className="rounded-lg border border-rose-500/60 bg-rose-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                  >
+                    🚪 离开副本
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Bottom Floating Minimal Controls (overlaying bottom edge without taking vertical space) */}
+        {stageMode === 'cutscene' ? (
+          <button
+            type="button"
+            onClick={advanceBeat}
+            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/85 bg-amber-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg active:brightness-95"
+          >
+            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+          </button>
+        ) : (
+          <>
+            {/* Bottom-Left: Compact Floating Walk & Door Exit Pills */}
+            <div className="fixed bottom-2 left-2 z-30 flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="向左走"
+                onPointerDown={() => {
+                  liveRef.current.keyLeft = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-600/80 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-xs active:bg-amber-400 active:text-slate-950"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="向右走"
+                onPointerDown={() => {
+                  liveRef.current.keyRight = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-600/80 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-xs active:bg-amber-400 active:text-slate-950"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+
+              {leftExit && (
+                <button
+                  type="button"
+                  onClick={() => enterRoom(leftExit.targetRoom, { fromSide: 'left' })}
+                  className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+                    recommendedDoorSide === 'left'
+                      ? 'animate-pulse border-2 border-amber-400 bg-amber-950/90 text-amber-100'
+                      : 'border border-slate-600/80 bg-slate-950/80 text-slate-100'
+                  }`}
+                >
+                  <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
+                  <span>←</span>
+                </button>
+              )}
+
+              {rightExit && (
+                <button
+                  type="button"
+                  onClick={() => enterRoom(rightExit.targetRoom, { fromSide: 'right' })}
+                  className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+                    recommendedDoorSide === 'right'
+                      ? 'animate-pulse border-2 border-amber-400 bg-amber-950/90 text-amber-100'
+                      : 'border border-slate-600/80 bg-slate-950/80 text-slate-100'
+                  }`}
+                >
+                  <span>→</span>
+                  <DoorOpen className="h-3.5 w-3.5 text-amber-300" />
+                </button>
+              )}
+            </div>
+
+            {/* Bottom-Right: Contextual Inspect / Cipher / Mechanism / Jump / Finale CTA */}
+            <div className="fixed right-2 bottom-2 z-30 flex max-w-[58vw] flex-wrap items-center justify-end gap-1">
+              {(roomId === 'hall' || roomId === 'corridor') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!muted) horrorAudio.playButtonPress();
+                    setActiveMinigame('manor_rhyme_cipher');
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black shadow-lg ${
+                    rhymeCipherSolved
+                      ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-200'
+                      : 'border-rose-400/80 bg-rose-950/90 text-amber-100'
+                  }`}
+                >
+                  <span>{rhymeCipherSolved ? '✓ 童谣密匣' : '📜 童谣暗锁'}</span>
+                </button>
+              )}
+
+              {showHints && roomId === 'study' && !bookshelfPulled && (
+                <button
+                  type="button"
+                  onClick={triggerBookshelfMechanism}
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-300/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                >
+                  <span>🕯️ 烛台机关</span>
+                </button>
+              )}
+
+              {showHints && roomId === 'cellar' && !caskPulled && (
+                <button
+                  type="button"
+                  onClick={() => triggerCaskMechanism('hotspot')}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-400/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                >
+                  <span>🛢️ 酒桶铜栓</span>
+                </button>
+              )}
+
+              {nearbyHotspot && (
+                <button
+                  type="button"
+                  onClick={() => startHotspotCutscene(nearbyHotspot)}
+                  className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg ${
+                    nearbyHotspot.minigameId
+                      ? 'border-amber-200 bg-amber-300'
+                      : nearbyHotspot.kind === 'suspect'
+                        ? 'border-sky-200 bg-sky-300'
+                        : 'border-amber-200 bg-amber-400'
+                  }`}
+                >
+                  <span>{nearbyHotspot.emoji}</span>
+                  <span className="max-w-[120px] truncate">{nearbyHotspot.label}</span>
+                </button>
+              )}
+
+              {nextActRoomTarget && nextActRoomTarget !== roomId && !caskOpened && (
+                <button
+                  type="button"
+                  onClick={() => enterRoom(nextActRoomTarget)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg ${
+                    nextActRoomTarget === 'cellar'
+                      ? 'border-emerald-300 bg-emerald-400/95'
+                      : 'border-amber-300 bg-amber-400/95'
+                  }`}
+                >
+                  <Compass className="h-3 w-3" />
+                  <span>{MANOR_ROOMS[nextActRoomTarget].name} →</span>
+                </button>
+              )}
+
+              {caskOpened && (
+                <button
+                  type="button"
+                  onClick={startDawnFinale}
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>🌅 终局揭秘</span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
 
       {renderNotebookModal()}
 

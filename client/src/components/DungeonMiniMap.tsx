@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Eye, Maximize2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, Maximize2, X } from 'lucide-react';
 import type { FloorMap, RoguelikeRoomDef, RoomKind } from '../lib/roguelikeDungeon';
 import { soundEngine } from '../lib/sound';
 
@@ -220,6 +220,7 @@ export function DungeonMiniMap({
   onFastTravel,
 }: DungeonMiniMapProps) {
   const [touchOpaque, setTouchOpaque] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const visitedSet = new Set(visitedIds);
   const dynamicChestSet = new Set(roomsWithUnopenedChest ?? []);
   const currentRoom = floorMap.rooms[currentRoomId] ?? floorMap.rooms[floorMap.startRoomId];
@@ -290,10 +291,11 @@ export function DungeonMiniMap({
   const renderSvgMap = () => (
     <svg
       viewBox={`0 0 ${svgW} ${svgH}`}
+      preserveAspectRatio="xMidYMid meet"
       className={
         expanded
           ? 'h-auto max-h-[66vh] w-full select-none'
-          : 'block h-auto w-[124px] sm:w-[248px] [@media(max-height:500px)]:w-[146px] select-none'
+          : 'block h-auto max-h-[128px] w-full max-w-[146px] sm:max-h-[168px] sm:max-w-[238px] [@media(max-height:480px)]:max-h-[76px] [@media(max-height:480px)]:max-w-[144px] select-none'
       }
     >
       {/* Subtle Translucent Blueprint Grid Background */}
@@ -648,6 +650,17 @@ export function DungeonMiniMap({
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
+            title={collapsed ? '展开小地图' : '折叠小地图（放大按键时可收起防遮挡）'}
+            onClick={() => {
+              soundEngine.playClick();
+              setCollapsed((prev) => !prev);
+            }}
+            className="flex items-center justify-center rounded border border-slate-700/80 bg-slate-900/75 px-1 py-0.5 text-[9px] font-bold text-slate-300 hover:border-sky-400 hover:text-white"
+          >
+            {collapsed ? <ChevronDown className="h-2.5 w-2.5" /> : <ChevronUp className="h-2.5 w-2.5" />}
+          </button>
+          <button
+            type="button"
             title={touchOpaque ? '恢复默认半透明（不挡视线）' : '锁定不透明显示'}
             onClick={() => {
               soundEngine.playClick();
@@ -676,18 +689,22 @@ export function DungeonMiniMap({
         </div>
       </div>
 
-      <div className="[@media(max-height:480px)]:max-h-[82px] [@media(max-height:480px)]:overflow-hidden">
-        {renderSvgMap()}
-      </div>
+      {!collapsed && (
+        <>
+          <div className="flex items-center justify-center">
+            {renderSvgMap()}
+          </div>
 
-      <div className="mt-1 hidden items-center justify-between text-[9px] font-bold text-slate-300/90 sm:flex [@media(max-height:480px)]:hidden">
-        <span>
-          已探 {visitedIds.length}/{floorMap.roomList.length} 房
-        </span>
-        <span className="text-sky-300/90">
-          {touchOpaque ? '已锁定显色 · 点房传送' : '悬停显色 · 点房传送'}
-        </span>
-      </div>
+          <div className="mt-1 hidden items-center justify-between text-[9px] font-bold text-slate-300/90 sm:flex [@media(max-height:480px)]:hidden">
+            <span>
+              已探 {visitedIds.length}/{floorMap.roomList.length} 房
+            </span>
+            <span className="text-sky-300/90">
+              {touchOpaque ? '已锁定显色 · 点房传送' : '悬停显色 · 点房传送'}
+            </span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

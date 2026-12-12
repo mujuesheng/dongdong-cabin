@@ -411,8 +411,9 @@ export function MapleNightParadeGame({
   const scrollInspectedRef = useRef(loadMapleParadeSave().discoveredRules.includes('lantern_count_rule'));
   const wagasaInspectedRef = useRef(loadMapleParadeSave().discoveredRules.includes('red_umbrella_rule'));
 
-  // Notebook modal & toasts
+  // Notebook modal, mobile menu & toasts
   const [showNotebook, setShowNotebook] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'chapters' | 'rules' | 'folk'>('chapters');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -1393,6 +1394,10 @@ export function MapleNightParadeGame({
           setShowNotebook(false);
           return;
         }
+        if (mobileMenuOpen) {
+          setMobileMenuOpen(false);
+          return;
+        }
         if (phaseRef.current === 'lobby') {
           e.preventDefault();
           handleExitParade();
@@ -1470,7 +1475,7 @@ export function MapleNightParadeGame({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [activeMinigame, advanceBeat, handleExitParade, handleMinigameClose, showNotebook, startHotspotCutscene]);
+  }, [activeMinigame, advanceBeat, handleExitParade, handleMinigameClose, mobileMenuOpen, showNotebook, startHotspotCutscene]);
 
   // ---- Main 60 FPS Animation & 2x HiDPI Render Loop ----
   useEffect(() => {
@@ -2494,11 +2499,11 @@ export function MapleNightParadeGame({
   const typedText = fullBeatText.slice(0, typedChars);
 
   const bubbleLeftPct = bubbleAnchor
-    ? Math.max(18, Math.min(82, (bubbleAnchor.x / MAPLE_W) * 100))
+    ? Math.max(24, Math.min(76, (bubbleAnchor.x / MAPLE_W) * 100))
     : 50;
   const bubbleBottomPct = bubbleAnchor
-    ? Math.max(36, Math.min(72, ((MAPLE_H - bubbleAnchor.y) / MAPLE_H) * 100 + 8))
-    : 64;
+    ? Math.min(48, Math.max(18, ((MAPLE_H - bubbleAnchor.y) / MAPLE_H) * 100 + 2))
+    : 42;
 
   const leftExit = currentScene.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentScene.exits.find((e) => e.side === 'right') ?? null;
@@ -2508,7 +2513,7 @@ export function MapleNightParadeGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM TOP THEATER HUD (Prominent Top-Left 返回赤枫古镇 + Scene Strip + Rule Notebook) */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-red-950/90 bg-[#150a17]/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
+      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-red-950/90 bg-[#150a17]/95 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Left: Prominent 返回赤枫古镇 + Current Scene Badge */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
@@ -2691,7 +2696,7 @@ export function MapleNightParadeGame({
       </header>
 
       {/* GOLDEN NARRATIVE OBJECTIVE BANNER (Zero Stage Overlap) */}
-      <div className="shrink-0 border-b border-amber-500/35 bg-gradient-to-r from-[#1c0a16] via-[#34151c] to-[#1c0a16] px-3 py-1 text-center text-[11px] font-black text-amber-200 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
+      <div className="shrink-0 border-b border-amber-500/35 bg-gradient-to-r from-[#1c0a16] via-[#34151c] to-[#1c0a16] px-3 py-1 text-center text-[11px] font-black text-amber-200 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <span className="text-amber-100">
             🎬 {currentChapter.pillLabel} · 剧场演出中（点击画面或按 Space 继续）
@@ -2702,7 +2707,7 @@ export function MapleNightParadeGame({
       </div>
 
       {/* MOBILE / TABLET COMPACT SCENE SWITCHER STRIP */}
-      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-red-950/60 bg-[#140916]/92 px-2 py-1 lg:hidden">
+      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-red-950/60 bg-[#140916]/92 px-2 py-1 lg:hidden max-md:hidden [@media(max-height:540px)]:hidden">
         {MAPLE_SCENE_ORDER.map((sid) => {
           const sc = MAPLE_SCENES[sid];
           const locked = Boolean(sc.lockedUntilLowerRules && !altarUnlocked);
@@ -2737,9 +2742,12 @@ export function MapleNightParadeGame({
       </div>
 
       {/* MAIN 16:9 KOI-DENSITY AUTUMN FOLKLORE STAGE */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0a050d] px-2 py-1.5">
+      <main
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0a050d] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0"
+        style={{ containerType: 'size' }}
+      >
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-red-500/40 bg-[#130916] shadow-[0_0_40px_rgba(0,0,0,0.82)]"
+          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-red-500/40 bg-[#130916] shadow-[0_0_40px_rgba(0,0,0,0.82)] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
           style={{ containerType: 'inline-size' }}
         >
           <canvas
@@ -2758,7 +2766,7 @@ export function MapleNightParadeGame({
           {/* Top-Center Toast Pill */}
           {toast && (
             <div
-              className={`pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-full border px-3 py-1 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+              className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[calc(100%-16px)] -translate-x-1/2 rounded-full border px-3 py-1 text-center text-[11px] font-black shadow-lg backdrop-blur-xs max-md:max-w-[60%] [@media(max-height:540px)]:max-w-[60%] ${
                 toast.tone === 'unlock'
                   ? 'border-amber-300/80 bg-amber-950/92 text-amber-100'
                   : toast.tone === 'rule'
@@ -2770,7 +2778,7 @@ export function MapleNightParadeGame({
             </div>
           )}
 
-          {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (Zero Overlap!) */}
+          {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (Zero Overlap, Never Clips!) */}
           {stageMode === 'cutscene' && currentBeat && bubbleMode && (
             <div
               onClick={advanceBeat}
@@ -2779,26 +2787,26 @@ export function MapleNightParadeGame({
                 isNarratorBeat || !bubbleAnchor
                   ? {
                       left: '50%',
-                      top: '8%',
+                      top: '6%',
                       transform: 'translateX(-50%)',
-                      width: 'min(368px, 78cqw)',
+                      width: 'min(420px, 84cqw)',
                     }
                   : {
                       left: `${bubbleLeftPct}%`,
                       bottom: `${bubbleBottomPct}%`,
                       transform: 'translateX(-50%)',
-                      maxWidth: 'min(276px, 48cqw)',
-                      minWidth: 'min(148px, 34cqw)',
+                      maxWidth: 'min(340px, 66cqw)',
+                      minWidth: 'min(164px, 38cqw)',
                     }
               }
             >
               <div
-                className={`no-scrollbar max-h-[8.5em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
+                className={`no-scrollbar max-h-[64cqh] overflow-y-auto rounded-xl border-2 px-3 py-2 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
                   isNarratorBeat
                     ? 'border-red-400/75 bg-[#200d1c]/95 text-amber-100'
                     : 'border-[#7c2d12] bg-[#fffbeb]/97 text-[#29170a]'
                 }`}
-                style={{ fontSize: 'clamp(9px, 1.55cqw, 11.5px)', lineHeight: 1.45 }}
+                style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
               >
                 <div className="mb-0.5 flex items-center justify-between gap-2">
                   <span
@@ -2814,7 +2822,7 @@ export function MapleNightParadeGame({
                     {isTypewriterDone ? '▼' : '…'}
                   </span>
                 </div>
-                <p className="font-bold break-words">{typedText}</p>
+                <p className="font-bold whitespace-pre-wrap break-words">{typedText}</p>
               </div>
               {!isNarratorBeat && bubbleAnchor && (
                 <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#7c2d12] bg-[#fffbeb]" />
@@ -2842,8 +2850,8 @@ export function MapleNightParadeGame({
         </div>
       </main>
 
-      {/* SLIM BOTTOM ACTION BAR (Mobile D-Pad + Portal Buttons + Contextual Inspect) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-red-950/90 bg-[#150a17]/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1">
+      {/* SLIM BOTTOM ACTION BAR (Desktop only; mobile uses fullscreen floating controls) */}
+      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-red-950/90 bg-[#150a17]/95 px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
             <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-amber-200/90">
@@ -3034,6 +3042,373 @@ export function MapleNightParadeGame({
           </>
         )}
       </footer>
+
+      {/* MOBILE / LANDSCAPE COMPACT FULLSCREEN FLOATING CONTROLS + TOP-RIGHT ≡ 更多 MENU */}
+      <div className="hidden max-md:block [@media(max-height:540px)]:block">
+        {/* Top-Left Minimal Floating Pill: Compact ← 离开 + Chapter/Zone Badge */}
+        <div className="fixed top-1.5 left-1.5 z-30 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={handleExitParade}
+            className="inline-flex items-center gap-1 rounded-full border border-amber-400/75 bg-[#1a0a18]/85 px-2 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-sm active:bg-red-900/90"
+          >
+            <span>← 离开</span>
+          </button>
+          <span className="max-w-[44vw] truncate rounded-full border border-red-400/55 bg-[#1a0a18]/80 px-2 py-1 text-[10px] font-black text-rose-100 shadow-lg backdrop-blur-sm">
+            🏮 {currentScene.name} · 第{currentChapter.act}/5幕
+          </span>
+        </div>
+
+        {/* Top-Right Single ≡ 更多 Button */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          aria-expanded={mobileMenuOpen}
+          className={`fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black shadow-lg backdrop-blur-sm transition ${
+            mobileMenuOpen
+              ? 'border-amber-300 bg-amber-400 text-slate-950'
+              : 'border-red-400/65 bg-[#1a0a18]/85 text-amber-100 active:bg-red-950'
+          }`}
+        >
+          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+        </button>
+
+        {/* Expandable Mobile Menu Backdrop + Scrollable Dropdown */}
+        {mobileMenuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto rounded-xl border border-red-400/50 bg-[#170b1a]/96 p-2.5 text-xs text-amber-50 shadow-2xl backdrop-blur-md">
+              {/* Group 1: Narrative Cue + Death Count + Otherworld Toggle */}
+              <div className="space-y-1.5 rounded-lg border border-amber-500/35 bg-[#231022]/85 p-2">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="rounded border border-amber-400/55 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                    {currentChapter.pillLabel}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <span
+                      className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[10px] font-black ${
+                        mapleDeathCount > 0
+                          ? 'border-rose-500/75 bg-rose-950/90 text-rose-200'
+                          : 'border-rose-900/70 bg-[#1c0a14] text-rose-300/80'
+                      }`}
+                    >
+                      💀 死局 {mapleDeathCount}/2
+                    </span>
+                    {otherworldUnlocked && (
+                      <button
+                        type="button"
+                        onClick={handleToggleOtherworldView}
+                        className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-black ${
+                          inOtherworld
+                            ? 'border-red-400 bg-red-950 text-red-200'
+                            : 'border-sky-400 bg-sky-950 text-sky-100'
+                        }`}
+                      >
+                        {inOtherworld ? '🩸 里世界' : '🌤 表世界'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-[11px] leading-snug font-bold text-amber-100/95">
+                  {stageMode === 'cutscene'
+                    ? '🎬 剧场演出中 · 点击画面或右下角继续剧情'
+                    : goldenObjectiveText}
+                </p>
+              </div>
+
+              {/* Group 2: All 5 Scene/Zone Fast-Travel Buttons */}
+              <div>
+                <div className="mb-1 text-[10px] font-black text-rose-200/75">🏮 赤枫五境快速通行</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {MAPLE_SCENE_ORDER.map((sid) => {
+                    const sc = MAPLE_SCENES[sid];
+                    const locked = Boolean(sc.lockedUntilLowerRules && !altarUnlocked);
+                    const active = sid === sceneId;
+                    const isNextObjective = Boolean(
+                      nextObjective && nextObjective.sceneId === sid && !locked
+                    );
+                    const sceneRules = MAPLE_RULES.filter((r) => r.sceneId === sid);
+                    const allSceneRulesFound =
+                      sceneRules.length > 0 &&
+                      sceneRules.every((r) => sessionRules.includes(r.id));
+                    return (
+                      <button
+                        key={sid}
+                        type="button"
+                        disabled={locked}
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          enterScene(sid);
+                        }}
+                        className={`flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
+                          active
+                            ? 'border-amber-400 bg-red-600/35 text-amber-100'
+                            : locked
+                              ? 'border-slate-800 bg-slate-950/60 text-slate-500'
+                              : isNextObjective
+                                ? 'border-amber-300/85 bg-amber-500/20 text-amber-100'
+                                : allSceneRulesFound
+                                  ? 'border-emerald-500/45 bg-emerald-950/45 text-emerald-200'
+                                  : 'border-red-900/80 bg-[#231024] text-rose-100'
+                        } disabled:opacity-55`}
+                      >
+                        <span className="truncate">
+                          {locked ? '🔒 ' : allSceneRulesFound ? '✓ ' : ''}
+                          {sc.name}
+                        </span>
+                        {isNextObjective && !active && (
+                          <span className="shrink-0 text-amber-300">★</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Group 3: Secondary Controls */}
+              <div>
+                <div className="mb-1 text-[10px] font-black text-rose-200/75">🧰 探索辅助与设置</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowWayfinder((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showWayfinder
+                        ? 'border-amber-300/85 bg-amber-500/25 text-amber-100'
+                        : 'border-slate-700 bg-slate-900/80 text-slate-300'
+                    }`}
+                  >
+                    🧭 寻路指引：{showWayfinder ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleProgressiveHint();
+                    }}
+                    className="rounded-lg border border-yellow-400/70 bg-yellow-500/20 px-2 py-1.5 text-left text-[11px] font-bold text-yellow-100"
+                  >
+                    💡 获取提示
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHints((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showHints
+                        ? 'border-amber-300 bg-amber-500/25 text-amber-100'
+                        : 'border-slate-700 bg-slate-900/80 text-slate-300'
+                    }`}
+                  >
+                    🔍 线索提示框：{showHints ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setNotebookTab('chapters');
+                      setShowNotebook(true);
+                    }}
+                    className="rounded-lg border border-amber-400/65 bg-red-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    📓 剧情卷宗 ({sessionRules.length}/{MAPLE_RULES.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBubbleMode((v) => !v)}
+                    className="rounded-lg border border-red-900/80 bg-[#231024] px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                  >
+                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="rounded-lg border border-red-900/80 bg-[#231024] px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    {muted ? '🔇 声音：关' : '🔊 声音：开'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      clearTimers();
+                      cancelCinematicShot(liveRef.current.cinematicCam);
+                      setPhase('lobby');
+                    }}
+                    className="rounded-lg border border-red-900/80 bg-[#231024] px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                  >
+                    📖 副本简介
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleExitParade();
+                    }}
+                    className="rounded-lg border border-rose-500/65 bg-rose-950/80 px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                  >
+                    🚪 离开副本
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Bottom Floating Minimal Controls (Overlaying bottom edge without taking vertical space) */}
+        {!activeMinigame && !showNotebook && !activeDeathId && (
+          stageMode === 'cutscene' ? (
+            <button
+              type="button"
+              onClick={advanceBeat}
+              className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/90 bg-amber-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg active:brightness-95"
+            >
+              <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+              <span className="text-[10px] opacity-75">
+                {beatIndex + 1}/{Math.max(1, activeBeats.length)}
+              </span>
+            </button>
+          ) : (
+            <>
+              {/* Bottom-Left: Walk Arrows + Left/Right Exits */}
+              <div className="fixed bottom-2 left-2 z-30 flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="向左走"
+                  onPointerDown={() => {
+                    liveRef.current.keyLeft = true;
+                    liveRef.current.walkTargetX = null;
+                    liveRef.current.pendingHotspotId = null;
+                    liveRef.current.pendingMechanism = null;
+                    liveRef.current.pendingExitScene = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyLeft = false;
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-red-400/50 bg-[#1a0a18]/80 text-amber-100 shadow-lg backdrop-blur-sm active:bg-amber-400 active:text-slate-950"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="向右走"
+                  onPointerDown={() => {
+                    liveRef.current.keyRight = true;
+                    liveRef.current.walkTargetX = null;
+                    liveRef.current.pendingHotspotId = null;
+                    liveRef.current.pendingMechanism = null;
+                    liveRef.current.pendingExitScene = null;
+                  }}
+                  onPointerUp={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerLeave={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  onPointerCancel={() => {
+                    liveRef.current.keyRight = false;
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-red-400/50 bg-[#1a0a18]/80 text-amber-100 shadow-lg backdrop-blur-sm active:bg-amber-400 active:text-slate-950"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                {leftExit && (
+                  <button
+                    type="button"
+                    onClick={() => enterScene(leftExit.targetScene, { fromSide: 'left' })}
+                    className={`inline-flex h-8 items-center rounded-full border px-2 text-[10px] font-black shadow-lg backdrop-blur-sm ${
+                      recommendedDoorSide === 'left'
+                        ? 'animate-pulse border-amber-300 bg-amber-950/90 text-amber-100'
+                        : 'border-red-400/55 bg-[#1a0a18]/80 text-rose-100'
+                    }`}
+                  >
+                    {recommendedDoorSide === 'left' ? '★ ' : ''}←
+                  </button>
+                )}
+                {rightExit && (
+                  <button
+                    type="button"
+                    onClick={() => enterScene(rightExit.targetScene, { fromSide: 'right' })}
+                    className={`inline-flex h-8 items-center rounded-full border px-2 text-[10px] font-black shadow-lg backdrop-blur-sm ${
+                      rightExit.requiresLowerRules && !altarUnlocked
+                        ? 'border-slate-700 bg-slate-950/80 text-slate-400'
+                        : recommendedDoorSide === 'right'
+                          ? 'animate-pulse border-amber-300 bg-amber-950/90 text-amber-100'
+                          : 'border-red-400/55 bg-[#1a0a18]/80 text-rose-100'
+                    }`}
+                  >
+                    {rightExit.requiresLowerRules && !altarUnlocked
+                      ? '🔒'
+                      : recommendedDoorSide === 'right'
+                        ? '★ →'
+                        : '→'}
+                  </button>
+                )}
+              </div>
+
+              {/* Bottom-Right: Contextual Inspect / Bonus Puzzle / Objective Jump / Finale */}
+              <div className="fixed right-2 bottom-2 z-30 flex max-w-[54vw] flex-wrap items-center justify-end gap-1">
+                {finaleUnlocked ? (
+                  <button
+                    type="button"
+                    onClick={startMoonlitParadeFinale}
+                    className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-gradient-to-r from-red-500 via-amber-400 to-yellow-300 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                  >
+                    <span>🌕 重温终幕</span>
+                  </button>
+                ) : nearbyHotspot ? (
+                  <button
+                    type="button"
+                    onClick={() => startHotspotCutscene(nearbyHotspot)}
+                    className={`inline-flex max-w-full items-center gap-1 truncate rounded-full border-2 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg ${
+                      nearbyHotspot.kind === 'folk'
+                        ? 'border-orange-300 bg-orange-300'
+                        : 'border-amber-300 bg-amber-400'
+                    }`}
+                  >
+                    <span>{nearbyHotspot.emoji}</span>
+                    <span className="truncate">{nearbyHotspot.label}</span>
+                  </button>
+                ) : sceneId === 'torii_steps' && !talismanSealSolved ? (
+                  <button
+                    type="button"
+                    onClick={handleOpenTalismanSeal}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-gradient-to-r from-red-500 via-amber-400 to-yellow-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                  >
+                    <span>☯ 四象镇魂印</span>
+                  </button>
+                ) : showHints && sceneId === 'bamboo_fox_shrine' && !foxStatueActive ? (
+                  <button
+                    type="button"
+                    onClick={handleToggleFoxStatueMechanism}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-400 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                  >
+                    <span>🔔 石狐铜铃</span>
+                  </button>
+                ) : nextObjective &&
+                  nextObjective.sceneId !== sceneId &&
+                  !(MAPLE_SCENES[nextObjective.sceneId].lockedUntilLowerRules && !altarUnlocked) ? (
+                  <button
+                    type="button"
+                    onClick={() => enterScene(nextObjective.sceneId)}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-gradient-to-r from-red-500 via-orange-400 to-amber-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-lg"
+                  >
+                    <span>🧭 去{MAPLE_SCENES[nextObjective.sceneId].name} →</span>
+                  </button>
+                ) : null}
+              </div>
+            </>
+          )
+        )}
+      </div>
 
       {renderNotebookModal()}
 

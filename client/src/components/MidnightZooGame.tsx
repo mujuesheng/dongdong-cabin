@@ -421,8 +421,9 @@ export function MidnightZooGame({
   const [showWayfinder, setShowWayfinder] = useState(true);
   const [mirrorMazeSolved, setMirrorMazeSolved] = useState(false);
 
-  // Rule Notebook modal, Interactive Minigame modal, Taboo Death Sequence & toasts
+  // Rule Notebook modal, Mobile Fullscreen Menu, Interactive Minigame modal, Taboo Death Sequence & toasts
   const [showNotebook, setShowNotebook] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'rules' | 'staff'>('rules');
   const [activeMinigameId, setActiveMinigameId] = useState<MysteryMinigameId | null>(null);
   const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
@@ -455,7 +456,8 @@ export function MidnightZooGame({
   const sessionTestimoniesRef = useRef<string[]>(sessionTestimonies);
   sessionTestimoniesRef.current = sessionTestimonies;
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook || activeMinigameId !== null || activeDeathId !== null;
+  modalOpenRef.current =
+    showNotebook || mobileMenuOpen || activeMinigameId !== null || activeDeathId !== null;
 
   // Keep 💀 死局 X/2 HUD counter synced whenever a fatal taboo death triggers or closes
   useEffect(() => {
@@ -713,6 +715,7 @@ export function MidnightZooGame({
       setZoneId(nextZoneId);
       setNearbyHotspotId(null);
       setActiveHotspot(null);
+      setMobileMenuOpen(false);
       setStageMode('explore');
       setActiveBeats([]);
       applyBeatChoreography(null);
@@ -786,6 +789,7 @@ export function MidnightZooGame({
       setNearbyHotspotId(null);
       setActiveHotspot(null);
       setShowNotebook(false);
+      setMobileMenuOpen(false);
       setPhase('playing');
 
       if (resetSession || initialClues.length === 0) {
@@ -1465,6 +1469,10 @@ export function MidnightZooGame({
           handleMinigameClose();
           return;
         }
+        if (mobileMenuOpen) {
+          setMobileMenuOpen(false);
+          return;
+        }
         if (showNotebook) {
           setShowNotebook(false);
           return;
@@ -1551,6 +1559,7 @@ export function MidnightZooGame({
     advanceBeat,
     handleExitZoo,
     handleMinigameClose,
+    mobileMenuOpen,
     showNotebook,
     startHotspotCutscene,
   ]);
@@ -2496,12 +2505,12 @@ export function MidnightZooGame({
   const isNarratorBeat = currentBeat?.speakerId === 'narrator';
   const typedText = fullBeatText.slice(0, typedChars);
 
-  const bubbleLeftPct = bubbleAnchor
-    ? Math.max(18, Math.min(82, (bubbleAnchor.x / ZOO_W) * 100))
-    : 50;
-  const bubbleBottomPct = bubbleAnchor
-    ? Math.max(36, Math.min(72, ((ZOO_H - bubbleAnchor.y) / ZOO_H) * 100 + 8))
-    : 64;
+  const rawBubbleLeftPct = bubbleAnchor ? (bubbleAnchor.x / ZOO_W) * 100 : 50;
+  const bubbleLeftPct = Math.max(24, Math.min(76, rawBubbleLeftPct));
+  const rawBubbleBottomPct = bubbleAnchor
+    ? ((ZOO_H - bubbleAnchor.y) / ZOO_H) * 100 + 6
+    : 36;
+  const bubbleBottomPct = Math.min(48, Math.max(18, rawBubbleBottomPct));
 
   const leftExit = currentZone.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentZone.exits.find((e) => e.side === 'right') ?? null;
@@ -2511,7 +2520,7 @@ export function MidnightZooGame({
       <KoiParticleOverlay ref={koiRef} />
 
       {/* SLIM SINGLE-ROW TOP THEATER HUD (Compact, never wraps or clips audio/简介 at 1280×800 or 1024×768) */}
-      <header className="no-scrollbar z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1 overflow-x-auto border-b border-slate-800/90 bg-slate-950/95 px-2 py-1 text-[11px] sm:px-2.5">
+      <header className="no-scrollbar z-20 flex shrink-0 flex-nowrap items-center justify-between gap-1 overflow-x-auto border-b border-slate-800/90 bg-slate-950/95 px-2 py-1 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Left: Prominent 离开动物园 + Single-Icon 5-Act Chapter Progress Capsule */}
         <div className="flex min-w-0 shrink-0 items-center gap-1">
           <button
@@ -2657,7 +2666,7 @@ export function MidnightZooGame({
       </header>
 
       {/* UNIFIED SLIM 5-ZONE NAVIGATOR STRIP (All 4 outer zones freely clickable; only staff_archive locked; target marked with ★) */}
-      <div className="no-scrollbar flex shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b border-slate-800/75 bg-slate-950/90 px-2.5 py-1 sm:justify-center">
+      <div className="no-scrollbar flex shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b border-slate-800/75 bg-slate-950/90 px-2.5 py-1 sm:justify-center max-md:hidden [@media(max-height:540px)]:hidden">
         {ZOO_ZONE_ORDER.map((zid) => {
           const z = ZOO_ZONES[zid];
           const locked = Boolean(z.lockedUntilFiveClues && !staffRoomUnlocked);
@@ -2709,7 +2718,7 @@ export function MidnightZooGame({
       </div>
 
       {/* CRISP GOLDEN NEXT-STEP NARRATIVE CUE STRIP (Zero Stage Overlap) */}
-      <div className="shrink-0 border-b border-amber-500/25 bg-gradient-to-r from-[#0a1222] via-[#1c1a2e] to-[#0a1222] px-3 py-0.5 text-center text-[11px] font-bold [@media(max-height:460px)]:text-[10px]">
+      <div className="shrink-0 border-b border-amber-500/25 bg-gradient-to-r from-[#0a1222] via-[#1c1a2e] to-[#0a1222] px-3 py-0.5 text-center text-[11px] font-bold [@media(max-height:460px)]:text-[10px] max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <span className="text-sky-100">
             🎬 {activeChapter.title} · 点击画面或按 Space 继续剧情
@@ -2726,9 +2735,9 @@ export function MidnightZooGame({
       </div>
 
       {/* MAIN 16:9 MOONLIGHT ZOO PIXEL THEATER STAGE */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040812] px-2 py-1.5">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040812] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0">
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-sky-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)]"
+          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-sky-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
           style={{ containerType: 'inline-size' }}
         >
           <canvas
@@ -2759,80 +2768,83 @@ export function MidnightZooGame({
             </div>
           )}
 
-          {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (Zero Overlap!) */}
-          {stageMode === 'cutscene' && currentBeat && bubbleMode && (
-            <div
-              onClick={advanceBeat}
-              className="absolute z-20 cursor-pointer transition-all duration-150"
-              style={
-                isNarratorBeat || !bubbleAnchor
-                  ? {
-                      left: '50%',
-                      top: '8%',
-                      transform: 'translateX(-50%)',
-                      width: 'min(368px, 78cqw)',
-                    }
-                  : {
-                      left: `${bubbleLeftPct}%`,
-                      bottom: `${bubbleBottomPct}%`,
-                      transform: 'translateX(-50%)',
-                      maxWidth: 'min(276px, 48cqw)',
-                      minWidth: 'min(148px, 34cqw)',
-                    }
-              }
-            >
+          {/* SPEECH BUBBLE & SUBTITLE OVERLAY (containerType: size enables exact cqw + cqh sizing!) */}
+          <div className="pointer-events-none absolute inset-0 z-20" style={{ containerType: 'size' }}>
+            {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (100% full text visible, never clipped!) */}
+            {stageMode === 'cutscene' && currentBeat && bubbleMode && (
               <div
-                className={`no-scrollbar max-h-[8.5em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
-                  isNarratorBeat
-                    ? 'border-sky-400/70 bg-[#0d1934]/95 text-sky-100'
-                    : 'border-[#1e3a5f] bg-[#f8fafc]/97 text-[#0f172a]'
-                }`}
-                style={{ fontSize: 'clamp(9px, 1.55cqw, 11.5px)', lineHeight: 1.45 }}
+                onClick={advanceBeat}
+                className="pointer-events-auto absolute z-20 cursor-pointer transition-all duration-150"
+                style={
+                  isNarratorBeat || !bubbleAnchor
+                    ? {
+                        left: '50%',
+                        top: '8%',
+                        transform: 'translateX(-50%)',
+                        width: 'min(420px, 84cqw)',
+                      }
+                    : {
+                        left: `${bubbleLeftPct}%`,
+                        bottom: `${bubbleBottomPct}%`,
+                        transform: 'translateX(-50%)',
+                        maxWidth: 'min(340px, 66cqw)',
+                        minWidth: 'min(164px, 38cqw)',
+                      }
+                }
               >
-                <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
-                      isNarratorBeat
-                        ? 'bg-sky-500/20 text-sky-200'
-                        : 'bg-[#1e3a5f] text-[#bae6fd]'
-                    }`}
-                  >
-                    {resolvedSpeakerName}
-                  </span>
-                  <span className="text-[0.8em] opacity-65">
-                    {isTypewriterDone ? '▼' : '…'}
+                <div
+                  className={`no-scrollbar max-h-[64cqh] overflow-y-auto rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
+                    isNarratorBeat
+                      ? 'border-sky-400/70 bg-[#0d1934]/95 text-sky-100'
+                      : 'border-[#1e3a5f] bg-[#f8fafc]/97 text-[#0f172a]'
+                  }`}
+                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                >
+                  <div className="mb-0.5 flex items-center justify-between gap-2">
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                        isNarratorBeat
+                          ? 'bg-sky-500/20 text-sky-200'
+                          : 'bg-[#1e3a5f] text-[#bae6fd]'
+                      }`}
+                    >
+                      {resolvedSpeakerName}
+                    </span>
+                    <span className="text-[0.8em] opacity-65">
+                      {isTypewriterDone ? '▼' : '…'}
+                    </span>
+                  </div>
+                  <p className="font-bold break-words">{typedText}</p>
+                </div>
+                {!isNarratorBeat && bubbleAnchor && (
+                  <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#1e3a5f] bg-[#f8fafc]" />
+                )}
+              </div>
+            )}
+
+            {/* OPTIONAL CLASSIC SUBTITLE MODE */}
+            {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
+              <div
+                onClick={advanceBeat}
+                className="pointer-events-auto no-scrollbar absolute right-3 bottom-2.5 left-3 z-20 max-h-[54cqh] cursor-pointer overflow-y-auto rounded-xl border-2 border-sky-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
+              >
+                <div className="flex items-center justify-between text-xs font-black text-sky-300">
+                  <span>{resolvedSpeakerName}</span>
+                  <span className="text-[10px] text-slate-400">
+                    {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
                   </span>
                 </div>
-                <p className="font-bold break-words">{typedText}</p>
+                <p className="mt-1 text-xs leading-relaxed font-bold text-slate-50 sm:text-sm">
+                  {typedText}
+                </p>
               </div>
-              {!isNarratorBeat && bubbleAnchor && (
-                <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#1e3a5f] bg-[#f8fafc]" />
-              )}
-            </div>
-          )}
-
-          {/* OPTIONAL CLASSIC SUBTITLE MODE */}
-          {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
-            <div
-              onClick={advanceBeat}
-              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer rounded-xl border-2 border-sky-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
-            >
-              <div className="flex items-center justify-between text-xs font-black text-sky-300">
-                <span>{resolvedSpeakerName}</span>
-                <span className="text-[10px] text-slate-400">
-                  {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed font-bold text-slate-50 sm:text-sm">
-                {typedText}
-              </p>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </main>
 
       {/* SLIM BOTTOM ACTION BAR (Mobile D-Pad + Gate Buttons + Contextual Inspect) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1">
+      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
             <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-sky-200/90">
@@ -3048,6 +3060,388 @@ export function MidnightZooGame({
           </>
         )}
       </footer>
+
+      {/* MOBILE / COMPACT LANDSCAPE FULLSCREEN FLOATING HUD + ≡ 更多 DROPDOWN MENU */}
+      <div className="hidden max-md:block [@media(max-height:540px)]:block">
+        {/* Top-Left minimal floating pill: ← 离开 + active chapter/zone badge */}
+        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100vw-88px)] items-center gap-1">
+          <button
+            type="button"
+            onClick={handleExitZoo}
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-400/75 bg-slate-950/85 px-2 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:bg-amber-900"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            <span>离开</span>
+          </button>
+          <div className="truncate rounded-full border border-sky-400/55 bg-slate-950/85 px-2.5 py-1 text-[11px] font-black text-sky-100 shadow-lg backdrop-blur-xs">
+            {activeChapter.badge} · {currentZone.name}
+          </div>
+        </div>
+
+        {/* Top-Right single ≡ 更多 button */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          aria-expanded={mobileMenuOpen}
+          className="fixed top-1.5 right-1.5 z-[35] inline-flex items-center gap-1 rounded-full border border-sky-400/70 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-sky-100 shadow-lg backdrop-blur-xs active:bg-sky-900"
+        >
+          <span>{mobileMenuOpen ? '✕ 收起' : '≡ 更多'}</span>
+        </button>
+
+        {/* Expandable Top-Right Secondary Controls & Fast-Travel Menu */}
+        {mobileMenuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto rounded-xl border border-sky-400/55 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl">
+              {/* Narrative Cue + Death Count + Otherworld Toggle */}
+              <div className="rounded-lg border border-amber-500/35 bg-slate-900/90 p-2">
+                <div className="text-[11px] leading-snug font-bold text-amber-200">
+                  {stageMode === 'cutscene'
+                    ? `🎬 ${activeChapter.title} · 点击画面继续剧情`
+                    : allSixCluesFound
+                      ? '🌅 ✦ 终极铁证已齐备！点击右下角开启「天幕破雾黎明终章」'
+                      : `✦ ${activeChapter.nextStepCue}`}
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/55 bg-rose-950/75 px-2 py-0.5 text-[10px] font-black text-rose-200">
+                    💀 死局 {zooDeathCount}/2
+                  </span>
+                  {otherworldUnlocked && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleToggleOtherworldView();
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black ${
+                        otherworldActive
+                          ? 'border-red-400/85 bg-red-950/90 text-red-100'
+                          : 'border-sky-400/70 bg-sky-950/85 text-sky-100'
+                      }`}
+                    >
+                      {otherworldActive ? '🩸 切回表世界' : '🌤 切入里世界'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Zone Fast-Travel Grid */}
+              <div>
+                <div className="mb-1 text-[10px] font-bold text-slate-400">
+                  🗺️ 园区快速传送
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  {ZOO_ZONE_ORDER.map((zid) => {
+                    const z = ZOO_ZONES[zid];
+                    const locked = Boolean(z.lockedUntilFiveClues && !staffRoomUnlocked);
+                    const active = zid === zoneId;
+                    const isTargetZone = Boolean(
+                      nextObjective && nextObjective.zoneId === zid && !allSixCluesFound
+                    );
+                    const zoneClues = ZOO_CLUES.filter((c) => c.zoneId === zid);
+                    const allZoneCluesFound =
+                      zoneClues.length > 0 && zoneClues.every((c) => sessionClues.includes(c.id));
+                    return (
+                      <button
+                        key={zid}
+                        type="button"
+                        disabled={stageMode === 'cutscene'}
+                        onClick={() => {
+                          enterZone(zid);
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-left text-[11px] font-bold transition ${
+                          active
+                            ? 'border-sky-300 bg-sky-500/25 text-sky-50'
+                            : locked
+                              ? 'border-slate-800 bg-slate-900/50 text-slate-500'
+                              : isTargetZone
+                                ? 'border-amber-400/80 bg-amber-950/70 text-amber-100'
+                                : allZoneCluesFound
+                                  ? 'border-emerald-500/45 bg-emerald-950/50 text-emerald-200'
+                                  : 'border-slate-700 bg-slate-900 text-slate-200'
+                        } disabled:opacity-55`}
+                      >
+                        {locked ? (
+                          <Lock className="h-3 w-3 shrink-0" />
+                        ) : isTargetZone ? (
+                          <span className="shrink-0 text-amber-300">★</span>
+                        ) : allZoneCluesFound ? (
+                          <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />
+                        ) : (
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400/70" />
+                        )}
+                        <span className="truncate">{z.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Secondary Controls Grid */}
+              <div>
+                <div className="mb-1 text-[10px] font-bold text-slate-400">
+                  ⚙️ 调查工具与设置
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowWayfinder((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showWayfinder
+                        ? 'border-amber-300/85 bg-amber-400/20 text-amber-100'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🧭 寻路指引：{showWayfinder ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleRequestHint();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="rounded-lg border border-amber-400/60 bg-amber-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    💡 获取提示
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHints((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showHints
+                        ? 'border-sky-300/85 bg-sky-400/20 text-sky-100'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🔍 线索提示框：{showHints ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowNotebook(true);
+                    }}
+                    className="rounded-lg border border-sky-400/55 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-sky-100"
+                  >
+                    📓 档案袋（{sessionClues.length}/{ZOO_CLUES.length}）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBubbleMode((v) => !v)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    {muted ? '🔇 声音已关' : '🔊 声音已开'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      clearTimers();
+                      cancelCinematicShot(liveRef.current.cinematicCam);
+                      setActiveMinigameId(null);
+                      pendingMinigameHotspotRef.current = null;
+                      setPhase('lobby');
+                    }}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    📖 副本简介
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleExitZoo();
+                    }}
+                    className="rounded-lg border border-rose-500/60 bg-rose-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-rose-100"
+                  >
+                    🚪 离开副本
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Bottom Floating Minimal Controls (overlaying bottom edge without taking vertical space) */}
+        {stageMode === 'cutscene' ? (
+          <button
+            type="button"
+            onClick={advanceBeat}
+            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-sky-300/85 bg-sky-400/95 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg active:brightness-95"
+          >
+            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+          </button>
+        ) : (
+          <>
+            {/* Bottom-Left: Compact Floating Walk & Exit Pills */}
+            <div className="fixed bottom-2 left-2 z-30 flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="向左走"
+                onPointerDown={() => {
+                  liveRef.current.keyLeft = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-600/80 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-xs active:bg-sky-400 active:text-slate-950"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="向右走"
+                onPointerDown={() => {
+                  liveRef.current.keyRight = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-600/80 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-xs active:bg-sky-400 active:text-slate-950"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+
+              {leftExit && (
+                <button
+                  type="button"
+                  onClick={() => enterZone(leftExit.targetZone, { fromSide: 'left' })}
+                  className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+                    showWayfinder && recommendedDoorSide === 'left'
+                      ? 'animate-pulse border-2 border-amber-400 bg-amber-950/90 text-amber-100'
+                      : 'border border-slate-600/80 bg-slate-950/80 text-slate-100'
+                  }`}
+                >
+                  <DoorOpen className="h-3.5 w-3.5 text-sky-300" />
+                  <span>←</span>
+                </button>
+              )}
+
+              {rightExit && (
+                <button
+                  type="button"
+                  onClick={() => enterZone(rightExit.targetZone, { fromSide: 'right' })}
+                  className={`inline-flex h-8 items-center gap-0.5 rounded-full px-2 text-[11px] font-black shadow-lg backdrop-blur-xs ${
+                    rightExit.requiresStaffUnlock && !staffRoomUnlocked
+                      ? 'border border-slate-700/80 bg-slate-950/75 text-slate-400'
+                      : showWayfinder && recommendedDoorSide === 'right'
+                        ? 'animate-pulse border-2 border-amber-400 bg-amber-950/90 text-amber-100'
+                        : 'border border-slate-600/80 bg-slate-950/80 text-slate-100'
+                  }`}
+                >
+                  <span>{rightExit.requiresStaffUnlock && !staffRoomUnlocked ? '🔒' : '→'}</span>
+                  <DoorOpen className="h-3.5 w-3.5 text-sky-300" />
+                </button>
+              )}
+            </div>
+
+            {/* Bottom-Right: Contextual Inspect / Mechanism / Wayfinder Jump / Finale CTA */}
+            <div className="fixed right-2 bottom-2 z-30 flex max-w-[58vw] flex-wrap items-center justify-end gap-1">
+              {zoneId === 'gate_plaza' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    cancelCinematicShot(liveRef.current.cinematicCam);
+                    pendingMinigameHotspotRef.current = null;
+                    setActiveMinigameId('zoo_mirror_maze');
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black shadow-lg ${
+                    mirrorMazeSolved
+                      ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-200'
+                      : 'border-fuchsia-300 bg-fuchsia-400/95 text-slate-950'
+                  }`}
+                >
+                  <span>{mirrorMazeSolved ? '✓ 镜廊' : '🔮 镜廊折射'}</span>
+                </button>
+              )}
+
+              {showHints && zoneId === 'whale_aquarium' && !sonarBreakerOpenUI && (
+                <button
+                  type="button"
+                  onClick={() => toggleSonarBreakerMechanism(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-cyan-300 bg-cyan-300/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                >
+                  <span>⚡ 声呐总闸</span>
+                </button>
+              )}
+
+              {showHints && zoneId === 'lion_statue_square' && !lionPedestalOpenUI && (
+                <button
+                  type="button"
+                  onClick={() => toggleLionPedestalMechanism(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-300/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                >
+                  <span>🐾 石爪暗钮</span>
+                </button>
+              )}
+
+              {nearbyHotspot && (showHints || nearbyHotspot.kind === 'staff') && (
+                <button
+                  type="button"
+                  onClick={() => startHotspotCutscene(nearbyHotspot)}
+                  className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg ${
+                    nearbyHotspot.kind === 'staff'
+                      ? 'border-sky-200 bg-sky-300'
+                      : 'border-amber-200 bg-amber-400'
+                  }`}
+                >
+                  <span>{nearbyHotspot.emoji}</span>
+                  <span className="max-w-[120px] truncate">{nearbyHotspot.label}</span>
+                </button>
+              )}
+
+              {nextObjective &&
+                nextObjective.zoneId !== zoneId &&
+                !allSixCluesFound &&
+                !(ZOO_ZONES[nextObjective.zoneId].lockedUntilFiveClues && !staffRoomUnlocked) && (
+                  <button
+                    type="button"
+                    onClick={() => enterZone(nextObjective.zoneId)}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-400/95 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                  >
+                    <span>🧭 {ZOO_ZONES[nextObjective.zoneId].name} →</span>
+                  </button>
+                )}
+
+              {allSixCluesFound && (
+                <button
+                  type="button"
+                  onClick={startSunriseFinale}
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>🌅 黎明终章</span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
 
       {renderNotebookModal()}
 

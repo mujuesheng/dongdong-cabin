@@ -319,6 +319,7 @@ export function MidnightTrainGame({
   const [trainDeathCount, setTrainDeathCount] = useState<number>(() =>
     countTrainDeaths(loadHorrorDeaths())
   );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   // Ending celebration state
@@ -365,7 +366,7 @@ export function MidnightTrainGame({
   solvedMinigamesRef.current = solvedMinigames;
   const modalOpenRef = useRef(false);
   modalOpenRef.current =
-    showManual || showArchive || activeMinigame !== null || activeDeathId !== null;
+    showManual || showArchive || activeMinigame !== null || activeDeathId !== null || mobileMenuOpen;
 
   // Live speaker anchor snapshot for crisp floating speech bubble positioning
   const [bubbleAnchor, setBubbleAnchor] = useState<{ x: number; y: number } | null>(null);
@@ -2428,20 +2429,20 @@ export function MidnightTrainGame({
   const isNarratorBeat = currentBeat?.speakerId === 'narrator';
   const typedText = fullBeatText.slice(0, typedChars);
 
-  // Compute safe percentage coordinates for the compact floating speech bubble
+  // Compute safe percentage coordinates for the floating speech bubble (never clipped!)
   const bubbleLeftPct = bubbleAnchor
-    ? Math.max(18, Math.min(82, (bubbleAnchor.x / TRAIN_W) * 100))
+    ? Math.max(24, Math.min(76, (bubbleAnchor.x / TRAIN_W) * 100))
     : 50;
   const bubbleBottomPct = bubbleAnchor
-    ? Math.max(36, Math.min(72, ((TRAIN_H - bubbleAnchor.y) / TRAIN_H) * 100 + 8))
-    : 64;
+    ? Math.max(18, Math.min(44, ((TRAIN_H - bubbleAnchor.y) / TRAIN_H) * 100))
+    : 32;
 
   return (
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#070a14] text-slate-100">
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* SLIM TOP THEATER HUD */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
+      {/* SLIM TOP THEATER HUD (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
+      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0 rounded-md border border-emerald-500/50 bg-emerald-950/90 px-2 py-0.5 font-black text-emerald-200">
             {currentChapter.code} · {currentChapter.name}
@@ -2594,8 +2595,8 @@ export function MidnightTrainGame({
         </div>
       </header>
 
-      {/* SLIM INLINE CARRIAGE QUICK-JUMP STRIP + OBJECTIVE HINT (ZERO STAGE OVERLAP!) */}
-      <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/75 bg-gradient-to-r from-[#0e1524] via-[#131d30] to-[#0e1524] px-2.5 py-1 text-[11px] font-bold text-amber-100/90 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px]">
+      {/* SLIM INLINE CARRIAGE QUICK-JUMP STRIP + OBJECTIVE HINT (Desktop; hidden on mobile/compact fullscreen) */}
+      <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/75 bg-gradient-to-r from-[#0e1524] via-[#131d30] to-[#0e1524] px-2.5 py-1 text-[11px] font-bold text-amber-100/90 max-md:hidden [@media(max-height:540px)]:hidden">
         <div
           className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto"
           role="navigation"
@@ -2657,114 +2658,490 @@ export function MidnightTrainGame({
       </div>
 
       {/* MAIN 16:9 KOI-DENSITY TRAIN STAGE CONTAINER */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050811] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0">
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-132px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-amber-500/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)]"
-          style={{ containerType: 'inline-size' }}
+          className="relative flex h-full w-full items-center justify-center"
+          style={{ containerType: 'size' }}
         >
-          <canvas
-            ref={canvasRef}
-            data-webgl2-scene="horror_mystery"
-            width={TRAIN_W * 2}
-            height={TRAIN_H * 2}
-            onMouseMove={handleCanvasMouseMove}
-            onMouseLeave={() => {
-              liveRef.current.hoveredClueId = null;
-              liveRef.current.hoveredSpecialId = null;
-            }}
-            onClick={handleCanvasClick}
-            className="pixel-art h-full w-full cursor-pointer"
-          />
+          <div
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-amber-500/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)] max-md:h-[min(100dvh,calc(100vw*9/16))] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:h-[min(100dvh,calc(100vw*9/16))] [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
+            style={{ containerType: 'size' }}
+          >
+            <canvas
+              ref={canvasRef}
+              data-webgl2-scene="horror_mystery"
+              width={TRAIN_W * 2}
+              height={TRAIN_H * 2}
+              onMouseMove={handleCanvasMouseMove}
+              onMouseLeave={() => {
+                liveRef.current.hoveredClueId = null;
+                liveRef.current.hoveredSpecialId = null;
+              }}
+              onClick={handleCanvasClick}
+              className="pixel-art h-full w-full cursor-pointer"
+            />
 
-          {/* Toast Pill (Top-Center inside Stage) */}
-          {toast && (
-            <div
-              className={`pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-full border px-3 py-1 text-[11px] font-black shadow-lg backdrop-blur-xs ${
-                toast.tone === 'good'
-                  ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'
-                  : toast.tone === 'anomaly'
-                    ? 'border-teal-400/70 bg-teal-950/90 text-teal-100'
-                    : 'border-amber-400/60 bg-slate-950/90 text-amber-100'
-              }`}
-            >
-              {toast.text}
-            </div>
-          )}
-
-          {/* COMPACT SCROLLBAR-FREE FLOATING SPEECH BUBBLE (Anchored ABOVE Speaker — Zero Occlusion!) */}
-          {stageMode === 'cutscene' && currentBeat && bubbleMode && (
-            <div
-              onClick={advanceBeat}
-              className="absolute z-20 cursor-pointer transition-all duration-150"
-              style={
-                isNarratorBeat || !bubbleAnchor
-                  ? {
-                      left: '50%',
-                      top: '8%',
-                      transform: 'translateX(-50%)',
-                      width: 'min(360px, 78cqw)',
-                    }
-                  : {
-                      left: `${bubbleLeftPct}%`,
-                      bottom: `${bubbleBottomPct}%`,
-                      transform: 'translateX(-50%)',
-                      maxWidth: 'min(268px, 48cqw)',
-                      minWidth: 'min(148px, 34cqw)',
-                    }
-              }
-            >
+            {/* Toast Pill (Top-Center inside Stage) */}
+            {toast && (
               <div
-                className={`no-scrollbar max-h-[10em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
-                  isNarratorBeat
-                    ? 'border-amber-400/70 bg-[#121629]/94 text-amber-100'
-                    : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
+                className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 rounded-full border px-3 py-1 text-center text-[11px] font-black shadow-lg backdrop-blur-xs max-md:top-9 [@media(max-height:540px)]:top-9 ${
+                  toast.tone === 'good'
+                    ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'
+                    : toast.tone === 'anomaly'
+                      ? 'border-teal-400/70 bg-teal-950/90 text-teal-100'
+                      : 'border-amber-400/60 bg-slate-950/90 text-amber-100'
                 }`}
-                style={{ fontSize: 'clamp(9px, 1.55cqw, 11.5px)', lineHeight: 1.45 }}
               >
-                <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
-                      isNarratorBeat
-                        ? 'bg-amber-500/20 text-amber-200'
-                        : 'bg-[#3d2210] text-[#fef08a]'
-                    }`}
-                  >
-                    {resolvedSpeakerName}
-                  </span>
-                  <span className="text-[0.8em] opacity-65">
-                    {isTypewriterDone ? '▼' : '…'}
+                {toast.text}
+              </div>
+            )}
+
+            {/* FLOATING SPEECH BUBBLE (100% Full Text Visible, Never Clipped!) */}
+            {stageMode === 'cutscene' && currentBeat && bubbleMode && (
+              <div
+                onClick={advanceBeat}
+                className="absolute z-20 cursor-pointer transition-all duration-150"
+                style={
+                  isNarratorBeat || !bubbleAnchor
+                    ? {
+                        left: '50%',
+                        top: '7%',
+                        transform: 'translateX(-50%)',
+                        width: 'min(420px, 84cqw)',
+                      }
+                    : {
+                        left: `${bubbleLeftPct}%`,
+                        bottom: `${bubbleBottomPct}%`,
+                        transform: `translateX(-${bubbleLeftPct}%)`,
+                        maxWidth: 'min(340px, 66cqw)',
+                        minWidth: 'min(164px, 38cqw)',
+                      }
+                }
+              >
+                <div
+                  className={`max-h-[64cqh] overflow-y-auto rounded-xl border-2 px-3 py-2 shadow-[0_6px_22px_rgba(0,0,0,0.62)] ${
+                    isNarratorBeat
+                      ? 'border-amber-400/70 bg-[#121629]/94 text-amber-100'
+                      : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
+                  }`}
+                  style={{
+                    fontSize: 'clamp(10px, 1.85cqw, 12.5px)',
+                    lineHeight: 1.4,
+                    maxHeight:
+                      isNarratorBeat || !bubbleAnchor
+                        ? '64cqh'
+                        : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
+                  }}
+                >
+                  <div className="mb-0.5 flex items-center justify-between gap-2">
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                        isNarratorBeat
+                          ? 'bg-amber-500/20 text-amber-200'
+                          : 'bg-[#3d2210] text-[#fef08a]'
+                      }`}
+                    >
+                      {resolvedSpeakerName}
+                    </span>
+                    <span className="text-[0.8em] opacity-65">
+                      {isTypewriterDone ? '▼' : '…'}
+                    </span>
+                  </div>
+                  <p className="font-bold break-words whitespace-pre-wrap">{typedText}</p>
+                </div>
+                {!isNarratorBeat && bubbleAnchor && (
+                  <div
+                    className="pointer-events-none relative -mt-1 h-2 w-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]"
+                    style={{ left: `${bubbleLeftPct}%` }}
+                  />
+                )}
+              </div>
+            )}
+
+            {/* OPTIONAL CLASSIC SUBTITLE MODE BAR (Full Text Visible, Never Clipped!) */}
+            {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
+              <div
+                onClick={advanceBeat}
+                className="absolute right-3 bottom-2.5 left-3 z-20 max-h-[64cqh] cursor-pointer overflow-y-auto rounded-xl border-2 border-amber-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
+              >
+                <div className="flex items-center justify-between text-xs font-black text-amber-300">
+                  <span>{resolvedSpeakerName}</span>
+                  <span className="text-[10px] text-slate-400">
+                    {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
                   </span>
                 </div>
-                <p className="font-bold break-words">{typedText}</p>
+                <p
+                  className="mt-1 font-bold break-words whitespace-pre-wrap text-amber-50"
+                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                >
+                  {typedText}
+                </p>
               </div>
-              {!isNarratorBeat && bubbleAnchor && (
-                <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
-              )}
-            </div>
-          )}
-
-          {/* OPTIONAL CLASSIC SUBTITLE MODE BAR (Only when user switches bubbleMode OFF) */}
-          {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
-            <div
-              onClick={advanceBeat}
-              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer rounded-xl border-2 border-amber-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
-            >
-              <div className="flex items-center justify-between text-xs font-black text-amber-300">
-                <span>{resolvedSpeakerName}</span>
-                <span className="text-[10px] text-slate-400">
-                  {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
-                {typedText}
-              </p>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </main>
 
-      {/* SLIM BOTTOM ACTION BAR (Zero Stage Overlap, Desktop & Mobile Friendly) */}
-      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1">
+      {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
+      <div className="hidden max-md:block [@media(max-height:540px)]:block">
+        {/* Top-Left Minimal Floating Pill: Compact Exit + Carriage Badge */}
+        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100vw-92px)] items-center gap-1">
+          <button
+            type="button"
+            onClick={() => handleExitTrain(returnZone)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/75 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:scale-95"
+          >
+            <span>← 返回</span>
+          </button>
+          <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full border border-emerald-500/50 bg-slate-950/85 px-2.5 py-1 text-[10px] font-black text-emerald-100 shadow-lg backdrop-blur-xs">
+            <span className="truncate">
+              {currentChapter.code} · {currentChapter.name}
+            </span>
+            <span className="shrink-0 text-amber-300">
+              {doorUnlocked ? '✓' : `${inspectedRequiredCount}/${requiredClues.length}`}
+            </span>
+          </span>
+        </div>
+
+        {/* Top-Right Single ≡ 更多 Menu Toggle */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          className="fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border border-amber-300/70 bg-slate-950/90 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:scale-95"
+          aria-expanded={mobileMenuOpen}
+          aria-label="更多菜单"
+        >
+          <span>{mobileMenuOpen ? '✕ 关闭' : '≡ 更多'}</span>
+        </button>
+
+        {/* Scrollable Dropdown Menu + Backdrop */}
+        {mobileMenuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto rounded-xl border-2 border-amber-400/55 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl">
+              {/* Current Carriage Status & Objective Cue */}
+              <div className="mb-2 rounded-lg border border-amber-400/30 bg-amber-950/35 px-2.5 py-1.5 text-[11px] leading-snug text-amber-100">
+                <div className="mb-0.5 flex items-center justify-between gap-2">
+                  <span className="font-black text-amber-300">
+                    {currentChapter.code} · {currentChapter.name}
+                  </span>
+                  <span className="rounded bg-rose-950/85 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+                    💀 死局 {trainDeathCount}/2
+                  </span>
+                </div>
+                <p className="text-[10px] text-amber-100/90">
+                  {stageMode === 'cutscene'
+                    ? '🎬 剧情演出中（点击画面或右下角继续）'
+                    : doorUnlocked
+                      ? '✨ 本节线索已查清！可前往下一节车厢'
+                      : `🧭 ${currentChapter.ambientHint}`}
+                </p>
+              </div>
+
+              {/* 6-Carriage Switcher */}
+              <div className="mb-2.5">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-amber-300/90">
+                  🚂 车厢快捷切换
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {K404_CARRIAGE_CHAPTERS.map((ch, idx) => {
+                    const isCurrent = idx === carriageIndex;
+                    const isCleared = clearedCarriages.includes(idx);
+                    const maxUnlocked = Math.max(
+                      highestUnlockedCarriage,
+                      doorUnlocked
+                        ? Math.min(K404_CARRIAGE_CHAPTERS.length - 1, carriageIndex + 1)
+                        : carriageIndex
+                    );
+                    const isUnlocked = idx <= maxUnlocked || isCleared;
+                    const isTarget = !isCleared && idx === maxUnlocked;
+                    const badge = isCleared ? '✓' : isTarget ? '★' : '🔒';
+                    return (
+                      <button
+                        key={ch.index}
+                        type="button"
+                        onClick={() => {
+                          handleJumpToCarriage(idx);
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1.5 text-[10px] font-black transition ${
+                          isCurrent
+                            ? isCleared
+                              ? 'border-emerald-300 bg-emerald-500/25 text-emerald-100'
+                              : 'border-amber-300 bg-amber-500/25 text-amber-100'
+                            : isCleared
+                              ? 'border-emerald-500/50 bg-emerald-950/65 text-emerald-200'
+                              : isUnlocked
+                                ? 'border-amber-500/60 bg-amber-950/65 text-amber-200'
+                                : 'border-slate-800 bg-slate-900/70 text-slate-500'
+                        }`}
+                      >
+                        <span>{badge}</span>
+                        <span>{CARRIAGE_SHORT_NAMES[idx]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Exploration Aids & Display Toggles */}
+              <div className="mb-2.5">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-amber-300/90">
+                  🧭 探索辅助与显示
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowWayfinder((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showWayfinder
+                        ? 'border-amber-400/80 bg-amber-950/85 text-amber-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🧭 指引：{showWayfinder ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleTriggerHint();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="rounded-lg border border-yellow-400/70 bg-yellow-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-yellow-200"
+                  >
+                    💡 渐进提示
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHints((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showHints
+                        ? 'border-cyan-400/80 bg-cyan-950/85 text-amber-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🔍 提示框：{showHints ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBubbleMode((v) => !v)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                  </button>
+                  {otherworldUnlocked && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleToggleOtherworld();
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`col-span-2 rounded-lg border px-2 py-1.5 text-left text-[11px] font-black ${
+                        inOtherworld
+                          ? 'border-red-500/80 bg-red-950/90 text-red-200'
+                          : 'border-sky-400/75 bg-sky-950/85 text-sky-200'
+                      }`}
+                    >
+                      {inOtherworld ? '🩸 当前：冥轨里世界（点此切回表世界）' : '🌤 当前：表世界（点此切入里世界）'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="col-span-2 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    {muted ? '🔇 配乐音效：已静音（点击开启）' : '🔊 配乐音效：开启中（点击静音）'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Manual, Archive, Map & Exit */}
+              <div className="space-y-1.5 border-t border-slate-800 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!muted) horrorAudio.playPaperRustle();
+                    setHighlightNoteId(null);
+                    setMobileMenuOpen(false);
+                    setShowManual(true);
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-amber-500/55 bg-amber-950/70 px-2.5 py-1.5 text-[11px] font-black text-amber-100"
+                >
+                  <span>📜 守则与线索手账</span>
+                  <span className="text-[10px] text-amber-300">
+                    {collectedNotes.length}/{TRUTH_NOTES.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowArchive(true);
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-teal-500/45 bg-teal-950/60 px-2.5 py-1.5 text-[11px] font-bold text-teal-100"
+                >
+                  <span>📖 怪谈异常档案</span>
+                  <span className="text-[10px] text-teal-300">
+                    {save.discoveredAnomalies.length}/{TRAIN_ANOMALIES.length}
+                  </span>
+                </button>
+
+                <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenMap();
+                    }}
+                    className="rounded-lg border border-sky-500/45 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-sky-200"
+                  >
+                    🗺️ 地图
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      clearTimers();
+                      cancelCinematicShot(liveRef.current.cinematicCam);
+                      setPhase('lobby');
+                    }}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-slate-200"
+                  >
+                    📑 目录
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleExitTrain(returnZone);
+                    }}
+                    className="rounded-lg border border-amber-400/75 bg-amber-950/85 px-2 py-1.5 text-[11px] font-black text-amber-100"
+                  >
+                    ← 退出
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Bottom Floating Minimal Controls */}
+        {stageMode === 'cutscene' ? (
+          <button
+            type="button"
+            onClick={advanceBeat}
+            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/85 bg-amber-500/95 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+          >
+            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+          </button>
+        ) : (
+          <>
+            {/* Bottom-Left Compact Floating Walk & Previous Carriage Pills */}
+            <div className="fixed bottom-2 left-2 z-30 flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="向左走"
+                onPointerDown={() => {
+                  liveRef.current.keyLeft = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-400/45 bg-slate-950/85 text-slate-100 shadow-md backdrop-blur-xs active:bg-amber-500 active:text-slate-950"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="向右走"
+                onPointerDown={() => {
+                  liveRef.current.keyRight = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-400/45 bg-slate-950/85 text-slate-100 shadow-md backdrop-blur-xs active:bg-amber-500 active:text-slate-950"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              {carriageIndex > 0 && (
+                <button
+                  type="button"
+                  onClick={handleGoPrevCarriage}
+                  className="inline-flex h-8 items-center rounded-full border border-sky-400/55 bg-slate-950/85 px-2 text-[10px] font-black text-sky-100 shadow-md backdrop-blur-xs active:scale-95"
+                >
+                  ← 上节
+                </button>
+              )}
+            </div>
+
+            {/* Bottom-Right Compact Floating Investigate / Next Carriage Pills */}
+            <div className="fixed right-2 bottom-2 z-30 flex max-w-[56vw] flex-wrap items-center justify-end gap-1">
+              {nearbyClue && (
+                <button
+                  type="button"
+                  onClick={() => startClueCutscene(nearbyClue)}
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-amber-400 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+                >
+                  <span>{nearbyClue.emoji}</span>
+                  <span className="max-w-[116px] truncate">
+                    {inspectedClues.includes(nearbyClue.id) ? '重温' : '调查'}
+                    {getCleanClueTitle(nearbyClue)}
+                  </span>
+                </button>
+              )}
+              {!nearbyClue && !doorUnlocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextClue = currentChapter.clues.find((c) => !inspectedClues.includes(c.id));
+                    if (nextClue) {
+                      const nr = getClueHitRect(nextClue);
+                      liveRef.current.walkTargetX = Math.max(58, Math.min(578, nr.x + nr.w / 2));
+                      liveRef.current.pendingClueId = nextClue.id;
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-400/70 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-amber-200 shadow-lg backdrop-blur-xs active:scale-95"
+                >
+                  <span>🔍 下处线索</span>
+                </button>
+              )}
+              {(doorUnlocked || carriageIndex < highestUnlockedCarriage) && (
+                <button
+                  type="button"
+                  onClick={handleGoNextCarriage}
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-emerald-300 bg-gradient-to-r from-emerald-400 to-teal-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+                >
+                  <span>
+                    {carriageIndex < K404_CARRIAGE_CHAPTERS.length - 1 ? '下一节 →' : '🌅 破晓 →'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* SLIM BOTTOM ACTION BAR (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
+      <footer className="z-20 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
             <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-amber-200/90">

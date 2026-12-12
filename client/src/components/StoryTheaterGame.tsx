@@ -255,6 +255,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [showHints, setShowHints] = useState<boolean>(false);
   const [showDeathGallery, setShowDeathGallery] = useState<boolean>(false);
   const [showActDrawer, setShowActDrawer] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [dialogueMode, setDialogueMode] = useState<'bubble' | 'footer'>('bubble');
   const [activeMinigame, setActiveMinigame] = useState<MysteryMinigameId | null>(null);
   const [climaxSolvedThisRun, setClimaxSolvedThisRun] = useState<boolean>(false);
@@ -1869,8 +1870,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0a0714] text-amber-50 select-none">
-      {/* Top Slim HUD Bar (ultra-slim 36px on short landscape like 844x390 so stage keeps >= 240px height!) */}
-      <header className="safe-pl safe-pr flex h-10 shrink-0 items-center justify-between gap-2 border-b border-amber-400/25 bg-[#150e28]/95 px-2.5 sm:h-11 sm:px-4 [@media(max-height:460px)]:h-9 [@media(max-height:460px)]:px-2">
+      {/* Top Slim HUD Bar (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
+      <header className="safe-pl safe-pr flex h-10 shrink-0 items-center justify-between gap-2 border-b border-amber-400/25 bg-[#150e28]/95 px-2.5 sm:h-11 sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <span className="shrink-0 rounded-md border border-amber-400/40 bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-200 sm:px-2 [@media(max-height:460px)]:text-[10px]">
             第 {actIndex + 1}/{book.acts.length} 幕
@@ -1985,9 +1986,9 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         </div>
       </header>
 
-      {/* Slim Dedicated System Roast / Walk Hint Strip ABOVE the 16:9 Stage (Zero Stage Overlap!) */}
+      {/* Slim Dedicated System Roast / Walk Hint Strip ABOVE the 16:9 Stage (Desktop; hidden on mobile/compact fullscreen) */}
       {phase === 'playing' && (currentBeat?.systemNote || (actStep === 'walk' && currentAct?.walkObjective)) && (
-        <div className="shrink-0 border-b border-fuchsia-500/25 bg-gradient-to-r from-[#170c2b] via-[#1f1038] to-[#170c2b] px-3 py-1 sm:py-1.5 [@media(max-height:460px)]:py-0.5">
+        <div className="shrink-0 border-b border-fuchsia-500/25 bg-gradient-to-r from-[#170c2b] via-[#1f1038] to-[#170c2b] px-3 py-1 sm:py-1.5 max-md:hidden [@media(max-height:540px)]:hidden">
           {currentBeat?.systemNote ? (
             <div className="mx-auto flex max-w-4xl items-center justify-center gap-1.5 text-center text-[11px] font-bold text-fuchsia-100 sm:text-xs [@media(max-height:460px)]:text-[10px]">
               <span className="shrink-0 text-sm [@media(max-height:460px)]:text-xs">🤖</span>
@@ -2002,19 +2003,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         </div>
       )}
 
-      {/* Center 16:9 Stage Viewport — Bulletproof Container-Query 16:9 Fit Across 1280x720, 1024x768, 768x1024, 844x390 & 390x844 */}
-      <main className="relative flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1.5 py-1 sm:px-3 sm:py-1.5 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5">
+      {/* Center 16:9 Stage Viewport — Fullscreen on Mobile/Compact, Crisp Framed 16:9 on Desktop */}
+      <main className="relative flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1.5 py-1 sm:px-3 sm:py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0">
         <div
           className="relative flex h-full w-full items-center justify-center"
           style={{ containerType: 'size' }}
         >
           <div
-            className="relative aspect-video overflow-hidden rounded-xl border-2 border-amber-400/45 bg-[#0e091b] shadow-2xl"
-            style={{
-              width: 'min(100cqw, calc(100cqh * 16 / 9))',
-              height: 'min(100cqh, calc(100cqw * 9 / 16))',
-              containerType: 'inline-size',
-            }}
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] w-[min(100cqw,calc(100cqh*16/9))] overflow-hidden rounded-xl border-2 border-amber-400/45 bg-[#0e091b] shadow-2xl max-md:h-[min(100dvh,calc(100vw*9/16))] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:h-[min(100dvh,calc(100vw*9/16))] [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
+            style={{ containerType: 'size' }}
           >
             {/* Native 1280×720 2× Pixel Canvas */}
             <canvas
@@ -2032,28 +2029,22 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             {/* Koi-Fish-Density Micro-Particle Overlay */}
             <KoiParticleOverlay ref={koiRef} zIndexClass="z-20" />
 
-            {/* Compact Floating Pixel Speech Bubble — Anchored Strictly ABOVE Actors (Zero Occlusion!) */}
+            {/* Floating Pixel Speech Bubble — 100% Full Text Visible, Never Clipped! */}
             {phase === 'playing' && currentBeat && dialogueMode === 'bubble' && (() => {
               if (speakerAnchor) {
-                const xPct = (speakerAnchor.x / STAGE_W) * 100;
-                const onLeftHalf = speakerAnchor.x < STAGE_W / 2;
-                // Anchor strictly ABOVE the speaker's head + emote bubble so the box grows UPWARD into open backdrop and NEVER covers any actor!
-                const bottomPct = clamp(((STAGE_H - (speakerAnchor.y - 92)) / STAGE_H) * 100, 48, 70);
-                const sideOffsetPct = onLeftHalf
-                  ? clamp(xPct + 2.5, 4, 58)
-                  : clamp(100 - xPct + 2.5, 4, 58);
-                const maxAvailPct = Math.max(32, 95 - sideOffsetPct);
-                const bubbleStyle: React.CSSProperties = onLeftHalf
-                  ? {
-                      left: `${sideOffsetPct}%`,
-                      bottom: `${bottomPct}%`,
-                      maxWidth: `min(258px, 46cqw, ${maxAvailPct}%)`,
-                    }
-                  : {
-                      right: `${sideOffsetPct}%`,
-                      bottom: `${bottomPct}%`,
-                      maxWidth: `min(258px, 46cqw, ${maxAvailPct}%)`,
-                    };
+                const leftPct = clamp((speakerAnchor.x / STAGE_W) * 100, 24, 76);
+                const bottomPct = clamp(
+                  ((STAGE_H - (speakerAnchor.y - 72)) / STAGE_H) * 100,
+                  18,
+                  44
+                );
+                const bubbleStyle: React.CSSProperties = {
+                  left: `${leftPct}%`,
+                  bottom: `${bottomPct}%`,
+                  transform: `translateX(-${leftPct}%)`,
+                  maxWidth: 'min(340px, 66cqw)',
+                  minWidth: 'min(164px, 38cqw)',
+                };
 
                 return (
                   <div
@@ -2064,70 +2055,56 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       advanceBeat();
                     }}
                     style={bubbleStyle}
-                    className="absolute z-25 cursor-pointer transition-[left,right,bottom] duration-150 ease-out"
+                    className="absolute z-25 cursor-pointer transition-[left,bottom] duration-150 ease-out"
                     role="button"
                     aria-label="点击继续对话"
                   >
-                    <div className="relative rounded-lg border-2 border-[#22132e] bg-[#fffdf4]/95 px-[1.2cqw] py-[0.75cqw] text-[#22132e] shadow-[2px_2px_0_rgba(18,11,30,0.88)] ring-1 ring-amber-300/75 ring-inset transition hover:bg-white sm:rounded-xl">
+                    <div
+                      className="relative max-h-[64cqh] overflow-y-auto rounded-xl border-2 border-[#22132e] bg-[#fffdf4]/96 px-3 py-2 text-[#22132e] shadow-[2px_2px_0_rgba(18,11,30,0.88)] ring-1 ring-amber-300/75 ring-inset transition hover:bg-white"
+                      style={{
+                        fontSize: 'clamp(10px, 1.85cqw, 12.5px)',
+                        lineHeight: 1.4,
+                        maxHeight: `min(64cqh, ${Math.max(46, 94 - bottomPct)}cqh)`,
+                      }}
+                    >
                       {/* Compact Speaker Nameplate Header */}
-                      <div className="mb-0.5 flex items-center justify-between gap-1">
-                        <span
-                          className="inline-flex max-w-full items-center gap-0.5 rounded bg-[#22132e] px-1.5 py-0.5 leading-none font-black text-amber-200"
-                          style={{ fontSize: 'clamp(8px, 1.35cqw, 10px)' }}
-                        >
+                      <div className="mb-0.5 flex items-center justify-between gap-1.5">
+                        <span className="inline-flex max-w-full items-center gap-0.5 rounded bg-[#22132e] px-1.5 py-0.5 text-[0.86em] leading-none font-black text-amber-200">
                           <span className="shrink-0">{currentBeat.speakerEmoji}</span>
                           <span className="truncate">{currentBeat.speakerName}</span>
                         </span>
                         {isTypewriterDone && (
-                          <span className="shrink-0 animate-bounce text-[8px] font-black text-amber-600">
+                          <span className="shrink-0 animate-bounce text-[0.8em] font-black text-amber-600">
                             ▼
                           </span>
                         )}
                       </div>
 
-                      {/* Proportional Compact Crisp Typewriter Speech Copy (No chunky native scrollbar!) */}
-                      <div
-                        className="no-scrollbar max-h-[9em] overflow-y-auto leading-[1.38] font-bold break-words text-[#23142e]"
-                        style={{ fontSize: 'clamp(8.5px, 1.5cqw, 11px)' }}
-                      >
+                      {/* Full Readable Typewriter Speech Copy (Zero Truncation!) */}
+                      <div className="font-bold break-words whitespace-pre-wrap text-[#23142e]">
                         {fullBeatText.slice(0, typedChars)}
                         {!isTypewriterDone && (
                           <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-600 align-middle" />
                         )}
                       </div>
 
-                      {/* Pixel-Art Speech Tail pointing down-left or down-right toward the speaker */}
-                      {onLeftHalf ? (
-                        <svg
-                          width="13"
-                          height="9"
-                          viewBox="0 0 13 9"
-                          shapeRendering="crispEdges"
-                          className="pointer-events-none absolute -bottom-[8px] left-2.5"
-                          aria-hidden="true"
-                        >
-                          <polygon points="0,0 11,0 2,8" fill="#22132e" />
-                          <polygon points="2,0 9,0 3,6" fill="#fffdf4" />
-                        </svg>
-                      ) : (
-                        <svg
-                          width="13"
-                          height="9"
-                          viewBox="0 0 13 9"
-                          shapeRendering="crispEdges"
-                          className="pointer-events-none absolute right-2.5 -bottom-[8px]"
-                          aria-hidden="true"
-                        >
-                          <polygon points="2,0 13,0 11,8" fill="#22132e" />
-                          <polygon points="4,0 11,0 10,6" fill="#fffdf4" />
-                        </svg>
+                      {currentBeat.systemNote && (
+                        <div className="mt-1 hidden rounded border border-fuchsia-400/35 bg-fuchsia-950/12 px-1.5 py-0.5 text-[0.84em] leading-snug font-bold text-fuchsia-900 max-md:block [@media(max-height:540px)]:block">
+                          🤖 {currentBeat.systemNote}
+                        </div>
                       )}
                     </div>
+
+                    {/* Pointer Tail aligned directly over the speaking character */}
+                    <div
+                      className="pointer-events-none relative -mt-1 h-2 w-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#22132e] bg-[#fffdf4]"
+                      style={{ left: `${leftPct}%` }}
+                    />
                   </div>
                 );
               }
 
-              // Off-screen Narrator / Giant Screen / Broadcast Caption Pill (Centered Top-Stage — 100% Clear of Actors!)
+              // Off-screen Narrator / Giant Screen / Broadcast Caption Pill (Full Text Visible!)
               return (
                 <div
                   key={`caption-${actIndex}-${actStep}-${beatIndex}`}
@@ -2136,32 +2113,77 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     e.stopPropagation();
                     advanceBeat();
                   }}
-                  className="absolute top-[2.5%] left-1/2 z-25 w-[min(88%,27rem)] -translate-x-1/2 cursor-pointer"
+                  style={{
+                    left: '50%',
+                    top: '6%',
+                    transform: 'translateX(-50%)',
+                    width: 'min(420px, 84cqw)',
+                  }}
+                  className="absolute z-25 cursor-pointer"
                   role="button"
                   aria-label="点击继续旁白"
                 >
-                  <div className="rounded-lg border-2 border-amber-300/80 bg-[#140c26]/92 px-2.5 py-1 text-amber-50 shadow-[0_4px_16px_rgba(0,0,0,0.65)] transition hover:border-amber-200 sm:rounded-xl sm:px-3 sm:py-1.5">
+                  <div
+                    className="max-h-[64cqh] overflow-y-auto rounded-xl border-2 border-amber-300/80 bg-[#140c26]/94 px-3 py-2 text-amber-50 shadow-[0_4px_16px_rgba(0,0,0,0.65)] transition hover:border-amber-200"
+                    style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                  >
                     <div className="mb-0.5 flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[9px] leading-none font-black text-amber-200 sm:text-[10px]">
+                      <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[0.86em] leading-none font-black text-amber-200">
                         <span>{currentBeat.speakerEmoji}</span>
                         <span>{currentBeat.speakerName}</span>
                       </span>
                       {isTypewriterDone && (
-                        <span className="animate-bounce text-[8px] font-black text-amber-300 sm:text-[9px]">
+                        <span className="animate-bounce text-[0.8em] font-black text-amber-300">
                           ▼
                         </span>
                       )}
                     </div>
-                    <div className="max-h-[3.2rem] overflow-y-auto text-[10px] leading-snug font-semibold text-amber-50 sm:max-h-[4rem] sm:text-[11px] sm:leading-[1.42] [@media(max-height:460px)]:max-h-[2.4rem] [@media(max-height:460px)]:text-[9.5px]">
+                    <div className="font-semibold break-words whitespace-pre-wrap text-amber-50">
                       {fullBeatText.slice(0, typedChars)}
                       {!isTypewriterDone && (
                         <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-300 align-middle" />
                       )}
                     </div>
+                    {currentBeat.systemNote && (
+                      <div className="mt-1 hidden rounded border border-fuchsia-400/35 bg-fuchsia-950/55 px-1.5 py-0.5 text-[0.85em] leading-snug font-bold text-fuchsia-200 max-md:block [@media(max-height:540px)]:block">
+                        🤖 {currentBeat.systemNote}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
             })()}
+
+            {/* MOBILE / COMPACT IN-STAGE SUBTITLE OVERLAY (when dialogueMode === 'footer') */}
+            {phase === 'playing' && currentBeat && dialogueMode === 'footer' && (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  advanceBeat();
+                }}
+                className="absolute right-3 bottom-2.5 left-3 z-25 hidden max-h-[64cqh] cursor-pointer overflow-y-auto rounded-xl border-2 border-amber-300/75 bg-[#140c26]/94 px-3.5 py-2 shadow-2xl max-md:block [@media(max-height:540px)]:block"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-200">
+                  <span className="inline-flex items-center gap-1">
+                    <span>{currentBeat.speakerEmoji}</span>
+                    <span>{currentBeat.speakerName}</span>
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
+                  </span>
+                </div>
+                <p
+                  className="mt-1 font-bold break-words whitespace-pre-wrap text-amber-50"
+                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                >
+                  {fullBeatText.slice(0, typedChars)}
+                  {!isTypewriterDone && (
+                    <span className="ml-0.5 inline-block h-2.5 w-1 animate-pulse bg-amber-300 align-middle" />
+                  )}
+                </p>
+              </div>
+            )}
 
             {/* Death Gag In-Progress Pill (stays over the pixel gag animation) */}
             {phase === 'death_gag' && activeDeath && !deathCardReady && (
@@ -2346,11 +2368,255 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         )}
       </main>
 
-      {/* Bottom Dialogue Controls BELOW the 16:9 Stage (Slim 34–38px Action Bar in Bubble Mode, or Classic Docked RPG Footer!) */}
+      {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
+      <div className="hidden max-md:block [@media(max-height:540px)]:block">
+        {/* Top-Left Minimal Floating Pill: Compact Return + Current Act Badge */}
+        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100vw-92px)] items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              onExit();
+            }}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-400/65 bg-[#150e28]/90 px-2.5 py-1 text-[11px] font-black text-rose-100 shadow-lg backdrop-blur-xs active:scale-95"
+          >
+            <span>← 返回</span>
+          </button>
+          <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full border border-amber-400/50 bg-[#150e28]/88 px-2.5 py-1 text-[10px] font-black text-amber-100 shadow-lg backdrop-blur-xs">
+            <span className="shrink-0 text-amber-300">
+              第{actIndex + 1}/{book.acts.length}幕
+            </span>
+            <span className="truncate text-amber-50/90">· {currentAct?.title}</span>
+          </span>
+        </div>
+
+        {/* Top-Right Single ≡ 更多 Menu Toggle */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          className="fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border border-amber-300/75 bg-[#150e28]/92 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:scale-95"
+          aria-expanded={mobileMenuOpen}
+          aria-label="更多菜单"
+        >
+          <span>{mobileMenuOpen ? '✕ 关闭' : '≡ 更多'}</span>
+        </button>
+
+        {/* Scrollable Dropdown Menu + Backdrop */}
+        {mobileMenuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto rounded-xl border-2 border-amber-400/55 bg-[#150e28]/96 p-2.5 text-xs text-amber-50 shadow-2xl">
+              {/* Current Act Status & System Note / Walk Hint */}
+              <div className="mb-2 rounded-lg border border-amber-400/30 bg-amber-950/35 px-2.5 py-1.5 text-[11px] leading-snug text-amber-100">
+                <div className="mb-0.5 flex items-center justify-between gap-2">
+                  <span className="font-black text-amber-300">
+                    第 {actIndex + 1}/{book.acts.length} 幕 · {currentAct?.title}
+                  </span>
+                  <span className="shrink-0 rounded bg-sky-950/85 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                    {statusText}
+                  </span>
+                </div>
+                {currentBeat?.systemNote && (
+                  <p className="mt-1 text-[10px] text-fuchsia-200">🤖 {currentBeat.systemNote}</p>
+                )}
+                {!currentBeat?.systemNote && actStep === 'walk' && currentAct?.walkObjective?.hint && (
+                  <p className="mt-1 text-[10px] text-amber-100/90">
+                    🧭 {currentAct.walkObjective.hint}
+                  </p>
+                )}
+              </div>
+
+              {/* Act Quick-Jump Switcher */}
+              <div className="mb-2.5">
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="text-[10px] font-black tracking-wide text-amber-300/90">
+                    📖 选幕跳转
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMobileMenuOpen(false);
+                      setShowActDrawer(true);
+                    }}
+                    className="text-[10px] font-bold text-sky-300 underline"
+                  >
+                    完整章节目录 →
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {book.acts.map((act, idx) => {
+                    const unlocked = idx <= maxUnlockedAct;
+                    const active = idx === actIndex;
+                    return (
+                      <button
+                        key={act.id}
+                        type="button"
+                        disabled={!unlocked}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setMobileMenuOpen(false);
+                          startAct(idx);
+                        }}
+                        className={`rounded-lg border px-1.5 py-1 text-center text-[10px] font-black transition ${
+                          active
+                            ? 'border-amber-300 bg-amber-500/30 text-amber-100'
+                            : unlocked
+                              ? 'border-amber-400/35 bg-amber-950/35 text-amber-200'
+                              : 'border-slate-800 bg-slate-900/60 text-slate-500'
+                        }`}
+                      >
+                        {unlocked ? `第 ${idx + 1} 幕` : `🔒 ${idx + 1}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Climax Minigame & Display Toggles */}
+              <div className="mb-2.5">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-amber-300/90">
+                  ⚙️ 剧场辅助与显示
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {phase === 'playing' && currentAct?.id === climaxSpec.actId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        horrorAudio.playLeverPull();
+                        setMobileMenuOpen(false);
+                        setActiveMinigame(climaxSpec.gameId);
+                      }}
+                      className={`col-span-2 rounded-lg border px-2 py-1.5 text-left text-[11px] font-black ${
+                        climaxSolvedThisRun
+                          ? 'border-emerald-400/60 bg-emerald-950/65 text-emerald-100'
+                          : 'border-fuchsia-300/75 bg-fuchsia-950/70 text-fuchsia-100'
+                      }`}
+                    >
+                      {climaxSpec.propEmoji}{' '}
+                      {climaxSolvedThisRun
+                        ? `${climaxSpec.shortBtnLabel} ✓（重玩）`
+                        : `${climaxSpec.shortBtnLabel} +25🍯`}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      horrorAudio.playButtonPress();
+                      setShowHints((v) => !v);
+                    }}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showHints
+                        ? 'border-amber-300 bg-amber-400/25 text-amber-100'
+                        : 'border-white/15 bg-white/5 text-slate-200'
+                    }`}
+                  >
+                    🔍 提示框：{showHints ? '开' : '关'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setDialogueMode((m) => (m === 'bubble' ? 'footer' : 'bubble'));
+                    }}
+                    className="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    {dialogueMode === 'bubble' ? '💬 气泡模式' : '📜 字幕模式'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="col-span-2 rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    {muted ? '🔇 背景配乐：已静音（点击开启）' : '🎵 背景配乐：开启中（点击静音）'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Death Gallery, Map, Lobby & Exit */}
+              <div className="space-y-1.5 border-t border-amber-400/20 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    horrorAudio.playButtonPress();
+                    setMobileMenuOpen(false);
+                    setShowDeathGallery(true);
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-rose-400/45 bg-rose-950/60 px-2.5 py-1.5 text-[11px] font-black text-rose-100"
+                >
+                  <span>💀 死亡图鉴</span>
+                  <span className="text-[10px] text-rose-200">
+                    {discoveredDeathIds.length}/{allDeaths.length}
+                  </span>
+                </button>
+
+                <div className={`grid gap-1.5 pt-0.5 ${onOpenMap ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                  {onOpenMap && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenMap();
+                      }}
+                      className="rounded-lg border border-sky-400/40 bg-sky-950/50 px-2 py-1.5 text-[11px] font-bold text-sky-100"
+                    >
+                      🗺️ 地图
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMobileMenuOpen(false);
+                      setPhase('lobby');
+                    }}
+                    className="rounded-lg border border-amber-400/40 bg-amber-950/45 px-2 py-1.5 text-[11px] font-bold text-amber-100"
+                  >
+                    📑 目录
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMobileMenuOpen(false);
+                      onExit();
+                    }}
+                    className="rounded-lg border border-rose-400/60 bg-rose-950/80 px-2 py-1.5 text-[11px] font-black text-rose-100"
+                  >
+                    ← 退出
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Bottom-Right Tiny Floating Continue Pill During Dialogue */}
+        {phase === 'playing' && currentBeat && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              advanceBeat();
+            }}
+            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300/85 bg-amber-400/95 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+          >
+            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Bottom Dialogue Controls BELOW the 16:9 Stage (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
       {phase === 'playing' && currentBeat && dialogueMode === 'bubble' && (
         <section
           onClick={advanceBeat}
-          className="safe-pb safe-pl safe-pr flex h-9 shrink-0 cursor-pointer items-center justify-between gap-2 border-t border-amber-400/35 bg-[#140d26]/95 px-2.5 shadow-lg transition hover:border-amber-300/60 sm:h-10 sm:px-4 [@media(max-height:460px)]:h-8 [@media(max-height:460px)]:px-2"
+          className="safe-pb safe-pl safe-pr flex h-9 shrink-0 cursor-pointer items-center justify-between gap-2 border-t border-amber-400/35 bg-[#140d26]/95 px-2.5 shadow-lg transition hover:border-amber-300/60 sm:h-10 sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden"
         >
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <span className="inline-flex min-w-0 items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-extrabold text-amber-200 [@media(max-height:460px)]:text-[10px]">
@@ -2396,7 +2662,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       {phase === 'playing' && currentBeat && dialogueMode === 'footer' && (
         <section
           onClick={advanceBeat}
-          className="safe-pb shrink-0 cursor-pointer border-t-2 border-amber-300/65 bg-gradient-to-b from-[#170f2e] to-[#100920] px-3 py-2 shadow-2xl transition hover:border-amber-200 sm:px-5 sm:py-2.5 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1"
+          className="safe-pb shrink-0 cursor-pointer border-t-2 border-amber-300/65 bg-gradient-to-b from-[#170f2e] to-[#100920] px-3 py-2 shadow-2xl transition hover:border-amber-200 sm:px-5 sm:py-2.5 max-md:hidden [@media(max-height:540px)]:hidden"
         >
           <div className="mx-auto max-w-4xl">
             <div className="mb-1 flex items-center justify-between gap-2 [@media(max-height:460px)]:mb-0.5">
@@ -2436,7 +2702,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               </div>
             </div>
 
-            <div className="max-h-[4.2rem] min-h-[2.4rem] overflow-y-auto text-xs leading-relaxed text-amber-50 sm:min-h-[2.8rem] sm:text-sm [@media(max-height:460px)]:max-h-[2.45rem] [@media(max-height:460px)]:min-h-[1.75rem] [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-snug">
+            <div className="max-h-[6rem] min-h-[2.4rem] overflow-y-auto text-xs leading-relaxed text-amber-50 sm:min-h-[2.8rem] sm:text-sm">
               {fullBeatText.slice(0, typedChars)}
               {!isTypewriterDone && (
                 <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-amber-300 align-middle" />

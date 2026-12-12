@@ -285,7 +285,12 @@ export function AdminDebugModal({
 
   useEffect(() => {
     if (!unlocked) {
-      passwordInputRef.current?.focus();
+      // Only auto-focus on desktop fine-pointer devices; on mobile/Android APK let the user tap the input smoothly without soft-keyboard resize bounce
+      const isTouch =
+        typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+      if (!isTouch) {
+        passwordInputRef.current?.focus();
+      }
     }
   }, [unlocked]);
 
@@ -313,29 +318,46 @@ export function AdminDebugModal({
 
   const handlePasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!password.trim() || authLoading) return;
+    const entered = password.trim();
+    if (!entered || authLoading) return;
     setAuthLoading(true);
     setAuthError(null);
+    const unlockNow = () => {
+      soundEngine.playSecretUnlock();
+      setPassword('');
+      setAuthError(null);
+      onUnlockSuccess();
+    };
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password: entered }),
       });
       if (res.ok) {
-        soundEngine.playSecretUnlock();
-        setPassword('');
-        setAuthError(null);
-        onUnlockSuccess();
+        unlockNow();
+      } else if (res.status === 404 || res.status === 405 || res.status >= 500) {
+        // Pure-static GitHub Pages / Offline Android APK fallback
+        if (entered === 'admin123') {
+          unlockNow();
+        } else {
+          soundEngine.playHurt();
+          setAuthError('密码错误，请重试（离线版默认 admin123）');
+        }
       } else {
         soundEngine.playHurt();
         setAuthError('密码错误，请重试');
         passwordInputRef.current?.select();
       }
     } catch {
-      soundEngine.playHurt();
-      setAuthError('网络请求失败，请检查后端服务是否已启动');
+      // Offline APK / static site without Express backend: validate against default admin password
+      if (entered === 'admin123') {
+        unlockNow();
+      } else {
+        soundEngine.playHurt();
+        setAuthError('密码错误，请重试（离线版默认 admin123）');
+      }
     } finally {
       setAuthLoading(false);
     }
@@ -378,21 +400,23 @@ export function AdminDebugModal({
   if (!unlocked) {
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
-        onClick={handleClose}
+        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/82 p-3 pt-4 backdrop-blur-sm sm:items-center sm:p-4"
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
       >
         <div
-          className="w-full max-w-md overflow-hidden rounded-3xl border-2 border-indigo-400/60 bg-slate-950/95 text-slate-100 shadow-[0_0_50px_rgba(99,102,241,0.3)]"
+          className="my-auto w-full max-w-md overflow-hidden rounded-3xl border-2 border-indigo-400/60 bg-slate-950/95 text-slate-100 shadow-[0_0_50px_rgba(99,102,241,0.3)]"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-slate-800 bg-gradient-to-r from-indigo-950/90 via-slate-900/95 to-purple-950/85 px-5 py-4">
+          <div className="flex items-center justify-between border-b border-slate-800 bg-gradient-to-r from-indigo-950/90 via-slate-900/95 to-purple-950/85 px-4 py-3 sm:px-5 sm:py-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-400/60 bg-indigo-500/20 text-indigo-200">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-indigo-400/60 bg-indigo-500/20 text-indigo-200 sm:h-9 sm:w-9">
                 <KeyRound className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="text-base font-black text-white">🔐 管理员模式验证</h2>
-                <p className="text-[11px] text-slate-400">解锁地牢开发者控制台与全要素测试</p>
+                <h2 className="text-sm font-black text-white sm:text-base">🔐 管理员模式验证</h2>
+                <p className="text-[10px] text-slate-400 sm:text-[11px]">解锁地牢开发者控制台与全要素测试</p>
               </div>
             </div>
             <button
@@ -405,7 +429,7 @@ export function AdminDebugModal({
             </button>
           </div>
 
-          <form onSubmit={handlePasswordSubmit} className="space-y-4 p-5">
+          <form onSubmit={handlePasswordSubmit} className="space-y-3 p-4 sm:space-y-4 sm:p-5">
             <div>
               <label
                 htmlFor="dungeon-admin-password"
@@ -417,17 +441,21 @@ export function AdminDebugModal({
                 id="dungeon-admin-password"
                 ref={passwordInputRef}
                 type="password"
-                autoFocus
-                autoComplete="current-password"
+                inputMode="text"
+                enterKeyHint="done"
+                autoComplete="off"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   if (authError) setAuthError(null);
                 }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
                 onKeyDown={stopInputKeyLeak}
                 onKeyUp={stopInputKeyLeak}
                 placeholder="请输入管理员密码..."
-                className="w-full rounded-xl border-2 border-slate-700 bg-slate-900/90 px-3.5 py-2.5 text-sm font-bold text-white placeholder-slate-500 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/30"
+                className="w-full select-text rounded-xl border-2 border-slate-700 bg-slate-900/90 px-3.5 py-2.5 text-sm font-bold text-white placeholder-slate-500 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/30"
               />
             </div>
 
@@ -474,11 +502,13 @@ export function AdminDebugModal({
   // ============================================================================
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm sm:p-4"
-      onClick={handleClose}
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/82 p-2.5 backdrop-blur-sm sm:items-center sm:p-4"
+      onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border-2 border-amber-400/60 bg-slate-950/95 text-slate-100 shadow-[0_0_60px_rgba(250,204,21,0.22)]"
+        className="my-auto flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border-2 border-amber-400/60 bg-slate-950/95 text-slate-100 shadow-[0_0_60px_rgba(250,204,21,0.22)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Console Header */}

@@ -564,9 +564,10 @@ export function GhostShipMysteryGame({
   const [activeDeathId, setActiveDeathId] = useState<HorrorDeathId | null>(null);
   const [recordedDeaths, setRecordedDeaths] = useState<HorrorDeathId[]>(() => loadHorrorDeaths());
 
-  // Pearl Nautical Notebook modal & toasts
+  // Pearl Nautical Notebook modal, mobile menu & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'crew'>('clues');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   // Ending celebration stats
@@ -631,7 +632,8 @@ export function GhostShipMysteryGame({
   morseLampSolvedRef.current = morseLampSolved;
   const vaultHatchRevealPlayedRef = useRef<boolean>(false);
   const modalOpenRef = useRef(false);
-  modalOpenRef.current = showNotebook || activeMinigame !== null || activeDeathId !== null;
+  modalOpenRef.current =
+    showNotebook || activeMinigame !== null || activeDeathId !== null || mobileMenuOpen;
 
   const shipDeathCount = useMemo(
     () =>
@@ -2799,11 +2801,11 @@ export function GhostShipMysteryGame({
   const typedText = fullBeatText.slice(0, typedChars);
 
   const bubbleLeftPct = bubbleAnchor
-    ? Math.max(18, Math.min(82, (bubbleAnchor.x / SHIP_W) * 100))
+    ? Math.max(24, Math.min(76, (bubbleAnchor.x / SHIP_W) * 100))
     : 50;
   const bubbleBottomPct = bubbleAnchor
-    ? Math.max(36, Math.min(72, ((SHIP_H - bubbleAnchor.y) / SHIP_H) * 100 + 8))
-    : 64;
+    ? Math.max(18, Math.min(44, ((SHIP_H - bubbleAnchor.y) / SHIP_H) * 100))
+    : 32;
 
   const leftExit = currentDeck.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentDeck.exits.find((e) => e.side === 'right') ?? null;
@@ -2827,8 +2829,8 @@ export function GhostShipMysteryGame({
     <div className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#040914] text-slate-100">
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* SLIM TOP THEATER HUD (Single-Row @ 1280×800: 返回珊瑚岛 + 5-Act Pill + 5-Deck Navigator + Wayfinder/Hints + Notebook) */}
-      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-slate-800/90 bg-slate-950/95 px-2 py-1.5 text-[11px] sm:px-2.5 xl:flex-nowrap [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1">
+      {/* SLIM TOP THEATER HUD (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
+      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-slate-800/90 bg-slate-950/95 px-2 py-1.5 text-[11px] sm:px-2.5 xl:flex-nowrap max-md:hidden [@media(max-height:540px)]:hidden">
         {/* Left: Prominent 返回珊瑚岛 + Dynamic 5-Act Chapter Progress Pill */}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <button
@@ -2993,9 +2995,9 @@ export function GhostShipMysteryGame({
         </div>
       </header>
 
-      {/* GOLDEN NEXT-STEP NARRATIVE DIRECTIVE BANNER (Zero Stage Overlap) */}
+      {/* GOLDEN NEXT-STEP NARRATIVE DIRECTIVE BANNER (Zero Stage Overlap; hidden on mobile/compact fullscreen) */}
       <div
-        className={`shrink-0 border-b px-3 py-1 text-center text-[11px] font-bold [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[10px] ${
+        className={`shrink-0 border-b px-3 py-1 text-center text-[11px] font-bold max-md:hidden [@media(max-height:540px)]:hidden ${
           stageMode === 'cutscene'
             ? 'border-cyan-500/35 bg-gradient-to-r from-[#071428] via-[#0f294d] to-[#071428] text-cyan-100'
             : 'border-amber-400/40 bg-gradient-to-r from-[#1a1307] via-[#2b1e0a] to-[#1a1307] text-amber-100'
@@ -3010,8 +3012,8 @@ export function GhostShipMysteryGame({
         )}
       </div>
 
-      {/* MOBILE / TABLET COMPACT DECK SWITCHER STRIP (< 1280px) */}
-      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/60 bg-slate-950/90 px-2 py-1 xl:hidden">
+      {/* TABLET COMPACT DECK SWITCHER STRIP (768px..1279px & >540px tall; hidden on mobile/compact fullscreen) */}
+      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-800/60 bg-slate-950/90 px-2 py-1 xl:hidden max-md:hidden [@media(max-height:540px)]:hidden">
         {GHOST_SHIP_DECK_ORDER.map((did) => {
           const d = GHOST_SHIP_DECKS[did];
           const locked = Boolean(d.lockedUntilFiveClues && !vaultUnlocked);
@@ -3048,119 +3050,523 @@ export function GhostShipMysteryGame({
       </div>
 
       {/* MAIN 16:9 MOONLIT GALLEON PIXEL THEATER STAGE */}
-      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040812] px-2 py-1.5">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040812] px-2 py-1.5 max-md:p-0 [@media(max-height:540px)]:p-0">
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-148px)*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-cyan-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)]"
-          style={{ containerType: 'inline-size' }}
+          className="relative flex h-full w-full items-center justify-center"
+          style={{ containerType: 'size' }}
         >
-          <canvas
-            ref={canvasRef}
-            data-webgl2-scene="horror_mystery"
-            width={SHIP_W * 2}
-            height={SHIP_H * 2}
-            onMouseMove={handleCanvasMouseMove}
-            onMouseLeave={() => {
-              liveRef.current.hoveredHotspotId = null;
-            }}
-            onClick={handleCanvasClick}
-            className="pixel-art h-full w-full cursor-pointer"
-          />
-
-          {/* Top-Center Toast Pill */}
-          {toast && (
-            <div
-              className={`pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-full border px-3 py-1 text-[11px] font-black shadow-lg backdrop-blur-xs ${
-                toast.tone === 'unlock'
-                  ? 'border-emerald-400/75 bg-emerald-950/92 text-emerald-100'
-                  : toast.tone === 'clue'
-                    ? 'border-amber-400/75 bg-amber-950/92 text-amber-100'
-                    : 'border-cyan-400/60 bg-slate-950/90 text-cyan-100'
-              }`}
-            >
-              {toast.text}
-            </div>
-          )}
-
-          {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (Zero Overlap!) */}
-          {stageMode === 'cutscene' && currentBeat && bubbleMode && (
-            <div
-              onClick={(e) => {
-                e.stopPropagation();
-                advanceBeat();
+          <div
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden rounded-xl border-2 border-cyan-400/35 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)] max-md:h-[min(100dvh,calc(100vw*9/16))] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:rounded-none max-md:border-0 [@media(max-height:540px)]:h-[min(100dvh,calc(100vw*9/16))] [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:rounded-none [@media(max-height:540px)]:border-0"
+            style={{ containerType: 'size' }}
+          >
+            <canvas
+              ref={canvasRef}
+              data-webgl2-scene="horror_mystery"
+              width={SHIP_W * 2}
+              height={SHIP_H * 2}
+              onMouseMove={handleCanvasMouseMove}
+              onMouseLeave={() => {
+                liveRef.current.hoveredHotspotId = null;
               }}
-              className="absolute z-20 cursor-pointer transition-all duration-150"
-              style={
-                isNarratorBeat || !bubbleAnchor
-                  ? {
-                      left: '50%',
-                      top: '8%',
-                      transform: 'translateX(-50%)',
-                      width: 'min(380px, 80cqw)',
-                    }
-                  : {
-                      left: `${bubbleLeftPct}%`,
-                      bottom: `${bubbleBottomPct}%`,
-                      transform: 'translateX(-50%)',
-                      maxWidth: 'min(290px, 50cqw)',
-                      minWidth: 'min(156px, 34cqw)',
-                    }
-              }
-            >
+              onClick={handleCanvasClick}
+              className="pixel-art h-full w-full cursor-pointer"
+            />
+
+            {/* Top-Center Toast Pill */}
+            {toast && (
               <div
-                className={`no-scrollbar max-h-[9em] overflow-hidden rounded-xl border-2 px-2.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
-                  isNarratorBeat
-                    ? 'border-cyan-400/70 bg-[#0b1b36]/95 text-cyan-100'
-                    : 'border-[#164e63] bg-[#f8fafc]/97 text-[#0f172a]'
+                className={`pointer-events-none absolute top-2 left-1/2 z-30 max-w-[90cqw] -translate-x-1/2 rounded-full border px-3 py-1 text-center text-[11px] font-black shadow-lg backdrop-blur-xs max-md:top-9 [@media(max-height:540px)]:top-9 ${
+                  toast.tone === 'unlock'
+                    ? 'border-emerald-400/75 bg-emerald-950/92 text-emerald-100'
+                    : toast.tone === 'clue'
+                      ? 'border-amber-400/75 bg-amber-950/92 text-amber-100'
+                      : 'border-cyan-400/60 bg-slate-950/90 text-cyan-100'
                 }`}
-                style={{ fontSize: 'clamp(9px, 1.55cqw, 11.5px)', lineHeight: 1.45 }}
               >
-                <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
-                      isNarratorBeat
-                        ? 'bg-cyan-500/20 text-cyan-200'
-                        : 'bg-[#164e63] text-[#a5f3fc]'
-                    }`}
-                  >
-                    {resolvedSpeakerName}
-                  </span>
-                  <span className="text-[0.8em] opacity-65">
-                    {isTypewriterDone ? '▼' : '…'}
+                {toast.text}
+              </div>
+            )}
+
+            {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (100% Full Text Visible, Never Clipped!) */}
+            {stageMode === 'cutscene' && currentBeat && bubbleMode && (
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  advanceBeat();
+                }}
+                className="absolute z-20 cursor-pointer transition-all duration-150"
+                style={
+                  isNarratorBeat || !bubbleAnchor
+                    ? {
+                        left: '50%',
+                        top: '7%',
+                        transform: 'translateX(-50%)',
+                        width: 'min(420px, 84cqw)',
+                      }
+                    : {
+                        left: `${bubbleLeftPct}%`,
+                        bottom: `${bubbleBottomPct}%`,
+                        transform: `translateX(-${bubbleLeftPct}%)`,
+                        maxWidth: 'min(340px, 66cqw)',
+                        minWidth: 'min(164px, 38cqw)',
+                      }
+                }
+              >
+                <div
+                  className={`max-h-[64cqh] overflow-y-auto rounded-xl border-2 px-3 py-2 shadow-[0_6px_22px_rgba(0,0,0,0.65)] ${
+                    isNarratorBeat
+                      ? 'border-cyan-400/70 bg-[#0b1b36]/95 text-cyan-100'
+                      : 'border-[#164e63] bg-[#f8fafc]/97 text-[#0f172a]'
+                  }`}
+                  style={{
+                    fontSize: 'clamp(10px, 1.85cqw, 12.5px)',
+                    lineHeight: 1.4,
+                    maxHeight:
+                      isNarratorBeat || !bubbleAnchor
+                        ? '64cqh'
+                        : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
+                  }}
+                >
+                  <div className="mb-0.5 flex items-center justify-between gap-2">
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                        isNarratorBeat
+                          ? 'bg-cyan-500/20 text-cyan-200'
+                          : 'bg-[#164e63] text-[#a5f3fc]'
+                      }`}
+                    >
+                      {resolvedSpeakerName}
+                    </span>
+                    <span className="text-[0.8em] opacity-65">
+                      {isTypewriterDone ? '▼' : '…'}
+                    </span>
+                  </div>
+                  <p className="font-bold break-words whitespace-pre-wrap">{typedText}</p>
+                </div>
+                {!isNarratorBeat && bubbleAnchor && (
+                  <div
+                    className="pointer-events-none relative -mt-1 h-2 w-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#164e63] bg-[#f8fafc]"
+                    style={{ left: `${bubbleLeftPct}%` }}
+                  />
+                )}
+              </div>
+            )}
+
+            {/* OPTIONAL CLASSIC SUBTITLE MODE (Full Text Visible, Never Clipped!) */}
+            {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  advanceBeat();
+                }}
+                className="absolute right-3 bottom-2.5 left-3 z-20 max-h-[64cqh] cursor-pointer overflow-y-auto rounded-xl border-2 border-cyan-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
+              >
+                <div className="flex items-center justify-between text-xs font-black text-cyan-300">
+                  <span>{resolvedSpeakerName}</span>
+                  <span className="text-[10px] text-slate-400">
+                    {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
                   </span>
                 </div>
-                <p className="font-bold break-words">{typedText}</p>
+                <p
+                  className="mt-1 font-bold break-words whitespace-pre-wrap text-slate-50"
+                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                >
+                  {typedText}
+                </p>
               </div>
-              {!isNarratorBeat && bubbleAnchor && (
-                <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#164e63] bg-[#f8fafc]" />
-              )}
-            </div>
-          )}
-
-          {/* OPTIONAL CLASSIC SUBTITLE MODE */}
-          {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
-            <div
-              onClick={(e) => {
-                e.stopPropagation();
-                advanceBeat();
-              }}
-              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer rounded-xl border-2 border-cyan-400/70 bg-slate-950/92 px-3.5 py-2 shadow-2xl"
-            >
-              <div className="flex items-center justify-between text-xs font-black text-cyan-300">
-                <span>{resolvedSpeakerName}</span>
-                <span className="text-[10px] text-slate-400">
-                  {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed font-bold text-slate-50 sm:text-sm">
-                {typedText}
-              </p>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </main>
 
-      {/* SLIM BOTTOM ACTION BAR (Mobile D-Pad + Wayfinder Doorways + Bonus Morse Lamp + Contextual Inspect / Cross-Deck CTA) */}
-      <footer className="relative z-30 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 [@media(max-height:460px)]:py-1">
+      {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
+      <div className="hidden max-md:block [@media(max-height:540px)]:block">
+        {/* Top-Left Minimal Floating Pill: Compact Exit + Current Act/Deck Badge */}
+        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100vw-92px)] items-center gap-1">
+          <button
+            type="button"
+            onClick={handleExitShip}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/75 bg-slate-950/88 px-2.5 py-1 text-[11px] font-black text-amber-100 shadow-lg backdrop-blur-xs active:scale-95"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            <span>离开</span>
+          </button>
+          <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full border border-cyan-400/45 bg-slate-950/85 px-2.5 py-1 text-[10px] font-black text-cyan-100 shadow-lg backdrop-blur-xs">
+            <span className="shrink-0 text-amber-300">{chapterInfo.pill}</span>
+            <span className="truncate text-cyan-200/90">· {COMPACT_DECK_LABELS[deckId]}</span>
+          </span>
+        </div>
+
+        {/* Top-Right Single ≡ 更多 Menu Toggle */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          className="fixed top-1.5 right-1.5 z-35 inline-flex items-center gap-1 rounded-full border border-cyan-300/70 bg-slate-950/90 px-2.5 py-1 text-[11px] font-black text-cyan-100 shadow-lg backdrop-blur-xs active:scale-95"
+          aria-expanded={mobileMenuOpen}
+          aria-label="更多菜单"
+        >
+          <span>{mobileMenuOpen ? '✕ 关闭' : '≡ 更多'}</span>
+        </button>
+
+        {/* Scrollable Dropdown Menu + Backdrop */}
+        {mobileMenuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <div className="fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto rounded-xl border-2 border-cyan-400/55 bg-slate-950/96 p-2.5 text-xs text-slate-100 shadow-2xl">
+              {/* Current Narrative Cue & Death Codex Status */}
+              <div className="mb-2 rounded-lg border border-amber-400/30 bg-amber-950/35 px-2.5 py-1.5 text-[11px] leading-snug text-amber-100">
+                <div className="mb-0.5 flex items-center justify-between gap-2">
+                  <span className="font-black text-amber-300">{chapterInfo.pill}</span>
+                  <span className="rounded bg-rose-950/85 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+                    💀 死局 {shipDeathCount}/2
+                  </span>
+                </div>
+                <p className="text-[10px] text-amber-100/90">
+                  {stageMode === 'cutscene'
+                    ? '🎬 剧情演绎中（点击画面或右下角继续）'
+                    : chapterInfo.hint}
+                </p>
+              </div>
+
+              {/* 5-Deck Galleon Switcher */}
+              <div className="mb-2.5">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-cyan-300/90">
+                  ⚓ 船舱甲板切换
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  {GHOST_SHIP_DECK_ORDER.map((did) => {
+                    const d = GHOST_SHIP_DECKS[did];
+                    const locked = Boolean(d.lockedUntilFiveClues && !vaultUnlocked);
+                    const active = did === deckId;
+                    const isRecommended = wayfinderInfo.targetDeckId === did && !active;
+                    const deckClues = GHOST_SHIP_CLUES.filter((c) => c.deckId === did);
+                    const allDeckDone =
+                      deckClues.length > 0 &&
+                      deckClues.every((c) => sessionClues.includes(c.id)) &&
+                      (did !== 'quarterdeck' || helmCalibrated) &&
+                      (did !== 'chart_room' || astrolabeAligned);
+                    return (
+                      <button
+                        key={did}
+                        type="button"
+                        disabled={stageMode === 'cutscene'}
+                        onClick={() => {
+                          enterDeck(did);
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition disabled:opacity-50 ${
+                          active
+                            ? 'border-cyan-300 bg-cyan-500/25 text-cyan-100'
+                            : locked
+                              ? 'border-slate-800 bg-slate-900/55 text-slate-500'
+                              : isRecommended
+                                ? 'border-amber-300/80 bg-amber-500/20 text-amber-100'
+                                : allDeckDone
+                                  ? 'border-emerald-500/45 bg-emerald-950/50 text-emerald-200'
+                                  : 'border-slate-700 bg-slate-900 text-slate-200'
+                        }`}
+                      >
+                        <span>{locked ? '🔒' : allDeckDone ? '✓' : isRecommended ? '★' : '•'}</span>
+                        <span className="truncate">{COMPACT_DECK_LABELS[did]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Exploration Aids & Display Toggles */}
+              <div className="mb-2.5">
+                <div className="mb-1 text-[10px] font-black tracking-wide text-cyan-300/90">
+                  🧭 探索辅助与显示
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowWayfinder((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showWayfinder
+                        ? 'border-amber-300/80 bg-amber-500/20 text-amber-100'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🧭 指引：{showWayfinder ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerProgressiveHint();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="rounded-lg border border-amber-400/65 bg-amber-950/75 px-2 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    💡 渐进提示
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowHints((v) => !v)}
+                    className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold ${
+                      showHints
+                        ? 'border-cyan-300/80 bg-cyan-500/20 text-cyan-100'
+                        : 'border-slate-700 bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    🔍 提示框：{showHints ? '开' : '关'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBubbleMode((v) => !v)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-cyan-100"
+                  >
+                    💬 {bubbleMode ? '气泡模式' : '字幕模式'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="col-span-2 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-left text-[11px] font-bold text-slate-200"
+                  >
+                    {muted ? '🔇 配乐音效：已静音（点击开启）' : '🔊 配乐音效：开启中（点击静音）'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Notebook, Bonus Mechanisms & Navigation */}
+              <div className="space-y-1.5 border-t border-slate-800 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!mutedRef.current) {
+                      try {
+                        horrorAudio.playPaperRustle();
+                      } catch {
+                        // ignore
+                      }
+                    }
+                    setMobileMenuOpen(false);
+                    setShowNotebook(true);
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-cyan-400/55 bg-cyan-950/60 px-2.5 py-1.5 text-[11px] font-black text-cyan-100"
+                >
+                  <span>🧭 珍珠航海手账（物证/证言）</span>
+                  <span className="text-[10px] text-amber-300">
+                    {sessionClues.length}/{GHOST_SHIP_CLUES.length}
+                  </span>
+                </button>
+
+                {stageMode === 'explore' && deckId === 'quarterdeck' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      if (!mutedRef.current) {
+                        try {
+                          soundEngine.playClick();
+                        } catch {
+                          // ignore
+                        }
+                      }
+                      cancelCinematicShot(liveRef.current.cinematicCam);
+                      activeMinigameRef.current = 'ship_morse_lamp';
+                      modalOpenRef.current = true;
+                      setActiveMinigame('ship_morse_lamp');
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg border border-sky-400/60 bg-sky-950/75 px-2.5 py-1.5 text-[11px] font-bold text-sky-100"
+                  >
+                    <span>{morseLampSolved ? '✓ 冥海信号已应答' : '🔦 船首摩斯信号灯'}</span>
+                    <span className="text-[10px] text-sky-300">+30🍯</span>
+                  </button>
+                )}
+
+                {stageMode === 'explore' && showHints && deckId === 'quarterdeck' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      triggerQuarterdeckSailMechanism();
+                    }}
+                    className="w-full rounded-lg border border-amber-400/60 bg-amber-950/70 px-2.5 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    ⛵ {sailMechanismOpen ? '主桅金帆已满胀' : '拉起主桅扬帆索 / 解锁舵销'}
+                  </button>
+                )}
+
+                {stageMode === 'explore' && showHints && deckId === 'cargo_hold' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      triggerCargoBellMechanism();
+                    }}
+                    className="w-full rounded-lg border border-amber-400/60 bg-amber-950/70 px-2.5 py-1.5 text-left text-[11px] font-bold text-amber-100"
+                  >
+                    🔔 {bellMechanismPulled ? '铜钟暗索已锁死' : '拉响水密舱铜钟暗索'}
+                  </button>
+                )}
+
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      clearTimers();
+                      activeMinigameRef.current = null;
+                      modalOpenRef.current = false;
+                      setActiveMinigame(null);
+                      setPhase('lobby');
+                    }}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-slate-200"
+                  >
+                    📖 副本简介
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleExitShip();
+                    }}
+                    className="rounded-lg border border-amber-400/75 bg-amber-950/85 px-2 py-1.5 text-[11px] font-black text-amber-100"
+                  >
+                    ← 返回珊瑚岛
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Bottom Floating Minimal Controls (Overlaying bottom edge without consuming vertical height!) */}
+        {stageMode === 'cutscene' ? (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation();
+              advanceBeat();
+            }}
+            className="fixed right-2 bottom-2 z-30 inline-flex items-center gap-1 rounded-full border border-cyan-300/85 bg-cyan-400/95 px-3 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+          >
+            <span>{isTypewriterDone ? '继续 ▶' : '显示全文'}</span>
+          </button>
+        ) : (
+          <>
+            {/* Bottom-Left Compact Floating Walk & Hatch Pills */}
+            <div className="fixed bottom-2 left-2 z-30 flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="向左走"
+                onPointerDown={() => {
+                  liveRef.current.keyLeft = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyLeft = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-cyan-400/45 bg-slate-950/85 text-slate-100 shadow-md backdrop-blur-xs active:bg-cyan-400 active:text-slate-950"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="向右走"
+                onPointerDown={() => {
+                  liveRef.current.keyRight = true;
+                  liveRef.current.walkTargetX = null;
+                }}
+                onPointerUp={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerLeave={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                onPointerCancel={() => {
+                  liveRef.current.keyRight = false;
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-cyan-400/45 bg-slate-950/85 text-slate-100 shadow-md backdrop-blur-xs active:bg-cyan-400 active:text-slate-950"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              {leftExit && (
+                <button
+                  type="button"
+                  onClick={() => enterDeck(leftExit.targetDeck, { fromSide: 'left' })}
+                  className={`inline-flex h-8 items-center gap-0.5 rounded-full border px-2 text-[10px] font-black shadow-md backdrop-blur-xs ${
+                    showWayfinder && wayfinderInfo.doorSide === 'left'
+                      ? 'border-amber-300 bg-amber-500/30 text-amber-100'
+                      : 'border-slate-700 bg-slate-950/85 text-slate-200'
+                  }`}
+                >
+                  <span>←</span>
+                  <DoorOpen className="h-3 w-3" />
+                </button>
+              )}
+              {rightExit && (
+                <button
+                  type="button"
+                  onClick={() => enterDeck(rightExit.targetDeck, { fromSide: 'right' })}
+                  className={`inline-flex h-8 items-center gap-0.5 rounded-full border px-2 text-[10px] font-black shadow-md backdrop-blur-xs ${
+                    rightExit.requiresVaultUnlock && !vaultUnlocked
+                      ? 'border-slate-800 bg-slate-950/75 text-slate-500'
+                      : showWayfinder && wayfinderInfo.doorSide === 'right'
+                        ? 'border-amber-300 bg-amber-500/30 text-amber-100'
+                        : 'border-slate-700 bg-slate-950/85 text-slate-200'
+                  }`}
+                >
+                  <DoorOpen className="h-3 w-3" />
+                  <span>{rightExit.requiresVaultUnlock && !vaultUnlocked ? '🔒' : '→'}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Bottom-Right Compact Floating Interact / Cross-Deck / Finale Pill */}
+            <div className="fixed right-2 bottom-2 z-30 flex max-w-[56vw] flex-wrap items-center justify-end gap-1">
+              {nearbyHotspot && (
+                <button
+                  type="button"
+                  onClick={() => startHotspotCutscene(nearbyHotspot)}
+                  className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95 ${
+                    nearbyHotspot.kind === 'crew'
+                      ? 'border-cyan-200 bg-cyan-300'
+                      : 'border-amber-200 bg-amber-400'
+                  }`}
+                >
+                  <span>{nearbyHotspot.emoji}</span>
+                  <span className="max-w-[120px] truncate">{nearbyActionLabel}</span>
+                </button>
+              )}
+              {!nearbyHotspot && crossDeckTargetId && (
+                <button
+                  type="button"
+                  onClick={() => enterDeck(crossDeckTargetId)}
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300/90 bg-gradient-to-r from-amber-400 to-cyan-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+                >
+                  <span>🧭 去「{COMPACT_DECK_LABELS[crossDeckTargetId]}」→</span>
+                </button>
+              )}
+              {allSixCluesFound && (
+                <button
+                  type="button"
+                  onClick={startDawnFinale}
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-300 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>🌅 破晓大结局</span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* SLIM BOTTOM ACTION BAR (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
+      <footer className="relative z-30 flex shrink-0 items-center justify-between gap-2 border-t border-slate-800/90 bg-slate-950/95 px-2.5 py-1.5 text-xs sm:px-4 max-md:hidden [@media(max-height:540px)]:hidden">
         {stageMode === 'cutscene' ? (
           <>
             <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold text-cyan-200/90">

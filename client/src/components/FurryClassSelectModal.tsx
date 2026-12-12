@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Flame, Home, Play, Shuffle, Sparkles, Swords } from 'lucide-react';
+import { Flame, Home, Play, Shuffle, Sparkles, Swords, Trophy } from 'lucide-react';
 import {
   FURRY_CLASSES,
   MAX_SUMMON_SLOTS,
@@ -40,6 +40,8 @@ interface FurryClassSelectModalProps {
   onStartBossRush?: (classId: FurryClassId) => void;
   onStartTraining?: (classId: FurryClassId) => void;
   onStartEndless?: (classId: FurryClassId) => void;
+  clearRecordCount?: number;
+  onOpenClearRecords?: () => void;
   onExitToCabin: () => void;
 }
 
@@ -115,6 +117,8 @@ export function FurryClassSelectModal({
   onStartBossRush,
   onStartTraining,
   onStartEndless,
+  clearRecordCount = 0,
+  onOpenClearRecords,
   onExitToCabin,
 }: FurryClassSelectModalProps) {
   const [selected, setSelected] = useState<FurryClassId>(initialClass);
@@ -181,20 +185,39 @@ export function FurryClassSelectModal({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playDoorOpen();
-                onExitToCabin();
-              }}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-500/60 bg-amber-950/75 px-2.5 py-1.5 text-xs font-black text-amber-200 transition hover:bg-amber-900/80 [@media(max-height:540px)]:rounded-lg [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1 [@media(max-height:540px)]:text-[11px]"
-            >
-              <Home className="h-3.5 w-3.5" />
-              <span>返回小屋</span>
-              <span className="hidden rounded border border-amber-400/35 bg-amber-900/60 px-1 py-0.5 font-mono text-[9px] text-amber-300/90 sm:inline [@media(max-height:540px)]:hidden">
-                ESC
-              </span>
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {clearRecordCount > 0 && onOpenClearRecords && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onOpenClearRecords();
+                  }}
+                  title="查看历次 3-6 通关证书（武器、用时、天赋、遗物）"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-yellow-400/75 bg-yellow-950/75 px-2.5 py-1.5 text-xs font-black text-yellow-100 transition hover:bg-yellow-900/80 [@media(max-height:540px)]:rounded-lg [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1 [@media(max-height:540px)]:text-[11px]"
+                >
+                  <Trophy className="h-3.5 w-3.5 text-yellow-300" />
+                  <span>通关殿堂</span>
+                  <span className="rounded bg-yellow-400/25 px-1 font-mono text-[10px] text-yellow-200">
+                    {clearRecordCount}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playDoorOpen();
+                  onExitToCabin();
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-500/60 bg-amber-950/75 px-2.5 py-1.5 text-xs font-black text-amber-200 transition hover:bg-amber-900/80 [@media(max-height:540px)]:rounded-lg [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1 [@media(max-height:540px)]:text-[11px]"
+              >
+                <Home className="h-3.5 w-3.5" />
+                <span>返回小屋</span>
+                <span className="hidden rounded border border-amber-400/35 bg-amber-900/60 px-1 py-0.5 font-mono text-[9px] text-amber-300/90 sm:inline [@media(max-height:540px)]:hidden">
+                  ESC
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 
