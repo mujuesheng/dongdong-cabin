@@ -32,157 +32,118 @@ export interface Nb3SpeciesAnchor {
 
 export const SPECIES_NB3_ANCHORS: Readonly<Record<CharacterSpecies, Nb3SpeciesAnchor>> = {
   human: {
-    headTopY: 4,
-    eyeY: 13,
-    neckY: 20,
-    waistY: 41,
-    footY: 58,
-    cx: 33,
-    nativeHair: '#3b2214',
-    nativeSkin: '#fed7aa',
-    nativeOutfit: '#f59e0b',
-    nativePants: '#334155',
-    nativeOutfitStyle: 'sweater',
-    nativeAccessory: 'scarf',
-    srcHairHex: '#9a533e',
-    srcOutfitHex: '#f4e4bf',
-    srcPantsHex: '#364567',
+    headTopY: 4, eyeY: 13, neckY: 20, waistY: 41, footY: 58, cx: 33,
+    nativeHair: '#3b2214', nativeSkin: '#fed7aa', nativeOutfit: '#f59e0b', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#9a533e', srcOutfitHex: '#e6a83a', srcPantsHex: '#364567',
   },
   fox: {
-    headTopY: 7,
-    eyeY: 16,
-    neckY: 23,
-    waistY: 42,
-    footY: 59,
-    cx: 35,
-    nativeHair: '#ea580c',
-    nativeSkin: '#fff7ed',
-    nativeOutfit: '#ef4444',
-    nativePants: '#334155',
-    nativeOutfitStyle: 'hoodie',
-    nativeAccessory: 'scarf',
-    srcHairHex: '#f96d16',
-    srcOutfitHex: '#dd2624',
-    srcPantsHex: '#3b528c',
+    headTopY: 7, eyeY: 16, neckY: 23, waistY: 42, footY: 59, cx: 35,
+    nativeHair: '#ea580c', nativeSkin: '#fff7ed', nativeOutfit: '#ef4444', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#f96d16', srcOutfitHex: '#dd2624', srcPantsHex: '#3b528c',
   },
   cat: {
-    headTopY: 5,
-    eyeY: 14,
-    neckY: 21,
-    waistY: 41,
-    footY: 58,
-    cx: 34,
-    nativeHair: '#f8fafc',
-    nativeSkin: '#fbcfe8',
-    nativeOutfit: '#ec4899',
-    nativePants: '#334155',
-    nativeOutfitStyle: 'hoodie',
-    nativeAccessory: 'none',
-    srcHairHex: '#fff4e0',
-    srcOutfitHex: '#f27669',
-    srcPantsHex: '#3a486b',
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 34,
+    nativeHair: '#f8fafc', nativeSkin: '#fbcfe8', nativeOutfit: '#ec4899', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#fff4e0', srcOutfitHex: '#f27669', srcPantsHex: '#3a486b',
   },
   bunny: {
-    headTopY: 4,
-    eyeY: 14,
-    neckY: 23,
-    waistY: 41,
-    footY: 58,
-    cx: 32,
-    nativeHair: '#f8fafc',
-    nativeSkin: '#fbcfe8',
-    nativeOutfit: '#0ea5e9',
-    nativePants: '#b45309',
-    nativeOutfitStyle: 'overalls',
-    nativeAccessory: 'none',
-    srcHairHex: '#faeed2',
-    srcOutfitHex: '#36a2d8',
-    srcPantsHex: '#904933',
+    headTopY: 4, eyeY: 14, neckY: 23, waistY: 41, footY: 58, cx: 32,
+    nativeHair: '#f8fafc', nativeSkin: '#fbcfe8', nativeOutfit: '#0ea5e9', nativePants: '#b45309',
+    nativeOutfitStyle: 'overalls', nativeAccessory: 'none',
+    srcHairHex: '#faeed2', srcOutfitHex: '#36a2d8', srcPantsHex: '#904933',
   },
   wolf: {
-    headTopY: 5,
-    eyeY: 13,
-    neckY: 21,
-    waistY: 41,
-    footY: 58,
-    cx: 35,
-    nativeHair: '#94a3b8',
-    nativeSkin: '#f1f5f9',
-    nativeOutfit: '#3b82f6',
-    nativePants: '#334155',
-    nativeOutfitStyle: 'cyber',
-    nativeAccessory: 'goggles',
-    srcHairHex: '#becfdd',
-    srcOutfitHex: '#4538c5',
-    srcPantsHex: '#434959',
+    headTopY: 5, eyeY: 13, neckY: 21, waistY: 41, footY: 58, cx: 34,
+    nativeHair: '#94a3b8', nativeSkin: '#f1f5f9', nativeOutfit: '#3b82f6', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#becfdd', srcOutfitHex: '#4538c5', srcPantsHex: '#434959',
   },
   bear: {
-    headTopY: 5,
-    eyeY: 14,
-    neckY: 21,
-    waistY: 41,
-    footY: 58,
-    cx: 33,
-    nativeHair: '#b45309',
-    nativeSkin: '#fde68a',
-    nativeOutfit: '#10b981',
-    nativePants: '#334155',
-    nativeOutfitStyle: 'plaid',
-    nativeAccessory: 'none',
-    srcHairHex: '#da8a46',
-    srcOutfitHex: '#466711',
-    srcPantsHex: '#6d4532',
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 33,
+    nativeHair: '#b45309', nativeSkin: '#fde68a', nativeOutfit: '#10b981', nativePants: '#334155',
+    nativeOutfitStyle: 'plaid', nativeAccessory: 'none',
+    srcHairHex: '#da8a46', srcOutfitHex: '#466711', srcPantsHex: '#6d4532',
   },
   panda: {
-    headTopY: 5,
-    eyeY: 14,
-    neckY: 21,
-    waistY: 41,
-    footY: 58,
-    cx: 32,
-    nativeHair: '#f8fafc',
-    nativeSkin: '#f1f5f9',
-    nativeOutfit: '#84cc16',
-    nativePants: '#334155',
-    nativeOutfitStyle: 'hoodie',
-    nativeAccessory: 'none',
-    srcHairHex: '#f8f4e7',
-    srcOutfitHex: '#e7bb8c',
-    srcPantsHex: '#525c6a',
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 32,
+    nativeHair: '#f8fafc', nativeSkin: '#f1f5f9', nativeOutfit: '#10b981', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#f8f4e7', srcOutfitHex: '#2f9662', srcPantsHex: '#525c6a',
   },
   dragon: {
-    headTopY: 5,
-    eyeY: 13,
-    neckY: 20,
-    waistY: 41,
-    footY: 58,
-    cx: 35,
-    nativeHair: '#10b981',
-    nativeSkin: '#fef08a',
-    nativeOutfit: '#3b82f6',
-    nativePants: '#3b82f6',
-    nativeOutfitStyle: 'cloak',
-    nativeAccessory: 'none',
-    srcHairHex: '#40b6a3',
-    srcOutfitHex: '#244ed4',
-    srcPantsHex: '#244ed4',
+    headTopY: 5, eyeY: 13, neckY: 20, waistY: 41, footY: 58, cx: 34,
+    nativeHair: '#10b981', nativeSkin: '#fef08a', nativeOutfit: '#3b82f6', nativePants: '#334155',
+    nativeOutfitStyle: 'cloak', nativeAccessory: 'none',
+    srcHairHex: '#40b6a3', srcOutfitHex: '#244ed4', srcPantsHex: '#3b528c',
   },
   deer: {
-    headTopY: 6,
-    eyeY: 14,
-    neckY: 20,
-    waistY: 41,
-    footY: 59,
-    cx: 34,
-    nativeHair: '#b45309',
-    nativeSkin: '#fed7aa',
-    nativeOutfit: '#10b981',
-    nativePants: '#334155',
-    nativeOutfitStyle: 'cloak',
-    nativeAccessory: 'none',
-    srcHairHex: '#e9a363',
-    srcOutfitHex: '#89ac76',
-    srcPantsHex: '#764a40',
+    headTopY: 6, eyeY: 14, neckY: 20, waistY: 41, footY: 59, cx: 33,
+    nativeHair: '#b45309', nativeSkin: '#fed7aa', nativeOutfit: '#10b981', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#e9a363', srcOutfitHex: '#7da26c', srcPantsHex: '#764a40',
+  },
+  snowleopard: {
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 34,
+    nativeHair: '#f8fafc', nativeSkin: '#f1f5f9', nativeOutfit: '#0ea5e9', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#dce7f0', srcOutfitHex: '#70a4cc', srcPantsHex: '#3b4860',
+  },
+  dragonwolf: {
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 34,
+    nativeHair: '#94a3b8', nativeSkin: '#f1f5f9', nativeOutfit: '#3b82f6', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#b8ccdc', srcOutfitHex: '#33528c', srcPantsHex: '#3a4252',
+  },
+  tiger: {
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 34,
+    nativeHair: '#ea580c', nativeSkin: '#fff7ed', nativeOutfit: '#10b981', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#e88228', srcOutfitHex: '#3b7c46', srcPantsHex: '#424b58',
+  },
+  owl: {
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 33,
+    nativeHair: '#b45309', nativeSkin: '#fff7ed', nativeOutfit: '#10b981', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#9e6a42', srcOutfitHex: '#5c7c52', srcPantsHex: '#484852',
+  },
+  corgi: {
+    headTopY: 6, eyeY: 15, neckY: 22, waistY: 42, footY: 58, cx: 33,
+    nativeHair: '#f59e0b', nativeSkin: '#fff7ed', nativeOutfit: '#f97316', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#e89038', srcOutfitHex: '#e89c42', srcPantsHex: '#3d5886',
+  },
+  panther: {
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 33,
+    nativeHair: '#1e293b', nativeSkin: '#f1f5f9', nativeOutfit: '#ef4444', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#2e3142', srcOutfitHex: '#b82a38', srcPantsHex: '#2f3444',
+  },
+  shiba: {
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 33,
+    nativeHair: '#f59e0b', nativeSkin: '#fff7ed', nativeOutfit: '#0ea5e9', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#e6943c', srcOutfitHex: '#4a8ec8', srcPantsHex: '#3e4756',
+  },
+  raccoon: {
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 33,
+    nativeHair: '#94a3b8', nativeSkin: '#f1f5f9', nativeOutfit: '#f97316', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#8d8b92', srcOutfitHex: '#c8603a', srcPantsHex: '#3f5678',
+  },
+  otter: {
+    headTopY: 5, eyeY: 14, neckY: 21, waistY: 41, footY: 58, cx: 33,
+    nativeHair: '#b45309', nativeSkin: '#fed7aa', nativeOutfit: '#0ea5e9', nativePants: '#334155',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#8a5534', srcOutfitHex: '#387cb8', srcPantsHex: '#3d4d68',
+  },
+  ramian: {
+    headTopY: 5, eyeY: 14, neckY: 22, waistY: 42, footY: 59, cx: 33,
+    nativeHair: '#0ea5e9', nativeSkin: '#f1f5f9', nativeOutfit: '#3b82f6', nativePants: '#3b82f6',
+    nativeOutfitStyle: 'hoodie', nativeAccessory: 'none',
+    srcHairHex: '#1f36c8', srcOutfitHex: '#1f36c8', srcPantsHex: '#1f36c8',
   },
 };
 
@@ -206,8 +167,100 @@ export const PET_NB3_ANCHORS: Readonly<Record<PetSpecies, Nb3PetAnchor>> = {
   penguin: { headTopY: 13, eyeY: 20, neckY: 27, backY: 30, cx: 23, srcFurHex: '#253145' },
 };
 
+/**
+ * Resolves the exact NB3 sprite ID for a playable character — routing every species
+ * directly to its native single-layer NB3 6-outfit wardrobe sheet (`player_<species>_<outfitStyle>`)
+ * while preserving `player_fox`'s native 8-frame side-walk when wearing its classic hoodie
+ * and `town_ramian_bluepanda` for the exclusive Ramian Blue Panda skin!
+ */
+export function resolvePlayerNb3SpriteId(config: CharacterConfig): string {
+  if (config.species === 'ramian') return 'town_ramian_bluepanda';
+  if (config.species === 'fox' && config.outfitStyle === 'hoodie') return 'player_fox';
+  return `player_${config.species}_${config.outfitStyle}`;
+}
+
+/** Resolves the NB3 6-pose interactive action sheet ID for a playable character */
+export function resolvePlayerNb3ActionId(config: CharacterConfig): string {
+  if (config.species === 'ramian') return 'town_ramian_bluepanda';
+  return `player_${config.species}`;
+}
+
 // =========================================================================
-// Color Math Helpers (Luminance-Preserving NB3 4-Stop Shading Recolor!)
+// Native NB3 Accessory & Pet Outfit Sprite Sheet Loaders (Zero Procedural Boxes!)
+// =========================================================================
+const NB3_ASSET_VER = '20261213h';
+
+interface LoadedSheet {
+  img: HTMLImageElement;
+  ready: boolean;
+}
+
+let charAccSheet: LoadedSheet | null = null;
+let petAccSheet: LoadedSheet | null = null;
+
+function ensureCharAccSheet(): LoadedSheet | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  if (!charAccSheet) {
+    const img = new Image();
+    img.decoding = 'async';
+    const entry: LoadedSheet = { img, ready: false };
+    img.onload = () => {
+      entry.ready = img.naturalWidth >= 480;
+    };
+    img.src = `./sprites/nb3/nb3_accessories_64.png?v=${NB3_ASSET_VER}`;
+    charAccSheet = entry;
+  }
+  return charAccSheet;
+}
+
+function ensurePetAccSheet(): LoadedSheet | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  if (!petAccSheet) {
+    const img = new Image();
+    img.decoding = 'async';
+    const entry: LoadedSheet = { img, ready: false };
+    img.onload = () => {
+      entry.ready = img.naturalWidth >= 256;
+    };
+    img.src = `./sprites/nb3/nb3_pet_outfits_48.png?v=${NB3_ASSET_VER}`;
+    petAccSheet = entry;
+  }
+  return petAccSheet;
+}
+
+export function preloadNb3AccessorySheets(): void {
+  ensureCharAccSheet();
+  ensurePetAccSheet();
+}
+
+// Slot indices in nb3_accessories_64.png (10 x 48x48)
+const CHAR_ACC_SLOT: Partial<Record<AccessoryType, number>> = {
+  glasses: 0,
+  crown: 1,
+  bow: 2,
+  headphones: 3,
+  wizardHat: 4,
+  flower: 5,
+  goggles: 6,
+  scarf: 7,
+  wings: 8,
+  catphones: 9,
+};
+
+// Slot indices in nb3_pet_outfits_48.png (8 x 32x32)
+const PET_ACC_SLOT: Partial<Record<PetOutfit, number>> = {
+  scarf: 0,
+  bowtie: 1,
+  crown: 2,
+  hat: 3,
+  shades: 4,
+  backpack: 5,
+  tophat: 6,
+  wings: 7,
+};
+
+// =========================================================================
+// Color Math Helpers (Luminance-Preserving NB3 Shading Recolor!)
 // =========================================================================
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -267,10 +320,6 @@ function hueDist(h1: number, h2: number): number {
   return Math.min(d, 1 - d);
 }
 
-/**
- * Remaps a source NB3 pixel's luminance onto the target hex color while preserving
- * rich Studio-64 highlight/midtone/shadow shading (slight cool shift in shadows, warm lift in highlights).
- */
 function recolorPixelPreserveShade(
   srcLum: number,
   targetHex: string,
@@ -278,11 +327,9 @@ function recolorPixelPreserveShade(
 ): [number, number, number] {
   const [tr, tg, tb] = hexToRgb(targetHex);
   const [th, ts, tv] = rgbToHsv(tr, tg, tb);
-  // Relative shading factor in [0.46 .. 1.32]
   const shadeRatio = Math.max(0.46, Math.min(1.32, srcLum / Math.max(48, refMidLum)));
   const hueShift = shadeRatio < 0.85 ? -0.025 * (0.85 - shadeRatio) : 0.02 * (shadeRatio - 1);
   const nextV = Math.max(0.18, Math.min(0.99, tv * (0.35 + 0.68 * shadeRatio)));
-  // Keep white/near-white pale targets clean without over-saturating; keep dark targets readable
   const nextS =
     ts < 0.14
       ? ts * (shadeRatio < 0.85 ? 1.25 : 0.9)
@@ -295,42 +342,11 @@ function sameHex(a?: string, b?: string): boolean {
 }
 
 // =========================================================================
-// Crisp 1px-Outlined Studio-64 Character Accessories & Outfit Details
+// Native NB3 Accessory & Human Hair Accent Blitters
 // =========================================================================
-function pRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  color: string
-) {
+function pRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
   ctx.fillStyle = color;
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-}
-
-function drawBackWings64(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  neckY: number,
-  frameIdx: number
-) {
-  const flap = frameIdx % 4 === 1 || frameIdx % 4 === 2 ? -1 : 0;
-  const wy = neckY + 4 + flap;
-  // Left & right luminous angel wings behind torso (1px slate outline + ice-blue shading + pure white feathers)
-  for (const side of [-1, 1] as const) {
-    const bx = side < 0 ? cx - 17 : cx + 7;
-    // Outer silhouette outline
-    pRect(ctx, bx, wy, 10, 4, '#334155');
-    pRect(ctx, side < 0 ? bx + 1 : bx, wy + 4, 9, 4, '#334155');
-    pRect(ctx, side < 0 ? bx + 3 : bx, wy + 8, 7, 3, '#334155');
-    // Feather fill (white top + sky tint lower feathers)
-    pRect(ctx, bx + 1, wy + 1, 8, 2, '#ffffff');
-    pRect(ctx, side < 0 ? bx + 2 : bx + 1, wy + 3, 7, 2, '#e0f2fe');
-    pRect(ctx, side < 0 ? bx + 3 : bx + 1, wy + 5, 6, 2, '#bae6fd');
-    pRect(ctx, side < 0 ? bx + 4 : bx + 1, wy + 7, 5, 2, '#ffffff');
-    pRect(ctx, side < 0 ? bx + 4 : bx + 1, wy + 9, 4, 1, '#93c5fd');
-  }
 }
 
 function drawHumanHairAccent64(
@@ -358,7 +374,6 @@ function drawHumanHairAccent64(
       pRect(ctx, tx + 1, eyeY - 1, 3, 9, hairColor);
       pRect(ctx, tx + 1, eyeY, 2, 3, hi);
       pRect(ctx, tx + 1, eyeY + 6, 3, 2, dark);
-      // Cute ribbon tie
       pRect(ctx, tx + 1, eyeY - 2, 3, 2, '#f43f5e');
     }
   } else if (style === 'curly') {
@@ -378,277 +393,158 @@ function drawHumanHairAccent64(
   }
 }
 
-function drawOutfitDetail64(
+/**
+ * Blits a native NB3 Studio-64 accessory cell (48x48 centered) cleanly onto a 64x64 character frame.
+ */
+function blitNativeNb3CharAccessory(
   ctx: CanvasRenderingContext2D,
-  style: OutfitStyle,
-  nativeStyle: OutfitStyle,
-  outfitColor: string,
-  cx: number,
-  neckY: number,
-  waistY: number
-) {
-  if (style === nativeStyle) return;
-  const ty = neckY + 3;
-  if (style === 'overalls') {
-    // Crisp overall straps + golden brass buttons
-    pRect(ctx, cx - 5, ty, 2, 9, '#1e293b');
-    pRect(ctx, cx + 3, ty, 2, 9, '#1e293b');
-    pRect(ctx, cx - 4, ty + 1, 1, 7, '#3b82f6');
-    pRect(ctx, cx + 4, ty + 1, 1, 7, '#3b82f6');
-    pRect(ctx, cx - 5, ty + 7, 2, 2, '#facc15');
-    pRect(ctx, cx + 3, ty + 7, 2, 2, '#facc15');
-  } else if (style === 'cloak') {
-    // Royal mantle shoulder trim + gold clasp
-    pRect(ctx, cx - 8, ty, 16, 4, '#1e1b2e');
-    pRect(ctx, cx - 7, ty + 1, 14, 2, outfitColor);
-    pRect(ctx, cx - 2, ty + 1, 4, 3, '#1e1b2e');
-    pRect(ctx, cx - 1, ty + 1, 2, 2, '#fde047');
-  } else if (style === 'plaid') {
-    // Subtle dark woven plaid grid over chest
-    ctx.fillStyle = 'rgba(20, 14, 18, 0.32)';
-    ctx.fillRect(cx - 5, ty + 4, 10, 1);
-    ctx.fillRect(cx - 5, ty + 8, 10, 1);
-    ctx.fillRect(cx - 2, ty + 2, 1, 9);
-    ctx.fillRect(cx + 2, ty + 2, 1, 9);
-  } else if (style === 'sweater') {
-    // Cozy cream ribbed V-collar & hem
-    pRect(ctx, cx - 4, ty, 8, 3, '#fef3c7');
-    pRect(ctx, cx - 2, ty + 2, 4, 2, '#fde68a');
-    pRect(ctx, cx - 6, waistY - 2, 12, 2, '#fef3c7');
-  } else if (style === 'cyber') {
-    // Glowing cyan cyber chest core & shoulder light strips
-    pRect(ctx, cx - 3, ty + 4, 6, 5, '#0f172a');
-    pRect(ctx, cx - 2, ty + 5, 4, 3, '#06b6d4');
-    pRect(ctx, cx - 1, ty + 5, 2, 2, '#cffafe');
-    pRect(ctx, cx - 7, ty + 2, 2, 4, '#22d3ee');
-    pRect(ctx, cx + 5, ty + 2, 2, 4, '#22d3ee');
-  } else if (style === 'hoodie') {
-    // Crisp white hoodie drawstrings + collar fold
-    pRect(ctx, cx - 3, ty + 1, 1, 5, '#f8fafc');
-    pRect(ctx, cx + 2, ty + 1, 1, 5, '#f8fafc');
-  }
-}
-
-function drawFrontAccessory64(
-  ctx: CanvasRenderingContext2D,
+  accImg: HTMLImageElement,
   acc: AccessoryType,
   anchor: Nb3SpeciesAnchor,
   frameIdx: number
-) {
-  if (acc === 'none' || acc === 'wings') return;
+): void {
+  const slot = CHAR_ACC_SLOT[acc];
+  if (slot === undefined) return;
+
   const cx = anchor.cx;
   const topY = anchor.headTopY;
   const eyeY = anchor.eyeY;
   const neckY = anchor.neckY;
-  const flutter = frameIdx % 4 === 1 || frameIdx % 4 === 2 ? 1 : 0;
+  const flap = frameIdx % 4 === 1 || frameIdx % 4 === 2 ? -1 : 0;
+
+  let targetCenterX = cx;
+  let targetCenterY = topY;
 
   switch (acc) {
-    case 'glasses': {
-      // Crisp 1px pixel spectacles right over eyes
-      pRect(ctx, cx - 7, eyeY - 2, 6, 5, '#1e293b');
-      pRect(ctx, cx + 1, eyeY - 2, 6, 5, '#1e293b');
-      pRect(ctx, cx - 1, eyeY, 2, 1, '#1e293b');
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
-      ctx.fillRect(cx - 6, eyeY - 1, 4, 3);
-      ctx.fillRect(cx + 2, eyeY - 1, 4, 3);
-      pRect(ctx, cx - 5, eyeY - 1, 1, 1, '#ffffff');
-      pRect(ctx, cx + 3, eyeY - 1, 1, 1, '#ffffff');
+    case 'glasses':
+      targetCenterX = cx + 1;
+      targetCenterY = eyeY;
       break;
-    }
-    case 'goggles': {
-      // Cyber glowing teal/amber goggles resting across forehead
-      const gy = Math.max(2, eyeY - 5);
-      pRect(ctx, cx - 8, gy, 16, 5, '#0f172a');
-      pRect(ctx, cx - 7, gy + 1, 6, 3, '#06b6d4');
-      pRect(ctx, cx + 1, gy + 1, 6, 3, '#06b6d4');
-      pRect(ctx, cx - 6, gy + 1, 2, 1, '#ecfeff');
-      pRect(ctx, cx + 2, gy + 1, 2, 1, '#ecfeff');
-      pRect(ctx, cx - 1, gy + 2, 2, 1, '#fbbf24');
+    case 'goggles':
+      targetCenterX = cx + 1;
+      targetCenterY = Math.max(5, eyeY - 4);
       break;
-    }
-    case 'crown': {
-      const cy = Math.max(0, topY - 3);
-      pRect(ctx, cx - 5, cy + 2, 10, 4, '#29170b');
-      pRect(ctx, cx - 5, cy, 2, 3, '#29170b');
-      pRect(ctx, cx - 1, cy - 1, 3, 4, '#29170b');
-      pRect(ctx, cx + 3, cy, 2, 3, '#29170b');
-      pRect(ctx, cx - 4, cy + 3, 8, 2, '#f59e0b');
-      pRect(ctx, cx - 4, cy + 1, 1, 2, '#fde047');
-      pRect(ctx, cx, cy, 1, 3, '#fde047');
-      pRect(ctx, cx + 3, cy + 1, 1, 2, '#fde047');
-      pRect(ctx, cx - 1, cy + 3, 2, 2, '#ef4444'); // ruby gem
+    case 'crown':
+      targetCenterX = cx;
+      targetCenterY = Math.max(4, topY - 1);
       break;
-    }
-    case 'bow': {
-      const by = Math.max(1, topY + 1);
-      const bx = cx - 4;
-      pRect(ctx, bx - 4, by, 10, 5, '#4c0519');
-      pRect(ctx, bx - 3, by + 1, 3, 3, '#fb7185');
-      pRect(ctx, bx + 2, by + 1, 3, 3, '#fb7185');
-      pRect(ctx, bx, by + 1, 2, 3, '#f43f5e');
-      pRect(ctx, bx - 2, by + 1, 1, 1, '#ffe4e6');
-      pRect(ctx, bx + 3, by + 1, 1, 1, '#ffe4e6');
+    case 'bow':
+      targetCenterX = cx - 4;
+      targetCenterY = Math.max(5, topY + 2);
       break;
-    }
-    case 'flower': {
-      const fy = Math.max(0, topY);
-      const fx = cx + 4;
-      pRect(ctx, fx - 2, fy, 5, 5, '#3b2214');
-      pRect(ctx, fx - 1, fy, 3, 1, '#fef08a');
-      pRect(ctx, fx - 1, fy + 4, 3, 1, '#fef08a');
-      pRect(ctx, fx - 2, fy + 1, 1, 3, '#fef08a');
-      pRect(ctx, fx + 2, fy + 1, 1, 3, '#fef08a');
-      pRect(ctx, fx - 1, fy + 1, 3, 3, '#ffffff');
-      pRect(ctx, fx, fy + 2, 1, 1, '#f59e0b');
-      pRect(ctx, fx + 2, fy + 4, 2, 1, '#22c55e');
+    case 'flower':
+      targetCenterX = cx + 5;
+      targetCenterY = Math.max(5, topY + 2);
       break;
-    }
-    case 'wizardHat': {
-      const hy = Math.max(0, topY - 4);
-      // Brim
-      pRect(ctx, cx - 9, hy + 6, 18, 3, '#0f172a');
-      pRect(ctx, cx - 8, hy + 7, 16, 1, '#312e81');
-      // Cone
-      pRect(ctx, cx - 6, hy + 3, 12, 4, '#0f172a');
-      pRect(ctx, cx - 5, hy + 4, 10, 2, '#4338ca');
-      pRect(ctx, cx - 4, hy + 1, 8, 3, '#0f172a');
-      pRect(ctx, cx - 3, hy + 2, 6, 2, '#4f46e5');
-      pRect(ctx, cx - 1, hy, 4, 2, '#6366f1');
-      // Gold band + star buckle
-      pRect(ctx, cx - 5, hy + 5, 10, 1, '#f59e0b');
-      pRect(ctx, cx - 1, hy + 5, 2, 2, '#fde047');
+    case 'wizardHat':
+      targetCenterX = cx;
+      targetCenterY = Math.max(6, topY - 1);
       break;
-    }
-    case 'headphones': {
-      const hy = Math.max(0, topY - 1);
-      // Headband
-      pRect(ctx, cx - 8, hy, 16, 2, '#0f172a');
-      pRect(ctx, cx - 6, hy, 12, 1, '#38bdf8');
-      // Earcups
-      pRect(ctx, cx - 10, eyeY - 3, 4, 7, '#0f172a');
-      pRect(ctx, cx + 6, eyeY - 3, 4, 7, '#0f172a');
-      pRect(ctx, cx - 9, eyeY - 2, 2, 5, '#0ea5e9');
-      pRect(ctx, cx + 7, eyeY - 2, 2, 5, '#0ea5e9');
-      pRect(ctx, cx - 9, eyeY - 1, 1, 2, '#bae6fd');
-      pRect(ctx, cx + 8, eyeY - 1, 1, 2, '#bae6fd');
+    case 'headphones':
+      targetCenterX = cx;
+      targetCenterY = Math.max(9, eyeY - 3);
       break;
-    }
-    case 'catphones': {
-      const hy = Math.max(0, topY - 2);
-      // Neon cat-ear headband
-      pRect(ctx, cx - 8, hy + 2, 16, 2, '#1e1b4b');
-      pRect(ctx, cx - 7, hy, 3, 3, '#1e1b4b');
-      pRect(ctx, cx + 4, hy, 3, 3, '#1e1b4b');
-      pRect(ctx, cx - 6, hy + 1, 1, 2, '#f472b6');
-      pRect(ctx, cx + 5, hy + 1, 1, 2, '#f472b6');
-      pRect(ctx, cx - 6, hy + 2, 12, 1, '#c084fc');
-      // Glowing earcups
-      pRect(ctx, cx - 10, eyeY - 3, 4, 7, '#1e1b4b');
-      pRect(ctx, cx + 6, eyeY - 3, 4, 7, '#1e1b4b');
-      pRect(ctx, cx - 9, eyeY - 2, 2, 5, '#ec4899');
-      pRect(ctx, cx + 7, eyeY - 2, 2, 5, '#ec4899');
-      pRect(ctx, cx - 9, eyeY - 1, 1, 2, '#22d3ee');
-      pRect(ctx, cx + 8, eyeY - 1, 1, 2, '#22d3ee');
+    case 'catphones':
+      targetCenterX = cx;
+      targetCenterY = Math.max(9, eyeY - 4);
       break;
-    }
-    case 'scarf': {
-      // Cozy red knitted scarf with gently fluttering tail
-      pRect(ctx, cx - 7, neckY, 14, 4, '#450a0a');
-      pRect(ctx, cx - 6, neckY + 1, 12, 2, '#ef4444');
-      pRect(ctx, cx - 4, neckY + 1, 8, 1, '#fca5a5');
-      // Fluttering scarf tail
-      pRect(ctx, cx + 2 + flutter, neckY + 3, 4, 6, '#450a0a');
-      pRect(ctx, cx + 3 + flutter, neckY + 4, 2, 4, '#dc2626');
-      pRect(ctx, cx + 3 + flutter, neckY + 7, 2, 1, '#fde047');
+    case 'scarf':
+      targetCenterX = cx + 1;
+      targetCenterY = neckY + 4;
       break;
-    }
+    case 'wings':
+      targetCenterX = cx - 1;
+      targetCenterY = neckY + 12 + flap;
+      break;
   }
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    accImg,
+    slot * 48,
+    0,
+    48,
+    48,
+    Math.round(targetCenterX - 24),
+    Math.round(targetCenterY - 24),
+    48,
+    48
+  );
 }
 
-// =========================================================================
-// Crisp 1px-Outlined Cozy-48 Pet Outfits
-// =========================================================================
-function drawPetBackWings48(
+/**
+ * Blits a native NB3 Cozy-48 pet outfit cell (32x32 centered) cleanly onto a 48x48 pet frame.
+ */
+function blitNativeNb3PetOutfit(
   ctx: CanvasRenderingContext2D,
-  anchor: Nb3PetAnchor,
-  frameIdx: number
-) {
-  const flap = frameIdx % 2 === 1 ? -1 : 0;
-  const wy = anchor.backY - 5 + flap;
-  for (const side of [-1, 1] as const) {
-    const bx = side < 0 ? anchor.cx - 13 : anchor.cx + 6;
-    pRect(ctx, bx, wy, 7, 4, '#334155');
-    pRect(ctx, side < 0 ? bx + 1 : bx, wy + 4, 6, 3, '#334155');
-    pRect(ctx, bx + 1, wy + 1, 5, 2, '#ffffff');
-    pRect(ctx, side < 0 ? bx + 2 : bx + 1, wy + 3, 4, 2, '#bae6fd');
-  }
-}
-
-function drawPetFrontOutfit48(
-  ctx: CanvasRenderingContext2D,
+  petAccImg: HTMLImageElement,
   outfit: PetOutfit,
   anchor: Nb3PetAnchor,
   frameIdx: number
-) {
-  if (outfit === 'none' || outfit === 'wings') return;
+): void {
+  const slot = PET_ACC_SLOT[outfit];
+  if (slot === undefined) return;
+
   const cx = anchor.cx;
   const topY = anchor.headTopY;
   const eyeY = anchor.eyeY;
   const neckY = anchor.neckY;
-  const bob = frameIdx % 2 === 1 ? 1 : 0;
+  const backY = anchor.backY;
+  const flap = frameIdx % 2 === 1 ? -1 : 0;
+
+  let tx = cx;
+  let ty = topY;
 
   switch (outfit) {
     case 'scarf':
-      pRect(ctx, cx - 6, neckY, 12, 4, '#450a0a');
-      pRect(ctx, cx - 5, neckY + 1, 10, 2, '#ef4444');
-      pRect(ctx, cx + 2, neckY + 3, 4, 4 + bob, '#450a0a');
-      pRect(ctx, cx + 3, neckY + 4, 2, 2 + bob, '#dc2626');
+      tx = cx + 1;
+      ty = neckY + 2;
       break;
     case 'bowtie':
-      pRect(ctx, cx - 4, neckY, 8, 4, '#4c0519');
-      pRect(ctx, cx - 3, neckY + 1, 2, 2, '#f43f5e');
-      pRect(ctx, cx + 1, neckY + 1, 2, 2, '#f43f5e');
-      pRect(ctx, cx - 1, neckY + 1, 2, 2, '#fda4af');
+      tx = cx + 1;
+      ty = neckY + 1;
       break;
-    case 'crown': {
-      const cy = Math.max(0, topY - 3);
-      pRect(ctx, cx - 4, cy + 1, 8, 4, '#29170b');
-      pRect(ctx, cx - 3, cy + 2, 6, 2, '#f59e0b');
-      pRect(ctx, cx - 3, cy, 1, 2, '#fde047');
-      pRect(ctx, cx, cy, 1, 2, '#fde047');
-      pRect(ctx, cx + 2, cy, 1, 2, '#fde047');
-      pRect(ctx, cx - 1, cy + 2, 2, 1, '#ef4444');
+    case 'crown':
+      tx = cx;
+      ty = Math.max(4, topY - 1);
       break;
-    }
     case 'hat':
-    case 'tophat': {
-      const hy = Math.max(0, topY - 5);
-      pRect(ctx, cx - 6, hy + 4, 12, 2, '#0f172a');
-      pRect(ctx, cx - 4, hy, 8, 5, '#0f172a');
-      pRect(ctx, cx - 3, hy + 1, 6, 3, outfit === 'hat' ? '#4338ca' : '#334155');
-      pRect(ctx, cx - 3, hy + 3, 6, 1, outfit === 'hat' ? '#fbbf24' : '#ef4444');
+    case 'tophat':
+      tx = cx;
+      ty = Math.max(6, topY - 2);
       break;
-    }
     case 'shades':
-      pRect(ctx, cx - 6, eyeY - 1, 12, 4, '#09090b');
-      pRect(ctx, cx - 5, eyeY, 4, 2, '#1e293b');
-      pRect(ctx, cx + 1, eyeY, 4, 2, '#1e293b');
-      pRect(ctx, cx - 4, eyeY, 1, 1, '#38bdf8');
-      pRect(ctx, cx + 2, eyeY, 1, 1, '#38bdf8');
+      tx = cx + 1;
+      ty = eyeY;
       break;
     case 'backpack':
-      pRect(ctx, cx - 8, anchor.backY - 2, 7, 8, '#3b2214');
-      pRect(ctx, cx - 7, anchor.backY - 1, 5, 6, '#d97706');
-      pRect(ctx, cx - 7, anchor.backY - 1, 5, 2, '#f59e0b');
-      pRect(ctx, cx - 5, anchor.backY + 1, 2, 2, '#fde047');
+      tx = cx - 6;
+      ty = backY;
+      break;
+    case 'wings':
+      tx = cx - 1;
+      ty = backY - 3 + flap;
       break;
   }
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    petAccImg,
+    slot * 32,
+    0,
+    32,
+    32,
+    Math.round(tx - 16),
+    Math.round(ty - 16),
+    32,
+    32
+  );
 }
 
 // =========================================================================
 // Cached Offscreen Sheet Builders (60fps Zero-Overhead Playback!)
 // =========================================================================
-const MAX_CACHE_ENTRIES = 48;
+const MAX_CACHE_ENTRIES = 64;
 const customSheetCache = new Map<string, HTMLCanvasElement>();
 
 function putCache(key: string, canvas: HTMLCanvasElement) {
@@ -659,10 +555,6 @@ function putCache(key: string, canvas: HTMLCanvasElement) {
   customSheetCache.set(key, canvas);
 }
 
-/**
- * Checks whether the player's CharacterConfig differs from the species' pristine NB3 defaults.
- * If identical, we return `null` so `drawNb3Sprite` renders the raw NB3 image directly!
- */
 export function needsCharacterCustomization(config: CharacterConfig): boolean {
   const a = SPECIES_NB3_ANCHORS[config.species];
   if (!a) return false;
@@ -671,7 +563,6 @@ export function needsCharacterCustomization(config: CharacterConfig): boolean {
     !sameHex(config.skinColor, a.nativeSkin) ||
     !sameHex(config.outfitColor, a.nativeOutfit) ||
     !sameHex(config.pantsColor, a.nativePants) ||
-    config.outfitStyle !== a.nativeOutfitStyle ||
     (config.accessory !== 'none' && config.accessory !== a.nativeAccessory) ||
     (config.species === 'human' && config.hairStyle !== 'short')
   );
@@ -687,18 +578,23 @@ export function getCustomizedNb3CharacterCanvas(
   }
   if (!needsCharacterCustomization(config)) return null;
 
-  const anchor = SPECIES_NB3_ANCHORS[config.species];
+  const anchor = SPECIES_NB3_ANCHORS[config.species] ?? SPECIES_NB3_ANCHORS.fox;
+  const accSheet = config.accessory !== 'none' ? ensureCharAccSheet() : null;
+  const accReady = Boolean(accSheet?.ready);
+
   const key = [
     'char',
     variant,
     config.species,
+    config.outfitStyle,
     config.hairStyle,
     config.hairColor,
     config.skinColor,
-    config.outfitStyle,
     config.outfitColor,
     config.pantsColor,
     config.accessory,
+    accReady ? '1' : '0',
+    baseImg.src,
     baseImg.naturalWidth,
   ].join('|');
 
@@ -710,7 +606,6 @@ export function getCustomizedNb3CharacterCanvas(
   const cell = 64;
   const nFrames = Math.max(1, Math.floor(w / cell));
 
-  // Step 1: Recolor base NB3 pixels per zone (preserving dark 1px outlines & eyes!)
   const recolorCanvas = document.createElement('canvas');
   recolorCanvas.width = w;
   recolorCanvas.height = h;
@@ -730,10 +625,6 @@ export function getCustomizedNb3CharacterCanvas(
 
     const [shR, shG, shB] = hexToRgb(anchor.srcHairHex);
     const [srcHairH, srcHairS] = rgbToHsv(shR, shG, shB);
-    const [soR, soG, soB] = hexToRgb(anchor.srcOutfitHex);
-    const [srcOutH, srcOutS] = rgbToHsv(soR, soG, soB);
-    const [spR, spG, spB] = hexToRgb(anchor.srcPantsHex);
-    const [srcPantH, srcPantS] = rgbToHsv(spR, spG, spB);
 
     for (let f = 0; f < nFrames; f++) {
       const fx0 = f * cell;
@@ -746,15 +637,14 @@ export function getCustomizedNb3CharacterCanvas(
           const g = data[idx + 1];
           const b = data[idx + 2];
           const lum = rgbLum(r, g, b);
-          // Never recolor crisp dark 1px outlines or deep black pupils!
+          // Protect crisp dark 1px outlines & pupils!
           if (lum < 58) continue;
 
           const [ph, ps, pv] = rgbToHsv(r, g, b);
 
-          // 1) HEAD / HAIR / FUR BAND (also tail protruding left x <= anchor.cx - 11 on torso/lower)
+          // 1) HEAD / HAIR / FUR BAND (+ back tail/wings extending left of torso)
           const isTailPixel = y > anchor.neckY + 2 && y < anchor.footY - 4 && x <= anchor.cx - 11;
           if (y <= anchor.neckY + 1 || isTailPixel) {
-            // Preserve crisp pure-white eye sclera / sparkle pixels right at eye band!
             const isEyeWhite =
               !isTailPixel &&
               y >= anchor.eyeY - 2 &&
@@ -765,7 +655,6 @@ export function getCustomizedNb3CharacterCanvas(
               pv > 0.88;
             if (isEyeWhite) continue;
 
-            // Detect whether pixel is primary hair/fur vs light muzzle/face skin
             const matchesHair =
               srcHairS < 0.16
                 ? ps < 0.24 && lum > 135
@@ -792,17 +681,13 @@ export function getCustomizedNb3CharacterCanvas(
             continue;
           }
 
-          // 2) TORSO / OUTFIT BAND
+          // 2) TORSO / OUTFIT BAND (works seamlessly across all 6 native NB3 outfit styles!)
           if (y > anchor.neckY + 1 && y <= anchor.waistY) {
             if (outfitChanged) {
-              const matchesOutfit =
-                srcOutS < 0.16
-                  ? ps < 0.28
-                  : hueDist(ph, srcOutH) < 0.16 && ps > 0.14;
-              // Recolor main outfit fabric (or center chest pixels) while preserving fur paws/straps
-              const isCenterChest = x >= anchor.cx - 8 && x <= anchor.cx + 8 && ps > 0.12;
-              if (matchesOutfit || isCenterChest) {
-                const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.outfitColor, 146);
+              // Keep bright white inner collars/buttons & fur paws intact; recolor colored fabric!
+              const isWhiteTrim = ps < 0.12 && pv > 0.86;
+              if (!isWhiteTrim && x >= anchor.cx - 10 && x <= anchor.cx + 10) {
+                const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.outfitColor, 142);
                 data[idx] = nr;
                 data[idx + 1] = ng;
                 data[idx + 2] = nb;
@@ -813,15 +698,11 @@ export function getCustomizedNb3CharacterCanvas(
 
           // 3) PANTS / LOWER OUTFIT BAND (keep shoes/boots at bottom 4px intact!)
           if (y > anchor.waistY && y <= anchor.footY - 4) {
-            if (pantsChanged) {
-              const matchesPants =
-                srcPantS < 0.18 ? true : hueDist(ph, srcPantH) < 0.20;
-              if (matchesPants && x >= anchor.cx - 10 && x <= anchor.cx + 10) {
-                const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.pantsColor, 128);
-                data[idx] = nr;
-                data[idx + 1] = ng;
-                data[idx + 2] = nb;
-              }
+            if (pantsChanged && x >= anchor.cx - 10 && x <= anchor.cx + 10) {
+              const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.pantsColor, 126);
+              data[idx] = nr;
+              data[idx + 1] = ng;
+              data[idx + 2] = nb;
             }
           }
         }
@@ -830,7 +711,7 @@ export function getCustomizedNb3CharacterCanvas(
     rctx.putImageData(imgData, 0, 0);
   }
 
-  // Step 2: Composite back wings -> recolored NB3 body -> outfit details, hair accents & front accessories!
+  // Step 2: Composite native NB3 back wings -> recolored native NB3 outfit sprite -> native NB3 front accessories!
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
@@ -838,11 +719,10 @@ export function getCustomizedNb3CharacterCanvas(
   if (!ctx) return recolorCanvas;
   ctx.imageSmoothingEnabled = false;
 
-  const drawAcc = config.accessory !== 'none' && config.accessory !== anchor.nativeAccessory;
+  const drawAcc = config.accessory !== 'none' && config.accessory !== anchor.nativeAccessory && accReady && accSheet;
 
   for (let f = 0; f < nFrames; f++) {
     const fx = f * cell;
-    // Slight vertical bob matching Studio-64 idle/walk rhythm
     const bobY = variant === 'walk' && (f === 1 || f === 5 || f === 9 || f === 10) ? 1 : 0;
 
     ctx.save();
@@ -851,26 +731,22 @@ export function getCustomizedNb3CharacterCanvas(
     ctx.clip();
     ctx.translate(fx, 0);
 
-    // Layer A: Back Angel Wings (behind body!)
+    const frameAnchor: Nb3SpeciesAnchor = {
+      ...anchor,
+      headTopY: anchor.headTopY + bobY,
+      eyeY: anchor.eyeY + bobY,
+      neckY: anchor.neckY + bobY,
+    };
+
+    // Layer A: Native NB3 Back Angel Wings (behind body!)
     if (drawAcc && config.accessory === 'wings') {
-      drawBackWings64(ctx, anchor.cx, anchor.neckY + bobY, f);
+      blitNativeNb3CharAccessory(ctx, accSheet.img, 'wings', frameAnchor, f);
     }
 
-    // Layer B: Recolored NB3 Studio-64 frame
+    // Layer B: Recolored Native NB3 Studio-64 frame
     ctx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
 
-    // Layer C: Outfit Style detail accent (overalls/cloak/plaid/sweater/cyber/hoodie)
-    drawOutfitDetail64(
-      ctx,
-      config.outfitStyle,
-      anchor.nativeOutfitStyle,
-      config.outfitColor,
-      anchor.cx,
-      anchor.neckY + bobY,
-      anchor.waistY + bobY
-    );
-
-    // Layer D: Human Hair Style accent (ahoge/twintails/curly/bob)
+    // Layer C: Human Hair Style accent (ahoge/twintails/curly/bob)
     if (config.species === 'human' && config.hairStyle !== 'short') {
       drawHumanHairAccent64(
         ctx,
@@ -882,19 +758,9 @@ export function getCustomizedNb3CharacterCanvas(
       );
     }
 
-    // Layer E: Front Headgear / Glasses / Scarf / Headphones / Crown / Bow
+    // Layer D: Native NB3 Front Accessories (same 1px outline & 4-stop shading layer!)
     if (drawAcc && config.accessory !== 'wings') {
-      drawFrontAccessory64(
-        ctx,
-        config.accessory,
-        {
-          ...anchor,
-          headTopY: anchor.headTopY + bobY,
-          eyeY: anchor.eyeY + bobY,
-          neckY: anchor.neckY + bobY,
-        },
-        f
-      );
+      blitNativeNb3CharAccessory(ctx, accSheet.img, config.accessory, frameAnchor, f);
     }
 
     ctx.restore();
@@ -925,12 +791,16 @@ export function getCustomizedNb3PetCanvas(
 
   const anchor = PET_NB3_ANCHORS[config.species];
   const meta = PET_SPECIES_OPTIONS.find((p) => p.id === config.species);
+  const petAcc = config.outfit !== 'none' ? ensurePetAccSheet() : null;
+  const petAccReady = Boolean(petAcc?.ready);
+
   const key = [
     'pet',
     config.species,
     config.furColor,
     config.accentColor,
     config.outfit,
+    petAccReady ? '1' : '0',
     baseImg.naturalWidth,
   ].join('|');
 
@@ -972,8 +842,7 @@ export function getCustomizedNb3PetCanvas(
           if (lum < 56) continue;
 
           const [ph, ps, pv] = rgbToHsv(r, g, b);
-          // Protect tiny white eye sparkle
-          if (y >= anchor.eyeY - 2 && y <= anchor.eyeY + 2 && ps < 0.12 && pv > 0.90) continue;
+          if (y >= anchor.eyeY - 2 && y <= anchor.eyeY + 2 && ps < 0.12 && pv > 0.9) continue;
 
           const isMainFur =
             srcFurS < 0.18
@@ -1012,12 +881,12 @@ export function getCustomizedNb3PetCanvas(
     ctx.clip();
     ctx.translate(fx, 0);
 
-    if (config.outfit === 'wings') {
-      drawPetBackWings48(ctx, anchor, f);
+    if (config.outfit === 'wings' && petAccReady && petAcc) {
+      blitNativeNb3PetOutfit(ctx, petAcc.img, 'wings', anchor, f);
     }
     ctx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
-    if (config.outfit !== 'none' && config.outfit !== 'wings') {
-      drawPetFrontOutfit48(ctx, config.outfit, anchor, f);
+    if (config.outfit !== 'none' && config.outfit !== 'wings' && petAccReady && petAcc) {
+      blitNativeNb3PetOutfit(ctx, petAcc.img, config.outfit, anchor, f);
     }
     ctx.restore();
   }

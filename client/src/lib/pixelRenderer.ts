@@ -1,5 +1,6 @@
 import type { CharacterConfig, PetConfig } from './character';
 import { drawNb3Sprite } from './nb3SpriteEngine';
+import { resolvePlayerNb3SpriteId } from './nb3Customization';
 import { getHiResCharacterSpriteCanvas } from './hiResCharacterSprites';
 import { getHiResPetSpriteCanvas } from './hiResPetSprites';
 
@@ -160,11 +161,13 @@ export function drawWorldCharacter(
     drawTaperedPixelShadow(ctx, x, y, shadowHalfW, 0.32);
   }
 
-  // Prefer NB3 studio_64 true-pixel sprite when registered & loaded (keeping custom imageSprite & sleepingHeadOnly intact)
+  // Prefer native NB3 single-layer 6-outfit sprite (falls back to base species sheet while loading)
+  const playerOutfitNb3Id = resolvePlayerNb3SpriteId(config);
+  const playerBaseNb3Id = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
   const drewNb3 =
     !sleepingHeadOnly &&
     config.mode !== 'imageSprite' &&
-    drawNb3Sprite(ctx, `player_${config.species}`, x, y, {
+    (drawNb3Sprite(ctx, playerOutfitNb3Id, x, y, {
       facing,
       moving,
       timeMs,
@@ -172,7 +175,17 @@ export function drawWorldCharacter(
       scale: 1.0,
       entityKey: `player_${config.species}`,
       characterConfig: config,
-    });
+    }) ||
+      (playerOutfitNb3Id !== playerBaseNb3Id &&
+        drawNb3Sprite(ctx, playerBaseNb3Id, x, y, {
+          facing,
+          moving,
+          timeMs,
+          drawShadow: false,
+          scale: 1.0,
+          entityKey: `player_${config.species}`,
+          characterConfig: config,
+        })));
 
   if (!drewNb3) {
     // Exact 36x48 world footprint preserves hitboxes, emotes & sleeping alignment at 2x native sharpness

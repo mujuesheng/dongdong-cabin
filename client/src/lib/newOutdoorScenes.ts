@@ -10,6 +10,7 @@
  */
 
 import { bevelRect, hash2d, px, rect, shadeHex } from './pixelRenderer';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import type { TownSeason } from './townSeason';
 import {
   drawCachedFoliageCanopy,
@@ -3933,8 +3934,31 @@ export function drawNightMarketScene(
     bevelRect(ctx, sx + 124, 386, 32, 20, '#64748b', '#1e293b');
     rect(ctx, sx + 128, 388, 8, 14, '#cbd5e1');
 
-    // Ultra-Cute Waving Hi-Res Pixel Fox Ramen Chef!
-    drawHiResFoxChef(ctx, sx + 178, 388, timeMs);
+    // NB3 Studio-64 Blue Panda Owner 「拉面」 & Red Fox Chef 「阿焰」 warmly serving behind the Ramen Counter!
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx + 24, 316, sw - 48, 92);
+    ctx.clip();
+    const drewNb3Ramian = drawNb3Sprite(ctx, 'town_ramian_bluepanda', sx + 178, 434, {
+      facing: 'right',
+      moving: false,
+      timeMs,
+      scale: 1.72,
+      drawShadow: false,
+      entityKey: 'night_market_ramian_stall',
+    });
+    const drewNb3Ayan = drawNb3Sprite(ctx, 'interior_npc_ayan', sx + 246, 436, {
+      facing: 'left',
+      moving: false,
+      timeMs,
+      scale: 1.66,
+      drawShadow: false,
+      entityKey: 'night_market_ayan_stall',
+    });
+    ctx.restore();
+    if (!drewNb3Ramian && !drewNb3Ayan) {
+      drawHiResFoxChef(ctx, sx + 178, 388, timeMs);
+    }
 
     // Sturdy carved cedar structural pillars
     bevelRect(ctx, sx + 12, 300, 18, 176, '#6e3a1e', '#23140e');

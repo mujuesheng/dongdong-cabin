@@ -14,6 +14,7 @@ import {
 import { SPECIES_OPTIONS, type CharacterConfig } from '../lib/character';
 import { getCharacterSpriteCanvas } from '../lib/pixelRenderer';
 import { drawNb3ActionPose, drawNb3Sprite } from '../lib/nb3SpriteEngine';
+import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import {
   drawPixelfxEffect,
   type PixelfxEffectEntity,
@@ -2263,13 +2264,13 @@ export function FurryBubbleShooterModal({
       const drewNb3Mascot =
         character.mode !== 'imageSprite' &&
         (s.mascotCheer > 0
-          ? drawNb3ActionPose(ctx, `player_${character.species}`, 'cheer_joy', mascotFootX, mascotFootY, {
+          ? drawNb3ActionPose(ctx, resolvePlayerNb3ActionId(character), 'cheer_joy', mascotFootX, mascotFootY, {
               facing: 'left',
               scale: 1.25,
               drawShadow: false,
               characterConfig: character,
             })
-          : drawNb3Sprite(ctx, `player_${character.species}`, mascotFootX, mascotFootY, {
+          : drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(character), mascotFootX, mascotFootY, {
               facing: 'left',
               moving: false,
               timeMs: now,

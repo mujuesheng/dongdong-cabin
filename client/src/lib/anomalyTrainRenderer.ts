@@ -15,6 +15,7 @@ import {
   shadeHex,
 } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
+import { resolvePlayerNb3SpriteId } from './nb3Customization';
 import { getCarriageByIndex } from './anomalyTrainData';
 import { drawKoiActorBody, drawKoiActorOverlay } from './storyTheaterActors';
 import type { StoryRenderActor } from './storyTheaterTypes';
@@ -1469,7 +1470,7 @@ function drawWashroomCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
     const mirrorFlip = state.facing === 'right';
     const drewNb3Refl =
       state.character.mode !== 'imageSprite' &&
-      drawNb3Sprite(ctx, `player_${state.character.species}`, reflX, reflY - 2, {
+      drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(state.character), reflX, reflY - 2, {
         facing: mirrorFlip ? 'left' : 'right',
         moving: state.walking,
         timeMs: t * 1000,

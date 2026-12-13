@@ -7,7 +7,17 @@ export type CharacterSpecies =
   | 'bear'
   | 'panda'
   | 'dragon'
-  | 'deer';
+  | 'deer'
+  | 'snowleopard'
+  | 'dragonwolf'
+  | 'tiger'
+  | 'owl'
+  | 'corgi'
+  | 'panther'
+  | 'shiba'
+  | 'raccoon'
+  | 'otter'
+  | 'ramian';
 export type SpeciesType = CharacterSpecies;
 export type HairStyle = 'short' | 'ahoge' | 'twintails' | 'curly' | 'bob';
 export type OutfitStyle = 'hoodie' | 'overalls' | 'cloak' | 'plaid' | 'sweater' | 'cyber';
@@ -95,6 +105,16 @@ export const SPECIES_OPTIONS: { id: CharacterSpecies; label: string; emoji: stri
   { id: 'panda', label: '竹林熊猫(福瑞)', emoji: '🐼', isFurry: true },
   { id: 'dragon', label: '星辰小龙(福瑞)', emoji: '🐉', isFurry: true },
   { id: 'deer', label: '樱花小鹿(福瑞)', emoji: '🦌', isFurry: true },
+  { id: 'snowleopard', label: '霜雪豹(福瑞)', emoji: '🐆', isFurry: true },
+  { id: 'dragonwolf', label: '极光龙狼(福瑞)', emoji: '🐲', isFurry: true },
+  { id: 'tiger', label: '斑纹老虎(福瑞)', emoji: '🐯', isFurry: true },
+  { id: 'owl', label: '星夜猫头鹰(福瑞)', emoji: '🦉', isFurry: true },
+  { id: 'corgi', label: '暖阳柯基(福瑞)', emoji: '🐕', isFurry: true },
+  { id: 'panther', label: '夜影黑豹(福瑞)', emoji: '🐈‍⬛', isFurry: true },
+  { id: 'shiba', label: '元气柴犬(福瑞)', emoji: '🐶', isFurry: true },
+  { id: 'raccoon', label: '机灵浣熊(福瑞)', emoji: '🦝', isFurry: true },
+  { id: 'otter', label: '河畔水獭(福瑞)', emoji: '🦦', isFurry: true },
+  { id: 'ramian', label: '蓝熊猫·拉面', emoji: '🍜', isFurry: true },
 ];
 
 export const OUTFIT_OPTIONS: { id: OutfitStyle; label: string }[] = [
@@ -205,6 +225,48 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
     pantsColor: '#14b8a6',
     accessory: 'flower',
   },
+  {
+    id: 'ramian-blue-panda',
+    label: '蓝熊猫·拉面',
+    emoji: '🍜',
+    tagline: '异色瞳蓝熊猫 · 护目镜+绿圈耳机',
+    species: 'ramian',
+    hairStyle: 'short',
+    hairColor: '#0ea5e9',
+    skinColor: '#f1f5f9',
+    outfitStyle: 'hoodie',
+    outfitColor: '#3b82f6',
+    pantsColor: '#3b82f6',
+    accessory: 'none',
+  },
+  {
+    id: 'aurora-dragonwolf',
+    label: '星穹龙狼游侠',
+    emoji: '🐲',
+    tagline: '霜银龙狼 · 龙角折翼',
+    species: 'dragonwolf',
+    hairStyle: 'short',
+    hairColor: '#94a3b8',
+    skinColor: '#f1f5f9',
+    outfitStyle: 'cloak',
+    outfitColor: '#3b82f6',
+    pantsColor: '#334155',
+    accessory: 'none',
+  },
+  {
+    id: 'amber-tiger-ranger',
+    label: '森系斑纹虎',
+    emoji: '🐯',
+    tagline: '元气老虎 · 连帽卫衣',
+    species: 'tiger',
+    hairStyle: 'short',
+    hairColor: '#ea580c',
+    skinColor: '#fff7ed',
+    outfitStyle: 'hoodie',
+    outfitColor: '#10b981',
+    pantsColor: '#334155',
+    accessory: 'none',
+  },
 ];
 
 export const PET_SPECIES_OPTIONS: {
@@ -271,6 +333,16 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     'panda',
     'dragon',
     'deer',
+    'snowleopard',
+    'dragonwolf',
+    'tiger',
+    'owl',
+    'corgi',
+    'panther',
+    'shiba',
+    'raccoon',
+    'otter',
+    'ramian',
   ];
   const species = preferredSpecies || pick(speciesPool);
 
@@ -310,6 +382,46 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     deer: {
       fur: ['#b45309', '#ea580c', '#d69e7a', '#fbcfe8'],
       skin: ['#fed7aa', '#fff7ed', '#fbcfe8'],
+    },
+    snowleopard: {
+      fur: ['#f8fafc', '#94a3b8', '#0ea5e9'],
+      skin: ['#f1f5f9', '#fff7ed'],
+    },
+    dragonwolf: {
+      fur: ['#94a3b8', '#0ea5e9', '#8b5cf6', '#f8fafc'],
+      skin: ['#f1f5f9', '#fef08a'],
+    },
+    tiger: {
+      fur: ['#ea580c', '#f59e0b', '#f8fafc', '#be123c'],
+      skin: ['#fff7ed', '#fed7aa'],
+    },
+    owl: {
+      fur: ['#b45309', '#f8fafc', '#94a3b8'],
+      skin: ['#fff7ed', '#fde68a'],
+    },
+    corgi: {
+      fur: ['#f59e0b', '#ea580c', '#b45309'],
+      skin: ['#fff7ed', '#fed7aa'],
+    },
+    panther: {
+      fur: ['#1e293b', '#3b2214', '#8b5cf6'],
+      skin: ['#f1f5f9', '#fde68a'],
+    },
+    shiba: {
+      fur: ['#f59e0b', '#ea580c', '#f8fafc'],
+      skin: ['#fff7ed', '#fed7aa'],
+    },
+    raccoon: {
+      fur: ['#94a3b8', '#b45309', '#3b2214'],
+      skin: ['#f1f5f9', '#fed7aa'],
+    },
+    otter: {
+      fur: ['#b45309', '#3b2214', '#94a3b8'],
+      skin: ['#fed7aa', '#fff7ed'],
+    },
+    ramian: {
+      fur: ['#0ea5e9', '#3b82f6'],
+      skin: ['#f1f5f9'],
     },
   };
 

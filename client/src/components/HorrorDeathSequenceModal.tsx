@@ -11,7 +11,11 @@ import {
 import { drawKoiHorrorFurryWraith } from '../lib/horrorChaseEngine';
 import { PixelFxManager } from '../lib/pixelfxEngine';
 import type { CharacterConfig } from '../lib/character';
-import { SPECIES_NB3_ANCHORS } from '../lib/nb3Customization';
+import {
+  SPECIES_NB3_ANCHORS,
+  resolvePlayerNb3ActionId,
+  resolvePlayerNb3SpriteId,
+} from '../lib/nb3Customization';
 import { drawNb3ActionPose, drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 
 export interface HorrorDeathSequenceModalProps {
@@ -210,7 +214,8 @@ function drawPixelVictimSprite(
   character?: CharacterConfig
 ): void {
   const species = character?.species ?? 'fox';
-  const nb3Id = `player_${species}`;
+  const nb3Id = character ? resolvePlayerNb3SpriteId(character) : 'player_fox';
+  const nb3ActionId = character ? resolvePlayerNb3ActionId(character) : 'player_fox';
   const anchor = SPECIES_NB3_ANCHORS[species] ?? SPECIES_NB3_ANCHORS.fox;
   const nb3Scale = 1.42;
   const nb3PxScale = (52 * nb3Scale) / 64;
@@ -315,7 +320,7 @@ function drawPixelVictimSprite(
         let ok = false;
         if (pose === 'dragged') {
           const flailPose = Math.floor(t * 9) % 2 === 0 ? 'cheer_joy' : 'reach_high';
-          ok = drawNb3ActionPose(ctx, nb3Id, flailPose, x, y, {
+          ok = drawNb3ActionPose(ctx, nb3ActionId, flailPose, x, y, {
             facing: 'right',
             scale: nb3Scale,
             drawShadow: false,
@@ -1244,7 +1249,7 @@ export function HorrorDeathSequenceModal({
 
   useEffect(() => {
     if (!deathId || !def) return;
-    preloadNb3Sprites([`player_${character?.species ?? 'fox'}`]);
+    preloadNb3Sprites([character ? resolvePlayerNb3SpriteId(character) : 'player_fox']);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');

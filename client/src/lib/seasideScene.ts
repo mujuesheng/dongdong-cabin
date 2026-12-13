@@ -3055,39 +3055,38 @@ function drawLighthouseAndCafe(
   fillR(ctx, 476, 249.5, 5, 1, '#38bdf8');
   fillR(ctx, 476, 252, 6, 1, '#f472b6');
 
-  // === ANIMATED FURRY SEA-OTTER CHEF 阿浪 (waving right in front of serving counter!) ===
+  // === NB3 STUDIO-64 SEA-OTTER CHEF 阿浪 (framed cleanly inside Sea-Breeze Café window!) ===
   const ox = 510;
   const oy = 242;
-  const wavePhase = Math.sin(t * 5.2);
-  const bob = Math.sin(t * 2.6) * 0.6;
-  // Crisp white chef toque hat
-  fillR(ctx, ox - 4.5, oy - 16 + bob, 9, 4, '#ffffff');
-  fillR(ctx, ox - 3.5, oy - 18.5 + bob, 7, 3, '#f8fafc');
-  fillR(ctx, ox - 4.5, oy - 12.5 + bob, 9, 1.5, '#cbd5e1');
-  // Rounded furry otter head (warm cocoa brown + cream cheeks)
-  fillR(ctx, ox - 5.5, oy - 11.5 + bob, 11, 8.5, '#7c4a26');
-  fillR(ctx, ox - 4.5, oy - 11 + bob, 9, 2, '#9a6138');
-  // Tiny round ears
-  fillR(ctx, ox - 6.5, oy - 11 + bob, 2, 2.5, '#5c3419');
-  fillR(ctx, ox + 4.5, oy - 11 + bob, 2, 2.5, '#5c3419');
-  // Cream muzzle & smiling cheeks
-  fillR(ctx, ox - 4, oy - 7.5 + bob, 8, 4.5, '#fde8cd');
-  // Cute pixel eyes & dark button nose
-  fillR(ctx, ox - 3, oy - 8.5 + bob, 1.5, 1.5, '#1c1917');
-  fillR(ctx, ox + 1.5, oy - 8.5 + bob, 1.5, 1.5, '#1c1917');
-  fillR(ctx, ox - 1, oy - 6.5 + bob, 2, 1.5, '#291508');
-  // Whiskers
-  fillR(ctx, ox - 6, oy - 6 + bob, 2, 0.8, '#fef3c7');
-  fillR(ctx, ox + 4, oy - 6 + bob, 2, 0.8, '#fef3c7');
-  // Body + blue coastal neckerchief + white apron
-  fillR(ctx, ox - 5, oy - 3 + bob, 10, 6, '#7c4a26');
-  fillR(ctx, ox - 4, oy - 3 + bob, 8, 2, '#0284c7'); // sailor neckerchief
-  fillR(ctx, ox - 3.5, oy - 1 + bob, 7, 4, '#ffffff'); // chef apron
-  // Waving otter paw with tiny golden spatula!
-  const pawY = oy - 4 + bob + wavePhase * 2.2;
-  fillR(ctx, ox + 4.5, pawY, 3, 2.5, '#7c4a26');
-  fillR(ctx, ox + 6.5, pawY - 3, 1.2, 4, '#cbd5e1');
-  fillR(ctx, ox + 5.5, pawY - 4.5, 3, 2, '#94a3b8');
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(ox - 18, oy - 24, 36, 26);
+  ctx.clip();
+  const drewNb3OtterChef = drawNb3Sprite(ctx, 'booth_otter_chef', ox, oy + 14, {
+    facing: 'left',
+    moving: false,
+    timeMs: t * 1000,
+    scale: 0.68,
+    drawShadow: false,
+    entityKey: 'seaside_booth_otter_chef',
+  });
+  ctx.restore();
+  if (!drewNb3OtterChef) {
+    const wavePhase = Math.sin(t * 5.2);
+    const bob = Math.sin(t * 2.6) * 0.6;
+    fillR(ctx, ox - 4.5, oy - 16 + bob, 9, 4, '#ffffff');
+    fillR(ctx, ox - 3.5, oy - 18.5 + bob, 7, 3, '#f8fafc');
+    fillR(ctx, ox - 4.5, oy - 12.5 + bob, 9, 1.5, '#cbd5e1');
+    fillR(ctx, ox - 5.5, oy - 11.5 + bob, 11, 8.5, '#7c4a26');
+    fillR(ctx, ox - 4, oy - 7.5 + bob, 8, 4.5, '#fde8cd');
+    fillR(ctx, ox - 3, oy - 8.5 + bob, 1.5, 1.5, '#1c1917');
+    fillR(ctx, ox + 1.5, oy - 8.5 + bob, 1.5, 1.5, '#1c1917');
+    fillR(ctx, ox - 5, oy - 3 + bob, 10, 6, '#7c4a26');
+    fillR(ctx, ox - 4, oy - 3 + bob, 8, 2, '#0284c7');
+    fillR(ctx, ox - 3.5, oy - 1 + bob, 7, 4, '#ffffff');
+    const pawY = oy - 4 + bob + wavePhase * 2.2;
+    fillR(ctx, ox + 4.5, pawY, 3, 2.5, '#7c4a26');
+  }
 
   // Outdoor Wooden Barrel Tables & Stools beside Café (x: 547..613, y: 248..264)
   for (const tx of [556, 604]) {

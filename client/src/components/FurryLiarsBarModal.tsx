@@ -239,6 +239,26 @@ function getSpeciesEmoji(species: CharacterSpecies): string {
       return '🐉';
     case 'deer':
       return '🦌';
+    case 'snowleopard':
+      return '🐆';
+    case 'dragonwolf':
+      return '🐲';
+    case 'tiger':
+      return '🐯';
+    case 'owl':
+      return '🦉';
+    case 'corgi':
+      return '🐕';
+    case 'panther':
+      return '🐈‍⬛';
+    case 'shiba':
+      return '🐶';
+    case 'raccoon':
+      return '🦝';
+    case 'otter':
+      return '🦦';
+    case 'ramian':
+      return '🍜';
     default:
       return '🧑';
   }

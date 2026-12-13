@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { HIRES_CHAR_H, HIRES_CHAR_W } from '../lib/hiResCharacterSprites';
 import { HIRES_PET_H, HIRES_PET_W } from '../lib/hiResPetSprites';
-import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
+import { drawNb3Sprite, preloadNb3Sprites, preloadSpeciesWardrobeNb3 } from '../lib/nb3SpriteEngine';
+import { resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { getCharacterSpriteCanvas, getPetSpriteCanvas } from '../lib/pixelRenderer';
 
 export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) {
@@ -10,7 +11,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
   const [previewMode, setPreviewMode] = useState<'idle' | 'walk'>('idle');
 
   useEffect(() => {
-    preloadNb3Sprites([`player_${config.species}`]);
+    preloadSpeciesWardrobeNb3(config.species);
   }, [config.species]);
 
   useEffect(() => {
@@ -23,9 +24,11 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
         ctx.clearRect(0, 0, el.width, el.height);
 
         const isMoving = previewMode === 'walk';
+        const outfitSpriteId = resolvePlayerNb3SpriteId(config);
+        const baseSpriteId = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
         const drewNb3 =
           config.mode !== 'imageSprite' &&
-          drawNb3Sprite(ctx, `player_${config.species}`, 32, 64, {
+          (drawNb3Sprite(ctx, outfitSpriteId, 32, 64, {
             facing: 'right',
             moving: isMoving,
             timeMs: t,
@@ -35,7 +38,19 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             shadowHalfW: 11,
             entityKey: `studio_char_${config.species}_${previewMode}`,
             characterConfig: config,
-          });
+          }) ||
+            (outfitSpriteId !== baseSpriteId &&
+              drawNb3Sprite(ctx, baseSpriteId, 32, 64, {
+                facing: 'right',
+                moving: isMoving,
+                timeMs: t,
+                walkFrame: isMoving ? Math.floor(t / 115) % 8 : undefined,
+                scale: 1.15,
+                drawShadow: true,
+                shadowHalfW: 11,
+                entityKey: `studio_char_${config.species}_${previewMode}`,
+                characterConfig: config,
+              })));
 
         if (!drewNb3) {
           const phase = isMoving ? Math.floor(t / 210) % 4 : 0;

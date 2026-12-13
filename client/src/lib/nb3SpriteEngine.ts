@@ -1,5 +1,9 @@
-import type { CharacterConfig, PetConfig } from './character';
-import { getCustomizedNb3CharacterCanvas, getCustomizedNb3PetCanvas } from './nb3Customization';
+import type { CharacterConfig, CharacterSpecies, OutfitStyle, PetConfig } from './character';
+import {
+  getCustomizedNb3CharacterCanvas,
+  getCustomizedNb3PetCanvas,
+  preloadNb3AccessorySheets,
+} from './nb3Customization';
 
 /**
  * Unified Nano Banana 3 (`nb3-pixel-character-craft`) Studio-Grade True-Pixel Sprite Engine
@@ -68,7 +72,7 @@ function cozy48(file: string, worldSize = 30, footY = 43, frames: 1 | 4 = 4): Nb
  *  - `outer_<npcId>` (7 Outer Town exclusive NPCs across Seaside, Aurora Snow Town, Maple Town & Coral Island)
  */
 export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
-  // === 1. Playable Protagonists (9/9 — all with 8-frame running strips + 6-pose interactive action sheets!) ===
+  // === 1. Playable Protagonists (19 species — base + 6-pose interactive action sheets + 108 native NB3 6-outfit sheets!) ===
   player_fox: studio64('player_fox', 8, 52, { actionsFile: 'player_fox_actions' }),
   player_cat: studio64('player_cat', 8, 52, { actionsFile: 'player_cat_actions' }),
   player_bunny: studio64('player_bunny', 8, 52, { actionsFile: 'player_bunny_actions' }),
@@ -78,6 +82,16 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   player_dragon: studio64('player_dragon', 8, 52, { actionsFile: 'player_dragon_actions' }),
   player_deer: studio64('player_deer', 8, 52, { actionsFile: 'player_deer_actions' }),
   player_human: studio64('player_human', 8, 52, { actionsFile: 'player_human_actions' }),
+  player_snowleopard: studio64('player_snowleopard', 8, 52, { actionsFile: 'player_snowleopard_actions' }),
+  player_dragonwolf: studio64('player_dragonwolf', 8, 52, { actionsFile: 'player_dragonwolf_actions' }),
+  player_tiger: studio64('player_tiger', 8, 52, { actionsFile: 'player_tiger_actions' }),
+  player_owl: studio64('player_owl', 8, 52, { actionsFile: 'player_owl_actions' }),
+  player_corgi: studio64('player_corgi', 8, 52, { actionsFile: 'player_corgi_actions' }),
+  player_panther: studio64('player_panther', 8, 52, { actionsFile: 'player_panther_actions' }),
+  player_shiba: studio64('player_shiba', 8, 52, { actionsFile: 'player_shiba_actions' }),
+  player_raccoon: studio64('player_raccoon', 8, 52, { actionsFile: 'player_raccoon_actions' }),
+  player_otter: studio64('player_otter', 8, 52, { actionsFile: 'player_otter_actions' }),
+  town_ramian_bluepanda: studio64('town_ramian_bluepanda', 8, 52, { actionsFile: 'town_ramian_bluepanda_actions' }),
 
   // === 2. Companion Pets (8/8) ===
   pet_bunny: cozy48('pet_bunny', 38, 43),
@@ -161,7 +175,36 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   outer_shiba_chef: studio64('outer_shiba_chef'),
   outer_raccoon_artisan: studio64('outer_raccoon_artisan'),
   outer_turtle_shipwright: studio64('outer_turtle_shipwright'),
+  outer_parrot_bartender: studio64('outer_parrot_bartender'),
+
+  // === 7. Station Ticket Clerks, Stall Chefs & Building Interior NPCs (11/11) ===
+  booth_owl_ticket_agent: studio64('booth_owl_ticket_agent'),
+  booth_otter_chef: studio64('booth_otter_chef'),
+  interior_npc_ayan: studio64('interior_npc_ayan'),
+  interior_npc_zhuzhu: studio64('interior_npc_zhuzhu'),
+  interior_npc_naitang: studio64('interior_npc_naitang'),
+  interior_npc_fengbo: studio64('interior_npc_fengbo'),
+  interior_npc_zhouming: studio64('interior_npc_zhouming'),
+  interior_npc_mili: studio64('interior_npc_mili'),
+  interior_npc_linxi: studio64('interior_npc_linxi'),
+  interior_npc_chenrui: studio64('interior_npc_chenrui'),
+  interior_npc_tiedun: studio64('interior_npc_tiedun'),
 };
+
+// Register all 18 playable species × 6 native single-layer NB3 full-body outfit sheets (108 sheets!)
+const WARDROBE_SPECIES: readonly Exclude<CharacterSpecies, 'ramian'>[] = [
+  'human', 'fox', 'cat', 'bunny', 'wolf', 'bear', 'panda', 'dragon', 'deer',
+  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter',
+];
+const WARDROBE_OUTFITS: readonly OutfitStyle[] = [
+  'hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber',
+];
+for (const sp of WARDROBE_SPECIES) {
+  for (const style of WARDROBE_OUTFITS) {
+    const id = `player_${sp}_${style}`;
+    NB3_SPRITE_MANIFEST[id] = studio64(id, 8, 52, { actionsFile: `player_${sp}_actions` });
+  }
+}
 
 // Warm up core player, yard & flagship sprites automatically in browser environments
 if (typeof window !== 'undefined') {
@@ -221,7 +264,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261213f`;
+    img.src = `./sprites/nb3/${file}.png?v=20261213h`;
     spriteCache.set(file, entry);
   }
   return entry;
@@ -240,8 +283,9 @@ export function preloadNb3Sprites(ids: readonly string[]): void {
   }
 }
 
-/** Pre-warm all 9 playable species (+ action sheets) and all 8 companion pets for instant Character Studio switching */
+/** Pre-warm all 19 playable species (+ action sheets), all 8 companion pets, and native NB3 accessory sheets */
 export function preloadAllStudioNb3Sprites(): void {
+  preloadNb3AccessorySheets();
   preloadNb3Sprites([
     'player_human',
     'player_fox',
@@ -252,6 +296,16 @@ export function preloadAllStudioNb3Sprites(): void {
     'player_panda',
     'player_dragon',
     'player_deer',
+    'player_snowleopard',
+    'player_dragonwolf',
+    'player_tiger',
+    'player_owl',
+    'player_corgi',
+    'player_panther',
+    'player_shiba',
+    'player_raccoon',
+    'player_otter',
+    'town_ramian_bluepanda',
     'pet_cat',
     'pet_shiba',
     'pet_bunny',
@@ -260,6 +314,24 @@ export function preloadAllStudioNb3Sprites(): void {
     'pet_dragon',
     'pet_panda',
     'pet_penguin',
+  ]);
+}
+
+/** Pre-warm all 6 native NB3 outfit sheets for a specific species for zero-lag switching in Character Studio */
+export function preloadSpeciesWardrobeNb3(species: CharacterSpecies): void {
+  preloadNb3AccessorySheets();
+  if (species === 'ramian') {
+    preloadNb3Sprites(['town_ramian_bluepanda']);
+    return;
+  }
+  preloadNb3Sprites([
+    `player_${species}`,
+    `player_${species}_hoodie`,
+    `player_${species}_overalls`,
+    `player_${species}_cloak`,
+    `player_${species}_plaid`,
+    `player_${species}_sweater`,
+    `player_${species}_cyber`,
   ]);
 }
 

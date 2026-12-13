@@ -26,6 +26,7 @@ import {
   rect,
 } from '../lib/pixelRenderer';
 import { drawNb3ActionPose } from '../lib/nb3SpriteEngine';
+import { resolvePlayerNb3ActionId } from '../lib/nb3Customization';
 import { soundEngine } from '../lib/sound';
 import { weaponSfx } from '../lib/weaponSfx';
 import { dungeonBgmEngine, type ActiveBgmStatus } from '../lib/dungeonBgm';
@@ -11835,7 +11836,7 @@ export function HollowDungeonGame({
           const sitPose = Math.floor(now / 480) % 2 === 0 ? 'sit_a' : 'sit_b';
           const drewNb3Sit =
             charRef.current.mode !== 'imageSprite' &&
-            drawNb3ActionPose(ctx, `player_${charRef.current.species}`, sitPose, sitX, Math.round(sim.benchY - 3), {
+            drawNb3ActionPose(ctx, resolvePlayerNb3ActionId(charRef.current), sitPose, sitX, Math.round(sim.benchY - 3), {
               facing: 'right',
               drawShadow: false,
               characterConfig: charRef.current,

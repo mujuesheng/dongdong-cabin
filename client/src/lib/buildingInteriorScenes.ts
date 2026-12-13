@@ -284,13 +284,13 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
   },
   ramen_interior: {
     id: 'ramen_interior',
-    name: '福瑞夜市 · 狐狸拉面奶茶馆内部',
-    shortName: '狐狸拉面馆',
+    name: '福瑞夜市 · 拉面蓝熊猫拉面馆',
+    shortName: '拉面拉面馆',
     returnZoneLabel: '返回福瑞夜市',
     emoji: '🍜',
     bgHex: '#21100c',
     borderClass: 'md:border-rose-600/75',
-    accentHex: '#fb923c',
+    accentHex: '#38bdf8',
     bgmZone: 'market',
     spawnX: 320,
     spawnY: 300,
@@ -299,12 +299,12 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
     walkFloorMinY: 224,
     petLines: [
       '大锅里的豚骨浓汤咕噜咕噜翻滚，香气直钻鼻尖🍜',
+      '蓝熊猫「拉面」挂着荧光绿耳机煮面的样子超酷🎧',
       '红纸灯笼轻轻晃悠，把整个拉面馆照得暖融融的🏮',
       '黑糖波霸奶茶摇起来沙沙响，珍珠一定超级Q弹🧋',
-      '墙上的招财猫海报好像也在朝我们招小爪子呢🐾',
-      '赤狐老板阿焰甩面勺的架势太帅气啦🦊',
+      '赤狐厨师阿焰甩面勺的架势也超帅气呢🦊',
     ],
-    welcomeToast: '🍜 欢迎光临狐狸拉面奶茶馆！来吧台嗦热腾腾豚骨拉面、摇黑糖波霸奶茶，或找赤狐老板「阿焰」唠唠🦊',
+    welcomeToast: '🍜 欢迎光临拉面馆！来吧台嗦热腾腾豚骨拉面、摇黑糖波霸奶茶，找蓝熊猫店长「拉面」或阿焰唠唠🎧',
   },
 };
 
@@ -513,13 +513,33 @@ export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonl
   ],
   ramen_interior: [
     {
+      id: 'npc_ramian',
+      buildingId: 'ramen_interior',
+      name: '蓝熊猫店长「拉面」',
+      shortName: '拉面',
+      emoji: '🍜',
+      title: '异色瞳蓝熊猫 · 拉面馆招牌主理人',
+      x: 342,
+      y: 254,
+      facing: 'right',
+      accent: '#38bdf8',
+      dailyGiftCoins: 10,
+      greeting: '哟！总算来我店里坐坐啦～招牌加蛋加叉烧豚骨拉面管够，今天我请客，拿点零花金币再去逛夜市🍜🎧',
+      lines: [
+        '别光盯着我这双左红右绿的异色瞳和黄色护目镜看呀——锅里的拉面再不捞就要坨啦⚡🍜',
+        '脖子上这副霓虹绿耳机专门用来听厨房颠勺 BGM 的，一边甩面一边打节拍，汤底都更香了🎧',
+        '偷偷告诉你：去魔法穿衣镜里选「蓝熊猫·拉面」，你也能直接变成我满小镇乱逛喔🐾',
+        '夜里不管逛副本多累，只要福瑞夜市的灯笼还亮着，拉面馆永远给你留一碗热腾腾的头汤🏮',
+      ],
+    },
+    {
       id: 'npc_ayan',
       buildingId: 'ramen_interior',
-      name: '赤狐拉面老板「阿焰」',
+      name: '赤狐拉面主厨「阿焰」',
       shortName: '阿焰',
       emoji: '🦊',
-      title: '狐狸拉面奶茶馆元气主厨',
-      x: 446,
+      title: '拉面奶茶馆元气主厨',
+      x: 472,
       y: 256,
       facing: 'left',
       accent: '#fb923c',
@@ -528,7 +548,7 @@ export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonl
       lines: [
         '嗦拉面就得趁热！溏心蛋吸满醇厚豚骨汤汁，再来一口，夜市晚风的寒气瞬间全散啦✨',
         '隔壁奶茶台刚煮好一锅琥珀黑糖波霸珍珠，亲自摇一杯奶茶，香气能飘出半条福瑞夜市🧋',
-        '头顶这排红暖帘和纸灯笼是我亲手挂的，只要灯亮着，晚归的旅人就总有口热汤喝🏮',
+        '蓝熊猫店长「拉面」每次试汤都要连嗦两大碗，有他把关口味绝对稳稳的🍜',
         '右下角音箱正放着夜市轻音乐，吃饱喝足跟着节拍晃两下，心情准保像冒泡的奶盖一样轻盈🎵',
       ],
     },
@@ -1332,18 +1352,36 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       kind: 'prop',
     },
     {
+      id: 'npc_ramian',
+      emoji: '🍜',
+      label: '蓝熊猫店长「拉面」',
+      shortLabel: '拉面',
+      subLabel: '聊天 / 每日请客礼',
+      x: 318,
+      y: 200,
+      w: 48,
+      h: 60,
+      tagX: 342,
+      tagY: 186,
+      walkX: 312,
+      walkY: 266,
+      accent: '#38bdf8',
+      kind: 'npc',
+      npcId: 'npc_ramian',
+    },
+    {
       id: 'npc_ayan',
       emoji: '🦊',
-      label: '赤狐拉面老板「阿焰」',
+      label: '赤狐拉面主厨「阿焰」',
       shortLabel: '阿焰',
       subLabel: '聊天 / 每日问候礼',
-      x: 422,
+      x: 448,
       y: 202,
       w: 48,
       h: 60,
-      tagX: 446,
+      tagX: 472,
       tagY: 188,
-      walkX: 406,
+      walkX: 432,
       walkY: 264,
       accent: '#fb923c',
       kind: 'npc',
@@ -2132,7 +2170,12 @@ function drawInteriorNpc(
     drawSoftGlow(ctx, npc.x, npc.y - 20, 20, 24, '253,224,71', 0.24, 2);
   }
 
-  const nb3InteriorKey = npc.id === 'npc_baifan' ? 'mystery_seagull_captain' : `interior_${npc.id}`;
+  const nb3InteriorKey =
+    npc.id === 'npc_baifan'
+      ? 'mystery_seagull_captain'
+      : npc.id === 'npc_ramian'
+        ? 'town_ramian_bluepanda'
+        : `interior_${npc.id}`;
   if (!drawNb3Sprite(ctx, nb3InteriorKey, npc.x, npc.y + 1, {
     facing: npc.facing,
     timeMs,

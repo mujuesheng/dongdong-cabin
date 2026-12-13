@@ -20,8 +20,12 @@ import {
   type PetConfig,
 } from '../lib/character';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
-import { SPECIES_NB3_ANCHORS } from '../lib/nb3Customization';
-import { isNb3SpriteReady, preloadAllStudioNb3Sprites } from '../lib/nb3SpriteEngine';
+import { SPECIES_NB3_ANCHORS, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
+import {
+  isNb3SpriteReady,
+  preloadAllStudioNb3Sprites,
+  preloadSpeciesWardrobeNb3,
+} from '../lib/nb3SpriteEngine';
 import { SPECIES_PROFILES } from '../lib/hiResCharacterSprites';
 import { CharacterPreviewCanvas, PetPreviewCanvas } from './SpritePreviewCanvas';
 import { soundEngine } from '../lib/sound';
@@ -761,8 +765,9 @@ export function CharacterStudioModal({
     if (open) {
       setTab(initialTab);
       preloadAllStudioNb3Sprites();
+      preloadSpeciesWardrobeNb3(character.species);
     }
-  }, [open, initialTab]);
+  }, [open, initialTab, character.species]);
 
   // Clean Escape key dismissal (blurs focused inputs first so typing is never interrupted)
   useEffect(() => {
@@ -805,15 +810,16 @@ export function CharacterStudioModal({
     renderPixelAvatar256(thumb, character, pet, avatarBackdrop, includePetInAvatar);
 
     let pollTimer: number | null = null;
+    const activePlayerSpriteId = resolvePlayerNb3SpriteId(character);
     if (
       character.mode !== 'imageSprite' &&
-      (!isNb3SpriteReady(`player_${character.species}`) ||
+      (!isNb3SpriteReady(activePlayerSpriteId) ||
         (includePetInAvatar && !isNb3SpriteReady(`pet_${pet.species}`)))
     ) {
       pollTimer = window.setInterval(() => {
         if (
           avatarThumbRef.current &&
-          isNb3SpriteReady(`player_${character.species}`) &&
+          isNb3SpriteReady(activePlayerSpriteId) &&
           (!includePetInAvatar || isNb3SpriteReady(`pet_${pet.species}`))
         ) {
           renderPixelAvatar256(
@@ -1029,11 +1035,11 @@ export function CharacterStudioModal({
                   <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                     <span>✨ 精选造型预设</span>
                     <span className="px-plate text-[10px]">
-                      6 套 · 点击换装
+                      {CHARACTER_PRESETS.length} 套 · 点击换装
                     </span>
                   </div>
                 </div>
-                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                   {CHARACTER_PRESETS.map((preset) => {
                     const active = isPresetActive(preset);
                     return (
@@ -1277,10 +1283,10 @@ export function CharacterStudioModal({
                       种族 / 形态
                     </div>
                     <span className="px-plate text-[10px]">
-                      Studio-64 精绘像素
+                      {SPECIES_OPTIONS.length} 物种 · Studio-64 × 6 独立服装
                     </span>
                   </div>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
+                  <div className="mt-2 grid max-h-56 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
                     {SPECIES_OPTIONS.map((sp) => {
                       const spProfile = SPECIES_PROFILES[sp.id];
                       const active = character.mode === 'procedural' && character.species === sp.id;
@@ -1290,6 +1296,7 @@ export function CharacterStudioModal({
                           type="button"
                           onClick={() => {
                             soundEngine.playClick();
+                            preloadSpeciesWardrobeNb3(sp.id);
                             const native = SPECIES_NB3_ANCHORS[sp.id];
                             onChangeCharacter({
                               ...character,

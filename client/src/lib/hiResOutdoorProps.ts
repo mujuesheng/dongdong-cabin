@@ -1,4 +1,5 @@
 import { hash2d, px, rect, shadeHex } from './pixelRenderer';
+import { drawNb3Sprite } from './nb3SpriteEngine';
 import type { TownSeason } from './townSeason';
 import { getEquippedTrainSkin, isRailwayUnlocked } from './anomalyTrainData';
 import {
@@ -4609,7 +4610,7 @@ export function drawHiResStationScene(
     !trainCleared ? (skyMode === 'night' ? '#3b1c63' : '#3f3856') : '#fef9c3'
   );
 
-  // Koi-Density Furry Owl Ticket Agent 阿彻 inside the booth!
+  // NB3 Studio-64 Furry Owl Ticket Agent 阿彻 inside the wooden arched ticket window!
   const agentCx = 465;
   const agentBob = !trainCleared
     ? Math.round(Math.sin(timeMs * 0.0022) * 1)
@@ -4617,54 +4618,66 @@ export function drawHiResStationScene(
   const agentTilt = !trainCleared ? 2 : 0; // Eerie slight head tilt before K404 clear!
   const blink = Math.floor(timeMs / 260) % 19 === 0;
 
-  // Shoulders & Conductor Uniform Coat
-  rect(ctx, agentCx - 16, 390 + agentBob, 32, 18, !trainCleared ? '#1e293b' : '#1d4ed8');
-  rect(ctx, agentCx - 14, 392 + agentBob, 28, 14, !trainCleared ? '#334155' : '#2563eb');
-  // Gold brass buttons & collar
-  rect(ctx, agentCx - 5, 390 + agentBob, 10, 4, !trainCleared ? '#94a3b8' : '#fef08a');
-  rect(ctx, agentCx - 1, 395 + agentBob, 2, 2, '#facc15');
-  rect(ctx, agentCx - 1, 400 + agentBob, 2, 2, '#facc15');
-  if (trainCleared) {
-    // Cheerful golden star stationmaster lapel badge
-    rect(ctx, agentCx + 7, 394 + agentBob, 4, 4, '#facc15');
-    px(ctx, agentCx + 8, 395 + agentBob, '#ffffff');
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(424, 348, 82, 60);
+  ctx.clip();
+  const drewNb3TicketAgent = drawNb3Sprite(ctx, 'booth_owl_ticket_agent', agentCx + agentTilt, 434 + agentBob, {
+    facing: 'right',
+    moving: false,
+    timeMs,
+    scale: 1.48,
+    drawShadow: false,
+    entityKey: 'station_owl_ticket_agent',
+  });
+  ctx.restore();
+
+  if (!drewNb3TicketAgent) {
+    // Fallback procedural Owl Ticket Agent while NB3 PNG loads
+    rect(ctx, agentCx - 16, 390 + agentBob, 32, 18, !trainCleared ? '#1e293b' : '#1d4ed8');
+    rect(ctx, agentCx - 14, 392 + agentBob, 28, 14, !trainCleared ? '#334155' : '#2563eb');
+    rect(ctx, agentCx - 5, 390 + agentBob, 10, 4, !trainCleared ? '#94a3b8' : '#fef08a');
+    rect(ctx, agentCx - 1, 395 + agentBob, 2, 2, '#facc15');
+    rect(ctx, agentCx - 1, 400 + agentBob, 2, 2, '#facc15');
+    if (trainCleared) {
+      rect(ctx, agentCx + 7, 394 + agentBob, 4, 4, '#facc15');
+      px(ctx, agentCx + 8, 395 + agentBob, '#ffffff');
+    }
+    const hx = agentCx + agentTilt;
+    const hy = 374 + agentBob;
+    fillPixelEllipse(ctx, hx, hy, 12, 11, !trainCleared ? '#475569' : '#92400e');
+    fillPixelEllipse(ctx, hx, hy + 2, 9, 8, !trainCleared ? '#cbd5e1' : '#fde68a');
+    rect(ctx, hx - 12, hy - 11, 5, 5, !trainCleared ? '#334155' : '#78350f');
+    rect(ctx, hx + 7, hy - 11, 5, 5, !trainCleared ? '#334155' : '#78350f');
+    drawBevelPanel(ctx, hx - 13, hy - 13, 26, 7, !trainCleared ? '#0f172a' : '#1e3a8a', '#09090b', 1);
+    rect(ctx, hx - 15, hy - 7, 30, 3, '#09090b');
+    rect(ctx, hx - 3, hy - 11, 6, 3, !trainCleared ? '#c084fc' : '#facc15');
+    if (!trainCleared) {
+      rect(ctx, hx - 10, hy - 5, 20, 6, '#1e293b');
+      if (!blink) {
+        rect(ctx, hx - 6, hy - 2, 3, 3, skyMode === 'night' ? '#f59e0b' : '#fde047');
+        rect(ctx, hx + 3, hy - 2, 3, 3, skyMode === 'night' ? '#f59e0b' : '#fde047');
+      }
+      rect(ctx, hx - 2, hy + 2, 4, 3, '#64748b');
+    } else {
+      if (!blink) {
+        rect(ctx, hx - 6, hy - 2, 3, 4, '#1e1b4b');
+        rect(ctx, hx + 3, hy - 2, 3, 4, '#1e1b4b');
+      }
+      rect(ctx, hx - 2, hy + 1, 4, 3, '#f59e0b');
+    }
   }
 
-  // Owl head & ear tufts
-  const hx = agentCx + agentTilt;
-  const hy = 374 + agentBob;
-  fillPixelEllipse(ctx, hx, hy, 12, 11, !trainCleared ? '#475569' : '#92400e');
-  fillPixelEllipse(ctx, hx, hy + 2, 9, 8, !trainCleared ? '#cbd5e1' : '#fde68a');
-  // Pointed owl feather ear tufts
-  rect(ctx, hx - 12, hy - 11, 5, 5, !trainCleared ? '#334155' : '#78350f');
-  rect(ctx, hx + 7, hy - 11, 5, 5, !trainCleared ? '#334155' : '#78350f');
-
-  // Conductor peaked cap (pulled low & shadowy when eerie!)
-  drawBevelPanel(ctx, hx - 13, hy - 13, 26, 7, !trainCleared ? '#0f172a' : '#1e3a8a', '#09090b', 1);
-  rect(ctx, hx - 15, hy - 7, 30, 3, '#09090b');
-  rect(ctx, hx - 3, hy - 11, 6, 3, !trainCleared ? '#c084fc' : '#facc15'); // cap badge
-
-  // Eyes & beak
+  // Keep atmospheric K404 violet pocketwatch/mist before clear!
   if (!trainCleared) {
-    // Shadow cast under low cap brim + eerie pale amber glowing owl eyes
-    rect(ctx, hx - 10, hy - 5, 20, 6, '#1e293b');
-    if (!blink) {
-      rect(ctx, hx - 6, hy - 2, 3, 3, skyMode === 'night' ? '#f59e0b' : '#fde047');
-      rect(ctx, hx + 3, hy - 2, 3, 3, skyMode === 'night' ? '#f59e0b' : '#fde047');
-      px(ctx, hx - 5, hy - 1, '#ffffff');
-      px(ctx, hx + 4, hy - 1, '#ffffff');
-    }
-    rect(ctx, hx - 2, hy + 2, 4, 3, '#64748b');
-    // Gently swinging violet 404 pocket watch on brass chain!
     const swing = Math.round(Math.sin(timeMs * 0.0038) * 5);
     drawPixelLine(ctx, agentCx + 15, 392, agentCx + 20 + swing, 401, '#ca8a04', 1);
     fillPixelEllipse(ctx, agentCx + 20 + swing, 403, 4, 4, '#7c3aed');
     rect(ctx, agentCx + 19 + swing, 402, 2, 2, '#f5d0fe');
-    // Subtle eerie mist specks when unpurified (stronger at night)
     if (skyMode === 'night') {
       drawPixelGlow(ctx, agentCx, 384, 32, '#a855f7', 0.22);
       for (let m = 0; m < 4; m++) {
-        const mx = 428 + Math.round(((timeMs * 0.015 + m * 22) % 74));
+        const mx = 428 + Math.round((timeMs * 0.015 + m * 22) % 74);
         const my = 398 - Math.round(Math.sin(timeMs * 0.003 + m * 1.7) * 8);
         ctx.save();
         ctx.globalAlpha = 0.42;
@@ -4672,25 +4685,6 @@ export function drawHiResStationScene(
         ctx.restore();
       }
     }
-  } else {
-    // Bright cheerful smiling eyes + rosy cheeks + waving golden departure flag!
-    if (!blink) {
-      rect(ctx, hx - 6, hy - 2, 3, 4, '#1e1b4b');
-      rect(ctx, hx + 3, hy - 2, 3, 4, '#1e1b4b');
-      px(ctx, hx - 6, hy - 2, '#ffffff');
-      px(ctx, hx + 3, hy - 2, '#ffffff');
-    } else {
-      rect(ctx, hx - 6, hy, 4, 1, '#1e1b4b');
-      rect(ctx, hx + 2, hy, 4, 1, '#1e1b4b');
-    }
-    rect(ctx, hx - 9, hy + 3, 3, 2, '#fb7185');
-    rect(ctx, hx + 6, hy + 3, 3, 2, '#fb7185');
-    rect(ctx, hx - 2, hy + 1, 4, 3, '#f59e0b');
-    // Waving golden station flag on right
-    const wave = Math.round(Math.sin(timeMs * 0.006) * 2);
-    rect(ctx, agentCx + 18, 382 + wave, 2, 22, '#78350f');
-    rect(ctx, agentCx + 20, 382 + wave, 11, 8, '#facc15');
-    rect(ctx, agentCx + 22, 384 + wave, 7, 3, '#fef08a');
   }
 
   // Ticket bars & semicircular pass-through opening (drawn in front of agent cleanly)

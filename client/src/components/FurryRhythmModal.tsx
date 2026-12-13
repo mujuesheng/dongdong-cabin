@@ -14,6 +14,7 @@ import {
 import type { CharacterConfig } from '../lib/character';
 import { getCharacterSpriteCanvas, rect } from '../lib/pixelRenderer';
 import { drawNb3ActionPose, drawNb3Sprite } from '../lib/nb3SpriteEngine';
+import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { drawPixelfxEffect, type PixelfxEffectEntity } from '../lib/pixelfxKineticVfx';
 import {
   emitKoiBurst,
@@ -1551,7 +1552,7 @@ function drawMascotPanel(
     (rt.phase === 'playing' && (isFever || beatPulse > 0.45)
       ? drawNb3ActionPose(
           ctx,
-          `player_${character.species}`,
+          resolvePlayerNb3ActionId(character),
           beatIndex % 2 === 0 ? 'cheer_joy' : 'reach_high',
           rhythmFootX,
           rhythmFootY,
@@ -1562,7 +1563,7 @@ function drawMascotPanel(
             characterConfig: character,
           }
         )
-      : drawNb3Sprite(ctx, `player_${character.species}`, rhythmFootX, rhythmFootY, {
+      : drawNb3Sprite(ctx, resolvePlayerNb3SpriteId(character), rhythmFootX, rhythmFootY, {
           facing: rhythmFacing,
           moving: rt.phase === 'playing',
           timeMs: nowMs,

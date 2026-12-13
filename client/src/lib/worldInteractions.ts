@@ -26,6 +26,7 @@
 import type { CharacterConfig } from './character';
 import { drawWorldCharacter, px, rect } from './pixelRenderer';
 import { drawNb3ActionPose, drawNb3Sprite, type Nb3ActionPose } from './nb3SpriteEngine';
+import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from './nb3Customization';
 
 export type WorldPlayerActionKind =
   | 'sit'
@@ -873,7 +874,8 @@ export function drawInteractiveWorldCharacter(
   const tSec = timeMs / 1000;
   const elapsedSec = Math.max(0, (timeMs - action.startedAt) / 1000);
   const dir = action.facing === 'right' ? 1 : -1;
-  const playerNb3Id = `player_${config.species}`;
+  const playerNb3Id = resolvePlayerNb3ActionId(config);
+  const playerOutfitNb3Id = resolvePlayerNb3SpriteId(config);
   const canUseNb3Pose = config.mode !== 'imageSprite';
 
   // ---- 1. SEATED & SIPPING TEA / LATTE / FRUIT MILK ----
@@ -964,7 +966,7 @@ export function drawInteractiveWorldCharacter(
     ctx.clip();
     const drewFrontSoak =
       canUseNb3Pose &&
-      drawNb3Sprite(ctx, playerNb3Id, bx, by + 13 + bob, {
+      drawNb3Sprite(ctx, playerOutfitNb3Id, bx, by + 13 + bob, {
         facing: action.facing,
         moving: false,
         timeMs,
