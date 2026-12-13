@@ -1,21 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Dices, Download, ImageUp, PawPrint, Sparkles, User, Wand2, X } from 'lucide-react';
+import { Check, Dices, Download, PawPrint, Sparkles, User, X } from 'lucide-react';
 import {
-  ACCESSORY_OPTIONS,
-  CHARACTER_PRESETS,
-  CLOTHES_PALETTE,
   HAIR_FUR_PALETTE,
   OUTFIT_OPTIONS,
   PET_OUTFIT_OPTIONS,
   PET_SPECIES_OPTIONS,
   SKIN_MUZZLE_PALETTE,
   SPECIES_OPTIONS,
-  analyzeImageToPixelAvatar,
-  type AccessoryType,
+  getSpeciesOutfitMeta,
   type CharacterConfig,
-  type CharacterPreset,
-  type CharacterSpecies,
-  type HairStyle,
   type OutfitStyle,
   type PetConfig,
 } from '../lib/character';
@@ -59,349 +52,14 @@ const AVATAR_BACKDROP_OPTIONS: readonly AvatarBackdropOption[] = [
   { id: 'transparent', label: '透明星穹', emoji: '🌌', swatch: '#a78bfa' },
 ];
 
-const HAIR_STYLE_OPTIONS: { id: HairStyle; label: string }[] = [
-  { id: 'short', label: '清爽短发' },
-  { id: 'ahoge', label: '元气呆毛' },
-  { id: 'twintails', label: '双马尾' },
-  { id: 'curly', label: '蓬松卷毛' },
-  { id: 'bob', label: '乖巧波波' },
-];
-
-interface BlindBoxRecipe {
-  nickname: string;
-  vibe: string;
-  emoji: string;
-  species: CharacterSpecies;
-  hairStyle: HairStyle;
-  hairColor: string;
-  skinColor: string;
-  outfitStyle: OutfitStyle;
-  outfitColor: string;
-  pantsColor: string;
-  accessory: AccessoryType;
-}
-
-const BLIND_BOX_RECIPES: readonly BlindBoxRecipe[] = [
-  // Fox
-  {
-    nickname: '星糖赤狐',
-    vibe: '焦糖暖冬风',
-    emoji: '🦊',
-    species: 'fox',
-    hairStyle: 'short',
-    hairColor: '#ea580c',
-    skinColor: '#fff7ed',
-    outfitStyle: 'hoodie',
-    outfitColor: '#f59e0b',
-    pantsColor: '#334155',
-    accessory: 'scarf',
-  },
-  {
-    nickname: '奶盖柯基',
-    vibe: '元气奶盖风',
-    emoji: '🦊',
-    species: 'fox',
-    hairStyle: 'ahoge',
-    hairColor: '#f59e0b',
-    skinColor: '#fff7ed',
-    outfitStyle: 'overalls',
-    outfitColor: '#0ea5e9',
-    pantsColor: '#334155',
-    accessory: 'flower',
-  },
-  {
-    nickname: '雪绒白狐',
-    vibe: '巫女雪狐风',
-    emoji: '🦊',
-    species: 'fox',
-    hairStyle: 'bob',
-    hairColor: '#f8fafc',
-    skinColor: '#fbcfe8',
-    outfitStyle: 'cloak',
-    outfitColor: '#e11d48',
-    pantsColor: '#334155',
-    accessory: 'bow',
-  },
-  // Cat
-  {
-    nickname: '芝士奶猫',
-    vibe: '暖阳书屋风',
-    emoji: '🐱',
-    species: 'cat',
-    hairStyle: 'bob',
-    hairColor: '#f59e0b',
-    skinColor: '#fff7ed',
-    outfitStyle: 'sweater',
-    outfitColor: '#10b981',
-    pantsColor: '#334155',
-    accessory: 'glasses',
-  },
-  {
-    nickname: '樱饼猫娘',
-    vibe: '樱花甜心风',
-    emoji: '🐱',
-    species: 'cat',
-    hairStyle: 'twintails',
-    hairColor: '#ec4899',
-    skinColor: '#fbcfe8',
-    outfitStyle: 'cloak',
-    outfitColor: '#e11d48',
-    pantsColor: '#334155',
-    accessory: 'bow',
-  },
-  {
-    nickname: '月见黑猫',
-    vibe: '夜猫电音风',
-    emoji: '🐱',
-    species: 'cat',
-    hairStyle: 'short',
-    hairColor: '#1e293b',
-    skinColor: '#f1f5f9',
-    outfitStyle: 'cyber',
-    outfitColor: '#8b5cf6',
-    pantsColor: '#334155',
-    accessory: 'catphones',
-  },
-  // Bunny
-  {
-    nickname: '草莓兔兔',
-    vibe: '草莓奶昔风',
-    emoji: '🐰',
-    species: 'bunny',
-    hairStyle: 'twintails',
-    hairColor: '#f8fafc',
-    skinColor: '#fbcfe8',
-    outfitStyle: 'overalls',
-    outfitColor: '#ec4899',
-    pantsColor: '#3b82f6',
-    accessory: 'bow',
-  },
-  {
-    nickname: '云朵奶兔',
-    vibe: '晴空漫游风',
-    emoji: '🐰',
-    species: 'bunny',
-    hairStyle: 'curly',
-    hairColor: '#94a3b8',
-    skinColor: '#f1f5f9',
-    outfitStyle: 'hoodie',
-    outfitColor: '#0ea5e9',
-    pantsColor: '#334155',
-    accessory: 'headphones',
-  },
-  {
-    nickname: '奶油垂耳兔',
-    vibe: '春日野餐风',
-    emoji: '🐰',
-    species: 'bunny',
-    hairStyle: 'bob',
-    hairColor: '#f59e0b',
-    skinColor: '#fed7aa',
-    outfitStyle: 'sweater',
-    outfitColor: '#f97316',
-    pantsColor: '#334155',
-    accessory: 'flower',
-  },
-  // Wolf
-  {
-    nickname: '雪团白狼',
-    vibe: '冬夜雪原风',
-    emoji: '🐺',
-    species: 'wolf',
-    hairStyle: 'short',
-    hairColor: '#f8fafc',
-    skinColor: '#f1f5f9',
-    outfitStyle: 'cloak',
-    outfitColor: '#0ea5e9',
-    pantsColor: '#334155',
-    accessory: 'scarf',
-  },
-  {
-    nickname: '极光灰狼',
-    vibe: '赛博极光风',
-    emoji: '🐺',
-    species: 'wolf',
-    hairStyle: 'ahoge',
-    hairColor: '#94a3b8',
-    skinColor: '#f1f5f9',
-    outfitStyle: 'cyber',
-    outfitColor: '#14b8a6',
-    pantsColor: '#334155',
-    accessory: 'goggles',
-  },
-  {
-    nickname: '星夜银狼',
-    vibe: '霓虹夜行风',
-    emoji: '🐺',
-    species: 'wolf',
-    hairStyle: 'short',
-    hairColor: '#1e293b',
-    skinColor: '#f1f5f9',
-    outfitStyle: 'hoodie',
-    outfitColor: '#8b5cf6',
-    pantsColor: '#334155',
-    accessory: 'headphones',
-  },
-  // Bear
-  {
-    nickname: '蜂蜜小熊',
-    vibe: '森系蜂蜜风',
-    emoji: '🐻',
-    species: 'bear',
-    hairStyle: 'curly',
-    hairColor: '#b45309',
-    skinColor: '#fde68a',
-    outfitStyle: 'overalls',
-    outfitColor: '#f59e0b',
-    pantsColor: '#3b82f6',
-    accessory: 'flower',
-  },
-  {
-    nickname: '可可棕熊',
-    vibe: '复古格纹风',
-    emoji: '🐻',
-    species: 'bear',
-    hairStyle: 'short',
-    hairColor: '#3b2214',
-    skinColor: '#fed7aa',
-    outfitStyle: 'plaid',
-    outfitColor: '#ef4444',
-    pantsColor: '#334155',
-    accessory: 'glasses',
-  },
-  {
-    nickname: '北极奶熊',
-    vibe: '冰川暖绒风',
-    emoji: '🐻',
-    species: 'bear',
-    hairStyle: 'bob',
-    hairColor: '#f8fafc',
-    skinColor: '#f1f5f9',
-    outfitStyle: 'sweater',
-    outfitColor: '#0ea5e9',
-    pantsColor: '#334155',
-    accessory: 'scarf',
-  },
-  // Panda
-  {
-    nickname: '薄荷熊猫',
-    vibe: '清新竹林风',
-    emoji: '🐼',
-    species: 'panda',
-    hairStyle: 'short',
-    hairColor: '#f8fafc',
-    skinColor: '#f1f5f9',
-    outfitStyle: 'hoodie',
-    outfitColor: '#10b981',
-    pantsColor: '#334155',
-    accessory: 'catphones',
-  },
-  {
-    nickname: '团子国宝',
-    vibe: '春日茶园风',
-    emoji: '🐼',
-    species: 'panda',
-    hairStyle: 'ahoge',
-    hairColor: '#f8fafc',
-    skinColor: '#fff7ed',
-    outfitStyle: 'overalls',
-    outfitColor: '#84cc16',
-    pantsColor: '#334155',
-    accessory: 'flower',
-  },
-  {
-    nickname: '竹影宗师',
-    vibe: '国风武侠风',
-    emoji: '🐼',
-    species: 'panda',
-    hairStyle: 'short',
-    hairColor: '#f8fafc',
-    skinColor: '#f1f5f9',
-    outfitStyle: 'cloak',
-    outfitColor: '#e11d48',
-    pantsColor: '#334155',
-    accessory: 'crown',
-  },
-  // Dragon
-  {
-    nickname: '极光幼龙',
-    vibe: '星穹极光风',
-    emoji: '🐉',
-    species: 'dragon',
-    hairStyle: 'ahoge',
-    hairColor: '#0ea5e9',
-    skinColor: '#fef08a',
-    outfitStyle: 'cloak',
-    outfitColor: '#8b5cf6',
-    pantsColor: '#334155',
-    accessory: 'wings',
-  },
-  {
-    nickname: '翡翠小龙',
-    vibe: '秘境龙骑风',
-    emoji: '🐉',
-    species: 'dragon',
-    hairStyle: 'short',
-    hairColor: '#10b981',
-    skinColor: '#fef08a',
-    outfitStyle: 'cyber',
-    outfitColor: '#14b8a6',
-    pantsColor: '#334155',
-    accessory: 'goggles',
-  },
-  {
-    nickname: '绯红星龙',
-    vibe: '烈焰王冠风',
-    emoji: '🐉',
-    species: 'dragon',
-    hairStyle: 'short',
-    hairColor: '#be123c',
-    skinColor: '#fde68a',
-    outfitStyle: 'cloak',
-    outfitColor: '#f59e0b',
-    pantsColor: '#334155',
-    accessory: 'crown',
-  },
-  // Deer
-  {
-    nickname: '樱桃鹿鹿',
-    vibe: '樱桃果园风',
-    emoji: '🦌',
-    species: 'deer',
-    hairStyle: 'bob',
-    hairColor: '#b45309',
-    skinColor: '#fed7aa',
-    outfitStyle: 'overalls',
-    outfitColor: '#e11d48',
-    pantsColor: '#14b8a6',
-    accessory: 'flower',
-  },
-  {
-    nickname: '花雾小鹿',
-    vibe: '花间精灵风',
-    emoji: '🦌',
-    species: 'deer',
-    hairStyle: 'curly',
-    hairColor: '#ec4899',
-    skinColor: '#fbcfe8',
-    outfitStyle: 'cloak',
-    outfitColor: '#8b5cf6',
-    pantsColor: '#334155',
-    accessory: 'wings',
-  },
-  {
-    nickname: '秋枫麋鹿',
-    vibe: '秋林暖枫风',
-    emoji: '🦌',
-    species: 'deer',
-    hairStyle: 'short',
-    hairColor: '#ea580c',
-    skinColor: '#fff7ed',
-    outfitStyle: 'plaid',
-    outfitColor: '#f59e0b',
-    pantsColor: '#334155',
-    accessory: 'scarf',
-  },
+const BLIND_BOX_OUTFITS: readonly OutfitStyle[] = [
+  'hoodie',
+  'overalls',
+  'cloak',
+  'plaid',
+  'sweater',
+  'cyber',
+  'none',
 ];
 
 function drawPixelStar(
@@ -715,7 +373,6 @@ export function CharacterStudioModal({
 }: CharacterStudioModalProps) {
   const { notify } = useApp();
   const [tab, setTab] = useState<'character' | 'pet'>(initialTab);
-  const [analyzing, setAnalyzing] = useState(false);
   const [avatarBackdrop, setAvatarBackdrop] = useState<AvatarBackdropId>('meadow');
   const [includePetInAvatar, setIncludePetInAvatar] = useState(false);
   const [exportJustDone, setExportJustDone] = useState(false);
@@ -827,29 +484,29 @@ export function CharacterStudioModal({
   }, [open, tab, character, pet, avatarBackdrop, includePetInAvatar]);
 
   const handleBlindBoxRandomize = useCallback(() => {
-    const candidates = BLIND_BOX_RECIPES.filter(
-      (r) => r.nickname !== character.nickname && !(r.species === character.species && r.hairColor === character.hairColor && r.outfitColor === character.outfitColor)
-    );
-    const pool = candidates.length > 0 ? candidates : BLIND_BOX_RECIPES;
-    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const spPool = SPECIES_OPTIONS.filter((s) => s.id !== character.species);
+    const pickedSp = spPool[Math.floor(Math.random() * spPool.length)] ?? SPECIES_OPTIONS[0];
+    const pickedOutfit = BLIND_BOX_OUTFITS[Math.floor(Math.random() * BLIND_BOX_OUTFITS.length)];
+    const native = SPECIES_NB3_ANCHORS[pickedSp.id];
+    const meta = getSpeciesOutfitMeta(pickedSp.id, pickedOutfit);
 
     soundEngine.playSecretUnlock();
+    preloadSpeciesWardrobeNb3(pickedSp.id);
     onChangeCharacter({
       ...character,
-      nickname: picked.nickname,
       mode: 'procedural',
-      species: picked.species,
-      hairStyle: picked.hairStyle,
-      hairColor: picked.hairColor,
-      skinColor: picked.skinColor,
-      outfitStyle: picked.outfitStyle,
-      outfitColor: picked.outfitColor,
-      pantsColor: picked.pantsColor,
-      accessory: picked.accessory,
+      species: pickedSp.id,
+      hairStyle: 'short',
+      hairColor: native.nativeHair,
+      skinColor: native.nativeSkin,
+      outfitStyle: pickedOutfit,
+      outfitColor: 'native',
+      pantsColor: 'native',
+      accessory: 'none',
     });
-    const note = `${picked.emoji} ${picked.nickname} · ${picked.vibe}`;
+    const note = `${pickedSp.emoji} ${pickedSp.label.replace('(福瑞)', '')} · ${meta.name}`;
     setLastBlindBoxNote(note);
-    notify(`🎲 盲盒开出「${note}」！`);
+    notify(`🎲 随机换上「${note}」！`);
   }, [character, notify, onChangeCharacter]);
 
   const handleExportAvatarPng = useCallback(() => {
@@ -877,56 +534,9 @@ export function CharacterStudioModal({
 
   if (!open) return null;
 
-  const handleApplyPreset = (preset: CharacterPreset) => {
-    soundEngine.playSecretUnlock();
-    setLastBlindBoxNote(null);
-    onChangeCharacter({
-      ...character,
-      mode: 'procedural',
-      species: preset.species,
-      hairStyle: preset.hairStyle,
-      hairColor: preset.hairColor,
-      skinColor: preset.skinColor,
-      outfitStyle: preset.outfitStyle,
-      outfitColor: preset.outfitColor,
-      pantsColor: preset.pantsColor,
-      accessory: preset.accessory,
-    });
-    notify(`✨ 已换上「${preset.emoji} ${preset.label}」造型！`);
-  };
-
-  const isPresetActive = (preset: CharacterPreset) =>
-    character.mode === 'procedural' &&
-    character.species === preset.species &&
-    character.hairColor === preset.hairColor &&
-    character.skinColor === preset.skinColor &&
-    character.outfitStyle === preset.outfitStyle &&
-    character.outfitColor === preset.outfitColor &&
-    character.accessory === preset.accessory;
-
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setAnalyzing(true);
-    try {
-      const { suggestedConfig } = await analyzeImageToPixelAvatar(file, character);
-      soundEngine.playSecretUnlock();
-      setLastBlindBoxNote(null);
-      onChangeCharacter({
-        ...suggestedConfig,
-        mode: 'imageSprite',
-      });
-      notify('🎨 图片已智能转为像素小人！也可以切换为「智能配色捏人」模式继续换装');
-    } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '图片解析失败', 'error');
-    } finally {
-      setAnalyzing(false);
-      e.target.value = '';
-    }
-  };
-
   const activePetMeta = PET_SPECIES_OPTIONS.find((p) => p.id === pet.species);
   const activeSpeciesProfile = SPECIES_PROFILES[character.species] ?? SPECIES_PROFILES.fox;
+  const activeSpeciesMeta = SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[0];
 
   return (
     <div
@@ -992,76 +602,26 @@ export function CharacterStudioModal({
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 text-[var(--px-fg)] sm:p-5">
           {tab === 'character' ? (
             <div className="space-y-4">
-              {/* One-Click Furry Presets Strip */}
-              <div className="px-card p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
-                    <span>✨ 精选造型预设</span>
-                    <span className="px-plate text-[10px]">
-                      {CHARACTER_PRESETS.length} 套 · 点击换装
-                    </span>
-                  </div>
-                </div>
-                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-                  {CHARACTER_PRESETS.map((preset) => {
-                    const active = isPresetActive(preset);
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => handleApplyPreset(preset)}
-                        className={`group min-w-0 flex flex-col items-start rounded-[2px] border-2 px-2.5 py-2 text-left transition-all ${
-                          active
-                            ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
-                            : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] hover:-translate-y-0.5 hover:border-[var(--px-frame)] hover:bg-[#fef6dc]'
-                        }`}
-                      >
-                        <div className="flex w-full items-center justify-between gap-1">
-                          <span className="text-base leading-none">{preset.emoji}</span>
-                          <div className="flex items-center gap-0.5">
-                            <span
-                              className="h-2.5 w-2.5 rounded-[1px] border border-black/30"
-                              style={{ backgroundColor: preset.hairColor }}
-                            />
-                            <span
-                              className="h-2.5 w-2.5 rounded-[1px] border border-black/30"
-                              style={{ backgroundColor: preset.outfitColor }}
-                            />
-                          </div>
-                        </div>
-                        <div className="mt-1.5 w-full truncate text-xs font-black text-[var(--px-fg)]">
-                          {preset.label}
-                        </div>
-                        <div className="mt-0.5 line-clamp-1 text-[10px] font-semibold text-[var(--px-muted)]">
-                          {preset.tagline}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-                {/* Left live preview + Blind Box + 256x256 Avatar Exporter + Image Upload */}
+                {/* Left live preview + Random Switch + 256x256 Avatar Exporter */}
                 <div className="min-w-0 space-y-3 lg:col-span-4">
                   <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-4">
                     <div className="px-plate mb-1.5 max-w-full truncate text-xs">
                       {character.nickname || '小屋旅人'}
                     </div>
                     <CharacterPreviewCanvas config={character} />
-                    {character.mode === 'procedural' && (
-                      <div className="mt-1.5 flex w-full flex-col items-center gap-1">
-                        <div className="inline-flex max-w-full items-center gap-1 rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 px-2 py-0.5 text-[10px] font-black text-[#593318]">
-                          <span className="rounded-[2px] bg-[#fde08d] px-1 text-[9px] text-[#451a03]">
-                            {activeSpeciesProfile.buildTag}
-                          </span>
-                          <span className="truncate">{activeSpeciesProfile.traitBadge}</span>
-                        </div>
-                        <div className="max-w-full truncate text-[10px] font-semibold text-[#6b3e1f]">
-                          {activeSpeciesProfile.detailNote}
-                        </div>
+                    <div className="mt-1.5 flex w-full flex-col items-center gap-1">
+                      <div className="inline-flex max-w-full items-center gap-1 rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 px-2 py-0.5 text-[10px] font-black text-[#593318]">
+                        <span className="rounded-[2px] bg-[#fde08d] px-1 text-[9px] text-[#451a03]">
+                          {activeSpeciesProfile.buildTag}
+                        </span>
+                        <span className="truncate">{activeSpeciesProfile.traitBadge}</span>
                       </div>
-                    )}
+                      <div className="max-w-full truncate text-[10px] font-semibold text-[#6b3e1f]">
+                        {getSpeciesOutfitMeta(character.species, character.outfitStyle).emoji}{' '}
+                        {getSpeciesOutfitMeta(character.species, character.outfitStyle).name}
+                      </div>
+                    </div>
                     <input
                       type="text"
                       value={character.nickname}
@@ -1072,7 +632,7 @@ export function CharacterStudioModal({
                     />
                   </div>
 
-                  {/* Harmonious Random Furry Blind-Box Button */}
+                  {/* Random Species + Bespoke Outfit Button */}
                   <div className="space-y-1.5">
                     <button
                       type="button"
@@ -1080,11 +640,11 @@ export function CharacterStudioModal({
                       className="px-btn px-btn-accent flex w-full py-2.5 text-xs"
                     >
                       <Dices className="h-4 w-4 shrink-0" />
-                      <span>🎲 随机盲盒造型</span>
+                      <span>🎲 随机切换角色与高定服装</span>
                     </button>
                     {lastBlindBoxNote && (
                       <div className="px-card truncate px-2.5 py-1 text-center text-[11px] font-bold text-[var(--px-muted)]">
-                        ✨ 刚开出：{lastBlindBoxNote}
+                        ✨ 已换上：{lastBlindBoxNote}
                       </div>
                     )}
                   </div>
@@ -1187,304 +747,132 @@ export function CharacterStudioModal({
                       )}
                     </button>
                   </div>
-
-                  {/* Upload image to pixel avatar */}
-                  <div className="px-card border-dashed p-3">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
-                      <Wand2 className="h-4 w-4 shrink-0 text-amber-700" />
-                      <span>传图转像素小人</span>
-                    </div>
-                    <p className="mt-1 text-[11px] leading-relaxed font-medium text-[var(--px-muted)]">
-                      上传自拍、OC 或福瑞设定图，自动提取配色生成像素形象。
-                    </p>
-                    <label className="px-btn mt-2 flex w-full cursor-pointer py-2 text-xs">
-                      <ImageUp className="h-4 w-4 shrink-0" />
-                      <span>{analyzing ? '正在解析像素...' : '选择本地图片'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handleImageUpload}
-                      />
-                    </label>
-
-                    {character.customSpriteDataUrl && (
-                      <div className="mt-2 grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          data-active={character.mode === 'imageSprite' ? 'true' : undefined}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            onChangeCharacter({ ...character, mode: 'imageSprite' });
-                          }}
-                          className={`px-btn ${character.mode === 'imageSprite' ? 'px-btn-accent' : ''}`}
-                        >
-                          🖼️ 原图贴图
-                        </button>
-                        <button
-                          type="button"
-                          data-active={character.mode === 'procedural' ? 'true' : undefined}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            onChangeCharacter({ ...character, mode: 'procedural' });
-                          }}
-                          className={`px-btn ${character.mode === 'procedural' ? 'px-btn-accent' : ''}`}
-                        >
-                          🎨 配色捏人
-                        </button>
-                      </div>
-                    )}
-                  </div>
                 </div>
 
-                {/* Right customization options */}
+                {/* Right: Pure Species Selection + 7 Bespoke Species-Tailored Outfits */}
                 <div className="min-w-0 space-y-3.5 lg:col-span-8">
-                {/* Species */}
-                <div className="px-card p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="text-xs font-black text-[var(--px-fg)]">
-                      种族 / 形态
+                  {/* Species (1 Canonical Character per Species) */}
+                  <div className="px-card p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="text-xs font-black text-[var(--px-fg)]">
+                        选择福瑞角色
+                      </div>
+                      <span className="px-plate text-[10px]">
+                        {SPECIES_OPTIONS.length} 物种唯一高定 · HD-256 × 7 专属服装
+                      </span>
                     </div>
-                    <span className="px-plate text-[10px]">
-                      {SPECIES_OPTIONS.length} 福瑞物种 · HD-256 × 7 独立服装
-                    </span>
-                  </div>
-                  <div className="mt-2 grid max-h-56 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
-                    {SPECIES_OPTIONS.map((sp) => {
-                      const spProfile = SPECIES_PROFILES[sp.id];
-                      const active = character.mode === 'procedural' && character.species === sp.id;
-                      return (
-                        <button
-                          key={sp.id}
-                          type="button"
-                          onClick={() => {
-                            soundEngine.playClick();
-                            preloadSpeciesWardrobeNb3(sp.id);
-                            const native = SPECIES_NB3_ANCHORS[sp.id];
-                            onChangeCharacter({
-                              ...character,
-                              mode: 'procedural',
-                              species: sp.id,
-                              hairColor: native.nativeHair,
-                              skinColor: native.nativeSkin,
-                              outfitStyle: native.nativeOutfitStyle,
-                              outfitColor: 'native',
-                              pantsColor: 'native',
-                              accessory: native.nativeAccessory,
-                            });
-                          }}
-                          className={`flex min-w-0 flex-col items-center rounded-[2px] border-2 px-2 py-2 text-xs font-bold transition-all ${
-                            active
-                              ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
-                              : 'border-[var(--px-card-border)] bg-[var(--px-bg)] hover:border-[var(--px-frame)] hover:bg-[#fef6dc]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-lg leading-none">{sp.emoji}</span>
-                            <span className="truncate text-[11px] font-black text-[var(--px-fg)]">
-                              {sp.label.replace('(福瑞)', '')}
-                            </span>
-                          </div>
-                          <span
-                            className={`mt-1 w-full truncate rounded-[2px] px-1.5 py-0.5 text-center text-[9px] font-bold ${
+                    <div className="mt-2.5 grid max-h-64 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
+                      {SPECIES_OPTIONS.map((sp) => {
+                        const spProfile = SPECIES_PROFILES[sp.id];
+                        const active = character.species === sp.id;
+                        return (
+                          <button
+                            key={sp.id}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setLastBlindBoxNote(null);
+                              preloadSpeciesWardrobeNb3(sp.id);
+                              const native = SPECIES_NB3_ANCHORS[sp.id];
+                              onChangeCharacter({
+                                ...character,
+                                mode: 'procedural',
+                                species: sp.id,
+                                hairStyle: 'short',
+                                hairColor: native.nativeHair,
+                                skinColor: native.nativeSkin,
+                                outfitStyle: native.nativeOutfitStyle,
+                                outfitColor: 'native',
+                                pantsColor: 'native',
+                                accessory: 'none',
+                              });
+                            }}
+                            className={`flex min-w-0 flex-col items-center rounded-[2px] border-2 px-2 py-2 text-xs font-bold transition-all ${
                               active
-                                ? 'bg-[#593318]/15 text-[#3d2210]'
-                                : 'bg-[#f7ebd2] text-[#754822]'
+                                ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
+                                : 'border-[var(--px-card-border)] bg-[var(--px-bg)] hover:border-[var(--px-frame)] hover:bg-[#fef6dc]'
                             }`}
                           >
-                            {spProfile.traitBadge}
-                          </span>
-                        </button>
-                      );
-                    })}
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-lg leading-none">{sp.emoji}</span>
+                              <span className="truncate text-[11px] font-black text-[var(--px-fg)]">
+                                {sp.label.replace('(福瑞)', '')}
+                              </span>
+                            </div>
+                            <span
+                              className={`mt-1 w-full truncate rounded-[2px] px-1.5 py-0.5 text-center text-[9px] font-bold ${
+                                active
+                                  ? 'bg-[#593318]/15 text-[#3d2210]'
+                                  : 'bg-[#f7ebd2] text-[#754822]'
+                              }`}
+                            >
+                              {spProfile.traitBadge}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
 
-                {/* Hair style (Human only) */}
-                {character.species === 'human' && character.mode === 'procedural' && (
+                  {/* 7 Bespoke Species-Tailored Outfits */}
                   <div className="px-card p-3.5">
-                    <div className="text-xs font-black text-[var(--px-fg)]">发型款式</div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {HAIR_STYLE_OPTIONS.map((h) => (
-                        <button
-                          key={h.id}
-                          type="button"
-                          data-active={character.hairStyle === h.id ? 'true' : undefined}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            onChangeCharacter({ ...character, hairStyle: h.id });
-                          }}
-                          className={`px-btn ${character.hairStyle === h.id ? 'px-btn-accent' : ''}`}
-                        >
-                          {h.label}
-                        </button>
-                      ))}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="text-xs font-black text-[var(--px-fg)]">
+                        {activeSpeciesMeta.emoji} {activeSpeciesMeta.label.replace('(福瑞)', '')} · 专属 7 套高定服装
+                      </div>
+                      <span className="px-plate text-[10px]">
+                        独立配色剪裁 · 贴合物种审美
+                      </span>
                     </div>
-                  </div>
-                )}
-
-                {/* Outfit styles */}
-                <div className="px-card p-3.5">
-                  <div className="text-xs font-black text-[var(--px-fg)]">服装款式</div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {OUTFIT_OPTIONS.map((o) => {
-                      const active = character.mode === 'procedural' && character.outfitStyle === o.id;
-                      return (
-                        <button
-                          key={o.id}
-                          type="button"
-                          data-active={active ? 'true' : undefined}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            onChangeCharacter({
-                              ...character,
-                              mode: 'procedural',
-                              outfitStyle: o.id,
-                              outfitColor: 'native',
-                              pantsColor: 'native',
-                            });
-                          }}
-                          className={`px-btn ${active ? 'px-btn-accent' : ''}`}
-                        >
-                          {o.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Accessories */}
-                <div className="px-card p-3.5">
-                  <div className="text-xs font-black text-[var(--px-fg)]">头饰与配饰</div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {ACCESSORY_OPTIONS.map((acc) => {
-                      const active = character.mode === 'procedural' && character.accessory === acc.id;
-                      return (
-                        <button
-                          key={acc.id}
-                          type="button"
-                          data-active={active ? 'true' : undefined}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            onChangeCharacter({ ...character, mode: 'procedural', accessory: acc.id });
-                          }}
-                          className={`px-btn ${active ? 'px-btn-accent' : ''}`}
-                        >
-                          <span>{acc.emoji}</span>
-                          <span>{acc.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Color Palettes */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="px-card p-3">
-                    <div className="text-xs font-black text-[var(--px-fg)]">
-                      {character.species === 'human' ? '发色' : '主毛色'}
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {HAIR_FUR_PALETTE.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => onChangeCharacter({ ...character, mode: 'procedural', hairColor: c })}
-                          style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-[2px] border-2 ${
-                            character.hairColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="px-card p-3">
-                    <div className="text-xs font-black text-[var(--px-fg)]">
-                      {character.species === 'human' ? '肤色' : '耳内 / 脸颊毛色'}
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {SKIN_MUZZLE_PALETTE.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => onChangeCharacter({ ...character, mode: 'procedural', skinColor: c })}
-                          style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-[2px] border-2 ${
-                            character.skinColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="px-card p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs font-black text-[var(--px-fg)]">上衣颜色</div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          onChangeCharacter({ ...character, mode: 'procedural', outfitColor: 'native' });
-                        }}
-                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black transition-colors ${
-                          character.outfitColor === 'native'
-                            ? 'border-[var(--px-ink)] bg-[#fde08d] text-[#3d2210]'
-                            : 'border-[var(--px-card-border)] bg-[var(--px-bg)] text-[var(--px-muted)] hover:bg-[#fef6dc]'
-                        }`}
-                      >
-                        ✨ 原生
-                      </button>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {CLOTHES_PALETTE.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => onChangeCharacter({ ...character, mode: 'procedural', outfitColor: c })}
-                          style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-[2px] border-2 ${
-                            character.outfitColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="px-card p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs font-black text-[var(--px-fg)]">下装颜色</div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          onChangeCharacter({ ...character, mode: 'procedural', pantsColor: 'native' });
-                        }}
-                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black transition-colors ${
-                          character.pantsColor === 'native'
-                            ? 'border-[var(--px-ink)] bg-[#fde08d] text-[#3d2210]'
-                            : 'border-[var(--px-card-border)] bg-[var(--px-bg)] text-[var(--px-muted)] hover:bg-[#fef6dc]'
-                        }`}
-                      >
-                        ✨ 原生
-                      </button>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {CLOTHES_PALETTE.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => onChangeCharacter({ ...character, mode: 'procedural', pantsColor: c })}
-                          style={{ backgroundColor: c }}
-                          className={`h-6 w-6 rounded-[2px] border-2 ${
-                            character.pantsColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
-                          }`}
-                        />
-                      ))}
+                    <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {OUTFIT_OPTIONS.map((o) => {
+                        const active = character.outfitStyle === o.id;
+                        const bespoke = getSpeciesOutfitMeta(character.species, o.id);
+                        return (
+                          <button
+                            key={o.id}
+                            type="button"
+                            data-active={active ? 'true' : undefined}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setLastBlindBoxNote(null);
+                              onChangeCharacter({
+                                ...character,
+                                mode: 'procedural',
+                                outfitStyle: o.id,
+                                outfitColor: 'native',
+                                pantsColor: 'native',
+                                accessory: 'none',
+                              });
+                            }}
+                            className={`flex min-w-0 items-center gap-2.5 rounded-[2px] border-2 px-3 py-2 text-left transition-all ${
+                              active
+                                ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
+                                : 'border-[var(--px-card-border)] bg-[var(--px-bg)] hover:-translate-y-0.5 hover:border-[var(--px-frame)] hover:bg-[#fef6dc]'
+                            }`}
+                          >
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-[var(--px-ink)]/25 bg-[#fffaf0] text-base leading-none">
+                              {bespoke.emoji}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="truncate text-xs font-black text-[var(--px-fg)]">
+                                  {bespoke.name}
+                                </span>
+                                <span className="shrink-0 rounded-[2px] bg-[#593318]/12 px-1.5 py-0.5 text-[9px] font-black text-[#593318]">
+                                  {o.category}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 truncate text-[10px] font-semibold text-[var(--px-muted)]">
+                                {bespoke.vibe}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
-              </div>
               </div>
             </div>
           ) : (

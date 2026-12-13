@@ -118,15 +118,200 @@ export const SPECIES_OPTIONS: { id: CharacterSpecies; label: string; emoji: stri
   { id: 'rf_cui', label: '蓝白狼·RF崔铭哲', emoji: '🔮', isFurry: true },
 ];
 
-export const OUTFIT_OPTIONS: { id: OutfitStyle; label: string }[] = [
-  { id: 'none', label: '♨️ 温泉浴巾' },
-  { id: 'hoodie', label: '连帽卫衣' },
-  { id: 'overalls', label: '农场背带裤' },
-  { id: 'cloak', label: '绒尾魔法斗篷' },
-  { id: 'plaid', label: '格子衬衫' },
-  { id: 'sweater', label: '学院毛衣' },
-  { id: 'cyber', label: '像素机甲装' },
+export const OUTFIT_OPTIONS: { id: OutfitStyle; label: string; category: string }[] = [
+  { id: 'none', label: '♨️ 温泉浴巾', category: '温泉浴巾' },
+  { id: 'hoodie', label: '连帽卫衣', category: '连帽卫衣' },
+  { id: 'overalls', label: '农场背带裤', category: '工装背带' },
+  { id: 'cloak', label: '专属魔法斗篷', category: '魔法斗篷' },
+  { id: 'plaid', label: '格子衬衫', category: '格纹衬衣' },
+  { id: 'sweater', label: '学院毛衣', category: '学院针织' },
+  { id: 'cyber', label: '像素机甲装', category: '赛博机甲' },
 ];
+
+export interface BespokeOutfitMeta {
+  emoji: string;
+  name: string;
+  vibe: string;
+}
+
+export const SPECIES_BESPOKE_OUTFITS: Readonly<Record<Exclude<CharacterSpecies, 'human'>, Record<OutfitStyle, BespokeOutfitMeta>>> = {
+  fox: {
+    none: { emoji: '♨️', name: '绯边温泉浴巾', vibe: '暖白棉巾 · 绯红滚边' },
+    hoodie: { emoji: '🍁', name: '绯枫街头卫衣', vibe: '朱红连帽 · 狐火胸徽' },
+    overalls: { emoji: '🌰', name: '秋栗灯芯绒背带', vibe: '栗棕工装 · 红格方巾' },
+    cloak: { emoji: '⛩️', name: '稻荷狐火巫袍', vibe: '白绯羽织 · 金铃结绳' },
+    plaid: { emoji: '🍂', name: '枫糖格子猎装', vibe: '琥珀焦糖 · 皮质腰包' },
+    sweater: { emoji: '🧶', name: '焦糖麻花学院装', vibe: '暖棕绞花 · 森绿领带' },
+    cyber: { emoji: '🦊', name: '狐面霓虹机甲', vibe: '白绯浪人 · 琥珀光纹' },
+  },
+  cat: {
+    none: { emoji: '♨️', name: '樱瓣裹胸浴巾', vibe: '甜粉滚边 · 少女裹巾' },
+    hoodie: { emoji: '🍓', name: '草莓奶昔短卫衣', vibe: '樱粉猫耳 · 百褶短裙' },
+    overalls: { emoji: '🍑', name: '蜜桃格纹背带裙', vibe: '奶杏围裙 · 金爪纽扣' },
+    cloak: { emoji: '🌸', name: '樱花巫女铃铛斗篷', vibe: '象牙花边 · 绯红蝴蝶结' },
+    plaid: { emoji: '🌹', name: '英伦玫瑰格纹裙', vibe: '灰粉格纹 · 蕾丝翻领' },
+    sweater: { emoji: '☁️', name: '云朵奶油开衫', vibe: '浅紫奶白 · 薄荷褶裙' },
+    cyber: { emoji: '⚡', name: '霓虹电音猫甲', vibe: '珠白洋红 · 光带战裙' },
+  },
+  bunny: {
+    none: { emoji: '♨️', name: '云绒裹胸浴巾', vibe: '晴蓝滚边 · 软萌裹巾' },
+    hoodie: { emoji: '☁️', name: '云朵天蓝卫衣', vibe: '粉蓝绒帽 · 白毛球绳' },
+    overalls: { emoji: '🥕', name: '胡萝卜田园背带裙', vibe: '陶桃亚麻 · 刺绣口袋' },
+    cloak: { emoji: '🌙', name: '月光丁香精灵披风', vibe: '丁香紫纱 · 新月胸针' },
+    plaid: { emoji: '🍰', name: '草莓奶油格纹衬衣', vibe: '奶昔格纹 · 焦糖短裙' },
+    sweater: { emoji: '🍀', name: '燕麦奶盖学院裙', vibe: '燕麦针织 · 四叶草徽' },
+    cyber: { emoji: '✨', name: '星月珍珠光翼甲', vibe: '珠白幻青 · 兔耳光纹' },
+  },
+  wolf: {
+    none: { emoji: '♨️', name: '霜蓝温泉浴巾', vibe: '冰川细边 · 利落围巾' },
+    hoodie: { emoji: '❄️', name: '冰川深蓝机能卫衣', vibe: '钴蓝撞白 · 银牙拉链' },
+    overalls: { emoji: '🌲', name: '雪松伐木工装背带', vibe: '炭靛帆布 · 绒边腰带' },
+    cloak: { emoji: '🐺', name: '北境霜银狼毛大氅', vibe: '深蓝厚氅 · 雪绒披肩' },
+    plaid: { emoji: '🌲', name: '寒松墨绿格纹衬衣', vibe: '松绿黑格 · 银链卷袖' },
+    sweater: { emoji: '🍷', name: '勃艮第霜狼学院装', vibe: '酒红高领 · 炭灰马甲' },
+    cyber: { emoji: '💠', name: '极光零度外骨骼', vibe: '钛灰冰青 · 霜刃肩甲' },
+  },
+  bear: {
+    none: { emoji: '♨️', name: '蜂蜜暖绒浴巾', vibe: '暖棕滚边 · 舒心浴巾' },
+    hoodie: { emoji: '🍯', name: '蜂蜜焦糖绒卫衣', vibe: '蜜金苔绿 · 袋鼠大兜' },
+    overalls: { emoji: '🪵', name: '原木工匠帆布背带', vibe: '橄榄卡其 · 木扣工具环' },
+    cloak: { emoji: '🌿', name: '苔原橡叶德鲁伊袍', vibe: '苔绿兜帽 · 橡叶金扣' },
+    plaid: { emoji: '🌻', name: '松林芥末黄格纹', vibe: '暖黄棕格 · 厚实工装' },
+    sweater: { emoji: '❄️', name: '暖冬枫叶提花毛衣', vibe: '奶白砖红 · 北欧雪花' },
+    cyber: { emoji: '🛡️', name: '泰坦重装琥珀甲', vibe: '青铜重铠 · 琥珀核心' },
+  },
+  panda: {
+    none: { emoji: '♨️', name: '竹韵温泉浴巾', vibe: '翠竹细边 · 清雅浴巾' },
+    hoodie: { emoji: '🎋', name: '青竹太极连帽卫衣', vibe: '竹青象牙 · 盘扣潮款' },
+    overalls: { emoji: '🍵', name: '茶园靛蓝布艺背带', vibe: '扎染靛蓝 · 竹叶刺绣' },
+    cloak: { emoji: '🥋', name: '竹影宗师翠玉道袍', vibe: '翠玉祥云 · 玄墨腰带' },
+    plaid: { emoji: '🏮', name: '朱砂玄墨国风格纹', vibe: '朱砂立领 · 水墨暗格' },
+    sweater: { emoji: '🫖', name: '玉兰青瓷学院毛衣', vibe: '青瓷米白 · 翡翠滚边' },
+    cyber: { emoji: '🔋', name: '墨玉赛博武僧甲', vibe: '瓷白玄黑 · 翠光经脉' },
+  },
+  dragon: {
+    none: { emoji: '♨️', name: '金纹温泉浴巾', vibe: '鎏金细边 · 龙纹围巾' },
+    hoodie: { emoji: '🌊', name: '星海钴蓝龙鳞卫衣', vibe: '宝蓝鎏金 · 龙鳞袖口' },
+    overalls: { emoji: '⚙️', name: '星港技师工装背带', vibe: '青岩工装 · 黄铜齿轮' },
+    cloak: { emoji: '👑', name: '圣光金蓝龙骑王袍', vibe: '皇蓝金甲 · 星冠肩饰' },
+    plaid: { emoji: '🔥', name: '琥珀龙焰格子衬衣', vibe: '焰橙深青 · 金钉袖扣' },
+    sweater: { emoji: '⭐', name: '星辰深蓝皇家学院', vibe: '夜蓝金边 · 星徽领针' },
+    cyber: { emoji: '🐉', name: '星穹光棱龙翼战甲', vibe: '翠金铬银 · 等离子羽' },
+  },
+  deer: {
+    none: { emoji: '♨️', name: '樱叶裹胸浴巾', vibe: '青粉滚边 · 优雅裹巾' },
+    hoodie: { emoji: '🌸', name: '苔绿樱瓣森系卫衣', vibe: '鼠尾草绿 · 樱花刺绣' },
+    overalls: { emoji: '💐', name: '花艺师米棕背带装', vibe: '肉桂亚麻 · 花朵口袋' },
+    cloak: { emoji: '🍃', name: '森灵金叶樱花披风', vibe: '翠苔樱粉 · 金藤鹿扣' },
+    plaid: { emoji: '🍁', name: '肉桂焦糖秋叶格纹', vibe: '暖棕窗格 · 蝴蝶领结' },
+    sweater: { emoji: '🌼', name: '樱雪奶油复古毛衣', vibe: '奶油针织 · 樱瓣织纹' },
+    cyber: { emoji: '🌿', name: '翡翠灵脉生态机甲', vibe: '象牙森绿 · 樱粉光脉' },
+  },
+  snowleopard: {
+    none: { emoji: '♨️', name: '冰晶裹胸浴巾', vibe: '霜银滚边 · 雅致裹巾' },
+    hoodie: { emoji: '🌨️', name: '冰雾银灰短绒卫衣', vibe: '冰蓝珠白 · 雪绒帽边' },
+    overalls: { emoji: '🏔️', name: '雪山旅人浅丹宁背带', vibe: '冰洗修身 · 银扣雪靴' },
+    cloak: { emoji: '❄️', name: '寒峰冰晶贵族斗篷', vibe: '银白靛蓝 · 蓬松雪领' },
+    plaid: { emoji: '🫐', name: '冰莓格纹羊毛衬衣', vibe: '冰蓝梅紫 · 羊毛格纹' },
+    sweater: { emoji: '💎', name: '雪绒冰蓝高领毛衣', vibe: '珠白冰菱 · 高领雅致' },
+    cyber: { emoji: '⚔️', name: '冰棱量子猎手战甲', vibe: '铬白极紫 · 冰晶肩甲' },
+  },
+  dragonwolf: {
+    none: { emoji: '♨️', name: '极光温泉浴巾', vibe: '极光青边 · 利落围巾' },
+    hoodie: { emoji: '🌌', name: '极光暗夜拼接卫衣', vibe: '夜靛青蓝 · 银星袖条' },
+    overalls: { emoji: '🚀', name: '星舰领航深灰背带', vibe: '石墨机能 · 青光卡扣' },
+    cloak: { emoji: '🌠', name: '星穹黑金圣殿大氅', vibe: '黑金星空 · 幻紫内衬' },
+    plaid: { emoji: '🔮', name: '极夜紫靛格子衬衣', vibe: '靛紫青银 · 街头潮格' },
+    sweater: { emoji: '🎓', name: '极光青绿学院针织', vibe: '极光深青 · 银蓝领带' },
+    cyber: { emoji: '⚡', name: '星核极光双翼战甲', vibe: '钛灰紫青 · 棱镜核心' },
+  },
+  tiger: {
+    none: { emoji: '♨️', name: '炽金温泉浴巾', vibe: '黑金虎纹 · 飒爽围巾' },
+    hoodie: { emoji: '🔥', name: '烈阳黑金街头卫衣', vibe: '玄黑炽金 · 虎爪袖纹' },
+    overalls: { emoji: '⚒️', name: '铁匠赤铜工装背带', vibe: '炭棕厚布 · 赤铜铆钉' },
+    cloak: { emoji: '⚔️', name: '炽焰金纹虎将披风', vibe: '赤红鎏金 · 黑绒肩领' },
+    plaid: { emoji: '🟧', name: '琥珀炭黑硬派格纹', vibe: '烈橙黑格 · 利落卷袖' },
+    sweater: { emoji: '🏆', name: '黑金虎纹校园开衫', vibe: '玄黑金杠 · 虎徽针织' },
+    cyber: { emoji: '🐯', name: '炽虎烈焰重甲', vibe: '黑金赤焰 · 战刃肩甲' },
+  },
+  owl: {
+    none: { emoji: '♨️', name: '星金温泉浴巾', vibe: '古金细边 · 沉静浴巾' },
+    hoodie: { emoji: '🌙', name: '月光苔褐书院卫衣', vibe: '深梅古金 · 月相绣纹' },
+    overalls: { emoji: '📜', name: '古籍修补师背带裤', vibe: '复古粗呢 · 怀表铜链' },
+    cloak: { emoji: '🦉', name: '秘银星象贤者羽氅', vibe: '夜梅星衬 · 星盘金扣' },
+    plaid: { emoji: '📚', name: '胡桃金秋书香格纹', vibe: '胡桃酒红 · 皮质肘贴' },
+    sweater: { emoji: '🍷', name: '酒红月相学院毛衣', vibe: '醇酒红绒 · 枭徽刺绣' },
+    cyber: { emoji: '🕰️', name: '星晷黄铜蒸汽赛博甲', vibe: '古铜鎏金 · 全息星晷' },
+  },
+  corgi: {
+    none: { emoji: '♨️', name: '暖阳温泉浴巾', vibe: '琥珀暖边 · 萌系围巾' },
+    hoodie: { emoji: '🍋', name: '柠檬奶黄阳光卫衣', vibe: '奶黄拼袖 · 肉垫甜徽' },
+    overalls: { emoji: '🍓', name: '英伦红格草莓背带', vibe: '驼棕短背带 · 红格内搭' },
+    cloak: { emoji: '👑', name: '皇家金红小骑士披风', vibe: '绯红白绒 · 金冠斗篷' },
+    plaid: { emoji: '🎀', name: '苏格兰暖红英伦格纹', vibe: '皇家暖格 · 精致领结' },
+    sweater: { emoji: '🏫', name: '牛津藏蓝学院马甲', vibe: '藏蓝针织 · 金红领带' },
+    cyber: { emoji: '☀️', name: '向日葵脉冲光能甲', vibe: '珠白晴金 · 太阳星核' },
+  },
+  panther: {
+    none: { emoji: '♨️', name: '夜影裹胸浴巾', vibe: '墨夜优雅 · 女士裹巾' },
+    hoodie: { emoji: '🥀', name: '暗夜玫瑰短款卫衣', vibe: '黑曜酒红 · 银链短裙' },
+    overalls: { emoji: '🖤', name: '魅影黑丹宁收腰背带', vibe: '炭黑修身 · 玫金方扣' },
+    cloak: { emoji: '🦇', name: '紫金夜幕女爵斗篷', vibe: '丝绒夜紫 · 玫金立领' },
+    plaid: { emoji: '🍷', name: '酒红黑曜修身格纹', vibe: '暗红细格 · 黑缎领结' },
+    sweater: { emoji: '🌙', name: '绯月丝绒学院开衫', vibe: '酒红镶黑 · 百褶短裙' },
+    cyber: { emoji: '💜', name: '霓虹紫魅影刺客甲', vibe: '哑黑紫光 · 紧身战甲' },
+  },
+  shiba: {
+    none: { emoji: '♨️', name: '祭典温泉浴巾', vibe: '靛蓝波纹 · 元气浴巾' },
+    hoodie: { emoji: '🌊', name: '晴空海浪和风卫衣', vibe: '晴蓝白浪 · 街头潮酷' },
+    overalls: { emoji: '🏮', name: '祭典木工浅蓝背带', vibe: '靛洗工装 · 赤红腰结' },
+    cloak: { emoji: '⛩️', name: '赤金祭典法被斗篷', vibe: '朱红金纹 · 和风豪爽' },
+    plaid: { emoji: '🍊', name: '秋日赤橙元气格纹', vibe: '夕阳暖橙 · 藏青撞格' },
+    sweater: { emoji: '⚓', name: '海风藏青学院毛衣', vibe: '藏青双杠 · 红领巾结' },
+    cyber: { emoji: '⚡', name: '赤电疾风赛博甲', vibe: '珠白赤电 · 疾速流光' },
+  },
+  raccoon: {
+    none: { emoji: '♨️', name: '铜纹温泉浴巾', vibe: '锈橙滚边 · 机灵浴巾' },
+    hoodie: { emoji: '🎃', name: '南瓜锈橙工坊卫衣', vibe: '锈橙炭灰 · 臂袋拉链' },
+    overalls: { emoji: '🧰', name: '淘金客皮带工装背带', vibe: '做旧灰蓝 · 铜扣工具包' },
+    cloak: { emoji: '💰', name: '绿林盗贼宝藏斗篷', vibe: '猎绿古铜 · 金币斜挎' },
+    plaid: { emoji: '🧱', name: '红铜森林格子衬衫', vibe: '砖红炭灰 · 皮质护腕' },
+    sweater: { emoji: '🧶', name: '松石绿编织学院毛衣', vibe: '松石粗织 · 复古肘贴' },
+    cyber: { emoji: '💻', name: '霓虹骇客电路机甲', vibe: '石墨荧绿 · 全息腕端' },
+  },
+  otter: {
+    none: { emoji: '♨️', name: '碧波温泉浴巾', vibe: '海蓝细边 · 清爽浴巾' },
+    hoodie: { emoji: '⚓', name: '蔚蓝水手连帽卫衣', vibe: '海青条纹 · 麻绳船锚' },
+    overalls: { emoji: '🐟', name: '渔夫海盐水洗背带', vibe: '海盐蔚蓝 · 明黄卡扣' },
+    cloak: { emoji: '🐚', name: '碧海浪花旅人斗篷', vibe: '浪青珠白 · 金贝胸扣' },
+    plaid: { emoji: '🌅', name: '落日暖橙河畔格纹', vibe: '晚霞杏橙 · 藏青河风' },
+    sweater: { emoji: '⛵', name: '奶油缆绳航海毛衣', vibe: '奶白粗织 · 藏青船锚' },
+    cyber: { emoji: '🫧', name: '深海潜流碧蓝战甲', vibe: '珠银碧青 · 声呐光环' },
+  },
+  ramian: {
+    none: { emoji: '♨️', name: '冰蓝温泉浴巾', vibe: '钴蓝毛色 · 冰青肚皮' },
+    hoodie: { emoji: '🎧', name: '电音青蓝街头卫衣', vibe: '冰青钴蓝 · 荧光绿电纹' },
+    overalls: { emoji: '🍜', name: '拉面小馆靛蓝背带', vibe: '拉面徽章 · 街头厨师风' },
+    cloak: { emoji: '⚡', name: '星夜电音幻蓝斗篷', vibe: '电蓝荧绿 · 闪电金扣' },
+    plaid: { emoji: '🎸', name: '潮流蓝红撞色格纹', vibe: '赤红钴蓝 · 滑板叠穿' },
+    sweater: { emoji: '⚡', name: '奶油闪电学院毛衣', vibe: '奶白蓝绿 · 闪电徽章' },
+    cyber: { emoji: '🎚️', name: '霓虹拉面电音机甲', vibe: '玄黑电蓝 · 绿黄音浪' },
+  },
+  rf_cui: {
+    none: { emoji: '♨️', name: '星蓝温泉浴巾', vibe: '深海蓝白 · 清爽浴巾' },
+    hoodie: { emoji: '🧥', name: '深海蓝白潮流夹克', vibe: '原设蓝白 · 都市叠穿' },
+    overalls: { emoji: '🎻', name: '星弦乐师丹宁工装', vibe: '夜靛修身 · 银琴胸针' },
+    cloak: { emoji: '🔮', name: '星弦魔导吟游袍', vibe: '星蓝鎏金 · 吟游法袍' },
+    plaid: { emoji: '🎵', name: '星蓝白格学院衬衣', vibe: '钴蓝白格 · 金线细纹' },
+    sweater: { emoji: '🌊', name: '海盐蓝白条纹毛衣', vibe: '海蓝奶白 · 清爽条纹' },
+    cyber: { emoji: '✨', name: '星律光弦赛博礼装', vibe: '夜蓝金青 · 五线光弦' },
+  },
+};
+
+export function getSpeciesOutfitMeta(species: CharacterSpecies, outfitStyle: OutfitStyle): BespokeOutfitMeta {
+  const key = (species === 'human' ? 'fox' : species) as Exclude<CharacterSpecies, 'human'>;
+  return SPECIES_BESPOKE_OUTFITS[key]?.[outfitStyle] ?? SPECIES_BESPOKE_OUTFITS.fox[outfitStyle];
+}
 
 export const ACCESSORY_OPTIONS: { id: AccessoryType; label: string; emoji: string }[] = [
   { id: 'none', label: '无配饰', emoji: '✨' },
@@ -450,26 +635,13 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     nickname: `${pick(RANDOM_NAMES)}#${num}`,
     mode: 'procedural',
     species,
-    hairStyle: pick(['short', 'ahoge', 'twintails', 'curly', 'bob'] as const),
-    hairColor: pick(speciesDefaultColors[species].fur),
-    skinColor: pick(speciesDefaultColors[species].skin),
+    hairStyle: 'short',
+    hairColor: speciesDefaultColors[species].fur[0],
+    skinColor: speciesDefaultColors[species].skin[0],
     outfitStyle: pick(['hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber'] as const),
-    outfitColor: pick(CLOTHES_PALETTE),
-    pantsColor: pick(['#1e3a8a', '#334155', '#3f6212', '#7c2d12', '#4c1d95', '#0f766e']),
-    accessory: pick([
-      'none',
-      'none',
-      'glasses',
-      'crown',
-      'bow',
-      'headphones',
-      'wizardHat',
-      'flower',
-      'goggles',
-      'scarf',
-      'wings',
-      'catphones',
-    ] as const),
+    outfitColor: 'native',
+    pantsColor: 'native',
+    accessory: 'none',
     customSpriteDataUrl: null,
   };
 }
@@ -480,12 +652,30 @@ export function loadOrCreateCharacter(): CharacterConfig {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.species) {
+        let changed = false;
         if (parsed.species === 'human') {
           parsed.species = 'fox';
           parsed.hairColor = '#ea580c';
           parsed.skinColor = '#fff7ed';
-          saveCharacter(parsed as CharacterConfig);
+          changed = true;
         }
+        if (parsed.mode !== 'procedural') {
+          parsed.mode = 'procedural';
+          changed = true;
+        }
+        if (parsed.outfitColor !== 'native') {
+          parsed.outfitColor = 'native';
+          changed = true;
+        }
+        if (parsed.pantsColor !== 'native') {
+          parsed.pantsColor = 'native';
+          changed = true;
+        }
+        if (parsed.accessory && parsed.accessory !== 'none') {
+          parsed.accessory = 'none';
+          changed = true;
+        }
+        if (changed) saveCharacter(parsed as CharacterConfig);
         return parsed as CharacterConfig;
       }
     }

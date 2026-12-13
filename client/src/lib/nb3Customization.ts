@@ -191,7 +191,7 @@ export function resolvePlayerNb3ActionId(config: CharacterConfig): string {
 // =========================================================================
 // Native NB3 Accessory & Human 5-Hairstyle Sprite Sheet Loaders
 // =========================================================================
-const NB3_ASSET_VER = '20261214pantherramian';
+const NB3_ASSET_VER = '20261214bespokehd256';
 
 interface LoadedSheet {
   img: HTMLImageElement;
@@ -655,21 +655,10 @@ function putCache(key: string, canvas: HTMLCanvasElement) {
   customSheetCache.set(key, canvas);
 }
 
-export function needsCharacterCustomization(config: CharacterConfig): boolean {
-  const a = SPECIES_NB3_ANCHORS[config.species];
-  if (!a) return false;
-  const hairChanged = !isNativeColor(config.hairColor, a.nativeHair);
-  const skinChanged = !isNativeColor(config.skinColor, a.nativeSkin);
-  const outfitChanged = config.outfitStyle !== 'none' && !isNativeColor(config.outfitColor, a.nativeOutfit);
-  const pantsChanged = config.outfitStyle !== 'none' && !isNativeColor(config.pantsColor, a.nativePants);
-  return (
-    hairChanged ||
-    skinChanged ||
-    outfitChanged ||
-    pantsChanged ||
-    (config.accessory !== 'none' && config.accessory !== a.nativeAccessory) ||
-    (config.species === 'human' && config.hairStyle !== 'short')
-  );
+export function needsCharacterCustomization(_config: CharacterConfig): boolean {
+  // Playable characters render 100% pure native-256 bespoke NB3 artwork per species × 7 outfits
+  // (no procedural fur/skin/clothes recoloring and no floating accessory overlays).
+  return false;
 }
 
 export function getCustomizedNb3CharacterCanvas(
