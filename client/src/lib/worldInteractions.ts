@@ -953,30 +953,32 @@ export function drawInteractiveWorldCharacter(
     return;
   }
 
-  // ---- 2. HOT SPRING SOAK (Submerged Waist-Down + Folded Towel Balanced on Head + Yuzu!) ----
+  // ---- 2. HOT SPRING SOAK (Bare Natural Animal / Towel Human + Submerged Waist-Down + Towel + Yuzu!) ----
   if (action.kind === 'soak_bath') {
     const bob = Math.round(Math.sin(tSec * 2.1));
     const bx = Math.round(action.x);
     const by = Math.round(action.y);
+    const onsenConfig: CharacterConfig = { ...config, outfitStyle: 'none' };
+    const onsenSpriteId = resolvePlayerNb3SpriteId(onsenConfig);
 
-    // Clip cleanly at chest waterline so NB3 sprite soaks naturally inside steaming spring!
+    // Clip cleanly at chest waterline so NB3 bare/onsen sprite soaks naturally inside steaming spring!
     ctx.save();
     ctx.beginPath();
     ctx.rect(bx - 28, by - 54, 56, 45);
     ctx.clip();
     const drewFrontSoak =
       canUseNb3Pose &&
-      drawNb3Sprite(ctx, playerOutfitNb3Id, bx, by + 13 + bob, {
+      drawNb3Sprite(ctx, onsenSpriteId, bx, by + 13 + bob, {
         facing: action.facing,
         moving: false,
         timeMs,
         drawShadow: false,
         speaking: true, // keeps 3/4 front view facing viewer warmly in the bath!
         entityKey: `${playerNb3Id}_bath`,
-        characterConfig: config,
+        characterConfig: onsenConfig,
       });
     if (!drewFrontSoak) {
-      drawWorldCharacter(ctx, bx, by + 11 + bob, config, action.facing, false, timeMs, false);
+      drawWorldCharacter(ctx, bx, by + 11 + bob, onsenConfig, action.facing, false, timeMs, false);
     }
     ctx.restore();
 

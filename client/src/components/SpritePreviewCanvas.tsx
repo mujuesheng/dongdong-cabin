@@ -2,7 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { HIRES_CHAR_H, HIRES_CHAR_W } from '../lib/hiResCharacterSprites';
 import { HIRES_PET_H, HIRES_PET_W } from '../lib/hiResPetSprites';
-import { drawNb3Sprite, preloadNb3Sprites, preloadSpeciesWardrobeNb3 } from '../lib/nb3SpriteEngine';
+import {
+  drawNb3Sprite,
+  preloadPetWardrobeNb3,
+  preloadSpeciesWardrobeNb3,
+  resolvePetNb3SpriteId,
+} from '../lib/nb3SpriteEngine';
 import { resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { getCharacterSpriteCanvas, getPetSpriteCanvas } from '../lib/pixelRenderer';
 
@@ -25,7 +30,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
 
         const isMoving = previewMode === 'walk';
         const outfitSpriteId = resolvePlayerNb3SpriteId(config);
-        const baseSpriteId = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
+        const baseSpriteId = `player_${config.species}`;
         const drewNb3 =
           config.mode !== 'imageSprite' &&
           (drawNb3Sprite(ctx, outfitSpriteId, 32, 64, {
@@ -108,7 +113,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
   const [previewMode, setPreviewMode] = useState<'idle' | 'walk'>('walk');
 
   useEffect(() => {
-    preloadNb3Sprites([`pet_${config.species}`]);
+    preloadPetWardrobeNb3(config.species);
   }, [config.species]);
 
   useEffect(() => {
@@ -121,16 +126,21 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         ctx.clearRect(0, 0, el.width, el.height);
 
         const isMoving = previewMode === 'walk';
-        const drewNb3 = drawNb3Sprite(ctx, `pet_${config.species}`, 28, 44, {
-          facing: 'right',
+        const petSpriteId = resolvePetNb3SpriteId(config);
+        const petFallbackId = `pet_${config.species}`;
+        const petOpts = {
+          facing: 'right' as const,
           moving: isMoving,
           timeMs: t,
-          scale: 1.18,
+          scale: 1.16,
           drawShadow: true,
           shadowHalfW: 10,
           entityKey: `studio_pet_${config.species}_${previewMode}`,
           petConfig: config,
-        });
+        };
+        const drewNb3 =
+          drawNb3Sprite(ctx, petSpriteId, 28, 44, petOpts) ||
+          (petSpriteId !== petFallbackId && drawNb3Sprite(ctx, petFallbackId, 28, 44, petOpts));
 
         if (!drewNb3) {
           const phase = isMoving ? Math.floor(t / 200) % 4 : 0;

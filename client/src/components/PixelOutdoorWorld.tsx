@@ -67,11 +67,13 @@ import {
 import {
   computeWalkPath,
   findNearestWalkable,
+  isInsideOnsenPool,
   isPositionWalkable,
   moveWithCollision,
   OUTDOOR_COLLISIONS,
   type WalkPoint,
 } from '../lib/collision';
+import { preloadSpeciesWardrobeNb3 } from '../lib/nb3SpriteEngine';
 import {
   STAR_CONSTELLATIONS,
   addTownHoneyCoins,
@@ -986,6 +988,7 @@ export function PixelOutdoorWorld({
   const [fishingModalOpen, setFishingModalOpen] = useState(false);
   const [gachaModalOpen, setGachaModalOpen] = useState(false);
   const [soaking, setSoaking] = useState(false);
+  const wasInOnsenWaterRef = useRef(false);
   const [marshmallowState, setMarshmallowState] = useState<'idle' | 'roasting' | 'golden'>('idle');
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
@@ -1253,7 +1256,11 @@ export function PixelOutdoorWorld({
 
   useEffect(() => {
     setSoaking(false);
+    wasInOnsenWaterRef.current = false;
     setMarshmallowState('idle');
+    if (zone === 'hotspring') {
+      preloadSpeciesWardrobeNb3(character.species);
+    }
     treeShakeParticlesRef.current = [];
     const autoRes = tickAutoFarm(Date.now());
     setFarmState(autoRes.state);
@@ -1607,10 +1614,42 @@ export function PixelOutdoorWorld({
           drawStationPurificationOverlay(ctx, s.railwayPurified, s.skyMode, timeMs);
         }
 
-        // Depth-sort interactive Koi-Density props, character, pet, and wandering Town NPCs by Y
+        // Auto-undress when walking INTO the steaming Sakura Onsen pool, auto-redress when stepping OUT!
         const act = activeActionRef.current;
-        const drawCharX = act ? act.x : s.zone === 'hotspring' && s.soaking ? 220 : av.x;
-        const drawCharY = act ? act.y : s.zone === 'hotspring' && s.soaking ? 250 : av.y;
+        const drawCharX = act ? act.x : av.x;
+        const drawCharY = act ? act.y : av.y;
+        const inOnsenWater =
+          s.zone === 'hotspring' && (isInsideOnsenPool(drawCharX, drawCharY) || act?.kind === 'soak_bath');
+        if (s.zone === 'hotspring' && inOnsenWater !== wasInOnsenWaterRef.current) {
+          wasInOnsenWaterRef.current = inOnsenWater;
+          if (inOnsenWater) {
+            setSoaking(true);
+            soundEngine.playHeal();
+            const res = recordHotSpringSoak(12);
+            const clueRes = discoverTreasureClue('hotspring_lantern');
+            setHoneyCoins(res.coinsTotal);
+            interactionVfxRef.current.spawnWarmEmbers(
+              drawCharX,
+              drawCharY - 14,
+              7,
+              res.coinsEarned > 0
+                ? `♨️ 步入温泉自动换装！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
+                : '♨️ 步入樱花温泉 · 暖呼呼泡汤中～'
+            );
+            if (clueRes.newlyFound) {
+              setDialogue({
+                speaker: '🌸 樱花露天温泉 · 发现星穹线索①！',
+                emoji: '♨️',
+                text: `哗啦～ 步入热气腾腾的樱花温泉时，你瞥见石灯笼底座刻着：「${clueRes.clue?.clueText}」（已记入顶部✨藏宝图！）`,
+              });
+            }
+          } else {
+            setSoaking(false);
+            soundEngine.playClick();
+            interactionVfxRef.current.spawnFeedbackPill(drawCharX, drawCharY - 34, '✨ 上岸自动穿回衣物！', '#fbcfe8');
+          }
+        }
+        const effectiveCharacter = inOnsenWater ? { ...s.character, outfitStyle: 'none' as const } : s.character;
         const tSec = timeMs / 1000;
         const entities: Array<{ y: number; draw: () => void }> = [
           {
@@ -1619,17 +1658,56 @@ export function PixelOutdoorWorld({
           },
           {
             y: drawCharY,
-            draw: () =>
-              drawInteractiveWorldCharacter(
-                ctx,
-                drawCharX,
-                drawCharY,
-                s.character,
-                act ? act.facing : av.facing,
-                !act && av.moving,
-                timeMs,
-                act
-              ),
+            draw: () => {
+              if (inOnsenWater && act?.kind !== 'soak_bath') {
+                // Wading freely inside the steaming Sakura Onsen pool: bare animal / towel human clipped at knee waterline + shimmering water ripples!
+                const wx = Math.round(drawCharX);
+                const wy = Math.round(drawCharY);
+                const waterLineY = wy - 11;
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(wx - 34, wy - 64, 68, 53);
+                ctx.clip();
+                drawInteractiveWorldCharacter(
+                  ctx,
+                  drawCharX,
+                  drawCharY,
+                  effectiveCharacter,
+                  act ? act.facing : av.facing,
+                  !act && av.moving,
+                  timeMs,
+                  act
+                );
+                ctx.restore();
+                // Translucent turquoise thermal-water wading ripples + crisp white pixel shimmer
+                const ripW = (av.moving ? 16 : 13) + Math.round(Math.sin(tSec * (av.moving ? 6.5 : 3.0)) * 2);
+                ctx.save();
+                ctx.fillStyle = 'rgba(125, 211, 252, 0.56)';
+                ctx.fillRect(wx - ripW, waterLineY, ripW * 2, 3);
+                ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+                ctx.fillRect(wx - ripW + 3, waterLineY, 7, 1);
+                ctx.fillRect(wx + 2, waterLineY + 1, 6, 1);
+                if (av.moving) {
+                  // Crisp splash droplets while strolling through the hot spring!
+                  const dropOff = Math.round(Math.sin(tSec * 9.5) * 3);
+                  ctx.fillStyle = 'rgba(240, 249, 255, 0.85)';
+                  ctx.fillRect(wx - ripW - 2, waterLineY - 2 + Math.abs(dropOff % 2), 2, 2);
+                  ctx.fillRect(wx + ripW, waterLineY - 2 + Math.abs((dropOff + 1) % 2), 2, 2);
+                }
+                ctx.restore();
+              } else {
+                drawInteractiveWorldCharacter(
+                  ctx,
+                  drawCharX,
+                  drawCharY,
+                  effectiveCharacter,
+                  act ? act.facing : av.facing,
+                  !act && av.moving,
+                  timeMs,
+                  act
+                );
+              }
+            },
           },
         ];
 
@@ -2381,53 +2459,15 @@ export function PixelOutdoorWorld({
   };
 
   const handleToggleSoak = () => {
-    if (soaking || activeActionRef.current?.kind === 'soak_bath') {
-      soundEngine.playClick();
+    setDialogue(null);
+    if (soaking || isInsideOnsenPool(avatarRef.current.x, avatarRef.current.y)) {
       clearActiveAction(true);
-      interactionVfxRef.current.spawnFeedbackPill(352, 238, '🧖 暖洋洋上岸擦干啦！', '#fbcfe8');
+      // Walk smoothly out onto the right hinoki step deck (auto-redresses on exit!)
+      walkThenTrigger(356, 266, () => {}, 10);
       return;
     }
-    setDialogue(null);
-    walkThenTrigger(
-      348,
-      262,
-      () => {
-        soundEngine.playHeal();
-        setSoaking(true);
-        const res = recordHotSpringSoak(12);
-        const clueRes = discoverTreasureClue('hotspring_lantern');
-        setHoneyCoins(res.coinsTotal);
-        startPhysicalAction(
-          {
-            kind: 'soak_bath',
-            x: 220,
-            y: 250,
-            facing: 'right',
-            startedAt: performance.now(),
-            label: '♨️ 暖呼呼樱花泡汤中',
-            propId: 'springPool',
-            secondaryLabel: '🍶 喝冰牛奶',
-          },
-          handleSitSpringBench
-        );
-        interactionVfxRef.current.spawnWarmEmbers(
-          220,
-          236,
-          8,
-          res.coinsEarned > 0
-            ? `♨️ 暖呼呼泡汤！+${res.coinsEarned}🍯 (${res.usedToday}/${res.dailyLimit})`
-            : '♨️ 暖呼呼樱花泡汤中～'
-        );
-        if (clueRes.newlyFound) {
-          setDialogue({
-            speaker: '🌸 樱花露天温泉 · 发现星穹线索①！',
-            emoji: '♨️',
-            text: `哗啦～ 泡进热气腾腾的樱花温泉时，你瞥见石灯笼底座刻着：「${clueRes.clue?.clueText}」（已记入顶部✨藏宝图！）`,
-          });
-        }
-      },
-      30
-    );
+    // Walk smoothly into the steaming Sakura Onsen pool center (auto-undresses on entry & stays freely walkable!)
+    walkThenTrigger(220, 248, () => {}, 12);
   };
 
   const handleStargaze = () => {
@@ -3576,25 +3616,14 @@ export function PixelOutdoorWorld({
             </>
           )}
 
-          {/* HOTSPRING HITBOXES */}
+          {/* HOTSPRING HITBOXES (Pool interior is directly click-to-walkable — auto-undresses on entry!) */}
           {zone === 'hotspring' && (
             <>
-              <rect
-                x="92"
-                y="186"
-                width="256"
-                height="108"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHovered('onsen')}
-                onMouseLeave={() => setHovered(null)}
-                onClick={handleToggleSoak}
-              />
               {renderOutdoorTag({
                 id: 'onsen',
                 cx: 220,
                 y: 172,
-                text: soaking ? '🧖 上岸擦干' : '♨️ 樱花泡汤(+12🍯)',
+                text: soaking ? '🧖 上岸自动穿衣' : '♨️ 步入泡汤(+12🍯)',
                 onClick: handleToggleSoak,
               })}
               {/* Koi-Density Hinoki Onsen Rest Bench (drawn cx=444, groundY=272) */}

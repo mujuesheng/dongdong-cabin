@@ -24,7 +24,9 @@ import { SPECIES_NB3_ANCHORS, resolvePlayerNb3SpriteId } from '../lib/nb3Customi
 import {
   isNb3SpriteReady,
   preloadAllStudioNb3Sprites,
+  preloadPetWardrobeNb3,
   preloadSpeciesWardrobeNb3,
+  resolvePetNb3SpriteId,
 } from '../lib/nb3SpriteEngine';
 import { SPECIES_PROFILES } from '../lib/hiResCharacterSprites';
 import { CharacterPreviewCanvas, PetPreviewCanvas } from './SpritePreviewCanvas';
@@ -811,16 +813,17 @@ export function CharacterStudioModal({
 
     let pollTimer: number | null = null;
     const activePlayerSpriteId = resolvePlayerNb3SpriteId(character);
+    const activePetSpriteId = resolvePetNb3SpriteId(pet);
     if (
       character.mode !== 'imageSprite' &&
       (!isNb3SpriteReady(activePlayerSpriteId) ||
-        (includePetInAvatar && !isNb3SpriteReady(`pet_${pet.species}`)))
+        (includePetInAvatar && !isNb3SpriteReady(activePetSpriteId)))
     ) {
       pollTimer = window.setInterval(() => {
         if (
           avatarThumbRef.current &&
           isNb3SpriteReady(activePlayerSpriteId) &&
-          (!includePetInAvatar || isNb3SpriteReady(`pet_${pet.species}`))
+          (!includePetInAvatar || isNb3SpriteReady(activePetSpriteId))
         ) {
           renderPixelAvatar256(
             avatarThumbRef.current,
@@ -1305,8 +1308,8 @@ export function CharacterStudioModal({
                               hairColor: native.nativeHair,
                               skinColor: native.nativeSkin,
                               outfitStyle: native.nativeOutfitStyle,
-                              outfitColor: native.nativeOutfit,
-                              pantsColor: native.nativePants,
+                              outfitColor: 'native',
+                              pantsColor: 'native',
                               accessory: native.nativeAccessory,
                             });
                           }}
@@ -1373,7 +1376,13 @@ export function CharacterStudioModal({
                           data-active={active ? 'true' : undefined}
                           onClick={() => {
                             soundEngine.playClick();
-                            onChangeCharacter({ ...character, mode: 'procedural', outfitStyle: o.id });
+                            onChangeCharacter({
+                              ...character,
+                              mode: 'procedural',
+                              outfitStyle: o.id,
+                              outfitColor: 'native',
+                              pantsColor: 'native',
+                            });
                           }}
                           className={`px-btn ${active ? 'px-btn-accent' : ''}`}
                         >
@@ -1450,7 +1459,23 @@ export function CharacterStudioModal({
                   </div>
 
                   <div className="px-card p-3">
-                    <div className="text-xs font-black text-[var(--px-fg)]">上衣颜色</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-black text-[var(--px-fg)]">上衣颜色</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onChangeCharacter({ ...character, mode: 'procedural', outfitColor: 'native' });
+                        }}
+                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black transition-colors ${
+                          character.outfitColor === 'native'
+                            ? 'border-[var(--px-ink)] bg-[#fde08d] text-[#3d2210]'
+                            : 'border-[var(--px-card-border)] bg-[var(--px-bg)] text-[var(--px-muted)] hover:bg-[#fef6dc]'
+                        }`}
+                      >
+                        ✨ 原生
+                      </button>
+                    </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {CLOTHES_PALETTE.map((c) => (
                         <button
@@ -1467,7 +1492,23 @@ export function CharacterStudioModal({
                   </div>
 
                   <div className="px-card p-3">
-                    <div className="text-xs font-black text-[var(--px-fg)]">下装颜色</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-black text-[var(--px-fg)]">下装颜色</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onChangeCharacter({ ...character, mode: 'procedural', pantsColor: 'native' });
+                        }}
+                        className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black transition-colors ${
+                          character.pantsColor === 'native'
+                            ? 'border-[var(--px-ink)] bg-[#fde08d] text-[#3d2210]'
+                            : 'border-[var(--px-card-border)] bg-[var(--px-bg)] text-[var(--px-muted)] hover:bg-[#fef6dc]'
+                        }`}
+                      >
+                        ✨ 原生
+                      </button>
+                    </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {CLOTHES_PALETTE.map((c) => (
                         <button
@@ -1519,6 +1560,7 @@ export function CharacterStudioModal({
                         type="button"
                         onClick={() => {
                           soundEngine.playCatMeow();
+                          preloadPetWardrobeNb3(sp.id);
                           onChangePet({
                             ...pet,
                             species: sp.id,

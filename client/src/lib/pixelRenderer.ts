@@ -1,5 +1,5 @@
 import type { CharacterConfig, PetConfig } from './character';
-import { drawNb3Sprite } from './nb3SpriteEngine';
+import { drawNb3Sprite, resolvePetNb3SpriteId } from './nb3SpriteEngine';
 import { resolvePlayerNb3SpriteId } from './nb3Customization';
 import { getHiResCharacterSpriteCanvas } from './hiResCharacterSprites';
 import { getHiResPetSpriteCanvas } from './hiResPetSprites';
@@ -229,7 +229,9 @@ export function drawWorldPet(
       : 11;
   drawTaperedPixelShadow(ctx, x, y, shadowHalfW, 0.28);
 
-  const drewNb3Pet = drawNb3Sprite(ctx, `pet_${config.species}`, x, y, {
+  const petSpriteId = resolvePetNb3SpriteId(config);
+  const petFallbackId = `pet_${config.species}`;
+  const petDrawOpts = {
     facing,
     moving: state === 'walking' || state === 'happy',
     timeMs,
@@ -238,7 +240,10 @@ export function drawWorldPet(
     entityKey: `pet_${config.species}`,
     offsetY: state === 'happy' ? -Math.round(Math.abs(Math.sin(timeMs / 160)) * 5) : 0,
     petConfig: config,
-  });
+  };
+  const drewNb3Pet =
+    drawNb3Sprite(ctx, petSpriteId, x, y, petDrawOpts) ||
+    (petSpriteId !== petFallbackId && drawNb3Sprite(ctx, petFallbackId, x, y, petDrawOpts));
 
   if (!drewNb3Pet) {
     // Exact 34x26 world footprint preserves natural companion scale at 2x native sharpness

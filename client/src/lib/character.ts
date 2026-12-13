@@ -20,7 +20,7 @@ export type CharacterSpecies =
   | 'ramian';
 export type SpeciesType = CharacterSpecies;
 export type HairStyle = 'short' | 'ahoge' | 'twintails' | 'curly' | 'bob';
-export type OutfitStyle = 'hoodie' | 'overalls' | 'cloak' | 'plaid' | 'sweater' | 'cyber';
+export type OutfitStyle = 'none' | 'hoodie' | 'overalls' | 'cloak' | 'plaid' | 'sweater' | 'cyber';
 export type AccessoryType =
   | 'none'
   | 'glasses'
@@ -118,6 +118,7 @@ export const SPECIES_OPTIONS: { id: CharacterSpecies; label: string; emoji: stri
 ];
 
 export const OUTFIT_OPTIONS: { id: OutfitStyle; label: string }[] = [
+  { id: 'none', label: '🐾 无衣物/温泉' },
   { id: 'hoodie', label: '连帽卫衣' },
   { id: 'overalls', label: '农场背带裤' },
   { id: 'cloak', label: '绒尾魔法斗篷' },
@@ -229,14 +230,14 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
     id: 'ramian-blue-panda',
     label: '蓝熊猫·拉面',
     emoji: '🍜',
-    tagline: '异色瞳蓝熊猫 · 护目镜+绿圈耳机',
+    tagline: '异色瞳蓝熊猫 · 街头卫衣+护目镜',
     species: 'ramian',
     hairStyle: 'short',
     hairColor: '#0ea5e9',
     skinColor: '#f1f5f9',
     outfitStyle: 'hoodie',
-    outfitColor: '#3b82f6',
-    pantsColor: '#3b82f6',
+    outfitColor: 'native',
+    pantsColor: 'native',
     accessory: 'none',
   },
   {

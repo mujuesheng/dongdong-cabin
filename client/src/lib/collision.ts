@@ -460,16 +460,21 @@ export const OUTDOOR_COLLISIONS: Record<
     ],
   },
   hotspring: {
-    bounds: { x: 10, y: 236, w: 620, h: 112 },
+    bounds: { x: 10, y: 204, w: 620, h: 144 },
     blocked: [
-      { x: 86, y: 182, w: 266, h: 112 }, // Onsen pool & boulders
+      // Left & right hillside/trees above the lower stone walkway (keeps the onsen pool interior 100% walkable!)
+      { x: 0, y: 182, w: 98, h: 54 },
+      { x: 344, y: 182, w: 296, h: 54 },
+      { x: 96, y: 182, w: 250, h: 24 }, // Bamboo back fence behind pool
       { x: 416, y: 262, w: 56, h: 14 }, // Onsen rest bench (shifted +6px down for 26px top corridor)
       { x: 500, y: 236, w: 48, h: 20 }, // Campfire rustic log bench
       { x: 524, y: 248, w: 72, h: 36 }, // Campfire stone ring + merged right tree-stump seat
     ],
     walkableOverrides: [
+      // Steaming Sakura Onsen pool interior (walkable — triggers auto-undress / wading ripples!)
+      { x: 104, y: 210, w: 234, h: 74 },
       // Right wooden hinoki step deck beside pool
-      { x: 344, y: 242, w: 56, h: 56 },
+      { x: 336, y: 238, w: 64, h: 56 },
     ],
   },
   market: {
@@ -516,3 +521,13 @@ export const INDOOR_COLLISIONS: Record<'living' | 'loft' | 'sunroom', ZoneCollis
     ],
   },
 };
+
+/**
+ * Returns true when a character's foot position `(x, y)` in 640×360 logical world space
+ * is inside the steaming Sakura Onsen thermal pool water interior (auto-undress / wading zone).
+ */
+export function isInsideOnsenPool(x: number, y: number): boolean {
+  const nx = (x - 220) / 118;
+  const ny = (y - 246) / 38;
+  return nx * nx + ny * ny <= 1;
+}

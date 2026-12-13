@@ -1,4 +1,4 @@
-import type { CharacterConfig, CharacterSpecies, OutfitStyle, PetConfig } from './character';
+import type { CharacterConfig, CharacterSpecies, OutfitStyle, PetConfig, PetOutfit, PetSpecies } from './character';
 import {
   getCustomizedNb3CharacterCanvas,
   getCustomizedNb3PetCanvas,
@@ -91,17 +91,18 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   player_shiba: studio64('player_shiba', 8, 52, { actionsFile: 'player_shiba_actions' }),
   player_raccoon: studio64('player_raccoon', 8, 52, { actionsFile: 'player_raccoon_actions' }),
   player_otter: studio64('player_otter', 8, 52, { actionsFile: 'player_otter_actions' }),
+  player_ramian: studio64('player_ramian', 8, 52, { actionsFile: 'player_ramian_actions' }),
   town_ramian_bluepanda: studio64('town_ramian_bluepanda', 8, 52, { actionsFile: 'town_ramian_bluepanda_actions' }),
 
-  // === 2. Companion Pets (8/8) ===
-  pet_bunny: cozy48('pet_bunny', 38, 43),
-  pet_cat: cozy48('pet_cat', 38, 43),
-  pet_penguin: cozy48('pet_penguin', 38, 43),
-  pet_shiba: cozy48('pet_shiba', 38, 43),
-  pet_fox: cozy48('pet_fox', 29, 43),
-  pet_panda: cozy48('pet_panda', 29, 43),
-  pet_duck: cozy48('pet_duck', 29, 44),
-  pet_dragon: cozy48('pet_dragon', 30, 44),
+  // === 2. Companion Pets (8 species × 9 native single-layer outfits = 72 sheets!) ===
+  pet_bunny: cozy48('pet_bunny', 36, 43),
+  pet_cat: cozy48('pet_cat', 36, 43),
+  pet_penguin: cozy48('pet_penguin', 36, 43),
+  pet_shiba: cozy48('pet_shiba', 36, 43),
+  pet_fox: cozy48('pet_fox', 36, 43),
+  pet_panda: cozy48('pet_panda', 36, 43),
+  pet_duck: cozy48('pet_duck', 36, 43),
+  pet_dragon: cozy48('pet_dragon', 36, 43),
 
   // === 3. Home Valley Town NPCs (12/12) ===
   town_fox_shopkeeper: studio64('town_fox_shopkeeper', 8, 52),
@@ -191,19 +192,46 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   interior_npc_tiedun: studio64('interior_npc_tiedun'),
 };
 
-// Register all 18 playable species × 6 native single-layer NB3 full-body outfit sheets (108 sheets!)
-const WARDROBE_SPECIES: readonly Exclude<CharacterSpecies, 'ramian'>[] = [
+// Register all 19 playable species × 7 native single-layer NB3 outfits (none/onsen + 6 outfits = 133 sheets!)
+const WARDROBE_SPECIES: readonly CharacterSpecies[] = [
   'human', 'fox', 'cat', 'bunny', 'wolf', 'bear', 'panda', 'dragon', 'deer',
-  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter',
+  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian',
 ];
 const WARDROBE_OUTFITS: readonly OutfitStyle[] = [
-  'hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber',
+  'none', 'hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber',
 ];
 for (const sp of WARDROBE_SPECIES) {
   for (const style of WARDROBE_OUTFITS) {
     const id = `player_${sp}_${style}`;
     NB3_SPRITE_MANIFEST[id] = studio64(id, 8, 52, { actionsFile: `player_${sp}_actions` });
   }
+}
+
+// Register all 8 companion pets × 8 single-layer dressed outfits (+ 8 bare = 72 native NB3 pet sheets!)
+const PET_SPECIES_LIST: readonly PetSpecies[] = [
+  'cat', 'shiba', 'bunny', 'fox', 'duck', 'dragon', 'panda', 'penguin',
+];
+const PET_DRESSED_OUTFITS: readonly Exclude<PetOutfit, 'none'>[] = [
+  'scarf', 'bowtie', 'crown', 'hat', 'shades', 'backpack', 'tophat', 'wings',
+];
+for (const psp of PET_SPECIES_LIST) {
+  for (const pout of PET_DRESSED_OUTFITS) {
+    const id = `pet_${psp}_${pout}`;
+    NB3_SPRITE_MANIFEST[id] = cozy48(id, 36, 43);
+  }
+}
+
+/** Resolves the exact single-layer native NB3 sprite ID for any of the 8 pets × 9 outfits (72 sheets!) */
+export function resolvePetNb3SpriteId(pet: PetConfig): string {
+  return pet.outfit === 'none' ? `pet_${pet.species}` : `pet_${pet.species}_${pet.outfit}`;
+}
+
+/** Pre-warm all 9 single-layer native NB3 outfit sheets for a pet species (zero-lag switching in Pet House!) */
+export function preloadPetWardrobeNb3(species: PetSpecies): void {
+  preloadNb3Sprites([
+    `pet_${species}`,
+    ...PET_DRESSED_OUTFITS.map((o) => `pet_${species}_${o}`),
+  ]);
 }
 
 // Warm up core player, yard & flagship sprites automatically in browser environments
@@ -264,7 +292,7 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.png?v=20261213h`;
+    img.src = `./sprites/nb3/${file}.png?v=20261213k`;
     spriteCache.set(file, entry);
   }
   return entry;
@@ -317,21 +345,19 @@ export function preloadAllStudioNb3Sprites(): void {
   ]);
 }
 
-/** Pre-warm all 6 native NB3 outfit sheets for a specific species for zero-lag switching in Character Studio */
+/** Pre-warm all 7 native NB3 outfit sheets (none/onsen + 6 clothes) for a specific species */
 export function preloadSpeciesWardrobeNb3(species: CharacterSpecies): void {
   preloadNb3AccessorySheets();
-  if (species === 'ramian') {
-    preloadNb3Sprites(['town_ramian_bluepanda']);
-    return;
-  }
   preloadNb3Sprites([
     `player_${species}`,
+    `player_${species}_none`,
     `player_${species}_hoodie`,
     `player_${species}_overalls`,
     `player_${species}_cloak`,
     `player_${species}_plaid`,
     `player_${species}_sweater`,
     `player_${species}_cyber`,
+    ...(species === 'ramian' ? ['town_ramian_bluepanda'] : []),
   ]);
 }
 
