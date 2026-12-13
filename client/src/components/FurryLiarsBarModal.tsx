@@ -259,6 +259,8 @@ function getSpeciesEmoji(species: CharacterSpecies): string {
       return '🦦';
     case 'ramian':
       return '🍜';
+    case 'rf_cui':
+      return '🔮';
     default:
       return '🧑';
   }

@@ -226,6 +226,10 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
     badge: '建筑',
     keywords: 'ramen boba noodle izakaya fox chef 拉面馆 狐狸拉面 奶茶 豚骨 波霸 阿焰 夜市 室内',
   },
+  magic_shop_interior: {
+    badge: '魔法铺',
+    keywords: 'magic shop bard heal wolf wizard rf cui mingzhe 魔法商店 魔法杂货铺 星弦 吟游诗人 治疗 唱歌 崔铭哲 蓝白狼 夜市 室内',
+  },
 };
 
 const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({

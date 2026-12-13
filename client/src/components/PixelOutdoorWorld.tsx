@@ -3891,6 +3891,36 @@ export function PixelOutdoorWorld({
                   onChangeZone('ramen_interior');
                 },
               })}
+              {/* Enterable RF Cui Mingzhe Star-String Magic Shop Doorway in Night Market */}
+              <rect
+                x="418"
+                y="186"
+                width="52"
+                height="48"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('marketMagicShopDoor')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={() => {
+                  clearActiveAction(true);
+                  soundEngine.playDoorOpen();
+                  onChangeZone('magic_shop_interior');
+                }}
+              />
+              {renderOutdoorTag({
+                id: 'marketMagicShopDoor',
+                cx: 444,
+                y: 236,
+                text: '🔮 星弦魔法铺',
+                fill: '#e0e7ff',
+                stroke: '#3730a3',
+                textColor: '#1e1b4b',
+                onClick: () => {
+                  clearActiveAction(true);
+                  soundEngine.playDoorOpen();
+                  onChangeZone('magic_shop_interior');
+                },
+              })}
             </>
           )}
 

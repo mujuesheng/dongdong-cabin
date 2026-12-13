@@ -93,6 +93,8 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   player_otter: studio64('player_otter', 8, 52, { actionsFile: 'player_otter_actions' }),
   player_ramian: studio64('player_ramian', 8, 52, { actionsFile: 'player_ramian_actions' }),
   town_ramian_bluepanda: studio64('town_ramian_bluepanda', 8, 52, { actionsFile: 'town_ramian_bluepanda_actions' }),
+  player_rf_cui: studio64('player_rf_cui', 8, 52, { actionsFile: 'player_rf_cui_actions' }),
+  town_rf_cuimingzhe: studio64('town_rf_cuimingzhe', 8, 52, { actionsFile: 'town_rf_cuimingzhe_actions' }),
 
   // === 2. Companion Pets (8 species × 9 native single-layer outfits = 72 sheets!) ===
   pet_bunny: cozy48('pet_bunny', 36, 43),
@@ -192,10 +194,10 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   interior_npc_tiedun: studio64('interior_npc_tiedun'),
 };
 
-// Register all 19 playable species × 7 native single-layer NB3 outfits (none/onsen + 6 outfits = 133 sheets!)
+// Register all 20 playable species × 7 native single-layer NB3 outfits (none/onsen + 6 outfits = 140 sheets!)
 const WARDROBE_SPECIES: readonly CharacterSpecies[] = [
   'human', 'fox', 'cat', 'bunny', 'wolf', 'bear', 'panda', 'dragon', 'deer',
-  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian',
+  'snowleopard', 'dragonwolf', 'tiger', 'owl', 'corgi', 'panther', 'shiba', 'raccoon', 'otter', 'ramian', 'rf_cui',
 ];
 const WARDROBE_OUTFITS: readonly OutfitStyle[] = [
   'none', 'hoodie', 'overalls', 'cloak', 'plaid', 'sweater', 'cyber',
@@ -334,6 +336,8 @@ export function preloadAllStudioNb3Sprites(): void {
     'player_raccoon',
     'player_otter',
     'town_ramian_bluepanda',
+    'player_rf_cui',
+    'town_rf_cuimingzhe',
     'pet_cat',
     'pet_shiba',
     'pet_bunny',
@@ -358,6 +362,7 @@ export function preloadSpeciesWardrobeNb3(species: CharacterSpecies): void {
     `player_${species}_sweater`,
     `player_${species}_cyber`,
     ...(species === 'ramian' ? ['town_ramian_bluepanda'] : []),
+    ...(species === 'rf_cui' ? ['town_rf_cuimingzhe'] : []),
   ]);
 }
 
@@ -436,6 +441,77 @@ export function drawNb3ActionPose(
   } else {
     ctx.drawImage(sourceImg, srcX, 0, meta.cell, meta.cell, Math.round(drawX - drawSize / 2), topY, drawSize, drawSize);
   }
+  ctx.restore();
+  return true;
+}
+
+/**
+ * Draws the character's REAL NB3 Studio-64 head tucked cozily onto a bed pillow with
+ * closed sleeping eyes (sampling the 12-frame sheet's F11 natural blink frame!),
+ * gentle breathing rise/fall, subtle pillow tilt, and warm rosy snooze blush.
+ * Works automatically for ALL 20 playable species (including custom human hair & outfits).
+ */
+export function drawNb3SleepingHead(
+  ctx: CanvasRenderingContext2D,
+  id: string,
+  x: number,
+  y: number,
+  opts: {
+    facing?: 'left' | 'right';
+    timeMs?: number;
+    scale?: number;
+    tiltRad?: number;
+    characterConfig?: CharacterConfig;
+  } = {}
+): boolean {
+  const meta = NB3_SPRITE_MANIFEST[id];
+  if (!meta) return false;
+  const cached = getOrLoadSprite(meta.file);
+  if (!cached || cached.status !== 'ready') return false;
+
+  const sourceImg: CanvasImageSource = opts.characterConfig
+    ? (getCustomizedNb3CharacterCanvas(cached.img, opts.characterConfig, 'walk') ?? cached.img)
+    : cached.img;
+
+  const totalCols = Math.max(1, Math.floor(cached.img.naturalWidth / meta.cell));
+  // Frame 11 is our dedicated closed-eye blink frame in every 12-frame Studio-64 sheet!
+  const frameIdx = totalCols >= 12 ? 11 : 0;
+  const srcX = frameIdx * meta.cell;
+  // Crop strictly to head + ears + chin (top 26px of 64px cell) so torso stays tucked under blanket!
+  const srcCropH = Math.min(meta.cell, 26);
+
+  const scale = opts.scale ?? 1.0;
+  const drawW = Math.round(meta.worldSize * scale);
+  const drawH = Math.round((srcCropH / meta.cell) * drawW);
+  const tMs = opts.timeMs ?? 0;
+  const breathe = Math.sin(tMs / 920) * 1.1;
+  const tilt = opts.tiltRad ?? 0.14;
+  const facing = opts.facing ?? 'right';
+  const needFlip = facing !== meta.nativeFacing;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(x), Math.round(y + breathe));
+  if (tilt !== 0) ctx.rotate(needFlip ? -tilt : tilt);
+  if (needFlip) ctx.scale(-1, 1);
+
+  ctx.drawImage(
+    sourceImg,
+    srcX,
+    0,
+    meta.cell,
+    srcCropH,
+    -Math.round(drawW / 2),
+    -Math.round(drawH * 0.72),
+    drawW,
+    drawH
+  );
+
+  // Crisp peaceful closed-eye lash accent + cozy rosy snooze blush on cheeks
+  const lashY = Math.round(-drawH * 0.16);
+  ctx.fillStyle = 'rgba(251, 113, 133, 0.42)';
+  ctx.fillRect(-Math.round(drawW * 0.16), lashY + 2, 3, 2);
+  ctx.fillRect(Math.round(drawW * 0.09), lashY + 2, 3, 2);
   ctx.restore();
   return true;
 }

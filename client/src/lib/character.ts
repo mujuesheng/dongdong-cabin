@@ -17,7 +17,8 @@ export type CharacterSpecies =
   | 'shiba'
   | 'raccoon'
   | 'otter'
-  | 'ramian';
+  | 'ramian'
+  | 'rf_cui';
 export type SpeciesType = CharacterSpecies;
 export type HairStyle = 'short' | 'ahoge' | 'twintails' | 'curly' | 'bob';
 export type OutfitStyle = 'none' | 'hoodie' | 'overalls' | 'cloak' | 'plaid' | 'sweater' | 'cyber';
@@ -115,6 +116,7 @@ export const SPECIES_OPTIONS: { id: CharacterSpecies; label: string; emoji: stri
   { id: 'raccoon', label: '机灵浣熊(福瑞)', emoji: '🦝', isFurry: true },
   { id: 'otter', label: '河畔水獭(福瑞)', emoji: '🦦', isFurry: true },
   { id: 'ramian', label: '蓝熊猫·拉面', emoji: '🍜', isFurry: true },
+  { id: 'rf_cui', label: '蓝白狼·RF崔铭哲', emoji: '🔮', isFurry: true },
 ];
 
 export const OUTFIT_OPTIONS: { id: OutfitStyle; label: string }[] = [
@@ -241,6 +243,20 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
     accessory: 'none',
   },
   {
+    id: 'rf-cui-mage-wolf',
+    label: 'RF崔铭哲·魔导狼',
+    emoji: '🔮',
+    tagline: '蓝白金瞳眼镜狼 · 星辰魔法袍/吟游诗人',
+    species: 'rf_cui',
+    hairStyle: 'short',
+    hairColor: '#2563eb',
+    skinColor: '#f8fafc',
+    outfitStyle: 'cloak',
+    outfitColor: 'native',
+    pantsColor: 'native',
+    accessory: 'none',
+  },
+  {
     id: 'aurora-dragonwolf',
     label: '星穹龙狼游侠',
     emoji: '🐲',
@@ -344,6 +360,7 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     'raccoon',
     'otter',
     'ramian',
+    'rf_cui',
   ];
   const species = preferredSpecies || pick(speciesPool);
 
@@ -423,6 +440,10 @@ export function generateRandomCharacter(preferredSpecies?: CharacterSpecies): Ch
     ramian: {
       fur: ['#0ea5e9', '#3b82f6'],
       skin: ['#f1f5f9'],
+    },
+    rf_cui: {
+      fur: ['#2563eb', '#1d4ed8', '#3b82f6'],
+      skin: ['#f8fafc', '#f1f5f9'],
     },
   };
 

@@ -6,6 +6,7 @@
  * deterministic tile textures, and translucent layered pixel halos.
  */
 
+import { drawNb3SleepingHead } from './nb3SpriteEngine';
 import {
   FOUNTAIN_BOUNDS,
   MAP_COLS,
@@ -1365,7 +1366,7 @@ function drawRoomBed(
   const breathe = isSleepingHere ? (Math.sin(now * 0.004 + room.bedTx) > 0.25 ? 1 : 0) : 0;
 
   if (isSleepingHere && sleeper) {
-    drawSleepingFurryHead(ctx, x + 16, y + 12 + breathe, sleeper);
+    drawSleepingFurryHead(ctx, x + 16, y + 12 + breathe, sleeper, now);
   }
 
   // Blanket covering lower 2/3 of bed (moves subtly with breathing!)
@@ -1493,8 +1494,38 @@ function drawSleepingFurryHead(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  occ: DormOccupant
+  occ: DormOccupant,
+  now = 0
 ) {
+  // Prefer authentic NB3 Studio-64 closed-eye sleeping head tucked neatly onto the pillow!
+  const nb3Map: Record<string, string> = {
+    fox: 'player_fox',
+    cat: 'player_cat',
+    bunny: 'player_bunny',
+    wolf: 'player_wolf',
+    bear: 'player_bear',
+    panda: 'player_panda',
+    dragon: 'player_dragon',
+    deer: 'player_deer',
+    shiba: 'player_shiba',
+    corgi: 'player_corgi',
+    tiger: 'player_tiger',
+    owl: 'player_owl',
+    raccoon: 'player_raccoon',
+    otter: 'player_otter',
+  };
+  const nb3Id = nb3Map[occ.species] || 'player_fox';
+  if (
+    drawNb3SleepingHead(ctx, nb3Id, cx, cy + 3, {
+      facing: 'right',
+      timeMs: now,
+      scale: 0.62,
+      tiltRad: 0.08,
+    })
+  ) {
+    return;
+  }
+
   const fur = occ.furColor;
   const furHi = shadeHex(fur, 0.25);
   const furSh = shadeHex(fur, -0.25);

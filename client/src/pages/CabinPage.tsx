@@ -774,7 +774,8 @@ export function CabinPage() {
         zone === 'seaside_cafe' ||
         zone === 'lighthouse_interior' ||
         zone === 'fortress_interior' ||
-        zone === 'ramen_interior' ? (
+        zone === 'ramen_interior' ||
+        zone === 'magic_shop_interior' ? (
         <ErrorBoundary
           label="可漫步建筑内部"
           resetKey={zone}
@@ -791,7 +792,7 @@ export function CabinPage() {
                 else if (zone === 'school_interior') navigateToZone('school');
                 else if (zone === 'zhaosheng_interior') navigateToZone('zhaosheng');
                 else if (zone === 'fortress_interior') navigateToZone('fortress');
-                else if (zone === 'ramen_interior') navigateToZone('market');
+                else if (zone === 'ramen_interior' || zone === 'magic_shop_interior') navigateToZone('market');
                 else navigateToZone('seaside');
               }}
               onOpenMap={() => setMapOpen(true)}

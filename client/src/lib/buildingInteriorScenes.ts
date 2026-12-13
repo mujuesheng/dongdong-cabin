@@ -40,13 +40,15 @@ export type BuildingInteriorId =
   | 'seaside_cafe'
   | 'lighthouse_interior'
   | 'fortress_interior'
-  | 'ramen_interior';
+  | 'ramen_interior'
+  | 'magic_shop_interior';
 
 export type InteriorSpecialTriggerId =
   | 'school_story'
   | 'zhaosheng_story'
   | 'fortress_story'
-  | 'lighthouse_mystery';
+  | 'lighthouse_mystery'
+  | 'rf_magic_shop';
 
 export const INTERIOR_W = 640;
 export const INTERIOR_H = 360;
@@ -306,6 +308,30 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
     ],
     welcomeToast: '🍜 欢迎光临拉面馆！来吧台嗦热腾腾豚骨拉面、摇黑糖波霸奶茶，找蓝熊猫店长「拉面」或阿焰唠唠🎧',
   },
+  magic_shop_interior: {
+    id: 'magic_shop_interior',
+    name: '福瑞夜市 · RF崔铭哲的星弦魔法杂货铺',
+    shortName: '星弦魔法铺',
+    returnZoneLabel: '返回福瑞夜市',
+    emoji: '🔮',
+    bgHex: '#0b1026',
+    borderClass: 'md:border-indigo-500/80',
+    accentHex: '#60a5fa',
+    bgmZone: 'market',
+    spawnX: 320,
+    spawnY: 300,
+    petSpawnX: 286,
+    petSpawnY: 306,
+    walkFloorMinY: 224,
+    petLines: [
+      '货架上的蓝莓星露药水一闪一闪的，闻起来甜甜的🧪',
+      '蓝白狼店长 RF崔铭哲 穿着星辰魔法袍好帅气呀🐺✨',
+      '竖琴角落飘出金色音符，听得尾巴都在跟着打拍子🎵',
+      '水晶球里好像映出了一大片星空，真神奇🔮',
+      '魔法铺的暖黄月牙灯照得人心里暖融融的🌙',
+    ],
+    welcomeToast: '🔮 欢迎光临 RF崔铭哲 的星弦魔法杂货铺！挑选奇趣魔法小玩意，或到吟游角听一首治愈弹唱吧🎵',
+  },
 };
 
 export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonly InteriorNpcDef[]>> = {
@@ -553,6 +579,32 @@ export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonl
       ],
     },
   ],
+  magic_shop_interior: [
+    {
+      id: 'npc_rf_cui',
+      buildingId: 'magic_shop_interior',
+      name: '魔导吟游狼「RF崔铭哲」',
+      shortName: 'RF崔铭哲',
+      emoji: '🔮',
+      title: '蓝白金瞳魔导狼 · 星弦魔法杂货铺店主 & 治愈吟游诗人',
+      x: 356,
+      y: 252,
+      facing: 'left',
+      accent: '#60a5fa',
+      dailyGiftCoins: 10,
+      greeting: '欢迎光临我的星弦魔法杂货铺！挑件喜欢的魔法小玩意，或者累了就坐下来，我拨动星弦为你唱一首治愈小曲吧🔮🎵',
+      lines: [
+        '别看我戴着眼镜穿着魔法袍，调配蓝莓星露和弹鲁特琴治疗旅人可都是我的拿手好戏✨🐺',
+        '架子上摆着星尘精灵瓶、月光占卜球、吟游魔杖和星图卷轴——每件小玩意买完都能在店里直接施放把玩喔🔮',
+        '不管刚从地牢肉鸽还是怪谈副本回来，只要听我弹完一曲星弦治愈歌，疲惫都会跟着音符散掉的🎵💚',
+        '对了！去魔法穿衣镜里选「蓝白狼·RF崔铭哲」，你也能换上我的星辰魔法袍、蓝夹克还有温泉浴巾满世界玩喔🐾',
+      ],
+      specialAction: {
+        label: '🔮 打开魔法小玩意铺 & 吟游治愈台',
+        specialId: 'rf_magic_shop',
+      },
+    },
+  ],
 };
 
 export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, ZoneCollisionMap>> = {
@@ -642,6 +694,15 @@ export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, Z
       { x: 94, y: 250, w: 116, h: 32 },
       // Music & lantern shelf + seals top & right traps
       { x: 516, y: 224, w: 86, h: 60 },
+    ],
+  },
+  magic_shop_interior: {
+    bounds: { x: 38, y: 224, w: 564, h: 120 },
+    blocked: [
+      // Left magic apothecary counter & crystal orb display
+      { x: 52, y: 220, w: 184, h: 42 },
+      // Right bard lute stage & lantern stand + seals right top trap
+      { x: 492, y: 222, w: 110, h: 52 },
     ],
   },
 };
@@ -1392,6 +1453,94 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       emoji: '🚪',
       label: '走出狐狸拉面馆',
       shortLabel: '走出拉面馆',
+      subLabel: '返回福瑞夜市',
+      x: 274,
+      y: 316,
+      w: 92,
+      h: 40,
+      tagX: 320,
+      tagY: 304,
+      walkX: 320,
+      walkY: 324,
+      accent: '#4ade80',
+      kind: 'exit',
+    },
+  ],
+  magic_shop_interior: [
+    {
+      id: 'magicCounter',
+      emoji: '🔮',
+      label: '星弦魔法小玩意货柜',
+      shortLabel: '逛魔法小物',
+      subLabel: '8款魔法奇物选购与施放',
+      x: 62,
+      y: 162,
+      w: 168,
+      h: 96,
+      tagX: 146,
+      tagY: 148,
+      walkX: 148,
+      walkY: 278,
+      accent: '#60a5fa',
+      kind: 'prop',
+    },
+    {
+      id: 'fortuneOrb',
+      emoji: '✨',
+      label: '月光占卜水晶球台',
+      shortLabel: '水晶球占卜',
+      subLabel: '测测今日魔法好运',
+      x: 226,
+      y: 186,
+      w: 62,
+      h: 64,
+      tagX: 256,
+      tagY: 172,
+      walkX: 256,
+      walkY: 266,
+      accent: '#c084fc',
+      kind: 'prop',
+    },
+    {
+      id: 'bardStage',
+      emoji: '🎵',
+      label: '吟游诗人治愈弹唱角',
+      shortLabel: '听治愈吟游曲+10🍯',
+      subLabel: 'RF崔铭哲现场弹唱治疗',
+      x: 486,
+      y: 182,
+      w: 108,
+      h: 92,
+      tagX: 540,
+      tagY: 168,
+      walkX: 468,
+      walkY: 274,
+      accent: '#34d399',
+      kind: 'prop',
+    },
+    {
+      id: 'npc_rf_cui',
+      emoji: '🐺',
+      label: '魔导吟游狼「RF崔铭哲」',
+      shortLabel: 'RF崔铭哲',
+      subLabel: '魔法商店 / 治愈弹唱',
+      x: 332,
+      y: 198,
+      w: 48,
+      h: 60,
+      tagX: 356,
+      tagY: 184,
+      walkX: 320,
+      walkY: 266,
+      accent: '#60a5fa',
+      kind: 'npc',
+      npcId: 'npc_rf_cui',
+    },
+    {
+      id: 'exitDoor',
+      emoji: '🚪',
+      label: '走出星弦魔法铺',
+      shortLabel: '走出魔法铺',
       subLabel: '返回福瑞夜市',
       x: 274,
       y: 316,
@@ -2175,7 +2324,9 @@ function drawInteriorNpc(
       ? 'mystery_seagull_captain'
       : npc.id === 'npc_ramian'
         ? 'town_ramian_bluepanda'
-        : `interior_${npc.id}`;
+        : npc.id === 'npc_rf_cui'
+          ? 'town_rf_cuimingzhe'
+          : `interior_${npc.id}`;
   if (!drawNb3Sprite(ctx, nb3InteriorKey, npc.x, npc.y + 1, {
     facing: npc.facing,
     timeMs,
@@ -5163,6 +5314,203 @@ export interface BuildingInteriorRenderParams {
   chalkFoxDrawn?: boolean;
 }
 
+function drawMagicShopInteriorScene(
+  ctx: CanvasRenderingContext2D,
+  tSec: number,
+  _skyMode: SkyMode,
+  hoveredId: string | null
+): void {
+  const W = INTERIOR_W;
+  const H = INTERIOR_H;
+
+  // 1. Starry midnight-indigo upper walls & timber ceiling beams
+  rect(ctx, 0, 0, W, 224, '#0c1330');
+  rect(ctx, 0, 0, W, 38, '#141b40');
+  for (let bx = 24; bx < W; bx += 112) {
+    rect(ctx, bx, 0, 12, 224, '#1b2248');
+    rect(ctx, bx + 2, 0, 3, 224, '#293264');
+  }
+  // Golden constellation stars twinkling across upper wallpaper
+  for (let i = 0; i < 28; i++) {
+    const sx = ((i * 89 + 29) % (W - 40)) + 20;
+    const sy = 44 + ((i * 37) % 104);
+    const tw = Math.sin(tSec * 2.6 + i * 1.3);
+    if (tw > -0.25) {
+      rect(ctx, sx, sy, 2, 2, tw > 0.55 ? '#fef08a' : '#93c5fd');
+      if (tw > 0.72) {
+        rect(ctx, sx - 1, sy, 4, 1, '#fef9c3');
+        rect(ctx, sx, sy - 1, 1, 4, '#fef9c3');
+      }
+    }
+  }
+  // Warm walnut wainscoting lower wall + gold molding
+  rect(ctx, 0, 152, W, 72, '#2d1c16');
+  rect(ctx, 0, 152, W, 4, '#b45309');
+  rect(ctx, 0, 156, W, 2, '#facc15');
+  for (let px = 16; px < W; px += 32) {
+    rect(ctx, px, 162, 26, 54, '#3b241c');
+    rect(ctx, px + 2, 164, 22, 50, '#271712');
+  }
+
+  // 2. Polished dark-oak floorboards (y=224..360)
+  rect(ctx, 0, 224, W, H - 224, '#261812');
+  for (let fy = 224; fy < H; fy += 16) {
+    rect(ctx, 0, fy, W, 1, '#180f0b');
+    const shift = ((fy / 16) % 2) * 38;
+    for (let fx = shift; fx < W; fx += 76) {
+      rect(ctx, fx, fy + 1, 74, 14, (fx + fy) % 32 === 0 ? '#301f17' : '#2b1b14');
+      rect(ctx, fx + 74, fy, 1, 16, '#1a100c');
+    }
+  }
+
+  // 3. Central Midnight-Blue & Gold Starlight Magic Circle Rug
+  const rugX = 226;
+  const rugY = 244;
+  const rugW = 210;
+  const rugH = 74;
+  rect(ctx, rugX - 2, rugY - 2, rugW + 4, rugH + 4, '#0f172a');
+  rect(ctx, rugX, rugY, rugW, rugH, '#1e1b4b');
+  rect(ctx, rugX + 4, rugY + 4, rugW - 8, rugH - 8, '#312e81');
+  rect(ctx, rugX + 6, rugY + 6, rugW - 12, rugH - 12, '#1e1b4b');
+  // Gold border trim + central compass star
+  rect(ctx, rugX + 4, rugY + 4, rugW - 8, 2, '#facc15');
+  rect(ctx, rugX + 4, rugY + rugH - 6, rugW - 8, 2, '#facc15');
+  rect(ctx, rugX + 4, rugY + 4, 2, rugH - 8, '#facc15');
+  rect(ctx, rugX + rugW - 6, rugY + 4, 2, rugH - 8, '#facc15');
+  const rcx = rugX + Math.floor(rugW / 2);
+  const rcy = rugY + Math.floor(rugH / 2);
+  const starPulse = 0.55 + 0.35 * Math.sin(tSec * 2.2);
+  drawSoftGlow(ctx, rcx, rcy, 58, 22, '96,165,250', 0.14 * starPulse, 2);
+  rect(ctx, rcx - 24, rcy - 1, 48, 2, '#fde047');
+  rect(ctx, rcx - 1, rcy - 14, 2, 28, '#fde047');
+  rect(ctx, rcx - 10, rcy - 7, 20, 2, '#60a5fa');
+  rect(ctx, rcx - 10, rcy + 5, 20, 2, '#60a5fa');
+  rect(ctx, rcx - 4, rcy - 4, 8, 8, '#facc15');
+  rect(ctx, rcx - 2, rcy - 2, 4, 4, '#fef9c3');
+
+  // 4. Center Arched Starlight Window + Hanging Shop Sign ("星弦魔法铺")
+  const winX = 280;
+  const winY = 44;
+  rect(ctx, winX - 4, winY - 4, 108, 96, '#451a03');
+  rect(ctx, winX, winY, 100, 88, '#09102b');
+  rect(ctx, winX + 4, winY + 4, 92, 80, '#172554');
+  // Glowing crescent moon outside window
+  rect(ctx, winX + 66, winY + 14, 14, 14, '#fef08a');
+  rect(ctx, winX + 70, winY + 12, 12, 12, '#172554');
+  // Window mullions
+  rect(ctx, winX + 48, winY, 4, 88, '#78350f');
+  rect(ctx, winX, winY + 42, 100, 4, '#78350f');
+  // Hanging indigo-gold shop banner above window
+  rect(ctx, 260, 12, 148, 24, '#1e1b4b');
+  rect(ctx, 262, 14, 144, 20, '#312e81');
+  rect(ctx, 260, 12, 148, 2, '#facc15');
+  rect(ctx, 260, 34, 148, 2, '#facc15');
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🔮 星弦魔法杂货铺 🎵', 334, 28);
+
+  // 5. Left Apothecary Potion Shelf & Magic Trinket Counter (hoveredId === 'magicCounter')
+  const shelfX = 52;
+  const shelfY = 58;
+  rect(ctx, shelfX, shelfY, 162, 134, '#3b2419');
+  rect(ctx, shelfX + 4, shelfY + 4, 154, 126, '#1f130e');
+  const potionCols = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#60a5fa', '#f472b6', '#2dd4bf'];
+  for (let row = 0; row < 3; row++) {
+    const sy = shelfY + 34 + row * 38;
+    rect(ctx, shelfX + 4, sy, 154, 5, '#6b3e26');
+    rect(ctx, shelfX + 4, sy, 154, 2, '#925432');
+    for (let col = 0; col < 7; col++) {
+      const bx = shelfX + 12 + col * 20;
+      const pCol = potionCols[(row * 7 + col) % potionCols.length]!;
+      const glow = 0.55 + 0.45 * Math.sin(tSec * 3.1 + row * 1.7 + col);
+      // Little glass flask + cork + glowing liquid
+      rect(ctx, bx + 3, sy - 16, 4, 3, '#d97706');
+      rect(ctx, bx + 2, sy - 13, 6, 3, '#cbd5e1');
+      rect(ctx, bx, sy - 10, 10, 10, '#0f172a');
+      rect(ctx, bx + 1, sy - 9, 8, 8, pCol);
+      rect(ctx, bx + 2, sy - 8, 2, 4, glow > 0.7 ? '#ffffff' : '#e0f2fe');
+    }
+  }
+  // Wooden front magic shop counter
+  rect(ctx, 52, 200, 174, 48, '#451a03');
+  rect(ctx, 54, 202, 170, 8, '#92400e');
+  rect(ctx, 54, 202, 170, 2, '#fbbf24');
+  rect(ctx, 58, 214, 162, 30, '#2e160d');
+  // Floating open glowing spellbook bobbing above counter!
+  const bookBob = Math.round(Math.sin(tSec * 2.8) * 3);
+  drawSoftGlow(ctx, 138, 186 + bookBob, 24, 16, '96,165,250', 0.28, 2);
+  rect(ctx, 124, 182 + bookBob, 28, 12, '#1e3a8a');
+  rect(ctx, 126, 180 + bookBob, 11, 11, '#fef3c7');
+  rect(ctx, 139, 180 + bookBob, 11, 11, '#fef3c7');
+  rect(ctx, 137, 181 + bookBob, 2, 11, '#f59e0b');
+  if (hoveredId === 'magicCounter') {
+    drawSoftGlow(ctx, 140, 202, 74, 36, '96,165,250', 0.25, 2);
+  }
+
+  // 6. Moonlight Divination Crystal Orb Pedestal (hoveredId === 'fortuneOrb')
+  const orbX = 256;
+  const orbY = 204;
+  rect(ctx, orbX - 14, orbY + 12, 28, 30, '#3b2419');
+  rect(ctx, orbX - 16, orbY + 10, 32, 6, '#78350f');
+  rect(ctx, orbX - 10, orbY + 6, 20, 4, '#facc15');
+  const orbPulse = 0.65 + 0.35 * Math.sin(tSec * 3.4);
+  drawSoftGlow(ctx, orbX, orbY - 4, 26, 24, '192,132,252', (hoveredId === 'fortuneOrb' ? 0.42 : 0.26) * orbPulse, 2);
+  rect(ctx, orbX - 9, orbY - 12, 18, 18, '#312e81');
+  rect(ctx, orbX - 8, orbY - 11, 16, 16, '#7c3aed');
+  rect(ctx, orbX - 6, orbY - 9, 12, 12, '#a78bfa');
+  rect(ctx, orbX - 4, orbY - 8, 5, 4, '#f5f3ff');
+
+  // 7. Right Corner: Bard Healing Performance Alcove (Lute Stand, Lantern & Floating Musical Notes!)
+  const stageX = 488;
+  const stageY = 186;
+  // Cozy purple-gold velvet carpet dais
+  rect(ctx, stageX, 224, 110, 44, '#1e1b4b');
+  rect(ctx, stageX + 3, 226, 104, 40, '#4c1d95');
+  rect(ctx, stageX + 3, 226, 104, 2, '#facc15');
+  // Hanging crescent-moon golden lantern
+  rect(ctx, 540, 38, 2, 56, '#94a3b8');
+  drawSoftGlow(ctx, 541, 104, 44, 44, '253,224,71', 0.24, 2);
+  rect(ctx, 533, 94, 16, 20, '#92400e');
+  rect(ctx, 535, 96, 12, 16, '#fef08a');
+  rect(ctx, 537, 98, 8, 10, '#ffffff');
+  // Wooden lute on stand + plush bard stool
+  rect(ctx, 514, stageY + 18, 16, 26, '#78350f');
+  rect(ctx, 516, stageY + 20, 12, 20, '#d97706');
+  rect(ctx, 519, stageY + 24, 6, 6, '#451a03'); // sound hole
+  rect(ctx, 520, stageY + 2, 4, 18, '#92400e'); // lute neck
+  rect(ctx, 519, stageY, 6, 4, '#facc15'); // headstock
+  // Velvet stool
+  rect(ctx, 556, 228, 24, 8, '#7e22ce');
+  rect(ctx, 558, 226, 20, 4, '#c084fc');
+  rect(ctx, 560, 236, 4, 16, '#78350f');
+  rect(ctx, 572, 236, 4, 16, '#78350f');
+  // Animated floating golden/emerald healing music notes!
+  for (let ni = 0; ni < 4; ni++) {
+    const phase = (tSec * 0.55 + ni * 0.25) % 1;
+    const nx = Math.round(512 + ni * 20 + Math.sin(tSec * 2 + ni) * 5);
+    const ny = Math.round(218 - phase * 62);
+    ctx.save();
+    ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.92;
+    ctx.fillStyle = ni % 2 === 0 ? '#fde047' : '#34d399';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(ni % 2 === 0 ? '♪' : '♫', nx, ny);
+    ctx.restore();
+  }
+  if (hoveredId === 'bardStage') {
+    drawSoftGlow(ctx, 542, 228, 56, 40, '52,211,153', 0.26, 2);
+  }
+
+  // 8. Front Welcome Exit Mat (y=328..354)
+  rect(ctx, 276, 326, 88, 26, '#1e1b4b');
+  rect(ctx, 280, 330, 80, 18, '#312e81');
+  rect(ctx, 280, 330, 80, 2, '#facc15');
+  rect(ctx, 280, 346, 80, 2, '#facc15');
+  if (hoveredId === 'exitDoor') {
+    drawSoftGlow(ctx, 320, 338, 52, 20, '74,222,128', 0.3, 2);
+  }
+}
+
 export function renderBuildingInteriorScene(
   ctx: CanvasRenderingContext2D,
   params: BuildingInteriorRenderParams
@@ -5217,6 +5565,9 @@ export function renderBuildingInteriorScene(
       break;
     case 'ramen_interior':
       drawRamenInteriorScene(ctx, tSec, skyMode, hoveredId);
+      break;
+    case 'magic_shop_interior':
+      drawMagicShopInteriorScene(ctx, tSec, skyMode, hoveredId);
       break;
   }
 

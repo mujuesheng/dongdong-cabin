@@ -32,7 +32,8 @@ export type WorldZone =
   | 'coral_island'
   | 'ghost_ship'
   | 'fortress_interior'
-  | 'ramen_interior';
+  | 'ramen_interior'
+  | 'magic_shop_interior';
 
 export type FurnitureStyleId = 'stardew' | 'candy' | 'space' | 'magic' | 'sakura' | 'cyber';
 
@@ -223,4 +224,5 @@ export const WORLD_ZONES: {
   { id: 'ghost_ship', name: '星潮幽灵船·珍珠罗盘航海录', emoji: '🏴‍☠️', group: 'underground', desc: '航海探秘纯剧情副本：漫步 5 层月夜古帆船舱室搜集线索，重聚珍珠星核扬帆起航！' },
   { id: 'fortress_interior', name: '雾岭老宅·地下安全屋', emoji: '🛡️', group: 'indoor', desc: '实时警戒雷达屏、铁炉烤手煮热汤、满架应急物资，拜访德牧安全官「铁盾」' },
   { id: 'ramen_interior', name: '夜市·狐狸拉面奶茶馆', emoji: '🍜', group: 'indoor', desc: '沸腾豚骨汤锅、吧台嗦拉面、现摇波霸奶茶，拜访赤狐老板「阿焰」' },
+  { id: 'magic_shop_interior', name: '夜市·RF崔铭哲星弦魔法铺', emoji: '🔮', group: 'indoor', desc: '蓝白金瞳魔导狼「RF崔铭哲」经营的奇趣魔法杂货铺：选购魔法小玩意，聆听吟游诗人治愈弹唱！' },
 ];

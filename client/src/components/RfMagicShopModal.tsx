@@ -1,0 +1,453 @@
+import React, { useEffect, useState } from 'react';
+import { Music, Sparkles, ShoppingBag, Heart, X, Check } from 'lucide-react';
+import {
+  addTownHoneyCoins,
+  claimDailyActivityReward,
+  getTownHoneyCoins,
+  type DailyCozyActivityId,
+} from '../lib/townEconomy';
+import { soundEngine } from '../lib/sound';
+
+export interface RfMagicTrinket {
+  id: string;
+  emoji: string;
+  name: string;
+  price: number;
+  tag: string;
+  desc: string;
+  castText: string;
+  color: string;
+}
+
+export const RF_MAGIC_TRINKETS: readonly RfMagicTrinket[] = [
+  {
+    id: 'blueberry_star_potion',
+    emoji: '🧪',
+    name: '蓝莓星露恢复药水',
+    price: 15,
+    tag: '治愈系',
+    desc: 'RF崔铭哲亲手调配的微光蓝莓星露，喝一口立刻驱散旅途疲惫！',
+    castText: '🧪 喝下蓝莓星露！冰甜星光化作暖流，精力与心情瞬间回满✨',
+    color: '#38bdf8',
+  },
+  {
+    id: 'starstring_score',
+    emoji: '🎵',
+    name: '星弦治愈乐谱',
+    price: 18,
+    tag: '吟游系',
+    desc: '写满金色音符的附魔五线谱，随手翻开就会奏响温柔竖琴和弦。',
+    castText: '🎵 乐谱自行浮空翻页，金色星弦旋律在店里轻柔回荡～',
+    color: '#fbbf24',
+  },
+  {
+    id: 'breeze_firefly_jar',
+    emoji: '✨',
+    name: '微风星尘精灵瓶',
+    price: 22,
+    tag: '光影系',
+    desc: '装满会随歌声起舞的蓝色星尘小精灵，夜晚当小夜灯超治愈。',
+    castText: '✨ 瓶塞啵地打开，星尘萤火绕着你跳起了圆舞曲！',
+    color: '#60a5fa',
+  },
+  {
+    id: 'moonlight_orb',
+    emoji: '🔮',
+    name: '月光占卜水晶球',
+    price: 25,
+    tag: '占卜系',
+    desc: '轻抚水晶球即可窥见今日魔法好运签，偶尔还会映出星星尾巴。',
+    castText: '🔮 水晶球亮起湛蓝星晕：「今日吉兆——所行皆顺，好运随歌而来！」',
+    color: '#a78bfa',
+  },
+  {
+    id: 'wolf_star_scroll',
+    emoji: '📜',
+    name: '狼族星图护身卷轴',
+    price: 28,
+    tag: '庇佑系',
+    desc: '绘有蓝白狼族星座结界的古老卷轴，随身携带安心感拉满。',
+    castText: '📜 蓝金星图在脚下展开一圈温柔护盾，烦恼退散！',
+    color: '#34d399',
+  },
+  {
+    id: 'bard_starlight_wand',
+    emoji: '🪄',
+    name: '吟游星光魔杖',
+    price: 30,
+    tag: '魔导系',
+    desc: '既是魔法小玩意也是指挥棒，挥一挥就能洒出一把蓝金星雨。',
+    castText: '🪄 轻轻一挥！无数蓝金魔法星花在半空噼啪绽放✨',
+    color: '#facc15',
+  },
+  {
+    id: 'wolf_bard_songbook',
+    emoji: '🎸',
+    name: '蓝白狼吟游手绘歌集',
+    price: 36,
+    tag: '珍藏系',
+    desc: '收录 RF崔铭哲写给朋友们的治愈民谣，解锁隐藏吟游安可曲目！',
+    castText: '🎸 翻开手绘歌集，RF崔铭哲笑着冲你眨眼：「这首专门写给好朋友听～」',
+    color: '#fb7185',
+  },
+  {
+    id: 'mini_mage_hat_pin',
+    emoji: '🎩',
+    name: '迷你星辰法师帽徽章',
+    price: 40,
+    tag: '镇店宝',
+    desc: '星弦魔法杂货铺限定徽章，戴上它你就是魔法铺的终身荣誉常客！',
+    castText: '🎩 星辰法师帽徽章闪烁微光，全店魔法风铃一起叮咚欢呼！',
+    color: '#818cf8',
+  },
+];
+
+const BARD_HEAL_SONGS = [
+  {
+    title: '《星弦晚风治愈曲》',
+    lyric: '♪ 星光落满旅人肩，疲惫随风化作烟～ 闭上眼听我弹一曲，明天又是晴朗天！',
+    notes: [523.25, 659.25, 783.99, 987.77, 1046.5, 783.99, 659.25, 523.25],
+  },
+  {
+    title: '《蓝莓星露摇篮谣》',
+    lyric: '♫ 竖琴轻拨翡翠光，烦恼通通进梦乡～ 魔法商店亮着灯，随时欢迎你来逛！',
+    notes: [440.0, 523.25, 659.25, 783.99, 880.0, 783.99, 659.25, 523.25],
+  },
+  {
+    title: '《白狼与星尘圆舞曲》',
+    lyric: '♪ 镜片映出满屋星，一曲清歌抚心灵～ 愿你眼里总有光，一路冒险皆顺心！',
+    notes: [587.33, 739.99, 880.0, 1174.66, 987.77, 880.0, 739.99, 587.33],
+  },
+  {
+    title: '《致挚友的星辰安可》',
+    lyric: '♫ 魔法小玩意藏心意，吟游歌声送给你～ 不管走多远，小镇的星弦永远为你响起！',
+    notes: [523.25, 587.33, 659.25, 783.99, 1046.5, 987.77, 783.99, 1046.5],
+  },
+];
+
+const STORAGE_KEY = 'dongdong_rf_magic_shop_v1';
+
+interface RfMagicShopSave {
+  ownedIds: string[];
+  healsCount: number;
+}
+
+function loadMagicShopSave(): RfMagicShopSave {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ownedIds: [], healsCount: 0 };
+    const parsed = JSON.parse(raw) as Partial<RfMagicShopSave>;
+    return {
+      ownedIds: Array.isArray(parsed.ownedIds) ? parsed.ownedIds : [],
+      healsCount: typeof parsed.healsCount === 'number' ? parsed.healsCount : 0,
+    };
+  } catch {
+    return { ownedIds: [], healsCount: 0 };
+  }
+}
+
+function saveMagicShopSave(next: RfMagicShopSave): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+/** Synthesizes a warm plucked-harp/lute healing arpeggio via WebAudio (zero external files!) */
+export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS[0].notes): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime + 0.03;
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.145;
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      overtone.type = 'sine';
+      overtone.frequency.setValueAtTime(freq * 2, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.62);
+
+      const overGain = ctx.createGain();
+      overGain.gain.setValueAtTime(0.035, t);
+      overGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.36);
+
+      osc.connect(gain);
+      overtone.connect(overGain);
+      overGain.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      overtone.start(t);
+      osc.stop(t + 0.68);
+      overtone.stop(t + 0.42);
+    });
+    window.setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, notes.length * 160 + 900);
+  } catch {
+    soundEngine.playHeal();
+  }
+}
+
+interface RfMagicShopModalProps {
+  initialTab?: 'shop' | 'bard';
+  onClose: () => void;
+  onCoinsChange: (nextCoins: number) => void;
+  onCastVfx: (text: string, color: string, isHealSong?: boolean) => void;
+}
+
+export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
+  initialTab = 'shop',
+  onClose,
+  onCoinsChange,
+  onCastVfx,
+}) => {
+  const [tab, setTab] = useState<'shop' | 'bard'>(initialTab);
+  const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [save, setSave] = useState<RfMagicShopSave>(() => loadMagicShopSave());
+  const [feedback, setFeedback] = useState<string>(
+    '🔮 欢迎来到星弦魔法杂货铺！挑些好玩的魔法小玩意，或者坐下听我弹一首治愈吟游曲吧～'
+  );
+  const [activeSongIdx, setActiveSongIdx] = useState<number>(0);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const handleBuyOrUse = (item: RfMagicTrinket) => {
+    const owned = save.ownedIds.includes(item.id);
+    if (owned) {
+      soundEngine.playSecretUnlock();
+      setFeedback(item.castText);
+      onCastVfx(item.castText, item.color, false);
+      return;
+    }
+    const curCoins = getTownHoneyCoins();
+    if (curCoins < item.price) {
+      soundEngine.playClick();
+      setFeedback(`🍯 蜂蜜金币还差 ${item.price - curCoins} 枚喔！可以先去听我唱治愈歌领每日赏金，或逛逛农场/夜市～`);
+      return;
+    }
+    const nextCoins = addTownHoneyCoins(-item.price);
+    const nextSave: RfMagicShopSave = {
+      ...save,
+      ownedIds: [...save.ownedIds, item.id],
+    };
+    saveMagicShopSave(nextSave);
+    setSave(nextSave);
+    setCoins(nextCoins);
+    onCoinsChange(nextCoins);
+    soundEngine.playSecretUnlock();
+    setFeedback(`✨ 购入【${item.name}】！${item.castText}`);
+    onCastVfx(`🔮 获得 ${item.emoji}${item.name}！`, item.color, false);
+  };
+
+  const handleSingHealSong = (songIdx: number) => {
+    const song = BARD_HEAL_SONGS[songIdx % BARD_HEAL_SONGS.length];
+    setActiveSongIdx(songIdx);
+    playBardHealingMelody(song.notes);
+    const res = claimDailyActivityReward('rf_bard_heal' as DailyCozyActivityId, 10, 2);
+    setCoins(res.coinsTotal);
+    onCoinsChange(res.coinsTotal);
+    const nextSave: RfMagicShopSave = { ...save, healsCount: save.healsCount + 1 };
+    saveMagicShopSave(nextSave);
+    setSave(nextSave);
+    const rewardSuffix = res.granted
+      ? `（💚 每日吟游治愈礼 +${res.coinsEarned}🍯 · ${res.usedToday}/${res.dailyLimit}）`
+      : '（💚 精力与心情已完全治愈！）';
+    const msg = `${song.title}：${song.lyric} ${rewardSuffix}`;
+    setFeedback(msg);
+    onCastVfx(`🎵 ${song.title} · 💚 治愈祝福生效！`, '#34d399', true);
+  };
+
+  const unlockedSongCount = save.ownedIds.includes('wolf_bard_songbook') ? BARD_HEAL_SONGS.length : 3;
+
+  return (
+    <div
+      data-px-theme="dungeon"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="px-modal flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-modal-head flex items-center justify-between px-3.5 py-2.5">
+          <div className="flex items-center gap-2">
+            <span className="text-lg">🔮</span>
+            <div>
+              <div className="text-sm font-black tracking-wide text-amber-100">
+                RF崔铭哲 · 星弦魔法杂货铺 & 吟游治愈台
+              </div>
+              <div className="text-[10px] text-sky-200/80">
+                蓝白金瞳魔导狼店主 · 售卖奇趣魔法小物 · 弹唱治愈吟游曲
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="px-plate text-xs font-black text-amber-200">🍯 {coins}</span>
+            <button type="button" onClick={onClose} className="px-close h-7 w-7" aria-label="关闭">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex items-center justify-between border-b border-indigo-400/25 bg-slate-900/70 px-3.5 py-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setTab('shop');
+              }}
+              data-active={tab === 'shop'}
+              className="px-btn text-xs"
+            >
+              <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
+              魔法小玩意 ({save.ownedIds.length}/{RF_MAGIC_TRINKETS.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setTab('bard');
+              }}
+              data-active={tab === 'bard'}
+              className="px-btn text-xs"
+            >
+              <Music className="h-3.5 w-3.5 text-emerald-300" />
+              吟游诗人治愈演出
+            </button>
+          </div>
+          <span className="hidden text-[10px] font-bold text-indigo-200/75 sm:inline">
+            ✨ 已接受治愈弹唱 {save.healsCount} 次
+          </span>
+        </div>
+
+        {/* RF Cui Dialogue Banner */}
+        <div className="border-b border-indigo-400/20 bg-indigo-950/60 px-3.5 py-2 text-xs leading-relaxed text-sky-100">
+          <span className="mr-1.5 rounded-[2px] border border-sky-400/50 bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-black text-sky-200">
+            🐺 RF崔铭哲
+          </span>
+          {feedback}
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-3.5">
+          {tab === 'shop' ? (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {RF_MAGIC_TRINKETS.map((item) => {
+                const owned = save.ownedIds.includes(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className={`px-card flex flex-col justify-between gap-2 p-2.5 transition-colors ${
+                      owned ? 'border-emerald-400/45 bg-emerald-950/20' : ''
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-lg">{item.emoji}</span>
+                          <span className="text-xs font-black text-amber-100">{item.name}</span>
+                        </div>
+                        <span className="rounded-[2px] border border-indigo-400/35 bg-indigo-900/50 px-1.5 py-0.5 text-[9px] font-bold text-sky-200">
+                          {item.tag}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-slate-300/90">{item.desc}</p>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      {owned ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-300">
+                          <Check className="h-3 w-3" /> 已收藏
+                        </span>
+                      ) : (
+                        <span className="font-mono text-xs font-black text-amber-300">
+                          🍯 {item.price}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleBuyOrUse(item)}
+                        className={`px-btn text-[11px] ${owned ? '' : 'px-btn-accent'}`}
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        {owned ? '把玩 / 施放' : '购买小物'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="px-card border-emerald-400/35 bg-gradient-to-br from-indigo-950/80 via-slate-900/80 to-emerald-950/50 p-3.5">
+                <div className="flex items-center gap-2 text-sm font-black text-emerald-200">
+                  <Heart className="h-4 w-4 fill-emerald-400 text-emerald-300" />
+                  吟游魔导狼 · 治愈竖琴弹唱
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-200/90">
+                  旅途疲惫或刷完地牢副本累了？点选下方曲目，RF崔铭哲会现场拨动星弦鲁特琴为你唱歌治疗，释放治愈星辉并送上每日祝福金币（每日可领 2 次，每次 +10🍯）！
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {BARD_HEAL_SONGS.map((song, idx) => {
+                  const locked = idx >= unlockedSongCount;
+                  const isPlaying = activeSongIdx === idx;
+                  return (
+                    <div
+                      key={song.title}
+                      className={`px-card flex flex-col justify-between gap-2 p-3 ${
+                        isPlaying ? 'border-amber-300/60' : ''
+                      } ${locked ? 'opacity-65' : ''}`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black text-amber-200">
+                            {locked ? '🔒 ' : '🎵 '}
+                            {song.title}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                          {locked
+                            ? '在商店购入【🎸 蓝白狼吟游手绘歌集】即可解锁这首限定安可治愈曲！'
+                            : song.lyric}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={locked}
+                        onClick={() => handleSingHealSong(idx)}
+                        className="px-btn px-btn-accent w-full justify-center text-xs disabled:opacity-45"
+                      >
+                        <Music className="h-3.5 w-3.5" />
+                        {locked ? '待解锁歌集' : '请 RF崔铭哲 弹唱治疗'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

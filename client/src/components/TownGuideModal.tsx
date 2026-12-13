@@ -311,6 +311,14 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     accentBg: 'bg-amber-100/85',
     accentText: 'text-amber-950',
   },
+  magic_shop_interior: {
+    badge: '可进建筑',
+    tagline: '福瑞夜市 · RF崔铭哲的星弦魔法杂货铺',
+    highlights: ['🐺 拜访蓝白金瞳魔导狼「RF崔铭哲」领每日魔法问候礼', '🔮 8 款奇趣魔法小玩意随心选购与现场施放把玩', '🎵 吟游诗人竖琴弹唱治愈曲，释放治愈星辉并领每日赏金'],
+    accentBorder: 'border-indigo-700/50',
+    accentBg: 'bg-indigo-100/85',
+    accentText: 'text-indigo-950',
+  },
   zoo_plaza: {
     badge: '地标广场',
     tagline: '404 午夜动物园 · 宏伟正门广场',

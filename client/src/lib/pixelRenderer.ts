@@ -1,5 +1,5 @@
 import type { CharacterConfig, PetConfig } from './character';
-import { drawNb3Sprite, resolvePetNb3SpriteId } from './nb3SpriteEngine';
+import { drawNb3SleepingHead, drawNb3Sprite, resolvePetNb3SpriteId } from './nb3SpriteEngine';
 import { resolvePlayerNb3SpriteId } from './nb3Customization';
 import { getHiResCharacterSpriteCanvas } from './hiResCharacterSprites';
 import { getHiResPetSpriteCanvas } from './hiResPetSprites';
@@ -164,6 +164,27 @@ export function drawWorldCharacter(
   // Prefer native NB3 single-layer 6-outfit sprite (falls back to base species sheet while loading)
   const playerOutfitNb3Id = resolvePlayerNb3SpriteId(config);
   const playerBaseNb3Id = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
+
+  if (sleepingHeadOnly && config.mode !== 'imageSprite') {
+    const drewSleepNb3 =
+      drawNb3SleepingHead(ctx, playerOutfitNb3Id, x, y - 18, {
+        facing,
+        timeMs,
+        scale: 1.0,
+        tiltRad: 0.16,
+        characterConfig: config,
+      }) ||
+      (playerOutfitNb3Id !== playerBaseNb3Id &&
+        drawNb3SleepingHead(ctx, playerBaseNb3Id, x, y - 18, {
+          facing,
+          timeMs,
+          scale: 1.0,
+          tiltRad: 0.16,
+          characterConfig: config,
+        }));
+    if (drewSleepNb3) return;
+  }
+
   const drewNb3 =
     !sleepingHeadOnly &&
     config.mode !== 'imageSprite' &&

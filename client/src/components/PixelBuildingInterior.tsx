@@ -49,6 +49,7 @@ import {
   type WorldPlayerActionState,
 } from '../lib/worldInteractions';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
+import { RfMagicShopModal, playBardHealingMelody } from './RfMagicShopModal';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 
@@ -105,6 +106,7 @@ export function PixelBuildingInterior({
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
   const [activeNpcDialog, setActiveNpcDialog] = useState<ActiveNpcDialogState | null>(null);
   const [logbookModalOpen, setLogbookModalOpen] = useState(false);
+  const [magicShopModalTab, setMagicShopModalTab] = useState<'shop' | 'bard' | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Per-NPC cycling dialogue index
@@ -791,6 +793,43 @@ export function PixelBuildingInterior({
           return;
         }
       }
+
+      if (curBuilding === 'magic_shop_interior') {
+        if (spot.id === 'magicCounter') {
+          soundEngine.playSecretUnlock();
+          setMagicShopModalTab('shop');
+          vfxRef.current.spawnSparkBurst(146, 196, '#60a5fa', 14, '🔮 翻开星弦魔法小物清单✨');
+          return;
+        }
+        if (spot.id === 'fortuneOrb') {
+          soundEngine.playSecretUnlock();
+          const fortunes = [
+            '🔮 水晶球闪耀蓝金星芒：「今日大吉！冒险爆率与心情双丰收✨」',
+            '🔮 星尘缓缓聚成狼耳轮廓：「温柔的旋律会为你挡去所有小烦恼🎵」',
+            '🔮 球心浮现一朵翠绿幸运草：「今天适合逛夜市、泡温泉和交新朋友🍀」',
+          ];
+          const msg = fortunes[Math.floor(now / 137) % fortunes.length]!;
+          vfxRef.current.spawnSparkBurst(256, 204, '#c084fc', 18, msg);
+          koiRef.current?.burst(256 / INTERIOR_W, 204 / INTERIOR_H, '#a78bfa', { count: 18 });
+          return;
+        }
+        if (spot.id === 'bardStage') {
+          playBardHealingMelody();
+          startPlayerAction({
+            kind: 'dance_groove',
+            x: 468,
+            y: 274,
+            facing: 'right',
+            startedAt: now,
+            label: '🎵 聆听 RF崔铭哲 吟游治愈弹唱',
+            propId: 'bardStage',
+          });
+          setMagicShopModalTab('bard');
+          vfxRef.current.spawnSparkBurst(532, 212, '#34d399', 18, '🎵 星弦竖琴响起，柔和治愈之光照亮全屋💚');
+          koiRef.current?.burst(532 / INTERIOR_W, 212 / INTERIOR_H, '#34d399', { count: 20 });
+          return;
+        }
+      }
     },
     [clearPendingDialogTimer, onTriggerSpecial, startPlayerAction]
   );
@@ -1201,7 +1240,9 @@ export function PixelBuildingInterior({
       ? 'cabin'
       : buildingId === 'ramen_interior'
         ? 'lantern'
-        : buildingId === 'seaside_cafe'
+        : buildingId === 'magic_shop_interior'
+          ? 'dungeon'
+          : buildingId === 'seaside_cafe'
           ? 'seaside'
           : buildingId === 'lighthouse_interior'
             ? 'lighthouse'
@@ -1598,14 +1639,18 @@ export function PixelBuildingInterior({
               </p>
 
               <div className="flex flex-wrap items-center justify-end gap-2">
-                {activeNpcDialog.npc.specialAction && onTriggerSpecial && (
+                {activeNpcDialog.npc.specialAction && (
                   <button
                     type="button"
                     onClick={() => {
                       soundEngine.playSecretUnlock();
                       const specialId = activeNpcDialog.npc.specialAction!.specialId;
                       setActiveNpcDialog(null);
-                      onTriggerSpecial(specialId);
+                      if (specialId === 'rf_magic_shop') {
+                        setMagicShopModalTab('shop');
+                      } else if (onTriggerSpecial) {
+                        onTriggerSpecial(specialId);
+                      }
                     }}
                     className="px-btn px-btn-accent px-3 py-1.5 text-xs"
                   >
@@ -1635,6 +1680,23 @@ export function PixelBuildingInterior({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ========== RF CUI MINGZHE MAGIC SHOP & BARD HEAL MODAL ========== */}
+      {magicShopModalTab && (
+        <RfMagicShopModal
+          initialTab={magicShopModalTab}
+          onClose={() => setMagicShopModalTab(null)}
+          onCoinsChange={(nextCoins) => setCoins(nextCoins)}
+          onCastVfx={(text, color, isHealSong) => {
+            const tx = isHealSong ? 356 : 168;
+            const ty = isHealSong ? 210 : 210;
+            vfxRef.current.spawnSparkBurst(tx, ty, color, isHealSong ? 22 : 16, text);
+            koiRef.current?.burst(tx / INTERIOR_W, ty / INTERIOR_H, color, {
+              count: isHealSong ? 24 : 16,
+            });
+          }}
+        />
       )}
 
       {/* ========== LIGHTHOUSE NAUTICAL LOGBOOK MODAL ========== */}
