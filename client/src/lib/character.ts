@@ -118,7 +118,7 @@ export const SPECIES_OPTIONS: { id: CharacterSpecies; label: string; emoji: stri
 ];
 
 export const OUTFIT_OPTIONS: { id: OutfitStyle; label: string }[] = [
-  { id: 'none', label: '🐾 无衣物/温泉' },
+  { id: 'none', label: '♨️ 温泉浴巾' },
   { id: 'hoodie', label: '连帽卫衣' },
   { id: 'overalls', label: '农场背带裤' },
   { id: 'cloak', label: '绒尾魔法斗篷' },

@@ -185,7 +185,7 @@ export function resolvePlayerNb3ActionId(config: CharacterConfig): string {
 // =========================================================================
 // Native NB3 Accessory & Human 5-Hairstyle Sprite Sheet Loaders
 // =========================================================================
-const NB3_ASSET_VER = '20261213k';
+const NB3_ASSET_VER = '20261213m';
 
 interface LoadedSheet {
   img: HTMLImageElement;
@@ -657,7 +657,7 @@ export function needsCharacterCustomization(config: CharacterConfig): boolean {
     outfitChanged ||
     pantsChanged ||
     (config.accessory !== 'none' && config.accessory !== a.nativeAccessory) ||
-    (config.species === 'human' && config.hairStyle !== 'short' && config.outfitStyle !== 'none')
+    (config.species === 'human' && config.hairStyle !== 'short')
   );
 }
 
@@ -674,7 +674,7 @@ export function getCustomizedNb3CharacterCanvas(
   const anchor = SPECIES_NB3_ANCHORS[config.species] ?? SPECIES_NB3_ANCHORS.fox;
   const accSheet = config.accessory !== 'none' ? ensureCharAccSheet() : null;
   const accReady = Boolean(accSheet?.ready);
-  const needsHumanHairSwap = config.species === 'human' && config.hairStyle !== 'short' && config.outfitStyle !== 'none';
+  const needsHumanHairSwap = config.species === 'human' && config.hairStyle !== 'short';
   const hairSheet = needsHumanHairSwap ? ensureHumanHairSheet() : null;
   const hairReady = Boolean(hairSheet?.ready);
 
@@ -824,9 +824,10 @@ export function getCustomizedNb3CharacterCanvas(
 
           const [ph, ps, pv] = rgbToHsv(r, g, b);
 
-          // BARE / ONSEN MODE (`outfitStyle === 'none'`): only fur/hair & belly/skin recolor cleanly!
+          // ONSEN BATH TOWEL MODE (`outfitStyle === 'none'`): recolor fur/hair & skin, keep white bath towel crisp!
           if (config.outfitStyle === 'none') {
-            if (config.species === 'human' && y > fNeckY) continue; // Keep human white bath towel clean!
+            // Protect crisp folded white Japanese bath towel wrapped around torso/waist (y > fNeckY + 4)!
+            if (y > fNeckY + 4 && y <= fShoeY && ps < 0.16 && pv > 0.72) continue;
             const isEyeWhite =
               y >= anchor.eyeY - 2 &&
               y <= anchor.eyeY + 3 &&
@@ -835,9 +836,10 @@ export function getCustomizedNb3CharacterCanvas(
               ps < 0.14 &&
               pv > 0.88;
             if (isEyeWhite) continue;
+            if (needsHumanHairSwap && config.hairStyle === 'twintails' && r > 145 && g < 80 && b < 95) continue;
             const matchesFur =
               srcHairS < 0.16
-                ? ps < 0.24 && lum > 130
+                ? ps < 0.24 && lum > 130 && y <= fNeckY + 2
                 : hueDist(ph, srcHairH) < 0.15 && ps > 0.16;
             if (hairChanged && matchesFur) {
               const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.hairColor, 150);
