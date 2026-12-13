@@ -71,14 +71,6 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     accentBg: 'bg-amber-100/80',
     accentText: 'text-amber-900',
   },
-  valley_iso: {
-    badge: '2.5D全景',
-    tagline: '2.5D 斜俯视无缝全景大镇，一步漫游六大特色街区',
-    highlights: ['🌉 朱栏石拱桥与翡翠溪流贯通全镇', '♨️ 飞瀑露天樱花温泉与太湖石小岛', '🏡 农场、鱼塘、车站、夜市零切屏直达'],
-    accentBorder: 'border-emerald-700/45',
-    accentBg: 'bg-emerald-100/85',
-    accentText: 'text-emerald-950',
-  },
   station: {
     badge: '铁道枢纽',
     tagline: '迷雾森林车站 · K404 午夜怪谈列车发车站与跨地区专列站台',

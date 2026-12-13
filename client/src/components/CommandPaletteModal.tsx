@@ -102,10 +102,6 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
     badge: '户外',
     keywords: 'yard cabin home house mailbox 小屋 庭院 院子 正门 信箱 回家 主页 户外',
   },
-  valley_iso: {
-    badge: '2.5D全景',
-    keywords: 'valley iso 2.5d seamless panorama 全景 无缝 东东绒谷 俯视 大镇 拱桥 瀑布 温泉 户外',
-  },
   station: {
     badge: '户外',
     keywords: 'station train railway vending soda 车站 火车 列车 森林 站台 贩卖机 汽水 户外',

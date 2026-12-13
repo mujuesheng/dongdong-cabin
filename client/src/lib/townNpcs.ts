@@ -3480,8 +3480,7 @@ export function drawTownNpc(
   ctx: CanvasRenderingContext2D,
   npc: TownNpcRuntime,
   timeMs: number,
-  isHovered = false,
-  hideNameplate = false
+  isHovered = false
 ): void {
   const profile = NPC_PROFILES[npc.id];
   const isPaused = npc.pauseTimer > 0;
@@ -3548,8 +3547,6 @@ export function drawTownNpc(
     );
   }
   ctx.restore();
-
-  if (hideNameplate) return;
 
   // 4. Crisp floating wood/parchment nameplate badge (clamped inside [38, 602], 16:10-safe!)
   ctx.save();

@@ -31,13 +31,6 @@ import {
   applyPixelcoreSceneLighting,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
-import { drawGraniteBoulder } from './newOutdoorScenes';
-import {
-  drawIsoCastShadow,
-  drawIsoFallenLeaves,
-  drawIsoFernTuft,
-  drawIsoWildflowerClump,
-} from './isoPixelAtlas';
 
 export type StoryLandmarkZone = 'school' | 'zhaosheng' | 'fortress';
 
@@ -1767,60 +1760,8 @@ function renderSchoolPlaza(
   fillR(ctx, 0, 348, LANDMARK_W, 12, pal.grassDark);
   fillR(ctx, 0, 348, LANDMARK_W, 3, pal.grassLight);
 
-  // Directional ground shadows beneath the 4 courtyard seasonal trees onto stone paving
-  drawIsoCastShadow(ctx, 82, 237, 26, 6, 0.24);
-  drawIsoCastShadow(ctx, 198, 237, 22, 5, 0.22);
-  drawIsoCastShadow(ctx, 462, 237, 22, 5, 0.22);
-  drawIsoCastShadow(ctx, 584, 238, 28, 6, 0.24);
-
-  // Brick perimeter wall base: seasonal flowerbeds, lush fern borders & scattered fallen sakura petals (native 2x)
-  ctx.save();
-  ctx.scale(0.5, 0.5);
-  const schoolLeafCols =
-    season === 'autumn'
-      ? ['#dc2626', '#ea580c', '#f59e0b', '#fde047']
-      : season === 'winter'
-      ? ['#e0f2fe', '#ffffff', '#bae6fd']
-      : ['#fbcfe8', '#f9a8d4', '#fff1f2'];
-  // Scattered fallen sakura petals / autumn leaves beneath trees & across courtyard perimeter
-  for (const [lx, ly, cnt, rad, sd] of [
-    [80 * 2, 244 * 2, 16, 46, 3001],
-    [194 * 2, 246 * 2, 14, 42, 3002],
-    [458 * 2, 246 * 2, 14, 42, 3003],
-    [572 * 2, 250 * 2, 18, 50, 3004],
-    [140 * 2, 338 * 2, 14, 48, 3005],
-    [510 * 2, 340 * 2, 14, 48, 3006],
-  ] as const) {
-    drawIsoFallenLeaves(ctx, lx, ly, cnt, rad, schoolLeafCols, sd);
-  }
-  if (season !== 'winter') {
-    const borderFlowers =
-      season === 'autumn'
-        ? ['#f59e0b', '#ea580c', '#c084fc']
-        : season === 'summer'
-        ? ['#facc15', '#fb7185', '#60a5fa']
-        : ['#f472b6', '#fde047', '#fbcfe8'];
-    // Lush fern & seasonal flowerbed border hugging left & right brick perimeter wall base (y=235)
-    const wallBorderXs = [16, 46, 86, 128, 168, 468, 504, 540, 588, 622];
-    for (let i = 0; i < wallBorderXs.length; i++) {
-      const bx = wallBorderXs[i] * 2;
-      const by = 237 * 2;
-      drawIsoFernTuft(ctx, bx, by, 3020 + i, skyMode);
-      drawIsoWildflowerClump(ctx, bx + 11, by + 2, borderFlowers[i % borderFlowers.length], '#fef9c3', 3040 + i);
-    }
-    // Lower courtyard foreground grass border ferns & blooms (y=352)
-    for (const [fx, idx] of [
-      [24, 0], [116, 1], [218, 2], [418, 3], [520, 4], [612, 5],
-    ] as const) {
-      drawIsoFernTuft(ctx, fx * 2, 353 * 2, 3060 + idx, skyMode);
-      drawIsoWildflowerClump(ctx, fx * 2 + 12, 354 * 2, borderFlowers[idx % borderFlowers.length], '#fef08a', 3070 + idx);
-    }
-  }
-  ctx.restore();
-
   // === HOTSPOT PROP 1: 🚏 校门公交站牌 (Left, x=38, y=224..274) ===
   const busHighlight = hoveredId === 'back_map';
-  drawIsoCastShadow(ctx, 56, 267, 24, 5, 0.26);
   fillR(ctx, 37, 224, 4, 48, '#475569');
   drawBevelPanel(
     ctx,
@@ -1843,8 +1784,6 @@ function renderSchoolPlaza(
 
   // === HOTSPOT PROP 2: 📋 "距高考仅剩 30 天" Countdown Board (x=108..174, y=200..256) ===
   const cdHighlight = hoveredId === 'countdown_board';
-  // Directional ground shadow beneath countdown board posts
-  drawIsoCastShadow(ctx, 144, 256, 36, 6, 0.28);
   // Twin wooden posts & pitched shelter roof
   fillR(ctx, 114, 238, 5, 18, '#5c341a');
   fillR(ctx, 163, 238, 5, 18, '#5c341a');
@@ -1989,8 +1928,9 @@ function renderSchoolPlaza(
   // === NEW PHYSICAL PROP: 🪑 校园樱花长椅 (x=548..600, y=262..280) ===
   const benchHl = hoveredId === 'campusBench';
   const drawCampusBench = () => {
-    // Grounded directional cast shadow beneath sakura bench
-    drawIsoCastShadow(ctx, 577, 280, 30, 5, 0.28);
+    // Soft ground shadow
+    ctx.fillStyle = 'rgba(18, 12, 10, 0.28)';
+    ctx.fillRect(547, 277, 54, 4);
     // Cast-iron legs & ornate armrests
     fillR(ctx, 550, 266, 3, 14, '#1e293b');
     fillR(ctx, 595, 266, 3, 14, '#1e293b');
@@ -2677,30 +2617,11 @@ function renderZhaoshengPlaza(
   }
   if (night) drawLayeredHalo(ctx, 127, 205, 32, '56, 189, 248', 0.16, 2);
 
-  // Ornamental seasonal plaza trees in marble planters + grounded cast shadows
-  drawIsoCastShadow(ctx, 48, 243, 24, 6, 0.28);
-  drawIsoCastShadow(ctx, 598, 243, 24, 6, 0.28);
+  // Ornamental seasonal plaza trees in marble planters
   drawSeasonalTree(ctx, 44, 232, 0.85, pal, timeMs, 101);
   drawSeasonalTree(ctx, 594, 232, 0.85, pal, timeMs, 109);
   drawBevelPanel(ctx, 26, 226, 36, 16, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
   drawBevelPanel(ctx, 576, 226, 36, 16, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
-  // Lush ornamental fern & seasonal floral spill inside the upper marble tree planters (native 2x)
-  ctx.save();
-  ctx.scale(0.5, 0.5);
-  for (const [px0, sd] of [[32 * 2, 3101], [54 * 2, 3102], [582 * 2, 3103], [604 * 2, 3104]] as const) {
-    drawIsoFernTuft(ctx, px0, 227 * 2, sd, skyMode);
-    if (season !== 'winter') {
-      drawIsoWildflowerClump(
-        ctx,
-        px0 + 4,
-        226 * 2,
-        season === 'autumn' ? '#f59e0b' : '#c084fc',
-        '#fef08a',
-        sd + 10
-      );
-    }
-  }
-  ctx.restore();
 
   // === POLISHED MARBLE STARLIGHT PLAZA GROUND (y = 238..360) ===
   const marbleA = night ? '#262b42' : sunset ? '#b8a9bd' : '#dbe3ed';
@@ -2759,33 +2680,6 @@ function renderZhaoshengPlaza(
     // Frosty snowdrifts along plaza corners
     fillR(ctx, 0, 238, 70, 6, '#f8fafc');
     fillR(ctx, 560, 238, 80, 6, '#f8fafc');
-  }
-
-  // Ornamental low marble-and-gold flower/fern planters flanking far-left & far-right plaza edges (clear of walkpaths!)
-  for (const [bx, sd] of [[4, 3120], [602, 3125]] as const) {
-    drawIsoCastShadow(ctx, bx + 19, 349, 19, 4, 0.28);
-    drawBevelPanel(ctx, bx, 336, 34, 12, '#e2e8f0', '#ffffff', '#94a3b8', '#334155');
-    fillR(ctx, bx + 2, 338, 30, 1.5, '#f59e0b');
-    ctx.save();
-    ctx.scale(0.5, 0.5);
-    drawIsoFernTuft(ctx, (bx + 9) * 2, 336 * 2, sd, skyMode);
-    drawIsoFernTuft(ctx, (bx + 25) * 2, 336 * 2, sd + 1, skyMode);
-    if (season !== 'winter') {
-      drawIsoWildflowerClump(ctx, (bx + 17) * 2, 335 * 2, season === 'autumn' ? '#fbbf24' : '#c084fc', '#fef9c3', sd + 2);
-      drawIsoWildflowerClump(ctx, (bx + 10) * 2, 335 * 2, '#f472b6', '#fef08a', sd + 3);
-      drawIsoWildflowerClump(ctx, (bx + 24) * 2, 335 * 2, '#fde047', '#ffffff', sd + 4);
-    }
-    ctx.restore();
-  }
-
-  // Subtle warm gold-and-aqua mirrored marble reflections shimmering beneath the crystalline fountain
-  {
-    const reflPulse = 0.8 + 0.2 * Math.sin(timeMs * 0.003);
-    const reflBaseA = (night ? 0.24 : sunset ? 0.18 : 0.14) * reflPulse;
-    fillR(ctx, 232, 282, 80, 4, `rgba(254, 240, 138, ${(reflBaseA * 0.65).toFixed(3)})`);
-    fillR(ctx, 242, 286, 60, 4, `rgba(103, 232, 249, ${(reflBaseA * 0.85).toFixed(3)})`);
-    fillR(ctx, 250, 291, 44, 3, `rgba(253, 224, 71, ${(reflBaseA * 0.72).toFixed(3)})`);
-    fillR(ctx, 258, 295, 28, 2, `rgba(224, 242, 254, ${(reflBaseA * 0.65).toFixed(3)})`);
   }
 
   // === HOTSPOT PROP 2: ⛲ 昭盛星晶喷泉 (Crisp Pixel-Snapped Crystalline Stonework Fountain, ZERO blur!) ===
@@ -2939,8 +2833,9 @@ function renderZhaoshengPlaza(
   // === NEW PHYSICAL PROP: 🪑 大理石广场长椅 (Polished Marble & Burnished Gold Bench, x=62..114, y=272..290) ===
   const drawPlazaBench = () => {
     const bHl = hoveredId === 'plazaBench';
-    // Crisp grounded directional cast shadow
-    drawIsoCastShadow(ctx, 90, 289, 30, 5, 0.28);
+    // Subtle ground shadow
+    ctx.fillStyle = 'rgba(15, 18, 40, 0.28)';
+    ctx.fillRect(61, 286, 54, 4);
     // Sculpted white marble pedestals
     drawBevelPanel(ctx, 66, 280, 8, 8, '#cbd5e1', '#f8fafc', '#64748b', '#1e293b');
     drawBevelPanel(ctx, 102, 280, 8, 8, '#cbd5e1', '#f8fafc', '#64748b', '#1e293b');
@@ -2977,8 +2872,9 @@ function renderZhaoshengPlaza(
     const cHl = hoveredId === 'luxury_car';
     const cx = 508;
     const cy = 276;
-    // Crisp grounded directional cast shadow beneath luxury executive sedan
-    drawIsoCastShadow(ctx, cx + 58, cy + 28, 56, 7, 0.36);
+    // Soft car shadow
+    ctx.fillStyle = 'rgba(10, 8, 20, 0.42)';
+    ctx.fillRect(cx + 4, cy + 25, 104, 7);
     // Lower executive body (deep amethyst-obsidian with gold trim)
     drawBevelPanel(
       ctx,
@@ -3824,48 +3720,6 @@ function renderFortressPlaza(
     ctx.fill();
   }
 
-  // Rugged mossy/snowy alpine rock outcrops & frosted pine ferns framing the compound corners & perimeter (native 2x)
-  ctx.save();
-  ctx.scale(0.5, 0.5);
-  const alpineRocks: ReadonlyArray<readonly [number, number, number, number]> = [
-    [10 * 2, 326 * 2, 32, 20],
-    [36 * 2, 336 * 2, 24, 15],
-    [206 * 2, 243 * 2, 24, 15],
-    [332 * 2, 243 * 2, 26, 16],
-    [594 * 2, 322 * 2, 34, 21],
-    [572 * 2, 334 * 2, 24, 15],
-  ];
-  for (let i = 0; i < alpineRocks.length; i++) {
-    const [rx0, ry0, rw, rh] = alpineRocks[i];
-    drawIsoCastShadow(ctx, rx0 + Math.round(rw * 0.55), ry0 + rh + 1, Math.round(rw * 0.6), 5, 0.28);
-    drawGraniteBoulder(
-      ctx,
-      rx0,
-      ry0,
-      rw,
-      rh,
-      season === 'winter' ? '#6c7c8e' : '#6b6560',
-      true,
-      false,
-      3200 + i * 13,
-      season,
-      skyMode
-    );
-  }
-  const alpineFerns: ReadonlyArray<readonly [number, number]> = [
-    [22 * 2, 344 * 2], [58 * 2, 346 * 2], [222 * 2, 250 * 2],
-    [348 * 2, 250 * 2], [584 * 2, 344 * 2], [614 * 2, 340 * 2],
-  ];
-  for (let i = 0; i < alpineFerns.length; i++) {
-    const [fx0, fy0] = alpineFerns[i];
-    drawIsoFernTuft(ctx, fx0, fy0, 3240 + i, skyMode);
-    if (season === 'winter') {
-      fillR(ctx, fx0 - 4, fy0 - 4, 3, 1, '#e0f2fe');
-      fillR(ctx, fx0 + 2, fy0 - 5, 3, 1, '#ffffff');
-    }
-  }
-  ctx.restore();
-
   // === HOTSPOT PROP 1: 🚪 焊死钢铁大门 (Fortified Barricade Gate on Far Left) ===
   const gateHl = hoveredId === 'gate_barricade';
   drawBevelPanel(
@@ -3958,30 +3812,12 @@ function renderFortressPlaza(
     const fx = 540;
     const fy = 294;
     const flicker = 0.85 + 0.15 * Math.sin(timeMs * 0.012);
-    // Warm flickering firelight pools reflected on the snow/gravel around the barrel campfire (pure layered pixel ellipses!)
-    drawLayeredHalo(ctx, fx, fy - 12, night ? 38 : 26, '251, 146, 60', (night ? 0.38 : 0.22) * flicker, 4);
-    const poolBaseA = (night ? 0.26 : sunset ? 0.2 : 0.14) * flicker;
-    ctx.fillStyle = `rgba(234, 88, 12, ${(poolBaseA * 0.72).toFixed(3)})`;
+    // Warm hearth ground light pool (pure layered translucent alpha)
+    drawLayeredHalo(ctx, fx, fy - 12, night ? 36 : 24, '251, 146, 60', (night ? 0.36 : 0.2) * flicker, 4);
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
     ctx.beginPath();
-    ctx.ellipse(fx, fy + 2, 36 * flicker, 11 * flicker, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, fy + 2, 22, 6, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = `rgba(251, 146, 60, ${poolBaseA.toFixed(3)})`;
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 2, 24 * flicker, 7 * flicker, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = `rgba(254, 240, 138, ${(poolBaseA * 0.92).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.ellipse(fx, fy + 1, 13 * flicker, 4 * flicker, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Crisp flickering firelight catchlights glinting off surrounding snow/gravel
-    for (let g = 0; g < 6; g++) {
-      const ang = (g / 6) * Math.PI * 2 + 0.4;
-      const gx0 = fx + Math.cos(ang) * (16 + (g % 2) * 10);
-      const gy0 = fy + 2 + Math.sin(ang) * 6;
-      const glint = Math.sin(timeMs * 0.011 + g * 2.1) > -0.1;
-      fillR(ctx, gx0, gy0, 2, 1, glint ? 'rgba(254, 249, 195, 0.75)' : 'rgba(251, 146, 60, 0.5)');
-    }
-    drawIsoCastShadow(ctx, fx + 3, fy + 2, 13, 4, 0.34);
     // Rusty iron barrel body
     drawBevelPanel(
       ctx,

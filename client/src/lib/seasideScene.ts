@@ -21,12 +21,6 @@ import {
 } from './pixelcoreLighting2D';
 import { drawGraniteBoulder } from './newOutdoorScenes';
 import {
-  drawIsoCastShadow,
-  drawIsoFallenLeaves,
-  drawIsoFernTuft,
-  drawIsoWildflowerClump,
-} from './isoPixelAtlas';
-import {
   drawCachedFoliageCanopy,
   drawGnarledBranch,
   type FoliagePalette,
@@ -1416,16 +1410,10 @@ function drawBeachAndTidePools(
     fillR(ctx, pool.cx + pool.rx - 5, pool.cy - 4, 4, 2.5, '#78716c');
     fillR(ctx, pool.cx + pool.rx - 4, pool.cy - 4, 2, 1, '#a8a29e');
 
-    // Animated water shimmer ripple & crisp shoreline white surf foam glints hugging the tide pool perimeter
+    // Animated water shimmer ripple inside pool
     const rip = Math.sin(t * 3.1 + idx * 1.9);
     fillR(ctx, pool.cx - 8 + rip * 2, pool.cy - 2, 7, 1, '#ffffff');
     fillR(ctx, pool.cx + 2 - rip * 1.5, pool.cy + 2, 5, 1, '#cffafe');
-    const foamAlpha = 0.58 + 0.28 * Math.sin(t * 2.8 + idx * 1.5);
-    const foamCol = `rgba(240, 253, 255, ${foamAlpha.toFixed(2)})`;
-    fillR(ctx, pool.cx - pool.rx + 4 + rip * 0.6, pool.cy - pool.ry + 1.5, 7, 1, foamCol);
-    fillR(ctx, pool.cx + 3 - rip * 0.5, pool.cy - pool.ry + 2, 5.5, 1, foamCol);
-    fillR(ctx, pool.cx - pool.rx + 7 - rip * 0.5, pool.cy + pool.ry - 2, 6, 1, '#ffffff');
-    fillR(ctx, pool.cx + pool.rx - 10 + rip * 0.6, pool.cy + pool.ry - 2.5, 5, 1, foamCol);
 
     // Pool inhabitants (skittering crab / starfish / spiral conch)
     if (idx === 0 || idx === 2) {
@@ -1468,50 +1456,12 @@ function drawBeachAndTidePools(
     }
   });
 
-  // Sandy verge coastal ecology: mossy granite verge rocks, sea-thrift wildflowers & arching dune ferns (native 2x)
-  ctx.save();
-  ctx.scale(0.5, 0.5);
-  const vergeRocks: ReadonlyArray<readonly [number, number, number, number, number]> = [
-    [144 * 2, 244 * 2, 16, 11, 2101],
-    [151 * 2, 268 * 2, 14, 10, 2102],
-    [326 * 2, 250 * 2, 17, 11, 2103],
-    [331 * 2, 274 * 2, 14, 10, 2104],
-  ];
-  for (const [rx0, ry0, rw, rh, sd] of vergeRocks) {
-    drawIsoCastShadow(ctx, rx0 + Math.round(rw * 0.55), ry0 + rh, Math.round(rw * 0.55), 4, 0.24);
-    drawGraniteBoulder(
-      ctx,
-      rx0,
-      ry0,
-      rw,
-      rh,
-      skyMode === 'night' ? '#57534e' : '#857d75',
-      true,
-      false,
-      sd,
-      'spring',
-      skyMode
-    );
-  }
-  const vergePlants: ReadonlyArray<readonly [number, number, string]> = [
-    [148 * 2, 258 * 2, '#f472b6'], // pink sea-thrift
-    [154 * 2, 282 * 2, '#fde047'], // coastal goldenrod
-    [164 * 2, 290 * 2, '#fb7185'], // sea-pink thrift
-    [318 * 2, 290 * 2, '#f472b6'],
-    [332 * 2, 264 * 2, '#fde047'],
-    [328 * 2, 286 * 2, '#c084fc'],
-  ];
-  for (let i = 0; i < vergePlants.length; i++) {
-    const [vx, vy, pCol] = vergePlants[i];
-    drawIsoFernTuft(ctx, vx, vy, 2110 + i, skyMode);
-    drawIsoWildflowerClump(ctx, vx + (i % 2 === 0 ? 10 : -10), vy + 2, pCol, '#fef9c3', 2120 + i);
-  }
-  ctx.restore();
-
   // Striped Beach Umbrella + Beach Mat + Wooden Sand Bucket (left side of beach x: 158..198)
-  // Grounded directional integer cast shadow beneath umbrella & sand bucket
-  drawIsoCastShadow(ctx, 178, 251, 20, 6, 0.28);
-  drawIsoCastShadow(ctx, 165, 253, 5, 2, 0.24);
+  // Soft oval shadow
+  ctx.fillStyle = 'rgba(65, 40, 18, 0.24)';
+  ctx.beginPath();
+  ctx.ellipse(174, 250, 18, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
   // Rolled striped beach mat
   drawBevelPanel(ctx, 182, 246, 20, 9, '#38bdf8', '#bae6fd', '#0284c7', '#1e293b');
   fillR(ctx, 186, 247, 3, 7, '#ffffff');
@@ -2371,15 +2321,11 @@ function drawLighthouseAndCafe(
 
     // Cliffside coastal flowering shrubs nestled along the headland rim
     const cliffShrubs: readonly [number, number, number, number, number][] = [
-      [489 * 2, 211 * 2, 16, 11, 603],
       [505 * 2, 204 * 2, 18, 12, 611],
-      [530 * 2, 198 * 2, 15, 10, 615],
       [554 * 2, 192 * 2, 16, 11, 619],
       [604 * 2, 194 * 2, 19, 12, 627],
-      [626 * 2, 196 * 2, 16, 11, 635],
     ];
     for (const [sx, sy, srx, sry, sSeed] of cliffShrubs) {
-      drawIsoCastShadow(ctx, sx + 4, sy + sry - 1, srx, 5, 0.25);
       drawCachedFoliageCanopy(ctx, {
         cx: sx,
         cy: sy,
@@ -2394,47 +2340,6 @@ function drawLighthouseAndCafe(
         accentDots: lighthouseCleared ? shrubFlower : undefined,
         snowDusting: season === 'winter',
       });
-    }
-
-    // Lush headland sea-thrift wildflowers, arching coastal ferns & extra mossy cliff boulders (native 1280×720)
-    const headlandRocks: readonly [number, number, number, number, number][] = [
-      [486 * 2, 213 * 2, 22, 14, 2201],
-      [524 * 2, 202 * 2, 20, 13, 2202],
-      [596 * 2, 197 * 2, 22, 14, 2203],
-    ];
-    for (const [rx0, ry0, rw, rh, sd] of headlandRocks) {
-      drawGraniteBoulder(ctx, rx0, ry0, rw, rh, boulderBase, true, false, sd, season, skyMode);
-    }
-    if (season !== 'winter') {
-      const thriftCols = lighthouseCleared
-        ? season === 'autumn'
-          ? ['#f59e0b', '#fb7185', '#fde047']
-          : ['#f472b6', '#fb7185', '#fde047', '#c084fc']
-        : ['#5eead4', '#94a3b8'];
-      const headlandFlora: readonly [number, number][] = [
-        [494 * 2, 212 * 2],
-        [516 * 2, 205 * 2],
-        [540 * 2, 197 * 2],
-        [562 * 2, 194 * 2],
-        [612 * 2, 194 * 2],
-        [632 * 2, 196 * 2],
-      ];
-      for (let i = 0; i < headlandFlora.length; i++) {
-        const [fx, fy] = headlandFlora[i];
-        drawIsoFernTuft(ctx, fx, fy, 2220 + i, skyMode);
-        drawIsoWildflowerClump(ctx, fx + 10, fy + 2, thriftCols[i % thriftCols.length], '#fef9c3', 2230 + i);
-      }
-      if (lighthouseCleared) {
-        drawIsoFallenLeaves(
-          ctx,
-          556 * 2,
-          196 * 2,
-          10,
-          36,
-          season === 'autumn' ? ['#f59e0b', '#ea580c', '#fde047'] : ['#fbcfe8', '#f9a8d4', '#fef08a'],
-          2240
-        );
-      }
     }
 
     ctx.restore();
@@ -3257,12 +3162,11 @@ function drawPromenadeBoardwalk(ctx: CanvasRenderingContext2D, t: number, skyMod
     fillR(ctx, 2, py, 144, 1, '#94623b');
   }
 
-  // Warm brass promenade lanterns along boardwalk with grounded directional shadows & flame shimmer
+  // Warm brass promenade lanterns along boardwalk with lively gentle flame shimmer
   const lampXs = [131, 336, 478, 616];
   for (let li = 0; li < lampXs.length; li++) {
     const lx = lampXs[li];
     const shimmer = 0.86 + 0.14 * Math.sin(t * 5.2 + li * 1.8);
-    drawIsoCastShadow(ctx, lx + 4, 295, 8, 3, 0.28);
     fillR(ctx, lx, 272, 2.5, 22, '#334155');
     fillR(ctx, lx - 1, 292, 4.5, 2.5, '#1e293b');
     drawBevelPanel(
@@ -3539,9 +3443,10 @@ function drawNPC_SurfShiba(ctx: CanvasRenderingContext2D, x: number, y: number, 
   const ry = Math.round(y);
   const timeMs = t * 1000;
 
-  // Grounded directional integer sand cast shadow under surfboard & Surf Shiba「阿浪」
-  drawIsoCastShadow(ctx, rx + 16, ry + 1, 10, 3, 0.3);
-  drawIsoCastShadow(ctx, rx + 2, ry + 1, 9, 3, 0.24);
+  // Soft sand contact shadow under surfboard planted beside 阿浪
+  ctx.fillStyle = 'rgba(40, 24, 12, 0.28)';
+  ctx.fillRect(rx + 8, ry - 1, 12, 3);
+  ctx.fillRect(rx + 10, ry - 2, 8, 5);
 
   // Unified 72×96 hi-res protagonist-style Golden Shiba surfer
   drawWorldCharacter(ctx, x, y, NPC_CONFIG_SURF_SHIBA, 'right', false, timeMs, false);
@@ -3908,17 +3813,6 @@ function drawForegroundCoastalProps(ctx: CanvasRenderingContext2D, t: number, se
     ctx.quadraticCurveTo(gx + sway * 0.5, 360 - h * 0.6, gx + sway, 360 - h);
     ctx.stroke();
     fillR(ctx, gx + sway - 0.8, 360 - h - 1, 2, 2, tipCol);
-  }
-
-  // Foreground corner dune ferns & coastal sea-thrift clusters (2x native micro-pixel detail)
-  if (season !== 'winter') {
-    ctx.save();
-    ctx.scale(0.5, 0.5);
-    drawIsoFernTuft(ctx, 18 * 2, 355 * 2, 2301, 'day');
-    drawIsoWildflowerClump(ctx, 34 * 2, 356 * 2, season === 'autumn' ? '#f59e0b' : '#f472b6', '#fef08a', 2302);
-    drawIsoFernTuft(ctx, 618 * 2, 355 * 2, 2303, 'day');
-    drawIsoWildflowerClump(ctx, 604 * 2, 356 * 2, season === 'autumn' ? '#ea580c' : '#fde047', '#ffffff', 2304);
-    ctx.restore();
   }
 }
 

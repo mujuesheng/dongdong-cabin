@@ -18,14 +18,6 @@ import {
   type CanopyLobeSpec,
   type FoliageStyle,
 } from './pixelFoliageEngine';
-import {
-  drawIsoBambooGrove,
-  drawIsoCastShadow,
-  drawIsoFallenLeaves,
-  drawIsoFernTuft,
-  drawIsoStoneToro,
-  drawIsoWildflowerClump,
-} from './isoPixelAtlas';
 
 export const NEW_SCENE_W = 640;
 export const NEW_SCENE_H = 360;
@@ -1243,7 +1235,7 @@ function drawHiResSakuraTree(
   }
 }
 
-export function drawOnsenRubberDuck(
+function drawOnsenRubberDuck(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -1292,7 +1284,7 @@ export function drawOnsenRubberDuck(
   rect(ctx, dx + 7, dy - 4, 3, 2, '#fda4af');
 }
 
-export function drawFloatingSakeTray(
+function drawFloatingSakeTray(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -1961,50 +1953,6 @@ function drawHotSpringTerrainStatic(
       rect(ctx, x + 2, 700 - hBot, 6, 4, pal.g2);
     }
   }
-
-  // 6. High-Density Static Natural Micro-Ecology (Ferns, Wildflowers & Fallen Petals/Leaves along Verge & Retaining Wall)
-  if (season !== 'winter') {
-    const hsFlowers: ReadonlyArray<readonly [string, string]> =
-      season === 'autumn'
-        ? [['#f59e0b', '#fef08a'], ['#ea580c', '#fde68a'], ['#f472b6', '#fef9c3']]
-        : season === 'summer'
-        ? [['#facc15', '#78350f'], ['#f472b6', '#fef9c3'], ['#38bdf8', '#ffffff']]
-        : [['#f472b6', '#fef08a'], ['#fde047', '#f59e0b'], ['#fbcfe8', '#ffffff']];
-
-    // Along dry-stone terrace retaining wall base (x: 824..1250, y: 460..468)
-    const wallFerns: ReadonlyArray<readonly [number, number]> = [
-      [836, 462], [902, 464], [968, 462], [1054, 464], [1138, 462], [1226, 464],
-      // Left meadow & upper footpath grass verge
-      [34, 468], [86, 512], [134, 548], [52, 584], [128, 585],
-      [838, 584], [912, 585], [1216, 582],
-      // Foreground footpath lower grass verge
-      [48, 702], [186, 706], [352, 704], [540, 706], [748, 704], [946, 706], [1142, 702],
-    ];
-    for (let i = 0; i < wallFerns.length; i++) {
-      const [fx, fy] = wallFerns[i];
-      drawIsoFernTuft(ctx, fx, fy, 700 + i, skyMode);
-      const [pc, cc] = hsFlowers[i % hsFlowers.length];
-      drawIsoWildflowerClump(ctx, fx + (i % 2 === 0 ? 14 : -14), fy + 2, pc, cc, 730 + i);
-    }
-
-    // Rich scattered fallen sakura petals / autumn maple leaves along verge, deck edge & retaining wall
-    const hsLeafCols =
-      season === 'spring'
-        ? ['#fbcfe8', '#f9a8d4', '#fff1f2']
-        : season === 'autumn'
-        ? ['#dc2626', '#ea580c', '#f59e0b', '#fde047']
-        : ['#bef264', '#fef08a', '#f9a8d4'];
-    for (const [lx, ly, cnt, rad, sd] of [
-      [98, 454, 16, 46, 801],
-      [112, 582, 14, 42, 802],
-      [896, 466, 14, 44, 803],
-      [1184, 456, 16, 48, 804],
-      [340, 698, 16, 52, 805],
-      [820, 700, 16, 52, 806],
-    ] as const) {
-      drawIsoFallenLeaves(ctx, lx, ly, cnt, rad, hsLeafCols, sd);
-    }
-  }
 }
 
 export function drawHotSpringScene(
@@ -2102,25 +2050,15 @@ export function drawHotSpringScene(
   drawHiResCloud(ctx, c3, 104, 0.8, cAlpha * 0.72, cTop, cMid, cSh);
 
   // 3. Cached Alpine Peaks, Foothills, Meadow & Flagstone Footpath (keyed by skyMode + season!)
-  drawCachedStaticLayer(ctx, `hs-terrain-v2-${skyMode}-${season}`, W, H, (c) =>
+  drawCachedStaticLayer(ctx, `hs-terrain-${skyMode}-${season}`, W, H, (c) =>
     drawHotSpringTerrainStatic(c, skyMode, season)
   );
 
-  // 4. Directional Ground Shadows & Sculpted 4-Season Trees
-  drawIsoCastShadow(ctx, 118, 436, 72, 16, 0.26);
-  drawIsoCastShadow(ctx, 344, 382, 58, 13, 0.24);
-  drawIsoCastShadow(ctx, 668, 378, 56, 13, 0.24);
-  drawIsoCastShadow(ctx, 1206, 420, 68, 15, 0.26);
+  // 4. Sculpted 4-Season Trees (Sakura Spring / Emerald Hazakura Summer / Crimson Maple Autumn / Snow-Capped Branches Winter)
   drawHiResSakuraTree(ctx, 96, 430, 134, 1.06, timeMs, 1, skyMode, season);
   drawHiResSakuraTree(ctx, 324, 376, 114, 0.92, timeMs, 2, skyMode, season);
   drawHiResSakuraTree(ctx, 648, 372, 110, 0.9, timeMs, 3, skyMode, season);
   drawHiResSakuraTree(ctx, 1192, 414, 128, 1.02, timeMs, 4, skyMode, season);
-
-  // Dense bamboo groves framing far-left & far-right edges of the Takegaki bamboo fence
-  drawIsoBambooGrove(ctx, 152, 392, 6, 116, timeMs, 61, skyMode);
-  drawIsoBambooGrove(ctx, 174, 384, 4, 96, timeMs, 62, skyMode);
-  drawIsoBambooGrove(ctx, 708, 386, 5, 112, timeMs, 63, skyMode);
-  drawIsoBambooGrove(ctx, 728, 394, 4, 94, timeMs, 64, skyMode);
 
   // 5. Steaming Granite Onsen Pool & Seasonal Bamboo Fence (hitbox x: 184..696, y: 372..588)
   // 5a. Vertical Bamboo Privacy Fence (Takegaki) behind the pool (x: 188..692, y: 298..388)
@@ -2956,8 +2894,7 @@ export function drawHotSpringScene(
       (skyMode === 'night' ? 0.36 : skyMode === 'sunset' ? 0.24 : 0.16) + fireFlicker
     );
 
-    // Weathered Rustic Log Bench behind/left (x: 1004..1094, y: 478..512) + directional ground shadow
-    drawIsoCastShadow(ctx, 1054, 513, 48, 8, 0.26);
+    // Weathered Rustic Log Bench behind/left (x: 1004..1094, y: 478..512)
     bevelRect(ctx, 1012, 498, 12, 14, '#4a2815', '#23140e');
     bevelRect(ctx, 1072, 498, 12, 14, '#4a2815', '#23140e');
     bevelRect(ctx, 1004, 478, 90, 22, '#7c4d2b', '#23140e');
@@ -2982,8 +2919,7 @@ export function drawHotSpringScene(
       rect(ctx, 1010, 477, 6, 2, season === 'summer' ? '#4ade80' : '#a3e635');
     }
 
-    // Carved Tree-Stump Seat on the right (x: 1152..1186, y: 518..552) + directional ground shadow
-    drawIsoCastShadow(ctx, 1173, 551, 22, 7, 0.26);
+    // Carved Tree-Stump Seat on the right (x: 1152..1186, y: 518..552)
     bevelRect(ctx, 1152, 524, 34, 26, '#7c4d2b', '#23140e');
     rect(ctx, 1158, 530, 3, 18, '#593318');
     rect(ctx, 1172, 532, 3, 16, '#593318');
@@ -3111,11 +3047,6 @@ export function drawHotSpringScene(
       }
     }
   }
-
-  // 7b. Glowing Mossy Stone Tōrō Lanterns flanking bathhouse deck & stone footpath
-  drawIsoStoneToro(ctx, 166, 588, skyMode, timeMs, 1.18);
-  drawIsoStoneToro(ctx, 816, 578, skyMode, timeMs, 1.24);
-  drawIsoStoneToro(ctx, 972, 586, skyMode, timeMs, 1.14);
 
   // 8. 4-Season Drifting Valley Particles (Sakura Petals / Summer Fireflies & Leaves / Autumn Maple Leaves / Winter Snowflakes)
   if (season === 'spring') {
@@ -3733,36 +3664,27 @@ function drawNightMarketTerrainStatic(
   for (let wx = 0; wx < W; wx += 32) {
     rect(ctx, wx, 370, 2, 100, '#1a1424');
   }
-  // Potted bamboo & lush ceramic fern planters flanking the night-market stalls cleanly in all seasons!
-  for (const [potX, isBamboo] of [
-    [40, false],
-    [440, true],
-    [786, true],
-    [1184, false],
-  ] as const) {
-    if (isBamboo) {
-      drawIsoBambooGrove(ctx, potX + 16, 444, 4, season === 'winter' ? 62 : 84, 0, potX, skyMode);
-    } else {
-      drawIsoFernTuft(ctx, potX + 12, 442, potX + 3, skyMode);
-      drawIsoFernTuft(ctx, potX + 20, 443, potX + 7, skyMode);
-      if (season !== 'winter') {
-        drawIsoWildflowerClump(
-          ctx,
-          potX + 16,
-          440,
-          season === 'autumn' ? '#f59e0b' : '#f472b6',
-          '#fef08a',
-          potX + 11
-        );
+  // Summer lush potted bamboo planters nestled cleanly in the alley gaps between stalls!
+  if (season === 'summer') {
+    for (const potX of [444, 792]) {
+      // Tall emerald bamboo stalks with node rings & feathery leaf sprays
+      for (let k = 0; k < 3; k++) {
+        const sx = potX + 4 + k * 9;
+        const sh = 74 + (k === 1 ? 18 : 0);
+        rect(ctx, sx, 444 - sh, 5, sh, '#15803d');
+        rect(ctx, sx + 1, 444 - sh, 2, sh, '#4ade80');
+        for (let ny = 444 - sh + 16; ny < 440; ny += 18) {
+          rect(ctx, sx, ny, 5, 2, '#052e16');
+        }
+        // Feathery bamboo leaves
+        fillPixelEllipse(ctx, sx - 6, 444 - sh + 10, 8, 3, '#22c55e');
+        fillPixelEllipse(ctx, sx + 9, 444 - sh + 6, 9, 3, '#4ade80');
+        fillPixelEllipse(ctx, sx - 5, 444 - sh + 26, 7, 3, '#16a34a');
       }
-    }
-    // Grounded ceramic planter shadow + lacquered terracotta pot
-    drawIsoCastShadow(ctx, potX + 18, 469, 20, 5, 0.3);
-    bevelRect(ctx, potX, 440, 32, 28, '#9a3412', '#23140e');
-    rect(ctx, potX - 2, 438, 36, 6, '#c2410c');
-    rect(ctx, potX + 2, 440, 28, 2, '#fdba74');
-    if (season === 'winter') {
-      rect(ctx, potX, 436, 32, 3, sp.top);
+      // Terracotta / lacquered planter pot
+      bevelRect(ctx, potX, 440, 32, 28, '#9a3412', '#23140e');
+      rect(ctx, potX - 2, 438, 36, 6, '#c2410c');
+      rect(ctx, potX + 2, 440, 28, 2, '#fdba74');
     }
   }
 
@@ -3844,45 +3766,135 @@ function drawNightMarketTerrainStatic(
     }
   }
 
-  // Enrich courtyard stone verge with clustered fallen petals/autumn leaves & subtle cobblestone curb moss/ferns
-  if (season !== 'winter') {
-    const nmLeafCols =
-      season === 'autumn'
-        ? ['#dc2626', '#ea580c', '#f59e0b', '#fde047']
-        : season === 'spring'
-        ? ['#fbcfe8', '#f9a8d4', '#fff1f2']
-        : ['#fde047', '#f9a8d4', '#a3e635'];
-    for (const [lx, ly, cnt, sd] of [
-      [124, 492, 12, 911],
-      [458, 490, 14, 912],
-      [804, 490, 14, 913],
-      [1176, 494, 12, 914],
-      [240, 696, 16, 915],
-      [648, 700, 16, 916],
-      [1046, 696, 16, 917],
-    ] as const) {
-      drawIsoFallenLeaves(ctx, lx, ly, cnt, 42, nmLeafCols, sd);
-    }
-    // Small crevice fern sprigs tucked cleanly along far edges of the courtyard stone gutter
-    for (const [fx, fy, idx] of [
-      [26, 708, 0], [164, 710, 1], [456, 476, 2], [802, 476, 3], [1124, 710, 4], [1248, 708, 5],
-    ] as const) {
-      drawIsoFernTuft(ctx, fx, fy, 940 + idx, skyMode);
-    }
-  }
-
   // Bottom foreground edge gutter trim
   rect(ctx, 0, 712, W, 8, season === 'winter' ? '#253247' : '#17131c');
   rect(ctx, 0, 712, W, 2, season === 'winter' ? sp.hi : '#3a3245');
 }
 
-function drawHiResRamenStallCore(
+export function drawNightMarketScene(
   ctx: CanvasRenderingContext2D,
-  timeMs: number,
-  glowMult: number,
-  season: TownSeason,
-  skyMode: SceneSkyMode
+  opts: NightMarketSceneOptions
 ): void {
+  ctx.save();
+  ctx.scale(0.5, 0.5);
+  ctx.imageSmoothingEnabled = false;
+
+  const { skyMode, gachaSpinning, timeMs } = opts;
+  const season: TownSeason = opts.season ?? 'spring';
+
+  const glowMult =
+    (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.88 : 0.64) *
+    (season === 'winter' ? 1.15 : 1.0);
+  const amb = skyMode === 'night' ? '#0f172a' : skyMode === 'sunset' ? '#f97316' : '';
+  const ambA = skyMode === 'night' ? 0.1 : skyMode === 'sunset' ? 0.06 : 0;
+
+  // 1. Cached Atmospheric Festival Sky (keyed by skyMode + season!)
+  drawCachedStaticLayer(ctx, `nm-sky-${skyMode}-${season}`, W, 390, (c) =>
+    drawNightMarketSkyStatic(c, skyMode, season)
+  );
+
+  // 2. Twinkling Stars & Crescent Moon
+  if (skyMode !== 'day') {
+    const sCount = skyMode === 'night' ? 76 : 36;
+    for (let i = 0; i < sCount; i++) {
+      const sx = Math.floor(hash2d(i, 301) * W);
+      const sy = Math.floor(hash2d(i, 302) * 184);
+      const tw = Math.sin(timeMs / 460 + i * 1.6);
+      if (tw > 0) {
+        const col = i % 4 === 0 ? '#fde047' : i % 7 === 0 ? '#bae6fd' : '#ffffff';
+        if (skyMode === 'night' && i % 10 === 0 && tw > 0.45) {
+          drawPixelSparkle(ctx, sx, sy, 3, col, '#ffffff', 0.9);
+        } else {
+          rect(ctx, sx, sy, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1, col);
+        }
+      }
+    }
+    // Glowing crescent moon peeking over rooftops
+    drawPixelGlow(ctx, 1152, 56, 46, 46, '#fef08a', 0.16);
+    fillPixelEllipse(ctx, 1152, 56, 22, 22, '#fde047');
+    fillPixelEllipse(ctx, 1150, 54, 19, 19, '#fef9c3');
+    fillPixelEllipse(ctx, 1164, 49, 18, 18, skyMode === 'night' ? '#050817' : '#1b0f3e');
+  }
+
+  // 3. Cached Distant City Skyline, Seasonal Hillside Trees, Pagoda & Cobblestone Promenade (keyed by skyMode + season!)
+  drawCachedStaticLayer(ctx, `nm-terrain-${skyMode}-${season}`, W, H, (c) =>
+    drawNightMarketTerrainStatic(c, skyMode, season)
+  );
+
+  // 4. Warm Lantern & Neon Reflection Pools spilled onto the Cobblestone Street
+  drawPixelGlow(
+    ctx,
+    258,
+    524,
+    168,
+    44,
+    season === 'autumn' || season === 'winter' ? '#f59e0b' : '#fb923c',
+    (season === 'winter' ? 0.3 : 0.24) * glowMult
+  );
+  drawPixelGlow(
+    ctx,
+    628,
+    524,
+    146,
+    42,
+    season === 'autumn' ? '#fb923c' : season === 'winter' ? '#fde047' : '#f472b6',
+    0.2 * glowMult
+  );
+  drawPixelGlow(ctx, 628, 514, 96, 26, '#fde047', (season === 'winter' ? 0.24 : 0.16) * glowMult);
+  drawPixelGlow(ctx, 926, 528, 96, 42, '#22d3ee', 0.24 * glowMult);
+  drawPixelGlow(ctx, 1074, 528, 96, 42, '#f472b6', 0.22 * glowMult);
+
+  // 5. Festive Criss-Crossing Overhead Lantern Garlands, Pennants & Fairy-Light Bulbs
+  const garlandY = (x: number, sag: number) =>
+    Math.round(64 + Math.sin((x / W) * Math.PI) * sag);
+  for (let gx = 0; gx < W; gx += 4) {
+    rect(ctx, gx, garlandY(gx, 56), 4, 3, '#1f1624');
+    rect(ctx, gx, garlandY(gx, 92) + 34, 4, 2, '#2d1f36');
+  }
+  // Colorful festival triangular pennants + sparkling fairy-light bulbs
+  const pennantCols = ['#ef4444', '#facc15', '#38bdf8', '#f472b6', '#22c55e'];
+  for (let gx = 32; gx < W - 20; gx += 44) {
+    const gy = garlandY(gx, 92) + 36;
+    const col = pennantCols[Math.floor(gx / 44) % pennantCols.length];
+    const flut = Math.round(Math.sin(timeMs / 500 + gx * 0.04) * 1.5);
+    rect(ctx, gx + flut, gy, 14, 5, col);
+    rect(ctx, gx + 2 + flut, gy + 5, 10, 5, col);
+    rect(ctx, gx + 4 + flut, gy + 10, 6, 4, shadeHex(col, -0.15));
+    rect(ctx, gx + 6 + flut, gy + 14, 2, 3, shadeHex(col, -0.25));
+    // Twinkling fairy bulb between pennants
+    const bx = gx + 22;
+    const by = garlandY(bx, 92) + 37;
+    const pulse = 0.6 + 0.4 * Math.sin(timeMs / 280 + gx * 0.08);
+    drawPixelGlow(ctx, bx, by, 10, 10, '#fef08a', 0.24 * pulse * glowMult);
+    rect(ctx, bx - 2, by - 2, 4, 4, '#fffbeb');
+  }
+  // Swaying seasonal festival chochin lanterns along upper cable (snow-capped in winter!)
+  for (let i = 0; i < 11; i++) {
+    const lx = 68 + i * 114;
+    const ly = garlandY(lx, 56) + 3;
+    const body =
+      season === 'autumn'
+        ? i % 3 === 1 ? '#f59e0b' : i % 3 === 2 ? '#ea580c' : '#dc2626'
+        : season === 'winter'
+        ? i % 2 === 0 ? '#f59e0b' : '#ef4444'
+        : season === 'summer'
+        ? i % 3 === 1 ? '#0ea5e9' : i % 3 === 2 ? '#f59e0b' : '#ef4444'
+        : i % 3 === 1 ? '#f59e0b' : i % 3 === 2 ? '#ec4899' : '#ef4444';
+    const core =
+      season === 'autumn'
+        ? '#fef08a'
+        : season === 'winter'
+        ? '#fef9c3'
+        : season === 'summer'
+        ? i % 3 === 1 ? '#e0f2fe' : '#fef08a'
+        : i % 3 === 1 ? '#fef9c3' : i % 3 === 2 ? '#fbcfe8' : '#fde047';
+    drawChochinLantern(ctx, lx, ly, body, core, timeMs, i * 0.85, 0.28 * glowMult, 1.0, season === 'winter');
+  }
+
+  // =========================================================================
+  // STALL 1: 🏮 狐狸拉面与奶茶铺 (hitbox x: 88..428, y: 244..476)
+  // =========================================================================
+  {
     const sx = 88;
     const sw = 340;
 
@@ -4065,16 +4077,12 @@ function drawHiResRamenStallCore(
       rect(ctx, stoolX + 21, 472, 6, 15, '#5c341d');
       rect(ctx, stoolX + 9, 480, 14, 3, '#7c4d2b'); // footrest crossbar
     }
-}
+  }
 
-function drawHiResGachaStallCore(
-  ctx: CanvasRenderingContext2D,
-  timeMs: number,
-  glowMult: number,
-  season: TownSeason,
-  skyMode: SceneSkyMode,
-  gachaSpinning: boolean
-): void {
+  // =========================================================================
+  // STALL 2: 🎰 福瑞扭蛋屋 (hitbox x: 484..772, y: 224..476)
+  // =========================================================================
+  {
     const gx = 484;
     const gw = 288;
 
@@ -4254,15 +4262,13 @@ function drawHiResGachaStallCore(
       drawSummerWindChime(ctx, gx + gw / 2, 304, timeMs, 2.1, 'cyan');
       drawSummerWindChime(ctx, gx + gw - 28, 304, timeMs, 3.4, 'gold');
     }
-}
+  }
 
-function drawHiResArcadeStallCore(
-  ctx: CanvasRenderingContext2D,
-  timeMs: number,
-  glowMult: number,
-  season: TownSeason,
-  skyMode: SceneSkyMode
-): void {
+  // =========================================================================
+  // STALL 3: 🕹️ 夜市像素电玩亭 (hitbox x: 832..1168, y: 236..476)
+  // Left Cabinet: 832..1000 (`🐾 地牢冒险`), Right Cabinet: 1000..1168 (`🌙 猛鬼宿舍`)
+  // =========================================================================
+  {
     const ax = 832;
     const aw = 336;
 
@@ -4562,154 +4568,7 @@ function drawHiResArcadeStallCore(
       drawSummerWindChime(ctx, ax + 24, 292, timeMs, 1.1, 'aqua');
       drawSummerWindChime(ctx, ax + aw - 24, 292, timeMs, 2.6, 'cyan');
     }
-}
-
-
-export function drawNightMarketScene(
-  ctx: CanvasRenderingContext2D,
-  opts: NightMarketSceneOptions
-): void {
-  ctx.save();
-  ctx.scale(0.5, 0.5);
-  ctx.imageSmoothingEnabled = false;
-
-  const { skyMode, gachaSpinning, timeMs } = opts;
-  const season: TownSeason = opts.season ?? 'spring';
-
-  const glowMult =
-    (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.88 : 0.64) *
-    (season === 'winter' ? 1.15 : 1.0);
-  const amb = skyMode === 'night' ? '#0f172a' : skyMode === 'sunset' ? '#f97316' : '';
-  const ambA = skyMode === 'night' ? 0.1 : skyMode === 'sunset' ? 0.06 : 0;
-
-  // 1. Cached Atmospheric Festival Sky (keyed by skyMode + season!)
-  drawCachedStaticLayer(ctx, `nm-sky-${skyMode}-${season}`, W, 390, (c) =>
-    drawNightMarketSkyStatic(c, skyMode, season)
-  );
-
-  // 2. Twinkling Stars & Crescent Moon
-  if (skyMode !== 'day') {
-    const sCount = skyMode === 'night' ? 76 : 36;
-    for (let i = 0; i < sCount; i++) {
-      const sx = Math.floor(hash2d(i, 301) * W);
-      const sy = Math.floor(hash2d(i, 302) * 184);
-      const tw = Math.sin(timeMs / 460 + i * 1.6);
-      if (tw > 0) {
-        const col = i % 4 === 0 ? '#fde047' : i % 7 === 0 ? '#bae6fd' : '#ffffff';
-        if (skyMode === 'night' && i % 10 === 0 && tw > 0.45) {
-          drawPixelSparkle(ctx, sx, sy, 3, col, '#ffffff', 0.9);
-        } else {
-          rect(ctx, sx, sy, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1, col);
-        }
-      }
-    }
-    // Glowing crescent moon peeking over rooftops
-    drawPixelGlow(ctx, 1152, 56, 46, 46, '#fef08a', 0.16);
-    fillPixelEllipse(ctx, 1152, 56, 22, 22, '#fde047');
-    fillPixelEllipse(ctx, 1150, 54, 19, 19, '#fef9c3');
-    fillPixelEllipse(ctx, 1164, 49, 18, 18, skyMode === 'night' ? '#050817' : '#1b0f3e');
   }
-
-  // 3. Cached Distant City Skyline, Seasonal Hillside Trees, Pagoda & Cobblestone Promenade (keyed by skyMode + season!)
-  drawCachedStaticLayer(ctx, `nm-terrain-v2-${skyMode}-${season}`, W, H, (c) =>
-    drawNightMarketTerrainStatic(c, skyMode, season)
-  );
-
-  // 4. Warm Lantern & Neon Reflection Pools spilled onto the Damp Cobblestone Street
-  drawPixelGlow(
-    ctx,
-    258,
-    524,
-    168,
-    44,
-    season === 'autumn' || season === 'winter' ? '#f59e0b' : '#fb923c',
-    (season === 'winter' ? 0.3 : 0.24) * glowMult
-  );
-  drawPixelGlow(
-    ctx,
-    628,
-    524,
-    146,
-    42,
-    season === 'autumn' ? '#fb923c' : season === 'winter' ? '#fde047' : '#f472b6',
-    0.2 * glowMult
-  );
-  drawPixelGlow(ctx, 628, 514, 96, 26, '#fde047', (season === 'winter' ? 0.24 : 0.16) * glowMult);
-  drawPixelGlow(ctx, 926, 528, 96, 42, '#22d3ee', 0.24 * glowMult);
-  drawPixelGlow(ctx, 1074, 528, 96, 42, '#f472b6', 0.22 * glowMult);
-
-  // Shimmering wet-cobblestone lantern light puddles & specular reflection bars across courtyard
-  ctx.save();
-  const cobblePools: ReadonlyArray<readonly [number, number, number, string]> = [
-    [186, 578, 52, '#fbbf24'],
-    [342, 616, 46, '#fb923c'],
-    [564, 594, 54, '#fde047'],
-    [712, 634, 48, '#f472b6'],
-    [914, 598, 50, '#38bdf8'],
-    [1086, 624, 50, '#f472b6'],
-  ];
-  for (let i = 0; i < cobblePools.length; i++) {
-    const [px0, py0, rx, col] = cobblePools[i];
-    const pulse = 0.78 + 0.22 * Math.sin(timeMs * 0.0028 + i * 1.3);
-    ctx.globalAlpha = 0.13 * glowMult * pulse;
-    fillPixelEllipse(ctx, px0, py0, rx, 13, col);
-    ctx.globalAlpha = 0.26 * glowMult * pulse;
-    rect(ctx, px0 - Math.round(rx * 0.55), py0 - 3, Math.round(rx * 1.1), 2, col);
-    rect(ctx, px0 - Math.round(rx * 0.35), py0 + 2, Math.round(rx * 0.7), 2, '#fef9c3');
-  }
-  ctx.restore();
-
-  // 5. Festive Criss-Crossing Overhead Lantern Garlands, Pennants & Fairy-Light Bulbs
-  const garlandY = (x: number, sag: number) =>
-    Math.round(64 + Math.sin((x / W) * Math.PI) * sag);
-  for (let gx = 0; gx < W; gx += 4) {
-    rect(ctx, gx, garlandY(gx, 56), 4, 3, '#1f1624');
-    rect(ctx, gx, garlandY(gx, 92) + 34, 4, 2, '#2d1f36');
-  }
-  // Colorful festival triangular pennants + sparkling fairy-light bulbs
-  const pennantCols = ['#ef4444', '#facc15', '#38bdf8', '#f472b6', '#22c55e'];
-  for (let gx = 32; gx < W - 20; gx += 44) {
-    const gy = garlandY(gx, 92) + 36;
-    const col = pennantCols[Math.floor(gx / 44) % pennantCols.length];
-    const flut = Math.round(Math.sin(timeMs / 500 + gx * 0.04) * 1.5);
-    rect(ctx, gx + flut, gy, 14, 5, col);
-    rect(ctx, gx + 2 + flut, gy + 5, 10, 5, col);
-    rect(ctx, gx + 4 + flut, gy + 10, 6, 4, shadeHex(col, -0.15));
-    rect(ctx, gx + 6 + flut, gy + 14, 2, 3, shadeHex(col, -0.25));
-    // Twinkling fairy bulb between pennants
-    const bx = gx + 22;
-    const by = garlandY(bx, 92) + 37;
-    const pulse = 0.6 + 0.4 * Math.sin(timeMs / 280 + gx * 0.08);
-    drawPixelGlow(ctx, bx, by, 10, 10, '#fef08a', 0.24 * pulse * glowMult);
-    rect(ctx, bx - 2, by - 2, 4, 4, '#fffbeb');
-  }
-  // Swaying seasonal festival chochin lanterns along upper cable (snow-capped in winter!)
-  for (let i = 0; i < 11; i++) {
-    const lx = 68 + i * 114;
-    const ly = garlandY(lx, 56) + 3;
-    const body =
-      season === 'autumn'
-        ? i % 3 === 1 ? '#f59e0b' : i % 3 === 2 ? '#ea580c' : '#dc2626'
-        : season === 'winter'
-        ? i % 2 === 0 ? '#f59e0b' : '#ef4444'
-        : season === 'summer'
-        ? i % 3 === 1 ? '#0ea5e9' : i % 3 === 2 ? '#f59e0b' : '#ef4444'
-        : i % 3 === 1 ? '#f59e0b' : i % 3 === 2 ? '#ec4899' : '#ef4444';
-    const core =
-      season === 'autumn'
-        ? '#fef08a'
-        : season === 'winter'
-        ? '#fef9c3'
-        : season === 'summer'
-        ? i % 3 === 1 ? '#e0f2fe' : '#fef08a'
-        : i % 3 === 1 ? '#fef9c3' : i % 3 === 2 ? '#fbcfe8' : '#fde047';
-    drawChochinLantern(ctx, lx, ly, body, core, timeMs, i * 0.85, 0.28 * glowMult, 1.0, season === 'winter');
-  }
-
-  // Render all 3 museum-grade Night Market stalls in-place!
-  drawHiResRamenStallCore(ctx, timeMs, glowMult, season, skyMode);
-  drawHiResGachaStallCore(ctx, timeMs, glowMult, season, skyMode, gachaSpinning);
-  drawHiResArcadeStallCore(ctx, timeMs, glowMult, season, skyMode);
 
   // 6. 4-Season Market Air Particles (Spring Petals / Summer Fireflies & Sparks / Autumn Maple Leaves / Winter Snowflakes)
   if (season === 'winter') {
@@ -4780,73 +4639,5 @@ export function drawNightMarketScene(
     ctx.restore();
   }
 
-  ctx.restore();
-}
-
-
-/** Museum-grade 2× Koi-density Fox Ramen & Boba Stall (anchor = ground center in 640×360 world coords) */
-export function drawHiResRamenStallLandmark(
-  ctx: CanvasRenderingContext2D,
-  centerX: number,
-  baseY: number,
-  skyMode: SceneSkyMode,
-  season: TownSeason,
-  timeMs: number,
-  scale = 0.5
-): void {
-  const glowMult =
-    (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.88 : 0.64) *
-    (season === 'winter' ? 1.15 : 1.0);
-  ctx.save();
-  ctx.translate(Math.round(centerX), Math.round(baseY));
-  ctx.scale(scale, scale);
-  ctx.translate(-258, -482);
-  ctx.imageSmoothingEnabled = false;
-  drawHiResRamenStallCore(ctx, timeMs, glowMult, season, skyMode);
-  ctx.restore();
-}
-
-/** Museum-grade 2× Koi-density Furry Gachapon Boutique (anchor = ground center in 640×360 world coords) */
-export function drawHiResGachaStallLandmark(
-  ctx: CanvasRenderingContext2D,
-  centerX: number,
-  baseY: number,
-  skyMode: SceneSkyMode,
-  season: TownSeason,
-  timeMs: number,
-  gachaSpinning = false,
-  scale = 0.5
-): void {
-  const glowMult =
-    (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.88 : 0.64) *
-    (season === 'winter' ? 1.15 : 1.0);
-  ctx.save();
-  ctx.translate(Math.round(centerX), Math.round(baseY));
-  ctx.scale(scale, scale);
-  ctx.translate(-628, -476);
-  ctx.imageSmoothingEnabled = false;
-  drawHiResGachaStallCore(ctx, timeMs, glowMult, season, skyMode, gachaSpinning);
-  ctx.restore();
-}
-
-/** Museum-grade 2× Koi-density Neon Pixel Arcade Pavilion (anchor = ground center in 640×360 world coords) */
-export function drawHiResArcadeStallLandmark(
-  ctx: CanvasRenderingContext2D,
-  centerX: number,
-  baseY: number,
-  skyMode: SceneSkyMode,
-  season: TownSeason,
-  timeMs: number,
-  scale = 0.5
-): void {
-  const glowMult =
-    (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.88 : 0.64) *
-    (season === 'winter' ? 1.15 : 1.0);
-  ctx.save();
-  ctx.translate(Math.round(centerX), Math.round(baseY));
-  ctx.scale(scale, scale);
-  ctx.translate(-1000, -482);
-  ctx.imageSmoothingEnabled = false;
-  drawHiResArcadeStallCore(ctx, timeMs, glowMult, season, skyMode);
   ctx.restore();
 }

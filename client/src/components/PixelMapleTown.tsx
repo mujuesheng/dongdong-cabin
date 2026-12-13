@@ -21,27 +21,20 @@ import {
   type WalkPoint,
 } from '../lib/collision';
 import {
-  updateIsoCamera,
-  type IsoCamera,
-  type IsoRenderItem,
-} from '../lib/isoPixelAtlas';
-import {
-  MAPLE_BENCH_POS,
   MAPLE_COLLISION,
   MAPLE_EMA_WISHES,
-  MAPLE_FOX_MIKO_POS,
   MAPLE_H,
   MAPLE_HOTSPOTS,
-  MAPLE_NOTICE_BULLETINS,
   MAPLE_NPCS,
-  MAPLE_SHRINE_BLESSINGS,
-  MAPLE_SPAWN,
   MAPLE_TAIYAKI_MENU,
-  MAPLE_TAIYAKI_STOOL_POS,
   MAPLE_UMBRELLA_WORKS,
   MAPLE_W,
-  MAPLE_WORLD_H,
-  MAPLE_WORLD_W,
+  drawMapleBridgeFrontRail,
+  drawMapleTaiyakiStool,
+  drawMapleViewingBench,
+  drawNPC_FoxMiko,
+  drawNPC_RaccoonArtisan,
+  renderMapleForegroundParticles,
   renderMapleTownScene,
   type MapleBurstLeaf,
   type MapleHotspotDef,
@@ -88,9 +81,8 @@ type ActiveMaplePanel =
 
 const PET_MAPLE_LINES = [
   '哇～朱红拱桥下面有橙金小锦鲤在吐泡泡呢！🎏',
-  '东北边的飞瀑水潭好凉爽，还有粉红荷花和小石灯呢！🌊',
   '团子丸烤的红豆鲷鱼烧香喷喷的，口水要流下来啦🍡',
-  '天灯缓缓升起来，像一盏盏会飞的小太阳🏮',
+  '天灯飘到月亮旁边，像一盏盏会飞的小太阳🏮',
   '绯樱姐姐的金铃叮当作响，真好听呀🦊',
   '油纸君画的红枫油纸伞转起来像盛开的大红花☂️',
   '飘落的红枫叶落在鼻尖上暖融融的🍁',
@@ -103,8 +95,6 @@ const BURST_LEAF_PALETTE: readonly [string, string][] = [
   ['#f59e0b', '#fef08a'],
   ['#b91c1c', '#f87171'],
 ];
-
-const FOX_MIKO_WALK = { x: MAPLE_FOX_MIKO_POS.x, y: MAPLE_FOX_MIKO_POS.y + 20 } as const;
 
 function measureCompactTagWidth(text: string, fontSize: number): number {
   let units = 0;
@@ -128,7 +118,6 @@ export function PixelMapleTown({
   void _onOpenArcade;
   void _onOpenPhoto;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const svgRef = useRef<SVGSVGElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
@@ -148,22 +137,13 @@ export function PixelMapleTown({
   const [playerAction, setPlayerAction] = useState<WorldPlayerActionState | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Mutable animation & camera refs for zero-rerender 60fps 2.5D scrolling loop
-  const avatarRef = useRef({
-    x: MAPLE_SPAWN.x as number,
-    y: MAPLE_SPAWN.y as number,
-    facing: 'right' as 'left' | 'right',
-    moving: false,
-  });
+  // Mutable animation refs for silky 60fps loop
+  const avatarRef = useRef({ x: 108, y: 294, facing: 'right' as 'left' | 'right', moving: false });
   const petRef = useRef({
-    x: MAPLE_SPAWN.x - 24,
-    y: MAPLE_SPAWN.y + 4,
+    x: 80,
+    y: 300,
     facing: 'right' as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
-  });
-  const camRef = useRef<IsoCamera>({
-    x: Math.max(0, Math.min(MAPLE_WORLD_W - MAPLE_W, MAPLE_SPAWN.x - MAPLE_W * 0.5)),
-    y: Math.max(0, Math.min(MAPLE_WORLD_H - MAPLE_H, MAPLE_SPAWN.y - MAPLE_H * 0.5)),
   });
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<MapleHotspotDef | null>(null);
@@ -173,7 +153,6 @@ export function PixelMapleTown({
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
   const preActionSafePosRef = useRef<{ x: number; y: number } | null>(null);
   const emaWishAtRef = useRef<number | null>(null);
-  const noticeIdxRef = useRef<number>(0);
   const burstLeavesRef = useRef<MapleBurstLeaf[]>([]);
   const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const toastTimerRef = useRef<number | null>(null);
@@ -200,25 +179,10 @@ export function PixelMapleTown({
     toastTimerRef.current = window.setTimeout(() => {
       setToastMsg(null);
       toastTimerRef.current = null;
-    }, 3600);
+    }, 3400);
   }, []);
 
-  /** Convert world coordinates to normalized viewport coordinates for KoiParticleOverlay bursts */
-  const burstAtWorld = useCallback(
-    (
-      worldX: number,
-      worldY: number,
-      color: string,
-      opts?: { count?: number; withPaw?: boolean }
-    ) => {
-      const sx = Math.max(0.06, Math.min(0.94, (worldX - camRef.current.x) / MAPLE_W));
-      const sy = Math.max(0.06, Math.min(0.94, (worldY - camRef.current.y) / MAPLE_H));
-      koiRef.current?.burst(sx, sy, color, opts);
-    },
-    []
-  );
-
-  /** Spawn crisp layered crimson & gold maple leaf shower particles in world space! */
+  /** Spawn crisp layered crimson & gold maple leaf shower particles! */
   const spawnMapleLeafShower = useCallback((originX: number, originY: number, count: number) => {
     const arr = burstLeavesRef.current;
     for (let i = 0; i < count; i++) {
@@ -241,7 +205,7 @@ export function PixelMapleTown({
     }
   }, []);
 
-  /** Anti-Stuck Safe Exit: always restore player to verified walkable ochre/flagstone ground on stand-up! */
+  /** Anti-Stuck Safe Exit: always restore player to verified walkable flagstone ground on stand-up! */
   const clearPlayerAction = useCallback(() => {
     if (playerActionRef.current !== null) {
       playerActionRef.current = null;
@@ -258,8 +222,8 @@ export function PixelMapleTown({
         av.x = safe.x;
         av.y = safe.y;
       } else {
-        av.x = MAPLE_SPAWN.x;
-        av.y = MAPLE_SPAWN.y;
+        av.x = 108;
+        av.y = 294;
       }
     }
     preActionSafePosRef.current = null;
@@ -275,7 +239,7 @@ export function PixelMapleTown({
       if (safe) {
         preActionSafePosRef.current = safe;
       } else {
-        preActionSafePosRef.current = { x: MAPLE_SPAWN.x, y: MAPLE_SPAWN.y };
+        preActionSafePosRef.current = { x: 108, y: 294 };
       }
     }
     playerActionRef.current = next;
@@ -313,7 +277,7 @@ export function PixelMapleTown({
     if (!el) return;
     const raf = window.requestAnimationFrame(() => {
       if (el.scrollWidth > el.clientWidth) {
-        el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) * 0.5);
+        el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) * 0.34);
       }
     });
     return () => window.cancelAnimationFrame(raf);
@@ -330,38 +294,6 @@ export function PixelMapleTown({
         return;
       }
 
-      if (spot.id === 'roadsideShrine') {
-        // ⛩️ 竹林古石龛: cozy autumn blessing toast + daily +8🍯 incense offering reward!
-        const reward = claimDailyActivityReward('maple_shrine_blessing' as DailyCozyActivityId, 8, 1);
-        setCoins(reward.coinsTotal);
-        const blessing =
-          MAPLE_SHRINE_BLESSINGS[Math.floor(Math.random() * MAPLE_SHRINE_BLESSINGS.length)];
-
-        vfxRef.current.spawnBellWave(170, 224, reward.granted ? `⛩️ 古石龛赐福！+${reward.coinsEarned}🍯` : '⛩️ 竹林古石龛 · 香烟袅袅✨');
-        vfxRef.current.spawnSparkBurst(170, 220, '#fde047', 16);
-        burstAtWorld(170, 224, '#fde047', { count: 18, withPaw: reward.granted });
-
-        if (reward.granted) {
-          soundEngine.playSecretUnlock();
-          showToast(`⛩️ ${blessing}（上香祈福获赠 +${reward.coinsEarned}🍯）`);
-        } else {
-          soundEngine.playHeal();
-          showToast(`⛩️ ${blessing}`);
-        }
-        return;
-      }
-
-      if (spot.id === 'noticeBoard') {
-        // 📋 赤枫古镇告示栏: cycle charming Maple Town seasonal bulletins!
-        soundEngine.playClick();
-        const msg = MAPLE_NOTICE_BULLETINS[noticeIdxRef.current % MAPLE_NOTICE_BULLETINS.length];
-        noticeIdxRef.current += 1;
-        vfxRef.current.spawnFeedbackPill(1065, 588, '📋 浏览赤枫古镇告示栏', '#fdba74');
-        burstAtWorld(1065, 606, '#fdba74', { count: 10 });
-        showToast(msg);
-        return;
-      }
-
       if (spot.id === 'taiyakiStall') {
         // 🍡 团子丸鲷鱼烧抹茶摊: sit on wooden stool, sip warm matcha + taiyaki + daily +10🍯!
         const reward = claimDailyActivityReward('maple_taiyaki' as DailyCozyActivityId, 10, 2);
@@ -369,8 +301,8 @@ export function PixelMapleTown({
 
         startPlayerAction({
           kind: 'sip_tea',
-          x: MAPLE_TAIYAKI_STOOL_POS.x,
-          y: MAPLE_TAIYAKI_STOOL_POS.y,
+          x: 210,
+          y: 272,
           facing: 'left',
           startedAt: now,
           cupColor: '#15803d',
@@ -381,63 +313,43 @@ export function PixelMapleTown({
 
         if (reward.granted) {
           soundEngine.playSecretUnlock();
-          vfxRef.current.spawnFeedbackPill(
-            MAPLE_TAIYAKI_STOOL_POS.x,
-            MAPLE_TAIYAKI_STOOL_POS.y - 46,
-            `🍡 热鲷鱼烧配抹茶！+${reward.coinsEarned}🍯`,
-            '#fde047'
-          );
-          burstAtWorld(MAPLE_TAIYAKI_STOOL_POS.x, MAPLE_TAIYAKI_STOOL_POS.y - 12, '#f97316', {
-            count: 22,
-            withPaw: true,
-          });
+          vfxRef.current.spawnFeedbackPill(210, 226, `🍡 热鲷鱼烧配抹茶！+${reward.coinsEarned}🍯`, '#fde047');
+          koiRef.current?.burst(0.33, 0.72, '#f97316', { count: 22, withPaw: true });
           showToast(
             `🐕 团子丸递来刚烤好的红豆鲷鱼烧与热抹茶！获得 +${reward.coinsEarned}🍯（今日秋日补贴 ${reward.usedToday}/${reward.dailyLimit}）`
           );
         } else {
           soundEngine.playHeal();
-          vfxRef.current.spawnFeedbackPill(
-            MAPLE_TAIYAKI_STOOL_POS.x,
-            MAPLE_TAIYAKI_STOOL_POS.y - 46,
-            '🍵 现点热抹茶与鲷鱼烧，香气四溢～',
-            '#86efac'
-          );
-          burstAtWorld(MAPLE_TAIYAKI_STOOL_POS.x, MAPLE_TAIYAKI_STOOL_POS.y - 12, '#fb923c', {
-            count: 14,
-          });
+          vfxRef.current.spawnFeedbackPill(210, 226, '🍵 现点热抹茶与鲷鱼烧，香气四溢～', '#86efac');
+          koiRef.current?.burst(0.33, 0.72, '#fb923c', { count: 14 });
           showToast('🐕 团子丸：“汪！再来一尾酥脆鲷鱼烧配热抹茶吧～（今日秋日蜜罐币补贴已领完）”');
         }
         return;
       }
 
       if (spot.id === 'mapleBench') {
-        // 🪑 红叶茶亭木长椅: sit in the autumn village square & shake falling maple leaves!
+        // 🪑 红叶茶亭木长椅: sit overlooking the Koi Stream & Vermilion Drum Bridge!
         soundEngine.playClick();
         startPlayerAction({
           kind: 'sit',
-          x: MAPLE_BENCH_POS.x,
-          y: MAPLE_BENCH_POS.y - 2,
+          x: 222,
+          y: 316,
           facing: 'right',
           startedAt: now,
-          label: '🪑 广场赏枫听溪',
+          label: '🪑 桥畔赏枫听溪',
           secondaryLabel: '🍁 轻摇红枫树',
           propId: 'mapleBench',
         });
-        vfxRef.current.spawnFeedbackPill(
-          MAPLE_BENCH_POS.x,
-          MAPLE_BENCH_POS.y - 42,
-          '🍁 红叶长椅小坐，静赏漫镇秋色～',
-          '#fbbf24'
-        );
+        vfxRef.current.spawnFeedbackPill(222, 276, '🍁 桥畔小坐，静观锦鲤戏溪～', '#fbbf24');
         return;
       }
 
       if (spot.id === 'umbrellaStall') {
         // ☂️ 油纸伞小摊 · 浣熊纸伞匠「油纸君」
         soundEngine.playClick();
-        spawnMapleLeafShower(866, 535, 14);
-        vfxRef.current.spawnPetalShower(866, 540, 12, '☂️ 油纸君：红枫油纸伞刚上完桐油！');
-        burstAtWorld(866, 535, '#fb7185', { count: 18 });
+        spawnMapleLeafShower(402, 240, 14);
+        vfxRef.current.spawnPetalShower(402, 248, 12, '☂️ 油纸君：红枫油纸伞刚上完桐油！');
+        koiRef.current?.burst(0.62, 0.65, '#fb7185', { count: 18 });
         setNpcQuoteIdx((n) => (n + 1) % MAPLE_NPCS.raccoon_artisan.quotes.length);
         setActivePanel('npc_raccoon');
         return;
@@ -449,17 +361,17 @@ export function PixelMapleTown({
         emaWishAtRef.current = now;
         startPlayerAction({
           kind: 'bell_ring',
-          x: 990,
-          y: 460,
+          x: 476,
+          y: 276,
           facing: 'right',
           startedAt: now,
           durationMs: 920,
           label: '🎋 挂上心愿绘马祈福中',
           propId: 'emaRack',
         });
-        vfxRef.current.spawnBellWave(990, 396, '🎋 挂上心愿绘马！好运常伴✨');
-        vfxRef.current.spawnSparkBurst(990, 390, '#fde047', 16);
-        burstAtWorld(990, 410, '#fde047', { count: 22 });
+        vfxRef.current.spawnBellWave(476, 218, '🎋 挂上心愿绘马！好运常伴✨');
+        vfxRef.current.spawnSparkBurst(476, 212, '#fde047', 16);
+        koiRef.current?.burst(0.74, 0.58, '#fde047', { count: 22 });
         const wish = MAPLE_EMA_WISHES[Math.floor(Math.random() * MAPLE_EMA_WISHES.length)];
         showToast(`🎋 ${wish}`);
         return;
@@ -469,8 +381,8 @@ export function PixelMapleTown({
         // 🏮 赤枫百鬼夜行鸟居门: sleek non-spoiler entrance card
         soundEngine.playClick();
         vfxRef.current.spawnSparkBurst(
-          1165,
-          388,
+          572,
+          216,
           mapleParadeClearedRef.current ? '#fde047' : '#fb923c',
           14,
           mapleParadeClearedRef.current
@@ -480,7 +392,7 @@ export function PixelMapleTown({
         setActivePanel('parade_entrance');
       }
     },
-    [burstAtWorld, showToast, spawnMapleLeafShower, startPlayerAction]
+    [showToast, spawnMapleLeafShower, startPlayerAction]
   );
 
   // Secondary button handler on bottom-center physical action pill
@@ -493,20 +405,12 @@ export function PixelMapleTown({
       setActivePanel('taiyaki_menu');
     } else if (act.propId === 'mapleBench') {
       soundEngine.playSecretUnlock();
-      spawnMapleLeafShower(MAPLE_BENCH_POS.x + 16, MAPLE_BENCH_POS.y - 46, 24);
-      vfxRef.current.spawnFeedbackPill(
-        MAPLE_BENCH_POS.x,
-        MAPLE_BENCH_POS.y - 50,
-        '🍁 24片赤金红枫纷纷飘落！✨',
-        '#fb923c'
-      );
-      burstAtWorld(MAPLE_BENCH_POS.x, MAPLE_BENCH_POS.y - 26, '#ef4444', {
-        count: 24,
-        withPaw: true,
-      });
-      showToast('🍁 你轻摇广场红枫枝，漫天赤红与金黄的枫叶旋舞着洒满石板路与清溪！');
+      spawnMapleLeafShower(226, 258, 24);
+      vfxRef.current.spawnFeedbackPill(226, 254, '🍁 24片赤金红枫纷纷飘落！✨', '#fb923c');
+      koiRef.current?.burst(0.35, 0.72, '#ef4444', { count: 24, withPaw: true });
+      showToast('🍁 你轻摇桥畔红枫枝，漫天赤红与金黄的枫叶旋舞着洒满拱桥与溪面！');
     }
-  }, [burstAtWorld, showToast, spawnMapleLeafShower]);
+  }, [showToast, spawnMapleLeafShower]);
 
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
@@ -514,13 +418,7 @@ export function PixelMapleTown({
   const openFoxMikoDialog = useCallback(() => {
     soundEngine.playClick();
     setNpcQuoteIdx((n) => (n + 1) % MAPLE_NPCS.fox_miko.quotes.length);
-    vfxRef.current.spawnSparkBurst(
-      MAPLE_FOX_MIKO_POS.x,
-      MAPLE_FOX_MIKO_POS.y - 26,
-      '#fde047',
-      12,
-      '🦊 绯樱：神乐金铃轻响，愿秋安～'
-    );
+    vfxRef.current.spawnSparkBurst(520, 240, '#fde047', 12, '🦊 绯樱：神乐金铃轻响，愿秋安～');
     setActivePanel('npc_fox_miko');
   }, []);
 
@@ -530,7 +428,7 @@ export function PixelMapleTown({
   const handleHotspotClick = (spot: MapleHotspotDef, immediate = false) => {
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
-    if (immediate || dist < 60) {
+    if (immediate || dist < 56) {
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       pendingNpcRef.current = null;
@@ -538,7 +436,7 @@ export function PixelMapleTown({
       return;
     }
     clearPlayerAction();
-    const path = computeWalkPath(av.x, av.y, spot.walkX, spot.walkY, MAPLE_COLLISION, 12);
+    const path = computeWalkPath(av.x, av.y, spot.walkX, spot.walkY, MAPLE_COLLISION, 8);
     pathQueueRef.current = path.length > 0 ? path : [{ x: spot.walkX, y: spot.walkY }];
     pendingHotspotRef.current = spot;
     pendingNpcRef.current = null;
@@ -547,7 +445,9 @@ export function PixelMapleTown({
 
   const handleFoxMikoClick = () => {
     const av = avatarRef.current;
-    if (Math.hypot(av.x - FOX_MIKO_WALK.x, av.y - FOX_MIKO_WALK.y) < 62) {
+    const tx = 518;
+    const ty = 282;
+    if (Math.hypot(av.x - tx, av.y - ty) < 58) {
       pathQueueRef.current = [];
       pendingHotspotRef.current = null;
       pendingNpcRef.current = null;
@@ -555,15 +455,8 @@ export function PixelMapleTown({
       return;
     }
     clearPlayerAction();
-    const path = computeWalkPath(
-      av.x,
-      av.y,
-      FOX_MIKO_WALK.x,
-      FOX_MIKO_WALK.y,
-      MAPLE_COLLISION,
-      12
-    );
-    pathQueueRef.current = path.length > 0 ? path : [{ x: FOX_MIKO_WALK.x, y: FOX_MIKO_WALK.y }];
+    const path = computeWalkPath(av.x, av.y, tx, ty, MAPLE_COLLISION, 8);
+    pathQueueRef.current = path.length > 0 ? path : [{ x: tx, y: ty }];
     pendingHotspotRef.current = null;
     pendingNpcRef.current = 'fox_miko';
     soundEngine.playClick();
@@ -597,7 +490,7 @@ export function PixelMapleTown({
         const av = avatarRef.current;
         let closest: MapleHotspotDef | null = null;
         let closestNpc: 'fox_miko' | null = null;
-        let best = 72;
+        let best = 66;
         for (const sp of MAPLE_HOTSPOTS) {
           const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
           if (d < best) {
@@ -606,7 +499,7 @@ export function PixelMapleTown({
             closestNpc = null;
           }
         }
-        const dFoxMiko = Math.hypot(av.x - FOX_MIKO_WALK.x, av.y - FOX_MIKO_WALK.y);
+        const dFoxMiko = Math.hypot(av.x - 518, av.y - 282);
         if (dFoxMiko < best) {
           best = dFoxMiko;
           closest = null;
@@ -634,24 +527,11 @@ export function PixelMapleTown({
     };
   }, []);
 
-  // Main 60fps 2.5D Maple Lantern Town loop (1280×840 Seamless World -> 640×360 Smooth Camera -> 1280×720 Canvas)
+  // Main 60fps Maple Lantern Town canvas loop (1280x720 native HiDPI pixel art)
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
-
-    // Snap camera immediately on mount so the diagonal arch bridge, maples, ginkgo & waterfall frame the opening view
-    updateIsoCamera(
-      camRef.current,
-      avatarRef.current.x,
-      avatarRef.current.y,
-      MAPLE_W,
-      MAPLE_H,
-      MAPLE_WORLD_W,
-      MAPLE_WORLD_H,
-      0,
-      true
-    );
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
@@ -667,7 +547,7 @@ export function PixelMapleTown({
       }
       const activeAction = playerActionRef.current;
 
-      // Update player position in 1280×840 world space
+      // Update player position
       if (activeAction) {
         av.x = activeAction.x;
         av.y = activeAction.y;
@@ -684,7 +564,7 @@ export function PixelMapleTown({
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 134 * dt;
+          const speed = 116 * dt;
           const moved = moveWithCollision(
             av.x,
             av.y,
@@ -702,7 +582,7 @@ export function PixelMapleTown({
           const dx = wp.x - av.x;
           const dy = wp.y - av.y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 4.5) {
+          if (dist < 4) {
             av.x = wp.x;
             av.y = wp.y;
             pathQueueRef.current.shift();
@@ -718,7 +598,7 @@ export function PixelMapleTown({
               }
             }
           } else {
-            const speed = Math.min(dist, 146 * dt);
+            const speed = Math.min(dist, 128 * dt);
             const moved = moveWithCollision(
               av.x,
               av.y,
@@ -734,7 +614,7 @@ export function PixelMapleTown({
             if (!moved.moved) {
               const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
               const reroute = finalGoal
-                ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, MAPLE_COLLISION, 12)
+                ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, MAPLE_COLLISION, 8)
                 : [];
               if (reroute.length > 0 && Math.hypot(reroute[0].x - wp.x, reroute[0].y - wp.y) > 2) {
                 pathQueueRef.current = reroute;
@@ -762,18 +642,18 @@ export function PixelMapleTown({
         av.moving = false;
       }
 
-      // Collision-aware companion pet follow (crosses diagonal arch bridge smoothly!)
+      // Collision-aware companion pet autumn follow (crosses drum bridge over koi stream cleanly!)
       const rawPetX = av.x + (av.facing === 'right' ? -24 : 24);
-      const rawPetY = av.y + 4;
+      const rawPetY = av.y + 3;
       const petGoal = isPositionWalkable(rawPetX, rawPetY, MAPLE_COLLISION)
         ? { x: rawPetX, y: rawPetY }
-        : findNearestWalkable(rawPetX, rawPetY, MAPLE_COLLISION, 72) ??
-          findNearestWalkable(av.x, av.y, MAPLE_COLLISION, 96) ?? { x: pt.x, y: pt.y };
+        : findNearestWalkable(rawPetX, rawPetY, MAPLE_COLLISION, 64) ??
+          findNearestWalkable(av.x, av.y, MAPLE_COLLISION, 80) ?? { x: pt.x, y: pt.y };
       const pdx = petGoal.x - pt.x;
       const pdy = petGoal.y - pt.y;
       const pdist = Math.hypot(pdx, pdy);
       if (pdist > 10) {
-        const pStep = Math.min(pdist, 114 * dt);
+        const pStep = Math.min(pdist, 96 * dt);
         let pMoved = moveWithCollision(
           pt.x,
           pt.y,
@@ -782,7 +662,7 @@ export function PixelMapleTown({
           MAPLE_COLLISION
         );
         if (!pMoved.moved && pdist > 16) {
-          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, MAPLE_COLLISION, 14);
+          const petPath = computeWalkPath(pt.x, pt.y, petGoal.x, petGoal.y, MAPLE_COLLISION, 10);
           if (petPath.length > 0) {
             const wdx = petPath[0].x - pt.x;
             const wdy = petPath[0].y - pt.y;
@@ -802,30 +682,13 @@ export function PixelMapleTown({
         pt.state = pMoved.moved ? 'walking' : 'idle';
       } else {
         if (!isPositionWalkable(pt.x, pt.y, MAPLE_COLLISION)) {
-          const safe = findNearestWalkable(pt.x, pt.y, MAPLE_COLLISION, 72);
+          const safe = findNearestWalkable(pt.x, pt.y, MAPLE_COLLISION, 60);
           if (safe) {
             pt.x = safe.x;
             pt.y = safe.y;
           }
         }
         pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
-      }
-
-      // Smooth-follow 2.5D camera & zero-rerender SVG viewBox synchronization
-      updateIsoCamera(
-        camRef.current,
-        av.x,
-        av.y,
-        MAPLE_W,
-        MAPLE_H,
-        MAPLE_WORLD_W,
-        MAPLE_WORLD_H,
-        dt
-      );
-      const camX = Math.round(camRef.current.x);
-      const camY = Math.round(camRef.current.y);
-      if (svgRef.current) {
-        svgRef.current.setAttribute('viewBox', `${camX} ${camY} ${MAPLE_W} ${MAPLE_H}`);
       }
 
       // Update tree-shake maple leaf burst particles
@@ -847,7 +710,7 @@ export function PixelMapleTown({
       if (nearCheckAccum >= 0.14) {
         nearCheckAccum = 0;
         let near: string | null = null;
-        let best = 68;
+        let best = 62;
         for (const sp of MAPLE_HOTSPOTS) {
           const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
           if (d < best) {
@@ -870,26 +733,71 @@ export function PixelMapleTown({
           ctx.setTransform(2, 0, 0, 2, 0, 0);
           ctx.imageSmoothingEnabled = false;
 
-          const tSec = now / 1000;
           const emaWishElapsedSec =
             emaWishAtRef.current !== null ? (now - emaWishAtRef.current) / 1000 : null;
 
+          // 1. Backdrop autumn sky, rising sky lanterns, hills, koi stream, drum bridge back & buildings
+          renderMapleTownScene(ctx, {
+            timeMs: now,
+            skyMode: skyModeRef.current,
+            hoveredId: hoveredIdRef.current,
+            emaWishElapsedSec,
+            mapleParadeCleared: mapleParadeClearedRef.current,
+          });
+
+          // 2. Y-sorted foreground props, exclusive outdoor NPCs, front bridge rail, pet & player!
+          const tSec = now / 1000;
           const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;
-          const dynamicActors: IsoRenderItem[] = [
+          const drawables: Array<{ y: number; draw: () => void }> = [
+            // Exclusive NPC #3: 浣熊纸伞匠「油纸君」 painting crimson wagasa near the bridge
             {
-              sortY: pt.y,
-              draw: (c) => {
-                drawWorldPet(c, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
+              y: 260,
+              draw: () => drawNPC_RaccoonArtisan(ctx, 418, 260, tSec),
+            },
+            // Exclusive NPC #1: 赤狐巫女「绯樱」 standing beside the Grand Vermilion Torii
+            {
+              y: 266,
+              draw: () => drawNPC_FoxMiko(ctx, 520, 266, tSec, skyModeRef.current),
+            },
+            // Wooden stool beside Taiyaki & Matcha Stall
+            {
+              y: 272,
+              draw: () =>
+                drawMapleTaiyakiStool(
+                  ctx,
+                  hoveredIdRef.current === 'taiyakiStall' || activeAction?.propId === 'taiyakiStall'
+                ),
+            },
+            // Front vermilion drum bridge railing (players crossing at y=274..300 stand authentically behind!)
+            {
+              y: 303,
+              draw: () => drawMapleBridgeFrontRail(ctx, tSec, skyModeRef.current),
+            },
+            // Red-cloth Chaya Maple Viewing Bench beside the koi bridge
+            {
+              y: 316,
+              draw: () =>
+                drawMapleViewingBench(
+                  ctx,
+                  hoveredIdRef.current === 'mapleBench' || activeAction?.propId === 'mapleBench'
+                ),
+            },
+            // Companion Pet
+            {
+              y: pt.y,
+              draw: () => {
+                drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
                 if (bubbleText) {
-                  drawPetSpeechBubble(c, pt.x, pt.y - 26, bubbleText, now);
+                  drawPetSpeechBubble(ctx, pt.x, pt.y - 26, bubbleText, now);
                 }
               },
             },
+            // Interactive Player Character
             {
-              sortY: playerSortY,
-              draw: (c) => {
+              y: playerSortY,
+              draw: () => {
                 drawInteractiveWorldCharacter(
-                  c,
+                  ctx,
                   av.x,
                   av.y,
                   characterRef.current,
@@ -902,19 +810,14 @@ export function PixelMapleTown({
             },
           ];
 
-          renderMapleTownScene(ctx, {
-            timeMs: now,
-            skyMode: skyModeRef.current,
-            hoveredId: hoveredIdRef.current,
-            emaWishElapsedSec,
-            mapleParadeCleared: mapleParadeClearedRef.current,
-            camX,
-            camY,
-            extraItems: dynamicActors,
-            activePropId: activeAction?.propId ?? null,
-            burstLeaves: burstLeavesRef.current,
-            onRenderWorldVfx: (c) => vfxRef.current.render(c, tSec),
-          });
+          drawables.sort((a, b) => a.y - b.y);
+          for (const d of drawables) {
+            d.draw();
+          }
+
+          // 3. Foreground drifting crimson & gold maple leaves, tree-shake shower, amber fireflies & VFX
+          renderMapleForegroundParticles(ctx, now, skyModeRef.current, burstLeavesRef.current);
+          vfxRef.current.render(ctx, tSec);
         }
       }
 
@@ -925,38 +828,35 @@ export function PixelMapleTown({
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
-  // Ground click-to-walk in 1280×840 world coordinates + pet patting + automatic stand-up
+  // Ground click-to-walk + pet patting + automatic stand-up
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
     if (activePanel) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
-    const vx = ((e.clientX - rect.left) / rect.width) * MAPLE_W;
-    const vy = ((e.clientY - rect.top) / rect.height) * MAPLE_H;
-    const worldX = Math.round(camRef.current.x) + vx;
-    const worldY = Math.round(camRef.current.y) + vy;
+    const x = ((e.clientX - rect.left) / rect.width) * MAPLE_W;
+    const y = ((e.clientY - rect.top) / rect.height) * MAPLE_H;
 
     // Companion pet pat check
     const pt = petRef.current;
-    if (Math.hypot(worldX - pt.x, worldY - (pt.y - 10)) < 24) {
+    if (Math.hypot(x - pt.x, y - (pt.y - 10)) < 22) {
       soundEngine.playCatMeow();
       petBubbleRef.current = {
         text: PET_MAPLE_LINES[Math.floor(Math.random() * PET_MAPLE_LINES.length)],
         until: performance.now() + 3400,
       };
       vfxRef.current.spawnHeartBurst(pt.x, pt.y, 6, '🍁 一起赏红枫～');
-      burstAtWorld(pt.x, pt.y - 8, '#fb923c', { count: 14, withPaw: true });
+      koiRef.current?.burst(x / MAPLE_W, y / MAPLE_H, '#fb923c', { count: 14, withPaw: true });
       return;
     }
 
     clearPlayerAction();
-    const { bounds } = MAPLE_COLLISION;
-    const tx = Math.max(bounds.x + 2, Math.min(bounds.x + bounds.w - 2, worldX));
-    const ty = Math.max(bounds.y + 2, Math.min(bounds.y + bounds.h - 2, worldY));
+    const tx = Math.max(20, Math.min(MAPLE_W - 20, x));
+    const ty = Math.max(260, Math.min(MAPLE_H - 12, y));
     pendingHotspotRef.current = null;
     pendingNpcRef.current = null;
     const av = avatarRef.current;
-    const path = computeWalkPath(av.x, av.y, tx, ty, MAPLE_COLLISION, 12);
+    const path = computeWalkPath(av.x, av.y, tx, ty, MAPLE_COLLISION, 8);
     if (path.length > 0) {
       pathQueueRef.current = path;
     }
@@ -977,19 +877,17 @@ export function PixelMapleTown({
         ? MAPLE_NPCS.raccoon_artisan
         : null;
 
-  const initViewBox = `${Math.round(camRef.current.x)} ${Math.round(camRef.current.y)} ${MAPLE_W} ${MAPLE_H}`;
-
   return (
     <div
       data-px-theme="maple"
-      className="game-no-select relative h-full w-full overflow-hidden bg-[#1e2d18]"
+      className="game-no-select relative h-full w-full overflow-hidden bg-[#160a14]"
     >
-      {/* ========== FULL-BLEED EDGE-TO-EDGE 16:9 STAGE ON DESKTOP/LANDSCAPE, PANNABLE ON PORTRAIT PHONES ========== */}
+      {/* ========== SHARED 16:9 STAGE (ZERO-CROP ON TABLETS/DESKTOP/LANDSCAPE, PANNABLE ON PORTRAIT PHONES) ========== */}
       <div
         ref={stageScrollRef}
         className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden"
       >
-        <div className="relative aspect-video h-full shrink-0 md:h-[max(100dvh,calc(100vw*9/16))] md:w-[max(100vw,calc(100dvh*16/9))] [@media(orientation:landscape)]:h-[max(100dvh,calc(100vw*9/16))] [@media(orientation:landscape)]:w-[max(100vw,calc(100dvh*16/9))]">
+        <div className="relative aspect-video h-full shrink-0 md:h-auto md:w-[min(100vw,calc(100dvh*16/9))] md:border-y md:border-amber-900/75 md:shadow-[0_0_32px_rgba(0,0,0,0.78)] [@media(orientation:landscape)]:h-auto [@media(orientation:landscape)]:w-[min(100vw,calc(100dvh*16/9))]">
           <canvas
             ref={canvasRef}
             data-webgl2-scene="coastal_water"
@@ -999,25 +897,38 @@ export function PixelMapleTown({
             style={{ imageRendering: 'pixelated' }}
           />
 
-          {/* World-Locked Interactive SVG Overlay (viewBox updated via ref at 60fps, zero React re-renders!) */}
+          {/* Interactive 640x360 SVG Hitbox & Compact Floating Tag Layer */}
           <svg
-            ref={svgRef}
-            viewBox={initViewBox}
+            viewBox="0 0 640 360"
             preserveAspectRatio="none"
             className="game-no-select absolute inset-0 h-full w-full"
           >
-            {/* Full 1280×840 Walkable World & Pet Pat Click Target */}
+            {/* Click the Autumn Lantern Sky to cycle Day / Sunset / Night */}
+            <rect
+              x="160"
+              y="8"
+              width="320"
+              height="92"
+              fill="transparent"
+              className="cursor-pointer"
+              onClick={() => {
+                soundEngine.playClick();
+                onCycleSky();
+              }}
+            />
+
+            {/* Walkable autumn stone plaza, drum bridge & pet pat click target */}
             <rect
               x="0"
-              y="0"
-              width={MAPLE_WORLD_W}
-              height={MAPLE_WORLD_H}
+              y="252"
+              width="640"
+              height="108"
               fill="transparent"
               onClick={handleGroundClick}
               className="cursor-pointer"
             />
 
-            {/* 8 Interactive 2.5D Maple Lantern Town Hotspots */}
+            {/* 6 Interactive Maple Lantern Town Hotspots */}
             {MAPLE_HOTSPOTS.map((sp) => {
               const tooltipText =
                 sp.id === 'lanternParadeGate'
@@ -1047,12 +958,12 @@ export function PixelMapleTown({
               );
             })}
 
-            {/* Dedicated Shrine Maiden Fox 「绯樱」 direct chat hitbox beside the Grand Vermilion Torii */}
+            {/* Dedicated Shrine Maiden Fox 「绯樱」 direct chat hitbox beside the Vermilion Torii */}
             <rect
-              x={MAPLE_FOX_MIKO_POS.x - 14}
-              y={MAPLE_FOX_MIKO_POS.y - 44}
+              x="506"
+              y="224"
               width="28"
-              height="48"
+              height="46"
               rx="4"
               fill="transparent"
               className="cursor-pointer"
@@ -1070,18 +981,10 @@ export function PixelMapleTown({
 
             {hoveredId === 'fox_miko' && !playerAction && (
               <g className="pointer-events-none">
+                <rect x="492.9" y="207.1" width="54" height="14.5" rx="3" fill="#18080a" opacity="0.62" />
                 <rect
-                  x={MAPLE_FOX_MIKO_POS.x - 27.1}
-                  y={MAPLE_FOX_MIKO_POS.y - 59.9}
-                  width="54"
-                  height="14.5"
-                  rx="3"
-                  fill="#18080a"
-                  opacity="0.62"
-                />
-                <rect
-                  x={MAPLE_FOX_MIKO_POS.x - 28}
-                  y={MAPLE_FOX_MIKO_POS.y - 61}
+                  x="492"
+                  y="206"
                   width="54"
                   height="14.5"
                   rx="3"
@@ -1090,13 +993,10 @@ export function PixelMapleTown({
                   stroke="#fb923c"
                   strokeWidth="1"
                 />
-                <polygon
-                  points={`${MAPLE_FOX_MIKO_POS.x - 2.3},${MAPLE_FOX_MIKO_POS.y - 46.5} ${MAPLE_FOX_MIKO_POS.x + 2.3},${MAPLE_FOX_MIKO_POS.y - 46.5} ${MAPLE_FOX_MIKO_POS.x},${MAPLE_FOX_MIKO_POS.y - 43.8}`}
-                  fill="#fb923c"
-                />
+                <polygon points="517.7,220.5 522.3,220.5 520,223.2" fill="#fb923c" />
                 <text
-                  x={MAPLE_FOX_MIKO_POS.x}
-                  y={MAPLE_FOX_MIKO_POS.y - 51.8}
+                  x="520"
+                  y="215.2"
                   textAnchor="middle"
                   fontSize="5.4"
                   fontWeight="800"
@@ -1108,7 +1008,7 @@ export function PixelMapleTown({
               </g>
             )}
 
-            {/* Compact World-Locked Floating Tags (Hidden automatically while seated/sipping/acting!) */}
+            {/* Compact Floating Tags (Hidden automatically while seated/sipping/acting!) */}
             {visibleTags.map((sp) => {
               const isNear = nearbyId === sp.id;
               const isHover = hoveredId === sp.id;
@@ -1146,18 +1046,15 @@ export function PixelMapleTown({
               const titleFs = useDetail ? 6.0 : isTorii ? 5.0 : 5.4;
               const hintFs = 4.5;
               const boxW = Math.min(
-                useDetail ? 124 : isTorii ? 98 : 62,
+                useDetail ? 122 : isTorii ? 96 : 60,
                 Math.max(
                   measureCompactTagWidth(titleText, titleFs),
                   useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
                 )
               );
               const boxH = useDetail ? 17.5 : 11.2;
-              const cx = Math.max(
-                boxW / 2 + 8,
-                Math.min(MAPLE_WORLD_W - boxW / 2 - 8, sp.tagX)
-              );
-              const ty = Math.max(8, Math.min(MAPLE_WORLD_H - boxH - 8, sp.tagY));
+              const cx = Math.max(boxW / 2 + 5, Math.min(MAPLE_W - boxW / 2 - 5, sp.tagX));
+              const ty = Math.max(6, Math.min(MAPLE_H - boxH - 6, sp.tagY));
 
               return (
                 <g
@@ -1263,7 +1160,7 @@ export function PixelMapleTown({
 
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !playerAction && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,480px)] -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2">
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
             {toastMsg}
           </div>
@@ -1397,12 +1294,7 @@ export function PixelMapleTown({
                       onClick={() => {
                         soundEngine.playHeal();
                         setSelectedTaiyaki(treat);
-                        vfxRef.current.spawnFeedbackPill(
-                          MAPLE_TAIYAKI_STOOL_POS.x,
-                          MAPLE_TAIYAKI_STOOL_POS.y - 46,
-                          `${treat.emoji} ${treat.name}！`,
-                          '#fdba74'
-                        );
+                        vfxRef.current.spawnFeedbackPill(210, 226, `${treat.emoji} ${treat.name}！`, '#fdba74');
                         koiRef.current?.burst(0.5, 0.5, '#f97316', { count: 16 });
                       }}
                       className={`px-card flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left transition hover:brightness-110 ${
@@ -1626,7 +1518,7 @@ export function PixelMapleTown({
                           onClick={() => {
                             soundEngine.playClick();
                             setSelectedUmbrella(work);
-                            spawnMapleLeafShower(866, 535, 10);
+                            spawnMapleLeafShower(402, 240, 10);
                             koiRef.current?.burst(0.55, 0.55, work.palette, { count: 14 });
                           }}
                           className={`px-card flex cursor-pointer items-start gap-2 px-2.5 py-1.5 text-left transition hover:brightness-110 ${

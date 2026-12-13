@@ -18,12 +18,6 @@ import {
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
 import { drawGraniteBoulder } from './newOutdoorScenes';
-import {
-  drawIsoCastShadow,
-  drawIsoFallenLeaves,
-  drawIsoFernTuft,
-  drawIsoWildflowerClump,
-} from './isoPixelAtlas';
 
 export const CORAL_W = 640;
 export const CORAL_H = 360;
@@ -1482,48 +1476,11 @@ function getStaticBeachDunesLayer(skyMode: SkyMode): HTMLCanvasElement {
   ];
   for (const [rx, ry, rw, rh, rCol, mossy, wet, seed] of reefRocks) {
     // Soft grounded sand shadow under each reef rock
-    drawIsoCastShadow(c, rx + Math.round(rw * 0.56), ry + rh, Math.round(rw * 0.56), 5, 0.24);
+    c.save();
+    c.globalAlpha = 0.22;
+    rect(c, rx + 4, ry + rh - 2, rw - 6, 4, '#241810');
+    c.restore();
     drawGraniteBoulder(c, rx, ry, rw, rh, rCol, mossy, wet, seed, 'summer', skyMode);
-  }
-
-  // 5. Lush Tropical Fern Tufts, Hibiscus/Plumeria Wildflower Clumps & Scattered Petals along Beach & Boardwalk Margins
-  const tropicalSpots: ReadonlyArray<readonly [number, number, string, string]> = [
-    // Left beach & dock margin
-    [54, 546, '#fb7185', '#fde047'],
-    [98, 536, '#fde047', '#f97316'],
-    [172, 544, '#fb7185', '#fef9c3'],
-    [194, 594, '#fde047', '#fb7185'],
-    // Boardwalk north & south sandy margins (clear of walking plank deck y=548..602)
-    [258, 536, '#fb7185', '#fde047'],
-    [522, 530, '#fde047', '#f97316'],
-    [624, 532, '#fb7185', '#fef9c3'],
-    [892, 534, '#fde047', '#fb7185'],
-    [244, 614, '#fb7185', '#fde047'],
-    [392, 616, '#fde047', '#f97316'],
-    [608, 614, '#fb7185', '#fef9c3'],
-    [762, 618, '#fde047', '#fb7185'],
-    [946, 614, '#fb7185', '#fde047'],
-    // Foreground beach corners & right reef rock margin
-    [116, 682, '#fb7185', '#fde047'],
-    [186, 694, '#fde047', '#f97316'],
-    [1042, 614, '#fb7185', '#fef9c3'],
-    [1144, 680, '#fde047', '#fb7185'],
-    [1202, 558, '#fb7185', '#fde047'],
-  ];
-  for (let i = 0; i < tropicalSpots.length; i++) {
-    const [tx, ty, petalCol, centerCol] = tropicalSpots[i];
-    drawIsoFernTuft(c, tx, ty, 2600 + i, skyMode);
-    drawIsoWildflowerClump(c, tx + (i % 2 === 0 ? 11 : -11), ty + 2, petalCol, centerCol, 2630 + i);
-  }
-  // Scattered fallen hibiscus & plumeria blossoms along sandy beach edges
-  const tropicalPetals = ['#fb7185', '#fde047', '#fff1f2', '#f472b6'];
-  for (const [px0, py0, cnt, sd] of [
-    [136, 650, 12, 2661],
-    [486, 646, 12, 2662],
-    [852, 648, 12, 2663],
-    [1112, 656, 12, 2664],
-  ] as const) {
-    drawIsoFallenLeaves(c, px0, py0, cnt, 44, tropicalPetals, sd);
   }
 
   beachDuneCache.set(skyMode, canvas);
@@ -1566,18 +1523,13 @@ function drawBeachSandAndBoardwalk(ctx: CanvasRenderingContext2D, t: number, sky
   for (let x = 0; x < HIRES_W; x += 6) {
     const waveOffset = Math.sin(t * 2.2 + x * 0.024) * 5;
     const fy = Math.round(shorelineYHiRes(x, tideShift * 0.55) + waveOffset);
-    // Outer scalloped surf curl + crisp turquoise shoreline foam glint
+    // Outer scalloped surf curl
     rect(ctx, x, fy, 8, 4, foamMain);
     rect(ctx, x + 2, fy - 4, 6, 3, foamBack);
-    if ((x / 6) % 3 === 0) {
-      rect(ctx, x + 1, fy + 4, 5, 2, skyMode === 'night' ? '#22d3ee' : '#5eead4');
-      px(ctx, x + 2, fy + 1, '#ffffff');
-    }
     // Secondary trailing lacy tide foam
     const backY = fy - 12 + Math.round(Math.sin(t * 1.7 + x * 0.04) * 3);
     if ((x / 6) % 2 === 0) {
       rect(ctx, x + 1, backY, 6, 2, foamBack);
-      rect(ctx, x + 2, backY + 2, 4, 1, skyMode === 'night' ? '#67e8f9' : '#99f6e4');
     }
   }
 
@@ -1828,15 +1780,18 @@ function drawCurvedCoconutPalmHiRes(
 ): void {
   const sway = Math.sin(t * 1.65 + seed) * 5.2 * scale;
 
-  // Warm grounded directional cast shadow beneath coconut palm onto golden sand
-  drawIsoCastShadow(
+  // Soft cast ground shadow on golden sand
+  ctx.save();
+  ctx.globalAlpha = 0.24;
+  fillPixelEllipse(
     ctx,
-    baseX + lean * 0.34 + Math.round(10 * scale),
-    baseY + 5,
-    Math.round(38 * scale),
-    Math.round(10 * scale),
-    0.26
+    baseX + lean * 0.28,
+    baseY + 4,
+    Math.round(32 * scale),
+    Math.round(8 * scale),
+    '#1e120a'
   );
+  ctx.restore();
 
   // 1. Smooth curved, tapered, ringed coconut palm trunk (2px vertical precision — zero blocky stair-steps!)
   const barkOut = '#23140e';
@@ -2605,8 +2560,11 @@ function drawPearlClamArchHiRes(
   const burstBoost = isBursting ? 1 - (pearlGlowElapsedSec ?? 0) / 2.2 : 0;
   const pulse = 0.88 + 0.12 * Math.sin(t * 2.8);
 
-  // Warm grounded cast shadow beneath coral-marble pearl arch plinth
-  drawIsoCastShadow(ctx, cx + 8, baseY + 6, 84, 14, 0.28);
+  // Soft ground shadow under coral plinth
+  ctx.save();
+  ctx.globalAlpha = 0.25;
+  fillPixelEllipse(ctx, cx, baseY + 4, 78, 12, '#1e120a');
+  ctx.restore();
 
   // Radiant rose-pearl ambient aura
   drawPixelGlow(
