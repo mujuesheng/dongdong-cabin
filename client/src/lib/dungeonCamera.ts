@@ -73,6 +73,8 @@ export interface CameraState {
   shakes: CameraShakeLayer[];
   /** Accumulated trauma [0..1] for tactile multi-hit rumble. */
   trauma: number;
+  /** Player accessibility shake strength multiplier (0 = off, 0.5 = soft, 1 = full). */
+  shakeStrength: number;
   /** Elapsed time accumulator for deterministic shake oscillation. */
   shakeTime: number;
   /** Last frame pixel-rounded shake X offset. */
@@ -152,6 +154,7 @@ export function createCameraState(options?: CameraConfigOptions): CameraState {
     aimLookAheadDist: options?.aimLookAheadDist ?? 44,
     shakes: [],
     trauma: 0,
+    shakeStrength: 1,
     shakeTime: 0,
     shakeOffsetX: 0,
     shakeOffsetY: 0,
@@ -304,11 +307,52 @@ export function skipCutscene(cam: CameraState, snapImmediate = false): void {
 }
 
 /**
+ * Sets accessibility camera shake strength multiplier (0..1).
+ */
+export function setCameraShakeStrength(cam: CameraState, strength: number): void {
+  cam.shakeStrength = clamp(strength, 0, 1);
+  if (cam.shakeStrength <= 0) {
+    cam.shakes = [];
+    cam.trauma = 0;
+    cam.shakeOffsetX = 0;
+    cam.shakeOffsetY = 0;
+  }
+}
+
+/**
+ * Advances ONLY camera shake & trauma decay in real time (called during hit-stop freezes
+ * so the camera shudders crisply and never stalls off-center!).
+ */
+export function stepCameraShakeOnly(
+  cam: CameraState,
+  dtMs: number
+): { renderX: number; renderY: number; shakeOffsetX: number; shakeOffsetY: number } {
+  const safeDtMs = clamp(dtMs, 0, 100);
+  const { sx, sy } = stepShake(cam, safeDtMs, safeDtMs / 1000);
+  const viewX = Math.round(cam.x);
+  const viewY = Math.round(cam.y);
+  return {
+    renderX: viewX + sx,
+    renderY: viewY + sy,
+    shakeOffsetX: sx,
+    shakeOffsetY: sy,
+  };
+}
+
+/**
  * Updates shake layers and trauma decay, returning crisp pixel-rounded offsets.
  */
 function stepShake(cam: CameraState, dtMs: number, dtSec: number): { sx: number; sy: number } {
   cam.shakeTime += dtSec;
   cam.trauma = Math.max(0, cam.trauma - dtSec * 1.85);
+
+  if (cam.shakeStrength <= 0) {
+    cam.shakes.length = 0;
+    cam.trauma = 0;
+    cam.shakeOffsetX = 0;
+    cam.shakeOffsetY = 0;
+    return { sx: 0, sy: 0 };
+  }
 
   let rawX = 0;
   let rawY = 0;
@@ -333,21 +377,29 @@ function stepShake(cam: CameraState, dtMs: number, dtSec: number): { sx: number;
       rawX += layer.dirX * kick - layer.dirY * perp;
       rawY += layer.dirY * kick + layer.dirX * perp;
     } else {
-      // Layered pseudo-noise rumble
+      // Layered pseudo-noise rumble (summed incommensurate sines — never noisy random buzz!)
       rawX += (Math.sin(t * 1.9) * 0.65 + Math.cos(t * 3.7) * 0.35) * amp;
       rawY += (Math.cos(t * 2.3) * 0.65 + Math.sin(t * 4.1) * 0.35) * amp;
     }
   }
 
-  // Add subtle trauma harmonic rumble when active
+  // Add subtle trauma² harmonic rumble when active
   if (cam.trauma > 0.01 && cam.shakes.length > 0) {
     const traumaAmp = cam.trauma * cam.trauma * 3.2;
     rawX += Math.sin(cam.shakeTime * 53.1) * traumaAmp;
     rawY += Math.cos(cam.shakeTime * 47.7) * traumaAmp;
   }
 
-  const sx = Math.round(clamp(rawX, -22, 22));
-  const sy = Math.round(clamp(rawY, -18, 18));
+  // Guarantee clean rest snap when shake has finished
+  if (cam.shakes.length === 0 && cam.trauma <= 0.01) {
+    cam.trauma = 0;
+    cam.shakeOffsetX = 0;
+    cam.shakeOffsetY = 0;
+    return { sx: 0, sy: 0 };
+  }
+
+  const sx = Math.round(clamp(rawX * cam.shakeStrength, -22, 22));
+  const sy = Math.round(clamp(rawY * cam.shakeStrength, -18, 18));
   cam.shakeOffsetX = sx;
   cam.shakeOffsetY = sy;
   return { sx, sy };

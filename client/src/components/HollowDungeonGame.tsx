@@ -150,9 +150,11 @@ import {
   addShake,
   createCameraState,
   isCutsceneActive,
+  setCameraShakeStrength,
   skipCutscene,
   snapCameraToPlayer,
   startCutscene,
+  stepCameraShakeOnly,
   updateCamera,
   type CameraState,
 } from '../lib/dungeonCamera';
@@ -403,11 +405,36 @@ interface DroppedWeapon {
 interface FloatingText {
   x: number;
   y: number;
+  vx: number;
   vy: number;
   text: string;
   color: string;
   life: number;
+  maxLife: number;
   big?: boolean;
+}
+
+/** Easing helper from game-feel skill: peaks ~10% past 1 then settles cleanly to exact rest */
+function easeOutBack(k: number): number {
+  const t = Math.max(0, Math.min(1, k));
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  const m = t - 1;
+  return 1 + c3 * m * m * m + c1 * m * m;
+}
+
+const DUNGEON_FEEL_STORAGE_KEY = 'dongdong_dungeon_feel_v1';
+
+function loadDungeonFeelPrefs(): { shakeStrength: 1 | 0.5 | 0; reduceFlash: boolean } {
+  try {
+    const raw = localStorage.getItem(DUNGEON_FEEL_STORAGE_KEY);
+    if (!raw) return { shakeStrength: 1, reduceFlash: false };
+    const p = JSON.parse(raw);
+    const s = p?.shakeStrength === 0 ? 0 : p?.shakeStrength === 0.5 ? 0.5 : 1;
+    return { shakeStrength: s, reduceFlash: Boolean(p?.reduceFlash) };
+  } catch {
+    return { shakeStrength: 1, reduceFlash: false };
+  }
 }
 
 type Particle = ShapedParticle;
@@ -1265,6 +1292,17 @@ function createInitialSim() {
     facing: 1 as -1 | 1,
     grounded: false,
     coyoteMs: 0,
+    jumpBufferMs: 0,
+    dashBufferMs: 0,
+    attackBufferMs: 0,
+    playerScaleX: 1,
+    playerScaleY: 1,
+    scaleTimerMs: 0,
+    scaleDurMs: 165,
+    scaleStartX: 1,
+    scaleStartY: 1,
+    grazeCdMs: 0,
+    enemyHitPopMap: new Map<string, number>(),
     jumpsLeft: 1, // Native Double Jump unlocked by default!
     uppercutsUsedInAir: 0,
     cameraPeekDir: 0 as -1 | 0 | 1,
@@ -1458,6 +1496,22 @@ export function HollowDungeonGame({
     bestFloor: number;
     totalHoneyEarned: number;
   } | null>(null);
+  const initialFeelPrefs = useMemo(() => loadDungeonFeelPrefs(), []);
+  const [shakeStrength, setShakeStrength] = useState<1 | 0.5 | 0>(initialFeelPrefs.shakeStrength);
+  const [reduceFlash, setReduceFlash] = useState<boolean>(initialFeelPrefs.reduceFlash);
+  const reduceFlashRef = useRef<boolean>(initialFeelPrefs.reduceFlash);
+  reduceFlashRef.current = reduceFlash;
+  useEffect(() => {
+    setCameraShakeStrength(simRef.current.cam, shakeStrength);
+    try {
+      localStorage.setItem(
+        DUNGEON_FEEL_STORAGE_KEY,
+        JSON.stringify({ shakeStrength, reduceFlash })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [shakeStrength, reduceFlash]);
   const [savedFloorCode, setSavedFloorCode] = useState<string | null>(null);
   const [trialWeaponIds, setTrialWeaponIds] = useState<FurryWeaponId[]>([]);
   const [floorMap, setFloorMap] = useState<FloorMap>(() => generateFloorMap(1, 1));
@@ -2179,9 +2233,30 @@ export function HollowDungeonGame({
     simRef.current.shockRings.push({ x, y, radius: 4, maxRadius, color, life: maxLife, maxLife });
   };
 
+  const triggerPlayerSquash = (sx: number, sy: number, durMs = 165) => {
+    const sim = simRef.current;
+    sim.scaleStartX = sx;
+    sim.scaleStartY = sy;
+    sim.playerScaleX = sx;
+    sim.playerScaleY = sy;
+    sim.scaleDurMs = Math.max(60, durMs);
+    sim.scaleTimerMs = sim.scaleDurMs;
+  };
+
   const spawnText = (x: number, y: number, text: string, color: string, big = false) => {
     if (simRef.current.floatingTexts.length >= 42) simRef.current.floatingTexts.shift();
-    simRef.current.floatingTexts.push({ x, y, vy: big ? -1.75 : -1.35, text, color, life: big ? 960 : 860, big });
+    const maxLife = big ? 980 : 860;
+    simRef.current.floatingTexts.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * (big ? 1.45 : 0.95),
+      vy: big ? -2.35 : -1.75,
+      text,
+      color,
+      life: maxLife,
+      maxLife,
+      big,
+    });
   };
 
   const grantClassWeapon = (
@@ -4637,6 +4712,16 @@ export function HollowDungeonGame({
         }
         return;
       }
+      // Instant 1-Key Restart ([R] / [Space]) right on Endless Tower defeat overlay!
+      if (endlessGameOverRef.current !== null) {
+        const lk = e.key.toLowerCase();
+        if (lk === 'r' || lk === ' ') {
+          e.preventDefault();
+          soundEngine.playSecretUnlock();
+          startEndlessTower(classRef.current);
+        }
+        return;
+      }
       if (
         showKeybindsRef.current ||
         editingTouchLayoutRef.current ||
@@ -4648,8 +4733,7 @@ export function HollowDungeonGame({
         victoryCertRef.current !== null ||
         menuOpenRef.current ||
         popupRef.current !== null ||
-        endlessIntermissionRef.current !== null ||
-        endlessGameOverRef.current !== null
+        endlessIntermissionRef.current !== null
       )
         return;
       const k = e.key.toLowerCase();
@@ -5221,9 +5305,10 @@ export function HollowDungeonGame({
         }
       }
 
-      // Differentiated Dead Cells Hitstop & Directional Camera Kick + Eye-Friendly Local Flash!
+      // Differentiated Dead Cells Hitstop & Directional Camera Kick + Enemy Hit-Pop + Eye-Friendly Local Flash!
+      sim.enemyHitPopMap.set(en.id, killed || isCrit || heavyHit ? 155 : 115);
       if (killed) {
-        if (!quietHit) sim.hitstopMs = Math.max(sim.hitstopMs, en.kind === 'boss' ? 95 : 54);
+        if (!quietHit) sim.hitstopMs = Math.min(115, Math.max(sim.hitstopMs, en.kind === 'boss' ? 98 : 54));
         spawnPixelfx(
           'weaponExplosion',
           hitX,
@@ -5234,7 +5319,7 @@ export function HollowDungeonGame({
           en.kind === 'boss' ? 1.55 : 1.0,
           340
         );
-        if (sim.localFlashes.length < 6) {
+        if (!reduceFlashRef.current && sim.localFlashes.length < 6) {
           sim.localFlashes.push({
             x: hitX,
             y: hitY,
@@ -5246,7 +5331,7 @@ export function HollowDungeonGame({
         }
         addShake(sim.cam, en.kind === 'boss' ? 9.5 : 5.8, en.kind === 'boss' ? 380 : 185, knockDir, -0.2);
       } else if (!quietHit && isCrit) {
-        sim.hitstopMs = Math.max(sim.hitstopMs, 42);
+        if (sim.hitstopMs <= 0) sim.hitstopMs = Math.min(115, 44);
         spawnPixelfx(
           'critImpact',
           hitX,
@@ -5257,7 +5342,7 @@ export function HollowDungeonGame({
           1.05,
           230
         );
-        if (sim.localFlashes.length < 6) {
+        if (!reduceFlashRef.current && sim.localFlashes.length < 6) {
           sim.localFlashes.push({
             x: hitX,
             y: hitY,
@@ -5269,10 +5354,10 @@ export function HollowDungeonGame({
         }
         addShake(sim.cam, 4.4, 120, knockDir, 0);
       } else if (!quietHit && heavyHit) {
-        sim.hitstopMs = Math.max(sim.hitstopMs, 34);
+        if (sim.hitstopMs <= 0) sim.hitstopMs = 34;
         addShake(sim.cam, 3.4, 100, knockDir, 0);
       } else if (!quietHit && !lightHit) {
-        sim.hitstopMs = Math.max(sim.hitstopMs, 22);
+        if (sim.hitstopMs <= 0) sim.hitstopMs = 22;
         addShake(sim.cam, 2.3, 80, knockDir, 0);
       } else if (!quietHit) {
         addShake(sim.cam, 1.3, 42, knockDir, 0);
@@ -6132,7 +6217,17 @@ export function HollowDungeonGame({
       }
 
       if (sim.hitstopMs > 0) {
-        sim.hitstopMs -= dt;
+        sim.hitstopMs = Math.max(0, sim.hitstopMs - dt);
+        // Buffer discrete player inputs THROUGH hit-stop so presses during impact never feel dropped!
+        const kbFreeze = keybindsRef.current;
+        if (isActionInSet(kbFreeze, 'jump', sim.justPressed)) sim.jumpBufferMs = 135;
+        if (isActionInSet(kbFreeze, 'dash', sim.justPressed)) sim.dashBufferMs = 125;
+        if (isActionInSet(kbFreeze, 'attack', sim.justPressed)) sim.attackBufferMs = 120;
+        sim.justPressed.clear();
+        // Keep camera shake decaying smoothly in real time during hit-stop (never freezes off-center!)
+        const sh = stepCameraShakeOnly(sim.cam, dt);
+        sim.camRenderX = sh.renderX;
+        sim.camRenderY = sh.renderY;
         renderFrame(now);
         scheduleNextFrame();
         return;
@@ -6192,7 +6287,30 @@ export function HollowDungeonGame({
         sim.whipCritBonusMs -= dt;
         if (sim.whipCritBonusMs <= 0) sim.whipCritBonus = 0;
       }
-      if (sim.coyoteMs > 0) sim.coyoteMs -= dt;
+      if (sim.coyoteMs > 0) sim.coyoteMs = Math.max(0, sim.coyoteMs - dt);
+      if (sim.jumpBufferMs > 0) sim.jumpBufferMs = Math.max(0, sim.jumpBufferMs - dt);
+      if (sim.dashBufferMs > 0) sim.dashBufferMs = Math.max(0, sim.dashBufferMs - dt);
+      if (sim.attackBufferMs > 0) sim.attackBufferMs = Math.max(0, sim.attackBufferMs - dt);
+      if (sim.grazeCdMs > 0) sim.grazeCdMs = Math.max(0, sim.grazeCdMs - dt);
+      // Area-preserving player squash & stretch spring-back (snaps cleanly to 1.0, 1.0 at rest!)
+      if (sim.scaleTimerMs > 0) {
+        sim.scaleTimerMs = Math.max(0, sim.scaleTimerMs - dt);
+        if (sim.scaleTimerMs <= 0) {
+          sim.playerScaleX = 1;
+          sim.playerScaleY = 1;
+        } else {
+          const p = easeOutBack(1 - sim.scaleTimerMs / sim.scaleDurMs);
+          sim.playerScaleX = sim.scaleStartX + (1 - sim.scaleStartX) * p;
+          sim.playerScaleY = sim.scaleStartY + (1 - sim.scaleStartY) * p;
+        }
+      }
+      if (sim.enemyHitPopMap.size > 0) {
+        for (const [eid, rem] of sim.enemyHitPopMap.entries()) {
+          const next = rem - dt;
+          if (next <= 0) sim.enemyHitPopMap.delete(eid);
+          else sim.enemyHitPopMap.set(eid, next);
+        }
+      }
       if (sim.comboTimerMs > 0) {
         sim.comboTimerMs -= dt;
         if (sim.comboTimerMs <= 0) sim.comboCount = 0;
@@ -6247,11 +6365,15 @@ export function HollowDungeonGame({
       let moveRight = !cutscenePlaying && isActionInSet(kb, 'moveRight', keys);
       const holdUp = !cutscenePlaying && isActionInSet(kb, 'up', keys);
       const holdDown = !cutscenePlaying && isActionInSet(kb, 'down', keys);
-      let wantJump = !cutscenePlaying && isActionInSet(kb, 'jump', jp);
+      if (!cutscenePlaying && isActionInSet(kb, 'jump', jp)) sim.jumpBufferMs = 125;
+      if (!cutscenePlaying && isActionInSet(kb, 'dash', jp)) sim.dashBufferMs = 115;
+      if (!cutscenePlaying && isActionInSet(kb, 'attack', jp)) sim.attackBufferMs = 110;
+      let wantJump = !cutscenePlaying && sim.jumpBufferMs > 0;
       let holdJump = !cutscenePlaying && isActionInSet(kb, 'jump', keys);
       let wantAttack =
-        !cutscenePlaying && (isActionInSet(kb, 'attack', jp) || isActionInSet(kb, 'attack', keys));
-      let wantDash = !cutscenePlaying && isActionInSet(kb, 'dash', jp);
+        !cutscenePlaying &&
+        (sim.attackBufferMs > 0 || isActionInSet(kb, 'attack', jp) || isActionInSet(kb, 'attack', keys));
+      let wantDash = !cutscenePlaying && sim.dashBufferMs > 0;
       let wantSpell = !cutscenePlaying && isActionInSet(kb, 'spell', jp);
       let wantHeal = !cutscenePlaying && isActionInSet(kb, 'heal', jp);
       let wantInteract = !cutscenePlaying && isActionInSet(kb, 'interact', jp);
@@ -6426,6 +6548,8 @@ export function HollowDungeonGame({
       const agiLv = talentsRef.current.agility;
       const moveRelic = computeRelicBonuses(ownedRelicsRef.current);
       if (wantDash && sim.dashCooldownMs <= 0) {
+        sim.dashBufferMs = 0;
+        triggerPlayerSquash(1.30, 0.76, 155);
         const dashDir: -1 | 1 =
           moveLeft && !moveRight ? -1 : moveRight && !moveLeft ? 1 : sim.facing;
         const dashOriginX = sim.px;
@@ -6499,13 +6623,16 @@ export function HollowDungeonGame({
       const maxMoveSp = 3.9 * (1 + agiLv * 0.08) * quirkSpeedMult * moveRelic.speedMult;
       if (sim.dashMs <= 0) {
         if (moveLeft && !moveRight) {
-          sim.vx = Math.max(-maxMoveSp, sim.vx - 0.85 * step);
+          // Snappy directional reversal acceleration (1.45x braking boost when turning around!)
+          const accel = sim.vx > 0.25 ? 1.24 : 0.88;
+          sim.vx = Math.max(-maxMoveSp, sim.vx - accel * step);
           if (!sim.mouseActive) sim.facing = -1;
         } else if (moveRight && !moveLeft) {
-          sim.vx = Math.min(maxMoveSp, sim.vx + 0.85 * step);
+          const accel = sim.vx < -0.25 ? 1.24 : 0.88;
+          sim.vx = Math.min(maxMoveSp, sim.vx + accel * step);
           if (!sim.mouseActive) sim.facing = 1;
         } else {
-          sim.vx *= Math.pow(0.72, step);
+          sim.vx *= Math.pow(sim.grounded ? 0.68 : 0.84, step);
           if (Math.abs(sim.vx) < 0.1) sim.vx = 0;
         }
       } else {
@@ -6531,18 +6658,22 @@ export function HollowDungeonGame({
           );
 
         if (holdDown && standingOnOneWay) {
+          sim.jumpBufferMs = 0;
           sim.dropThroughMs = 230;
           sim.py += 5;
           sim.vy = 2.6;
           sim.grounded = false;
           sim.coyoteMs = 0;
+          triggerPlayerSquash(0.84, 1.18, 130);
           soundEngine.playClick();
           spawnParticles(sim.px, sim.py - 4, '#cbd5e1', 5, 1.4, 0.06);
         } else if (sim.grounded || sim.coyoteMs > 0) {
+          sim.jumpBufferMs = 0;
           sim.vy = curQuirk.kind === 'skateboardBoost' ? -8.65 : -7.7;
           sim.grounded = false;
           sim.coyoteMs = 0;
           sim.jumpsLeft = 1;
+          triggerPlayerSquash(0.76, 1.28, 175);
           if (curQuirk.kind === 'skateboardBoost') {
             sim.skateKickflipMs = 340;
             spawnParticles(sim.px, sim.py - 2, curWeapon.colorCore, 10, 2.4, 0.03, 'star', curWeapon.colorOuter);
@@ -6551,9 +6682,12 @@ export function HollowDungeonGame({
           soundEngine.playJump();
           spawnPixelfx('jumpSmoke', sim.px, sim.py, 0, '#94a3b8', '#f8fafc', 1.0, 280);
           spawnParticles(sim.px, sim.py, '#cbd5e1', 6, 1.6);
-        } else if (sim.jumpsLeft > 0) {
+        } else if (sim.jumpsLeft > 0 && isActionInSet(kb, 'jump', jp)) {
+          // Mid-air double jump requires a fresh press (never auto-consumed by landing jump buffer!)
+          sim.jumpBufferMs = 0;
           sim.vy = curQuirk.kind === 'skateboardBoost' ? -8.15 : -7.35;
           sim.jumpsLeft -= 1;
+          triggerPlayerSquash(0.74, 1.30, 170);
           if (curQuirk.kind === 'skateboardBoost') sim.skateKickflipMs = 320;
           soundEngine.playJump();
           spawnPixelfx(
@@ -6569,6 +6703,11 @@ export function HollowDungeonGame({
           spawnRing(sim.px, sim.py - 4, 24, '#f8fafc', 220);
           spawnParticles(sim.px, sim.py - 4, '#ffffff', 16, 3.0, 0.02);
         }
+      }
+
+      // Variable jump height cut: releasing Jump early while ascending gives crisp short-hops!
+      if (!sim.grounded && sim.vy < -2.6 && !holdJump && sim.dashMs <= 0 && !sim.diveSlamActive) {
+        sim.vy *= Math.pow(0.84, step);
       }
 
       // ---- 2. UNIVERSAL POGO & ALL 24 BEHAVIORS + BOW/MAGE CHARGE + CONTINUOUS CHAIN LIGHTNING ----
@@ -9237,6 +9376,7 @@ export function HollowDungeonGame({
               sim.jumpsLeft = 1;
               sim.uppercutsUsedInAir = 0;
               sim.dashCooldownMs = 0;
+              triggerPlayerSquash(0.70, 1.36, 200);
               soundEngine.playJump();
               spawnRing(sim.px, sim.py, 26, '#c084fc', 240);
               spawnParticles(sim.px, sim.py, '#f5d0fe', 14, 2.8);
@@ -9252,18 +9392,33 @@ export function HollowDungeonGame({
           }
         }
       }
-      if (wasGrounded && !sim.grounded && sim.vy >= 0) sim.coyoteMs = 110;
-      if (!wasGrounded && sim.grounded && prevVyBeforeLand >= 5.2) {
-        spawnPixelfx(
-          'landSmoke',
-          sim.px,
-          sim.py,
-          0,
-          '#94a3b8',
-          '#e2e8f0',
-          Math.min(1.4, prevVyBeforeLand / 6.5),
-          320
+      if (wasGrounded && !sim.grounded && sim.vy >= 0) sim.coyoteMs = 120;
+      if (!wasGrounded && sim.grounded && prevVyBeforeLand >= 2.6) {
+        const heavyLand = prevVyBeforeLand >= 7.6;
+        const medLand = prevVyBeforeLand >= 5.0;
+        triggerPlayerSquash(
+          heavyLand ? 1.34 : medLand ? 1.24 : 1.15,
+          heavyLand ? 0.68 : medLand ? 0.78 : 0.86,
+          heavyLand ? 195 : 145
         );
+        if (heavyLand) {
+          addShake(sim.cam, 1.9, 75, 0, 1);
+          spawnParticles(sim.px, sim.py, '#e2e8f0', 8, 2.2, 0.05);
+        } else if (medLand) {
+          spawnParticles(sim.px, sim.py, '#cbd5e1', 5, 1.5, 0.05);
+        }
+        if (medLand) {
+          spawnPixelfx(
+            'landSmoke',
+            sim.px,
+            sim.py,
+            0,
+            '#94a3b8',
+            '#e2e8f0',
+            Math.min(1.4, prevVyBeforeLand / 6.5),
+            320
+          );
+        }
       }
 
       // GROUND-POUND DIVE SLAM IMPACT DETONATION!
@@ -10384,6 +10539,8 @@ export function HollowDungeonGame({
           }
         }
         addShake(sim.cam, 6.2, 230, sim.px < sourceX ? -1 : 1, -0.4);
+        triggerPlayerSquash(1.28, 0.74, 190);
+        sim.hitstopMs = Math.min(115, Math.max(sim.hitstopMs, 48));
         soundEngine.playHurt();
         spawnRing(sim.px, sim.py - 18, 34, '#f43f5e', 260);
         spawnParticles(sim.px, sim.py - 18, '#f43f5e', 16, 3.2);
@@ -10460,7 +10617,8 @@ export function HollowDungeonGame({
       };
 
       for (const sp of room.spikes) {
-        if (aabbOverlap(sim.px - 6, sim.py - 26, 12, 25, sp.x + 2, sp.y + 4, sp.w - 4, sp.h - 2)) {
+        // Forgiving core hurtbox (inset cleanly inside visual silhouette so close calls feel fair!)
+        if (aabbOverlap(sim.px - 5, sim.py - 23, 10, 21, sp.x + 3, sp.y + 5, sp.w - 6, sp.h - 3)) {
           hurtPlayer(sp.x + sp.w / 2, true);
         }
       }
@@ -10987,7 +11145,10 @@ export function HollowDungeonGame({
           continue;
         }
 
-        if (Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18)) < hitR) {
+        // Forgiving core hurtbox (~25% smaller than visual sprite) + thrilling Bullet Graze micro-reward!
+        const projDist = Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18));
+        const forgivingHitR = Math.max(8, hitR - 3.5);
+        if (projDist < forgivingHitR) {
           if (sim.dashInvulnMs > 0) {
             // Phase cleanly through enemy projectiles while Shadow Dashing!
             triggerDashDodgeReward(pr.x, pr.y, '⚡ 闪避弹幕!');
@@ -10999,6 +11160,17 @@ export function HollowDungeonGame({
             }
             pr.life = 0;
           }
+        } else if (
+          projDist < forgivingHitR + 9 &&
+          sim.dashInvulnMs <= 0 &&
+          sim.invulnMs <= 0 &&
+          sim.grazeCdMs <= 0
+        ) {
+          sim.grazeCdMs = 360;
+          sim.soul = Math.min(100, sim.soul + 4);
+          spawnRing(sim.px, sim.py - 18, 20, '#38bdf8', 170);
+          spawnParticles(pr.x, pr.y, '#7dd3fc', 4, 2.0, 0.02, 'spark', '#ffffff');
+          spawnText(sim.px, sim.py - 42, '✨ 擦弹 +4魂', '#7dd3fc');
         } else if (hitGround) {
           if (pr.kind === 'bomb') {
             spawnRing(pr.x, pr.y, 36, '#fb923c', 240);
@@ -11139,8 +11311,10 @@ export function HollowDungeonGame({
       for (const ia of sim.interactAnims) ia.life -= dt;
       sim.interactAnims = sim.interactAnims.filter((a) => a.life > 0);
       for (const ft of sim.floatingTexts) {
+        ft.x += ft.vx * step;
         ft.y += ft.vy * step;
-        ft.vy += 0.03 * step;
+        ft.vx *= Math.pow(0.92, step);
+        ft.vy *= Math.pow(0.93, step);
         ft.life -= dt;
       }
       sim.floatingTexts = sim.floatingTexts.filter((f) => f.life > 0);
@@ -11696,10 +11870,37 @@ export function HollowDungeonGame({
       }
       ctx.restore();
 
-      // Diverse Biome Enemies & Upgraded Stage Bosses!
+      // Diverse Biome Enemies & Upgraded Stage Bosses (with punchy hit squash-pop + 1-2 frame impact flash!)
       for (const en of sim.enemies) {
         if (en.x < camX - 90 || en.x > camX + VIEW_W + 90) continue;
-        drawEnemy(ctx, en, room.theme, now);
+        const hitPopRem = sim.enemyHitPopMap.get(en.id) ?? 0;
+        if (hitPopRem > 0) {
+          const popDur = 145;
+          const tNorm = Math.max(0, Math.min(1, 1 - hitPopRem / popDur));
+          const ease = easeOutBack(tNorm);
+          const sx = 1.24 + (1 - 1.24) * ease;
+          const sy = 0.78 + (1 - 0.78) * ease;
+          ctx.save();
+          ctx.translate(Math.round(en.x), Math.round(en.y));
+          ctx.scale(sx, sy);
+          ctx.translate(-Math.round(en.x), -Math.round(en.y));
+          drawEnemy(ctx, en, room.theme, now);
+          // 1-2 frame crisp white impact flash (or eye-friendly soft amber tint when reduceFlash is on)
+          if (hitPopRem > popDur - 62) {
+            ctx.fillStyle = reduceFlashRef.current
+              ? 'rgba(251, 191, 36, 0.42)'
+              : 'rgba(255, 255, 255, 0.68)';
+            ctx.fillRect(
+              Math.round(en.x - en.w * 0.46),
+              Math.round(en.y - en.h * 0.94),
+              Math.round(en.w * 0.92),
+              Math.round(en.h * 0.88)
+            );
+          }
+          ctx.restore();
+        } else {
+          drawEnemy(ctx, en, room.theme, now);
+        }
 
         // Relic: Frost Ring icy cyan outline highlight while slowed!
         if ((en.frostRelicSlowMs ?? 0) > 0) {
@@ -11877,6 +12078,14 @@ export function HollowDungeonGame({
           ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
           ctx.fillRect(sitX - 7, seatTopY + 1, 14, 2);
         } else {
+          const hasSquash =
+            Math.abs(sim.playerScaleX - 1) > 0.008 || Math.abs(sim.playerScaleY - 1) > 0.008;
+          if (hasSquash) {
+            ctx.save();
+            ctx.translate(Math.round(sim.px), Math.round(sim.py));
+            ctx.scale(sim.playerScaleX, sim.playerScaleY);
+            ctx.translate(-Math.round(sim.px), -Math.round(sim.py));
+          }
           drawWorldCharacter(
             ctx,
             sim.px,
@@ -11886,6 +12095,9 @@ export function HollowDungeonGame({
             Math.abs(sim.vx) > 0.35 && sim.grounded,
             now
           );
+          if (hasSquash) {
+            ctx.restore();
+          }
           let recoil = sim.weaponRecoilMs > 0 ? Math.min(3.5, sim.weaponRecoilMs / 25) : 0;
           let swingOffset = 0;
           if (sim.swingAnimMs > 0) {
@@ -12305,16 +12517,22 @@ export function HollowDungeonGame({
       ctx.restore();
 
       for (const ft of sim.floatingTexts) {
+        const elapsed = ft.maxLife - ft.life;
+        const popT = Math.min(1, elapsed / 155);
+        const startScale = ft.big ? 1.56 : 1.24;
+        const sc = popT < 1 ? startScale + (1 - startScale) * easeOutBack(popT) : 1;
         ctx.save();
-        ctx.globalAlpha = Math.min(1, ft.life / 300);
+        ctx.globalAlpha = Math.min(1, ft.life / 280);
+        ctx.translate(Math.round(ft.x), Math.round(ft.y));
+        if (Math.abs(sc - 1) > 0.01) ctx.scale(sc, sc);
         ctx.font = ft.big
           ? '900 14px "Microsoft YaHei", monospace'
           : 'bold 11px "Microsoft YaHei", monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#090d16';
-        ctx.fillText(ft.text, Math.round(ft.x) + 1, Math.round(ft.y) + 1);
+        ctx.fillText(ft.text, 1, 1);
         ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+        ctx.fillText(ft.text, 0, 0);
         ctx.restore();
       }
 
@@ -12754,10 +12972,16 @@ export function HollowDungeonGame({
         />
       </div>
 
-      {/* ========== COMPACT TOP-LEFT HUD ========== */}
+      {/* ========== COMPACT TOP-LEFT HUD (Safe-Area Inset Ready!) ========== */}
       {selectedClass && activeClassDef && (
-        <div className="fixed top-2.5 left-2.5 z-20 flex flex-col items-start gap-1.5 [@media(max-height:480px)]:top-1.5 [@media(max-height:480px)]:left-1.5">
-          <div className="px-hud-bar gap-2 px-2.5 py-1.5">
+        <div
+          style={{
+            top: 'max(0.5rem, env(safe-area-inset-top))',
+            left: 'max(0.5rem, env(safe-area-inset-left))',
+          }}
+          className="fixed z-20 flex flex-col items-start gap-1.5"
+        >
+          <div className="px-hud-bar max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-26rem)] gap-2 px-2.5 py-1.5">
             <div
               title={`灵魂容器（命中敌人吸收灵魂，按 ${getActionShortLabel(keybinds, 'spell')} 释放灵魂冲击波 / 按 ${getActionShortLabel(keybinds, 'heal')} 回血）`}
               className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] shadow-[inset_0_0_0_1px_var(--px-frame-hi)]"
@@ -12791,10 +13015,16 @@ export function HollowDungeonGame({
                     🎯 靶场 · 无限魂
                   </span>
                 )}
-                <span className="rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-200">
+                <span
+                  className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-200 ${
+                    floorMap.biome.isSecret
+                      ? 'border-amber-300 bg-amber-500/20'
+                      : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)]'
+                  }`}
+                >
                   {floorMap.floorCode} {floorMap.stageName}
                 </span>
-                {floorMap.biome.isSecret && (
+                {floorMap.biome.isSecret && !floorMap.stageName.includes('隐藏') && (
                   <span className="animate-pulse rounded-[2px] border border-amber-300 bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
                     ✨ 隐藏
                   </span>
@@ -12841,6 +13071,12 @@ export function HollowDungeonGame({
                   ))}
                 </div>
 
+                {hud.hp <= 1 && hud.maxHp > 1 && (
+                  <span className="animate-pulse rounded-[2px] border border-rose-400 bg-rose-950/90 px-1 py-0.5 text-[9px] font-black text-rose-200">
+                    ⚠️ 残血
+                  </span>
+                )}
+
                 <span className="rounded-[2px] border border-amber-400/50 bg-[var(--px-badge-bg)] px-1 py-0.5 font-mono text-[9px] font-black text-amber-200">
                   🪙{hud.gold}G
                 </span>
@@ -12851,8 +13087,29 @@ export function HollowDungeonGame({
                   ★{hud.critPct}%
                 </span>
                 {hud.combo >= 2 && (
-                  <span className="animate-pulse rounded-[2px] bg-rose-500/30 px-1 py-0.5 text-[9px] font-black text-rose-200">
-                    🔥{hud.combo}连击{activeStyleRank ? ` · ${activeStyleRank.grade}` : ''}
+                  <span
+                    key={hud.comboPopSeq}
+                    style={{
+                      transform: `scale(${
+                        hud.combo >= 20 ? 1.24 : hud.combo >= 10 ? 1.15 : hud.combo >= 5 ? 1.07 : 1
+                      })`,
+                    }}
+                    className={`relative inline-flex origin-left flex-col overflow-hidden rounded-[2px] border px-1.5 py-0.5 font-black transition-transform duration-100 ${
+                      hud.combo >= 20
+                        ? 'border-amber-300 bg-gradient-to-r from-amber-600/85 to-rose-600/85 text-[10.5px] text-amber-50'
+                        : hud.combo >= 10
+                        ? 'border-rose-300 bg-rose-700/75 text-[10px] text-rose-50'
+                        : 'border-rose-400/60 bg-rose-500/35 text-[9px] text-rose-100'
+                    }`}
+                  >
+                    <span>
+                      🔥×{hud.combo}
+                      {activeStyleRank ? ` · ${activeStyleRank.grade}` : ''}
+                    </span>
+                    <span
+                      className="mt-0.5 block h-[2px] bg-amber-300/90 transition-all duration-75"
+                      style={{ width: `${Math.max(4, Math.round(hud.comboTimerPct * 100))}%` }}
+                    />
                   </span>
                 )}
               </div>
@@ -13111,10 +13368,14 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* ========== COMPACT TOP-RIGHT MINI-MAP, CONTROLS & NEON STYLE RANK ========== */}
+      {/* ========== COMPACT TOP-RIGHT MINI-MAP, CONTROLS & NEON STYLE RANK (Safe-Area Ready!) ========== */}
       {selectedClass && (
         <div
-          className={`pointer-events-none fixed top-2.5 right-2.5 flex flex-col items-end gap-2 [@media(max-height:480px)]:top-1.5 [@media(max-height:480px)]:right-1.5 ${
+          style={{
+            top: 'max(0.5rem, env(safe-area-inset-top))',
+            right: 'max(0.5rem, env(safe-area-inset-right))',
+          }}
+          className={`pointer-events-none fixed flex flex-col items-end gap-2 ${
             menuOpen ? 'z-[75]' : 'z-20'
           }`}
         >
@@ -13335,6 +13596,65 @@ export function HollowDungeonGame({
                     <span className="text-[9px] opacity-80">
                       {bgmStatus.muted ? '静音' : bgmStatus.moodLabel}
                     </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setShakeStrength((prev) => (prev === 1 ? 0.5 : prev === 0.5 ? 0 : 1));
+                    }}
+                    title="调节屏幕震动强度（game-feel 无障碍舒适设置）"
+                    className="px-btn justify-between"
+                  >
+                    <span>📳 震动强度</span>
+                    <span className="rounded-[2px] bg-black/35 px-1.5 py-0.5 text-[9px] font-black text-amber-200">
+                      {shakeStrength === 1 ? '100%' : shakeStrength === 0.5 ? '50%' : '关闭'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-active={reduceFlash ? 'true' : undefined}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setReduceFlash((v) => !v);
+                    }}
+                    title="开启后将受击白闪替换为柔和暖光，降低强闪刺激（WCAG 护眼）"
+                    className="px-btn justify-between"
+                  >
+                    <span>👁️ 护眼防闪</span>
+                    <span
+                      className={`rounded-[2px] px-1.5 py-0.5 text-[9px] font-black ${
+                        reduceFlash
+                          ? 'bg-emerald-500/25 text-emerald-200'
+                          : 'bg-black/35 text-[var(--px-muted)]'
+                      }`}
+                    >
+                      {reduceFlash ? '开启' : '关闭'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!selectedClass) return;
+                      soundEngine.playSecretUnlock();
+                      setMenuOpen(false);
+                      simRef.current.keys.clear();
+                      simRef.current.justPressed.clear();
+                      clearAllTouchInputs();
+                      if (endlessTowerInfo.active) startEndlessTower(selectedClass);
+                      else if (bossRushInfo.active) startBossRush(selectedClass);
+                      else if (isParkourMode) startParkourChallenge(selectedClass);
+                      else if (trainingMode) startTrainingRange(selectedClass);
+                      else startNewRoguelikeRun(selectedClass);
+                    }}
+                    title="不退回选人界面，直接以当前职业秒开新一局"
+                    className="px-btn justify-start !text-amber-200"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-amber-300" />
+                    ⚡ 秒开重来
                   </button>
 
                   <button
@@ -14226,6 +14546,16 @@ export function HollowDungeonGame({
                 本次爬塔斩获 <b className="text-amber-300">+{endlessGameOver.totalHoneyEarned} 🍯 蜜罐币</b>，历史最高纪录：
                 <b className="text-violet-300"> 第 {endlessGameOver.bestFloor} 层</b>！
               </p>
+              {/* "差一点!" Near-Miss Record Gap Callout */}
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-[2px] border border-amber-400/60 bg-amber-950/60 px-2.5 py-1 text-[11px] font-black text-amber-200">
+                {endlessGameOver.reachedFloor >= endlessGameOver.bestFloor ? (
+                  <span>🏆 已追平/刷新历史最高纪录！再冲一层试试？</span>
+                ) : (
+                  <span>
+                    🔥 仅差 <b className="text-rose-300">{endlessGameOver.bestFloor - endlessGameOver.reachedFloor}</b> 层就能追平最高纪录！
+                  </span>
+                )}
+              </div>
               {ownedRelics.length > 0 && (
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
                   {ownedRelics.map((rid) => {
@@ -14247,8 +14577,8 @@ export function HollowDungeonGame({
                   }}
                   className="px-btn px-btn-accent px-5 py-2 text-xs sm:text-sm"
                 >
-                  <span>🗼</span>
-                  <span>重新爬塔 (F1)</span>
+                  <span>⚡</span>
+                  <span>秒开重来 (按 R / 空格)</span>
                 </button>
                 <button
                   type="button"
