@@ -3448,11 +3448,12 @@ export function drawNPC_PenguinCoach(
   endHiRes(ctx);
 
   // Blit native 72×96 crisp hi-res sprite (flipping smoothly with skate glide direction!)
-  if (drawNb3Sprite(ctx, 'outer_penguin_coach', drawX, drawY + 2, {
+  if (drawNb3Sprite(ctx, 'outer_penguin_coach', gx, gy + 2, {
     facing: facingLeft ? 'left' : 'right',
     moving: true,
     timeMs: t * 1000,
     drawShadow: false,
+    entityKey: 'outer_penguin_coach',
   })) {
     return;
   }

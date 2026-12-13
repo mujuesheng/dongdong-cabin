@@ -192,6 +192,8 @@ interface GaitState {
   lastMs: number;
   lastMovedMs: number;
   dist: number;
+  /** Continuous accumulated frame phase (in animation frames) — guarantees silky 7.2-11.5 fps pixel cadence, zero twitching! */
+  animFrame: number;
   /** Smooth horizontal turn factor (-1 = left, +1 = right) for crisp ~95ms Left<->Right turn pivot */
   turnX: number;
   /** Tracked moving state & timestamp for smooth ~90ms Side-Walk <-> Front-Idle turn pivot */
@@ -379,6 +381,7 @@ export function drawNb3Sprite(
       lastMs: nowMs,
       lastMovedMs: 0,
       dist: 0,
+      animFrame: 0,
       turnX: targetTurnX,
       wasMoving: Boolean(opts.moving),
       poseSwitchMs: 0,
@@ -395,9 +398,16 @@ export function drawNb3Sprite(
     gait.dist += stepDist;
     gait.lastMovedMs = nowMs;
     const instSpeed = stepDist / dtSec;
-    gait.smoothSpeed = gait.smoothSpeed > 0 ? gait.smoothSpeed * 0.78 + instSpeed * 0.22 : instSpeed;
+    gait.smoothSpeed = gait.smoothSpeed > 0 ? gait.smoothSpeed * 0.80 + instSpeed * 0.20 : instSpeed;
+    // Golden pixel-art walk cadence: calm 7.2 fps (strolling NPCs) up to crisp 11.2 fps (brisk player walk) — NEVER twitchy!
+    const walkFps =
+      meta.frames === 4
+        ? Math.max(5.5, Math.min(8.2, 5.2 + gait.smoothSpeed * 0.024))
+        : Math.max(7.2, Math.min(11.2, 6.8 + gait.smoothSpeed * 0.034));
+    gait.animFrame = (gait.animFrame + walkFps * dtSec) % meta.frames;
   } else if (stepDist >= 48 || dtMs >= 800) {
     gait.dist = 0;
+    gait.animFrame = 0;
     gait.turnX = targetTurnX;
     gait.smoothSpeed = 0;
   }
@@ -420,8 +430,16 @@ export function drawNb3Sprite(
     gait.turnX += Math.sign(turnDiff) * maxTurnStep;
   }
 
-  // Detect whether this sheet includes Frame 8 (9-frame unified sheet: F0..F7 Side Walk + F8 Front Idle!)
+  // Detect 12-frame unified sheet (F0..F7 Side Walk + F8..F11 Alive Front Idle!) or 9-frame / 6-frame pet sheet
+  const hasAliveIdle4 = cached.img.naturalWidth >= meta.cell * 12;
   const hasFrontIdleFrame = cached.img.naturalWidth >= meta.cell * 9;
+  const hasPetIdle2 = meta.frames === 4 && cached.img.naturalWidth >= meta.cell * 6;
+
+  // Per-character phase offset from entity key so NPCs breathe & sway organically out of sync!
+  let phaseOffsetMs = 0;
+  for (let i = 0; i < trackKey.length; i++) {
+    phaseOffsetMs = (phaseOffsetMs * 31 + trackKey.charCodeAt(i) * 137) % 1600;
+  }
 
   let frameIdx = 0;
   let bobY = 0;
@@ -430,30 +448,33 @@ export function drawNb3Sprite(
       if (opts.walkFrame !== undefined) {
         frameIdx = ((Math.floor(opts.walkFrame) % 8) + 8) % 8;
       } else if (gait.lastMovedMs > 0 && nowMs - gait.lastMovedMs < 180) {
-        // Adaptive physical stride: shorter natural walking step (24px) for strolling NPCs,
-        // longer athletic running stride (36px) for briskly running players — zero drift at ALL speeds!
-        const runT = Math.max(0, Math.min(1, (gait.smoothSpeed - 35) / 100));
-        const baseStride = 24 + runT * 12;
-        const cycleStridePx = Math.max(12, baseStride * (drawSize / 52));
-        frameIdx = Math.floor((gait.dist / cycleStridePx) * 8) % 8;
+        frameIdx = Math.floor(gait.animFrame) % 8;
       } else {
-        frameIdx = Math.floor(nowMs / 82) % 8;
+        frameIdx = Math.floor(nowMs / 105) % 8;
       }
+    } else if (hasAliveIdle4) {
+      // STOPPED -> Alive 4-frame Front-Facing breathing & tail-sway idle loop (F8 -> F9 -> F10 -> F11)!
+      const idlePhase = Math.floor((nowMs + phaseOffsetMs) / 420) % 4;
+      frameIdx = 8 + idlePhase;
     } else {
-      // STOPPED -> Turn smoothly toward the screen (F8: pristine 3/4 Front-Facing Idle)!
       frameIdx = hasFrontIdleFrame ? 8 : 2;
     }
   } else if (meta.frames === 4) {
     if (isMovingNow) {
       if (gait.lastMovedMs > 0 && nowMs - gait.lastMovedMs < 180) {
-        const petStridePx = Math.max(10, 20 * (drawSize / 32));
-        frameIdx = Math.floor((gait.dist / petStridePx) * 4) % 4;
+        frameIdx = Math.floor(gait.animFrame) % 4;
       } else {
-        frameIdx = Math.floor(nowMs / 90) % 4;
+        frameIdx = Math.floor(nowMs / 130) % 4;
       }
+    } else if (hasPetIdle2) {
+      // Alive pet idle breathing (F4 <-> F5 while paws stay planted!)
+      frameIdx = 4 + (Math.floor((nowMs + phaseOffsetMs) / 460) % 2);
     } else {
       frameIdx = 0;
     }
+  } else {
+    // Stationary 1-frame critters (e.g. outer_baby_seal): gentle 1px alive breath bob
+    bobY = Math.floor((nowMs + phaseOffsetMs) / 520) % 2 === 1 ? -1 : 0;
   }
   if (opts.speaking) {
     bobY += Math.floor(nowMs / 190) % 2 === 0 ? -1 : 0;

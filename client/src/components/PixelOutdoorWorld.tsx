@@ -1452,7 +1452,7 @@ export function PixelOutdoorWorld({
       const dtSec = dtMs / 1000;
       let dx = 0;
       let dy = 0;
-      const speed = 152 * dtSec;
+      const speed = 128 * dtSec;
       if (keys.has('a') || keys.has('arrowleft')) dx -= speed;
       if (keys.has('d') || keys.has('arrowright')) dx += speed;
       if (keys.has('w') || keys.has('arrowup')) dy -= speed;
@@ -1498,7 +1498,7 @@ export function PixelOutdoorWorld({
             nextTrigger();
           }
         } else {
-          const step = Math.min(dist, 160 * dtSec);
+          const step = Math.min(dist, 134 * dtSec);
           const stepX = (tx / dist) * step;
           const stepY = (ty / dist) * step;
           const res = moveWithCollision(av.x, av.y, stepX, stepY, colMap);

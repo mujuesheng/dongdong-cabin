@@ -1444,7 +1444,7 @@ export function PixelRoomInterior({
       const colMap = INDOOR_COLLISIONS[s.room];
       let dx = 0;
       let dy = 0;
-      const speed = 142 * dt;
+      const speed = 120 * dt;
       if (keys.has('a') || keys.has('arrowleft')) dx -= speed;
       if (keys.has('d') || keys.has('arrowright')) dx += speed;
       if (keys.has('w') || keys.has('arrowup')) dy -= speed;
@@ -1478,7 +1478,7 @@ export function PixelRoomInterior({
           pathQueueRef.current.shift();
           av.moving = pathQueueRef.current.length > 0;
         } else {
-          const step = Math.min(dist, 150 * dt);
+          const step = Math.min(dist, 126 * dt);
           const res = moveWithCollision(av.x, av.y, (tx / dist) * step, (ty / dist) * step, colMap);
           av.x = res.x;
           av.y = res.y;

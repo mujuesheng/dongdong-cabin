@@ -3451,14 +3451,13 @@ function drawNPC_SurfShiba(ctx: CanvasRenderingContext2D, x: number, y: number, 
 
   if (!drawNb3Sprite(ctx, 'outer_surf_shiba', x, y, { facing: 'right', moving: false, timeMs, scale: 1.0 })) {
     drawWorldCharacter(ctx, x, y, NPC_CONFIG_SURF_SHIBA, 'right', false, timeMs, false);
+    // Crisp hi-res striped pixel surfboard held/planted beside 阿浪 (only for procedural fallback; NB3 sprite includes surfboard!)
+    const board = getHiResSurfboardCanvas();
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(board, rx + 7, ry - 36, 14, 38);
+    ctx.restore();
   }
-
-  // Crisp hi-res striped pixel surfboard held/planted beside 阿浪 (28×76 -> 14×38 world units)
-  const board = getHiResSurfboardCanvas();
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(board, rx + 7, ry - 36, 14, 38);
-  ctx.restore();
 
   // Animated sunny specular glint on surfboard nose
   if (Math.sin(t * 2.8) > 0.35) {

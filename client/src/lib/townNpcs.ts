@@ -3528,7 +3528,8 @@ export function drawTownNpc(
   }
 
   // 3. Prefer NB3 studio_64 true-pixel sprite when registered & loaded; fallback seamlessly to procedural 72×96 sprite
-  const drewNb3 = drawNb3Sprite(ctx, `town_${npc.id}`, drawX, drawY, {
+  // Pass exact float (npc.x, npc.y) so distance-locked gait tracks slow 15-26 px/s strolling with sub-pixel smoothness!
+  const drewNb3 = drawNb3Sprite(ctx, `town_${npc.id}`, npc.x, npc.y, {
     facing: npc.facing,
     moving: !isPaused,
     timeMs,
