@@ -192,8 +192,13 @@ interface GaitState {
   lastMs: number;
   lastMovedMs: number;
   dist: number;
-  /** Smooth horizontal turn factor (-1 = left, +1 = right) for crisp ~95ms pseudo-3D turn pivot */
+  /** Smooth horizontal turn factor (-1 = left, +1 = right) for crisp ~95ms Left<->Right turn pivot */
   turnX: number;
+  /** Tracked moving state & timestamp for smooth ~90ms Side-Walk <-> Front-Idle turn pivot */
+  wasMoving: boolean;
+  poseSwitchMs: number;
+  /** Smoothed ground speed (px/sec) to blend strolling vs running stride length cleanly */
+  smoothSpeed: number;
 }
 
 const gaitTracker = new Map<string, GaitState>();
@@ -375,6 +380,9 @@ export function drawNb3Sprite(
       lastMovedMs: 0,
       dist: 0,
       turnX: targetTurnX,
+      wasMoving: Boolean(opts.moving),
+      poseSwitchMs: 0,
+      smoothSpeed: 0,
     };
     gaitTracker.set(trackKey, gait);
   }
@@ -386,13 +394,22 @@ export function drawNb3Sprite(
   if (dtMs > 0 && dtMs < 280 && stepDist > 0.005 && stepDist < 48) {
     gait.dist += stepDist;
     gait.lastMovedMs = nowMs;
+    const instSpeed = stepDist / dtSec;
+    gait.smoothSpeed = gait.smoothSpeed > 0 ? gait.smoothSpeed * 0.78 + instSpeed * 0.22 : instSpeed;
   } else if (stepDist >= 48 || dtMs >= 800) {
     gait.dist = 0;
     gait.turnX = targetTurnX;
+    gait.smoothSpeed = 0;
   }
   gait.lastX = x;
   gait.lastY = y;
   gait.lastMs = nowMs;
+
+  const isMovingNow = Boolean(opts.moving);
+  if (isMovingNow !== gait.wasMoving) {
+    gait.wasMoving = isMovingNow;
+    gait.poseSwitchMs = nowMs;
+  }
 
   // Snappy ~95ms pseudo-3D horizontal turn pivot between Left (-1) and Right (+1)
   const turnDiff = targetTurnX - gait.turnX;
@@ -403,25 +420,31 @@ export function drawNb3Sprite(
     gait.turnX += Math.sign(turnDiff) * maxTurnStep;
   }
 
+  // Detect whether this sheet includes Frame 8 (9-frame unified sheet: F0..F7 Side Walk + F8 Front Idle!)
+  const hasFrontIdleFrame = cached.img.naturalWidth >= meta.cell * 9;
+
   let frameIdx = 0;
   let bobY = 0;
   if (meta.frames === 8) {
-    if (opts.moving) {
+    if (isMovingNow) {
       if (opts.walkFrame !== undefined) {
         frameIdx = ((Math.floor(opts.walkFrame) % 8) + 8) % 8;
       } else if (gait.lastMovedMs > 0 && nowMs - gait.lastMovedMs < 180) {
-        // Snappy running cadence locked 1:1 to exact ground distance (34 logical px per 2-step 8-frame cycle)
-        const cycleStridePx = Math.max(12, 34 * (drawSize / 52));
+        // Adaptive physical stride: shorter natural walking step (24px) for strolling NPCs,
+        // longer athletic running stride (36px) for briskly running players — zero drift at ALL speeds!
+        const runT = Math.max(0, Math.min(1, (gait.smoothSpeed - 35) / 100));
+        const baseStride = 24 + runT * 12;
+        const cycleStridePx = Math.max(12, baseStride * (drawSize / 52));
         frameIdx = Math.floor((gait.dist / cycleStridePx) * 8) % 8;
       } else {
-        frameIdx = Math.floor(nowMs / 78) % 8;
+        frameIdx = Math.floor(nowMs / 82) % 8;
       }
     } else {
-      // Crisp grounded standing pose on F2
-      frameIdx = 2;
+      // STOPPED -> Turn smoothly toward the screen (F8: pristine 3/4 Front-Facing Idle)!
+      frameIdx = hasFrontIdleFrame ? 8 : 2;
     }
   } else if (meta.frames === 4) {
-    if (opts.moving) {
+    if (isMovingNow) {
       if (gait.lastMovedMs > 0 && nowMs - gait.lastMovedMs < 180) {
         const petStridePx = Math.max(10, 20 * (drawSize / 32));
         frameIdx = Math.floor((gait.dist / petStridePx) * 4) % 4;
@@ -469,9 +492,17 @@ export function drawNb3Sprite(
   const needFlip = facingDir !== meta.nativeFacing;
   const topY = Math.round(drawY - footOffset + bobY);
 
-  // Smooth horizontal turn compression only during active ~95ms Left<->Right pivot (stays crisp 1.0 otherwise!)
+  // Smooth horizontal turn compression during active Left<->Right pivot OR Side-Walk <-> Front-Idle turn (~90ms)
   const absTurn = Math.abs(gait.turnX);
-  const turnScaleX = absTurn < 0.99 ? Math.max(0.42, absTurn) : 1;
+  let turnScaleX = absTurn < 0.99 ? Math.max(0.42, absTurn) : 1;
+  if (hasFrontIdleFrame && gait.poseSwitchMs > 0) {
+    const sinceSwitch = nowMs - gait.poseSwitchMs;
+    if (sinceSwitch >= 0 && sinceSwitch < 95) {
+      const p = sinceSwitch / 95;
+      // Gentle cosine ease: 0.78 -> 1.0 as character rotates cleanly between Side Walk & Front Idle!
+      turnScaleX = Math.min(turnScaleX, 0.78 + 0.22 * p);
+    }
+  }
 
   if (needFlip || turnScaleX < 0.995) {
     ctx.translate(drawX, topY);
